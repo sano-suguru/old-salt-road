@@ -1,3 +1,4 @@
+import { meter } from '../e2e/meter'
 import { Motion, Budget, FrameClock } from './view/motion'
 import { createScene } from './view/scene'
 import { pointer, viewport } from './view/pixels'
@@ -625,12 +626,19 @@ function frame(now: number) {
     if (paused) break
     const repeat = g.player.rest ? 8 : 1
     for (let n = 0; n < repeat; n++) {
+      if (import.meta.env.MODE === 'measure') {
+        meter.advance()
+        meter.start = performance.now()
+      }
       tick(g)
+      if (import.meta.env.MODE === 'measure') meter.ticks.push(performance.now() - meter.start)
       if (paused || !g.player.rest) break
     }
   }
   if (!paused) {
+    if (import.meta.env.MODE === 'measure') meter.start = performance.now()
     draw(g, timebase.alpha)
+    if (import.meta.env.MODE === 'measure') meter.done(now, budget.level)
     if (elapsed >= 120 && !savePending) void record()
   }
 }
@@ -638,5 +646,7 @@ persist()
 cover(backdrop)
 init()
 resize()
-showTitle()
+if (import.meta.env.MODE === 'measure') {
+  void import('../e2e/measure').then(({ measure }) => measure(gl!, enter, pause))
+} else showTitle()
 requestAnimationFrame(frame)

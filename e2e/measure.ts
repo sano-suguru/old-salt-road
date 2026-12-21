@@ -1,0 +1,100 @@
+import { type Game, pos } from '../src/game/model'
+import { start } from '../src/game/simulation'
+import { make } from '../src/world/generation'
+import { settings } from '../src/ui/settings'
+import { crowd } from './crowds'
+import { places, type Place } from './places'
+import { meter } from './meter'
+
+function known(name: string | null): name is Place {
+  return name !== null && Object.hasOwn(places, name)
+}
+function stats(values: number[]) {
+  if (!values.length) throw Error('計測試料なし')
+  const all = values.toSorted((a, b) => a - b)
+  const p = (n: number) => all[Math.ceil(all.length * n) - 1]!
+  return {
+    n: values.length,
+    mean: values.reduce((a, b) => a + b) / values.length,
+    p95: p(0.95),
+    p99: p(0.99),
+    slow: values.filter((v) => v > 50).length,
+  }
+}
+export async function measure(
+  gl: WebGL2RenderingContext,
+  enter: (g: Game, slot: number) => void,
+  pause: () => void,
+) {
+  const q = new URLSearchParams(location.search)
+  const place = q.get('place')
+  if (!known(place)) throw Error('場面が不明です')
+  const warm = Number(q.get('warm')) * 1000,
+    duration = Number(q.get('seconds')) * 1000
+  const debug = gl.getExtension('WEBGL_debug_renderer_info')
+  const renderer = debug ? String(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)) : '取得不可'
+  const samples: number[] = []
+  const levels = [0, 0, 0, 0]
+  const g = start(await make(1, 518), 518, '従士')
+  settings.low = q.has('low')
+  settings.hints = false
+  const scene = crowd(g, place)
+  const origin = pos(g.player)
+  meter.advance = () => {
+    if (place === 'village' && g.tick % 45 === 0) {
+      const right = g.tick % 90 === 0
+      for (const code of ['KeyD', 'KeyA'])
+        window.dispatchEvent(
+          new KeyboardEvent((code === 'KeyD') === right ? 'keydown' : 'keyup', { code }),
+        )
+    }
+    scene.advance()
+  }
+  let first = 0,
+    last = 0,
+    began = 0
+  function finish() {
+    const report = {
+      place,
+      low: settings.low,
+      width: innerWidth,
+      height: innerHeight,
+      renderer,
+      warm,
+      duration,
+      elapsed: last - began,
+      frames: stats(samples),
+      tick: stats(meter.ticks),
+      fight: stats(meter.fight),
+      prepare: stats(meter.prepare),
+      levels,
+      ticks: g.tick,
+      broken: scene.broken,
+      origin,
+      end: pos(g.player),
+      drawn: scene.visitors.filter((a) => meter.seen.has(a.id)).length,
+      crowd: scene.visitors.length,
+      actors: g.actors.length,
+      lost: gl.isContextLost(),
+      error: gl.getError(),
+    }
+    meter.advance = () => {}
+    meter.done = () => {}
+    pause()
+    Object.assign(window, { report })
+  }
+  meter.done = (now, level) => {
+    if (!first) first = now
+    if (now - first < warm) return
+    if (!began) {
+      began = last = now
+      meter.fight.length = meter.ticks.length = meter.prepare.length = 0
+      return
+    }
+    levels[settings.low ? 3 : level]!++
+    samples.push(now - last)
+    last = now
+    if (now - began >= duration) finish()
+  }
+  enter(g, 1)
+}

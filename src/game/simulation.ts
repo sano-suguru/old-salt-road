@@ -1,3 +1,4 @@
+import { meter } from '../../e2e/meter'
 import { discover } from '../world/travel'
 import {
   distance,
@@ -189,7 +190,9 @@ export function step(g: Game, input: Controls) {
   while (g.noises[0] && g.noises[0].tick < g.tick - 30) g.noises.shift()
   const riding = !!p.ride
   walk(g, input)
+  if (import.meta.env.MODE === 'measure') meter.cpu = performance.now()
   fight(g, riding ? { ...input, attack: false, push: false, guard: false } : input)
+  if (import.meta.env.MODE === 'measure') meter.fight.push(performance.now() - meter.cpu)
   collapse(g)
   const interrupted = !!(
     p.moving ||

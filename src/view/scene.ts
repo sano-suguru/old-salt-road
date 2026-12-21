@@ -1,3 +1,4 @@
+import { meter } from '../../e2e/meter'
 import { inlets } from './inlets'
 import { cellars } from './cellars'
 import { foundry, exposeVent } from './furnace'
@@ -202,6 +203,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       // 塔の上や軒に止まった個体を室内の住人として隠さない。
       const home = a.z ? undefined : inside(g, a)
       if (home && home !== current && barrier(g, player, a, 'sight')) continue
+      if (import.meta.env.MODE === 'measure') meter.seen.add(a.id)
       figure(p, g, a, c.blood !== false, c.motion?.sample(a, c.alpha))
     }
     const heroStart = p.count
@@ -252,6 +254,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       ambient[1] = 0.65
       ambient[2] = 0.69
     }
+    if (import.meta.env.MODE === 'measure') meter.prepare.push(performance.now() - meter.start)
     draw(
       p,
       opaque,
