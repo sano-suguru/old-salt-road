@@ -1,7 +1,8 @@
+import { homestead } from './homestead'
 import { chapel, wardYard } from './church'
 import type { House } from '../game/model'
 import { mat, noise } from './palette'
-import { type Paint, oak, dark, beam, tau, rock, tone, iron } from './paint'
+import { type Paint, oak, dark, beam, tau, tone } from './paint'
 export { land } from './ground'
 
 export function tree(p: Paint, x: number, y: number, fruit: boolean, cut: boolean) {
@@ -75,8 +76,7 @@ export function building(p: Paint, h: House, cut: boolean, wet = false) {
     return
   }
   if (h.name === '施療棟') wardYard(p, h, wet)
-  const { x, y, w, h: height } = h,
-    barn = h.name === '納屋'
+  const { x, y, w, h: height } = h
   p.box(
     x,
     y,
@@ -87,55 +87,5 @@ export function building(p: Paint, h: House, cut: boolean, wet = false) {
     h.floor ? 0x737f74 : 0xb48e60,
     h.floor ? mat.stone : mat.wood,
   )
-  if (h.floor || cut) return
-  const rise = Math.min(height * 0.38, 3.9)
-  // 妻壁。釘打ちした切妻の上端は勾配の内側に収める。
-  for (const sign of [-1, 1]) {
-    const u = x + w * 0.5 * sign
-    for (let i = 0; i < 10; i++) {
-      p.box(
-        u,
-        y,
-        2.53 + (rise * i) / 10,
-        0.18,
-        ((9.25 - i) * height) / 10,
-        rise / 10 + 0.02,
-        barn ? oak : 0xe9cf9f,
-        mat.wood,
-      )
-    }
-    p.box(u, y, 2.53, 0.25, 0.24, rise, beam)
-    p.box(u, y, 2.46, 0.35, height + 0.39, 0.18, beam)
-    for (const s of [-1, 1]) {
-      p.rod(u + sign * 0.1, y, 2.7, 0, s * height * 0.28, rise * 0.4, 0.17, beam)
-      p.box(u - sign * 0.07, y + (s * height) / 2, 0, 0.36, 0.38, 2.56, beam)
-    }
-  }
-  const color =
-    h.name === '施療棟'
-      ? 0x845338
-      : barn
-        ? 0xc29652
-        : noise(x | 0, y | 0) > 0.38
-          ? 0xb35c39
-          : 0x8d5441
-  roof(p, x, y, 2.58, w, height, rise, color)
-  if (h.name === '塔' || h.name === '門楼') {
-    p.box(x, y, 2.5, 3.1, 3.1, 5.7, rock, mat.stone)
-    p.box(x, y, 8.2, 3.36, 3.36, 0.3, beam)
-    for (const s of [-1, 1]) {
-      p.box(x + s * 1.56, y, 6.05, 0.05, 0.66, 1.53, iron)
-      p.box(x, y + s * 1.56, 6.05, 0.66, 0.05, 1.53, iron)
-    }
-    for (let i = 0; i < 15; i++)
-      p.box(x, y, 8.47 + i * 0.34, 3.8 - i * 0.25, 3.8 - i * 0.25, 0.35, 0x526369, mat.tile)
-    p.box(x, y, 13.5, 0.1, 0.1, 1.45, iron)
-    p.box(x, y, 14.5, 0.8, 0.13, 0.12, iron)
-  } else if (!barn) {
-    const u = x - w * 0.24,
-      v = y + 0.8
-    p.box(u, v, 2.63, 0.67, 0.65, rise + 0.63, rock, mat.stone)
-    p.box(u, v, 3.26 + rise, 0.81, 0.77, 0.16, 0x6b5640)
-    p.ground(u, v, 3.43 + rise, 0.46, 0.47, iron)
-  }
+  if (!h.floor) homestead(p, h, cut)
 }

@@ -1,5 +1,7 @@
 import { furniture } from './furniture'
 import { distance, type Game, type Prop, type House } from '../game/model'
+import { machine } from './mill'
+import { finish } from './roofing'
 import { mat, noise } from './palette'
 import { type Paint, white, iron, wood, dark, oak, beam, cream, rock, tau, tone } from './paint'
 import { roof, tree } from './country'
@@ -97,11 +99,16 @@ function wall(p: Paint, b: Prop, home: House | undefined, cut: boolean) {
     return
   }
   const window = b.kind === 'window'
-  const plaster =
-    !!home && !['納屋', '工房', '倉庫', '製材所', '舟小屋', '作業場'].includes(home.name)
-  const face = home?.name === '教会' ? 0xefe1c7 : plaster ? 0xdac398 : 0x925d38
-  const m = plaster ? mat.plaster : mat.wood
+  const palette = home ? finish(home) : undefined
+  const face = home?.name === '教会' ? 0xefe1c7 : (palette?.[3] ?? wood)
+  const m = palette?.[4] ?? mat.wood
+  const plaster = m === mat.plaster
   part(0, 0.42, d, 0.235, window ? 0.54 : 2.12, face, m)
+  if (m === mat.stone && !window) {
+    part(0, 0.43, d, 0.31, 0.13, rock)
+    part(0, 2.36, d, 0.31, 0.17, rock)
+    return
+  }
   part(0, 0.45, d, 0.31, 0.134, beam)
   part(0, 2.22, d, 0.31, 0.18, beam)
   if (window) {
@@ -109,6 +116,10 @@ function wall(p: Paint, b: Prop, home: House | undefined, cut: boolean) {
     for (const z of [0.89, 1.88]) part(0, z, 1.15, 0.47, 0.12, beam)
     for (const i of [-1, 0, 1]) part(i * 0.46, 0.95, 0.09, 0.235, 0.96, beam)
     if (b.barred) part(0, 1, 0.91, 0.29, 0.86, wood, mat.wood)
+    else {
+      if (!cut) part(0, 1, 0.88, 0.061, 0.84, 0x2b3837)
+      part(0, 1.42, 0.93, 0.29, 0.09, oak)
+    }
   } else if (d > 0.66) {
     part(-d / 2, 0.54, 0.112, 0.285, 1.7, beam)
     if (plaster && Math.floor(x + y) % 3 === 0) {
@@ -324,33 +335,7 @@ export function prop(p: Paint, g: Game, b: Prop, home: House | undefined, cut: b
       break
     case 'facility':
     case 'loom':
-      p.box(x, y, 0.09, w, h, 1.09, wood, mat.wood)
-      p.box(x, y, 1.17, w + 0.09, h + 0.09, 0.22, iron)
-      for (const s of [-1, 1]) p.box(x + s * 0.36, y, 0.24, 0.108, 0.125, 1.41, oak)
-      if (b.kind === 'loom') {
-        for (let i = 0; i < 7; i++)
-          p.box(x - 0.24 + i * 0.08, y + 0.2, 0.6, 0.046, 0.07, 1.12, cream)
-      } else {
-        const phase = b.stage ? p.seconds : 0
-        p.sprite(x, y + h * 0.55, 0.4, 1.26, 1.42, oak, mat.ring)
-        for (let i = 0; i < 6; i++)
-          p.rod(
-            x,
-            y + h * 0.55,
-            1.11,
-            0.61 * Math.cos(phase + (i * tau) / 6),
-            0,
-            0.63 * Math.sin(phase + (i * tau) / 6),
-            0.094,
-            oak,
-          )
-        if (b.name === 'ふいご' && b.stage) {
-          p.ground(x, y + 2, 0.12, 1.2, 3, 0xffbc45, mat.ring)
-          if (b.stage === 2)
-            for (let i = 0; i < 8; i++)
-              p.sprite(x, y + 0.5 + i * 0.38, 0.14, 1.1, 1.4 + noise(i, 2), white, mat.glow)
-        }
-      }
+      machine(p, g, b)
       break
   }
 }
