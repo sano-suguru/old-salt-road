@@ -13,7 +13,8 @@ import { projection } from './projection'
 import { Paint, type Camera, cream } from './paint'
 import { building, land } from './country'
 import { sight } from './aim'
-import { figure } from './figures'
+import { feet, figure } from './figures'
+import { bowLight, freight } from './freight'
 import { fallWarning, prop, prune } from './props'
 import { weather } from './weather'
 import { mat } from './palette'
@@ -67,6 +68,9 @@ export function compose(draw: ReturnType<typeof pipeline>) {
     const homes = buildings(g, origin, radius + 20)
     const visible = visibleProps(g, origin, radius + 12)
     const current = inside(g, player)
+    const ride = player.ride
+      ? visible.find((b) => b.id === player.ride && (b.kind === 'cart' || b.kind === 'boat'))
+      : undefined
     const cut = new Set<string>()
     exposeVent(p, player, visible, cut)
 
@@ -132,6 +136,8 @@ export function compose(draw: ReturnType<typeof pipeline>) {
     }
     if (player.items.some((i) => i.slot === 'off' && (i.litUntil ?? 0) > g.time))
       state += '/' + Math.round(player.x) + '/' + Math.round(player.y)
+    if (ride?.kind === 'boat' && bowLight(g))
+      state += '/bow/' + ride.angle + '/' + Math.round(player.x) + '/' + Math.round(player.y)
     const rebuild = shifted || state !== key
     if (rebuild) {
       key = state
@@ -155,6 +161,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
         ? cellars(bg, p, visible, cut, rebuild)
         : undefined
     for (const b of visible) {
+      if (b === ride) continue
       if (cellarLight && b.id.startsWith('cellar-') && b.kind !== 'door') continue
       if (b.name === '坑道の遮蔽板') continue
       if (b.id.startsWith('roost-')) {
@@ -208,9 +215,11 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       if (import.meta.env.MODE === 'measure') meter.seen.add(a.id)
       figure(p, g, a, c.blood !== false, c.motion?.sample(a, c.alpha))
     }
+    const position = c.motion?.sample(player, c.alpha) ?? player
+    const rider = ride ? freight(p, g, ride, feet(p, position.x, position.y)) : undefined
     const heroStart = p.count
     const pitch = c.aim?.z ? Math.atan2(c.aim.z - 1, distance(player, c.aim)) : 0
-    figure(p, g, player, c.blood !== false, c.motion?.sample(player, c.alpha), pitch)
+    figure(p, g, player, c.blood !== false, position, pitch, rider)
     const heroEnd = p.count
     for (const s of g.shots) {
       if (distance(eye, s) > radius) continue
@@ -230,7 +239,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       )
     }
     if (c.aim && player.guard) sight(p, g, c.aim)
-    if (c.focus) {
+    if (c.focus && c.focus.id !== player.ride) {
       const b = c.focus
       p.ground(b.x, b.y, 0.121, b.w + 0.68, b.h + 0.68, 0xffdf8d, mat.ring)
     }
