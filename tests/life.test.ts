@@ -1,0 +1,261 @@
+import { expect, test } from 'vitest'
+import { savedVillage } from './saveFixture'
+import { actions, advanceLife } from '../src/game/life'
+import { advanceItems, stack, kit } from '../src/game/items'
+import { parse } from '../src/save/check'
+import { pos, type Actor, type Game, type Prop } from '../src/game/model'
+import { generate } from '../src/world/land'
+
+function village() {
+  const g = savedVillage()
+  g.props = []
+  g.actors = []
+  g.player.items = kit('工兵', true)
+  return g
+}
+function prop(g: Game, kind: Prop['kind'], name: string) {
+  const p: Prop = {
+    ...g.spawn,
+    id: 'prop' + g.props.length,
+    kind,
+    name,
+    w: 1,
+    h: 1,
+    hp: 1,
+    items: [],
+  }
+  g.props.push(p)
+  return p
+}
+function actor(g: Game, name: string) {
+  const a: Actor = {
+    ...g.spawn,
+    home: pos(g.spawn),
+    angle: 0,
+    id: 'actor' + g.actors.length,
+    name,
+    items: [],
+    hp: 60,
+  }
+  g.actors.push(a)
+  return a
+}
+function act(g: Game, p: Actor | Prop, index = 0) {
+  actions(g, p)[index]!.start()
+}
+function run(g: Game, n: number, running = false) {
+  for (let i = 0; i < n; i++) {
+    g.tick++
+    advanceItems(g, false)
+    g.time = Math.round(g.time * 5 + 4) / 5
+    advanceLife(g, running, false)
+  }
+}
+function held(g: Game, item: string) {
+  return g.player.items.reduce((total, s) => (s.item === item ? s.count + total : total), 0)
+}
+
+test('水分、満腹、自然治癒と雨。寒さには上着の猶予、出血は実時間', () => {
+  const g = village(),
+    p = g.player
+  g.weather = '雨'
+  p.hp = 70
+  run(g, 4500)
+  expect([Math.round(p.hp), Math.round(p.water), Math.round(p.wet)]).toEqual([72, 61, 40])
+  expect(p.food).toBeCloseTo(57.5)
+  g.time = 19 * 3600
+  p.wet = 70
+  p.items = kit('従士')
+  run(g, 4499, true)
+  expect(p.cold).toBe(0)
+  run(g, 1, true)
+  expect(p.cold).toBeGreaterThan(0)
+  expect(p.water).toBeCloseTo(55)
+  g.weather = '晴れ'
+  prop(g, 'hearth', '炉').fuel = g.time + 7200
+  run(g, 750)
+  expect(p.cold).toBe(0)
+  const hp = p.hp
+  p.bleeding = true
+  run(g, 89)
+  expect(p.hp).toBe(hp)
+  run(g, 1)
+  expect(p.hp).toBe(hp - 1)
+})
+
+test('戸を閉めて寝る。炉の消火、敵、渇きで休息が止まる', () => {
+  const g = village()
+  const bed = prop(g, 'bed', '寝具')
+  const door = prop(g, 'door', '板戸')
+  door.y += 2
+  door.open = true
+  act(g, bed)
+  expect(g.player.rest).toBe(0)
+  door.open = false
+  prop(g, 'hearth', '炉').fuel = g.time + 8
+  act(g, bed, 2)
+  expect(g.player.rest).toBe(27000)
+  run(g, 10)
+  expect(g.player.rest).toBe(0)
+  act(g, bed)
+  actor(g, '歩く死者')
+  run(g, 1)
+  expect(g.player.rest).toBe(0)
+  g.actors[0]!.hp = 0
+  g.player.water = 20.0001
+  act(g, bed)
+  run(g, 1)
+  expect(g.player.rest).toBe(0)
+})
+
+test('鎖三度、夕べの鐘と八秒後の格子下。留め具を外した翌日は静か', () => {
+  const g = village()
+  const bell = prop(g, 'bell', '前庭の鐘')
+  prop(g, 'bell', '格子の小鐘').floor = -1
+  g.time = 18.75 * 3600 - 0.8
+  run(g, 1366)
+  expect(g.noises.map((n) => n.name)).toEqual([
+    '鎖が軋む',
+    '鎖が軋む',
+    '鎖が軋む',
+    '前庭の鐘',
+    '格子の小鐘',
+  ])
+  expect(g.noises[4]!.tick - g.noises[3]!.tick).toBe(240)
+  act(g, bell, 1)
+  const loaded = parse(JSON.stringify(g))
+  loaded.time = 18.75 * 3600 + 86400 - 0.8
+  run(loaded, 1366)
+  expect(loaded.noises).toEqual(g.noises)
+})
+
+test('穂の再生、畑の水、漁の餌と一回分の収穫を再読込後も維持', () => {
+  const g = village()
+  const harvest = actions(g, prop(g, 'grain', '穂'))[0]!
+  harvest.start()
+  harvest.start()
+  expect(held(g, 'grain')).toBe(1)
+  const field = prop(g, 'field', '畑')
+  act(g, field)
+  act(g, field)
+  expect(field.stage).toBe(1)
+  g.player.items.push({ ...stack('water', 'flask'), water: 1 })
+  act(g, field)
+  expect(field.stage).toBe(2)
+  g.time += 172800
+  act(g, field)
+  expect(held(g, 'grain')).toBe(4)
+  const fish = prop(g, 'fish', '魚籠')
+  act(g, fish)
+  expect(held(g, 'grain')).toBe(3)
+  g.time += 86400
+  const loaded = parse(JSON.stringify(g))
+  const collect = actions(loaded, loaded.props[2]!)[0]!
+  collect.start()
+  collect.start()
+  expect(held(loaded, 'fish')).toBe(2)
+  expect(loaded.props[2]!.ready).toBeUndefined()
+})
+
+test('巻き上げ機の上下の箱は一回の輸送につき一度だけ所有先を移す', () => {
+  const g = village()
+  const top = prop(g, 'facility', '巻き上げ場')
+  const bottom = prop(g, 'facility', '巻き上げ場')
+  bottom.floor = -1
+  top.items = [stack('heavy', 'log')]
+  top.stage = 1
+  act(g, top)
+  run(g, 374)
+  expect(bottom.items).toHaveLength(0)
+  const restored = parse(JSON.stringify(g))
+  run(restored, 2)
+  expect(restored.props[1]!.items).toEqual(top.items)
+  expect(restored.props[0]!.items).toEqual([])
+})
+
+test('製材の中断、再開と遠隔での完成。板3枚を手に取れる二束に分ける', () => {
+  const g = village()
+  const saw = prop(g, 'facility', '製材台')
+  act(g, saw)
+  run(g, 119)
+  advanceItems(g, true)
+  expect(saw.stage).toBeUndefined()
+  for (let i = 0; i < 2; i++) {
+    act(g, saw)
+    run(g, 120)
+  }
+  g.player.items.push({ ...stack('log', 'log'), slot: 'hand' })
+  act(g, saw)
+  expect(held(g, 'log')).toBe(0)
+  g.time += 600
+  const collect = actions(g, saw)[0]!
+  collect.start()
+  collect.start()
+  expect(g.props).toHaveLength(2)
+  expect(g.props[1]!.items.map((s) => s.count)).toEqual([2, 1])
+})
+
+test('朝の交換は一度だけ。足元の板と持ち板を合わせ、危険時に取り消す', () => {
+  const g = village()
+  const tr = actor(g, '車大工')
+  prop(g, 'bag', '荷').items = [stack('plank1', 'plank')]
+  g.player.items.push({ ...stack('plank2', 'plank', 2), slot: 'hand' })
+  const trade = actions(g, tr)[1]!
+  const enemy = actor(g, '歩く死者')
+  trade.start()
+  expect(held(g, 'plank')).toBe(2)
+  enemy.hp = 0
+  trade.start()
+  expect(held(g, 'wheel')).toBe(1)
+  expect(held(g, 'plank')).toBe(0)
+  expect(g.props[0]!.items).toHaveLength(0)
+  expect(actions(g, tr)[1]!.name).toContain('朝')
+  g.time = 86400 + 21600
+  expect(actions(g, tr)[1]!.name).toContain('交換')
+})
+
+test('兎の解体と再生、鬼火は同じ霧夜に繰り返し現れない', () => {
+  const g = village()
+  const hare = actor(g, '兎')
+  hare.hp = 0
+  g.player.items.push(stack('knife', 'knife'))
+  act(g, hare)
+  run(g, 180)
+  expect(held(g, 'raw')).toBe(2)
+  expect(actions(g, hare)).toEqual([])
+  g.time += 36 * 3600
+  run(g, 1)
+  expect(hare.hp).toBe(0)
+  g.player.x += 40
+  run(g, 1)
+  expect(hare.hp).toBe(12)
+  const light = actor(g, '鬼火')
+  g.time = 86400 + 19 * 3600
+  g.weather = '霧'
+  for (let i = 0; i < 3; i++) {
+    g.player.x = light.x
+    run(g, 1)
+  }
+  expect(light.moving).toBe(false)
+  run(g, 30)
+  expect(light.wispStep).toBe(3)
+})
+
+test('実地図の城門と地下倉、点検廊の鎖と水門を開通する', () => {
+  const g = Object.assign(village(), generate(42))
+  for (const [name, ticks] of [
+    ['城門', 180],
+    ['地下倉の横木', 90],
+    ['点検廊の鎖', 1],
+    ['堤ハンドル', 240],
+  ] as const) {
+    const p = g.props.find((b) => b.kind === 'facility' && b.name === name)!
+    Object.assign(g.player, pos(p))
+    act(g, p)
+    run(g, ticks)
+    expect(p.open, name).toBe(true)
+  }
+  expect(
+    parse(JSON.stringify(g)).props.filter((p) => p.kind === 'facility' && p.open).length,
+  ).toBeGreaterThanOrEqual(4)
+})
