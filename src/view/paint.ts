@@ -1,0 +1,172 @@
+import type { Pos, Prop } from '../game/model'
+import { Batch } from './batch'
+
+export type Camera = {
+  x: number
+  y: number
+  angle: number
+  k: number
+  alpha: number
+  low: boolean
+  focus?: Prop
+  aim?: Pos
+  blood?: boolean
+  flash?: boolean
+  preview?: Prop
+}
+export const wood = 0x825336,
+  dark = 0x442f27,
+  beam = 0x533526,
+  oak = 0xb77b44,
+  cream = 0xfce3a4,
+  white = 0xffffff,
+  rock = 0xaaa28b,
+  iron = 0x34333a
+export const tau = 2 * Math.PI
+export const tone = (c: number, v: number) =>
+  (Math.min(255, (c >> 16) * v) << 16) |
+  (Math.min(255, ((c >> 8) & 255) * v) << 8) |
+  Math.min(255, (c & 255) * v)
+export class Paint extends Batch {
+  cos = 1
+  sin = 0
+  k = 16
+  seconds = 0
+  lamps = new Float32Array(24)
+  used = 0
+  lightLimit = 0
+  start(camera: Camera, t: number) {
+    this.count = 0
+    this.cos = Math.cos((camera.angle * Math.PI) / 180)
+    this.sin = Math.sin((camera.angle * Math.PI) / 180)
+    this.k = camera.k
+    this.seconds = t
+    this.lamps.fill(0)
+    this.used = 0
+    this.lightLimit = camera.low ? 3 : 6
+  }
+  lamp(x: number, y: number, z: number, v = 1) {
+    if (this.used < this.lightLimit) this.lamps.set([x, y, z, v], this.used++ * 4)
+  }
+  ground(x: number, y: number, z: number, w: number, h: number, c: number, m = 0, angle = 0) {
+    const a = Math.cos(angle),
+      b = Math.sin(angle)
+    this.quad(
+      x - (w * a - h * b) / 2,
+      y - (w * b + h * a) / 2,
+      z,
+      w * a,
+      w * b,
+      0,
+      -h * b,
+      h * a,
+      0,
+      c,
+      m,
+      m >= 10 ? 1 : w / 8,
+      m >= 10 ? 1 : h / 8,
+    )
+  }
+  // 手前の二面と上面。片側だけの斜材は quad で直接登録する。
+  box(
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    height: number,
+    c: number,
+    m = 0,
+    angle = 0,
+  ) {
+    const a = Math.cos(angle),
+      b = Math.sin(angle)
+    const sx = a * this.sin + b * this.cos > 0 ? 1 : -1,
+      sy = a * this.cos - b * this.sin > 0 ? 1 : -1
+    const wx = w * a,
+      wy = w * b,
+      hx = -h * b,
+      hy = h * a
+    this.quad(
+      x - (wx + hx) / 2,
+      y - (wy + hy) / 2,
+      z + height,
+      wx,
+      wy,
+      0,
+      hx,
+      hy,
+      0,
+      tone(c, 1.13),
+      m,
+      w / 8,
+      h / 8,
+    )
+    this.quad(
+      x + (sx * wx - hx) / 2,
+      y + (sx * wy - hy) / 2,
+      z,
+      hx,
+      hy,
+      0,
+      0,
+      0,
+      height,
+      tone(c, 0.63 + 0.15 * sx * (-a + 0.48 * b)),
+      m,
+      h / 8,
+      height / 8,
+    )
+    this.quad(
+      x + (sy * hx - wx) / 2,
+      y + (sy * hy - wy) / 2,
+      z,
+      wx,
+      wy,
+      0,
+      0,
+      0,
+      height,
+      tone(c, 0.78 + 0.18 * sy * (b + 0.48 * a)),
+      m,
+      w / 8,
+      height / 8,
+    )
+  }
+  // カメラに正対する輪郭。手前に倒れて見えないよう高さ方向は鉛直。
+  sprite(x: number, y: number, z: number, w: number, h: number, c: number, m = 0, uv = 1) {
+    this.quad(
+      x - (this.cos * w) / 2,
+      y + (this.sin * w) / 2,
+      z + h,
+      this.cos * w,
+      -this.sin * w,
+      0,
+      0,
+      0,
+      -h,
+      c,
+      m,
+      uv,
+      uv,
+    )
+  }
+  rod(
+    x: number,
+    y: number,
+    z: number,
+    u: number,
+    v: number,
+    rise: number,
+    thick: number,
+    c: number,
+  ) {
+    const dx = u * this.cos - v * this.sin,
+      dy = (u * this.sin + v * this.cos) * 0.573576 - rise * 0.819152
+    const norm = thick / Math.max(0.001, Math.hypot(dx, dy))
+    const bx = -dy * norm * this.cos,
+      by = dy * norm * this.sin,
+      bz = (-dx * norm) / 0.819152
+    this.quad(x - bx / 2, y - by / 2, z - bz / 2, u, v, rise, bx, by, bz, c)
+  }
+}
