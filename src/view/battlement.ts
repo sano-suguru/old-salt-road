@@ -1,3 +1,4 @@
+import { roofline } from '../game/roofline'
 import type { House } from '../game/model'
 import { type Paint, beam, cream, oak, rock, iron, wood, tone } from './paint'
 import { mat } from './palette'
@@ -26,11 +27,33 @@ function scorpion(p: Paint, x: number, y: number, z: number) {
   p.rod(x + 1.21, y, z + 1.81, -0.13, 0.88, -0.12, 0.23, wood)
   p.rod(x + 1.08, y + 0.88, z + 1.69, 0, 1.05, -1.58, 0.21, oak)
 }
+// 手前の壁を切り取っても奥側の石積みと、巣の下の横架材は残す。
+export function rafters(p: Paint, h: House) {
+  const { x, y, w, h: d } = h,
+    top = roofline(h).z
+  const sx = -Math.sign(p.sin),
+    sy = -Math.sign(p.cos)
+  const u = x + sx * (w / 2 - 0.27),
+    v = y + sy * (d / 2 - 0.27)
+  p.box(u, v, 2.38, 0.91, 0.88, top - 2.32, rock, mat.stone)
+  p.box(u, v, top - 0.37, 1.08, 1.05, 0.27, 0xc4b285)
+  for (const s of signs) {
+    const ax = u - sx * (s === 1 ? 1.88 : 0),
+      ay = v - sy * (s === -1 ? 1.88 : 0)
+    p.box(ax, ay, 2.39, 0.46, 0.46, top - 2.7, rock, mat.stone)
+    p.rod(ax, ay, top - 1.95, (x - ax) * 0.66, (y - ay) * 0.66, 1.64, 0.214, beam)
+    p.rod(ax, ay, top - 0.32, x - ax, y - ay, 0, 0.33, oak)
+  }
+  p.box(x, y, top - 0.21, 2.65, 2.43, 0.22, beam, mat.wood)
+  for (let i = 0; i < 5; i++)
+    p.box(x, y + (i - 2) * 0.45, top - 0.035, 2.68 - 0.27 * (i % 3), 0.4, 0.075, oak, mat.wood)
+}
+
 export function battlement(p: Paint, h: House) {
   const { x, y, w, h: d } = h
   const gate = h.name === '門楼',
     broken = h.id === 'B-h1'
-  const top = gate ? 4.44 : broken ? 5.91 : 7.92
+  const top = roofline(h).z
   p.box(x, y, 2.45, w + 0.23, d + 0.23, top - 2.45, rock, mat.stone)
   p.box(x, y, top - 0.44, w + 0.59, d + 0.59, 0.29, 0x807663)
   p.ground(x, y, top + 0.02, w - 0.48, d - 0.48, 0x857d67, mat.stone)

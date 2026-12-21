@@ -1,3 +1,4 @@
+import { covered, dripTicks, outlet } from '../world/rain'
 import { advanceBell, pin, ringBell } from './bell'
 import { worldRoll } from '../world/random'
 import { barrier, gap, inside, nearby } from '../world/space'
@@ -65,10 +66,7 @@ function shelter(g: Game) {
   const p = g.player
   const props = nearby(g, p, 2)
   const fire = props.some((b) => b.kind === 'hearth' && b.hp > 0 && (b.fuel ?? 0) > g.time)
-  const indoors =
-    p.floor < 0 ||
-    !!inside(g, p) ||
-    props.some((b) => b.kind === 'roof' && b.hp > 0 && gap(p, b) === 0)
+  const indoors = covered(g, p, props)
   return { fire, indoors }
 }
 
@@ -394,6 +392,7 @@ function facility(g: Game, p: Prop): Choice[] {
         choice('格子を覗く', () => notify(g, '油を引いた歯車から、細い綱が格子の下へ延びている')),
       ]
     case '教会の雨樋':
+    case '雨樋':
     case '町の雨樋':
       return [
         choice(p.open ? '樋を戻す' : '鎖を引いて路地へ流す', () => {
@@ -553,8 +552,7 @@ function forgeActive(g: Game) {
 }
 
 function splash(g: Game, p: Prop) {
-  if (g.weather === '雨')
-    sound(g, { x: p.x + (p.open ? 3 : 0), y: p.y, floor: p.floor }, '落水', 12)
+  if (g.weather === '雨' && p.hp > 0) sound(g, outlet(p), '落水', 12)
 }
 function advanceMachines(g: Game) {
   for (const p of facilities(g)) {
@@ -566,8 +564,9 @@ function advanceMachines(g: Game) {
           sound(g, p, p.name, p.name === '製材台' ? 22 : 16)
         break
       case '教会の雨樋':
+      case '雨樋':
       case '町の雨樋':
-        if (g.tick % 90 === 0) splash(g, p)
+        if (g.tick % dripTicks === 0) splash(g, p)
         break
       case '巻き上げ場':
         if (p.ready && g.time >= p.ready) {

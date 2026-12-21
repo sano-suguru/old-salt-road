@@ -104,6 +104,38 @@ export function checkWorld(g: Game) {
     register(p.id)
     if (p.combat !== undefined) {
       const c = p.combat
+      const f = c.flight
+      if (f !== undefined) {
+        const name = 'name' in p ? p.name : ''
+        const active = f.phase === 'warn' || f.phase === 'dive'
+        requireField(
+          (name === 'ワイバーン' || name === 'ガーゴイル') &&
+            ['perch', 'cruise', 'warn', 'dive', 'land', 'climb', 'rise'].includes(f.phase) &&
+            natural(f.route) &&
+            f.route < (name === 'ワイバーン' ? 8 : 3) &&
+            (f.turn === undefined ||
+              (name === 'ワイバーン' && f.route > 0 && natural(f.turn) && f.turn <= 6)) &&
+            bounded(f.progress) &&
+            (f.attack === undefined || natural(f.attack)) &&
+            (f.awakeUntil === undefined || natural(f.awakeUntil)) &&
+            (f.roof === undefined || text(f.roof)) &&
+            (f.hits === undefined ||
+              (Array.isArray(f.hits) && f.hits.length <= 1 && f.hits.every(text))) &&
+            (!active ||
+              ('z' in p &&
+                typeof p.z === 'number' &&
+                bounded(p.z, 0, 6) &&
+                c.dash !== undefined &&
+                bounded(c.dash, 0, name === 'ワイバーン' ? 14 : 8) &&
+                f.attack !== undefined &&
+                f.hits !== undefined &&
+                'target' in p &&
+                !!p.target)) &&
+            (!['warn', 'climb'].includes(f.phase) ||
+              (p.windup !== undefined && natural(p.windup) && p.windup > 0 && p.windup <= 60)),
+          '飛行経路',
+        )
+      }
       const swing = c.swing
       requireField(
         typeof c === 'object' &&

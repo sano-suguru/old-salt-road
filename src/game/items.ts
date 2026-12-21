@@ -20,7 +20,7 @@ import {
   type Pos,
   type Stack,
 } from './model'
-import { inside, nearby } from '../world/space'
+import { covered } from '../world/rain'
 import { water } from '../world/terrain'
 export {
   label,
@@ -50,9 +50,6 @@ export function begin(g: Game, name: string, seconds: number, complete: () => vo
   orders.set(g, { name, left: total, total, at: pos(g.player), complete })
   notify(g, name + '　' + seconds + '秒')
   return true
-}
-function covered(g: Game, p: Pos) {
-  return p.floor < 0 || !!inside(g, p) || nearby(g, p, 0).some((b) => b.kind === 'roof' && b.hp > 0)
 }
 function raining(g: Game, p: Pos) {
   return g.weather === '雨' && !covered(g, p)

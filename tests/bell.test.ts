@@ -4,12 +4,12 @@ import { advanceLife, actions } from '../src/game/life'
 import { start, door, stairs } from '../src/game/simulation'
 import { advanceItems, fill, recipes, transfer, work } from '../src/game/items'
 import { sound, type Game } from '../src/game/model'
-import { generate } from '../src/world/land'
+import { valley518 } from './valleyFixture'
 import { blocked } from '../src/world/space'
 import { parse } from '../src/save/check'
 import { listen } from '../src/view/audio'
 
-const valley = generate(518)
+const valley = valley518()
 function church() {
   return start(structuredClone(valley), 518, '工兵')
 }

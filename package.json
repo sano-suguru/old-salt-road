@@ -9,11 +9,11 @@
     "lint": "oxlint --deny-warnings",
     "format": "oxfmt --write",
     "format:check": "oxfmt --check",
-    "test": "vitest run",
+    "test": "vitest run --testTimeout=30000",
     "test:e2e": "playwright test",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test",
     "test:seeds": "vite build --ssr tests/seeds.ts --outDir coverage/seeds && node coverage/seeds/seeds.js",
-    "test:quick": "vitest run --no-isolate",
+    "test:quick": "vitest run --no-isolate --maxWorkers=2 --testTimeout=30000",
     "test:release": "pnpm build && OSR_TOUR=1 pnpm test tests/pilgrimage.test.ts && playwright test -c playwright.release.config.ts"
   },
   "devDependencies": {

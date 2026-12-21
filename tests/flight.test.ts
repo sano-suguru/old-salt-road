@@ -1,0 +1,308 @@
+import { expect, test } from 'vitest'
+import { stack } from '../src/game/catalog'
+import { valley518 } from './valleyFixture'
+import { start, step } from '../src/game/simulation'
+import { distance, pos, type Game, type Prop } from '../src/game/model'
+import { parse } from '../src/save/check'
+import { wound, breakPart, projectiles } from '../src/game/strikes'
+import { openGround, raycast } from '../src/game/airspace'
+import { at } from '../src/world/terrain'
+import { addProp } from '../src/world/space'
+
+const world = valley518()
+function setup(x = 1480, y = 380, hour = 15) {
+  const g = start(structuredClone(world), 518, '従士')
+  Object.assign(g.player, { x, y })
+  g.time = 3600 * hour
+  return g
+}
+const actor = (g: Game, id = 'm12') => g.actors.find((a) => a.id === id)!
+function advance(g: Game, n: number) {
+  for (let i = 0; i < n; i++) {
+    step(g, {
+      x: 0,
+      y: 0,
+      aim: pos(g.player),
+      attack: false,
+      guard: false,
+      push: false,
+      run: false,
+    })
+  }
+}
+function until(g: Game, condition: () => boolean, limit = 450) {
+  const end = g.tick + limit
+  while (g.tick < end && g.player.hp > 0 && !condition()) advance(g, 1)
+  if (!condition())
+    throw new Error(
+      JSON.stringify([g.tick, g.player.hp, actor(g), actor(g, 'm13'), actor(g, 'm14')]),
+    )
+}
+function roof(g: Game, x: number, y: number) {
+  const b: Prop = {
+    ...at(x, y),
+    id: 'shelter',
+    name: '庇',
+    kind: 'roof',
+    w: 2,
+    h: 2,
+    hp: 50,
+    items: [],
+  }
+  addProp(g, b)
+  return b
+}
+test('北塔を離れた翼が中庭の上で予告し、最初の進路のまま横に避けられる', () => {
+  const g = setup()
+  const a = actor(g)
+  advance(g, 6)
+  expect(a.y).toBeGreaterThan(a.home.y)
+  until(g, () => a.combat?.flight?.phase === 'warn')
+  expect(a.windup).toBe(48)
+  expect(a.target).toEqual(pos(g.player))
+  expect(g.noises.some((n) => n.name === '翼をたたむ')).toBe(true)
+  const aim = pos(a.target!)
+  Object.assign(g.player, at(1483, 380))
+  advance(g, 48)
+  expect(a.combat!.flight!.phase).toBe('dive')
+  const save = parse(JSON.stringify(g))
+  for (const run of [g, save]) {
+    const w = actor(run)
+    until(run, () => w.z === 0, 42)
+    expect(distance(w, aim)).toBeLessThan(1e-6)
+    expect(w.cooldown).toBe(90)
+    expect(w.combat!.flight!.hits).not.toContain(g.player.id)
+  }
+  expect(save.actors).toEqual(g.actors)
+}, 15000)
+test('14mを42tickで降下。着地前の保存からも一撃で止まり90tick後に離陸', () => {
+  const g = setup(1494, 373.8)
+  const a = actor(g)
+  g.actors = [a]
+  until(g, () => !!a.windup)
+  expect(a.combat?.dash).toBeCloseTo(14)
+  advance(g, 48 + 41)
+  expect(a.z).toBeGreaterThan(0)
+  expect(g.player.hp).toBeLessThan(70)
+  expect(a.combat!.flight!.hits).toEqual(['player'])
+  const copy = parse(JSON.stringify(g))
+  for (const run of [g, copy]) {
+    const w = actor(run)
+    advance(run, 1)
+    expect(w.z).toBe(0)
+    expect(w.cooldown).toBe(90)
+    advance(run, 90)
+    expect(w.z).toBe(0)
+    expect(run.player.hp).toBeGreaterThan(67)
+    advance(run, 1)
+    expect(w.z).toBeGreaterThan(0)
+  }
+})
+test('天候と時刻、巡航途中の雨、離れた区画の休止と復帰', () => {
+  const g = setup(1480, 380, 14)
+  const a = actor(g)
+  g.actors = [a]
+  advance(g, 45)
+  expect(pos(a)).toEqual(a.home)
+  g.time = 15 * 3600
+  g.weather = '霧'
+  advance(g, 18)
+  expect(pos(a)).toEqual(a.home)
+  g.weather = '晴れ'
+  advance(g, 18)
+  const spot = pos(a)
+  expect(distance(spot, a.home)).toBeGreaterThan(0)
+  g.weather = '雨'
+  advance(g, 60)
+  expect(a.combat?.flight?.phase).toBe('perch')
+  expect(a.z).toBe(0)
+  Object.assign(g.player, g.spawn)
+  g.time = 6 * 3600
+  g.weather = '晴れ'
+  advance(g, 120)
+  const rest = pos(a)
+  const copy = parse(JSON.stringify(g))
+  advance(copy, 120)
+  expect(pos(actor(copy))).toEqual(rest)
+  Object.assign(copy.player, at(1480, 380))
+  advance(copy, 18)
+  expect(actor(copy).z).toBeGreaterThan(0)
+})
+test('予告の前から屋根下なら候補から外す。途中で庇を足しても進路を曲げず損傷なし', () => {
+  const g = setup()
+  const a = actor(g)
+  g.actors = [a]
+  const b = roof(g, 1480, 380)
+  advance(g, 310)
+  expect(g.player.hp).toBe(100)
+  expect(a.combat?.flight?.attack).toBeUndefined()
+  b.hp = 0
+  until(g, () => !!a.windup)
+  b.hp = 50
+  advance(g, 49)
+  const copy = parse(JSON.stringify(g))
+  for (const run of [g, copy]) {
+    const w = actor(run)
+    until(run, () => w.combat?.flight?.phase === 'rise', 42)
+    expect(run.player.hp).toBe(100)
+    expect(w.combat?.flight?.hits).toEqual([])
+  }
+})
+test('人より露天の死体を優先し、食事をやり直さない。黒騎士からの攻撃後は門内を避ける', () => {
+  const g = setup(1475, 403)
+  const a = actor(g)
+  const knight = g.actors.find((v) => v.name === '黒騎士')!
+  const meal = g.actors.find((v) => v.name === '歩く死者')!
+  g.actors = [a, knight, meal]
+  Object.assign(meal, at(1480, 394))
+  wound(g, meal, meal.hp)
+  until(g, () => !!a.windup)
+  expect(a.combat!.snack).toBe(meal.id)
+  until(g, () => a.z === 0)
+  expect(a.combat!.feast).toBe(90)
+  Object.assign(g.player, at(1483, 380))
+  advance(g, 50)
+  const copy = parse(JSON.stringify(g))
+  for (const run of [g, copy]) {
+    const w = actor(run)
+    advance(run, 40)
+    expect(actor(run, meal.id).combat?.eaten).toBe(true)
+    expect(w.hp).toBeLessThan(200)
+    expect(w.combat?.retreat).toBeGreaterThan(run.tick)
+    Object.assign(run.player, at(1483, 394))
+    advance(run, 60)
+    expect(w.z).toBe(6)
+    expect(w.windup).toBeFalsy()
+  }
+})
+test('西門の滑空で軍馬が向き直る。柱が崩れたら地面に留まり、建て直した柱を登る', () => {
+  const g = setup(1466, 1531, 14)
+  const a = actor(g, 'm13')
+  const horse = g.actors.find((b) => b.name === '首のない軍馬')!
+  g.actors = [a, horse]
+  advance(g, 30)
+  expect(a.windup).toBeFalsy()
+  g.time = 20 * 3600
+  until(g, () => !!a.windup)
+  expect(a.windup).toBe(27)
+  advance(g, 27)
+  expect(a.combat?.flight?.phase).toBe('dive')
+  Object.assign(g.player, at(1479, 1532))
+  until(g, () => !a.z)
+  expect(a.cooldown).toBe(54)
+  expect(g.player.hp).toBe(100)
+  advance(g, 1)
+  expect(horse.windup).toBe(30)
+  const direction = horse.angle
+  advance(g, 30)
+  expect(horse.angle).toBe(direction)
+  until(g, () => a.combat?.flight?.phase === 'climb')
+  advance(g, 24)
+  expect(a.z).toBeCloseTo(1.4)
+  const posts = g.props.filter((b) => b.kind === 'post' && distance(a.home, b) < 4)
+  for (const b of posts) breakPart(g, b, 100)
+  advance(g, 1)
+  expect(a.cooldown).toBe(30)
+  expect(a.z).toBe(0)
+  advance(g, 80)
+  expect(a.z).toBe(0)
+  const copy = parse(JSON.stringify(g))
+  for (const run of [g, copy]) {
+    const b = actor(run, 'm13')
+    addProp(run, { ...posts[0]!, hp: 60, id: 'replacement' })
+    until(run, () => b.combat?.flight?.phase === 'climb')
+    advance(run, 60)
+    expect(b.z).toBe(3.5)
+  }
+})
+test('塔で力尽きた個体は攻撃を打ち切り、地面へ落ちる', () => {
+  const g = setup()
+  const a = actor(g)
+  wound(g, a, a.hp)
+  expect(a.z).toBe(0)
+  expect(openGround(g, a, 0.3)).toBe(true)
+  expect(a.combat?.flight).toBeUndefined()
+})
+test('上向きの射線と実際の矢は同じ屋根で止まる。庇の真下と壁の上は通る', () => {
+  const g = setup()
+  const a = actor(g)
+  g.actors = [a]
+  const origin = pos(g.player)
+  const far = at(origin.x + 4, origin.y)
+  const b = roof(g, origin.x, origin.y)
+  expect(raycast(g, origin, far, 1, 1)).toBe(Infinity)
+  expect(raycast(g, origin, origin, 1, 7)).toBeCloseTo(0.25)
+  b.kind = 'wall'
+  expect(raycast(g, origin, far, 4, 4)).toBe(Infinity)
+  b.kind = 'roof'
+  Object.assign(a, origin)
+  function shoot() {
+    g.shots.push({ ...origin, dx: 0, dy: 0, dz: 1, z: 1, item: 'bow', range: 14 })
+    for (let i = 0; i < 20 && g.shots.length; i++) projectiles(g)
+    expect(g.shots).toHaveLength(0)
+  }
+  shoot()
+  expect(a.hp).toBe(200)
+  b.hp = 0
+  expect(raycast(g, origin, origin, 1, 7)).toBe(Infinity)
+  shoot()
+  expect(a.hp).toBeLessThan(200)
+  expect(raycast(g, a.home, a.home, 1, 7)).toBeCloseTo(1.44 / 6)
+})
+test('門が開いていても門外に残った人は斬らない', () => {
+  const g = setup(1480, 400.5)
+  const knight = g.actors.find((a) => a.name === '黒騎士')!
+  g.actors = [knight]
+  const gate = g.props.find((b) => b.name === '城門' && b.kind === 'door')!
+  gate.open = true
+  advance(g, 24)
+  expect(knight.combat?.quarry).toBeUndefined()
+  g.player.y = 399.5
+  advance(g, 24)
+  expect(knight.combat?.quarry).toBe(g.player.id)
+})
+test('昼の止まり場が落ちた時だけ20損傷。倒れた個体に飛行中の情報を残さない', () => {
+  for (const hp of [62, 12]) {
+    const g = setup(1466, 1531, 14)
+    const a = actor(g, 'm13')
+    g.actors = [a]
+    a.hp = hp
+    const b = roof(g, a.x, a.y)
+    b.supports = []
+    b.falls = g.tick + 3
+    advance(g, 3)
+    expect(a.hp).toBe(Math.max(0, hp - 20))
+    expect(a.z).toBe(0)
+    if (a.hp) expect(a.cooldown).toBe(30)
+    else expect(a.combat?.flight).toBeUndefined()
+    advance(g, 3)
+    expect(a.hp).toBe(Math.max(0, hp - 20))
+  }
+})
+test('北塔の縁の飛行個体を倒した投槍は地上の死体に一つだけ残る', () => {
+  const g = setup(1494, 365.4)
+  const a = actor(g)
+  g.actors = [a]
+  a.y = 358.4
+  a.hp = 30
+  const length = Math.hypot(7, 6)
+  const cargo = stack('spear', 'javelin')
+  cargo.wear = 24
+  g.shots.push({
+    ...pos(g.player),
+    dx: 0,
+    dy: -7 / length,
+    dz: 6 / length,
+    z: 1,
+    item: 'javelin',
+    range: 12,
+    cargo,
+  })
+  for (let t = 0; g.shots.length && t < 22; t++) projectiles(g)
+  expect(a.hp).toBe(0)
+  expect(openGround(g, a, 0.3)).toBe(true)
+  const bags = g.props.filter((b) => b.items.includes(cargo))
+  expect(bags).toHaveLength(1)
+  expect(pos(bags[0]!)).toEqual(pos(a))
+  expect(cargo.wear).toBe(24)
+})

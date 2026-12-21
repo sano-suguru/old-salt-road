@@ -1,3 +1,5 @@
+import { winged } from './winged'
+import { carry, grip, elevate } from './arms'
 import { sinB } from './projection'
 import type { Actor, Game, Player } from '../game/model'
 import { anchorDelta } from './pixels'
@@ -11,13 +13,21 @@ export function feet(p: Paint, x: number, y: number) {
   return { x: x + u * p.cos + v * p.sin, y: y - u * p.sin + v * p.cos }
 }
 
+const far = new WeakSet<Actor>()
+function distant(a: Actor, d: number) {
+  if (a.windup || a.cooldown || a.combat?.dash) return false
+  if (d <= 18) far.delete(a)
+  if (d > 22) far.add(a)
+  return far.has(a)
+}
+
 export function figure(
   p: Paint,
   g: Game,
   a: Actor | Player,
   blood: boolean,
   at: { x: number; y: number } = a,
-  simple = false,
+  pitch = 0,
 ) {
   const marked = a.floor < 0 && /^D-dead2[3-6]$/.test(a.id)
   const human = 'job' in a
@@ -35,6 +45,12 @@ export function figure(
       ('diedAt' in a && a.diedAt !== undefined && g.time - a.diedAt >= 172800)
     )
       return
+  }
+  if (!human && (name === 'ワイバーン' || name === 'ガーゴイル')) {
+    winged(p, g, a, x, y, blood)
+    return
+  }
+  if (a.hp <= 0) {
     if (blood) p.ground(x, y, 0.085, 1.38, 1.14, 0x6a2a1f, mat.leaf, a.angle)
     p.box(x, y, 0.09, 1.23, 0.43, 0.18, 0x584c41, mat.wood, a.angle)
     if (marked) {
@@ -65,12 +81,10 @@ export function figure(
     )
     return
   }
-  const flying = name === 'ワイバーン' || name === 'ガーゴイル',
-    horse = name.includes('馬'),
+  const horse = name.includes('馬'),
     rabbit = name === '兎',
     wolf = name === '人狼' && a.combat?.beast
-  const quadruped =
-    horse || rabbit || wolf || name === '死んだ猟犬' || name === 'バジリスク' || flying
+  const quadruped = horse || rabbit || wolf || name === '死んだ猟犬' || name === 'バジリスク'
   const giant = name === '納骨堂の巨人'
   const scale = giant
     ? 2
@@ -80,11 +94,9 @@ export function figure(
         ? 1.25
         : rabbit
           ? 0.35
-          : name === 'ワイバーン'
-            ? 2
-            : horse
-              ? 1.56
-              : 1
+          : horse
+            ? 1.56
+            : 1
   const crouch =
     human && a.crouch ? 0.78 : name === '這う死者' ? 0.31 : giant ? 2.3 / (scale * 1.75) : 1
   const lean = name === '走る死者' ? 0.28 : name === '這う死者' ? 0.59 : human ? 0.01 : 0.13
@@ -126,17 +138,16 @@ export function figure(
       color,
     )
   }
-  if (!flying)
-    p.ground(
-      x + 0.38 * scale * crouch,
-      y - 0.15 * scale * crouch,
-      0.082,
-      1.83 * scale * crouch,
-      0.69 * scale,
-      0x584434,
-      mat.leaf,
-      -0.41,
-    )
+  p.ground(
+    x + 0.38 * scale * crouch,
+    y - 0.15 * scale * crouch,
+    0.082,
+    1.83 * scale * crouch,
+    0.69 * scale,
+    0x584434,
+    mat.leaf,
+    -0.41,
+  )
   const wind = !!a.windup
   const highlight = p.flash && (a.hit ?? 0) > 0
   if (wind || a.combat?.dash) {
@@ -174,7 +185,7 @@ export function figure(
         warning,
       )
       if (dash) {
-        const width = horse ? 0.6 : name === '食屍鬼' ? 0.3 : name === 'ワイバーン' ? 1 : 0.5
+        const width = horse ? 0.6 : name === '食屍鬼' ? 0.3 : 0.5
         p.ground(
           a.x + (cx * dash) / 2 - cy * width * s,
           a.y + (cy * dash) / 2 + cx * width * s,
@@ -199,12 +210,9 @@ export function figure(
             : 0x644531
           : wolf
             ? 0x655850
-            : flying
-              ? 0x655e57
-              : name === 'バジリスク'
-                ? 0x6c8034
-                : 0x4c4039
-    if (flying) p.ground(x, y, 0.1, 2.4 * scale, 1.23 * scale, 0x3d3731, mat.leaf, a.angle)
+            : name === 'バジリスク'
+              ? 0x6c8034
+              : 0x4c4039
     box(0, 0, 0.45, 1.1, 0.4, 0.39, coat)
     box(-0.34, 0, 0.4, 0.53, 0.45, 0.49, coat)
     for (const s of [-1, 1]) {
@@ -215,38 +223,6 @@ export function figure(
       if (!name.includes('首のない')) {
         box(0.68, 0.15 * s, 0.81, 0.095, 0.09, rabbit ? 0.56 : 0.22, coat)
         box(0.77, 0.161 * s, 0.75, 0.083, 0.052, 0.066, wind ? 0xffda4d : iron)
-      }
-      if (flying) {
-        const beat = z > 0 ? Math.sin(Math.floor(p.seconds * 8) * 1.2) : -0.56
-        p.quad(
-          x + 0.44 * cx * scale,
-          y + 0.44 * cy * scale,
-          z + 0.71 * scale,
-          -cx * scale,
-          -cy * scale,
-          -0.26 * scale,
-          -cy * s * scale,
-          cx * s * scale,
-          0.5 * beat * scale,
-          coat,
-          mat.wood,
-          0.4,
-          0.5,
-        )
-        rod(0.44, 0, 0.71, 0, s, 0.5 * beat, 0.1, dark)
-        rod(0.44, s, 0.71 + 0.5 * beat, -0.43, s * 0.68, beat * 0.67, 0.11, dark)
-        p.quad(
-          x + (0.44 * cx - cy * s) * scale,
-          y + (0.44 * cy + cx * s) * scale,
-          z + (0.71 + 0.5 * beat) * scale,
-          -cx * scale,
-          -cy * scale,
-          -0.26 * scale,
-          (-0.43 * cx - cy * s * 0.68) * scale,
-          (-0.43 * cy + cx * s * 0.68) * scale,
-          0.67 * beat * scale,
-          tone(coat, 0.8),
-        )
       }
     }
     if (!name.includes('首のない')) {
@@ -285,11 +261,12 @@ export function figure(
             ? 0x315550
             : 0x75634e
   const trim = human ? 0xc44a24 : 0x4d3029
-  const swing = a.combat?.swing,
-    phase = swing ? Math.min(1, (Math.floor(swing.elapsed / 2) * 2) / swing.duration) : 0
   // 28 層のうち脚と胴、頭を独立させ、歩幅に伴う傾きを層ごとに加える。
-  const distant = !human && !wind && Math.hypot(x - g.player.x, y - g.player.y) > (simple ? 18 : 22)
-  const bodies = human ? p.player : distant ? p.distant : p.people
+  const bodies = human
+    ? p.player
+    : distant(a, Math.hypot(x - g.player.x, y - g.player.y))
+      ? p.distant
+      : p.people
   bodies.add(
     x,
     y,
@@ -320,41 +297,57 @@ export function figure(
     box(-0.25, -0.44, 0.92, 0.18, 0.15, 0.16, cream)
     for (const d of [-0.055, 0, 0.055]) box(-0.25 + d, -0.44, 0.95, 0.024, 0.16, 0.098, dark)
   }
+  const off = a.items.find((s) => s.slot === 'off')
+  const weapon = a.items.find((s) => s.slot === 'hand')
+  const hand =
+    weapon?.item ?? (name === '黒騎士' ? 'greatsword' : name === 'トロール' ? 'club' : '')
+  const pose = hand ? grip(a, hand) : undefined
+  const tilted = pose?.guard && pitch && pose.key !== 'sling' ? elevate(pose, pitch) : undefined
   for (const side of [-1, 1]) {
-    const hand = human
-      ? wind
-        ? -0.12
-        : swing
-          ? 0.22 + 0.4 * Math.sin(phase * Math.PI)
-          : a.guard
+    const reach = wind
+      ? -0.12
+      : giant
+        ? reaching
+          ? 0.28
+          : 0.13
+        : human
+          ? a.guard
             ? 0.42
             : 0.15
-      : wind
-        ? -0.12
-        : giant
-          ? reaching
-            ? 0.28
-            : 0.13
           : 0.48
-    rod(
-      lean,
-      0.31 * side,
-      1.22,
-      hand,
-      0.02 * side,
-      wind ? 0.42 : human ? -0.31 : -0.17,
-      0.17,
-      cloth,
-    )
-    box(lean + hand, 0.33 * side, wind ? 1.54 : human ? 0.84 : 1, 0.16, 0.139, 0.17, skin)
+    let u = lean + reach,
+      v = side * 0.33,
+      w = wind ? 1.6 : human ? 0.93 : 1.08
+    if (pose && side === 1) {
+      u = pose.x
+      v = pose.y
+      w = pose.z
+    } else if (side === -1 && pose?.left) {
+      ;[u, v, w] = pose.left
+      if (tilted) [u, w] = tilted.at(u, w)
+    } else if (side === -1 && off?.item === 'torch') {
+      u = 0.23
+      v = -0.34
+      w = 1
+    } else if (side === -1 && (off?.item === 'shield' || off?.item === 'buckler')) {
+      u = human && a.guard ? 0.46 : 0.09
+      v = human && a.guard ? -0.11 : -0.39
+      w = 0.97
+    }
+    const elbowY = (0.31 * side + v) / 2 + side * 0.094
+    const elbowX = (u + lean) / 2 - 0.088,
+      elbowZ = (1.22 + w) / 2 - 0.12
+    rod(lean, 0.31 * side, 1.22, elbowX - lean, elbowY - 0.31 * side, elbowZ - 1.22, 0.18, cloth)
+    rod(elbowX, elbowY, elbowZ, u - elbowX, v - elbowY, w - elbowZ, 0.15, cloth)
+    box(u, v, w - 0.08, 0.16, 0.139, 0.17, skin)
     if (reaching)
       for (const f of [-1, 0, 1])
-        rod(lean + hand, 0.33 * side + 0.046 * f, 1.08, 0.11, 0.02 * f, -0.078, 0.05, skin)
+        rod(lean + reach, 0.33 * side + 0.046 * f, 1.08, 0.11, 0.02 * f, -0.078, 0.05, skin)
     if (marked && side === 1) {
       const base = wind ? 1.44 : 0.97
-      box(lean + hand * 0.76, 0.33, base, 0.29, 0.26, 0.24, 0xfffbdb)
+      box(lean + reach * 0.76, 0.33, base, 0.29, 0.26, 0.24, 0xfffbdb)
       for (const d of [-0.09, 0, 0.09])
-        box(lean + hand * 0.76 + d, 0.33, base + 0.05, 0.045, 0.27, 0.12, dark)
+        box(lean + reach * 0.76 + d, 0.33, base + 0.05, 0.045, 0.27, 0.12, dark)
     }
     box(lean + 0.215, 0.085 * side, 1.47, 0.038, 0.072, 0.077, wind ? 0xff9933 : iron)
   }
@@ -366,10 +359,6 @@ export function figure(
     box(-0.44, -0.07, 1.18, 0.25, 0.23, 0.07, trim)
     box(0.195, 0, 0.94, 0.04, 0.121, 0.087, cream)
   }
-  const off = a.items.find((s) => s.slot === 'off')
-  const hand =
-    a.items.find((s) => s.slot === 'hand')?.item ??
-    (name === '黒騎士' ? 'greatsword' : name === 'トロール' ? 'club' : '')
   if (off?.item === 'shield' || off?.item === 'buckler') {
     const u = human && a.guard ? 0.5 : 0.13,
       v = human && a.guard ? -0.11 : -0.39
@@ -380,42 +369,17 @@ export function figure(
     }
     box(u + 0.057, v, 0.63, 0.05, 0.076, 0.62, iron)
     box(u + 0.085, v, 0.88, 0.052, 0.18, 0.18, rock)
-  } else if (off?.item === 'torch' && (off.litUntil ?? 0) > g.time) {
+  } else if (off?.item === 'torch') {
     rod(0.23, -0.34, 0.73, 0, 0, 0.72, 0.11, wood)
-    fire(p, x + 0.23 * cx + 0.34 * cy, y + 0.23 * cy - 0.34 * cx, 1.48 * crouch)
+    if ((off.litUntil ?? 0) > g.time)
+      fire(
+        p,
+        x + 0.23 * cx + 0.34 * cy,
+        y + 0.23 * cy - 0.34 * cx,
+        z + 0.075 + 1.45 * scale * crouch,
+      )
   }
-  if (!hand) return
-  const long = [
-    'staff',
-    'poleaxe',
-    'spear',
-    'greatsword',
-    'bill',
-    'javelin',
-    'crudeStaff',
-  ].includes(hand)
-  const length = long ? 1.64 : hand.includes('nife') ? 0.44 : 1.02
-  const sx = wind ? -0.1 : 0.24,
-    sy = 0.35,
-    sz = wind ? 1.69 : 1
-  if (hand.includes('bow')) {
-    for (const s of [-1, 1]) {
-      rod(0.48, 0.12, 1.11, -0.24, 0.1, s * 0.6, 0.083, oak)
-      rod(0.24, 0.22, 1.11 + s * 0.6, -0.18, 0, -s * 0.6, 0.047, cream)
-    }
-    rod(0.03, 0.1, 1.11, 0.83, 0, 0, 0.09, rock)
-  } else if (['log', 'panel', 'plank', 'wheel'].includes(hand)) {
+  if (['log', 'panel', 'plank', 'wheel'].includes(hand)) {
     box(0.39, 0, 0.79, 0.48, 1.44, 0.19, oak)
-  } else {
-    const az = swing ? phase * 3.6 - 1.36 : 0.27
-    const blade = hand.includes('sword') || hand.includes('nife')
-    const run = length * (swing ? 0.98 : wind ? -0.31 : 0.81)
-    const u = run * Math.cos(az),
-      v = run * Math.sin(az),
-      rise = wind ? 0.73 : swing ? 0.04 : 0.52
-    rod(sx, sy, sz, u, v, rise, 0.115, blade ? 0xe5e7ce : oak)
-    if (blade) rod(sx + u * 0.2, sy + v * 0.2 - 0.16, sz + rise * 0.2, 0, 0.33, 0, 0.08, 0xddaa49)
-    else if (!hand.includes('taff'))
-      box(sx + u, sy + v, sz + rise - 0.08, 0.24, 0.21, hand === 'axe' ? 0.35 : 0.22, 0xb1b0a6)
-  }
+  } else if (pose) carry(pose, tilted ? tilted.rotate(rod) : rod, box, !!weapon?.loaded, p.seconds)
 }

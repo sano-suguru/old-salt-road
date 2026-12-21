@@ -5,6 +5,7 @@ import { margin, pipeline } from './batch'
 import { projection } from './projection'
 import { Paint, type Camera, cream } from './paint'
 import { building, land } from './country'
+import { sight } from './aim'
 import { figure } from './figures'
 import { prop, prune } from './props'
 import { smoke, weather } from './weather'
@@ -156,21 +157,24 @@ export function compose(draw: ReturnType<typeof pipeline>) {
     }
     p.append(waves)
     for (const a of g.actors) {
-      if (distance(a, eye) > radius) continue
+      // 画面外から始まる降下の影と終点も残す。
+      const approach = a.combat?.dash ?? 0
+      if (distance(a, eye) > radius + approach + (a.z ?? 0) * 1.44) continue
       const u = a.x - c.x,
         v = a.y - c.y
       if (
-        Math.abs(u * p.cos - v * p.sin) * p.k > 435 ||
-        Math.abs(u * p.sin + v * p.cos) * p.k > 460 + (a.z ?? 0) * p.k * 1.44
+        Math.abs(u * p.cos - v * p.sin) * p.k > 435 + approach * p.k ||
+        Math.abs(u * p.sin + v * p.cos) * p.k > 460 + ((a.z ?? 0) * 1.44 + approach) * p.k
       )
         continue
       // 塔の上や軒に止まった個体を室内の住人として隠さない。
       const home = a.z ? undefined : inside(g, a)
       if (home && home !== current && barrier(g, player, a, 'sight')) continue
-      figure(p, g, a, c.blood !== false, c.motion?.sample(a, c.alpha), c.low || (c.level ?? 0) >= 2)
+      figure(p, g, a, c.blood !== false, c.motion?.sample(a, c.alpha))
     }
     const heroStart = p.count
-    figure(p, g, player, c.blood !== false, c.motion?.sample(player, c.alpha))
+    const pitch = c.aim?.z ? Math.atan2(c.aim.z - 1, distance(player, c.aim)) : 0
+    figure(p, g, player, c.blood !== false, c.motion?.sample(player, c.alpha), pitch)
     const heroEnd = p.count
     for (const s of g.shots) {
       if (distance(eye, s) > radius) continue
@@ -189,26 +193,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
         cream,
       )
     }
-    if (
-      c.aim &&
-      player.guard &&
-      player.items.some(
-        (i) =>
-          i.slot === 'hand' && ['bow', 'longbow', 'crossbow', 'sling', 'javelin'].includes(i.item),
-      )
-    ) {
-      const end = barrier(g, player, c.aim, 'shot') ?? c.aim
-      for (let d = 0.5; d < distance(player, end) && d < 36; d += 0.53) {
-        p.ground(
-          player.x + Math.cos(player.angle) * d,
-          player.y + Math.sin(player.angle) * d,
-          0.19,
-          0.124,
-          0.124,
-          cream,
-        )
-      }
-    }
+    if (c.aim && player.guard) sight(p, g, c.aim)
     if (c.focus) {
       const b = c.focus
       p.ground(b.x, b.y, 0.121, b.w + 0.68, b.h + 0.68, 0xffdf8d, mat.ring)
@@ -226,7 +211,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       if (b.kind === 'torch' || (b.kind === 'hearth' && (b.fuel ?? 0) > g.time))
         smoke(p, b.x, b.y, b.kind === 'torch' ? 1.59 : 0.69)
     }
-    weather(p, g, c, homes, arcade)
+    weather(p, g, c, homes, visible)
     const sunset = 4 * day * (1 - day),
       gray = g.weather === '雨' ? 0.75 : g.weather === '霧' ? 0.84 : 1
     const ambient = [

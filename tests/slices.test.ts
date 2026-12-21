@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { start } from '../src/game/simulation'
-import { generate } from '../src/world/land'
+import { valley518 } from './valleyFixture'
 import { compose } from '../src/view/scene'
 import { Figures, layers, sections } from '../src/view/slices'
 
@@ -23,7 +23,7 @@ it('断面は左右の脚から頭まで28層を1/16 mずつ積み、遠景も�
   for (let n = 0; n < 150; n++) expect(f.data[n * 16]).toBe(n)
 })
 it('地上六地域で巨大な頂点や未定義の色をGPUへ送らない', () => {
-  const g = start(generate(518), 518, '従士')
+  const g = start(valley518(), 518, '従士')
   const draw = compose((batch, _opaque, c, _light, _fog, _lamps, _time, background) => {
     expect(batch.player.count).toBe(1)
     for (const a of [background!, batch]) {

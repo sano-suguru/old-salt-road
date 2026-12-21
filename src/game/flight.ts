@@ -1,0 +1,402 @@
+import { between, contact, covered, obstruction, openGround, touchdown } from './airspace'
+import { angle, forward, human, living, wound } from './strikes'
+import { distance, pos, sound, type Actor, type Game, type Player, type Pos } from './model'
+import { barrier, blocked, gap, nearby } from '../world/space'
+
+export type Flight = {
+  phase: 'perch' | 'cruise' | 'warn' | 'dive' | 'land' | 'climb' | 'rise'
+  route: number
+  turn?: number
+  progress: number
+  attack?: number
+  hits?: string[]
+  roof?: string
+  awakeUntil?: number
+}
+
+// 北塔の南、厩の裏、中庭、門外、帰りの尾根。各区間の終点で次の針路を選ぶ。
+// 地形の再抽選をせず、既存の止まり場を基準に同じ航路を使う。
+const tower = [
+  [0, 0],
+  [0, 8],
+  [-12, 8],
+  [-14, 14],
+  [-14, 39],
+  [-14, 52],
+  [-7, 49],
+  [-7, 12],
+] as const
+// 角の手前1.6mから先1.6mまでを二次曲線で結ぶ。制御点は塔からの相対位置。
+// 各折れ目の標本は出発前に一度だけ作り、巡航では残りの距離だけ進める。
+const bends = tower.map(([x, y], i) => {
+  if (!i) return [[0, 0] as const]
+  const cut = ([u, v]: readonly [number, number]) => {
+    const k = 1.6 / Math.hypot(u - x, v - y)
+    return [(u - x) * k, (v - y) * k] as const
+  }
+  const [ax, ay] = cut(tower[i - 1]!)
+  const [bx, by] = cut(tower[(i + 1) % tower.length]!)
+  return Array.from({ length: 7 }, (_, n) => {
+    const t = n / 6
+    return [x + ax * (1 - t) ** 2 + bx * t * t, y + ay * (1 - t) ** 2 + by * t * t] as const
+  })
+})
+const eaves = [
+  [0, 0],
+  [-0.9, 0.45],
+  [0.9, 0.45],
+] as const
+const height = (a: Actor) => (a.name === 'ワイバーン' ? 6 : 3.5)
+const radius = (a: Actor) => (a.name === 'ワイバーン' ? 1 : 0.5)
+function point(a: Actor, index: number, turn: number) {
+  const [x, y] = a.name === 'ワイバーン' ? bends[index]![turn]! : eaves[index]!
+  return { x: a.home.x + x, y: a.home.y + y, floor: a.floor }
+}
+// 踏み石は城門の4m北。門の外は開門中も騎士の縄張りから外れる。
+export function inGate(guard: Pos, p: Pos) {
+  return p.y < guard.y + 4 && distance(guard, p) <= 8
+}
+function patrol(g: Game, a: Actor) {
+  const h = (g.time % 86400) / 3600
+  if (a.name === 'ガーゴイル') return h < 6 || h >= 19
+  return g.weather === '晴れ' && ((h >= 6 && h < 10) || (h >= 15 && h < 18))
+}
+function cruise(g: Game, a: Actor, f: Flight, active: boolean) {
+  const wyvern = a.name === 'ワイバーン'
+  if (wyvern && g.tick % 40 === 0) sound(g, a, '大きな羽音', 22)
+  let budget = (wyvern ? 8 : 1.3) / 30
+  while (budget > 0) {
+    const turn = f.turn ?? 0
+    const dest = point(a, f.route, turn)
+    const d = distance(a, dest)
+    if (d > 1e-8) {
+      const moved = Math.min(budget, d)
+      a.angle = angle(a, dest)
+      Object.assign(a, between(a, dest, moved / d))
+      a.moving = true
+      f.progress += moved
+      budget -= moved
+      if (moved < d) return
+    }
+    if (!active && !f.route) {
+      f.phase = 'perch'
+      f.progress = 0
+      return
+    }
+    if (!active && wyvern && g.weather !== '晴れ' && !turn && openGround(g, a, 1)) {
+      a.z = Math.max(0, a.z! - 0.15)
+      if (a.z <= 1e-8) {
+        a.z = 0
+        f.phase = 'perch'
+        f.progress = 0
+        sound(g, a, '重い着地', 18)
+      }
+      return
+    }
+    if (a.z! < height(a)) {
+      f.phase = 'rise'
+      return
+    }
+    if (wyvern && turn + 1 < bends[f.route]!.length) {
+      f.turn = turn + 1
+      continue
+    }
+    f.progress = 0
+    delete f.turn
+    f.route = wyvern ? (f.route + 1) % tower.length : active ? (f.route === 1 ? 2 : 1) : 0
+  }
+}
+function release(a: Actor, f: Flight) {
+  const c = a.combat!
+  delete c.special
+  delete c.dash
+  delete c.snack
+  delete a.target
+  delete a.search
+  a.windup = 0
+  f.progress = 0
+}
+function land(g: Game, a: Actor, f: Flight) {
+  const c = a.combat!
+  const wyvern = a.name === 'ワイバーン'
+  const snack = c.snack && g.actors.find((b) => b.id === c.snack)
+  release(a, f)
+  a.z = 0
+  a.cooldown = wyvern ? 90 : 54
+  f.phase = 'land'
+  delete f.roof
+  sound(g, a, wyvern ? '重い着地' : '石畳に着地', wyvern ? 18 : 12)
+  if (snack && !snack.combat?.eaten && distance(a, snack) < 1) {
+    c.snack = snack.id
+    c.feast = 90
+    sound(g, a, '骨を噛む', 6)
+  }
+}
+
+type Target = Actor | Player
+type Strike = (target: Target, power: number, heavy: boolean) => void
+function dive(g: Game, a: Actor, f: Flight, targets: Target[], hit: Strike) {
+  const c = a.combat!,
+    wyvern = a.name === 'ワイバーン'
+  const remaining = c.dash!,
+    r = radius(a)
+  const move = Math.min(remaining, (wyvern ? 10 : 6) / 30)
+  const end = forward(a, a.angle, move)
+  const z = a.z!,
+    z1 = remaining <= move + 1e-8 ? 0 : z * (1 - move / remaining)
+  const wall = obstruction(g, a, end, z, z1, r)
+  let first = wall
+  let victim: Target | undefined
+  if (z1 <= 1.8 && !f.hits?.length) {
+    const t = z <= 1.8 ? 0 : (z - 1.8) / (z - z1)
+    const start = between(a, end, t)
+    for (const b of targets) {
+      if (b === a || !b.hp || ('name' in b && (b.z || b.name === '鬼火' || b.name === '渡守の馬')))
+        continue
+      const enter = contact(start, end, b, r + 0.3)
+      if (enter > 1) continue
+      const u = t + enter * (1 - t)
+      if (
+        (u < first || (u === first && victim && b.id < victim.id)) &&
+        !covered(g, b) &&
+        !barrier(g, start, b)
+      ) {
+        victim = b
+        first = u
+      }
+    }
+  }
+  if (victim) {
+    f.hits = [victim.id]
+    hit(victim, wyvern ? 34 : 18, wyvern)
+  }
+  if (Number.isFinite(wall) || (z1 === 0 && !openGround(g, end, r))) {
+    // 予告後の障害物。損傷帯を破棄し、目標へ向き直らず上昇する。
+    release(a, f)
+    f.phase = 'rise'
+    return
+  }
+  Object.assign(a, end)
+  a.z = z1
+  a.moving = true
+  c.dash = remaining - move
+  f.progress += move
+  if (!z1) land(g, a, f)
+}
+function pick(g: Game, a: Actor, actors: Actor[], f: Flight, active: boolean) {
+  const c = a.combat!,
+    wyvern = a.name === 'ワイバーン'
+  const defended = !!c.aggressor || !!a.hit
+  const targets: Target[] = []
+  if (wyvern && !defended && active) {
+    targets.push(
+      ...actors
+        .filter(
+          (b) =>
+            !b.hp && human(b) && !b.combat?.eaten && (b.combat?.death ?? -Infinity) > g.time - 7200,
+        )
+        .toSorted((x, y) => y.combat!.death! - x.combat!.death! || x.id.localeCompare(y.id)),
+    )
+  }
+  const people: Target[] = [g.player, ...actors.filter((b) => b.hp && living(b))]
+  for (const b of people.toSorted((x, y) => distance(a, x) - distance(a, y))) {
+    if (b.hp && (active || defended || (wyvern && distance(a.home, b) <= 6))) targets.push(b)
+  }
+  for (const b of targets) {
+    const d = distance(a, b)
+    const limit = wyvern ? 14 : 8
+    if (d > limit + 1e-8 || !openGround(g, b, radius(a))) continue
+    if (
+      wyvern &&
+      (c.retreat ?? 0) > g.tick &&
+      inGate({ x: a.home.x - 14, y: a.home.y + 41, floor: a.floor }, b)
+    )
+      continue
+    if (Number.isFinite(obstruction(g, a, b, a.z!, 0, radius(a)))) continue
+    a.angle = angle(a, b)
+    delete a.search
+    a.target = pos(b)
+    a.windup = wyvern ? 48 : 27
+    f.attack = g.tick
+    f.hits = []
+    f.progress = 0
+    f.phase = 'warn'
+    c.dash = Math.min(d, limit)
+    c.special = 'dive'
+    if (!b.hp) c.snack = b.id
+    delete c.aggressor
+    sound(g, a, wyvern ? '翼をたたむ' : '翼を広げる', wyvern ? 18 : 12)
+    return true
+  }
+  return false
+}
+
+function fall(g: Game, a: Actor, f: Flight) {
+  release(a, f)
+  delete a.combat!.mount
+  delete f.roof
+  Object.assign(a, touchdown(g, a))
+  f.phase = 'land'
+  a.z = 0
+  a.cooldown = 30
+  f.awakeUntil = g.tick + 180
+  sound(g, a, '石が落ちる', 8)
+}
+// 直上にいた飛行個体が巻き込まれないよう、落ちた足場に止まっていた場合だけ処理。
+export function roofFall(g: Game, a: Actor, roof: string) {
+  if (a.name !== 'ガーゴイル' && a.name !== 'ワイバーン') return
+  const c = (a.combat ??= {})
+  const f = (c.flight ??= restore(g, a))
+  if (f.phase !== 'perch' || (f.roof && f.roof !== roof)) return
+  wound(g, a, 20)
+  if (a.hp) fall(g, a, f)
+}
+function climb(g: Game, a: Actor, f: Flight) {
+  const c = a.combat!
+  const post = nearby(g, a, 1).find((b) => b.id === c.mount && b.hp > 0)
+  if (!post) {
+    fall(g, a, f)
+    return
+  }
+  a.windup = (a.windup ?? 1) - 1
+  a.z = height(a) * (1 - a.windup / 60)
+  if (!a.windup) {
+    release(a, f)
+    f.phase = 'cruise'
+    f.route = 0
+  }
+}
+
+function returnToPost(g: Game, a: Actor, f: Flight) {
+  const c = a.combat!
+  const posts = nearby(g, a, 12)
+    .filter((b) => b.kind === 'post' && b.hp > 0 && distance(a.home, b) < 6)
+    .toSorted((x, y) => distance(a, x) - distance(a, y) || x.id.localeCompare(y.id))
+  for (const post of posts) {
+    const end = forward(post, angle(post, a), Math.max(post.w, post.h) / 2 + 0.45)
+    if (blocked(g, end)) continue
+    if (gap(a, post) < 0.6 && barrier(g, a, post) === post) {
+      c.mount = post.id
+      a.windup = 60
+      c.special = 'climb'
+      f.phase = 'climb'
+      sound(g, a, '爪が石を掻く', 8)
+      return 'stop'
+    }
+    if (!a.target || distance(a.target, end) > 0.3) {
+      a.target = end
+      delete c.waypoint
+      delete c.replan
+      delete c.quarry
+    }
+    return 'walk'
+  }
+  return 'ground'
+}
+
+function restore(g: Game, a: Actor): Flight {
+  const c = a.combat!
+  const oldDive = c.dash !== undefined
+  const f: Flight = {
+    phase:
+      c.special === 'climb'
+        ? 'climb'
+        : oldDive
+          ? a.windup
+            ? 'warn'
+            : 'dive'
+          : a.z
+            ? 'perch'
+            : 'land',
+    route: 0,
+    progress: 0,
+  }
+  if (oldDive) {
+    a.z ??= height(a)
+    f.hits = []
+    f.attack = g.tick
+    a.target = forward(a, a.angle, c.dash!)
+  }
+  return f
+}
+
+// 飛行個体も通常の活動圏、思考間隔と被弾キューを共有する。
+export function fly(
+  g: Game,
+  a: Actor,
+  actors: () => Actor[],
+  targets: Target[],
+  think: boolean,
+  local: boolean,
+  heard: string | undefined,
+  hit: Strike,
+) {
+  const c = a.combat!,
+    f = (c.flight ??= restore(g, a))
+  const wyvern = a.name === 'ワイバーン'
+  if (f.phase === 'warn') {
+    a.windup = (a.windup ?? 1) - 1
+    if (!a.windup) {
+      f.phase = 'dive'
+      delete c.special
+    }
+    return 'stop'
+  }
+  if (f.phase === 'dive') {
+    dive(g, a, f, targets, hit)
+    return 'stop'
+  }
+  if (f.phase === 'climb') {
+    climb(g, a, f)
+    return 'stop'
+  }
+  if (f.phase === 'land') {
+    if (wyvern && a.hit) c.retreat = g.tick + 900 + (a.cooldown ?? 0)
+    if (c.feast && !--c.feast) {
+      const corpse = g.actors.find((b) => b.id === c.snack)
+      if (corpse && distance(a, corpse) < 1) (corpse.combat ??= {}).eaten = true
+      delete c.snack
+    }
+    if (a.cooldown) {
+      a.cooldown--
+      return 'stop'
+    }
+    if (!wyvern) {
+      if (a.windup) return 'ground'
+      if (!local) return 'stop'
+      if (heard === '蹄が地面を掻く') f.awakeUntil = g.tick + 90
+      if (think || g.tick < (f.awakeUntil ?? 0)) return returnToPost(g, a, f)
+      return a.target ? 'walk' : 'ground'
+    }
+    f.phase = 'rise'
+  }
+  if (f.phase === 'rise') {
+    a.z = Math.min(height(a), (a.z ?? 0) + 0.15)
+    if (a.z === height(a)) f.phase = 'cruise'
+    return 'stop'
+  }
+  if (!local) return 'stop'
+  const active = patrol(g, a)
+  if (f.phase === 'perch') {
+    const roof = nearby(g, a, 0).find((b) => b.kind === 'roof' && b.hp)
+    if (f.roof && roof?.id !== f.roof) {
+      fall(g, a, f)
+      return 'stop'
+    }
+    if (roof) f.roof = roof.id
+    if (!wyvern && g.tick % 120 === 0) sound(g, a, '石像の寝息', 4)
+    if (!think) return 'stop'
+    if (!active && !a.hit && !c.aggressor && (!wyvern || distance(a.home, g.player) > 6))
+      return 'stop'
+    if (!a.z) {
+      f.phase = 'rise'
+      return 'stop'
+    }
+    f.phase = 'cruise'
+    delete f.roof
+    f.route = 1
+  }
+  if (think && a.z === height(a) && pick(g, a, actors(), f, active)) return 'stop'
+  cruise(g, a, f, active)
+  return 'stop'
+}

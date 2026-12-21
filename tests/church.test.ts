@@ -1,13 +1,13 @@
 import { expect, test } from 'vitest'
 import { start, door, stairs } from '../src/game/simulation'
 import { transfer, stack } from '../src/game/items'
-import { generate } from '../src/world/land'
+import { valley518 } from './valleyFixture'
 import { checkChurch, crossings, secureApproach } from '../src/world/approach'
 import { at } from '../src/world/terrain'
 import { barrier, blocked, move } from '../src/world/space'
 import { parse } from '../src/save/check'
 
-const original = generate(518)
+const original = valley518()
 function world() {
   const g = start(structuredClone(original), 518, '工兵')
   const part = (id: string) => g.props.find((p) => p.id === 'D-' + id)!

@@ -1,6 +1,7 @@
 import { Motion, Budget } from './view/motion'
 import { createScene } from './view/scene'
-import { pointer, relative, viewport } from './view/pixels'
+import { pointer, viewport } from './view/pixels'
+import { lookAhead, missile, pick } from './view/aim'
 import { projection } from './view/projection'
 import { cover } from './ui/cover'
 import { settings, binding, keyName, options, persist } from './ui/settings'
@@ -362,30 +363,16 @@ function point(e: MouseEvent) {
   return pointer(view, canvas.getBoundingClientRect(), e.clientX, e.clientY)
 }
 function aim(g: Game) {
-  const p = g.player,
-    pr = camera(),
-    center = pr.project(cx, cy, 0)
+  const p = g.player
   if (!cursor) return { x: p.x + Math.cos(p.angle), y: p.y + Math.sin(p.angle), floor: p.floor }
-  const sx = relative(cursor.x, center.x, 320),
-    sy = relative(cursor.y, center.y, 180)
-  let z = 0,
-    depth = -Infinity
-  if (guard && !keys.has('AltLeft')) {
-    for (const a of g.actors) {
-      if (!a.z || a.hp <= 0 || distance(p, a) > 36) continue
-      const body = pr.project(a.x - cx, a.y - cy, a.z + 1)
-      if (
-        Math.hypot(body.x - sx, body.y - sy) < scale() * 0.65 &&
-        a.z + 1 > depth &&
-        !barrier(g, p, a, 'sight')
-      ) {
-        z = a.z + 1
-        depth = z
-      }
-    }
-  }
-  const v = pr.unproject(sx, sy, z)
-  return { x: v.x + cx, y: v.y + cy, floor: p.floor, ...(z ? { z } : {}) }
+  return pick(
+    g,
+    camera(),
+    cx,
+    cy,
+    cursor,
+    guard && !building && !keys.has('AltLeft') && !!missile(p),
+  )
 }
 window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' && !e.repeat) {
@@ -454,7 +441,8 @@ canvas.addEventListener('pointerleave', () => {
   cursor = null
 })
 canvas.addEventListener('contextmenu', (e) => e.preventDefault())
-canvas.addEventListener('pointerdown', (e) => {
+// 右で構えたままの左押下も個別に受け取る。pointerdown は最初の一つしか届かない。
+canvas.addEventListener('mousedown', (e) => {
   if (!game || paused || game.player.hp <= 0 || !(cursor = point(e))) return
   if (pane) {
     close()
@@ -466,7 +454,7 @@ canvas.addEventListener('pointerdown', (e) => {
   } else if (e.button === 0) attack = true
   else if (e.button === 2) guard = settings.toggle ? !guard : true
 })
-window.addEventListener('pointerup', (e) => {
+window.addEventListener('mouseup', (e) => {
   if (e.button === 2 && !settings.toggle) guard = false
 })
 canvas.addEventListener('wheel', (e) => {
@@ -521,21 +509,16 @@ function defeat(g: Game, first = false) {
     })
 }
 function draw(g: Game, alpha: number) {
-  const p = g.player,
-    at = aim(g)
+  const p = g.player
   const selected = reach(g)[0],
     target = selected && 'kind' in selected ? selected : null
-  const plan = building ? preview(g, building, at, turn) : null
   const center = motion.sample(p, alpha)
-  const ranged =
-    guard &&
-    p.items.some(
-      (s) =>
-        s.slot === 'hand' && ['bow', 'longbow', 'crossbow', 'sling', 'javelin'].includes(s.item),
-    )
-  const factor = ranged ? Math.min(0.4, 10 / Math.max(0.1, distance(p, at))) : 0
-  cx = center.x + (at.x - p.x) * factor
-  cy = center.y + (at.y - p.y) * factor
+  const ranged = guard && !building && missile(p)
+  const shift = lookAhead(camera(), ranged ? cursor : null)
+  cx = center.x + shift.x
+  cy = center.y + shift.y
+  const at = aim(g)
+  const plan = building ? preview(g, building, at, turn) : null
   const shake =
     settings.shake && !building && !ranged && p.hit
       ? camera().unproject(p.hit % 2 ? 1 : -1, 0, 0)

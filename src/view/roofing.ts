@@ -1,39 +1,41 @@
+import { roofline, roofProfile } from '../game/roofline'
 import type { House } from '../game/model'
 import { mat, noise } from './palette'
 import { type Paint, beam, dark, oak, rock, iron, wood, tone } from './paint'
 
 // 屋根の材、軒から棟までの高さ、棟の向き、外壁の仕上げを職と土地で決める。
-type Finish = [color: number, rise: number, north: boolean, wall: number, surface: number]
+type Finish = [color: number, wall: number, surface: number]
 const plaster = mat.plaster,
   stone = mat.stone,
   board = mat.wood
 const designs: Record<string, Finish> = {
-  小屋: [0x62503a, 1.88, false, 0x946842, board],
-  猟師宅: [0x635740, 2.93, true, 0x98724b, board],
-  製材所: [0x89613f, 1.52, false, 0x825a38, board],
-  兵舎: [0x575b63, 2.57, false, 0xb3ac96, stone],
-  塔: [0x455466, 0, false, 0xa5a190, stone],
-  門楼: [0x4a5963, 0, false, 0xb5a994, stone],
-  作業場: [0x88553c, 1.85, true, 0x886145, board],
-  坑夫宅: [0x824833, 1.82, true, 0xad9376, plaster],
-  工房: [0x665854, 2.15, false, 0x92694a, board],
-  炉屋: [0x553e38, 1.56, false, 0x896a59, stone],
-  農家: [0xb95732, 2.74, false, 0xe7ce9e, plaster],
-  納屋: [0xc29147, 3.47, true, 0x97603a, board],
-  詰所: [0x59676f, 2.89, true, 0xd2c5af, stone],
-  粉屋: [0x9c4b34, 2.83, false, 0xdac8a0, plaster],
-  施療棟: [0x845338, 3.8, false, 0xe2ceae, plaster],
-  家屋: [0xac4f35, 3.34, true, 0xe7c596, plaster],
-  店: [0xab5133, 2.77, false, 0xe9d4a5, plaster],
-  倉庫: [0x586467, 2.76, true, 0x9b7861, board],
-  漁師宅: [0x99804b, 2.24, false, 0x907351, board],
-  舟小屋: [0x635244, 1.81, true, 0x6b7362, board],
-  渡守小屋: [0xa6894f, 3.14, true, 0xb6aa7c, plaster],
+  小屋: [0x62503a, 0x946842, board],
+  猟師宅: [0x635740, 0x98724b, board],
+  製材所: [0x89613f, 0x825a38, board],
+  兵舎: [0x575b63, 0xb3ac96, stone],
+  塔: [0x455466, 0xa5a190, stone],
+  門楼: [0x4a5963, 0xb5a994, stone],
+  作業場: [0x88553c, 0x886145, board],
+  坑夫宅: [0x824833, 0xad9376, plaster],
+  工房: [0x665854, 0x92694a, board],
+  炉屋: [0x553e38, 0x896a59, stone],
+  農家: [0xb95732, 0xe7ce9e, plaster],
+  納屋: [0xc29147, 0x97603a, board],
+  詰所: [0x59676f, 0xd2c5af, stone],
+  粉屋: [0x9c4b34, 0xdac8a0, plaster],
+  施療棟: [0x845338, 0xe2ceae, plaster],
+  家屋: [0xac4f35, 0xe7c596, plaster],
+  店: [0xab5133, 0xe9d4a5, plaster],
+  倉庫: [0x586467, 0x9b7861, board],
+  漁師宅: [0x99804b, 0x907351, board],
+  舟小屋: [0x635244, 0x6b7362, board],
+  渡守小屋: [0xa6894f, 0xb6aa7c, plaster],
 }
-const town: Finish = [0x835345, 0, false, 0xc4b39b, stone]
+const town: Finish = [0x835345, 0xc4b39b, stone]
 export function finish(h: House) {
-  if (h.name === '門楼' && h.id[0] === 'E') return town
-  return designs[h.name] ?? designs['農家']!
+  const [base, face, m] =
+    h.name === '門楼' && h.id[0] === 'E' ? town : (designs[h.name] ?? designs['農家']!)
+  return [base, ...roofProfile(h), face, m] as const
 }
 const signs = [-1, 1]
 
@@ -65,18 +67,10 @@ function loft(p: Paint, h: House, z: number) {
 // 水平棟と妻入りを同じ架構で組む。屋根は斜面一枚ずつ、軒や棟木だけ厚みを付ける。
 export function pitch(p: Paint, h: House) {
   const { x, y, name } = h
-  const [base, steep, north, face, m] = finish(h)
+  const [base, , , face, m] = finish(h)
   const seed = noise(x, y)
-  const tall = ['家屋', '店', '倉庫', '粉屋'].includes(name)
-  const thatch = ['納屋', '漁師宅', '渡守小屋'].includes(name)
+  const { z, width, depth, w, run, rise, peak, north, tall, thatch } = roofline(h)
   const shingle = thatch || h.id[0] === 'A' || name === '舟小屋'
-  const z = tall ? 3.92 : 2.58
-  const width = north ? h.h : h.w,
-    depth = north ? h.w : h.h
-  const w = width + (tall ? 1.3 : 0.94),
-    run = depth / 2 + (thatch ? 0.66 : tall ? 0.64 : 0.48)
-  const rise = steep + (seed - 0.5) * 0.58,
-    peak = z + rise
   const color = tone(base, 0.8 + seed * 0.34)
   if (tall) loft(p, h, z)
   function box(

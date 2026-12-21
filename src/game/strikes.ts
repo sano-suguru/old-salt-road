@@ -1,6 +1,7 @@
+import { touchdown, traceShot } from './airspace'
 import { water } from '../world/terrain'
 import design from '../../data/design.json'
-import { addProp, barrier, gap, intercept, move } from '../world/space'
+import { addProp, barrier, gap, move } from '../world/space'
 import {
   distance,
   notify,
@@ -16,7 +17,7 @@ import {
   type Stack,
 } from './model'
 import { stack } from './catalog'
-import { salvage } from './build'
+import { salvage } from './salvage'
 
 export type CombatInput = {
   attack: boolean
@@ -94,6 +95,11 @@ export function wound(g: Game, a: Actor, damage: number) {
   a.hit = 6
   sound(g, a, a.hp ? '肉を打つ' : '倒れる', 9)
   if (a.hp) return
+  if (a.z && (a.name === 'ワイバーン' || a.name === 'ガーゴイル')) {
+    Object.assign(a, touchdown(g, a))
+    delete a.target
+    delete a.search
+  }
   a.diedAt = g.time
   a.z = 0
   a.windup = 0
@@ -168,6 +174,7 @@ function impact(g: Game, w: Weapon, a: Actor, source: Pos, scale: number) {
     ['knife', 'sword', 'axe', 'poleaxe', 'greatsword'].includes(w.id) &&
     a.name === 'ガーゴイル' &&
     a.z &&
+    (!a.combat?.flight || a.combat.flight.phase === 'perch') &&
     !within(a, source, a.angle, 180)
   )
     power *= 0.5
@@ -377,8 +384,15 @@ function flight(g: Game, shot: Shot) {
   const w = weapon(shot.item)!
   const length = Math.min(w.speedMps! / 30, shot.range)
   const end = { x: shot.x + length * shot.dx, y: shot.y + length * shot.dy, floor: shot.floor }
-  const wall = barrier(g, shot, end, 'shot')
-  let t = wall ? length * intercept(shot, end, wall) : length
+  const startZ = shot.z ?? 1
+  const { kind: wall, t: fraction } = traceShot(
+    g,
+    shot,
+    end,
+    startZ,
+    startZ + (shot.dz ?? 0) * length,
+  )
+  let t = Math.min(1, fraction) * length
   let target: Actor | undefined
   for (const a of g.actors) {
     if (a.floor !== shot.floor || !a.hp || ['渡守の馬', '鬼火'].includes(a.name)) continue
@@ -409,7 +423,7 @@ function flight(g: Game, shot: Shot) {
   sound(g, shot, w.id === 'sling' ? '石が砕ける' : '着弾', w.noiseM![1]!)
   if (shot.cargo) {
     const azimuth = Math.atan2(shot.dy, shot.dx) + Math.PI
-    let shore = pos(shot)
+    let shore = target ? (target.z ? touchdown(g, target) : pos(target)) : pos(shot)
     if (shore.floor === 0) {
       for (
         let i = 0;
@@ -425,7 +439,7 @@ function flight(g: Game, shot: Shot) {
   } else if (
     !target &&
     w.id !== 'sling' &&
-    (!wall || ['wall', 'door', 'tree', 'post'].includes(wall.kind))
+    (!wall || ['wall', 'door', 'tree', 'post'].includes(wall))
   )
     drop(g, shot, stack(uid(g), w.ammo!), w.ammo === 'arrow' ? '矢' : '太矢')
   return false

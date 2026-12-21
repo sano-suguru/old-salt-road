@@ -1,3 +1,6 @@
+import { noise } from '../world/noise'
+export { noise }
+import { flightShadow, sail, stoneWing } from './membrane'
 // 8 m 四方の地面と建材を 1/16 m 単位で焼く。柄は世界座標に固定する。
 export const size = 128
 export const mat = {
@@ -13,12 +16,10 @@ export const mat = {
   water: 9,
   ring: 10,
   glow: 11,
-}
-export function noise(x: number, y: number) {
-  let h = Math.imul(x, 13931) ^ Math.imul(y, 173443)
-  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b)
-  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b)
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296
+  arm: 12,
+  fan: 13,
+  carving: 14,
+  beastShadow: 15,
 }
 function soft(x: number, y: number, s: number) {
   const i = Math.floor(x / s),
@@ -115,6 +116,15 @@ export function palette() {
         r > 0.89 && f > 0.58 ? 0xafd2bc : noise(x >> 3, y) > 0.77 ? 0x649594 : 0x416d72,
         0.86 + g * 0.22,
       )
+      const across = (x + 0.5) / size,
+        along = (y + 0.5) / size
+      const arm = sail(across, along, f, false),
+        fan = sail(across, along, f, true),
+        carving = stoneWing(across, along)
+      if (arm) put(mat.arm, arm)
+      if (fan) put(mat.fan, fan)
+      if (carving) put(mat.carving, carving)
+      if (flightShadow(across, along)) put(mat.beastShadow, 0xffffff)
       put(mat.ring, 0xffffff, 1, l > 0.81 && l < 0.99 ? 1 : 0)
       put(mat.glow, 0xffffff, 1, Math.max(0, 1 - l * l) ** 2)
     }
