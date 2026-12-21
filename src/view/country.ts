@@ -1,3 +1,4 @@
+import { chapel, wardYard } from './church'
 import type { House } from '../game/model'
 import { mat, noise } from './palette'
 import { type Paint, oak, dark, beam, tau, rock, tone, iron } from './paint'
@@ -68,9 +69,13 @@ export function roof(
   }
   p.box(x, y, z + rise - 0.06, w + 0.2, 0.27, 0.19, tone(color, 0.87), mat.wood)
 }
-export function building(p: Paint, h: House, cut: boolean) {
+export function building(p: Paint, h: House, cut: boolean, wet = false) {
+  if (h.name === '教会') {
+    chapel(p, h, cut)
+    return
+  }
+  if (h.name === '施療棟') wardYard(p, h, wet)
   const { x, y, w, h: height } = h,
-    church = h.name === '教会',
     barn = h.name === '納屋'
   p.box(
     x,
@@ -79,8 +84,8 @@ export function building(p: Paint, h: House, cut: boolean) {
     w + 0.19,
     height + 0.19,
     0.135,
-    h.floor ? 0x737f74 : church ? 0xb9b497 : 0xb48e60,
-    h.floor || church ? mat.stone : mat.wood,
+    h.floor ? 0x737f74 : 0xb48e60,
+    h.floor ? mat.stone : mat.wood,
   )
   if (h.floor || cut) return
   const rise = Math.min(height * 0.38, 3.9)
@@ -106,16 +111,17 @@ export function building(p: Paint, h: House, cut: boolean) {
       p.box(u - sign * 0.07, y + (s * height) / 2, 0, 0.36, 0.38, 2.56, beam)
     }
   }
-  const color = church
-    ? 0x796d61
-    : barn
-      ? 0xc29652
-      : noise(x | 0, y | 0) > 0.38
-        ? 0xb35c39
-        : 0x8d5441
+  const color =
+    h.name === '施療棟'
+      ? 0x845338
+      : barn
+        ? 0xc29652
+        : noise(x | 0, y | 0) > 0.38
+          ? 0xb35c39
+          : 0x8d5441
   roof(p, x, y, 2.58, w, height, rise, color)
-  if (church || h.name === '塔' || h.name === '門楼') {
-    p.box(x, y, 2.5, 3.1, 3.1, 5.7, church ? 0xe9dac2 : rock, mat.stone)
+  if (h.name === '塔' || h.name === '門楼') {
+    p.box(x, y, 2.5, 3.1, 3.1, 5.7, rock, mat.stone)
     p.box(x, y, 8.2, 3.36, 3.36, 0.3, beam)
     for (const s of [-1, 1]) {
       p.box(x + s * 1.56, y, 6.05, 0.05, 0.66, 1.53, iron)
