@@ -11,7 +11,9 @@
     "format:check": "oxfmt --check",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test"
+    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test",
+    "test:quick": "vitest run --no-isolate",
+    "test:release": "pnpm build && OSR_TOUR=1 pnpm test tests/pilgrimage.test.ts && playwright test -c playwright.release.config.ts"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",

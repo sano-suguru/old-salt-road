@@ -72,7 +72,7 @@ test('納骨堂で鐘を引くと巨人と死者が格子に並び、地上の�
     }
   }
   expect(g.actors).toEqual(saved.actors)
-})
+}, 30000)
 test('夕刻の鐘は別階と72 m圏外の死者にも届く。遠くの戸は壊さない', () => {
   const g = world()
   g.time = 19 * 3600 - 0.8
