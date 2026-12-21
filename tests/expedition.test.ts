@@ -15,13 +15,13 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
   '村から炭焼き林・砦・鉱山・葦原・町をたどって村へ戻る',
   () => {
     const route = ['DA', 'AB', 'BC', 'CF', 'FE', 'ED']
-    const from = process.env.OSR_FROM
-    const index = from ? route.indexOf(from) : 0
+    const beginAt = process.env.OSR_FROM
+    const index = beginAt ? route.indexOf(beginAt) : 0
     if (index < 0) throw Error('OSR_FROM は ' + route.join('・') + 'から指定する')
     const folder = 'coverage/expedition'
     const file = (leg: string) => folder + '/' + leg + '.json'
-    let g = from ? parse(readFileSync(file(from), 'utf8')) : start(generate(518), 518, '従士')
-    if (from) console.log('途中からの再試験（通し検証の対象外）', from)
+    let g = beginAt ? parse(readFileSync(file(beginAt), 'utf8')) : start(generate(518), 518, '従士')
+    if (beginAt) console.log('途中からの再試験（通し検証の対象外）', beginAt)
     if (process.env.OSR_CHECKPOINTS) mkdirSync(folder, { recursive: true })
     let running = false
     const begins = performance.now()
@@ -295,6 +295,7 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
           go(at(1487, 380))
           go(at(1487, 363), false)
           go(at(1585, 363))
+          go(at(1585, 380))
           go(p)
         } else if (leg === 'ED' && p === points[0]) {
           go(at(588, 1510))

@@ -292,7 +292,7 @@ export function prop(p: Paint, g: Game, b: Prop, home: House | undefined, cut: b
       p.box(x, y, -0.07, 1, 1, 0.15, oak, mat.wood)
       break
     case 'roof':
-      if (b.falls) p.ground(x, y, 0.112, 1.32, 1.32, 0xff8032, mat.ring)
+      if (b.falls) fallWarning(p, b)
       else if (distance(b, g.player) > 3) p.box(x, y, 2.5, 1, 1, 0.125, wood, mat.tile)
       break
     case 'bag':
@@ -344,5 +344,30 @@ export function prop(p: Paint, g: Game, b: Prop, home: House | undefined, cut: b
     case 'loom':
       machine(p, g, b)
       break
+  }
+}
+
+// 落下時の gap < 0.3 と同じ輪郭。幅の広い庇でも四隅が警告の外に出ないようにする。
+export function fallWarning(p: Paint, b: Prop) {
+  for (const s of [-1, 1]) {
+    for (const [z, r, c] of [
+      [0.112, 0.19, 0x66321c],
+      [0.126, 0.098, 0xffab49],
+    ] as const) {
+      p.ground(b.x, b.y + s * (b.h / 2 + 0.3), z, b.w, r, c)
+      p.ground(b.x + s * (b.w / 2 + 0.3), b.y, z, r, b.h, c)
+      for (const t of [-1, 1]) {
+        p.ground(
+          b.x + s * (b.w / 2 + 0.15),
+          b.y + t * (b.h / 2 + 0.15),
+          z,
+          0.47,
+          r,
+          c,
+          0,
+          (-s * t * Math.PI) / 4,
+        )
+      }
+    }
   }
 }

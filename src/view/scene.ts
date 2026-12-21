@@ -11,7 +11,7 @@ import { Paint, type Camera, cream } from './paint'
 import { building, land } from './country'
 import { sight } from './aim'
 import { figure } from './figures'
-import { prop, prune } from './props'
+import { fallWarning, prop, prune } from './props'
 import { smoke, weather } from './weather'
 import { mat } from './palette'
 import { cloister, hidesChapel, obscures, vault } from './church'
@@ -148,7 +148,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       if (b.name === '坑道の遮蔽板') continue
       if (b.id.startsWith('roost-')) {
         if (rebuild) roost(bg, b, cut.has(b.id) || !!b.falls)
-        if (b.hp && b.falls) p.ground(b.x, b.y, 0.112, b.w, b.h, 0xff8032, mat.ring)
+        if (b.hp && b.falls) fallWarning(p, b)
         continue
       }
       if (b === arcade || (b.id.startsWith('hunt-') && (b.kind === 'sign' || b.kind === 'stone')))
