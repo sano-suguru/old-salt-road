@@ -1,15 +1,8 @@
-import { begin, exchange, label, stack } from './items'
-import {
-  distance,
-  notify,
-  pos,
-  sound,
-  uid,
-  type Game,
-  type Pos,
-  type Prop,
-  type Stack,
-} from './model'
+import { salvage } from './salvage'
+import { roofFall } from './flight'
+import { wound } from './strikes'
+import { begin, exchange, label } from './items'
+import { distance, notify, sound, uid, type Game, type Pos, type Prop, type Stack } from './model'
 import { addProp, barrier, gap, inside, nearby, blocked, invalidate } from '../world/space'
 import { accessible } from './inventory'
 import { water } from '../world/terrain'
@@ -170,23 +163,6 @@ export function construct(g: Game, part: Part, at: Pos, turn: number) {
     notify(g, b.name + 'を設置した')
   })
 }
-export function salvage(g: Game, b: Prop, item: string) {
-  if (b.salvaged) return
-  b.salvaged = true
-  const material = stack(uid(g), item, 1, g.time)
-  if (item === 'panel') material.frame = b.id
-  addProp(g, {
-    ...pos(b),
-    id: uid(g),
-    name: label(item),
-    hp: 1,
-    w: 0.4,
-    h: 0.4,
-    kind: 'bag',
-    items: [material],
-  })
-}
-
 // 地形の全数走査を毎tick繰り返さない。破損後の部材も配列には残る。
 const roofs = new WeakMap<Game, { length: number; list: Prop[] }>()
 function activeRoofs(g: Game) {
@@ -245,8 +221,11 @@ export function collapse(g: Game) {
       b.hp = 0
       for (const a of [g.player, ...g.actors])
         if (a.hp > 0 && gap(a, b) < 0.3) {
-          a.hp = Math.max(0, a.hp - 20)
-          a.hit = 6
+          if ('job' in a) {
+            a.hp = Math.max(0, a.hp - 20)
+            a.hit = 6
+          } else if (!a.z) wound(g, a, 20)
+          else roofFall(g, a, b.id)
         }
       rescue(g, b)
       sound(g, b, '屋根が落ちる', 22)

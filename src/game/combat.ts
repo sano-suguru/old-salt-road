@@ -3,7 +3,7 @@ export { audibility } from '../world/acoustics'
 import { detour } from '../world/detour'
 import { water } from '../world/terrain'
 import ecology from '../../data/ecology.json'
-import { barrier, blocked, gap, inside, intercept, move, nearby } from '../world/space'
+import { barrier, blocked, gap, intercept, move, nearby } from '../world/space'
 import {
   distance,
   pos,
@@ -30,8 +30,10 @@ import {
   type CombatInput,
 } from './strikes'
 import { gaze, schedule } from './ecology'
+import { fly, inGate, type Flight } from './flight'
 
 export type CombatState = {
+  flight?: Flight
   draw?: string
   aim?: number
   swing?: { id: string; elapsed: number; duration: number; hits: string[] }
@@ -131,14 +133,15 @@ const night = (g: Game) => g.time % 86400 < 21600 || g.time % 86400 >= 68400
 const eligible = (a: Actor) => a.hp > 0 && !['渡守の馬', '鬼火'].includes(a.name)
 const radius = (a: Actor) =>
   a.name === '首のない軍馬' ? 0.6 : a.name === '納骨堂の巨人' ? 0.8 : 0.3
-const protectedAt = (g: Game, p: Pos) =>
-  !!inside(g, p) || nearby(g, p, 0).some((s) => s.kind === 'roof' && s.hp > 0)
 const idSort = (a: Target, b: Target) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
 type Heard = Noise & { via?: Pos }
 function listen(g: Game, a: Actor, sounds: Noise[]) {
   let best: Heard | undefined,
     left = 0
   for (const n of sounds) {
+    // 上空で翼を広げた音に向かって、着地より先に路面を突進しない。
+    if (a.name === '首のない軍馬' && ['翼を広げる', '翼をたたむ', '大きな羽音'].includes(n.name))
+      continue
     if ((n.x === a.x && n.y === a.y) || n.radius <= 0) continue
     if (
       n.floor !== a.floor ||
@@ -188,7 +191,7 @@ function food(g: Game, a: Actor, actors: Actor[]) {
     }
     return bag
   }
-  if (a.name !== '食屍鬼' && a.name !== 'ワイバーン') return undefined
+  if (a.name !== '食屍鬼') return undefined
   const dead = actors
     .filter(
       (b) =>
@@ -196,14 +199,13 @@ function food(g: Game, a: Actor, actors: Actor[]) {
         !b.hp &&
         !b.combat?.eaten &&
         (b.combat?.death ?? -Infinity) > g.time - 7200 &&
-        distance(a, b) <= (a.name === '食屍鬼' ? 12 : 14) &&
-        (a.name !== 'ワイバーン' || !protectedAt(g, b)),
+        distance(a, b) <= 12,
     )
     .toSorted((u, v) => v.combat!.death! - u.combat!.death! || idSort(u, v))[0]
   if (!dead) return undefined
   c.snack = dead.id
   if (distance(a, dead) < 1 && !a.z) {
-    c.feast = a.name === '食屍鬼' ? 120 : 90
+    c.feast = 120
     sound(g, a, '骨を噛む', 6)
   }
   return dead
@@ -257,7 +259,7 @@ function chooseTarget(g: Game, a: Actor, actors: Actor[]) {
     .toSorted((b, d) => rank(b) - rank(d) || distance(a, b) - distance(a, d) || idSort(b, d))) {
     const b = candidate
     if (('ride' in b && b.ride && ['水馬', '溺死者'].includes(a.name)) || !sees(g, a, b)) continue
-    if ((a.z ?? 0) > 0 && protectedAt(g, b)) continue
+    if (nearest && !inGate(a.home, b)) continue
     return b
   }
   return undefined
@@ -342,39 +344,7 @@ function think(g: Game, a: Actor, s: Attack, heard: Heard | undefined, actors: A
     mark(a, a.home)
     return
   }
-  if (name === 'ガーゴイル') {
-    if (a.z && !night(g) && !c.aggressor) return
-    if (!a.z && (heard?.name === '蹄が地面を掻く' || !c.quarry)) {
-      const post = nearby(g, a, 6).find((b) => b.hp && b.kind === 'post')
-      if (post) {
-        delete c.quarry
-        mark(a, post)
-        if (gap(a, post) < 0.6) {
-          c.mount = post.id
-          prepare(g, a, 'climb', 60, '爪が石を掻く')
-        }
-        return
-      }
-    }
-  }
   const target = chooseTarget(g, a, actors)
-  if (name === 'ワイバーン') {
-    const h = (g.time % 86400) / 3600
-    if (!a.z) a.z = 6
-    if (
-      (c.retreat ?? 0) > g.tick ||
-      (!(g.weather === '晴れ' && ((h >= 6 && h < 10) || (h >= 15 && h < 18))) &&
-        distance(a.home, p) > 6 &&
-        !c.aggressor)
-    )
-      return
-    const prey = food(g, a, actors) ?? target
-    if (!prey || protectedAt(g, prey)) return
-    mark(a, prey)
-    c.dash = Math.min(14, distance(a, prey))
-    prepare(g, a, 'dive', 48, s.voice, 18)
-    return
-  }
   if (!target || (name === 'トロール' && 'job' in target)) {
     const meal = food(g, a, actors)
     if (meal) {
@@ -409,13 +379,6 @@ function think(g: Game, a: Actor, s: Attack, heard: Heard | undefined, actors: A
   if (name === 'トロール' && !c.warned && 'job' in target) {
     prepare(g, a, 'warn', 60, '棒が地面を叩く', 12)
     c.warned = true
-    return
-  }
-  if (name === 'ガーゴイル' && a.z) {
-    if (d <= 8) {
-      c.dash = d
-      prepare(g, a, 'dive', 27, '翼を広げる', 12)
-    }
     return
   }
   if (name === '走る死者' && (c.waitUntil ?? 0) <= g.tick) {
@@ -478,10 +441,6 @@ function finish(g: Game, a: Actor, s: Attack, targets: Target[], pending: (() =>
     c.gazeUntil = g.tick + 180
   }
   if (c.special === 'shift') c.beast = night(g)
-  if (c.special === 'climb') {
-    if (nearby(g, a, 1).some((p) => p.id === c.mount && p.hp)) a.z = 3.5
-    else a.cooldown = 30
-  }
   if (c.special === 'open') {
     const door = nearby(g, a, 1).find((p) => p.id === c.entry && p.hp && !p.barred)
     if (door) {
@@ -511,6 +470,7 @@ function finish(g: Game, a: Actor, s: Attack, targets: Target[], pending: (() =>
     )
       continue
     if (b.id !== c.victim && !['トロール', '納骨堂の巨人'].includes(a.name)) continue
+    if (a.name === '黒騎士' && !inGate(a.home, b)) continue
     const wall = barrier(g, a, b)
     if (wall) {
       if (a.name === '黒騎士' && wall.kind === 'post') a.cooldown = 60
@@ -522,13 +482,12 @@ function finish(g: Game, a: Actor, s: Attack, targets: Target[], pending: (() =>
 function dash(g: Game, a: Actor, s: Attack, targets: Target[], pending: (() => void)[]) {
   const c = state(a),
     horse = a.name === '首のない軍馬',
-    ghoul = a.name === '食屍鬼',
-    wyvern = a.name === 'ワイバーン'
-  const speed = horse ? 7 : ghoul || wyvern ? 10 : 6,
-    width = horse ? 0.6 : ghoul ? 0.3 : wyvern ? 1 : 0.5
+    ghoul = a.name === '食屍鬼'
+  const speed = horse ? 7 : 10,
+    width = horse ? 0.6 : 0.3
   const step = Math.min(c.dash!, speed / 30),
     next = forward(a, a.angle, step)
-  let stop = blocked(g, next, width) || (!ghoul && !horse && protectedAt(g, next))
+  let stop = blocked(g, next, width)
   if (horse) {
     const obstacle = nearby(g, next, width).find(
       (b) => b.hp && ((b.kind === 'door' && !b.open) || b.kind === 'cart'),
@@ -556,20 +515,14 @@ function dash(g: Game, a: Actor, s: Attack, targets: Target[], pending: (() => v
       )
       .toSorted((b, d) => distance(a, b) - distance(a, d) || idSort(b, d))[0]
     if (target) {
-      pending.push(() =>
-        hurt(g, a, target, ghoul || a.name === 'ガーゴイル' ? 18 : s.damage, s.heavy),
-      )
+      pending.push(() => hurt(g, a, target, ghoul ? 18 : s.damage, s.heavy))
       stop = true
     }
   }
   if (stop || (c.dash ?? 0) < 1e-8) {
     delete c.dash
     a.z = 0
-    a.cooldown = ghoul ? 30 : a.name === 'ガーゴイル' ? 54 : s.recovery
-    if (!horse && !ghoul) {
-      sound(g, a, '石畳に着地', 12)
-      if (wyvern && c.snack) c.feast = 90
-    }
+    a.cooldown = ghoul ? 30 : s.recovery
   }
 }
 function advance(g: Game, a: Actor, s: Attack, local: boolean) {
@@ -736,6 +689,26 @@ export function fight(g: Game, input: CombatInput) {
       a.stun--
       continue
     }
+    if (a.name === 'ワイバーン' || a.name === 'ガーゴイル') {
+      const order = fly(
+        g,
+        a,
+        () => neighborhood(a),
+        targets,
+        behavior.think || a.hit === 5,
+        behavior.newEncounter,
+        heard?.name,
+        (b, damage, heavy) =>
+          pending.push(() => {
+            if (a.hp > 0) hurt(g, a, b, damage, heavy)
+          }),
+      )
+      if (order === 'stop') continue
+      if (order === 'walk') {
+        advance(g, a, s, behavior.newEncounter)
+        continue
+      }
+    }
     if (a.windup) {
       if (!--a.windup) finish(g, a, s, targets, pending)
       continue
@@ -757,7 +730,6 @@ export function fight(g: Game, input: CombatInput) {
       }
     }
     if (a.cooldown) {
-      if (a.name === 'ワイバーン' && a.hit) c.retreat = g.tick + 900
       a.cooldown--
       continue
     }
