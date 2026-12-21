@@ -1,4 +1,5 @@
 import { inlets } from './inlets'
+import { cellars } from './cellars'
 import { foundry, exposeVent } from './furnace'
 import { roost } from './roost'
 import { huntSigns } from './hunt'
@@ -17,6 +18,7 @@ import { mat } from './palette'
 import { cloister, hidesChapel, obscures, vault } from './church'
 
 const staticPart = (b: Game['props'][number]) =>
+  b.id.startsWith('cellar-') ||
   b.id.startsWith('roost-') ||
   b.kind === 'wall' ||
   b.kind === 'window' ||
@@ -92,6 +94,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       if (
         !b.house &&
         (b.kind === 'stone' ||
+          (b.floor < 0 && b.kind === 'post') ||
           b.kind === 'door' ||
           b.name === '街道の庇' ||
           b.name === '回廊の柱') &&
@@ -144,7 +147,12 @@ export function compose(draw: ReturnType<typeof pipeline>) {
         building(bg, h, cut.has(h.id), g.weather === '雨', g.generatorVersion >= 4)
     }
     foundry(p, g, visible)
+    const cellarLight =
+      player.floor < 0 && g.generatorVersion >= 5
+        ? cellars(bg, p, visible, cut, rebuild)
+        : undefined
     for (const b of visible) {
+      if (cellarLight && b.id.startsWith('cellar-') && b.kind !== 'door') continue
       if (b.name === '坑道の遮蔽板') continue
       if (b.id.startsWith('roost-')) {
         if (rebuild) roost(bg, b, cut.has(b.id) || !!b.falls)
@@ -248,7 +256,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       p,
       opaque,
       c,
-      ambient,
+      cellarLight ?? ambient,
       g.weather === '霧' && !player.floor ? 0.038 : 0.002,
       p.lamps,
       t,
