@@ -1,0 +1,82 @@
+import { noise } from '../world/noise'
+import type { House, Prop } from './model'
+
+// 軒から棟までの高さと棟の向き。雨・射線・降下・描画で共通の寸法を使う。
+const profiles: Record<string, [number, boolean]> = {
+  小屋: [1.88, false],
+  猟師宅: [2.93, true],
+  製材所: [1.52, false],
+  兵舎: [2.57, false],
+  塔: [0, false],
+  門楼: [0, false],
+  作業場: [1.85, true],
+  坑夫宅: [1.82, true],
+  工房: [2.15, false],
+  炉屋: [1.56, false],
+  農家: [2.74, false],
+  納屋: [3.47, true],
+  詰所: [2.89, true],
+  粉屋: [2.83, false],
+  施療棟: [3.8, false],
+  家屋: [3.34, true],
+  店: [2.77, false],
+  倉庫: [2.76, true],
+  漁師宅: [2.24, false],
+  舟小屋: [1.81, true],
+  渡守小屋: [3.14, true],
+  教会: [5.61, true],
+}
+export function roofProfile(h: House) {
+  return profiles[h.name] ?? profiles['農家']!
+}
+
+export function roofline(h: House) {
+  const [steep, north] = roofProfile(h)
+  const tall = ['家屋', '店', '倉庫', '粉屋'].includes(h.name)
+  const thatch = ['納屋', '漁師宅', '渡守小屋'].includes(h.name)
+  const width = north ? h.h : h.w,
+    depth = north ? h.w : h.h
+  const church = h.name === '教会'
+  const z = church
+    ? 3.35
+    : h.name === '門楼'
+      ? 4.44
+      : h.name === '塔'
+        ? h.id === 'B-h1'
+          ? 5.91
+          : 7.92
+        : tall
+          ? 3.92
+          : 2.58
+  const w = width + (!steep ? 0.59 : tall ? 1.3 : 0.94),
+    run = depth / 2 + (!steep ? 0.295 : church ? 0.43 : thatch ? 0.66 : tall ? 0.64 : 0.48)
+  const rise = church || !steep ? steep : steep + (noise(h.x, h.y) - 0.5) * 0.58,
+    peak = z + rise
+  return { z, w, run, rise, peak, north, tall, thatch, width, depth }
+}
+
+// 教会は身廊と左右の低い差し掛けに分ける。
+export function roofSections(h: House) {
+  const main = roofline(h)
+  if (h.name !== '教会' || main.run <= 3.55) return [main]
+  const rise = (1.36 * main.run) / (main.run - 3.15)
+  return [
+    { ...main, run: 3.55, rise: 3.56 },
+    { ...main, rise, peak: main.z + rise },
+  ]
+}
+export function roofHeight(h: House, x: number, y: number) {
+  const dx = Math.abs(x - h.x),
+    dy = Math.abs(y - h.y)
+  let top = 0
+  for (const { w, run, rise, peak, north } of roofSections(h)) {
+    const u = north ? dy : dx,
+      v = north ? dx : dy
+    if (u <= w / 2 && v <= run) top = Math.max(top, peak - (rise * v) / run)
+  }
+  return top
+}
+
+export function elevation(b: Prop) {
+  return b.name === '回廊の屋根' ? 3.46 : b.name === '街道の庇' ? 3.17 : 2.625
+}

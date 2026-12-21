@@ -1,3 +1,5 @@
+import { noise } from '../world/noise'
+export { noise }
 import { flightShadow, sail, stoneWing } from './membrane'
 // 8 m 四方の地面と建材を 1/16 m 単位で焼く。柄は世界座標に固定する。
 export const size = 128
@@ -18,12 +20,6 @@ export const mat = {
   fan: 13,
   carving: 14,
   beastShadow: 15,
-}
-export function noise(x: number, y: number) {
-  let h = Math.imul(x, 13931) ^ Math.imul(y, 173443)
-  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b)
-  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b)
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296
 }
 function soft(x: number, y: number, s: number) {
   const i = Math.floor(x / s),
