@@ -1,0 +1,102 @@
+import { expect, test } from 'vitest'
+import { distance, pos, type Prop } from '../src/game/model'
+import { start, door } from '../src/game/simulation'
+import { actions } from '../src/game/life'
+import { generate } from '../src/world/land'
+import { checkHunt, houndTrail } from '../src/world/hunt'
+import { addProp, blocked, move } from '../src/world/space'
+import { at, water } from '../src/world/terrain'
+import { Paint } from '../src/view/paint'
+import { huntSigns, logBridge } from '../src/view/hunt'
+
+const valley = generate(518)
+
+test('16B　猟犬が猟師宅裏から人狼の横道、餌場、浅瀬へ歩き、丸木橋へ迂回できる', () => {
+  const g = valley
+  expect(g.layoutSeed).toBeUndefined()
+  const atBank = g.actors.find((a) => a.name === 'トロール')!
+  const route = g.roads.find((r) => distance(r.points[0]!, houndTrail[0]!) === 0)!
+  const feet = pos(route.points[0]!)
+  for (const point of [...route.points.slice(1), at(434, 468), at(444.5, 468)]) {
+    move(g, feet, point.x - feet.x, point.y - feet.y)
+    expect(distance(feet, point)).toBeLessThan(1e-7)
+  }
+  expect(water(439, 477)).toBe('ford')
+  expect(water(439, 468)).toBe('bridge')
+  expect(water(439, 473)).toBe('river')
+  expect(distance(atBank, at(444.5, 477))).toBeLessThan(2)
+  expect(g.props.filter((b) => b.name === '兎の巣' && b.id.startsWith('hunt-'))).toHaveLength(4)
+  expect(g.actors.filter((a) => a.name === '兎' && a.home.x < 434 && a.home.y < 500)).toHaveLength(
+    2,
+  )
+  for (const y of [465, 470, 475, 482, 487]) expect(blocked(g, at(444.5, y), 1)).toBe(false)
+})
+
+test('猟師宅の裏木戸は内側でのみ横木を外せる。閉じて横木を戻すと外からは開かない', () => {
+  const g = start(structuredClone(valley), 518, '従士')
+  const rear = g.props.find((b) => b.house === 'A-h2' && b.name === '裏木戸')!
+  Object.assign(g.player, at(rear.x, rear.y + 0.8))
+  const use = (text: string) =>
+    actions(g, rear)
+      .find((a) => a.name === text)!
+      .start()
+  use('横木を抜く')
+  door(g, rear)
+  expect(rear.open).toBe(true)
+  door(g, rear)
+  use('横木を掛ける')
+  Object.assign(g.player, at(rear.x, rear.y - 0.8))
+  door(g, rear)
+  expect(rear.open).toBe(false)
+  expect(actions(g, rear).some((a) => a.name === '横木を抜く')).toBe(false)
+})
+
+test('川岸を狭める木だけを林縁へ戻し、丸木橋を塞ぐ岩は誤って移さない', () => {
+  const g = { ...valley, props: valley.props.slice(), repairs: [] }
+  const tree: Prop = {
+    ...at(444.8, 473),
+    id: 'fall',
+    kind: 'tree',
+    name: '楡',
+    w: 0.5,
+    h: 0.5,
+    hp: 1,
+    items: [],
+  }
+  addProp(g, tree)
+  expect(blocked(g, tree)).toBe(true)
+  const homes = g.actors.map((a) => a.home)
+  checkHunt(g)
+  expect(distance(tree, at(444.8, 473))).toBeLessThan(3)
+  expect(blocked(g, at(444.5, 473), 1)).toBe(false)
+  expect(g.actors.map((a) => a.home)).toEqual(homes)
+  const rock: Prop = { ...tree, ...at(440, 468), id: 'riverRock', kind: 'stone' }
+  addProp(g, rock)
+  expect(() => checkHunt(g)).toThrow('丸木橋')
+  expect(rock.x).toBe(440)
+  expect(() =>
+    checkHunt({
+      ...valley,
+      roads: valley.roads.filter((r) => distance(r.points[0]!, houndTrail[0]!) > 0),
+    }),
+  ).toThrow('猟犬の道')
+})
+
+test('猟師宅の鎖、足跡、炭窯、魚止め、茂み、丸木橋を四方向から描く', () => {
+  const g = valley
+  const p = new Paint()
+  const visible = g.props.filter((b) => b.id.startsWith('hunt-') && b.kind !== 'tree')
+  expect(visible.length).toBeGreaterThan(8)
+  for (const angle of [30, 120, 210, 300]) {
+    const camera = { x: 444, y: 468, k: 16, angle, alpha: 0, low: false }
+    for (const b of visible) {
+      p.start(camera, 0)
+      huntSigns(p, [b])
+      expect(p.count, b.id).toBeGreaterThan(0)
+      expect(p.data.subarray(0, p.count * 28).every(Number.isFinite)).toBe(true)
+    }
+    p.start(camera, 0)
+    logBridge(p)
+    expect(p.count).toBeGreaterThan(50)
+  }
+})
