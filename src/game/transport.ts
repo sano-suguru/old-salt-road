@@ -1,3 +1,4 @@
+import { landing } from './dock'
 // 10B節。荷台のID・積荷・座標を一体で更新し、停止中には動かさない。
 import { begin, exchange, label } from './items'
 import { accessible } from './inventory'
@@ -13,15 +14,6 @@ const grip = (b: Pos, a: number) => ({
   floor: b.floor,
 })
 
-// 桟橋は北岸にあり、二艘が並べる幅まで接岸できる。
-function landing(g: Game, b: Pos): Pos | undefined {
-  const pier = nearby(g, b, 4).find(
-    (p) => p.name === '桟橋' && Math.abs(p.x - b.x) <= 3 && b.y - p.y <= 1.5,
-  )
-  if (!pier) return undefined
-  const at = { ...pos(b), y: pier.y }
-  return blocked(g, at) ? undefined : at
-}
 function disembark(g: Game, b: Prop): void {
   if (b.kind === 'boat') {
     const land = landing(g, b)

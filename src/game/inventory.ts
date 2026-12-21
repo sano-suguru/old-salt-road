@@ -1,15 +1,6 @@
+import { landing } from './dock'
 import { description, label, loadError, mass, stack } from './catalog'
-import {
-  distance,
-  notify,
-  pos,
-  sound,
-  uid,
-  type Game,
-  type Pos,
-  type Prop,
-  type Stack,
-} from './model'
+import { notify, pos, sound, uid, type Game, type Pos, type Prop, type Stack } from './model'
 import { addProp, barrier, clearBag, gap, nearby } from '../world/space'
 
 export function accessible(g: Game, prop: Prop) {
@@ -85,8 +76,10 @@ export function transferPlan(g: Game, id: string, container: Prop | null, count?
   if (container && !accessible(g, container)) {
     return { error: '収納のそばで扱う' }
   }
-  if (container?.kind === 'boat' && container.dock && distance(container, container.dock) > 1.5) {
-    return { error: '荷物は接岸してから' }
+  if (container?.kind === 'boat' && !landing(g, container)) return { error: '荷物は接岸してから' }
+  if (!container && p.ride) {
+    const ride = nearby(g, p, 1.5).find((b) => b.id === p.ride)
+    if (ride?.kind === 'boat') return { error: '舟の荷台に積むか、桟橋に降りて置く' }
   }
   const carrying = clone(p.items)
   const storage = clone(container?.items ?? [])
