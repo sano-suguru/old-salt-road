@@ -98,3 +98,9 @@ export function routes() {
     ],
   }))
 }
+
+export const crossings = [
+  { x: 561, y: 1510, floor: 0, w: 11, h: 5, name: '石橋' },
+  { x: 439, y: 490, floor: 0, w: 8, h: 4, name: '上流の橋' },
+  { x: 440, y: 468, floor: 0, w: 8, h: 2.2, name: '林の小橋' },
+]

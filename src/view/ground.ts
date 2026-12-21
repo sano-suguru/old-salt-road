@@ -1,5 +1,7 @@
+import { shore, quay, span } from './bank'
+import { nearby } from '../world/space'
 import { type Game, type House } from '../game/model'
-import { water } from '../world/terrain'
+import { water, crossings } from '../world/terrain'
 import { mat, noise } from './palette'
 import { type Camera, type Paint, white, rock } from './paint'
 
@@ -18,6 +20,12 @@ export function land(p: Paint, g: Game, c: Camera, homes: House[], waves: Paint)
     under ? mat.stone : mat.meadow,
   )
   if (under) return
+  for (const b of crossings)
+    if (Math.abs(x0 - b.x) < radius + 6 && Math.abs(y0 - b.y) < radius + 3) span(p, b)
+  const piers = nearby(g, { x: x0, y: y0, floor: 0 }, radius + 3).filter(
+    (b) => b.kind === 'sign' && b.name === '桟橋',
+  )
+  for (const b of piers) quay(p, b.x, b.y)
   const roads = []
   for (const road of g.roads) {
     const points = road.points
@@ -81,12 +89,7 @@ export function land(p: Paint, g: Game, c: Camera, homes: House[], waves: Paint)
             bridge ? rock : ford ? 0xf9d5af : white,
             bridge ? mat.stone : mat.water,
           )
-          if (bridge)
-            for (const s of [-1, 1]) {
-              if (water(x + 0.5, y + 0.5 + s, g.template) === 'bridge') continue
-              p.box(x + 0.5, y + 0.5 + s * 0.4, 0, 1, 0.25, 0.42, rock, mat.stone)
-              p.box(x + 0.5, y + 0.5 + s * 0.4, 0.42, 0.98, 0.32, 0.1, 0xb0a28a)
-            }
+          if (!bridge && !ford) shore(p, x + 0.5, y + 0.5, g.template, c.low || (c.level ?? 0) > 1)
           continue
         }
       }
@@ -105,12 +108,19 @@ export function land(p: Paint, g: Game, c: Camera, homes: House[], waves: Paint)
           p.ground(x + r, y + s, 0, 0.08 + s * 0.15, 0.08, s > 0.4 ? 0xdcb67b : 0x79573c)
         continue
       }
+      if (
+        nearStream &&
+        (piers.some((b) => Math.abs(x + r - b.x) < 3.3 && Math.abs(y + s - b.y + 0.5) < 1.22) ||
+          crossings.some((b) => Math.abs(x + r - b.x) < b.w / 2 && Math.abs(y + s - b.y) < b.h / 2))
+      )
+        continue
       const patch = noise(x >> 2, y >> 2)
       if (r > patch * 0.63 + 0.16) continue
       if (
-        homes.some(
-          (h) => Math.abs(x + r - h.x) < h.w / 2 + 0.15 && Math.abs(y + s - h.y) < h.h / 2 + 0.15,
-        )
+        homes.some((h) => {
+          const edge = h.name === '教会' || h.name === '施療棟' ? 3 : 0.15
+          return Math.abs(x + r - h.x) < h.w / 2 + edge && Math.abs(y + s - h.y) < h.h / 2 + edge
+        })
       )
         continue
       const grass = s > 0.8 ? 0xe9bf6b : s > 0.54 ? 0xb9bb6e : 0x657238
