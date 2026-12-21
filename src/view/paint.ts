@@ -1,5 +1,6 @@
 import type { Pos, Prop } from '../game/model'
 import { Batch } from './batch'
+import { mat } from './palette'
 
 export type Camera = {
   motion?: import('./motion').Motion
@@ -62,6 +63,8 @@ export class Paint extends Batch {
   ground(x: number, y: number, z: number, w: number, h: number, c: number, m = 0, angle = 0) {
     const a = Math.cos(angle),
       b = Math.sin(angle)
+    // 影・血痕・粉は1枚の輪郭を使う。8 mの床タイルとして切ると透明な隅しか残らない。
+    const decal = m === mat.leaf || m >= mat.ring
     this.quad(
       x - (w * a - h * b) / 2,
       y - (w * b + h * a) / 2,
@@ -74,8 +77,8 @@ export class Paint extends Batch {
       0,
       c,
       m,
-      m >= 10 ? 1 : w / 8,
-      m >= 10 ? 1 : h / 8,
+      decal ? 1 : w / 8,
+      decal ? 1 : h / 8,
     )
   }
   // 手前の二面と上面。片側だけの斜材は quad で直接登録する。
