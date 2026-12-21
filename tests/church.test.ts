@@ -85,7 +85,12 @@ test('納骨堂を戸口から逆に抜ける。鐘がなくても鉄格子の�
   }
   expect(barrier(g, at(586, 1499, -1), at(589, 1499, -1), 'shot')).toBe(part('bars'))
   checkChurch(g)
-  Object.assign(g.player, at(585, 1496.5, -1))
+  // 幅の狭い南の回廊を、実際の移動判定で搬入口から逆行する。
+  for (const to of [at(604, 1488), at(604, 1503), at(585, 1503), at(585, 1496.5)]) {
+    move(g, g.player, to.x - g.player.x, to.y - g.player.y)
+    expect(g.player.x).toBeCloseTo(to.x)
+    expect(g.player.y).toBeCloseTo(to.y)
+  }
   stairs(g, part('tower-return'))
   expect(g.player.floor).toBe(0)
   expect(blocked(g, g.player)).toBe(false)
