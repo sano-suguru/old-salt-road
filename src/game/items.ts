@@ -1,0 +1,416 @@
+import { description, label, stack } from './catalog'
+import { accessible, equip, exchange, transfer, remove, type Cost } from './inventory'
+import {
+  distance,
+  notify,
+  pos,
+  sound,
+  uid,
+  type Game,
+  type Prop,
+  type Pos,
+  type Stack,
+} from './model'
+import { inside, nearby } from '../world/space'
+import { water } from '../world/terrain'
+export {
+  label,
+  stack,
+  capacity,
+  slots,
+  mass,
+  kit,
+  isBulky,
+  validStack,
+  validLoadout,
+} from './catalog'
+export { equip, swap, transfer, fill, exchange } from './inventory'
+
+// 予約は保存しない。死亡、離脱、読込時は未確定の出力も消える。
+type Order = { name: string; left: number; total: number; at: Pos; complete: () => void }
+const orders = new WeakMap<Game, Order>()
+export function work(g: Game) {
+  return orders.get(g)
+}
+export function begin(g: Game, name: string, seconds: number, complete: () => void) {
+  if (orders.has(g) || g.player.rest > 0 || g.player.hp <= 0) {
+    notify(g, '今は別の作業ができない')
+    return false
+  }
+  const total = Math.max(1, Math.round(seconds * 30))
+  orders.set(g, { name, left: total, total, at: pos(g.player), complete })
+  notify(g, name + '　' + seconds + '秒')
+  return true
+}
+function covered(g: Game, p: Pos) {
+  return p.floor < 0 || !!inside(g, p) || nearby(g, p, 0).some((b) => b.kind === 'roof' && b.hp > 0)
+}
+function raining(g: Game, p: Pos) {
+  return g.weather === '雨' && !covered(g, p)
+}
+const ovens = new WeakMap<Game, { count: number; list: Prop[] }>()
+function hearths(g: Game) {
+  const cache = ovens.get(g)
+  if (cache?.count === g.props.length) return cache.list
+  const list = g.props.filter((b) => b.kind === 'hearth')
+  ovens.set(g, { count: g.props.length, list })
+  return list
+}
+export function advanceItems(g: Game, interrupted: boolean) {
+  const p = g.player
+  const action = orders.get(g)
+  if (action) {
+    if (interrupted || p.hp <= 0 || distance(p, action.at) > 0.001) {
+      orders.delete(g)
+      notify(g, action.name + 'を中断した')
+    } else if (--action.left <= 0) {
+      orders.delete(g)
+      action.complete()
+    }
+  }
+  for (const s of p.items) {
+    if (!s.litUntil) continue
+    if (s.litUntil <= g.time || s.slot !== 'off' || raining(g, p)) {
+      s.litUntil = 0
+      notify(g, '松明が消えた')
+    }
+  }
+  for (const h of hearths(g)) {
+    if (!h.fuel || h.hp <= 0) continue
+    // 干し肉の加工は火がついていた時間だけ進む。終了時刻を過ぎた分は数えない。
+    if (h.stage && h.ready !== undefined) {
+      const through = Math.min(g.time, h.fuel)
+      h.stage -= Math.max(0, through - h.ready)
+      h.ready = g.time
+      if (h.stage <= 0.00001) {
+        h.items.push(stack(uid(g), 'meat', 1, through))
+        delete h.stage
+        delete h.ready
+      }
+    }
+    if (h.fuel <= g.time || raining(g, h)) h.fuel = 0
+  }
+}
+function heal(g: Game, s: Stack): void {
+  const p = g.player
+  const bandage = s.item === 'bandage'
+  if (!p.bleeding && (!bandage || p.hp >= 100)) {
+    notify(g, bandage ? '手当てする傷がない' : '出血していない')
+    return
+  }
+  begin(g, label(s.item) + 'で手当て', 3, (): void => {
+    const current = p.items.find((i) => i.id === s.id)
+    if (!current || (!p.bleeding && (!bandage || p.hp >= 100))) {
+      notify(g, '手当てを中断した')
+      return
+    }
+    remove(p.items, current, 1)
+    p.bleeding = false
+    p.bleedTicks = 0
+    if (bandage) p.hp = Math.min(100, p.hp + 5)
+    notify(g, '傷を巻いた')
+  })
+}
+export function use(g: Game, id: string): void {
+  const p = g.player
+  const s = p.items.find((i) => i.id === id)
+  if (!s) {
+    notify(g, '見当たらない')
+    return
+  }
+  if (s.item === 'flask') {
+    if (!s.water) {
+      notify(g, '革袋が空だ')
+      return
+    }
+    if (s.dirty) {
+      notify(g, '汚水は鍋で沸かしてから')
+      return
+    }
+    if (p.water >= 100) {
+      notify(g, '喉は渇いていない')
+      return
+    }
+    s.water--
+    p.water = Math.min(100, p.water + 25)
+    notify(g, '水を一口飲んだ')
+    return
+  }
+  if (s.item === 'clean' || s.item === 'bandage') {
+    heal(g, s)
+    return
+  }
+  if (s.item === 'torch') {
+    if (s.litUntil && s.litUntil > g.time) {
+      s.litUntil = 0
+      notify(g, '松明を消した')
+      return
+    }
+    if (s.litUntil !== undefined) {
+      notify(g, '新しい松明が要る')
+      return
+    }
+    if (raining(g, p)) {
+      notify(g, '雨の下では火がつかない')
+      return
+    }
+    if (s.slot !== 'off') equip(g, id)
+    const torch = p.items.find((i) => i.id === id && i.slot === 'off')
+    if (torch) {
+      torch.litUntil = g.time + 3600
+      notify(g, '松明に火を点けた')
+    }
+    return
+  }
+  const info = description(s.item)
+  if (s.expires && s.expires[0]! <= g.time) {
+    notify(g, '傷んでいる。畑で捨てられる')
+    return
+  }
+  if (info.food) {
+    if (p.food >= 100) {
+      notify(g, '腹はいっぱいだ')
+      return
+    }
+    p.food = Math.min(100, p.food + info.food)
+    remove(p.items, s, 1)
+    notify(g, info.name + 'を食べた')
+    return
+  }
+  if (s.item === 'raw' || s.item === 'fish') {
+    notify(g, '炉で焼いてから食べる')
+    return
+  }
+  equip(g, id)
+}
+type Recipe = {
+  output: Cost
+  take: Cost
+  seconds: number
+  tool?: string
+  fire?: boolean
+  target?: string
+  name?: string
+}
+const basics: Recipe[] = [
+  { take: { branch: 2, stone: 1 }, output: { wood: 1 }, seconds: 4 },
+  { take: { branch: 3 }, output: { crudeStaff: 1 }, seconds: 4 },
+  { take: { stone: 2, branch: 1 }, output: { crudeKnife: 1 }, seconds: 4 },
+  { take: { branch: 2, stone: 2 }, output: { crudeMallet: 1 }, seconds: 5 },
+  { take: { linen: 1 }, output: { cloth: 3 }, tool: 'blade', seconds: 3 },
+  { take: { straw: 2 }, output: { rope: 1 }, seconds: 5 },
+  { take: { panel: 1 }, output: { wood: 2 }, seconds: 4 },
+  { take: { panel: 1 }, output: { plank: 1 }, seconds: 4 },
+  { take: { plank: 1 }, output: { wood: 1 }, seconds: 4 },
+  { take: { log: 1 }, output: { plank: 2 }, tool: 'axe', seconds: 6 },
+  { take: { plank: 2, iron: 1 }, output: { wheel: 1 }, tool: 'mallet', seconds: 10 },
+  { take: { branch: 2, iron: 1 }, output: { arrow: 4 }, tool: 'knife', seconds: 6 },
+  { take: { branch: 2, iron: 1 }, output: { bolt: 3 }, tool: 'knife', seconds: 6 },
+]
+const cooking: Recipe[] = [
+  { take: { raw: 1 }, output: { roast: 1 }, seconds: 6, fire: true },
+  { take: { fish: 1 }, output: { cooked: 1 }, seconds: 6, fire: true },
+  { take: { flour: 1, water: 1 }, output: { bread: 1 }, seconds: 8, fire: true },
+  { take: { iron: 1 }, output: { nail: 8 }, seconds: 8, tool: 'mallet', fire: true },
+]
+const blades = ['knife', 'sword', 'axe', 'poleaxe', 'greatsword', 'crudeKnife']
+function repair(s: Stack): Recipe {
+  const item = s.item
+  const plan: Recipe = {
+    target: s.id,
+    take: { plank: 1 },
+    tool: 'mallet',
+    output: {},
+    seconds: 6,
+    name: label(item) + 'を補修 ＋' + Math.min(20, description(item).wear - s.wear),
+  }
+  if (['mail', 'helmet'].includes(item)) plan.take = { iron: 2 }
+  else if (['leather', 'sling', ...blades, 'spear', 'bill', 'javelin'].includes(item)) {
+    delete plan.tool
+    plan.take =
+      item === 'leather'
+        ? { cloth: 2, rope: 1 }
+        : item === 'sling'
+          ? { cloth: 1 }
+          : { whetstone: 1 }
+  }
+  return plan
+}
+function toolFor(g: Game, id: string) {
+  return g.player.items.find(
+    (s) =>
+      s.wear !== 0 &&
+      (s.item === id ||
+        (id === 'blade' && blades.includes(s.item)) ||
+        (id === 'mallet' && s.item === 'crudeMallet') ||
+        (id === 'knife' && s.item === 'crudeKnife')),
+  )
+}
+function cost(c: Cost) {
+  return Object.entries(c)
+    .map(([id, n]) => label(id) + '×' + n)
+    .join('・')
+}
+function flowing(g: Game) {
+  const p = g.player
+  if (p.floor !== 0) return false
+  for (let i = 0; i < 8; i++) {
+    const w = water(
+      p.x + Math.cos((i * Math.PI) / 4) * 1.5,
+      p.y + Math.sin((i * Math.PI) / 4) * 1.5,
+      g.template,
+    )
+    if (w === 'river' || w === 'ford') return true
+  }
+  return false
+}
+type Choice = { name: string; start: () => void }
+function craft(g: Game, r: Recipe, h?: Prop): Choice {
+  const toolName = r.tool === 'blade' ? '刃物' : r.tool ? label(r.tool) : ''
+  const title = r.name ?? cost(r.output)
+  const name =
+    title + ' ← ' + cost(r.take) + (toolName ? '・' + toolName : '') + '　' + r.seconds + '秒'
+  function check() {
+    if (h && !accessible(g, h)) return '設備から離れた'
+    if (r.fire && (h?.fuel ?? 0) <= g.time) return '火を起こす必要がある'
+    if (r.tool && !toolFor(g, r.tool)) return toolName + 'が要る'
+    if (
+      r.target &&
+      !g.player.items.some((s) => s.id === r.target && s.wear < description(s.item).wear)
+    )
+      return '補修する品が見当たらない'
+    if (r.output.whetstone && !flowing(g)) return '沢で石を研ぐ'
+    return ''
+  }
+  return {
+    name,
+    start: (): void => {
+      const reason = check()
+      if (reason) {
+        notify(g, reason)
+        return
+      }
+      if (!exchange(g, r.take, r.output, true, true)) return
+      begin(g, title, r.seconds, (): void => {
+        const invalid = check()
+        if (invalid) {
+          notify(g, invalid)
+          return
+        }
+        if (!exchange(g, r.take, r.output, false, true)) return
+        const target = g.player.items.find((s) => s.id === r.target)
+        if (target) target.wear = Math.min(description(target.item).wear, target.wear + 20)
+        const tool = r.tool && toolFor(g, r.tool)
+        if (tool && tool.wear > 0) {
+          tool.wear--
+          if (tool.wear <= 5) notify(g, label(tool.item) + '　残り' + tool.wear + '回')
+        }
+        if (!tool || tool.wear < 0 || tool.wear > 5) notify(g, title + '　完了')
+      })
+    },
+  }
+}
+function fireChoices(g: Game, h: Prop): Choice[] {
+  const options: Choice[] = []
+  const lit = () => (h.fuel ?? 0) > g.time
+  const valid = () => accessible(g, h) && !raining(g, h)
+  const dry = () => h.stage === undefined && covered(g, h)
+  const stoke = (meat: boolean): void => {
+    if (!valid()) {
+      notify(g, '雨にさらされた炉は使えない')
+      return
+    }
+    if (meat && !dry()) {
+      notify(g, '干し肉を作るには屋根のある空いた炉が必要だ')
+      return
+    }
+    const payment: Cost = meat ? { raw: 1, wood: 1 } : { wood: 1 }
+    if (!exchange(g, payment, {}, false, true)) return
+    h.fuel = Math.max(g.time, h.fuel ?? 0) + 7200
+    if (meat) {
+      h.stage = 7200
+      h.ready = g.time
+    } else if (h.stage) h.ready = g.time
+    sound(g, h, '薪がはぜる', 4)
+    notify(g, meat ? '肉を干し始めた' : '炉に薪をくべた')
+  }
+  options.push({
+    name:
+      (lit() ? '薪を足す' : '炉に火を起こす') + '　薪1・4秒' + (covered(g, h) ? '' : '　雨ざらし'),
+    start: (): void => {
+      if (!valid()) {
+        notify(g, '雨にさらされた炉は使えない')
+        return
+      }
+      if (exchange(g, { wood: 1 }, {}, true, true))
+        begin(g, '炉に薪をくべる', 4, () => stoke(false))
+    },
+  })
+  if (lit() && dry())
+    options.push({ name: '肉を干す　生肉1・薪1・作中2時間', start: () => stoke(true) })
+  for (const s of h.items.filter((held) => held.item === 'meat')) {
+    options.push({ name: '干し肉を取る', start: () => transfer(g, s.id, h) })
+  }
+  if (!lit()) return options
+  const dirty = () => g.player.items.find((s) => s.dirty && s.water === 2)
+  const boilable = () => valid() && lit() && toolFor(g, 'pot') && dirty()
+  options.push({
+    name: '湯を沸かす　鍋・汚水2口・12秒',
+    start: (): void => {
+      if (!boilable()) {
+        notify(g, '鍋と汚水二口が要る')
+        return
+      }
+      begin(g, '汚水を沸かす', 12, (): void => {
+        const s = boilable()
+        if (!s) {
+          notify(g, '湯を沸かせなかった')
+          return
+        }
+        s.dirty = false
+        notify(g, '二口の飲み水ができた')
+      })
+    },
+  })
+  return [...options, ...cooking.map((r) => craft(g, r, h))]
+}
+export function recipes(g: Game, prop?: Prop): Choice[] {
+  if (prop) {
+    const choices = prop.kind === 'hearth' ? fireChoices(g, prop) : []
+    if ((prop.kind === 'hearth' && (prop.fuel ?? 0) > g.time) || prop.name.includes('洗い場')) {
+      choices.push(
+        craft(
+          g,
+          {
+            take: { cloth: 1, water: 1 },
+            output: { clean: 1 },
+            tool: 'pot',
+            seconds: 8,
+            fire: prop.kind === 'hearth',
+          },
+          prop,
+        ),
+      )
+    }
+    if (prop.kind === 'field') {
+      for (const s of g.player.items) {
+        if (s.expires && s.expires[0]! <= g.time)
+          choices.push({
+            name: '傷んだ' + label(s.item) + 'を捨てる',
+            start: (): void => {
+              const current = g.player.items.find((i) => i.id === s.id)
+              if (accessible(g, prop) && current?.expires && current.expires[0]! <= g.time) {
+                remove(g.player.items, current, 1)
+                notify(g, '畑に埋めた')
+              }
+            },
+          })
+      }
+    }
+    return choices
+  }
+  const repairs = g.player.items.filter((s) => s.wear < description(s.item).wear).map(repair)
+  const plans = [...repairs, ...basics]
+  if (flowing(g)) plans.push({ take: { stone: 2 }, output: { whetstone: 1 }, seconds: 6 })
+  return plans.map((r) => craft(g, r))
+}

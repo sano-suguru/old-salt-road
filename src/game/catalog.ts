@@ -1,0 +1,205 @@
+// 24〜24B節。重量はグラム、期限は作中時間。携行方法は許される装備欄と袋の別。
+import design from '../../data/design.json'
+import type { Job, Slot, Stack } from './model'
+
+type Item = {
+  name: string
+  grams: number
+  limit: number
+  wear: number
+  slot?: Slot
+  long?: boolean
+  both?: boolean
+  bulky?: boolean
+  hours?: number
+  food?: number
+}
+function defineItem(name: string, grams: number, limit = 1, details: Partial<Item> = {}): Item {
+  return { name, grams, limit, wear: -1, ...details }
+}
+const carried = { slot: 'hand', bulky: true, both: true } as const
+const catalog: Record<string, Item> = Object.create(null)
+for (const w of design.weapons) {
+  catalog[w.id] = defineItem(w.name, w.massG, 1, {
+    slot: 'hand',
+    long: !['knife', 'sling'].includes(w.id),
+    both: w.hands === 2,
+    wear: w.durability,
+  })
+}
+Object.assign(catalog, {
+  shield: defineItem('木盾', 3200, 1, { slot: 'off', long: true, wear: 40 }),
+  buckler: defineItem('小盾', 1400, 1, { slot: 'off', long: true, wear: 28 }),
+  arrow: defineItem('矢', 40, 12),
+  bolt: defineItem('太矢', 70, 8),
+  coat: defineItem('厚い上着', 3500, 1, { slot: 'armor' }),
+  leather: defineItem('革の胴着', 2300, 1, { slot: 'armor', wear: 40 }),
+  mail: defineItem('鎖帷子', 7000, 1, { slot: 'armor', wear: 70 }),
+  helmet: defineItem('鉄兜', 1600, 1, { slot: 'head', wear: 45 }),
+  cloth: defineItem('布', 100, 4),
+  clean: defineItem('清潔な布', 100, 4),
+  bandage: defineItem('包帯', 100, 4),
+  bread: defineItem('パン', 300, 3, { hours: 48, food: 25 }),
+  meat: defineItem('干し肉', 200, 3, { hours: 168, food: 35 }),
+  flask: defineItem('革袋', 200),
+  pot: defineItem('鍋', 1000),
+  plank: defineItem('板', 2000, 2, carried),
+  nail: defineItem('釘', 20, 20),
+  linen: defineItem('麻服', 500, 1, { slot: 'body' }),
+  shoes: defineItem('靴', 400, 1, { slot: 'feet' }),
+  rough: defineItem('粗衣', 300, 1, { slot: 'body' }),
+  bag: defineItem('肩袋', 600, 1, { slot: 'bag' }),
+  pack: defineItem('丈夫な袋', 1000, 1, { slot: 'bag' }),
+  mallet: defineItem('金槌', 800, 1, { slot: 'hand' }),
+  sledge: defineItem('大槌', 4000, 1, { slot: 'hand', both: true, long: true }),
+  log: defineItem('丸太', 5000, 1, carried),
+  panel: defineItem('戸板', 4000, 1, carried),
+  branch: defineItem('枝', 200, 4),
+  stone: defineItem('石', 400, 4),
+  straw: defineItem('藁束', 500, 4),
+  wood: defineItem('薪', 600, 4),
+  flint: defineItem('火打ち道具', 150),
+  apple: defineItem('リンゴ', 150, 4, { food: 10 }),
+  torch: defineItem('松明', 500, 1, { slot: 'off' }),
+  whetstone: defineItem('砥石', 300),
+  key: defineItem('鍵', 50),
+  rope: defineItem('縄', 400, 4),
+  wheel: defineItem('車輪', 3000, 1, carried),
+  iron: defineItem('鉄片', 250, 8),
+  grain: defineItem('穀物', 200, 8),
+  flour: defineItem('粉', 200, 8, { hours: 72 }),
+  raw: defineItem('生肉', 300, 3, { hours: 12 }),
+  roast: defineItem('焼き肉', 300, 3, { hours: 36, food: 30 }),
+  fish: defineItem('魚', 350, 3, { hours: 12 }),
+  cooked: defineItem('焼き魚', 350, 3, { hours: 36, food: 22 }),
+  crudeStaff: defineItem('粗い杖', 1000, 1, { slot: 'hand', both: true, long: true, wear: 5 }),
+  crudeKnife: defineItem('欠けた小刀', 350, 1, { slot: 'hand', wear: 5 }),
+  crudeMallet: defineItem('木の金槌', 800, 1, { slot: 'hand', wear: 5 }),
+})
+
+export function description(id: string): Item {
+  const info = catalog[id]
+  if (!info) throw new RangeError('未登録の品目 ' + id)
+  return info
+}
+export function label(id: string) {
+  return id === 'water' ? '飲用水' : (catalog[id]?.name ?? id)
+}
+export function stack(id: string, item: string, count = 1, time = 50400): Stack {
+  const { wear, hours, limit } = description(item)
+  if (!Number.isInteger(count) || count < 1 || count > limit)
+    throw new RangeError('束の数量が不正です ' + item + ' ' + count)
+  const s: Stack = { id, item, count, wear }
+  if (hours) s.expires = Array<number>(count).fill(time + hours * 3600)
+  if (item === 'flask') s.water = 0
+  return s
+}
+export function validStack(s: Stack): boolean {
+  const info = catalog[s.item]
+  if (!info || !Number.isInteger(s.count) || s.count < 1 || s.count > info.limit) return false
+  if (!Number.isInteger(s.wear) || s.wear > info.wear || s.wear < (info.wear < 0 ? -1 : 0))
+    return false
+  if (
+    s.slot !== undefined &&
+    s.slot !== info.slot &&
+    !(s.slot === 'back' && !info.bulky && (info.slot === 'hand' || info.long))
+  )
+    return false
+  if (s.item === 'flask') {
+    if (
+      !Number.isInteger(s.water) ||
+      s.water! < 0 ||
+      s.water! > 4 ||
+      (s.dirty !== undefined && typeof s.dirty !== 'boolean')
+    )
+      return false
+  } else if (s.water !== undefined || s.dirty !== undefined) return false
+  if (s.loaded !== undefined && (s.item !== 'crossbow' || typeof s.loaded !== 'boolean'))
+    return false
+  if (
+    s.litUntil !== undefined &&
+    (s.item !== 'torch' || !Number.isFinite(s.litUntil) || s.litUntil < 0)
+  )
+    return false
+  return info.hours
+    ? Array.isArray(s.expires) &&
+        s.expires.length === s.count &&
+        s.expires.every((t, i, a) => Number.isFinite(t) && t >= 0 && (i === 0 || t >= a[i - 1]!))
+    : s.expires === undefined
+}
+export function mass(items: Stack[]) {
+  return items.reduce(
+    (sum, s) =>
+      sum + description(s.item).grams * s.count + (s.water ?? 0) * 250 + (s.loaded ? 70 : 0),
+    0,
+  )
+}
+export function slots(items: Stack[]) {
+  return items.filter((s) => !s.slot).length
+}
+export function capacity(items: Stack[]) {
+  const bag = items.find((s) => s.slot === 'bag')
+  return !bag ? 0 : bag.item === 'pack' ? 12 : 8
+}
+export function isBulky(items: Stack[]) {
+  return items.some((s) => description(s.item).bulky)
+}
+export function loadError(items: Stack[]) {
+  if (mass(items) > 26000) return '総重量が26 kgを超える'
+  const equipped = items.filter((s) => s.slot)
+  const used = new Set(equipped.map((s) => s.slot))
+  if (used.size !== equipped.length) return '装備欄が空いていない'
+  if (used.has('off') && items.some((s) => s.slot === 'hand' && description(s.item).both))
+    return '両手が必要だ。副手を空けてほしい'
+  if (used.has('armor') && !used.has('body')) return '防具の下に麻服か粗衣が要る'
+  for (const s of items) {
+    if (s.slot) continue
+    const info = description(s.item)
+    if (info.bulky) return '両手がふさがっている'
+    if (info.long) return '手と背がふさがっている'
+    if (info.slot === 'bag') return '袋は袋に入らない'
+  }
+  return slots(items) > capacity(items) ? '袋に空きがない' : ''
+}
+export function validLoadout(items: Stack[]) {
+  return !loadError(items)
+}
+
+export function kit(job: Job, respawn = false): Stack[] {
+  const items: Stack[] = []
+  function add(item: string, slot?: Slot, count = 1) {
+    const s = stack('start-' + item, item, count)
+    if (slot) s.slot = slot
+    if (item === 'flask') s.water = 1
+    items.push(s)
+  }
+  add(respawn ? 'rough' : 'linen', 'body')
+  add('bag', 'bag')
+  if (respawn) return items
+  add('shoes', 'feet')
+  for (const item of ['clean', 'flask', 'bread', 'flint']) add(item)
+  switch (job) {
+    case '従士':
+      add('sword', 'hand')
+      add('shield', 'off')
+      add('coat', 'armor')
+      break
+    case '弓兵':
+      add('bow', 'hand')
+      add('arrow', undefined, 6)
+      add('knife', 'back')
+      break
+    case '工兵':
+      add('axe', 'hand')
+      add('mallet', 'back')
+      add('nail', undefined, 4)
+      break
+    case '修道騎士':
+      add('mace', 'hand')
+      add('bandage', undefined, 2)
+      add('coat', 'armor')
+      break
+  }
+  if (!validLoadout(items)) throw new RangeError('初期装備を運べない ' + job)
+  return items
+}
