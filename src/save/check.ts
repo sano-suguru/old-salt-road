@@ -1,0 +1,282 @@
+import design from '../../data/design.json'
+import type { Fighter, Game, House, Kind, Pos, Stack } from '../game/model'
+import { validLoadout, validStack } from '../game/catalog'
+
+const kinds = new Set<Kind>([
+  'door',
+  'wall',
+  'window',
+  'stone',
+  'well',
+  'shelf',
+  'bed',
+  'hearth',
+  'torch',
+  'tree',
+  'apple',
+  'grain',
+  'branch',
+  'rock',
+  'straw',
+  'fish',
+  'field',
+  'log',
+  'scrap',
+  'stairs',
+  'bell',
+  'bag',
+  'cart',
+  'boat',
+  'facility',
+  'loom',
+  'grave',
+  'post',
+  'floor',
+  'roof',
+  'crate',
+  'sign',
+])
+
+export class Unsupported extends Error {
+  constructor() {
+    super('この版では読み込めない世界です。新しい版の旧塩街道をお試しください。')
+  }
+}
+export function checkVersion(g: Pick<Game, 'schemaVersion' | 'generatorVersion'>) {
+  if (g.schemaVersion !== 1 || g.generatorVersion !== 1) throw new Unsupported()
+}
+
+const bounded = (n: number, min = 0, max = Number.MAX_SAFE_INTEGER) =>
+  Number.isFinite(n) && n >= min && n <= max
+const natural = (n: number) => Number.isSafeInteger(n) && n >= 0
+const optional = (n?: number) => n === undefined || Number.isFinite(n)
+const flag = (value?: boolean) => value === undefined || typeof value === 'boolean'
+const text = (s: string) => typeof s === 'string' && s.length <= 512 && !/[<>"'&]/.test(s)
+const location = (p: Pos) =>
+  bounded(p.x, 0, design.widthM) &&
+  p.x < design.widthM &&
+  bounded(p.y, 0, design.heightM) &&
+  p.y < design.heightM &&
+  (p.floor === 0 || p.floor === -1)
+const rect = (p: House) =>
+  location(p) && text(p.name) && bounded(p.w, 0.01, 128) && bounded(p.h, 0.01, 128)
+
+function requireField(condition: boolean, field: string) {
+  if (!condition) throw new Error('保存データの' + field + 'が不正です。')
+}
+
+// 同じ束が棚と人物の双方に残る場合も、次の通番で衝突する場合も拒む。
+function checkWorld(g: Game) {
+  const ids = new Set<string>()
+  function register(id: string) {
+    requireField(
+      text(id) &&
+        id.length > 0 &&
+        !ids.has(id) &&
+        (!/^new-\d+$/.test(id) || Number(id.slice(4)) <= g.serial),
+      '識別子',
+    )
+    ids.add(id)
+  }
+  function items(list: Stack[], equipment = false) {
+    requireField(Array.isArray(list), '持ち物')
+    for (const s of list) {
+      register(s.id)
+      requireField(
+        text(s.item) && validStack(s) && (equipment || s.slot === undefined),
+        '品目、数量または所有先',
+      )
+    }
+  }
+  function fighter(p: Fighter) {
+    register(p.id)
+    if (p.combat !== undefined) {
+      const c = p.combat
+      const swing = c.swing
+      requireField(
+        typeof c === 'object' &&
+          !Array.isArray(c) &&
+          [c.draw, c.aggressor, c.quarry, c.victim, c.entry, c.mount, c.snack, c.special].every(
+            (s) => s === undefined || text(s),
+          ) &&
+          [c.barked, c.warned, c.beast, c.eaten].every(flag) &&
+          [
+            c.aim,
+            c.death,
+            c.pullUntil,
+            c.runUntil,
+            c.waitUntil,
+            c.outside,
+            c.dash,
+            c.exposed,
+            c.hidden,
+            c.stare,
+            c.gazeUntil,
+            c.retreat,
+            c.feast,
+            c.ignoreFood,
+            c.height,
+          ].every(optional) &&
+          (swing === undefined ||
+            (text(swing.id) &&
+              natural(swing.elapsed) &&
+              natural(swing.duration) &&
+              Array.isArray(swing.hits) &&
+              swing.hits.every(text))),
+        '戦闘記録',
+      )
+    }
+    requireField(
+      location(p) &&
+        bounded(p.hp, 0, 1000) &&
+        Number.isFinite(p.angle) &&
+        flag(p.moving) &&
+        optional(p.stun) &&
+        optional(p.windup) &&
+        optional(p.cooldown) &&
+        optional(p.hit),
+      '人物',
+    )
+  }
+  checkVersion(g)
+  requireField(
+    natural(g.seed) &&
+      optional(g.template) &&
+      (g.repairs === undefined || (Array.isArray(g.repairs) && g.repairs.every(text))) &&
+      g.seed <= 0xffffffff &&
+      natural(g.tick) &&
+      natural(g.serial) &&
+      bounded(g.time) &&
+      ['晴れ', '雨', '霧'].includes(g.weather) &&
+      location(g.spawn),
+    '世界',
+  )
+  requireField(
+    [g.actors, g.props, g.houses, g.roads, g.shots, g.noises, g.visited, g.marks, g.quick].every(
+      Array.isArray,
+    ),
+    '地図',
+  )
+  requireField(
+    text(g.notice) &&
+      Number.isFinite(g.until) &&
+      g.quick.every(text) &&
+      g.visited.every(location) &&
+      g.marks.every(location),
+    '記録',
+  )
+  const p = g.player
+  fighter(p)
+  items(p.items, true)
+  requireField(validLoadout(p.items), '装備')
+  requireField(
+    ['従士', '弓兵', '工兵', '修道騎士'].includes(p.job) &&
+      p.hp <= 100 &&
+      [p.running, p.guard, p.slow, p.restFire].every(flag) &&
+      [p.exposure, p.drying, p.bleedTicks, p.snare].every(optional) &&
+      (p.bed === undefined || text(p.bed)) &&
+      [p.stamina, p.water, p.food, p.wet].every((n) => bounded(n, 0, 100)) &&
+      Number.isFinite(p.regen) &&
+      bounded(p.rest) &&
+      bounded(p.cold) &&
+      typeof p.bleeding === 'boolean' &&
+      typeof p.crouch === 'boolean',
+    '体調',
+  )
+  const houses = new Set<string>()
+  for (const h of g.houses) {
+    register(h.id)
+    requireField(rect(h), '建物')
+    houses.add(h.id)
+  }
+  for (const prop of g.props) {
+    register(prop.id)
+    requireField(
+      kinds.has(prop.kind) &&
+        rect(prop) &&
+        bounded(prop.hp, 0, 100000) &&
+        (prop.house === undefined || houses.has(prop.house)) &&
+        (prop.to === undefined || location(prop.to)) &&
+        (prop.dock === undefined || location(prop.dock)) &&
+        flag(prop.open) &&
+        flag(prop.salvaged) &&
+        flag(prop.reinforced) &&
+        flag(prop.barred) &&
+        optional(prop.ready) &&
+        optional(prop.stage) &&
+        optional(prop.fuel) &&
+        optional(prop.falls) &&
+        optional(prop.angle) &&
+        optional(prop.bump) &&
+        (prop.supports === undefined ||
+          (Array.isArray(prop.supports) && prop.supports.every(text))),
+      '設備',
+    )
+    items(prop.items)
+  }
+  requireField(
+    p.ride === undefined ||
+      g.props.some(
+        (t) => t.id === p.ride && (t.kind === 'boat' || t.kind === 'cart') && t.floor === p.floor,
+      ),
+    '運搬具',
+  )
+  for (const a of g.actors) {
+    fighter(a)
+    requireField(
+      text(a.name) &&
+        location(a.home) &&
+        (a.target === undefined || location(a.target)) &&
+        (a.work === undefined || location(a.work)) &&
+        [
+          a.search,
+          a.wispNight,
+          a.wispStep,
+          a.diedAt,
+          a.harvestedAt,
+          a.traded,
+          a.offended,
+          a.refugeUntil,
+        ].every(optional) &&
+        optional(a.z),
+      '生物',
+    )
+    items(a.items)
+  }
+  for (const r of g.roads)
+    requireField(
+      typeof r.cart === 'boolean' &&
+        Array.isArray(r.points) &&
+        r.points.length >= 2 &&
+        r.points.every(location),
+      '道路',
+    )
+  for (const s of g.shots) {
+    requireField(
+      location(s) &&
+        text(s.item) &&
+        Number.isFinite(s.dx) &&
+        Number.isFinite(s.dy) &&
+        Number.isFinite(s.range) &&
+        optional(s.dz) &&
+        optional(s.z),
+      '飛翔物',
+    )
+    if (s.cargo !== undefined) items([s.cargo])
+  }
+  for (const n of g.noises)
+    requireField(location(n) && natural(n.tick) && text(n.name) && bounded(n.radius), '音')
+}
+
+// 読込・取込・書込の検査を共通にする。作業中の予約は持ち越さない。
+export function parse(source: string): Game {
+  try {
+    const g: Game = JSON.parse(source)
+    checkWorld(g)
+    return g
+  } catch (error) {
+    if (error instanceof TypeError || error instanceof SyntaxError)
+      throw new Error('保存データの形式が不正です。', { cause: error })
+    throw error
+  }
+}
