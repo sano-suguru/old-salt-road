@@ -83,3 +83,18 @@ test('道標間の空白、遮蔽物を失った区間、近道の閉塞を実�
   const wall = { ...find('road-AB-2-cover'), id: 'obstruction', x: mid.x, y: mid.y }
   expect(() => checkRoadside({ ...g, props: [...g.props, wall] })).toThrow('近道')
 })
+
+test('運鉱道の曲がり角では木箱・石垣を道の外側へ寄せて同じ村案を保つ', () => {
+  for (const seed of [13, 26]) {
+    const land = generate(seed)
+    expect(land.layoutSeed).toBeUndefined()
+    const corner = land.props.filter((b) => b.id.startsWith('road-BC-7-'))
+    expect(corner.some((b) => b.kind === 'crate')).toBe(true)
+    expect(corner.some((b) => b.kind === 'stone')).toBe(true)
+    for (const [x, y] of [
+      [2218.413, 524.393],
+      [2224, 530],
+    ] as const)
+      expect(blocked(land, at(x, y), 0.3)).toBe(false)
+  }
+}, 30000)

@@ -1,3 +1,4 @@
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { it, expect } from 'vitest'
 import { generate } from '../src/world/land'
 import { start, step } from '../src/game/simulation'
@@ -13,7 +14,15 @@ import { transfer, use, work } from '../src/game/items'
 it.runIf(process.env.OSR_EXPEDITION === '1')(
   '村から炭焼き林・砦・鉱山・葦原・町をたどって村へ戻る',
   () => {
-    let g = start(generate(518), 518, '従士')
+    const route = ['DA', 'AB', 'BC', 'CF', 'FE', 'ED']
+    const beginAt = process.env.OSR_FROM
+    const index = beginAt ? route.indexOf(beginAt) : 0
+    if (index < 0) throw Error('OSR_FROM は ' + route.join('・') + 'から指定する')
+    const folder = 'coverage/expedition'
+    const file = (leg: string) => folder + '/' + leg + '.json'
+    let g = beginAt ? parse(readFileSync(file(beginAt), 'utf8')) : start(generate(518), 518, '従士')
+    if (beginAt) console.log('途中からの再試験（通し検証の対象外）', beginAt)
+    if (process.env.OSR_CHECKPOINTS) mkdirSync(folder, { recursive: true })
     let running = false
     const begins = performance.now()
     let metres = 0
@@ -254,7 +263,8 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
       }
       go(c)
     }
-    for (const leg of ['DA', 'AB', 'BC', 'CF', 'FE', 'ED']) {
+    for (const leg of route.slice(index)) {
+      if (process.env.OSR_CHECKPOINTS) writeFileSync(file(leg), JSON.stringify(g))
       running = false
       log(leg)
       const a = centre(leg[0]!),
@@ -285,6 +295,7 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
           go(at(1487, 380))
           go(at(1487, 363), false)
           go(at(1585, 363))
+          go(at(1585, 380))
           go(p)
         } else if (leg === 'ED' && p === points[0]) {
           go(at(588, 1510))

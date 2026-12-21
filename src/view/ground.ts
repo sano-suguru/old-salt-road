@@ -1,3 +1,4 @@
+import { logBridge } from './hunt'
 import { shore, quay, span } from './bank'
 import { meadow, undergrowth } from './woodland'
 import { track } from './track'
@@ -19,7 +20,10 @@ export function land(p: Paint, g: Game, c: Camera, homes: House[], waves: Paint)
   const low = c.low || (c.level ?? 0) > 1
   meadow(p, x0, y0, radius)
   for (const b of crossings)
-    if (Math.abs(x0 - b.x) < radius + 6 && Math.abs(y0 - b.y) < radius + 3) span(p, b)
+    if (Math.abs(x0 - b.x) < radius + 6 && Math.abs(y0 - b.y) < radius + 3) {
+      if (g.generatorVersion >= 4 && b.name === '林の小橋') logBridge(p)
+      else span(p, b)
+    }
   const piers = nearby(g, { x: x0, y: y0, floor: 0 }, radius + 3).filter(
     (b) => b.kind === 'sign' && b.name === '桟橋',
   )

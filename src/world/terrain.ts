@@ -1,12 +1,25 @@
 import type { Pos } from '../game/model'
 import design from '../../data/design.json'
 
+// 左から水門、渡守小屋、魚籠の岸。深い航路の北縁だけを歩ける浅瀬にする。
+export const shoals = [
+  { x: 2500, width: 4.8, depth: 4.6 },
+  { x: 2520, width: 5.6, depth: 3.9 },
+  { x: 2550, width: 4.1, depth: 4.9 },
+] as const
+
 // どの村案でも石橋と浅瀬の接続点は固定。河岸道と畑からの見通しを変える。
 export function water(x: number, y: number, template = 0, version = 2) {
   // 旧版の世界では沢のあった場所に建てられた家もあるので地形を変えない。
   if (version >= 3 && y >= 850 && y <= 1100 && Math.abs(x - 2380 - 4 * Math.sin(y * 0.05)) <= 3)
     return 'ford'
   if (y >= 1614 && y <= 1622 && x >= 1550 && x <= 2570) return 'canal'
+  if (version >= 4 && x >= 2494 && x <= 2555 && y >= 1609 && y < 1614) {
+    for (const bank of shoals) {
+      if (((x - bank.x) / bank.width) ** 2 + ((1614 - y) / bank.depth) ** 2 <= 1) return 'ford'
+    }
+    return undefined
+  }
   if (x >= 2490 && x <= 2570 && y >= 1611 && y < 1614) {
     for (const bank of [2500, 2520, 2550]) if ((x - bank) ** 2 + (y - 1615) ** 2 < 12) return 'ford'
   }

@@ -1,3 +1,5 @@
+import { shallows, shoreTarget, waterCall } from './shore'
+import { warm } from './heat'
 import { soundPath } from '../world/acoustics'
 export { audibility } from '../world/acoustics'
 import { detour } from '../world/detour'
@@ -139,10 +141,15 @@ function listen(g: Game, a: Actor, sounds: Noise[]) {
   let best: Heard | undefined,
     left = 0
   for (const n of sounds) {
+    if (g.generatorVersion >= 4 && a.name === '溺死者' && !waterCall(a, n)) continue
     // 上空で翼を広げた音に向かって、着地より先に路面を突進しない。
     if (a.name === '首のない軍馬' && ['翼を広げる', '翼をたたむ', '大きな羽音'].includes(n.name))
       continue
-    if ((n.x === a.x && n.y === a.y) || n.radius <= 0) continue
+    if (
+      (n.x === a.x && n.y === a.y && (g.generatorVersion < 4 || a.name !== '溺死者')) ||
+      n.radius <= 0
+    )
+      continue
     if (
       n.floor !== a.floor ||
       n.radius < left ||
@@ -311,9 +318,15 @@ function think(g: Game, a: Actor, s: Attack, heard: Heard | undefined, actors: A
       const d = distance(a, heard)
       a.angle = angle(a, heard)
       if (d >= 4 && d <= 12) {
+        delete c.waypoint
         c.dash = 10
         prepare(g, a, 'charge', 30, s.voice, 12)
       }
+    } else if (g.generatorVersion >= 4 && (!a.target || distance(a, a.target) < 0.14)) {
+      // 西門の逃げ場に沿う14m。突進後も直前に向かっていた道端へ戻る。
+      const east = a.home.x + 3.5
+      a.target = { ...a.home, x: a.target?.x === east ? east - 14 : east }
+      delete c.waypoint
     }
     return
   }
@@ -329,6 +342,17 @@ function think(g: Game, a: Actor, s: Attack, heard: Heard | undefined, actors: A
       else mark(a, a.home)
       return
     }
+  }
+  if (g.generatorVersion >= 4 && (name === '水馬' || name === '溺死者')) {
+    const target = shoreTarget(g, a, heard, actors, night(g))
+    if (!target) return
+    mark(a, target)
+    c.quarry = target.id
+    if (distance(a, target) <= s.reach && !barrier(g, a, target)) {
+      c.victim = target.id
+      prepare(g, a, undefined, s.windup, s.voice)
+    }
+    return
   }
   if (
     name === '水馬' &&
@@ -362,9 +386,9 @@ function think(g: Game, a: Actor, s: Attack, heard: Heard | undefined, actors: A
     }
     if (name === 'バジリスク') {
       const intake = nearby(g, a.home, 32).find((b) => b.name.includes('取水板'))
-      const heated = intake && g.time - (intake.ready ?? 0) >= 1800 === !!intake.open
-      if (heated && night(g)) mark(a, intake)
-      else if (!a.search) mark(a, a.home)
+      // 古い生成版では坑口の熱い床が未登録なので、従来どおり取水板を目標にする。
+      const rest = intake && night(g) && warm(intake, g.time) ? (a.work ?? intake) : a.home
+      if (!a.target || distance(a.target, rest) > 0.01) mark(a, rest)
       return
     }
     if (heard) {
@@ -420,7 +444,10 @@ function hurt(g: Game, a: Actor, v: Target, damage: number, heavy: boolean) {
     wound(g, v, damage)
     return
   }
+  if (v.ride && (a.name === '水馬' || a.name === '溺死者')) return
   if (defend(g, a, damage, heavy)) return
+  // 陸では歩く死者の一撃だけが入り、水中への引きは発生しない。
+  if (g.generatorVersion >= 4 && a.name === '溺死者' && !shallows(g, a)) return
   const c = state(v)
   if ((c.pullUntil ?? 0) > g.tick) return
   if (a.name === '這う死者') {
@@ -428,7 +455,7 @@ function hurt(g: Game, a: Actor, v: Target, damage: number, heavy: boolean) {
     c.pullUntil = g.tick + 84
   }
   if ((a.name === '溺死者' || a.name === '水馬') && !v.ride) {
-    displace(g, v, angle(v, a), a.name === '水馬' ? 1.2 : 0.6)
+    displace(g, v, angle(v, g.generatorVersion >= 4 ? a.home : a), a.name === '水馬' ? 1.2 : 0.6)
     if (a.name === '水馬') v.wet = Math.min(v.wet + 40, 100)
     c.pullUntil = g.tick + 60
     sound(g, a, '水しぶき', 8)
@@ -453,6 +480,11 @@ function finish(g: Game, a: Actor, s: Attack, targets: Target[], pending: (() =>
     return
   }
   a.cooldown = s.recovery
+  if (g.generatorVersion >= 4 && a.name === '水馬') {
+    c.retreat = g.tick + s.recovery + 30
+    delete c.quarry
+    a.target = pos(a.home)
+  }
   const door = c.victim
     ? nearby(g, a, s.reach).find((p) => p.id === c.victim && p.kind === 'door')
     : undefined
@@ -594,6 +626,8 @@ function advance(g: Game, a: Actor, s: Attack, local: boolean) {
   const point = forward(a, a.angle, step)
   if (c.quarry === g.player.id && distance(a, g.player) < 0.62) return
   move(g, a, point.x - a.x, point.y - a.y, radius(a))
+  if (g.generatorVersion >= 4 && a.name === '水馬' && onBank && shallows(g, a))
+    sound(g, a, '着水音', 8)
   a.moving = distance(a, prev) > 0.001
   if (!a.moving) delete c.waypoint
 }
@@ -652,7 +686,10 @@ export function fight(g: Game, input: CombatInput) {
       }
       continue
     }
-    const s = species[a.name]
+    const s =
+      g.generatorVersion >= 4 && a.name === '溺死者' && !shallows(g, a)
+        ? species['歩く死者']
+        : species[a.name]
     if (!s) continue
     const c = state(a)
     if (d > 72) c.outside = (c.outside ?? 0) + 1

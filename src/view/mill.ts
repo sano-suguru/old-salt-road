@@ -1,3 +1,4 @@
+import { vent } from '../game/heat'
 import { work } from '../game/items'
 import type { Game, Prop } from '../game/model'
 import { mat, noise } from './palette'
@@ -152,12 +153,13 @@ function bellows(p: Paint, b: Prop) {
   p.box(x, y + 0.68, 0.62, 0.41, 0.53, 0.27, iron)
   p.rod(x, y, 0.7 + puff, 0, -1.18, 0.29, 0.119, beam)
   if (!b.stage) return
-  for (const s of signs) p.ground(x + s * 0.6, y + 2, 0.12, 0.076, 3, white)
+  for (const s of signs)
+    p.ground(x + s * vent.half, y + vent.offset + vent.length / 2, 0.12, 0.076, vent.length, white)
   for (let i = 0; i < 9; i++) {
     const t = (p.seconds * 1.76 + i / 9) % 1
     p.sprite(
       x + (noise(i, 3) - 0.5) * 0.85,
-      y + 0.5 + t * 3,
+      y + vent.offset + t * vent.length,
       0.16 + t * 0.61,
       b.stage === 2 ? 0.74 : 0.21,
       b.stage === 2 ? 0.89 : 0.34,

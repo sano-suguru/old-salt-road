@@ -1,3 +1,7 @@
+import { inlets, checkInlets } from './inlets'
+import { furnace, checkFurnace } from './furnace'
+import { roost, checkRoost } from './roost'
+import { hunt, checkHunt } from './hunt'
 import { chooseLayout, InvalidLayout } from './alternative'
 import design from '../../data/design.json'
 import ecology from '../../data/ecology.json'
@@ -18,8 +22,8 @@ import { at, centre, routes } from './terrain'
 import { survey, checkPassages } from './survey'
 import { secureApproach } from './approach'
 import { blocked } from './space'
-import { chapel, ward, church, cryptPositions } from './church'
-import { generatorVersion, settlementVersion } from './version'
+import { checkChurch, chapel, ward, church, cryptPositions } from './church'
+import { furnitureVersion, generatorVersion, settlementVersion } from './version'
 import { roadside } from './roadside'
 import { checkRoadside } from './itinerary'
 import { furnish, distribute, type Interior } from './interiors'
@@ -211,7 +215,7 @@ function placeRegion(land: Land, area: string, seed: number, template: number) {
     worldRoll(seed, { version: settlementVersion, regionId: area, placeId, purpose, index })
   const rooms: Interior[] = []
   const furnishingDraw: Draw = (placeId, purpose, index = 0) =>
-    worldRoll(seed, { version: generatorVersion, regionId: area, placeId, purpose, index })
+    worldRoll(seed, { version: furnitureVersion, regionId: area, placeId, purpose, index })
   const spec = design.regions.find((r) => r.id === area)!
   const plan = districts[area]!
   const sites = layout(area, draw, template)
@@ -244,9 +248,11 @@ function placeRegion(land: Land, area: string, seed: number, template: number) {
     houses: House[] = [],
     bandages: StorageSlot[] = []
   const seen = new Set<string>()
+  // 猟師宅は戸口を閉めて裏口の横木に回れる家を一軒確保する。
+  const protectedDoor = (index: number) => area === 'A' && index === 2
   const targets = sites
     .map(([name], i) => ({ name, i }))
-    .filter(({ name, i }) => i > 0 && name !== '教会' && name !== '施療棟')
+    .filter(({ name, i }) => i > 0 && !protectedDoor(i) && name !== '教会' && name !== '施療棟')
   const centreIndex = targets[Math.floor(draw('houses', 'raid') * targets.length)]!.i
   const [, raidX, raidY] = sites[centreIndex]!
   const roads = new Set<number>()
@@ -277,7 +283,11 @@ function placeRegion(land: Land, area: string, seed: number, template: number) {
     }
     const nearby = raidY === y && Math.abs(x - raidX) < 16
     const roll = draw(section, 'damage') * 8
-    const raid = !publicHouse && !start && (index === centreIndex || roll >= (nearby ? 3 : 7))
+    const raid =
+      !publicHouse &&
+      !start &&
+      !protectedDoor(index) &&
+      (index === centreIndex || roll >= (nearby ? 3 : 7))
     const moved = !start && !raid && roll >= (nearby ? 1 : 5)
     if (raid) {
       entrance.hp = 0
@@ -644,9 +654,18 @@ function create(seed: number) {
     props: [],
   }
   for (const { id } of design.regions) placeRegion(g, id, seed, template)
+  hunt(g, seed)
+  roost(g, seed)
+  furnace(g, seed)
+  inlets(g, seed)
   roadside(g, seed)
   secureApproach(g)
   settleActors(g)
+  checkHunt(g)
+  checkChurch(g)
+  checkRoost(g)
+  checkFurnace(g)
+  checkInlets(g)
   checkRoadside(g)
   return { land: g, metrics: survey(g), lengths: checkPassages(g) }
 }

@@ -1,4 +1,4 @@
-import type { Game, House, Pos, Prop } from '../game/model'
+import type { Land, House, Pos, Prop } from '../game/model'
 import { roofHeight, elevation } from '../game/roofline'
 import { nearby } from './space'
 
@@ -23,7 +23,7 @@ export function rainHeight(x: number, y: number, homes: readonly House[], parts:
   return highest
 }
 
-export function covered(g: Game, p: Pos, close?: readonly Prop[]) {
+export function covered(g: Land, p: Pos, close?: readonly Prop[]) {
   return p.floor < 0 || rainHeight(p.x, p.y, g.houses, close ?? nearby(g, p, 0)) > 0
 }
 

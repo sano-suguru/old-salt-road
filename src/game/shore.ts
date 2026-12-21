@@ -1,0 +1,80 @@
+import { barrier } from '../world/space'
+import { water } from '../world/terrain'
+import { distance, pos, type Actor, type Game, type Noise, type Pos } from './model'
+
+export const shallows = (g: Game, p: Pos) =>
+  p.floor === 0 && water(p.x, p.y, g.template, g.generatorVersion) === 'ford'
+export function waterCall(a: Actor, n: Noise) {
+  return (
+    ['水音', '石の着水音', '棒で水を打つ', '水しぶき', '櫂の音', '着水音'].includes(n.name) &&
+    distance(a, n) <= 8
+  )
+}
+
+// 陸に出た後や水へ帰るときに古い捜索の経路を引き継がない。
+function headFor(a: Actor, p: Pos, search = 0) {
+  const c = a.combat!
+  delete c.quarry
+  if (!a.target || distance(a.target, p) > 0.5) {
+    delete c.waypoint
+    delete c.replan
+  }
+  a.target = pos(p)
+  a.search = search
+  if (distance(a, p) > 0.01) a.angle = Math.atan2(p.y - a.y, p.x - a.x)
+}
+
+// 水馬は通船口と葦の間を往復する。水音の調査中でも接触できる生者の方を優先。
+export function shoreTarget(
+  g: Game,
+  a: Actor,
+  heard: Noise | undefined,
+  nearby: Actor[],
+  night: boolean,
+) {
+  const c = a.combat!,
+    p = g.player
+  const d = distance(a, p)
+  const visible = !p.ride && p.hp > 0 && d <= 8 && !barrier(g, a, p, 'sight')
+  if (a.name === '水馬') {
+    const hands = nearby.some(
+      (b) =>
+        b.name === '溺死者' &&
+        b.hp &&
+        (b.search || b.windup || b.cooldown) &&
+        distance(a, b) <= 8 &&
+        !barrier(g, a, b, 'sight'),
+    )
+    if (
+      !night ||
+      hands ||
+      (c.retreat !== undefined && (g.tick < c.retreat || distance(a, a.home) > 0.14))
+    ) {
+      headFor(a, a.home)
+      return undefined
+    }
+    delete c.retreat
+    if (visible && distance(p, a.work ?? a.home) <= 5 && (d <= 1.5 || c.quarry === p.id)) return p
+    headFor(a, a.work ?? a.home)
+    return undefined
+  }
+  if (distance(a, a.home) > 32) {
+    headFor(a, a.home)
+    return undefined
+  }
+  if (
+    visible &&
+    distance(p, a.home) <= 32 &&
+    (d <= 1.4 || (a.search && c.quarry === p.id) || c.aggressor === p.id)
+  )
+    return p
+  if (heard) {
+    // 櫂を追って航路には入らない。手を伸ばせる浅瀬の端まで。
+    const edge = pos(heard)
+    if (water(edge.x, edge.y, g.template, g.generatorVersion) === 'canal') edge.y = 1613.65
+    headFor(a, edge, 180)
+  } else if (!a.search) {
+    headFor(a, a.home)
+  }
+  return undefined
+}
