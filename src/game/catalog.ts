@@ -105,6 +105,11 @@ export function validStack(s: Stack): boolean {
     !(s.slot === 'back' && !info.bulky && (info.slot === 'hand' || info.long))
   )
     return false
+  if (
+    s.frame !== undefined &&
+    (s.item !== 'panel' || typeof s.frame !== 'string' || !s.frame.length || s.frame.length > 512)
+  )
+    return false
   if (s.item === 'flask') {
     if (
       !Number.isInteger(s.water) ||

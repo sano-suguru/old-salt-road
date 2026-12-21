@@ -1,5 +1,15 @@
 import { description, label, loadError, mass, stack } from './catalog'
-import { distance, notify, pos, sound, uid, type Game, type Prop, type Stack } from './model'
+import {
+  distance,
+  notify,
+  pos,
+  sound,
+  uid,
+  type Game,
+  type Pos,
+  type Prop,
+  type Stack,
+} from './model'
 import { addProp, barrier, gap, nearby } from '../world/space'
 
 export function accessible(g: Game, prop: Prop) {
@@ -225,11 +235,14 @@ export function exchange(
   preview = false,
   nearbyBags = false,
   extra?: Prop,
+  site?: Pos,
 ): boolean {
   const p = g.player
   const carrying = clone(p.items)
   const sources = nearbyBags
-    ? nearby(g, p, 1.5).filter((b) => b.kind === 'bag' && b.items.length && accessible(g, b))
+    ? nearby(g, site ?? p, 1.5).filter(
+        (b) => b.kind === 'bag' && b.items.length && b.hp > 0 && !barrier(g, p, b, 'sight'),
+      )
     : []
   if (extra && !sources.includes(extra)) {
     if (!accessible(g, extra)) return reject(g, '荷台が遠い')
@@ -238,6 +251,7 @@ export function exchange(
   const storage = sources.map((s) => clone(s.items))
   const pools = [carrying, ...storage]
   let serial = g.serial
+  const retired: string[] = []
   for (const [item, amount] of Object.entries(take)) {
     if (!Number.isSafeInteger(amount) || amount <= 0) return reject(g, '材料の数を確かめてほしい')
     let remaining = amount
@@ -263,6 +277,7 @@ export function exchange(
           }
           if (!oldest) break
           const n = oldest.expires ? 1 : Math.min(oldest.count, remaining)
+          if (oldest.frame) retired.push(oldest.frame)
           remove(pool, oldest, n)
           remaining -= n
         }
@@ -282,6 +297,14 @@ export function exchange(
   const error = carryingError(g, carrying)
   if (error) return reject(g, error)
   if (!preview) {
+    // 戸板を加工した時点で元の戸は再使用できない。空の枠だけを残す。
+    for (const id of retired) {
+      const frame = g.props.find((b) => b.id === id && b.kind === 'door' && !b.hp && b.stage)
+      if (frame) {
+        delete frame.stage
+        frame.id = 'new-' + ++serial
+      }
+    }
     g.serial = serial
     p.items = carrying
     sources.forEach((b, i) => {
