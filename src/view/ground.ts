@@ -1,4 +1,6 @@
 import { shore, quay, span } from './bank'
+import { meadow, undergrowth } from './woodland'
+import { track } from './track'
 import { nearby } from '../world/space'
 import { type Game, type House } from '../game/model'
 import { water, crossings } from '../world/terrain'
@@ -10,16 +12,12 @@ export function land(p: Paint, g: Game, c: Camera, homes: House[], waves: Paint)
     y0 = Math.floor(c.y)
   const radius = c.k === 12 ? 51 : c.k === 16 ? 39 : 26
   const under = g.player.floor < 0
-  p.ground(
-    x0,
-    y0,
-    -0.08,
-    96,
-    96,
-    under ? 0x1d2827 : c.x > 2048 ? 0xbab882 : c.y < 1024 ? 0x9db39e : white,
-    under ? mat.stone : mat.meadow,
-  )
-  if (under) return
+  if (under) {
+    p.ground(x0, y0, -0.08, 96, 96, 0x1d2827, mat.stone)
+    return
+  }
+  const low = c.low || (c.level ?? 0) > 1
+  meadow(p, x0, y0, radius)
   for (const b of crossings)
     if (Math.abs(x0 - b.x) < radius + 6 && Math.abs(y0 - b.y) < radius + 3) span(p, b)
   const piers = nearby(g, { x: x0, y: y0, floor: 0 }, radius + 3).filter(
@@ -42,29 +40,19 @@ export function land(p: Paint, g: Game, c: Camera, homes: House[], waves: Paint)
         continue
       const l = Math.hypot(a.x - b.x, a.y - b.y)
       if (l === 0) continue
-      const angle = Math.atan2(b.y - a.y, b.x - a.x),
-        cs = (b.x - a.x) / l,
+      const cs = (b.x - a.x) / l,
         sn = (b.y - a.y) / l
       const start = Math.max(0, Math.floor(((x0 - a.x) * cs + (y0 - a.y) * sn - radius) / 8) * 8),
         end = Math.min(l, start + radius * 2 + 8)
-      const mid = (start + end) * 0.5
-      p.ground(
-        a.x + mid * cs,
-        a.y + mid * sn,
-        -0.05,
-        end - start + 1,
-        5.8,
-        road.cart ? white : 0xb5b9a3,
-        mat.road,
-        angle,
-      )
-      roads.push({ x: a.x, y: a.y, cs, sn, l })
+      track(p, points, i, road.cart, start, end, l, cs, sn)
+      roads.push({ x: a.x, y: a.y, cs, sn, l, cart: road.cart })
     }
   }
   const nearStream =
-    (x0 >= 500 && x0 < 621 && y0 > 1232) ||
-    (x0 >= 1500 && Math.abs(y0 - 1618) < 51) ||
-    (Math.abs(x0 - 440) < 52 && Math.abs(y0 - 470) < 149)
+    (x0 >= 496 && x0 < 625 && y0 > 1225 && y0 < 1848) ||
+    (x0 >= 1498 && Math.abs(y0 - 1618) < 60) ||
+    (Math.abs(x0 - 440) < 60 && Math.abs(y0 - 470) < 149) ||
+    (Math.abs(x0 - 2380) < 60 && y0 >= 795 && y0 <= 1155)
   for (let x = x0 - radius; x <= x0 + radius; x++)
     for (let y = y0 - radius; y <= y0 + radius; y++) {
       const dx = x - x0,
@@ -75,10 +63,11 @@ export function land(p: Paint, g: Game, c: Camera, homes: House[], waves: Paint)
       )
         continue
       if (nearStream) {
-        const stream = water(x + 0.5, y + 0.5, g.template)
+        const stream = water(x + 0.5, y + 0.5, g.template, g.generatorVersion)
         if (stream) {
           const bridge = stream === 'bridge',
-            ford = stream === 'ford'
+            ford = stream === 'ford',
+            rust = ford && x > 2300 && y < 1200
           const ground = bridge ? p : waves
           ground.ground(
             x + 0.5,
@@ -86,10 +75,16 @@ export function land(p: Paint, g: Game, c: Camera, homes: House[], waves: Paint)
             -0.02,
             1,
             1,
-            bridge ? rock : ford ? 0xf9d5af : white,
+            bridge ? rock : rust ? 0xffb87c : ford ? 0xf9d5af : white,
             bridge ? mat.stone : mat.water,
           )
-          if (!bridge && !ford) shore(p, x + 0.5, y + 0.5, g.template, c.low || (c.level ?? 0) > 1)
+          if (!bridge && !ford) shore(p, x + 0.5, y + 0.5, g.template, low)
+          if (rust) {
+            const r = noise(x, y)
+            if (r < 0.37)
+              p.ground(x + 0.35 + r, y + 0.45, -0.01, 0.13 + r, 0.78, 0xb56639, mat.plaster)
+            if (r < 0.16) p.box(x + 0.39, y + 0.51, -0.06, 0.19 + r, 0.34, 0.11, 0x85412c, 0, r * 4)
+          }
           continue
         }
       }
@@ -101,7 +96,10 @@ export function land(p: Paint, g: Game, c: Camera, homes: House[], waves: Paint)
           v = y + s - road.y
         const along = u * road.cs + v * road.sn
         if (along >= -0.4 && along <= road.l + 0.4)
-          roadDistance = Math.min(roadDistance, Math.abs(u * road.sn - v * road.cs))
+          roadDistance = Math.min(
+            roadDistance,
+            Math.abs(u * road.sn - v * road.cs) * (road.cart ? 1 : 1.48),
+          )
       }
       if (roadDistance < 1.52) {
         if (r < 0.18)
@@ -115,7 +113,7 @@ export function land(p: Paint, g: Game, c: Camera, homes: House[], waves: Paint)
       )
         continue
       const patch = noise(x >> 2, y >> 2)
-      if (r > patch * 0.63 + 0.16) continue
+      if (r > patch * (low ? 0.32 : 0.63) + 0.16) continue
       if (
         homes.some((h) => {
           const edge = h.name === '教会' || h.name === '施療棟' ? 3 : 0.15
@@ -123,23 +121,6 @@ export function land(p: Paint, g: Game, c: Camera, homes: House[], waves: Paint)
         })
       )
         continue
-      const grass = s > 0.8 ? 0xe9bf6b : s > 0.54 ? 0xb9bb6e : 0x657238
-      p.sprite(x + r, y + s, -0.05, 0.35 + s * 0.5, 0.2 + s * 0.35, grass, mat.grass, 0.125)
-      if (r < 0.056 && s > 0.4) {
-        const flower = patch > 0.59 ? 0xf6edb7 : patch < 0.28 ? 0xcf6a36 : 0x9f9cba
-        for (let n = 0; n < 3; n++)
-          p.sprite(
-            x + r + 0.18 * Math.cos(n * 2),
-            y + s + 0.16 * Math.sin(n * 2),
-            0.2 + r * n,
-            0.09,
-            0.09,
-            flower,
-          )
-      }
-      if (roadDistance > 3 && patch > 0.78 && r < 0.18) {
-        p.sprite(x + r, y + s, -0.09, 0.75 + s, 0.8 + r, 0x425d38, mat.leaf)
-        p.sprite(x + r + 0.28, y + s - 0.15, 0.1, 0.72, 0.85, 0x718340, mat.leaf)
-      }
+      undergrowth(p, x + r, y + s, s, r, roadDistance > 3 ? patch : Math.min(patch, 0.77), low)
     }
 }

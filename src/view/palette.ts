@@ -64,10 +64,9 @@ export function palette() {
       )
       const d = Math.abs(y - 64) / 32,
         edge = d + g * 0.22 + f * 0.15 + r * 0.16
-      const rut = Math.abs(d - 0.365 + (0.5 - g) * 0.07) < 0.049
       put(
         mat.road,
-        rut ? 0x785339 : f < 0.12 ? 0x866947 : g > 0.75 ? 0xb39762 : 0xa68454,
+        f < 0.12 ? 0x866947 : g > 0.75 ? 0xb39762 : 0xa68454,
         1 + v + (f - 0.5) * 0.25,
         edge > 1.21 ? 0 : 1,
       )
