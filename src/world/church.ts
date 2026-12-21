@@ -1,7 +1,8 @@
 // 04、08A。正門から回廊を通って施療室へ。地下の通り抜けに鍵も討伐も要らない。
 import { stack } from '../game/catalog'
-import { pos, type House, type Kind, type Land, type Prop } from '../game/model'
+import { distance, pos, type House, type Kind, type Land, type Prop } from '../game/model'
 import { at } from './terrain'
+import { InvalidLayout } from './alternative'
 
 export const chapel = { x: 588, y: 1500, w: 11, h: 12 }
 export const ward = { x: 602, y: 1500, w: 8, h: 10 }
@@ -117,3 +118,37 @@ export const cryptPositions = [
   at(597, 1498, -1),
   at(599, 1493, -1),
 ]
+
+// 墓地に遺品が残っても、納骨堂の巨人に届くのは格子を通った音だけ。
+export function checkChurch(g: Land) {
+  const ghoul = g.actors.find((a) => a.id === 'm1')
+  const giant = g.actors.find((a) => a.id === 'm3')
+  const yard = g.props.filter((p) => p.kind === 'grave')
+  if (
+    !ghoul ||
+    !giant ||
+    ghoul.floor !== 0 ||
+    giant.floor !== -1 ||
+    yard.length !== 12 ||
+    !yard.every((p) => p.floor === 0) ||
+    !yard.some((p) => distance(p, ghoul) < 4)
+  )
+    throw new InvalidLayout('墓地と納骨堂の住処')
+  const part = (id: string) => g.props.find((p) => p.id === 'D-' + id)
+  const top = part('grille'),
+    bell = part('bell'),
+    chime = part('chime')
+  if (
+    !top?.to ||
+    !bell?.to ||
+    !chime?.to ||
+    top.floor !== 0 ||
+    chime.floor !== -1 ||
+    distance(bell, top) > 1 ||
+    distance(bell.to, chime) !== 0 ||
+    distance(top.to, chime) !== 0 ||
+    distance(chime.to, top) !== 0 ||
+    distance(chime, giant) > 12
+  )
+    throw new InvalidLayout('鐘楼の格子と小鐘の接続')
+}

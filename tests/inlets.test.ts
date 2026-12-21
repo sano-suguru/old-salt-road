@@ -206,3 +206,20 @@ test('手が上がった浅瀬の水馬は噛みつかず、葦へ退く', () =>
   expect(a.windup ?? 0).toBe(0)
   expect(distance(a, a.home)).toBeLessThan(0.15)
 })
+
+test('浅瀬から出た溺死者は歩く死者と同じ損傷を与え、引き戻さない', () => {
+  const g = night()
+  const startAt = pos(g.player)
+  const a = g.actors.find((actor) => actor.name === '溺死者')!
+  Object.assign(a, startAt, {
+    x: startAt.x - 0.8,
+    angle: 0,
+    windup: 1,
+    combat: { victim: g.player.id },
+  })
+  expect(water(a.x, a.y, g.template, g.generatorVersion)).not.toBe('ford')
+  ticks(g, 1)
+  expect(g.player.hp).toBe(84)
+  expect(pos(g.player)).toEqual(startAt)
+  expect(g.player.combat?.pullUntil).toBeUndefined()
+})

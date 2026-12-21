@@ -68,7 +68,7 @@ export function figure(
     }
   }
   if (a.hp <= 0) {
-    if (name === '黒騎士') {
+    if (!human && name === '黒騎士') {
       // 留め具が外れ、空の兜が胸甲から少し離れて転がる。
       const turn = a.angle
       const roll = 0.64 + 0.53 * Math.min(1, Math.max(0, (g.time - (a.diedAt ?? g.time)) / 12))
@@ -333,7 +333,7 @@ export function figure(
     }
     box(lean + 0.215, 0.085 * side, 1.47, 0.038, 0.072, 0.077, wind ? 0xff9933 : iron)
   }
-  if (name === '黒騎士') {
+  if (!human && name === '黒騎士') {
     box(0.032, 0, 1.451, 0.487, 0.521, 0.318, iron)
     box(0.281, 0, 1.561, 0.037, 0.477, 0.073, 0x131117)
     box(0.289, 0, 1.487, 0.066, 0.077, 0.207, 0x6b6152)

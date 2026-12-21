@@ -3,7 +3,7 @@ import { stack } from '../game/catalog'
 import { distance, pos, region, type Land, type Pos, type Prop } from '../game/model'
 import { worldRoll } from './random'
 import { at, water } from './terrain'
-import { generatorVersion } from './version'
+import { generatorVersion, roadsideVersion } from './version'
 
 // 起点から数えて何番目の目印で脇道に入るか。二つ先の目印で本線へ戻る。
 type Roadside = {
@@ -149,7 +149,7 @@ export function roadside(g: Land, seed: number) {
     const path = line(route.points)
     const count = Math.round(path.length / 140)
     const draw = (placeId: string, purpose: string, index = 0) =>
-      worldRoll(seed, { version: generatorVersion, regionId: id, placeId, purpose, index })
+      worldRoll(seed, { version: roadsideVersion, regionId: id, placeId, purpose, index })
     const fork = plan.fork,
       join = fork + 2
     const stops = Array.from({ length: count }, (_, n) => {
@@ -195,6 +195,14 @@ export function roadside(g: Land, seed: number) {
       let flank = draw('ruins', 'side', n) < 0.5 ? -1 : 1
       if (end) flank = distance(side(1), middle.side()) > distance(side(-1), middle.side()) ? 1 : -1
       if (id === 'EF') flank = -1
+      // 曲がり角では進行方向の法線が隣の区間を横切り得る。箱と石垣の
+      // 半対角に通行幅を足して調べ、目印を動かさず一組だけ外側へ寄せる。
+      const cache = n === 2 || n === count - 2
+      const lane = route.cart ? 0.9 : 0.3
+      const clear = (s: number) =>
+        !path.near(side(s * 4.8), 1.8 + lane) &&
+        (!cache || !path.near(side(s * 5.9, -2.5), 0.57 + lane))
+      if (!end && !clear(flank) && clear(-flank)) flank = -flank
       clearings.push(side(flank * 6))
       const notice = [arrow(from!, angle + Math.PI, m), arrow(to!, angle, path.length - m)]
       if (end) {
@@ -215,7 +223,7 @@ export function roadside(g: Land, seed: number) {
       }
       if (!route.cart && n === 4) squeeze(g, key, plan.cover[0]!, path.station(m + 8))
       // 残された荷を囲む死者は両端の地域の街道枠から移す。総数や初動の群れは変えない。
-      if (n === 2 || n === count - 2) {
+      if (cache) {
         const box = put('chest', 'crate', '旅人の木箱', side(flank * 5.9, -2.5), 0.8, 0.8)
         box.items.push(
           stack(

@@ -267,16 +267,29 @@ test('昼の止まり場が落ちた時だけ20損傷。倒れた個体に飛行
     const a = actor(g, 'm13')
     g.actors = [a]
     a.hp = hp
-    const b = roof(g, a.x, a.y)
-    b.supports = []
-    b.falls = g.tick + 3
-    advance(g, 3)
+    const b = g.props.find((p) => p.name === '西門の軒')!
+    const posts = g.props.filter((p) => p.kind === 'post' && distance(p, b) < 3.2)
+    expect(posts).toHaveLength(2)
+    advance(g, 1)
+    expect(a.combat?.flight?.roof).toBe(b.id)
+    breakPart(g, posts[0]!, 100)
+    advance(g, 25)
+    expect(b.falls).toBeUndefined()
+    expect(a.hp).toBe(hp)
+    breakPart(g, posts[1]!, 100)
+    advance(g, 1)
+    expect(b.falls).toBe(g.tick + 24)
+    advance(g, 23)
+    expect(a.hp).toBe(hp)
+    advance(g, 1)
+    expect(b.hp).toBe(0)
     expect(a.hp).toBe(Math.max(0, hp - 20))
     expect(a.z).toBe(0)
     if (a.hp) expect(a.cooldown).toBe(30)
     else expect(a.combat?.flight).toBeUndefined()
-    advance(g, 3)
-    expect(a.hp).toBe(Math.max(0, hp - 20))
+    const resumed = parse(JSON.stringify(g))
+    advance(resumed, 3)
+    expect(actor(resumed, 'm13').hp).toBe(Math.max(0, hp - 20))
   }
 })
 test('北塔の縁の飛行個体を倒した投槍は地上の死体に一つだけ残る', () => {

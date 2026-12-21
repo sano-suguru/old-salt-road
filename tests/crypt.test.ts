@@ -1,5 +1,6 @@
 import { test, expect } from 'vitest'
 import { generate } from '../src/world/land'
+import { checkChurch } from '../src/world/church'
 import { blocked, barrier, gap } from '../src/world/space'
 import { start, step } from '../src/game/simulation'
 import { actions } from '../src/game/life'
@@ -121,6 +122,9 @@ test('墓地の食屍鬼が食事中でも遺品を回収でき、再読込し�
     Object.assign(run.player, { x: dead.x - 16 })
     rest(run, 135)
     expect(dead.combat?.eaten).toBe(true)
+    const giant = actor(run, 'm3')
+    expect(pos(giant)).toEqual(pos(giant.home))
+    expect(giant.search ?? 0).toBe(0)
     expect(actor(run, 'm1').combat?.feast).toBe(0)
   }
 })
@@ -133,4 +137,13 @@ test('予備庫の戸を壊したときは鍵の照合を終了し、板を一�
   const loaded = parse(JSON.stringify(g))
   expect(part(loaded, 'store').keyId).toBeUndefined()
   expect(loaded.props.filter((b) => b.kind === 'bag' && distance(b, store) === 0)).toHaveLength(1)
+})
+
+test('16B　巨人が墓地に出た配置、音が上下に抜けない配置を棄却する', () => {
+  const yard = world()
+  actor(yard, 'm3').floor = 0
+  expect(() => checkChurch(yard)).toThrow('墓地')
+  const tower = world()
+  delete part(tower, 'grille').to
+  expect(() => checkChurch(tower)).toThrow('格子')
 })

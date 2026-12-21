@@ -30,7 +30,20 @@ function hammer(g: Game) {
     (s) => s.slot === 'hand' && (s.item === 'mallet' || s.item === 'crudeMallet') && s.wear !== 0,
   )
 }
+// 厩・石庇・軒の梁は1m格子より広い。足元を囲む柱を調べ、柱の増設時だけ列挙し直す。
+const beams = new WeakMap<Prop, { count: number; posts: Prop[] }>()
 function supports(g: Game, b: Prop) {
+  if (b.id.startsWith('roost-')) {
+    let entry = beams.get(b)
+    if (!entry || entry.count !== g.props.length) {
+      const posts = nearby(g, b, Math.hypot(b.w, b.h) / 2).filter(
+        (p) => p.kind === 'post' && gap(p, b) === 0,
+      )
+      entry = { count: g.props.length, posts }
+      beams.set(b, entry)
+    }
+    return entry.posts.filter((p) => p.hp > 0)
+  }
   return nearby(g, b, 0.74)
     .filter(
       (p) =>
@@ -173,7 +186,7 @@ function activeRoofs(g: Game) {
   return list
 }
 function rescue(g: Game, roof: Prop) {
-  for (const b of nearby(g, roof, 0.7)) {
+  for (const b of nearby(g, roof, Math.max(0.7, Math.hypot(roof.w, roof.h) / 2))) {
     if (
       b.hp <= 0 ||
       !(b.kind === 'crate' || (b.kind === 'bag' && b.items.length)) ||
@@ -209,7 +222,7 @@ function rescue(g: Game, roof: Prop) {
 }
 export function collapse(g: Game) {
   for (const b of activeRoofs(g)) {
-    if (b.hp <= 0 || !b.supports) continue
+    if (b.hp <= 0 || (!b.supports && !b.id.startsWith('roost-'))) continue
     if (b.falls === undefined) {
       b.supports = supports(g, b).map((p) => p.id)
       if (!b.supports.length) {

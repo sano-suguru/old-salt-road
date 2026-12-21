@@ -1,3 +1,7 @@
+import { inlets } from './inlets'
+import { foundry, exposeVent } from './furnace'
+import { roost } from './roost'
+import { huntSigns } from './hunt'
 import design from '../../data/design.json'
 import { type Game, distance } from '../game/model'
 import { nearby, inside, barrier } from '../world/space'
@@ -13,6 +17,7 @@ import { mat } from './palette'
 import { cloister, hidesChapel, obscures, vault } from './church'
 
 const staticPart = (b: Game['props'][number]) =>
+  b.id.startsWith('roost-') ||
   b.kind === 'wall' ||
   b.kind === 'window' ||
   b.kind === 'stone' ||
@@ -58,6 +63,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
     const visible = nearby(g, origin, radius + 12)
     const current = inside(g, player)
     const cut = new Set<string>()
+    exposeVent(p, player, visible, cut)
 
     const arcade = visible.find((b) => b.name === '回廊の屋根')
     if (arcade && obscures(p, player, arcade, 4)) cut.add(arcade.id)
@@ -77,6 +83,12 @@ export function compose(draw: ReturnType<typeof pipeline>) {
     }
     // 納骨堂や搬入口には家屋の指定がない。視線に入った壁・柱だけを低くする。
     for (const b of visible) {
+      if (
+        b.id.startsWith('roost-') &&
+        (b.kind === 'roof' || b.kind === 'post') &&
+        obscures(p, player, b, 3)
+      )
+        cut.add(b.id)
       if (
         !b.house &&
         (b.kind === 'stone' ||
@@ -105,6 +117,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       ...cut,
     ].join('/')
     for (const b of visible) {
+      if (b.hp && b.falls) state += '!' + b.id
       if (staticPart(b) && (!b.hp || b.barred || b.open))
         state += '/' + b.id + ':' + [b.hp, b.open, b.barred].join(',')
       if ((b.kind === 'tree' || b.kind === 'apple') && prune(p, g, b)) state += '*' + b.id
@@ -123,12 +136,23 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       bg.start(c, t)
       waves.start(c, t)
       land(bg, g, c, homes, waves)
+      inlets(bg, g, c)
+      huntSigns(bg, visible)
       if (grate) vault(bg, grate)
       if (arcade) cloister(bg, arcade, cut.has(arcade.id))
-      for (const h of homes) building(bg, h, cut.has(h.id), g.weather === '雨')
+      for (const h of homes)
+        building(bg, h, cut.has(h.id), g.weather === '雨', g.generatorVersion >= 4)
     }
+    foundry(p, g, visible)
     for (const b of visible) {
-      if (b === arcade) continue
+      if (b.name === '坑道の遮蔽板') continue
+      if (b.id.startsWith('roost-')) {
+        if (rebuild) roost(bg, b, cut.has(b.id) || !!b.falls)
+        if (b.hp && b.falls) p.ground(b.x, b.y, 0.112, b.w, b.h, 0xff8032, mat.ring)
+        continue
+      }
+      if (b === arcade || (b.id.startsWith('hunt-') && (b.kind === 'sign' || b.kind === 'stone')))
+        continue
       const fixed = staticPart(b)
       if (fixed && !rebuild) continue
       if (!fixed) {
