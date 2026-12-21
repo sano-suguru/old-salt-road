@@ -14,5 +14,6 @@
     "resolveJsonModule": true,
     "types": ["node", "vite/client"]
   },
-  "include": ["**/*.ts"]
+  "include": ["**/*.ts"],
+  "exclude": ["coverage", "dist", "test-results", "node_modules", "playwright-report"]
 }
