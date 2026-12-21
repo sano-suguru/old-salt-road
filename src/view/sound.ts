@@ -24,10 +24,12 @@ export function playEffect(
   pan: number,
   level: number,
 ) {
+  if (level <= 0) return
   const at = ctx.currentTime
   const side = ctx.createStereoPanner()
   side.pan.value = pan
   side.connect(output)
+  let noiseOffset = (at * 31) % 2
   function envelope(
     source: AudioScheduledSourceNode,
     signal: AudioNode,
@@ -41,10 +43,19 @@ export function playEffect(
     const end = start + duration
     gain.gain.setValueAtTime(0, start)
     gain.gain.linearRampToValueAtTime(amplitude * level, start + attack)
-    gain.gain.exponentialRampToValueAtTime(0.00001, end)
+    // 息や羽音は立ち上がりの後も風圧が続く。短い打音は早く減衰させる。
+    if (attack >= 0.05) {
+      gain.gain.exponentialRampToValueAtTime(
+        Math.max(0.00001, amplitude * level * 0.063),
+        end - 0.028,
+      )
+      gain.gain.linearRampToValueAtTime(0, end)
+    } else gain.gain.exponentialRampToValueAtTime(0.00001, end)
     signal.connect(gain).connect(side)
-    if (source instanceof AudioBufferSourceNode) source.start(start, (start * 31) % 2)
-    else source.start(start)
+    if (source instanceof AudioBufferSourceNode) {
+      source.start(start, noiseOffset)
+      noiseOffset = (noiseOffset + 0.317) % 2
+    } else source.start(start)
     source.stop(end)
   }
   function tone(
@@ -82,7 +93,176 @@ export function playEffect(
     tone(hz, hz * 0.46, 0.21, 0.34, t)
     rub(1700, 280, 0.14, 0.52, t)
   }
-  if (/鐘|鈴/.test(name)) {
+  // 革の震えと喉の震え。ゆらぎを音源だけに掛け、周囲の音の高さは変えない。
+  function rasp(
+    hz: number,
+    to: number,
+    duration: number,
+    amplitude: number,
+    delay: number,
+    rate: number,
+  ) {
+    const voice = ctx.createOscillator()
+    voice.type = 'triangle'
+    voice.frequency.setValueAtTime(hz, at + delay)
+    voice.frequency.exponentialRampToValueAtTime(to, at + delay + duration * 0.68)
+    const tremor = ctx.createOscillator(),
+      depth = ctx.createGain()
+    tremor.frequency.setValueAtTime(rate, at + delay)
+    tremor.frequency.linearRampToValueAtTime(rate * 0.78, at + delay + duration)
+    depth.gain.value = hz * 0.23
+    tremor.connect(depth).connect(voice.frequency)
+    tremor.start(at + delay)
+    tremor.stop(at + delay + duration)
+    envelope(voice, voice, delay, duration, amplitude, 0.064)
+  }
+  function throat(hz: number, formant: number, length: number, volume: number, delay = 0) {
+    const voice = ctx.createOscillator(),
+      mouth = ctx.createBiquadFilter()
+    voice.type = 'sawtooth'
+    voice.frequency.setValueAtTime(hz, at + delay)
+    voice.frequency.exponentialRampToValueAtTime(hz * 1.33, at + delay + length * 0.27)
+    voice.frequency.exponentialRampToValueAtTime(hz * 0.58, at + delay + length)
+    mouth.type = 'bandpass'
+    mouth.Q.value = 1.8
+    mouth.frequency.setValueAtTime(formant, at + delay)
+    mouth.frequency.exponentialRampToValueAtTime(formant * 0.52, at + delay + length)
+    voice.connect(mouth)
+    envelope(voice, mouth, delay, length, volume, 0.05)
+  }
+  function scrape(offset: number, scale = 1) {
+    rub(3600 * scale, 1080 * scale, 0.26, 0.43, offset, 0.071)
+    for (let j = 0; j < 2; j++) {
+      const t = offset + j * 0.048
+      tone((840 + j * 145) * scale, 767 * scale, 0.117, 0.084, t, 0.007, 'triangle')
+      rub(1880, 510, 0.095, 0.39, t, 0.016)
+    }
+  }
+  if (name === '大きな羽音') {
+    rub(495, 87, 0.63, 0.84, 0, 0.17)
+    tone(72, 34, 0.47, 0.12, 0.071, 0.114)
+    rub(1930, 720, 0.55, 0.24, 0.062, 0.096)
+    rub(240, 1030, 0.47, 0.4, 0.41, 0.16)
+  } else if (name === '翼をたたむ') {
+    // 翼膜が張った低い二打から、急に狭くなる風切り音へ。
+    rub(1730, 423, 0.34, 0.51, 0, 0.087)
+    tone(168, 42, 0.45, 0.29, 0.035, 0.073)
+    rasp(103, 54, 0.51, 0.13, 0.11, 34)
+    rub(860, 132, 0.78, 0.83, 0.18, 0.11)
+    tone(134, 37, 0.58, 0.25, 0.24, 0.075)
+    rub(410, 3450, 1.03, 0.33, 0.46, 0.57)
+    throat(255, 961, 0.59, 0.23, 0.33)
+    rasp(340, 739, 0.87, 0.047, 0.47, 18)
+  } else if (name === '重い着地') {
+    knock(109)
+    tone(97, 39, 0.91, 0.35, 0.017, 0.062)
+    rub(540, 87, 1.15, 0.84, 0, 0.069)
+    rub(1510, 630, 0.85, 0.31, 0.19, 0.13)
+    knock(135, 0.23)
+  } else if (name === '石像の寝息') {
+    rub(340, 970, 0.68, 0.41, 0, 0.27)
+    rub(1070, 210, 0.93, 0.42, 0.61, 0.21)
+    rasp(184, 125, 0.57, 0.055, 0.76, 17)
+  } else if (name === '翼を広げる') {
+    // 石の関節が二度外れ、左右の爪から粉がこぼれる。滑空予告は0.9秒。
+    scrape(0)
+    scrape(0.21, 1.29)
+    tone(510, 329, 0.34, 0.13, 0.22, 0.011, 'triangle')
+    rub(980, 3650, 0.51, 0.31, 0.31, 0.18)
+    rub(1620, 230, 0.43, 0.61, 0.43, 0.078)
+  } else if (name === '石畳に着地') {
+    knock(260)
+    knock(198, 0.091)
+    scrape(0.13, 0.8)
+    rub(2450, 920, 0.46, 0.38, 0.24, 0.069)
+  } else if (name === '爪が石を掻く') {
+    for (const t of [0, 0.36, 0.85, 1.23, 1.68]) {
+      rub(2920, 821, 0.23, 0.47, t, 0.06)
+      tone(1245 - 217 * t, 900, 0.112, 0.087, t + 0.02, 0.007, 'triangle')
+    }
+  } else if (name === '石が擦れる') {
+    scrape(0, 0.67)
+    rub(930, 2590, 0.34, 0.49, 0.16, 0.11)
+  } else if (name === '石が落ちる') {
+    for (const t of [0, 0.33, 0.52, 0.63]) {
+      tone(295 + t * 251, 267 + t * 242, 0.172, 0.16 - t * 0.17, t, 0.009, 'triangle')
+      rub(2940, 430, 0.22, 0.62 - t * 0.49, t)
+    }
+  } else if (name === '窓の外の息') {
+    rub(970, 363, 0.59, 0.8, 0, 0.13)
+    rub(540, 740, 0.48, 0.69, 0.34, 0.15)
+    rub(2400, 890, 0.56, 0.41, 0.63, 0.1)
+    rasp(147, 64, 0.57, 0.064, 0.57, 22)
+  } else if (name === '掛け金が鳴る' || name === '掛け金が外れる') {
+    const delay = name === '掛け金が鳴る' ? 0.19 : 0.089
+    for (const t of [0, delay]) {
+      tone(1430, 1320, 0.23, 0.138, t)
+      tone(836, 852, 0.4, 0.113, t)
+      rub(3176, 1012, 0.134, 0.4, t)
+    }
+    if (name.endsWith('外れる')) knock(144, 0.18)
+  } else if (name === '吠え声') {
+    throat(197, 815, 0.26, 0.77)
+    throat(151, 498, 0.31, 0.69, 0.043)
+    rasp(168, 108, 0.32, 0.19, 0.026, 48)
+    rub(1410, 370, 0.41, 0.54, 0, 0.067)
+    rub(940, 263, 0.28, 0.44, 0.23, 0.07)
+  } else if (name === '唸り声') {
+    throat(51, 324, 0.47, 0.72)
+    throat(64, 413, 0.34, 0.57, 0.18)
+    rasp(86, 125, 0.49, 0.12, 0, 31)
+    rasp(138, 72, 0.38, 0.18, 0.22, 29)
+    rub(380, 692, 0.49, 0.76, 0.05, 0.17)
+    rub(2190, 980, 0.39, 0.33, 0.13, 0.11)
+  } else if (name === '棒が地面を叩く') {
+    for (const t of [0, 0.68]) {
+      knock(154, t)
+      tone(85, 38, 0.64, 0.25, t + 0.012, 0.05)
+      rub(410, 150, 0.51, 0.69, t, 0.072)
+    }
+  } else if (name === '棒を振り上げる') {
+    throat(65, 231, 0.64, 0.68)
+    rasp(72, 147, 0.72, 0.18, 0, 28)
+    rub(270, 1520, 0.74, 0.63, 0.22, 0.32)
+  } else if (name === '頭が持ち上がる' || name === '牙を剥く') {
+    const stare = name.startsWith('頭')
+    rub(1750, 4560, stare ? 0.76 : 0.32, 0.49, 0, stare ? 0.38 : 0.075)
+    if (stare) {
+      for (let j = 0; j < 6; j++) rub(3600, 1950, 0.088, 0.54, j * 0.075)
+    } else {
+      tone(880, 525, 0.16, 0.16, 0.092)
+      rub(4400, 1150, 0.24, 0.5, 0.18, 0.071)
+    }
+  } else if (name === '縄が張る') {
+    rub(1110, 3340, 0.54, 0.48, 0.02, 0.22)
+    rasp(176, 544, 0.62, 0.14, 0.097, 21)
+    tone(310, 171, 0.27, 0.13, 0.58, 0.012, 'triangle')
+  } else if (name === '水草が揺れる') {
+    rub(2970, 1550, 0.61, 0.33, 0, 0.17)
+    rub(712, 342, 0.82, 0.65, 0.096, 0.23)
+    throat(91, 411, 0.37, 0.51, 0.18)
+    rasp(126, 72, 0.61, 0.14, 0.19, 27)
+    for (let i = 0; i < 4; i++) tone(214 + i * 130, 621 + i * 230, 0.12, 0.097, 0.24 + i * 0.093)
+  } else if (name === '籠が軋む') {
+    rasp(135, 239, 0.89, 0.19, 0, 18)
+    rub(870, 270, 0.94, 0.62, 0.08, 0.19)
+    for (let j = 0; j < 5; j++)
+      tone(386 + j * 61, 329 + j * 62, 0.15, 0.118, j * 0.11 + 0.24, 0.007, 'triangle')
+  } else if (name === '背を縮める' || name === '歯軋り') {
+    const leap = name.startsWith('背')
+    rasp(leap ? 213 : 478, leap ? 467 : 306, leap ? 0.61 : 0.37, 0.125, 0, 45)
+    for (let j = 0; j < 4; j++) rub(4100, 1150, 0.153, 0.51, j * (leap ? 0.14 : 0.072), 0.015)
+  } else if (name === '骨を噛む' || name === '魚を噛む') {
+    for (const t of [0, 0.14, 0.22, 0.43]) {
+      rub(3240, 620, 0.126, 0.52, t, 0.015)
+      tone(440, 426, 0.11, 0.063, t, 0.008, 'triangle')
+    }
+    if (name.startsWith('魚')) rub(520, 1670, 0.39, 0.45, 0.2, 0.06)
+  } else if (name === '息を吸う' || name === '荒い息') {
+    const inhale = name.startsWith('息')
+    rub(inhale ? 480 : 1650, inhale ? 2620 : 490, 0.54, 0.63, 0, inhale ? 0.38 : 0.068)
+    rub(3300, 1970, 0.37, 0.29, inhale ? 0.13 : 0.015, 0.14)
+  } else if (/鐘|鈴/.test(name)) {
     const base = name.includes('鈴') ? 1120 : name.includes('小鐘') ? 522 : 219
     const length = base > 1000 ? 0.7 : base > 500 ? 2.1 : 3.8
     // 鐘の縁と胴の非整数倍音。近接する一対の周波数が余韻をうねらせる。
@@ -124,31 +304,38 @@ export function playEffect(
     knock(180, 0.12)
     rub(850, 120, 0.72, 0.72, 0.22, 0.13)
   } else if (/鎖|鉄輪|甲冑|金槌|滑車|攻撃を受/.test(name)) {
-    const weight = name.includes('甲冑') ? 320 : name.includes('鉄輪') ? 1130 : 710
-    for (const offset of [0, 0.06, 0.16]) {
+    const armour = name.includes('甲冑')
+    const weight = armour ? 313 : name.includes('鉄輪') ? 1130 : 710
+    if (armour) {
+      scrape(0.12, 0.59)
+      rub(723, 116, 0.84, 0.61, 0.21, 0.1)
+    } else if (name === '鎖を引く') {
+      rub(2170, 734, 0.58, 0.34, 0, 0.24)
+      knock(137, 0.43)
+      knock(108, 0.89)
+    } else if (name === '鎖の音') {
+      tone(421, 405, 0.49, 0.21, 0.17)
+      tone(620, 607, 0.45, 0.17, 0.23)
+    }
+    for (const offset of armour
+      ? [0, 0.29, 0.52]
+      : name === '鎖を引く'
+        ? [0.07, 0.21, 0.33, 0.55, 0.79]
+        : [0, 0.06, 0.16]) {
       rub(4000, 1450, 0.21, 0.32, offset)
       tone(weight, weight * 1.03, 0.31, 0.12, offset)
       tone(weight * 2.61, weight * 2.56, 0.25, 0.07, offset)
     }
-  } else if (/呻|唸|吠|荒い息|牙|歯軋/.test(name)) {
-    const base = name.includes('呻')
-      ? 103
-      : name.includes('唸')
-        ? 71
-        : name.includes('吠')
-          ? 160
-          : name.includes('息')
-            ? 235
-            : name.includes('牙')
-              ? 350
-              : 488
-    const attack = name.includes('吠') ? 0.015 : 0.11
-    tone(base, base * 0.53, 1.48, 0.23, 0, attack, 'triangle')
-    tone(base * 1.044, base * 0.46, 1.07, 0.15, 0.02, attack, 'triangle')
-    rub(base * 5, base * 2, 1.29, 0.65, 0, attack)
-    tone(base * 2.01, base * 1.2, 0.85, 0.075, 0.12, attack, 'triangle')
-  } else if (/翼|ふいご|石が擦|荒い|振り/.test(name)) {
-    const heavy = name.includes('翼') || name.includes('ふいご')
+  } else if (name === '呻き声') {
+    throat(119, 448, 0.77, 0.58)
+    rasp(115, 64, 0.86, 0.17, 0, 21)
+    rub(435, 290, 0.62, 0.57, 0.034, 0.16)
+  } else if (name === '肘が鳴る') {
+    rub(620, 316, 0.39, 0.52, 0, 0.17)
+    knock(280, 0.18)
+    tone(740, 641, 0.097, 0.112, 0.238)
+  } else if (/ふいご|振り/.test(name)) {
+    const heavy = name.includes('ふいご')
     rub(heavy ? 320 : 995, heavy ? 86 : 230, heavy ? 1.4 : 0.55, 0.78, 0, heavy ? 0.3 : 0.085)
     rub(2600, 950, 0.41, 0.24, 0.06, 0.1)
   } else if (/放つ|投石|縄/.test(name)) {
