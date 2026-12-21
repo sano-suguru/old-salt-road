@@ -13,5 +13,9 @@ export default defineConfig({
     browserName: 'chromium',
     launchOptions: executablePath ? { executablePath } : {},
   },
-  webServer: { command: 'vite preview --host 127.0.0.1 --port 5175 --strictPort', url: baseURL },
+  webServer: {
+    command: 'vite preview --host 127.0.0.1 --port 5175 --strictPort',
+    url: baseURL,
+    gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 },
+  },
 })
