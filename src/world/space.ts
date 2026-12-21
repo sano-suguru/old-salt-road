@@ -82,6 +82,10 @@ export function inside(g: Land, p: Pos) {
     (b) => b.floor === p.floor && Math.abs(b.x - p.x) < b.w / 2 && Math.abs(b.y - p.y) < b.h / 2,
   )
 }
+// 点検廊の石縁は足を止める高さ。上を通る視線、声、矢は遮らない。
+export function isChannel(b: Prop) {
+  return b.kind === 'stone' && b.name === '点検水路' && b.floor === -1
+}
 type Mode = 'sight' | 'shot' | 'walk'
 function solid(b: Prop, mode: Mode) {
   if (b.hp <= 0) return false
@@ -90,8 +94,9 @@ function solid(b: Prop, mode: Mode) {
       return !b.open
     case 'window':
       return mode === 'walk' || !!b.barred
-    case 'wall':
     case 'stone':
+      return mode === 'walk' || !isChannel(b)
+    case 'wall':
     case 'post':
     case 'tree':
     case 'apple':

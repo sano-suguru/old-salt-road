@@ -1,6 +1,6 @@
 import { covered } from '../world/rain'
 import { elevation, roofSections } from './roofline'
-import { blocked, gap, intercept, nearby } from '../world/space'
+import { blocked, gap, intercept, isChannel, nearby } from '../world/space'
 import { distance, pos, type Land, type Pos, type Prop } from './model'
 
 // 07C、21C。切り取って表示中の屋根も残す。地上の家の屋根と増築した屋根は別管理。
@@ -126,7 +126,7 @@ export function traceShot(g: Land, from: Pos, to: Pos, z0: number, z1: number) {
   const dz = z1 - z0
   for (const b of nearby(g, between(from, to, 0.5), distance(from, to) / 2 + 1e-5)) {
     if (!b.hp || (b.kind === 'door' && b.open)) continue
-    const high = b.kind === 'roof' ? elevation(b) : tops[b.kind]
+    const high = b.kind === 'roof' ? elevation(b) : isChannel(b) ? 0.385 : tops[b.kind]
     if (!high) continue
     const low =
       b.kind === 'roof'
