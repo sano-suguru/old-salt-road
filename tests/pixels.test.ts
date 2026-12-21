@@ -54,9 +54,11 @@ test.each(cases)('%i×%i の表示領域、入力座標、整数倍転送', (wid
     }
   }
   // 展開側と参照側を分け、縦横がずれる場合、余白が残る場合を検出する。
+  const cols = W,
+    rows = H
   const out = new Uint8Array(width * height)
-  for (let j = 0; j < H; j++)
-    for (let i = 0; i < W; i++) {
+  for (let j = 0; j < rows; j++)
+    for (let i = 0; i < cols; i++) {
       for (let r = 0; r < n; r++) {
         const begin = (v.y + n * j + r) * width + v.x + n * i
         out.fill(color(i, j), begin, begin + n)
@@ -66,7 +68,7 @@ test.each(cases)('%i×%i の表示領域、入力座標、整数倍転送', (wid
     for (let i = 0; i < width; i++) {
       const u = Math.floor((i - x) / n),
         w = Math.floor((j - y) / n)
-      const expected = u >= 0 && u < W && w >= 0 && w < H ? color(u, w) : 0
+      const expected = u >= 0 && u < cols && w >= 0 && w < rows ? color(u, w) : 0
       if (out[j * width + i] !== expected) assert.fail('pixel block')
     }
   // 実GPUを使わずに転送の引数を記録する。

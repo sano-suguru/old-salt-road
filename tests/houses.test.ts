@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { generate } from '../src/world/land'
+import { valley518 } from './valleyFixture'
 import { start } from '../src/game/simulation'
 import { building } from '../src/view/country'
 import { Paint } from '../src/view/paint'
@@ -9,10 +9,12 @@ import { machine } from '../src/view/mill'
 class Survey extends Paint {
   peak = -Infinity
   span = 0
+  upperWidth = 0
   override quad(...args: Parameters<Paint['quad']>) {
     const [x, y, z, ax, ay, az, bx, by, bz] = args
     this.peak = Math.max(this.peak, z, z + az, z + bz, z + az + bz)
     this.span = Math.max(this.span, Math.hypot(ax, ay), Math.hypot(bx, by))
+    if (z > 4) this.upperWidth = Math.max(this.upperWidth, Math.hypot(ax, ay), Math.hypot(bx, by))
     if (!Number.isFinite(x + y)) this.span = Infinity
     super.quad(...args)
   }
@@ -20,11 +22,12 @@ class Survey extends Paint {
     this.count = 0
     this.span = 0
     this.peak = -Infinity
+    this.upperWidth = 0
   }
 }
 
 it('01A・19 全144棟の屋根が四方位から描け、屋内から屋根が退く', () => {
-  const { houses } = generate(518)
+  const { houses } = valley518()
   expect(houses).toHaveLength(144)
   const p = new Survey()
   for (const angle of [30, 120, 210, 300]) {
@@ -38,14 +41,18 @@ it('01A・19 全144棟の屋根が四方位から描け、屋内から屋根が�
       p.reset()
       building(p, h, true)
       expect(p.peak, h.id).toBeLessThan(exterior)
-      if (h.id !== 'E-h1' && h.id !== 'E-h2') expect(p.peak, h.id).toBeLessThan(0.1)
+      if (h.id === 'B-h1') {
+        // 切取後も止まり場は高さ6mに残るが、階全体を覆う面は退く。
+        expect(p.peak).toBeCloseTo(6, 1)
+        expect(p.upperWidth).toBeLessThan(h.w / 2)
+      } else if (h.id !== 'E-h1' && h.id !== 'E-h2') expect(p.peak, h.id).toBeLessThan(0.1)
       expect(p.count, h.id).toBeGreaterThan(0)
     }
   }
 })
 
 it('01C 水車・製材台・織機の動力は加工中だけ回る', () => {
-  const g = start(generate(518), 518, '従士')
+  const g = start(valley518(), 518, '従士')
   const p = new Paint()
   const camera = { x: g.player.x, y: g.player.y, k: 16, angle: 30, alpha: 0, low: false }
   for (const name of ['水車', '製材台', '織機']) {

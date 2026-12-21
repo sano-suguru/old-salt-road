@@ -1,12 +1,13 @@
 import { expect, it } from 'vitest'
 import { start } from '../src/game/simulation'
 import { generate } from '../src/world/land'
+import { valley518 } from './valleyFixture'
 import { discover } from '../src/world/travel'
 import { at } from '../src/world/terrain'
 import { parse } from '../src/save/check'
 
 it('地図には目視できた石橋と鐘楼を残し、屋内の階段や地下の小鐘は記入しない', () => {
-  const g = start(generate(518), 518, '従士')
+  const g = start(valley518(), 518, '従士')
   expect(g.discoveries).toContain(
     g.props.find((p) => p.kind === 'well' && p.x === 506 && p.y === 1509)!.id,
   )

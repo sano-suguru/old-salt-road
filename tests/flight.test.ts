@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { stack } from '../src/game/catalog'
-import { generate } from '../src/world/land'
+import { valley518 } from './valleyFixture'
 import { start, step } from '../src/game/simulation'
 import { distance, pos, type Game, type Prop } from '../src/game/model'
 import { parse } from '../src/save/check'
@@ -9,7 +9,7 @@ import { openGround, raycast } from '../src/game/airspace'
 import { at } from '../src/world/terrain'
 import { addProp } from '../src/world/space'
 
-const world = generate(518)
+const world = valley518()
 function setup(x = 1480, y = 380, hour = 15) {
   const g = start(structuredClone(world), 518, '従士')
   Object.assign(g.player, { x, y })

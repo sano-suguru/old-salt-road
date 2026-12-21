@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { generate } from '../src/world/land'
+import { valley518 } from './valleyFixture'
 import { advanceItems, stack, transfer } from '../src/game/items'
 import { distance, pos, type Game, type Prop } from '../src/game/model'
 import { drive, transport, wreck } from '../src/game/transport'
@@ -19,7 +19,7 @@ function move(g: Game, ticks: number, x: number, y: number) {
 }
 
 test('石橋村で荷車を直し、狭い隙間から後退する。手を放しても荷が残る', () => {
-  const g = { ...savedVillage(), ...generate(518) }
+  const g = { ...savedVillage(), ...valley518() }
   const cart = g.props.find((b) => b.kind === 'cart')!
   Object.assign(g.player, pos(cart), { x: cart.x - 1.25 })
   g.player.items = [{ ...stack('hammer', 'mallet'), slot: 'back' }]
@@ -61,7 +61,7 @@ test('石橋村で荷車を直し、狭い隙間から後退する。手を放�
 })
 
 test('町から葦原へ。流木、航行中の再読込、閉じた水門、二艘の接岸と積み降ろし', () => {
-  let g = { ...savedVillage(), ...generate(518) }
+  let g = { ...savedVillage(), ...valley518() }
   let boat = g.props.find((b) => b.kind === 'boat')!
   Object.assign(g.player, pos(boat), { y: boat.y - 1 })
   g.player.items.push(stack('tool', 'mallet'))
@@ -95,7 +95,7 @@ test('町から葦原へ。流木、航行中の再読込、閉じた水門、�
 })
 
 test('浸水しても手漕ぎで戻れる。水上死亡時には荷を積んだまま桟橋へ戻る', () => {
-  const g = { ...savedVillage(), ...generate(518) }
+  const g = { ...savedVillage(), ...valley518() }
   const boat = g.props.find((b) => b.kind === 'boat')!
   Object.assign(g.player, pos(boat), { y: boat.y - 1 })
   boat.stage = 1

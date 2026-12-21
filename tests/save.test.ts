@@ -1,6 +1,6 @@
 import { generatorVersion } from '../src/world/version'
 import { stack } from '../src/game/catalog'
-import { generate } from '../src/world/land'
+import { valley518 } from './valleyFixture'
 import { test, expect } from 'vitest'
 import { savedVillage } from './saveFixture'
 import { parse, save } from '../src/save/store'
@@ -144,7 +144,7 @@ test('範囲外の保存枠はストレージを開く前に拒否する', async
 })
 
 test('石橋村で生成した地図を世界ごと取り込む', () => {
-  const g = { ...savedVillage(), ...generate(518), generatorVersion }
+  const g = { ...savedVillage(), ...valley518(), generatorVersion }
   const source = JSON.stringify(g)
   expect(JSON.stringify(parse(source)) === source).toBe(true)
 })
