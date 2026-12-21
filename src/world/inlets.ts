@@ -5,7 +5,7 @@ import { path } from './approach'
 import { worldRoll } from './random'
 import { blocked } from './space'
 import { at, water, shoals } from './terrain'
-import { generatorVersion } from './version'
+import { generatorVersion, habitatVersion } from './version'
 
 const levee = 1607
 const stakes = [2491, 2497, 2508, 2515, 2525, 2535, 2542, 2546, 2556]
@@ -29,7 +29,7 @@ function animals(g: Land) {
 export function inlets(g: Land, seed: number) {
   const { drowned, kelpie, horse, wisp } = animals(g)
   const draw = (id: string, purpose: string) =>
-    worldRoll(seed, { version: generatorVersion, regionId: 'F', placeId: id, purpose, index: 0 })
+    worldRoll(seed, { version: habitatVersion, regionId: 'F', placeId: id, purpose, index: 0 })
   // 同じ岸に寄せられた流れ藻に縄が絡む。水馬はその反対側から上がる。
   const drift = draw('shore', 'current') < 0.6 ? 1 : -1
   // 白布は堤の歩ける側だけに結び、鬼火の出る先には置かない。
