@@ -62,6 +62,7 @@ export function title(play: Launch, available: () => boolean) {
   screen.hidden = false
   menu.className = 'title'
   const again = () => title(play, available)
+  let writable = true
   let saves: Awaited<ReturnType<typeof store.list>> = []
   function problem(e: unknown, back = again) {
     const d = panel('お知らせ', back)
@@ -117,7 +118,13 @@ export function title(play: Launch, available: () => boolean) {
     for (let n = 1; n <= 3; n++) {
       const head = saves.find((s) => s.slot === n)
       const entry = element('article')
-      if (!head) {
+      if (!writable) {
+        if (head)
+          entry.append(
+            element('h3', n + '　' + head.region + '　' + clock(head.time) + '　' + head.job),
+            button('書き出す', () => void read(n, false, true)),
+          )
+      } else if (!head) {
         const add = button('新しい世界を作る', () => create(n))
         add.disabled = !available()
         const file = element('input')
@@ -172,7 +179,7 @@ export function title(play: Launch, available: () => boolean) {
       }
       d.append(entry)
     }
-    if (saves.length === 3)
+    if (writable && saves.length === 3)
       d.append(element('p', '取込には空き枠が必要です。先に記録を書き出してください。'))
   }
   const intro = element('div', '', 'intro')
@@ -189,7 +196,11 @@ export function title(play: Launch, available: () => boolean) {
     button('設定', () => options(again)),
   )
   menu.replaceChildren(intro)
-  if (!available()) intro.append(element('p', 'WebGL 2 が使えません。記録の書き出しは可能です。'))
+  if (!available())
+    intro.append(
+      element('p', 'WebGL 2 が使えません。記録の書き出しは可能です。'),
+      button('描画を再試行', () => location.reload()),
+    )
   void store
     .probe()
     .then(store.list)
@@ -200,7 +211,19 @@ export function title(play: Launch, available: () => boolean) {
       if (!list.length) select.classList.add('primary')
     })
     .catch((e) => {
+      writable = false
       intro.append(element('p', String(e)), button('再試行', again))
+      void store
+        .readOnlyList()
+        .then((list) => {
+          if (!list.length) return
+          saves = list
+          select.disabled = false
+          intro.append(element('p', '「世界を選ぶ」から記録を書き出せます。'))
+        })
+        .catch(() => {
+          /* 読込にも失敗したときは元のエラーと再試行を残す。 */
+        })
     })
 }
 

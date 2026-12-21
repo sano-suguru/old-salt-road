@@ -317,3 +317,7 @@ label {
   transform: translateX(-50%);
   color: var(--gold);
 }
+.intro p {
+  max-width: 24rem;
+  overflow-wrap: anywhere;
+}

@@ -192,3 +192,26 @@ test('生成版1を復元し、他タブで更新・削除・再作成した世�
   })
   expect(read).toEqual([0, 2])
 })
+
+test('起動時の容量不足でも前の記録を書き出せる', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(async () => {
+    const fixture = '/tests/saveFixture.ts'
+    const { savedVillage }: typeof import('../tests/saveFixture') = await import(fixture)
+    const path = '/src/save/store.ts'
+    const { save }: typeof import('../src/save/store') = await import(path)
+    await save(1, savedVillage(), true)
+  })
+  await page.addInitScript(() => {
+    IDBObjectStore.prototype.put = function () {
+      throw new DOMException('容量不足', 'QuotaExceededError')
+    }
+  })
+  await page.reload()
+  await expect(page.getByText(/空き容量が足りません/)).toBeVisible()
+  await page.getByRole('button', { name: '世界を選ぶ' }).click()
+  await expect(page.getByRole('button', { name: '削除' })).toHaveCount(0)
+  const output = page.waitForEvent('download')
+  await page.getByRole('button', { name: '書き出す' }).click()
+  expect((await output).suggestedFilename()).toMatch(/^旧塩街道-\d+-\d+\.json$/)
+})

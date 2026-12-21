@@ -167,6 +167,13 @@ function recover(slot: number, copies: (string | undefined)[]) {
   }
   return latest
 }
+// 保存できない環境でも、読める記録を外部へ退避する。
+export function readOnlyList() {
+  return transaction<Head[]>('readonly', (heads, _worlds, done) => {
+    const request: IDBRequest<Head[]> = heads.getAll()
+    request.onsuccess = () => done(request.result)
+  })
+}
 export async function list() {
   const entries = await transaction<Head[]>('readwrite', (heads, worlds, done) => {
     const request: IDBRequest<Head[]> = heads.getAll()
