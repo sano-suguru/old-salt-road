@@ -31,11 +31,13 @@ export class Paint extends Batch {
   cos = 1
   sin = 0
   k = 16
+  flash = true
   seconds = 0
   lamps = new Float32Array(24)
   used = 0
   lightLimit = 0
   start(camera: Camera, t: number) {
+    this.flash = camera.flash !== false
     this.count = 0
     this.cos = Math.cos((camera.angle * Math.PI) / 180)
     this.sin = Math.sin((camera.angle * Math.PI) / 180)

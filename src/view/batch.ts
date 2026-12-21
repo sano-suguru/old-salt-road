@@ -1,6 +1,6 @@
 import { H, W, present } from './pixels.ts'
 import { mat, palette, size } from './palette.ts'
-import { projection } from './projection.ts'
+import { projection, sinB } from './projection.ts'
 
 const vertex = `#version 300 es
 layout(location=0) in vec3 origin;
@@ -279,7 +279,7 @@ export function pipeline(gl: WebGL2RenderingContext) {
       gl.bufferData(gl.ARRAY_BUFFER, source.data, gl.STREAM_DRAW, 0, source.count * stride)
     }
     gl.useProgram(lit)
-    gl.uniform4f(matrix, axis.x / k, side.x / k, k, k * 0.573576436)
+    gl.uniform4f(matrix, axis.x / k, side.x / k, k, k * sinB)
     gl.uniform2f(offset, -dx, -dy)
     gl.uniform3fv(ambient, light)
     gl.uniform4fv(lamps, lights)

@@ -1,3 +1,4 @@
+import { sinB } from './projection'
 import type { Actor, Game, Player } from '../game/model'
 import { anchorDelta } from './pixels'
 import { mat } from './palette'
@@ -6,7 +7,7 @@ import { fire } from './weather'
 
 export function feet(p: Paint, x: number, y: number) {
   const u = anchorDelta((x * p.cos - y * p.sin) * p.k) / p.k,
-    v = anchorDelta((x * p.sin + y * p.cos) * p.k * 0.573576436) / (p.k * 0.573576436)
+    v = anchorDelta((x * p.sin + y * p.cos) * p.k * sinB) / (p.k * sinB)
   return { x: x + u * p.cos + v * p.sin, y: y - u * p.sin + v * p.cos }
 }
 
@@ -109,24 +110,40 @@ export function figure(p: Paint, g: Game, a: Actor | Player, blood: boolean) {
       -0.41,
     )
   const wind = !!a.windup
-  const highlight = (a.hit ?? 0) > 0
-  if (wind) {
+  const highlight = p.flash && (a.hit ?? 0) > 0
+  if (wind || a.combat?.dash) {
     const warning = 0xffb75e
     p.ground(x, y, 0.095, 1.29 * scale, 1.29 * scale, warning, mat.ring)
-    const reach =
-      a.combat?.special === 'charge' ? 10 : a.combat?.special === 'dive' ? 14 : 1.18 * scale
-    for (const side of [-1, 1]) rod(reach, 0.0, 0.08, -0.25, 0.22 * side, 0, 0.115, warning)
-    if (reach > 3)
-      p.ground(
-        x + (cx * reach) / 2,
-        y + (cy * reach) / 2,
-        0.099,
-        reach,
-        0.12,
+    // 確定した進路を床面に投影する。機体の高度や大きさは掛けない。
+    const dash = a.combat?.dash
+    const reach = dash ?? 1.1
+    const tipX = a.x + cx * reach,
+      tipY = a.y + cy * reach
+    for (const s of [-1, 1]) {
+      p.rod(
+        tipX,
+        tipY,
+        0.13,
+        -0.25 * cx - 0.22 * s * cy,
+        -0.25 * cy + 0.22 * s * cx,
+        0,
+        0.115,
         warning,
-        mat.ring,
-        a.angle,
       )
+      if (dash) {
+        const width = horse ? 0.6 : name === '食屍鬼' ? 0.3 : name === 'ワイバーン' ? 1 : 0.5
+        p.ground(
+          a.x + (cx * dash) / 2 - cy * width * s,
+          a.y + (cy * dash) / 2 + cx * width * s,
+          0.103,
+          dash,
+          0.083,
+          warning,
+          0,
+          a.angle,
+        )
+      }
+    }
   }
   if (quadruped) {
     const coat = highlight

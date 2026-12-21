@@ -5,7 +5,7 @@ import { type Paint, type Camera, white, cream, tau } from './paint'
 
 export function fire(p: Paint, x: number, y: number, z: number) {
   const flame = Math.floor(p.seconds * 12 + x + y)
-  p.lamp(x, y, z, 0.89 + noise(flame, 14) * 0.11)
+  p.lamp(x, y, z, p.flash ? 0.89 + noise(flame, 14) * 0.11 : 0.95)
   const colors = [0xb93610, 0xe3550c, 0xff9221, 0xffd334, 0xffffae]
   for (let i = 0; i < 5; i++) {
     const drift = (noise(flame, i) - 0.5) * 0.29
