@@ -162,7 +162,14 @@ export function bowLight(g: Game) {
   const hour = (g.time / 3600) % 24
   return hour < 6.5 || hour >= 18.5 || g.weather === '霧'
 }
-function skiff(p: Paint, g: Game, b: Prop, f: Frame, a: number, ridden: boolean): Rider | undefined {
+function skiff(
+  p: Paint,
+  g: Game,
+  b: Prop,
+  f: Frame,
+  a: number,
+  ridden: boolean,
+): Rider | undefined {
   const { box, line } = f
   const moving = ridden && g.player.moving
   const bob = Math.sin(p.seconds * 3.7) * 0.024
