@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import design from '../data/design.json'
 import ecology from '../data/ecology.json'
-import { generate } from '../src/world/land'
+import { generate, generateWithSurvey } from '../src/world/land'
 import { distance, region } from '../src/game/model'
 import { survey, checkPassages } from '../src/world/survey'
 import { water } from '../src/world/terrain'
@@ -13,13 +13,14 @@ test('全域の戸口と街道の通行、初動、地域ごとの個体と物�
     farFood = 0
   const start = performance.now()
   const templates = [0, 0, 0]
+  let repairs = 0
   for (let seed = 0; seed < count; seed++) {
     try {
-      const g = generate(seed)
-      const metrics = survey(g)
+      const { land: g, metrics } = generateWithSurvey(seed)
       farWater = Math.max(farWater, metrics.water)
       farFood = Math.max(farFood, metrics.food)
       templates[g.template!]!++
+      repairs += g.repairs?.length ?? 0
       expect(checkPassages(g)).toHaveLength(7)
       const objects = [
         ...g.props,
@@ -33,7 +34,7 @@ test('全域の戸口と街道の通行、初動、地域ごとの個体と物�
         expect(g.houses.filter((h) => region(h) === area.id)).toHaveLength(area.buildings)
         expect(g.actors.filter((a) => a.id.startsWith(area.id + '-dead'))).toHaveLength(area.undead)
         const props = g.props.filter((p) => region(p) === area.id)
-        expect(props.filter((p) => p.kind === 'well')).toHaveLength(2)
+        expect(props.filter((p) => p.kind === 'well' && !p.house)).toHaveLength(2)
         expect(props.filter((p) => p.kind === 'apple')).toHaveLength(8)
       }
       for (const { name, count: n } of ecology.species)
@@ -44,7 +45,8 @@ test('全域の戸口と街道の通行、初動、地域ごとの個体と物�
       throw new Error('シード ' + seed, { cause: e })
     }
   }
-  if (count > 3) console.log({ count, farWater, farFood, templates, ms: performance.now() - start })
+  if (count > 3)
+    console.log({ count, farWater, farFood, templates, repairs, ms: performance.now() - start })
 }, 600000)
 
 test('開始資材を守る戸を外から開けられず、村に入れない配置を検出する', () => {

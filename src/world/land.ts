@@ -15,9 +15,13 @@ import { pickSpareBandage, type StorageSlot } from './loot'
 import { worldRoll } from './random'
 import { at, centre, routes } from './terrain'
 import { survey } from './survey'
+import { secureApproach } from './approach'
 import { blocked } from './space'
+import { chapel, ward, church, cryptPositions } from './church'
+import { generatorVersion } from './version'
 
-export const generatorVersion = 1
+export { generatorVersion }
+const village = centre('D')
 type Site = [name: string, x: number, y: number]
 type District = {
   sites: Site[]
@@ -62,8 +66,8 @@ const districts: Record<string, District> = {
       ['農家', 1, -8],
       ['納屋', 14, 8],
       ['農家', -14, -8],
-      ['教会', 78, -8],
-      ['施療棟', 92, -8],
+      ['教会', chapel.x - village.x, chapel.y - village.y],
+      ['施療棟', ward.x - village.x, ward.y - village.y],
       ['詰所', 36, -8],
       ['粉屋', 65, 8],
       ['粉屋', 36, 25],
@@ -211,7 +215,14 @@ function wallRing(h: House, doorSide: number, doorWidth: number, put: Put) {
         part(h.x + end * (k + size / 2), y, size, 0.22)
       }
     }
-    for (let j = 0; j < h.h; j++)
+    for (let j = 0; j < h.h; j++) {
+      // 身廊と施療室から同じ屋根の下へ抜ける。回廊側の二面は中央が開いている。
+      if (
+        ((h.name === '教会' && side === 1) || (h.name === '施療棟' && side === -1)) &&
+        j >= h.h / 2 - 1 &&
+        j < h.h / 2 + 1
+      )
+        continue
       part(
         h.x + (side * h.w) / 2,
         h.y - h.h / 2 + j + 0.5,
@@ -219,6 +230,7 @@ function wallRing(h: House, doorSide: number, doorWidth: number, put: Put) {
         1,
         j === Math.floor(h.h / 2) ? 'window' : 'wall',
       )
+    }
   }
   return front
 }
@@ -270,7 +282,10 @@ function placeRegion(land: Land, area: string, seed: number, template: number) {
     houses: House[] = [],
     bandages: StorageSlot[] = []
   const seen = new Set<string>()
-  const centreIndex = 1 + Math.floor(draw('houses', 'raid') * (sites.length - 1))
+  const targets = sites
+    .map(([name], i) => ({ name, i }))
+    .filter(({ name, i }) => i > 0 && name !== '教会' && name !== '施療棟')
+  const centreIndex = targets[Math.floor(draw('houses', 'raid') * targets.length)]!.i
   const [, raidX, raidY] = sites[centreIndex]!
   const roads = new Set<number>()
   for (const [index, [name, x, y]] of sites.entries()) {
@@ -280,17 +295,19 @@ function placeRegion(land: Land, area: string, seed: number, template: number) {
     seen.add(name)
     const start = area === 'D' && index === 0
     const front = -Math.sign(y)
+    const publicHouse = name === '教会' ? chapel : name === '施療棟' ? ward : undefined
     const h: House = {
       id: area + '-' + section,
       name,
       ...local(x, y),
-      w: start ? 8 : name === '教会' ? 10 : 7 + Math.floor(draw(section, 'width') * 3),
-      h: name === '教会' ? 9 : 7,
+      w: publicHouse?.w ?? (start ? 8 : 7 + Math.floor(draw(section, 'width') * 3)),
+      h: publicHouse?.h ?? 7,
     }
     land.houses.push(h)
     houses.push(h)
-    roads.add(y + front * 8)
-    const entrance = wallRing(h, front, 1.4, put)
+    if (!publicHouse) roads.add(y + front * 8)
+    const entrance = wallRing(h, front, publicHouse ? 2 : 1.4, put)
+    if (name === '教会') entrance.name = '教会の正門'
     const isGate = area === 'B' && index === 0
     if (isGate) {
       // 門楼の横に荷車の通れる別の門を残す。
@@ -298,7 +315,7 @@ function placeRegion(land: Land, area: string, seed: number, template: number) {
     }
     const nearby = raidY === y && Math.abs(x - raidX) < 16
     const roll = draw(section, 'damage') * 8
-    const raid = !start && (index === centreIndex || roll >= (nearby ? 3 : 7))
+    const raid = !publicHouse && !start && (index === centreIndex || roll >= (nearby ? 3 : 7))
     const moved = !start && !raid && roll >= (nearby ? 1 : 5)
     if (raid) {
       entrance.hp = 0
@@ -310,8 +327,8 @@ function placeRegion(land: Land, area: string, seed: number, template: number) {
     const shelf = mark(
       'shelf',
       timber ? '道具棚' : armed ? '武器架' : name === '施療棟' ? '薬棚' : '食器棚',
-      x - 2,
-      y - front * 2,
+      name === '教会' ? x - 4 : x - 2,
+      name === '教会' ? y + 3 : name === '施療棟' ? y - 3.5 : y - front * 2,
       1.5,
       0.7,
     )
@@ -341,6 +358,7 @@ function placeRegion(land: Land, area: string, seed: number, template: number) {
                 : 'shed',
       })
     }
+    if (publicHouse) continue
     const bed = mark(
       timber ? 'crate' : 'bed',
       timber ? '木箱' : '寝具',
@@ -423,7 +441,11 @@ function placeRegion(land: Land, area: string, seed: number, template: number) {
     mark('tree', '楡', 7.5, -12, 0.4, 0.4)
     mark('tree', '楡', -20, 6, 0.4, 0.4)
     mark('facility', '水車', 59, 7)
-    mark('facility', '洗い場', 92, -8)
+    church(
+      land,
+      houses.find((h) => h.name === '教会')!,
+      houses.find((h) => h.name === '施療棟')!,
+    )
     for (let index = 0; index < 12; index++)
       mark('grave', '墓標', 72 + (index % 4) * 3, -22 - Math.floor(index / 4) * 3, 0.65, 0.45)
     land.roads.push({
@@ -478,61 +500,57 @@ function placeRegion(land: Land, area: string, seed: number, template: number) {
   section = 'cellar'
   serial = 0
   const [sx, sy] = plan.cellar
-  const room = (kind: Kind, name: string, x: number, y: number, w = 1, h = 1) =>
-    mark(kind, name, sx + x, sy + y, w, h, -1)
-  for (const sign of [-1, 1]) {
-    room('stone', '石壁', 0, sign * 6, 28, 0.5)
-    room('stone', '石壁', sign * 14, 0, 0.5, 12)
+  if (area !== 'D') {
+    const room = (kind: Kind, name: string, x: number, y: number, w = 1, h = 1) =>
+      mark(kind, name, sx + x, sy + y, w, h, -1)
+    for (const sign of [-1, 1]) {
+      room('stone', '石壁', 0, sign * 6, 28, 0.5)
+      room('stone', '石壁', sign * 14, 0, 0.5, 12)
+    }
+    const poses: Record<string, [number, number]> = {
+      A: [-7, -15],
+      B: [-7, 26],
+      C: [34, -15],
+
+      E: [0, 81],
+      F: [-7, 35],
+    }
+    const [tx, ty] = poses[area]!
+    for (const end of [0, 1] as const) {
+      const outside = mark(
+        'stairs',
+        spec.underground + '・' + plan.entries[end],
+        end ? tx : sx,
+        end ? ty : sy,
+        1.4,
+        1.4,
+      )
+      const below = room('stairs', plan.entries[end] + 'から地上へ', end ? 11 : -11, 0, 1.4, 1.4)
+      outside.to = pos(below)
+      below.to = pos(outside)
+    }
+    const cache = room('crate', '木箱', 0, -4)
+    for (const item of ['clean', 'mallet', 'rope']) addItem(cache, item)
+    if (area === 'E') {
+      const door = room('door', '酒場の戸', 5, 0, 0.3, 1.4)
+      door.barred = true
+      for (const sign of [-1, 1]) room('stone', '石壁', 5, sign * 3.35, 0.35, 5.3)
+      room('facility', '地下倉の横木', 3.2, 0)
+    } else {
+      for (const sign of [-1, 1])
+        room('stone', '石壁', 4 * sign, (area === 'A' || area === 'F' ? 1 : sign) * 3, 0.6, 6)
+    }
+    if (area === 'C') {
+      const lift = mark('facility', '巻き上げ場', 30, -15)
+      const lower = room('facility', '巻き上げ場', 11, 3)
+      lift.to = pos(lower)
+      lower.to = pos(lift)
+    }
+    if (area === 'F') room('facility', '点検廊の鎖', -5, 2)
   }
-  const poses: Record<string, [number, number]> = {
-    A: [-7, -15],
-    B: [-7, 26],
-    C: [34, -15],
-    D: [94, -15],
-    E: [0, 81],
-    F: [-7, 35],
-  }
-  const [tx, ty] = poses[area]!
-  for (const end of [0, 1] as const) {
-    const outside = mark(
-      'stairs',
-      spec.underground + '・' + plan.entries[end],
-      end ? tx : sx,
-      end ? ty : sy,
-      1.4,
-      1.4,
-    )
-    const below = room('stairs', plan.entries[end] + 'から地上へ', end ? 11 : -11, 0, 1.4, 1.4)
-    outside.to = pos(below)
-    below.to = pos(outside)
-  }
-  const cache = room('crate', area === 'D' ? '棺の脇の道具箱' : '木箱', 0, -4)
-  for (const item of ['clean', 'mallet', 'rope']) addItem(cache, item)
-  if (area === 'E') {
-    const door = room('door', '酒場の戸', 5, 0, 0.3, 1.4)
-    door.barred = true
-    for (const sign of [-1, 1]) room('stone', '石壁', 5, sign * 3.35, 0.35, 5.3)
-    room('facility', '地下倉の横木', 3.2, 0)
-  } else {
-    for (const sign of [-1, 1])
-      room('stone', '石壁', 4 * sign, (area === 'A' || area === 'F' ? 1 : sign) * 3, 0.6, 6)
-  }
-  if (area === 'D') {
-    const bell = mark('bell', '前庭の鐘', 74, -2)
-    const second = room('bell', '格子の小鐘', -1, 3)
-    bell.to = pos(second)
-    second.to = pos(bell)
-  }
-  if (area === 'C') {
-    const lift = mark('facility', '巻き上げ場', 30, -15)
-    const lower = room('facility', '巻き上げ場', 11, 3)
-    lift.to = pos(lower)
-    lower.to = pos(lift)
-  }
-  if (area === 'F') room('facility', '点検廊の鎖', -5, 2)
   const lairs: Record<string, Pos[]> = {
     ghoul: [local(79, -24)],
-    giant: [local(sx, sy, -1)],
+    giant: [at(593, 1499, -1)],
     charger: [local(-92, 0)],
     drowned: [local(-40, 43), local(-20, 43), local(10, 43)],
     hound: [local(-18, -31), local(-20, -28)],
@@ -572,13 +590,15 @@ function placeRegion(land: Land, area: string, seed: number, template: number) {
     ['走る死者', 44],
     ['元衛兵', 80],
   ] as const
-  const candidates = houses.filter((h) => distance(h, land.spawn) > 24)
+  const candidates = houses.filter(
+    (h) => distance(h, land.spawn) > 24 && h.name !== '教会' && h.name !== '施療棟',
+  )
   for (let i = 0; i < spec.undead; i++) {
     const id = area + '-dead' + i
     const type = draw(id, 'type')
     const [name, hp] =
       choices[
-        i === 0
+        i === 0 || (area === 'D' && (i === 1 || (i >= 23 && i <= 26)))
           ? 0
           : type < (area === 'B' ? 0.5 : 0.12)
             ? 3
@@ -592,6 +612,8 @@ function placeRegion(land: Land, area: string, seed: number, template: number) {
     let p: Pos
     const group = groups[Math.floor(i / 5)]
     if (i === 0 && area === 'D') p = local(20.5, 0)
+    else if (area === 'D' && i === 1) p = at(585, 1513)
+    else if (area === 'D' && cryptPositions[i - 23]) p = cryptPositions[i - 23]!
     else if (group)
       p = at(
         group.x + Math.cos(angle) * (3 + draw(id, 'radius') * 5),
@@ -706,6 +728,10 @@ function settleActors(g: Land) {
 }
 
 export function generate(seed: number): Land {
+  return generateWithSurvey(seed).land
+}
+
+export function generateWithSurvey(seed: number) {
   const template = Math.floor(
     worldRoll(seed, {
       version: generatorVersion,
@@ -726,7 +752,7 @@ export function generate(seed: number): Land {
   }
   for (const { id } of design.regions) placeRegion(g, id, seed, template)
   landmarks(g)
+  secureApproach(g)
   settleActors(g)
-  survey(g)
-  return g
+  return { land: g, metrics: survey(g) }
 }
