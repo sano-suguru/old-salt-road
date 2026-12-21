@@ -17,13 +17,30 @@ export function tree(p: Paint, x: number, y: number, fruit: boolean, cut: boolea
     p.rod(x, y, 0.3, 0.5 * dx, 0.5 * dy, -0.29, 0.11, beam)
   }
   if (cut) return
+  // 村の果樹にも葉の厚みを持たせ、縦向きの板が落とす縞を消す。
+  const leaf = fruit ? 0x6a842d : 0x50753c
+  for (let i = 0; i < 3; i++) {
+    const r = 2.08 - i * 0.31
+    p.quad(
+      x - r,
+      y - r,
+      h - 0.87 + i * 0.61,
+      2 * r,
+      0,
+      0,
+      0,
+      2 * r,
+      0,
+      tone(leaf, 0.82 + i * 0.08),
+      mat.leaf,
+    )
+  }
   for (let i = 0; i < 23; i++) {
     const a = i * 2.4,
       r = 1.55 * Math.sqrt(i / 23),
       dx = r * Math.cos(a),
       dy = r * Math.sin(a),
       z = h - r * 0.77 + noise(seed, i) * 0.84
-    const leaf = fruit ? 0x6a842d : 0x50753c
     p.sprite(
       x + dx,
       y + dy,
