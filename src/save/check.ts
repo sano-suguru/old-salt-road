@@ -155,6 +155,8 @@ export function checkWorld(g: Game) {
   checkVersion(g)
   requireField(
     natural(g.seed) &&
+      (g.layoutSeed === undefined ||
+        (Number.isInteger(g.layoutSeed) && g.layoutSeed >= 0 && g.layoutSeed < 4294967296)) &&
       optional(g.template) &&
       (g.repairs === undefined || (Array.isArray(g.repairs) && g.repairs.every(text))) &&
       g.seed <= 0xffffffff &&

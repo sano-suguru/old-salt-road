@@ -125,6 +125,7 @@ export type Player = Fighter & {
   snare?: number
 }
 export type Land = {
+  layoutSeed?: number
   template?: number
   repairs?: string[]
   houses: House[]

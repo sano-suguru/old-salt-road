@@ -1,15 +1,16 @@
+import { InvalidLayout } from './alternative'
 import { distance, type Land, type Pos, type Prop } from '../game/model'
 import { at } from './terrain'
 import { blocked, gap, barrier, nearby, relocate } from './space'
 
-class Blockage extends Error {
+class Blockage extends InvalidLayout {
   point: Pos
   constructor(name: string, point: Pos) {
     super(name + 'の経路が塞がっています')
     this.point = point
   }
 }
-class MissingKey extends Error {}
+class MissingKey extends InvalidLayout {}
 
 // 村側の分岐から対岸まで、共通の狭路を通らない二本を別々に検査する。
 function path(g: Land, name: string, points: Pos[]) {
@@ -90,7 +91,7 @@ export function checkChurch(g: Land) {
   const parish = [...nearby(g, at(593, 1497), 21), ...nearby(g, at(593, 1497, -1), 20)]
   const find = (id: string) => {
     const p = parish.find((b) => b.id === id)
-    if (!p) throw new Error('教会の部材が不足 ' + id)
+    if (!p) throw new InvalidLayout('教会の部材が不足 ' + id)
     return p
   }
   const doors = parish.filter((p) => p.kind === 'door')
@@ -118,27 +119,28 @@ export function checkChurch(g: Land) {
         above.barred ||
         below.barred
       )
-        throw new Error('納骨堂の階段がつながっていません')
+        throw new InvalidLayout('納骨堂の階段がつながっていません')
     }
     const publicRooms = reachable(g, front)
     if (
       !publicRooms.reaches(entry) ||
       !['D-basin', 'D-bed', 'D-jug', 'D-keeper'].every((id) => publicRooms.canUse(find(id)))
     )
-      throw new Error('教会か施療室に入れません')
+      throw new InvalidLayout('教会か施療室に入れません')
     path(g, '回廊', [at(588, 1500), at(602, 1500)])
     const crypt = reachable(g, stair)
     if (!crypt.reaches(ramp) || !crypt.canUse(find('D-bar')) || !crypt.canUse(find('D-tools')))
-      throw new Error('納骨堂の退路が塞がっています')
+      throw new InvalidLayout('納骨堂の退路が塞がっています')
     // 横木を外せば地上の小屋から裏庭へ出られる。鐘の作動や鍵には依存しない。
     const hatch = find('D-hatch')
     const lever = find('D-bar')
-    if (!lever.to || distance(lever.to, hatch) !== 0) throw new Error('搬入口の横木が外せません')
+    if (!lever.to || distance(lever.to, hatch) !== 0)
+      throw new InvalidLayout('搬入口の横木が外せません')
     open(hatch)
     path(g, '搬入口', [exit, at(603, 1492)])
     const ward = find('D-basin').house
     const rear = doors.find((p) => p.name === '裏木戸' && p.house === ward)
-    if (!rear || !publicRooms.canUse(rear)) throw new Error('施療室の横木が外せません')
+    if (!rear || !publicRooms.canUse(rear)) throw new InvalidLayout('施療室の横木が外せません')
     open(rear)
     path(g, '裏庭', [at(602, 1500), at(602, 1492), at(603, 1492)])
 
@@ -160,7 +162,7 @@ export function checkChurch(g: Land) {
       if (door.floor < 0) below = reachable(g, stair)
       else above = reachable(g, front)
     }
-    if (!below.canUse(find('D-reserves'))) throw new Error('予備庫を開けられません')
+    if (!below.canUse(find('D-reserves'))) throw new InvalidLayout('予備庫を開けられません')
   } finally {
     for (const [door, value] of opened) {
       if (value === undefined) delete door.open

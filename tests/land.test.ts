@@ -3,7 +3,7 @@ import design from '../data/design.json'
 import ecology from '../data/ecology.json'
 import { generate, generateWithSurvey } from '../src/world/land'
 import { distance, region } from '../src/game/model'
-import { survey, checkPassages } from '../src/world/survey'
+import { survey } from '../src/world/survey'
 import { water } from '../src/world/terrain'
 import { blocked } from '../src/world/space'
 
@@ -13,15 +13,19 @@ test('全域の戸口と街道の通行、初動、地域ごとの個体と物�
     farFood = 0
   const start = performance.now()
   const templates = [0, 0, 0]
-  let repairs = 0
+  let repairs = 0,
+    retries = 0,
+    fallbacks = 0
   for (let seed = 0; seed < count; seed++) {
     try {
-      const { land: g, metrics } = generateWithSurvey(seed)
+      const { land: g, metrics, lengths } = generateWithSurvey(seed)
       farWater = Math.max(farWater, metrics.water)
       farFood = Math.max(farFood, metrics.food)
       templates[g.template!]!++
+      if (g.layoutSeed !== undefined) retries++
+      if (g.repairs?.includes('固定案を採用')) fallbacks++
       repairs += g.repairs?.length ?? 0
-      expect(checkPassages(g)).toHaveLength(7)
+      expect(lengths).toHaveLength(7)
       const objects = [
         ...g.props,
         ...g.houses,
@@ -45,8 +49,18 @@ test('全域の戸口と街道の通行、初動、地域ごとの個体と物�
       throw new Error('シード ' + seed, { cause: e })
     }
   }
+  expect(fallbacks / count).toBeLessThan(0.01)
   if (count > 3)
-    console.log({ count, farWater, farFood, templates, repairs, ms: performance.now() - start })
+    console.log({
+      count,
+      farWater,
+      farFood,
+      templates,
+      repairs,
+      retries,
+      fallbacks,
+      ms: performance.now() - start,
+    })
 }, 600000)
 
 test('開始資材を守る戸を外から開けられず、村に入れない配置を検出する', () => {

@@ -1,3 +1,4 @@
+import { chooseLayout, InvalidLayout } from './alternative'
 import design from '../../data/design.json'
 import ecology from '../../data/ecology.json'
 import { stack } from '../game/catalog'
@@ -14,7 +15,7 @@ import {
 import { pickSpareBandage, type StorageSlot } from './loot'
 import { worldRoll } from './random'
 import { at, centre, routes } from './terrain'
-import { survey } from './survey'
+import { survey, checkPassages } from './survey'
 import { secureApproach } from './approach'
 import { blocked } from './space'
 import { chapel, ward, church, cryptPositions } from './church'
@@ -720,7 +721,7 @@ function settleActors(g: Land) {
             found = true
           }
         }
-        if (!found) throw new Error('個体を置けない ' + actor.id)
+        if (!found) throw new InvalidLayout('個体を置けない ' + actor.id)
       }
     }
     placed.push(actor)
@@ -732,6 +733,17 @@ export function generate(seed: number): Land {
 }
 
 export function generateWithSurvey(seed: number) {
+  const { result, candidate, rejected } = chooseLayout(seed, create)
+  if (rejected.length) {
+    result.land.repairs?.unshift(
+      ...rejected,
+      rejected.length === 4 ? '固定案を採用' : '代替案を採用',
+    )
+    result.land.layoutSeed = candidate
+  }
+  return result
+}
+function create(seed: number) {
   const template = Math.floor(
     worldRoll(seed, {
       version: generatorVersion,
@@ -754,5 +766,5 @@ export function generateWithSurvey(seed: number) {
   landmarks(g)
   secureApproach(g)
   settleActors(g)
-  return { land: g, metrics: survey(g) }
+  return { land: g, metrics: survey(g), lengths: checkPassages(g) }
 }
