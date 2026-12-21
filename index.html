@@ -3,57 +3,27 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>旧塩街道 ｜ 画素見本</title>
-    <style>
-      body {
-        margin: 0;
-        min-height: 100svh;
-        display: grid;
-        place-items: center;
-        background: #141614;
-        color: #e4dece;
-        font-family: system-ui, sans-serif;
-      }
-      main {
-        width: min(640px, 94vw);
-      }
-      header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 1rem;
-      }
-      h1 {
-        font: 600 1.15rem serif;
-        letter-spacing: 0.08em;
-      }
-      select {
-        color: inherit;
-        background: #252723;
-        font: inherit;
-        padding: 0.4rem 1rem;
-        border: 1px solid #716c5a;
-      }
-      canvas {
-        width: 100%;
-        image-rendering: pixelated;
-        outline: 1px solid #46473e;
-      }
-      p {
-        font-size: 0.85rem;
-        color: #bdb7a8;
-      }
-    </style>
+    <title>旧塩街道</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23d09d60' d='M7 16V7H1L0 5l1-2h6V1h2v2h6v4H9v9z'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/src/ui/game.css" />
   </head>
   <body>
-    <main>
-      <header>
-        <h1>旧塩街道　画素見本</h1>
-        <select aria-label="見本"></select>
-      </header>
-      <canvas width="640" height="360" aria-label="画素見本の描画"></canvas>
-      <p role="status"></p>
-    </main>
-    <script type="module" src="/src/swatches.ts"></script>
+    <canvas id="world" aria-label="谷の風景"></canvas>
+    <canvas id="cover" width="640" height="360" aria-hidden="true"></canvas>
+    <aside id="hud" hidden>
+      <div id="place"></div>
+      <div id="clock"></div>
+      <div id="state"></div>
+      <div id="prompt"></div>
+      <div id="caption"></div>
+      <div id="progress"></div>
+    </aside>
+    <section id="menu"></section>
+    <div id="notice" role="status"></div>
+    <div id="warning"></div>
+    <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

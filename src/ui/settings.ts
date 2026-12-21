@@ -1,0 +1,132 @@
+import { button, element, panel, row } from './dom'
+const defaults: Record<string, string> = {
+  KeyW: '上',
+  KeyS: '下',
+  KeyA: '左',
+  KeyD: '右',
+  ShiftLeft: '走る',
+  KeyC: 'しゃがむ',
+  Space: '押し返す',
+  KeyR: '持ち替え',
+  KeyE: '調べる',
+  KeyQ: '左回転',
+  KeyF: '右回転',
+  Tab: '持ち物',
+  KeyB: '建築',
+  KeyM: '地図',
+  AltLeft: '床を狙う',
+  Digit1: '登録１',
+  Digit2: '登録２',
+  Digit3: '登録３',
+  Digit4: '登録４',
+}
+export const settings = {
+  scale: 100,
+  low: false,
+  blood: true,
+  flash: true,
+  shake: true,
+  toggle: false,
+  captions: true,
+  hints: true,
+  effects: 65,
+  ambient: 30,
+  keys: {} as Record<string, string>,
+}
+try {
+  Object.assign(settings, JSON.parse(localStorage.getItem('road-settings') ?? '{}'))
+} catch {
+  /* 保存領域なしでも表題を表示する */
+}
+export function persist() {
+  document.documentElement.style.fontSize = settings.scale + '%'
+  try {
+    localStorage.setItem('road-settings', JSON.stringify(settings))
+  } catch {
+    /* 現在のタブで有効 */
+  }
+}
+export const keyName = (code: string) => (settings.keys[code] ?? code).replace(/^Key|^Digit/, '')
+export const binding = (code: string) =>
+  Object.keys(defaults).find((k) => (settings.keys[k] ?? k) === code)
+export function options(back: () => void) {
+  const d = panel('設定', back, 'settings')
+  for (const [k, title] of [
+    ['scale', '表示倍率'],
+    ['effects', '効果音'],
+    ['ambient', '環境音'],
+  ] as const) {
+    const slider = element('input'),
+      txt = element('span')
+    slider.type = 'range'
+    slider.min = k === 'scale' ? '75' : '0'
+    slider.max = k === 'scale' ? '150' : '100'
+    slider.step = '5'
+    slider.value = String(settings[k])
+    slider.ariaLabel = title
+    txt.textContent = slider.value + ' %'
+    slider.addEventListener('input', () => {
+      settings[k] = Number(slider.value)
+      txt.textContent = slider.value + ' %'
+      persist()
+    })
+    d.append(row(element('label', title), slider, txt))
+  }
+  const group = element('div', '', 'choices')
+  for (const [k, title] of [
+    ['low', '軽量描画'],
+    ['shake', '揺れ'],
+    ['flash', '点滅'],
+    ['blood', '血痕'],
+    ['toggle', '長押しを切替に'],
+    ['captions', '音の字幕'],
+    ['hints', '操作案内'],
+  ] as const) {
+    const text = () => title + '　' + (settings[k] ? '入' : '切')
+    const b = button(text(), () => {
+      settings[k] = !settings[k]
+      persist()
+      b.textContent = text()
+    })
+    group.append(b)
+  }
+  d.append(
+    group,
+    element('h3', 'キー割り当て'),
+    element('p', '左で攻撃、右で防御・照準。ホイールで倍率を変更。'),
+  )
+  const keys = element('div', '', 'choices')
+  for (const [code, title] of Object.entries(defaults)) {
+    const b = button(title + '　' + keyName(code), () => {
+      b.textContent = 'キーを押す'
+      window.addEventListener(
+        'keydown',
+        (e) => {
+          e.preventDefault()
+          e.stopImmediatePropagation()
+          if (e.code !== 'Escape') {
+            const old = binding(e.code)
+            if (old) settings.keys[old] = settings.keys[code] ?? code
+            settings.keys[code] = e.code
+            persist()
+          }
+          options(back)
+        },
+        { once: true, capture: true },
+      )
+    })
+    keys.append(b)
+  }
+  d.append(
+    keys,
+    button(
+      '標準のキーに戻す',
+      () => {
+        settings.keys = {}
+        persist()
+        options(back)
+      },
+      'minor',
+    ),
+  )
+}

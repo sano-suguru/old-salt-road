@@ -1,0 +1,77 @@
+import { actions, type Option } from '../game/life'
+import { fill, recipes } from '../game/items'
+import { maintenance } from '../game/build'
+import { distance, notify, pos, uid, type Game, type Prop, type Actor } from '../game/model'
+import { door, stairs, targets, waterEdge } from '../game/simulation'
+import { transport } from '../game/transport'
+import { barrier, gap, addProp } from '../world/space'
+
+export function reach(g: Game) {
+  const p = g.player
+  const props = targets(g).filter((b) => {
+    const wall = barrier(g, p, b, 'sight')
+    return !wall || wall === b
+  })
+  const actors = g.actors.filter(
+    (a) =>
+      distance(a, p) < 1.5 &&
+      (a.hp > 0
+        ? ['車大工', '渡守', '炭焼き'].includes(a.name)
+        : a.name === '兎' || a.items.length) &&
+      !barrier(g, p, a, 'sight'),
+  )
+  const priority = (s: Prop | Actor) =>
+    'kind' in s
+      ? s.id === p.ride
+        ? -2
+        : ['wall', 'window', 'post'].includes(s.kind)
+          ? 2 + gap(p, s)
+          : gap(p, s)
+      : distance(p, s)
+  return [...props, ...actors].toSorted((a, b) => priority(a) - priority(b))
+}
+
+export function choices(g: Game, t: Prop | Actor, open: (box: Prop) => void) {
+  const list: Option[] = []
+  function offer(name: string, start: () => void) {
+    list.push({ name, start })
+  }
+  if ('kind' in t) {
+    if (t.kind === 'door' && t.hp > 0) offer(t.open ? '戸を閉める' : '戸を開ける', () => door(g, t))
+    if (t.kind === 'well') offer('革袋に水をくむ', () => fill(g, false))
+    if (t.kind === 'stairs') offer('通り抜ける', () => stairs(g, t))
+    if (t.kind === 'sign') offer('読む', () => notify(g, t.name))
+    list.push(...transport(g, t))
+    if (
+      ['bag', 'shelf', 'crate', 'cart', 'boat'].includes(t.kind) ||
+      t.name === '巻き上げ場' ||
+      t.items.length
+    ) {
+      offer('中身を見る', () => open(t))
+    }
+    list.push(...actions(g, t), ...recipes(g, t), ...maintenance(g, t))
+  } else {
+    if (t.hp <= 0 && t.items.length)
+      offer('持ち物を調べる', () => {
+        if (!t.items.length) return
+        const bag: Prop = {
+          ...pos(t),
+          id: uid(g),
+          hp: 1,
+          kind: 'bag',
+          name: '遺品',
+          w: 0.4,
+          h: 0.4,
+          items: t.items,
+        }
+        t.items = []
+        addProp(g, bag)
+        open(bag)
+      })
+    list.push(...actions(g, t))
+  }
+  return list
+}
+export function waterOption(g: Game) {
+  return waterEdge(g) ? { name: '川の水をくむ', start: () => fill(g, true) } : null
+}
