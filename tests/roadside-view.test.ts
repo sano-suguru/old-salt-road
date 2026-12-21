@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { generate } from '../src/world/land'
+import { valley518 } from './valleyFixture'
 import { start } from '../src/game/simulation'
 import { land } from '../src/view/ground'
 import { roadside } from '../src/view/roadside'
@@ -8,7 +8,7 @@ import { mat } from '../src/view/palette'
 import { track } from '../src/view/track'
 import { at } from '../src/world/terrain'
 
-const g = start(generate(518), 518, '従士')
+const g = start(valley518(), 518, '従士')
 const camera = { x: 0, y: 0, k: 16, angle: 30, alpha: 0, low: false }
 
 it('01B 七街道の痕跡と遮蔽物は向きを変えても各物件の位置に残る', () => {

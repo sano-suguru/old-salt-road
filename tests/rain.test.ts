@@ -11,12 +11,12 @@ import { limit } from '../src/view/pixels'
 import { sinB } from '../src/view/projection'
 import { downpour, drops, muddy } from '../src/view/rainfall'
 import { weather } from '../src/view/weather'
-import { generate } from '../src/world/land'
+import { valley518 } from './valleyFixture'
 import { covered, rainHeight } from '../src/world/rain'
 import { addProp, nearby } from '../src/world/space'
 import { savedVillage } from './saveFixture'
 
-const valley = generate(518)
+const valley = valley518()
 function rain() {
   const g = start(structuredClone(valley), 518, '従士')
   g.weather = '雨'

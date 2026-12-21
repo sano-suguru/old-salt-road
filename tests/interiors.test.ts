@@ -1,7 +1,7 @@
 import { Paint } from '../src/view/paint'
 import { furniture } from '../src/view/furniture'
 import { expect, it } from 'vitest'
-import { generate } from '../src/world/land'
+import { valley518 } from './valleyFixture'
 import { distribute, furnish } from '../src/world/interiors'
 import { blocked, gap, barrier, nearby } from '../src/world/space'
 import { validStack } from '../src/game/catalog'
@@ -57,7 +57,7 @@ it('農家4棟の保証分も予算に含み、荒らされた区画は食数を
 })
 
 it('144棟の収納は戸の軸線から手が届き、被害・残数・摩耗を保存。従来の家の履歴なしでも読める', () => {
-  const g = start(generate(518), 518, '従士')
+  const g = start(valley518(), 518, '従士')
   const types = new Set<string>()
   for (const h of g.houses) {
     const props = nearby(g, h, 8).filter((b) => b.house === h.id)
@@ -102,7 +102,7 @@ it('144棟の収納は戸の軸線から手が届き、被害・残数・摩耗�
 })
 
 it('被害の痕跡と収納の現物を描き、持ち出した剣や積み直した木箱を取り違えない', () => {
-  const g = generate(518)
+  const g = valley518()
   const p = new Paint()
   const home = g.houses.find((h) => h.id === 'D-h5')!
   const b = g.props.find((t) => t.house === home.id && t.name === '武器架')!

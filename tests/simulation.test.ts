@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { generate } from '../src/world/land'
+import { valley518 } from './valleyFixture'
 import { barrier, blocked, gap, move, nearby, relocate } from '../src/world/space'
 import { door, respawn, start, step } from '../src/game/simulation'
 import { pos, type Game } from '../src/game/model'
@@ -19,7 +20,7 @@ function walk(g: Game, x: number, y: number, n: number) {
   for (let i = 0; i < n; i++) step(g, input)
 }
 test('石橋村の井戸から最初の家へ。閉めた戸は視線、移動、矢を遮り、棚は再補充されない', () => {
-  const g = start(generate(518), 518, '従士')
+  const g = start(valley518(), 518, '従士')
   const p = g.player
   const well = g.props.find((b) => b.kind === 'well' && gap(p, b) < 8)!
   const front = g.props.find((b) => b.kind === 'door' && b.house === 'D-h0')!

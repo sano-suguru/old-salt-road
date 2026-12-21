@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest'
-import { generate } from '../src/world/land'
+import { valley518 } from './valleyFixture'
 import { blocked, barrier, gap } from '../src/world/space'
 import { start, step } from '../src/game/simulation'
 import { actions } from '../src/game/life'
@@ -9,7 +9,7 @@ import { wound, breakPart } from '../src/game/strikes'
 import { choices, reach } from '../src/ui/interact'
 import { stack, transfer } from '../src/game/items'
 
-const village = generate(518)
+const village = valley518()
 const world = () => start(structuredClone(village), 518, '従士')
 const part = (g: Game, id: string) => g.props.find((b) => b.id === 'D-' + id)!
 const actor = (g: Game, id: string) => g.actors.find((b) => b.id === id)!
