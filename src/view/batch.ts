@@ -7,6 +7,7 @@ layout(location=0) in vec3 origin;
 layout(location=1) in vec4 info;
 uniform vec4 projection;
 uniform vec2 offset;
+uniform vec2 extent;
 uniform vec2 center;
 uniform bool depthOnly;
 out vec3 world;
@@ -19,7 +20,7 @@ void main(){
  vec2 xy=vec2(rotated.x*projection.z,rotated.y*projection.w-world.z*projection.z*.819152)+offset;
  float near=rotated.y*.819152+world.z*.573576;
  shadow=vec3((world.xy-center-vec2(.8,-.38)*world.z)/96.+.5,1.-(world.z+1.)/32.);
- gl_Position=depthOnly?vec4(shadow*2.-1.,1.):vec4(xy/vec2(320.,-180.),-near/8192.,1.);
+ gl_Position=depthOnly?vec4(shadow*2.-1.,1.):vec4(xy/extent,-near/8192.,1.);
  map=vec3(info.zw,info.x);
  if(info.x==1.||info.x==9.)map.xy=world.xy/8.;
 
@@ -71,6 +72,16 @@ const stride = 28
 export class Batch {
   data = new Float32Array(4096 * stride)
   count = 0
+  append(other: Batch) {
+    if (!other.count) return
+    if ((this.count + other.count) * stride > this.data.length) {
+      const a = new Float32Array((this.count + other.count) * stride * 2)
+      a.set(this.data)
+      this.data = a
+    }
+    this.data.set(other.data.subarray(0, other.count * stride), this.count * stride)
+    this.count += other.count
+  }
   quad(
     x: number,
     y: number,
@@ -107,6 +118,7 @@ export class Batch {
   }
 }
 
+export const margin = 72
 export function pipeline(gl: WebGL2RenderingContext) {
   function program(fragment: string) {
     const p = gl.createProgram()
@@ -186,17 +198,23 @@ export function pipeline(gl: WebGL2RenderingContext) {
       throw new Error('描画先が不完全です')
   }
   check()
-  gl.bindFramebuffer(gl.FRAMEBUFFER, frame)
-  for (const [attachment, format] of [
-    [gl.COLOR_ATTACHMENT0, gl.RGBA8],
-    [gl.DEPTH_ATTACHMENT, gl.DEPTH_COMPONENT24],
+  const scenery = gl.createFramebuffer()
+  for (const [target, extra] of [
+    [frame, 0],
+    [scenery, margin * 2],
   ] as const) {
-    const r = gl.createRenderbuffer()
-    gl.bindRenderbuffer(gl.RENDERBUFFER, r)
-    gl.renderbufferStorage(gl.RENDERBUFFER, format, W, H)
-    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, attachment, gl.RENDERBUFFER, r)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target)
+    for (const [attachment, format] of [
+      [gl.COLOR_ATTACHMENT0, gl.RGBA8],
+      [gl.DEPTH_ATTACHMENT, gl.DEPTH_COMPONENT24],
+    ] as const) {
+      const r = gl.createRenderbuffer()
+      gl.bindRenderbuffer(gl.RENDERBUFFER, r)
+      gl.renderbufferStorage(gl.RENDERBUFFER, format, W + extra, H + extra)
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, attachment, gl.RENDERBUFFER, r)
+    }
+    check()
   }
-  check()
   const buf = gl.createBuffer()
   gl.bindBuffer(gl.ARRAY_BUFFER, buf)
   const vao = gl.createVertexArray()
@@ -220,12 +238,17 @@ export function pipeline(gl: WebGL2RenderingContext) {
     water = location('waterTime'),
     matrix = location('projection'),
     offset = location('offset'),
+    extent = location('extent'),
     center = location('center'),
     sunCenter = gl.getUniformLocation(sun, 'center')
   gl.useProgram(lit)
   gl.uniform1i(location('depth'), 1)
   gl.useProgram(sun)
   gl.uniform1i(gl.getUniformLocation(sun, 'depthOnly'), 1)
+  let oldX = 0,
+    oldY = 0,
+    cx = 0,
+    cy = 0
   return (
     batch: Batch,
     opaque: number,
@@ -234,41 +257,74 @@ export function pipeline(gl: WebGL2RenderingContext) {
     fog: number,
     lights: Float32Array,
     t: number,
+    background?: Batch,
   ) => {
     const { x, y, k, angle } = camera
     const p = projection(angle, k),
       delta = p.project(x, y, 0),
       axis = p.project(1, 0, 0),
       side = p.project(0, 1, 0)
-    const cx = Math.floor(x),
-      cy = Math.floor(y)
-    if (batch.count > capacity) {
-      capacity = batch.data.length / stride
-      const order = new Uint32Array(capacity * 6)
-      for (let i = 0; i < capacity; i++) {
-        const v = i * 4
-        order.set([v, v + 1, v + 2, v + 2, v + 1, v + 3], i * 6)
+    const dx = Math.round(delta.x),
+      dy = Math.round(delta.y)
+    function upload(source: Batch) {
+      if (source.count > capacity) {
+        capacity = source.data.length / stride
+        const order = new Uint32Array(capacity * 6)
+        for (let i = 0; i < capacity; i++) {
+          const v = i * 4
+          order.set([v, v + 1, v + 2, v + 2, v + 1, v + 3], i * 6)
+        }
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, order, gl.STATIC_DRAW)
       }
-      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, order, gl.STATIC_DRAW)
+      gl.bufferData(gl.ARRAY_BUFFER, source.data, gl.STREAM_DRAW, 0, source.count * stride)
     }
-    gl.bufferData(gl.ARRAY_BUFFER, batch.data, gl.STREAM_DRAW, 0, batch.count * stride)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, shadows)
-    gl.useProgram(sun)
-    gl.uniform2f(sunCenter, cx, cy)
-    gl.viewport(0, 0, 1024, 1024)
-    gl.clear(gl.DEPTH_BUFFER_BIT)
-    gl.drawElements(gl.TRIANGLES, opaque * 6, gl.UNSIGNED_INT, 0)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, frame)
-    gl.viewport(0, 0, W, H)
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
     gl.useProgram(lit)
-    gl.uniform2f(center, cx, cy)
     gl.uniform4f(matrix, axis.x / k, side.x / k, k, k * 0.573576436)
-    gl.uniform2f(offset, -Math.round(delta.x), -Math.round(delta.y))
+    gl.uniform2f(offset, -dx, -dy)
     gl.uniform3fv(ambient, light)
     gl.uniform4fv(lamps, lights)
     gl.uniform1f(mist, fog)
     gl.uniform1f(water, Math.floor(t * 8) / 128)
+    // 静止面の色と深度を同じ範囲で保存し、移動中は整数画素の矩形を読む。
+    if (background) {
+      oldX = dx
+      oldY = dy
+      cx = Math.round(x / 3) * 3
+      cy = Math.round(y / 3) * 3
+      upload(background)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, shadows)
+      gl.useProgram(sun)
+      gl.uniform2f(sunCenter, cx, cy)
+      gl.viewport(0, 0, 1024, 1024)
+      gl.clear(gl.DEPTH_BUFFER_BIT)
+      gl.drawElements(gl.TRIANGLES, background.count * 6, gl.UNSIGNED_INT, 0)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, scenery)
+      gl.viewport(0, 0, W + margin * 2, H + margin * 2)
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
+      gl.useProgram(lit)
+      gl.uniform2f(center, cx, cy)
+      gl.uniform2f(extent, W / 2 + margin, -H / 2 - margin)
+      gl.drawElements(gl.TRIANGLES, background.count * 6, gl.UNSIGNED_INT, 0)
+    }
+    const sx = margin + dx - oldX,
+      sy = margin + oldY - dy
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, scenery)
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, frame)
+    gl.blitFramebuffer(
+      sx,
+      sy,
+      sx + W,
+      sy + H,
+      0,
+      0,
+      W,
+      H,
+      gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT,
+      gl.NEAREST,
+    )
+    gl.viewport(0, 0, W, H)
+    gl.uniform2f(extent, W / 2, -H / 2)
+    upload(batch)
     gl.drawElements(gl.TRIANGLES, opaque * 6, gl.UNSIGNED_INT, 0)
     if (batch.count > opaque) {
       gl.enable(gl.BLEND)

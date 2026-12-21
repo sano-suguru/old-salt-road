@@ -117,6 +117,11 @@ function wall(p: Paint, b: Prop, home: House | undefined, cut: boolean) {
     }
   }
 }
+export function prune(p: Paint, g: Game, b: Prop) {
+  const off = (b.x - g.player.x) * p.cos - (b.y - g.player.y) * p.sin
+  const front = (b.x - g.player.x) * p.sin + (b.y - g.player.y) * p.cos
+  return Math.abs(off) < 2.9 && front > 0 && front < 8
+}
 export function prop(p: Paint, g: Game, b: Prop, home: House | undefined, cut: boolean) {
   const { x, y, w, h } = b,
     ripe = (b.ready ?? 0) <= g.time
@@ -138,9 +143,7 @@ export function prop(p: Paint, g: Game, b: Prop, home: House | undefined, cut: b
       break
     case 'apple':
     case 'tree': {
-      const off = (x - g.player.x) * p.cos - (y - g.player.y) * p.sin
-      const front = (x - g.player.x) * p.sin + (y - g.player.y) * p.cos
-      tree(p, x, y, b.kind === 'apple' && ripe, Math.abs(off) < 2.9 && front > 0 && front < 8)
+      tree(p, x, y, b.kind === 'apple' && ripe, prune(p, g, b))
       break
     }
     case 'hearth':
@@ -154,7 +157,7 @@ export function prop(p: Paint, g: Game, b: Prop, home: House | undefined, cut: b
         p.box(x, y, 0.4, w * 0.71, h * 0.71, 0.18, iron)
         for (const s of [-1, 1]) p.box(x, y, 0.58, 0.77, 0.14, 0.13, wood, 0, s * 0.5)
       }
-      if (torch || (b.fuel ?? 0) > 0) fire(p, x, y, torch ? 1.59 : 0.69)
+      if (torch || (b.fuel ?? 0) > g.time) fire(p, x, y, torch ? 1.59 : 0.69)
       break
     }
     case 'shelf':

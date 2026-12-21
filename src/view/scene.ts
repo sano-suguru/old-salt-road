@@ -1,27 +1,59 @@
 import { type Game, distance } from '../game/model'
 import { nearby, inside, barrier } from '../world/space'
-import { pipeline } from './batch'
+import { margin, pipeline } from './batch'
+import { projection } from './projection'
 import { Paint, type Camera, cream } from './paint'
 import { building, land } from './country'
 import { figure } from './figures'
-import { prop } from './props'
+import { prop, prune } from './props'
 import { smoke, weather } from './weather'
 import { mat } from './palette'
 
+const staticPart = (b: Game['props'][number]) =>
+  b.kind === 'wall' ||
+  b.kind === 'window' ||
+  b.kind === 'stone' ||
+  b.kind === 'tree' ||
+  b.kind === 'apple' ||
+  b.kind === 'door' ||
+  b.kind === 'well' ||
+  b.kind === 'post' ||
+  b.kind === 'stairs' ||
+  b.kind === 'grave'
+
 export function createScene(gl: WebGL2RenderingContext) {
-  const p = new Paint(),
-    draw = pipeline(gl)
+  return compose(pipeline(gl))
+}
+
+export function compose(draw: ReturnType<typeof pipeline>) {
+  const p = new Paint()
+  const bg = new Paint(),
+    waves = new Paint()
+  let world: Game | undefined
+  let key = '',
+    x = 0,
+    y = 0,
+    origin = { x: 0, y: 0, floor: 0 }
   return (g: Game, c: Camera) => {
     const t = (g.tick + c.alpha) / 30
     p.start(c, t)
     const player = g.player,
       eye = { x: c.x, y: c.y, floor: player.floor }
     const radius = c.k === 12 ? 46 : c.k === 16 ? 36 : 27
-    const homes = g.houses.filter((h) => distance(h, eye) < radius + 8)
-    const visible = nearby(g, eye, radius)
+    const pos = projection(c.angle, c.k).project(c.x, c.y, 0)
+    const nextX = Math.round(pos.x),
+      nextY = Math.round(pos.y)
+    const shifted =
+      Math.abs(nextX - x) > margin ||
+      Math.abs(nextY - y) > margin ||
+      origin.floor !== eye.floor ||
+      world !== g
+    if (shifted) origin = eye
+    const homes = g.houses.filter((h) => distance(h, origin) < radius + 20)
+    const visible = nearby(g, origin, radius + 12)
     const current = inside(g, player)
     const cut = new Set<string>()
-    land(p, g, c, homes)
+
     for (const h of homes) {
       // 視線を遮る家だけ、屋根を退けて手前の腰壁を残す。
       const open =
@@ -33,14 +65,65 @@ export function createScene(gl: WebGL2RenderingContext) {
               Math.abs(player.y + p.cos * i - h.y) < h.h / 2 + 0.18,
           ))
       if (open) cut.add(h.id)
-      building(p, h, open)
+    }
+    const hour = (g.time / 3600) % 24,
+      day = player.floor ? 0 : Math.max(0, Math.min(1, hour - 5.5, 19.5 - hour))
+    let state = [c.angle, c.k, c.low, g.weather, g.props.length, Math.round(day * 30), ...cut].join(
+      '/',
+    )
+    for (const b of visible) {
+      if (staticPart(b) && (!b.hp || b.barred || b.open))
+        state += '/' + b.id + ':' + [b.hp, b.open, b.barred].join(',')
+      if ((b.kind === 'tree' || b.kind === 'apple') && prune(p, g, b)) state += '*' + b.id
+      if (b.kind === 'apple' && (b.ready ?? 0) > g.time) state += '~' + b.id
+      if (b.kind === 'hearth' && (b.fuel ?? 0) > g.time) state += '!' + b.id
+    }
+    if (player.items.some((i) => i.slot === 'off' && (i.litUntil ?? 0) > g.time))
+      state += '/' + Math.round(player.x) + '/' + Math.round(player.y)
+    const rebuild = shifted || state !== key
+    if (rebuild) {
+      key = state
+      world = g
+      x = nextX
+      y = nextY
+      origin = eye
+      bg.start(c, t)
+      waves.start(c, t)
+      land(bg, g, c, homes, waves)
+      for (const h of homes) building(bg, h, cut.has(h.id))
     }
     for (const b of visible) {
+      const fixed = staticPart(b)
+      if (fixed && !rebuild) continue
+      if (!fixed) {
+        const u = b.x - c.x,
+          v = b.y - c.y
+        if (
+          Math.abs(u * p.cos - v * p.sin) * p.k > 400 ||
+          Math.abs(u * p.sin + v * p.cos) * p.k > 460
+        )
+          continue
+        if (
+          b.house &&
+          !b.floor &&
+          !cut.has(b.house) &&
+          (b.kind === 'shelf' || b.kind === 'bed' || b.kind === 'crate')
+        )
+          continue
+      }
       const home = b.house ? homes.find((h) => b.house === h.id) : undefined
-      prop(p, g, b, home, !!home && cut.has(home.id))
+      prop(fixed ? bg : p, g, b, home, !!home && cut.has(home.id))
     }
+    p.append(waves)
     for (const a of g.actors) {
       if (distance(a, eye) > radius) continue
+      const u = a.x - c.x,
+        v = a.y - c.y
+      if (
+        Math.abs(u * p.cos - v * p.sin) * p.k > 435 ||
+        Math.abs(u * p.sin + v * p.cos) * p.k > 460 + (a.z ?? 0) * p.k * 1.44
+      )
+        continue
       const home = inside(g, a)
       if (home && home !== current && barrier(g, player, a, 'sight')) continue
       figure(p, g, a, c.blood !== false)
@@ -85,19 +168,26 @@ export function createScene(gl: WebGL2RenderingContext) {
     }
     const opaque = p.count
     for (const b of visible) {
-      if (b.kind === 'torch' || (b.kind === 'hearth' && (b.fuel ?? 0) > 0))
+      if (b.kind === 'torch' || (b.kind === 'hearth' && (b.fuel ?? 0) > g.time))
         smoke(p, b.x, b.y, b.kind === 'torch' ? 1.59 : 0.69)
     }
     weather(p, g, c, homes)
-    const hour = (g.time / 3600) % 24,
-      day = player.floor ? 0 : Math.max(0, Math.min(1, hour - 5.5, 19.5 - hour)),
-      sunset = 4 * day * (1 - day),
+    const sunset = 4 * day * (1 - day),
       gray = g.weather === '雨' ? 0.75 : g.weather === '霧' ? 0.84 : 1
     const ambient = [
       0.28 + day * gray * 0.77 + sunset * 0.24,
       0.35 + day * gray * 0.64,
       0.48 + day * gray * 0.41 - sunset * 0.14,
     ]
-    draw(p, opaque, c, ambient, g.weather === '霧' && !player.floor ? 0.038 : 0.002, p.lamps, t)
+    draw(
+      p,
+      opaque,
+      c,
+      ambient,
+      g.weather === '霧' && !player.floor ? 0.038 : 0.002,
+      p.lamps,
+      t,
+      rebuild ? bg : undefined,
+    )
   }
 }

@@ -1,0 +1,45 @@
+import { expect, it } from 'vitest'
+import { start } from '../src/game/simulation'
+import { generate } from '../src/world/land'
+import { compose } from '../src/view/scene'
+import { feet } from '../src/view/figures'
+import { Paint } from '../src/view/paint'
+import { projection } from '../src/view/projection'
+
+it('P03 地形の再描画は画角や切り取り、建具の変化時だけ', () => {
+  const g = start(generate(73), 73, '従士')
+  const camera = { x: g.player.x, y: g.player.y, k: 16, angle: 30, alpha: 0, low: false }
+  const builds: boolean[] = []
+  const draw = compose((batch, opaque, _camera, _light, _fog, _lamps, _time, background) => {
+    expect(batch.count).toBeGreaterThanOrEqual(opaque)
+    expect(opaque).toBeGreaterThan(0)
+    builds.push(!!background)
+  })
+  draw(g, camera)
+  camera.x += 0.1
+  draw(g, camera)
+  const door = g.props.find((b) => b.kind === 'door' && b.x === 511 && b.y === 1505.5)!
+  door.open = true
+  draw(g, camera)
+  draw(g, camera)
+  camera.angle = 120
+  draw(g, camera)
+  camera.k = 24
+  draw(g, camera)
+  camera.x += 10
+  draw(g, camera)
+  expect(builds).toEqual([true, false, true, false, true, true, true])
+})
+it('P04 四方位・三倍率で足の基準点を一度だけ丸める', () => {
+  const p = new Paint()
+  for (const angle of [30, 120, 210, 300])
+    for (const k of [12, 16, 24]) {
+      p.start({ x: 510, y: 1510, k, angle, alpha: 0, low: false }, 0)
+      const at = feet(p, 510.123, 1510.382)
+      const project = projection(angle, k).project
+      const a = project(at.x, at.y, 0)
+      const b = project(510.123, 1510.382, 0)
+      expect(a.x).toBeCloseTo(Math.round(b.x), 6)
+      expect(a.y).toBeCloseTo(Math.round(b.y), 6)
+    }
+})

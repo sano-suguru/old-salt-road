@@ -3,10 +3,10 @@ import { water } from '../world/terrain'
 import { mat, noise } from './palette'
 import { type Camera, type Paint, white, oak, dark, beam, tau, rock, tone, iron } from './paint'
 
-export function land(p: Paint, g: Game, c: Camera, homes: House[]) {
+export function land(p: Paint, g: Game, c: Camera, homes: House[], waves: Paint) {
   const x0 = Math.floor(c.x),
     y0 = Math.floor(c.y)
-  const radius = c.k === 12 ? 42 : c.k === 16 ? 33 : 24
+  const radius = c.k === 12 ? 51 : c.k === 16 ? 39 : 26
   const under = g.player.floor < 0
   p.ground(
     x0,
@@ -37,8 +37,8 @@ export function land(p: Paint, g: Game, c: Camera, homes: House[]) {
       const angle = Math.atan2(b.y - a.y, b.x - a.x),
         cs = (b.x - a.x) / l,
         sn = (b.y - a.y) / l
-      const start = Math.max(0, (x0 - a.x) * cs + (y0 - a.y) * sn - radius),
-        end = Math.min(l, start + radius * 2)
+      const start = Math.max(0, Math.floor(((x0 - a.x) * cs + (y0 - a.y) * sn - radius) / 8) * 8),
+        end = Math.min(l, start + radius * 2 + 8)
       const mid = (start + end) * 0.5
       p.ground(
         a.x + mid * cs,
@@ -62,8 +62,8 @@ export function land(p: Paint, g: Game, c: Camera, homes: House[]) {
       const dx = x - x0,
         dy = y - y0
       if (
-        Math.abs(dx * p.cos - dy * p.sin) * p.k > 345 ||
-        Math.abs(dx * p.sin + dy * p.cos) * p.k > 375
+        Math.abs(dx * p.cos - dy * p.sin) * p.k > 420 ||
+        Math.abs(dx * p.sin + dy * p.cos) * p.k > 485
       )
         continue
       if (nearStream) {
@@ -71,7 +71,8 @@ export function land(p: Paint, g: Game, c: Camera, homes: House[]) {
         if (stream) {
           const bridge = stream === 'bridge',
             ford = stream === 'ford'
-          p.ground(
+          const ground = bridge ? p : waves
+          ground.ground(
             x + 0.5,
             y + 0.5,
             -0.02,
@@ -222,7 +223,7 @@ export function building(p: Paint, h: House, cut: boolean) {
         y,
         2.53 + (rise * i) / 10,
         0.18,
-        ((10 - i) * height) / 10,
+        ((9.25 - i) * height) / 10,
         rise / 10 + 0.02,
         barn ? oak : 0xe9cf9f,
         mat.wood,

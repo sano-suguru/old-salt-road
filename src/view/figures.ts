@@ -97,6 +97,17 @@ export function figure(p: Paint, g: Game, a: Actor | Player, blood: boolean) {
       color,
     )
   }
+  if (!flying)
+    p.ground(
+      x + 0.38 * scale * crouch,
+      y - 0.15 * scale * crouch,
+      0.082,
+      1.83 * scale * crouch,
+      0.69 * scale,
+      0x584434,
+      mat.leaf,
+      -0.41,
+    )
   const wind = !!a.windup
   const highlight = (a.hit ?? 0) > 0
   if (wind) {
