@@ -1,10 +1,10 @@
-import type { Game, Noise, Pos } from '../game/model'
+import type { Land, Noise, Pos } from '../game/model'
 import { intercept, nearby } from './space'
 
 const distance = (a: Pos, b: Pos) =>
   a.floor === b.floor ? Math.hypot(a.x - b.x, a.y - b.y) : Infinity
 // 08節。格子の棒は刃と矢を止めても音は遮らない。
-function direct(g: Game, a: Pos, b: Pos) {
+function direct(g: Land, a: Pos, b: Pos) {
   const d = distance(a, b)
   let attenuation = d
   for (const part of nearby(
@@ -33,7 +33,7 @@ function direct(g: Game, a: Pos, b: Pos) {
   }
   return attenuation
 }
-export function soundPath(g: Game, a: Pos, n: Noise) {
+export function soundPath(g: Land, a: Pos, n: Noise) {
   let via: Pos | undefined
   const d = distance(a, n)
   if (d > n.radius) return { margin: -Infinity, via }
@@ -51,6 +51,6 @@ export function soundPath(g: Game, a: Pos, n: Noise) {
   return { margin: n.radius - cost, via }
 }
 
-export function audibility(g: Game, a: Pos, n: Noise) {
+export function audibility(g: Land, a: Pos, n: Noise) {
   return soundPath(g, a, n).margin
 }

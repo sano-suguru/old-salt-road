@@ -203,6 +203,11 @@ function nearest(origin: Pos, actors: Actor[]) {
     (a, b) => distance(origin, a) - distance(origin, b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
   )
 }
+function wetTarget(g: Game, p: Pos) {
+  if (g.generatorVersion < 4 || p.floor !== 0) return false
+  const tile = water(p.x, p.y, g.template, g.generatorVersion)
+  return tile === 'ford' || tile === 'canal' || tile === 'river'
+}
 function swipe(g: Game, w: Weapon, item: Stack, elapsed: number, duration: number, hits: string[]) {
   const p = g.player,
     arc = w.arcDeg!,
@@ -232,7 +237,15 @@ function swipe(g: Game, w: Weapon, item: Stack, elapsed: number, duration: numbe
     hits.push(a.id)
     if (hits.length >= limit) return
   }
-  const wall = cut ?? barrier(g, p, forward(p, sweep, reach))
+  const tip = forward(p, sweep, reach)
+  const wall = cut ?? barrier(g, p, tip)
+  if (
+    !wall &&
+    (w.id === 'staff' || w.id === 'club') &&
+    elapsed === Math.floor(duration / 2) &&
+    wetTarget(g, tip)
+  )
+    sound(g, tip, '棒で水を打つ', 8)
   if (!wall) return
   if (
     !hits.length &&
@@ -283,7 +296,10 @@ function ranged(g: Game, input: CombatInput, item: Stack, w: Weapon) {
     dy: Math.sin(p.angle) * Math.cos(elevation),
     dz: Math.sin(elevation),
     z: 1,
-    range: w.rangeM,
+    range:
+      w.id === 'sling' && input.aim.z === undefined && wetTarget(g, input.aim)
+        ? Math.min(w.rangeM, Math.max(0.1, distance(p, input.aim)))
+        : w.rangeM,
   }
   wear(item)
   if (w.id === 'javelin') {
@@ -420,7 +436,8 @@ function flight(g: Game, shot: Shot) {
   }
   if (shot.range > 1e-8 && !wall && !target) return true
   if (target) impact(g, w, target, shot, 1)
-  sound(g, shot, w.id === 'sling' ? '石が砕ける' : '着弾', w.noiseM![1]!)
+  const splash = w.id === 'sling' && !target && !wall && wetTarget(g, shot)
+  sound(g, shot, splash ? '石の着水音' : w.id === 'sling' ? '石が砕ける' : '着弾', w.noiseM![1]!)
   if (shot.cargo) {
     const azimuth = Math.atan2(shot.dy, shot.dx) + Math.PI
     let shore = target ? (target.z ? touchdown(g, target) : pos(target)) : pos(shot)
