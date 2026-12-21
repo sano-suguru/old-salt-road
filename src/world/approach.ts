@@ -13,7 +13,7 @@ class Blockage extends InvalidLayout {
 class MissingKey extends InvalidLayout {}
 
 // 村側の分岐から対岸まで、共通の狭路を通らない二本を別々に検査する。
-function path(g: Land, name: string, points: Pos[]) {
+export function path(g: Land, name: string, points: Pos[]) {
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1]!,
       b = points[i]!

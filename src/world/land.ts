@@ -19,7 +19,10 @@ import { survey, checkPassages } from './survey'
 import { secureApproach } from './approach'
 import { blocked } from './space'
 import { chapel, ward, church, cryptPositions } from './church'
-import { generatorVersion } from './version'
+import { generatorVersion, settlementVersion } from './version'
+import { roadside } from './roadside'
+import { checkRoadside } from './itinerary'
+import { furnish, distribute, type Interior } from './interiors'
 
 export { generatorVersion }
 const village = centre('D')
@@ -142,52 +145,7 @@ function layout(area: string, draw: Draw, template: number) {
   return sites
 }
 
-const gear: Record<string, string[]> = {
-  小屋: ['club'],
-  猟師宅: ['bow', 'arrow', 'leather'],
-  製材所: ['axe'],
-  兵舎: ['poleaxe', 'mail'],
-  塔: ['greatsword'],
-  門楼: ['longbow', 'arrow'],
-  工房: ['hammer'],
-  坑夫宅: ['javelin'],
-  農家: ['knife', 'bread', 'clean', 'cloth'],
-  納屋: ['staff', 'axe', 'mallet', 'nail', 'plank', 'wood', 'straw', 'wheel', 'torch', 'pack'],
-  詰所: ['sword', 'shield', 'bolt', 'arrow'],
-  粉屋: ['sledge', 'grain', 'flour'],
-  教会: ['mace'],
-  施療棟: ['clean', 'cloth', 'pot'],
-  倉庫: ['crossbow', 'bolt'],
-  渡守小屋: ['spear'],
-  漁師宅: ['sling'],
-}
-const bundle: Record<string, number> = {
-  arrow: 6,
-  bolt: 4,
-  plank: 2,
-  nail: 8,
-  cloth: 2,
-  straw: 2,
-  grain: 3,
-  wood: 2,
-}
-const odds: Record<string, string[]> = {
-  農家: ['bread', 'grain', 'pot', 'linen'],
-  納屋: ['wood', 'straw', 'plank'],
-  詰所: ['arrow', 'nail', 'bandage'],
-  小屋: ['apple', 'branch', 'meat'],
-  工房: ['iron', 'whetstone', 'nail'],
-  作業場: ['iron', 'mallet', 'wood'],
-  炉屋: ['iron', 'wood', 'flint'],
-  施療棟: ['cloth', 'clean', 'bandage'],
-  倉庫: ['rope', 'plank', 'iron'],
-  漁師宅: ['fish', 'rope', 'grain'],
-  舟小屋: ['rope', 'wood', 'plank'],
-  家屋: ['bread', 'linen', 'coat', 'shoes'],
-  猟師宅: ['arrow', 'meat', 'leather'],
-}
-
-function addItem(p: Prop | Actor, item: string, count = bundle[item] ?? 1) {
+function addItem(p: Prop | Actor, item: string, count = 1) {
   p.items.push(stack(p.id + '-i' + p.items.length, item, count))
 }
 
@@ -250,6 +208,9 @@ function placeRegion(land: Land, area: string, seed: number, template: number) {
   const { x: cx, y: cy } = centre(area)
   const local = (x: number, y: number, floor = 0) => at(cx + x, cy + y, floor)
   const draw: Draw = (placeId, purpose, index = 0) =>
+    worldRoll(seed, { version: settlementVersion, regionId: area, placeId, purpose, index })
+  const rooms: Interior[] = []
+  const furnishingDraw: Draw = (placeId, purpose, index = 0) =>
     worldRoll(seed, { version: generatorVersion, regionId: area, placeId, purpose, index })
   const spec = design.regions.find((r) => r.id === area)!
   const plan = districts[area]!
@@ -323,27 +284,22 @@ function placeRegion(land: Land, area: string, seed: number, template: number) {
       entrance.open = true
       damaged.push(index)
     }
-    const timber = ['納屋', '製材所', '工房', '舟小屋', '作業場', '倉庫', '炉屋'].includes(name)
-    const armed = ['教会', '門楼', '詰所', '塔', '兵舎'].includes(name)
-    const shelf = mark(
-      'shelf',
-      timber ? '道具棚' : armed ? '武器架' : name === '施療棟' ? '薬棚' : '食器棚',
-      name === '教会' ? x - 4 : x - 2,
-      name === '教会' ? y + 3 : name === '施療棟' ? y - 3.5 : y - front * 2,
-      1.5,
-      0.7,
+    const room = furnish(
+      h,
+      front,
+      first,
+      raid ? 'raid' : moved && !publicHouse ? 'moved' : 'intact',
+      put,
+      furnishingDraw,
     )
-    shelf.house = h.id
-    if (first)
-      for (const item of area === 'E' && name === '門楼'
-        ? ['bill', 'buckler', 'helmet']
-        : (gear[name] ?? []))
-        addItem(shelf, item)
-    if (!first && draw(section, 'stores') < (raid ? 0.15 : moved ? 0.4 : 0.9)) {
-      const list = odds[name] ?? ['wood', 'cloth', 'bread']
-      addItem(shelf, list[Math.floor(draw(section, 'contents') * list.length)]!)
-    }
+    rooms.push(room)
     if (area === 'D' && ['施療棟', '詰所', '農家', '納屋'].includes(name)) {
+      const shelf =
+        name === '施療棟'
+          ? room.shelf
+          : name === '納屋'
+            ? room.containers[1]!
+            : room.containers.at(-1)!
       bandages.push({
         id: shelf.id,
         open: true,
@@ -359,24 +315,8 @@ function placeRegion(land: Land, area: string, seed: number, template: number) {
                 : 'shed',
       })
     }
-    if (publicHouse) continue
-    const bed = mark(
-      timber ? 'crate' : 'bed',
-      timber ? '木箱' : '寝具',
-      x + 2,
-      y - front * 1.5,
-      1.1,
-      1.8,
-    )
-    bed.house = h.id
-    const hearth = mark('hearth', '炉', x + 2.3, y + front * 1.7, 1, 1)
-    hearth.house = h.id
-    if (start) {
-      const box = mark('crate', '寝箱', x - 2, y + 1.6)
-      box.house = h.id
-      for (const item of ['wood', 'pot', 'straw', 'grain', 'flask']) addItem(box, item)
-    }
   }
+  distribute(rooms, furnishingDraw)
   const winner = pickSpareBandage(bandages, draw('clinic', 'spareBandage'))
   if (winner)
     addItem(
@@ -637,65 +577,6 @@ function placeRegion(land: Land, area: string, seed: number, template: number) {
   land.actors.push(...actors)
 }
 
-function landmarks(g: Land) {
-  for (const [index, route] of g.roads.slice(0, 7).entries()) {
-    const nodes = route.points
-    const len = nodes.slice(1).reduce((m, v, k) => m + distance(nodes[k]!, v), 0)
-    const segments = Math.round(len / 140)
-    let k = 1,
-      base = 0
-    for (let n = 1; n < segments; n++) {
-      const m = (n * len) / segments
-      while (base + distance(nodes[k - 1]!, nodes[k]!) < m) {
-        base += distance(nodes[k - 1]!, nodes[k]!)
-        k++
-      }
-      const a = nodes[k - 1]!,
-        b = nodes[k]!,
-        d = distance(a, b)
-      const ux = (b.x - a.x) / d,
-        uy = (b.y - a.y) / d
-      const shelter = n % 2 === 0
-      const ends = design.roads[index]!.ends.map(
-        (id) => design.regions.find((r) => r.id === id)!.name,
-      )
-      g.props.push({
-        id: 'road' + index + '-' + n,
-        kind: shelter ? 'stone' : 'sign',
-        name: shelter ? '崩れた石垣' : ends.join(' ― '),
-        x: a.x + ux * (m - base) - uy * 4,
-        y: a.y + uy * (m - base) + ux * 4,
-        floor: 0,
-        w: shelter ? 3 : 0.6,
-        h: 0.6,
-        hp: 1,
-        items: [],
-      })
-      // 道標の左右には風除けの並木を残す。林道では木立を密にする。
-      const trees = index < 2 ? 7 : 3
-      for (let tree = 0; tree < trees; tree++) {
-        const s = tree % 2 === 0 ? 1 : -1
-        const along = (tree - (trees - 1) / 2) * 3.5
-        const offset = s * (7 + Math.abs((n % 3) - (tree % 4)))
-        const x = a.x + ux * (m - base + along) - uy * offset
-        const y = a.y + uy * (m - base + along) + ux * offset
-        g.props.push({
-          id: 'grove-' + index + '-' + n + '-' + tree,
-          kind: 'tree',
-          name: '楡',
-          x,
-          y,
-          floor: 0,
-          w: 0.45,
-          h: 0.45,
-          hp: 1,
-          items: [],
-        })
-      }
-    }
-  }
-}
-
 function settleActors(g: Land) {
   const placed: Actor[] = []
   for (const actor of g.actors) {
@@ -746,7 +627,7 @@ export function generateWithSurvey(seed: number) {
 function create(seed: number) {
   const template = Math.floor(
     worldRoll(seed, {
-      version: generatorVersion,
+      version: settlementVersion,
       regionId: 'D',
       placeId: 'river',
       purpose: 'layout',
@@ -763,8 +644,9 @@ function create(seed: number) {
     props: [],
   }
   for (const { id } of design.regions) placeRegion(g, id, seed, template)
-  landmarks(g)
+  roadside(g, seed)
   secureApproach(g)
   settleActors(g)
+  checkRoadside(g)
   return { land: g, metrics: survey(g), lengths: checkPassages(g) }
 }

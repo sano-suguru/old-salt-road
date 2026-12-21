@@ -73,7 +73,13 @@ export type Prop = Pos & {
   supports?: string[]
   falls?: number
 }
-export type House = Pos & { id: string; name: string; w: number; h: number }
+export type House = Pos & {
+  id: string
+  name: string
+  w: number
+  h: number
+  history?: 'raid' | 'moved' | 'intact'
+}
 export type Fighter = Pos & {
   combat?: import('./combat').CombatState
   id: string

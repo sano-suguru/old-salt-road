@@ -626,7 +626,7 @@ function advance(g: Game, a: Actor, s: Attack, local: boolean) {
     c.replan = g.tick + (waypoint ? 2 : 30)
   }
   const dest = c.waypoint ?? target
-  const onBank = water(a.x, a.y, g.template) !== 'ford'
+  const onBank = water(a.x, a.y, g.template, g.generatorVersion) !== 'ford'
   const speed =
     onBank && a.name === '溺死者'
       ? 0.65

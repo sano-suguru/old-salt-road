@@ -1,4 +1,8 @@
+import { roadside } from './roadside'
+import { furniture } from './furniture'
 import { distance, type Game, type Prop, type House } from '../game/model'
+import { machine } from './mill'
+import { finish } from './roofing'
 import { mat, noise } from './palette'
 import { type Paint, white, iron, wood, dark, oak, beam, cream, rock, tau, tone } from './paint'
 import { roof, tree } from './country'
@@ -96,11 +100,16 @@ function wall(p: Paint, b: Prop, home: House | undefined, cut: boolean) {
     return
   }
   const window = b.kind === 'window'
-  const plaster =
-    !!home && !['納屋', '工房', '倉庫', '製材所', '舟小屋', '作業場'].includes(home.name)
-  const face = home?.name === '教会' ? 0xefe1c7 : plaster ? 0xdac398 : 0x925d38
-  const m = plaster ? mat.plaster : mat.wood
+  const palette = home ? finish(home) : undefined
+  const face = home?.name === '教会' ? 0xefe1c7 : (palette?.[3] ?? wood)
+  const m = palette?.[4] ?? mat.wood
+  const plaster = m === mat.plaster
   part(0, 0.42, d, 0.235, window ? 0.54 : 2.12, face, m)
+  if (m === mat.stone && !window) {
+    part(0, 0.43, d, 0.31, 0.13, rock)
+    part(0, 2.36, d, 0.31, 0.17, rock)
+    return
+  }
   part(0, 0.45, d, 0.31, 0.134, beam)
   part(0, 2.22, d, 0.31, 0.18, beam)
   if (window) {
@@ -108,6 +117,10 @@ function wall(p: Paint, b: Prop, home: House | undefined, cut: boolean) {
     for (const z of [0.89, 1.88]) part(0, z, 1.15, 0.47, 0.12, beam)
     for (const i of [-1, 0, 1]) part(i * 0.46, 0.95, 0.09, 0.235, 0.96, beam)
     if (b.barred) part(0, 1, 0.91, 0.29, 0.86, wood, mat.wood)
+    else {
+      if (!cut) part(0, 1, 0.88, 0.061, 0.84, 0x2b3837)
+      part(0, 1.42, 0.93, 0.29, 0.09, oak)
+    }
   } else if (d > 0.66) {
     part(-d / 2, 0.54, 0.112, 0.285, 1.7, beam)
     if (plaster && Math.floor(x + y) % 3 === 0) {
@@ -140,6 +153,8 @@ export function prop(p: Paint, g: Game, b: Prop, home: House | undefined, cut: b
     return
   }
   if (treatment(p, b, cut)) return
+  if (b.id.startsWith('road-') && roadside(p, b, cut || (b.kind === 'tree' && prune(p, g, b))))
+    return
   if (b.name === '教会の雨樋' || b.name === '町の雨樋' || b.name === '雨樋') {
     gutter(p, g, b)
     return
@@ -174,34 +189,9 @@ export function prop(p: Paint, g: Game, b: Prop, home: House | undefined, cut: b
       break
     }
     case 'shelf':
-      for (const s of [-1, 1]) p.box(x + s * (w - 0.09) * 0.5, y, 0, 0.108, h, 1.69, beam)
-      for (let i = 0; i < 4; i++) p.box(x, y, 0.2 + i * 0.47, w, h, 0.089, oak, mat.wood)
-      for (const [i, item] of b.items.slice(0, 9).entries()) {
-        const z = 0.3 + Math.floor(i / 3) * 0.47
-        const u = x + w * ((i % 3) - 1) * 0.292
-        p.box(
-          u,
-          y,
-          z,
-          0.26,
-          0.31,
-          0.215,
-          item.item === 'bread' ? 0xe59439 : item.item === 'clean' ? cream : rock,
-        )
-        p.box(u, y, z + 0.217, 0.19, 0.26, 0.075, cream)
-      }
-      break
     case 'bed':
-      p.box(x, y, 0.08, w, h, 0.26, wood, mat.wood)
-      p.box(x, y, 0.34, w - 0.1, h - 0.11, 0.13, 0xd0ae69)
-      p.box(x, y - h * 0.31, 0.47, w * 0.76, 0.36, 0.13, cream)
-      p.box(x, y + h * 0.18, 0.47, w + 0.01, h * 0.61, 0.077, 0x883b2b)
-      for (let i = 0; i < 2; i++) p.ground(x, y + h * 0.37 + i * 0.09, 0.56, w, 0.055, cream)
-      break
     case 'crate':
-      p.box(x, y, 0.08, w, h, 0.75, oak, mat.wood)
-      for (const s of [-1, 1]) p.box(x + s * w * 0.32, y, 0.08, 0.08, h + 0.036, 0.789, iron)
-      p.box(x, y, 0.69, w + 0.06, h + 0.06, 0.078, dark)
+      furniture(p, b, home)
       break
     case 'stairs':
       p.ground(x, y, 0.105, w, h, iron)
@@ -288,7 +278,7 @@ export function prop(p: Paint, g: Game, b: Prop, home: House | undefined, cut: b
         0,
         grave ? 0.45 : 0.17,
         0.18,
-        b.kind === 'post' ? 2.59 : 1.44,
+        b.name === '軒柱' ? 3.25 : b.kind === 'post' ? 2.59 : 1.44,
         grave ? rock : wood,
       )
       if (b.kind !== 'post') p.box(x, y, 1, grave ? 0.87 : 1.37, 0.245, 0.26, grave ? rock : oak)
@@ -348,33 +338,7 @@ export function prop(p: Paint, g: Game, b: Prop, home: House | undefined, cut: b
       break
     case 'facility':
     case 'loom':
-      p.box(x, y, 0.09, w, h, 1.09, wood, mat.wood)
-      p.box(x, y, 1.17, w + 0.09, h + 0.09, 0.22, iron)
-      for (const s of [-1, 1]) p.box(x + s * 0.36, y, 0.24, 0.108, 0.125, 1.41, oak)
-      if (b.kind === 'loom') {
-        for (let i = 0; i < 7; i++)
-          p.box(x - 0.24 + i * 0.08, y + 0.2, 0.6, 0.046, 0.07, 1.12, cream)
-      } else {
-        const phase = b.stage ? p.seconds : 0
-        p.sprite(x, y + h * 0.55, 0.4, 1.26, 1.42, oak, mat.ring)
-        for (let i = 0; i < 6; i++)
-          p.rod(
-            x,
-            y + h * 0.55,
-            1.11,
-            0.61 * Math.cos(phase + (i * tau) / 6),
-            0,
-            0.63 * Math.sin(phase + (i * tau) / 6),
-            0.094,
-            oak,
-          )
-        if (b.name === 'ふいご' && b.stage) {
-          p.ground(x, y + 2, 0.12, 1.2, 3, 0xffbc45, mat.ring)
-          if (b.stage === 2)
-            for (let i = 0; i < 8; i++)
-              p.sprite(x, y + 0.5 + i * 0.38, 0.14, 1.1, 1.4 + noise(i, 2), white, mat.glow)
-        }
-      }
+      machine(p, g, b)
       break
   }
 }

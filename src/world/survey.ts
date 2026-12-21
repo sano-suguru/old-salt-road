@@ -97,7 +97,7 @@ export function survey(g: Land) {
   const stairs = g.props.filter((p) => p.kind === 'stairs')
   if (stairs.length !== 24 || stairs.some((p) => !p.to || blocked(g, p.to)))
     throw new InvalidLayout('地下の踊り場が塞がっています')
-  const shelves = g.props.filter((p) => p.kind === 'shelf' && p.floor === 0)
+  const shelves = g.props.filter((p) => (p.kind === 'shelf' || p.kind === 'crate') && p.floor === 0)
   for (const w of design.weapons)
     if (!shelves.some((p) => region(p) === w.source[0] && p.items.some((s) => s.item === w.id)))
       throw new InvalidLayout(w.name + 'の入手先が不足')

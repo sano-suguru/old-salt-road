@@ -22,6 +22,7 @@ const staticPart = (b: Game['props'][number]) =>
   b.kind === 'post' ||
   b.kind === 'stairs' ||
   b.kind === 'grave' ||
+  (b.id.startsWith('road-') && (b.kind === 'sign' || b.kind === 'roof')) ||
   b.name === '回廊の屋根'
 
 export function createScene(gl: WebGL2RenderingContext) {
@@ -77,8 +78,15 @@ export function compose(draw: ReturnType<typeof pipeline>) {
     for (const b of visible) {
       if (
         !b.house &&
-        (b.kind === 'stone' || b.kind === 'door' || b.name === '回廊の柱') &&
-        (b.floor || b.name === '石壁' || b.name === '搬入口の板戸' || b.name === '回廊の柱') &&
+        (b.kind === 'stone' ||
+          b.kind === 'door' ||
+          b.name === '街道の庇' ||
+          b.name === '回廊の柱') &&
+        (b.floor ||
+          b.name === '石壁' ||
+          b.id.startsWith('road-') ||
+          b.name === '搬入口の板戸' ||
+          b.name === '回廊の柱') &&
         obscures(p, player, b, 4)
       )
         cut.add(b.id)
@@ -156,7 +164,8 @@ export function compose(draw: ReturnType<typeof pipeline>) {
         Math.abs(u * p.sin + v * p.cos) * p.k > 460 + (a.z ?? 0) * p.k * 1.44
       )
         continue
-      const home = inside(g, a)
+      // 塔の上や軒に止まった個体を室内の住人として隠さない。
+      const home = a.z ? undefined : inside(g, a)
       if (home && home !== current && barrier(g, player, a, 'sight')) continue
       figure(p, g, a, c.blood !== false, c.motion?.sample(a, c.alpha), c.low || (c.level ?? 0) >= 2)
     }

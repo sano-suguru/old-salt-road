@@ -1,0 +1,94 @@
+import type { House } from '../game/model'
+import { type Paint, beam, cream, oak, rock, iron, wood, tone } from './paint'
+import { mat } from './palette'
+const signs = [-1, 1]
+export function pennant(p: Paint, x: number, y: number, z: number, c: number) {
+  p.box(x, y, z, 0.122, 0.12, 2.27, beam)
+  p.box(x, y, z + 2.23, 0.18, 0.18, 0.23, cream)
+  for (let j = 0; j < 6; j++) {
+    const height = 0.91 - j * 0.127
+    p.box(x + 0.17 + j * 0.29, y, z + 1.68 - height / 2, 0.31, 0.079, height, j === 1 ? cream : c)
+  }
+}
+
+// 鳥を狙った大弩。片方しか弦が残らず、もう一方は折れて垂れる。
+function scorpion(p: Paint, x: number, y: number, z: number) {
+  for (const s of signs) {
+    p.box(x, y + s * 0.43, z, 2.92, 0.27, 0.32, wood, mat.wood)
+    p.rod(x - 0.81, y + s * 0.43, z + 0.16, 1.08, 0, 0.99, 0.32, oak)
+    p.box(x + 0.18, y + s * 0.43, z + 0.28, 0.41, 0.48, 1.06, wood)
+    p.box(x + 0.18, y + s * 0.46, z + 1.01, 0.23, 0.56, 0.34, iron)
+  }
+  p.rod(x - 1.6, y, z + 0.56, 3.2, 0, 1.39, 0.52, beam)
+  p.rod(x - 1.57, y, z + 0.76, 3.14, 0, 1.39, 0.17, oak)
+  p.rod(x + 1.21, y, z + 1.81, -0.29, -1.78, -0.16, 0.26, wood)
+  p.rod(x + 0.92, y - 1.78, z + 1.65, -2.11, 1.78, -0.76, 0.063, cream)
+  p.rod(x + 1.21, y, z + 1.81, -0.13, 0.88, -0.12, 0.23, wood)
+  p.rod(x + 1.08, y + 0.88, z + 1.69, 0, 1.05, -1.58, 0.21, oak)
+}
+export function battlement(p: Paint, h: House) {
+  const { x, y, w, h: d } = h
+  const gate = h.name === '門楼',
+    broken = h.id === 'B-h1'
+  const top = gate ? 4.44 : broken ? 5.91 : 7.92
+  p.box(x, y, 2.45, w + 0.23, d + 0.23, top - 2.45, rock, mat.stone)
+  p.box(x, y, top - 0.44, w + 0.59, d + 0.59, 0.29, 0x807663)
+  p.ground(x, y, top + 0.02, w - 0.48, d - 0.48, 0x857d67, mat.stone)
+  for (const s of signs) {
+    for (const t of signs) {
+      p.box(x + (s * w) / 2, y + (t * d) / 2, 0.05, 0.64, 0.64, top - 0.2, 0xcdc1aa, mat.stone)
+    }
+    for (let i = -2; i <= 2; i++) {
+      const u = x + i * w * 0.2,
+        v = y + s * (d / 2 + 0.16)
+      if (!broken || s < 0 || i === -2) p.box(u, v, top, 0.85, 0.54, 0.89, rock, mat.stone)
+      if (!broken || s > 0)
+        p.box(x + s * w * 0.5, y + i * d * 0.2, top, 0.54, 0.83, 0.85, rock, mat.stone)
+      if (!gate) {
+        p.box(u, v, top - 1.82, 0.17, 0.16, 0.83, iron)
+        p.box(x + s * (w / 2 + 0.16), y + i * d * 0.2, top - 1.82, 0.16, 0.17, 0.83, iron)
+      }
+    }
+    if (gate) {
+      const u = x + s * w * 0.322
+      p.box(u, y, top, 2.53, d - 0.52, 2.35, 0xc9bca4, mat.stone)
+      p.box(u, y, top + 2.34, 2.99, d + 0.14, 0.26, beam)
+      for (const t of signs) {
+        const v = y + t * (d / 2 - 0.21)
+        for (const a of signs) p.box(u + a * 0.48, v, top + 0.57, 0.39, 0.17, 1.07, iron)
+        p.box(u, v, 2.68, 1.15, 0.79, 1.13, h.id[0] === 'E' ? 0x346364 : 0xa43727)
+        p.box(u, v, 2.72, 0.16, 0.82, 1.09, cream)
+      }
+      for (let i = 0; i < 12; i++) {
+        const a = 3.04 - i * 0.24
+        p.box(
+          u,
+          y,
+          top + 2.59 + i * 0.23,
+          a,
+          ((d + 0.29) * a) / 3.04,
+          0.237,
+          tone(h.id[0] === 'E' ? 0x4a7975 : 0x4c5b68, i % 4 === 0 ? 0.76 : 1),
+          mat.tile,
+        )
+      }
+    }
+  }
+  if (gate) pennant(p, x + w * 0.322, y, top + 5.29, h.id[0] === 'E' ? 0x346364 : 0x9d3221)
+  else if (!broken) pennant(p, x, y, top, 0xac3223)
+  else {
+    scorpion(p, x - 0.91, y + 1.78, top)
+    for (let j = 0; j < 15; j++)
+      p.box(
+        x + 1.51 + Math.cos(j),
+        y - 1.63 + Math.sin(j * 2),
+        top,
+        0.64,
+        0.45,
+        0.19 + 0.08 * (j % 4),
+        rock,
+        mat.stone,
+        j,
+      )
+  }
+}

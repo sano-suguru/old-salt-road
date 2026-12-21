@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test",
+    "test:seeds": "vite build --ssr tests/seeds.ts --outDir coverage/seeds && node coverage/seeds/seeds.js",
     "test:quick": "vitest run --no-isolate",
     "test:release": "pnpm build && OSR_TOUR=1 pnpm test tests/pilgrimage.test.ts && playwright test -c playwright.release.config.ts"
   },

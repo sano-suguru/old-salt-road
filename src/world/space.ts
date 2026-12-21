@@ -2,29 +2,39 @@ import type { Land, Pos, Prop } from '../game/model'
 import { water } from './terrain'
 
 // 地上と地下の4 m格子。広い部材も接する全セルに入れる。
-const grid = new WeakMap<Land, { size: number; cells: Map<number, Prop[]> }>()
+type Cells = Map<number, Prop[]>
+const grid = new WeakMap<Prop[], { size: number; cells: Cells; moved: boolean }>()
 const key = (x: number, y: number, f: number) => x + 1024 * y + 1048576 * f
+function register(cells: Cells, p: Prop) {
+  for (let x = Math.floor((p.x - p.w / 2) / 4); x <= (p.x + p.w / 2) / 4; x++)
+    for (let y = Math.floor((p.y - p.h / 2) / 4); y <= (p.y + p.h / 2) / 4; y++) {
+      const k = key(x, y, p.floor),
+        bucket = cells.get(k)
+      if (bucket) bucket.push(p)
+      else cells.set(k, [p])
+    }
+}
 function index(g: Land) {
-  const previous = grid.get(g)
-  if (previous && previous.size === g.props.length) return previous.cells
-  const cells = new Map<number, Prop[]>()
-  for (const p of g.props) {
-    for (let x = Math.floor((p.x - p.w / 2) / 4); x <= (p.x + p.w / 2) / 4; x++)
-      for (let y = Math.floor((p.y - p.h / 2) / 4); y <= (p.y + p.h / 2) / 4; y++) {
-        const k = key(x, y, p.floor),
-          bucket = cells.get(k)
-        if (bucket) bucket.push(p)
-        else cells.set(k, [p])
-      }
-  }
-  grid.set(g, { size: g.props.length, cells })
-  return cells
+  const previous = grid.get(g.props)
+  if (previous && previous.size === g.props.length) return previous
+  const cells: Cells = new Map()
+  for (const p of g.props) register(cells, p)
+  const current = { size: g.props.length, cells, moved: false }
+  grid.set(g.props, current)
+  return current
 }
 export function invalidate(g: Land) {
-  grid.delete(g)
+  grid.delete(g.props)
 }
 export function addProp(g: Land, p: Prop) {
+  const current = grid.get(g.props)
   g.props.push(p)
+  // 落ちた矢や建材の追加で毎回全域を作り直さない。移動済みなら次の検索で
+  // 従来どおり登録順を戻し、同距離の遮蔽物の優先順位を保持する。
+  if (current && !current.moved && current.size + 1 === g.props.length) {
+    register(current.cells, p)
+    current.size++
+  }
 }
 export function gap(a: Pos, b: Prop) {
   return a.floor === b.floor
@@ -34,21 +44,36 @@ export function gap(a: Pos, b: Prop) {
       )
     : Infinity
 }
+// 軸に沿った辺なら一軸の比較だけで済む。角までの距離が半径とほぼ同じときは
+// 二乗の丸めで接触が反転しないよう、gap と同じ計算に戻す。
+function reaches(dx: number, dy: number, r: number, includeEdge: boolean) {
+  if (dx <= 0 || dy <= 0) return includeEdge ? r >= 0 : r > 0
+  const d2 = dx * dx + dy * dy,
+    limit = r * r
+  if (Math.abs(d2 - limit) > limit * 8 * Number.EPSILON) return d2 < limit
+  const distance = Math.hypot(dx, dy)
+  return includeEdge ? distance <= r : distance < r
+}
+
 export function nearby(g: Land, p: Pos, r: number) {
-  const cells = index(g),
+  const { cells } = index(g),
     out: Prop[] = []
-  for (let x = Math.floor((p.x - r) / 4); x <= (p.x + r) / 4; x++)
-    for (let y = Math.floor((p.y - r) / 4); y <= (p.y + r) / 4; y++) {
+  const minX = Math.floor((p.x - r) / 4),
+    minY = Math.floor((p.y - r) / 4)
+  const maxX = Math.floor((p.x + r) / 4),
+    maxY = Math.floor((p.y + r) / 4)
+  for (let x = minX; x <= maxX; x++)
+    for (let y = minY; y <= maxY; y++) {
       const bucket = cells.get(key(x, y, p.floor))
-      if (bucket)
-        for (const b of bucket) {
-          if (
-            Math.floor(Math.max(p.x - r, b.x - b.w / 2) / 4) !== x ||
-            Math.floor(Math.max(p.y - r, b.y - b.h / 2) / 4) !== y
-          )
-            continue
-          if (gap(p, b) <= r) out.push(b)
-        }
+      if (!bucket) continue
+      for (const b of bucket) {
+        // 部材と検索範囲が重なる最初のセルだけを採り、格子順と登録順を保つ。
+        if ((x !== minX && b.x - b.w / 2 < x * 4) || (y !== minY && b.y - b.h / 2 < y * 4)) continue
+        const dx = Math.abs(p.x - b.x) - b.w / 2
+        if (dx > r) continue
+        const dy = Math.abs(p.y - b.y) - b.h / 2
+        if (dy <= r && b.floor === p.floor && reaches(dx, dy, r, true)) out.push(b)
+      }
     }
   return out
 }
@@ -82,19 +107,43 @@ function solid(b: Prop, mode: Mode) {
       return false
   }
 }
-export function blocked(g: Land, p: Pos, radius = 0.3) {
-  if (p.x < radius || p.y < radius || p.x > 3072 - radius || p.y > 2048 - radius) return true
-  if (p.floor === 0) {
-    const tile = water(p.x, p.y, g.template)
+// 通行検査では候補の配列や一歩ごとの仮座標を作らず、最初の衝突で止める。
+function obstructed(g: Land, px: number, py: number, floor: number, r: number) {
+  if (px < r || py < r || px > 3072 - r || py > 2048 - r) return true
+  if (floor === 0) {
+    const tile = water(px, py, g.template)
     if (tile === 'river' || tile === 'canal') return true
   }
-  return nearby(g, p, radius).some((b) => solid(b, 'walk') && gap(p, b) < radius)
+  const { cells } = index(g),
+    maxX = Math.floor((px + r) / 4),
+    maxY = Math.floor((py + r) / 4)
+  const minY = Math.floor((py - r) / 4)
+  for (let x = Math.floor((px - r) / 4); x <= maxX; x++)
+    for (let y = minY; y <= maxY; y++) {
+      const bucket = cells.get(key(x, y, floor))
+      if (!bucket) continue
+      for (const b of bucket) {
+        const dx = Math.abs(px - b.x) - b.w / 2
+        if (dx >= r) continue
+        const dy = Math.abs(py - b.y) - b.h / 2
+        if (dy < r && b.floor === floor && solid(b, 'walk') && reaches(dx, dy, r, false))
+          return true
+      }
+    }
+  return false
+}
+
+export function blocked(g: Land, p: Pos, radius = 0.3) {
+  return obstructed(g, p.x, p.y, p.floor, radius)
 }
 export function move(g: Land, p: Pos, dx: number, dy: number, radius = 0.3) {
-  const n = Math.ceil(Math.hypot(dx, dy) / 0.15)
+  if (!dx && !dy) return
+  const n = Math.abs(dx) + Math.abs(dy) < 0.15 ? 1 : Math.ceil(Math.hypot(dx, dy) / 0.15)
+  const sx = dx / n,
+    sy = dy / n
   for (let i = 0; i < n; i++) {
-    if (dx && !blocked(g, { x: p.x + dx / n, y: p.y, floor: p.floor }, radius)) p.x += dx / n
-    if (dy && !blocked(g, { x: p.x, y: p.y + dy / n, floor: p.floor }, radius)) p.y += dy / n
+    if (dx && !obstructed(g, p.x + sx, p.y, p.floor, radius)) p.x += sx
+    if (dy && !obstructed(g, p.x, p.y + sy, p.floor, radius)) p.y += sy
   }
 }
 // 線分の各軸が矩形内にある区間を重ね、入口が一番近い遮蔽物を選ぶ。
@@ -138,25 +187,20 @@ export function barrier(g: Land, a: Pos, b: Pos, mode: Mode = 'walk') {
 
 // 動く荷台だけを入れ替え、静止した家の登録には触らない。
 export function relocate(g: Land, b: Prop, to: Pos) {
-  const cells = index(g)
-  function visit(fn: (k: number) => void) {
-    for (let x = Math.floor((b.x - b.w / 2) / 4); x <= (b.x + b.w / 2) / 4; x++)
-      for (let y = Math.floor((b.y - b.h / 2) / 4); y <= (b.y + b.h / 2) / 4; y++)
-        fn(key(x, y, b.floor))
-  }
-  visit((k) => {
-    const bucket = cells.get(k)
-    if (!bucket) return
-    const i = bucket.indexOf(b)
-    if (i >= 0) bucket.splice(i, 1)
-    if (!bucket.length) cells.delete(k)
-  })
+  const current = index(g)
+  current.moved = true
+  const { cells } = current
+  for (let x = Math.floor((b.x - b.w / 2) / 4); x <= (b.x + b.w / 2) / 4; x++)
+    for (let y = Math.floor((b.y - b.h / 2) / 4); y <= (b.y + b.h / 2) / 4; y++) {
+      const k = key(x, y, b.floor),
+        bucket = cells.get(k)
+      if (!bucket) continue
+      const i = bucket.indexOf(b)
+      if (i >= 0) bucket.splice(i, 1)
+      if (!bucket.length) cells.delete(k)
+    }
   b.x = to.x
   b.y = to.y
   b.floor = to.floor
-  visit((k) => {
-    const bucket = cells.get(k)
-    if (bucket) bucket.push(b)
-    else cells.set(k, [b])
-  })
+  register(cells, b)
 }

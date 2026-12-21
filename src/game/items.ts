@@ -269,6 +269,7 @@ function flowing(g: Game) {
       p.x + Math.cos((i * Math.PI) / 4) * 1.5,
       p.y + Math.sin((i * Math.PI) / 4) * 1.5,
       g.template,
+      g.generatorVersion,
     )
     if (w === 'river' || w === 'ford') return true
   }

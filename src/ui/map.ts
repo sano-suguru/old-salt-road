@@ -68,6 +68,7 @@ export function map(g: Game, close: () => void) {
         [434, 444, 385, 552],
         [549, 573, 1280, 1792],
         [1550, 2570, 1611, 1622],
+        [2373, 2387, 850, 1100],
       ] as const)
         for (
           let j = Math.max(north, Math.floor(center.y - 220 / k));
@@ -77,9 +78,9 @@ export function map(g: Game, close: () => void) {
           let start = Math.max(west, Math.floor(center.x - 390 / k))
           const end = Math.min(east, Math.ceil(center.x + 390 / k))
           while (start < end) {
-            const kind = water(start + 0.5, j + 0.5, g.template)
+            const kind = water(start + 0.5, j + 0.5, g.template, g.generatorVersion)
             let i = start + 1
-            while (i < end && water(i + 0.5, j + 0.5, g.template) === kind) i++
+            while (i < end && water(i + 0.5, j + 0.5, g.template, g.generatorVersion) === kind) i++
             if (kind) {
               pen.fillStyle = kind === 'bridge' ? sepia : kind === 'ford' ? '#93b5ab' : '#5c9390'
               pen.fillRect(

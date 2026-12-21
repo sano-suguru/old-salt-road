@@ -41,6 +41,7 @@ export class Paint extends Batch {
   start(camera: Camera, t: number) {
     this.flash = camera.flash !== false
     this.count = 0
+    this.people.count = this.distant.count = this.player.count = 0
     this.cos = Math.cos((camera.angle * Math.PI) / 180)
     this.sin = Math.sin((camera.angle * Math.PI) / 180)
     this.k = camera.k
