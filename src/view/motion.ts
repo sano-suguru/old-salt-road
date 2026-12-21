@@ -63,3 +63,29 @@ export class Budget {
     this.elapsed = 0
   }
 }
+
+// tickの百万分の一を単位に絶対時刻を丸める。フレーム間隔ごとに丸めると
+// 1/30秒を繰り返し足したとき、境界で1 tick分遅れることがある。
+const unit = 1_000_000
+const instant = (milliseconds: number) => Math.round(milliseconds * 30_000)
+export class FrameClock {
+  private last = 0
+  private units = 0
+  dropped = 0
+  get alpha() {
+    return this.units / unit
+  }
+  reset(now: number) {
+    this.last = instant(now)
+    this.units = 0
+  }
+  advance(now: number) {
+    const next = Math.max(this.last, instant(now))
+    this.units += Math.min(6 * unit, next - this.last)
+    this.last = next
+    const steps = Math.floor(this.units / unit)
+    this.units %= unit
+    this.dropped += Math.max(0, steps - 4)
+    return Math.min(4, steps)
+  }
+}

@@ -1,3 +1,4 @@
+import { phase, candidates, active, investigates } from './activity'
 import { shallows, shoreTarget, waterCall } from './shore'
 import { warm } from './heat'
 import { soundPath } from '../world/acoustics'
@@ -164,12 +165,13 @@ function listen(g: Game, a: Actor, sounds: Noise[]) {
   }
   return best
 }
+const maxSight = 14
 function sees(g: Game, a: Actor, b: Target) {
   const d = distance(a, b)
-  if (d > 14 || b.hp <= 0 || a.name === '首のない軍馬') return false
+  if (d > maxSight || b.hp <= 0 || a.name === '首のない軍馬') return false
   const lit = b.items.some((s) => s.litUntil && s.litUntil > g.time)
-  const sight = night(g) || a.floor < 0 ? (lit ? 12 : 6) : 14
-  if (d > Math.min(sight, g.weather === '霧' ? 8 : 14)) return false
+  const sight = night(g) || a.floor < 0 ? (lit ? 12 : 6) : maxSight
+  if (d > Math.min(sight, g.weather === '霧' ? 8 : maxSight)) return false
   return (
     (within(a, b, a.angle, 120) ||
       a.combat?.aggressor === b.id ||
@@ -245,6 +247,11 @@ function prepare(
 }
 function chooseTarget(g: Game, a: Actor, actors: Actor[]) {
   const c = state(a)
+  if (human(a) && !actors.length) {
+    // この階に住民がいなければ人型の候補はプレイヤー一人。順位付けは不要。
+    const p = g.player
+    return distance(p, a.home) <= 32 && sees(g, a, p) ? p : undefined
+  }
   const options: Target[] = [g.player]
   for (const b of actors) {
     if (a === b || a.floor !== b.floor || (a.x - b.x) ** 2 + (a.y - b.y) ** 2 > 256 || !eligible(b))
@@ -270,9 +277,6 @@ function chooseTarget(g: Game, a: Actor, actors: Actor[]) {
     return b
   }
   return undefined
-}
-function investigates(a: Actor) {
-  return human(a) || a.name === '納骨堂の巨人'
 }
 // 04節。音の届く側の格子前に身体の幅だけ間を取り、同じ位置に重ねない。
 function atBars(g: Game, a: Actor, n: Noise) {
@@ -560,7 +564,13 @@ function dash(g: Game, a: Actor, s: Attack, targets: Target[], pending: (() => v
 function advance(g: Game, a: Actor, s: Attack, local: boolean) {
   const c = state(a),
     target = a.target ?? a.home
-  if (a.z || distance(a, target) < 0.12 || target.floor !== a.floor) return
+  if (
+    a.z ||
+    (a.x === target.x && a.y === target.y) ||
+    target.floor !== a.floor ||
+    distance(a, target) < 0.12
+  )
+    return
   if (c.waypoint && distance(a, c.waypoint) < 0.025) delete c.waypoint
   const obstacle = barrier(g, a, c.waypoint ?? target)
   // 格子越しに鐘を調べる時は壁際まで。細い抜け道を使って鐘の裏へは回らない。
@@ -637,33 +647,35 @@ export function fight(g: Game, input: CombatInput) {
   if (p.hit) p.hit--
   const sounds = g.noises.filter((n) => n.tick === g.tick - 1)
   // 表示領域と独立。遠方の生物には位置以外の処理をかけず、確定済み動作だけ終える。
-  const actors = g.actors.filter(
-    (a) =>
-      (a.floor === p.floor && (a.x - p.x) ** 2 + (a.y - p.y) ** 2 <= 72 * 72) ||
-      a.windup ||
-      a.cooldown ||
-      a.hit ||
-      (sounds.length > 0 &&
-        a.hp > 0 &&
-        investigates(a) &&
-        sounds.some(
-          (n) => n.floor === a.floor && (n.x - a.x) ** 2 + (n.y - a.y) ** 2 <= n.radius ** 2,
-        )) ||
-      (a.combat &&
-        a.hp > 0 &&
-        (a.combat.dash !== undefined ||
-          a.combat.stare ||
-          a.combat.feast ||
-          a.combat.returnUntil !== undefined ||
-          (a.combat.outside ?? 0) < 90)),
-  )
-  const targets: Target[] = [p, ...actors]
-  // 4 mの区画ごとに同じ候補を共用。半径の判定は各個体の現在地で行う。
-  const cells = new Map<number, Actor[]>()
+  const actors: Actor[] = [],
+    residents: Actor[] = []
+  let mixed = false
+  const area = candidates(g, sounds)
+  // 全ての人型が自分の初期位置で止まっていたときだけ、同じ地点での待機を短縮。
+  // 時刻で動く者は除かない。住民が圏内へ入る時には同tickに全候補へ戻す。
+  const quiet =
+    area.still &&
+    p.x === area.still.x &&
+    p.y === area.still.y &&
+    !area.others.some((a) => living(a) && active(a, p, sounds))
+  const pool = quiet ? area.others : area.pool
+  for (let i = 0; i < pool.length; i++) {
+    const a = pool[i]!
+    if (!active(a, p, sounds)) continue
+    actors.push(a)
+    if (living(a)) residents.push(a)
+    else if (!human(a) && a.name !== '兎' && eligible(a)) mixed = true
+  }
+  let targets: Target[] | undefined
+  // 4 mの区画ごとに同じ候補を共用。人型だけなら住民とプレイヤー以外は
+  // 候補にならない。16mの判定は従来どおり個体の現在位置から行う。
+  let cells: Map<number, Actor[]> | undefined
   function neighborhood(a: Actor) {
+    if (!mixed) return residents
     const x = Math.floor(a.x / 4),
       y = Math.floor(a.y / 4),
       key = x + y * 1024 + a.floor * 1048576
+    cells ??= new Map()
     const cached = cells.get(key)
     if (cached) return cached
     const local = actors.filter(
@@ -673,10 +685,16 @@ export function fight(g: Game, input: CombatInput) {
     cells.set(key, local)
     return local
   }
+  const alone = !mixed && !residents.length && !sounds.length
+  let stopped = alone
   let exposed = false
-  for (const [index, a] of actors.entries()) {
+  for (let index = 0; index < actors.length; index++) {
+    const a = actors[index]!
     if (a.hit) a.hit--
-    if (!eligible(a) || living(a)) continue
+    if (!eligible(a) || living(a)) {
+      if (a.hit) stopped = false
+      continue
+    }
     const d = distance(p, a)
     if (a.name === '兎') {
       a.moving = d < 8
@@ -692,14 +710,38 @@ export function fight(g: Game, input: CombatInput) {
         : species[a.name]
     if (!s) continue
     const c = state(a)
-    if (d > 72) c.outside = (c.outside ?? 0) + 1
+    if (d > ecology.timing.sleepM) c.outside = (c.outside ?? 0) + 1
     else c.outside = 0
+    // 休息位置から動いていない人型に、追跡先も音も届く対象もなければ
+    // 思考と移動はどちらも変化を生まない。退出猶予の更新だけは先に済ませる。
+    if (
+      alone &&
+      d > maxSight &&
+      a.x === a.home.x &&
+      a.y === a.home.y &&
+      !a.target &&
+      !a.search &&
+      !a.stun &&
+      !a.windup &&
+      !a.cooldown &&
+      !a.hit &&
+      !c.quarry &&
+      c.dash === undefined &&
+      !c.stare &&
+      !c.feast &&
+      c.returnUntil === undefined
+    ) {
+      if (d > ecology.timing.sleepM) stopped = false
+      a.moving = false
+      continue
+    }
+    stopped = false
     const committed = !!(a.windup || a.cooldown || c.dash || c.stare || c.feast)
-    const heard = listen(g, a, sounds)
+    const heard = sounds.length ? listen(g, a, sounds) : undefined
     const behavior = schedule(
       ecology.timing,
       {
-        id: Number(a.id.match(/\d+$/)?.[0] ?? index),
+        id: phase(a, index),
         distance: d,
         asleep: false,
         outsideTicks: c.outside,
@@ -731,7 +773,7 @@ export function fight(g: Game, input: CombatInput) {
         g,
         a,
         () => neighborhood(a),
-        targets,
+        (targets ??= [p, ...actors]),
         behavior.think || a.hit === 5,
         behavior.newEncounter,
         heard?.name,
@@ -747,11 +789,11 @@ export function fight(g: Game, input: CombatInput) {
       }
     }
     if (a.windup) {
-      if (!--a.windup) finish(g, a, s, targets, pending)
+      if (!--a.windup) finish(g, a, s, (targets ??= [p, ...actors]), pending)
       continue
     }
     if (c.dash !== undefined) {
-      dash(g, a, s, targets, pending)
+      dash(g, a, s, (targets ??= [p, ...actors]), pending)
       continue
     }
     if (c.stare) {
@@ -776,6 +818,7 @@ export function fight(g: Game, input: CombatInput) {
     else if (!behavior.newEncounter && heard && investigates(a)) investigate(g, a, heard)
     if (!a.windup && !c.feast) advance(g, a, s, behavior.newEncounter)
   }
+  area.still = stopped ? (quiet ? area.still : pos(p)) : undefined
   const pc = state(p)
   pc.exposed = exposed ? (pc.exposed ?? 0) + 1 : 0
   pc.hidden = exposed ? 0 : (pc.hidden ?? 0) + 1

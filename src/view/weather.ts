@@ -1,14 +1,14 @@
 import type { Game, House, Prop } from '../game/model'
 import { limit } from './pixels'
-import { downpour, drops, impact, patch, muddy, wetFloor } from './rainfall'
+import { inFrame, downpour, drops, impact, patch, muddy, wetFloor } from './rainfall'
 import { nearby } from '../world/space'
 import { outlet, rainHeight } from '../world/rain'
 import { mat, noise } from './palette'
 import { type Paint, type Camera, white, cream, tau } from './paint'
 
-export function fire(p: Paint, x: number, y: number, z: number) {
+export function fire(p: Paint, x: number, y: number, z: number, held = false) {
   const flame = Math.floor(p.seconds * 12 + x + y)
-  p.lamp(x, y, z, p.flash ? 0.89 + noise(flame, 14) * 0.11 : 0.95)
+  p.lamp(x, y, z, p.flash ? 0.89 + noise(flame, 14) * 0.11 : 0.95, held)
   const colors = [0xb93610, 0xe3550c, 0xff9221, 0xffd334, 0xffffae]
   for (let i = 0; i < 5; i++) {
     const drift = (noise(flame, i) - 0.5) * 0.29
@@ -16,10 +16,10 @@ export function fire(p: Paint, x: number, y: number, z: number) {
   }
   p.sprite(x, y, z, 0.19, 0.28, 0xfffb91)
 }
-export function smoke(p: Paint, x: number, y: number, z: number) {
+function smoke(p: Paint, x: number, y: number, z: number, count: number) {
   const t = Math.floor(p.seconds * 8) / 8
-  for (let i = 0; i < 4; i++) {
-    const progress = (t * 0.63 + 0.25 * i) % 1
+  for (let i = 0; i < count; i++) {
+    const progress = ((t * 0.63) % 0.25) + 0.25 * i
     const drift = progress * progress * 0.84 + 0.139 * noise(i, 14)
     const size = progress * 0.81 + 0.21
     p.sprite(x + drift, y, z + 0.42 + progress * 1.71, size, size, 0x767263, mat.glow)
@@ -87,6 +87,7 @@ export function weather(p: Paint, g: Game, c: Camera, homes: House[], visible: P
   for (let i = g.noises.length - 1; i >= 0; i--) {
     const s = g.noises[i]!
     if (s.floor !== g.player.floor || Math.abs(s.x - c.x) > 36 || Math.abs(s.y - c.y) > 36) continue
+    if (!inFrame(p, c, s.x, s.y, 0) && !inFrame(p, c, s.x, s.y, 1)) continue
     const age = (g.tick - s.tick + c.alpha) / 30
     if (age < 0 || age > 1) continue
     if (
@@ -130,6 +131,16 @@ export function weather(p: Paint, g: Game, c: Camera, homes: House[], visible: P
       n++
       if (chip) chips++
     }
+  }
+  // 先に新しい接触の飛沫・破片を確保し、残りを煙と火の粉で分ける。
+  for (const b of visible) {
+    if (n + 2 > budget.particles) break
+    if (!b.hp || !(b.kind === 'torch' || (b.kind === 'hearth' && (b.fuel ?? 0) > g.time))) continue
+    const z = b.kind === 'torch' ? 1.59 : 0.69
+    if (!inFrame(p, c, b.x, b.y, z) && !inFrame(p, c, b.x, b.y, z + 2)) continue
+    const pairs = Math.min(4, Math.floor((budget.particles - n) / 2))
+    smoke(p, b.x, b.y, z, pairs)
+    n += pairs * 2
   }
   if (!raining) return
   const roofs = visible.filter((b) => b.kind === 'roof')
