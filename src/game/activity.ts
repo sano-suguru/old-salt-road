@@ -26,6 +26,7 @@ export function active(a: Actor, p: Player, sounds: Noise[]) {
   }
   if (a.windup || a.cooldown || a.hit) return true
   if (a.hp <= 0) return false
+  if (a.search && human(a)) return true
   const c = a.combat
   if (
     c &&

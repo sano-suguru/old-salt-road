@@ -3,7 +3,17 @@ import { roofFall } from './flight'
 import { wound } from './strikes'
 import { begin, exchange, label } from './items'
 import { distance, notify, sound, uid, type Game, type Pos, type Prop, type Stack } from './model'
-import { addProp, barrier, gap, inside, nearby, blocked, invalidate } from '../world/space'
+import {
+  addProp,
+  barrier,
+  gap,
+  inside,
+  nearby,
+  blocked,
+  invalidate,
+  clearBag,
+  propRevision,
+} from '../world/space'
 import { accessible } from './inventory'
 import { water } from '../world/terrain'
 
@@ -31,15 +41,15 @@ function hammer(g: Game) {
   )
 }
 // 厩・石庇・軒の梁は1m格子より広い。足元を囲む柱を調べ、柱の増設時だけ列挙し直す。
-const beams = new WeakMap<Prop, { count: number; posts: Prop[] }>()
+const beams = new WeakMap<Prop, { revision: number; posts: Prop[] }>()
 function supports(g: Game, b: Prop) {
   if (b.id.startsWith('roost-')) {
     let entry = beams.get(b)
-    if (!entry || entry.count !== g.props.length) {
+    if (!entry || entry.revision !== propRevision(g)) {
       const posts = nearby(g, b, Math.hypot(b.w, b.h) / 2).filter(
         (p) => p.kind === 'post' && gap(p, b) === 0,
       )
-      entry = { count: g.props.length, posts }
+      entry = { revision: propRevision(g), posts }
       beams.set(b, entry)
     }
     return entry.posts.filter((p) => p.hp > 0)
@@ -177,12 +187,12 @@ export function construct(g: Game, part: Part, at: Pos, turn: number) {
   })
 }
 // 地形の全数走査を毎tick繰り返さない。破損後の部材も配列には残る。
-const roofs = new WeakMap<Game, { length: number; list: Prop[] }>()
+const roofs = new WeakMap<Game, { revision: number; list: Prop[] }>()
 function activeRoofs(g: Game) {
   const cached = roofs.get(g)
-  if (cached?.length === g.props.length) return cached.list
+  if (cached?.revision === propRevision(g)) return cached.list
   const list = g.props.filter((b) => b.kind === 'roof' && b.hp > 0)
-  roofs.set(g, { length: g.props.length, list })
+  roofs.set(g, { revision: propRevision(g), list })
   return list
 }
 function rescue(g: Game, roof: Prop) {
@@ -246,12 +256,16 @@ export function collapse(g: Game) {
   }
 }
 
-function panel(g: Game, b: Prop): { owner: Stack[]; index: number } | undefined {
+function panel(
+  g: Game,
+  b: Prop,
+): { owner: Stack[]; index: number; bag: Prop | undefined } | undefined {
   if (!b.stage) return undefined
   const bundles = nearby(g, b, 1.5).filter((p) => p.kind === 'bag' && accessible(g, p))
-  for (const owner of [g.player.items, ...bundles.map((p) => p.items)]) {
+  for (const bag of [undefined, ...bundles]) {
+    const owner = bag?.items ?? g.player.items
     const index = owner.findIndex((s) => s.item === 'panel' && s.frame === b.id)
-    if (index >= 0) return { owner, index }
+    if (index >= 0) return { owner, index, bag }
   }
   return undefined
 }
@@ -343,6 +357,7 @@ export function maintenance(g: Game, b: Prop) {
         () => {
           const found = panel(g, b)!
           found.owner.splice(found.index, 1)
+          if (found.bag) clearBag(g, found.bag)
           replace(b.stage!)
         },
         false,

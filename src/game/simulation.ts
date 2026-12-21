@@ -16,7 +16,7 @@ import { advanceItems, kit, mass, isBulky } from './items'
 import { fight } from './combat'
 import { advanceLife } from './life'
 import { drive, wreck } from './transport'
-import { addProp, blocked, gap, move, nearby } from '../world/space'
+import { addProp, blocked, clearBag, gap, move, nearby } from '../world/space'
 import { water } from '../world/terrain'
 import { generatorVersion } from '../world/version'
 import { collapse } from './build'
@@ -85,7 +85,7 @@ function die(g: Game) {
     const nearest = bags.toSorted((a, b) => distance(a, old) - distance(b, old))[0]!
     nearest.items.push(...old.items)
     old.items = []
-    old.hp = 0
+    clearBag(g, old)
   }
 }
 export function respawn(g: Game, job: Job) {

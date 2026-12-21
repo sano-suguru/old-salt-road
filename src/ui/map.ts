@@ -1,4 +1,5 @@
 import { crossings, water } from '../world/terrain'
+import { propRevision } from '../world/space'
 import { landmark } from '../world/travel'
 import { noise } from '../view/palette'
 import { distance, type Game, type Pos } from '../game/model'
@@ -218,7 +219,7 @@ export function map(g: Game, close: () => void) {
       g.visited.length,
       g.discoveries?.length,
       p.bed,
-      g.props.length,
+      propRevision(g),
     ].join('/')
     if (last !== key) {
       trace()
