@@ -198,7 +198,8 @@ test('製材の中断、再開と遠隔での完成。板3枚を手に取れる�
 test('朝の交換は一度だけ。足元の板と持ち板を合わせ、危険時に取り消す', () => {
   const g = village()
   const tr = actor(g, '車大工')
-  prop(g, 'bag', '荷').items = [stack('plank1', 'plank')]
+  const boards = prop(g, 'bag', '荷')
+  boards.items = [stack('plank1', 'plank')]
   g.player.items.push({ ...stack('plank2', 'plank', 2), slot: 'hand' })
   const trade = actions(g, tr)[1]!
   const enemy = actor(g, '歩く死者')
@@ -208,7 +209,8 @@ test('朝の交換は一度だけ。足元の板と持ち板を合わせ、危�
   trade.start()
   expect(held(g, 'wheel')).toBe(1)
   expect(held(g, 'plank')).toBe(0)
-  expect(g.props[0]!.items).toHaveLength(0)
+  expect(boards.items).toHaveLength(0)
+  expect(g.props).not.toContain(boards)
   expect(actions(g, tr)[1]!.name).toContain('朝')
   g.time = 86400 + 21600
   expect(actions(g, tr)[1]!.name).toContain('交換')
