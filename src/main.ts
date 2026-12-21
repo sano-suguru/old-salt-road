@@ -100,7 +100,7 @@ function pause() {
   if (pausedError) d.append(element('p', pausedError, 'red'))
   const list = element('div', '', 'choices')
   list.append(
-    button('再開', resume, 'gold'),
+    scene ? button('再開', resume, 'gold') : button('描画を再試行', restore, 'gold'),
     button('設定', () => options(pause)),
     button('保存', () => void record()),
     button('書き出す', () => download(g)),
@@ -223,21 +223,43 @@ canvas.addEventListener('webglcontextlost', (e) => {
   pause()
   write('warning', '描画の復旧を待っています。保存・書き出しは可能です')
 })
-canvas.addEventListener('webglcontextrestored', () => {
+function appearance() {
+  return {
+    angle,
+    k: scale(),
+    low: settings.low,
+    level: settings.low ? 3 : budget.level,
+    blood: settings.blood,
+    flash: settings.flash,
+  }
+}
+function restore() {
+  if (!gl || gl.isContextLost()) return
   init()
   resize()
-  if (scene && game) {
-    scene(game, {
-      x: game.player.x,
-      y: game.player.y,
-      angle,
-      k: scale(),
-      alpha: 0,
-      low: settings.low,
-    })
-    pause()
-  } else if (!game) showTitle()
-})
+  if (!game) {
+    showTitle()
+    return
+  }
+  if (scene && view) {
+    try {
+      scene(game, {
+        ...appearance(),
+        x: game.player.x,
+        y: game.player.y,
+        alpha: 0,
+      })
+      // 復旧直後の一枚だけ調べる。毎フレームのGPU同期は避ける。
+      if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR) scene = undefined
+    } catch (e) {
+      console.error(e)
+      scene = undefined
+    }
+  }
+  if (!scene) write('warning', '描画を復旧できません。記録を保存するか書き出してください')
+  pause()
+}
+canvas.addEventListener('webglcontextrestored', restore)
 window.addEventListener('blur', () => {
   if (game && !paused) pause()
 })
@@ -528,14 +550,9 @@ function draw(g: Game, alpha: number) {
     x: cx + shake.x,
     y: cy + shake.y,
     motion,
-    level: settings.low ? 3 : budget.level,
-    angle,
-    k: scale(),
+    ...appearance(),
     alpha,
-    low: settings.low,
     aim: at,
-    blood: settings.blood,
-    flash: settings.flash,
     ...(target && !pane ? { focus: target } : {}),
     ...(plan ? { preview: { ...plan.b, open: !plan.error } } : {}),
   })
@@ -631,12 +648,18 @@ function frame(now: number) {
         meter.start = performance.now()
       }
       tick(g)
-      if (import.meta.env.MODE === 'measure') meter.ticks.push(performance.now() - meter.start)
+      if (import.meta.env.MODE === 'measure') {
+        meter.ticks.push(performance.now() - meter.start)
+        meter.afterTick()
+      }
       if (paused || !g.player.rest) break
     }
   }
   if (!paused) {
-    if (import.meta.env.MODE === 'measure') meter.start = performance.now()
+    if (import.meta.env.MODE === 'measure') {
+      meter.begin()
+      meter.start = performance.now()
+    }
     draw(g, timebase.alpha)
     if (import.meta.env.MODE === 'measure') meter.done(now, budget.level)
     if (elapsed >= 120 && !savePending) void record()

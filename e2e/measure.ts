@@ -4,6 +4,8 @@ import { make } from '../src/world/generation'
 import { settings } from '../src/ui/settings'
 import { crowd } from './crowds'
 import { places, type Place } from './places'
+import { gpuTime } from './gpu-time'
+import { load } from '../src/game/limits'
 import { meter } from './meter'
 
 function known(name: string | null): name is Place {
@@ -53,9 +55,26 @@ export async function measure(
   let first = 0,
     last = 0,
     began = 0
+  const gpu = gpuTime(gl)
+  const traffic = { maxSight: 0, maxNodes: 0, sightDeferred: 0, pathsDeferred: 0 }
+  meter.begin = () => {
+    if (began) gpu?.start()
+  }
+  meter.afterTick = () => {
+    if (!began) return
+    const count = load(g)
+    traffic.maxSight = Math.max(traffic.maxSight, count.sight)
+    traffic.maxNodes = Math.max(traffic.maxNodes, count.nodes)
+    traffic.pathsDeferred += count.pathsDeferred
+    traffic.sightDeferred += count.sightDeferred
+  }
   function finish() {
+    const times = gpu?.finish()
     const report = {
       place,
+      traffic,
+      gpu: times?.samples.length ? stats(times.samples) : null,
+      gpuMissing: times?.missed ?? null,
       low: settings.low,
       width: innerWidth,
       height: innerHeight,
@@ -78,12 +97,15 @@ export async function measure(
       lost: gl.isContextLost(),
       error: gl.getError(),
     }
+    meter.begin = () => {}
+    meter.afterTick = () => {}
     meter.advance = () => {}
     meter.done = () => {}
     pause()
     Object.assign(window, { report })
   }
   meter.done = (now, level) => {
+    gpu?.end()
     if (!first) first = now
     if (now - first < warm) return
     if (!began) {

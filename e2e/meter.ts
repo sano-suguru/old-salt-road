@@ -2,6 +2,8 @@
 export const meter = {
   start: 0,
   cpu: 0,
+  afterTick: () => {},
+  begin: () => {},
   advance: () => {},
   done: (_now: number, _level: number) => {},
   fight: [] as number[],

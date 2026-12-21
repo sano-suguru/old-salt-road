@@ -1,7 +1,7 @@
 import { pos, sound, uid, type Actor, type Game, type Prop } from '../src/game/model'
 import { stack } from '../src/game/catalog'
 import { breakPart } from '../src/game/strikes'
-import { addProp, blocked, invalidate } from '../src/world/space'
+import { addProp, blocked, inside, invalidate } from '../src/world/space'
 import { at } from '../src/world/terrain'
 
 import { places, type Place } from './places'
@@ -41,7 +41,7 @@ export function crowd(g: Game, place: Place) {
     shift(find('人狼'), 441, 473)
     shift(find('死んだ猟犬'), 443, 473)
     const fish = add('bag', '魚', 0, 4, 0.25, 0.25)
-    fish.items.push(stack(uid(g), 'fish', 5, g.time))
+    fish.items.push(stack(uid(g), 'fish', 3, g.time))
   }
   if (place === 'town') {
     g.time = 21 * 3600
@@ -64,7 +64,7 @@ export function crowd(g: Game, place: Place) {
       for (let i = 0; i < 6 * ring && count < total; i++) {
         const angle = (Math.PI * i) / (3 * ring)
         const site = at(x + Math.cos(angle) * ring, y + Math.sin(angle) * ring)
-        if (blocked(g, site, 0.4)) continue
+        if (inside(g, site) || blocked(g, site, 0.4)) continue
         shift(visitors[count++]!, site.x, site.y)
       }
     }
@@ -78,7 +78,7 @@ export function crowd(g: Game, place: Place) {
     },
     advance() {
       // 主人公が倒れた瞬間で負荷試験が終わらないよう、毎回被弾前に回復させる。
-      p.hp = 100
+      if (place !== 'village') p.hp = 10000
       if (g.tick % 15 === 0 && pieces.length) {
         const b = pieces[broken % pieces.length]!
         b.hp = 40
