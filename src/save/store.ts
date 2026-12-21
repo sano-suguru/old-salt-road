@@ -1,6 +1,6 @@
 import design from '../../data/design.json'
 import { region, type Game, type Job } from '../game/model'
-import { parse, checkVersion, Unsupported } from './check'
+import { parse, checkWorld, checkVersion, Unsupported } from './check'
 export { parse }
 
 type Head = Pick<Game, 'schemaVersion' | 'generatorVersion' | 'seed' | 'time'> & {
@@ -101,24 +101,26 @@ export function list() {
   })
 }
 
-export async function save(slot: number, g: Game) {
+// 直近に検査した1件だけ保持する。別タブによる書換や破損なら必ず再検査。
+let verified: string | undefined
+export async function save(slot: number, g: Game, requireEmpty = false) {
   checkSlot(slot)
   // 最初のawaitより前に、呼び出されたtickだけを切り取る。
+  checkWorld(g)
   const source = JSON.stringify(g)
-  const snapshot = parse(source)
-  const name = design.regions.find((r) => r.id === region(snapshot.player))!.name
-  const { schemaVersion, generatorVersion, seed, time } = snapshot
+  const name = design.regions.find((r) => r.id === region(g.player))!.name
+  const { schemaVersion, generatorVersion, seed, time } = g
   const metadata = {
     slot,
     schemaVersion,
     generatorVersion,
     seed,
     time,
-    job: snapshot.player.job,
+    job: g.player.job,
     region: name,
     saved: Date.now(),
   }
-  return transaction<void>('readwrite', (heads, worlds, done, abort) => {
+  await transaction<void>('readwrite', (heads, worlds, done, abort) => {
     function write(current: number, previous: boolean) {
       try {
         worlds.put(source, [slot, current])
@@ -141,10 +143,14 @@ export async function save(slot: number, g: Game) {
         abort(error)
         return
       }
+      if (requireEmpty || head.seed !== seed) {
+        abort(new Error('この保存枠には先に世界が作られています。世界を選び直してください。'))
+        return
+      }
       const last: IDBRequest<string> = worlds.get([slot, head.current])
       last.onsuccess = () => {
         try {
-          parse(last.result)
+          if (verified === undefined || verified !== last.result) parse(last.result)
         } catch (error) {
           // 復旧直後の最初の保存で、正常な前世代を押し出さない。
           if (error instanceof Unsupported) abort(error)
@@ -155,6 +161,7 @@ export async function save(slot: number, g: Game) {
       }
     }
   })
+  verified = source
 }
 
 export async function load(slot: number, previous = false) {
@@ -180,12 +187,15 @@ export async function load(slot: number, previous = false) {
       copy.onsuccess = () => done(copy.result)
     }
   })
-  return parse(source)
+  const g = parse(source)
+  verified = source
+  return g
 }
 
 export async function remove(slot: number) {
   checkSlot(slot)
   return transaction<void>('readwrite', (heads, worlds, done) => {
+    verified = undefined
     heads.delete(slot)
     worlds.delete([slot, 0])
     worlds.delete([slot, 1])

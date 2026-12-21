@@ -1,7 +1,10 @@
 import { test, expect } from '@playwright/test'
 
 test('保存を直列化し、破損・書込中断を経ても正常な世代に戻れる', async ({ page }) => {
-  await page.goto('/@vite/client')
+  await page.route('**/save-test.html', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>保存</title>' }),
+  )
+  await page.goto('/save-test.html')
   const result = await page.evaluate(async () => {
     const fixture = '/tests/saveFixture.ts'
     const { savedVillage }: typeof import('../tests/saveFixture') = await import(fixture)
@@ -11,12 +14,16 @@ test('保存を直列化し、破損・書込中断を経ても正常な世代�
     const store: typeof import('../src/save/store') = await import(path)
     await store.probe()
     // 同じ参照を先の保存が完了する前に更新
-    const first = store.save(1, g)
+    const first = store.save(1, g, true)
     g.tick = 10
     g.player.items.push(g.props[0]!.items.pop()!)
     const second = store.save(1, g)
     g.tick = 20
     await Promise.all([first, second])
+    const occupied = await store.save(1, g, true).then(
+      () => false,
+      () => true,
+    )
     const current = await store.load(1)
     const old = await store.load(1, true)
     await Promise.all([store.save(2, g), store.save(3, g)])
@@ -65,6 +72,7 @@ test('保存を直列化し、破損・書込中断を経ても正常な世代�
     db.close()
     await store.remove(1)
     return {
+      occupied,
       slots,
       now: current.tick,
       old: old.tick,
@@ -79,6 +87,7 @@ test('保存を直列化し、破損・書込中断を経ても正常な世代�
     }
   })
   expect(result).toEqual({
+    occupied: true,
     slots: 3,
     now: 10,
     old: 0,

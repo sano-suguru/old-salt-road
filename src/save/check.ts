@@ -1,6 +1,6 @@
 import design from '../../data/design.json'
 import type { Fighter, Game, House, Kind, Pos, Stack } from '../game/model'
-import { validLoadout, validStack } from '../game/catalog'
+import { validLoadout, validStack, mass } from '../game/catalog'
 
 const kinds = new Set<Kind>([
   'door',
@@ -43,7 +43,8 @@ export class Unsupported extends Error {
   }
 }
 export function checkVersion(g: Pick<Game, 'schemaVersion' | 'generatorVersion'>) {
-  if (g.schemaVersion !== 1 || g.generatorVersion !== 1) throw new Unsupported()
+  if (g.schemaVersion > 1 || g.generatorVersion > 1) throw new Unsupported()
+  requireField(g.schemaVersion === 1 && g.generatorVersion === 1, '版番号')
 }
 
 const bounded = (n: number, min = 0, max = Number.MAX_SAFE_INTEGER) =>
@@ -66,7 +67,7 @@ function requireField(condition: boolean, field: string) {
 }
 
 // 同じ束が棚と人物の双方に残る場合も、次の通番で衝突する場合も拒む。
-function checkWorld(g: Game) {
+export function checkWorld(g: Game) {
   const ids = new Set<string>()
   function register(id: string) {
     requireField(
@@ -83,7 +84,10 @@ function checkWorld(g: Game) {
     for (const s of list) {
       register(s.id)
       requireField(
-        text(s.item) && validStack(s) && (equipment || s.slot === undefined),
+        text(s.item) &&
+          validStack(s) &&
+          (s.frame === undefined || (s.item === 'panel' && text(s.frame))) &&
+          (equipment || s.slot === undefined),
         '品目、数量または所有先',
       )
     }
@@ -99,6 +103,7 @@ function checkWorld(g: Game) {
           [c.draw, c.aggressor, c.quarry, c.victim, c.entry, c.mount, c.snack, c.special].every(
             (s) => s === undefined || text(s),
           ) &&
+          (c.waypoint === undefined || location(c.waypoint)) &&
           [c.barked, c.warned, c.beast, c.eaten].every(flag) &&
           [
             c.aim,
@@ -115,7 +120,7 @@ function checkWorld(g: Game) {
             c.retreat,
             c.feast,
             c.ignoreFood,
-            c.height,
+            c.replan,
           ].every(optional) &&
           (swing === undefined ||
             (text(swing.id) &&
@@ -213,6 +218,15 @@ function checkWorld(g: Game) {
       '設備',
     )
     items(prop.items)
+    if (prop.kind === 'cart' || prop.kind === 'boat') {
+      const cart = prop.kind === 'cart'
+      requireField(
+        prop.hp <= 60 &&
+          prop.items.length <= (cart ? 16 : 24) &&
+          mass(prop.items) <= (cart ? 60000 : 100000),
+        '積載量または耐久',
+      )
+    }
   }
   requireField(
     p.ride === undefined ||
@@ -252,8 +266,13 @@ function checkWorld(g: Game) {
       '道路',
     )
   for (const s of g.shots) {
+    const weapon = design.weapons.find((w) => w.kind === 'ranged' && w.id === s.item)
     requireField(
-      location(s) &&
+      !!weapon &&
+        bounded(s.range, 0, weapon.rangeM) &&
+        Math.abs(Math.hypot(s.dx, s.dy, s.dz ?? 0) - 1) < 1e-6 &&
+        (weapon.id === 'javelin' ? s.cargo?.item === 'javelin' : s.cargo === undefined) &&
+        location(s) &&
         text(s.item) &&
         Number.isFinite(s.dx) &&
         Number.isFinite(s.dy) &&

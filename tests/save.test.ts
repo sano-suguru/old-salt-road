@@ -13,6 +13,37 @@ test('戦闘中の残り時間と命中済みの相手、棚から移した一�
 
 const cases: [string, (g: Game) => void][] = [
   [
+    '近接武器の飛翔',
+    (g) => {
+      g.shots.push({ ...g.spawn, item: 'sword', dx: 1, dy: 0, range: 1 })
+    },
+  ],
+  [
+    '異常な弾速',
+    (g) => {
+      g.shots.push({ ...g.spawn, item: 'bow', dx: 2, dy: 0, range: 1 })
+    },
+  ],
+  [
+    '投槍の本体がない',
+    (g) => {
+      g.shots.push({ ...g.spawn, item: 'javelin', dx: 1, dy: 0, range: 1 })
+    },
+  ],
+  [
+    '荷車の積み過ぎ',
+    (g) => {
+      const box = g.props[0]!
+      box.kind = 'cart'
+      box.items = Array.from({ length: 17 }, (_, n) => ({
+        id: 'extra-' + n,
+        item: 'apple',
+        wear: -1,
+        count: 1,
+      }))
+    },
+  ],
+  [
     '新しい保存版',
     (g) => {
       g.schemaVersion++
@@ -95,6 +126,10 @@ test.each(cases)('%s を取り込まない', (_, mutate) => {
   const g = savedVillage()
   mutate(g)
   expect(() => parse(JSON.stringify(g))).toThrow()
+})
+test('欠損した版番号は将来の版と区別する', () => {
+  expect(() => parse('{}')).toThrow('版番号')
+  expect(() => parse('{"schemaVersion":2}')).toThrow('新しい版')
 })
 test('範囲外の保存枠はストレージを開く前に拒否する', async () => {
   await expect(save(4, savedVillage())).rejects.toThrow('保存枠')
