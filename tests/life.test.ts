@@ -259,3 +259,10 @@ test('実地図の城門と地下倉、点検廊の鎖と水門を開通する',
     parse(JSON.stringify(g)).props.filter((p) => p.kind === 'facility' && p.open).length,
   ).toBeGreaterThanOrEqual(4)
 })
+
+// 長期検証だけを必要時に追加し、日常の試験は同じ更新関数を短時間で確認する。
+if (process.env.ROAD_MONTH === '1')
+  test('30日の生活と死亡後の再建を1 tickずつ進める', async () => {
+    const { month } = await import('./month')
+    month()
+  }, 600000)
