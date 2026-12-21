@@ -47,6 +47,11 @@ export type Kind =
   | 'crate'
   | 'sign'
 export type Prop = Pos & {
+  dock?: Pos
+  angle?: number
+  bump?: number
+  reinforced?: boolean
+  salvaged?: boolean
   id: string
   kind: Kind
   name: string
@@ -66,6 +71,7 @@ export type Prop = Pos & {
 }
 export type House = Pos & { id: string; name: string; w: number; h: number }
 export type Fighter = Pos & {
+  combat?: import('./combat').CombatState
   id: string
   hp: number
   angle: number
@@ -76,6 +82,11 @@ export type Fighter = Pos & {
   hit?: number
 }
 export type Actor = Fighter & {
+  harvestedAt?: number
+  traded?: number
+  offended?: number
+  refugeUntil?: number
+  work?: Pos
   name: string
   home: Pos
   target?: Pos
@@ -84,6 +95,12 @@ export type Actor = Fighter & {
   z?: number
 }
 export type Player = Fighter & {
+  exposure?: number
+  drying?: number
+  bleedTicks?: number
+  restFire?: boolean
+  running?: boolean
+  slow?: boolean
   job: Job
   items: Stack[]
   stamina: number
@@ -101,6 +118,8 @@ export type Player = Fighter & {
   snare?: number
 }
 export type Land = {
+  template?: number
+  repairs?: string[]
   houses: House[]
   props: Prop[]
   actors: Actor[]
@@ -108,7 +127,15 @@ export type Land = {
   spawn: Pos
 }
 export type Noise = Pos & { tick: number; name: string; radius: number }
-export type Shot = Pos & { dx: number; dy: number; item: string; range: number }
+export type Shot = Pos & {
+  dx: number
+  dy: number
+  item: string
+  range: number
+  cargo?: Stack
+  z?: number
+  dz?: number
+}
 export type Game = Land & {
   seed: number
   schemaVersion: number
