@@ -1,0 +1,93 @@
+import { expect, it } from 'vitest'
+import { generate } from '../src/world/land'
+import { nearby, isChannel } from '../src/world/space'
+import { cellars } from '../src/view/cellars'
+import { Paint } from '../src/view/paint'
+import { mat } from '../src/view/palette'
+
+class Capture extends Paint {
+  faces: Parameters<Paint['quad']>[] = []
+  override quad(...f: Parameters<Paint['quad']>) {
+    this.faces.push(f)
+  }
+}
+
+const world = generate(518)
+function room(area: string) {
+  const chest = world.props.find(
+    (b) => b.floor === -1 && b.name === '木箱' && b.id.startsWith(area + '-cellar-'),
+  )!
+  const center = { x: chest.x, y: chest.y + 4, floor: -1 }
+  return { center, all: nearby(world, center, 21) }
+}
+
+it('五地域で床と光を変え、四方位とも手前の外壁だけを低くする', () => {
+  const lights = new Set<string>()
+  const bg = new Capture(),
+    p = new Capture()
+  for (const area of 'ABCEF') {
+    const { center, all } = room(area)
+    for (const angle of [30, 120, 210, 300]) {
+      const camera = { ...center, k: 16, alpha: 0, angle, low: false }
+      bg.faces = []
+      p.faces = []
+      bg.start(camera, 0)
+      p.start(camera, 0)
+      const cut = new Set<string>()
+      const light = cellars(bg, p, all, cut, true)
+      expect(light).toHaveLength(3)
+      lights.add(String(light))
+      expect(cut.size).toBe(2)
+      const walls = all.filter((b) => cut.has(b.id))
+      expect(walls.some((b) => b.w === 28 && (b.y - center.y) * bg.cos > 0)).toBe(true)
+      expect(walls.some((b) => b.h === 12 && (b.x - center.x) * bg.sin > 0)).toBe(true)
+      expect(bg.faces.length).toBeGreaterThan(500)
+      expect(bg.faces.every((f) => f.every(Number.isFinite))).toBe(true)
+      const n = bg.faces.length
+      p.start(camera, 1)
+      expect(cellars(bg, p, all, new Set(), false)).toEqual(light)
+      expect(bg.faces.length).toBe(n)
+      expect(p.used).toBeGreaterThanOrEqual(2)
+    }
+  }
+  expect(lights.size).toBe(5)
+})
+
+it('点検水路の流れは石縁の内側だけで動き、低画質でも手持ちの灯りを優先する', () => {
+  const { center, all } = room('F')
+  const p = new Capture(),
+    bg = new Capture()
+  const camera = { ...center, k: 16, alpha: 0, angle: 30, low: true }
+  const channels = all.filter(isChannel)
+  const frame = (t: number) => {
+    p.faces = []
+    p.start(camera, t)
+    cellars(bg, p, all, new Set(), false)
+    return p.faces
+  }
+  const first = frame(0),
+    second = frame(0.5)
+  expect(first).not.toEqual(second)
+  expect(second.filter((f) => f[10] === mat.water)).toHaveLength(4)
+  for (const [x, y, , w, , , , h] of second)
+    expect(
+      channels.some(
+        (b) =>
+          Math.abs(x + w / 2 - b.x) + w / 2 <= b.w / 2 &&
+          Math.abs(y + h / 2 - b.y) + h / 2 <= b.h / 2,
+      ),
+    ).toBe(true)
+  p.lamp(1, 2, 3, 1, true)
+  expect(p.used).toBe(3)
+  expect(Array.from(p.lamps.slice(8, 12))).toEqual([1, 2, 3, 1])
+})
+
+it('納骨堂の壁や灯りには介入しない', () => {
+  const bg = new Capture(),
+    p = new Capture()
+  const cut = new Set<string>()
+  const all = nearby(world, { x: 585, y: 1499, floor: -1 }, 28)
+  expect(all.some((b) => b.name === '鉄格子')).toBe(true)
+  expect(cellars(bg, p, all, cut, true)).toBeUndefined()
+  expect(cut.size + bg.faces.length + p.used).toBe(0)
+})
