@@ -27,9 +27,13 @@ function reject(g: Game, reason: string) {
 function clone(items: Stack[]) {
   return items.map((s) => (s.expires ? { ...s, expires: [...s.expires] } : { ...s }))
 }
-export function remove(items: Stack[], s: Stack, n: number) {
+// 同じ束の傷んだ分は廃棄を選ぶまで残す。飲食と加工は期限の近い順。
+export function usable(s: Stack, time: number) {
+  return s.expires?.findIndex((until) => until > time) ?? 0
+}
+export function remove(items: Stack[], s: Stack, n: number, index = 0) {
   s.count -= n
-  s.expires?.splice(0, n)
+  s.expires?.splice(index, n)
   if (s.count === 0) items.splice(items.indexOf(s), 1)
 }
 function insert(items: Stack[], s: Stack, player: boolean) {
@@ -167,7 +171,7 @@ function changeSlot(g: Game, id: string, rotate: boolean): void {
     const fromBack = s.slot === 'back'
     const old = items.find((i) => i.slot === info.slot)
     if (old) {
-      if (fromBack || description(old.item).long) old.slot = 'back'
+      if ((fromBack && info.slot === 'hand') || description(old.item).long) old.slot = 'back'
       else delete old.slot
     }
     s.slot = info.slot
@@ -266,19 +270,20 @@ export function exchange(
       } else {
         while (remaining) {
           let oldest: Stack | undefined
+          let index = 0
           for (const s of pool) {
-            if (
-              s.item !== item ||
-              (item === 'linen' && s.slot) ||
-              (s.expires && s.expires[0]! <= g.time)
-            )
-              continue
-            if (!oldest || (s.expires && s.expires[0]! < oldest.expires![0]!)) oldest = s
+            if (s.item !== item || (item === 'linen' && s.slot)) continue
+            const first = usable(s, g.time)
+            if (first < 0) continue
+            if (!oldest || (s.expires && s.expires[first]! < oldest.expires![index]!)) {
+              oldest = s
+              index = first
+            }
           }
           if (!oldest) break
           const n = oldest.expires ? 1 : Math.min(oldest.count, remaining)
           if (oldest.frame) retired.push(oldest.frame)
-          remove(pool, oldest, n)
+          remove(pool, oldest, n, index)
           remaining -= n
         }
       }

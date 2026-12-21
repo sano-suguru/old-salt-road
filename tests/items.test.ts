@@ -278,3 +278,27 @@ it('運搬中の巻き上げ機には触れられず、故障した荷車と接�
   }
   expect(count(g, 'apple')).toBe(2)
 })
+it('背の盾を副手へ戻すと松明は袋に収まり、装備データを保存できる', () => {
+  const g = savedVillage()
+  g.player.items.push(stack('light', 'torch'))
+  use(g, 'light')
+  swap(g)
+  advance(g, 1)
+  expect(g.player.items.find((i) => i.item === 'torch')?.slot).toBeUndefined()
+  expect(g.player.items.find((i) => i.item === 'shield')?.slot).toBe('off')
+  expect(g.player.items.every(validStack)).toBe(true)
+})
+it('傷んだ食品が束に混じっていても、捨てずに期限の近い分から食べて加工する', () => {
+  const g = savedVillage()
+  const shelf = g.props[0]!
+  shelf.items = [stack('recent', 'bread', 1, 120000), stack('older', 'bread', 1, 10000)]
+  transfer(g, 'recent', shelf)
+  transfer(g, 'older', shelf)
+  g.time = 190000
+  use(g, 'start-bread')
+  expect(g.player.food).toBe(85)
+  expect(g.player.items.find((i) => i.item === 'bread')?.expires).toEqual([182800, 292800])
+  expect(exchange(g, { bread: 1 }, { rope: 2 })).toBe(true)
+  expect(g.player.items.find((i) => i.item === 'bread')?.expires).toEqual([182800])
+  expect(exchange(g, { bread: 1 }, { rope: 2 })).toBe(false)
+})

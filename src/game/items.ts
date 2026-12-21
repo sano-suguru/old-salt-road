@@ -1,5 +1,5 @@
 import { description, label, stack } from './catalog'
-import { accessible, equip, exchange, transfer, remove, type Cost } from './inventory'
+import { accessible, equip, exchange, transfer, remove, usable, type Cost } from './inventory'
 import {
   distance,
   notify,
@@ -163,7 +163,8 @@ export function use(g: Game, id: string): void {
     return
   }
   const info = description(s.item)
-  if (s.expires && s.expires[0]! <= g.time) {
+  const first = usable(s, g.time)
+  if (first < 0) {
     notify(g, '傷んでいる。畑で捨てられる')
     return
   }
@@ -173,7 +174,7 @@ export function use(g: Game, id: string): void {
       return
     }
     p.food = Math.min(100, p.food + info.food)
-    remove(p.items, s, 1)
+    remove(p.items, s, 1, first)
     notify(g, info.name + 'を食べた')
     return
   }
