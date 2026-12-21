@@ -1,0 +1,96 @@
+import { pos, sound, uid, type Actor, type Game, type Prop } from '../src/game/model'
+import { stack } from '../src/game/catalog'
+import { breakPart } from '../src/game/strikes'
+import { addProp, blocked, inside, invalidate } from '../src/world/space'
+import { at } from '../src/world/terrain'
+
+import { places, type Place } from './places'
+function shift(a: Actor, u: number, v: number) {
+  Object.assign(a, at(u, v))
+  a.home = pos(a)
+}
+
+// 22・22A節の負荷配置。手前の路上を埋め、戸と壁には重ねない。
+// 既存の個体を移し、検査終了時も同じIDで読み出せることを確かめる。
+export function crowd(g: Game, place: Place) {
+  const [x, y, total] = places[place]
+  const p = g.player
+  Object.assign(p, at(x, y))
+  const find = (name: string) => g.actors.find((a) => a.name === name)!
+  const torch = g.props.find((b) => b.kind === 'torch')!
+  const gate = g.props.find((b) => b.name === '城門' && b.kind === 'door')!
+  const pieces: Prop[] = []
+  function add(kind: Prop['kind'], name: string, dx: number, dy: number, w: number, h: number) {
+    const b: Prop = { ...at(x + dx, y + dy), id: uid(g), kind, name, hp: 40, w, h, items: [] }
+    addProp(g, b)
+    return b
+  }
+  if (place === 'chapel' || place === 'siege') {
+    for (const k of [-8, -5, -2, 2, 5, 8])
+      addProp(g, { ...torch, id: uid(g), x: x + k, y: y - 2, floor: 0, items: [] })
+    if (place === 'siege')
+      for (let i = 0; i < 12; i++) pieces.push(add('wall', '板壁', i - 5.5, 3, 0.96, 0.15))
+  }
+  let roof: Prop | undefined
+  if (place === 'fort') {
+    shift(find('ワイバーン'), 1488, 392)
+    roof = add('roof', '木の屋根', 3, 1, 3, 3)
+  }
+  if (place === 'woods') {
+    g.time = 21 * 3600
+    shift(find('人狼'), 441, 473)
+    shift(find('死んだ猟犬'), 443, 473)
+    const fish = add('bag', '魚', 0, 4, 0.25, 0.25)
+    fish.items.push(stack(uid(g), 'fish', 3, g.time))
+  }
+  if (place === 'town') {
+    g.time = 21 * 3600
+    g.weather = '雨'
+    const second = g.actors.find((a) => a.name === 'ガーゴイル' && a.x > 1500)!
+    shift(second, x - 4, y + 3)
+    Object.assign(
+      g.props.find((b) => b.kind === 'cart')!,
+      at(x + 3, y),
+    )
+    invalidate(g)
+  }
+  const mob = g.actors.filter((a) => a.id.includes('-dead'))
+  const visitors = mob.slice(0, total)
+  // 先に近くの死者を退けて、人数は増やさない。
+  if (total) {
+    for (const a of mob.slice(total)) if (Math.hypot(a.x - x, a.y - y) < 72) shift(a, 880, 860)
+    let count = 0
+    for (let ring = 2; ring < 16 && count < total; ring++) {
+      for (let i = 0; i < 6 * ring && count < total; i++) {
+        const angle = (Math.PI * i) / (3 * ring)
+        const site = at(x + Math.cos(angle) * ring, y + Math.sin(angle) * ring)
+        if (inside(g, site) || blocked(g, site, 0.4)) continue
+        shift(visitors[count++]!, site.x, site.y)
+      }
+    }
+    if (count !== total) throw Error('配置できない死者あり')
+  }
+  let broken = 0
+  return {
+    visitors,
+    get broken() {
+      return broken
+    },
+    advance() {
+      // 主人公が倒れた瞬間で負荷試験が終わらないよう、毎回被弾前に回復させる。
+      if (place !== 'village') p.hp = 10000
+      if (g.tick % 15 === 0 && pieces.length) {
+        const b = pieces[broken % pieces.length]!
+        b.hp = 40
+        breakPart(g, b, 40)
+        broken++
+      }
+      if (roof && g.tick % 45 === 0) {
+        gate.open = !gate.open
+        roof.hp = gate.open ? 40 : 0
+        sound(g, gate, '城門', 24)
+      }
+      if (total && g.tick % 90 === 0) sound(g, p, '鐘', 32)
+    },
+  }
+}

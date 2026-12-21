@@ -1,3 +1,4 @@
+import { meter } from '../../e2e/meter'
 import { inlets } from './inlets'
 import { cellars } from './cellars'
 import { foundry, exposeVent } from './furnace'
@@ -5,7 +6,8 @@ import { roost } from './roost'
 import { huntSigns } from './hunt'
 import design from '../../data/design.json'
 import { type Game, distance } from '../game/model'
-import { nearby, inside, barrier, propRevision } from '../world/space'
+import { buildings, prepare } from '../world/district'
+import { visibleProps, inside, barrier, propRevision } from '../world/space'
 import { margin, pipeline } from './batch'
 import { projection } from './projection'
 import { Paint, type Camera, cream } from './paint'
@@ -61,8 +63,9 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       origin.floor !== eye.floor ||
       world !== g
     if (shifted) origin = eye
-    const homes = g.houses.filter((h) => distance(h, origin) < radius + 20)
-    const visible = nearby(g, origin, radius + 12)
+    prepare(g, origin, radius + 20)
+    const homes = buildings(g, origin, radius + 20)
+    const visible = visibleProps(g, origin, radius + 12)
     const current = inside(g, player)
     const cut = new Set<string>()
     exposeVent(p, player, visible, cut)
@@ -205,6 +208,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       // 塔の上や軒に止まった個体を室内の住人として隠さない。
       const home = a.z ? undefined : inside(g, a)
       if (home && home !== current && barrier(g, player, a, 'sight')) continue
+      if (import.meta.env.MODE === 'measure') meter.seen.add(a.id)
       figure(p, g, a, c.blood !== false, c.motion?.sample(a, c.alpha))
     }
     const heroStart = p.count
@@ -255,6 +259,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       ambient[1] = 0.65
       ambient[2] = 0.69
     }
+    if (import.meta.env.MODE === 'measure') meter.prepare.push(performance.now() - meter.start)
     draw(
       p,
       opaque,

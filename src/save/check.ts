@@ -143,6 +143,8 @@ export function checkWorld(g: Game) {
           [c.draw, c.aggressor, c.quarry, c.victim, c.entry, c.mount, c.snack, c.special].every(
             (s) => s === undefined || text(s),
           ) &&
+          (c.trail === undefined || (natural(c.trail) && c.trail < 8)) &&
+          [c.lookAfter, c.lookSince, c.routeSince].every((n) => n === undefined || natural(n)) &&
           (c.waypoint === undefined || location(c.waypoint)) &&
           [c.barked, c.warned, c.beast, c.eaten].every(flag) &&
           [

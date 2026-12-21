@@ -1,3 +1,5 @@
+import { changed, exitFrom } from '../world/district'
+import { meter } from '../../e2e/meter'
 import { discover } from '../world/travel'
 import {
   distance,
@@ -176,7 +178,7 @@ function walk(g: Game, input: Controls) {
   if (p.moving && !p.ride && g.tick % (p.crouch ? 17 : p.running ? 8 : 13) === 0) {
     const r =
       (p.crouch ? 1 : p.running ? 10 : 4) +
-      (p.items.some((s) => s.item === 'mail' && s.slot === 'armor') ? 2 : 0)
+      (p.items.some((s) => s.item === 'mail' && s.slot === 'armor' && s.wear !== 0) ? 2 : 0)
     const wet = p.floor === 0 && water(p.x, p.y, g.template, g.generatorVersion) === 'ford'
     if (wet) p.wet = Math.min(100, p.wet + 1)
     sound(g, p, wet ? '水音' : '足音', r)
@@ -189,7 +191,9 @@ export function step(g: Game, input: Controls) {
   while (g.noises[0] && g.noises[0].tick < g.tick - 30) g.noises.shift()
   const riding = !!p.ride
   walk(g, input)
+  if (import.meta.env.MODE === 'measure') meter.cpu = performance.now()
   fight(g, riding ? { ...input, attack: false, push: false, guard: false } : input)
+  if (import.meta.env.MODE === 'measure') meter.fight.push(performance.now() - meter.cpu)
   collapse(g)
   const interrupted = !!(
     p.moving ||
@@ -242,12 +246,18 @@ export function door(g: Game, b: Prop) {
     return
   }
   b.open = !b.open
+  changed(g, b)
   sound(g, b, b.open ? '戸を開ける' : '戸を閉める', 6)
   notify(g, b.name + 'を' + (b.open ? '開けた' : '閉めた'))
 }
 export function stairs(g: Game, b: Prop) {
   if (!b.to || b.barred || g.player.ride) {
     notify(g, b.barred ? '内側から横木を外す必要がある' : '荷を降ろす場所がない')
+    return
+  }
+  const exit = exitFrom(g, b)
+  if ((!exit && g.generatorVersion >= 2) || (exit && !exit.hp)) {
+    notify(g, '先の踊り場が見つからない')
     return
   }
   for (let r = 0; r < 1.6; r += 0.5)

@@ -39,3 +39,52 @@ test('余白入力と停止中の経過を捨て、GPU復旧後に改めて再�
   await expect.poll(tick, { timeout: 15000 }).toBeGreaterThan(lost)
   expect(errors).toEqual([])
 })
+
+test('GPU復旧の最初の画面に失敗したときは停止を維持し、記録を退避して描画だけ再試行できる', async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'road-settings',
+      JSON.stringify({ blood: false, flash: false, low: true }),
+    ),
+  )
+  await page.goto('/')
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
+  await click('世界を選ぶ')
+  await click('新しい世界を作る')
+  await page.getByLabel('シード').fill('518')
+  await click('石橋村へ')
+  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 25000 })
+  const supported = await page.evaluate(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>('#world')!
+    const gl = canvas.getContext('webgl2')!
+    const loss = gl.getExtension('WEBGL_lose_context')
+    if (!loss) return false
+    canvas.addEventListener(
+      'webglcontextlost',
+      () => setTimeout(() => loss.restoreContext(), 200),
+      { once: true },
+    )
+    // 機器復帰後に無効な描画命令を1回挿入する。
+    canvas.addEventListener('webglcontextrestored', () => gl.enable(0), {
+      once: true,
+      capture: true,
+    })
+    loss.loseContext()
+    return true
+  })
+  test.skip(!supported, 'この環境ではWEBGL_lose_contextが利用できません')
+  await expect(page.locator('#warning')).toContainText('復旧できません', { timeout: 20000 })
+  await expect(page.getByRole('button', { name: '再開' })).toHaveCount(0)
+  const tick = () => page.evaluate(() => window.road.tick)
+  const stopped = await tick()
+  const download = page.waitForEvent('download')
+  await click('書き出す')
+  expect((await download).suggestedFilename()).toContain('518-' + stopped)
+  await click('描画を再試行')
+  await expect(page.locator('#warning')).toHaveText('')
+  expect(await tick()).toBe(stopped)
+  await click('再開')
+  await expect.poll(tick, { timeout: 15000 }).toBeGreaterThan(stopped)
+})
