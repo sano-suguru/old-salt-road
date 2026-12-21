@@ -1,5 +1,8 @@
 import type { Game, House, Prop } from '../game/model'
 import { limit } from './pixels'
+import { downpour, drops, impact, patch, muddy, wetFloor } from './rainfall'
+import { nearby } from '../world/space'
+import { outlet, rainHeight } from '../world/rain'
 import { mat, noise } from './palette'
 import { type Paint, type Camera, white, cream, tau } from './paint'
 
@@ -23,67 +26,113 @@ export function smoke(p: Paint, x: number, y: number, z: number) {
     p.sprite(x + drift, y + 0.11, z + progress * 1.23, 0.066, 0.104, 0xf3991b)
   }
 }
+
+// 樋本体は深度を書き、滴と飛沫は描画の最後に重ねる。
 export function gutter(p: Paint, g: Game, b: Prop) {
   const { x, y } = b
-  const z = b.name === '教会の雨樋' ? 3.26 : 2.5
-  const run = b.open ? 3 : 0
-  p.rod(x, y, z, run, 0, -0.29, 0.187, 0x536b65)
-  p.rod(x, y, z, 0, 0, -z + 0.58, 0.084, 0x473824)
-  p.box(x, y, 0.58, 0.22, 0.22, 0.27, 0xb37a45)
-  if (g.weather !== '雨') return
-  const phase = (g.tick % 90) / 90
-  p.ground(x + run, y, 0.048, 0.86, 0.65, 0x547978, mat.leaf)
-  if (phase > 0.8) {
-    const fall = (phase - 0.8) * 5
-    p.rod(x + run, y, (z - 0.29) * (1 - fall * fall), 0, 0, 0.28, 1 / p.k, white)
-  } else if (phase > 0.43) {
-    p.sprite(x + run, y, z - 0.41, 0.065, 0.18 * (phase - 0.42) * 2.5, 0xbcceda)
+  const tip = outlet(b)
+  const z = tip.z + 0.23
+  const church = b.name === '教会の雨樋'
+  const reach = church ? 3.84 : 6
+  const depth = church ? -0.28 : -1
+  const bronze = 0x5f8c83,
+    brass = 0xe9b659
+  // 石壁と軒柱から吊った銅の集水溝。屋根側の縁と手前の縁の間を水が流れる。
+  p.rod(x, y, z, reach, depth, 0.36, 0.22, 0x29413f)
+  for (const side of [-1, 1]) {
+    p.rod(x, y + side * 0.13, z + 0.07, reach, depth, 0.36, 0.11, bronze)
+    p.rod(x, y + side * 0.13, z + 0.138, reach, depth, 0.36, 0.05, 0xb5cfb5)
+  }
+  for (const t of [0, 0.5, 1]) {
+    const u = x + t * reach,
+      v = y + t * depth,
+      h = z + t * 0.36
+    if (church) {
+      p.rod(u, v, h - 0.1, 0, y - v - 0.5, -0.43, 0.113, 0x49382e)
+    } else if (t === 0) {
+      p.box(u - 0.19, v - 0.15, 0, 0.23, 0.23, h, 0x825336)
+      p.rod(u - 0.19, v - 0.15, h - 0.85, 1.4, 0, 0.85, 0.13, 0x533526)
+    }
+    p.rod(u, v - 0.198, h + 0.134, 0, 0.398, 0, 0.075, brass)
+    p.rod(u, v + 0.19, h + 0.134, 0, 0, -0.238, 0.075, brass)
+  }
+  // 受け口の下は鎖を引いたときだけ開く可動の吐水口。
+  p.box(x, y, z - 0.23, 0.34, 0.38, 0.29, bronze)
+  p.box(x, y, z + 0.04, 0.486, 0.48, 0.107, 0xd49e4e)
+  p.box(x, y, z + 0.13, 0.374, 0.366, 0.023, 0x284644)
+  if (b.open) {
+    p.rod(x, y, z - 0.07, tip.x - x, 0, -0.16, 0.162, bronze)
+    p.rod(x, y + 0.081, z - 0.016, tip.x - x, 0, -0.16, 0.045, 0xa7c8b0)
+    p.rod(x + 2.67, y + depth * 0.7, z + 0.25, 0, -depth * 0.7, -0.48, 0.069, brass)
+  }
+  p.box(tip.x, y, tip.z - 0.043, 0.24, 0.27, 0.163, bronze)
+  p.box(tip.x, y, tip.z - 0.051, 0.255, 0.287, 0.054, brass)
+  p.rod(x - 0.298, y + 0.158, z, 0.28, 0, 0, 0.139, 0x483627)
+  p.rod(x - 0.265, y + 0.16, z, 0, 0, -z + 0.57, 0.079, 0x382a1e)
+  for (let i = 0; i < 11; i++)
+    p.sprite(x - 0.265, y + 0.21, 0.674 + (i * (z - 0.74)) / 11, 0.112, 0.105, brass)
+  p.sprite(x - 0.265, y + 0.16, 0.36, 0.416, 0.42, 0x412819, mat.ring)
+  p.sprite(x - 0.265, y + 0.192, 0.395, 0.352, 0.367, brass, mat.ring)
+  if (g.weather === '雨' && !rainHeight(tip.x, tip.y, g.houses, nearby(g, tip, 0))) {
+    patch(p, tip.x, y, 0.069, 0.886, 0.616, 0x4c666d)
+    patch(p, tip.x + 0.21, y - 0.11, 0.072, 0.56, 0.39, 0x769e9f)
   }
 }
-export function weather(p: Paint, g: Game, c: Camera, homes: House[], arcade?: Prop) {
+export function weather(p: Paint, g: Game, c: Camera, homes: House[], visible: Prop[]) {
   const budget = limit[c.low || (c.level ?? 0) > 0 ? 'low' : 'normal']
-  let n = 0
-  for (let i = g.noises.length - 1; i >= 0 && n < budget.particles; i--) {
+  const raining = g.weather === '雨' && !g.player.floor
+  let n = 0,
+    marks = 0,
+    chips = 0
+  for (let i = g.noises.length - 1; i >= 0; i--) {
     const s = g.noises[i]!
     if (s.floor !== g.player.floor || Math.abs(s.x - c.x) > 36 || Math.abs(s.y - c.y) > 36) continue
     const age = (g.tick - s.tick + c.alpha) / 30
+    if (age < 0 || age > 1) continue
+    if (
+      raining &&
+      s.name === '足音' &&
+      marks < budget.marks &&
+      n + 3 <= budget.particles &&
+      muddy(g, s.x, s.y)
+    ) {
+      const last = g.noises[i - 1]
+      wetFloor(p, s.x, s.y, age, last?.name === '足音' ? last : undefined)
+      if (age < 0.24) n += 3
+      marks++
+      continue
+    }
     if (age > 0.73) continue
     const splash = s.name.includes('水') || s.name.includes('汲')
     const chip = s.name.includes('割') || s.name.includes('壊')
     const spark = s.name.includes('盾') || s.name.includes('弾')
     if (!splash && !chip && !spark) continue
-    for (let j = 0; j < 9; j++) {
+    const landing = s.name === '落水' || s.name === '水音'
+    const height = s.name === '落水' ? rainHeight(s.x, s.y, homes, nearby(g, s, 0)) : 0
+    if (landing && marks < budget.marks) {
+      impact(p, s.x, s.y, height + 0.078, age)
+      marks++
+    }
+    const count = Math.min(9, budget.particles - n, chip ? budget.debris - chips : 9)
+    for (let j = 0; j < count; j++) {
       const angle = (j * tau) / 9,
-        dist = age * (0.8 + noise(j, i))
-      const z = (s.name === '落水' ? 0.05 : 0.78) + age * noise(i, j) * 2.14 - age * age * 4
+        dist = age * (0.8 + noise(j, s.tick))
+      const z = (landing ? 0.092 : 0.78) + age * noise(s.tick, j) * 2.14 - age * age * 4
       if (z < 0) continue
       p.sprite(
         s.x + dist * Math.cos(angle),
         s.y + dist * Math.sin(angle),
-        z,
-        0.09,
-        0.145,
+        height + z,
+        Math.max(1 / p.k, 0.076),
+        0.123,
         splash ? (j % 2 ? white : 0x98cbd6) : chip ? 0xad7236 : cream,
       )
       n++
+      if (chip) chips++
     }
   }
-  if (g.weather !== '雨' || g.player.floor) return
-  for (let i = 0; i < budget.rain; i++) {
-    const u = ((noise(i, 33) - 0.5) * 660) / p.k,
-      v = ((noise(i, 79) - 0.5) * 650) / p.k
-    const t = (p.seconds * 1.81 + noise(i, 71)) % 1
-    const x = c.x + p.cos * u + p.sin * v + t * 0.57,
-      y = c.y - p.sin * u + p.cos * v
-    if (
-      arcade &&
-      arcade.hp > 0 &&
-      Math.abs(x - arcade.x) < arcade.w / 2 &&
-      Math.abs(y - arcade.y) < arcade.h / 2
-    )
-      continue
-    if (homes.some((b) => Math.abs(x - b.x) < b.w / 2 + 0.32 && Math.abs(y - b.y) < b.h / 2 + 0.32))
-      continue
-    p.rod(x, y, (1 - t) * 5, 0.047, 0, -0.198, 1 / p.k, 0xadc5ca)
-  }
+  if (!raining) return
+  const roofs = visible.filter((b) => b.kind === 'roof')
+  const used = drops(p, c, homes, roofs, visible, budget.rain, budget.marks - marks)
+  downpour(p, c, homes, roofs, budget.rain - used)
 }
