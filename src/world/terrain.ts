@@ -1,0 +1,100 @@
+import type { Pos } from '../game/model'
+import design from '../../data/design.json'
+
+// どの村案でも石橋と浅瀬の接続点は固定。河岸道と畑からの見通しを変える。
+export function water(x: number, y: number, template = 0) {
+  if (y >= 1614 && y <= 1622 && x >= 1550 && x <= 2570) return 'canal'
+  if (x >= 2490 && x <= 2570 && y >= 1611 && y < 1614) {
+    for (const bank of [2500, 2520, 2550]) if ((x - bank) ** 2 + (y - 1615) ** 2 < 12) return 'ford'
+  }
+  if (x >= 549 && x <= 573 && y >= 1280 && y <= 1792) {
+    const bank =
+      561 +
+      (template - 1) * 2 * Math.sin(((y - 1510) * Math.PI) / 30) +
+      Math.sin(((y - 1510) * Math.PI) / 15)
+    if (Math.abs(x - bank) <= 4) {
+      if (Math.abs(y - 1510) <= 2.5) return 'bridge'
+      if (Math.abs(y - 1540) <= 2) return 'ford'
+      return 'river'
+    }
+  }
+  if (
+    x >= 434 &&
+    x <= 444 &&
+    y >= 385 &&
+    y <= 552 &&
+    Math.abs(x - 439 - Math.sin((y - 490) * 0.2)) < 3
+  ) {
+    if (Math.abs(y - 490) < 2 || Math.abs(y - 468) < 1.1) return 'bridge'
+    if (Math.abs(y - 477) < 1.2) return 'ford'
+    return 'river'
+  }
+  return undefined
+}
+
+export function at(x: number, y: number, floor = 0): Pos {
+  return { x, y, floor }
+}
+
+export function centre(id: string) {
+  const [x, y] = design.regions.find((r) => r.id === id)!.centerM
+  return at(x!, y!)
+}
+
+// 街道の中継点。出入口を家並みの間に予約し、中心間の実長を検査する。
+const bends: Record<string, number[][]> = {
+  DA: [
+    [508, 1511],
+    [503, 1511],
+    [503, 1350],
+    [420, 1300],
+    [420, 800],
+    [480, 720],
+  ],
+  AB: [
+    [740, 490],
+    [780, 585],
+    [1190, 585],
+    [1250, 380],
+  ],
+  BC: [
+    [1780, 380],
+    [1830, 318],
+    [2160, 318],
+    [2220, 530],
+  ],
+  BE: [
+    [1480, 710],
+    [1375, 770],
+    [1375, 1100],
+    [1550, 1190],
+  ],
+  DE: [
+    [860, 1510],
+    [900, 1400],
+    [1160, 1400],
+    [1200, 1530],
+  ],
+  EF: [
+    [1830, 1530],
+    [1880, 1420],
+    [2220, 1420],
+    [2270, 1570],
+  ],
+  CF: [
+    [2490, 775],
+    [2350, 840],
+    [2350, 1230],
+    [2540, 1310],
+  ],
+}
+export function routes() {
+  return design.roads.map((r) => ({
+    cart: r.cart,
+    points: [
+      centre(r.ends[0]!),
+      ...bends[r.ends.join('')]!.map(([x, y]) => at(x!, y!)),
+      centre(r.ends[1]!),
+    ],
+  }))
+}

@@ -1,0 +1,137 @@
+import design from '../../data/design.json'
+import { distance, region, type Land, type Pos, type Prop } from '../game/model'
+import { at } from './terrain'
+import { blocked, nearby, gap } from './space'
+
+/** 操作できる床への歩行距離。0.5 m 格子上で斜めの両脇も通れる場合だけ結ぶ。 */
+export function walkDistances(g: Land, from: Pos, goals: Pos[], radius: number) {
+  const n = Math.ceil(radius * 2),
+    stride = 2 * n + 1,
+    mid = n * stride + n
+  const cost = new Float64Array(stride * stride).fill(Infinity)
+  const open = [mid],
+    visits = new Uint8Array(cost.length),
+    floor = new Int8Array(cost.length)
+  const point = (i: number) =>
+    at(from.x + ((i % stride) - n) / 2, from.y + (Math.floor(i / stride) - n) / 2, from.floor)
+  function free(i: number) {
+    if (!floor[i]) floor[i] = blocked(g, point(i)) ? -1 : 1
+    return floor[i] === 1
+  }
+  cost[mid] = 0
+  const targets = goals.map((p) =>
+    p.floor === from.floor
+      ? mid + Math.round((p.y - from.y) * 2) * stride + Math.round((p.x - from.x) * 2)
+      : -1,
+  )
+  let remaining = goals.length
+  while (open.length && remaining > 0) {
+    let best = 0
+    for (let i = 1; i < open.length; i++) if (cost[open[i]!]! < cost[open[best]!]!) best = i
+    const u = open[best]!
+    open[best] = open[open.length - 1]!
+    open.pop()
+    visits[u] = 2
+    if (targets.includes(u)) remaining--
+    const x = u % stride,
+      y = Math.floor(u / stride)
+    for (let dx = -1; dx <= 1; dx++) {
+      if (x + dx < 0 || x + dx >= stride) continue
+      for (let dy = -1; dy <= 1; dy++) {
+        if (y + dy < 0 || y + dy >= stride) continue
+        const v = u + dx + dy * stride
+        const d = cost[u]! + (dx && dy ? Math.SQRT1_2 : 0.5)
+        if (visits[v] === 2 || d >= cost[v]! || d > radius || !free(v)) continue
+        if (dx && dy && (!free(u + dx) || !free(u + dy * stride))) continue
+        cost[v] = d
+        if (!visits[v]) open.push(v)
+        visits[v] = 1
+      }
+    }
+  }
+  return targets.map((i, k) =>
+    distance(from, goals[k]!) > radius ? Infinity : (cost[i] ?? Infinity),
+  )
+}
+
+// 生成中の地図で開けられる戸だけを一時的に開け、実際の衝突判定で調べる。
+function withOpenDoors<T>(doors: Prop[], run: () => T) {
+  const old = doors.map((p) => p.open)
+  try {
+    for (const p of doors) p.open = true
+    return run()
+  } finally {
+    for (const [i, p] of doors.entries()) {
+      const b = old[i]
+      if (b === undefined) delete p.open
+      else p.open = b
+    }
+  }
+}
+
+export function survey(g: Land) {
+  if (g.houses.length !== 144 || blocked(g, g.spawn)) throw new Error('開始地点か建物数が不正')
+  const first = g.houses.find((h) => h.id === 'D-h0')!
+  const essentials = nearby(g, g.spawn, 15)
+  const well = essentials.find((p) => p.kind === 'well' && p.hp > 0)
+  const door = essentials.find(
+    (p) => p.house === first.id && p.kind === 'door' && p.hp > 0 && !p.barred,
+  )
+  const shelf = essentials.find((p) => p.house === first.id && p.kind === 'shelf' && p.hp > 0)
+  if (
+    !well ||
+    !door ||
+    !shelf ||
+    !['bread', 'clean', 'knife'].every((item) => shelf.items.some((s) => s.item === item))
+  )
+    throw new Error('初動の井戸、家、物資が不足')
+  const pump = at(well.x + 1.5, well.y)
+  const kitchen = at(shelf.x, shelf.y + 1)
+  const [water = Infinity, food = Infinity, bed = Infinity] = withOpenDoors([door], () =>
+    walkDistances(g, g.spawn, [pump, kitchen, first], 16),
+  )
+  if (water > 90 || food > 120 || bed > 150 || gap(pump, well) > 1.5 || gap(kitchen, shelf) > 1.5)
+    throw new Error('村の初動経路が塞がっています')
+  const stairs = g.props.filter((p) => p.kind === 'stairs')
+  if (stairs.length !== 24 || stairs.some((p) => !p.to || blocked(g, p.to)))
+    throw new Error('地下の踊り場が塞がっています')
+  const shelves = g.props.filter((p) => p.kind === 'shelf' && p.floor === 0)
+  for (const w of design.weapons)
+    if (!shelves.some((p) => region(p) === w.source[0] && p.items.some((s) => s.item === w.id)))
+      throw new Error(w.name + 'の入手先が不足')
+  return { water, food, bed }
+}
+
+export function checkPassages(g: Land) {
+  const doors = g.props.filter((p) => p.kind === 'door')
+  return withOpenDoors(doors, () => {
+    // 町の小路から戸の中心を横切り、家具を避けて部屋の中央に達する。
+    for (const h of g.houses) {
+      const front = doors.find((p) => p.house === h.id && !p.barred)
+      if (!front) throw new Error('入口がない ' + h.id)
+      const dir = Math.sign(front.y - h.y)
+      for (let i = 0; i <= 16; i++) {
+        const p = at(h.x, h.y + (i * dir) / 2)
+        if (blocked(g, p)) throw new Error('戸口を通れない ' + h.id + ' ' + p.x + ',' + p.y)
+      }
+    }
+    const lengths = g.roads.slice(0, 7).map((road, k) => {
+      let total = 0
+      for (let i = 1; i < road.points.length; i++) {
+        const a = road.points[i - 1]!,
+          b = road.points[i]!,
+          d = distance(a, b)
+        total += d
+        for (let j = 0; j < d; j += 0.5) {
+          const p = at(a.x + ((b.x - a.x) * j) / d, a.y + ((b.y - a.y) * j) / d)
+          if (blocked(g, p, road.cart ? 0.9 : 0.3))
+            throw new Error('街道を通れない ' + k + ' ' + p.x + ',' + p.y)
+        }
+      }
+      if (Math.abs(total / design.roads[k]!.targetM - 1) > 0.1)
+        throw new Error('街道の実長が設計範囲外')
+      return total
+    })
+    return lengths
+  })
+}
