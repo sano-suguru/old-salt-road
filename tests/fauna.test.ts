@@ -1,0 +1,164 @@
+import { expect, it } from 'vitest'
+import type { Actor } from '../src/game/model'
+import { start } from '../src/game/simulation'
+import { figure } from '../src/view/figures'
+import { Paint, tone } from '../src/view/paint'
+import { mat } from '../src/view/palette'
+import { telegraph } from '../src/view/threat'
+type Face = Parameters<Paint['quad']>
+class Capture extends Paint {
+  faces: Face[] = []
+  override quad(...face: Face) {
+    this.faces.push(face)
+  }
+}
+function fixture(name: string, x = 100, y = 100) {
+  const spawn = { x, y, floor: 0 }
+  const a: Actor = {
+    id: 'm7',
+    name,
+    home: spawn,
+    ...spawn,
+    hp: 62,
+    items: [],
+    angle: 0,
+  }
+  const g = start({ spawn, houses: [], props: [], roads: [], actors: [a] }, 1, '従士')
+  const p = new Capture()
+  function pose(t = 0, angle = 30) {
+    p.start({ ...spawn, k: 16, low: true, angle, alpha: 0 }, t)
+    p.faces = []
+    figure(p, g, a, false)
+    return p.faces
+  }
+  return { a, g, p, pose }
+}
+function high(faces: Face[]) {
+  return Math.max(...faces.map((f) => f[2] + Math.max(f[5], 0) + Math.max(f[8], 0)))
+}
+it('08A 軍馬の予告は持ち上がる蹄と残距離に沿う幅1.2mの帯。音に釣られても左右がぶれない', () => {
+  const { a, p, pose } = fixture('首のない軍馬')
+  a.combat = { special: 'charge', dash: 10 }
+  a.windup = 19
+  const paw = pose()
+  a.windup = 12
+  expect(pose()).not.toEqual(paw)
+  for (const d of [10, 2, 0.2]) {
+    a.combat.dash = d
+    pose()
+    const lanes = p.faces.filter((f) => f[9] === 0xffd469 && f[3] === d && f[10] === mat.flat)
+    expect(lanes).toHaveLength(2)
+    expect(lanes[0]![0]).toBeCloseTo(a.x)
+    expect(lanes[1]![1] - lanes[0]![1]).toBeCloseTo(1.2)
+  }
+})
+it('08C 浅瀬では縄だけを見せ、水音の後は手から浮かぶ。予備動作は待たずに立つ', () => {
+  const { a, g, p, pose } = fixture('溺死者', 2500, 1613)
+  const submerged = pose()
+  expect(submerged.filter((f) => f[10] === mat.ring)).toHaveLength(0)
+  expect(submerged.filter((f) => f[9] === 0xe4bc76).length).toBeGreaterThan(8)
+  expect(high(submerged)).toBeLessThan(0.3)
+  expect(p.people.count).toBe(0)
+  a.search = 180
+  g.tick += 9
+  expect(high(pose())).toBeGreaterThan(0.4)
+  expect(p.people.count).toBe(0)
+  a.windup = 24
+  pose()
+  expect(p.people.count).toBe(1)
+  a.search = a.windup = 0
+  a.y = 1608
+  pose()
+  expect(p.people.count).toBe(1)
+})
+it('08C/08D 猟犬は伏せ、人狼は立ち上がる。変身中には人の胴と耳だけが現れる', () => {
+  const { a, p, pose } = fixture('死んだ猟犬')
+  const hunt = high(pose())
+  a.windup = 3
+  expect(high(pose())).toBeLessThan(hunt)
+  a.name = '人狼'
+  a.combat = { special: 'shift' }
+  const shift = pose()
+  expect(p.people.count).toBe(1)
+  expect(shift.some((f) => f[10] === mat.ring)).toBe(false)
+  a.combat = { beast: true }
+  const upright = high(pose())
+  expect(p.people.count).toBe(0)
+  a.windup = 0
+  expect(upright).toBeGreaterThan(high(pose()) + 0.38)
+})
+it('08F 昼の水馬は水面に背だけを出す。暗くなると歯の水草、渡守の馬には遠方でも鈴', () => {
+  const { a, g, pose } = fixture('水馬', 2500, 1613)
+  g.player.x += 25
+  g.time = 12 * 3600
+  expect(high(pose())).toBeLessThan(0.4)
+  g.time = 19 * 3600
+  const wet = pose()
+  expect(high(wet)).toBeGreaterThan(2)
+  expect(wet.some((f) => f[9] === 0x97bd4e)).toBe(true)
+  a.windup = 20
+  expect(high(pose())).toBeLessThan(high(wet) - 0.33)
+  a.name = '渡守の馬'
+  a.windup = 0
+  const bell = pose()
+  expect(bell.some((f) => f[9] === 0x97bd4e)).toBe(false)
+  expect(bell.some((f) => f[9] === tone(0xeebf55, 1.13))).toBe(true)
+  expect(high(bell)).toBeCloseTo(high(wet), 1)
+})
+it('08F バジリスクが頭を上げると視線は半角25度、半径7m。遮蔽板を越えない', () => {
+  const { a, g, p, pose } = fixture('バジリスク')
+  const belly = high(pose())
+  a.combat = { stare: 60 }
+  expect(high(pose())).toBeGreaterThan(belly + 0.5)
+  p.faces = []
+  telegraph(p, g, a)
+  const edge = p.faces[0]!
+  expect(Math.hypot(edge[3], edge[4])).toBeCloseTo(7)
+  expect(Math.atan2(edge[4], edge[3])).toBeCloseTo((-25 * Math.PI) / 180)
+  g.props.push({
+    id: 'door',
+    name: '木戸',
+    kind: 'door',
+    hp: 40,
+    items: [],
+    floor: 0,
+    w: 0.2,
+    h: 5,
+    x: 102,
+    y: 100,
+  })
+  p.faces = []
+  telegraph(p, g, a)
+  expect(p.faces.every((f) => f[0] + f[3] < 102)).toBe(true)
+  g.props[0]!.open = true
+  p.faces = []
+  telegraph(p, g, a)
+  expect(p.faces[0]).toEqual(edge)
+})
+it('20A 22mを越えてから歩行を簡略化し、予備から戻りの終端までは蹄と馬具を省かない', () => {
+  const { a, g, pose } = fixture('首のない軍馬')
+  const near = pose().length
+  g.player.x += 23
+  const far = pose().length
+  expect(far).toBeLessThan(near)
+  a.windup = 20
+  a.combat = { special: 'charge', dash: 10 }
+  expect(pose().length).toBeGreaterThan(near)
+  a.windup = 0
+  a.combat = {}
+  a.cooldown = 1
+  expect(pose()).toHaveLength(near)
+  g.player.x -= 3
+  a.cooldown = 0
+  expect(pose()).toHaveLength(far)
+  g.player.x -= 2
+  expect(pose()).toHaveLength(near)
+})
+it('08J 霧の中の鬼火は小さな一枚絵だけで、周囲を照らさない', () => {
+  const { a, p, pose } = fixture('鬼火')
+  expect(pose()).toHaveLength(0)
+  a.moving = true
+  expect(pose()).toHaveLength(1)
+  expect(p.used).toBe(0)
+  expect(p.faces[0]![10]).toBe(mat.glow)
+})

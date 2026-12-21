@@ -1,10 +1,12 @@
+import { animal, towline, hunterTrim } from './fauna'
+import { telegraph } from './threat'
 import { winged } from './winged'
 import { carry, grip, elevate } from './arms'
 import { sinB } from './projection'
 import type { Actor, Game, Player } from '../game/model'
 import { anchorDelta } from './pixels'
 import { mat } from './palette'
-import { type Paint, iron, beam, dark, cream, wood, oak, tone, rock } from './paint'
+import { type Paint, iron, dark, cream, wood, oak, rock } from './paint'
 import { fire } from './weather'
 
 export function feet(p: Paint, x: number, y: number) {
@@ -15,7 +17,7 @@ export function feet(p: Paint, x: number, y: number) {
 
 const far = new WeakSet<Actor>()
 function distant(a: Actor, d: number) {
-  if (a.windup || a.cooldown || a.combat?.dash) return false
+  if (a.windup || a.cooldown || a.combat?.dash || a.combat?.stare) return false
   if (d <= 18) far.delete(a)
   if (d > 22) far.add(a)
   return far.has(a)
@@ -50,7 +52,35 @@ export function figure(
     winged(p, g, a, x, y, blood)
     return
   }
+  const farAway = !human && distant(a, Math.hypot(x - g.player.x, y - g.player.y))
+  if (!human) {
+    if (a.hp > 0 && name === '溺死者' && towline(p, g, a, x, y)) return
+    telegraph(p, g, a)
+    if (
+      name.includes('馬') ||
+      name === '兎' ||
+      (name === '人狼' && a.combat?.beast) ||
+      name === '死んだ猟犬' ||
+      name === 'バジリスク'
+    ) {
+      animal(p, g, a, x, y, farAway, blood)
+      return
+    }
+  }
   if (a.hp <= 0) {
+    if (name === '黒騎士') {
+      // 留め具が外れ、空の兜が胸甲から少し離れて転がる。
+      const turn = a.angle
+      const roll = 0.64 + 0.53 * Math.min(1, Math.max(0, (g.time - (a.diedAt ?? g.time)) / 12))
+      const hx = x + roll * Math.cos(turn),
+        hy = y + roll * Math.sin(turn)
+      p.box(x, y, 0.09, 1.14, 0.56, 0.22, iron, 0, turn)
+      p.box(x, y, 0.294, 0.79, 0.697, 0.17, 0x43434a, 0, turn)
+      p.box(x, y, 0.461, 0.64, 0.561, 0.029, 0x1a191d, 0, turn)
+      p.box(hx, hy, 0.088, 0.45, 0.48, 0.387, iron, 0, turn + roll)
+      p.box(hx, hy, 0.469, 0.343, 0.352, 0.03, 0x141419, 0, turn + roll)
+      return
+    }
     if (blood) p.ground(x, y, 0.085, 1.38, 1.14, 0x6a2a1f, mat.leaf, a.angle)
     p.box(x, y, 0.09, 1.23, 0.43, 0.18, 0x584c41, mat.wood, a.angle)
     if (marked) {
@@ -81,25 +111,26 @@ export function figure(
     )
     return
   }
-  const horse = name.includes('馬'),
-    rabbit = name === '兎',
-    wolf = name === '人狼' && a.combat?.beast
-  const quadruped = horse || rabbit || wolf || name === '死んだ猟犬' || name === 'バジリスク'
   const giant = name === '納骨堂の巨人'
-  const scale = giant
-    ? 2
-    : name === 'トロール'
-      ? 1.47
-      : name === '黒騎士'
-        ? 1.25
-        : rabbit
-          ? 0.35
-          : horse
-            ? 1.56
-            : 1
-  const crouch =
-    human && a.crouch ? 0.78 : name === '這う死者' ? 0.31 : giant ? 2.3 / (scale * 1.75) : 1
-  const lean = name === '走る死者' ? 0.28 : name === '這う死者' ? 0.59 : human ? 0.01 : 0.13
+  const hunter = name === '人狼'
+  const shifting = hunter && a.combat?.special === 'shift'
+  const ghoul = name === '食屍鬼'
+  const shrinking = ghoul && a.combat?.special === 'leap'
+  const scale = giant ? 2 : name === 'トロール' ? 1.47 : name === '黒騎士' ? 1.25 : 1
+  let crouch = 1,
+    lean = human ? 0.01 : 0.13
+  if (ghoul) {
+    crouch = shrinking ? 0.57 + 0.22 * ((a.windup ?? 0) / 21) : 0.79
+    lean = 0.311
+  } else if (shifting) {
+    crouch = 0.84 + 0.036 * Math.sin(p.seconds * 23)
+    lean = 0.167
+  } else if (human && a.crouch) crouch = 0.78
+  else if (giant) crouch = 2.3 / (scale * 1.75)
+  else if (name === '這う死者') {
+    lean = 0.59
+    crouch = 0.31
+  } else if (name === '走る死者') lean = 0.28
   const speed = human && a.running ? 1.7 : 1
   const step = a.moving ? Math.sin(Math.floor(p.seconds * 10) * speed * 1.15) : 0
   const cx = Math.cos(a.angle),
@@ -150,95 +181,9 @@ export function figure(
   )
   const wind = !!a.windup
   const highlight = p.flash && (a.hit ?? 0) > 0
-  if (wind || a.combat?.dash) {
-    const warning = 0xffb75e
-    p.ground(x, y, 0.095, 1.29 * scale, 1.29 * scale, warning, mat.ring)
-    // 確定した進路を床面に投影する。機体の高度や大きさは掛けない。
-    const dash = a.combat?.dash
-    const reach = dash ?? (giant ? 2.8 : 1.1)
-    if (giant) {
-      for (let i = -10; i <= 10; i++) {
-        const theta = a.angle + (i * Math.PI) / 36
-        p.ground(
-          a.x + Math.cos(theta) * reach,
-          a.y + Math.sin(theta) * reach,
-          0.101,
-          0.089,
-          0.178,
-          warning,
-          0,
-          theta,
-        )
-      }
-    }
-    const tipX = a.x + cx * reach,
-      tipY = a.y + cy * reach
-    for (const s of [-1, 1]) {
-      p.rod(
-        tipX,
-        tipY,
-        0.13,
-        -0.25 * cx - 0.22 * s * cy,
-        -0.25 * cy + 0.22 * s * cx,
-        0,
-        0.115,
-        warning,
-      )
-      if (dash) {
-        const width = horse ? 0.6 : name === '食屍鬼' ? 0.3 : 0.5
-        p.ground(
-          a.x + (cx * dash) / 2 - cy * width * s,
-          a.y + (cy * dash) / 2 + cx * width * s,
-          0.103,
-          dash,
-          0.083,
-          warning,
-          0,
-          a.angle,
-        )
-      }
-    }
-  }
-  if (quadruped) {
-    const coat = highlight
-      ? 0xbe493c
-      : rabbit
-        ? 0xab957b
-        : horse
-          ? name === '水馬'
-            ? 0x33565a
-            : 0x644531
-          : wolf
-            ? 0x655850
-            : name === 'バジリスク'
-              ? 0x6c8034
-              : 0x4c4039
-    box(0, 0, 0.45, 1.1, 0.4, 0.39, coat)
-    box(-0.34, 0, 0.4, 0.53, 0.45, 0.49, coat)
-    for (const s of [-1, 1]) {
-      for (const f of [-1, 1]) {
-        rod(0.39 * f, 0.13 * s, 0.55, 0.16 * step * f * s, 0, -0.5, 0.132, tone(coat, 0.75))
-        box(0.39 * f + 0.16 * step * f * s, 0.13 * s, 0, 0.18, 0.15, 0.13, dark)
-      }
-      if (!name.includes('首のない')) {
-        box(0.68, 0.15 * s, 0.81, 0.095, 0.09, rabbit ? 0.56 : 0.22, coat)
-        box(0.77, 0.161 * s, 0.75, 0.083, 0.052, 0.066, wind ? 0xffda4d : iron)
-      }
-    }
-    if (!name.includes('首のない')) {
-      box(0.55, 0, 0.62, 0.46, 0.31, 0.31, coat)
-      box(0.88, 0, 0.59, 0.22, 0.23, 0.18, tone(coat, 0.68))
-    }
-    rod(-0.41, 0, 0.73, -0.36, 0.08, -0.34, 0.13, dark)
-    if (horse) {
-      box(0, 0, 0.52, 0.46, 0.51, 0.42, 0x9b3927)
-      box(0, 0, 0.93, 0.48, 0.4, 0.1, beam)
-    }
-    return
-  }
   const armored = name === '元衛兵' || name === '黒騎士' || a.items.some((s) => s.slot === 'head')
   const armor = a.items.find((s) => s.slot === 'armor')?.item
-  const skin = human || ['渡守', '炭焼き', '車大工'].includes(name) ? 0xe3a36f : 0xa29e77
+  const skin = human || ['渡守', '炭焼き', '車大工', '人狼'].includes(name) ? 0xe3a36f : 0xa29e77
   const cloth = highlight
     ? 0xd05c40
     : human
@@ -253,20 +198,20 @@ export function figure(
               : a.job === '弓兵'
                 ? 0x395d41
                 : 0x255162
-      : armored
-        ? 0x474850
-        : name === '走る死者'
-          ? 0x9d4e30
-          : name === '溺死者'
-            ? 0x315550
-            : 0x75634e
-  const trim = human ? 0xc44a24 : 0x4d3029
+      : hunter
+        ? 0x445b35
+        : name === '黒騎士'
+          ? 0x302e36
+          : armored
+            ? 0x474850
+            : name === '走る死者'
+              ? 0x9d4e30
+              : name === '溺死者'
+                ? 0x315550
+                : 0x75634e
+  const trim = hunter ? hunterTrim : human ? 0xc44a24 : 0x4d3029
   // 28 層のうち脚と胴、頭を独立させ、歩幅に伴う傾きを層ごとに加える。
-  const bodies = human
-    ? p.player
-    : distant(a, Math.hypot(x - g.player.x, y - g.player.y))
-      ? p.distant
-      : p.people
+  const bodies = human ? p.player : farAway ? p.distant : p.people
   bodies.add(
     x,
     y,
@@ -297,11 +242,39 @@ export function figure(
     box(-0.25, -0.44, 0.92, 0.18, 0.15, 0.16, cream)
     for (const d of [-0.055, 0, 0.055]) box(-0.25 + d, -0.44, 0.95, 0.024, 0.16, 0.098, dark)
   }
+  if (name === 'トロール') {
+    box(0.032, 0, 0.671, 0.563, 0.746, 0.497, 0x67583a)
+    box(0.038, 0, 0.702, 0.577, 0.758, 0.103, dark)
+    box(-0.034, 0, 1.133, 0.436, 0.804, 0.257, 0x626340)
+    box(0.357, 0, 1.397, 0.192, 0.366, 0.148, 0x968059)
+    for (const j of [-1, 1]) {
+      rod(0.436, 0.136 * j, 1.431, 0.031, 0.051 * j, 0.161, 0.064, cream)
+      box(-0.124, 0.364 * j, 1.207, 0.271, 0.196, 0.241, 0x535839)
+    }
+  }
+  if (hunter) {
+    box(-0.041, 0, 1.284, 0.463, 0.618, 0.114, hunterTrim)
+    rod(-0.247, 0.181, 1.336, -0.145, 0.128, -0.418, 0.137, hunterTrim)
+    if (shifting)
+      for (const side of [-1, 1]) box(0.131, side * 0.173, 1.678, 0.152, 0.112, 0.203, iron)
+  }
+  if (ghoul)
+    for (let i = 0; i < 4; i++)
+      box(lean - 0.241, 0, 0.872 + i * 0.106, 0.118, 0.507, 0.079, i === 1 ? dark : 0x63482f)
   const off = a.items.find((s) => s.slot === 'off')
   const weapon = a.items.find((s) => s.slot === 'hand')
   const hand =
     weapon?.item ?? (name === '黒騎士' ? 'greatsword' : name === 'トロール' ? 'club' : '')
   const pose = hand ? grip(a, hand) : undefined
+  if (pose && name === 'トロール' && a.combat?.special === 'warn') {
+    // 牽制では棒の先を地面に落とし、実際の薙ぎ払いでは高く振りかぶる。
+    const strike = Math.abs(Math.sin(((a.windup ?? 0) * Math.PI) / 20))
+    pose.x = 0.39
+    pose.z = 0.814 + 0.332 * strike
+    pose.dx = 0.311
+    pose.dy = 0.069
+    pose.rise = -0.71
+  }
   const tilted = pose?.guard && pitch && pose.key !== 'sling' ? elevate(pose, pitch) : undefined
   for (const side of [-1, 1]) {
     const reach = wind
@@ -318,6 +291,11 @@ export function figure(
     let u = lean + reach,
       v = side * 0.33,
       w = wind ? 1.6 : human ? 0.93 : 1.08
+    if (ghoul) {
+      u = lean + (wind ? -0.14 : a.combat?.dash ? 0.931 : 0.673)
+      w = wind ? 1.783 : a.combat?.dash ? 1.03 : 0.413
+      for (let j = 0; j < 3; j++) rod(u, v + (j - 1) * 0.067, w, 0.157, 0, -0.175, 0.047, cream)
+    }
     if (pose && side === 1) {
       u = pose.x
       v = pose.y
@@ -333,6 +311,10 @@ export function figure(
       u = human && a.guard ? 0.46 : 0.09
       v = human && a.guard ? -0.11 : -0.39
       w = 0.97
+    }
+    if (human && a.slow) {
+      box(u, v, w - 0.124, 0.192, 0.187, 0.093, 0x96dad3)
+      rod(u, v, w + 0.056, 0.057, 0, 0.187, 0.065, 0xe0fbff)
     }
     const elbowY = (0.31 * side + v) / 2 + side * 0.094
     const elbowX = (u + lean) / 2 - 0.088,
@@ -351,7 +333,15 @@ export function figure(
     }
     box(lean + 0.215, 0.085 * side, 1.47, 0.038, 0.072, 0.077, wind ? 0xff9933 : iron)
   }
-  if (armored) box(lean, 0, 1.548, 0.48, 0.48, 0.073, iron)
+  if (name === '黒騎士') {
+    box(0.032, 0, 1.451, 0.487, 0.521, 0.318, iron)
+    box(0.281, 0, 1.561, 0.037, 0.477, 0.073, 0x131117)
+    box(0.289, 0, 1.487, 0.066, 0.077, 0.207, 0x6b6152)
+    for (const j of [-1, 1]) {
+      box(wind ? -0.141 : 0.011, 0.329 * j, 1.232, 0.489, 0.252, 0.228, 0x383841)
+      box(wind ? -0.137 : 0.011, 0.329 * j, 1.233, 0.502, 0.269, 0.054, 0x887151)
+    }
+  } else if (armored) box(lean, 0, 1.548, 0.48, 0.48, 0.073, iron)
   if (human) {
     box(-0.2, 0.03, 0.87, 0.17, 0.39, 0.43, wood)
     box(-0.295, 0.04, 1.09, 0.043, 0.41, 0.12, oak)
