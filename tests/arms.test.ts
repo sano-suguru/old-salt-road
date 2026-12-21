@@ -1,0 +1,63 @@
+import { expect, test } from 'vitest'
+import design from '../data/design.json'
+import { start } from '../src/game/simulation'
+import { stack } from '../src/game/catalog'
+import { strike, ticks } from '../src/game/strikes'
+import { carry, grip } from '../src/view/arms'
+
+function archer() {
+  const spawn = { x: 510, y: 1510, floor: 0 }
+  return start({ spawn, houses: [], props: [], actors: [], roads: [] }, 3, '弓兵')
+}
+
+test('十六武器の形が異なり、どの構えでも両手が身体から届く範囲にある', () => {
+  const p = archer().player
+  const shapes = new Set<string>()
+  for (const { id, hands } of design.weapons) {
+    for (const guard of [true, false]) {
+      p.guard = guard
+      const pose = grip(p, id)
+      expect(!!pose.left).toBe(hands === 2)
+      for (const [x, y, z] of [
+        [pose.x, pose.y, pose.z] as const,
+        ...(pose.left ? [pose.left] : []),
+      ])
+        expect(Math.hypot(x, y, z - 1.21)).toBeLessThan(0.81)
+      const rods: number[][] = []
+      const add = (...args: number[]) => rods.push(args)
+      carry(pose, add, add, true, 2)
+      expect(rods.length).toBeGreaterThan(1)
+      expect(rods.flat().every(Number.isFinite)).toBe(true)
+      if (guard) shapes.add(JSON.stringify(rods))
+    }
+  }
+  expect(shapes.size).toBe(16)
+  expect(grip(p, 'crudeKnife')).toEqual(grip(p, 'knife'))
+  expect(grip(p, 'crudeStaff')).toEqual(grip(p, 'staff'))
+})
+
+test('命中tickの刃先が、当たり判定の中間角と指定の間合いまで届く', () => {
+  for (const w of design.weapons) {
+    if (!w.phasesS) continue
+    const g = archer(),
+      p = g.player
+    p.items = [{ ...stack('fresh', w.id), slot: 'hand' }]
+    const input = { aim: { x: p.x + 8, y: p.y, floor: 0 }, guard: false, attack: true, push: false }
+    strike(g, input)
+    input.attack = false
+    expect(p.windup).toBe(ticks(w.phasesS[0]!))
+    let active = 0
+    while (p.cooldown) {
+      const before = p.combat?.swing?.elapsed ?? 0
+      strike(g, input)
+      const s = p.combat?.swing
+      if (!s || s.elapsed === before) continue
+      const { x, y, dx, dy } = grip(p, w.id)
+      const expected = (((before + 0.5) / s.duration - 0.5) * w.arcDeg * Math.PI) / 180
+      expect(Math.atan2(dy, dx)).toBeCloseTo(expected, 6)
+      expect(Math.abs(Math.hypot(x + dx, y + dy) - w.rangeM)).toBeLessThan(0.15)
+      active++
+    }
+    expect(active).toBe(ticks(w.phasesS[1]!))
+  }
+})
