@@ -17,6 +17,8 @@ test('全域の戸口と街道の通行、初動、地域ごとの個体と物�
     retries = 0,
     fallbacks = 0
   for (let seed = 0; seed < count; seed++) {
+    if (seed && seed % 100 === 0)
+      console.log('検査済み', seed, '件', Math.round(performance.now() - start), 'ms')
     try {
       const { land: g, metrics, lengths } = generateWithSurvey(seed)
       farWater = Math.max(farWater, metrics.water)
