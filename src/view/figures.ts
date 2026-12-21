@@ -1,3 +1,4 @@
+import type { Rider } from './freight'
 import { animal, towline, hunterTrim } from './fauna'
 import { telegraph } from './threat'
 import { winged } from './winged'
@@ -30,6 +31,7 @@ export function figure(
   blood: boolean,
   at: { x: number; y: number } = a,
   pitch = 0,
+  rider?: Rider,
 ) {
   const marked = a.floor < 0 && /^D-dead2[3-6]$/.test(a.id)
   const human = 'job' in a
@@ -40,7 +42,7 @@ export function figure(
       p.sprite(x, y, 0.55 + Math.sin(p.seconds * 3) * 0.22, 0.37, 0.55, 0x86ecf5, mat.glow)
     return
   }
-  const z = 'z' in a ? (a.z ?? 0) : 0
+  const z = rider?.z ?? ('z' in a ? (a.z ?? 0) : 0)
   if (a.hp <= 0) {
     if (
       'harvestedAt' in a ||
@@ -131,10 +133,15 @@ export function figure(
     lean = 0.59
     crouch = 0.31
   } else if (name === '走る死者') lean = 0.28
+  if (rider) {
+    crouch = rider.crouch
+    lean = rider.lean
+  }
   const speed = human && a.running ? 1.7 : 1
-  const step = a.moving ? Math.sin(Math.floor(p.seconds * 10) * speed * 1.15) : 0
-  const cx = Math.cos(a.angle),
-    cy = Math.sin(a.angle)
+  const step = rider?.step ?? (a.moving ? Math.sin(Math.floor(p.seconds * 10) * speed * 1.15) : 0)
+  const heading = rider?.angle ?? a.angle,
+    cx = Math.cos(heading),
+    cy = Math.sin(heading)
   function box(u: number, v: number, h: number, w: number, d: number, r: number, color: number) {
     p.box(
       x + (cx * u - cy * v) * scale,
@@ -145,7 +152,7 @@ export function figure(
       r * scale * crouch,
       color,
       0,
-      a.angle,
+      heading,
     )
   }
   function rod(
@@ -169,16 +176,17 @@ export function figure(
       color,
     )
   }
-  p.ground(
-    x + 0.38 * scale * crouch,
-    y - 0.15 * scale * crouch,
-    0.082,
-    1.83 * scale * crouch,
-    0.69 * scale,
-    0x584434,
-    mat.leaf,
-    -0.41,
-  )
+  if (!rider?.z)
+    p.ground(
+      x + 0.38 * scale * crouch,
+      y - 0.15 * scale * crouch,
+      0.082,
+      1.83 * scale * crouch,
+      0.69 * scale,
+      0x584434,
+      mat.leaf,
+      -0.41,
+    )
   const wind = !!a.windup
   const highlight = p.flash && (a.hit ?? 0) > 0
   const armored = name === '元衛兵' || name === '黒騎士' || a.items.some((s) => s.slot === 'head')
@@ -261,8 +269,8 @@ export function figure(
   if (ghoul)
     for (let i = 0; i < 4; i++)
       box(lean - 0.241, 0, 0.872 + i * 0.106, 0.118, 0.507, 0.079, i === 1 ? dark : 0x63482f)
-  const off = a.items.find((s) => s.slot === 'off')
-  const weapon = a.items.find((s) => s.slot === 'hand')
+  const off = rider ? undefined : a.items.find((s) => s.slot === 'off')
+  const weapon = rider ? undefined : a.items.find((s) => s.slot === 'hand')
   const hand =
     weapon?.item ?? (name === '黒騎士' ? 'greatsword' : name === 'トロール' ? 'club' : '')
   const pose = hand ? grip(a, hand) : undefined
@@ -296,7 +304,11 @@ export function figure(
       w = wind ? 1.783 : a.combat?.dash ? 1.03 : 0.413
       for (let j = 0; j < 3; j++) rod(u, v + (j - 1) * 0.067, w, 0.157, 0, -0.175, 0.047, cream)
     }
-    if (pose && side === 1) {
+    if (rider) {
+      u = rider.u
+      v = side * rider.v
+      w = rider.h
+    } else if (pose && side === 1) {
       u = pose.x
       v = pose.y
       w = pose.z
