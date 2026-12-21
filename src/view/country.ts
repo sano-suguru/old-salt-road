@@ -87,7 +87,7 @@ export function roof(
   }
   p.box(x, y, z + rise - 0.06, w + 0.2, 0.27, 0.19, tone(color, 0.87), mat.wood)
 }
-export function building(p: Paint, h: House, cut: boolean, wet = false) {
+export function building(p: Paint, h: House, cut: boolean, wet = false, modern = false) {
   if (h.name === '教会') {
     chapel(p, h, cut)
     return
@@ -104,5 +104,5 @@ export function building(p: Paint, h: House, cut: boolean, wet = false) {
     h.floor ? 0x737f74 : 0xb48e60,
     h.floor ? mat.stone : mat.wood,
   )
-  if (!h.floor) homestead(p, h, cut)
+  if (!h.floor) homestead(p, h, cut, modern)
 }

@@ -52,7 +52,7 @@ function canopy(p: Paint, x: number, y: number, z: number, s: number, color: num
   }
   for (const t of signs) p.rod(x + 2.38 * t, y, z - 1.09, 0, 1.31 * s, 0.41, 0.12, beam)
 }
-function spouts(p: Paint, x: number, y: number, z: number) {
+export function spouts(p: Paint, x: number, y: number, z: number) {
   for (const s of signs) {
     const u = x + 2.84 * s
     p.box(u, y, z, 0.51, 1.08, 0.33, rock, mat.stone)
@@ -66,11 +66,11 @@ function spouts(p: Paint, x: number, y: number, z: number) {
   }
 }
 
-export function homestead(p: Paint, h: House, cut: boolean) {
+export function homestead(p: Paint, h: House, cut: boolean, modern = false) {
   const { x, y, w, h: d, name } = h
   const front = /^[A-F]-/.test(h.id) ? Math.sign(centre(h.id[0]!).y - y) || 1 : 1
   flagstones(p, h, front)
-  if (h.id === 'E-h1' || h.id === 'E-h2') {
+  if (!modern && (h.id === 'E-h1' || h.id === 'E-h2')) {
     // 西門と荷揚げ場。軒柱に載せた梁を飛来する二体の止まり場と同じ高さで結ぶ。
     p.box(x, y + 5, 3.19, 6.45, 0.39, 0.31, beam)
     for (const s of signs) {

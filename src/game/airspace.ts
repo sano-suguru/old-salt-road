@@ -1,16 +1,16 @@
 import { covered } from '../world/rain'
 import { elevation, roofSections } from './roofline'
 import { blocked, gap, intercept, nearby } from '../world/space'
-import { distance, pos, type Game, type Pos, type Prop } from './model'
+import { distance, pos, type Land, type Pos, type Prop } from './model'
 
 // 07C、21C。切り取って表示中の屋根も残す。地上の家の屋根と増築した屋根は別管理。
 export { covered }
-export function openGround(g: Game, p: Pos, radius: number) {
+export function openGround(g: Land, p: Pos, radius: number) {
   return !blocked(g, p, radius) && !covered(g, p)
 }
 
 // 空中で倒れた個体や折れた柱から落ちる個体を、壁の中や水面へ置かない。
-export function touchdown(g: Game, p: Pos) {
+export function touchdown(g: Land, p: Pos) {
   if (openGround(g, p, 0.3)) return pos(p)
   for (let k = 1; k <= 32; k++)
     for (let n = 0; n < 16; n++) {
@@ -68,7 +68,7 @@ const tops: Partial<Record<Prop['kind'], number>> = {
 }
 // 降下区間のうち、胴の下端が部材の頂部を下回った部分だけを検査。
 // 巡航の高さなら北塔の壁の上を通過できる。
-export function obstruction(g: Game, from: Pos, to: Pos, z0: number, z1: number, r: number) {
+export function obstruction(g: Land, from: Pos, to: Pos, z0: number, z1: number, r: number) {
   let first = Infinity
   for (const b of nearby(g, between(from, to, 0.5), distance(from, to) / 2 + r)) {
     const h = b.kind === 'roof' ? elevation(b) : tops[b.kind]
@@ -82,7 +82,7 @@ export function obstruction(g: Game, from: Pos, to: Pos, z0: number, z1: number,
 
 // 屋根裏を底面と二つの斜面で閉じ、線分のパラメータ区間を順に絞る。
 // 軒からの張り出しは雨や描画と共通。塔・門楼と二階のある家は2.44mから上が塞がる。
-function attic(g: Game, from: Pos, to: Pos, z0: number, z1: number, r: number) {
+function attic(g: Land, from: Pos, to: Pos, z0: number, z1: number, r: number) {
   if (from.floor || Math.max(z0, z1) < 2.44) return Infinity
   let first = Infinity
   const mid = between(from, to, 0.5)
@@ -120,7 +120,7 @@ function attic(g: Game, from: Pos, to: Pos, z0: number, z1: number, r: number) {
 }
 
 // 高さで切り詰めた区間だけ平面の部材に照合する。庇の下を通る水平射撃は遮らない。
-export function traceShot(g: Game, from: Pos, to: Pos, z0: number, z1: number) {
+export function traceShot(g: Land, from: Pos, to: Pos, z0: number, z1: number) {
   let t = attic(g, from, to, z0, z1, 0)
   let kind: Prop['kind'] | undefined = t <= 1 ? 'roof' : undefined
   const dz = z1 - z0
@@ -149,6 +149,6 @@ export function traceShot(g: Game, from: Pos, to: Pos, z0: number, z1: number) {
   }
   return { t, kind }
 }
-export function raycast(g: Game, from: Pos, to: Pos, z0: number, z1: number) {
+export function raycast(g: Land, from: Pos, to: Pos, z0: number, z1: number) {
   return traceShot(g, from, to, z0, z1).t
 }

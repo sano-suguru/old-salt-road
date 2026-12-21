@@ -28,19 +28,29 @@ const tower = [
 ] as const
 // 角の手前1.6mから先1.6mまでを二次曲線で結ぶ。制御点は塔からの相対位置。
 // 各折れ目の標本は出発前に一度だけ作り、巡航では残りの距離だけ進める。
-const bends = tower.map(([x, y], i) => {
-  if (!i) return [[0, 0] as const]
-  const cut = ([u, v]: readonly [number, number]) => {
-    const k = 1.6 / Math.hypot(u - x, v - y)
-    return [(u - x) * k, (v - y) * k] as const
-  }
-  const [ax, ay] = cut(tower[i - 1]!)
-  const [bx, by] = cut(tower[(i + 1) % tower.length]!)
-  return Array.from({ length: 7 }, (_, n) => {
-    const t = n / 6
-    return [x + ax * (1 - t) ** 2 + bx * t * t, y + ay * (1 - t) ** 2 + by * t * t] as const
+function smooth(route: readonly (readonly [number, number])[]) {
+  return route.map(([x, y], i) => {
+    if (!i) return [[0, 0] as const]
+    const cut = ([u, v]: readonly [number, number]) => {
+      const k = 1.6 / Math.hypot(u - x, v - y)
+      return [(u - x) * k, (v - y) * k] as const
+    }
+    const [ax, ay] = cut(route[i - 1]!)
+    const [bx, by] = cut(route[(i + 1) % route.length]!)
+    return Array.from({ length: 7 }, (_, n) => {
+      const t = n / 6
+      return [x + ax * (1 - t) ** 2 + bx * t * t, y + ay * (1 - t) ** 2 + by * t * t] as const
+    })
   })
-})
+}
+// 生成4の厩は踏み石の24m南。旧版にはこの空き地の予約がない。
+const oldBends = smooth(tower)
+const bends = smooth(tower.map((p, i) => (i === 5 ? ([-14, 65] as const) : p)))
+const ledge = [
+  [0, 0],
+  [-1.4, 0],
+  [0, 0],
+] as const
 const eaves = [
   [0, 0],
   [-0.9, 0.45],
@@ -48,8 +58,12 @@ const eaves = [
 ] as const
 const height = (a: Actor) => (a.name === 'ワイバーン' ? 6 : 3.5)
 const radius = (a: Actor) => (a.name === 'ワイバーン' ? 1 : 0.5)
-function point(a: Actor, index: number, turn: number) {
-  const [x, y] = a.name === 'ワイバーン' ? bends[index]![turn]! : eaves[index]!
+function point(g: Game, a: Actor, index: number, turn: number) {
+  const modern = g.generatorVersion >= 4
+  const [x, y] =
+    a.name === 'ワイバーン'
+      ? (modern ? bends : oldBends)[index]![turn]!
+      : (modern ? ledge : eaves)[index]!
   return { x: a.home.x + x, y: a.home.y + y, floor: a.floor }
 }
 // 踏み石は城門の4m北。門の外は開門中も騎士の縄張りから外れる。
@@ -67,7 +81,7 @@ function cruise(g: Game, a: Actor, f: Flight, active: boolean) {
   let budget = (wyvern ? 8 : 1.3) / 30
   while (budget > 0) {
     const turn = f.turn ?? 0
-    const dest = point(a, f.route, turn)
+    const dest = point(g, a, f.route, turn)
     const d = distance(a, dest)
     if (d > 1e-8) {
       const moved = Math.min(budget, d)
