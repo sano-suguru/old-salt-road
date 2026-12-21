@@ -65,7 +65,7 @@ export class Patrol {
 export function lookOrder(actors: Actor[]) {
   return actors
     .map((_, i) => i)
-    .sort(
+    .toSorted(
       (i, j) =>
         (actors[i]!.combat?.lookSince ?? Number.MAX_SAFE_INTEGER) -
         (actors[j]!.combat?.lookSince ?? Number.MAX_SAFE_INTEGER),
