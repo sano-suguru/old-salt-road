@@ -3,7 +3,7 @@ import { water } from './terrain'
 
 // 地上と地下の4 m格子。広い部材も接する全セルに入れる。
 type Cells = Map<number, Prop[]>
-const grid = new WeakMap<Land, { size: number; cells: Cells; moved: boolean }>()
+const grid = new WeakMap<Prop[], { size: number; cells: Cells; moved: boolean }>()
 const key = (x: number, y: number, f: number) => x + 1024 * y + 1048576 * f
 function register(cells: Cells, p: Prop) {
   for (let x = Math.floor((p.x - p.w / 2) / 4); x <= (p.x + p.w / 2) / 4; x++)
@@ -15,19 +15,19 @@ function register(cells: Cells, p: Prop) {
     }
 }
 function index(g: Land) {
-  const previous = grid.get(g)
+  const previous = grid.get(g.props)
   if (previous && previous.size === g.props.length) return previous
   const cells: Cells = new Map()
   for (const p of g.props) register(cells, p)
   const current = { size: g.props.length, cells, moved: false }
-  grid.set(g, current)
+  grid.set(g.props, current)
   return current
 }
 export function invalidate(g: Land) {
-  grid.delete(g)
+  grid.delete(g.props)
 }
 export function addProp(g: Land, p: Prop) {
-  const current = grid.get(g)
+  const current = grid.get(g.props)
   g.props.push(p)
   // 落ちた矢や建材の追加で毎回全域を作り直さない。移動済みなら次の検索で
   // 従来どおり登録順を戻し、同距離の遮蔽物の優先順位を保持する。

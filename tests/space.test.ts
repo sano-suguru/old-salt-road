@@ -124,3 +124,19 @@ test('動いた荷台の後に物を置いても、全域を再登録した場�
   expect(nearby(g, center, 1)).toEqual([first, second, third])
   expect(barrier(g, center, at(center.x + 1, center.y))).toBe(first)
 })
+
+test('同じ地物を共有する地図は移動を共有し、同数の別配列へ替えれば古い位置を忘れる', () => {
+  const g = savedVillage(),
+    other = { ...g }
+  const b = g.props[0]!,
+    before = at(b.x, b.y),
+    after = at(b.x + 16, b.y + 9)
+  expect(nearby(g, before, 0)).toContain(b)
+  relocate(other, b, after)
+  expect(nearby(g, before, 0)).not.toContain(b)
+  expect(nearby(g, after, 0)).toContain(b)
+  g.props = g.props.map((p) => (p === b ? { ...p, ...before } : p))
+  expect(nearby(g, after, 0)).not.toContain(b)
+  expect(nearby(g, before, 0)).toContain(g.props[0])
+  expect(nearby(other, after, 0)).toContain(b)
+})
