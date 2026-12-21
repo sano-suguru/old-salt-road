@@ -1,3 +1,4 @@
+import { furniture } from './furniture'
 import { distance, type Game, type Prop, type House } from '../game/model'
 import { mat, noise } from './palette'
 import { type Paint, white, iron, wood, dark, oak, beam, cream, rock, tau, tone } from './paint'
@@ -174,34 +175,9 @@ export function prop(p: Paint, g: Game, b: Prop, home: House | undefined, cut: b
       break
     }
     case 'shelf':
-      for (const s of [-1, 1]) p.box(x + s * (w - 0.09) * 0.5, y, 0, 0.108, h, 1.69, beam)
-      for (let i = 0; i < 4; i++) p.box(x, y, 0.2 + i * 0.47, w, h, 0.089, oak, mat.wood)
-      for (const [i, item] of b.items.slice(0, 9).entries()) {
-        const z = 0.3 + Math.floor(i / 3) * 0.47
-        const u = x + w * ((i % 3) - 1) * 0.292
-        p.box(
-          u,
-          y,
-          z,
-          0.26,
-          0.31,
-          0.215,
-          item.item === 'bread' ? 0xe59439 : item.item === 'clean' ? cream : rock,
-        )
-        p.box(u, y, z + 0.217, 0.19, 0.26, 0.075, cream)
-      }
-      break
     case 'bed':
-      p.box(x, y, 0.08, w, h, 0.26, wood, mat.wood)
-      p.box(x, y, 0.34, w - 0.1, h - 0.11, 0.13, 0xd0ae69)
-      p.box(x, y - h * 0.31, 0.47, w * 0.76, 0.36, 0.13, cream)
-      p.box(x, y + h * 0.18, 0.47, w + 0.01, h * 0.61, 0.077, 0x883b2b)
-      for (let i = 0; i < 2; i++) p.ground(x, y + h * 0.37 + i * 0.09, 0.56, w, 0.055, cream)
-      break
     case 'crate':
-      p.box(x, y, 0.08, w, h, 0.75, oak, mat.wood)
-      for (const s of [-1, 1]) p.box(x + s * w * 0.32, y, 0.08, 0.08, h + 0.036, 0.789, iron)
-      p.box(x, y, 0.69, w + 0.06, h + 0.06, 0.078, dark)
+      furniture(p, b, home)
       break
     case 'stairs':
       p.ground(x, y, 0.105, w, h, iron)
