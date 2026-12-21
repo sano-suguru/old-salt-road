@@ -2,7 +2,7 @@ import type { House } from '../game/model'
 import { centre } from '../world/terrain'
 import { type Paint, beam, cream, dark, iron, oak, rock, white, wood, tone } from './paint'
 import { mat, noise } from './palette'
-import { battlement, pennant } from './battlement'
+import { battlement, pennant, rafters } from './battlement'
 import { pitch } from './roofing'
 
 const signs = [-1, 1]
@@ -80,6 +80,7 @@ export function homestead(p: Paint, h: House, cut: boolean) {
     }
     spouts(p, x, y + 5, 3.5)
   }
+  if (cut && h.id === 'B-h1') rafters(p, h)
   if (cut) return
   const v = y + front * (d / 2 + 0.21)
   // 襲撃された棟には割れた板と斜めに垂れた庇の留め具。

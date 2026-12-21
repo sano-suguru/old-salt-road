@@ -11,7 +11,7 @@ export type Camera = {
   alpha: number
   low: boolean
   focus?: Prop
-  aim?: Pos
+  aim?: Pos & { z?: number }
   blood?: boolean
   flash?: boolean
   preview?: Prop

@@ -82,6 +82,25 @@ export function grip(a: Actor | Player, id: string) {
   return { key, x, y, z, dx, dy, rise, left, guard }
 }
 
+// 右手を軸に武器と添え手を一緒に起こす。射角は実際の矢と同じ。
+export function elevate(pose: ReturnType<typeof grip>, pitch: number) {
+  const c = Math.cos(pitch),
+    s = Math.sin(pitch)
+  function at(x: number, z: number): [number, number] {
+    return [
+      pose.x + c * (x - pose.x) - s * (z - pose.z),
+      pose.z + s * (x - pose.x) + c * (z - pose.z),
+    ]
+  }
+  function rotate(rod: Rod): Rod {
+    return (x, y, z, dx, dy, dz, width, color) => {
+      const [u, h] = at(x, z)
+      rod(u, y, h, c * dx - s * dz, dy, s * dx + c * dz, width, color)
+    }
+  }
+  return { at, rotate }
+}
+
 export function carry(
   pose: ReturnType<typeof grip>,
   rod: Rod,

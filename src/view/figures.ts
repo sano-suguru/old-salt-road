@@ -1,5 +1,5 @@
 import { winged } from './winged'
-import { carry, grip } from './arms'
+import { carry, grip, elevate } from './arms'
 import { sinB } from './projection'
 import type { Actor, Game, Player } from '../game/model'
 import { anchorDelta } from './pixels'
@@ -13,13 +13,21 @@ export function feet(p: Paint, x: number, y: number) {
   return { x: x + u * p.cos + v * p.sin, y: y - u * p.sin + v * p.cos }
 }
 
+const far = new WeakSet<Actor>()
+function distant(a: Actor, d: number) {
+  if (a.windup || a.cooldown || a.combat?.dash) return false
+  if (d <= 18) far.delete(a)
+  if (d > 22) far.add(a)
+  return far.has(a)
+}
+
 export function figure(
   p: Paint,
   g: Game,
   a: Actor | Player,
   blood: boolean,
   at: { x: number; y: number } = a,
-  simple = false,
+  pitch = 0,
 ) {
   const marked = a.floor < 0 && /^D-dead2[3-6]$/.test(a.id)
   const human = 'job' in a
@@ -254,8 +262,11 @@ export function figure(
             : 0x75634e
   const trim = human ? 0xc44a24 : 0x4d3029
   // 28 層のうち脚と胴、頭を独立させ、歩幅に伴う傾きを層ごとに加える。
-  const distant = !human && !wind && Math.hypot(x - g.player.x, y - g.player.y) > (simple ? 18 : 22)
-  const bodies = human ? p.player : distant ? p.distant : p.people
+  const bodies = human
+    ? p.player
+    : distant(a, Math.hypot(x - g.player.x, y - g.player.y))
+      ? p.distant
+      : p.people
   bodies.add(
     x,
     y,
@@ -291,6 +302,7 @@ export function figure(
   const hand =
     weapon?.item ?? (name === '黒騎士' ? 'greatsword' : name === 'トロール' ? 'club' : '')
   const pose = hand ? grip(a, hand) : undefined
+  const tilted = pose?.guard && pitch && pose.key !== 'sling' ? elevate(pose, pitch) : undefined
   for (const side of [-1, 1]) {
     const reach = wind
       ? -0.12
@@ -312,6 +324,7 @@ export function figure(
       w = pose.z
     } else if (side === -1 && pose?.left) {
       ;[u, v, w] = pose.left
+      if (tilted) [u, w] = tilted.at(u, w)
     } else if (side === -1 && off?.item === 'torch') {
       u = 0.23
       v = -0.34
@@ -368,5 +381,5 @@ export function figure(
   }
   if (['log', 'panel', 'plank', 'wheel'].includes(hand)) {
     box(0.39, 0, 0.79, 0.48, 1.44, 0.19, oak)
-  } else if (pose) carry(pose, rod, box, !!weapon?.loaded, p.seconds)
+  } else if (pose) carry(pose, tilted ? tilted.rotate(rod) : rod, box, !!weapon?.loaded, p.seconds)
 }

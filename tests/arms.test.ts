@@ -3,7 +3,7 @@ import design from '../data/design.json'
 import { start } from '../src/game/simulation'
 import { stack } from '../src/game/catalog'
 import { strike, ticks } from '../src/game/strikes'
-import { carry, grip } from '../src/view/arms'
+import { carry, grip, elevate } from '../src/view/arms'
 
 function archer() {
   const spawn = { x: 510, y: 1510, floor: 0 }
@@ -60,4 +60,28 @@ test('命中tickの刃先が、当たり判定の中間角と指定の間合い�
     }
     expect(active).toBe(ticks(w.phasesS[1]!))
   }
+})
+
+test('上を向いた弓は右手を動かさず添え手と矢を同じ角度で持ち上げる', () => {
+  const p = archer().player
+  p.guard = true
+  p.combat = { aim: 17 }
+  const pose = grip(p, 'bow')
+  const pitch = Math.PI / 4
+  const tilt = elevate(pose, pitch)
+  expect(tilt.at(pose.x, pose.z)).toEqual([pose.x, pose.z])
+  const [x, , z] = pose.left!
+  const [gx, gz] = tilt.at(x, z)
+  expect(gz - pose.z).toBeCloseTo(gx - pose.x)
+  const lines: number[][] = []
+  carry(
+    pose,
+    tilt.rotate((...v) => lines.push(v)),
+    () => {},
+    false,
+    0,
+  )
+  const arrow = lines.at(-1)!
+  expect(arrow[5]).toBeCloseTo(arrow[3]!)
+  expect(arrow[5]).toBeGreaterThan(0.5)
 })
