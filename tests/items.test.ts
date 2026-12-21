@@ -21,6 +21,7 @@ import {
   work,
 } from '../src/game/items'
 import type { Game, Prop } from '../src/game/model'
+import { transferPlan, outfit } from '../src/game/inventory'
 
 function advance(g: Game, ticks: number) {
   for (let i = 0; i < ticks; i++) {
@@ -301,4 +302,38 @@ it('傷んだ食品が束に混じっていても、捨てずに期限の近い�
   expect(exchange(g, { bread: 1 }, { rope: 2 })).toBe(true)
   expect(g.player.items.find((i) => i.item === 'bread')?.expires).toEqual([182800])
   expect(exchange(g, { bread: 1 }, { rope: 2 })).toBe(false)
+})
+it('移動、試着、手仕事の見積りで通番や通知を変更しない。分割後の重さと不足数は実操作に合う', () => {
+  const g = savedVillage()
+  const b = g.props[0]!
+  b.items = [stack('straps', 'bandage', 2)]
+  const materials: Prop = {
+    ...b,
+    kind: 'bag',
+    id: 'ground',
+    name: '置いた荷',
+    items: [stack('twig', 'branch')],
+  }
+  g.props.push(materials)
+  const before = structuredClone(g)
+  const projected = transferPlan(g, 'straps', b, 1)
+  const worn = outfit(g, 'start-shield')
+  const craft = recipes(g).find((r) => r.name.startsWith('木の金槌'))!
+  expect(craft.inspect().materials).toEqual([
+    { name: '枝', amount: 2, lack: 1 },
+    { name: '石', amount: 2, lack: 2 },
+  ])
+  expect(g).toEqual(before)
+  equip(g, 'start-shield')
+  expect(g.player.items).toEqual(worn.items)
+  transfer(g, 'straps', b, 1)
+  expect(mass(g.player.items)).toBe(mass(projected.carrying!))
+  expect(b.items).toEqual(projected.storage)
+  // 一覧表示後に材料の状態が変わっても、開始時の確認を通す。
+  expect(exchange(g, {}, { branch: 1, stone: 2 })).toBe(true)
+  expect(craft.inspect().error).toBe('')
+  materials.hp = 0
+  craft.start()
+  expect(work(g)).toBeUndefined()
+  expect(g.notice).toContain('枝があと1')
 })

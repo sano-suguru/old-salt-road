@@ -19,10 +19,6 @@ export function accessible(g: Game, prop: Prop) {
   const obstacle = barrier(g, p, prop, 'sight')
   return !obstacle || obstacle === prop
 }
-function reject(g: Game, reason: string) {
-  notify(g, reason)
-  return false
-}
 
 function clone(items: Stack[]) {
   return items.map((s) => (s.expires ? { ...s, expires: [...s.expires] } : { ...s }))
@@ -80,19 +76,17 @@ function storageError(container: Prop, items: Stack[]) {
   return ''
 }
 
-export function transfer(g: Game, id: string, container: Prop | null, count?: number): void {
+// 表示と確定の直前に同じ検査を通す。予測中は通番や通知も書き換えない。
+export function transferPlan(g: Game, id: string, container: Prop | null, count?: number) {
   const p = g.player
   if (container?.name === '巻き上げ場' && container.ready) {
-    notify(g, '運搬中は箱に触れられない')
-    return
+    return { error: '運搬中は箱に触れられない' }
   }
   if (container && !accessible(g, container)) {
-    notify(g, '収納のそばで扱う')
-    return
+    return { error: '収納のそばで扱う' }
   }
   if (container?.kind === 'boat' && container.dock && distance(container, container.dock) > 1.5) {
-    notify(g, '荷物は接岸してから')
-    return
+    return { error: '荷物は接岸してから' }
   }
   const carrying = clone(p.items)
   const storage = clone(container?.items ?? [])
@@ -101,13 +95,11 @@ export function transfer(g: Game, id: string, container: Prop | null, count?: nu
   const target = depositing ? storage : carrying
   const original = source.find((i) => i.id === id)
   if (!original) {
-    notify(g, 'その品はもうない')
-    return
+    return { error: 'その品はもうない' }
   }
   const n = count ?? original.count
   if (!Number.isInteger(n) || n < 1 || n > original.count) {
-    notify(g, '数量を確かめてほしい')
-    return
+    return { error: '数量を確かめてほしい' }
   }
   const split = n < original.count
   const moved = { ...original, count: n }
@@ -126,13 +118,20 @@ export function transfer(g: Game, id: string, container: Prop | null, count?: nu
     moved.slot = 'bag'
   }
   insert(target, moved, !depositing)
-  const err = carryingError(g, carrying) || (container && storageError(container, storage))
-  if (err) {
-    notify(g, err)
+  const error = carryingError(g, carrying) || (container ? storageError(container, storage) : '')
+  return { error, carrying, storage, split, n, original, depositing }
+}
+
+export function transfer(g: Game, id: string, container: Prop | null, count?: number): void {
+  const plan = transferPlan(g, id, container, count)
+  if (plan.error || !plan.carrying) {
+    notify(g, plan.error)
     return
   }
+  const { split, n, original, depositing, storage } = plan
+  const p = g.player
   if (split) g.serial++
-  p.items = carrying
+  p.items = plan.carrying
   if (container) container.items = storage
   else
     addProp(g, {
@@ -148,21 +147,18 @@ export function transfer(g: Game, id: string, container: Prop | null, count?: nu
   notify(g, label(original.item) + '×' + n + (depositing ? 'を置いた' : 'を取った'))
 }
 
-function changeSlot(g: Game, id: string, rotate: boolean): void {
+export function outfit(g: Game, id: string, rotate = false) {
   const items = clone(g.player.items)
   const s = items.find((i) => i.id === id)
   if (!s) {
-    notify(g, '見当たらない')
-    return
+    return { error: '見当たらない' }
   }
   const info = description(s.item)
   if (!info.slot) {
-    notify(g, '身に付けられない')
-    return
+    return { error: '身に付けられない' }
   }
   if (info.bulky || info.slot === 'bag') {
-    notify(g, '置くか、収納へ移す')
-    return
+    return { error: '置くか、収納へ移す' }
   }
   if (s.slot === info.slot && !rotate) {
     if (info.long) s.slot = 'back'
@@ -181,13 +177,20 @@ function changeSlot(g: Game, id: string, rotate: boolean): void {
       else delete off.slot
     }
   }
-  const err = carryingError(g, items)
-  if (err) {
-    notify(g, err)
+  return {
+    items,
+    error: carryingError(g, items),
+    notice: info.name + (s.slot === info.slot ? 'を装備した' : 'をしまった'),
+  }
+}
+function changeSlot(g: Game, id: string, rotate: boolean): void {
+  const result = outfit(g, id, rotate)
+  if (result.error || !result.items) {
+    notify(g, result.error)
     return
   }
-  g.player.items = items
-  notify(g, info.name + (s.slot === info.slot ? 'を装備した' : 'をしまった'))
+  g.player.items = result.items
+  notify(g, result.notice)
 }
 export function equip(g: Game, id: string) {
   changeSlot(g, id, false)
@@ -232,15 +235,15 @@ export function fill(g: Game, dirty: boolean): void {
 
 export type Cost = Record<string, number>
 // 手元と地面、荷台を複製して検査。成功しない限り通番も在庫も変えない。
-export function exchange(
+export function exchangePlan(
   g: Game,
   take: Cost,
   give: Cost,
-  preview = false,
   nearbyBags = false,
   extra?: Prop,
   site?: Pos,
-): boolean {
+) {
+  const missing: Cost = {}
   const p = g.player
   const carrying = clone(p.items)
   const sources = nearbyBags
@@ -249,7 +252,7 @@ export function exchange(
       )
     : []
   if (extra && !sources.includes(extra)) {
-    if (!accessible(g, extra)) return reject(g, '荷台が遠い')
+    if (!accessible(g, extra)) return { error: '荷台が遠い', missing }
     sources.push(extra)
   }
   const storage = sources.map((s) => clone(s.items))
@@ -257,7 +260,8 @@ export function exchange(
   let serial = g.serial
   const retired: string[] = []
   for (const [item, amount] of Object.entries(take)) {
-    if (!Number.isSafeInteger(amount) || amount <= 0) return reject(g, '材料の数を確かめてほしい')
+    if (!Number.isSafeInteger(amount) || amount <= 0)
+      return { error: '材料の数を確かめてほしい', missing }
     let remaining = amount
     for (const pool of pools) {
       if (item === 'water') {
@@ -289,10 +293,17 @@ export function exchange(
       }
       if (!remaining) break
     }
-    if (remaining) return reject(g, label(item) + 'があと' + remaining + '必要だ')
+    if (remaining) missing[item] = remaining
   }
+  const unavailable = Object.keys(missing)
+  if (unavailable.length)
+    return {
+      missing,
+      error: unavailable.map((id) => label(id) + 'があと' + missing[id]).join('、') + '必要だ',
+    }
   for (const [item, amount] of Object.entries(give)) {
-    if (!Number.isSafeInteger(amount) || amount <= 0) return reject(g, '受け取る数を確かめてほしい')
+    if (!Number.isSafeInteger(amount) || amount <= 0)
+      return { error: '受け取る数を確かめてほしい', missing }
     for (let n = amount; n > 0;) {
       const count = Math.min(n, description(item).limit)
       insert(carrying, stack('new-' + ++serial, item, count, g.time), true)
@@ -300,8 +311,26 @@ export function exchange(
     }
   }
   const error = carryingError(g, carrying)
-  if (error) return reject(g, error)
+  return { error, missing, carrying, serial, sources, retired, storage }
+}
+
+export function exchange(
+  g: Game,
+  take: Cost,
+  give: Cost,
+  preview = false,
+  nearbyBags = false,
+  extra?: Prop,
+  site?: Pos,
+): boolean {
+  const plan = exchangePlan(g, take, give, nearbyBags, extra, site)
+  if (plan.error || !plan.carrying) {
+    notify(g, plan.error)
+    return false
+  }
   if (!preview) {
+    const { retired, carrying, sources, storage } = plan
+    let serial = plan.serial
     // 戸板を加工した時点で元の戸は再使用できない。空の枠だけを残す。
     for (const id of retired) {
       const frame = g.props.find((b) => b.id === id && b.kind === 'door' && !b.hp && b.stage)
@@ -311,7 +340,7 @@ export function exchange(
       }
     }
     g.serial = serial
-    p.items = carrying
+    g.player.items = carrying
     sources.forEach((b, i) => {
       b.items = storage[i]!
     })
