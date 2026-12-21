@@ -1,3 +1,4 @@
+import { Figures, layers as bodyLayers, prepareSlices, sliceShader } from './slices'
 import { H, W, present } from './pixels.ts'
 import { mat, palette, size } from './palette.ts'
 import { projection, sinB } from './projection.ts'
@@ -14,8 +15,12 @@ out vec3 world;
 out vec3 map;
 out vec3 tint;
 out vec3 shadow;
+${sliceShader}
 void main(){
+ uint c=uint(info.y);
+ float light=1.;
  world=origin;
+ if(spacing>0)body(world,c,light);
  vec2 rotated=vec2(dot(world.xy,projection.xy),dot(world.xy,vec2(-projection.y,projection.x)));
  vec2 xy=vec2(rotated.x*projection.z,rotated.y*projection.w-world.z*projection.z*.819152)+offset;
  float near=rotated.y*.819152+world.z*.573576;
@@ -24,8 +29,7 @@ void main(){
  map=vec3(info.zw,info.x);
  if(info.x==1.||info.x==9.)map.xy=world.xy/8.;
 
- uint c=uint(info.y);
- tint=vec3(c>>16,(c>>8)&255u,c&255u)/255.;
+ tint=min(vec3(255.),floor(vec3(c>>16,(c>>8)&255u,c&255u)*light))/255.;
 }
 `
 const common = `#version 300 es
@@ -76,6 +80,9 @@ void main(){
 `
 const stride = 28
 export class Batch {
+  people = new Figures()
+  distant = new Figures()
+  player = new Figures()
   data = new Float32Array(4096 * stride)
   count = 0
   append(other: Batch) {
@@ -156,7 +163,7 @@ export function pipeline(gl: WebGL2RenderingContext) {
   }
   const layers = Object.keys(mat).length
   if (
-    gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS) < layers ||
+    gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS) < Math.max(layers, bodyLayers) ||
     gl.getParameter(gl.MAX_TEXTURE_SIZE) < 1024
   )
     throw new Error('画像の上限を超えました')
@@ -229,7 +236,7 @@ export function pipeline(gl: WebGL2RenderingContext) {
     gl.enableVertexAttribArray(i)
     gl.vertexAttribPointer(i, i === 1 ? 4 : 3, gl.FLOAT, false, 7 * 4, i * 12)
   }
-  // ソフトウェア実装では四頂点ごとのインスタンス実行が高価なため面を一括転送する。
+  // 地形・建具と手持ち品は面を一括転送する。
   const elements = gl.createBuffer()
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, elements)
   let capacity = 0
@@ -250,6 +257,12 @@ export function pipeline(gl: WebGL2RenderingContext) {
     sunCenter = gl.getUniformLocation(sun, 'center')
   gl.useProgram(lit)
   gl.uniform1i(location('depth'), 1)
+  const slices = prepareSlices(gl, lit)
+  function mesh() {
+    gl.bindVertexArray(vao)
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf)
+  }
+  mesh()
   gl.useProgram(sun)
   gl.uniform1i(gl.getUniformLocation(sun, 'depthOnly'), 1)
   let oldX = 0,
@@ -337,15 +350,22 @@ export function pipeline(gl: WebGL2RenderingContext) {
     // 自分の背面を誤って着色しないよう、背景と他者の深度だけを先に用意。
     if (heroEnd > heroStart) {
       gl.drawElements(gl.TRIANGLES, heroStart * 6, gl.UNSIGNED_INT, 0)
+      slices(batch.people, 1)
+      slices(batch.distant, 2)
+      mesh()
       gl.depthMask(false)
       gl.depthFunc(gl.GREATER)
       gl.uniform1i(silhouette, 1)
       gl.drawElements(gl.TRIANGLES, (heroEnd - heroStart) * 6, gl.UNSIGNED_INT, heroStart * 6 * 4)
+      slices(batch.player, 1)
+      mesh()
       gl.uniform1i(silhouette, 0)
       gl.depthFunc(gl.LEQUAL)
       gl.depthMask(true)
     }
     gl.drawElements(gl.TRIANGLES, (opaque - heroStart) * 6, gl.UNSIGNED_INT, heroStart * 6 * 4)
+    slices(batch.player, 1)
+    mesh()
     if (batch.count > opaque) {
       gl.enable(gl.BLEND)
       gl.depthMask(false)

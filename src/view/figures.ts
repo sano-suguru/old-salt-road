@@ -289,47 +289,22 @@ export function figure(
     phase = swing ? Math.min(1, (Math.floor(swing.elapsed / 2) * 2) / swing.duration) : 0
   // 28 層のうち脚と胴、頭を独立させ、歩幅に伴う傾きを層ごとに加える。
   const distant = !human && !wind && Math.hypot(x - g.player.x, y - g.player.y) > (simple ? 18 : 22)
-  const stride = distant ? 2 : 1
-  for (let i = 0; i < 28; i += stride) {
-    const h = i / 16
-    if (i < 10) {
-      for (const side of [-1, 1]) {
-        const d = side * 0.27 * step * (1 - i / 10)
-        box(
-          d + (i < 2 ? 0.043 : 0),
-          side * 0.131,
-          h,
-          i < 2 ? 0.27 : 0.17,
-          0.176,
-          stride / 16,
-          i < 5 ? dark : 0x453e3b,
-        )
-      }
-    } else if (i < 22) {
-      const belt = i === 15,
-        collar = i >= 20
-      box(
-        (lean * i) / 26,
-        0,
-        h,
-        belt ? 0.37 : 0.34,
-        i <= 12 ? 0.53 : i > 17 ? 0.54 : 0.43,
-        stride / 16,
-        belt ? dark : collar ? trim : i === 10 ? tone(cloth, 0.62) : cloth,
-      )
-    } else {
-      const cap = i >= 25
-      box(
-        lean + 0.034,
-        0,
-        h,
-        i === 27 ? 0.275 : 0.353,
-        i === 27 ? 0.27 : 0.355,
-        stride / 16,
-        cap ? (armored ? 0x66737b : human ? 0x51362b : 0x555142) : skin,
-      )
-    }
-  }
+  const bodies = human ? p.player : distant ? p.distant : p.people
+  bodies.add(
+    x,
+    y,
+    z + 0.075,
+    scale,
+    cx,
+    cy,
+    crouch,
+    lean,
+    step,
+    cloth,
+    trim,
+    skin,
+    armored ? 0x66737b : human ? 0x51362b : 0x555142,
+  )
   // 巨人の背の遺体籠。結び目の下に腕と施療棟と同じ番号布が垂れる。
   const reaching = !human && giant && !!a.combat?.returnUntil && !!a.search && !a.moving
   if (giant) {
