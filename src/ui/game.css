@@ -311,3 +311,9 @@ label {
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
+#hint {
+  top: 11vh;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--gold);
+}
