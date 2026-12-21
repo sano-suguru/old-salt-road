@@ -1,3 +1,4 @@
+import { bridgehead, checkBridgehead, villageRole } from './bridgehead'
 import { cellars, checkCellars } from './cellars'
 import { inlets, checkInlets } from './inlets'
 import { furnace, checkFurnace } from './furnace'
@@ -549,17 +550,17 @@ function placeRegion(land: Land, area: string, seed: number, template: number) {
   for (let i = 0; i < spec.undead; i++) {
     const id = area + '-dead' + i
     const type = draw(id, 'type')
+    const fixed = i === 0 ? 0 : area === 'D' ? villageRole(i) : undefined
     const [name, hp] =
       choices[
-        i === 0 || (area === 'D' && (i === 1 || (i >= 23 && i <= 26)))
-          ? 0
-          : type < (area === 'B' ? 0.5 : 0.12)
+        fixed ??
+          (type < (area === 'B' ? 0.5 : 0.12)
             ? 3
             : type < 0.63
               ? 0
               : type < (area === 'C' ? 0.95 : 0.8)
                 ? 1
-                : 2
+                : 2)
       ]
     const angle = draw(id, 'facing') * 2 * Math.PI
     let p: Pos
@@ -656,6 +657,7 @@ function create(seed: number) {
     props: [],
   }
   for (const { id } of design.regions) placeRegion(g, id, seed, template)
+  bridgehead(g, seed)
   hunt(g, seed)
   roost(g, seed)
   furnace(g, seed)
@@ -663,6 +665,7 @@ function create(seed: number) {
   roadside(g, seed)
   secureApproach(g)
   settleActors(g)
+  checkBridgehead(g)
   checkCellars(g)
   checkHunt(g)
   checkChurch(g)

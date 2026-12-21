@@ -100,6 +100,9 @@ export function compose(draw: ReturnType<typeof pipeline>) {
           b.name === '回廊の柱') &&
         (b.floor ||
           b.name === '石壁' ||
+          b.id === 'D-wreck' ||
+          b.id.startsWith('D-churchyard-') ||
+          b.id.startsWith('D-toll-') ||
           b.id.startsWith('road-') ||
           b.name === '搬入口の板戸' ||
           b.name === '回廊の柱') &&

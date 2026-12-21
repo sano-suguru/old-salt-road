@@ -1,3 +1,4 @@
+import { bridgehead } from './bridgehead'
 import { roadside } from './roadside'
 import { furniture } from './furniture'
 import { distance, type Game, type Prop, type House } from '../game/model'
@@ -156,6 +157,13 @@ export function prop(p: Paint, g: Game, b: Prop, home: House | undefined, cut: b
     return
   }
   if (b.name === '坑道の遮蔽板') return // 板全体は foundry で視線に合わせて描く。
+  if (
+    g.generatorVersion >= 6 &&
+    !b.floor &&
+    (b.kind === 'grave' || b.kind === 'stone') &&
+    bridgehead(p, b, cut)
+  )
+    return
   if (treatment(p, b, cut)) return
   if (b.id.startsWith('road-') && roadside(p, b, cut || (b.kind === 'tree' && prune(p, g, b))))
     return

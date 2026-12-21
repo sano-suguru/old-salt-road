@@ -4,7 +4,7 @@ import { InvalidLayout } from './alternative'
 import { worldRoll } from './random'
 import { at } from './terrain'
 import { barrier, blocked, gap, nearby } from './space'
-import { generatorVersion } from './version'
+import { cellarVersion } from './version'
 
 type Point = [x: number, y: number]
 type Store = {
@@ -66,7 +66,7 @@ function stock(g: Land, area: string, seed: number, box: Prop) {
   const history = g.houses.find((h) => h.id === spec.home)?.history
   const roll = (purpose: string) =>
     worldRoll(seed, {
-      version: generatorVersion,
+      version: cellarVersion,
       regionId: area,
       placeId: box.id,
       purpose,
