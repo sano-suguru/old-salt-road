@@ -52,7 +52,10 @@ function wall(p: Paint, b: Prop, home: House | undefined, cut: boolean) {
   const angle = vertical ? Math.PI * 0.5 : 0
   const back = vertical ? p.sin : p.cos
   const near = home ? (vertical ? x - home.x : y - home.y) * back > 0 : true
-  const low = near && cut
+  // 回り込んだ時は噴出口に面した壁も腰の高さまで退ける。
+  const facingVent =
+    vertical && ((home?.id === 'C-h2' && x < home.x) || (home?.id === 'C-h0' && x > home.x))
+  const low = (near || facingVent) && cut
   function part(
     u: number,
     z: number,
@@ -152,6 +155,7 @@ export function prop(p: Paint, g: Game, b: Prop, home: House | undefined, cut: b
         p.box(x + noise(2, j) - 0.5, y + noise(3, j) - 0.5, 0.08, 0.5, 0.136, 0.08, wood, 0, j)
     return
   }
+  if (b.name === '坑道の遮蔽板') return // 板全体は foundry で視線に合わせて描く。
   if (treatment(p, b, cut)) return
   if (b.id.startsWith('road-') && roadside(p, b, cut || (b.kind === 'tree' && prune(p, g, b))))
     return

@@ -1,3 +1,4 @@
+import { blowing, inSteam, vent, warm } from './heat'
 import { covered, dripTicks, outlet } from '../world/rain'
 import { advanceBell, pin, ringBell } from './bell'
 import { worldRoll } from '../world/random'
@@ -365,8 +366,11 @@ function facility(g: Game, p: Prop): Choice[] {
     case '取水板':
       return [
         choice(p.open ? '取水板を閉じる' : '取水板を開く', () => {
+          p.stage = warm(p, g.time) ? 1 : 0
           p.open = !p.open
           p.ready = g.time
+          const bellows = facilities(g).find((b) => b.name === 'ふいご')
+          if (bellows) bellows.stage = 0
           sound(g, p, '取水板', 6)
           notify(g, p.open ? '炉が温まるまで30分' : '炉が冷えるまで30分')
         }),
@@ -547,8 +551,7 @@ function facilities(g: Game) {
 
 function forgeActive(g: Game) {
   const intake = facilities(g).find((b) => b.name === '取水板')
-  const hourOfDay = (g.time % day) / hour
-  return intake?.open && g.time - (intake.ready ?? 0) >= 1800 && hourOfDay >= 8 && hourOfDay < 16
+  return !!intake && blowing(intake, g.time)
 }
 
 function splash(g: Game, p: Prop) {
@@ -579,21 +582,23 @@ function advanceMachines(g: Game) {
         }
         break
       case 'ふいご': {
-        const phase = g.tick % 180
-        p.stage = forgeActive(g) ? (phase < 30 ? 1 : phase < 60 ? 2 : 0) : 0
+        const phase = g.tick % vent.period
+        // 取水再開直後や朝八時に予告のない噴出を始めない。
+        const running = forgeActive(g) && (phase === 0 || !!p.stage)
+        p.stage = running
+          ? phase < vent.warning
+            ? 1
+            : phase < vent.warning + vent.burst
+              ? 2
+              : 0
+          : 0
         if (p.stage === 1 && phase === 0) {
           sound(g, p, 'ふいご', 12)
           if (distance(p, g.player) < 5) notify(g, '白い蒸気が漏れている。炉の前を離れよう')
         }
-        if (
-          p.stage === 2 &&
-          p.ready !== Math.floor(g.tick / 180) &&
-          p.floor === g.player.floor &&
-          Math.abs(g.player.x - p.x) <= 0.6 &&
-          g.player.y - p.y >= 0.5 &&
-          g.player.y - p.y <= 3.5
-        ) {
-          p.ready = Math.floor(g.tick / 180)
+        const cycle = Math.floor(g.tick / vent.period)
+        if (p.stage === 2 && p.ready !== cycle && inSteam(g.player, p)) {
+          p.ready = cycle
           g.player.hp = Math.max(0, g.player.hp - 12)
           g.player.hit = 6
           notify(g, '蒸気でやけどした')
