@@ -1,7 +1,10 @@
 import { generate } from './land'
-// DedicatedWorker の postMessage は送信先を持たない。
-self.addEventListener('message', (event: MessageEvent<number>) => {
-  const result = generate(event.data)
+import { generatorVersion } from './version'
+import type { Proposal, TerrainReply } from './generation'
+
+self.addEventListener('message', ({ data }: MessageEvent<Proposal>) => {
+  const result: TerrainReply = { ...data, version: generatorVersion, land: generate(data.seed) }
+  // DedicatedWorker の postMessage は送信先を持たない。
   // oxlint-disable-next-line unicorn/require-post-message-target-origin
   self.postMessage(result)
 })
