@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { expect, test } from 'vitest'
 import design from '../data/design.json'
 import ecology from '../data/ecology.json'
@@ -35,9 +36,9 @@ test('12件の反応規則は方向と発生条件を持つ', () => {
   }
   expect(rules).toHaveLength(12)
   for (const [from, to, key, response] of rules) {
+    assert.ok(from && to && key && response)
     expect(names.has(from)).toBe(true)
     expect(names.has(to) || to === 'undead').toBe(true)
-    expect(response).toBeTruthy()
     expect(condition(key, positive)).toBe(true)
     expect(condition(key, { distance: 35 })).toBe(false)
   }
@@ -53,7 +54,7 @@ test('同順位なら現在の相手を優先し、距離とIDで順序を確定
   expect(choose(same.toReversed())).toBe(4)
   expect(choose(same, 8)).toBe(8)
   expect(choose([...same, { id: 10, distance2: 16, eligible: true, priority: 1 }], 8)).toBe(10)
-  expect(choose([{ ...same[0], eligible: false }])).toBeUndefined()
+  expect(choose([{ id: 8, distance2: 9, priority: 2, eligible: false }])).toBeUndefined()
 })
 
 const actor = {
@@ -102,7 +103,7 @@ test('視線による減速は18 tickで始まり、遮蔽が30 tick続くと解
 })
 
 test('鬼火は霧の夜に指定の3地点でのみ発生する', () => {
-  expect(ecology.ambient[0].points).toBe(3)
+  expect(ecology.ambient.find((a) => a.id === 'wisp')?.points).toBe(3)
   expect(wisp(true, true, 2)).toBe(true)
   expect(wisp(true, true, 3)).toBe(false)
   expect(wisp(false, true, 0)).toBe(false)

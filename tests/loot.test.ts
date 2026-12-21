@@ -33,7 +33,7 @@ test('予備包帯は鍵のかかった棚と到達不能な棚を除き、抽�
   expect(pickSpareBandage(slots, 0)?.id).toBe('E01')
   expect(pickSpareBandage(slots, 1 - Number.EPSILON)?.id).toBe('W04')
   expect(() => pickSpareBandage(slots, 1)).toThrow(RangeError)
-  expect(() => pickSpareBandage([...slots, slots[0]], 0)).toThrow('duplicate slot')
+  expect(() => pickSpareBandage([...slots, ...slots], 0)).toThrow('duplicate slot')
 })
 
 const emptyTotals = { ward: 0, guard: 0, house: 0, shed: 0, raided: 0, far: 0 }
@@ -58,10 +58,9 @@ test('予備包帯の配置は候補順に依存せず、1万シードの集計�
     assert.equal(pickSpareBandage(slots.toReversed(), roll)?.id, selected.id)
     record(weighted, selected)
     const id = baseline[Math.floor(roll * baseline.length)]
-    record(
-      uniform,
-      slots.find((slot) => slot.id === id)!,
-    )
+    const comparison = slots.find((slot) => slot.id === id)
+    assert.ok(comparison)
+    record(uniform, comparison)
   }
   expect(uniform).toEqual({
     ward: 2523,

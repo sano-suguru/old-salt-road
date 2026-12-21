@@ -20,8 +20,10 @@ function showSamples(gl: WebGL2RenderingContext) {
   }
 
   function draw() {
-    const [name, rows] = samples[select.selectedIndex]
-    if (typeof name !== 'string' || typeof rows === 'string')
+    const sample = samples[select.selectedIndex]
+    if (!sample) throw new Error('画素見本が選択されていません')
+    const [name, rows] = sample
+    if (typeof name !== 'string' || !Array.isArray(rows) || !rows[0])
       throw new Error('見本の形式が不正です')
     const size = 16
     const left = (W - rows[0].length * size) / 2
@@ -32,8 +34,11 @@ function showSamples(gl: WebGL2RenderingContext) {
     gl.enable(gl.SCISSOR_TEST)
     for (const [y, row] of rows.entries()) {
       for (let x = 0; x < row.length; x++) {
-        if (row[x] === '.') continue
-        const rgb = Number.parseInt(colors[row[x]], 16)
+        const token = row.charAt(x)
+        if (token === '.') continue
+        const color = colors[token]
+        if (!color) throw new Error(`未定義の色です（${token}）`)
+        const rgb = Number.parseInt(color, 16)
         gl.scissor(left + x * size, H - top - (y + 1) * size, size, size)
         gl.clearColor((rgb >> 16) / 255, ((rgb >> 8) & 255) / 255, (rgb & 255) / 255, 1)
         gl.clear(gl.COLOR_BUFFER_BIT)

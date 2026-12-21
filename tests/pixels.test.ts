@@ -38,7 +38,7 @@ test.each(cases)('%i×%i の表示領域、入力座標、整数倍転送', (wid
     [x, y - 1],
     [x + v.w, y],
     [x, y + v.h],
-  ])
+  ] as const)
     assert.equal(pointer(v, box, a, b), null)
   for (const ratio of [1, 1.25, 1.5, 2]) {
     const css = { left: 12, top: 35, width: width / ratio, height: height / ratio }
@@ -47,7 +47,7 @@ test.each(cases)('%i×%i の表示領域、入力座標、整数倍転送', (wid
       [639.5, 359.5],
       [320, 180],
       [3.25, 177.5],
-    ]) {
+    ] as const) {
       const p = pointer(v, css, 12 + (x + u * n) / ratio, 35 + (y + w * n) / ratio)!
       approx(p.x, u)
       approx(p.y, w)
@@ -113,7 +113,7 @@ test('内部解像度に満たない領域では描画しない', () => {
     [639, 360],
     [640, 359],
     [NaN, 720],
-  ])
+  ] as const)
     assert.equal(viewport(w, h), null)
 })
 
@@ -153,7 +153,10 @@ test('描画速度にかかわらず同じ時刻に同じコマを選ぶ', () =>
 
 test('低画質の装飾上限は通常画質以下', () => {
   const low: Record<string, number> = limit.low
-  for (const [key, normal] of Object.entries(limit.normal)) assert.ok(low[key] <= normal, key)
+  for (const [key, normal] of Object.entries(limit.normal)) {
+    const value = low[key]
+    assert.ok(value !== undefined && value <= normal, key)
+  }
 })
 
 test('画素見本5枚の寸法と色を確認する', () => {
@@ -164,7 +167,7 @@ test('画素見本5枚の寸法と色を確認する', () => {
     assert.equal(rows.length, 16)
     for (const row of rows) {
       assert.equal(row.length, 16)
-      for (const token of row) if (token !== '.') assert.match(colors[token], /^[0-9a-f]{6}$/)
+      for (const token of row) if (token !== '.') assert.match(colors[token] ?? '', /^[0-9a-f]{6}$/)
     }
   }
 })
