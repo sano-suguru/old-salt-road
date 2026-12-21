@@ -1,3 +1,4 @@
+import { water } from '../world/terrain'
 import design from '../../data/design.json'
 import { addProp, barrier, gap, intercept, move } from '../world/space'
 import {
@@ -15,6 +16,7 @@ import {
   type Stack,
 } from './model'
 import { stack } from './catalog'
+import { salvage } from './build'
 
 export type CombatInput = {
   attack: boolean
@@ -58,11 +60,21 @@ function drop(g: Game, at: Pos, item: Stack, name: string) {
 }
 export function breakPart(g: Game, d: Prop, damage: number) {
   if (d.hp <= 0 || (d.open && d.kind === 'door')) return
+  // 窓枠は板を外した後も通行を止める。板の耐久だけを削る。
+  if (d.kind === 'window' && !d.reinforced) return
   d.hp = Math.max(0, d.hp - damage)
+  if (d.kind === 'window' && d.hp <= 24) {
+    d.hp = 24
+    d.reinforced = false
+    d.barred = false
+    sound(g, d, '板が割れる', 22)
+    return
+  }
   if (d.hp) {
     sound(g, d, '戸を叩く', 9)
     return
   }
+  if (d.kind === 'door' || d.kind === 'wall') salvage(g, d, 'plank')
   sound(g, d, d.kind === 'stone' ? '石が崩れる' : '板が割れる', 22)
 }
 export function displace(g: Game, a: Player | Actor, dir: number, d: number) {
@@ -81,6 +93,7 @@ export function wound(g: Game, a: Actor, damage: number) {
   a.hit = 6
   sound(g, a, a.hp ? '肉を打つ' : '倒れる', 9)
   if (a.hp) return
+  a.diedAt = g.time
   a.z = 0
   a.windup = 0
   a.cooldown = 0
@@ -216,7 +229,7 @@ function swipe(g: Game, w: Weapon, item: Stack, elapsed: number, duration: numbe
   if (
     !hits.length &&
     (w.id === 'axe' || w.id === 'poleaxe') &&
-    ['door', 'wall', 'post', 'window'].includes(wall.kind)
+    (['door', 'wall', 'post'].includes(wall.kind) || (wall.kind === 'window' && wall.reinforced))
   ) {
     breakPart(g, wall, w.id === 'poleaxe' ? 18 : p.job === '工兵' ? 15 : 10)
     wear(item)
@@ -385,11 +398,30 @@ function flight(g: Game, shot: Shot) {
   shot.y += t * shot.dy
   shot.z = (shot.z ?? 1) + t * (shot.dz ?? 0)
   shot.range = Math.max(0, shot.range - t)
+  if (shot.x < 0 || shot.x >= 3072 || shot.y < 0 || shot.y >= 2048) {
+    shot.range = 0
+    shot.x = Math.max(0, Math.min(3072 - 0.001, shot.x))
+    shot.y = Math.max(0, Math.min(2048 - 0.001, shot.y))
+  }
   if (shot.range > 1e-8 && !wall && !target) return true
   if (target) impact(g, w, target, shot, 1)
   sound(g, shot, w.id === 'sling' ? '石が砕ける' : '着弾', w.noiseM![1]!)
-  if (shot.cargo) drop(g, shot, shot.cargo, '投槍')
-  else if (
+  if (shot.cargo) {
+    const azimuth = Math.atan2(shot.dy, shot.dx) + Math.PI
+    let shore = pos(shot)
+    if (shore.floor === 0) {
+      for (
+        let i = 0;
+        i < 120 && ['river', 'canal'].includes(water(shore.x, shore.y, g.template) ?? '');
+        i++
+      ) {
+        const next = forward(shore, azimuth, 0.1)
+        if (next.x < 0 || next.x >= 3072 || next.y < 0 || next.y >= 2048) break
+        shore = next
+      }
+    }
+    drop(g, shore, shot.cargo, '投槍')
+  } else if (
     !target &&
     w.id !== 'sling' &&
     (!wall || ['wall', 'door', 'tree', 'post'].includes(wall.kind))

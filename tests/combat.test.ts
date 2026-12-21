@@ -268,3 +268,41 @@ for (const w of design.weapons) {
     }
   })
 }
+test('這う死者は閉じた戸を避け、迂回中の再開で足元がずれない', () => {
+  const g = game('這う死者', 3),
+    gate = door(g, 1.5)
+  sound(g, g.player, '鐘', 32)
+  advance(g, 25)
+  const copy = structuredClone(g)
+  advance(g, 135)
+  advance(copy, 135)
+  expect(copy).toEqual(g)
+  expect(gate.hp).toBe(40)
+  expect(distance(g.player, g.actors[0]!)).toBeLessThanOrEqual(1.1)
+})
+test('窓の補強だけが外れ、破壊音と戸の回収材はそれぞれ一度だけ', () => {
+  const g = game('歩く死者', 20),
+    window = door(g, 0.6)
+  Object.assign(window, { kind: 'window', hp: 48, barred: true, reinforced: true })
+  equip(g, 'axe')
+  for (let i = 0; i < 4; i++) {
+    g.player.stamina = 100
+    advance(g, 35, { attack: true })
+  }
+  expect(window.hp).toBe(24)
+  expect(window.barred).toBe(false)
+  expect(g.noises.filter((n) => n.name === '板が割れる')).toHaveLength(1)
+  Object.assign(window, { kind: 'door', hp: 10 })
+  g.player.stamina = 100
+  advance(g, 35, { attack: true })
+  expect(g.props.filter((b) => b.items[0]?.item === 'plank')).toHaveLength(1)
+})
+test('飛び道具を世界の外へ置かない', () => {
+  const g = game('歩く死者', 30)
+  g.player.x = 0.1
+  g.player.items = kit('弓兵')
+  g.tick++
+  fight(g, { attack: true, guard: true, push: false, aim: { ...origin, x: -1 } })
+  expect(g.shots).toHaveLength(0)
+  expect(g.props[0]?.x).toBe(0)
+})

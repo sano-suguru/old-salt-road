@@ -1,3 +1,5 @@
+import { detour } from '../world/detour'
+import { water } from '../world/terrain'
 import ecology from '../../data/ecology.json'
 import { barrier, blocked, gap, inside, intercept, move, nearby } from '../world/space'
 import {
@@ -65,7 +67,8 @@ export type CombatState = {
   retreat?: number
   feast?: number
   ignoreFood?: number
-  height?: number
+  waypoint?: Pos
+  replan?: number
 }
 type Target = Actor | Player
 type Attack = {
@@ -143,7 +146,7 @@ function direct(g: Game, a: Pos, b: Pos) {
   }
   return attenuation
 }
-export function audibility(g: Game, a: Actor, n: Noise) {
+export function audibility(g: Game, a: Pos, n: Noise) {
   const d = distance(a, n)
   if (d > n.radius) return -Infinity
   let cost = direct(g, a, n)
@@ -514,7 +517,7 @@ function dash(g: Game, a: Actor, s: Attack, targets: Target[], pending: (() => v
   if (!stop) {
     a.x = next.x
     a.y = next.y
-    if (a.z) a.z *= Math.max(0, 1 - step / c.dash!)
+    if (a.z) a.z *= c.dash ? Math.max(0, 1 - step / c.dash) : 0
     c.dash = Math.max(0, c.dash! - step)
     const target = targets
       .filter(
@@ -547,7 +550,7 @@ function dash(g: Game, a: Actor, s: Attack, targets: Target[], pending: (() => v
 function advance(g: Game, a: Actor, s: Attack) {
   const c = state(a),
     target = a.target ?? a.home
-  if (a.z || distance(a, target) < 0.12) return
+  if (a.z || distance(a, target) < 0.12 || target.floor !== a.floor) return
   const obstacle = barrier(g, a, target)
   if (obstacle?.kind === 'door' && gap(a, obstacle) < s.reach) {
     if (a.name === '人狼' && !obstacle.barred) {
@@ -562,21 +565,71 @@ function advance(g: Game, a: Actor, s: Attack) {
       return
     }
   }
-  const speed = a.name === '走る死者' && (c.runUntil ?? 0) < g.tick ? 1.4 : s.speed
+  if (c.waypoint && distance(a, c.waypoint) < 0.025) delete c.waypoint
+  if (
+    a.name === '人狼' &&
+    obstacle?.kind === 'door' &&
+    obstacle.barred &&
+    obstacle.house &&
+    c.entry !== obstacle.id
+  ) {
+    const other = nearby(g, a, 16).find(
+      (d) => d.house === obstacle.house && d.kind === 'door' && d.id !== obstacle.id,
+    )
+    if (other) {
+      c.entry = obstacle.id
+      mark(a, other)
+      sound(g, a, '窓の外の息', 5)
+      return
+    }
+  }
+  const passDoor = obstacle?.kind === 'door' && (s.wood || (a.name === '人狼' && !obstacle.barred))
+  if (
+    !c.waypoint &&
+    !passDoor &&
+    (obstacle || blocked(g, forward(a, angle(a, target), 0.2), radius(a))) &&
+    (c.replan ?? 0) <= g.tick
+  ) {
+    const waypoint = detour(g, a, target, radius(a))
+    if (waypoint) c.waypoint = waypoint
+    c.replan = g.tick + (waypoint ? 2 : 30)
+  }
+  const dest = c.waypoint ?? target
+  const onBank = water(a.x, a.y, g.template) !== 'ford'
+  const speed =
+    onBank && a.name === '溺死者'
+      ? 0.65
+      : onBank && a.name === '水馬'
+        ? 2
+        : a.name === '走る死者' && (c.runUntil ?? 0) < g.tick
+          ? 1.4
+          : s.speed
   const prev = pos(a),
-    step = Math.min(speed / 30, distance(a, target))
-  a.angle = angle(a, target)
+    step = Math.min(speed / 30, distance(a, dest))
+  a.angle = angle(a, dest)
   const point = forward(a, a.angle, step)
   if (c.quarry === g.player.id && distance(a, g.player) < 0.62) return
   move(g, a, point.x - a.x, point.y - a.y, radius(a))
   a.moving = distance(a, prev) > 0.001
+  if (!a.moving) delete c.waypoint
 }
 export function fight(g: Game, input: CombatInput) {
   const p = g.player,
     pending: (() => void)[] = []
   if (p.hit) p.hit--
   const sounds = g.noises.filter((n) => n.tick === g.tick - 1)
-  const actors = g.actors.filter((a) => distance(a, p) <= 72 || a.windup || a.combat)
+  const actors = g.actors.filter(
+    (a) =>
+      distance(a, p) <= 72 ||
+      a.windup ||
+      a.cooldown ||
+      a.hit ||
+      (a.combat &&
+        (a.combat.dash !== undefined ||
+          a.combat.stare ||
+          a.combat.feast ||
+          (a.combat.outside ?? 0) < 90)),
+  )
   const targets: Target[] = [p, ...actors]
   let exposed = false
   for (const [index, a] of actors.entries()) {
@@ -601,7 +654,7 @@ export function fight(g: Game, input: CombatInput) {
     const behavior = schedule(
       ecology.timing,
       {
-        id: index,
+        id: Number(a.id.match(/\d+$/)?.[0] ?? index),
         distance: d,
         asleep: false,
         outsideTicks: c.outside,
@@ -611,7 +664,10 @@ export function fight(g: Game, input: CombatInput) {
       },
       g.tick,
     )
-    if (behavior.asleep) continue
+    if (behavior.asleep) {
+      a.moving = false
+      continue
+    }
     a.moving = false
     if (a.search && !--a.search) {
       delete a.target
@@ -657,4 +713,5 @@ export function fight(g: Game, input: CombatInput) {
   strike(g, input)
   projectiles(g)
   for (const apply of pending) apply()
+  if (p.slow && !actors.some((a) => a.name === 'バジリスク' && a.hp)) p.slow = false
 }
