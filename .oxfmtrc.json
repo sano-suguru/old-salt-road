@@ -1,0 +1,14 @@
+{
+  "semi": false,
+  "singleQuote": true,
+  "ignorePatterns": [
+    "docs/**/*.md",
+    "docs/reference/*.json",
+    "docs/reference/check-*.ts",
+    "docs/reference/ecology.ts",
+    "docs/reference/loot-check.ts",
+    "docs/reference/pixels.ts",
+    "pnpm-lock.yaml",
+    "AGENTS.md"
+  ]
+}
