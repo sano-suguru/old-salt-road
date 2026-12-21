@@ -1,17 +1,14 @@
 import { test, expect } from '@playwright/test'
 import { appendFileSync, readFileSync } from 'node:fs'
-import { start } from '../src/game/simulation'
-import { generate } from '../src/world/land'
-import { parse } from '../src/save/check'
-import { pos } from '../src/game/model'
+import type { Game, Pos } from '../src/game/model'
+const pos = ({ x, y, floor }: Pos) => ({ x, y, floor })
+const parse = (data: string) => JSON.parse(data) as Game
 
 // 実時間で操作する。死亡や補給の影響を分けるため、閉めた農家の中から出発。
 test('27節　四方位・三倍率・二品質を切替えながら60分間歩く', async ({ page }, info) => {
   const duration = Number(process.env.OSR_SECONDS ?? 3600) * 1000
   expect(duration).toBeGreaterThan(0)
-  const g = start(generate(518), 518, '従士')
-  const room = g.houses.find((h) => h.id === 'D-h0')!
-  Object.assign(g.player, pos(room))
+  const g = parse(readFileSync('coverage/farm.json', 'utf8'))
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto('/')

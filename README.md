@@ -46,6 +46,7 @@ WebGL 2 と IndexedDB が使えるブラウザで「世界を選ぶ」→「新�
 | `pnpm test`         | Vitest でゲームのロジック、描画計算、設定データを検査                                   |
 | `pnpm test:seeds`   | 生成検査をまとめてビルドし、0〜999の地図と全職の支給品を検査。件数は `OSR_SEEDS` で指定 |
 | `pnpm test:quick`   | 単体試験のワーカーを再利用。変更中の短い反復用                                          |
+| `pnpm test:soak`    | 配布ビルドで60分間移動し、表示設定と保存再開を確認                                      |
 | `pnpm test:release` | 配布ビルドを起動し、村から納骨堂までの4地点の記録を取り込んで撮影                       |
 | `pnpm test:e2e`     | Playwright で初動、保存復帰、音声、画素を確認。ポート5174で Vite を自動起動・終了       |
 | `pnpm build`        | Vite で `dist/` に出力                                                                  |
@@ -53,6 +54,10 @@ WebGL 2 と IndexedDB が使えるブラウザで「世界を選ぶ」→「新�
 `pnpm test:release` はシード518の移動試験から4地点の記録を `test-results/road/` に作り、ポート5175の製品ビルドで取り込み・描画・再保存します。画面は `test-results/release/` に残ります。通常のブラウザ試験は `test-results/` を初期化するため、必要な画像は先にコピーしてください。
 
 `OSR_EXPEDITION=1 OSR_CHECKPOINTS=1 pnpm test tests/expedition.test.ts --maxWorkers=1` で、村から六つの地下を回る従士の移動試験を実行します。街道に出る前の記録は `coverage/expedition/` に保存されます。同じ生成版と条件で、例えば砦から再検査するときは `OSR_FROM=BC` を加えます。途中からの再検査は27節の通し試験には含めません。
+
+`pnpm test:soak` は実時間を使います。シード518の農家の室内から始め、四方位の移動、カメラと品質切替、一分ごとの書き出し、最後の保存再開を行います。経過は `coverage/soak-results/` に出力します。`OSR_SECONDS=12 pnpm test:soak` は起動と操作の予行用です。
+
+`OSR_HOME=30 pnpm test tests/homelife.test.ts --maxWorkers=1` で、30日間の農家暮らしを徒歩で進めます。戦闘・設備を含むCPU試験で、保存先は `coverage/homelife/` です。`OSR_HOME=practice` では装備を失った後の再建だけを予行し、`OSR_HOME_FROM=20 OSR_HOME=21` では19日目の保存から2日間再試験します。
 
 GitHub Actions は push とプルリクエストで `pnpm check`、`pnpm build`、`pnpm test:e2e` を実行します。
 
