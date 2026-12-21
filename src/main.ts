@@ -1,3 +1,4 @@
+import { Motion, Budget } from './view/motion'
 import { createScene } from './view/scene'
 import { pointer, relative, viewport } from './view/pixels'
 import { projection } from './view/projection'
@@ -10,7 +11,7 @@ import { map } from './ui/map'
 import { choices, reach, waterOption } from './ui/interact'
 import { step, respawn } from './game/simulation'
 import { costText, construct, plans, preview, type Part } from './game/build'
-import { type Game, type Pos, type Prop, distance, notify, pos } from './game/model'
+import { type Game, type Prop, distance, notify } from './game/model'
 import { use, work, swap, label } from './game/items'
 import { save } from './save/store'
 import { barrier, gap, inside } from './world/space'
@@ -45,8 +46,9 @@ let attack = false,
 let pane = '',
   box: Prop | null = null,
   refreshMap: (() => void) | undefined
-let prev: Pos | undefined,
-  savePending = false,
+const motion = new Motion(),
+  budget = new Budget()
+let savePending = false,
   pausedError = ''
 let cx = 0,
   cy = 0
@@ -57,7 +59,8 @@ function reset() {
   attack = guard = push = false
   held = -1
   debt = 0
-  prev = undefined
+  motion.clear()
+  budget.reset()
 }
 function close() {
   menu.replaceChildren()
@@ -336,7 +339,7 @@ function aim(g: Game) {
       const body = pr.project(a.x - cx, a.y - cy, a.z + 1)
       if (
         Math.hypot(body.x - sx, body.y - sy) < scale() * 0.65 &&
-        a.z > depth &&
+        a.z + 1 > depth &&
         !barrier(g, p, a, 'sight')
       ) {
         z = a.z + 1
@@ -442,7 +445,7 @@ function tick(g: Game) {
   }
   const axis = (a: string, b: string) => Number(keys.has(a)) - Number(keys.has(b))
   const vector = camera().unproject(axis('KeyD', 'KeyA'), axis('KeyS', 'KeyW'), 0)
-  prev = pos(g.player)
+  motion.capture(g)
   const resting = g.player.rest > 0
   step(g, { ...vector, run: keys.has('ShiftLeft'), attack, push, guard, aim: aim(g) })
   attack = push = false
@@ -486,10 +489,7 @@ function draw(g: Game, alpha: number) {
   const selected = reach(g)[0],
     target = selected && 'kind' in selected ? selected : null
   const plan = building ? preview(g, building, at, turn) : null
-  const center =
-    prev && distance(prev, p) < 0.5
-      ? { x: prev.x + (p.x - prev.x) * alpha, y: prev.y + (p.y - prev.y) * alpha }
-      : { x: p.x, y: p.y }
+  const center = motion.sample(p, alpha)
   const ranged =
     guard &&
     p.items.some(
@@ -499,9 +499,15 @@ function draw(g: Game, alpha: number) {
   const factor = ranged ? Math.min(0.4, 10 / Math.max(0.1, distance(p, at))) : 0
   cx = center.x + (at.x - p.x) * factor
   cy = center.y + (at.y - p.y) * factor
+  const shake =
+    settings.shake && !building && !ranged && p.hit
+      ? camera().unproject(p.hit % 2 ? 1 : -1, 0, 0)
+      : { x: 0, y: 0 }
   scene!(g, {
-    x: cx,
-    y: cy,
+    x: cx + shake.x,
+    y: cy + shake.y,
+    motion,
+    level: settings.low ? 3 : budget.level,
     angle,
     k: scale(),
     alpha,
@@ -567,8 +573,9 @@ function frame(now: number) {
   if (canvas.width !== Math.round(innerWidth * devicePixelRatio)) resize()
   const g = game,
     dt = Math.min(0.2, Math.max(0, (now - last) / 1000))
+  budget.measure(Math.max(0, now - last))
+  elapsed += Math.max(0, (now - last) / 1000)
   last = now
-  elapsed += dt
   debt += dt * 30
   let steps = 0
   while (debt >= 1 && steps++ < 4) {

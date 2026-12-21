@@ -11,10 +11,17 @@ export function feet(p: Paint, x: number, y: number) {
   return { x: x + u * p.cos + v * p.sin, y: y - u * p.sin + v * p.cos }
 }
 
-export function figure(p: Paint, g: Game, a: Actor | Player, blood: boolean) {
+export function figure(
+  p: Paint,
+  g: Game,
+  a: Actor | Player,
+  blood: boolean,
+  at: { x: number; y: number } = a,
+  simple = false,
+) {
   const human = 'job' in a
   const name = human ? a.job : a.name
-  const { x, y } = feet(p, a.x, a.y)
+  const { x, y } = feet(p, at.x, at.y)
   if (name === '鬼火') {
     if (a.moving)
       p.sprite(x, y, 0.55 + Math.sin(p.seconds * 3) * 0.22, 0.37, 0.55, 0x86ecf5, mat.glow)
@@ -22,7 +29,11 @@ export function figure(p: Paint, g: Game, a: Actor | Player, blood: boolean) {
   }
   const z = 'z' in a ? (a.z ?? 0) : 0
   if (a.hp <= 0) {
-    if ('harvestedAt' in a || (name === '兎' && a.items.length === 0)) return
+    if (
+      'harvestedAt' in a ||
+      ('diedAt' in a && a.diedAt !== undefined && g.time - a.diedAt >= 172800)
+    )
+      return
     if (blood) p.ground(x, y, 0.085, 1.38, 1.14, 0x6a2a1f, mat.leaf, a.angle)
     p.box(x, y, 0.09, 1.23, 0.43, 0.18, 0x584c41, mat.wood, a.angle)
     p.box(
@@ -245,7 +256,7 @@ export function figure(p: Paint, g: Game, a: Actor | Player, blood: boolean) {
   const swing = a.combat?.swing,
     phase = swing ? Math.min(1, (Math.floor(swing.elapsed / 2) * 2) / swing.duration) : 0
   // 28 層のうち脚と胴、頭を独立させ、歩幅に伴う傾きを層ごとに加える。
-  const distant = !human && !wind && Math.hypot(x - g.player.x, y - g.player.y) > 22
+  const distant = !human && !wind && Math.hypot(x - g.player.x, y - g.player.y) > (simple ? 18 : 22)
   const stride = distant ? 2 : 1
   for (let i = 0; i < 28; i += stride) {
     const h = i / 16

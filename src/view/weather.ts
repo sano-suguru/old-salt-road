@@ -24,7 +24,7 @@ export function smoke(p: Paint, x: number, y: number, z: number) {
   }
 }
 export function weather(p: Paint, g: Game, c: Camera, homes: House[]) {
-  const budget = limit[c.low ? 'low' : 'normal']
+  const budget = limit[c.low || (c.level ?? 0) > 0 ? 'low' : 'normal']
   let n = 0
   for (let i = g.noises.length - 1; i >= 0 && n < budget.particles; i--) {
     const s = g.noises[i]!

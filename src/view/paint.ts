@@ -2,6 +2,8 @@ import type { Pos, Prop } from '../game/model'
 import { Batch } from './batch'
 
 export type Camera = {
+  motion?: import('./motion').Motion
+  level?: number
   x: number
   y: number
   angle: number
@@ -45,7 +47,7 @@ export class Paint extends Batch {
     this.seconds = t
     this.lamps.fill(0)
     this.used = 0
-    this.lightLimit = camera.low ? 3 : 6
+    this.lightLimit = camera.low || (camera.level ?? 0) >= 3 ? 3 : 6
   }
   lamp(x: number, y: number, z: number, v = 1) {
     if (this.used < this.lightLimit) this.lamps.set([x, y, z, v], this.used++ * 4)

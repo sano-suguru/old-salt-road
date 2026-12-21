@@ -1,3 +1,4 @@
+import design from '../../data/design.json'
 import { type Game, distance } from '../game/model'
 import { nearby, inside, barrier } from '../world/space'
 import { margin, pipeline } from './batch'
@@ -68,9 +69,16 @@ export function compose(draw: ReturnType<typeof pipeline>) {
     }
     const hour = (g.time / 3600) % 24,
       day = player.floor ? 0 : Math.max(0, Math.min(1, hour - 5.5, 19.5 - hour))
-    let state = [c.angle, c.k, c.low, g.weather, g.props.length, Math.round(day * 30), ...cut].join(
-      '/',
-    )
+    let state = [
+      c.angle,
+      c.k,
+      c.low,
+      c.level,
+      g.weather,
+      g.props.length,
+      Math.round(day * 30),
+      ...cut,
+    ].join('/')
     for (const b of visible) {
       if (staticPart(b) && (!b.hp || b.barred || b.open))
         state += '/' + b.id + ':' + [b.hp, b.open, b.barred].join(',')
@@ -126,13 +134,25 @@ export function compose(draw: ReturnType<typeof pipeline>) {
         continue
       const home = inside(g, a)
       if (home && home !== current && barrier(g, player, a, 'sight')) continue
-      figure(p, g, a, c.blood !== false)
+      figure(p, g, a, c.blood !== false, c.motion?.sample(a, c.alpha), c.low || (c.level ?? 0) >= 2)
     }
-    figure(p, g, player, c.blood !== false)
+    figure(p, g, player, c.blood !== false, c.motion?.sample(player, c.alpha))
     for (const s of g.shots) {
       if (distance(eye, s) > radius) continue
-      const length = (s.item === 'javelin' ? 1.47 : 0.72) / Math.max(0.01, Math.hypot(s.dx, s.dy))
-      p.rod(s.x, s.y, s.z ?? 1, -s.dx * length, -s.dy * length, 0, 0.091, cream)
+      const weapon = design.weapons.find((w) => w.id === s.item)
+      const travelled = weapon ? Math.max(0, weapon.rangeM - s.range) : 0
+      const offset = (1 - c.alpha) * Math.min(travelled, (weapon?.speedMps ?? 0) / 30)
+      const length = s.item === 'javelin' ? 1.47 : 0.72
+      p.rod(
+        s.x - s.dx * offset,
+        s.y - s.dy * offset,
+        (s.z ?? 1) - (s.dz ?? 0) * offset,
+        -s.dx * length,
+        -s.dy * length,
+        -(s.dz ?? 0) * length,
+        0.091,
+        cream,
+      )
     }
     if (
       c.aim &&

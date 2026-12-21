@@ -1,3 +1,4 @@
+import { Motion, Budget } from '../src/view/motion'
 import { expect, it } from 'vitest'
 import { start } from '../src/game/simulation'
 import { generate } from '../src/world/land'
@@ -42,4 +43,24 @@ it('P04 四方位・三倍率で足の基準点を一度だけ丸める', () => 
       expect(a.x).toBeCloseTo(Math.round(b.x), 6)
       expect(a.y).toBeCloseTo(Math.round(b.y), 6)
     }
+})
+
+it('移動の中間位置を読んでも確定した足元は動かず、階を跨がない', () => {
+  const g = start(generate(82), 82, '工兵')
+  const motion = new Motion()
+  motion.capture(g)
+  g.player.x += 0.1
+  expect(motion.sample(g.player, 0.5).x).toBeCloseTo(510.05)
+  expect(g.player.x).toBe(510.1)
+  g.player.floor = -1
+  expect(motion.sample(g.player, 0.5).x).toBe(510.1)
+})
+it('遅延時は2秒ごとに1段下げ、10秒安定したら1段だけ戻す', () => {
+  const b = new Budget()
+  for (let i = 0; i < 150; i++) b.measure(40)
+  expect(b.level).toBe(3)
+  for (let i = 0; i < 624; i++) b.measure(16)
+  expect(b.level).toBe(3)
+  b.measure(16)
+  expect(b.level).toBe(2)
 })
