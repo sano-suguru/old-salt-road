@@ -166,6 +166,12 @@ function listen(g: Game, a: Actor, sounds: Noise[]) {
     left = 0
   for (const n of sounds) {
     if ((n.x === a.x && n.y === a.y) || n.radius <= 0) continue
+    if (
+      n.floor !== a.floor ||
+      n.radius < left ||
+      (n.x - a.x) ** 2 + (n.y - a.y) ** 2 > (n.radius - left) ** 2
+    )
+      continue
     const score = audibility(g, a, n)
     if (score >= left) {
       left = score
@@ -252,7 +258,8 @@ function chooseTarget(g: Game, a: Actor, actors: Actor[]) {
   const c = state(a)
   const options: Target[] = [g.player]
   for (const b of actors) {
-    if (!eligible(b) || a === b || distance(a, b) > 16) continue
+    if (a === b || a.floor !== b.floor || (a.x - b.x) ** 2 + (a.y - b.y) ** 2 > 256 || !eligible(b))
+      continue
     if (
       living(b) ||
       (a.name === '死んだ猟犬' && (b.name === '兎' || (b.name === '人狼' && night(g)))) ||
@@ -618,19 +625,36 @@ export function fight(g: Game, input: CombatInput) {
     pending: (() => void)[] = []
   if (p.hit) p.hit--
   const sounds = g.noises.filter((n) => n.tick === g.tick - 1)
+  // 表示領域と独立。遠方の生物には位置以外の処理をかけず、確定済み動作だけ終える。
   const actors = g.actors.filter(
     (a) =>
-      distance(a, p) <= 72 ||
+      (a.floor === p.floor && (a.x - p.x) ** 2 + (a.y - p.y) ** 2 <= 72 * 72) ||
       a.windup ||
       a.cooldown ||
       a.hit ||
       (a.combat &&
+        a.hp > 0 &&
         (a.combat.dash !== undefined ||
           a.combat.stare ||
           a.combat.feast ||
           (a.combat.outside ?? 0) < 90)),
   )
   const targets: Target[] = [p, ...actors]
+  // 4 mの区画ごとに同じ候補を共用。半径の判定は各個体の現在地で行う。
+  const cells = new Map<number, Actor[]>()
+  function neighborhood(a: Actor) {
+    const x = Math.floor(a.x / 4),
+      y = Math.floor(a.y / 4),
+      key = x + y * 1024 + a.floor * 1048576
+    const cached = cells.get(key)
+    if (cached) return cached
+    const local = actors.filter(
+      (b) =>
+        b.floor === a.floor && Math.abs(b.x - (x * 4 + 2)) < 19 && Math.abs(b.y - (y * 4 + 2)) < 19,
+    )
+    cells.set(key, local)
+    return local
+  }
   let exposed = false
   for (const [index, a] of actors.entries()) {
     if (a.hit) a.hit--
@@ -703,7 +727,8 @@ export function fight(g: Game, input: CombatInput) {
       continue
     }
     if (c.feast) continue
-    if ((behavior.think || a.hit === 5) && behavior.newEncounter) think(g, a, s, heard, actors)
+    if ((behavior.think || a.hit === 5) && behavior.newEncounter)
+      think(g, a, s, heard, neighborhood(a))
     if (!a.windup && !c.feast) advance(g, a, s)
   }
   const pc = state(p)
