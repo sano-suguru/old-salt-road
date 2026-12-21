@@ -6,6 +6,7 @@ import ecology from '../data/ecology.json'
 import { generateWithSurvey } from '../src/world/land'
 import { distance, region } from '../src/game/model'
 import { blocked } from '../src/world/space'
+import { checkArmory } from './armory'
 
 const loadouts = [
   ['従士', { sword: 1, shield: 1, coat: 1 }],
@@ -30,6 +31,7 @@ export function checkValley(count: number) {
       console.log('検査済み', seed, '件', Math.round(performance.now() - begins), 'ms')
     try {
       const { land: g, metrics, lengths } = generateWithSurvey(seed)
+      checkArmory(g, seed)
       farWater = Math.max(farWater, metrics.water)
       farFood = Math.max(farFood, metrics.food)
       templates[g.template!]!++
