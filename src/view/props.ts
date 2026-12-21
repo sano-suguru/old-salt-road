@@ -1,3 +1,4 @@
+import { roadside } from './roadside'
 import { furniture } from './furniture'
 import { distance, type Game, type Prop, type House } from '../game/model'
 import { machine } from './mill'
@@ -152,6 +153,8 @@ export function prop(p: Paint, g: Game, b: Prop, home: House | undefined, cut: b
     return
   }
   if (treatment(p, b, cut)) return
+  if (b.id.startsWith('road-') && roadside(p, b, cut || (b.kind === 'tree' && prune(p, g, b))))
+    return
   if (b.name === '教会の雨樋' || b.name === '町の雨樋' || b.name === '雨樋') {
     gutter(p, g, b)
     return
@@ -275,7 +278,7 @@ export function prop(p: Paint, g: Game, b: Prop, home: House | undefined, cut: b
         0,
         grave ? 0.45 : 0.17,
         0.18,
-        b.kind === 'post' ? 2.59 : 1.44,
+        b.name === '軒柱' ? 3.25 : b.kind === 'post' ? 2.59 : 1.44,
         grave ? rock : wood,
       )
       if (b.kind !== 'post') p.box(x, y, 1, grave ? 0.87 : 1.37, 0.245, 0.26, grave ? rock : oak)
