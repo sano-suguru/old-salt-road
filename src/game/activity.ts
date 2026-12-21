@@ -1,0 +1,104 @@
+import ecology from '../../data/ecology.json'
+import { pos, type Game, type Pos, type Player, type Actor, type Noise } from './model'
+import { human, living } from './strikes'
+
+// 固定ID末尾の思考位相のみ使い回す。末尾が数字でない旧個体の位相は
+// 活動中の並びに依存するので各tickの添字を使う。
+const offsets = new WeakMap<Actor, number>()
+export function phase(a: Actor, index: number) {
+  const offset = offsets.get(a)
+  if (offset !== undefined) return offset
+  const tail = a.id.match(/\d+$/)
+  if (!tail) return index
+  const value = Number(tail[0])
+  offsets.set(a, value)
+  return value
+}
+
+export function investigates(a: Actor) {
+  return human(a) || a.name === '納骨堂の巨人'
+}
+const { sleepM, settleTicks } = ecology.timing
+export function active(a: Actor, p: Player, sounds: Noise[]) {
+  if (a.floor === p.floor) {
+    const dx = a.x - p.x
+    if (Math.abs(dx) <= sleepM && dx * dx + (a.y - p.y) ** 2 <= sleepM * sleepM) return true
+  }
+  if (a.windup || a.cooldown || a.hit) return true
+  if (a.hp <= 0) return false
+  const c = a.combat
+  if (
+    c &&
+    (c.dash !== undefined ||
+      c.stare ||
+      c.feast ||
+      c.returnUntil !== undefined ||
+      (c.outside ?? 0) < settleTicks)
+  )
+    return true
+  if (sounds.length && investigates(a))
+    for (const n of sounds)
+      if (n.floor === a.floor && (n.x - a.x) ** 2 + (n.y - a.y) ** 2 <= n.radius ** 2) return true
+  return false
+}
+
+// 前回から各軸8m以内なら、半径72mに入れる個体は前回の±80mに含まれる。
+// その外で自律的に動く住民・兎・鬼火と、確定済みの行動は常に候補に残す。
+// 音源・攻撃はこの範囲の外にも影響するので、そのtickは全員を照合し直す。
+// 停止した人型を除いた配列も、元の順を保っておく。
+const margin = 8,
+  extent = sleepM + margin
+type Area = {
+  center: Pos
+  tick: number
+  actors: Actor[]
+  size: number
+  pool: Actor[]
+  others: Actor[]
+  still: Pos | undefined
+}
+const areas = new WeakMap<Game, Area>()
+export function candidates(g: Game, sounds: Noise[]) {
+  const p = g.player
+  const last = areas.get(g)
+  if (
+    last &&
+    last.actors === g.actors &&
+    last.size === g.actors.length &&
+    last.tick + 1 === g.tick &&
+    !sounds.length &&
+    !g.shots.length &&
+    last.center.floor === p.floor &&
+    Math.abs(last.center.x - p.x) <= margin &&
+    Math.abs(last.center.y - p.y) <= margin
+  ) {
+    last.tick = g.tick
+    return last
+  }
+  const pool: Actor[] = [],
+    others: Actor[] = []
+  for (let i = 0; i < g.actors.length; i++) {
+    const a = g.actors[i]!
+    if (
+      (a.floor === p.floor && Math.abs(a.x - p.x) <= extent && Math.abs(a.y - p.y) <= extent) ||
+      living(a) ||
+      a.name === '兎' ||
+      a.name === '鬼火' ||
+      active(a, p, sounds)
+    ) {
+      pool.push(a)
+      if (!human(a)) others.push(a)
+    }
+  }
+  const area: Area = {
+    center: pos(p),
+    actors: g.actors,
+    size: g.actors.length,
+    tick: g.tick,
+    pool,
+    others,
+    still: undefined,
+  }
+  areas.set(g, area)
+  return area
+}
