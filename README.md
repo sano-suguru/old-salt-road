@@ -53,7 +53,7 @@ WebGL 2 と IndexedDB が使えるブラウザで「世界を選ぶ」→「新�
 
 `pnpm test:release` はシード518の移動試験から4地点の記録を `test-results/road/` に作り、ポート5175の製品ビルドで取り込み・描画・再保存します。画面は `test-results/release/` に残ります。通常のブラウザ試験は `test-results/` を初期化するため、必要な画像は先にコピーしてください。
 
-`OSR_EXPEDITION=1 OSR_CHECKPOINTS=1 pnpm test tests/expedition.test.ts --maxWorkers=1` で、村から六つの地下を回る従士の移動試験を実行します。街道に出る前の記録は `coverage/expedition/` に保存されます。同じ生成版と条件で、例えば砦から再検査するときは `OSR_FROM=BC` を加えます。途中からの再検査は27節の通し試験には含めません。
+`OSR_EXPEDITION=1 OSR_CHECKPOINTS=1 pnpm test tests/expedition.test.ts --maxWorkers=1` で、村から六つの地下を回る従士の移動試験を実行します。街道に出る前の記録は `coverage/expedition/` に保存されます。同じ生成版と条件で、例えば砦から再検査するときは `OSR_FROM=BC` を加えます。途中からの再検査は27節の通し試験には含めません。帰宅まで記録した後に `OSR_CARGO=1 pnpm test:release` を実行すると、舟と荷車に乗ったままの記録も製品ビルドに読み込み、移動してから積み荷を検査します。
 
 `pnpm test:soak` は実時間を使います。シード518の農家の室内から始め、四方位の移動、カメラと品質切替、一分ごとの書き出し、最後の保存再開を行います。経過は `coverage/soak-results/` に出力します。`OSR_SECONDS=12 pnpm test:soak` は起動と操作の予行用です。
 
