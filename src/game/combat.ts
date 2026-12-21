@@ -1,3 +1,4 @@
+import { barred, forestPatrol, fleePack } from './trail'
 import { phase, candidates, active, investigates } from './activity'
 import { shallows, shoreTarget, waterCall } from './shore'
 import { warm } from './heat'
@@ -6,7 +7,7 @@ export { audibility } from '../world/acoustics'
 import { detour } from '../world/detour'
 import { water } from '../world/terrain'
 import ecology from '../../data/ecology.json'
-import { barrier, blocked, gap, intercept, move, nearby } from '../world/space'
+import { barrier, blocked, gap, intercept, move, nearby, clearBag } from '../world/space'
 import {
   distance,
   pos,
@@ -44,6 +45,7 @@ export type CombatState = {
   quarry?: string
   victim?: string
   entry?: string
+  trail?: number
   mount?: string
   snack?: string
   special?:
@@ -143,6 +145,7 @@ function listen(g: Game, a: Actor, sounds: Noise[]) {
     left = 0
   for (const n of sounds) {
     if (g.generatorVersion >= 4 && a.name === '溺死者' && !waterCall(a, n)) continue
+    if (a.name === '人狼' && n.name === '窓の外の息') continue
     // 上空で翼を広げた音に向かって、着地より先に路面を突進しない。
     if (a.name === '首のない軍馬' && ['翼を広げる', '翼をたたむ', '大きな羽音'].includes(n.name))
       continue
@@ -194,6 +197,7 @@ function food(g: Game, a: Actor, actors: Actor[]) {
       const fish = bag.items.find((s) => s.item === 'fish')!
       fish.expires?.shift()
       if (!--fish.count) bag.items.splice(bag.items.indexOf(fish), 1)
+      clearBag(g, bag)
       c.feast = 240
       c.ignoreFood = g.tick + 1140
       sound(g, a, '魚を噛む', 6)
@@ -340,6 +344,10 @@ function think(g: Game, a: Actor, s: Attack, heard: Heard | undefined, actors: A
       return
     }
     if (heard?.name === '吠え声' && distance(a, heard) <= 10) c.retreat = g.tick + 90
+    if (g.generatorVersion >= 5 && c.beast && a.hp > 28 && (c.retreat ?? 0) > g.tick) {
+      fleePack(g, a)
+      return
+    }
     if (!c.beast || a.hp <= 28 || (c.retreat ?? 0) > g.tick) {
       delete c.quarry
       if (distance(a, p) < 4 && !c.beast) mark(a, forward(a, angle(p, a), 3))
@@ -393,6 +401,15 @@ function think(g: Game, a: Actor, s: Attack, heard: Heard | undefined, actors: A
       // 古い生成版では坑口の熱い床が未登録なので、従来どおり取水板を目標にする。
       const rest = intake && night(g) && warm(intake, g.time) ? (a.work ?? intake) : a.home
       if (!a.target || distance(a.target, rest) > 0.01) mark(a, rest)
+      return
+    }
+    if (
+      g.generatorVersion >= 5 &&
+      !a.search &&
+      !heard &&
+      (name === '死んだ猟犬' || name === '人狼')
+    ) {
+      forestPatrol(g, a)
       return
     }
     if (heard) {
@@ -471,9 +488,13 @@ function finish(g: Game, a: Actor, s: Attack, targets: Target[], pending: (() =>
     c.stare = 60
     c.gazeUntil = g.tick + 180
   }
-  if (c.special === 'shift') c.beast = night(g)
+  if (c.special === 'shift') {
+    c.beast = night(g)
+    delete c.trail
+    delete c.warned
+  }
   if (c.special === 'open') {
-    const door = nearby(g, a, 1).find((p) => p.id === c.entry && p.hp && !p.barred)
+    const door = nearby(g, a, s.reach).find((p) => p.id === c.entry && p.hp && !barred(p))
     if (door) {
       door.open = true
       sound(g, door, '掛け金が外れる', 6)
@@ -579,7 +600,7 @@ function advance(g: Game, a: Actor, s: Attack, local: boolean) {
   if (grille && gap(a, obstacle) <= radius(a) + 0.05) return
   if (obstacle?.kind === 'door' && gap(a, obstacle) < s.reach) {
     if (!local) return
-    if (a.name === '人狼' && !obstacle.barred) {
+    if (a.name === '人狼' && !barred(obstacle)) {
       c.entry = obstacle.id
       prepare(g, a, 'open', 33, '掛け金が鳴る', 6)
       return
@@ -593,6 +614,7 @@ function advance(g: Game, a: Actor, s: Attack, local: boolean) {
   }
   if (
     a.name === '人狼' &&
+    !(g.generatorVersion >= 5 && c.warned) &&
     obstacle?.kind === 'door' &&
     obstacle.barred &&
     obstacle.house &&
@@ -608,7 +630,7 @@ function advance(g: Game, a: Actor, s: Attack, local: boolean) {
       return
     }
   }
-  const passDoor = obstacle?.kind === 'door' && (s.wood || (a.name === '人狼' && !obstacle.barred))
+  const passDoor = obstacle?.kind === 'door' && (s.wood || (a.name === '人狼' && !barred(obstacle)))
   if (
     !c.waypoint &&
     !passDoor &&
@@ -757,8 +779,14 @@ export function fight(g: Game, input: CombatInput) {
       (g.tick >= c.returnUntil || (!a.search && distance(a, a.home) < 0.12))
     )
       delete c.returnUntil
-    if (behavior.asleep && c.returnUntil === undefined) continue
+    // 目撃後に別階へ逃げられても、死者は最後の地点の捜索と帰還を済ませる。
+    // 遠くでは新たな標的や戸を攻撃しない。塞がれた帰路の探索には上限を置く。
+    if (behavior.asleep && c.returnUntil === undefined && !(a.search && human(a))) continue
     if (a.search && !--a.search) {
+      if (human(a)) {
+        const speed = a.name === '走る死者' ? 1.4 : s.speed
+        c.returnUntil = g.tick + Math.ceil((30 * distance(a, a.home)) / speed) + 120
+      }
       delete a.target
       delete c.quarry
       delete c.waypoint
@@ -803,7 +831,8 @@ export function fight(g: Game, input: CombatInput) {
     }
     if (c.feast) {
       if (!--c.feast) {
-        const corpse = actors.find((b) => b.id === c.snack)
+        // 食事中に階を移ると、地上の死体は活動個体の配列から外れる。
+        const corpse = g.actors.find((b) => b.id === c.snack)
         if (corpse && distance(a, corpse) < 1) state(corpse).eaten = true
         delete c.snack
       }
