@@ -203,7 +203,10 @@ export function checkWorld(g: Game) {
   const houses = new Set<string>()
   for (const h of g.houses) {
     register(h.id)
-    requireField(rect(h), '建物')
+    requireField(
+      rect(h) && (h.history === undefined || ['raid', 'moved', 'intact'].includes(h.history)),
+      '建物',
+    )
     houses.add(h.id)
   }
   for (const prop of g.props) {

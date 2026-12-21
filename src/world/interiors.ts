@@ -1,0 +1,425 @@
+import { stack } from '../game/catalog'
+import type { House, Kind, Prop } from '../game/model'
+
+type Draw = (id: string, purpose: string, index?: number) => number
+type Put = (kind: Kind, name: string, x: number, y: number, w: number, h: number) => Prop
+type Condition = NonNullable<House['history']>
+
+// 収納そのものに入る品と、この家で使っていた品は別に絞る。
+// 住人が去った後にプレイヤーが収納する品には適用しない。
+const accepts: Record<string, string[]> = {
+  食器棚: [
+    'pot',
+    'flask',
+    'knife',
+    'bread',
+    'apple',
+    'meat',
+    'grain',
+    'fish',
+    'flour',
+    'cloth',
+    'clean',
+  ],
+  寝箱: ['cloth', 'linen', 'shoes', 'coat', 'leather', 'bag', 'clean'],
+  薬棚: ['cloth', 'clean', 'pot'],
+  道具棚: [
+    'flint',
+    'nail',
+    'whetstone',
+    'mallet',
+    'iron',
+    'rope',
+    'axe',
+    'staff',
+    'sledge',
+    'hammer',
+    'crossbow',
+    'bolt',
+    'knife',
+    'javelin',
+  ],
+  武器架: [
+    'club',
+    'bow',
+    'arrow',
+    'leather',
+    'poleaxe',
+    'mail',
+    'greatsword',
+    'longbow',
+    'bill',
+    'buckler',
+    'helmet',
+    'sword',
+    'shield',
+    'bolt',
+    'mace',
+    'spear',
+    'sling',
+    'javelin',
+    'whetstone',
+    'crossbow',
+    'staff',
+  ],
+  薪置き: ['wood', 'straw', 'branch', 'plank', 'torch', 'flint'],
+  旅袋: [
+    'bag',
+    'pack',
+    'flask',
+    'bread',
+    'meat',
+    'apple',
+    'flint',
+    'cloth',
+    'torch',
+    'rope',
+    'arrow',
+    'bolt',
+  ],
+  木箱: [
+    'wheel',
+    'rope',
+    'nail',
+    'plank',
+    'wood',
+    'straw',
+    'grain',
+    'iron',
+    'pot',
+    'flour',
+    'flask',
+    'pack',
+    'torch',
+    'bag',
+    'cloth',
+    'leather',
+    'fish',
+    'mallet',
+  ],
+}
+
+type Room = {
+  rack: string
+  entrance?: string
+  store?: boolean
+  fixed?: string[]
+  food?: string[]
+  tools?: string[]
+  stock?: string[]
+}
+// 区画の最初の一棟では保証品を先取りする。教会と施療棟の残りはchurch.tsで配置。
+const rooms: Record<string, Room> = {
+  製材所: {
+    rack: '道具棚',
+    entrance: '薪置き',
+    store: true,
+    fixed: ['axe'],
+    tools: ['mallet', 'whetstone'],
+    stock: ['plank', 'wood', 'nail', 'flint'],
+  },
+  小屋: {
+    rack: '武器架',
+    entrance: '薪置き',
+    fixed: ['club'],
+    stock: ['branch', 'wood', 'coat', 'flint'],
+  },
+  猟師宅: {
+    rack: '武器架',
+    entrance: '旅袋',
+    fixed: ['bow', 'arrow', 'leather'],
+    food: ['meat'],
+    tools: ['whetstone'],
+    stock: ['arrow', 'leather', 'flask'],
+  },
+  兵舎: {
+    rack: '武器架',
+    entrance: '旅袋',
+    fixed: ['poleaxe', 'mail'],
+    food: ['meat', 'bread'],
+    tools: ['whetstone'],
+    stock: ['arrow', 'bolt', 'coat', 'shoes'],
+  },
+  塔: {
+    rack: '武器架',
+    entrance: '薪置き',
+    fixed: ['greatsword'],
+    stock: ['wood', 'torch', 'flint', 'coat'],
+  },
+  門楼: {
+    rack: '武器架',
+    entrance: '旅袋',
+    fixed: ['longbow', 'arrow'],
+    food: ['meat'],
+    tools: ['whetstone'],
+    stock: ['bolt', 'pack', 'torch'],
+  },
+  作業場: {
+    rack: '道具棚',
+    entrance: '木箱',
+    store: true,
+    tools: ['mallet', 'whetstone'],
+    stock: ['iron', 'nail', 'wood', 'rope'],
+  },
+  炉屋: {
+    rack: '道具棚',
+    entrance: '薪置き',
+    store: true,
+    tools: ['mallet', 'flint'],
+    stock: ['iron', 'wood', 'torch'],
+  },
+  工房: {
+    rack: '道具棚',
+    entrance: '木箱',
+    store: true,
+    fixed: ['hammer', 'whetstone'],
+    tools: ['whetstone', 'mallet'],
+    stock: ['iron', 'nail', 'wood'],
+  },
+  坑夫宅: {
+    rack: '道具棚',
+    entrance: '旅袋',
+    fixed: ['javelin'],
+    food: ['meat', 'bread'],
+    tools: ['mallet'],
+    stock: ['iron', 'torch', 'shoes', 'flask'],
+  },
+  農家: {
+    rack: '食器棚',
+    entrance: '旅袋',
+    fixed: ['knife', 'bread', 'clean', 'cloth'],
+    food: ['bread', 'apple', 'meat'],
+    tools: ['knife'],
+    stock: ['grain', 'pot', 'linen', 'cloth'],
+  },
+  納屋: {
+    rack: '道具棚',
+    entrance: '薪置き',
+    store: true,
+    fixed: ['staff', 'axe', 'mallet', 'nail', 'plank', 'wood', 'straw', 'wheel', 'torch', 'pack'],
+    tools: ['mallet', 'flint'],
+    stock: ['wood', 'straw', 'plank', 'bag', 'grain'],
+  },
+  詰所: {
+    rack: '武器架',
+    entrance: '旅袋',
+    fixed: ['sword', 'shield', 'bolt', 'arrow'],
+    food: ['bread', 'meat'],
+    tools: ['whetstone'],
+    stock: ['arrow', 'bolt', 'pack'],
+  },
+  粉屋: {
+    rack: '道具棚',
+    entrance: '食器棚',
+    store: true,
+    fixed: ['sledge', 'grain', 'flour'],
+    food: ['bread'],
+    tools: ['mallet'],
+    stock: ['grain', 'flour', 'cloth'],
+  },
+  教会: { rack: '武器架', fixed: ['mace'] },
+  施療棟: { rack: '薬棚', fixed: ['clean', 'cloth', 'pot'] },
+  家屋: {
+    rack: '食器棚',
+    entrance: '旅袋',
+    food: ['bread', 'apple'],
+    tools: ['knife'],
+    stock: ['linen', 'coat', 'shoes', 'pot'],
+  },
+  店: {
+    rack: '食器棚',
+    entrance: '旅袋',
+    store: true,
+    food: ['apple', 'meat', 'bread'],
+    tools: ['knife'],
+    stock: ['cloth', 'flour', 'rope', 'pot'],
+  },
+  倉庫: {
+    rack: '道具棚',
+    entrance: '木箱',
+    store: true,
+    fixed: ['crossbow', 'bolt'],
+    tools: ['mallet'],
+    stock: ['rope', 'plank', 'iron', 'nail'],
+  },
+  渡守小屋: {
+    rack: '武器架',
+    entrance: '旅袋',
+    fixed: ['spear'],
+    food: ['bread'],
+    stock: ['flask', 'rope', 'torch'],
+  },
+  漁師宅: {
+    rack: '武器架',
+    entrance: '食器棚',
+    fixed: ['sling'],
+    food: ['fish'],
+    tools: ['knife'],
+    stock: ['grain', 'flask', 'pot', 'cloth'],
+  },
+  舟小屋: {
+    rack: '道具棚',
+    entrance: '木箱',
+    store: true,
+    tools: ['mallet'],
+    stock: ['rope', 'plank', 'wood', 'nail'],
+  },
+}
+const bundles: Record<string, number> = {
+  arrow: 6,
+  bolt: 4,
+  plank: 2,
+  nail: 8,
+  cloth: 2,
+  straw: 2,
+  grain: 3,
+  wood: 2,
+}
+
+export type Interior = {
+  home: House
+  shelf: Prop
+  containers: Prop[]
+  spec: Room
+  state: Condition
+}
+function supply(
+  to: Prop,
+  item: string,
+  draw: Draw,
+  state: Condition,
+  guaranteed = false,
+  count = bundles[item] ?? 1,
+) {
+  const s = stack(to.id + '-i' + to.items.length, item, count)
+  // 略奪で残された刃物ほど使い込まれている。初動の小刀と公開施設の道具は新品。
+  if (s.wear > 0 && to.house !== 'D-h0' && to.house !== 'D-h3') {
+    const rest = state === 'raid' ? 0.2 : state === 'moved' ? 0.35 : 0.65
+    s.wear = Math.ceil(
+      s.wear * (Math.max(guaranteed ? 0.5 : 0, rest) + 0.29 * draw(to.id, 'wear-' + item)),
+    )
+  }
+  to.items.push(s)
+}
+
+export function furnish(
+  home: House,
+  front: number,
+  first: boolean,
+  state: Condition,
+  put: Put,
+  draw: Draw,
+): Interior {
+  const { id, name } = home
+  home.history = state
+  const start = id === 'D-h0'
+  const spec = rooms[name]!
+  const side = start || !spec.entrance || draw(id, 'cupboard') < 0.5 ? 1 : -1
+  function place(kind: Kind, label: string, x: number, y: number, w: number, h: number) {
+    const p = put(kind, label, home.x + side * x, home.y + front * y, w, h)
+    p.house = id
+    return p
+  }
+  const shelf = place(
+    'shelf',
+    spec.rack,
+    name === '教会' ? -4 : -2,
+    name === '教会' ? 3 : name === '施療棟' ? -3.5 : -2,
+    1.5,
+    0.7,
+  )
+  const containers = [shelf]
+  if (spec.entrance) {
+    if (spec.store) containers.push(place('crate', '木箱', 2, -1.85, 1.6, 1.1))
+    else {
+      place('bed', '寝具', 2, -1.95, 1.1, 1.8)
+      containers.push(place('crate', '寝箱', 2, -0.45, 1.18, 0.62))
+    }
+    place('hearth', '炉', 2.3, 1.7, 1, 1)
+    // 中央に戸から裏手への動線を残し、通り側に作業台か薪置きを置く。
+    const bench = place(
+      spec.entrance === '食器棚' ? 'shelf' : 'crate',
+      start ? '木箱' : spec.entrance,
+      -2,
+      1.6,
+      1.5,
+      0.86,
+    )
+    containers.push(bench)
+    if (start)
+      for (const item of ['wood', 'pot', 'straw', 'grain', 'flask'])
+        supply(bench, item, draw, state, true)
+  }
+  if (first) {
+    const fixed =
+      id.startsWith('E-') && name === '門楼' ? ['bill', 'buckler', 'helmet'] : spec.fixed
+    for (const item of fixed ?? []) {
+      const placeOrder = containers.length === 1 ? [shelf] : [shelf, containers[2]!, containers[1]!]
+      const dest = placeOrder.find((p) => accepts[p.name]!.includes(item))
+      if (!dest) throw new Error(name + 'に置けない保証品 ' + item)
+      supply(dest, item, draw, state, true)
+    }
+  }
+  return { home, shelf, containers, spec, state }
+}
+
+// 区画ごとに先に食数や道具の総数を決め、各収納の品目枠を重み付き非復元抽出する。
+// 同じ用途でも鍵の掛かった建物や別の区画を介して予算を動かさない。
+function provision(block: Interior[], draw: Draw, kind: 'food' | 'tools' | 'stock') {
+  const pool = block[0]!.spec[kind]
+  if (!pool) return
+  const key = block[0]!.home.id
+  const count =
+    kind === 'tools'
+      ? 1 + Math.floor(draw(key, 'budget-tools') * 2)
+      : 4 + Math.floor(draw(key, 'budget-' + kind) * 4)
+  const raided = block.filter((r) => r.state === 'raid').length
+  let left = Math.ceil((count * (block.length - (kind === 'food' ? raided / 2 : 0))) / 4)
+  const options = []
+  for (const room of block) {
+    const occupied = new Set<string>()
+    for (const b of room.containers)
+      for (const s of b.items)
+        if (pool.includes(s.item)) {
+          occupied.add(s.item)
+          left -= s.count
+        }
+    if (room.home.id === 'D-h0') continue
+    for (const item of pool) {
+      if (occupied.has(item)) continue
+      const sturdy = ['pot', 'plank', 'cloth', 'linen', 'wood'].includes(item)
+      const weight = room.state === 'intact' ? 12 : sturdy ? 8 : room.state === 'moved' ? 3 : 1
+      const furniture = room.containers.filter((p) => accepts[p.name]!.includes(item))
+      if (!furniture.length) continue
+      const dest = furniture[Math.floor(draw(room.home.id, 'place-' + item) * furniture.length)]!
+      const priority = -Math.log(1 - draw(room.home.id, 'stock-' + item)) / weight
+      options.push({ dest, item, priority, state: room.state })
+    }
+  }
+  options.sort((a, b) => a.priority - b.priority)
+  for (const { dest, item, state } of options) {
+    if (left <= 0) break
+    const amount = Math.min(left, bundles[item] ?? 1)
+    supply(dest, item, draw, state, false, amount)
+    left -= amount
+  }
+}
+
+export function distribute(interiors: Interior[], draw: Draw) {
+  const sorted = interiors.toSorted((a, b) => (a.home.id < b.home.id ? -1 : 1))
+  const groups = new Map<string, Interior[]>()
+  for (const room of sorted) {
+    const group = groups.get(room.home.name) ?? []
+    group.push(room)
+    groups.set(room.home.name, group)
+  }
+  for (const group of groups.values()) {
+    group.sort((a, b) => a.home.y - b.home.y || a.home.x - b.home.x)
+    for (let i = 0; i < group.length; i += 4) {
+      const block = group.slice(i, i + 4)
+      provision(block, draw, 'food')
+      provision(block, draw, 'tools')
+      provision(block, draw, 'stock')
+    }
+  }
+}
