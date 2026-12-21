@@ -176,7 +176,7 @@ function walk(g: Game, input: Controls) {
   if (p.moving && !p.ride && g.tick % (p.crouch ? 17 : p.running ? 8 : 13) === 0) {
     const r =
       (p.crouch ? 1 : p.running ? 10 : 4) +
-      (p.items.some((s) => s.item === 'mail' && s.slot === 'armor') ? 2 : 0)
+      (p.items.some((s) => s.item === 'mail' && s.slot === 'armor' && s.wear !== 0) ? 2 : 0)
     const wet = p.floor === 0 && water(p.x, p.y, g.template, g.generatorVersion) === 'ford'
     if (wet) p.wet = Math.min(100, p.wet + 1)
     sound(g, p, wet ? '水音' : '足音', r)
