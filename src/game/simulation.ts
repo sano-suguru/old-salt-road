@@ -1,0 +1,276 @@
+import {
+  distance,
+  pos,
+  sound,
+  notify,
+  uid,
+  type Game,
+  type Job,
+  type Land,
+  type Player,
+  type Pos,
+  type Prop,
+} from './model'
+import { advanceItems, kit, mass, isBulky } from './items'
+import { fight } from './combat'
+import { advanceLife } from './life'
+import { drive, wreck } from './transport'
+import { addProp, blocked, gap, move, nearby } from '../world/space'
+import { water } from '../world/terrain'
+import { collapse } from './build'
+
+function player(job: Job, at: Pos, again = false): Player {
+  return {
+    ...pos(at),
+    id: 'player',
+    job,
+    items: kit(job, again),
+    angle: Math.PI,
+    hp: 100,
+    stamina: 100,
+    regen: 0,
+    water: 65,
+    food: 60,
+    wet: 0,
+    cold: 0,
+    bleeding: false,
+    crouch: false,
+    rest: 0,
+  }
+}
+export function start(land: Land, seed: number, job: Job): Game {
+  return {
+    ...land,
+    seed,
+    schemaVersion: 1,
+    generatorVersion: 1,
+    tick: 0,
+    serial: 0,
+    time: 50400,
+    weather: '晴れ',
+    player: player(job, land.spawn),
+    noises: [],
+    shots: [],
+    visited: [pos(land.spawn)],
+    marks: [],
+    quick: ['flask', 'bread', 'clean', 'bandage'],
+    notice: '',
+    until: 0,
+  }
+}
+function die(g: Game) {
+  const p = g.player
+  p.hp = 0
+  const at = p.ride ? wreck(g) : pos(p)
+  const bag: Prop = {
+    ...at,
+    kind: 'bag',
+    id: uid(g),
+    hp: 1,
+    name: '死亡袋',
+    w: 0.5,
+    h: 0.5,
+    items: p.items,
+  }
+  for (const s of p.items) delete s.slot
+  p.items = []
+  addProp(g, bag)
+  const bags = g.props.filter((b) => b.kind === 'bag' && b.name === '死亡袋' && b.hp > 0)
+  if (bags.length > 3) {
+    const old = bags.shift()!
+    const nearest = bags.toSorted((a, b) => distance(a, old) - distance(b, old))[0]!
+    nearest.items.push(...old.items)
+    old.items = []
+    old.hp = 0
+  }
+}
+export function respawn(g: Game, job: Job) {
+  if (g.player.hp > 0) return
+  const bed = g.props.find((b) => b.id === g.player.bed && b.hp > 0 && b.kind === 'bed')
+  const safe = (p: Pos) =>
+    !blocked(g, p) &&
+    !g.actors.some(
+      (a) =>
+        a.hp > 0 &&
+        distance(a, p) <= 12 &&
+        !['兎', '渡守', '車大工', '炭焼き', '渡守の馬', '鬼火'].includes(a.name),
+    )
+  let at: Pos | undefined = bed && safe(bed) ? bed : undefined
+  for (let r = 0; !at && r <= 120; r += 2)
+    for (let i = 0; i < 16; i++) {
+      const p = {
+        x: g.spawn.x + Math.cos((i * Math.PI) / 8) * r,
+        y: g.spawn.y + Math.sin((i * Math.PI) / 8) * r,
+        floor: 0,
+      }
+      if (safe(p)) {
+        at = p
+        break
+      }
+    }
+  if (!at) {
+    notify(g, '安全な帰還先が見つからない')
+    return
+  }
+  g.player = player(job, at, true)
+  if (bed) g.player.bed = bed.id
+  for (const s of g.player.items) s.id = uid(g)
+  notify(g, '手元には粗衣と空の肩袋が残った')
+}
+
+export type Controls = {
+  x: number
+  y: number
+  run: boolean
+  attack: boolean
+  push: boolean
+  guard: boolean
+  aim: Pos & { z?: number }
+}
+function walk(g: Game, input: Controls) {
+  const p = g.player,
+    weight = mass(p.items)
+  const length = Math.hypot(input.x, input.y)
+  const canMove = length > 0 && !p.snare && !p.stun
+  const dx = canMove ? input.x / length : 0,
+    dy = canMove ? input.y / length : 0
+  const before = pos(p)
+  p.running =
+    canMove &&
+    input.run &&
+    !input.attack &&
+    !input.guard &&
+    !p.cooldown &&
+    !p.windup &&
+    !p.crouch &&
+    !p.ride &&
+    p.stamina >= 0.5 &&
+    weight <= 20000 &&
+    !isBulky(p.items)
+  if (p.ride) drive(g, dx, dy, input.push)
+  else if (canMove) {
+    const speed = (p.running ? 4.3 : (p.crouch ? 1.2 : 2.2) * (p.slow ? 0.65 : 1)) / 30
+    move(g, p, dx * speed, dy * speed)
+    if (
+      g.actors.some(
+        (a) =>
+          a.hp > 0 &&
+          !a.z &&
+          a.name !== '鬼火' &&
+          distance(a, p) < 0.55 &&
+          distance(a, before) > distance(a, p),
+      )
+    )
+      Object.assign(p, before)
+  }
+  p.moving = distance(p, before) > 0
+  if (p.moving && p.running) {
+    p.stamina = Math.max(0, p.stamina - (weight > 12000 ? 15 : 10) / 30)
+    p.regen = 21
+  } else if (p.regen > 0) p.regen--
+  else p.stamina = Math.min(100, p.stamina + (14 / 30) * (p.water <= 20 || p.cold > 0 ? 0.75 : 1))
+  if (p.moving && !p.ride && g.tick % (p.crouch ? 17 : p.running ? 8 : 13) === 0) {
+    const r =
+      (p.crouch ? 1 : p.running ? 10 : 4) +
+      (p.items.some((s) => s.item === 'mail' && s.slot === 'armor') ? 2 : 0)
+    const wet = p.floor === 0 && water(p.x, p.y, g.template) === 'ford'
+    if (wet) p.wet = Math.min(100, p.wet + 1)
+    sound(g, p, wet ? '水音' : '足音', r)
+  }
+}
+export function step(g: Game, input: Controls) {
+  const p = g.player
+  if (p.hp <= 0) return
+  ++g.tick
+  while (g.noises[0] && g.noises[0].tick < g.tick - 30) g.noises.shift()
+  const riding = !!p.ride
+  walk(g, input)
+  fight(g, riding ? { ...input, attack: false, push: false, guard: false } : input)
+  collapse(g)
+  const interrupted = !!(
+    p.moving ||
+    p.hit ||
+    p.hp <= 0 ||
+    input.attack ||
+    input.push ||
+    input.guard
+  )
+  advanceItems(g, interrupted)
+  g.time = (Math.round(g.time * 5) + 4) / 5
+  advanceLife(g, !!p.running, interrupted)
+  if (p.hp <= 0) die(g)
+  if (g.tick % 15 === 0 && !g.visited.some((v) => distance(v, p) < 6)) g.visited.push(pos(p))
+  for (const a of g.actors) {
+    if (a.hp > 0) continue
+    a.diedAt ??= g.time
+    if (a.name === '兎' || !a.items.length || g.time - a.diedAt < 172800) continue
+    addProp(g, {
+      ...pos(a),
+      id: uid(g),
+      hp: 1,
+      kind: 'bag',
+      name: '古い包み',
+      items: a.items,
+      w: 0.4,
+      h: 0.4,
+    })
+    a.items = []
+  }
+}
+export function door(g: Game, b: Prop) {
+  if (b.hp <= 0 || gap(g.player, b) > 1.5) return
+  if (b.barred) {
+    notify(g, '内側に横木か補強板がある')
+    return
+  }
+  if (b.open && [g.player, ...g.actors].some((a) => a.hp > 0 && gap(a, b) < 0.3)) {
+    notify(g, '戸口に誰かいる')
+    return
+  }
+  b.open = !b.open
+  sound(g, b, b.open ? '戸を開ける' : '戸を閉める', 6)
+  notify(g, b.name + 'を' + (b.open ? '開けた' : '閉めた'))
+}
+export function stairs(g: Game, b: Prop) {
+  if (!b.to || b.barred || g.player.ride) {
+    notify(g, b.barred ? '内側から横木を外す必要がある' : '荷を降ろす場所がない')
+    return
+  }
+  for (let r = 0; r < 1.6; r += 0.5)
+    for (let j = 0; j < 8; j++) {
+      const at = {
+        ...b.to,
+        x: b.to.x + r * Math.cos((j * Math.PI) / 4),
+        y: b.to.y + r * Math.sin((j * Math.PI) / 4),
+      }
+      if (blocked(g, at) || g.actors.some((a) => a.hp > 0 && distance(a, at) < 0.6)) continue
+      Object.assign(g.player, at)
+      notify(g, b.name + 'を通った')
+      return
+    }
+  notify(g, '踊り場が塞がっている')
+}
+export function waterEdge(g: Game) {
+  const p = g.player
+  if (p.floor !== 0) return false
+  for (let i = 0; i < 12; i++) {
+    const t = water(
+      p.x + Math.cos((i * Math.PI) / 6),
+      p.y + Math.sin((i * Math.PI) / 6),
+      g.template,
+    )
+    if (t && t !== 'bridge') return true
+  }
+  return false
+}
+export function targets(g: Game) {
+  const p = g.player
+  return nearby(g, p, 1.5)
+    .filter(
+      (b) =>
+        (b.hp > 0 || b.kind === 'boat' || b.kind === 'cart' || b.kind === 'door') &&
+        !['floor', 'roof', 'stone', 'tree', 'torch', 'grave'].includes(b.kind) &&
+        !(b.kind === 'bag' && !b.items.length),
+    )
+    .toSorted((a, b) => gap(p, a) - gap(p, b))
+}

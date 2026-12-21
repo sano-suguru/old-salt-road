@@ -1,0 +1,54 @@
+import { kit, stack } from '../src/game/catalog'
+import type { Game } from '../src/game/model'
+export function savedVillage(): Game {
+  const spawn = { x: 510, y: 1510, floor: 0 }
+  return {
+    schemaVersion: 1,
+    generatorVersion: 1,
+    seed: 518,
+    tick: 0,
+    serial: 0,
+    time: 50400,
+    weather: '晴れ',
+    player: {
+      ...spawn,
+      id: 'player',
+      hp: 100,
+      angle: 0,
+      job: '従士',
+      items: kit('従士'),
+      stamina: 100,
+      regen: 0,
+      water: 65,
+      food: 60,
+      wet: 0,
+      cold: 0,
+      bleeding: false,
+      crouch: false,
+      rest: 0,
+    },
+    spawn,
+    props: [
+      {
+        ...spawn,
+        id: 'shelf',
+        kind: 'shelf',
+        name: '食器棚',
+        w: 1,
+        h: 1,
+        hp: 20,
+        items: [stack('loaf', 'bread')],
+      },
+    ],
+    actors: [{ ...spawn, id: 'dead', name: '歩く死者', hp: 0, angle: 0, home: spawn, items: [] }],
+    roads: [],
+    houses: [],
+    noises: [],
+    shots: [],
+    visited: [spawn],
+    marks: [],
+    quick: [],
+    notice: '',
+    until: 0,
+  }
+}

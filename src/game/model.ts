@@ -1,0 +1,175 @@
+export type Pos = { x: number; y: number; floor: number }
+export type Job = '従士' | '弓兵' | '工兵' | '修道騎士'
+export type Slot = 'hand' | 'off' | 'back' | 'armor' | 'head' | 'feet' | 'body' | 'bag'
+export type Stack = {
+  frame?: string
+  id: string
+  item: string
+  count: number
+  wear: number
+  slot?: Slot
+  water?: number
+  dirty?: boolean
+  expires?: number[]
+  loaded?: boolean
+  litUntil?: number
+}
+export type Kind =
+  | 'door'
+  | 'wall'
+  | 'window'
+  | 'stone'
+  | 'well'
+  | 'shelf'
+  | 'bed'
+  | 'hearth'
+  | 'torch'
+  | 'tree'
+  | 'apple'
+  | 'grain'
+  | 'branch'
+  | 'rock'
+  | 'straw'
+  | 'fish'
+  | 'field'
+  | 'log'
+  | 'scrap'
+  | 'stairs'
+  | 'bell'
+  | 'bag'
+  | 'cart'
+  | 'boat'
+  | 'facility'
+  | 'loom'
+  | 'grave'
+  | 'post'
+  | 'floor'
+  | 'roof'
+  | 'crate'
+  | 'sign'
+export type Prop = Pos & {
+  dock?: Pos
+  angle?: number
+  bump?: number
+  reinforced?: boolean
+  salvaged?: boolean
+  id: string
+  kind: Kind
+  name: string
+  w: number
+  h: number
+  hp: number
+  items: Stack[]
+  house?: string
+  open?: boolean
+  barred?: boolean
+  to?: Pos
+  ready?: number
+  fuel?: number
+  stage?: number
+  supports?: string[]
+  falls?: number
+}
+export type House = Pos & { id: string; name: string; w: number; h: number }
+export type Fighter = Pos & {
+  combat?: import('./combat').CombatState
+  id: string
+  hp: number
+  angle: number
+  moving?: boolean
+  stun?: number
+  windup?: number
+  cooldown?: number
+  hit?: number
+}
+export type Actor = Fighter & {
+  wispNight?: number
+  wispStep?: number
+  diedAt?: number
+  harvestedAt?: number
+  traded?: number
+  offended?: number
+  refugeUntil?: number
+  work?: Pos
+  name: string
+  home: Pos
+  target?: Pos
+  search?: number
+  items: Stack[]
+  z?: number
+}
+export type Player = Fighter & {
+  exposure?: number
+  drying?: number
+  bleedTicks?: number
+  restFire?: boolean
+  running?: boolean
+  slow?: boolean
+  job: Job
+  items: Stack[]
+  stamina: number
+  regen: number
+  water: number
+  food: number
+  wet: number
+  cold: number
+  bleeding: boolean
+  crouch: boolean
+  rest: number
+  bed?: string
+  ride?: string
+  guard?: boolean
+  snare?: number
+}
+export type Land = {
+  template?: number
+  repairs?: string[]
+  houses: House[]
+  props: Prop[]
+  actors: Actor[]
+  roads: { points: Pos[]; cart: boolean }[]
+  spawn: Pos
+}
+export type Noise = Pos & { tick: number; name: string; radius: number }
+export type Shot = Pos & {
+  dx: number
+  dy: number
+  item: string
+  range: number
+  cargo?: Stack
+  z?: number
+  dz?: number
+}
+export type Game = Land & {
+  seed: number
+  schemaVersion: number
+  generatorVersion: number
+  tick: number
+  serial: number
+  time: number
+  weather: '晴れ' | '雨' | '霧'
+  player: Player
+  noises: Noise[]
+  shots: Shot[]
+  visited: Pos[]
+  marks: Pos[]
+  quick: string[]
+  notice: string
+  until: number
+}
+export const distance = (a: Pos, b: Pos) =>
+  a.floor === b.floor ? Math.hypot(a.x - b.x, a.y - b.y) : Infinity
+export const pos = (p: Pos): Pos => ({ x: p.x, y: p.y, floor: p.floor })
+export function notify(g: Game, message: string) {
+  g.notice = message
+  g.until = g.tick + 90
+}
+export function sound(g: Game, p: Pos, name: string, radius: number) {
+  g.noises.push({ ...pos(p), tick: g.tick, name, radius })
+}
+export function uid(g: Game) {
+  return 'new-' + ++g.serial
+}
+export function region(p: Pos) {
+  return 'ABCDEF'[Math.floor(p.x / 1024) + 3 * Math.floor(p.y / 1024)]!
+}

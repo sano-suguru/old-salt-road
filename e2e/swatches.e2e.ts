@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 test('WebGL 2 で松明から着水に切り替えると、同じ位置の画素が変わる', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/samples.html')
   const selector = page.getByRole('combobox', { name: '見本' })
   await expect(selector.locator('option')).toHaveCount(5)
   const pixel = () =>

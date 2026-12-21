@@ -1,0 +1,434 @@
+import { water } from '../world/terrain'
+import design from '../../data/design.json'
+import { addProp, barrier, gap, intercept, move } from '../world/space'
+import {
+  distance,
+  notify,
+  pos,
+  sound,
+  uid,
+  type Actor,
+  type Game,
+  type Player,
+  type Pos,
+  type Prop,
+  type Shot,
+  type Stack,
+} from './model'
+import { stack } from './catalog'
+import { salvage } from './build'
+
+export type CombatInput = {
+  attack: boolean
+  guard: boolean
+  push: boolean
+  aim: Pos & { z?: number }
+}
+export const angle = (a: Pos, b: Pos) => Math.atan2(b.y - a.y, b.x - a.x)
+export const forward = (a: Pos, dir: number, d: number) => ({
+  x: a.x + d * Math.cos(dir),
+  y: a.y + d * Math.sin(dir),
+  floor: a.floor,
+})
+export function within(a: Pos, b: Pos, dir: number, arc: number) {
+  return Math.cos(angle(a, b) - dir) >= Math.cos((arc * Math.PI) / 360) - 1e-8
+}
+export const human = (a: Actor) => ['歩く死者', '元衛兵', '走る死者', '這う死者'].includes(a.name)
+export const living = (a: Actor) => ['炭焼き', '車大工', '渡守'].includes(a.name)
+export const ticks = (seconds: number) => Math.max(1, Math.round(seconds * 30))
+const hand = (p: Player) => p.items.find((s) => s.slot === 'hand')
+const weapon = (id: string) =>
+  design.weapons.find(
+    (w) => w.id === (id === 'crudeStaff' ? 'staff' : id === 'crudeKnife' ? 'knife' : id),
+  )
+type Weapon = (typeof design.weapons)[number]
+function wear(s: Stack) {
+  if (s.wear > 0) s.wear--
+}
+function spend(g: Game, amount: number) {
+  const p = g.player
+  if (p.stamina < amount) {
+    notify(g, '持久力が足りない')
+    return false
+  }
+  p.stamina -= amount
+  p.regen = 21
+  return true
+}
+function drop(g: Game, at: Pos, item: Stack, name: string) {
+  addProp(g, { ...pos(at), id: uid(g), kind: 'bag', name, w: 0.25, h: 0.25, hp: 1, items: [item] })
+}
+export function breakPart(g: Game, d: Prop, damage: number) {
+  if (d.hp <= 0 || (d.open && d.kind === 'door')) return
+  // 窓枠は板を外した後も通行を止める。板の耐久だけを削る。
+  if (d.kind === 'window' && !d.reinforced) return
+  d.hp = Math.max(0, d.hp - damage)
+  if (d.kind === 'window' && d.hp <= 24) {
+    d.hp = 24
+    d.reinforced = false
+    d.barred = false
+    sound(g, d, '板が割れる', 22)
+    return
+  }
+  if (d.hp) {
+    sound(g, d, '戸を叩く', 9)
+    return
+  }
+  if (d.kind === 'door' || d.kind === 'wall') salvage(g, d, 'plank')
+  sound(g, d, d.kind === 'stone' ? '石が崩れる' : '板が割れる', 22)
+}
+export function displace(g: Game, a: Player | Actor, dir: number, d: number) {
+  const count = Math.ceil(d / 0.1)
+  for (let i = 0; i < count; i++) {
+    const next = forward(a, dir, d / count)
+    const closer = (b: Actor | Player) =>
+      a !== b && b.hp > 0 && distance(b, next) < 0.55 && distance(b, next) < distance(a, b)
+    if (closer(g.player) || g.actors.some(closer)) break
+    move(g, a, next.x - a.x, next.y - a.y)
+  }
+}
+export function wound(g: Game, a: Actor, damage: number) {
+  if (a.hp <= 0) return
+  a.hp = Math.max(0, a.hp - Math.ceil(damage))
+  a.hit = 6
+  sound(g, a, a.hp ? '肉を打つ' : '倒れる', 9)
+  if (a.hp) return
+  a.diedAt = g.time
+  a.z = 0
+  a.windup = 0
+  a.cooldown = 0
+  a.moving = false
+  a.combat = { death: g.time }
+  if (a.name === '黒騎士' && !a.items.some((s) => s.item === 'poleaxe')) {
+    const axe = stack(uid(g), 'poleaxe')
+    axe.wear = 12
+    a.items.push(axe)
+  }
+}
+export function defend(g: Game, foe: Actor, damage: number, heavy = false) {
+  const p = g.player,
+    weaponInHand = hand(p)
+  const shield = p.items.find(
+    (s) => s.slot === 'off' && s.wear !== 0 && (s.item === 'shield' || s.item === 'buckler'),
+  )
+  let defended = false
+  if (
+    p.guard &&
+    (shield ||
+      (!heavy &&
+        weaponInHand &&
+        weaponInHand.wear !== 0 &&
+        weapon(weaponInHand.item)?.kind === 'melee')) &&
+    within(p, foe, p.angle, shield?.item === 'shield' ? 120 : 80)
+  ) {
+    const cost = heavy
+      ? 40
+      : shield
+        ? (shield.item === 'shield' ? 20 : 24) - (p.job === '従士' ? 5 : 0)
+        : 20
+    if (spend(g, cost)) {
+      defended = true
+      sound(g, p, '攻撃を受ける', 9)
+      if (shield) {
+        wear(shield)
+        if (!heavy) return true
+      }
+      damage /= 2
+    } else {
+      p.stun = 15
+      p.guard = false
+      notify(g, '防御が崩れた')
+    }
+  }
+  for (const s of p.items) {
+    if (s.wear === 0 || !(s.slot === 'armor' || s.slot === 'head')) continue
+    damage -= ({ coat: 3, leather: 2, mail: 7, helmet: 2 } as Record<string, number>)[s.item] ?? 0
+    wear(s)
+  }
+  damage = Math.max(1, Math.ceil(damage))
+  p.hp = Math.max(0, p.hp - damage)
+  p.hit = 6
+  if (!defended && damage >= 15) p.bleeding = true
+  sound(g, p, '負傷', 9)
+  return defended
+}
+function impact(g: Game, w: Weapon, a: Actor, source: Pos, scale: number) {
+  const p = g.player,
+    d = distance(source, a),
+    short = ['spear', 'bill'].includes(w.id) && d < 0.8
+  let power = short ? 8 : w.damage
+  const blunt = ['staff', 'club', 'mace', 'hammer', 'sling'].includes(w.id)
+  if (w.id === 'hammer' && a.name === '元衛兵') power = 44
+  if (!blunt && within(a, source, a.angle, 120)) {
+    const reduction = a.name === '元衛兵' ? 0.5 : a.name === '黒騎士' ? 0.75 : 0
+    power *= 1 - reduction * (w.id === 'crossbow' ? 0.5 : 1)
+  }
+  if (
+    ['knife', 'sword', 'axe', 'poleaxe', 'greatsword'].includes(w.id) &&
+    a.name === 'ガーゴイル' &&
+    a.z &&
+    !within(a, source, a.angle, 180)
+  )
+    power *= 0.5
+  wound(g, a, power * scale)
+  if (!a.hp) return
+  const c = (a.combat ??= {})
+  c.aggressor = p.id
+  if ((human(a) || a.name === '食屍鬼') && w.id === 'staff') displace(g, a, angle(p, a), 0.35)
+  if (!human(a)) return
+  if (w.id === 'bill' && !short && (c.pullUntil ?? 0) <= g.tick) {
+    displace(g, a, angle(a, p), 0.65)
+    c.pullUntil = g.tick + 45
+    if (a.windup) {
+      a.windup = 0
+      a.cooldown = 12
+    }
+  }
+  if (w.id === 'mace' && a.windup && !a.stun) {
+    a.windup = 0
+    a.stun = p.job === '修道騎士' ? 24 : 12
+    a.cooldown = 0
+  }
+}
+function nearest(origin: Pos, actors: Actor[]) {
+  return actors.toSorted(
+    (a, b) => distance(origin, a) - distance(origin, b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+  )
+}
+function swipe(g: Game, w: Weapon, item: Stack, elapsed: number, duration: number, hits: string[]) {
+  const p = g.player,
+    arc = w.arcDeg!,
+    limit = ['sword', 'poleaxe', 'greatsword'].includes(w.id) ? 2 : 1
+  if (hits.length >= limit) return
+  const sweep = p.angle + (((elapsed + 0.5) / duration - 0.5) * arc * Math.PI) / 180
+  const reach = w.rangeM
+  const wide = w.id === 'greatsword' || w.id === 'poleaxe'
+  const cut = wide ? barrier(g, p, forward(p, sweep, reach)) : undefined
+  const candidates = nearest(
+    p,
+    g.actors.filter(
+      (a) =>
+        a.hp > 0 &&
+        !['渡守の馬', '鬼火'].includes(a.name) &&
+        !hits.includes(a.id) &&
+        distance(p, a) <= reach &&
+        (a.z ?? 0) <= (w.id === 'spear' || w.id === 'bill' ? 2.4 : 1.8) &&
+        within(p, a, sweep, arc / duration) &&
+        !barrier(g, p, a),
+    ),
+  )
+  for (const a of candidates) {
+    if (cut && gap(p, cut) <= distance(a, p)) break
+    impact(g, w, a, p, hits.length ? 0.5 : 1)
+    if (!hits.length) wear(item)
+    hits.push(a.id)
+    if (hits.length >= limit) return
+  }
+  const wall = cut ?? barrier(g, p, forward(p, sweep, reach))
+  if (!wall) return
+  if (
+    !hits.length &&
+    (w.id === 'axe' || w.id === 'poleaxe') &&
+    (['door', 'wall', 'post'].includes(wall.kind) || (wall.kind === 'window' && wall.reinforced))
+  ) {
+    breakPart(g, wall, w.id === 'poleaxe' ? 18 : p.job === '工兵' ? 15 : 10)
+    wear(item)
+    hits.push(wall.id)
+  }
+  if (wide) while (hits.length < limit) hits.push(wall.id)
+}
+function consume(p: Player, item: Stack) {
+  if (--item.count === 0) p.items.splice(p.items.indexOf(item), 1)
+}
+function ranged(g: Game, input: CombatInput, item: Stack, w: Weapon) {
+  const p = g.player,
+    c = (p.combat ??= {})
+  const ammo = p.items.find((s) => s.item === w.ammo)
+  if (w.id === 'crossbow' && !item.loaded) {
+    if (!ammo || p.running || p.hit) {
+      c.aim = 0
+      if (input.attack) notify(g, !ammo ? '太矢がない' : '装填できない')
+      return
+    }
+    if ((c.aim ?? 0) >= ticks(w.reloadS!)) {
+      consume(p, ammo)
+      item.loaded = true
+      c.aim = 0
+      notify(g, '太矢を装填した')
+    } else if (input.attack) notify(g, '右ボタンで装填中')
+    return
+  }
+  const stable = ticks(w.aimS! - (p.job === '弓兵' && ['bow', 'longbow'].includes(w.id) ? 0.25 : 0))
+  p.angle += (Math.sin(g.tick * 0.31) * Math.max(0, 1 - (c.aim ?? 0) / stable) * Math.PI) / 45
+  if (!input.attack) return
+  if (!ammo && !item.loaded) {
+    notify(g, '弾がない')
+    return
+  }
+  if (!spend(g, w.stamina)) return
+  const dz = (input.aim.z ?? 1) - 1,
+    elevation = Math.atan2(dz, distance(p, input.aim))
+  const shot: Shot = {
+    ...pos(p),
+    item: w.id,
+    dx: Math.cos(p.angle) * Math.cos(elevation),
+    dy: Math.sin(p.angle) * Math.cos(elevation),
+    dz: Math.sin(elevation),
+    z: 1,
+    range: w.rangeM,
+  }
+  wear(item)
+  if (w.id === 'javelin') {
+    p.items.splice(p.items.indexOf(item), 1)
+    delete item.slot
+    shot.cargo = item
+  } else if (w.id === 'crossbow') item.loaded = false
+  else if (ammo) consume(p, ammo)
+  c.aim = 0
+  p.cooldown = w.id === 'crossbow' ? 1 : ticks(w.reloadS!)
+  p.guard = false
+  g.shots.push(shot)
+  sound(g, p, w.id === 'sling' ? '投石' : '放つ', w.noiseM![0]!)
+}
+export function strike(g: Game, input: CombatInput) {
+  const p = g.player,
+    c = (p.combat ??= {}),
+    item = hand(p),
+    w = item && weapon(item.item)
+  p.guard = false
+  if (p.snare) p.snare--
+  if (p.stun) {
+    p.stun--
+    p.windup = 0
+    c.aim = 0
+    delete c.swing
+    return
+  }
+  if (p.cooldown) {
+    const advance =
+      !p.slow || !c.swing || Math.floor(g.tick * 0.65) !== Math.floor((g.tick - 1) * 0.65)
+    if (!advance) return
+    p.cooldown--
+    if (p.windup) p.windup--
+    const s = c.swing
+    if (s && p.windup === 0 && item && item.id === s.id && w && s.elapsed < s.duration) {
+      swipe(g, w, item, s.elapsed++, s.duration, s.hits)
+    }
+    if (p.cooldown) return
+    delete c.swing
+  }
+  p.angle = angle(p, input.aim)
+  if (p.ride) {
+    c.aim = 0
+    return
+  }
+  if (!input.guard || c.draw !== item?.id) c.aim = 0
+  if (input.push) {
+    if (!spend(g, 24)) return
+    const target = nearest(
+      p,
+      g.actors.filter(
+        (a) =>
+          a.hp > 0 &&
+          (human(a) || (a.name === '食屍鬼' && !a.combat?.special)) &&
+          distance(p, a) <= 1.2 &&
+          within(p, a, p.angle, 120) &&
+          !barrier(g, p, a),
+      ),
+    )[0]
+    if (target) displace(g, target, angle(p, target), 0.8)
+    p.cooldown = 12
+    sound(g, p, '押し返す', 9)
+    return
+  }
+  if (item && item.wear === 0) {
+    if (input.attack) notify(g, '武器が壊れている')
+    p.guard = input.guard
+    return
+  }
+  if (item && w?.kind === 'ranged') {
+    if (!input.guard) {
+      if (input.attack) notify(g, '右ボタンで構える')
+      return
+    }
+    c.draw = item.id
+    c.aim = (c.aim ?? 0) + 1
+    p.guard = true
+    ranged(g, input, item, w)
+    return
+  }
+  if (!input.attack) {
+    p.guard = input.guard
+    return
+  }
+  if (!w || !item) {
+    notify(g, '武器がない。押し返すには Space')
+    return
+  }
+  if (!spend(g, w.stamina)) return
+  const phases = w.phasesS!.map(ticks)
+  p.windup = phases[0]!
+  p.cooldown = p.windup + phases[1]! + phases[2]!
+  c.swing = { id: item.id, duration: phases[1]!, elapsed: 0, hits: [] }
+  sound(g, p, '振りかぶる', 9)
+}
+function flight(g: Game, shot: Shot) {
+  const w = weapon(shot.item)!
+  const length = Math.min(w.speedMps! / 30, shot.range)
+  const end = { x: shot.x + length * shot.dx, y: shot.y + length * shot.dy, floor: shot.floor }
+  const wall = barrier(g, shot, end, 'shot')
+  let t = wall ? length * intercept(shot, end, wall) : length
+  let target: Actor | undefined
+  for (const a of g.actors) {
+    if (a.floor !== shot.floor || !a.hp || ['渡守の馬', '鬼火'].includes(a.name)) continue
+    const x = a.x - shot.x,
+      y = a.y - shot.y,
+      z = (a.z ?? 0) + 1 - (shot.z ?? 1)
+    const v = x * shot.dx + y * shot.dy + z * (shot.dz ?? 0)
+    const radius = a.name === 'ワイバーン' ? 1 : a.name === 'ガーゴイル' ? 0.5 : 0.35
+    const h2 = radius ** 2 - x * x - y * y - z * z + v * v
+    if (h2 < 0 || v + Math.sqrt(h2) < 0) continue
+    const contact = Math.max(0, v - Math.sqrt(h2))
+    if (contact < t || (contact === t && ((!wall && !target) || (target && a.id < target.id)))) {
+      t = contact
+      target = a
+    }
+  }
+  shot.x += t * shot.dx
+  shot.y += t * shot.dy
+  shot.z = (shot.z ?? 1) + t * (shot.dz ?? 0)
+  shot.range = Math.max(0, shot.range - t)
+  if (shot.x < 0 || shot.x >= 3072 || shot.y < 0 || shot.y >= 2048) {
+    shot.range = 0
+    shot.x = Math.max(0, Math.min(3072 - 0.001, shot.x))
+    shot.y = Math.max(0, Math.min(2048 - 0.001, shot.y))
+  }
+  if (shot.range > 1e-8 && !wall && !target) return true
+  if (target) impact(g, w, target, shot, 1)
+  sound(g, shot, w.id === 'sling' ? '石が砕ける' : '着弾', w.noiseM![1]!)
+  if (shot.cargo) {
+    const azimuth = Math.atan2(shot.dy, shot.dx) + Math.PI
+    let shore = pos(shot)
+    if (shore.floor === 0) {
+      for (
+        let i = 0;
+        i < 120 && ['river', 'canal'].includes(water(shore.x, shore.y, g.template) ?? '');
+        i++
+      ) {
+        const next = forward(shore, azimuth, 0.1)
+        if (next.x < 0 || next.x >= 3072 || next.y < 0 || next.y >= 2048) break
+        shore = next
+      }
+    }
+    drop(g, shore, shot.cargo, '投槍')
+  } else if (
+    !target &&
+    w.id !== 'sling' &&
+    (!wall || ['wall', 'door', 'tree', 'post'].includes(wall.kind))
+  )
+    drop(g, shot, stack(uid(g), w.ammo!), w.ammo === 'arrow' ? '矢' : '太矢')
+  return false
+}
+export function projectiles(g: Game) {
+  if (g.shots.length) g.shots = g.shots.filter((s) => flight(g, s))
+}

@@ -1,0 +1,338 @@
+import { H, W, present } from './pixels.ts'
+import { mat, palette, size } from './palette.ts'
+import { projection, sinB } from './projection.ts'
+
+const vertex = `#version 300 es
+layout(location=0) in vec3 origin;
+layout(location=1) in vec4 info;
+uniform vec4 projection;
+uniform vec2 offset;
+uniform vec2 extent;
+uniform vec2 center;
+uniform bool depthOnly;
+out vec3 world;
+out vec3 map;
+out vec3 tint;
+out vec3 shadow;
+void main(){
+ world=origin;
+ vec2 rotated=vec2(dot(world.xy,projection.xy),dot(world.xy,vec2(-projection.y,projection.x)));
+ vec2 xy=vec2(rotated.x*projection.z,rotated.y*projection.w-world.z*projection.z*.819152)+offset;
+ float near=rotated.y*.819152+world.z*.573576;
+ shadow=vec3((world.xy-center-vec2(.8,-.38)*world.z)/96.+.5,1.-(world.z+1.)/32.);
+ gl_Position=depthOnly?vec4(shadow*2.-1.,1.):vec4(xy/extent,-near/8192.,1.);
+ map=vec3(info.zw,info.x);
+ if(info.x==1.||info.x==9.)map.xy=world.xy/8.;
+
+ uint c=uint(info.y);
+ tint=vec3(c>>16,(c>>8)&255u,c&255u)/255.;
+}
+`
+const common = `#version 300 es
+precision highp float;
+precision highp sampler2DArray;
+in vec3 map;
+uniform sampler2DArray tiles;
+`
+const shadow = common + `void main(){if(texture(tiles,vec3(fract(map.xy),map.z)).a<.5)discard;}`
+const color =
+  common +
+  `
+in vec3 tint;
+in vec3 shadow;
+in vec3 world;
+uniform sampler2D depth;
+uniform vec3 ambient;
+uniform vec4 lamps[6];
+uniform vec2 center;
+uniform float mist;
+uniform float waterTime;
+out vec4 outputColor;
+void main(){
+ vec3 uv=map;
+ if(map.z==9.)uv.x+=waterTime;
+ vec4 tile=texture(tiles,vec3(fract(uv.xy),uv.z));
+ if(tile.a==0.)discard;
+ vec3 c=tile.rgb*tint;
+ if(map.z!=10.&&map.z!=11.){
+ float shade=texture(depth,shadow.xy).r+.003<shadow.z?1.:0.;
+ vec3 light=ambient*mix(vec3(1.),vec3(.59,.65,.78),shade);
+ for (int i=0;i<6;i++){
+ vec3 d=(world-lamps[i].xyz);
+ float power=max(0.,1.-dot(d,d)*.048);
+ light+=vec3(1.,.61,.22)*power*power*lamps[i].w;
+ }
+ c=c*light+vec3(.028,.042,.059)*shade;
+ c=mix(c,vec3(.68,.72,.7)*ambient,clamp(distance(center,world.xy)*mist,0.,.7));
+ }
+ outputColor=vec4(c,1.)*tile.a;
+}
+`
+const stride = 28
+export class Batch {
+  data = new Float32Array(4096 * stride)
+  count = 0
+  append(other: Batch) {
+    if (!other.count) return
+    if ((this.count + other.count) * stride > this.data.length) {
+      const a = new Float32Array((this.count + other.count) * stride * 2)
+      a.set(this.data)
+      this.data = a
+    }
+    this.data.set(other.data.subarray(0, other.count * stride), this.count * stride)
+    this.count += other.count
+  }
+  quad(
+    x: number,
+    y: number,
+    z: number,
+    ax: number,
+    ay: number,
+    az: number,
+    bx: number,
+    by: number,
+    bz: number,
+    c: number,
+    m = 0,
+    u = 1,
+    v = 1,
+  ) {
+    if ((this.count + 1) * stride > this.data.length) {
+      const d = new Float32Array(this.data.length * 2)
+      d.set(this.data)
+      this.data = d
+    }
+    const a = this.data
+    let i = this.count++ * stride
+    for (let j = 0; j < 4; j++) {
+      const f = j % 2,
+        g = j >> 1
+      a[i++] = x + f * ax + g * bx
+      a[i++] = y + f * ay + g * by
+      a[i++] = z + f * az + g * bz
+      a[i++] = m
+      a[i++] = c
+      a[i++] = f * u
+      a[i++] = g * v + (m === mat.road ? 0.5 - v * 0.5 : 0)
+    }
+  }
+}
+
+export const margin = 72
+export function pipeline(gl: WebGL2RenderingContext) {
+  function program(fragment: string) {
+    const p = gl.createProgram()
+    for (const [type, source] of [
+      [gl.VERTEX_SHADER, vertex],
+      [gl.FRAGMENT_SHADER, fragment],
+    ] as const) {
+      const s = gl.createShader(type)!
+      gl.shaderSource(s, source)
+      gl.compileShader(s)
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS))
+        throw new Error(gl.getShaderInfoLog(s) ?? '描画の準備に失敗しました')
+      gl.attachShader(p, s)
+      gl.deleteShader(s)
+    }
+    gl.linkProgram(p)
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS))
+      throw new Error(gl.getProgramInfoLog(p) ?? '描画の初期化に失敗しました')
+    return p
+  }
+  const sun = program(shadow),
+    lit = program(color)
+  function setupTexture(target: number) {
+    gl.bindTexture(target, gl.createTexture())
+    gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+    gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+    gl.texParameteri(target, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(target, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+  }
+  const layers = Object.keys(mat).length
+  if (
+    gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS) < layers ||
+    gl.getParameter(gl.MAX_TEXTURE_SIZE) < 1024
+  )
+    throw new Error('画像の上限を超えました')
+  gl.activeTexture(gl.TEXTURE0)
+  setupTexture(gl.TEXTURE_2D_ARRAY)
+  gl.texImage3D(
+    gl.TEXTURE_2D_ARRAY,
+    0,
+    gl.RGBA8,
+    size,
+    size,
+    layers,
+    0,
+    gl.RGBA,
+    gl.UNSIGNED_BYTE,
+    palette(),
+  )
+  const shadows = gl.createFramebuffer(),
+    frame = gl.createFramebuffer()
+  gl.bindFramebuffer(gl.FRAMEBUFFER, shadows)
+  gl.activeTexture(gl.TEXTURE1)
+  setupTexture(gl.TEXTURE_2D)
+  gl.texImage2D(
+    gl.TEXTURE_2D,
+    0,
+    gl.DEPTH_COMPONENT24,
+    1024,
+    1024,
+    0,
+    gl.DEPTH_COMPONENT,
+    gl.UNSIGNED_INT,
+    null,
+  )
+  gl.framebufferTexture2D(
+    gl.FRAMEBUFFER,
+    gl.DEPTH_ATTACHMENT,
+    gl.TEXTURE_2D,
+    gl.getParameter(gl.TEXTURE_BINDING_2D),
+    0,
+  )
+  gl.drawBuffers([gl.NONE])
+  gl.readBuffer(gl.NONE)
+  function check() {
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
+      throw new Error('描画先が不完全です')
+  }
+  check()
+  const scenery = gl.createFramebuffer()
+  for (const [target, extra] of [
+    [frame, 0],
+    [scenery, margin * 2],
+  ] as const) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target)
+    for (const [attachment, format] of [
+      [gl.COLOR_ATTACHMENT0, gl.RGBA8],
+      [gl.DEPTH_ATTACHMENT, gl.DEPTH_COMPONENT24],
+    ] as const) {
+      const r = gl.createRenderbuffer()
+      gl.bindRenderbuffer(gl.RENDERBUFFER, r)
+      gl.renderbufferStorage(gl.RENDERBUFFER, format, W + extra, H + extra)
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, attachment, gl.RENDERBUFFER, r)
+    }
+    check()
+  }
+  const buf = gl.createBuffer()
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf)
+  const vao = gl.createVertexArray()
+  gl.bindVertexArray(vao)
+  for (let i = 0; i < 2; i++) {
+    gl.enableVertexAttribArray(i)
+    gl.vertexAttribPointer(i, i === 1 ? 4 : 3, gl.FLOAT, false, 7 * 4, i * 12)
+  }
+  // ソフトウェア実装では四頂点ごとのインスタンス実行が高価なため面を一括転送する。
+  const elements = gl.createBuffer()
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, elements)
+  let capacity = 0
+  gl.disable(gl.DITHER)
+  gl.enable(gl.DEPTH_TEST)
+  gl.depthFunc(gl.LEQUAL)
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+  const location = (key: string) => gl.getUniformLocation(lit, key)
+  const ambient = location('ambient'),
+    lamps = location('lamps'),
+    mist = location('mist'),
+    water = location('waterTime'),
+    matrix = location('projection'),
+    offset = location('offset'),
+    extent = location('extent'),
+    center = location('center'),
+    sunCenter = gl.getUniformLocation(sun, 'center')
+  gl.useProgram(lit)
+  gl.uniform1i(location('depth'), 1)
+  gl.useProgram(sun)
+  gl.uniform1i(gl.getUniformLocation(sun, 'depthOnly'), 1)
+  let oldX = 0,
+    oldY = 0,
+    cx = 0,
+    cy = 0
+  return (
+    batch: Batch,
+    opaque: number,
+    camera: { x: number; y: number; k: number; angle: number },
+    light: number[],
+    fog: number,
+    lights: Float32Array,
+    t: number,
+    background?: Batch,
+  ) => {
+    const { x, y, k, angle } = camera
+    const p = projection(angle, k),
+      delta = p.project(x, y, 0),
+      axis = p.project(1, 0, 0),
+      side = p.project(0, 1, 0)
+    const dx = Math.round(delta.x),
+      dy = Math.round(delta.y)
+    function upload(source: Batch) {
+      if (source.count > capacity) {
+        capacity = source.data.length / stride
+        const order = new Uint32Array(capacity * 6)
+        for (let i = 0; i < capacity; i++) {
+          const v = i * 4
+          order.set([v, v + 1, v + 2, v + 2, v + 1, v + 3], i * 6)
+        }
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, order, gl.STATIC_DRAW)
+      }
+      gl.bufferData(gl.ARRAY_BUFFER, source.data, gl.STREAM_DRAW, 0, source.count * stride)
+    }
+    gl.useProgram(lit)
+    gl.uniform4f(matrix, axis.x / k, side.x / k, k, k * sinB)
+    gl.uniform2f(offset, -dx, -dy)
+    gl.uniform3fv(ambient, light)
+    gl.uniform4fv(lamps, lights)
+    gl.uniform1f(mist, fog)
+    gl.uniform1f(water, Math.floor(t * 8) / 128)
+    // 静止面の色と深度を同じ範囲で保存し、移動中は整数画素の矩形を読む。
+    if (background) {
+      oldX = dx
+      oldY = dy
+      cx = Math.round(x / 3) * 3
+      cy = Math.round(y / 3) * 3
+      upload(background)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, shadows)
+      gl.useProgram(sun)
+      gl.uniform2f(sunCenter, cx, cy)
+      gl.viewport(0, 0, 1024, 1024)
+      gl.clear(gl.DEPTH_BUFFER_BIT)
+      gl.drawElements(gl.TRIANGLES, background.count * 6, gl.UNSIGNED_INT, 0)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, scenery)
+      gl.viewport(0, 0, W + margin * 2, H + margin * 2)
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
+      gl.useProgram(lit)
+      gl.uniform2f(center, cx, cy)
+      gl.uniform2f(extent, W / 2 + margin, -H / 2 - margin)
+      gl.drawElements(gl.TRIANGLES, background.count * 6, gl.UNSIGNED_INT, 0)
+    }
+    const sx = margin + dx - oldX,
+      sy = margin + oldY - dy
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, scenery)
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, frame)
+    gl.blitFramebuffer(
+      sx,
+      sy,
+      sx + W,
+      sy + H,
+      0,
+      0,
+      W,
+      H,
+      gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT,
+      gl.NEAREST,
+    )
+    gl.viewport(0, 0, W, H)
+    gl.uniform2f(extent, W / 2, -H / 2)
+    upload(batch)
+    gl.drawElements(gl.TRIANGLES, opaque * 6, gl.UNSIGNED_INT, 0)
+    if (batch.count > opaque) {
+      gl.enable(gl.BLEND)
+      gl.depthMask(false)
+      gl.drawElements(gl.TRIANGLES, (batch.count - opaque) * 6, gl.UNSIGNED_INT, opaque * 6 * 4)
+      gl.depthMask(true)
+      gl.disable(gl.BLEND)
+    }
+    present(gl, frame)
+  }
+}

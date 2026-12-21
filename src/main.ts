@@ -1,0 +1,601 @@
+import { Motion, Budget } from './view/motion'
+import { createScene } from './view/scene'
+import { pointer, relative, viewport } from './view/pixels'
+import { projection } from './view/projection'
+import { cover } from './ui/cover'
+import { settings, binding, keyName, options, persist } from './ui/settings'
+import { chooseJob, download, title } from './ui/start'
+import { area, button, clock, element, menu, panel } from './ui/dom'
+import { bags } from './ui/bags'
+import { map } from './ui/map'
+import { choices, reach, waterOption } from './ui/interact'
+import { step, respawn } from './game/simulation'
+import { costText, construct, plans, preview, type Part } from './game/build'
+import { type Game, type Prop, distance, notify } from './game/model'
+import { use, work, swap, label } from './game/items'
+import { save } from './save/store'
+import { barrier, gap, inside } from './world/space'
+import { unlock, silence, listen } from './view/audio'
+
+const canvas = document.querySelector<HTMLCanvasElement>('#world')!
+const backdrop = document.querySelector<HTMLCanvasElement>('#cover')!
+const hud = document.querySelector<HTMLElement>('#hud')!
+const keys = new Set<string>()
+const write = (id: string, text: string) => {
+  const el = document.getElementById(id)!
+  if (el.textContent !== text) el.textContent = text
+}
+const gl = canvas.getContext('webgl2', { antialias: false, alpha: false })
+let scene: ReturnType<typeof createScene> | undefined
+let game: Game | undefined,
+  slot = 0,
+  paused = true,
+  angle = 30,
+  zoom = 1,
+  turn = 0,
+  building: Part | undefined
+let view = viewport(0, 0),
+  cursor: { x: number; y: number } | null = null
+let attack = false,
+  guard = false,
+  push = false,
+  held = -1,
+  debt = 0,
+  last = performance.now(),
+  elapsed = 0
+let pane = '',
+  box: Prop | null = null,
+  refreshMap: (() => void) | undefined
+const motion = new Motion(),
+  budget = new Budget()
+let savePending = false,
+  pausedError = ''
+let cx = 0,
+  cy = 0
+const scale = () => [12, 16, 24][zoom]!
+const camera = () => projection(angle, scale())
+function reset() {
+  keys.clear()
+  attack = guard = push = false
+  held = -1
+  debt = 0
+  motion.clear()
+  budget.reset()
+}
+function close() {
+  menu.replaceChildren()
+  menu.className = ''
+  pane = ''
+  box = null
+  refreshMap = undefined
+  building = undefined
+  held = -1
+  guard = attack = push = false
+}
+function resume() {
+  if (!game || !view || !scene || document.hidden) return
+  if (game.player.hp <= 0) {
+    defeat(game)
+    return
+  }
+  unlock()
+  reset()
+  close()
+  paused = false
+  last = performance.now()
+}
+function pause() {
+  if (!game) return
+  reset()
+  close()
+  paused = true
+  silence()
+  menu.className = 'pause'
+  const g = game,
+    d = panel('一時停止', resume)
+  d.append(element('p', area(g.player) + '　' + clock(g.time) + '　種 ' + g.seed))
+  if (pausedError) d.append(element('p', pausedError, 'red'))
+  const list = element('div', '', 'choices')
+  list.append(
+    button('再開', resume, 'gold'),
+    button('設定', () => options(pause)),
+    button('保存', () => void record()),
+    button('書き出す', () => download(g)),
+    button('保存してタイトルへ', () => void record(true)),
+  )
+  d.append(
+    list,
+    element('p', 'WASD 移動　Shift 走る　C しゃがむ　Q・F 回転　ホイール 拡大縮小'),
+    element('p', 'E 調べる　長押しで操作一覧　Tab 荷物　B 建築　M 地図'),
+    element('p', '左 攻撃　右 防御・照準　Space 押し返す　R 持ち替え'),
+  )
+}
+async function record(exit = false) {
+  if (!game || savePending) return
+  const g = game
+  savePending = true
+  write('notice', '保存中…')
+  if (exit) menu.replaceChildren(element('h2', '保存中…', 'busy'))
+  try {
+    await save(slot, g)
+    pausedError = ''
+    elapsed = 0
+    notify(g, '保存しました')
+    write('notice', g.notice)
+    if (exit) {
+      game = undefined
+      showTitle()
+    } else if (paused) pause()
+  } catch (e) {
+    pausedError = String(e)
+    pause()
+    write('notice', '保存できませんでした')
+  } finally {
+    savePending = false
+  }
+}
+function enter(g: Game, n: number) {
+  game = g
+  slot = n
+  cx = g.player.x
+  cy = g.player.y
+  elapsed = 0
+  angle = 30
+  zoom = 1
+  backdrop.hidden = true
+  hud.hidden = false
+  if (!view || !scene || document.hidden) {
+    pause()
+    return
+  }
+  resume()
+  if (import.meta.env.MODE === 'e2e') Object.assign(window, { road: g })
+}
+function showTitle() {
+  write('notice', '')
+  close()
+  paused = true
+  hud.hidden = true
+  backdrop.hidden = false
+  title(enter, () => !!scene)
+}
+function init() {
+  try {
+    if (gl) scene = createScene(gl)
+  } catch (e) {
+    console.error(e)
+    scene = undefined
+  }
+}
+function resize() {
+  const w = Math.round(innerWidth * devicePixelRatio),
+    h = Math.round(innerHeight * devicePixelRatio)
+  if (w && h) {
+    canvas.width = w
+    canvas.height = h
+  }
+  view = viewport(w, h)
+  write('warning', view ? '' : '640×360 以上にウィンドウを広げてください')
+  if (!view && game) pause()
+}
+canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault()
+  scene = undefined
+  pause()
+  write('warning', '描画の復旧を待っています。保存・書き出しは可能です')
+})
+canvas.addEventListener('webglcontextrestored', () => {
+  init()
+  resize()
+  if (scene && game) {
+    scene(game, {
+      x: game.player.x,
+      y: game.player.y,
+      angle,
+      k: scale(),
+      alpha: 0,
+      low: settings.low,
+    })
+    pause()
+  } else if (!game) showTitle()
+})
+window.addEventListener('blur', () => {
+  if (game && !paused) pause()
+})
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && game && !paused) pause()
+})
+window.addEventListener('resize', resize)
+function inventory(container: Prop | null = null) {
+  if (!game) return
+  close()
+  pane = 'bags'
+  box = container
+  bags(game, box, close)
+}
+function interact(long: boolean) {
+  if (!game) return
+  const g = game,
+    near = reach(g),
+    first = near[0],
+    river = waterOption(g)
+  if (
+    !long &&
+    first &&
+    'kind' in first &&
+    [
+      'door',
+      'well',
+      'shelf',
+      'bag',
+      'crate',
+      'sign',
+      'branch',
+      'rock',
+      'apple',
+      'grain',
+      'straw',
+      'log',
+      'scrap',
+    ].includes(first.kind) &&
+    first.hp > 0
+  ) {
+    const action = choices(g, first, inventory)[0]
+    if (action) {
+      action.start()
+      return
+    }
+  }
+  close()
+  pane = 'choices'
+  const d = panel('調べる', close)
+  let count = 0
+  for (const t of near) {
+    const list = choices(g, t, inventory)
+    if (!list.length) continue
+    count++
+    d.append(
+      element(
+        'h3',
+        t.name +
+          ('kind' in t && ['wall', 'door', 'window', 'cart', 'boat'].includes(t.kind)
+            ? '　耐久 ' + t.hp
+            : ''),
+      ),
+    )
+    const group = element('div', '', 'choices')
+    for (const a of list)
+      group.append(
+        button(a.name, () => {
+          close()
+          if (!reach(g).includes(t)) {
+            notify(g, '手が届かない')
+            return
+          }
+          const floor = g.player.floor
+          a.start()
+          if (floor !== g.player.floor) {
+            reset()
+            cx = g.player.x
+            cy = g.player.y
+          }
+        }),
+      )
+    d.append(group)
+  }
+  if (river)
+    d.append(
+      button(river.name, () => {
+        close()
+        if (waterOption(g)) river.start()
+      }),
+    )
+  if (!count && !river) {
+    close()
+    notify(g, 'もう少し近づく')
+  }
+}
+function buildMenu() {
+  pane = 'build'
+  const d = panel('建築', close)
+  d.append(element('p', '1 m 格子　／　ホイールで回転、左で確定、右で取消'))
+  const group = element('div', '', 'choices')
+  for (const part of ['floor', 'post', 'wall', 'door', 'roof', 'crate', 'hearth', 'bed'] as const)
+    group.append(
+      button(plans[part].name + '　' + costText(part), () => {
+        close()
+        building = part
+        turn = 0
+      }),
+    )
+  d.append(group)
+}
+function back() {
+  if (!game) {
+    menu.querySelector<HTMLButtonElement>('.top button')?.click()
+    return
+  }
+  if (paused) {
+    if (menu.querySelector('.settings')) pause()
+    else if (!savePending) resume()
+  } else if (pane || building) close()
+  else pause()
+}
+function point(e: MouseEvent) {
+  return pointer(view, canvas.getBoundingClientRect(), e.clientX, e.clientY)
+}
+function aim(g: Game) {
+  const p = g.player,
+    pr = camera(),
+    center = pr.project(cx, cy, 0)
+  if (!cursor) return { x: p.x + Math.cos(p.angle), y: p.y + Math.sin(p.angle), floor: p.floor }
+  const sx = relative(cursor.x, center.x, 320),
+    sy = relative(cursor.y, center.y, 180)
+  let z = 0,
+    depth = -Infinity
+  if (guard && !keys.has('AltLeft')) {
+    for (const a of g.actors) {
+      if (!a.z || a.hp <= 0 || distance(p, a) > 36) continue
+      const body = pr.project(a.x - cx, a.y - cy, a.z + 1)
+      if (
+        Math.hypot(body.x - sx, body.y - sy) < scale() * 0.65 &&
+        a.z + 1 > depth &&
+        !barrier(g, p, a, 'sight')
+      ) {
+        z = a.z + 1
+        depth = z
+      }
+    }
+  }
+  const v = pr.unproject(sx, sy, z)
+  return { x: v.x + cx, y: v.y + cy, floor: p.floor, ...(z ? { z } : {}) }
+}
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Escape' && !e.repeat) {
+    back()
+    return
+  }
+  if (
+    !game ||
+    paused ||
+    game.player.hp <= 0 ||
+    e.target instanceof HTMLInputElement ||
+    e.ctrlKey ||
+    e.metaKey
+  )
+    return
+  const k = binding(e.code)
+  if (!k) return
+  e.preventDefault()
+  if (e.repeat) return
+  const g = game,
+    p = g.player
+  keys.add(k)
+  if (k === 'Tab' || k === 'KeyB' || k === 'KeyM') {
+    if (pane || building) {
+      close()
+      return
+    }
+    if (k === 'Tab') inventory()
+    else if (k === 'KeyB') buildMenu()
+    else {
+      pane = 'map'
+      refreshMap = map(g, close)
+    }
+    return
+  }
+  if (pane) return
+  if (k === 'KeyC') p.crouch = !p.crouch
+  if (k === 'KeyE') {
+    if (settings.toggle) interact(true)
+    else held = g.tick
+  }
+  if (k === 'KeyR') swap(g)
+  if (k === 'KeyQ' || k === 'KeyF') angle = (angle + (k === 'KeyQ' ? 270 : 90)) % 360
+  if (k === 'Space') push = true
+  if (k.startsWith('Digit')) {
+    const id = g.quick[Number(k.slice(-1)) - 1]
+    const item = p.items.find((i) => i.item === id)
+    if (item) use(g, item.id)
+    else notify(g, label(id ?? '') + 'を持っていない')
+  }
+})
+window.addEventListener('keyup', (e) => {
+  const k = binding(e.code)
+  if (!k) return
+  keys.delete(k)
+  if (k === 'KeyE' && held >= 0 && !paused) {
+    held = -1
+    interact(false)
+  }
+})
+window.addEventListener('pointerdown', () => unlock(), { once: true })
+canvas.addEventListener('pointermove', (e) => {
+  cursor = point(e)
+})
+canvas.addEventListener('pointerleave', () => {
+  cursor = null
+})
+canvas.addEventListener('contextmenu', (e) => e.preventDefault())
+canvas.addEventListener('pointerdown', (e) => {
+  if (!game || paused || game.player.hp <= 0 || !(cursor = point(e))) return
+  if (pane) {
+    close()
+    return
+  }
+  if (building) {
+    if (e.button === 0) construct(game, building, aim(game), turn)
+    building = undefined
+  } else if (e.button === 0) attack = true
+  else if (e.button === 2) guard = settings.toggle ? !guard : true
+})
+window.addEventListener('pointerup', (e) => {
+  if (e.button === 2 && !settings.toggle) guard = false
+})
+canvas.addEventListener('wheel', (e) => {
+  if (paused || pane) return
+  e.preventDefault()
+  if (building) turn = (turn + Math.sign(e.deltaY) + 4) % 4
+  else zoom = Math.min(2, Math.max(0, zoom - Math.sign(e.deltaY)))
+})
+function tick(g: Game) {
+  if (held >= 0 && g.tick - held >= 12) {
+    held = -1
+    interact(true)
+  }
+  const axis = (a: string, b: string) => Number(keys.has(a)) - Number(keys.has(b))
+  const vector = camera().unproject(axis('KeyD', 'KeyA'), axis('KeyS', 'KeyW'), 0)
+  motion.capture(g)
+  const resting = g.player.rest > 0
+  step(g, { ...vector, run: keys.has('ShiftLeft'), attack, push, guard, aim: aim(g) })
+  attack = push = false
+  if (
+    (box &&
+      (gap(g.player, box) > 1.5 || (box.hp <= 0 && box.kind !== 'cart' && box.kind !== 'boat'))) ||
+    (pane === 'choices' && g.player.hit)
+  )
+    close()
+  if (g.tick % 10 === 0) refreshMap?.()
+  if (resting && !g.player.rest) void record()
+  if (g.player.hp <= 0) defeat(g, true)
+}
+function defeat(g: Game, first = false) {
+  reset()
+  close()
+  silence()
+  paused = true
+  const d = panel('谷に帰る', () => pause())
+  d.append(element('p', '持ち物は死亡袋に残った。'))
+  const job = chooseJob(d, true)
+  d.append(
+    button(
+      '同じ世界に戻る',
+      () => {
+        respawn(g, job())
+        if (g.player.hp > 0) resume()
+      },
+      'gold',
+    ),
+  )
+  if (first)
+    void save(slot, g).catch((e) => {
+      pausedError = String(e)
+      write('notice', pausedError)
+    })
+}
+function draw(g: Game, alpha: number) {
+  const p = g.player,
+    at = aim(g)
+  const selected = reach(g)[0],
+    target = selected && 'kind' in selected ? selected : null
+  const plan = building ? preview(g, building, at, turn) : null
+  const center = motion.sample(p, alpha)
+  const ranged =
+    guard &&
+    p.items.some(
+      (s) =>
+        s.slot === 'hand' && ['bow', 'longbow', 'crossbow', 'sling', 'javelin'].includes(s.item),
+    )
+  const factor = ranged ? Math.min(0.4, 10 / Math.max(0.1, distance(p, at))) : 0
+  cx = center.x + (at.x - p.x) * factor
+  cy = center.y + (at.y - p.y) * factor
+  const shake =
+    settings.shake && !building && !ranged && p.hit
+      ? camera().unproject(p.hit % 2 ? 1 : -1, 0, 0)
+      : { x: 0, y: 0 }
+  scene!(g, {
+    x: cx + shake.x,
+    y: cy + shake.y,
+    motion,
+    level: settings.low ? 3 : budget.level,
+    angle,
+    k: scale(),
+    alpha,
+    low: settings.low,
+    aim: at,
+    blood: settings.blood,
+    flash: settings.flash,
+    ...(target && !pane ? { focus: target } : {}),
+    ...(plan ? { preview: { ...plan.b, open: !plan.error } } : {}),
+  })
+  const subtitle = listen(g, angle, settings.effects / 100, settings.ambient / 100)
+  const room = inside(g, p)
+  write('place', area(p) + (room ? '　／　' + room.name : ''))
+  write('clock', clock(g.time) + '　' + g.weather)
+  write('caption', !pane && settings.captions ? subtitle : '')
+  write('notice', savePending ? '保存中…' : g.tick < g.until ? g.notice : '')
+  const action = work(g)
+  write(
+    'progress',
+    action
+      ? action.name + '　' + Math.ceil(action.left / 30) + '秒'
+      : p.rest
+        ? '休息中　移動で起きる'
+        : '',
+  )
+  const text = []
+  if (p.hp < 99.99 || p.stamina < 99.9)
+    text.push('体力 ' + Math.ceil(p.hp) + '　持久 ' + Math.floor(p.stamina))
+  if (p.bleeding) text.push('◆ 出血　清潔な布で止血')
+  if (p.water <= 20) text.push('喉が渇いた')
+  if (p.food <= 20) text.push('空腹')
+  if (p.cold > 0) text.push('冷え')
+  if (p.crouch) text.push('しゃがみ')
+  write('state', text.join('\n'))
+  let prompt = ''
+  if (building && plan)
+    prompt =
+      plans[building].name +
+      '　' +
+      (plan.error || costText(building) + '　支持 ' + (plan.b.supports?.length ?? 0))
+  else if (!pane) {
+    if (selected)
+      prompt =
+        keyName('KeyE') +
+        '　' +
+        selected.name +
+        (target?.kind === 'door'
+          ? !target.hp
+            ? 'の補修'
+            : target.open
+              ? 'を閉める'
+              : 'を開ける'
+          : '') +
+        (settings.hints && !settings.toggle ? '　／　長押しで一覧' : '')
+    else if (waterOption(g)) prompt = keyName('KeyE') + '　川の水'
+    else if (settings.hints && g.tick < 240) prompt = 'WASD　歩く　　' + keyName('Tab') + '　持ち物'
+  }
+  write('prompt', prompt)
+}
+function frame(now: number) {
+  requestAnimationFrame(frame)
+  if (!game || paused || !view || !scene) return
+  if (canvas.width !== Math.round(innerWidth * devicePixelRatio)) resize()
+  const g = game,
+    dt = Math.min(0.2, Math.max(0, (now - last) / 1000))
+  budget.measure(Math.max(0, now - last))
+  elapsed += Math.max(0, (now - last) / 1000)
+  last = now
+  debt += dt * 30
+  let steps = 0
+  while (debt >= 1 && steps++ < 4) {
+    if (paused) break
+    debt--
+    const repeat = g.player.rest ? 8 : 1
+    for (let n = 0; n < repeat; n++) {
+      tick(g)
+      if (paused || !g.player.rest) break
+    }
+  }
+  if (debt >= 1) debt %= 1
+  if (!paused) {
+    draw(g, debt)
+    if (elapsed >= 120 && !savePending) void record()
+  }
+}
+persist()
+cover(backdrop)
+init()
+resize()
+showTitle()
+requestAnimationFrame(frame)

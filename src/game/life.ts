@@ -1,0 +1,596 @@
+import { worldRoll } from '../world/random'
+import { barrier, gap, inside, nearby } from '../world/space'
+import { distance, notify, sound, uid, type Actor, type Game, type Prop } from './model'
+import { begin, exchange, label, mass, stack, work } from './items'
+import { advanceVillage, isThreat, residentActions } from './village'
+
+const hour = 3600
+const day = 24 * hour
+const step = 24 / 30
+const ticksPerHour = hour / step
+const clamp = (x: number) => Math.max(0, Math.min(100, x))
+type Target = Actor | Prop
+export type Option = { name: string; start: () => void }
+type Choice = { name: string; run: () => void }
+const choice = (name: string, run: () => void): Choice => ({ name, run })
+const hint = (g: Game, message: string) => choice(message, () => notify(g, message))
+const duration = (until: number, g: Game) =>
+  `あと約${Math.max(1, Math.ceil((until - g.time) / 60))}分`
+function inReach(g: Game, p: Target) {
+  if (('kind' in p ? gap(g.player, p) : distance(g.player, p)) > 1.5) return false
+  const obstruction = barrier(g, g.player, p, 'sight')
+  return !obstruction || obstruction === p
+}
+
+// 各窓は [開始tick, 終了tick)。作中秒の加算誤差が蓄積しても境界を一度だけ通る。
+function weatherAndBell(g: Game) {
+  const tick = Math.round(g.time / step)
+  const clock = tick % (24 * ticksPerHour)
+  const period = 6 * ticksPerHour
+  const at = tick + 2 * ticksPerHour
+  if (!((at + 375) % period)) {
+    if (g.player.floor === 0) notify(g, '風向きが変わった')
+  }
+  if (!(at % period)) {
+    const draw = worldRoll(g.seed, {
+      version: g.generatorVersion,
+      regionId: 'valley',
+      placeId: 'sky',
+      purpose: 'weather',
+      index: at / period,
+    })
+    const weather = draw < 0.5 ? '晴れ' : draw < 0.8 ? '雨' : '霧'
+    if (weather !== g.weather && g.player.floor === 0)
+      notify(
+        g,
+        weather === '雨' ? '雨が降り始めた' : weather === '霧' ? '霧が出てきた' : '空が晴れた',
+      )
+    g.weather = weather
+    if (weather === '雨')
+      for (const p of g.props) {
+        if (p.kind === 'field' && p.stage === 1 && p.hp > 0) waterField(g, p)
+      }
+  }
+  const wind = clock - 18.75 * ticksPerHour
+  const ring = clock - 19 * ticksPerHour
+  if (wind !== 0 && wind !== 30 && wind !== 60 && ring !== 0 && ring !== 240) return
+  const front = g.props.find((p) => p.kind === 'bell' && p.floor === 0)
+  if (!front || front.barred || front.hp <= 0) return
+  if (wind >= 0 && wind <= 60) {
+    sound(g, front, '鎖が軋む', 12)
+    return
+  }
+  const bell = ring === 0 ? front : g.props.find((p) => p.kind === 'bell' && p.floor < 0)
+  if (bell && bell.hp > 0 && bell.ready !== undefined && bell.ready > g.time) return
+  if (bell && bell.hp > 0) ringBell(g, bell)
+}
+
+function ringBell(g: Game, p: Prop) {
+  sound(g, p, p.name, 32)
+  // 格子だけを上下に接続し、遠くからの鐘はここで一段小さく聞こえる。
+  if (p.to) sound(g, p.to, p.floor === 0 ? '頭上の鐘' : '格子下の小鐘', 16)
+  p.ready = g.time + 20 * 24
+}
+
+function danger(g: Game) {
+  return g.actors.some((a) => isThreat(a) && distance(g.player, a) <= 12)
+}
+function shelter(g: Game) {
+  const p = g.player
+  const props = nearby(g, p, 2)
+  const fire = props.some((b) => b.kind === 'hearth' && b.hp > 0 && (b.fuel ?? 0) > g.time)
+  const indoors =
+    p.floor < 0 ||
+    !!inside(g, p) ||
+    props.some((b) => b.kind === 'roof' && b.hp > 0 && gap(p, b) === 0)
+  return { fire, indoors }
+}
+
+function survival(g: Game, running: boolean, interrupted: boolean) {
+  const p = g.player
+  if (p.hp <= 0) {
+    p.rest = 0
+    return
+  }
+  const { fire, indoors } = shelter(g)
+  const armor = p.items.find((s) => s.slot === 'armor' && s.wear !== 0)?.item
+  const previous = p.water
+  p.water = clamp(p.water - (running ? 6 : 4) / ticksPerHour)
+  p.food = clamp(p.food - 2.5 / ticksPerHour)
+  const rate = fire ? -60 : indoors ? -20 : g.weather === '雨' ? (armor === 'leather' ? 30 : 40) : 0
+  p.wet = clamp(p.wet + rate / ticksPerHour)
+  const wasCold = p.cold > 0
+  const night = g.time % day >= 19 * hour || g.time % day < 6 * hour
+  if (!fire && !indoors && p.wet >= 60 && night) {
+    p.exposure = (p.exposure ?? 0) + 1
+    if (p.exposure >= (armor === 'coat' ? 1 : 0.5) * ticksPerHour && p.cold === 0) {
+      p.cold = 1
+      p.drying = 0
+      notify(g, '濡れた服が冷たい。火のそばで乾かそう')
+    }
+  } else p.exposure = 0
+  if (p.cold > 0) {
+    p.drying = fire || p.wet < 60 ? (p.drying ?? 0) + 1 : 0
+    if (p.drying >= ticksPerHour / 6) {
+      p.cold = 0
+      notify(g, '体が温まった')
+    } else if (wasCold) p.cold++
+  }
+  if (p.bleeding) {
+    p.bleedTicks = (p.bleedTicks ?? 0) + 1
+    if (p.bleedTicks >= 90) {
+      p.hp--
+      p.bleedTicks = 0
+    }
+  } else p.bleedTicks = 0
+  const damage = (p.food === 0 ? 5 : 0) + (p.water === 0 ? 8 : 0) + (p.cold > ticksPerHour ? 5 : 0)
+  const recovery = p.water > 20 && p.food > 20 && !p.bleeding && !p.cold ? 2 : 0
+  p.hp = clamp(p.hp + (recovery - damage) / ticksPerHour)
+  if (previous > 20 && p.water <= 20) notify(g, '喉が渇いた。水を飲もう')
+  if (p.rest > 0) {
+    const reason =
+      interrupted || p.moving || p.bleeding || p.hp === 0
+        ? '休息を中断した'
+        : p.water <= 20
+          ? '喉の渇きで目が覚めた'
+          : p.restFire && !fire
+            ? '火が消えた'
+            : danger(g)
+              ? '近くに足音がする'
+              : ''
+    p.rest = reason ? 0 : p.rest - 1
+    if (!p.rest) {
+      delete p.restFire
+      notify(g, reason || '目が覚めた')
+    }
+  }
+}
+
+function rest(g: Game, p: Prop, hours: number) {
+  const room = inside(g, p)
+  const doorOpen = g.props.some(
+    (b) =>
+      b.kind === 'door' && (b.open || b.hp <= 0) && (room ? b.house === room.id : gap(p, b) < 6),
+  )
+  const reason = work(g)
+    ? '作業中は眠れない'
+    : g.player.bleeding
+      ? '先に止血がいる'
+      : g.player.water <= 20
+        ? '先に水を飲もう'
+        : danger(g)
+          ? '近くに敵がいる'
+          : doorOpen
+            ? '戸が開いている'
+            : ''
+  if (reason) {
+    notify(g, reason)
+    return
+  }
+  g.player.rest = hours * ticksPerHour
+  g.player.restFire = shelter(g).fire
+  notify(g, '身を横たえた')
+}
+
+const gather: Partial<Record<Prop['kind'], [string, number, number]>> = {
+  apple: ['apple', 1, 24],
+  grain: ['grain', 1, 24],
+  straw: ['straw', 1, 24],
+  branch: ['branch', 1, 12],
+  rock: ['stone', 1, 12],
+  log: ['log', 1, 48],
+  scrap: ['iron', 2, 48],
+}
+function waterField(g: Game, p: Prop) {
+  p.stage = 2
+  p.ready = g.time + 48 * hour
+}
+function crop(g: Game, p: Prop): Choice[] {
+  if (p.kind === 'field') {
+    if (!p.stage)
+      return [
+        choice('穀物を一粒播く', () => {
+          if (!exchange(g, { grain: 1 }, {})) return
+          p.stage = 1
+          if (g.weather === '雨') waterField(g, p)
+          notify(g, p.ready ? '雨が畑を潤している' : '種を播いた。水か雨がいる')
+        }),
+      ]
+    if (p.stage === 1)
+      return [
+        choice('畑に水をやる · 一口', () => {
+          if (!exchange(g, { water: 1 }, {})) return
+          waterField(g, p)
+          notify(g, '畑を潤した。二日で実る')
+        }),
+      ]
+  } else if (!p.ready)
+    return [
+      choice('魚籠に穀物を一粒入れる', () => {
+        if (!exchange(g, { grain: 1 }, {})) return
+        p.ready = g.time + 4 * hour
+        notify(g, '魚籠を沈めた')
+      }),
+    ]
+  if (p.ready && p.ready > g.time) return [hint(g, `${p.name} · ${duration(p.ready, g)}`)]
+  const fish = p.kind === 'fish'
+  return [
+    choice(fish ? '小魚を二尾取る' : '穀物を四粒収穫する', () => {
+      if (!exchange(g, {}, fish ? { fish: 2 } : { grain: 4 })) return
+      delete p.ready
+      delete p.stage
+      notify(g, fish ? '魚を二尾取った' : '穀物を四粒収穫した')
+    }),
+  ]
+}
+
+// 材料は完了時の再検査後にだけ消費する。予約はセーブ対象に含めない。
+function timed(g: Game, p: Target, name: string, seconds: number, complete: () => void) {
+  return choice(`${name} · ${seconds}秒`, () => {
+    begin(g, name, seconds, () => {
+      if (!inReach(g, p) || ('kind' in p && p.hp <= 0)) {
+        notify(g, '作業を続けられない')
+        return
+      }
+      complete()
+    })
+  })
+}
+function repair(g: Game, p: Prop, name: string, seconds: number, cost: Record<string, number>) {
+  const hammer = () =>
+    g.player.items.find((s) => ['mallet', 'crudeMallet'].includes(s.item) && s.wear !== 0)
+  const action = timed(g, p, name, seconds, () => {
+    if (!hammer()) {
+      notify(g, '金槌がない')
+      return
+    }
+    if (!exchange(g, cost, {}, false, true)) return
+    const tool = hammer()
+    if (tool && tool.wear > 0) tool.wear--
+    p.stage = 1
+    sound(g, p, '金槌', 9)
+    notify(g, `${p.name}を直した`)
+  })
+  return choice(action.name, () => {
+    if (!hammer()) {
+      notify(g, '金槌が必要')
+      return
+    }
+    if (exchange(g, cost, {}, true, true)) action.run()
+  })
+}
+
+function machine(g: Game, p: Prop): Choice[] {
+  const saw = p.name === '製材台'
+  const loom = p.kind === 'loom'
+  if (!p.ready) {
+    const task = saw ? '丸太1を板3に挽く' : loom ? '藁束2で布1を織る' : '穀物2を粉2に挽く'
+    return [
+      choice(`${task} · 10分`, () => {
+        if (!exchange(g, saw ? { log: 1 } : loom ? { straw: 2 } : { grain: 2 }, {}, false, true))
+          return
+        p.ready = g.time + 600
+        notify(g, `${p.name}を動かした`)
+        sound(g, p, p.name, saw ? 22 : loom ? 4 : 16)
+      }),
+    ]
+  }
+  if (p.ready > g.time) return [hint(g, `${p.name} · ${duration(p.ready, g)}`)]
+  const item = saw ? 'plank' : loom ? 'cloth' : 'flour'
+  const count = saw ? 3 : loom ? 1 : 2
+  return [
+    choice(`${label(item)}${count}を取り出す`, () => {
+      // 板3枚は両手でも持てないため、荷を台の脇で二束に分ける。
+      const items = [stack(uid(g), item, saw ? 2 : count, p.ready)]
+      if (saw) items.push(stack(uid(g), item, 1, p.ready))
+      g.props.push({
+        id: uid(g),
+        kind: 'bag',
+        name: label(item),
+        x: g.player.x,
+        y: g.player.y,
+        floor: g.player.floor,
+        h: 0.4,
+        w: 0.4,
+        hp: 1,
+        items,
+      })
+      delete p.ready
+      notify(g, `${label(item)}を足元に置いた`)
+    }),
+  ]
+}
+
+function hoist(g: Game, p: Prop): Choice[] {
+  const other = g.props.find(
+    (b) => b.kind === 'facility' && b.name === p.name && b.floor !== p.floor,
+  )
+  if (!other) return [hint(g, '向こうの箱がない')]
+  if (!p.stage && !other.stage)
+    return [repair(g, p, '巻き上げ機を直す · 縄1 板2 釘4', 12, { rope: 1, plank: 2, nail: 4 })]
+  if (p.ready || other.ready) return [hint(g, `運搬中 · ${duration(p.ready ?? other.ready!, g)}`)]
+  const weight = mass(p.items)
+  return [
+    choice(`向こうの箱に送る · ${(weight / 1000).toFixed(1)} / 40kg · 5分`, () => {
+      if (!weight || weight > 40000) {
+        notify(g, weight ? '40kgを超えている' : '箱が空だ')
+        return
+      }
+      p.ready = g.time + 300
+      sound(g, p, '滑車', 8)
+      notify(g, '箱が動き始めた')
+    }),
+  ]
+}
+
+function facility(g: Game, p: Prop): Choice[] {
+  switch (p.name) {
+    case '製材台':
+      if ((p.stage ?? 0) < 2)
+        return [
+          timed(g, p, p.stage ? '水路のごみを払う' : '止め木を外す', 4, () => {
+            p.stage = (p.stage ?? 0) + 1
+            notify(g, p.stage === 1 ? '止め木を外した' : '製材台が動いた')
+          }),
+        ]
+      return machine(g, p)
+    case '水車':
+      return p.stage
+        ? machine(g, p)
+        : [repair(g, p, '水車を直す · 板1 釘2', 8, { plank: 1, nail: 2 })]
+    case '巻き上げ場':
+      return hoist(g, p)
+    case '城門':
+    case '地下倉の横木': {
+      const gate = p.name === '城門'
+      const door = nearby(g, p, 3).find((b) => b.kind === 'door')
+      if (!door || !door.hp) return [hint(g, '戸が壊れている')]
+      if (!door.barred) return [hint(g, '閂は外れている')]
+      return [
+        timed(g, p, gate ? '門の閂を引く' : '横木を抜く', gate ? 6 : 3, () => {
+          if (door.hp <= 0) return
+          door.open = true
+          delete door.barred
+          p.open = true
+          sound(g, p, '閂', 10)
+          notify(g, '道が開いた')
+        }),
+      ]
+    }
+    case '点検廊の鎖':
+      return p.open
+        ? [hint(g, '鎖は外れている')]
+        : [
+            choice('鎖を外す', () => {
+              p.open = true
+              sound(g, p, '鎖', 8)
+              notify(g, '堤のハンドルが回せる')
+            }),
+          ]
+    case '堤ハンドル':
+      if (!g.props.some((b) => b.name === '点検廊の鎖' && b.open))
+        return [hint(g, '点検廊で鎖が掛かっている')]
+      if (p.open) return [hint(g, '通船口は開いている')]
+      return [
+        timed(g, p, '堤のハンドルを回す', 8, () => {
+          p.open = true
+          sound(g, p, '水門', 16)
+          notify(g, '水門が開いた')
+        }),
+      ]
+    case '取水板':
+      return [
+        choice(p.open ? '取水板を閉じる' : '取水板を開く', () => {
+          p.open = !p.open
+          p.ready = g.time
+          sound(g, p, '取水板', 6)
+          notify(g, p.open ? '炉が温まるまで30分' : '炉が冷えるまで30分')
+        }),
+      ]
+    case '町の雨樋':
+      return [
+        choice(p.open ? '樋を戻す' : '鎖を引いて路地へ流す', () => {
+          p.open = !p.open
+          notify(g, p.open ? '樋を路地に向けた' : '樋を戻した')
+        }),
+      ]
+    case 'ふいご':
+      if (!forgeActive(g)) return [hint(g, '取水板を開け、朝八時から夕方四時までに戻ろう')]
+      return [
+        timed(g, p, 'ふいごで鉄片1を釘12にする', 8, () => {
+          if (!forgeActive(g)) {
+            notify(g, '水車が止まった')
+            return
+          }
+          if (exchange(g, { iron: 1 }, { nail: 12 })) notify(g, '釘を十二本打った')
+        }),
+      ]
+    default:
+      return []
+  }
+}
+function choices(g: Game, p: Target): Choice[] {
+  if (!('kind' in p)) {
+    if (p.name === '兎' && p.hp <= 0 && p.harvestedAt === undefined)
+      return [
+        timed(g, p, '小刀で兎を捌く', 6, () => {
+          if (p.hp > 0 || p.harvestedAt !== undefined) return
+          const knife = g.player.items.find(
+            (s) => ['knife', 'crudeKnife'].includes(s.item) && s.wear !== 0,
+          )
+          if (!knife) {
+            notify(g, '小刀が必要')
+            return
+          }
+          if (!exchange(g, {}, { raw: 2 })) return
+          const tool = g.player.items.find((s) => s.id === knife.id)
+          if (tool && tool.wear > 0) tool.wear--
+          p.harvestedAt = g.time
+          notify(g, '生肉を二つ取った')
+        }),
+      ]
+    return residentActions(g, p)
+  }
+  if (p.hp <= 0) return []
+  const source = gather[p.kind]
+  if (source && p.name !== '流木') {
+    const [item, count, hours] = source
+    if (p.ready && p.ready > g.time) return [hint(g, `${p.name} · ${duration(p.ready, g)}`)]
+    return [
+      choice(`${label(item)}を採る`, () => {
+        if (!exchange(g, {}, { [item]: count })) return
+        p.ready = g.time + hours * hour
+        notify(g, `${label(item)}を採った`)
+      }),
+    ]
+  }
+  switch (p.kind) {
+    case 'door':
+      if (p.name !== '裏木戸' || p.open || p.reinforced) return []
+      if (!p.house || inside(g, g.player)?.id !== p.house)
+        return p.barred ? [hint(g, '内側に横木がある')] : []
+      return [
+        choice(p.barred ? '横木を抜く' : '横木を掛ける', () => {
+          p.barred = !p.barred
+          sound(g, p, '横木', 6)
+          notify(g, p.barred ? '横木を掛けた' : '裏口の横木を抜いた')
+        }),
+      ]
+    case 'well':
+      return [
+        choice('その場で水を飲む', () => {
+          g.player.water = clamp(g.player.water + 25)
+          sound(g, p, '水を飲む', 2)
+          notify(g, '井戸の水で喉を潤した')
+        }),
+      ]
+    case 'bed':
+      return [
+        ...[1, 3, 6].map((hours) => choice(`${hours}時間休む`, () => rest(g, p, hours))),
+        choice('ここを帰還先にする', () => {
+          g.player.bed = p.id
+          notify(g, '帰還先に決めた')
+        }),
+      ]
+    case 'bell': {
+      const options = [
+        choice('鐘を鳴らす', () => {
+          if (p.ready && p.ready > g.time) {
+            notify(g, 'まだ鐘が揺れている')
+            return
+          }
+          ringBell(g, p)
+        }),
+      ]
+      if (p.floor === 0)
+        options.push(
+          choice(p.barred ? '鐘の留め具を戻す' : '鐘の留め具を抜く', () => {
+            p.barred = !p.barred
+            notify(g, p.barred ? '錘が止まった' : '錘をつないだ')
+          }),
+        )
+      return options
+    }
+    case 'field':
+    case 'fish':
+      return crop(g, p)
+    case 'loom':
+      return machine(g, p)
+    case 'facility':
+      return facility(g, p)
+    default:
+      return []
+  }
+}
+
+export function actions(g: Game, p: Target): Option[] {
+  return choices(g, p).map(({ name }) => ({
+    name,
+    start() {
+      if (!inReach(g, p)) {
+        notify(g, '手が届かない')
+        return
+      }
+      if (work(g) || g.player.rest || g.player.hp <= 0) {
+        notify(g, '今は手がふさがっている')
+        return
+      }
+      // メニューを開いたままでも同じ束を二度取らず、危険を察した住人とは取引しない。
+      const current = choices(g, p).find((action) => action.name === name)
+      if (current) current.run()
+      else notify(g, '様子が変わった。もう一度調べよう')
+    },
+  }))
+}
+
+// 常駐させる設備だけを拾い、毎tick全棟の壁を調べるのを避ける。
+const equipment = new WeakMap<Game, { length: number; facilities: Prop[] }>()
+function facilities(g: Game) {
+  let data = equipment.get(g)
+  if (!data || data.length !== g.props.length) {
+    data = { length: g.props.length, facilities: g.props.filter((b) => b.kind === 'facility') }
+    equipment.set(g, data)
+  }
+  return data.facilities
+}
+
+function forgeActive(g: Game) {
+  const intake = facilities(g).find((b) => b.name === '取水板')
+  const hourOfDay = (g.time % day) / hour
+  return intake?.open && g.time - (intake.ready ?? 0) >= 1800 && hourOfDay >= 8 && hourOfDay < 16
+}
+
+function advanceMachines(g: Game) {
+  for (const p of facilities(g)) {
+    if (p.hp <= 0) continue
+    switch (p.name) {
+      case '製材台':
+      case '水車':
+        if (p.ready && g.time < p.ready && g.tick % 60 === 0)
+          sound(g, p, p.name, p.name === '製材台' ? 22 : 16)
+        break
+      case '町の雨樋':
+        if (g.weather === '雨' && g.tick % 90 === 0)
+          sound(g, { x: p.x + (p.open ? 3 : 0), y: p.y, floor: p.floor }, '落水', 12)
+        break
+      case '巻き上げ場':
+        if (p.ready && g.time >= p.ready) {
+          const other = facilities(g).find((b) => b.name === p.name && b.floor !== p.floor)
+          if (!other) break
+          other.items.push(...p.items)
+          p.items = []
+          delete p.ready
+          sound(g, other, '滑車', 8)
+        }
+        break
+      case 'ふいご': {
+        const phase = g.tick % 180
+        p.stage = forgeActive(g) ? (phase < 30 ? 1 : phase < 60 ? 2 : 0) : 0
+        if (p.stage === 1 && phase === 0) {
+          sound(g, p, 'ふいご', 12)
+          if (distance(p, g.player) < 5) notify(g, '白い蒸気が漏れている。炉の前を離れよう')
+        }
+        if (
+          p.stage === 2 &&
+          p.ready !== Math.floor(g.tick / 180) &&
+          p.floor === g.player.floor &&
+          Math.abs(g.player.x - p.x) <= 0.6 &&
+          g.player.y - p.y >= 0.5 &&
+          g.player.y - p.y <= 3.5
+        ) {
+          p.ready = Math.floor(g.tick / 180)
+          g.player.hp = Math.max(0, g.player.hp - 12)
+          g.player.hit = 6
+          notify(g, '蒸気でやけどした')
+        }
+      }
+    }
+  }
+}
+
+export function advanceLife(g: Game, running: boolean, interrupted: boolean) {
+  weatherAndBell(g)
+  advanceMachines(g)
+  advanceVillage(g)
+  survival(g, running, interrupted)
+}
