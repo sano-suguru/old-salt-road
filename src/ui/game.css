@@ -216,43 +216,29 @@ label {
   flex: 1;
 }
 .panel.map {
-  width: min(56rem, 94vw);
+  width: min(56rem, 94vw, calc((90vh - 10rem) * 1.77 + 3.2rem));
+  min-width: min(90vw, 34rem);
+  padding-block: 0.7rem;
+}
+.map .top {
+  margin-bottom: 0.5rem;
+  padding-bottom: 0.3rem;
 }
 .map canvas {
-  width: 100%;
-  cursor: grab;
-}
-.panel.bags {
-  width: min(48rem, 95vw);
-  font-size: 0.93rem;
-}
-.lists {
-  display: flex;
-  gap: 1em;
-}
-.list {
-  flex: 1;
-}
-.list button {
   display: block;
   width: 100%;
-  font-size: 0.94em;
-  padding: 0.35em 0.6em;
-  margin: 0.16em 0;
+  margin-bottom: 0.45rem;
+  cursor: grab;
 }
-.list small {
-  display: inline-block;
-  min-width: 3.3em;
-  color: inherit;
-  opacity: 0.76;
+.map canvas:active {
+  cursor: grabbing;
 }
-.details {
-  margin: 0.7em 0;
-  padding: 0.45em 0;
-  border-block: 1px solid var(--line);
+.map small {
+  margin-right: auto;
+  font-size: 0.75rem;
 }
-.details .row {
-  margin: 0.45em 0;
+.map button {
+  padding: 0.35rem 0.64rem;
 }
 #hud,
 #notice,
@@ -307,7 +293,7 @@ label {
   bottom: 14vh;
 }
 #notice {
-  top: 11vh;
+  top: 2.8vh;
   z-index: 4;
 }
 #warning {
@@ -324,8 +310,4 @@ label {
   text-wrap: balance;
   word-break: keep-all;
   overflow-wrap: anywhere;
-}
-#notice {
-  max-width: 60vw;
-  top: 2.8vh;
 }

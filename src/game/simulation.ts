@@ -1,3 +1,4 @@
+import { discover } from '../world/travel'
 import {
   distance,
   pos,
@@ -40,7 +41,7 @@ function player(job: Job, at: Pos, again = false): Player {
   }
 }
 export function start(land: Land, seed: number, job: Job): Game {
-  return {
+  const g: Game = {
     ...land,
     seed,
     schemaVersion: 1,
@@ -58,6 +59,8 @@ export function start(land: Land, seed: number, job: Job): Game {
     notice: '',
     until: 0,
   }
+  discover(g)
+  return g
 }
 function die(g: Game) {
   const p = g.player
@@ -200,6 +203,7 @@ export function step(g: Game, input: Controls) {
   g.time = (Math.round(g.time * 5) + 4) / 5
   advanceLife(g, !!p.running, interrupted)
   if (p.hp <= 0) die(g)
+  if (g.tick % 15 === 0 && (p.moving || g.tick % 60 === 0)) discover(g)
   if (g.tick % 15 === 0 && !g.visited.some((v) => distance(v, p) < 6)) g.visited.push(pos(p))
   for (const a of g.actors) {
     if (a.hp > 0) continue

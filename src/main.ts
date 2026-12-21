@@ -45,7 +45,7 @@ let attack = false,
   elapsed = 0
 let pane = '',
   box: Prop | null = null,
-  refreshMap: (() => void) | undefined
+  refreshPanel: (() => void) | undefined
 const motion = new Motion(),
   budget = new Budget()
 let savePending = false,
@@ -67,7 +67,7 @@ function close() {
   menu.className = ''
   pane = ''
   box = null
-  refreshMap = undefined
+  refreshPanel = undefined
   building = undefined
   held = -1
   guard = attack = push = false
@@ -211,7 +211,7 @@ function inventory(container: Prop | null = null) {
   close()
   pane = 'bags'
   box = container
-  bags(game, box, close)
+  refreshPanel = bags(game, box, close)
 }
 function interact(long: boolean) {
   if (!game) return
@@ -380,7 +380,7 @@ window.addEventListener('keydown', (e) => {
     else if (k === 'KeyB') buildMenu()
     else {
       pane = 'map'
-      refreshMap = map(g, close)
+      refreshPanel = map(g, close)
     }
     return
   }
@@ -455,7 +455,7 @@ function tick(g: Game) {
     (pane === 'choices' && g.player.hit)
   )
     close()
-  if (g.tick % 10 === 0) refreshMap?.()
+  if (g.tick % 10 === 0) refreshPanel?.()
   if (resting && !g.player.rest) void record()
   if (g.player.hp <= 0) defeat(g, true)
 }
