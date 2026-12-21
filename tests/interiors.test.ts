@@ -1,9 +1,11 @@
+import { Paint } from '../src/view/paint'
+import { furniture } from '../src/view/furniture'
 import { expect, it } from 'vitest'
 import { generate } from '../src/world/land'
 import { distribute, furnish } from '../src/world/interiors'
 import { blocked, gap, barrier, nearby } from '../src/world/space'
 import { validStack } from '../src/game/catalog'
-import { type House } from '../src/game/model'
+import { type House, type Prop } from '../src/game/model'
 import { at } from '../src/world/terrain'
 import { unit } from '../src/world/random'
 import { start } from '../src/game/simulation'
@@ -97,4 +99,30 @@ it('144棟の収納は戸の軸線から手が届き、被害・残数・摩耗�
   expect(() =>
     parse(JSON.stringify(g).replace('"history":"raid"', '"history":"invalid"')),
   ).toThrow()
+})
+
+it('被害の痕跡と収納の現物を描き、持ち出した剣や積み直した木箱を取り違えない', () => {
+  const g = generate(518)
+  const p = new Paint()
+  const home = g.houses.find((h) => h.id === 'D-h5')!
+  const b = g.props.find((t) => t.house === home.id && t.name === '武器架')!
+  const draw = (prop: Prop, house: House, angle: number) => {
+    p.start({ x: house.x, y: house.y, k: 16, alpha: 0, angle, low: false }, 0)
+    furniture(p, prop, house)
+    return p.data.slice(0, p.count * 28)
+  }
+  for (const angle of [30, 120, 210, 300]) {
+    const full = draw(b, home, angle)
+    expect(full.every(Number.isFinite)).toBe(true)
+    expect(
+      draw({ ...b, items: b.items.filter((i) => i.item !== 'sword') }, home, angle).length,
+    ).toBeLessThan(full.length)
+    expect(draw(b, { ...home, history: 'raid' }, angle).length).toBeGreaterThan(full.length)
+    expect(draw(b, { ...home, history: 'moved' }, angle).length).toBeGreaterThan(full.length)
+  }
+  const farm = g.houses.find((h) => h.id === 'D-h0')!
+  const table = g.props.find((t) => t.house === farm.id && t.name === '木箱')!
+  const box = draw({ ...table, id: 'player-built' }, farm, 30)
+  expect(box.length).toBeLessThan(draw(table, farm, 30).length)
+  expect(draw({ ...table, id: 'player-built' }, { ...farm, history: 'raid' }, 30)).toEqual(box)
 })

@@ -1,27 +1,399 @@
 import type { House, Prop } from '../game/model'
 import { mat, noise } from './palette'
-import { type Paint, iron, oak, rock, wood, beam, cream, dark } from './paint'
+import { type Paint, iron, oak, wood, beam, cream, dark } from './paint'
+
+const bronze = 0xd09a4f,
+  linen = 0xe5d3a7,
+  teal = 0x457774,
+  steel = 0xafc6c2,
+  sides = [-1, 1]
+
+// 壁際の収納から部屋の中央へ向けた、磨かれた床板と家ごとの足跡。
+function wear(p: Paint, b: Prop, home: House) {
+  const { x, y } = b
+  const front = Math.sign(home.y - y)
+  for (let i = 0; i < 6; i++) {
+    const u = x + (noise(x, i) - 0.5) * 1.2
+    p.ground(
+      u,
+      y + front * (0.68 + noise(i, y) * 0.61),
+      0.091,
+      0.22 + noise(i, x) * 0.65,
+      0.105,
+      home.name === '粉屋'
+        ? linen
+        : home.name === '炉屋' || home.name === '坑夫宅'
+          ? dark
+          : 0xd1a061,
+    )
+  }
+  if (home.history === 'raid') {
+    // 落ちた引き出しと割れた白釉の皿。足を取らない小物だけを通路に寄せる。
+    const v = y + front * 0.7
+    p.box(x, v, 0.09, 0.77, 0.42, 0.17, beam, mat.wood, 0.31)
+    p.ground(x, v, 0.27, 0.65, 0.31, dark, 0, 0.31)
+    for (let i = 0; i < 5; i++)
+      p.ground(
+        x + noise(x, i) - 0.55,
+        v + front * (0.39 + noise(i, y) * 0.31),
+        0.102,
+        0.135,
+        0.11,
+        linen,
+        0,
+        i,
+      )
+  } else if (home.history === 'moved') {
+    for (const s of sides) {
+      p.ground(home.x + s * 0.39, home.y + front * 1.74, 0.099, 0.087, 3.35, 0x785433)
+      p.ground(home.x + s * 0.39 + 0.1, home.y + front * 1.74, 0.099, 0.051, 3.35, 0xd2b27e)
+    }
+  }
+}
+
+function crock(p: Paint, x: number, y: number, z: number, color: number) {
+  p.box(x, y, z, 0.29, 0.28, 0.26, color)
+  p.box(x, y, z + 0.256, 0.19, 0.19, 0.082, bronze)
+  p.ground(x, y, z + 0.35, 0.125, 0.125, dark)
+}
+
+function dish(p: Paint, x: number, y: number, z: number, item: string) {
+  switch (item) {
+    case 'knife':
+      p.box(x, y, z, 0.18, 0.44, 0.056, steel, 0, 0.34)
+      p.box(x + 0.095, y - 0.25, z, 0.132, 0.18, 0.145, beam, 0, 0.34)
+      break
+    case 'bread':
+      p.box(x, y, z, 0.374, 0.42, 0.13, 0xbb612c)
+      p.box(x, y, z + 0.13, 0.32, 0.34, 0.068, 0xe9a556)
+      for (const s of sides) p.ground(x + 0.071 * s, y, z + 0.21, 0.052, 0.265, cream, 0, 0.21)
+      break
+    case 'pot':
+      p.box(x, y, z, 0.32, 0.32, 0.25, iron)
+      p.box(x, y, z + 0.23, 0.39, 0.38, 0.057, steel)
+      p.ground(x, y, z + 0.301, 0.31, 0.29, dark)
+      break
+    case 'meat':
+    case 'fish':
+      p.box(x, y, z, 0.31, 0.375, 0.142, item === 'meat' ? 0xb36040 : steel)
+      p.box(x, y, z + 0.147, 0.072, 0.36, 0.056, cream)
+      break
+    case 'cloth':
+    case 'clean':
+    case 'bandage':
+      p.box(x, y, z, 0.364, 0.407, 0.21, item === 'cloth' ? linen : 0xfff9db)
+      p.box(x, y, z + 0.095, 0.378, 0.426, 0.045, teal)
+      break
+    case 'whetstone':
+    case 'iron':
+    case 'flint':
+      p.box(x, y, z, 0.31, 0.19, 0.1, item === 'iron' ? iron : steel, 0, 0.4)
+      p.box(x, y, z + 0.1, 0.17, 0.098, 0.071, item === 'flint' ? bronze : iron, 0, -0.35)
+      break
+    case 'rope':
+    case 'sling':
+      for (let i = 0; i < 3; i++) p.ground(x, y, z + 0.059 * i, 0.36, 0.35, linen, mat.ring)
+      break
+    case 'helmet':
+      p.box(x, y, z, 0.371, 0.38, 0.192, steel)
+      p.box(x, y, z + 0.185, 0.256, 0.269, 0.124, steel)
+      p.box(x, y, z + 0.045, 0.419, 0.421, 0.071, iron)
+      break
+    case 'apple':
+      p.box(x, y, z, 0.26, 0.26, 0.21, 0xb93822)
+      p.box(x, y, z + 0.205, 0.07, 0.069, 0.084, 0x718953)
+      break
+    default:
+      crock(p, x, y, z, item === 'grain' ? bronze : item === 'flask' ? 0x8d4e30 : teal)
+  }
+}
+
+function rack(p: Paint, b: Prop) {
+  const { x, y, w } = b
+  for (const s of sides) {
+    p.box(x + s * w * 0.44, y, 0.08, 0.119, 0.215, 1.69, beam)
+    p.box(x + s * w * 0.44, y, 0.08, 0.22, 0.67, 0.14, wood)
+    p.box(x + s * w * 0.44, y, 1.58, 0.15, 0.25, 0.089, bronze)
+  }
+  p.box(x, y, 0.22, w, 0.56, 0.127, wood, mat.wood)
+  p.box(x, y, 1.21, w, 0.22, 0.126, oak)
+  for (let i = 0; i < 4; i++) {
+    const u = x + (i - 1.5) * 0.32
+    p.box(u, y, 1.318, 0.093, 0.56, 0.085, iron)
+    const id = b.items[i]?.item
+    if (!id) continue
+    const v = y + (i % 2 ? 0.23 : -0.23)
+    if (['sword', 'greatsword'].includes(id)) {
+      const height = id === 'greatsword' ? 1.31 : 1.06
+      p.box(u, v, 0.361, 0.138, 0.091, height, steel)
+      p.box(u, v, height + 0.36, 0.43, 0.121, 0.09, bronze)
+      p.box(u, v, height + 0.44, 0.092, 0.098, 0.246, wood)
+      p.box(u, v, height + 0.69, 0.114, 0.119, 0.092, bronze)
+    } else if (['bow', 'longbow', 'crossbow'].includes(id)) {
+      const rise = id === 'longbow' ? 1.74 : 1.32
+      p.rod(u, v, 0.36, 0, 0, rise, 0.054, linen)
+      p.rod(u, v, 0.36, 0.235, 0, rise / 2, 0.086, oak)
+      p.rod(u + 0.235, v, 0.36 + rise / 2, -0.235, 0, rise / 2, 0.086, oak)
+    } else if (['shield', 'buckler', 'mail', 'leather'].includes(id)) {
+      const plate = id === 'shield' || id === 'buckler'
+      p.box(u, v, 0.58, 0.55, 0.15, 0.76, plate ? bronze : iron)
+      p.box(u, v, 0.63, 0.46, 0.166, 0.65, plate ? 0x903725 : id === 'mail' ? steel : wood)
+      if (plate) p.box(u, v, 0.91, 0.17, 0.21, 0.16, bronze)
+    } else if (['arrow', 'bolt'].includes(id)) {
+      for (let j = 0; j < 3; j++)
+        p.rod(u, v, 0.38, (j - 1) * 0.148, 0, 0.97 - j * 0.095, 0.058, cream)
+      p.box(u, v, 0.35, 0.195, 0.208, 0.58, wood)
+    } else if (['poleaxe', 'bill', 'spear', 'club', 'staff', 'javelin'].includes(id)) {
+      p.box(u, v, 0.35, 0.092, 0.126, 1.45, oak)
+      p.box(u, v, 1.74, 0.153, 0.146, 0.25, id === 'club' ? wood : steel)
+      if (id === 'bill' || id === 'poleaxe') p.box(u + 0.148, v, 1.71, 0.21, 0.111, 0.19, iron)
+    } else dish(p, u, v, 0.36, id)
+  }
+}
+
+function cupboard(p: Paint, b: Prop, home?: House) {
+  const { x, y, w, h } = b
+  const front = home ? Math.sign(home.y - y) : 1
+  const tools = b.name === '道具棚'
+  const gone = home?.history === 'moved'
+  const broken = home?.history === 'raid'
+  if (home && home.name !== '教会' && home.name !== '施療棟' && Math.abs(y - home.y) > 1.9)
+    wear(p, b, home)
+  if (b.name === '武器架' && home?.name !== '教会') {
+    rack(p, b)
+    if (home?.name === '漁師宅' || home?.name === '渡守小屋') {
+      // 網を竿に干し、浮きと錘を端に寄せる。
+      const v = y + front * 0.34
+      p.box(x, v, 1.66, 1.54, 0.11, 0.127, wood)
+      for (let i = 0; i < 6; i++) {
+        for (const side of sides)
+          p.rod(
+            x + (i - 2.5) * 0.152 + side * 0.237,
+            v,
+            1.612,
+            -side * 0.474,
+            0,
+            -1.115,
+            0.048,
+            linen,
+          )
+        p.box(x + (i - 2.5) * 0.234, v, 1.51, 0.142, 0.161, 0.198, i % 2 === 1 ? teal : bronze)
+      }
+      for (const side of sides) p.box(x + side * 0.55, v, 0.387, 0.16, 0.187, 0.194, iron)
+    }
+    if (home?.name === '詰所' || home?.name === '門楼' || home?.name === '兵舎') {
+      // 赤い敷物の中央は靴で褪せ、縁はまだ帯状に残る。
+      p.ground(x, y + front * 1.18, 0.084, 2.27, 1.36, 0x7a3729)
+      p.ground(x, y + front * 1.18, 0.085, 1.78, 1.04, 0x974936)
+      for (const side of sides)
+        p.ground(x + side * 0.974, y + front * 1.18, 0.093, 0.076, 1.36, bronze)
+    }
+    return
+  }
+  for (const side of sides) {
+    const height = broken && side === -1 ? 1.19 : 1.69
+    p.box(x + side * (w - 0.09) * 0.5, y, 0, 0.108, h, height, beam)
+    p.box(x + side * (w - 0.09) * 0.5, y, 0.2, 0.147, h + 0.04, 0.108, wood)
+  }
+  for (let i = 0; i < (broken ? 3 : 4); i++)
+    p.box(x, y, 0.2 + i * 0.47, w, h, 0.089, i === 3 ? wood : oak, mat.wood)
+  if (!(home?.name === '教会' || home?.name === '施療棟')) {
+    for (let j = 0; j < 3; j++) {
+      const u = x + (j - 1) * 0.41
+      p.box(u, y + front * 0.392, 1.16, 0.073, 0.23, 0.085, iron)
+      if (!gone && !broken && j === 1) {
+        p.box(u, y + front * 0.49, 0.56, 0.36, 0.062, 0.61, tools ? 0x844027 : linen)
+        p.box(u, y + front * 0.49, 0.65, 0.398, 0.071, 0.061, tools ? bronze : teal)
+      }
+    }
+    if (!broken && !gone && !tools) {
+      crock(p, x - 0.42, y, 1.71, teal)
+      crock(p, x - 0.11, y, 1.71, 0xab532e)
+      for (let i = 0; i < 3; i++) p.box(x + 0.36, y, 1.703 + i * 0.074, 0.419, 0.446, 0.059, linen)
+    }
+  }
+  for (let i = 0; i < Math.min(9, b.items.length); i++) {
+    const id = b.items[i]!.item
+    const u = x + w * ((i % 3) - 1) * 0.292
+    const z = 0.3 + Math.floor(i / 3) * 0.47
+    if (
+      tools &&
+      ['staff', 'axe', 'hammer', 'sledge', 'mallet', 'javelin', 'crossbow'].includes(id)
+    ) {
+      const v = y + front * 0.395
+      const length = id === 'mallet' ? 0.83 : 1.38
+      p.rod(u, v, 0.25, 0.11, 0, length, 0.1, oak)
+      if (id !== 'staff')
+        p.box(
+          u + 0.11,
+          v,
+          0.21 + length,
+          id === 'crossbow' ? 0.82 : id === 'javelin' ? 0.11 : 0.33,
+          0.2,
+          0.174,
+          steel,
+        )
+    } else dish(p, u, y, z, id)
+  }
+}
+
+function logStand(p: Paint, b: Prop) {
+  const { x, y, w } = b
+  for (const s of sides) p.box(x + s * w * 0.43, y, 0.08, 0.113, 0.57, 0.94, beam)
+  p.box(x, y, 0.14, w, 0.66, 0.11, oak, mat.wood)
+  let logs = 0
+  for (const item of b.items) {
+    if (item.item === 'wood' || item.item === 'branch') logs += item.count
+    else if (item.item === 'plank') {
+      for (let i = 0; i < Math.min(2, item.count); i++)
+        p.box(x, y, 0.26 + i * 0.17, 1.12, 0.56, 0.16, oak, mat.wood)
+    } else if (item.item === 'straw') {
+      p.box(x, y + 0.23, 0.25, 0.61, 0.36, 0.89, 0xd1a144)
+      p.box(x, y + 0.23, 0.56, 0.63, 0.39, 0.095, beam)
+    } else if (item.item === 'torch') {
+      p.rod(x + 0.49, y, 0.23, -0.12, 0, 0.97, 0.09, oak)
+      p.box(x + 0.36, y, 1.13, 0.18, 0.22, 0.28, dark)
+    } else dish(p, x - 0.34, y, 0.25, item.item)
+  }
+  for (let j = 0; j < Math.min(3, logs) * 3; j++) {
+    const length = 1.04 + noise(j, y) * 0.19
+    const v = y + ((j % 3) - 1) * 0.202
+    const z = 0.26 + Math.floor(j / 3) * 0.22
+    p.box(x, v, z, length, 0.191, 0.211, j % 2 ? wood : dark, mat.wood)
+    for (const s of sides)
+      p.box(x + s * length * 0.5, v, z, 0.043, 0.172, 0.2, j % 3 ? bronze : linen)
+  }
+  for (let i = 0; i < 5; i++)
+    p.ground(x + noise(x, i) - 0.5, y + noise(i, y) - 0.5, 0.095, 0.19, 0.049, bronze, 0, i)
+}
+
+function bench(p: Paint, b: Prop, home: House) {
+  const { x, y, w, h } = b
+  const broken = home.history === 'raid'
+  const side = Math.sign(home.y - y)
+  const work = ['工房', '作業場', '製材所', '炉屋', '坑夫宅'].includes(home.name)
+  for (const s of sides) {
+    p.box(x + s * w * 0.39, y, 0.08, 0.19, h * 0.78, 0.74, beam)
+    p.box(x + s * w * 0.39, y, 0.12, 0.25, h * 0.91, 0.105, oak)
+  }
+  p.box(x, y, 0.32, w * 0.83, 0.107, 0.16, wood)
+  p.box(x, y, 0.79, w, h, 0.137, oak, mat.wood)
+  p.box(x, y + side * (h / 2 - 0.031), 0.83, w * 0.85, 0.079, 0.088, bronze)
+  if (work) {
+    p.box(x - 0.258, y, 0.94, 0.365, 0.301, 0.25, iron)
+    p.box(x - 0.274, y, 1.17, 0.674, 0.356, 0.106, steel)
+    p.rod(x - 0.55, y, 1.225, -0.22, 0, 0.056, 0.094, steel)
+    for (let i = 0; i < 4; i++)
+      p.ground(
+        x + 0.2 + noise(i, y) * 0.39,
+        y + noise(x, i) * 0.45 - 0.21,
+        0.95,
+        0.19,
+        0.095,
+        iron,
+        0,
+        i,
+      )
+  } else if (home.name === '舟小屋' || home.name === '倉庫') {
+    for (let j = 0; j < 4; j++)
+      p.ground(x - 0.245, y, 0.94 + 0.057 * j, 0.48, 0.47, linen, mat.ring)
+    p.box(x + 0.28, y, 0.927, 0.18, 0.6, 0.129, wood, 0, 0.21)
+  } else if (home.name === '店') {
+    // 天秤の皿が板目に溶け込まないよう、深緑の店布を垂らす。
+    p.box(x, y, 0.93, 1.28, h + 0.06, 0.053, teal)
+    for (const s of sides) {
+      p.box(x, y + s * (h / 2 + 0.029), 0.51, 1.28, 0.07, 0.46, teal)
+      p.box(x, y + s * (h / 2 + 0.029), 0.57, 1.28, 0.082, 0.071, cream)
+    }
+    p.box(x, y, 0.93, 0.112, 0.11, 0.875, iron)
+    p.rod(x - 0.514, y, 1.846, 1.024, 0, -0.08, 0.111, cream)
+    for (const s of sides) {
+      p.rod(x + s * 0.42, y, 1.81 - s * 0.03, 0, 0, -0.411, 0.077, linen)
+      p.box(x + s * 0.42, y, 1.298 - s * 0.03, 0.385, 0.38, 0.102, bronze)
+    }
+  } else if (['詰所', '兵舎', '門楼'].includes(home.name)) {
+    // 戸口の木札と、出入りの数を刻んだ当番板。
+    p.box(x, y, 0.934, 1.18, 0.68, 0.059, dark, mat.wood)
+    for (let i = 0; i < (broken ? 2 : 8); i++)
+      p.ground(x - 0.46 + 0.12 * i, y, 1.003, 0.052, i % 4 === 3 ? 0.42 : 0.28, cream, 0, 0.18)
+    p.box(x + 0.477, y, 0.989, 0.23, 0.27, 0.151, 0x8b392b)
+  } else if (home.name === '猟師宅') {
+    // 毛皮を干した木枠。短弓を取った後も何の仕事場か判る。
+    for (const s of sides) {
+      p.box(x + s * 0.621, y, 0.933, 0.11, 0.136, 0.945, beam)
+      p.rod(x + s * 0.62, y, 1.71, -0.282 * s, 0, -0.292, 0.069, linen)
+    }
+    p.box(x, y, 1.83, 1.43, 0.115, 0.109, oak)
+    p.box(x, y, 1.17, 0.78, 0.15, 0.612, 0xbf7743)
+    p.box(x, y, 1.024, 0.421, 0.16, 0.64, 0xe1b57c)
+    p.box(x, y, 1.29, 0.186, 0.18, 0.4, 0x6b4131)
+  } else if (!broken) {
+    p.ground(x - 0.17, y, 0.936, 0.916, h - 0.044, linen)
+    for (const s of sides) p.ground(x - 0.17 + s * 0.372, y, 0.946, 0.063, h - 0.04, teal)
+    crock(p, x + 0.423, y - 0.08, 0.933, 0x974026)
+    if (home.history === 'intact') {
+      p.box(x - 0.196, y, 0.944, 0.419, 0.41, 0.071, cream)
+      p.ground(x - 0.196, y, 1.018, 0.344, 0.34, teal, mat.ring)
+    }
+  } else {
+    p.ground(x, y, 0.94, 0.408, 0.41, dark, mat.ring)
+    for (let j = 0; j < 4; j++)
+      p.ground(
+        x + 0.33 * (noise(x, j) - 0.5),
+        y + noise(j, y) * 0.62 - 0.31,
+        0.954,
+        0.12,
+        0.086,
+        linen,
+        0,
+        j,
+      )
+  }
+  if (b.items.length) {
+    p.box(x + 0.23, y + side * 0.173, 0.094, 0.46, 0.42, 0.48, 0x914829)
+    p.box(x + 0.23, y + side * 0.173, 0.57, 0.239, 0.319, 0.118, linen)
+    p.box(x + 0.23, y + side * 0.173, 0.53, 0.4, 0.39, 0.075, bronze)
+  }
+}
+
+function coffer(p: Paint, b: Prop, home?: House) {
+  const { x, y, w, h } = b
+  const linenBox = b.name === '寝箱'
+  const z = linenBox ? 0.479 : 0.78
+  p.box(x, y, 0.082, w, h, z - 0.09, wood, mat.wood)
+  p.box(x, y, z - 0.079, w + 0.06, h + 0.06, 0.078, dark)
+  p.box(x, y, z, w + 0.063, h + 0.067, 0.074, oak, mat.wood)
+  for (const s of sides) p.box(x + s * w * 0.32, y, 0.114, 0.086, h + 0.094, z - 0.023, iron)
+  if (home?.name === '粉屋' && b.id.startsWith(home.id + '-')) {
+    for (const s of sides) {
+      if (!b.items.some((i) => i.item === (s === 1 ? 'flour' : 'grain'))) continue
+      p.box(
+        x + s * 0.29,
+        y,
+        z + 0.093,
+        0.478,
+        0.647,
+        s === 1 ? 0.42 : 0.58,
+        s === 1 ? linen : 0xc09a65,
+      )
+      p.box(x + s * 0.29, y, z + (s === 1 ? 0.52 : 0.68), 0.247, 0.302, 0.136, cream)
+    }
+  } else if (home?.name === '納屋' && b.items.some((i) => i.item === 'wheel')) {
+    p.ground(x, y, z + 0.103, 1.033, 1.014, dark, mat.ring)
+    for (let j = 0; j < 4; j++)
+      p.box(x, y, z + 0.097, 0.98, 0.078, 0.048, bronze, 0, (Math.PI * j) / 4)
+    p.box(x, y, z + 0.103, 0.23, 0.21, 0.183, iron)
+  } else if (linenBox && b.items.length) {
+    p.box(x, y, z + 0.09, 0.49, h + 0.052, 0.117, linen)
+    p.box(x, y, z + 0.157, 0.46, h + 0.058, 0.043, teal)
+  }
+}
 
 export function furniture(p: Paint, b: Prop, home?: House) {
   const { x, y, w, h } = b
   switch (b.kind) {
     case 'shelf':
-      for (const s of [-1, 1]) p.box(x + s * (w - 0.09) * 0.5, y, 0, 0.108, h, 1.69, beam)
-      for (let i = 0; i < 4; i++) p.box(x, y, 0.2 + i * 0.47, w, h, 0.089, oak, mat.wood)
-      for (const [i, item] of b.items.slice(0, 9).entries()) {
-        const z = 0.3 + Math.floor(i / 3) * 0.47
-        const u = x + w * ((i % 3) - 1) * 0.292
-        p.box(
-          u,
-          y,
-          z,
-          0.26,
-          0.31,
-          0.215,
-          item.item === 'bread' ? 0xe59439 : item.item === 'clean' ? cream : rock,
-        )
-        p.box(u, y, z + 0.217, 0.19, 0.26, 0.075, cream)
-      }
+      cupboard(p, b, home)
       break
     case 'bed': {
       const blanket = home?.name === '兵舎' ? 0x474f61 : noise(x, y) < 0.5 ? 0x56756a : 0x903c2e
@@ -38,9 +410,14 @@ export function furniture(p: Paint, b: Prop, home?: House) {
       break
     }
     case 'crate':
-      p.box(x, y, 0.08, w, h, 0.75, oak, mat.wood)
-      for (const s of [-1, 1]) p.box(x + s * w * 0.32, y, 0.08, 0.08, h + 0.036, 0.789, iron)
-      p.box(x, y, 0.69, w + 0.06, h + 0.06, 0.078, dark)
+      if (b.name === '薪置き') logStand(p, b)
+      else if (
+        home?.history &&
+        b.id.startsWith(home.id + '-') &&
+        (b.name === '旅袋' || (b.name === '木箱' && Math.abs(home.y - y) < 1.7))
+      )
+        bench(p, b, home)
+      else coffer(p, b, home)
       break
   }
 }
