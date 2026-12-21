@@ -33,16 +33,20 @@ WebGL 2 と IndexedDB が使えるブラウザで「世界を選ぶ」→「新�
 
 ## 開発コマンド
 
-| コマンド            | 内容                                                                               |
-| ------------------- | ---------------------------------------------------------------------------------- |
-| `pnpm check`        | 型、lint、整形、単体テストを順番に確認                                             |
-| `pnpm typecheck`    | TypeScript strict、添字アクセス、オプションプロパティの型検査                      |
-| `pnpm lint`         | Oxlint による型情報を使った検査                                                    |
-| `pnpm format`       | Oxfmt でコードを整形                                                               |
-| `pnpm format:check` | ファイルを書き換えずに整形を確認                                                   |
-| `pnpm test`         | Vitest でゲームのロジック、描画計算、設定データを検査                              |
-| `pnpm test:e2e`     | Playwright で 初動、保存復帰、音声、画素を確認。ポート5174で Vite を自動起動・終了 |
-| `pnpm build`        | Vite で `dist/` に出力                                                             |
+| コマンド            | 内容                                                                              |
+| ------------------- | --------------------------------------------------------------------------------- |
+| `pnpm check`        | 型、lint、整形、単体テストを順番に確認                                            |
+| `pnpm typecheck`    | TypeScript strict、添字アクセス、オプションプロパティの型検査                     |
+| `pnpm lint`         | Oxlint による型情報を使った検査                                                   |
+| `pnpm format`       | Oxfmt でコードを整形                                                              |
+| `pnpm format:check` | ファイルを書き換えずに整形を確認                                                  |
+| `pnpm test`         | Vitest でゲームのロジック、描画計算、設定データを検査                             |
+| `pnpm test:quick`   | 単体試験のワーカーを再利用。変更中の短い反復用                                    |
+| `pnpm test:release` | 配布ビルドを起動し、村から納骨堂までの4地点の記録を取り込んで撮影                 |
+| `pnpm test:e2e`     | Playwright で初動、保存復帰、音声、画素を確認。ポート5174で Vite を自動起動・終了 |
+| `pnpm build`        | Vite で `dist/` に出力                                                            |
+
+`pnpm test:release` はシード518の移動試験から4地点の記録を `test-results/road/` に作り、ポート5175の製品ビルドで取り込み・描画・再保存します。画面は `test-results/release/` に残ります。通常のブラウザ試験は `test-results/` を初期化するため、必要な画像は先にコピーしてください。
 
 GitHub Actions は push とプルリクエストで `pnpm check`、`pnpm build`、`pnpm test:e2e` を実行します。
 

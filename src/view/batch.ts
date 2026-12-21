@@ -47,8 +47,14 @@ uniform vec4 lamps[6];
 uniform vec2 center;
 uniform float mist;
 uniform float waterTime;
+uniform bool silhouette;
 out vec4 outputColor;
 void main(){
+ if(silhouette){
+   if(map.z!=0.||mod(gl_FragCoord.x+gl_FragCoord.y,2.)<1.)discard;
+   outputColor=vec4(1.,.83,.52,1.);
+   return;
+ }
  vec3 uv=map;
  if(map.z==9.)uv.x+=waterTime;
  vec4 tile=texture(tiles,vec3(fract(uv.xy),uv.z));
@@ -236,6 +242,7 @@ export function pipeline(gl: WebGL2RenderingContext) {
     lamps = location('lamps'),
     mist = location('mist'),
     water = location('waterTime'),
+    silhouette = location('silhouette'),
     matrix = location('projection'),
     offset = location('offset'),
     extent = location('extent'),
@@ -258,6 +265,8 @@ export function pipeline(gl: WebGL2RenderingContext) {
     lights: Float32Array,
     t: number,
     background?: Batch,
+    heroStart = 0,
+    heroEnd = 0,
   ) => {
     const { x, y, k, angle } = camera
     const p = projection(angle, k),
@@ -325,7 +334,18 @@ export function pipeline(gl: WebGL2RenderingContext) {
     gl.viewport(0, 0, W, H)
     gl.uniform2f(extent, W / 2, -H / 2)
     upload(batch)
-    gl.drawElements(gl.TRIANGLES, opaque * 6, gl.UNSIGNED_INT, 0)
+    // 自分の背面を誤って着色しないよう、背景と他者の深度だけを先に用意。
+    if (heroEnd > heroStart) {
+      gl.drawElements(gl.TRIANGLES, heroStart * 6, gl.UNSIGNED_INT, 0)
+      gl.depthMask(false)
+      gl.depthFunc(gl.GREATER)
+      gl.uniform1i(silhouette, 1)
+      gl.drawElements(gl.TRIANGLES, (heroEnd - heroStart) * 6, gl.UNSIGNED_INT, heroStart * 6 * 4)
+      gl.uniform1i(silhouette, 0)
+      gl.depthFunc(gl.LEQUAL)
+      gl.depthMask(true)
+    }
+    gl.drawElements(gl.TRIANGLES, (opaque - heroStart) * 6, gl.UNSIGNED_INT, heroStart * 6 * 4)
     if (batch.count > opaque) {
       gl.enable(gl.BLEND)
       gl.depthMask(false)

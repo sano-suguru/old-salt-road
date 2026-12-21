@@ -1,3 +1,5 @@
+import { throughGrate } from '../world/grate'
+
 export type Pos = { x: number; y: number; floor: number }
 export type Job = '従士' | '弓兵' | '工兵' | '修道騎士'
 export type Slot = 'hand' | 'off' | 'back' | 'armor' | 'head' | 'feet' | 'body' | 'bag'
@@ -48,6 +50,7 @@ export type Kind =
   | 'crate'
   | 'sign'
 export type Prop = Pos & {
+  keyId?: string
   dock?: Pos
   angle?: number
   bump?: number
@@ -122,6 +125,7 @@ export type Player = Fighter & {
   snare?: number
 }
 export type Land = {
+  layoutSeed?: number
   template?: number
   repairs?: string[]
   houses: House[]
@@ -153,6 +157,7 @@ export type Game = Land & {
   shots: Shot[]
   visited: Pos[]
   marks: Pos[]
+  discoveries?: string[]
   quick: string[]
   notice: string
   until: number
@@ -165,7 +170,10 @@ export function notify(g: Game, message: string) {
   g.until = g.tick + 90
 }
 export function sound(g: Game, p: Pos, name: string, radius: number) {
-  g.noises.push({ ...pos(p), tick: g.tick, name, radius })
+  const n = { ...pos(p), tick: g.tick, name, radius }
+  g.noises.push(n)
+  const other = throughGrate(g, n)
+  if (other) g.noises.push(other)
 }
 export function uid(g: Game) {
   return 'new-' + ++g.serial

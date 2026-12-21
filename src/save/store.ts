@@ -10,6 +10,37 @@ type Head = Pick<Game, 'schemaVersion' | 'generatorVersion' | 'seed' | 'time'> &
   saved: number
   current: number
   previous: boolean
+  revision?: string
+}
+// 枠番号とシードが同じでも、別タブの保存や削除・再作成を上書きしない。
+// 読込時の世代はプレイ中の世界に紐付け、書き出す地図には混ぜない。
+const sessions = new WeakMap<Game, Map<number, string>>()
+const selections = new Map<number, string>()
+const revision = (h: Head) => h.revision ?? [h.saved, h.current, h.seed].join('/')
+function conflict() {
+  return new Error(
+    '別の画面で保存枠が変更されています。プレイ中の世界は書き出してから、保存枠を選び直してください。',
+  )
+}
+function remember(g: Game, slot: number, id: string) {
+  const seen = sessions.get(g) ?? new Map<number, string>()
+  seen.set(slot, id)
+  sessions.set(g, seen)
+}
+function checkHead(h: Head, slot: number) {
+  checkVersion(h)
+  if (h.slot !== slot || (h.current !== 0 && h.current !== 1) || typeof h.previous !== 'boolean')
+    throw new Error('保存枠の世代情報が不正です。')
+}
+function decode(source: string, h: Head, previous = false) {
+  const g = parse(source)
+  if (
+    g.seed !== h.seed ||
+    g.generatorVersion !== h.generatorVersion ||
+    (!previous && (g.time !== h.time || g.player.job !== h.job))
+  )
+    throw new Error('世界と保存枠の記録が一致しません。')
+  return g
 }
 function checkSlot(slot: number) {
   if (!Number.isInteger(slot) || slot < 1 || slot > 3) throw new RangeError('保存枠は1〜3です。')
@@ -94,11 +125,78 @@ export function probe() {
   })
 }
 
-export function list() {
+function describe(slot: number, g: Game) {
+  const name = design.regions.find((r) => r.id === region(g.player))!.name
+  const { schemaVersion, generatorVersion, seed, time } = g
+  return {
+    slot,
+    revision: crypto.getRandomValues(new Uint32Array(4)).join('-'),
+    schemaVersion,
+    generatorVersion,
+    seed,
+    time,
+    job: g.player.job,
+    region: name,
+    saved: Date.now(),
+  }
+}
+
+// 世代情報だけが失われたときは保存本体を動かさず、検査できた最新tickを指す。
+// 新しい版が混ざる場合と、同じ世界か判断できない場合はどちらも書き換えない。
+function recover(slot: number, copies: (string | undefined)[]) {
+  let latest: Head | undefined
+  let tick = -1
+  for (const [current, source] of copies.entries()) {
+    if (source === undefined) continue
+    let g: Game
+    try {
+      g = parse(source)
+    } catch (e) {
+      if (e instanceof Unsupported) return undefined
+      continue
+    }
+    if (latest) {
+      if (latest.seed !== g.seed || latest.generatorVersion !== g.generatorVersion) return undefined
+      if (tick >= g.tick) {
+        latest.previous = true
+        continue
+      }
+    }
+    latest = { ...describe(slot, g), current, previous: !!latest }
+    tick = g.tick
+  }
+  return latest
+}
+// 保存できない環境でも、読める記録を外部へ退避する。
+export function readOnlyList() {
   return transaction<Head[]>('readonly', (heads, _worlds, done) => {
     const request: IDBRequest<Head[]> = heads.getAll()
-    request.onsuccess = () => done(request.result.toSorted((a, b) => b.saved - a.saved))
+    request.onsuccess = () => done(request.result)
   })
+}
+export async function list() {
+  const entries = await transaction<Head[]>('readwrite', (heads, worlds, done) => {
+    const request: IDBRequest<Head[]> = heads.getAll()
+    request.onsuccess = () => {
+      const result = request.result
+      for (const slot of [1, 2, 3]) {
+        if (result.some((h) => h.slot === slot)) continue
+        const first: IDBRequest<string | undefined> = worlds.get([slot, 0])
+        const second: IDBRequest<string | undefined> = worlds.get([slot, 1])
+        second.onsuccess = () => {
+          const repaired = recover(slot, [first.result, second.result])
+          if (!repaired) return
+          heads.put(repaired, slot)
+          result.push(repaired)
+        }
+      }
+      // transactionは全リクエストの完了後にこの配列を返す。
+      done(result)
+    }
+  })
+  selections.clear()
+  for (const h of entries) selections.set(h.slot, revision(h))
+  return entries.toSorted((a, b) => b.saved - a.saved)
 }
 
 // 直近に検査した1件だけ保持する。別タブによる書換や破損なら必ず再検査。
@@ -108,18 +206,7 @@ export async function save(slot: number, g: Game, requireEmpty = false) {
   // 最初のawaitより前に、呼び出されたtickだけを切り取る。
   checkWorld(g)
   const source = JSON.stringify(g)
-  const name = design.regions.find((r) => r.id === region(g.player))!.name
-  const { schemaVersion, generatorVersion, seed, time } = g
-  const metadata = {
-    slot,
-    schemaVersion,
-    generatorVersion,
-    seed,
-    time,
-    job: g.player.job,
-    region: name,
-    saved: Date.now(),
-  }
+  const metadata = describe(slot, g)
   await transaction<void>('readwrite', (heads, worlds, done, abort) => {
     function write(current: number, previous: boolean) {
       try {
@@ -133,24 +220,42 @@ export async function save(slot: number, g: Game, requireEmpty = false) {
     const read: IDBRequest<Head | undefined> = heads.get(slot)
     read.onsuccess = () => {
       const head = read.result
+      const base = sessions.get(g)?.get(slot)
       if (!head) {
-        write(0, false)
+        if (base !== undefined && !requireEmpty) {
+          abort(conflict())
+          return
+        }
+        // 参照先だけ失われた枠を空き扱いにして残る本体を潰さない。
+        const old = worlds.getKey(IDBKeyRange.bound([slot, 0], [slot, 1]))
+        old.onsuccess = () => {
+          if (old.result !== undefined)
+            abort(
+              new Error('この枠には世代情報を失った記録が残っています。別の枠を選んでください。'),
+            )
+          else write(0, false)
+        }
         return
       }
       try {
-        checkVersion(head)
+        checkHead(head, slot)
       } catch (error) {
         abort(error)
         return
       }
-      if (requireEmpty || head.seed !== seed) {
-        abort(new Error('この保存枠には先に世界が作られています。世界を選び直してください。'))
+      if (
+        requireEmpty ||
+        head.seed !== metadata.seed ||
+        head.generatorVersion !== metadata.generatorVersion ||
+        base !== revision(head)
+      ) {
+        abort(conflict())
         return
       }
       const last: IDBRequest<string> = worlds.get([slot, head.current])
       last.onsuccess = () => {
         try {
-          if (verified === undefined || verified !== last.result) parse(last.result)
+          if (verified === undefined || verified !== last.result) decode(last.result, head)
         } catch (error) {
           // 復旧直後の最初の保存で、正常な前世代を押し出さない。
           if (error instanceof Unsupported) abort(error)
@@ -161,44 +266,60 @@ export async function save(slot: number, g: Game, requireEmpty = false) {
       }
     }
   })
+  remember(g, slot, metadata.revision)
+  selections.set(slot, metadata.revision)
   verified = source
 }
 
 export async function load(slot: number, previous = false) {
   checkSlot(slot)
-  const source = await transaction<string>('readonly', (heads, worlds, done, abort) => {
-    const read: IDBRequest<Head | undefined> = heads.get(slot)
-    read.onsuccess = () => {
-      const head = read.result
-      if (!head || (previous && !head.previous)) {
-        abort(new Error('この世代の保存がありません。'))
-        return
+  const { source, head: savedHead } = await transaction<{ source: string; head: Head }>(
+    'readonly',
+    (heads, worlds, done, abort) => {
+      const read: IDBRequest<Head | undefined> = heads.get(slot)
+      read.onsuccess = () => {
+        const head = read.result
+        if (!head || (previous && !head.previous)) {
+          abort(new Error('この世代の保存がありません。'))
+          return
+        }
+        try {
+          checkHead(head, slot)
+        } catch (error) {
+          abort(error)
+          return
+        }
+        const copy: IDBRequest<string> = worlds.get([
+          slot,
+          previous ? 1 - head.current : head.current,
+        ])
+        copy.onsuccess = () => done({ source: copy.result, head })
       }
-      try {
-        checkVersion(head)
-      } catch (error) {
-        abort(error)
-        return
-      }
-      const copy: IDBRequest<string> = worlds.get([
-        slot,
-        previous ? 1 - head.current : head.current,
-      ])
-      copy.onsuccess = () => done(copy.result)
-    }
-  })
-  const g = parse(source)
-  verified = source
+    },
+  )
+  const g = decode(source, savedHead, previous)
+  remember(g, slot, revision(savedHead))
+  verified = previous ? undefined : source
   return g
 }
 
 export async function remove(slot: number) {
   checkSlot(slot)
-  return transaction<void>('readwrite', (heads, worlds, done) => {
-    verified = undefined
-    heads.delete(slot)
-    worlds.delete([slot, 0])
-    worlds.delete([slot, 1])
-    done()
+  const expected = selections.get(slot)
+  await transaction<void>('readwrite', (heads, worlds, done, abort) => {
+    const read: IDBRequest<Head | undefined> = heads.get(slot)
+    read.onsuccess = () => {
+      const head = read.result
+      if (!head || revision(head) !== expected) {
+        abort(conflict())
+        return
+      }
+      heads.delete(slot)
+      worlds.delete([slot, 0])
+      worlds.delete([slot, 1])
+      done()
+    }
   })
+  selections.delete(slot)
+  verified = undefined
 }

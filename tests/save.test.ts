@@ -1,3 +1,5 @@
+import { generatorVersion } from '../src/world/version'
+import { stack } from '../src/game/catalog'
 import { generate } from '../src/world/land'
 import { test, expect } from 'vitest'
 import { savedVillage } from './saveFixture'
@@ -52,7 +54,7 @@ const cases: [string, (g: Game) => void][] = [
   [
     '未対応の生成版',
     (g) => {
-      g.generatorVersion++
+      g.generatorVersion = generatorVersion + 1
     },
   ],
   [
@@ -127,6 +129,12 @@ test.each(cases)('%s を取り込まない', (_, mutate) => {
   mutate(g)
   expect(() => parse(JSON.stringify(g))).toThrow()
 })
+test('既に見た塔や橋の記録は旧版で省略でき、文字列以外は取り込まない', () => {
+  const g = savedVillage()
+  const discoveries = ['D-bridge', 'B-tower']
+  expect(parse(JSON.stringify({ ...g, discoveries })).discoveries).toEqual(discoveries)
+  expect(() => parse(JSON.stringify({ ...g, discoveries: [{}] }))).toThrow('記録')
+})
 test('欠損した版番号は将来の版と区別する', () => {
   expect(() => parse('{}')).toThrow('版番号')
   expect(() => parse('{"schemaVersion":2}')).toThrow('新しい版')
@@ -136,7 +144,35 @@ test('範囲外の保存枠はストレージを開く前に拒否する', async
 })
 
 test('石橋村で生成した地図を世界ごと取り込む', () => {
-  const g = { ...savedVillage(), ...generate(518) }
+  const g = { ...savedVillage(), ...generate(518), generatorVersion }
   const source = JSON.stringify(g)
   expect(JSON.stringify(parse(source)) === source).toBe(true)
+})
+
+test('生成版1の確定地図と死亡・収納の記録を再抽選しない', () => {
+  const g = savedVillage()
+  g.props[0]!.x = 500.375
+  g.player.items.push(g.props[0]!.items.pop()!)
+  expect(parse(JSON.stringify(g))).toEqual(g)
+})
+
+test('施錠した戸は鍵を持ち出しても復元でき、同じIDの別の品では代用できない', () => {
+  const g = savedVillage()
+  g.generatorVersion = 2
+  const shelf = g.props[0]!
+  g.props.push({
+    ...shelf,
+    id: 'store',
+    name: '予備庫',
+    kind: 'door',
+    keyId: 'store-key',
+    items: [],
+  })
+  const key = stack('store-key', 'key')
+  shelf.items.push(key)
+  expect(parse(JSON.stringify(g))).toEqual(g)
+  g.player.items.push(shelf.items.pop()!)
+  expect(parse(JSON.stringify(g))).toEqual(g)
+  key.item = 'apple'
+  expect(() => parse(JSON.stringify(g))).toThrow('施錠')
 })

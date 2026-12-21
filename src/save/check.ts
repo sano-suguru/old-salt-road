@@ -1,3 +1,4 @@
+import { generatorVersion as latestGenerator } from '../world/version'
 import design from '../../data/design.json'
 import type { Fighter, Game, House, Kind, Pos, Stack } from '../game/model'
 import { validLoadout, validStack, mass } from '../game/catalog'
@@ -42,9 +43,13 @@ export class Unsupported extends Error {
     super('この版では読み込めない世界です。新しい版の旧塩街道をお試しください。')
   }
 }
+// 地図は保存済みのものをそのまま使う。生成関数を再実行せず、旧版の配置も維持する。
 export function checkVersion(g: Pick<Game, 'schemaVersion' | 'generatorVersion'>) {
-  if (g.schemaVersion > 1 || g.generatorVersion > 1) throw new Unsupported()
-  requireField(g.schemaVersion === 1 && g.generatorVersion === 1, '版番号')
+  if (g.schemaVersion > 1 || g.generatorVersion > latestGenerator) throw new Unsupported()
+  requireField(
+    g.schemaVersion === 1 && Number.isInteger(g.generatorVersion) && g.generatorVersion >= 1,
+    '版番号',
+  )
 }
 
 const bounded = (n: number, min = 0, max = Number.MAX_SAFE_INTEGER) =>
@@ -69,6 +74,8 @@ function requireField(condition: boolean, field: string) {
 // 同じ束が棚と人物の双方に残る場合も、次の通番で衝突する場合も拒む。
 export function checkWorld(g: Game) {
   const ids = new Set<string>()
+  const keys = new Set<string>()
+  const locks: string[] = []
   function register(id: string) {
     requireField(
       text(id) &&
@@ -83,6 +90,7 @@ export function checkWorld(g: Game) {
     requireField(Array.isArray(list), '持ち物')
     for (const s of list) {
       register(s.id)
+      if (s.item === 'key') keys.add(s.id)
       requireField(
         text(s.item) &&
           validStack(s) &&
@@ -121,6 +129,7 @@ export function checkWorld(g: Game) {
             c.feast,
             c.ignoreFood,
             c.replan,
+            c.returnUntil,
           ].every(optional) &&
           (swing === undefined ||
             (text(swing.id) &&
@@ -146,6 +155,8 @@ export function checkWorld(g: Game) {
   checkVersion(g)
   requireField(
     natural(g.seed) &&
+      (g.layoutSeed === undefined ||
+        (Number.isInteger(g.layoutSeed) && g.layoutSeed >= 0 && g.layoutSeed < 4294967296)) &&
       optional(g.template) &&
       (g.repairs === undefined || (Array.isArray(g.repairs) && g.repairs.every(text))) &&
       g.seed <= 0xffffffff &&
@@ -167,7 +178,8 @@ export function checkWorld(g: Game) {
       Number.isFinite(g.until) &&
       g.quick.every(text) &&
       g.visited.every(location) &&
-      g.marks.every(location),
+      g.marks.every(location) &&
+      (g.discoveries === undefined || (Array.isArray(g.discoveries) && g.discoveries.every(text))),
     '記録',
   )
   const p = g.player
@@ -217,6 +229,10 @@ export function checkWorld(g: Game) {
           (Array.isArray(prop.supports) && prop.supports.every(text))),
       '設備',
     )
+    if (prop.keyId !== undefined) {
+      requireField(prop.kind === 'door' && text(prop.keyId), '鍵の参照')
+      if (prop.hp > 0 && !prop.open) locks.push(prop.keyId)
+    }
     items(prop.items)
     if (prop.kind === 'cart' || prop.kind === 'boat') {
       const cart = prop.kind === 'cart'
@@ -257,6 +273,10 @@ export function checkWorld(g: Game) {
     )
     items(a.items)
   }
+  requireField(
+    locks.every((id) => keys.has(id)),
+    '施錠した戸の鍵',
+  )
   for (const r of g.roads)
     requireField(
       typeof r.cart === 'boolean' &&

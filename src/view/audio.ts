@@ -1,4 +1,4 @@
-import { audibility } from '../game/combat'
+import { audibility } from '../world/acoustics'
 import type { Game, Noise } from '../game/model'
 import { inside } from '../world/space'
 import { projection } from './projection'
@@ -50,6 +50,7 @@ export function silence() {
   if (engine) {
     const { context, effects, ambient } = engine
     for (const bus of [effects, ambient]) {
+      targets.delete(bus.gain)
       bus.gain.cancelScheduledValues(context.currentTime)
       bus.gain.setTargetAtTime(0, context.currentTime, 0.008)
     }
@@ -59,10 +60,15 @@ function direction(g: Game, n: Noise, angle: number) {
   const { x, y } = projection(angle, 1).project(n.x - g.player.x, n.y - g.player.y, 0)
   const side = Math.abs(x) < 0.4 ? '' : x > 0 ? '右' : '左'
   const depth = Math.abs(y) < 0.4 ? '' : y > 0 ? '手前' : '奥'
-  return { pan: Math.max(-1, Math.min(1, x / 6)), word: (side + depth || '足元') + '・' + n.name }
+  const heading = side + depth
+  const name = heading ? heading + '・' + n.name : /鐘/.test(n.name) ? n.name : '足元・' + n.name
+  return { pan: Math.max(-1, Math.min(1, x / 6)), word: name }
 }
+const targets = new WeakMap<AudioParam, number>()
 function adjust(param: AudioParam, target: number, at: number) {
-  if (Math.abs(param.value - target) > 0.0001) param.setTargetAtTime(target, at, 0.08)
+  if (targets.get(param) === target) return
+  targets.set(param, target)
+  param.setTargetAtTime(target, at, 0.08)
 }
 
 // 余韻の再生と字幕は通知を読むだけ。同じtickの別々の音は残し、描画ごとの再生を防ぐ。
@@ -82,6 +88,7 @@ export function listen(g: Game, angle: number, effects: number, ambient: number)
     adjust(engine.ambient.gain, ambient * (sheltered ? 0.075 : rain ? 0.22 : 0.16), at)
     adjust(air.frequency, sheltered ? 225 : rain ? 2900 : g.weather === '霧' ? 285 : 430, at)
   }
+  if (caption && caption.event.floor !== g.player.floor) caption = undefined
   let played = 0
   for (let i = g.noises.length - 1; i >= 0; i--) {
     const n = g.noises[i]!

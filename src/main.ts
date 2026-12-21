@@ -45,7 +45,7 @@ let attack = false,
   elapsed = 0
 let pane = '',
   box: Prop | null = null,
-  refreshMap: (() => void) | undefined
+  refreshPanel: (() => void) | undefined
 const motion = new Motion(),
   budget = new Budget()
 let savePending = false,
@@ -67,7 +67,7 @@ function close() {
   menu.className = ''
   pane = ''
   box = null
-  refreshMap = undefined
+  refreshPanel = undefined
   building = undefined
   held = -1
   guard = attack = push = false
@@ -84,6 +84,7 @@ function resume() {
   paused = false
   last = performance.now()
 }
+const walkKeys = () => ['KeyW', 'KeyA', 'KeyS', 'KeyD'].map(keyName).join('')
 function pause() {
   if (!game) return
   reset()
@@ -105,9 +106,36 @@ function pause() {
   )
   d.append(
     list,
-    element('p', 'WASD 移動　Shift 走る　C しゃがむ　Q・F 回転　ホイール 拡大縮小'),
-    element('p', 'E 調べる　長押しで操作一覧　Tab 荷物　B 建築　M 地図'),
-    element('p', '左 攻撃　右 防御・照準　Space 押し返す　R 持ち替え'),
+    element(
+      'p',
+      walkKeys() +
+        ' 移動　' +
+        keyName('ShiftLeft') +
+        ' 走る　' +
+        keyName('KeyC') +
+        ' しゃがむ　' +
+        keyName('KeyQ') +
+        '・' +
+        keyName('KeyF') +
+        ' 回転　ホイール 拡大縮小',
+    ),
+    element(
+      'p',
+      keyName('KeyE') +
+        ' 調べる　' +
+        (settings.toggle ? '操作一覧を表示' : '長押しで操作一覧') +
+        '　' +
+        keyName('Tab') +
+        ' 荷物　' +
+        keyName('KeyB') +
+        ' 建築　' +
+        keyName('KeyM') +
+        ' 地図',
+    ),
+    element(
+      'p',
+      '左 攻撃　右 防御・照準　' + keyName('Space') + ' 押し返す　' + keyName('KeyR') + ' 持ち替え',
+    ),
   )
 }
 async function record(exit = false) {
@@ -134,7 +162,16 @@ async function record(exit = false) {
     savePending = false
   }
 }
+let hintUntil = 0,
+  hint = ''
+function teach(g: Game, id: string, text: string) {
+  settings.seen.push(id)
+  persist()
+  hint = text
+  hintUntil = g.tick + 120
+}
 function enter(g: Game, n: number) {
+  hintUntil = 0
   game = g
   slot = n
   cx = g.player.x
@@ -211,7 +248,7 @@ function inventory(container: Prop | null = null) {
   close()
   pane = 'bags'
   box = container
-  bags(game, box, close)
+  refreshPanel = bags(game, box, close)
 }
 function interact(long: boolean) {
   if (!game) return
@@ -380,7 +417,7 @@ window.addEventListener('keydown', (e) => {
     else if (k === 'KeyB') buildMenu()
     else {
       pane = 'map'
-      refreshMap = map(g, close)
+      refreshPanel = map(g, close)
     }
     return
   }
@@ -455,7 +492,7 @@ function tick(g: Game) {
     (pane === 'choices' && g.player.hit)
   )
     close()
-  if (g.tick % 10 === 0) refreshMap?.()
+  if (g.tick % 10 === 0) refreshPanel?.()
   if (resting && !g.player.rest) void record()
   if (g.player.hp <= 0) defeat(g, true)
 }
@@ -542,6 +579,29 @@ function draw(g: Game, alpha: number) {
   if (p.cold > 0) text.push('冷え')
   if (p.crouch) text.push('しゃがみ')
   write('state', text.join('\n'))
+  if (!pane && !building && settings.hints && !p.rest) {
+    if (
+      !settings.seen.includes('push') &&
+      g.actors.some(
+        (a) =>
+          a.hp > 0 &&
+          !['鬼火', '兎', '車大工', '渡守', '渡守の馬', '炭焼き'].includes(a.name) &&
+          distance(a, p) < 3.6 &&
+          !barrier(g, p, a, 'sight'),
+      )
+    ) {
+      teach(g, 'push', keyName('Space') + '　押し返して距離をとる')
+    } else if (g.tick >= hintUntil) {
+      if (selected && !settings.toggle && !settings.seen.includes('actions'))
+        teach(g, 'actions', keyName('KeyE') + '　長押しで操作一覧')
+      else if (
+        room &&
+        !settings.seen.includes('build') &&
+        !g.actors.some((a) => a.hp > 0 && inside(g, a) === room)
+      )
+        teach(g, 'build', keyName('KeyB') + '　建築')
+    }
+  }
   let prompt = ''
   if (building && plan)
     prompt =
@@ -561,10 +621,12 @@ function draw(g: Game, alpha: number) {
               ? 'を閉める'
               : 'を開ける'
           : '') +
-        (settings.hints && !settings.toggle ? '　／　長押しで一覧' : '')
+        (target?.keyId && target.hp > 0 ? '　鍵が必要' : '')
     else if (waterOption(g)) prompt = keyName('KeyE') + '　川の水'
-    else if (settings.hints && g.tick < 240) prompt = 'WASD　歩く　　' + keyName('Tab') + '　持ち物'
+    else if (settings.hints && g.tick < 240)
+      prompt = walkKeys() + '　歩く　　' + keyName('Tab') + '　持ち物'
   }
+  write('hint', !pane && !building && settings.hints && g.tick < hintUntil ? hint : '')
   write('prompt', prompt)
 }
 function frame(now: number) {

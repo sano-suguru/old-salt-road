@@ -19,6 +19,7 @@ export function figure(
   at: { x: number; y: number } = a,
   simple = false,
 ) {
+  const marked = a.floor < 0 && /^D-dead2[3-6]$/.test(a.id)
   const human = 'job' in a
   const name = human ? a.job : a.name
   const { x, y } = feet(p, at.x, at.y)
@@ -36,6 +37,21 @@ export function figure(
       return
     if (blood) p.ground(x, y, 0.085, 1.38, 1.14, 0x6a2a1f, mat.leaf, a.angle)
     p.box(x, y, 0.09, 1.23, 0.43, 0.18, 0x584c41, mat.wood, a.angle)
+    if (marked) {
+      p.box(x, y, 0.22, 0.31, 0.55, 0.12, 0xfffbdb, 0, a.angle)
+      for (const d of [-0.1, 0, 0.1])
+        p.box(
+          x + d * Math.cos(a.angle),
+          y + d * Math.sin(a.angle),
+          0.34,
+          0.052,
+          0.45,
+          0.03,
+          dark,
+          0,
+          a.angle,
+        )
+    }
     p.box(
       x + 0.73 * Math.cos(a.angle),
       y + 0.73 * Math.sin(a.angle),
@@ -55,21 +71,22 @@ export function figure(
     wolf = name === '人狼' && a.combat?.beast
   const quadruped =
     horse || rabbit || wolf || name === '死んだ猟犬' || name === 'バジリスク' || flying
-  const scale =
-    name === '納骨堂の巨人'
-      ? 2
-      : name === 'トロール'
-        ? 1.47
-        : name === '黒騎士'
-          ? 1.25
-          : rabbit
-            ? 0.35
-            : name === 'ワイバーン'
-              ? 2
-              : horse
-                ? 1.56
-                : 1
-  const crouch = human && a.crouch ? 0.78 : name === '這う死者' ? 0.31 : 1
+  const giant = name === '納骨堂の巨人'
+  const scale = giant
+    ? 2
+    : name === 'トロール'
+      ? 1.47
+      : name === '黒騎士'
+        ? 1.25
+        : rabbit
+          ? 0.35
+          : name === 'ワイバーン'
+            ? 2
+            : horse
+              ? 1.56
+              : 1
+  const crouch =
+    human && a.crouch ? 0.78 : name === '這う死者' ? 0.31 : giant ? 2.3 / (scale * 1.75) : 1
   const lean = name === '走る死者' ? 0.28 : name === '這う死者' ? 0.59 : human ? 0.01 : 0.13
   const speed = human && a.running ? 1.7 : 1
   const step = a.moving ? Math.sin(Math.floor(p.seconds * 10) * speed * 1.15) : 0
@@ -127,7 +144,22 @@ export function figure(
     p.ground(x, y, 0.095, 1.29 * scale, 1.29 * scale, warning, mat.ring)
     // 確定した進路を床面に投影する。機体の高度や大きさは掛けない。
     const dash = a.combat?.dash
-    const reach = dash ?? 1.1
+    const reach = dash ?? (giant ? 2.8 : 1.1)
+    if (giant) {
+      for (let i = -10; i <= 10; i++) {
+        const theta = a.angle + (i * Math.PI) / 36
+        p.ground(
+          a.x + Math.cos(theta) * reach,
+          a.y + Math.sin(theta) * reach,
+          0.101,
+          0.089,
+          0.178,
+          warning,
+          0,
+          theta,
+        )
+      }
+    }
     const tipX = a.x + cx * reach,
       tipY = a.y + cy * reach
     for (const s of [-1, 1]) {
@@ -298,6 +330,21 @@ export function figure(
       )
     }
   }
+  // 巨人の背の遺体籠。結び目の下に腕と施療棟と同じ番号布が垂れる。
+  const reaching = !human && giant && !!a.combat?.returnUntil && !!a.search && !a.moving
+  if (giant) {
+    box(-0.27, 0, 0.62, 0.38, 0.68, 0.83, wood)
+    for (let i = 0; i < 5; i++)
+      box(-0.27, 0, 0.65 + i * 0.19, 0.41, 0.72, 0.073, i === 2 ? dark : oak)
+    for (const s of [-1, 1]) {
+      box(-0.26, 0.17 * s, 1.44, 0.23, 0.21, 0.21, skin)
+      rod(-0.29, 0.18 * s, 1.51, 0.04, 0.26 * s, -0.08, 0.094, cloth)
+      rod(-0.25, 0.44 * s, 1.43, 0.04 * step, 0, -0.55, 0.1, skin)
+      box(-0.25 + 0.04 * step, 0.44 * s, 0.77, 0.12, 0.1, 0.17, skin)
+    }
+    box(-0.25, -0.44, 0.92, 0.18, 0.15, 0.16, cream)
+    for (const d of [-0.055, 0, 0.055]) box(-0.25 + d, -0.44, 0.95, 0.024, 0.16, 0.098, dark)
+  }
   for (const side of [-1, 1]) {
     const hand = human
       ? wind
@@ -309,7 +356,11 @@ export function figure(
             : 0.15
       : wind
         ? -0.12
-        : 0.48
+        : giant
+          ? reaching
+            ? 0.28
+            : 0.13
+          : 0.48
     rod(
       lean,
       0.31 * side,
@@ -321,6 +372,15 @@ export function figure(
       cloth,
     )
     box(lean + hand, 0.33 * side, wind ? 1.54 : human ? 0.84 : 1, 0.16, 0.139, 0.17, skin)
+    if (reaching)
+      for (const f of [-1, 0, 1])
+        rod(lean + hand, 0.33 * side + 0.046 * f, 1.08, 0.11, 0.02 * f, -0.078, 0.05, skin)
+    if (marked && side === 1) {
+      const base = wind ? 1.44 : 0.97
+      box(lean + hand * 0.76, 0.33, base, 0.29, 0.26, 0.24, 0xfffbdb)
+      for (const d of [-0.09, 0, 0.09])
+        box(lean + hand * 0.76 + d, 0.33, base + 0.05, 0.045, 0.27, 0.12, dark)
+    }
     box(lean + 0.215, 0.085 * side, 1.47, 0.038, 0.072, 0.077, wind ? 0xff9933 : iron)
   }
   if (armored) box(lean, 0, 1.548, 0.48, 0.48, 0.073, iron)

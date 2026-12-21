@@ -1,0 +1,361 @@
+import type { House, Pos, Prop } from '../game/model'
+import { mat, noise } from './palette'
+import { type Paint, beam, cream, iron, oak, rock, tau, tone } from './paint'
+
+// 身廊の両側に低い差し掛け屋根を付ける。鐘楼だけ急勾配の緑青葺き。
+const lime = 0xfff4d5
+const copper = 0x497775
+const slate = 0x495361
+const joint = 0x796854
+const gold = 0xedb853
+const glass = 0x2a4052
+const sides = [-1, 1]
+
+function lancet(p: Paint, x: number, y: number, base: number, wide: number, vertical = false) {
+  const a = vertical ? Math.PI / 2 : 0
+  const panel = (off: number, z: number, w: number, d: number, h: number, c: number) =>
+    p.box(
+      x + (vertical ? 0 : off),
+      y + (vertical ? off : 0),
+      base + z,
+      w * wide,
+      d,
+      h * wide,
+      c,
+      0,
+      a,
+    )
+  panel(0, 0, 1, 0.16, 1.33, glass)
+  panel(0, -0.15, 1.26, 0.38, 0.16, joint)
+  for (let i = 0; i < 5; i++) panel(0, (1.33 + 0.13 * i) * wide, 1 - i * 0.19, 0.16, 0.13, glass)
+  for (const s of sides) {
+    panel(s * 0.224, 0.23 * wide, 0.29, 0.21, 0.85, s < 0 ? 0x63999a : 0xbd8943)
+    panel(s * 0.57, 0, 0.125, 0.27, 1.35, rock)
+    p.rod(
+      x + (vertical ? 0 : s * 0.57 * wide),
+      y + (vertical ? s * 0.57 * wide : 0),
+      base + 1.33 * wide,
+      vertical ? 0 : -s * 0.57 * wide,
+      vertical ? -s * 0.57 * wide : 0,
+      0.72 * wide,
+      0.13,
+      rock,
+    )
+  }
+  panel(0, 0.69 * wide, 0.96, 0.24, 0.084, iron)
+}
+
+function rose(p: Paint, x: number, y: number, z: number, s: number) {
+  for (let j = -10; j <= 10; j++) {
+    const width = Math.sqrt(1 - (j / 11) ** 2) * 1.91
+    p.box(x, y, z + j * 0.09, width, 0.08, 0.09, glass)
+  }
+  for (let i = 0; i < 12; i++) {
+    const a = (i * tau) / 12,
+      dx = Math.cos(a),
+      dz = Math.sin(a)
+    p.rod(
+      x + dx * 0.19,
+      y + s * 0.08,
+      z + dz * 0.19,
+      dx * 0.54,
+      0,
+      dz * 0.54,
+      0.15,
+      i % 3 ? 0x80aaa6 : gold,
+    )
+    p.rod(
+      x + dx,
+      y + s * 0.08,
+      z + dz,
+      Math.cos(a + tau / 12) - dx,
+      0,
+      Math.sin(a + tau / 12) - dz,
+      0.18,
+      joint,
+    )
+  }
+  p.box(x, y + s * 0.13, z - 0.15, 0.29, 0.1, 0.3, cream)
+}
+
+function tower(p: Paint, x: number, y: number) {
+  p.box(x, y, 3.5, 3.45, 3.45, 4.5, lime, mat.plaster)
+  for (const s of sides) {
+    for (const t of sides) {
+      p.box(x + s * 1.54, y + t * 1.54, 3.5, 0.54, 0.54, 7, lime, mat.plaster)
+      for (const z of [7.78, 10.15]) p.box(x + s * 1.54, y + t * 1.54, z, 0.73, 0.73, 0.21, rock)
+    }
+    for (const u of sides) {
+      lancet(p, x + 0.53 * u, y + s * 1.73, 6.26, 0.57)
+      lancet(p, x + s * 1.73, y + 0.53 * u, 6.26, 0.57, true)
+    }
+    for (const t of sides) {
+      p.rod(x + t * 1.35, y + s * 1.5, 9.52, -t * 0.91, 0, 0.84, 0.17, beam)
+      p.rod(x + s * 1.5, y + t * 1.35, 9.52, 0, -t * 0.91, 0.84, 0.17, beam)
+    }
+  }
+  for (const z of [5.7, 7.95, 10.36]) p.box(x, y, z, 3.93, 3.93, 0.16, joint)
+  p.box(x, y, 10.52, 4.11, 4.11, 0.18, slate)
+  for (let i = 0; i < 23; i++) {
+    const width = 4.1 - i * 0.17
+    p.box(
+      x,
+      y,
+      10.7 + 0.21 * i,
+      width,
+      width,
+      0.221,
+      tone(copper, i % 5 === 0 ? 0.74 : 1),
+      mat.tile,
+    )
+  }
+  p.box(x, y, 15.48, 0.1, 0.1, 1.24, iron)
+  p.rod(x - 0.42, y, 16.27, 0.84, 0, 0, 0.12, gold)
+  p.box(x, y, 15.53, 0.29, 0.29, 0.27, gold)
+}
+
+function nave(p: Paint, h: House) {
+  const { x, y, w, h: d } = h
+  const span = 3.15,
+    half = d / 2
+  for (const s of sides) {
+    // 窓の実際の開口の上にだけ高窓を立ち上げる。
+    p.box(x, y + s * half, 2.54, w + 0.25, 0.36, 0.88, lime, mat.plaster)
+    p.box(x + (s * w) / 2, y, 2.54, 0.36, d, 0.88, lime, mat.plaster)
+    for (let i = 0; i < 4; i++) {
+      const v = y - d * 0.375 + (i * d) / 4
+      p.box(x + s * (w / 2 + 0.14), v, 0.02, 0.38, 0.44, 3.33, 0xdfd6bf, mat.stone)
+    }
+    for (const t of sides) {
+      const u = x + t * (w / 2 - 0.19)
+      p.box(u, y + s * half, 0.04, 0.55, 0.59, 3.22, lime, mat.plaster)
+      p.box(u, y + s * half, 3.26, 0.62, 0.67, 0.16, joint)
+      lancet(p, x + t * 2.29, y + s * (half + 0.17), 1.08, 1.04)
+    }
+    const run = w / 2 + 0.43 - span
+    p.quad(
+      x + s * span,
+      y - half - 0.34,
+      4.71,
+      run * s,
+      0,
+      -1.36,
+      0,
+      d + 0.68,
+      0,
+      tone(0x96523e, s === 1 ? 0.83 : 1.04),
+      mat.tile,
+      run / 8,
+      (d + 0.68) / 8,
+    )
+    p.box(x + s * span, y, 3.55, 0.24, d, 2.13, lime, mat.plaster)
+    for (let j = 0; j < 5; j++)
+      lancet(p, x + s * (span + 0.14), y + (j - 2) * d * 0.18, 4.72, 0.43, true)
+    // 妻側を細い層で積み、円窓を縁石で囲む。
+    for (let i = 0; i < 8; i++)
+      p.box(x, y + s * half, 3.41 + i * 0.15, w - 0.76 - i * 0.58, 0.31, 0.151, lime, mat.plaster)
+    p.box(x, y + s * half, 4.6, span * 2, 0.34, 1.05, lime, mat.plaster)
+    for (let i = 0; i < 16; i++)
+      p.box(
+        x,
+        y + s * half,
+        5.64 + i * 0.2,
+        ((15.2 - i) * span) / 8,
+        0.32,
+        0.201,
+        lime,
+        mat.plaster,
+      )
+    rose(p, x, y + s * (half + 0.187), 5, s)
+    for (const t of sides) {
+      p.box(x + t * 1.1, y + s * (half + 0.2), 0.08, 0.28, 0.44, 2.05, rock, mat.stone)
+      p.rod(x + t * 1.1, y + s * (half + 0.33), 2.11, -t * 1.1, 0, 1.12, 0.24, joint)
+    }
+    p.quad(
+      x,
+      y - half - 0.48,
+      8.96,
+      3.55 * s,
+      0,
+      -3.56,
+      0,
+      d + 0.96,
+      0,
+      tone(0x6e6d70, s > 0 ? 0.77 : 1.08),
+      mat.tile,
+      0.65,
+      (d + 0.96) / 8,
+    )
+    for (const t of sides) p.rod(x, y + t * (half + 0.48), 8.98, 3.55 * s, 0, -3.56, 0.17, joint)
+    // 同じ勾配で古い瓦の上を板で継いだ跡。
+    for (let i = 0; i < 6; i++)
+      p.quad(
+        x + s * 1.75,
+        y + s * 1.84 + i * 0.22,
+        7.27,
+        1.62 * s,
+        0,
+        -1.62,
+        0,
+        0.205,
+        0,
+        tone(oak, 0.72 + noise(i, 3) * 0.25),
+        mat.wood,
+        0.21,
+        0.024,
+      )
+  }
+  p.box(x, y, 8.87, 0.25, d + 1.25, 0.19, slate)
+  tower(p, x - 3, y - 1)
+}
+
+function floor(p: Paint, h: House) {
+  const { x, y, w, h: d } = h
+  p.ground(x, y, 0.056, w, d, joint)
+  for (let j = 0; j < d; j++)
+    for (let i = 0; i < w; i++) {
+      const sheen = Math.abs(i + 0.5 - w / 2) < 1.5
+      const chalk = tone(
+        (j + i) % 2 === 0 ? 0xe2d4b8 : 0xb8b396,
+        sheen ? 1 : 0.85 + noise(i, j) * 0.1,
+      )
+      p.ground(x + i + 0.5 - w / 2, y + j + 0.5 - d / 2, 0.066, 0.956, 0.95, chalk, mat.plaster)
+    }
+  for (const s of sides) {
+    p.ground(x + s * 1.54, y, 0.074, 0.09, d - 0.22, 0x685137)
+    for (let j = 0; j < d; j++)
+      p.ground(x + s * 1.79, y + j + 0.5 - d / 2, 0.075, 0.22, 0.22, 0x905b36, 0, Math.PI / 4)
+  }
+  for (let i = 0; i < 8; i++) {
+    const a = (tau * i) / 8
+    p.ground(
+      x + Math.cos(a) * 0.76,
+      y + Math.sin(a) * 0.76,
+      0.077,
+      0.51,
+      0.51,
+      0x866347,
+      0,
+      a + 0.78,
+    )
+  }
+  p.ground(x, y, 0.078, 0.77, 0.77, 0x655949, 0, 0.78)
+  p.ground(x, y, 0.079, 0.53, 0.53, 0xe5b16b, 0, 0.78)
+}
+
+export function chapel(p: Paint, h: House, cut: boolean) {
+  const { x, y, w, h: d } = h
+  p.ground(x, y, 0.002, w + 1.82, d + 1.85, 0xa59579, mat.stone)
+  p.ground(x, y + d / 2 + 1.22, 0.026, 3.45, 2.5, 0xb4a78d, mat.stone)
+  floor(p, h)
+  if (!cut) nave(p, h)
+}
+
+export function wardYard(p: Paint, h: House, wet: boolean) {
+  const { x, y, w, h: d } = h
+  const north = y - d / 2
+  p.ground(x, y, 0.005, w + 1.64, d + 1.61, 0x9c9079, mat.stone)
+  if (d < 10) return
+  // 施療棟から搬入口だけに残る、車輪二本分の擦り減った石。
+  for (let i = 0; i < 30; i++) {
+    const u = x + Math.min(1, Math.max(0, (i - 12) / 8)),
+      v = north - i * 0.25
+    p.ground(u, v, 0.015, 2.12, 0.31, wet ? 0x797969 : 0x9c8668, mat.stone)
+    for (const s of sides) {
+      const r = noise(i, s)
+      const wheel = u + s * 0.59 + (r - 0.5) * 0.072
+      p.ground(wheel, v, 0.022, 0.26, 0.3, wet ? 0x455051 : 0x795c45)
+      if (r > 0.22)
+        p.ground(wheel, v, 0.029, 0.12, 0.21, wet ? (r > 0.57 ? 0xafccbd : 0x769d99) : 0xbd9a69)
+    }
+  }
+}
+
+export function obscures(p: Paint, player: Pos, h: House, distance: number) {
+  const dx = h.x - player.x,
+    dy = h.y - player.y
+  if (Math.abs(dx * p.cos - dy * p.sin) > Math.hypot(h.w, h.h) / 2 + 0.18) return false
+  for (let i = 0; i <= distance; i += 0.5) {
+    if (Math.abs(dx - p.sin * i) < h.w / 2 + 0.18 && Math.abs(dy - p.cos * i) < h.h / 2 + 0.18)
+      return true
+  }
+  return false
+}
+
+export function hidesChapel(p: Paint, player: Pos, h: House) {
+  return (
+    obscures(p, player, h, 11) ||
+    obscures(p, player, { ...h, x: h.x - 3, y: h.y - 1, w: 4, h: 4 }, 23)
+  )
+}
+
+export function cloister(p: Paint, b: Prop, cut: boolean) {
+  const { x, y, w, h } = b
+  p.ground(x, y, 0.04, w + 0.12, h + 0.14, 0x9d9681, mat.stone)
+  if (cut || b.hp <= 0) return
+  for (const s of sides) {
+    p.quad(
+      x - w * 0.5,
+      y,
+      3.46,
+      w,
+      0,
+      0,
+      0,
+      s * (h * 0.5 + 0.24),
+      -1.02,
+      0x984d33,
+      mat.tile,
+      w / 8,
+      0.21,
+    )
+    p.box(x, y + s * h * 0.5, 2.28, w, 0.18, 0.24, beam)
+    for (const t of sides)
+      p.rod(x + t * (w * 0.5 - 0.09), y + s * h * 0.5, 1.63, -t * 0.66, 0, 0.72, 0.118, oak)
+  }
+}
+
+export function vault(p: Paint, grate: Prop) {
+  const x = grate.x + 6,
+    y = grate.y - 4
+  p.ground(x, y, 0.04, 26, 20, 0x82948d, mat.stone)
+  p.ground(x, y, 0.057, 24.6, 18.68, 0x5d6664, mat.stone)
+  // 棺を運んだ道に残る大判の敷石と、縁から侵食する緑青。
+  for (let i = -10; i <= 10; i++) {
+    for (const s of sides) {
+      const u = x + i * 1.08,
+        v = y + 3 + s * 0.67
+      p.ground(u, v, 0.06, 1.04, 1.29, tone(0x8b9691, 0.8 + noise(i, s) * 0.2), mat.plaster)
+      p.ground(u, v + s * 0.75, 0.061, 1.07, 0.11, copper)
+    }
+  }
+  for (let i = 0; i < 17; i++) {
+    const sx = x + noise(i, 5) * 23 - 11.5,
+      sy = y + noise(i, 33) * 18 - 9
+    p.ground(sx, sy, 0.062, 1.4 + noise(i, 22) * 1.56, 1.51, copper, mat.leaf, i)
+  }
+  for (const s of sides) {
+    if (s * p.cos >= 0) continue
+    for (let j = 0; j <= 8; j++) {
+      const u = x - 12 + j * 3,
+        v = y + s * 9.7
+      p.box(u, v, 0.08, 0.64, 0.74, 1.84, rock, mat.stone)
+      p.box(u, v, 1.91, 0.75, 0.85, 0.22, copper)
+      if (j < 8) {
+        p.box(u + 1.5, v + s * 0.17, 0.3, 2.27, 0.21, 1.38, iron)
+        for (let k = 0; k < 3; k++)
+          p.box(u + 1.5, v + s * 0.06, 0.44 + k * 0.46, 2.32, 0.46, 0.09, 0x6c7670)
+        // 壁龕の骨壺。場所により空いている段を残す。
+        for (let k = 0; k < 9; k++) {
+          const r = noise(j, k)
+          if (r < 0.32) continue
+          const u1 = u + 0.94 + (k % 3) * 0.55,
+            v1 = v - s * 0.1,
+            z = 0.53 + Math.floor(k / 3) * 0.46
+          p.box(u1, v1, z, 0.34, 0.32, 0.27, r > 0.7 ? 0xbab499 : 0xa48c76, mat.plaster)
+          p.box(u1, v1, z + 0.27, 0.23, 0.23, 0.08, joint)
+        }
+      }
+    }
+  }
+}

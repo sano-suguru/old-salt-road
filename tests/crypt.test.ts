@@ -1,0 +1,136 @@
+import { test, expect } from 'vitest'
+import { generate } from '../src/world/land'
+import { blocked, barrier, gap } from '../src/world/space'
+import { start, step } from '../src/game/simulation'
+import { actions } from '../src/game/life'
+import { pos, distance, type Game } from '../src/game/model'
+import { parse } from '../src/save/check'
+import { wound, breakPart } from '../src/game/strikes'
+import { choices, reach } from '../src/ui/interact'
+import { stack, transfer } from '../src/game/items'
+
+const village = generate(518)
+const world = () => start(structuredClone(village), 518, '従士')
+const part = (g: Game, id: string) => g.props.find((b) => b.id === 'D-' + id)!
+const actor = (g: Game, id: string) => g.actors.find((b) => b.id === id)!
+const rest = (g: Game, n: number) => {
+  const still = {
+    x: 0,
+    y: 0,
+    attack: false,
+    guard: false,
+    push: false,
+    run: false,
+    aim: pos(g.player),
+  }
+  for (let i = 0; i < n; i++) step(g, still)
+}
+function ring(g: Game, id: string) {
+  const bell = part(g, id)
+  Object.assign(g.player, pos(bell))
+  actions(g, bell)
+    .find((a) => a.name === '鐘を鳴らす')!
+    .start()
+}
+test('納骨堂で鐘を引くと巨人と死者が格子に並び、地上の死者が正門へ歩く。途中から読込んでも元の場所に戻る', () => {
+  const g = world()
+  ring(g, 'chime')
+  rest(g, 1)
+  const listeners = ['m3', 'D-dead1', 'D-dead23', 'D-dead24', 'D-dead25', 'D-dead26']
+  for (const id of listeners) expect(actor(g, id).search, id).toBe(360)
+  rest(g, 80)
+  const saved = parse(JSON.stringify(g))
+  for (const run of [g, saved]) {
+    rest(run, 220)
+    const bars = part(run, 'bars'),
+      giant = actor(run, 'm3'),
+      upper = actor(run, 'D-dead1')
+    expect(upper.floor).toBe(0)
+    expect(
+      gap(
+        upper,
+        run.props.find((b) => b.name === '教会の正門')!,
+      ),
+    ).toBeLessThan(1.2)
+    expect(run.props.find((b) => b.name === '教会の正門')!.hp).toBe(40)
+    expect(gap(giant, bars)).toBeGreaterThanOrEqual(0.8)
+    expect(gap(giant, bars)).toBeLessThan(1.1)
+    const lower = listeners.filter((id) => id !== 'D-dead1').map((id) => actor(run, id))
+    for (const a of lower) {
+      expect(a.floor).toBe(-1)
+      expect(gap(a, bars)).toBeLessThan(1.1)
+      for (const b of lower) if (a !== b) expect(distance(a, b)).toBeGreaterThan(0.6)
+      expect(barrier(run, a, run.player, 'shot')).toBe(bars)
+      expect(barrier(run, run.player, a)).toBe(bars)
+    }
+    expect(run.player.hp).toBe(100)
+    rest(run, 399)
+    for (const id of listeners) {
+      const a = actor(run, id)
+      expect(distance(a, a.home), id).toBeLessThan(0.13)
+      expect(a.search).toBe(0)
+    }
+  }
+  expect(g.actors).toEqual(saved.actors)
+}, 30000)
+test('夕刻の鐘は別階と72 m圏外の死者にも届く。遠くの戸は壊さない', () => {
+  const g = world()
+  g.time = 19 * 3600 - 0.8
+  const front = g.props.find((b) => b.name === '教会の正門')!
+  expect(distance(g.player, front)).toBeGreaterThan(72)
+  rest(g, 2)
+  expect(actor(g, 'm3').search).toBe(360)
+  rest(g, 240)
+  expect(actor(g, 'm3').search).toBe(360)
+  expect(actor(g, 'D-dead1').search).toBe(360)
+  expect(front.hp).toBe(40)
+  expect(gap(actor(g, 'D-dead1'), front)).toBeLessThan(1.2)
+  expect(gap(actor(g, 'm3'), part(g, 'bars'))).toBeLessThan(1.1)
+})
+test('巨人は狭い回廊へ入れず、視認した相手から小鐘に逸れない', () => {
+  const g = world()
+  const giant = actor(g, 'm3')
+  const passage = { x: 587, y: 1503.15, floor: -1 }
+  expect(blocked(g, passage, 0.3)).toBe(false)
+  expect(blocked(g, passage, 0.8)).toBe(true)
+  ring(g, 'chime')
+  Object.assign(g.player, { x: 596, y: 1499 })
+  giant.angle = 0
+  rest(g, 1)
+  expect(giant.target).toEqual(pos(g.player))
+  expect(giant.combat?.quarry).toBe(g.player.id)
+})
+test('墓地の食屍鬼が食事中でも遺品を回収でき、再読込しても食べ直さない', () => {
+  const g = world(),
+    ghoul = actor(g, 'm1'),
+    corpse = actor(g, 'D-dead1')
+  Object.assign(corpse, pos(ghoul))
+  corpse.items = [stack('last-cloth', 'cloth')]
+  wound(g, corpse, corpse.hp)
+  Object.assign(g.player, { x: ghoul.x - 16, y: ghoul.y })
+  rest(g, 4)
+  expect(ghoul.combat?.feast).toBeGreaterThan(110)
+  const saved = parse(JSON.stringify(g))
+  for (const run of [g, saved]) {
+    const dead = actor(run, corpse.id)
+    Object.assign(run.player, { ...pos(dead), x: dead.x - 0.7 })
+    expect(reach(run)).toContain(dead)
+    choices(run, dead, (b) => transfer(run, 'last-cloth', b))[0]!.start()
+    expect(dead.items).toHaveLength(0)
+    expect(run.player.items.filter((i) => i.item === 'cloth')).toHaveLength(1)
+    Object.assign(run.player, { x: dead.x - 16 })
+    rest(run, 135)
+    expect(dead.combat?.eaten).toBe(true)
+    expect(actor(run, 'm1').combat?.feast).toBe(0)
+  }
+})
+test('予備庫の戸を壊したときは鍵の照合を終了し、板を一度だけ残す', () => {
+  const g = world()
+  const store = part(g, 'store')
+  expect(store.keyId).toBe('D-store-key')
+  breakPart(g, store, 40)
+  breakPart(g, store, 40)
+  const loaded = parse(JSON.stringify(g))
+  expect(part(loaded, 'store').keyId).toBeUndefined()
+  expect(loaded.props.filter((b) => b.kind === 'bag' && distance(b, store) === 0)).toHaveLength(1)
+})

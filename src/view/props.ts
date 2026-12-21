@@ -2,7 +2,9 @@ import { distance, type Game, type Prop, type House } from '../game/model'
 import { mat, noise } from './palette'
 import { type Paint, white, iron, wood, dark, oak, beam, cream, rock, tau, tone } from './paint'
 import { roof, tree } from './country'
-import { fire } from './weather'
+import { fire, gutter } from './weather'
+import { belfry } from './belfry'
+import { treatment } from './ward'
 
 function well(p: Paint, x: number, y: number, spring: boolean) {
   for (let layer = 0; layer < (spring ? 1 : 4); layer++) {
@@ -87,6 +89,12 @@ function wall(p: Paint, b: Prop, home: House | undefined, cut: boolean) {
   }
   part(0, 0, d, 0.31, 0.42, rock, mat.stone)
   if (low) return
+  if (home?.name === '教会' && b.kind !== 'window') {
+    part(0, 0.42, d, 0.31, 2.12, 0xfff4d5, mat.plaster)
+    part(0, 0.44, d, 0.36, 0.11, rock)
+    if (Math.floor(x + y) % 3 === 0) part(0, 0.53, 0.49, 0.342, 0.28, 0xc3ab85, mat.stone)
+    return
+  }
   const window = b.kind === 'window'
   const plaster =
     !!home && !['納屋', '工房', '倉庫', '製材所', '舟小屋', '作業場'].includes(home.name)
@@ -129,6 +137,11 @@ export function prop(p: Paint, g: Game, b: Prop, home: House | undefined, cut: b
     if (b.kind === 'wall' || b.kind === 'door')
       for (let j = 0; j < 4; j++)
         p.box(x + noise(2, j) - 0.5, y + noise(3, j) - 0.5, 0.08, 0.5, 0.136, 0.08, wood, 0, j)
+    return
+  }
+  if (treatment(p, b, cut)) return
+  if (b.name === '教会の雨樋' || b.name === '町の雨樋' || b.name === '雨樋') {
+    gutter(p, g, b)
     return
   }
   switch (b.kind) {
@@ -197,11 +210,7 @@ export function prop(p: Paint, g: Game, b: Prop, home: House | undefined, cut: b
       for (const s of [-1, 1]) p.box(x + (s * w) / 2, y, 0.06, 0.13, h, 0.6, beam)
       break
     case 'bell':
-      p.box(x, y, 0.1, 0.19, 0.18, 2.36, dark)
-      p.box(x, y, 2.27, 1.14, 0.23, 0.16, beam)
-      for (let i = 0; i < 6; i++)
-        p.box(x + 0.31, y, 1.48 + 0.13 * i, 0.85 - i * 0.09, 0.85 - i * 0.09, 0.13, 0x947337)
-      p.box(x + 0.31, y, 1.31, 0.18, 0.18, 0.2, iron)
+      belfry(p, g, b, home?.name === '教会' && !cut)
       break
     case 'cart':
     case 'boat': {
@@ -271,6 +280,7 @@ export function prop(p: Paint, g: Game, b: Prop, home: House | undefined, cut: b
     case 'grave':
     case 'sign':
     case 'post': {
+      if (b.kind === 'sign' && b.name === '桟橋') break
       const grave = b.kind === 'grave'
       p.box(
         x,

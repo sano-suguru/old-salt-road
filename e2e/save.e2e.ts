@@ -57,7 +57,8 @@ test('保存を直列化し、破損・書込中断を経ても正常な世代�
       if (this.name === 'heads') throw new DOMException('保存領域が不足', 'QuotaExceededError')
       return put.call(this, value, key)
     }
-    const quota = await store.save(1, g).then(
+    recovered.tick = 40
+    const quota = await store.save(1, recovered).then(
       () => false,
       (e: unknown) => e instanceof Error && e.message.includes('空き容量'),
     )
@@ -65,13 +66,30 @@ test('保存を直列化し、破損・書込中断を経ても正常な世代�
     const rollback = (await store.load(1)).tick
     const previous = (await store.load(1, true)).tick
     await corrupt(JSON.stringify({ ...g, schemaVersion: 2 }))
-    const newer = await store.save(1, g).then(
+    const newer = await store.save(1, recovered).then(
       () => false,
       () => true,
     )
+    // 参照先だけを失った第2枠は、最新tickと直前世代の両方を取り出せる。
+    g.tick = 25
+    await store.save(2, g)
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction('heads', 'readwrite')
+      tx.objectStore('heads').delete(2)
+      tx.oncomplete = () => resolve()
+      tx.addEventListener('abort', () => reject(tx.error))
+    })
+    const orphan = await store.save(2, current, true).then(
+      () => false,
+      () => true,
+    )
+    await store.list()
+    const indexed = [(await store.load(2)).tick, (await store.load(2, true)).tick]
     db.close()
     await store.remove(1)
     return {
+      indexed,
+      orphan,
       occupied,
       slots,
       now: current.tick,
@@ -87,6 +105,8 @@ test('保存を直列化し、破損・書込中断を経ても正常な世代�
     }
   })
   expect(result).toEqual({
+    indexed: [25, 20],
+    orphan: true,
     occupied: true,
     slots: 3,
     now: 10,
@@ -100,4 +120,98 @@ test('保存を直列化し、破損・書込中断を経ても正常な世代�
     newer: true,
     remaining: 2,
   })
+})
+
+test('生成版1を復元し、他タブで更新・削除・再作成した世界を保護する', async ({ page, context }) => {
+  await context.route('**/save-test.html', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>世代の照合</title>' }),
+  )
+  const other = await context.newPage()
+  await Promise.all([page.goto('/save-test.html'), other.goto('/save-test.html')])
+  const stale = await page.evaluateHandle(async () => {
+    const path = '/src/save/store.ts'
+    const fixture = '/tests/saveFixture.ts'
+    const store: typeof import('../src/save/store') = await import(path)
+    const { savedVillage }: typeof import('../tests/saveFixture') = await import(fixture)
+    // 初版で作った枠に世代識別子はない。
+    const g = savedVillage()
+    g.props[0]!.x = 521.125
+    await store.save(1, g, true)
+    const header = (await store.list())[0]!
+    delete header.revision
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('old-salt-road')
+      request.onsuccess = () => resolve(request.result)
+      request.addEventListener('error', () => reject(request.error))
+    })
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction('heads', 'readwrite')
+      tx.objectStore('heads').put(header, 1)
+      tx.oncomplete = () => resolve()
+      tx.addEventListener('abort', () => reject(tx.error))
+    })
+    db.close()
+    await store.list()
+    const old = await store.load(1)
+    old.tick = 75
+    return { save: () => store.save(1, old), remove: () => store.remove(1) }
+  })
+  const continued = await other.evaluate(async () => {
+    const path = '/src/save/store.ts'
+    const store: typeof import('../src/save/store') = await import(path)
+    const game = await store.load(1)
+    game.tick = 60
+    await store.save(1, game)
+    const saved = await store.load(1)
+    return [saved.generatorVersion, saved.tick, saved.props[0]!.x]
+  })
+  expect(continued).toEqual([1, 60, 521.125])
+  await expect(stale.evaluate((t) => t.save())).rejects.toThrow('別の画面')
+  await expect(stale.evaluate((t) => t.remove())).rejects.toThrow('別の画面')
+  await other.evaluate(async () => {
+    const path = '/src/save/store.ts'
+    const store: typeof import('../src/save/store') = await import(path)
+    await store.remove(1)
+  })
+  await expect(stale.evaluate((t) => t.save())).rejects.toThrow('別の画面')
+  await other.evaluate(async () => {
+    const path = '/src/save/store.ts'
+    const fixture = '/tests/saveFixture.ts'
+    const store: typeof import('../src/save/store') = await import(path)
+    const { savedVillage }: typeof import('../tests/saveFixture') = await import(fixture)
+    const g = savedVillage()
+    await store.save(1, g, true)
+    g.generatorVersion = 2
+    await store.save(2, g, true)
+  })
+  await expect(stale.evaluate((t) => t.save())).rejects.toThrow('別の画面')
+  const read = await other.evaluate(async () => {
+    const path = '/src/save/store.ts'
+    const store: typeof import('../src/save/store') = await import(path)
+    return [(await store.load(1)).tick, (await store.load(2)).generatorVersion]
+  })
+  expect(read).toEqual([0, 2])
+})
+
+test('起動時の容量不足でも前の記録を書き出せる', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(async () => {
+    const fixture = '/tests/saveFixture.ts'
+    const { savedVillage }: typeof import('../tests/saveFixture') = await import(fixture)
+    const path = '/src/save/store.ts'
+    const { save }: typeof import('../src/save/store') = await import(path)
+    await save(1, savedVillage(), true)
+  })
+  await page.addInitScript(() => {
+    IDBObjectStore.prototype.put = function () {
+      throw new DOMException('容量不足', 'QuotaExceededError')
+    }
+  })
+  await page.reload()
+  await expect(page.getByText(/空き容量が足りません/)).toBeVisible()
+  await page.getByRole('button', { name: '世界を選ぶ' }).click()
+  await expect(page.getByRole('button', { name: '削除' })).toHaveCount(0)
+  const output = page.waitForEvent('download')
+  await page.getByRole('button', { name: '書き出す' }).click()
+  expect((await output).suggestedFilename()).toMatch(/^旧塩街道-\d+-\d+\.json$/)
 })

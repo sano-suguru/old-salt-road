@@ -9,6 +9,7 @@ import { figure } from './figures'
 import { prop, prune } from './props'
 import { smoke, weather } from './weather'
 import { mat } from './palette'
+import { cloister, hidesChapel, obscures, vault } from './church'
 
 const staticPart = (b: Game['props'][number]) =>
   b.kind === 'wall' ||
@@ -20,7 +21,8 @@ const staticPart = (b: Game['props'][number]) =>
   b.kind === 'well' ||
   b.kind === 'post' ||
   b.kind === 'stairs' ||
-  b.kind === 'grave'
+  b.kind === 'grave' ||
+  b.name === '回廊の屋根'
 
 export function createScene(gl: WebGL2RenderingContext) {
   return compose(pipeline(gl))
@@ -55,10 +57,14 @@ export function compose(draw: ReturnType<typeof pipeline>) {
     const current = inside(g, player)
     const cut = new Set<string>()
 
+    const arcade = visible.find((b) => b.name === '回廊の屋根')
+    if (arcade && obscures(p, player, arcade, 4)) cut.add(arcade.id)
+    const grate = visible.find((b) => b.name === '鉄格子')
     for (const h of homes) {
       // 視線を遮る家だけ、屋根を退けて手前の腰壁を残す。
       const open =
         h === current ||
+        (h.name === '教会' && hidesChapel(p, player, h)) ||
         (!h.floor &&
           [0, 1, 2, 3, 4, 5, 6].some(
             (i) =>
@@ -66,6 +72,16 @@ export function compose(draw: ReturnType<typeof pipeline>) {
               Math.abs(player.y + p.cos * i - h.y) < h.h / 2 + 0.18,
           ))
       if (open) cut.add(h.id)
+    }
+    // 納骨堂や搬入口には家屋の指定がない。視線に入った壁・柱だけを低くする。
+    for (const b of visible) {
+      if (
+        !b.house &&
+        (b.kind === 'stone' || b.kind === 'door' || b.name === '回廊の柱') &&
+        (b.floor || b.name === '石壁' || b.name === '搬入口の板戸' || b.name === '回廊の柱') &&
+        obscures(p, player, b, 4)
+      )
+        cut.add(b.id)
     }
     const hour = (g.time / 3600) % 24,
       day = player.floor ? 0 : Math.max(0, Math.min(1, hour - 5.5, 19.5 - hour))
@@ -98,9 +114,12 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       bg.start(c, t)
       waves.start(c, t)
       land(bg, g, c, homes, waves)
-      for (const h of homes) building(bg, h, cut.has(h.id))
+      if (grate) vault(bg, grate)
+      if (arcade) cloister(bg, arcade, cut.has(arcade.id))
+      for (const h of homes) building(bg, h, cut.has(h.id), g.weather === '雨')
     }
     for (const b of visible) {
+      if (b === arcade) continue
       const fixed = staticPart(b)
       if (fixed && !rebuild) continue
       if (!fixed) {
@@ -108,7 +127,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
           v = b.y - c.y
         if (
           Math.abs(u * p.cos - v * p.sin) * p.k > 400 ||
-          Math.abs(u * p.sin + v * p.cos) * p.k > 460
+          Math.abs(u * p.sin + v * p.cos) * p.k > 460 + (b.kind === 'bell' ? p.k * 14 : 0)
         )
           continue
         if (
@@ -120,7 +139,12 @@ export function compose(draw: ReturnType<typeof pipeline>) {
           continue
       }
       const home = b.house ? homes.find((h) => b.house === h.id) : undefined
-      prop(fixed ? bg : p, g, b, home, !!home && cut.has(home.id))
+      prop(fixed ? bg : p, g, b, home, cut.has(home?.id ?? b.id))
+    }
+    if (grate) {
+      p.lamp(grate.x - 1, grate.y, 2, 0.87)
+      p.lamp(grate.x + 4, grate.y - 7, 1.7, 0.7)
+      p.lamp(grate.x + 16, grate.y - 11, 1.7, 0.65)
     }
     p.append(waves)
     for (const a of g.actors) {
@@ -136,7 +160,9 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       if (home && home !== current && barrier(g, player, a, 'sight')) continue
       figure(p, g, a, c.blood !== false, c.motion?.sample(a, c.alpha), c.low || (c.level ?? 0) >= 2)
     }
+    const heroStart = p.count
     figure(p, g, player, c.blood !== false, c.motion?.sample(player, c.alpha))
+    const heroEnd = p.count
     for (const s of g.shots) {
       if (distance(eye, s) > radius) continue
       const weapon = design.weapons.find((w) => w.id === s.item)
@@ -191,7 +217,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       if (b.kind === 'torch' || (b.kind === 'hearth' && (b.fuel ?? 0) > g.time))
         smoke(p, b.x, b.y, b.kind === 'torch' ? 1.59 : 0.69)
     }
-    weather(p, g, c, homes)
+    weather(p, g, c, homes, arcade)
     const sunset = 4 * day * (1 - day),
       gray = g.weather === '雨' ? 0.75 : g.weather === '霧' ? 0.84 : 1
     const ambient = [
@@ -199,6 +225,11 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       0.35 + day * gray * 0.64,
       0.48 + day * gray * 0.41 - sunset * 0.14,
     ]
+    if (grate) {
+      ambient[0] = 0.55
+      ambient[1] = 0.65
+      ambient[2] = 0.69
+    }
     draw(
       p,
       opaque,
@@ -208,6 +239,8 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       p.lamps,
       t,
       rebuild ? bg : undefined,
+      heroStart,
+      heroEnd,
     )
   }
 }

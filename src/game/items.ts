@@ -1,5 +1,14 @@
 import { description, label, stack } from './catalog'
-import { accessible, equip, exchange, transfer, remove, usable, type Cost } from './inventory'
+import {
+  accessible,
+  equip,
+  exchange,
+  exchangePlan,
+  transfer,
+  remove,
+  usable,
+  type Cost,
+} from './inventory'
 import {
   distance,
   notify,
@@ -266,7 +275,7 @@ function flowing(g: Game) {
   return false
 }
 type Choice = { name: string; start: () => void }
-function craft(g: Game, r: Recipe, h?: Prop): Choice {
+function craft(g: Game, r: Recipe, h?: Prop) {
   const toolName = r.tool === 'blade' ? '刃物' : r.tool ? label(r.tool) : ''
   const title = r.name ?? cost(r.output)
   const name =
@@ -285,6 +294,25 @@ function craft(g: Game, r: Recipe, h?: Prop): Choice {
   }
   return {
     name,
+    // 手仕事一覧でのみ必要量と不足数を計算する。作業開始時は再検査する。
+    inspect: () => {
+      const plan = exchangePlan(g, r.take, r.output, true)
+      const materials = Object.entries(r.take).map(([id, amount]) => ({
+        name: id === 'linen' ? '予備の麻服' : label(id),
+        amount,
+        lack: plan.missing[id] ?? 0,
+      }))
+      if (r.tool) materials.push({ name: toolName, amount: 1, lack: toolFor(g, r.tool) ? 0 : 1 })
+      const blocking = work(g) ? '作業中' : g.player.rest ? '休息中' : ''
+      const icon = Object.keys(r.output)[0] ?? g.player.items.find((s) => s.id === r.target)?.item
+      return {
+        icon,
+        title,
+        seconds: r.seconds,
+        materials,
+        error: blocking || check() || plan.error,
+      }
+    },
     start: (): void => {
       const reason = check()
       if (reason) {
@@ -375,6 +403,8 @@ function fireChoices(g: Game, h: Prop): Choice[] {
   })
   return [...options, ...cooking.map((r) => craft(g, r, h))]
 }
+export function recipes(g: Game): ReturnType<typeof craft>[]
+export function recipes(g: Game, prop?: Prop): Choice[]
 export function recipes(g: Game, prop?: Prop): Choice[] {
   if (prop) {
     const choices = prop.kind === 'hearth' ? fireChoices(g, prop) : []

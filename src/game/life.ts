@@ -1,3 +1,4 @@
+import { advanceBell, pin, ringBell } from './bell'
 import { worldRoll } from '../world/random'
 import { barrier, gap, inside, nearby } from '../world/space'
 import { distance, notify, sound, uid, type Actor, type Game, type Prop } from './model'
@@ -23,9 +24,8 @@ function inReach(g: Game, p: Target) {
 }
 
 // 各窓は [開始tick, 終了tick)。作中秒の加算誤差が蓄積しても境界を一度だけ通る。
-function weatherAndBell(g: Game) {
+function forecast(g: Game) {
   const tick = Math.round(g.time / step)
-  const clock = tick % (24 * ticksPerHour)
   const period = 6 * ticksPerHour
   const at = tick + 2 * ticksPerHour
   if (!((at + 375) % period)) {
@@ -51,29 +51,15 @@ function weatherAndBell(g: Game) {
         if (p.kind === 'field' && p.stage === 1 && p.hp > 0) waterField(g, p)
       }
   }
-  const wind = clock - 18.75 * ticksPerHour
-  const ring = clock - 19 * ticksPerHour
-  if (wind !== 0 && wind !== 30 && wind !== 60 && ring !== 0 && ring !== 240) return
-  const front = g.props.find((p) => p.kind === 'bell' && p.floor === 0)
-  if (!front || front.barred || front.hp <= 0) return
-  if (wind >= 0 && wind <= 60) {
-    sound(g, front, '鎖が軋む', 12)
-    return
-  }
-  const bell = ring === 0 ? front : g.props.find((p) => p.kind === 'bell' && p.floor < 0)
-  if (bell && bell.hp > 0 && bell.ready !== undefined && bell.ready > g.time) return
-  if (bell && bell.hp > 0) ringBell(g, bell)
-}
-
-function ringBell(g: Game, p: Prop) {
-  sound(g, p, p.name, 32)
-  // 格子だけを上下に接続し、遠くからの鐘はここで一段小さく聞こえる。
-  if (p.to) sound(g, p.to, p.floor === 0 ? '頭上の鐘' : '格子下の小鐘', 16)
-  p.ready = g.time + 20 * 24
 }
 
 function danger(g: Game) {
-  return g.actors.some((a) => isThreat(a) && distance(g.player, a) <= 12)
+  const p = g.player
+  for (const a of g.actors) {
+    if (p.floor !== a.floor || Math.abs(p.x - a.x) > 12 || Math.abs(p.y - a.y) > 12) continue
+    if (isThreat(a) && distance(p, a) <= 12) return true
+  }
+  return false
 }
 function shelter(g: Game) {
   const p = g.player
@@ -387,10 +373,32 @@ function facility(g: Game, p: Prop): Choice[] {
           notify(g, p.open ? '炉が温まるまで30分' : '炉が冷えるまで30分')
         }),
       ]
+    case '搬入口の横木': {
+      const door =
+        p.to && nearby(g, p.to, 0).find((b) => b.kind === 'door' && b.name === '搬入口の板戸')
+      if (!door || door.hp <= 0) return [hint(g, '地上の板戸は壊れている')]
+      if (door.reinforced) return [hint(g, '地上の板戸に補強板が打ち付けてある')]
+      if (!door.barred) return [hint(g, '搬入口の横木は外れている')]
+      return [
+        choice('搬入口の横木を抜く', () => {
+          delete door.barred
+          door.open = true
+          p.open = true
+          sound(g, p, '横木', 6)
+          notify(g, '裏庭の搬入口へ抜けられる')
+        }),
+      ]
+    }
+    case '鐘楼の格子':
+      return [
+        choice('格子を覗く', () => notify(g, '油を引いた歯車から、細い綱が格子の下へ延びている')),
+      ]
+    case '教会の雨樋':
     case '町の雨樋':
       return [
         choice(p.open ? '樋を戻す' : '鎖を引いて路地へ流す', () => {
           p.open = !p.open
+          splash(g, p)
           notify(g, p.open ? '樋を路地に向けた' : '樋を戻した')
         }),
       ]
@@ -461,7 +469,7 @@ function choices(g: Game, p: Target): Choice[] {
         choice('その場で水を飲む', () => {
           g.player.water = clamp(g.player.water + 25)
           sound(g, p, '水を飲む', 2)
-          notify(g, '井戸の水で喉を潤した')
+          notify(g, p.name + 'の水で喉を潤した')
         }),
       ]
     case 'bed':
@@ -473,20 +481,24 @@ function choices(g: Game, p: Target): Choice[] {
         }),
       ]
     case 'bell': {
-      const options = [
-        choice('鐘を鳴らす', () => {
-          if (p.ready && p.ready > g.time) {
-            notify(g, 'まだ鐘が揺れている')
-            return
-          }
-          ringBell(g, p)
-        }),
-      ]
+      const options = [choice('鐘を鳴らす', () => ringBell(g, p))]
       if (p.floor === 0)
+        options.push(choice(p.barred ? '鐘の留め具を戻す' : '鐘の留め具を抜く', () => pin(g, p)))
+      const axe = () =>
+        g.player.items.find((i) => i.slot === 'hand' && i.item === 'axe' && i.wear > 0)
+      if (axe())
         options.push(
-          choice(p.barred ? '鐘の留め具を戻す' : '鐘の留め具を抜く', () => {
-            p.barred = !p.barred
-            notify(g, p.barred ? '錘が止まった' : '錘をつないだ')
+          timed(g, p, '手斧で吊り木を断つ（元に戻せない）', 4, () => {
+            const tool = axe()
+            if (!tool) {
+              notify(g, '手斧を手に持つ必要がある')
+              return
+            }
+            tool.wear--
+            p.hp = 0
+            p.stage = 0
+            sound(g, p, '吊り木が割れる', 22)
+            notify(g, '吊り木が割れ、鐘が落ちた')
           }),
         )
       return options
@@ -540,6 +552,10 @@ function forgeActive(g: Game) {
   return intake?.open && g.time - (intake.ready ?? 0) >= 1800 && hourOfDay >= 8 && hourOfDay < 16
 }
 
+function splash(g: Game, p: Prop) {
+  if (g.weather === '雨')
+    sound(g, { x: p.x + (p.open ? 3 : 0), y: p.y, floor: p.floor }, '落水', 12)
+}
 function advanceMachines(g: Game) {
   for (const p of facilities(g)) {
     if (p.hp <= 0) continue
@@ -549,9 +565,9 @@ function advanceMachines(g: Game) {
         if (p.ready && g.time < p.ready && g.tick % 60 === 0)
           sound(g, p, p.name, p.name === '製材台' ? 22 : 16)
         break
+      case '教会の雨樋':
       case '町の雨樋':
-        if (g.weather === '雨' && g.tick % 90 === 0)
-          sound(g, { x: p.x + (p.open ? 3 : 0), y: p.y, floor: p.floor }, '落水', 12)
+        if (g.tick % 90 === 0) splash(g, p)
         break
       case '巻き上げ場':
         if (p.ready && g.time >= p.ready) {
@@ -589,7 +605,8 @@ function advanceMachines(g: Game) {
 }
 
 export function advanceLife(g: Game, running: boolean, interrupted: boolean) {
-  weatherAndBell(g)
+  forecast(g)
+  advanceBell(g)
   advanceMachines(g)
   advanceVillage(g)
   survival(g, running, interrupted)

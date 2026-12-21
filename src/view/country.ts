@@ -1,138 +1,9 @@
-import { type Game, type House } from '../game/model'
-import { water } from '../world/terrain'
+import { chapel, wardYard } from './church'
+import type { House } from '../game/model'
 import { mat, noise } from './palette'
-import { type Camera, type Paint, white, oak, dark, beam, tau, rock, tone, iron } from './paint'
+import { type Paint, oak, dark, beam, tau, rock, tone, iron } from './paint'
+export { land } from './ground'
 
-export function land(p: Paint, g: Game, c: Camera, homes: House[], waves: Paint) {
-  const x0 = Math.floor(c.x),
-    y0 = Math.floor(c.y)
-  const radius = c.k === 12 ? 51 : c.k === 16 ? 39 : 26
-  const under = g.player.floor < 0
-  p.ground(
-    x0,
-    y0,
-    -0.08,
-    96,
-    96,
-    under ? 0x1d2827 : c.x > 2048 ? 0xbab882 : c.y < 1024 ? 0x9db39e : white,
-    under ? mat.stone : mat.meadow,
-  )
-  if (under) return
-  const roads = []
-  for (const road of g.roads) {
-    const points = road.points
-    for (let i = 1; i < points.length; i++) {
-      const a = points[i - 1]!,
-        b = points[i]!
-      if (
-        a.floor ||
-        Math.max(a.x, b.x) < x0 - radius ||
-        Math.min(a.x, b.x) > x0 + radius ||
-        Math.max(a.y, b.y) < y0 - radius ||
-        Math.min(a.y, b.y) > y0 + radius
-      )
-        continue
-      const l = Math.hypot(a.x - b.x, a.y - b.y)
-      if (l === 0) continue
-      const angle = Math.atan2(b.y - a.y, b.x - a.x),
-        cs = (b.x - a.x) / l,
-        sn = (b.y - a.y) / l
-      const start = Math.max(0, Math.floor(((x0 - a.x) * cs + (y0 - a.y) * sn - radius) / 8) * 8),
-        end = Math.min(l, start + radius * 2 + 8)
-      const mid = (start + end) * 0.5
-      p.ground(
-        a.x + mid * cs,
-        a.y + mid * sn,
-        -0.05,
-        end - start + 1,
-        5.8,
-        road.cart ? white : 0xb5b9a3,
-        mat.road,
-        angle,
-      )
-      roads.push({ x: a.x, y: a.y, cs, sn, l })
-    }
-  }
-  const nearStream =
-    (x0 >= 500 && x0 < 621 && y0 > 1232) ||
-    (x0 >= 1500 && Math.abs(y0 - 1618) < 51) ||
-    (Math.abs(x0 - 440) < 52 && Math.abs(y0 - 470) < 149)
-  for (let x = x0 - radius; x <= x0 + radius; x++)
-    for (let y = y0 - radius; y <= y0 + radius; y++) {
-      const dx = x - x0,
-        dy = y - y0
-      if (
-        Math.abs(dx * p.cos - dy * p.sin) * p.k > 420 ||
-        Math.abs(dx * p.sin + dy * p.cos) * p.k > 485
-      )
-        continue
-      if (nearStream) {
-        const stream = water(x + 0.5, y + 0.5, g.template)
-        if (stream) {
-          const bridge = stream === 'bridge',
-            ford = stream === 'ford'
-          const ground = bridge ? p : waves
-          ground.ground(
-            x + 0.5,
-            y + 0.5,
-            -0.02,
-            1,
-            1,
-            bridge ? rock : ford ? 0xf9d5af : white,
-            bridge ? mat.stone : mat.water,
-          )
-          if (bridge)
-            for (const s of [-1, 1]) {
-              if (water(x + 0.5, y + 0.5 + s, g.template) === 'bridge') continue
-              p.box(x + 0.5, y + 0.5 + s * 0.4, 0, 1, 0.25, 0.42, rock, mat.stone)
-              p.box(x + 0.5, y + 0.5 + s * 0.4, 0.42, 0.98, 0.32, 0.1, 0xb0a28a)
-            }
-          continue
-        }
-      }
-      const r = noise(x + g.seed, y),
-        s = noise(y, x + g.seed)
-      let roadDistance = 10
-      for (const road of roads) {
-        const u = x + r - road.x,
-          v = y + s - road.y
-        const along = u * road.cs + v * road.sn
-        if (along >= -0.4 && along <= road.l + 0.4)
-          roadDistance = Math.min(roadDistance, Math.abs(u * road.sn - v * road.cs))
-      }
-      if (roadDistance < 1.52) {
-        if (r < 0.18)
-          p.ground(x + r, y + s, 0, 0.08 + s * 0.15, 0.08, s > 0.4 ? 0xdcb67b : 0x79573c)
-        continue
-      }
-      const patch = noise(x >> 2, y >> 2)
-      if (r > patch * 0.63 + 0.16) continue
-      if (
-        homes.some(
-          (h) => Math.abs(x + r - h.x) < h.w / 2 + 0.15 && Math.abs(y + s - h.y) < h.h / 2 + 0.15,
-        )
-      )
-        continue
-      const grass = s > 0.8 ? 0xe9bf6b : s > 0.54 ? 0xb9bb6e : 0x657238
-      p.sprite(x + r, y + s, -0.05, 0.35 + s * 0.5, 0.2 + s * 0.35, grass, mat.grass, 0.125)
-      if (r < 0.056 && s > 0.4) {
-        const flower = patch > 0.59 ? 0xf6edb7 : patch < 0.28 ? 0xcf6a36 : 0x9f9cba
-        for (let n = 0; n < 3; n++)
-          p.sprite(
-            x + r + 0.18 * Math.cos(n * 2),
-            y + s + 0.16 * Math.sin(n * 2),
-            0.2 + r * n,
-            0.09,
-            0.09,
-            flower,
-          )
-      }
-      if (roadDistance > 3 && patch > 0.78 && r < 0.18) {
-        p.sprite(x + r, y + s, -0.09, 0.75 + s, 0.8 + r, 0x425d38, mat.leaf)
-        p.sprite(x + r + 0.28, y + s - 0.15, 0.1, 0.72, 0.85, 0x718340, mat.leaf)
-      }
-    }
-}
 export function tree(p: Paint, x: number, y: number, fruit: boolean, cut: boolean) {
   const seed = Math.floor(x * 16 + y * 8),
     h = 2.9 + noise(seed, 98) * 1.7
@@ -198,9 +69,13 @@ export function roof(
   }
   p.box(x, y, z + rise - 0.06, w + 0.2, 0.27, 0.19, tone(color, 0.87), mat.wood)
 }
-export function building(p: Paint, h: House, cut: boolean) {
+export function building(p: Paint, h: House, cut: boolean, wet = false) {
+  if (h.name === '教会') {
+    chapel(p, h, cut)
+    return
+  }
+  if (h.name === '施療棟') wardYard(p, h, wet)
   const { x, y, w, h: height } = h,
-    church = h.name === '教会',
     barn = h.name === '納屋'
   p.box(
     x,
@@ -209,8 +84,8 @@ export function building(p: Paint, h: House, cut: boolean) {
     w + 0.19,
     height + 0.19,
     0.135,
-    h.floor ? 0x737f74 : church ? 0xb9b497 : 0xb48e60,
-    h.floor || church ? mat.stone : mat.wood,
+    h.floor ? 0x737f74 : 0xb48e60,
+    h.floor ? mat.stone : mat.wood,
   )
   if (h.floor || cut) return
   const rise = Math.min(height * 0.38, 3.9)
@@ -236,16 +111,17 @@ export function building(p: Paint, h: House, cut: boolean) {
       p.box(u - sign * 0.07, y + (s * height) / 2, 0, 0.36, 0.38, 2.56, beam)
     }
   }
-  const color = church
-    ? 0x796d61
-    : barn
-      ? 0xc29652
-      : noise(x | 0, y | 0) > 0.38
-        ? 0xb35c39
-        : 0x8d5441
+  const color =
+    h.name === '施療棟'
+      ? 0x845338
+      : barn
+        ? 0xc29652
+        : noise(x | 0, y | 0) > 0.38
+          ? 0xb35c39
+          : 0x8d5441
   roof(p, x, y, 2.58, w, height, rise, color)
-  if (church || h.name === '塔' || h.name === '門楼') {
-    p.box(x, y, 2.5, 3.1, 3.1, 5.7, church ? 0xe9dac2 : rock, mat.stone)
+  if (h.name === '塔' || h.name === '門楼') {
+    p.box(x, y, 2.5, 3.1, 3.1, 5.7, rock, mat.stone)
     p.box(x, y, 8.2, 3.36, 3.36, 0.3, beam)
     for (const s of [-1, 1]) {
       p.box(x + s * 1.56, y, 6.05, 0.05, 0.66, 1.53, iron)

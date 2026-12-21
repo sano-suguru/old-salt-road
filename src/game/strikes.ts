@@ -74,6 +74,7 @@ export function breakPart(g: Game, d: Prop, damage: number) {
     sound(g, d, '戸を叩く', 9)
     return
   }
+  delete d.keyId
   if (d.kind === 'door' || d.kind === 'wall') salvage(g, d, 'plank')
   sound(g, d, d.kind === 'stone' ? '石が崩れる' : '板が割れる', 22)
 }

@@ -29,6 +29,7 @@ export const settings = {
   toggle: false,
   captions: true,
   hints: true,
+  seen: [] as string[],
   effects: 65,
   ambient: 30,
   keys: {} as Record<string, string>,
@@ -86,10 +87,18 @@ export function options(back: () => void) {
     const b = button(text(), () => {
       settings[k] = !settings[k]
       persist()
-      b.textContent = text()
+      b.ariaLabel = b.textContent = text()
     })
     group.append(b)
   }
+  group.append(
+    button('操作案内をもう一度表示', () => {
+      settings.hints = true
+      settings.seen = []
+      persist()
+      options(back)
+    }),
+  )
   d.append(
     group,
     element('h3', 'キー割り当て'),
@@ -98,10 +107,21 @@ export function options(back: () => void) {
   const keys = element('div', '', 'choices')
   for (const [code, title] of Object.entries(defaults)) {
     const b = button(title + '　' + keyName(code), () => {
-      b.textContent = 'キーを押す'
+      b.ariaLabel = b.textContent = 'キーを押す'
+      const cancel = new AbortController()
+      window.addEventListener(
+        'pointerdown',
+        () => {
+          cancel.abort()
+          b.ariaLabel = b.textContent = title + '　' + keyName(code)
+        },
+        { once: true, capture: true, signal: cancel.signal },
+      )
       window.addEventListener(
         'keydown',
         (e) => {
+          cancel.abort()
+          if (!d.isConnected) return
           e.preventDefault()
           e.stopImmediatePropagation()
           if (e.code !== 'Escape') {
@@ -112,7 +132,7 @@ export function options(back: () => void) {
           }
           options(back)
         },
-        { once: true, capture: true },
+        { once: true, capture: true, signal: cancel.signal },
       )
     })
     keys.append(b)

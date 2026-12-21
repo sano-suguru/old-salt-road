@@ -1,0 +1,97 @@
+import { expect, test } from 'vitest'
+import { start, door, stairs } from '../src/game/simulation'
+import { transfer, stack } from '../src/game/items'
+import { generate } from '../src/world/land'
+import { checkChurch, crossings, secureApproach } from '../src/world/approach'
+import { at } from '../src/world/terrain'
+import { barrier, blocked, move } from '../src/world/space'
+import { parse } from '../src/save/check'
+
+const original = generate(518)
+function world() {
+  const g = start(structuredClone(original), 518, '工兵')
+  const part = (id: string) => g.props.find((p) => p.id === 'D-' + id)!
+  return { g, part }
+}
+
+test('G02　倒木と、予備庫の中に閉じ込めた唯一の鍵を検出し、同一IDのまま修復', () => {
+  const { g, part } = world()
+  const shelf = part('keeper'),
+    gate = part('store')
+  const key = shelf.items.shift()!
+  part('reserves').items.push(key)
+  g.props.push({
+    ...part('bars'),
+    id: 'tree',
+    kind: 'tree',
+    name: '倒木',
+    x: 561,
+    y: 1540,
+    floor: 0,
+    w: 0.5,
+    h: 4,
+  })
+  expect(() => crossings(g)).toThrow('浅瀬')
+  expect(() => checkChurch(g)).toThrow('鍵')
+  expect(gate.open).toBeUndefined()
+  secureApproach(g)
+  expect(g.repairs).toHaveLength(2)
+  expect(shelf.items).toContain(key)
+  expect(g.props.flatMap((p) => p.items).filter((s) => s.id === gate.keyId)).toHaveLength(1)
+  expect(gate.open).toBeUndefined()
+  secureApproach(g)
+  expect(g.repairs).toHaveLength(2)
+})
+
+test('鍵番の棚の鍵だけで予備庫を開けられる。再読込後は鍵を置いても出られる', () => {
+  const { g, part } = world()
+  const gate = part('store')
+  expect(g.generatorVersion).toBe(2)
+  const approach = at(597, 1492, -1)
+  Object.assign(g.player, approach)
+  g.player.items.push(stack('other', 'key'))
+  door(g, gate)
+  expect(gate.barred).toBe(true)
+  g.player.items.pop()
+  Object.assign(g.player, at(600, 1502))
+  transfer(g, gate.keyId!, part('keeper'))
+  expect(g.player.items.some((s) => s.id === gate.keyId)).toBe(true)
+  Object.assign(g.player, approach)
+  door(g, gate)
+  expect(gate.open).toBe(true)
+  expect(gate.keyId).toBeUndefined()
+  door(g, gate)
+  const loaded = parse(JSON.stringify(g))
+  const restored = loaded.props.find((p) => p.id === gate.id)!
+  transfer(loaded, loaded.player.items.find((s) => s.item === 'key')!.id, null)
+  door(loaded, restored)
+  expect(restored.open).toBe(true)
+})
+
+test('納骨堂を戸口から逆に抜ける。鐘がなくても鉄格子の上下は人だけが通れる', () => {
+  const { g, part } = world()
+  part('bell').hp = part('chime').hp = 0
+  part('hatch').hp = 0
+  Object.assign(g.player, at(603, 1488))
+  stairs(g, part('yard'))
+  expect(g.player.floor).toBe(-1)
+  for (const y of [1495, 1503]) {
+    const p = at(586, y, -1)
+    move(g, p, 2, 0)
+    expect(p.x).toBeCloseTo(588)
+    const wide = at(586, y, -1)
+    move(g, wide, 2, 0, 0.8)
+    expect(wide.x).toBeLessThan(587)
+  }
+  expect(barrier(g, at(586, 1499, -1), at(589, 1499, -1), 'shot')).toBe(part('bars'))
+  checkChurch(g)
+  // 幅の狭い南の回廊を、実際の移動判定で搬入口から逆行する。
+  for (const to of [at(604, 1488), at(604, 1503), at(585, 1503), at(585, 1496.5)]) {
+    move(g, g.player, to.x - g.player.x, to.y - g.player.y)
+    expect(g.player.x).toBeCloseTo(to.x)
+    expect(g.player.y).toBeCloseTo(to.y)
+  }
+  stairs(g, part('tower-return'))
+  expect(g.player.floor).toBe(0)
+  expect(blocked(g, g.player)).toBe(false)
+})

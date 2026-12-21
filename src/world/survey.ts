@@ -1,3 +1,4 @@
+import { InvalidLayout } from './alternative'
 import design from '../../data/design.json'
 import { distance, region, type Land, type Pos, type Prop } from '../game/model'
 import { at } from './terrain'
@@ -70,7 +71,8 @@ function withOpenDoors<T>(doors: Prop[], run: () => T) {
 }
 
 export function survey(g: Land) {
-  if (g.houses.length !== 144 || blocked(g, g.spawn)) throw new Error('開始地点か建物数が不正')
+  if (g.houses.length !== 144 || blocked(g, g.spawn))
+    throw new InvalidLayout('開始地点か建物数が不正')
   const first = g.houses.find((h) => h.id === 'D-h0')!
   const essentials = nearby(g, g.spawn, 15)
   const well = essentials.find((p) => p.kind === 'well' && p.hp > 0)
@@ -84,21 +86,21 @@ export function survey(g: Land) {
     !shelf ||
     !['bread', 'clean', 'knife'].every((item) => shelf.items.some((s) => s.item === item))
   )
-    throw new Error('初動の井戸、家、物資が不足')
+    throw new InvalidLayout('初動の井戸、家、物資が不足')
   const pump = at(well.x + 1.5, well.y)
   const kitchen = at(shelf.x, shelf.y + 1)
   const [water = Infinity, food = Infinity, bed = Infinity] = withOpenDoors([door], () =>
     walkDistances(g, g.spawn, [pump, kitchen, first], 16),
   )
   if (water > 90 || food > 120 || bed > 150 || gap(pump, well) > 1.5 || gap(kitchen, shelf) > 1.5)
-    throw new Error('村の初動経路が塞がっています')
+    throw new InvalidLayout('村の初動経路が塞がっています')
   const stairs = g.props.filter((p) => p.kind === 'stairs')
   if (stairs.length !== 24 || stairs.some((p) => !p.to || blocked(g, p.to)))
-    throw new Error('地下の踊り場が塞がっています')
+    throw new InvalidLayout('地下の踊り場が塞がっています')
   const shelves = g.props.filter((p) => p.kind === 'shelf' && p.floor === 0)
   for (const w of design.weapons)
     if (!shelves.some((p) => region(p) === w.source[0] && p.items.some((s) => s.item === w.id)))
-      throw new Error(w.name + 'の入手先が不足')
+      throw new InvalidLayout(w.name + 'の入手先が不足')
   return { water, food, bed }
 }
 
@@ -108,11 +110,11 @@ export function checkPassages(g: Land) {
     // 町の小路から戸の中心を横切り、家具を避けて部屋の中央に達する。
     for (const h of g.houses) {
       const front = doors.find((p) => p.house === h.id && !p.barred)
-      if (!front) throw new Error('入口がない ' + h.id)
+      if (!front) throw new InvalidLayout('入口がない ' + h.id)
       const dir = Math.sign(front.y - h.y)
       for (let i = 0; i <= 16; i++) {
         const p = at(h.x, h.y + (i * dir) / 2)
-        if (blocked(g, p)) throw new Error('戸口を通れない ' + h.id + ' ' + p.x + ',' + p.y)
+        if (blocked(g, p)) throw new InvalidLayout('戸口を通れない ' + h.id + ' ' + p.x + ',' + p.y)
       }
     }
     const lengths = g.roads.slice(0, 7).map((road, k) => {
@@ -125,11 +127,11 @@ export function checkPassages(g: Land) {
         for (let j = 0; j < d; j += 0.5) {
           const p = at(a.x + ((b.x - a.x) * j) / d, a.y + ((b.y - a.y) * j) / d)
           if (blocked(g, p, road.cart ? 0.9 : 0.3))
-            throw new Error('街道を通れない ' + k + ' ' + p.x + ',' + p.y)
+            throw new InvalidLayout('街道を通れない ' + k + ' ' + p.x + ',' + p.y)
         }
       }
       if (Math.abs(total / design.roads[k]!.targetM - 1) > 0.1)
-        throw new Error('街道の実長が設計範囲外')
+        throw new InvalidLayout('街道の実長が設計範囲外')
       return total
     })
     return lengths

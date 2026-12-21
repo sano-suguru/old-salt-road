@@ -1,3 +1,5 @@
+import { soundPath } from '../world/acoustics'
+export { audibility } from '../world/acoustics'
 import { detour } from '../world/detour'
 import { water } from '../world/terrain'
 import ecology from '../../data/ecology.json'
@@ -69,6 +71,7 @@ export type CombatState = {
   ignoreFood?: number
   waypoint?: Pos
   replan?: number
+  returnUntil?: number
 }
 type Target = Actor | Player
 type Attack = {
@@ -131,38 +134,9 @@ const radius = (a: Actor) =>
 const protectedAt = (g: Game, p: Pos) =>
   !!inside(g, p) || nearby(g, p, 0).some((s) => s.kind === 'roof' && s.hp > 0)
 const idSort = (a: Target, b: Target) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
-function direct(g: Game, a: Pos, b: Pos) {
-  const d = distance(a, b)
-  let attenuation = d
-  for (const part of nearby(
-    g,
-    { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, floor: a.floor },
-    d / 2 + 0.001,
-  )) {
-    if (!part.hp || intercept(a, b, part) === Infinity) continue
-    if ((part.kind === 'door' && !part.open) || (part.kind === 'window' && part.barred))
-      attenuation += 5
-    if (part.kind === 'stone' || part.kind === 'wall') return Infinity
-  }
-  return attenuation
-}
-export function audibility(g: Game, a: Pos, n: Noise) {
-  const d = distance(a, n)
-  if (d > n.radius) return -Infinity
-  let cost = direct(g, a, n)
-  if (cost === Infinity) {
-    for (const door of nearby(g, a, n.radius)) {
-      if (door.kind !== 'door' || distance(a, door) + distance(n, door) > n.radius) continue
-      cost = Math.min(
-        cost,
-        direct(g, a, door) + direct(g, door, n) - (!door.open && door.hp ? 5 : 0),
-      )
-    }
-  }
-  return n.radius - cost
-}
+type Heard = Noise & { via?: Pos }
 function listen(g: Game, a: Actor, sounds: Noise[]) {
-  let best: Noise | undefined,
+  let best: Heard | undefined,
     left = 0
   for (const n of sounds) {
     if ((n.x === a.x && n.y === a.y) || n.radius <= 0) continue
@@ -172,10 +146,10 @@ function listen(g: Game, a: Actor, sounds: Noise[]) {
       (n.x - a.x) ** 2 + (n.y - a.y) ** 2 > (n.radius - left) ** 2
     )
       continue
-    const score = audibility(g, a, n)
+    const { margin: score, via } = soundPath(g, a, n)
     if (score >= left) {
       left = score
-      best = n
+      best = via ? { ...n, via } : n
     }
   }
   return best
@@ -235,6 +209,12 @@ function food(g: Game, a: Actor, actors: Actor[]) {
   return dead
 }
 function mark(a: Actor, b: Pos, search = 180) {
+  const c = state(a)
+  if (!a.target || distance(a.target, b) > 0.5) {
+    delete c.waypoint
+    delete c.replan
+  }
+  delete c.returnUntil
   a.target = pos(b)
   a.search = search
   a.angle = angle(a, b)
@@ -282,7 +262,45 @@ function chooseTarget(g: Game, a: Actor, actors: Actor[]) {
   }
   return undefined
 }
-function think(g: Game, a: Actor, s: Attack, heard: Noise | undefined, actors: Actor[]) {
+function investigates(a: Actor) {
+  return human(a) || a.name === '納骨堂の巨人'
+}
+// 04節。音の届く側の格子前に身体の幅だけ間を取り、同じ位置に重ねない。
+function atBars(g: Game, a: Actor, n: Noise) {
+  const bars = nearby(g, n, Math.min(4, n.radius)).find(
+    (b) => b.hp && b.kind === 'stone' && b.name.includes('格子') && intercept(a, n, b) !== Infinity,
+  )
+  if (!bars) return undefined
+  const r = radius(a)
+  const x = bars.x + Math.sign(a.x - bars.x) * (bars.w / 2 + r + 0.08)
+  const room = bars.h / 2 - r
+  const order = a.y <= bars.y ? [-1, 1] : [1, -1]
+  for (let offset = 0; offset <= room; offset += 0.7) {
+    for (const sign of order) {
+      const goal = { x, y: bars.y + sign * offset, floor: a.floor }
+      if (blocked(g, goal, r)) continue
+      if (
+        !g.actors.some(
+          (b) => b !== a && b.hp && b.target && distance(b.target, goal) < r + radius(b) + 0.18,
+        )
+      )
+        return goal
+    }
+  }
+  return undefined
+}
+// 21〜21B節。音で起きた死者は同じ階の最後の音源まで歩く。遠方では
+// 目標の再取得や戸の破壊をせず、捜索後に来た道へ戻る。
+function investigate(g: Game, a: Actor, heard: Heard) {
+  const c = state(a)
+  delete c.quarry
+  const duration = heard.name.includes('鐘') ? 360 : 180
+  const bars = heard.name.includes('鐘') && investigates(a) ? atBars(g, a, heard) : undefined
+  mark(a, bars ?? heard, duration)
+  if (heard.via) c.waypoint = pos(heard.via)
+  if (investigates(a)) c.returnUntil = g.tick + 2 * duration + 120
+}
+function think(g: Game, a: Actor, s: Attack, heard: Heard | undefined, actors: Actor[]) {
   const c = state(a),
     p = g.player,
     name = a.name
@@ -381,7 +399,7 @@ function think(g: Game, a: Actor, s: Attack, heard: Noise | undefined, actors: A
     }
     if (heard) {
       if (name === '溺死者' && (distance(a, heard) > 8 || !/(水|石|舟)/.test(heard.name))) return
-      mark(a, heard, heard.name.includes('鐘') ? 360 : 180)
+      investigate(g, a, heard)
     }
     return
   }
@@ -554,12 +572,18 @@ function dash(g: Game, a: Actor, s: Attack, targets: Target[], pending: (() => v
     }
   }
 }
-function advance(g: Game, a: Actor, s: Attack) {
+function advance(g: Game, a: Actor, s: Attack, local: boolean) {
   const c = state(a),
     target = a.target ?? a.home
   if (a.z || distance(a, target) < 0.12 || target.floor !== a.floor) return
-  const obstacle = barrier(g, a, target)
+  if (c.waypoint && distance(a, c.waypoint) < 0.025) delete c.waypoint
+  const obstacle = barrier(g, a, c.waypoint ?? target)
+  // 格子越しに鐘を調べる時は壁際まで。細い抜け道を使って鐘の裏へは回らない。
+  const grille =
+    obstacle?.kind === 'stone' && obstacle.name.includes('格子') && c.returnUntil !== undefined
+  if (grille && gap(a, obstacle) <= radius(a) + 0.05) return
   if (obstacle?.kind === 'door' && gap(a, obstacle) < s.reach) {
+    if (!local) return
     if (a.name === '人狼' && !obstacle.barred) {
       c.entry = obstacle.id
       prepare(g, a, 'open', 33, '掛け金が鳴る', 6)
@@ -572,7 +596,6 @@ function advance(g: Game, a: Actor, s: Attack) {
       return
     }
   }
-  if (c.waypoint && distance(a, c.waypoint) < 0.025) delete c.waypoint
   if (
     a.name === '人狼' &&
     obstacle?.kind === 'door' &&
@@ -594,6 +617,7 @@ function advance(g: Game, a: Actor, s: Attack) {
   if (
     !c.waypoint &&
     !passDoor &&
+    !grille &&
     (obstacle || blocked(g, forward(a, angle(a, target), 0.2), radius(a))) &&
     (c.replan ?? 0) <= g.tick
   ) {
@@ -632,11 +656,18 @@ export function fight(g: Game, input: CombatInput) {
       a.windup ||
       a.cooldown ||
       a.hit ||
+      (sounds.length > 0 &&
+        a.hp > 0 &&
+        investigates(a) &&
+        sounds.some(
+          (n) => n.floor === a.floor && (n.x - a.x) ** 2 + (n.y - a.y) ** 2 <= n.radius ** 2,
+        )) ||
       (a.combat &&
         a.hp > 0 &&
         (a.combat.dash !== undefined ||
           a.combat.stare ||
           a.combat.feast ||
+          a.combat.returnUntil !== undefined ||
           (a.combat.outside ?? 0) < 90)),
   )
   const targets: Target[] = [p, ...actors]
@@ -688,14 +719,18 @@ export function fight(g: Game, input: CombatInput) {
       },
       g.tick,
     )
-    if (behavior.asleep) {
-      a.moving = false
-      continue
-    }
     a.moving = false
+    if (
+      c.returnUntil !== undefined &&
+      (g.tick >= c.returnUntil || (!a.search && distance(a, a.home) < 0.12))
+    )
+      delete c.returnUntil
+    if (behavior.asleep && c.returnUntil === undefined) continue
     if (a.search && !--a.search) {
       delete a.target
       delete c.quarry
+      delete c.waypoint
+      delete c.replan
     }
     if (a.stun) {
       a.stun--
@@ -729,7 +764,8 @@ export function fight(g: Game, input: CombatInput) {
     if (c.feast) continue
     if ((behavior.think || a.hit === 5) && behavior.newEncounter)
       think(g, a, s, heard, neighborhood(a))
-    if (!a.windup && !c.feast) advance(g, a, s)
+    else if (!behavior.newEncounter && heard && investigates(a)) investigate(g, a, heard)
+    if (!a.windup && !c.feast) advance(g, a, s, behavior.newEncounter)
   }
   const pc = state(p)
   pc.exposed = exposed ? (pc.exposed ?? 0) + 1 : 0

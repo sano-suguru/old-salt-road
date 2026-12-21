@@ -1,3 +1,4 @@
+import { discover } from '../world/travel'
 import {
   distance,
   pos,
@@ -17,6 +18,7 @@ import { advanceLife } from './life'
 import { drive, wreck } from './transport'
 import { addProp, blocked, gap, move, nearby } from '../world/space'
 import { water } from '../world/terrain'
+import { generatorVersion } from '../world/version'
 import { collapse } from './build'
 
 function player(job: Job, at: Pos, again = false): Player {
@@ -39,11 +41,11 @@ function player(job: Job, at: Pos, again = false): Player {
   }
 }
 export function start(land: Land, seed: number, job: Job): Game {
-  return {
+  const g: Game = {
     ...land,
     seed,
     schemaVersion: 1,
-    generatorVersion: 1,
+    generatorVersion,
     tick: 0,
     serial: 0,
     time: 50400,
@@ -57,6 +59,8 @@ export function start(land: Land, seed: number, job: Job): Game {
     notice: '',
     until: 0,
   }
+  discover(g)
+  return g
 }
 function die(g: Game) {
   const p = g.player
@@ -199,6 +203,7 @@ export function step(g: Game, input: Controls) {
   g.time = (Math.round(g.time * 5) + 4) / 5
   advanceLife(g, !!p.running, interrupted)
   if (p.hp <= 0) die(g)
+  if (g.tick % 15 === 0 && (p.moving || g.tick % 60 === 0)) discover(g)
   if (g.tick % 15 === 0 && !g.visited.some((v) => distance(v, p) < 6)) g.visited.push(pos(p))
   for (const a of g.actors) {
     if (a.hp > 0) continue
@@ -219,8 +224,17 @@ export function step(g: Game, input: Controls) {
 }
 export function door(g: Game, b: Prop) {
   if (b.hp <= 0 || gap(g.player, b) > 1.5) return
+  if (b.keyId) {
+    if (!g.player.items.some((s) => s.item === 'key' && s.id === b.keyId)) {
+      notify(g, b.name + 'には合う鍵がいる')
+      return
+    }
+    delete b.keyId
+    delete b.barred
+    sound(g, b, '鍵を回す', 2)
+  }
   if (b.barred) {
-    notify(g, '内側に横木か補強板がある')
+    notify(g, b.id === 'D-hatch' ? '地下の階段脇に横木がある' : '内側に横木か補強板がある')
     return
   }
   if (b.open && [g.player, ...g.actors].some((a) => a.hp > 0 && gap(a, b) < 0.3)) {
@@ -245,7 +259,10 @@ export function stairs(g: Game, b: Prop) {
       }
       if (blocked(g, at) || g.actors.some((a) => a.hp > 0 && distance(a, at) < 0.6)) continue
       Object.assign(g.player, at)
-      notify(g, b.name + 'を通った')
+      const barred =
+        (b.id === 'D-yard-return' || b.id === 'D-yard') &&
+        g.props.some((p) => p.id === 'D-hatch' && p.hp > 0 && p.barred)
+      notify(g, barred ? '板戸は地下の階段脇で横木を抜くと開く' : b.name + 'を通った')
       return
     }
   notify(g, '踊り場が塞がっている')
