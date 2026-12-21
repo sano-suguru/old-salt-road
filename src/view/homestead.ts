@@ -70,20 +70,42 @@ export function homestead(p: Paint, h: House, cut: boolean) {
   const { x, y, w, h: d, name } = h
   const front = /^[A-F]-/.test(h.id) ? Math.sign(centre(h.id[0]!).y - y) || 1 : 1
   flagstones(p, h, front)
+  if (h.id === 'E-h1' || h.id === 'E-h2') {
+    // 西門と荷揚げ場。軒柱に載せた梁を飛来する二体の止まり場と同じ高さで結ぶ。
+    p.box(x, y + 5, 3.19, 6.45, 0.39, 0.31, beam)
+    for (const s of signs) {
+      p.box(x + s * 2, y + 4.21, 3.16, 0.24, 1.84, 0.25, oak)
+      p.box(x + s * 2, y + 3.62, 0.17, 0.29, 0.24, 3.19, beam)
+      p.rod(x + s * 2, y + 3.62, 2.18, 0, 1.14, 1.03, 0.184, oak)
+    }
+    spouts(p, x, y + 5, 3.5)
+  }
   if (cut) return
   const v = y + front * (d / 2 + 0.21)
+  // 襲撃された棟には割れた板と斜めに垂れた庇の留め具。
+  if (h.history === 'raid') {
+    for (let j = 0; j < 4; j++) {
+      const u = x - 1.87 + noise(x, j) * 0.66
+      p.box(
+        u,
+        v + front * (0.23 + noise(y, j) * 0.49),
+        0.06 + j * 0.018,
+        1.08,
+        0.15,
+        0.062,
+        j % 2 ? wood : beam,
+        mat.wood,
+        j * 0.36,
+      )
+    }
+    p.rod(x + 1.14, v, 2.41, 1.33, 0, -0.63, 0.18, dark)
+  }
   if (name === '門楼' || name === '塔') battlement(p, h)
   else {
     const peak = pitch(p, h)
     if (name === '詰所' || name === '渡守小屋' || name === '兵舎') {
       pennant(p, x, y, peak, name === '渡守小屋' ? 0x387671 : 0xa43a29)
     }
-  }
-  if (h.id === 'E-h1' || h.id === 'E-h2') {
-    // 西門と荷揚げ場。軒柱に載せた梁を飛来する二体の止まり場と同じ高さで結ぶ。
-    p.box(x, y + 5, 3.19, 6.45, 0.39, 0.31, beam)
-    for (const s of signs) p.box(x + s * 2, y + 4.21, 3.16, 0.24, 1.84, 0.25, oak)
-    spouts(p, x, y + 5, 3.5)
   }
   switch (name) {
     case '店':
@@ -95,6 +117,7 @@ export function homestead(p: Paint, h: House, cut: boolean) {
       const u = x + w * 0.26
       p.rod(u - 1.07, v + front * 0.31, 1.99, 2.18, 0, 0.11, 0.067, cream)
       for (const s of signs) p.rod(u + s * 1.07, v, 2.06, 0, front * 0.39, 0, 0.14, beam)
+      if (h.history === 'moved') break
       if (fish) {
         for (let j = 0; j < 6; j++) {
           const a = u - 0.82 + j * 0.31

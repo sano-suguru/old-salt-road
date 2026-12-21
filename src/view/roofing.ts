@@ -178,6 +178,27 @@ export function pitch(p: Paint, h: House) {
       w / 8,
       slope / 8,
     )
+    if (h.history === 'raid') {
+      for (let j = 0; j < 6; j++) {
+        const q = 0.37 + noise(y, j) * 0.15
+        const a = (seed - 0.5) * w * 0.45 + j * 0.24
+        p.quad(
+          x + (north ? q * run * s : a),
+          y + (north ? a : q * run * s),
+          peak - rise * q + 0.056,
+          north ? 0 : 0.235,
+          north ? 0.235 : 0,
+          0,
+          north ? run * s * 0.36 : 0,
+          north ? 0 : run * s * 0.36,
+          -rise * 0.36,
+          j % 3 ? beam : 0x443732,
+          board,
+          0.037,
+          0.29,
+        )
+      }
+    }
     if (shingle) {
       // 木羽・葦束を棟から軒まで押さえた綱。束ごとに軒の厚さが違う。
       for (let j = -4; j <= 4; j++) {
