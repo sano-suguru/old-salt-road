@@ -355,7 +355,7 @@ function placeRegion(land: Land, area: string, seed: number, template: number) {
     if (start) {
       const box = mark('crate', '寝箱', x - 2, y + 1.6)
       box.house = h.id
-      for (const item of ['wood', 'pot', 'straw', 'grain']) addItem(box, item)
+      for (const item of ['wood', 'pot', 'straw', 'grain', 'flask']) addItem(box, item)
     }
   }
   const winner = pickSpareBandage(bandages, draw('clinic', 'spareBandage'))
@@ -379,7 +379,9 @@ function placeRegion(land: Land, area: string, seed: number, template: number) {
   for (let i = 0; i < 8; i++) {
     const x = -8 - (i % 4) * 5
     const y = 82 + Math.floor(i / 4) * 5
-    mark('apple', 'リンゴの木', x + draw('grove', 'fruit', i), y, 0.7, 0.7)
+    if (area === 'D' && i < 2)
+      mark('apple', 'リンゴの木', i === 0 ? -8 : 7, i === 0 ? 5.5 : 4.5, 0.6, 0.6)
+    else mark('apple', 'リンゴの木', x + draw('grove', 'fruit', i), y, 0.7, 0.7)
     mark('branch', '落ち枝', -5 - (i % 4), 4 + i * 3)
     mark('rock', '石', 5 + (i % 4), 4 + i * 3)
   }
@@ -387,8 +389,9 @@ function placeRegion(land: Land, area: string, seed: number, template: number) {
     const x = -12 + n * 3
     if (area === 'D' || area === 'F') mark('straw', '藁束', x, 68)
     if (area === 'D') {
-      mark('grain', '穀物の穂', x, 72)
-      mark('field', '畑', x, 75, 1, 1)
+      // 農家から見える畦に次の播種用の穂を残す。
+      mark('grain', '穀物の穂', -3 + (n % 3), 8 + Math.floor(n / 3))
+      mark('field', '畑', -3 + (n % 3), 10 + Math.floor(n / 3), 1, 1)
     }
   }
   if (area === 'D' || area === 'A') {
@@ -415,6 +418,10 @@ function placeRegion(land: Land, area: string, seed: number, template: number) {
   if (area === 'D') {
     mark('stone', '低い石垣', -10, -3, 4, 0.5)
     mark('stone', '低い石垣', -4, -3, 2, 0.5)
+    mark('stone', '畑の石垣', -2, 12, 4.8, 0.45)
+    mark('stone', '畑の石垣', -4.2, 11, 0.45, 1.6)
+    mark('tree', '楡', 7.5, -12, 0.4, 0.4)
+    mark('tree', '楡', -20, 6, 0.4, 0.4)
     mark('facility', '水車', 59, 7)
     mark('facility', '洗い場', 92, -8)
     for (let index = 0; index < 12; index++)
@@ -641,6 +648,27 @@ function landmarks(g: Land) {
         hp: 1,
         items: [],
       })
+      // 道標の左右には風除けの並木を残す。林道では木立を密にする。
+      const trees = index < 2 ? 7 : 3
+      for (let tree = 0; tree < trees; tree++) {
+        const s = tree % 2 === 0 ? 1 : -1
+        const along = (tree - (trees - 1) / 2) * 3.5
+        const offset = s * (7 + Math.abs((n % 3) - (tree % 4)))
+        const x = a.x + ux * (m - base + along) - uy * offset
+        const y = a.y + uy * (m - base + along) + ux * offset
+        g.props.push({
+          id: 'grove-' + index + '-' + n + '-' + tree,
+          kind: 'tree',
+          name: '楡',
+          x,
+          y,
+          floor: 0,
+          w: 0.45,
+          h: 0.45,
+          hp: 1,
+          items: [],
+        })
+      }
     }
   }
 }

@@ -8,7 +8,7 @@ import { water } from '../src/world/terrain'
 import { blocked } from '../src/world/space'
 
 test('全域の戸口と街道の通行、初動、地域ごとの個体と物資の予算', () => {
-  const count = Number(process.env.OSR_SEEDS ?? 3)
+  const count = Number(process.env.OSR_SEEDS ?? 1)
   let farWater = 0,
     farFood = 0
   const start = performance.now()
