@@ -2,27 +2,39 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { it, expect } from 'vitest'
 import { generate } from '../src/world/land'
 import { start, step } from '../src/game/simulation'
-import { distance, pos, type Pos } from '../src/game/model'
+import { distance, pos, type Pos, type Prop } from '../src/game/model'
 import { at, centre } from '../src/world/terrain'
 import { blocked, nearby } from '../src/world/space'
 import { parse } from '../src/save/check'
 import { choices, reach } from '../src/ui/interact'
-import { transfer, use, work } from '../src/game/items'
+import { equip, recipes, transfer, use, work } from '../src/game/items'
 
 // OSR_EXPEDITION=1 pnpm test tests/expedition.test.ts
+// OSR_CHECKPOINTS=1 で保存。OSR_FROM=CF OSR_THROUGH=CF なら鉱山の探索だけを再試験。
+// OSR_FROM=home は教会前から帰宅まで。途中からの再試験は通し検証に含めない。
 // 30 Hz の移動入力と画面で選べる操作だけで進める。各地域で同じ枠を保存・再読込する。
 it.runIf(process.env.OSR_EXPEDITION === '1')(
   '村から炭焼き林・砦・鉱山・葦原・町をたどって村へ戻る',
   () => {
     const route = ['DA', 'AB', 'BC', 'CF', 'FE', 'ED']
     const beginAt = process.env.OSR_FROM
-    const index = beginAt ? route.indexOf(beginAt) : 0
-    if (index < 0) throw Error('OSR_FROM は ' + route.join('・') + 'から指定する')
+    const index = beginAt === 'home' ? route.length : beginAt ? route.indexOf(beginAt) : 0
+    if (index < 0) throw Error('OSR_FROM は ' + route.join('・') + '・home から指定する')
+    const through = process.env.OSR_THROUGH
+    if (through && route.indexOf(through) < index) throw Error('OSR_THROUGHが不正')
     const folder = 'coverage/expedition'
     const file = (leg: string) => folder + '/' + leg + '.json'
     let g = beginAt ? parse(readFileSync(file(beginAt), 'utf8')) : start(generate(518), 518, '従士')
     if (beginAt) console.log('途中からの再試験（通し検証の対象外）', beginAt)
     if (process.env.OSR_CHECKPOINTS) mkdirSync(folder, { recursive: true })
+    function checkpoint(name: string) {
+      if (process.env.OSR_CHECKPOINTS) writeFileSync(file(name), JSON.stringify(g))
+    }
+    function reload(name: string) {
+      const snapshot = JSON.stringify(g)
+      g = parse(snapshot)
+      expect(JSON.stringify(g) === snapshot, name + 'の再読込で状態が変わった').toBe(true)
+    }
     let running = false
     const begins = performance.now()
     let metres = 0
@@ -141,20 +153,24 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
     function wait(aim: Pos) {
       step(g, { x: 0, y: 0, run: false, guard: false, attack: false, push: false, aim })
     }
+    function crouch() {
+      // main.ts の KeyC と同じ切り替え。
+      g.player.crouch = !g.player.crouch
+    }
     function recover() {
       const limit = g.tick + 330
       while (g.player.hp > 0 && g.player.stamina < 98 && g.tick < limit) wait(pos(g.player))
       expect(g.player.hp).toBeGreaterThan(0)
     }
-    function act(target: string, action: string, active = () => true) {
+    function act(target: string, action: string) {
       const b = what(target)
       const choice = choices(g, b, () => {}).find((a) => a.name.includes(action))
       if (!choice) throw new Error(target + action)
       choice.start()
-      while (work(g) && g.player.hp > 0 && active()) wait(pos(b))
+      while (work(g) && g.player.hp > 0) wait(pos(b))
       return b
     }
-    function stand(ticks: number) {
+    function stand(ticks: number, retreat = false) {
       const p = g.player
       for (let i = 0; i < ticks && p.hp > 0; i++) {
         const foe = g.actors
@@ -162,9 +178,10 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
             (a) => a.hp > 0 && distance(a, p) < 2.1 && a.name !== '渡守の馬' && a.name !== '鬼火',
           )
           .toSorted((a, b) => distance(a, p) - distance(b, p))[0]
+        const back = retreat && foe?.windup && distance(foe, p) < 1.31
         step(g, {
-          x: 0,
-          y: 0,
+          x: back ? p.x - foe.x : 0,
+          y: back ? p.y - foe.y : 0,
           run: false,
           guard: false,
           attack: !!foe && distance(foe, p) <= 1.55 && p.stamina >= 16,
@@ -172,6 +189,130 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
           aim: foe ?? pos(p),
         })
       }
+    }
+    const carrying = (item: string) => g.player.items.find((s) => s.item === item)
+    function take(b: Prop, item: string, count?: number) {
+      const s = b.items.find((i) => i.item === item)
+      if (!s) throw Error(b.name + 'に' + item + 'がない')
+      const total = (carrying(item)?.count ?? 0) + (count ?? s.count)
+      transfer(g, s.id, b, count)
+      expect(
+        carrying(item)?.count,
+        JSON.stringify([item, g.notice, pos(g.player), g.player.items]),
+      ).toBe(total)
+    }
+    function store(b: Prop, item: string) {
+      const s = carrying(item)!
+      transfer(g, s.id, b)
+      expect(
+        b.items.some((i) => i.id === s.id),
+        g.notice,
+      ).toBe(true)
+    }
+    function toggle(item: string) {
+      const s = carrying(item)!
+      equip(g, s.id)
+      expect(carrying(item)?.slot, g.notice).not.toBe(s.slot)
+    }
+    function salvage(count: number) {
+      toggle('mallet')
+      for (let i = 0; i < count; i++) {
+        let part = act('木壁', '外す')
+        for (let retry = 0; retry < 3 && part.hp > 0; retry++) {
+          toggle('sword')
+          holdGround()
+          toggle('mallet')
+          part = act('木壁', '外す')
+        }
+        expect(part.hp, JSON.stringify([pos(g.player), g.notice, part.id])).toBe(0)
+      }
+      toggle('mallet')
+      for (let i = 0; i < count; i++) take(what('板'), 'plank')
+    }
+    function holdGround() {
+      stand(180)
+      recover()
+      expect(g.player.hp, g.notice).toBeGreaterThan(0)
+    }
+    function gate() {
+      const p = g.player,
+        knight = g.actors.find((a) => a.name === '黒騎士')!
+      // 足を止めた大振りの外に回り、斬り終わった背側から剣を当てる。
+      for (let i = 0; i < 2300 && p.hp && knight.hp; i++) {
+        const d = distance(p, knight)
+        const a = Math.atan2(knight.y - p.y, knight.x - p.x)
+        const evade = !!knight.windup
+        const dir = a + (evade ? Math.PI / 2 - 0.115 : 0)
+        const speed = evade || d > 1.3 ? 1 : 0
+        step(g, {
+          x: speed * Math.cos(dir),
+          y: speed * Math.sin(dir),
+          attack: !evade && d < 1.53 && p.stamina >= 16,
+          guard: false,
+          push: false,
+          run: evade,
+          aim: knight,
+        })
+      }
+      expect(knight.hp, JSON.stringify([pos(knight), pos(p), p.hp, g.notice])).toBe(0)
+      expect(p.hp).toBeGreaterThan(0)
+      go(at(1480, 397.95), false)
+      expect(act('城門', '閂を引く').open, g.notice).toBe(true)
+      log('城門')
+    }
+    function mill() {
+      go(at(569, 1510), false)
+      go(at(569.5, 1517), false)
+      holdGround()
+      toggle('mallet')
+      expect(act('木壁', '外す').hp, g.notice).toBe(0)
+      expect(act('水車', '水車を直す').stage, g.notice).toBe(1)
+      toggle('mallet')
+      toggle('sword')
+      log('水車')
+      go(at(569, 1510), false)
+    }
+
+    function cart() {
+      go(at(535, 1510))
+      log('橋を渡る')
+      stand(450, true)
+      go(at(524, 1511.5))
+      stand(180)
+      log('納屋')
+      expect(g.player.hp).toBeGreaterThan(0)
+      const wagon = what('荷車')
+      store(wagon, 'shield')
+      store(wagon, 'flint')
+      toggle('sword')
+      const aisle = (y: number) => go(at(524, y), false)
+      aisle(1513.5)
+      if (!what('板戸').open) act('板戸', '開ける')
+      aisle(1519.85)
+      const shelf = what('道具棚')
+      if (!carrying('mallet')) take(shelf, 'mallet')
+      take(shelf, 'nail')
+      take(what('木箱'), 'wheel')
+      aisle(1513.5)
+      store(wagon, 'wheel')
+      aisle(1516.4)
+      take(what('薪置き'), 'plank')
+      aisle(1513.5)
+      expect(act('荷車', '荷車を直す').stage, g.notice).toBe(1)
+      act('板戸', '閉める')
+      go(at(525.2, 1512.5), false)
+      act('荷車', '荷車を握る')
+      expect(g.player.ride, g.notice).toBe(wagon.id)
+      const from = pos(wagon)
+      go(at(525.2, 1510), false)
+      go(at(517, 1510), false)
+      expect(distance(wagon, from)).toBeGreaterThan(7)
+      checkpoint('cart')
+      act('荷車', '放す')
+      expect(g.player.ride).toBeUndefined()
+      take(wagon, 'shield')
+      toggle('sword')
+      log('荷車')
     }
     function cross(id: string) {
       const c = centre(id)
@@ -188,12 +329,31 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
       }
       if (id === 'B') go(at(1466, 383), true, true)
       if (id === 'C') {
-        path([7, 0], [7, -16], [9.5, -16])
+        path([-14, 0], [-14, -3.5])
+        act('板戸', '開ける')
+        path([-14, -9.75])
+        take(what('道具棚'), 'nail')
+        path([-14, 0], [7, 0], [7, -16], [9.5, -16])
         expect(act('取水板', '閉じる').open).toBe(false)
         path([9, -18], [14, -18], [14, -16])
       }
       if (id === 'F') path([0, 34], [-28, 34])
-      if (id === 'E') path([0, 68])
+      if (id === 'E') {
+        path([0, 68], [14, 68], [14, 71.5])
+        act('板戸', '開ける')
+        holdGround()
+        expect(act('板戸', '外す').hp, g.notice).toBe(0)
+        const split = recipes(g).find((a) => a.name.startsWith('薪×2 ← 戸板'))!
+        split.start()
+        while (work(g) && g.player.hp) wait(pos(g.player))
+        expect(carrying('wood')?.count, g.notice).toBe(2)
+        path([14, 74.4], [13, 74.4])
+        expect(act('炉', '火を起こす').fuel, g.notice).toBeGreaterThan(g.time)
+        stand(850)
+        expect(g.player.cold).toBe(0)
+        log('倉庫の炉')
+        path([14, 74.4], [14, 68], [0, 68])
+      }
       if (id === 'D') {
         path([78, -3])
         act('教会の正門', '開ける')
@@ -210,19 +370,36 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
           floor([-5, 2])
           expect(act('点検廊の鎖', '鎖を外す').open).toBe(true)
           floor([-6, 0])
-        }
-        floor([-6, -1.5], [8, -1.5], [11, 0])
+
+          floor([-6, -1.5], [0, -2.8])
+          if (!carrying('mallet')) take(what('木箱'), 'mallet')
+          take(what('木箱'), 'rope')
+          floor([7, -1.5], [11, 0])
+        } else floor([-6, -1.5], [8, -1.5], [11, 0])
       }
-      if (id === 'B' || id === 'C') floor([-2, 2], [2, -2], [7, -2], [11, 0])
+      if (id === 'B') floor([-2, 2], [2, -2], [7, -2], [11, 0])
+      if (id === 'C') {
+        floor([-2, 2], [1, -3])
+        holdGround()
+        take(what('木箱'), 'mallet')
+        take(what('木箱'), 'rope')
+        floor([2, -2], [7, -2], [11, 0])
+      }
       if (id === 'E') {
         const door = g.props.find((b) => b.name === '酒場の戸')!
-        floor([-8, 0])
-        stand(100)
-        floor([-12, 0], [-12, -5], [-2, -5], [1, -5], [3, 0])
-        // 死者が向こうから戸を破った時は横木の作業を中断。いったん列を引き離して出口へ。
-        if (door.hp > 0) act('地下倉の横木', '横木を抜く', () => door.hp > 0)
-        expect(door.hp === 0 || door.open).toBe(true)
-        floor([4, 4], [-1, 5], [-11, 5], [-12, 0], [-12, -5], [1, -5], [4, 0], [11, 0])
+        // 西側だけに足音を聞かせ、東の死者が横木を破る前に隙を作る。
+        floor([-5, 0], [-9, 0])
+        stand(510, true)
+        recover()
+        crouch()
+        floor([3, 0])
+        log('横木前')
+        expect(door.hp).toBe(40)
+        expect(act('地下倉の横木', '横木を抜く').open).toBe(true)
+        expect(door.hp).toBeGreaterThan(0)
+        expect(door.open, JSON.stringify([door.hp, g.player.hp, g.notice])).toBe(true)
+        crouch()
+        floor([11, 0])
       }
       if (id === 'D') {
         path([75, -7], [94, -7], [94, -22], [93, -22])
@@ -233,38 +410,88 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
       expect(g.player.floor).toBe(0)
       expect(distance(g.player, down)).toBeGreaterThan(5)
       if (id === 'A') path([-7, 0])
-      if (id === 'B') path([-8, 26], [-8, 17], [-7, 17], [-7, 0])
-      if (id === 'C') path([35, -15], [35, 0])
+      if (id === 'B') {
+        path([-8, 26], [-8, 17], [-7, 17])
+        gate()
+        path([-7, 17], [-7, 0])
+      }
+      if (id === 'C') {
+        path([30, -15])
+        const upper = what('巻き上げ場')
+        store(upper, 'shield')
+        path([30, -12.35])
+        holdGround()
+        salvage(2)
+        path([30, -15])
+        expect(act('巻き上げ場', '巻き上げ機を直す').stage, g.notice).toBe(1)
+        take(upper, 'shield')
+        if (carrying('shield')?.slot !== 'off') toggle('shield')
+        toggle('sword')
+        log('坑口')
+        store(upper, 'flint')
+        act('巻き上げ場', '向こうの箱')
+        expect(upper.ready).toBeGreaterThan(g.time)
+        checkpoint('lift')
+        stand(300)
+        path([34, -15])
+        act('階段', '通り抜ける')
+        path([25, -12])
+        const lower = what('巻き上げ場')
+        const deadline = g.tick + 375
+        while (upper.ready && g.player.hp && g.tick < deadline) stand(15)
+        expect(lower.items.find((i) => i.item === 'flint')?.id).toBe('start-flint')
+        expect(
+          g.player.hp,
+          JSON.stringify([pos(g.player), g.notice, upper.items, lower.items, g.time]),
+        ).toBeGreaterThan(0)
+        take(lower, 'flint')
+        expect(upper.items).toHaveLength(0)
+        log('巻き上げ場')
+        path([25, -15])
+        act('階段', '通り抜ける')
+        path([35, -15], [35, 0])
+      }
       if (id === 'F') {
-        g.player.crouch = true
+        crouch()
         path([-7, 37], [-35.8, 37], [-35.8, 40.55])
         // 水馬の攻撃で8秒の操作が中断されるので、先に片手剣で迎撃する。
         stand(435)
         path([-35.8, 40.55])
         expect(act('堤ハンドル', '回す').open).toBe(true)
         path([-35.5, 37], [0, 37])
-        g.player.crouch = false
+        crouch()
+        path([0, 43.5])
+        const pier = what('川舟')
+        store(pier, 'shield')
+        path([0, 31], [14, 31], [14, 29.3])
+        salvage(2)
+        path([14, 31], [0, 31], [0, 43.5])
+        expect(act('川舟', '川舟を直す').stage, g.notice).toBe(1)
+        take(pier, 'shield')
+        if (carrying('shield')?.slot !== 'off') toggle('shield')
+        toggle('sword')
+        store(pier, 'flint')
+        act('川舟', '舟に乗る')
+        expect(g.player.ride, g.notice).toBe(pier.id)
+        checkpoint('boat')
+        reload('乗船時')
+        expect(g.player.ride).toBe(pier.id)
+        log('出航')
+        return
       }
       if (id === 'E') {
-        // 接岸中の舟から火打石を降ろし、村の荷車に載せ替える。修理と乗車は別の試験。
-        path([4, 83.5])
-        const boat = what('川舟')
-        transfer(g, 'start-flint', boat)
-        expect(boat.items.some((s) => s.id === 'start-flint')).toBe(true)
-        g = parse(JSON.stringify(g))
-        transfer(g, 'start-flint', what('川舟'))
-        expect(g.player.items.some((s) => s.id === 'start-flint')).toBe(true)
         path([0, 81])
       }
       if (id === 'D') {
         path([93, -18], [99, -18], [99, 0])
-        go(at(524, 1511.5))
-        transfer(g, 'start-flint', what('荷車'))
+        // 巻き上げ機の修理に使った金槌と、残った釘を粉屋へ持っていく。
+        mill()
+        cart()
       }
       go(c)
     }
     for (const leg of route.slice(index)) {
-      if (process.env.OSR_CHECKPOINTS) writeFileSync(file(leg), JSON.stringify(g))
+      checkpoint(leg)
       running = false
       log(leg)
       const a = centre(leg[0]!),
@@ -277,6 +504,11 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
       }
       go(a)
       if (leg[0] !== 'D') cross(leg[0]!)
+      if (leg[0] !== 'D') log(leg + ' 地下通過')
+      if (leg === through) {
+        log(leg + ' 区間のみ')
+        return
+      }
       const points = g.roads
         .slice(0, 7)
         .map((r) => r.points)
@@ -285,27 +517,51 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
             (!distance(a, l[0]!) && !distance(b, l.at(-1)!)) ||
             (!distance(b, l[0]!) && !distance(a, l.at(-1)!)),
         )!
-      for (const p of distance(points[0]!, a) ? points.toReversed() : points) {
-        if (leg === 'FE' && p === points[0]) {
-          running = false
-          go(at(1760, 1564))
-          go(at(1550, 1562))
-          go(p)
-        } else if (leg === 'BC' && p === points[1]) {
-          go(at(1487, 380))
-          go(at(1487, 363), false)
-          go(at(1585, 363))
-          go(at(1585, 380))
-          go(p)
-        } else if (leg === 'ED' && p === points[0]) {
-          go(at(588, 1510))
-          cross('D')
-        } else go(p)
-      }
+      if (leg === 'FE') {
+        go(at(1556.72, 1614.5), false)
+        const vessel = act('川舟', '桟橋に降りる')
+        expect(g.player.ride).toBeUndefined()
+        expect(vessel.hp).toBe(60)
+        expect(vessel.items.find((i) => i.item === 'flint')?.id).toBe('start-flint')
+        take(vessel, 'flint')
+        go(at(1550, 1610.3))
+        go(b)
+      } else
+        for (const p of distance(points[0]!, a) ? points.toReversed() : points) {
+          if (leg === 'BC' && p === points[1]) {
+            go(at(1487, 380))
+            go(at(1487, 363), false)
+            go(at(1585, 363))
+            go(at(1585, 380))
+            go(p)
+          } else if (leg === 'ED' && p === points.at(-2)) {
+            // 西門と軍馬を避けて荷揚げ口側の街路から本線へ戻る。
+            go(at(1550, 1564))
+            go(at(1410, 1564))
+            go(p)
+          } else if (leg === 'ED' && p === points[0]) {
+            go(at(588, 1510))
+            break
+          } else go(p)
+        }
+      if (leg === 'ED') break
       expect(distance(g.player, b) < 0.12).toBe(true)
-      const snapshot = JSON.stringify(g)
-      g = parse(snapshot)
-      expect(JSON.stringify(g) === snapshot, leg + 'の再読込で状態が変わった').toBe(true)
+      reload(leg)
+    }
+    checkpoint('home')
+    log('教会の前')
+    cross('D')
+    expect(distance(g.player, g.spawn)).toBeLessThan(0.12)
+    reload('帰宅')
+    checkpoint('returned')
+    if (!beginAt) {
+      const facility = (name: string) =>
+        g.props.find((b) => b.kind === 'facility' && b.name === name)
+      expect(facility('製材台')?.stage).toBe(2)
+      expect(facility('巻き上げ場')?.stage).toBe(1)
+      expect(facility('水車')?.stage).toBe(1)
+      for (const name of ['城門', '点検廊の鎖', '堤ハンドル', '地下倉の横木', '搬入口の横木'])
+        expect(facility(name)?.open, name).toBe(true)
     }
     expect(
       g.props.find((b) => b.kind === 'cart' && distance(b, g.spawn) < 20)?.items.map((s) => s.id),
@@ -315,5 +571,5 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
     expect(g.player.water).toBeGreaterThan(20)
     log('帰宅')
   },
-  300000,
+  900000,
 )

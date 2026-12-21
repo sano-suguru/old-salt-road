@@ -1,14 +1,46 @@
 import { test, expect } from '@playwright/test'
 import { appendFileSync, readFileSync } from 'node:fs'
-import type { Game, Pos } from '../src/game/model'
+import type { Pos } from '../src/game/model'
 const pos = ({ x, y, floor }: Pos) => ({ x, y, floor })
-const parse = (data: string) => JSON.parse(data) as Game
+function parse(data: string) {
+  const state: unknown = JSON.parse(data)
+  if (
+    !state ||
+    typeof state !== 'object' ||
+    !('tick' in state) ||
+    typeof state.tick !== 'number' ||
+    !('seed' in state) ||
+    typeof state.seed !== 'number' ||
+    !('player' in state)
+  )
+    throw Error('世界が不正')
+  const p = state.player
+  if (
+    !p ||
+    typeof p !== 'object' ||
+    !('x' in p) ||
+    typeof p.x !== 'number' ||
+    !('y' in p) ||
+    typeof p.y !== 'number' ||
+    !('floor' in p) ||
+    typeof p.floor !== 'number' ||
+    !('hp' in p) ||
+    typeof p.hp !== 'number'
+  )
+    throw Error('移動記録が不正')
+  return {
+    tick: state.tick,
+    seed: state.seed,
+    player: { x: p.x, y: p.y, floor: p.floor, hp: p.hp },
+  }
+}
 
 // 実時間で操作する。死亡や補給の影響を分けるため、閉めた農家の中から出発。
 test('27節　四方位・三倍率・二品質を切替えながら60分間歩く', async ({ page }, info) => {
   const duration = Number(process.env.OSR_SECONDS ?? 3600) * 1000
   expect(duration).toBeGreaterThan(0)
-  const g = parse(readFileSync('coverage/farm.json', 'utf8'))
+  const buffer = readFileSync('coverage/farm.json')
+  const g = parse(buffer.toString('utf8'))
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto('/')
@@ -22,7 +54,7 @@ test('27節　四方位・三倍率・二品質を切替えながら60分間歩�
   ).setFiles({
     name: 'farm.json',
     mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify(g)),
+    buffer,
   })
   await click('続きから')
   await expect(page.locator('#hud')).toBeVisible({ timeout: 60000 })
