@@ -15,18 +15,17 @@ pnpm dev
 
 ## 開発コマンド
 
-| コマンド              | 内容                                                                   |
-| --------------------- | ---------------------------------------------------------------------- |
-| `pnpm check`          | 型、lint、整形、単体テスト、参照検査を順番に確認                       |
-| `pnpm typecheck`      | TypeScript strict の型検査                                             |
-| `pnpm lint`           | Oxlint による型情報を使った検査                                        |
-| `pnpm format`         | Oxfmt で整形。既存の参照資料と参照コードは元の書式を維持               |
-| `pnpm format:check`   | ファイルを書き換えずに整形を確認                                       |
-| `pnpm test`           | Vitest で投影と逆変換を検査                                            |
-| `pnpm test:reference` | [参照検査](docs/reference/README.md) 5件を Node.js で実行              |
-| `pnpm test:e2e`       | Playwright で WebGL 2 の画素を確認。ポート5174で Vite を自動起動・終了 |
-| `pnpm build`          | Vite で `dist/` に出力                                                 |
+| コマンド            | 内容                                                                   |
+| ------------------- | ---------------------------------------------------------------------- |
+| `pnpm check`        | 型、lint、整形、単体テストを順番に確認                                 |
+| `pnpm typecheck`    | TypeScript strict の型検査                                             |
+| `pnpm lint`         | Oxlint による型情報を使った検査                                        |
+| `pnpm format`       | Oxfmt でコードを整形                                                   |
+| `pnpm format:check` | ファイルを書き換えずに整形を確認                                       |
+| `pnpm test`         | Vitest でゲームのロジック、描画計算、設定データを検査                  |
+| `pnpm test:e2e`     | Playwright で WebGL 2 の画素を確認。ポート5174で Vite を自動起動・終了 |
+| `pnpm build`        | Vite で `dist/` に出力                                                 |
 
 ブラウザ検査をローカルで初めて実行する場合は `pnpm exec playwright install chromium` で Chromium を用意します。インストール済みの Chromium を使う場合は `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` に実行ファイルのパスを指定します。設定済みのクラウドでは追加インストールは不要です。
 
-[製品仕様](docs/spec.md)
+[製品仕様](docs/spec.md) · [設定データと回帰テスト](docs/reference/README.md)

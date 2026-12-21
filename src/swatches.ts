@@ -1,5 +1,5 @@
-import { H, W, present } from '../docs/reference/pixels.ts'
-import { palette, samples } from '../docs/reference/swatches.json'
+import { H, W, present } from './view/pixels.ts'
+import { palette, samples } from '../data/swatches.json'
 
 const canvas = document.querySelector('canvas')!
 const select = document.querySelector('select')!
@@ -7,7 +7,7 @@ const status = document.querySelector('p')!
 const colors: Record<string, string> = palette
 const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true })
 
-// 仕様書20Cの見本を内部画面に描き、参照実装と同じ経路で転送する。
+// 仕様書20Cの見本を内部画面に描き、WebGL 2 で転送する。
 function showSamples(gl: WebGL2RenderingContext) {
   const frame = gl.createFramebuffer()
   const buffer = gl.createRenderbuffer()

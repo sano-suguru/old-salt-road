@@ -10,9 +10,8 @@
     "format": "oxfmt --write",
     "format:check": "oxfmt --check",
     "test": "vitest run",
-    "test:reference": "node docs/reference/check-design.ts && node docs/reference/loot-check.ts && node docs/reference/projection.ts && node docs/reference/check-ecology.ts && node docs/reference/check-pixels.ts",
     "test:e2e": "playwright test",
-    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm test:reference"
+    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",
