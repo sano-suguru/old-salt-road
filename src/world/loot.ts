@@ -16,7 +16,7 @@ export function pickSpareBandage(
   if (!(roll >= 0 && roll < 1)) throw new RangeError('roll must be in [0,1)')
   const candidates = slots
     .filter((slot) => slot.open && Number.isFinite(slot.metres) && slot.metres >= 0)
-    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    .toSorted((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
   if (new Set(candidates.map((slot) => slot.id)).size !== candidates.length) {
     throw new Error('duplicate slot')
   }

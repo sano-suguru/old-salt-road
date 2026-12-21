@@ -1,5 +1,5 @@
 {
   "semi": false,
   "singleQuote": true,
-  "ignorePatterns": ["docs/**/*.md", "data/*.json", "pnpm-lock.yaml", "AGENTS.md"]
+  "ignorePatterns": ["docs/spec.md", "pnpm-lock.yaml"]
 }

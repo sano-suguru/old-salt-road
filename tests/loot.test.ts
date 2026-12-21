@@ -36,18 +36,20 @@ test('予備包帯は鍵のかかった棚と到達不能な棚を除き、抽�
   expect(() => pickSpareBandage([...slots, slots[0]], 0)).toThrow('duplicate slot')
 })
 
+const emptyTotals = { ward: 0, guard: 0, house: 0, shed: 0, raided: 0, far: 0 }
+
+function record(counts: typeof emptyTotals, slot: StorageSlot) {
+  counts[slot.place]++
+  if (slot.raided) counts.raided++
+  if (slot.metres > 150) counts.far++
+}
+
 test('予備包帯の配置は候補順に依存せず、1万シードの集計が仕様書15節と一致する', () => {
   const banks = { W: storages('W'), E: storages('E') }
   // 比較群は各岸の01〜04の8か所をID順に並べ、同じ乱数で等確率に選ぶ。
   const baseline = ['E01', 'E02', 'E03', 'E04', 'W01', 'W02', 'W03', 'W04']
-  const totals = () => ({ ward: 0, guard: 0, house: 0, shed: 0, raided: 0, far: 0 })
-  const uniform = totals()
-  const weighted = totals()
-  function record(counts: ReturnType<typeof totals>, slot: StorageSlot) {
-    counts[slot.place]++
-    if (slot.raided) counts.raided++
-    if (slot.metres > 150) counts.far++
-  }
+  const uniform = { ...emptyTotals }
+  const weighted = { ...emptyTotals }
   for (let seed = 0; seed < 10_000; seed++) {
     const slots = banks[unit(seed, 'v1/raid') < 0.5 ? 'W' : 'E']
     const roll = unit(seed, 'v1/spareBandage')

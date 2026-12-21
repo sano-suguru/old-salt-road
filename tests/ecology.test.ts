@@ -66,15 +66,14 @@ const actor = {
   heard: false,
 }
 
-test('30 tick中の思考回数は24 m以内で10回、64 mまで2回', () => {
-  function calls(distance: number) {
-    return Array.from({ length: 30 }, (_, i) => schedule(timing, { ...actor, distance }, i)).filter(
-      (s) => s.think,
-    ).length
-  }
-  expect(calls(24)).toBe(10)
-  expect(calls(24.01)).toBe(2)
-  expect(calls(64)).toBe(2)
+test.each([
+  [24, 10],
+  [24.01, 2],
+  [64, 2],
+])('%f mでの30 tick中の思考回数は%i回', (distance, expected) => {
+  const state = { ...actor, distance }
+  const updates = Array.from({ length: 30 }, (_, tick) => schedule(timing, state, tick))
+  expect(updates.filter((s) => s.think)).toHaveLength(expected)
 })
 
 test('72 m超が90 tick続くと休止し、遠方の音や確定済みの攻撃は処理する', () => {

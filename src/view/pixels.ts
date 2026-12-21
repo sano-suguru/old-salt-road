@@ -62,9 +62,30 @@ export function frame(ticks: number, alpha: number, hz: number, count: number, l
   return loop ? index % count : index < count ? index : -1
 }
 
+type PresentationContext = Pick<
+  WebGL2RenderingContext,
+  | 'drawingBufferWidth'
+  | 'drawingBufferHeight'
+  | 'DRAW_FRAMEBUFFER'
+  | 'READ_FRAMEBUFFER'
+  | 'SCISSOR_TEST'
+  | 'DITHER'
+  | 'COLOR_BUFFER_BIT'
+  | 'COLOR_ATTACHMENT0'
+  | 'NEAREST'
+  | 'bindFramebuffer'
+  | 'disable'
+  | 'colorMask'
+  | 'clearColor'
+  | 'clear'
+  | 'readBuffer'
+  | 'blitFramebuffer'
+  | 'viewport'
+>
+
 // 単一サンプルの最終RGBA8 FBOから、アンチエイリアス無効の画面へ転送する。
 // 画面の余白を消去する。次のUI描画は必要なGL状態を明示的に設定する。
-export function present(gl: WebGL2RenderingContext, source: WebGLFramebuffer) {
+export function present(gl: PresentationContext, source: WebGLFramebuffer) {
   const v = viewport(gl.drawingBufferWidth, gl.drawingBufferHeight)
   gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null)
   gl.disable(gl.SCISSOR_TEST)

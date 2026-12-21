@@ -5,7 +5,7 @@ const canvas = document.querySelector('canvas')!
 const select = document.querySelector('select')!
 const status = document.querySelector('p')!
 const colors: Record<string, string> = palette
-const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true })
+const context = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true })
 
 // 仕様書20Cの見本を内部画面に描き、WebGL 2 で転送する。
 function showSamples(gl: WebGL2RenderingContext) {
@@ -48,5 +48,5 @@ function showSamples(gl: WebGL2RenderingContext) {
   draw()
 }
 
-if (gl) showSamples(gl)
+if (context) showSamples(context)
 else status.textContent = 'WebGL 2 を利用できません。ブラウザの設定を確認してください。'

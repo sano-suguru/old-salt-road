@@ -13,9 +13,11 @@ import {
   limit,
   present,
 } from '../src/view/pixels.ts'
-import { test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { palette, samples } from '../data/swatches.json'
+
 const approx = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-8, [a, b].join(' != '))
+const color = (u: number, w: number) => 1 + ((u + 3 * w) % 251)
 const cases = [
   [640, 360, 1, 0, 0],
   [1280, 720, 2, 0, 0],
@@ -53,7 +55,6 @@ test.each(cases)('%i×%i の表示領域、入力座標、整数倍転送', (wid
   }
   // 展開側と参照側を分け、縦横がずれる場合、余白が残る場合を検出する。
   const out = new Uint8Array(width * height)
-  const color = (u: number, w: number) => 1 + ((u + 3 * w) % 251)
   for (let j = 0; j < H; j++)
     for (let i = 0; i < W; i++) {
       for (let r = 0; r < n; r++) {
@@ -69,21 +70,30 @@ test.each(cases)('%i×%i の表示領域、入力座標、整数倍転送', (wid
       if (out[j * width + i] !== expected) assert.fail('pixel block')
     }
   // 実GPUを使わずに転送の引数を記録する。
-  let args: number[] = []
-  const stub = new Proxy(
+  const blitFramebuffer = vi.fn<WebGL2RenderingContext['blitFramebuffer']>()
+  present(
     {
       drawingBufferWidth: width,
       drawingBufferHeight: height,
-      NEAREST: 9728,
-      COLOR_BUFFER_BIT: 16384,
-      blitFramebuffer: (...a: number[]) => {
-        args = a
-      },
+      DRAW_FRAMEBUFFER: 0x8ca9,
+      READ_FRAMEBUFFER: 0x8ca8,
+      SCISSOR_TEST: 0x0c11,
+      DITHER: 0x0bd0,
+      COLOR_BUFFER_BIT: 0x4000,
+      COLOR_ATTACHMENT0: 0x8ce0,
+      NEAREST: 0x2600,
+      bindFramebuffer: vi.fn(),
+      disable: vi.fn(),
+      colorMask: vi.fn(),
+      clearColor: vi.fn(),
+      clear: vi.fn(),
+      readBuffer: vi.fn(),
+      blitFramebuffer,
+      viewport: vi.fn(),
     },
-    { get: (obj, key) => Reflect.get(obj, key) ?? (() => {}) },
-  ) as unknown as WebGL2RenderingContext
-  present(stub, {} as WebGLFramebuffer)
-  assert.deepEqual(args, [
+    {},
+  )
+  expect(blitFramebuffer).toHaveBeenCalledExactlyOnceWith(
     0,
     0,
     640,
@@ -94,7 +104,7 @@ test.each(cases)('%i×%i の表示領域、入力座標、整数倍転送', (wid
     height - y,
     16384,
     9728,
-  ])
+  )
 })
 
 test('内部解像度に満たない領域では描画しない', () => {
@@ -142,8 +152,8 @@ test('描画速度にかかわらず同じ時刻に同じコマを選ぶ', () =>
 })
 
 test('低画質の装飾上限は通常画質以下', () => {
-  for (const key of Object.keys(limit.normal) as Array<keyof typeof limit.normal>)
-    assert.ok(limit.low[key] <= limit.normal[key])
+  const low: Record<string, number> = limit.low
+  for (const [key, normal] of Object.entries(limit.normal)) assert.ok(low[key] <= normal, key)
 })
 
 test('画素見本5枚の寸法と色を確認する', () => {
