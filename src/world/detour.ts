@@ -1,10 +1,12 @@
-import { distance, type Land, type Pos } from '../game/model'
+import { load, nodeLimit } from '../game/limits'
+import { distance, type Game, type Pos } from '../game/model'
 import { blocked } from './space'
 type Node = Pos & { cost: number; score: number; first?: Pos }
 // 21節。局所的な迂回路を0.5 m格子で探索し、最初の一歩だけ確定する。
 // 長距離を一度に引かず、音源が変われば次の分岐で選び直す。
-export function detour(g: Land, a: Pos, b: Pos, radius: number) {
+export function detour(g: Game, a: Pos, b: Pos, radius: number) {
   if (a.floor !== b.floor) return undefined
+  const meter = load(g)
   const queue: Node[] = [{ ...a, cost: 0, score: distance(a, b) }]
   const best = new Map<number, number>()
   const solid = new Map<number, boolean>()
@@ -21,6 +23,10 @@ export function detour(g: Land, a: Pos, b: Pos, radius: number) {
   }
   let closest = queue[0]!
   for (let budget = 240; budget > 0 && queue.length; budget--) {
+    // 探索中の格子や不完全な一歩は持ち越さない。残り枠が尽きたら次のtickで
+    // 現在の目的地と地形からやり直す。経路なし(undefined)とは区別する。
+    if (meter.nodes >= nodeLimit) return null
+    ++meter.nodes
     let k = 0
     for (let i = 1; i < queue.length; i++) if (queue[i]!.score < queue[k]!.score) k = i
     const n = queue[k]!,
