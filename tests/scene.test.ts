@@ -36,9 +36,9 @@ it('P04 四方位・三倍率で足の基準点を一度だけ丸める', () => 
     for (const k of [12, 16, 24]) {
       p.start({ x: 510, y: 1510, k, angle, alpha: 0, low: false }, 0)
       const at = feet(p, 510.123, 1510.382)
-      const project = projection(angle, k).project
-      const a = project(at.x, at.y, 0)
-      const b = project(510.123, 1510.382, 0)
+      const camera = projection(angle, k)
+      const a = camera.project(at.x, at.y, 0)
+      const b = camera.project(510.123, 1510.382, 0)
       expect(a.x).toBeCloseTo(Math.round(b.x), 6)
       expect(a.y).toBeCloseTo(Math.round(b.y), 6)
     }
