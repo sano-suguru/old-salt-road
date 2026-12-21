@@ -1,0 +1,85 @@
+import { expect, test } from 'vitest'
+import design from '../data/design.json'
+import { distance } from '../src/game/model'
+import { generate } from '../src/world/land'
+import { checkRoadside } from '../src/world/itinerary'
+import { blocked, nearby } from '../src/world/space'
+import { at, water } from '../src/world/terrain'
+import { generatorVersion } from '../src/world/version'
+
+const g = generate(518)
+const cuts = g.roads.slice(-8, -1)
+const find = (id: string) => g.props.find((p) => p.id === id)!
+
+test('01B　七街道の寄り道には徒歩なら通れる隙間か浅瀬があり、両側の道標を読める', () => {
+  expect(g.layoutSeed).toBeUndefined()
+  for (const [i, { ends }] of design.roads.entries()) {
+    const [a, b] = cuts[i]!.points
+    const id = 'road-' + ends.join('') + '-'
+    for (const end of [a!, b!]) {
+      const post = nearby(g, end, 3).find((p) => p.id.startsWith(id) && p.id.endsWith('-sign'))!
+      for (const key of ends)
+        expect(post.name).toContain(design.regions.find((r) => r.id === key)!.name + 'まで')
+      expect(post.name).toContain('徒歩')
+    }
+    const mid = at((a!.x + b!.x) / 2, (a!.y + b!.y) / 2)
+    expect(blocked(g, mid)).toBe(false)
+    if (ends.join('') === 'CF') {
+      const span = distance(a!, b!)
+      let wet = 0
+      for (let m = 0; m < span; m++) {
+        const x = a!.x + ((b!.x - a!.x) * m) / span,
+          y = a!.y + ((b!.y - a!.y) * m) / span
+        if (water(x, y, g.template, generatorVersion) === 'ford') {
+          wet++
+          expect(water(x, y, g.template, 2)).toBeUndefined()
+        }
+      }
+      expect(wet).toBeGreaterThan(5)
+    } else expect(blocked(g, mid, 0.9)).toBe(true)
+  }
+  for (const key of ['AB', 'BC']) {
+    const trace = find('road-' + key + '-4-trace')
+    const gap = at(trace.x + 8, trace.y)
+    expect(blocked(g, gap)).toBe(false)
+    expect(blocked(g, gap, 0.9)).toBe(true)
+  }
+})
+
+test('軍馬が追いきれない石垣の切れ目と、徒歩で抜けられる砦の城門脇', () => {
+  expect(blocked(g, at(1480, 400))).toBe(true)
+  for (const side of [-1, 1]) {
+    const gate = at(1480 + side * 7.8, 400)
+    const yard = at(1459 + side * 7, 1530 + side * 2.5)
+    expect(blocked(g, gate)).toBe(false)
+    expect(blocked(g, gate, 0.9)).toBe(true)
+    expect(blocked(g, yard)).toBe(false)
+    expect(blocked(g, yard, 0.6)).toBe(true)
+  }
+})
+
+test('林の密度と地形で樹種を変え、倒木の陰の干し場を庇で覆う', () => {
+  const forest = g.props.filter((p) => p.kind === 'tree' && p.id.startsWith('road-'))
+  const count = (id: string, name: string) =>
+    forest.filter((p) => p.id.startsWith('road-' + id + '-') && p.name === name).length
+  expect(count('DA', '樅')).toBeGreaterThan(count('BC', '樅') * 4)
+  expect(count('AB', '樅')).toBeGreaterThan(350)
+  expect(count('EF', '柳')).toBeGreaterThan(50)
+  const racks = g.props.filter((p) => p.name === '干し場')
+  expect(racks.length).toBeGreaterThan(1)
+  for (const rack of racks) expect(nearby(g, rack, 0).some((p) => p.kind === 'roof')).toBe(true)
+})
+
+const without = (...ids: string[]) => ({
+  ...g,
+  props: g.props.filter((p) => !ids.includes(p.id)),
+})
+
+test('道標間の空白、遮蔽物を失った区間、近道の閉塞を実地に検出する', () => {
+  expect(() => checkRoadside(without('road-AB-4-trace'))).toThrow('間隔')
+  expect(() => checkRoadside(without('road-DA-1-cover', 'road-DA-2-cover'))).toThrow('身を隠せない')
+  expect(() => checkRoadside(without('road-AB-5-cut-trace'))).toThrow('近道の痕跡')
+  const mid = find('road-AB-5-cut-trace')
+  const wall = { ...find('road-AB-2-cover'), id: 'obstruction', x: mid.x, y: mid.y }
+  expect(() => checkRoadside({ ...g, props: [...g.props, wall] })).toThrow('近道')
+})

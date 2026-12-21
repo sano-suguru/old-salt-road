@@ -177,7 +177,7 @@ function walk(g: Game, input: Controls) {
     const r =
       (p.crouch ? 1 : p.running ? 10 : 4) +
       (p.items.some((s) => s.item === 'mail' && s.slot === 'armor') ? 2 : 0)
-    const wet = p.floor === 0 && water(p.x, p.y, g.template) === 'ford'
+    const wet = p.floor === 0 && water(p.x, p.y, g.template, g.generatorVersion) === 'ford'
     if (wet) p.wet = Math.min(100, p.wet + 1)
     sound(g, p, wet ? '水音' : '足音', r)
   }
@@ -275,6 +275,7 @@ export function waterEdge(g: Game) {
       p.x + Math.cos((i * Math.PI) / 6),
       p.y + Math.sin((i * Math.PI) / 6),
       g.template,
+      g.generatorVersion,
     )
     if (t && t !== 'bridge') return true
   }

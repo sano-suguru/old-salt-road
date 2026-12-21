@@ -40,7 +40,8 @@ export function choices(g: Game, t: Prop | Actor, open: (box: Prop) => void) {
     if (t.kind === 'door' && t.hp > 0) offer(t.open ? '戸を閉める' : '戸を開ける', () => door(g, t))
     if (t.kind === 'well') offer('革袋に水をくむ', () => fill(g, false))
     if (t.kind === 'stairs') offer('通り抜ける', () => stairs(g, t))
-    if (t.kind === 'sign') offer('読む', () => notify(g, t.name))
+    if (t.kind === 'sign')
+      offer(t.id.endsWith('-trace') ? '調べる' : '読む', () => notify(g, t.name))
     list.push(...transport(g, t))
     if (
       ['bag', 'shelf', 'crate', 'cart', 'boat'].includes(t.kind) ||

@@ -2,7 +2,10 @@ import type { Pos } from '../game/model'
 import design from '../../data/design.json'
 
 // どの村案でも石橋と浅瀬の接続点は固定。河岸道と畑からの見通しを変える。
-export function water(x: number, y: number, template = 0) {
+export function water(x: number, y: number, template = 0, version = 2) {
+  // 旧版の世界では沢のあった場所に建てられた家もあるので地形を変えない。
+  if (version >= 3 && y >= 850 && y <= 1100 && Math.abs(x - 2380 - 4 * Math.sin(y * 0.05)) <= 3)
+    return 'ford'
   if (y >= 1614 && y <= 1622 && x >= 1550 && x <= 2570) return 'canal'
   if (x >= 2490 && x <= 2570 && y >= 1611 && y < 1614) {
     for (const bank of [2500, 2520, 2550]) if ((x - bank) ** 2 + (y - 1615) ** 2 < 12) return 'ford'
@@ -76,10 +79,10 @@ const bends: Record<string, number[][]> = {
     [1200, 1530],
   ],
   EF: [
-    [1830, 1530],
-    [1880, 1420],
-    [2220, 1420],
-    [2270, 1570],
+    [1760, 1530],
+    [1820, 1606],
+    [2310, 1606],
+    [2360, 1570],
   ],
   CF: [
     [2490, 775],
