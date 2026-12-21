@@ -135,3 +135,28 @@ export function barrier(g: Land, a: Pos, b: Pos, mode: Mode = 'walk') {
   }
   return first
 }
+
+// 動く荷台だけを入れ替え、静止した家の登録には触らない。
+export function relocate(g: Land, b: Prop, to: Pos) {
+  const cells = index(g)
+  function visit(fn: (k: number) => void) {
+    for (let x = Math.floor((b.x - b.w / 2) / 4); x <= (b.x + b.w / 2) / 4; x++)
+      for (let y = Math.floor((b.y - b.h / 2) / 4); y <= (b.y + b.h / 2) / 4; y++)
+        fn(key(x, y, b.floor))
+  }
+  visit((k) => {
+    const bucket = cells.get(k)
+    if (!bucket) return
+    const i = bucket.indexOf(b)
+    if (i >= 0) bucket.splice(i, 1)
+    if (!bucket.length) cells.delete(k)
+  })
+  b.x = to.x
+  b.y = to.y
+  b.floor = to.floor
+  visit((k) => {
+    const bucket = cells.get(k)
+    if (bucket) bucket.push(b)
+    else cells.set(k, [b])
+  })
+}

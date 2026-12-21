@@ -2,6 +2,7 @@ export type Pos = { x: number; y: number; floor: number }
 export type Job = '従士' | '弓兵' | '工兵' | '修道騎士'
 export type Slot = 'hand' | 'off' | 'back' | 'armor' | 'head' | 'feet' | 'body' | 'bag'
 export type Stack = {
+  frame?: string
   id: string
   item: string
   count: number
@@ -82,6 +83,9 @@ export type Fighter = Pos & {
   hit?: number
 }
 export type Actor = Fighter & {
+  wispNight?: number
+  wispStep?: number
+  diedAt?: number
   harvestedAt?: number
   traded?: number
   offended?: number
