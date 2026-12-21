@@ -1,0 +1,324 @@
+{
+  "version": "1.2",
+  "species": [
+    {
+      "id": "ghoul",
+      "name": "食屍鬼",
+      "homeArea": "D",
+      "home": "墓地",
+      "count": 1,
+      "hp": 72,
+      "speedMps": 2.1,
+      "focus": "人の視認、次に新しい死体",
+      "exit": "塀を越える追跡をやめる",
+      "section": "08A"
+    },
+    {
+      "id": "charger",
+      "name": "首のない軍馬",
+      "homeArea": "E",
+      "home": "西門の外",
+      "count": 1,
+      "hp": 130,
+      "speedMps": 1.8,
+      "focus": "聞こえた音",
+      "exit": "最初の衝突で停止する",
+      "section": "08A"
+    },
+    {
+      "id": "giant",
+      "name": "納骨堂の巨人",
+      "homeArea": "D",
+      "home": "納骨堂",
+      "count": 1,
+      "hp": 180,
+      "speedMps": 1.2,
+      "focus": "視認中の人、次に格子の小鐘",
+      "exit": "幅1.6 m未満へ進まない",
+      "section": "08A"
+    },
+    {
+      "id": "drowned",
+      "name": "溺死者",
+      "homeArea": "F",
+      "home": "入り江",
+      "count": 3,
+      "hp": 52,
+      "speedMps": 1.5,
+      "focus": "水音と水際の人",
+      "exit": "舟は掴まない",
+      "section": "08C"
+    },
+    {
+      "id": "hound",
+      "name": "死んだ猟犬",
+      "homeArea": "A",
+      "home": "炭窯の獣道",
+      "count": 2,
+      "hp": 30,
+      "speedMps": 3.1,
+      "focus": "人、兎、夜の人狼",
+      "exit": "トロールのいる岸で回り込む",
+      "section": "08C"
+    },
+    {
+      "id": "armour",
+      "name": "黒騎士",
+      "homeArea": "B",
+      "home": "踏み石",
+      "count": 1,
+      "hp": 115,
+      "speedMps": 1.35,
+      "focus": "門内の地上の侵入者",
+      "exit": "門外へ追わない",
+      "section": "08C"
+    },
+    {
+      "id": "wolf",
+      "name": "人狼",
+      "homeArea": "A",
+      "home": "猟師宅",
+      "count": 1,
+      "hp": 94,
+      "speedMps": 3.3,
+      "focus": "夜に人と兎を追う",
+      "exit": "犬の声か耐久28以下で退避",
+      "section": "08D"
+    },
+    {
+      "id": "troll",
+      "name": "トロール",
+      "homeArea": "A",
+      "home": "製材所上流",
+      "count": 1,
+      "hp": 155,
+      "speedMps": 1.6,
+      "focus": "侵入者への警告と地面の魚",
+      "exit": "耐久45以下で浅瀬へ",
+      "section": "08D"
+    },
+    {
+      "id": "wyvern",
+      "name": "ワイバーン",
+      "homeArea": "B",
+      "home": "北塔",
+      "count": 1,
+      "hp": 200,
+      "speedMps": 8,
+      "focus": "巣、露天の死体、生者",
+      "exit": "被弾後に離陸",
+      "section": "08E"
+    },
+    {
+      "id": "gargoyle",
+      "name": "ガーゴイル",
+      "homeArea": "E",
+      "home": "西門・荷揚げ場",
+      "count": 2,
+      "hp": 62,
+      "speedMps": 1.3,
+      "focus": "夜の通行人",
+      "exit": "軍馬の予告で柱へ",
+      "section": "08E"
+    },
+    {
+      "id": "basilisk",
+      "name": "バジリスク",
+      "homeArea": "C",
+      "home": "坑口・炉の石床",
+      "count": 1,
+      "hp": 86,
+      "speedMps": 1.2,
+      "focus": "近くの生者",
+      "exit": "熱源が移れば歩く",
+      "section": "08F"
+    },
+    {
+      "id": "kelpie",
+      "name": "水馬",
+      "homeArea": "F",
+      "home": "通船口の脇",
+      "count": 1,
+      "hp": 90,
+      "speedMps": 3.5,
+      "focus": "水際の人",
+      "exit": "溺死者が浮くと退避",
+      "section": "08F"
+    }
+  ],
+  "actors": [
+    {
+      "id": 1,
+      "type": "ghoul",
+      "slot": 1
+    },
+    {
+      "id": 2,
+      "type": "charger",
+      "slot": 1
+    },
+    {
+      "id": 3,
+      "type": "giant",
+      "slot": 1
+    },
+    {
+      "id": 4,
+      "type": "drowned",
+      "slot": 1
+    },
+    {
+      "id": 5,
+      "type": "drowned",
+      "slot": 2
+    },
+    {
+      "id": 6,
+      "type": "drowned",
+      "slot": 3
+    },
+    {
+      "id": 7,
+      "type": "hound",
+      "slot": 1
+    },
+    {
+      "id": 8,
+      "type": "hound",
+      "slot": 2
+    },
+    {
+      "id": 9,
+      "type": "armour",
+      "slot": 1
+    },
+    {
+      "id": 10,
+      "type": "wolf",
+      "slot": 1
+    },
+    {
+      "id": 11,
+      "type": "troll",
+      "slot": 1
+    },
+    {
+      "id": 12,
+      "type": "wyvern",
+      "slot": 1
+    },
+    {
+      "id": 13,
+      "type": "gargoyle",
+      "slot": 1
+    },
+    {
+      "id": 14,
+      "type": "gargoyle",
+      "slot": 2
+    },
+    {
+      "id": 15,
+      "type": "basilisk",
+      "slot": 1
+    },
+    {
+      "id": 16,
+      "type": "kelpie",
+      "slot": 1
+    }
+  ],
+  "ambient": [
+    {
+      "id": "wisp",
+      "region": "F",
+      "condition": "nightAndFog",
+      "points": 3,
+      "limitPerNight": 1
+    }
+  ],
+  "rules": [
+    [
+      "hound",
+      "wolf",
+      "night",
+      "pursue"
+    ],
+    [
+      "wolf",
+      "hound",
+      "barkWithin10m",
+      "withdraw"
+    ],
+    [
+      "troll",
+      "hound",
+      "inFeedingArea",
+      "repel"
+    ],
+    [
+      "hound",
+      "troll",
+      "visibleAtBank",
+      "flank"
+    ],
+    [
+      "troll",
+      "undead",
+      "inFeedingArea",
+      "repel"
+    ],
+    [
+      "armour",
+      "wyvern",
+      "landedInsideGate",
+      "strike"
+    ],
+    [
+      "wyvern",
+      "armour",
+      "hitAfterLanding",
+      "withdraw"
+    ],
+    [
+      "armour",
+      "undead",
+      "insideGate",
+      "strike"
+    ],
+    [
+      "charger",
+      "gargoyle",
+      "audibleLanding",
+      "turn"
+    ],
+    [
+      "gargoyle",
+      "charger",
+      "chargeWarning",
+      "climb"
+    ],
+    [
+      "drowned",
+      "kelpie",
+      "splashWithin8m",
+      "surface"
+    ],
+    [
+      "kelpie",
+      "drowned",
+      "handAtSurface",
+      "withdraw"
+    ]
+  ],
+  "timing": {
+    "tickHz": 30,
+    "nearM": 24,
+    "nearThinkHz": 10,
+    "midM": 64,
+    "midThinkHz": 2,
+    "sleepM": 72,
+    "settleTicks": 90,
+    "extraSightChecksPerTick": 48
+  }
+}

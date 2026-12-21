@@ -1,0 +1,49 @@
+// 製品仕様 08G〜I、21B の判定例。移動・視線・聴覚・攻撃判定は呼び出し側の責任。
+export type Signal = {id:number; priority:number; distance2:number; eligible:boolean}
+export function choose(candidates:readonly Signal[], current?:number):number|undefined {
+  let best:Signal|undefined
+  for (const s of candidates) {
+    if(!s.eligible || !Number.isFinite(s.distance2) || s.distance2<0)continue
+    if(!best || s.priority<best.priority) { best=s; continue }
+    if(s.priority!==best.priority || best.id===current)continue
+    if(s.id===current || s.distance2<best.distance2 ||
+        (s.distance2===best.distance2 && s.id<best.id))best=s
+  }
+  return best?.id
+}
+export type Timing = {tickHz:number;nearM:number;nearThinkHz:number;midM:number;midThinkHz:number;sleepM:number;settleTicks:number}
+type Actor = {id:number; distance:number; asleep:boolean; outsideTicks:number; committed:boolean; fighting:boolean; heard:boolean}
+export function schedule(t:Timing,a:Actor,tick:number) {
+  const chain = a.distance<=t.midM
+  const asleep = !a.committed && !a.heard && (a.asleep ? !chain :
+    a.distance>t.sleepM && a.outsideTicks>=t.settleTicks)
+  const combat = a.fighting && (chain || a.outsideTicks<t.settleTicks)
+  const rate = a.distance<=t.nearM || combat ? t.nearThinkHz : t.midThinkHz
+  const due = (tick+a.id) % (t.tickHz/rate)===0
+  return {asleep,resolve:a.committed, newEncounter:!asleep && chain,
+    think:!asleep && !a.committed && (a.heard || due)}
+}
+export type Scene = {night?:boolean;fog?:boolean;visible?:boolean;heard?:boolean;grounded?:boolean;
+  gate?:boolean;warning?:boolean;hit?:boolean;atBank?:boolean;surface?:boolean;feed?:boolean;distance:number}
+export function condition(key:string,s:Scene):boolean {
+  switch(key) {
+    case 'night':return !!s.night && !!s.visible
+    case 'barkWithin10m':return !!s.heard && s.distance<=10
+    case 'inFeedingArea':return !!s.feed && !!s.visible && s.distance<=6
+    case 'visibleAtBank':return !!s.visible && !!s.atBank
+    case 'landedInsideGate':
+    case 'insideGate':return !!s.visible && !!s.grounded && !!s.gate && s.distance<=8
+    case 'hitAfterLanding':return !!s.hit && !!s.grounded
+    case 'audibleLanding':return !!s.heard && s.distance<=12
+    case 'chargeWarning':return !!s.warning && !!s.heard
+    case 'splashWithin8m':return !!s.heard && s.distance<=8
+    case 'handAtSurface':return !!s.visible && !!s.surface
+    default:throw Error('Unknown condition '+key)
+  }
+}
+export function wisp(night:boolean,fog:boolean,index:number) {
+  return night && fog && index>=0 && index<3
+}
+export function gaze(exposedTicks:number, hiddenTicks:number, wasSlow:boolean, alive:boolean){
+  return alive && (hiddenTicks===0 && exposedTicks>=18 || wasSlow && hiddenTicks<30)
+}
