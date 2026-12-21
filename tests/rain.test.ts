@@ -178,3 +178,27 @@ test('切取時にも屋根内に雨筋を描かず、倍率や負荷に応じ�
       )
     }
 })
+
+test('P07 飛沫と煙は同じ上限を守り、満灯の部屋でも手持ち灯は消さない', () => {
+  const g = rain()
+  g.weather = '晴れ'
+  const p = new Paint()
+  const fire = g.props.find((b) => b.kind === 'torch')!
+  const other = Array.from({ length: 48 }, () => ({ ...fire }))
+  for (const low of [true, false]) {
+    const c = { ...camera(fire), low }
+    const cap = limit[low ? 'low' : 'normal']
+    p.start(c, 0)
+    weather(p, g, { ...c, x: c.x + 52 }, [], other)
+    expect(p.count).toBe(0)
+    g.noises = [{ ...fire, radius: 8, name: '盾を弾く', tick: g.tick }]
+    weather(p, g, c, [], other)
+    expect(p.count).toBeLessThanOrEqual(cap.particles)
+    expect(p.count).toBeGreaterThanOrEqual(cap.particles - 1)
+    for (let i = 0; i < 9; i++) p.lamp(32, i, 4)
+    p.lamp(12, 2, 1, 1, true)
+    expect(p.used).toBe(cap.lights)
+    expect(p.lamps[(p.used - 1) * 4]).toBe(12)
+    g.noises = []
+  }
+})

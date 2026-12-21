@@ -367,6 +367,7 @@ export function figure(
         x + 0.23 * cx + 0.34 * cy,
         y + 0.23 * cy - 0.34 * cx,
         z + 0.075 + 1.45 * scale * crouch,
+        human,
       )
   }
   if (['log', 'panel', 'plank', 'wheel'].includes(hand)) {

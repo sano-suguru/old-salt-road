@@ -89,7 +89,7 @@ export function impact(p: Paint, x: number, y: number, z: number, age: number) {
   if (frame === 0) p.sprite(x, y, z, 0.18, 0.169, white)
 }
 
-function inFrame(p: Paint, c: Camera, x: number, y: number, z: number) {
+export function inFrame(p: Paint, c: Camera, x: number, y: number, z: number) {
   const u = x - c.x,
     v = y - c.y
   return (

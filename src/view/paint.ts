@@ -50,8 +50,14 @@ export class Paint extends Batch {
     this.used = 0
     this.lightLimit = camera.low || (camera.level ?? 0) >= 3 ? 3 : 6
   }
-  lamp(x: number, y: number, z: number, v = 1) {
-    if (this.used < this.lightLimit) this.lamps.set([x, y, z, v], this.used++ * 4)
+  lamp(x: number, y: number, z: number, v = 1, held = false) {
+    // 最後に描く主人公の松明は、上限到達後も末尾の補助灯と交換する。
+    if (!held && this.used === this.lightLimit) return
+    const i = 4 * (this.used < this.lightLimit ? this.used++ : this.lightLimit - 1)
+    this.lamps[i] = x
+    this.lamps[i + 1] = y
+    this.lamps[i + 2] = z
+    this.lamps[i + 3] = v
   }
   ground(x: number, y: number, z: number, w: number, h: number, c: number, m = 0, angle = 0) {
     const a = Math.cos(angle),

@@ -12,7 +12,7 @@ import { building, land } from './country'
 import { sight } from './aim'
 import { figure } from './figures'
 import { fallWarning, prop, prune } from './props'
-import { smoke, weather } from './weather'
+import { weather } from './weather'
 import { mat } from './palette'
 import { cloister, hidesChapel, obscures, vault } from './church'
 
@@ -231,10 +231,6 @@ export function compose(draw: ReturnType<typeof pipeline>) {
           p.box(b.x + (s * b.w) / 2, b.y + (d * b.h) / 2, 0, 0.071, 0.071, 0.48, color)
     }
     const opaque = p.count
-    for (const b of visible) {
-      if (b.kind === 'torch' || (b.kind === 'hearth' && (b.fuel ?? 0) > g.time))
-        smoke(p, b.x, b.y, b.kind === 'torch' ? 1.59 : 0.69)
-    }
     weather(p, g, c, homes, visible)
     const sunset = 4 * day * (1 - day),
       gray = g.weather === '雨' ? 0.75 : g.weather === '霧' ? 0.84 : 1

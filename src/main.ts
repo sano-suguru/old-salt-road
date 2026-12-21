@@ -1,4 +1,4 @@
-import { Motion, Budget } from './view/motion'
+import { Motion, Budget, FrameClock } from './view/motion'
 import { createScene } from './view/scene'
 import { pointer, viewport } from './view/pixels'
 import { lookAhead, missile, pick } from './view/aim'
@@ -41,13 +41,13 @@ let attack = false,
   guard = false,
   push = false,
   held = -1,
-  debt = 0,
   last = performance.now(),
   elapsed = 0
 let pane = '',
   box: Prop | null = null,
   refreshPanel: (() => void) | undefined
 const motion = new Motion(),
+  timebase = new FrameClock(),
   budget = new Budget()
 let savePending = false,
   pausedError = ''
@@ -59,7 +59,8 @@ function reset() {
   keys.clear()
   attack = guard = push = false
   held = -1
-  debt = 0
+  last = performance.now()
+  timebase.reset(last)
   motion.clear()
   budget.reset()
 }
@@ -83,7 +84,6 @@ function resume() {
   reset()
   close()
   paused = false
-  last = performance.now()
 }
 const walkKeys = () => ['KeyW', 'KeyA', 'KeyS', 'KeyD'].map(keyName).join('')
 function pause() {
@@ -616,25 +616,21 @@ function frame(now: number) {
   requestAnimationFrame(frame)
   if (!game || paused || !view || !scene) return
   if (canvas.width !== Math.round(innerWidth * devicePixelRatio)) resize()
-  const g = game,
-    dt = Math.min(0.2, Math.max(0, (now - last) / 1000))
-  budget.measure(Math.max(0, now - last))
-  elapsed += Math.max(0, (now - last) / 1000)
-  last = now
-  debt += dt * 30
-  let steps = 0
-  while (debt >= 1 && steps++ < 4) {
+  const g = game
+  const delta = Math.max(0, now - last)
+  budget.measure(delta)
+  elapsed += delta / 1000
+  last = Math.max(last, now)
+  for (let steps = timebase.advance(now); steps > 0; steps--) {
     if (paused) break
-    debt--
     const repeat = g.player.rest ? 8 : 1
     for (let n = 0; n < repeat; n++) {
       tick(g)
       if (paused || !g.player.rest) break
     }
   }
-  if (debt >= 1) debt %= 1
   if (!paused) {
-    draw(g, debt)
+    draw(g, timebase.alpha)
     if (elapsed >= 120 && !savePending) void record()
   }
 }
