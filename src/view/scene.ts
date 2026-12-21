@@ -6,7 +6,7 @@ import { roost } from './roost'
 import { huntSigns } from './hunt'
 import design from '../../data/design.json'
 import { type Game, distance } from '../game/model'
-import { nearby, inside, barrier } from '../world/space'
+import { nearby, inside, barrier, propRevision } from '../world/space'
 import { margin, pipeline } from './batch'
 import { projection } from './projection'
 import { Paint, type Camera, cream } from './paint'
@@ -116,7 +116,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       c.low,
       c.level,
       g.weather,
-      g.props.length,
+      propRevision(g),
       Math.round(day * 30),
       ...cut,
     ].join('/')

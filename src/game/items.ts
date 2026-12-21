@@ -20,6 +20,7 @@ import {
   type Pos,
   type Stack,
 } from './model'
+import { propRevision } from '../world/space'
 import { covered } from '../world/rain'
 import { water } from '../world/terrain'
 export {
@@ -54,12 +55,12 @@ export function begin(g: Game, name: string, seconds: number, complete: () => vo
 function raining(g: Game, p: Pos) {
   return g.weather === '雨' && !covered(g, p)
 }
-const ovens = new WeakMap<Game, { count: number; list: Prop[] }>()
+const ovens = new WeakMap<Game, { revision: number; list: Prop[] }>()
 function hearths(g: Game) {
   const cache = ovens.get(g)
-  if (cache?.count === g.props.length) return cache.list
+  if (cache?.revision === propRevision(g)) return cache.list
   const list = g.props.filter((b) => b.kind === 'hearth')
-  ovens.set(g, { count: g.props.length, list })
+  ovens.set(g, { revision: propRevision(g), list })
   return list
 }
 export function advanceItems(g: Game, interrupted: boolean) {

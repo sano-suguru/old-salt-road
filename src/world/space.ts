@@ -190,11 +190,7 @@ export function barrier(g: Land, a: Pos, b: Pos, mode: Mode = 'walk') {
   return first
 }
 
-// 動く荷台だけを入れ替え、静止した家の登録には触らない。
-export function relocate(g: Land, b: Prop, to: Pos) {
-  const current = index(g)
-  current.moved = true
-  const { cells } = current
+function unregister(cells: Cells, b: Prop) {
   for (let x = Math.floor((b.x - b.w / 2) / 4); x <= (b.x + b.w / 2) / 4; x++)
     for (let y = Math.floor((b.y - b.h / 2) / 4); y <= (b.y + b.h / 2) / 4; y++) {
       const k = key(x, y, b.floor),
@@ -204,6 +200,35 @@ export function relocate(g: Land, b: Prop, to: Pos) {
       if (i >= 0) bucket.splice(i, 1)
       if (!bucket.length) cells.delete(k)
     }
+}
+
+// 空袋を消した直後に同数の柱や炉を追加しても、建築・描画の一覧は作り直す。
+const removed = new WeakMap<Prop[], number>()
+export function propRevision(g: Land) {
+  return g.props.length + (removed.get(g.props) ?? 0)
+}
+
+export function clearBag(g: Land, b: Prop) {
+  if (b.kind !== 'bag' || b.items.length) return
+  const i = g.props.lastIndexOf(b)
+  if (i < 0) return
+  // 開いたままの収納画面が、消えた袋へ預け直さないよう失効させる。
+  b.hp = 0
+  const current = grid.get(g.props)
+  if (current?.size === g.props.length) {
+    unregister(current.cells, b)
+    current.size--
+  } else invalidate(g)
+  g.props.splice(i, 1)
+  removed.set(g.props, (removed.get(g.props) ?? 0) + 1)
+}
+
+// 動く荷台だけを入れ替え、静止した家の登録には触らない。
+export function relocate(g: Land, b: Prop, to: Pos) {
+  const current = index(g)
+  current.moved = true
+  const { cells } = current
+  unregister(cells, b)
   b.x = to.x
   b.y = to.y
   b.floor = to.floor

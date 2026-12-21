@@ -17,7 +17,7 @@ import { advanceItems, kit, mass, isBulky } from './items'
 import { fight } from './combat'
 import { advanceLife } from './life'
 import { drive, wreck } from './transport'
-import { addProp, blocked, gap, move, nearby } from '../world/space'
+import { addProp, blocked, clearBag, gap, move, nearby } from '../world/space'
 import { water } from '../world/terrain'
 import { generatorVersion } from '../world/version'
 import { collapse } from './build'
@@ -86,7 +86,7 @@ function die(g: Game) {
     const nearest = bags.toSorted((a, b) => distance(a, old) - distance(b, old))[0]!
     nearest.items.push(...old.items)
     old.items = []
-    old.hp = 0
+    clearBag(g, old)
   }
 }
 export function respawn(g: Game, job: Job) {
@@ -177,7 +177,7 @@ function walk(g: Game, input: Controls) {
   if (p.moving && !p.ride && g.tick % (p.crouch ? 17 : p.running ? 8 : 13) === 0) {
     const r =
       (p.crouch ? 1 : p.running ? 10 : 4) +
-      (p.items.some((s) => s.item === 'mail' && s.slot === 'armor') ? 2 : 0)
+      (p.items.some((s) => s.item === 'mail' && s.slot === 'armor' && s.wear !== 0) ? 2 : 0)
     const wet = p.floor === 0 && water(p.x, p.y, g.template, g.generatorVersion) === 'ford'
     if (wet) p.wet = Math.min(100, p.wet + 1)
     sound(g, p, wet ? '水音' : '足音', r)

@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { fight } from '../src/game/combat'
 import { phase } from '../src/game/activity'
+import { parse } from '../src/save/check'
 import { start } from '../src/game/simulation'
 import { sound, type Actor, type Game } from '../src/game/model'
 import { at } from '../src/world/terrain'
@@ -81,4 +82,54 @@ test('21B　数字のない旧個体だけは活動順の変化に従って位�
     expect(phase(fixed, index)).toBe(123)
     expect(phase(old, index)).toBe(index)
   }
+})
+
+test('21　地下へ逃げても死者は最後の目撃地点を捜して帰り、途中の保存で探索を繰り返さない', () => {
+  const dead = actor('dead-1', 8)
+  const g = setup(dead)
+  for (let i = 0; i < 3; i++) tick(g)
+  expect(dead.combat?.quarry).toBe(g.player.id)
+  g.player.floor = -1
+  for (let i = 0; i < 90; i++) tick(g)
+  expect(dead.combat?.outside).toBe(90)
+  const saved = parse(JSON.stringify(g))
+  for (const world of [g, saved]) {
+    const a = world.actors[0]!
+    for (let i = 0; i < 75; i++) tick(world)
+    expect(a.x).toBeCloseTo(g.spawn.x, 0)
+    expect(a.search).toBeGreaterThan(0)
+    for (let i = 0; i < 320; i++) tick(world)
+    expect(a.search).toBe(0)
+    expect(a.target).toBeUndefined()
+    expect(a.combat?.quarry).toBeUndefined()
+    expect(a.combat?.returnUntil).toBeUndefined()
+    expect(Math.abs(a.home.x - a.x)).toBeLessThan(0.12)
+    expect(world.player.hp).toBe(100)
+  }
+  expect(saved).toEqual(g)
+})
+test('21B　別階では目撃地点への経路を塞いだ戸を壊さず、新たな生者も追わない', () => {
+  const dead = actor('dead-1', 8)
+  const g = setup(dead)
+  for (let i = 0; i < 3; i++) tick(g)
+  g.player.floor = -1
+  const door = {
+    ...at(514, 1510),
+    id: 'barrier',
+    kind: 'door' as const,
+    name: '板戸',
+    hp: 40,
+    w: 0.2,
+    h: 2,
+    items: [],
+  }
+  g.props.push(door)
+  const resident = actor('resident', 6, '炭焼き')
+  g.actors.push(resident)
+  for (let i = 0; i < 500; i++) tick(g)
+  expect(dead.search).toBe(0)
+  expect(dead.combat?.returnUntil).toBeUndefined()
+  expect(Math.abs(dead.x - dead.home.x)).toBeLessThan(0.12)
+  expect(door.hp).toBe(40)
+  expect(resident.hp).toBe(60)
 })
