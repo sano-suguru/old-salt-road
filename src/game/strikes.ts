@@ -1,3 +1,4 @@
+import { changed } from '../world/district'
 import { touchdown, traceShot } from './airspace'
 import { water } from '../world/terrain'
 import design from '../../data/design.json'
@@ -68,6 +69,7 @@ export function breakPart(g: Game, d: Prop, damage: number) {
     d.hp = 24
     d.reinforced = false
     d.barred = false
+    changed(g, d)
     sound(g, d, '板が割れる', 22)
     return
   }
@@ -75,6 +77,7 @@ export function breakPart(g: Game, d: Prop, damage: number) {
     sound(g, d, '戸を叩く', 9)
     return
   }
+  changed(g, d)
   delete d.keyId
   if (d.kind === 'door' || d.kind === 'wall') salvage(g, d, 'plank')
   sound(g, d, d.kind === 'stone' ? '石が崩れる' : '板が割れる', 22)

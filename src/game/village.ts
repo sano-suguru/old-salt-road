@@ -1,3 +1,4 @@
+import { changed } from '../world/district'
 import { barrier, blocked, gap, move, nearby } from '../world/space'
 import { distance, notify, pos, sound, type Actor, type Game } from './model'
 import { exchange, label, mass, stack } from './items'
@@ -80,6 +81,7 @@ function resident(g: Game, a: Actor) {
     const door = barrier(g, a, to)
     if (door?.kind === 'door' && !door.barred && gap(a, door) < 1) {
       door.open = true
+      changed(g, door)
       sound(g, door, '戸を開ける', 6)
     }
     move(g, a, Math.cos(a.angle) * 0.06, Math.sin(a.angle) * 0.06)
@@ -92,6 +94,7 @@ function resident(g: Game, a: Actor) {
     if (Math.abs(p.x - a.home.x) > 0.1 || Math.abs(p.y - a.home.y) > 4.5) continue
     if (a.moving || g.actors.some((actor) => actor.hp > 0 && gap(actor, p) < 0.35)) continue
     p.open = false
+    changed(g, p)
     sound(g, p, '戸を閉める', 6)
   }
 }

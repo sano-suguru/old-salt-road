@@ -1,3 +1,4 @@
+import { changed } from '../world/district'
 import { blowing, inSteam, vent, warm } from './heat'
 import { covered, dripTicks, outlet } from '../world/rain'
 import { advanceBell, pin, ringBell } from './bell'
@@ -335,6 +336,7 @@ function facility(g: Game, p: Prop): Choice[] {
         timed(g, p, gate ? '門の閂を引く' : '横木を抜く', gate ? 6 : 3, () => {
           if (door.hp <= 0) return
           door.open = true
+          changed(g, door)
           delete door.barred
           p.open = true
           sound(g, p, '閂', 10)
@@ -385,6 +387,7 @@ function facility(g: Game, p: Prop): Choice[] {
         choice('搬入口の横木を抜く', () => {
           delete door.barred
           door.open = true
+          changed(g, door)
           p.open = true
           sound(g, p, '横木', 6)
           notify(g, '裏庭の搬入口へ抜けられる')
@@ -463,6 +466,7 @@ function choices(g: Game, p: Target): Choice[] {
       return [
         choice(p.barred ? '横木を抜く' : '横木を掛ける', () => {
           p.barred = !p.barred
+          changed(g, p)
           sound(g, p, '横木', 6)
           notify(g, p.barred ? '横木を掛けた' : '裏口の横木を抜いた')
         }),

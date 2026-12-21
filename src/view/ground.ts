@@ -2,6 +2,7 @@ import { logBridge } from './hunt'
 import { shore, quay, span } from './bank'
 import { meadow, undergrowth } from './woodland'
 import { track } from './track'
+import { roads as localRoads } from '../world/district'
 import { nearby } from '../world/space'
 import { type Game, type House } from '../game/model'
 import { water, crossings } from '../world/terrain'
@@ -29,28 +30,25 @@ export function land(p: Paint, g: Game, c: Camera, homes: House[], waves: Paint)
   )
   for (const b of piers) quay(p, b.x, b.y)
   const roads = []
-  for (const road of g.roads) {
-    const points = road.points
-    for (let i = 1; i < points.length; i++) {
-      const a = points[i - 1]!,
-        b = points[i]!
-      if (
-        a.floor ||
-        Math.max(a.x, b.x) < x0 - radius ||
-        Math.min(a.x, b.x) > x0 + radius ||
-        Math.max(a.y, b.y) < y0 - radius ||
-        Math.min(a.y, b.y) > y0 + radius
-      )
-        continue
-      const l = Math.hypot(a.x - b.x, a.y - b.y)
-      if (l === 0) continue
-      const cs = (b.x - a.x) / l,
-        sn = (b.y - a.y) / l
-      const start = Math.max(0, Math.floor(((x0 - a.x) * cs + (y0 - a.y) * sn - radius) / 8) * 8),
-        end = Math.min(l, start + radius * 2 + 8)
-      track(p, points, i, road.cart, start, end, l, cs, sn)
-      roads.push({ x: a.x, y: a.y, cs, sn, l, cart: road.cart })
-    }
+  for (const { points, i, cart } of localRoads(g, x0, y0, radius)) {
+    const a = points[i - 1]!,
+      b = points[i]!
+    if (
+      a.floor ||
+      Math.max(a.x, b.x) < x0 - radius ||
+      Math.min(a.x, b.x) > x0 + radius ||
+      Math.max(a.y, b.y) < y0 - radius ||
+      Math.min(a.y, b.y) > y0 + radius
+    )
+      continue
+    const l = Math.hypot(a.x - b.x, a.y - b.y)
+    if (l === 0) continue
+    const cs = (b.x - a.x) / l,
+      sn = (b.y - a.y) / l
+    const start = Math.max(0, Math.floor(((x0 - a.x) * cs + (y0 - a.y) * sn - radius) / 8) * 8),
+      end = Math.min(l, start + radius * 2 + 8)
+    track(p, points, i, cart, start, end, l, cs, sn)
+    roads.push({ x: a.x, y: a.y, cs, sn, l, cart })
   }
   const nearStream =
     (x0 >= 496 && x0 < 625 && y0 > 1225 && y0 < 1848) ||

@@ -1,3 +1,4 @@
+import { changed, exitFrom } from '../world/district'
 import { meter } from '../../e2e/meter'
 import { discover } from '../world/travel'
 import {
@@ -245,12 +246,18 @@ export function door(g: Game, b: Prop) {
     return
   }
   b.open = !b.open
+  changed(g, b)
   sound(g, b, b.open ? '戸を開ける' : '戸を閉める', 6)
   notify(g, b.name + 'を' + (b.open ? '開けた' : '閉めた'))
 }
 export function stairs(g: Game, b: Prop) {
   if (!b.to || b.barred || g.player.ride) {
     notify(g, b.barred ? '内側から横木を外す必要がある' : '荷を降ろす場所がない')
+    return
+  }
+  const exit = exitFrom(g, b)
+  if ((!exit && g.generatorVersion >= 2) || (exit && !exit.hp)) {
+    notify(g, '先の踊り場が見つからない')
     return
   }
   for (let r = 0; r < 1.6; r += 0.5)

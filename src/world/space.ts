@@ -1,9 +1,16 @@
 import type { Land, Pos, Prop } from '../game/model'
 import { water } from './terrain'
+export { inside } from './district'
 
 // 地上と地下の4 m格子。広い部材も接する全セルに入れる。
 type Cells = Map<number, Prop[]>
-const grid = new WeakMap<Prop[], { size: number; cells: Cells; moved: boolean }>()
+type Grid = {
+  size: number
+  cells: Cells
+  moved: boolean
+  view?: Pos & { radius: number; props: Prop[] }
+}
+const grid = new WeakMap<Prop[], Grid>()
 const key = (x: number, y: number, f: number) => x + 1024 * y + 1048576 * f
 function register(cells: Cells, p: Prop) {
   for (let x = Math.floor((p.x - p.w / 2) / 4); x <= (p.x + p.w / 2) / 4; x++)
@@ -14,7 +21,7 @@ function register(cells: Cells, p: Prop) {
       else cells.set(k, [p])
     }
 }
-function index(g: Land) {
+function index(g: Land): Grid {
   const previous = grid.get(g.props)
   if (previous && previous.size === g.props.length) return previous
   const cells: Cells = new Map()
@@ -32,6 +39,7 @@ export function addProp(g: Land, p: Prop) {
   // 落ちた矢や建材の追加で毎回全域を作り直さない。移動済みなら次の検索で
   // 従来どおり登録順を戻し、同距離の遮蔽物の優先順位を保持する。
   if (current && !current.moved && current.size + 1 === g.props.length) {
+    delete current.view
     register(current.cells, p)
     current.size++
   }
@@ -77,10 +85,21 @@ export function nearby(g: Land, p: Pos, r: number) {
     }
   return out
 }
-export function inside(g: Land, p: Pos) {
-  return g.houses.find(
-    (b) => b.floor === p.floor && Math.abs(b.x - p.x) < b.w / 2 && Math.abs(b.y - p.y) < b.h / 2,
+// 同じ視点からの描画だけ、格子順の候補を再利用する。戸の状態などは参照先で読む。
+export function visibleProps(g: Land, p: Pos, radius: number) {
+  const cell = index(g),
+    cached = cell.view
+  if (
+    cached &&
+    cached.x === p.x &&
+    cached.y === p.y &&
+    cached.floor === p.floor &&
+    cached.radius === radius
   )
+    return cached.props
+  const props = nearby(g, p, radius)
+  cell.view = { x: p.x, y: p.y, floor: p.floor, radius, props }
+  return props
 }
 // 点検廊の石縁は足を止める高さ。上を通る視線、声、矢は遮らない。
 export function isChannel(b: Prop) {
@@ -216,6 +235,7 @@ export function clearBag(g: Land, b: Prop) {
   b.hp = 0
   const current = grid.get(g.props)
   if (current?.size === g.props.length) {
+    delete current.view
     unregister(current.cells, b)
     current.size--
   } else invalidate(g)
@@ -227,6 +247,7 @@ export function clearBag(g: Land, b: Prop) {
 export function relocate(g: Land, b: Prop, to: Pos) {
   const current = index(g)
   current.moved = true
+  delete current.view
   const { cells } = current
   unregister(cells, b)
   b.x = to.x

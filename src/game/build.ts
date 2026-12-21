@@ -1,3 +1,4 @@
+import { changed } from '../world/district'
 import { salvage } from './salvage'
 import { roofFall } from './flight'
 import { wound } from './strikes'
@@ -182,6 +183,7 @@ export function construct(g: Game, part: Part, at: Pos, turn: number) {
     if (part !== 'bed' && tool?.item === 'crudeMallet') tool.wear--
     b.id = uid(g)
     addProp(g, b)
+    changed(g, b)
     sound(g, b, '木を打つ', 9)
     notify(g, b.name + 'を設置した')
   })
@@ -223,7 +225,9 @@ function rescue(g: Game, roof: Prop) {
             ),
         )
       if (target) {
+        if (b.kind === 'crate') changed(g, b)
         Object.assign(b, target)
+        if (b.kind === 'crate') changed(g, b)
         invalidate(g)
         break
       }
@@ -242,6 +246,7 @@ export function collapse(g: Game) {
       }
     } else if (b.falls <= g.tick) {
       b.hp = 0
+      changed(g, b)
       for (const a of [g.player, ...g.actors])
         if (a.hp > 0 && gap(a, b) < 0.3) {
           if ('job' in a) {
@@ -334,6 +339,7 @@ export function maintenance(g: Game, b: Prop) {
             const tool = hammer(g)
             if (needsHammer && tool?.item === 'crudeMallet') tool.wear--
             finish()
+            changed(g, b)
             sound(g, b, '板を打つ', 9)
             notify(g, name + '　完了')
           })
