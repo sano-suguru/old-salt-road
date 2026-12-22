@@ -688,7 +688,9 @@ function tick(g: Game) {
     (pane === 'choices' && (g.player.hit || traders.some((a) => !canTrade(g, a))))
   )
     close()
-  if (g.tick % 10 === 0) refreshPanel?.()
+  // 舟の接岸が変わったフレームから、荷台の受け渡しを確定時と揃える。
+  const freight = box?.kind === 'boat' || box?.kind === 'cart'
+  if (g.tick % 10 === 0 || (freight && g.player.ride)) refreshPanel?.()
   if (g.player.hp <= 0) defeat(g, true)
   else if (resting && !g.player.rest) void record()
 }
