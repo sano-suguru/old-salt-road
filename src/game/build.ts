@@ -1,3 +1,4 @@
+import { inWay } from './clearance'
 import { rise, scarp } from '../world/elevation'
 import { isPatch, patchStrength } from '../world/masonry'
 import { changed, mapVersion } from '../world/district'
@@ -223,12 +224,7 @@ export function preview(g: Game, part: Part, at: Pos, turn: number, moving?: Pro
     if (part === 'roof' && (!b.supports?.length || room))
       return room ? '既に屋根がある' : '屋根の角に支柱か壁が必要'
     if (part === 'bed' && g.weather === '雨' && !covered(g, b, close)) return '床が濡れている'
-    if (
-      part !== 'roof' &&
-      part !== 'floor' &&
-      [g.player, ...g.actors].some((p) => p.hp > 0 && gap(p, b) < 0.32)
-    )
-      return '足元が塞がる'
+    if (part !== 'roof' && part !== 'floor' && inWay(g, b, 0.32)) return '足元が塞がる'
     for (const p of close) {
       if (p.kind === 'stairs' || (p.kind === 'door' && p.house && gap(b, p) < 1))
         return '出入口を塞いでしまう'
@@ -372,7 +368,7 @@ function rescue(g: Game, roof: Prop) {
         barrier(g, b, to, 'sight')
       )
         continue
-      if ([g.player, ...g.actors].some((a) => a.hp > 0 && gap(a, moved) < 0.32)) continue
+      if (inWay(g, moved, 0.32)) continue
       if (
         nearby(g, to, 1.5).some(
           (p) =>
@@ -444,8 +440,7 @@ const halfY = (v: Prop) => (v.kind !== 'post' && v.h > v.w ? v.h / 2 : 0)
 // 端に立つ支柱は重複扱いしない。開口に置かれた収納・人・残る荷物は埋めない。
 function vacant(g: Game, b: Prop, cost: Cost, restorePanel: boolean) {
   if (cartInWay(g, b)) return false
-  if ([g.player, ...g.actors].some((a) => a.hp > 0 && !('z' in a && a.z) && gap(a, b) < 0.32))
-    return false
+  if (inWay(g, b, 0.32)) return false
   const plan = exchangePlan(g, cost, {}, true, undefined, b)
   for (const p of nearby(g, b, Math.hypot(b.w, b.h) / 2)) {
     if (p === b || p.hp <= 0 || p.kind === 'floor' || p.kind === 'roof') continue
