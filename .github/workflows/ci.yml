@@ -71,8 +71,7 @@ jobs:
     if: >-
       github.event_name == 'push' &&
       (contains(github.event.head_commit.message, '[断面確認]') ||
-       contains(github.event.head_commit.message, '[品物確認]') ||
-       contains(github.event.head_commit.message, '[生態確認]'))
+       contains(github.event.head_commit.message, '[品物確認]'))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -90,9 +89,6 @@ jobs:
       - name: 床・手元・備蓄の品を照合し、同じ位置の荷や登録した装備を選ぶ
         if: contains(github.event.head_commit.message, '[品物確認]')
         run: pnpm test:goods
-      - name: 生態の保存と再開を同時刻の実画面で照合する
-        if: contains(github.event.head_commit.message, '[生態確認]')
-        run: pnpm test:wildlife
   roads:
     if: github.event_name == 'push' && contains(github.event.head_commit.message, '[街道確認]')
     runs-on: ubuntu-24.04
@@ -160,8 +156,12 @@ jobs:
           tail -1 coverage/homecoming/1-30.jsonl
           tail -1 coverage/camp/1-30.jsonl
 
+  # 生態の操作は初夜と同じ Chromium を使い、断面と品物の撮影とは並行する。
   dawn:
-    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[初夜確認]')
+    if: >-
+      github.event_name == 'push' &&
+      (contains(github.event.head_commit.message, '[初夜確認]') ||
+       contains(github.event.head_commit.message, '[生態確認]'))
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -171,8 +171,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: sh scripts/chromium.sh --only-shell
       - run: pnpm build
+        if: contains(github.event.head_commit.message, '[初夜確認]')
       - name: 配布版で戸締まりして食事を取り、翌朝の世界を保存し直す
+        if: contains(github.event.head_commit.message, '[初夜確認]')
         run: OSR_DAWN=1 pnpm exec playwright test -c playwright.release.config.ts settle.release.ts --reporter=list
+      - name: 生態の保存と再開を同時刻の実画面で照合する
+        if: contains(github.event.head_commit.message, '[生態確認]')
+        run: pnpm test:wildlife
 
   walk:
     if: github.event_name == 'push' && contains(github.event.head_commit.message, '[一時間確認]')
