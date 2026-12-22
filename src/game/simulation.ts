@@ -1,3 +1,4 @@
+import { traceStep } from '../world/footpath'
 import { inWay, inReach } from './clearance'
 import { standing } from './roofline'
 import { pitch, rise } from '../world/elevation'
@@ -137,6 +138,7 @@ export function respawn(g: Game, job: Job) {
     return
   }
   g.player = player(job, at, true)
+  traceStep(g.visited, at)
   if (bed) g.player.bed = bed.id
   for (const s of g.player.items) s.id = uid(g)
   notify(g, '粗衣と空の肩袋で再出発')
@@ -198,6 +200,7 @@ function walk(g: Game, input: Controls) {
     if (wet) p.wet = Math.min(100, p.wet + 1)
     sound(g, p, wet ? '水音' : '足音', r)
   }
+  return before
 }
 function terrainDamage(g: Game) {
   if (import.meta.env.MODE === 'measure') meter.fight.push(performance.now() - meter.cpu)
@@ -214,7 +217,7 @@ export function step(g: Game, input: Controls) {
     : input.attack && input.guard && p.guard && (input.aim.z || rise(g, p, input.aim) !== 0)
       ? { ...input, pitch: pitch(g, p, input.aim) }
       : input
-  walk(g, input)
+  const before = walk(g, input)
   if (import.meta.env.MODE === 'measure') meter.cpu = performance.now()
   fight(g, combat, terrainDamage)
   const interrupted = !!(
@@ -233,7 +236,8 @@ export function step(g: Game, input: Controls) {
   advanceLife(g, !!p.running, interrupted || !!input.wake || !!input.x || !!input.y)
   if (p.hp <= 0) die(g)
   if (g.tick % 15 === 0 && (p.moving || g.tick % 60 === 0)) discover(g)
-  if (g.tick % 15 === 0 && !g.visited.some((v) => distance(v, p) < 6)) g.visited.push(pos(p))
+  if (before.x !== p.x || before.y !== p.y || before.floor !== p.floor)
+    traceStep(g.visited, p, before)
   for (const a of g.actors) {
     if (a.hp > 0) continue
     a.diedAt ??= g.time
@@ -311,6 +315,7 @@ export function stairs(g: Game, b: Prop) {
       if (blocked(g, at) || g.actors.some((a) => inReach(a, standing) && distance(a, at) < 0.6))
         continue
       Object.assign(g.player, at)
+      traceStep(g.visited, at)
       const hatch =
         (b.id === 'D-yard-return' || b.id === 'D-yard') &&
         g.props.find((p) => p.name === '搬入口の板戸' && p.hp > 0 && p.barred)

@@ -4,10 +4,10 @@ import type { Game, House, Land, Pos, Prop } from '../game/model'
 
 // 21、21A。地上は0〜6143、地下は階ごとの別配列に相当する負の範囲。
 // 区画は参照だけを持ち、所有者・耐久・当たりは常駐する元の物を使う。
+export const districtColumns = 96
 const size = 32,
-  columns = 96,
   rows = 64
-const code = (x: number, y: number, floor: number) => (floor * rows + y) * columns + x
+const code = (x: number, y: number, floor: number) => (floor * rows + y) * districtColumns + x
 export const district = (p: Pos) => code(Math.floor(p.x / size), Math.floor(p.y / size), p.floor)
 
 function cover(
@@ -19,7 +19,7 @@ function cover(
   visit: (id: number) => void,
 ) {
   const x0 = Math.max(0, Math.floor(left / size)),
-    x1 = Math.min(columns - 1, Math.floor(right / size))
+    x1 = Math.min(districtColumns - 1, Math.floor(right / size))
   const y0 = Math.max(0, Math.floor(top / size)),
     y1 = Math.min(rows - 1, Math.floor(bottom / size))
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) visit(code(x, y, floor))
