@@ -11,6 +11,9 @@ qa="$common/old-salt-road-qa.lock"
 # 一つのコアで通し検査を進め、ほかの作業ツリーの撮影を待たせない。
 cpu="$common/old-salt-road-cpu.lock"
 quick="$common/old-salt-road-quick.lock"
+# 型とlintは一つずつ。読み取りだけの整形検査はその間も許し、一括検査の間は両方を止める。
+scan="$common/old-salt-road-scan.lock"
+compiler="$common/old-salt-road-compiler.lock"
 # 画面を直しながら四枚までを取り直す。全量や性能測定とは重ねない。
 if [ "$1" = --draft ]; then
   shift
@@ -28,7 +31,16 @@ if [ "$1" = --cpu ]; then
   fi
   case "${1-}" in
     test) exec flock --verbose "$cpu" nice -n 10 pnpm "$@" --maxWorkers=1 ;;
-    build|lint|typecheck|format:check) exec flock --verbose "$quick" nice -n 10 pnpm "$@" ;;
+    build) exec flock --verbose "$quick" nice -n 10 pnpm "$@" ;;
+    format:check) exec flock --verbose --shared "$scan" nice -n 10 pnpm "$@" ;;
+    lint|typecheck)
+      # 作業ツリーごとに分け、引数でプロジェクトや出力先を変える場合は再利用しない。
+      if [ "$1" = typecheck ] && [ "$#" -eq 1 ]; then
+        set -- typecheck --incremental --tsBuildInfoFile coverage/queue/types.tsbuildinfo
+      fi
+      export GOMAXPROCS=2 RAYON_NUM_THREADS=2
+      exec flock --verbose "$compiler" flock --verbose --shared "$scan" nice -n 10 pnpm "$@"
+      ;;
     test:seeds) exec flock --verbose "$cpu" nice -n 10 pnpm "$@" ;;
     *) echo "CPU用は test、test:quick、test:seeds、build、lint、typecheck、format:check に対応" >&2; exit 2 ;;
   esac
@@ -45,9 +57,9 @@ if [ "$1" = --turns ]; then
   export OSR_TURN_PORT
   exec pnpm "$@"
 fi
-# 一括検査は三つの順番を確保する。撮影だけを確保したまま待つと、
+# 一括検査は四つの順番を確保する。撮影だけを確保したまま待つと、
 # 長い撮影中に空いたCPUで次の単体試験を始められない。
-exec 7>"$quick" 8>"$cpu" 9>"$qa"
+exec 6>"$scan" 7>"$quick" 8>"$cpu" 9>"$qa"
 flock --verbose 9
 if ! flock --nonblock 8; then
   flock --unlock 9
@@ -63,4 +75,13 @@ if ! flock --nonblock 7; then
   flock --verbose 8
   flock --verbose 9
 fi
-pnpm "$@" 7>&- 8>&- 9>&-
+if ! flock --nonblock 6; then
+  flock --unlock 9
+  flock --unlock 8
+  flock --unlock 7
+  flock --verbose 6
+  flock --verbose 7
+  flock --verbose 8
+  flock --verbose 9
+fi
+pnpm "$@" 6>&- 7>&- 8>&- 9>&-

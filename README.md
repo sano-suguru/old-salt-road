@@ -117,7 +117,8 @@ GitHub Actions は push とプルリクエストで `pnpm check`、`pnpm build`�
 
 - 短い負荷予行に限り、`OSR_BRIEF=1 pnpm queue --turns test:measure` で一場面ずつ交替できます。稼働中のブラウザを保ち、出力には待ち時間と撮影時間を別々に出します。90秒の性能測定と実時間の歩行試験は単独で行い、`--turns` を使いません。
 - `OSR_EXPEDITION=1 pnpm queue --cpu test tests/expedition.test.ts` のようにして、撮影中にもCPUの試験を一つずつ進められます。Linuxでの優先度を下げ、Vitestのワーカーを1個にします。`test:seeds` や、ファイルを指定しない `test:quick` も同じ順番を待ちます。
-- `pnpm queue --cpu test:quick tests/audio.test.ts tests/footfalls.test.ts` のように `test:quick` の直後に `.test.ts` ファイルを指定すると、撮影や遠征の途中でも単体試験を一つずつ始められます。`pnpm queue --cpu build`、`lint`、`typecheck`、`format:check` もこの短い作業の順番を使います。ほかの検査が使っている配布ファイルを上書きしないよう、並行する作業は別の作業ツリーで進めます。
-- 一括検査の `pnpm queue check` や `pnpm queue test:measure` は撮影、遠征、短い作業の三つを確保してから実行し、終了まで一緒に使います。計測の際は同じ版の `queue` を使い、ほかに負荷をかけないようにします。
+- `pnpm queue --cpu test:quick tests/audio.test.ts tests/footfalls.test.ts` のように `test:quick` の直後に `.test.ts` ファイルを指定すると、撮影や遠征の途中でも単体試験を一つずつ始められます。`pnpm queue --cpu build` もこの短い作業の順番を使います。ほかの検査が使っている配布ファイルを上書きしないよう、並行する作業は別の作業ツリーで進めます。
+- `pnpm queue --cpu lint` と `pnpm queue --cpu typecheck` は別の順番で一つずつ進めます。引数なしの型検査は前回の結果を同じ作業ツリーの中で再利用します。`pnpm queue --cpu format:check` なら、その間も整形を確認できます。[所要時間の比較](docs/sieve.md)。
+- 一括検査の `pnpm queue check` や `pnpm queue test:measure` は撮影、遠征、短い作業、型・lint・整形の四つを確保してから実行し、終了まで一緒に使います。計測の際は同じ版の `queue` を使い、ほかに負荷をかけないようにします。
 
 `[遠征確認]` を含むpushでは、通常の検査と並行して四職の迂回、設備・乗り物、配布版への引き継ぎを `voyage` で実行します。`[品物確認]` は納屋の操作と品目の検査を追加します。
