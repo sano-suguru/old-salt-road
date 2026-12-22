@@ -50,6 +50,22 @@ export function sections() {
 export class Figures {
   data = new Float32Array(64 * stride)
   count = 0
+  private reserve() {
+    if (this.count * stride >= this.data.length) {
+      const next = new Float32Array(this.data.length * 2)
+      next.set(this.data)
+      this.data = next
+    }
+    return this.count++ * stride
+  }
+  remember(body: Float32Array) {
+    body.set(this.data.subarray((this.count - 1) * stride, this.count * stride))
+  }
+  repeat(body: Float32Array, step: number) {
+    const i = this.reserve()
+    this.data.set(body, i)
+    this.data[i + 12] = step
+  }
   add(
     x: number,
     y: number,
@@ -68,13 +84,8 @@ export class Figures {
     shoe = 0x442f27,
     sideStep = 0,
   ) {
-    if (this.count * stride >= this.data.length) {
-      const next = new Float32Array(this.data.length * 2)
-      next.set(this.data)
-      this.data = next
-    }
+    let i = this.reserve()
     const a = this.data
-    let i = this.count++ * stride
     a[i++] = x
     a[i++] = y
     a[i++] = z

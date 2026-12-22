@@ -2,7 +2,8 @@ import { hidesCrown } from './battlement'
 import { jet, cutWell } from './cistern'
 import { height, pitch as aimPitch, scarp, lowland } from '../world/elevation'
 import { terrainVersion } from '../world/version'
-import { raiseLand } from './elevation'
+import { Ranks } from './ranks'
+import { raiseLand, raiseFaces } from './elevation'
 import { trim } from './horizon'
 import { cutHut } from './cut'
 import { Loads } from './goods'
@@ -20,7 +21,7 @@ import { huntSigns } from './hunt'
 import { missiles } from './missiles'
 import { type Game, type Prop, type Pos, type House, distance } from '../game/model'
 import { buildings, prepare } from '../world/district'
-import { visibleProps, gap, inside, barrier, propRevision, focusPoint } from '../world/space'
+import { visibleProps, gap, inside, barrier, sceneryRevision, focusPoint } from '../world/space'
 import { Batch, margin, pipeline } from './batch'
 import { projection } from './projection'
 import { Paint, type Camera, sparse } from './paint'
@@ -65,6 +66,7 @@ export function compose(draw: Draw, limitBackground = trim) {
     over = new Paint(),
     air = new Paint()
   p.air = air
+  const ranks = new Ranks()
   const loads = new Loads()
   const order = new AirOrder()
   const mask = new Occlusion()
@@ -300,7 +302,7 @@ export function compose(draw: Draw, limitBackground = trim) {
       sparse(c),
       p.hills,
       g.weather,
-      propRevision(g),
+      sceneryRevision(g),
       Math.round(day * 30),
       ...cut,
     ].join('/')
@@ -327,7 +329,7 @@ export function compose(draw: Draw, limitBackground = trim) {
         c.k,
         sparse(c),
         p.hills,
-        propRevision(g),
+        sceneryRevision(g),
         ...homes.map((h) => h.id),
       ].join('/')
       if (world !== g || groundKey !== ground) {
@@ -450,11 +452,12 @@ export function compose(draw: Draw, limitBackground = trim) {
       const home = a.z ? undefined : inside(g, a)
       if (home && home !== current && barrier(g, player, a, 'sight')) continue
       if (import.meta.env.MODE === 'measure') meter.seen.add(a.id)
-      figure(p, g, a, c.blood !== false, c.motion?.sample(a, c.alpha))
+      ranks.draw(p, g, a, c.blood !== false, c.motion?.sample(a, c.alpha))
     }
     const actorEnd = p.count
     const position = c.motion?.sample(player, c.alpha) ?? player
     const rider = ride ? freight(p, g, ride, feet(p, position.x, position.y)) : undefined
+    if (p.hills && p.count > actorEnd) raiseFaces(p, actorEnd)
     const wetStart = p.count
     p.append(waves)
     p.append(water)
@@ -488,7 +491,7 @@ export function compose(draw: Draw, limitBackground = trim) {
     p.append(over)
     weather(air, g, c, homes, visible, marks, cut)
     if (p.hills) {
-      raiseLand(p, wetStart, river)
+      raiseLand(p, actorStart, wetStart - actorStart + river)
       raiseLand(air)
     }
     order.arrange(air)

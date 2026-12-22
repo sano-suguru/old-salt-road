@@ -25,12 +25,14 @@ export function feet(p: Paint, x: number, y: number) {
 }
 
 const far = new WeakSet<Actor>()
-function distant(a: Actor, d: number) {
+export function distant(a: Actor, d: number) {
   if (a.windup || a.cooldown || a.combat?.dash || a.combat?.stare) return false
   if (d <= 18) far.delete(a)
   if (d > 22) far.add(a)
   return far.has(a)
 }
+
+export const deadStep = (frame: number) => Math.sin(frame * gaitRate.dead)
 
 export function figure(
   p: Paint,
@@ -152,7 +154,7 @@ export function figure(
     (a.moving
       ? human
         ? Math.sin(phase) * (a.running ? 1.48 : a.crouch ? 0.86 : 1.26)
-        : Math.sin(frame * gaitRate.dead)
+        : deadStep(frame)
       : 0)
   let sideStep = 0,
     lift = 0
