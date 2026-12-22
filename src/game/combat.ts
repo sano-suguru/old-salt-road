@@ -432,6 +432,25 @@ function investigate(g: Game, a: Actor, heard: Heard) {
   if (heard.via) c.waypoint = pos(heard.via)
   if (investigates(a)) c.returnUntil = g.tick + 2 * duration + 120
 }
+// 08G・I。犬の声は発見時に一度しか届かない。変身や攻撃を取り消さず、
+// 最初に動ける刻から横道へ退く。退避期限は休止中にも進む絶対tick。
+const shiftTicks = 90
+const fleeTicks = 90
+function hearPack(g: Game, a: Actor, s: Attack, heard: Heard | undefined) {
+  const c = state(a)
+  if (c.retreat !== undefined && (!night(g) || g.tick >= c.retreat)) {
+    delete c.retreat
+    delete c.countered
+  }
+  if (c.retreat === undefined && heard?.name === '吠え声' && night(g) && distance(a, heard) <= 10) {
+    // 通常攻撃にだけ戻りがある。未変身なら、この刻に始める変身も待つ。
+    const recovery = a.windup && !c.special ? s.recovery : (a.cooldown ?? 0)
+    const shift = !c.beast && c.special !== 'shift' ? shiftTicks + 1 : 0
+    c.retreat = g.tick + (a.windup ?? 0) + recovery + shift + fleeTicks
+    delete c.countered
+  }
+  return c.retreat === g.tick + fleeTicks
+}
 function think(g: Game, a: Actor, s: Attack, heard: Heard | undefined, actors: Actor[]) {
   const c = state(a),
     name = a.name
@@ -461,12 +480,8 @@ function think(g: Game, a: Actor, s: Attack, heard: Heard | undefined, actors: A
       delete a.target
       delete a.search
       delete c.waypoint
-      prepare(g, a, 'shift', 90, specialVoices.shift!, 12)
+      prepare(g, a, 'shift', shiftTicks, specialVoices.shift!, 12)
       return
-    }
-    if (heard?.name === '吠え声' && distance(a, heard) <= 10 && (c.retreat ?? 0) <= g.tick) {
-      delete c.countered
-      c.retreat = g.tick + 90
     }
     if (g.generatorVersion >= 5 && c.beast && a.hp > 28 && (c.retreat ?? 0) > g.tick) {
       if (!c.countered) {
@@ -1068,6 +1083,7 @@ export function fight(g: Game, input: CombatInput, terrainDamage?: Resolution) {
       continue
     }
     const due =
+      (a.name === '人狼' && hearPack(g, a, s, behavior.newEncounter ? heard : undefined)) ||
       behavior.think ||
       a.hit === 5 ||
       ((sleeping || c.lookSince !== undefined) && behavior.newEncounter)
