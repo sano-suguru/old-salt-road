@@ -18,14 +18,14 @@ export function fire(p: Paint, x: number, y: number, z: number, held = false, id
   const flame = Math.floor(p.seconds * 12) + phase(id)
   const air = p.air ?? p
   p.lamp(x, y, z, p.flash ? 0.89 + noise(flame, 14) * 0.11 : 0.95, held)
-  const colors = [0xb93610, 0xe3550c, 0xff9221, 0xffd334, 0xffffae]
-  for (let i = 0; i < 5; i++) {
-    const drift = (noise(flame, i) - 0.5) * 0.29
-    const length = 0.73 - i * 0.106 + noise(flame + i, 13) * 0.147
-    const shift = (0.07 + drift) * (1 - i * 0.18)
-    air.rod(x, y, z, shift, 0.03, length, 0.235 - i * 0.034, colors[i]!, mat.flame)
+  // 芯、縁、火の粉を一面で転送する。奥行き順で背の高い縁が芯を覆わない。
+  const frame = flame % 12
+  const w = Math.max(0.79, 12 / p.k)
+  air.sprite(x, y, z - 0.022, w, 0.89, white, mat.wick)
+  for (let i = (air.count - 1) * 28; i < air.count * 28; i += 7) {
+    air.data[i + 5] = ((frame % 8) * 16 + air.data[i + 5]! * 16) / 128
+    air.data[i + 6] = (Math.floor(frame / 8) * 16 + air.data[i + 6]! * 12) / 128
   }
-  air.sprite(x, y, z, 0.14, 0.24, 0xfffb91, mat.flame)
 }
 function smoke(p: Paint, g: Game, b: Prop, z: number, count: number) {
   const { x, y } = b

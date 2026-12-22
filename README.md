@@ -94,4 +94,4 @@ GitHub Actions は push とプルリクエストで `pnpm check`、`pnpm build`�
 
 [検収手順と確認範囲](docs/acceptance.md) · [製品仕様](docs/spec.md) · [設定データと回帰テスト](docs/reference/README.md)
 
-同じLinux機で撮影と通し試験が重なる場合、`pnpm queue --turns test:proof`、`pnpm queue --turns test:wildlife`、準備済みの配布版で `pnpm queue --turns exec playwright test -c playwright.release.config.ts` とすると、各試験の境目で次の作業ツリーに順番を渡します。サーバーは検査ごとに起動したままなので、同一ポートを使う作業ツリーが重なる場合は従来の `pnpm queue` を使います。分割は `e2e/turn.ts` を使う撮影・配布版の試験だけに有効です。負荷や長時間の計測には使いません。
+同じLinux機で撮影と通し試験が重なる場合、`pnpm queue --turns test:proof`、`pnpm queue --turns test:wildlife`、準備済みの配布版で `pnpm queue --turns exec playwright test -c playwright.release.config.ts` とすると、各試験の境目で次の作業ツリーに順番を渡します。この3コマンドは空きポートを一つ選び、サーバーは起動したまま交替します。分割は `e2e/turn.ts` を使う撮影・配布版の試験だけに有効です。負荷や長時間の計測には使いません。

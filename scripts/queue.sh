@@ -11,6 +11,8 @@ common=$(git rev-parse --git-common-dir)
 if [ "$1" = --turns ]; then
   shift
   export OSR_TURNS="$(git rev-parse --path-format=absolute --git-common-dir)/old-salt-road-qa.lock"
+  OSR_TURN_PORT=$(node -e 'const server=require("node:net").createServer();server.listen(0,"127.0.0.1",()=>{console.log(server.address().port);server.close()})')
+  export OSR_TURN_PORT
   exec pnpm "$@"
 fi
 exec flock --verbose "$common/old-salt-road-qa.lock" pnpm "$@"

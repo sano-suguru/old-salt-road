@@ -9,6 +9,8 @@ test('20B　戸を閉じた夜の炉と左手の松明', async ({ page }, info) 
     const { start } = await import('../src/game/simulation.ts')
     const { stack } = await import('../src/game/catalog.ts')
     const { compose } = await import('../src/view/scene.ts')
+    const { mat } = await import('../src/view/palette.ts')
+    const { readPixels } = await import('./frames.ts')
     const { pipeline } = await import('../src/view/batch.ts')
     const canvas = document.createElement('canvas')
     canvas.width = 640
@@ -22,7 +24,7 @@ test('20B　戸を閉じた夜の炉と左手の松明', async ({ page }, info) 
       sparks = 0
       opaque = 0
       for (let i = 0; i < p.count; i++) {
-        if (p.data[i * 28 + 4] === 0xfffb91) {
+        if (p.data[i * 28 + 3] === mat.wick) {
           if (i < stop) opaque++
           else sparks++
         }
@@ -46,16 +48,25 @@ test('20B　戸を閉じた夜の炉と左手の松明', async ({ page }, info) 
       if (label === 'rain') g.weather = '雨'
       g.tick = 57
       draw(g, { x: p.x, y: p.y, angle: label === 'turn' ? 210 : 30, k: 24, alpha: 0, low: false })
-      results.push({ label, opaque, sparks, png: canvas.toDataURL().split(',')[1]! })
+      const pixels = readPixels(gl, 640, 360)
+      let core = 0
+      for (let y = 135; y < 164; y++)
+        for (let x = 300; x < 340; x++) {
+          const color = pixels[(359 - y) * 640 + x]!
+          if ((color & 255) > 221 && ((color >> 8) & 255) > 159 && ((color >> 16) & 255) < 180)
+            core++
+        }
+      results.push({ label, opaque, sparks, core, png: canvas.toDataURL().split(',')[1]! })
     }
     return results
   })
   await Promise.all(
-    scenes.map(({ label, opaque, sparks, png }) => {
-      console.log(label, opaque, sparks)
+    scenes.map(({ label, opaque, sparks, core, png }) => {
+      console.log(label, opaque, sparks, core)
       return writeFile(info.outputPath(label + '.png'), Buffer.from(png, 'base64'))
     }),
   )
   for (const s of scenes) expect(s.opaque, s.label).toBe(0)
+  expect(scenes[2]!.core).toBeGreaterThan(scenes[1]!.core + 2)
   expect(scenes[2]!.sparks).toBe(scenes[1]!.sparks + 1)
 })

@@ -110,7 +110,7 @@ void main(){
  if(tile.a==0.)discard;
  vec3 c=tile.rgb*tint;
  float fog=clamp(distance(center,world.xy)*mist,0.,.7);
- if(material==${mat.flame}.||material==${mat.glow}.||material==${mat.smoke}.){
+ if(material==${mat.wick}.||material==${mat.flame}.||material==${mat.glow}.||material==${mat.smoke}.){
   c=mix(c,vec3(.68,.72,.7)*ambient,fog);
  }else if(material!=${mat.ring}.&&material!=${mat.warning}.){
  float shade=texture(depth,shadow.xy).r+.003<shadow.z?1.:0.;

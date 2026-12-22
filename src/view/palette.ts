@@ -24,6 +24,7 @@ export const mat = {
   fringe: 17,
   flame: 18,
   smoke: 19,
+  wick: 20,
 }
 function soft(x: number, y: number, s: number) {
   const i = Math.floor(x / s),
@@ -35,6 +36,33 @@ function soft(x: number, y: number, s: number) {
     (noise(i, j) * (1 - a) + noise((i + 1) % n, j) * a) * (1 - b) +
     (noise(i, (j + 1) % n) * (1 - a) + noise((i + 1) % n, (j + 1) % n) * a) * b
   )
+}
+// 20C。松明の色見本と同じ5色で、切れた火の粉と左右へ揺れる先を12コマ用意。
+// 根元は全てのコマで同じ幅と高さ。16×16の枠のうち上12行を使う。
+const flameColors = [0x8b3c28, 0xcc5726, 0xf58636, 0xf9bf51, 0xffeaa1]
+const knots = [0, -1, -2, -1, 0, 1, 2, 1, 0, 1, 0, -1]
+function wick(x: number, y: number) {
+  const pose = (x >> 4) + 8 * (y >> 4)
+  const row = y % 16
+  if (pose >= 12 || row >= 12) return 0
+  const gap = 11 - row
+  const u = (x % 16) - 7.5
+  const center = knots[pose]! * (gap / 10) ** 2
+  const radius = Math.abs(u - center)
+  if (row < 2) return (pose + row) % 3 === 0 && Math.abs(u - center - 2) < 0.6 ? 0xffbf53 : 0
+  const flicker = noise(pose, row)
+  if (
+    row > 4 &&
+    row < 10 &&
+    Math.abs(u + center * 0.7) > 2.4 &&
+    Math.abs(Math.abs(u + center * 0.7) - (gap * 0.65 + 1.7)) < 1.18 &&
+    (row > 7 || flicker > 0.55)
+  )
+    return row > 7 ? 0xf58636 : 0xcc5726
+  const width = gap <= 2 ? 2.56 : 3.36 - (gap - 2) * 0.42 + flicker * 0.58
+  if (radius > width) return 0
+  const heat = 4.85 - radius * 1.1 - Math.abs(1 - gap) * 0.5
+  return flameColors[Math.max(0, Math.floor(heat))]!
 }
 export function palette() {
   const out = new Uint8ClampedArray(size * size * 4 * Object.keys(mat).length)
@@ -54,6 +82,8 @@ export function palette() {
         v = (r - 0.5) * 0.15
       put(mat.flat, 0xffffff)
       put(mat.flame, 0xffffff)
+      const fire = wick(x, y)
+      if (fire) put(mat.wick, fire)
       put(mat.warning, 0xffffff)
       const cover = h * 0.25 + g * 0.35 + f * 0.26 + r * 0.14
       put(
