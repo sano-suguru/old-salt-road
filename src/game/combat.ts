@@ -300,6 +300,21 @@ function mark(a: Actor, b: Pos, search = 180) {
   a.search = search
   a.angle = angle(a, b)
 }
+// 門幅の両端より一歩先、踏み石の左右2.7mを歩く。目標だけを保存して
+// 追跡の時計は使わない。途中で着地点を塞がれたら歩ける側へ折り返す。
+function patrolGate(g: Game, a: Actor) {
+  const { home, target } = a
+  const patrolling = !a.search && target && target.y === home.y
+  if (patrolling && distance(a, target) >= 0.12 && !blocked(g, target, radius(a))) return
+  const side = (patrolling ? target.x : a.x) > home.x ? -1 : 1
+  for (let i = 6; i >= 0; i--) {
+    const end = { ...home, x: home.x + side * 0.45 * i }
+    if (i && blocked(g, end, radius(a))) continue
+    mark(a, end)
+    delete a.search
+    return
+  }
+}
 function leaveBank(g: Game, a: Actor) {
   const c = state(a)
   if (!c.ignoreFood || !a.target) return
@@ -539,8 +554,8 @@ function think(g: Game, a: Actor, s: Attack, heard: Heard | undefined, actors: A
     if (name === 'トロール' || name === '黒騎士') {
       delete c.warned
       delete c.aggressor
-      if (name === 'トロール' && (c.retreat ?? 0) > g.tick) return
-      mark(a, a.home)
+      if (name === '黒騎士') patrolGate(g, a)
+      else if ((c.retreat ?? 0) <= g.tick) mark(a, a.home)
       return
     }
     if (name === 'バジリスク') {
@@ -826,7 +841,8 @@ function travel(g: Game, a: Actor, s: Attack, dest: Pos, ranks: Ranks) {
     step = Math.min(speed / 30, distance(a, dest))
   a.angle = angle(a, dest)
   const point = forward(a, a.angle, step)
-  if (a.search && !inRange(g, a, point) && inRange(g, a, a)) {
+  const guard = a.name === '黒騎士'
+  if ((guard || a.search) && !inRange(g, a, point) && inRange(g, a, a)) {
     delete c.quarry
     delete c.waypoint
     delete a.search
@@ -836,7 +852,8 @@ function travel(g: Game, a: Actor, s: Attack, dest: Pos, ranks: Ranks) {
   if (c.quarry === g.player.id && distance(a, g.player) < 0.62) return
   move(g, a, point.x - a.x, point.y - a.y, radius(a), a.name === '這う死者')
   const waiting = human(a) && separate(g, a, prev, step, ranks)
-  if (waiting && a.search && !inRange(g, a, a) && inRange(g, a, prev)) Object.assign(a, prev)
+  if ((guard || (waiting && a.search)) && !inRange(g, a, a) && inRange(g, a, prev))
+    Object.assign(a, prev)
   if (g.generatorVersion >= 4 && a.name === '水馬' && onBank && shallows(g, a))
     sound(g, a, '着水音', 8)
   a.moving = distance(a, prev) > 0.001
