@@ -15,7 +15,7 @@ import {
   daylight,
   shallowRefuge,
 } from './trail'
-import { phase, candidates, active, investigates, pursuing } from './activity'
+import { phase, candidates, active, investigates, pursuing, hounds } from './activity'
 import { shallows, shoreTarget, waterCall } from './shore'
 import { warm } from './heat'
 import { soundPath } from '../world/acoustics'
@@ -516,6 +516,8 @@ function think(g: Game, a: Actor, s: Attack, heard: Heard | undefined, actors: A
     return
   }
   const scan = new Patrol(g, a, !!heard || !!a.hit)
+  // 短い見失いでは役割を保ち、捜索が終わってから次の発見で吠える。
+  if (!a.search && c.barked !== undefined) delete c.barked
   if (name === '死んだ猟犬' && g.generatorVersion >= 5) {
     if (c.retreat !== undefined && flankBank(g, a)) return
     const troll = actors.find((b) => b.name === 'トロール' && b.hp && distance(a, b.home) <= 10)
@@ -605,15 +607,27 @@ function think(g: Game, a: Actor, s: Attack, heard: Heard | undefined, actors: A
     return
   }
   if (name === '死んだ猟犬') {
-    const mate = actors.find((b) => b !== a && b.hp && b.name === name)
-    if (!c.barked) {
-      c.barked = true
-      if (!mate?.combat?.barked) sound(g, a, '吠え声', 18)
+    // 格子が離れても組を保つ。相方の視界や目標は共有しない。
+    const dogs = hounds(g)
+    const i = dogs.indexOf(a)
+    const partner = dogs[i % 2 ? i - 1 : i + 1]
+    const mate = partner?.hp && partner.floor === a.floor ? partner : undefined
+    // barked は吠えた先頭が真、声を出さない相方が偽、未発見なら未設定。
+    const answered = mate?.search ? mate.combat?.barked : undefined
+    if (c.barked === undefined) {
+      c.barked = !answered
+      if (answered === undefined) sound(g, a, '吠え声', 18)
     }
     if (mate) {
-      if (mate.id < a.id && d > 4) {
-        const side = forward(target, a.angle + Math.PI / 2, 3)
-        if (inRange(g, a, side) && !blocked(g, side)) a.target = side
+      // 両方に印がある旧記録では、従来通り小さいIDの犬を先頭にする。
+      if (answered && c.barked && mate.id < a.id) c.barked = false
+      if (!c.barked && mate.combat?.quarry === target.id && d > 4) {
+        for (const side of [1, -1]) {
+          const point = forward(target, a.angle + (side * Math.PI) / 2, 3)
+          if (!inRange(g, a, point) || blocked(g, point)) continue
+          a.target = point
+          break
+        }
       }
       if (mate.windup || (mate.cooldown ?? 0) > s.recovery - 15) return
     }
