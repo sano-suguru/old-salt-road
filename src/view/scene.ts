@@ -126,6 +126,11 @@ export function compose(draw: Draw, limitBackground = trim) {
     // 足元だけでは、手を伸ばした先の荷や杭が手前の軒に隠れる。
     const target =
       c.focus && !c.focus.house && c.focus.id !== ride?.id ? focusPoint(c.focus) : undefined
+    // 製材所裏と坑口では、手前の家の屋根を退けても資材が奥の外壁に隠れる。
+    const stock =
+      target && (target.kind === 'scrap' || (target.kind === 'log' && target.name !== '流木'))
+        ? target
+        : undefined
     const cut = new Set<string>()
     if (!current) cutHut(g, p, cut)
     // 視線の通る構えだけを対象にする。壁越しの敵に反応して木を透かさない。
@@ -267,6 +272,7 @@ export function compose(draw: Draw, limitBackground = trim) {
         cut.has(b.house) &&
         (b.kind === 'door' || b.kind === 'wall' || b.kind === 'stone' || b.kind === 'window') &&
         (obscures(p, player, b, 4, 0.31) ||
+          (stock && obscures(p, stock, b, 4, 0.74)) ||
           (stall && b.house === sign?.house && obscures(p, stall, b, 4, 1)) ||
           (vehicle && obscures(p, vehicle, b, 4, 0.77)) ||
           (lift && obscures(p, lift, b, 4, 1)) ||

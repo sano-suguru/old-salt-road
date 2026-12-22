@@ -35,7 +35,7 @@ export function pick(g: Game, kind: Crop, source?: Prop) {
 export function checkOrchards(land: Land, seed: number) {
   const g = start(land, seed, '従士')
   const p = g.player
-  // 1,000シードでは全156点に実際に立てて、そこから対象を選択できるかも調べる。
+  // 1,000シードでは井戸など156点と、林の倒木・銅山の廃材に実際に立てて、そこから対象を選択できるかも調べる。
   // 各集落での往復とは分け、ここではその場所までの歩行距離を主張しない。
   const steps = [
     [1.25, 0],
@@ -44,16 +44,21 @@ export function checkOrchards(land: Land, seed: number) {
     [0, -1.25],
   ] as const
   let points = 0
+  const yards: string[] = []
   for (const b of g.props) {
-    if (!(b.kind in yields || b.kind === 'well') || !b.id.includes('-town-')) continue
+    // 運河の流木も log だが、採集先は製材所裏の倒木だけ。
+    const yard = b.kind === 'scrap' || (b.kind === 'log' && b.name === '倒木')
+    if (!(yard || b.kind in yields || b.kind === 'well') || !b.id.includes('-town-')) continue
+    if (yard) yards.push(b.kind)
+    else points++
     const accessible = steps.some(([dx, dy]) => {
       Object.assign(p, { x: b.x + dx, y: b.y + dy, floor: 0 })
       return !blocked(g, p) && reach(g).includes(b)
     })
     assert(accessible, '採集の足場がない ' + b.id)
-    points++
   }
   assert.equal(points, 6 * 26)
+  assert.deepEqual(yards.toSorted(), ['log', 'scrap'])
   for (const region of 'ABCDEF') {
     const home = centre(region)
     Object.assign(p, home)
