@@ -127,12 +127,29 @@ it.skipIf(process.platform !== 'linux')(
       const look = resolve('scripts/look.sh')
       expect(spawnSync('sh', [look], { cwd, env }).status).toBe(2)
       writeFileSync(join(cwd, 'playwright'), '#!/bin/sh\nprintf "%s\\n" "$@"\n', { mode: 0o755 })
-      const files = ['swatches.e2e.ts', 'sections.gallery.ts', '-g', '着水|23種類']
+      const files = [
+        'swatches.e2e.ts',
+        'torch.gallery.ts',
+        'elm.gallery.ts',
+        'elm|helm',
+        '-g',
+        '着水|23種類',
+        '--grep-invert',
+        'torch.gallery.ts',
+      ]
       expect(
         execFileSync('sh', [look, ...files], { cwd, env, encoding: 'utf8' })
           .trim()
           .split('\n'),
-      ).toEqual(['test', '-c', 'playwright.look.config.ts', ...files])
+      ).toEqual([
+        'test',
+        '-c',
+        'playwright.look.config.ts',
+        '[/]swatches[.]e2e[.]ts$',
+        '[/]torch[.]gallery[.]ts$',
+        '[/]elm[.]gallery[.]ts$',
+        ...files.slice(3),
+      ])
       writeFileSync(
         join(cwd, 'pnpm'),
         '#!/bin/sh\necho "$OSR_TURNS"\necho "$OSR_TURN_PORT"\necho "$@"\ncat >/dev/null\n',
