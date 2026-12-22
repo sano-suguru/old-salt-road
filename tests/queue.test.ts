@@ -9,12 +9,13 @@ const free = (file: string) => spawnSync('flock', ['-n', file, 'true']).status =
 
 // 共有中の作業ツリーや実際の計測を待たせないよう、別のリポジトリで順番を試す。
 it.skipIf(process.platform !== 'linux')(
-  '撮影とCPUは別々に進み、一括検査中だけ両方を止める',
+  '撮影、長い遠征、ファイル指定の反復は別々に進み、一括検査中は全て止める',
   async () => {
     const cwd = mkdtempSync(join(tmpdir(), 'osr-queue-'))
     const script = resolve('scripts/queue.sh')
     const env = { ...process.env, PATH: cwd + ':' + process.env.PATH }
     const cpu = join(cwd, '.git/old-salt-road-cpu.lock')
+    const quick = join(cwd, '.git/old-salt-road-quick.lock')
     const qa = join(cwd, '.git/old-salt-road-qa.lock')
     try {
       execFileSync('git', ['init', '-q'], { cwd })
@@ -26,6 +27,31 @@ it.skipIf(process.platform !== 'linux')(
         encoding: 'utf8',
       })
       expect(args.split('\n')).toContain('test --no-isolate tests/scene.test.ts --maxWorkers=1')
+      async function single(args: string[], channel: string, other: string) {
+        const task = spawn('sh', [script, '--cpu', ...args], { cwd, env })
+        const finished = once(task, 'close')
+        let log = ''
+        task.stdout.on('data', (out) => {
+          log += out
+        })
+        try {
+          await expect
+            .poll(() => log, { timeout: 5000 })
+            .toContain(args[0] === 'build' ? 'build' : '--maxWorkers=1')
+          expect(free(channel)).toBe(false)
+          expect(free(other)).toBe(true)
+          expect(free(qa)).toBe(true)
+        } finally {
+          task.stdin.end()
+          await finished
+        }
+        expect(task.exitCode).toBe(0)
+        expect(free(channel)).toBe(true)
+      }
+      await single(['test:quick', 'tests/items.test.ts'], quick, cpu)
+      await single(['build'], quick, cpu)
+      await single(['test:quick'], cpu, quick)
+      await single(['test', 'tests/expedition.test.ts'], cpu, quick)
       // タイトルなどの操作試験と断面撮影で同じサーバーを一度だけ起動する。
       const look = resolve('scripts/look.sh')
       expect(spawnSync('sh', [look], { cwd, env }).status).toBe(2)
@@ -50,7 +76,7 @@ it.skipIf(process.platform !== 'linux')(
         .split('\n')
       expect(turns).toEqual([qa, expect.stringMatching(/^[1-9]\d+$/), 'test:e2e'])
       expect(Number(turns[1])).toBeLessThan(65536)
-      async function check(busy: string, unused: string) {
+      async function check(busy: string) {
         const occupied = spawn('flock', [busy, 'sh', '-c', 'echo ready && cat >/dev/null'])
         const released = once(occupied, 'close')
         await once(occupied.stdout, 'data')
@@ -72,11 +98,13 @@ it.skipIf(process.platform !== 'linux')(
               { timeout: 5000 },
             )
             .toBe(true)
-          expect(free(unused)).toBe(true)
+          for (const remaining of [qa, cpu, quick])
+            if (remaining !== busy) expect(free(remaining)).toBe(true)
           occupied.stdin.end()
           await expect.poll(() => log, { timeout: 5000 }).toContain('check')
           expect(free(qa)).toBe(false)
           expect(free(cpu)).toBe(false)
+          expect(free(quick)).toBe(false)
         } finally {
           occupied.stdin.end()
           full.stdin.end()
@@ -85,10 +113,12 @@ it.skipIf(process.platform !== 'linux')(
         }
         expect(full.exitCode).toBe(0)
         expect(free(cpu)).toBe(true)
+        expect(free(quick)).toBe(true)
         expect(free(qa)).toBe(true)
       }
-      await check(qa, cpu)
-      await check(cpu, qa)
+      await check(qa)
+      await check(cpu)
+      await check(quick)
     } finally {
       rmSync(cwd, { recursive: true, force: true })
     }
