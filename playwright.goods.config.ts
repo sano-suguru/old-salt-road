@@ -22,6 +22,7 @@ export default defineConfig({
     'platter.gallery.ts',
     'stride.gallery.ts',
     'woodpile.gallery.ts',
+    'mortuary.gallery.ts',
   ],
   outputDir: 'coverage/goods',
 })
