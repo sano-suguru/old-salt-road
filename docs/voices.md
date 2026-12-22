@@ -30,3 +30,16 @@ Chromiumの音声出力をOfflineAudioContextに替え、効果音65％、環境
 pnpm queue --cpu test:quick tests/encounters.test.ts tests/audio.test.ts tests/sound.test.ts
 pnpm queue --turns test:look latch.gallery.ts echo.e2e.ts -g '猟師宅で聞く|人型四種'
 ```
+
+## 葦原で聞き分ける
+
+[旧来の水音と新しい4音](audio/shallows.ogg)　2秒ごとに、旧来の水音、投石、棒で水面を打つ音、衣を引き込まれる水しぶき、水馬が戻る音。仕様08F・08Gで溺死者の手が浮くきっかけを聞き取れるようにした。4種類の音色を分けること自体は演出上の判断。既存の飲水音は残した。
+
+以前は4種類とも飲水時と同じ6つの泡と2つの水音を鳴らし、音が終わるまで0.986秒だった。試作では石の後に雫が目立ち、水馬と引き込みで似た高い飛沫が残った。2案目では雫を控え、水馬は低い二打の間に泡を混ぜた。投石は0.255秒、木が響く棒は0.440秒、衣を引く音は0.605秒、前脚から後脚へ沈む水馬は0.825秒。変更後も一つの出来事で1回、合成に使う音源は最大8個。半径8 m、溺死者の反応、字幕、水面の輪、音声の優先順位はそのまま。
+
+比較用にChromiumで音量1、左右中央、環境音なしで各効果音を個別に録音した。24 kHzの左チャンネルで振幅の絶対値が最後に0.0005を超えた時刻を測り、隣り合う長さが90 ms以上違うこと、投石が水馬より高音寄りであることを検査する。ほかの物音と重なる場面での人による聞き分けは未検証。投石と棒で別の入り江の手を出させる処理、攻撃をかわした後の水馬の帰還、水面の輪は既存のCPU検査で確認できる。
+
+```sh
+pnpm queue --turns test:look shallows.gallery.ts
+pnpm queue --cpu test:quick tests/inlets.test.ts tests/shoreAmmo.test.ts tests/rain.test.ts
+```
