@@ -15,7 +15,7 @@ import { buildings, prepare } from '../world/district'
 import { visibleProps, inside, barrier, propRevision } from '../world/space'
 import { Batch, margin, pipeline } from './batch'
 import { projection } from './projection'
-import { Paint, type Camera } from './paint'
+import { Paint, type Camera, sparse } from './paint'
 import { building, land } from './country'
 import { sight } from './aim'
 import { feet, figure } from './figures'
@@ -216,8 +216,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       bank,
       c.angle,
       c.k,
-      c.low,
-      c.level,
+      sparse(c),
       g.weather,
       propRevision(g),
       Math.round(day * 30),

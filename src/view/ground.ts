@@ -7,7 +7,7 @@ import { nearby } from '../world/space'
 import { type Game, type House } from '../game/model'
 import { water, crossings } from '../world/terrain'
 import { mat, noise } from './palette'
-import { type Camera, type Paint, white, rock } from './paint'
+import { type Camera, type Paint, white, rock, sparse } from './paint'
 
 export function land(p: Paint, g: Game, c: Camera, homes: House[], waves: Paint) {
   const x0 = Math.floor(c.x),
@@ -18,7 +18,7 @@ export function land(p: Paint, g: Game, c: Camera, homes: House[], waves: Paint)
     p.ground(x0, y0, -0.08, 96, 96, 0x1d2827, mat.stone)
     return
   }
-  const low = c.low || (c.level ?? 0) > 1
+  const low = sparse(c)
   meadow(p, x0, y0, radius)
   for (const b of crossings)
     if (Math.abs(x0 - b.x) < radius + 6 && Math.abs(y0 - b.y) < radius + 3) {
