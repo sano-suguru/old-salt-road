@@ -113,3 +113,30 @@ test('19A　家の床と敷いた板は同じ格子点の0 m面より手前で�
     expect(Math.floor(chosen.y)).not.toBe(Math.floor(ground.y))
   }
 })
+
+test('19A 炭焼き林の二本の搬出板は途中の傾斜も裾も指せる。間の土と弓は元の高さ', () => {
+  const { g, b } = steps()
+  b.id = 'A-cellar-6'
+  for (const angle of [30, 120, 210, 300])
+    for (const k of [12, 16, 24]) {
+      for (const s of [-1, 1]) {
+        const x = b.x + s * 0.46
+        for (const run of [0.5, 1.28, 2.61]) {
+          const y = b.y + 0.62 + run
+          const { chosen, ground, dx, dy } = aim(g, angle, k, x, y, 0.46 - 0.16 * run)
+          expect(chosen.x).toBeCloseTo(x, 8)
+          expect(chosen.y).toBeCloseTo(y, 8)
+          expect(ground.x).toBeCloseTo(x - dx, 8)
+          expect(ground.y).toBeCloseTo(y - dy, 8)
+        }
+      }
+      const gap = aim(g, angle, k, b.x, b.y + 3.18, 0)
+      expect(gap.chosen).toEqual(gap.ground)
+      const tie = aim(g, angle, k, b.x, b.y + 1.91, 0.227)
+      expect(tie.chosen.x).toBeCloseTo(b.x, 8)
+      expect(tie.chosen.y).toBeCloseTo(b.y + 1.91, 8)
+    }
+  b.hp = 0
+  const gone = aim(g, 30, 24, b.x + 0.46, b.y + 1.9, 0.2552)
+  expect(gone.chosen).toEqual(gone.ground)
+})
