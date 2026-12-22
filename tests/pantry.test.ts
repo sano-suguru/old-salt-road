@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
-import { stack, transfer, mass, use, registerQuick, useQuick } from '../src/game/items'
+import { stack, transfer, mass, use, registerQuick, useQuick, quickItem } from '../src/game/items'
+import { supplyNote } from '../src/ui/supplies'
 import { transferPlan } from '../src/game/inventory'
 import type { Game } from '../src/game/model'
 import { step, respawn } from '../src/game/simulation'
@@ -168,4 +169,38 @@ test('23　旧版の品目登録と選んだ革袋の現物登録を分け、登
   expect(next.player.food).toBe(85)
   expect(() => parse(JSON.stringify({ ...g, quickRefs: ['spring'] }))).toThrow()
   expect(() => parse(JSON.stringify({ ...g, quickRefs: [5, null, null, null] }))).toThrow()
+})
+
+test('02・06 使える分を登録欄で数え、予備の水と選んだ革袋を取り違えない', () => {
+  const g = provisions()
+  const b = g.props[0]!
+  const show = (i: number) => supplyNote(g, quickItem(g, i))
+  expect(g.quick.map((_, i) => show(i))).toEqual(['1口', '1食', '1枚', '未携行'])
+  const mixed = b.items[0]!
+  g.player.items.push(mixed)
+  b.items.shift()
+  expect(show(1)).toBe('3食')
+  g.time += 300
+  expect(show(1)).toBe('2食')
+  useQuick(g, 1)
+  expect(show(1)).toBe('1食')
+  g.time += 48 * 3600
+  expect(show(1)).toBe('傷み')
+  const before = g.player.food
+  useQuick(g, 1)
+  expect(g.player.food).toBe(before)
+  const s = g.player.items.find((row) => row.item === 'flask')!
+  s.water = 0
+  expect(show(0)).toBe('空')
+  transfer(g, 'stream', b)
+  transfer(g, 'spring', b)
+  expect(show(0)).toBe('4口')
+  registerQuick(g, 0, 'stream')
+  expect(show(0)).toBe('汚水')
+  useQuick(g, 0)
+  expect(g.notice).toContain('汚水')
+  transfer(g, 'stream', b)
+  expect(show(0)).toBe('未携行')
+  useQuick(g, 0)
+  expect(g.notice).toContain('登録した革袋')
 })

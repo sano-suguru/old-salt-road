@@ -232,7 +232,7 @@
   display: flex;
   flex: 1;
   align-items: center;
-  gap: 0.6em;
+  gap: 0.4em;
   padding: 0.2em 0.6em;
 }
 .bag-quick button:disabled {
@@ -353,6 +353,9 @@
 }
 .bag-quick button small {
   margin-left: auto;
+  font-size: 1em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .bag-quick button.registered small,
 .bag-quick button:hover:enabled small {
@@ -370,4 +373,10 @@
   width: 1em;
   height: 1em;
   accent-color: var(--accent);
+}
+.bag-quick button.empty small {
+  color: #efb087;
+}
+.bag-quick button.empty:hover:enabled small {
+  color: inherit;
 }

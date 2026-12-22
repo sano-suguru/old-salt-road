@@ -5,6 +5,7 @@ export default defineConfig({
   testMatch: [
     'goods.gallery.ts',
     'pantry.gallery.ts',
+    'supplies.gallery.ts',
     'rations.gallery.ts',
     'caches.gallery.ts',
     'barter.gallery.ts',
