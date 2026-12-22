@@ -229,3 +229,57 @@ test('20　23種類の断面で三つの配列を往復し、半分の画素は�
   })
   expect(result).toEqual({ calls: [11, 11, 1, 11, 11, 1], changed: 0, colors: 23 })
 })
+
+test('22B 炭焼き林と浅瀬の遠くの枝、視点を戻すと元の姿', async ({ page }, info) => {
+  await page.goto('/e2e/frames.ts')
+  const views = await page.evaluate(async () => {
+    const { valley518 } = await import('../tests/valleyFixture.ts')
+    const { start } = await import('../src/game/simulation.ts')
+    const { compose } = await import('../src/view/scene.ts')
+    const { pipeline } = await import('../src/view/batch.ts')
+    const { readPixels } = await import('./frames.ts')
+    const canvas = document.createElement('canvas')
+    canvas.width = 640
+    canvas.height = 360
+    const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true })!
+    const pipelineDraw = pipeline(gl)
+    const g = start(valley518(), 518, '従士')
+    const images = []
+    let quads = 0
+    const draw = compose((...args) => {
+      const bg = args[7]
+      if (bg) quads = bg.count + (bg.planes?.count ?? 0)
+      pipelineDraw(...args)
+    })
+    for (const [x, y] of [
+      [423, 460],
+      [444, 474],
+    ] as const) {
+      Object.assign(g.player, { x, y })
+      const c = { x, y, k: 12, angle: 30, low: false, alpha: 0 }
+      let first: Uint32Array | undefined
+      for (const level of [1, 2, 1]) {
+        draw(g, { ...c, level })
+        const pixels = readPixels(gl, 640, 360)
+        const png = canvas.toDataURL().split(',')[1]!
+        if (!first) first = pixels
+        else if (level === 1) {
+          if (first.some((v, i) => pixels[i] !== v)) throw Error('段階を戻した後の画面が違う')
+          continue
+        }
+        images.push({ x, level, quads, png })
+      }
+    }
+    return images
+  })
+  for (const x of [423, 444]) {
+    const counts = views.filter((v) => v.x === x).map((v) => v.quads)
+    expect(counts[1]).toBeLessThan(counts[0]! * 0.85)
+  }
+  for (const { x, level, quads } of views) console.log(x, level, quads)
+  await Promise.all(
+    views.map((v) =>
+      writeFile(info.outputPath(v.x + '-' + v.level + '.png'), Buffer.from(v.png, 'base64')),
+    ),
+  )
+})

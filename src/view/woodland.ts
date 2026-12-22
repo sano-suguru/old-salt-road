@@ -9,9 +9,11 @@ export function waysideTree(p: Paint, x: number, y: number, name: string, cut: b
     willow = name === '柳',
     h = fir ? 4.45 + r * 1.55 : 3.35 + r * 1.09,
     bark = willow ? 0x685345 : beam,
+    far = !cut && p.farTree(x, y),
     width = 0.27 + r * 0.17
   p.box(x, y, -0.07, width, width, cut ? 1.66 : h * (fir ? 0.94 : 0.65), bark, mat.wood)
   for (let i = 0; i < 5; i++) {
+    if (far && i % 2) continue
     const a = (i * tau) / 5 + r,
       u = Math.cos(a),
       v = Math.sin(a)
@@ -58,7 +60,7 @@ export function waysideTree(p: Paint, x: number, y: number, name: string, cut: b
     for (let level = 0; level < 5; level++) {
       const span = (1.1 - level * 0.2) * (0.9 + r * 0.25),
         z = h * (0.22 + level * 0.15)
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < 6; i += far ? 2 : 1) {
         const a = (i * tau) / 6 + level * 1.25 + r,
           u = Math.cos(a),
           v = Math.sin(a)
@@ -66,7 +68,7 @@ export function waysideTree(p: Paint, x: number, y: number, name: string, cut: b
           x + u * span,
           y + v * span,
           z + noise(seed + level, i) * 0.3,
-          0.38 + span * 1.18,
+          (0.38 + span * 1.18) * (far ? 1.13 : 1),
           h * 0.28,
           tone(leaf, 0.81 + level * 0.09 - u * 0.18 + v * 0.09),
           mat.leaf,
@@ -78,6 +80,8 @@ export function waysideTree(p: Paint, x: number, y: number, name: string, cut: b
   }
   const leaf = willow ? 0x748543 : r < 0.5 ? 0x597328 : 0x78853b
   for (let i = 0; i < 18; i++) {
+    // 外周の葉と柳の垂れ枝を残し、重なりの多い中心から間引く。
+    if (far && (i < 7 ? i % 2 : i % 3 === 1)) continue
     const a = i * 2.4 + r,
       span = Math.sqrt(i / 18) * 1.58,
       u = Math.cos(a) * span,
@@ -88,7 +92,8 @@ export function waysideTree(p: Paint, x: number, y: number, name: string, cut: b
     if (willow && i >= 7) {
       const length = 1.92 + noise(seed, i + 52) * 1.08
       p.sprite(x + u * 1.36, y + v * 1.36, z - length + 0.43, 0.82, length, tone(c, 1.24), mat.leaf)
-      p.rod(x + u * 1.42, y + v * 1.42, z - 0.52, 0.07, 0, 0.9 - length, 0.064, tone(c, 1.45))
+      if (!far)
+        p.rod(x + u * 1.42, y + v * 1.42, z - 0.52, 0.07, 0, 0.9 - length, 0.064, tone(c, 1.45))
     }
   }
 }
