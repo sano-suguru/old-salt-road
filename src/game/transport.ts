@@ -3,7 +3,7 @@ import { landing } from './dock'
 // 10B節。荷台のID・積荷・座標を一体で更新し、停止中には動かさない。
 import { begin, label } from './items'
 import { accessible, reserve } from './inventory'
-import { notify, pos, sound, type Game, type Pos, type Prop } from './model'
+import { distance, notify, pos, sound, type Game, type Pos, type Prop } from './model'
 import { cartRadius, blocked, nearby, relocate } from '../world/space'
 import { water } from '../world/terrain'
 
@@ -14,11 +14,19 @@ const grip = (b: Pos, a: number) => ({
   floor: b.floor,
 })
 
+function occupied(g: Game, at: Pos) {
+  return g.actors.some((a) => a.hp > 0 && !a.z && a.name !== '鬼火' && distance(a, at) < 0.55)
+}
 function disembark(g: Game, b: Prop): void {
+  if (g.player.ride !== b.id) return
   if (b.kind === 'boat') {
     const land = landing(g, b)
     if (!land) {
       notify(g, '桟橋に寄せてから降りる')
+      return
+    }
+    if (occupied(g, land)) {
+      notify(g, '降り場に誰かいる。少し横に寄せる')
       return
     }
     Object.assign(g.player, land)
@@ -28,20 +36,43 @@ function disembark(g: Game, b: Prop): void {
   notify(g, b.kind === 'boat' ? '桟橋に降りた' : '荷車を放した')
 }
 
-function turn(g: Game, b: Prop): void {
-  const base = b.angle ?? 0
-  // プレイヤーも手元の弧に沿って動く。角をすり抜ける回転は許さない。
-  if (g.player.ride === b.id) {
-    for (let n = 1; n <= 16; n++) {
-      const at = grip(b, base + (n * Math.PI) / 32)
-      if (blocked(g, at)) {
-        notify(g, '取っ手を回す空間が足りない')
-        return
-      }
+// 握る場合も、手を放した状態から回す場合も、立っている側で取っ手に寄る。
+// 途中で柱や人に当たったら乗り手も荷車も動かさない。
+function handle(g: Game, b: Prop) {
+  const p = g.player
+  if (!b.hp) {
+    notify(g, '車輪の取り替えが必要だ')
+    return undefined
+  }
+  if (p.items.some((s) => s.slot === 'hand' || s.slot === 'off')) {
+    notify(g, '両手を空けてから握る')
+    return undefined
+  }
+  const a = Math.atan2(b.y - p.y, b.x - p.x)
+  const at = grip(b, a)
+  const n = Math.max(1, Math.ceil(distance(p, at) / 0.15))
+  for (let i = 1; i <= n; i++) {
+    const q = { x: p.x + ((at.x - p.x) * i) / n, y: p.y + ((at.y - p.y) * i) / n, floor: p.floor }
+    if (blocked(g, q) || occupied(g, q)) {
+      notify(g, '荷車の別の側に回り込む')
+      return undefined
     }
-    Object.assign(g.player, grip(b, base + Math.PI / 2))
+  }
+  return a
+}
+
+function turn(g: Game, b: Prop): void {
+  const base = g.player.ride === b.id ? (b.angle ?? 0) : handle(g, b)
+  if (base === undefined) return
+  for (let n = 1; n <= 16; n++) {
+    const at = grip(b, base + (n * Math.PI) / 32)
+    if (blocked(g, at) || occupied(g, at)) {
+      notify(g, '取っ手を回す空間が足りない')
+      return
+    }
   }
   b.angle = base + Math.PI / 2
+  Object.assign(g.player, grip(b, b.angle))
   notify(g, '荷車の向きを変えた')
 }
 
@@ -52,22 +83,10 @@ function board(g: Game, b: Prop): void {
     return
   }
   if (b.kind === 'cart') {
-    if (!b.hp) {
-      notify(g, '車輪の取り替えが必要だ')
-      return
-    }
-    if (p.items.some((s) => s.slot === 'hand' || s.slot === 'off')) {
-      notify(g, '両手を空けてから握る')
-      return
-    }
-    const a = Math.atan2(b.y - p.y, b.x - p.x)
-    const at = grip(b, a)
-    if (blocked(g, at)) {
-      notify(g, '荷車の別の側に回り込む')
-      return
-    }
+    const a = handle(g, b)
+    if (a === undefined) return
     b.angle = a
-    Object.assign(p, at)
+    Object.assign(p, grip(b, a))
   } else {
     if (!landing(g, b)) {
       notify(g, '桟橋から乗り込む')
@@ -139,6 +158,7 @@ function repair(g: Game, b: Prop): Choice {
 export function transport(g: Game, b: Prop): Choice[] {
   if (b.kind !== 'boat' && b.kind !== 'cart') return []
   const riding = g.player.ride === b.id
+  if (g.player.ride && !riding) return []
   const options: Choice[] = []
   if (b.stage) {
     if (riding)
