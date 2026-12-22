@@ -4,7 +4,7 @@ import { reach, choices } from '../src/ui/interact'
 import { use } from '../src/game/items'
 import { distance, pos } from '../src/game/model'
 
-// 版10、種518。漁師宅で夜霧を待つ。葦原の交点からの相対位置で歩く。
+// 種518。漁師宅で夜霧を待つ。葦原の交点からの相対位置で歩く。
 export function reedCamp(
   g: Game,
   path: (...points: [number, number][]) => void,
@@ -49,11 +49,12 @@ export function reedCamp(
   const well = prop('F-town-1')
   const bed = prop('F-h1-33')
   const water = () => {
-    path([2.55, 32], [2.55, 34])
+    const x = well.x - 2540 - 1.45
+    path([x, 32], [x, well.y - 1570])
     if (flask().water !== 4) doAt(well, '革袋に水をくむ')
     expect(flask().water, g.notice).toBe(4)
     for (let i = 0; i < 4 && p.water < 98; i++) doAt(well, 'その場で水を飲む')
-    path([2.55, 32], [0, 32])
+    path([x, 32], [0, 32])
   }
   const returnHome = () => {
     path([0, 17], [7, 17], [7, 3], [14, 3])

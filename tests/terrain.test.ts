@@ -124,6 +124,7 @@ test('16A 旧版の地表と天気、新版の崖を保存。種518の晴雨と�
     [9, '晴霧雨晴雨雨雨雨霧晴雨雨晴晴霧雨霧霧晴雨晴晴晴晴霧雨晴晴雨晴'],
     [10, last],
     [11, last],
+    [12, last],
   ] as const) {
     const g = start(
       { spawn: centre('B'), props: [], roads: [], houses: [], actors: [] },
@@ -132,7 +133,7 @@ test('16A 旧版の地表と天気、新版の崖を保存。種518の晴雨と�
     )
     g.generatorVersion = version
     const old = parse(JSON.stringify(g))
-    expect(altitude(old, old.player)).toBe(version === 11 ? 16 : 0)
+    expect(altitude(old, old.player)).toBe(version >= 11 ? 16 : 0)
     let actual = ''
     for (let index = 3; index <= 32; index++) {
       old.time = index * 21600 - 7200
