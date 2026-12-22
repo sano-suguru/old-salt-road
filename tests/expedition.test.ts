@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { it, expect } from 'vitest'
+import { residentActions } from '../src/game/village'
 import { generate } from '../src/world/land'
 import { start, step } from '../src/game/simulation'
 import { distance, pos, type Pos, type Prop } from '../src/game/model'
@@ -22,9 +23,27 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
     if (index < 0) throw Error('OSR_FROM は ' + route.join('・') + '・home から指定する')
     const through = process.env.OSR_THROUGH
     if (through && route.indexOf(through) < index) throw Error('OSR_THROUGHが不正')
-    const folder = 'coverage/expedition'
+    const lost = process.env.OSR_LOSS === '1'
+    const folder = lost ? 'coverage/loss' : 'coverage/expedition'
     const file = (leg: string) => folder + '/' + leg + '.json'
     let g = beginAt ? parse(readFileSync(file(beginAt), 'utf8')) : start(generate(518), 518, '従士')
+    // 11A節。出発時に3人の死亡だけを与え、以後は通常の保存と移動を使う。
+    function residents() {
+      const traders = g.actors.filter((a) => a.id.endsWith('-resident'))
+      expect(traders.map((a) => a.name).toSorted()).toEqual(['渡守', '炭焼き', '車大工'].toSorted())
+      return traders
+    }
+    function alone() {
+      for (const trader of residents()) {
+        expect(trader.hp).toBe(0)
+        expect(residentActions(g, trader)).toHaveLength(0)
+      }
+    }
+    if (lost && !beginAt) {
+      for (const trader of residents()) trader.hp = 0
+      reload('全住民死亡')
+      expect(g.props.filter((b) => b.kind === 'boat' && b.stage)).toHaveLength(0)
+    }
     if (beginAt) console.log('途中からの再試験（通し検証の対象外）', beginAt)
     if (process.env.OSR_CHECKPOINTS) mkdirSync(folder, { recursive: true })
     function checkpoint(name: string) {
@@ -33,6 +52,7 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
     function reload(name: string) {
       const snapshot = JSON.stringify(g)
       g = parse(snapshot)
+      if (lost) alone()
       expect(JSON.stringify(g) === snapshot, name + 'の再読込で状態が変わった').toBe(true)
     }
     let running = false
@@ -583,6 +603,21 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
     expect(g.player.food).toBeGreaterThan(20)
     expect(g.player.water).toBeGreaterThan(20)
     log('帰宅')
+    if (lost) {
+      go(at(511, 1506.6))
+      if (!what('板戸').open) act('板戸', '開ける')
+      go(at(511, 1500.6))
+      go(at(510, 1500.6))
+      const shelf = act('食器棚', '中身を見る')
+      take(shelf, 'bread')
+      const before = g.player.food
+      use(g, carrying('bread')!.id)
+      expect(g.player.food).toBeCloseTo(before + 25)
+      expect(carrying('bread')).toBeUndefined()
+      reload('住民のいない村での食事')
+      checkpoint('dinner')
+      log('農家での食事')
+    }
   },
   900000,
 )
