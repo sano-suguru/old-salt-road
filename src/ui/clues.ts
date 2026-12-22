@@ -19,6 +19,7 @@ const names = new Map([
   ['hunt-pack-trace', '犬の足跡'],
   ['hunt-trail-trace', '岸の足跡'],
   ['A-resident-note', '炭焼きの立て札'],
+  ['D-lane-note', '麦穂の立て札'],
   ['E-resident-note', '車大工の立て札'],
   ['F-resident-note', '渡守の立て札'],
   ['F-water-note', '浅瀬の警告札'],

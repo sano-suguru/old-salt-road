@@ -1,3 +1,4 @@
+import { coppice } from './hunt'
 import { placard } from './placard'
 import { cistern } from './cistern'
 import { appleTree } from './pippin'
@@ -250,7 +251,8 @@ export function prop(
       )
       break
     case 'tree': {
-      tree(p, x, y, cut || obstructing)
+      if (b.id.startsWith('D-copse-')) coppice(p, b, cut || obstructing)
+      else tree(p, x, y, cut || obstructing)
       break
     }
     case 'hearth':

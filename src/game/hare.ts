@@ -1,10 +1,23 @@
 import { barrier, blocked, move, nearby } from '../world/space'
-import { distance, pos, type Actor, type Game, type Pos, type Prop } from './model'
+import { distance, pos, type Actor, type Game, type Land, type Pos, type Prop } from './model'
 
 // 林縁では幹の風下に低い葉が茂る。根元の陰と歩ける地点を同じ座標で扱う。
 export function thicket(b: Prop): Pos {
-  const angle = Math.floor(4 * b.x + 7 * b.y) * 2.4
+  const angle =
+    b.id.startsWith('D-copse-') && b.angle !== undefined
+      ? b.angle
+      : Math.floor(4 * b.x + 7 * b.y) * 2.4
   return { floor: b.floor, x: b.x + Math.cos(angle) * 0.94, y: b.y + Math.sin(angle) * 0.94 }
+}
+
+// 巣の周りに木を置くときも、逃げるときの腹の幅と同じ間隔で確かめる。
+export function canReachBrush(g: Land, a: Pos, to: Pos, step = distance(a, to)) {
+  if (barrier(g, a, to)) return false
+  for (let i = 1, n = Math.ceil(step / 0.28); i <= n; i++) {
+    const p = { x: a.x + ((to.x - a.x) * i) / n, y: a.y + ((to.y - a.y) * i) / n, floor: a.floor }
+    if (blocked(g, p, 0.17)) return false
+  }
+  return true
 }
 
 function shelter(g: Game, a: Actor, d: number) {
@@ -18,21 +31,7 @@ function shelter(g: Game, a: Actor, d: number) {
     const facing = (a.x - g.player.x) * (to.x - a.x) + (a.y - g.player.y) * (to.y - a.y)
     if (range < 8.2 || facing < 0 || step < 0.2) continue
     const cost = step + 0.6 * (step + d - range)
-    if (cost >= best || barrier(g, a, to)) continue
-    let clear = true
-    for (let i = 1, n = Math.ceil(step / 0.28); i <= n; i++) {
-      if (
-        blocked(
-          g,
-          { x: a.x + ((to.x - a.x) * i) / n, y: a.y + ((to.y - a.y) * i) / n, floor: a.floor },
-          0.17,
-        )
-      ) {
-        clear = false
-        break
-      }
-    }
-    if (clear) {
+    if (cost < best && canReachBrush(g, a, to, step)) {
       best = cost
       target = to
     }
