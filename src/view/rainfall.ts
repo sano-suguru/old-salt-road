@@ -6,7 +6,7 @@ import { nearby } from '../world/space'
 import { type Paint, type Camera, white, tau } from './paint'
 import { mat, noise } from './palette'
 import { H, W, limit } from './pixels'
-import { paved } from './church'
+import { paved } from '../world/surface'
 import { sinB } from './projection'
 
 const cosB = Math.sqrt(1 - sinB * sinB)
