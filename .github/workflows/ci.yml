@@ -82,7 +82,7 @@ jobs:
           cat coverage/pilgrim/journey.jsonl
           OSR_EXPEDITION=1 OSR_CHECKPOINTS=1 OSR_LOSS=1 pnpm test tests/expedition.test.ts --maxWorkers=1 --reporter=verbose
       - name: 配布版で積み荷を移し、帰宅後に保存して再開する
-        run: OSR_CHAIN=1 OSR_JOURNEYS=1 OSR_REEDS=1 OSR_PORTS=1 OSR_CARGO=1 pnpm test:release
+        run: OSR_CHAIN=1 OSR_JOURNEYS=1 OSR_REEDS=1 OSR_PORTS=1 OSR_CARGO=1 OSR_LEGACY_TRIPS=1 pnpm test:release
   survey:
     if: >-
       github.event_name == 'push' &&
