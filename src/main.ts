@@ -77,9 +77,12 @@ function cancelAction() {
   guard = push = false
   held = -1
 }
-function reset() {
-  nextAngle = angle
-  nextZoom = zoom
+function reset(crossing = false) {
+  // 次の固定更新より先に階段を使っても、直前の旋回と倍率を取り消さない。
+  if (!crossing) {
+    nextAngle = angle
+    nextZoom = zoom
+  }
   keys.clear()
   cancelAction()
   last = performance.now()
@@ -409,7 +412,7 @@ function interact(long: boolean) {
         }
         if (a.risk && work(g)?.name === a.name) risk = a.risk
         if (floor !== g.player.floor) {
-          reset()
+          reset(true)
           cx = g.player.x
           cy = g.player.y
         }
