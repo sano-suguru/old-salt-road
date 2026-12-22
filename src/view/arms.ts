@@ -20,8 +20,43 @@ const edge = 0xfffbe1
 
 // 準備と戻りは2 tickで一コマ。掃引中は毎tickの接触位置と一致させる。
 const poseTick = (elapsed: number) => 2 * Math.floor(Math.max(0, elapsed) / 2)
+// 08C。柄は両手の間隔を固定し、体が人の1.25倍でも斧の先を2.3 mに収める。
+// 攻撃の前に右肩を引き、接触後は逆の肩から刃を下ろす。
+export const knightScale = 1.25
+// 斧は最後の8刻で加速しながら前を横切る。命中の刻は戦闘側で固定。
+function axeSweep(a: Actor) {
+  if (!a.windup) return 0
+  const stroke = Math.max(0, (poseTick(30 - a.windup) - 22) / 8)
+  return stroke ** 1.5
+}
+
+export function drawBack(a: Actor) {
+  if (a.windup) return Math.min(1, poseTick(30 - a.windup) / 22) - axeSweep(a)
+  return 0
+}
+
+function guardAxe(a: Actor) {
+  const t = drawBack(a)
+  const recovery = 1 - Math.min(1, poseTick(33 - (a.cooldown ?? 0)) / 32)
+  const rest = a.cooldown ? recovery : axeSweep(a)
+  const arcEdge = (50 * Math.PI) / 180
+  const az = -0.362 * (1 - t - rest) - arcEdge * t + arcEdge * rest
+  const raise = Math.sin(t * Math.PI)
+  const tuck = Math.sin(rest * Math.PI)
+  const x = 0.233 - 0.167 * t + 0.129 * raise + 0.097 * rest - 0.155 * tuck
+  const y = 0.305 + 0.077 * t - 0.228 * rest - (a.windup ? -0.012 : 0.083) * tuck
+  const z = 0.87 + 0.881 * t + 0.1 * rest
+  const rise = 0.79 - 0.527 * t - 0.959 * rest
+  const reach = Math.sqrt(1.36 ** 2 - rise ** 2)
+  const dx = Math.cos(az) * reach,
+    dy = Math.sin(az) * reach
+  const left: [number, number, number] = [x + dx * 0.22, y + dy * 0.22, z + rise * 0.22]
+  return { key: 'poleaxe', x, y, z, dx, dy, rise, left, guard: false, nocked: false }
+}
+
 // 構え、刃の有効区間、戻りを攻撃と同じ時計で読む。描画時刻で命中を進めない。
 export function grip(a: Actor | Player, id: string) {
+  if ('name' in a && a.name === '黒騎士' && id === 'poleaxe') return guardAxe(a)
   const key = id === 'crudeKnife' ? 'knife' : id === 'crudeStaff' ? 'staff' : id
   const spec = design.weapons.find((w) => w.id === key)
   const arc = ((spec?.arcDeg ?? 65) * Math.PI) / 180

@@ -1,3 +1,5 @@
+import { breastplate, bounces } from './clatter'
+
 // 聞こえる音だけを合成する。乱数列は音源バッファに閉じ、ゲームの抽選は進めない。
 const beds = new WeakMap<BaseAudioContext, AudioBuffer>()
 export function noise(ctx: BaseAudioContext) {
@@ -303,19 +305,42 @@ export function playEffect(
       rub(3920, 2470, 0.082, 0.27 - t * 0.48, t, 0.002)
       tone(886 + 2480 * t, 900 + 2370 * t, 0.064, 0.05, t)
     }
-  } else if (name === '甲冑が鳴る' || name === '鉄への着弾' || name === '攻撃を受ける') {
+  } else if (
+    name === '甲冑が鳴る' ||
+    name === '甲冑が崩れる' ||
+    name === '鉄への着弾' ||
+    name === '攻撃を受ける'
+  ) {
     // 金属板の非整数倍の響き。黒騎士が振りかぶる長い三打とは分ける。
-    const scale = name === '甲冑が鳴る' ? 0.72 : name === '鉄への着弾' ? 1.26 : 1
+    const armour = name === '甲冑が鳴る' || name === '甲冑が崩れる'
+    const scale = armour ? 0.72 : name === '鉄への着弾' ? 1.26 : 1
     rub(4750, 1400, 0.136, 0.48, 0, 0.001)
     rub(2570, 5560, 0.174, 0.246, 0.014, 0.013)
     tone(1243 * scale, 1238 * scale, 0.18, 0.076, 0.003)
     tone(742 * scale, 727 * scale, 0.345, 0.108)
     tone(1841 * scale, 1814 * scale, 0.47, 0.086, 0.001)
     tone(2680 * scale, 2667 * scale, 0.242, 0.082, 0.002)
-    if (name === '甲冑が鳴る') {
+    if (armour) {
       rub(2160, 575, 0.23, 0.48, 0.026)
       tone(916, 908, 0.21, 0.081, 0.071)
     } else if (name === '攻撃を受ける') knock(159, 0.013)
+    if (name === '甲冑が崩れる') {
+      // 肩の留め具が外れ、胸甲が石を打つ。空の兜だけ短く二度跳ね返る。
+      rub(3480, 1550, 0.25, 0.25, 0.145, 0.027)
+      tone(2176, 2150, 0.22, 0.047, 0.188)
+      rub(2010, 372, 0.28, 0.45, breastplate, 0.002)
+      tone(126, 68, 0.31, 0.25, breastplate)
+      tone(376, 362, 0.34, 0.15, breastplate + 0.003)
+      tone(977, 959, 0.29, 0.09, breastplate + 0.013)
+      for (const [i, when] of bounces.entries()) {
+        const k = 0.59 ** i
+        rub(3860, 786, 0.173, 0.41 * k, when, 0.001)
+        tone(568, 559, 0.44, 0.157 * k, when)
+        tone(1470, 1463, 0.5, 0.114 * k, when + 0.002)
+        tone(2399, 2368, 0.23, 0.072 * k, when + 0.004)
+      }
+      rub(970, 199, 0.39, 0.092, bounces[2] + 0.008, 0.067)
+    }
   } else if (name === '肉を打つ' || name === '負傷') {
     // 布がこすれる短い音と低く沈む打音。自分が負傷したときは息が漏れる。
     rub(1100, 177, 0.15, 0.5, 0, 0.002)

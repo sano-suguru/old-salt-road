@@ -7,7 +7,8 @@ import type { Rider } from './freight'
 import { animal, towline, hunterTrim } from './fauna'
 import { telegraph } from './threat'
 import { winged } from './winged'
-import { carry, grip, elevate } from './arms'
+import { fallen, visor } from './armour'
+import { carry, grip, elevate, knightScale, drawBack } from './arms'
 import { sinB, cosB } from './projection'
 import { remains, type Actor, type Game, type Player } from '../game/model'
 import { anchorDelta } from './pixels'
@@ -76,25 +77,18 @@ export function figure(
       return
     }
   }
-  if (a.hp <= 0 && !human && name === '黒騎士') {
-    // 留め具が外れ、空の兜が胸甲から少し離れて転がる。
-    const turn = a.angle
-    const roll = 0.64 + 0.53 * Math.min(1, Math.max(0, (g.time - (a.diedAt ?? g.time)) / 12))
-    const hx = x + roll * Math.cos(turn),
-      hy = y + roll * Math.sin(turn)
-    p.box(x, y, 0.09, 1.14, 0.56, 0.22, iron, 0, turn)
-    p.box(x, y, 0.294, 0.79, 0.697, 0.17, 0x43434a, 0, turn)
-    p.box(x, y, 0.461, 0.64, 0.561, 0.029, 0x1a191d, 0, turn)
-    p.box(hx, hy, 0.088, 0.45, 0.48, 0.387, iron, 0, turn + roll)
-    p.box(hx, hy, 0.469, 0.343, 0.352, 0.03, 0x141419, 0, turn + roll)
+  const knight = !human && name === '黒騎士'
+  if (knight && a.hp <= 0) {
+    fallen(p, g, a, x, y)
     return
   }
+  const shoulder = knight ? drawBack(a) : 0
   const giant = name === '納骨堂の巨人'
   const hunter = name === '人狼'
   const shifting = hunter && a.combat?.special === 'shift'
   const ghoul = name === '食屍鬼'
   const shrinking = ghoul && a.combat?.special === 'leap'
-  const scale = giant ? 2 : name === 'トロール' ? 1.47 : name === '黒騎士' ? 1.25 : 1
+  const scale = giant ? 2 : name === 'トロール' ? 1.47 : knight ? knightScale : 1
   const highlight = a.hp > 0 && p.flash && (a.hit ?? 0) > 0
   const gear = human ? outfit(a) : undefined
   const armored =
@@ -105,7 +99,7 @@ export function figure(
     wright = name === '車大工',
     ferryman = name === '渡守'
   const villager = hunter || burner || wright || ferryman
-  const skin = human || villager ? 0xe3a36f : 0xa29e77
+  const skin = knight ? iron : human || villager ? 0xe3a36f : 0xa29e77
   const workshirt = burner ? 0x505347 : wright ? 0xd6b982 : ferryman ? 0x386573 : 0x75634e
   const cloth = highlight
     ? 0xd05c40
@@ -427,8 +421,7 @@ export function figure(
   const off = rider ? undefined : a.items.find((s) => s.slot === 'off')
   const raised = human && !!a.guard && off?.wear !== 0
   const weapon = rider ? undefined : a.items.find((s) => s.slot === 'hand')
-  const hand =
-    weapon?.item ?? (name === '黒騎士' ? 'greatsword' : name === 'トロール' ? 'club' : '')
+  const hand = weapon?.item ?? (knight ? 'poleaxe' : name === 'トロール' ? 'club' : '')
   const load = cargo(hand, weapon?.count ?? 1)
   const wheel = hand === 'wheel'
   const reachLoad = hand === 'panel' ? 0.59 : 0.39
@@ -512,10 +505,11 @@ export function figure(
       box(u, v, w - 0.124, 0.192, 0.187, 0.093, 0x96dad3)
       rod(u, v, w + 0.056, 0.057, 0, 0.187, 0.065, 0xe0fbff)
     }
+    const joint = lean - shoulder * (side === 1 ? 0.275 : 0.065)
     const elbowY = (0.31 * side + v) / 2 + side * 0.094
-    const elbowX = (u + lean) / 2 - 0.088,
+    const elbowX = (u + joint) / 2 - 0.088,
       elbowZ = (1.22 + w) / 2 - 0.12
-    rod(lean, 0.31 * side, 1.22, elbowX - lean, elbowY - 0.31 * side, elbowZ - 1.22, 0.18, cloth)
+    rod(joint, 0.31 * side, 1.22, elbowX - joint, elbowY - 0.31 * side, elbowZ - 1.22, 0.18, cloth)
     rod(elbowX, elbowY, elbowZ, u - elbowX, v - elbowY, w - elbowZ, 0.15, cloth)
     if (gear && !gear.rough) {
       const du = u - elbowX,
@@ -542,23 +536,27 @@ export function figure(
       for (const d of [-0.09, 0, 0.09])
         box(lean + reach * 0.76 + d, 0.33, base + 0.05, 0.045, 0.27, 0.12, dark)
     }
-    box(
-      lean + (human ? 0.243 : 0.215),
-      0.085 * side,
-      1.47,
-      0.038,
-      0.072,
-      0.077,
-      wind ? 0xff9933 : iron,
-    )
+    if (!knight)
+      box(
+        lean + (human ? 0.243 : 0.215),
+        0.085 * side,
+        1.47,
+        0.038,
+        0.072,
+        0.077,
+        wind ? 0xff9933 : iron,
+      )
   }
-  if (!human && name === '黒騎士') {
-    box(0.032, 0, 1.451, 0.487, 0.521, 0.318, iron)
-    box(0.281, 0, 1.561, 0.037, 0.477, 0.073, 0x131117)
-    box(0.289, 0, 1.487, 0.066, 0.077, 0.207, 0x6b6152)
+  if (knight) {
+    visor(box)
+    box(0.255, 0, 0.86, 0.122, 0.502, 0.444, 0x464550)
+    box(0.324, 0, 0.87, 0.058, 0.075, 0.43, 0x77717a)
+    box(0.119, 0, 0.761, 0.421, 0.593, 0.087, 0x815032)
     for (const j of [-1, 1]) {
-      box(wind ? -0.141 : 0.011, 0.329 * j, 1.232, 0.489, 0.252, 0.228, 0x383841)
-      box(wind ? -0.137 : 0.011, 0.329 * j, 1.233, 0.502, 0.269, 0.054, 0x887151)
+      const u = 0.041 - shoulder * (j === 1 ? 0.24 : 0.048)
+      box(u, 0.337 * j, 1.21, 0.497, 0.264, 0.211, 0x4d4b56)
+      box(u, 0.337 * j, 1.216, 0.516, 0.277, 0.052, 0xc18f55)
+      box(u, 0.337 * j, 1.421, 0.414, 0.207, 0.067, 0x686372)
     }
   } else if (human && gear) dress(a, gear, lean, box, rod)
   else if (armored) box(lean, 0, 1.548, 0.48, 0.48, 0.073, iron)

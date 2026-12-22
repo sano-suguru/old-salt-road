@@ -1,3 +1,4 @@
+import { challenge } from './gate'
 import { reedCamp } from './reed'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { it, expect } from 'vitest'
@@ -298,22 +299,10 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
     function gate() {
       const p = g.player,
         knight = g.actors.find((a) => a.name === '黒騎士')!
+      checkpoint('knight')
       // 大振りの外を回り、剣を振る持久力を残して背側から当てる。
       for (let i = 0; i < 2300 && p.hp && knight.hp; i++) {
-        const d = distance(p, knight)
-        const a = Math.atan2(knight.y - p.y, knight.x - p.x)
-        const evade = !!knight.windup
-        const dir = a - (evade ? Math.PI / 2 - 0.115 : 0)
-        const speed = evade || d > 1.3 ? 1 : 0
-        step(g, {
-          x: speed * Math.cos(dir),
-          y: speed * Math.sin(dir),
-          attack: !evade && d < 1.53 && p.stamina >= 16,
-          guard: false,
-          push: false,
-          run: evade && p.stamina >= 28,
-          aim: knight,
-        })
+        step(g, challenge(p, knight))
       }
       expect(knight.hp, JSON.stringify([pos(knight), pos(p), p.hp, g.notice])).toBe(0)
       expect(p.hp).toBeGreaterThan(0)
