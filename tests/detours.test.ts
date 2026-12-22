@@ -109,6 +109,10 @@ const paths: Walk[] = [
     hour: 15,
     start: [1479, 386],
     route: [
+      [1471, 391],
+      [1469, 393],
+      [1461, 393],
+      [1461, 383.8],
       [1466, 383],
       '下る',
       [1460, 385.5],
@@ -270,7 +274,8 @@ function pass(land: Land, job: Job, path: Walk) {
         x: dest.x - p.x,
         y: dest.y - p.y,
         aim: dest,
-        run: true,
+        // 番所の南を歩き、建物の西端から走る。入口に足音を届けず持久を残す。
+        run: !path.foes.includes('m9') || p.floor < 0 || p.x <= 1462 || p.y < 386,
         attack: false,
         push: false,
         guard: false,
