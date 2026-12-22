@@ -1,3 +1,4 @@
+import { onGrate } from './millrace'
 import { footfalls, footfallCaption } from './footfalls'
 import { windPhase, gust as windStrength } from '../game/sky'
 import { throughGrate } from '../world/grate'
@@ -141,7 +142,10 @@ export function footing(g: Game, p: Pos): Footing {
     if (Math.abs(p.x - b.x) <= b.w / 2 && Math.abs(p.y - b.y) <= b.h / 2)
       return g.generatorVersion >= 4 && b.name === '林の小橋' ? 'wood' : 'stone'
   }
-  if (g.houses.some((h) => paved(h, p.x, p.y))) return 'stone'
+  for (const h of g.houses) {
+    if (paved(h, p.x, p.y)) return 'stone'
+    if (onGrate(h, p.x, p.y)) return 'wood'
+  }
   if (inside(g, p)) return 'wood'
   for (const b of nearby(g, p, 3.6)) {
     if (
@@ -400,6 +404,12 @@ function mixSound(
           const actor = cue.actor
           if (voice && actor)
             voice.interrupted = () => g.tick < cue.until && (!actor.windup || actor.hp <= 0)
+          // 加工は25秒。最後の1秒で止まり、残りの一往復を鳴らさない。
+          if (voice && (n.name === '製材台' || n.name === '水車')) {
+            const motor = nearby(g, n, 0).find((b) => b.name === n.name && b.kind === 'facility')
+            const end = motor?.ready
+            if (end) voice.interrupted = () => g.time >= end || motor?.ready !== end
+          }
           // 足元で出した音を移動するたびに背後に振らない。
           if (!voice || ownStep(n.name) || distance(g.player, n) < 0.4) return voice
           let previous = pan

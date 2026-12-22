@@ -223,7 +223,7 @@ export function weather(
     if (b.kind === 'facility' && b.name === '水車') {
       // 加工中の水輪と同じコマで、材質反応を描いた残りの枠に飛沫を収める。
       const turn = machinePhase(p, g, b)
-      if (!turn) continue
+      if (!b.ready || b.ready <= g.time) continue
       for (let i = 0; i < 7 && n < budget.particles; i++) {
         const q = (turn * 2 + i / 7) % 1
         const x = b.x + noise(i, 9) - 0.5,

@@ -1,3 +1,4 @@
+import { motorPeriod, processTime, progressTicks } from './machinery'
 import { weatherVersion } from '../world/version'
 import { reserve, type Cost } from './inventory'
 import { clock, ticksPerHour, warningTicks, skyClock, interval } from './sky'
@@ -340,7 +341,7 @@ function machine(g: Game, p: Prop): Choice[] {
       choice(`${task} · 10分`, () => {
         if (!exchange(g, saw ? { log: 1 } : loom ? { straw: 2 } : { grain: 2 }, {}, false, true))
           return
-        p.ready = g.time + 600
+        p.ready = g.time + processTime
         notify(g, `${p.name}を動かした`)
         sound(g, p, p.name, saw ? 22 : loom ? 4 : 16)
       }),
@@ -401,7 +402,7 @@ function facility(g: Game, p: Prop): Choice[] {
         return [
           timed(g, p, p.stage ? '水路のごみを払う' : '止め木を外す', 4, () => {
             p.stage = (p.stage ?? 0) + 1
-            notify(g, p.stage === 1 ? '止め木を外した' : '製材台が動いた')
+            notify(g, p.stage === 1 ? '止め木を外した' : '水路を通した。丸太を載せられる')
           }),
         ]
       return machine(g, p)
@@ -690,7 +691,7 @@ function advanceMachines(g: Game) {
     switch (p.name) {
       case '製材台':
       case '水車':
-        if (p.ready && g.time < p.ready && g.tick % 60 === 0)
+        if (p.ready && g.time < p.ready && progressTicks(p.ready, g.time) % motorPeriod === 0)
           sound(g, p, p.name, p.name === '製材台' ? 22 : 16)
         break
       case '教会の雨樋':

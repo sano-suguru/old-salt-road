@@ -1,5 +1,6 @@
 import { canvas } from './marsh'
 import { alehouse } from './tavern'
+import { raceway } from './millrace'
 import type { House } from '../game/model'
 import { centre } from '../world/terrain'
 import { type Paint, beam, cream, dark, iron, oak, rock, white, wood, tone } from './paint'
@@ -82,6 +83,7 @@ export function homestead(
   const front = /^[A-F]-/.test(h.id) ? Math.sign(centre(h.id[0]!).y - y) || 1 : 1
   const yard = backyards && name === '農家' ? -front : front
   flagstones(p, h, yard)
+  if (h.id === 'A-h0' && h.name === '製材所') raceway(p, h)
   ruts(p, h, front)
   if (name === '農家') {
     threshold(p, h, front, cut)
