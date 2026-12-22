@@ -2,6 +2,7 @@ import design from '../../data/design.json'
 import { stack } from '../game/catalog'
 import { distance, pos, region, type Land, type Pos, type Prop } from '../game/model'
 import { worldRoll } from './random'
+import { cartRadius } from './space'
 import { ridge } from './ridge'
 import { at, water } from './terrain'
 import { generatorVersion, roadsideVersion } from './version'
@@ -202,7 +203,7 @@ export function roadside(g: Land, seed: number) {
       // 曲がり角では進行方向の法線が隣の区間を横切り得る。箱と石垣の
       // 半対角に通行幅を足して調べ、目印を動かさず一組だけ外側へ寄せる。
       const cache = n === 2 || n === count - 2
-      const lane = route.cart ? 0.9 : 0.3
+      const lane = route.cart ? cartRadius : 0.3
       const clear = (s: number) =>
         !path.near(side(s * 4.8), 1.8 + lane) &&
         (!cache || !path.near(side(s * 5.9, -2.5), 0.57 + lane))

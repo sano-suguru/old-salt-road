@@ -3,7 +3,7 @@ import { InvalidLayout } from './alternative'
 import design from '../../data/design.json'
 import { distance, region, type Land, type Pos, type Prop } from '../game/model'
 import { at } from './terrain'
-import { barrier, blocked, nearby, gap, inside } from './space'
+import { cartRadius, barrier, blocked, nearby, gap, inside } from './space'
 
 /** 操作できる床への歩行距離。0.5 m 格子上で斜めの両脇も通れる場合だけ結ぶ。 */
 export function walkDistances(
@@ -201,7 +201,7 @@ export function checkPassages(g: Land) {
         total += d
         for (let j = 0; j < d; j += 0.5) {
           const p = at(a.x + ((b.x - a.x) * j) / d, a.y + ((b.y - a.y) * j) / d)
-          if (blocked(g, p, road.cart ? 0.9 : 0.3))
+          if (blocked(g, p, road.cart ? cartRadius : 0.3))
             throw new InvalidLayout('街道を通れない ' + k + ' ' + p.x + ',' + p.y)
         }
       }

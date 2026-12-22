@@ -54,7 +54,7 @@ test('G02　倒木と、予備庫の中に閉じ込めた唯一の鍵を検出�
 test('鍵番の棚の鍵だけで予備庫を開けられる。再読込後は鍵を置いても出られる', () => {
   const { g, part } = world()
   const gate = part('store')
-  expect(g.generatorVersion).toBe(8)
+  expect(g.generatorVersion).toBe(9)
   const approach = at(597, 1492, -1)
   Object.assign(g.player, approach)
   g.player.items.push(stack('other', 'key'))

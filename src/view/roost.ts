@@ -7,13 +7,18 @@ const sides = [-1, 1]
 const slate = 0x575b60,
   ash = 0xcab996,
   rust = 0x983e2d
-function trace(p: Paint, b: Prop) {
+function trace(p: Paint, b: Prop, cut: boolean) {
   const { x, y } = b
   if (b.name === '踏み石') {
     // 木戸の左右で同じ赤錆の帯が途切れる。門扉が開いても石の側柱は残す。
     for (const s of sides) {
       const u = x + s * 1.64,
         v = y + 4
+      if (cut) {
+        p.box(u, v, 0.02, 0.61, 0.67, 0.45, 0x91826b, mat.stone)
+        p.box(u, v, 0.47, 0.72, 0.74, 0.17, slate)
+        continue
+      }
       p.box(u, v, 0.02, 0.61, 0.67, 2.48, 0x91826b, mat.stone)
       for (const z of [0.16, 1.71, 2.45]) p.box(u, v, z, 0.72, 0.74, 0.17, slate)
       p.box(u, v, 2.62, 0.59, 0.61, 0.21, rock, mat.stone)
@@ -135,7 +140,7 @@ function thatch(p: Paint, b: Prop) {
 export function roost(p: Paint, b: Prop, cut: boolean) {
   if (!b.hp && b.kind !== 'roof') return
   if (b.kind === 'sign') {
-    trace(p, b)
+    trace(p, b, cut)
     return
   }
   const { x, y, w, h } = b

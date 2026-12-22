@@ -1,3 +1,4 @@
+import { rampart, checkRampart } from './rampart'
 import { lanes, checkLanes } from './lanes'
 import { clusters, checkClusters } from './clusters'
 import { masonry } from './masonry'
@@ -699,6 +700,7 @@ function create(seed: number) {
   inlets(g, seed)
   ambush(g)
   roadside(g, seed)
+  rampart(g, seed)
   secureApproach(g)
   const reserved = new Set(
     g.actors.filter((a) => !a.id.includes('-dead') || ambushRole(a.id) === 1),
@@ -718,5 +720,6 @@ function create(seed: number) {
   checkFurnace(g)
   checkInlets(g)
   checkRoadside(g)
+  checkRampart(g)
   return { land: g, raids, groups, metrics: survey(g), lengths: checkPassages(g) }
 }

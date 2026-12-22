@@ -202,14 +202,18 @@ export function machine(p: Paint, g: Game, b: Prop) {
     case '城門':
     case '地下倉の横木': {
       const q = b.open ? 1 : currentOrder(g, b.name === '城門' ? '門の閂を引く' : '横木を抜く')
-      for (const s of signs) p.box(x + s * 0.43, y, 0.08, 0.21, 0.35, 1.21, beam)
-      const bar = x + q * 0.89
+      // 城門の閂は台ごと溝を滑る。開けたあとに荷車の真下に柱を残さない。
+      const sliding = b.name === '城門'
+      const base = x + (sliding ? q * 1.96 : 0)
+      if (sliding) for (const s of signs) p.ground(x + 1, y + s * 0.13, 0.083, 3.18, 0.08, iron)
+      for (const s of signs) p.box(base + s * 0.43, y, 0.08, 0.21, 0.35, 1.21, beam)
+      const bar = sliding ? base : x + q * 0.89
       p.box(bar, y, 0.92, 1.61, 0.24, 0.24, oak)
       for (const d of [-0.72, -0.49, 0.52]) {
         p.box(bar + d, y, 0.9, 0.109, 0.31, 0.277, iron)
         p.box(bar + d, y, 1.175, 0.066, 0.075, 0.037, cream)
       }
-      p.box(x + q * 0.89 + 0.64, y, 0.81, 0.17, 0.29, 0.54, iron)
+      p.box(bar + 0.64, y, 0.81, 0.17, 0.29, 0.54, iron)
       p.box(bar + 0.64, y, 1.34, 0.21, 0.31, 0.125, cream)
       return
     }

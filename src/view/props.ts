@@ -110,7 +110,56 @@ function wall(p: Paint, b: Prop, home: House | undefined, cut: boolean) {
     return
   }
   if (b.kind === 'stone' && !home) {
-    part(0, 0, d, Math.min(w, h), b.name === '石壁' && !low ? 2.6 : 0.65, rock, mat.stone)
+    const depth = Math.min(w, h)
+    const fort = b.id.startsWith('B-rampart-') || (b.id.startsWith('B-town-') && b.name === '石壁')
+    if (fort) {
+      // 門から続く狭間。実際に歩ける切れ目では笠石も途切れる。
+      part(0, 0, d, depth, low ? 0.47 : 1.89, 0x96907e, mat.stone)
+      part(0, 0.06, d, depth + 0.08, 0.31, 0x646255, mat.stone)
+      part(0, low ? 0.47 : 1.89, d, depth + 0.065, 0.13, 0x938875, mat.stone)
+      if (vertical) {
+        // 破れた塀の脇から庇へ。車輪の轍とは違う靴幅の泥跡。
+        const foot = x - Math.sign(x - 1480) * 1.18
+        for (let j = 0; j < 14; j++) {
+          const v = y + h / 2 + 1.55 - j * 0.52
+          p.ground(
+            foot + (j % 2 ? 0.12 : -0.12),
+            v,
+            0.082,
+            0.12,
+            0.26,
+            j % 2 ? 0x6f5038 : 0x856442,
+            0,
+            (j % 2 ? 1 : -1) * 0.22,
+          )
+        }
+      }
+      if (low) return
+      const n = Math.round(d / 1.51),
+        span = d / n
+      for (let i = 0; i < n; i++) {
+        const u = (i + 0.5) * span - d / 2
+        const wear = noise(x + i, y)
+        const width = span * (wear < 0.23 ? 0.34 : 0.54)
+        const rise = wear < 0.23 ? 0.09 + wear : 0.48
+        part(u, 2.02, width, depth, rise, rock, mat.stone)
+        part(
+          u,
+          2.02 + rise,
+          width + 0.075,
+          depth + 0.075,
+          0.105,
+          wear < 0.34 ? 0x777553 : tone(0xaba18e, 0.81 + wear * 0.21),
+          mat.stone,
+        )
+      }
+      if (!vertical) {
+        part(0, 0.17, 0.67, depth + 0.29, 1.09, 0x817b72, mat.stone)
+        part(0, 1.26, 0.76, depth + 0.34, 0.15, 0x8e856f, mat.stone)
+      }
+      return
+    }
+    part(0, 0, d, depth, b.name === '石壁' && !low ? 2.6 : 0.65, rock, mat.stone)
     return
   }
   part(0, 0, d, 0.31, 0.42, rock, mat.stone)

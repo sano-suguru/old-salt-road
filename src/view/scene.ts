@@ -154,9 +154,13 @@ export function compose(draw: ReturnType<typeof pipeline>, limitBackground = tri
       if (
         b.kind === 'door' &&
         b.name === '城門' &&
-        (obscures(p, player, b, 4) || (latch && obscures(p, latch, b, 4, 0.85)))
-      )
+        (obscures(p, player, b, 4) ||
+          (latch && obscures(p, latch, b, 4, 0.85)) ||
+          (vehicle && obscures(p, vehicle, b, 4, 0.77)))
+      ) {
         cut.add(b.id)
+        cut.add('roost-B-threshold')
+      }
       // 屋外から軒の裏を歩く場合には、奥側の壁も人の前に来る。
       if (
         b.house &&
@@ -205,7 +209,8 @@ export function compose(draw: ReturnType<typeof pipeline>, limitBackground = tri
           b.id.startsWith('road-') ||
           b.name === '搬入口の板戸' ||
           b.name === '回廊の柱') &&
-        obscures(p, player, b, 4)
+        (obscures(p, player, b, 4) ||
+          (vehicle && b.name === '石壁' && obscures(p, vehicle, b, 4, 0.77)))
       )
         cut.add(b.id)
     }

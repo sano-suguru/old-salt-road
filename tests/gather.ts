@@ -31,7 +31,7 @@ export function pick(g: Game, kind: Crop, source?: Prop) {
 }
 
 // 09A。村以外も街道の交点から実際の歩行衝突に従い、井戸と再生資源へ往復する。
-// 最短距離は測らず、砦の外壁は西端、葦原の運河は東端から迂回する。
+// 最短距離は測らず、砦の外壁は門西の切れ目、葦原の運河は東端から迂回する。
 export function checkOrchards(land: Land, seed: number) {
   const g = start(land, seed, '従士')
   const p = g.player
@@ -69,7 +69,7 @@ export function checkOrchards(land: Land, seed: number) {
     pick(g, 'rock')
     go(0, 3)
     const path: [number, number][] = []
-    if (region === 'B') path.push([0, 16], [-10, 16], [-10, 21], [0, 21])
+    if (region === 'B') path.push([0, 16], [-7.8, 16], [-7.8, 21], [0, 21])
     if (region === 'F') path.push([0, 32], [32, 32], [32, 55], [0, 55])
     path.push([0, 82], [-6.25, 82])
     for (const at of path) go(...at)
