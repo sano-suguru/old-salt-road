@@ -114,15 +114,25 @@ export function meadow(p: Paint, x0: number, y0: number, radius: number) {
       const red = 255 - forest * 108 - ridge * 54 - mine * 18 - marsh * 74,
         green = 255 - forest * 58 - ridge * 52 - mine * 66 - marsh * 41,
         blue = 255 - forest * 53 - ridge * 7 - mine * 38 - marsh * 48
-      p.ground(
-        x + 8,
-        y + 8,
-        -0.08,
-        16,
-        16,
-        (red << 16) | (green << 8) | Math.floor(blue),
-        mat.meadow,
-      )
+      const color = (red << 16) | (green << 8) | Math.floor(blue)
+      // 教会の段丘の登りだけは短い。折れ目に頂点を置く。
+      if (p.hills && x >= 576 && x < 640 && y >= 1456 && y < 1520) {
+        const w = x === 576 ? 2 : x >= 608 ? 8 : 16
+        const h = y === 1504 ? 2 : 16
+        for (let u = 0; u < 16; u += w)
+          for (let v = 0; v < 16; v += h) {
+            const ramp = x + u === 580 && y + v < 1516
+            p.ground(
+              x + u + w / 2,
+              y + v + h / 2,
+              -0.08,
+              w,
+              h,
+              ramp ? tone(color, 0.77) : color,
+              mat.meadow,
+            )
+          }
+      } else p.ground(x + 8, y + 8, -0.08, 16, 16, color, mat.meadow)
     }
   }
 }

@@ -1,3 +1,5 @@
+import { altitude, height, rise } from '../world/elevation'
+import { terrainVersion } from '../world/version'
 import { surface } from './surfaces'
 import design from '../../data/design.json'
 import { type Game, type Pos, type Player, distance } from '../game/model'
@@ -36,11 +38,20 @@ export function pick(
   mode: 'surface' | 'floor' | 'air',
 ): Target {
   const p = g.player
-  const center = pr.project(cx, cy, 0)
+  const hills = !p.floor && g.generatorVersion >= terrainVersion
+  const base = hills ? height(cx, cy) : 0
+  const center = pr.project(cx, cy, base)
   const sx = relative(cursor.x, center.x, 320),
     sy = relative(cursor.y, center.y, 180)
   function plane(z: number) {
-    const v = pr.unproject(sx, sy, z)
+    let v = pr.unproject(sx, sy, z)
+    // 地表の最大勾配は視線より緩い。最初の平面と同じ画素を保ち、標高差だけ更新する。
+    if (hills)
+      for (let i = 0; i < 55; i++) {
+        const q = pr.unproject(sx, sy, z + height(cx + v.x, cy + v.y) - base)
+        if (Math.abs(q.x - v.x) + Math.abs(q.y - v.y) < 1e-10) break
+        v = q
+      }
     return { x: v.x + cx, y: v.y + cy, floor: p.floor }
   }
   let target: Target = plane(0)
@@ -48,14 +59,20 @@ export function pick(
   if (mode === 'floor') return target
   const weapon = missile(p)
   if (!weapon) return target
+  let nearest = altitude(g, target)
   for (const a of g.actors) {
-    if (!a.z || a.hp <= 0 || a.floor !== p.floor || a.z + 1 <= (target.z ?? 0)) continue
-    const z = a.z + 1,
-      at = plane(z)
+    if (!a.z || a.hp <= 0 || a.floor !== p.floor) continue
+    const level = a.z + 1 + altitude(g, a)
+    if (level <= nearest) continue
+    // 胴の水平面は標的の足元を基準にする。照準点の真下は別の高さでもよい。
+    const v = pr.unproject(sx, sy, level - base)
+    const at = { x: cx + v.x, y: cy + v.y, floor: p.floor }
+    const z = level - altitude(g, at)
     if (distance(a, at) > (a.name === 'ワイバーン' ? 1 : 0.5)) continue
     // 射手の手元からカーソルが通る胴の点まで。投影の往復誤差だけ許す。
-    if (Math.hypot(distance(p, at), z - 1) > weapon.rangeM + 1e-9) continue
+    if (Math.hypot(distance(p, at), z - 1 + rise(g, p, at)) > weapon.rangeM + 1e-9) continue
     if (raycast(g, p, at, 1, z) <= 1) continue
+    nearest = level
     target = { ...at, z }
   }
   return target
@@ -65,7 +82,7 @@ export function sight(p: Paint, g: Game, aim: Target) {
   const shooter = g.player
   const weapon = missile(shooter)
   if (!weapon) return
-  const dz = (aim.z ?? 1) - 1
+  const dz = (aim.z ?? 1) - 1 + rise(g, shooter, aim)
   const run = distance(shooter, aim),
     length = Math.hypot(run, dz)
   if (!length || !Number.isFinite(length)) return
@@ -74,16 +91,17 @@ export function sight(p: Paint, g: Game, aim: Target) {
     dy = (Math.sin(shooter.angle) * run) / length,
     slope = dz / length
   const end = { x: shooter.x + dx * reach, y: shooter.y + dy * reach, floor: shooter.floor }
-  const hit = raycast(g, shooter, end, 1, 1 + slope * reach)
+  const hit = raycast(g, shooter, end, 1, 1 + slope * reach - rise(g, shooter, end))
   const stop = reach * Math.min(1, hit)
   // 草や暗い床と重なっても読めるように、内部1pxの影を置く。手前の壁では隠れる。
+  const level = altitude(g, shooter)
   const u = 1 / p.k,
     v = u / cosB
   const ink = 0x32231c
   for (let d = 0.55; d < stop; d += 0.53) {
     const x = shooter.x + dx * d,
       y = shooter.y + dy * d,
-      z = aim.z ? 1 + slope * d : 0.153
+      z = aim.z ? 1 + slope * d + level - altitude(g, { x, y, floor: shooter.floor }) : 0.153
     p.sprite(x, y, z - 2 * v, 2 * u, v, ink, mat.warning)
     p.sprite(x, y, z - v, 2 * u, 2 * v, 0xffecb9, mat.warning)
   }
@@ -95,7 +113,12 @@ export function sight(p: Paint, g: Game, aim: Target) {
       const offset = 2 - edge * 0.125
       const x = shooter.x + dx * stop + p.sin * offset,
         y = shooter.y + dy * stop + p.cos * offset,
-        z = 1 + slope * stop + (offset * sinB) / cosB
+        z =
+          1 +
+          slope * stop +
+          (offset * sinB) / cosB +
+          level -
+          altitude(g, { x, y, floor: shooter.floor })
       for (const side of [-1, 1]) {
         const w = 1 + 2 * edge,
           h = 4 + 2 * edge

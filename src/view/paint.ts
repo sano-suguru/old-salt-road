@@ -37,6 +37,7 @@ export const tone = (c: number, v: number) =>
 export class Paint extends Batch {
   air: Paint | undefined
   cover: import('./canopy').Cover | undefined
+  hills = false
   cos = 1
   sin = 0
   k = 16

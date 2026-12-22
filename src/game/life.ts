@@ -1,3 +1,4 @@
+import { weatherVersion } from '../world/version'
 import { reserve, type Cost } from './inventory'
 import { ticksPerHour, warningTicks, skyClock, interval } from './sky'
 import { changed } from '../world/district'
@@ -41,7 +42,7 @@ function forecast(g: Game) {
   }
   if (!(at % period)) {
     const draw = worldRoll(g.seed, {
-      version: g.generatorVersion,
+      version: Math.min(g.generatorVersion, weatherVersion),
       regionId: 'valley',
       placeId: 'sky',
       purpose: 'weather',

@@ -1,3 +1,4 @@
+import { scarp } from '../world/elevation'
 import type { Game, Prop } from '../game/model'
 import { inside, intercept, nearby } from '../world/space'
 import { limit } from './pixels'
@@ -12,7 +13,7 @@ function blocks(b: Prop) {
     b.hp > 0 &&
     (b.kind === 'wall' ||
       (b.kind === 'stone' &&
-        (b.name === '石壁' || b.name === '補修壁' || b.name === '坑道の岩盤')) ||
+        (scarp(b) || b.name === '石壁' || b.name === '補修壁' || b.name === '坑道の岩盤')) ||
       (b.kind === 'window' && b.barred) ||
       (b.kind === 'door' && !b.open))
   )

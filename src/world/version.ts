@@ -1,5 +1,9 @@
 // 確定地図は保存枠に保持し、新しい世界だけに適用する。
-export const generatorVersion = 10
+export const generatorVersion = 11
+// 版11は高低差だけを導入し、既存の種の天候暦を保つ。
+export const weatherVersion = 10
+export const substituteVersion = 10
+export const terrainVersion = 11
 // 既存の村の地割りと個体配置は同じシードで再現できるよう抽選版を固定。
 export const settlementVersion = 2
 // 遭遇地を増やしても、無関係な街道や目印の抽選は同じにする。

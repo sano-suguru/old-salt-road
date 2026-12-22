@@ -139,7 +139,7 @@ export function shadeWing(
         0,
         y1 - y0,
         face ? height(face, x0, y1) - base : 0,
-        color,
+        face ? 0 : color,
         mat.beastShadow,
       )
       for (let k = (target.count - 1) * 28; k < target.count * 28; k += 7) {

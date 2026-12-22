@@ -28,7 +28,7 @@ export function trim(p: Paint, x: number, y: number, margin: number) {
         break
       }
       const u = (a - x) * cos - (b - y) * sin
-      const v = ((a - x) * sin + (b - y) * cos) * sinB - z * cosB
+      const v = ((a - x) * sin + (b - y) * cos) * sinB - (z - p.datum) * cosB
       // 影を受ける位置は元の頂点から影用の深度下限 z=-1 までの線分上。
       const s = u - sunX * (z + 1)
       const t = v - sunY * (z + 1)

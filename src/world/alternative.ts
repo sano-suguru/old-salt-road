@@ -1,5 +1,5 @@
 import { worldRoll } from './random'
-import { generatorVersion } from './version'
+import { substituteVersion } from './version'
 
 // 配置検査の失敗だけを扱う。プログラム自体の例外を別案で隠さない。
 export class InvalidLayout extends Error {}
@@ -14,7 +14,7 @@ export function chooseLayout<T>(seed: number, create: (candidate: number) => T) 
         ? seed
         : Math.floor(
             worldRoll(seed, {
-              version: generatorVersion,
+              version: substituteVersion,
               regionId: 'D',
               placeId: 'valley',
               purpose: 'substitute',

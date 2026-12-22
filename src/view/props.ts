@@ -1,3 +1,5 @@
+import { scarp } from '../world/elevation'
+import { bluff } from './bluffs'
 import { bundle, goods } from './goods'
 import { landing, treads } from './surfaces'
 import { imprint } from './sections'
@@ -232,6 +234,10 @@ export function prop(
     if (b.kind === 'wall' || b.kind === 'door')
       for (let j = 0; j < 4; j++)
         p.box(x + noise(2, j) - 0.5, y + noise(3, j) - 0.5, 0.08, 0.5, 0.136, 0.08, wood, 0, j)
+    return
+  }
+  if (scarp(b)) {
+    bluff(p, g, b, cut)
     return
   }
   if (b.name === '坑道の遮蔽板') return // 板全体は foundry で視線に合わせて描く。
