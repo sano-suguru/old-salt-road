@@ -45,6 +45,24 @@ function wear(p: Paint, b: Prop, home: House) {
         0,
         i,
       )
+  } else if (home.history === 'moved') {
+    // 重い木箱を引いた底板の傷。棚から中央の車輪跡まで。戸口へ続く轍は建物ごとに一度描く。
+    const u = x,
+      v = y + front * 0.59
+    const dx = home.x - u,
+      dy = home.y - v
+    const len = Math.hypot(dx, dy)
+    const ax = dx / len,
+      ay = dy / len
+    for (const s of sides) {
+      const offset = s * 0.26,
+        angle = Math.atan2(dy, dx)
+      const run = len * (0.6 + noise(x, y + s) * 0.27)
+      const a = u + (ax * run) / 2 - ay * offset,
+        b = v + (ay * run) / 2 + ax * offset
+      p.ground(a, b, 0.095, run, 0.112, 0x825331, 0, angle)
+      p.ground(a - ay * 0.065, b + ax * 0.065, 0.096, run, 0.047, 0xedc892, 0, angle)
+    }
   }
 }
 

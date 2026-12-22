@@ -64,7 +64,7 @@ it('03　泥の足跡と薪は実際の裏木戸側、旧版の農家は戸の�
       expect(prints.length).toBe(24)
       expect(prints.every((pt) => (pt.y - h.y) * facing > h.h / 2 - 0.1)).toBe(true)
       expect(prints.some((pt) => (pt.y - h.y) * facing > h.h / 2 + 1.5)).toBe(true)
-      expect(vertices(p).every((pt) => pt.z < 1.2)).toBe(true)
+      expect(vertices(p).every((pt) => pt.z < 0.1)).toBe(true)
     }
   }
 })
