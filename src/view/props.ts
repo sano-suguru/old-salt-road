@@ -1,3 +1,4 @@
+import { bundle, goods } from './goods'
 import { landing, treads } from './surfaces'
 import { imprint } from './sections'
 import { doorLeaf, pier } from './woodwork'
@@ -15,7 +16,7 @@ import { distance, type Game, type Prop, type House } from '../game/model'
 import { machine } from './mill'
 import { finish } from './roofing'
 import { mat, noise } from './palette'
-import { type Paint, white, iron, wood, dark, oak, beam, cream, rock, tau, tone } from './paint'
+import { type Paint, white, iron, wood, oak, beam, cream, rock, tau, tone } from './paint'
 import { roof, tree } from './country'
 import { fire, gutter } from './weather'
 import { belfry } from './belfry'
@@ -275,10 +276,8 @@ export function prop(
       break
     case 'bag':
       if (!b.items.length) break
-      if (recovered(p, g, b)) break
-      p.box(x, y, 0.08, 0.46, 0.46, 0.36, 0xa86e35, mat.wood)
-      p.box(x, y, 0.4, 0.27, 0.27, 0.091, dark)
-      p.box(x, y, 0.49, 0.36, 0.24, 0.134, 0xc09858)
+      if (recovered(p, g, b) || goods(p, b)) break
+      bundle(p, x, y, 0.08)
       break
     case 'straw':
     case 'grain':

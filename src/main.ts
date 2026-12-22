@@ -1,3 +1,4 @@
+import { itemIcon } from './ui/itemIcon'
 import { inscription } from './ui/inscription'
 import { roadPost } from './view/direction'
 import { human } from './game/strikes'
@@ -16,7 +17,7 @@ import { chooseJob, download, title } from './ui/start'
 import { area, button, clock, element, menu, panel } from './ui/dom'
 import { bags } from './ui/bags'
 import { map } from './ui/map'
-import { cargoPrompt, choices, doorPrompt, reach, subject, waterOption } from './ui/interact'
+import { cargoPrompt, choices, doorPrompt, pile, reach, subject, waterOption } from './ui/interact'
 import { step, respawn } from './game/simulation'
 import { costText, construct, plans, preview, type Part } from './game/build'
 import { type Game, type Prop, distance, notify } from './game/model'
@@ -333,6 +334,26 @@ function interact(long: boolean) {
     ].includes(first.kind) &&
     first.hp > 0
   ) {
+    const drops = pile(near)
+    if (drops && drops.length > 1) {
+      close()
+      pane = 'choices'
+      const d = panel('足元の荷', close, 'drops')
+      for (const b of drops) {
+        const choose = button(
+          subject(b),
+          () => {
+            close()
+            if (!reach(g).includes(b)) notify(g, '手が届かない')
+            else inventory(b)
+          },
+          'row',
+        )
+        choose.prepend(itemIcon(b.items[0]!.item))
+        d.append(choose)
+      }
+      return
+    }
     const action = choices(g, first, inventory)[0]
     if (action) {
       action.start()
@@ -588,7 +609,9 @@ function defeat(g: Game, first = false) {
 }
 function draw(g: Game, alpha: number) {
   const p = g.player
-  const selected = reach(g)[0],
+  const near = reach(g),
+    selected = near[0],
+    drops = pile(near),
     target = selected && 'kind' in selected ? selected : null
   const center = motion.sample(p, alpha)
   const ranged = guard && !building && missile(p)
@@ -688,13 +711,17 @@ function draw(g: Game, alpha: number) {
         '　' +
         (target?.kind === 'stone'
           ? stoneHint(target)
-          : target?.kind === 'door'
-            ? doorPrompt(g, target)
-            : target?.kind === 'cart' || target?.kind === 'boat'
-              ? cargoPrompt(g, target)
-              : target && roadPost(target)
-                ? '石の道標を読む'
-                : selected.name)
+          : drops
+            ? drops.length > 1
+              ? '足元の荷を選ぶ　' + drops.length + '組'
+              : subject(selected)
+            : target?.kind === 'door'
+              ? doorPrompt(g, target)
+              : target?.kind === 'cart' || target?.kind === 'boat'
+                ? cargoPrompt(g, target)
+                : target && roadPost(target)
+                  ? '石の道標を読む'
+                  : selected.name)
     else if (waterOption(g)) prompt = keyName('KeyE') + '　川の水'
     else if (settings.hints && g.tick < 240 && g.tick >= hintUntil)
       prompt = walkKeys() + '　歩く　　' + keyName('Tab') + '　持ち物'

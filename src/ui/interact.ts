@@ -1,4 +1,4 @@
-import { integrity } from '../game/catalog'
+import { integrity, label } from '../game/catalog'
 import { landing } from '../game/dock'
 import { raiseSledge } from '../game/masonry'
 import { isPatch } from '../world/masonry'
@@ -51,8 +51,28 @@ export function reach(g: Game) {
   return [...props, ...actors].toSorted((a, b) => priority(a) - priority(b))
 }
 
+// 同じ足元に置いても建築用の束や魚の所有先を一つにしない。
+export function pile(near: (Actor | Prop)[]) {
+  const t = near[0]
+  if (!t || !('kind' in t) || t.kind !== 'bag' || t.name !== '置いた荷') return undefined
+  return near.filter(
+    (b): b is Prop =>
+      'kind' in b &&
+      b.kind === 'bag' &&
+      b.name === t.name &&
+      t.x === b.x &&
+      t.y === b.y &&
+      b.floor === t.floor,
+  )
+}
+
 export function subject(t: Prop | Actor) {
   if (!('kind' in t)) return t.name
+  if (t.kind === 'bag' && t.name === '置いた荷' && t.items.length) {
+    const id = t.items[0]!.item
+    const total = t.items.reduce((sum, s) => (s.item === id ? sum + s.count : sum), 0)
+    return label(id) + '×' + total + (t.items.some((s) => s.item !== id) ? ' ほか' : '')
+  }
   if (t.kind === 'boat' || t.kind === 'cart')
     return t.name + (t.stage ? '　耐久 ' + t.hp + ' / ' + integrity : '　要補修')
   return ['wall', 'door', 'window', 'post'].includes(t.kind) ? t.name + '　耐久 ' + t.hp : t.name

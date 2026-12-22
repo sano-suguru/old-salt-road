@@ -1,3 +1,4 @@
+import { Loads } from './goods'
 import { AirOrder } from './air'
 import { fragments } from './impacts'
 import { windPhase } from '../game/sky'
@@ -52,6 +53,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
     over = new Paint(),
     air = new Paint()
   p.air = air
+  const loads = new Loads()
   const order = new AirOrder()
   const mask = new Occlusion()
   const bg = new Paint(true),
@@ -278,9 +280,20 @@ export function compose(draw: ReturnType<typeof pipeline>) {
         )
           continue
       }
+      if (
+        b.kind === 'bag' &&
+        b.name === '置いた荷' &&
+        b.hp > 0 &&
+        b.items.length &&
+        b.shaft === undefined
+      ) {
+        loads.add(b)
+        continue
+      }
       const home = b.house ? homes.find((h) => b.house === h.id) : undefined
       prop(fixed ? bg : p, g, b, home, cut.has(home?.id ?? b.id), cut.has(b.id))
     }
+    loads.draw(p)
     if (grate) {
       p.lamp(grate.x - 1, grate.y, 2, 0.87)
       p.lamp(grate.x + 4, grate.y - 7, 1.7, 0.7)
