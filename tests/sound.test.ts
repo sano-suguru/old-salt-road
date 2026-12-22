@@ -25,3 +25,15 @@ it('20D 余韻込みの八音を守り、混戦で新しい警告音に発音枠
   voices.clear()
   expect(stopped).toHaveLength(10)
 })
+
+it('20A　旋回しても余韻が終わった音や停止した音は動かさない', () => {
+  const voices = new Voices()
+  const heard: number[] = []
+  voices.play(0, 2, 1, () => ({ until: 1, stop: () => {}, turn: (angle) => heard.push(angle) }))
+  voices.turn(0.45, 210)
+  voices.turn(1, 30)
+  voices.play(1, 1, 0.5, () => ({ until: 2, stop: () => {}, turn: (angle) => heard.push(angle) }))
+  voices.clear()
+  voices.turn(1.1, 120)
+  expect(heard).toEqual([210])
+})

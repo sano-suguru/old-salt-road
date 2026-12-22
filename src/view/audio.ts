@@ -34,7 +34,8 @@ function mixer() {
   wind.loop = true
   wind.connect(air).connect(ambient)
   wind.start()
-  return { context, effects, ambient, air, voices: new Voices() }
+  const listener = { x: 0, y: 0, angle: 0 }
+  return { context, effects, ambient, air, listener, voices: new Voices() }
 }
 let engine: ReturnType<typeof mixer> | undefined
 let world: Game | undefined
@@ -226,8 +227,14 @@ export function listen(
   }
   silent = false
   if (engine) {
-    const { context, air } = engine
+    const { context, air, listener } = engine
     const at = context.currentTime
+    if (listener.angle !== angle || listener.x !== g.player.x || listener.y !== g.player.y) {
+      listener.angle = angle
+      listener.x = g.player.x
+      listener.y = g.player.y
+      engine.voices.turn(at, angle)
+    }
     const sheltered = g.player.floor < 0 || !!inside(g, g.player)
     const rain = g.weather === '雨'
     const wind = g.player.floor ? 0 : windStrength(windPhase(g.time)) * (sheltered ? 0.25 : 1)
@@ -290,16 +297,27 @@ export function listen(
         if (crowd?.has(word)) continue
         crowd?.add(word)
         const volume = alert && cue.priority < 2 ? cue.level * 0.38 : cue.level
-        voices.play(context.currentTime, cue.priority, volume, () =>
-          playEffect(
+        voices.play(context.currentTime, cue.priority, volume, () => {
+          const voice = playEffect(
             context,
             bus,
             n.name,
             pan,
             volume,
             n.name === '足音' ? footing(g, n) : undefined,
-          ),
-        )
+          )
+          // 足元で出した音を移動するたびに背後に振らない。
+          if (!voice || distance(g.player, n) < 0.4) return voice
+          let previous = pan
+          voice.turn = (azimuth) => {
+            // 発音した場所を保ち、同じ予告の途中でも字幕と一緒に左右を変える。
+            const next = direction(g, n, azimuth).pan
+            if (next === previous) return
+            previous = next
+            voice.pan.setTargetAtTime(next, context.currentTime, 0.01)
+          }
+          return voice
+        })
         if (++played >= Voices.limit) break
       }
     }
