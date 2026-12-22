@@ -1,7 +1,7 @@
 import { harvestHint } from './game/life'
 import { itemIcon } from './ui/itemIcon'
 import { inscription } from './ui/inscription'
-import { roadPost } from './view/direction'
+import { signPrompt } from './ui/clues'
 import { human } from './game/strikes'
 import { stoneHint } from './game/masonry'
 import { atRisk } from './ui/neighbors'
@@ -845,8 +845,8 @@ function draw(g: Game, alpha: number) {
               ? doorPrompt(g, target)
               : target?.kind === 'cart' || target?.kind === 'boat'
                 ? cargoPrompt(g, target)
-                : target && roadPost(target)
-                  ? '石の道標を読む'
+                : target?.kind === 'sign'
+                  ? signPrompt(target)
                   : (!announced && next) || selected.name)
     else if (waterOption(g)) prompt = keyName('KeyE') + '　川の水'
     else if (settings.hints && g.tick < 240 && g.tick >= hintUntil)
