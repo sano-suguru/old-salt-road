@@ -198,10 +198,15 @@ export function step(g: Game, input: Controls) {
   if (p.hp <= 0) return
   ++g.tick
   while (g.noises[0] && g.noises[0].tick < g.tick - 30) g.noises.shift()
-  const riding = !!p.ride
+  // 放すtickで歩いても仰角は直前の照準のまま。弾の出発点は移動後の手元。
+  const combat = p.ride
+    ? { ...input, attack: false, push: false, guard: false }
+    : input.attack && input.guard && p.guard && input.aim.z
+      ? { ...input, pitch: Math.atan2(input.aim.z - 1, distance(p, input.aim)) }
+      : input
   walk(g, input)
   if (import.meta.env.MODE === 'measure') meter.cpu = performance.now()
-  fight(g, riding ? { ...input, attack: false, push: false, guard: false } : input)
+  fight(g, combat)
   if (import.meta.env.MODE === 'measure') meter.fight.push(performance.now() - meter.cpu)
   collapse(g)
   const interrupted = !!(

@@ -50,6 +50,7 @@ let game: Game | undefined,
   building: Part | undefined
 let view = viewport(0, 0),
   cursor: { x: number; y: number } | null = null
+let line: ReturnType<typeof pick> | undefined
 let attack: { at: ReturnType<typeof pick>; guard: boolean } | undefined
 let guard = false,
   push = false,
@@ -73,6 +74,7 @@ const camera = () => projection(angle, scale())
 // 入力は最後に表示した画面上で解決する。次の描画までに回転や倍率変更が入る場合がある。
 let shown = camera()
 function cancelAction() {
+  line = undefined
   attack = undefined
   guard = push = false
   held = -1
@@ -567,8 +569,10 @@ canvas.addEventListener('mousedown', (e) => {
     if (e.button === 0) construct(game, building, aim(game), turn, moving)
     moving = undefined
     building = undefined
-  } else if (e.button === 0) attack = { at: aim(game), guard }
-  else if (e.button === 2) guard = settings.toggle ? !guard : true
+  } else if (e.button === 0) {
+    // ポインタだけが先に動いても、直前の照準線と同じ遠近・高さで放つ。
+    attack = { at: guard && line ? line : aim(game), guard }
+  } else if (e.button === 2) guard = settings.toggle ? !guard : true
 })
 window.addEventListener('mouseup', (e) => {
   if (e.button === 2 && !settings.toggle) guard = false
@@ -655,6 +659,7 @@ function draw(g: Game, alpha: number) {
     target = selected && 'kind' in selected ? selected : null
   const ranged = focus(g, motion.sample(p, alpha))
   const at = aim(g)
+  line = ranged && p.guard ? at : undefined
   const plan = building ? preview(g, building, at, turn, moving) : null
   if (!pane && !work(g)) risk = undefined
   const shake =

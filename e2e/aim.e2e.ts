@@ -46,8 +46,10 @@ test('荷揚げ場の軒で弓を引き、床と空中を撃ち分ける', async
   await page.keyboard.up('Alt')
   await run(2)
   await page.screenshot({ path: info.outputPath('aim.png') })
-  // まだ回転前の画面を見ながら押し、次の描画前に右ボタンを放す。
+  // Qを押し、まだ回転前の画面で胴からカーソルが外れた瞬間に放つ。
+  // 同じ描画中に右を離し、もう一度カーソルを動かす。
   await page.keyboard.press('q')
+  await page.mouse.move(40, 40)
   await page.mouse.down()
   await page.mouse.up()
   await page.mouse.up({ button: 'right' })

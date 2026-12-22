@@ -72,6 +72,7 @@ test('V01　空を狙うときだけ小屋の支柱を越え、大きな軒柱�
   const g = savedVillage(),
     p = g.player,
     post = g.props[0]!
+  p.items = kit('弓兵')
   Object.assign(post, { kind: 'post', name: '支柱', x: p.x + 4, w: 0.18, h: 0.18 })
   const pr = projection(30, 16),
     eye = pr.project(p.x, p.y, 0)
