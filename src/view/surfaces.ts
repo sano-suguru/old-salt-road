@@ -48,6 +48,7 @@ export function surface(g: Game, pr: ReturnType<typeof projection>, base: Pos): 
     treads(b, check)
     check(b.x, b.y, landing, b.w, b.h, 0)
   }
+  if (!base.floor && g.generatorVersion >= 8) check(567.7125, 1517, 0.035, 1.325, 3.6, 0.06)
   if (!base.floor)
     for (const b of crossings) {
       if (Math.abs(b.x - base.x) > b.w / 2 + 1 || Math.abs(b.y - base.y) > b.h / 2 + 1) continue

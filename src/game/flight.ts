@@ -71,6 +71,17 @@ function point(g: Game, a: Actor, index: number, turn: number) {
 export function inGate(guard: Pos, p: Pos) {
   return p.y < guard.y + 4 && distance(guard, p) <= 8
 }
+// 08G。門外の人を追う予告中や、屋根を避けて滑る先でも、退避中の門内には降りない。
+function avoidsGate(g: Game, a: Actor, p: Pos) {
+  return (
+    a.name === 'ワイバーン' &&
+    (a.combat?.retreat ?? 0) > g.tick &&
+    inGate({ x: a.home.x - 14, y: a.home.y + 41, floor: a.floor }, p)
+  )
+}
+function canLand(g: Game, a: Actor, p: Pos) {
+  return !avoidsGate(g, a, p) && openGround(g, p, radius(a))
+}
 function patrol(g: Game, a: Actor) {
   const h = (g.time % 86400) / 3600
   if (a.name === 'ガーゴイル') return h < 6 || h >= 19
@@ -98,7 +109,7 @@ function cruise(g: Game, a: Actor, f: Flight, active: boolean) {
       f.progress = 0
       return
     }
-    if (!active && wyvern && g.weather !== '晴れ' && !turn && openGround(g, a, 1)) {
+    if (!active && wyvern && g.weather !== '晴れ' && !turn && canLand(g, a, a)) {
       a.z = Math.max(0, a.z! - 0.15)
       if (a.z <= 1e-8) {
         a.z = 0
@@ -162,7 +173,7 @@ function track(g: Game, a: Actor, targets: Target[]) {
   const direction = angle(a, b)
   const length = Math.min(14, distance(a, b))
   const end = forward(a, direction, length)
-  if (!openGround(g, end, 1) || Number.isFinite(obstruction(g, a, end, a.z!, 0, 1))) return
+  if (!canLand(g, a, end) || Number.isFinite(obstruction(g, a, end, a.z!, 0, 1))) return
   a.angle = direction
   c.dash = length
   a.target = end
@@ -178,7 +189,7 @@ function divert(g: Game, a: Actor, f: Flight) {
   for (const turn of alternatives) {
     const dir = heading + (turn * Math.PI) / 4
     const end = forward(a, dir, length)
-    if (!openGround(g, end, 1) || Number.isFinite(obstruction(g, a, end, a.z!, 0, 1))) continue
+    if (!canLand(g, a, end) || Number.isFinite(obstruction(g, a, end, a.z!, 0, 1))) continue
     delete c.snack
     f.progress = 0
     f.phase = 'glide'
@@ -212,6 +223,7 @@ function dive(g: Game, a: Actor, f: Flight, targets: Target[], hit: Strike) {
       const u = t + enter * (1 - t)
       if (
         (u < first || (u === first && victim && b.id < victim.id)) &&
+        !avoidsGate(g, a, b) &&
         !covered(g, b) &&
         !barrier(g, start, b)
       ) {
@@ -261,13 +273,7 @@ function pick(g: Game, a: Actor, actors: Actor[], f: Flight, active: boolean) {
   for (const b of targets) {
     const d = distance(a, b)
     const limit = wyvern ? 14 : 8
-    if (d > limit + 1e-8 || !openGround(g, b, radius(a))) continue
-    if (
-      wyvern &&
-      (c.retreat ?? 0) > g.tick &&
-      inGate({ x: a.home.x - 14, y: a.home.y + 41, floor: a.floor }, b)
-    )
-      continue
+    if (d > limit + 1e-8 || !canLand(g, a, b)) continue
     // 平時の餌・巡航先の照会だけを分割。予告後の降下では毎tick遮蔽を確認する。
     if (!scan.check(d <= radius(a) + 0.3)) continue
     if (Number.isFinite(obstruction(g, a, b, a.z!, 0, radius(a)))) continue

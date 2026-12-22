@@ -125,6 +125,9 @@ export function solid(b: Prop, mode: Mode, crawl = false) {
     case 'tree':
     case 'apple':
       return true
+    // 生成版7までの幅0.8 mの操作点には保存時の立ち位置を残す。
+    case 'facility':
+      return mode === 'walk' && b.name === '水車' && b.w >= 1.25
     case 'shelf':
     case 'crate':
     case 'well':

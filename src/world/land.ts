@@ -28,7 +28,7 @@ import { worldRoll } from './random'
 import { at, centre, routes } from './terrain'
 import { survey, checkPassages } from './survey'
 import { secureApproach } from './approach'
-import { blocked } from './space'
+import { blocked, inside } from './space'
 import { checkChurch, chapel, ward, church, cryptPositions } from './church'
 import { furnitureVersion, generatorVersion, settlementVersion } from './version'
 import { roadside } from './roadside'
@@ -397,7 +397,7 @@ function placeRegion(land: Land, area: string, seed: number, template: number) {
     mark('stone', '畑の石垣', -4.2, 11, 0.45, 1.6)
     mark('tree', '楡', 7.5, -12, 0.4, 0.4)
     mark('tree', '楡', -20, 6, 0.4, 0.4)
-    mark('facility', '水車', 59, 7)
+    mark('facility', '水車', 59, 7, 1.25, 3.24)
     church(
       land,
       houses.find((h) => h.name === '教会')!,
@@ -551,6 +551,14 @@ function placeRegion(land: Land, area: string, seed: number, template: number) {
       h.name !== '教会' &&
       h.name !== '施療棟',
   )
+  // 14。全員の元の抽選先を先に確保し、平時の家に二体目を入れない。
+  // 余った個体だけ同じ地域の近い空室へ。別の家の当選者や荷物は抽選し直さない。
+  const den = houses.find((_, i) => protectedDoor(i))
+  const occupied = new Set<House>()
+  if (den) occupied.add(den)
+  const overflow: { actor: Actor; home: House }[] = []
+  const roomPoint = (h: House) =>
+    h.history === 'intact' ? at(h.x, h.y + Math.sign(h.y - cy) * 1.5) : pos(h)
   for (let i = 0; i < spec.undead; i++) {
     const id = area + '-dead' + i
     const type = draw(id, 'type')
@@ -567,7 +575,7 @@ function placeRegion(land: Land, area: string, seed: number, template: number) {
                 : 2)
       ]
     const angle = draw(id, 'facing') * 2 * Math.PI
-    let p: Pos
+    let p: Pos, room: House | undefined
     if (i === 0 && area === 'D') p = local(20.5, 0)
     else if (area === 'D' && i === 1) p = at(585, 1513)
     else if (area === 'D' && cryptPositions[i - 23]) p = cryptPositions[i - 23]!
@@ -578,12 +586,32 @@ function placeRegion(land: Land, area: string, seed: number, template: number) {
       )
     else if (i < spec.undead * 0.58)
       p = local(sx + draw(id, 'vault') * 14 - 7, sy + draw(id, 'aisle') * 6 - 3, -1)
-    else if (i < spec.undead * 0.78)
-      p = pos(candidates[Math.floor(draw(id, 'inside') * candidates.length)]!)
-    else p = local((i % 2 ? 1 : -1) * (110 + draw(id, 'road') * 115), draw(id, 'edge') * 6 - 3)
+    else if (i < spec.undead * 0.78) {
+      room = candidates[Math.floor(draw(id, 'inside') * candidates.length)]!
+      p = roomPoint(room)
+    } else p = local((i % 2 ? 1 : -1) * (110 + draw(id, 'road') * 115), draw(id, 'edge') * 6 - 3)
     const actor = inhabit(id, name, hp, p, i === 0 ? Math.PI : angle)
+    if (room) {
+      if (room === den || (room.history === 'intact' && occupied.has(room)))
+        overflow.push({ actor, home: room })
+      occupied.add(room)
+    }
     if (name === '元衛兵') addItem(actor, 'bolt', 2)
     else if (draw(id, 'pocket') < 0.28) addItem(actor, 'cloth', 1)
+  }
+  for (const { actor, home } of overflow) {
+    const spare = candidates
+      .filter((h) => !occupied.has(h))
+      .toSorted(
+        (a, b) =>
+          Number(b.history === 'intact') - Number(a.history === 'intact') ||
+          distance(home, a) - distance(home, b) ||
+          (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+      )[0]
+    if (!spare) throw new InvalidLayout('人型のための空室がない ' + actor.id)
+    occupied.add(spare)
+    const point = roomPoint(spare)
+    Object.assign(actor, point, { home: pos(point) })
   }
   land.actors.push(...actors)
   return houses[centreIndex]!
@@ -609,11 +637,15 @@ function settleActors(g: Land, reserved: Set<Actor>) {
             actor.y + Math.sin(i * 2.4) * r,
             actor.floor,
           )
-          if (safe(spot)) {
-            Object.assign(actor, spot)
-            actor.home = pos(actor)
-            found = true
+          // 家具や他の身体を避ける補正でも、平時の家へ外から押し込まない。
+          if (!safe(spot)) continue
+          if (actor.id.includes('-dead') && !actor.floor) {
+            const h = inside(g, spot)
+            if (h?.history === 'intact' || h?.id === 'A-h2') continue
           }
+          Object.assign(actor, spot)
+          actor.home = pos(actor)
+          found = true
         }
         if (!found) throw new InvalidLayout('個体を置けない ' + actor.id)
       }

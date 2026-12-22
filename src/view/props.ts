@@ -76,14 +76,24 @@ function wall(p: Paint, b: Prop, home: House | undefined, cut: boolean) {
   if (b.kind === 'door') {
     for (const s of [-1, 1]) part((s * (d + 0.12)) / 2, 0, 0.19, 0.41, low ? 0.36 : 2.49, beam)
     if (!low) part(0, 2.13, d + 0.24, 0.44, 0.47, beam, mat.wood)
+    // 閂を引く前の城門を開いた道と見間違えないよう、手前にも鉄帯を残す。
+    const rail = low && b.name === '城門' && !b.open
     const leaf = doorLeaf(d, low)
-    const size = { w: d, h: b.open ? openThickness : Math.min(w, h), top: low ? 0.36 : 2.08 }
+    const size = {
+      w: d,
+      h: b.open ? openThickness : Math.min(w, h),
+      top: rail ? 0.82 : low ? 0.36 : 2.08,
+    }
     if (b.open) {
       // 板戸は閉めたときと同じ板と金具。蝶番を中心に内側へ回す。
       if (vertical) imprint(p, leaf, x + d / 2, y - d / 2, 0.05, 0, size)
       else imprint(p, leaf, x - d / 2, y - d / 2, 0.05, -Math.PI / 2, size)
     } else {
       imprint(p, leaf, x, y, 0.05, angle, size)
+      if (rail) {
+        part(0, 0.74, d, 0.36, 0.13, iron)
+        for (const s of [-1, -0.5, 0, 0.5, 1]) part(s * d * 0.45, 0.76, 0.078, 0.417, 0.089, cream)
+      }
       if (b.barred || b.reinforced) part(0, low ? 0.26 : 1.04, d + 0.38, 0.49, 0.18, oak)
     }
     return
