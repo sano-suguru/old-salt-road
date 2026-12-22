@@ -305,21 +305,39 @@ function swipe(g: Game, w: Weapon, item: Stack, elapsed: number, duration: numbe
 function consume(p: Player, item: Stack) {
   if (--item.count === 0) p.items.splice(p.items.indexOf(item), 1)
 }
-function ranged(g: Game, input: CombatInput, item: Stack, w: Weapon, drawn?: number) {
+export type Resolution = (game: Game) => void
+function ranged(
+  g: Game,
+  input: CombatInput,
+  item: Stack,
+  w: Weapon,
+  drawn?: number,
+  pending?: Resolution[],
+) {
   const p = g.player,
     c = (p.combat ??= {})
   const ammo = p.items.find((s) => s.item === w.ammo)
   if (w.id === 'crossbow' && !item.loaded) {
     if (!ammo || p.running || p.hit) {
+      p.guard = false
       c.aim = 0
       if (input.attack) notify(g, !ammo ? '太矢がない' : '装填できない')
       return
     }
     if ((c.aim ?? 0) >= ticks(w.reloadS!)) {
-      consume(p, ammo)
-      item.loaded = true
-      c.aim = 0
-      notify(g, '太矢を装填した')
+      // 弾はこの刻の打撃・崩落まで受け終えてから袋から移す。
+      const reload = () => {
+        c.aim = 0
+        if (p.hit || p.hp <= 0) {
+          p.guard = false
+          return
+        }
+        consume(p, ammo)
+        item.loaded = true
+        notify(g, '太矢を装填した')
+      }
+      if (pending) pending.push(reload)
+      else reload()
     } else if (input.attack) notify(g, '右ボタンで装填中')
     return
   }
@@ -365,7 +383,7 @@ function ranged(g: Game, input: CombatInput, item: Stack, w: Weapon, drawn?: num
   g.shots.push(shot)
   sound(g, p, w.id === 'sling' ? '投石' : '放つ', w.noiseM![0]!)
 }
-export function strike(g: Game, input: CombatInput): void {
+export function strike(g: Game, input: CombatInput, pending?: Resolution[]): void {
   const p = g.player,
     c = (p.combat ??= {}),
     item = hand(p),
@@ -416,6 +434,7 @@ export function strike(g: Game, input: CombatInput): void {
   }
   if (!input.guard || c.draw !== item?.id) c.aim = 0
   if (input.push) {
+    c.aim = 0
     if (!spend(g, 24)) return
     const target = nearest(
       p,
@@ -446,7 +465,7 @@ export function strike(g: Game, input: CombatInput): void {
     c.draw = item.id
     c.aim = (c.aim ?? 0) + 1
     p.guard = true
-    ranged(g, input, item, w, drawn)
+    ranged(g, input, item, w, drawn, pending)
     return
   }
   if (!input.attack) {

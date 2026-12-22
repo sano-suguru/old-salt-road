@@ -49,6 +49,7 @@ import {
   within,
   wound,
   type CombatInput,
+  type Resolution,
 } from './strikes'
 import { gaze, schedule, precedence } from './ecology'
 import { fly, inGate, type Flight } from './flight'
@@ -630,7 +631,7 @@ function hurt(g: Game, a: Actor, v: Target, damage: number, heavy: boolean) {
     sound(g, a, '水しぶき', 8)
   }
 }
-function finish(g: Game, a: Actor, s: Attack, targets: Target[], pending: (() => void)[]) {
+function finish(g: Game, a: Actor, s: Attack, targets: Target[], pending: Resolution[]) {
   const c = state(a)
   if (c.special === 'gaze') {
     c.stare = 60
@@ -705,7 +706,7 @@ function finish(g: Game, a: Actor, s: Attack, targets: Target[], pending: (() =>
   }
   for (const hit of hits.toSorted((b, d) => precedence(b, d))) pending.push(hit.apply)
 }
-function dash(g: Game, a: Actor, s: Attack, targets: Target[], pending: (() => void)[]) {
+function dash(g: Game, a: Actor, s: Attack, targets: Target[], pending: Resolution[]) {
   const c = state(a),
     horse = a.name === '首のない軍馬',
     ghoul = a.name === '食屍鬼'
@@ -846,10 +847,10 @@ function travel(g: Game, a: Actor, s: Attack, dest: Pos, ranks: Ranks) {
     else if (a.name !== '走る死者') c.waitUntil = g.tick + 3
   }
 }
-export function fight(g: Game, input: CombatInput) {
+export function fight(g: Game, input: CombatInput, terrainDamage?: Resolution) {
   const p = g.player,
     routes: Route[] = [],
-    pending: (() => void)[] = []
+    pending: Resolution[] = []
   if (p.hit) p.hit--
   const sounds = g.noises.filter((n) => n.tick === g.tick - 1)
   // 表示領域と独立。遠方の生物には位置以外の処理をかけず、確定済み動作だけ終える。
@@ -1093,8 +1094,9 @@ export function fight(g: Game, input: CombatInput) {
   pc.exposed = exposed ? (pc.exposed ?? 0) + 1 : 0
   pc.hidden = exposed ? 0 : (pc.hidden ?? 0) + 1
   p.slow = gaze(pc.exposed, pc.hidden, !!p.slow, true)
-  strike(g, input)
+  if (terrainDamage) pending.push(terrainDamage)
+  strike(g, input, pending)
   projectiles(g)
-  for (const apply of pending) apply()
+  for (const apply of pending) apply(g)
   if (p.slow && !actors.some((a) => a.name === 'バジリスク' && a.hp)) p.slow = false
 }

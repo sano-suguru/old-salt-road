@@ -11,6 +11,7 @@ export default defineConfig({
     'corners.gallery.ts',
     'closing.gallery.ts',
     'parry.gallery.ts',
+    'round.gallery.ts',
   ],
   outputDir: 'coverage/wildlife',
 })
