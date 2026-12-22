@@ -15,7 +15,7 @@ import {
   isBulky,
 } from '../game/items'
 import { cargoError, outfit, transferPlan } from '../game/inventory'
-import { cargoLimits, crateSlots, description } from '../game/catalog'
+import { cargoLimits, crateSlots, defaultQuick, description } from '../game/catalog'
 import { button, element, kg, panel, row } from './dom'
 import { keyName } from './settings'
 import { supplyNote } from './supplies'
@@ -376,10 +376,12 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
           description(carried.item).slot !== 'bag') ||
         ['clean', 'bandage', 'flask'].includes(carried.item))
     quick.append(element('small', canRegister ? '選んだ品を登録' : '登録品'))
-    for (const [i, item] of g.quick.entries()) {
+    for (let i = 0; i < defaultQuick.length; i++) {
+      const item = g.quick[i]
+      const name = item ? label(item) : '未登録'
       const key = keyName('Digit' + (i + 1))
       const shortcut = button(
-        key + ' ' + label(item),
+        key + ' ' + name,
         () => {
           if (!canRegister) return
           registerQuick(g, i, carried.id)
@@ -388,6 +390,12 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
         'minor',
       )
       shortcut.disabled = !canRegister
+      shortcut.replaceChildren(element('kbd', key))
+      if (!item) {
+        shortcut.append(element('span', name))
+        quick.append(shortcut)
+        continue
+      }
       const ref = g.quickRefs?.[i]
       const held = quickItem(g, i)
       shortcut.classList.toggle(
@@ -398,11 +406,7 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
             ? !!held && carried === held
             : carried?.item === item,
       )
-      shortcut.replaceChildren(
-        element('kbd', key),
-        itemIcon(held ?? item, g.time),
-        element('span', label(item)),
-      )
+      shortcut.append(itemIcon(held ?? item, g.time), element('span', name))
       if (!held) shortcut.querySelector('svg')?.setAttribute('opacity', '0.4')
       if (held?.item === 'torch') torchNote(shortcut, held, true)
       else {

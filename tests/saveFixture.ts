@@ -1,10 +1,11 @@
-import { kit, stack } from '../src/game/catalog'
+import { defaultQuick, kit, stack } from '../src/game/catalog'
 import type { Game } from '../src/game/model'
 export function savedVillage(): Game {
   const spawn = { x: 510, y: 1510, floor: 0 }
   return {
     schemaVersion: 1,
     generatorVersion: 1,
+    template: 0,
     seed: 518,
     tick: 0,
     serial: 0,
@@ -47,7 +48,7 @@ export function savedVillage(): Game {
     shots: [],
     visited: [spawn],
     marks: [],
-    quick: [],
+    quick: [...defaultQuick],
     notice: '',
     until: 0,
   }
