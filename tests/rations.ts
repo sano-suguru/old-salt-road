@@ -45,18 +45,19 @@ export function checkRations(g: Land, seed: number) {
   }
   for (const b of g.props) {
     if (b.kind === 'door' && b.house && !b.barred) fronts.set(b.house, b.y)
-    if (!b.house || b.floor || (b.kind !== 'crate' && b.kind !== 'shelf')) continue
+    const owner = b.id.endsWith('-fuel') ? b.id.slice(0, -5) : b.house
+    if (!owner || b.floor || (b.kind !== 'crate' && b.kind !== 'shelf')) continue
     assert(b.items.length <= crateSlots, b.id)
-    const shelves = containers.get(b.house) ?? []
+    const shelves = containers.get(owner) ?? []
     shelves.push(b)
-    containers.set(b.house, shelves)
-    const items = storages.get(b.house) ?? new Set<string>()
-    storages.set(b.house, items)
+    containers.set(owner, shelves)
+    const items = storages.get(owner) ?? new Set<string>()
+    storages.set(owner, items)
     for (const s of b.items) {
       assert(!items.has(s.item) && validStack(s), s.id)
       items.add(s.item)
       if (s.item === 'bandage') {
-        assert(b.house.startsWith('D-'), b.id)
+        assert(owner.startsWith('D-'), b.id)
         spares += s.count
       }
       const duration = hours.get(s.item)
@@ -66,15 +67,15 @@ export function checkRations(g: Land, seed: number) {
           s.expires?.every((t) => t === 50400 + duration * 3600),
           s.id,
         )
-      if (fisher.has(b.house)) {
+      if (fisher.has(owner)) {
         assert.equal(b.name, '食器棚')
         assert(s.item === 'fish' || s.item === 'meat')
         if (s.item === 'meat') {
           assert.equal(s.count, 1)
-          dried.add(b.house)
+          dried.add(owner)
         }
       }
-      meals.set(b.house, (meals.get(b.house) ?? 0) + s.count)
+      meals.set(owner, (meals.get(owner) ?? 0) + s.count)
     }
   }
   assert.equal(spares, 1, '予備の包帯')
@@ -142,6 +143,7 @@ export function checkRations(g: Land, seed: number) {
             index,
           })
         const quarters = (min + Math.floor(roll(0) * span)) * block.length
+        if (purpose === 'budget-stock') return Math.round(quarters / 4)
         return Math.floor(quarters / 4) + Number(4 * roll(1) < quarters % 4)
       }
       const full = budget('budget-food', 4, 4)
@@ -154,6 +156,34 @@ export function checkRations(g: Land, seed: number) {
         '食数 ' + placeId,
       )
       if (block[0]!.home.name === '農家') {
+        // 14。追加した屋外収納も含め、品目ごとの保証分を除いた支給は同じ区画枠の内側。
+        let ordinary = 0
+        for (const { home, containers: shelves } of sites) {
+          if (home.id !== 'D-h0')
+            for (const b of shelves)
+              for (const s of b.items)
+                if (['pot', 'linen', 'wood', 'grain', 'cloth'].includes(s.item)) ordinary += s.count
+          const rack = shelves.filter((b) => !b.house)
+          assert.equal(rack.length, 1, home.id)
+          const pile = rack[0]!
+          assert(pile.kind === 'crate' && pile.name === '薪置き' && pile.hp > 0, pile.id)
+          assert(
+            pile.items.every((s) => s.item === 'wood' && s.count <= 2),
+            pile.id,
+          )
+          assert.equal(
+            pile.y,
+            home.y - Math.sign(fronts.get(home.id)! - home.y) * (home.h / 2 + 0.5),
+          )
+          assert(
+            pile.x + pile.w / 2 <= home.x - 1 && pile.x - pile.w / 2 > home.x - home.w / 2,
+            pile.id,
+          )
+          if (home.id === 'D-h0') assert.equal(pile.items.length, 0, pile.id)
+        }
+        const general = budget('budget-stock', 4, 4)
+        if (start) assert(ordinary <= general, placeId)
+        else assert.equal(ordinary, general, placeId)
         const tools = block.filter(({ home }) => storages.get(home.id)?.has('knife')).length
         assert.equal(
           tools,
