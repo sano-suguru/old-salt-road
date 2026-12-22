@@ -13,6 +13,17 @@ fi
 case "$code" in
   124|137)
     echo "Chromium の準備が中断されたため再試行します（終了値 $code）" >&2
+    # sudo を経た apt-get が親より長く生き、もう一度 apt-get を起動すると
+    # dpkg のロックを奪い合う。処理の終了を待ち、応答がなければ中断を返す。
+    # ロックファイルは正常時にも残る。終了済みのプロセスも待たない。
+    timeout 90s sh -c '
+      while ps -C apt-get,dpkg -o stat= | grep -Eq "^ *[^ Z]"; do
+        sleep 1
+      done
+    ' || {
+      echo "パッケージの導入が終わらないため、重ねて起動せず終了します" >&2
+      exit "$code"
+    }
     install_browser "$@"
     ;;
   *) exit "$code" ;;
