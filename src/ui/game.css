@@ -199,12 +199,21 @@ label {
 .red {
   color: #ffa389;
 }
+.panel.worlds {
+  width: min(43rem, 96vw);
+}
 .worlds article {
-  padding: 0.6em 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35em 0.8em;
+  padding: 0.8em 0;
   border-bottom: 1px solid var(--line);
 }
-.worlds article .row {
-  justify-content: space-between;
+.worlds article h3,
+.worlds article p {
+  margin: 0;
 }
 .settings .row {
   margin-bottom: 0.6rem;
