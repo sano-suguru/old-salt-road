@@ -86,7 +86,7 @@ for (const angle of [30, 120, 210, 300])
         const capture = (name: string) =>
           page.screenshot({
             path: info.outputPath(name + '.png'),
-            clip: { x: 320, y: 180, width: 640, height: 360 },
+            clip: { x: 256, y: 144, width: 768, height: 432 },
           })
         async function shoot(side: number) {
           // 先読み中は射手から標的までの4割だけ視点が寄る。表示先は2倍。

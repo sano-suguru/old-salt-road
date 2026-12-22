@@ -1,0 +1,21 @@
+export const scenes = [
+  'hunter',
+  'latch',
+  'hounds',
+  'bridge',
+  'gate',
+  'air',
+  'outside',
+  'tie',
+  'mine',
+  'blink',
+  'bell',
+  'post',
+  'moon',
+  'reeds',
+  'pull',
+  'boat',
+  'sleep',
+  'trade',
+] as const
+export type Scene = (typeof scenes)[number]
