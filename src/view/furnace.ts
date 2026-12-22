@@ -1,4 +1,4 @@
-import { blowing, heatingTime, vent, warm } from '../game/heat'
+import { blowing, heatingTime, intakeTime, vent, warm } from '../game/heat'
 import { distance, type Game, type Pos, type Prop } from '../game/model'
 import { obscures } from './church'
 import { type Paint, beam, dark, iron, oak, rock, tau, wood } from './paint'
@@ -51,7 +51,7 @@ function screen(p: Paint, b: Prop, player: Pos) {
 function sluice(p: Paint, b: Prop, time: number) {
   const x = b.x,
     y = b.y + 3.22
-  const t = Math.min(1, Math.max(0, (time - (b.ready ?? 0)) / heatingTime))
+  const t = Math.min(1, Math.max(0, intakeTime(b, time) / heatingTime))
   const water = b.open ? 1 : 1 - t
   p.ground(x, y - 0.55, 0.016, 1.78, 3.16, 0x615448, mat.stone)
   if (water > 0) p.ground(x, y - 0.55, 0.023, 0.27 + 1.37 * water, 3.16, 0x81b5b3, mat.water)
@@ -168,10 +168,10 @@ function gallery(p: Paint, west: Prop) {
   }
 }
 
-function trail(p: Paint, mine: Pos, stone: Pos, towardPit: boolean) {
+function trail(p: Paint, mine: Pos, stone: Pos, hot: boolean, towardPit: boolean) {
   const { x, y } = mine
   p.ground(x, y, 0.015, 2.1, 1.78, 0x966347, mat.stone)
-  p.ground(stone.x, stone.y, 0.043, 1.44, 1.32, towardPit ? 0x81766d : 0xbc7846, mat.stone)
+  p.ground(stone.x, stone.y, 0.043, 1.44, 1.32, hot ? 0xbc7846 : 0x81766d, mat.stone)
   for (let i = 0; i < 22; i++) {
     const t = i / 21
     const u = x + (stone.x - x) * t + Math.sin(t * 12) * 0.128
@@ -245,10 +245,15 @@ export function foundry(p: Paint, g: Game, visible: Prop[]) {
   sluice(p, intake, g.time)
   forge(p, b, hot)
   const snake = g.actors.find((a) => a.name === 'バジリスク')
-  trail(
-    p,
-    snake?.home ?? { ...mine, y: mine.y - 1.78 },
-    snake?.work ?? { ...stone, y: stone.y - 1.1 },
-    !hot || (g.time % 86400 >= 21600 && g.time % 86400 < 68400),
-  )
+  const pit = snake?.home ?? { ...mine, y: mine.y - 1.78 }
+  const bed = snake?.work ?? { ...stone, y: stone.y - 1.1 }
+  // 死後は石床が冷えても痕跡は動かない。寝床へ移動中なら行き先、それ以外は倒れた位置を手掛かりにする。
+  const target = snake?.target
+  const last =
+    target && (distance(target, pit) < 0.01 || distance(target, bed) < 0.01) ? target : snake
+  const towardPit =
+    snake?.hp === 0 && last
+      ? distance(last, pit) <= distance(last, bed)
+      : !hot || (g.time % 86400 >= 21600 && g.time % 86400 < 68400)
+  trail(p, pit, bed, hot, towardPit)
 }
