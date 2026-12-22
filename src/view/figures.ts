@@ -566,7 +566,13 @@ export function figure(
   if (off?.item === 'shield' || off?.item === 'buckler') {
     shield(off, human && !!a.guard, false, human && a.guard ? 0.46 : 0.09, box, rod)
   } else if (off?.item === 'torch') {
-    rod(0.23, -0.34, 0.73, 0, 0, 0.72, 0.11, wood)
+    const burnt = off.litUntil !== undefined && off.litUntil <= g.time
+    rod(0.23, -0.34, 0.73, 0, 0, 0.46, 0.11, wood)
+    box(0.23, -0.34, 1.18, 0.17, 0.17, 0.065, 0xcbb88c)
+    // 従士の赤い肩掛けの前でも新品の黄色い布が見えるよう、上端まで巻く。
+    box(0.23, -0.34, 1.245, 0.195, 0.195, 0.09, burnt ? iron : 0xd6492e)
+    if (burnt) box(0.23, -0.34, 1.335, 0.16, 0.16, 0.059, 0xa0b6ba)
+    else box(0.23, -0.34, 1.335, 0.214, 0.214, 0.115, 0xf0c466)
     if ((off.litUntil ?? 0) > g.time)
       fire(
         p,

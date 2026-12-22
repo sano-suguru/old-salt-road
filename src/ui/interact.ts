@@ -1,3 +1,4 @@
+import { torchState } from './torch'
 import { bearing } from '../view/direction'
 import { integrity, label } from '../game/catalog'
 import { landing } from '../game/dock'
@@ -81,7 +82,14 @@ export function subject(t: Prop | Actor) {
   if (t.kind === 'bag' && t.name === '置いた荷' && t.items.length) {
     const id = t.items[0]!.item
     const total = t.items.reduce((sum, s) => (s.item === id ? sum + s.count : sum), 0)
-    return label(id) + '×' + total + (t.items.some((s) => s.item !== id) ? ' ほか' : '')
+    const state = t.items.length === 1 ? torchState(t.items[0]!, 0) : undefined
+    return (
+      label(id) +
+      '×' +
+      total +
+      (state ? '　' + state : '') +
+      (t.items.some((s) => s.item !== id) ? ' ほか' : '')
+    )
   }
   if (t.kind === 'boat' || t.kind === 'cart')
     return t.name + (t.stage ? '　耐久 ' + t.hp + ' / ' + integrity : '　要補修')

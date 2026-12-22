@@ -103,7 +103,8 @@ const shapes: Record<string, Relief> = {
   wood: [3, 'tooooobo', 'cboobbbb', 'ttttttto', 'tooooooo', 'cbooooob'],
   straw: [4, '.ggggbgggg.', 'gggcgbggccc', 'cgccgbgcggg', 'gggggbgcgcg', '.ggggbgggg.'],
   flask: [4, '..gg..', '..ll..', '.boob.', 'botoob', 'boooob', '.bbbb.'],
-  torch: [2, '........rrr.', 'obboobbbkrrr', 'obboobbbkroo', '........rrr.'],
+  torch: [2, '........rgrc', 'obboobbblrgr', 'obboobbblrgr', '........rgrc'],
+  burntTorch: [2, '........ka.', 'obboobbblks', 'obboobbblka', '........ks.'],
   pot: [5, '..aaaaaa..', '.akkkkkka.', 'aakkkkkkaa', 'aakkkkkkaa', '.akkkkkka.', '..wwwwww..'],
   bag: [4, '..bbbb..', '.b....b.', 'boooooob', 'boogooob', 'bbbgbbbb', 'bbbgbbbb', 'bbbbbbbb'],
   pack: [
@@ -339,6 +340,7 @@ function groundModel(b: Prop) {
     count += s.count
   }
   const id = first.item
+  if (id === 'torch' && first.litUntil !== undefined) return relief('burntTorch')
   return id === 'wheel' ? spare : (cargo(id, count) ?? relief(id))
 }
 
@@ -371,6 +373,16 @@ export class Loads {
       }
       const { x, y } = pile[0]!
       const models = pile.map(groundModel).filter((m): m is Model => !!m)
+      // 新品と消した松明を同じ足元に置ける。長辺を揃え、二本とも先端を隠さない。
+      if (
+        pile.length === 2 &&
+        models.length === 2 &&
+        pile.every((b) => b.items[0]?.item === 'torch')
+      ) {
+        for (const [i, model] of models.entries())
+          imprint(p, model, x, y + (i - 0.5) * 0.36, 0.09, angle)
+        continue
+      }
       models.sort((a, b) => b.bounds.w - a.bounds.w)
       let z = 0.09
       const base = models[0] && models[0].bounds.w >= 1 ? models.shift() : undefined

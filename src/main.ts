@@ -438,7 +438,7 @@ function interact(long: boolean) {
           },
           'row',
         )
-        choose.prepend(itemIcon(b.items[0]!.item))
+        choose.prepend(itemIcon(b.items[0]!, g.time))
         d.append(choose)
       }
       return

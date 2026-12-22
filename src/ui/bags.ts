@@ -17,6 +17,7 @@ import { cargoLimits, crateSlots, description } from '../game/catalog'
 import { button, element, kg, panel, row } from './dom'
 import { keyName } from './settings'
 import { itemIcon } from './itemIcon'
+import { torchState, torchMinutes } from './torch'
 import './bags.css'
 
 const where: Record<Slot, string> = {
@@ -45,6 +46,11 @@ function remaining(until: number, time: number, short = false) {
 function facts(g: Game, s: Stack) {
   const data = description(s.item)
   const lines = [kg(mass([s]))]
+  const flame = torchState(s, g.time)
+  if (flame === '新品') lines.push('新品　作中1時間・雨で消える・使い切り')
+  if (flame === '使用済み') lines.push('使用済み　再点火不可')
+  if (flame === '点灯中')
+    lines.push('点灯中　残り' + torchMinutes(s, g.time) + '分・消すと再点火不可')
   if (data.both) lines.push('両手')
   if (s.wear >= 0) lines.push('耐久 ' + s.wear + ' / ' + data.wear)
   if (s.loaded) lines.push('装填済み')
@@ -119,6 +125,8 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
     nextExpiry = Infinity,
     minute = 0
   const dates: (() => void)[] = []
+  const shortcuts: (() => void)[] = []
+  let nextTorchMinute = Infinity
   let updateFacts: (() => void) | undefined
   const controls = element('div', '', 'bag-controls')
   const info = element('div', '', 'bag-info')
@@ -155,6 +163,27 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
     selected = ''
     refresh()
   }
+  function torchNote(b: HTMLButtonElement, s: Stack, shortcut = false) {
+    const state = torchState(s, g.time)
+    if (!state) return
+    const note = element('small', state, state === '使用済み' ? 'red' : 'fresh')
+    b.append(note)
+    b.ariaDescription = state
+    if (state !== '点灯中') return
+    const sync = () => {
+      const min = torchMinutes(s, g.time)
+      // 点火した時刻から分を数える。残り時間の境目で文字だけ差し替える。
+      nextTorchMinute = Math.min(nextTorchMinute, s.litUntil! - (min - 1) * 60)
+      const left = '残' + min + '分'
+      const text = shortcut ? left : '点灯中　' + left
+      if (note.textContent === text) return
+      note.textContent = text
+      b.ariaDescription = '点灯中　残り' + min + '分'
+    }
+    sync()
+    if (shortcut) shortcuts.push(sync)
+    else dates.push(sync)
+  }
   function pack(s: Stack) {
     const b = button(
       title(s),
@@ -165,7 +194,8 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
       s.id === selected ? 'chosen' : '',
     )
     b.dataset.id = s.id
-    b.replaceChildren(itemIcon(s.item), element('span', label(s.item)))
+    b.replaceChildren(itemIcon(s, g.time), element('span', label(s.item)))
+    torchNote(b, s)
     if (s.slot) b.prepend(element('small', where[s.slot], 'bag-slot'))
     if (s.expires) {
       const i = s.expires.findIndex((t) => t > g.time)
@@ -203,6 +233,7 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
     info.replaceChildren()
     updateFacts = undefined
     quick.replaceChildren()
+    shortcuts.length = 0
     if (!s) {
       info.append(
         element(
@@ -233,7 +264,8 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
       }
       const descriptionLine = element('small', facts(g, s))
       info.append(name, descriptionLine)
-      if (s.expires)
+      const flame = torchState(s, g.time)
+      if (s.expires || flame === '点灯中')
         updateFacts = () => {
           descriptionLine.textContent = facts(g, s)
         }
@@ -246,11 +278,11 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
             ? '飲む'
             : s.item === 'clean' || s.item === 'bandage'
               ? '手当て'
-              : s.item === 'torch'
-                ? s.litUntil
-                  ? '消す'
-                  : '点火'
-                : ''
+              : flame === '点灯中'
+                ? '消す'
+                : flame === '新品'
+                  ? '点火'
+                  : ''
         if (verb)
           controls.append(
             button(
@@ -322,6 +354,7 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
     }
     const canRegister =
       carried &&
+      torchState(carried, g.time) !== '使用済み' &&
       (description(carried.item).food ||
         (description(carried.item).slot &&
           !description(carried.item).bulky &&
@@ -341,10 +374,27 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
       )
       shortcut.disabled = !canRegister
       const ref = g.quickRefs?.[i]
-      shortcut.classList.toggle('registered', ref ? carried?.id === ref : carried?.item === item)
-      shortcut.replaceChildren(element('kbd', key), itemIcon(item), element('span', label(item)))
-      if (ref) {
-        const held = p.items.find((entry) => entry.id === ref)
+      const held = ref
+        ? p.items.find((entry) => entry.id === ref)
+        : item === 'torch'
+          ? p.items.find((entry) => entry.item === item)
+          : undefined
+      shortcut.classList.toggle(
+        'registered',
+        ref
+          ? carried?.id === ref
+          : item === 'torch'
+            ? !!held && carried === held
+            : carried?.item === item,
+      )
+      shortcut.replaceChildren(
+        element('kbd', key),
+        itemIcon(held ?? item, g.time),
+        element('span', label(item)),
+      )
+      if (item === 'torch' && !held) shortcut.querySelector('svg')?.setAttribute('opacity', '0.4')
+      if (held?.item === 'torch') torchNote(shortcut, held, true)
+      else if (ref || item === 'torch') {
         const note = !held
           ? '未携行'
           : held.wear >= 0
@@ -414,6 +464,7 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
     lists.hidden = details.hidden = making
     const scroll = Array.from(d.querySelectorAll('.bag-list,.craft-list'), (e) => e.scrollTop)
     nextExpiry = Infinity
+    nextTorchMinute = Infinity
     minute = Math.floor(g.time / 60)
     dates.length = 0
     if (making) handwork()
@@ -469,9 +520,11 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
     summary()
     if (g.time >= nextExpiry || previous !== signature()) refresh()
     // 作中で分が変わるたびに全ボタンを作り直すと、押している途中の品が消える。
-    else if (minute !== Math.floor(g.time / 60)) {
+    else if (minute !== Math.floor(g.time / 60) || g.time >= nextTorchMinute) {
+      nextTorchMinute = Infinity
       minute = Math.floor(g.time / 60)
       for (const update of dates) update()
+      for (const update of shortcuts) update()
       updateFacts?.()
     }
   }
