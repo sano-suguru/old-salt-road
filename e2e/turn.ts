@@ -2,31 +2,51 @@ import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { test as base } from '@playwright/test'
 
+async function acquire(lock: string) {
+  const worker = spawn('flock', [lock, 'sh', '-c', 'echo ready && cat >/dev/null'], {
+    stdio: ['pipe', 'pipe', 'inherit'],
+  })
+  const done = once(worker, 'close')
+  try {
+    const ack = await Promise.race([once(worker.stdout, 'data'), done])
+    if (String(ack[0]).trim() !== 'ready') throw Error('撮影の順番を取得できません')
+  } catch (error) {
+    worker.stdin.end()
+    throw error
+  }
+  return async () => {
+    worker.stdin.end()
+    await done
+  }
+}
+
 // ローカルの同時開発時だけ一件ずつ順番を取る。試験の制限時間とロック待ちを分ける。
 // ワーカー終了でも標準入力が閉じるため、破棄された試験が次の試験を止めない。
-export const test = base.extend<{ turn: void }>({
+export const test = base.extend<{ turn: () => Promise<void> }>({
   turn: [
     async ({ browserName }, use) => {
       const lock = process.env.OSR_TURNS
       if (!lock) {
-        await use()
+        await use(() => Promise.resolve())
         return
       }
       const started = performance.now()
-      const worker = spawn('flock', [lock, 'sh', '-c', 'echo ready && cat >/dev/null'], {
-        stdio: ['pipe', 'pipe', 'inherit'],
-      })
-      const done = once(worker, 'close')
+      let release = await acquire(lock)
+      const begin = performance.now()
+      let waiting = 0
+      console.log(browserName + ' 撮影待ち ' + ((begin - started) / 1000).toFixed(2) + ' 秒')
       try {
-        const ack = await Promise.race([once(worker.stdout, 'data'), done])
-        if (String(ack[0]).trim() !== 'ready') throw Error('撮影の順番を取得できません')
-        const begin = performance.now()
-        console.log(browserName + ' 撮影待ち ' + ((begin - started) / 1000).toFixed(2) + ' 秒')
-        await use()
-        console.log('撮影 ' + ((performance.now() - begin) / 1000).toFixed(2) + ' 秒')
+        // 画面の時計を停止した長い試験だけ、途中で別の撮影に順番を渡せる。
+        await use(async () => {
+          const last = performance.now()
+          await release()
+          release = await acquire(lock)
+          waiting += performance.now() - last
+        })
+        if (waiting) console.log('交替待ち ' + (waiting / 1000).toFixed(2) + ' 秒')
+        console.log('撮影 ' + ((performance.now() - begin - waiting) / 1000).toFixed(2) + ' 秒')
       } finally {
-        worker.stdin.end()
-        await done
+        await release()
       }
     },
     { auto: true, timeout: 0 },
