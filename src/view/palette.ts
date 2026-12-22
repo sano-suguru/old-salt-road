@@ -27,6 +27,7 @@ export const mat = {
   wick: 20,
   straw: 21,
   shake: 22,
+  outcrop: 23,
 }
 function soft(x: number, y: number, s: number) {
   const i = Math.floor(x / s),
@@ -155,6 +156,15 @@ export function palette() {
         (split === 7 ? 0.44 : slat % 4 === 0 ? 0.62 : split === 6 ? 1.09 : 0.86) +
           (grain - 0.5) * 0.32 +
           v,
+      )
+      // 砂礫の細かな明暗と風化のむら。斜めの割れに沿って日向に白い縁が残る。
+      const cleft = soft((x + y) % size, y, 8) * 0.66 + f * 0.24 + r * 0.1
+      put(
+        mat.outcrop,
+        h * 0.76 + f * 0.24 < 0.38 ? 0xe0e6e8 : 0xfff8ee,
+        (cleft < 0.27 ? 0.65 : cleft < 0.3 ? 1.13 : g < 0.3 ? 0.83 : 0.97) + v,
+        // 影を落とす閾値（0.5）以上に収め、上位半分に鉱物が露出する深さを記録。
+        0.5 + (f * 0.29 + g * 0.34 + h * 0.21 + r * 0.16) * 0.5,
       )
       put(mat.plaster, 0xffffff, f < 0.18 ? 0.7 : 0.97 + v * 0.55)
       const u = x / 64 - 1,

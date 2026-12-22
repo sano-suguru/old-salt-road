@@ -223,6 +223,7 @@ export function prop(
   home: House | undefined,
   cut: boolean,
   obstructing = false,
+  hidden?: ReadonlySet<string>,
 ) {
   const { x, y, w, h } = b,
     ripe = (b.ready ?? 0) <= g.time
@@ -237,7 +238,7 @@ export function prop(
     return
   }
   if (scarp(b)) {
-    bluff(p, g, b, cut)
+    bluff(p, g, b, cut, hidden)
     return
   }
   if (b.name === '坑道の遮蔽板') return // 板全体は foundry で視線に合わせて描く。
