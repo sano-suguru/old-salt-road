@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 test('鐘の左右と余韻を実際に合成し、消音中や視点回転後も字幕は残す', async ({ page }) => {
   await page.route('**/audio-test.html', (route) =>
@@ -47,43 +47,72 @@ test('鐘の左右と余韻を実際に合成し、消音中や視点回転後�
   expect(result.tail).toBeLessThan(result.left / 10)
 })
 
+// 同じ条件で左右に一音ずつ割り当て、音量に依存しない高域の強さと減衰時間を比べる。
+async function pair(page: Page, first: string, second: string) {
+  const results = await page.evaluate(
+    async ({ left, right }) => {
+      const source = '/src/view/sound.ts'
+      const { playEffect }: typeof import('../src/view/sound') = await import(source)
+      const rate = 24000
+      const ctx = new OfflineAudioContext(2, rate * 2, rate)
+      playEffect(ctx, ctx.destination, left, -1, 1)
+      playEffect(ctx, ctx.destination, right, 1, 1)
+      const buffer = await ctx.startRendering()
+      function measure(channel: number) {
+        const samples = buffer.getChannelData(channel)
+        let energy = 0,
+          change = 0,
+          last = 0,
+          peak = 0
+        for (let i = 1; i < samples.length; i++) {
+          const sample = samples[i]!
+          energy += sample * sample
+          change += (sample - samples[i - 1]!) ** 2
+          if (Math.abs(sample) > 0.0005) last = i / rate
+          peak = Math.max(peak, Math.abs(sample))
+        }
+        return { roughness: change / energy, last, peak }
+      }
+      return [measure(0), measure(1)] as const
+    },
+    { left: first, right: second },
+  )
+  for (const m of results) {
+    expect(m.peak).toBeGreaterThan(0.1)
+    expect(m.peak).toBeLessThan(1)
+  }
+  return results
+}
+
 test('08E 左から膜翼の低い二打、右から石の翼。滑空予告だけ先に終わる', async ({ page }) => {
   await page.route('**/wings-test.html', (route) =>
     route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>羽音</title>' }),
   )
   await page.goto('/wings-test.html')
-  const results = await page.evaluate(async () => {
-    const source = '/src/view/sound.ts'
-    const { playEffect }: typeof import('../src/view/sound') = await import(source)
-    const rate = 24000
-    const ctx = new OfflineAudioContext(2, rate * 2, rate)
-    playEffect(ctx, ctx.destination, '翼をたたむ', -1, 1)
-    playEffect(ctx, ctx.destination, '翼を広げる', 1, 1)
-    const buffer = await ctx.startRendering()
-    function measure(channel: number) {
-      const samples = buffer.getChannelData(channel)
-      let energy = 0,
-        change = 0,
-        last = 0,
-        peak = 0
-      for (let i = 1; i < samples.length; i++) {
-        const sample = samples[i]!
-        energy += sample * sample
-        change += (sample - samples[i - 1]!) ** 2
-        if (Math.abs(sample) > 0.0005) last = i / rate
-        peak = Math.max(peak, Math.abs(sample))
-      }
-      return { roughness: change / energy, last, peak }
-    }
-    return { membrane: measure(0), stone: measure(1) }
-  })
-  for (const m of Object.values(results)) {
-    expect(m.peak).toBeGreaterThan(0.1)
-    expect(m.peak).toBeLessThan(1)
-  }
-  expect(results.membrane.last).toBeGreaterThan(1.3)
-  expect(results.membrane.last).toBeLessThan(1.6)
-  expect(results.stone.last).toBeGreaterThan(0.72)
-  expect(results.stone.last).toBeLessThan(0.9)
-  expect(results.stone.roughness).toBeGreaterThan(results.membrane.roughness * 1.5)
+  const [membrane, stone] = await pair(page, '翼をたたむ', '翼を広げる')
+  expect(membrane.last).toBeGreaterThan(1.3)
+  expect(membrane.last).toBeLessThan(1.6)
+  expect(stone.last).toBeGreaterThan(0.72)
+  expect(stone.last).toBeLessThan(0.9)
+  expect(stone.roughness).toBeGreaterThan(membrane.roughness * 1.5)
+})
+
+test('20C　着弾の材質、板の破壊、負傷、甲冑の予告と命中を聞き分ける', async ({ page }) => {
+  await page.route('**/hits-test.html', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>打音</title>' }),
+  )
+  await page.goto('/hits-test.html')
+  const [wood, stone] = await pair(page, '木への着弾', '石への着弾')
+  const [iron, chip] = await pair(page, '鉄への着弾', '石肌が欠ける')
+  const [knock, breakage] = await pair(page, '戸を叩く', '板が割れる')
+  const [enemy, injury] = await pair(page, '肉を打つ', '負傷')
+  const [hit, warning] = await pair(page, '甲冑が鳴る', '甲冑が軋む')
+  const [guard, flesh] = await pair(page, '攻撃を受ける', '肉を打つ')
+  expect(guard.roughness).toBeGreaterThan(flesh.roughness * 1.5)
+  expect(iron.roughness).toBeGreaterThan(wood.roughness * 2)
+  expect(stone.roughness).toBeGreaterThan(iron.roughness * 1.1)
+  expect(chip.last).toBeGreaterThan(stone.last + 0.1)
+  expect(breakage.last).toBeGreaterThan(knock.last + 0.25)
+  expect(injury.last).toBeGreaterThan(enemy.last + 0.1)
+  expect(warning.last).toBeGreaterThan(hit.last + 0.5)
 })
