@@ -1,5 +1,6 @@
 import { sinB, cosB } from './projection'
 import { deck, logs } from './surfaces'
+import { focusPoint } from '../world/space'
 import { thicket } from '../game/hare'
 import type { Prop } from '../game/model'
 import { type Paint, beam, dark, oak, iron, wood, tau, cream, tone } from './paint'
@@ -99,37 +100,63 @@ function kiln(p: Paint, x: number, y: number) {
   }
 }
 
-function collar(p: Paint, x: number, y: number) {
-  const wall = x - 0.68
-  p.box(wall, y - 0.76, 0.63, 0.14, 0.37, 0.6, iron)
-  for (let i = 0; i < 15; i++) {
-    const t = i / 14,
-      u = wall + 0.05 + 1.83 * t,
-      v = y - 0.76 + 0.58 * t + 0.15 * Math.sin(t * 5)
-    const z = 0.136 + 0.84 * Math.max(0, 1 - t * 2) ** 2
-    p.box(u, v, z, 0.17, 0.126, 0.11, 0x1c1717, 0, 0.38)
-    p.box(u, v, z + 0.11, 0.138, 0.068, 0.036, i % 2 ? 0xc1b7a1 : 0x83776f, 0, 0.38)
+function collar(p: Paint, mark: Prop) {
+  // 間口7mで左右を逆にしたとき、西の壁芯から寝台の縁までは0.85m。
+  // 壁沿いに鉄輪を置き、留め金の南にはつま先を内へ向けた一足。
+  const { x, y } = focusPoint(mark)
+  const u = x - 0.34,
+    v = y - 0.62
+  p.box(u, v, 0.07, 0.14, 0.26, 1.85, beam, mat.wood)
+  p.box(u + 0.05, v, 1.42, 0.16, 0.34, 0.34, iron)
+  p.box(u + 0.15, v, 1.51, 0.13, 0.14, 0.13, 0xd5b37c)
+  // 交互に捻った環。暗い壁でも輪の内側に隙間が残るよう両端を別々に光らせる。
+  for (let i = 0; i < 6; i++) {
+    const t = i / 5,
+      a = u + 0.215 + 0.21 * t
+    const z = 1.29 - 0.21 * i
+    const turn = i % 2 ? 1.89 : 0.32
+    for (const side of [-1, 1]) {
+      p.box(
+        a + 0.088 * side * Math.cos(turn),
+        v + 0.088 * side * Math.sin(turn),
+        z + 0.026,
+        0.067,
+        0.08,
+        0.246,
+        side > 0 ? 0xbcc4b9 : 0x393439,
+        0,
+        turn,
+      )
+      p.box(
+        a,
+        v,
+        z + (side > 0 ? 0.244 : 0),
+        0.21,
+        0.079,
+        0.069,
+        side > 0 ? 0xede3c2 : 0x868381,
+        0,
+        turn,
+      )
+    }
   }
-  for (let i = 0; i < 8; i++) {
-    const a = (i * tau) / 8
-    p.box(
-      x + 1.32 + 0.21 * Math.cos(a),
-      y - 0.29 + 0.19 * Math.sin(a),
-      0.12,
-      0.096,
-      0.175,
-      0.16,
-      iron,
-      0,
-      a,
-    )
+  for (let i = 0; i < 10; i++) {
+    const a = (i * tau) / 10
+    const cx = x - 0.01 + 0.18 * Math.cos(a),
+      cy = v + 0.18 * Math.sin(a)
+    p.box(cx, cy, 0.12, 0.093, 0.15, 0.16, iron, 0, a)
+    p.box(cx, cy, 0.28, 0.069, 0.14, 0.024, i === 0 ? cream : 0x988b76, 0, a)
   }
   for (const side of [-1, 1]) {
-    const u = x + 0.19 * side
-    p.box(u, y + 0.21, 0.1, 0.28, 0.61, 0.18, dark, mat.wood)
-    p.box(u, y + 0.09, 0.27, 0.27, 0.36, 0.26, wood)
-    p.box(u, y + 0.09, 0.53, 0.18, 0.25, 0.021, iron)
-    p.box(u, y + 0.29, 0.38, 0.078, 0.06, 0.082, cream)
+    const a = y + 0.18 * side
+    p.box(x, a, 0.084, 0.618, 0.29, 0.079, 0x211813)
+    p.box(x + 0.02, a, 0.162, 0.556, 0.261, 0.142, 0x622a18)
+    p.box(x + 0.192, a, 0.28, 0.19, 0.226, 0.038, 0xac5c32)
+    p.box(x - 0.131, a, 0.296, 0.245, 0.23, 0.32, 0x5b2e21)
+    p.box(x - 0.117, a, 0.572, 0.27, 0.262, 0.085, 0xa96737)
+    p.box(x - 0.117, a, 0.653, 0.176, 0.17, 0.021, 0x211813)
+    p.box(x + 0.005, a, 0.359, 0.072, 0.205, 0.115, cream)
+    p.box(x + 0.029, a, 0.308, 0.072, 0.171, 0.042, 0xd8ab76)
   }
 }
 
@@ -179,7 +206,7 @@ export function huntSigns(p: Paint, visible: Prop[]) {
     if (!b.id.startsWith('hunt-') || b.hp <= 0) continue
     const { x, y } = b
     if (b.id.startsWith('hunt-kiln')) kiln(p, x, y)
-    else if (b.id.startsWith('hunt-chain')) collar(p, x, y)
+    else if (b.id.startsWith('hunt-chain')) collar(p, b)
     else if (b.id.startsWith('hunt-weir')) {
       for (let i = 0; i < 9; i++)
         p.box(
