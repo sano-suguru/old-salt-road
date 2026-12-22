@@ -21,6 +21,8 @@ export default defineConfig({
     'refill.gallery.ts',
     'platter.gallery.ts',
     'stride.gallery.ts',
+    'woodpile.gallery.ts',
+    'mortuary.gallery.ts',
   ],
   outputDir: 'coverage/goods',
 })

@@ -8,6 +8,7 @@ import { blowing, inSteam, vent, warm } from './heat'
 import { covered, dripTicks, outlet } from '../world/rain'
 import { throughGrate } from '../world/grate'
 import { advanceBell, linkedBell, pin, ringBell } from './bell'
+import { hatchDoor, hatchHint } from './hatch'
 import { hut } from './hut'
 import { worldRoll } from '../world/random'
 import { barrier, fireBarrier, gap, inside, intercept, nearby } from '../world/space'
@@ -485,11 +486,9 @@ function facility(g: Game, p: Prop): Choice[] {
         }),
       ]
     case '搬入口の横木': {
-      const door =
-        p.to && nearby(g, p.to, 0).find((b) => b.kind === 'door' && b.name === '搬入口の板戸')
-      if (!door || door.hp <= 0) return [hint(g, '地上の板戸は壊れている')]
-      if (door.reinforced) return [hint(g, '地上の板戸に補強板が打ち付けてある')]
-      if (!door.barred) return [hint(g, '搬入口の横木は外れている')]
+      const door = hatchDoor(g, p)
+      const message = hatchHint(door)
+      if (!door || message) return [hint(g, message)]
       return [
         choice('搬入口の横木を抜く', () => {
           delete door.barred
@@ -497,7 +496,7 @@ function facility(g: Game, p: Prop): Choice[] {
           changed(g, door)
           p.open = true
           sound(g, p, '横木', 6)
-          notify(g, '裏庭の搬入口へ抜けられる')
+          notify(g, '横木を抜いた。裏庭へ抜けられる')
         }),
       ]
     }

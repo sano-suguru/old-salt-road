@@ -1,3 +1,4 @@
+import { hatchDoor, hatchHint } from '../game/hatch'
 import { clock } from '../game/sky'
 import { torchState } from './torch'
 import { inspect, signAction, signName } from './clues'
@@ -154,6 +155,9 @@ export function doorPrompt(g: Game, b: Prop, name = partName(b)) {
 
 // 階段は一覧で移動を確定する。戸は短押しの開閉と、手入れを選ぶ操作を区別する。
 export function buildingPrompt(g: Game, b: Prop, toggle: boolean) {
+  if (b.kind === 'facility' && b.name === '搬入口の横木') {
+    return b.name + '　' + (hatchHint(hatchDoor(g, b)) || '抜くと地上の戸が開く')
+  }
   if (b.kind === 'stairs') return (toggle ? '一覧で' : '長押しで') + '「通り抜ける」　' + b.name
   if (b.kind === 'door') {
     const action = doorPrompt(g, b)
