@@ -57,6 +57,8 @@ const amber = 0xffd469
 export function telegraph(p: Paint, g: Game, a: Actor) {
   const { special, stare, dash } = a.combat ?? {}
   if (a.hp <= 0 || (!a.windup && !dash && !stare)) return
+  // 姿を隠した相手の位置を、地面の輪や矢で明かさない。
+  if (a.floor !== g.player.floor || barrier(g, g.player, a, 'sight')) return
   if (stare || special === 'gaze') {
     sight(p, g, a)
     return
@@ -92,18 +94,43 @@ export function telegraph(p: Paint, g: Game, a: Actor) {
         turn,
       )
     }
+  const single = !dash && !span && a.combat?.victim === g.player.id
+  const length = single ? 0.34 : 0.25
+  const spread = single ? 0.31 : 0.22
   for (const side of [-1, 1]) {
     p.rod(
       a.x + dx * reach,
       a.y + dy * reach,
       0.149,
-      -0.25 * dx - 0.22 * side * dy,
-      -0.25 * dy + 0.22 * side * dx,
+      -length * dx - spread * side * dy,
+      -length * dy + spread * side * dx,
       0,
-      0.122,
+      single ? 0.16 : 0.122,
       amber,
       mat.warning,
     )
+    // 一体を狙う打撃は主人公の足元に矢先が隠れる。前方120度の内側で同じ向きを左右にも示す。
+    if (single) {
+      const flank = reach * 0.59 * side
+      const at = {
+        x: a.x + reach * 0.77 * dx - dy * flank,
+        y: a.y + reach * 0.77 * dy + dx * flank,
+        floor: a.floor,
+      }
+      if (barrier(g, a, at)) continue
+      for (const s of [-1, 1])
+        p.rod(
+          at.x,
+          at.y,
+          0.145,
+          -0.32 * dx - 0.205 * s * dy,
+          -0.32 * dy + 0.205 * s * dx,
+          0,
+          0.19,
+          amber,
+          mat.warning,
+        )
+    }
     if (!dash) continue
     const width = horse ? 0.6 : 0.3
     const x = a.x + dx * dash * 0.5 - dy * width * side,
