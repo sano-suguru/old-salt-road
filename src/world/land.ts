@@ -397,7 +397,7 @@ function placeRegion(land: Land, area: string, seed: number, template: number) {
     mark('stone', '畑の石垣', -4.2, 11, 0.45, 1.6)
     mark('tree', '楡', 7.5, -12, 0.4, 0.4)
     mark('tree', '楡', -20, 6, 0.4, 0.4)
-    mark('facility', '水車', 59, 7)
+    mark('facility', '水車', 59, 7, 1.25, 3.24)
     church(
       land,
       houses.find((h) => h.name === '教会')!,

@@ -23,6 +23,7 @@ export function water(x: number, y: number, template = 0, version = 2) {
   if (x >= 2490 && x <= 2570 && y >= 1611 && y < 1614) {
     for (const bank of [2500, 2520, 2550]) if ((x - bank) ** 2 + (y - 1615) ** 2 < 12) return 'ford'
   }
+  // 水車の西。主流の判定を優先し、板道の手前だけを浅い引き込みにする。
   if (x >= 549 && x <= 573 && y >= 1280 && y <= 1792) {
     const bank =
       561 +
@@ -33,6 +34,7 @@ export function water(x: number, y: number, template = 0, version = 2) {
       if (Math.abs(y - 1540) <= 2) return 'ford'
       return 'river'
     }
+    if (version >= 8 && x >= 564 && x < 567.05 && Math.abs(y - 1517) < 1.55) return 'ford'
   }
   if (
     x >= 434 &&

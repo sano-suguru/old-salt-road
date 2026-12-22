@@ -16,8 +16,16 @@ function wheel(p: Paint, b: Prop, phase: number) {
   const z = 1.54,
     r = 1.33
   p.ground(x - 2.05, y, 0.014, 6.12, 3.11, 0x8dbdc2, mat.water)
+  if (b.w >= 1.25) {
+    // 西岸の細道に板を渡す。軸受けを避け、足下に水をのぞかせる。
+    for (let i = 0; i < 12; i++) {
+      const v = y - 1.65 + i * 0.3
+      p.box(x - 1.2875, v, 0.035, 1.325, 0.277, 0.06, i % 3 ? oak : wood, mat.wood)
+      for (const d of [-1.77, -0.83]) p.box(x + d, v, 0.095, 0.058, 0.07, 0.012, iron)
+    }
+  }
   for (const s of signs) {
-    p.box(x - 1.49, y + s * 1.64, 0, 4.81, 0.22, 0.18, rock, mat.stone)
+    p.box(x - 1.49, y + s * 1.64, 0, 4.81, 0.22, 0.083, rock, mat.stone)
     p.box(x + s * 0.77, y, 0.06, 0.23, 0.34, 1.78, beam)
     p.rod(x + s * 0.77, y, 1.43, 0, -0.99, -1.28, 0.17, wood)
     p.box(x + s * 0.77, y, z - 0.32, 0.34, 0.57, 0.51, iron)
@@ -203,8 +211,14 @@ export function machine(p: Paint, g: Game, b: Prop) {
     case '地下倉の横木': {
       const q = b.open ? 1 : currentOrder(g, b.name === '城門' ? '門の閂を引く' : '横木を抜く')
       for (const s of signs) p.box(x + s * 0.43, y, 0.08, 0.21, 0.35, 1.21, beam)
-      p.box(x + q * 0.89, y, 0.92, 1.61, 0.22, 0.24, oak)
+      const bar = x + q * 0.89
+      p.box(bar, y, 0.92, 1.61, 0.24, 0.24, oak)
+      for (const d of [-0.72, -0.49, 0.52]) {
+        p.box(bar + d, y, 0.9, 0.109, 0.31, 0.277, iron)
+        p.box(bar + d, y, 1.175, 0.066, 0.075, 0.037, cream)
+      }
       p.box(x + q * 0.89 + 0.64, y, 0.81, 0.17, 0.29, 0.54, iron)
+      p.box(bar + 0.64, y, 1.34, 0.21, 0.31, 0.125, cream)
       return
     }
     case '点検廊の鎖':

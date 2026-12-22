@@ -271,9 +271,9 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
       go(at(569, 1510), false)
       // 雨の遠征後は一撃も耐えられないことがある。死者が構えたら
       // 戸口で一歩引き、振り終えてから水車の壁まで戻る。
-      go(at(569.5, 1517), false)
+      go(at(569.64, 1514.92), false)
       stand(240, true)
-      go(at(569.5, 1517), false)
+      go(at(569.64, 1514.92), false)
       recover()
       toggle('mallet')
       expect(act('木壁', '外す').hp, g.notice).toBe(0)

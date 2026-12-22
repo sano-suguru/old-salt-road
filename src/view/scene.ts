@@ -106,6 +106,21 @@ export function compose(draw: ReturnType<typeof pipeline>) {
         distance(a, player) <= 12 &&
         !barrier(g, player, a, 'sight'),
     )
+    // 門の内側で閂を動かす間、操作位置にかぶさる扉だけを下げる。
+    const latch = visible.find(
+      (b) =>
+        b.kind === 'facility' &&
+        b.name === '城門' &&
+        distance(b, player) < 2 &&
+        !barrier(g, player, b, 'sight'),
+    )
+    const lift = visible.find(
+      (b) =>
+        b.name === '巻き上げ場' &&
+        b.floor === 0 &&
+        distance(b, player) <= 2 &&
+        !barrier(g, player, b, 'sight'),
+    )
     exposeVent(p, player, visible, cut)
 
     const arcade = visible.find((b) => b.name === '回廊の屋根')
@@ -125,11 +140,20 @@ export function compose(draw: ReturnType<typeof pipeline>) {
         (h.id === 'D-h6' &&
           !player.floor &&
           obscures(p, player, { ...h, w: h.w + 2.4, h: h.h + 2.4 }, 8)) ||
-        (!h.floor && (obscures(p, player, h, 6) || (vehicle && obscures(p, vehicle, h, 6, 0.77))))
+        (!h.floor &&
+          (obscures(p, player, h, 6) ||
+            (vehicle && obscures(p, vehicle, h, 6, 0.77)) ||
+            (lift && obscures(p, lift, h, 7, 1.24))))
       if (open) cut.add(h.id)
     }
     // 納骨堂や搬入口には家屋の指定がない。視線に入った壁・柱だけを低くする。
     for (const b of visible) {
+      if (
+        b.kind === 'door' &&
+        b.name === '城門' &&
+        (obscures(p, player, b, 4) || (latch && obscures(p, latch, b, 4, 0.85)))
+      )
+        cut.add(b.id)
       // 屋外から軒の裏を歩く場合には、奥側の壁も人の前に来る。
       if (
         b.house &&
@@ -138,6 +162,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
         (b.kind === 'door' || b.kind === 'wall' || b.kind === 'stone' || b.kind === 'window') &&
         (obscures(p, player, b, 4, 0.31) ||
           (vehicle && obscures(p, vehicle, b, 4, 0.77)) ||
+          (lift && obscures(p, lift, b, 4, 1)) ||
           attackers.some((a) => obscures(p, a, b, 4)))
       )
         cut.add(b.id)

@@ -116,3 +116,16 @@ test('20C　着弾の材質、板の破壊、負傷、甲冑の予告と命中�
   expect(injury.last).toBeGreaterThan(enemy.last + 0.1)
   expect(warning.last).toBeGreaterThan(hit.last + 0.5)
 })
+
+test('25　水車と鋸の往復、織機と滑車、門と水門で音色と長さを分ける', async ({ page }) => {
+  await page.goto('/e2e/frames.ts')
+  const [wheel, saw] = await pair(page, '水車', '製材台')
+  const [loom, hoist] = await pair(page, '織機', '滑車')
+  const [bolt, flood] = await pair(page, '閂', '水門')
+  console.log({ wheel, saw, loom, hoist, bolt, flood })
+  expect(wheel.last).toBeGreaterThan(1.8)
+  expect(saw.last).toBeGreaterThan(1.8)
+  expect(saw.roughness).toBeGreaterThan(wheel.roughness * 1.5)
+  expect(loom.roughness).toBeGreaterThan(hoist.roughness)
+  expect(flood.last).toBeGreaterThan(bolt.last * 2)
+})

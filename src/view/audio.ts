@@ -119,6 +119,14 @@ export function footing(g: Game, p: Pos): Footing {
   if (g.houses.some((h) => paved(h, p.x, p.y))) return 'stone'
   if (inside(g, p)) return 'wood'
   for (const b of nearby(g, p, 3.6)) {
+    if (
+      b.name === '水車' &&
+      b.w >= 1.25 &&
+      p.x >= b.x - 1.95 &&
+      p.x < b.x - 0.625 &&
+      Math.abs(p.y - b.y) < 1.8
+    )
+      return 'wood'
     if (b.name === '桟橋' && Math.abs(p.x - b.x) <= 3.2 && Math.abs(p.y - b.y + 0.55) <= 1.05)
       return 'wood'
     if (!b.hp || Math.abs(p.x - b.x) > b.w / 2 || Math.abs(p.y - b.y) > b.h / 2) continue
