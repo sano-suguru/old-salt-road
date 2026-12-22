@@ -2,7 +2,7 @@ import { orchard, checkGatheringSites } from './orchards'
 import { bluffs } from './bluffs'
 import { rampart, checkRampart } from './rampart'
 import { lanes, checkLanes } from './lanes'
-import { clusters, checkClusters } from './clusters'
+import { clusters, checkClusters, gather } from './clusters'
 import { masonry } from './masonry'
 import { ambush, ambushRole, checkAmbush, sleepers } from './ambush'
 import { shelters, lodging } from './shelter'
@@ -719,6 +719,8 @@ function create(seed: number) {
   checkClusters(groups)
   sleepers(g, seed)
   bluffs(g)
+  gather(g, seed, groups)
+  checkClusters(groups)
   checkGatheringSites(g)
   checkAmbush(g)
   checkLanes(g)

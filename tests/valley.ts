@@ -10,7 +10,8 @@ import design from '../data/design.json'
 import ecology from '../data/ecology.json'
 import { generateWithSurvey } from '../src/world/land'
 import { distance, region, type Land } from '../src/game/model'
-import { blocked, inside } from '../src/world/space'
+import { blocked, cartRadius, inside } from '../src/world/space'
+import { centre } from '../src/world/terrain'
 import { checkArmory } from './armory'
 
 const loadouts = [
@@ -91,8 +92,27 @@ export function checkValley(count: number) {
         maxGroups = Math.max(maxGroups, n)
         assert(n >= 2 && n <= 4, '地域の群れの数')
       }
+      const grouped = new Set<string>()
       for (const [i, group] of groups.entries()) {
         assert(group.members.length >= 2 && group.members.length <= 5)
+        const h = inside(g, group.center)
+        const front = h && Math.sign(centre(h.id[0]!).y - h.y)
+        for (const a of group.members) {
+          assert(!grouped.has(a.id), '別の群れにもいる ' + a.id)
+          grouped.add(a.id)
+          const radius = Math.hypot(a.x - group.center.x, a.y - group.center.y)
+          assert(
+            a.floor === 0 && radius >= 3 && radius <= 9 && !inside(g, a),
+            '屋外の群れを離れた ' + a.id,
+          )
+          assert(distance(a, a.home) === 0, '群れから帰着先がずれた ' + a.id)
+          // 荷車の通行半径の外に人の半身分。
+          if (h && front)
+            assert(
+              Math.abs(a.y - h.y - 8 * front) >= cartRadius + 0.55 / 2,
+              '道の中央を塞いだ ' + a.id,
+            )
+        }
         for (const other of groups.slice(0, i))
           for (const a of group.members)
             for (const b of other.members) shortest = Math.min(shortest, distance(a, b))
