@@ -1,3 +1,5 @@
+import { targets } from '../src/game/simulation'
+import { actions } from '../src/game/life'
 import { it, expect } from 'vitest'
 import { savedVillage } from './saveFixture'
 import { blocked, nearby } from '../src/world/space'
@@ -383,4 +385,35 @@ it('手斧での木壁解体も4秒で、作業完了時のみ耐久を1消費�
   expect(axe().wear).toBe(initial - 1)
   expect(wall.hp).toBe(0)
   expect(g.props.flatMap((p) => p.items).map((s) => s.item)).toEqual(['plank'])
+})
+
+it('戸板を割り、同じ格子に新しい戸を建てたら今の戸を閉めて眠れる', () => {
+  const g = site()
+  const bed = prop(g, 'bed', -1, 0)
+  const floor = prop(g, 'floor', 0.5, 0.5)
+  const old = prop(g, 'door', 0.5, 1)
+  old.name = '板戸'
+  old.h = 0.15
+  perform(g, old, '板戸を外す')
+  recipes(g)
+    .find((a) => a.name.startsWith('薪×2'))!
+    .start()
+  advance(g)
+  const sleep = () => actions(g, bed)[0]!.start()
+  sleep()
+  expect(g.player.rest).toBe(0)
+  prop(g, 'bag', 0, 0).items.push(stack('boards', 'plank', 2))
+  construct(g, 'door', floor, 2)
+  expect(work(g), g.notice).toBeDefined()
+  advance(g)
+  const door = g.props.find((b) => b.kind === 'door' && b.hp > 0)!
+  expect(pos(door)).toEqual(pos(old))
+  expect(door.id).not.toBe(old.id)
+  door.open = true
+  expect(targets(g).filter((b) => b.kind === 'door')).toEqual([door])
+  sleep()
+  expect(g.player.rest).toBe(0)
+  door.open = false
+  sleep()
+  expect(g.player.rest, g.notice).toBe(4500)
 })

@@ -136,11 +136,28 @@ function survival(g: Game, running: boolean, interrupted: boolean) {
   }
 }
 
+// Bで新設した戸や壁は別IDになる。破損した枠が残っていても、同じ辺を
+// 覆う現役の部材があれば、そちらの状態で休息と操作対象を判定する。
+export function replacement(g: Game, frame: Prop) {
+  if (frame.hp > 0 || (frame.kind !== 'door' && frame.kind !== 'wall')) return
+  return nearby(g, frame, 0).find(
+    (b) =>
+      b.hp > 0 &&
+      (b.kind === 'door' || b.kind === 'wall') &&
+      b.x === frame.x &&
+      b.y === frame.y &&
+      (frame.w > frame.h ? b.w >= frame.w : b.h >= frame.h),
+  )
+}
+function unsealed(g: Game, b: Prop) {
+  const current = replacement(g, b) ?? b
+  return current.hp <= 0 || (current.kind === 'door' && !!current.open)
+}
+
 function rest(g: Game, p: Prop, hours: number) {
   const room = inside(g, p)
   const doorOpen = g.props.some(
-    (b) =>
-      b.kind === 'door' && (b.open || b.hp <= 0) && (room ? b.house === room.id : gap(p, b) < 6),
+    (b) => b.kind === 'door' && (room ? b.house === room.id : gap(p, b) < 6) && unsealed(g, b),
   )
   const breach =
     room &&
@@ -149,7 +166,8 @@ function rest(g: Game, p: Prop, hours: number) {
         b.house === room.id &&
         b.kind === 'wall' &&
         !b.hp &&
-        (Math.abs(room.x - b.x) === room.w / 2 || Math.abs(room.y - b.y) === room.h / 2),
+        (Math.abs(room.x - b.x) === room.w / 2 || Math.abs(room.y - b.y) === room.h / 2) &&
+        unsealed(g, b),
     )
   const reason = work(g)
     ? '作業中は眠れない'
