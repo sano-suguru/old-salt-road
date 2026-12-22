@@ -2,7 +2,7 @@ import design from '../../data/design.json'
 import { raycast } from '../game/airspace'
 import { steeple } from '../game/roofline'
 import { distance, pos, type Game, type House, type Pos, type Prop, type Mark } from '../game/model'
-import { barrier, nearby, inside } from './space'
+import { barrier, nearby, inside, fireBarrier } from './space'
 import { crossings } from './terrain'
 
 export const landmark = (v: Prop) =>
@@ -17,9 +17,10 @@ export function discover(g: Game) {
   const haze =
     g.weather === '霧' || p.floor !== 0 || g.time % 86400 < 21600 || g.time % 86400 >= 68400
   const horizon = haze ? 10 : 32
-  function record(v: Pos, id: string, far: boolean, house?: House) {
+  function record(v: Pos | Prop, id: string, far: boolean, house?: House) {
     if (distance(p, v) > (far || haze ? horizon : 18) || known.includes(id)) return
-    const wall = barrier(g, p, v, 'sight')
+    const wall =
+      'kind' in v && v.kind === 'hearth' ? fireBarrier(g, p, v) : barrier(g, p, v, 'sight')
     if (!wall || (house && wall.house === house.id)) known.push(id)
     else if (!haze && !room && house?.name === '教会') {
       // 詰所や施療棟の屋根越しに、緑青の尖塔の下部まで見える。地上の設備には適用しない。

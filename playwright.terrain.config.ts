@@ -16,6 +16,7 @@ export default defineConfig({
     'landmark.gallery.ts',
     'steeple.gallery.ts',
     'footpath.gallery.ts',
+    'hidden-map.gallery.ts',
     'belfry.gallery.ts',
     'lantern.gallery.ts',
   ],
