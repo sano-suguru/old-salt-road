@@ -131,8 +131,22 @@ function obstructs(g: Game, b: Prop, moving: Prop | undefined, commit: boolean) 
   return result
 }
 
+type Payment = ReturnType<typeof exchangePlan>
+function emptied(plan: Payment, bag: Prop) {
+  const index = plan.sources?.indexOf(bag) ?? -1
+  return !plan.error && index >= 0 && plan.storage?.[index]?.length === 0
+}
+
 // 移すときも、確定までは元の位置・所有物・衝突を一切変えない。
-export function preview(g: Game, part: Part, at: Pos, turn: number, moving?: Prop, commit = false) {
+export function preview(
+  g: Game,
+  part: Part,
+  at: Pos,
+  turn: number,
+  moving?: Prop,
+  commit = false,
+  inspect?: () => Payment,
+) {
   const plan = plans[part]
   const edge = part === 'wall' || part === 'door'
   const x = Math.floor(at.x),
@@ -173,6 +187,7 @@ export function preview(g: Game, part: Part, at: Pos, turn: number, moving?: Pro
   const room = inside(g, b)
   const platform = room || close.some((p) => p.kind === 'floor' && gap(b, p) === 0)
   if (room) b.house = room.id
+  let payment: Payment | undefined
   function reason() {
     if (moving) {
       if (furniture(moving) !== part) return '動かせない設備だ'
@@ -238,7 +253,13 @@ export function preview(g: Game, part: Part, at: Pos, turn: number, moving?: Pro
         )
           continue
       }
-      if (overlaps(p, b) && !adjacent(p, b)) return p.name + 'に重なる'
+      if (!overlaps(p, b) || adjacent(p, b)) continue
+      // 新設に使い切る束だけは工事場所に置ける。移設では何も消費しない。
+      if (!moving && p.kind === 'bag') {
+        payment ??= inspect?.() ?? exchangePlan(g, plan.cost, {}, true, undefined, b)
+        if (emptied(payment, p)) continue
+      }
+      return p.name + 'に重なる'
     }
     if (solid(b, 'walk') && cartInWay(g, b)) return '荷車の退路を塞いでしまう'
     if (needsTool(part, moving) && !handTool(g)) return '手に金槌を持つ'
@@ -246,9 +267,14 @@ export function preview(g: Game, part: Part, at: Pos, turn: number, moving?: Pro
       return part === 'bed' ? '寝具から外へ出られない' : '退路を塞いでしまう'
     return ''
   }
-  const hint = moving ? '移す　' + ('seconds' in plan ? plan.seconds : 4) + '秒' : ''
+  const error = reason()
+  const hint = moving
+    ? '移す　' + ('seconds' in plan ? plan.seconds : 4) + '秒'
+    : payment && !error
+      ? costText(part) + '　置いた束を使う'
+      : ''
   const rain = part === 'hearth' ? (covered(g, b, close) ? '　屋根の下' : '　雨ざらし') : ''
-  return { b, error: reason(), hint: rain ? (hint || costText(part)) + rain : hint }
+  return { b, error, hint: rain ? (hint || costText(part)) + rain : hint }
 }
 function place(g: Game, item: Prop, to: Prop) {
   changed(g, item)
@@ -267,12 +293,12 @@ function place(g: Game, item: Prop, to: Prop) {
 export function construct(g: Game, part: Part, at: Pos, turn: number, moving?: Prop) {
   const plan: Plan = plans[part]
   const original = moving && pos(moving)
-  function check() {
+  function check(inspect?: () => Payment) {
     if (original && moving && distance(original, moving) !== 0) {
       notify(g, '作業中に位置が変わった')
       return undefined
     }
-    const { b, error } = preview(g, part, at, turn, moving, true)
+    const { b, error } = preview(g, part, at, turn, moving, true, inspect)
     if (error) {
       notify(g, error)
       return undefined
@@ -283,10 +309,11 @@ export function construct(g: Game, part: Part, at: Pos, turn: number, moving?: P
   if (!proposed) return
   const hammer = () => (needsTool(part, moving) ? handTool(g) : undefined)
   const chosen = hammer()
-  const commit = moving ? () => true : reserve(g, plan.cost, {}, true, undefined, proposed)
+  const payment = moving ? undefined : reserve(g, plan.cost, {}, true, undefined, proposed)
+  const commit = moving ? () => true : payment
   if (!commit) return
   begin(g, moving ? moving.name + 'を移す' : plan.name + 'を作る', plan.seconds ?? 4, () => {
-    const b = check()
+    const b = check(payment?.inspect)
     if (!b || !finishWithTool(g, chosen, hammer(), commit)) return
     if (moving) place(g, moving, b)
     else {
@@ -475,10 +502,10 @@ function abuts(wall: Prop, end: Prop, dx: number, dy: number) {
 
 // 通常格子に合わない外壁は既存の端と厚みを使う。直角に交わる端同士と、
 // 端に立つ支柱は重複扱いしない。開口に置かれた収納・人・残る荷物は埋めない。
-function vacant(g: Game, b: Prop, cost: Cost, restorePanel: boolean) {
+function vacant(g: Game, b: Prop, cost: Cost, restorePanel: boolean, inspect?: () => Payment) {
   if (cartInWay(g, b)) return false
   if (inWay(g, b, 0.32)) return false
-  const plan = exchangePlan(g, cost, {}, true, undefined, b)
+  const plan = inspect?.() ?? exchangePlan(g, cost, {}, true, undefined, b)
   for (const p of nearby(g, b, Math.hypot(b.w, b.h) / 2)) {
     if (p === b || p.hp <= 0 || p.kind === 'floor' || p.kind === 'roof') continue
     const dx = Math.abs(b.x - p.x),
@@ -487,9 +514,7 @@ function vacant(g: Game, b: Prop, cost: Cost, restorePanel: boolean) {
     if (adjacent(p, b)) continue
     if (p.kind === 'bag') {
       if (restorePanel && p.items.length === 1 && panel(g, b)?.bag === p) continue
-      const index = plan.sources?.indexOf(p) ?? -1
-      if (index >= 0 && !plan.storage?.[index]?.length) continue
-      if (plan.error) continue
+      if (plan.error || emptied(plan, p)) continue
     }
     if (abuts(b, p, dx, dy) || abuts(p, b, dx, dy)) continue
     // 教会の雨樋の操作範囲は左右の壁の厚みに1cmずつ掛かる。
@@ -580,7 +605,7 @@ export function maintenance(g: Game, b: Prop) {
     const current = () => (tool ? handTool(g, tool === 'timber') : undefined)
     const chosen = current()
     const title = chosen && chosen.wear > 0 ? name + '　' + toolLabel(g, chosen) : name
-    const valid = () => {
+    const valid = (inspect?: () => Payment) => {
       if (
         gap(g.player, b) > 1.5 ||
         b.hp <= 0 !== destroyed ||
@@ -603,7 +628,7 @@ export function maintenance(g: Game, b: Prop) {
         notify(g, tool === 'timber' ? '手に金槌か手斧を持つ' : '手に金槌を持つ')
         return false
       }
-      if (destroyed && !vacant(g, b, cost, !tool)) {
+      if (destroyed && !vacant(g, b, cost, !tool, inspect)) {
         notify(
           g,
           isPatch(b)
@@ -628,7 +653,7 @@ export function maintenance(g: Game, b: Prop) {
         const commit = reserve(g, cost, {}, true, undefined, b)
         if (commit)
           begin(g, title, 4, () => {
-            if (!valid() || !finishWithTool(g, chosen, current(), commit)) return
+            if (!valid(commit.inspect) || !finishWithTool(g, chosen, current(), commit)) return
             finish()
             changed(g, b)
             if (isPatch(b)) sound(g, g.player, '石を積む', 9)

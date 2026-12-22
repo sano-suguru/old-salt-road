@@ -76,7 +76,7 @@ export function advanceItems(g: Game, interrupted: boolean, end = g.time) {
   if (action) {
     if (interrupted || p.hp <= 0 || distance(p, action.at) > 0.001) {
       cancelWork(g)
-      notify(g, action.name + 'を中断した')
+      notify(g, '作業を中断した　' + action.name)
     } else if (--action.left <= 0) {
       cancelWork(g)
       action.complete(end)
