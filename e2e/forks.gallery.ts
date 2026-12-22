@@ -1,4 +1,5 @@
-import { test, expect } from '@playwright/test'
+import { expect } from '@playwright/test'
+import { test } from './turn'
 import { writeFile } from 'node:fs/promises'
 
 test('25 分岐と合流の道標を四方から見る', async ({ page }, info) => {

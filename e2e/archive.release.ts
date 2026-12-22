@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
-import { chromium, expect, test, type Locator, type Page } from '@playwright/test'
+import { chromium, expect, type Locator, type Page } from '@playwright/test'
+import { test } from './turn'
 import type { Game } from '../src/game/model'
 
 const click = (target: Page | Locator, name: string) =>

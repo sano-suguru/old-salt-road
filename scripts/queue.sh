@@ -7,4 +7,10 @@ if [ "$#" -eq 0 ]; then
   exit 2
 fi
 common=$(git rev-parse --git-common-dir)
+# 既に起動したサーバーとブラウザを保ち、試験ごとにロックを渡す。
+if [ "$1" = --turns ]; then
+  shift
+  export OSR_TURNS="$(git rev-parse --path-format=absolute --git-common-dir)/old-salt-road-qa.lock"
+  exec pnpm "$@"
+fi
 exec flock --verbose "$common/old-salt-road-qa.lock" pnpm "$@"

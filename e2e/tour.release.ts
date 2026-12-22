@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
+import { test } from './turn'
 
 // 村からの通し試験で取得した記録だけを使う。製品版には状態注入用のAPIを残さない。
 for (const [name, area, turn] of [

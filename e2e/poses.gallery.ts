@@ -1,5 +1,6 @@
 import { writeFile } from 'node:fs/promises'
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
+import { test } from './turn'
 import type { studio } from './poses'
 
 declare global {

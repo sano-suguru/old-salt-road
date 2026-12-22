@@ -1,5 +1,6 @@
 import config from '../playwright.wildlife.config'
-import { test as base, expect, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
+import { test as base } from './turn'
 import { writeFile } from 'node:fs/promises'
 import { scenes } from './habitats'
 

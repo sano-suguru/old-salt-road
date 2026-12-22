@@ -1,5 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises'
-import { test, expect, chromium, type Page } from '@playwright/test'
+import { expect, chromium, type Page } from '@playwright/test'
+import { test } from './turn'
 import { projection } from '../src/view/projection'
 import { viewport } from '../src/view/pixels'
 
