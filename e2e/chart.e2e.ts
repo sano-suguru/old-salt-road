@@ -95,8 +95,13 @@ test('農家で休み、家と地下に別々の印を付ける。別階から�
   await page.evaluate(() => {
     const g = window.road
     g.props.find((b) => b.id === g.player.bed)!.hp = 0
+    if (g.player.rest <= 0) throw Error('休息を始められなかった')
   })
-  await page.clock.fastForward(135)
+  // 休息の中断で8倍速から戻る。定期更新の10 tickを待たず、次の描画で地図も追いつく。
+  await page.clock.fastForward(35)
+  expect(await page.evaluate(() => window.road.player.rest)).toBe(0)
+  await page.screenshot({ path: info.outputPath('chart-wake.png') })
+  await expect(page.locator('.map-live')).not.toContainText('休息中')
   await expect(page.locator('.map-home')).toContainText('破損')
   await click('帰還先')
   await expect(page.getByRole('button', { name: '地上' })).toHaveAttribute('aria-pressed', 'true')
