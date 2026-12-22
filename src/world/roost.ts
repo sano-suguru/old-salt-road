@@ -4,7 +4,7 @@ import { obstruction, openGround } from '../game/airspace'
 import { InvalidLayout } from './alternative'
 import { path } from './approach'
 import { worldRoll } from './random'
-import { addProp, blocked, relocate, nearby } from './space'
+import { addProp, barrier, blocked, gap, relocate, nearby } from './space'
 import { at } from './terrain'
 import { habitatVersion } from './version'
 
@@ -172,6 +172,12 @@ export function roost(g: Land, seed: number) {
   town(g, seed, false)
 }
 
+// 08E。南西の崩れた縁の下。すべての抽選を済ませてから、道端に落ちた一つを足す。
+export function towerRemains(g: Land) {
+  const h = g.houses.find((b) => b.id === 'B-h1')!
+  addProp(g, part('B-plate', '裂けた胸当て', 'sign', h.x - 4.55, h.y + 6.46, 0.5, 0.36))
+}
+
 function requireSpace(ok: boolean, text: string) {
   if (!ok) throw new InvalidLayout(text)
 }
@@ -222,6 +228,21 @@ export function checkRoost(g: Land) {
   const guard = g.actors.find((a) => a.name === '黒騎士')!
   const tower = g.actors.find((a) => a.name === 'ワイバーン')!
   const stable = find('B-stable')
+  // 縁から1.5mの操作域はすべて巣の6m圏外。南の道に立ったまま調べられる。
+  const plate = find('B-plate')
+  const lane = at(plate.x, tower.home.y + 8)
+  requireSpace(
+    plate.x < tower.home.x &&
+      distance(tower.home, plate) < 9 &&
+      gap(tower.home, plate) > 6 + 1.5 &&
+      gap(lane, plate) <= 1.5 &&
+      !barrier(g, lane, plate, 'sight') &&
+      // 胸当ての西の革紐から、塔の南壁際の弩の破片まで。
+      clear(g, at(plate.x + 1.1, plate.y - 1.04), 4.6, 3.45),
+    '北塔の下の胸当てを道から調べられない',
+  )
+  path(g, '北塔の南', [at(lane.x - 2, lane.y), lane, at(lane.x + 2, lane.y)])
+
   requireSpace(
     !!gate && !gate.open && !!gate.barred && distance(guard.home, find('B-threshold')) < 0.1,
     '城門と踏み石',

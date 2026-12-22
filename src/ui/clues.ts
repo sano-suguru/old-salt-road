@@ -124,6 +124,8 @@ export function inspect(g: Land, b: Prop) {
       return roads[road]![kind === 'cut' ? 0 : Number(n)] ?? b.name
   }
   if (b.id.startsWith('hunt-den')) return '穴の縁に丸い糞と、短い毛を混ぜた枯れ草がある'
+  if (b.id === 'roost-B-plate')
+    return '肩から下へ三筋の爪痕。崩れた塔の真下に兎の骨が幾重にも積もる'
   if (b.id === 'roost-B-threshold') return '踏み石に埋めた鉄帯が、門の幅いっぱいに延びている'
   if (b.id === 'roost-B-in') return '左右に三筋ずつ。門の内側にも空から降りた跡がある'
   if (b.id === 'roost-B-out') return '鉤爪が石を削った溝が、門の手前で深くなっている'

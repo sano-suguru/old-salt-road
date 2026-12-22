@@ -1,3 +1,4 @@
+import { wreckage } from './rookery'
 import { spouts } from './homestead'
 import type { Prop } from '../game/model'
 import { mat, noise } from './palette'
@@ -8,6 +9,10 @@ const slate = 0x575b60,
   ash = 0xcab996,
   rust = 0x983e2d
 function trace(p: Paint, b: Prop, cut: boolean) {
+  if (b.id === 'roost-B-plate') {
+    wreckage(p, b)
+    return
+  }
   const { x, y } = b
   if (b.name === '踏み石') {
     // 木戸の左右で同じ赤錆の帯が途切れる。門扉が開いても石の側柱は残す。
