@@ -101,7 +101,17 @@ export function map(g: Game, close: () => void) {
   const ctx = sheet.getContext('2d', { alpha: false, willReadFrequently: true })!
   ctx.scale(2, 2)
   const center = { x: p.x, y: p.y, floor: p.floor }
-  const nearScale = (v: Pos) => (inside(g, v) ? 14 : 8)
+  let fixtures = g.props.filter(landmark)
+  const nearScale = (v: Pos, ownMark = false) => {
+    const room = inside(g, v)
+    if (!room) return 8
+    if (!ownMark) return 14
+    // 未踏の印で縮尺から家を当てられないよう、入って設備を見た棟だけを拡大する。
+    const known = new Set(g.discoveries)
+    return fixtures.some((b) => known.has(b.id) && (b.house ?? inside(g, b)?.id) === room.id)
+      ? 14
+      : 8
+  }
   let k = nearScale(p)
   const x = (v: Pos) => 390 + (v.x - center.x) * k,
     y = (v: Pos) => 220 + (v.y - center.y) * k
@@ -129,7 +139,6 @@ export function map(g: Game, close: () => void) {
   let visited = 0,
     tipX: number | undefined,
     tipY: number | undefined
-  let fixtures = g.props.filter(landmark)
   // 切通しは不動の地形。探索済みの紙面に限り、岩肌と柵を実寸で記す。
   const ridges = g.props.filter(
     (b) =>
@@ -154,12 +163,12 @@ export function map(g: Game, close: () => void) {
       draw()
     }),
   )
-  const centerOn = (v: Pos) => {
+  const centerOn = (v: Pos, ownMark = false) => {
     center.x = v.x
     center.y = v.y
     center.floor = v.floor
     last = ''
-    k = nearScale(v)
+    k = nearScale(v, ownMark)
     draw()
   }
   const next = button('次の印', () => {
@@ -172,7 +181,7 @@ export function map(g: Game, close: () => void) {
         ' / ' +
         String(g.marks.length)
       cursor++
-      centerOn(entry)
+      centerOn(entry, true)
     }
   })
   const home = button(
@@ -326,11 +335,17 @@ export function map(g: Game, close: () => void) {
     const r = reachMetres * k
     brush.lineWidth = 2 * r
     brush.lineCap = 'round'
-    if (p.floor === center.floor) {
-      brush.moveTo(mapX(p), mapY(p))
-      brush.lineTo(mapX(p), mapY(p))
+    // 長さ0の線はChromiumで消える。出発点・踊り場・旧記録は独立した円で抜く。
+    let dots: Path2D | undefined
+    function dot(v: Pos) {
+      dots ??= new Path2D()
+      const cx = mapX(v),
+        cy = mapY(v)
+      dots.moveTo(cx + r, cy)
+      dots.arc(cx, cy, r, 0, Math.PI * 2)
     }
-    // 末尾の直進区間だけが伸びる。旧版の点は長さ0の線を丸い先端で描く。
+    if (reset && p.floor === center.floor) dot(p)
+    // 末尾の直進区間だけが伸びる。
     for (let i = reset ? 0 : Math.max(0, visited - 1); i < g.visited.length; i++) {
       const v = g.visited[i]!
       if (v.floor !== center.floor) continue
@@ -341,10 +356,14 @@ export function map(g: Game, close: () => void) {
         Math.abs(mapY(v) - height / 2) > height / 2 + margin
       )
         continue
-      brush.moveTo(mapX(v), mapY(v))
-      brush.lineTo(mapX(end), mapY(end))
+      if (v.x === end.x && v.y === end.y) dot(v)
+      else {
+        brush.moveTo(mapX(v), mapY(v))
+        brush.lineTo(mapX(end), mapY(end))
+      }
     }
     brush.stroke()
+    if (dots) brush.fill(dots)
     brush.restore()
     visited = g.visited.length
     tipX = tip?.x
