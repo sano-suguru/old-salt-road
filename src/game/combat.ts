@@ -1,3 +1,4 @@
+import { fleeHare } from './hare'
 import { usable, remove } from './inventory'
 import { eligible, radius, collision, swingContact } from './impact'
 import { between } from './airspace'
@@ -887,11 +888,7 @@ export function fight(g: Game, input: CombatInput) {
     }
     const d = distance(p, a)
     if (a.name === '兎') {
-      a.moving = d < 8
-      if (a.moving) {
-        a.angle = angle(p, a)
-        move(g, a, Math.cos(a.angle) * 0.12, Math.sin(a.angle) * 0.12, 0.16)
-      }
+      fleeHare(g, a, d)
       continue
     }
     const s =

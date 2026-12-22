@@ -229,6 +229,10 @@ test('兎の解体と再生、鬼火は同じ霧夜に繰り返し現れない',
   run(g, 1)
   expect(hare.hp).toBe(0)
   g.player.x += 40
+  g.player.guard = true
+  run(g, 1)
+  expect(hare.hp).toBe(0)
+  g.player.guard = false
   run(g, 1)
   expect(hare.hp).toBe(12)
   const light = actor(g, '鬼火')
