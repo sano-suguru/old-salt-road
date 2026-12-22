@@ -1,7 +1,15 @@
 import { isPatch, patchStrength } from '../world/masonry'
 import { generatorVersion as latestGenerator } from '../world/version'
 import design from '../../data/design.json'
-import type { Fighter, Game, House, Kind, Pos, Stack } from '../game/model'
+import {
+  mapSymbols,
+  type Fighter,
+  type Game,
+  type House,
+  type Kind,
+  type Pos,
+  type Stack,
+} from '../game/model'
 import { validLoadout, validStack, mass } from '../game/catalog'
 
 const kinds = new Set<Kind>([
@@ -217,7 +225,7 @@ export function checkWorld(g: Game) {
       Number.isFinite(g.until) &&
       g.quick.every(text) &&
       g.visited.every(location) &&
-      g.marks.every(location) &&
+      g.marks.every((m) => location(m) && (m.kind === undefined || mapSymbols.includes(m.kind))) &&
       (g.discoveries === undefined || (Array.isArray(g.discoveries) && g.discoveries.every(text))),
     '記録',
   )

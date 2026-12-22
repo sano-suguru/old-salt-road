@@ -1,6 +1,9 @@
 import { throughGrate } from '../world/grate'
 
 export type Pos = { x: number; y: number; floor: number }
+export const mapSymbols = ['目印', '家', '倉', '炉', '危険'] as const
+// 初期版の種別なしの印は通常の×にする。
+export type Mark = Pos & { kind?: (typeof mapSymbols)[number] }
 export type Job = '従士' | '弓兵' | '工兵' | '修道騎士'
 export type Slot = 'hand' | 'off' | 'back' | 'armor' | 'head' | 'feet' | 'body' | 'bag'
 export type Stack = {
@@ -163,7 +166,7 @@ export type Game = Land & {
   noises: Noise[]
   shots: Shot[]
   visited: Pos[]
-  marks: Pos[]
+  marks: Mark[]
   discoveries?: string[]
   quick: string[]
   notice: string
