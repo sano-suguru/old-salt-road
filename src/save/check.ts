@@ -1,8 +1,10 @@
+import { reachMetres } from '../world/footpath'
 import { isPatch, patchStrength } from '../world/masonry'
 import { generatorVersion as latestGenerator } from '../world/version'
 import design from '../../data/design.json'
 import {
   mapSymbols,
+  distance,
   restHours,
   type Fighter,
   type Game,
@@ -230,7 +232,11 @@ export function checkWorld(g: Game) {
         (Array.isArray(g.quickRefs) &&
           g.quickRefs.length === g.quick.length &&
           g.quickRefs.every((id) => id === null || (text(id) && id.length > 0)))) &&
-      g.visited.every(location) &&
+      g.visited.every(
+        (v) =>
+          location(v) &&
+          (v.end === undefined || (location(v.end) && distance(v, v.end) <= reachMetres + 1e-9)),
+      ) &&
       g.marks.every((m) => location(m) && (m.kind === undefined || mapSymbols.includes(m.kind))) &&
       (g.discoveries === undefined || (Array.isArray(g.discoveries) && g.discoveries.every(text))),
     '記録',

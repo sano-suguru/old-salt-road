@@ -1,3 +1,4 @@
+import { traceStep } from '../world/footpath'
 import { integrity } from './catalog'
 import { landing } from './dock'
 // 10B節。荷台のID・積荷・座標を一体で更新し、停止中には動かさない。
@@ -28,6 +29,7 @@ function disembark(g: Game, b: Prop): void {
       return
     }
     Object.assign(g.player, land)
+    traceStep(g.visited, land)
     b.dock = pos(b)
   }
   delete g.player.ride
@@ -71,6 +73,7 @@ function turn(g: Game, b: Prop): void {
   }
   b.angle = base + Math.PI / 2
   Object.assign(g.player, grip(b, b.angle))
+  traceStep(g.visited, g.player)
   notify(g, '荷車の向きを変えた')
 }
 
@@ -93,6 +96,7 @@ function board(g: Game, b: Prop): void {
     b.dock = pos(b)
     Object.assign(p, pos(b))
   }
+  traceStep(g.visited, p)
   p.ride = b.id
   checkGrip(g)
   notify(g, b.kind === 'boat' ? '舟に乗った。Spaceで止まる' : '荷車を握った。Spaceで放す')

@@ -1,9 +1,14 @@
-import { barrier } from '../world/space'
+import { barrier, nearby } from '../world/space'
 import { water } from '../world/terrain'
 import { distance, pos, type Actor, type Game, type Noise, type Pos } from './model'
 
 export const shallows = (g: Game, p: Pos) =>
   p.floor === 0 && water(p.x, p.y, g.template, g.generatorVersion) === 'ford'
+// ride は舟の乗員と荷車の取っ手を握る歩行者で共用。水際の攻撃を免れるのは乗員だけ。
+export function aboardBoat(g: Game) {
+  const p = g.player
+  return !!p.ride && nearby(g, p, 1.5).some((b) => b.id === p.ride && b.kind === 'boat')
+}
 export function waterCall(a: Actor, n: Noise) {
   return (
     ['水音', '石の着水音', '棒で水を打つ', '水しぶき', '櫂の音', '着水音'].includes(n.name) &&
@@ -30,16 +35,16 @@ export function shoreTarget(
   g: Game,
   a: Actor,
   heard: Noise | undefined,
-  nearby: Actor[],
+  actors: Actor[],
   night: boolean,
 ) {
   const c = a.combat!,
     p = g.player
   const d = distance(a, p)
   // 接触・追跡・反撃の条件に入るまで視線確認は不要。
-  const visible = () => !p.ride && p.hp > 0 && d <= 8 && !barrier(g, a, p, 'sight')
+  const visible = () => p.hp > 0 && d <= 8 && !aboardBoat(g) && !barrier(g, a, p, 'sight')
   if (a.name === '水馬') {
-    const hands = nearby.some(
+    const hands = actors.some(
       (b) =>
         b.name === '溺死者' &&
         b.hp &&
