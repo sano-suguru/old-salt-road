@@ -55,7 +55,8 @@ export function foundations(p: Paint, y0: number, radius: number, low: boolean) 
   // 所々で石を持ち去り、側道と家並みの間に短い区間だけが残った。
   for (const [first, last] of runs) {
     if (!near((first + last) / 2, (last - first) / 2 + 2)) continue
-    for (let y = first; y <= last; y++) bed(1459.45, y, -Math.PI / 2, y, y === first || y === last)
+    for (let y: number = first; y <= last; y++)
+      bed(1459.45, y, -Math.PI / 2, y, y === first || y === last)
   }
   // 南の張り出し。積み方を放射状に変えて、崩れた半円塔の輪郭を残す。
   if (near(1555, 5)) {
