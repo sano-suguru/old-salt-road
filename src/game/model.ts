@@ -172,6 +172,7 @@ export type Game = Land & {
   marks: Mark[]
   discoveries?: string[]
   quick: string[]
+  quickRefs?: (string | null)[]
   notice: string
   until: number
 }

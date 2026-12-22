@@ -86,7 +86,13 @@ function storageError(container: Prop, items: Stack[]) {
 }
 
 // 表示と確定の直前に同じ検査を通す。予測中は通番や通知も書き換えない。
-export function transferPlan(g: Game, id: string, container: Prop | null, count?: number) {
+export function transferPlan(
+  g: Game,
+  id: string,
+  container: Prop | null,
+  count?: number,
+  freshOnly = false,
+) {
   const p = g.player
   if (container?.name === '巻き上げ場' && container.ready) {
     return { error: '運搬中は箱に触れられない' }
@@ -118,16 +124,20 @@ export function transferPlan(g: Game, id: string, container: Prop | null, count?
       error: depositing ? '炉を調べて火打ち道具を固定する' : '備え付けの火打ち道具は取り外せない',
     }
   }
-  const n = count ?? original.count
+  // 分ける直前にも期限を判定し直す。選んだ数に足りなければ傷んだ分で補わない。
+  const offset = freshOnly ? usable(original, g.time) : 0
+  const n = count ?? original.count - offset
+  if (freshOnly && (offset < 0 || offset + n > original.count))
+    return { error: '期限内の分が足りない' }
   if (!Number.isInteger(n) || n < 1 || n > original.count) {
     return { error: '数量を確かめてほしい' }
   }
   const split = n < original.count
   const moved = { ...original, count: n }
   delete moved.slot
-  if (original.expires) moved.expires = original.expires.slice(0, n)
+  if (original.expires) moved.expires = original.expires.slice(offset, offset + n)
   if (split) moved.id = 'new-' + (g.serial + 1)
-  remove(source, original, n)
+  remove(source, original, n, offset)
   // 空の袋を選んだ時だけ背負い替え。元の袋は同じ収納に戻す。
   if (!depositing && description(moved.item).slot === 'bag') {
     const old = carrying.find((s) => s.slot === 'bag')
@@ -151,8 +161,14 @@ function checkGrip(g: Game) {
   if (c.draw !== id) c.aim = 0
 }
 
-export function transfer(g: Game, id: string, container: Prop | null, count?: number): void {
-  const plan = transferPlan(g, id, container, count)
+export function transfer(
+  g: Game,
+  id: string,
+  container: Prop | null,
+  count?: number,
+  freshOnly = false,
+): void {
+  const plan = transferPlan(g, id, container, count, freshOnly)
   if (plan.error || !plan.carrying) {
     notify(g, plan.error)
     return

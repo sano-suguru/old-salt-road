@@ -127,6 +127,29 @@ function heal(g: Game, s: Stack): void {
     notify(g, '傷を巻いた')
   })
 }
+// 食品と手当ては品目で使う。耐久や中身の違う装備・革袋は選んだ現物を登録する。
+// 既存の登録欄と初期設定は従来の品目指定のまま読む。
+export function registerQuick(g: Game, index: number, id: string) {
+  const s = g.player.items.find((row) => row.id === id)
+  if (!s || g.quick[index] === undefined) return
+  g.quick[index] = s.item
+  const refs = (g.quickRefs ??= g.quick.map(() => null))
+  refs[index] = s.item === 'flask' || description(s.item).slot ? s.id : null
+}
+
+export function useQuick(g: Game, index: number) {
+  const type = g.quick[index]
+  if (!type) return
+  const ref = g.quickRefs?.[index]
+  const items = g.player.items
+  // 初期設定の革袋では、最初の袋が空か汚水でも次の飲み水を探す。
+  const drink =
+    type === 'flask' && !ref && items.find((s) => s.item === type && s.water && !s.dirty)
+  const chosen = drink || items.find((s) => s.item === type && (!ref || s.id === ref))
+  if (chosen) use(g, chosen.id)
+  else notify(g, (ref ? '登録した' : '') + label(type) + 'を持っていない')
+}
+
 export function use(g: Game, id: string): void {
   const p = g.player
   const s = p.items.find((i) => i.id === id)
@@ -179,7 +202,7 @@ export function use(g: Game, id: string): void {
     return
   }
   const info = description(s.item)
-  // 登録欄は種類だけを保持する。先頭の束が傷んでも別の束の古い一個から食べる。
+  // 食品の登録欄は種類だけを保持する。先頭の束が傷んでも別の束の古い一個から食べる。
   const portion = info.food && s.expires ? (oldestUsable(p.items, s.item, g.time) ?? s) : s
   const first = usable(portion, g.time)
   if (first < 0) {

@@ -228,6 +228,10 @@ export function checkWorld(g: Game) {
     text(g.notice) &&
       Number.isFinite(g.until) &&
       g.quick.every(text) &&
+      (g.quickRefs === undefined ||
+        (Array.isArray(g.quickRefs) &&
+          g.quickRefs.length === g.quick.length &&
+          g.quickRefs.every((id) => id === null || (text(id) && id.length > 0)))) &&
       g.visited.every(location) &&
       g.marks.every((m) => location(m) && (m.kind === undefined || mapSymbols.includes(m.kind))) &&
       (g.discoveries === undefined || (Array.isArray(g.discoveries) && g.discoveries.every(text))),

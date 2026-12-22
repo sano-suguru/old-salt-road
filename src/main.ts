@@ -31,7 +31,7 @@ import {
 import { step, respawn } from './game/simulation'
 import { costText, construct, plans, preview, type Part } from './game/build'
 import { type Game, type Prop, distance, notify } from './game/model'
-import { use, work, swap, label } from './game/items'
+import { useQuick, work, swap, label } from './game/items'
 import { save } from './save/store'
 import { barrier, gap, inside } from './world/space'
 import { unlock, silence, listen } from './view/audio'
@@ -601,12 +601,7 @@ window.addEventListener('keydown', (e) => {
     push = true
     brake = p.ride
   }
-  if (k.startsWith('Digit')) {
-    const id = g.quick[Number(k.slice(-1)) - 1]
-    const item = p.items.find((i) => i.item === id)
-    if (item) use(g, item.id)
-    else notify(g, label(id ?? '') + 'を持っていない')
-  }
+  if (k.startsWith('Digit')) useQuick(g, Number(k.slice(-1)) - 1)
 })
 window.addEventListener('keyup', (e) => {
   const k = binding(e.code)
