@@ -92,3 +92,96 @@ test('市の酒場で階段を往復し、追いつかれる前に表戸を抜�
   expect(player.y).toBeLessThan(1567)
   expect(player.hp).toBeGreaterThan(0)
 })
+
+test('11A・06A　車大工の案内で市場から南へ車を押し、道と地図を比べる', async ({ page }, info) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.clock.install()
+  await page.goto('/')
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
+  await click('世界を選ぶ')
+  await click('新しい世界を作る')
+  await page.getByLabel('シード').fill('518')
+  await click('工兵')
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
+  await click('石橋村へ')
+  await expect(page.locator('#hud')).toBeVisible({ timeout: 60000 })
+  // 町までの遠征と荷車の補修を省く。車と押し手の移動、通りの幅と地図だけを比べる。
+  const before = await page.evaluate(async () => {
+    const { at, centre } = await import('../src/world/terrain.ts')
+    const { region } = await import('../src/game/model.ts')
+    const { relocate } = await import('../src/world/space.ts')
+    const { transport } = await import('../src/game/transport.ts')
+    const { stack } = await import('../src/game/catalog.ts')
+    const g = window.road,
+      q = centre('E')
+    g.actors = []
+    for (const s of g.player.items) if (s.slot === 'hand' || s.slot === 'off') delete s.slot
+    const b = g.props.find((v) => v.kind === 'cart' && region(v) === 'E')!
+    relocate(g, b, q)
+    Object.assign(b, {
+      hp: 60,
+      stage: 1,
+      angle: Math.PI / 2,
+      items: Array.from({ length: 15 }, (_, i) => stack('load-' + i, 'plank', 2)),
+    })
+    Object.assign(g.player, at(q.x, q.y - 1.25))
+    transport(g, b)
+      .find((a) => a.name === '荷車を握る')!
+      .start()
+    return { ride: g.player.ride === b.id, version: g.generatorVersion }
+  })
+  expect(before.ride).toBe(true)
+  const go = async (y: number, name: string) => {
+    const arrived = await page.evaluate(async (target) => {
+      const { step } = await import('../src/game/simulation.ts')
+      const g = window.road
+      for (let t = 0; t < 900 && g.player.y < target; t++)
+        step(g, {
+          x: 0,
+          y: 1,
+          run: false,
+          attack: false,
+          push: false,
+          guard: false,
+          aim: { x: 1550, y: 1611, floor: 0 },
+        })
+      return { y: g.player.y, tick: g.tick, ride: g.player.ride }
+    }, y)
+    expect(arrived.ride).toBeTruthy()
+    expect(arrived.y).toBeCloseTo(y, 0)
+    await page.clock.fastForward(120)
+    await page.screenshot({ path: info.outputPath(name + '.png') })
+    return arrived
+  }
+  await go(1538, 'market')
+  const stopped = await go(1572, 'south')
+  await page.keyboard.press('m')
+  await expect(page.locator('.map canvas')).toBeVisible()
+  await page.screenshot({ path: info.outputPath('chart.png') })
+  const ink = await page.locator('.map canvas').evaluate((c: HTMLCanvasElement) => {
+    const ctx = c.getContext('2d')!
+    const row = ctx.getImageData(755, 319, 50, 1).data
+    let brown = 0,
+      yellow = 0
+    for (let i = 0; i < row.length; i += 4) {
+      if (row[i] === 164 && row[i + 1] === 120 && row[i + 2] === 72) brown++
+      if (row[i] === 224 && row[i + 1] === 187 && row[i + 2] === 128) yellow++
+    }
+    return { brown, yellow }
+  })
+  // 街路を横切る一列。二本の縁と明るい地が、紙目を除いても見える。
+  console.log(before, stopped, ink)
+  expect(ink.brown).toBeGreaterThanOrEqual(4)
+  expect(ink.yellow).toBeGreaterThanOrEqual(12)
+  await page.keyboard.press('Escape')
+  await go(1607, 'landing')
+  const turn = async (angle: number) => {
+    await page.keyboard.press('f')
+    await page.clock.fastForward(400)
+    await page.screenshot({ path: info.outputPath('landing-' + angle + '.png') })
+  }
+  await turn(120)
+  await turn(210)
+  await turn(300)
+  await turn(30)
+})

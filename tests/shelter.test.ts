@@ -13,6 +13,12 @@ import { parse } from '../src/save/check'
 import { breakPart } from '../src/game/strikes'
 
 const full = valley518()
+const clues = {
+  'A-resident': /山の火なら、朝に水車が回ると出るよ。銅山の炉.*朝八時.*夕方四時/,
+  'E-resident': /あの坂は、空の車でも二人で押した。市場.*南.*車道.*荷揚げ場/,
+  'F-resident': /舟を出す前に、水を叩いてみな。浅瀬の縄.*張ったら.*岸/,
+}
+
 function home(id: string, archer = false) {
   const house = lodging.find(([key]) => key === id)?.[1] ?? id
   const g = start(
@@ -65,7 +71,13 @@ for (const [id, house] of lodging)
     expect(canTrade(g, person)).toBe(true)
     choices(g, person, () => {})[0]!.start()
     expect(g.notice).toContain(person.name + '「')
+    expect(g.notice).toMatch(clues[id])
+    expect(g.until).toBe(g.tick + 180)
+    expect(person.traded).toBeUndefined()
+    const ask = choices(g, person, () => {})[0]!
     window.barred = true
+    ask.start()
+    expect(g.notice).toBe('手が届かない')
     expect(reach(g)).not.toContain(person)
     const restored = parse(JSON.stringify(g))
     const resident = restored.actors[0]!
@@ -84,7 +96,9 @@ test('11A 交換の提示中に敵が近づくと交換せず逃げる。敵が�
   const g = home('F-resident')
   const owner = g.actors[0]!
   Object.assign(g.player, at(owner.x + 1, owner.y))
-  const trade = choices(g, owner, () => {}).find((v) => v.name.includes('交換'))!
+  const list = () => choices(g, owner, () => {})
+  const ask = list()[0]!
+  const trade = list().find((v) => v.name.includes('交換'))!
   expect(canTrade(g, owner)).toBe(true)
   const threat: Actor = {
     ...pos(owner),
@@ -98,6 +112,9 @@ test('11A 交換の提示中に敵が近づくと交換せず逃げる。敵が�
     stun: 500,
   }
   g.actors.push(threat)
+  expect(list().map((a) => a.name)).toEqual(['今は逃げろ'])
+  ask.start()
+  expect(g.notice).toContain('様子が変わった')
   expect(canTrade(g, owner)).toBe(false)
   trade.start()
   expect(g.player.items.some((s) => s.item === 'bread')).toBe(true)
@@ -194,7 +211,19 @@ test('24補 再出発用に6地域で各一つの炉に備え付け、町では�
 })
 
 test('11A 住民を失っても三つの作業場と水際で手掛かりが読める', () => {
-  const g = start(structuredClone({ ...full, actors: [] }), 518, '従士')
+  const g = start(
+    structuredClone({ ...full, actors: full.actors.filter((a) => a.id.endsWith('-resident')) }),
+    518,
+    '従士',
+  )
+  for (const resident of g.actors) {
+    Object.assign(g.player, at(resident.x - 1, resident.y))
+    const ask = choices(g, resident, () => {})[0]!
+    resident.hp = 0
+    ask.start()
+    expect(g.notice).toContain('様子が変わった')
+    expect(choices(g, resident, () => {}).some((a) => a.name === '土地の話を聞く')).toBe(false)
+  }
   for (const id of [...lodging.map(([key]) => key + '-note'), 'F-water-note']) {
     const note = g.props.find((b) => b.id === id)!
     Object.assign(g.player, at(note.x, note.y - 0.7))
@@ -326,7 +355,7 @@ test('11A・21　遠方で朝を迎えても、北の死者が12 m以内に残�
     Object.assign(state.player, window)
     expect(reach(state)).toContain(seller)
     expect(canTrade(state, seller)).toBe(false)
-    expect(choices(state, seller, () => {})[1]!.name).toBe('今は逃げろ')
+    expect(choices(state, seller, () => {}).map((o) => o.name)).toEqual(['今は逃げろ'])
     Object.assign(state.player, outside)
     dead[0]!.hp = 0
     wait(state, 301)
@@ -367,8 +396,8 @@ test('06A・11A　渡守の前で剣を振ったら交換の確定を止め、�
     const seller = g.actors[0]!
     const p = g.player
     Object.assign(p, at(seller.x + 1, seller.y))
-    const offer = () => choices(g, seller, () => {})[1]!
-    const stale = offer()
+    const list = () => choices(g, seller, () => {})
+    const stale = list()[1]!
     expect(stale.name).toContain('パン1')
     step(g, {
       attack: true,
@@ -382,7 +411,7 @@ test('06A・11A　渡守の前で剣を振ったら交換の確定を止め、�
     wait(g, 1)
     expect(p.windup).toBe(6)
     expect(canTrade(g, seller)).toBe(false)
-    expect(offer().name).not.toContain('交換後')
+    expect(list().map((a) => a.name)).toEqual(['戦闘中は交換できない'])
     stale.start()
     expect(seller.traded).toBeUndefined()
     expect(p.items.some((s) => s.item === 'bread')).toBe(true)
@@ -391,7 +420,7 @@ test('06A・11A　渡守の前で剣を振ったら交換の確定を止め、�
     expect(canTrade(g, seller)).toBe(false)
     wait(g, 1)
     if (aimAtSeller) {
-      expect(offer().name).toContain('今日は')
+      expect(list().map((a) => a.name)).toEqual(['今日は顔を見せるな'])
     } else {
       expect(canTrade(g, seller)).toBe(true)
       p.hit = 6
@@ -400,7 +429,13 @@ test('06A・11A　渡守の前で剣を振ったら交換の確定を止め、�
       wait(g, 6)
       expect(canTrade(g, seller)).toBe(false)
       wait(g, 9)
-      offer().start()
+      list()[1]!.start()
+      expect(g.notice).toContain('浅瀬の縄')
+      expect(g.until).toBe(g.tick + 150)
+      const after = list()
+      expect(after.map((a) => a.name)).toEqual(['土地の話を聞く', '次は朝六時に来てくれ'])
+      after[0]!.start()
+      expect(g.notice).toMatch(clues['F-resident'])
       expect(p.items.find((s) => s.item === 'rope')?.count).toBe(2)
     }
   }

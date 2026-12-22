@@ -108,8 +108,15 @@ export function alehouse(p: Paint, h: House) {
   }
 }
 
-export function caskRail(p: Paint, x: number, y: number, quay: boolean) {
+export function caskRail(p: Paint, x: number, y: number, quay: boolean, low: boolean) {
   const u = x + 0.69
+  if (low) {
+    const v = quay ? y - 0.44 : y
+    p.box(u, v, 0.52, 0.165, 0.165, 0.205, beam, mat.wood)
+    p.box(u, v, 0.716, 0.214, 0.211, 0.062, teal)
+    p.box(u, v, 0.778, 0.122, 0.117, 0.058, brass)
+    return
+  }
   if (!quay) {
     p.box(u, y, 0.51, 0.14, 0.14, 1.23, beam, mat.wood)
     p.box(u, y, 1.66, 0.23, 0.98, 0.09, oak)

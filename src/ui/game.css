@@ -471,6 +471,17 @@ button:disabled:has(.water-note) {
   grid-template-columns: 1fr;
 }
 
+.speech {
+  word-break: keep-all;
+  line-break: strict;
+}
+.speech .weight {
+  display: inline-block;
+}
+#menu:empty ~ #messages .speech .clue {
+  display: block;
+}
+
 .inscription {
   display: flex;
   flex-wrap: wrap;
