@@ -541,6 +541,12 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
         floor([1, -3])
         take(what('木箱'), 'mallet')
         take(what('木箱'), 'rope')
+        // 工房の四本は巻き上げ機で使い切る。坑道の鉱石箱から
+        // 帰りに直す水車の分だけ積み足し、二本は箱へ残す。
+        floor([1.65, 2])
+        const ore = what('鉱石箱')
+        take(ore, 'nail', 2)
+        expect(ore.items.find((s) => s.item === 'nail')?.count).toBe(2)
         floor([2, -2], [7, -2], [11, 0])
       }
       if (id === 'E') {
@@ -690,7 +696,7 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
       if (id === 'D') {
         if (pilgrim) path([93, -20], [77, -20], [93, -20])
         path([93, -18], [99, -18], [99, 0])
-        // 巻き上げ機の修理に使った金槌と、残った釘を粉屋へ持っていく。
+        // 巻き上げ機の修理に使った金槌と、坑道の釘を粉屋へ持っていく。
         mill()
         cart()
       }
