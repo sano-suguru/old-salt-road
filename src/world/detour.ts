@@ -4,7 +4,14 @@ import { blocked } from './space'
 type Node = Pos & { cost: number; score: number; first?: Pos }
 // 21節。局所的な迂回路を0.5 m格子で探索し、最初の一歩だけ確定する。
 // 長距離を一度に引かず、音源が変われば次の分岐で選び直す。
-export function detour(g: Game, a: Pos, b: Pos, radius: number, crawl = false) {
+export function detour(
+  g: Game,
+  a: Pos,
+  b: Pos,
+  radius: number,
+  crawl = false,
+  arrived?: (point: Pos) => boolean,
+) {
   if (a.floor !== b.floor) return undefined
   const meter = load(g)
   const queue: Node[] = [{ ...a, cost: 0, score: distance(a, b) }]
@@ -34,7 +41,7 @@ export function detour(g: Game, a: Pos, b: Pos, radius: number, crawl = false) {
     if (k < queue.length) queue[k] = tail
     if ((best.get(key(n.x, n.y)) ?? Infinity) < n.cost) continue
     if (distance(n, b) < distance(closest, b)) closest = n
-    if (distance(n, b) < 0.55) return n.first
+    if (arrived ? arrived(n) : distance(n, b) < 0.55) return n.first
     for (let dx = -0.5; dx <= 0.5; dx += 0.5)
       for (let dy = -0.5; dy <= 0.5; dy += 0.5) {
         if (!dx && !dy) continue
@@ -49,5 +56,6 @@ export function detour(g: Game, a: Pos, b: Pos, radius: number, crawl = false) {
         queue.push({ ...point, first: n.first ?? point, cost, score: cost + distance(point, b) })
       }
   }
-  return closest.first
+  // 柱を選ぶ場合は、壁を隔てて近づいただけの地点は到達に数えない。
+  return arrived ? undefined : closest.first
 }

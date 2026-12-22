@@ -2,6 +2,8 @@ import { noise } from '../world/noise'
 import type { House, Prop } from './model'
 
 // 軒から棟までの高さと棟の向き。雨・射線・降下・描画で共通の寸法を使う。
+export const wallTop = 2.6
+export const standing = 1.8
 const profiles: Record<string, [number, boolean]> = {
   小屋: [1.88, false],
   猟師宅: [2.93, true],

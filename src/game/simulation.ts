@@ -1,3 +1,5 @@
+import { inWay, inReach } from './clearance'
+import { standing } from './roofline'
 import { pitch, rise } from '../world/elevation'
 import { extinguish } from './contacts'
 import { isPatch } from '../world/masonry'
@@ -268,7 +270,7 @@ export function door(g: Game, b: Prop) {
     else notify(g, latchHint(b) + 'がある')
     return
   }
-  if (b.open && [g.player, ...g.actors].some((a) => a.hp > 0 && gap(a, b) < 0.3)) {
+  if (b.open && inWay(g, b, 0.3)) {
     notify(g, '戸口に誰かいる')
     return
   }
@@ -298,7 +300,8 @@ export function stairs(g: Game, b: Prop) {
         x: b.to.x + r * Math.cos((j * Math.PI) / 4),
         y: b.to.y + r * Math.sin((j * Math.PI) / 4),
       }
-      if (blocked(g, at) || g.actors.some((a) => a.hp > 0 && distance(a, at) < 0.6)) continue
+      if (blocked(g, at) || g.actors.some((a) => inReach(a, standing) && distance(a, at) < 0.6))
+        continue
       Object.assign(g.player, at)
       const hatch =
         (b.id === 'D-yard-return' || b.id === 'D-yard') &&
