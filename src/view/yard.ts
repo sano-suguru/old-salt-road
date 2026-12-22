@@ -61,7 +61,7 @@ export function ruts(p: Paint, h: House, front: number) {
 }
 
 // 裏木戸へ往復した片足ずつの泥。薪を割った木口と樹皮の欠片は敷居の脇へ。
-export function firewood(p: Paint, h: House, side: number) {
+export function firewood(p: Paint, h: House, side: number, cut: boolean) {
   const { x, y, w } = h
   const v = y + (side * h.h) / 2
   for (let i = 0; i < 6; i++) {
@@ -70,6 +70,7 @@ export function firewood(p: Paint, h: House, side: number) {
     p.ground(u, b, 0.093, 0.19, 0.34, 0x5d4532, mat.leaf, (i % 2 ? 1 : -1) * 0.21)
     p.ground(u, b + side * 0.16, 0.094, 0.13, 0.09, 0x775339)
   }
+  if (cut) return
   const left = x - w * 0.265
   const count =
     h.history === 'moved' ? 2 : h.history === 'raid' ? 4 : 7 + Math.floor(noise(y, x) * 4)
@@ -89,7 +90,7 @@ export function firewood(p: Paint, h: House, side: number) {
   }
 }
 
-// 踏み固めた戸前と、木組みを登る豆の蔓。腰より低い葉は切り取り中にも残す。
+// 踏み固めた戸前と、木組みを登る豆の蔓。切り取り中は地面と石だけを残す。
 export function threshold(p: Paint, h: House, front: number, cut: boolean) {
   const { x, y, w } = h
   const v = y + front * (h.h / 2 + 0.24)
@@ -116,11 +117,11 @@ export function threshold(p: Paint, h: House, front: number, cut: boolean) {
       p.ground(u, b, 0.08, 0.54, 0.52, 0xb49c77, mat.leaf, i * 0.55)
     }
   }
+  if (cut) return
   const left = noise(y - 1, x) < 0.5 ? -1 : 1
   const root = x + left * (w * 0.5 - 0.53)
   const stems = h.history === 'moved' ? 1 : 2
-  const height = (h.history === 'raid' ? 0.71 : 1.43) + noise(y + 1, x) * 0.85
-  const z = cut ? 0.48 : height
+  const z = (h.history === 'raid' ? 0.71 : 1.43) + noise(y + 1, x) * 0.85
   for (let i = 0; i < stems; i++) {
     const a = root - left * i * 0.87
     const reach = z * (i ? 0.73 : 1)

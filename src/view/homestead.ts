@@ -75,7 +75,7 @@ export function homestead(p: Paint, h: House, cut: boolean, modern = false, back
   ruts(p, h, front)
   if (name === '農家') {
     threshold(p, h, front, cut)
-    firewood(p, h, yard)
+    firewood(p, h, yard, cut)
   }
   if (!modern && (h.id === 'E-h1' || h.id === 'E-h2')) {
     // 西門と荷揚げ場。軒柱に載せた梁を飛来する二体の止まり場と同じ高さで結ぶ。
