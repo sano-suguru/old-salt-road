@@ -1,3 +1,4 @@
+import { gaitRate } from './footfalls'
 import type { Actor, Game } from '../game/model'
 import { shallows } from '../game/shore'
 import { type Paint, dark, iron, tone, cream, beam, tau } from './paint'
@@ -49,7 +50,7 @@ function mount({ box, rod }: Shape, a: Actor, t: number, far: boolean, hit: bool
     wet = a.name === '水馬'
   const ready = !!a.windup,
     running = !!a.combat?.dash && !ready
-  const swing = a.moving || running ? Math.sin(t * (running ? 1.36 : 0.75)) : 0
+  const swing = a.moving || running ? Math.sin(t * (running ? gaitRate.charge : gaitRate.walk)) : 0
   const lift = (running ? 0.145 : 0.054) * Math.abs(swing)
   const coat = hit ? 0xce5e39 : war ? 0x473436 : wet ? 0x345455 : 0xa75e3c
   const mane = wet ? 0x122f34 : war ? coal : 0x4f3527

@@ -1,4 +1,5 @@
 import { height } from '../world/elevation'
+import { gaitRate } from './footfalls'
 import { imprint } from './sections'
 import { dress, outfit, shield } from './costumes'
 import { cargo } from './goods'
@@ -165,7 +166,7 @@ export function figure(
     (a.moving
       ? human
         ? Math.sin(phase) * (a.running ? 1.48 : a.crouch ? 0.86 : 1.26)
-        : Math.sin(frame * 1.15)
+        : Math.sin(frame * gaitRate.dead)
       : 0)
   let sideStep = 0,
     lift = 0
