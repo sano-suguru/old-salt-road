@@ -299,6 +299,11 @@ label {
   grid-area: 1/3;
   place-self: start end;
 }
+#hud #autosave {
+  grid-area: 2/3;
+  place-self: start end;
+  font-variant-numeric: tabular-nums;
+}
 #hud #state {
   grid-area: 2/1/-1;
   justify-self: start;

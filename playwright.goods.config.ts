@@ -14,6 +14,7 @@ export default defineConfig({
     'craftloop.gallery.ts',
     'spenttorch.gallery.ts',
     'frame.gallery.ts',
+    'bedside.gallery.ts',
   ],
   outputDir: 'coverage/goods',
 })
