@@ -5,11 +5,14 @@ import { start } from '../game/simulation'
 import * as store from '../save/store'
 import { button, element, kg, panel, row, menu, clock } from './dom'
 import { options } from './settings'
-const jobs: Record<Job, string> = {
-  従士: '木盾で正面の一撃を軽く受ける',
-  弓兵: '揺れを早く鎮め、先頭を射抜く',
-  工兵: '手斧で戸や木壁を素早く破る',
-  修道騎士: '鉄槌で死者の振りかぶりを止める',
+import { portrait } from './portraits'
+import { itemIcon } from './itemIcon'
+import './departure.css'
+const jobs: Record<Job, [string, string]> = {
+  従士: ['木盾の通常防御　持久力20→15', '盾が守るのは正面だけ。背を壁に。'],
+  弓兵: ['短弓の狙いが0.55秒で定まる', '曲がり角では小刀に持ち替えよう。'],
+  工兵: ['手斧で木戸や木壁に与える損傷10→15', '戸を割る音に死者が集まる。'],
+  修道騎士: ['鉄槌で人型を0.8秒よろめかせる', '振りかぶりを狙う。突進は止められない。'],
 }
 type Launch = (g: Game, slot: number) => void
 export function download(g: Game) {
@@ -20,27 +23,65 @@ export function download(g: Game) {
   setTimeout(() => URL.revokeObjectURL(link.href), 10000)
 }
 export function chooseJob(d: HTMLElement, again: boolean) {
-  let job: Job = '従士'
+  d.classList.add('outfit')
   const buttons = element('div', '', 'jobs'),
     info = element('div', '', 'kit')
-  function select(j: Job) {
-    job = j
-    const gear = kit(j, again)
-    for (const el of buttons.children) el.classList.toggle('chosen', el.textContent === job)
-    info.replaceChildren(
-      element('h3', jobs[j]),
-      element('p', gear.map((s) => label(s.item) + (s.count > 1 ? '×' + s.count : '')).join('、')),
-      element(
-        'p',
-        '総重量 ' + kg(mass(gear)) + '　／　空き ' + (capacity(gear) - slots(gear)) + ' 枠',
-      ),
+  buttons.setAttribute('role', 'group')
+  buttons.ariaLabel = '戦闘職'
+  info.ariaLive = 'polite'
+  const order: Job[] = ['従士', '弓兵', '工兵', '修道騎士']
+  const roles = order.map((name) => ({ name, gear: kit(name, again), choice: element('button') }))
+  const shared = roles[0]!.gear.filter((s) =>
+    roles.every(({ gear }) => gear.some((t) => t.id === s.id)),
+  )
+  let current = 0
+  function select(index: number) {
+    current = index
+    const { name, gear } = roles[index]!
+    const [action, risk] = jobs[name]
+    for (let i = 0; i < roles.length; i++) {
+      const { choice } = roles[i]!
+      choice.ariaPressed = String(i === index)
+      choice.tabIndex = i === index ? 0 : -1
+    }
+    const tactics = element('div', '', 'tactics')
+    tactics.append(element('h3', action), element('p', risk))
+    const stock = element('div', '', 'issue')
+    for (const s of gear) {
+      if (!again && shared.some((t) => t.id === s.id)) continue
+      const entry = element('span', label(s.item) + (s.count > 1 ? '×' + s.count : ''))
+      entry.prepend(itemIcon(s.item))
+      stock.append(entry)
+    }
+    const weight = element(
+      'p',
+      '総重量 ' + kg(mass(gear)) + '　／　空き ' + (capacity(gear) - slots(gear)) + ' 枠',
+      'load',
     )
+    const pack = element('div', '', 'provisions')
+    pack.append(stock, weight)
+    info.replaceChildren(tactics, pack)
   }
-  for (const j of ['従士', '弓兵', '工兵', '修道騎士'] as const)
-    buttons.append(button(j, () => select(j)))
-  d.append(buttons, info)
-  select(job)
-  return () => job
+  roles.forEach(({ name, choice }, i) => {
+    choice.ariaLabel = name
+    choice.append(portrait(name), element('span', name))
+    choice.addEventListener('click', () => select(i))
+    choice.addEventListener('keydown', (e) => {
+      if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return
+      e.preventDefault()
+      const direction = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1
+      select((current + roles.length + direction) % roles.length)
+      roles[current]!.choice.focus()
+    })
+    buttons.append(choice)
+  })
+  const line = again
+    ? '帰還時の支給は粗衣と肩袋だけ。武具は死亡袋に残る。'
+    : '共通の支給品　' +
+      shared.map((s) => label(s.item) + (s.water ? '（水' + s.water + '口）' : '')).join('、')
+  d.append(buttons, info, element('p', line, 'rations'))
+  select(0)
+  return () => roles[current]!.name
 }
 export function title(play: Launch, available: () => boolean) {
   const screen = document.querySelector<HTMLElement>('#cover')!
@@ -75,9 +116,21 @@ export function title(play: Launch, available: () => boolean) {
     seed.inputMode = 'numeric'
     seed.ariaLabel = 'シード'
     const error = element('p', '', 'red')
+    error.id = 'seed-error'
+    seed.setAttribute('aria-describedby', error.id)
+    error.setAttribute('role', 'alert')
+    seed.addEventListener('input', () => {
+      seed.removeAttribute('aria-invalid')
+      error.textContent = ''
+    })
+    seed.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.isComposing && !e.repeat) void embark()
+    })
     async function embark() {
+      if (!d.isConnected) return
       const raw = seed.value.trim()
       if (raw && (!/^\d+$/.test(raw) || Number(raw) > 4294967295)) {
+        seed.setAttribute('aria-invalid', 'true')
         error.textContent = '0〜4294967295の整数を指定してください'
         return
       }
@@ -92,11 +145,16 @@ export function title(play: Launch, available: () => boolean) {
         problem(e, worlds)
       }
     }
-    d.append(
-      row(element('label', 'シード'), seed),
-      error,
+    const caption = element('label', 'シード')
+    seed.id = 'seed'
+    caption.htmlFor = seed.id
+    const actions = row(
+      caption,
+      seed,
       button('石橋村へ', () => void embark(), 'gold'),
     )
+    actions.classList.add('embark')
+    d.append(actions, error)
   }
   function worlds() {
     const d = panel('世界を選ぶ', again, 'worlds')

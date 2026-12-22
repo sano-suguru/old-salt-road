@@ -680,7 +680,6 @@ function defeat(g: Game, first = false) {
   silence()
   paused = true
   const d = panel('谷に帰る', pause, 'defeat')
-  d.append(element('p', '持ち物は死亡袋に残った。'))
   const job = chooseJob(d, true)
   d.append(
     button(

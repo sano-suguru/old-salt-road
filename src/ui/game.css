@@ -188,16 +188,11 @@ label {
   background: none;
   padding: 0.34em 0.74em;
 }
-.jobs,
 .choices {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 0.35rem;
   margin: 0.75rem 0;
-}
-.kit {
-  padding: 0.6em 0;
-  min-height: 8.7em;
 }
 .red {
   color: #ffa389;
@@ -444,11 +439,6 @@ label {
 }
 [hidden] {
   display: none !important;
-}
-.kit p {
-  text-wrap: balance;
-  word-break: keep-all;
-  overflow-wrap: anywhere;
 }
 .intro p {
   max-width: 24rem;
