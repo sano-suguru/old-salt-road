@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { stack, loadError, mass } from '../src/game/catalog'
 import { fill } from '../src/game/inventory'
 import { begin, cancelWork } from '../src/game/items'
-import { choices } from '../src/ui/interact'
+import { buildingPrompt, choices } from '../src/ui/interact'
 import { parse } from '../src/save/check'
 import { savedVillage } from './saveFixture'
 
@@ -143,4 +143,47 @@ test('06・10　水を入れる袋の番号か重量が変わったときも選�
   expect(options()[0]!.disabled).toBe(true)
   expect(replace()).toEqual([])
   expect(g.noises).toHaveLength(2)
+})
+
+test('06・09・11　革袋を持たずに再出発したら、清水は一口飲む操作から選べる', () => {
+  for (const name of ['井戸', '湧水', '台所の水甕']) {
+    const { g, well, options } = stopAtWell()
+    well.name = name
+    g.player.water = 65
+    expect(buildingPrompt(g, well, false)).toBe(name + 'の水を飲む')
+    expect(buildingPrompt(g, well, true)).toBe(name + '　一覧から飲む')
+    const plan = options()
+    expect(plan[0]!.name).toBe('その場で水を飲む')
+    expect(plan[1]!.disabled).toBe(true)
+    expect(plan[1]!.detail).toBe('空の革袋が要る')
+    const gear = structuredClone(g.player.items)
+    plan[0]!.start()
+    expect(g.player.water).toBe(90)
+    expect(g.player.items).toEqual(gear)
+    expect(g.noises.map((n) => n.name)).toEqual(['水を飲む'])
+    begin(g, '作業', 3, () => {})
+    plan[0]!.start()
+    cancelWork(g)
+    g.player.x += 3
+    plan[0]!.start()
+    expect(g.player.water).toBe(90)
+    expect(g.noises).toHaveLength(1)
+  }
+})
+
+test('06・10　水の案内に、袋の有無と汚水の入れ替え、満杯、切替を反映する', () => {
+  const { g, well, options } = stopAtWell()
+  const bag = flask('a', 1)
+  g.player.items.push(bag)
+  expect(buildingPrompt(g, well, false)).toBe('井戸で水をくむ　長押しで飲む')
+  expect(buildingPrompt(g, well, true)).not.toContain('長押し')
+  expect(options()[0]!.name).toBe('革袋に水をくむ')
+  options()[0]!.start()
+  expect(bag.water).toBe(4)
+  expect(buildingPrompt(g, well, false)).toBe('井戸　長押しで飲む')
+  bag.water = 2
+  bag.dirty = true
+  expect(buildingPrompt(g, well, false)).toContain('汚水を替える')
+  expect(options()[0]!.disabled).toBe(true)
+  expect(options()[1]!.name).toBe('その場で水を飲む')
 })

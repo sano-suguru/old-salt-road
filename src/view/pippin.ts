@@ -194,7 +194,7 @@ export function appleTree(
     gap.fringe(x + u, y + v, h + 0.15, 3.25, 1.53, tone(leaf, 1.38), mat.fringe)
   }
   const edge = mat.leaf
-  const far = p.simple
+  const far = p.simple && p.k <= 16
   const count = wide ? 7 : 6
   for (let i = 0; i < count; i++) {
     const a = opening + (tau * i) / count

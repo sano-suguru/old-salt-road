@@ -9,9 +9,11 @@ import { covered, dripTicks, outlet } from '../world/rain'
 import { throughGrate } from '../world/grate'
 import { advanceBell, linkedBell, pin, ringBell } from './bell'
 import { hatchDoor, hatchHint } from './hatch'
+import { sleepingBed, throughWindow } from './bedding'
+import { aboardBoat } from './shore'
 import { hut } from './hut'
 import { worldRoll } from '../world/random'
-import { barrier, fireBarrier, gap, inside, intercept, nearby } from '../world/space'
+import { barrier, fireBarrier, gap, inside, nearby } from '../world/space'
 import {
   distance,
   notify,
@@ -21,6 +23,7 @@ import {
   uid,
   type Actor,
   type Game,
+  type Pos,
   type Prop,
   type Stack,
 } from './model'
@@ -40,7 +43,13 @@ export type Option = {
   risk?: Prop[]
   move?: 'crate' | 'hearth' | 'bed'
 }
-type Choice = { name: string; run: () => void; tool?: Stack; payment?: Portion[] | undefined }
+type Choice = {
+  name: string
+  run: () => void
+  reason?: string
+  tool?: Stack
+  payment?: Portion[] | undefined
+}
 const choice = (name: string, run: () => void): Choice => ({ name, run })
 const hint = (g: Game, message: string) => choice(message, () => notify(g, message))
 const duration = (until: number, g: Game) =>
@@ -83,16 +92,26 @@ function forecast(g: Game) {
   }
 }
 
-function danger(g: Game) {
+function restRisk(g: Game, bed: Prop | undefined) {
   const p = g.player
+  // 敵は寝具にも起きる場所にも近づけない。両方を一度の走査で調べる。
+  const at = bed ?? p
+  const left = Math.min(p.x, at.x) - 12,
+    right = Math.max(p.x, at.x) + 12
+  const top = Math.min(p.y, at.y) - 12,
+    bottom = Math.max(p.y, at.y) + 12
   for (const a of g.actors) {
-    if (p.floor !== a.floor || Math.abs(p.x - a.x) > 12 || Math.abs(p.y - a.y) > 12) continue
-    if (isThreat(a) && distance(p, a) <= 12) return true
+    if (p.floor !== a.floor || a.x < left || a.x > right || a.y < top || a.y > bottom || a.hp <= 0)
+      continue
+    if (isThreat(a)) {
+      if (distance(p, a) <= 12 || distance(at, a) <= 12)
+        return p.rest ? '近くに足音がする' : '近くに敵がいる'
+    } else if (bed && !a.z && a.name !== '鬼火' && gap(a, bed) === 0) return '寝具の上に誰かいる'
   }
-  return false
+  return ''
 }
-function shelter(g: Game) {
-  const p = g.player
+
+function shelter(g: Game, p: Pos) {
   const props = nearby(g, p, 2)
   // 11B。暖は炉の縁から2 m。調理と同じ遮蔽を使い、手が届く1.5 mより広く取る。
   let lit = false
@@ -111,9 +130,11 @@ function survival(g: Game, running: boolean, interrupted: boolean) {
     p.rest = 0
     delete p.restBed
     delete p.restFire
+    delete p.torchOut
     return
   }
-  const { fire, indoors, lit } = shelter(g)
+  const bed = sleepingBed(g)
+  const { fire, indoors, lit } = shelter(g, bed ?? p)
   const armor = p.items.find((s) => s.slot === 'armor' && s.wear !== 0)?.item
   const previous = p.water
   p.water = clamp(p.water - (running ? 6 : 4) / ticksPerHour)
@@ -149,8 +170,15 @@ function survival(g: Game, running: boolean, interrupted: boolean) {
   p.hp = clamp(p.hp + (recovery - damage) / ticksPerHour)
   if (previous > 20 && p.water <= 20) notify(g, '喉が渇いた。水を飲もう')
   if (p.rest > 0) {
+    if (bed) p.restBed = bed.id
+    if (fire) p.restFire = true
     const reason =
-      interrupted || p.moving || p.bleeding || p.hp === 0
+      interrupted ||
+      p.moving ||
+      p.bleeding ||
+      p.hp === 0 ||
+      p.ride ||
+      (p.restBed !== undefined && !bed)
         ? '休息を中断した'
         : p.water <= 20
           ? '喉の渇きで目が覚めた'
@@ -158,13 +186,14 @@ function survival(g: Game, running: boolean, interrupted: boolean) {
             ? lit
               ? '炉の暖が届かなくなった'
               : '火が消えた'
-            : danger(g)
-              ? '近くに足音がする'
-              : ''
+            : p.torchOut
+              ? '松明の火が消えて目が覚めた'
+              : restRisk(g, bed)
     p.rest = reason ? 0 : p.rest - 1
     if (!p.rest) {
       delete p.restFire
       delete p.restBed
+      delete p.torchOut
       notify(g, reason || '目が覚めた')
     }
   }
@@ -213,19 +242,13 @@ function rest(g: Game, p: Prop, hours: number) {
       ? '先に止血がいる'
       : g.player.water <= 20
         ? '先に水を飲もう'
-        : danger(g)
-          ? '近くに敵がいる'
-          : doorOpen
-            ? '戸が開いている'
-            : breach
-              ? '外壁に穴が開いている'
-              : ''
+        : restRisk(g, p) || (doorOpen ? '戸が開いている' : breach ? '外壁に穴が開いている' : '')
   if (reason) {
     notify(g, reason)
     return
   }
   g.player.rest = hours * ticksPerHour
-  g.player.restFire = shelter(g).fire
+  g.player.restFire = shelter(g, p).fire
   g.player.restBed = p.id
   notify(g, '身を横たえた')
 }
@@ -611,22 +634,19 @@ function choices(g: Game, p: Target): Choice[] {
           notify(g, p.name + 'の水で喉を潤した')
         }),
       ]
-    case 'bed':
-      // 話し声と視線が通っても窓枠は越えられない。寝具は屋外にも置ける。
-      // 箱などが間にある場合も、最初の障害物だけで窓を見落とさない。
-      if (
-        nearby(g, p, 1.5 + Math.hypot(p.w, p.h) / 2).some(
-          (b) => b.kind === 'window' && b.hp > 0 && intercept(g.player, p, b) < Infinity,
-        )
-      )
-        return [hint(g, '窓越しには使えない')]
+    case 'bed': {
+      if (throughWindow(g, p)) return [hint(g, '窓越しには使えない')]
+      const reason = g.player.ride ? (aboardBoat(g) ? '先に桟橋に降りる' : '先に荷車を放す') : ''
       return [
-        ...restHours.map((hours) => choice(`${hours}時間休む`, () => rest(g, p, hours))),
+        ...(reason
+          ? [{ name: '休む', reason, run: () => notify(g, reason) }]
+          : restHours.map((hours) => choice(`${hours}時間休む`, () => rest(g, p, hours)))),
         choice('ここを帰還先にする', () => {
           g.player.bed = p.id
           notify(g, '帰還先に決めた')
         }),
       ]
+    }
     case 'bell': {
       const handle = g.generatorVersion >= cordVersion && p.id === 'D-bell'
       const options = [
@@ -676,25 +696,30 @@ function choices(g: Game, p: Target): Choice[] {
 }
 
 export function actions(g: Game, p: Target): Option[] {
-  return choices(g, p).map(({ name, tool, payment }) => ({
-    name,
-    start() {
-      if (!inReach(g, p)) {
-        notify(g, '手が届かない')
-        return
-      }
-      if (work(g) || g.player.rest || g.player.hp <= 0) {
-        notify(g, '今は手がふさがっている')
-        return
-      }
-      // メニューを開いたままでも同じ束を二度取らず、危険を察した住人とは取引しない。
-      const current = choices(g, p).find((action) => action.name === name)
-      if (current) {
-        if (!samePayment(payment, current.payment)) notify(g, '渡す品が変わった。交換を選び直そう')
-        else if (sameTool(g, tool, current.tool)) current.run()
-      } else notify(g, '様子が変わった。もう一度調べよう')
-    },
-  }))
+  return choices(g, p).map(({ name, tool, payment, reason, run }) =>
+    reason
+      ? { name, disabled: true, detail: reason, start: run }
+      : {
+          name,
+          start() {
+            if (!inReach(g, p)) {
+              notify(g, '手が届かない')
+              return
+            }
+            if (work(g) || g.player.rest || g.player.hp <= 0) {
+              notify(g, '今は手がふさがっている')
+              return
+            }
+            // メニューを開いたままでも同じ束を二度取らず、危険を察した住人とは取引しない。
+            const current = choices(g, p).find((action) => action.name === name)
+            if (current) {
+              if (!samePayment(payment, current.payment))
+                notify(g, '渡す品が変わった。交換を選び直そう')
+              else if (sameTool(g, tool, current.tool)) current.run()
+            } else notify(g, '様子が変わった。もう一度調べよう')
+          },
+        },
+  )
 }
 
 // 常駐させる設備だけを拾い、毎tick全棟の壁を調べるのを避ける。

@@ -121,6 +121,7 @@ export type Player = Fighter & {
   drying?: number
   bleedTicks?: number
   restFire?: boolean
+  torchOut?: boolean
   restBed?: string
   running?: boolean
   slow?: boolean

@@ -5,6 +5,7 @@ export default defineConfig({
   ...proof,
   testMatch: [
     'wildlife.gallery.ts',
+    'churchyard.gallery.ts',
     'throng.gallery.ts',
     'stalking.gallery.ts',
     'market.gallery.ts',

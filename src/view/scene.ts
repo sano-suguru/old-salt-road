@@ -21,13 +21,14 @@ import { foundry, exposeVent } from './furnace'
 import { roost } from './roost'
 import { huntSigns } from './hunt'
 import { missiles } from './missiles'
-import { type Game, type Prop, type Pos, type House, distance } from '../game/model'
+import { type Game, type Pos, distance } from '../game/model'
 import { buildings, prepare } from '../world/district'
-import { visibleProps, gap, inside, barrier, sceneryRevision, focusPoint } from '../world/space'
+import { visibleProps, inside, barrier, sceneryRevision, focusPoint } from '../world/space'
 import { Batch, margin, pipeline } from './batch'
 import { Paint, type Camera, sparse } from './paint'
 import { building, land } from './country'
 import { sight, missile } from './aim'
+import { sleepingBed } from '../game/bedding'
 import { asleep } from './bedding'
 import { feet, figure } from './figures'
 import { Occlusion, sun } from './lighting'
@@ -213,21 +214,11 @@ export function compose(draw: Draw, limitBackground = trim) {
       )
         cut.add('crown/' + h.id)
     }
-    let bed: { b: Prop; home: House | undefined; range: number } | undefined
-    if (player.rest && !ride)
-      for (const b of visible) {
-        if (b.kind === 'bed' && b.hp > 0 && (!b.house || b.floor || cut.has(b.house))) {
-          // 見えている寝具だけに重ねる。旧記録では届く範囲の一番近い寝具を選ぶ。
-          const range = gap(player, b)
-          if (
-            range <= 1.5 &&
-            (player.restBed !== undefined
-              ? player.restBed === b.id
-              : (!bed || range < bed.range) && !barrier(g, player, b, 'sight'))
-          )
-            bed = { b, home: b.house ? homes.find((h) => b.house === h.id) : undefined, range }
-        }
-      }
+    const cot = sleepingBed(g)
+    const bed =
+      cot && visible.includes(cot) && (!cot.house || cot.floor || cut.has(cot.house))
+        ? cot
+        : undefined
     // 眠っている間は元の立ち位置から離れた枕と足元も見えるようにする。
     let figures: readonly Pos[] = attackers
     // 走り出した軍馬と人の間で、どちらの姿にも重ならない枝が予告の帯を隠す。
@@ -247,7 +238,7 @@ export function compose(draw: Draw, limitBackground = trim) {
       }
     }
     if (bed) {
-      const { x: bx, y: by, w, h, floor } = bed.b
+      const { x: bx, y: by, w, h, floor } = bed
       const dx = w > h ? w * 0.35 : 0
       const dy = w > h ? 0 : h * 0.35
       figures = [...figures, { x: bx - dx, y: by - dy, floor }, { x: bx + dx, y: by + dy, floor }]
@@ -517,7 +508,7 @@ export function compose(draw: Draw, limitBackground = trim) {
       c.aim && player.guard && (c.aim.z || (p.hills && missile(player)))
         ? aimPitch(g, player, c.aim)
         : 0
-    if (bed) asleep(p, g, bed.b, bed.home)
+    if (bed) asleep(p, g, bed, bed.house ? homes.find((h) => bed.house === h.id) : undefined)
     else figure(p, g, player, c.blood !== false, position, pitch, rider)
     const heroEnd = p.count
     missiles(p, g, c)

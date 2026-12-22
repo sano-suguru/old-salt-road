@@ -3,7 +3,7 @@ import { restTime } from './ui/rest'
 import { itemIcon } from './ui/itemIcon'
 import { inscription } from './ui/inscription'
 import { signPrompt } from './ui/clues'
-import { human } from './game/strikes'
+import { canPush } from './game/strikes'
 import { stoneHint } from './game/masonry'
 import { atRisk } from './ui/neighbors'
 import { canTrade } from './game/village'
@@ -775,9 +775,11 @@ function tick(g: Game) {
     close()
   // 舟の接岸が変わったフレームから、荷台の受け渡しを確定時と揃える。
   const freight = box?.kind === 'boat' || box?.kind === 'cart'
-  if (g.tick % 10 === 0 || (freight && g.player.ride)) refreshPanel?.()
+  const woke = resting && !g.player.rest
+  // 起床した刻に8倍速が終わる。地図と荷物欄にも寝具の破損や体調をすぐ反映する。
+  if (woke || g.tick % 10 === 0 || (freight && g.player.ride)) refreshPanel?.()
   if (g.player.hp <= 0) defeat(g, true)
-  else if (resting && !g.player.rest) void record()
+  else if (woke) void record()
 }
 // 保存直後の死や最初の描画前の停止でも、手前の画面だけを出さない。
 // 音や操作案内を消費せず、補間や入力処理を始める前の世界を映す。
@@ -874,17 +876,16 @@ function draw(g: Game, alpha: number) {
       : text.join('\n'),
   )
   if (!pane && !building && settings.hints && !p.rest) {
-    if (
+    const pushing = teaching === 'push' && g.tick < hintUntil
+    const pushable =
       !p.ride &&
-      !settings.seen.includes('push') &&
+      (pushing || !settings.seen.includes('push')) &&
       g.actors.some(
-        (a) =>
-          a.hp > 0 &&
-          (human(a) || (a.name === '食屍鬼' && !a.combat?.special && !a.combat?.dash)) &&
-          distance(a, p) < 3.6 &&
-          !barrier(g, p, a, 'sight'),
+        (a) => a.hp > 0 && canPush(a) && distance(a, p) < 3.6 && !barrier(g, p, a, 'sight'),
       )
-    ) {
+    // 初回案内の途中で相手が跳躍に入ったり、戸を閉めて離れたりする。
+    if (pushing && !pushable) hintUntil = 0
+    if (pushable && !pushing) {
       teach(g, 'push')
     } else if (g.tick >= hintUntil) {
       if (selected && !settings.seen.includes('actions')) teach(g, 'actions')

@@ -4,6 +4,7 @@ export default defineConfig({
   ...base,
   testMatch: [
     'terrain.gallery.ts',
+    'soil.gallery.ts',
     'sylvan.gallery.ts',
     'elm.gallery.ts',
     'meadow.gallery.ts',

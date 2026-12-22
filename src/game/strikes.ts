@@ -6,6 +6,7 @@ import { recoveryPoint, shaftSurface } from './pins'
 import { changed } from '../world/district'
 import { touchdown, traceShot } from './airspace'
 import { water } from '../world/terrain'
+import { floorMaterial } from '../world/surface'
 import design from '../../data/design.json'
 import { addProp, barrier, blocked, intercept, move } from '../world/space'
 import {
@@ -191,6 +192,11 @@ export function defend(g: Game, foe: Actor, damage: number, heavy = false) {
   sound(g, p, '負傷', 9)
   return defended
 }
+// 08A。跳ぶ向きを決めて背を縮めた後は、着地するまで杖でも押し返しでも逸らさない。
+export function canPush(a: Actor) {
+  return human(a) || (a.name === '食屍鬼' && !a.combat?.special && !a.combat?.dash)
+}
+
 function impact(g: Game, w: Weapon, a: Actor, source: Pos, scale: number, from = angle(a, source)) {
   const p = g.player,
     d = distance(source, a),
@@ -214,7 +220,7 @@ function impact(g: Game, w: Weapon, a: Actor, source: Pos, scale: number, from =
   if (!a.hp) return
   const c = (a.combat ??= {})
   c.aggressor = p.id
-  if ((human(a) || a.name === '食屍鬼') && w.id === 'staff') displace(g, a, angle(p, a), 0.35)
+  if (w.id === 'staff' && canPush(a)) displace(g, a, angle(p, a), 0.35)
   if (!human(a)) return
   if (w.id === 'bill' && !short && (c.pullUntil ?? 0) <= g.tick) {
     displace(g, a, angle(a, p), 0.65)
@@ -449,7 +455,7 @@ export function strike(g: Game, input: CombatInput, pending?: Resolution[]): voi
       g.actors.filter(
         (a) =>
           a.hp > 0 &&
-          (human(a) || (a.name === '食屍鬼' && !a.combat?.special && !a.combat?.dash)) &&
+          canPush(a) &&
           distance(p, a) <= 1.2 &&
           within(p, a, p.angle, 120) &&
           !barrier(g, p, a),
@@ -535,20 +541,28 @@ function flight(g: Game, shot: Shot) {
     shot.y = Math.max(0, Math.min(2048 - 0.001, shot.y))
   }
   if (shot.range > 1e-8 && !wall && !target) return true
-  const splash = w.id === 'sling' && !target && !wall && wetTarget(g, shot)
+  const material =
+    !wall || target
+      ? undefined
+      : wall === 'floor'
+        ? floorMaterial(g, shot)
+        : shaftSurface(wall)
+          ? 'wood'
+          : 'stone'
+  const splash = !target && (!material || material === 'earth') && wetTarget(g, shot)
   const heading = Math.atan2(shot.dy, shot.dx)
   // 肩をかすめても飛来方向で鎧の正面を判定する。火花や回収品には接触点を残す。
   if (target) impact(g, w, target, shot, 1, heading + Math.PI)
-  let noise = splash ? '石の着水音' : w.id === 'sling' ? '石が砕ける' : '着弾'
+  let noise = splash && w.id === 'sling' ? '石の着水音' : w.id === 'sling' ? '石が砕ける' : '着弾'
   if (target && body(target) === 'blood') noise = target.hp ? '肉を打つ' : '倒れる'
-  if (!target && wall) {
-    const wood = shaftSurface(wall)
-    noise = wood ? '木への着弾' : '石への着弾'
-    contact(g, wood ? 'wood' : 'stone', shot, shot.z, heading + Math.PI)
+  if (material === 'earth' && !splash && w.id !== 'sling') noise = '土への着弾'
+  else if (material === 'wood' || material === 'stone') {
+    noise = material === 'wood' ? '木への着弾' : '石への着弾'
+    contact(g, material, shot, shot.z, heading + Math.PI)
   } else if (target && body(target) === 'metal') noise = target.hp ? '鉄への着弾' : '甲冑が崩れる'
   else if (target && body(target) === 'stone') noise = '石への着弾'
   sound(g, shot, noise, w.noiseM![1]!)
-  const impactPoint = recoveryPoint(shot, wall && !target ? heading : undefined)
+  const impactPoint = recoveryPoint(shot, wall && wall !== 'floor' && !target ? heading : undefined)
   function drop(at: Pos, item: Stack, name: string) {
     const embedded = face && !target && at === impactPoint && shaftSurface(face.kind)
     const height = embedded ? Math.min(5, Math.max(0.1, shot.z ?? 1)) : 0.13
@@ -595,7 +609,7 @@ function flight(g: Game, shot: Shot) {
   if (shot.cargo) {
     const point = target ? (target.z ? touchdown(g, target) : pos(target)) : impactPoint
     drop(bank(point), shot.cargo, '投槍')
-  } else if (!target && w.id !== 'sling' && (!wall || shaftSurface(wall)))
+  } else if (!target && w.id !== 'sling' && material !== 'stone')
     drop(bank(impactPoint), stack(uid(g), w.ammo!), w.ammo === 'arrow' ? '矢' : '太矢')
   return false
 }
