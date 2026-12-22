@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
+import { test } from './turn'
 
 test('WebGL 2 で松明から着水に切り替えると、同じ位置の画素が変わる', async ({ page }) => {
   await page.goto('/samples.html')

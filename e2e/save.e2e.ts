@@ -1,4 +1,5 @@
-import { test, expect } from '@playwright/test'
+import { expect } from '@playwright/test'
+import { test } from './turn'
 
 test('保存を直列化し、破損・書込中断を経ても正常な世代に戻れる', async ({ page }) => {
   await page.route('**/save-test.html', (route) =>

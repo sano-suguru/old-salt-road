@@ -1,5 +1,6 @@
 import { writeFile } from 'node:fs/promises'
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
+import { test } from './turn'
 test('同じ晴れの石橋で予兆の雲が動き、抽選を過ぎると陰が抜ける', async ({ page }, info) => {
   await page.goto('/src/view/scene.ts')
   const frames = await page.evaluate(async () => {

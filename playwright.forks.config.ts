@@ -1,6 +1,7 @@
 import { defineConfig } from '@playwright/test'
 import standard from './playwright.config'
-const baseURL = 'http://127.0.0.1:5241'
+const port = Number(process.env.OSR_TURN_PORT ?? 5241)
+const baseURL = `http://127.0.0.1:${port}`
 export default defineConfig({
   ...standard,
   timeout: 300000,
@@ -9,7 +10,7 @@ export default defineConfig({
   use: { ...standard.use, baseURL },
   webServer: {
     url: baseURL,
-    command: 'vite --mode e2e --bypass-lock --host 127.0.0.1 --port 5241 --strictPort',
+    command: `vite --mode e2e --bypass-lock --host 127.0.0.1 --port ${port} --strictPort`,
     gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 },
   },
 })

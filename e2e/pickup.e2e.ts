@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
+import { test } from './turn'
 
 test('幹に刺さった矢が見え、手前からEで一度だけ引き抜ける', async ({ page }, info) => {
   await page.clock.install()

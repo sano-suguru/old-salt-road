@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
+import { test } from './turn'
 
 test('銅山で白い蒸気を見てから横に退くと、ふいごが噴いてもやけどしない', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
