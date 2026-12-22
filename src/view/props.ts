@@ -1,3 +1,4 @@
+import { wheat } from './furrows'
 import { boatwork } from './marsh'
 import { caskRail } from './tavern'
 import { marshVersion, tavernVersion } from '../world/version'
@@ -370,20 +371,18 @@ export function prop(
       if (recovered(p, g, b) || goods(p, b)) break
       bundle(p, x, y, 0.08)
       break
-    case 'straw':
     case 'grain':
-    case 'field': {
-      const tall = b.kind !== 'field' || !!b.stage
-      if (b.kind === 'field') p.ground(x, y, 0.01, 1, 1, 0x805333, mat.wood)
-      if (tall)
-        for (let i = 0; i < 18; i++) {
-          const u = x + noise(i, 23) - 0.5,
-            v = y + noise(i, 54) - 0.5
-          p.rod(u, v, 0, 0.1, 0.03, ripe ? 0.71 : 0.31, 0.066, ripe ? 0xedba50 : 0x709847)
-          if (ripe) p.box(u + 0.1, v, 0.69, 0.096, 0.11, 0.19, cream)
-        }
+    case 'field':
+      wheat(p, b, g.time)
       break
-    }
+    case 'straw':
+      for (let i = 0; i < 18; i++) {
+        const u = x + noise(i, 23) - 0.5,
+          v = y + noise(i, 54) - 0.5
+        p.rod(u, v, 0, 0.1, 0.03, ripe ? 0.71 : 0.31, 0.066, ripe ? 0xedba50 : 0x709847)
+        if (ripe) p.box(u + 0.1, v, 0.69, 0.096, 0.11, 0.19, cream)
+      }
+      break
     case 'rock':
     case 'scrap':
     case 'log':
