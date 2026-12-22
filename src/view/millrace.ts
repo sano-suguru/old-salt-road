@@ -1,3 +1,4 @@
+import { grateLength, grateOffset } from '../world/surface'
 import { processTime } from '../game/machinery'
 import type { Game, House, Pos, Prop } from '../game/model'
 import { work } from '../game/items'
@@ -6,27 +7,15 @@ import { mat, noise } from './palette'
 import { type Paint, beam, cream, dark, iron, oak, rock, wood, tau } from './paint'
 
 const sides = [-1, 1]
-const breadth = 1.24
-const mouth = 11.15
-
-export function onGrate(h: House, x: number, y: number) {
-  return (
-    h.id === 'A-h0' &&
-    h.name === '製材所' &&
-    x >= h.x - mouth &&
-    x <= h.x - h.w / 2 &&
-    Math.abs(Math.abs(y - h.y) - breadth) < 0.48
-  )
-}
 
 // 川に面した一棟だけ。北の取水口と南の落ち口を床下でつなぐ。
 // 楡の両側を回り、道を横断するところには目の詰まった踏み板を渡す。
 export function raceway(p: Paint, h: House) {
-  const bank = h.x - mouth
+  const bank = h.x - grateLength
   const wall = h.x - h.w / 2
   const span = wall - bank
   for (const side of sides) {
-    const y = h.y + side * breadth
+    const y = h.y + side * grateOffset
     // 床を開けずに水槽まで樋を辿れるよう、点検口には古い横板を戻しておく。
     const run = h.w / 2 + 0.19
     const length = run / 7
