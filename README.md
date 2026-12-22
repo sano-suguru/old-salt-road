@@ -63,9 +63,11 @@ WebGL 2 と IndexedDB が使えるブラウザで「世界を選ぶ」→「新�
 
 `OSR_HOME=30 pnpm test tests/homelife.test.ts --maxWorkers=1` で、30日間の農家暮らしを徒歩で進めます。戦闘・設備を含むCPU試験で、保存先は `coverage/homelife/` です。`OSR_HOME=practice` では装備を失った後の再建だけを予行し、`OSR_HOME_FROM=20 OSR_HOME=21` では19日目の保存から2日間再試験します。
 
+六地域を巡った記録を使うときは、上記の遠征の後、`OSR_RETURNED=coverage/expedition/returned.json OSR_HOME=30 pnpm test tests/homelife.test.ts --maxWorkers=1` を実行します。旅先の時間も初日に含め、保存先を `coverage/homecoming/` に分けます。
+
 ### 画面と処理時間の確認
 
-通常のCIに長い検査を加えるときは、pushする最後のコミットのメッセージに `[遠征確認]` または `[負荷確認]` を含めます。前者は全職の迂回と従士の遠征・配布ビルド6件、後者は次の短時間計測です。PRのCIでは重複実行しません。
+通常のCIに長い検査を加えるときは、pushする最後のコミットのメッセージに `[遠征確認]` または `[負荷確認]` を含めます。前者は全職の迂回と従士の遠征・配布ビルド6件、後者は次の短時間計測です。`[全域確認]` で1,000世界の生成、`[長期確認]` で遠征から30日目までを画面試験と別のジョブで実行します。PRのCIでは重複実行しません。
 
 `OSR_BRIEF=1 pnpm test:measure` で村、教会前60体、破壊と150体、林の浅瀬、砦、市壁の町を1280×720で予行します。通常と軽量で各1回、予熱1秒と計測4秒。1場面だけなら末尾に `-g 'siege 軽量'` のように付けます。全6場面の設定と配置は `e2e/places.ts` と `e2e/crowds.ts` にあります。通常のゲームとは別に、村以外は主人公の体力を検査側で毎tick補い、敵・炎・破壊を集中させます。
 
@@ -75,4 +77,4 @@ GitHub Actions は push とプルリクエストで `pnpm check`、`pnpm build`�
 
 ブラウザ検査をローカルで初めて実行する場合は `pnpm exec playwright install chromium` で Chromium を用意します。インストール済みの Chromium を使う場合は `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` に実行ファイルのパスを指定します。設定済みのクラウドでは追加インストールは不要です。
 
-[製品仕様](docs/spec.md) · [設定データと回帰テスト](docs/reference/README.md)
+[検収手順と確認範囲](docs/acceptance.md) · [製品仕様](docs/spec.md) · [設定データと回帰テスト](docs/reference/README.md)
