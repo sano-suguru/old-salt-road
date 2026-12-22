@@ -1,3 +1,4 @@
+import { checkRations } from './rations'
 import { pick, checkOrchards } from './gather'
 import { actions } from '../src/game/life'
 import { parish } from './parish'
@@ -111,6 +112,7 @@ export function checkValley(count: number) {
         const front = doors.get(h.id)!
         assert((a.y - h.y) * (front.y - h.y) < 0, '平時の家の奥にいない ' + h.id)
       }
+      checkRations(g, seed)
       checkArmory(g, seed)
       checkOrchards(g, seed)
       farWater = Math.max(farWater, metrics.water)

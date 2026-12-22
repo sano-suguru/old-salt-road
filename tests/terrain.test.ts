@@ -125,6 +125,7 @@ test('16A 旧版の地表と天気、新版の崖を保存。種518の晴雨と�
     [10, last],
     [11, last],
     [12, last],
+    [13, last],
   ] as const) {
     const g = start(
       { spawn: centre('B'), props: [], roads: [], houses: [], actors: [] },
