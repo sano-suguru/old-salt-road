@@ -226,17 +226,16 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       const weapon = design.weapons.find((w) => w.id === s.item)
       const travelled = weapon ? Math.max(0, weapon.rangeM - s.range) : 0
       const offset = (1 - c.alpha) * Math.min(travelled, (weapon?.speedMps ?? 0) / 30)
-      const length = s.item === 'javelin' ? 1.47 : 0.72
-      p.rod(
-        s.x - s.dx * offset,
-        s.y - s.dy * offset,
-        (s.z ?? 1) - (s.dz ?? 0) * offset,
-        -s.dx * length,
-        -s.dy * length,
-        -(s.dz ?? 0) * length,
-        0.091,
-        cream,
-      )
+      const length = s.item === 'javelin' ? 1.47 : s.item === 'crossbow' ? 0.51 : 0.79
+      const tipX = s.x - s.dx * offset,
+        tipY = s.y - s.dy * offset,
+        tipZ = (s.z ?? 1) - (s.dz ?? 0) * offset
+      if (s.item === 'sling') {
+        p.box(tipX, tipY, tipZ, 0.145, 0.145, 0.145, 0xbfae99)
+        continue
+      }
+      p.rod(tipX, tipY, tipZ, -s.dx * 0.19, -s.dy * 0.19, -(s.dz ?? 0) * 0.19, 0.13, 0xc3dbea)
+      p.rod(tipX, tipY, tipZ, -s.dx * length, -s.dy * length, -(s.dz ?? 0) * length, 0.091, cream)
     }
     if (c.aim && player.guard) sight(p, g, c.aim)
     if (c.focus && c.focus.id !== player.ride) {

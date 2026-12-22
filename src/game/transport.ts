@@ -76,6 +76,10 @@ function board(g: Game, b: Prop): void {
     b.dock = pos(b)
     Object.assign(p, pos(b))
   }
+  if (p.combat) {
+    delete p.combat.swing
+    p.combat.aim = 0
+  }
   p.ride = b.id
   notify(g, b.kind === 'boat' ? '舟に乗った。Spaceで止まる' : '荷車を握った。Spaceで放す')
 }

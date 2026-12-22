@@ -261,6 +261,7 @@ export function checkWorld(g: Game) {
         optional(prop.fuel) &&
         optional(prop.falls) &&
         optional(prop.angle) &&
+        (prop.shaft === undefined || (prop.kind === 'bag' && bounded(prop.shaft, 0, 1.3))) &&
         optional(prop.bump) &&
         (prop.supports === undefined ||
           (Array.isArray(prop.supports) && prop.supports.every(text))),

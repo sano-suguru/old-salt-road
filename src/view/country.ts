@@ -8,12 +8,13 @@ export { land } from './ground'
 export function tree(p: Paint, x: number, y: number, fruit: boolean, cut: boolean) {
   const seed = Math.floor(x * 16 + y * 8),
     h = 2.9 + noise(seed, 98) * 1.7
-  p.box(x, y, 0, 0.32, 0.3, h * 0.72, beam, mat.wood)
+  // 手前の木の枝が、通過中の荷車や手元の道具と重ならないようにする。
+  p.box(x, y, 0, 0.32, 0.3, cut ? 1.24 : h * 0.72, beam, mat.wood)
   for (let j = 0; j < 8; j++) {
     const a = (tau * j) / 8,
       dx = Math.cos(a),
       dy = Math.sin(a)
-    p.rod(x, y, h * 0.32, dx * 0.98, dy * 0.98, h * 0.39, 0.13, dark)
+    if (!cut) p.rod(x, y, h * 0.32, dx * 0.98, dy * 0.98, h * 0.39, 0.13, dark)
     p.rod(x, y, 0.3, 0.5 * dx, 0.5 * dy, -0.29, 0.11, beam)
   }
   if (cut) return

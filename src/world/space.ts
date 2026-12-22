@@ -106,7 +106,7 @@ export function isChannel(b: Prop) {
   return b.kind === 'stone' && b.name === '点検水路' && b.floor === -1
 }
 type Mode = 'sight' | 'shot' | 'walk'
-function solid(b: Prop, mode: Mode) {
+export function solid(b: Prop, mode: Mode) {
   if (b.hp <= 0) return false
   switch (b.kind) {
     case 'door':

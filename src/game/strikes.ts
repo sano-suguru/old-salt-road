@@ -1,8 +1,9 @@
+import { offset, sweepStop } from './sweep'
 import { changed } from '../world/district'
 import { touchdown, traceShot } from './airspace'
 import { water } from '../world/terrain'
 import design from '../../data/design.json'
-import { addProp, barrier, gap, move } from '../world/space'
+import { addProp, barrier, move } from '../world/space'
 import {
   distance,
   notify,
@@ -56,9 +57,6 @@ function spend(g: Game, amount: number) {
   p.stamina -= amount
   p.regen = 21
   return true
-}
-function drop(g: Game, at: Pos, item: Stack, name: string) {
-  addProp(g, { ...pos(at), id: uid(g), kind: 'bag', name, w: 0.25, h: 0.25, hp: 1, items: [item] })
 }
 export function breakPart(g: Game, d: Prop, damage: number) {
   if (d.hp <= 0 || (d.open && d.kind === 'door')) return
@@ -165,9 +163,9 @@ export function defend(g: Game, foe: Actor, damage: number, heavy = false) {
 function impact(g: Game, w: Weapon, a: Actor, source: Pos, scale: number) {
   const p = g.player,
     d = distance(source, a),
-    short = ['spear', 'bill'].includes(w.id) && d < 0.8
+    short = ['spear', 'bill'].includes(w.id) && d <= 0.8 + 1e-10
   let power = short ? 8 : w.damage
-  const blunt = ['staff', 'club', 'mace', 'hammer', 'sling'].includes(w.id)
+  const blunt = short || ['staff', 'club', 'mace', 'hammer', 'sling'].includes(w.id)
   if (w.id === 'hammer' && a.name === '元衛兵') power = 44
   if (!blunt && within(a, source, a.angle, 120)) {
     const reduction = a.name === '元衛兵' ? 0.5 : a.name === '黒騎士' ? 0.75 : 0
@@ -219,7 +217,9 @@ function swipe(g: Game, w: Weapon, item: Stack, elapsed: number, duration: numbe
   const sweep = p.angle + (((elapsed + 0.5) / duration - 0.5) * arc * Math.PI) / 180
   const reach = w.rangeM
   const wide = w.id === 'greatsword' || w.id === 'poleaxe'
-  const cut = wide ? barrier(g, p, forward(p, sweep, reach)) : undefined
+  const span = (arc * Math.PI) / (180 * duration),
+    start = sweep - span / 2
+  const cut = wide ? sweepStop(g, start, span, reach) : undefined
   const candidates = nearest(
     p,
     g.actors.filter(
@@ -234,14 +234,17 @@ function swipe(g: Game, w: Weapon, item: Stack, elapsed: number, duration: numbe
     ),
   )
   for (const a of candidates) {
-    if (cut && gap(p, cut) <= distance(a, p)) break
+    if (cut) {
+      const delta = offset(p, a, start) - cut.angle
+      if (delta > 1e-10 || (Math.abs(delta) <= 1e-10 && cut.d <= distance(p, a))) continue
+    }
     impact(g, w, a, p, hits.length ? 0.5 : 1)
     if (!hits.length) wear(item)
     hits.push(a.id)
     if (hits.length >= limit) return
   }
   const tip = forward(p, sweep, reach)
-  const wall = cut ?? barrier(g, p, tip)
+  const wall = cut?.wall ?? barrier(g, p, tip)
   if (
     !wall &&
     (w.id === 'staff' || w.id === 'club') &&
@@ -331,6 +334,8 @@ export function strike(g: Game, input: CombatInput) {
     delete c.swing
     return
   }
+  // 武器を手放したら当たり判定だけを消し、戻り時間は残す。
+  if (c.swing && (p.ride || c.swing.id !== item?.id)) delete c.swing
   if (p.cooldown) {
     const advance =
       !p.slow || !c.swing || Math.floor(g.tick * 0.65) !== Math.floor((g.tick - 1) * 0.65)
@@ -357,7 +362,7 @@ export function strike(g: Game, input: CombatInput) {
       g.actors.filter(
         (a) =>
           a.hp > 0 &&
-          (human(a) || (a.name === '食屍鬼' && !a.combat?.special)) &&
+          (human(a) || (a.name === '食屍鬼' && !a.combat?.special && !a.combat?.dash)) &&
           distance(p, a) <= 1.2 &&
           within(p, a, p.angle, 120) &&
           !barrier(g, p, a),
@@ -441,13 +446,35 @@ function flight(g: Game, shot: Shot) {
   if (target) impact(g, w, target, shot, 1)
   const splash = w.id === 'sling' && !target && !wall && wetTarget(g, shot)
   sound(g, shot, splash ? '石の着水音' : w.id === 'sling' ? '石が砕ける' : '着弾', w.noiseM![1]!)
+  // 矢尻は衝突面にあっても、手で抜ける軸は手前側に残る。
+  const heading = Math.atan2(shot.dy, shot.dx)
+  const impactPoint = wall && !target ? forward(shot, heading, -0.09) : pos(shot)
+  impactPoint.x = Math.max(0, Math.min(3072 - 0.001, impactPoint.x))
+  impactPoint.y = Math.max(0, Math.min(2048 - 0.001, impactPoint.y))
+  function drop(at: Pos, item: Stack, name: string) {
+    const height =
+      wall && !target && at === impactPoint ? Math.min(1.3, Math.max(0.1, shot.z ?? 1)) : 0.13
+    addProp(g, {
+      ...pos(at),
+      id: uid(g),
+      kind: 'bag',
+      name,
+      w: 0.25,
+      h: 0.25,
+      hp: 1,
+      items: [item],
+      angle: heading,
+      shaft: height,
+    })
+  }
   if (shot.cargo) {
     const azimuth = Math.atan2(shot.dy, shot.dx) + Math.PI
-    let shore = target ? (target.z ? touchdown(g, target) : pos(target)) : pos(shot)
+    let shore = target ? (target.z ? touchdown(g, target) : pos(target)) : impactPoint
     if (shore.floor === 0) {
       for (
         let i = 0;
-        i < 120 && ['river', 'canal'].includes(water(shore.x, shore.y, g.template) ?? '');
+        i < 120 &&
+        ['river', 'canal'].includes(water(shore.x, shore.y, g.template, g.generatorVersion) ?? '');
         i++
       ) {
         const next = forward(shore, azimuth, 0.1)
@@ -455,13 +482,13 @@ function flight(g: Game, shot: Shot) {
         shore = next
       }
     }
-    drop(g, shore, shot.cargo, '投槍')
+    drop(shore, shot.cargo, '投槍')
   } else if (
     !target &&
     w.id !== 'sling' &&
-    (!wall || ['wall', 'door', 'tree', 'post'].includes(wall))
+    (!wall || ['wall', 'door', 'tree', 'apple', 'post'].includes(wall))
   )
-    drop(g, shot, stack(uid(g), w.ammo!), w.ammo === 'arrow' ? '矢' : '太矢')
+    drop(impactPoint, stack(uid(g), w.ammo!), w.ammo === 'arrow' ? '矢' : '太矢')
   return false
 }
 export function projectiles(g: Game) {
