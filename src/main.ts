@@ -259,6 +259,9 @@ async function record(exit = false) {
   } catch (e) {
     if (savePending !== pending) return
     savePending = undefined
+    // 容量不足などが続いても、再開直後の保存でまた停止させない。
+    // 警告は保存成功まで残し、手動保存と休息後の保存はいつでも試せる。
+    elapsed = 0
     pausedError = e instanceof Error ? e.message : String(e)
     pause()
     write('autosave', '')
