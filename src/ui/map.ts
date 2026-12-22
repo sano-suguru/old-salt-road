@@ -295,10 +295,9 @@ export function map(g: Game, close: () => void) {
         icon: bed.hp ? '帰還' : '破損',
       })
     }
-    for (const entry of [...crossings, ...g.houses]) {
-      if (visible(entry) && known.has('id' in entry ? entry.id : entry.name))
-        pins.push({ ...entry, icon: '設備' })
-    }
+    for (const b of crossings)
+      if (visible(b) && known.has(b.name)) pins.push({ ...b, icon: '設備' })
+    for (const h of g.houses) if (visible(h) && known.has(h.id)) pins.push({ ...h, icon: '設備' })
     for (const b of fixtures) {
       if (b === bed || !known.has(b.id) || !visible(b)) continue
       const symbol =
