@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { chromium, expect, type Locator, type Page } from '@playwright/test'
 import { test } from './turn'
+import { oldTrip } from '../tests/oldtrips'
 import type { Game } from '../src/game/model'
 
 const click = (target: Page | Locator, name: string) =>
@@ -117,4 +118,83 @@ test('25節　製品版の3枠を使い、削除した旅を別ブラウザに�
   } finally {
     await browser.close()
   }
+})
+
+test('06A・23　最新世代を読めない時、前の世代を書き出して枠の一覧へ戻る', async ({
+  page,
+}, info) => {
+  const source = oldTrip(10)
+  const menu = page.locator('#menu')
+  const first = slot(page, 1)
+  const previous = page.getByRole('button', { name: /前の世代/ })
+  await page.goto('/')
+  expect(await page.evaluate(() => 'road' in window)).toBe(false)
+  await click(page, '設定')
+  await page.getByRole('slider', { name: '表示倍率' }).fill('125')
+  await page.keyboard.press('Escape')
+  await click(page, '世界を選ぶ')
+  const pick = page.waitForEvent('filechooser')
+  await click(first, '取り込む')
+  await (
+    await pick
+  ).setFiles({ name: 'trip.json', mimeType: 'application/json', buffer: Buffer.from(source) })
+  await expect(page.getByRole('button', { name: '続きから' })).toBeEnabled({ timeout: 20000 })
+
+  await click(page, '世界を選ぶ')
+  expect((await write(page, 1)).text === source).toBe(true)
+  await expect(first).toBeVisible()
+
+  // 取り込んだ旅を前世代に残し、次の保存の本文だけが壊れた状態にする。
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('old-salt-road')
+        open.addEventListener('error', () => reject(open.error))
+        open.onsuccess = () => {
+          const db = open.result
+          const tx = db.transaction(['heads', 'worlds'], 'readwrite')
+          const heads = tx.objectStore('heads')
+          const read = heads.get(1)
+          read.onsuccess = () => {
+            const current = 1 - read.result.current
+            heads.put({ ...read.result, current, previous: true }, 1)
+            tx.objectStore('worlds').put('{', [1, current])
+          }
+          tx.oncomplete = () => resolve()
+          tx.addEventListener('abort', () => reject(tx.error))
+          db.close()
+        }
+      }),
+  )
+  await page.reload()
+  await click(page, '世界を選ぶ')
+  // IndexedDBの応答が速くても、押した直後に削除へ進めないことを調べる。
+  const pending = await first
+    .getByRole('button', { name: '書き出す' })
+    .evaluate((b: HTMLButtonElement) => {
+      b.click()
+      return document.querySelector('#menu')!.textContent
+    })
+  await expect(menu).toContainText('保存データの形式が不正です')
+  await expect(previous).toBeInViewport({ ratio: 1 })
+  const label = await previous.textContent()
+  await page.screenshot({ path: info.outputPath('offer.png') })
+  const download = page.waitForEvent('download')
+  await previous.click()
+  expect((await readFile(await (await download).path(), 'utf8')) === source).toBe(true)
+  await page.screenshot({ path: info.outputPath('return.png') })
+  expect(label).toBe('前の世代を書き出す')
+  expect(pending).not.toContain('削除')
+  await expect(first).toBeVisible()
+  await expect(menu).not.toContainText('不正')
+  await expect(page.locator('#hud')).toBeHidden()
+
+  // 書き出しても元の枠はそのまま残り、再開する場合だけ「開く」を提示する。
+  await click(first, '読み込む')
+  await expect(previous).toHaveText('前の世代を開く')
+  await expect(menu.getByRole('heading')).toContainText('保存枠 1　種')
+  await page.keyboard.press('Escape')
+  await expect(first).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: '続きから' })).toBeEnabled()
 })

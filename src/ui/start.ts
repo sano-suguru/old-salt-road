@@ -89,10 +89,11 @@ export function title(play: Launch, failure: () => string, prepare: () => Promis
   menu.className = 'title'
   const again = () => title(play, failure, prepare)
   let writable = true
+  let listPosition = 0
   const protectedSlots = new Map<number, string>()
   let saves: Awaited<ReturnType<typeof store.list>> = []
-  function problem(e: unknown, back = again) {
-    const d = panel('お知らせ', back)
+  function problem(e: unknown, back = again, heading = 'お知らせ') {
+    const d = panel(heading, back)
     d.append(element('p', e instanceof Error ? e.message : String(e)))
     return d
   }
@@ -105,20 +106,22 @@ export function title(play: Launch, failure: () => string, prepare: () => Promis
   }
   async function read(selected: (typeof saves)[number], prior = false, exporting = false) {
     const n = selected.slot
+    if (!prior) listPosition = menu.querySelector('.worlds')?.scrollTop ?? 0
     try {
-      if (!exporting) {
-        if (failure()) {
-          unavailable()
-          return
-        }
-        busy('記録を読み込んでいます')
+      if (!exporting && failure()) {
+        unavailable()
+        return
       }
+      // 書き出す世代を確かめる間は、同じ枠の削除や別の旅の選択へ進ませない。
+      busy(exporting ? '記録を書き出しています' : '記録を読み込んでいます')
       const [saved, ready] = await Promise.all([
         store.load(n, prior, selected),
         exporting || prepare(),
       ])
-      if (exporting) download(saved)
-      else if (ready && !failure()) play(saved, n)
+      if (exporting) {
+        download(saved)
+        worlds()
+      } else if (ready && !failure()) play(saved, n)
       else unavailable()
     } catch (e) {
       // 他のタブの復旧後に、古い案内から更新済みの枠の前世代を開かない。
@@ -126,9 +129,14 @@ export function title(play: Launch, failure: () => string, prepare: () => Promis
         problem(e)
         return
       }
-      const d = problem(e, worlds)
+      const d = problem(e, worlds, '保存枠 ' + n + '　種 ' + selected.seed)
       if (!prior && selected.previous)
-        d.append(button('前の世代を開く', () => void read(selected, true, exporting)))
+        d.append(
+          button(
+            exporting ? '前の世代を書き出す' : '前の世代を開く',
+            () => void read(selected, true, exporting),
+          ),
+        )
     }
   }
   function create(n: number) {
@@ -267,6 +275,8 @@ export function title(play: Launch, failure: () => string, prepare: () => Promis
       d.append(
         element('p', '取り込むには空き枠が必要です。枠を空ける前に「書き出す」で記録を残せます。'),
       )
+    // 小さい画面で下の枠を書き出した後も、同じ位置に戻す。
+    d.scrollTop = listPosition
   }
   const intro = element('div', '', 'intro')
   const resume = button('続きから', () => void read(saves[0]!))
