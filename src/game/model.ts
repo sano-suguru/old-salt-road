@@ -51,6 +51,7 @@ export type Kind =
   | 'sign'
 export type Prop = Pos & {
   keyId?: string
+  shaft?: number
   dock?: Pos
   angle?: number
   bump?: number

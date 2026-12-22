@@ -35,7 +35,8 @@ export function shoreTarget(
   const c = a.combat!,
     p = g.player
   const d = distance(a, p)
-  const visible = !p.ride && p.hp > 0 && d <= 8 && !barrier(g, a, p, 'sight')
+  // 接触・追跡・反撃の条件に入るまで視線確認は不要。
+  const visible = () => !p.ride && p.hp > 0 && d <= 8 && !barrier(g, a, p, 'sight')
   if (a.name === '水馬') {
     const hands = nearby.some(
       (b) =>
@@ -54,7 +55,7 @@ export function shoreTarget(
       return undefined
     }
     delete c.retreat
-    if (visible && distance(p, a.work ?? a.home) <= 5 && (d <= 1.5 || c.quarry === p.id)) return p
+    if (distance(p, a.work ?? a.home) <= 5 && (d <= 1.5 || c.quarry === p.id) && visible()) return p
     headFor(a, a.work ?? a.home)
     return undefined
   }
@@ -63,9 +64,9 @@ export function shoreTarget(
     return undefined
   }
   if (
-    visible &&
     distance(p, a.home) <= 32 &&
-    (d <= 1.4 || (a.search && c.quarry === p.id) || c.aggressor === p.id)
+    (d <= 1.4 || (a.search && c.quarry === p.id) || c.aggressor === p.id) &&
+    visible()
   )
     return p
   if (heard) {

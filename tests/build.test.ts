@@ -199,3 +199,59 @@ it('資材の袋と屋根が同時に入れ替わっても柱の破損を検出�
   collapse(g)
   expect(roof.falls).toBe(g.tick + 24)
 })
+
+it('4秒の補修は上限分だけ回復し、資材や耐久を重複して消費しない', () => {
+  const g = site()
+  const wall = prop(g, 'wall', 0, 1)
+  wall.w = 0.3
+  wall.h = 0.22
+  wall.hp = 55
+  const materials = prop(g, 'bag', 0, -0.25)
+  materials.items = [stack('boards', 'plank', 2)]
+  perform(g, wall, '補修　+5')
+  expect(wall.hp).toBe(60)
+  expect(maintenance(g, wall).some((a) => a.name.includes('補修'))).toBe(false)
+  expect(materials.items[0]?.count).toBe(1)
+})
+it('支柱を抜く前に支持が失われる屋根だけを示す。操作中の別の柱の破損で対象が増えたら解体を止める', () => {
+  const g = site()
+  const post = prop(g, 'post', 0, 1)
+  const other = prop(g, 'post', -1, 1)
+  post.w = post.h = other.w = other.h = 0.18
+  const right = prop(g, 'roof', 0.5, 1.5)
+  const left = prop(g, 'roof', -0.5, 1.5)
+  right.supports = [post.id]
+  left.supports = [post.id, other.id]
+  const remove = maintenance(g, post).find((a) => a.name.includes('屋根崩落'))!
+  expect(remove.risk).toEqual([right])
+  remove.start()
+  advance(g, 119)
+  other.hp = 0
+  advance(g, 1)
+  expect(post.hp).toBeGreaterThan(0)
+  expect(g.props.every((p) => p.kind !== 'bag')).toBe(true)
+  expect(maintenance(g, post).find((a) => a.risk)?.risk).toHaveLength(2)
+})
+it('新しい支柱には別のIDが付き、屋根の支点となる。柱に人が重なったら再設置を止める', () => {
+  const g = site()
+  const post = prop(g, 'post', 0, 1)
+  post.w = post.h = 0.18
+  const id = post.id
+  perform(g, post, '外す')
+  const roof = prop(g, 'roof', 0.5, 1.5)
+  roof.supports = []
+  const rebuild = maintenance(g, post).find((a) => a.name.includes('建て直す'))!
+  rebuild.start()
+  advance(g, 119)
+  Object.assign(g.actors[0]!, { x: post.x, y: post.y, hp: 60 })
+  advance(g, 1)
+  expect(post.hp).toBe(0)
+  expect(g.props.some((p) => p.items[0]?.item === 'log')).toBe(true)
+  g.actors[0]!.hp = 0
+  perform(g, post, '建て直す')
+  expect(post.id).not.toBe(id)
+  expect(post.hp).toBe(60)
+  collapse(g)
+  expect(roof.supports).toEqual([post.id])
+  expect(g.props.some((b) => b.kind === 'bag')).toBe(false)
+})

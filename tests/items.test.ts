@@ -123,6 +123,7 @@ describe('職と持ち物', () => {
     transfer(g, 'loaf', shelf)
     expect(count(g, 'bread')).toBe(1)
     delete shelf.dock
+    shelf.kind = 'cart'
     shelf.items = [stack('wood', 'wood', 4)]
     g.player.items.push(...[0, 1].map((i) => stack('armor' + i, 'mail')))
     const before = structuredClone(g)
@@ -270,6 +271,7 @@ it('運搬中の巻き上げ機には触れられず、故障した荷車と接�
   transfer(g, 'loaf', shelf)
   transfer(g, 'start-flint', shelf)
   expect(g.player.items).toEqual(inventory)
+  g.props.push({ ...shelf, id: 'pier', kind: 'sign', name: '桟橋', hp: 1, items: [] })
   for (const kind of ['cart', 'boat'] as const) {
     shelf.kind = kind
     shelf.name = kind === 'cart' ? '荷車' : '川舟'

@@ -1,3 +1,4 @@
+import { meter } from '../../e2e/meter'
 import { inlets } from './inlets'
 import { cellars } from './cellars'
 import { foundry, exposeVent } from './furnace'
@@ -5,7 +6,8 @@ import { roost } from './roost'
 import { huntSigns } from './hunt'
 import design from '../../data/design.json'
 import { type Game, distance } from '../game/model'
-import { nearby, inside, barrier, propRevision } from '../world/space'
+import { buildings, prepare } from '../world/district'
+import { visibleProps, inside, barrier, propRevision } from '../world/space'
 import { margin, pipeline } from './batch'
 import { projection } from './projection'
 import { Paint, type Camera, cream } from './paint'
@@ -62,8 +64,9 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       origin.floor !== eye.floor ||
       world !== g
     if (shifted) origin = eye
-    const homes = g.houses.filter((h) => distance(h, origin) < radius + 20)
-    const visible = nearby(g, origin, radius + 12)
+    prepare(g, origin, radius + 20)
+    const homes = buildings(g, origin, radius + 20)
+    const visible = visibleProps(g, origin, radius + 12)
     const current = inside(g, player)
     const ride = player.ride
       ? visible.find((b) => b.id === player.ride && (b.kind === 'cart' || b.kind === 'boat'))
@@ -78,6 +81,11 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       // 視線を遮る家だけ、屋根を退けて手前の腰壁を残す。
       const open =
         h === current ||
+        // 回廊に入っても隣棟の軒で足元が隠れる。通路の中央が見えるまで手前の屋根を退ける。
+        (arcade &&
+          cut.has(arcade.id) &&
+          ((h.name === '施療棟' && obscures(p, arcade, h, 7)) ||
+            (h.name === '教会' && hidesChapel(p, arcade, h)))) ||
         (h.name === '教会' && hidesChapel(p, player, h)) ||
         (!h.floor &&
           [0, 1, 2, 3, 4, 5, 6].some(
@@ -209,6 +217,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       // 塔の上や軒に止まった個体を室内の住人として隠さない。
       const home = a.z ? undefined : inside(g, a)
       if (home && home !== current && barrier(g, player, a, 'sight')) continue
+      if (import.meta.env.MODE === 'measure') meter.seen.add(a.id)
       figure(p, g, a, c.blood !== false, c.motion?.sample(a, c.alpha))
     }
     const position = c.motion?.sample(player, c.alpha) ?? player
@@ -222,23 +231,23 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       const weapon = design.weapons.find((w) => w.id === s.item)
       const travelled = weapon ? Math.max(0, weapon.rangeM - s.range) : 0
       const offset = (1 - c.alpha) * Math.min(travelled, (weapon?.speedMps ?? 0) / 30)
-      const length = s.item === 'javelin' ? 1.47 : 0.72
-      p.rod(
-        s.x - s.dx * offset,
-        s.y - s.dy * offset,
-        (s.z ?? 1) - (s.dz ?? 0) * offset,
-        -s.dx * length,
-        -s.dy * length,
-        -(s.dz ?? 0) * length,
-        0.091,
-        cream,
-      )
+      const length = s.item === 'javelin' ? 1.47 : s.item === 'crossbow' ? 0.51 : 0.79
+      const tipX = s.x - s.dx * offset,
+        tipY = s.y - s.dy * offset,
+        tipZ = (s.z ?? 1) - (s.dz ?? 0) * offset
+      if (s.item === 'sling') {
+        p.box(tipX, tipY, tipZ, 0.145, 0.145, 0.145, 0xbfae99)
+        continue
+      }
+      p.rod(tipX, tipY, tipZ, -s.dx * 0.19, -s.dy * 0.19, -(s.dz ?? 0) * 0.19, 0.13, 0xc3dbea)
+      p.rod(tipX, tipY, tipZ, -s.dx * length, -s.dy * length, -(s.dz ?? 0) * length, 0.091, cream)
     }
     if (c.aim && player.guard) sight(p, g, c.aim)
     if (c.focus && c.focus.id !== player.ride) {
       const b = c.focus
       p.ground(b.x, b.y, 0.121, b.w + 0.68, b.h + 0.68, 0xffdf8d, mat.ring)
     }
+    for (const roof of c.risk ?? []) if (roof.hp && !roof.falls) fallWarning(p, roof)
     if (c.preview) {
       const b = c.preview,
         color = b.open ? 0x8dfdd3 : 0xec6539
@@ -261,6 +270,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       ambient[1] = 0.65
       ambient[2] = 0.69
     }
+    if (import.meta.env.MODE === 'measure') meter.prepare.push(performance.now() - meter.start)
     draw(
       p,
       opaque,

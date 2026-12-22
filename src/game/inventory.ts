@@ -1,15 +1,6 @@
+import { landing } from './dock'
 import { description, label, loadError, mass, stack } from './catalog'
-import {
-  distance,
-  notify,
-  pos,
-  sound,
-  uid,
-  type Game,
-  type Pos,
-  type Prop,
-  type Stack,
-} from './model'
+import { notify, pos, sound, uid, type Game, type Pos, type Prop, type Stack } from './model'
 import { addProp, barrier, clearBag, gap, nearby } from '../world/space'
 
 export function accessible(g: Game, prop: Prop) {
@@ -85,8 +76,10 @@ export function transferPlan(g: Game, id: string, container: Prop | null, count?
   if (container && !accessible(g, container)) {
     return { error: '収納のそばで扱う' }
   }
-  if (container?.kind === 'boat' && container.dock && distance(container, container.dock) > 1.5) {
-    return { error: '荷物は接岸してから' }
+  if (container?.kind === 'boat' && !landing(g, container)) return { error: '荷物は接岸してから' }
+  if (!container && p.ride) {
+    const ride = nearby(g, p, 1.5).find((b) => b.id === p.ride)
+    if (ride?.kind === 'boat') return { error: '舟の荷台に積むか、桟橋に降りて置く' }
   }
   const carrying = clone(p.items)
   const storage = clone(container?.items ?? [])
@@ -122,6 +115,14 @@ export function transferPlan(g: Game, id: string, container: Prop | null, count?
   return { error, carrying, storage, split, n, original, depositing }
 }
 
+function checkGrip(g: Game) {
+  const c = g.player.combat
+  if (!c) return
+  const id = g.player.items.find((s) => s.slot === 'hand')?.id
+  if (c.swing && c.swing.id !== id) delete c.swing
+  if (c.draw !== id) c.aim = 0
+}
+
 export function transfer(g: Game, id: string, container: Prop | null, count?: number): void {
   const plan = transferPlan(g, id, container, count)
   if (plan.error || !plan.carrying) {
@@ -132,6 +133,7 @@ export function transfer(g: Game, id: string, container: Prop | null, count?: nu
   const p = g.player
   if (split) g.serial++
   p.items = plan.carrying
+  checkGrip(g)
   if (container) {
     container.items = storage
     clearBag(g, container)
@@ -192,6 +194,7 @@ function changeSlot(g: Game, id: string, rotate: boolean): void {
     return
   }
   g.player.items = result.items
+  checkGrip(g)
   notify(g, result.notice)
 }
 export function equip(g: Game, id: string) {
@@ -210,6 +213,7 @@ export function swap(g: Game): void {
       return
     }
     carried.slot = 'back'
+    checkGrip(g)
     notify(g, label(carried.item) + 'を背に回した')
   } else changeSlot(g, carried.id, true)
 }

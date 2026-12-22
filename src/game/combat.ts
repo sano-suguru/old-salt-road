@@ -1,3 +1,5 @@
+import { changed } from '../world/district'
+import { Patrol, lookOrder, resolveRoutes, type Route } from './limits'
 import { barred, forestPatrol, fleePack } from './trail'
 import { phase, candidates, active, investigates } from './activity'
 import { shallows, shoreTarget, waterCall } from './shore'
@@ -46,6 +48,9 @@ export type CombatState = {
   victim?: string
   entry?: string
   trail?: number
+  lookAfter?: number
+  lookSince?: number
+  routeSince?: number
   mount?: string
   snack?: string
   special?:
@@ -169,7 +174,7 @@ function listen(g: Game, a: Actor, sounds: Noise[]) {
   return best
 }
 const maxSight = 14
-function sees(g: Game, a: Actor, b: Target) {
+function sees(g: Game, a: Actor, b: Target, scan: Patrol, reach: number) {
   const d = distance(a, b)
   if (d > maxSight || b.hp <= 0 || a.name === '首のない軍馬') return false
   const lit = b.items.some((s) => s.litUntil && s.litUntil > g.time)
@@ -180,17 +185,20 @@ function sees(g: Game, a: Actor, b: Target) {
       a.combat?.aggressor === b.id ||
       a.name === '黒騎士' ||
       a.name === 'トロール') &&
+    scan.check(d <= reach || a.combat?.quarry === b.id || a.combat?.aggressor === b.id) &&
     !barrier(g, a, b, 'sight')
   )
 }
-function food(g: Game, a: Actor, actors: Actor[]) {
+function food(g: Game, a: Actor, actors: Actor[], scan: Patrol) {
   const c = state(a)
   if (a.name === 'トロール') {
     if ((c.ignoreFood ?? 0) > g.tick) return undefined
     const bag = nearby(g, a.home, 6).find(
       (p) =>
         p.kind === 'bag' &&
-        p.items.some((item) => item.item === 'fish' && (item.expires?.[0] ?? Infinity) > g.time),
+        p.items.some((item) => item.item === 'fish' && (item.expires?.[0] ?? Infinity) > g.time) &&
+        scan.check(distance(a, p) < 1) &&
+        !barrier(g, a, p, 'sight'),
     )
     if (!bag) return undefined
     if (distance(a, bag) < 1) {
@@ -214,7 +222,8 @@ function food(g: Game, a: Actor, actors: Actor[]) {
         (b.combat?.death ?? -Infinity) > g.time - 7200 &&
         distance(a, b) <= 12,
     )
-    .toSorted((u, v) => v.combat!.death! - u.combat!.death! || idSort(u, v))[0]
+    .toSorted((u, v) => v.combat!.death! - u.combat!.death! || idSort(u, v))
+    .find((b) => scan.check(distance(a, b) < 1) && !barrier(g, a, b, 'sight'))
   if (!dead) return undefined
   c.snack = dead.id
   if (distance(a, dead) < 1 && !a.z) {
@@ -249,12 +258,12 @@ function prepare(
   a.moving = false
   sound(g, a, name, r)
 }
-function chooseTarget(g: Game, a: Actor, actors: Actor[]) {
+function chooseTarget(g: Game, a: Actor, actors: Actor[], scan: Patrol, reach: number) {
   const c = state(a)
   if (human(a) && !actors.length) {
     // この階に住民がいなければ人型の候補はプレイヤー一人。順位付けは不要。
     const p = g.player
-    return distance(p, a.home) <= 32 && sees(g, a, p) ? p : undefined
+    return distance(p, a.home) <= 32 && sees(g, a, p, scan, reach) ? p : undefined
   }
   const options: Target[] = [g.player]
   for (const b of actors) {
@@ -276,7 +285,11 @@ function chooseTarget(g: Game, a: Actor, actors: Actor[]) {
     .filter((b) => distance(b, a.home) <= range)
     .toSorted((b, d) => rank(b) - rank(d) || distance(a, b) - distance(a, d) || idSort(b, d))) {
     const b = candidate
-    if (('ride' in b && b.ride && ['水馬', '溺死者'].includes(a.name)) || !sees(g, a, b)) continue
+    if (
+      ('ride' in b && b.ride && ['水馬', '溺死者'].includes(a.name)) ||
+      !sees(g, a, b, scan, reach)
+    )
+      continue
     if (nearest && !inGate(a.home, b)) continue
     return b
   }
@@ -380,15 +393,18 @@ function think(g: Game, a: Actor, s: Attack, heard: Heard | undefined, actors: A
     mark(a, a.home)
     return
   }
-  const target = chooseTarget(g, a, actors)
+  const scan = new Patrol(g, a, !!heard || !!a.hit)
+  const target = chooseTarget(g, a, actors, scan, s.reach)
   if (!target || (name === 'トロール' && 'job' in target)) {
-    const meal = food(g, a, actors)
+    const meal = food(g, a, actors, scan)
     if (meal) {
+      scan.finish(true)
       delete c.quarry
       mark(a, meal)
       return
     }
   }
+  if (!scan.finish(!!target)) return
   if (!target) {
     delete c.quarry
     if (name === 'トロール' || name === '黒騎士') {
@@ -497,6 +513,7 @@ function finish(g: Game, a: Actor, s: Attack, targets: Target[], pending: (() =>
     const door = nearby(g, a, s.reach).find((p) => p.id === c.entry && p.hp && !barred(p))
     if (door) {
       door.open = true
+      changed(g, door)
       sound(g, door, '掛け金が外れる', 6)
     }
   }
@@ -582,7 +599,7 @@ function dash(g: Game, a: Actor, s: Attack, targets: Target[], pending: (() => v
     a.cooldown = ghoul ? 30 : s.recovery
   }
 }
-function advance(g: Game, a: Actor, s: Attack, local: boolean) {
+function advance(g: Game, a: Actor, s: Attack, local: boolean, routes: Route[]) {
   const c = state(a),
     target = a.target ?? a.home
   if (
@@ -638,11 +655,24 @@ function advance(g: Game, a: Actor, s: Attack, local: boolean) {
     (obstacle || blocked(g, forward(a, angle(a, target), 0.2), radius(a))) &&
     (c.replan ?? 0) <= g.tick
   ) {
-    const waypoint = detour(g, a, target, radius(a))
-    if (waypoint) c.waypoint = waypoint
-    c.replan = g.tick + (waypoint ? 2 : 30)
+    routes.push({
+      actor: a,
+      run: () => {
+        const waypoint = detour(g, a, target, radius(a))
+        if (waypoint === null) return false
+        if (waypoint) c.waypoint = waypoint
+        c.replan = g.tick + (waypoint ? 2 : 30)
+        travel(g, a, s, c.waypoint ?? target)
+        return true
+      },
+    })
+    return
   }
-  const dest = c.waypoint ?? target
+  if (c.routeSince !== undefined) delete c.routeSince
+  travel(g, a, s, c.waypoint ?? target)
+}
+function travel(g: Game, a: Actor, s: Attack, dest: Pos) {
+  const c = state(a)
   const onBank = water(a.x, a.y, g.template, g.generatorVersion) !== 'ford'
   const speed =
     onBank && a.name === '溺死者'
@@ -665,13 +695,15 @@ function advance(g: Game, a: Actor, s: Attack, local: boolean) {
 }
 export function fight(g: Game, input: CombatInput) {
   const p = g.player,
+    routes: Route[] = [],
     pending: (() => void)[] = []
   if (p.hit) p.hit--
   const sounds = g.noises.filter((n) => n.tick === g.tick - 1)
   // 表示領域と独立。遠方の生物には位置以外の処理をかけず、確定済み動作だけ終える。
   const actors: Actor[] = [],
     residents: Actor[] = []
-  let mixed = false
+  let mixed = false,
+    resume = false
   const area = candidates(g, sounds)
   // 全ての人型が自分の初期位置で止まっていたときだけ、同じ地点での待機を短縮。
   // 時刻で動く者は除かない。住民が圏内へ入る時には同tickに全候補へ戻す。
@@ -685,6 +717,7 @@ export function fight(g: Game, input: CombatInput) {
     const a = pool[i]!
     if (!active(a, p, sounds)) continue
     actors.push(a)
+    if (a.combat?.lookSince !== undefined) resume = true
     if (living(a)) residents.push(a)
     else if (!human(a) && a.name !== '兎' && eligible(a)) mixed = true
   }
@@ -710,7 +743,9 @@ export function fight(g: Game, input: CombatInput) {
   const alone = !mixed && !residents.length && !sounds.length
   let stopped = alone
   let exposed = false
-  for (let index = 0; index < actors.length; index++) {
+  const indices = resume ? lookOrder(actors) : undefined
+  for (let i = 0; i < actors.length; i++) {
+    const index = indices?.[i] ?? i
     const a = actors[index]!
     if (a.hit) a.hit--
     if (!eligible(a) || living(a)) {
@@ -732,8 +767,9 @@ export function fight(g: Game, input: CombatInput) {
         : species[a.name]
     if (!s) continue
     const c = state(a)
+    const sleeping = (c.outside ?? 0) >= ecology.timing.settleTicks
     if (d > ecology.timing.sleepM) c.outside = (c.outside ?? 0) + 1
-    else c.outside = 0
+    else if (!sleeping || d <= ecology.timing.midM) c.outside = 0
     // 休息位置から動いていない人型に、追跡先も音も届く対象もなければ
     // 思考と移動はどちらも変化を生まない。退出猶予の更新だけは先に済ませる。
     if (
@@ -748,6 +784,7 @@ export function fight(g: Game, input: CombatInput) {
       !a.cooldown &&
       !a.hit &&
       !c.quarry &&
+      c.lookSince === undefined &&
       c.dash === undefined &&
       !c.stare &&
       !c.feast &&
@@ -758,15 +795,15 @@ export function fight(g: Game, input: CombatInput) {
       continue
     }
     stopped = false
-    const committed = !!(a.windup || a.cooldown || c.dash || c.stare || c.feast)
+    const committed = !!(a.windup || a.cooldown || c.dash !== undefined || c.stare || c.feast)
     const heard = sounds.length ? listen(g, a, sounds) : undefined
     const behavior = schedule(
       ecology.timing,
       {
         id: phase(a, index),
         distance: d,
-        asleep: false,
-        outsideTicks: c.outside,
+        asleep: sleeping,
+        outsideTicks: c.outside ?? 0,
         committed,
         fighting: !!a.search,
         heard: !!heard,
@@ -796,13 +833,17 @@ export function fight(g: Game, input: CombatInput) {
       a.stun--
       continue
     }
+    const due =
+      behavior.think ||
+      a.hit === 5 ||
+      ((sleeping || c.lookSince !== undefined) && behavior.newEncounter)
     if (a.name === 'ワイバーン' || a.name === 'ガーゴイル') {
       const order = fly(
         g,
         a,
         () => neighborhood(a),
         (targets ??= [p, ...actors]),
-        behavior.think || a.hit === 5,
+        due,
         behavior.newEncounter,
         heard?.name,
         (b, damage, heavy) =>
@@ -812,7 +853,7 @@ export function fight(g: Game, input: CombatInput) {
       )
       if (order === 'stop') continue
       if (order === 'walk') {
-        advance(g, a, s, behavior.newEncounter)
+        advance(g, a, s, behavior.newEncounter, routes)
         continue
       }
     }
@@ -842,11 +883,11 @@ export function fight(g: Game, input: CombatInput) {
       continue
     }
     if (c.feast) continue
-    if ((behavior.think || a.hit === 5) && behavior.newEncounter)
-      think(g, a, s, heard, neighborhood(a))
+    if (due && behavior.newEncounter) think(g, a, s, heard, neighborhood(a))
     else if (!behavior.newEncounter && heard && investigates(a)) investigate(g, a, heard)
-    if (!a.windup && !c.feast) advance(g, a, s, behavior.newEncounter)
+    if (!a.windup && !c.feast) advance(g, a, s, behavior.newEncounter, routes)
   }
+  resolveRoutes(g, routes)
   area.still = stopped ? (quiet ? area.still : pos(p)) : undefined
   const pc = state(p)
   pc.exposed = exposed ? (pc.exposed ?? 0) + 1 : 0

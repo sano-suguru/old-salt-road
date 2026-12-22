@@ -1,0 +1,88 @@
+import { test, expect } from '@playwright/test'
+import { writeFileSync } from 'node:fs'
+import { platform, release, totalmem } from 'node:os'
+import { places } from './places'
+
+const quick = process.env.OSR_BRIEF === '1'
+const seconds = quick ? 4 : 90,
+  warm = quick ? 1 : 15
+for (const width of quick ? [1280] : [1280, 1920])
+  for (const place of Object.keys(places))
+    for (const quality of ['通常', '軽量'])
+      for (let n = 1; n <= (quick ? 1 : 3); n++) {
+        test([width, place, quality, n].join(' '), async ({ page, browser }, info) => {
+          const errors: string[] = []
+          page.on('pageerror', (e) => errors.push(e.message))
+          await page.setViewportSize({ width, height: (width * 9) / 16 })
+          await page.goto(
+            '/?place=' +
+              place +
+              '&warm=' +
+              warm +
+              '&seconds=' +
+              seconds +
+              (quality === '軽量' ? '&low' : ''),
+          )
+          await expect(page.locator('#hud')).toBeVisible({ timeout: 45000 })
+          const r = await page.waitForFunction(() => Reflect.get(window, 'report'), null, {
+            timeout: 155000,
+          })
+          const data = await r.jsonValue()
+          const result = {
+            ...data,
+            quick,
+            n,
+            os: platform() + ' ' + release(),
+            bytes: totalmem(),
+            browser: browser.version(),
+            power: process.env.OSR_POWER ?? '不明',
+            errors,
+          }
+          writeFileSync(info.outputPath('result.json'), JSON.stringify(result, null, 2))
+          await page
+            .locator('#world')
+            .screenshot({ path: info.outputPath('scene.png'), style: '#menu {visibility:hidden}' })
+          expect(errors).toEqual([])
+          expect(data.lost).toBe(false)
+          expect(data.error).toBe(0)
+          expect(data.traffic.maxNodes).toBeLessThanOrEqual(1500)
+          expect(data.traffic.maxSight).toBeLessThanOrEqual(48)
+          expect(data.drawn).toBe(data.crowd)
+          if (place === 'siege') expect(data.broken).toBeGreaterThan(0)
+          if (place === 'village') expect(data.end).not.toEqual(data.origin)
+          const click = (name: string) =>
+            page.getByRole('button', { name, exact: true }).first().click({ timeout: 30000 })
+          // 150体の中央では再開直後の1 tickでも死亡し得る。戦闘を再開する前に
+          // 停止時とIndexedDBで確定した全状態を比較し、復帰操作はその後に行う。
+          async function exportState() {
+            const [download] = await Promise.all([
+              page.waitForEvent('download', { timeout: 30000 }),
+              click('書き出す'),
+            ])
+            const stream = await download.createReadStream()
+            const chunks: Buffer[] = []
+            for await (const b of stream) chunks.push(b)
+            return Buffer.concat(chunks).toString()
+          }
+          const before = await exportState()
+          await click('保存してタイトルへ')
+          await click('世界を選ぶ')
+          const saved = await exportState()
+          expect(saved === before, '保存前後で確定した状態が変わった').toBe(true)
+          const g = JSON.parse(saved)
+          expect(g.tick).toBe(data.ticks)
+          expect(g.actors.length).toBe(data.actors)
+          await click('読み込む')
+          await expect(page.locator('#hud')).toBeVisible({ timeout: 25000 })
+          await page.keyboard.press('Escape')
+          const again = page.getByRole('button', { name: '同じ世界に戻る' })
+          if (await again.isVisible()) {
+            await again.click()
+            await page.keyboard.press('Escape')
+          }
+          await expect(page.getByRole('button', { name: '再開', exact: true })).toBeVisible()
+          await click('再開')
+          await expect(page.locator('#menu.pause')).toHaveCount(0)
+          expect(errors).toEqual([])
+        })
+      }

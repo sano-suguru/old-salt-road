@@ -1,5 +1,6 @@
+import { writeFile } from 'node:fs/promises'
 import { test, expect } from '@playwright/test'
-test('P03・04 石壁と格子の前で槍と松明を持ち、微速移動と四方位三倍率を実画素で比べる', async ({
+test('P03〜05 石壁と格子の前で槍と松明を持ち、微速移動と四方位三倍率、教会の落水・泥と石を実画素で比べる', async ({
   page,
 }, info) => {
   await page.goto('/e2e/exposure.ts')
@@ -7,7 +8,12 @@ test('P03・04 石壁と格子の前で槍と松明を持ち、微速移動と�
     const { exposure } = await import('./exposure.ts')
     return exposure()
   })
-  await page.locator('canvas').screenshot({ path: info.outputPath('spear.png') })
+  await writeFile(info.outputPath('spear.png'), Buffer.from(sample.spear, 'base64'))
+  await writeFile(info.outputPath('rain.png'), Buffer.from(sample.rain, 'base64'))
+  expect(Math.min(...sample.spills)).toBeGreaterThan(0)
+  expect(sample.leak).toBeGreaterThan(0)
+  expect(sample.mud).toBeGreaterThan(0)
+  expect(sample.stone).toBe(0)
   expect(sample.error).toBe(0)
   expect(sample.drift).toEqual({ shifted: true, wrong: 0 })
   expect(sample.turns.views).toHaveLength(12)

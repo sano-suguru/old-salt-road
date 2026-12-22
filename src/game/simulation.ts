@@ -1,3 +1,6 @@
+import { canLeave } from './refuge'
+import { changed, exitFrom } from '../world/district'
+import { meter } from '../../e2e/meter'
 import { discover } from '../world/travel'
 import {
   distance,
@@ -98,10 +101,11 @@ export function respawn(g: Game, job: Job) {
         a.hp > 0 &&
         distance(a, p) <= 12 &&
         !['兎', '渡守', '車大工', '炭焼き', '渡守の馬', '鬼火'].includes(a.name),
-    )
+    ) &&
+    canLeave(g, p)
   let at: Pos | undefined = bed && safe(bed) ? bed : undefined
   for (let r = 0; !at && r <= 120; r += 2)
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < (r ? 16 : 1); i++) {
       const p = {
         x: g.spawn.x + Math.cos((i * Math.PI) / 8) * r,
         y: g.spawn.y + Math.sin((i * Math.PI) / 8) * r,
@@ -189,7 +193,9 @@ export function step(g: Game, input: Controls) {
   while (g.noises[0] && g.noises[0].tick < g.tick - 30) g.noises.shift()
   const riding = !!p.ride
   walk(g, input)
+  if (import.meta.env.MODE === 'measure') meter.cpu = performance.now()
   fight(g, riding ? { ...input, attack: false, push: false, guard: false } : input)
+  if (import.meta.env.MODE === 'measure') meter.fight.push(performance.now() - meter.cpu)
   collapse(g)
   const interrupted = !!(
     p.moving ||
@@ -242,12 +248,18 @@ export function door(g: Game, b: Prop) {
     return
   }
   b.open = !b.open
+  changed(g, b)
   sound(g, b, b.open ? '戸を開ける' : '戸を閉める', 6)
   notify(g, b.name + 'を' + (b.open ? '開けた' : '閉めた'))
 }
 export function stairs(g: Game, b: Prop) {
   if (!b.to || b.barred || g.player.ride) {
     notify(g, b.barred ? '内側から横木を外す必要がある' : '荷を降ろす場所がない')
+    return
+  }
+  const exit = exitFrom(g, b)
+  if ((!exit && g.generatorVersion >= 2) || (exit && !exit.hp)) {
+    notify(g, '先の踊り場が見つからない')
     return
   }
   for (let r = 0; r < 1.6; r += 0.5)
@@ -286,7 +298,12 @@ export function targets(g: Game) {
   return nearby(g, p, 1.5)
     .filter(
       (b) =>
-        (b.hp > 0 || b.kind === 'boat' || b.kind === 'cart' || b.kind === 'door') &&
+        (b.hp > 0 ||
+          b.kind === 'boat' ||
+          b.kind === 'cart' ||
+          b.kind === 'door' ||
+          b.kind === 'wall' ||
+          b.kind === 'post') &&
         !['floor', 'roof', 'stone', 'tree', 'torch', 'grave'].includes(b.kind) &&
         !(b.kind === 'bag' && !b.items.length),
     )

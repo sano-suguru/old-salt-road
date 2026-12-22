@@ -1,3 +1,4 @@
+import { Patrol } from './limits'
 import { between, contact, covered, obstruction, openGround, touchdown } from './airspace'
 import { angle, forward, human, living, wound } from './strikes'
 import { distance, pos, sound, type Actor, type Game, type Player, type Pos } from './model'
@@ -201,6 +202,7 @@ function pick(g: Game, a: Actor, actors: Actor[], f: Flight, active: boolean) {
   const c = a.combat!,
     wyvern = a.name === 'ワイバーン'
   const defended = !!c.aggressor || !!a.hit
+  const scan = new Patrol(g, a, defended)
   const targets: Target[] = []
   if (wyvern && !defended && active) {
     targets.push(
@@ -226,7 +228,10 @@ function pick(g: Game, a: Actor, actors: Actor[], f: Flight, active: boolean) {
       inGate({ x: a.home.x - 14, y: a.home.y + 41, floor: a.floor }, b)
     )
       continue
+    // 平時の餌・巡航先の照会だけを分割。予告後の降下では毎tick遮蔽を確認する。
+    if (!scan.check(d <= radius(a) + 0.3)) continue
     if (Number.isFinite(obstruction(g, a, b, a.z!, 0, radius(a)))) continue
+    scan.finish(true)
     a.angle = angle(a, b)
     delete a.search
     a.target = pos(b)
@@ -242,6 +247,7 @@ function pick(g: Game, a: Actor, actors: Actor[], f: Flight, active: boolean) {
     sound(g, a, wyvern ? '翼をたたむ' : '翼を広げる', wyvern ? 18 : 12)
     return true
   }
+  scan.finish()
   return false
 }
 

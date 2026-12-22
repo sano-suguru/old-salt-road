@@ -1,3 +1,4 @@
+import { changed } from '../world/district'
 import { blowing, inSteam, vent, warm } from './heat'
 import { covered, dripTicks, outlet } from '../world/rain'
 import { advanceBell, pin, ringBell } from './bell'
@@ -13,7 +14,7 @@ const step = 24 / 30
 const ticksPerHour = hour / step
 const clamp = (x: number) => Math.max(0, Math.min(100, x))
 type Target = Actor | Prop
-export type Option = { name: string; start: () => void }
+export type Option = { name: string; start: () => void; risk?: Prop[] }
 type Choice = { name: string; run: () => void }
 const choice = (name: string, run: () => void): Choice => ({ name, run })
 const hint = (g: Game, message: string) => choice(message, () => notify(g, message))
@@ -137,6 +138,15 @@ function rest(g: Game, p: Prop, hours: number) {
     (b) =>
       b.kind === 'door' && (b.open || b.hp <= 0) && (room ? b.house === room.id : gap(p, b) < 6),
   )
+  const breach =
+    room &&
+    g.props.some(
+      (b) =>
+        b.house === room.id &&
+        b.kind === 'wall' &&
+        !b.hp &&
+        (Math.abs(room.x - b.x) === room.w / 2 || Math.abs(room.y - b.y) === room.h / 2),
+    )
   const reason = work(g)
     ? '作業中は眠れない'
     : g.player.bleeding
@@ -147,7 +157,9 @@ function rest(g: Game, p: Prop, hours: number) {
           ? '近くに敵がいる'
           : doorOpen
             ? '戸が開いている'
-            : ''
+            : breach
+              ? '外壁に穴が開いている'
+              : ''
   if (reason) {
     notify(g, reason)
     return
@@ -335,6 +347,7 @@ function facility(g: Game, p: Prop): Choice[] {
         timed(g, p, gate ? '門の閂を引く' : '横木を抜く', gate ? 6 : 3, () => {
           if (door.hp <= 0) return
           door.open = true
+          changed(g, door)
           delete door.barred
           p.open = true
           sound(g, p, '閂', 10)
@@ -385,6 +398,7 @@ function facility(g: Game, p: Prop): Choice[] {
         choice('搬入口の横木を抜く', () => {
           delete door.barred
           door.open = true
+          changed(g, door)
           p.open = true
           sound(g, p, '横木', 6)
           notify(g, '裏庭の搬入口へ抜けられる')
@@ -463,6 +477,7 @@ function choices(g: Game, p: Target): Choice[] {
       return [
         choice(p.barred ? '横木を抜く' : '横木を掛ける', () => {
           p.barred = !p.barred
+          changed(g, p)
           sound(g, p, '横木', 6)
           notify(g, p.barred ? '横木を掛けた' : '裏口の横木を抜いた')
         }),

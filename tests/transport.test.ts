@@ -111,3 +111,28 @@ test('浸水しても手漕ぎで戻れる。水上死亡時には荷を積ん�
   expect(distance(boat, boat.dock!)).toBe(0)
   expect(boat.items).toHaveLength(1)
 })
+
+test('離岸した最初の一歩から積み降ろしを止め、水面に荷を置かない', () => {
+  const g = { ...savedVillage(), ...valley518() }
+  const b = g.props.find((a) => a.kind === 'boat')!
+  Object.assign(g.player, pos(b), { y: b.y - 1 })
+  b.stage = 1
+  b.hp = 60
+  b.items = [stack('drift', 'rope')]
+  act(g, b, '乗る')
+  const id = g.player.items.find((s) => s.item === 'flint')!.id
+  const serial = g.serial
+  transfer(g, id, null)
+  expect(g.notice).toContain('桟橋')
+  move(g, 8, 0, 1)
+  expect(distance(b, b.dock!)).toBeLessThan(1.5)
+  transfer(g, 'drift', b)
+  transfer(g, id, b)
+  transfer(g, id, null)
+  expect(g.serial).toBe(serial)
+  expect(g.player.items.some((s) => s.id === id)).toBe(true)
+  expect(b.items.map((s) => s.id)).toEqual(['drift'])
+  move(g, 8, 0, -1)
+  transfer(g, id, b)
+  expect(b.items.map((s) => s.id)).toEqual(['drift', id])
+})
