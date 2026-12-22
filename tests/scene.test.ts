@@ -122,3 +122,18 @@ it('10B 石橋村の戸の前で荷車を修理する位置から、戸と隣の
   }
   expect(door.open).toBe(false)
 })
+
+it('22B 手動軽量の計測は通常に持ち越さず、一時停止だけなら低減の段を保つ', () => {
+  const b = new Budget()
+  for (let i = 0; i < 100; i++) b.measure(40)
+  b.reset(false)
+  expect(b.level).toBe(2)
+  b.reset(true)
+  for (let i = 0; i < 300; i++) b.measure(33)
+  expect(b.level).toBe(0)
+  b.reset(false)
+  for (let i = 0; i < 49; i++) b.measure(40)
+  expect(b.level).toBe(0)
+  b.measure(40)
+  expect(b.level).toBe(1)
+})

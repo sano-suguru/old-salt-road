@@ -36,11 +36,15 @@ const write = (id: string, text: string) => {
 }
 const gl = canvas.getContext('webgl2', { antialias: false, alpha: false })
 let scene: ReturnType<typeof createScene> | undefined
+// 復旧時に窓が小さければ、描画できる大きさに戻るまで最初の転送を待つ。
+let needsFrame = false
 let game: Game | undefined,
   slot = 0,
   paused = true,
   angle = 30,
   zoom = 1,
+  nextAngle = angle,
+  nextZoom = zoom,
   turn = 0,
   moving: Prop | undefined,
   building: Part | undefined
@@ -73,13 +77,18 @@ function cancelAction() {
   guard = push = false
   held = -1
 }
-function reset() {
+function reset(crossing = false) {
+  // 次の固定更新より先に階段を使っても、直前の旋回と倍率を取り消さない。
+  if (!crossing) {
+    nextAngle = angle
+    nextZoom = zoom
+  }
   keys.clear()
   cancelAction()
   last = performance.now()
   timebase.reset(last)
   motion.clear()
-  budget.reset()
+  budget.reset(settings.low)
 }
 function close() {
   write('danger', '')
@@ -95,7 +104,7 @@ function close() {
   cancelAction()
 }
 // 生成・読込の完了待ちに別の窓へ移ると、まだゲームがなくblur時には停止できない。
-const canPlay = () => !!view && !!scene && !document.hidden && document.hasFocus()
+const canPlay = () => !!view && !!scene && !needsFrame && !document.hidden && document.hasFocus()
 function resume() {
   if (!game || !canPlay()) return
   backdrop.hidden = true
@@ -118,12 +127,15 @@ function pause() {
   silence()
   menu.className = 'pause'
   const g = game,
-    d = panel('一時停止', resume)
+    ready = !!view && !!gl && !gl.isContextLost() && !needsFrame,
+    d = panel('一時停止', ready && scene ? resume : undefined)
   d.append(element('p', area(g.player) + '　' + clock(g.time) + '　種 ' + g.seed))
   if (pausedError) d.append(element('p', pausedError, 'red'))
   const list = element('div', '', 'choices')
+  const play = scene ? button('再開', resume, 'gold') : button('描画を再試行', restore, 'gold')
+  play.disabled = !ready
   list.append(
-    scene ? button('再開', resume, 'gold') : button('描画を再試行', restore, 'gold'),
+    play,
     button('設定', () => options(pause)),
     button('保存', () => void record()),
     button('書き出す', () => download(g)),
@@ -216,7 +228,11 @@ function enter(g: Game, n: number) {
   // 最初の固定更新前に保存済みの音を無音で読み、字幕だけを引き継ぐ。
   listen(g, angle, 0, 0)
   if (import.meta.env.MODE === 'e2e') Object.assign(window, { road: g })
-  if (canPlay()) resume()
+  if (needsFrame) {
+    // タイトルや読込の途中で復旧した場合も、初回描画から始める。
+    resize()
+    pause()
+  } else if (canPlay()) resume()
   else pause()
 }
 function showTitle() {
@@ -235,22 +251,37 @@ function init() {
     scene = undefined
   }
 }
+const lostWarning = '描画の復旧を待っています。保存・書き出しは可能です'
 function resize() {
+  const small = !view
   const w = Math.round(innerWidth * devicePixelRatio),
     h = Math.round(innerHeight * devicePixelRatio)
   if (w && h) {
-    canvas.width = w
-    canvas.height = h
+    if (canvas.width !== w) canvas.width = w
+    if (canvas.height !== h) canvas.height = h
   }
-  view = viewport(w, h)
-  write('warning', view ? '' : '640×360 以上にウィンドウを広げてください')
-  if (!view && game) pause()
+  const lost = gl?.isContextLost()
+  view =
+    w && h && gl && !lost ? viewport(gl.drawingBufferWidth, gl.drawingBufferHeight) : viewport(w, h)
+  if (needsFrame && view && !lost) verifyFrame()
+  write(
+    'warning',
+    lost
+      ? lostWarning
+      : !view
+        ? '640×360 以上に広げてください'
+        : game && !scene
+          ? '描画を復旧できません。記録を保存するか書き出してください'
+          : '',
+  )
+  if (game && small !== !view) pause()
 }
 canvas.addEventListener('webglcontextlost', (e) => {
   e.preventDefault()
   scene = undefined
+  needsFrame = false
   pause()
-  write('warning', '描画の復旧を待っています。保存・書き出しは可能です')
+  write('warning', lostWarning)
 })
 function appearance() {
   return {
@@ -262,34 +293,28 @@ function appearance() {
     flash: settings.flash,
   }
 }
+function verifyFrame() {
+  if (!gl || !game || !scene) return
+  needsFrame = false
+  try {
+    shown = camera()
+    cx = game.player.x
+    cy = game.player.y
+    scene(game, { ...appearance(), x: cx, y: cy, alpha: 0 })
+    // 復旧直後の一枚だけ調べる。毎フレームのGPU同期は避ける。
+    if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR) scene = undefined
+  } catch (e) {
+    console.error(e)
+    scene = undefined
+  }
+}
 function restore() {
   if (!gl || gl.isContextLost()) return
   init()
+  needsFrame = !!scene
   resize()
-  if (!game) {
-    showTitle()
-    return
-  }
-  if (scene && view) {
-    try {
-      shown = camera()
-      cx = game.player.x
-      cy = game.player.y
-      scene(game, {
-        ...appearance(),
-        x: cx,
-        y: cy,
-        alpha: 0,
-      })
-      // 復旧直後の一枚だけ調べる。毎フレームのGPU同期は避ける。
-      if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR) scene = undefined
-    } catch (e) {
-      console.error(e)
-      scene = undefined
-    }
-  }
-  if (!scene) write('warning', '描画を復旧できません。記録を保存するか書き出してください')
-  pause()
+  if (!game) showTitle()
+  else pause()
 }
 canvas.addEventListener('webglcontextrestored', restore)
 window.addEventListener('blur', () => {
@@ -387,7 +412,7 @@ function interact(long: boolean) {
         }
         if (a.risk && work(g)?.name === a.name) risk = a.risk
         if (floor !== g.player.floor) {
-          reset()
+          reset(true)
           cx = g.player.x
           cy = g.player.y
         }
@@ -502,7 +527,7 @@ window.addEventListener('keydown', (e) => {
     else held = g.tick
   }
   if (k === 'KeyR') swap(g)
-  if (k === 'KeyQ' || k === 'KeyF') angle = (angle + (k === 'KeyQ' ? 270 : 90)) % 360
+  if (k === 'KeyQ' || k === 'KeyF') nextAngle = (nextAngle + (k === 'KeyQ' ? 270 : 90)) % 360
   if (k === 'Space') {
     if (!p.ride) learned('push')
     push = true
@@ -552,15 +577,30 @@ canvas.addEventListener('wheel', (e) => {
   if (paused || pane) return
   e.preventDefault()
   if (building) turn = (turn + Math.sign(e.deltaY) + 4) % 4
-  else zoom = Math.min(2, Math.max(0, zoom - Math.sign(e.deltaY)))
+  else nextZoom = Math.min(2, Math.max(0, nextZoom - Math.sign(e.deltaY)))
 })
+function focus(g: Game, center: { x: number; y: number }) {
+  const ranged = guard && !building && !!missile(g.player)
+  const shift = lookAhead(shown, ranged ? cursor : null)
+  cx = center.x + shift.x
+  cy = center.y + shift.y
+  return ranged
+}
 function tick(g: Game) {
   if (held >= 0 && g.tick - held >= 12) {
     held = -1
     interact(true)
   }
   const axis = (a: string, b: string) => Number(keys.has(a)) - Number(keys.has(b))
-  const vector = camera().unproject(axis('KeyD', 'KeyA'), axis('KeyS', 'KeyW'), 0)
+  // 視点と入力を同じ固定更新で切り替える。描画だけのコマでは回さない。
+  // 既に押した攻撃は、押した時に見ていた画面の照準を保持する。
+  if (angle !== nextAngle || zoom !== nextZoom) {
+    angle = nextAngle
+    zoom = nextZoom
+    shown = camera()
+    focus(g, g.player)
+  }
+  const vector = shown.unproject(axis('KeyD', 'KeyA'), axis('KeyS', 'KeyW'), 0)
   motion.capture(g)
   const resting = g.player.rest > 0
   step(g, {
@@ -613,18 +653,13 @@ function draw(g: Game, alpha: number) {
     selected = near[0],
     drops = pile(near),
     target = selected && 'kind' in selected ? selected : null
-  const center = motion.sample(p, alpha)
-  const ranged = guard && !building && missile(p)
-  shown = camera()
-  const shift = lookAhead(shown, ranged ? cursor : null)
-  cx = center.x + shift.x
-  cy = center.y + shift.y
+  const ranged = focus(g, motion.sample(p, alpha))
   const at = aim(g)
   const plan = building ? preview(g, building, at, turn, moving) : null
   if (!pane && !work(g)) risk = undefined
   const shake =
     settings.shake && !building && !ranged && p.hit
-      ? camera().unproject(p.hit % 2 ? 1 : -1, 0, 0)
+      ? shown.unproject(p.hit % 2 ? 1 : -1, 0, 0)
       : { x: 0, y: 0 }
   scene!(g, {
     x: cx + shake.x,

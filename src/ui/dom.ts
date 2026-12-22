@@ -28,9 +28,10 @@ export function area(p: Pos) {
   return p.floor < 0 ? r.underground : r.name
 }
 export const menu = document.querySelector<HTMLElement>('#menu')!
-export function panel(name: string, back: () => void, style = '') {
+export function panel(name: string, back?: () => void, style = '') {
   const d = element('div', '', 'panel ' + style)
-  const head = row(element('h2', name), button('戻る', back, 'minor'))
+  const head = row(element('h2', name))
+  if (back) head.append(button('戻る', back, 'minor'))
   head.classList.add('top')
   d.append(head)
   menu.replaceChildren(d)
