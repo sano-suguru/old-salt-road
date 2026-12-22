@@ -70,6 +70,12 @@ export function addProp(g: Land, p: Prop) {
     current.size++
   }
 }
+// 猟師宅では西窓脇の鎖のうち、靴を置いた側へ操作の輪を出す。
+// 保存済みの調査範囲はそのまま、短押しで選ぶ優先順も足元に合わせる。
+export function focusPoint(b: Prop) {
+  return b.id === 'hunt-chain-trace' ? { ...b, x: b.x - 0.35, y: b.y - 0.83, w: 0.57, h: 0.64 } : b
+}
+
 export function gap(a: Pos, b: Prop) {
   return a.floor === b.floor
     ? Math.hypot(

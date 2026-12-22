@@ -18,9 +18,9 @@ import { foundry, exposeVent } from './furnace'
 import { roost } from './roost'
 import { huntSigns } from './hunt'
 import { missiles } from './missiles'
-import { type Game, type Prop, type House, distance } from '../game/model'
+import { type Game, type Prop, type Pos, type House, distance } from '../game/model'
 import { buildings, prepare } from '../world/district'
-import { visibleProps, gap, inside, barrier, propRevision } from '../world/space'
+import { visibleProps, gap, inside, barrier, propRevision, focusPoint } from '../world/space'
 import { Batch, margin, pipeline } from './batch'
 import { projection } from './projection'
 import { Paint, type Camera, sparse } from './paint'
@@ -189,6 +189,29 @@ export function compose(draw: Draw, limitBackground = trim) {
       )
         cut.add('crown/' + h.id)
     }
+    let bed: { b: Prop; home: House | undefined; range: number } | undefined
+    if (player.rest && !ride)
+      for (const b of visible) {
+        if (b.kind === 'bed' && b.hp > 0 && (!b.house || b.floor || cut.has(b.house))) {
+          // 見えている寝具だけに重ねる。旧記録では届く範囲の一番近い寝具を選ぶ。
+          const range = gap(player, b)
+          if (
+            range <= 1.5 &&
+            (player.restBed !== undefined
+              ? player.restBed === b.id
+              : (!bed || range < bed.range) && !barrier(g, player, b, 'sight'))
+          )
+            bed = { b, home: b.house ? homes.find((h) => b.house === h.id) : undefined, range }
+        }
+      }
+    // 眠っている間は元の立ち位置から離れた枕と足元も見えるようにする。
+    let figures: readonly Pos[] = attackers
+    if (bed) {
+      const { x: bx, y: by, w, h, floor } = bed.b
+      const dx = w > h ? w * 0.35 : 0
+      const dy = w > h ? 0 : h * 0.35
+      figures = [...attackers, { x: bx - dx, y: by - dy, floor }, { x: bx + dx, y: by + dy, floor }]
+    }
     // 納骨堂や搬入口には家屋の指定がない。視線に入った壁・柱だけを低くする。
     for (const b of visible) {
       if (
@@ -222,7 +245,7 @@ export function compose(draw: Draw, limitBackground = trim) {
         cut.add(b.id)
       if (
         (b.kind === 'tree' || b.kind === 'apple') &&
-        (prune(p, player, b) || attackers.some((a) => prune(p, a, b)))
+        (prune(p, player, b) || figures.some((a) => prune(p, a, b)))
       )
         cut.add(b.id)
       if (
@@ -342,7 +365,6 @@ export function compose(draw: Draw, limitBackground = trim) {
       player.floor < 0 && g.generatorVersion >= 5
         ? cellars(bg, p, visible, cut, rebuild)
         : undefined
-    let bed: { b: Prop; home: House | undefined; range: number } | undefined
     for (const b of visible) {
       if (b === ride) continue
       if (cellarLight && b.id.startsWith('cellar-') && b.kind !== 'door') continue
@@ -356,9 +378,7 @@ export function compose(draw: Draw, limitBackground = trim) {
         continue
       if (b.kind === 'well' && b.name === '湧水' && b.hp > 0) jet(p, b)
       // 視線にかかった木の枝は、移動に沿って人物の前だけを透かす。
-      const fixed =
-        staticPart(b) &&
-        !((b.kind === 'apple' || (b.kind === 'tree' && b.id.startsWith('road-'))) && cut.has(b.id))
+      const fixed = staticPart(b) && !((b.kind === 'apple' || b.kind === 'tree') && cut.has(b.id))
       if (fixed && !rebuild) continue
       if (!fixed) {
         const u = b.x - c.x,
@@ -389,20 +409,18 @@ export function compose(draw: Draw, limitBackground = trim) {
       if (b.kind === 'facility' && b.name.endsWith('雨樋') && cutGutter(p, b, player, homes, cut))
         cut.add(b.id)
       const home = b.house ? homes.find((h) => b.house === h.id) : undefined
-      if (player.rest && !ride && b.kind === 'bed' && b.hp > 0) {
-        // 見えている寝具だけに重ねる。旧記録では届く範囲の一番近い寝具を選ぶ。
-        const range = gap(player, b)
-        if (
-          range <= 1.5 &&
-          (player.restBed !== undefined
-            ? player.restBed === b.id
-            : (!bed || range < bed.range) && !barrier(g, player, b, 'sight'))
-        )
-          bed = { b, home, range }
-      }
       const face =
         (cellarLight || grate) && b.kind === 'stone' && !cut.has(b.id) ? backing(p, b) : b
-      prop(fixed ? bg : p, g, face, home, cut.has(home?.id ?? b.id), cut.has(b.id), cut, attackers)
+      prop(
+        fixed ? bg : p,
+        g,
+        face,
+        home,
+        cut.has(home?.id ?? b.id),
+        cut.has(b.id),
+        cut,
+        b.kind === 'tree' || b.kind === 'apple' ? figures : attackers,
+      )
     }
     if (rebuild) {
       if (bg.hills) raiseLand(bg, 0, soil.count)
@@ -453,7 +471,7 @@ export function compose(draw: Draw, limitBackground = trim) {
     missiles(p, g, c)
     if (c.aim && player.guard) sight(p, g, c.aim)
     if (c.focus && c.focus.id !== player.ride) {
-      const b = c.focus
+      const b = focusPoint(c.focus)
       p.ground(b.x, b.y, 0.121, b.w + 0.68, b.h + 0.68, 0xffdf8d, mat.ring)
     }
     for (const roof of c.risk ?? []) if (roof.hp && !roof.falls) fallWarning(p, roof)

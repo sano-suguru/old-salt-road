@@ -89,6 +89,7 @@ export function title(play: Launch, failure: () => string, prepare: () => Promis
   menu.className = 'title'
   const again = () => title(play, failure, prepare)
   let writable = true
+  const protectedSlots = new Map<number, string>()
   let saves: Awaited<ReturnType<typeof store.list>> = []
   function problem(e: unknown, back = again) {
     const d = panel('お知らせ', back)
@@ -191,7 +192,9 @@ export function title(play: Launch, failure: () => string, prepare: () => Promis
     for (let n = 1; n <= 3; n++) {
       const head = saves.find((s) => s.slot === n)
       const entry = element('article')
-      if (!head) {
+      const reason = protectedSlots.get(n)
+      if (reason) entry.append(element('h3', '保護中の枠　' + n), element('p', reason))
+      else if (!head) {
         if (!writable) continue
         const add = button('新しい世界を作る', () => create(n))
         add.disabled = !!failure()
@@ -260,7 +263,7 @@ export function title(play: Launch, failure: () => string, prepare: () => Promis
       d.append(entry)
     }
     if (!writable) d.append(element('p', '保存できないため、記録の書き出しのみ行えます。'))
-    else if (saves.length === 3)
+    else if (saves.length + protectedSlots.size === 3 && saves.length)
       d.append(
         element('p', '取り込むには空き枠が必要です。枠を空ける前に「書き出す」で記録を残せます。'),
       )
@@ -286,7 +289,7 @@ export function title(play: Launch, failure: () => string, prepare: () => Promis
     )
   void store
     .probe()
-    .then(store.list)
+    .then(() => store.list(protectedSlots))
     .then((list) => {
       saves = list
       resume.disabled = !list.length || !!failure()
@@ -297,9 +300,9 @@ export function title(play: Launch, failure: () => string, prepare: () => Promis
       writable = false
       intro.append(element('p', String(e)), button('再試行', again))
       void store
-        .readOnlyList()
+        .readOnlyList(protectedSlots)
         .then((list) => {
-          if (!list.length) return
+          if (!list.length && !protectedSlots.size) return
           saves = list
           select.disabled = false
           intro.append(element('p', '「世界を選ぶ」から記録を書き出せます。'))

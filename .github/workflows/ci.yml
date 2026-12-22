@@ -24,6 +24,12 @@ jobs:
       - name: 検査・ビルドと並行して Chromium を準備する
         run: sh scripts/prepare-ci.sh
       - run: pnpm test:e2e --workers=2
+      - name: 七街道で追跡と帰巣、板60 kgを積んだ荷車での往復を調べる
+        if: >-
+          github.event_name == 'push' &&
+          (contains(github.event.head_commit.message, '[街道確認]') ||
+           contains(github.event.head_commit.message, '[遠征確認]'))
+        run: OSR_ROADS=1 pnpm test tests/roadside.test.ts --maxWorkers=1 --reporter=verbose
       - name: 製品ビルドの新規作成から四職で井戸、戸締まり、食器棚、再開まで進める
         if: github.event_name == 'push' && contains(github.event.head_commit.message, '[品物確認]')
         run: OSR_SETTLE=1 pnpm exec playwright test -c playwright.release.config.ts settle.release.ts

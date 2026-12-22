@@ -160,7 +160,7 @@ function walk(g: Game, input: Controls) {
   const dx = canMove ? input.x / length : 0,
     dy = canMove ? input.y / length : 0
   const before = pos(p)
-  p.running =
+  const run =
     canMove &&
     input.run &&
     !input.attack &&
@@ -178,12 +178,14 @@ function walk(g: Game, input: Controls) {
     !isBulky(p.items)
   if (p.ride) drive(g, dx, dy, input.push)
   else if (canMove) {
-    const speed = (p.running ? 4.3 : (p.crouch ? 1.2 : 2.2) * (p.slow ? 0.65 : 1)) / 30
+    const speed = (run ? 4.3 : (p.crouch ? 1.2 : 2.2) * (p.slow ? 0.65 : 1)) / 30
     move(g, p, dx * speed, dy * speed)
     if (occupied(g, p, before)) Object.assign(p, before)
   }
   p.moving = distance(p, before) > 0
-  if (p.moving && p.running) {
+  // 壁や人に止められた刻は、渇きと弩の装填も足音・持久力と同じ判定にする。
+  p.running = run && p.moving
+  if (p.running) {
     p.stamina = Math.max(0, p.stamina - (weight > 12000 ? 15 : 10) / 30)
     p.regen = 21
   } else if (p.regen > 0) p.regen--
