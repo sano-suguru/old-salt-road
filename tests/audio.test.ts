@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { listen, silence } from '../src/view/audio'
+import { footing, listen, silence } from '../src/view/audio'
 import { savedVillage } from './saveFixture'
 import { sound } from '../src/game/model'
 
@@ -109,4 +109,86 @@ it('26A 予告の終盤で読み直しても翼の字幕を残し、音の履歴
   expect(g.noises).toEqual([])
   g.tick = 49
   expect(listen(g, 30, 0, 0)).toBe('')
+})
+
+it('20D 操作中も三体目の構えを捨てず、空いた表示枠で残りの予告と方向を知らせる', () => {
+  const g = savedVillage()
+  const giant = { ...g.actors[0]!, hp: 110, x: g.spawn.x + 3, name: '納骨堂の巨人', windup: 36 }
+  g.actors = [giant]
+  sound(g, giant, '籠が軋む', 9)
+  sound(g, g.player, '頭が持ち上がる', 9)
+  sound(g, g.player, '翼を広げる', 12)
+  const before = structuredClone(g)
+  const text = listen(g, 30, 0, 0, true)
+  expect(text.split('　')).toHaveLength(2)
+  expect(text).not.toContain('籠')
+  expect(g).toEqual(before)
+  g.tick = 29
+  giant.windup = 7
+  g.noises = []
+  sound(g, g.player, '櫂の音', 8)
+  expect(listen(g, 30, 0, 0, true)).toBe('右手前・籠が軋む')
+  expect(listen(g, 210, 0, 0, true)).toBe('左奥・籠が軋む')
+  giant.windup = 0
+  expect(listen(g, 30, 0, 0, true)).toBe('')
+  sound(g, g.player, '落水', 12)
+  expect(listen(g, 30, 0, 0, true)).toBe('')
+  expect(listen(g, 30, 0, 0)).toBe('足元・落水')
+})
+
+it.each([
+  ['水馬', '水草が揺れる', 33],
+  ['黒騎士', '甲冑が軋む', 30],
+  ['トロール', '棒を振り上げる', 33],
+] as const)(
+  '20A %sの長い構えを履歴の有無にかかわらず残り時間だけ復元する',
+  (name, voice, duration) => {
+    for (const withNoise of [true, false]) {
+      const g = savedVillage()
+      const actor = { ...g.actors[0]!, x: g.player.x - 2, hp: 50, name, windup: 5 }
+      g.actors = [actor]
+      if (withNoise) sound(g, actor, voice, 9)
+      g.tick = duration - 5
+      const before = structuredClone(g)
+      expect(listen(g, 30, 0, 0)).toBe('左奥・' + voice)
+      expect(g).toEqual(before)
+      g.tick = duration + 1
+      expect(listen(g, 30, 0, 0)).toBe('')
+    }
+  },
+)
+
+it('20A 変身中の長い鎖の予告は石壁越しには復元せず、途切れたら消す', () => {
+  const g = savedVillage()
+  const actor = g.actors[0]!
+  actor.hp = 25
+  actor.name = '人狼'
+  actor.windup = 46
+  actor.combat = { special: 'shift' }
+  actor.x += 3
+  g.props.push({ ...g.props[0]!, id: 'wall', kind: 'wall', x: g.player.x + 1, h: 3 })
+  g.tick = 44
+  expect(listen(g, 30, 0, 0, true)).toBe('')
+  const open = structuredClone(g)
+  open.props.pop()
+  expect(listen(open, 30, 0, 0, true)).toBe('右手前・鎖を引く')
+  open.actors[0]!.hp = 0
+  expect(listen(open, 30, 0, 0, true)).toBe('')
+})
+
+it('20D 足音は雨の土道と石橋、林の丸太橋、桟橋、建てた床を区別する', () => {
+  const g = savedVillage()
+  g.generatorVersion = 5
+  g.props.push({ ...g.props[0]!, kind: 'sign', id: 'pier', name: '桟橋', x: 2501, y: 1613 })
+  const floor = { ...g.props[0]!, id: 'floor', kind: 'floor' as const }
+  g.props.push(floor)
+  expect(footing(g, g.spawn)).toBe('wood')
+  floor.hp = 0
+  expect(footing(g, g.spawn)).toBe('earth')
+  g.weather = '雨'
+  expect(footing(g, g.spawn)).toBe('mud')
+  expect(footing(g, { x: 561, y: 1510, floor: 0 })).toBe('stone')
+  expect(footing(g, { x: 440, y: 468, floor: 0 })).toBe('wood')
+  expect(footing(g, { x: 2503, y: 1612, floor: 0 })).toBe('wood')
+  expect(footing(g, { ...g.spawn, floor: -1 })).toBe('stone')
 })

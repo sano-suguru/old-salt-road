@@ -17,15 +17,52 @@ export function noise(ctx: BaseAudioContext) {
   return source
 }
 
+export type Footing = 'earth' | 'mud' | 'wood' | 'stone'
+
+type Voice = { until: number; stop: () => void }
+type Effect = Voice & { priority: number; level: number }
+
+// 鐘の倍音や鎖の複数の打音をまとめて一つと数える。描画の境界で発音枠を戻さない。
+export class Voices {
+  static readonly limit = 8
+  private active: Effect[] = []
+  clear() {
+    for (const voice of this.active) voice.stop()
+    this.active.length = 0
+  }
+  play(now: number, priority: number, level: number, start: () => Voice | undefined) {
+    const active = this.active
+    for (let i = active.length - 1; i >= 0; i--) if (active[i]!.until <= now) active.splice(i, 1)
+    if (active.length >= Voices.limit) {
+      let weakest = active[0]!
+      for (const v of active)
+        if (
+          v.priority < weakest.priority ||
+          (v.priority === weakest.priority && v.level < weakest.level)
+        )
+          weakest = v
+      if (priority < weakest.priority || (priority === weakest.priority && level <= weakest.level))
+        return
+      weakest.stop()
+      active.splice(active.indexOf(weakest), 1)
+    }
+    const voice = start()
+    if (voice) active.push({ ...voice, priority, level })
+  }
+}
+
 export function playEffect(
   ctx: BaseAudioContext,
   output: AudioNode,
   name: string,
   pan: number,
   level: number,
-) {
-  if (level <= 0) return
+  surface: Footing = 'earth',
+): Voice | undefined {
+  if (level <= 0) return undefined
   const at = ctx.currentTime
+  const sources: AudioScheduledSourceNode[] = []
+  let until = at
   const side = ctx.createStereoPanner()
   side.pan.value = pan
   side.connect(output)
@@ -57,6 +94,8 @@ export function playEffect(
       noiseOffset = (noiseOffset + 0.317) % 2
     } else source.start(start)
     source.stop(end)
+    sources.push(source)
+    until = Math.max(until, end)
   }
   function tone(
     hz: number,
@@ -114,6 +153,7 @@ export function playEffect(
     tremor.connect(depth).connect(voice.frequency)
     tremor.start(at + delay)
     tremor.stop(at + delay + duration)
+    sources.push(tremor)
     envelope(voice, voice, delay, duration, amplitude, 0.064)
   }
   function throat(hz: number, formant: number, length: number, volume: number, delay = 0) {
@@ -192,6 +232,13 @@ export function playEffect(
   } else if (name === '石が擦れる') {
     scrape(0, 0.67)
     rub(930, 2590, 0.34, 0.49, 0.16, 0.11)
+  } else if (name === '石が崩れる') {
+    knock(94)
+    rub(1400, 170, 0.84, 0.74, 0.01)
+    for (const t of [0.093, 0.161, 0.346, 0.49, 0.59]) {
+      tone(320 + t * 295, 255 + t * 328, 0.13, 0.1 - t * 0.11, t, 0.006, 'triangle')
+      rub(4670, 630, 0.145, 0.62 - t * 0.64, t)
+    }
   } else if (name === '石が落ちる') {
     for (const t of [0, 0.33, 0.52, 0.63]) {
       tone(295 + t * 251, 267 + t * 242, 0.172, 0.16 - t * 0.17, t, 0.009, 'triangle')
@@ -292,9 +339,34 @@ export function playEffect(
     tone(base * 3.97, base * 3.97, length * 0.8, 0.036, 0.23, 0.08)
     rub(3800, 500, 0.13, 0.25)
   } else if (name === '足音') {
-    tone(134, 55, 0.18, 0.095)
-    rub(540, 220, 0.22, 0.32)
-    rub(2400, 700, 0.18, 0.11, 0.04)
+    // 踵から爪先へ重心が移る。板だけ胴鳴りを残し、ぬかるみは蹴り出しに泥が離れる。
+    if (surface === 'wood') {
+      tone(151, 146, 0.235, 0.08)
+      tone(312, 303, 0.13, 0.041, 0.003, 0.002, 'triangle')
+      rub(1820, 334, 0.116, 0.31)
+      rub(708, 1023, 0.167, 0.22, 0.064, 0.04)
+    } else if (surface === 'stone') {
+      tone(191, 76, 0.093, 0.074)
+      rub(3250, 590, 0.092, 0.43)
+      rub(4190, 856, 0.106, 0.21, 0.066)
+    } else {
+      tone(134, 55, 0.18, 0.095)
+      rub(540, 220, 0.22, 0.32)
+      if (surface === 'mud') {
+        rub(2400, 360, 0.172, 0.28, 0.012, 0.039)
+        rub(350, 1520, 0.155, 0.31, 0.093, 0.041)
+        tone(291, 503, 0.053, 0.036, 0.143)
+      } else rub(2400, 700, 0.18, 0.11, 0.04)
+    }
+  } else if (name === '櫂の音') {
+    // 入水、船縁の木の軋み、引き波、櫂板から落ちる滴。
+    rub(2890, 540, 0.235, 0.45, 0, 0.022)
+    tone(162, 123, 0.136, 0.092, 0.016)
+    rasp(277, 163, 0.205, 0.05, 0.055, 26)
+    rub(760, 259, 0.432, 0.68, 0.028, 0.134)
+    rub(2380, 3810, 0.183, 0.24, 0.264, 0.047)
+    tone(422, 769, 0.056, 0.046, 0.358)
+    tone(761, 1160, 0.045, 0.031, 0.422)
   } else if (/水|魚|飲/.test(name)) {
     rub(1300, 450, 0.55, 0.5, 0, 0.06)
     rub(3300, 1800, 0.88, 0.21, 0.11, 0.065)
@@ -372,4 +444,11 @@ export function playEffect(
     tone(creak ? 126 : 323, creak ? 211 : 177, creak ? 0.84 : 0.38, 0.1, 0, 0.05, 'triangle')
     rub(460, 120, 0.52, 0.5, 0, 0.09)
   } else knock(156)
+  return {
+    until,
+    stop() {
+      side.disconnect()
+      for (const source of sources) source.stop()
+    },
+  }
 }
