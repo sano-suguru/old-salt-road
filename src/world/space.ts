@@ -88,6 +88,12 @@ export function nearby(g: Land, p: Pos, r: number) {
     }
   return out
 }
+// 10B。誰が戸を閉めても、押して退ける半径を残す。
+export function cartInWay(g: Land, b: Prop) {
+  return nearby(g, b, Math.hypot(b.w, b.h) / 2 + cartRadius).some(
+    (t) => t.kind === 'cart' && gap(t, b) < cartRadius,
+  )
+}
 // 同じ視点からの描画だけ、格子順の候補を再利用する。戸の状態などは参照先で読む。
 export function visibleProps(g: Land, p: Pos, radius: number) {
   const cell = index(g),

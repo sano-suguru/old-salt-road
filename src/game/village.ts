@@ -1,7 +1,7 @@
 import { lodging } from '../world/shelter'
-import { changed } from '../world/district'
-import { barrier, blocked, gap, move, nearby } from '../world/space'
-import { distance, notify, pos, sound, type Actor, type Game, type Prop } from './model'
+import { changed, mapVersion } from '../world/district'
+import { barrier, blocked, cartInWay, gap, move, nearby, solid } from '../world/space'
+import { distance, notify, pos, sound, type Actor, type Game, type Pos, type Prop } from './model'
 import { label, mass } from './catalog'
 import { exchange, exchangePlan } from './inventory'
 import { wisp } from './ecology'
@@ -85,6 +85,68 @@ function privateDoor(a: Actor, door: Prop) {
   )
 }
 
+function canPass(a: Actor, door: Prop) {
+  return (
+    door.kind === 'door' &&
+    !door.reinforced &&
+    !door.keyId &&
+    (!door.barred || privateDoor(a, door))
+  )
+}
+
+// 作業場から玄関を通り、部屋で直角に曲がって内室へ向かう。
+// 直線の区間に対する最近点。部材の中心からも、歩きかけの人からも使う。
+const axis = (v: number, l: number, r: number) =>
+  Math.max(Math.min(l, r), Math.min(v, Math.max(l, r)))
+function nearest(p: Pos, from: Pos, to: Pos) {
+  return { x: axis(p.x, from.x, to.x), y: axis(p.y, from.y, to.y), floor: from.floor }
+}
+const paths = new WeakMap<Actor, { revision: number; points?: Pos[] }>()
+function commute(g: Game, a: Actor, work: Pos, corner: Pos) {
+  const revision = mapVersion(g)
+  const previous = paths.get(a)
+  if (previous?.revision === revision) return previous.points
+  const obstacles = nearby(g, corner, 6).filter((b) => solid(b, 'walk') && !canPass(a, b))
+  // 玄関幅1.4 m、歩く半径0.3 m。中央が家具で塞がれば左右に0.35 m寄る。
+  const lanes = [0, -0.35, 0.35]
+  for (const dx of lanes)
+    for (const dy of lanes) {
+      const turn = { ...corner, x: corner.x + dx, y: corner.y + dy }
+      const points = [work]
+      if (dx) points.push({ ...work, x: turn.x })
+      points.push(turn)
+      if (dy) points.push({ ...a.home, y: turn.y })
+      points.push(a.home)
+      if (
+        points.some(
+          (to, i) => i && obstacles.some((b) => gap(nearest(b, points[i - 1]!, to), b) < 0.3),
+        )
+      )
+        continue
+      paths.set(a, { revision, points })
+      return points
+    }
+  paths.set(a, { revision })
+  return undefined
+}
+
+// 保存後・避難をやめた時・家具を移した後にも、今いる区間から辿り直す。
+function waypoint(a: Actor, points: Pos[], stay: boolean) {
+  const step = stay ? 1 : -1
+  let closest = Infinity
+  let next = stay ? a.home : points[0]!
+  for (let i = stay ? 1 : points.length - 2; i >= 0 && i < points.length; i += step) {
+    const to = points[i]!
+    if (distance(a, to) < 0.04) continue
+    const at = nearest(a, points[i - step]!, to)
+    const d = distance(a, at)
+    if (d > closest) continue
+    closest = d
+    next = d > 0.04 ? at : to
+  }
+  return next
+}
+
 function resident(g: Game, a: Actor) {
   if (a.hp <= 0) return
   a.work ??= pos(a)
@@ -101,28 +163,25 @@ function resident(g: Game, a: Actor) {
     a.refugeUntil = g.tick + 300
   const stay = hour < 6 || hour >= 18 || (a.refugeUntil ?? 0) > g.tick
   const to = stay ? a.home : a.work
+  const corner = { x: a.work.x, y: a.home.y, floor: a.home.floor }
   if (far) {
     a.moving = false
-    if (distance(a, to) <= 0.1 || blocked(g, to)) return
+    if (distance(a, to) <= 0.1 || blocked(g, to) || !commute(g, a, a.work, corner)) return
     Object.assign(a, to)
   } else {
     a.moving = distance(a, to) > 0.1
     if (!a.moving && g.tick % 15 !== 0) return
-  }
-  const corner = { x: a.work.x, y: a.home.y, floor: a.home.floor }
-  if (!far) {
+
     if (a.moving) {
-      // 仕事場から玄関を抜けて部屋の中央で曲がる。帰宅途中で安全になっても同じ道を戻る。
-      const turn = stay ? Math.abs(a.y - corner.y) : Math.abs(a.x - corner.x)
-      const next = turn > 0.04 ? corner : to
+      const route = commute(g, a, a.work, corner)
+      if (!route) {
+        a.moving = false
+        return
+      }
+      const next = waypoint(a, route, stay)
       a.angle = Math.atan2(next.y - a.y, next.x - a.x)
       const door = barrier(g, a, next)
-      if (
-        door?.kind === 'door' &&
-        !door.reinforced &&
-        gap(a, door) < 1 &&
-        (!door.barred || privateDoor(a, door))
-      ) {
+      if (door && canPass(a, door) && gap(a, door) < 1) {
         door.open = true
         if (door.barred) door.barred = false
         changed(g, door)
@@ -150,6 +209,7 @@ function resident(g: Game, a: Actor) {
       Math.abs(g.player.x - door.x) < 1.91
     )
       continue
+    if (cartInWay(g, door)) continue
     door.open = false
     if (inner) door.barred = true
     changed(g, door)

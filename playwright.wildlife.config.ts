@@ -8,6 +8,7 @@ export default defineConfig({
     'throng.gallery.ts',
     'stalking.gallery.ts',
     'market.gallery.ts',
+    'closing.gallery.ts',
   ],
   outputDir: 'coverage/wildlife',
 })
