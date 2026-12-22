@@ -1,3 +1,4 @@
+import { description } from './catalog'
 import { motorPeriod, processTime, progressTicks } from './machinery'
 import { cordVersion, weatherVersion } from '../world/version'
 import { reserve, samePayment, type Cost, type Portion } from './inventory'
@@ -235,6 +236,15 @@ const gather: Partial<Record<Prop['kind'], [string, number, number]>> = {
   rock: ['stone', 1, 12],
   log: ['log', 1, 48],
   scrap: ['iron', 2, 48],
+}
+
+// 二日に一度の遠出で拾う量と、空けておく手が分かるようにする。
+export function harvestLoad(p: Prop) {
+  if (p.kind !== 'scrap' && (p.kind !== 'log' || p.name === '流木')) return undefined
+  const [item, count] = gather[p.kind]!
+  const info = description(item)
+  const hands = info.both ? '・両手' : ''
+  return `${p.name}　${info.name}×${count}　${(info.grams * count) / 1000} kg${hands}`
 }
 
 // 作中の時刻で知らせる。調べる一覧を開いたまま日付が進んでも表示は変わらない。

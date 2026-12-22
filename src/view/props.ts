@@ -1,3 +1,4 @@
+import { timber, offcuts } from './stock'
 import { creel } from './wicker'
 import { wheat } from './furrows'
 import { boatwork } from './marsh'
@@ -385,12 +386,16 @@ export function prop(
         if (ripe) p.box(u + 0.1, v, 0.69, 0.096, 0.11, 0.19, cream)
       }
       break
-    case 'rock':
     case 'scrap':
+      offcuts(p, x, y, ripe)
+      break
+    case 'rock':
     case 'log':
     case 'branch':
-      if (ripe) {
-        const stone = b.kind === 'rock' || b.kind === 'scrap',
+      if (b.kind === 'log' && b.name !== '流木') {
+        timber(p, x, y, ripe)
+      } else if (ripe) {
+        const stone = b.kind === 'rock',
           stick = b.kind === 'branch'
         for (let i = 0; i < 3; i++)
           p.box(

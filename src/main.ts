@@ -1,4 +1,4 @@
-import { harvestHint, type Option } from './game/life'
+import { harvestHint, harvestLoad, type Option } from './game/life'
 import { restTime } from './ui/rest'
 import { itemIcon } from './ui/itemIcon'
 import { inscription } from './ui/inscription'
@@ -913,7 +913,9 @@ function draw(g: Game, alpha: number) {
                 ? cargoPrompt(g, target)
                 : target?.kind === 'sign'
                   ? signPrompt(target)
-                  : (!announced && next) || selected.name)
+                  : (!announced && next) ||
+                    (target && !next && harvestLoad(target)) ||
+                    selected.name)
     else if (waterEdge(g)) prompt = keyName('KeyE') + '　川の水'
     else if (settings.hints && g.tick < 240 && g.tick >= hintUntil)
       prompt = walkKeys() + '　歩く　　' + keyName('Tab') + '　持ち物'
