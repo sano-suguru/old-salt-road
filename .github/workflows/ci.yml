@@ -24,28 +24,6 @@ jobs:
       - name: 内部と出力を照合し、ズームとGPU復帰を検査する
         if: github.event_name == 'push' && contains(github.event.head_commit.message, '[画素確認]')
         run: pnpm test:proof
-      - name: 木工と石工の断面を四方から全倍率で撮影する
-        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[断面確認]')
-        run: |
-          pnpm test:sections
-          pnpm exec playwright test -c playwright.costumes.config.ts
-          pnpm exec playwright test -c playwright.poses.config.ts
-      - name: 床・手元・備蓄の品を照合し、同じ位置の荷や登録した装備を選ぶ
-        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[品物確認]')
-        run: pnpm test:goods
-      - name: 道標の向きと建物の出入りを全域で撮影する
-        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[街道確認]')
-        run: |
-          pnpm test:forks
-          pnpm exec playwright test -c playwright.terrain.config.ts
-          pnpm sketch D-town-0@4,1 C-town-0@4,2 A-town-0@4,2
-          for region in A C D; do
-            cmp coverage/sketch/view-*/*-"$region"-town-0-30-16.png coverage/terrain/watering.gallery.ts-水辺と果樹/"$region"-well.png
-          done
-          pnpm test:doors
-      - name: 生態の保存と再開を同時刻の実画面で照合する
-        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[生態確認]')
-        run: pnpm test:wildlife
       - name: 配布版で柱と両脇へ36射する
         if: github.event_name == 'push' && contains(github.event.head_commit.message, '[照準確認]')
         run: pnpm exec playwright test -c playwright.sight.config.ts
@@ -57,6 +35,47 @@ jobs:
         run: |
           pnpm test:measure
           pnpm report:measure
+  gallery:
+    if: >-
+      github.event_name == 'push' &&
+      (contains(github.event.head_commit.message, '[断面確認]') ||
+       contains(github.event.head_commit.message, '[品物確認]') ||
+       contains(github.event.head_commit.message, '[街道確認]') ||
+       contains(github.event.head_commit.message, '[生態確認]'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - run: pnpm install --frozen-lockfile
+      - run: sh scripts/chromium.sh --only-shell
+      - name: 木工と石工の断面を四方から全倍率で撮影する
+        if: contains(github.event.head_commit.message, '[断面確認]')
+        run: |
+          pnpm test:sections
+          pnpm exec playwright test -c playwright.costumes.config.ts
+          pnpm exec playwright test -c playwright.poses.config.ts
+      - name: 床・手元・備蓄の品を照合し、同じ位置の荷や登録した装備を選ぶ
+        if: contains(github.event.head_commit.message, '[品物確認]')
+        run: pnpm test:goods
+      - name: 道標の向きと建物の出入りを全域で撮影する
+        if: contains(github.event.head_commit.message, '[街道確認]')
+        run: |
+          pnpm test:forks
+          pnpm exec playwright test -c playwright.terrain.config.ts
+          pnpm sketch D-town-0@4,1 C-town-0@4,2 A-town-0@4,2
+          for region in A C D; do
+            cmp coverage/sketch/view-*/*-"$region"-town-0-30-16.png coverage/terrain/watering.gallery.ts-水辺と果樹/"$region"-well.png
+          done
+          pnpm test:doors
+      - name: 生態の保存と再開を同時刻の実画面で照合する
+        if: contains(github.event.head_commit.message, '[生態確認]')
+        run: pnpm test:wildlife
   voyage:
     if: github.event_name == 'push' && contains(github.event.head_commit.message, '[遠征確認]')
     runs-on: ubuntu-24.04
