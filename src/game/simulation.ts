@@ -16,7 +16,7 @@ import {
   type Pos,
   type Prop,
 } from './model'
-import { advanceItems, kit, mass, isBulky } from './items'
+import { advanceItems, cancelWork, kit, mass, isBulky } from './items'
 import { fight } from './combat'
 import { advanceLife } from './life'
 import { drive, wreck } from './transport'
@@ -67,6 +67,8 @@ export function start(land: Land, seed: number, job: Job): Game {
   return g
 }
 function die(g: Game) {
+  // 手仕事を進めた後にも出血・寒さで倒れ得る。再出発へ予約を持ち越さない。
+  cancelWork(g)
   const p = g.player
   p.hp = 0
   const at = p.ride ? wreck(g) : pos(p)
