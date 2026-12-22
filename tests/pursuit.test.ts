@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { distance, pos, type Game, type Actor, type Prop } from '../src/game/model'
+import { distance, pos, sound, type Game, type Actor, type Prop } from '../src/game/model'
 import { start, step } from '../src/game/simulation'
 import { parse } from '../src/save/check'
 import { at, water } from '../src/world/terrain'
@@ -90,4 +90,39 @@ test('08D　負傷したトロールは餌場の中心から浅瀬へ退く', ()
   expect(water(troll.x, troll.y, g.template, g.generatorVersion)).toBe('ford')
   expect(troll.windup).toBeFalsy()
   expect(g.player.hp).toBe(100)
+})
+test('08G　翼をたたむ間にも蹄を聞き、柱を選ぶ。着地の硬直を保ち、折れた柱に登らない', () => {
+  const statue = actor('ガーゴイル', 'statue2', 1466, 1531)
+  statue.combat = { flight: { phase: 'land', route: 0, progress: 0 } }
+  statue.cooldown = 54
+  const post: Prop = {
+    ...at(1467, 1531),
+    name: '柱',
+    kind: 'post',
+    id: 'post',
+    hp: 60,
+    w: 0.4,
+    h: 0.4,
+    items: [],
+  }
+  const other = { ...post, id: 'other', y: 1533 }
+  const g = field([statue], 1475, 1531, [post, other])
+  sound(g, at(1458, 1530), '蹄が地面を掻く', 12)
+  tick(g)
+  expect(statue.combat.mount).toBe(post.id)
+  expect(statue.combat.flight?.awakeUntil).toBe(g.tick + 90)
+  expect(statue.cooldown).toBe(53)
+  expect(statue.moving).toBeFalsy()
+  const copy = parse(JSON.stringify(g))
+  for (const run of [g, copy]) {
+    run.props[0]!.hp = 0
+    const a = run.actors[0]!
+    tick(run, 53)
+    expect(a.cooldown).toBe(0)
+    expect(pos(a)).toEqual(a.home)
+    tick(run)
+    expect(a.combat?.mount).toBe(other.id)
+    expect(a.moving).toBe(true)
+  }
+  expect(copy).toEqual(g)
 })

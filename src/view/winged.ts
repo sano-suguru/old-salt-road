@@ -27,7 +27,8 @@ function reduced(g: Game, a: Actor, phase: Phase) {
     phase === 'warn' ||
     phase === 'dive' ||
     phase === 'climb' ||
-    phase === 'rise'
+    phase === 'rise' ||
+    phase === 'glide'
   )
     return false
   const d = Math.hypot(g.player.x - a.x, g.player.y - a.y)
@@ -92,7 +93,7 @@ export function winged(
     dive = phase === 'dive',
     climb = phase === 'climb'
   const perched = phase === 'perch'
-  const glide = phase === 'cruise' || phase === 'rise'
+  const glide = phase === 'cruise' || phase === 'rise' || phase === 'glide'
   const rest = phase === 'land'
   const far = reduced(g, a, phase)
   const angle = far && glide ? (Math.round((a.angle * 8) / tau) * tau) / 8 : a.angle

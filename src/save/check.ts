@@ -116,10 +116,13 @@ export function checkWorld(g: Game) {
       const f = c.flight
       if (f !== undefined) {
         const name = 'name' in p ? p.name : ''
-        const active = f.phase === 'warn' || f.phase === 'dive'
+        const active = f.phase === 'warn' || f.phase === 'dive' || f.phase === 'glide'
         requireField(
           (name === 'ワイバーン' || name === 'ガーゴイル') &&
-            ['perch', 'cruise', 'warn', 'dive', 'land', 'climb', 'rise'].includes(f.phase) &&
+            ['perch', 'cruise', 'warn', 'dive', 'glide', 'land', 'climb', 'rise'].includes(
+              f.phase,
+            ) &&
+            (f.phase !== 'glide' || name === 'ワイバーン') &&
             natural(f.route) &&
             f.route < (name === 'ワイバーン' ? 8 : 3) &&
             (f.turn === undefined ||
