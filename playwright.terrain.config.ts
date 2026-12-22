@@ -5,6 +5,7 @@ export default defineConfig({
   testMatch: [
     'terrain.gallery.ts',
     'watering.gallery.ts',
+    'buds.gallery.ts',
     'porch.gallery.ts',
     'landmark.gallery.ts',
   ],

@@ -1,3 +1,4 @@
+import { appleTree } from './pippin'
 import { scarp } from '../world/elevation'
 import { bluff } from './bluffs'
 import { bundle, goods } from './goods'
@@ -14,7 +15,7 @@ import { bridgehead } from './bridgehead'
 import { freight } from './freight'
 import { roadside } from './roadside'
 import { firebed, furniture } from './furniture'
-import { distance, type Game, type Prop, type House } from '../game/model'
+import { distance, type Game, type Pos, type Prop, type House } from '../game/model'
 import { machine } from './mill'
 import { finish } from './roofing'
 import { mat, noise } from './palette'
@@ -214,6 +215,8 @@ function wall(p: Paint, b: Prop, home: House | undefined, cut: boolean) {
 export function prune(p: Paint, focus: Pick<Prop, 'x' | 'y'>, b: Prop) {
   const off = (b.x - focus.x) * p.cos - (b.y - focus.y) * p.sin
   const front = (b.x - focus.x) * p.sin + (b.y - focus.y) * p.cos
+  // 幹が少し奥にあっても、こちらへ張り出した低い果樹の枝が顔にかかる。
+  if (b.kind === 'apple') return Math.abs(off) < 3.45 && front > -1.4 && front < 7.6
   return Math.abs(off) < 2.9 && front > 0 && front < 8
 }
 export function prop(
@@ -224,6 +227,7 @@ export function prop(
   cut: boolean,
   obstructing = false,
   hidden?: ReadonlySet<string>,
+  attackers?: readonly Pos[],
 ) {
   const { x, y, w, h } = b,
     ripe = (b.ready ?? 0) <= g.time
@@ -266,8 +270,19 @@ export function prop(
       well(p, x, y, b.name === '湧水')
       break
     case 'apple':
+      appleTree(
+        p,
+        b,
+        ripe,
+        cut || obstructing,
+        g.player,
+        attackers?.length && (cut || obstructing)
+          ? attackers.filter((a) => prune(p, a, b))
+          : undefined,
+      )
+      break
     case 'tree': {
-      tree(p, x, y, b.kind === 'apple' && ripe, cut || obstructing)
+      tree(p, x, y, cut || obstructing)
       break
     }
     case 'hearth':

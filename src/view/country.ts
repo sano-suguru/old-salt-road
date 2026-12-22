@@ -5,7 +5,7 @@ import { mat, noise } from './palette'
 import { type Paint, oak, dark, beam, tau, tone } from './paint'
 export { land } from './ground'
 
-export function tree(p: Paint, x: number, y: number, fruit: boolean, cut: boolean) {
+export function tree(p: Paint, x: number, y: number, cut: boolean) {
   const seed = Math.floor(x * 16 + y * 8),
     h = 2.9 + noise(seed, 98) * 1.7
   // 手前の木の枝が、通過中の荷車や手元の道具と重ならないようにする。
@@ -18,11 +18,11 @@ export function tree(p: Paint, x: number, y: number, fruit: boolean, cut: boolea
     p.rod(x, y, 0.3, 0.5 * dx, 0.5 * dy, -0.29, 0.11, beam)
   }
   if (cut) {
-    p.sprite(x, y, h - 2.29, 5.2, 4.21, fruit ? 0x809444 : 0x669352, mat.fringe)
+    p.sprite(x, y, h - 2.29, 5.2, 4.21, 0x669352, mat.fringe)
     return
   }
-  // 村の果樹にも葉の厚みを持たせ、縦向きの板が落とす縞を消す。
-  const leaf = fruit ? 0x6a842d : 0x50753c
+  // 村の楡にも葉の厚みを持たせ、縦向きの板が落とす縞を消す。
+  const leaf = 0x50753c
   for (let i = 0; i < 3; i++) {
     const r = 2.08 - i * 0.31
     p.quad(
@@ -54,7 +54,6 @@ export function tree(p: Paint, x: number, y: number, fruit: boolean, cut: boolea
       tone(leaf, 1.28 - dx * 0.25 + dy * 0.1 - r * 0.15),
       mat.leaf,
     )
-    if (fruit && i > 12) p.box(x + dx, y + dy, z - 0.47, 0.16, 0.16, 0.19, 0xd04528)
   }
 }
 
