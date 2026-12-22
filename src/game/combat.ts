@@ -16,7 +16,7 @@ import {
   shallowRefuge,
 } from './trail'
 import { phase, candidates, active, investigates, pursuing, hounds } from './activity'
-import { shallows, shoreTarget, waterCall } from './shore'
+import { aboardBoat, shallows, shoreTarget, waterCall } from './shore'
 import { warm } from './heat'
 import { soundPath } from '../world/acoustics'
 export { audibility } from '../world/acoustics'
@@ -26,6 +26,7 @@ import ecology from '../../data/ecology.json'
 import { barrier, blocked, gap, intercept, move, nearby, clearBag } from '../world/space'
 import {
   distance,
+  notify,
   pos,
   sound,
   type Actor,
@@ -388,7 +389,7 @@ function chooseTarget(g: Game, a: Actor, actors: Actor[], scan: Patrol, reach: n
     precedence(u, v, nearest ? undefined : c.quarry),
   )) {
     if (
-      ('ride' in b && b.ride && ['水馬', '溺死者'].includes(a.name)) ||
+      (b === g.player && (a.name === '水馬' || a.name === '溺死者') && aboardBoat(g)) ||
       !sees(g, a, b, scan, reach)
     )
       continue
@@ -645,7 +646,8 @@ function hurt(g: Game, a: Actor, v: Target, damage: number, heavy: boolean) {
     if (v.hp) state(v).aggressor = a.id
     return
   }
-  if (v.ride && (a.name === '水馬' || a.name === '溺死者')) return
+  const waterAttack = a.name === '水馬' || a.name === '溺死者'
+  if (waterAttack && aboardBoat(g)) return
   if (defend(g, a, damage, heavy)) return
   // 陸では歩く死者の一撃だけが入り、水中への引きは発生しない。
   if (g.generatorVersion >= 4 && a.name === '溺死者' && !shallows(g, a)) return
@@ -655,8 +657,14 @@ function hurt(g: Game, a: Actor, v: Target, damage: number, heavy: boolean) {
     v.snare = 24
     c.pullUntil = g.tick + 84
   }
-  if ((a.name === '溺死者' || a.name === '水馬') && !v.ride) {
+  if (waterAttack) {
+    const { x, y } = v
     displace(g, v, angle(v, g.generatorVersion >= 4 ? a.home : a), a.name === '水馬' ? 1.2 : 0.6)
+    // 荷台と積荷は堤に残す。握ったままだと、次の移動で取っ手へ引き戻される。
+    if (v.ride && (x !== v.x || y !== v.y)) {
+      delete v.ride
+      notify(g, '水際で引かれ、荷車を放した')
+    }
     if (a.name === '水馬') v.wet = Math.min(v.wet + 40, 100)
     c.pullUntil = g.tick + 60
     sound(g, a, '水しぶき', 8)

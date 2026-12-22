@@ -1,8 +1,10 @@
 import { expect, test } from 'vitest'
 import { fight } from '../src/game/combat'
 import { stack } from '../src/game/items'
-import { distance, pos, sound, type Game, type Land } from '../src/game/model'
-import { start } from '../src/game/simulation'
+import { distance, pos, sound, type Game, type Land, type Prop } from '../src/game/model'
+import { start, step } from '../src/game/simulation'
+import { transport } from '../src/game/transport'
+import { addProp } from '../src/world/space'
 import { advanceVillage } from '../src/game/village'
 import { parse } from '../src/save/store'
 import { audibility } from '../src/world/acoustics'
@@ -222,4 +224,72 @@ test('浅瀬から出た溺死者は歩く死者と同じ損傷を与え、引�
   expect(g.player.hp).toBe(84)
   expect(pos(g.player)).toEqual(startAt)
   expect(g.player.combat?.pullUntil).toBeUndefined()
+})
+
+function parkCart(g: Game) {
+  const cart = {
+    ...full.props.find((b) => b.kind === 'cart')!,
+    ...at(g.player.x, g.player.y - 1.25),
+    hp: 60,
+    stage: 1,
+    items: [stack('cart-load', 'plank')],
+  }
+  addProp(g, cart)
+  return cart
+}
+function gripCart(g: Game, cart: Prop) {
+  transport(g, cart)
+    .find((a) => a.name === '荷車を握る')!
+    .start()
+  expect(g.player.ride).toBe(cart.id)
+}
+function cartStep(g: Game, y = 0) {
+  step(g, { x: 0, y, run: false, aim: horse(g), attack: false, guard: false, push: false })
+}
+
+test('08F・10B　荷車を後ろに引いて近づくと水馬が噛む。手を放しても荷台は堤に残る', () => {
+  const g = night()
+  Object.assign(g.player, at(2502, 1607.5))
+  const cart = parkCart(g)
+  gripCart(g, cart)
+  for (let i = 0; i < 70; i++) cartStep(g)
+  const a = horse(g)
+  expect(a.windup).toBeFalsy()
+  for (let i = 0; i < 20 && !a.windup; i++) cartStep(g, 1)
+  expect(a.windup).toBe(33)
+  const before = pos(g.player)
+  const parked = structuredClone(cart)
+  for (let i = 0; i < 32; i++) cartStep(g)
+  expect(g.player.ride).toBe(cart.id)
+  expect(g.player.hp).toBe(100)
+  for (const run of [g, parse(JSON.stringify(g))]) {
+    cartStep(run)
+    const p = run.player
+    expect(p.hp).toBe(84)
+    expect(p.wet).toBe(40)
+    expect(p.ride).toBeUndefined()
+    expect(p.y).toBeGreaterThan(before.y)
+    expect(distance(p, before)).toBeLessThanOrEqual(1.20001)
+    expect(p.combat?.pullUntil).toBe(run.tick + 60)
+    const pulled = pos(p)
+    cartStep(run)
+    expect(pos(p)).toEqual(pulled)
+    expect(run.props.find((b) => b.id === cart.id)).toEqual(parked)
+  }
+})
+
+test('08C・10B　堤で溺死者の構えを見てから荷車を握っても打撃は届く。陸では引き離されない', () => {
+  const g = night()
+  g.time = 50400
+  const cart = parkCart(g)
+  const a = g.actors.find((b) => b.name === '溺死者' && b.x < 2505)!
+  Object.assign(a, at(2504.5, 1608))
+  for (let i = 0; i < 15 && !a.windup; i++) cartStep(g)
+  expect(a.windup).toBe(17)
+  gripCart(g, cart)
+  const before = pos(g.player)
+  for (let i = 0; i < 17; i++) cartStep(g)
+  expect(g.player.hp).toBe(84)
+  expect(g.player.ride).toBe(cart.id)
+  expect(pos(g.player)).toEqual(before)
 })
