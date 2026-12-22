@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { checkValley } from './valley'
+import { checkCounts, checkValley } from './valley'
 import { generate } from '../src/world/land'
 import { survey } from '../src/world/survey'
 import { inside } from '../src/world/space'
@@ -53,4 +53,22 @@ test('14　無傷の塔には奥の元衛兵だけを残し、二体を同じ砦
     rooms.add(h.id)
   }
   expect(rooms.size).toBe(3)
+})
+
+test('16A　荷物のID重複、井戸とリンゴの地域ごとの不足を検出する', () => {
+  const g = valley518()
+  const owner = g.actors.find((a) => a.items.length)!
+  const shelf = g.props.find((p) => p.items.length)!
+  owner.items.push(shelf.items[0]!)
+  expect(() => checkCounts(g)).toThrow()
+  owner.items.pop()
+  for (const kind of ['well', 'apple']) {
+    const p = g.props.find((b) => b.kind === kind && !b.house)!
+    const x = p.x
+    // 谷全体の数は変えず、別の地域に偏らせる。
+    p.x = (x + 1024) % 3072
+    expect(() => checkCounts(g)).toThrow()
+    p.x = x
+  }
+  expect(() => checkCounts(g)).not.toThrow()
 })

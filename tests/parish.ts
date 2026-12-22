@@ -5,11 +5,18 @@ import { at } from '../src/world/terrain'
 
 // 16節。村の予備包帯と二つの渡河地点。短い日常検査用の初動探索とは分ける。
 // 0.5m格子の斜め両脇を確認。最短距離を変えずに候補を絞るため、矩形までの直線距離を下界にする。
-function distances(g: Land, target: Prop) {
-  const stride = 512,
-    size = stride * 320
-  const cost = new Float64Array(size).fill(Infinity)
-  const flag = new Int8Array(size)
+const stride = 512,
+  size = stride * 320
+
+function grid() {
+  return { cost: new Float64Array(size), flag: new Int8Array(size) }
+}
+
+function distances(g: Land, target: Prop, { cost, flag }: ReturnType<typeof grid>) {
+  // 同じ地図の5区間だけ通行判定を共用。-1は障害物、0は未調査、正数は通行可。
+  // 区間ごとに探索中・確定済みの番号を変え、距離は今回の探索中のマスだけ参照する。
+  flag.fill(0)
+  let pass = 1
   const center = size / 2 + stride / 2
   const point = (i: number) =>
     at(
@@ -30,8 +37,8 @@ function distances(g: Land, target: Prop) {
         y = Math.abs(p.y - goal.y)
       return Math.max(x, y) + (Math.SQRT2 - 1) * Math.min(x, y)
     }
-    const closed: number[] = []
-    cost.fill(Infinity)
+    const seen = ++pass,
+      closed = ++pass
     cost[start] = 0
     const queue = [{ i: start, f: 0 }]
     while (queue.length) {
@@ -48,22 +55,20 @@ function distances(g: Land, target: Prop) {
         }
         queue[j] = tail
       }
-      if (flag[u] === 2) continue
+      if (flag[u] === closed) continue
       const p = point(u)
-      if (estimate(p) === 0 && (!object || !barrier(g, p, object, 'sight'))) {
-        for (const i of closed) flag[i] = 1
-        return cost[u]!
-      }
-      closed.push(u)
-      flag[u] = 2
+      if (estimate(p) === 0 && (!object || !barrier(g, p, object, 'sight'))) return cost[u]!
+      flag[u] = closed
       if (u < stride || u >= size - stride || u % stride === 0 || u % stride === stride - 1)
         continue
       for (let x = -1; x <= 1; x++)
         for (let y = -1; y <= 1; y++) {
           const i = u + x + y * stride
           const d = cost[u]! + (x && y ? Math.SQRT1_2 : 0.5)
-          if (flag[i] === 2 || d >= cost[i]! - 1e-8 || !valid(i)) continue
+          if (flag[i] === closed || (flag[i] === seen && d >= cost[i]! - 1e-8) || !valid(i))
+            continue
           if (x && y && (!valid(u + x) || !valid(u + y * stride))) continue
+          flag[i] = seen
           cost[i] = d
           const node = { i, f: d + estimate(point(i)) }
           let n = queue.length
@@ -100,6 +105,7 @@ export function parish() {
     bridge: [] as number[],
     ford: [] as number[],
   }))
+  let sheet: ReturnType<typeof grid> | undefined
   function collect(g: Land, raids: House[], water: number) {
     const m = metrics[g.template!]!
     m.water.push(water)
@@ -128,7 +134,7 @@ export function parish() {
     )
     try {
       for (const door of doors) door.open = true
-      const { medicine, bridge, ford } = distances(g, target)
+      const { medicine, bridge, ford } = distances(g, target, (sheet ??= grid()))
       m.medicine.push(medicine)
       m.bridge.push(bridge)
       m.ford.push(ford)
