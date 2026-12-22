@@ -16,6 +16,7 @@ export default defineConfig({
     'frame.gallery.ts',
     'bedside.gallery.ts',
     'swap.gallery.ts',
+    'shears.gallery.ts',
   ],
   outputDir: 'coverage/goods',
 })

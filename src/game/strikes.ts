@@ -2,7 +2,7 @@ import { altitude, pitch, rise } from '../world/elevation'
 import { body, contact, timber } from './contacts'
 import { raiseSledge, strikeStone, recovery } from './masonry'
 import { offset, sweepStop } from './sweep'
-import { shaftSurface } from './pins'
+import { recoveryPoint, shaftSurface } from './pins'
 import { changed } from '../world/district'
 import { touchdown, traceShot } from './airspace'
 import { water } from '../world/terrain'
@@ -543,10 +543,7 @@ function flight(g: Game, shot: Shot) {
   } else if (target && body(target) === 'metal') noise = target.hp ? '鉄への着弾' : '甲冑が崩れる'
   else if (target && body(target) === 'stone') noise = '石への着弾'
   sound(g, shot, noise, w.noiseM![1]!)
-  // 矢尻は衝突面にあっても、手で抜ける軸は手前側に残る。
-  const impactPoint = wall && !target ? forward(shot, heading, -0.09) : pos(shot)
-  impactPoint.x = Math.max(0, Math.min(3072 - 0.001, impactPoint.x))
-  impactPoint.y = Math.max(0, Math.min(2048 - 0.001, impactPoint.y))
+  const impactPoint = recoveryPoint(shot, wall && !target ? heading : undefined)
   function drop(at: Pos, item: Stack, name: string) {
     const embedded = face && !target && at === impactPoint && shaftSurface(face.kind)
     const height = embedded ? Math.min(5, Math.max(0.1, shot.z ?? 1)) : 0.13
