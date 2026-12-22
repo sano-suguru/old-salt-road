@@ -493,8 +493,8 @@ export function pipeline(gl: WebGL2RenderingContext) {
         gl.uniform1i(wet.lampCount, count)
         gl.drawElements(gl.TRIANGLES, (wetEnd - wetStart) * 6, gl.UNSIGNED_INT, wetStart * 24)
         gl.useProgram(lit)
-        if (wetStart) gl.drawElements(gl.TRIANGLES, wetStart * 6, gl.UNSIGNED_INT, 0)
       }
+      if (wetStart) gl.drawElements(gl.TRIANGLES, wetStart * 6, gl.UNSIGNED_INT, 0)
       gl.drawElements(gl.TRIANGLES, (heroStart - wetEnd) * 6, gl.UNSIGNED_INT, wetEnd * 24)
       slices(batch.people, 1)
       slices(batch.distant, 2)
