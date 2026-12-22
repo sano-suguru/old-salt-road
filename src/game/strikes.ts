@@ -5,7 +5,7 @@ import { changed } from '../world/district'
 import { touchdown, traceShot } from './airspace'
 import { water } from '../world/terrain'
 import design from '../../data/design.json'
-import { addProp, barrier, move } from '../world/space'
+import { addProp, barrier, blocked, move } from '../world/space'
 import {
   distance,
   notify,
@@ -528,28 +528,31 @@ function flight(g: Game, shot: Shot) {
         : {}),
     })
   }
-  if (shot.cargo) {
-    const azimuth = Math.atan2(shot.dy, shot.dx) + Math.PI
-    let shore = target ? (target.z ? touchdown(g, target) : pos(target)) : impactPoint
-    if (shore.floor === 0) {
-      for (
-        let i = 0;
-        i < 120 &&
-        ['river', 'canal'].includes(water(shore.x, shore.y, g.template, g.generatorVersion) ?? '');
-        i++
-      ) {
-        const next = forward(shore, azimuth, 0.1)
-        if (next.x < 0 || next.x >= 3072 || next.y < 0 || next.y >= 2048) break
-        shore = next
-      }
+  // 07B。深い水に落ちた回収物だけを射線上の最後の足場に戻す。
+  // 発射後に動いた射手の位置を使わず、飛行中の保存にも残る射程と方向から逆算。
+  function bank(point: Pos) {
+    if (point.floor !== 0) return point
+    const tile = water(point.x, point.y, g.template, g.generatorVersion)
+    if (tile !== 'river' && tile !== 'canal') return point
+    const travel = Math.max(0, w.rangeM - shot.range)
+    const q = pos(shot)
+    for (let i = 0; i <= Math.ceil(travel * 10); i++) {
+      const d = Math.min(i / 10, travel)
+      q.x = shot.x - shot.dx * d
+      q.y = shot.y - shot.dy * d
+      if (!blocked(g, q)) return q
     }
-    drop(shore, shot.cargo, '投槍')
+    return touchdown(g, q)
+  }
+  if (shot.cargo) {
+    const point = target ? (target.z ? touchdown(g, target) : pos(target)) : impactPoint
+    drop(bank(point), shot.cargo, '投槍')
   } else if (
     !target &&
     w.id !== 'sling' &&
     (!wall || ['wall', 'door', 'tree', 'apple', 'post'].includes(wall))
   )
-    drop(impactPoint, stack(uid(g), w.ammo!), w.ammo === 'arrow' ? '矢' : '太矢')
+    drop(bank(impactPoint), stack(uid(g), w.ammo!), w.ammo === 'arrow' ? '矢' : '太矢')
   return false
 }
 export function projectiles(g: Game) {
