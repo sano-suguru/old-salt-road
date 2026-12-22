@@ -387,12 +387,15 @@ function facility(g: Game, p: Prop): Choice[] {
     case '城門':
     case '地下倉の横木': {
       const gate = p.name === '城門'
-      const door = nearby(g, p, 3).find((b) => b.kind === 'door')
+      const door = nearby(g, p, 3).find(
+        (b) => b.kind === 'door' && b.name === (gate ? '城門' : '酒場の戸'),
+      )
       if (!door || !door.hp) return [hint(g, '戸が壊れている')]
+      if (door.reinforced) return [hint(g, '戸に補強板が打ち付けてある')]
       if (!door.barred) return [hint(g, '閂は外れている')]
       return [
         timed(g, p, gate ? '門の閂を引く' : '横木を抜く', gate ? 6 : 3, () => {
-          if (door.hp <= 0) return
+          if (door.hp <= 0 || door.reinforced || !door.barred) return
           door.open = true
           changed(g, door)
           delete door.barred
@@ -488,6 +491,17 @@ function facility(g: Game, p: Prop): Choice[] {
       return []
   }
 }
+export function rearLatch(g: Game, p: Prop) {
+  return (
+    p.name === '裏木戸' &&
+    !p.open &&
+    !p.reinforced &&
+    !p.keyId &&
+    !!p.house &&
+    inside(g, g.player)?.id === p.house
+  )
+}
+
 function choices(g: Game, p: Target): Choice[] {
   if (!('kind' in p)) {
     if (p.name === '兎' && p.hp <= 0 && p.harvestedAt === undefined)
@@ -532,9 +546,7 @@ function choices(g: Game, p: Target): Choice[] {
   }
   switch (p.kind) {
     case 'door':
-      if (p.name !== '裏木戸' || p.open || p.reinforced) return []
-      if (!p.house || inside(g, g.player)?.id !== p.house)
-        return p.barred ? [hint(g, '内側に横木がある')] : []
+      if (!rearLatch(g, p)) return []
       return [
         choice(p.barred ? '横木を抜く' : '横木を掛ける', () => {
           p.barred = !p.barred
