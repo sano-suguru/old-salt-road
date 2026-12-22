@@ -28,6 +28,7 @@ export type CombatInput = {
   guard: boolean
   push: boolean
   aim: Pos & { z?: number }
+  pitch?: number
 }
 export const angle = (a: Pos, b: Pos) => Math.atan2(b.y - a.y, b.x - a.x)
 export const forward = (a: Pos, dir: number, d: number) => ({
@@ -291,7 +292,7 @@ function swipe(g: Game, w: Weapon, item: Stack, elapsed: number, duration: numbe
 function consume(p: Player, item: Stack) {
   if (--item.count === 0) p.items.splice(p.items.indexOf(item), 1)
 }
-function ranged(g: Game, input: CombatInput, item: Stack, w: Weapon) {
+function ranged(g: Game, input: CombatInput, item: Stack, w: Weapon, drawn?: number) {
   const p = g.player,
     c = (p.combat ??= {})
   const ammo = p.items.find((s) => s.item === w.ammo)
@@ -309,8 +310,13 @@ function ranged(g: Game, input: CombatInput, item: Stack, w: Weapon) {
     } else if (input.attack) notify(g, '右ボタンで装填中')
     return
   }
-  const stable = ticks(w.aimS! - (p.job === '弓兵' && ['bow', 'longbow'].includes(w.id) ? 0.25 : 0))
-  p.angle += (Math.sin(g.tick * 0.31) * Math.max(0, 1 - (c.aim ?? 0) / stable) * Math.PI) / 45
+  if (drawn !== undefined) p.angle = drawn
+  else {
+    const stable = ticks(
+      w.aimS! - (p.job === '弓兵' && ['bow', 'longbow'].includes(w.id) ? 0.25 : 0),
+    )
+    p.angle += (Math.sin(g.tick * 0.31) * Math.max(0, 1 - (c.aim ?? 0) / stable) * Math.PI) / 45
+  }
   if (!input.attack) return
   if (!ammo && !item.loaded) {
     notify(g, '弾がない')
@@ -318,7 +324,7 @@ function ranged(g: Game, input: CombatInput, item: Stack, w: Weapon) {
   }
   if (!spend(g, w.stamina)) return
   const dz = (input.aim.z ?? 1) - 1,
-    elevation = Math.atan2(dz, distance(p, input.aim))
+    elevation = input.pitch ?? Math.atan2(dz, distance(p, input.aim))
   const shot: Shot = {
     ...pos(p),
     item: w.id,
@@ -349,6 +355,9 @@ export function strike(g: Game, input: CombatInput): void {
     c = (p.combat ??= {}),
     item = hand(p),
     w = item && weapon(item.item)
+  // 構えていた同じ武器を放すときは、照準線を出した向きで揺れを止める。
+  // 右と左を同じtickに押したときだけ、構え始めの揺れで撃つ。
+  const drawn = input.attack && p.guard && c.draw === item?.id && c.aim ? p.angle : undefined
   p.guard = false
   if (p.snare) p.snare--
   if (p.stun) {
@@ -422,7 +431,7 @@ export function strike(g: Game, input: CombatInput): void {
     c.draw = item.id
     c.aim = (c.aim ?? 0) + 1
     p.guard = true
-    ranged(g, input, item, w)
+    ranged(g, input, item, w, drawn)
     return
   }
   if (!input.attack) {

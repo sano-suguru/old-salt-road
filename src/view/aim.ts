@@ -46,11 +46,15 @@ export function pick(
   let target: Target = plane(0)
   if (mode === 'surface') return surface(g, pr, target)
   if (mode === 'floor') return target
+  const weapon = missile(p)
+  if (!weapon) return target
   for (const a of g.actors) {
     if (!a.z || a.hp <= 0 || a.floor !== p.floor || a.z + 1 <= (target.z ?? 0)) continue
     const z = a.z + 1,
       at = plane(z)
     if (distance(a, at) > (a.name === 'ワイバーン' ? 1 : 0.5)) continue
+    // 射手の手元からカーソルが通る胴の点まで。投影の往復誤差だけ許す。
+    if (Math.hypot(distance(p, at), z - 1) > weapon.rangeM + 1e-9) continue
     if (raycast(g, p, at, 1, z) <= 1) continue
     target = { ...at, z }
   }
@@ -85,7 +89,7 @@ export function sight(p: Paint, g: Game, aim: Target) {
   }
   if (aim.z || hit <= 1) {
     // 照準だけを投影位置を保ったまま手前へ。胴や壁の中に埋めない。
-    const color = hit <= 1 || reach < length ? 0xff8255 : 0xffea9d
+    const color = hit <= 1 || reach + 1e-9 < length ? 0xff8255 : 0xffea9d
     for (const edge of [1, 0]) {
       // 縁取りと線を同じ深度で重ねると角度によって片方が欠ける。
       const offset = 2 - edge * 0.125
