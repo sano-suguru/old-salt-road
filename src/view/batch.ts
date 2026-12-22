@@ -15,7 +15,8 @@ uniform vec2 extent;
 uniform vec2 center;
 uniform bool depthOnly;
 out vec3 world;
-out vec3 map;
+out vec2 texcoord;
+flat out float material;
 out vec3 tint;
 out vec3 shadow;
 ${sliceShader}
@@ -29,8 +30,9 @@ void main(){
  float near=rotated.y*.819152+world.z*.573576;
  shadow=vec3((world.xy-center-vec2(.8,-.38)*world.z)/96.+.5,1.-(world.z+1.)/32.);
  gl_Position=depthOnly?vec4(shadow*2.-1.,1.):vec4(xy/extent,-near/8192.,1.);
- map=vec3(info.zw,info.x);
- if(info.x==1.||info.x==9.)map.xy=world.xy/8.;
+ texcoord=info.zw;
+ material=info.x;
+ if(info.x==1.||info.x==9.)texcoord=world.xy/8.;
 
  tint=min(vec3(255.),floor(vec3(c>>16,(c>>8)&255u,c&255u)*light))/255.;
 }
@@ -38,12 +40,15 @@ void main(){
 const common = `#version 300 es
 precision highp float;
 precision highp sampler2DArray;
-in vec3 map;
+in vec2 texcoord;
+flat in float material;
 uniform sampler2DArray tiles;
 `
-const shadow = common + `void main(){if(texture(tiles,vec3(fract(map.xy),map.z)).a<.5)discard;}`
-const color =
+const shadow =
+  common + `void main(){if(texture(tiles,vec3(fract(texcoord),material)).a<.5)discard;}`
+const color = (wet: boolean) =>
   common +
+  (wet ? '#define WATER\n' : '') +
   `
 in vec3 tint;
 in vec3 shadow;
@@ -55,6 +60,7 @@ uniform int lampCount;
 uniform vec2 center;
 uniform float mist;
 uniform float waterTime;
+#ifdef WATER
 uniform vec4 projection;
 uniform float moon;
 // 世界の水面にだけ入る鏡像。直交投影で高さを負にした灯りを、水面まで視線に沿って戻す。
@@ -83,6 +89,7 @@ vec3 silver(float shade){
  return vec3(.71,.84,.88)*moon*max(rim,trail);
 }
 
+#endif
 uniform vec2 clouds;
 uniform bool silhouette;
 layout(location=0) out vec4 outputColor;
@@ -90,17 +97,19 @@ layout(location=1) out vec4 surface;
 void main(){
  surface=vec4(0.);
  if(silhouette){
-   if(map.z!=0.||mod(gl_FragCoord.x+gl_FragCoord.y,2.)<1.)discard;
+   if(material!=0.||mod(gl_FragCoord.x+gl_FragCoord.y,2.)<1.)discard;
    outputColor=vec4(1.,.83,.52,1.);
    return;
  }
- if(map.z==${mat.beastShadow}. && any(greaterThan(abs(map.xy-.5),vec2(.5))))discard;
- vec3 uv=map;
- if(map.z==9.)uv.x+=waterTime;
+ if(material==${mat.beastShadow}. && any(greaterThan(abs(texcoord-.5),vec2(.5))))discard;
+ vec3 uv=vec3(texcoord,material);
+ #ifdef WATER
+ uv.x+=waterTime;
+ #endif
  vec4 tile=texture(tiles,vec3(fract(uv.xy),uv.z));
  if(tile.a==0.)discard;
  vec3 c=tile.rgb*tint;
- if(map.z!=${mat.ring}.&&map.z!=${mat.glow}.&&map.z!=${mat.warning}.){
+ if(material!=${mat.ring}.&&material!=${mat.glow}.&&material!=${mat.warning}.){
  float shade=texture(depth,shadow.xy).r+.003<shadow.z?1.:0.;
  vec3 light=ambient*mix(vec3(1.),vec3(.59,.65,.78),shade);
  if(clouds.y>0.){
@@ -109,29 +118,33 @@ void main(){
   light*=1.-vec3(.24,.18,.10)*clouds.y*cloud;
  }
  vec3 glints=vec3(0.);
- bool wet=map.z==9.;
- if(wet)glints=silver(shade);
+ #ifdef WATER
+ glints=silver(shade);
  for(int i=0;i<lampCount;i++){
   vec3 d=world-lamps[i].xyz;
   vec3 flame=glow(i,d);
   light+=flame;
-  if(wet && flame.r>0.){
+  if(flame.r>0.){
    vec2 q=ripples(d.xy);
    q.y+=d.z*1.428148;
    glints+=vec3(1.,.63,.19)*min(1.,flame.r*3.8)*shard(q,.81,.253);
   }
  }
+ #else
+ for(int i=0;i<lampCount;i++)light+=glow(i,world-lamps[i].xyz);
+ #endif
  float fog=clamp(distance(center,world.xy)*mist,0.,.7);
  surface=vec4(c*(1.-fog)*tile.a,1.);
  c=c*light+glints+vec3(.028,.042,.059)*shade;
  c=mix(c,vec3(.68,.72,.7)*ambient,fog);
  }
- if(map.z==${mat.beastShadow}. && world.z>1.)outputColor=vec4(.021,.024,.043,.54);
+ if(material==${mat.beastShadow}. && world.z>1.)outputColor=vec4(.021,.024,.043,.54);
  else outputColor=vec4(c,1.)*tile.a;
 }
 `
 const stride = 28
 export class Batch {
+  waterFaces?: Batch
   people = new Figures()
   distant = new Figures()
   player = new Figures()
@@ -162,6 +175,10 @@ export class Batch {
     u = 1,
     v = 1,
   ) {
+    if (m === mat.water && this.waterFaces) {
+      this.waterFaces.quad(x, y, z, ax, ay, az, bx, by, bz, c, m, u, v)
+      return
+    }
     if ((this.count + 1) * stride > this.data.length) {
       const d = new Float32Array(this.data.length * 2)
       d.set(this.data)
@@ -205,7 +222,8 @@ export function pipeline(gl: WebGL2RenderingContext) {
     return p
   }
   const sun = program(shadow),
-    lit = program(color)
+    lit = program(color(false)),
+    pool = program(color(true))
   function setupTexture(target: number) {
     gl.bindTexture(target, gl.createTexture())
     gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
@@ -316,24 +334,32 @@ export function pipeline(gl: WebGL2RenderingContext) {
   gl.enable(gl.DEPTH_TEST)
   gl.depthFunc(gl.LEQUAL)
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
-  const location = (key: string) => gl.getUniformLocation(lit, key)
-  const ambient = location('ambient'),
-    lamps = location('lamps'),
-    lampCount = location('lampCount'),
-    mist = location('mist'),
-    water = location('waterTime'),
-    moon = location('moon'),
-    clouds = location('clouds'),
-    silhouette = location('silhouette'),
-    matrix = location('projection'),
-    offset = location('offset'),
-    extent = location('extent'),
-    center = location('center'),
-    sunCenter = gl.getUniformLocation(sun, 'center')
+  function bind(shader: WebGLProgram) {
+    const location = (key: string) => gl.getUniformLocation(shader, key)
+    gl.useProgram(shader)
+    gl.uniform1i(location('reach'), 3)
+    gl.uniform1i(location('depth'), 1)
+    gl.uniform1i(location('profiles'), 2)
+    return {
+      matrix: location('projection'),
+      offset: location('offset'),
+      extent: location('extent'),
+      center: location('center'),
+      lamps: location('lamps'),
+      lampCount: location('lampCount'),
+      ambient: location('ambient'),
+      mist: location('mist'),
+      water: location('waterTime'),
+      moon: location('moon'),
+      clouds: location('clouds'),
+      silhouette: location('silhouette'),
+    }
+  }
+  const sunCenter = gl.getUniformLocation(sun, 'center')
   const illuminate = spill(gl, program)
-  gl.useProgram(lit)
-  gl.uniform1i(location('reach'), 3)
-  gl.uniform1i(location('depth'), 1)
+  const wet = bind(pool),
+    dry = bind(lit)
+  const { extent, center, lampCount, silhouette } = dry
   const slices = prepareSlices(gl, lit)
   function mesh() {
     gl.bindVertexArray(vao)
@@ -361,6 +387,8 @@ export function pipeline(gl: WebGL2RenderingContext) {
     bank = 0,
     mask?: Occlusion,
     moonlight = 0,
+    wetStart = 0,
+    wetEnd = 0,
   ) => {
     const { x, y, k, angle } = camera
     const p = projection(angle, k),
@@ -381,11 +409,6 @@ export function pipeline(gl: WebGL2RenderingContext) {
       }
       gl.bufferData(gl.ARRAY_BUFFER, source.data, gl.STREAM_DRAW, 0, source.count * stride)
     }
-    gl.useProgram(lit)
-    gl.uniform4f(matrix, axis.x / k, side.x / k, k, k * sinB)
-    gl.uniform2f(offset, -dx, -dy)
-    gl.uniform3fv(ambient, light)
-    gl.uniform4fv(lamps, lights)
     let count = 0
     while (count < limit.normal.lights && lights[count * 4 + 3]! > 0) count++
     if (mask?.dirty) {
@@ -402,13 +425,19 @@ export function pipeline(gl: WebGL2RenderingContext) {
         mask.reach,
       )
     }
-    gl.uniform1f(mist, fog)
-    gl.uniform1f(moon, moonlight)
-    // 予兆の間に流れが一周期だけ進み、いつもの速さに戻る。
+    // 反射の計算を人物・草木に含めない。揺れと予兆は同一の時刻を使う。
     const surge = wind * wind * (3 - 2 * wind)
-    gl.uniform1f(water, Math.floor(t * 8 + 128 * surge) / 128)
-    gl.uniform2f(clouds, bank, Math.sin(bank * Math.PI) ** 2)
-    // 静止面の色と深度を同じ範囲で保存し、移動中は整数画素の矩形を読む。
+    function uniforms(shader: WebGLProgram, u: typeof dry) {
+      gl.useProgram(shader)
+      gl.uniform4f(u.matrix, axis.x / k, side.x / k, k, k * sinB)
+      gl.uniform2f(u.offset, -dx, -dy)
+      gl.uniform3fv(u.ambient, light)
+      gl.uniform4fv(u.lamps, lights)
+      gl.uniform1f(u.mist, fog)
+      gl.uniform1f(u.water, Math.floor(t * 8 + 128 * surge) / 128)
+      gl.uniform2f(u.clouds, bank, Math.sin(bank * Math.PI) ** 2)
+    }
+    uniforms(lit, dry)
     if (background) {
       oldX = dx
       oldY = dy
@@ -456,7 +485,17 @@ export function pipeline(gl: WebGL2RenderingContext) {
     upload(batch)
     // 自分の背面を誤って着色しないよう、背景と他者の深度だけを先に用意。
     if (heroEnd > heroStart) {
-      gl.drawElements(gl.TRIANGLES, heroStart * 6, gl.UNSIGNED_INT, 0)
+      if (wetEnd > wetStart) {
+        uniforms(pool, wet)
+        gl.uniform1f(wet.moon, moonlight)
+        gl.uniform2f(wet.center, cx, cy)
+        gl.uniform2f(wet.extent, W / 2, -H / 2)
+        gl.uniform1i(wet.lampCount, count)
+        gl.drawElements(gl.TRIANGLES, (wetEnd - wetStart) * 6, gl.UNSIGNED_INT, wetStart * 24)
+        gl.useProgram(lit)
+        if (wetStart) gl.drawElements(gl.TRIANGLES, wetStart * 6, gl.UNSIGNED_INT, 0)
+      }
+      gl.drawElements(gl.TRIANGLES, (heroStart - wetEnd) * 6, gl.UNSIGNED_INT, wetEnd * 24)
       slices(batch.people, 1)
       slices(batch.distant, 2)
       mesh()
