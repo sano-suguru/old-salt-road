@@ -1,3 +1,4 @@
+import { placard } from './placard'
 import { cistern } from './cistern'
 import { appleTree } from './pippin'
 import { scarp } from '../world/elevation'
@@ -300,6 +301,10 @@ export function prop(
     }
     case 'grave':
     case 'sign': {
+      if (b.kind === 'sign' && b.id.endsWith('-note')) {
+        placard(p, b, g.player, attackers)
+        return
+      }
       if (b.id.startsWith('yard-')) {
         yardTrace(p, b)
         return

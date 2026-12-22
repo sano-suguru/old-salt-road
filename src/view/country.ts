@@ -64,6 +64,7 @@ export function building(
   wet = false,
   modern = false,
   backyards = false,
+  trim = false,
 ) {
   if (h.name === '教会') {
     chapel(p, h, cut)
@@ -81,5 +82,5 @@ export function building(
     h.floor ? 0x737f74 : 0xb48e60,
     h.floor ? mat.stone : mat.wood,
   )
-  if (!h.floor) homestead(p, h, cut, modern, backyards)
+  if (!h.floor) homestead(p, h, cut, modern, backyards, trim)
 }
