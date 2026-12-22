@@ -173,6 +173,7 @@ test('19 断面から四方位の遠景絵を出力する', async ({ page }, inf
 test('20　23種類の断面で三つの配列を往復し、半分の画素は床に戻る', async ({ page }) => {
   await page.goto('/e2e/frames.ts')
   const result = await page.evaluate(async () => {
+    const { mat } = await import('../src/view/palette.ts')
     const { projection } = await import('../src/view/projection.ts')
     const { pipeline } = await import('../src/view/batch.ts')
     const { Paint } = await import('../src/view/paint.ts')
@@ -225,10 +226,17 @@ test('20　23種類の断面で三つの配列を往復し、半分の画素は�
       if (first) changed = pixels.filter((v, i) => v !== first![i]).length
       first = pixels
     }
-    return { calls, changed, colors: colors.size }
+    return { calls, changed, colors: colors.size, materials: Object.keys(mat).length }
   })
-  // 藁と木羽板を加えた23層を除き、1配列あたり9層。同一順、入れ替え後の両方で3配列を使う。
-  expect(result).toEqual({ calls: [9, 9, 5, 9, 9, 5], changed: 0, colors: 23 })
+  // 32層から実際の地形素材を引いた残りに大きい断面が一枚ずつ入る。
+  // 描画側の棚割りは参照せず、二つの順番とも3配列に収まったかを調べる。
+  const room = 32 - result.materials
+  const pages = [room, room, 23 - 2 * room]
+  expect(pages[2]).toBeGreaterThan(0)
+  expect(pages[2]).toBeLessThanOrEqual(room)
+  expect(result.calls).toEqual([...pages, ...pages])
+  expect(result.changed).toBe(0)
+  expect(result.colors).toBe(23)
 })
 
 test('22B 炭焼き林と浅瀬の遠くの枝、視点を戻すと元の姿', async ({ page }, info) => {
