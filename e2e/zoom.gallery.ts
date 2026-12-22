@@ -26,7 +26,7 @@ async function edges(page: Page) {
     bottom = Math.ceil((v.y + v.h) * sy)
   expect(Math.min(left, top, cssWidth - right, cssHeight - bottom)).toBeGreaterThan(3)
   const pr = projection(30, 16)
-  async function strike(x: number, y: number, hit: boolean) {
+  async function strike(x: number, y: number, hit: boolean, z = 0) {
     const start = await page.evaluate(() => {
       const p = window.road.player
       p.cooldown = 0
@@ -50,7 +50,7 @@ async function edges(page: Page) {
     const offset = pr.unproject(
       (x / sx - v.x) / v.scale - 320 + Math.round(center.x) - center.x,
       (y / sy - v.y) / v.scale - 180 + Math.round(center.y) - center.y,
-      0,
+      z,
     )
     expect(angle).toBeCloseTo(Math.atan2(offset.y, offset.x), 4)
   }
@@ -58,10 +58,10 @@ async function edges(page: Page) {
   await strike(right + 1, top + 30, false)
   await strike(left + 30, top - 2, false)
   await strike(left + 30, bottom + 1, false)
-  await strike(left + 1, top + 1, true)
+  await strike(left + 1, top + 1, true, 0.075)
   await strike(right - 2, top + 1, true)
   await strike(left + 1, bottom - 2, true)
-  await strike(right - 2, bottom - 2, true)
+  await strike(right - 2, bottom - 2, true, 0.075)
   return { width, height, cssWidth, cssHeight, ratio }
 }
 
