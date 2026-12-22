@@ -3,6 +3,7 @@ import {
   capacity,
   equip,
   registerQuick,
+  quickItem,
   label,
   mass,
   recipes,
@@ -16,6 +17,7 @@ import { cargoError, outfit, transferPlan } from '../game/inventory'
 import { cargoLimits, crateSlots, description } from '../game/catalog'
 import { button, element, kg, panel, row } from './dom'
 import { keyName } from './settings'
+import { supplyNote } from './supplies'
 import { itemIcon } from './itemIcon'
 import { torchState, torchMinutes } from './torch'
 import './bags.css'
@@ -374,11 +376,7 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
       )
       shortcut.disabled = !canRegister
       const ref = g.quickRefs?.[i]
-      const held = ref
-        ? p.items.find((entry) => entry.id === ref)
-        : item === 'torch'
-          ? p.items.find((entry) => entry.item === item)
-          : undefined
+      const held = quickItem(g, i)
       shortcut.classList.toggle(
         'registered',
         ref
@@ -392,16 +390,14 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
         itemIcon(held ?? item, g.time),
         element('span', label(item)),
       )
-      if (item === 'torch' && !held) shortcut.querySelector('svg')?.setAttribute('opacity', '0.4')
+      if (!held) shortcut.querySelector('svg')?.setAttribute('opacity', '0.4')
       if (held?.item === 'torch') torchNote(shortcut, held, true)
-      else if (ref || item === 'torch') {
-        const note = !held
-          ? '未携行'
-          : held.wear >= 0
-            ? '残' + held.wear
-            : held.water !== undefined
-              ? held.water + '口'
-              : ''
+      else {
+        const note = supplyNote(g, held)
+        shortcut.classList.toggle(
+          'empty',
+          !held || note === '傷み' || note === '汚水' || note === '空',
+        )
         if (note) {
           shortcut.append(element('small', note))
           shortcut.ariaDescription = note

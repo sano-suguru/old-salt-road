@@ -141,15 +141,23 @@ export function registerQuick(g: Game, index: number, id: string) {
   refs[index] = s.item === 'flask' || description(s.item).slot ? s.id : null
 }
 
-export function useQuick(g: Game, index: number) {
+// 数字キーと持ち物画面で、同じ品（特に飲める革袋）を指す。
+export function quickItem(g: Game, index: number) {
   const type = g.quick[index]
-  if (!type) return
+  if (!type) return undefined
   const ref = g.quickRefs?.[index]
   const items = g.player.items
   // 初期設定の革袋では、最初の袋が空か汚水でも次の飲み水を探す。
   const drink =
     type === 'flask' && !ref && items.find((s) => s.item === type && s.water && !s.dirty)
-  const chosen = drink || items.find((s) => s.item === type && (!ref || s.id === ref))
+  return drink || items.find((s) => s.item === type && (!ref || s.id === ref))
+}
+
+export function useQuick(g: Game, index: number) {
+  const type = g.quick[index]
+  if (!type) return
+  const ref = g.quickRefs?.[index]
+  const chosen = quickItem(g, index)
   if (chosen) use(g, chosen.id)
   else notify(g, (ref ? '登録した' : '') + label(type) + 'を持っていない')
 }

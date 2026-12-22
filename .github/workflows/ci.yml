@@ -21,6 +21,9 @@ jobs:
       - name: 検査・ビルドと並行して Chromium を準備する
         run: sh scripts/prepare-ci.sh
       - run: pnpm test:e2e --workers=2
+      - name: 製品ビルドの新規作成から四職で井戸、戸締まり、食器棚、再開まで進める
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[品物確認]')
+        run: OSR_SETTLE=1 pnpm exec playwright test -c playwright.release.config.ts settle.release.ts
       - name: 内部と出力を照合し、ズームとGPU復帰を検査する
         if: github.event_name == 'push' && contains(github.event.head_commit.message, '[画素確認]')
         run: pnpm test:proof
