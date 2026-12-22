@@ -91,7 +91,10 @@ function danger(g: Game) {
 function shelter(g: Game) {
   const p = g.player
   const props = nearby(g, p, 2)
-  const fire = props.some((b) => b.kind === 'hearth' && b.hp > 0 && (b.fuel ?? 0) > g.time)
+  // 11B。暖は炉の縁から2 m。調理と同じ遮蔽を使い、手が届く1.5 mより広く取る。
+  const fire = props.some(
+    (b) => b.kind === 'hearth' && b.hp > 0 && (b.fuel ?? 0) > g.time && !barrier(g, p, b, 'sight'),
+  )
   const indoors = covered(g, p, props)
   return { fire, indoors }
 }
