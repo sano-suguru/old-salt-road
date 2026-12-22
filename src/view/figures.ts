@@ -240,7 +240,11 @@ export function figure(
   const highlight = p.flash && (a.hit ?? 0) > 0
   const armored = name === '元衛兵' || name === '黒騎士' || a.items.some((s) => s.slot === 'head')
   const armor = a.items.find((s) => s.slot === 'armor')?.item
-  const skin = human || ['渡守', '炭焼き', '車大工', '人狼'].includes(name) ? 0xe3a36f : 0xa29e77
+  const burner = name === '炭焼き',
+    wright = name === '車大工',
+    ferryman = name === '渡守'
+  const skin = human || hunter || burner || wright || ferryman ? 0xe3a36f : 0xa29e77
+  const workshirt = burner ? 0x505347 : wright ? 0xd6b982 : ferryman ? 0x386573 : 0x75634e
   const cloth = highlight
     ? 0xd05c40
     : human
@@ -265,8 +269,16 @@ export function figure(
               ? 0x9d4e30
               : name === '溺死者'
                 ? 0x315550
-                : 0x75634e
-  const trim = hunter ? hunterTrim : human ? 0xc44a24 : 0x4d3029
+                : workshirt
+  const trim = hunter
+    ? hunterTrim
+    : human
+      ? 0xc44a24
+      : ferryman
+        ? 0xeee1c0
+        : burner
+          ? 0xbb663c
+          : 0x4d3029
   // 28 層のうち脚と胴、頭を独立させ、歩幅に伴う傾きを層ごとに加える。
   const bodies = human ? p.player : farAway ? p.distant : p.people
   bodies.add(
@@ -284,6 +296,29 @@ export function figure(
     skin,
     armored ? 0x66737b : human ? 0x51362b : 0x555142,
   )
+  // 仕事着は背後からでも頭と肩の形で違いを残す。
+  if (burner) {
+    // 炭窯の煤で黒ずんだ頭巾と、首の後ろで結んだ布。
+    box(0.12, 0, 1.565, 0.439, 0.449, 0.223, 0x393735)
+    box(-0.039, 0, 1.296, 0.168, 0.466, 0.36, 0x393735)
+    box(-0.043, 0, 1.233, 0.273, 0.59, 0.106, trim)
+    rod(-0.143, -0.115, 1.265, -0.102, -0.074, -0.378, 0.127, trim)
+  } else if (wright) {
+    // 麻の被り物、革の胸当てと肩紐、腰に差した木尺。
+    box(0.139, 0, 1.57, 0.39, 0.392, 0.17, 0xffe3b9)
+    box(0.03, 0, 1.575, 0.248, 0.435, 0.081, 0x9b5434)
+    box(0.263, 0, 0.663, 0.074, 0.501, 0.572, 0x9c522f)
+    for (const side of [-1, 1])
+      rod(-0.123, 0.174 * side, 0.908, 0.039, -0.29 * side, 0.408, 0.071, wood)
+    rod(-0.026, -0.281, 0.805, 0.155, -0.048, 0.378, 0.076, cream)
+  } else if (ferryman) {
+    // 葦を編んだ広いつば。杭にも巻いた白布を片肩から垂らす。
+    box(0.163, 0, 1.564, 0.703, 0.531, 0.065, 0xcd974e)
+    box(0.163, 0, 1.565, 0.489, 0.69, 0.067, 0xcd974e)
+    box(0.145, 0, 1.632, 0.445, 0.457, 0.078, wood)
+    box(0.145, 0, 1.71, 0.37, 0.372, 0.099, 0xe4b76a)
+    rod(-0.078, 0.193, 1.277, -0.157, 0.013, -0.437, 0.111, trim)
+  }
   // 巨人の背の遺体籠。結び目の下に腕と施療棟と同じ番号布が垂れる。
   const reaching = !human && giant && !!a.combat?.returnUntil && !!a.search && !a.moving
   if (giant) {
