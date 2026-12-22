@@ -37,7 +37,9 @@ const staticPart = (b: Game['props'][number]) =>
   b.kind === 'post' ||
   b.kind === 'stairs' ||
   b.kind === 'grave' ||
-  (b.id.startsWith('road-') && (b.kind === 'sign' || b.kind === 'roof')) ||
+  // 道標は人と重なるたびに上部を隠す。足跡と積み石は地面に固定。
+  (b.id.startsWith('road-') &&
+    ((b.kind === 'sign' && b.id.endsWith('-trace')) || b.kind === 'roof')) ||
   b.name === '回廊の屋根'
 
 export function createScene(gl: WebGL2RenderingContext) {

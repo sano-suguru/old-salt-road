@@ -399,3 +399,28 @@ label {
 .panel.dismantle .choices {
   grid-template-columns: 1fr;
 }
+
+.inscription {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.32em 1.1em;
+}
+.inscription span {
+  display: inline-flex;
+  gap: 0.58em;
+  align-items: center;
+}
+.inscription i {
+  flex: none;
+  width: 1.25em;
+  height: 0.85em;
+  background: var(--gold);
+  clip-path: polygon(0 43%, 60% 43%, 47% 0, 100% 50%, 47% 100%, 60% 57%, 0 57%);
+}
+.inscription .trail {
+  color: #aae1df;
+}
+.inscription .trail i {
+  background: currentColor;
+}
