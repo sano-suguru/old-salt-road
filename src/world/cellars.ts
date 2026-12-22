@@ -7,13 +7,19 @@ import { barrier, blocked, gap, nearby } from './space'
 import { cellarVersion } from './version'
 
 type Point = [x: number, y: number]
+type Lot = [item: string, count: number]
 type Store = {
   home: string
   goods: string
+  reserve?: 'rope' | 'mallet'
+  work: Lot
+  alternate?: Lot
   extras: [item: string, count: number, weight: number][]
 }
 const stores: Record<string, Store> = {
   A: {
+    reserve: 'rope',
+    work: ['torch', 1],
     home: 'A-h0',
     goods: 'wood',
     extras: [
@@ -23,6 +29,9 @@ const stores: Record<string, Store> = {
     ],
   },
   B: {
+    reserve: 'mallet',
+    work: ['cloth', 2],
+    alternate: ['iron', 2],
     home: 'B-h2',
     goods: 'bolt',
     extras: [
@@ -32,6 +41,8 @@ const stores: Record<string, Store> = {
     ],
   },
   C: {
+    work: ['nail', 2],
+    alternate: ['torch', 1],
     home: 'C-h1',
     goods: 'iron',
     extras: [
@@ -41,6 +52,8 @@ const stores: Record<string, Store> = {
     ],
   },
   E: {
+    reserve: 'mallet',
+    work: ['nail', 4],
     home: 'E-h2',
     goods: 'grain',
     extras: [
@@ -50,6 +63,7 @@ const stores: Record<string, Store> = {
     ],
   },
   F: {
+    work: ['grain', 1],
     home: 'F-h0',
     goods: 'rope',
     extras: [
@@ -85,7 +99,19 @@ function stock(g: Land, area: string, seed: number, box: Prop) {
   }
 }
 
-export function cellars(land: Land, area: string, center: Pos, seed: number) {
+// 14・24B。止血用の布は手前。作業の道具を一つだけ奥へ回し、銅山と水門の
+// 修理に使う金槌と縄は今までの箱とIDを保つ。新しい一束は奥の積荷と重ねない。
+function kits(cache: Prop, store: Prop, spec: Store) {
+  for (const [slot, item] of ['clean', 'mallet', 'rope'].entries()) {
+    if (item === spec.reserve) store.items.push(stack(store.id + '-reserve', item))
+    else cache.items.push(stack(cache.id + '-i' + slot, item))
+  }
+  const [item, count] =
+    spec.alternate && store.items.some((s) => s.item === spec.work[0]) ? spec.alternate : spec.work
+  cache.items.push(stack(cache.id + '-work', item, count))
+}
+
+export function cellars(land: Land, area: string, center: Pos, seed: number, cache: Prop) {
   const place = (x: number, y: number) => at(center.x + x, center.y + y, -1)
   function put(id: string, kind: Kind, name: string, x: number, y: number, w: number, h: number) {
     const p: Prop = {
@@ -105,8 +131,11 @@ export function cellars(land: Land, area: string, center: Pos, seed: number) {
     put(id, 'stone', name, x, y, w, h)
   const trace = (id: string, name: string, x: number, y: number) =>
     put(id + '-trace', 'sign', name, x, y, 0.65, 0.48)
-  const store = (name: string, x: number, y: number) =>
-    stock(land, area, seed, put('store', 'crate', name, x, y, 1.36, 0.92))
+  function store(name: string, x: number, y: number) {
+    const box = put('store', 'crate', name, x, y, 1.36, 0.92)
+    stock(land, area, seed, box)
+    kits(cache, box, stores[area]!)
+  }
   // 最初の二枚の間仕切りを短くし、後ろの退路や看守の通路を作る。
   if (area !== 'E') {
     for (const side of [-1, 1]) {

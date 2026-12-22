@@ -6,6 +6,7 @@ export default defineConfig({
     'goods.gallery.ts',
     'pantry.gallery.ts',
     'rations.gallery.ts',
+    'caches.gallery.ts',
     'barter.gallery.ts',
     'mooring.gallery.ts',
     'supper.gallery.ts',

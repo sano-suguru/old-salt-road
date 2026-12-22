@@ -33,9 +33,10 @@ test('14　葦原の食器棚で魚を一尾取り、干し肉と一緒に持ち
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
   const fish = await shelf('F-h7')
   await expect(fish).toContainText('魚')
-  await expect(page.locator('.quantity')).toContainText('3個')
+  await expect(page.locator('.quantity')).toContainText('2個')
   await shot('fresh')
   await click('一つ減らす')
+  await click('一つ増やす')
   await click('一つ減らす')
   await click('取る')
   await key('Escape')
@@ -56,9 +57,20 @@ test('14　葦原の食器棚で魚を一尾取り、干し肉と一緒に持ち
     return [
       g.player.items.find((s) => s.item === 'fish')?.expires,
       g.player.items.find((s) => s.item === 'meat')?.expires,
-      g.props.find((b) => b.house === 'F-h7' && b.name === '食器棚')!.items[0]?.expires,
-      g.props.find((b) => b.house === 'F-h3' && b.name === '食器棚')!.items.length,
+      ...['F-h7', 'F-h3'].map((house) =>
+        g.props
+          .find((b) => b.house === house && b.name === '食器棚')!
+          .items.map((s) => [s.item, s.count, s.expires ?? []]),
+      ),
     ]
   })
-  expect(stock).toEqual([[93600], [655200], [93600, 93600], 0])
+  expect(stock).toEqual([
+    [93600],
+    [655200],
+    [
+      ['fish', 1, [93600]],
+      ['grain', 1, []],
+    ],
+    [['fish', 1, [93600]]],
+  ])
 })

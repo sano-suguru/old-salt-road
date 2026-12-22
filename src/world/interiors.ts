@@ -1,6 +1,7 @@
 import { layout } from './layouts'
 import { crateSlots, description, stack } from '../game/catalog'
-import type { House, Kind, Prop } from '../game/model'
+import { region, type House, type Kind, type Prop } from '../game/model'
+import { centre, crossings } from './terrain'
 
 type Draw = (id: string, purpose: string, index?: number) => number
 type Put = (kind: Kind, name: string, x: number, y: number, w: number, h: number) => Prop
@@ -407,8 +408,17 @@ function provision(block: Interior[], draw: Draw, kind: 'food' | 'tools' | 'stoc
     kind === 'tools'
       ? 1 + Math.floor(draw(key, 'budget-tools') * 2)
       : 4 + Math.floor(draw(key, 'budget-' + kind) * 4)
-  const raided = block.filter((r) => r.state === 'raid').length
-  let left = Math.ceil((count * (block.length - (kind === 'food' ? raided / 2 : 0))) / 4)
+  const size = block.length
+  // 一軒ごとに工具を切り上げず、四軒分の予算から端数の確率で一つ加える。
+  // まとめて残る資材は最寄りの整数にし、食料は平時の食数を決めてから被害を引く。
+  const share = (count * size) / 4
+  let left = Math.round(share)
+  if (kind !== 'stock' && !Number.isInteger(share))
+    left = Math.floor(share) + Number(draw(key, 'budget-' + kind, 1) < share % 1)
+  if (kind === 'food') {
+    const raided = block.filter((r) => r.state === 'raid').length
+    left = Math.ceil((left * (2 * size - raided)) / (2 * size))
+  }
   const options = []
   for (const room of block) {
     const occupied = new Set<string>()
@@ -452,9 +462,10 @@ export function orderedContainers(room: Interior) {
   )
 }
 
-// 同用途の棟を長い辺で二分する。北と南へ分けると東西の通りが残る。
-// 分け目で隣り合う戸を切るなら二街区分の距離を割り引く。端数は最後の一組だけ。
-export function stockBlocks<T extends { home: House }>(homes: T[]): T[][] {
+type Plot = { home: House }
+const west = (h: House) => h.x < crossings[0]!.x
+// 版13の家並み。既に近所同士で配っている棟を保ってから遠い棟を分ける。
+function rowsOfFour<T extends Plot>(homes: T[]): T[][] {
   const rows = homes.toSorted((a, b) => a.home.y - b.home.y || a.home.x - b.home.x)
   if (homes.length <= 4) return [rows]
   const columns = homes.toSorted((a, b) => a.home.x - b.home.x || a.home.y - b.home.y)
@@ -473,7 +484,51 @@ export function stockBlocks<T extends { home: House }>(homes: T[]): T[][] {
   const width = columns.at(-1)!.home.x - columns[0]!.home.x
   const height = rows.at(-1)!.home.y - rows[0]!.home.y
   const order = width - splitCost(columns) > height * 1.5 - splitCost(rows) ? columns : rows
-  return [...stockBlocks(order.slice(0, cut)), ...stockBlocks(order.slice(cut))]
+  return [...rowsOfFour(order.slice(0, cut)), ...rowsOfFour(order.slice(cut))]
+}
+
+// 玄関が出る通りを基準に、二つ隣の街路まで、東西と南北の合計で64 m以内。
+// 片端から順に連結すると遠くの家が同居するため、全ての戸の組を比べる。
+export function stockBlocks<T extends Plot>(homes: T[]): T[][] {
+  if (!homes.length) return []
+  const area = region(homes[0]!.home)
+  const town = centre(area)
+  const street = (h: House) => h.y - Math.sign(h.y - town.y) * 8
+  function span(a: T[], b: T[]) {
+    if (a.length + b.length > 4) return Infinity
+    let far = 0
+    for (const { home: p } of a)
+      for (const { home: q } of b) {
+        if (area === 'D' && west(p) !== west(q)) return Infinity
+        const across = Math.abs(street(p) - street(q))
+        if (across > 34) return Infinity
+        far = Math.max(far, across + Math.abs(p.x - q.x))
+      }
+    return far
+  }
+  // 最も近い組からまとめる。端数を別の家並みと合わせるのも同じ条件。
+  function join(groups: T[][]) {
+    for (;;) {
+      let best = Infinity,
+        left = -1,
+        right = -1
+      for (let i = 0; i < groups.length; i++)
+        for (let j = i + 1; j < groups.length; j++) {
+          const d = span(groups[i]!, groups[j]!)
+          if (d <= 64 && d < best) {
+            best = d
+            left = i
+            right = j
+          }
+        }
+      if (left < 0) break
+      groups[left]!.push(...groups[right]!)
+      groups.splice(right, 1)
+    }
+    for (const group of groups) group.sort((a, b) => a.home.y - b.home.y || a.home.x - b.home.x)
+    return groups
+  }
+  return join(rowsOfFour(homes).flatMap((row) => join(row.map((h) => [h]))))
 }
 
 export function distribute(interiors: Interior[], draw: Draw) {
@@ -486,6 +541,8 @@ export function distribute(interiors: Interior[], draw: Draw) {
   }
   for (const group of groups.values()) {
     for (const block of stockBlocks(group)) {
+      // 開始農家が単独なら既に保証の一食・小刀・生活資材がそろっている。
+      if (block.length === 1 && block[0]!.home.id === 'D-h0') continue
       provision(block, draw, 'food')
       provision(block, draw, 'tools')
       provision(block, draw, 'stock')

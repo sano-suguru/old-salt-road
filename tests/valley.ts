@@ -1,3 +1,4 @@
+import { checkCaches } from './caches'
 import { checkCorners } from './corners'
 import { checkRations } from './rations'
 import { pick, checkOrchards } from './gather'
@@ -182,6 +183,7 @@ export function checkValley(count: number) {
         assert((a.y - h.y) * (front.y - h.y) < 0, '平時の家の奥にいない ' + h.id)
       }
       checkRations(g, seed)
+      checkCaches(g)
       checkArmory(g, seed)
       checkOrchards(g, seed)
       farWater = Math.max(farWater, metrics.water)

@@ -1,3 +1,8 @@
+import { checkCaches } from './caches'
+import { actions } from '../src/game/life'
+import { transfer } from '../src/game/inventory'
+import { stack } from '../src/game/catalog'
+import { parse } from '../src/save/check'
 import { expect, test } from 'vitest'
 import { distance, pos } from '../src/game/model'
 import { start, stairs, door } from '../src/game/simulation'
@@ -15,12 +20,15 @@ test('地下五か所で階段の行き先が一致し、往復後も戸と荷�
   expect(g.layoutSeed).toBeUndefined()
   const before = JSON.stringify(g.props.filter((p) => p.floor === -1))
   checkCellars(g)
+  checkCaches(g)
   for (const area of ['A', 'B', 'C', 'E', 'F']) {
     const areaProps = g.props.filter((p) => p.id.startsWith(area + '-cellar-'))
     const store = g.props.find((p) => p.id === 'cellar-' + area + '-store')!
     expect(store.items.length).toBeGreaterThan(0)
     const box = areaProps.find((b) => b.name === '木箱')!
-    expect(box.items.map((s) => s.item)).toEqual(['clean', 'mallet', 'rope'])
+    expect([...box.items, ...store.items].map((s) => s.item)).toEqual(
+      expect.arrayContaining(['clean', 'mallet', 'rope']),
+    )
     const upper = areaProps.filter((b) => b.kind === 'stairs' && b.floor === 0)
     expect(upper).toHaveLength(2)
     for (const entry of upper) {
@@ -94,4 +102,47 @@ test('三つの足場で点検水路を渡れる。鉱山と貯炭庫では積�
       expect(distance(p, spot(bridge, 4.45))).toBeLessThan(1e-7)
     }
   }
+})
+
+test('14・23　旧版で手前から取った金槌は再開後も奥に増えない', () => {
+  const g = start(structuredClone(land), 518, '従士')
+  const b = g.props.find((p) => p.id === 'B-cellar-8')!
+  const back = g.props.find((p) => p.id === 'cellar-B-store')!
+  expect(b.items.some((s) => s.item === 'mallet')).toBe(false)
+  expect(back.items.some((s) => s.item === 'mallet')).toBe(true)
+  g.generatorVersion = 16
+  b.items = ['clean', 'mallet', 'rope'].map((item, i) => stack(b.id + '-i' + i, item))
+  back.items = back.items.filter((s) => s.item !== 'mallet')
+  Object.assign(g.player, at(b.x, b.y + 1.2, -1))
+  transfer(g, b.id + '-i1', b)
+  expect(b.items.map((s) => s.item)).toEqual(['clean', 'rope'])
+  const resumed = parse(JSON.stringify(g))
+  expect(resumed.generatorVersion).toBe(16)
+  expect(resumed.player.items.find((s) => s.id === b.id + '-i1')?.item).toBe('mallet')
+  for (const box of [b, back]) expect(resumed.props.find((p) => p.id === box.id)).toEqual(box)
+})
+
+test('09A・23　点検廊から持ち帰った一粒で魚籠を仕掛け、読み直した後に二尾取る', () => {
+  const g = start(structuredClone(land), 518, '従士')
+  const chest = g.props.find((b) => b.id === 'F-cellar-8')!
+  // 木箱の前と堤の水際へ着くまで、魚を待つ四時間の移動と戦闘は省略。
+  Object.assign(g.player, at(chest.x, chest.y + 1.2, -1))
+  expect(blocked(g, g.player)).toBe(false)
+  const seed = chest.items.find((s) => s.item === 'grain')!
+  transfer(g, seed.id, chest)
+  expect(g.player.items.some((s) => s.id === seed.id)).toBe(true)
+  const p = g.props.find((b) => b.id === 'F-town-36')!
+  Object.assign(g.player, at(p.x, p.y - 1.1))
+  expect(blocked(g, g.player)).toBe(false)
+  actions(g, p)[0]!.start()
+  expect(g.player.items.some((s) => s.item === 'grain')).toBe(false)
+  expect(p.ready).toBe(g.time + 4 * 3600)
+  const later = parse(JSON.stringify(g))
+  const basket = later.props.find((b) => b.id === p.id)!
+  later.time = basket.ready!
+  actions(later, basket)[0]!.start()
+  expect(later.player.items.find((s) => s.item === 'fish')?.count).toBe(2)
+  expect(later.props.find((b) => b.id === chest.id)?.items.some((s) => s.item === 'grain')).toBe(
+    false,
+  )
 })
