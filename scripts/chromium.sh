@@ -2,8 +2,28 @@
 # Ubuntu の GitHub Actions。ブラウザの取得だけを時間で区切る。
 # 1 回目に応答が途絶えたときだけ、同じ指定で一度だけやり直す。
 set -eu
+hosted=false
+if [ "${GITHUB_ACTIONS:-}" = true ] && [ "${RUNNER_ENVIRONMENT:-}" = github-hosted ] &&
+   [ "${ImageOS:-}" = ubuntu24 ]; then
+  hosted=true
+fi
 install_browser() {
-  timeout --kill-after=10s 240s pnpm exec playwright install --with-deps "$@" chromium
+  if [ "$hosted" = true ]; then
+    if timeout --kill-after=10s 240s sh scripts/hosted.sh "$@"; then
+      return 0
+    else
+      status=$?
+    fi
+    case "$status" in
+      124|137) return "$status" ;;
+    esac
+    echo "既存の環境で準備できないため、依存パッケージを含めて導入します" >&2
+    hosted=fallback
+  fi
+  timeout --kill-after=10s 240s pnpm exec playwright install --with-deps "$@" chromium || return $?
+  if [ "$hosted" = fallback ]; then
+    timeout --kill-after=10s 45s node scripts/font.ts
+  fi
 }
 if install_browser "$@"; then
   exit 0
