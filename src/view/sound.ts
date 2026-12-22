@@ -17,6 +17,46 @@ export function noise(ctx: BaseAudioContext) {
   return source
 }
 
+// 風と雨の地音。中央の風圧に左右で違うざわめきと細かな飛沫を混ぜる。
+// 一度だけ作り、晴天と軒下ではフィルターで高い雨粒を隠す。
+export function weatherBed(ctx: BaseAudioContext) {
+  const rate = 24000
+  const bed = ctx.createBuffer(2, Math.round(rate * 7.31), rate)
+  const left = bed.getChannelData(0),
+    right = bed.getChannelData(1)
+  let seed = 518
+  function draw() {
+    seed = (Math.imul(seed, 1664525) + 1013904223) | 0
+    return seed / 2147483648
+  }
+  let swell = 1
+  let target = 1
+  for (let i = 0; i < bed.length; i++) {
+    if (i % 4096 === 0) target = 0.79 + 0.12 * draw()
+    swell += (target - swell) * 0.001
+    const common = draw() * 0.65
+    left[i] = swell * (common + 0.54 * draw())
+    right[i] = swell * (common + 0.54 * draw())
+  }
+  // 跳ねる一粒は10〜35ms。高域の小さな塊を散らし、はっきりした落水の効果音とは分ける。
+  for (let j = 0; j < 231; j++) {
+    const length = Math.floor(rate * (0.021 + draw() * 0.012))
+    const at = Math.floor((draw() + 1) * 0.5 * (bed.length - length))
+    const channel = draw() < 0 ? left : right
+    const level = 0.8 + draw() * 0.6
+    const pitch = (2 * Math.PI * (1900 + draw() * 1120)) / rate
+    for (let i = 0; i < length; i++) {
+      const fade = 1 - i / length
+      channel[at + i]! +=
+        (draw() + 0.95 * Math.sin(i * pitch * (1 + (i / length) * 0.43))) * level * fade * fade
+    }
+  }
+  const source = ctx.createBufferSource()
+  source.buffer = bed
+  source.loop = true
+  return source
+}
+
 export type Footing = 'earth' | 'mud' | 'wood' | 'stone'
 
 type Voice = { until: number; stop: () => void; turn?: (angle: number) => void }
@@ -61,6 +101,8 @@ export function playEffect(
   pan: number,
   level: number,
   surface: Footing = 'earth',
+  impact = 0,
+  muffled = false,
 ): (Voice & { pan: AudioParam }) | undefined {
   if (level <= 0) return undefined
   const at = ctx.currentTime
@@ -68,7 +110,14 @@ export function playEffect(
   let until = at
   const side = ctx.createStereoPanner()
   side.pan.value = pan
-  side.connect(output)
+  if (muffled) {
+    // 閉じた戸や壁を回った音は高域が落ちる。半径と音量の距離減衰は共有の音路判定に任せる。
+    const panel = ctx.createBiquadFilter()
+    panel.type = 'lowpass'
+    panel.frequency.value = 1600
+    panel.Q.value = -3
+    side.connect(panel).connect(output)
+  } else side.connect(output)
   let noiseOffset = (at * 31) % 2
   function envelope(
     source: AudioScheduledSourceNode,
@@ -395,25 +444,33 @@ export function playEffect(
     tone(base * 2.01, base * 2.01, length, 0.064, 0.15, 0.055)
     tone(base * 3.97, base * 3.97, length * 0.8, 0.036, 0.23, 0.08)
     rub(3800, 500, 0.13, 0.25)
+  } else if (name === '水音') {
+    // 浅瀬で踵が沈んだ後、爪先の水が散る。飲む音や投石の気泡と分ける。
+    tone(111 + 21 * impact, 49, 0.167, 0.122)
+    rub(872 + 165 * impact, 243, 0.206, 0.56, 0, 0.027)
+    rub(3420 + 630 * impact, 815, 0.192, 0.225, 0.013, 0.034)
+    rub(560, 2690 + 740 * impact, 0.187, 0.32, 0.092 + 0.034 * impact, 0.06)
+    rub(3250, 983, 0.104, 0.149, 0.178 + 0.042 * impact, 0.018)
+    tone(426 + 120 * impact, 752, 0.048, 0.038, 0.113)
   } else if (name === '足音') {
     // 踵から爪先へ重心が移る。板だけ胴鳴りを残し、ぬかるみは蹴り出しに泥が離れる。
     if (surface === 'wood') {
-      tone(151, 146, 0.235, 0.08)
+      tone(151 + 9 * impact, 146 + 6 * impact, 0.235, 0.08)
       tone(312, 303, 0.13, 0.041, 0.003, 0.002, 'triangle')
       rub(1820, 334, 0.116, 0.31)
-      rub(708, 1023, 0.167, 0.22, 0.064, 0.04)
+      rub(708, 1023, 0.167, 0.22, 0.064 + 0.018 * impact, 0.04)
     } else if (surface === 'stone') {
-      tone(191, 76, 0.093, 0.074)
+      tone(191 + 24 * impact, 76, 0.093, 0.074)
       rub(3250, 590, 0.092, 0.43)
-      rub(4190, 856, 0.106, 0.21, 0.066)
+      rub(4190, 856, 0.106, 0.21, 0.066 + 0.018 * impact)
     } else {
-      tone(134, 55, 0.18, 0.095)
+      tone(134 + 21 * impact, 55 + 5 * impact, 0.18, 0.095)
       rub(540, 220, 0.22, 0.32)
       if (surface === 'mud') {
         rub(2400, 360, 0.172, 0.28, 0.012, 0.039)
-        rub(350, 1520, 0.155, 0.31, 0.093, 0.041)
-        tone(291, 503, 0.053, 0.036, 0.143)
-      } else rub(2400, 700, 0.18, 0.11, 0.04)
+        rub(350, 1520, 0.155, 0.31, 0.093 + 0.018 * impact, 0.041)
+        tone(291 + 50 * impact, 503 + 77 * impact, 0.053, 0.036, 0.143)
+      } else rub(2400, 700, 0.18, 0.11, 0.04 + 0.014 * impact)
     }
   } else if (name === '櫂の音') {
     // 入水、船縁の木の軋み、引き波、櫂板から落ちる滴。

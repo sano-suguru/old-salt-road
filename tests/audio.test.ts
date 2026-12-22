@@ -192,3 +192,29 @@ it('20D 足音は雨の土道と石橋、林の丸太橋、桟橋、建てた床
   expect(footing(g, { x: 2503, y: 1612, floor: 0 })).toBe('wood')
   expect(footing(g, { ...g.spawn, floor: -1 })).toBe('stone')
 })
+
+it('06・08 水を踏んで進んでも足元の表示を保ち、戸や敵の方向を自分の水音で隠さない', () => {
+  const g = savedVillage()
+  const from = { ...g.player, x: g.player.x - 3 }
+  sound(g, g.player, '水音', 4)
+  g.tick += 3
+  g.player.x += 0.42
+  expect(listen(g, 30, 0, 0)).toBe('足元・水音')
+  g.tick += 8
+  g.player.x += 0.7
+  expect(listen(g, 210, 0, 0)).toBe('足元・水音')
+  sound(g, from, '戸を叩く', 9)
+  g.tick++
+  sound(g, g.player, '水音', 4)
+  expect(listen(g, 30, 0, 0)).toBe('左奥・戸を叩く')
+  sound(g, from, '鉄輪が鳴る', 9)
+  sound(g, g.player, '水音', 4)
+  expect(listen(g, 210, 0, 0, true)).toBe('右手前・鉄輪が鳴る')
+})
+
+it('06・20A　至近距離の攻撃の構えを足元の音と取り違えない', () => {
+  const g = savedVillage()
+  sound(g, { ...g.player, y: g.player.y - 0.6 }, '呻き声', 9)
+  expect(listen(g, 0, 0, 0)).toBe('奥・呻き声')
+  expect(listen(g, 180, 0, 0)).toBe('手前・呻き声')
+})

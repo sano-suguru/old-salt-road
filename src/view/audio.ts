@@ -7,7 +7,7 @@ import { crossings } from '../world/terrain'
 import { paved } from './church'
 import { inside, nearby } from '../world/space'
 import { projection } from './projection'
-import { noise, playEffect, Voices, type Footing } from './sound'
+import { weatherBed, playEffect, Voices, type Footing } from './sound'
 
 function mixer() {
   const context = new AudioContext()
@@ -21,7 +21,7 @@ function mixer() {
   limiter.connect(context.destination)
   effects.gain.value = 0
   ambient.gain.value = 0
-  const wind = noise(context)
+  const wind = weatherBed(context)
   const air = context.createBiquadFilter()
   air.type = 'lowpass'
   air.frequency.value = 320
@@ -31,16 +31,23 @@ function mixer() {
   drift.gain.value = 87
   gust.connect(drift).connect(air.frequency)
   gust.start()
-  wind.loop = true
+  drift.connect(wind.detune)
   wind.connect(air).connect(ambient)
   wind.start()
-  const listener = { x: 0, y: 0, angle: 0 }
+  const listener = { x: 0, y: 0, angle: 0, floor: 0, sheltered: false, inspectAt: 0 }
   return { context, effects, ambient, air, listener, voices: new Voices() }
 }
 let engine: ReturnType<typeof mixer> | undefined
 let world: Game | undefined
 let seen = new WeakSet<Noise>()
-type Cue = { event: Noise; priority: number; until: number; level: number; actor?: Actor }
+type Cue = {
+  event: Noise
+  priority: number
+  until: number
+  level: number
+  muffled: boolean
+  actor?: Actor
+}
 let captions: Cue[] = []
 const overhead = new Set(['大きな羽音', '翼をたたむ', '翼を広げる'])
 const strike = new Set([
@@ -70,8 +77,17 @@ const warning = new Map([
   ['頭が持ち上がる', 24],
   ['棒が地面を叩く', 60],
 ])
+// この二つは walk で自分が出す音。数tickまとめて進んでも自分の一歩を背後に定位しない。
+function ownStep(name: string) {
+  return name === '水音' || name === '足音'
+}
 function byDanger(a: Cue, b: Cue) {
-  return b.priority - a.priority || b.event.tick - a.event.tick || b.level - a.level
+  return (
+    b.priority - a.priority ||
+    Number(ownStep(a.event.name)) - Number(ownStep(b.event.name)) ||
+    b.event.tick - a.event.tick ||
+    b.level - a.level
+  )
 }
 let silent = true
 export function unlock() {
@@ -96,18 +112,22 @@ export function silence() {
   }
 }
 function direction(g: Game, n: Noise, angle: number) {
+  if (ownStep(n.name)) return { pan: 0, word: '足元・' + n.name }
   const { x, y } = projection(angle, 1).project(n.x - g.player.x, n.y - g.player.y, 0)
-  const side = Math.abs(x) < 0.4 ? '' : x > 0 ? '右' : '左'
-  const depth = Math.abs(y) < 0.4 ? '' : y > 0 ? '手前' : '奥'
+  // 近接時は投影で奥行きが縮む。正面0.6mの攻撃を足元の音にしない。
+  const d = distance(g.player, n)
+  const threshold = d >= 0.4 ? Math.min(0.4, d * 0.3) : 0.4
+  const side = Math.abs(x) < threshold ? '' : x > 0 ? '右' : '左'
+  const depth = Math.abs(y) < threshold ? '' : y > 0 ? '手前' : '奥'
   const heading = side + depth || (overhead.has(n.name) ? '頭上' : '')
   const name = heading ? heading + '・' + n.name : /鐘/.test(n.name) ? n.name : '足元・' + n.name
-  return { pan: x / Math.max(1.5, distance(g.player, n)), word: name }
+  return { pan: x / Math.max(1.5, d), word: name }
 }
 const targets = new WeakMap<AudioParam, number>()
 function adjust(param: AudioParam, target: number, at: number) {
   if (targets.get(param) === target) return
   targets.set(param, target)
-  param.setTargetAtTime(target, at, 0.08)
+  param.setTargetAtTime(target, at, target ? 0.08 : 0.008)
 }
 
 // 伝播の半径は変えず、描画された足場から発音時の材質だけを選ぶ。
@@ -142,7 +162,11 @@ function volumeAt(g: Game, n: Noise) {
   const margin = overhead.has(n.name)
     ? n.radius - distance(g.player, n)
     : audibility(g, g.player, n)
-  return margin < 0 ? 0 : 0.15 + (0.85 * margin) / n.radius
+  if (margin < 0) return undefined
+  return {
+    level: 0.15 + (0.85 * margin) / n.radius,
+    muffled: n.radius - margin - distance(g.player, n) >= 5 - 1e-6,
+  }
 }
 
 // 構えた本人と声を組にする。音の履歴が切れた後の読込でも、残りの構えから字幕だけを復元する。
@@ -189,11 +213,11 @@ function windups(g: Game, fresh: Noise[], loading: boolean) {
       name,
       radius,
     }
-    const level = volumeAt(g, event)
-    if (level > 0)
+    const mix = volumeAt(g, event)
+    if (mix)
       captions.push({
         event,
-        level,
+        ...mix,
         priority: warning.has(name) ? 2 : 1,
         until: g.tick + a.windup,
         actor: a,
@@ -226,31 +250,6 @@ export function listen(
     captions = []
   }
   silent = false
-  if (engine) {
-    const { context, air, listener } = engine
-    const at = context.currentTime
-    if (listener.angle !== angle || listener.x !== g.player.x || listener.y !== g.player.y) {
-      listener.angle = angle
-      listener.x = g.player.x
-      listener.y = g.player.y
-      engine.voices.turn(at, angle)
-    }
-    const sheltered = g.player.floor < 0 || !!inside(g, g.player)
-    const rain = g.weather === '雨'
-    const wind = g.player.floor ? 0 : windStrength(windPhase(g.time)) * (sheltered ? 0.25 : 1)
-    adjust(engine.effects.gain, effects, at)
-    adjust(
-      engine.ambient.gain,
-      ambient * ((sheltered ? 0.075 : rain ? 0.22 : 0.16) + wind * 0.19),
-      at,
-    )
-    adjust(
-      air.frequency,
-      (sheltered ? 225 : rain ? 2900 : g.weather === '霧' ? 285 : 430) +
-        wind * (rain && !sheltered ? -1750 : 770),
-      at,
-    )
-  }
   const incoming: Cue[] = []
   const fresh: Noise[] = []
   for (let i = g.noises.length - 1; i >= 0; i--) {
@@ -269,26 +268,56 @@ export function listen(
     const priority = duration ? 2 : actor || strike.has(n.name) ? 1 : 0
     const age = g.tick - n.tick
     if (!actor && age > (duration ?? (priority ? 21 : 8))) continue
-    const level = volumeAt(g, n)
-    if (!level) continue
+    const mix = volumeAt(g, n)
+    if (!mix) continue
     const cue: Cue = {
       event: n,
       priority,
       until: actor?.windup ? g.tick + actor.windup : n.tick + (duration ?? (priority ? 21 : 46)),
-      level,
+      ...mix,
     }
     if (actor) cue.actor = actor
     incoming.push(cue)
   }
+  if (incoming.length) incoming.sort(byDanger)
+  const alert = !!incoming[0]?.priority || captions.some((c) => c.priority && audible(c, g))
+  if (engine) {
+    const { context, air, listener } = engine
+    const at = context.currentTime
+    const moved =
+      listener.x !== g.player.x || listener.y !== g.player.y || listener.floor !== g.player.floor
+    // 自作の屋根や軒下も雨の遮蔽に含む。同じ場所で屋根が落ちたら再検査する。
+    if (loading || moved || listener.inspectAt <= g.tick) {
+      listener.sheltered = covered(g, g.player)
+      listener.inspectAt = g.tick + 3
+    }
+    if (listener.angle !== angle || moved) {
+      listener.floor = g.player.floor
+      listener.angle = angle
+      listener.x = g.player.x
+      listener.y = g.player.y
+      engine.voices.turn(at, angle)
+    }
+    const sheltered = listener.sheltered
+    const rain = g.weather === '雨'
+    const wind = g.player.floor ? 0 : windStrength(windPhase(g.time)) * (sheltered ? 0.25 : 1)
+    adjust(engine.effects.gain, effects, at)
+    const roofRain = rain && sheltered && !g.player.floor
+    const bed = roofRain ? 0.112 : sheltered ? 0.075 : rain ? 0.19 : 0.16
+    adjust(engine.ambient.gain, ambient * (bed + wind * 0.19) * (alert && effects ? 0.47 : 1), at)
+    adjust(
+      air.frequency,
+      (roofRain ? 610 : sheltered ? 225 : rain ? 2900 : g.weather === '霧' ? 285 : 430) +
+        wind * (rain && !sheltered ? -1750 : 770),
+      at,
+    )
+  }
   if (incoming.length) {
-    incoming.sort(byDanger)
     // 大勢の死者が同時に動いても降下予告と蹄の音を先に鳴らす。
     if (engine && effects > 0) {
       const { voices, context, effects: bus } = engine
       let played = 0
       const crowd = incoming.length > 4 ? new Set<string>() : undefined
-      const alert =
-        captions.some((c) => c.priority === 2 && audible(c, g)) || incoming[0]!.priority === 2
       for (const cue of incoming) {
         const n = cue.event
         // 復帰時は残っていた予告を字幕で引き継ぎ、古い音の出だしを重ねない。
@@ -296,7 +325,7 @@ export function listen(
         const { pan, word } = direction(g, n, angle)
         if (crowd?.has(word)) continue
         crowd?.add(word)
-        const volume = alert && cue.priority < 2 ? cue.level * 0.38 : cue.level
+        const volume = alert && !cue.priority ? cue.level * 0.38 : cue.level
         voices.play(context.currentTime, cue.priority, volume, () => {
           const voice = playEffect(
             context,
@@ -305,9 +334,11 @@ export function listen(
             pan,
             volume,
             n.name === '足音' ? footing(g, n) : undefined,
+            ownStep(n.name) ? Math.sin(n.tick * 2.39) : 0,
+            cue.muffled,
           )
           // 足元で出した音を移動するたびに背後に振らない。
-          if (!voice || distance(g.player, n) < 0.4) return voice
+          if (!voice || ownStep(n.name) || distance(g.player, n) < 0.4) return voice
           let previous = pan
           voice.turn = (azimuth) => {
             // 発音した場所を保ち、同じ予告の途中でも字幕と一緒に左右を変える。
