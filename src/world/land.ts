@@ -15,7 +15,7 @@ import { inlets, checkInlets } from './inlets'
 import { furnace, checkFurnace } from './furnace'
 import { roost, checkRoost } from './roost'
 import { hunt, checkHunt } from './hunt'
-import { chooseLayout, InvalidLayout } from './alternative'
+import { InvalidLayout, recordMove, surveyLayout } from './alternative'
 import design from '../../data/design.json'
 import ecology from '../../data/ecology.json'
 import { stack } from '../game/catalog'
@@ -635,6 +635,7 @@ function placeRegion(
           (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
       )[0]
     if (!spare) throw new InvalidLayout('人型のための空室がない ' + actor.id)
+    land.repairs?.push(`予備室へ移動 ${actor.id} ${home.id}→${spare.id}`)
     occupied.add(spare)
     const point = roomPoint(spare)
     Object.assign(actor, point, { home: pos(point) })
@@ -669,6 +670,7 @@ function settleActors(g: Land, reserved: Set<Actor>) {
             const h = inside(g, spot)
             if (h?.history === 'intact' || h?.id === 'A-h2') continue
           }
+          recordMove(g, '足場', actor, spot)
           Object.assign(actor, spot)
           actor.home = pos(actor)
           found = true
@@ -685,15 +687,7 @@ export function generate(seed: number): Land {
 }
 
 export function generateWithSurvey(seed: number) {
-  const { result, candidate, rejected } = chooseLayout(seed, create)
-  if (rejected.length) {
-    result.land.repairs?.unshift(
-      ...rejected,
-      rejected.length === 4 ? '固定案を採用' : '代替案を採用',
-    )
-    result.land.layoutSeed = candidate
-  }
-  return result
+  return surveyLayout(seed, create)
 }
 function assemble(seed: number, map?: Land, affected?: Set<string>) {
   const template = Math.floor(
@@ -738,17 +732,22 @@ function create(seed: number) {
   let draft = assemble(seed)
   // 石垣、柱、橋詰の置き場所は家の状態にも依存する。遮断された組だけを再判定する。
   const affected = new Set<string>()
+  const streetsRepaired: string[] = []
   for (let attempt = 0; ; attempt++) {
-    const cut = draft.raids.filter(({ center, neighbors }) =>
-      neighbors.some((h) => !connected(draft.g, center, h)),
-    )
-    if (!cut.length) break
-    if (attempt === 3) throw new InvalidLayout('通りの被害を修復できない')
-    for (const { center } of cut) affected.add(center.id[0]!)
+    const before = streetsRepaired.length
+    for (const { center, neighbors } of draft.raids)
+      for (const h of neighbors) {
+        if (connected(draft.g, center, h)) continue
+        const pair = center.id + '・' + h.id
+        if (attempt === 3) throw new InvalidLayout('通りの被害を修復できない ' + pair)
+        affected.add(center.id[0]!)
+        streetsRepaired.push(`被害が広がる通りを補正 ${pair} ${attempt + 1}巡目`)
+      }
+    if (before === streetsRepaired.length) break
     draft = assemble(seed, draft.g, affected)
   }
   const { g, streets } = draft
-  if (affected.size) g.repairs?.push('被害が広がる通りを補正')
+  if (streetsRepaired.length) g.repairs?.unshift(...streetsRepaired)
   const raids = draft.raids.map((v) => v.center)
   const reserved = new Set(
     g.actors.filter((a) => !a.id.includes('-dead') || ambushRole(a.id) === 1),

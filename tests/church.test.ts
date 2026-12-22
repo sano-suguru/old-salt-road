@@ -37,13 +37,14 @@ test('G02　倒木と、予備庫の中に閉じ込めた唯一の鍵を検出�
   expect(() => crossings(g)).toThrow('浅瀬')
   expect(() => checkChurch(g)).toThrow('鍵')
   expect(gate.open).toBeUndefined()
+  const expected = [...g.repairs!, 'tree を西岸へ戻した', '予備庫の鍵を鍵番の棚へ戻した']
   secureApproach(g)
-  expect(g.repairs).toHaveLength(2)
+  expect(g.repairs).toEqual(expected)
   expect(shelf.items).toContain(key)
   expect(g.props.flatMap((p) => p.items).filter((s) => s.id === gate.keyId)).toHaveLength(1)
   expect(gate.open).toBeUndefined()
   secureApproach(g)
-  expect(g.repairs).toHaveLength(2)
+  expect(g.repairs).toEqual(expected)
   if (process.env.OSR_TOUR === '1') {
     // 修復後の世界のまま、鍵番の棚に立った記録から配布版の操作を始める。
     Object.assign(g.player, at(600, 1502))
