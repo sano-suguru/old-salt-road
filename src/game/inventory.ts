@@ -50,7 +50,7 @@ function insert(items: Stack[], s: Stack, player: boolean, destinations?: Destin
       s.count -= n
       if (target.expires && s.expires) target.expires.push(...s.expires.splice(0, n))
       target.expires?.sort((a, b) => a - b)
-      if (!s.count) return
+      if (!s.count) return undefined
     }
   }
   if (player) {
@@ -62,6 +62,7 @@ function insert(items: Stack[], s: Stack, player: boolean, destinations?: Destin
   }
   destinations?.push({ item: s.item, slot: s.slot, count: s.count })
   items.push(s)
+  return s.slot
 }
 function carryingError(g: Game, items: Stack[]) {
   if (
@@ -132,9 +133,9 @@ export function transferPlan(g: Game, id: string, container: Prop | null, count?
     }
     moved.slot = 'bag'
   }
-  insert(target, moved, !depositing)
+  const slot = insert(target, moved, !depositing)
   const error = carryingError(g, carrying) || (container ? storageError(container, storage) : '')
-  return { error, carrying, storage, split, n, original, depositing }
+  return { error, carrying, storage, split, n, original, depositing, slot }
 }
 
 function checkGrip(g: Game) {

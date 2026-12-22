@@ -136,6 +136,10 @@ describe('職と持ち物', () => {
     const g = savedVillage()
     const shelf = g.props[0]!
     shelf.items = [stack('pack', 'pack')]
+    const plan = transferPlan(g, 'pack', shelf)
+    expect(plan.slot).toBe('bag')
+    expect(plan.storage?.[0]?.id).toBe('start-bag')
+    expect(shelf.items[0]?.id).toBe('pack')
     transfer(g, 'pack', shelf)
     expect(capacity(g.player.items)).toBe(12)
     expect(shelf.items[0]?.id).toBe('start-bag')

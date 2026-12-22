@@ -139,7 +139,7 @@ function survival(g: Game, running: boolean, interrupted: boolean) {
 // Bで新設した戸や壁は別IDになる。破損した枠が残っていても、同じ辺を
 // 覆う現役の部材があれば、そちらの状態で休息と操作対象を判定する。
 export function replacement(g: Game, frame: Prop) {
-  if (frame.hp > 0 || (frame.kind !== 'door' && frame.kind !== 'wall')) return
+  if (frame.hp > 0 || (frame.kind !== 'door' && frame.kind !== 'wall')) return undefined
   return nearby(g, frame, 0).find(
     (b) =>
       b.hp > 0 &&

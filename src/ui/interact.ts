@@ -99,7 +99,8 @@ export function choices(g: Game, t: Prop | Actor, open: (box: Prop) => void) {
       )
     list.push(...transport(g, t))
     const shaft = t.items[0]
-    if (t.shaft !== undefined && shaft && t.items.length === 1)
+    // 投槍は手か背を使う。矢と違い、短押しで装備せず荷物画面で置き先を示す。
+    if (t.shaft !== undefined && shaft && shaft.item !== 'javelin' && t.items.length === 1)
       offer(t.shaft > 0.15 ? '引き抜く' : '拾う', () => transfer(g, shaft.id, t))
     if (
       ['bag', 'shelf', 'crate', 'cart', 'boat'].includes(t.kind) ||
