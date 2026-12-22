@@ -1,3 +1,4 @@
+import { landscape, daylight } from './daylight'
 import { base, depthLimit, Planes, preparePlanes } from './planes'
 import { rays, type Occlusion } from './lighting'
 import { localLight, spill } from './spill'
@@ -7,12 +8,14 @@ import { H, W, present } from './pixels.ts'
 import { mat, palette, size } from './palette.ts'
 import { projection, sinB } from './projection.ts'
 
+// 19C。遠い辺で三角形を切り直すと、動かなかった屋根や雨樋にも一画素のずれが出る。
+// 視錐台だけを二の累乗に広げ、実際の色面と深度は中央の640×360（背景は余白付き）のまま。
+const span = 1024
 const vertex = `#version 300 es
 layout(location=0) in vec3 origin;
 layout(location=1) in vec4 info;
 uniform vec4 projection;
 uniform vec2 offset;
-uniform vec2 extent;
 uniform vec2 center;
 uniform bool depthOnly;
 uniform vec4 figures;
@@ -37,8 +40,10 @@ void main(){
  vec2 rotated=vec2(dot(world.xy,projection.xy),dot(world.xy,vec2(-projection.y,projection.x)));
  vec2 xy=vec2(rotated.x*projection.z,rotated.y*projection.w-world.z*projection.z*.819152)+offset;
  float near=rotated.y*.819152+world.z*.573576;
- shadow=vec3((world.xy-center-vec2(.8,-.38)*world.z)/96.+.5,1.-(world.z+1.)/32.);
- gl_Position=depthOnly?vec4(shadow*2.-1.,1.):vec4(xy/extent,-near/8192.,1.);
+ // 影絵の3 mは32画素。地図の原点から投影し、最後に整数分をずらす。
+ shadow=vec3((world.xy-vec2(.8,-.38)*world.z)/96.,1.-(world.z+1.)/32.);
+ if(depthOnly)shadow.xy=shadow.xy-center/96.+.5;
+ gl_Position=depthOnly?vec4(shadow*2.-1.,1.):vec4(xy/vec2(${span}.,-${span}.),-near/8192.,1.);
  texcoord=info.zw;
  cell=vec2(0.);
  if(spacing<0){
@@ -72,13 +77,13 @@ const color = (wet: boolean) =>
 in vec3 tint;
 flat in float sky;
 in vec3 shadow;
+uniform vec2 center;
 in vec3 world;
 uniform sampler2D depth;
-uniform vec3 ambient;
+${daylight}
 ${localLight}
 uniform int lampCount;
-uniform vec2 center;
-uniform float mist;
+uniform bool fixedSurface;
 uniform float waterTime;
 #ifdef WATER
 uniform vec4 projection;
@@ -110,12 +115,10 @@ vec3 silver(float shade){
 }
 
 #endif
-uniform vec2 clouds;
+
 uniform bool silhouette;
 layout(location=0) out vec4 outputColor;
-layout(location=1) out vec4 surface;
 void main(){
- surface=vec4(0.);
  float top=1.-step(.0002,abs(dFdy(world.z)));
  if(silhouette){
    if(material!=0.||mod(gl_FragCoord.x+gl_FragCoord.y,2.)<1.)discard;
@@ -161,17 +164,17 @@ void main(){
   }
   tile.a=1.;
  }
- float fog=clamp(distance(center,world.xy)*mist,0.,.7);
+ float fog=haze(world.xy);
  if(material==${mat.wick}.||material==${mat.flame}.||material==${mat.glow}.||material==${mat.smoke}.){
-  c=mix(c,vec3(.68,.72,.7)*ambient,fog);
+  c=veil(c,fog);
  }else if(material!=${mat.ring}.&&material!=${mat.warning}.){
- float shade=texture(depth,shadow.xy).r+bias<shadow.z?1.:0.;
- vec3 light=ambient*mix(vec3(1.),vec3(.59,.65,.78),shade);
- if(clouds.y>0.){
-  vec2 q=world.xy*vec2(.29,.19)-clouds.x*vec2(10.,4.);
-  float cloud=smoothstep(-.8,.84,sin(q.x+sin(q.y))+cos(q.y*1.7)+.32*cos(2.2*q.x-q.y));
-  light*=1.-vec3(.24,.18,.10)*clouds.y*cloud;
+ float shade=texture(depth,shadow.xy-center/96.+.5).r+bias<shadow.z?1.:0.;
+ // 背景の不透明面は素材色と日陰の印を蓄える。灯りや霧は合成時に掛ける。
+ if(fixedSurface){
+  outputColor=vec4(c*tile.a,.5+.5*shade);
+  return;
  }
+ vec3 light=sunlit(world.xy,shade);
  vec3 glints=vec3(0.);
  #ifdef WATER
  glints=silver(shade);
@@ -188,7 +191,7 @@ void main(){
  #else
  for(int i=0;i<lampCount;i++)light+=glow(i,world-lamps[i].xyz);
  #endif
- surface=vec4(c*(1.-fog)*tile.a,1.);
+
  #ifndef WATER
  // 霧を重ねる前に上向きの肩と武器の縁を一段明るくする。灯りのそばでは暖色を残す。
  if(sky>0. && world.z>.12 && material!=${mat.beastShadow}.){
@@ -196,11 +199,11 @@ void main(){
   glints+=rim*(vec3(.057,.081,.102)+vec3(.171,.238,.274)*top)*(.34+.85*c);
  }
  #endif
- c=c*light+glints+vec3(.028,.042,.059)*shade;
- c=mix(c,vec3(.68,.72,.7)*ambient,fog);
+ c=c*light+glints+reflected(shade);
+ c=veil(c,fog);
  }
  if(material==${mat.beastShadow}. && tint.r==0.)outputColor=vec4(.021,.024,.043,.54);
- else outputColor=vec4(c,1.)*tile.a;
+ else outputColor=vec4(c,fixedSurface?0.:1.)*tile.a;
 }
 `
 const stride = 28
@@ -282,6 +285,9 @@ export class Batch {
 
 export const margin = 72
 export function pipeline(gl: WebGL2RenderingContext) {
+  function view(pad: number) {
+    gl.viewport(W / 2 + pad - span, H / 2 + pad - span, 2 * span, 2 * span)
+  }
   const layers = depthLimit(gl)
   if (!layers) throw new Error('画像の上限を超えました')
   function program(fragment: string, sourceVertex = vertex) {
@@ -367,42 +373,28 @@ export function pipeline(gl: WebGL2RenderingContext) {
   }
   check()
   const scenery = gl.createFramebuffer()
-  for (const [target, extra] of [
-    [frame, 0],
-    [scenery, margin * 2],
+  gl.bindFramebuffer(gl.FRAMEBUFFER, frame)
+  for (const [attachment, format] of [
+    [gl.COLOR_ATTACHMENT0, gl.RGBA8],
+    [gl.DEPTH_ATTACHMENT, gl.DEPTH_COMPONENT24],
   ] as const) {
-    gl.bindFramebuffer(gl.FRAMEBUFFER, target)
-    for (const [attachment, format] of [
-      [gl.COLOR_ATTACHMENT0, gl.RGBA8],
-      [gl.DEPTH_ATTACHMENT, gl.DEPTH_COMPONENT24],
-    ] as const) {
-      if (target === scenery && attachment === gl.DEPTH_ATTACHMENT) {
-        // 深度と、局所光を掛ける前の素材色を保存する。日陰と雲を含む環境光は従来の色面に焼く。
-        for (const [unit, slot, storage] of [
-          [gl.TEXTURE4, gl.DEPTH_ATTACHMENT, gl.DEPTH_COMPONENT24],
-          [gl.TEXTURE5, gl.COLOR_ATTACHMENT1, gl.RGBA8],
-        ] as const) {
-          gl.activeTexture(unit)
-          setupTexture(gl.TEXTURE_2D)
-          gl.texStorage2D(gl.TEXTURE_2D, 1, storage, W + extra, H + extra)
-          gl.framebufferTexture2D(
-            gl.FRAMEBUFFER,
-            slot,
-            gl.TEXTURE_2D,
-            gl.getParameter(gl.TEXTURE_BINDING_2D),
-            0,
-          )
-        }
-        gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1])
-        continue
-      }
-      const r = gl.createRenderbuffer()
-      gl.bindRenderbuffer(gl.RENDERBUFFER, r)
-      gl.renderbufferStorage(gl.RENDERBUFFER, format, W + extra, H + extra)
-      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, attachment, gl.RENDERBUFFER, r)
-    }
-    check()
+    const r = gl.createRenderbuffer()
+    gl.bindRenderbuffer(gl.RENDERBUFFER, r)
+    gl.renderbufferStorage(gl.RENDERBUFFER, format, W, H)
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, attachment, gl.RENDERBUFFER, r)
   }
+  check()
+  gl.bindFramebuffer(gl.FRAMEBUFFER, scenery)
+  for (const [unit, slot, storage] of [
+    [gl.TEXTURE4, gl.DEPTH_ATTACHMENT, gl.DEPTH_COMPONENT24],
+    [gl.TEXTURE5, gl.COLOR_ATTACHMENT0, gl.RGBA8],
+  ] as const) {
+    gl.activeTexture(unit)
+    const texture = setupTexture(gl.TEXTURE_2D)
+    gl.texStorage2D(gl.TEXTURE_2D, 1, storage, W + margin * 2, H + margin * 2)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, slot, gl.TEXTURE_2D, texture, 0)
+  }
+  check()
   const buf = gl.createBuffer()
   gl.bindBuffer(gl.ARRAY_BUFFER, buf)
   const vao = gl.createVertexArray()
@@ -428,12 +420,13 @@ export function pipeline(gl: WebGL2RenderingContext) {
     return {
       matrix: location('projection'),
       offset: location('offset'),
-      extent: location('extent'),
       center: location('center'),
       lamps: location('lamps'),
       lampCount: location('lampCount'),
       ambient: location('ambient'),
       mist: location('mist'),
+      observer: location('observer'),
+      fixed: location('fixedSurface'),
       water: location('waterTime'),
       moon: location('moon'),
       clouds: location('clouds'),
@@ -444,9 +437,10 @@ export function pipeline(gl: WebGL2RenderingContext) {
   }
   const sunCenter = gl.getUniformLocation(sun, 'center')
   const illuminate = spill(gl, program)
+  const restore = landscape(gl, program)
   const wet = bind(pool),
     dry = bind(lit)
-  const { extent, center, lampCount, silhouette } = dry
+  const { center, lampCount, silhouette } = dry
   const slices = prepareSlices(gl, lit)
   const planes = preparePlanes(gl, sun, lit, tiles, first, page, layers)
   function mesh() {
@@ -480,6 +474,8 @@ export function pipeline(gl: WebGL2RenderingContext) {
     wetEnd = 0,
     sky?: { start: number; end: number; strength: number },
     outline = true,
+    eye: { x: number; y: number } = camera,
+    anchor: { x: number; y: number } = camera,
   ) {
     const { x, y, k, angle } = camera
     const p = projection(angle, k),
@@ -518,6 +514,7 @@ export function pipeline(gl: WebGL2RenderingContext) {
     }
     // 反射の計算を人物・草木に含めない。揺れと予兆は同一の時刻を使う。
     const surge = wind * wind * (3 - 2 * wind)
+    const clouds = Math.sin(bank * Math.PI) ** 2
     function uniforms(shader: WebGLProgram, u: typeof dry) {
       gl.useProgram(shader)
       gl.uniform4f(u.matrix, axis.x / k, side.x / k, k, k * sinB)
@@ -526,14 +523,17 @@ export function pipeline(gl: WebGL2RenderingContext) {
       gl.uniform4fv(u.lamps, lights)
       gl.uniform1f(u.mist, fog)
       gl.uniform1f(u.water, Math.floor(t * 8 + 128 * surge) / 128)
-      gl.uniform2f(u.clouds, bank, Math.sin(bank * Math.PI) ** 2)
+      gl.uniform2f(u.clouds, bank, clouds)
+      gl.uniform2f(u.observer, eye.x, eye.y)
     }
     uniforms(lit, dry)
     if (background) {
-      oldX = dx
-      oldY = dy
-      cx = Math.round(x / 3) * 3
-      cy = Math.round(y / 3) * 3
+      const at = p.project(anchor.x, anchor.y, background.datum)
+      // 光の傾きを求める隣接2×2画素の組を、背景を替えたときにも揃える。
+      oldX = Math.round(at.x / 2) * 2
+      oldY = Math.round(at.y / 2) * 2
+      cx = Math.round(anchor.x / 3) * 3
+      cy = Math.round(anchor.y / 3) * 3
       upload(background)
       gl.bindFramebuffer(gl.FRAMEBUFFER, shadows)
       gl.useProgram(sun)
@@ -544,40 +544,29 @@ export function pipeline(gl: WebGL2RenderingContext) {
       planes(sun, background.planes)
       mesh()
       gl.bindFramebuffer(gl.FRAMEBUFFER, scenery)
-      gl.viewport(0, 0, W + margin * 2, H + margin * 2)
+      view(margin)
+      gl.clearColor(0, 0, 0, 0)
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
       gl.useProgram(lit)
       gl.uniform1f(dry.skylight, 0)
-      gl.uniform1i(lampCount, 0)
+      gl.uniform1i(dry.fixed, 1)
+      gl.uniform2f(dry.offset, -oldX, -oldY)
       gl.uniform2f(center, cx, cy)
-      gl.uniform2f(extent, W / 2 + margin, -H / 2 - margin)
       gl.drawElements(gl.TRIANGLES, background.count * 6, gl.UNSIGNED_INT, 0)
       planes(lit, background.planes)
+      gl.uniform1i(dry.fixed, 0)
+      gl.uniform2f(dry.offset, -dx, -dy)
       mesh()
     }
     const sx = margin + dx - oldX,
       sy = margin + oldY - dy
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, scenery)
-    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, frame)
-    gl.blitFramebuffer(
-      sx,
-      sy,
-      sx + W,
-      sy + H,
-      0,
-      0,
-      W,
-      H,
-      gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT,
-      gl.NEAREST,
-    )
+    gl.bindFramebuffer(gl.FRAMEBUFFER, frame)
     gl.viewport(0, 0, W, H)
-    if (count) {
-      illuminate(count, lights, axis.x / k, side.x / k, k, dx, dy, sx, sy)
-      gl.useProgram(lit)
-    }
+    restore(axis.x / k, side.x / k, k, dx, dy, sx, sy, eye, fog, light, bank, clouds)
+    if (count) illuminate(count, lights, axis.x / k, side.x / k, k, dx, dy, sx, sy, eye, fog)
+    gl.useProgram(lit)
     gl.uniform1i(lampCount, count)
-    gl.uniform2f(extent, W / 2, -H / 2)
+    view(0)
     if (sky) gl.uniform4f(dry.figures, sky.start * 4, sky.end * 4, heroStart * 4, heroEnd * 4)
     gl.uniform1f(dry.skylight, sky?.strength ?? 0)
     upload(batch)
@@ -587,7 +576,6 @@ export function pipeline(gl: WebGL2RenderingContext) {
         uniforms(pool, wet)
         gl.uniform1f(wet.moon, moonlight)
         gl.uniform2f(wet.center, cx, cy)
-        gl.uniform2f(wet.extent, W / 2, -H / 2)
         gl.uniform1i(wet.lampCount, count)
         gl.drawElements(gl.TRIANGLES, (wetEnd - wetStart) * 6, gl.UNSIGNED_INT, wetStart * 24)
         gl.useProgram(lit)

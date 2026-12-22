@@ -5,7 +5,9 @@ import { Motion, Budget } from '../src/view/motion'
 import { expect, it } from 'vitest'
 import { start } from '../src/game/simulation'
 import { generate } from '../src/world/land'
-import { compose } from '../src/view/scene'
+import { height } from '../src/world/elevation'
+import { margin } from '../src/view/batch'
+import { backgroundOrigin, compose } from '../src/view/scene'
 import { feet } from '../src/view/figures'
 import { Paint } from '../src/view/paint'
 import { projection } from '../src/view/projection'
@@ -150,17 +152,19 @@ it('22B 遠景を替えるときだけ背景を作り直す', () => {
   expect(builds).toEqual([true, false, true, false, false, true, false, true])
 })
 
-it('22B 林の幹と切り取りを守り、22 mより遠い枝葉だけを減らす', () => {
+it('22B 林の幹と切り取りを守り、遠景の倍率では近づいても同じ枝を残す', () => {
   const p = new Paint()
   for (const name of ['樅', '柳', '楡']) {
-    function tree(range: number, level: number, cut = false, low = false) {
-      p.start({ x: 423 - range, y: 460, k: 12, angle: 30, alpha: 0, low, level }, 0)
+    function tree(range: number, level: number, cut = false, low = false, k = 12) {
+      p.start({ x: 423 - range, y: 460, k, angle: 30, alpha: 0, low, level }, 0)
       waysideTree(p, 423, 460, name, cut)
       return p.data.slice(0, p.count * 28)
     }
     const original = tree(23, 1)
     const reduced = tree(23, 2)
-    expect(tree(22, 2)).toEqual(original)
+    for (const d of [3, 18, 22, 38]) expect(tree(d, 2)).toEqual(reduced)
+    for (const k of [16, 24])
+      expect(tree(23, 2, false, false, k)).toEqual(tree(23, 1, false, false, k))
     expect(tree(23, 0, true, true)).toEqual(tree(23, 0, true))
     expect(tree(23, 0, false, true)).toEqual(reduced)
     expect(reduced.length).toBeLessThan(original.length)
@@ -233,4 +237,76 @@ it('20C・22 林の渡しと石橋の岸で、地形を再利用しても水を�
   compare()
   Object.assign(camera, { angle: 30, k: 24 })
   compare()
+})
+
+it('19C・22　四方位の段丘と山道で、補間と揺れを含めて背景の縁を越えない', () => {
+  let widest = 0,
+    tallest = 0
+  for (const k of [12, 16, 24]) {
+    const side = 96 / k
+    for (const angle of [30, 120, 210, 300]) {
+      const lens = projection(angle, k)
+      for (const [x, y] of [
+        [580, 1496],
+        [612, 1518],
+        [640, 1496],
+        [1280, 448],
+        [1800, 600],
+        [2200, 1032],
+        [2536, 1590],
+      ] as const)
+        for (const i of [-1, 1])
+          for (const j of [-1, 1]) {
+            const player = {
+              x: Math.round(x / side) * side + i * (side / 2 - 0.0001),
+              y: Math.round(y / side) * side + j * (side / 2 - 0.0001),
+              floor: 0,
+            }
+            for (const d of [0, 2.999, 3.01, 8 * k]) {
+              const c = { x: player.x + (i * d) / k, y: player.y + (j * d) / k, k }
+              const anchor = backgroundOrigin(c, player)
+              const a = lens.project(anchor.x, anchor.y, height(anchor.x, anchor.y)),
+                b = lens.project(c.x, c.y, height(c.x, c.y))
+              widest = Math.max(widest, Math.abs(Math.round(b.x) - 2 * Math.round(a.x / 2)))
+              tallest = Math.max(tallest, Math.abs(Math.round(b.y) - 2 * Math.round(a.y / 2)))
+            }
+          }
+    }
+  }
+  expect(widest).toBeLessThanOrEqual(margin)
+  expect(tallest).toBeLessThanOrEqual(margin)
+})
+
+it('20B・22　日暮れや天候の予兆は同じ背景に重ね、屋根が濡れるときは描き直す', () => {
+  const g = start(valley518(), 518, '修道騎士')
+  g.weather = '晴れ'
+  const c = { x: 601.24, y: 1497.5, k: 24, angle: 30, alpha: 0, low: false }
+  Object.assign(g.player, { x: c.x, y: c.y })
+  const built: boolean[] = [],
+    light: number[] = [],
+    wind: number[] = []
+  const draw = compose((...a) => {
+    built.push(!!a[7])
+    light.push(a[3][1]!)
+    wind.push(a[11]!)
+  })
+  for (const time of [
+    15 * 3600,
+    16 * 3600 - 120,
+    16 * 3600 - 30,
+    18 * 3600,
+    19 * 3600,
+    20 * 3600,
+  ]) {
+    g.time = time
+    draw(g, c)
+  }
+  g.weather = '雨'
+  draw(g, c)
+  expect(built).toEqual([true, false, false, false, false, false, true])
+  expect(light[3]).toBeGreaterThan(light[4]!)
+  expect(light[4]).toBeGreaterThan(light[5]!)
+  expect(wind[1]).toBeGreaterThan(0)
+  expect(wind[2]).toBeGreaterThan(wind[1]!)
+  expect(wind[3]).toBe(0)
 })
