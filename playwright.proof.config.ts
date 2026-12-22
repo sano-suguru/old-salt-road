@@ -20,6 +20,7 @@ export default defineConfig({
     'eaves.gallery.ts',
     'proof.gallery.ts',
     'zoom.gallery.ts',
+    'rewind.gallery.ts',
   ],
   outputDir: 'coverage/proof',
   use: { baseURL, launchOptions: executablePath ? { executablePath } : {} },

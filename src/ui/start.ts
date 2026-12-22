@@ -96,16 +96,22 @@ export function title(play: Launch, available: () => boolean) {
     return d
   }
 
-  async function read(n: number, prior = false, exporting = false) {
+  async function read(selected: (typeof saves)[number], prior = false, exporting = false) {
+    const n = selected.slot
     try {
-      const saved = await store.load(n, prior)
+      const saved = await store.load(n, prior, selected)
       if (exporting) download(saved)
       else if (available()) play(saved, n)
       else problem('WebGL 2 が必要です。ブラウザの描画設定を確かめてください。')
     } catch (e) {
+      // 他のタブの復旧後に、古い案内から更新済みの枠の前世代を開かない。
+      if (e instanceof store.ChangedSelection) {
+        problem(e)
+        return
+      }
       const d = problem(e, worlds)
-      if (!prior && saves.find((s) => s.slot === n)?.previous)
-        d.append(button('前の世代を開く', () => void read(n, true, exporting)))
+      if (!prior && selected.previous)
+        d.append(button('前の世代を開く', () => void read(selected, true, exporting)))
     }
   }
   function create(n: number) {
@@ -193,7 +199,7 @@ export function title(play: Launch, available: () => boolean) {
           block.append(element('h3', name), element('p', stamp))
           return block
         }
-        const backup = button('書き出す', () => void read(n, false, true))
+        const backup = button('書き出す', () => void read(head, false, true))
         entry.append(summary())
         if (!writable) entry.append(backup)
         else {
@@ -224,7 +230,7 @@ export function title(play: Launch, available: () => boolean) {
           )
           entry.append(
             row(
-              button('読み込む', () => void read(n)),
+              button('読み込む', () => void read(head)),
               backup,
               erase,
             ),
@@ -240,7 +246,7 @@ export function title(play: Launch, available: () => boolean) {
       )
   }
   const intro = element('div', '', 'intro')
-  const resume = button('続きから', () => void read(saves[0]!.slot))
+  const resume = button('続きから', () => void read(saves[0]!))
   resume.disabled = true
   const select = button('世界を選ぶ', worlds)
   select.disabled = true

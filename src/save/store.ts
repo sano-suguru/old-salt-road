@@ -271,7 +271,13 @@ export async function save(slot: number, g: Game, requireEmpty = false) {
   verified = source
 }
 
-export async function load(slot: number, previous = false) {
+// 表示した枠と同じ記録かを、世代の選択と同じトランザクションで確かめる。
+export class ChangedSelection extends Error {
+  constructor() {
+    super('別の画面で保存枠が変更されました。タイトルに戻り、最新の記録を確認してください。')
+  }
+}
+export async function load(slot: number, previous = false, selected?: Head) {
   checkSlot(slot)
   const { source, head: savedHead } = await transaction<{ source: string; head: Head }>(
     'readonly',
@@ -279,6 +285,13 @@ export async function load(slot: number, previous = false) {
       const read: IDBRequest<Head | undefined> = heads.get(slot)
       read.onsuccess = () => {
         const head = read.result
+        if (
+          selected &&
+          (!head || selected.slot !== slot || revision(head) !== revision(selected))
+        ) {
+          abort(new ChangedSelection())
+          return
+        }
         if (!head || (previous && !head.previous)) {
           abort(new Error('この世代の保存がありません。'))
           return
