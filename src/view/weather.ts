@@ -1,7 +1,9 @@
 import { clearAir } from './air'
 import { machinePhase } from './mill'
 import { spray } from './impacts'
-import type { Game, House, Prop } from '../game/model'
+import type { Game, House, Pos, Prop } from '../game/model'
+import { sinB, cosB } from './projection'
+import { obscures } from './church'
 import { limit } from './pixels'
 import { inFrame, downpour, drops, impact, patch, muddy, wetFloor } from './rainfall'
 import { nearby } from '../world/space'
@@ -45,16 +47,64 @@ function smoke(p: Paint, g: Game, b: Prop, z: number, count: number) {
   }
 }
 
-// 樋本体は深度を書き、滴と飛沫は描画の最後に重ねる。
-export function gutter(p: Paint, g: Game, b: Prop) {
-  const { x, y } = b
+const bronze = 0x5f8c83,
+  brass = 0xe9b659
+const chapel = { reach: 3.84, depth: -0.28 }
+const street = { reach: 6, depth: -1 }
+
+// 投影した溝と人物の矩形が、画面の水平・垂直と溝の法線のどれでも離れていないか。
+// 見下ろし分を高さに換算し、肩幅に樋の縁を加えておく。頭の上を通る溝は残す。
+function crosses(
+  p: Paint,
+  startX: number,
+  startY: number,
+  z: number,
+  dx: number,
+  dy: number,
+  dz: number,
+) {
+  const x = startX + dx * 0.5,
+    y = startY + dy * 0.5
+  const u = x * p.cos - y * p.sin,
+    du = (dx * p.cos - dy * p.sin) * 0.5
+  const h = z + dz * 0.5 - ((x * p.sin + y * p.cos) * sinB) / cosB - 1
+  const dh = (dz - ((dx * p.sin + dy * p.cos) * sinB) / cosB) * 0.5
+  const width = 0.65,
+    height = 1.27
+  return (
+    Math.abs(u) <= width + Math.abs(du) &&
+    Math.abs(h) <= height + Math.abs(dh) &&
+    Math.abs(u * dh - h * du) <= width * Math.abs(dh) + height * Math.abs(du)
+  )
+}
+
+export function cutGutter(
+  p: Paint,
+  b: Prop,
+  player: Pos,
+  homes: House[],
+  cut: ReadonlySet<string>,
+) {
+  // 教会の吊り金具には外壁が必要。町の二本は独立した軒柱で支える。
+  const church = b.name === '教会の雨樋'
+  if (church && homes.some((h) => h.name === '教会' && cut.has(h.id))) return true
   const tip = outlet(b)
+  const x = b.x - player.x,
+    y = b.y - player.y
+  const { reach, depth } = church ? chapel : street
+  return (
+    obscures(p, player, b, (tip.z * cosB) / sinB + 0.4, 0.28) ||
+    crosses(p, x, y, tip.z + 0.23, reach, depth, 0.36) ||
+    (!church && crosses(p, x - 0.19, y - 0.15, tip.z - 0.62, 1.4, 0, 0.85)) ||
+    (!!b.open && crosses(p, x, y, tip.z + 0.16, tip.x - b.x, 0, -0.16))
+  )
+}
+
+function trough(p: Paint, b: Prop, tip: ReturnType<typeof outlet>) {
+  const { x, y } = b
   const z = tip.z + 0.23
   const church = b.name === '教会の雨樋'
-  const reach = church ? 3.84 : 6
-  const depth = church ? -0.28 : -1
-  const bronze = 0x5f8c83,
-    brass = 0xe9b659
+  const { reach, depth } = church ? chapel : street
   // 石壁と軒柱から吊った銅の集水溝。屋根側の縁と手前の縁の間を水が流れる。
   p.rod(x, y, z, reach, depth, 0.36, 0.22, 0x29413f)
   for (const side of [-1, 1]) {
@@ -85,12 +135,25 @@ export function gutter(p: Paint, g: Game, b: Prop) {
   }
   p.box(tip.x, y, tip.z - 0.043, 0.24, 0.27, 0.163, bronze)
   p.box(tip.x, y, tip.z - 0.051, 0.255, 0.287, 0.054, brass)
-  p.rod(x - 0.298, y + 0.158, z, 0.28, 0, 0, 0.139, 0x483627)
-  p.rod(x - 0.265, y + 0.16, z, 0, 0, -z + 0.57, 0.079, 0x382a1e)
+  p.rod(x - 0.35, y + 0.158, z, 0.35, 0, 0, 0.139, 0x483627)
+  p.rod(x - 0.35, y + 0.16, z, 0, 0, -z + 0.67, 0.079, 0x382a1e)
   for (let i = 0; i < 11; i++)
-    p.sprite(x - 0.265, y + 0.21, 0.674 + (i * (z - 0.74)) / 11, 0.112, 0.105, brass)
-  p.sprite(x - 0.265, y + 0.16, 0.36, 0.416, 0.42, 0x412819, mat.ring)
-  p.sprite(x - 0.265, y + 0.192, 0.395, 0.352, 0.367, brass, mat.ring)
+    p.sprite(x - 0.35, y + 0.21, 0.674 + (i * (z - 0.74)) / 11, 0.112, 0.105, brass)
+}
+
+// 樋本体は深度を書き、滴と飛沫は描画の最後に重ねる。
+export function gutter(p: Paint, g: Game, b: Prop, cut = false) {
+  const { x, y } = b
+  const tip = outlet(b)
+  if (!cut) trough(p, b, tip)
+  // 軒を切っても地上の受け金と鎖の引き輪が目印になる。
+  if (cut || b.name === '教会の雨樋') p.box(x - 0.19, y - 0.15, 0, 0.23, 0.23, 0.78, 0x825336)
+  p.box(x - 0.19, y - 0.15, 0.66, 0.27, 0.27, 0.12, bronze)
+  p.rod(x - 0.19, y - 0.15, 0.7, -0.16, 0.31, 0, 0.11, brass)
+  const pull = b.open ? 0.19 : 0
+  if (pull) p.rod(x - 0.35, y + 0.16, 0.7, 0, 0, -pull, 0.078, brass)
+  p.sprite(x - 0.35, y + 0.16, 0.31 - pull, 0.494, 0.49, 0x412819, mat.ring)
+  p.sprite(x - 0.35, y + 0.192, 0.346 - pull, 0.426, 0.425, 0xffcd73, mat.ring)
   if (g.weather === '雨' && !rainHeight(tip.x, tip.y, g.houses, nearby(g, tip, 0))) {
     patch(p, tip.x, y, 0.069, 0.886, 0.616, 0x4c666d)
     patch(p, tip.x + 0.21, y - 0.11, 0.072, 0.56, 0.39, 0x769e9f)
@@ -98,7 +161,15 @@ export function gutter(p: Paint, g: Game, b: Prop) {
 }
 // 岸の音には水草が擦れる予告もあるため、実際に水面へ触る音だけを扱う。
 const surfaceEvents = new Set(['水音', '石の着水音', '棒で水を打つ', '水しぶき', '着水音'])
-export function weather(p: Paint, g: Game, c: Camera, homes: House[], visible: Prop[], marks = 0) {
+export function weather(
+  p: Paint,
+  g: Game,
+  c: Camera,
+  homes: House[],
+  visible: Prop[],
+  marks = 0,
+  cut?: ReadonlySet<string>,
+) {
   const budget = limit[c.low || (c.level ?? 0) > 0 ? 'low' : 'normal']
   const raining = g.weather === '雨' && !g.player.floor
   let n = spray(p, g, c, budget.particles)
@@ -189,6 +260,7 @@ export function weather(p: Paint, g: Game, c: Camera, homes: House[], visible: P
     budget.rain,
     budget.marks - marks,
     budget.particles - n,
+    cut,
   )
   downpour(p, c, homes, roofs, budget.rain - used)
 }

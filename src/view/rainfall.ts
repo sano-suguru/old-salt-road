@@ -167,6 +167,7 @@ export function drops(
   lines: number,
   marks: number,
   particles: number = limit.normal.particles,
+  cut?: ReadonlySet<string>,
 ) {
   let count = 0
   // 樋の位相は90tickごとの落水音に合わせる。音が届くかどうかは粒子枠に依存しない。
@@ -174,15 +175,11 @@ export function drops(
     if (b.kind !== 'facility' || !b.hp || !b.name.endsWith('雨樋')) continue
     const tip = outlet(b)
     if (count >= lines || !inFrame(p, c, tip.x, tip.y, tip.z * 0.5)) continue
-    drip(
-      p,
-      tip.x,
-      tip.y,
-      tip.z,
-      ((p.seconds * 30) % dripTicks) / dripTicks,
-      rainHeight(tip.x, tip.y, homes, roofs),
-    )
     count++
+    // 口に付いた滴だけを溝と一緒に隠す。落ち始めた滴、飛沫、雨筋の残数はそのまま。
+    const phase = ((p.seconds * 30) % dripTicks) / dripTicks
+    if (phase < 0.8 && cut?.has(b.id)) continue
+    drip(p, tip.x, tip.y, tip.z, phase, rainHeight(tip.x, tip.y, homes, roofs))
   }
   // 庇が壊れた位置からも滴る。建て直しで同じ位置に屋根が戻れば古い破損記録は無視。
   for (const b of roofs) {

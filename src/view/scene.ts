@@ -27,7 +27,7 @@ import { feet, figure } from './figures'
 import { Occlusion } from './lighting'
 import { freight } from './freight'
 import { fallWarning, prop, prune } from './props'
-import { weather } from './weather'
+import { cutGutter, weather } from './weather'
 import { mat } from './palette'
 import { cloister, hidesChapel, obscures, vault } from './church'
 
@@ -320,6 +320,8 @@ export function compose(draw: Draw, limitBackground = trim) {
         loads.add(b)
         continue
       }
+      if (b.kind === 'facility' && b.name.endsWith('雨樋') && cutGutter(p, b, player, homes, cut))
+        cut.add(b.id)
       const home = b.house ? homes.find((h) => b.house === h.id) : undefined
       prop(fixed ? bg : p, g, b, home, cut.has(home?.id ?? b.id), cut.has(b.id), cut)
     }
@@ -386,7 +388,7 @@ export function compose(draw: Draw, limitBackground = trim) {
     const marks = fragments(p, g, c, cut, homes, visible)
     const opaque = p.count
     p.append(over)
-    weather(air, g, c, homes, visible, marks)
+    weather(air, g, c, homes, visible, marks, cut)
     if (p.hills) {
       raiseLand(p)
       raiseLand(air)

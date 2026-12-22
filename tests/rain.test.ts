@@ -10,11 +10,11 @@ import { compose } from '../src/view/scene'
 import { Paint, type Camera } from '../src/view/paint'
 import { mat } from '../src/view/palette'
 import { limit } from '../src/view/pixels'
-import { sinB } from '../src/view/projection'
+import { cosB, projection, sinB } from '../src/view/projection'
 import { downpour, drops, muddy } from '../src/view/rainfall'
-import { weather } from '../src/view/weather'
+import { cutGutter, gutter, weather } from '../src/view/weather'
 import { valley518 } from './valleyFixture'
-import { covered, rainHeight } from '../src/world/rain'
+import { covered, outlet, rainHeight } from '../src/world/rain'
 import { addProp, nearby } from '../src/world/space'
 import { savedVillage } from './saveFixture'
 
@@ -91,7 +91,7 @@ test('増築した屋根は崩落した瞬間から滴り、衣服と火を濡�
   expect(drops(p, c, [], g.props, [], 10, 10)).toBe(0)
 })
 
-test.each(['教会の雨樋', '雨樋'])(
+test.each(['教会の雨樋', '雨樋', '町の雨樋'])(
   '%s は鎖の操作前後で滴・飛沫・音の位置が一致し、晴れたら止まる',
   (name) => {
     const g = rain()
@@ -134,6 +134,67 @@ test.each(['教会の雨樋', '雨樋'])(
     expect(g.noises.some((v) => v.name === '落水')).toBe(false)
   },
 )
+
+test('軒を退けると留め金と引き輪を残し、離れた滴は同じ位置に落ちる', () => {
+  const g = rain()
+  const p = new Paint()
+  const rings = vi.spyOn(p, 'sprite')
+  const rod = vi.spyOn(p, 'rod')
+  for (const source of g.props.filter((v) => v.name.endsWith('雨樋'))) {
+    const c = camera(source)
+    const cut = new Set([source.id])
+    const ring: number[] = []
+    for (const open of [false, true]) {
+      const b = { ...source, open }
+      p.start(c, 70 / 30)
+      rings.mockClear()
+      rod.mockClear()
+      gutter(p, g, b, true)
+      ring.push(rings.mock.calls.find((a) => a[6] === mat.ring)![2])
+      expect(rod.mock.calls.every((a) => Math.max(a[2], a[2] + a[5]) < 1)).toBe(true)
+      p.start(c, 70 / 30)
+      drops(p, c, g.houses, [], [b], 1, 1)
+      expect(p.count).toBe(1)
+      p.start(c, 70 / 30)
+      expect(drops(p, c, g.houses, [], [b], 1, 1, 1, cut)).toBe(1)
+      expect(p.count).toBe(0)
+      p.start(c, 83 / 30)
+      rod.mockClear()
+      drops(p, c, g.houses, [], [b], 1, 1)
+      drops(p, c, g.houses, [], [b], 1, 1, 1, cut)
+      expect(rod.mock.calls).toHaveLength(2)
+      expect(rod.mock.calls[1]).toEqual(rod.mock.calls[0])
+    }
+    expect(ring[1]).toBeLessThan(ring[0]!)
+  }
+})
+
+test('柱から離れた樋の端も、首に重なる角度だけ退ける', () => {
+  const g = rain()
+  const p = new Paint()
+  const cut = new Set<string>()
+  const church = g.houses.find((h) => h.name === '教会')!
+  for (const b of g.props.filter((v) => v.name.endsWith('雨樋'))) {
+    const chapel = b.name === '教会の雨樋'
+    const front = { ...b, y: b.y + 1 }
+    p.start(camera(front), 0)
+    expect(cutGutter(p, b, front, g.houses, cut)).toBe(false)
+    expect(cutGutter(p, b, front, g.houses, new Set([church.id]))).toBe(chapel)
+    for (const k of [12, 16, 24])
+      for (const angle of [30, 120, 210, 300]) {
+        p.start({ ...camera(b), angle, k }, 0)
+        const tip = outlet(b)
+        const lens = projection(angle, k)
+        const neck = lens.unproject(0, -1.47 * k * cosB, tip.z + 0.23 + 0.36 * 0.8)
+        const under = {
+          floor: b.floor,
+          x: b.x + (chapel ? 3.84 : 6) * 0.8 - neck.x,
+          y: b.y - (chapel ? 0.28 : 1) * 0.8 - neck.y,
+        }
+        expect(cutGutter(p, b, under, g.houses, cut)).toBe(true)
+      }
+  }
+})
 
 test('雨の泥跡は前庭に残り、石敷きの玄関、荷車の通り道、屋根を失った回廊では途切れる', () => {
   const g = rain()

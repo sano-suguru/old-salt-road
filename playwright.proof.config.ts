@@ -16,6 +16,7 @@ export default defineConfig({
     'awning.gallery.ts',
     'hazards.gallery.ts',
     'nearview.gallery.ts',
+    'eaves.gallery.ts',
     'proof.gallery.ts',
     'zoom.gallery.ts',
   ],

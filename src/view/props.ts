@@ -252,7 +252,7 @@ export function prop(
   if (treatment(p, b, cut)) return
   if (b.id.startsWith('road-') && roadside(p, b, cut || obstructing, g.roads, g.player)) return
   if (b.name === '教会の雨樋' || b.name === '町の雨樋' || b.name === '雨樋') {
-    gutter(p, g, b)
+    gutter(p, g, b, cut || obstructing)
     return
   }
   switch (b.kind) {
