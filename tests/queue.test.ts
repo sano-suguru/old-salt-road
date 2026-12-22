@@ -77,6 +77,7 @@ it.skipIf(process.platform !== 'linux')(
       await single(['lint', 'src'], scan, quick, 'lint src')
       await single(['format:check', 'src'], scan, quick, 'format:check src')
       await single(['test:quick'], cpu, quick)
+      await single(['test:compose'], cpu, quick, 'test:compose')
       await single(['test', 'tests/expedition.test.ts'], cpu, quick)
       // 一括検査はscanの共有が終わるまで待つ。試し撮り同士は別の作業ツリーでも重ねない。
       const shot = join(cwd, 'scripts')

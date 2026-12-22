@@ -3,7 +3,7 @@ import { compose } from '../src/view/scene'
 import { valley518 } from './valleyFixture'
 
 // 描画準備だけを比較するための短い試走。30 Hzの更新やGPU転送は含まない。
-// 同じ地図を使い、切り取りが変わって地面を作り直した回数も比較できる。
+// 同じ地図を使い、切り取りが変わって背景を組み直した回数も比較できる。
 const g = start(valley518(), 518, '従士')
 const route = [
   ['林', 423, 460, 12],
