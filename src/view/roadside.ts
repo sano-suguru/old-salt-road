@@ -1,4 +1,5 @@
 import { trail } from './direction'
+import { cargo, tag, wheel } from './consignment'
 import type { Prop, Land, Pos } from '../game/model'
 import { type Paint, beam, dark, wood, oak, iron, cream, rock, tau, tone } from './paint'
 import { mat, noise } from './palette'
@@ -48,7 +49,7 @@ function frame(p: Paint, b: Pos, angle: number) {
   return { box, rod, ground }
 }
 
-type Frame = ReturnType<typeof frame>
+export type Frame = ReturnType<typeof frame>
 const sides = [-1, 1]
 
 function milestone({ box, rod }: Frame, cut: boolean) {
@@ -102,44 +103,40 @@ function cairn({ box, ground }: Frame, flank: number) {
   }
 }
 
-function wheel({ box, rod }: Frame, u: number, v: number, flat: boolean) {
-  const z = flat ? 0.12 : 0.58
-  box(u, v, z - 0.11, 0.22, flat ? 0.22 : 0.36, flat ? 0.29 : 0.22, beam)
-  for (let i = 0; i < 12; i++) {
-    const t = (tau * i) / 12,
-      next = (tau * (i + 1)) / 12
-    const x = 0.56 * Math.cos(t),
-      y = 0.56 * Math.sin(t),
-      dx = 0.56 * Math.cos(next) - x,
-      dy = 0.56 * Math.sin(next) - y
-    rod(u + x, v + (flat ? y : 0), z + (flat ? 0 : y), dx, flat ? dy : 0, flat ? 0 : dy, 0.13, iron)
-    rod(
-      u + x * 0.88,
-      v + (flat ? y * 0.88 : 0),
-      z + (flat ? 0 : y * 0.88),
-      dx * 0.88,
-      flat ? dy * 0.88 : 0,
-      flat ? 0 : dy * 0.88,
-      0.084,
-      oak,
-    )
-    if (i % 3 !== 1) rod(u, v, z, x * 0.88, flat ? y * 0.88 : 0, flat ? 0 : y * 0.88, 0.076, wood)
-  }
-}
-
 function trace(f: Frame, b: Prop) {
   const { ground, box, rod } = f
+  // clues の手掛かりが足元にも見える。小径だけは道標の番号とは別に数える。
+  const n = b.id.endsWith('-cut-trace') ? 0 : Number(b.id.split('-')[2])
   switch (b.name) {
     case '外れた車輪':
       wheel(f, 0, 0, true)
-      for (let i = 0; i < 4; i++) ground(0.52 + i * 0.15, 0.69 - i * 0.19, 0.31, 0.084, oak, i)
+      if (n === 1 || n === 5) {
+        for (let i = 0; i < 20; i++) {
+          const x = noise(b.x, i),
+            y = noise(i, b.y)
+          ground(
+            0.4 + x * (n === 5 ? 2 : 0.46),
+            y * 0.46 - 0.18,
+            0.18,
+            0.11,
+            i % 2 ? cream : 0xc6b498,
+            y * 3,
+          )
+        }
+      } else
+        for (let i = 0; i < (n === 8 ? 9 : 4); i++)
+          ground(0.52 + i * 0.15, 0.69 - i * 0.19, 0.31, 0.084, oak, i)
       break
     case '猟犬の足跡':
     case '蹄の跡': {
       const dog = b.name === '猟犬の足跡'
+      const circle = dog ? n === 2 : n === 3
+      const stride = dog ? (n === 6 ? 0.72 : 0.46) : 0.69
+      const spread = n === 0 ? 0.11 : 0.39
       for (let i = -4; i <= 4; i++) {
-        const x = i * (dog ? 0.46 : 0.69),
-          y = Math.sin(i * 0.68) * 0.39 + (i % 2 ? 0.15 : -0.15)
+        const a = (i * tau) / 9
+        const x = circle ? 1.08 * Math.cos(a) : i * stride,
+          y = (circle ? 0.78 * Math.sin(a) : Math.sin(i * 0.68) * spread) + (i % 2 ? 0.15 : -0.15)
         ground(x, y, 0.17, 0.22, 0x503922)
         if (dog) {
           for (let j = -1; j <= 1; j++)
@@ -149,16 +146,43 @@ function trace(f: Frame, b: Prop) {
           ground(x - 0.071, y, 0.19, 0.16, 0xb39063)
         }
       }
+      if ((dog && circle) || (!dog && n === 4)) {
+        for (let i = 0; i < (dog ? 9 : 7); i++) {
+          const a = (tau * i) / 9
+          ground(
+            0.285 * Math.cos(a),
+            0.26 * Math.sin(a) + (dog ? 0 : 0.72),
+            0.235,
+            0.12,
+            iron,
+            a + Math.PI / 2,
+          )
+        }
+      }
+      if (!dog && n === 2)
+        for (let i = 0; i < 14; i++)
+          ground(
+            noise(i, b.x) * 1.48 - 0.71,
+            noise(b.y, i) * 0.58 - 0.95,
+            0.38,
+            0.083,
+            ochre,
+            i * 4,
+          )
       break
     }
     case '野ざらしの骨':
       box(0, 0, 0, 0.36, 0.32, 0.27, cream, mat.plaster, 0.28)
       for (const j of sides) {
         box(0.16, j * 0.08, 0.11, 0.071, 0.092, 0.11, iron)
-        for (let i = 0; i < 4; i++)
+        for (let i = 0; i < (n === 8 ? 1 : 4); i++)
           rod(-0.37 - i * 0.13, 0, 0.21, 0.057, 0.38 * j, -0.16, 0.087, cream)
       }
       rod(-0.21, 0, 0.16, -0.86, -0.02, 0.01, 0.11, 0xd4ba8c)
+      if (n === 4) box(-0.87, -0.29, 0.19, 0.42, 0.55, 0.075, iron, 0, 0.6)
+      if (n === 7)
+        for (let i = 0; i < 8; i++)
+          ground(noise(b.y, i) * 0.7, 0.2 + noise(i, b.x) * 0.33, 0.17, 0.11, 0xc27737, i * 4)
       for (let i = 0; i < 8; i++) {
         const x = noise(i, b.x) * 3 - 1.45,
           y = noise(i, b.y) * 1.9 - 0.95
@@ -170,17 +194,36 @@ function trace(f: Frame, b: Prop) {
         ground(0, s * 0.52, 4.7, 0.16, 0x6d5338, 0.03 * s)
         ground(0.36, s * 0.34, 3.56, 0.09, 0xc49155, 0.04 * s)
       }
-      box(0.7, 0.26, 0, 0.94, 0.081, 0.09, beam, 0, 1.2)
-      box(1, 1, 0, 0.26, 0.89, 0.085, wood, mat.wood, -0.37)
+      if (n === 2) {
+        for (const s of sides) box(0.71 * s, 0, 0, 0.257, 2.04, 0.16, beam, mat.wood, s * 0.11)
+      } else if (n === 4) {
+        box(0.85, 0.54, 0, 0.45, 1.48, 0.14, wood, mat.wood, -0.3)
+        box(0.73, 0.42, 0.14, 0.081, 0.74, 0.032, cream, mat.plaster, -0.26)
+      } else {
+        box(0.7, 0.26, 0, 0.94, 0.081, 0.09, beam, 0, 1.2)
+        box(1, 1, 0, 0.26, 0.89, 0.085, wood, mat.wood, -0.37)
+      }
       break
     default: {
       const chips = b.name === '鋸屑'
+      const ashes = chips && n === 7
+      const rut = !chips && n === 3
       for (let i = 0; i < 48; i++) {
         const r = noise(i, b.x),
           s = noise(b.y, i),
           x = (r - 0.5) * 3.8,
-          y = (s - 0.5) * (2 - r * 1.5)
-        const color = chips ? (i % 3 === 0 ? cream : 0xe0ae58) : i % 3 === 0 ? 0x5ca397 : 0xaa572e
+          y = rut ? s * 0.37 - 0.84 : (s - 0.5) * (2 - r * 1.5)
+        const color = ashes
+          ? i % 2
+            ? 0x43352e
+            : 0x786657
+          : chips
+            ? i % 3 === 0
+              ? cream
+              : 0xe0ae58
+            : i % 3 === 0
+              ? 0x5ca397
+              : 0xaa572e
         ground(x, y, 0.17 + 0.15 * s, 0.071 + 0.08 * r, color, r * 7)
       }
     }
@@ -206,8 +249,18 @@ export function roadside(p: Paint, b: Prop, cut: boolean, roads: Land['roads'] =
         cut ||= ahead >= 0 && ahead < 1.84 && Math.abs(dx * p.cos - dy * p.sin) < 0.62
       }
       milestone(frame(p, b, angle), cut)
-      if (footway && !cut) branch(frame(p, b, footway.angle))
+      if (footway && !cut) {
+        branch(frame(p, b, footway.angle))
+        if (b.name.endsWith('の荷札')) {
+          const high = !b.name.includes('　街道に')
+          const reverse = Math.cos(footway.angle - angle) < 0
+          const direction = high ? footway.angle : angle + (reverse ? Math.PI : 0)
+          tag(frame(p, b, direction), high, reverse)
+        }
+      }
     }
+  } else if (b.kind === 'crate' && b.id.endsWith('-chest') && b.name !== '旅人の木箱') {
+    cargo(frame(p, b, b.angle ?? 0), b)
   } else if (b.kind === 'roof') {
     const angle = b.w > b.h ? 0 : Math.PI / 2
     shed(frame(p, b, angle), Math.max(b.w, b.h), Math.min(b.w, b.h), cut, b.id.split('-')[1])
@@ -360,6 +413,8 @@ function ruins(f: Frame, b: Prop, cut: boolean) {
       }
       break
     case '尾根の柵':
+    case '厩の柵':
+    case '税小屋の柵':
       for (const j of [-1, 0, 1]) {
         const x = j * (w * 0.5 - 0.13)
         box(x, 0, -0.06, 0.19, d, 1.36 + 0.11 * j, wood, mat.wood)

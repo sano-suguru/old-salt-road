@@ -1,6 +1,6 @@
 import design from '../../data/design.json'
-import { stack } from '../game/catalog'
-import { distance, pos, region, type Land, type Pos, type Prop } from '../game/model'
+import { wayfarers, shoulder, footpath, type Halt, type Fork } from './wayfarers'
+import { distance, type Land, type Pos, type Prop } from '../game/model'
 import { worldRoll } from './random'
 import { cartRadius } from './space'
 import { ridge } from './ridge'
@@ -15,7 +15,7 @@ type Roadside = {
   woods: string
   density: number
   cover: string[]
-  salvage: string[]
+  gap: [string, string]
 }
 const profiles: Record<string, Roadside> = {
   DA: {
@@ -25,7 +25,7 @@ const profiles: Record<string, Roadside> = {
     woods: '樅',
     density: 14,
     cover: ['風倒木', '炭窯跡'],
-    salvage: ['wood', 'plank'],
+    gap: ['風倒木', '炭窯跡'],
   },
   AB: {
     fork: 5,
@@ -34,7 +34,7 @@ const profiles: Record<string, Roadside> = {
     woods: '樅',
     density: 11,
     cover: ['尾根の柵', '風倒木'],
-    salvage: ['arrow', 'leather'],
+    gap: ['尾根の柵', '尾根の柵'],
   },
   BC: {
     fork: 6,
@@ -43,7 +43,7 @@ const profiles: Record<string, Roadside> = {
     woods: '樅',
     density: 2,
     cover: ['崩れた石垣', '旧坑口'],
-    salvage: ['iron', 'rope'],
+    gap: ['崩れた石垣', '赤錆の岩'],
   },
   BE: {
     fork: 2,
@@ -52,7 +52,7 @@ const profiles: Record<string, Roadside> = {
     woods: '楡',
     density: 3,
     cover: ['厩の跡', '崩れた石垣'],
-    salvage: ['straw', 'rope'],
+    gap: ['厩の柵', '厩の跡'],
   },
   DE: {
     fork: 5,
@@ -61,7 +61,7 @@ const profiles: Record<string, Roadside> = {
     woods: '楡',
     density: 3,
     cover: ['放棄された荷車', '税小屋跡'],
-    salvage: ['wheel', 'cloth'],
+    gap: ['崩れた石垣', '税小屋の柵'],
   },
   EF: {
     fork: 1,
@@ -70,7 +70,7 @@ const profiles: Record<string, Roadside> = {
     woods: '柳',
     density: 4,
     cover: ['橋脚', '風倒木'],
-    salvage: ['rope', 'plank'],
+    gap: ['風倒木', '橋脚'],
   },
   CF: {
     fork: 2,
@@ -79,7 +79,7 @@ const profiles: Record<string, Roadside> = {
     woods: '柳',
     density: 3,
     cover: ['赤錆の岩', '放棄された荷車'],
-    salvage: ['iron', 'nail'],
+    gap: ['赤錆の岩', '赤錆の岩'],
   },
 }
 
@@ -114,8 +114,6 @@ function line(points: Pos[]) {
   return { length, station, near }
 }
 
-type Station = ReturnType<ReturnType<typeof line>['station']>
-
 function bearing(radians: number) {
   return ['東', '南東', '南', '南西', '西', '北西', '北', '北東'][
     (Math.round((4 * radians) / Math.PI) + 8) % 8
@@ -125,25 +123,46 @@ function arrow(name: string, angle: number, metres: number) {
   return bearing(angle) + '・' + name + 'まで' + Math.round(metres) + 'm'
 }
 
-// 真ん中を通る人と死者には余裕がある。両輪を通すには狭い。
-function squeeze(g: Land, id: string, name: string, s: Pick<Station, 'side' | 'angle'>) {
-  for (const side of [-1, 1])
+// 道の法線に対し角を一つずつ寄せる。倒木や石積みが長くても、足元の隙間は
+// 1.36 m。沢には水に入る手前と上がった側だけに赤錆の岩を残す。
+function squeeze(
+  g: Land,
+  id: string,
+  plan: Roadside,
+  cut: ReturnType<typeof line>,
+  clearings: Pos[],
+) {
+  const wet = id === 'CF'
+  const s = cut.station(cut.length / 2)
+  const vertical = Math.abs(Math.cos(s.angle)) > Math.SQRT1_2
+  for (const side of [-1, 1]) {
+    const name = plan.gap[side < 0 ? 0 : 1]
+    const stone = name === '赤錆の岩' || name === '炭窯跡'
+    const length = stone ? 1.64 : side < 0 ? 3.1 : 2.25
+    const width = stone ? 1.26 : name.endsWith('柵') ? 0.47 : 0.84
+    const w = vertical ? width : length,
+      h = vertical ? length : width
+    const point = wet ? cut.station(side < 0 ? 156 : 184).side(side * 1.22) : s.side(side * 0.68)
+    point.x -= (side * Math.sign(Math.sin(s.angle)) * w) / 2
+    point.y += (side * Math.sign(Math.cos(s.angle)) * h) / 2
+    if (wet) clearings.push(point)
     g.props.push({
-      ...s.side(side * 1.25),
-      id: id + '-edge' + side,
+      ...point,
+      id: 'road-' + id + '-' + plan.fork + '-cut-edge' + side,
       kind: 'stone',
       name,
-      angle: s.angle + Math.PI / 2,
-      w: 1.1,
-      h: 1.1,
+      w,
+      h,
       hp: 1,
       items: [],
     })
+  }
 }
 
 export function roadside(g: Land, seed: number) {
-  const dead = new Map(design.regions.map((r) => [r.id, r.undead]))
-  const actors = new Map(g.actors.map((a) => [a.id, a]))
+  const halts: Halt[] = []
+  const forks: Fork[] = []
+  const halfBox = Math.hypot(shoulder.width, shoulder.depth) / 2
   for (const [i, { ends }] of design.roads.entries()) {
     const id = ends.join(''),
       plan = profiles[id]!
@@ -167,6 +186,8 @@ export function roadside(g: Land, seed: number) {
     const [from, to] = ends.map((key) => design.regions.find((r) => r.id === key)!.name)
     const middle = cut.station(cut.length / 2)
     const clearings = [...stops.map((s) => s.side()), middle.side()]
+    const branch: Fork = { posts: [], note: '' }
+    forks.push(branch)
     const offset = Math.floor(draw('ruins', 'abandoned') * 2)
     for (let n = 1; n < count; n++) {
       const stop = stops[n]!,
@@ -202,11 +223,14 @@ export function roadside(g: Land, seed: number) {
       if (id === 'EF') flank = -1
       // 曲がり角では進行方向の法線が隣の区間を横切り得る。箱と石垣の
       // 半対角に通行幅を足して調べ、目印を動かさず一組だけ外側へ寄せる。
-      const cache = n === 2 || n === count - 2
+      const cache = n === 2 || n === 3 || n === count - 3 || n === count - 2
       const lane = route.cart ? cartRadius : 0.3
       const clear = (s: number) =>
         !path.near(side(s * 4.8), 1.8 + lane) &&
-        (!cache || !path.near(side(s * 5.9, -2.5), 0.57 + lane))
+        (!cache ||
+          [-1, 1].every(
+            (k) => !path.near(side(s * shoulder.across, k * shoulder.along), halfBox + lane),
+          ))
       if (!end && !clear(flank) && clear(-flank)) flank = -flank
       clearings.push(side(flank * 6))
       const notice = [arrow(from!, angle + Math.PI, m), arrow(to!, angle, path.length - m)]
@@ -216,37 +240,42 @@ export function roadside(g: Land, seed: number) {
       }
       if (!route.cart && (n === 1 || n === 4 || n === count - 1))
         notice.push(id === 'AB' ? '尾根は徒歩　荷車は町へ' : '崖は徒歩　荷車は葦原へ')
-      put('sign', 'sign', notice.join('　'), side(flank * 2.3), 0.45, 0.45)
-      put('trace', 'sign', plan.trace, side(), 0.6, 0.6)
-      const cover = plan.cover[(n + offset) % 2]!
+      const post = put('sign', 'sign', notice.join('　'), side(flank * 2.3), 0.45, 0.45)
+      if (end) branch.posts.push(post)
+      const trace = put('trace', 'sign', plan.trace, side(), 0.6, 0.6)
+      // 街道で同じ景色が延々と交互に現れないよう、隣り合う二か所ごとに並びを変える。
+      const pair = Math.floor((n - 1) / 2)
+      const flip = pair > 0 && draw('ruins', 'shelter', pair) < 0.5 ? 1 : 0
+      const cover = plan.cover[(n + offset + flip) % 2]!
       put('cover', 'stone', cover, side(flank * 4.8), vertical ? 0.8 : 3.5, vertical ? 3.5 : 0.8)
-      if (['厩の跡', '税小屋跡', '旧坑口', '炭窯跡'].includes(cover) || id === 'DA')
+      const roof = ['厩の跡', '税小屋跡', '旧坑口', '炭窯跡'].includes(cover) || id === 'DA'
+      if (n === fork + 1) {
+        if (id === 'DA' && cover === '風倒木') branch.note = '街道に干し場'
+        else if (roof) branch.note = '街道に' + cover + 'の庇'
+        else if (id === 'CF') branch.note = '浅瀬は濡れる'
+        else branch.note = '街道に' + cover
+      }
+      if (roof)
         put('roof', 'roof', '街道の庇', side(flank * 6), vertical ? 2.6 : 3.5, vertical ? 3.5 : 2.6)
       if (id === 'DA' && cover === '風倒木')
         put('rack', 'hearth', '干し場', side(flank * 6, 1.2), 0.8, 0.8)
       if (n === fork) {
-        put('cut-trace', 'sign', plan.trace, middle.side(), 0.6, 0.6, middle.angle)
-        if (id !== 'CF') squeeze(g, key + '-cut', plan.cover[0]!, middle)
+        const mark = put('cut-trace', 'sign', plan.trace, middle.side(), 0.6, 0.6, middle.angle)
+        squeeze(g, id, plan, cut, clearings)
+        // 荷の置き場に樹冠をかぶせない。荷が本線にある世界でも柵を回れる。
+        clearings.push(middle.side(flank * footpath.across))
+        halts.push({ road: id, trace: mark, flank, cover: plan.trail, cut: true, fork: branch })
       }
       if (!route.cart && n === 4) ridge(g, id, side(0, 8))
-      // 残された荷を囲む死者は両端の地域の街道枠から移す。総数や初動の群れは変えない。
-      if (cache) {
-        const box = put('chest', 'crate', '旅人の木箱', side(flank * 5.9, -2.5), 0.8, 0.8)
-        box.items.push(
-          stack(
-            box.id + '-i0',
-            plan.salvage[Math.floor(draw(key, 'cargo') * plan.salvage.length)]!,
-          ),
-        )
-        const area = region(box)
-        for (const along of [-4.3, 3.9]) {
-          const index = dead.get(area)! - 1
-          dead.set(area, index)
-          const a = actors.get(area + '-dead' + index)!
-          const p = side(flank * (2 + draw(a.id, 'shoulder')), along)
-          Object.assign(a, p, { home: pos(p), angle: angle - (flank * Math.PI) / 2 })
-        }
-      }
+      if (cache)
+        halts.push({
+          road: id,
+          trace,
+          flank,
+          cover,
+          cut: false,
+          fork: n === fork + 1 ? branch : undefined,
+        })
     }
     // 林縁の疎な列と奥の木立。一区画の樹種・密度を共有し、近道と退避場所は空ける。
     const pass = route.cart ? undefined : stops[4]!.side(0, 8)
@@ -342,4 +371,6 @@ export function roadside(g: Land, seed: number) {
     cart: false,
     points: [at(1480, 390), at(1487.8, 390), at(1487.8, 410), at(1480, 410)],
   })
+  wayfarers(g, seed, halts)
+  for (const branch of forks) for (const post of branch.posts) post.name += '　' + branch.note
 }

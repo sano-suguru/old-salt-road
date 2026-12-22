@@ -9,6 +9,8 @@ import { blocked, nearby } from '../src/world/space'
 import { at, water } from '../src/world/terrain'
 
 // OSR_DETOUR=1 nice -n 12 pnpm test tests/detours.test.ts --maxWorkers=1
+// OSR_DETOUR=return は街道だけ反対の地域から入る。
+const returning = process.env.OSR_DETOUR === 'return'
 // 08B・26 C04・27。区間ごとに出発地点と作中時刻を指定する。敵・天候・装備は
 // 生成直後のまま。プレイヤーを動かすのは30Hzの入力と実際の階段の操作だけ。
 type Point = [number, number]
@@ -184,15 +186,27 @@ function caches(land: Land): Walk[] {
     if (!b.id.startsWith('road-') || !b.id.endsWith('-chest')) continue
     const trace = land.props.find((p) => p.id === b.id.replace(/chest$/, 'trace'))!
     const foes = land.actors.filter((a) => human(a) && distance(a, trace) < 7).map((a) => a.id)
-    expect(foes.length).toBeGreaterThanOrEqual(2)
-    // 木箱の反対側の路肩を使い、死者が道を塞ぐ前に走り抜ける。
+    expect(foes.length).toBeGreaterThanOrEqual(1)
+    expect(foes.length).toBeLessThanOrEqual(3)
+    // 木箱の反対側の路肩を使う。小径に見張りがいれば、狭い切れ目を避けて柵の外から回る。
     const x = Math.cos(trace.angle!),
       y = Math.sin(trace.angle!)
-    const offset = 0.8 * Math.sign((b.x - trace.x) * y - (b.y - trace.y) * x)
-    const edge = (d: number): Point => [trace.x + x * d - y * offset, trace.y + y * d + x * offset]
-    routes.push({ name: b.id, hour: 14, start: edge(-10), route: [edge(10)], foes })
+    const side = Math.sign((b.x - trace.x) * y - (b.y - trace.y) * x)
+    const edge = (d: number, away = 0.8): Point => [
+      trace.x + x * d - y * side * away,
+      trace.y + y * d + x * side * away,
+    ]
+    const cut = b.id.endsWith('-cut-chest') && blocked(land, trace, 0.9)
+    const out = returning ? -1 : 1
+    const route = cut
+      ? [edge(-4 * out, 4.35), edge(4 * out, 4.35), edge(10 * out)]
+      : [edge(10 * out)]
+    routes.push({ name: b.id, hour: 14, start: edge(-10 * out), route, foes })
   }
   expect(routes).toHaveLength(14)
+  const guards = routes.flatMap((r) => r.foes)
+  expect(guards).toHaveLength(28)
+  expect(new Set(guards).size).toBe(28)
   return routes
 }
 
@@ -309,7 +323,7 @@ function pass(land: Land, job: Job, path: Walk) {
   }
 }
 
-it.runIf(process.env.OSR_DETOUR === '1')(
+it.runIf(process.env.OSR_DETOUR === '1' || returning)(
   '27　全職で12種16体の住処と街道の群れを討伐せずに通過',
   () => {
     const land = generate(518)
@@ -319,7 +333,8 @@ it.runIf(process.env.OSR_DETOUR === '1')(
     expect(
       new Set(land.actors.filter((a) => ids.has(a.id) && human(a)).map((a) => a.name)).size,
     ).toBe(4)
-    mkdirSync('coverage/detours', { recursive: true })
+    const output = returning ? 'coverage/detours-return' : 'coverage/detours'
+    mkdirSync(output, { recursive: true })
     const startTime = process.threadCpuUsage()
     for (const job of ['従士', '弓兵', '工兵', '修道騎士'] as const) {
       const errors: string[] = []
@@ -331,7 +346,7 @@ it.runIf(process.env.OSR_DETOUR === '1')(
           errors.push(String(error))
         }
       writeFileSync(
-        'coverage/detours/' + job + '.json',
+        output + '/' + job + '.json',
         JSON.stringify({ seed: 518, rows, errors }, null, 2),
       )
       const elapsed = process.threadCpuUsage(startTime)

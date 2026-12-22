@@ -116,3 +116,30 @@ it('03 車道の曲がり角を両輪が曲がり、脇道では轍が途切れ�
     expect(Math.hypot(line[2] - next[0], line[3] - next[1])).toBeLessThan(0.66)
   }
 })
+
+it('01B　矢や藁束を分けると箱の上も減り、別の品をしまっても復元しない', () => {
+  const p = new Paint()
+  const crates = g.props.filter((b) => b.id.startsWith('road-') && b.kind === 'crate')
+  expect(crates).toHaveLength(14)
+  for (const box of crates) {
+    const stack = box.items[0]!
+    const draw = (items: typeof box.items) => {
+      p.start(camera, 0)
+      expect(roadside(p, { ...box, items }, false), box.name).toBe(true)
+      expect(p.data.subarray(0, 28 * p.count).every(Number.isFinite), box.name).toBe(true)
+      return p.count
+    }
+    const full = draw(box.items),
+      empty = draw([])
+    expect(full).toBeGreaterThan(empty)
+    if (stack.count > 1) {
+      const part = draw([{ ...stack, count: 1 }])
+      expect(part).toBeLessThan(full)
+      expect(part).toBeGreaterThan(empty)
+    }
+    expect(draw([{ ...stack, id: 'other' }])).toBe(empty)
+  }
+  const old = { ...crates[0]!, name: '旅人の木箱' }
+  p.start(camera, 0)
+  expect(roadside(p, old, false)).toBe(false)
+})
