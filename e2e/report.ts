@@ -2,43 +2,13 @@ import { globSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 // 短い予行と本計測を同じ表にまとめない。個々の試行は残し、遅い一回も読めるようにする。
-type Run = {
-  place: string
-  width: number
-  height: number
-  renderer: string
-  browser: string
-  os: string
-  power: string
-  quick: boolean
-  low: boolean
-  n: number
-  frames: { n: number; mean: number; p95: number; p99: number; slow: number }
-  tick: { p95: number }
-  fight: { p95: number }
-  prepare: { p95: number }
-  gpu?: { p95: number } | null
-  crowd: number
-  drawn: number
-  errors: string[]
-}
+import { assess, type Trial } from './trials.ts'
 const root = process.argv[2] ?? 'coverage/scene-results'
-const values: Run[] = globSync(join(root, '*', 'result.json'))
+const values: Trial[] = globSync(join(root, '*', 'result.json'))
   .toSorted()
   .map((file) => JSON.parse(readFileSync(file, 'utf8')))
-if (!values.length) throw Error('計測結果が見つかりません')
+const report = assess(values)
 const first = values[0]!
-if (
-  values.some(
-    (v) =>
-      v.quick !== first.quick ||
-      v.renderer !== first.renderer ||
-      v.browser !== first.browser ||
-      v.os !== first.os ||
-      v.power !== first.power,
-  )
-)
-  throw Error('計測条件が混在しています')
 console.log(
   first.quick ? '予行（1秒＋4秒）' : '本計測（15秒＋90秒）',
   first.os,
@@ -46,7 +16,13 @@ console.log(
   first.power,
 )
 console.log(first.renderer)
-console.log('時間はms。保存・再読込を含む成否はPlaywrightの終了結果を確認してください。')
+console.log(
+  first.build ?? 'ビルド未記録',
+  first.machine ?? '区分未記録',
+  (first.bytes / 2 ** 30).toFixed(2) + ' GiB',
+  values.length + '/' + report.total + '件',
+)
+console.log('時間はms。保存前後の全状態比較と再開まで完了した試行に○を表示。')
 const ms = (v: number) => v.toFixed(2)
 console.table(
   values.map((v) => ({
@@ -65,5 +41,22 @@ console.table(
     GPU95: v.gpu ? ms(v.gpu.p95) : '—',
     群れ: v.drawn + '/' + v.crowd,
     例外: v.errors.length,
+    復帰: v.recovered ? '○' : '未確認',
   })),
 )
+
+if (report.speed) {
+  const { target, timed, over } = report.speed
+  console.log(
+    first.machine,
+    'の対象品質でp95が',
+    target,
+    'msを超えた試行',
+    over.length + '/' + timed,
+    '件（150体の限界試験は速度判定から除外）',
+  )
+  for (const id of over) console.log(id)
+} else {
+  console.log('実機の速度判定を保留。' + report.reasons.join('、'))
+  for (const id of report.invalid) console.log('要確認', id)
+}
