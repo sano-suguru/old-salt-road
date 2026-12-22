@@ -23,7 +23,7 @@ import { map } from './ui/map'
 import {
   cargoPrompt,
   choices,
-  doorPrompt,
+  buildingPrompt,
   pile,
   reach,
   subject,
@@ -654,7 +654,8 @@ window.addEventListener('keydown', (e) => {
   }
   if (pane) return
   if (k === 'KeyC') p.crouch = !p.crouch
-  if (k === 'KeyE') {
+  // 設置中に押した調査キーを、確定や右クリック取消後の開閉に渡さない。
+  if (k === 'KeyE' && !building) {
     if (p.rest) wake = true
     else if (settings.toggle) interact(true)
     else held = g.tick
@@ -719,7 +720,9 @@ function focus(g: Game, center: { x: number; y: number }) {
   return ranged
 }
 function tick(g: Game) {
-  if (held >= 0 && g.tick - held >= 12) {
+  // stepで刻が進む前に、これから処理する12刻目の入力を長押しと決める。
+  // 次の固定更新を待つと、ちょうど12刻で離した場合だけ短押しになる。
+  if (held >= 0 && g.tick + 1 - held >= 12) {
     held = -1
     interact(true)
   }
@@ -890,6 +893,7 @@ function draw(g: Game, alpha: number) {
       '　' +
       (plan.error || plan.hint || costText(building) + '　支持 ' + (plan.b.supports?.length ?? 0))
   else if (!pane) {
+    const entry = target && buildingPrompt(g, target, settings.toggle)
     const next = target && harvestHint(g, target)
     // 調べた直後の通知と操作欄に同じ時刻を二度出さない。
     const announced = !manual && g.tick < g.until && g.notice === next
@@ -903,8 +907,8 @@ function draw(g: Game, alpha: number) {
             ? drops.length > 1
               ? '足元の荷を選ぶ　' + drops.length + '組'
               : subject(selected)
-            : target?.kind === 'door'
-              ? doorPrompt(g, target)
+            : entry
+              ? entry
               : target?.kind === 'cart' || target?.kind === 'boat'
                 ? cargoPrompt(g, target)
                 : target?.kind === 'sign'
