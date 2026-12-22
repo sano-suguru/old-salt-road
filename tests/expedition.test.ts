@@ -473,7 +473,8 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
       }
       if (id === 'A' || id === 'F') {
         if (id === 'F') {
-          if (pilgrim) stand(300, true)
+          // 鎖の先の狭い点検廊へ走り込む前に、階段側で間合いを取りながら死者を迎え撃つ。
+          stand(300, true)
           floor([-5, 2])
           expect(act('点検廊の鎖', '鎖を外す').open).toBe(true)
           floor([-6, 0])
