@@ -3,6 +3,6 @@ import proof from './playwright.proof.config'
 
 export default defineConfig({
   ...proof,
-  testMatch: ['wildlife.gallery.ts', 'throng.gallery.ts'],
+  testMatch: ['wildlife.gallery.ts', 'throng.gallery.ts', 'stalking.gallery.ts'],
   outputDir: 'coverage/wildlife',
 })

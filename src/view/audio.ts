@@ -1,4 +1,4 @@
-import { footfalls } from './footfalls'
+import { footfalls, footfallCaption } from './footfalls'
 import { windPhase, gust as windStrength } from '../game/sky'
 import { audibility } from '../world/acoustics'
 import { distance, type Actor, type Game, type Noise, type Pos } from '../game/model'
@@ -291,7 +291,13 @@ export function listen(
     for (const { event, walker } of footfalls(g, heardThrough)) {
       const mix = volumeAt(g, event)
       if (mix && (!loudest || mix.level > loudest.level)) {
-        loudest = { event, walker, priority: 0, until: g.tick + 15, ...mix }
+        loudest = {
+          event,
+          walker,
+          priority: 0,
+          until: g.tick + footfallCaption(event.name),
+          ...mix,
+        }
       }
     }
     if (loudest) incoming.push(loudest)

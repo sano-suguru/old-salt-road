@@ -3,6 +3,13 @@ import { pos, type Actor, type Game, type Noise } from '../game/model'
 // 描画と共有する一コマの振れ角。人型と常歩は10 Hz、突進だけ15 Hz。
 export const gaitRate = { dead: 1.15, walk: 0.75, charge: 1.36 }
 
+// 片足を引く間隔は5〜6コマ。次の接地直前まで字幕を保ち、左右の方向を読み取れるようにする。
+export function footfallCaption(name: string) {
+  return name === '具足の音' || name === '足を引きずる'
+    ? Math.ceil((2 * Math.PI) / gaitRate.dead) * 3 - 1
+    : 15
+}
+
 type Footfall = { event: Noise; walker: Actor; fraction: number }
 
 // 歩きは引きずる片足、駆け足と蹄は両足。音は足が下りたコマで一度だけ作る。
