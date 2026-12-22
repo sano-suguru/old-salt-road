@@ -85,7 +85,7 @@ function reset() {
   last = performance.now()
   timebase.reset(last)
   motion.clear()
-  budget.reset()
+  budget.reset(settings.low)
 }
 function close() {
   write('danger', '')

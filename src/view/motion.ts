@@ -38,12 +38,17 @@ export class Budget {
   private stable = 0
   private elapsed = 0
   private samples: number[] = []
-  reset() {
+  private low = false
+  reset(low = this.low) {
+    if (this.low !== low) this.level = 0
+    this.low = low
     this.elapsed = 0
     this.stable = 0
     this.samples.length = 0
   }
   measure(ms: number) {
+    // 手動で軽量を選んだ間の遅延を、通常に戻した後の低減に使わない。
+    if (this.low) return
     this.samples.push(ms)
     this.elapsed += ms
     if (this.elapsed < 2000) return
