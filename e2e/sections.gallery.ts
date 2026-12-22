@@ -283,3 +283,67 @@ test('22B 炭焼き林と浅瀬の遠くの枝、視点を戻すと元の姿', a
     ),
   )
 })
+
+for (const place of ['village', 'woods', 'chapel', 'siege', 'fort', 'town'] as const)
+  test('20　画面外の面を除いても影と縁が一致　' + place, async ({ page }) => {
+    await page.goto('/e2e/frames.ts')
+    const samples = await page.evaluate(async (name) => {
+      const { valley518 } = await import('../tests/valleyFixture.ts')
+      const { start, step } = await import('../src/game/simulation.ts')
+      const { crowd, advance } = await import('./crowds.ts')
+      const { pipeline, margin } = await import('../src/view/batch.ts')
+      const { compose } = await import('../src/view/scene.ts')
+      const { Paint } = await import('../src/view/paint.ts')
+      const { trim } = await import('../src/view/horizon.ts')
+      const { readPixels } = await import('./frames.ts')
+      const canvas = document.createElement('canvas')
+      canvas.width = 640
+      canvas.height = 360
+      const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true })!
+      const render = pipeline(gl)
+      const g = start(valley518(), 518, '従士')
+      const scene = crowd(g, name)
+      const input = {
+        x: 0,
+        y: 0,
+        run: false,
+        attack: false,
+        push: false,
+        guard: false,
+        aim: g.player,
+      }
+      for (let tick = 0; tick < 90; tick++) {
+        advance(scene)
+        step(g, input)
+      }
+      const frames: { before: number; after: number }[] = []
+      // 一度用意した同じ絵で比較する。破壊の飛沫と直前の動きも共有する。
+      const draw = compose(
+        (...args) => {
+          const bg = args[7],
+            c = args[2]
+          if (!(bg instanceof Paint)) throw Error('背景の更新なし')
+          const before = bg.count
+          render(...args)
+          const all = readPixels(gl, 640, 360)
+          trim(bg, c.x, c.y, margin)
+          render(...args)
+          const shown = readPixels(gl, 640, 360)
+          const at = shown.findIndex((pixel, i) => pixel !== all[i])
+          if (at !== -1)
+            throw Error([name, c.angle, c.k, at % 640, 359 - Math.floor(at / 640)].join(' '))
+          frames.push({ before, after: bg.count })
+        },
+        () => {},
+      )
+      for (const k of [12, 16, 24])
+        for (const angle of [30, 120, 210, 300])
+          draw(g, { x: g.player.x, y: g.player.y, angle, k, low: true, alpha: 0 })
+      return frames
+    }, place)
+    expect(samples).toHaveLength(12)
+    const before = samples.reduce((sum, s) => sum + s.before, 0)
+    const after = samples.reduce((sum, s) => sum + s.after, 0)
+    expect(after).toBeLessThan(before)
+    console.log(place, '背景12枚の面数', before, after)
+  })
