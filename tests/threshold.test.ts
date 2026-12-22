@@ -28,12 +28,13 @@ it('25　全棟の表と裏から入り、鍵番の棚から予備庫、地下�
       expect(front.hp, h.id).toBe(hp - 1)
     }
   }
-  expect(entries.size).toBe(288 + 7 + 16 + 3 + 1)
+  expect(entries.has('E-h30-rear')).toBe(true)
+  expect(entries.size).toBe(288 + 7 + 16 + 3 + 1 + 1)
   for (const id of 'ABCDEF') for (const b of through(g, id, record)) fixtures.add(b.id)
   const rooms = g.props.filter((b) => furnishing(b) && (b.floor || b.house || inside(g, b)))
   expect(rooms.filter((b) => !fixtures.has(b.id)).map((b) => b.name + ' ' + b.id)).toEqual([])
   expect(fixtures.size).toBe(rooms.length)
-  expect(entries.size).toBe(312 + 7 + 16 + 3 + 1)
+  expect(entries.size).toBe(312 + 7 + 16 + 3 + 1 + 1)
   const saved = JSON.stringify(g)
   expect(JSON.stringify(parse(saved)) === saved).toBe(true)
 })

@@ -1,3 +1,5 @@
+import { caskRail } from './tavern'
+import { tavernVersion } from '../world/version'
 import { coppice } from './hunt'
 import { placard } from './placard'
 import { cistern } from './cistern'
@@ -289,6 +291,8 @@ export function prop(
       furniture(p, b, home)
       break
     case 'stairs':
+      if (!b.floor && g.generatorVersion >= tavernVersion && b.id.startsWith('E-cellar-'))
+        caskRail(p, x, y, !b.house)
       p.ground(x, y, landing, w, h, iron)
       // 炉の傍でも一枚の白い板に見えないよう、踏まれた石の縁に暗い溝を残す。
       treads(b, (u, v, z, width, depth, rise) => {

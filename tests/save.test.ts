@@ -213,3 +213,16 @@ test('木箱は12枠まで読み込み、死亡袋に木箱の上限を課さな
   box.name = '死亡袋'
   expect(parse(JSON.stringify(g)).props[0]!.items).toHaveLength(13)
 })
+
+test('店舗の用途がない旧版はそのまま読み、酒場の用途は店だけに認める', () => {
+  const g = savedVillage()
+  const store = { ...g.spawn, name: '店', id: 'E-h30', w: 8, h: 7 }
+  g.houses.push(store)
+  g.generatorVersion = 20
+  expect(parse(JSON.stringify(g)).houses).toEqual([store])
+  g.generatorVersion = generatorVersion
+  Object.assign(store, { tavern: true })
+  expect(parse(JSON.stringify(g)).houses).toEqual([store])
+  store.name = '倉庫'
+  expect(() => parse(JSON.stringify(g))).toThrow('建物')
+})

@@ -138,6 +138,19 @@ export function checkValley(count: number) {
         facilities,
         history,
       } = generateWithSurvey(seed)
+      // 01C。種が変わっても、店の数を保ち、市場裏の一軒へ戻れる。
+      const shops = g.houses.filter((h) => region(h) === 'E' && h.name === '店')
+      assert.equal(shops.length, 14)
+      const pubs = shops.filter((h) => h.tavern)
+      assert.equal(pubs.length, 1)
+      const pub = pubs[0]!
+      const house = g.props.filter((b) => b.house === pub.id)
+      assert(house.some((b) => b.kind === 'door' && b.name === '裏木戸' && b.barred))
+      const upper = house.find((b) => b.kind === 'stairs')
+      assert(upper?.to && inside(g, upper) === pub)
+      const below = g.props.find((b) => b.kind === 'stairs' && distance(b, upper.to!) === 0)
+      assert(below?.to && distance(below.to, upper) === 0)
+      assert(!house.some((b) => b.name === '市の染物'))
       const near = checkCorners(g, seed, raids)
       if (count > 3) local.collect(g, raids, metrics.water, near)
       for (const area of population) {

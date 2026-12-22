@@ -1,3 +1,4 @@
+import { alehouse } from './tavern'
 import type { House } from '../game/model'
 import { centre } from '../world/terrain'
 import { type Paint, beam, cream, dark, iron, oak, rock, white, wood, tone } from './paint'
@@ -124,7 +125,8 @@ export function homestead(
   }
   switch (name) {
     case '店':
-      canopy(p, x, v, 3.08, front, noise(x, y) > 0.49 ? 0xb8452a : 0x2f6e65)
+      if (h.tavern) alehouse(p, h)
+      else canopy(p, x, v, 3.08, front, noise(x, y) > 0.49 ? 0xb8452a : 0x2f6e65)
       break
     case '農家':
     case '漁師宅': {
