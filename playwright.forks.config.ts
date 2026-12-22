@@ -15,6 +15,7 @@ export default defineConfig({
     'tavern.gallery.ts',
     'marsh.gallery.ts',
     'millrace.gallery.ts',
+    'lintel.gallery.ts',
   ],
   outputDir: 'coverage/forks',
   use: { ...standard.use, baseURL },
