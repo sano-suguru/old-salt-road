@@ -507,6 +507,16 @@ function think(g: Game, a: Actor, s: Attack, heard: Heard | undefined, actors: A
     }
   }
   const target = chooseTarget(g, a, actors, scan, s.reach)
+  // 08A。食事中も正面の人や反撃できる相手を優先する。背後の物音だけでは
+  // 死体を離れず、見つからなければ食事の残り時間をそのまま進める。
+  if (name === '食屍鬼' && c.feast) {
+    if (!target) {
+      scan.finish()
+      return
+    }
+    delete c.feast
+    delete c.snack
+  }
   // まだ警告を受けていない通行者は、橋へ誘い餌を置ける。攻撃後は加害者が優先。
   if (
     !target ||
@@ -954,7 +964,15 @@ export function fight(g: Game, input: CombatInput) {
       continue
     }
     stopped = false
-    const committed = !!(a.windup || a.cooldown || c.dash !== undefined || c.stare || c.feast)
+    // 遠方や別階では食事だけを終える。近くの食屍鬼は通常の思考周期で周囲を見る。
+    const watching = a.name === '食屍鬼' && c.feast && d <= ecology.timing.midM
+    const committed = !!(
+      a.windup ||
+      a.cooldown ||
+      c.dash !== undefined ||
+      c.stare ||
+      (c.feast && !watching)
+    )
     const heard = sounds.length ? listen(g, a, sounds) : undefined
     const behavior = schedule(
       ecology.timing,
@@ -1049,7 +1067,7 @@ export function fight(g: Game, input: CombatInput) {
       a.cooldown--
       continue
     }
-    if (c.feast) continue
+    if (c.feast && !watching) continue
     if (due && behavior.newEncounter) think(g, a, s, heard, neighborhood(a))
     else if (!behavior.newEncounter && heard && investigates(a)) investigate(g, a, heard)
     if (!a.windup && !a.cooldown && !c.feast) advance(g, a, s, behavior.newEncounter, routes)
