@@ -5,7 +5,7 @@ import { path } from './approach'
 import { worldRoll } from './random'
 import { barrier, blocked, inside, nearby } from './space'
 import { at } from './terrain'
-import { generatorVersion } from './version'
+import { villageVersion } from './version'
 
 // 08B・14。手前の横道は石垣の陰から石橋と南の浅瀬へ。墓地の南は搬入口に続く。
 const lane = [at(538, 1510), at(541, 1513), at(552, 1513), at(557, 1511), at(561, 1510)]
@@ -25,7 +25,7 @@ export function villageRole(i: number) {
 export function bridgehead(g: Land, seed: number) {
   function choose<T extends { id: string; weight: number }>(placeId: string, options: T[]) {
     const roll = worldRoll(seed, {
-      version: generatorVersion,
+      version: villageVersion,
       regionId: 'D',
       placeId,
       purpose: 'group',

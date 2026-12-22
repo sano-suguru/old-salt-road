@@ -271,7 +271,97 @@ function ruins(f: Frame, b: Prop, cut: boolean) {
   const { box, rod, ground } = f
   const w = Math.max(b.w, b.h),
     d = Math.min(b.w, b.h)
+  // 切通しの両端に杭。磨り減った二色の帯が道の続く幅を示す。
+  if (b.h > 4 && (b.name === '尾根の柵' || b.name === '崩れた石垣')) {
+    const tip = (b.id.endsWith('-1') ? 1 : -1) * (w / 2 - 0.15)
+    box(tip, 0, 0, 0.26, 0.34, 1.84, wood, mat.wood)
+    box(tip, 0, 1.43, 0.28, 0.42, 0.28, 0xe2b250)
+    box(tip, 0, 1.5, 0.3, 0.44, 0.086, 0x355068)
+    box(tip, 0, 1.8, 0.31, 0.41, 0.1, oak)
+  }
   switch (b.name) {
+    case '苔むした岩稜':
+    case '緑青の岩稜': {
+      // 割れ目に沿って傾いた岩と側の崩石。林では苔、鉱山側では銅の筋。
+      const forest = b.name === '苔むした岩稜'
+      const base = forest ? 0x706f5b : 0x856050
+      const vein = forest ? 0x7a863d : 0x54978a
+      const width = w / 4
+      box(0, 0, -0.04, w, d, 0.43, base, mat.plaster)
+      for (let j = 0; j < 4; j++) {
+        const u = width * (j - 1.5)
+        const r = noise(b.y, j),
+          s = noise(j, b.y)
+        const height = cut ? 0.32 : 0.89 + r * 1.8 + (forest ? 0 : 0.84)
+        const color = tone(base, 0.84 + s * 0.52)
+        const twist = (s - 0.5) * 0.45
+        // 側面の割れ目に沿って鉱脈や苔が見える。頂上は層ごとに崩す。
+        box(u, 0, 0.36, width, d - 0.08, height * 0.56, color, mat.plaster)
+        box(
+          u,
+          0,
+          0.35 + height * 0.56,
+          width,
+          d,
+          0.13,
+          s > 0.65 ? vein : tone(color, 1.17),
+          mat.plaster,
+        )
+        if (!cut) {
+          box(
+            u,
+            (s - 0.5) * 0.4,
+            0.45 + height * 0.56,
+            width * (0.8 + s * 0.24),
+            d * (0.65 + r * 0.28),
+            height * 0.34,
+            color,
+            mat.plaster,
+            twist,
+          )
+          box(
+            u - 0.06,
+            (r - 0.5) * d * 0.57,
+            0.41 + height * 0.9,
+            width * (0.64 + r * 0.32),
+            d * (0.36 + s * 0.22),
+            0.12 + s * 0.46,
+            forest && r > 0.34 ? vein : tone(color, 1.21),
+            mat.plaster,
+            twist * 1.58,
+          )
+          box(
+            u + 0.22,
+            (0.5 - r) * d * 0.54,
+            0.46 + height * 0.9,
+            width * 0.51,
+            d * 0.36,
+            0.18,
+            forest ? tone(vein, 0.88) : color,
+            mat.plaster,
+            -twist,
+          )
+        }
+        for (const side of sides) {
+          const v = side * d * 0.5
+          ground(u, v, 0.99, 0.95, tone(base, 0.84), s)
+          const t = noise(b.y * 2 + side, j)
+          box(
+            u,
+            v,
+            -0.03,
+            0.47 + t * 0.61,
+            0.32 + s * 0.46,
+            0.21 + t * (cut ? 0.24 : 1.24),
+            color,
+            mat.plaster,
+            t * 0.73,
+          )
+          box(u - 0.45, v + side * 0.44, 0.0, 0.29, 0.19, 0.14, r > 0.65 ? vein : base, 0, s)
+        }
+      }
+      break
+    }
     case '炭窯跡':
       for (let i = 0; i < 4; i++) {
         const span = 1 - i * 0.18
