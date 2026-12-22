@@ -48,10 +48,12 @@ const staticPart = (b: Game['props'][number]) =>
   b.name === '回廊の屋根'
 
 export function createScene(gl: WebGL2RenderingContext) {
-  return compose(pipeline(gl))
+  const render = pipeline(gl)
+  return Object.assign(compose(render), { redisplay: render.redisplay })
 }
 
-export function compose(draw: ReturnType<typeof pipeline>, limitBackground = trim) {
+type Draw = (...args: Parameters<ReturnType<typeof pipeline>>) => void
+export function compose(draw: Draw, limitBackground = trim) {
   const p = new Paint(true),
     over = new Paint(),
     air = new Paint()
