@@ -92,6 +92,8 @@ WebGL 2 と IndexedDB が使えるブラウザで「世界を選ぶ」→「新�
 
 枠の作成・移動だけを再検査するには、ビルド後に `pnpm exec playwright test -c playwright.release.config.ts -g 3枠` を実行します。照準だけを調べる場合は `pnpm test:sight` で `coverage/sight/` に結果が残ります。
 
+開発中の `test:look` は対象が見つからないクリックなどの1操作を20秒、ページ遷移を90秒で失敗として報告します。長い処理は完了を示す文字や状態を `expect` で待ち、個別に必要な制限時間を指定できます。試験全体の上限と撮影の順番待ちは別です。
+
 同じLinux機の作業ツリーで重い検査が重なるときは、各コマンドに `queue` を挟みます。例は `pnpm queue check` と `pnpm queue test:proof -g jetty`。Gitの共通ディレクトリのロックを `flock`（util-linux）で取得し、空くまでの時間を検査の制限時間に含めません。終了や中断でロックは解除されます。短い対象指定の単体試験やlintまで並べると、直前の画面試験が終わるまで待つことになります。短い検査とCIでは通常のコマンドを使います。
 
 ### 画面と処理時間の確認

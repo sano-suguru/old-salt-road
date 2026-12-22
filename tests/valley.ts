@@ -113,6 +113,7 @@ export function checkValley(count: number) {
     maxGroups = 0,
     shortest = Infinity
   const reasons = new Map<string, number>()
+  const failures: { seed: number; rejected: string[] }[] = []
   const population = design.regions.map(({ id, undead }) => ({
     id,
     undead,
@@ -122,13 +123,21 @@ export function checkValley(count: number) {
     facility: 0,
   }))
   let repairs = 0,
-    retries = 0,
+    repairedWorlds = 0,
     fallbacks = 0
   for (let seed = 0; seed < count; seed++) {
     if (seed && seed % 100 === 0)
       console.log('検査済み', seed, '件', Math.round(performance.now() - begins), 'ms')
     try {
-      const { land: g, metrics, lengths, raids, groups, facilities } = generateWithSurvey(seed)
+      const {
+        land: g,
+        metrics,
+        lengths,
+        raids,
+        groups,
+        facilities,
+        history,
+      } = generateWithSurvey(seed)
       const near = checkCorners(g, seed, raids)
       if (count > 3) local.collect(g, raids, metrics.water, near)
       for (const area of population) {
@@ -235,11 +244,12 @@ export function checkValley(count: number) {
       const shelf = g.props.find((b) => b.id === metrics.shelfId)!
       const bed = g.props.find((b) => b.id === metrics.bedId)!
       templates[g.template!]!++
-      if (g.layoutSeed !== undefined) retries++
-      if (g.repairs?.includes('固定案を採用')) fallbacks++
-      repairs += g.repairs?.length ?? 0
-      for (const issue of g.repairs ?? []) {
-        const reason = issue.replace(/^案\d+　/, '').split(' ')[0]!
+      if (history.rejected.length) failures.push({ seed, rejected: history.rejected })
+      if (history.fallback) fallbacks++
+      if (history.repairs.length) repairedWorlds++
+      repairs += history.repairs.length
+      for (const issue of history.repairs) {
+        const reason = issue.split(' ')[0]!
         reasons.set(reason, (reasons.get(reason) ?? 0) + 1)
       }
       assert.equal(lengths.length, 7)
@@ -295,7 +305,6 @@ export function checkValley(count: number) {
       throw new Error('シード ' + seed, { cause: e })
     }
   }
-  assert(fallbacks / count < 0.01, '固定案が1%以上')
   if (count > 3)
     console.log({
       count,
@@ -310,8 +319,12 @@ export function checkValley(count: number) {
       village: JSON.stringify(local.report()),
       repairs,
       reasons: Object.fromEntries(reasons),
-      retries,
+      repairedWorlds,
+      retries: failures.length,
+      firstFailureRate: failures.length / count,
+      failures: JSON.stringify(failures),
       fallbacks,
       ms: performance.now() - begins,
     })
+  assert(fallbacks / count < 0.01, '固定案が1%以上')
 }

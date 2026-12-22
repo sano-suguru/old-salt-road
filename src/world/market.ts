@@ -14,7 +14,7 @@ import { toRoad, type Group } from './clusters'
 import { lodging } from './shelter'
 import { worldRoll } from './random'
 import { yardVersion } from './version'
-import { InvalidLayout } from './alternative'
+import { InvalidLayout, recordMove } from './alternative'
 
 // 16A。集落の街区とは別に、死者の仕事場とそこで途切れた作業を選ぶ。
 const trades: Record<string, string[]> = {
@@ -251,6 +251,7 @@ function restore(g: Land, a: Actor) {
     const r = Math.sqrt(i) * 0.65
     const q = at(a.x + r * Math.cos(i * 2.4), a.y + r * Math.sin(i * 2.4))
     if (!free(q)) continue
+    recordMove(g, '道端', a, q)
     Object.assign(a, q, { home: pos(q) })
     return
   }
