@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
+import { test } from './turn'
 test('UI倍率125％で割り当てたキーから地図を開き、拡縮した後も同じ場所の印を消せる', async ({
   page,
 }, info) => {

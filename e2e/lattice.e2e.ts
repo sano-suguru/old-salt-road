@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
+import { test } from './turn'
 import { writeFile } from 'node:fs/promises'
 
 test('P01・02 格子と色見本を実バッファの全画素と照合し、余白と四隅を逆変換する', async ({

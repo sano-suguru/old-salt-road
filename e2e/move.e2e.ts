@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
+import { test } from './turn'
 import { projection } from '../src/view/projection'
 
 test('農家の木箱を空にし、移設の取消後に90度回して保存する', async ({ page }, info) => {

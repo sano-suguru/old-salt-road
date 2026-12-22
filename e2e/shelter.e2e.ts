@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
+import { test } from './turn'
 import { projection } from '../src/view/projection'
 
 test('渡守を剣先から外し、夕方に施錠した小屋の窓越しで話す', async ({ page }, info) => {

@@ -1,4 +1,5 @@
-import { test, expect } from '@playwright/test'
+import { expect } from '@playwright/test'
+import { test } from './turn'
 
 test('P07 炉の蒸気、雨、降下予告、松明を重ね、軽量表示でGPU復旧後の全画素を照合', async ({
   page,

@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
+import { test } from './turn'
 
 test('B01　荷揚げ場の軒柱を順に外し、予告を見て退避。再開後も軒は落ちたまま', async ({
   page,

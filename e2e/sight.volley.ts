@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
+import { test } from './turn'
 import { readFile, writeFile } from 'node:fs/promises'
 import { kit } from '../src/game/catalog'
 import type { Game } from '../src/game/model'
