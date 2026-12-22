@@ -1,3 +1,4 @@
+import { cutEntrance } from './headworks'
 import { hidesCrown } from './battlement'
 import { jet, cutWell } from './cistern'
 import { height, pitch as aimPitch, scarp, lowland } from '../world/elevation'
@@ -269,6 +270,7 @@ export function compose(draw: Draw, limitBackground = trim) {
         !barrier(g, player, b, 'sight')
       )
         cut.add(b.house)
+      if (b.kind === 'stairs' && !b.floor && b.hp) cutEntrance(p, b, player, attackers, cut)
       if (b.kind === 'roof' || b.kind === 'post') {
         // 町の軒は石像の翼が高さ4.62 mまで張り出す。柱の陰の手元も残す。
         if ((b.name === '軒柱' || b.id.startsWith('roost-E')) && !b.floor) {
@@ -278,7 +280,12 @@ export function compose(draw: Draw, limitBackground = trim) {
             (target && obscures(p, target, b, length, 0.77))
           )
             cut.add(b.id)
-        } else if (b.id.startsWith('roost-') && obscures(p, player, b, 3)) cut.add(b.id)
+        } else if (
+          b.id.startsWith('roost-') &&
+          (obscures(p, player, b, 3) ||
+            (target && c.focus?.id === 'B-cellar-6' && obscures(p, target, b, 3.9, 0.64)))
+        )
+          cut.add(b.id)
       }
       if (
         !b.house &&

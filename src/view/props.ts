@@ -1,3 +1,4 @@
+import { headworks } from './headworks'
 import { creel } from './wicker'
 import { wheat } from './furrows'
 import { boatwork } from './marsh'
@@ -317,6 +318,7 @@ export function prop(
       furniture(p, b, home)
       break
     case 'stairs':
+      if (!b.floor) headworks(p, b, hidden)
       if (!b.floor && g.generatorVersion >= tavernVersion && b.id.startsWith('E-cellar-'))
         caskRail(p, x, y, !b.house)
       p.ground(x, y, landing, w, h, iron)

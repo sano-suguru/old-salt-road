@@ -13,6 +13,7 @@ import { begin, label } from './items'
 import { toolLabel, sameTool, finishWithTool, toolNote } from './tools'
 import {
   distance,
+  partName,
   pos,
   notify,
   sound,
@@ -774,7 +775,7 @@ export function maintenance(g: Game, b: Prop) {
   if ((door && !b.barred) || b.kind === 'post' || b.kind === 'wall') {
     const risk = endangered(g, b)
     offer(
-      (risk.length ? '屋根崩落　' : '') + b.name + 'を外す' + (door ? '' : '　金槌か手斧'),
+      (risk.length ? '屋根崩落　' : '') + partName(b) + 'を外す' + (door ? '' : '　金槌か手斧'),
       {},
       () => {
         if (door) b.stage = b.hp

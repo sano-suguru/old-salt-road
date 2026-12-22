@@ -183,6 +183,10 @@ export type Game = Land & {
 export const distance = (a: Pos, b: Pos) =>
   a.floor === b.floor ? Math.hypot(a.x - b.x, a.y - b.y) : Infinity
 export const pos = (p: Pos): Pos => ({ x: p.x, y: p.y, floor: p.floor })
+// 初期の地図・保存には、地下牢の西の番所と別の門楼にも「番所の戸」とある。
+export const partName = (b: Prop) =>
+  b.id === 'B-h0-0' && b.name === '番所の戸' ? '門楼の戸' : b.name
+
 // 徒歩と荷車の押し手で同じ間合いを守る。既に踏み込まれたときは離れられる。
 export function occupied(g: Land, at: Pos, from?: Pos) {
   return g.actors.some(
