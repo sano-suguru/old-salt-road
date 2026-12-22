@@ -166,6 +166,7 @@ export function checkInlets(g: Land) {
     at(2533, 1605),
   ])
   path(g, '渡し場と堤から集落へ', [dock, at(dock.x, levee), at(dock.x, 1570)])
+  path(g, '桟橋から舟小屋', [at(dock.x, 1601), at(2554, 1601), at(2554, 1599.3)])
   path(g, '堤ハンドル', [at(gate.x, levee), gate])
   for (let x = 2488; x <= 2569; x += 0.5) {
     const spot = at(x, levee)

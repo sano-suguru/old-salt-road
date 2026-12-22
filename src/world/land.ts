@@ -1,3 +1,4 @@
+import { orchard, checkGatheringSites } from './orchards'
 import { bluffs } from './bluffs'
 import { rampart, checkRampart } from './rampart'
 import { lanes, checkLanes } from './lanes'
@@ -358,16 +359,14 @@ function placeRegion(land: Land, area: string, seed: number, template: number) {
   section = 'town'
   serial = 0
   mark('well', '井戸', -4, area === 'D' ? -1 : -2, 1.5, 1.5)
-  mark('well', '湧水', 4, 34, 1.4, 1.4)
+  const { spring, spot } = orchard(area, seed)
+  mark('well', '湧水', ...spring, 1.4, 1.4)
   mark('torch', '松明', -1, -3.5, 0.28, 0.28)
   for (let i = 0; i < 8; i++) {
-    const x = -8 - (i % 4) * 5
-    const y = 82 + Math.floor(i / 4) * 5
-    if (area === 'D' && i < 2)
-      mark('apple', 'リンゴの木', i === 0 ? -8 : 7, i === 0 ? 5.5 : 4.5, 0.6, 0.6)
-    else mark('apple', 'リンゴの木', x + draw('grove', 'fruit', i), y, 0.7, 0.7)
-    mark('branch', '落ち枝', -5 - (i % 4), 4 + i * 3)
-    mark('rock', '石', 5 + (i % 4), 4 + i * 3)
+    const width = area === 'D' && i < 2 ? 0.6 : 0.7
+    mark('apple', 'リンゴの木', ...spot('fruit', i), width, width)
+    mark('branch', '落ち枝', ...spot('branch', i))
+    mark('rock', '石', ...spot('rock', i))
   }
   for (let n = 0; n < 6; n++) {
     const x = -12 + n * 3
@@ -720,6 +719,7 @@ function create(seed: number) {
   checkClusters(groups)
   sleepers(g, seed)
   bluffs(g)
+  checkGatheringSites(g)
   checkAmbush(g)
   checkLanes(g)
   checkBridgehead(g)

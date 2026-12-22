@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { type Game, type Land, type Prop, distance } from '../src/game/model'
 import { start } from '../src/game/simulation'
 import { choices, reach } from '../src/ui/interact'
-import { move } from '../src/world/space'
+import { move, blocked } from '../src/world/space'
 import { centre } from '../src/world/terrain'
 
 const yields = {
@@ -30,12 +30,31 @@ export function pick(g: Game, kind: Crop, source?: Prop) {
   delete target.ready
 }
 
-// 09A。村以外も街道の交点から実際の歩行衝突に従い、井戸と再生資源へ往復する。
+// 09A。全域で街道の交点から実際の歩行衝突に従い、井戸と再生資源へ往復する。
 // 最短距離は測らず、砦の外壁は門西の切れ目、葦原の運河は東端から迂回する。
 export function checkOrchards(land: Land, seed: number) {
   const g = start(land, seed, '従士')
   const p = g.player
-  for (const region of 'ABCEF') {
+  // 1,000シードでは全156点に実際に立てて、そこから対象を選択できるかも調べる。
+  // 各集落での往復とは分け、ここではその場所までの歩行距離を主張しない。
+  const steps = [
+    [1.25, 0],
+    [-1.25, 0],
+    [0, 1.25],
+    [0, -1.25],
+  ] as const
+  let points = 0
+  for (const b of g.props) {
+    if (!(b.kind in yields || b.kind === 'well') || !b.id.includes('-town-')) continue
+    const accessible = steps.some(([dx, dy]) => {
+      Object.assign(p, { x: b.x + dx, y: b.y + dy, floor: 0 })
+      return !blocked(g, p) && reach(g).includes(b)
+    })
+    assert(accessible, '採集の足場がない ' + b.id)
+    points++
+  }
+  assert.equal(points, 6 * 26)
+  for (const region of 'ABCDEF') {
     const home = centre(region)
     Object.assign(p, home)
     p.items = p.items.filter((s) => s.slot === 'bag')
@@ -68,14 +87,39 @@ export function checkOrchards(land: Land, seed: number) {
     go(4, 3)
     pick(g, 'rock')
     go(0, 3)
+    // 井戸に続いて湧水からも飲む。井戸と異なる六つの帰路を確かめる。
+    const spring = g.props.find((b) => b.id === region + '-town-1')!
+    const x = spring.x - home.x
+    const y = spring.y - home.y
     const path: [number, number][] = []
     if (region === 'B') path.push([0, 16], [-7.8, 16], [-7.8, 21], [0, 21])
-    if (region === 'F') path.push([0, 32], [32, 32], [32, 55], [0, 55])
-    path.push([0, 82], [-6.25, 82])
+    if (region === 'D') path.push([3, 3])
+    const road = region === 'D' ? 3 : 0
+    if (region === 'F') path.push([0, 32], [x - 1.5, 32])
+    else path.push([road, y])
     for (const at of path) go(...at)
-    pick(g, 'apple')
+    go(x - Math.sign(x) * 1.5, y)
+    assert(reach(g).includes(spring) && spring.name === '湧水', region + 'の湧水に届かない')
+    p.water = 65
+    options(g, spring)
+      .find((o) => o.name.includes('その場で水を飲む'))!
+      .start()
+    assert(p.water > 65)
+    for (const at of path.toReversed()) go(...at)
+    go(0, 3)
+    path.length = 0
+    if (region === 'B') path.push([0, 16], [-7.8, 16], [-7.8, 21], [0, 21])
+    if (region === 'F') path.push([0, 32], [32, 32], [32, 55], [0, 55])
+    if (region === 'D') path.push([3, 3], [3, 72], [0, 72])
+    const tree = g.props.find((b) => b.id === region + '-town-' + (region === 'D' ? 9 : 3))!
+    const tx = tree.x - home.x,
+      ty = tree.y - home.y
+    path.push([0, ty], [tx - Math.sign(tx) * 1.4, ty])
+    for (const at of path) go(...at)
+    pick(g, 'apple', tree)
     path.pop()
     for (const at of path.toReversed()) go(...at)
+    go(0, 3)
     go(0, 0)
   }
 }

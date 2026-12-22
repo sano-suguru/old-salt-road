@@ -127,7 +127,7 @@ function stay(g: Game, day: number) {
   }
   const spring = prop('A-town-1')
   const flask = p.items.find((s) => s.id === 'start-flask')!
-  go(482.5, 524)
+  go(482.5, spring.y)
   act(spring, '革袋に水をくむ')
   expect(flask.water).toBe(4)
   for (let i = 0; i < 2 && p.water < 99; i++) {
@@ -135,7 +135,7 @@ function stay(g: Game, day: number) {
     act(spring, 'その場で水を飲む')
   }
   expect(p.water).toBeGreaterThan(99)
-  go(479, 524)
+  go(479, spring.y)
   go(479, 574.5)
   // 同じ六本から毎日収穫。保存をまたいでも24時間たつまでは選択肢が出ない。
   const orchard = g.props
