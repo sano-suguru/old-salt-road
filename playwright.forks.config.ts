@@ -9,6 +9,7 @@ export default defineConfig({
     'forks.gallery.ts',
     'clues.gallery.ts',
     'poacher.gallery.ts',
+    'rookery.gallery.ts',
     'placard.gallery.ts',
     'crown.gallery.ts',
     'wayfarers.gallery.ts',
