@@ -2,7 +2,7 @@ import { type Game, pos } from '../src/game/model'
 import { start } from '../src/game/simulation'
 import { make } from '../src/world/generation'
 import { settings } from '../src/ui/settings'
-import { crowd } from './crowds'
+import { advance, crowd } from './crowds'
 import { places, type Place } from './places'
 import { gpuTime } from './gpu-time'
 import { load } from '../src/game/limits'
@@ -50,18 +50,28 @@ export async function measure(
           new KeyboardEvent((code === 'KeyD') === right ? 'keydown' : 'keyup', { code }),
         )
     }
-    scene.advance()
+    advance(scene)
   }
+  const wyvern = scene.beasts.find((a) => a.name === 'ワイバーン')
+  const troll = scene.beasts.find((a) => a.name === 'トロール')
+  let drawn = scene.visitors.length
+  const missing = new Set<string>()
+  const actions = { warn: 0, dive: 0, feast: 0 }
   let first = 0,
     last = 0,
     began = 0
   const gpu = gpuTime(gl)
   const traffic = { maxSight: 0, maxNodes: 0, sightDeferred: 0, pathsDeferred: 0 }
   meter.begin = () => {
+    // 予熱中の一枚や前フレームの提出で、以降の欠落を見逃さない。
+    meter.seen.clear()
     if (began) gpu?.start()
   }
   meter.afterTick = () => {
     if (!began) return
+    if (wyvern?.combat?.flight?.phase === 'warn') actions.warn++
+    if (wyvern?.combat?.flight?.phase === 'dive') actions.dive++
+    if (troll?.combat?.feast) actions.feast++
     const count = load(g)
     traffic.maxSight = Math.max(traffic.maxSight, count.sight)
     traffic.maxNodes = Math.max(traffic.maxNodes, count.nodes)
@@ -91,7 +101,11 @@ export async function measure(
       broken: scene.broken,
       origin,
       end: pos(g.player),
-      drawn: scene.visitors.filter((a) => meter.seen.has(a.id)).length,
+      drawn,
+      beasts: scene.beasts.map((a) => a.id),
+      missing: [...missing],
+      actions,
+      fish: scene.fish?.items[0]?.count,
       crowd: scene.visitors.length,
       actors: g.actors.length,
       lost: gl.isContextLost(),
@@ -113,6 +127,13 @@ export async function measure(
       meter.fight.length = meter.ticks.length = meter.prepare.length = 0
       return
     }
+    let actors = 0
+    for (const a of scene.visitors) {
+      if (meter.seen.has(a.id)) actors++
+      else missing.add(a.id)
+    }
+    drawn = Math.min(drawn, actors)
+    for (const a of scene.beasts) if (!meter.seen.has(a.id)) missing.add(a.id)
     levels[settings.low ? 3 : level]!++
     samples.push(now - last)
     last = now

@@ -49,6 +49,22 @@ for (const width of quick ? [1280] : [1280, 1920])
           expect(data.traffic.maxNodes).toBeLessThanOrEqual(1500)
           expect(data.traffic.maxSight).toBeLessThanOrEqual(48)
           expect(data.drawn).toBe(data.crowd)
+          expect(data.missing).toEqual([])
+          if (place === 'fort') {
+            expect(data.beasts).toHaveLength(2)
+            if (!quick) {
+              expect(data.actions.warn).toBeGreaterThan(0)
+              expect(data.actions.dive).toBeGreaterThan(0)
+            }
+          }
+          if (place === 'town') expect(data.beasts).toHaveLength(3)
+          if (place === 'woods') {
+            expect(data.beasts).toHaveLength(3)
+            if (!quick) {
+              expect(data.actions.feast).toBeGreaterThan(0)
+              expect(data.fish).toBeLessThan(3)
+            }
+          }
           if (place === 'siege') expect(data.broken).toBeGreaterThan(0)
           if (place === 'village') expect(data.end).not.toEqual(data.origin)
           const click = (name: string) =>
