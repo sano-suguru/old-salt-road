@@ -37,7 +37,9 @@ const staticPart = (b: Game['props'][number]) =>
   b.kind === 'post' ||
   b.kind === 'stairs' ||
   b.kind === 'grave' ||
-  (b.id.startsWith('road-') && (b.kind === 'sign' || b.kind === 'roof')) ||
+  // 道標は人と重なるたびに上部を隠す。足跡と積み石は地面に固定。
+  (b.id.startsWith('road-') &&
+    ((b.kind === 'sign' && b.id.endsWith('-trace')) || b.kind === 'roof')) ||
   b.name === '回廊の屋根'
 
 export function createScene(gl: WebGL2RenderingContext) {
@@ -125,7 +127,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
         b.house &&
         b.house !== current?.id &&
         cut.has(b.house) &&
-        (b.kind === 'door' || b.kind === 'wall' || b.kind === 'window') &&
+        (b.kind === 'door' || b.kind === 'wall' || b.kind === 'stone' || b.kind === 'window') &&
         (obscures(p, player, b, 4) || attackers.some((a) => obscures(p, a, b, 4)))
       )
         cut.add(b.id)

@@ -16,6 +16,8 @@
     "test:seeds": "vite build --ssr tests/seeds.ts --outDir coverage/seeds && node coverage/seeds/seeds.js",
     "queue": "sh scripts/queue.sh",
     "test:sight": "pnpm build && playwright test -c playwright.sight.config.ts",
+    "test:forks": "playwright test -c playwright.forks.config.ts",
+    "test:doors": "playwright test -c playwright.threshold.config.ts",
     "test:wildlife": "playwright test -c playwright.wildlife.config.ts",
     "test:proof": "playwright test -c playwright.proof.config.ts",
     "test:quick": "vitest run --no-isolate --maxWorkers=2 --testTimeout=30000",
