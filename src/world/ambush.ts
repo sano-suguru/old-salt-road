@@ -4,7 +4,7 @@ import { at } from './terrain'
 import { blocked, barrier, nearby, inside } from './space'
 import { audibility } from './acoustics'
 import { outlet } from './rain'
-import { generatorVersion } from './version'
+import { villageVersion } from './version'
 import { worldRoll } from './random'
 
 // 西側に潜む。人間は梁を迂回し、這う個体だけが下を通る。
@@ -99,7 +99,7 @@ export function sleepers(g: Land, seed: number) {
     for (const a of candidates) {
       const damage = nearby(g, a, 7).some((p) => p.kind === 'door' && !p.hp)
       const u = worldRoll(seed, {
-        version: generatorVersion,
+        version: villageVersion,
         regionId: district,
         placeId: a.id,
         purpose: 'prone',

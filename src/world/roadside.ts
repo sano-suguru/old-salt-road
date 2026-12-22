@@ -2,6 +2,7 @@ import design from '../../data/design.json'
 import { stack } from '../game/catalog'
 import { distance, pos, region, type Land, type Pos, type Prop } from '../game/model'
 import { worldRoll } from './random'
+import { ridge } from './ridge'
 import { at, water } from './terrain'
 import { generatorVersion, roadsideVersion } from './version'
 
@@ -153,7 +154,10 @@ export function roadside(g: Land, seed: number) {
     const fork = plan.fork,
       join = fork + 2
     const stops = Array.from({ length: count }, (_, n) => {
-      const jitter = n === 0 || n === fork || n === join ? 0 : 14 * draw('marker', 'jitter', n) - 7
+      const jitter =
+        n === 0 || n === fork || n === join || (!route.cart && n === 4)
+          ? 0
+          : 14 * draw('marker', 'jitter', n) - 7
       return path.station((path.length * n) / count + jitter)
     })
     const points = [stops[fork]!.side(), stops[join]!.side()]
@@ -209,6 +213,8 @@ export function roadside(g: Land, seed: number) {
         const turn = middle.angle + (n === join ? Math.PI : 0)
         notice.push(bearing(turn) + 'の' + plan.trail + 'は徒歩')
       }
+      if (!route.cart && (n === 1 || n === 4 || n === count - 1))
+        notice.push(id === 'AB' ? '尾根は徒歩　荷車は町へ' : '崖は徒歩　荷車は葦原へ')
       put('sign', 'sign', notice.join('　'), side(flank * 2.3), 0.45, 0.45)
       put('trace', 'sign', plan.trace, side(), 0.6, 0.6)
       const cover = plan.cover[(n + offset) % 2]!
@@ -221,7 +227,7 @@ export function roadside(g: Land, seed: number) {
         put('cut-trace', 'sign', plan.trace, middle.side(), 0.6, 0.6, middle.angle)
         if (id !== 'CF') squeeze(g, key + '-cut', plan.cover[0]!, middle)
       }
-      if (!route.cart && n === 4) squeeze(g, key, plan.cover[0]!, path.station(m + 8))
+      if (!route.cart && n === 4) ridge(g, id, side(0, 8))
       // 残された荷を囲む死者は両端の地域の街道枠から移す。総数や初動の群れは変えない。
       if (cache) {
         const box = put('chest', 'crate', '旅人の木箱', side(flank * 5.9, -2.5), 0.8, 0.8)
@@ -242,6 +248,7 @@ export function roadside(g: Land, seed: number) {
       }
     }
     // 林縁の疎な列と奥の木立。一区画の樹種・密度を共有し、近道と退避場所は空ける。
+    const pass = route.cart ? undefined : stops[4]!.side(0, 8)
     const grove = new Map<number, Pos[]>()
     const forest = id === 'DA' || id === 'AB'
     function free(p: Pos) {
@@ -272,6 +279,7 @@ export function roadside(g: Land, seed: number) {
           (j % 4 === 3 ? -side : side) * (4.1 + rank * 3.7 + draw(k, 'edge', j) * 3.7),
           draw(k, 'along', j) * 14 - 7,
         )
+        if (pass && Math.abs(p.x - pass.x) < 6 && Math.abs(p.y - pass.y) < 17) continue
         if (path.near(p, 3.5) || cut.near(p, 2.5) || water(p.x, p.y, g.template, generatorVersion))
           continue
         if (clearings.some((c) => (p.x - c.x) ** 2 + (p.y - c.y) ** 2 < 5.7 ** 2) || !free(p))

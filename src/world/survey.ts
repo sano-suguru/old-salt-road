@@ -3,7 +3,7 @@ import { InvalidLayout } from './alternative'
 import design from '../../data/design.json'
 import { distance, region, type Land, type Pos, type Prop } from '../game/model'
 import { at } from './terrain'
-import { blocked, nearby, gap } from './space'
+import { barrier, blocked, nearby, gap, inside } from './space'
 
 /** 操作できる床への歩行距離。0.5 m 格子上で斜めの両脇も通れる場合だけ結ぶ。 */
 export function walkDistances(g: Land, from: Pos, goals: Pos[], radius: number) {
@@ -78,22 +78,37 @@ export function survey(g: Land) {
   const essentials = nearby(g, g.spawn, 15)
   const well = essentials.find((p) => p.kind === 'well' && p.hp > 0)
   const door = essentials.find(
-    (p) => p.house === first.id && p.kind === 'door' && p.hp > 0 && !p.barred,
+    (p) => p.house === first.id && p.kind === 'door' && p.hp > 0 && !p.barred && !p.keyId,
   )
   const shelf = essentials.find((p) => p.house === first.id && p.kind === 'shelf' && p.hp > 0)
+  const bedding = essentials.find((p) => p.house === first.id && p.kind === 'bed' && p.hp > 0)
   if (
+    !bedding ||
     !well ||
     !door ||
     !shelf ||
-    !['bread', 'clean', 'knife'].every((item) => shelf.items.some((s) => s.item === item))
+    !['bread', 'clean', 'cloth', 'knife'].every((item) => shelf.items.some((s) => s.item === item))
   )
     throw new InvalidLayout('初動の井戸、家、物資が不足')
   const pump = at(well.x + 1.5, well.y)
   const kitchen = at(shelf.x, shelf.y + 1)
+  // 戸の内側から棚と寝具に届き、実際に立てる0.5m格子を測る。
+  const bedside = at(Math.round((bedding.x - 1) * 2) / 2, Math.round(bedding.y * 2) / 2)
   const [water = Infinity, food = Infinity, bed = Infinity] = withOpenDoors([door], () =>
-    walkDistances(g, g.spawn, [pump, kitchen, first], 16),
+    walkDistances(g, g.spawn, [pump, kitchen, bedside], 16),
   )
-  if (water > 90 || food > 120 || bed > 150 || gap(pump, well) > 1.5 || gap(kitchen, shelf) > 1.5)
+  if (
+    water > 90 ||
+    food > 120 ||
+    bed > 150 ||
+    gap(pump, well) > 1.5 ||
+    gap(kitchen, shelf) > 1.5 ||
+    gap(bedside, bedding) > 1.5 ||
+    inside(g, bedside) !== first ||
+    barrier(g, pump, well, 'sight') ||
+    barrier(g, kitchen, shelf, 'sight') ||
+    barrier(g, bedside, bedding, 'sight')
+  )
     throw new InvalidLayout('村の初動経路が塞がっています')
   const stairs = g.props.filter((p) => p.kind === 'stairs')
   if (stairs.length !== 24 || stairs.some((p) => !p.to || blocked(g, p.to)))
@@ -102,7 +117,19 @@ export function survey(g: Land) {
   for (const w of design.weapons)
     if (!shelves.some((p) => region(p) === w.source[0] && p.items.some((s) => s.item === w.id)))
       throw new InvalidLayout(w.name + 'の入手先が不足')
-  return { water, food, bed }
+  return {
+    water,
+    food,
+    bed,
+    cloth: food,
+    weapon: food,
+    pump,
+    kitchen,
+    wellId: well.id,
+    shelfId: shelf.id,
+    bedside,
+    bedId: bedding.id,
+  }
 }
 
 export function checkPassages(g: Land) {

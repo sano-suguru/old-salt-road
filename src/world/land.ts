@@ -33,7 +33,7 @@ import { checkChurch, chapel, ward, church, cryptPositions } from './church'
 import { furnitureVersion, generatorVersion, settlementVersion } from './version'
 import { roadside } from './roadside'
 import { checkRoadside } from './itinerary'
-import { furnish, distribute, type Interior } from './interiors'
+import { furnish, distribute, orderedContainers, type Interior } from './interiors'
 
 export { generatorVersion }
 const village = centre('D')
@@ -314,8 +314,8 @@ function placeRegion(land: Land, area: string, seed: number, template: number) {
         name === '施療棟'
           ? room.shelf
           : name === '納屋'
-            ? room.containers[1]!
-            : room.containers.at(-1)!
+            ? orderedContainers(room)[1]!
+            : orderedContainers(room).at(-1)!
       bandages.push({
         id: shelf.id,
         open: true,

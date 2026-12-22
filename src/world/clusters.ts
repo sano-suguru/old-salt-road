@@ -5,7 +5,7 @@ import { InvalidLayout } from './alternative'
 import { blocked, inside } from './space'
 import { at, centre } from './terrain'
 import { worldRoll } from './random'
-import { generatorVersion } from './version'
+import { villageVersion } from './version'
 
 type Group = { center: Pos; members: Actor[] }
 const districtKeys = ['A', 'B', 'C', 'D', 'E', 'F'] as const
@@ -19,7 +19,7 @@ export function clusters(g: Land, seed: number, residents: Actor[]) {
   const result: Group[] = []
   for (const area of districtKeys) {
     const roll = (placeId: string, purpose: string, index = 0) =>
-      worldRoll(seed, { version: generatorVersion, regionId: area, placeId, purpose, index })
+      worldRoll(seed, { version: villageVersion, regionId: area, placeId, purpose, index })
     const dead = (i: number) => byId.get(area + '-dead' + i)!
     const groups: Group[] = []
     const count = design.regions.find((r) => r.id === area)!.undead

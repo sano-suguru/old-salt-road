@@ -96,6 +96,12 @@ export function map(g: Game, close: () => void) {
   let last = ''
   let playerPosition = ''
   let fixtures = g.props.filter(landmark)
+  // 切通しは不動の地形。探索済みの紙面に限り、岩肌と柵を実寸で記す。
+  const ridges = g.props.filter(
+    (b) =>
+      b.kind === 'stone' &&
+      (b.name.endsWith('岩稜') || (b.h > 4 && (b.name === '尾根の柵' || b.name === '崩れた石垣'))),
+  )
   let revision = propRevision(g)
   const bed = g.props.find((b) => b.id === p.bed && b.kind === 'bed')
   const title = d.querySelector('h2')!
@@ -188,6 +194,25 @@ export function map(g: Game, close: () => void) {
           pen.strokeStyle = '#e0bb80'
           pen.stroke()
         }
+      }
+      for (const b of ridges) {
+        const w = Math.max(1, b.w * k),
+          h = b.h * k
+        const u = x(b) - w / 2,
+          v = y(b) - h / 2
+        if (u + w < 0 || u > 780 || v + h < 0 || v > 440) continue
+        pen.fillStyle = b.w < 1 ? sepia : '#877258'
+        pen.fillRect(u, v, w, h + 0.2)
+        if (k < 2 || b.w < 1) continue
+        pen.strokeStyle = '#e5cb9c'
+        pen.lineWidth = 1
+        pen.beginPath()
+        for (let j = 4; j < h - 2; j += 5) {
+          pen.moveTo(u + w * 0.82, v + j - 2)
+          pen.lineTo(u + w * 0.29, v + j + 1)
+          pen.lineTo(u + w * 0.05, v + j + 1)
+        }
+        pen.stroke()
       }
       // 川筋・浅瀬・運河を通行判定と同じ位置に写す。
       for (const [west, east, north, south] of [

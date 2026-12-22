@@ -3,6 +3,7 @@ import { distance, region, type Land, type Pos } from '../game/model'
 import { InvalidLayout } from './alternative'
 import { path } from './approach'
 import { barrier, blocked } from './space'
+import { checkRidge } from './ridge'
 import { at } from './terrain'
 
 // 枝道の両端と痕跡は実際の街道上にあるか。直線距離でなく折れ線に沿って測る。
@@ -47,6 +48,7 @@ export function checkRoadside(g: Land) {
       const trace = objects.get(key + '-trace')
       if (!trace) break
       checkInterval(mileage(road, trace))
+      if (!g.roads[i]!.cart && n === 4) checkRidge(g, objects, id, at(trace.x + 8, trace.y))
       const post = objects.get(key + '-sign')
       if (!post?.hp || !trace.hp || distance(post, trace) > 3 || barrier(g, trace, post, 'sight'))
         throw new InvalidLayout('街道から道標が見えない ' + key)

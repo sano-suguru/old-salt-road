@@ -9,18 +9,22 @@ import { choices, reach } from '../src/ui/interact'
 import { generate } from '../src/world/land'
 import { inside, nearby } from '../src/world/space'
 import { at } from '../src/world/terrain'
+import { generatorVersion } from '../src/world/version'
 
 // OSR_HOME=1 で初日、30 で通し。OSR_HOME=21 OSR_HOME_FROM=20 なら19日目の終わりから2日。
 // OSR_HOME=practice は初日に死と再建だけを予行する。短縮試験を通し試験の合格に数えない。
+// OSR_RETURNED=coverage/expedition/returned.json を指定すれば遠征を含めて30日。旅先での経過も初日に数える。
 // OSR_HOME=30 nice -n 15 pnpm test --maxWorkers=1 tests/homelife.test.ts
 const seed = 518
 const dayTicks = 108000
-const folder = 'coverage/homelife'
+const returned = process.env.OSR_RETURNED
+const folder = returned ? 'coverage/homecoming' : 'coverage/homelife'
+const orchardDay = returned ? 2 : 1
 const file = (day: number) => folder + '/day-' + day + '.json'
 const mode = process.env.OSR_HOME
 
 function village(g: Game, day: number, practice: boolean) {
-  const base = g.tick
+  const base = (day - 1) * dayTicks
   const home = g.props.filter((b) => b.house === 'D-h0')
   const bed = home.find((b) => b.kind === 'bed')!
   const door = home.find((b) => b.kind === 'door')!
@@ -161,14 +165,41 @@ function village(g: Game, day: number, practice: boolean) {
     expect(count('cloth')).toBe(1)
     go(505, 1513)
   }
-  function sleep(hours: 1 | 6) {
+  function sleep(hours: 1 | 3 | 6) {
     act(bed, hours + '時間休む')
     if (g.player.rest !== 4500 * hours) fail('眠れない')
     until(g.tick + g.player.rest)
     expect(g.player.rest).toBe(0)
     expect(g.notice).toBe('目が覚めた')
   }
-  expect(base).toBe((day - 1) * dayTicks)
+  if (returned && day === 1) {
+    // 遠征帰りは翌朝。再生成や時計の補正をせず、農家でパンを食べて服を乾かす。
+    const baseTick = g.tick
+    const { hp, food } = g.player
+    expect(distance(g.player, g.spawn)).toBeLessThan(0.12)
+    expect(g.tick).toBeGreaterThan(0)
+    expect(g.time).toBe(50400 + (g.tick * 4) / 5)
+    console.info('帰還時', { tick: g.tick, hp, food, water: g.player.water, wet: g.player.wet })
+    drink()
+    enter()
+    const shelf = home.find((b) => b.kind === 'shelf')!
+    go(510, 1500.6)
+    act(shelf, '中身を見る')
+    const bread = shelf.items.find((s) => s.item === 'bread')!
+    transfer(g, bread.id, shelf)
+    expect(count('bread')).toBe(1)
+    until(g.tick + 1)
+    use(g, bread.id)
+    expect(count('bread')).toBe(0)
+    go(512, 1500.6)
+    sleep(3)
+    until(dayTicks)
+    expect(g.player.food).toBeCloseTo(food + 25 - (60 * (dayTicks - baseTick)) / dayTicks, 5)
+    expect(g.player.hp).toBeGreaterThan(hp)
+    expect(g.player.wet).toBe(0)
+    return metres
+  }
+  expect(g.tick).toBe(base)
   expect(traders).toHaveLength(3)
   if (day === 10 || practice) for (const trader of traders) trader.hp = 0
   if (day >= 10 || practice)
@@ -205,7 +236,7 @@ function village(g: Game, day: number, practice: boolean) {
     go(b.x, b.y + (b.y > 1594 ? -1.1 : 1.1))
     const pick = base + 3500 + i * 350
     until(pick - 1)
-    if (day > 1) {
+    if (day > orchardDay) {
       expect(b.ready).toBeGreaterThan(g.time)
       expect(choices(g, b, () => {}).some((o) => o.name.includes('を採る'))).toBe(false)
     }
@@ -251,9 +282,12 @@ function village(g: Game, day: number, practice: boolean) {
 }
 
 it.runIf(!!mode)(
-  '27節 石橋村で一か月暮らし、商人と装備を失ってから立て直す',
+  returned
+    ? '25・27節　遠征と帰宅後を合わせて30日暮らす'
+    : '27節 石橋村で一か月暮らし、商人と装備を失ってから立て直す',
   () => {
     const practice = mode === 'practice'
+    if (practice && returned) throw Error('遠征からの再開は OSR_HOME で最終日を指定')
     const last = practice ? 1 : Number(mode)
     const first = Number(process.env.OSR_HOME_FROM ?? 1)
     if (
@@ -268,7 +302,13 @@ it.runIf(!!mode)(
       cpu = process.threadCpuUsage()
     const full = first === 1 && last === 30
     let g =
-      first > 1 ? parse(readFileSync(file(first - 1), 'utf8')) : start(generate(seed), seed, '従士')
+      first > 1
+        ? parse(readFileSync(file(first - 1), 'utf8'))
+        : returned
+          ? parse(readFileSync(returned, 'utf8'))
+          : start(generate(seed), seed, '従士')
+    expect(g.seed).toBe(seed)
+    if (full) expect(g.generatorVersion).toBe(generatorVersion)
     const report = folder + '/' + first + '-' + last + '.jsonl'
     if (!practice) {
       mkdirSync(folder, { recursive: true })
@@ -282,11 +322,30 @@ it.runIf(!!mode)(
       const snapshot = JSON.stringify(g)
       g = parse(snapshot)
       expect(JSON.stringify(g) === snapshot).toBe(true)
+      if (returned) {
+        // 遠征の荷と開けた城門は残り、一度食べたパンは棚にも持ち物にも復活しない。
+        expect(
+          g.props
+            .find((b) => b.kind === 'cart' && distance(b, g.spawn) < 20)
+            ?.items.some((s) => s.id === 'start-flint'),
+        ).toBe(true)
+        expect(g.props.find((b) => b.kind === 'facility' && b.name === '城門')?.open).toBe(true)
+        expect(
+          g.props
+            .find((b) => b.house === 'D-h0' && b.kind === 'shelf')
+            ?.items.some((s) => s.item === 'bread'),
+        ).toBe(false)
+        expect(g.player.items.some((s) => s.item === 'bread')).toBe(false)
+        expect(g.tick).toBe(day * dayTicks)
+        expect(g.time).toBe(50400 + day * 86400)
+        if (day >= 3) expect(g.player.hp).toBe(100)
+      }
       if (!practice) writeFileSync(file(day), snapshot)
       const elapsed = process.threadCpuUsage(cpu)
       const stats = {
         day,
         seed,
+        version: g.generatorVersion,
         tick: g.tick,
         hp: g.player.hp,
         water: g.player.water,
@@ -294,7 +353,7 @@ it.runIf(!!mode)(
         metres: Math.round(metres),
         weather: g.weather,
         job: g.player.job,
-        apples: (day - first + 1) * 6,
+        apples: (day - Math.max(orchardDay, first) + 1) * 6,
         elapsedMs: Math.round(performance.now() - begun),
         cpuMs: Math.round((elapsed.system + elapsed.user) / 1000),
       }

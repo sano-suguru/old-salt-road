@@ -37,3 +37,28 @@ jobs:
           OSR_EXPEDITION=1 OSR_CHECKPOINTS=1 pnpm test tests/expedition.test.ts --maxWorkers=1
           node -e "const g = require('./coverage/expedition/returned.json'); console.log(g.generatorVersion, g.tick, g.time, g.player.hp)"
           OSR_CARGO=1 pnpm test:release
+  survey:
+    if: >-
+      github.event_name == 'push' &&
+      (contains(github.event.head_commit.message, '[全域確認]') ||
+       contains(github.event.head_commit.message, '[長期確認]'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - run: pnpm install --frozen-lockfile
+      - name: 全職で1,000世界の地形と初動を検査する
+        if: contains(github.event.head_commit.message, '[全域確認]')
+        run: pnpm test:seeds
+      - name: 遠征から帰った記録で30日目まで進める
+        if: contains(github.event.head_commit.message, '[長期確認]')
+        run: |
+          OSR_EXPEDITION=1 OSR_CHECKPOINTS=1 pnpm test tests/expedition.test.ts --maxWorkers=1
+          OSR_RETURNED=coverage/expedition/returned.json OSR_HOME=30 pnpm test tests/homelife.test.ts --maxWorkers=1
+          tail -1 coverage/homecoming/1-30.jsonl

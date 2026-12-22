@@ -90,8 +90,12 @@ function close() {
   attack = undefined
   guard = push = false
 }
+// 生成・読込の完了待ちに別の窓へ移ると、まだゲームがなくblur時には停止できない。
+const canPlay = () => !!view && !!scene && !document.hidden && document.hasFocus()
 function resume() {
-  if (!game || !view || !scene || document.hidden) return
+  if (!game || !canPlay()) return
+  backdrop.hidden = true
+  hud.hidden = false
   if (game.player.hp <= 0) {
     defeat(game)
     return
@@ -205,14 +209,9 @@ function enter(g: Game, n: number) {
   angle = 30
   zoom = 1
   shown = camera()
-  backdrop.hidden = true
-  hud.hidden = false
-  if (!view || !scene || document.hidden) {
-    pause()
-    return
-  }
-  resume()
   if (import.meta.env.MODE === 'e2e') Object.assign(window, { road: g })
+  if (canPlay()) resume()
+  else pause()
 }
 function showTitle() {
   write('notice', '')

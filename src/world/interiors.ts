@@ -405,12 +405,20 @@ function provision(block: Interior[], draw: Draw, kind: 'food' | 'tools' | 'stoc
   }
 }
 
+// 家具IDは家ごとの共通接頭辞と10進の通番。桁数を先に比較して
+// 9→10でも配置順を維持し、候補列の並びだけでは中身が変わらないようにする。
+export function orderedContainers(room: Interior) {
+  return room.containers.toSorted(
+    (a, b) => a.id.length - b.id.length || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+  )
+}
+
 export function distribute(interiors: Interior[], draw: Draw) {
   const sorted = interiors.toSorted((a, b) => (a.home.id < b.home.id ? -1 : 1))
   const groups = new Map<string, Interior[]>()
   for (const room of sorted) {
     const group = groups.get(room.home.name) ?? []
-    group.push(room)
+    group.push({ ...room, containers: orderedContainers(room) })
     groups.set(room.home.name, group)
   }
   for (const group of groups.values()) {

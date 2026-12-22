@@ -176,6 +176,10 @@ export function roadside(p: Paint, b: Prop, cut: boolean) {
     // 炉本体と着火後の炎は共通の描画を使う。
     return false
   } else if (b.kind === 'stone') {
+    if (b.name.endsWith('岩稜')) {
+      outcrop(p, b, cut)
+      return true
+    }
     const angle = b.w === b.h ? (b.angle ?? 0) : b.w > b.h ? 0 : Math.PI / 2
     return ruins(frame(p, b, angle), b, cut)
   } else return false
@@ -271,6 +275,14 @@ function ruins(f: Frame, b: Prop, cut: boolean) {
   const { box, rod, ground } = f
   const w = Math.max(b.w, b.h),
     d = Math.min(b.w, b.h)
+  // 切通しの両端に杭。磨り減った二色の帯が道の続く幅を示す。
+  if (b.h > 4 && (b.name === '尾根の柵' || b.name === '崩れた石垣')) {
+    const tip = (b.id.endsWith('-1') ? 1 : -1) * (w / 2 - 0.15)
+    box(tip, 0, 0, 0.26, 0.34, 1.84, wood, mat.wood)
+    box(tip, 0, 1.43, 0.28, 0.42, 0.28, 0xe2b250)
+    box(tip, 0, 1.5, 0.3, 0.44, 0.086, 0x355068)
+    box(tip, 0, 1.8, 0.31, 0.41, 0.1, oak)
+  }
   switch (b.name) {
     case '炭窯跡':
       for (let i = 0; i < 4; i++) {
@@ -379,4 +391,121 @@ function ruins(f: Frame, b: Prop, cut: boolean) {
       return false
   }
   return true
+}
+
+// 岩肌は尾根の走る南北を長手として積む。苔と鉱脈は近くの岩と
+// 一緒に明暗や量を変え、砕石の裾を片側へ寄せて風化の偏りを残す。
+function outcrop(p: Paint, b: Prop, cut: boolean) {
+  const { box, ground } = frame(p, b, Math.PI / 2)
+  const forest = b.name === '苔むした岩稜'
+  const gully = noise(Math.floor(b.y / 11), 42)
+  const base = tone(forest ? 0x6b6a5c : 0x805f53, 0.76 + gully * 0.54)
+  const vein = forest ? 0x798634 : 0x478578
+  const key = Math.round(b.y * 10)
+  const count = 3 + Math.floor(noise(key, 77) * 3)
+  const width = b.h / count
+  box(0, 0, -0.04, b.h, b.w, 0.43, base, mat.plaster)
+  for (let j = 0; j < count; j++) {
+    const u = width * (j + 0.5) - b.h * 0.5
+    const r = noise(key, j),
+      s = noise(j, key)
+    const height = cut ? 0.29 : 0.46 + gully * 1.1 + r * 1.73 + (forest ? 0 : 0.72)
+    const color = tone(base, 0.78 + s * 0.61)
+    const twist = (s - 0.5) * 0.73
+    const d = b.w
+    // 岩が割れて露出した一部だけを曇った緑青にする。
+    box(u, 0, 0.36, width, d - 0.06, height * 0.56, color, mat.plaster)
+    box(u, 0, 0.35 + height * 0.56, width, d, 0.13, tone(color, 1.11), mat.plaster)
+    if (!cut) {
+      const top = 0.45 + height * 0.56
+      const shift = (s - 0.5) * 0.27 * d
+      const ledge = d * (0.38 + r * 0.39)
+      box(u, shift, top, width * (0.75 + s * 0.25), ledge, height * 0.33, color, mat.plaster, twist)
+      box(
+        u - 0.09,
+        (r - 0.5) * d * 0.4 + shift * 0.3,
+        top + height * 0.31,
+        width * (0.44 + r * 0.49),
+        d * (0.29 + s * 0.18),
+        0.13 + s * 0.57,
+        forest && r > 0.37 ? vein : tone(color, 1.24),
+        mat.plaster,
+        twist * 1.47,
+      )
+      if (s > 0.67)
+        box(
+          u + 0.08,
+          shift,
+          top + height * 0.3,
+          width * 0.3,
+          ledge * 0.48,
+          0.64 + r * 0.32,
+          tone(color, 1.14),
+          mat.plaster,
+          -twist,
+        )
+    }
+    for (const side of sides) {
+      const v = side * d * 0.5
+      const t = noise(key + side, j)
+      const setback = side * (0.05 + t * 0.12)
+      if (!forest && gully + t > 1.22) {
+        for (let i = 0; i < 3; i++)
+          box(
+            u + width * (i - 1) * 0.21,
+            v,
+            0.32 + height * (0.44 + i * 0.072),
+            width * 0.27,
+            0.07,
+            0.12 + s * 0.14,
+            tone(vein, 1.39 - i * 0.18),
+          )
+      }
+      const fall = t * (0.21 + s * 0.73)
+      ground(u, v + setback, 1.08 + fall, 0.78 + fall, tone(base, 0.99), t)
+      box(
+        u,
+        v,
+        -0.03,
+        0.47 + t * 0.61,
+        0.32 + s * 0.46,
+        0.21 + t * (cut ? 0.24 : 1.27),
+        color,
+        mat.plaster,
+        t * 0.73,
+      )
+      for (let i = 0; i < 4; i++) {
+        const n = noise(key + i, side * (j + 10))
+        const x = u + (n - 0.5) * 0.89
+        const y = v + side * (0.24 + (i + 1) * fall * 0.28)
+        const stone = 0.08 + n * (0.51 - i * 0.095)
+        box(
+          x,
+          y,
+          -0.05,
+          stone * 1.2,
+          stone,
+          stone * 0.55,
+          tone(base, 0.81 + n * 0.72),
+          mat.plaster,
+          n * 4,
+        )
+      }
+      if (forest && !cut && t > 0.38) {
+        const size = 0.7 + s * 1.04
+        for (let i = 0; i < 4; i++) {
+          const z = i * size * 0.19
+          p.sprite(
+            b.x - v - setback,
+            b.y + u + Math.sin(i * 3.8) * 0.35,
+            z,
+            size * (1.1 - i * 0.11),
+            size * 0.75,
+            tone(0x557332, 0.72 + i * 0.16),
+            mat.leaf,
+          )
+        }
+      }
+    }
+  }
 }

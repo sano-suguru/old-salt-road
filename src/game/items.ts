@@ -43,6 +43,9 @@ const orders = new WeakMap<Game, Order>()
 export function work(g: Game) {
   return orders.get(g)
 }
+export function cancelWork(g: Game) {
+  orders.delete(g)
+}
 export function begin(g: Game, name: string, seconds: number, complete: () => void) {
   if (orders.has(g) || g.player.rest > 0 || g.player.hp <= 0) {
     notify(g, '今は別の作業ができない')
@@ -69,10 +72,10 @@ export function advanceItems(g: Game, interrupted: boolean) {
   const action = orders.get(g)
   if (action) {
     if (interrupted || p.hp <= 0 || distance(p, action.at) > 0.001) {
-      orders.delete(g)
+      cancelWork(g)
       notify(g, action.name + 'を中断した')
     } else if (--action.left <= 0) {
-      orders.delete(g)
+      cancelWork(g)
       action.complete()
     }
   }

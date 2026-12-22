@@ -1,6 +1,8 @@
+import { actions } from '../src/game/life'
 import { parish } from './parish'
 import assert from 'node:assert/strict'
-import { start } from '../src/game/simulation'
+import { accessible } from '../src/game/inventory'
+import { start, targets } from '../src/game/simulation'
 import { validLoadout } from '../src/game/catalog'
 import design from '../data/design.json'
 import ecology from '../data/ecology.json'
@@ -21,6 +23,13 @@ export function checkValley(count: number) {
   assert(Number.isSafeInteger(count) && count > 0, '検査件数が不正')
   let farWater = 0,
     farFood = 0
+  const longest = {
+    water: { seed: 0, m: 0 },
+    food: { seed: 0, m: 0 },
+    cloth: { seed: 0, m: 0 },
+    weapon: { seed: 0, m: 0 },
+    bed: { seed: 0, m: 0 },
+  }
   const begins = performance.now()
   const templates = [0, 0, 0]
   const local = parish()
@@ -55,6 +64,11 @@ export function checkValley(count: number) {
       checkArmory(g, seed)
       farWater = Math.max(farWater, metrics.water)
       farFood = Math.max(farFood, metrics.food)
+      for (const key of ['water', 'food', 'cloth', 'weapon', 'bed'] as const)
+        if (metrics[key] > longest[key].m) longest[key] = { seed, m: metrics[key] }
+      const well = g.props.find((b) => b.id === metrics.wellId)!
+      const shelf = g.props.find((b) => b.id === metrics.shelfId)!
+      const bed = g.props.find((b) => b.id === metrics.bedId)!
       templates[g.template!]!++
       if (g.layoutSeed !== undefined) retries++
       if (g.repairs?.includes('固定案を採用')) fallbacks++
@@ -65,7 +79,8 @@ export function checkValley(count: number) {
       }
       assert.equal(lengths.length, 7)
       for (const [job, supplies] of loadouts) {
-        const { player } = start(g, seed, job)
+        const game = start(g, seed, job)
+        const { player } = game
         assert.equal(distance(player, g.spawn), 0)
         assert(validLoadout(player.items))
         const common = { linen: 1, shoes: 1, bag: 1, clean: 1, flask: 1, bread: 1, flint: 1 }
@@ -73,6 +88,24 @@ export function checkValley(count: number) {
         assert.equal(player.items.length, Object.keys(expected).length)
         assert.equal(player.items.find((s) => s.item === 'flask')?.water, 1)
         assert.deepEqual(Object.fromEntries(player.items.map((s) => [s.item, s.count])), expected)
+        // G03 距離と鍵はsurveyで共通。扉を元に戻した後の寝具で各職が
+        // 支給品を全部外したまま休めるか、操作を選んで確かめる。
+        player.items = []
+        Object.assign(player, metrics.pump)
+        assert(targets(game).includes(well) && accessible(game, well))
+        const water = player.water
+        actions(game, well)
+          .find((o) => o.name.includes('その場で水を飲む'))!
+          .start()
+        assert(player.water > water)
+        Object.assign(player, metrics.kitchen)
+        assert(targets(game).includes(shelf) && accessible(game, shelf))
+        Object.assign(player, metrics.bedside)
+        assert(targets(game).includes(bed) && accessible(game, bed))
+        const nap = actions(game, bed).find((o) => o.name.includes('1時間休む'))
+        assert(nap, job + 'で寝具を調べられない')
+        nap.start()
+        assert(player.rest > 0, job + 'で休めない ' + game.notice)
       }
       const objects = [
         ...g.props,
@@ -109,6 +142,7 @@ export function checkValley(count: number) {
       count,
       farWater,
       farFood,
+      longest,
       templates,
       minGroups,
       maxGroups,
