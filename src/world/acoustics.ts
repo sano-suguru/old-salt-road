@@ -12,9 +12,12 @@ function direct(g: Land, a: Pos, b: Pos) {
     { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, floor: a.floor },
     d / 2 + 0.001,
   )) {
-    if (!part.hp || isChannel(part) || lowPass(part) || intercept(a, b, part) === Infinity) continue
-    if ((part.kind === 'door' && !part.open) || (part.kind === 'window' && part.barred))
-      attenuation += 5
+    if (!part.hp) continue
+    const panel = (part.kind === 'door' && !part.open) || (part.kind === 'window' && part.barred)
+    // 松明、瓦礫、荷など音に影響しない物には線分を引かない。
+    if (!panel && part.kind !== 'wall' && part.kind !== 'stone') continue
+    if (isChannel(part) || lowPass(part) || intercept(a, b, part) === Infinity) continue
+    if (panel) attenuation += 5
     if (part.kind === 'stone' && part.name === '石柱') {
       // 独立した柱では最寄りの角を回る。石壁や戸の向こうへは飛び越えない。
       let shortest = Infinity

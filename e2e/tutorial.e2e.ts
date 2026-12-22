@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
+import { test } from './turn'
 
 test('割り当てできないキーを断り、済んだ操作の案内を消し、武器の消耗を伝える', async ({
   page,

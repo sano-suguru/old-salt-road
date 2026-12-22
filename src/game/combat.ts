@@ -685,6 +685,7 @@ function finish(g: Game, a: Actor, s: Attack, targets: Target[], pending: (() =>
     }
   }
   for (const b of targets) {
+    if (!sweep && b.id !== c.victim) continue
     if (
       b === a ||
       b.hp <= 0 ||
@@ -693,7 +694,6 @@ function finish(g: Game, a: Actor, s: Attack, targets: Target[], pending: (() =>
       !within(a, b, a.angle, s.arc)
     )
       continue
-    if (b.id !== c.victim && !sweep) continue
     if (a.name === '黒騎士' && !inGate(a.home, b)) continue
     if (barrier(g, a, b, 'walk', a.name === '這う死者')) continue
     hits.push({

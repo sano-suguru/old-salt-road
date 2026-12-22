@@ -1,5 +1,6 @@
 import { writeFile } from 'node:fs/promises'
-import { test, expect } from '@playwright/test'
+import { expect } from '@playwright/test'
+import { test } from './turn'
 test('P03〜05 石壁と格子の前で槍と松明を持ち、微速移動と四方位三倍率、教会の落水・泥と石を実画素で比べる', async ({
   page,
 }, info) => {

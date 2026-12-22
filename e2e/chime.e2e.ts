@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
+import { test } from './turn'
 
 test('納骨堂の小鐘を引き、巨人が格子に寄る途中から読み直す', async ({ page }, info) => {
   const errors: string[] = []

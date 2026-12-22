@@ -11,6 +11,7 @@
     "format:check": "oxfmt --check",
     "test": "vitest run --testTimeout=30000",
     "test:e2e": "playwright test",
+    "test:look": "sh scripts/look.sh",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test",
     "test:soak": "pnpm build && vite build --ssr tests/farm.ts --outDir coverage/farm && node coverage/farm/farm.js && playwright test -c playwright.soak.config.ts",
     "test:seeds": "vite build --ssr tests/seeds.ts --outDir coverage/seeds && node coverage/seeds/seeds.js",
