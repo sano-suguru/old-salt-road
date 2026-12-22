@@ -22,7 +22,7 @@ import {
 } from '../game/model'
 import { door, hasKey, latchHint, stairs, targets, waterEdge } from '../game/simulation'
 import { transport } from '../game/transport'
-import { barrier, gap, addProp } from '../world/space'
+import { barrier, gap, addProp, focusPoint } from '../world/space'
 
 export function reach(g: Game) {
   const p = g.player
@@ -59,7 +59,7 @@ export function reach(g: Game) {
           ? (isPatch(s) ? 1.6 : 3.6) + gap(p, s)
           : ['wall', 'window', 'post'].includes(s.kind)
             ? 2 + gap(p, s)
-            : gap(p, s)
+            : gap(p, focusPoint(s))
       : s.hp > 0 || (s.name === '兎' && props.some((b) => b.name === '兎の巣'))
         ? -1
         : distance(p, s)
