@@ -41,8 +41,9 @@ it.skipIf(process.platform !== 'linux')(
         channel: string,
         other: string,
         expected = '--maxWorkers=1',
+        options: Record<string, string> = {},
       ) {
-        const task = spawn('sh', [script, '--cpu', ...args], { cwd, env })
+        const task = spawn('sh', [script, '--cpu', ...args], { cwd, env: { ...env, ...options } })
         const finished = once(task, 'close')
         let log = ''
         task.stdout.on('data', (out) => {
@@ -66,6 +67,21 @@ it.skipIf(process.platform !== 'linux')(
         expect(free(channel)).toBe(true)
       }
       await single(['test:quick', 'tests/items.test.ts'], quick, cpu)
+      await single(['test:quick', 'tests/land.test.ts'], quick, cpu, undefined, { OSR_SEEDS: '1' })
+      await single(['test:quick', 'tests/land.test.ts'], cpu, quick, undefined, {
+        OSR_SEEDS: '1000',
+      })
+      await single(
+        ['test:quick', 'tests/items.test.ts', 'tests/expedition.test.ts'],
+        cpu,
+        quick,
+        'test --no-isolate tests/items.test.ts tests/expedition.test.ts --maxWorkers=1',
+        { OSR_EXPEDITION: '1' },
+      )
+      await single(['test:quick', 'tests/camp.test.ts'], cpu, quick, undefined, { OSR_CAMP: '30' })
+      await single(['test:quick', 'tests/homelife.test.ts'], cpu, quick, undefined, {
+        OSR_HOME: '30',
+      })
       await single(['build'], quick, cpu, 'build')
       await single(
         ['typecheck'],
