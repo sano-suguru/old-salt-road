@@ -29,7 +29,7 @@ import { mat, noise } from './palette'
 import { type Paint, iron, wood, oak, beam, cream, rock, tone } from './paint'
 import { tree } from './country'
 import { fire, gutter } from './weather'
-import { belfry } from './belfry'
+import { belfry, pullCord } from './belfry'
 import { yardTrace } from './market'
 import { treatment } from './ward'
 
@@ -235,6 +235,10 @@ export function prop(
     bridgehead(p, b, cut)
   )
     return
+  if (b.name === '鐘楼の引き綱') {
+    pullCord(p, g, b, hidden)
+    return
+  }
   if (treatment(p, b, cut)) return
   if (b.id.startsWith('road-')) {
     const threats =

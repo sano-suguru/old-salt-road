@@ -3,7 +3,7 @@ import { start } from '../src/game/simulation'
 import { valley518 } from './valleyFixture'
 import { compose } from '../src/view/scene'
 import { Paint } from '../src/view/paint'
-import { belfry } from '../src/view/belfry'
+import { belfry, pullCord } from '../src/view/belfry'
 import { hidesChapel } from '../src/view/church'
 
 it('03 身廊の外でも鐘楼が主人公に重なる方角だけ屋根を退ける', () => {
@@ -47,4 +47,25 @@ it('04 夕方に錘と歯車が動き、屋根や石畳は描き直さない', (
   expect(halfway.some((v, i) => v !== initial[i])).toBe(true)
   expect(raised.some((v, i) => v !== halfway[i])).toBe(true)
   expect(builds).toEqual([true, false, false])
+})
+
+it('08A　前庭の輪は本堂の鐘に合わせて動き、吊り木が折れると垂れ下がる', () => {
+  const g = start(structuredClone(valley518()), 518, '従士')
+  const bell = g.props.find((b) => b.id === 'D-bell')!
+  const cord = g.props.find((b) => b.id === 'D-cord')!
+  const p = new Paint()
+  const draw = () => {
+    p.start({ x: cord.x, y: cord.y, k: 16, angle: 30, alpha: 0, low: false }, 0)
+    pullCord(p, g, cord)
+    expect(p.data.every(Number.isFinite)).toBe(true)
+    return p.data.slice()
+  }
+  const still = draw()
+  bell.ready = g.time + 20 * 24
+  g.time += 6
+  expect(draw()).not.toEqual(still)
+  g.time = bell.ready
+  expect(draw()).toEqual(still)
+  bell.hp = 0
+  expect(draw()).not.toEqual(still)
 })

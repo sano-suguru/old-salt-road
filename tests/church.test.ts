@@ -111,3 +111,13 @@ test('納骨堂を戸口から逆に抜ける。鐘がなくても鉄格子の�
   expect(g.player.floor).toBe(0)
   expect(blocked(g, g.player)).toBe(false)
 })
+
+test('08A　前庭の綱が屋内に入るか、地下の小鐘に直結したら配置を棄却する', () => {
+  const { g, part } = world()
+  const cord = part('cord')
+  cord.to = at(585, 1499, -1)
+  expect(() => checkChurch(g)).toThrow('引き綱')
+  cord.to = at(585, 1499)
+  cord.y = 1505.5
+  expect(() => checkChurch(g)).toThrow('引き綱')
+})

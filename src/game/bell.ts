@@ -1,3 +1,4 @@
+import { nearby } from '../world/space'
 import { notify, sound, type Game, type Prop } from './model'
 
 const day = 108000
@@ -14,6 +15,11 @@ export function weightHeight(g: Game, p: Prop) {
   if (p.stage === 2) return 1
   if (p.stage === 3) return Math.min(1, Math.max(0, 1 - (t - ringAt) / dropTime))
   return 0
+}
+
+// 前庭からは綱だけが手に届く。操作と表示は同じ鐘の揺れと破損を参照する。
+export function linkedBell(g: Game, cord: Prop) {
+  return cord.to && nearby(g, cord.to, 0).find((b) => b.kind === 'bell' && b.floor === 0)
 }
 
 function strike(g: Game, p: Prop) {

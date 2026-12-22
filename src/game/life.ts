@@ -1,11 +1,11 @@
 import { motorPeriod, processTime, progressTicks } from './machinery'
-import { weatherVersion } from '../world/version'
+import { cordVersion, weatherVersion } from '../world/version'
 import { reserve, type Cost } from './inventory'
 import { clock, ticksPerHour, warningTicks, skyClock, interval } from './sky'
 import { changed } from '../world/district'
 import { blowing, inSteam, vent, warm } from './heat'
 import { covered, dripTicks, outlet } from '../world/rain'
-import { advanceBell, pin, ringBell } from './bell'
+import { advanceBell, linkedBell, pin, ringBell } from './bell'
 import { hut } from './hut'
 import { worldRoll } from '../world/random'
 import { barrier, gap, inside, intercept, nearby } from '../world/space'
@@ -480,6 +480,11 @@ function facility(g: Game, p: Prop): Choice[] {
         }),
       ]
     }
+    case '鐘楼の引き綱': {
+      const bell = linkedBell(g, p)
+      if (!bell?.hp) return [hint(g, '吊り木が折れ、綱はたるんでいる')]
+      return [choice('引き綱を引いて鐘を鳴らす', () => ringBell(g, bell))]
+    }
     case '鐘楼の格子':
       return [
         choice('格子を覗く', () => notify(g, '油を引いた歯車から、細い綱が格子の下へ延びている')),
@@ -604,7 +609,10 @@ function choices(g: Game, p: Target): Choice[] {
         }),
       ]
     case 'bell': {
-      const options = [choice('鐘を鳴らす', () => ringBell(g, p))]
+      const handle = g.generatorVersion >= cordVersion && p.id === 'D-bell'
+      const options = [
+        choice(handle ? '把手を回して鐘を鳴らす' : '鐘を鳴らす', () => ringBell(g, p)),
+      ]
       if (p.floor === 0)
         options.push(choice(p.barred ? '鐘の留め具を戻す' : '鐘の留め具を抜く', () => pin(g, p)))
       const axe = () =>
