@@ -38,12 +38,14 @@ export function remove(items: Stack[], s: Stack, n: number, index = 0) {
   s.expires?.splice(index, n)
   if (s.count === 0) items.splice(items.indexOf(s), 1)
 }
-function insert(items: Stack[], s: Stack, player: boolean) {
+type Destination = { id?: string; item: string; slot?: Stack['slot']; count: number }
+function insert(items: Stack[], s: Stack, player: boolean, destinations?: Destination[]) {
   const info = description(s.item)
   if (info.limit > 1) {
     for (const target of items) {
       if (target.item !== s.item || target.count === info.limit) continue
       const n = Math.min(s.count, info.limit - target.count)
+      destinations?.push({ id: target.id, item: s.item, slot: target.slot, count: n })
       target.count += n
       s.count -= n
       if (target.expires && s.expires) target.expires.push(...s.expires.splice(0, n))
@@ -58,6 +60,7 @@ function insert(items: Stack[], s: Stack, player: boolean) {
       else if (info.slot && !items.some((i) => i.slot === info.slot)) s.slot = info.slot
     }
   }
+  destinations?.push({ item: s.item, slot: s.slot, count: s.count })
   items.push(s)
 }
 function carryingError(g: Game, items: Stack[]) {
@@ -266,6 +269,35 @@ export function fill(g: Game, dirty: boolean): void {
 }
 
 export type Cost = Record<string, number>
+type Portion = {
+  owner: string
+  id: string
+  item: string
+  count: number
+  expires?: number | undefined
+}
+type Booking = { parts: Portion[]; destinations: Destination[] }
+
+// 完了時に別の束を選び直さない。食材は同じ束の期限まで、飲み水は革袋と口数まで照合する。
+function withdraw(pool: Stack[] | undefined, part: Portion, time: number, retired: string[]) {
+  const s = pool?.find((row) => row.id === part.id)
+  if (!pool || !s) return false
+  if (part.item === 'water') {
+    if (s.item !== 'flask' || s.dirty || !s.water || s.water < part.count) return false
+    s.water -= part.count
+  } else {
+    if (s.item !== part.item || s.count < part.count || (s.item === 'linen' && s.slot)) return false
+    const index = part.expires === undefined ? 0 : (s.expires?.indexOf(part.expires) ?? -1)
+    if (index < 0 || (part.expires !== undefined && part.expires <= time)) return false
+    if (s.frame) retired.push(s.frame)
+    remove(pool, s, part.count, index)
+  }
+  return true
+}
+function samePlace(a: Destination, b: Destination | undefined) {
+  return !!b && a.item === b.item && a.id === b.id && a.slot === b.slot && a.count === b.count
+}
+
 // 手元と地面、荷台を複製して検査。成功しない限り通番も在庫も変えない。
 export function exchangePlan(
   g: Game,
@@ -274,6 +306,18 @@ export function exchangePlan(
   nearbyBags = false,
   extra?: Prop,
   site?: Pos,
+) {
+  return planExchange(g, take, give, nearbyBags, extra, site)
+}
+
+function planExchange(
+  g: Game,
+  take: Cost,
+  give: Cost,
+  nearbyBags: boolean,
+  extra?: Prop,
+  site?: Pos,
+  booking?: Booking,
 ) {
   const missing: Cost = {}
   const p = g.player
@@ -291,33 +335,48 @@ export function exchangePlan(
   const pools = [carrying, ...storage]
   let serial = g.serial
   const retired: string[] = []
-  for (const [item, amount] of Object.entries(take)) {
-    if (!Number.isSafeInteger(amount) || amount <= 0)
-      return { error: '材料の数を確かめてほしい', missing }
-    let remaining = amount
-    for (const pool of pools) {
-      if (item === 'water') {
-        for (const s of pool) {
-          if (s.item !== 'flask' || s.dirty || !s.water) continue
-          const n = Math.min(remaining, s.water)
-          s.water -= n
-          remaining -= n
-        }
-      } else {
-        while (remaining) {
-          const oldest = oldestUsable(pool, item, g.time)
-          if (!oldest) break
-          const index = usable(oldest, g.time)
-          const n = oldest.expires ? 1 : Math.min(oldest.count, remaining)
-          if (oldest.frame) retired.push(oldest.frame)
-          remove(pool, oldest, n, index)
-          remaining -= n
-        }
-      }
-      if (!remaining) break
+  const parts: Portion[] = []
+  if (booking) {
+    for (const part of booking.parts) {
+      const pool =
+        part.owner === p.id ? carrying : storage[sources.findIndex((b) => b.id === part.owner)]
+      if (!withdraw(pool, part, g.time, retired))
+        return { error: '取り分けた材料がないか、傷んでいる', missing }
     }
-    if (remaining) missing[item] = remaining
+  } else {
+    for (const [item, amount] of Object.entries(take)) {
+      if (!Number.isSafeInteger(amount) || amount <= 0)
+        return { error: '材料の数を確かめてほしい', missing }
+      let remaining = amount
+      for (const [i, pool] of pools.entries()) {
+        const owner = i === 0 ? p.id : sources[i - 1]!.id
+        if (item === 'water') {
+          for (const s of pool) {
+            if (s.item !== 'flask' || s.dirty || !s.water) continue
+            const n = Math.min(remaining, s.water)
+            if (n === 0) break
+            parts.push({ owner, id: s.id, item, count: n })
+            s.water -= n
+            remaining -= n
+          }
+        } else {
+          while (remaining) {
+            const oldest = oldestUsable(pool, item, g.time)
+            if (!oldest) break
+            const index = usable(oldest, g.time)
+            const n = oldest.expires ? 1 : Math.min(oldest.count, remaining)
+            parts.push({ owner, id: oldest.id, item, count: n, expires: oldest.expires?.[index] })
+            if (oldest.frame) retired.push(oldest.frame)
+            remove(pool, oldest, n, index)
+            remaining -= n
+          }
+        }
+        if (!remaining) break
+      }
+      if (remaining) missing[item] = remaining
+    }
   }
+  const destinations: Destination[] = []
   const unavailable = Object.keys(missing)
   if (unavailable.length)
     return {
@@ -329,12 +388,27 @@ export function exchangePlan(
       return { error: '受け取る数を確かめてほしい', missing }
     for (let n = amount; n > 0;) {
       const count = Math.min(n, description(item).limit)
-      insert(carrying, stack('new-' + ++serial, item, count, g.time), true)
+      insert(carrying, stack('new-' + ++serial, item, count, g.time), true, destinations)
       n -= count
     }
   }
+  if (
+    booking &&
+    (destinations.length !== booking.destinations.length ||
+      destinations.some((d, i) => !samePlace(d, booking.destinations[i])))
+  )
+    return { error: '作った品の置き場所が変わった', missing }
   const error = carryingError(g, carrying)
-  return { error, missing, carrying, serial, sources, retired, storage }
+  return {
+    error,
+    missing,
+    carrying,
+    serial,
+    sources,
+    retired,
+    storage,
+    booking: { parts, destinations },
+  }
 }
 
 export function exchange(
@@ -346,7 +420,33 @@ export function exchange(
   extra?: Prop,
   site?: Pos,
 ): boolean {
-  const plan = exchangePlan(g, take, give, nearbyBags, extra, site)
+  return apply(g, exchangePlan(g, take, give, nearbyBags, extra, site), preview)
+}
+
+// 予約は作業の完了関数だけが持つ。開始時点の在庫や通番を復元せず、現在の在庫の複製に一度だけ反映する。
+export function reserve(
+  g: Game,
+  take: Cost,
+  give: Cost,
+  nearbyBags = true,
+  extra?: Prop,
+  site?: Pos,
+) {
+  const initial = exchangePlan(g, take, give, nearbyBags, extra, site)
+  if (initial.error || !initial.booking) {
+    notify(g, initial.error)
+    return undefined
+  }
+  const booking = initial.booking
+  let ended = false
+  return () => {
+    if (ended) return false
+    ended = true
+    return apply(g, planExchange(g, take, give, nearbyBags, extra, site, booking), false)
+  }
+}
+
+function apply(g: Game, plan: ReturnType<typeof exchangePlan>, preview: boolean) {
   if (plan.error || !plan.carrying) {
     notify(g, plan.error)
     return false

@@ -384,3 +384,53 @@ it('登録食は束をまたぎ、傷んだものを残して期限の近いパ�
   use(g, 'last')
   expect(g.player.items.map((s) => s.id)).toEqual(['bad'])
 })
+
+it('10　炉で魚の期限が切れても同じ束の新しい魚を勝手に焼かない', () => {
+  const { g, h } = hearth()
+  const catchOfDay = stack('catch', 'fish', 2, g.time)
+  catchOfDay.expires = [g.time + 144, g.time + 3000]
+  g.player.items.push(catchOfDay)
+  const before = structuredClone(g.player.items)
+  start(g, '焼き魚', h)
+  expect(work(g)?.total).toBe(180)
+  advance(g, 180)
+  expect(g.player.items).toEqual(before)
+  expect(g.notice).toContain('傷んでいる')
+  start(g, '焼き魚', h)
+  advance(g, 180)
+  expect(count(g, 'cooked')).toBe(1)
+  expect(g.player.items.find((s) => s.id === 'catch')?.expires).toEqual([catchOfDay.expires![0]])
+})
+
+it('10　煮沸中に革袋を置いても別の汚水には火が通らない', () => {
+  const { g, h } = hearth()
+  const bottles = ['river', 'pond'].map((id) => ({ ...stack(id, 'flask'), water: 2, dirty: true }))
+  g.player.items = [{ ...stack('bag', 'bag'), slot: 'bag' }, stack('pot', 'pot'), ...bottles]
+  start(g, '湯を沸かす', h)
+  advance(g, 359)
+  transfer(g, 'river', null)
+  expect(g.player.items.find((i) => i.id === 'river')).toBeUndefined()
+  advance(g, 1)
+  expect(g.player.items.find((s) => s.id === 'pond')).toMatchObject({ dirty: true, water: 2 })
+  expect(g.props.at(-1)!.items[0]).toMatchObject({ id: 'river', dirty: true, water: 2 })
+})
+
+it('10　清潔な布に使う一口を飲み切っても次の革袋の水は減らない', () => {
+  const { g, h } = hearth()
+  g.player.water = 43
+  const bottles = ['well', 'well2'].map((id) => ({ ...stack(id, 'flask'), water: 1, dirty: false }))
+  g.player.items = [
+    { ...stack('bag', 'bag'), slot: 'bag' },
+    stack('pot', 'pot'),
+    stack('cloth', 'cloth'),
+    ...bottles,
+  ]
+  start(g, '清潔な布', h)
+  advance(g, 239)
+  use(g, 'well')
+  expect(g.player.water).toBe(68)
+  advance(g, 1)
+  expect(count(g, 'clean')).toBe(0)
+  expect(count(g, 'cloth')).toBe(1)
+  expect(g.player.items.find((s) => s.id === 'well2')?.water).toBe(1)
+})

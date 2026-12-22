@@ -1,7 +1,7 @@
 import { landing } from './dock'
 // 10B節。荷台のID・積荷・座標を一体で更新し、停止中には動かさない。
-import { begin, exchange, label } from './items'
-import { accessible } from './inventory'
+import { begin, label } from './items'
+import { accessible, reserve } from './inventory'
 import { notify, pos, sound, type Game, type Pos, type Prop } from './model'
 import { blocked, nearby, relocate } from '../world/space'
 import { water } from '../world/terrain'
@@ -101,7 +101,7 @@ function repair(g: Game, b: Prop): Choice {
     .join('・')
   const tool = () =>
     g.player.items.find((s) => (s.item === 'mallet' || s.item === 'crudeMallet') && s.wear !== 0)
-  function check(preview: boolean) {
+  function check() {
     if (
       !accessible(g, b) ||
       b.hp >= integrity ||
@@ -115,14 +115,16 @@ function repair(g: Game, b: Prop): Choice {
       notify(g, '金槌が必要だ')
       return false
     }
-    return exchange(g, cost, {}, preview, true, b)
+    return true
   }
   return {
     name: name + '　' + materials + (first ? '・金槌' : '') + '　' + seconds + '秒',
     start(): void {
-      if (!check(true)) return
+      if (!check()) return
+      const commit = reserve(g, cost, {}, true, b)
+      if (!commit) return
       begin(g, name, seconds, () => {
-        if (!check(false)) return
+        if (!check() || !commit()) return
         const hammer = tool()
         if (first && hammer && hammer.wear > 0) hammer.wear--
         b.stage = 1
