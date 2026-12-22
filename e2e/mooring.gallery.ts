@@ -28,13 +28,25 @@ test('10B　隣の舟の荷物を見たまま自分の舟が離岸、再接岸�
   })
   const frame = () => page.clock.fastForward(135)
   const move = async (a: string, b: string) => {
+    // 全パネルの定期更新より後に離岸し、次の更新の手前で止める。
+    // 動く前の待ち時間が違っても同じ位置で判定する。
+    const phase = () => page.evaluate(() => window.road.tick % 10)
+    for (let n = 0; n < 22; n++) {
+      // oxlint-disable-next-line no-await-in-loop
+      if ((await phase()) === 6) break
+      // oxlint-disable-next-line no-await-in-loop
+      await page.clock.fastForward(34)
+    }
+    expect(await phase()).toBe(6)
     await page.keyboard.down(a)
     await page.keyboard.down(b)
     await frame()
     await frame()
     await page.keyboard.up(b)
     await page.keyboard.up(a)
-    await frame()
+    const now = await phase()
+    expect(now).toBeGreaterThanOrEqual(3)
+    expect(now).toBeLessThanOrEqual(5)
   }
   const e = () => page.keyboard.press('e')
   await frame()
