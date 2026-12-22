@@ -1,5 +1,7 @@
 import { expect } from '@playwright/test'
 import { test } from './turn'
+import { projection } from '../src/view/projection'
+import { screen } from '../src/view/pixels'
 
 test.beforeEach(async ({ page }) => {
   const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
@@ -196,4 +198,34 @@ test('09・11B　窓越しには寝具を使わず、部屋に入ってから帰
   await inspect()
   await click('1時間休む')
   expect(await page.evaluate(() => window.road.player.rest)).toBeGreaterThan(0)
+})
+
+test('10B・11　荷車の脇に板戸を建てる前に車輪の余白を確かめる', async ({ page }, info) => {
+  const eye = await page.evaluate(async () => {
+    const { parkCart } = await import('../tests/parking.ts')
+    const { pos } = await import('../src/game/model.ts')
+    const { g } = parkCart(window.road)
+    return { ...pos(g.player), notice: g.notice }
+  })
+  expect(eye.notice).toBe('床を設置した')
+  await page.mouse.move(560, 360)
+  await page.keyboard.press('f')
+  await page.keyboard.press('f')
+  await page.mouse.wheel(0, -100)
+  await page.clock.fastForward(135)
+  await page.keyboard.press('b')
+  await page.getByRole('button', { name: /^板戸/ }).click()
+  const pr = projection(210, 24)
+  const origin = pr.project(eye.x, eye.y, 0)
+  const target = pr.project(-0.9, 0, 0)
+  const x = Math.round(2 * screen(target.x, origin.x, 320))
+  const y = Math.round(2 * screen(target.y, origin.y, 180))
+  await page.mouse.move(x, y)
+  await page.mouse.wheel(0, -100)
+  await page.clock.fastForward(135)
+  await page.screenshot({ path: info.outputPath('width.png') })
+  await expect(page.locator('#prompt')).toContainText('荷車')
+  await page.mouse.click(x, y)
+  await page.clock.fastForward(135)
+  expect(await page.evaluate(() => window.road.notice)).toContain('荷車')
 })
