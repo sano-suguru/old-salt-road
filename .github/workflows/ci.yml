@@ -71,13 +71,14 @@ jobs:
           OSR_EXPEDITION=1 OSR_CHECKPOINTS=1 pnpm test tests/expedition.test.ts --maxWorkers=1
           node -e "const g = require('./coverage/expedition/returned.json'); console.log(g.generatorVersion, g.tick, g.time, g.player.hp)"
           OSR_PORTS=1 pnpm test tests/berths.test.ts --maxWorkers=1
+          OSR_CHAIN=1 pnpm test tests/chain.test.ts --maxWorkers=1 --reporter=verbose
       - name: 全武器と全住処、取引先喪失後の二つの旅を通す
         run: |
           OSR_EXPEDITION=1 OSR_CHECKPOINTS=1 OSR_PILGRIM=1 pnpm test tests/expedition.test.ts --maxWorkers=1 --reporter=verbose
           cat coverage/pilgrim/journey.jsonl
           OSR_EXPEDITION=1 OSR_CHECKPOINTS=1 OSR_LOSS=1 pnpm test tests/expedition.test.ts --maxWorkers=1 --reporter=verbose
       - name: 配布版で積み荷を移し、帰宅後に保存して再開する
-        run: OSR_JOURNEYS=1 OSR_PORTS=1 OSR_CARGO=1 pnpm test:release
+        run: OSR_CHAIN=1 OSR_JOURNEYS=1 OSR_PORTS=1 OSR_CARGO=1 pnpm test:release
   survey:
     if: >-
       github.event_name == 'push' &&
