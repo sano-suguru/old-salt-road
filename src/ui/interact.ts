@@ -7,8 +7,8 @@ import { landing } from '../game/dock'
 import { raiseSledge } from '../game/masonry'
 import { isPatch } from '../world/masonry'
 import { actions, rearLatch, type Option } from '../game/life'
-import { fill, recipes, transfer } from '../game/items'
-import { handBarrier } from '../game/inventory'
+import { fill, recipes, transfer, work } from '../game/items'
+import { accessible, handBarrier, refill } from '../game/inventory'
 import { maintenance, meetsPost } from '../game/build'
 import {
   distance,
@@ -149,6 +149,32 @@ export function doorPrompt(g: Game, b: Prop, name = b.name) {
   return name + 'を調べる　' + latchHint(b)
 }
 
+function waterChoice(g: Game, well: Prop | undefined, discard?: string): Option {
+  const dirty = !well
+  const plan = refill(g.player.items, dirty, discard)
+  const { slot, water, amount, weight, error } = plan
+  const name =
+    discard !== undefined
+      ? '袋' + slot + '　汚水' + water + '口を捨ててくむ'
+      : dirty
+        ? '川の水をくむ'
+        : '革袋に水をくむ'
+  const note =
+    discard !== undefined
+      ? '飲用水' + amount + '口'
+      : '袋' + slot + '　' + water + ' → ' + amount + '口'
+  return {
+    name,
+    detail: plan.replace ? '水を足せる袋がない' : error || note + '　計' + weight / 1000 + ' kg',
+    disabled: !!error,
+    start() {
+      if (well ? !accessible(g, well) : !waterEdge(g)) notify(g, '手が届かない')
+      else if (g.player.hp <= 0 || g.player.rest || work(g)) notify(g, '今は手がふさがっている')
+      else fill(g, dirty, plan)
+    },
+  }
+}
+
 export function choices(g: Game, t: Prop | Actor, open: (box: Prop) => void) {
   const list: Option[] = []
   function offer(name: string, start: () => void) {
@@ -175,7 +201,7 @@ export function choices(g: Game, t: Prop | Actor, open: (box: Prop) => void) {
       }
       list.push(...actions(g, t))
     }
-    if (t.kind === 'well') offer('革袋に水をくむ', () => fill(g, false))
+    if (t.kind === 'well') list.push(waterChoice(g, t))
     if (t.kind === 'stairs') offer('通り抜ける', () => stairs(g, t))
     if (t.kind === 'sign') offer(signAction(t), () => notify(g, inspect(g, t)))
     list.push(...transport(g, t))
@@ -191,6 +217,9 @@ export function choices(g: Game, t: Prop | Actor, open: (box: Prop) => void) {
       offer('中身を見る', () => open(t))
     }
     if (t.kind !== 'door') list.push(...actions(g, t))
+    if (t.kind === 'well')
+      for (const s of g.player.items)
+        if (s.item === 'flask' && s.water && s.dirty) list.push(waterChoice(g, t, s.id))
     list.push(...recipes(g, t), ...maintenance(g, t))
   } else {
     if (t.hp <= 0 && t.items.length)
@@ -215,5 +244,5 @@ export function choices(g: Game, t: Prop | Actor, open: (box: Prop) => void) {
   return list
 }
 export function waterOption(g: Game) {
-  return waterEdge(g) ? { name: '川の水をくむ', start: () => fill(g, true) } : null
+  return waterEdge(g) ? waterChoice(g, undefined) : null
 }

@@ -1,4 +1,4 @@
-import { harvestHint } from './game/life'
+import { harvestHint, type Option } from './game/life'
 import { restTime } from './ui/rest'
 import { itemIcon } from './ui/itemIcon'
 import { inscription } from './ui/inscription'
@@ -30,7 +30,7 @@ import {
   subjects,
   waterOption,
 } from './ui/interact'
-import { step, respawn } from './game/simulation'
+import { step, respawn, waterEdge } from './game/simulation'
 import { costText, construct, plans, preview, type Part } from './game/build'
 import { type Game, type Prop, distance, notify } from './game/model'
 import { useQuick, work, swap, label } from './game/items'
@@ -449,6 +449,14 @@ function inventory(container: Prop | null = null) {
   box = container
   refreshPanel = bags(game, box, close)
 }
+function describeWater(item: HTMLButtonElement, action: Option) {
+  if (action.detail) {
+    item.append(element('small', action.detail, 'water-note'))
+    item.ariaDescription = action.detail
+    item.disabled = !!action.disabled
+  }
+}
+
 function interact(long: boolean) {
   if (!game) return
   const g = game,
@@ -539,6 +547,7 @@ function interact(long: boolean) {
           cy = g.player.y
         }
       })
+      describeWater(item, a)
       if (a.risk) {
         d.classList.add('dismantle')
         item.classList.add('red')
@@ -557,13 +566,14 @@ function interact(long: boolean) {
     }
     d.append(group)
   }
-  if (river)
-    d.append(
-      button(river.name, () => {
-        close()
-        if (waterOption(g)) river.start()
-      }),
-    )
+  if (river) {
+    const item = button(river.name, () => {
+      close()
+      river.start()
+    })
+    describeWater(item, river)
+    d.append(item)
+  }
   if (!count && !river) {
     close()
     notify(g, 'もう少し近づく')
@@ -900,7 +910,7 @@ function draw(g: Game, alpha: number) {
                 : target?.kind === 'sign'
                   ? signPrompt(target)
                   : (!announced && next) || selected.name)
-    else if (waterOption(g)) prompt = keyName('KeyE') + '　川の水'
+    else if (waterEdge(g)) prompt = keyName('KeyE') + '　川の水'
     else if (settings.hints && g.tick < 240 && g.tick >= hintUntil)
       prompt = walkKeys() + '　歩く　　' + keyName('Tab') + '　持ち物'
   }
