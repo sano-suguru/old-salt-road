@@ -1,3 +1,6 @@
+import type { Stack } from '../game/model'
+import { torchState } from './torch'
+
 // 16×16。刃先、革紐、布の折り目を品ごとに描き分ける。装備欄と手仕事で共用。
 const iron = '#a0b6ba',
   bright = '#eff0d9',
@@ -158,8 +161,9 @@ const drawings: Record<string, Drawing> = {
   ],
   torch: [
     [oak, shaft],
-    [red, 'M7 7L9 3 14 1 15 6 12 9 9 9Z'],
-    [gold, 'M8 7L12 3V7L10 8Z'],
+    [red, 'M7 6L12 1 15 4 10 9Z'],
+    [gold, 'M8 5L10 3 13 6 11 8Z'],
+    [linen, 'M6 7L7 6 10 9 9 10Z M11 2L12 1 15 4 14 5Z'],
   ],
   apple: [
     [red, 'M2 8L5 5H11L14 8V11L11 15H5L2 11Z'],
@@ -326,12 +330,27 @@ const drawings: Record<string, Drawing> = {
     [shade, 'M11 9L13 6 15 8 12 12Z'],
   ],
 }
-export function itemIcon(id: string) {
+const lit: Drawing = [
+  [oak, shaft],
+  [red, 'M7 6L9 1 10 4 13 0 13 5 16 4 13 9 10 9Z'],
+  [gold, 'M8 6L11 3 11 6 14 5 11 9H10Z'],
+  [bright, 'M9 7L11 6 10 8Z'],
+]
+const spent: Drawing = [
+  [oak, 'M1 14L9 6 10 7 2 15Z'],
+  [shade, 'M7 6L10 3 13 6 10 9Z'],
+  [iron, 'M8 5L10 3 11 4 10 5 12 5 13 6 11 8Z'],
+  [linen, 'M6 7L7 6 10 9 9 10Z'],
+]
+export function itemIcon(item: string | Stack, time = 0) {
+  const id = typeof item === 'string' ? item : item.item
+  const state = typeof item === 'string' ? undefined : torchState(item, time)
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
   svg.setAttribute('viewBox', '0 0 16 16')
   svg.setAttribute('aria-hidden', 'true')
   if (!Object.hasOwn(drawings, id)) return svg
-  for (const [fill, d] of drawings[id]!) {
+  const paths = state === '点灯中' ? lit : state === '使用済み' ? spent : drawings[id]!
+  for (const [fill, d] of paths) {
     const path = document.createElementNS(svg.namespaceURI, 'path')
     path.setAttribute('fill', fill)
     path.setAttribute('d', d)

@@ -251,7 +251,8 @@ function logStand(p: Paint, b: Prop) {
   const { x, y, w } = b
   for (const s of sides) p.box(x + s * w * 0.43, y, 0.08, 0.113, 0.57, 0.94, beam)
   p.box(x, y, 0.14, w, 0.66, 0.11, oak, mat.wood)
-  let logs = 0
+  let logs = 0,
+    torches = 0
   for (const item of b.items) {
     if (item.item === 'wood' || item.item === 'branch') logs += item.count
     else if (item.item === 'plank') {
@@ -261,8 +262,12 @@ function logStand(p: Paint, b: Prop) {
       p.box(x, y + 0.23, 0.25, 0.61, 0.36, 0.89, 0xd1a144)
       p.box(x, y + 0.23, 0.56, 0.63, 0.39, 0.095, beam)
     } else if (item.item === 'torch') {
-      p.rod(x + 0.49, y, 0.23, -0.12, 0, 0.97, 0.09, oak)
-      p.box(x + 0.36, y, 1.13, 0.18, 0.22, 0.28, dark)
+      if (torches === 3) continue
+      const u = x + 0.36 - 0.255 * torches++
+      p.rod(u + 0.13, y, 0.23, -0.12, 0, 0.97, 0.09, oak)
+      const burnt = item.litUntil !== undefined
+      p.box(u, y, 1.13, 0.18, 0.22, burnt ? 0.14 : 0.28, burnt ? iron : 0xd6492e)
+      p.box(u, y, 1.27, 0.2, 0.24, 0.06, burnt ? steel : 0xe9b858)
     } else dish(p, x - 0.34, y, 0.25, item.item)
   }
   for (let j = 0; j < Math.min(3, logs) * 3; j++) {
