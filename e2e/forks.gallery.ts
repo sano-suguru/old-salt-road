@@ -7,6 +7,7 @@ test('25 分岐と合流の道標を四方から見る', async ({ page }, info) 
   const shots = await page.evaluate(async () => {
     const { generate } = await import('../src/world/land.ts')
     const { start } = await import('../src/game/simulation.ts')
+    const { rise } = await import('../src/world/elevation.ts')
     const { nearby } = await import('../src/world/space.ts')
     const { createScene } = await import('../src/view/scene.ts')
     const { readPixels } = await import('./frames.ts')
@@ -34,7 +35,7 @@ test('25 分岐と合流の道標を四方から見る', async ({ page }, info) 
           const center = projection(angle, camera.k).project(
             post.x - point.x,
             post.y - point.y,
-            1.36,
+            1.36 + rise(g, point, post),
           )
           let area = 0
           for (let y = -15; y <= 15; y++)

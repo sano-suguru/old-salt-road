@@ -20,6 +20,7 @@ test('entrances', async ({ page }, info) => {
     async (filter) => {
       const { valley518 } = await import('../tests/valleyFixture.ts')
       const { visit, through } = await import('../tests/threshold.ts')
+      const { altitude } = await import('../src/world/elevation.ts')
       const { start } = await import('../src/game/simulation.ts')
       const { compose } = await import('../src/view/scene.ts')
       const { pipeline } = await import('../src/view/batch.ts')
@@ -37,9 +38,10 @@ test('entrances', async ({ page }, info) => {
       })
       // 切取で残る止まり場の梁を除き、高さ3.5 m以上で棟を覆う幅の面を探す。
       function upper(h: House) {
+        const roof = altitude(g, h) + 3.5
         const a = background.data
         for (let i = 0; i < 28 * background.count; i += 28) {
-          if (a[i + 2]! < 3.5) continue
+          if (a[i + 2]! < roof) continue
           const x = a[i]!,
             y = a[i + 1]!
           const dx = a[i + 21]! - x,
@@ -50,7 +52,7 @@ test('entrances', async ({ page }, info) => {
         }
         return false
       }
-      // 325枚を一つの応答に詰めず、建物ごとに保存して転送中の画像を制限する。
+      // 341枚を一つの応答に詰めず、建物ごとに保存して転送中の画像を制限する。
       const pending: Promise<void>[] = []
       const results: { label: string; hidden: number; roof: boolean }[] = []
       function capture(label: string, angle: number, home?: House) {

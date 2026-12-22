@@ -1,3 +1,4 @@
+import { height } from '../src/world/elevation'
 import { expect } from '@playwright/test'
 import { test } from './turn'
 import { projection } from '../src/view/projection'
@@ -61,8 +62,9 @@ test('19A　槍で階段と丸木橋に向き直り、建築の指定と確定�
   const deck = { x: 438.4, y: 467.4795, z: 0.176 }
   function mouse(angle: number, b: typeof tread) {
     const pr = projection(angle, 24)
-    const origin = pr.project(eye.x, eye.y, 0)
-    const image = pr.project(b.x - eye.x, b.y - eye.y, b.z)
+    const base = height(eye.x, eye.y)
+    const origin = pr.project(eye.x, eye.y, base)
+    const image = pr.project(b.x - eye.x, b.y - eye.y, b.z + height(b.x, b.y) - base)
     return [
       Math.round(2 * screen(image.x, origin.x, 320)),
       Math.round(2 * screen(image.y, origin.y, 180)),
