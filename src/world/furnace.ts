@@ -4,7 +4,7 @@ import { InvalidLayout } from './alternative'
 import { worldRoll } from './random'
 import { barrier, blocked, intercept, move, nearby } from './space'
 import { at, centre } from './terrain'
-import { generatorVersion } from './version'
+import { habitatVersion } from './version'
 
 const base = centre('C')
 const site = (x: number, y: number, floor = 0) => at(base.x + x, base.y + y, floor)
@@ -66,7 +66,7 @@ export function furnace(g: Land, seed: number) {
   for (let index = 0; pool.length; index++) {
     let draw =
       worldRoll(seed, {
-        version: generatorVersion,
+        version: habitatVersion,
         regionId: 'C',
         placeId: 'foundry',
         purpose: 'nest',

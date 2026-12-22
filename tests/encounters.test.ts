@@ -1,0 +1,463 @@
+// 26A 生成済みの壁・扉・庇はそのまま使い、当事者を分けて同じ操作列を比較する。
+// 保存の直後から読み直した世界でも、持ち物や攻撃の残り時間まで一致すること。
+import { expect, test } from 'vitest'
+import { actions } from '../src/game/life'
+import { stack, transfer } from '../src/game/items'
+import { distance, pos, type Game, type Actor, type Pos } from '../src/game/model'
+import { start, step, door } from '../src/game/simulation'
+import { breakPart, wound } from '../src/game/strikes'
+import { parse } from '../src/save/check'
+import { choices } from '../src/ui/interact'
+import { mat } from '../src/view/palette'
+import { Paint } from '../src/view/paint'
+import { figure } from '../src/view/figures'
+import { addProp, barrier, blocked, gap, relocate } from '../src/world/space'
+import { at } from '../src/world/terrain'
+import { valley518 } from './valleyFixture'
+
+const initial = valley518()
+function scene(...roles: string[]) {
+  if (!roles.length) return start(structuredClone(initial), 518, '従士')
+  // 同じ生成地図から当事者とその周囲の地形を切り出す。休止の検査だけ全域を残す。
+  const actors = initial.actors.filter((a) => roles.includes(a.name) || roles.includes(a.id))
+  const place = actors.find((a) => a.name === roles[0] || a.id === roles[0])!
+  const props = initial.props.filter(
+    (p) => p.kind === 'cart' || (Math.abs(p.x - place.x) < 78 && Math.abs(p.y - place.y) < 78),
+  )
+  return start(structuredClone({ ...initial, actors, props }), 518, '従士')
+}
+const actor = (g: Game, key: string) => g.actors.find((a) => a.id === key || a.name === key)!
+const prop = (g: Game, id: string) => g.props.find((b) => b.id === id)!
+function replay(g: Game, run: (world: Game) => void) {
+  const restored = parse(JSON.stringify(g))
+  run(g)
+  run(restored)
+  expect(JSON.stringify(g) === JSON.stringify(restored)).toBe(true)
+}
+function ticks(g: Game, n: number, x = 0, y = 0) {
+  const input = { aim: pos(g.player), run: false, attack: false, guard: false, push: false, x, y }
+  for (let i = 0; i < n; i++) step(g, input)
+}
+function until(g: Game, fn: () => boolean, limit = 320) {
+  for (let i = 0; i < limit && !fn(); i++) ticks(g, 1)
+  if (!fn())
+    throw Error(JSON.stringify({ tick: g.tick, actors: g.actors.slice(0, 4), notice: g.notice }))
+}
+function rotate(g: Game, a: Actor) {
+  const p = new Paint()
+  for (const angle of [30, 120, 210, 300]) {
+    p.start({ x: a.x, y: a.y, angle, k: 24, low: false, alpha: 0 }, g.tick / 30)
+    figure(p, g, a, true)
+    expect(p.count + p.people.count).toBeGreaterThan(0)
+    if (a.name === 'ワイバーン') {
+      const tiles = Array.from({ length: p.count }, (_, i) => p.data[28 * i + 3])
+      expect(tiles).toContain(mat.ring)
+      expect(tiles).toContain(mat.beastShadow)
+    }
+  }
+}
+
+test('26A 林の猟師宅　板のない窓、閉じた正面戸、裏木戸の掛け金と横木を区別する', () => {
+  for (const bar of [false, true]) {
+    const g = scene('人狼')
+    const doors = g.props.filter((b) => b.house === 'A-h2' && b.kind === 'door')
+    const rear = doors.find((b) => b.name === '裏木戸')!,
+      front = doors.find((b) => b !== rear)!
+    expect(g.props.some((b) => b.house === rear.house && b.kind === 'window' && !b.barred)).toBe(
+      true,
+    )
+    g.time = 20 * 3600
+    Object.assign(g.player, at(rear.x, rear.y + 1))
+    actions(g, rear)
+      .find((o) => o.name === '横木を抜く')!
+      .start()
+    if (bar)
+      actions(g, rear)
+        .find((o) => o.name === '横木を掛ける')!
+        .start()
+    Object.assign(g.player, at(front.x, front.y - 1))
+    door(g, front)
+    door(g, front)
+    expect(front.open).toBe(false)
+    Object.assign(g.player, at(480, 490))
+    replay(g, (run) => {
+      const wolf = actor(run, '人狼')
+      let checks = 0
+      for (let i = 0; i < 230; i++) {
+        ticks(run, 1)
+        if (run.noises.some((n) => n.tick === run.tick && n.name === '窓の外の息')) checks++
+      }
+      expect(wolf.combat?.beast).toBe(true)
+      expect(checks).toBe(bar ? 1 : 0)
+      expect(!!prop(run, rear.id).open).toBe(!bar)
+      expect(prop(run, front.id).open, JSON.stringify(wolf)).toBe(bar)
+    })
+  }
+})
+test('26A 犬の吠え声を聞いて横道に退く。二頭と一人のIDを保つ', () => {
+  const g = scene('人狼', '死んだ猟犬')
+  const wolf = actor(g, '人狼')
+  g.time = 20 * 3600
+  wolf.combat = { beast: true }
+  Object.assign(wolf, at(462, 460))
+  Object.assign(g.player, at(474, 457))
+  g.actors
+    .filter((a) => a.name === '死んだ猟犬')
+    .forEach((a, i) => Object.assign(a, at(466 + i, 460), { angle: Math.PI }))
+  const ids = g.actors.map((a) => a.id)
+  replay(g, (run) => {
+    const hunter = actor(run, '人狼')
+    ticks(run, 8)
+    expect(run.noises.filter((n) => n.name === '吠え声')).toHaveLength(1)
+    expect(hunter.combat?.retreat).toBeGreaterThan(run.tick)
+    ticks(run, 46)
+    expect(hunter.y).toBeLessThan(458)
+    expect(run.actors.map((a) => a.id)).toEqual(ids)
+  })
+})
+test('26A 上流の橋　荷台の魚を残し、地面の束から一尾だけ食べる。橋の外に追わない', () => {
+  const g = scene('トロール', 'A-dead4')
+  const troll = actor(g, 'トロール')
+  const cart = g.props.find((b) => b.kind === 'cart')!
+  relocate(g, cart, at(troll.x + 1.4, troll.y))
+  cart.hp = 60
+  cart.items = [stack('cart-fish', 'fish', 2)]
+  Object.assign(g.player, at(troll.x + 0.6, troll.y))
+  g.player.items.push(stack('bait', 'fish', 3))
+  transfer(g, 'bait', null)
+  const pile = g.props.at(-1)!
+  Object.assign(g.player, at(434, 468))
+  const dead = actor(g, 'A-dead4')
+  Object.assign(dead, at(445, 468))
+  replay(g, (run) => {
+    const giant = actor(run, 'トロール'),
+      walker = actor(run, dead.id)
+    until(run, () => !!giant.combat?.feast)
+    ticks(run, 240)
+    expect(prop(run, pile.id).items[0]?.count).toBe(2)
+    expect(prop(run, cart.id).items[0]?.count).toBe(2)
+    const hp = walker.hp
+    Object.assign(walker, at(giant.x, giant.y - 1.4))
+    until(run, () => walker.hp < hp, 90)
+    expect(hp - walker.hp).toBe(28)
+    Object.assign(walker, at(434, 468))
+    ticks(run, 70)
+    expect(giant.combat?.quarry).toBeUndefined()
+    expect(distance(giant, giant.home)).toBeLessThan(0.15)
+    expect(prop(run, pile.id).items[0]?.count).toBe(2)
+  })
+})
+
+test('26A 峠の門　同距離の走者と翼を高度・門内外で選び分ける', () => {
+  for (const state of ['air', 'outside', 'tie'] as const) {
+    const flying = state === 'air',
+      runnerInside = state !== 'outside'
+    const g = scene('黒騎士', 'ワイバーン', 'B-dead0')
+    const knight = actor(g, '黒騎士'),
+      wing = actor(g, 'ワイバーン'),
+      runner = actor(g, 'B-dead0')
+    const gate = g.props.find((b) => b.name === '城門' && b.kind === 'door')!
+    Object.assign(g.player, at(1480, 410))
+    Object.assign(knight, at(1480, 399))
+    Object.assign(wing, at(1482, 399), { z: flying ? 6 : 0, cooldown: 90 })
+    Object.assign(runner, at(1480, runnerInside ? 397 : 401), {
+      name: '走る死者',
+      hp: 44,
+      stun: 60,
+    })
+    expect(distance(knight, wing)).toBe(distance(knight, runner))
+    replay(g, (run) => {
+      expect(prop(run, gate.id).open).toBeFalsy()
+      const guard = actor(run, knight.id),
+        victim = actor(run, runnerInside ? runner.id : wing.id)
+      const safe = actor(run, runnerInside ? wing.id : runner.id)
+      const hp = victim.hp,
+        original = safe.hp
+      ticks(run, 5)
+      expect(guard.combat?.quarry).toBe(victim.id)
+      ticks(run, 30)
+      expect(hp - victim.hp).toBe(30)
+      expect(safe.hp).toBe(original)
+    })
+  }
+})
+
+test('26A 峠の庇　露天の死体へ降下する影を見て石庇へ逃げる', () => {
+  const g = scene('ワイバーン', 'B-dead0')
+  g.time = 15 * 3600
+  const roof = g.props.find((b) => b.name === '門内の石庇' && b.kind === 'roof')!
+  const side = Math.sign(roof.x - 1480)
+  const dead = actor(g, 'B-dead0')
+  Object.assign(dead, at(1480, roof.y))
+  wound(g, dead, dead.hp)
+  Object.assign(g.player, at(1480 + side * 1.55, roof.y))
+  replay(g, (run) => {
+    const w = actor(run, 'ワイバーン')
+    until(run, () => !!w.windup)
+    expect(w.combat?.snack).toBe(dead.id)
+    rotate(run, w)
+    ticks(run, 46, side)
+    expect(gap(run.player, roof)).toBe(0)
+    until(run, () => !w.z)
+    expect(run.player.hp).toBe(100)
+    expect(w.combat?.feast).toBe(90)
+  })
+})
+
+// 視線を一歩で切れる遮蔽板の角を実地形から探す。減速中の一歩でも切れる位置を使う。
+function edge(g: Game, snake: Actor): Pos {
+  const board = prop(g, 'C-screen-portal')
+  for (let n = 0; n < 200; n++) {
+    const p = at(board.x - 1.2, board.y - 3 + n * 0.02)
+    if (blocked(g, p) || barrier(g, snake, p, 'sight')) continue
+    if (barrier(g, snake, at(p.x, p.y + 0.047), 'sight') === board) return p
+  }
+  throw Error('坑口で視線を遮れる点がない')
+}
+test('26A 坑口　人型が視線を横切る。17/18 tickで遮蔽板に隠れ、向きを変えて30 tick待つ', () => {
+  for (const length of [17, 18]) {
+    const g = scene('バジリスク', 'C-dead0')
+    const snake = actor(g, 'バジリスク')
+    Object.assign(g.player, edge(g, snake))
+    snake.angle = Math.atan2(g.player.y - snake.y, g.player.x - snake.x)
+    const dead = actor(g, 'C-dead0')
+    until(g, () => snake.combat?.stare === 60, 30)
+    // 死者を同じ視線の中へ。向こう側のプレイヤーを見たまま通常速度で歩く。
+    const shift = 0.61
+    Object.assign(
+      dead,
+      at(snake.x + shift * Math.cos(snake.angle), snake.y + shift * Math.sin(snake.angle)),
+      { angle: snake.angle },
+    )
+    dead.home = pos(dead)
+    dead.target = pos(g.player)
+    dead.search = 180
+    expect(blocked(g, dead)).toBe(false)
+    replay(g, (run) => {
+      const viper = actor(run, snake.id),
+        walker = actor(run, dead.id)
+      const before = pos(walker)
+      ticks(run, length)
+      expect(run.player.combat?.exposed).toBe(length)
+      expect(run.player.slow).toBe(length === 18)
+      expect(distance(before, walker)).toBeCloseTo((length * 1.65) / 30)
+      ticks(run, 1, 0, 1)
+      expect(barrier(run, viper, run.player, 'sight')?.name).toBe('坑道の遮蔽板')
+      rotate(run, viper)
+      ticks(run, 28)
+      expect(run.player.slow).toBe(length === 18)
+      ticks(run, 1)
+      expect(run.player.slow).toBe(false)
+    })
+  }
+})
+test('26A 墓地の食事中に荷を回収し小鐘を引く。食事と上下階の反応は一度ずつ', () => {
+  const g = scene('m1', 'm3', 'D-dead1', 'D-dead2', 'D-dead23')
+  const dead = actor(g, 'D-dead2'),
+    ghoul = actor(g, 'm1')
+  Object.assign(dead, pos(ghoul))
+  dead.items = [stack('treasure', 'cloth')]
+  wound(g, dead, dead.hp)
+  Object.assign(g.player, at(ghoul.x - 16, ghoul.y))
+  until(g, () => !!ghoul.combat?.feast)
+  replay(g, (run) => {
+    const body = actor(run, dead.id),
+      upper = actor(run, 'D-dead1')
+    Object.assign(run.player, at(body.x - 0.7, body.y))
+    choices(run, body, (b) => transfer(run, 'treasure', b))[0]!.start()
+    const chime = prop(run, 'D-chime')
+    Object.assign(run.player, pos(chime))
+    actions(run, chime)
+      .find((o) => o.name === '鐘を鳴らす')!
+      .start()
+    ticks(run, 280)
+    expect(body.combat?.eaten).toBe(true)
+    expect(body.items).toHaveLength(0)
+    expect(run.player.items.filter((s) => s.id === 'treasure')).toHaveLength(1)
+    expect(upper.floor).toBe(0)
+    expect(
+      gap(
+        upper,
+        run.props.find((p) => p.name === '教会の正門')!,
+      ),
+    ).toBeLessThan(1.2)
+    expect(gap(actor(run, 'm3'), prop(run, 'D-bars'))).toBeLessThan(1.1)
+  })
+})
+
+test('26A 西門　夜の着地音で決めた突進方向は変わらず、折れた登り柱の復旧まで飛べない', () => {
+  const g = scene('m13', '首のない軍馬')
+  Object.assign(g.player, at(1466, 1531))
+  ticks(g, 30)
+  g.time = 20 * 3600
+  replay(g, (run) => {
+    const wing = actor(run, 'm13'),
+      horse = actor(run, '首のない軍馬')
+    until(run, () => !!wing.windup)
+    ticks(run, 27)
+    Object.assign(run.player, at(1479, 1532))
+    until(run, () => !wing.z)
+    expect(run.noises.some((n) => n.name === '石畳に着地')).toBe(true)
+    ticks(run, 1)
+    expect(horse.windup).toBe(30)
+    const dir = horse.angle
+    rotate(run, horse)
+    ticks(run, 33)
+    expect(horse.angle).toBe(dir)
+    until(run, () => wing.combat?.flight?.phase === 'climb')
+    ticks(run, 24)
+    const posts = run.props.filter((p) => p.kind === 'post' && distance(wing.home, p) < 4)
+    expect(posts.length).toBe(2)
+    for (const post of posts) breakPart(run, post, 100)
+    ticks(run, 81)
+    expect(wing.z).toBe(0)
+    addProp(run, { ...posts[0]!, hp: 60, id: 'new-post' })
+    until(run, () => wing.combat?.flight?.phase === 'climb')
+    ticks(run, 60)
+    expect(wing.z).toBe(3.5)
+  })
+})
+
+test('26A 入り江　噛む一歩前に投石で縄を起こし、横にかわす。夜明けに鬼火だけが消える', () => {
+  const g = scene('水馬', '溺死者', '鬼火', '渡守の馬')
+  g.time = 21600 - 160
+  g.weather = '霧'
+  Object.assign(g.player, at(2504.5, 1607))
+  g.player.items = [
+    ...g.player.items.filter((s) => s.slot === 'body' || s.slot === 'bag'),
+    { ...stack('sl', 'sling'), slot: 'hand' },
+    stack('st', 'stone'),
+  ]
+  ticks(g, 70)
+  Object.assign(g.player, at(2502, 1608.2))
+  until(g, () => !!actor(g, '水馬').windup, 6)
+  replay(g, (run) => {
+    const kelpie = actor(run, '水馬')
+    step(run, {
+      x: 0,
+      y: 0,
+      attack: true,
+      guard: true,
+      push: false,
+      run: false,
+      aim: at(2500, 1610.3),
+    })
+    until(run, () => run.actors.some((a) => a.name === '溺死者' && a.search), 15)
+    ticks(run, kelpie.windup! - 11)
+    ticks(run, 11, -1)
+    expect(kelpie.cooldown).toBe(90)
+    expect(run.player.hp).toBe(100)
+    const light = actor(run, '鬼火')
+    Object.assign(run.player, at(light.x, 1613.2))
+    ticks(run, 1)
+    expect(light.wispStep).toBe(1)
+    expect(light.moving).toBe(true)
+    rotate(run, light)
+    const ids = run.actors.map((a) => a.id)
+    until(run, () => run.time >= 21600)
+    expect(light.moving).toBe(false)
+    const paint = new Paint()
+    figure(paint, run, light, true)
+    expect(paint.count + paint.people.count).toBe(0)
+    expect(run.actors.map((a) => a.id)).toEqual(ids)
+  })
+})
+
+test('26A 取水停止と休息　離れた寝具で一時間休み、坑口へ戻ると岩へ這い戻る', () => {
+  const g = scene()
+  const snake = actor(g, 'バジリスク')
+  const intake = g.props.find((p) => p.name === '取水板')!
+  g.time = 21 * 3600
+  Object.assign(snake, pos(snake.work!))
+  Object.assign(g.player, pos(intake))
+  replay(g, (run) => {
+    const gate = prop(run, intake.id),
+      viper = actor(run, snake.id)
+    actions(run, gate)
+      .find((o) => o.name.includes('閉じる'))!
+      .start()
+    expect(gate.open).toBe(false)
+    const bed = run.props.find((p) => p.house === 'D-h0' && p.kind === 'bed')!
+    Object.assign(run.player, pos(bed))
+    const ids = run.actors.map((a) => a.id)
+    const hp = run.actors.map((a) => a.hp)
+    actions(run, bed)
+      .find((o) => o.name === '1時間休む')!
+      .start()
+    expect(run.player.rest).toBe(4500)
+    ticks(run, 4500)
+    expect(run.notice).toBe('目が覚めた')
+    expect(run.actors.map((a) => a.id)).toEqual(ids)
+    expect(run.actors.map((a) => a.hp)).toEqual(hp)
+    expect(pos(viper)).toEqual(viper.work)
+    Object.assign(run.player, at(2501, 535))
+    ticks(run, 12)
+    expect(viper.moving).toBe(true)
+    expect(viper.target).toEqual(viper.home)
+    ticks(run, 180)
+    expect(distance(viper, viper.home)).toBeLessThan(0.13)
+  })
+})
+
+test('26A 浅瀬　噛みついた直後に別の縄が当たっても二秒間は再び引かない', () => {
+  const g = scene('水馬', '溺死者')
+  g.time = 20 * 3600
+  const a = actor(g, '水馬'),
+    b = g.actors.find((v) => v.name === '溺死者' && v.x < 2505)!
+  g.player.items = g.player.items.filter((s) => s.slot === 'body' || s.slot === 'bag')
+  Object.assign(g.player, at(a.x, a.y - 1.25))
+  Object.assign(b, at(a.x - 1, a.y - 0.65), { stun: 15 })
+  replay(g, (run) => {
+    const p = run.player
+    until(run, () => !!p.combat?.pullUntil, 50)
+    expect(p.wet).toBe(40)
+    expect(p.y).toBeGreaterThan(a.home.y - 1.25)
+    const before = pos(p),
+      lock = p.combat!.pullUntil!
+    expect(lock).toBe(run.tick + 60)
+    until(run, () => !!actor(run, b.id).cooldown, 24)
+    expect(p.hp).toBeLessThan(75)
+    expect(pos(p)).toEqual(before)
+    expect(p.combat?.pullUntil).toBe(lock)
+  })
+})
+test('26A 桟橋　櫂に反応した溺死者のすぐ脇まで漕いでも舟と船頭には損傷がない', () => {
+  const g = scene('水馬', '溺死者')
+  const boat = g.props.find((b) => b.kind === 'boat')!
+  boat.stage = 1
+  boat.hp = 60
+  Object.assign(g.player, at(boat.x, boat.y - 1))
+  choices(g, boat, () => {})
+    .find((o) => o.name === '舟に乗る')!
+    .start()
+  expect(g.player.ride).toBe(boat.id)
+  replay(g, (run) => {
+    ticks(run, 105, 1)
+    const dead = run.actors.find((a) => a.name === '溺死者' && a.x > 2540)!
+    expect(dead.search).toBeGreaterThan(0)
+    ticks(run, 88)
+    expect(distance(dead, run.player)).toBeLessThan(1.4)
+    expect(run.player.hp).toBe(100)
+    expect(prop(run, boat.id).hp).toBe(60)
+    expect(run.player.ride).toBe(boat.id)
+  })
+})
+
+test('26A 確定した渡守の交換は遠方で保存して戻っても翌朝まで一度だけ', () => {
+  const g = scene('渡守')
+  const keeper = actor(g, '渡守')
+  Object.assign(g.player, at(keeper.x + 0.65, keeper.y))
+  actions(g, keeper)
+    .find((o) => o.name.includes('交換'))!
+    .start()
+  Object.assign(g.player, pos(g.spawn))
+  ticks(g, 40)
+  replay(g, (run) => {
+    const person = actor(run, '渡守')
+    ticks(run, 60)
+    Object.assign(run.player, at(person.x + 0.65, person.y))
+    expect(actions(run, person).map((o) => o.name)).toContain('次は朝六時に来てくれ')
+    expect(run.player.items.some((s) => s.item === 'bread')).toBe(false)
+    expect(run.player.items.find((s) => s.item === 'rope')?.count).toBe(2)
+  })
+})

@@ -108,6 +108,7 @@ it('建設位置から1.5 mの資材を束から消費し、最後に工具と�
   construct(g, 'wall', at, 0)
   advance(g)
   expect(material.items).toHaveLength(0)
+  expect(g.props).not.toContain(material)
   expect(g.player.items.some((s) => s.item === 'nail')).toBe(false)
   expect(g.props.at(-1)?.kind).toBe('wall')
   expect(preview(g, 'roof', at, 0).b.supports).toEqual([g.props.at(-1)?.id])
@@ -135,6 +136,7 @@ it('外した戸板は保存後に元の枠へ戻せる。耐久を保存し、�
   const id = b.id
   perform(g, b, '元の枠')
   expect(b.hp).toBe(28)
+  expect(g.props).toEqual([b])
   expect(b.id).toBe(id)
   expect(g.props.flatMap((p) => p.items)).toEqual([])
   breakPart(g, b, 28)
@@ -178,4 +180,22 @@ it('開閉が変わった戸に板を打たない。窓の補強は耐久24、�
   expect(window.hp).toBe(24)
   expect(g.player.items.find((s) => s.item === 'nail')?.count).toBe(2)
   expect(g.props.flatMap((p) => p.items).map((s) => s.item)).toEqual(['plank'])
+})
+
+it('資材の袋と屋根が同時に入れ替わっても柱の破損を検出する', () => {
+  const g = site()
+  const floor = prop(g, 'floor', 0.5, 0.5)
+  const post = prop(g, 'post', 1, 1)
+  post.w = post.h = 0.18
+  const materials = prop(g, 'bag', 1, 0)
+  materials.items = [stack('boards', 'plank', 2)]
+  collapse(g)
+  construct(g, 'roof', floor, 0)
+  advance(g)
+  const roof = g.props.at(-1)!
+  expect(roof.kind, g.notice).toBe('roof')
+  expect(g.props).toHaveLength(3)
+  post.hp = 0
+  collapse(g)
+  expect(roof.falls).toBe(g.tick + 24)
 })

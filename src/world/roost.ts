@@ -5,7 +5,7 @@ import { path } from './approach'
 import { worldRoll } from './random'
 import { addProp, blocked, relocate, nearby } from './space'
 import { at } from './terrain'
-import { generatorVersion } from './version'
+import { habitatVersion } from './version'
 
 const sides = [-1, 1]
 function part(
@@ -37,7 +37,7 @@ function choose<T extends { id: string; weight: number }>(seed: number, key: str
   const sorted = choices.toSorted((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
   let r =
     worldRoll(seed, {
-      version: generatorVersion,
+      version: habitatVersion,
       regionId: key[0]!,
       placeId: key,
       purpose: 'roost',

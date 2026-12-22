@@ -4,7 +4,7 @@ import { path } from './approach'
 import { worldRoll } from './random'
 import { addProp, blocked, gap, nearby, relocate } from './space'
 import { at, water } from './terrain'
-import { generatorVersion } from './version'
+import { habitatVersion } from './version'
 
 // 背戸から西へ犬が抜ける。炭窯の手前で人狼の横道、上流の岸で餌場に出会う。
 const back = at(466, 460)
@@ -29,7 +29,7 @@ export function hunt(g: Land, seed: number) {
     ),
   }
   const roll = (placeId: string, purpose: string, index = 0) =>
-    worldRoll(seed, { version: generatorVersion, regionId: 'A', placeId, purpose, index })
+    worldRoll(seed, { version: habitatVersion, regionId: 'A', placeId, purpose, index })
   function choose(place: string, sites: Site[], clearance = 0.6) {
     const candidates = sites
       .filter(([, x, y]) => !blocked(local, at(x, y), clearance))

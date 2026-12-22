@@ -1,3 +1,4 @@
+import { cellars, checkCellars } from './cellars'
 import { inlets, checkInlets } from './inlets'
 import { furnace, checkFurnace } from './furnace'
 import { roost, checkRoost } from './roost'
@@ -498,6 +499,7 @@ function placeRegion(land: Land, area: string, seed: number, template: number) {
       lower.to = pos(lift)
     }
     if (area === 'F') room('facility', '点検廊の鎖', -5, 2)
+    cellars(land, area, local(sx, sy, -1), seed)
   }
   const lairs: Record<string, Pos[]> = {
     ghoul: [local(79, -24)],
@@ -661,6 +663,7 @@ function create(seed: number) {
   roadside(g, seed)
   secureApproach(g)
   settleActors(g)
+  checkCellars(g)
   checkHunt(g)
   checkChurch(g)
   checkRoost(g)

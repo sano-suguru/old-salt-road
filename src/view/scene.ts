@@ -1,22 +1,25 @@
 import { inlets } from './inlets'
+import { cellars } from './cellars'
 import { foundry, exposeVent } from './furnace'
 import { roost } from './roost'
 import { huntSigns } from './hunt'
 import design from '../../data/design.json'
 import { type Game, distance } from '../game/model'
-import { nearby, inside, barrier } from '../world/space'
+import { nearby, inside, barrier, propRevision } from '../world/space'
 import { margin, pipeline } from './batch'
 import { projection } from './projection'
 import { Paint, type Camera, cream } from './paint'
 import { building, land } from './country'
 import { sight } from './aim'
-import { figure } from './figures'
+import { feet, figure } from './figures'
+import { bowLight, freight } from './freight'
 import { fallWarning, prop, prune } from './props'
 import { weather } from './weather'
 import { mat } from './palette'
 import { cloister, hidesChapel, obscures, vault } from './church'
 
 const staticPart = (b: Game['props'][number]) =>
+  b.id.startsWith('cellar-') ||
   b.id.startsWith('roost-') ||
   b.kind === 'wall' ||
   b.kind === 'window' ||
@@ -62,6 +65,9 @@ export function compose(draw: ReturnType<typeof pipeline>) {
     const homes = g.houses.filter((h) => distance(h, origin) < radius + 20)
     const visible = nearby(g, origin, radius + 12)
     const current = inside(g, player)
+    const ride = player.ride
+      ? visible.find((b) => b.id === player.ride && (b.kind === 'cart' || b.kind === 'boat'))
+      : undefined
     const cut = new Set<string>()
     exposeVent(p, player, visible, cut)
 
@@ -92,6 +98,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       if (
         !b.house &&
         (b.kind === 'stone' ||
+          (b.floor < 0 && b.kind === 'post') ||
           b.kind === 'door' ||
           b.name === '街道の庇' ||
           b.name === '回廊の柱') &&
@@ -112,7 +119,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       c.low,
       c.level,
       g.weather,
-      g.props.length,
+      propRevision(g),
       Math.round(day * 30),
       ...cut,
     ].join('/')
@@ -126,6 +133,8 @@ export function compose(draw: ReturnType<typeof pipeline>) {
     }
     if (player.items.some((i) => i.slot === 'off' && (i.litUntil ?? 0) > g.time))
       state += '/' + Math.round(player.x) + '/' + Math.round(player.y)
+    if (ride?.kind === 'boat' && bowLight(g))
+      state += '/bow/' + ride.angle + '/' + Math.round(player.x) + '/' + Math.round(player.y)
     const rebuild = shifted || state !== key
     if (rebuild) {
       key = state
@@ -144,7 +153,13 @@ export function compose(draw: ReturnType<typeof pipeline>) {
         building(bg, h, cut.has(h.id), g.weather === '雨', g.generatorVersion >= 4)
     }
     foundry(p, g, visible)
+    const cellarLight =
+      player.floor < 0 && g.generatorVersion >= 5
+        ? cellars(bg, p, visible, cut, rebuild)
+        : undefined
     for (const b of visible) {
+      if (b === ride) continue
+      if (cellarLight && b.id.startsWith('cellar-') && b.kind !== 'door') continue
       if (b.name === '坑道の遮蔽板') continue
       if (b.id.startsWith('roost-')) {
         if (rebuild) roost(bg, b, cut.has(b.id) || !!b.falls)
@@ -196,9 +211,11 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       if (home && home !== current && barrier(g, player, a, 'sight')) continue
       figure(p, g, a, c.blood !== false, c.motion?.sample(a, c.alpha))
     }
+    const position = c.motion?.sample(player, c.alpha) ?? player
+    const rider = ride ? freight(p, g, ride, feet(p, position.x, position.y)) : undefined
     const heroStart = p.count
     const pitch = c.aim?.z ? Math.atan2(c.aim.z - 1, distance(player, c.aim)) : 0
-    figure(p, g, player, c.blood !== false, c.motion?.sample(player, c.alpha), pitch)
+    figure(p, g, player, c.blood !== false, position, pitch, rider)
     const heroEnd = p.count
     for (const s of g.shots) {
       if (distance(eye, s) > radius) continue
@@ -218,7 +235,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       )
     }
     if (c.aim && player.guard) sight(p, g, c.aim)
-    if (c.focus) {
+    if (c.focus && c.focus.id !== player.ride) {
       const b = c.focus
       p.ground(b.x, b.y, 0.121, b.w + 0.68, b.h + 0.68, 0xffdf8d, mat.ring)
     }
@@ -248,7 +265,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       p,
       opaque,
       c,
-      ambient,
+      cellarLight ?? ambient,
       g.weather === '霧' && !player.floor ? 0.038 : 0.002,
       p.lamps,
       t,

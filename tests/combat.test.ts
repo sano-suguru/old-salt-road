@@ -1,4 +1,5 @@
-import { expect, test } from 'vitest'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { afterAll, expect, test } from 'vitest'
 import { audibility, fight } from '../src/game/combat'
 import { kit, stack } from '../src/game/catalog'
 import { distance, pos, sound, type Game, type Prop, type Actor } from '../src/game/model'
@@ -227,17 +228,28 @@ test('トロールが食べるのは地面の魚1尾だけ', () => {
   expect(copy.props.map((p) => p.items[0]!.count)).toEqual([2, 1])
 })
 const foes = ['歩く死者', '元衛兵', '走る死者', '這う死者', ...ecology.species.map((s) => s.name)]
+// 27節。全試行を終えたときだけ、実測した損傷と判定理由を1組1行で残す。
+const conditions = ['正面', '側面', '遮蔽', '消耗']
+const results: string[][] = []
+afterAll(() => {
+  if (results.length !== 256) return
+  expect(new Set(results.map(([weapon, enemy]) => weapon + '・' + enemy)).size).toBe(256)
+  mkdirSync('coverage', { recursive: true })
+  const rows = [['武器', '地上の敵', ...conditions], ...results]
+  writeFileSync('coverage/combat.csv', rows.map((row) => row.join(',')).join('\n') + '\n')
+})
 for (const w of design.weapons) {
   test(w.name + ' × 全16種の地上姿勢、正面と側面、戸越し、消費不足', () => {
     for (const name of foes) {
-      for (const condition of ['正面', '側面', '遮蔽', '消耗']) {
+      const row = [w.name, name]
+      for (const condition of conditions) {
         const ranged = w.kind === 'ranged'
         const g = game(name, ranged ? 3 : 1),
           a = g.actors[0]!
         a.hp = 200
         a.stun = 200
         if (condition === '側面') a.angle = Math.PI / 2
-        if (condition === '遮蔽') door(g)
+        const panel = condition === '遮蔽' ? door(g) : undefined
         if (condition === '消耗') g.player.stamina = 0
         const tool = equip(g, w.id)
         if (w.ammo && w.id !== 'javelin') g.player.items.push(stack('ammo', w.ammo))
@@ -253,9 +265,16 @@ for (const w of design.weapons) {
           ? (name === '元衛兵' ? 0.5 : 0.75) * (w.id === 'crossbow' ? 0.5 : 1)
           : 0
         const damage = w.id === 'hammer' && name === '元衛兵' ? 44 : w.damage
-        const reason = [w.name, name, condition, reduced ? '鎧で軽減' : hit ? '命中' : '無効'].join(
-          '・',
-        )
+        const timber = w.id === 'axe' ? 10 : w.id === 'poleaxe' ? 18 : 0
+        let cause = '間合い内に命中'
+        if (panel) cause = timber ? '戸のみ損傷' + timber : ranged ? '戸に着弾' : '戸が遮る'
+        else if (!hit) cause = '持久力不足'
+        else if (reduced) cause = '正面の鎧で' + reduction * 100 + '％軽減'
+        else if (w.id === 'hammer' && name === '元衛兵') cause = '戦鎚の対衛兵補正'
+        else if (armored) cause = condition === '側面' ? '正面の鎧を回避' : '打撃は鎧の軽減なし'
+        const reason = [w.name, name, condition, cause].join('・')
+        if (panel) expect(panel.hp, reason).toBe(40 - timber)
+        if (condition === '消耗') expect(g.notice, reason).toBe('持久力が足りない')
         expect(a.hp, reason).toBe(hit ? 200 - Math.ceil(damage * (1 - reduction)) : 200)
         expect(tool.wear, reason).toBe(
           w.durability -
@@ -264,7 +283,9 @@ for (const w of design.weapons) {
               : 0),
         )
         expect(distance(g.player, a)).toBeGreaterThan(0)
+        row.push(200 - a.hp + '（' + cause + '）')
       }
+      results.push(row)
     }
   })
 }

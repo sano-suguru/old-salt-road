@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { savedVillage } from './saveFixture'
+import { nearby } from '../src/world/space'
 import design from '../data/design.json'
 import {
   advanceItems,
@@ -336,4 +337,34 @@ it('移動、試着、手仕事の見積りで通番や通知を変更しない�
   craft.start()
   expect(work(g)).toBeUndefined()
   expect(g.notice).toContain('枝があと1')
+})
+
+it('500回荷を置いて拾い直しても空袋や格子の登録は増えず、消えた袋に預け直せない', () => {
+  const g = savedVillage()
+  const shelf = g.props[0]!
+  const id = 'start-bread'
+  for (let i = 0; i < 500; i++) {
+    transfer(g, id, null)
+    const bag = g.props.at(-1)!
+    transfer(g, id, bag)
+    if (!i) {
+      expect(bag.kind).toBe('bag')
+      expect(transferPlan(g, id, bag).error).not.toBe('')
+    }
+  }
+  expect(g.serial).toBe(500)
+  expect(g.props).toEqual([shelf])
+  expect(nearby(g, g.player, 2)).toEqual([shelf])
+  expect(count(g, 'bread')).toBe(1)
+  transfer(g, 'loaf', shelf)
+  expect(shelf.hp).toBeGreaterThan(0)
+  expect(g.props).toEqual([shelf])
+  transfer(g, id, null)
+  const bag = g.props.at(-1)!
+  transfer(g, bag.items[0]!.id, bag, 1)
+  expect(g.props).toContain(bag)
+  expect(bag.items[0]!.count).toBe(1)
+  expect(exchange(g, { bread: 2 }, {}, false, true)).toBe(true)
+  expect(g.props).toEqual([shelf])
+  expect(nearby(g, g.player, 2)).toEqual([shelf])
 })

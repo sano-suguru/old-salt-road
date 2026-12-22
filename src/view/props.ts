@@ -1,3 +1,4 @@
+import { freight } from './freight'
 import { roadside } from './roadside'
 import { furniture } from './furniture'
 import { distance, type Game, type Prop, type House } from '../game/model'
@@ -207,70 +208,9 @@ export function prop(p: Paint, g: Game, b: Prop, home: House | undefined, cut: b
       belfry(p, g, b, home?.name === '教会' && !cut)
       break
     case 'cart':
-    case 'boat': {
-      const cart = b.kind === 'cart',
-        a = b.angle ?? 0,
-        co = Math.cos(a),
-        si = Math.sin(a)
-      function board(
-        u: number,
-        v: number,
-        z: number,
-        length: number,
-        width: number,
-        height: number,
-        color: number,
-      ) {
-        p.box(
-          x + u * co - v * si,
-          y + v * co + u * si,
-          z,
-          length,
-          width,
-          height,
-          color,
-          mat.wood,
-          a,
-        )
-      }
-      const width = cart ? 1.24 : h
-      const base = cart ? 0.48 : 0.12
-      board(0, 0, base, w, width, 0.13, wood)
-      for (const s of [-1, 1]) {
-        board(0, s * width * 0.47, base + 0.13, w, 0.091, 0.32, oak)
-        if (cart) {
-          board(-w * 0.83, s * 0.36, base - 0.06, w * 0.88, 0.119, 0.1, oak)
-          if ((b.stage && b.hp > 0) || s === 1) {
-            for (let j = 0; j < 10; j++) {
-              const phase = (j * tau) / 10,
-                r = 0.42
-              const u = Math.cos(phase) * r,
-                v = s * width * 0.57,
-                z = 0.49 + Math.sin(phase) * r
-              p.rod(
-                x + u * co - v * si,
-                y + v * co + u * si,
-                z,
-                co * (Math.cos(phase + tau / 10) * r - u),
-                si * (Math.cos(phase + tau / 10) * r - u),
-                Math.sin(phase + tau / 10) * r + 0.49 - z,
-                0.095,
-                dark,
-              )
-              if (j % 2 === 0)
-                p.rod(x - v * si, y + v * co, 0.49, co * u, si * u, z - 0.49, 0.055, oak)
-            }
-          }
-        } else {
-          board(s * w * 0.54, 0, 0.15, 0.24, width * 0.74, 0.38, beam)
-          board(s * w * 0.62, 0, 0.22, 0.16, width * 0.39, 0.36, oak)
-          board(s * w * 0.25, 0, 0.42, 0.23, width, 0.07, oak)
-        }
-      }
-      if (!b.stage || !b.hp) board(0.24, 0, base + 0.15, w * 0.5, 0.15, 0.12, iron)
-      if (b.items.length) board(0, 0, base + 0.15, 0.48, 0.5, 0.4, cream)
+    case 'boat':
+      freight(p, g, b)
       break
-    }
     case 'grave':
     case 'sign':
     case 'post': {

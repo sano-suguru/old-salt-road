@@ -10,7 +10,7 @@ import {
   type Prop,
   type Stack,
 } from './model'
-import { addProp, barrier, gap, nearby } from '../world/space'
+import { addProp, barrier, clearBag, gap, nearby } from '../world/space'
 
 export function accessible(g: Game, prop: Prop) {
   const p = g.player
@@ -132,8 +132,10 @@ export function transfer(g: Game, id: string, container: Prop | null, count?: nu
   const p = g.player
   if (split) g.serial++
   p.items = plan.carrying
-  if (container) container.items = storage
-  else
+  if (container) {
+    container.items = storage
+    clearBag(g, container)
+  } else
     addProp(g, {
       ...pos(p),
       id: uid(g),
@@ -343,6 +345,7 @@ export function exchange(
     g.player.items = carrying
     sources.forEach((b, i) => {
       b.items = storage[i]!
+      clearBag(g, b)
     })
   }
   return true

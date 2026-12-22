@@ -1,4 +1,5 @@
-import { type Game, type Job, type Land } from '../game/model'
+import type { Game, Job } from '../game/model'
+import { make } from '../world/generation'
 import { kit, capacity, slots, mass, label } from '../game/items'
 import { start } from '../game/simulation'
 import * as store from '../save/store'
@@ -11,22 +12,6 @@ const jobs: Record<Job, string> = {
   修道騎士: '鉄槌で死者の振りかぶりを止める',
 }
 type Launch = (g: Game, slot: number) => void
-function make(seed: number) {
-  return new Promise<Land>((resolve, reject) => {
-    const worker = new Worker(new URL('../world/worker.ts', import.meta.url), { type: 'module' })
-    worker.addEventListener('message', (e: MessageEvent<Land>) => {
-      worker.terminate()
-      resolve(e.data)
-    })
-    worker.addEventListener('error', () => {
-      worker.terminate()
-      reject(new Error('地形の検査に失敗しました。別の種でお試しください。'))
-    })
-    // DedicatedWorker では送信元の指定は不要。
-    // oxlint-disable-next-line unicorn/require-post-message-target-origin
-    worker.postMessage(seed)
-  })
-}
 export function download(g: Game) {
   const link = element('a')
   link.href = URL.createObjectURL(new Blob([JSON.stringify(g)], { type: 'application/json' }))
@@ -99,12 +84,12 @@ export function title(play: Launch, available: () => boolean) {
       const id = raw ? Number(raw) : crypto.getRandomValues(new Uint32Array(1))[0]!
       busy('谷に道を通しています')
       try {
-        const land = await make(id).catch(() => make(id))
+        const land = await make(n, id)
         const g = start(land, id, job())
         await store.save(n, g, true)
         play(g, n)
       } catch (e) {
-        problem(e, again)
+        problem(e, worlds)
       }
     }
     d.append(
