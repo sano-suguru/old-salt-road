@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
+import { test } from './turn'
 
 // 全行程で記録した荷を配布ビルドへ持ち込み、乗ったまま移動した結果を書き出す。
 for (const [name, area, ride] of [

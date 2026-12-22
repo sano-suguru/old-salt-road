@@ -62,7 +62,7 @@ function wheel(p: Paint, b: Prop, phase: number) {
   if (phase)
     for (let i = 0; i < 7; i++) {
       const q = (phase * 2 + i / 7) % 1
-      p.sprite(
+      ;(p.air ?? p).sprite(
         x + noise(i, 9) - 0.5,
         y + 0.54 + q * 0.71,
         0.19 + q * (1 - q) * 1.06,
@@ -154,17 +154,25 @@ function bellows(p: Paint, b: Prop) {
   p.rod(x, y, 0.7 + puff, 0, -1.18, 0.29, 0.119, beam)
   if (!b.stage) return
   for (const s of signs)
-    p.ground(x + s * vent.half, y + vent.offset + vent.length / 2, 0.12, 0.076, vent.length, white)
+    p.ground(
+      x + s * vent.half,
+      y + vent.offset + vent.length / 2,
+      0.12,
+      Math.max(1 / p.k, 0.076),
+      vent.length,
+      white,
+      mat.warning,
+    )
   for (let i = 0; i < 9; i++) {
-    const t = (p.seconds * 1.76 + i / 9) % 1
-    p.sprite(
+    const t = ((Math.floor(p.seconds * 8) / 8) * 1.76 + i / 9) % 1
+    ;(p.air ?? p).sprite(
       x + (noise(i, 3) - 0.5) * 0.85,
       y + vent.offset + t * vent.length,
       0.16 + t * 0.61,
       b.stage === 2 ? 0.74 : 0.21,
       b.stage === 2 ? 0.89 : 0.34,
       white,
-      mat.leaf,
+      mat.smoke,
     )
   }
 }

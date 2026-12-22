@@ -1,3 +1,4 @@
+import { clearAir } from './air'
 import { spray } from './impacts'
 import type { Game, House, Prop } from '../game/model'
 import { limit } from './pixels'
@@ -7,24 +8,38 @@ import { outlet, rainHeight } from '../world/rain'
 import { mat, noise } from './palette'
 import { type Paint, type Camera, white, tau } from './paint'
 
-export function fire(p: Paint, x: number, y: number, z: number, held = false) {
-  const flame = Math.floor(p.seconds * 12 + x + y)
-  p.lamp(x, y, z, p.flash ? 0.89 + noise(flame, 14) * 0.11 : 0.95, held)
-  const colors = [0xb93610, 0xe3550c, 0xff9221, 0xffd334, 0xffffae]
-  for (let i = 0; i < 5; i++) {
-    const drift = (noise(flame, i) - 0.5) * 0.29
-    p.rod(x, y, z, 0.07 + drift, 0.03, 0.33 + noise(flame + i, 13) * 0.46, 0.145, colors[i]!)
-  }
-  p.sprite(x, y, z, 0.19, 0.28, 0xfffb91)
+// 運ぶ灯も世界座標ではなく品物の識別子で位相を決める。
+function phase(id: string) {
+  let n = 0
+  for (let i = 0; i < id.length; i++) n = (Math.imul(n, 31) + id.charCodeAt(i)) >>> 0
+  return n % 233
 }
-function smoke(p: Paint, x: number, y: number, z: number, count: number) {
-  const t = Math.floor(p.seconds * 8) / 8
+export function fire(p: Paint, x: number, y: number, z: number, held = false, id = '') {
+  const flame = Math.floor(p.seconds * 12) + phase(id)
+  const air = p.air ?? p
+  p.lamp(x, y, z, p.flash ? 0.89 + noise(flame, 14) * 0.11 : 0.95, held)
+  // 芯、縁、火の粉を一面で転送する。奥行き順で背の高い縁が芯を覆わない。
+  const frame = flame % 12
+  const w = Math.max(0.79, 12 / p.k)
+  air.sprite(x, y, z - 0.022, w, 0.89, white, mat.wick)
+  for (let i = (air.count - 1) * 28; i < air.count * 28; i += 7) {
+    air.data[i + 5] = ((frame % 8) * 16 + air.data[i + 5]! * 16) / 128
+    air.data[i + 6] = (Math.floor(frame / 8) * 16 + air.data[i + 6]! * 12) / 128
+  }
+}
+function smoke(p: Paint, g: Game, b: Prop, z: number, count: number) {
+  const { x, y } = b
+  const t = (Math.floor(p.seconds * 8) + phase(b.id)) / 8
   for (let i = 0; i < count; i++) {
     const progress = ((t * 0.63) % 0.25) + 0.25 * i
     const drift = progress * progress * 0.84 + 0.139 * noise(i, 14)
     const size = progress * 0.81 + 0.21
-    p.sprite(x + drift, y, z + 0.42 + progress * 1.71, size, size, 0x767263, mat.glow)
-    p.sprite(x + drift, y + 0.11, z + progress * 1.23, 0.066, 0.104, 0xf3991b)
+    const height = z + 0.42 + progress * 1.71
+    if (clearAir(g, b, x + drift, y, height + size))
+      p.sprite(x + drift, y, height, size, size, 0x706b61, mat.smoke)
+    const tip = z + progress * 1.23
+    if (clearAir(g, b, x + drift, y + 0.11, tip + 0.104))
+      p.sprite(x + drift, y + 0.11, tip, Math.max(1 / p.k, 0.066), 0.104, 0xf3991b, mat.flame)
   }
 }
 
@@ -138,7 +153,7 @@ export function weather(p: Paint, g: Game, c: Camera, homes: House[], visible: P
     const z = b.kind === 'torch' ? 1.59 : 0.69
     if (!inFrame(p, c, b.x, b.y, z) && !inFrame(p, c, b.x, b.y, z + 2)) continue
     const pairs = Math.min(4, Math.floor((budget.particles - n) / 2))
-    smoke(p, b.x, b.y, z, pairs)
+    smoke(p, g, b, z, pairs)
     n += pairs * 2
   }
   if (!raining) return

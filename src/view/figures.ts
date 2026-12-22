@@ -39,7 +39,15 @@ export function figure(
   const { x, y } = feet(p, at.x, at.y)
   if (name === '鬼火') {
     if (a.moving)
-      p.sprite(x, y, 0.55 + Math.sin(p.seconds * 3) * 0.22, 0.37, 0.55, 0x86ecf5, mat.glow)
+      (p.air ?? p).sprite(
+        x,
+        y,
+        0.55 + Math.sin(p.seconds * 3) * 0.22,
+        0.37,
+        0.55,
+        0x86ecf5,
+        mat.glow,
+      )
     return
   }
   const z = rider?.z ?? ('z' in a ? (a.z ?? 0) : 0)
@@ -503,10 +511,11 @@ export function figure(
     if ((off.litUntil ?? 0) > g.time)
       fire(
         p,
-        x + 0.23 * cx + 0.34 * cy,
-        y + 0.23 * cy - 0.34 * cx,
+        x + (0.23 * cx + 0.34 * cy) * scale,
+        y + (0.23 * cy - 0.34 * cx) * scale,
         z + 0.075 + 1.45 * scale * crouch,
         human,
+        off.id,
       )
   }
   if (['log', 'panel', 'plank', 'wheel'].includes(hand)) {

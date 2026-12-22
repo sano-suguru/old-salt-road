@@ -1,4 +1,5 @@
-import { test, expect } from '@playwright/test'
+import { expect } from '@playwright/test'
+import { test } from './turn'
 import { writeFile } from 'node:fs/promises'
 
 test('21C　飛行中の影は斜面と軒をまたぎ、隠した屋根の下へ落ちない', async ({ page }, info) => {

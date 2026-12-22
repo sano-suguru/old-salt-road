@@ -1,6 +1,6 @@
 import { falling } from './falling'
 import { lowered } from './cut'
-import { barrier } from '../world/space'
+import { clearAir } from './air'
 import type { Game, House, Prop } from '../game/model'
 import { contacts, type Contact } from '../game/contacts'
 import { onSurface } from '../game/pins'
@@ -159,8 +159,8 @@ export function spray(p: Paint, g: Game, c: Camera, cap: number) {
         const t = frame - j * 0.67
         if (t < 0 || t >= 5) continue
         const x = h.x + t * 0.071 + Math.sin(j * 2) * 0.082
-        if (barrier(g, h, { x, y: h.y, floor: h.floor }, 'sight')) continue
         const size = 0.17 + 0.068 * t
+        if (!clearAir(g, h, x, h.y, h.z + 0.04 + t * 0.148 + size * 0.92)) continue
         p.sprite(
           x,
           h.y,
@@ -168,7 +168,7 @@ export function spray(p: Paint, g: Game, c: Camera, cap: number) {
           size,
           size * 0.92,
           j % 2 ? 0x817a6d : 0xada28e,
-          mat.glow,
+          mat.smoke,
         )
         count++
       }
@@ -199,7 +199,8 @@ export function spray(p: Paint, g: Game, c: Camera, cap: number) {
       if (z < 0.1) continue
       if (stone) {
         const size = 0.18 + phase * 0.84
-        p.sprite(x + 0.48 * phase, y, z, size, size * 0.79, 0xb6a48a, mat.glow)
+        if (!clearAir(g, h, x + 0.48 * phase, y, z + size * 0.79)) continue
+        p.sprite(x + 0.48 * phase, y, z, size, size * 0.79, 0xb6a48a, mat.smoke)
       } else if (metal) {
         const length = (0.18 + 0.3 * r) * (1 - age * 3)
         p.rod(
@@ -211,6 +212,7 @@ export function spray(p: Paint, g: Game, c: Camera, cap: number) {
           (r - 0.34) * length * 2,
           1.38 / p.k,
           j % 3 === 0 ? 0xfff4b3 : 0xffae49,
+          mat.flame,
         )
       } else {
         const size = (1 + r * 2) / p.k

@@ -18,6 +18,8 @@ const steel = 0xd7dde1
 const brass = 0xd99a43
 const edge = 0xfffbe1
 
+// 準備と戻りは2 tickで一コマ。掃引中は毎tickの接触位置と一致させる。
+const poseTick = (elapsed: number) => 2 * Math.floor(Math.max(0, elapsed) / 2)
 // 構え、刃の有効区間、戻りを攻撃と同じ時計で読む。描画時刻で命中を進めない。
 export function grip(a: Actor | Player, id: string) {
   const key = id === 'crudeKnife' ? 'knife' : id === 'crudeStaff' ? 'staff' : id
@@ -40,7 +42,7 @@ export function grip(a: Actor | Player, id: string) {
     const elapsed = active.elapsed
     const recovering = elapsed >= active.duration
     const duration = Math.max(1, Math.round(spec.phasesS[2]! * 30))
-    const recovery = recovering ? Math.max(0, Math.min(1, 1 - (a.cooldown ?? 0) / duration)) : 0
+    const recovery = recovering ? Math.min(1, poseTick(duration - (a.cooldown ?? 0)) / duration) : 0
     const sweep = ((elapsed - 0.5) / active.duration - 0.5) * arc
     az = sweep + (az - sweep) * recovery
     const reach = thrust ? 0.63 : 0.47
@@ -61,14 +63,16 @@ export function grip(a: Actor | Player, id: string) {
     const stable = Math.round(
       (spec!.aimS! - ('job' in a && a.job === '弓兵' && bow ? 0.25 : 0)) * 30,
     )
-    const draw = Math.min(1, (a.combat?.aim ?? 0) / stable)
+    const draw = (a.combat?.aim ?? 0) >= stable ? 1 : poseTick(a.combat?.aim ?? 0) / stable
     x = guard ? (cross ? 0.08 : 0.31 - 0.41 * draw) : 0.22
     y = 0.09
     z = guard ? 1.29 : 0.93
   }
   if (key === 'sledge') {
-    const raised = a.windup ? Math.min(1, a.windup / 5, (lift - a.windup + 1) / 8) : 0
-    const recoil = active && !a.windup ? Math.max(0, (a.cooldown ?? 0) / settle) : 0
+    const winding = poseTick(lift - (a.windup ?? 0))
+    const raised = a.windup ? Math.min(1, (lift - winding) / 5, (winding + 1) / 8) : 0
+    const recoil =
+      active && !a.windup ? Math.max(0, 1 - poseTick(settle - (a.cooldown ?? 0)) / settle) : 0
     x = 0.18 - 0.32 * raised + 0.25 * recoil
     y = 0.17
     z = 1 + 0.48 * raised

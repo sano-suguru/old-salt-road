@@ -1,3 +1,4 @@
+import { AirOrder } from './air'
 import { fragments } from './impacts'
 import { windPhase } from '../game/sky'
 import { isPatch } from '../world/masonry'
@@ -48,7 +49,10 @@ export function createScene(gl: WebGL2RenderingContext) {
 
 export function compose(draw: ReturnType<typeof pipeline>) {
   const p = new Paint(),
-    over = new Paint()
+    over = new Paint(),
+    air = new Paint()
+  p.air = air
+  const order = new AirOrder()
   const mask = new Occlusion()
   const bg = new Paint(),
     waves = new Paint()
@@ -63,6 +67,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
   return (g: Game, c: Camera) => {
     const t = (g.tick + c.alpha) / 30
     p.start(c, t, g)
+    air.start(c, t)
     water.count = 0
     const player = g.player,
       eye = { x: c.x, y: c.y, floor: player.floor }
@@ -298,7 +303,9 @@ export function compose(draw: ReturnType<typeof pipeline>) {
     const marks = fragments(p, g, c, cut, homes, visible)
     const opaque = p.count
     p.append(over)
-    weather(p, g, c, homes, visible, marks)
+    weather(air, g, c, homes, visible, marks)
+    order.arrange(air)
+    p.append(air)
     const sunset = 4 * day * (1 - day),
       gray = g.weather === '雨' ? 0.75 : g.weather === '霧' ? 0.84 : 1
     const ambient = [
