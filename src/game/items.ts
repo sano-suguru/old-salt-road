@@ -1,5 +1,5 @@
 import { blades, toolFor, toolLabel, finishWithTool, sameTool, toolNote } from './tools'
-import { sleepingTorch } from './bedding'
+import { torchPoint } from './torch'
 import { contact, extinguish } from './contacts'
 import { defaultQuick, description, label, quickBinding, stack } from './catalog'
 import {
@@ -65,7 +65,8 @@ function raining(g: Game, p: Pos) {
   return g.weather === '雨' && !covered(g, p)
 }
 function torchInRain(g: Game) {
-  return g.weather === '雨' && !covered(g, sleepingTorch(g) ?? g.player)
+  // 舟では両手で櫂を握り、向きと無関係に乗員の位置で雨を受ける。
+  return g.weather === '雨' && !covered(g, g.player.ride ? g.player : torchPoint(g))
 }
 const ovens = new WeakMap<Game, { revision: number; list: Prop[] }>()
 function hearths(g: Game) {
