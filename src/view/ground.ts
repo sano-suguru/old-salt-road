@@ -1,5 +1,6 @@
+import { foundations } from './curtain'
 import { riverEnds } from './riverEnds'
-import { marshVersion } from '../world/version'
+import { marshVersion, roadsideVersion } from '../world/version'
 import { planking } from './marsh'
 import { logBridge } from './hunt'
 import { shore, quay, span } from './bank'
@@ -59,6 +60,12 @@ export function land(p: Paint, g: Game, c: Camera, homes: House[], waves: Paint)
     Math.abs(y0 - 1590) < radius + 18
   )
     planking(p, x0, radius)
+  if (
+    g.generatorVersion >= roadsideVersion &&
+    Math.abs(x0 - 1459) < radius + 9 &&
+    Math.abs(y0 - 1530) < radius + 66
+  )
+    foundations(p, y0, radius, low)
   const nearStream =
     (x0 >= 496 && x0 < 625 && y0 > 1225 && y0 < 1848) ||
     (x0 >= 1498 && Math.abs(y0 - 1618) < 60) ||

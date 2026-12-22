@@ -1,3 +1,4 @@
+import { curtain } from './curtain'
 import { oreBank, clinker } from './ore'
 import { trail } from './direction'
 import { cargo, tag, wheel } from './consignment'
@@ -285,6 +286,10 @@ export function roadside(
     // 炉本体と着火後の炎は共通の描画を使う。
     return false
   } else if (b.kind === 'stone') {
+    if (b.id.startsWith('road-DE-refuge-')) {
+      curtain(p, b, cut)
+      return true
+    }
     if (b.id === oreBank) {
       clinker(p, b)
       return true
