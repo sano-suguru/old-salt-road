@@ -31,7 +31,7 @@ import { survey, checkPassages } from './survey'
 import { secureApproach } from './approach'
 import { blocked, inside } from './space'
 import { checkChurch, chapel, ward, church, cryptPositions } from './church'
-import { furnitureVersion, generatorVersion, settlementVersion } from './version'
+import { furnitureVersion, generatorVersion, layoutVersion, settlementVersion } from './version'
 import { roadside } from './roadside'
 import { checkRoadside } from './itinerary'
 import { furnish, distribute, orderedContainers, type Interior } from './interiors'
@@ -175,7 +175,7 @@ function wallRing(h: House, doorSide: number, doorWidth: number, put: Put) {
   for (const side of [-1, 1]) {
     const y = h.y + (side * h.h) / 2
     if (side !== doorSide) {
-      if (h.name === '猟師宅' || h.name === '粉屋' || h.name === '施療棟') {
+      if (['農家', '猟師宅', '粉屋', '施療棟'].includes(h.name)) {
         const back = part(h.x, y, doorWidth, 0.22, 'door')
         back.name = '裏木戸'
         back.barred = true
@@ -308,6 +308,13 @@ function placeRegion(land: Land, area: string, seed: number, template: number) {
       raid ? 'raid' : moved && !publicHouse ? 'moved' : 'intact',
       put,
       furnishingDraw,
+      worldRoll(seed, {
+        version: layoutVersion,
+        regionId: area,
+        placeId: h.id,
+        purpose: 'layout',
+        index: 0,
+      }),
     )
     rooms.push(room)
     if (area === 'D' && ['施療棟', '詰所', '農家', '納屋'].includes(name)) {

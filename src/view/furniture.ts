@@ -263,11 +263,109 @@ function logStand(p: Paint, b: Prop) {
     p.ground(x + noise(x, i) - 0.5, y + noise(i, y) - 0.5, 0.095, 0.19, 0.049, bronze, 0, i)
 }
 
+// 火のそばだけ床板を剥がして敷石を入れる。煤は薪を運んだ側へ伸びる。
+export function firebed(p: Paint, b: Prop, home: House) {
+  const { x, y } = b
+  const side = Math.sign(home.x - x)
+  const ironwork = ['工房', '作業場', '炉屋', '坑夫宅'].includes(home.name)
+  const u = x + side * 0.19
+  p.ground(u, y, 0.078, 1.98, 1.51, 0x4a3d32)
+  for (const row of sides) {
+    for (let i = 0; i < 3; i++) {
+      const a = noise(x + i, y + row)
+      p.ground(
+        u + (i - 1) * 0.65,
+        y + row * 0.37,
+        0.08,
+        0.61,
+        0.68,
+        ironwork ? (a > 0.44 ? 0x6a675e : 0x504b46) : a > 0.46 ? 0xa5947c : 0x847869,
+        mat.stone,
+      )
+    }
+  }
+  for (let i = 0; i < 8; i++) {
+    const t = noise(y, i),
+      c = noise(i, x)
+    p.ground(
+      x + side * (0.57 + 0.7 * t),
+      y + (c - 0.5) * 1.22,
+      0.086,
+      0.08 + 0.15 * c,
+      0.09,
+      i % 3 ? 0x544539 : 0xc6b297,
+      0,
+      t * 2,
+    )
+  }
+}
+
+function workspace(p: Paint, b: Prop, home: House, work: boolean) {
+  const { x, y } = b
+  const u = x + Math.sign(home.x - x) * 0.22
+  if (work || home.name === '倉庫' || home.name === '舟小屋') {
+    // 木槌や金床を使う側は土を突き固め、木屑や鉄滓が残る。
+    const saw = home.name === '製材所'
+    p.ground(u, y, 0.079, 2.32, 1.89, saw ? 0x9c784d : 0x78624c, mat.road)
+    for (let i = 0; i < 10; i++) {
+      const t = noise(x, i)
+      p.ground(
+        u + (noise(i, y) - 0.5) * 2.12,
+        y + (i % 2 ? 1 : -1) * (0.4 + 0.5 * t),
+        0.089,
+        0.17,
+        0.074,
+        saw ? linen : i % 2 ? iron : 0x98836b,
+        0,
+        t * 4,
+      )
+    }
+    return
+  }
+  if (home.history === 'moved' || !['農家', '家屋', '店'].includes(home.name)) return
+  // 食卓の足元に織り帯。よく踏む中央は褪せ、持ち去られた家には残らない。
+  const color = home.name === '店' ? 0x993f2a : noise(x, y) > 0.5 ? 0x3f6663 : 0x865330
+  const angle = home.history === 'raid' ? 0.18 : 0
+  p.ground(u, y, 0.078, 2.27, 1.57, color, 0, angle)
+  const faded = color === 0x3f6663 ? 0x608581 : color === 0x865330 ? 0xa76d42 : 0xac5748
+  p.ground(u, y, 0.08, 1.83, 1.27, faded, 0, angle)
+  for (const s of sides) {
+    const a = u + s * Math.cos(angle) * 0.99,
+      v = y + s * Math.sin(angle) * 0.99
+    p.ground(a, v, 0.081, 0.071, 1.54, linen, 0, angle)
+    for (let i = -3; i <= 3; i++) {
+      const e = i * 0.205
+      p.ground(
+        a + s * 0.18 * Math.cos(angle) - e * Math.sin(angle),
+        v + s * 0.18 * Math.sin(angle) + e * Math.cos(angle),
+        0.081,
+        0.16,
+        0.076,
+        0xc4a375,
+        0,
+        angle,
+      )
+    }
+    for (const q of [-0.45, 0, 0.45])
+      p.ground(
+        u - s * 0.72 * Math.sin(angle) + q * Math.cos(angle),
+        y + s * 0.72 * Math.cos(angle) + q * Math.sin(angle),
+        0.084,
+        0.118,
+        0.118,
+        linen,
+        0,
+        angle + 0.785,
+      )
+  }
+}
+
 function bench(p: Paint, b: Prop, home: House) {
   const { x, y, w, h } = b
   const broken = home.history === 'raid'
   const side = Math.sign(home.y - y)
   const work = ['工房', '作業場', '製材所', '炉屋', '坑夫宅'].includes(home.name)
+  workspace(p, b, home, work)
   for (const s of sides) {
     p.box(x + s * w * 0.39, y, 0.08, 0.19, h * 0.78, 0.74, beam)
     p.box(x + s * w * 0.39, y, 0.12, 0.25, h * 0.91, 0.105, oak)
@@ -387,17 +485,26 @@ export function furniture(p: Paint, b: Prop, home?: House) {
       cupboard(p, b, home)
       break
     case 'bed': {
+      const head = home && y > home.y ? 1 : -1
       const blanket = home?.name === '兵舎' ? 0x474f61 : noise(x, y) < 0.5 ? 0x56756a : 0x903c2e
       for (const s of [-1, 1]) {
         for (const t of [-1, 1])
-          p.box(x + s * w * 0.44, y + t * h * 0.45, 0.08, 0.109, 0.115, t < 0 ? 0.74 : 0.45, beam)
+          p.box(
+            x + s * w * 0.44,
+            y + t * h * 0.45,
+            0.08,
+            0.109,
+            0.115,
+            t === head ? 0.74 : 0.45,
+            beam,
+          )
         p.box(x + s * w * 0.45, y, 0.22, 0.081, h, 0.17, oak, mat.wood)
       }
-      p.box(x, y - h * 0.46, 0.26, w, 0.086, 0.45, wood, mat.wood)
+      p.box(x, y + head * h * 0.46, 0.26, w, 0.086, 0.45, wood, mat.wood)
       p.box(x, y, 0.27, w - 0.09, h - 0.11, 0.17, 0xcda861)
-      p.box(x, y - h * 0.31, 0.44, w * 0.76, 0.32, 0.15, cream)
-      p.box(x, y + h * 0.18, 0.44, w + 0.01, h * 0.61, 0.096, blanket)
-      for (const i of [0, 1]) p.ground(x, y + h * 0.34 + i * 0.108, 0.55, w, 0.052, cream)
+      p.box(x, y + head * h * 0.31, 0.44, w * 0.76, 0.32, 0.15, cream)
+      p.box(x, y - head * h * 0.18, 0.44, w + 0.01, h * 0.61, 0.096, blanket)
+      for (const i of [0, 1]) p.ground(x, y - head * (h * 0.34 + i * 0.108), 0.55, w, 0.052, cream)
       break
     }
     case 'crate':
@@ -405,7 +512,7 @@ export function furniture(p: Paint, b: Prop, home?: House) {
       else if (
         home?.history &&
         b.id.startsWith(home.id + '-') &&
-        (b.name === '旅袋' || (b.name === '木箱' && Math.abs(home.y - y) < 1.7))
+        (b.name === '旅袋' || (b.name === '木箱' && b.w === 1.5 && b.h === 0.86))
       )
         bench(p, b, home)
       else coffer(p, b, home)

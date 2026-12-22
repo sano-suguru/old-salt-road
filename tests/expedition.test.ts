@@ -1,3 +1,4 @@
+import { reedCamp } from './reed'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { it, expect } from 'vitest'
 import { residentActions } from '../src/game/village'
@@ -22,12 +23,23 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
   () => {
     const route = ['DA', 'AB', 'BC', 'CF', 'FE', 'ED']
     const beginAt = process.env.OSR_FROM
-    const index = beginAt === 'home' ? route.length : beginAt ? route.indexOf(beginAt) : 0
+    const reed = beginAt && /^(shore|fire|inn[0-6]|fog|boat)$/.test(beginAt) ? beginAt : undefined
+    const index = reed
+      ? route.indexOf('FE')
+      : beginAt === 'home'
+        ? route.length
+        : beginAt
+          ? route.indexOf(beginAt)
+          : 0
     if (index < 0) throw Error('OSR_FROM は ' + route.join('・') + '・home から指定する')
     const through = process.env.OSR_THROUGH
-    if (through && route.indexOf(through) < index) throw Error('OSR_THROUGHが不正')
+    if (through && (through === 'shore' ? route.indexOf('FE') : route.indexOf(through)) < index)
+      throw Error('OSR_THROUGHが不正')
     const lost = process.env.OSR_LOSS === '1'
     const extended = process.env.OSR_PILGRIM === '1'
+    if (((reed && reed !== 'boat') || through === 'shore') && !extended)
+      throw Error('葦原での宿泊は巡礼のみ')
+    if (reed && through === 'shore') throw Error('宿泊途中からは入宿前へ戻れない')
     if (extended && lost) throw Error('住民死亡と武器の旅は別々に指定')
     const folder = lost ? 'coverage/loss' : extended ? 'coverage/pilgrim' : 'coverage/expedition'
     const pilgrim = extended ? pilgrimage(folder, !beginAt && !through) : undefined
@@ -85,7 +97,7 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
     }
     // 街道では5m以内の相手を見て進路を左右にずらす。建物へ逃げ込まないよう道の幅で制限。
     // 地下と戸口の狭い経路は迂回をやめ、詰まったら正面の相手を押し返す。
-    function go(dest: Pos, detour = true, stair = false) {
+    function go(dest: Pos, detour = true, stair = false, entrance?: Prop) {
       const p = g.player
       const from = pos(p)
       const timeout = g.tick + Math.ceil(distance(p, dest) * (p.crouch ? 27 : 21)) + 65
@@ -99,6 +111,9 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
           reach(g).some((a) => 'kind' in a && a.kind === 'stairs')
         )
           return
+        // 住民の前では取っ手から手を離した直後に閉められることがある。
+        if (entrance?.hp && !entrance.open && reach(g).includes(entrance))
+          act(entrance.name, '開ける')
         if (p.stamina < 28) running = false
         if (p.stamina > 95) running = true
         const angle = Math.atan2(dest.y - p.y, dest.x - p.x)
@@ -377,7 +392,7 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
       go(at(x, outside), false)
       if (entrance.hp && !entrance.open) act(entrance.name, '開ける')
       if (fight) stand(210, true)
-      go(at(x, entrance.y - Math.sign(entrance.y - shelf.y)), false)
+      go(at(x, entrance.y - Math.sign(entrance.y - shelf.y)), false, false, entrance)
       if (fight) stand(210, true)
       go(at(x, shelf.y), false)
       go(at(x + Math.sign(shelf.x - x) * 0.7, shelf.y), false)
@@ -387,12 +402,31 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
       go(at(x, entrance.y - Math.sign(entrance.y - shelf.y)), false)
       // 中にいる間に住民が戸を閉める場合がある。
       if (entrance.hp && !entrance.open) act(entrance.name, '開ける')
-      go(at(x, outside), false)
+      go(at(x, outside), false, false, entrance)
     }
     function cross(id: string) {
       const c = centre(id)
       const path = (...points: [number, number][]) => {
         for (const [x, y] of points) go(at(c.x + x, c.y + y, g.player.floor), false)
+      }
+      function embark() {
+        if (pilgrim) {
+          if (!reed) checkpoint('shore')
+          if (through === 'shore') return
+          if (reed !== 'fog') reedCamp(g, path, wait, act, take, checkpoint, reed)
+        }
+        const vessel = what('川舟')
+        store(vessel, 'flint')
+        act('川舟', '舟に乗る')
+        expect(g.player.ride, g.notice).toBe(vessel.id)
+        checkpoint('boat')
+        reload('乗船時')
+        expect(g.player.ride).toBe(vessel.id)
+        log('出航')
+      }
+      if (id === 'F' && reed) {
+        if (reed !== 'boat') embark()
+        return
       }
       if (id === 'A') {
         if (pilgrim) {
@@ -481,16 +515,19 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
           floor([-6, -1.5], [0, -2.8])
           if (!carrying('mallet')) take(what('木箱'), 'mallet')
           take(what('木箱'), 'rope')
-          if (pilgrim) {
-            // 遅い到着では柱の手前で挟まれる。木箱を東から回って北壁の際を抜ける。
-            floor([1.25, -3.4], [1.25, -5], [9.5, -5], [10, -2], [11, 0])
-          } else floor([7, -1.5], [11, 0])
+          // 東の柱を避け、木箱の裏から石壁沿いに抜ける。
+          floor([1.25, -3.4], [1.25, -5], [9.5, -5], [10, -2], [11, 0])
         } else floor([-6, -1.5], [8, -1.5], [11, 0])
       }
       if (id === 'B') floor([-2, 2], [2, -2], [7, -2], [11, 0])
       if (id === 'C') {
         floor([-2, 2], [1, -3])
-        holdGround()
+        if (pilgrim) {
+          // 金槌や板で手が塞がる前に、走る死者の後ろから這ってくる相手も迎え撃つ。
+          stand(480, true)
+          recover()
+          floor([1, -3])
+        } else holdGround()
         take(what('木箱'), 'mallet')
         take(what('木箱'), 'rope')
         floor([2, -2], [7, -2], [11, 0])
@@ -529,6 +566,9 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
           recover()
           path([-21, -29.2], [-29, -29.2])
           pilgrim.pawprints(g, act('二頭分', '調べる'))
+          // 雨音の中では足跡を調べている間に猟犬と走る死者が軒下に集まる。
+          stand(450, true)
+          recover()
           path([-21, -29.2], [-7, -29.2], [-7, 0])
         }
       }
@@ -549,9 +589,6 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
           path([-20, -17], [7, -17], [14, -10])
           visit('B-h0', 'longbow', true)
           path([7, -4], [7, -17], [14, -17])
-          // 軒下へ駆け込む前に、巣を離れて南へ飛び出す個体を確かめる。
-          path([14, -19.4])
-          for (let i = 0; i < 30; i++) wait(at(1494, 355))
           visit('B-h1', 'greatsword')
           path([7, -17], [7, 0])
         }
@@ -561,7 +598,12 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
         const upper = what('巻き上げ場')
         store(upper, 'shield')
         path([30, -12.35])
-        holdGround()
+        if (pilgrim) {
+          // 金槌や板で手が塞がる前に、走る死者の後ろから這ってくる相手も迎え撃つ。
+          stand(480, true)
+          recover()
+          path([30, -12.35])
+        } else holdGround()
         salvage(2)
         path([30, -15])
         expect(act('巻き上げ場', '巻き上げ機を直す').stage, g.notice).toBe(1)
@@ -615,25 +657,18 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
         const pier = what('川舟')
         store(pier, 'shield')
         path([0, 31], [14, 31], [14, 29.3])
+        if (pilgrim) {
+          stand(450, true)
+          recover()
+          path([14, 29.3])
+        }
         salvage(2)
         path([14, 31], [0, 31], [0, 43.5])
         expect(act('川舟', '川舟を直す').stage, g.notice).toBe(1)
         take(pier, 'shield')
         if (carrying('shield')?.slot !== 'off') toggle('shield')
         toggle('sword')
-        if (pilgrim) {
-          // 堤の鬼火を見た後、舟を直してから夜明けの天候の変わり目まで待つ。
-          path([0, 36], [19, 36])
-          while (g.tick < 63000 && g.player.hp > 0) wait(g.spawn)
-          path([19, 38.3], [19, 36], [0, 36], [0, 43.5])
-        }
-        store(pier, 'flint')
-        act('川舟', '舟に乗る')
-        expect(g.player.ride, g.notice).toBe(pier.id)
-        checkpoint('boat')
-        reload('乗船時')
-        expect(g.player.ride).toBe(pier.id)
-        log('出航')
+        embark()
         return
       }
       if (id === 'E') {
@@ -649,21 +684,24 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
       go(c)
     }
     for (const leg of route.slice(index)) {
-      checkpoint(leg)
+      const resume = leg === 'FE' && reed
+      if (!resume) checkpoint(leg)
       running = false
       log(leg)
       const a = centre(leg[0]!),
         b = centre(leg[1]!)
-      water()
-      if (g.player.food < 31) {
-        const before = g.player.food
-        use(g, 'start-bread')
-        expect(g.player.food).toBeGreaterThan(before)
+      if (!resume) {
+        water()
+        if (g.player.food < 31) {
+          const before = g.player.food
+          use(g, 'start-bread')
+          expect(g.player.food).toBeGreaterThan(before)
+        }
+        go(a)
       }
-      go(a)
       if (leg[0] !== 'D') cross(leg[0]!)
       if (leg[0] !== 'D') log(leg + ' 地下通過')
-      if (leg === through) {
+      if (leg === through || (leg === 'FE' && through === 'shore')) {
         log(leg + ' 区間のみ')
         return
       }
@@ -712,6 +750,12 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
               go(at(1444, 1564))
             }
             go(at(1410, 1564))
+            // 門楼のガーゴイルに切られたら、往来へ出てから傷を巻く。
+            if (pilgrim && g.player.bleeding) {
+              use(g, 'start-clean')
+              while (work(g) && g.player.hp > 0) wait(pos(g.player))
+              expect(g.player.bleeding, g.notice).toBe(false)
+            }
             go(p)
           } else if (leg === 'ED' && p === points[0]) {
             go(at(588, 1510))
