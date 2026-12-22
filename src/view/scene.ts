@@ -93,6 +93,15 @@ export function compose(draw: ReturnType<typeof pipeline>) {
     }
     // 納骨堂や搬入口には家屋の指定がない。視線に入った壁・柱だけを低くする。
     for (const b of visible) {
+      // 旧裏口が開いたら、手の届く位置から室内への抜け道を見通せる。
+      if (
+        !b.hp &&
+        b.house &&
+        isPatch(b) &&
+        distance(player, b) <= 1.8 &&
+        !barrier(g, player, b, 'sight')
+      )
+        cut.add(b.house)
       if (
         b.id.startsWith('roost-') &&
         (b.kind === 'roof' || b.kind === 'post') &&

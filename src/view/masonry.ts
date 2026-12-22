@@ -22,7 +22,14 @@ export function patch(p: Paint, b: Prop, low: boolean) {
       j,
     )
   }
-  if (!hp) return
+  if (!hp) {
+    p.ground(x, y, 0.085, w, 0.38, 0x746553)
+    for (const side of [-1, 1]) {
+      p.box(x + side * (w / 2 - 0.05), y, 0.08, 0.21, 0.41, 0.24, 0x9d9988)
+      p.box(x + side * (w / 2 + 0.035), y, 0.32, 0.14, 0.36, 0.13, 0xc8c1a9)
+    }
+    return
+  }
   const height = low ? 0.42 : 2.54
   p.box(x, y, 0, w, 0.247, height, 0x54585e)
   const rows = low ? 1 : 7
