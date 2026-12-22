@@ -109,7 +109,10 @@ void main(){
  vec4 tile=texture(tiles,vec3(fract(uv.xy),uv.z));
  if(tile.a==0.)discard;
  vec3 c=tile.rgb*tint;
- if(material!=${mat.ring}.&&material!=${mat.glow}.&&material!=${mat.warning}.){
+ float fog=clamp(distance(center,world.xy)*mist,0.,.7);
+ if(material==${mat.flame}.||material==${mat.glow}.||material==${mat.smoke}.){
+  c=mix(c,vec3(.68,.72,.7)*ambient,fog);
+ }else if(material!=${mat.ring}.&&material!=${mat.warning}.){
  float shade=texture(depth,shadow.xy).r+.003<shadow.z?1.:0.;
  vec3 light=ambient*mix(vec3(1.),vec3(.59,.65,.78),shade);
  if(clouds.y>0.){
@@ -133,7 +136,6 @@ void main(){
  #else
  for(int i=0;i<lampCount;i++)light+=glow(i,world-lamps[i].xyz);
  #endif
- float fog=clamp(distance(center,world.xy)*mist,0.,.7);
  surface=vec4(c*(1.-fog)*tile.a,1.);
  c=c*light+glints+vec3(.028,.042,.059)*shade;
  c=mix(c,vec3(.68,.72,.7)*ambient,fog);
@@ -493,8 +495,8 @@ export function pipeline(gl: WebGL2RenderingContext) {
         gl.uniform1i(wet.lampCount, count)
         gl.drawElements(gl.TRIANGLES, (wetEnd - wetStart) * 6, gl.UNSIGNED_INT, wetStart * 24)
         gl.useProgram(lit)
-        if (wetStart) gl.drawElements(gl.TRIANGLES, wetStart * 6, gl.UNSIGNED_INT, 0)
       }
+      if (wetStart) gl.drawElements(gl.TRIANGLES, wetStart * 6, gl.UNSIGNED_INT, 0)
       gl.drawElements(gl.TRIANGLES, (heroStart - wetEnd) * 6, gl.UNSIGNED_INT, wetEnd * 24)
       slices(batch.people, 1)
       slices(batch.distant, 2)

@@ -34,6 +34,7 @@ export const tone = (c: number, v: number) =>
   (Math.min(255, ((c >> 8) & 255) * v) << 8) |
   Math.min(255, (c & 255) * v)
 export class Paint extends Batch {
+  air: Paint | undefined
   cover: import('./canopy').Cover | undefined
   cos = 1
   sin = 0

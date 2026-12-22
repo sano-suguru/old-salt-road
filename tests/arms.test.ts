@@ -85,3 +85,23 @@ test('上を向いた弓は右手を動かさず添え手と矢を同じ角度�
   expect(arrow[5]).toBeCloseTo(arrow[3]!)
   expect(arrow[5]).toBeGreaterThan(0.5)
 })
+
+test('20D 弓の引きと大槌の振り上げを15コマに揃え、弓の安定時刻は維持', () => {
+  const p = archer().player
+  p.guard = true
+  p.combat = { aim: 0 }
+  const draw = (n: number) => {
+    p.combat!.aim = n
+    return grip(p, 'bow')
+  }
+  expect(draw(2)).toEqual(draw(3))
+  expect(draw(3)).not.toEqual(draw(4))
+  expect(draw(17)).toEqual(draw(19))
+  expect(draw(16)).not.toEqual(draw(17))
+  p.windup = 15
+  const up = grip(p, 'sledge')
+  p.windup--
+  expect(grip(p, 'sledge')).toEqual(up)
+  p.windup--
+  expect(grip(p, 'sledge')).not.toEqual(up)
+})

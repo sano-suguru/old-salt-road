@@ -22,6 +22,8 @@ export const mat = {
   beastShadow: 15,
   warning: 16,
   fringe: 17,
+  flame: 18,
+  smoke: 19,
 }
 function soft(x: number, y: number, s: number) {
   const i = Math.floor(x / s),
@@ -51,6 +53,7 @@ export function palette() {
         h = soft(x, y, 32),
         v = (r - 0.5) * 0.15
       put(mat.flat, 0xffffff)
+      put(mat.flame, 0xffffff)
       put(mat.warning, 0xffffff)
       const cover = h * 0.25 + g * 0.35 + f * 0.26 + r * 0.14
       put(
@@ -132,6 +135,9 @@ export function palette() {
       if (carving) put(mat.carving, carving)
       if (flightShadow(across, along)) put(mat.beastShadow, 0xffffff)
       put(mat.ring, 0xffffff, 1, l > 0.81 && l < 0.99 ? 1 : 0)
+      // 粒の格子に定着した縁。大きく膨らむほど輪郭の欠けが見える。
+      const veil = 1 - l + 0.81 * (g - 0.5) + 0.33 * (f - 0.5)
+      put(mat.smoke, 0xffffff, 1, veil > 0.54 ? 0.67 : veil > 0.29 ? 0.48 : veil > 0.13 ? 0.25 : 0)
       put(mat.glow, 0xffffff, 1, Math.max(0, 1 - l * l) ** 2)
     }
   return new Uint8Array(out.buffer)

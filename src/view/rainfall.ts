@@ -194,18 +194,16 @@ export function drops(
 
 // 雨筋は世界の格子に固定する。同じ補間時刻の雨はカメラを動かしても追従しない。
 // 候補用の記憶域を使い回し、上限に達したら遠い粒から間引く。
-type Drop = { x: number; y: number; z: number; length: number; depth: number; distance: number }
+type Drop = { x: number; y: number; z: number; length: number; distance: number }
 const candidates: Drop[] = Array.from({ length: limit.normal.rain * 2 }, () => ({
   x: 0,
   y: 0,
   z: 0,
   length: 0,
-  depth: 0,
   distance: 0,
 }))
 const order: Drop[] = []
 const closest = (a: Drop, b: Drop) => a.distance - b.distance
-const rear = (a: Drop, b: Drop) => a.depth - b.depth
 const cell = 1.5
 export function downpour(p: Paint, c: Camera, homes: House[], roofs: Prop[], budget: number) {
   const radius = Math.ceil(Math.hypot(W / 2 / p.k, (H / 2 / p.k + 7 * cosB) / sinB) / cell) + 1
@@ -229,7 +227,6 @@ export function downpour(p: Paint, c: Camera, homes: House[], roofs: Prop[], bud
       drop.y = v
       drop.z = z
       drop.length = 2 + Math.floor(noise(x + 16, y - 2) * 4)
-      drop.depth = (u * p.sin + v * p.cos) * cosB + z * sinB
       drop.distance = (u - c.x) ** 2 + (v - c.y) ** 2
       order.push(drop)
     }
@@ -237,7 +234,6 @@ export function downpour(p: Paint, c: Camera, homes: House[], roofs: Prop[], bud
     order.sort(closest)
     order.length = budget
   }
-  order.sort(rear)
   for (const drop of order)
     streak(p, drop.x, drop.y, drop.z, drop.length, drop.length > 3 ? 0x95aeb8 : 0xb4cbd1)
 }
