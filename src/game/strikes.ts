@@ -38,8 +38,11 @@ export const forward = (a: Pos, dir: number, d: number) => ({
   y: a.y + d * Math.sin(dir),
   floor: a.floor,
 })
+function inArc(delta: number, arc: number) {
+  return Math.cos(delta) >= Math.cos((arc * Math.PI) / 360) - 1e-8
+}
 export function within(a: Pos, b: Pos, dir: number, arc: number) {
-  return Math.cos(angle(a, b) - dir) >= Math.cos((arc * Math.PI) / 360) - 1e-8
+  return inArc(angle(a, b) - dir, arc)
 }
 export const human = (a: Actor) => ['歩く死者', '元衛兵', '走る死者', '這う死者'].includes(a.name)
 export const living = (a: Actor) => ['炭焼き', '車大工', '渡守'].includes(a.name)
@@ -181,14 +184,14 @@ export function defend(g: Game, foe: Actor, damage: number, heavy = false) {
   sound(g, p, '負傷', 9)
   return defended
 }
-function impact(g: Game, w: Weapon, a: Actor, source: Pos, scale: number) {
+function impact(g: Game, w: Weapon, a: Actor, source: Pos, scale: number, from = angle(a, source)) {
   const p = g.player,
     d = distance(source, a),
     short = ['spear', 'bill'].includes(w.id) && d <= 0.8 + 1e-10
   let power = short ? 8 : w.damage
   const blunt = short || ['staff', 'club', 'mace', 'hammer', 'sling'].includes(w.id)
   if (w.id === 'hammer' && a.name === '元衛兵') power = 44
-  if (!blunt && within(a, source, a.angle, 120)) {
+  if (!blunt && inArc(from - a.angle, 120)) {
     const reduction = a.name === '元衛兵' ? 0.5 : a.name === '黒騎士' ? 0.75 : 0
     power *= 1 - reduction * (w.id === 'crossbow' ? 0.5 : 1)
   }
@@ -505,9 +508,10 @@ function flight(g: Game, shot: Shot) {
     shot.y = Math.max(0, Math.min(2048 - 0.001, shot.y))
   }
   if (shot.range > 1e-8 && !wall && !target) return true
-  if (target) impact(g, w, target, shot, 1)
   const splash = w.id === 'sling' && !target && !wall && wetTarget(g, shot)
   const heading = Math.atan2(shot.dy, shot.dx)
+  // 肩をかすめても飛来方向で鎧の正面を判定する。火花や回収品には接触点を残す。
+  if (target) impact(g, w, target, shot, 1, heading + Math.PI)
   let noise = splash ? '石の着水音' : w.id === 'sling' ? '石が砕ける' : '着弾'
   if (target && body(target) === 'blood') noise = target.hp ? '肉を打つ' : '倒れる'
   if (!target && wall) {

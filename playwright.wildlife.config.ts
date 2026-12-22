@@ -10,6 +10,7 @@ export default defineConfig({
     'market.gallery.ts',
     'corners.gallery.ts',
     'closing.gallery.ts',
+    'parry.gallery.ts',
   ],
   outputDir: 'coverage/wildlife',
 })
