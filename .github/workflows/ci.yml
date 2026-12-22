@@ -101,8 +101,8 @@ jobs:
       - run: sh scripts/chromium.sh --only-shell
       - name: 道標の向きと建物の出入りを全域で撮影する
         run: |
-          pnpm test:forks
-          pnpm exec playwright test -c playwright.terrain.config.ts
+          pnpm test:forks --workers=2
+          pnpm exec playwright test -c playwright.terrain.config.ts --workers=2
           pnpm sketch D-town-0@4,1 C-town-0@4,2 A-town-0@4,2
           for region in A C D; do
             cmp coverage/sketch/view-*/*-"$region"-town-0-30-16.png coverage/terrain/watering.gallery.ts-水辺と果樹/"$region"-well.png
