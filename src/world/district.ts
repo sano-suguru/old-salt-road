@@ -1,3 +1,4 @@
+import { movePins } from '../game/pins'
 import type { Game, House, Land, Pos, Prop } from '../game/model'
 
 // 21、21A。地上は0〜6143、地下は階ごとの別配列に相当する負の範囲。
@@ -207,6 +208,7 @@ export function mapVersion(g: Game, p?: Pos) {
   return (p ? map?.areas.get(district(p)) : map?.revision) ?? 0
 }
 export function changed(g: Game, b: Prop) {
+  movePins(g, b)
   let map = versions.get(g)
   if (!map) {
     map = { revision: 0, areas: new Map() }

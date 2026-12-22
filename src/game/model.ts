@@ -55,6 +55,7 @@ export type Kind =
 export type Prop = Pos & {
   keyId?: string
   shaft?: number
+  pin?: { face: string; u: number; v: number; pitch: number; item: string }
   dock?: Pos
   angle?: number
   bump?: number

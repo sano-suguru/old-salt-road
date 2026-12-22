@@ -426,13 +426,11 @@ function flight(g: Game, shot: Shot) {
   const length = Math.min(w.speedMps! / 30, shot.range)
   const end = { x: shot.x + length * shot.dx, y: shot.y + length * shot.dy, floor: shot.floor }
   const startZ = shot.z ?? 1
-  const { kind: wall, t: fraction } = traceShot(
-    g,
-    shot,
-    end,
-    startZ,
-    startZ + (shot.dz ?? 0) * length,
-  )
+  const {
+    kind: wall,
+    t: fraction,
+    face,
+  } = traceShot(g, shot, end, startZ, startZ + (shot.dz ?? 0) * length)
   let t = Math.min(1, fraction) * length
   let target: Actor | undefined
   for (const a of g.actors) {
@@ -469,8 +467,12 @@ function flight(g: Game, shot: Shot) {
   impactPoint.x = Math.max(0, Math.min(3072 - 0.001, impactPoint.x))
   impactPoint.y = Math.max(0, Math.min(2048 - 0.001, impactPoint.y))
   function drop(at: Pos, item: Stack, name: string) {
-    const height =
-      wall && !target && at === impactPoint ? Math.min(1.3, Math.max(0.1, shot.z ?? 1)) : 0.13
+    const embedded =
+      face &&
+      !target &&
+      at === impactPoint &&
+      ['wall', 'door', 'tree', 'apple', 'post'].includes(face.kind)
+    const height = embedded ? Math.min(5, Math.max(0.1, shot.z ?? 1)) : 0.13
     addProp(g, {
       ...pos(at),
       id: uid(g),
@@ -482,6 +484,17 @@ function flight(g: Game, shot: Shot) {
       items: [item],
       angle: heading,
       shaft: height,
+      ...(embedded
+        ? {
+            pin: {
+              face: face.id,
+              item: item.id,
+              u: shot.x - face.x,
+              v: shot.y - face.y,
+              pitch: Math.atan2(shot.dz ?? 0, Math.hypot(shot.dx, shot.dy)),
+            },
+          }
+        : {}),
     })
   }
   if (shot.cargo) {

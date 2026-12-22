@@ -122,6 +122,7 @@ function attic(g: Land, from: Pos, to: Pos, z0: number, z1: number, r: number) {
 // 高さで切り詰めた区間だけ平面の部材に照合する。庇の下を通る水平射撃は遮らない。
 export function traceShot(g: Land, from: Pos, to: Pos, z0: number, z1: number) {
   let t = attic(g, from, to, z0, z1, 0)
+  let face: Prop | undefined
   let kind: Prop['kind'] | undefined = t <= 1 ? 'roof' : undefined
   const dz = z1 - z0
   for (const b of nearby(g, between(from, to, 0.5), distance(from, to) / 2 + 1e-5)) {
@@ -145,9 +146,10 @@ export function traceShot(g: Land, from: Pos, to: Pos, z0: number, z1: number) {
     if (time < t) {
       t = time
       kind = b.kind
+      face = b
     }
   }
-  return { t, kind }
+  return { t, kind, face }
 }
 export function raycast(g: Land, from: Pos, to: Pos, z0: number, z1: number) {
   return traceShot(g, from, to, z0, z1).t

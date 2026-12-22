@@ -6,13 +6,13 @@ import { cellars } from './cellars'
 import { foundry, exposeVent } from './furnace'
 import { roost } from './roost'
 import { huntSigns } from './hunt'
-import design from '../../data/design.json'
+import { missiles } from './missiles'
 import { type Game, distance } from '../game/model'
 import { buildings, prepare } from '../world/district'
 import { visibleProps, inside, barrier, propRevision } from '../world/space'
 import { margin, pipeline } from './batch'
 import { projection } from './projection'
-import { Paint, type Camera, cream } from './paint'
+import { Paint, type Camera } from './paint'
 import { building, land } from './country'
 import { sight } from './aim'
 import { feet, figure } from './figures'
@@ -245,22 +245,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
     const pitch = c.aim?.z ? Math.atan2(c.aim.z - 1, distance(player, c.aim)) : 0
     figure(p, g, player, c.blood !== false, position, pitch, rider)
     const heroEnd = p.count
-    for (const s of g.shots) {
-      if (distance(eye, s) > radius) continue
-      const weapon = design.weapons.find((w) => w.id === s.item)
-      const travelled = weapon ? Math.max(0, weapon.rangeM - s.range) : 0
-      const offset = (1 - c.alpha) * Math.min(travelled, (weapon?.speedMps ?? 0) / 30)
-      const length = s.item === 'javelin' ? 1.47 : s.item === 'crossbow' ? 0.51 : 0.79
-      const tipX = s.x - s.dx * offset,
-        tipY = s.y - s.dy * offset,
-        tipZ = (s.z ?? 1) - (s.dz ?? 0) * offset
-      if (s.item === 'sling') {
-        p.box(tipX, tipY, tipZ, 0.145, 0.145, 0.145, 0xbfae99)
-        continue
-      }
-      p.rod(tipX, tipY, tipZ, -s.dx * 0.19, -s.dy * 0.19, -(s.dz ?? 0) * 0.19, 0.13, 0xc3dbea)
-      p.rod(tipX, tipY, tipZ, -s.dx * length, -s.dy * length, -(s.dz ?? 0) * length, 0.091, cream)
-    }
+    missiles(p, g, c)
     if (c.aim && player.guard) sight(p, g, c.aim)
     if (c.focus && c.focus.id !== player.ride) {
       const b = c.focus
