@@ -160,3 +160,62 @@ test('06A　鍵は隣の肩袋へ。薬棚に預けた包帯から一つだけ�
   })
   expect(left).toEqual([true, 1, 1])
 })
+
+test('24　鉄槌を教会の二本目にし、詰所の武器架から施療室の棚まで持ち運ぶ', async ({
+  page,
+}, info) => {
+  await page.goto('/e2e/frames.ts')
+  const pairs = await page.evaluate(async () => {
+    const { start } = await import('../src/game/simulation.ts')
+    const { reach } = await import('../src/ui/interact.ts')
+    const { transfer } = await import('../src/game/items.ts')
+    const { valley518 } = await import('../tests/valleyFixture.ts')
+    const { createScene } = await import('../src/view/scene.ts')
+    const { album, monitor } = await import('./frames.ts')
+    const g = start(valley518(), 518, '修道騎士'),
+      p = g.player
+    const canvas = document.createElement('canvas')
+    canvas.width = 1280
+    canvas.height = 720
+    const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true })!
+    const book = album(),
+      out = monitor(gl),
+      draw = createScene(gl)
+    for (const [name, id] of [
+      ['chapel', 'D-h3'],
+      ['guard', 'D-h5'],
+      ['wards', 'D-h4'],
+    ] as const) {
+      const h = g.houses.find((v) => v.id === id)!
+      const b = g.props.find((v) => v.house === id && v.kind === 'shelf')!
+      p.x = b.x + Math.sign(h.x - b.x) * 1.39
+      p.y = b.y + Math.sign(h.y - b.y) * 0.42
+      if (!reach(g).includes(b)) throw Error('手が届かない ' + b.id)
+      if (name === 'guard') transfer(g, b.items.find((s) => s.item === 'arrow')!.id, b)
+      const snap = (state: string, angle = 30) => {
+        draw(g, { x: p.x, y: p.y, k: 24, angle, low: false, alpha: 0 })
+        const image = out()
+        book.record(name + state, gl, image)
+        return image
+      }
+      const before = snap('-old')
+      transfer(g, 'start-mace', b)
+      if (!b.items.some((s) => s.id === 'start-mace')) throw Error('鉄槌を預けられない ' + b.id)
+      const after = snap('-new')
+      snap('-along', 120)
+      snap('-reverse', 210)
+      transfer(g, 'start-mace', b)
+      if (!p.items.some((s) => s.id === 'start-mace')) throw Error('持ち出せない ' + b.id)
+      // 左側に手持ちの鉄槌の端が映る。預けた品が見えなかったときも24画素だけ変わった。
+      const change = before.reduce((sum, v, i) => sum + Number(i % 640 < 305 && v !== after[i]), 0)
+      if (change < 64) throw Error('鉄槌が棚に見えない ' + b.id)
+    }
+    return book.pairs
+  })
+  await Promise.all(
+    pairs.flatMap(({ name, inner, outer }) => [
+      writeFile(info.outputPath(name + '.png'), Buffer.from(inner, 'base64')),
+      writeFile(info.outputPath(name + '-2x.png'), Buffer.from(outer, 'base64')),
+    ]),
+  )
+})

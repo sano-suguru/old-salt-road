@@ -112,3 +112,35 @@ test('24　棚の末尾に置いても専用の置き場は保つ。食器棚で
     expect(contents(id)).not.toEqual(contents(id === 'bandage' ? 'clean' : 'bandage'))
   }
 })
+
+test('24　鉄槌は武器架の一本目のみ斜め。二本目や末尾の一個を壺にしない', () => {
+  const g = start(valley518(), 518, '修道騎士')
+  const full = Array.from({ length: 12 }, (_, i) => stack('mace-' + i, 'mace'))
+  const shelves = ['D-h3', 'D-h5', 'D-h4', 'D-h0'].map((id) =>
+    g.props.find((b) => b.kind === 'shelf' && b.house === id)!,
+  )
+  // 教会でも武器架以外なら縦に置く。家の名だけでは表示を飛ばさない。
+  shelves.push({ ...shelves[0]!, name: '道具棚' })
+  for (const shelf of shelves) {
+    const render = (items: Prop['items']) => picture(g, { ...shelf, items })
+    const filled = Array.from({ length: 11 }, (_, i) => stack('pot-' + i, 'pot'))
+    const empty = render([])
+    const first = render(full.slice(0, 1))
+    const size = first.length - empty.length
+    expect(size).toBeGreaterThan(0)
+    expect(render([...filled, full[0]!])).toEqual(render([full[0]!, ...filled]))
+    expect(render([...filled, full[0]!]).length - render(filled).length).toBe(size)
+    for (const n of [1, 2, 12]) {
+      const data = render(full.slice(0, n))
+      expect(data.length - empty.length).toBe(size * n)
+      expect(marks(data, 0x809096)).toBe(4 * n)
+      // 長い斜めの柄は X と高さの双方で 1 m 以上離れた頂点を持つ。
+      let diagonal = 0
+      for (let i = 0; i < data.length; i += 28) {
+        if (Math.abs(data[i]! - data[i + 7]!) > 1 && Math.abs(data[i + 2]! - data[i + 9]!) > 1)
+          diagonal++
+      }
+      expect(diagonal).toBe(Number(shelf.name === '武器架'))
+    }
+  }
+})

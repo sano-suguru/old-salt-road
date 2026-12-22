@@ -102,12 +102,6 @@ export function treatment(p: Paint, b: Prop, cut: boolean) {
         p.box(x + side * w * 0.5, y - 0.07, 0.93, 0.09, h * 0.59, 0.043, verdigris)
       }
       return false
-    case '武器架':
-      if (b.items.some((i) => i.item === 'mace')) {
-        p.rod(x - 0.61, y + h * 0.57, 0.21, 1.15, 0, 1.35, 0.094, oak)
-        p.box(x + 0.51, y + h * 0.57, 1.41, 0.32, 0.26, 0.32, rock)
-      }
-      return false
     case '鐘楼の格子':
       p.ground(x, y, 0.093, 1, 1, iron)
       for (let i = -3; i <= 3; i++) p.box(x + i * 0.146, y, 0.11, 0.072, 0.91, 0.041, verdigris)
