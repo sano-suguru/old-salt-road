@@ -2,7 +2,9 @@ import { start } from '../src/game/simulation'
 import { pos } from '../src/game/model'
 import { stack } from '../src/game/catalog'
 import { generate } from '../src/world/land'
-import { createScene } from '../src/view/scene'
+import { compose } from '../src/view/scene'
+import { pipeline } from '../src/view/batch'
+import { mat } from '../src/view/palette'
 import { addProp } from '../src/world/space'
 
 const delta = (a: Uint32Array, b: Uint32Array) =>
@@ -49,7 +51,37 @@ export function pressure() {
     })
   const current = JSON.stringify(g)
   const c = { ...pos(player), k: 16, alpha: 0, low: false, angle: 30 }
-  let draw = createScene(gl)
+  // 危険帯と影は不透明部に残す。復旧後に同じ絵が返るだけでは、常時欠ける予告を検出できない。
+  function instrument() {
+    const render = pipeline(gl)
+    return compose((...args) => {
+      const [batch, opaque] = args
+      let shadow = false,
+        landing = false,
+        paths = 0,
+        strips = 0
+      for (let i = 0; i < opaque * 28; i += 28) {
+        const data = batch.data,
+          layer = data[i + 3],
+          color = data[i + 4]
+        if (layer === mat.beastShadow) shadow = true
+        if (color === 0xffdb75 && layer === mat.ring) landing = true
+        if (color === 0xffdb75 && layer === mat.flat && Math.abs(data[i + 2]! - 0.14) < 0.001)
+          paths++
+        if (
+          color === 0xffffff &&
+          layer === mat.flat &&
+          Math.abs(data[i + 2]! - 0.12) < 0.001 &&
+          Math.abs(data[i + 15]! - data[i + 1]!) > 2
+        )
+          strips++
+      }
+      if (!shadow || !landing || paths < 2 || strips < 2)
+        throw Error('予告が欠けた ' + JSON.stringify({ shadow, landing, paths, strips }))
+      render(...args)
+    })
+  }
+  let draw = instrument()
   const read = (low: boolean) => {
     draw(g, { ...c, low })
     const data = new Uint8Array(640 * 360 * 4)
@@ -79,7 +111,7 @@ export function pressure() {
           'webglcontextrestored',
           () => {
             try {
-              draw = createScene(gl)
+              draw = instrument()
               resolve(delta(before, read(true)))
             } catch (e) {
               reject(e)
