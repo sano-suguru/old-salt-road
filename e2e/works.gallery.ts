@@ -124,3 +124,35 @@ test('01C　砦の外壁と徒歩の迂回路、開門後の荷車を四方か�
   )
   expect(Object.keys(photos)).toHaveLength(8)
 })
+
+test('03・14　家具の間取りを正面の戸から歩いて見比べる', async ({ page }, info) => {
+  await page.goto('/e2e/frames.ts')
+  const photos = await page.evaluate(async () => {
+    const { valley518 } = await import('../tests/valleyFixture.ts')
+    const { start, door } = await import('../src/game/simulation.ts')
+    const { canvas, draw } = await import('./observe.ts')
+    const { move, inside } = await import('../src/world/space.ts')
+    const g = start(valley518(), 518, '従士')
+    const p = g.player
+    g.actors = []
+    const frames: Record<string, string> = {}
+    for (const id of ['D-h2', 'D-h12', 'D-h16', 'B-h2', 'B-h7', 'C-h11', 'E-h24', 'F-h10']) {
+      const h = g.houses.find((house) => house.id === id)!
+      const front = g.props.find((b) => b.house === id && b.kind === 'door' && !b.barred)!
+      const side = Math.sign(front.y - h.y)
+      Object.assign(p, { x: h.x, y: front.y + side })
+      if (front.hp && !front.open) door(g, front)
+      move(g, p, 0, h.y - p.y)
+      if (inside(g, p) !== h || Math.abs(p.y - h.y) > 0.01) throw Error('入れない ' + id)
+      draw(g, { x: p.x, y: p.y, angle: side > 0 ? 30 : 210, k: 24, alpha: 0, low: false })
+      frames[id] = canvas.toDataURL().split(',')[1]!
+    }
+    return frames
+  })
+  await Promise.all(
+    Object.entries(photos).map(([name, png]) =>
+      writeFile(info.outputPath(name + '.png'), Buffer.from(png, 'base64')),
+    ),
+  )
+  expect(Object.keys(photos)).toHaveLength(8)
+})

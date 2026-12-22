@@ -191,6 +191,25 @@ export function checkPassages(g: Land) {
         const p = at(h.x, h.y + (i * dir) / 2)
         if (blocked(g, p)) throw new InvalidLayout('戸口を通れない ' + h.id + ' ' + p.x + ',' + p.y)
       }
+      // 03、16。検査時には戸が全て開いている。家具が土間を塞ぐと
+      // 表から入れても棚を調べられないので、中央を奥まで通してから左右を調べる。
+      if (h.name === '教会' || h.name === '施療棟') continue
+      const yard = h.name === '農家' || h.name === '猟師宅' || h.name === '粉屋'
+      const end = yard ? 5 : 3
+      for (let i = 1; i <= end * 2; i++) {
+        if (blocked(g, at(h.x, h.y - (dir * i) / 2)))
+          throw new InvalidLayout('室内の奥に通れない ' + h.id)
+      }
+      for (const b of nearby(g, h, 4)) {
+        if (
+          b.house !== h.id ||
+          (b.kind !== 'shelf' && b.kind !== 'crate' && b.kind !== 'hearth' && b.kind !== 'bed')
+        )
+          continue
+        const spot = at(h.x + Math.sign(b.x - h.x) * 0.5, b.y)
+        if (blocked(g, spot) || gap(spot, b) > 1.5 || barrier(g, spot, b, 'sight'))
+          throw new InvalidLayout('家具に手が届かない ' + b.id)
+      }
     }
     const lengths = g.roads.slice(0, 7).map((road, k) => {
       let total = 0

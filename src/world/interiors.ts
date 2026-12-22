@@ -1,3 +1,4 @@
+import { layout } from './layouts'
 import { stack } from '../game/catalog'
 import type { House, Kind, Prop } from '../game/model'
 
@@ -309,6 +310,7 @@ export function furnish(
   state: Condition,
   put: Put,
   draw: Draw,
+  roll = draw(home.id, 'layout'),
 ): Interior {
   const { id, name } = home
   home.history = state
@@ -320,32 +322,27 @@ export function furnish(
     p.house = id
     return p
   }
-  const shelf = place(
-    'shelf',
-    spec.rack,
-    name === '教会' ? -4 : -2,
-    name === '教会' ? 3 : name === '施療棟' ? -3.5 : -2,
-    1.5,
-    0.7,
-  )
+  const plan = spec.entrance ? layout(home, !!spec.store, roll) : undefined
+  const [x, y] = plan?.shelf ?? (name === '教会' ? [-4, 3] : [-2, -3.5])
+  const shelf = place('shelf', spec.rack, x, y, 1.5, 0.7)
   const containers = [shelf]
-  if (spec.entrance) {
-    if (spec.store) containers.push(place('crate', '木箱', 2, -1.85, 1.6, 1.1))
+  if (spec.entrance && plan) {
+    if (!plan.bed) containers.push(place('crate', '木箱', ...plan.chest, 1.6, 1.1))
     else {
-      place('bed', '寝具', 2, -1.95, 1.1, 1.8)
-      containers.push(place('crate', '寝箱', 2, -0.45, 1.18, 0.62))
+      place('bed', '寝具', ...plan.bed, 1.1, 1.8)
+      containers.push(place('crate', '寝箱', ...plan.chest, 1.18, 0.62))
     }
-    place('hearth', '炉', 2.3, 1.7, 1, 1)
-    // 中央に戸から裏手への動線を残し、通り側に作業台か薪置きを置く。
+    place('hearth', '炉', ...plan.hearth, 1, 1)
+    // 二つ目の寝台も必ず収納を置いた後。順番で決まる収納IDと中身を保つ。
     const bench = place(
       spec.entrance === '食器棚' ? 'shelf' : 'crate',
       start ? '木箱' : spec.entrance,
-      -2,
-      1.6,
+      ...plan.bench,
       1.5,
       0.86,
     )
     containers.push(bench)
+    if (plan.bunk) place('bed', '寝具', ...plan.bunk, 1.1, 1.8)
     if (start)
       for (const item of ['wood', 'pot', 'straw', 'grain', 'flask'])
         supply(bench, item, draw, state, true)

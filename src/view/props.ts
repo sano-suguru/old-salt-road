@@ -11,7 +11,7 @@ import { patch } from './masonry'
 import { bridgehead } from './bridgehead'
 import { freight } from './freight'
 import { roadside } from './roadside'
-import { furniture } from './furniture'
+import { firebed, furniture } from './furniture'
 import { distance, type Game, type Prop, type House } from '../game/model'
 import { machine } from './mill'
 import { finish } from './roofing'
@@ -270,6 +270,7 @@ export function prop(
         p.box(x, y, 0, 0.123, 0.123, 1.6, wood)
         p.box(x, y, 1.31, 0.25, 0.25, 0.29, iron)
       } else {
+        if (home && b.id.startsWith(home.id + '-')) firebed(p, b, home)
         p.box(x, y, 0, w, h, 0.4, rock, mat.stone)
         p.box(x, y, 0.4, w * 0.71, h * 0.71, 0.18, iron)
         for (const s of [-1, 1]) p.box(x, y, 0.58, 0.77, 0.14, 0.13, wood, 0, s * 0.5)
