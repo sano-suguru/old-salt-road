@@ -14,7 +14,12 @@ const step = 24 / 30
 const ticksPerHour = hour / step
 const clamp = (x: number) => Math.max(0, Math.min(100, x))
 type Target = Actor | Prop
-export type Option = { name: string; start: () => void; risk?: Prop[] }
+export type Option = {
+  name: string
+  start: () => void
+  risk?: Prop[]
+  move?: 'crate' | 'hearth' | 'bed'
+}
 type Choice = { name: string; run: () => void }
 const choice = (name: string, run: () => void): Choice => ({ name, run })
 const hint = (g: Game, message: string) => choice(message, () => notify(g, message))
