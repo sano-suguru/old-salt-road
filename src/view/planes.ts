@@ -3,7 +3,8 @@ import { size, mat } from './palette'
 // 20。地形の配列の後ろを使う。小物用の層は等寸で、使う矩形だけを転送する。
 // 画素のない部分は上面も影も捨てる。側面は露出した矩形を別にまとめる。
 export const base = Object.keys(mat).length
-export const capacity = (limit: number) => Math.min(32, limit)
+// 最初の配列だけに共通素材を置き、追加分では家具のための8層だけを確保する。
+export const capacity = (limit: number) => Math.min(base + 8, limit)
 export type Plane = {
   z: number
   w: number
@@ -78,7 +79,8 @@ export class Shelves {
     let bin = this.bins.get(span)
     if (!bin || bin.index === row * row) {
       const room = this.limit - base
-      bin = { page: Math.floor(this.next / room), layer: base + (this.next % room), index: 0 }
+      const page = Math.floor(this.next / room)
+      bin = { page, layer: (page === 0 ? base : 0) + (this.next % room), index: 0 }
       this.next++
       this.bins.set(span, bin)
     }
@@ -165,7 +167,8 @@ export function preparePlanes(
       }
       const data = page.data
       for (let j = 1; j < stride; j++) data[to + j] = list.data[i * stride + j]!
-      data[to] = slot.layer
+      // 追加配列の0番と地面の0番を区別する。断面の材質番号は base + 実際の層。
+      data[to] = base + slot.layer
       data[to + 7] = slot.x + size * slot.y
     }
     // 複数の配列を交互に参照する街路でも、配列ごとに一度だけ描く。

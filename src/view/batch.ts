@@ -60,7 +60,7 @@ flat in vec2 cell;
 uniform sampler2DArray tiles;
 // 枠の場所を補間に混ぜると、読込順で木口の縁が一画素変わる。
 vec4 texel(vec2 uv){
- if(material>=${base}.)return texelFetch(tiles,ivec3(floor(uv*${size}.)+cell,material),0);
+ if(material>=${base}.)return texelFetch(tiles,ivec3(floor(uv*${size}.)+cell,material-${base}.),0);
  return texture(tiles,vec3(fract(uv),material));
 }
 `
@@ -320,13 +320,13 @@ export function pipeline(gl: WebGL2RenderingContext) {
   )
     throw new Error('画像の上限を超えました')
   const tiles = palette()
-  function page() {
+  function page(depth = layers - base) {
     const array = setupTexture(gl.TEXTURE_2D_ARRAY)
-    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA8, size, size, layers)
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA8, size, size, depth)
     return array
   }
   gl.activeTexture(gl.TEXTURE0)
-  const first = page()
+  const first = page(layers)
   gl.texSubImage3D(
     gl.TEXTURE_2D_ARRAY,
     0,
