@@ -321,7 +321,7 @@ export function prop(
       break
     case 'roof':
       if (b.falls) fallWarning(p, b)
-      else if (distance(b, g.player) > 3) p.box(x, y, 2.5, 1, 1, 0.125, wood, mat.tile)
+      else if (!cut && distance(b, g.player) > 3) p.box(x, y, 2.5, 1, 1, 0.125, wood, mat.tile)
       break
     case 'bag':
       if (!b.items.length) break

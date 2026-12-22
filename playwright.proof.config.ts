@@ -11,6 +11,7 @@ export default defineConfig({
     'torch.gallery.ts',
     'works.gallery.ts',
     'stairs.gallery.ts',
+    'hut.gallery.ts',
     'awning.gallery.ts',
     'hazards.gallery.ts',
     'proof.gallery.ts',

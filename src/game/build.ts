@@ -2,6 +2,7 @@ import { isPatch, patchStrength } from '../world/masonry'
 import { changed, mapVersion } from '../world/district'
 import { covered } from '../world/rain'
 import { blocksExit } from './refuge'
+import { adjacent, innerSide, postWidth, wallWidth } from './hut'
 import { salvage } from './salvage'
 import { roofFall } from './flight'
 import { contact } from './contacts'
@@ -154,15 +155,15 @@ export function preview(g: Game, part: Part, at: Pos, turn: number, moving?: Pro
   if (edge) {
     if (turn % 2) {
       b.x = x + (turn === 1 ? 1 : 0)
-      b.w = 0.15
+      b.w = wallWidth
     } else {
       b.y = y + (turn === 2 ? 1 : 0)
-      b.h = 0.15
+      b.h = wallWidth
     }
   } else if (part === 'post') {
     b.x = x + (turn === 1 || turn === 2 ? 1 : 0)
     b.y = y + (turn >= 2 ? 1 : 0)
-    b.w = b.h = 0.18
+    b.w = b.h = postWidth
   }
   if (moving) {
     b.w = turn % 2 ? moving.h : moving.w
@@ -196,7 +197,8 @@ export function preview(g: Game, part: Part, at: Pos, turn: number, moving?: Pro
         ))
     )
       return '水面や谷の外には置けない'
-    if (barrier(g, g.player, b, 'sight') && part !== 'roof') return '壁の向こうには届かない'
+    const obstacle = barrier(g, g.player, b, 'sight')
+    if (obstacle && part !== 'roof' && !meetsPost(b, obstacle)) return '壁の向こうには届かない'
     if (part !== 'floor' && !platform) return '床の上に置く'
     if (part === 'floor' && platform) return '既に床がある'
     if (part === 'roof' && (!b.supports?.length || room))
@@ -228,7 +230,7 @@ export function preview(g: Game, part: Part, at: Pos, turn: number, moving?: Pro
         )
           continue
       }
-      if (overlaps(p, b)) return p.name + 'に重なる'
+      if (overlaps(p, b) && !adjacent(p, b)) return p.name + 'に重なる'
     }
     if (needsTool(part, moving) && !handTool(g)) return '手に金槌を持つ'
     if (obstructs(g, b, moving, commit))
@@ -296,6 +298,18 @@ function activeRoofs(g: Game) {
   roofs.set(g, { revision: propRevision(g), list })
   return list
 }
+// 柱の中心は、接合する壁の端点そのもの。別の壁越しには届かない。
+export function meetsPost(b: Prop, other: Prop) {
+  return (
+    b.kind === 'post' &&
+    b.w === postWidth &&
+    b.h === postWidth &&
+    !other.house &&
+    (other.kind === 'wall' || other.kind === 'door') &&
+    Math.abs(b.x - other.x) === halfX(other) &&
+    Math.abs(b.y - other.y) === halfY(other)
+  )
+}
 function overlaps(a: Prop, b: Prop) {
   return (
     Math.abs(a.x - b.x) < (a.w + b.w) / 2 - 0.01 && Math.abs(a.y - b.y) < (a.h + b.h) / 2 - 0.01
@@ -327,7 +341,14 @@ function rescue(g: Game, roof: Prop) {
       const moved = { ...b, ...to }
       if (
         overlaps(moved, roof) ||
-        blocked(g, to, Math.max(b.w, b.h) / 2) ||
+        // 格子の壁際は厚みを差し引いて歩行可否を調べ、下で家具の全幅を照合する。
+        blocked(
+          g,
+          to,
+          b.kind === 'crate' && b.w === 1 && b.h === 1
+            ? (1 - postWidth) / 2
+            : Math.max(b.w, b.h) / 2,
+        ) ||
         barrier(g, b, to, 'sight')
       )
         continue
@@ -339,7 +360,8 @@ function rescue(g: Game, roof: Prop) {
             p.hp > 0 &&
             p.kind !== 'floor' &&
             (p.kind !== 'roof' || p.falls) &&
-            overlaps(p, moved),
+            overlaps(p, moved) &&
+            !adjacent(p, moved),
         )
       )
         continue
@@ -408,6 +430,7 @@ function vacant(g: Game, b: Prop, cost: Cost, restorePanel: boolean) {
     const dx = Math.abs(b.x - p.x),
       dy = Math.abs(b.y - p.y)
     if (dx >= (p.w + b.w) / 2 - 0.001 || dy >= (p.h + b.h) / 2 - 0.001) continue
+    if (adjacent(p, b)) continue
     if (p.kind === 'bag') {
       if (restorePanel && p.items.length === 1 && panel(g, b)?.bag === p) continue
       const index = plan.sources?.indexOf(p) ?? -1
@@ -439,7 +462,9 @@ export function maintenance(g: Game, b: Prop) {
   const options: { name: string; start: () => void; risk?: Prop[]; move?: Furniture }[] = []
   const door = b.kind === 'door',
     window = b.kind === 'window'
-  const indoors = () => inside(g, g.player)?.id === b.house
+  // 城門や地下の扉にも家屋IDはない。自作の格子戸だけは敷いた床から内側を調べる。
+  const gridDoor = door && !b.house && Math.min(b.w, b.h) === wallWidth && Math.max(b.w, b.h) === 1
+  const indoors = () => (gridDoor ? innerSide(g, b) : inside(g, g.player)?.id === b.house)
   const oldId = b.id,
     wasOpen = b.open,
     wasBarred = b.barred,
@@ -468,7 +493,7 @@ export function maintenance(g: Game, b: Prop) {
         return false
       }
       const obstacle = barrier(g, g.player, b, 'sight')
-      if (obstacle && obstacle !== b) {
+      if (obstacle && obstacle !== b && !meetsPost(b, obstacle)) {
         notify(g, '壁の向こうには届かない')
         return false
       }

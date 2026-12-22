@@ -4,6 +4,7 @@ import { changed } from '../world/district'
 import { blowing, inSteam, vent, warm } from './heat'
 import { covered, dripTicks, outlet } from '../world/rain'
 import { advanceBell, pin, ringBell } from './bell'
+import { hut } from './hut'
 import { worldRoll } from '../world/random'
 import { barrier, gap, inside, nearby } from '../world/space'
 import { distance, notify, restHours, sound, uid, type Actor, type Game, type Prop } from './model'
@@ -156,19 +157,23 @@ function unsealed(g: Game, b: Prop) {
 
 function rest(g: Game, p: Prop, hours: number) {
   const room = inside(g, p)
-  const doorOpen = g.props.some(
-    (b) => b.kind === 'door' && (room ? b.house === room.id : gap(p, b) < 6) && unsealed(g, b),
-  )
-  const breach =
-    room &&
-    g.props.some(
-      (b) =>
-        b.house === room.id &&
-        b.kind === 'wall' &&
-        !b.hp &&
-        (Math.abs(room.x - b.x) === room.w / 2 || Math.abs(room.y - b.y) === room.h / 2) &&
-        unsealed(g, b),
-    )
+  const cabin = !room && hut(g, p)
+  const doorOpen = cabin
+    ? [...cabin.edges].some((b) => b.kind === 'door' && (!b.hp || b.open))
+    : g.props.some(
+        (b) => b.kind === 'door' && (room ? b.house === room.id : gap(p, b) < 6) && unsealed(g, b),
+      )
+  const breach = cabin
+    ? [...cabin.edges].some((b) => b.kind === 'wall' && !b.hp)
+    : room &&
+      g.props.some(
+        (b) =>
+          b.house === room.id &&
+          b.kind === 'wall' &&
+          !b.hp &&
+          (Math.abs(room.x - b.x) === room.w / 2 || Math.abs(room.y - b.y) === room.h / 2) &&
+          unsealed(g, b),
+      )
   const reason = work(g)
     ? '作業中は眠れない'
     : g.player.bleeding

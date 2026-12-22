@@ -1,4 +1,5 @@
 import { trim } from './horizon'
+import { cutHut } from './cut'
 import { Loads } from './goods'
 import { AirOrder } from './air'
 import { fragments } from './impacts'
@@ -100,6 +101,7 @@ export function compose(draw: ReturnType<typeof pipeline>, limitBackground = tri
           !barrier(g, player, b, 'sight'),
       )
     const cut = new Set<string>()
+    if (!current) cutHut(g, p, cut)
     // 視線の通る構えだけを対象にする。壁越しの敵に反応して木を透かさない。
     const attackers = g.actors.filter(
       (a) =>
