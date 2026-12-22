@@ -67,7 +67,7 @@ export function shadeWing(
           peak,
           dx: north ? rise / run : 0,
           dy: north ? 0 : rise / run,
-          hidden: cover.cut.has(home.id),
+          hidden: cover.cut.has(home.id) || (rise > 0 && cover.cut.has('crown/' + home.id)),
         })
       }
     }

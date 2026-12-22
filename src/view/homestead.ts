@@ -1,3 +1,4 @@
+import { ceiling } from './gable'
 import { canvas } from './marsh'
 import { alehouse } from './tavern'
 import { raceway } from './millrace'
@@ -7,7 +8,7 @@ import { type Paint, beam, cream, dark, iron, oak, rock, white, wood, tone } fro
 import { mat, noise } from './palette'
 import { battlement, pennant, rafters } from './battlement'
 import { firewood, linen, ruts, threshold } from './yard'
-import { pitch } from './roofing'
+import { finish, pitch } from './roofing'
 
 const signs = [-1, 1]
 function flagstones(p: Paint, h: House, front: number) {
@@ -121,6 +122,7 @@ export function homestead(
     p.rod(x + 1.14, v, 2.41, 1.33, 0, -0.63, 0.18, dark)
   }
   if (name === '門楼' || name === '塔') battlement(p, h, trim)
+  else if (trim) ceiling(p, h, finish(h)[0])
   else {
     const peak = pitch(p, h)
     if (name === '詰所' || name === '渡守小屋' || name === '兵舎') {
@@ -194,7 +196,7 @@ export function homestead(
     case '倉庫':
     case '粉屋': {
       const u = x - w * 0.26,
-        z = name === '製材所' ? 2.42 : 3.91
+        z = name === '製材所' || trim ? 2.42 : 3.91
       p.box(u, v + front * 0.62, z, 0.26, 1.78, 0.26, beam)
       p.rod(u, v, z - 0.81, 0, front * 0.91, 0.87, 0.14, oak)
       p.box(u, v + front * 1.34, z - 0.22, 0.35, 0.31, 0.36, iron)

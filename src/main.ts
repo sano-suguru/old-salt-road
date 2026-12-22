@@ -73,6 +73,7 @@ let guard = false,
   push = false,
   wake = false,
   brake: string | undefined,
+  closeOnShift: string | undefined,
   held = -1,
   last = performance.now(),
   elapsed = 0
@@ -93,6 +94,7 @@ const camera = () => projection(angle, scale())
 // 入力は最後に表示した画面上で解決する。次の描画までに回転や倍率変更が入る場合がある。
 let shown = camera()
 function cancelAction() {
+  closeOnShift = undefined
   line = undefined
   attack = undefined
   guard = push = wake = false
@@ -636,6 +638,11 @@ window.addEventListener('keydown', (e) => {
     p = g.player
   keys.add(k)
   if (k === 'Tab' || k === 'KeyB' || k === 'KeyM') {
+    // 収納のShift＋クリックを優先し、画面を閉じる割り当てなら単独で離した時だけ閉じる。
+    if (box && (e.code === 'ShiftLeft' || e.code === 'ShiftRight')) {
+      closeOnShift = e.code
+      return
+    }
     if (pane || building) {
       close()
       return
@@ -673,11 +680,15 @@ window.addEventListener('keyup', (e) => {
   const k = binding(e.code)
   if (!k) return
   keys.delete(k)
+  if (e.code === closeOnShift) close()
   if (k === 'Space') brake = undefined
   if (k === 'KeyE' && held >= 0 && !paused) {
     held = -1
     interact(false)
   }
+})
+menu.addEventListener('pointerdown', () => {
+  closeOnShift = undefined
 })
 window.addEventListener('pointerdown', () => unlock(), { once: true })
 canvas.addEventListener('pointermove', (e) => {
