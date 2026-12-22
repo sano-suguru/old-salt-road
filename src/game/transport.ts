@@ -2,7 +2,7 @@ import { integrity } from './catalog'
 import { landing } from './dock'
 // 10B節。荷台のID・積荷・座標を一体で更新し、停止中には動かさない。
 import { begin, label } from './items'
-import { accessible, reserve } from './inventory'
+import { accessible, checkGrip, reserve } from './inventory'
 import { distance, notify, occupied, pos, sound, type Game, type Pos, type Prop } from './model'
 import { cartRadius, blocked, nearby, relocate } from '../world/space'
 import { water } from '../world/terrain'
@@ -92,11 +92,8 @@ function board(g: Game, b: Prop): void {
     b.dock = pos(b)
     Object.assign(p, pos(b))
   }
-  if (p.combat) {
-    delete p.combat.swing
-    p.combat.aim = 0
-  }
   p.ride = b.id
+  checkGrip(g)
   notify(g, b.kind === 'boat' ? '舟に乗った。Spaceで止まる' : '荷車を握った。Spaceで放す')
 }
 

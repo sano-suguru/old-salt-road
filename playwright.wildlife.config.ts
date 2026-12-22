@@ -12,6 +12,7 @@ export default defineConfig({
     'closing.gallery.ts',
     'parry.gallery.ts',
     'round.gallery.ts',
+    'broken.gallery.ts',
   ],
   outputDir: 'coverage/wildlife',
 })
