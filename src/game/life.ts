@@ -14,7 +14,7 @@ const step = 24 / 30
 const ticksPerHour = hour / step
 const clamp = (x: number) => Math.max(0, Math.min(100, x))
 type Target = Actor | Prop
-export type Option = { name: string; start: () => void }
+export type Option = { name: string; start: () => void; risk?: Prop[] }
 type Choice = { name: string; run: () => void }
 const choice = (name: string, run: () => void): Choice => ({ name, run })
 const hint = (g: Game, message: string) => choice(message, () => notify(g, message))
@@ -138,6 +138,15 @@ function rest(g: Game, p: Prop, hours: number) {
     (b) =>
       b.kind === 'door' && (b.open || b.hp <= 0) && (room ? b.house === room.id : gap(p, b) < 6),
   )
+  const breach =
+    room &&
+    g.props.some(
+      (b) =>
+        b.house === room.id &&
+        b.kind === 'wall' &&
+        !b.hp &&
+        (Math.abs(room.x - b.x) === room.w / 2 || Math.abs(room.y - b.y) === room.h / 2),
+    )
   const reason = work(g)
     ? '作業中は眠れない'
     : g.player.bleeding
@@ -148,7 +157,9 @@ function rest(g: Game, p: Prop, hours: number) {
           ? '近くに敵がいる'
           : doorOpen
             ? '戸が開いている'
-            : ''
+            : breach
+              ? '外壁に穴が開いている'
+              : ''
   if (reason) {
     notify(g, reason)
     return

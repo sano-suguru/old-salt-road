@@ -41,8 +41,8 @@ let game: Game | undefined,
   building: Part | undefined
 let view = viewport(0, 0),
   cursor: { x: number; y: number } | null = null
-let attack = false,
-  guard = false,
+let attack: { at: ReturnType<typeof pick>; guard: boolean } | undefined
+let guard = false,
   push = false,
   held = -1,
   last = performance.now(),
@@ -50,6 +50,7 @@ let attack = false,
 let traders: Game['actors'] = []
 let pane = '',
   box: Prop | null = null,
+  risk: Prop[] | undefined,
   refreshPanel: (() => void) | undefined
 const motion = new Motion(),
   timebase = new FrameClock(),
@@ -60,9 +61,12 @@ let cx = 0,
   cy = 0
 const scale = () => [12, 16, 24][zoom]!
 const camera = () => projection(angle, scale())
+// 入力は最後に表示した画面上で解決する。次の描画までに回転や倍率変更が入る場合がある。
+let shown = camera()
 function reset() {
   keys.clear()
-  attack = guard = push = false
+  attack = undefined
+  guard = push = false
   held = -1
   last = performance.now()
   timebase.reset(last)
@@ -76,10 +80,12 @@ function close() {
   pane = ''
   box = null
   traders = []
+  risk = undefined
   refreshPanel = undefined
   building = undefined
   held = -1
-  guard = attack = push = false
+  attack = undefined
+  guard = push = false
 }
 function resume() {
   if (!game || !view || !scene || document.hidden) return
@@ -187,6 +193,7 @@ function enter(g: Game, n: number) {
   elapsed = 0
   angle = 30
   zoom = 1
+  shown = camera()
   backdrop.hidden = true
   hud.hidden = false
   if (!view || !scene || document.hidden) {
@@ -249,10 +256,13 @@ function restore() {
   }
   if (scene && view) {
     try {
+      shown = camera()
+      cx = game.player.x
+      cy = game.player.y
       scene(game, {
         ...appearance(),
-        x: game.player.x,
-        y: game.player.y,
+        x: cx,
+        y: cy,
         alpha: 0,
       })
       // 復旧直後の一枚だけ調べる。毎フレームのGPU同期は避ける。
@@ -326,29 +336,44 @@ function interact(long: boolean) {
       element(
         'h3',
         t.name +
-          ('kind' in t && ['wall', 'door', 'window', 'cart', 'boat'].includes(t.kind)
+          ('kind' in t && ['wall', 'door', 'window', 'cart', 'boat', 'post'].includes(t.kind)
             ? '　耐久 ' + t.hp
             : ''),
       ),
     )
     const group = element('div', '', 'choices')
-    for (const a of list)
-      group.append(
-        button(a.name, () => {
-          close()
-          if (!reach(g).includes(t)) {
-            notify(g, '手が届かない')
-            return
-          }
-          const floor = g.player.floor
-          a.start()
-          if (floor !== g.player.floor) {
-            reset()
-            cx = g.player.x
-            cy = g.player.y
-          }
-        }),
-      )
+    for (const a of list) {
+      const item = button(a.name, () => {
+        close()
+        if (!reach(g).includes(t)) {
+          notify(g, '手が届かない')
+          return
+        }
+        const floor = g.player.floor
+        a.start()
+        if (a.risk && work(g)?.name === a.name) risk = a.risk
+        if (floor !== g.player.floor) {
+          reset()
+          cx = g.player.x
+          cy = g.player.y
+        }
+      })
+      if (a.risk) {
+        d.classList.add('dismantle')
+        item.classList.add('red')
+        const show = () => {
+          risk = a.risk
+        }
+        const hide = () => {
+          if (risk === a.risk) risk = undefined
+        }
+        item.addEventListener('pointerenter', show)
+        item.addEventListener('focus', show)
+        item.addEventListener('pointerleave', hide)
+        item.addEventListener('blur', hide)
+      }
+      group.append(item)
+    }
     d.append(group)
   }
   if (river)
@@ -395,14 +420,7 @@ function point(e: MouseEvent) {
 function aim(g: Game) {
   const p = g.player
   if (!cursor) return { x: p.x + Math.cos(p.angle), y: p.y + Math.sin(p.angle), floor: p.floor }
-  return pick(
-    g,
-    camera(),
-    cx,
-    cy,
-    cursor,
-    guard && !building && !keys.has('AltLeft') && !!missile(p),
-  )
+  return pick(g, shown, cx, cy, cursor, guard && !building && !keys.has('AltLeft') && !!missile(p))
 }
 window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' && !e.repeat) {
@@ -481,7 +499,7 @@ canvas.addEventListener('mousedown', (e) => {
   if (building) {
     if (e.button === 0) construct(game, building, aim(game), turn)
     building = undefined
-  } else if (e.button === 0) attack = true
+  } else if (e.button === 0) attack = { at: aim(game), guard }
   else if (e.button === 2) guard = settings.toggle ? !guard : true
 })
 window.addEventListener('mouseup', (e) => {
@@ -502,8 +520,16 @@ function tick(g: Game) {
   const vector = camera().unproject(axis('KeyD', 'KeyA'), axis('KeyS', 'KeyW'), 0)
   motion.capture(g)
   const resting = g.player.rest > 0
-  step(g, { ...vector, run: keys.has('ShiftLeft'), attack, push, guard, aim: aim(g) })
-  attack = push = false
+  step(g, {
+    ...vector,
+    run: keys.has('ShiftLeft'),
+    attack: !!attack,
+    push,
+    guard: attack?.guard ?? guard,
+    aim: attack?.at ?? aim(g),
+  })
+  attack = undefined
+  push = false
   if (
     (box &&
       (gap(g.player, box) > 1.5 || (box.hp <= 0 && box.kind !== 'cart' && box.kind !== 'boat'))) ||
@@ -544,11 +570,13 @@ function draw(g: Game, alpha: number) {
     target = selected && 'kind' in selected ? selected : null
   const center = motion.sample(p, alpha)
   const ranged = guard && !building && missile(p)
-  const shift = lookAhead(camera(), ranged ? cursor : null)
+  shown = camera()
+  const shift = lookAhead(shown, ranged ? cursor : null)
   cx = center.x + shift.x
   cy = center.y + shift.y
   const at = aim(g)
   const plan = building ? preview(g, building, at, turn) : null
+  if (!pane && !work(g)) risk = undefined
   const shake =
     settings.shake && !building && !ranged && p.hit
       ? camera().unproject(p.hit % 2 ? 1 : -1, 0, 0)
@@ -561,6 +589,7 @@ function draw(g: Game, alpha: number) {
     alpha,
     aim: at,
     ...(target && !pane ? { focus: target } : {}),
+    ...(risk ? { risk } : {}),
     ...(plan ? { preview: { ...plan.b, open: !plan.error } } : {}),
   })
   const subtitle = listen(g, angle, settings.effects / 100, settings.ambient / 100, !!pane)

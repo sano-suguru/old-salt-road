@@ -1,7 +1,7 @@
 import { raiseSledge } from '../game/masonry'
 import { isPatch } from '../world/masonry'
 import { actions, type Option } from '../game/life'
-import { fill, recipes } from '../game/items'
+import { fill, recipes, transfer } from '../game/items'
 import { maintenance } from '../game/build'
 import { distance, notify, pos, uid, type Game, type Prop, type Actor } from '../game/model'
 import { door, stairs, targets, waterEdge } from '../game/simulation'
@@ -64,6 +64,9 @@ export function choices(g: Game, t: Prop | Actor, open: (box: Prop) => void) {
     if (t.kind === 'sign')
       offer(t.id.endsWith('-trace') ? '調べる' : '読む', () => notify(g, t.name))
     list.push(...transport(g, t))
+    const shaft = t.items[0]
+    if (t.shaft !== undefined && shaft && t.items.length === 1)
+      offer(t.shaft > 0.15 ? '引き抜く' : '拾う', () => transfer(g, shaft.id, t))
     if (
       ['bag', 'shelf', 'crate', 'cart', 'boat'].includes(t.kind) ||
       t.name === '巻き上げ場' ||

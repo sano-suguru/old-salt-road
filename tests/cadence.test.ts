@@ -4,7 +4,7 @@ import { FrameClock, Motion } from '../src/view/motion'
 import { compose } from '../src/view/scene'
 import { frame } from '../src/view/pixels'
 import { start, step } from '../src/game/simulation'
-import { pos } from '../src/game/model'
+import { pos, type Game } from '../src/game/model'
 import { valley518 } from './valleyFixture'
 
 test('18　200msのうち4回だけ進め、端数を残す。停止中の経過は復帰時に破棄', () => {
@@ -29,6 +29,9 @@ function replay(fps: number, low: boolean) {
   const a = g.actors.find((b) => b.name === 'ワイバーン')!
   const t = new FrameClock()
   const motion = new Motion()
+  // 余分な描画や休止・軽量切替で、同じ着地・風切り音を重ねたり省いたりしない。
+  const cues: string[] = []
+  const seen = new WeakSet<Game['noises'][number]>()
   const poses: string[] = [],
     vertices: number[] = []
   const draw = compose((p, opaque, _, _light, _fog, lamps, seconds) => {
@@ -49,6 +52,11 @@ function replay(fps: number, low: boolean) {
       if (g.tick === 140) g.weather = '雨'
       const run = g.tick >= 115 && g.tick < 135
       step(g, { x: run ? 1 : 0, y: 0, guard: false, run, aim: pos(a), attack: false, push: false })
+    }
+    for (const event of g.noises) {
+      if (seen.has(event)) continue
+      seen.add(event)
+      cues.push([event.name, event.tick, event.x, event.y, event.floor].join('/'))
     }
     if (i % (fps / 30) !== 0) continue
     poses.push(
@@ -74,12 +82,14 @@ function replay(fps: number, low: boolean) {
   expect(t.dropped).toBe(0)
   expect(poses.some((row) => row.includes('warn'))).toBe(true)
   expect(poses.some((row) => row.includes('dive'))).toBe(true)
-  return { poses, vertices, save: crc32(JSON.stringify(g)) }
+  expect(cues.some((cue) => cue.startsWith('翼をたたむ/'))).toBe(true)
+  return { poses, vertices, cues, save: crc32(JSON.stringify(g)) }
 }
 test('P06　砦の雨と降下。停止を挟む10秒で30、60、120fpsの状態と描画用データが揃う', () => {
   const baseline = replay(30, false)
   for (const hz of [60, 120]) expect(replay(hz, false)).toEqual(baseline)
   const low = replay(120, true)
+  expect(low.cues).toEqual(baseline.cues)
   expect(low.poses).toEqual(baseline.poses)
   expect(low.save).toBe(baseline.save)
   expect(low.vertices).not.toEqual(baseline.vertices)

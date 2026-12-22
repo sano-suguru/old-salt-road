@@ -1,3 +1,4 @@
+import { projection } from '../src/view/projection'
 import { expect, test } from '@playwright/test'
 
 test('余白入力と停止中の経過を捨て、GPU復旧後に改めて再開する', async ({ page }) => {
@@ -87,4 +88,60 @@ test('GPU復旧の最初の画面に失敗したときは停止を維持し、�
   expect(await tick()).toBe(stopped)
   await click('再開')
   await expect.poll(tick, { timeout: 15000 }).toBeGreaterThan(stopped)
+})
+
+test.describe('P02　画面端と余白', () => {
+  test.use({ deviceScaleFactor: 1.5, viewport: { width: 1360, height: 800 } })
+  test('実描画2040×1200、3倍の四隅へ振り向き、右と下の外縁では攻撃しない', async ({ page }) => {
+    await page.clock.install()
+    await page.goto('/')
+    const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
+    await click('世界を選ぶ')
+    await click('新しい世界を作る')
+    await page.getByLabel('シード').fill('518')
+    await click('石橋村へ')
+    await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 25000 })
+    const now = await page.evaluate(() => Date.now())
+    await page.clock.pauseAt(new Date(now + 60000))
+    expect(
+      await page.locator('#world').evaluate((el: HTMLCanvasElement) => [el.width, el.height]),
+    ).toEqual([2040, 1200])
+    const pr = projection(30, 16)
+    async function strike(x: number, y: number, accepted: boolean) {
+      const { x: cx, y: cy } = await page.evaluate(() => {
+        const p = window.road.player
+        p.cooldown = 0
+        p.windup = 0
+        p.stamina = 100
+        if (p.combat) delete p.combat.swing
+        return { x: p.x, y: p.y }
+      })
+      await page.mouse.click(x, y)
+      await page.clock.fastForward(36)
+      const state = await page.evaluate(() => {
+        const p = window.road.player
+        return { stamina: p.stamina, angle: p.angle }
+      })
+      if (!accepted) {
+        expect(state.stamina).toBe(100)
+        return
+      }
+      expect(state.stamina).toBeLessThan(100)
+      const center = pr.project(cx, cy, 0)
+      const v = pr.unproject(
+        (x - 680) / 2 + Math.round(center.x) - center.x,
+        (y - 400) / 2 + Math.round(center.y) - center.y,
+        0,
+      )
+      expect(state.angle).toBeCloseTo(Math.atan2(v.y, v.x), 4)
+    }
+    await strike(39, 400, false)
+    await strike(680, 39, false)
+    await strike(1320, 400, false)
+    await strike(680, 760, false)
+    await strike(40, 40, true)
+    await strike(1319, 40, true)
+    await strike(1319, 759, true)
+    await strike(40, 759, true)
+  })
 })

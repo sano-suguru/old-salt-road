@@ -202,3 +202,34 @@ test('P07 飛沫と煙は同じ上限を守り、満灯の部屋でも手持ち�
     g.noises = []
   }
 })
+
+test('水馬の威嚇には水滴を出さず、着水音に合わせて同じ座標から水上だけに輪を広げる', () => {
+  const g = savedVillage(),
+    p = new Paint()
+  g.generatorVersion = 5
+  g.tick = 8
+  const loc = { x: 2010.31, y: 1614.07, floor: 0 }
+  const c = camera(loc)
+  const faces = vi.spyOn(p, 'quad')
+  function draw(name: string) {
+    faces.mockClear()
+    p.start(c, g.tick / 30)
+    g.noises = [{ ...loc, tick: 0, radius: 8, name }]
+    weather(p, g, c, [], [])
+    return faces.mock.calls.filter((q) => q[10] === mat.ring)
+  }
+  for (const name of ['水草が揺れる', '水門', '取水板', '水を飲む']) {
+    draw(name)
+    expect(p.count).toBe(0)
+  }
+  for (const name of ['着水音', '石の着水音', '棒で水を打つ', '水音']) {
+    const rings = draw(name)
+    expect(rings).toHaveLength(2)
+    for (const [x, y, , w, , , , h] of rings) {
+      expect(Math.min(y, y + h)).toBeCloseTo(1614)
+      expect(y).toBeCloseTo(loc.y + 0.364)
+      expect(Math.abs(x - loc.x)).toBeCloseTo(0.364)
+      expect(Math.min(x, x + w)).toBeGreaterThanOrEqual(loc.x - 0.365)
+    }
+  }
+})

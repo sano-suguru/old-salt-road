@@ -332,3 +332,14 @@ label {
   max-width: 24rem;
   overflow-wrap: anywhere;
 }
+
+/* 解体候補を調べている間も中央の落下範囲を隠さない。 */
+.panel.dismantle {
+  justify-self: end;
+  margin-right: 2vw;
+  width: min(25rem, 39vw);
+}
+
+.panel.dismantle .choices {
+  grid-template-columns: 1fr;
+}

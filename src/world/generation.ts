@@ -32,7 +32,10 @@ function requestMap(token: Proposal) {
         data.seed !== token.seed
       )
         return
-      if (data.version !== token.version || !data.land) return failed()
+      if (data.version !== token.version || !data.land) {
+        failed()
+        return
+      }
       stop()
       resolve(data.land)
     })
