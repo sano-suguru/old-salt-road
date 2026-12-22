@@ -7,6 +7,7 @@ import { isPatch } from '../world/masonry'
 import { canLeave, nearestDeathBag } from './refuge'
 import { changed, exitFrom } from '../world/district'
 import { meter } from '../../e2e/meter'
+import { defaultQuick } from './catalog'
 import { discover } from '../world/travel'
 import {
   distance,
@@ -55,6 +56,8 @@ function player(job: Job, at: Pos, again = false): Player {
 export function start(land: Land, seed: number, job: Job): Game {
   const g: Game = {
     ...land,
+    // 村のない小地図も、新規の記録では水系の既定値を明記する。
+    template: land.template ?? 0,
     seed,
     schemaVersion: 1,
     generatorVersion,
@@ -67,7 +70,7 @@ export function start(land: Land, seed: number, job: Job): Game {
     shots: [],
     visited: [pos(land.spawn)],
     marks: [],
-    quick: ['flask', 'bread', 'clean', 'bandage'],
+    quick: [...defaultQuick],
     notice: '',
     until: 0,
   }

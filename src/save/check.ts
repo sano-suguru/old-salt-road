@@ -14,7 +14,16 @@ import {
   type Stack,
 } from '../game/model'
 import { ticksPerHour } from '../game/sky'
-import { cargoLimits, crateSlots, integrity, validLoadout, validStack, mass } from '../game/catalog'
+import {
+  cargoLimits,
+  crateSlots,
+  defaultQuick,
+  integrity,
+  validLoadout,
+  validStack,
+  mass,
+  quickBinding,
+} from '../game/catalog'
 
 const kinds = new Set<Kind>([
   'door',
@@ -86,25 +95,53 @@ function requireField(condition: boolean, field: string) {
   if (!condition) throw new Error('保存データの' + field + 'が不正です。')
 }
 
+const validSerial = (id: string, serial: number) =>
+  !/^new-\d+$/.test(id) || Number(id.slice(4)) <= serial
+
+function checkQuick({ quick, quickRefs, generatorVersion, serial }: Game) {
+  // 初版の空の一覧と、品目だけを登録した旧記録もそのまま読む。
+  requireField(
+    Array.isArray(quick) &&
+      (quick.length === defaultQuick.length || (generatorVersion === 1 && quick.length === 0)) &&
+      (quickRefs === undefined || (Array.isArray(quickRefs) && quickRefs.length === quick.length)),
+    '登録欄',
+  )
+  const refs = quickRefs && new Map<string, string>()
+  for (const [i, item] of quick.entries()) {
+    requireField(text(item), '登録品')
+    const binding = quickBinding(item)
+    requireField(item === '' || binding !== undefined, '登録品')
+    if (!quickRefs || !refs) continue
+    const id = quickRefs[i]!
+    if (id === null) continue
+    requireField(
+      binding === 'id' &&
+        text(id) &&
+        id.length > 0 &&
+        validSerial(id, serial) &&
+        (!refs.has(id) || refs.get(id) === item),
+      '登録品の参照',
+    )
+    refs.set(id, item)
+  }
+  return refs
+}
+
 // 同じ束が棚と人物の双方に残る場合も、次の通番で衝突する場合も拒む。
 export function checkWorld(g: Game) {
   const ids = new Set<string>()
   const keys = new Set<string>()
   const locks: string[] = []
-  function register(id: string) {
-    requireField(
-      text(id) &&
-        id.length > 0 &&
-        !ids.has(id) &&
-        (!/^new-\d+$/.test(id) || Number(id.slice(4)) <= g.serial),
-      '識別子',
-    )
+  function register(id: string, item?: string) {
+    requireField(text(id) && id.length > 0 && !ids.has(id) && validSerial(id, g.serial), '識別子')
+    // 手放した一本は収納中・飛翔中・消費済みでもよい。同じIDの別物は認めない。
+    if (refs?.has(id)) requireField(refs.get(id) === item, '登録品の参照')
     ids.add(id)
   }
   function items(list: Stack[], equipment = false) {
     requireField(Array.isArray(list), '持ち物')
     for (const s of list) {
-      register(s.id)
+      register(s.id, s.item)
       if (s.item === 'key') keys.add(s.id)
       requireField(
         text(s.item) &&
@@ -205,10 +242,13 @@ export function checkWorld(g: Game) {
   }
   checkVersion(g)
   requireField(
+    g.template === undefined ? g.generatorVersion === 1 : natural(g.template) && g.template < 3,
+    '村の地形',
+  )
+  requireField(
     natural(g.seed) &&
       (g.layoutSeed === undefined ||
         (Number.isInteger(g.layoutSeed) && g.layoutSeed >= 0 && g.layoutSeed < 4294967296)) &&
-      optional(g.template) &&
       (g.repairs === undefined || (Array.isArray(g.repairs) && g.repairs.every(text))) &&
       g.seed <= 0xffffffff &&
       natural(g.tick) &&
@@ -218,8 +258,9 @@ export function checkWorld(g: Game) {
       location(g.spawn),
     '世界',
   )
+  const refs = checkQuick(g)
   requireField(
-    [g.actors, g.props, g.houses, g.roads, g.shots, g.noises, g.visited, g.marks, g.quick].every(
+    [g.actors, g.props, g.houses, g.roads, g.shots, g.noises, g.visited, g.marks].every(
       Array.isArray,
     ),
     '地図',
@@ -227,11 +268,6 @@ export function checkWorld(g: Game) {
   requireField(
     text(g.notice) &&
       Number.isFinite(g.until) &&
-      g.quick.every(text) &&
-      (g.quickRefs === undefined ||
-        (Array.isArray(g.quickRefs) &&
-          g.quickRefs.length === g.quick.length &&
-          g.quickRefs.every((id) => id === null || (text(id) && id.length > 0)))) &&
       g.visited.every(
         (v) =>
           location(v) &&

@@ -90,6 +90,13 @@ export function description(id: string): Item {
   if (!info) throw new RangeError('未登録の品目 ' + id)
   return info
 }
+export const defaultQuick = ['flask', 'bread', 'clean', 'bandage'] as const
+// 旧版では素材も品目で登録できた。現物を指定できるのは装備と革袋だけ。
+export function quickBinding(id: string) {
+  const info = catalog[id]
+  if (!info) return undefined
+  return id === 'flask' || info.slot ? 'id' : 'type'
+}
 export function label(id: string) {
   return id === 'water' ? '飲用水' : (catalog[id]?.name ?? id)
 }
