@@ -1,3 +1,4 @@
+import { bearing } from '../view/direction'
 import { integrity, label } from '../game/catalog'
 import { landing } from '../game/dock'
 import { raiseSledge } from '../game/masonry'
@@ -76,6 +77,23 @@ export function subject(t: Prop | Actor) {
   if (t.kind === 'boat' || t.kind === 'cart')
     return t.name + (t.stage ? '　耐久 ' + t.hp + ' / ' + integrity : '　要補修')
   return ['wall', 'door', 'window', 'post'].includes(t.kind) ? t.name + '　耐久 ' + t.hp : t.name
+}
+
+// 同名の見出しにだけ方向を添える。物が一つのときや短押しの案内はそのまま。
+export function subjects(g: Game, near: (Actor | Prop)[], angle: number) {
+  const labels = near.map(subject)
+  const repeats = new Set<string>()
+  const seen = new Set<string>()
+  for (const name of labels) {
+    if (seen.has(name)) repeats.add(name)
+    seen.add(name)
+  }
+  return labels.map((name, i) => {
+    if (!repeats.has(name)) return name
+    const at = near[i]!
+    const { heading } = bearing(g.player, at, angle)
+    return name + '　' + (heading || '足元')
+  })
 }
 
 export function cargoPrompt(g: Game, b: Prop) {

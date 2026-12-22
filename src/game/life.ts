@@ -1,6 +1,6 @@
 import { weatherVersion } from '../world/version'
 import { reserve, type Cost } from './inventory'
-import { ticksPerHour, warningTicks, skyClock, interval } from './sky'
+import { clock, ticksPerHour, warningTicks, skyClock, interval } from './sky'
 import { changed } from '../world/district'
 import { blowing, inSteam, vent, warm } from './heat'
 import { covered, dripTicks, outlet } from '../world/rain'
@@ -206,6 +206,14 @@ const gather: Partial<Record<Prop['kind'], [string, number, number]>> = {
   log: ['log', 1, 48],
   scrap: ['iron', 2, 48],
 }
+
+// 作中の時刻で知らせる。調べる一覧を開いたまま日付が進んでも表示は変わらない。
+export function harvestHint(g: Game, p: Prop) {
+  if (!p.ready || p.ready <= g.time || p.hp <= 0) return undefined
+  if (p.kind !== 'fish' && p.kind !== 'field' && (!gather[p.kind] || p.name === '流木'))
+    return undefined
+  return p.name + '　次は' + clock(p.ready) + 'ごろ'
+}
 function waterField(g: Game, p: Prop) {
   p.stage = 2
   p.ready = g.time + 48 * hour
@@ -241,7 +249,8 @@ function crop(g: Game, p: Prop): Choice[] {
         notify(g, '魚籠を沈めた')
       }),
     ]
-  if (p.ready && p.ready > g.time) return [hint(g, `${p.name} · ${duration(p.ready, g)}`)]
+  const next = harvestHint(g, p)
+  if (next) return [hint(g, next)]
   const fish = p.kind === 'fish'
   return [
     choice(fish ? '小魚を二尾取る' : '穀物を四粒収穫する', () => {
@@ -536,7 +545,8 @@ function choices(g: Game, p: Target): Choice[] {
   const source = gather[p.kind]
   if (source && p.name !== '流木') {
     const [item, count, hours] = source
-    if (p.ready && p.ready > g.time) return [hint(g, `${p.name} · ${duration(p.ready, g)}`)]
+    const next = harvestHint(g, p)
+    if (next) return [hint(g, next)]
     return [
       choice(`${label(item)}を採る`, () => {
         if (!exchange(g, {}, { [item]: count })) return

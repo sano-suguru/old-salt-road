@@ -85,6 +85,10 @@ test('石橋村の湧水から畑の南を走り、収穫した木のそばで�
   await page.keyboard.down('e')
   await frames(4)
   await page.keyboard.up('e')
+  await expect(page.locator('#menu h3')).toHaveText(['湧水', '石　右奥', '石　手前'])
+  await expect(
+    page.getByRole('group', { name: '石　手前' }).getByRole('button', { name: '石を採る' }),
+  ).toHaveCount(1)
   await shoot('drink')
   await click('その場で水を飲む')
   await frames(1)
@@ -120,6 +124,9 @@ test('石橋村の湧水から畑の南を走り、収穫した木のそばで�
   const time = await page.evaluate(() => window.road.time)
   await page.keyboard.press('e')
   await frames(1)
+  const prompt = page.locator('#prompt')
+  const due = /次は2日目\s+14:\d{2}ごろ/
+  await expect(prompt).toContainText(due)
   await shoot('bare')
   const stored = await crop()
   expect(stored).toEqual({ ...spot, ready: time + 86400, apples: spot.apples + 1 })
@@ -130,5 +137,7 @@ test('石橋村の湧水から畑の南を走り、収穫した木のそばで�
   await expect(page.locator('#hud')).toBeVisible({ timeout: 45000 })
   await page.keyboard.press('e')
   expect(await crop()).toEqual(stored)
+  await expect(page.locator('#notice')).toContainText(due)
+  await expect(prompt).not.toContainText(due)
   await shoot('return')
 })
