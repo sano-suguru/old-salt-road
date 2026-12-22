@@ -152,12 +152,19 @@ function wall(p: Paint, b: Prop, home: House | undefined, cut: boolean) {
     }
   }
 }
-export function prune(p: Paint, g: Game, b: Prop) {
-  const off = (b.x - g.player.x) * p.cos - (b.y - g.player.y) * p.sin
-  const front = (b.x - g.player.x) * p.sin + (b.y - g.player.y) * p.cos
+export function prune(p: Paint, focus: Pick<Prop, 'x' | 'y'>, b: Prop) {
+  const off = (b.x - focus.x) * p.cos - (b.y - focus.y) * p.sin
+  const front = (b.x - focus.x) * p.sin + (b.y - focus.y) * p.cos
   return Math.abs(off) < 2.9 && front > 0 && front < 8
 }
-export function prop(p: Paint, g: Game, b: Prop, home: House | undefined, cut: boolean) {
+export function prop(
+  p: Paint,
+  g: Game,
+  b: Prop,
+  home: House | undefined,
+  cut: boolean,
+  obstructing = false,
+) {
   const { x, y, w, h } = b,
     ripe = (b.ready ?? 0) <= g.time
   if (isPatch(b)) {
@@ -179,8 +186,7 @@ export function prop(p: Paint, g: Game, b: Prop, home: House | undefined, cut: b
   )
     return
   if (treatment(p, b, cut)) return
-  if (b.id.startsWith('road-') && roadside(p, b, cut || (b.kind === 'tree' && prune(p, g, b))))
-    return
+  if (b.id.startsWith('road-') && roadside(p, b, cut || obstructing)) return
   if (b.name === '教会の雨樋' || b.name === '町の雨樋' || b.name === '雨樋') {
     gutter(p, g, b)
     return
@@ -190,14 +196,14 @@ export function prop(p: Paint, g: Game, b: Prop, home: House | undefined, cut: b
     case 'door':
     case 'wall':
     case 'stone':
-      wall(p, b, home, cut)
+      wall(p, b, obstructing ? undefined : home, cut || obstructing)
       break
     case 'well':
       well(p, x, y, b.name === '湧水')
       break
     case 'apple':
     case 'tree': {
-      tree(p, x, y, b.kind === 'apple' && ripe, prune(p, g, b))
+      tree(p, x, y, b.kind === 'apple' && ripe, cut || obstructing)
       break
     }
     case 'hearth':

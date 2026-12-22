@@ -202,6 +202,7 @@ export class Paint extends Batch {
     rise: number,
     thick: number,
     c: number,
+    m = 0,
   ) {
     const dx = u * this.cos - v * this.sin,
       dy = (u * this.sin + v * this.cos) * 0.573576 - rise * 0.819152
@@ -209,6 +210,6 @@ export class Paint extends Batch {
     const bx = -dy * norm * this.cos,
       by = dy * norm * this.sin,
       bz = (-dx * norm) / 0.819152
-    this.quad(x - bx / 2, y - by / 2, z - bz / 2, u, v, rise, bx, by, bz, c)
+    this.quad(x - bx / 2, y - by / 2, z - bz / 2, u, v, rise, bx, by, bz, c, m)
   }
 }

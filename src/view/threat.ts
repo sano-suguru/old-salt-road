@@ -36,11 +36,20 @@ function sight(p: Paint, g: Game, a: Actor) {
         d,
         0.095,
         active ? 0xd4faff : cream,
-        0,
+        mat.warning,
         angle,
       )
     } else if (active || j % 2 === 0)
-      p.ground(a.x + dx * d, a.y + dy * d, 0.13, 0.12, 0.21, active ? 0xd4faff : cream, 0, angle)
+      p.ground(
+        a.x + dx * d,
+        a.y + dy * d,
+        0.13,
+        0.12,
+        0.21,
+        active ? 0xd4faff : cream,
+        mat.warning,
+        angle,
+      )
   }
 }
 
@@ -79,7 +88,7 @@ export function telegraph(p: Paint, g: Game, a: Actor) {
         0.097,
         0.16,
         amber,
-        0,
+        mat.warning,
         turn,
       )
     }
@@ -93,12 +102,13 @@ export function telegraph(p: Paint, g: Game, a: Actor) {
       0,
       0.122,
       amber,
+      mat.warning,
     )
     if (!dash) continue
     const width = horse ? 0.6 : 0.3
     const x = a.x + dx * dash * 0.5 - dy * width * side,
       y = a.y + dy * dash * 0.5 + dx * width * side
     p.ground(x, y, 0.12, dash, 0.21, 0x713724, 0, a.angle)
-    p.ground(x, y, 0.136, dash, 0.103, amber, 0, a.angle)
+    p.ground(x, y, 0.136, dash, 0.103, amber, mat.warning, a.angle)
   }
 }

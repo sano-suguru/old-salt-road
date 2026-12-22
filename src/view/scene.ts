@@ -77,6 +77,15 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       ? visible.find((b) => b.id === player.ride && (b.kind === 'cart' || b.kind === 'boat'))
       : undefined
     const cut = new Set<string>()
+    // 視線の通る構えだけを対象にする。壁越しの敵に反応して木を透かさない。
+    const attackers = g.actors.filter(
+      (a) =>
+        a.hp &&
+        (a.windup || a.combat?.dash || a.combat?.stare) &&
+        !a.z &&
+        distance(a, player) <= 12 &&
+        !barrier(g, player, a, 'sight'),
+    )
     exposeVent(p, player, visible, cut)
 
     const arcade = visible.find((b) => b.name === '回廊の屋根')
@@ -106,6 +115,20 @@ export function compose(draw: ReturnType<typeof pipeline>) {
     }
     // 納骨堂や搬入口には家屋の指定がない。視線に入った壁・柱だけを低くする。
     for (const b of visible) {
+      // 屋外から軒の裏を歩く場合には、奥側の壁も人の前に来る。
+      if (
+        b.house &&
+        b.house !== current?.id &&
+        cut.has(b.house) &&
+        (b.kind === 'door' || b.kind === 'wall' || b.kind === 'window') &&
+        (obscures(p, player, b, 4) || attackers.some((a) => obscures(p, a, b, 4)))
+      )
+        cut.add(b.id)
+      if (
+        (b.kind === 'tree' || b.kind === 'apple') &&
+        (prune(p, player, b) || attackers.some((a) => prune(p, a, b)))
+      )
+        cut.add(b.id)
       // 旧裏口が開いたら、手の届く位置から室内への抜け道を見通せる。
       if (
         !b.hp &&
@@ -160,7 +183,6 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       if (b.hp && b.falls) state += '!' + b.id
       if (staticPart(b) && (!b.hp || b.barred || b.open || isPatch(b)))
         state += '/' + b.id + ':' + [b.hp, b.open, b.barred].join(',')
-      if ((b.kind === 'tree' || b.kind === 'apple') && prune(p, g, b)) state += '*' + b.id
       if (b.kind === 'apple' && (b.ready ?? 0) > g.time) state += '~' + b.id
     }
     const rebuild = shifted || state !== key
@@ -215,7 +237,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
           continue
       }
       const home = b.house ? homes.find((h) => b.house === h.id) : undefined
-      prop(fixed ? bg : p, g, b, home, cut.has(home?.id ?? b.id))
+      prop(fixed ? bg : p, g, b, home, cut.has(home?.id ?? b.id), cut.has(b.id))
     }
     if (grate) {
       p.lamp(grate.x - 1, grate.y, 2, 0.87)

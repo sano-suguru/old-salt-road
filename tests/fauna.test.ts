@@ -46,7 +46,7 @@ it('08A 軍馬の予告は持ち上がる蹄と残距離に沿う幅1.2mの帯�
   for (const d of [10, 2, 0.2]) {
     a.combat.dash = d
     pose()
-    const lanes = p.faces.filter((f) => f[9] === 0xffd469 && f[3] === d && f[10] === mat.flat)
+    const lanes = p.faces.filter((f) => f[9] === 0xffd469 && f[3] === d && f[10] === mat.warning)
     expect(lanes).toHaveLength(2)
     expect(lanes[0]![0]).toBeCloseTo(a.x)
     expect(lanes[1]![1] - lanes[0]![1]).toBeCloseTo(1.2)

@@ -54,12 +54,22 @@ function forecast(p: Paint, a: Actor, phase: Phase, large: boolean, progress: nu
     ty = a.y + distance * dy
   const warn = 0xffdb75
   for (const s of signs) {
-    p.rod(tx, ty, 0.163, -0.31 * dx - 0.24 * s * dy, -0.31 * dy + 0.24 * s * dx, 0, 0.127, warn)
+    p.rod(
+      tx,
+      ty,
+      0.163,
+      -0.31 * dx - 0.24 * s * dy,
+      -0.31 * dy + 0.24 * s * dx,
+      0,
+      0.127,
+      warn,
+      mat.warning,
+    )
     if (dash) {
       const midX = a.x + distance * dx * 0.5 - s * dy * width,
         midY = a.y + distance * dy * 0.5 + s * dx * width
       p.ground(midX, midY, 0.126, distance, 0.25, 0x76331e, 0, a.angle)
-      p.ground(midX, midY, 0.14, distance, 0.122, warn, 0, a.angle)
+      p.ground(midX, midY, 0.14, distance, 0.122, warn, mat.warning, a.angle)
     }
   }
   p.ground(tx, ty, 0.136, 2 * width, 2 * width, warn, mat.ring)

@@ -22,13 +22,14 @@ function stain(
     const { face, u, v, side } = hit.stain
     if (!face.hp || age * 4 < hit.travel) return false
     if (
-      cut?.has(face.house ?? face.id) &&
-      lowered(
-        p,
-        face,
-        homes?.find((h) => h.id === face.house),
-        true,
-      )
+      cut?.has(face.id) ||
+      (cut?.has(face.house ?? face.id) &&
+        lowered(
+          p,
+          face,
+          homes?.find((h) => h.id === face.house),
+          true,
+        ))
     )
       return false
     if (face.kind === 'stone' && !face.house && face.name !== '石壁' && hit.z > 0.65) return false

@@ -69,7 +69,7 @@ export function pressure(record?: RecordPair) {
           color = data[i + 4]
         if (layer === mat.beastShadow) shadow = true
         if (color === 0xffdb75 && layer === mat.ring) landing = true
-        if (color === 0xffdb75 && layer === mat.flat && Math.abs(data[i + 2]! - 0.14) < 0.001)
+        if (color === 0xffdb75 && layer === mat.warning && Math.abs(data[i + 2]! - 0.14) < 0.001)
           paths++
         if (
           color === 0xffffff &&
