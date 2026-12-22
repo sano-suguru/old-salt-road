@@ -150,3 +150,75 @@ test('操作候補を選んでから1.5mを超えたら回転しない', () => {
   expect(b.angle).toBe(angle)
   expect(g.notice).toContain('離れている')
 })
+
+test('10B　荷車を引いても徒歩と同じ間隔で止まり、押し返されても離れられる', () => {
+  const { g, b } = prepare('cart')
+  const p = g.player
+  const horse = g.actors.find((a) => a.name === '渡守の馬')!
+  Object.assign(horse, { x: p.x - 0.82, y: p.y })
+  const origin = pos(b)
+  const foot = structuredClone(g)
+  for (let i = 0; i < 15; i++) walk(foot, -1, 0)
+  expect(distance(foot.player, horse)).toBeGreaterThanOrEqual(0.55)
+  act(g, b, '荷車を握る')
+  for (let i = 0; i < 15; i++) walk(g, -1, 0)
+  expect(distance(horse, p)).toBeCloseTo(0.6)
+  expect(distance(b, origin)).toBeCloseTo(0.22)
+  expect(g.notice).toContain('誰か')
+  expect(p.moving).toBe(false)
+  expect(g.noises.some((n) => n.name === '車輪の軋み')).toBe(false)
+  const paused = pos(b)
+  // 別の体が間合いに踏み込む。近づけないが、離れる入力まで止めない。
+  horse.x = p.x - 0.35
+  walk(g, -1, 0)
+  expect(pos(b)).toEqual(paused)
+  walk(g, 1, 0)
+  expect(distance(p, horse)).toBeCloseTo(0.405)
+  expect(distance(b, p)).toBeCloseTo(1.25)
+  walk(g, 1, 0, true)
+  expect(p.ride).toBeUndefined()
+  transfer(g, 'cargo', b)
+  expect(parse(JSON.stringify(g)).player.items.find((i) => i.id === 'cargo')?.count).toBe(3)
+})
+
+test('10B　押し手が斜めに人をかすめた後、進路が空けば走行を再開する', () => {
+  const { g, b } = prepare('cart')
+  const p = g.player
+  const walker = g.actors.find((a) => a.name === '歩く死者')!
+  Object.assign(walker, { x: p.x - 0.46, y: p.y - 0.46, stun: 20 })
+  act(g, b, '荷車を握る')
+  for (let i = 0; i < 4; i++) walk(g, -1, -1)
+  expect(distance(p, walker)).toBeGreaterThanOrEqual(0.55)
+  const held = pos(b)
+  walker.y -= 1
+  walk(g, -1, -1)
+  expect(distance(b, held)).toBeCloseTo(0.055)
+  expect(distance(b, p)).toBeCloseTo(1.25)
+})
+
+test('10B　近づく死者にぶつかる前に後退を止め、手を放せば押し返せる', () => {
+  const { g, b } = prepare('cart')
+  const p = g.player
+  const walker = g.actors.find((a) => a.name === '歩く死者')!
+  const from = { ...pos(p), x: p.x - 1.75 }
+  Object.assign(walker, from, {
+    home: from,
+    angle: 0,
+    combat: { quarry: p.id },
+    target: pos(p),
+    search: 150,
+  })
+  g.actors = [walker]
+  act(g, b, '荷車を握る')
+  for (let i = 0; i < 24; i++) walk(g, -1, 0)
+  expect(walker.x).toBeGreaterThan(from.x)
+  const spacing = distance(p, walker)
+  expect(spacing).toBeGreaterThanOrEqual(0.55)
+  expect(spacing).toBeLessThan(0.61)
+  const end = pos(b)
+  walk(g, 0, 0, true)
+  expect(p.ride).toBeUndefined()
+  step(g, { aim: pos(walker), x: 0, y: 0, attack: false, guard: false, run: false, push: true })
+  expect(distance(p, walker)).toBeGreaterThan(spacing)
+  expect(pos(b)).toEqual(end)
+})

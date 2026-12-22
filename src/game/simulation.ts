@@ -10,6 +10,7 @@ import {
   pos,
   sound,
   notify,
+  occupied,
   uid,
   type Game,
   type Job,
@@ -167,20 +168,7 @@ function walk(g: Game, input: Controls) {
   else if (canMove) {
     const speed = (p.running ? 4.3 : (p.crouch ? 1.2 : 2.2) * (p.slow ? 0.65 : 1)) / 30
     move(g, p, dx * speed, dy * speed)
-    if (
-      g.actors.some(
-        (a) =>
-          // 歩くたび世界中の個体との直線距離を計算しない。
-          Math.abs(a.x - p.x) < 0.55 &&
-          Math.abs(a.y - p.y) < 0.55 &&
-          a.hp > 0 &&
-          !a.z &&
-          a.name !== '鬼火' &&
-          distance(a, p) < 0.55 &&
-          distance(a, before) > distance(a, p),
-      )
-    )
-      Object.assign(p, before)
+    if (occupied(g, p, before)) Object.assign(p, before)
   }
   p.moving = distance(p, before) > 0
   if (p.moving && p.running) {

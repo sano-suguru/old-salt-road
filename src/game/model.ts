@@ -179,6 +179,20 @@ export type Game = Land & {
 export const distance = (a: Pos, b: Pos) =>
   a.floor === b.floor ? Math.hypot(a.x - b.x, a.y - b.y) : Infinity
 export const pos = (p: Pos): Pos => ({ x: p.x, y: p.y, floor: p.floor })
+// 徒歩と荷車の押し手で同じ間合いを守る。既に踏み込まれたときは離れられる。
+export function occupied(g: Land, at: Pos, from?: Pos) {
+  return g.actors.some(
+    (a) =>
+      // 毎歩、谷全体の個体との直線距離を計算しない。
+      Math.abs(a.x - at.x) < 0.55 &&
+      Math.abs(a.y - at.y) < 0.55 &&
+      a.hp > 0 &&
+      !a.z &&
+      a.name !== '鬼火' &&
+      distance(a, at) < 0.55 &&
+      (!from || distance(a, from) > distance(a, at)),
+  )
+}
 export function notify(g: Game, message: string) {
   g.notice = message
   g.until = g.tick + 90

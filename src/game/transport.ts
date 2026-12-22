@@ -3,7 +3,7 @@ import { landing } from './dock'
 // 10B節。荷台のID・積荷・座標を一体で更新し、停止中には動かさない。
 import { begin, label } from './items'
 import { accessible, reserve } from './inventory'
-import { distance, notify, pos, sound, type Game, type Pos, type Prop } from './model'
+import { distance, notify, occupied, pos, sound, type Game, type Pos, type Prop } from './model'
 import { cartRadius, blocked, nearby, relocate } from '../world/space'
 import { water } from '../world/terrain'
 
@@ -14,9 +14,6 @@ const grip = (b: Pos, a: number) => ({
   floor: b.floor,
 })
 
-function occupied(g: Game, at: Pos) {
-  return g.actors.some((a) => a.hp > 0 && !a.z && a.name !== '鬼火' && distance(a, at) < 0.55)
-}
 function disembark(g: Game, b: Prop): void {
   if (g.player.ride !== b.id) return
   if (b.kind === 'boat') {
@@ -272,6 +269,10 @@ export function drive(g: Game, dx: number, dy: number, brake: boolean) {
   const step = (boat ? (b.hp ? 3 : 0.75) : 1.65) / 30
   const next = { x: b.x + dx * step, y: b.y + dy * step, floor: b.floor }
   const at = boat ? next : grip(next, b.angle ?? 0)
+  if (!boat && occupied(g, at, p)) {
+    notify(g, '通り道に誰かいる')
+    return
+  }
   if (boat ? !sail(g, b, next) : !push(g, b, next, at)) {
     if (!boat) notify(g, '幅が足りない。後ろへ引くか向きを変える')
     return
