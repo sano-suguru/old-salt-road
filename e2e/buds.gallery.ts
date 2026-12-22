@@ -35,7 +35,7 @@ for (const [single, title] of [
         if (!Number.isFinite(x) || blocked(game, { x, y, floor: 0 }))
           throw Error('足場がない ' + id)
         Object.assign(game.player, { x, y, angle: one ? 0 : -Math.PI / 6 })
-        const views = one
+        const qualities = one
           ? ([
               [16, false],
               [12, false],
@@ -44,7 +44,7 @@ for (const [single, title] of [
             ] as const)
           : ([[16, false]] as const)
         for (const angle of [30, 120, 210, 300])
-          for (const [k, low] of views) {
+          for (const [k, low] of qualities) {
             const render = (empty = false) => draw(game, { x, y, k, angle, alpha: 0, low }, empty)
             const near = render()
             const png = canvas.toDataURL().split(',')[1]!
