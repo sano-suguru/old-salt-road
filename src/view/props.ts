@@ -1,3 +1,4 @@
+import { creel } from './wicker'
 import { boatwork } from './marsh'
 import { caskRail } from './tavern'
 import { marshVersion, tavernVersion } from '../world/version'
@@ -338,7 +339,7 @@ export function prop(
       freight(p, g, b)
       break
     case 'post': {
-      const top = postHeight(b)
+      const top = cut && b.name === '軒柱' ? 0.81 : postHeight(b)
       imprint(p, pier(w, h, top), x, y, 0, 0, { w, h, top })
       break
     }
@@ -406,8 +407,7 @@ export function prop(
       }
       break
     case 'fish':
-      p.box(x, y, 0.05, 0.6, 0.53, 0.33, oak, mat.wood)
-      if (b.ready && ripe) p.box(x, y, 0.4, 0.46, 0.13, 0.11, 0xb3d7cf)
+      creel(p, g, b)
       break
     case 'facility':
     case 'loom':
