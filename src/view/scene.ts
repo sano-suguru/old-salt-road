@@ -289,9 +289,9 @@ export function compose(draw: ReturnType<typeof pipeline>) {
     const sunset = 4 * day * (1 - day),
       gray = g.weather === '雨' ? 0.75 : g.weather === '霧' ? 0.84 : 1
     const ambient = [
-      0.28 + day * gray * 0.77 + sunset * 0.24,
-      0.35 + day * gray * 0.64,
-      0.48 + day * gray * 0.41 - sunset * 0.14,
+      0.28 + (1 - day) * 0.084 + day * gray * 0.77 + sunset * 0.24,
+      0.35 + (1 - day) * 0.096 + day * gray * 0.64,
+      0.48 + (1 - day) * 0.116 + day * gray * 0.41 - sunset * 0.14,
     ]
     if (grate) {
       ambient[0] = 0.55
@@ -314,6 +314,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       wind,
       bank,
       mask,
+      (1 - day) * (g.weather === '雨' ? 0 : g.weather === '霧' ? 0.72 : 1),
     )
   }
 }

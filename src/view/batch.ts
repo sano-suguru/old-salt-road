@@ -55,6 +55,34 @@ uniform int lampCount;
 uniform vec2 center;
 uniform float mist;
 uniform float waterTime;
+uniform vec4 projection;
+uniform float moon;
+// 世界の水面にだけ入る鏡像。直交投影で高さを負にした灯りを、水面まで視線に沿って戻す。
+// 横方向は波の列ごとにずらす。風が止まったときも水面と同じ毎秒8コマで動く。
+vec2 ripples(vec2 point){
+ vec2 view=vec2(dot(projection.xy,point),dot(vec2(-projection.y,projection.x),point));
+ float row=floor(dot(vec2(-projection.y,projection.x),world.xy)*8.);
+ float wave=sin(row*2.72+waterTime*32.)+.47*sin(row*1.1+waterTime*17.);
+ return vec2(view.x+.136*wave,view.y);
+}
+float shard(vec2 q,float depth,float spread){
+ float slit=abs(fract(dot(vec2(-projection.y,projection.x),world.xy)*8.)-.5);
+ float dist=length(q/vec2(spread,depth));
+ if(dist<.72 && slit<.31)return 1.;
+ if(dist<1. && slit<.36)return .53;
+ if(dist<1.65 && slit<.23)return .24;
+ return 0.;
+}
+vec3 silver(float shade){
+ // 葦原の奥は開けた深み。月の下に波頭の欠けた筋を引く。
+ vec2 delta=world.xy-vec2(2555.7,1617.5);
+ if(moon<=0. || dot(delta,delta)>36. || shade>0.)return vec3(0.);
+ vec2 q=ripples(delta);
+ float rim=shard(q,1.03,.62);
+ float trail=.42*shard(vec2(q.x*1.6,q.y-1.25),2.38,.49);
+ return vec3(.71,.84,.88)*moon*max(rim,trail);
+}
+
 uniform vec2 clouds;
 uniform bool silhouette;
 layout(location=0) out vec4 outputColor;
@@ -79,10 +107,22 @@ void main(){
   float cloud=smoothstep(-.8,.84,sin(q.x+sin(q.y))+cos(q.y*1.7)+.32*cos(2.2*q.x-q.y));
   light*=1.-vec3(.24,.18,.10)*clouds.y*cloud;
  }
- for (int i=0;i<lampCount;i++)light+=glow(i,world-lamps[i].xyz);
+ vec3 glints=vec3(0.);
+ bool wet=map.z==9.;
+ if(wet)glints=silver(shade);
+ for(int i=0;i<lampCount;i++){
+  vec3 d=world-lamps[i].xyz;
+  vec3 flame=glow(i,d);
+  light+=flame;
+  if(wet && flame.r>0.){
+   vec2 q=ripples(d.xy);
+   q.y+=d.z*1.428148;
+   glints+=vec3(1.,.63,.19)*min(1.,flame.r*3.8)*shard(q,.81,.253);
+  }
+ }
  float fog=clamp(distance(center,world.xy)*mist,0.,.7);
  surface=vec4(c*(1.-fog)*tile.a,1.);
- c=c*light+vec3(.028,.042,.059)*shade;
+ c=c*light+glints+vec3(.028,.042,.059)*shade;
  c=mix(c,vec3(.68,.72,.7)*ambient,fog);
  }
  outputColor=vec4(c,1.)*tile.a;
@@ -280,6 +320,7 @@ export function pipeline(gl: WebGL2RenderingContext) {
     lampCount = location('lampCount'),
     mist = location('mist'),
     water = location('waterTime'),
+    moon = location('moon'),
     clouds = location('clouds'),
     silhouette = location('silhouette'),
     matrix = location('projection'),
@@ -317,6 +358,7 @@ export function pipeline(gl: WebGL2RenderingContext) {
     wind = 0,
     bank = 0,
     mask?: Occlusion,
+    moonlight = 0,
   ) => {
     const { x, y, k, angle } = camera
     const p = projection(angle, k),
@@ -359,6 +401,7 @@ export function pipeline(gl: WebGL2RenderingContext) {
       )
     }
     gl.uniform1f(mist, fog)
+    gl.uniform1f(moon, moonlight)
     // 予兆の間に流れが一周期だけ進み、いつもの速さに戻る。
     const surge = wind * wind * (3 - 2 * wind)
     gl.uniform1f(water, Math.floor(t * 8 + 128 * surge) / 128)
