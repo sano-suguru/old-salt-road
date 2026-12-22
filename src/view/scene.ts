@@ -1,3 +1,4 @@
+import { hidesGable } from './gable'
 import { hidesCrown } from './battlement'
 import { jet, cutWell } from './cistern'
 import { height, pitch as aimPitch, scarp, lowland } from '../world/elevation'
@@ -194,6 +195,12 @@ export function compose(draw: Draw, limitBackground = trim) {
           attackers.some((a) => hidesCrown(p, a, h)))
       )
         cut.add('crown/' + h.id)
+      else if (
+        h.id.startsWith('E-') &&
+        (h.name === '家屋' || h.name === '店' || h.name === '倉庫') &&
+        (hidesGable(p, player, h) || attackers.some((a) => hidesGable(p, a, h, 0.52)))
+      )
+        cut.add('crown/' + h.id)
     }
     let bed: { b: Prop; home: House | undefined; range: number } | undefined
     if (player.rest && !ride)
@@ -212,11 +219,27 @@ export function compose(draw: Draw, limitBackground = trim) {
       }
     // 眠っている間は元の立ち位置から離れた枕と足元も見えるようにする。
     let figures: readonly Pos[] = attackers
+    // 走り出した軍馬と人の間で、どちらの姿にも重ならない枝が予告の帯を隠す。
+    // 戸越しや横を通り過ぎるだけの個体では木の輪郭を変えない。
+    const charge = attackers.find((a) => a.name === '首のない軍馬' && a.combat?.dash)
+    if (charge?.combat?.dash) {
+      const u = Math.cos(charge.angle),
+        v = Math.sin(charge.angle)
+      const dx = player.x - charge.x,
+        dy = player.y - charge.y
+      const along = dx * u + dy * v
+      if (along > 0 && along <= charge.combat.dash + 0.6 && Math.abs(dx * v - dy * u) < 1.2) {
+        figures = [
+          ...attackers,
+          { x: charge.x + u * along * 0.5, y: charge.y + v * along * 0.5, floor: charge.floor },
+        ]
+      }
+    }
     if (bed) {
       const { x: bx, y: by, w, h, floor } = bed.b
       const dx = w > h ? w * 0.35 : 0
       const dy = w > h ? 0 : h * 0.35
-      figures = [...attackers, { x: bx - dx, y: by - dy, floor }, { x: bx + dx, y: by + dy, floor }]
+      figures = [...figures, { x: bx - dx, y: by - dy, floor }, { x: bx + dx, y: by + dy, floor }]
     }
     // 納骨堂や搬入口には家屋の指定がない。視線に入った壁・柱だけを低くする。
     for (const b of visible) {

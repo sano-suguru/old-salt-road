@@ -41,14 +41,34 @@ test('16A　軍馬のいる西門で石垣の切れ目を歩いて抜ける', as
       }
       paths.push({ x: p.x, y: p.y, hp: p.hp, horse: [horse.x, horse.y] })
     }
-    return { pairs: shots.pairs, paths }
+    // 西から街道を走り、蹄が地面を掻いた同じ刻を四方から見る。
+    const g = start(valley518(), 518, '工兵'),
+      p = g.player,
+      horse = g.actors.find((a) => a.id === 'm2')!
+    Object.assign(p, { x: 1450.8, y: 1530 })
+    for (let t = 0; t < 15 && !horse.windup; t++)
+      step(g, {
+        aim: { ...p, x: p.x + 2 },
+        x: 1,
+        y: 0,
+        attack: false,
+        push: false,
+        guard: false,
+        run: true,
+      })
+    if (!horse.windup || horse.combat?.special !== 'charge') throw Error('軍馬が構えない')
+    for (const angle of [30, 120, 210, 300]) {
+      draw(g, { x: p.x, y: p.y, k: 24, angle, alpha: 0, low: false })
+      shots.record('charge' + angle, gl, lens())
+    }
+    return { pairs: shots.pairs, paths, warning: [g.tick, p.x, horse.x, horse.windup] }
   })
   await Promise.all(
     result.pairs.map(({ name, inner }) =>
       writeFile(info.outputPath(name + '.png'), Buffer.from(inner, 'base64')),
     ),
   )
-  console.log(result.paths)
+  console.log(result.paths, result.warning)
   expect(result.paths[0]!.y).toBeCloseTo(1526.4)
   expect(result.paths[1]!.y).toBeCloseTo(1533.6)
 })
