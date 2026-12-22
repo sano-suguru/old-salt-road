@@ -481,7 +481,8 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
           floor([-6, -1.5], [0, -2.8])
           if (!carrying('mallet')) take(what('木箱'), 'mallet')
           take(what('木箱'), 'rope')
-          floor([7, -1.5], [11, 0])
+          // 東の柱を避け、木箱の裏から石壁沿いに抜ける。
+          floor([1.25, -3.4], [1.25, -5], [9.5, -5], [10, -2], [11, 0])
         } else floor([-6, -1.5], [8, -1.5], [11, 0])
       }
       if (id === 'B') floor([-2, 2], [2, -2], [7, -2], [11, 0])
