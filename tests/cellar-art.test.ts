@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { generate } from '../src/world/land'
 import { nearby, isChannel } from '../src/world/space'
+import { vault } from '../src/view/church'
 import { cellars } from '../src/view/cellars'
 import { Paint } from '../src/view/paint'
 import { mat } from '../src/view/palette'
@@ -48,9 +49,52 @@ it('五地域で床と光を変え、四方位とも手前の外壁だけを低�
       expect(cellars(bg, p, all, new Set(), false)).toEqual(light)
       expect(bg.faces.length).toBe(n)
       expect(p.used).toBeGreaterThanOrEqual(2)
+      // 奥壁の装飾は壁面を越えて通路に張り出さない。
+      bg.faces = []
+      const frame = all.filter((b) => b.name === '石壁' || b.kind === 'stairs')
+      cellars(bg, p, frame, new Set(), true)
+      const relief = bg.faces.filter(
+        ([x, y, z]) =>
+          Math.abs(x - center.x) < 13 &&
+          Math.abs(y - center.y) > 5.23 &&
+          z > 0.5 &&
+          (y - center.y) * bg.cos < 0,
+      )
+      expect(relief.some((f) => f[2] > 1.5)).toBe(true)
+      expect(
+        relief.every(([, v, , , a, , , b]) =>
+          [v, v + a, v + b, v + a + b].every((q) => Math.abs(q - center.y) >= 5.75),
+        ),
+      ).toBe(true)
     }
   }
   expect(lights.size).toBe(5)
+})
+
+it('03 納骨堂は四方位で外周だけを切り、奥の壁龕を主人公の立てる範囲より外に収める', () => {
+  const grate = world.props.find((b) => b.id === 'D-bars')!
+  const walls = nearby(world, grate, 30)
+  const p = new Capture()
+  const x = grate.x + 6,
+    y = grate.y - 4
+  for (const angle of [30, 120, 210, 300]) {
+    p.faces = []
+    p.start({ x, y, angle, k: 16, low: false, alpha: 0 }, 0)
+    const cut = new Set(['D-pier-590'])
+    vault(p, grate, walls, cut)
+    const front = walls.filter(
+      (b) => b.id.startsWith('D-vault-') && (b.w > b.h ? (b.y - y) * p.cos : (b.x - x) * p.sin) > 0,
+    )
+    expect(front).toHaveLength(2)
+    expect(cut).toEqual(new Set(['D-pier-590', ...front.map((b) => b.id)]))
+    const raised = p.faces.filter((f) => f[2] > 0.07)
+    expect(raised.some((f) => f[2] > 2.6)).toBe(true)
+    expect(
+      raised.every(([, v, , , a, , , b]) =>
+        [v, v + a, v + b, v + a + b].every((q) => (q - y) * Math.sign(p.cos) <= -9.75),
+      ),
+    ).toBe(true)
+  }
 })
 
 it('点検水路の流れは石縁の内側だけで動き、低画質でも手持ちの灯りを優先する', () => {
