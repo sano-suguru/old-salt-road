@@ -637,7 +637,7 @@ function draw(g: Game, alpha: number) {
   const text = []
   if (p.hp < 99.99 || p.stamina < 99.9)
     text.push('体力 ' + Math.ceil(p.hp) + '　持久 ' + Math.floor(p.stamina))
-  if (p.bleeding) text.push('◆ 出血　清潔な布で止血')
+  if (p.bleeding) text.push('◆出血 清潔な布で止血')
   if (p.water <= 20) text.push('喉が渇いた')
   if (p.food <= 20) text.push('空腹')
   if (p.cold > 0) text.push('冷え')

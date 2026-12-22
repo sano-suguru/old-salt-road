@@ -40,3 +40,56 @@ test('割り当てできないキーを断り、済んだ操作の案内を消�
   expect(done).toEqual(expect.arrayContaining(['build', 'push', 'actions']))
   await page.screenshot({ path: info.outputPath('wear.png') })
 })
+
+test('640×360・150％と1280×720・125％で負傷、装備、警告、進捗を同時に読める', async ({ page }) => {
+  // 実際のHTMLとCSSで、同時に起こり得る通知を一枚の画面に固定する。
+  await page.route('**/src/main.ts', (r) =>
+    r.fulfill({ contentType: 'application/javascript', body: '' }),
+  )
+  await page.goto('/')
+  const inspect = async (width: number, height: number, scale: number) => {
+    await page.setViewportSize({ width, height })
+    const overlaps = await page.evaluate((scale) => {
+      document.documentElement.style.fontSize = scale + '%'
+      document.getElementById('hud')!.hidden = false
+      const content = {
+        place: '石橋村　／　農家',
+        clock: '30日目　14:05　晴れ',
+        state:
+          '体力 35　持久 28\n◆出血 清潔な布で止血\n喉が渇いた\n空腹\n冷え\nしゃがみ\n片手剣　残り3回\n木盾　破損',
+        prompt: 'E　板戸を開ける',
+        caption: '右手前・荒い息　左奥・呻き声',
+        notice: '喉が渇いた。水を飲もう',
+        hint: 'E　長押しで操作一覧',
+        progress: '清潔な布で傷を巻く　2秒',
+      }
+      const nodes = Object.entries(content).map(([id, t]) => {
+        const el = document.getElementById(id)!
+        el.textContent = t
+        return el
+      })
+      const issues: string[] = []
+      for (const a of nodes) {
+        const box = a.getBoundingClientRect()
+        if (
+          !box.width ||
+          box.right > innerWidth ||
+          box.left < 0 ||
+          box.top < 0 ||
+          box.bottom > innerHeight
+        )
+          issues.push(a.id)
+        for (const b of nodes) {
+          if (a === b) continue
+          const z = b.getBoundingClientRect()
+          if (box.left < z.right && box.right > z.left && box.top < z.bottom && box.bottom > z.top)
+            issues.push(a.id + 'と' + b.id)
+        }
+      }
+      return issues
+    }, scale)
+    expect(overlaps).toEqual([])
+  }
+  await inspect(640, 360, 150)
+  await inspect(1280, 720, 125)
+})
