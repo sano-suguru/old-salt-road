@@ -27,8 +27,12 @@ export function exposeVent(p: Paint, player: Pos, visible: Prop[], cut: Set<stri
   }
 }
 
-function screen(p: Paint, b: Prop, player: Pos) {
-  if (obscures(p, player, b, 3.85)) {
+function screen(p: Paint, b: Prop, player: Pos, focus?: Prop) {
+  // 坑口の遮蔽板は斜めから見ると、立つ人を隠さず選んだ一段目だけを覆う。
+  if (
+    obscures(p, player, b, 3.85, 0.31) ||
+    (focus?.id === 'C-cellar-4' && b.id === 'C-screen-portal' && obscures(p, focus, b, 3.28, 0.69))
+  ) {
     p.box(b.x, b.y, 0, b.w, b.h, 0.46, wood, mat.wood)
     p.box(b.x, b.y, 0.46, b.w + 0.09, b.h + 0.09, 0.109, oak)
     return
@@ -195,12 +199,12 @@ function trail(p: Paint, mine: Pos, stone: Pos, hot: boolean, towardPit: boolean
   }
 }
 
-export function foundry(p: Paint, g: Game, visible: Prop[]) {
+export function foundry(p: Paint, g: Game, visible: Prop[], focus?: Prop) {
   if (g.generatorVersion < 4) return
   const west = visible.find((b) => b.id === 'C-screen-west')
   const mine = visible.find((b) => b.id === 'C-screen-rock')
   if (!west && !mine) return
-  for (const b of visible) if (b.hp && b.name === '坑道の遮蔽板') screen(p, b, g.player)
+  for (const b of visible) if (b.hp && b.name === '坑道の遮蔽板') screen(p, b, g.player, focus)
   if (west) {
     // 這う死者が潜った折れた梁。地下の横穴には一枚ずつ厚板が残る。
     gallery(p, west)

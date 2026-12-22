@@ -12,6 +12,7 @@ import { accessible, handBarrier, refill } from '../game/inventory'
 import { maintenance, meetsPost, plans } from '../game/build'
 import {
   distance,
+  partName,
   notify,
   pos,
   remains,
@@ -98,7 +99,9 @@ export function subject(t: Prop | Actor) {
   }
   if (t.kind === 'boat' || t.kind === 'cart')
     return t.name + (t.stage ? '　耐久 ' + t.hp + ' / ' + integrity : '　要補修')
-  return ['wall', 'door', 'window', 'post'].includes(t.kind) ? t.name + '　耐久 ' + t.hp : t.name
+  return ['wall', 'door', 'window', 'post'].includes(t.kind)
+    ? partName(t) + '　耐久 ' + t.hp
+    : t.name
 }
 
 // 一覧を開いている間も時刻は進む。燃焼中は予定時刻、止まった肉は残り時間を示す。
@@ -140,7 +143,7 @@ export function cargoPrompt(g: Game, b: Prop) {
   return riding ? '荷車を放す・荷を見る' : '荷車を握る・荷を見る'
 }
 
-export function doorPrompt(g: Game, b: Prop, name = b.name) {
+export function doorPrompt(g: Game, b: Prop, name = partName(b)) {
   if (!b.hp) return name + 'の補修'
   if (b.open) return name + 'を閉める'
   if (b.keyId) return hasKey(g, b.keyId) ? name + 'を鍵で開ける' : name + 'を調べる　合う鍵が必要'

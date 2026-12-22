@@ -10,6 +10,7 @@ import { meter } from '../../e2e/meter'
 import { discover } from '../world/travel'
 import {
   distance,
+  partName,
   pos,
   sound,
   notify,
@@ -269,7 +270,7 @@ export function door(g: Game, b: Prop) {
   if (b.hp <= 0 || gap(g.player, b) > 1.5) return
   if (b.keyId) {
     if (!hasKey(g, b.keyId)) {
-      notify(g, b.name + 'には合う鍵がいる')
+      notify(g, partName(b) + 'には合う鍵がいる')
       return
     }
     delete b.keyId
@@ -293,7 +294,7 @@ export function door(g: Game, b: Prop) {
   b.open = !b.open
   changed(g, b)
   sound(g, b, b.open ? '戸を開ける' : '戸を閉める', 6)
-  notify(g, b.name + 'を' + (b.open ? '開けた' : '閉めた'))
+  notify(g, partName(b) + 'を' + (b.open ? '開けた' : '閉めた'))
 }
 export function stairs(g: Game, b: Prop) {
   if (!b.to || b.barred || g.player.ride) {
