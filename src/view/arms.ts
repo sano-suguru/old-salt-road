@@ -33,11 +33,31 @@ export function grip(a: Actor | Player, id: string) {
   let x = 0.21,
     y = 0.34,
     z = 0.96
+  if ('job' in a && spec?.hands === 2 && spec.phasesS) {
+    y = 0.092
+    if (!guard) az = -0.089
+  }
+  const overhead = 'job' in a && !!a.windup && !!spec?.phasesS && !thrust && spec.hands === 2
   if (a.windup) {
-    az = thrust ? 0 : -arc / 2
-    rise = thrust ? 0.18 : 0.83
-    x = -0.12
-    z = thrust ? 1.14 : 1.49
+    const duration = 'job' in a && spec?.phasesS ? Math.round(spec.phasesS[0]! * 30) : 0
+    const t = duration
+      ? Math.min(1, (poseTick(duration - a.windup) + 1) / Math.max(1, duration - 1))
+      : 1
+    az += ((thrust ? 0 : -arc / 2) - az) * t
+    // 両手の柄はまず顔の前を通し、額より高く上げてから頭上に引く。
+    rise += ((thrust ? 0.18 : overhead ? 0.319 : 0.83) - rise) * t
+    if (overhead) {
+      x += 0.16 * Math.sin(Math.PI * t) - 0.08 * t
+      y += 0.222 * t
+      z += 0.834 * t
+    } else if (duration) {
+      x += (thrust ? -0.14 : 0.037) * t
+      y += (thrust ? 0.14 : 0.066) * t
+      z += ((thrust ? 1.14 : 1.674) - z) * t
+    } else {
+      x = -0.12
+      z = thrust ? 1.14 : 1.49
+    }
   } else if (active && spec?.phasesS) {
     const elapsed = active.elapsed
     const recovering = elapsed >= active.duration
@@ -64,9 +84,10 @@ export function grip(a: Actor | Player, id: string) {
       (spec!.aimS! - ('job' in a && a.job === '弓兵' && bow ? 0.25 : 0)) * 30,
     )
     const draw = (a.combat?.aim ?? 0) >= stable ? 1 : poseTick(a.combat?.aim ?? 0) / stable
-    x = guard ? (cross ? 0.08 : 0.31 - 0.41 * draw) : 0.22
-    y = 0.09
-    z = guard ? 1.29 : 0.93
+    x = guard ? (cross ? 0.08 : 0.392 - 0.353 * draw) : 0.22
+    // 引き絞った指は右頬へ。矢の水平角を手の左右差で変えない。
+    y = bow && guard ? 0.206 : 0.09
+    z = guard ? (bow ? 1.436 : 1.29) : 0.93
   }
   if (key === 'sledge') {
     const winding = poseTick(lift - (a.windup ?? 0))
@@ -84,16 +105,20 @@ export function grip(a: Actor | Player, id: string) {
   const dx = Math.cos(az) * reach,
     dy = Math.sin(az) * reach
   const support = spec?.hands === 2 || key === 'sledge'
-  const span = Math.min(0.23, Math.max(0.07, (0.73 - Math.hypot(x, y)) / reach))
+  const span = Math.min(
+    0.23,
+    Math.max(0.07, ((overhead ? 0.531 : 0.73) - Math.hypot(x, y)) / reach),
+  )
   const left: [number, number, number] | undefined =
     bow || cross
-      ? [guard ? 0.6 : 0.47, 0, z]
+      ? [guard ? 0.6 : 0.47, cross || guard ? y : 0, z]
       : key === 'sling'
         ? [0.22, -0.33, 0.92]
         : support
           ? [x + dx * span, y + dy * span, z + rise * span]
           : undefined
-  return { key, x, y, z, dx, dy, rise, left, guard }
+  const nocked = bow && guard && a.items.some((s) => s.item === 'arrow')
+  return { key, x, y, z, dx, dy, rise, left, guard, nocked }
 }
 
 // 右手を軸に武器と添え手を一緒に起こす。射角は実際の矢と同じ。
@@ -237,24 +262,35 @@ export function carry(
       break
     case 'bow':
     case 'longbow': {
-      const gripX = left![0],
+      const [gripX, gripY] = left!,
         span = key === 'bow' ? 0.62 : 0.87
       for (const sign of [-1, 1]) {
-        rod(gripX, 0, z, 0.021, 0, sign * span * 0.42, 0.086, wood)
-        rod(gripX + 0.021, 0, z + sign * span * 0.42, -0.201, 0, sign * span * 0.58, 0.069, oak)
-        rod(gripX - 0.18, 0, z + sign * span, x - gripX + 0.18, y, -sign * span, 0.045, cream)
+        rod(gripX, gripY, z, 0.021, 0, sign * span * 0.42, 0.086, wood)
+        rod(gripX + 0.021, gripY, z + sign * span * 0.42, -0.201, 0, sign * span * 0.58, 0.069, oak)
+        rod(
+          gripX - 0.18,
+          gripY,
+          z + sign * span,
+          x - gripX + 0.18,
+          y - gripY,
+          -sign * span,
+          0.045,
+          cream,
+        )
       }
-      if (guard) rod(x, y, z, 0.91, -y, 0, 0.064, cream)
+      if (pose.nocked) rod(x, y, z, 0.91, 0, 0, 0.064, cream)
       break
     }
-    case 'crossbow':
-      rod(-0.13, y, z, 1, 0, 0, 0.157, wood)
+    case 'crossbow': {
+      const offset = x - (guard ? 0.08 : 0.22)
+      rod(offset - 0.13, y, z, 1, 0, 0, 0.157, wood)
       for (const sign of [-1, 1]) {
-        rod(0.76, y, z, -0.2, sign * 0.46, 0, 0.098, iron)
-        rod(0.56, y + sign * 0.46, z, loaded ? -0.35 : 0, -sign * 0.46, 0, 0.053, cream)
+        rod(offset + 0.76, y, z, -0.2, sign * 0.46, 0, 0.098, iron)
+        rod(offset + 0.56, y + sign * 0.46, z, loaded ? -0.35 : 0, -sign * 0.46, 0, 0.053, cream)
       }
-      if (loaded) rod(0.22, y, z + 0.1, 0.74, 0, 0, 0.075, steel)
+      if (loaded) rod(offset + 0.22, y, z + 0.1, 0.74, 0, 0, 0.075, steel)
       break
+    }
     case 'sling': {
       const rotation = guard ? Math.floor(seconds * 15) * 0.91 : Math.PI
       const u = Math.sin(rotation) * 0.53,

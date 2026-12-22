@@ -64,6 +64,9 @@ export class Figures {
     trim: number,
     skin: number,
     hat: number,
+    lift = 0,
+    shoe = 0x442f27,
+    sideStep = 0,
   ) {
     if (this.count * stride >= this.data.length) {
       const next = new Float32Array(this.data.length * 2)
@@ -84,7 +87,10 @@ export class Figures {
     a[i++] = trim
     a[i++] = skin
     a[i++] = hat
-    a[i] = step
+    a[i++] = step
+    a[i++] = lift
+    a[i++] = shoe
+    a[i] = sideStep
   }
 }
 
@@ -93,7 +99,7 @@ export const sliceShader = `
 layout(location=2) in vec4 foot;
 layout(location=3) in vec4 pose;
 layout(location=4) in vec4 fabric;
-layout(location=5) in float walk;
+layout(location=5) in vec4 gait;
 uniform highp sampler2DArray profiles;
 uniform int spacing;
 void body(out vec3 point, out uint dye, out float light){
@@ -111,11 +117,14 @@ void body(out vec3 point, out uint dye, out float light){
  float sy=dot(across,view)>0.?1.:-1.;
  vec2 at=face==0?uv:(face==1?vec2(.5+sx*.5,uv.x):vec2(uv.x,.5+sy*.5));
  vec2 local=shape.xy+(at-.5)*shape.zw;
- local.x+=dot(shift.xy,vec2(walk,pose.w));
- float h=(float(layer)+(face==0?1.:uv.y)*float(spacing))*pose.z/16.;
+ local.x+=dot(shift.xy,vec2(gait.x,pose.w));
+ local.y+=shift.x*gait.w;
+ float level=float(layer)+(face==0?1.:uv.y)*float(spacing);
+ float h=level*pose.z/16.;
+ if(layer<${split}) h+=max(0.,side==0?-gait.y:gait.y)*(1.-level/${split}.);
  point=foot.xyz+foot.w*vec3(local.x*axis+local.y*across,h);
  int slot=int(shift.z);
- dye=slot==4?0x442f27u:(slot==5?0x453e3bu:uint(fabric[slot]));
+ dye=slot==4?(layer<2?uint(gait.z):0x442f27u):(slot==5?0x453e3bu:uint(fabric[slot]));
  light=shift.w*(face==0?1.13:face==1?.63+.15*sx*(-axis.x+.48*axis.y):.78+.18*sy*(axis.y+.48*axis.x));
  // 上衣、縁取り、脚絆だけに五段の明暗を付ける。肌と髪はそのまま。
  if(slot==0||slot==1||slot==5)light=.37+.19*clamp(floor((light-.37)/.19+.5),0.,4.);
@@ -142,7 +151,7 @@ export function prepareSlices(gl: WebGL2RenderingContext, program: WebGLProgram)
   gl.bindBuffer(gl.ARRAY_BUFFER, vertices)
   for (let i = 0; i < 4; i++) {
     gl.enableVertexAttribArray(i + 2)
-    gl.vertexAttribPointer(i + 2, i === 3 ? 1 : 4, gl.FLOAT, false, stride * 4, i * 16)
+    gl.vertexAttribPointer(i + 2, 4, gl.FLOAT, false, stride * 4, i * 16)
     gl.vertexAttribDivisor(i + 2, 1)
   }
   const faces = (layers + split) * 3
