@@ -21,12 +21,18 @@ it.skipIf(process.platform !== 'linux')(
       execFileSync('git', ['init', '-q'], { cwd })
       // 本番のロックと同じファイルに対して待つ。標準入力を閉じて一括検査を終了させる。
       writeFileSync(join(cwd, 'pnpm'), '#!/bin/sh\necho "$@"\ncat >/dev/null\n', { mode: 0o755 })
-      const args = execFileSync('sh', [script, '--cpu', 'test:quick', 'tests/scene.test.ts'], {
-        cwd,
-        env,
-        encoding: 'utf8',
-      })
-      expect(args.split('\n')).toContain('test --no-isolate tests/scene.test.ts --maxWorkers=1')
+      const invocation = execFileSync(
+        'sh',
+        [script, '--cpu', 'test:quick', 'tests/scene.test.ts'],
+        {
+          cwd,
+          env,
+          encoding: 'utf8',
+        },
+      )
+      expect(invocation.split('\n')).toContain(
+        'test --no-isolate tests/scene.test.ts --maxWorkers=1',
+      )
       async function single(args: string[], channel: string, other: string) {
         const task = spawn('sh', [script, '--cpu', ...args], { cwd, env })
         const finished = once(task, 'close')
