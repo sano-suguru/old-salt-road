@@ -247,7 +247,8 @@ test('P07 飛沫と煙は同じ上限を守り、満灯の部屋でも手持ち�
   g.weather = '晴れ'
   const p = new Paint()
   const fire = g.props.find((b) => b.kind === 'torch')!
-  const other = Array.from({ length: 48 }, () => ({ ...fire }))
+  // 集落灯とは別の篝火を48本焚いて、煙と火の粉が上限を満たす配置を保つ。
+  const other = Array.from({ length: 48 }, (_, i) => ({ ...fire, id: 'brazier-' + i }))
   for (const low of [true, false]) {
     const c = { ...camera(fire), low }
     const cap = limit[low ? 'low' : 'normal']

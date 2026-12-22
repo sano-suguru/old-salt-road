@@ -1,3 +1,4 @@
+import { townLamp } from './lantern'
 import { clearAir } from './air'
 import { machinePhase } from './mill'
 import { spray } from './impacts'
@@ -236,7 +237,7 @@ export function weather(
     }
     if (
       n + 2 > budget.particles ||
-      !(b.kind === 'torch' || (b.kind === 'hearth' && (b.fuel ?? 0) > g.time))
+      !((b.kind === 'torch' && !townLamp(b)) || (b.kind === 'hearth' && (b.fuel ?? 0) > g.time))
     )
       continue
     const z = b.kind === 'torch' ? 1.59 : 0.69

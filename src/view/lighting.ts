@@ -3,6 +3,12 @@ import type { Game, Prop } from '../game/model'
 import { inside, intercept, nearby } from '../world/space'
 import { limit } from './pixels'
 
+// 19時と6時を中心に、1時間かけて環境光と集落の灯りを切り替える。
+export function sun(time: number) {
+  const hour = (time / 3600) % 24
+  return Math.max(0, Math.min(1, hour - 5.5, 19.5 - hour))
+}
+
 // 一灯の四方に256本ずつ。主軸距離を2 cm刻みで記録し、方位を求める三角関数を省く。
 export const rays = 256
 const width = rays * 4
