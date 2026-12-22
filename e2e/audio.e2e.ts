@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
+import { test } from './turn'
 
 test('鐘の左右と余韻を実際に合成し、消音中や視点回転後も字幕は残す', async ({ page }) => {
   await page.route('**/audio-test.html', (route) =>
