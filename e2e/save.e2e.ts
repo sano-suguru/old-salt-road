@@ -152,10 +152,14 @@ test('生成版1を復元し、他タブで更新・削除・再作成した世�
       tx.addEventListener('abort', () => reject(tx.error))
     })
     db.close()
-    await store.list()
-    const old = await store.load(1)
+    const selected = (await store.list())[0]!
+    const old = await store.load(1, false, selected)
     old.tick = 75
-    return { save: () => store.save(1, old), remove: () => store.remove(1) }
+    return {
+      save: () => store.save(1, old),
+      remove: () => store.remove(1),
+      read: (previous = false) => store.load(1, previous, selected),
+    }
   })
   const continued = await other.evaluate(async () => {
     const path = '/src/save/store.ts'
@@ -167,6 +171,8 @@ test('生成版1を復元し、他タブで更新・削除・再作成した世�
     return [saved.generatorVersion, saved.tick, saved.props[0]!.x]
   })
   expect(continued).toEqual([1, 60, 521.125])
+  await expect(stale.evaluate((t) => t.read())).rejects.toThrow('別の画面')
+  await expect(stale.evaluate((t) => t.read(true))).rejects.toThrow('別の画面')
   await expect(stale.evaluate((t) => t.save())).rejects.toThrow('別の画面')
   await expect(stale.evaluate((t) => t.remove())).rejects.toThrow('別の画面')
   await other.evaluate(async () => {
@@ -175,6 +181,7 @@ test('生成版1を復元し、他タブで更新・削除・再作成した世�
     await store.remove(1)
   })
   await expect(stale.evaluate((t) => t.save())).rejects.toThrow('別の画面')
+  await expect(stale.evaluate((t) => t.read())).rejects.toThrow('別の画面')
   await other.evaluate(async () => {
     const path = '/src/save/store.ts'
     const fixture = '/tests/saveFixture.ts'
@@ -186,6 +193,7 @@ test('生成版1を復元し、他タブで更新・削除・再作成した世�
     await store.save(2, g, true)
   })
   await expect(stale.evaluate((t) => t.save())).rejects.toThrow('別の画面')
+  await expect(stale.evaluate((t) => t.read())).rejects.toThrow('別の画面')
   const read = await other.evaluate(async () => {
     const path = '/src/save/store.ts'
     const store: typeof import('../src/save/store') = await import(path)

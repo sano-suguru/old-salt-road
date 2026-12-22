@@ -165,7 +165,8 @@ function leaveUnsaved(g: Game) {
   )
 }
 function pause() {
-  if (!game) return
+  // 終了時の記録を切り取った後、窓の縮小やGPU復旧で再開ボタンを戻さない。
+  if (!game || savePending?.exit) return
   reset()
   close()
   paused = true
@@ -227,6 +228,7 @@ async function record(exit = false) {
   if (!game) return
   const g = game
   if (exit) menu.replaceChildren(element('h2', '保存中…', 'busy'))
+  write('notice', exit ? '' : '保存中…')
   // 同じ停止画面での連打をまとめる。先行する自動保存の途中で死亡・
   // 再出発しても、新しい記録はその場で切り取り、ストア側で順に書く。
   if (savePending?.stopped) {
@@ -235,7 +237,6 @@ async function record(exit = false) {
   }
   const pending = { stopped: paused, exit }
   savePending = pending
-  write('notice', '保存中…')
   try {
     await save(slot, g)
     if (savePending !== pending) return
@@ -249,6 +250,7 @@ async function record(exit = false) {
     } else if (paused && menu.querySelector('.pause-sheet')) pause()
   } catch (e) {
     if (savePending !== pending) return
+    savePending = undefined
     pausedError = e instanceof Error ? e.message : String(e)
     pause()
     write('notice', '保存できませんでした')
