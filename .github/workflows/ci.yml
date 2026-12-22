@@ -70,7 +70,7 @@ jobs:
           node-version-file: .node-version
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps --only-shell chromium
+      - run: sh scripts/chromium.sh --only-shell
       - name: 四職で迂回し、六地域の遠征と発着場を確認する
         run: |
           OSR_GEAR=1 pnpm test tests/outfit.test.ts --maxWorkers=1
@@ -130,7 +130,7 @@ jobs:
           node-version-file: .node-version
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps --only-shell chromium
+      - run: sh scripts/chromium.sh --only-shell
       - run: pnpm test:soak
       - name: 歩行と体力を記録
         if: always()

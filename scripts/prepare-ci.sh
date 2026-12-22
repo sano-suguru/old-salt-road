@@ -3,7 +3,7 @@
 # どちらが先に失敗しても両方のログを残し、失敗を後続の成功で上書きしない。
 set -eu
 log="${RUNNER_TEMP:?}/playwright.log"
-pnpm exec playwright install --with-deps chromium >"$log" 2>&1 &
+sh scripts/chromium.sh >"$log" 2>&1 &
 browser=$!
 result=0
 pnpm check && pnpm build || result=$?
