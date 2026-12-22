@@ -306,19 +306,59 @@ export function swap(g: Game): void {
   } else changeSlot(g, carried.id, true)
 }
 
-export function fill(g: Game, dirty: boolean): void {
-  const items = g.player.items
-  const flask = items.find(
-    (s) => s.item === 'flask' && (!s.water || (!dirty && !s.dirty && s.water < 4)),
+// 川では空の革袋に鍋一回分。井戸で汚水を流すのは選んだ一つだけ。
+export function refill(items: Stack[], dirty: boolean, discard?: string) {
+  const amount = dirty ? 2 : 4
+  const weight = mass(items)
+  const available = items.filter(
+    (s) =>
+      s.item === 'flask' &&
+      (discard !== undefined
+        ? !dirty && s.id === discard && !!s.dirty && !!s.water
+        : !s.water || (!dirty && !s.dirty && s.water < amount)),
   )
+  const after = (s: Stack) => weight + (amount - (s.water ?? 0)) * 250
+  // 空の袋には1 kg要るが、三口残った袋なら0.25 kgで満ちる。
+  const flask = available.find((s) => after(s) <= 26000) ?? available[0]
+  const slot = flask && items.filter((s) => !s.slot).indexOf(flask) + 1
+  const replace = !dirty && !flask && discard === undefined && items.some((s) => s.dirty && s.water)
+  let error = ''
   if (!flask) {
-    notify(g, '空の革袋が要る')
+    if (discard !== undefined) error = '革袋の中身が変わった'
+    else if (replace) error = '汚水の入れ替えは操作一覧から'
+    else if (!dirty && items.some((s) => s.item === 'flask')) error = '革袋は満杯だ'
+    else error = '空の革袋が要る'
+  } else if (after(flask) > 26000) error = '水をくむと26 kgを超える'
+  return {
+    id: flask?.id,
+    water: flask?.water,
+    slot,
+    discard,
+    replace,
+    amount,
+    error,
+    weight: flask ? after(flask) : weight,
+  }
+}
+
+export function fill(g: Game, dirty: boolean, shown?: ReturnType<typeof refill>): void {
+  const now = refill(g.player.items, dirty, shown?.discard)
+  const { id, amount, error } = now
+  if (error || shown?.error) {
+    notify(g, error || shown!.error)
     return
   }
-  // 汚水は鍋にかける一回分。飲み水と同じ袋に混ぜない。
-  const amount = dirty ? 2 : 4
-  if (mass(items) + (amount - (flask.water ?? 0)) * 250 > 26000) {
-    notify(g, '水を汲むと26 kgを超える')
+  const flask = g.player.items.find((s) => s.id === id)
+  if (
+    !flask ||
+    (shown &&
+      (shown.id !== id ||
+        shown.slot !== now.slot ||
+        shown.amount !== amount ||
+        shown.water !== now.water ||
+        shown.weight !== now.weight))
+  ) {
+    notify(g, '荷が変わった。選び直そう')
     return
   }
   flask.water = amount
