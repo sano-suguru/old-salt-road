@@ -8,7 +8,7 @@ import { validLoadout } from '../src/game/catalog'
 import design from '../data/design.json'
 import ecology from '../data/ecology.json'
 import { generateWithSurvey } from '../src/world/land'
-import { distance, region } from '../src/game/model'
+import { distance, region, type Land } from '../src/game/model'
 import { blocked, inside } from '../src/world/space'
 import { checkArmory } from './armory'
 
@@ -18,6 +18,38 @@ const loadouts = [
   ['工兵', { axe: 1, mallet: 1, nail: 4 }],
   ['修道騎士', { mace: 1, bandage: 2, coat: 1 }],
 ] as const
+
+// 検査対象を別の配列に写さず、設備と資源は一度の走査で地域ごとに数える。
+export function checkCounts(g: Land) {
+  const ids = new Set<string>()
+  const wells = new Map<string, number>(),
+    apples = new Map<string, number>()
+  let count = g.props.length + g.houses.length + g.actors.length
+  for (const p of g.props) {
+    ids.add(p.id)
+    if (p.kind === 'well' && !p.house) {
+      const area = region(p)
+      wells.set(area, (wells.get(area) ?? 0) + 1)
+    } else if (p.kind === 'apple') {
+      const area = region(p)
+      apples.set(area, (apples.get(area) ?? 0) + 1)
+    }
+  }
+  for (const h of g.houses) ids.add(h.id)
+  for (const a of g.actors) ids.add(a.id)
+  for (const list of [g.props, g.actors])
+    for (const b of list) {
+      count += b.items.length
+      for (const item of b.items) ids.add(item.id)
+    }
+  assert.equal(ids.size, count)
+  for (const area of design.regions) {
+    assert.equal(g.houses.filter((h) => region(h) === area.id).length, area.buildings)
+    assert.equal(g.actors.filter((a) => a.id.startsWith(area.id + '-dead')).length, area.undead)
+    assert.equal(wells.get(area.id) ?? 0, 2)
+    assert.equal(apples.get(area.id) ?? 0, 8)
+  }
+}
 
 // Vitestでの通常試験と生成版ごとの長時間検査で同じ条件を使う。
 export function checkValley(count: number) {
@@ -138,21 +170,7 @@ export function checkValley(count: number) {
         nap.start()
         assert(player.rest > 0, job + 'で休めない ' + game.notice)
       }
-      const objects = [
-        ...g.props,
-        ...g.houses,
-        ...g.actors,
-        ...g.props.flatMap((p) => p.items),
-        ...g.actors.flatMap((a) => a.items),
-      ]
-      assert.equal(new Set(objects.map((o) => o.id)).size, objects.length)
-      for (const area of design.regions) {
-        assert.equal(g.houses.filter((h) => region(h) === area.id).length, area.buildings)
-        assert.equal(g.actors.filter((a) => a.id.startsWith(area.id + '-dead')).length, area.undead)
-        const props = g.props.filter((p) => region(p) === area.id)
-        assert.equal(props.filter((p) => p.kind === 'well' && !p.house).length, 2)
-        assert.equal(props.filter((p) => p.kind === 'apple').length, 8)
-      }
+      checkCounts(g)
       for (const { name, count: n } of ecology.species)
         assert.equal(g.actors.filter((a) => a.name === name).length, n)
       assert.equal(

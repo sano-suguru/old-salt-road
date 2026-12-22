@@ -1,4 +1,4 @@
-import type { Land, Prop } from '../game/model'
+import type { Land, Pos, Prop } from '../game/model'
 import { noise } from './noise'
 import { addProp, intercept, nearby } from './space'
 
@@ -63,8 +63,28 @@ const ridges = [
 // 1 m刻みの岩盤。村内道や獣道、既設の家と木、生物の居場所との境では
 // 岩を割って開口を残す。住人や資材を移さず、遠方の乱数にも影響しない。
 export function bluffs(g: Land) {
+  const roads: { a: Pos; b: Pos }[] = []
+  for (const { points } of g.roads)
+    for (let j = 1; j < points.length; j++) roads.push({ a: points[j - 1]!, b: points[j]! })
   const added: Prop[] = []
   for (const [i, [name, x, y, u, v, depth, peak]] of ridges.entries()) {
+    // 一つの尾根から遠い道と住人は、岩ごとの照合から外す。
+    // 岩の半幅は最大0.55×厚さ＋丸め0.25m。中心の丸め0.5mと道の余白3.5mを含める。
+    const margin = depth + 4
+    const left = Math.min(x, u) - margin,
+      right = Math.max(x, u) + margin
+    const top = Math.min(y, v) - margin,
+      bottom = Math.max(y, v) + margin
+    const paths = roads.filter(
+      ({ a, b }) =>
+        Math.min(a.x, b.x) <= right &&
+        Math.max(a.x, b.x) >= left &&
+        Math.min(a.y, b.y) <= bottom &&
+        Math.max(a.y, b.y) >= top,
+    )
+    const actors = g.actors.filter(
+      (a) => !a.floor && a.x >= left && a.x <= right && a.y >= top && a.y <= bottom,
+    )
     const east = Math.abs(u - x) > Math.abs(v - y)
     const length = east ? u - x : Math.abs(v - y)
     for (let d = 0; d < length;) {
@@ -93,17 +113,8 @@ export function bluffs(g: Land) {
       d += step
       if (step < 2) continue
       const lane = { ...b, w: w + 7, h: h + 7 }
-      if (
-        g.roads.some((r) =>
-          r.points.some((a, j) => j > 0 && intercept(r.points[j - 1]!, a, lane) <= 1),
-        )
-      )
-        continue
-      if (
-        g.actors.some(
-          (a) => !a.floor && Math.abs(a.x - b.x) < w / 2 + 2 && Math.abs(a.y - b.y) < h / 2 + 2,
-        )
-      )
+      if (paths.some((p) => intercept(p.a, p.b, lane) <= 1)) continue
+      if (actors.some((a) => Math.abs(a.x - b.x) < w / 2 + 2 && Math.abs(a.y - b.y) < h / 2 + 2))
         continue
       if (
         nearby(g, b, Math.hypot(w, h) / 2 + 2).some(
