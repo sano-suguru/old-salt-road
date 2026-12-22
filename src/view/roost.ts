@@ -179,6 +179,13 @@ export function roost(p: Paint, b: Prop, cut: boolean) {
   if (!b.hp || b.falls) return
   if (town) {
     const edge = y + 0.88
+    // 軒を退けても中央の足場とそこに停まる個体は残す。
+    if (cut) {
+      p.box(x, edge, 3.34, 1.94, 0.32, 0.16, beam)
+      // 吹き抜けに足場だけ浮かないよう、倉側へ梁の断面を戻す。
+      for (const s of sides) p.rod(x + s * 0.76, edge, 3.42, 0, -1.96, 0, 0.106, beam)
+      return
+    }
     p.box(x, edge, 3.19, 6.26, 0.39, 0.31, beam)
     for (const s of sides) {
       p.box(x + s * 2.45, y, 3.16, 0.24, 1.84, 0.25, oak)

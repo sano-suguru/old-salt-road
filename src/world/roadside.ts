@@ -354,5 +354,5 @@ export function roadside(g: Land, seed: number) {
   })
   const { travellers, occupied } = wayfarers(g, seed, halts)
   for (const branch of forks) for (const post of branch.posts) post.name += '　' + branch.note
-  return { travellers, verges: verges.filter((s) => !occupied.has(s.trace)) }
+  return { travellers, verges: verges.filter((s) => !occupied.has(s.trace)), occupied }
 }

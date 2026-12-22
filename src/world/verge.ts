@@ -36,7 +36,11 @@ const places = [
 export function populate(
   g: Land,
   seed: number,
-  { verges, travellers }: { verges: Verge[]; travellers: Set<Actor> },
+  {
+    verges,
+    travellers,
+    occupied,
+  }: { verges: Verge[]; travellers: Set<Actor>; occupied: Set<Prop> },
 ) {
   const roads = g.roads.map(({ points }) => line(points))
   for (const { id: area } of design.regions) {
@@ -56,6 +60,8 @@ export function populate(
       .toSorted((a, b) => a.priority - b.priority || (a.trace.id < b.trace.id ? -1 : 1))
     let index = 0
     for (const { trace, shelter, flank, count } of sites) {
+      // 曲がった本線を横切る近道では、別の目印の荷番の足場と重なることがある。
+      const guards = [...occupied].filter((b) => distance(b, trace) < 18)
       const direction = draw(trace.id, 'direction') < 0.5 ? 1 : -1
       for (let i = 0; i < count && index < local.length; i++) {
         const actor = local[index]!
@@ -76,6 +82,7 @@ export function populate(
               !water(p.x, p.y, g.template, g.generatorVersion) &&
               !inside(g, p) &&
               !blocked(g, p, 0.45) &&
+              !guards.some((b) => distance(p, b) < 7) &&
               !roads.some((r) => r.near(p, 1.8)) &&
               !g.actors.some((b) => !b.floor && Math.abs(p.x - b.x) < 2 && distance(p, b) < 2) &&
               clear(g, trace, foot) &&
