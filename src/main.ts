@@ -42,6 +42,8 @@ let game: Game | undefined,
   paused = true,
   angle = 30,
   zoom = 1,
+  nextAngle = angle,
+  nextZoom = zoom,
   turn = 0,
   moving: Prop | undefined,
   building: Part | undefined
@@ -75,6 +77,8 @@ function cancelAction() {
   held = -1
 }
 function reset() {
+  nextAngle = angle
+  nextZoom = zoom
   keys.clear()
   cancelAction()
   last = performance.now()
@@ -499,7 +503,7 @@ window.addEventListener('keydown', (e) => {
     else held = g.tick
   }
   if (k === 'KeyR') swap(g)
-  if (k === 'KeyQ' || k === 'KeyF') angle = (angle + (k === 'KeyQ' ? 270 : 90)) % 360
+  if (k === 'KeyQ' || k === 'KeyF') nextAngle = (nextAngle + (k === 'KeyQ' ? 270 : 90)) % 360
   if (k === 'Space') {
     if (!p.ride) learned('push')
     push = true
@@ -549,15 +553,30 @@ canvas.addEventListener('wheel', (e) => {
   if (paused || pane) return
   e.preventDefault()
   if (building) turn = (turn + Math.sign(e.deltaY) + 4) % 4
-  else zoom = Math.min(2, Math.max(0, zoom - Math.sign(e.deltaY)))
+  else nextZoom = Math.min(2, Math.max(0, nextZoom - Math.sign(e.deltaY)))
 })
+function focus(g: Game, center: { x: number; y: number }) {
+  const ranged = guard && !building && !!missile(g.player)
+  const shift = lookAhead(shown, ranged ? cursor : null)
+  cx = center.x + shift.x
+  cy = center.y + shift.y
+  return ranged
+}
 function tick(g: Game) {
   if (held >= 0 && g.tick - held >= 12) {
     held = -1
     interact(true)
   }
   const axis = (a: string, b: string) => Number(keys.has(a)) - Number(keys.has(b))
-  const vector = camera().unproject(axis('KeyD', 'KeyA'), axis('KeyS', 'KeyW'), 0)
+  // 視点と入力を同じ固定更新で切り替える。描画だけのコマでは回さない。
+  // 既に押した攻撃は、押した時に見ていた画面の照準を保持する。
+  if (angle !== nextAngle || zoom !== nextZoom) {
+    angle = nextAngle
+    zoom = nextZoom
+    shown = camera()
+    focus(g, g.player)
+  }
+  const vector = shown.unproject(axis('KeyD', 'KeyA'), axis('KeyS', 'KeyW'), 0)
   motion.capture(g)
   const resting = g.player.rest > 0
   step(g, {
@@ -608,18 +627,13 @@ function draw(g: Game, alpha: number) {
   const p = g.player
   const selected = reach(g)[0],
     target = selected && 'kind' in selected ? selected : null
-  const center = motion.sample(p, alpha)
-  const ranged = guard && !building && missile(p)
-  shown = camera()
-  const shift = lookAhead(shown, ranged ? cursor : null)
-  cx = center.x + shift.x
-  cy = center.y + shift.y
+  const ranged = focus(g, motion.sample(p, alpha))
   const at = aim(g)
   const plan = building ? preview(g, building, at, turn, moving) : null
   if (!pane && !work(g)) risk = undefined
   const shake =
     settings.shake && !building && !ranged && p.hit
-      ? camera().unproject(p.hit % 2 ? 1 : -1, 0, 0)
+      ? shown.unproject(p.hit % 2 ? 1 : -1, 0, 0)
       : { x: 0, y: 0 }
   scene!(g, {
     x: cx + shake.x,
