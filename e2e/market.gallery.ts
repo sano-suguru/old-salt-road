@@ -25,13 +25,14 @@ for (const seed of [518, 0])
         const land: Land = source ? JSON.parse(source) : generate(worldSeed)
         const g = start(land, worldSeed, '従士')
         const shots = []
+        const straw = g.props.find((p) => p.name === '脱穀場の莚')
         const sites: [string, number, number][] =
           worldSeed === 518
             ? [
                 ['B-post', 1438, 355],
                 ['B-drill', 1522, 355],
                 ['B-crate', 1452, 321],
-                ['D-husk', 454, 1535],
+                ['D-husk', straw?.x ?? 454, straw?.y ?? 1535],
                 ['E-dye', 1606, 1505],
                 ['E-cargo', 1522, 1589],
                 ['E-booth', 1522, 1555],

@@ -93,7 +93,7 @@ test('23　版13で元の大通りにいた死者は、読み直しても脇道�
   expect(again.actors.find((a) => a.id === crawl.id)).toEqual(crawl)
 })
 
-test('08・23　井戸から歩いて納屋へ近づき、追われた所で保存して盾を構えて引き返せる', () => {
+function barn(north: boolean) {
   const g = start(valley518(), 518, '従士')
   const walk = {
     x: -1,
@@ -104,19 +104,33 @@ test('08・23　井戸から歩いて納屋へ近づき、追われた所で保�
     push: false,
     run: false,
   }
-  // 井戸を南から回り込んで大通りへ戻る。
+  // 井戸を南から回り込む。道の中央と、割れた農家の戸から離れた北寄りで比べる。
   for (let n = 0; n < 14; n++) step(g, { ...walk, x: 0, y: 1 })
   for (let n = 0; n < 100; n++) step(g, walk)
-  for (let n = 0; n < 14; n++) step(g, { ...walk, x: 0, y: -1 })
+  for (let n = 0; n < (north ? 25 : 14); n++) step(g, { ...walk, x: 0, y: -1 })
   for (let n = 0; n < 400 && g.player.x > 476.5; n++) step(g, walk)
   expect(g.player.x).toBeLessThanOrEqual(476.5)
   expect(g.actors.find((a) => a.id === 'D-dead5')!.combat?.quarry).toBe('player')
+  expect(g.player.hp).toBe(100)
+  return { g, back: { ...walk, x: 1, guard: true } }
+}
+
+test('08　井戸から納屋へ直進すると農家からも囲まれ、盾を構えて退いても被弾する', () => {
+  const { g, back } = barn(false)
+  expect(g.actors.find((a) => a.id === 'D-dead7')!.windup).toBeGreaterThan(0)
+  for (let n = 0; n < 60; n++) step(g, back)
+  expect(g.player.guard).toBe(true)
+  expect(g.player.hp).toBeLessThan(100)
+  expect(g.player.x).toBeLessThan(480)
+})
+
+test('08・23　井戸から道の北へ寄って納屋へ近づき、追われた所で保存して盾を構えて引き返せる', () => {
+  const { g, back } = barn(true)
   const again = parse(JSON.stringify(g))
-  const back = { ...walk, x: 1, guard: true }
   for (const world of [g, again]) for (let n = 0; n < 60; n++) step(world, back)
   expect(again.player.x).toBeGreaterThan(480)
   expect(again.player.guard).toBe(true)
-  expect(again.player.hp).toBeGreaterThan(0)
+  expect(again.player.hp).toBe(100)
   expect(again.player).toEqual(g.player)
   expect(again.actors.filter((a) => a.id.startsWith('D-dead'))).toEqual(
     g.actors.filter((a) => a.id.startsWith('D-dead')),
