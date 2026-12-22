@@ -317,6 +317,7 @@ export function compose(draw: ReturnType<typeof pipeline>, limitBackground = tri
     }
     over.count = 0
     p.cover = { homes, visible, player, cut, over }
+    const actorStart = p.count
     for (const a of g.actors) {
       // 画面外から始まる降下の影と終点も残す。
       const approach = a.combat?.dash ?? 0
@@ -334,6 +335,7 @@ export function compose(draw: ReturnType<typeof pipeline>, limitBackground = tri
       if (import.meta.env.MODE === 'measure') meter.seen.add(a.id)
       figure(p, g, a, c.blood !== false, c.motion?.sample(a, c.alpha))
     }
+    const actorEnd = p.count
     const position = c.motion?.sample(player, c.alpha) ?? player
     const rider = ride ? freight(p, g, ride, feet(p, position.x, position.y)) : undefined
     const wetStart = p.count
@@ -397,6 +399,13 @@ export function compose(draw: ReturnType<typeof pipeline>, limitBackground = tri
       (1 - day) * (g.weather === '雨' ? 0 : g.weather === '霧' ? 0.72 : 1),
       wetStart,
       wetEnd,
+      player.floor || day === 1
+        ? undefined
+        : {
+            start: actorStart,
+            end: actorEnd,
+            strength: (1 - day) * (g.weather === '雨' ? 0.86 : 1),
+          },
     )
   }
 }
