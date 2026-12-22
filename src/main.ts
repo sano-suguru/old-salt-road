@@ -875,15 +875,15 @@ function draw(g: Game, alpha: number) {
   )
   if (!pane && !building && settings.hints && !p.rest) {
     const pushing = teaching === 'push' && g.tick < hintUntil
-    const close =
+    const pushable =
       !p.ride &&
       (pushing || !settings.seen.includes('push')) &&
       g.actors.some(
         (a) => a.hp > 0 && canPush(a) && distance(a, p) < 3.6 && !barrier(g, p, a, 'sight'),
       )
     // 初回案内の途中で相手が跳躍に入ったり、戸を閉めて離れたりする。
-    if (pushing && !close) hintUntil = 0
-    if (close && !pushing) {
+    if (pushing && !pushable) hintUntil = 0
+    if (pushable && !pushing) {
       teach(g, 'push')
     } else if (g.tick >= hintUntil) {
       if (selected && !settings.seen.includes('actions')) teach(g, 'actions')
