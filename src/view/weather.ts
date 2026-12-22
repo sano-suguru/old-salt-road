@@ -78,6 +78,8 @@ export function gutter(p: Paint, g: Game, b: Prop) {
     patch(p, tip.x + 0.21, y - 0.11, 0.072, 0.56, 0.39, 0x769e9f)
   }
 }
+// 岸の音には水草が擦れる予告もあるため、実際に水面へ触る音だけを扱う。
+const surfaceEvents = new Set(['水音', '石の着水音', '棒で水を打つ', '水しぶき', '着水音'])
 export function weather(p: Paint, g: Game, c: Camera, homes: House[], visible: Prop[]) {
   const budget = limit[c.low || (c.level ?? 0) > 0 ? 'low' : 'normal']
   const raining = g.weather === '雨' && !g.player.floor
@@ -104,14 +106,15 @@ export function weather(p: Paint, g: Game, c: Camera, homes: House[], visible: P
       continue
     }
     if (age > 0.73) continue
-    const splash = s.name.includes('水') || s.name.includes('汲')
+    const surface = surfaceEvents.has(s.name)
+    const landing = surface || s.name === '落水'
+    const splash = landing || s.name === '水を汲む' || s.name === '船底から浸水'
     const chip = s.name.includes('割') || s.name.includes('壊')
     const spark = s.name.includes('盾') || s.name.includes('弾')
     if (!splash && !chip && !spark) continue
-    const landing = s.name === '落水' || s.name === '水音'
     const height = s.name === '落水' ? rainHeight(s.x, s.y, homes, nearby(g, s, 0)) : 0
     if (landing && marks < budget.marks) {
-      impact(p, s.x, s.y, height + 0.078, age)
+      impact(p, s.x, s.y, height + 0.078, age, surface ? g : undefined)
       marks++
     }
     const count = Math.min(9, budget.particles - n, chip ? budget.debris - chips : 9)
