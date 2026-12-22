@@ -1,3 +1,4 @@
+import { checkCorners } from './corners'
 import { checkRations } from './rations'
 import { pick, checkOrchards } from './gather'
 import { actions } from '../src/game/life'
@@ -91,7 +92,8 @@ export function checkValley(count: number) {
       console.log('検査済み', seed, '件', Math.round(performance.now() - begins), 'ms')
     try {
       const { land: g, metrics, lengths, raids, groups, facilities } = generateWithSurvey(seed)
-      if (count > 3) local.collect(g, raids, metrics.water)
+      const near = checkCorners(g, seed, raids)
+      if (count > 3) local.collect(g, raids, metrics.water, near)
       for (const area of population) {
         const village = groups.filter((q) => region(q.center) === area.id)
         const sites = facilities.filter((q) => region(q.center) === area.id)

@@ -1,3 +1,4 @@
+import { connected, neighborhood, type Site } from './corners'
 import { yards } from './market'
 import { orchard, checkGatheringSites } from './orchards'
 import { bluffs } from './bluffs'
@@ -41,7 +42,6 @@ import { furnish, distribute, orderedContainers, type Interior } from './interio
 
 export { generatorVersion }
 const village = centre('D')
-type Site = [name: string, x: number, y: number]
 type District = {
   sites: Site[]
   stock: Record<string, number>
@@ -220,7 +220,14 @@ type Put = (
   h?: number,
   floor?: number,
 ) => Prop
-function placeRegion(land: Land, area: string, seed: number, template: number, streets: Actor[]) {
+function placeRegion(
+  land: Land,
+  area: string,
+  seed: number,
+  template: number,
+  streets: Actor[],
+  map?: Land,
+) {
   const { x: cx, y: cy } = centre(area)
   const local = (x: number, y: number, floor = 0) => at(cx + x, cy + y, floor)
   const draw: Draw = (placeId, purpose, index = 0) =>
@@ -261,11 +268,13 @@ function placeRegion(land: Land, area: string, seed: number, template: number, s
   const seen = new Set<string>()
   // 猟師宅は戸口を閉めて裏口の横木に回れる家を一軒確保する。
   const protectedDoor = (index: number) => area === 'A' && index === 2
-  const targets = sites
-    .map(([name], i) => ({ name, i }))
-    .filter(({ name, i }) => i > 0 && !protectedDoor(i) && name !== '教会' && name !== '施療棟')
-  const centreIndex = targets[Math.floor(draw('houses', 'raid') * targets.length)]!.i
-  const [, raidX, raidY] = sites[centreIndex]!
+  const { index: centreIndex, neighbors } = neighborhood(
+    seed,
+    area,
+    sites,
+    draw('houses', 'raid'),
+    map,
+  )
   const roads = new Set<number>()
   for (const [index, [name, x, y]] of sites.entries()) {
     section = 'h' + index
@@ -292,7 +301,7 @@ function placeRegion(land: Land, area: string, seed: number, template: number, s
       // 門楼の横に荷車の通れる別の門を残す。
       entrance.name = '番所の戸'
     }
-    const nearby = raidY === y && Math.abs(x - raidX) < 16
+    const nearby = neighbors.has(index)
     const roll = draw(section, 'damage') * 8
     const raid =
       !publicHouse &&
@@ -631,7 +640,7 @@ function placeRegion(land: Land, area: string, seed: number, template: number, s
     Object.assign(actor, point, { home: pos(point) })
   }
   land.actors.push(...actors)
-  return houses[centreIndex]!
+  return { center: houses[centreIndex]!, neighbors: [...neighbors].map((i) => houses[i]!) }
 }
 
 function settleActors(g: Land, reserved: Set<Actor>) {
@@ -686,7 +695,7 @@ export function generateWithSurvey(seed: number) {
   }
   return result
 }
-function create(seed: number) {
+function assemble(seed: number, map?: Land, affected?: Set<string>) {
   const template = Math.floor(
     worldRoll(seed, {
       version: settlementVersion,
@@ -707,7 +716,9 @@ function create(seed: number) {
     props: [],
   }
   const streets: Actor[] = []
-  const raids = design.regions.map(({ id }) => placeRegion(g, id, seed, template, streets))
+  const raids = design.regions.map(({ id }) =>
+    placeRegion(g, id, seed, template, streets, affected?.has(id) ? map : undefined),
+  )
   masonry(g)
   shelters(g)
   lanes(g)
@@ -720,6 +731,25 @@ function create(seed: number) {
   roadside(g, seed)
   rampart(g, seed)
   secureApproach(g)
+  return { g, streets, raids }
+}
+
+function create(seed: number) {
+  let draft = assemble(seed)
+  // 石垣、柱、橋詰の置き場所は家の状態にも依存する。遮断された組だけを再判定する。
+  const affected = new Set<string>()
+  for (let attempt = 0; ; attempt++) {
+    const cut = draft.raids.filter(({ center, neighbors }) =>
+      neighbors.some((h) => !connected(draft.g, center, h)),
+    )
+    if (!cut.length) break
+    if (attempt === 3) throw new InvalidLayout('通りの被害を修復できない')
+    for (const { center } of cut) affected.add(center.id[0]!)
+    draft = assemble(seed, draft.g, affected)
+  }
+  const { g, streets } = draft
+  if (affected.size) g.repairs?.push('被害が広がる通りを補正')
+  const raids = draft.raids.map((v) => v.center)
   const reserved = new Set(
     g.actors.filter((a) => !a.id.includes('-dead') || ambushRole(a.id) === 1),
   )

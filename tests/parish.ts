@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { distance, type House, type Land, type Pos, type Prop } from '../src/game/model'
+import type { House, Land, Pos, Prop } from '../src/game/model'
 import { blocked, barrier, gap } from '../src/world/space'
 import { at } from '../src/world/terrain'
 
@@ -106,7 +106,7 @@ export function parish() {
     ford: [] as number[],
   }))
   let sheet: ReturnType<typeof grid> | undefined
-  function collect(g: Land, raids: House[], water: number) {
+  function collect(g: Land, raids: House[], water: number, near: ReadonlySet<House>) {
     const m = metrics[g.template!]!
     m.water.push(water)
     assert(
@@ -123,8 +123,7 @@ export function parish() {
         h.name === '施療棟'
       )
         continue
-      const neighbors = h.y === center.y && distance(h, center) < 16
-      const tally = neighbors ? m.near : m.other
+      const tally = near.has(h) ? m.near : m.other
       tally[h.history!]++
     }
     const town = g.props.filter((p) => p.house?.startsWith('D-'))

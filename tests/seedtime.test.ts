@@ -78,7 +78,7 @@ test('16　直前の地図で通れた経路を持ち越さず、計測に失敗
     items: [stack('spare', 'bandage')],
   })
   const routes = parish()
-  routes.collect(g, [], 0)
+  routes.collect(g, [], 0, new Set())
   expect(door.open).toBe(false)
   expect(routes.report()[0]?.包帯までの中央値と90百分位).toEqual([6, 6])
   // 同じ地点へ向かう別の地図では、出発点を囲む一歩目を全て塞ぐ。
@@ -93,7 +93,7 @@ test('16　直前の地図で通れた経路を持ち越さず、計測に失敗
     h: 1,
     items: [],
   })
-  expect(() => routes.collect(other, [], 0)).toThrow('村の収納か渡河点に届かない')
+  expect(() => routes.collect(other, [], 0, new Set())).toThrow('村の収納か渡河点に届かない')
   expect(other.props[0]?.open).toBe(false)
-  expect(() => routes.collect(g, [], 0)).not.toThrow()
+  expect(() => routes.collect(g, [], 0, new Set())).not.toThrow()
 })
