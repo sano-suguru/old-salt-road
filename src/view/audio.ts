@@ -177,6 +177,21 @@ function volumeAt(g: Game, n: Noise) {
   }
 }
 
+// 狼からの音が届かない側では、触った戸自体の金具を音源にする。
+// 窓を抜ける音と重ねず、戸一枚の減衰も、敵が調べる元の音も保つ。
+function latchAt(g: Game, n: Noise, actor: Actor | undefined) {
+  if (
+    actor?.combat?.special !== 'open' ||
+    actor.floor !== n.floor ||
+    audibility(g, g.player, n) >= 0
+  )
+    return n
+  const door = nearby(g, g.player, n.radius).find(
+    (b) => b.id === actor.combat?.entry && b.kind === 'door' && b.hp && !b.open,
+  )
+  return door ? { ...n, x: door.x, y: door.y } : n
+}
+
 function fromActor(n: Noise, a: Actor) {
   const source = caller(n)
   return source ? source === a : distance(a, n) < 0.1
@@ -231,7 +246,7 @@ function windups(g: Game, fresh: Noise[], loading: boolean) {
       radius,
     }
     // 別階から聞こえるときは、保存前と同じく格子の出口を音源にする。
-    const event = a.floor === g.player.floor ? source : throughGrate(g, source)
+    const event = a.floor === g.player.floor ? latchAt(g, source, a) : throughGrate(g, source)
     if (!event) continue
     const mix = volumeAt(g, event)
     if (mix)
@@ -311,10 +326,11 @@ function mixSound(
     )
       continue
     if (!actor && age > (duration ?? (priority ? 21 : 8))) continue
-    const mix = volumeAt(g, n)
+    const event = latchAt(g, n, actor)
+    const mix = volumeAt(g, event)
     if (!mix) continue
     const cue: Cue = {
-      event: n,
+      event,
       priority,
       until: actor?.windup ? g.tick + actor.windup : n.tick + (duration ?? (priority ? 21 : 46)),
       ...mix,
