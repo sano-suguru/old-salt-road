@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { savedVillage } from './saveFixture'
 import { actions, advanceLife } from '../src/game/life'
-import { advanceItems, stack, kit } from '../src/game/items'
+import { advanceItems, stack, kit, mass, transfer } from '../src/game/items'
 import { parse } from '../src/save/check'
 import { pos, type Actor, type Game, type Prop } from '../src/game/model'
 import { generate } from '../src/world/land'
@@ -202,6 +202,8 @@ test('朝の交換は一度だけ。足元の板と持ち板を合わせ、危�
   boards.items = [stack('plank1', 'plank')]
   g.player.items.push({ ...stack('plank2', 'plank', 2), slot: 'hand' })
   const trade = actions(g, tr)[1]!
+  expect(trade.name).toContain('うち足元1')
+  expect(trade.name).toContain('交換後 3.90 kg')
   const enemy = actor(g, '歩く死者')
   trade.start()
   expect(held(g, 'plank')).toBe(2)
@@ -312,4 +314,70 @@ test('解体を翌日に回した兎の再生は解体から36時間後、巣と
   g.time += 3600
   run(g, 1)
   expect(a.hp).toBe(12)
+})
+
+for (const [name, item, price] of [
+  ['渡守', 'bread', '1.70'],
+  ['炭焼き', 'cooked', '1.20'],
+] as const)
+  test('11A ' + name + '　食品が傷むと足元から払うため、同じ重量のまま確定しない', () => {
+    const g = village()
+    const tr = actor(g, name)
+    const food = stack('food', item)
+    food.expires = [g.time + 1]
+    g.player.items.push(food)
+    const floor = prop(g, 'bag', '置いた荷')
+    floor.items = [stack('drop', item)]
+    const before = structuredClone(g)
+    const stale = actions(g, tr)[1]!
+    expect(stale.name).toContain('交換後 ' + price + ' kg')
+    expect(g).toEqual(before)
+    g.time++
+    stale.start()
+    expect(g.notice).toContain('様子が変わった')
+    expect(g.player.items).toEqual(before.player.items)
+    expect(tr.traded).toBeUndefined()
+    expect(floor.items).toHaveLength(1)
+    const current = actions(g, tr)[1]!
+    const expected = item === 'bread' ? '2.00 kg' : '1.55 kg'
+    expect(current.name).toContain('交換後 ' + expected)
+    expect(current.name).toContain('足元')
+    current.start()
+    const restored = parse(JSON.stringify(g))
+    expect(restored.props).toHaveLength(0)
+    expect(restored.actors[0]!.traded).toBe(0)
+    expect(restored.notice).toContain(expected)
+    expect((mass(restored.player.items) / 1000).toFixed(2) + ' kg').toBe(expected)
+    expect(restored.player.items.find((i) => i.id === food.id)).toEqual(food)
+  })
+test('11A　手近な木箱や荷台から勝手に払わず、袋の空きや所有者が変わったときに持ち直す', () => {
+  const g = village()
+  const owner = actor(g, '渡守')
+  const box = prop(g, 'crate', '木箱')
+  box.x++
+  box.items = [stack('meal', 'bread')]
+  const cart = prop(g, 'cart', '荷車')
+  cart.x--
+  cart.items = [stack('cart-bread', 'bread')]
+  const offer = () => actions(g, owner)[1]!
+  expect(offer().name).toContain('パンがあと1必要')
+  transfer(g, 'meal', box)
+  const ready = offer()
+  transfer(g, 'meal', null)
+  ready.start()
+  expect(owner.traded).toBeUndefined()
+  expect(cart.items).toHaveLength(1)
+  const ground = g.props.find((b) => b.kind === 'bag')!
+  for (let i = 0; i < 8; i++) g.player.items.push(stack('pot-' + i, 'pot'))
+  const full = offer()
+  expect(full.name).toContain('袋に空きがない')
+  full.start()
+  expect(owner.traded).toBeUndefined()
+  expect(ground.items).toHaveLength(1)
+  transfer(g, 'pot-0', box)
+  const available = offer()
+  owner.hp = 0
+  available.start()
+  expect(ground.items).toHaveLength(1)
+  expect(held(g, 'rope')).toBe(0)
 })

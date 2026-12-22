@@ -2,7 +2,8 @@ import { lodging } from '../world/shelter'
 import { changed } from '../world/district'
 import { barrier, blocked, gap, move, nearby } from '../world/space'
 import { distance, notify, pos, sound, type Actor, type Game, type Prop } from './model'
-import { exchange, label, mass, stack } from './items'
+import { label, mass } from './catalog'
+import { exchange, exchangePlan } from './inventory'
 import { wisp } from './ecology'
 
 const day = 86400
@@ -50,20 +51,26 @@ export function residentActions(g: Game, a: Actor) {
   const talk = { name: '土地の話を聞く', run: () => notify(g, `${a.name}「${story}」`) }
   const reason = refusal(g, a)
   if (reason) return [talk, { name: reason, run: () => notify(g, reason) }]
-  // 板の三枚目など、足元から出す分は現在の携行重量に含まれない。
-  const held = g.player.items.reduce((count, s) => (s.item === take ? count + s.count : count), 0)
-  const weight =
-    mass(g.player.items) -
-    Math.min(n, held) * mass([stack('one', take)]) +
-    mass([stack('offer', give, m)])
+  // 期限内の食品と足元の束を、実際の引き渡しと同じ規則で選ぶ。
+  // life.actions は確定時にこの表示を作り直す。支払元や重量が変われば選び直す。
+  const cost = { [take]: n }
+  const goods = { [give]: m }
+  const plan = exchangePlan(g, cost, goods, true)
+  const ground = plan.booking?.parts.reduce(
+    (sum, part) => sum + (part.owner === g.player.id ? 0 : part.count),
+    0,
+  )
+  const source = ground ? (ground === n ? '（足元）' : '（うち足元' + ground + '）') : ''
+  const trade = `${label(take)}${n}${source}と${label(give)}${m}を交換`
+  const weight = plan.carrying ? '交換後 ' + (mass(plan.carrying) / 1000).toFixed(2) + ' kg' : ''
   return [
     talk,
     {
-      name: `${label(take)}${n} と ${label(give)}${m}を交換 · 交換後 ${(weight / 1000).toFixed(2)} kg`,
+      name: [trade, weight, plan.error].filter(Boolean).join(' · '),
       run: () => {
-        if (refusal(g, a) || !exchange(g, { [take]: n }, { [give]: m }, false, true)) return
+        if (refusal(g, a) || !exchange(g, cost, goods, false, true)) return
         a.traded = Math.floor((g.time - 21600) / day)
-        notify(g, `${a.name}「${story}」`)
+        notify(g, `${a.name}「${story}」　${weight}`)
       },
     },
   ]
