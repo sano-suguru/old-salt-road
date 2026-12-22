@@ -81,6 +81,11 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       // 視線を遮る家だけ、屋根を退けて手前の腰壁を残す。
       const open =
         h === current ||
+        // 回廊に入っても隣棟の軒で足元が隠れる。通路の中央が見えるまで手前の屋根を退ける。
+        (arcade &&
+          cut.has(arcade.id) &&
+          ((h.name === '施療棟' && obscures(p, arcade, h, 7)) ||
+            (h.name === '教会' && hidesChapel(p, arcade, h)))) ||
         (h.name === '教会' && hidesChapel(p, player, h)) ||
         (!h.floor &&
           [0, 1, 2, 3, 4, 5, 6].some(
