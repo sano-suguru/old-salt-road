@@ -85,6 +85,18 @@ function storageError(container: Prop, items: Stack[]) {
   return ''
 }
 
+// 横付けした舟や陸の荷車に積み替える場合は、乗っている舟の接岸も必要。
+export function cargoError(g: Game, container: Prop | null) {
+  if (container && container.kind !== 'boat' && container.kind !== 'cart') return ''
+  if (container?.kind === 'boat' && !landing(g, container)) return '荷物は接岸してから'
+  const p = g.player
+  if (!p.ride || p.ride === container?.id) return ''
+  const ride = nearby(g, p, 1.5).find((b) => b.id === p.ride)
+  if (ride?.kind !== 'boat') return ''
+  if (!container) return '舟の荷台に積むか、桟橋に降りて置く'
+  return landing(g, ride) ? '' : '荷物は接岸してから'
+}
+
 // 表示と確定の直前に同じ検査を通す。予測中は通番や通知も書き換えない。
 export function transferPlan(
   g: Game,
@@ -100,16 +112,8 @@ export function transferPlan(
   if (container && !accessible(g, container)) {
     return { error: '収納のそばで扱う' }
   }
-  if (container?.kind === 'boat' && !landing(g, container)) return { error: '荷物は接岸してから' }
-  if (p.ride && p.ride !== container?.id) {
-    const ride = nearby(g, p, 1.5).find((b) => b.id === p.ride)
-    if (ride?.kind === 'boat') {
-      if (!container) return { error: '舟の荷台に積むか、桟橋に降りて置く' }
-      // 舟を並べた場合に相手側の接岸だけで荷を移さない。
-      if ((container.kind === 'boat' || container.kind === 'cart') && !landing(g, ride))
-        return { error: '荷物は接岸してから' }
-    }
-  }
+  const docking = cargoError(g, container)
+  if (docking) return { error: docking }
   const carrying = clone(p.items)
   const storage = clone(container?.items ?? [])
   const depositing = carrying.some((i) => i.id === id)
