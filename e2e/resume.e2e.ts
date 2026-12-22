@@ -1,6 +1,9 @@
 import { projection } from '../src/view/projection'
 import { expect, test } from '@playwright/test'
 
+// S02で別のタブにフォーカスを移すため、headless shellではなく通常版を使う。
+test.use({ channel: 'chromium' })
+
 test('余白入力と停止中の経過を捨て、GPU復旧後に改めて再開する', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -144,4 +147,81 @@ test.describe('P02　画面端と余白', () => {
     await strike(1319, 759, true)
     await strike(40, 759, true)
   })
+})
+
+test('S02　生成待ち・攻撃直前にタブを離れ、入力と経過を捨てて再開する', async ({
+  page,
+  context,
+}) => {
+  const other = await context.newPage()
+  await page.bringToFront()
+  const session = await context.newCDPSession(page)
+  await page.clock.install()
+  await page.goto('/')
+  await session.send('Emulation.setFocusEmulationEnabled', { enabled: false })
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
+  const paused = page.getByRole('heading', { name: '一時停止' })
+  const state = () =>
+    page.evaluate(() => {
+      const { tick, player: p } = window.road
+      return { tick, hp: p.hp, x: p.x, y: p.y, stamina: p.stamina, guard: !!p.guard }
+    })
+  await click('世界を選ぶ')
+  await click('新しい世界を作る')
+  await page.getByLabel('シード').fill('518')
+  // 生成が一瞬で終わる環境でも、ゲーム開始前に確実に切り替える。
+  await page.evaluate(() => {
+    const send: typeof Worker.prototype.postMessage = Reflect.get(Worker.prototype, 'postMessage')
+    Worker.prototype.postMessage = function (data: unknown) {
+      Worker.prototype.postMessage = send
+      window.addEventListener('blur', () => send.call(this, data), { once: true })
+    }
+  })
+  await click('石橋村へ')
+  await other.bringToFront()
+  expect(await page.evaluate(() => document.hasFocus())).toBe(false)
+  await expect(paused).toBeVisible({ timeout: 45000 })
+  await page.bringToFront()
+  expect((await state()).tick).toBe(0)
+  await click('再開')
+  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 15000 })
+  await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 60000))
+
+  async function interrupt(hide: 'タブ' | '非表示') {
+    const before = await state()
+    await page.keyboard.down('w')
+    await page.mouse.move(800, 360)
+    await page.mouse.down()
+    if (hide === 'タブ') {
+      await other.bringToFront()
+      expect(await page.evaluate(() => document.hasFocus())).toBe(false)
+    } else {
+      // Chromiumのヘッドレス実行では別のタブでもvisibleが続くため、非表示は別に模す。
+      await page.evaluate(() => {
+        Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+    }
+    await expect(paused).toBeVisible()
+    await page.clock.fastForward(60000)
+    if (hide === 'タブ') await page.bringToFront()
+    else
+      await page.evaluate(() => {
+        Reflect.deleteProperty(document, 'hidden')
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+    await page.clock.fastForward(1000)
+    expect(await state()).toEqual(before)
+    await click('再開')
+    await page.clock.fastForward(36)
+    expect(await state()).toEqual({ ...before, tick: before.tick + 1 })
+    await page.mouse.up()
+    await page.keyboard.up('w')
+  }
+  await interrupt('タブ')
+  await interrupt('非表示')
+  // 同じ入力が再開後なら実際に受理される。
+  await page.mouse.click(800, 360)
+  await page.clock.fastForward(36)
+  expect((await state()).stamina).toBeLessThan(100)
 })
