@@ -1,8 +1,9 @@
+import { foldedStack, countertop, littleKey } from './dressings'
 import { bedstead } from './bedding'
 import { tap } from './tavern'
 import { imprint } from './sections'
 import { chest, cupboardBody, spare } from './woodwork'
-import type { House, Prop } from '../game/model'
+import type { House, Prop, Stack } from '../game/model'
 import { mat, noise } from './palette'
 import { type Paint, iron, oak, wood, beam, cream, dark } from './paint'
 
@@ -75,8 +76,12 @@ function crock(p: Paint, x: number, y: number, z: number, color: number) {
   p.ground(x, y, z + 0.35, 0.125, 0.125, dark)
 }
 
-function dish(p: Paint, x: number, y: number, z: number, item: string) {
+function dish(p: Paint, x: number, y: number, z: number, stack: Stack) {
+  const { item } = stack
   switch (item) {
+    case 'key':
+      imprint(p, littleKey, x, y, z)
+      break
     case 'knife':
       p.box(x, y, z, 0.18, 0.44, 0.056, steel, 0, 0.34)
       p.box(x + 0.095, y - 0.25, z, 0.132, 0.18, 0.145, beam, 0, 0.34)
@@ -99,8 +104,7 @@ function dish(p: Paint, x: number, y: number, z: number, item: string) {
     case 'cloth':
     case 'clean':
     case 'bandage':
-      p.box(x, y, z, 0.364, 0.407, 0.21, item === 'cloth' ? linen : 0xfff9db)
-      p.box(x, y, z + 0.095, 0.378, 0.426, 0.045, teal)
+      foldedStack(p, x, y, z, stack)
       break
     case 'whetstone':
     case 'iron':
@@ -138,8 +142,9 @@ function rack(p: Paint, b: Prop) {
   for (let i = 0; i < 4; i++) {
     const u = x + (i - 1.5) * 0.32
     p.box(u, y, 1.318, 0.093, 0.56, 0.085, iron)
-    const id = b.items[i]?.item
-    if (!id) continue
+    const stack = b.items[i]
+    if (!stack) continue
+    const id = stack.item
     const v = y + (i % 2 ? 0.23 : -0.23)
     if (['sword', 'greatsword'].includes(id)) {
       const height = id === 'greatsword' ? 1.31 : 1.06
@@ -165,7 +170,7 @@ function rack(p: Paint, b: Prop) {
       p.box(u, v, 0.35, 0.092, 0.126, 1.45, oak)
       p.box(u, v, 1.74, 0.153, 0.146, 0.25, id === 'club' ? wood : steel)
       if (id === 'bill' || id === 'poleaxe') p.box(u + 0.148, v, 1.71, 0.21, 0.111, 0.19, iron)
-    } else dish(p, u, v, 0.36, id)
+    } else dish(p, u, v, 0.36, stack)
   }
 }
 
@@ -224,8 +229,12 @@ function cupboard(p: Paint, b: Prop, home?: House) {
       for (let i = 0; i < 3; i++) p.box(x + 0.36, y, 1.703 + i * 0.074, 0.419, 0.446, 0.059, linen)
     }
   }
-  for (let i = 0; i < Math.min(9, b.items.length); i++) {
-    const id = b.items[i]!.item
+  const items = countertop(p, b)
+  for (let i = 0; i < Math.min(9, items.length); i++) {
+    const stack = items[i]!
+    const id = stack.item
+    // 教会の鉄槌は棚に斜めに立て掛けてある。
+    if (home?.name === '教会' && id === 'mace') continue
     const u = x + w * ((i % 3) - 1) * 0.292
     const z = [5 / 16, 12 / 16, 20 / 16][Math.floor(i / 3)]!
     if (
@@ -245,7 +254,7 @@ function cupboard(p: Paint, b: Prop, home?: House) {
           0.174,
           steel,
         )
-    } else dish(p, u, y, z, id)
+    } else dish(p, u, y, z, stack)
   }
 }
 
@@ -270,7 +279,7 @@ function logStand(p: Paint, b: Prop) {
       const burnt = item.litUntil !== undefined
       p.box(u, y, 1.13, 0.18, 0.22, burnt ? 0.14 : 0.28, burnt ? iron : 0xd6492e)
       p.box(u, y, 1.27, 0.2, 0.24, 0.06, burnt ? steel : 0xe9b858)
-    } else dish(p, x - 0.34, y, 0.25, item.item)
+    } else dish(p, x - 0.34, y, 0.25, item)
   }
   for (let j = 0; j < Math.min(3, logs) * 3; j++) {
     const length = 1.04 + noise(j, y) * 0.19

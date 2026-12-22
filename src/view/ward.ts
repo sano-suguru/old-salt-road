@@ -95,11 +95,7 @@ export function treatment(p: Paint, b: Prop, cut: boolean) {
       p.ground(x, y + h * 0.32, 0.54, w, 0.08, cream)
       return true
     case '薬棚':
-      numbered(p, x - 0.34, y, 1.711)
-      for (const d of [0.12, 0.44]) {
-        p.box(x + d, y, 1.71, 0.22, 0.24, 0.25, d < 0.4 ? 0x566d5e : 0xa35935)
-        p.box(x + d, y, 1.96, 0.12, 0.12, 0.08, oak)
-      }
+      numbered(p, x - 0.49, y, 27 / 16)
       // 麻布の切れ端を二枚だけ棚の側面に掛ける。
       for (const side of [-1, 1]) {
         p.box(x + side * w * 0.5, y - 0.07, 0.85, 0.081, h * 0.58, 0.79, 0xf5edda)
