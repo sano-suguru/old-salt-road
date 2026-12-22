@@ -22,7 +22,7 @@ import { isPatch } from '../world/masonry'
 import { patch } from './masonry'
 import { bridgehead } from './bridgehead'
 import { freight } from './freight'
-import { roadside } from './roadside'
+import { roadside, windbreak } from './roadside'
 import { firebed, furniture } from './furniture'
 import { distance, type Game, type Pos, type Prop, type House } from '../game/model'
 import { machine } from './mill'
@@ -243,6 +243,7 @@ export function prop(
   }
   if (treatment(p, b, cut)) return
   if (b.id.startsWith('road-')) {
+    if (b.name === '風倒木' && windbreak(p, g, b)) return
     const threats =
       b.kind === 'tree' && obstructing && attackers?.length
         ? attackers.filter((a) => prune(p, a, b))

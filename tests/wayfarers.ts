@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import design from '../data/design.json'
 import { label, validStack } from '../src/game/catalog'
 import { distance, region, type Land, type Pos, type Prop } from '../src/game/model'
-import { blocked, inside } from '../src/world/space'
+import { blocked, inside, fireBarrier, nearby, barrier } from '../src/world/space'
 import { water } from '../src/world/terrain'
 
 // 起点の東西に置いただけでは曲がり角や南北の街道を外す。全区間の線分へ垂線を下ろす。
@@ -23,8 +23,10 @@ function gap(p: Pos, points: Pos[]) {
 export function checkWayfarers(g: Land) {
   const signs = new Map<string, Prop>(),
     forks = new Map<string, number>()
-  const crates: Prop[] = []
+  const crates: Prop[] = [],
+    racks: Prop[] = []
   for (const b of g.props) {
+    if (b.kind === 'hearth' && b.name === '干し場') racks.push(b)
     if (b.kind !== 'sign' && b.kind !== 'crate') continue
     if (!b.id.startsWith('road-')) continue
     if (b.kind === 'crate') crates.push(b)
@@ -32,6 +34,33 @@ export function checkWayfarers(g: Land) {
       signs.set(b.id, b)
       if (b.id.endsWith('-cut-trace')) forks.set(b.id.slice(5, 7), Number(b.id.split('-')[2]))
     }
+  }
+  // 日常の生成を増やさず、1,000世界で各道標の手前と倒木の向こうの火床を調べる。
+  for (const b of signs.values()) {
+    if (!b.id.endsWith('-sign')) continue
+    const trace = signs.get(b.id.replace(/sign$/, 'trace'))!
+    const spot = { floor: trace.floor, x: (b.x + trace.x) / 2, y: (b.y + trace.y) / 2 }
+    assert(!blocked(g, spot) && distance(b, spot) <= 1.5 && !barrier(g, spot, b, 'sight'), b.id)
+  }
+  const sides = [
+    [0, -1],
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+  ] as const
+  assert(racks.length >= 2)
+  for (const b of racks) {
+    assert(
+      nearby(g, b, 0).some((p) => p.kind === 'roof' && p.hp > 0),
+      b.id,
+    )
+    assert(
+      sides.some(([x, y]) => {
+        const spot = { x: b.x + x, y: b.y + y, floor: b.floor }
+        return !blocked(g, spot) && !fireBarrier(g, spot, b)
+      }),
+      '火床に手が届かない ' + b.id,
+    )
   }
   assert.equal(crates.length, 14)
   const watchers = new Set<string>()

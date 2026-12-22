@@ -217,6 +217,20 @@ export function move(g: Land, p: Pos, dx: number, dy: number, radius = 0.3, craw
     if (dy && !obstructed(g, p.x, p.y + sy, p.floor, radius, crawl)) p.y += sy
   }
 }
+// 01B・09A。曲がり角では炉の一角が風倒木の木口に掛かる。調理も暖も、
+// 中心が幹の中にある干し場だけ、炉の手前の縁までの遮蔽を改めて調べる。
+export function fireBarrier(g: Land, from: Pos, hearth: Prop) {
+  const obstacle = barrier(g, from, hearth, 'sight')
+  if (obstacle?.name !== '風倒木' || hearth.name !== '干し場' || gap(hearth, obstacle) > 0)
+    return obstacle
+  const edge = {
+    x: Math.max(hearth.x - hearth.w / 2, Math.min(hearth.x + hearth.w / 2, from.x)),
+    y: Math.max(hearth.y - hearth.h / 2, Math.min(hearth.y + hearth.h / 2, from.y)),
+    floor: hearth.floor,
+  }
+  return barrier(g, from, edge, 'sight')
+}
+
 // 線分の各軸が矩形内にある区間を重ね、入口が一番近い遮蔽物を選ぶ。
 export function intercept(a: Pos, b: Pos, p: Prop) {
   let enter = 0,
