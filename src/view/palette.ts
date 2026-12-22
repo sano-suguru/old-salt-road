@@ -29,6 +29,7 @@ export const mat = {
   straw: 21,
   shake: 22,
   outcrop: 23,
+  boards: 24,
 }
 function soft(x: number, y: number, s: number) {
   const i = Math.floor(x / s),
@@ -68,9 +69,47 @@ function wick(x: number, y: number) {
   const heat = 4.85 - radius * 1.1 - Math.abs(1 - gap) * 0.5
   return flameColors[Math.max(0, Math.floor(heat))]!
 }
+// 地上の部屋。板幅は5〜8画素。継ぎ目をそろえず、木口に打った栓と節の縁を一段沈める。
+function floorboards(out: Uint8ClampedArray) {
+  const widths = [5, 6, 7, 6, 5, 8, 6, 6, 7, 8, 7, 5, 8, 6, 7, 6, 7, 5, 7, 6]
+  let y = 0
+  for (const width of widths) {
+    const shift = Math.floor(noise(y, 27) * 64)
+    for (let x = 0; x < size; x++) {
+      const u = (x + shift) % 64,
+        board = 2 * y + (((x + shift) % size) >> 6)
+      const shade = noise(board, 9)
+      const knot = u - 10 - Math.floor(noise(board, 17) * 43)
+      for (let i = 0; i < width; i++) {
+        const dy = i - (width >> 1)
+        const peg = (u === 2 || u === 61) && dy === 0
+        const oval = knot * knot + dy * dy * 8
+        const grain = noise(board * 11 + i, u >> 3)
+        const color =
+          i === 0 || u === 0
+            ? 0xb4afa1
+            : peg || (oval < 5 && shade < 0.36)
+              ? 0x887769
+              : (i === 1 && grain > 0.18) || (shade < 0.36 && oval < 25)
+                ? 0xf4f0e5
+                : shade * 0.6 + grain * 0.4 > 0.46
+                  ? 0xe6e1d7
+                  : 0xd2ccc1
+        const offset = 4 * ((mat.boards * size + y + i) * size + x)
+        out[offset] = color >> 16
+        out[offset + 1] = (color >> 8) & 255
+        out[offset + 2] = color & 255
+        out[offset + 3] = 255
+      }
+    }
+    y += width
+  }
+}
+
 export function palette() {
   const out = new Uint8ClampedArray(size * size * 4 * Object.keys(mat).length)
   foliage(out, size, mat.grass)
+  floorboards(out)
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++) {
       function put(layer: number, c: number, t = 1, a = 1) {

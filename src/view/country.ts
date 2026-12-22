@@ -79,8 +79,8 @@ export function building(
     w + 0.19,
     height + 0.19,
     0.135,
-    h.floor ? 0x737f74 : 0xb48e60,
-    h.floor ? mat.stone : mat.wood,
+    h.floor ? 0x737f74 : 0xad875c,
+    h.floor ? mat.stone : mat.boards,
   )
   if (!h.floor) homestead(p, h, cut, modern, backyards, trim)
 }
