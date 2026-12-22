@@ -10,7 +10,13 @@ import { valley518 } from './valleyFixture'
 import { visitLanding } from './marsh'
 
 test('01A　街道から番小屋と曳き舟の小屋の裏木戸を抜け、縄を桟橋へ届ける', () => {
-  const { g, boat, rope } = visitLanding(start(valley518(), 518, '従士'))
+  const { g, boat, rope, bagId, shelfId } = visitLanding(start(valley518(), 518, '従士'))
+  const stock = (id: string) => g.props.find((b) => b.id === id)!.items
+  expect(stock(bagId).map((s) => [s.item, s.count])).toEqual([
+    ['bread', 3],
+    ['torch', 1],
+  ])
+  expect(stock(shelfId)).toEqual([])
   expect(boat.items).toContainEqual(rope)
   expect(g.player.items.some((s) => s.id === rope.id)).toBe(false)
   expect(g.player.hp).toBeGreaterThan(0)
