@@ -62,7 +62,13 @@ it('点検水路の流れは石縁の内側だけで動き、低画質でも手�
   const frame = (t: number) => {
     p.faces = []
     p.start(camera, t)
-    cellars(bg, p, all, new Set(), false)
+    cellars(
+      bg,
+      p,
+      all.filter((b) => b.kind !== 'crate'),
+      new Set(),
+      false,
+    )
     return p.faces
   }
   const first = frame(0),
@@ -90,4 +96,32 @@ it('納骨堂の壁や灯りには介入しない', () => {
   expect(all.some((b) => b.name === '鉄格子')).toBe(true)
   expect(cellars(bg, p, all, cut, true)).toBeUndefined()
   expect(cut.size + bg.faces.length + p.used).toBe(0)
+})
+
+it('木箱と炭箱を移しても壁、床、照明はずれず、背景の再利用中も炭箱は追従する', () => {
+  const { center, all } = room('A')
+  const scene = structuredClone(all)
+  const box = scene.find((b) => b.name === '木箱')!
+  const store = scene.find((b) => b.name === '炭箱')!
+  function draw(rebuild: boolean) {
+    const bg = new Capture(),
+      p = new Capture()
+    const camera = { ...center, k: 16, angle: 30, alpha: 0, low: false }
+    bg.start(camera, 0)
+    p.start(camera, 0)
+    cellars(bg, p, scene, new Set(), rebuild)
+    return { floor: bg.faces, lamps: Array.from(p.lamps), box: p.faces }
+  }
+  const first = draw(true)
+  box.x += 2
+  box.y += 1
+  store.x++
+  const after = draw(true)
+  expect(after.floor).toEqual(first.floor)
+  expect(after.lamps).toEqual(first.lamps)
+  const next = draw(false)
+  expect(next.floor).toHaveLength(0)
+  expect(next.box).toEqual(after.box)
+  expect(next.box.length).toBeGreaterThan(0)
+  expect(next.box[0]![0]).toBeCloseTo(first.box[0]![0] + 1)
 })
