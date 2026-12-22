@@ -1,3 +1,6 @@
+import { rays, type Occlusion } from './lighting'
+import { localLight, spill } from './spill'
+import { limit } from './pixels'
 import { Figures, layers as bodyLayers, prepareSlices, sliceShader } from './slices'
 import { H, W, present } from './pixels.ts'
 import { mat, palette, size } from './palette.ts'
@@ -47,14 +50,17 @@ in vec3 shadow;
 in vec3 world;
 uniform sampler2D depth;
 uniform vec3 ambient;
-uniform vec4 lamps[6];
+${localLight}
+uniform int lampCount;
 uniform vec2 center;
 uniform float mist;
 uniform float waterTime;
 uniform vec2 clouds;
 uniform bool silhouette;
-out vec4 outputColor;
+layout(location=0) out vec4 outputColor;
+layout(location=1) out vec4 surface;
 void main(){
+ surface=vec4(0.);
  if(silhouette){
    if(map.z!=0.||mod(gl_FragCoord.x+gl_FragCoord.y,2.)<1.)discard;
    outputColor=vec4(1.,.83,.52,1.);
@@ -73,13 +79,11 @@ void main(){
   float cloud=smoothstep(-.8,.84,sin(q.x+sin(q.y))+cos(q.y*1.7)+.32*cos(2.2*q.x-q.y));
   light*=1.-vec3(.24,.18,.10)*clouds.y*cloud;
  }
- for (int i=0;i<6;i++){
- vec3 d=(world-lamps[i].xyz);
- float power=max(0.,1.-dot(d,d)*.048);
- light+=vec3(1.,.61,.22)*power*power*lamps[i].w;
- }
+ for (int i=0;i<lampCount;i++)light+=glow(i,world-lamps[i].xyz);
+ float fog=clamp(distance(center,world.xy)*mist,0.,.7);
+ surface=vec4(c*(1.-fog)*tile.a,1.);
  c=c*light+vec3(.028,.042,.059)*shade;
- c=mix(c,vec3(.68,.72,.7)*ambient,clamp(distance(center,world.xy)*mist,0.,.7));
+ c=mix(c,vec3(.68,.72,.7)*ambient,fog);
  }
  outputColor=vec4(c,1.)*tile.a;
 }
@@ -139,10 +143,10 @@ export class Batch {
 
 export const margin = 72
 export function pipeline(gl: WebGL2RenderingContext) {
-  function program(fragment: string) {
+  function program(fragment: string, sourceVertex = vertex) {
     const p = gl.createProgram()
     for (const [type, source] of [
-      [gl.VERTEX_SHADER, vertex],
+      [gl.VERTEX_SHADER, sourceVertex],
       [gl.FRAGMENT_SHADER, fragment],
     ] as const) {
       const s = gl.createShader(type)!
@@ -227,6 +231,26 @@ export function pipeline(gl: WebGL2RenderingContext) {
       [gl.COLOR_ATTACHMENT0, gl.RGBA8],
       [gl.DEPTH_ATTACHMENT, gl.DEPTH_COMPONENT24],
     ] as const) {
+      if (target === scenery && attachment === gl.DEPTH_ATTACHMENT) {
+        // 深度と、局所光を掛ける前の素材色を保存する。日陰と雲を含む環境光は従来の色面に焼く。
+        for (const [unit, slot, storage] of [
+          [gl.TEXTURE4, gl.DEPTH_ATTACHMENT, gl.DEPTH_COMPONENT24],
+          [gl.TEXTURE5, gl.COLOR_ATTACHMENT1, gl.RGBA8],
+        ] as const) {
+          gl.activeTexture(unit)
+          setupTexture(gl.TEXTURE_2D)
+          gl.texStorage2D(gl.TEXTURE_2D, 1, storage, W + extra, H + extra)
+          gl.framebufferTexture2D(
+            gl.FRAMEBUFFER,
+            slot,
+            gl.TEXTURE_2D,
+            gl.getParameter(gl.TEXTURE_BINDING_2D),
+            0,
+          )
+        }
+        gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1])
+        continue
+      }
       const r = gl.createRenderbuffer()
       gl.bindRenderbuffer(gl.RENDERBUFFER, r)
       gl.renderbufferStorage(gl.RENDERBUFFER, format, W + extra, H + extra)
@@ -253,6 +277,7 @@ export function pipeline(gl: WebGL2RenderingContext) {
   const location = (key: string) => gl.getUniformLocation(lit, key)
   const ambient = location('ambient'),
     lamps = location('lamps'),
+    lampCount = location('lampCount'),
     mist = location('mist'),
     water = location('waterTime'),
     clouds = location('clouds'),
@@ -262,7 +287,9 @@ export function pipeline(gl: WebGL2RenderingContext) {
     extent = location('extent'),
     center = location('center'),
     sunCenter = gl.getUniformLocation(sun, 'center')
+  const illuminate = spill(gl, program)
   gl.useProgram(lit)
+  gl.uniform1i(location('reach'), 3)
   gl.uniform1i(location('depth'), 1)
   const slices = prepareSlices(gl, lit)
   function mesh() {
@@ -289,6 +316,7 @@ export function pipeline(gl: WebGL2RenderingContext) {
     heroEnd = 0,
     wind = 0,
     bank = 0,
+    mask?: Occlusion,
   ) => {
     const { x, y, k, angle } = camera
     const p = projection(angle, k),
@@ -314,6 +342,22 @@ export function pipeline(gl: WebGL2RenderingContext) {
     gl.uniform2f(offset, -dx, -dy)
     gl.uniform3fv(ambient, light)
     gl.uniform4fv(lamps, lights)
+    let count = 0
+    while (count < limit.normal.lights && lights[count * 4 + 3]! > 0) count++
+    if (mask?.dirty) {
+      gl.activeTexture(gl.TEXTURE3)
+      gl.texSubImage2D(
+        gl.TEXTURE_2D,
+        0,
+        0,
+        0,
+        rays * 4,
+        count,
+        gl.RED,
+        gl.UNSIGNED_BYTE,
+        mask.reach,
+      )
+    }
     gl.uniform1f(mist, fog)
     // 予兆の間に流れが一周期だけ進み、いつもの速さに戻る。
     const surge = wind * wind * (3 - 2 * wind)
@@ -336,6 +380,7 @@ export function pipeline(gl: WebGL2RenderingContext) {
       gl.viewport(0, 0, W + margin * 2, H + margin * 2)
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
       gl.useProgram(lit)
+      gl.uniform1i(lampCount, 0)
       gl.uniform2f(center, cx, cy)
       gl.uniform2f(extent, W / 2 + margin, -H / 2 - margin)
       gl.drawElements(gl.TRIANGLES, background.count * 6, gl.UNSIGNED_INT, 0)
@@ -357,6 +402,11 @@ export function pipeline(gl: WebGL2RenderingContext) {
       gl.NEAREST,
     )
     gl.viewport(0, 0, W, H)
+    if (count) {
+      illuminate(count, lights, axis.x / k, side.x / k, k, dx, dy, sx, sy)
+      gl.useProgram(lit)
+    }
+    gl.uniform1i(lampCount, count)
     gl.uniform2f(extent, W / 2, -H / 2)
     upload(batch)
     // 自分の背面を誤って着色しないよう、背景と他者の深度だけを先に用意。

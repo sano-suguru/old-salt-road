@@ -16,7 +16,8 @@ import { Paint, type Camera, cream } from './paint'
 import { building, land } from './country'
 import { sight } from './aim'
 import { feet, figure } from './figures'
-import { bowLight, freight } from './freight'
+import { Occlusion } from './lighting'
+import { freight } from './freight'
 import { fallWarning, prop, prune } from './props'
 import { weather } from './weather'
 import { mat } from './palette'
@@ -44,6 +45,7 @@ export function createScene(gl: WebGL2RenderingContext) {
 
 export function compose(draw: ReturnType<typeof pipeline>) {
   const p = new Paint()
+  const mask = new Occlusion()
   const bg = new Paint(),
     waves = new Paint()
   let world: Game | undefined
@@ -53,7 +55,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
     origin = { x: 0, y: 0, floor: 0 }
   return (g: Game, c: Camera) => {
     const t = (g.tick + c.alpha) / 30
-    p.start(c, t)
+    p.start(c, t, g)
     const player = g.player,
       eye = { x: c.x, y: c.y, floor: player.floor }
     const radius = c.k === 12 ? 46 : c.k === 16 ? 36 : 27
@@ -159,12 +161,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
         state += '/' + b.id + ':' + [b.hp, b.open, b.barred].join(',')
       if ((b.kind === 'tree' || b.kind === 'apple') && prune(p, g, b)) state += '*' + b.id
       if (b.kind === 'apple' && (b.ready ?? 0) > g.time) state += '~' + b.id
-      if (b.kind === 'hearth' && (b.fuel ?? 0) > g.time) state += '!' + b.id
     }
-    if (player.items.some((i) => i.slot === 'off' && (i.litUntil ?? 0) > g.time))
-      state += '/' + Math.round(player.x) + '/' + Math.round(player.y)
-    if (ride?.kind === 'boat' && bowLight(g))
-      state += '/bow/' + ride.angle + '/' + Math.round(player.x) + '/' + Math.round(player.y)
     const rebuild = shifted || state !== key
     if (rebuild) {
       key = state
@@ -292,6 +289,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       ambient[1] = 0.65
       ambient[2] = 0.69
     }
+    mask.update(g, p.lamps, p.used, rebuild)
     if (import.meta.env.MODE === 'measure') meter.prepare.push(performance.now() - meter.start)
     draw(
       p,
@@ -306,6 +304,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       heroEnd,
       wind,
       bank,
+      mask,
     )
   }
 }
