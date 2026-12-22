@@ -132,3 +132,25 @@ test('地下の寝具は階段の相手側がない場合や地上で袋小路�
     expect(pos(g.player), route).toEqual(pos(route === 'free' ? bed : g.spawn))
   }
 })
+
+test('地下の帰還先から地上へ出た後の唯一の通路も木箱で塞げない', () => {
+  const { g, part, gate } = farmhouse()
+  g.generatorVersion = 2
+  const bottom = part('stairs', 'down', 511, 1500, 1, 1)
+  bottom.floor = -1
+  bottom.to = at(511, 1500)
+  part('stairs', 'up', 511, 1500, 1, 1).to = pos(bottom)
+  const bed = part('bed', 'below', 511, 1501, 1, 1)
+  bed.floor = -1
+  g.player.bed = bed.id
+  part('wall', 'left-hall', 509, 1503.5, 4, 0.2)
+  part('wall', 'right-hall', 513.5, 1503.5, 3, 0.2)
+  Object.assign(g.player, at(511.5, 1504.5))
+  const site = at(511.5, 1503.5)
+  expect(preview(g, 'crate', site, 0).error).toContain('退路')
+  expect(preview(g, 'door', site, 0).error).toBe('')
+  expect(gate.open).toBeUndefined()
+  g.player.hp = 0
+  respawn(g, '工兵')
+  expect(pos(g.player)).toEqual(pos(bed))
+})

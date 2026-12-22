@@ -1,3 +1,5 @@
+import { respawn } from '../src/game/simulation'
+import { changed } from '../src/world/district'
 import { cutHut } from '../src/view/cut'
 import { Paint } from '../src/view/paint'
 import { reach } from '../src/ui/interact'
@@ -215,4 +217,63 @@ it('10　床を敷けない地下の既設扉は、従来の保存からも補�
   finish(loaded, 120)
   expect(frame.barred).toBe(false)
   expect(frame.hp).toBe(40)
+})
+
+it.each([10, 28])('11B %imの長屋の反対端を屋外とみなさず、壁で最後の出口を塞がせない', (width) => {
+  const g = site()
+  const door = build(g, width)
+  const x = width - 2
+  g.player.bed = put(g, 'bed', 0, 1).id
+  door.hp = 0
+  Object.assign(g.player, cell(x, 3))
+  expect(preview(g, 'door', cell(x, 2), 2).error).toBe('')
+  expect(preview(g, 'wall', cell(x, 2), 2).error).toContain('退路')
+})
+
+it('土の中庭を抜けて最後の出口を探し、柱の間を岩が塞ぐと帰還を避ける', () => {
+  const g = site()
+  g.spawn = cell(-4, 2)
+  // 22×5m、床は外周の一列だけ。東西の中央に1mずつ開ける。
+  for (let x = 0; x < 22; x++) {
+    for (let y = 0; y < 5; y++) if (!x || x === 21 || !y || y === 4) put(g, 'floor', x, y)
+    put(g, 'wall', x, 0)
+    put(g, 'wall', x, 4, 2)
+  }
+  for (const y of [0, 1, 3, 4]) {
+    put(g, 'wall', 0, y, 3)
+    put(g, 'wall', 21, y, 1)
+  }
+  put(g, 'post', 0, 2)
+  put(g, 'post', 0, 2, 3)
+  Object.assign(g.player, cell(1, 1))
+  const bed = put(g, 'bed', 0, 1)
+  g.player.bed = bed.id
+  Object.assign(g.player, cell(22, 2))
+  const east = () => preview(g, 'wall', cell(21, 2), 1)
+  // 西側の柱の間は82cm。東側を閉じても外へ出られる。
+  expect(east().error).toBe('')
+  const stone: Prop = {
+    ...cell(0, 2),
+    x: 509,
+    w: 0.3,
+    h: 0.3,
+    hp: 1,
+    items: [],
+    kind: 'stone',
+    id: 'rock',
+    name: '岩',
+  }
+  addProp(g, stone)
+  expect(preview(g, 'door', cell(21, 2), 1).error).toBe('')
+  const wall = east()
+  expect(wall.error).toContain('退路')
+  addProp(g, { ...wall.b, id: uid(g) })
+  g.player.hp = 0
+  respawn(g, '従士')
+  expect(pos(g.player)).toEqual(g.spawn)
+  stone.hp = 0
+  changed(g, stone)
+  g.player.hp = 0
+  respawn(g, '工兵')
+  expect(pos(g.player)).toEqual(pos(bed))
 })
