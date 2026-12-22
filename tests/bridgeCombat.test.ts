@@ -101,13 +101,19 @@ for (const job of ['従士', '弓兵', '工兵', '修道騎士'] as const)
           g,
           input(
             name === 'axe' ? gate : walker,
-            name === 'bow' ? i === stable : name !== 'sword' && i === 1,
-            name === 'sword' || (name === 'bow' && i <= stable),
+            name === 'bow' ? i === stable + 1 : name !== 'sword' && i === 1,
+            name === 'sword' || (name === 'bow' && i <= stable + 1),
           ),
         )
         if (name === 'bow' && i === stable - 1) expect(p.angle).not.toBe(0)
+        // 安定した一枚を見てから放つ。17・24 tick目に初めて水平になる。
         if (name === 'bow' && i === stable) {
           expect(p.angle).toBe(0)
+          expect(arrows()).toBe(before)
+        }
+        if (name === 'bow' && i === stable + 1) {
+          expect(p.angle).toBe(0)
+          expect(g.shots[0]!.dy).toBe(0)
           expect(arrows()).toBe(before - 1)
           expect(p.stamina).toBe(82)
         }
