@@ -1,0 +1,141 @@
+import { expect } from '@playwright/test'
+import { writeFile } from 'node:fs/promises'
+import { test } from './turn'
+
+for (const route of ['石橋', '浅瀬'])
+  test('13 ' + route + 'から鐘楼を見つけ、前庭を抜けて正門へ', async ({ page }, info) => {
+    await page.goto('/e2e/frames.ts')
+    const shots = await page.evaluate(async (bridge) => {
+      const { generate } = await import('../src/world/land.ts')
+      const { start, step } = await import('../src/game/simulation.ts')
+      const { at } = await import('../src/world/terrain.ts')
+      const { distance } = await import('../src/game/model.ts')
+      const { altitude } = await import('../src/world/elevation.ts')
+      const { compose } = await import('../src/view/scene.ts')
+      const { pipeline } = await import('../src/view/batch.ts')
+      const { projection } = await import('../src/view/projection.ts')
+      const { readPixels } = await import('./frames.ts')
+      const g = start(generate(518), 518, '従士')
+      const p = g.player
+      const bell = g.props.find((b) => b.id === 'D-bell')!
+      const base = altitude(g, bell)
+      const canvas = document.createElement('canvas')
+      canvas.width = 640
+      canvas.height = 360
+      const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true })!
+      const render = pipeline(gl)
+      const images: {
+        name: string
+        png: string
+        cross: number
+        bowl: number
+        k: number
+        check: boolean
+      }[] = []
+      function walk(x: number, y: number) {
+        const aim = at(x, y)
+        const end = g.tick + Math.ceil(distance(p, aim) * 24) + 45
+        while (g.tick < end && distance(p, aim) > 0.115 && p.hp) {
+          const run = bridge
+            ? p.stamina > 28
+            : g.actors.some((a) => a.name.includes('死者') && distance(p, a) < 7)
+          step(g, { x: x - p.x, y: y - p.y, aim, attack: false, guard: false, run, push: false })
+        }
+        if (distance(p, aim) > 0.115 || !p.hp) throw Error('足場 ' + [x, y, p.x, p.y, p.hp])
+      }
+      let name = '',
+        check = false
+      const draw = compose((...args) => {
+        render(...args)
+        const png = canvas.toDataURL().split(',')[1]!
+        const shot = { name, png, cross: 0, bowl: 0, k: args[2].k, check }
+        images.push(shot)
+        if (!check) return
+        const normal = readPixels(gl, 640, 360)
+        const { angle, k } = args[2]
+        const split =
+          180 +
+          projection(angle, k).project(bell.x - p.x, bell.y - p.y, 12 + base - altitude(g, p)).y
+        // 静止面の十字架と動く鐘の面だけを塗り替えて再描画。影と深度を変えない。
+        for (const part of [args[7]!, args[0]]) {
+          const { data, count } = part
+          for (let i = 0; i < count * 28; i += 7) {
+            if (
+              Math.abs(data[i]! - bell.x) < 1.1 &&
+              Math.abs(data[i + 1]! - bell.y) < 1 &&
+              data[i + 2]! >= base + (part === args[0] ? 7.5 : 15.55)
+            )
+              data[i + 4] = 0xff00ff
+          }
+        }
+        render(...args)
+        const probe = readPixels(gl, 640, 360)
+        for (let i = 0; i < probe.length; i++)
+          if (normal[i] !== probe[i]) {
+            if (i >= 359 * 640) throw Error(name + ' 塔の先が上端にかかった')
+            if (359 - Math.floor(i / 640) < split) shot.cross++
+            else shot.bowl++
+          }
+      })
+      function take(id: string, angle: number, k: number, light = 'day') {
+        name = [id, angle, k, light].join('-')
+        check = id === 'bridge' || id === 'east' || id === 'bank'
+        const { weather, time } = g
+        g.weather = light === 'fog' ? '霧' : '晴れ'
+        if (light === 'dusk') g.time = 18.93 * 3600
+        draw(g, { x: p.x, y: p.y, angle, k, alpha: 0, low: false })
+        Object.assign(g, { weather, time })
+      }
+      function tower(id: string, angle: number) {
+        for (const k of [12, 16, 24]) take(id, angle, k)
+        for (const light of ['fog', 'dusk']) take(id, angle, 16, light)
+      }
+      if (bridge) {
+        walk(526, 1509)
+        walk(535, 1509)
+        walk(541, 1512)
+        walk(548, 1512)
+        walk(555, 1511)
+        walk(561, 1511)
+        tower('bridge', 120)
+        walk(566, 1511)
+        take('bank', 30, 12)
+        walk(576, 1510)
+        for (const light of ['day', 'fog', 'dusk']) take('west', 30, 16, light)
+        walk(582, 1510)
+        take('yard', 30, 24)
+      } else {
+        walk(513, 1511)
+        walk(513, 1527)
+        walk(553, 1527)
+        walk(553, 1540)
+        walk(568, 1540)
+        walk(568, 1527)
+        walk(582, 1527)
+        take('south', 210, 16)
+        walk(602, 1527)
+        walk(602, 1518)
+        tower('east', 210)
+        walk(602, 1508)
+        take('ward', 300, 16)
+        walk(594, 1508)
+      }
+      walk(588, 1507)
+      if (!g.discoveries?.includes(bell.house!)) throw Error('教会が地図に記されなかった')
+      take('door', 30, 16)
+      return images
+    }, route === '石橋')
+    await Promise.all(
+      shots.map(({ name, png, cross, bowl, check }) => {
+        if (check) console.log(name, cross, bowl)
+        return writeFile(info.outputPath(name + '.png'), Buffer.from(png, 'base64'))
+      }),
+    )
+    const towers = shots.filter((s) => s.check)
+    expect(towers).toHaveLength(route === '石橋' ? 6 : 5)
+    // 同じ形なら面積は倍率の二乗に比例。石橋の拡大時だけ、鐘の大半が下端で切れる。
+    for (const { name, k, cross, bowl } of towers) {
+      expect(cross, name).toBeGreaterThan(k * k * 0.37)
+      if (route !== '石橋' || k !== 24) expect(bowl, name).toBeGreaterThan(k * k * 0.84)
+    }
+  })

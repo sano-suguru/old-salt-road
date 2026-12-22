@@ -78,40 +78,54 @@ function rose(p: Paint, x: number, y: number, z: number, s: number) {
   p.box(x, y + s * 0.13, z - 0.15, 0.29, 0.1, 0.3, cream)
 }
 
+// 金具の端と交点に箔を残す。破風では同じ形を壁に固定する。
+function cross(p: Paint, x: number, y: number, z: number, angle = 0) {
+  const bar = (u: number, v: number, w: number, h: number, d: number, c: number) =>
+    p.box(x + u * Math.cos(angle), y + u * Math.sin(angle), z + v, w, d, h, c, 0, angle)
+  bar(0, 0, 0.16, 1.52, 0.16, iron)
+  bar(0, 0.83, 1.37, 0.17, 0.17, iron)
+  for (const s of sides) bar(s * 0.61, 0.78, 0.15, 0.27, 0.22, gold)
+  bar(0, 1.36, 0.25, 0.16, 0.23, gold)
+  bar(0, 0.78, 0.27, 0.27, 0.24, 0xffda7a)
+}
+
 function tower(p: Paint, x: number, y: number) {
-  p.box(x, y, 3.5, 3.45, 3.45, 4.5, lime, mat.plaster)
+  p.box(x, y, 3.5, 3.45, 3.45, 4.13, lime, mat.plaster)
   for (const s of sides) {
     for (const t of sides) {
-      p.box(x + s * 1.54, y + t * 1.54, 3.5, 0.54, 0.54, 7, lime, mat.plaster)
-      for (const z of [7.78, 10.15]) p.box(x + s * 1.54, y + t * 1.54, z, 0.73, 0.73, 0.21, rock)
+      p.box(x + s * 1.54, y + t * 1.54, 3.5, 0.46, 0.46, 7.41, lime, mat.plaster)
+      for (const z of [7.48, 10.56]) p.box(x + s * 1.54, y + t * 1.54, z, 0.73, 0.73, 0.21, rock)
     }
     for (const u of sides) {
-      lancet(p, x + 0.53 * u, y + s * 1.73, 6.26, 0.57)
-      lancet(p, x + s * 1.73, y + 0.53 * u, 6.26, 0.57, true)
+      lancet(p, x + 0.53 * u, y + s * 1.73, 6, 0.54)
+      lancet(p, x + s * 1.73, y + 0.53 * u, 6, 0.54, true)
     }
     for (const t of sides) {
-      p.rod(x + t * 1.35, y + s * 1.5, 9.52, -t * 0.91, 0, 0.84, 0.17, beam)
-      p.rod(x + s * 1.5, y + t * 1.35, 9.52, 0, -t * 0.91, 0.84, 0.17, beam)
+      p.rod(x + t * 1.35, y + s * 1.5, 9.93, -t * 0.91, 0, 0.84, 0.17, beam)
+      p.rod(x + s * 1.5, y + t * 1.35, 9.93, 0, -t * 0.91, 0.84, 0.17, beam)
     }
   }
-  for (const z of [5.7, 7.95, 10.36]) p.box(x, y, z, 3.93, 3.93, 0.16, joint)
-  p.box(x, y, 10.52, 4.11, 4.11, 0.18, slate)
+  for (const z of [5.7, 7.64, 10.77]) p.box(x, y, z, 3.93, 3.93, 0.16, joint)
+  p.box(x, y, 10.93, 4.11, 4.11, 0.18, slate)
   for (let i = 0; i < 23; i++) {
     const width = 4.1 - i * 0.17
     p.box(
       x,
       y,
-      10.7 + 0.21 * i,
+      11.11 + 0.17 * i,
       width,
       width,
-      0.221,
+      0.171,
       tone(copper, i % 5 === 0 ? 0.74 : 1),
       mat.tile,
     )
   }
-  p.box(x, y, 15.48, 0.1, 0.1, 1.24, iron)
-  p.rod(x - 0.42, y, 16.27, 0.84, 0, 0, 0.12, gold)
-  p.box(x, y, 15.53, 0.29, 0.29, 0.27, gold)
+  for (const s of sides)
+    for (const t of sides)
+      p.rod(x + s * 2.08, y + t * 2.08, 11.2, -s * 1.87, -t * 1.87, 3.8, 0.086, 0x72a091)
+  p.box(x, y, 15, 0.36, 0.36, 0.2, gold)
+  // 腕が四方から同じ幅で見えるよう、屋根の金具は壁面から15度振って留める。
+  cross(p, x, y, 15.2, Math.PI / 12)
 }
 
 function nave(p: Paint, h: House) {
@@ -167,6 +181,7 @@ function nave(p: Paint, h: House) {
         mat.plaster,
       )
     rose(p, x, y + s * (half + 0.187), 5, s)
+    cross(p, x, y + s * (half + 0.206), 6.29)
     for (const t of sides) {
       p.box(x + t * 1.1, y + s * (half + 0.2), 0.08, 0.28, 0.44, 2.05, rock, mat.stone)
       p.rod(x + t * 1.1, y + s * (half + 0.33), 2.11, -t * 1.1, 0, 1.12, 0.24, joint)
@@ -282,6 +297,18 @@ export function paved(h: House, x: number, y: number) {
 export function chapel(p: Paint, h: House, cut: boolean) {
   p.ground(...paving(h), 0xa59579, mat.stone)
   p.ground(...porch(h), 0xb4a78d, mat.stone)
+  // 街道から正門へ踏み固められた大判の石。搬入口の深い轍とは分ける。
+  for (let j = 0; j < 3; j++) {
+    for (const s of sides)
+      p.ground(
+        h.x + s * 0.45,
+        h.y + h.h / 2 + 0.42 + j * 0.81,
+        0.033,
+        0.837,
+        0.744,
+        tone(0xc5b795, 0.83 + noise(s, j) * 0.16),
+      )
+  }
   floor(p, h)
   if (!cut) nave(p, h)
 }
