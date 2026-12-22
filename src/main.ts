@@ -775,9 +775,11 @@ function tick(g: Game) {
     close()
   // 舟の接岸が変わったフレームから、荷台の受け渡しを確定時と揃える。
   const freight = box?.kind === 'boat' || box?.kind === 'cart'
-  if (g.tick % 10 === 0 || (freight && g.player.ride)) refreshPanel?.()
+  const woke = resting && !g.player.rest
+  // 起床した刻に8倍速が終わる。地図と荷物欄にも寝具の破損や体調をすぐ反映する。
+  if (woke || g.tick % 10 === 0 || (freight && g.player.ride)) refreshPanel?.()
   if (g.player.hp <= 0) defeat(g, true)
-  else if (resting && !g.player.rest) void record()
+  else if (woke) void record()
 }
 // 保存直後の死や最初の描画前の停止でも、手前の画面だけを出さない。
 // 音や操作案内を消費せず、補間や入力処理を始める前の世界を映す。
