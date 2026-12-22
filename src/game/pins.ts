@@ -1,6 +1,9 @@
 import { nearby, relocate } from '../world/space'
 import type { Game, Prop } from './model'
 
+// 開けた戸板は蝶番の内側で、描画と同じ厚さに収める。
+export const openThickness = 0.135
+
 // 移動する戸の左端（縦戸は北端）を蝶番として、閉じた時の板の局所座標を保存する。
 export function onSurface(b: Prop, u: number, v: number) {
   const turn = b.kind === 'door' && b.open ? -Math.PI / 2 : 0
@@ -10,8 +13,8 @@ export function onSurface(b: Prop, u: number, v: number) {
     t = vertical ? b.h / 2 : 0
   // 開けた戸板の厚さは0.135m。閉鎖時の正面と裏面を同じ側へ写す。
   return {
-    x: b.x - l + (vertical ? v + t : (v * 0.135) / b.h),
-    y: b.y - t - (vertical ? (u * 0.135) / b.w : u + l),
+    x: b.x - l + (vertical ? v + t : (v * openThickness) / b.h),
+    y: b.y - t - (vertical ? (u * openThickness) / b.w : u + l),
     floor: b.floor,
     turn,
   }

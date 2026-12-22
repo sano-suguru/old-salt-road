@@ -1,9 +1,10 @@
+import { imprint } from './sections'
+import { marker } from './woodwork'
 import type { Prop } from '../game/model'
-import { type Paint, beam, dark, wood, oak, cream, rock, iron, tau, tone } from './paint'
+import { type Paint, beam, wood, oak, cream, rock, iron, tau, tone } from './paint'
 import { mat, noise } from './palette'
 
-const moss = 0x767b3a,
-  lime = 0xd5cba8
+const moss = 0x767b3a
 
 // 片輪が空を向いたまま、道の外で荷台が横倒しになった。外れた方は塩袋のそば。
 function wheel(p: Paint, x: number, y: number, z: number, broken: boolean) {
@@ -155,20 +156,7 @@ function grave(p: Paint, b: Prop) {
   const { x, y } = b
   const r = noise(x, y)
   const base = b.open ? y - 0.83 : y
-  const stone = tone(rock, 0.84 + 0.4 * r)
-  const height = 0.8 + r * 0.61
-  p.box(x, base, 0, 0.71, 0.46, 0.18, 0x767458, mat.stone)
-  p.box(x, base, 0.18, 0.53, 0.37, 0.16, stone)
-  if (r < 0.33 && !b.open) {
-    p.box(x, base, 0.34, 0.56, 0.24, height - 0.34, stone, mat.plaster)
-    p.box(x, base, height, 0.39, 0.21, 0.16, lime)
-    p.box(x, base, height - 0.31, 0.077, 0.25, 0.34, dark)
-    p.box(x, base, height - 0.21, 0.3, 0.26, 0.07, dark)
-  } else {
-    p.box(x, base, 0.34, 0.27, 0.23, height - 0.24, stone, mat.plaster)
-    p.box(x, base, height - 0.31, 0.79, 0.25, 0.24, stone)
-    p.box(x, base, height - 0.07, 0.32, 0.26, 0.06, lime)
-  }
+  imprint(p, marker(r < 0.33 && !b.open, r), x, base, 0)
   if (!b.open) {
     for (let n = 0; n < 4; n++) {
       const t = noise(n, x + y)

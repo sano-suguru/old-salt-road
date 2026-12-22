@@ -1,4 +1,6 @@
 import { nosings } from './surfaces'
+import { imprint } from './sections'
+import { cask, lintel, pier, chest } from './woodwork'
 import { isChannel } from '../world/space'
 import type { Prop } from '../game/model'
 import { type Paint, beam, cream, dark, iron, oak, rock, tau, tone, wood } from './paint'
@@ -407,43 +409,11 @@ function traces(p: Paint, b: Prop) {
   }
 }
 function barrels(p: Paint, b: Prop, cut: boolean) {
-  const { x, y, w, h } = b
+  const { x, y, w } = b
   const count = Math.max(1, Math.round(w / 1.08))
-  const size = Math.min(w / count, h) * 0.427
   for (let i = 0; i < count; i++) {
     const u = x - w * 0.5 + (w * (i + 0.5)) / count
-    const height = cut ? 0.37 : 1.069 - 0.099 * (i % 2)
-    const dye = i % 2 ? oak : 0x976241
-    for (let j = 0; j < 10; j++) {
-      const a = (tau * j) / 10
-      p.box(
-        u + Math.sin(a) * size * 0.802,
-        y + Math.cos(a) * size * 0.802,
-        0.047,
-        size * 0.644,
-        size * 0.341,
-        height,
-        tone(dye, 0.78 + 0.41 * noise(i, j)),
-        mat.wood,
-        -a,
-      )
-    }
-    for (const sign of sides)
-      ring(p, u, y, 0.044 + height * (0.5 + 0.301 * sign), size * 1.036, iron)
-    for (let j = -2; j <= 2; j++) {
-      const offset = j * 0.349
-      p.box(
-        u + size * offset,
-        y,
-        height,
-        size * 0.352,
-        size * 2 * Math.sqrt(0.856 - offset * offset),
-        0.046,
-        j % 2 ? dye : tone(dye, 0.87),
-        mat.wood,
-      )
-    }
-    p.box(u - 0.089, y + 0.038, height + 0.052, 0.119, 0.156, 0.035, brass)
+    imprint(p, cask(i % 2 === 1, cut), u, y, 0.047)
   }
 }
 function supply(p: Paint, b: Prop, cut: boolean) {
@@ -453,11 +423,11 @@ function supply(p: Paint, b: Prop, cut: boolean) {
     return
   }
   if (b.kind === 'post') {
-    const top = cut ? 0.55 : 2.49
-    p.box(x, y, 0.04, w, h, top, beam, mat.wood)
-    for (const z of [0.172, top - 0.18]) p.box(x, y, z, w + 0.052, h + 0.051, 0.109, iron)
+    const pillar = pier(w, h, cut ? 0.51 : 2.44)
+    const top = 0.04 + pillar.bounds.top
+    imprint(p, pillar, x, y, 0.04)
     if (!cut) {
-      p.box(x, y, top, 1.73, 0.484, 0.25, wood, mat.wood)
+      imprint(p, lintel, x, y, top)
       for (const s of sides) p.rod(x, y, top - 0.705, s * 0.754, 0, 0.763, 0.161, oak)
     }
     return
@@ -468,12 +438,8 @@ function supply(p: Paint, b: Prop, cut: boolean) {
   }
   if (b.kind === 'crate') {
     const dye = b.name === '鉱石箱' ? 0x725442 : b.name === '炭箱' ? 0x674938 : oak
-    p.box(x, y, 0.041, w, h, 0.66, dye, mat.wood)
-    for (const j of sides) p.box(x + j * w * 0.384, y, 0.039, 0.117, h + 0.034, 0.711, iron)
-    p.box(x, y, 0.716, w + 0.048, h + 0.042, 0.092, tone(dye, 1.23), mat.wood)
-    p.box(x, y, 0.791, 0.269, h + 0.097, 0.052, brass)
-    p.box(x, y + h * 0.553, 0.537, 0.193, 0.088, 0.244, brass)
-    p.box(x, y + h * 0.603, 0.62, 0.052, 0.064, 0.079, iron)
+    imprint(p, chest(w, h, false, dye), x, y, 0.04)
+    p.box(x, y, 0.843, 0.269, h + 0.097, 0.052, brass)
     return
   }
   if (b.name === '監房の格子') {
