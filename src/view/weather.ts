@@ -1,4 +1,5 @@
 import { clearAir } from './air'
+import { machinePhase } from './mill'
 import { spray } from './impacts'
 import type { Game, House, Prop } from '../game/model'
 import { limit } from './pixels'
@@ -126,7 +127,7 @@ export function weather(p: Paint, g: Game, c: Camera, homes: House[], visible: P
     if (!splash) continue
     const height = s.name === '落水' ? rainHeight(s.x, s.y, homes, nearby(g, s, 0)) : 0
     if (landing && marks < budget.marks) {
-      impact(p, s.x, s.y, height + 0.078, age, surface ? g : undefined)
+      n += impact(p, s.x, s.y, height + 0.078, age, surface ? g : undefined, n < budget.particles)
       marks++
     }
     const count = Math.min(9, budget.particles - n)
@@ -148,8 +149,28 @@ export function weather(p: Paint, g: Game, c: Camera, homes: House[], visible: P
   }
   // 先に新しい接触の飛沫・破片を確保し、残りを煙と火の粉で分ける。
   for (const b of visible) {
-    if (n + 2 > budget.particles) break
-    if (!b.hp || !(b.kind === 'torch' || (b.kind === 'hearth' && (b.fuel ?? 0) > g.time))) continue
+    if (n >= budget.particles) break
+    if (!b.hp) continue
+    if (b.kind === 'facility' && b.name === '水車') {
+      // 加工中の水輪と同じコマで、材質反応を描いた残りの枠に飛沫を収める。
+      const turn = machinePhase(p, g, b)
+      if (!turn) continue
+      for (let i = 0; i < 7 && n < budget.particles; i++) {
+        const q = (turn * 2 + i / 7) % 1
+        const x = b.x + noise(i, 9) - 0.5,
+          y = b.y + 0.54 + q * 0.71,
+          z = 0.19 + q * (1 - q) * 1.06
+        if (!inFrame(p, c, x, y, z)) continue
+        p.sprite(x, y, z, 0.075, 0.096, white)
+        n++
+      }
+      continue
+    }
+    if (
+      n + 2 > budget.particles ||
+      !(b.kind === 'torch' || (b.kind === 'hearth' && (b.fuel ?? 0) > g.time))
+    )
+      continue
     const z = b.kind === 'torch' ? 1.59 : 0.69
     if (!inFrame(p, c, b.x, b.y, z) && !inFrame(p, c, b.x, b.y, z + 2)) continue
     const pairs = Math.min(4, Math.floor((budget.particles - n) / 2))
@@ -158,6 +179,15 @@ export function weather(p: Paint, g: Game, c: Camera, homes: House[], visible: P
   }
   if (!raining) return
   const roofs = visible.filter((b) => b.kind === 'roof')
-  const used = drops(p, c, homes, roofs, visible, budget.rain, budget.marks - marks)
+  const used = drops(
+    p,
+    c,
+    homes,
+    roofs,
+    visible,
+    budget.rain,
+    budget.marks - marks,
+    budget.particles - n,
+  )
   downpour(p, c, homes, roofs, budget.rain - used)
 }

@@ -31,22 +31,30 @@ export function crowd(g: Game, place: Place) {
     if (place === 'siege')
       for (let i = 0; i < 12; i++) pieces.push(add('wall', '板壁', i - 5.5, 3, 0.96, 0.15))
   }
+  const beasts: Actor[] = []
   let roof: Prop | undefined
+  let fish: Prop | undefined
   if (place === 'fort') {
+    // 14時には巣を守ったままになる。巡回中に門・屋根を切り替える。
+    g.time = 15 * 3600
+    beasts.push(find('黒騎士'), find('ワイバーン'))
     shift(find('ワイバーン'), 1488, 392)
     roof = add('roof', '木の屋根', 3, 1, 3, 3)
   }
   if (place === 'woods') {
     g.time = 21 * 3600
+    beasts.push(find('人狼'), find('死んだ猟犬'), find('トロール'))
     shift(find('人狼'), 441, 473)
     shift(find('死んだ猟犬'), 443, 473)
-    const fish = add('bag', '魚', 0, 4, 0.25, 0.25)
+    // 収納と区別し、実際にプレイヤーが落とした荷と同じ袋にする。
+    fish = add('bag', '置いた荷', 0, 4, 0.25, 0.25)
     fish.items.push(stack(uid(g), 'fish', 3, g.time))
   }
   if (place === 'town') {
     g.time = 21 * 3600
     g.weather = '雨'
     const second = g.actors.find((a) => a.name === 'ガーゴイル' && a.x > 1500)!
+    beasts.push(find('首のない軍馬'), ...g.actors.filter((a) => a.name === 'ガーゴイル'))
     shift(second, x - 4, y + 3)
     Object.assign(
       g.props.find((b) => b.kind === 'cart')!,
@@ -70,27 +78,24 @@ export function crowd(g: Game, place: Place) {
     }
     if (count !== total) throw Error('配置できない死者あり')
   }
-  let broken = 0
-  return {
-    visitors,
-    get broken() {
-      return broken
-    },
-    advance() {
-      // 主人公が倒れた瞬間で負荷試験が終わらないよう、毎回被弾前に回復させる。
-      if (place !== 'village') p.hp = 10000
-      if (g.tick % 15 === 0 && pieces.length) {
-        const b = pieces[broken % pieces.length]!
-        b.hp = 40
-        breakPart(g, b, 40)
-        broken++
-      }
-      if (roof && g.tick % 45 === 0) {
-        gate.open = !gate.open
-        roof.hp = gate.open ? 40 : 0
-        sound(g, gate, '城門', 24)
-      }
-      if (total && g.tick % 90 === 0) sound(g, p, '鐘', 32)
-    },
+  return { g, place, visitors, beasts, fish, pieces, gate, roof, broken: 0 }
+}
+
+// 配置と参照先をひとまとまりで複製し、同じ予熱済みの状態から再生できる。
+export function advance(scene: ReturnType<typeof crowd>) {
+  const { g, place, visitors, pieces, gate, roof } = scene
+  // 主人公が倒れた瞬間で負荷試験が終わらないよう、毎回被弾前に回復させる。
+  if (place !== 'village') g.player.hp = 10000
+  if (g.tick % 15 === 0 && pieces.length) {
+    const b = pieces[scene.broken % pieces.length]!
+    b.hp = 40
+    breakPart(g, b, 40)
+    scene.broken++
   }
+  if (roof && g.tick % 45 === 0) {
+    gate.open = !gate.open
+    roof.hp = gate.open ? 40 : 0
+    sound(g, gate, '城門', 24)
+  }
+  if (visitors.length && g.tick % 90 === 0) sound(g, g.player, '鐘', 32)
 }

@@ -81,9 +81,17 @@ export function wetFloor(p: Paint, x: number, y: number, age: number, previous?:
 }
 
 // 水面と同じ毎秒8コマで外へ広がる弧。
-export function impact(p: Paint, x: number, y: number, z: number, age: number, surface?: Game) {
+export function impact(
+  p: Paint,
+  x: number,
+  y: number,
+  z: number,
+  age: number,
+  surface?: Game,
+  splash = true,
+) {
   const frame = Math.floor(age * 8)
-  if (frame < 0 || frame >= 4) return
+  if (frame < 0 || frame >= 4) return 0
   const r = 0.12 + frame * 0.122
   const color = frame < 2 ? 0xd0e6df : 0x92b4bb
   if (!surface) p.ground(x, y, z, r * 2, r * 2, color, mat.ring)
@@ -115,9 +123,12 @@ export function impact(p: Paint, x: number, y: number, z: number, age: number, s
         )
         wet = true
       }
-    if (!wet) return
+    if (!wet) return 0
   }
-  if (frame === 0) p.sprite(x, y, z, 0.18, 0.169, white)
+  // 波紋の中央に立つ最初の一滴だけは飛沫の枠で数える。
+  if (frame !== 0 || !splash) return 0
+  p.sprite(x, y, z, 0.18, 0.169, white)
+  return 1
 }
 
 export function inFrame(p: Paint, c: Camera, x: number, y: number, z: number) {
@@ -155,6 +166,7 @@ export function drops(
   visible: Prop[],
   lines: number,
   marks: number,
+  particles: number = limit.normal.particles,
 ) {
   let count = 0
   // 樋の位相は90tickごとの落水音に合わせる。音が届くかどうかは粒子枠に依存しない。
@@ -183,7 +195,7 @@ export function drops(
       const phase = (p.seconds * 0.95 + j * 0.381) % 1
       drip(p, x, y, elevation(b), phase)
       if (phase < 0.475 && marks > 0) {
-        impact(p, x, y, 0.097, phase / 0.95)
+        particles -= impact(p, x, y, 0.097, phase / 0.95, undefined, particles > 0)
         marks--
       }
       count++
