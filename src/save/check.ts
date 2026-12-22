@@ -10,7 +10,7 @@ import {
   type Pos,
   type Stack,
 } from '../game/model'
-import { validLoadout, validStack, mass } from '../game/catalog'
+import { cargoLimits, integrity, validLoadout, validStack, mass } from '../game/catalog'
 
 const kinds = new Set<Kind>([
   'door',
@@ -298,11 +298,9 @@ export function checkWorld(g: Game) {
     }
     items(prop.items)
     if (prop.kind === 'cart' || prop.kind === 'boat') {
-      const cart = prop.kind === 'cart'
+      const limit = cargoLimits[prop.kind]
       requireField(
-        prop.hp <= 60 &&
-          prop.items.length <= (cart ? 16 : 24) &&
-          mass(prop.items) <= (cart ? 60000 : 100000),
+        prop.hp <= integrity && prop.items.length <= limit.slots && mass(prop.items) <= limit.grams,
         '積載量または耐久',
       )
     }

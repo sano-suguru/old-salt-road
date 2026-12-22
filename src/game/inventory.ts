@@ -1,6 +1,6 @@
 import { extinguish } from './contacts'
 import { landing } from './dock'
-import { description, label, loadError, mass, stack } from './catalog'
+import { cargoLimits, description, label, loadError, mass, stack } from './catalog'
 import { notify, pos, sound, uid, type Game, type Pos, type Prop, type Stack } from './model'
 import { addProp, barrier, clearBag, gap, nearby } from '../world/space'
 
@@ -76,10 +76,9 @@ function carryingError(g: Game, items: Stack[]) {
 }
 function storageError(container: Prop, items: Stack[]) {
   if (container.kind === 'cart' || container.kind === 'boat') {
-    const cart = container.kind === 'cart'
-    if (mass(items) > (cart ? 60000 : 100000))
-      return cart ? '荷車の上限は60 kgだ' : '舟の上限は100 kgだ'
-    if (items.length > (cart ? 16 : 24)) return '荷台に空きがない'
+    const limit = cargoLimits[container.kind]
+    if (mass(items) > limit.grams) return container.name + 'の上限は' + limit.grams / 1000 + ' kgだ'
+    if (items.length > limit.slots) return '荷台に空きがない'
   }
   if (container.kind === 'crate' && items.length > 12) return '木箱に空きがない'
   return ''

@@ -2,6 +2,13 @@
 import design from '../../data/design.json' with { type: 'json' }
 import type { Job, Slot, Stack } from './model'
 
+// 10B。受け渡し、積み荷の表示、読込で同じ上限を使う。
+export const integrity = 60
+export const cargoLimits = {
+  cart: { grams: 60000, slots: 16 },
+  boat: { grams: 100000, slots: 24 },
+} as const
+
 type Item = {
   name: string
   grams: number
