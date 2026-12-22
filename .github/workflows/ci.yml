@@ -81,6 +81,11 @@ jobs:
           OSR_EXPEDITION=1 OSR_CHECKPOINTS=1 pnpm test tests/expedition.test.ts --maxWorkers=1
           OSR_RETURNED=coverage/expedition/returned.json OSR_HOME=30 pnpm test tests/homelife.test.ts --maxWorkers=1
           tail -1 coverage/homecoming/1-30.jsonl
+      - name: 同じ旅の途中から炭焼き林で30日間暮らす
+        if: contains(github.event.head_commit.message, '[長期確認]')
+        run: |
+          OSR_CAMP=30 pnpm test tests/camp.test.ts --maxWorkers=1
+          tail -1 coverage/camp/1-30.jsonl
 
   walk:
     if: github.event_name == 'push' && contains(github.event.head_commit.message, '[一時間確認]')
