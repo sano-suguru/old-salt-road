@@ -124,4 +124,4 @@ GitHub Actions は push とプルリクエストで `pnpm check`、`pnpm build`�
 - `pnpm queue --cpu lint` と `pnpm queue --cpu typecheck` は別の順番で一つずつ進めます。引数なしの型検査は前回の結果を同じ作業ツリーの中で再利用します。`pnpm queue --cpu format:check` なら、その間も整形を確認できます。[所要時間の比較](docs/sieve.md)。
 - 一括検査の `pnpm queue check` や `pnpm queue test:measure` は撮影、遠征、短い作業、型・lint・整形の四つを確保してから実行し、終了まで一緒に使います。計測の際は同じ版の `queue` を使い、ほかに負荷をかけないようにします。
 
-`[遠征確認]` を含むpushでは、通常の検査と並行して四職の迂回、設備・乗り物、配布版への引き継ぎを `voyage` で実行します。`[品物確認]` は納屋の操作と品目の検査を追加します。
+`[遠征確認]` を含むpushでは、通常の検査と並行して四職の迂回、設備・乗り物、配布版への引き継ぎを `voyage` で実行します。`[品物確認]` は納屋の操作、品目の検査と、新規作成から農家で保存・再開する[四職の支度](docs/first-supplies.md)を追加します。
