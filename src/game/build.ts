@@ -1,10 +1,22 @@
 import { isPatch, patchStrength } from '../world/masonry'
-import { changed } from '../world/district'
+import { changed, mapVersion } from '../world/district'
+import { covered } from '../world/rain'
+import { blocksExit } from './refuge'
 import { salvage } from './salvage'
 import { roofFall } from './flight'
 import { wound } from './strikes'
 import { begin, exchange, label } from './items'
-import { distance, notify, sound, uid, type Game, type Pos, type Prop, type Stack } from './model'
+import {
+  distance,
+  pos,
+  notify,
+  sound,
+  uid,
+  type Game,
+  type Pos,
+  type Prop,
+  type Stack,
+} from './model'
 import {
   addProp,
   barrier,
@@ -13,6 +25,7 @@ import {
   nearby,
   blocked,
   invalidate,
+  relocate,
   clearBag,
   propRevision,
 } from '../world/space'
@@ -37,9 +50,12 @@ export function costText(part: Part) {
     .map(([id, n]) => label(id) + '×' + n)
     .join('　')
 }
-function hammer(g: Game) {
+function handTool(g: Game, allowAxe = false) {
   return g.player.items.find(
-    (s) => s.slot === 'hand' && (s.item === 'mallet' || s.item === 'crudeMallet') && s.wear !== 0,
+    (s) =>
+      s.slot === 'hand' &&
+      (s.item === 'mallet' || s.item === 'crudeMallet' || (allowAxe && s.item === 'axe')) &&
+      s.wear !== 0,
   )
 }
 // 厩・石庇・軒の梁は1m格子より広い。足元を囲む柱を調べ、柱の増設時だけ列挙し直す。
@@ -62,12 +78,62 @@ function supports(g: Game, b: Prop) {
       (p) =>
         p.hp > 0 &&
         (p.kind === 'post' || p.kind === 'wall' || (p.kind === 'stone' && p.house)) &&
-        Math.abs(p.x - b.x) <= 0.51 &&
-        Math.abs(p.y - b.y) <= 0.51,
+        Math.abs(Math.abs(p.x - b.x) - b.w / 2) <= p.w / 2 + 0.001 &&
+        Math.abs(Math.abs(p.y - b.y) - b.h / 2) <= p.h / 2 + 0.001,
     )
     .slice(0, 4)
 }
-export function preview(g: Game, part: Part, at: Pos, turn: number) {
+type Furniture = 'crate' | 'hearth' | 'bed'
+// 棺や祭壇も収納の仕組みを使っている。実際に運べる家具だけを選ぶ。
+function furniture(b: Prop): Furniture | undefined {
+  if (b.kind === 'bed' || (b.kind === 'hearth' && b.name !== '干し場')) return b.kind
+  if (b.kind === 'crate' && !/祭壇|棺$|台$/.test(b.name)) return b.kind
+  return undefined
+}
+
+function moveError(g: Game, b: Prop) {
+  if (!accessible(g, b) || !nearby(g, g.player, 1.5).includes(b)) return '元の場所に手が届かない'
+  if (g.player.ride) return '荷車や舟から離れて作業する'
+  if (b.kind === 'hearth') {
+    if ((b.fuel ?? 0) > g.time) return '火が消えるまで待つ'
+    if (b.stage) return '肉を干し終えてから移す'
+  }
+  if (b.items.some((s) => b.kind !== 'hearth' || s.item !== 'flint')) return '中身を空にする'
+  return ''
+}
+function needsTool(part: Part, moving?: Prop) {
+  return part !== 'bed' && !(moving && part === 'crate')
+}
+
+// 退路は複数区画・別階を通る。戸や壁の変化、追加、帰還先や立ち位置の
+// 変更で破棄し、作業開始時・完了時はプレビューを信用せず再検査する。
+const lastPath = new WeakMap<Game, { key: string; blocked: boolean }>()
+function obstructs(g: Game, b: Prop, moving: Prop | undefined, commit: boolean) {
+  if (commit) return blocksExit(g, b, moving)
+  const p = g.player
+  const key = [
+    mapVersion(g),
+    propRevision(g),
+    p.x,
+    p.y,
+    p.bed,
+    b.floor,
+    b.kind,
+    b.x,
+    b.y,
+    b.w,
+    b.h,
+    moving?.id,
+  ].join('/')
+  const previous = lastPath.get(g)
+  if (previous?.key === key) return previous.blocked
+  const result = blocksExit(g, b, moving)
+  lastPath.set(g, { key, blocked: result })
+  return result
+}
+
+// 移すときも、確定までは元の位置・所有物・衝突を一切変えない。
+export function preview(g: Game, part: Part, at: Pos, turn: number, moving?: Prop, commit = false) {
   const plan = plans[part]
   const edge = part === 'wall' || part === 'door'
   const x = Math.floor(at.x),
@@ -97,12 +163,24 @@ export function preview(g: Game, part: Part, at: Pos, turn: number) {
     b.y = y + (turn >= 2 ? 1 : 0)
     b.w = b.h = 0.18
   }
-  const close = nearby(g, b, 1.6).filter((p) => p.hp > 0)
+  if (moving) {
+    b.w = turn % 2 ? moving.h : moving.w
+    b.h = turn % 2 ? moving.w : moving.h
+    b.name = moving.name
+    b.hp = moving.hp
+  }
+  const close = nearby(g, b, 1.6).filter((p) => p.hp > 0 && p !== moving)
   if (part === 'roof') b.supports = supports(g, b).map((p) => p.id)
   const room = inside(g, b)
   const platform = room || close.some((p) => p.kind === 'floor' && gap(b, p) === 0)
   if (room) b.house = room.id
   function reason() {
+    if (moving) {
+      if (furniture(moving) !== part) return '動かせない設備だ'
+      const error = moveError(g, moving)
+      if (error) return error
+      if (distance(moving, b) < 0.001 && b.w === moving.w) return '移す場所を選ぶ'
+    }
     if (distance(g.player, b) > 1.5) return '1.5 m 以内に近づく'
     if (
       b.x < 1 ||
@@ -122,13 +200,7 @@ export function preview(g: Game, part: Part, at: Pos, turn: number) {
     if (part === 'floor' && platform) return '既に床がある'
     if (part === 'roof' && (!b.supports?.length || room))
       return room ? '既に屋根がある' : '屋根の角に支柱か壁が必要'
-    if (
-      part === 'bed' &&
-      !room &&
-      g.weather === '雨' &&
-      !close.some((p) => p.kind === 'roof' && gap(b, p) === 0)
-    )
-      return '床が濡れている'
+    if (part === 'bed' && g.weather === '雨' && !covered(g, b, close)) return '床が濡れている'
     if (
       part !== 'roof' &&
       part !== 'floor' &&
@@ -155,21 +227,40 @@ export function preview(g: Game, part: Part, at: Pos, turn: number) {
         )
           continue
       }
-      if (
-        Math.abs(p.x - b.x) < (p.w + b.w) / 2 - 0.01 &&
-        Math.abs(p.y - b.y) < (p.h + b.h) / 2 - 0.01
-      )
-        return p.name + 'に重なる'
+      if (overlaps(p, b)) return p.name + 'に重なる'
     }
-    if (part !== 'bed' && !hammer(g)) return '手に金槌を持つ'
+    if (needsTool(part, moving) && !handTool(g)) return '手に金槌を持つ'
+    if (obstructs(g, b, moving, commit))
+      return part === 'bed' ? '寝具から外へ出られない' : '退路を塞いでしまう'
     return ''
   }
-  return { b, error: reason() }
+  const hint = moving ? '移す　' + ('seconds' in plan ? plan.seconds : 4) + '秒' : ''
+  const rain = part === 'hearth' ? (covered(g, b, close) ? '　屋根の下' : '　雨ざらし') : ''
+  return { b, error: reason(), hint: rain ? (hint || costText(part)) + rain : hint }
 }
-export function construct(g: Game, part: Part, at: Pos, turn: number) {
+function place(g: Game, item: Prop, to: Prop) {
+  changed(g, item)
+  relocate(g, item, to)
+  if (item.w !== to.w || item.h !== to.h) {
+    item.w = to.w
+    item.h = to.h
+    invalidate(g)
+  }
+  const room = inside(g, item)
+  if (room) item.house = room.id
+  else delete item.house
+  changed(g, item)
+}
+
+export function construct(g: Game, part: Part, at: Pos, turn: number, moving?: Prop) {
   const plan: Plan = plans[part]
+  const original = moving && pos(moving)
   function check() {
-    const { b, error } = preview(g, part, at, turn)
+    if (original && moving && distance(original, moving) !== 0) {
+      notify(g, '作業中に位置が変わった')
+      return undefined
+    }
+    const { b, error } = preview(g, part, at, turn, moving, true)
     if (error) {
       notify(g, error)
       return undefined
@@ -177,17 +268,20 @@ export function construct(g: Game, part: Part, at: Pos, turn: number) {
     return b
   }
   const proposed = check()
-  if (!proposed || !exchange(g, plan.cost, {}, true, true, undefined, proposed)) return
-  begin(g, plan.name + 'を作る', plan.seconds ?? 4, () => {
+  if (!proposed || (!moving && !exchange(g, plan.cost, {}, true, true, undefined, proposed))) return
+  begin(g, moving ? moving.name + 'を移す' : plan.name + 'を作る', plan.seconds ?? 4, () => {
     const b = check()
-    if (!b || !exchange(g, plan.cost, {}, false, true, undefined, b)) return
-    const tool = hammer(g)
-    if (part !== 'bed' && tool?.item === 'crudeMallet') tool.wear--
-    b.id = uid(g)
-    addProp(g, b)
-    changed(g, b)
-    sound(g, b, '木を打つ', 9)
-    notify(g, b.name + 'を設置した')
+    if (!b || (!moving && !exchange(g, plan.cost, {}, false, true, undefined, b))) return
+    const tool = handTool(g)
+    if (needsTool(part, moving) && tool?.item === 'crudeMallet') tool.wear--
+    if (moving) place(g, moving, b)
+    else {
+      b.id = uid(g)
+      addProp(g, b)
+      changed(g, b)
+    }
+    sound(g, b, part === 'hearth' ? '石を積む' : '木を打つ', 9)
+    notify(g, b.name + (moving ? 'を移した' : 'を設置した'))
   })
 }
 // 地形の全数走査を毎tick繰り返さない。破損後の部材も配列には残る。
@@ -199,40 +293,56 @@ function activeRoofs(g: Game) {
   roofs.set(g, { revision: propRevision(g), list })
   return list
 }
+function overlaps(a: Prop, b: Prop) {
+  return (
+    Math.abs(a.x - b.x) < (a.w + b.w) / 2 - 0.01 && Math.abs(a.y - b.y) < (a.h + b.h) / 2 - 0.01
+  )
+}
+// 退避先は斜めも含めて近い床から選ぶ。壁、足元、ほかの落下予定地や
+// 寝具からの退路を避ける。安全な床がなければ元の座標にIDと中身を残す。
 function rescue(g: Game, roof: Prop) {
-  for (const b of nearby(g, roof, Math.max(0.7, Math.hypot(roof.w, roof.h) / 2))) {
+  for (const b of nearby(g, roof, Math.hypot(roof.w, roof.h) / 2)) {
     if (
-      b.hp <= 0 ||
+      !b.hp ||
       !(b.kind === 'crate' || (b.kind === 'bag' && b.items.length)) ||
-      gap(b, roof) > 0.01
+      !overlaps(b, roof)
     )
       continue
-    // 運び出せない場合も中身とIDは元の座標に保持する。
-    for (let d = 1; d <= 4; d++) {
-      const candidates = [
-        [-d, 0],
-        [d, 0],
-        [0, d],
-        [0, -d],
-      ] as const
-      const target = candidates
-        .map(([x, y]) => ({ x: b.x + x, y: b.y + y, floor: b.floor }))
-        .find(
+    const floors = nearby(g, b, 4)
+      .filter((p) => p.kind === 'floor' && p.hp > 0)
+      .map(pos)
+    if (inside(g, b)) {
+      for (let x = -4; x <= 4; x++)
+        for (let y = -4; y <= 4; y++) {
+          if (x * x + y * y > 16) continue
+          const p = { x: b.x + x, y: b.y + y, floor: b.floor }
+          if (inside(g, p)) floors.push(p)
+        }
+    }
+    floors.sort((a, c) => distance(a, b) - distance(c, b))
+    for (const to of floors) {
+      const moved = { ...b, ...to }
+      if (
+        overlaps(moved, roof) ||
+        blocked(g, to, Math.max(b.w, b.h) / 2) ||
+        barrier(g, b, to, 'sight')
+      )
+        continue
+      if ([g.player, ...g.actors].some((a) => a.hp > 0 && gap(a, moved) < 0.32)) continue
+      if (
+        nearby(g, to, 1.5).some(
           (p) =>
-            !blocked(g, p, Math.max(b.w, b.h) / 2) &&
-            (inside(g, p) || nearby(g, p, 0).some((t) => t.hp > 0 && t.kind === 'floor')) &&
-            ![g.player, ...g.actors].some((a) => a.hp > 0 && distance(a, p) < 1) &&
-            !nearby(g, p, 0.45).some(
-              (t) => t.hp > 0 && ['stairs', 'door', 'crate', 'bed', 'bag'].includes(t.kind),
-            ),
+            p !== b &&
+            p.hp > 0 &&
+            p.kind !== 'floor' &&
+            (p.kind !== 'roof' || p.falls) &&
+            overlaps(p, moved),
         )
-      if (target) {
-        if (b.kind === 'crate') changed(g, b)
-        Object.assign(b, target)
-        if (b.kind === 'crate') changed(g, b)
-        invalidate(g)
-        break
-      }
+      )
+        continue
+      if (blocksExit(g, moved, b)) continue
+      place(g, b, moved)
+      break
     }
   }
 }
@@ -318,7 +428,7 @@ function endangered(g: Game, b: Prop) {
   })
 }
 export function maintenance(g: Game, b: Prop) {
-  const options: { name: string; start: () => void; risk?: Prop[] }[] = []
+  const options: { name: string; start: () => void; risk?: Prop[]; move?: Furniture }[] = []
   const door = b.kind === 'door',
     window = b.kind === 'window'
   const indoors = () => inside(g, g.player)?.id === b.house
@@ -331,7 +441,7 @@ export function maintenance(g: Game, b: Prop) {
     name: string,
     cost: Cost,
     finish: () => void,
-    needsHammer = true,
+    tool: boolean | 'timber' = true,
     available = () => true,
     risk?: Prop[],
   ) {
@@ -354,11 +464,11 @@ export function maintenance(g: Game, b: Prop) {
         notify(g, '壁の向こうには届かない')
         return false
       }
-      if (needsHammer && !hammer(g)) {
-        notify(g, '手に金槌を持つ')
+      if (tool && !handTool(g, tool === 'timber')) {
+        notify(g, tool === 'timber' ? '手に金槌か手斧を持つ' : '手に金槌を持つ')
         return false
       }
-      if (destroyed && !vacant(g, b, cost, !needsHammer)) {
+      if (destroyed && !vacant(g, b, cost, !tool)) {
         notify(
           g,
           isPatch(b)
@@ -367,6 +477,10 @@ export function maintenance(g: Game, b: Prop) {
               ? '戸口が塞がっている'
               : '建て直す場所が塞がっている',
         )
+        return false
+      }
+      if (destroyed && blocksExit(g, { ...b, hp: 1 }, b)) {
+        notify(g, '退路を塞いでしまう')
         return false
       }
       return true
@@ -378,8 +492,8 @@ export function maintenance(g: Game, b: Prop) {
         if (valid() && exchange(g, cost, {}, true, true, undefined, b))
           begin(g, name, 4, () => {
             if (!valid() || !exchange(g, cost, {}, false, true, undefined, b)) return
-            const tool = hammer(g)
-            if (needsHammer && tool?.item === 'crudeMallet') tool.wear--
+            const used = tool && handTool(g, tool === 'timber')
+            if (used && used.wear > 0) used.wear--
             finish()
             changed(g, b)
             if (isPatch(b)) sound(g, g.player, '石を積む', 9)
@@ -445,6 +559,21 @@ export function maintenance(g: Game, b: Prop) {
     })
     return options
   }
+  const part = furniture(b)
+  if (part) {
+    const error = moveError(g, b)
+    const action = b.name + 'を移す'
+    options.push(
+      error
+        ? { name: action + '　' + error, start: () => notify(g, error) }
+        : {
+            name: action + '　' + (needsTool(part, b) ? '金槌・' : '') + plans[part].seconds + '秒',
+            move: part,
+            start: () => notify(g, '移す場所を選ぶ　左で確定、右で取消'),
+          },
+    )
+    return options
+  }
   if (door || window) {
     if (b.reinforced && indoors())
       offer(
@@ -470,28 +599,29 @@ export function maintenance(g: Game, b: Prop) {
   }
   if (door || b.kind === 'wall') {
     const max = (door ? 40 : 60) + (b.reinforced ? 24 : 0)
-    if (b.hp < max)
+    const lost = max - b.hp
+    if (lost > 0)
       offer(
-        '板1で補修　+' + Math.min(20, max - b.hp),
+        '板1で補修　+' + Math.min(20, lost) + (lost < 20 ? '（上限超過 ' + (20 - lost) + '）' : ''),
         { plank: 1 },
         () => {
           b.hp = Math.min(max, b.hp + 20)
         },
         true,
-        () => b.hp < max,
+        () => b.hp === max - lost,
       )
   }
   if ((door && !b.barred) || b.kind === 'post' || b.kind === 'wall') {
     const risk = endangered(g, b)
     offer(
-      (risk.length ? '屋根崩落　' : '') + b.name + 'を外す',
+      (risk.length ? '屋根崩落　' : '') + b.name + 'を外す' + (door ? '' : '　金槌か手斧'),
       {},
       () => {
         if (door) b.stage = b.hp
         b.hp = 0
         salvage(g, b, door ? 'panel' : b.kind === 'post' ? 'log' : 'plank')
       },
-      !door,
+      door ? false : 'timber',
       () => endangered(g, b).every((r) => risk.includes(r)),
       risk,
     )

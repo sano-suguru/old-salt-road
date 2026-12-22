@@ -1,10 +1,12 @@
 import { it, expect } from 'vitest'
 import { savedVillage } from './saveFixture'
+import { blocked, nearby } from '../src/world/space'
+import { mapVersion } from '../src/world/district'
+import { pos, type Game, type Prop, type Kind } from '../src/game/model'
 import { collapse, construct, maintenance, preview } from '../src/game/build'
 import { advanceItems, kit, recipes, stack, swap, work } from '../src/game/items'
 import { breakPart } from '../src/game/strikes'
 import { parse } from '../src/save/check'
-import type { Game, Prop, Kind } from '../src/game/model'
 
 function site() {
   const g = savedVillage()
@@ -208,6 +210,7 @@ it('4秒の補修は上限分だけ回復し、資材や耐久を重複して消
   wall.hp = 55
   const materials = prop(g, 'bag', 0, -0.25)
   materials.items = [stack('boards', 'plank', 2)]
+  expect(maintenance(g, wall).some((a) => a.name.includes('上限超過 15'))).toBe(true)
   perform(g, wall, '補修　+5')
   expect(wall.hp).toBe(60)
   expect(maintenance(g, wall).some((a) => a.name.includes('補修'))).toBe(false)
@@ -254,4 +257,129 @@ it('新しい支柱には別のIDが付き、屋根の支点となる。柱に�
   collapse(g)
   expect(roof.supports).toEqual([post.id])
   expect(g.props.some((b) => b.kind === 'bag')).toBe(false)
+})
+
+it('空箱だけを回して移す。作業中の預け入れや保存で中身と位置を失わない', () => {
+  const g = site()
+  const floor = prop(g, 'floor', 0.5, 0.5)
+  const box = prop(g, 'crate', -1.5, 0.5)
+  box.w = 1.5
+  box.h = 0.8
+  box.house = '古家'
+  g.houses.push({ id: box.house, ...pos(box), name: '農家', w: 3, h: 4 })
+  box.items = [stack('stock', 'shield')]
+  const previous = pos(box)
+  g.player.x -= 0.4
+  swap(g)
+  const contents = structuredClone(g.player.items)
+  const move = () => maintenance(g, box).find((a) => a.move === 'crate')
+  expect(move()).toBeUndefined()
+  expect(preview(g, 'crate', floor, 1, box).error).toContain('中身')
+  box.items = []
+  expect(move()).toBeDefined()
+  expect(preview(g, 'crate', floor, 1, box).b).toMatchObject({ w: 0.8, h: 1.5 })
+  construct(g, 'crate', floor, 1, box)
+  expect(work(g)?.total, g.notice).toBe(180)
+  advance(g, 179)
+  expect(parse(JSON.stringify(g)).props.at(-1)).toMatchObject(previous)
+  box.items = [stack('stock', 'shield')]
+  advance(g, 1)
+  expect(box).toMatchObject(previous)
+  expect(box.items[0]?.item).toBe('shield')
+  box.items = []
+  construct(g, 'crate', floor, 1, box)
+  advance(g, 180)
+  expect(box).toMatchObject({ ...pos(floor), w: 0.8, h: 1.5, hp: 40 })
+  expect(box.house).toBeUndefined()
+  expect(mapVersion(g, box)).toBeGreaterThan(0)
+  expect(mapVersion(g, previous)).toBeGreaterThan(0)
+  expect(blocked(g, previous)).toBe(false)
+  expect(blocked(g, box)).toBe(true)
+  expect(nearby(g, box, 0)).toContain(box)
+  expect(g.player.items).toEqual(contents)
+  expect(parse(JSON.stringify(g)).props.filter((p) => p.id === box.id)).toEqual([box])
+})
+
+it('火や干し肉を確認してから炉を移す。雨ざらしを設置前に示し、火打ち道具は炉に残す', () => {
+  const g = site()
+  const floor = prop(g, 'floor', 0.5, 0.5)
+  const hearth = prop(g, 'hearth', -1.5, 0.5)
+  hearth.items = [stack('tool', 'flint')]
+  g.player.x -= 0.6
+  hearth.fuel = g.time + 30
+  const check = () => preview(g, 'hearth', floor, 0, hearth)
+  expect(check().error).toContain('火')
+  hearth.fuel = 0
+  hearth.stage = 1000
+  expect(check().error).toContain('干し')
+  delete hearth.stage
+  expect(check().hint).toContain('雨ざらし')
+  prop(g, 'roof', 0.5, 0.5)
+  expect(check().hint).toContain('屋根の下')
+  construct(g, 'hearth', floor, 0, hearth)
+  expect(work(g)?.total, g.notice).toBe(300)
+  advance(g, 300)
+  expect(pos(hearth)).toEqual(pos(floor))
+  expect(
+    parse(JSON.stringify(g))
+      .props.flatMap((b) => b.items)
+      .map((i) => i.id),
+  ).toEqual(['tool'])
+})
+
+it('雨の当たる寝具を移す時も乾いた床が必要で、帰還先はIDのまま移る', () => {
+  const g = site()
+  const floor = prop(g, 'floor', 0.5, 0.5)
+  const bed = prop(g, 'bed', -1.5, 0.5)
+  g.player.bed = bed.id
+  g.player.x -= 0.6
+  g.weather = '雨'
+  expect(preview(g, 'bed', floor, 0, bed).error).toContain('濡れ')
+  prop(g, 'roof', 0.5, 0.5)
+  construct(g, 'bed', floor, 0, bed)
+  advance(g, 180)
+  expect(pos(bed)).toEqual(pos(floor))
+  expect(g.player.bed).toBe(bed.id)
+})
+
+it('屋根の中央だけに触れる柱は支点にならず、落下する屋根を避けて斜めの床へ箱を残す', () => {
+  const g = site()
+  const roof = prop(g, 'roof', 0, 0)
+  const post = prop(g, 'post', 0, 0)
+  post.w = post.h = 0.18
+  roof.supports = [post.id]
+  const box = prop(g, 'crate', 0, 0)
+  box.items = [stack('stock', 'shield')]
+  prop(g, 'floor', 1, 0)
+  const adjacent = prop(g, 'roof', 1, 0)
+  adjacent.falls = 30
+  const safe = prop(g, 'floor', 1, 1)
+  collapse(g)
+  expect(roof.falls).toBe(24)
+  post.hp = 0
+  g.tick = 24
+  collapse(g)
+  expect(pos(box)).toEqual(pos(safe))
+  expect(box.items[0]?.id).toBe('stock')
+})
+
+it('手斧での木壁解体も4秒で、作業完了時のみ耐久を1消費する', () => {
+  const g = site()
+  swap(g)
+  const wall = prop(g, 'wall', 0, 1)
+  wall.h = 0.15
+  const axe = () => g.player.items.find((s) => s.item === 'axe')!
+  const initial = axe().wear
+  maintenance(g, wall)
+    .find((a) => a.name.includes('手斧'))!
+    .start()
+  expect(work(g)?.total).toBe(120)
+  advance(g, 119)
+  advanceItems(g, true)
+  expect(axe().wear).toBe(initial)
+  expect(wall.hp).toBe(40)
+  perform(g, wall, '手斧')
+  expect(axe().wear).toBe(initial - 1)
+  expect(wall.hp).toBe(0)
+  expect(g.props.flatMap((p) => p.items).map((s) => s.item)).toEqual(['plank'])
 })
