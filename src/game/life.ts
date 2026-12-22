@@ -1,19 +1,17 @@
 import { reserve, type Cost } from './inventory'
-import { warningTicks, skyClock, interval } from './sky'
+import { ticksPerHour, warningTicks, skyClock, interval } from './sky'
 import { changed } from '../world/district'
 import { blowing, inSteam, vent, warm } from './heat'
 import { covered, dripTicks, outlet } from '../world/rain'
 import { advanceBell, pin, ringBell } from './bell'
 import { worldRoll } from '../world/random'
 import { barrier, gap, inside, nearby } from '../world/space'
-import { distance, notify, sound, uid, type Actor, type Game, type Prop } from './model'
+import { distance, notify, restHours, sound, uid, type Actor, type Game, type Prop } from './model'
 import { begin, exchange, label, mass, stack, work } from './items'
 import { advanceVillage, isThreat, residentActions } from './village'
 
 const hour = 3600
 const day = 24 * hour
-const step = 24 / 30
-const ticksPerHour = hour / step
 const clamp = (x: number) => Math.max(0, Math.min(100, x))
 type Target = Actor | Prop
 export type Option = {
@@ -532,7 +530,7 @@ function choices(g: Game, p: Target): Choice[] {
       ]
     case 'bed':
       return [
-        ...[1, 3, 6].map((hours) => choice(`${hours}時間休む`, () => rest(g, p, hours))),
+        ...restHours.map((hours) => choice(`${hours}時間休む`, () => rest(g, p, hours))),
         choice('ここを帰還先にする', () => {
           g.player.bed = p.id
           notify(g, '帰還先に決めた')

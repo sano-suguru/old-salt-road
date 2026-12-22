@@ -1,6 +1,6 @@
 import { extinguish } from './contacts'
 import { landing } from './dock'
-import { cargoLimits, description, label, loadError, mass, stack } from './catalog'
+import { cargoLimits, crateSlots, description, label, loadError, mass, stack } from './catalog'
 import { notify, pos, sound, uid, type Game, type Pos, type Prop, type Stack } from './model'
 import { addProp, barrier, clearBag, gap, nearby } from '../world/space'
 
@@ -80,7 +80,7 @@ function storageError(container: Prop, items: Stack[]) {
     if (mass(items) > limit.grams) return container.name + 'の上限は' + limit.grams / 1000 + ' kgだ'
     if (items.length > limit.slots) return '荷台に空きがない'
   }
-  if (container.kind === 'crate' && items.length > 12) return '木箱に空きがない'
+  if (container.kind === 'crate' && items.length > crateSlots) return '木箱に空きがない'
   return ''
 }
 
