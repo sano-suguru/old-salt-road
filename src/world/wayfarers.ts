@@ -1,10 +1,12 @@
 import design from '../../data/design.json'
 import { label, stack } from '../game/catalog'
-import { distance, pos, region, type Land, type Pos, type Prop } from '../game/model'
+import { distance, pos, region, type Land, type Pos, type Prop, type Actor } from '../game/model'
 import { InvalidLayout } from './alternative'
 import { worldRoll } from './random'
 import { addProp, barrier, blocked, cartRadius } from './space'
-import { at, water } from './terrain'
+import { water } from './terrain'
+import { clear, offset } from './line'
+import { firstTraveller } from './verge'
 import { wayfarerVersion } from './version'
 
 // 01B・14。荷を下ろす仕事と、運び手が休む場所。各道に一束ずつ二種。
@@ -55,19 +57,6 @@ type Stop = Halt & { box: Prop; sign: number; priority: number; guards: number }
 function rank(seed: number, regionId: string, placeId: string, purpose: string, index = 0) {
   return worldRoll(seed, { version: wayfarerVersion, regionId, placeId, purpose, index })
 }
-function offset(mark: Prop, along: number, across: number) {
-  const u = Math.cos(mark.angle!),
-    v = Math.sin(mark.angle!)
-  return at(mark.x + u * along - v * across, mark.y + v * along + u * across)
-}
-function clear(g: Land, a: Pos, b: Pos) {
-  const steps = Math.ceil(distance(a, b) * 2)
-  for (let i = 1; i <= steps; i++)
-    if (blocked(g, at(a.x + ((b.x - a.x) * i) / steps, a.y + ((b.y - a.y) * i) / steps)))
-      return false
-  return true
-}
-
 // 道の中央→荷の横→手前。一歩ずつの衝突と、最後に手を伸ばすときの見通しを分ける。
 export function canUnpack(g: Land, trace: Prop, box: Pos) {
   const x = box.x - trace.x,
@@ -185,6 +174,7 @@ function watch(g: Land, seed: number, site: Stop, ids: string[]) {
 
 export function wayfarers(g: Land, seed: number, halts: Halt[]) {
   const stops: Stop[] = []
+  const travellers = new Set<Actor>()
   for (const { ends } of design.roads) {
     const road = ends.join('')
     const sites = halts.filter((h) => h.road === road)
@@ -209,5 +199,8 @@ export function wayfarers(g: Land, seed: number, halts: Halt[]) {
         site,
         Array.from({ length: site.guards }, () => id + '-dead' + --remaining),
       )
+    for (let i = firstTraveller(undead); i < remaining; i++)
+      travellers.add(g.actors.find((a) => a.id === id + '-dead' + i)!)
   }
+  return { travellers, occupied: new Set(stops.map((s) => s.trace)) }
 }
