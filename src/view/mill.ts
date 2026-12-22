@@ -67,18 +67,6 @@ function wheel(p: Paint, b: Prop, phase: number) {
     )
     p.rod(x - 0.56, y + u * 1.17, z + v * 1.17, 1.12, 0, 0, 0.093, i === 1 || i === 2 ? cream : oak)
   }
-  if (phase)
-    for (let i = 0; i < 7; i++) {
-      const q = (phase * 2 + i / 7) % 1
-      ;(p.air ?? p).sprite(
-        x + noise(i, 9) - 0.5,
-        y + 0.54 + q * 0.71,
-        0.19 + q * (1 - q) * 1.06,
-        0.075,
-        0.096,
-        white,
-      )
-    }
 }
 
 function saw(p: Paint, b: Prop, phase: number) {
@@ -185,9 +173,13 @@ function bellows(p: Paint, b: Prop) {
   }
 }
 
+export function machinePhase(p: Paint, g: Game, b: Prop) {
+  return b.ready && b.ready > g.time ? (Math.floor(p.seconds * 12) + 1) / 12 : 0
+}
+
 export function machine(p: Paint, g: Game, b: Prop) {
   const { x, y } = b
-  const phase = b.ready && b.ready > g.time ? (Math.floor(p.seconds * 12) + 1) / 12 : 0
+  const phase = machinePhase(p, g, b)
   switch (b.name) {
     case '水車':
       wheel(p, b, phase)
