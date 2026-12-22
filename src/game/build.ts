@@ -10,6 +10,7 @@ import { roofFall } from './flight'
 import { contact } from './contacts'
 import { wound } from './strikes'
 import { begin, label } from './items'
+import { toolLabel, sameTool, finishWithTool, toolNote } from './tools'
 import {
   distance,
   pos,
@@ -288,13 +289,13 @@ export function construct(g: Game, part: Part, at: Pos, turn: number, moving?: P
   }
   const proposed = check()
   if (!proposed) return
+  const hammer = () => (needsTool(part, moving) ? handTool(g) : undefined)
+  const chosen = hammer()
   const commit = moving ? () => true : reserve(g, plan.cost, {}, true, undefined, proposed)
   if (!commit) return
   begin(g, moving ? moving.name + 'を移す' : plan.name + 'を作る', plan.seconds ?? 4, () => {
     const b = check()
-    if (!b || !commit()) return
-    const tool = handTool(g)
-    if (needsTool(part, moving) && tool?.item === 'crudeMallet') tool.wear--
+    if (!b || !finishWithTool(g, chosen, hammer(), commit)) return
     if (moving) place(g, moving, b)
     else {
       b.id = uid(g)
@@ -302,7 +303,7 @@ export function construct(g: Game, part: Part, at: Pos, turn: number, moving?: P
       changed(g, b)
     }
     sound(g, b, part === 'hearth' ? '石を積む' : '木を打つ', 9)
-    notify(g, b.name + (moving ? 'を移した' : 'を設置した'))
+    notify(g, b.name + (moving ? 'を移した' : 'を設置した') + toolNote(g, chosen))
   })
 }
 // 地形の全数走査を毎tick繰り返さない。破損後の部材も配列には残る。
@@ -556,6 +557,9 @@ export function maintenance(g: Game, b: Prop) {
     available = () => true,
     risk?: Prop[],
   ) {
+    const current = () => (tool ? handTool(g, tool === 'timber') : undefined)
+    const chosen = current()
+    const title = chosen && chosen.wear > 0 ? name + '　' + toolLabel(g, chosen) : name
     const valid = () => {
       if (
         gap(g.player, b) > 1.5 ||
@@ -575,7 +579,7 @@ export function maintenance(g: Game, b: Prop) {
         notify(g, '壁の向こうには届かない')
         return false
       }
-      if (tool && !handTool(g, tool === 'timber')) {
+      if (tool && !current()) {
         notify(g, tool === 'timber' ? '手に金槌か手斧を持つ' : '手に金槌を持つ')
         return false
       }
@@ -597,21 +601,19 @@ export function maintenance(g: Game, b: Prop) {
       return true
     }
     options.push({
-      name,
+      name: title,
       ...(risk?.length ? { risk } : {}),
       start: () => {
-        if (!valid()) return
+        if (!valid() || !sameTool(g, chosen, current())) return
         const commit = reserve(g, cost, {}, true, undefined, b)
         if (commit)
-          begin(g, name, 4, () => {
-            if (!valid() || !commit()) return
-            const used = tool && handTool(g, tool === 'timber')
-            if (used && used.wear > 0) used.wear--
+          begin(g, title, 4, () => {
+            if (!valid() || !finishWithTool(g, chosen, current(), commit)) return
             finish()
             changed(g, b)
             if (isPatch(b)) sound(g, g.player, '石を積む', 9)
             else sound(g, b, '板を打つ', 9)
-            notify(g, name + '　完了')
+            notify(g, name + '　完了' + toolNote(g, chosen))
           })
       },
     })

@@ -19,8 +19,10 @@ import {
   type Actor,
   type Game,
   type Prop,
+  type Stack,
 } from './model'
-import { advanceFire, begin, exchange, label, mass, stack, work, toolFor, toolNote } from './items'
+import { advanceFire, begin, exchange, label, mass, stack, work } from './items'
+import { toolFor, toolLabel, sameTool, finishWithTool, toolNote } from './tools'
 import { advanceVillage, isThreat, residentActions } from './village'
 
 const hour = 3600
@@ -33,7 +35,7 @@ export type Option = {
   risk?: Prop[]
   move?: 'crate' | 'hearth' | 'bed'
 }
-type Choice = { name: string; run: () => void }
+type Choice = { name: string; run: () => void; tool?: Stack }
 const choice = (name: string, run: () => void): Choice => ({ name, run })
 const hint = (g: Game, message: string) => choice(message, () => notify(g, message))
 const duration = (until: number, g: Game) =>
@@ -288,8 +290,9 @@ function timed(
   seconds: number,
   complete: (commit: () => boolean, end: number) => void,
   order?: { take: Cost; give: Cost; ground?: boolean },
+  tool?: Stack,
 ) {
-  return choice(`${name} · ${seconds}秒`, () => {
+  const task = choice(`${name} · ${seconds}秒`, () => {
     const commit = order ? reserve(g, order.take, order.give, !!order.ground) : () => true
     if (!commit) return
     begin(g, name, seconds, (end) => {
@@ -300,36 +303,30 @@ function timed(
       complete(() => commit(end), end)
     })
   })
+  if (tool) {
+    task.tool = tool
+    task.name += '　' + toolLabel(g, tool)
+  }
+  return task
 }
 function repair(g: Game, p: Prop, name: string, seconds: number, cost: Record<string, number>) {
-  const hammer = () =>
-    g.player.items.find((s) => ['mallet', 'crudeMallet'].includes(s.item) && s.wear !== 0)
-  const action = timed(
+  const hammer = toolFor(g, 'mallet')
+  if (!hammer)
+    return choice(name + ' · ' + seconds + '秒　金槌が必要', () => notify(g, '金槌が必要'))
+  return timed(
     g,
     p,
     name,
     seconds,
     (commit) => {
-      if (!hammer()) {
-        notify(g, '金槌がない')
-        return
-      }
-      if (!commit()) return
-      const tool = hammer()
-      if (tool && tool.wear > 0) tool.wear--
+      if (!finishWithTool(g, hammer, toolFor(g, 'mallet'), commit)) return
       p.stage = 1
       sound(g, p, '金槌', 9)
-      notify(g, `${p.name}を直した` + toolNote(tool))
+      notify(g, `${p.name}を直した` + toolNote(g, hammer))
     },
     { take: cost, give: {}, ground: true },
+    hammer,
   )
-  return choice(action.name, () => {
-    if (!hammer()) {
-      notify(g, '金槌が必要')
-      return
-    }
-    action.run()
-  })
 }
 
 function machine(g: Game, p: Prop): Choice[] {
@@ -533,7 +530,8 @@ export function rearLatch(g: Game, p: Prop) {
 function choices(g: Game, p: Target): Choice[] {
   if (!('kind' in p)) {
     if (p.name === '兎' && remains(g, p)) {
-      if (!toolFor(g, 'knife')) return [hint(g, '解体には小刀が必要')]
+      const knife = toolFor(g, 'knife')
+      if (!knife) return [hint(g, '解体には小刀が必要')]
       return [
         timed(
           g,
@@ -545,18 +543,12 @@ function choices(g: Game, p: Target): Choice[] {
               notify(g, 'もう解体できない')
               return
             }
-            const knife = toolFor(g, 'knife')
-            if (!knife) {
-              notify(g, '小刀が必要')
-              return
-            }
-            if (!commit()) return
-            const tool = g.player.items.find((s) => s.id === knife.id)
-            if (tool && tool.wear > 0) tool.wear--
+            if (!finishWithTool(g, knife, toolFor(g, 'knife'), commit)) return
             p.harvestedAt = end
-            notify(g, '生肉を二つ取った' + toolNote(tool))
+            notify(g, '生肉を二つ取った' + toolNote(g, knife))
           },
           { take: {}, give: { raw: 2 } },
+          knife,
         ),
       ]
     }
@@ -617,20 +609,30 @@ function choices(g: Game, p: Target): Choice[] {
         options.push(choice(p.barred ? '鐘の留め具を戻す' : '鐘の留め具を抜く', () => pin(g, p)))
       const axe = () =>
         g.player.items.find((i) => i.slot === 'hand' && i.item === 'axe' && i.wear > 0)
-      if (axe())
+      const chosen = axe()
+      if (chosen)
         options.push(
-          timed(g, p, '手斧で吊り木を断つ（元に戻せない）', 4, () => {
-            const tool = axe()
-            if (!tool) {
-              notify(g, '手斧を手に持つ必要がある')
-              return
-            }
-            tool.wear--
-            p.hp = 0
-            p.stage = 0
-            sound(g, p, '吊り木が割れる', 22)
-            notify(g, '吊り木が割れ、鐘が落ちた')
-          }),
+          timed(
+            g,
+            p,
+            '手斧で吊り木を断つ（元に戻せない）',
+            4,
+            () => {
+              const tool = axe()
+              if (!tool) {
+                notify(g, '手斧を手に持つ必要がある')
+                return
+              }
+              if (!sameTool(g, chosen, tool)) return
+              tool.wear--
+              p.hp = 0
+              p.stage = 0
+              sound(g, p, '吊り木が割れる', 22)
+              notify(g, '吊り木が割れ、鐘が落ちた' + toolNote(g, chosen))
+            },
+            undefined,
+            chosen,
+          ),
         )
       return options
     }
@@ -647,7 +649,7 @@ function choices(g: Game, p: Target): Choice[] {
 }
 
 export function actions(g: Game, p: Target): Option[] {
-  return choices(g, p).map(({ name }) => ({
+  return choices(g, p).map(({ name, tool }) => ({
     name,
     start() {
       if (!inReach(g, p)) {
@@ -660,8 +662,9 @@ export function actions(g: Game, p: Target): Option[] {
       }
       // メニューを開いたままでも同じ束を二度取らず、危険を察した住人とは取引しない。
       const current = choices(g, p).find((action) => action.name === name)
-      if (current) current.run()
-      else notify(g, '様子が変わった。もう一度調べよう')
+      if (current) {
+        if (sameTool(g, tool, current.tool)) current.run()
+      } else notify(g, '様子が変わった。もう一度調べよう')
     },
   }))
 }
