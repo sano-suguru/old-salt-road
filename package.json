@@ -15,7 +15,7 @@
     "test:soak": "pnpm build && vite build --ssr tests/farm.ts --outDir coverage/farm && node coverage/farm/farm.js && playwright test -c playwright.soak.config.ts",
     "test:seeds": "vite build --ssr tests/seeds.ts --outDir coverage/seeds && node coverage/seeds/seeds.js",
     "test:quick": "vitest run --no-isolate --maxWorkers=2 --testTimeout=30000",
-    "test:release": "pnpm build && OSR_TOUR=1 pnpm test tests/pilgrimage.test.ts && playwright test -c playwright.release.config.ts",
+    "test:release": "pnpm build && OSR_TOUR=1 pnpm test tests/pilgrimage.test.ts tests/church.test.ts && playwright test -c playwright.release.config.ts",
     "report:measure": "node e2e/report.ts",
     "test:measure": "vite build --mode measure --outDir coverage/measure && playwright test -c playwright.measure.config.ts"
   },

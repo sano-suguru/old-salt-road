@@ -235,10 +235,13 @@ export function step(g: Game, input: Controls) {
     a.items = []
   }
 }
+export function hasKey(g: Game, id: string) {
+  return g.player.items.some((s) => s.item === 'key' && s.id === id)
+}
 export function door(g: Game, b: Prop) {
   if (b.hp <= 0 || gap(g.player, b) > 1.5) return
   if (b.keyId) {
-    if (!g.player.items.some((s) => s.item === 'key' && s.id === b.keyId)) {
+    if (!hasKey(g, b.keyId)) {
       notify(g, b.name + 'には合う鍵がいる')
       return
     }
@@ -281,7 +284,8 @@ export function stairs(g: Game, b: Prop) {
       const barred =
         (b.id === 'D-yard-return' || b.id === 'D-yard') &&
         g.props.some((p) => p.id === 'D-hatch' && p.hp > 0 && p.barred)
-      notify(g, barred ? '板戸は地下の階段脇で横木を抜くと開く' : b.name + 'を通った')
+      const passage = b.name + (b.name.endsWith('地上へ') ? '出た' : 'を通った')
+      notify(g, barred ? '板戸は地下の階段脇で横木を抜くと開く' : passage)
       return
     }
   notify(g, '踊り場が塞がっている')

@@ -14,7 +14,7 @@ import { chooseJob, download, title } from './ui/start'
 import { area, button, clock, element, menu, panel } from './ui/dom'
 import { bags } from './ui/bags'
 import { map } from './ui/map'
-import { choices, reach, waterOption } from './ui/interact'
+import { choices, doorPrompt, reach, waterOption } from './ui/interact'
 import { step, respawn } from './game/simulation'
 import { costText, construct, plans, preview, type Part } from './game/build'
 import { type Game, type Prop, distance, notify } from './game/model'
@@ -685,15 +685,11 @@ function draw(g: Game, alpha: number) {
       prompt =
         keyName('KeyE') +
         '　' +
-        (target?.kind === 'stone' ? stoneHint(target) : selected.name) +
-        (target?.kind === 'door'
-          ? !target.hp
-            ? 'の補修'
-            : target.open
-              ? 'を閉める'
-              : 'を開ける'
-          : '') +
-        (target?.keyId && target.hp > 0 ? '　鍵が必要' : '')
+        (target?.kind === 'stone'
+          ? stoneHint(target)
+          : target?.kind === 'door'
+            ? doorPrompt(g, target)
+            : selected.name)
     else if (waterOption(g)) prompt = keyName('KeyE') + '　川の水'
     else if (settings.hints && g.tick < 240 && g.tick >= hintUntil)
       prompt = walkKeys() + '　歩く　　' + keyName('Tab') + '　持ち物'
