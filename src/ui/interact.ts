@@ -1,3 +1,5 @@
+import { raiseSledge } from '../game/masonry'
+import { isPatch } from '../world/masonry'
 import { actions, type Option } from '../game/life'
 import { fill, recipes } from '../game/items'
 import { maintenance } from '../game/build'
@@ -8,9 +10,16 @@ import { barrier, gap, addProp } from '../world/space'
 
 export function reach(g: Game) {
   const p = g.player
+  let fixed = false
   const props = targets(g).filter((b) => {
     const wall = barrier(g, p, b, 'sight')
-    return !wall || wall === b
+    if (wall && wall !== b) return false
+    // 同じ石積みの隣り合う区画には、最も近い一つで打音を試す。
+    if (b.kind === 'stone' && !isPatch(b)) {
+      if (fixed) return false
+      fixed = true
+    }
+    return true
   })
   const actors = g.actors.filter(
     (a) =>
@@ -24,10 +33,14 @@ export function reach(g: Game) {
     'kind' in s
       ? s.id === p.ride
         ? -2
-        : ['wall', 'window', 'post'].includes(s.kind)
-          ? 2 + gap(p, s)
-          : gap(p, s)
-      : distance(p, s)
+        : s.kind === 'stone'
+          ? (isPatch(s) ? 1.6 : 3.6) + gap(p, s)
+          : ['wall', 'window', 'post'].includes(s.kind)
+            ? 2 + gap(p, s)
+            : gap(p, s)
+      : s.hp > 0
+        ? -1
+        : distance(p, s)
   return [...props, ...actors].toSorted((a, b) => priority(a) - priority(b))
 }
 
@@ -37,6 +50,14 @@ export function choices(g: Game, t: Prop | Actor, open: (box: Prop) => void) {
     list.push({ name, start })
   }
   if ('kind' in t) {
+    if (t.kind === 'stone') {
+      if (!isPatch(t)) {
+        offer('打音を確かめる　破壊不可', () => raiseSledge(g, t))
+        return list
+      }
+      if (t.hp) offer('大槌で叩く　あと' + t.hp + '打', () => raiseSledge(g, t))
+      return list.concat(maintenance(g, t))
+    }
     if (t.kind === 'door' && t.hp > 0) offer(t.open ? '戸を閉める' : '戸を開ける', () => door(g, t))
     if (t.kind === 'well') offer('革袋に水をくむ', () => fill(g, false))
     if (t.kind === 'stairs') offer('通り抜ける', () => stairs(g, t))
@@ -46,7 +67,7 @@ export function choices(g: Game, t: Prop | Actor, open: (box: Prop) => void) {
     if (
       ['bag', 'shelf', 'crate', 'cart', 'boat'].includes(t.kind) ||
       t.name === '巻き上げ場' ||
-      t.items.length
+      t.items.some((s) => t.kind !== 'hearth' || s.item !== 'flint')
     ) {
       offer('中身を見る', () => open(t))
     }

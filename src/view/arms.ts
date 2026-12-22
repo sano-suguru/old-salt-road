@@ -1,3 +1,4 @@
+import { lift, recovery as settle } from '../game/masonry'
 import design from '../../data/design.json'
 import type { Player, Actor } from '../game/model'
 import { cream, dark, iron, oak, rock, wood } from './paint'
@@ -65,11 +66,20 @@ export function grip(a: Actor | Player, id: string) {
     y = 0.09
     z = guard ? 1.29 : 0.93
   }
+  if (key === 'sledge') {
+    const raised = a.windup ? Math.min(1, a.windup / 5, (lift - a.windup + 1) / 8) : 0
+    const recoil = active && !a.windup ? Math.max(0, (a.cooldown ?? 0) / settle) : 0
+    x = 0.18 - 0.32 * raised + 0.25 * recoil
+    y = 0.17
+    z = 1 + 0.48 * raised
+    az = -0.08
+    rise = 0.55 + 0.45 * raised - 0.61 * recoil
+  }
   const length = key === 'javelin' ? 1.48 : spec?.phasesS ? spec.rangeM : 1.3
   const reach = Math.max(0.36, length - (thrust ? 0.56 : 0.49))
   const dx = Math.cos(az) * reach,
     dy = Math.sin(az) * reach
-  const support = spec?.hands === 2
+  const support = spec?.hands === 2 || key === 'sledge'
   const span = Math.min(0.23, Math.max(0.07, (0.73 - Math.hypot(x, y)) / reach))
   const left: [number, number, number] | undefined =
     bow || cross
@@ -199,6 +209,12 @@ export function carry(
       along(0.56, 0.76, 0.12, brass)
       for (let j = 0; j < 3; j++)
         cross(0.78 + 0.085 * j, j === 1 ? 0.185 : 0.132, 0.102, j === 1 ? steel : rock)
+      break
+    case 'sledge':
+      along(-0.33, 1, 0.115, oak)
+      along(0.65, 0.89, 0.14, iron)
+      cross(0.94, 0.321, 0.235, rock)
+      cross(0.94, 0.241, 0.257, iron)
       break
     case 'hammer':
       along(-0.14, 1, 0.104, wood)

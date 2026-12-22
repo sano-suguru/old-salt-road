@@ -1,3 +1,4 @@
+import { isPatch } from '../world/masonry'
 import { changed, exitFrom } from '../world/district'
 import { meter } from '../../e2e/meter'
 import { discover } from '../world/travel'
@@ -294,11 +295,12 @@ export function waterEdge(g: Game) {
 export function targets(g: Game) {
   const p = g.player
   return nearby(g, p, 1.5)
-    .filter(
-      (b) =>
-        (b.hp > 0 || b.kind === 'boat' || b.kind === 'cart' || b.kind === 'door') &&
-        !['floor', 'roof', 'stone', 'tree', 'torch', 'grave'].includes(b.kind) &&
-        !(b.kind === 'bag' && !b.items.length),
+    .filter((b) =>
+      b.kind === 'stone'
+        ? isPatch(b) || b.name === '石壁'
+        : (b.hp > 0 || b.kind === 'boat' || b.kind === 'cart' || b.kind === 'door') &&
+          !['floor', 'roof', 'tree', 'torch', 'grave'].includes(b.kind) &&
+          !(b.kind === 'bag' && !b.items.length),
     )
     .toSorted((a, b) => gap(p, a) - gap(p, b))
 }

@@ -1,3 +1,4 @@
+import { raiseSledge, strikeStone, recovery } from './masonry'
 import { changed } from '../world/district'
 import { touchdown, traceShot } from './airspace'
 import { water } from '../world/terrain'
@@ -61,7 +62,7 @@ function drop(g: Game, at: Pos, item: Stack, name: string) {
   addProp(g, { ...pos(at), id: uid(g), kind: 'bag', name, w: 0.25, h: 0.25, hp: 1, items: [item] })
 }
 export function breakPart(g: Game, d: Prop, damage: number) {
-  if (d.hp <= 0 || (d.open && d.kind === 'door')) return
+  if (d.kind === 'stone' || d.hp <= 0 || (d.open && d.kind === 'door')) return
   // 窓枠は板を外した後も通行を止める。板の耐久だけを削る。
   if (d.kind === 'window' && !d.reinforced) return
   d.hp = Math.max(0, d.hp - damage)
@@ -80,7 +81,7 @@ export function breakPart(g: Game, d: Prop, damage: number) {
   changed(g, d)
   delete d.keyId
   if (d.kind === 'door' || d.kind === 'wall') salvage(g, d, 'plank')
-  sound(g, d, d.kind === 'stone' ? '石が崩れる' : '板が割れる', 22)
+  sound(g, d, '板が割れる', 22)
 }
 export function displace(g: Game, a: Player | Actor, dir: number, d: number) {
   const count = Math.ceil(d / 0.1)
@@ -317,7 +318,7 @@ function ranged(g: Game, input: CombatInput, item: Stack, w: Weapon) {
   g.shots.push(shot)
   sound(g, p, w.id === 'sling' ? '投石' : '放つ', w.noiseM![0]!)
 }
-export function strike(g: Game, input: CombatInput) {
+export function strike(g: Game, input: CombatInput): void {
   const p = g.player,
     c = (p.combat ??= {}),
     item = hand(p),
@@ -338,6 +339,18 @@ export function strike(g: Game, input: CombatInput) {
     p.cooldown--
     if (p.windup) p.windup--
     const s = c.swing
+    if (
+      s &&
+      p.windup === 0 &&
+      p.cooldown === recovery &&
+      s.elapsed === 0 &&
+      !p.ride &&
+      item?.item === 'sledge' &&
+      item.id === s.id
+    ) {
+      s.elapsed++
+      strikeStone(g)
+    }
     if (s && p.windup === 0 && item && item.id === s.id && w && s.elapsed < s.duration) {
       swipe(g, w, item, s.elapsed++, s.duration, s.hits)
     }
@@ -386,6 +399,10 @@ export function strike(g: Game, input: CombatInput) {
   }
   if (!input.attack) {
     p.guard = input.guard
+    return
+  }
+  if (item?.item === 'sledge') {
+    raiseSledge(g)
     return
   }
   if (!w || !item) {

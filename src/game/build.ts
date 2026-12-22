@@ -1,3 +1,4 @@
+import { isPatch, patchStrength } from '../world/masonry'
 import { changed } from '../world/district'
 import { salvage } from './salvage'
 import { roofFall } from './flight'
@@ -59,7 +60,7 @@ function supports(g: Game, b: Prop) {
     .filter(
       (p) =>
         p.hp > 0 &&
-        (p.kind === 'post' || p.kind === 'wall') &&
+        (p.kind === 'post' || p.kind === 'wall' || (p.kind === 'stone' && p.house)) &&
         Math.abs(p.x - b.x) <= 0.51 &&
         Math.abs(p.y - b.y) <= 0.51,
     )
@@ -282,12 +283,15 @@ export function maintenance(g: Game, b: Prop) {
   const indoors = () => inside(g, g.player)?.id === b.house
   const vacant = () =>
     ![g.player, ...g.actors].some((a) => a.hp > 0 && gap(a, b) < 0.32) &&
-    !nearby(g, b, 0.6).some(
+    !nearby(g, b, isPatch(b) ? 0.8 : 0.6).some(
       (p) =>
         p.hp > 0 &&
         p !== b &&
-        ['door', 'wall', 'post', 'crate', 'hearth', 'bed'].includes(p.kind) &&
-        gap(b, p) < 0.1,
+        (isPatch(b)
+          ? !['floor', 'roof'].includes(p.kind) &&
+            Math.abs(b.x - p.x) < (b.w + p.w) / 2 - 0.001 &&
+            Math.abs(b.y - p.y) < (b.h + p.h) / 2 - 0.001
+          : ['door', 'wall', 'post', 'crate', 'hearth', 'bed'].includes(p.kind) && gap(b, p) < 0.1),
     )
   const oldId = b.id,
     wasOpen = b.open,
@@ -325,7 +329,7 @@ export function maintenance(g: Game, b: Prop) {
         return false
       }
       if (destroyed && !vacant()) {
-        notify(g, '戸口が塞がっている')
+        notify(g, isPatch(b) ? '開口部が塞がっている' : '戸口が塞がっている')
         return false
       }
       return true
@@ -340,11 +344,26 @@ export function maintenance(g: Game, b: Prop) {
             if (needsHammer && tool?.item === 'crudeMallet') tool.wear--
             finish()
             changed(g, b)
-            sound(g, b, '板を打つ', 9)
+            if (isPatch(b)) sound(g, g.player, '石を積む', 9)
+            else sound(g, b, '板を打つ', 9)
             notify(g, name + '　完了')
           })
       },
     })
+  }
+  if (isPatch(b)) {
+    const count = patchStrength - b.hp
+    if (count > 0)
+      offer(
+        '石' + count + 'と金槌で補修　4秒',
+        { stone: count },
+        () => {
+          b.hp = patchStrength
+        },
+        true,
+        () => b.hp === patchStrength - count,
+      )
+    return options
   }
   if (destroyed) {
     if (!door) return options
