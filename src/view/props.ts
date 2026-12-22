@@ -1,4 +1,7 @@
 import { landing, treads } from './surfaces'
+import { imprint } from './sections'
+import { doorLeaf, pier } from './woodwork'
+import { openThickness } from '../game/pins'
 import { postHeight } from '../game/roofline'
 import { lowered } from './cut'
 import { recovered } from './missiles'
@@ -72,23 +75,15 @@ function wall(p: Paint, b: Prop, home: House | undefined, cut: boolean) {
   }
   if (b.kind === 'door') {
     for (const s of [-1, 1]) part((s * (d + 0.12)) / 2, 0, 0.19, 0.41, low ? 0.36 : 2.49, beam)
-    if (!low) part(0, 2.13, d + 0.24, 0.44, 0.42, beam, mat.wood)
+    if (!low) part(0, 2.13, d + 0.24, 0.44, 0.47, beam, mat.wood)
+    const leaf = doorLeaf(d, low)
+    const size = { w: d, h: b.open ? openThickness : Math.min(w, h), top: low ? 0.36 : 2.08 }
     if (b.open) {
-      if (vertical) p.box(x + d / 2, y - d / 2, 0, d, 0.135, low ? 0.32 : 2.11, wood, mat.wood)
-      else p.box(x - d / 2, y - d / 2, 0, 0.135, d, low ? 0.32 : 2.11, wood, mat.wood)
+      // 板戸は閉めたときと同じ板と金具。蝶番を中心に内側へ回す。
+      if (vertical) imprint(p, leaf, x + d / 2, y - d / 2, 0.05, 0, size)
+      else imprint(p, leaf, x - d / 2, y - d / 2, 0.05, -Math.PI / 2, size)
     } else {
-      part(0, 0.05, d, 0.22, low ? 0.42 : 2.11, dark)
-      for (let i = 0; i < 6; i++)
-        part(
-          ((i - 2.5) * d) / 6,
-          0.08,
-          d / 6 - 0.022,
-          0.265,
-          low ? 0.36 : 2.05,
-          tone(oak, 0.78 + noise(i, 98) * 0.24),
-        )
-      for (const z of low ? [0.21] : [0.37, 1.71]) part(-d * 0.12, z, d * 0.73, 0.316, 0.108, iron)
-      part(0.34 * d, low ? 0.23 : 1.03, 0.145, 0.45, 0.148, cream)
+      imprint(p, leaf, x, y, 0.05, angle, size)
       if (b.barred || b.reinforced) part(0, low ? 0.26 : 1.04, d + 0.38, 0.49, 0.18, oak)
     }
     return
@@ -250,9 +245,7 @@ export function prop(
       break
     case 'post': {
       const top = postHeight(b)
-      p.box(x, y, 0, w, h, top, wood, mat.wood)
-      if (w >= 0.3)
-        for (const z of [0.23, top - 0.26]) p.box(x, y, z, w + 0.025, h + 0.025, 0.097, iron)
+      imprint(p, pier(w, h, top), x, y, 0, 0, { w, h, top })
       break
     }
     case 'grave':

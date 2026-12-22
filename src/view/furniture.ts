@@ -1,3 +1,5 @@
+import { imprint } from './sections'
+import { chest, cupboardBody, spare } from './woodwork'
 import type { House, Prop } from '../game/model'
 import { mat, noise } from './palette'
 import { type Paint, iron, oak, wood, beam, cream, dark } from './paint'
@@ -190,13 +192,7 @@ function cupboard(p: Paint, b: Prop, home?: House) {
     }
     return
   }
-  for (const side of sides) {
-    const height = broken && side === -1 ? 1.19 : 1.69
-    p.box(x + side * (w - 0.09) * 0.5, y, 0, 0.108, h, height, beam)
-    p.box(x + side * (w - 0.09) * 0.5, y, 0.2, 0.147, h + 0.04, 0.108, wood)
-  }
-  for (let i = 0; i < (broken ? 3 : 4); i++)
-    p.box(x, y, 0.2 + i * 0.47, w, h, 0.089, i === 3 ? wood : oak, mat.wood)
+  imprint(p, cupboardBody(w, h, broken), x, y, 0)
   if (!(home?.name === '教会' || home?.name === '施療棟')) {
     for (let j = 0; j < 3; j++) {
       const u = x + (j - 1) * 0.41
@@ -215,7 +211,7 @@ function cupboard(p: Paint, b: Prop, home?: House) {
   for (let i = 0; i < Math.min(9, b.items.length); i++) {
     const id = b.items[i]!.item
     const u = x + w * ((i % 3) - 1) * 0.292
-    const z = 0.3 + Math.floor(i / 3) * 0.47
+    const z = [5 / 16, 12 / 16, 20 / 16][Math.floor(i / 3)]!
     if (
       tools &&
       ['staff', 'axe', 'hammer', 'sledge', 'mallet', 'javelin', 'crossbow'].includes(id)
@@ -359,11 +355,9 @@ function bench(p: Paint, b: Prop, home: House) {
 function coffer(p: Paint, b: Prop, home?: House) {
   const { x, y, w, h } = b
   const linenBox = b.name === '寝箱'
-  const z = linenBox ? 0.479 : 0.78
-  p.box(x, y, 0.082, w, h, z - 0.09, wood, mat.wood)
-  p.box(x, y, z - 0.079, w + 0.06, h + 0.06, 0.078, dark)
-  p.box(x, y, z, w + 0.063, h + 0.067, 0.074, oak, mat.wood)
-  for (const s of sides) p.box(x + s * w * 0.32, y, 0.114, 0.086, h + 0.094, z - 0.023, iron)
+  const body = chest(w, h, linenBox)
+  const z = body.bounds.top
+  imprint(p, body, x, y, 0.08)
   if (home?.name === '粉屋' && b.id.startsWith(home.id + '-')) {
     for (const s of sides) {
       if (!b.items.some((i) => i.item === (s === 1 ? 'flour' : 'grain'))) continue
@@ -379,10 +373,7 @@ function coffer(p: Paint, b: Prop, home?: House) {
       p.box(x + s * 0.29, y, z + (s === 1 ? 0.52 : 0.68), 0.247, 0.302, 0.136, cream)
     }
   } else if (home?.name === '納屋' && b.items.some((i) => i.item === 'wheel')) {
-    p.ground(x, y, z + 0.103, 1.033, 1.014, dark, mat.ring)
-    for (let j = 0; j < 4; j++)
-      p.box(x, y, z + 0.097, 0.98, 0.078, 0.048, bronze, 0, (Math.PI * j) / 4)
-    p.box(x, y, z + 0.103, 0.23, 0.21, 0.183, iron)
+    imprint(p, spare, x, y, z + 0.08)
   } else if (linenBox && b.items.length) {
     p.box(x, y, z + 0.09, 0.49, h + 0.052, 0.117, linen)
     p.box(x, y, z + 0.157, 0.46, h + 0.058, 0.043, teal)

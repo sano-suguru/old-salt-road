@@ -19,6 +19,7 @@
     "test:forks": "playwright test -c playwright.forks.config.ts",
     "test:doors": "playwright test -c playwright.threshold.config.ts",
     "test:wildlife": "playwright test -c playwright.wildlife.config.ts",
+    "test:sections": "playwright test -c playwright.sections.config.ts",
     "test:proof": "playwright test -c playwright.proof.config.ts",
     "test:quick": "vitest run --no-isolate --maxWorkers=2 --testTimeout=30000",
     "test:release": "pnpm build && OSR_TOUR=1 pnpm test tests/pilgrimage.test.ts tests/church.test.ts && playwright test -c playwright.release.config.ts",

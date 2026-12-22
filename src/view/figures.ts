@@ -1,3 +1,5 @@
+import { imprint } from './sections'
+import { carriedWheel } from './woodwork'
 import type { Rider } from './freight'
 import { animal, towline, hunterTrim } from './fauna'
 import { telegraph } from './threat'
@@ -443,6 +445,10 @@ export function figure(
       u = rider.u
       v = side * rider.v
       w = rider.h
+    } else if (hand === 'wheel') {
+      u = 0.39
+      v = side * 0.408
+      w = 0.907
     } else if (pose && side === 1) {
       u = pose.x
       v = pose.y
@@ -518,7 +524,16 @@ export function figure(
         off.id,
       )
   }
-  if (['log', 'panel', 'plank', 'wheel'].includes(hand)) {
+  if (hand === 'wheel') {
+    imprint(
+      p,
+      carriedWheel,
+      x + 0.39 * cx,
+      y + 0.39 * cy,
+      z + 0.075 + 0.907 * crouch - carriedWheel.bounds.top / 2,
+      heading,
+    )
+  } else if (['log', 'panel', 'plank'].includes(hand)) {
     box(0.39, 0, 0.79, 0.48, 1.44, 0.19, oak)
   } else if (pose) carry(pose, tilted ? tilted.rotate(rod) : rod, box, !!weapon?.loaded, p.seconds)
 }
