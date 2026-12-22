@@ -176,3 +176,40 @@ test('施錠した戸は鍵を持ち出しても復元でき、同じIDの別の
   key.item = 'apple'
   expect(() => parse(JSON.stringify(g))).toThrow('施錠')
 })
+
+test('6時間までの休息を1 tick単位で再開でき、端数と上限超過は読み込まない', () => {
+  const g = savedVillage()
+  for (const remaining of [0, 1, 26999, 27000]) {
+    g.player.rest = remaining
+    expect(parse(JSON.stringify(g)).player.rest).toBe(remaining)
+  }
+  for (const remaining of [-1, 0.5, 27001]) {
+    g.player.rest = remaining
+    expect(() => parse(JSON.stringify(g))).toThrow('体調')
+  }
+})
+
+test('移動や作業を妨げる残り時間に負数や端数を取り込まない', () => {
+  for (const key of ['snare', 'stun', 'hit', 'windup', 'cooldown'] as const) {
+    const g = savedVillage()
+    g.player[key] = 1
+    expect(parse(JSON.stringify(g)).player[key]).toBe(1)
+    for (const invalid of [-1, 0.5]) {
+      g.player[key] = invalid
+      expect(() => parse(JSON.stringify(g)), key).toThrow()
+    }
+  }
+})
+
+test('木箱は12枠まで読み込み、死亡袋に木箱の上限を課さない', () => {
+  const g = savedVillage()
+  const box = g.props[0]!
+  box.kind = 'crate'
+  box.items = Array.from({ length: 12 }, (_, i) => stack('tool-' + i, 'mallet'))
+  expect(parse(JSON.stringify(g)).props[0]!.items).toHaveLength(12)
+  box.items.push(stack('extra', 'mallet'))
+  expect(() => parse(JSON.stringify(g))).toThrow('木箱')
+  box.kind = 'bag'
+  box.name = '死亡袋'
+  expect(parse(JSON.stringify(g)).props[0]!.items).toHaveLength(13)
+})

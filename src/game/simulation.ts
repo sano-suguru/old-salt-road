@@ -19,7 +19,7 @@ import {
 } from './model'
 import { advanceItems, cancelWork, kit, mass, isBulky } from './items'
 import { fight } from './combat'
-import { advanceLife } from './life'
+import { advanceLife, replacement } from './life'
 import { drive, wreck } from './transport'
 import { addProp, blocked, clearBag, gap, move, nearby } from '../world/space'
 import { water } from '../world/terrain'
@@ -317,7 +317,8 @@ export function targets(g: Game) {
             b.kind === 'wall' ||
             b.kind === 'post') &&
           !['floor', 'roof', 'tree', 'torch', 'grave'].includes(b.kind) &&
-          !(b.kind === 'bag' && !b.items.length),
+          !(b.kind === 'bag' && !b.items.length) &&
+          !replacement(g, b),
     )
     .toSorted((a, b) => gap(p, a) - gap(p, b))
 }

@@ -226,3 +226,52 @@ test('S02　生成待ち・攻撃直前にタブを離れ、入力と経過を�
   await page.clock.fastForward(36)
   expect((await state()).stamina).toBeLessThan(100)
 })
+
+test('調べる途中で地図や建築を開いても、背後の戸を操作せず一覧に戻らない', async ({
+  page,
+}, info) => {
+  await page.clock.install()
+  await page.goto('/')
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
+  await click('世界を選ぶ')
+  await click('新しい世界を作る')
+  await page.getByLabel('シード').fill('518')
+  await click('石橋村へ')
+  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 25000 })
+  const now = await page.evaluate(() => Date.now())
+  await page.clock.pauseAt(new Date(now + 60000))
+  await page.evaluate(() => Object.assign(window.road.player, { x: 511, y: 1506.6 }))
+  const isOpen = () =>
+    page.evaluate(
+      () => !!window.road.props.find((b) => b.kind === 'door' && b.house === 'D-h0')?.open,
+    )
+  const heading = page.getByRole('heading').first()
+  // まず同じ位置で短押しが有効なことを確かめる。
+  await page.keyboard.press('e')
+  expect(await isOpen()).toBe(true)
+  await page.keyboard.press('e')
+  expect(await isOpen()).toBe(false)
+
+  await page.keyboard.down('e')
+  await page.keyboard.press('m')
+  await page.keyboard.up('e')
+  await expect(heading).toContainText('旅の地図')
+  expect(await isOpen()).toBe(false)
+  await page.keyboard.press('Escape')
+
+  await page.keyboard.down('e')
+  await page.keyboard.press('b')
+  const start = await page.evaluate(() => window.road.tick)
+  // 一度の描画で最大4 tick進め、長押し判定を越える。
+  await page.clock.fastForward(150)
+  await page.clock.fastForward(150)
+  await page.clock.fastForward(150)
+  await page.clock.fastForward(150)
+  await page.keyboard.up('e')
+  expect(await page.evaluate(() => window.road.tick)).toBeGreaterThan(start + 12)
+  await expect(heading).toHaveText('建築')
+  await page.screenshot({ path: info.outputPath('build-at-door.png') })
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('e')
+  expect(await isOpen()).toBe(true)
+})

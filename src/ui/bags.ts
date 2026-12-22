@@ -134,7 +134,12 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
       if (node.dataset.id === s.id) node.classList.add('chosen')
     show()
   }
-  function move(s: Stack, to: Prop | null, count = s.count) {
+  function move(s: Stack, to: Prop | null, count = s.count, slot?: Slot) {
+    // Shift移動では装備を決めない。確認後に作業完了などで置き先が変わった場合も選び直す。
+    if (transferPlan(g, s.id, to, count).slot !== slot) {
+      choose(s)
+      return
+    }
     transfer(g, s.id, to, count)
     selected = ''
     refresh()
@@ -173,7 +178,7 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
         element(
           'p',
           box
-            ? '品を選んで受け渡す　／　Shift＋クリックでひと束移す'
+            ? 'Shift＋クリックでひと束移す　／　装備する品は選んで確認'
             : '品を選んで使う、装備する、地面に置く',
         ),
       )
@@ -233,11 +238,18 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
         stepper.classList.add('quantity')
         controls.append(stepper)
       }
-      const action = button(
-        box ? (carried ? '預ける' : '取る') : '置く',
-        () => move(s, box, amount),
-        box ? 'gold' : '',
-      )
+      let verb = box ? (carried ? '預ける' : '取る') : '置く'
+      if (plan.slot === 'bag' && plan.carrying) {
+        const old = p.items.find((i) => i.slot === 'bag')
+        verb = old ? '背負い替える' : '背負う'
+        const exchange = old ? label(old.item) + 'をここに預ける　' : ''
+        info.append(
+          element('small', exchange + capacity(p.items) + '枠 → ' + capacity(plan.carrying) + '枠'),
+        )
+      } else if (plan.slot === 'back') verb = '背に掛ける'
+      else if (plan.slot === 'hand') verb = data.both ? '両手で持つ' : '主手に持つ'
+      else if (plan.slot === 'off') verb = '副手に持つ'
+      const action = button(verb, () => move(s, box, amount, plan.slot), box ? 'gold' : '')
       action.disabled = !!plan.error
       controls.append(action)
       if (box && carried) {

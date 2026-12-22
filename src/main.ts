@@ -67,11 +67,14 @@ const scale = () => [12, 16, 24][zoom]!
 const camera = () => projection(angle, scale())
 // 入力は最後に表示した画面上で解決する。次の描画までに回転や倍率変更が入る場合がある。
 let shown = camera()
-function reset() {
-  keys.clear()
+function cancelAction() {
   attack = undefined
   guard = push = false
   held = -1
+}
+function reset() {
+  keys.clear()
+  cancelAction()
   last = performance.now()
   timebase.reset(last)
   motion.clear()
@@ -88,9 +91,7 @@ function close() {
   refreshPanel = undefined
   moving = undefined
   building = undefined
-  held = -1
-  attack = undefined
-  guard = push = false
+  cancelAction()
 }
 // 生成・読込の完了待ちに別の窓へ移ると、まだゲームがなくblur時には停止できない。
 const canPlay = () => !!view && !!scene && !document.hidden && document.hasFocus()
@@ -461,6 +462,8 @@ window.addEventListener('keydown', (e) => {
       close()
       return
     }
+    // 移動は続けられるが、押したままのEや次の更新待ちの攻撃は窓の裏へ渡さない。
+    cancelAction()
     if (k === 'Tab') inventory()
     else if (k === 'KeyB') {
       learned('build')
