@@ -80,5 +80,24 @@ test('渡守を剣先から外し、夕方に施錠した小屋の窓越しで�
   await page.clock.fastForward(135)
   await expect(page.locator('#notice')).toHaveText('渡守「舟を出す前に、水を叩いてみな」')
   await page.screenshot({ path: info.outputPath('shelter-window.png') })
+  // 荷物を扱っている間にも攻撃予告はメニューの手前に出す。
+  await page.keyboard.press('Tab')
+  await page.evaluate(() => {
+    const g = window.road
+    g.noises.push({
+      x: g.player.x - 1,
+      y: g.player.y,
+      floor: 0,
+      tick: g.tick,
+      name: '翼をたたむ',
+      radius: 18,
+    })
+  })
+  await page.clock.fastForward(135)
+  await expect(page.locator('.panel.bags')).toBeVisible()
+  await expect(page.locator('#danger')).toContainText('翼をたたむ')
+  await page.screenshot({ path: info.outputPath('warning.png') })
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#danger')).toBeHidden()
   expect(errors).toEqual([])
 })

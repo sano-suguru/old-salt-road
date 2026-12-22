@@ -70,6 +70,7 @@ function reset() {
   budget.reset()
 }
 function close() {
+  write('danger', '')
   menu.replaceChildren()
   menu.className = ''
   pane = ''
@@ -562,11 +563,12 @@ function draw(g: Game, alpha: number) {
     ...(target && !pane ? { focus: target } : {}),
     ...(plan ? { preview: { ...plan.b, open: !plan.error } } : {}),
   })
-  const subtitle = listen(g, angle, settings.effects / 100, settings.ambient / 100)
+  const subtitle = listen(g, angle, settings.effects / 100, settings.ambient / 100, !!pane)
   const room = inside(g, p)
   write('place', area(p) + (room ? '　／　' + room.name : ''))
   write('clock', clock(g.time) + '　' + g.weather)
   write('caption', !pane && settings.captions ? subtitle : '')
+  write('danger', pane && settings.captions ? subtitle : '')
   write('notice', savePending ? '保存中…' : g.tick < g.until ? g.notice : '')
   const action = work(g)
   write(
