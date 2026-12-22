@@ -18,6 +18,8 @@ test('03、14　井戸から見える農家、運び出した轍、泥の裏庭'
     const photos = []
     const angles = [30, 120, 210, 300]
     for (const [name, x, y, k, around] of [
+      ['rack', 564, 431, 24, [30]],
+      ['inside', 511, 1502, 24, [210]],
       ['well', 510, 1510, 16, angles],
       ['front', 515.8, 1508, 24, [30]],
       ['yard', 514.4, 1496, 24, [210]],
@@ -39,7 +41,7 @@ test('03、14　井戸から見える農家、運び出した轍、泥の裏庭'
     }
     return photos
   })
-  expect(views).toHaveLength(11)
+  expect(views).toHaveLength(13)
   await Promise.all(
     views.map(({ name, colors, png }) => {
       expect(colors).toBeGreaterThan(100)
