@@ -31,3 +31,27 @@ OSR_CAMP=30 pnpm test tests/camp.test.ts --maxWorkers=1
 ## 版25の引き継ぎ
 
 版24と比べて林への到着が1 tick遅れた。遠征で書き出した記録は9,794 tick、作中58,235.2秒、体力100、位置（480、489.983）から1 mm内。曲がり角から追ってくる同じ一体との距離は5.135 m。位置と間合いの照合精度は保ち、行程や装備、戦い方は変えなかった。初日の試走は林に着いてから307 m、負傷後の体力74.18、翌14時は体力100、満腹60、水分56、リンゴ6個。108,000 tickで保存と再開が一致。
+
+## 配布版で家の印を付けた翌日
+
+23・25・27節。遠征から分けた村と林で各30日を経過すると、出発時から3,240,000 tick、画面では31日目14時になる。そこで同じ製品ビルドにそれぞれの保存を取り込む。配布版の操作に開発版の状態参照は使わない。
+
+1. 初回の固定更新より前に書き出し、取り込んだ全文と照合する。地図に出た帰還先と日付を読み、現在地に「家」を記す。日付・天候・滞在中の建物はゲーム画面でも検査する。印以外は何も変わっていないことを確認し、保存してブラウザのページを再読込する。枠から再開して書き出した全文をもう一度照合する。
+2. この書き出しからCPUでさらに108,000 tick進める。時刻や所持品の補正はしない。初日からの行程と同じ採集・食事・休息を行い、果樹6本の次の採集時刻が1日延びたことを調べる。持ち物のIDと状態、死亡袋、収納、荷台、道、家、住民、地図の印も照合する。死者から包みに移る品は位置と中身を追う。
+3. 32日目14時の記録を同じ配布版に取り込む。地図の「次の印」で家を探し、印を外して4 tick歩く。持ち物や荷台、建物の状態を確かめ、もう一度保存・再開して全文を照合する。
+
+村では10日目に失った住民3人の死亡時刻、20日目の死亡袋の剣、工兵の杖・木槌・布、農家の戸と寝具、遠征の荷車と城門を確認する。林では従士の革袋の残り二口、猟師宅に預けた厚い上着、初日に倒した二体、住民3人の生存を調べる。
+
+`[長期確認]` では村と林を並行して実行する。手元の予行は下の `days=2` を使用。作中2日経過から翌日までで、住民喪失や再出発を含む30日検査とは分ける。通し試験には `days=30` を使う。遠征と両方の滞在を同じ版で終えていれば、ビルドから再試験できる。
+
+```sh
+days=2
+OSR_EXPEDITION=1 OSR_CHECKPOINTS=1 pnpm queue --cpu test tests/expedition.test.ts
+OSR_RETURNED=coverage/expedition/returned.json OSR_HOME=$days OSR_CAMP=$days pnpm queue --cpu test tests/homelife.test.ts tests/camp.test.ts
+pnpm queue --cpu build
+OSR_REVISIT=$days pnpm queue --turns exec playwright test -c playwright.release.config.ts overnight.release.ts --output=coverage/overnight
+OSR_REVISIT=$days pnpm queue --cpu test tests/homelife.test.ts tests/camp.test.ts --reporter=verbose
+OSR_REVISIT=$days OSR_TOMORROW=1 pnpm queue --turns exec playwright test -c playwright.release.config.ts overnight.release.ts --output=coverage/tomorrow
+```
+
+`coverage/homecoming/` と `coverage/camp/` の `day-30.json` が元の30日分、`marked-30.json` が家の印を付けて再開した書き出し、`tomorrow-30.json` がその翌日の記録。予行は末尾が `-2.json`。最終日の画面と翌日の画面も別々の出力先に残る。
