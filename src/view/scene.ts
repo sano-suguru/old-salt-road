@@ -45,7 +45,8 @@ export function createScene(gl: WebGL2RenderingContext) {
 }
 
 export function compose(draw: ReturnType<typeof pipeline>) {
-  const p = new Paint()
+  const p = new Paint(),
+    over = new Paint()
   const mask = new Occlusion()
   const bg = new Paint(),
     waves = new Paint()
@@ -245,6 +246,8 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       p.lamp(grate.x + 16, grate.y - 11, 1.7, 0.65)
     }
     p.append(waves)
+    over.count = 0
+    p.cover = { homes, visible, player, cut, over }
     for (const a of g.actors) {
       // 画面外から始まる降下の影と終点も残す。
       const approach = a.combat?.dash ?? 0
@@ -285,6 +288,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
     }
     const marks = fragments(p, g, c, cut, homes, visible)
     const opaque = p.count
+    p.append(over)
     weather(p, g, c, homes, visible, marks)
     const sunset = 4 * day * (1 - day),
       gray = g.weather === '雨' ? 0.75 : g.weather === '霧' ? 0.84 : 1

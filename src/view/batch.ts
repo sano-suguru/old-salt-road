@@ -94,6 +94,7 @@ void main(){
    outputColor=vec4(1.,.83,.52,1.);
    return;
  }
+ if(map.z==${mat.beastShadow}. && any(greaterThan(abs(map.xy-.5),vec2(.5))))discard;
  vec3 uv=map;
  if(map.z==9.)uv.x+=waterTime;
  vec4 tile=texture(tiles,vec3(fract(uv.xy),uv.z));
@@ -125,7 +126,8 @@ void main(){
  c=c*light+glints+vec3(.028,.042,.059)*shade;
  c=mix(c,vec3(.68,.72,.7)*ambient,fog);
  }
- outputColor=vec4(c,1.)*tile.a;
+ if(map.z==${mat.beastShadow}. && world.z>1.)outputColor=vec4(.021,.024,.043,.54);
+ else outputColor=vec4(c,1.)*tile.a;
 }
 `
 const stride = 28

@@ -34,6 +34,7 @@ export const tone = (c: number, v: number) =>
   (Math.min(255, ((c >> 8) & 255) * v) << 8) |
   Math.min(255, (c & 255) * v)
 export class Paint extends Batch {
+  cover: import('./canopy').Cover | undefined
   cos = 1
   sin = 0
   k = 16
@@ -47,6 +48,7 @@ export class Paint extends Batch {
   used = 0
   lightLimit = 0
   start(camera: Camera, t: number, g?: Game) {
+    this.cover = undefined
     this.world = g
     this.cx = g?.player.x ?? camera.x
     this.cy = g?.player.y ?? camera.y

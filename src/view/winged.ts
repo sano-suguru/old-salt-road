@@ -1,3 +1,4 @@
+import { shadeWing } from './canopy'
 import type { Flight } from '../game/flight'
 import type { Actor, Game } from '../game/model'
 import { mat } from './palette'
@@ -75,14 +76,14 @@ function forecast(p: Paint, a: Actor, phase: Phase, large: boolean, progress: nu
   p.ground(tx, ty, 0.136, 2 * width, 2 * width, warn, mat.ring)
   if (phase === 'warn' && dash) {
     const u = dash * progress
-    p.ground(
+    shadeWing(
+      p,
       a.x + u * dx,
       a.y + u * dy,
       0.152,
       large ? 3.7 : 1.6,
       large ? 3.21 : 1.24,
       0x342420,
-      mat.beastShadow,
       a.angle,
     )
   }
@@ -197,19 +198,19 @@ export function winged(
   }
   if (!dead) {
     if (!perched && !climb && !(wind && a.combat?.dash))
-      p.ground(
+      shadeWing(
+        p,
         x,
         y,
         0.09,
         large ? 5.58 : 1.8,
         large ? 1.84 + 7.13 * extension : 1.13 + 2.41 * extension,
         0x40372c,
-        mat.beastShadow,
         angle,
       )
     forecast(p, a, phase, large, progress)
   } else if (z > 0)
-    p.ground(x, y, 0.091, large ? 5.58 : 1.8, large ? 4.3 : 1.6, 0x40372c, mat.beastShadow, angle)
+    shadeWing(p, x, y, 0.091, large ? 5.58 : 1.8, large ? 4.3 : 1.6, 0x40372c, angle)
   else if (large && blood) p.ground(a.x, a.y, 0.088, 2.73, 1.78, 0x6a2a1f, mat.leaf, angle)
 
   const flap = glide ? beat : 0
