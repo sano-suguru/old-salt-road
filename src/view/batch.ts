@@ -1,8 +1,8 @@
-import { base, capacity as pageDepth, Planes, preparePlanes } from './planes'
+import { base, depthLimit, Planes, preparePlanes } from './planes'
 import { rays, type Occlusion } from './lighting'
 import { localLight, spill } from './spill'
 import { limit } from './pixels'
-import { Figures, layers as bodyLayers, prepareSlices, sliceShader } from './slices'
+import { Figures, prepareSlices, sliceShader } from './slices'
 import { H, W, present } from './pixels.ts'
 import { mat, palette, size } from './palette.ts'
 import { projection, sinB } from './projection.ts'
@@ -282,6 +282,8 @@ export class Batch {
 
 export const margin = 72
 export function pipeline(gl: WebGL2RenderingContext) {
+  const layers = depthLimit(gl)
+  if (!layers) throw new Error('画像の上限を超えました')
   function program(fragment: string, sourceVertex = vertex) {
     const p = gl.createProgram()
     for (const [type, source] of [
@@ -313,12 +315,6 @@ export function pipeline(gl: WebGL2RenderingContext) {
     gl.texParameteri(target, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
     return texture
   }
-  const layers = pageDepth(gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS))
-  if (
-    layers < Math.max(base + 1, bodyLayers) ||
-    gl.getParameter(gl.MAX_TEXTURE_SIZE) < Math.max(size, 1024)
-  )
-    throw new Error('画像の上限を超えました')
   const tiles = palette()
   function page(depth = layers - base) {
     const array = setupTexture(gl.TEXTURE_2D_ARRAY)

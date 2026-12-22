@@ -268,6 +268,9 @@ const cooking: Recipe[] = [
   { take: { iron: 1 }, output: { nail: 8 }, seconds: 8, tool: 'mallet', fire: true },
 ]
 const blades = ['knife', 'sword', 'axe', 'poleaxe', 'greatsword', 'crudeKnife']
+function repairedWear(s: Stack) {
+  return Math.min(description(s.item).wear, s.wear + 20)
+}
 function repair(s: Stack): Recipe {
   const item = s.item
   const plan: Recipe = {
@@ -276,7 +279,7 @@ function repair(s: Stack): Recipe {
     tool: 'mallet',
     output: {},
     seconds: 6,
-    name: label(item) + 'を補修 ＋' + Math.min(20, description(item).wear - s.wear),
+    name: label(item) + 'を補修 ＋' + (repairedWear(s) - s.wear),
   }
   if (['mail', 'helmet'].includes(item)) plan.take = { iron: 2 }
   else if (['leather', 'sling', ...blades, 'spear', 'bill', 'javelin'].includes(item)) {
@@ -383,9 +386,15 @@ function craft(g: Game, r: Recipe, h?: Prop) {
       if (r.tool)
         materials.push({ name: toolName, amount: 1, lack: toolFor(g, r.tool, r.target) ? 0 : 1 })
       const blocking = work(g) ? '作業中' : g.player.rest ? '休息中' : ''
-      const icon = Object.keys(r.output)[0] ?? g.player.items.find((s) => s.id === r.target)?.item
+      const target = r.target ? g.player.items.find((s) => s.id === r.target) : undefined
       return {
-        icon,
+        icon: Object.keys(r.output)[0] ?? target?.item,
+        target: target && {
+          id: target.id,
+          slot: target.slot,
+          wear: target.wear,
+          after: repairedWear(target),
+        },
         title,
         seconds: r.seconds,
         materials,
@@ -409,7 +418,7 @@ function craft(g: Game, r: Recipe, h?: Prop) {
         }
         if (!commit(end)) return
         const target = g.player.items.find((s) => s.id === r.target)
-        if (target) target.wear = Math.min(description(target.item).wear, target.wear + 20)
+        if (target) target.wear = repairedWear(target)
         const tool = r.tool ? toolFor(g, r.tool, r.target) : undefined
         if (tool && tool.wear > 0) tool.wear--
         notify(g, title + '　完了' + toolNote(tool))

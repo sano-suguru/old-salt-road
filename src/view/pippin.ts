@@ -50,7 +50,7 @@ export function aperture(p: Paint, focus: Pos, threats: readonly Pos[]) {
     b = Math.min(b, v + 0.16)
     t = Math.max(t, v + 2.06)
   }
-  // 人物の左右で切り、空中に浮いて見えた枝先と幹をつなぐ。
+  // 人物の幅だけで枝を切ると、寝台より下の枝まで浮く。画面上で重なる区間だけを除く。
   function twig(
     x: number,
     y: number,
@@ -61,8 +61,6 @@ export function aperture(p: Paint, focus: Pos, threats: readonly Pos[]) {
     thick: number,
     c: number,
   ) {
-    const start = lateral(x, y)
-    const span = lateral(xx, yy) - start
     const segment = (from: number, to: number) => {
       if (from >= to) return
       const len = to - from
@@ -77,14 +75,21 @@ export function aperture(p: Paint, focus: Pos, threats: readonly Pos[]) {
         c,
       )
     }
-    if (!span) {
-      if (start < l - thick || start > r + thick) segment(0, 1)
-      return
+    let enter = 0,
+      exit = 1
+    function clip(start: number, end: number, low: number, high: number) {
+      const span = end - start
+      if (!span) return start >= low - thick && start <= high + thick
+      const a = (low - thick - start) / span,
+        d = (high + thick - start) / span
+      enter = Math.max(enter, Math.min(a, d))
+      exit = Math.min(exit, Math.max(a, d))
+      return enter < exit
     }
-    const a = (l - thick - start) / span,
-      d = (r + thick - start) / span
-    segment(0, Math.min(1, a, d))
-    segment(Math.max(0, a, d), 1)
+    if (clip(lateral(x, y), lateral(xx, yy), l, r) && clip(up(x, y, z), up(xx, yy, zz), b, t)) {
+      segment(0, enter)
+      segment(exit, 1)
+    } else segment(0, 1)
   }
   function blocks(x: number, y: number, z: number, margin: number, vertical = margin) {
     const off = lateral(x, y),
