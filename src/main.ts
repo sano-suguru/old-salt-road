@@ -54,6 +54,7 @@ let line: ReturnType<typeof pick> | undefined
 let attack: { at: ReturnType<typeof pick>; guard: boolean } | undefined
 let guard = false,
   push = false,
+  brake: string | undefined,
   held = -1,
   last = performance.now(),
   elapsed = 0
@@ -86,6 +87,7 @@ function reset(crossing = false) {
     nextZoom = zoom
   }
   keys.clear()
+  brake = undefined
   cancelAction()
   last = performance.now()
   timebase.reset(last)
@@ -533,6 +535,7 @@ window.addEventListener('keydown', (e) => {
   if (k === 'Space') {
     if (!p.ride) learned('push')
     push = true
+    brake = p.ride
   }
   if (k.startsWith('Digit')) {
     const id = g.quick[Number(k.slice(-1)) - 1]
@@ -545,6 +548,7 @@ window.addEventListener('keyup', (e) => {
   const k = binding(e.code)
   if (!k) return
   keys.delete(k)
+  if (k === 'Space') brake = undefined
   if (k === 'KeyE' && held >= 0 && !paused) {
     held = -1
     interact(false)
@@ -611,12 +615,14 @@ function tick(g: Game) {
     ...vector,
     run: keys.has('ShiftLeft'),
     attack: !!attack,
-    push,
+    // 徒歩の押し返しと荷車を放す操作は一度だけ。舟の制動は押している間続く。
+    push: push || (!!brake && brake === g.player.ride),
     guard: attack?.guard ?? guard,
     aim: attack?.at ?? aim(g),
   })
   attack = undefined
   push = false
+  if (brake !== g.player.ride) brake = undefined
   if (
     (box &&
       (gap(g.player, box) > 1.5 || (box.hp <= 0 && box.kind !== 'cart' && box.kind !== 'boat'))) ||

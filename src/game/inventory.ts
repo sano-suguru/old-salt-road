@@ -95,9 +95,14 @@ export function transferPlan(g: Game, id: string, container: Prop | null, count?
     return { error: '収納のそばで扱う' }
   }
   if (container?.kind === 'boat' && !landing(g, container)) return { error: '荷物は接岸してから' }
-  if (!container && p.ride) {
+  if (p.ride && p.ride !== container?.id) {
     const ride = nearby(g, p, 1.5).find((b) => b.id === p.ride)
-    if (ride?.kind === 'boat') return { error: '舟の荷台に積むか、桟橋に降りて置く' }
+    if (ride?.kind === 'boat') {
+      if (!container) return { error: '舟の荷台に積むか、桟橋に降りて置く' }
+      // 舟を並べた場合に相手側の接岸だけで荷を移さない。
+      if ((container.kind === 'boat' || container.kind === 'cart') && !landing(g, ride))
+        return { error: '荷物は接岸してから' }
+    }
   }
   const carrying = clone(p.items)
   const storage = clone(container?.items ?? [])
