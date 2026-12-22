@@ -94,4 +94,9 @@ GitHub Actions は push とプルリクエストで `pnpm check`、`pnpm build`�
 
 [検収手順と確認範囲](docs/acceptance.md) · [製品仕様](docs/spec.md) · [設定データと回帰テスト](docs/reference/README.md)
 
-同じLinux機で撮影と通し試験が重なる場合、`pnpm queue --turns test:proof`、`pnpm queue --turns test:wildlife`、準備済みの配布版で `pnpm queue --turns exec playwright test -c playwright.release.config.ts` とすると、各試験の境目で次の作業ツリーに順番を渡します。この3コマンドは空きポートを一つ選び、サーバーは起動したまま交替します。分割は `e2e/turn.ts` を使う撮影・配布版の試験だけに有効です。負荷や長時間の計測には使いません。
+同じLinux機で撮影と通し試験が重なる場合、`pnpm queue --turns test:proof`、`pnpm queue --turns test:wildlife`、準備済みの配布版で `pnpm queue --turns exec playwright test -c playwright.release.config.ts` とすると、各試験の境目で次の作業ツリーに順番を渡します。これらの実行では空きポートを一つ選び、サーバーは起動したまま交替します。分割は `e2e/turn.ts` を使う撮影・配布版の試験だけに有効です。`pnpm queue --turns test:goods` も同じ方法で、[納屋の床置きと収納](docs/goods.md)を比較できます。
+
+- 短い負荷予行に限り、`OSR_BRIEF=1 pnpm queue --turns test:measure` で一場面ずつ交替できます。稼働中のブラウザを保ち、出力には待ち時間と撮影時間を別々に出します。90秒の性能測定と実時間の歩行試験は単独で行い、`--turns` を使いません。
+- `OSR_EXPEDITION=1 pnpm queue --cpu test tests/expedition.test.ts` は撮影と独立してCPUの試験を一つずつ進めます。Linuxでの優先度を下げ、Vitestではワーカーを1個にします。`test:quick` と `test:seeds` も指定できます。通常の `pnpm queue` ではCPUと撮影の両方が空くまで待ちます。
+
+`[遠征確認]` を含むpushでは、通常の検査と並行して四職の迂回、設備・乗り物、配布版への引き継ぎを `voyage` で実行します。`[品物確認]` は納屋の操作と品目の検査を追加します。
