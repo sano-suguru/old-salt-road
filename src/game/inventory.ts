@@ -540,12 +540,16 @@ export function reserve(
     return undefined
   }
   const booking = initial.booking
+  // 工事中に束が増減しても、重なりの判定と支払いで同じ予約を使う。
+  const inspect = (at = g.time) => planExchange(g, take, give, nearbyBags, extra, site, booking, at)
   let ended = false
-  return (at = g.time) => {
+  function commit(at = g.time) {
     if (ended) return false
     ended = true
-    return apply(g, planExchange(g, take, give, nearbyBags, extra, site, booking, at), false)
+    return apply(g, inspect(at), false)
   }
+  commit.inspect = inspect
+  return commit
 }
 
 function apply(g: Game, plan: ReturnType<typeof exchangePlan>, preview: boolean) {

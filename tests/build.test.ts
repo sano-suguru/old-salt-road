@@ -6,7 +6,7 @@ import { blocked, nearby } from '../src/world/space'
 import { mapVersion } from '../src/world/district'
 import { pos, type Game, type Prop, type Kind } from '../src/game/model'
 import { collapse, construct, maintenance, preview } from '../src/game/build'
-import { advanceItems, kit, recipes, stack, swap, work } from '../src/game/items'
+import { advanceItems, equip, kit, recipes, stack, swap, transfer, work } from '../src/game/items'
 import { breakPart } from '../src/game/strikes'
 import { parse } from '../src/save/check'
 
@@ -117,6 +117,98 @@ it('建設位置から1.5 mの資材を束から消費し、最後に工具と�
   expect(g.player.items.some((s) => s.item === 'nail')).toBe(false)
   expect(g.props.at(-1)?.kind).toBe('wall')
   expect(preview(g, 'roof', at, 0).b.supports).toEqual([g.props.at(-1)?.id])
+})
+it('11　運んだ板2枚を置いた格子で床を敷き、完成した床だけを保存する', () => {
+  const g = site()
+  const p = g.player
+  equip(g, 'start-mallet')
+  p.items.push({ ...stack('lumber', 'plank', 2), slot: 'hand' })
+  const at = { ...g.spawn, x: 511.5, y: 1510.5 }
+  Object.assign(p, at)
+  transfer(g, 'lumber', null)
+  p.x--
+  equip(g, 'start-mallet')
+  expect(preview(g, 'floor', at, 0)).toMatchObject({ error: '', hint: '板×2　置いた束を使う' })
+  construct(g, 'floor', at, 0)
+  advance(g, 40)
+  advanceItems(g, true)
+  expect(g.notice).toBe('作業を中断した　床を作る')
+  expect(g.props[0]?.items[0]?.count).toBe(2)
+  construct(g, 'floor', at, 0)
+  advance(g, 119)
+  expect(g.props[0]?.items[0]?.count).toBe(2)
+  advance(g, 1)
+  expect(parse(JSON.stringify(g)).props.map((b) => b.kind)).toEqual(['floor'])
+})
+
+function planks(g: Game, x: number, count = 2) {
+  const bag = prop(g, 'bag', x, 0)
+  bag.w = bag.h = 0.3
+  bag.items = [stack('lumber-' + bag.id, 'plank', count)]
+  return bag
+}
+
+it('木壁に重なる板二束を使い切る。余る1枚や別の荷は埋めない', () => {
+  const g = site()
+  const floor = prop(g, 'floor', 1.5, 0.5)
+  const a = planks(g, 1.3)
+  const b = planks(g, 1.7)
+  expect(preview(g, 'wall', floor, 0).error).toContain('重なる')
+  b.items[0]!.count = 1
+  a.items.push(stack('cord', 'rope'))
+  expect(preview(g, 'wall', floor, 0).error).toContain('重なる')
+  a.items.pop()
+  expect(preview(g, 'wall', floor, 0).error).toBe('')
+  construct(g, 'wall', floor, 0)
+  advance(g)
+  expect(g.props.map((p) => p.kind)).toEqual(['floor', 'wall'])
+  expect(g.player.items.some((s) => s.item === 'nail')).toBe(false)
+})
+
+it('木箱の新設で使える板も、移設では残るので塞げない', () => {
+  const g = site()
+  const floor = prop(g, 'floor', 1.5, 0.5)
+  const box = prop(g, 'crate', -1, 0)
+  planks(g, 1.5).y = floor.y
+  g.player.x += 0.25
+  expect(preview(g, 'crate', floor, 0, box).error).toContain('重なる')
+  expect(preview(g, 'crate', floor, 0).error).toBe('')
+})
+
+it.each(['新設', '建て直し'])('%sの途中、戸口に新しい束が置かれても別の予約で埋めない', (kind) => {
+  const g = site()
+  const floor = prop(g, 'floor', 1.5, 0.5)
+  const outside = planks(g, 2.7)
+  const door = prop(g, 'door', 1.5, 0)
+  door.h = 0.2
+  door.hp = 0
+  if (kind === '新設') construct(g, 'door', floor, 0)
+  else
+    maintenance(g, door)
+      .find((m) => m.name.includes('新設'))!
+      .start()
+  expect(work(g), g.notice).toBeDefined()
+  advance(g, 119)
+  // 4 m格子の境界を越えた隣の束より、新しい束が先に見つかる。
+  const inside = planks(g, 1.5)
+  advance(g, 1)
+  expect(g.props.some((b) => b.kind === 'door' && b.hp > 0)).toBe(false)
+  expect([inside, outside].map((b) => b.items[0]?.count)).toEqual([2, 2])
+  expect(g.player.items.find((s) => s.item === 'nail')?.count).toBe(4)
+})
+
+it('作業中に先に見つかる別の束が増えても、床に重なる元の束を使う', () => {
+  const g = site()
+  const at = { ...g.spawn, x: 512.5, y: 1510.5 }
+  g.player.x += 1.5
+  const before = planks(g, 2.5)
+  construct(g, 'floor', at, 0)
+  expect(work(g), g.notice).toBeDefined()
+  const after = planks(g, 1.3)
+  advance(g)
+  expect(g.props).not.toContain(before)
+  expect(after.items[0]?.count).toBe(2)
+  expect(g.props.at(-1)?.kind).toBe('floor')
 })
 it('入口、足元、支持のない屋根、水面、再生地点に置けない', () => {
   const g = site()
