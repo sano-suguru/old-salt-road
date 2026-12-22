@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { mkdtempSync, writeFileSync, rmSync, readFileSync, statSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, writeFileSync, rmSync, readFileSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
@@ -16,6 +16,7 @@ it.skipIf(process.platform !== 'linux')(
     const env = { ...process.env, PATH: cwd + ':' + process.env.PATH }
     const cpu = join(cwd, '.git/old-salt-road-cpu.lock')
     const quick = join(cwd, '.git/old-salt-road-quick.lock')
+    const draft = join(cwd, '.git/old-salt-road-draft.lock')
     const qa = join(cwd, '.git/old-salt-road-qa.lock')
     const scan = join(cwd, '.git/old-salt-road-scan.lock')
     const compiler = join(cwd, '.git/old-salt-road-compiler.lock')
@@ -77,6 +78,34 @@ it.skipIf(process.platform !== 'linux')(
       await single(['format:check', 'src'], scan, quick, 'format:check src')
       await single(['test:quick'], cpu, quick)
       await single(['test', 'tests/expedition.test.ts'], cpu, quick)
+      // 一括検査はscanの共有が終わるまで待つ。試し撮り同士は別の作業ツリーでも重ねない。
+      const shot = join(cwd, 'scripts')
+      mkdirSync(shot)
+      writeFileSync(
+        join(shot, 'sketch.ts'),
+        "console.log(process.env.OSR_DRAFT,process.argv.slice(2).join(' ')); process.stdin.resume()",
+      )
+      const job = spawn('sh', [script, '--draft', 'start', '--angle=120'], { cwd, env })
+      const done = once(job, 'close')
+      let output = ''
+      job.stdout.on('data', (chunk) => {
+        output += chunk
+      })
+      try {
+        await expect.poll(() => output, { timeout: 5000 }).toContain('1 start --angle=120')
+        expect(free(draft)).toBe(false)
+        expect(free(scan)).toBe(false)
+        expect(spawnSync('flock', ['-s', '-n', scan, 'true']).status).toBe(0)
+        expect(free(quick)).toBe(true)
+        expect(free(cpu)).toBe(true)
+        expect(free(qa)).toBe(true)
+      } finally {
+        job.stdin.end()
+        await done
+      }
+      expect(job.exitCode).toBe(0)
+      expect(free(draft)).toBe(true)
+      expect(free(scan)).toBe(true)
       // タイトルなどの操作試験と断面撮影で同じサーバーを一度だけ起動する。
       const look = resolve('scripts/look.sh')
       expect(spawnSync('sh', [look], { cwd, env }).status).toBe(2)
