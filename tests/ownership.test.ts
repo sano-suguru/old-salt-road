@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { exchange, recipes, work } from '../src/game/items'
+import { exchange, recipes, work, transfer, stack } from '../src/game/items'
 import type { Game } from '../src/game/model'
 import { respawn, step } from '../src/game/simulation'
 import { parse } from '../src/save/check'
@@ -56,3 +56,52 @@ for (const ticks of [0, 90, 178, 179, 180])
       }
     }
   })
+
+test('10　179 tickで枝を地面に置いても同じ束を別の所有者から消費しない', () => {
+  const g = savedVillage()
+  expect(exchange(g, {}, { branch: 2, iron: 1, knife: 1 })).toBe(true)
+  craft(g)
+  wait(g, 179)
+  const twigs = g.player.items.find((s) => s.item === 'branch')!
+  transfer(g, twigs.id, null)
+  const serial = g.serial
+  wait(g, 1)
+  inventory(g, false)
+  expect(g.serial).toBe(serial)
+  expect(g.props.find((b) => b.items.some((s) => s.id === twigs.id))?.kind).toBe('bag')
+  expect(work(g)).toBeUndefined()
+  craft(g)
+  wait(g, 180)
+  inventory(g, true)
+})
+
+test('10　作業中に同じ材料を拾っても、先に予約した地面の束だけを使う', () => {
+  const g = savedVillage()
+  expect(exchange(g, {}, { branch: 2, iron: 1, knife: 1 })).toBe(true)
+  const twigs = g.player.items.find((s) => s.item === 'branch')!
+  transfer(g, twigs.id, null)
+  craft(g)
+  const bag = g.props[0]!
+  bag.items = [stack('extra', 'branch', 2)]
+  transfer(g, 'extra', bag)
+  wait(g, 180)
+  const result = g.player.items.filter((s) => s.item === 'branch' || s.item === 'arrow')
+  expect(result.map((s) => [s.item, s.count])).toEqual([
+    ['branch', 2],
+    ['arrow', 4],
+  ])
+  expect(result[0]!.id).toBe('extra')
+  expect(g.props.flatMap((b) => b.items).some((s) => s.id === twigs.id)).toBe(false)
+})
+
+test('10　予約した矢の束を預けても、別の出力先を選び直さない', () => {
+  const g = savedVillage()
+  expect(exchange(g, {}, { branch: 2, iron: 1, knife: 1, arrow: 5 })).toBe(true)
+  const old = g.player.items.find((s) => s.item === 'arrow')!
+  craft(g)
+  transfer(g, old.id, g.props[0]!)
+  const before = JSON.stringify(g.player.items)
+  wait(g, 180)
+  expect(JSON.stringify(g.player.items)).toBe(before)
+  expect(g.props[0]!.items.find((s) => s.id === old.id)?.count).toBe(5)
+})

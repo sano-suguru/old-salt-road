@@ -1,3 +1,4 @@
+import { reserve, type Cost } from './inventory'
 import { warningTicks, skyClock, interval } from './sky'
 import { changed } from '../world/district'
 import { blowing, inSteam, vent, warm } from './heat'
@@ -231,38 +232,54 @@ function crop(g: Game, p: Prop): Choice[] {
 }
 
 // 材料は完了時の再検査後にだけ消費する。予約はセーブ対象に含めない。
-function timed(g: Game, p: Target, name: string, seconds: number, complete: () => void) {
+function timed(
+  g: Game,
+  p: Target,
+  name: string,
+  seconds: number,
+  complete: (commit: () => boolean) => void,
+  order?: { take: Cost; give: Cost; ground?: boolean },
+) {
   return choice(`${name} · ${seconds}秒`, () => {
+    const commit = order ? reserve(g, order.take, order.give, !!order.ground) : () => true
+    if (!commit) return
     begin(g, name, seconds, () => {
       if (!inReach(g, p) || ('kind' in p && p.hp <= 0)) {
         notify(g, '作業を続けられない')
         return
       }
-      complete()
+      complete(commit)
     })
   })
 }
 function repair(g: Game, p: Prop, name: string, seconds: number, cost: Record<string, number>) {
   const hammer = () =>
     g.player.items.find((s) => ['mallet', 'crudeMallet'].includes(s.item) && s.wear !== 0)
-  const action = timed(g, p, name, seconds, () => {
-    if (!hammer()) {
-      notify(g, '金槌がない')
-      return
-    }
-    if (!exchange(g, cost, {}, false, true)) return
-    const tool = hammer()
-    if (tool && tool.wear > 0) tool.wear--
-    p.stage = 1
-    sound(g, p, '金槌', 9)
-    notify(g, `${p.name}を直した`)
-  })
+  const action = timed(
+    g,
+    p,
+    name,
+    seconds,
+    (commit) => {
+      if (!hammer()) {
+        notify(g, '金槌がない')
+        return
+      }
+      if (!commit()) return
+      const tool = hammer()
+      if (tool && tool.wear > 0) tool.wear--
+      p.stage = 1
+      sound(g, p, '金槌', 9)
+      notify(g, `${p.name}を直した`)
+    },
+    { take: cost, give: {}, ground: true },
+  )
   return choice(action.name, () => {
     if (!hammer()) {
       notify(g, '金槌が必要')
       return
     }
-    if (exchange(g, cost, {}, true, true)) action.run()
+    action.run()
   })
 }
 
@@ -431,13 +448,20 @@ function facility(g: Game, p: Prop): Choice[] {
     case 'ふいご':
       if (!forgeActive(g)) return [hint(g, '取水板を開け、朝八時から夕方四時までに戻ろう')]
       return [
-        timed(g, p, 'ふいごで鉄片1を釘12にする', 8, () => {
-          if (!forgeActive(g)) {
-            notify(g, '水車が止まった')
-            return
-          }
-          if (exchange(g, { iron: 1 }, { nail: 12 })) notify(g, '釘を十二本打った')
-        }),
+        timed(
+          g,
+          p,
+          'ふいごで鉄片1を釘12にする',
+          8,
+          (commit) => {
+            if (!forgeActive(g)) {
+              notify(g, '水車が止まった')
+              return
+            }
+            if (commit()) notify(g, '釘を十二本打った')
+          },
+          { take: { iron: 1 }, give: { nail: 12 } },
+        ),
       ]
     default:
       return []
@@ -447,21 +471,28 @@ function choices(g: Game, p: Target): Choice[] {
   if (!('kind' in p)) {
     if (p.name === '兎' && p.hp <= 0 && p.harvestedAt === undefined)
       return [
-        timed(g, p, '小刀で兎を捌く', 6, () => {
-          if (p.hp > 0 || p.harvestedAt !== undefined) return
-          const knife = g.player.items.find(
-            (s) => ['knife', 'crudeKnife'].includes(s.item) && s.wear !== 0,
-          )
-          if (!knife) {
-            notify(g, '小刀が必要')
-            return
-          }
-          if (!exchange(g, {}, { raw: 2 })) return
-          const tool = g.player.items.find((s) => s.id === knife.id)
-          if (tool && tool.wear > 0) tool.wear--
-          p.harvestedAt = g.time
-          notify(g, '生肉を二つ取った')
-        }),
+        timed(
+          g,
+          p,
+          '小刀で兎を捌く',
+          6,
+          (commit) => {
+            if (p.hp > 0 || p.harvestedAt !== undefined) return
+            const knife = g.player.items.find(
+              (s) => ['knife', 'crudeKnife'].includes(s.item) && s.wear !== 0,
+            )
+            if (!knife) {
+              notify(g, '小刀が必要')
+              return
+            }
+            if (!commit()) return
+            const tool = g.player.items.find((s) => s.id === knife.id)
+            if (tool && tool.wear > 0) tool.wear--
+            p.harvestedAt = g.time
+            notify(g, '生肉を二つ取った')
+          },
+          { take: {}, give: { raw: 2 } },
+        ),
       ]
     return residentActions(g, p)
   }

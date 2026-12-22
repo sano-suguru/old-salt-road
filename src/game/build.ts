@@ -5,7 +5,7 @@ import { blocksExit } from './refuge'
 import { salvage } from './salvage'
 import { roofFall } from './flight'
 import { wound } from './strikes'
-import { begin, exchange, label } from './items'
+import { begin, label } from './items'
 import {
   distance,
   pos,
@@ -29,7 +29,7 @@ import {
   clearBag,
   propRevision,
 } from '../world/space'
-import { accessible, exchangePlan } from './inventory'
+import { accessible, exchangePlan, reserve } from './inventory'
 import { water } from '../world/terrain'
 
 type Cost = Record<string, number>
@@ -268,10 +268,12 @@ export function construct(g: Game, part: Part, at: Pos, turn: number, moving?: P
     return b
   }
   const proposed = check()
-  if (!proposed || (!moving && !exchange(g, plan.cost, {}, true, true, undefined, proposed))) return
+  if (!proposed) return
+  const commit = moving ? () => true : reserve(g, plan.cost, {}, true, undefined, proposed)
+  if (!commit) return
   begin(g, moving ? moving.name + 'を移す' : plan.name + 'を作る', plan.seconds ?? 4, () => {
     const b = check()
-    if (!b || (!moving && !exchange(g, plan.cost, {}, false, true, undefined, b))) return
+    if (!b || !commit()) return
     const tool = handTool(g)
     if (needsTool(part, moving) && tool?.item === 'crudeMallet') tool.wear--
     if (moving) place(g, moving, b)
@@ -489,9 +491,11 @@ export function maintenance(g: Game, b: Prop) {
       name,
       ...(risk?.length ? { risk } : {}),
       start: () => {
-        if (valid() && exchange(g, cost, {}, true, true, undefined, b))
+        if (!valid()) return
+        const commit = reserve(g, cost, {}, true, undefined, b)
+        if (commit)
           begin(g, name, 4, () => {
-            if (!valid() || !exchange(g, cost, {}, false, true, undefined, b)) return
+            if (!valid() || !commit()) return
             const used = tool && handTool(g, tool === 'timber')
             if (used && used.wear > 0) used.wear--
             finish()

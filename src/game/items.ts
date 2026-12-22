@@ -5,6 +5,7 @@ import {
   equip,
   exchange,
   exchangePlan,
+  reserve,
   transfer,
   remove,
   usable,
@@ -328,14 +329,15 @@ function craft(g: Game, r: Recipe, h?: Prop) {
         notify(g, reason)
         return
       }
-      if (!exchange(g, r.take, r.output, true, true)) return
+      const commit = reserve(g, r.take, r.output)
+      if (!commit) return
       begin(g, title, r.seconds, (): void => {
         const invalid = check()
         if (invalid) {
           notify(g, invalid)
           return
         }
-        if (!exchange(g, r.take, r.output, false, true)) return
+        if (!commit()) return
         const target = g.player.items.find((s) => s.id === r.target)
         if (target) target.wear = Math.min(description(target.item).wear, target.wear + 20)
         const tool = r.tool && toolFor(g, r.tool)
@@ -355,7 +357,7 @@ function fireChoices(g: Game, h: Prop): Choice[] {
   const fixed = () => h.items.some((s) => s.item === 'flint')
   const strike = () => lit() || fixed() || !!toolFor(g, 'flint')
   const dry = () => h.stage === undefined && covered(g, h)
-  const stoke = (meat: boolean): void => {
+  const stoke = (meat: boolean, pay: () => boolean): void => {
     if (!valid()) {
       notify(g, '雨にさらされた炉は使えない')
       return
@@ -368,8 +370,7 @@ function fireChoices(g: Game, h: Prop): Choice[] {
       notify(g, '干し肉を作るには屋根のある空いた炉が必要だ')
       return
     }
-    const payment: Cost = meat ? { raw: 1, wood: 1 } : { wood: 1 }
-    if (!exchange(g, payment, {}, false, true)) return
+    if (!pay()) return
     h.fuel = Math.max(g.time, h.fuel ?? 0) + 7200
     if (meat) {
       h.stage = 7200
@@ -393,8 +394,8 @@ function fireChoices(g: Game, h: Prop): Choice[] {
         notify(g, '火打ち道具を持つか、備え付けの炉を探そう')
         return
       }
-      if (exchange(g, { wood: 1 }, {}, true, true))
-        begin(g, '炉に薪をくべる', 4, () => stoke(false))
+      const pay = reserve(g, { wood: 1 }, {})
+      if (pay) begin(g, '炉に薪をくべる', 4, () => stoke(false, pay))
     },
   })
   if (!fixed() && toolFor(g, 'flint')) {
@@ -420,22 +421,29 @@ function fireChoices(g: Game, h: Prop): Choice[] {
     })
   }
   if (lit() && dry())
-    options.push({ name: '肉を干す　生肉1・薪1・作中2時間', start: () => stoke(true) })
+    options.push({
+      name: '肉を干す　生肉1・薪1・作中2時間',
+      start: () => stoke(true, () => exchange(g, { raw: 1, wood: 1 }, {}, false, true)),
+    })
   for (const s of h.items.filter((held) => held.item === 'meat')) {
     options.push({ name: '干し肉を取る', start: () => transfer(g, s.id, h) })
   }
   if (!lit()) return options
-  const dirty = () => g.player.items.find((s) => s.dirty && s.water === 2)
-  const boilable = () => valid() && lit() && toolFor(g, 'pot') && dirty()
+  const boilable = (id?: string) =>
+    valid() &&
+    lit() &&
+    toolFor(g, 'pot') &&
+    g.player.items.find((s) => (!id || s.id === id) && s.dirty && s.water === 2)
   options.push({
     name: '湯を沸かす　鍋・汚水2口・12秒',
     start: (): void => {
-      if (!boilable()) {
+      const flask = boilable()
+      if (!flask) {
         notify(g, '鍋と汚水二口が要る')
         return
       }
       begin(g, '汚水を沸かす', 12, (): void => {
-        const s = boilable()
+        const s = boilable(flask.id)
         if (!s) {
           notify(g, '湯を沸かせなかった')
           return
