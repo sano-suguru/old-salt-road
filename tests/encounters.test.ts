@@ -3,7 +3,7 @@
 import { expect, test } from 'vitest'
 import { actions } from '../src/game/life'
 import { stack, transfer } from '../src/game/items'
-import { distance, pos, type Game, type Actor, type Pos } from '../src/game/model'
+import { distance, sound, pos, type Game, type Actor, type Pos } from '../src/game/model'
 import { start, step, door } from '../src/game/simulation'
 import { breakPart, wound } from '../src/game/strikes'
 import { parse } from '../src/save/check'
@@ -252,6 +252,147 @@ test('26A 坑口　人型が視線を横切る。17/18 tickで遮蔽板に隠れ
     })
   }
 })
+test('08H　石塀の切れ目を抜けた後、確定した跳躍だけが南の小道に届く', () => {
+  for (const side of [-1, 1]) {
+    const g = start(valley518(), 518, '弓兵')
+    const ghoul = actor(g, 'm1')
+    Object.assign(g.player, at(586.5, 1487.25))
+    function go(world: Game, to: number) {
+      while (world.tick < to) {
+        const south = world.tick < 23
+        step(world, {
+          x: south ? 0 : side,
+          y: south ? 1 : 0,
+          run: world.tick < 99,
+          aim: pos(world.player),
+          guard: false,
+          attack: false,
+          push: false,
+        })
+      }
+    }
+    go(g, 22)
+    expect(g.player.y).toBeGreaterThan(1489.2)
+    expect(ghoul.combat?.special).toBe('leap')
+    replay(g, (world) => {
+      const m = actor(world, 'm1')
+      go(world, 45)
+      expect(m.y).toBeGreaterThan(1489.2)
+      expect(m.cooldown).toBeGreaterThan(0)
+      go(world, 274)
+      expect(Math.abs(world.player.x - 586.5)).toBeGreaterThan(20)
+      expect(m.combat?.quarry).toBeUndefined()
+      expect(distance(m, m.home)).toBeLessThan(0.12)
+    })
+  }
+})
+
+test('08H　塀の外で走る人を追わず、隙間から入ると攻撃する', () => {
+  const g = scene('m1')
+  const m = actor(g, 'm1')
+  Object.assign(m, at(586.5, 1487.4))
+  m.angle = Math.PI / 2
+  Object.assign(g.player, at(586.5, 1490.5))
+  expect(barrier(g, m, g.player, 'sight')).toBeFalsy()
+  sound(g, g.player, '走行', 10)
+  ticks(g, 10)
+  expect(m.combat?.quarry).toBeUndefined()
+  expect(m.search ?? 0).toBe(0)
+  Object.assign(g.player, at(586.5, 1488.9))
+  m.angle = Math.PI / 2
+  until(g, () => m.combat?.quarry === g.player.id, 8)
+})
+
+test('08H　塀の南の死体は同じ階の12 m以内なら調べ、外の主人公は追わない', () => {
+  const g = scene('m1', 'D-dead2')
+  const m = actor(g, 'm1')
+  const body = actor(g, 'D-dead2')
+  Object.assign(m, at(586.5, 1487.6))
+  Object.assign(body, at(586.5, 1491))
+  m.angle = Math.PI / 2
+  Object.assign(g.player, at(588, 1491.5))
+  expect(barrier(g, m, body, 'sight')).toBeFalsy()
+  wound(g, body, body.hp)
+  until(g, () => !!m.combat?.feast)
+  expect(m.y).toBeGreaterThan(1489.2)
+  expect(m.combat?.quarry).toBeUndefined()
+  replay(g, (run) => {
+    const eater = actor(run, 'm1')
+    ticks(run, 120)
+    expect(actor(run, body.id).combat?.eaten).toBe(true)
+    expect(eater.combat?.quarry).toBeUndefined()
+    ticks(run, 160)
+    expect(distance(eater, eater.home)).toBeLessThan(0.12)
+  })
+})
+
+test('08H　以前の記録で塀の外を追跡中なら歩いて戻る。石塀のない旧村では従来どおり', () => {
+  for (const version of [5, 6]) {
+    const g = scene('m1')
+    g.generatorVersion = version
+    const m = actor(g, 'm1')
+    Object.assign(m, at(589, 1490))
+    m.target = at(594.5, 1490)
+    m.search = 180
+    m.combat = { quarry: g.player.id }
+    m.angle = 0
+    Object.assign(g.player, at(595, 1490))
+    ticks(g, 10)
+    if (version === 5) {
+      expect(m.x).toBeGreaterThan(589)
+      expect(m.combat?.quarry).toBe(g.player.id)
+    } else {
+      expect(m.combat?.quarry).toBeUndefined()
+      expect(distance(m, at(589, 1490))).toBeLessThan(0.71)
+      ticks(g, 180)
+      expect(distance(m, m.home)).toBeLessThan(0.12)
+    }
+  }
+})
+
+test('08A　杖は跳躍中の食屍鬼を傷つけるが、横へ逸らして接触を消さない', () => {
+  for (const weapon of ['staff', 'crudeStaff']) {
+    const g = scene()
+    const m = actor(g, '食屍鬼')
+    Object.assign(g.player, at(m.x, m.y - 3.8))
+    g.player.items = [{ ...stack('stick', weapon), slot: 'hand' }]
+    const aim = at(g.player.x - 0.52, g.player.y + 1.4)
+    ticks(g, 21)
+    expect(m.combat?.special).toBe('leap')
+    step(g, { x: 0, y: 0, aim, run: false, attack: true, guard: false, push: false })
+    for (let i = 0; i < 7; i++)
+      step(g, { x: 1, y: 0, aim, run: false, attack: false, guard: false, push: false })
+    expect(m.combat?.dash).toBeCloseTo(2)
+    expect(m.hp).toBe(72)
+    replay(g, (game) => {
+      const ghoul = actor(game, '食屍鬼')
+      const from = pos(ghoul)
+      ticks(game, 1)
+      expect(ghoul.hp).toBe(52)
+      expect(ghoul.x).toBeCloseTo(from.x)
+      expect(ghoul.y).toBeCloseTo(from.y - 1 / 3)
+      ticks(game, 4)
+      expect(game.player.hp).toBe(82)
+      expect(ghoul.combat?.dash).toBeUndefined()
+      expect(ghoul.cooldown).toBe(30)
+    })
+  }
+})
+
+test('08A　足の着いた食屍鬼には杖の0.35 mと押し返しの0.8 mが効く', () => {
+  for (const push of [true, false]) {
+    const g = scene('食屍鬼')
+    const m = actor(g, '食屍鬼')
+    Object.assign(g.player, at(m.x, m.y - 1))
+    g.player.items = [{ ...stack('stick', 'staff'), slot: 'hand' }]
+    const from = pos(m)
+    step(g, { x: 0, y: 0, aim: from, run: false, attack: !push, guard: false, push })
+    if (!push) ticks(g, 8)
+    expect(m.hp).toBe(push ? 72 : 52)
+    expect(distance(m, from)).toBeCloseTo(push ? 0.8 : 0.35)
+  }
+})
+
 test('08A　食屍鬼は食事中でも正面の人と背後からの攻撃を優先する', () => {
   for (const behind of [false, true]) {
     const g = scene('m1', 'D-dead2')

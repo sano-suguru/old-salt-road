@@ -191,6 +191,11 @@ export function defend(g: Game, foe: Actor, damage: number, heavy = false) {
   sound(g, p, '負傷', 9)
   return defended
 }
+// 08A。跳ぶ向きを決めて背を縮めた後は、着地するまで杖でも押し返しでも逸らさない。
+export function canPush(a: Actor) {
+  return human(a) || (a.name === '食屍鬼' && !a.combat?.special && !a.combat?.dash)
+}
+
 function impact(g: Game, w: Weapon, a: Actor, source: Pos, scale: number, from = angle(a, source)) {
   const p = g.player,
     d = distance(source, a),
@@ -214,7 +219,7 @@ function impact(g: Game, w: Weapon, a: Actor, source: Pos, scale: number, from =
   if (!a.hp) return
   const c = (a.combat ??= {})
   c.aggressor = p.id
-  if ((human(a) || a.name === '食屍鬼') && w.id === 'staff') displace(g, a, angle(p, a), 0.35)
+  if (w.id === 'staff' && canPush(a)) displace(g, a, angle(p, a), 0.35)
   if (!human(a)) return
   if (w.id === 'bill' && !short && (c.pullUntil ?? 0) <= g.tick) {
     displace(g, a, angle(a, p), 0.65)
@@ -449,7 +454,7 @@ export function strike(g: Game, input: CombatInput, pending?: Resolution[]): voi
       g.actors.filter(
         (a) =>
           a.hp > 0 &&
-          (human(a) || (a.name === '食屍鬼' && !a.combat?.special && !a.combat?.dash)) &&
+          canPush(a) &&
           distance(p, a) <= 1.2 &&
           within(p, a, p.angle, 120) &&
           !barrier(g, p, a),
