@@ -13,6 +13,7 @@ export default defineConfig({
     'supper.gallery.ts',
     'craftloop.gallery.ts',
     'spenttorch.gallery.ts',
+    'frame.gallery.ts',
   ],
   outputDir: 'coverage/goods',
 })

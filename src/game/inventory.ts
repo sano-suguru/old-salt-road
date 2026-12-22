@@ -4,11 +4,25 @@ import { cargoLimits, crateSlots, description, label, loadError, mass, stack } f
 import { notify, pos, sound, uid, type Game, type Pos, type Prop, type Stack } from './model'
 import { addProp, barrier, clearBag, gap, nearby } from '../world/space'
 
+// 粉屋で壁が壊れると、枠の中心と落ちた板が堰の東端に重なる。
+// 室内から端に手を伸ばせる。堰越しの操作や移動・射線は変えない。
+export function handBarrier(g: Game, b: Prop) {
+  const obstacle = barrier(g, g.player, b, 'sight')
+  if (
+    obstacle?.id === 'D-lane-weir' &&
+    (b.kind === 'wall' || b.kind === 'bag') &&
+    g.player.x > b.x &&
+    b.x === obstacle.x + obstacle.w / 2
+  )
+    return undefined
+  return obstacle
+}
+
 export function accessible(g: Game, prop: Prop) {
   const p = g.player
   if (gap(p, prop) > 1.5 || (prop.hp <= 0 && prop.kind !== 'cart' && prop.kind !== 'boat'))
     return false
-  const obstacle = barrier(g, p, prop, 'sight')
+  const obstacle = handBarrier(g, prop)
   return !obstacle || obstacle === prop
 }
 
@@ -361,7 +375,7 @@ function planExchange(
   const carrying = clone(p.items)
   const sources = nearbyBags
     ? nearby(g, site ?? p, 1.5).filter(
-        (b) => b.kind === 'bag' && b.items.length && b.hp > 0 && !barrier(g, p, b, 'sight'),
+        (b) => b.kind === 'bag' && b.items.length && b.hp > 0 && !handBarrier(g, b),
       )
     : []
   if (extra && !sources.includes(extra)) {

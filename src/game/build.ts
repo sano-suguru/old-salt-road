@@ -35,7 +35,7 @@ import {
   clearBag,
   propRevision,
 } from '../world/space'
-import { accessible, exchangePlan, reserve } from './inventory'
+import { accessible, exchangePlan, handBarrier, reserve } from './inventory'
 import { water } from '../world/terrain'
 
 type Cost = Record<string, number>
@@ -436,6 +436,22 @@ function panel(
 
 const halfX = (v: Prop) => (v.kind !== 'post' && v.w > v.h ? v.w / 2 : 0)
 const halfY = (v: Prop) => (v.kind !== 'post' && v.h > v.w ? v.h / 2 : 0)
+
+// 既設の仕切りと堰は、外壁の側面に直角に突き当たる。
+// 木壁は建て直すとIDが変わるので、家屋と端の位置で確かめる。
+function abuts(wall: Prop, end: Prop, dx: number, dy: number) {
+  return (
+    wall.kind === 'wall' &&
+    wall.h > wall.w &&
+    wall.house &&
+    end.w > end.h &&
+    Math.abs(dx - end.w / 2) < 0.001 &&
+    dy + end.h / 2 <= wall.h / 2 + 0.001 &&
+    ((end.kind === 'wall' && end.name === '内室の仕切り' && end.house === wall.house) ||
+      (wall.house === 'D-h6' && end.kind === 'stone' && end.id === 'D-lane-weir'))
+  )
+}
+
 // 通常格子に合わない外壁は既存の端と厚みを使う。直角に交わる端同士と、
 // 端に立つ支柱は重複扱いしない。開口に置かれた収納・人・残る荷物は埋めない。
 function vacant(g: Game, b: Prop, cost: Cost, restorePanel: boolean) {
@@ -454,7 +470,26 @@ function vacant(g: Game, b: Prop, cost: Cost, restorePanel: boolean) {
       if (index >= 0 && !plan.storage?.[index]?.length) continue
       if (plan.error) continue
     }
-    if (['door', 'wall', 'window', 'post'].includes(p.kind)) {
+    if (abuts(b, p, dx, dy) || abuts(p, b, dx, dy)) continue
+    // 教会の雨樋の操作範囲は左右の壁の厚みに1cmずつ掛かる。
+    if (
+      p.kind === 'facility' &&
+      p.id === 'D-gutter' &&
+      b.kind === 'wall' &&
+      b.house === 'D-h3' &&
+      dx === b.w / 2 &&
+      dy === 0.5 &&
+      dy >= (b.h + p.h) / 2 - 0.011
+    )
+      continue
+    const jamb =
+      b.kind === 'door' &&
+      b.name === '搬入口の板戸' &&
+      p.kind === 'stone' &&
+      p.name === '石壁' &&
+      p.h > p.w &&
+      p.w === b.h
+    if (jamb || ['door', 'wall', 'window', 'post'].includes(p.kind)) {
       if (
         (b.kind !== 'post' || p.kind !== 'post') &&
         Math.abs(dx - halfX(p) - halfX(b)) < 0.001 &&
@@ -535,7 +570,7 @@ export function maintenance(g: Game, b: Prop) {
         notify(g, '対象の状態か位置が変わった')
         return false
       }
-      const obstacle = barrier(g, g.player, b, 'sight')
+      const obstacle = handBarrier(g, b)
       if (obstacle && obstacle !== b && !meetsPost(b, obstacle)) {
         notify(g, '壁の向こうには届かない')
         return false
