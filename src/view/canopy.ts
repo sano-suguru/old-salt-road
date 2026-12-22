@@ -108,8 +108,8 @@ export function shadeWing(
     for (const q of b.dy ? [b.top, b.y, b.bottom] : [b.top, b.bottom])
       if (q > top && q < bottom) ys.add(q)
   }
-  const xx = [...xs].sort((a, b) => a - b),
-    yy = [...ys].sort((a, b) => a - b)
+  const xx = [...xs].toSorted((a, b) => a - b),
+    yy = [...ys].toSorted((a, b) => a - b)
   const height = (b: Plane, u: number, v: number) =>
     b.peak - Math.abs(u - b.x) * b.dx - Math.abs(v - b.y) * b.dy
   for (let j = 1; j < yy.length; j++)
