@@ -6,6 +6,7 @@ import {
   equip,
   exchange,
   exchangePlan,
+  samePayment,
   reserve,
   transfer,
   remove,
@@ -330,15 +331,18 @@ function flowing(g: Game) {
 type Choice = { name: string; start: () => void }
 // 火のそばで、手元より先に足元の食材を使う場合は選ぶ前に示す。
 // 期限切れや取り出しで支払元が変わったら、勝手に新しい方を使わない。
-function groundFood(g: Game, take: Cost, give: Cost) {
-  const parts = exchangePlan(g, take, give, true).booking?.parts
+function ingredients(g: Game, take: Cost, give: Cost) {
+  const current = () => exchangePlan(g, take, give, true).booking?.parts
+  const parts = current()
   const part = parts?.find((s) => s.owner !== g.player.id && s.expires !== undefined)
-  return part ? '（足元の' + label(part.item) + '）' : ''
-}
-function unchanged(g: Game, shown: string, actual: string) {
-  if (shown === actual) return true
-  notify(g, '使える食材が変わった。選び直そう')
-  return false
+  return {
+    source: part ? '（足元の' + label(part.item) + '）' : '',
+    confirm() {
+      if (samePayment(parts, current())) return true
+      notify(g, '使える食材が変わった。選び直そう')
+      return false
+    },
+  }
 }
 function craft(g: Game, r: Recipe, h?: Prop) {
   const second =
@@ -349,13 +353,12 @@ function craft(g: Game, r: Recipe, h?: Prop) {
   const title = r.name ?? cost(r.output)
   const perishable =
     h && Object.keys(r.take).some((item) => item !== 'water' && description(item).hours)
-  const origin = () => (perishable ? groundFood(g, r.take, r.output) : '')
-  const shown = origin()
+  const food = perishable ? ingredients(g, r.take, r.output) : undefined
   const name =
     title +
     ' ← ' +
     cost(r.take) +
-    shown +
+    (food?.source ?? '') +
     (toolName ? '・' + (shownTool ? toolLabel(g, shownTool) : toolName) : '') +
     '　' +
     r.seconds +
@@ -407,7 +410,7 @@ function craft(g: Game, r: Recipe, h?: Prop) {
         notify(g, reason)
         return
       }
-      if (!unchanged(g, shown, origin())) return
+      if (food && !food.confirm()) return
       const chosen = currentTool()
       if (shownTool && !sameTool(g, shownTool, chosen)) return
       const commit = reserve(g, r.take, r.output)
@@ -504,12 +507,11 @@ function fireChoices(g: Game, h: Prop): Choice[] {
   }
   if (lit() && dry()) {
     const take = { raw: 1, wood: 1 }
-    const source = groundFood(g, take, {})
+    const food = ingredients(g, take, {})
     options.push({
-      name: '肉を干す　生肉1・薪1・作中2時間' + source,
+      name: '肉を干す　生肉1・薪1・作中2時間' + food.source,
       start: () => {
-        if (unchanged(g, source, groundFood(g, take, {})))
-          stoke(true, () => exchange(g, take, {}, false, true))
+        if (food.confirm()) stoke(true, () => exchange(g, take, {}, false, true))
       },
     })
   }

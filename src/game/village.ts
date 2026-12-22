@@ -64,7 +64,7 @@ export function residentActions(g: Game, a: Actor) {
   const reason = refusal(g, a)
   if (reason) return [talk, { name: reason, run: () => notify(g, reason) }]
   // 期限内の食品と足元の束を、実際の引き渡しと同じ規則で選ぶ。
-  // life.actions は確定時にこの表示を作り直す。支払元や重量が変われば選び直す。
+  // life.actions は確定時に表示と支払う現物を照合する。
   const cost = { [take]: n }
   const goods = { [give]: m }
   const plan = exchangePlan(g, cost, goods, true)
@@ -79,6 +79,7 @@ export function residentActions(g: Game, a: Actor) {
     talk,
     {
       name: [trade, weight, plan.error].filter(Boolean).join(' · '),
+      payment: plan.booking?.parts,
       run: () => {
         if (refusal(g, a) || !exchange(g, cost, goods, false, true)) return
         a.traded = Math.floor((g.time - 21600) / day)
