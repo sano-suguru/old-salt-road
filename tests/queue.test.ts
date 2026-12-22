@@ -17,6 +17,8 @@ it.skipIf(process.platform !== 'linux')(
     const cpu = join(cwd, '.git/old-salt-road-cpu.lock')
     const quick = join(cwd, '.git/old-salt-road-quick.lock')
     const qa = join(cwd, '.git/old-salt-road-qa.lock')
+    const scan = join(cwd, '.git/old-salt-road-scan.lock')
+    const compiler = join(cwd, '.git/old-salt-road-compiler.lock')
     try {
       execFileSync('git', ['init', '-q'], { cwd })
       // 本番のロックと同じファイルに対して待つ。標準入力を閉じて一括検査を終了させる。
@@ -33,7 +35,12 @@ it.skipIf(process.platform !== 'linux')(
       expect(invocation.split('\n')).toContain(
         'test --no-isolate tests/scene.test.ts --maxWorkers=1',
       )
-      async function single(args: string[], channel: string, other: string) {
+      async function single(
+        args: string[],
+        channel: string,
+        other: string,
+        expected = '--maxWorkers=1',
+      ) {
         const task = spawn('sh', [script, '--cpu', ...args], { cwd, env })
         const finished = once(task, 'close')
         let log = ''
@@ -41,9 +48,12 @@ it.skipIf(process.platform !== 'linux')(
           log += out
         })
         try {
-          await expect
-            .poll(() => log, { timeout: 5000 })
-            .toContain(args[0] === 'build' ? 'build' : '--maxWorkers=1')
+          await expect.poll(() => log, { timeout: 5000 }).toContain(expected)
+          if (channel === scan) {
+            expect(free(compiler)).toBe(args[0] === 'format:check')
+            expect(free(cpu)).toBe(true)
+            expect(spawnSync('flock', ['-s', '-n', scan, 'true']).status).toBe(0)
+          } else expect(free(scan)).toBe(true)
           expect(free(channel)).toBe(false)
           expect(free(other)).toBe(true)
           expect(free(qa)).toBe(true)
@@ -55,7 +65,16 @@ it.skipIf(process.platform !== 'linux')(
         expect(free(channel)).toBe(true)
       }
       await single(['test:quick', 'tests/items.test.ts'], quick, cpu)
-      await single(['build'], quick, cpu)
+      await single(['build'], quick, cpu, 'build')
+      await single(
+        ['typecheck'],
+        scan,
+        quick,
+        'typecheck --incremental --tsBuildInfoFile coverage/queue/types.tsbuildinfo',
+      )
+      await single(['typecheck', '--project', 'src'], scan, quick, 'typecheck --project src\n')
+      await single(['lint', 'src'], scan, quick, 'lint src')
+      await single(['format:check', 'src'], scan, quick, 'format:check src')
       await single(['test:quick'], cpu, quick)
       await single(['test', 'tests/expedition.test.ts'], cpu, quick)
       // タイトルなどの操作試験と断面撮影で同じサーバーを一度だけ起動する。
@@ -104,13 +123,14 @@ it.skipIf(process.platform !== 'linux')(
               { timeout: 5000 },
             )
             .toBe(true)
-          for (const remaining of [qa, cpu, quick])
+          for (const remaining of [qa, cpu, quick, scan])
             if (remaining !== busy) expect(free(remaining)).toBe(true)
           occupied.stdin.end()
           await expect.poll(() => log, { timeout: 5000 }).toContain('check')
           expect(free(qa)).toBe(false)
           expect(free(cpu)).toBe(false)
           expect(free(quick)).toBe(false)
+          expect(spawnSync('flock', ['-s', '-n', scan, 'true']).status).toBe(1)
         } finally {
           occupied.stdin.end()
           full.stdin.end()
@@ -118,6 +138,7 @@ it.skipIf(process.platform !== 'linux')(
           await finished
         }
         expect(full.exitCode).toBe(0)
+        expect(free(scan)).toBe(true)
         expect(free(cpu)).toBe(true)
         expect(free(quick)).toBe(true)
         expect(free(qa)).toBe(true)
@@ -125,6 +146,7 @@ it.skipIf(process.platform !== 'linux')(
       await check(qa)
       await check(cpu)
       await check(quick)
+      await check(scan)
     } finally {
       rmSync(cwd, { recursive: true, force: true })
     }
