@@ -164,7 +164,7 @@ export function checkWorld(g: Game) {
           (c.rising === undefined ||
             (c.prone === true && natural(c.rising) && c.rising >= 1 && c.rising <= 36)) &&
           (c.trail === undefined || (natural(c.trail) && c.trail < 8)) &&
-          [c.lookAfter, c.lookSince, c.routeSince].every(counter) &&
+          [c.lookAfter, c.lookSince, c.routeSince, c.stare, c.feast].every(counter) &&
           (c.waypoint === undefined || location(c.waypoint)) &&
           [c.countered, c.barked, c.warned, c.beast, c.eaten].every(flag) &&
           [
@@ -177,10 +177,8 @@ export function checkWorld(g: Game) {
             c.dash,
             c.exposed,
             c.hidden,
-            c.stare,
             c.gazeUntil,
             c.retreat,
-            c.feast,
             c.ignoreFood,
             c.replan,
             c.returnUntil,
@@ -330,8 +328,8 @@ export function checkWorld(g: Game) {
         location(a.home) &&
         (a.target === undefined || location(a.target)) &&
         (a.work === undefined || location(a.work)) &&
+        counter(a.search) &&
         [
-          a.search,
           a.wispNight,
           a.wispStep,
           a.diedAt,

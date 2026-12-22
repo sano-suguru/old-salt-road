@@ -197,6 +197,8 @@ export function prune(p: Paint, focus: Pick<Prop, 'x' | 'y'>, b: Prop) {
       front > (b.name === '柳' ? -2.38 : -1.53) &&
       front < (b.name === '樅' ? 9.8 : 8)
     )
+  if (b.kind === 'tree' && !b.id.startsWith('D-copse-'))
+    return Math.abs(off) < 3.15 && front > -1.45 && front < 8.5
   return Math.abs(off) < 2.9 && front > 0 && front < 8
 }
 export function prop(
@@ -271,7 +273,17 @@ export function prop(
       break
     case 'tree': {
       if (b.id.startsWith('D-copse-')) coppice(p, b, cut || obstructing)
-      else tree(p, x, y, cut || obstructing)
+      else
+        tree(
+          p,
+          x,
+          y,
+          cut || obstructing,
+          g.player,
+          attackers?.length && (cut || obstructing)
+            ? attackers.filter((a) => prune(p, a, b))
+            : undefined,
+        )
       break
     }
     case 'hearth':

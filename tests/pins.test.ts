@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { preview } from '../src/game/build'
 import { stack } from '../src/game/catalog'
 import { accessible, transfer } from '../src/game/inventory'
 import { pos, type Prop } from '../src/game/model'
@@ -6,7 +7,8 @@ import { pinned } from '../src/game/pins'
 import { door } from '../src/game/simulation'
 import { breakPart, projectiles } from '../src/game/strikes'
 import { parse } from '../src/save/check'
-import { nearby } from '../src/world/space'
+import { addProp, nearby } from '../src/world/space'
+import { generatorVersion } from '../src/world/version'
 import { savedVillage } from './saveFixture'
 
 it('20C　戸の両面に留まる矢と投槍は、読み込み後にも蝶番で回り、回収位置と一致する', () => {
@@ -94,4 +96,40 @@ it('20C　木壁の破損で軸は足元へ落ち、同じ矢を一度だけ回�
   expect(bag.shaft).toBeCloseTo(0.13)
   expect(bag.pin).toBeUndefined()
   expect(bag.items).toHaveLength(1)
+})
+
+it('20C・23　谷の北端と東端で戸の木口に射た矢は開いたまま保存でき、閉じれば元の位置に戻る', () => {
+  for (const east of [false, true]) {
+    const g = savedVillage()
+    g.generatorVersion = generatorVersion
+    g.player.items = [{ ...stack('hammer', 'mallet'), slot: 'hand' }]
+    const site = { x: east ? 3070.5 : 10.5, y: east ? 10.5 : 1.5, floor: 0 }
+    const hand = east ? { x: 3070, y: 10.5 } : { x: 10.5, y: 2 }
+    Object.assign(g.player, hand)
+    for (const part of ['floor', 'door'] as const) {
+      const { b, error } = preview(g, part, site, east ? 1 : 0)
+      expect(error).toBe('')
+      addProp(g, { ...b, id: part })
+    }
+    const gate = g.props.find((b) => b.kind === 'door')!
+    const line = east ? { dx: 0, dy: -1 } : { dx: -1, dy: 0 }
+    Object.assign(g.player, { x: gate.x - line.dx * 2, y: gate.y - line.dy * 2 })
+    g.shots = [{ ...pos(g.player), ...line, item: 'bow', range: 10 }]
+    for (let i = 0; i < 5; i++) projectiles(g)
+    const bag = g.props.find((b) => b.pin)!
+    expect(bag.pin?.face).toBe(gate.id)
+    const original = pos(bag)
+    Object.assign(g.player, hand)
+    door(g, gate)
+    expect(gate.open).toBe(true)
+    const restored = parse(JSON.stringify(g))
+    const arrow = restored.props.find((b) => b.id === bag.id)!
+    const tip = pinned(restored, arrow)!
+    expect(east ? tip.x : tip.y).toBe(east ? 3072 : 0)
+    door(
+      restored,
+      restored.props.find((b) => b.id === gate.id)!,
+    )
+    expect(pos(arrow)).toEqual(original)
+  }
 })

@@ -226,3 +226,24 @@ test('店舗の用途がない旧版はそのまま読み、酒場の用途は�
   store.name = '倉庫'
   expect(() => parse(JSON.stringify(g))).toThrow('建物')
 })
+
+test('21B・23　別階でも捜索・凝視・食事が終わるよう残りtickの負数と端数を拒む', () => {
+  for (const [name, key] of [
+    ['歩く死者', 'search'],
+    ['バジリスク', 'stare'],
+    ['トロール', 'feast'],
+  ] as const) {
+    const g = savedVillage()
+    g.player.floor = -1
+    const a = g.actors[0]!
+    a.name = name
+    a.hp = 60
+    for (const n of [0, 1, -1, 0.5, Number.MAX_SAFE_INTEGER + 1]) {
+      if (key === 'search') a.search = n
+      else a.combat = { [key]: n }
+      const read = () => parse(JSON.stringify(g))
+      if (n === 0 || n === 1) expect(read().actors[0]).toEqual(a)
+      else expect(read, key).toThrow(key === 'search' ? '生物' : '戦闘記録')
+    }
+  }
+})

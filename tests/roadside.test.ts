@@ -6,6 +6,7 @@ import { checkRoadside } from '../src/world/itinerary'
 import { blocked, nearby } from '../src/world/space'
 import { at, water } from '../src/world/terrain'
 import { generatorVersion } from '../src/world/version'
+import { connections, disconnected } from './roads'
 
 const g = generate(518)
 const cuts = g.roads.slice(-8, -1)
@@ -98,3 +99,48 @@ test('運鉱道の曲がり角では木箱・石垣を道の外側へ寄せて�
       expect(blocked(land, at(x, y), 0.3)).toBe(false)
   }
 }, 30000)
+
+test('01B・16A　閉門のまま七街道を往復し、どの一本を抜いても全地域から他の五地域へ歩ける', () => {
+  const open = connections(g)
+  for (const { ends } of design.roads) {
+    const key = ends.join('')
+    expect(open).toContain(key)
+    expect(open).toContain(ends.toReversed().join(''))
+    expect(disconnected(open, key), key).toBeUndefined()
+  }
+})
+
+test('16A　境界を閂で塞いだ街道は接続に数えず、二本目を抜くと村が孤立する', () => {
+  const barrier = {
+    ...g.props.find((b) => b.kind === 'door' && b.name === '城門')!,
+    id: 'blocked',
+    barred: true,
+    open: false,
+    ...at(420, 1024),
+    w: 8,
+    h: 0.1,
+  }
+  const open = connections({ ...g, props: [...g.props, barrier] })
+  expect(open.size).toBe(12)
+  expect(open.has('DA') || open.has('AD')).toBe(false)
+  expect(disconnected(open)).toBeUndefined()
+  expect(disconnected(open, 'DE')).toBeDefined()
+})
+
+test.runIf(process.env.OSR_ROADS === '1')(
+  '16A　荷車を村から五つの街道で往復させて戻す',
+  async () => {
+    const { haul } = await import('./traffic')
+    haul(g)
+  },
+  180000,
+)
+
+test.runIf(process.env.OSR_ROADS === '1')(
+  '16A　七街道の境界を歩く死者が両側から越え、追跡を切って戻る',
+  async () => {
+    const { pursuit } = await import('./traffic')
+    pursuit(g)
+  },
+  180000,
+)

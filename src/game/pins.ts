@@ -1,5 +1,6 @@
+import design from '../../data/design.json'
 import { nearby, relocate } from '../world/space'
-import type { Game, Prop } from './model'
+import type { Game, Pos, Prop } from './model'
 
 // 開けた戸板は蝶番の内側で、描画と同じ厚さに収める。
 export const openThickness = 0.135
@@ -26,6 +27,18 @@ export function shaftSurface(kind: Prop['kind']) {
   return ['wall', 'door', 'tree', 'apple', 'post', 'window'].includes(kind)
 }
 
+// 矢尻は戸板ごと回し、手で抜ける軸の位置だけを谷の中に収める。
+// 谷の端の戸を開くと、木口から手前9 cmが境界の外を向くことがある。
+export function recoveryPoint(at: Pos, heading?: number): Pos {
+  const x = at.x - (heading === undefined ? 0 : Math.cos(heading) * 0.09)
+  const y = at.y - (heading === undefined ? 0 : Math.sin(heading) * 0.09)
+  return {
+    x: Math.max(0, Math.min(design.widthM - 0.001, x)),
+    y: Math.max(0, Math.min(design.heightM - 0.001, y)),
+    floor: at.floor,
+  }
+}
+
 export function movePins(g: Game, b: Prop) {
   const opened = b.kind === 'window' && !b.barred
   if (!opened && b.kind !== 'door' && b.hp > 0) return
@@ -40,12 +53,7 @@ export function movePins(g: Game, b: Prop) {
       continue
     }
     const at = onSurface(b, pin.u, pin.v)
-    const heading = bag.angle + at.turn
-    relocate(g, bag, {
-      x: at.x - Math.cos(heading) * 0.09,
-      y: at.y - Math.sin(heading) * 0.09,
-      floor: at.floor,
-    })
+    relocate(g, bag, recoveryPoint(at, bag.angle + at.turn))
   }
 }
 

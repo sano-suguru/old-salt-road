@@ -194,6 +194,16 @@ label {
   gap: 0.35rem;
   margin: 0.75rem 0;
 }
+.water-note {
+  display: block;
+  font-size: 0.8em;
+}
+button:enabled:hover .water-note {
+  color: inherit;
+}
+button:disabled:has(.water-note) {
+  opacity: 0.75;
+}
 .red {
   color: #ffa389;
 }
