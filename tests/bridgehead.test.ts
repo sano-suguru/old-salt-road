@@ -68,9 +68,26 @@ test('板戸を破って通れる。修理した荷車で納屋前と対岸を�
   walk(20, 0, -1)
   walk(236 - approach, 1, 0)
   walk(20, 0, 1)
-  walk(604, 1, 0)
+  // 石垣の端では元衛兵の脇を押し手だけが通れる。車輪も抜けるように南へ回る。
+  const sentry = g.actors.find((a) => a.id === 'D-dead22')!
+  const east = cart.x
+  walk(260, 1, 0)
+  expect(g.notice).toContain('誰か')
+  expect(distance(sentry, cart)).toBeGreaterThanOrEqual(1)
+  expect(distance(sentry, cart)).toBeLessThan(1.055)
+  const before = Math.round((cart.x - east) / 0.055)
+  walk(8, 0, 1)
+  walk(60, 1, 0)
+  walk(8, 0, -1)
+  const after = 604 - before - 60
+  walk(after, 1, 0)
   expect(cart.x).toBeGreaterThan(570)
-  walk(604, -1, 0)
+  expect(cart.x - east).toBeCloseTo(604 * 0.055)
+  walk(after, -1, 0)
+  walk(8, 0, 1)
+  walk(60, -1, 0)
+  walk(8, 0, -1)
+  walk(before, -1, 0)
   walk(20, 0, -1)
   walk(236, -1, 0)
   walk(65, 0, 1)

@@ -21,7 +21,8 @@ import { warm } from './heat'
 import { soundPath } from '../world/acoustics'
 export { audibility } from '../world/acoustics'
 import { detour } from '../world/detour'
-import { water } from '../world/terrain'
+import { water, inChurchyard } from '../world/terrain'
+import { villageVersion } from '../world/version'
 import ecology from '../../data/ecology.json'
 import { barrier, blocked, gap, intercept, move, nearby, clearBag } from '../world/space'
 import {
@@ -175,7 +176,12 @@ const state = (a: Player | Actor): CombatState => (a.combat ??= {})
 const night = (g: Game) => g.time % 86400 < 21600 || g.time % 86400 >= 68400
 const idSort = (a: Target, b: Target) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
 type Heard = Noise & { via?: Pos }
+// 村の古い記録には塀がない。塀のある墓地を住処にした個体だけを制限する。
+function guardsYard(g: Game, a: Actor) {
+  return a.name === '食屍鬼' && g.generatorVersion >= villageVersion && inChurchyard(a.home)
+}
 function inRange(g: Game, a: Actor, b: Pos) {
+  if (guardsYard(g, a)) return inChurchyard(b)
   if (a.name === '黒騎士') return inGate(a.home, b)
   if (a.name === 'トロール') return distance(a.home, b) <= 6
   if (a.name === '水馬') return distance(a.home, b) <= 5
@@ -420,6 +426,7 @@ function atBars(g: Game, a: Actor, n: Noise) {
 function investigate(g: Game, a: Actor, heard: Heard) {
   const c = state(a)
   delete c.quarry
+  if (a.name === '食屍鬼' && !c.feast) delete c.snack
   const duration = heard.name.includes('鐘') ? 360 : 180
   const bars = heard.name.includes('鐘') && investigates(a) ? atBars(g, a, heard) : undefined
   mark(a, bars ?? heard, duration)
@@ -549,7 +556,6 @@ function think(g: Game, a: Actor, s: Attack, heard: Heard | undefined, actors: A
       return
     }
     delete c.feast
-    delete c.snack
   }
   // まだ警告を受けていない通行者は、橋へ誘い餌を置ける。攻撃後は加害者が優先。
   const warn = name === 'トロール' && target && needsWarning(c, target)
@@ -595,6 +601,7 @@ function think(g: Game, a: Actor, s: Attack, heard: Heard | undefined, actors: A
     return
   }
   if (name === 'トロール') delete c.retreat
+  if (name === '食屍鬼') delete c.snack
   const d = distance(a, target)
   mark(a, target)
   c.quarry = target.id
@@ -876,7 +883,9 @@ function travel(g: Game, a: Actor, s: Attack, dest: Pos, ranks: Ranks) {
   a.angle = angle(a, dest)
   const point = forward(a, a.angle, step)
   const guard = a.name === '黒騎士'
-  if ((guard || a.search) && !inRange(g, a, point) && inRange(g, a, a)) {
+  // 地上の死体は08Aの半径12mで調べる。人を追う距離と分ける。
+  const scavenging = guardsYard(g, a) && c.snack && !c.quarry
+  if ((guard || (a.search && !scavenging)) && !inRange(g, a, point) && inRange(g, a, a)) {
     delete c.quarry
     delete c.waypoint
     delete a.search
@@ -885,7 +894,7 @@ function travel(g: Game, a: Actor, s: Attack, dest: Pos, ranks: Ranks) {
   }
   if (c.quarry === g.player.id && distance(a, g.player) < 0.62) return
   move(g, a, point.x - a.x, point.y - a.y, radius(a), a.name === '這う死者')
-  const waiting = human(a) && separate(g, a, prev, step, ranks)
+  const waiting = separate(g, a, prev, step, ranks)
   if ((guard || (waiting && a.search)) && !inRange(g, a, a) && inRange(g, a, prev))
     Object.assign(a, prev)
   if (g.generatorVersion >= 4 && a.name === '水馬' && onBank && shallows(g, a))
@@ -1061,7 +1070,17 @@ export function fight(g: Game, input: CombatInput, terrainDamage?: Resolution) {
     // 鐘に引かれた巨人は元の期限を保つ。塞がれた帰路は歩行時間＋4秒で諦める。
     const remote = !behavior.newEncounter && pursuing(a)
     if (behavior.asleep && c.returnUntil === undefined && !remote) continue
-    if (a.search && !--a.search) {
+    // 追いつく前に塀の外へ出たら、最後の姿を6秒追い続けない。跳躍は着地を待つ。
+    const escaped =
+      a.search &&
+      !a.windup &&
+      c.dash === undefined &&
+      guardsYard(g, a) &&
+      ((c.quarry === p.id && p.floor === a.floor && !inChurchyard(p)) ||
+        (a.target && !c.snack && !inChurchyard(a.target)))
+    if (a.search && (escaped || !--a.search)) {
+      a.search = 0
+      if (a.name === '食屍鬼' && !c.feast) delete c.snack
       if (human(a) || (remote && c.returnUntil === undefined)) {
         const speed = pace(a, s)
         c.returnUntil = g.tick + Math.ceil((30 * distance(a, a.home)) / speed) + 120

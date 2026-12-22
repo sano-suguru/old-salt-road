@@ -3,7 +3,7 @@ import { restTime } from './ui/rest'
 import { itemIcon } from './ui/itemIcon'
 import { inscription } from './ui/inscription'
 import { signPrompt } from './ui/clues'
-import { human } from './game/strikes'
+import { canPush } from './game/strikes'
 import { stoneHint } from './game/masonry'
 import { atRisk } from './ui/neighbors'
 import { canTrade } from './game/village'
@@ -874,17 +874,16 @@ function draw(g: Game, alpha: number) {
       : text.join('\n'),
   )
   if (!pane && !building && settings.hints && !p.rest) {
-    if (
+    const pushing = teaching === 'push' && g.tick < hintUntil
+    const pushable =
       !p.ride &&
-      !settings.seen.includes('push') &&
+      (pushing || !settings.seen.includes('push')) &&
       g.actors.some(
-        (a) =>
-          a.hp > 0 &&
-          (human(a) || (a.name === '食屍鬼' && !a.combat?.special && !a.combat?.dash)) &&
-          distance(a, p) < 3.6 &&
-          !barrier(g, p, a, 'sight'),
+        (a) => a.hp > 0 && canPush(a) && distance(a, p) < 3.6 && !barrier(g, p, a, 'sight'),
       )
-    ) {
+    // 初回案内の途中で相手が跳躍に入ったり、戸を閉めて離れたりする。
+    if (pushing && !pushable) hintUntil = 0
+    if (pushable && !pushing) {
       teach(g, 'push')
     } else if (g.tick >= hintUntil) {
       if (selected && !settings.seen.includes('actions')) teach(g, 'actions')

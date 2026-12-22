@@ -1,4 +1,4 @@
-import { onGrate } from './millrace'
+import { floorMaterial } from '../world/surface'
 import { footfalls, footfallCaption } from './footfalls'
 import { windPhase, gust as windStrength } from '../game/sky'
 import { throughGrate } from '../world/grate'
@@ -7,9 +7,7 @@ import { caller, distance, type Actor, type Game, type Noise, type Pos } from '.
 import { shallows } from '../game/shore'
 import { attackVoice } from '../game/combat'
 import { covered } from '../world/rain'
-import { crossings } from '../world/terrain'
-import { paved } from './church'
-import { inside, nearby } from '../world/space'
+import { nearby } from '../world/space'
 import { bearing } from './direction'
 import { weatherBed, playEffect, Voices, type Footing } from './sound'
 
@@ -137,31 +135,8 @@ function adjust(param: AudioParam, target: number, at: number) {
 
 // 伝播の半径は変えず、描画された足場から発音時の材質だけを選ぶ。
 export function footing(g: Game, p: Pos): Footing {
-  if (p.floor < 0) return 'stone'
-  for (const b of crossings) {
-    if (Math.abs(p.x - b.x) <= b.w / 2 && Math.abs(p.y - b.y) <= b.h / 2)
-      return g.generatorVersion >= 4 && b.name === '林の小橋' ? 'wood' : 'stone'
-  }
-  for (const h of g.houses) {
-    if (paved(h, p.x, p.y)) return 'stone'
-    if (onGrate(h, p.x, p.y)) return 'wood'
-  }
-  if (inside(g, p)) return 'wood'
-  for (const b of nearby(g, p, 3.6)) {
-    if (
-      b.name === '水車' &&
-      b.w >= 1.25 &&
-      p.x >= b.x - 1.95 &&
-      p.x < b.x - 0.625 &&
-      Math.abs(p.y - b.y) < 1.8
-    )
-      return 'wood'
-    if (b.name === '桟橋' && Math.abs(p.x - b.x) <= 3.2 && Math.abs(p.y - b.y + 0.55) <= 1.05)
-      return 'wood'
-    if (!b.hp || Math.abs(p.x - b.x) > b.w / 2 || Math.abs(p.y - b.y) > b.h / 2) continue
-    if (b.kind === 'floor') return 'wood'
-    if (b.name === '回廊の屋根') return 'stone'
-  }
+  const surface = floorMaterial(g, p)
+  if (surface !== 'earth') return surface
   return g.weather === '雨' && !covered(g, p) ? 'mud' : 'earth'
 }
 

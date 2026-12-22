@@ -1,3 +1,4 @@
+import { band, spilled, restingHand } from './wrist'
 import { height } from '../world/elevation'
 import { gaitRate } from './footfalls'
 import { imprint } from './sections'
@@ -222,7 +223,16 @@ export function figure(
     const curl = name === '這う死者' || ghoul ? 0.27 : 0.1
     p.ground(x, y, 0.08, 2.3 * scale, 1.03 * scale, 0x493e35, mat.leaf, a.angle)
     if (blood) p.ground(a.x, a.y, 0.085, 1.38 * scale, 1.14 * scale, 0x6a2a1f, mat.leaf, a.angle)
-    function part(u: number, v: number, h: number, w: number, d: number, r: number, color: number) {
+    function part(
+      u: number,
+      v: number,
+      h: number,
+      w: number,
+      d: number,
+      r: number,
+      color: number,
+      turn = 0,
+    ) {
       p.box(
         x + (cx * u - cy * v) * scale,
         y + (cy * u + cx * v) * scale,
@@ -232,7 +242,7 @@ export function figure(
         r * scale,
         color,
         0,
-        heading,
+        heading + turn,
       )
     }
     for (const d of [-1, 1]) {
@@ -240,6 +250,10 @@ export function figure(
       part(-0.53, 0.114 * d, 0.02, 0.53 - knee, 0.173, 0.163, d === side ? 0x675744 : 0x554639)
       part(-0.82 + knee, d * (0.12 + knee * 0.4), 0, 0.217, 0.17, 0.215, dark)
       part(-0.24, 0.102 * d, 0.032, 0.34, 0.192, 0.17 + knee * 0.31, 0x5e503f)
+      if (marked && d === 1) {
+        restingHand(part, cloth, skin)
+        continue
+      }
       const spread = d === side ? 0.12 : 0
       part(0.255, d * 0.293, 0.025, 0.379, 0.14, 0.153, cloth)
       part(0.02, d * (0.31 + spread), 0.016, 0.24, 0.14, 0.14, skin)
@@ -272,14 +286,7 @@ export function figure(
       )
       if (armored) part(0.692, 0, 0.324, 0.095, 0.362, 0.022, 0x87867a)
     }
-    if (giant) {
-      part(0.18, 0.23, 0.08, 0.72, 0.35, 0.22, wood)
-      for (const u of [-0.12, 0.04, 0.2, 0.36, 0.52]) part(u, 0.23, 0.27, 0.059, 0.399, 0.093, oak)
-    }
-    if (marked) {
-      part(0.237, 0, 0.313, 0.31, 0.55, 0.029, 0xfffbdb)
-      for (const d of [-0.1, 0, 0.1]) part(0.237 + d, 0, 0.343, 0.052, 0.45, 0.018, dark)
-    }
+    if (giant) spilled(part, skin)
     return
   }
   if (!human && a.combat?.prone) {
@@ -309,6 +316,7 @@ export function figure(
       rod(chestX, 0.2 * sign, chestZ, elbow - chestX, 0.14 * sign, ez - chestZ, 0.17, shirt)
       rod(elbow, 0.34 * sign, ez, 0.34, 0, 0.02 - 0.12 * up, 0.119, flesh)
       box(elbow + 0.32, 0.34 * sign, ez - 0.04, 0.16, 0.145, 0.1, flesh)
+      if (marked && sign === 1) band(box, elbow + 0.207, 0.34, ez - 0.06 * up)
       for (const delta of [-1, 0, 1])
         rod(elbow + 0.38, 0.34 * sign + delta * 0.052, ez, 0.13, 0, knuckle, 0.044, cream)
     }
@@ -398,8 +406,7 @@ export function figure(
       rod(-0.25, 0.44 * s, 1.43, 0.04 * step, 0, -0.55, 0.1, skin)
       box(-0.25 + 0.04 * step, 0.44 * s, 0.77, 0.12, 0.1, 0.17, skin)
     }
-    box(-0.25, -0.44, 0.92, 0.18, 0.15, 0.16, cream)
-    for (const d of [-0.055, 0, 0.055]) box(-0.25 + d, -0.44, 0.95, 0.024, 0.16, 0.098, dark)
+    band(box, -0.25 + 0.04 * step, -0.44, 0.934, 0.56)
   }
   if (name === 'トロール') {
     box(0.032, 0, 0.671, 0.563, 0.746, 0.497, 0x67583a)
@@ -533,10 +540,20 @@ export function figure(
       for (const f of [-1, 0, 1])
         rod(lean + reach, 0.33 * side + 0.046 * f, 1.08, 0.11, 0.02 * f, -0.078, 0.05, skin)
     if (marked && side === 1) {
-      const base = wind ? 1.44 : 0.97
-      box(lean + reach * 0.76, 0.33, base, 0.29, 0.26, 0.24, 0xfffbdb)
-      for (const d of [-0.09, 0, 0.09])
-        box(lean + reach * 0.76 + d, 0.33, base + 0.05, 0.045, 0.27, 0.12, dark)
+      band(box, u + (elbowX - u) * 0.28, v + (elbowY - v) * 0.28, w + (elbowZ - w) * 0.28)
+      for (const f of [-1, 0, 1]) {
+        const reachFinger = f === 0 ? 0.147 : 0.117
+        rod(
+          u + 0.058,
+          v + f * 0.05,
+          w,
+          wind ? 0.044 : reachFinger,
+          0.009 * f,
+          wind ? reachFinger : -0.062,
+          0.045,
+          skin,
+        )
+      }
     }
     if (!knight)
       box(
