@@ -67,7 +67,7 @@ WebGL 2 と IndexedDB が使えるブラウザで「世界を選ぶ」→「新�
 
 本計測は `OSR_POWER=AC接続 pnpm test:measure` のように実際の電源状態を指定します。予熱15秒＋計測90秒、各3回、通常・軽量、1280×720と1920×1080で計72回。計測用のビルドはポート5191で起動します。描画先は `coverage/scene-results/` です。再実行前に必要な記録を別の場所にコピーしてください。`pnpm report:measure` で同じ機器・電源・ブラウザの試行を一覧にします。フレーム間隔や固定更新と描画準備の経過時間はms単位です。GPU時間は計測用の拡張が有効で試料が得られたときだけ表示します。ソフトウェア描画では指定機の合格判定を行えません。各試行の保存・再読込は表とは別にPlaywrightの検査結果を確認してください。
 
-GitHub Actions は push とプルリクエストで `pnpm check`、`pnpm build`、`pnpm test:e2e` を実行します。
+GitHub Actions は push とプルリクエストで `pnpm check`、`pnpm build`、`pnpm test:e2e` を実行します。push の先頭コミットのメッセージに `[負荷確認]` を含めたときに限り、同じ環境で六場面の予行と集計も実行します。
 
 ブラウザ検査をローカルで初めて実行する場合は `pnpm exec playwright install chromium` で Chromium を用意します。インストール済みの Chromium を使う場合は `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` に実行ファイルのパスを指定します。設定済みのクラウドでは追加インストールは不要です。
 

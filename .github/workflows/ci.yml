@@ -22,3 +22,11 @@ jobs:
       - run: pnpm build
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
+      - name: 六場面の負荷試験を予行する
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[負荷確認]')
+        env:
+          OSR_BRIEF: '1'
+          OSR_POWER: 'GitHub Actions'
+        run: |
+          pnpm test:measure
+          pnpm report:measure
