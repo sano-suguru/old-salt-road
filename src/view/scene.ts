@@ -1,3 +1,4 @@
+import { jet, cutWell } from './cistern'
 import { height, pitch as aimPitch, scarp, lowland } from '../world/elevation'
 import { layoutVersion, terrainVersion } from '../world/version'
 import { raiseLand } from './elevation'
@@ -194,6 +195,12 @@ export function compose(draw: Draw, limitBackground = trim) {
         (prune(p, player, b) || attackers.some((a) => prune(p, a, b)))
       )
         cut.add(b.id)
+      if (
+        b.kind === 'well' &&
+        b.name === '井戸' &&
+        (cutWell(p, b, player) || attackers.some((a) => cutWell(p, b, a)))
+      )
+        cut.add(b.id)
       // 旧裏口が開いたら、手の届く位置から室内への抜け道を見通せる。
       if (
         !b.hp &&
@@ -292,6 +299,7 @@ export function compose(draw: Draw, limitBackground = trim) {
       }
       if (b === arcade || (b.id.startsWith('hunt-') && (b.kind === 'sign' || b.kind === 'stone')))
         continue
+      if (b.kind === 'well' && b.name === '湧水' && b.hp > 0) jet(p, b)
       // 視線にかかった果樹の枝は、移動に沿って人物の前だけを透かす。
       const fixed = staticPart(b) && !(b.kind === 'apple' && cut.has(b.id))
       if (fixed && !rebuild) continue

@@ -2,7 +2,7 @@ import { homestead } from './homestead'
 import { chapel, wardYard } from './church'
 import type { House } from '../game/model'
 import { mat, noise } from './palette'
-import { type Paint, oak, dark, beam, tau, tone } from './paint'
+import { type Paint, dark, beam, tau, tone } from './paint'
 export { land } from './ground'
 
 export function tree(p: Paint, x: number, y: number, cut: boolean) {
@@ -57,39 +57,6 @@ export function tree(p: Paint, x: number, y: number, cut: boolean) {
   }
 }
 
-export function roof(
-  p: Paint,
-  x: number,
-  y: number,
-  z: number,
-  width: number,
-  height: number,
-  rise: number,
-  color: number,
-) {
-  const w = width + 0.8,
-    h = height * 0.5 + 0.4
-  for (const s of [-1, 1]) {
-    p.quad(
-      x - w / 2,
-      y,
-      z + rise,
-      w,
-      0,
-      0,
-      0,
-      h * s,
-      -rise,
-      tone(color, s > 0 ? 1.06 : 0.79),
-      mat.tile,
-      w / 8,
-      Math.hypot(h, rise) / 8,
-    )
-    p.box(x, y + h * s, z - 0.17, w + 0.08, 0.18, 0.19, beam, mat.wood)
-    for (const side of [-1, 1]) p.rod(x + w * 0.5 * side, y, z + rise, 0, s * h, -rise, 0.19, oak)
-  }
-  p.box(x, y, z + rise - 0.06, w + 0.2, 0.27, 0.19, tone(color, 0.87), mat.wood)
-}
 export function building(
   p: Paint,
   h: House,
