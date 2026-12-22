@@ -292,7 +292,8 @@ export function compose(draw: Draw, limitBackground = trim) {
       }
       if (b === arcade || (b.id.startsWith('hunt-') && (b.kind === 'sign' || b.kind === 'stone')))
         continue
-      const fixed = staticPart(b)
+      // 視線にかかった果樹の枝は、移動に沿って人物の前だけを透かす。
+      const fixed = staticPart(b) && !(b.kind === 'apple' && cut.has(b.id))
       if (fixed && !rebuild) continue
       if (!fixed) {
         const u = b.x - c.x,
@@ -323,7 +324,7 @@ export function compose(draw: Draw, limitBackground = trim) {
       if (b.kind === 'facility' && b.name.endsWith('雨樋') && cutGutter(p, b, player, homes, cut))
         cut.add(b.id)
       const home = b.house ? homes.find((h) => b.house === h.id) : undefined
-      prop(fixed ? bg : p, g, b, home, cut.has(home?.id ?? b.id), cut.has(b.id), cut)
+      prop(fixed ? bg : p, g, b, home, cut.has(home?.id ?? b.id), cut.has(b.id), cut, attackers)
     }
     if (rebuild) {
       if (bg.hills) raiseLand(bg)
