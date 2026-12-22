@@ -314,7 +314,15 @@ export function stairs(g: Game, b: Prop) {
       }
       if (blocked(g, at) || g.actors.some((a) => inReach(a, standing) && distance(a, at) < 0.6))
         continue
-      Object.assign(g.player, at)
+      // 21A。踊り場が確定してから旧階の振りと構えを解く。
+      // 消費済みの持久力、戻り時間、既に飛んでいる弾はそのまま。
+      Object.assign(g.player, at, { guard: false, windup: 0 })
+      const combat = g.player.combat
+      if (combat) {
+        delete combat.swing
+        delete combat.draw
+        combat.aim = 0
+      }
       traceStep(g.visited, at)
       const hatch =
         (b.id === 'D-yard-return' || b.id === 'D-yard') &&
