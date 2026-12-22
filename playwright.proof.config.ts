@@ -14,6 +14,7 @@ export default defineConfig({
     'hut.gallery.ts',
     'drawbar.gallery.ts',
     'haul.gallery.ts',
+    'cart-contact.gallery.ts',
     'awning.gallery.ts',
     'hazards.gallery.ts',
     'nearview.gallery.ts',
