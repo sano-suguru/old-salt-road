@@ -2,11 +2,11 @@ import { integrity, label } from '../game/catalog'
 import { landing } from '../game/dock'
 import { raiseSledge } from '../game/masonry'
 import { isPatch } from '../world/masonry'
-import { actions, type Option } from '../game/life'
+import { actions, rearLatch, type Option } from '../game/life'
 import { fill, recipes, transfer } from '../game/items'
 import { maintenance, meetsPost } from '../game/build'
 import { distance, notify, pos, uid, type Game, type Prop, type Actor } from '../game/model'
-import { door, hasKey, stairs, targets, waterEdge } from '../game/simulation'
+import { door, hasKey, latchHint, stairs, targets, waterEdge } from '../game/simulation'
 import { transport } from '../game/transport'
 import { barrier, gap, addProp } from '../world/space'
 
@@ -92,8 +92,10 @@ export function cargoPrompt(g: Game, b: Prop) {
 export function doorPrompt(g: Game, b: Prop, name = b.name) {
   if (!b.hp) return name + 'の補修'
   if (b.open) return name + 'を閉める'
-  if (!b.keyId) return name + 'を開ける'
-  return hasKey(g, b.keyId) ? name + 'を鍵で開ける' : name + 'を調べる　合う鍵が必要'
+  if (b.keyId) return hasKey(g, b.keyId) ? name + 'を鍵で開ける' : name + 'を調べる　合う鍵が必要'
+  if (!b.barred) return name + 'を開ける'
+  if (rearLatch(g, b)) return name + 'の横木を抜く'
+  return name + 'を調べる　' + latchHint(b)
 }
 
 export function choices(g: Game, t: Prop | Actor, open: (box: Prop) => void) {
@@ -110,7 +112,18 @@ export function choices(g: Game, t: Prop | Actor, open: (box: Prop) => void) {
       if (t.hp) offer('大槌で叩く　あと' + t.hp + '打', () => raiseSledge(g, t))
       return list.concat(maintenance(g, t))
     }
-    if (t.kind === 'door' && t.hp > 0) offer(doorPrompt(g, t, '戸'), () => door(g, t))
+    if (t.kind === 'door' && t.hp > 0) {
+      // 裏口の横木は内側から先に抜く。短押しと一覧の先頭を揃える。
+      if (!t.barred || !rearLatch(g, t)) {
+        const prompt = doorPrompt(g, t, '戸')
+        offer(prompt, () => {
+          // 一覧を開いた間に住民などが動かした戸を逆向きに操作しない。
+          if (doorPrompt(g, t, '戸') !== prompt) notify(g, '戸の様子が変わった。もう一度調べよう')
+          else door(g, t)
+        })
+      }
+      list.push(...actions(g, t))
+    }
     if (t.kind === 'well') offer('革袋に水をくむ', () => fill(g, false))
     if (t.kind === 'stairs') offer('通り抜ける', () => stairs(g, t))
     if (t.kind === 'sign')
@@ -129,7 +142,8 @@ export function choices(g: Game, t: Prop | Actor, open: (box: Prop) => void) {
     ) {
       offer('中身を見る', () => open(t))
     }
-    list.push(...actions(g, t), ...recipes(g, t), ...maintenance(g, t))
+    if (t.kind !== 'door') list.push(...actions(g, t))
+    list.push(...recipes(g, t), ...maintenance(g, t))
   } else {
     if (t.hp <= 0 && t.items.length)
       offer('持ち物を調べる', () => {

@@ -458,13 +458,39 @@ function endangered(g: Game, b: Prop) {
     return remaining.length === 1 && remaining[0] === b
   })
 }
+// 内と外が別の家屋IDにならない戸。建て直すとIDが変わっても向きは残る。
+function innerFace(g: Game, b: Prop) {
+  const p = g.player
+  if (p.floor !== b.floor) return false
+  if (b.house) {
+    const house = inside(g, p)
+    if (house?.id !== b.house) return false
+    return b.name !== '内室の戸' || (p.x - b.x) * (b.x - house.x) > 0
+  }
+  if (b.kind === 'door' && Math.min(b.w, b.h) === wallWidth && Math.max(b.w, b.h) === 1)
+    return innerSide(g, b)
+  switch (b.name) {
+    case '橋番の板戸':
+    case '城門':
+    case '搬入口の板戸':
+    case '予備庫の戸':
+      return p.y < b.y
+    case '酒場の戸':
+      return p.x < b.x
+    case '監房の戸': {
+      // 地下牢は通路の両側に向かい合う。階段から遠い側が房内。
+      const stairs = nearby(g, b, 5).find((t) => t.kind === 'stairs')
+      return !!stairs && (p.y - b.y) * (b.y - stairs.y) > 0
+    }
+    default:
+      return !inside(g, p)
+  }
+}
 export function maintenance(g: Game, b: Prop) {
   const options: { name: string; start: () => void; risk?: Prop[]; move?: Furniture }[] = []
   const door = b.kind === 'door',
     window = b.kind === 'window'
-  // 城門や地下の扉にも家屋IDはない。自作の格子戸だけは敷いた床から内側を調べる。
-  const gridDoor = door && !b.house && Math.min(b.w, b.h) === wallWidth && Math.max(b.w, b.h) === 1
-  const indoors = () => (gridDoor ? innerSide(g, b) : inside(g, g.player)?.id === b.house)
+  const indoors = () => innerFace(g, b)
   const oldId = b.id,
     wasOpen = b.open,
     wasBarred = b.barred,
