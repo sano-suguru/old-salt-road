@@ -1,3 +1,4 @@
+import { pick, checkOrchards } from './gather'
 import { actions } from '../src/game/life'
 import { parish } from './parish'
 import assert from 'node:assert/strict'
@@ -29,6 +30,9 @@ export function checkValley(count: number) {
     cloth: { seed: 0, m: 0 },
     weapon: { seed: 0, m: 0 },
     bed: { seed: 0, m: 0 },
+    branch: { seed: 0, m: 0 },
+    rock: { seed: 0, m: 0 },
+    apple: { seed: 0, m: 0 },
   }
   const begins = performance.now()
   const templates = [0, 0, 0]
@@ -62,10 +66,15 @@ export function checkValley(count: number) {
       }
       assert(shortest > 28, '別の群れと昼の視野が重なる')
       checkArmory(g, seed)
+      checkOrchards(g, seed)
       farWater = Math.max(farWater, metrics.water)
       farFood = Math.max(farFood, metrics.food)
       for (const key of ['water', 'food', 'cloth', 'weapon', 'bed'] as const)
         if (metrics[key] > longest[key].m) longest[key] = { seed, m: metrics[key] }
+      for (const key of ['branch', 'rock', 'apple'] as const) {
+        const m = metrics.harvest[key].metres
+        if (m > longest[key].m) longest[key] = { seed, m }
+      }
       const well = g.props.find((b) => b.id === metrics.wellId)!
       const shelf = g.props.find((b) => b.id === metrics.shelfId)!
       const bed = g.props.find((b) => b.id === metrics.bedId)!
@@ -88,6 +97,14 @@ export function checkValley(count: number) {
         assert.equal(player.items.length, Object.keys(expected).length)
         assert.equal(player.items.find((s) => s.item === 'flask')?.water, 1)
         assert.deepEqual(Object.fromEntries(player.items.map((s) => [s.item, s.count])), expected)
+        // 両手を空け、受け取り用の肩袋だけを残す。職ごとに同じ未収穫の地図で操作する。
+        player.items = player.items.filter((s) => s.slot === 'bag')
+        for (const kind of ['branch', 'rock', 'apple'] as const) {
+          const { prop, stand } = metrics.harvest[kind]
+          Object.assign(player, stand)
+          assert(!blocked(game, player))
+          pick(game, kind, prop)
+        }
         // G03 距離と鍵はsurveyで共通。扉を元に戻した後の寝具で各職が
         // 支給品を全部外したまま休めるか、操作を選んで確かめる。
         player.items = []
