@@ -399,12 +399,14 @@ it('10　炉で魚の期限が切れても同じ束の新しい魚を勝手に�
   start(g, '焼き魚', h)
   advance(g, 180)
   expect(count(g, 'cooked')).toBe(1)
-  expect(g.player.items.find((s) => s.id === 'catch')?.expires).toEqual([catchOfDay.expires![0]])
+  expect(g.player.items.find((s) => s.id === 'catch')?.expires).toEqual([catchOfDay.expires[0]])
 })
 
 it('10　煮沸中に革袋を置いても別の汚水には火が通らない', () => {
   const { g, h } = hearth()
-  const bottles = ['river', 'pond'].map((id) => ({ ...stack(id, 'flask'), water: 2, dirty: true }))
+  const bottles = ['river', 'pond'].map((id) =>
+    Object.assign(stack(id, 'flask'), { water: 2, dirty: true }),
+  )
   g.player.items = [{ ...stack('bag', 'bag'), slot: 'bag' }, stack('pot', 'pot'), ...bottles]
   start(g, '湯を沸かす', h)
   advance(g, 359)
@@ -418,7 +420,9 @@ it('10　煮沸中に革袋を置いても別の汚水には火が通らない',
 it('10　清潔な布に使う一口を飲み切っても次の革袋の水は減らない', () => {
   const { g, h } = hearth()
   g.player.water = 43
-  const bottles = ['well', 'well2'].map((id) => ({ ...stack(id, 'flask'), water: 1, dirty: false }))
+  const bottles = ['well', 'well2'].map((id) =>
+    Object.assign(stack(id, 'flask'), { water: 1, dirty: false }),
+  )
   g.player.items = [
     { ...stack('bag', 'bag'), slot: 'bag' },
     stack('pot', 'pot'),
