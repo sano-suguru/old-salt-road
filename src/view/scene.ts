@@ -1,3 +1,4 @@
+import { hidesCrown } from './battlement'
 import { jet, cutWell } from './cistern'
 import { height, pitch as aimPitch, scarp, lowland } from '../world/elevation'
 import { layoutVersion, terrainVersion } from '../world/version'
@@ -122,6 +123,16 @@ export function compose(draw: Draw, limitBackground = trim) {
         distance(a, player) <= 12 &&
         !barrier(g, player, a, 'sight'),
     )
+    // 住民の札とその西隣の作業場まで見通せる所では、間に来る自宅の軒と外壁を退ける。
+    const sign = visible.find(
+      (b) =>
+        b.kind === 'sign' &&
+        b.house &&
+        b.id.endsWith('-resident-note') &&
+        distance(player, b) <= 4 &&
+        !barrier(g, player, b, 'sight'),
+    )
+    const stall = sign ? { x: sign.x - 0.48, y: sign.y, floor: sign.floor } : undefined
     // 門の内側で閂を動かす間、操作位置にかぶさる扉だけを下げる。
     const latch = visible.find(
       (b) =>
@@ -146,6 +157,7 @@ export function compose(draw: Draw, limitBackground = trim) {
       // 視線を遮る家だけ、屋根を退けて手前の腰壁を残す。
       const open =
         h === current ||
+        (stall && sign?.house === h.id && obscures(p, stall, h, 6, 1)) ||
         // 回廊に入っても隣棟の軒で足元が隠れる。通路の中央が見えるまで手前の屋根を退ける。
         (arcade &&
           cut.has(arcade.id) &&
@@ -161,6 +173,14 @@ export function compose(draw: Draw, limitBackground = trim) {
             (vehicle && obscures(p, vehicle, h, 6, 0.77)) ||
             (lift && obscures(p, lift, h, 7, 1.24))))
       if (open) cut.add(h.id)
+      else if (
+        (h.name === '門楼' || h.name === '塔') &&
+        (hidesCrown(p, player, h) ||
+          (stall && hidesCrown(p, stall, h, 1.25)) ||
+          (vehicle && hidesCrown(p, vehicle, h, 0.85)) ||
+          attackers.some((a) => hidesCrown(p, a, h)))
+      )
+        cut.add('crown/' + h.id)
     }
     // 納骨堂や搬入口には家屋の指定がない。視線に入った壁・柱だけを低くする。
     for (const b of visible) {
@@ -187,6 +207,7 @@ export function compose(draw: Draw, limitBackground = trim) {
         cut.has(b.house) &&
         (b.kind === 'door' || b.kind === 'wall' || b.kind === 'stone' || b.kind === 'window') &&
         (obscures(p, player, b, 4, 0.31) ||
+          (stall && b.house === sign?.house && obscures(p, stall, b, 4, 1)) ||
           (vehicle && obscures(p, vehicle, b, 4, 0.77)) ||
           (lift && obscures(p, lift, b, 4, 1)) ||
           attackers.some((a) => obscures(p, a, b, 4)))
@@ -283,6 +304,7 @@ export function compose(draw: Draw, limitBackground = trim) {
           g.weather === '雨',
           g.generatorVersion >= 4,
           g.generatorVersion >= layoutVersion,
+          cut.has('crown/' + h.id),
         )
     }
     foundry(p, g, visible)

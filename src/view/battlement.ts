@@ -1,5 +1,7 @@
 import { roofline } from '../game/roofline'
-import type { House } from '../game/model'
+import { obscures } from './church'
+import { sinB, cosB } from './projection'
+import type { House, Pos } from '../game/model'
 import { type Paint, beam, cream, oak, rock, iron, wood, tone } from './paint'
 import { mat } from './palette'
 const signs = [-1, 1]
@@ -49,11 +51,45 @@ export function rafters(p: Paint, h: House) {
     p.box(x, y + (i - 2) * 0.45, top - 0.035, 2.68 - 0.27 * (i % 3), 0.4, 0.075, oak, mat.wood)
 }
 
-export function battlement(p: Paint, h: House) {
+const reach = (height: number) => (height * cosB) / sinB
+// 村の家を透かす距離では門楼の尖り屋根が通りの人を覆う。35度の視線を
+// 塔の石積み、門の左右の小屋、長旗へ順に延ばす。肩の幅は真横にも残す。
+export function hidesCrown(p: Paint, who: Pos, h: House, margin = 0.41) {
+  const z = roofline(h).z
+  if (obscures(p, who, h, reach(z + 0.9), 0.32 + margin)) return true
+  const gate = h.name === '門楼'
+  if (gate) {
+    for (const side of signs) {
+      const hut = { ...h, x: h.x + side * h.w * 0.322, w: 3.04, h: h.h + 0.29 }
+      if (obscures(p, who, hut, reach(z + 2.85), margin)) return true
+      if (obscures(p, who, { ...hut, w: 1.75, h: hut.h * 0.63 }, reach(z + 5.36), margin))
+        return true
+    }
+  }
+  if (h.id === 'B-h1')
+    return obscures(
+      p,
+      who,
+      { ...h, x: h.x - 0.91, y: h.y + 1.78, w: 3.5, h: 4 },
+      reach(z + 2.3),
+      margin,
+    )
+  const x = h.x + (gate ? h.w * 0.322 : 0)
+  return obscures(
+    p,
+    who,
+    { ...h, x: x + 0.87, w: 1.92, h: 0.2 },
+    reach(z + (gate ? 7.75 : 2.46)),
+    margin,
+  )
+}
+
+export function battlement(p: Paint, h: House, trim = false) {
   const { x, y, w, h: d } = h
   const gate = h.name === '門楼',
     broken = h.id === 'B-h1'
-  const top = roofline(h).z
+  // 遠くで頭に重なる上層だけを除く。通りの先から室内は見せない。
+  const top = trim ? 3.3 : roofline(h).z
   p.box(x, y, 2.45, w + 0.23, d + 0.23, top - 2.45, rock, mat.stone)
   p.box(x, y, top - 0.44, w + 0.59, d + 0.59, 0.29, 0x807663)
   p.ground(x, y, top + 0.02, w - 0.48, d - 0.48, 0x857d67, mat.stone)
@@ -61,6 +97,7 @@ export function battlement(p: Paint, h: House) {
     for (const t of signs) {
       p.box(x + (s * w) / 2, y + (t * d) / 2, 0.05, 0.64, 0.64, top - 0.2, 0xcdc1aa, mat.stone)
     }
+    if (trim) continue
     for (let i = -2; i <= 2; i++) {
       const u = x + i * w * 0.2,
         v = y + s * (d / 2 + 0.16)
@@ -96,6 +133,29 @@ export function battlement(p: Paint, h: House) {
         )
       }
     }
+  }
+  if (trim) {
+    // 石床から立ち上がる胸壁の一段目、上階に通じる跳ね戸と梁受けを残す。
+    const band = h.id[0] === 'E' ? 0x407369 : 0x913c32
+    for (const s of signs) {
+      for (let i = -2; i <= 2; i++) {
+        if (!broken || s < 0 || i === -2)
+          p.box(x + i * w * 0.2, y + s * (d / 2 - 0.13), top, 0.88, 0.62, 0.34, 0xb7ab91, mat.stone)
+        if (!broken || s > 0)
+          p.box(x + s * (w / 2 - 0.13), y + i * d * 0.2, top, 0.62, 0.88, 0.34, 0xb7ab91, mat.stone)
+      }
+      const u = x + s * w * 0.322
+      p.box(u, y, top + 0.04, 0.33, d - 1.2, 0.2, beam, mat.wood)
+      for (const j of signs) {
+        p.box(u, y + j * (d * 0.5 - 0.96), top + 0.19, 0.415, 0.34, 0.12, iron)
+        if (gate) p.box(u, y + j * (d / 2 + 0.18), top - 0.63, 0.74, 0.25, 0.56, band)
+      }
+    }
+    p.box(x, y, top + 0.024, 1.55, 2.15, 0.08, iron)
+    for (let i = -2; i <= 2; i++)
+      p.box(x + i * 0.256, y, top + 0.105, 0.247, 1.91, 0.07, i === 1 ? oak : wood, mat.wood)
+    for (const s of signs) p.box(x, y + s * 0.55, top + 0.176, 1.3, 0.13, 0.035, iron)
+    return
   }
   if (gate) pennant(p, x + w * 0.322, y, top + 5.29, h.id[0] === 'E' ? 0x346364 : 0x9d3221)
   else if (!broken) pennant(p, x, y, top, 0xac3223)

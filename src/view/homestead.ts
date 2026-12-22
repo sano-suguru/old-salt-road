@@ -67,7 +67,14 @@ export function spouts(p: Paint, x: number, y: number, z: number) {
   }
 }
 
-export function homestead(p: Paint, h: House, cut: boolean, modern = false, backyards = false) {
+export function homestead(
+  p: Paint,
+  h: House,
+  cut: boolean,
+  modern = false,
+  backyards = false,
+  trim = false,
+) {
   const { x, y, w, h: d, name } = h
   const front = /^[A-F]-/.test(h.id) ? Math.sign(centre(h.id[0]!).y - y) || 1 : 1
   const yard = backyards && name === '農家' ? -front : front
@@ -108,7 +115,7 @@ export function homestead(p: Paint, h: House, cut: boolean, modern = false, back
     }
     p.rod(x + 1.14, v, 2.41, 1.33, 0, -0.63, 0.18, dark)
   }
-  if (name === '門楼' || name === '塔') battlement(p, h)
+  if (name === '門楼' || name === '塔') battlement(p, h, trim)
   else {
     const peak = pitch(p, h)
     if (name === '詰所' || name === '渡守小屋' || name === '兵舎') {
