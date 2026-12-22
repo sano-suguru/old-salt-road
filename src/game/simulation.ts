@@ -169,6 +169,9 @@ function walk(g: Game, input: Controls) {
     if (
       g.actors.some(
         (a) =>
+          // 歩くたび世界中の個体との直線距離を計算しない。
+          Math.abs(a.x - p.x) < 0.55 &&
+          Math.abs(a.y - p.y) < 0.55 &&
           a.hp > 0 &&
           !a.z &&
           a.name !== '鬼火' &&

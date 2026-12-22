@@ -149,3 +149,16 @@ test('21B　異種と居合わせても、人型は手前の怪物を飛ばし�
   expect(a.combat?.quarry).toBe(resident.id)
   expect(a.target).toEqual(pos(resident))
 })
+
+test('21　主人公の一歩は0.55 mの境で止まり、別階と遠い者は通り道を塞がない', () => {
+  for (const delta of [-1e-8, 1e-8]) {
+    const near = foe('a', '歩く死者', 2.2 / 30 + 0.55 + delta)
+    const above = foe('b', '元衛兵', 0.25)
+    above.floor = above.home.floor = -1
+    const side = foe('c', '歩く死者', 0.25, 2)
+    const g = room(near, above, side)
+    for (const a of g.actors) a.stun = 5
+    step(g, { ...input, x: 1 })
+    expect(g.player.x).toBe(spawn.x + (delta < 0 ? 0 : 2.2 / 30))
+  }
+})
