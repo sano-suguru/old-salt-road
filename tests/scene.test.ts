@@ -166,3 +166,35 @@ it('22B 林の幹と切り取りを守り、22 mより遠い枝葉だけを減�
     expect(reduced.slice(0, 28 * 5)).toEqual(original.slice(0, 28 * 5))
   }
 })
+
+it('20D 夕暮れに人物と手元だけが空の光を受け、地中や昼には残らない', () => {
+  const g = start(generate(518), 518, '従士')
+  const camera = { x: 503, y: 1460, k: 16, angle: 30, alpha: 0, low: false }
+  Object.assign(g.player, { x: camera.x, y: camera.y })
+  Object.assign(
+    g.actors.find((a) => a.name === '元衛兵')!,
+    { x: 506.25, y: 1460, floor: 0 },
+  )
+  const values: number[] = []
+  const draw = compose((...args) => {
+    const sky = args[16]
+    values.push(sky?.strength ?? 0)
+    if (!sky) return
+    expect(sky.start).toBeGreaterThanOrEqual(0)
+    expect(sky.end).toBeGreaterThan(sky.start)
+    expect(sky.end).toBeLessThanOrEqual(args[14]!)
+    expect(args[15]).toBe(args[8])
+    expect(args[9]).toBeGreaterThan(args[8]!)
+    expect(args[1]).toBeGreaterThanOrEqual(args[9]!)
+  })
+  g.weather = '晴れ'
+  for (const hour of [12, 19, 21]) {
+    g.time = hour * 3600
+    draw(g, camera)
+  }
+  g.weather = '雨'
+  draw(g, { ...camera, low: true })
+  g.player.floor = -1
+  draw(g, camera)
+  expect(values).toEqual([0, 0.5, 1, 0.86, 0])
+})
