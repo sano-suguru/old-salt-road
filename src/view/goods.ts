@@ -323,7 +323,7 @@ function relief(id: string) {
 }
 
 // 矢の回収と別の経路。死亡・遺品の包みは最後の一品も袋として残す。
-export function goods(p: Paint, b: Prop) {
+function groundModel(b: Prop) {
   const first = b.items[0]
   if (
     !first ||
@@ -339,12 +339,69 @@ export function goods(p: Paint, b: Prop) {
     count += s.count
   }
   const id = first.item
-  const model = id === 'wheel' ? spare : (cargo(id, count) ?? relief(id))
+  return id === 'wheel' ? spare : (cargo(id, count) ?? relief(id))
+}
+
+const angle = 0.16
+export function goods(p: Paint, b: Prop) {
+  const model = groundModel(b)
   if (!model) return false
   const { x, y } = b
   const { w, h } = model.bounds
-  const angle = 0.16
   p.ground(x, y, 0.084, w * 1.29, h * 1.34, 0x5b402b, mat.leaf, angle)
   imprint(p, model, x, y, 0.09, angle)
   return true
+}
+
+// 真上に降ろした荷だけをまとめる。魚や建築用の板の位置、所有IDは変えない。
+export class Loads {
+  private piles = new Map<string, Prop | Prop[]>()
+  add(b: Prop) {
+    const key = b.x + '/' + b.y + '/' + b.floor
+    const old = this.piles.get(key)
+    if (!old) this.piles.set(key, b)
+    else if (Array.isArray(old)) old.push(b)
+    else this.piles.set(key, [old, b])
+  }
+  draw(p: Paint) {
+    for (const pile of this.piles.values()) {
+      if (!Array.isArray(pile)) {
+        if (!goods(p, pile)) bundle(p, pile.x, pile.y, 0.08)
+        continue
+      }
+      const { x, y } = pile[0]!
+      const models = pile.map(groundModel).filter((m): m is Model => !!m)
+      models.sort((a, b) => b.bounds.w - a.bounds.w)
+      let z = 0.09
+      const base = models[0] && models[0].bounds.w >= 1 ? models.shift() : undefined
+      if (base) {
+        p.ground(x, y, 0.084, base.bounds.w * 1.29, base.bounds.h * 1.34, 0x5b402b, mat.leaf, angle)
+        imprint(p, base, x, y, z, angle)
+        z += base.bounds.top
+      }
+      // 小物は左右に並べ、三つ以上や大きな荷が重なるときは包む。
+      const span = models.reduce((s, m) => s + m.bounds.w + 0.09, 0) - 0.09
+      if (
+        models.length > 2 ||
+        models.length + (base ? 1 : 0) !== pile.length ||
+        span > (base?.bounds.w ?? 1.22)
+      ) {
+        bundle(p, x, y, z)
+        continue
+      }
+      let u = -span / 2
+      for (const model of models) {
+        u += model.bounds.w / 2
+        imprint(p, model, x + u * Math.cos(angle), y + u * Math.sin(angle), z, angle)
+        u += model.bounds.w / 2 + 0.09
+      }
+    }
+    this.piles.clear()
+  }
+}
+
+export function bundle(p: Paint, x: number, y: number, z: number) {
+  p.box(x, y, z, 0.46, 0.46, 0.36, 0xa86e35, mat.wood)
+  p.box(x, y, z + 0.32, 0.27, 0.27, 0.091, dark)
+  p.box(x, y, z + 0.41, 0.36, 0.24, 0.134, 0xc09858)
 }

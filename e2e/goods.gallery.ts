@@ -228,3 +228,49 @@ test('24 手に持った丸太をTabで置き、移動してEで拾う', async (
   await page.clock.fastForward(90)
   await page.screenshot({ path: info.outputPath('held.png') })
 })
+
+test('06 同じ足元に残した三つの荷からパンだけを選ぶ', async ({ page }, info) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.clock.install()
+  await page.goto('/')
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
+  await click('世界を選ぶ')
+  await click('新しい世界を作る')
+  await page.getByLabel('シード').fill('518')
+  await click('石橋村へ')
+  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
+  await page.evaluate(async () => {
+    const { stack } = await import('../src/game/catalog.ts')
+    const { transfer } = await import('../src/game/inventory.ts')
+    const g = window.road,
+      p = g.player
+    const barn = g.houses.find((h) => h.id.startsWith('D-') && h.name === '納屋')!
+    Object.assign(p, { x: barn.x, y: barn.y, floor: barn.floor })
+    p.items = p.items.filter((s) => s.slot === 'body' || s.slot === 'bag')
+    for (const id of ['panel', 'bread', 'apple']) {
+      p.items.push({
+        ...stack('drop-' + id, id),
+        ...(id === 'panel' ? { slot: 'hand' as const } : {}),
+      })
+      transfer(g, 'drop-' + id, null)
+    }
+    p.y += 1.15
+  })
+  await page.mouse.wheel(0, -100)
+  await page.clock.fastForward(110)
+  await page.clock.fastForward(110)
+  await page.screenshot({ path: info.outputPath('pile.png') })
+  await page.keyboard.press('e')
+  await page.clock.fastForward(90)
+  await page.screenshot({ path: info.outputPath('select.png') })
+  await expect(page.locator('.drops button svg')).toHaveCount(3)
+  await click('パン×1')
+  await page.locator('.bags [data-id="drop-bread"]').click()
+  await click('取る')
+  expect(
+    await page.evaluate(() =>
+      window.road.player.items.filter((s) => s.id.startsWith('drop-')).map((s) => s.item),
+    ),
+  ).toEqual(['bread'])
+})

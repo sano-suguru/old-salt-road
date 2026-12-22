@@ -1,9 +1,10 @@
+import { pile, subject } from '../src/ui/interact'
 import { expect, it } from 'vitest'
 import { description, stack } from '../src/game/catalog'
 import { transfer } from '../src/game/inventory'
 import { type Prop } from '../src/game/model'
 import { figure } from '../src/view/figures'
-import { goods } from '../src/view/goods'
+import { goods, Loads } from '../src/view/goods'
 import { recovered } from '../src/view/missiles'
 import { Paint } from '../src/view/paint'
 import { prop } from '../src/view/props'
@@ -123,4 +124,34 @@ it('24 板、戸板、丸太、車輪は拾うと両手へ戻り、手持ちの�
     expect(hero.items[0]).toMatchObject({ slot: 'hand', item: id })
     expect(hand(false)).toEqual(holding)
   }
+})
+
+it('06 同じ場所の荷を並べても、各束の位置と所有先は変えず一つずつ選べる', () => {
+  const wood = bundle('panel'),
+    apple = bundle('apple'),
+    bread = bundle('bread', 'bread')
+  const boxes = [
+    wood,
+    apple,
+    bread,
+    { ...bundle('fish'), floor: -1 },
+    { ...bundle('rope'), x: 0.1 },
+  ]
+  const copy = structuredClone(boxes)
+  expect(pile(boxes)).toEqual([wood, apple, bread])
+  expect(subject(bread)).toBe('パン×2')
+  expect(subject(bundle('fish', 'bread'))).toBe('魚×1 ほか')
+  expect(subject({ ...wood, name: '死亡袋' })).toBe('死亡袋')
+  const loads = new Loads()
+  const capture = (order: Prop[]) => {
+    const p = frame()
+    for (const b of order) loads.add(b)
+    loads.draw(p)
+    return image(p)
+  }
+  expect(capture([wood, apple, bread])).toEqual(capture([bread, apple, wood]))
+  expect(capture([])).toHaveLength(0)
+  expect(capture([bread])).toEqual(floorImage(bread))
+  expect(capture([bread, apple, wood, bundle('pot')])).not.toEqual(capture([wood]))
+  expect(boxes).toEqual(copy)
 })

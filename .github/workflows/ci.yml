@@ -28,6 +28,9 @@ jobs:
       - name: 木工と石工の断面を四方から全倍率で撮影する
         if: github.event_name == 'push' && contains(github.event.head_commit.message, '[断面確認]')
         run: pnpm test:sections
+      - name: 納屋で床と手元と収納の品を照合し、同じ位置の荷を選ぶ
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[品物確認]')
+        run: pnpm test:goods
       - name: 道標の向きと建物の出入りを全域で撮影する
         if: github.event_name == 'push' && contains(github.event.head_commit.message, '[街道確認]')
         run: |

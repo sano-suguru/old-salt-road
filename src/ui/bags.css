@@ -116,6 +116,14 @@
   border-left: 0.14em solid transparent;
   box-shadow: inset 0 -1px #84856738;
 }
+.panel.drops {
+  width: min(22rem, 96vw);
+}
+.drops button.row {
+  width: 100%;
+  margin-top: 0.4em;
+}
+.drops svg,
 .bags svg {
   width: 1.35em;
   height: 1.35em;
