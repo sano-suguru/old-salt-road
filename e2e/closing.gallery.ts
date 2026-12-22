@@ -1,0 +1,146 @@
+import { expect } from '@playwright/test'
+import { test } from './turn'
+
+test.beforeEach(async ({ page }) => {
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.addInitScript(() =>
+    localStorage.setItem('road-settings', JSON.stringify({ toggle: true, hints: false })),
+  )
+  await page.clock.install()
+  await page.goto('/')
+  await click('世界を選ぶ')
+  await click('新しい世界を作る')
+  await page.getByLabel('シード').fill('518')
+  await click('工兵')
+  await click('石橋村へ')
+  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
+  await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 60000))
+})
+test('10B・11A　車大工の表戸に荷車を寄せ、戸締まりの前に引き返す', async ({ page }, info) => {
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
+  // 到着と修理だけを省き、実際にある荷車を町の初期位置から押す。
+  await page.evaluate(async () => {
+    const { advanceVillage } = await import('../src/game/village.ts')
+    const { transfer } = await import('../src/game/items.ts')
+    const g = window.road
+    g.time = 18 * 3600 + 120
+    advanceVillage(g)
+    const cart = g.props.find((b) => b.kind === 'cart' && b.x > 1000)!
+    Object.assign(g.player, { x: cart.x - 1.25, y: cart.y })
+    Object.assign(cart, { stage: 1, hp: 60 })
+    transfer(g, 'start-axe', null)
+  })
+  const inspect = () => page.keyboard.press('e')
+  const drive = async (ticks: number, y: number) =>
+    page.evaluate(
+      async ({ n, dy }) => {
+        const { step } = await import('../src/game/simulation.ts')
+        const g = window.road
+        const input = {
+          x: 0,
+          y: dy,
+          run: false,
+          guard: false,
+          push: false,
+          attack: false,
+          aim: g.spawn,
+        }
+        for (let i = 0; i < n; i++) step(g, input)
+        const cart = g.props.find((b) => b.id === g.player.ride)!
+        const front = g.props.find(
+          (b) => b.kind === 'door' && b.house === 'E-h0' && b.name === '板戸',
+        )!
+        return { y: cart.y, open: front.open }
+      },
+      { n: ticks, dy: y },
+    )
+  const frame = () => page.clock.fastForward(40)
+  const shot = async (name: string) => {
+    await frame()
+    await page.screenshot({ path: info.outputPath(name + '.png') })
+  }
+  await frame()
+  await page.mouse.move(320, 270)
+  await page.mouse.wheel(0, -100)
+  await frame()
+  await inspect()
+  await click('荷車を握る')
+  const tick = await page.evaluate(() => window.road.tick)
+  await drive(120 + ((15 - (tick % 15)) % 15), -1)
+  await frame()
+  await inspect()
+  await click('戸を開ける')
+  const stopped = await drive(6, -1)
+  expect(stopped.open).toBe(true)
+  await shot('approach')
+  const waited = await drive(60, 0)
+  await shot('threshold')
+  const back = await drive(60, 1)
+  await shot('reverse')
+  expect(waited.open).toBe(true)
+  expect(back.y - stopped.y).toBeCloseTo(3.3)
+  expect(back.open).toBe(false)
+})
+
+test('11A　室内の木箱の脇を通って鍵をかける', async ({ page }, info) => {
+  await page.evaluate(async () => {
+    const { construct } = await import('../src/game/build.ts')
+    const { swap, stack } = await import('../src/game/items.ts')
+    const { pos } = await import('../src/game/model.ts')
+    const { addProp } = await import('../src/world/space.ts')
+    const g = window.road
+    const h = g.houses.find((b) => b.id === 'E-h0')!
+    swap(g)
+    Object.assign(g.player, { x: h.x - 0.5, y: h.y + 1.5 })
+    addProp(g, {
+      kind: 'bag',
+      hp: 1,
+      items: [stack('boards', 'plank', 2)],
+      id: 'pool',
+      name: '置いた荷',
+      ...pos(g.player),
+      w: 0.35,
+      h: 0.35,
+    })
+    construct(g, 'crate', { x: h.x + 0.5, y: h.y + 1.5, floor: 0 }, 0)
+  })
+  const walk = async (ticks: number, y = 0) =>
+    page.evaluate(
+      async ({ n, dy }) => {
+        const { step } = await import('../src/game/simulation.ts')
+        const { distance } = await import('../src/game/model.ts')
+        const g = window.road
+        const input = {
+          x: 0,
+          y: dy,
+          run: false,
+          guard: false,
+          push: false,
+          attack: false,
+          aim: g.spawn,
+        }
+        for (let i = 0; i < n; i++) step(g, input)
+        const a = g.actors.find((b) => b.id === 'E-resident')!
+        return {
+          notice: g.notice,
+          dist: distance(a, a.home),
+          locked: g.props.find((b) => b.id === 'E-resident-door')!.barred,
+        }
+      },
+      { n: ticks, dy: y },
+    )
+  expect((await walk(180)).notice).toBe('木箱を設置した')
+  await walk(36, -1)
+  await page.evaluate(() => (window.road.time = 18 * 3600))
+  await page.mouse.move(320, 270)
+  await page.mouse.wheel(0, -100)
+  await walk(78)
+  await page.clock.fastForward(40)
+  await page.screenshot({ path: info.outputPath('pass.png') })
+  const home = await walk(132)
+  await page.clock.fastForward(40)
+  await page.screenshot({ path: info.outputPath('home.png') })
+  expect(home.dist).toBeLessThan(0.1)
+  expect(home.locked).toBe(true)
+})
