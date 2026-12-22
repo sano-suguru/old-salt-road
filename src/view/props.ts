@@ -1,3 +1,4 @@
+import { postHeight } from '../game/roofline'
 import { lowered } from './cut'
 import { recovered } from './missiles'
 import { isPatch } from '../world/masonry'
@@ -152,12 +153,19 @@ function wall(p: Paint, b: Prop, home: House | undefined, cut: boolean) {
     }
   }
 }
-export function prune(p: Paint, g: Game, b: Prop) {
-  const off = (b.x - g.player.x) * p.cos - (b.y - g.player.y) * p.sin
-  const front = (b.x - g.player.x) * p.sin + (b.y - g.player.y) * p.cos
+export function prune(p: Paint, focus: Pick<Prop, 'x' | 'y'>, b: Prop) {
+  const off = (b.x - focus.x) * p.cos - (b.y - focus.y) * p.sin
+  const front = (b.x - focus.x) * p.sin + (b.y - focus.y) * p.cos
   return Math.abs(off) < 2.9 && front > 0 && front < 8
 }
-export function prop(p: Paint, g: Game, b: Prop, home: House | undefined, cut: boolean) {
+export function prop(
+  p: Paint,
+  g: Game,
+  b: Prop,
+  home: House | undefined,
+  cut: boolean,
+  obstructing = false,
+) {
   const { x, y, w, h } = b,
     ripe = (b.ready ?? 0) <= g.time
   if (isPatch(b)) {
@@ -179,8 +187,7 @@ export function prop(p: Paint, g: Game, b: Prop, home: House | undefined, cut: b
   )
     return
   if (treatment(p, b, cut)) return
-  if (b.id.startsWith('road-') && roadside(p, b, cut || (b.kind === 'tree' && prune(p, g, b))))
-    return
+  if (b.id.startsWith('road-') && roadside(p, b, cut || obstructing)) return
   if (b.name === '教会の雨樋' || b.name === '町の雨樋' || b.name === '雨樋') {
     gutter(p, g, b)
     return
@@ -190,14 +197,14 @@ export function prop(p: Paint, g: Game, b: Prop, home: House | undefined, cut: b
     case 'door':
     case 'wall':
     case 'stone':
-      wall(p, b, home, cut)
+      wall(p, b, obstructing ? undefined : home, cut || obstructing)
       break
     case 'well':
       well(p, x, y, b.name === '湧水')
       break
     case 'apple':
     case 'tree': {
-      tree(p, x, y, b.kind === 'apple' && ripe, prune(p, g, b))
+      tree(p, x, y, b.kind === 'apple' && ripe, cut || obstructing)
       break
     }
     case 'hearth':
@@ -232,21 +239,19 @@ export function prop(p: Paint, g: Game, b: Prop, home: House | undefined, cut: b
     case 'boat':
       freight(p, g, b)
       break
-    case 'grave':
-    case 'sign':
     case 'post': {
+      const top = postHeight(b)
+      p.box(x, y, 0, w, h, top, wood, mat.wood)
+      if (w >= 0.3)
+        for (const z of [0.23, top - 0.26]) p.box(x, y, z, w + 0.025, h + 0.025, 0.097, iron)
+      break
+    }
+    case 'grave':
+    case 'sign': {
       if (b.kind === 'sign' && b.name === '桟橋') break
       const grave = b.kind === 'grave'
-      p.box(
-        x,
-        y,
-        0,
-        grave ? 0.45 : 0.17,
-        0.18,
-        b.name === '軒柱' ? 3.25 : b.kind === 'post' ? 2.59 : 1.44,
-        grave ? rock : wood,
-      )
-      if (b.kind !== 'post') p.box(x, y, 1, grave ? 0.87 : 1.37, 0.245, 0.26, grave ? rock : oak)
+      p.box(x, y, 0, grave ? 0.45 : 0.17, 0.18, 1.44, grave ? rock : wood)
+      p.box(x, y, 1, grave ? 0.87 : 1.37, 0.245, 0.26, grave ? rock : oak)
       break
     }
     case 'floor':

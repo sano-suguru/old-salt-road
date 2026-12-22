@@ -105,3 +105,34 @@ test('10　予約した矢の束を預けても、別の出力先を選び直さ
   expect(JSON.stringify(g.player.items)).toBe(before)
   expect(g.props[0]!.items.find((s) => s.id === old.id)?.count).toBe(5)
 })
+
+for (const remaining of [0, 4])
+  test('24B 木の金槌を補修する金槌と、残り' + remaining + '回の補修対象を分ける', () => {
+    const g = savedVillage()
+    transfer(g, 'start-sword', null)
+    transfer(g, 'start-shield', null)
+    expect(exchange(g, {}, { crudeMallet: 1, plank: 1 })).toBe(true)
+    const broken = g.player.items.find((s) => s.item === 'crudeMallet')!
+    broken.wear = remaining
+    const recipe = recipes(g).find((r) => r.name.startsWith('木の金槌を補修'))!
+    expect(recipe.name).toContain('＋' + (5 - remaining))
+    if (!remaining) {
+      // 補修後にもう一度工具を探すと、直ったばかりの一本目を摩耗させてしまう。
+      expect(exchange(g, {}, { crudeMallet: 1 })).toBe(true)
+      recipe.start()
+      wait(g, 180)
+      expect(g.player.items.filter((s) => s.item === 'crudeMallet').map((s) => s.wear)).toEqual([
+        5, 4,
+      ])
+    } else {
+      expect(recipe.inspect().error).toContain('金槌')
+      recipe.start()
+      expect(work(g)).toBeUndefined()
+      expect(g.player.items.some((s) => s.item === 'plank')).toBe(true)
+      expect(exchange(g, {}, { mallet: 1 })).toBe(true)
+      recipe.start()
+      wait(g, 180)
+      expect(g.player.items.find((s) => s.id === broken.id)?.wear).toBe(5)
+    }
+    expect(parse(JSON.stringify(g)).player.items.some((s) => s.item === 'plank')).toBe(false)
+  })

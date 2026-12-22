@@ -21,6 +21,7 @@ export const mat = {
   carving: 14,
   beastShadow: 15,
   warning: 16,
+  fringe: 17,
 }
 function soft(x: number, y: number, s: number) {
   const i = Math.floor(x / s),
@@ -105,6 +106,9 @@ export function palette() {
         (f > 0.57 ? 1.12 : f > 0.37 ? 0.95 : 0.76) - w * 0.22 + v,
         l + (0.5 - f) * 0.36 + v < 0.85 ? 1 : 0,
       )
+      // 視線を遮る樹冠は芯を抜き、色と位置の変わらない葉の縁だけ残す。
+      if (l > 0.65 && l + (0.5 - f) * 0.36 + v < 0.85 && r > 0.49)
+        put(mat.fringe, 0xffffff, (f > 0.52 ? 1.13 : 0.86) - w * 0.22)
       const a = x % 16,
         j = y % 16
       put(

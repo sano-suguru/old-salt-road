@@ -255,9 +255,11 @@ function repair(s: Stack): Recipe {
   }
   return plan
 }
-function toolFor(g: Game, id: string) {
+// 補修対象そのものを工具に選ぶと、直したばかりの木の金槌を摩耗させてしまう。
+function toolFor(g: Game, id: string, target?: string) {
   return g.player.items.find(
     (s) =>
+      s.id !== target &&
       s.wear !== 0 &&
       (s.item === id ||
         (id === 'blade' && blades.includes(s.item)) ||
@@ -286,14 +288,16 @@ function flowing(g: Game) {
 }
 type Choice = { name: string; start: () => void }
 function craft(g: Game, r: Recipe, h?: Prop) {
-  const toolName = r.tool === 'blade' ? '刃物' : r.tool ? label(r.tool) : ''
+  const second =
+    r.target && g.player.items.some((s) => s.id === r.target && s.item === 'crudeMallet')
+  const toolName = second ? '別の金槌' : r.tool === 'blade' ? '刃物' : r.tool ? label(r.tool) : ''
   const title = r.name ?? cost(r.output)
   const name =
     title + ' ← ' + cost(r.take) + (toolName ? '・' + toolName : '') + '　' + r.seconds + '秒'
   function check() {
     if (h && !accessible(g, h)) return '設備から離れた'
     if (r.fire && (h?.fuel ?? 0) <= g.time) return '火を起こす必要がある'
-    if (r.tool && !toolFor(g, r.tool)) return toolName + 'が要る'
+    if (r.tool && !toolFor(g, r.tool, r.target)) return toolName + 'が要る'
     if (
       r.target &&
       !g.player.items.some((s) => s.id === r.target && s.wear < description(s.item).wear)
@@ -312,7 +316,8 @@ function craft(g: Game, r: Recipe, h?: Prop) {
         amount,
         lack: plan.missing[id] ?? 0,
       }))
-      if (r.tool) materials.push({ name: toolName, amount: 1, lack: toolFor(g, r.tool) ? 0 : 1 })
+      if (r.tool)
+        materials.push({ name: toolName, amount: 1, lack: toolFor(g, r.tool, r.target) ? 0 : 1 })
       const blocking = work(g) ? '作業中' : g.player.rest ? '休息中' : ''
       const icon = Object.keys(r.output)[0] ?? g.player.items.find((s) => s.id === r.target)?.item
       return {
@@ -340,7 +345,7 @@ function craft(g: Game, r: Recipe, h?: Prop) {
         if (!commit()) return
         const target = g.player.items.find((s) => s.id === r.target)
         if (target) target.wear = Math.min(description(target.item).wear, target.wear + 20)
-        const tool = r.tool && toolFor(g, r.tool)
+        const tool = r.tool && toolFor(g, r.tool, r.target)
         if (tool && tool.wear > 0) {
           tool.wear--
           if (tool.wear <= 5) notify(g, label(tool.item) + '　残り' + tool.wear + '回')

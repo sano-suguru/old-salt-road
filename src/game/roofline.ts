@@ -80,3 +80,25 @@ export function roofHeight(h: House, x: number, y: number) {
 export function elevation(b: Prop) {
   return b.name === '回廊の屋根' ? 3.46 : b.name === '街道の庇' ? 3.17 : 2.625
 }
+
+// 梁や切り欠きがある場合も、支柱単体を矢が越える高さは表示中の切取に依存しない。
+export function postHeight(b: Prop) {
+  switch (b.name) {
+    case '軒柱':
+      return 3.25
+    case '厩の梁柱':
+    case '庇の柱':
+      return 2.47
+    case '回廊の柱':
+      return 2.41
+    case '白布の杭':
+      return 2.65
+    case '坑道の遮蔽板':
+      return 2.275
+    case '梁受けの柱':
+    case '坑道の支柱':
+      return 2.74
+    default:
+      return 2.59
+  }
+}

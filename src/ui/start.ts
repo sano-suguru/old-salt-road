@@ -103,13 +103,8 @@ export function title(play: Launch, available: () => boolean) {
     for (let n = 1; n <= 3; n++) {
       const head = saves.find((s) => s.slot === n)
       const entry = element('article')
-      if (!writable) {
-        if (head)
-          entry.append(
-            element('h3', n + '　' + head.region + '　' + clock(head.time) + '　' + head.job),
-            button('書き出す', () => void read(n, false, true)),
-          )
-      } else if (!head) {
+      if (!head) {
+        if (!writable) continue
         const add = button('新しい世界を作る', () => create(n))
         add.disabled = !available()
         const file = element('input')
@@ -126,46 +121,65 @@ export function title(play: Launch, available: () => boolean) {
             .catch((e) => problem(e))
         })
         entry.append(
+          element('h3', '空き枠　' + n),
           row(
-            element('h3', '空き枠　' + n),
             add,
             button('取り込む', () => file.click(), 'minor'),
           ),
         )
       } else {
         const name = n + '　' + head.region + '　' + clock(head.time) + '　' + head.job
-        entry.append(
-          element('h3', name),
-          element('p', new Date(head.saved).toLocaleString('ja-JP') + '　種 ' + head.seed),
-          row(
-            button('読み込む', () => void read(n)),
-            button('書き出す', () => void read(n, false, true)),
-            button(
-              '削除',
-              () => {
-                const confirm = panel('この世界を削除しますか', worlds)
-                confirm.append(
-                  element('p', name),
-                  button(
-                    '両世代を削除する',
-                    () =>
-                      void store
-                        .remove(n)
-                        .then(again)
-                        .catch((e) => problem(e)),
-                    'red',
-                  ),
-                )
-              },
-              'minor',
+        const stamp = new Date(head.saved).toLocaleString('ja-JP') + '　種 ' + head.seed
+        const summary = () => {
+          const block = element('div')
+          block.append(element('h3', name), element('p', stamp))
+          return block
+        }
+        const backup = button('書き出す', () => void read(n, false, true))
+        entry.append(summary())
+        if (!writable) entry.append(backup)
+        else {
+          const erase = button(
+            '削除',
+            () => {
+              const confirm = panel('この世界を削除しますか', worlds)
+              confirm.append(
+                summary(),
+                element(
+                  'p',
+                  head.previous
+                    ? 'ひとつ前の保存分も消えます。元には戻せません。'
+                    : 'この操作は元に戻せません。',
+                ),
+                button(
+                  '削除する',
+                  () =>
+                    void store
+                      .remove(n)
+                      .then(again)
+                      .catch((e) => problem(e)),
+                  'red',
+                ),
+              )
+            },
+            'minor',
+          )
+          entry.append(
+            row(
+              button('読み込む', () => void read(n)),
+              backup,
+              erase,
             ),
-          ),
-        )
+          )
+        }
       }
       d.append(entry)
     }
-    if (writable && saves.length === 3)
-      d.append(element('p', '取込には空き枠が必要です。先に記録を書き出してください。'))
+    if (!writable) d.append(element('p', '保存できないため、記録の書き出しのみ行えます。'))
+    else if (saves.length === 3)
+      d.append(
+        element('p', '取り込むには空き枠が必要です。枠を空ける前に「書き出す」で記録を残せます。'),
+      )
   }
   const intro = element('div', '', 'intro')
   const resume = button('続きから', () => void read(saves[0]!.slot))

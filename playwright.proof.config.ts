@@ -6,7 +6,7 @@ export default defineConfig({
   workers: 1,
   timeout: 600000,
   testDir: './e2e',
-  testMatch: ['proof.gallery.ts', 'zoom.gallery.ts'],
+  testMatch: ['hazards.gallery.ts', 'proof.gallery.ts', 'zoom.gallery.ts'],
   outputDir: 'coverage/proof',
   use: { baseURL, launchOptions: executablePath ? { executablePath } : {} },
   webServer: {

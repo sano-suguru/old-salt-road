@@ -27,7 +27,13 @@ export function waysideTree(p: Paint, x: number, y: number, name: string, cut: b
       p.rod(x + u * 0.72, y + v * 0.72, h * 0.71, u * 0.67, v * 0.67, h * 0.09, 0.13, bark)
     }
   }
-  if (cut) return
+  if (cut) {
+    if (fir) {
+      for (let level = 0; level < 3; level++)
+        p.sprite(x, y, h * (0.18 + level * 0.24), 4 - level * 1.2, h * 0.47, 0x4e7760, mat.fringe)
+    } else p.sprite(x, y, h - 2.42, 5.33, 4.39, willow ? 0x899747 : 0x71913d, mat.fringe)
+    return
+  }
   // 葉の群れに水平断面を通し、太陽の側から見ても枝葉の厚みを保つ。
   for (let i = 0; i < 3; i++) {
     const span = fir ? (1.97 - i * 0.48) * (0.9 + r * 0.23) : 2.27 - i * 0.28,
