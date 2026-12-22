@@ -8,7 +8,7 @@ import { covered, dripTicks, outlet } from '../world/rain'
 import { advanceBell, linkedBell, pin, ringBell } from './bell'
 import { hut } from './hut'
 import { worldRoll } from '../world/random'
-import { barrier, gap, inside, intercept, nearby } from '../world/space'
+import { barrier, fireBarrier, gap, inside, intercept, nearby } from '../world/space'
 import {
   distance,
   notify,
@@ -96,7 +96,7 @@ function shelter(g: Game) {
   const fire = props.some((b) => {
     if (b.kind !== 'hearth' || b.hp <= 0 || (b.fuel ?? 0) <= g.time) return false
     lit = true
-    return !barrier(g, p, b, 'sight')
+    return !fireBarrier(g, p, b)
   })
   const indoors = covered(g, p, props)
   return { fire, indoors, lit }

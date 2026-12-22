@@ -1,3 +1,5 @@
+import { curtain } from './curtain'
+import { gap, nearby } from '../world/space'
 import { oreBank, clinker } from './ore'
 import { trail } from './direction'
 import { cargo, tag, wheel } from './consignment'
@@ -231,6 +233,58 @@ function trace(f: Frame, b: Prop) {
   }
 }
 
+// 干し場の炉に接する端は材を払って敷石で受ける。通れない幅は地表に残す。
+export function windbreak(p: Paint, g: Land, b: Prop) {
+  const end = nearby(g, b, 2).find(
+    (h) => h.kind === 'hearth' && h.name === '干し場' && gap(h, b) === 0,
+  )
+  if (!end) return false
+  const vertical = b.h > b.w
+  const angle = vertical ? (end.y < b.y ? Math.PI / 2 : -Math.PI / 2) : end.x < b.x ? 0 : Math.PI
+  const { box, rod } = frame(p, b, angle)
+  const w = Math.max(b.w, b.h),
+    d = Math.min(b.w, b.h)
+  const cut =
+    w / 2 - Math.abs(vertical ? end.y - b.y : end.x - b.x) + (vertical ? end.h : end.w) / 2 + 0.06
+  const face = -w / 2 + cut
+  box(face - cut / 2, 0, 0.01, cut, d, 0.21, rock, mat.stone)
+  box(cut / 2, 0, 0.01, w - cut, d, 0.48, beam, mat.wood)
+  box(cut / 2, 0, 0.46, w - cut, d * 0.73, 0.12, 0x604632, mat.wood)
+  for (const t of sides) {
+    box(face - 0.017, t * 0.16, 0.11, 0.064, 0.31, 0.33, 0xe7b86f, mat.wood, t * 0.16)
+    rod(w / 2 - 0.18, 0, 0.27, 0.28, t * 0.47, 0.53, 0.14, dark)
+    rod(w / 2 + 0.1, t * 0.47, 0.8, 0.27, t * 0.22, 0.23, 0.08, wood)
+    for (let j = 0; j < 4; j++) {
+      const n = noise(j, t)
+      box(
+        face + 0.65 + j * 0.54,
+        t * 0.19,
+        0.54,
+        0.33 + n * 0.41,
+        0.26,
+        0.063 + n * 0.041,
+        tone(0x718037, 0.76 + n * 0.39),
+        mat.plaster,
+      )
+      box(
+        face + 0.45 + j * 0.67,
+        t * d * 0.49,
+        0.11 + n * 0.19,
+        0.35 + n * 0.33,
+        0.053,
+        0.112,
+        tone(wood, 0.7 + n * 0.55),
+        mat.wood,
+      )
+    }
+  }
+  box(face + 0.22, 0, 0.53, 0.39, 0.49, 0.062, 0x47332b, mat.wood)
+  rod(0.31, 0, 0.44, -0.37, -0.52, 0.28, 0.14, wood)
+  rod(-0.1, 0, 0.43, -0.42, 0.52, 0.35, 0.097, dark)
+  box(0.32, 0, 0.6, 0.51, 0.08, 0.041, 0x875835, mat.wood, 0.23)
+  return true
+}
+
 export function roadside(
   p: Paint,
   b: Prop,
@@ -274,17 +328,32 @@ export function roadside(
     shed(frame(p, b, angle), Math.max(b.w, b.h), Math.min(b.w, b.h), cut, b.id.split('-')[1])
   } else if (b.kind === 'hearth' && b.name === '干し場') {
     const { box, rod } = frame(p, b, b.angle ?? 0)
+    // 空の鉤、掛けたばかりの肉、乾いた肉。取り出すまでは仕上がりを残す。
+    const finished = b.items.some((s) => s.item === 'meat')
     for (const s of sides) {
-      for (const n of sides) rod(s * 0.71, n * 0.51, 0, 0, -n * 0.55, 1.47, 0.104, wood)
+      for (const n of sides) rod(s * 0.68, n * 0.42, 0, 0, -n * 0.42, 1.67, 0.116, wood)
+      box(s * 0.68, 0, 1.46, 0.17, 0.19, 0.15, cream)
     }
-    box(0, 0, 1.39, 1.94, 0.11, 0.11, beam)
+    box(0, 0, 1.56, 1.81, 0.14, 0.13, beam)
     for (const i of [-1, 0, 1]) {
-      box(i * 0.31, 0, 1.11, 0.05, 0.16, 0.39, cream)
-      box(i * 0.31, 0, 0.92, 0.19, 0.11, 0.31 + i * 0.065, 0xa66942, mat.plaster)
+      const u = i * 0.33
+      box(u, 0, 1.39, 0.067, 0.18, 0.32, cream)
+      box(u + 0.042, 0, 1.31, 0.14, 0.11, 0.063, iron)
+      if (!b.stage && !finished) continue
+      const fresh = (b.stage ?? 0) > (1 + i) * 2400
+      const color = fresh ? 0x943322 : 0x57251b
+      const h = (fresh ? 0.43 : 0.33) + 0.05 * i
+      box(u, 0, 1.38 - h, 0.222, 0.111, h, color, mat.plaster, i * 0.15)
+      box(u, 0, 1.27, 0.236, 0.127, 0.076, fresh ? 0xf6bc84 : 0xd78e55)
+      box(u - 0.026, 0, 1.34 - h, 0.144, 0.087, 0.12, tone(color, 0.76))
     }
     // 炉本体と着火後の炎は共通の描画を使う。
     return false
   } else if (b.kind === 'stone') {
+    if (b.id.startsWith('road-DE-refuge-')) {
+      curtain(p, b, cut)
+      return true
+    }
     if (b.id === oreBank) {
       clinker(p, b)
       return true
