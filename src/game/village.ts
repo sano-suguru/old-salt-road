@@ -19,19 +19,30 @@ export function isThreat(a: Actor) {
   )
 }
 
+// 11A。避難後は壁越しでも12 m以内に敵が残れば引き返さない。
+// 同じ敵が休止している間、遠い家から毎tick全員を探し直さずに済む。
+const nearbyThreat = new WeakMap<Actor, number>()
 function threatened(g: Game, a: Actor) {
-  return g.actors.some(
-    (enemy) =>
-      isThreat(enemy) &&
-      distance(enemy, a) <= 12 &&
-      ((a.refugeUntil ?? -1) >= g.tick || !barrier(g, a, enemy, 'sight')),
-  )
+  const hiding = (a.refugeUntil ?? -1) >= g.tick
+  const dangerous = (enemy: Actor) =>
+    enemy.floor === a.floor &&
+    Math.abs(enemy.x - a.x) <= 12 &&
+    distance(enemy, a) <= 12 &&
+    isThreat(enemy) &&
+    (hiding || !barrier(g, a, enemy, 'sight'))
+  const last = g.actors[nearbyThreat.get(a) ?? -1]
+  if (last && dangerous(last)) return true
+  const index = g.actors.findIndex(dangerous)
+  if (index < 0) return false
+  nearbyThreat.set(a, index)
+  return true
 }
 
 function refusal(g: Game, a: Actor) {
   if (a.hp <= 0) return 'もう返事はない'
   if (a.offended === Math.floor(g.time / day)) return '今日は顔を見せるな'
   if ((a.refugeUntil ?? 0) > g.tick || threatened(g, a)) return '今は逃げろ'
+  if (g.player.cooldown || g.player.hit || g.player.stun) return '戦闘中は交換できない'
   if (a.traded === Math.floor((g.time - 21600) / day)) return '次は朝六時に来てくれ'
   return ''
 }
@@ -160,7 +171,8 @@ function resident(g: Game, a: Actor) {
     }
     a.refugeUntil = g.tick + 300
   }
-  if (!far && (g.tick % 3 === 0 || (a.refugeUntil ?? 0) >= g.tick) && threatened(g, a))
+  // 遠方では新たな避難を始めず、退避済みなら安全が続いた時間だけ数える。
+  if (((a.refugeUntil ?? -1) >= g.tick || (!far && g.tick % 3 === 0)) && threatened(g, a))
     a.refugeUntil = g.tick + 300
   const stay = hour < 6 || hour >= 18 || (a.refugeUntil ?? 0) > g.tick
   const to = stay ? a.home : a.work

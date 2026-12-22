@@ -48,9 +48,12 @@ for (const [id, house] of lodging)
     )!
     Object.assign(g.player, at(window.x + side * 0.55, window.y))
     expect(blocked(g, g.player)).toBe(false)
-    g.time = 18 * 3600
+    g.time = 18 * 3600 - 1.6
     const before = pos(person)
     wait(g, 1)
+    expect(pos(person)).toEqual(before)
+    wait(g, 1)
+    expect(g.time).toBe(18 * 3600)
     expect(distance(person, before)).toBeCloseTo(0.06)
     wait(g, 179)
     expect(distance(person, person.home)).toBeLessThan(0.1)
@@ -65,9 +68,15 @@ for (const [id, house] of lodging)
     window.barred = true
     expect(reach(g)).not.toContain(person)
     const restored = parse(JSON.stringify(g))
-    restored.time = 86400 + 21600
-    wait(restored, 180)
     const resident = restored.actors[0]!
+    const indoors = pos(resident)
+    restored.time = 86400 + 21600 - 1.6
+    wait(restored, 1)
+    expect(pos(resident)).toEqual(indoors)
+    wait(restored, 1)
+    expect(restored.time).toBe(86400 + 21600)
+    expect(distance(resident, indoors)).toBeCloseTo(0.06)
+    wait(restored, 179)
     expect(distance(resident, resident.work!)).toBeLessThan(0.1)
     expect(restored.props.filter((b) => b.kind === 'door' && b.hp && b.open)).toHaveLength(0)
   })
@@ -275,4 +284,124 @@ test('11A　補強した新しい戸は住民にも開かず、死んだ住民�
   Object.assign(door, { barred: false, reinforced: false, open: true, hp: 40 })
   wait(g, 30)
   expect(door.open).toBe(true)
+})
+
+test('11A・21　遠方で朝を迎えても、北の死者が12 m以内に残れば炭焼きは避難を続ける', () => {
+  const owner = full.actors.find((a) => a.id === 'A-resident')!
+  const g = start(
+    structuredClone({
+      ...full,
+      actors: full.actors.filter((a) => [owner.id, 'A-dead0', 'A-dead1'].includes(a.id)),
+      props: full.props.filter((b) => distance(b, owner) < 16),
+    }),
+    518,
+    '従士',
+  )
+  const a = g.actors.find((b) => b.id === owner.id)!
+  Object.assign(g.player, at(a.x + 1, a.y))
+  g.player.items.push(stack('payment', 'cooked'))
+  const strike = { x: 0, y: 0, aim: pos(a), guard: false, push: false, attack: true, run: false }
+  step(g, strike)
+  wait(g, 239)
+  expect(a.hp).toBe(28)
+  expect(a.offended).toBe(0)
+  expect(distance(a, a.home)).toBeLessThan(0.1)
+  const window = at(461.45, 482)
+  const outside = at(530.1, 490.08)
+  Object.assign(g.player, outside)
+  wait(g, 299)
+  const restored = parse(JSON.stringify(g))
+  for (const state of [g, restored]) {
+    const seller = state.actors.find((b) => b.id === owner.id)!
+    const dead = state.actors.filter((b) => b !== seller)
+    wait(state, 1)
+    expect(distance(seller, seller.home)).toBeLessThan(0.1)
+    state.time = 86400 + 21600 - 1.6
+    wait(state, 3)
+    expect(distance(seller, seller.home)).toBeLessThan(0.1)
+    for (const b of dead) {
+      expect(distance(b, seller)).toBeLessThan(12)
+      expect(barrier(state, b, seller, 'sight')?.kind).toBe('wall')
+    }
+    Object.assign(state.player, window)
+    expect(reach(state)).toContain(seller)
+    expect(canTrade(state, seller)).toBe(false)
+    expect(choices(state, seller, () => {})[1]!.name).toBe('今は逃げろ')
+    Object.assign(state.player, outside)
+    dead[0]!.hp = 0
+    wait(state, 301)
+    expect(distance(seller, seller.home)).toBeLessThan(0.1)
+    // 退いた最後の一体がちょうど12 mまで戻れば、安全だった時間は数え直す。
+    const last = dead[1]!
+    last.y = seller.y
+    last.x = seller.x + 12.01
+    last.home = pos(last)
+    wait(state, 299)
+    expect(seller.refugeUntil).toBe(state.tick + 1)
+    last.x = seller.x + 12
+    wait(state, 1)
+    expect(seller.refugeUntil).toBe(state.tick + 300)
+    expect(distance(seller, seller.home)).toBeLessThan(0.1)
+    last.hp = 0
+    wait(state, 299)
+    Object.assign(state.player, window)
+    expect(canTrade(state, seller)).toBe(false)
+    wait(state, 1)
+    expect(canTrade(state, seller)).toBe(true)
+    expect(seller.moving).toBe(true)
+    const trade = choices(state, seller, () => {})[1]!
+    trade.start()
+    trade.start()
+    expect(seller.traded).toBe(1)
+    expect(state.player.items.filter((s) => s.item === 'whetstone').map((s) => s.count)).toEqual([
+      1,
+    ])
+    expect(state.player.items.some((s) => s.item === 'cooked')).toBe(false)
+  }
+  expect(restored).toEqual(g)
+})
+
+test('06A・11A　渡守の前で剣を振ったら交換の確定を止め、空振りなら戻りを終えてから再開する', () => {
+  for (const aimAtSeller of [true, false]) {
+    const g = home('F-resident')
+    const seller = g.actors[0]!
+    const p = g.player
+    Object.assign(p, at(seller.x + 1, seller.y))
+    const offer = () => choices(g, seller, () => {})[1]!
+    const stale = offer()
+    expect(stale.name).toContain('パン1')
+    step(g, {
+      attack: true,
+      run: false,
+      guard: false,
+      push: false,
+      x: 0,
+      y: 0,
+      aim: aimAtSeller ? pos(seller) : at(p.x + 1, p.y),
+    })
+    wait(g, 1)
+    expect(p.windup).toBe(6)
+    expect(canTrade(g, seller)).toBe(false)
+    expect(offer().name).not.toContain('交換後')
+    stale.start()
+    expect(seller.traded).toBeUndefined()
+    expect(p.items.some((s) => s.item === 'bread')).toBe(true)
+    wait(g, p.cooldown! - 1)
+    expect(seller.hp).toBe(aimAtSeller ? 28 : 60)
+    expect(canTrade(g, seller)).toBe(false)
+    wait(g, 1)
+    if (aimAtSeller) {
+      expect(offer().name).toContain('今日は')
+    } else {
+      expect(canTrade(g, seller)).toBe(true)
+      p.hit = 6
+      p.stun = 15
+      expect(canTrade(g, seller)).toBe(false)
+      wait(g, 6)
+      expect(canTrade(g, seller)).toBe(false)
+      wait(g, 9)
+      offer().start()
+      expect(p.items.find((s) => s.item === 'rope')?.count).toBe(2)
+    }
+  }
 })
