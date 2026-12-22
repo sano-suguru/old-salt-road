@@ -35,6 +35,7 @@ import { cloister, hidesChapel, obscures, vault } from './church'
 const staticPart = (b: Game['props'][number]) =>
   b.id.startsWith('cellar-') ||
   b.id.startsWith('roost-') ||
+  b.id.startsWith('yard-') ||
   b.kind === 'wall' ||
   b.kind === 'window' ||
   b.kind === 'stone' ||

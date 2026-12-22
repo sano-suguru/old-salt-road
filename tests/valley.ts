@@ -10,8 +10,8 @@ import design from '../data/design.json'
 import ecology from '../data/ecology.json'
 import { generateWithSurvey } from '../src/world/land'
 import { distance, region, type Land } from '../src/game/model'
-import { blocked, cartRadius, inside } from '../src/world/space'
-import { centre } from '../src/world/terrain'
+import { barrier, blocked, cartRadius, inside } from '../src/world/space'
+import { at, centre } from '../src/world/terrain'
 import { checkArmory } from './armory'
 
 const loadouts = [
@@ -75,6 +75,14 @@ export function checkValley(count: number) {
     maxGroups = 0,
     shortest = Infinity
   const reasons = new Map<string, number>()
+  const population = design.regions.map(({ id, undead }) => ({
+    id,
+    undead,
+    min: undead,
+    max: 0,
+    village: 0,
+    facility: 0,
+  }))
   let repairs = 0,
     retries = 0,
     fallbacks = 0
@@ -82,22 +90,55 @@ export function checkValley(count: number) {
     if (seed && seed % 100 === 0)
       console.log('検査済み', seed, '件', Math.round(performance.now() - begins), 'ms')
     try {
-      const { land: g, metrics, lengths, raids, groups } = generateWithSurvey(seed)
+      const { land: g, metrics, lengths, raids, groups, facilities } = generateWithSurvey(seed)
       if (count > 3) local.collect(g, raids, metrics.water)
-      for (const area of design.regions) {
-        const n = groups.filter((group) =>
-          group.members[0]!.id.startsWith(area.id + '-dead'),
-        ).length
+      for (const area of population) {
+        const village = groups.filter((q) => region(q.center) === area.id)
+        const sites = facilities.filter((q) => region(q.center) === area.id)
+        const n = village.length
+        const villageCount = village.reduce((sum, v) => sum + v.members.length, 0)
+        const facilityCount = sites.reduce((sum, v) => sum + v.members.length, 0)
+        const used = villageCount + facilityCount
+        assert(used <= area.undead / 2, '群れに回す半数を超えた ' + area.id)
+        area.min = Math.min(area.min, used)
+        area.max = Math.max(area.max, used)
+        area.village += villageCount
+        area.facility += facilityCount
         minGroups = Math.min(minGroups, n)
         maxGroups = Math.max(maxGroups, n)
-        assert(n >= 2 && n <= 4, '地域の群れの数')
+        assert(n >= 2 && n <= 4, '集落の群れの数')
       }
       const grouped = new Set<string>()
-      for (const [i, group] of groups.entries()) {
+      const yards = g.props.filter((b) => b.id.startsWith('yard-'))
+      assert.equal(yards.length, facilities.length)
+      assert.equal(new Set(yards.map((b) => b.house)).size, facilities.length)
+      const circles = [...groups, ...facilities]
+      for (const [i, group] of circles.entries()) {
         assert(group.members.length >= 2 && group.members.length <= 5)
-        const h = inside(g, group.center)
-        const front = h && Math.sign(centre(h.id[0]!).y - h.y)
+        const place = group.center
+        const id = region(place)
+        const town = centre(id)
+        const work = i >= groups.length
+        const front = Math.sign(town.y - place.y)
+        const lane = at(place.x, place.y + 8 * front)
+        if (work) {
+          const tool = yards.find((b) => distance(place, b) < 7)
+          assert(
+            tool?.house &&
+              !inside(g, tool) &&
+              !blocked(g, tool) &&
+              !barrier(g, tool, at(tool.x, lane.y)),
+            '仕事場の跡を調べられない',
+          )
+          assert(
+            group.members.some((a) => !barrier(g, a, lane, 'sight')),
+            '通りから全員が見えない',
+          )
+          if (id === 'E' && Math.max(Math.abs(place.x - town.x), Math.abs(place.y - town.y)) > 70)
+            assert(group.members.length <= 2, '市の外周に大群')
+        }
         for (const a of group.members) {
+          assert(a.id.startsWith(id + '-dead') && region(a) === id, '別地域にいる ' + a.id)
           assert(!grouped.has(a.id), '別の群れにもいる ' + a.id)
           grouped.add(a.id)
           const radius = Math.hypot(a.x - group.center.x, a.y - group.center.y)
@@ -107,13 +148,17 @@ export function checkValley(count: number) {
           )
           assert(distance(a, a.home) === 0, '群れから帰着先がずれた ' + a.id)
           // 荷車の通行半径の外に人の半身分。
-          if (h && front)
+          if (work) {
             assert(
-              Math.abs(a.y - h.y - 8 * front) >= cartRadius + 0.55 / 2,
-              '道の中央を塞いだ ' + a.id,
+              Math.abs(a.x - town.x) > 14 && Math.abs(a.y - town.y) > 14,
+              '施設の死者が幹線を見張る ' + a.id,
             )
+            assert(!barrier(g, a, at(a.x, lane.y)), '仕事場から通りに出られない ' + a.id)
+          }
+          if (work || inside(g, place))
+            assert(Math.abs(a.y - lane.y) >= cartRadius + 0.55 / 2, '道の中央を塞いだ ' + a.id)
         }
-        for (const other of groups.slice(0, i))
+        for (const other of circles.slice(0, i))
           for (const a of group.members)
             for (const b of other.members) shortest = Math.min(shortest, distance(a, b))
       }
@@ -125,6 +170,8 @@ export function checkValley(count: number) {
       for (const a of g.actors) {
         if (a.floor || !a.id.includes('-dead')) continue
         const h = inside(g, a)
+        const budget = population.find((r) => r.id === a.id[0])!.undead
+        if (Number(a.id.slice(6)) < budget / 2) assert(!h, '街路の死者が室内にいる ' + a.id)
         assert(h?.id !== 'A-h2', '人狼のいる小屋に人型を重ねた ' + a.id)
         if (h?.history !== 'intact') continue
         assert(!occupied.has(h.id), '平時の家に二体目がいる ' + h.id)
@@ -215,6 +262,7 @@ export function checkValley(count: number) {
       farFood,
       longest,
       templates,
+      population,
       minGroups,
       maxGroups,
       shortest,

@@ -24,6 +24,7 @@ import { type Paint, iron, wood, oak, beam, cream, rock, tone } from './paint'
 import { tree } from './country'
 import { fire, gutter } from './weather'
 import { belfry } from './belfry'
+import { yardTrace } from './market'
 import { treatment } from './ward'
 
 function wall(p: Paint, b: Prop, home: House | undefined, cut: boolean) {
@@ -299,6 +300,10 @@ export function prop(
     }
     case 'grave':
     case 'sign': {
+      if (b.id.startsWith('yard-')) {
+        yardTrace(p, b)
+        return
+      }
       if (b.kind === 'sign' && b.name === '桟橋') break
       const grave = b.kind === 'grave'
       p.box(x, y, 0, grave ? 0.45 : 0.17, 0.18, 1.44, grave ? rock : wood)

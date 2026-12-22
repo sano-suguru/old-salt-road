@@ -1,3 +1,4 @@
+import { yards } from './market'
 import { orchard, checkGatheringSites } from './orchards'
 import { bluffs } from './bluffs'
 import { rampart, checkRampart } from './rampart'
@@ -219,7 +220,7 @@ type Put = (
   h?: number,
   floor?: number,
 ) => Prop
-function placeRegion(land: Land, area: string, seed: number, template: number) {
+function placeRegion(land: Land, area: string, seed: number, template: number, streets: Actor[]) {
   const { x: cx, y: cy } = centre(area)
   const local = (x: number, y: number, floor = 0) => at(cx + x, cy + y, floor)
   const draw: Draw = (placeId, purpose, index = 0) =>
@@ -599,6 +600,14 @@ function placeRegion(land: Land, area: string, seed: number, template: number) {
       p = roomPoint(room)
     } else p = local((i % 2 ? 1 : -1) * (110 + draw(id, 'road') * 115), draw(id, 'edge') * 6 - 3)
     const actor = inhabit(id, name, hp, p, i === 0 ? Math.PI : angle)
+    if (
+      i < spec.undead / 2 &&
+      !(area === 'A' && i < 5) &&
+      !(area === 'B' && i === 21) &&
+      !(area === 'C' && i === 20) &&
+      !(area === 'D' && i < 4)
+    )
+      streets.push(actor)
     if (room) {
       if (room === den || (room.history === 'intact' && occupied.has(room)))
         overflow.push({ actor, home: room })
@@ -697,7 +706,8 @@ function create(seed: number) {
     actors: [],
     props: [],
   }
-  const raids = design.regions.map(({ id }) => placeRegion(g, id, seed, template))
+  const streets: Actor[] = []
+  const raids = design.regions.map(({ id }) => placeRegion(g, id, seed, template, streets))
   masonry(g)
   shelters(g)
   lanes(g)
@@ -720,7 +730,8 @@ function create(seed: number) {
   sleepers(g, seed)
   bluffs(g)
   gather(g, seed, groups)
-  checkClusters(groups)
+  const facilities = yards(g, seed, streets, groups)
+  checkClusters([...groups, ...facilities])
   checkGatheringSites(g)
   checkAmbush(g)
   checkLanes(g)
@@ -733,5 +744,5 @@ function create(seed: number) {
   checkInlets(g)
   checkRoadside(g)
   checkRampart(g)
-  return { land: g, raids, groups, metrics: survey(g), lengths: checkPassages(g) }
+  return { land: g, raids, groups, facilities, metrics: survey(g), lengths: checkPassages(g) }
 }
