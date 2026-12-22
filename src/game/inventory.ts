@@ -348,6 +348,7 @@ function planExchange(
   extra?: Prop,
   site?: Pos,
   booking?: Booking,
+  at = g.time,
 ) {
   const missing: Cost = {}
   const p = g.player
@@ -370,7 +371,7 @@ function planExchange(
     for (const part of booking.parts) {
       const pool =
         part.owner === p.id ? carrying : storage[sources.findIndex((b) => b.id === part.owner)]
-      if (!withdraw(pool, part, g.time, retired))
+      if (!withdraw(pool, part, at, retired))
         return { error: '取り分けた材料がないか、傷んでいる', missing }
     }
   } else {
@@ -393,7 +394,7 @@ function planExchange(
         }
       } else {
         while (remaining) {
-          const choice = firstPortion(pools, item, g.time)
+          const choice = firstPortion(pools, item, at)
           if (!choice) break
           const { stack: s, i, index } = choice
           const owner = i === 0 ? p.id : sources[i - 1]!.id
@@ -419,7 +420,7 @@ function planExchange(
       return { error: '受け取る数を確かめてほしい', missing }
     for (let n = amount; n > 0;) {
       const count = Math.min(n, description(item).limit)
-      insert(carrying, stack('new-' + ++serial, item, count, g.time), true, destinations)
+      insert(carrying, stack('new-' + ++serial, item, count, at), true, destinations)
       n -= count
     }
   }
@@ -470,10 +471,10 @@ export function reserve(
   }
   const booking = initial.booking
   let ended = false
-  return () => {
+  return (at = g.time) => {
     if (ended) return false
     ended = true
-    return apply(g, planExchange(g, take, give, nearbyBags, extra, site, booking), false)
+    return apply(g, planExchange(g, take, give, nearbyBags, extra, site, booking, at), false)
   }
 }
 

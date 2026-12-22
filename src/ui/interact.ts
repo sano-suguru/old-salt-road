@@ -1,3 +1,4 @@
+import { clock } from '../game/sky'
 import { torchState } from './torch'
 import { bearing } from '../view/direction'
 import { integrity, label } from '../game/catalog'
@@ -96,6 +97,16 @@ export function subject(t: Prop | Actor) {
   return ['wall', 'door', 'window', 'post'].includes(t.kind) ? t.name + '　耐久 ' + t.hp : t.name
 }
 
+// 一覧を開いている間も時刻は進む。燃焼中は予定時刻、止まった肉は残り時間を示す。
+function hearthStatus(g: Game, t: Prop) {
+  if (!t.fuel || t.fuel <= g.time)
+    return t.stage ? '　乾燥中断　火を起こしてあと' + Math.ceil(t.stage / 60) + '分' : ''
+  const fire = '　火は' + clock(t.fuel) + 'まで'
+  if (!t.stage || t.ready === undefined) return fire
+  const ready = Math.round((t.ready + t.stage) * 5) / 5
+  return '　干し肉は' + clock(ready) + 'ごろ' + fire
+}
+
 // 同名の見出しにだけ方向を添える。物が一つのときや短押しの案内はそのまま。
 export function subjects(g: Game, near: (Actor | Prop)[], angle: number) {
   const labels = near.map(subject)
@@ -106,10 +117,11 @@ export function subjects(g: Game, near: (Actor | Prop)[], angle: number) {
     seen.add(name)
   }
   return labels.map((name, i) => {
-    if (!repeats.has(name)) return name
     const at = near[i]!
+    const status = 'kind' in at && at.kind === 'hearth' ? hearthStatus(g, at) : ''
+    if (!repeats.has(name)) return name + status
     const { heading } = bearing(g.player, at, angle)
-    return name + '　' + (heading || '足元')
+    return name + '　' + (heading || '足元') + status
   })
 }
 

@@ -210,8 +210,10 @@ export function step(g: Game, input: Controls) {
     input.push ||
     input.guard
   )
-  advanceItems(g, interrupted)
-  g.time = (Math.round(g.time * 5) + 4) / 5
+  // §18の完了処理で、期限と稼働時間はこのtickの終刻と照合する。
+  const end = (Math.round(g.time * 5) + 4) / 5
+  advanceItems(g, interrupted, end)
+  g.time = end
   advanceLife(g, !!p.running, interrupted)
   if (p.hp <= 0) die(g)
   if (g.tick % 15 === 0 && (p.moving || g.tick % 60 === 0)) discover(g)

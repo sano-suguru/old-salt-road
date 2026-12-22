@@ -19,7 +19,7 @@ import {
   type Game,
   type Prop,
 } from './model'
-import { begin, exchange, label, mass, stack, work, toolFor, toolNote } from './items'
+import { advanceFire, begin, exchange, label, mass, stack, work, toolFor, toolNote } from './items'
 import { advanceVillage, isThreat, residentActions } from './village'
 
 const hour = 3600
@@ -64,7 +64,10 @@ function forecast(g: Game) {
         g,
         weather === '雨' ? '雨が降り始めた' : weather === '霧' ? '霧が出てきた' : '空が晴れた',
       )
+    const startsRaining = weather === '雨' && g.weather !== '雨'
     g.weather = weather
+    // 雨の降り始めだけ同じ終刻で消火を再判定し、暖かさや休息を次の更新に持ち越さない。
+    if (startsRaining) advanceFire(g, g.time)
     if (weather === '雨')
       for (const p of g.props) {
         if (p.kind === 'field' && p.stage === 1 && p.hp > 0 && !covered(g, p)) waterField(g, p)
@@ -278,18 +281,18 @@ function timed(
   p: Target,
   name: string,
   seconds: number,
-  complete: (commit: () => boolean) => void,
+  complete: (commit: () => boolean, end: number) => void,
   order?: { take: Cost; give: Cost; ground?: boolean },
 ) {
   return choice(`${name} · ${seconds}秒`, () => {
     const commit = order ? reserve(g, order.take, order.give, !!order.ground) : () => true
     if (!commit) return
-    begin(g, name, seconds, () => {
+    begin(g, name, seconds, (end) => {
       if (!inReach(g, p) || ('kind' in p && p.hp <= 0)) {
         notify(g, '作業を続けられない')
         return
       }
-      complete(commit)
+      complete(() => commit(end), end)
     })
   })
 }
@@ -497,8 +500,8 @@ function facility(g: Game, p: Prop): Choice[] {
           p,
           'ふいごで鉄片1を釘12にする',
           8,
-          (commit) => {
-            if (!forgeActive(g)) {
+          (commit, end) => {
+            if (!forgeActive(g, end)) {
               notify(g, '水車が止まった')
               return
             }
@@ -532,8 +535,8 @@ function choices(g: Game, p: Target): Choice[] {
           p,
           '小刀で兎を捌く',
           6,
-          (commit) => {
-            if (!remains(g, p)) {
+          (commit, end) => {
+            if (!remains(g, p, end)) {
               notify(g, 'もう解体できない')
               return
             }
@@ -545,7 +548,7 @@ function choices(g: Game, p: Target): Choice[] {
             if (!commit()) return
             const tool = g.player.items.find((s) => s.id === knife.id)
             if (tool && tool.wear > 0) tool.wear--
-            p.harvestedAt = g.time
+            p.harvestedAt = end
             notify(g, '生肉を二つ取った' + toolNote(tool))
           },
           { take: {}, give: { raw: 2 } },
@@ -661,9 +664,9 @@ function facilities(g: Game) {
   return data.facilities
 }
 
-function forgeActive(g: Game) {
+function forgeActive(g: Game, at = g.time) {
   const intake = facilities(g).find((b) => b.name === '取水板')
-  return !!intake && blowing(intake, g.time)
+  return !!intake && blowing(intake, at)
 }
 
 function splash(g: Game, p: Prop) {
