@@ -103,7 +103,7 @@ test('07B・24A　教会西の段丘から土へ矢を射て坂下で拾う', as
   console.log('回収', taken)
   await page.screenshot({ path: info.outputPath('taken.png') })
   expect(heard).toBe('左奥・土への着弾')
-  expect(prompt).toContain('矢')
+  expect(prompt).toContain('矢を拾う')
   expect(hit.noise).toBe('土への着弾')
   expect(hit.arrows).toBe(5)
   expect(hit.stuck).toHaveLength(2)

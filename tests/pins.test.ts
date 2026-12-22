@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { buildingPrompt, choices } from '../src/ui/interact'
 import { preview } from '../src/game/build'
 import { stack } from '../src/game/catalog'
 import { accessible, transfer } from '../src/game/inventory'
@@ -49,6 +50,13 @@ it('20C　戸の両面に留まる矢と投槍は、読み込み後にも蝶番�
         projectiles(g)
         const bag = g.props[1]!
         expect(g.shots.length).toBe(0)
+        const prompt =
+          item === 'javelin' ? '投槍を調べる' : (item === 'crossbow' ? '太矢' : '矢') + 'を引き抜く'
+        expect(buildingPrompt(g, bag, false)).toBe(prompt)
+        expect(buildingPrompt(g, bag, true)).toBe(bag.name + 'を調べる')
+        expect(choices(g, bag, () => {})[0]!.name).toBe(
+          item === 'javelin' ? '中身を見る' : '引き抜く',
+        )
         const closed = pinned(g, bag)!
         expect(closed.x).toBeCloseTo(d.x - 0.11 * dx)
         expect(closed.y).toBeCloseTo(d.y - 0.11 * dy)
