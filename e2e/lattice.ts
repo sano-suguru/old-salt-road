@@ -23,7 +23,7 @@ export function lattice() {
   const tile = gl.createTexture()
   gl.bindTexture(gl.TEXTURE_2D, tile)
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, colors)
-  const fbo = gl.createFramebuffer()!
+  const fbo = gl.createFramebuffer()
   gl.bindFramebuffer(gl.FRAMEBUFFER, fbo)
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tile, 0)
   gl.bindFramebuffer(gl.FRAMEBUFFER, null)
