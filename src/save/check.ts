@@ -248,7 +248,7 @@ export function checkWorld(g: Game) {
   requireField(
     ['従士', '弓兵', '工兵', '修道騎士'].includes(p.job) &&
       p.hp <= 100 &&
-      [p.running, p.guard, p.slow, p.restFire].every(flag) &&
+      [p.running, p.guard, p.slow, p.restFire, p.torchOut].every(flag) &&
       [p.exposure, p.drying, p.bleedTicks, p.snare].every(counter) &&
       (p.bed === undefined || text(p.bed)) &&
       (p.restBed === undefined || text(p.restBed)) &&

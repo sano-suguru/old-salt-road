@@ -1,3 +1,4 @@
+import { bedFrame } from '../game/bedding'
 import type { Game, House, Player, Prop } from '../game/model'
 import { outfit } from './costumes'
 import { mat, noise } from './palette'
@@ -5,22 +6,10 @@ import { type Paint, beam, cream, dark, iron, oak, tone, wood } from './paint'
 import { carve, imprint, type Model } from './sections'
 import { fire } from './weather'
 
-// 枕の位置は奥の壁に寄せる。移設で縦横を入れ替えた場合も長い辺に沿って体を置く。
 export function bedding(b: Prop, home?: House) {
   const { x, y } = b
-  const across = b.w > b.h
-  const right = home && x > home.x ? 1 : -1
-  const back = home && y > home.y ? -1 : 1
-  const a = across ? 0 : back
-  const d = across ? right : 0
   const blanket = home?.name === '兵舎' ? 0x474f61 : noise(x, y) < 0.5 ? 0x56756a : 0x903c2e
-  return {
-    w: Math.min(b.w, b.h),
-    h: Math.max(b.w, b.h),
-    angle: Math.atan2(d, a),
-    blanket,
-    point: (u: number, v: number) => [x + a * u - d * v, y + d * u + a * v] as const,
-  }
+  return { ...bedFrame(b, home), blanket }
 }
 
 export function bedstead(p: Paint, b: Prop, home?: House) {
@@ -96,15 +85,14 @@ export function sleeper(player: Player, blanket: number, short: boolean) {
 }
 
 export function asleep(p: Paint, g: Game, b: Prop, home?: House) {
-  const { blanket, angle, point, w, h } = bedding(b, home)
+  const { blanket, angle, torch: torchPost, h } = bedding(b, home)
   imprint(p, sleeper(g.player, blanket, h < 1.5), b.x, b.y, 0.44, angle)
   // 睡眠中も火の期限は進む。点けた松明は通路に近い足元の支柱に立てる。
   const torch = g.player.items.find((s) => s.slot === 'off' && s.item === 'torch')
   if (!torch || (torch.litUntil ?? 0) <= g.time) return
-  const side = (g.player.x - b.x) * Math.cos(angle) + (g.player.y - b.y) * Math.sin(angle)
-  const [x, y] = point((side < 0 ? -1 : 1) * w * 0.44, h * 0.45)
+  const { x, y, z } = torchPost(g.player)
   p.box(x, y, 0.49, 0.115, 0.115, 0.61, wood)
   p.box(x, y, 0.51, 0.177, 0.177, 0.127, iron)
   p.box(x, y, 1.07, 0.174, 0.174, 0.19, 0xf0c466)
-  fire(p, x, y, 1.26, true, torch.id)
+  fire(p, x, y, z, true, torch.id)
 }

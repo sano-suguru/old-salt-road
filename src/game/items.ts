@@ -1,4 +1,5 @@
 import { blades, toolFor, toolLabel, finishWithTool, sameTool, toolNote } from './tools'
+import { sleepingTorch } from './bedding'
 import { contact, extinguish } from './contacts'
 import { description, label, stack } from './catalog'
 import {
@@ -63,6 +64,9 @@ export function begin(g: Game, name: string, seconds: number, complete: (end: nu
 function raining(g: Game, p: Pos) {
   return g.weather === '雨' && !covered(g, p)
 }
+function torchInRain(g: Game) {
+  return g.weather === '雨' && !covered(g, sleepingTorch(g) ?? g.player)
+}
 const ovens = new WeakMap<Game, { revision: number; list: Prop[] }>()
 function hearths(g: Game) {
   const cache = ovens.get(g)
@@ -89,7 +93,7 @@ export function advanceFire(g: Game, end: number) {
   const p = g.player
   for (const s of p.items) {
     if (!s.litUntil) continue
-    if (s.litUntil <= end || s.slot !== 'off' || raining(g, p)) {
+    if (s.litUntil <= end || s.slot !== 'off' || torchInRain(g)) {
       extinguish(g, s)
       notify(g, '松明が消えた')
     }
@@ -216,7 +220,7 @@ export function use(g: Game, id: string, shown?: ReturnType<typeof mealPlan>): v
       notify(g, '新しい松明が要る')
       return
     }
-    if (raining(g, p)) {
+    if (torchInRain(g)) {
       notify(g, '雨の下では火がつかない')
       return
     }
