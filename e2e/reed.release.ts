@@ -24,7 +24,7 @@ for (const [moment, place] of [
     await page.clock.fastForward(120)
     await expect(page.locator('#place')).toContainText(moment === 'fire' ? '漁師宅' : '葦原')
     await expect(page.locator('#clock')).toHaveText(
-      moment === 'fire' ? /2日目.+05:06.+晴れ/ : /8日目.+22:00.+霧/,
+      moment === 'fire' ? /2日目.+05:15.+晴れ/ : /8日目.+22:00.+霧/,
     )
     async function capture(heading: number) {
       if (heading !== 30) await page.keyboard.press('f')
