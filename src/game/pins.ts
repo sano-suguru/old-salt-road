@@ -20,13 +20,21 @@ export function onSurface(b: Prop, u: number, v: number) {
   }
 }
 
+// 補強板を外しても窓の上枠は残る。上枠に刺さった軸は落とさない。
+export const lintel = 2.1
+export function shaftSurface(kind: Prop['kind']) {
+  return ['wall', 'door', 'tree', 'apple', 'post', 'window'].includes(kind)
+}
+
 export function movePins(g: Game, b: Prop) {
-  if (b.kind !== 'door' && b.hp > 0) return
-  if (!['wall', 'door', 'tree', 'apple', 'post'].includes(b.kind)) return
+  const opened = b.kind === 'window' && !b.barred
+  if (!opened && b.kind !== 'door' && b.hp > 0) return
+  if (!shaftSurface(b.kind)) return
   for (const bag of nearby(g, b, Math.max(b.w, b.h) * 1.5 + 0.5)) {
     const pin = bag.pin
     if (!pin || pin.face !== b.id || bag.angle === undefined) continue
-    if (!b.hp) {
+    if (opened && b.hp > 0 && (bag.shaft ?? 0) >= lintel) continue
+    if (!b.hp || opened) {
       delete bag.pin
       bag.shaft = 0.13
       continue
