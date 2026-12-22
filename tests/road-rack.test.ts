@@ -9,6 +9,7 @@ import { reach } from '../src/ui/interact'
 import { Paint } from '../src/view/paint'
 import { windbreak, roadside } from '../src/view/roadside'
 import { at } from '../src/world/terrain'
+import { discover } from '../src/world/travel'
 import { addProp, barrier, blocked, gap } from '../src/world/space'
 
 const rack = (g: Game) => g.props.find((b) => b.id === 'road-DA-6-rack')!
@@ -60,6 +61,22 @@ test('01B・09A　風倒木の端で雨宿りして炉を使い、肉を干す�
   choose(loaded, '干し肉を取る')
   expect(loaded.player.items.find((s) => s.item === 'meat')?.count).toBe(1)
   expect(rack(loaded).items).toEqual([])
+})
+test('06A　干し場の手前が見えるときだけ地図に記し、セーブにも残す', () => {
+  const g = camp(),
+    b = rack(g)
+  const look = (x: number, y: number) => {
+    Object.assign(g.player, at(b.x + x, b.y + y))
+    expect(blocked(g, g.player)).toBe(false)
+    discover(g)
+    return g.discoveries!.includes(b.id)
+  }
+  expect(look(1.1, 0.5)).toBe(false)
+  g.weather = '霧'
+  expect(look(0, -10.5)).toBe(false)
+  expect(look(0, -1)).toBe(true)
+  const saved = parse(JSON.stringify(g))
+  expect(saved.discoveries).toContain(b.id)
 })
 test('09　暖は炉の縁から2m。倒木の反対側や、手前に壁を建てた後は届かない', () => {
   const g = camp(),
