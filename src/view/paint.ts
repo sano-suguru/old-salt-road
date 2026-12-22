@@ -1,4 +1,6 @@
-import type { Pos, Prop } from '../game/model'
+import { heldSource, score } from './lighting'
+import { limit } from './pixels'
+import type { Pos, Prop, Game } from '../game/model'
 import { Batch } from './batch'
 import { mat } from './palette'
 
@@ -37,10 +39,17 @@ export class Paint extends Batch {
   k = 16
   flash = true
   seconds = 0
-  lamps = new Float32Array(24)
+  lamps = new Float32Array(4 * limit.normal.lights)
+  private order = new Float64Array(limit.normal.lights)
+  private world: Game | undefined
+  private cx = 0
+  private cy = 0
   used = 0
   lightLimit = 0
-  start(camera: Camera, t: number) {
+  start(camera: Camera, t: number, g?: Game) {
+    this.world = g
+    this.cx = g?.player.x ?? camera.x
+    this.cy = g?.player.y ?? camera.y
     this.flash = camera.flash !== false
     this.count = 0
     this.people.count = this.distant.count = this.player.count = 0
@@ -50,12 +59,30 @@ export class Paint extends Batch {
     this.seconds = t
     this.lamps.fill(0)
     this.used = 0
-    this.lightLimit = camera.low || (camera.level ?? 0) >= 3 ? 3 : 6
+    this.lightLimit = limit[camera.low || (camera.level ?? 0) >= 3 ? 'low' : 'normal'].lights
   }
   lamp(x: number, y: number, z: number, v = 1, held = false) {
-    // 最後に描く主人公の松明は、上限到達後も末尾の補助灯と交換する。
-    if (!held && this.used === this.lightLimit) return
-    const i = 4 * (this.used < this.lightLimit ? this.used++ : this.lightLimit - 1)
+    if (!this.lightLimit) return
+    if (held && this.world) {
+      const hand = heldSource(this.world, x, y)
+      x = hand.x
+      y = hand.y
+    }
+    // 遠い灯から順に並べる。満灯なら先頭を外し、末尾の手持ち灯・船首灯を守る。
+    const rank = held ? -1 : score(this.world, this.cx, this.cy, x, y)
+    if (this.used === this.lightLimit) {
+      if (rank >= this.order[0]!) return
+      this.order.copyWithin(0, 1, this.used)
+      this.lamps.copyWithin(0, 4, 4 * this.used)
+      this.used--
+    }
+    let at = this.used
+    while (at > 0 && this.order[at - 1]! < rank) at--
+    this.order.copyWithin(at + 1, at, this.used)
+    this.lamps.copyWithin((at + 1) * 4, at * 4, 4 * this.used)
+    this.order[at] = rank
+    this.used++
+    const i = at * 4
     this.lamps[i] = x
     this.lamps[i + 1] = y
     this.lamps[i + 2] = z

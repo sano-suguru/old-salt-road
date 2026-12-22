@@ -1,3 +1,4 @@
+import { movePins } from '../game/pins'
 import type { Game, House, Land, Pos, Prop } from '../game/model'
 
 // 21、21A。地上は0〜6143、地下は階ごとの別配列に相当する負の範囲。
@@ -202,10 +203,12 @@ export function roads(g: Game, x: number, y: number, r: number) {
 
 // 経路・視線・登攀点の版は保存不要。破損した部材の全区画を同じ操作で更新する。
 const versions = new WeakMap<Game, { revision: number; areas: Map<number, number> }>()
-export function mapVersion(g: Game, p: Pos) {
-  return versions.get(g)?.areas.get(district(p)) ?? 0
+export function mapVersion(g: Game, p?: Pos) {
+  const map = versions.get(g)
+  return (p ? map?.areas.get(district(p)) : map?.revision) ?? 0
 }
 export function changed(g: Game, b: Prop) {
+  movePins(g, b)
   let map = versions.get(g)
   if (!map) {
     map = { revision: 0, areas: new Map() }

@@ -44,3 +44,60 @@ test('UI倍率125％で割り当てたキーから地図を開き、拡縮した
   await page.keyboard.press('Escape')
   await expect(page.getByText(/G 地図/)).toBeVisible()
 })
+test('農家で休み、家と地下に別々の印を付ける。別階から壊れた帰還先を見直す', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.clock.install()
+  await page.goto('/')
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
+  await click('世界を選ぶ')
+  await click('新しい世界を作る')
+  await page.getByLabel('シード').fill('518')
+  await click('石橋村へ')
+  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 25000 })
+  const now = await page.evaluate(() => Date.now())
+  await page.clock.pauseAt(new Date(now + 60000))
+  await page.evaluate(() => {
+    const g = window.road
+    const bed = g.props.find((b) => b.house === 'D-h0' && b.kind === 'bed')!
+    Object.assign(g.player, { x: bed.x - 1, y: bed.y })
+    // 戸を閉めた農家で次の目視更新に進む。
+    g.tick += 59 - (g.tick % 60)
+  })
+  await page.clock.fastForward(135)
+  async function action(name: string) {
+    await page.keyboard.down('e')
+    await page.clock.fastForward(135)
+    await page.clock.fastForward(135)
+    await page.clock.fastForward(135)
+    await page.clock.fastForward(135)
+    await page.keyboard.up('e')
+    await click(name)
+  }
+  await action('ここを帰還先にする')
+  await action('1時間休む')
+  await page.keyboard.press('m')
+  await expect(page.locator('.map-live')).toContainText('休息中')
+  const sheet = page.locator('.map canvas')
+  const mark = () => sheet.click({ button: 'right' })
+  await click('家')
+  await mark()
+  await expect(page.locator('.map').getByRole('status')).toContainText('家の印を付けた')
+  await click('地下')
+  await click('危険')
+  await mark()
+  expect(await page.evaluate(() => window.road.marks.map((m) => [m.kind, m.floor]))).toEqual([
+    ['家', 0],
+    ['危険', -1],
+  ])
+  await page.evaluate(() => {
+    const g = window.road
+    g.props.find((b) => b.id === g.player.bed)!.hp = 0
+  })
+  await page.clock.fastForward(135)
+  await expect(page.locator('.map-home')).toContainText('破損')
+  await click('帰還先')
+  await expect(page.getByRole('button', { name: '地上' })).toHaveAttribute('aria-pressed', 'true')
+  await page.screenshot({ path: info.outputPath('chart-shelter.png') })
+})

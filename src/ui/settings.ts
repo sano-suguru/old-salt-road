@@ -34,8 +34,33 @@ export const settings = {
   ambient: 30,
   keys: {} as Record<string, string>,
 }
+function bindable(code: string) {
+  return !!code && !/^(Escape|Control|Meta|Unidentified|Fn|Power)/.test(code)
+}
 try {
-  Object.assign(settings, JSON.parse(localStorage.getItem('road-settings') ?? '{}'))
+  const saved = JSON.parse(localStorage.getItem('road-settings') ?? '{}')
+  // 以前割り当てられた、ブラウザ操作と競合するキーは次の起動時に戻す。
+  for (const key of ['low', 'blood', 'flash', 'shake', 'toggle', 'captions', 'hints'] as const)
+    if (typeof saved?.[key] === 'boolean') settings[key] = saved[key]
+  for (const key of ['scale', 'effects', 'ambient'] as const) {
+    const v = saved?.[key]
+    if (
+      Number.isInteger(v) &&
+      v >= (key === 'scale' ? 75 : 0) &&
+      v <= (key === 'scale' ? 150 : 100)
+    )
+      settings[key] = v
+  }
+  if (Array.isArray(saved?.seen))
+    settings.seen = saved.seen.filter((s: unknown) => typeof s === 'string')
+  const active = Object.keys(defaults)
+  const bindings = active.map((k) => saved?.keys?.[k] ?? k)
+  if (
+    bindings.every((v) => typeof v === 'string' && bindable(v)) &&
+    new Set(bindings).size === active.length
+  ) {
+    for (const [i, k] of active.entries()) if (bindings[i] !== k) settings.keys[k] = bindings[i]
+  }
 } catch {
   /* 保存領域なしでも表題を表示する */
 }
@@ -107,6 +132,7 @@ export function options(back: () => void) {
   const keys = element('div', '', 'choices')
   for (const [code, title] of Object.entries(defaults)) {
     const b = button(title + '　' + keyName(code), () => {
+      if (b.nextElementSibling?.matches('small.red')) b.nextElementSibling.remove()
       b.ariaLabel = b.textContent = 'キーを押す'
       const cancel = new AbortController()
       window.addEventListener(
@@ -125,6 +151,14 @@ export function options(back: () => void) {
           e.preventDefault()
           e.stopImmediatePropagation()
           if (e.code !== 'Escape') {
+            if (!bindable(e.code) || e.ctrlKey || e.metaKey) {
+              b.ariaLabel = b.textContent = title + '　' + keyName(code)
+              b.insertAdjacentElement(
+                'afterend',
+                element('small', 'このキーは使えません。別のキーを選んでください。', 'red'),
+              )
+              return
+            }
             const old = binding(e.code)
             if (old) settings.keys[old] = settings.keys[code] ?? code
             settings.keys[code] = e.code

@@ -1,3 +1,4 @@
+import { thicket } from '../game/hare'
 import type { Prop } from '../game/model'
 import { type Paint, beam, dark, oak, iron, wood, tau, cream, tone } from './paint'
 import { noise, mat } from './palette'
@@ -157,6 +158,21 @@ function bucket(p: Paint, x: number, y: number) {
 
 export function huntSigns(p: Paint, visible: Prop[]) {
   for (const b of visible) {
+    if (b.kind === 'tree' && b.hp && !b.floor) {
+      const brush = thicket(b)
+      for (let i = 0; i < 6; i++) {
+        const a = 2.4 * i
+        p.sprite(
+          brush.x + 0.3 * Math.cos(a),
+          brush.y + 0.3 * Math.sin(a),
+          0.04,
+          0.59,
+          0.36 + 0.32 * noise(i, b.x),
+          tone(0x657e34, 0.7 + 0.57 * noise(i, b.y)),
+          mat.leaf,
+        )
+      }
+    }
     if (!b.id.startsWith('hunt-') || b.hp <= 0) continue
     const { x, y } = b
     if (b.id.startsWith('hunt-kiln')) kiln(p, x, y)

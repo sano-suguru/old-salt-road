@@ -1,0 +1,194 @@
+#menu .map {
+  /* 紙面だけを拡大縮小し、右の印刷欄は必ず残す。 */
+  --gutter: 1em;
+  --marginalia: 12.7em;
+  width: min(96vw, calc(min(62rem, (92vh - 8em) * 1.77) + var(--marginalia) + 3 * var(--gutter)));
+  min-width: 0;
+  max-height: 94vh;
+  padding: 0.8em var(--gutter);
+  font-size: min(1rem, 2.65vh, 1.63vw);
+  font-variant-numeric: tabular-nums;
+}
+.map .top {
+  margin: 0 0 0.7em;
+  padding-bottom: 0.58em;
+}
+.map h2 {
+  font-size: 1.29em;
+  margin: 0;
+  letter-spacing: 0.08em;
+}
+.map-floor {
+  margin-left: auto;
+  gap: 0;
+}
+.map button {
+  display: flex;
+  gap: 0.36em;
+  align-items: center;
+  justify-content: center;
+  padding: 0.34em 0.77em;
+  line-height: 1.4;
+}
+.map button[aria-pressed='true'] {
+  color: #221b14;
+  background: var(--gold);
+  border-color: #f3dbb5;
+}
+.map .map-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--marginalia);
+  gap: var(--gutter);
+  align-items: center;
+}
+.map canvas {
+  margin: 0;
+  box-shadow:
+    inset 0 0 0.6em #20110577,
+    0 0.16em 0.6em #03080985;
+}
+.map .map-index {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.32em;
+}
+.map svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  width: 1.24em;
+  height: 1.24em;
+  flex: none;
+}
+.map .map-return {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  text-align: left;
+  column-gap: 0.7em;
+  color: var(--gold);
+  background: #203b36;
+}
+.map .map-return:disabled {
+  opacity: 0.81;
+}
+.map .map-return.broken {
+  background: #612a20;
+  color: #ffd3bc;
+}
+.map .map-home {
+  grid-column: 2;
+  font:
+    0.84em/1.4 system-ui,
+    sans-serif;
+  color: var(--ivory);
+}
+.map .map-return:hover:enabled .map-home {
+  color: inherit;
+}
+.map h3 {
+  margin: 0.2em 0;
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  letter-spacing: 0.12em;
+}
+.map h3::after {
+  content: '';
+  height: 1px;
+  flex: 1;
+  background: var(--line);
+}
+.map .map-note {
+  color: var(--gold);
+  font:
+    0.82em/1.6 system-ui,
+    sans-serif;
+  min-height: 3.2em;
+}
+.map .map-stamps,
+.map .map-key {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.38em;
+}
+.map .map-stamps button {
+  justify-content: flex-start;
+}
+.map .map-stamps svg {
+  color: #ec9678;
+}
+.map .map-stamps button:is(:hover, [aria-pressed='true']) svg {
+  color: #882611;
+}
+.map .map-key {
+  font:
+    0.9em/1.6 system-ui,
+    sans-serif;
+}
+.map .map-key span {
+  display: flex;
+  align-items: center;
+  gap: 0.32em;
+  padding-left: 0.6em;
+}
+.map .map-key svg {
+  color: #a0cfc7;
+}
+.map .map-tools {
+  margin-top: 0.76em;
+  display: flex;
+  gap: 0.56em;
+  align-items: center;
+}
+.map .map-live {
+  color: var(--gold);
+  margin-right: auto;
+}
+.map .map-tools small {
+  font-size: 0.85em;
+  margin-right: 0.6em;
+}
+@media (max-height: 500px), (max-width: 850px) {
+  #menu .map {
+    font-size: min(1rem, 3.3vh, 1.95vw);
+    --gutter: 0.7em;
+  }
+  .map .map-index {
+    gap: 0.19em;
+  }
+  .map h3 {
+    margin: 0;
+  }
+  .map .map-stamps button {
+    padding: 0.2em 0.45em;
+  }
+  .map .map-index .map-key {
+    gap: 0.1em;
+  }
+  .map .map-key span {
+    padding-left: 0.3em;
+  }
+  .map .map-tools small {
+    display: none;
+  }
+  #menu .map {
+    padding-block: 0.48em;
+  }
+  .map .map-tools {
+    margin-top: 0.35em;
+  }
+  .map .top {
+    margin-bottom: 0.36em;
+    padding-bottom: 0.32em;
+  }
+  .map .map-index h3:last-of-type {
+    display: none;
+  }
+  .map .map-key {
+    border-top: 1px solid var(--line);
+  }
+}

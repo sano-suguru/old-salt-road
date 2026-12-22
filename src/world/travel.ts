@@ -1,10 +1,11 @@
-import { distance, type Game, type Pos, type Prop } from '../game/model'
-import { barrier, nearby } from './space'
+import design from '../../data/design.json'
+import { distance, pos, type Game, type Pos, type Prop, type Mark } from '../game/model'
+import { barrier, nearby, inside } from './space'
 import { crossings } from './terrain'
 
 export const landmark = (v: Prop) =>
   (v.kind === 'sign' && v.name === '桟橋') ||
-  ['well', 'bell', 'facility', 'stairs', 'loom'].includes(v.kind)
+  ['well', 'bell', 'facility', 'stairs', 'loom', 'hearth', 'bed', 'crate', 'shelf'].includes(v.kind)
 
 // カメラの角度や描画品質で発見条件を変えない。屋根越しに中の設備は記入しない。
 export function discover(g: Game) {
@@ -13,7 +14,7 @@ export function discover(g: Game) {
   const haze =
     g.weather === '霧' || p.floor !== 0 || g.time % 86400 < 21600 || g.time % 86400 >= 68400
   function record(v: Pos, id: string, far: boolean, house?: string) {
-    if (known.includes(id) || distance(p, v) > (haze ? 10 : far ? 32 : 18)) return
+    if (distance(p, v) > (haze ? 10 : far ? 32 : 18) || known.includes(id)) return
     const wall = barrier(g, p, v, 'sight')
     if (!wall || (wall.house === house && !!house)) known.push(id)
   }
@@ -22,7 +23,53 @@ export function discover(g: Game) {
     for (const h of g.houses)
       if (h.name === '教会' || h.name === '塔' || h.name === '門楼') record(h, h.id, true, h.id)
   }
+  const room = inside(g, p)?.id
   for (const b of nearby(g, p, haze ? 10 : 32)) {
+    if (b.house && room !== b.house && ['hearth', 'bed', 'crate', 'shelf'].includes(b.kind))
+      continue
     if (b.hp > 0 && landmark(b)) record(b, b.id, b.kind === 'sign')
   }
+}
+
+// 11B。既存の家では同じ建物、自作の小屋では寝具の周囲8 mをひとまとまりとする。
+// 見ていない炉や箱を、印の可否から推測できないようにする。
+function equipped(g: Game, at: Pos) {
+  const seen = new Set(g.discoveries)
+  const known = (p: Prop) => p.hp > 0 && (p.id === g.player.bed || seen.has(p.id))
+  return nearby(g, at, 8).some((bed) => {
+    if (bed.kind !== 'bed' || !known(bed) || distance(bed, at) > 8) return false
+    const around = (bed.house ? g.props : nearby(g, bed, 8)).filter(
+      (b) =>
+        b.floor === bed.floor &&
+        b.house === bed.house &&
+        (bed.house || distance(b, bed) <= 8) &&
+        known(b),
+    )
+    return (
+      around.some((b) => b.kind === 'hearth') &&
+      around.some((b) => b.kind === 'shelf' || b.kind === 'crate')
+    )
+  })
+}
+
+export function toggleMark(g: Game, mark: Mark, radius: number) {
+  let index = -1
+  for (const [i, m] of g.marks.entries()) {
+    const gap = distance(mark, m)
+    if (gap <= radius) {
+      index = i
+      radius = gap
+    }
+  }
+  if (index >= 0) {
+    g.marks.splice(index, 1)
+    return '印を消した'
+  }
+  if (mark.x < 0 || mark.y < 0 || mark.x >= design.widthM || mark.y >= design.heightM)
+    return '谷の外には記入できない'
+  if (mark.kind === '家' && !equipped(g, mark))
+    return '炉・寝具・収納がそろった家の寝具の近くに記入'
+  const kind = mark.kind ?? '目印'
+  g.marks.push({ ...pos(mark), kind })
+  return kind === '目印' ? '目印を付けた' : kind + 'の印を付けた'
 }

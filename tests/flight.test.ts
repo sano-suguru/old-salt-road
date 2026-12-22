@@ -52,7 +52,7 @@ function roof(g: Game, x: number, y: number) {
   addProp(g, b)
   return b
 }
-test('北塔を離れた翼が中庭の上で予告し、最初の進路のまま横に避けられる', () => {
+test('北塔を離れた翼は中庭の予告中に足元を追い、48tick後に固定した進路を横切っても曲がらない', () => {
   const g = setup()
   const a = actor(g)
   advance(g, 6)
@@ -61,13 +61,20 @@ test('北塔を離れた翼が中庭の上で予告し、最初の進路のま�
   expect(a.windup).toBe(48)
   expect(a.target).toEqual(pos(g.player))
   expect(g.noises.some((n) => n.name === '翼をたたむ')).toBe(true)
-  const aim = pos(a.target!)
-  Object.assign(g.player, at(1483, 380))
-  advance(g, 48)
-  expect(a.combat!.flight!.phase).toBe('dive')
+  advance(g, 24)
   const save = parse(JSON.stringify(g))
   for (const run of [g, save]) {
     const w = actor(run)
+    Object.assign(run.player, at(1481, 380))
+    advance(run, 23)
+    expect(distance(w.target!, run.player)).toBeLessThan(1e-6)
+    expect(w.windup).toBe(1)
+    const aim = at(1481.1, 380)
+    Object.assign(run.player, aim)
+    advance(run, 1)
+    expect(w.combat!.flight!.phase).toBe('dive')
+    expect(distance(w.target!, aim)).toBeLessThan(1e-6)
+    Object.assign(run.player, at(1485, 380))
     until(run, () => w.z === 0, 42)
     expect(distance(w, aim)).toBeLessThan(1e-6)
     expect(w.cooldown).toBe(90)
@@ -128,7 +135,7 @@ test('天候と時刻、巡航途中の雨、離れた区画の休止と復帰',
   advance(copy, 18)
   expect(actor(copy).z).toBeGreaterThan(0)
 })
-test('予告の前から屋根下なら候補から外す。途中で庇を足しても進路を曲げず損傷なし', () => {
+test('予告前から屋根下なら候補から外し、途中で庇を足せば攻撃を中止して横へ降りる', () => {
   const g = setup()
   const a = actor(g)
   g.actors = [a]
@@ -140,10 +147,22 @@ test('予告の前から屋根下なら候補から外す。途中で庇を足�
   until(g, () => !!a.windup)
   b.hp = 50
   advance(g, 49)
+  const dir = a.angle
+  for (let n = 0; n < 42 && a.combat?.flight?.phase === 'dive'; n++) {
+    expect(a.angle).toBe(dir)
+    advance(g, 1)
+  }
+  expect(a.combat?.flight?.phase).toBe('glide')
+  const landing = pos(a.target!)
+  expect(openGround(g, landing, 1)).toBe(true)
+  expect(distance(landing, b)).toBeGreaterThan(1)
   const copy = parse(JSON.stringify(g))
   for (const run of [g, copy]) {
     const w = actor(run)
-    until(run, () => w.combat?.flight?.phase === 'rise', 42)
+    Object.assign(run.player, landing)
+    until(run, () => w.z === 0, 24)
+    expect(w.cooldown).toBe(90)
+    expect(distance(w, landing)).toBeLessThan(1e-6)
     expect(run.player.hp).toBe(100)
     expect(w.combat?.flight?.hits).toEqual([])
   }

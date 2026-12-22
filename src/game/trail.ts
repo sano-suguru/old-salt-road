@@ -1,15 +1,15 @@
 import { houndTrail } from '../world/hunt'
 import { nearby, blocked, barrier } from '../world/space'
-import { at } from '../world/terrain'
+import { at, water } from '../world/terrain'
 import { distance, pos, sound, type Game, type Actor, type Pos, type Prop } from './model'
 
-// 生成時に通行検査した獣道。魚止めには近づかず、川を越える時は丸木橋を選ぶ。
+// 通常は浅瀬から入り、対岸を北上して丸木橋で戻る。堰にトロールが見えた時だけ橋へ迂回する。
 const back = houndTrail[0]!,
   fork = houndTrail[1]!,
   bank = houndTrail[2]!
 const bridge = at(bank.x, 468),
   opposite = at(434, 468)
-const pack = [back, fork, bank, bridge, opposite, bridge, bank, fork]
+const pack = [...houndTrail, opposite, bridge, bank]
 const den = at(fork.x, 454),
   front = at(back.x, 469.5),
   corner = at(fork.x, front.y)
@@ -77,6 +77,7 @@ export function flankBank(g: Game, a: Actor, troll?: Actor) {
     a.cooldown = 9
   }
   if ((c.retreat ?? 0) <= g.tick || distance(a, opposite) < 0.16) {
+    if (distance(a, opposite) < 0.16) c.trail = 5
     delete c.retreat
     return false
   }
@@ -95,4 +96,41 @@ export function cornered(g: Game, a: Actor, dog: Actor) {
     if (!blocked(g, next) && !barrier(g, a, next)) return false
   }
   return true
+}
+
+// 朝は追撃を終え、足元から通れる半歩とその先を検査。行き止まりでも
+// 壁を抜けない。物陰に入るか距離が開いたら、そこで人の姿へ戻れる。
+export function daylight(g: Game, a: Actor) {
+  const c = a.combat!
+  delete c.quarry
+  delete c.aggressor
+  delete a.search
+  const p = g.player
+  const seen = distance(p, a) < 8 && !barrier(g, a, p, 'sight')
+  if (seen && distance(a, p) < 4) {
+    const away = Math.atan2(a.y - p.y, a.x - p.x)
+    for (const step of [1.6, 0.55])
+      for (const turn of [0, -1, 1, -2, 2]) {
+        const dir = away + (turn * Math.PI) / 4
+        const next = at(a.x + Math.cos(dir) * step, a.y + Math.sin(dir) * step, a.floor)
+        if (distance(a.home, next) > 32 || blocked(g, next) || barrier(g, a, next)) continue
+        head(a, next)
+        return false
+      }
+    head(a, a)
+    return false
+  }
+  if (c.beast) return true
+  // 入口で待ち構えている間は、隠れた場所から寝床に往復しない。
+  head(a, seen && distance(a.home, p) < 4 ? a : a.home)
+  return false
+}
+
+const refuge = at(441, 477)
+export function shallowRefuge(g: Game, a: Actor) {
+  return distance(a.home, refuge) <= 6 &&
+    water(refuge.x, refuge.y, g.template, g.generatorVersion) === 'ford' &&
+    !blocked(g, refuge)
+    ? refuge
+    : a.home
 }

@@ -1,8 +1,9 @@
+import { savedVillage } from './saveFixture'
 import { expect, it } from 'vitest'
 import { start } from '../src/game/simulation'
 import { generate } from '../src/world/land'
 import { valley518 } from './valleyFixture'
-import { discover } from '../src/world/travel'
+import { discover, toggleMark } from '../src/world/travel'
 import { at } from '../src/world/terrain'
 import { parse } from '../src/save/check'
 
@@ -39,4 +40,62 @@ it('桟橋の発見は積み荷や敵の位置を記録しない', () => {
   expect(g.discoveries?.length).toBe(new Set(g.discoveries).size)
   expect(g.actors.some((a) => g.discoveries?.includes(a.id))).toBe(false)
   expect(g.props.some((p) => p.kind === 'boat' && g.discoveries?.includes(p.id))).toBe(false)
+})
+
+it('未確認の部屋から家の印を推測させず、帰還先を替えても備蓄の印が残る', () => {
+  const g = start(valley518(), 518, '従士')
+  const key = (kind: string) => g.props.find((b) => b.kind === kind && b.house === 'D-h0')!
+  const bed = key('bed'),
+    stove = key('hearth'),
+    box = key('crate')
+  const home = { ...at(bed.x, bed.y), kind: '家' } as const
+  expect(g.discoveries).not.toContain(stove.id)
+  toggleMark(g, home, 1)
+  expect(g.marks).toEqual([])
+  Object.assign(g.player, at(511, 1502))
+  discover(g)
+  for (const b of [bed, stove, box]) expect(g.discoveries).toContain(b.id)
+  expect(g.discoveries).not.toContain(box.items[0]?.id)
+  g.player.bed = bed.id
+  toggleMark(g, home, 1)
+  g.player.bed = 'D-bed'
+  toggleMark(g, { ...home, floor: -1 }, 1)
+  expect(g.marks).toEqual([home])
+  toggleMark(g, { ...home, floor: -1, kind: '危険' }, 1)
+  const copy = parse(JSON.stringify(g))
+  expect(copy.marks).toEqual([home, { ...home, floor: -1, kind: '危険' }])
+  toggleMark(copy, home, 1)
+  expect(copy.marks).toHaveLength(1)
+  copy.props.find((b) => b.id === bed.id)!.hp = 0
+  toggleMark(copy, home, 1)
+  expect(copy.marks).toHaveLength(1)
+})
+
+it('自作小屋の目印は近くの炉と寝具と収納で判定し、他階の収納は数えない', () => {
+  const g = savedVillage()
+  const shelf = g.props[0]!
+  g.props.push(
+    { ...shelf, kind: 'bed', id: 'bed', x: shelf.x + 3, items: [] },
+    { ...shelf, kind: 'hearth', id: 'fire', x: shelf.x + 2, items: [] },
+  )
+  g.discoveries = g.props.map((p) => p.id)
+  const home = { ...g.spawn, kind: '家' } as const
+  shelf.floor = -1
+  toggleMark(g, home, 1)
+  expect(g.marks).toHaveLength(0)
+  shelf.floor = 0
+  const loaded = parse(JSON.stringify(g))
+  toggleMark(loaded, home, 1)
+  expect(loaded.marks).toEqual([home])
+})
+
+it('種別のない古い印を読み込み、拡大時は最も近い印だけを取り消す。不明な種別を拒否', () => {
+  const g = savedVillage()
+  g.marks.push(g.spawn)
+  const loaded = parse(JSON.stringify(g))
+  toggleMark(loaded, { ...at(513, 1510), kind: '倉' }, 1)
+  toggleMark(loaded, { ...at(518, 1510), kind: '炉' }, 1)
+  toggleMark(loaded, at(514, 1510), 6)
+  expect(loaded.marks).toEqual([g.spawn, { ...at(518, 1510), kind: '炉' }])
+  expect(() => parse(JSON.stringify({ ...g, marks: [{ ...g.spawn, kind: '敵' }] }))).toThrow('記録')
 })

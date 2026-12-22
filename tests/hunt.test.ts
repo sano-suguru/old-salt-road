@@ -1,3 +1,4 @@
+import { thicket, fleeHare } from '../src/game/hare'
 import { expect, test } from 'vitest'
 import { distance, pos, type Prop } from '../src/game/model'
 import { start, door } from '../src/game/simulation'
@@ -99,4 +100,27 @@ test('猟師宅の鎖、足跡、炭窯、魚止め、茂み、丸木橋を四�
     logBridge(p)
     expect(p.count).toBeGreaterThan(50)
   }
+})
+
+test('09A　兎は8 mから逃げ、追跡者から離れた林の茂みで止まる', () => {
+  const g = start(structuredClone(valley), 518, '弓兵')
+  const a = g.actors.find((v) => v.id === 'A-hare2')!
+  Object.assign(g.player, pos(a), { x: a.x + 8.01 })
+  fleeHare(g, a, distance(g.player, a))
+  expect(a.moving).toBe(false)
+  g.player.x = a.x + 8
+  fleeHare(g, a, distance(g.player, a))
+  expect(a.moving).toBe(true)
+  const home = pos(a.home)
+  Object.assign(a, home)
+  delete a.target
+  a.moving = false
+  Object.assign(g.player, { x: home.x + 5, y: home.y + 0.65 })
+  for (g.tick = 1; g.tick <= 65; g.tick++) {
+    fleeHare(g, a, distance(g.player, a))
+    expect(blocked(g, a, 0.16)).toBe(false)
+  }
+  expect(a.moving).toBe(false)
+  expect(distance(a, g.player)).toBeGreaterThan(8)
+  expect(g.props.some((b) => b.kind === 'tree' && distance(a, thicket(b)) < 0.125)).toBe(true)
 })

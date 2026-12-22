@@ -18,6 +18,20 @@ function clone(items: Stack[]) {
 export function usable(s: Stack, time: number) {
   return s.expires?.findIndex((until) => until > time) ?? 0
 }
+export function oldestUsable(items: Stack[], item: string, time: number) {
+  let first: Stack | undefined
+  let deadline = Infinity
+  for (const s of items) {
+    if (s.item !== item || (item === 'linen' && s.slot)) continue
+    if (!s.expires) return s
+    const i = usable(s, time)
+    if (i >= 0 && s.expires[i]! < deadline) {
+      first = s
+      deadline = s.expires[i]!
+    }
+  }
+  return first
+}
 export function remove(items: Stack[], s: Stack, n: number, index = 0) {
   s.count -= n
   s.expires?.splice(index, n)
@@ -284,18 +298,9 @@ export function exchangePlan(
         }
       } else {
         while (remaining) {
-          let oldest: Stack | undefined
-          let index = 0
-          for (const s of pool) {
-            if (s.item !== item || (item === 'linen' && s.slot)) continue
-            const first = usable(s, g.time)
-            if (first < 0) continue
-            if (!oldest || (s.expires && s.expires[first]! < oldest.expires![index]!)) {
-              oldest = s
-              index = first
-            }
-          }
+          const oldest = oldestUsable(pool, item, g.time)
           if (!oldest) break
+          const index = usable(oldest, g.time)
           const n = oldest.expires ? 1 : Math.min(oldest.count, remaining)
           if (oldest.frame) retired.push(oldest.frame)
           remove(pool, oldest, n, index)

@@ -1,3 +1,4 @@
+import { warningTicks, skyClock, interval } from './sky'
 import { changed } from '../world/district'
 import { blowing, inSteam, vent, warm } from './heat'
 import { covered, dripTicks, outlet } from '../world/rain'
@@ -14,7 +15,12 @@ const step = 24 / 30
 const ticksPerHour = hour / step
 const clamp = (x: number) => Math.max(0, Math.min(100, x))
 type Target = Actor | Prop
-export type Option = { name: string; start: () => void; risk?: Prop[] }
+export type Option = {
+  name: string
+  start: () => void
+  risk?: Prop[]
+  move?: 'crate' | 'hearth' | 'bed'
+}
 type Choice = { name: string; run: () => void }
 const choice = (name: string, run: () => void): Choice => ({ name, run })
 const hint = (g: Game, message: string) => choice(message, () => notify(g, message))
@@ -28,10 +34,9 @@ function inReach(g: Game, p: Target) {
 
 // 各窓は [開始tick, 終了tick)。作中秒の加算誤差が蓄積しても境界を一度だけ通る。
 function forecast(g: Game) {
-  const tick = Math.round(g.time / step)
-  const period = 6 * ticksPerHour
-  const at = tick + 2 * ticksPerHour
-  if (!((at + 375) % period)) {
+  const period = interval
+  const at = skyClock(g.time)
+  if (!((at + warningTicks) % period)) {
     if (g.player.floor === 0) notify(g, '風向きが変わった')
   }
   if (!(at % period)) {
@@ -51,7 +56,7 @@ function forecast(g: Game) {
     g.weather = weather
     if (weather === '雨')
       for (const p of g.props) {
-        if (p.kind === 'field' && p.stage === 1 && p.hp > 0) waterField(g, p)
+        if (p.kind === 'field' && p.stage === 1 && p.hp > 0 && !covered(g, p)) waterField(g, p)
       }
   }
 }
@@ -187,6 +192,10 @@ function crop(g: Game, p: Prop): Choice[] {
     if (!p.stage)
       return [
         choice('穀物を一粒播く', () => {
+          if (covered(g, p)) {
+            notify(g, '屋根の陰で日が当たらない')
+            return
+          }
           if (!exchange(g, { grain: 1 }, {})) return
           p.stage = 1
           if (g.weather === '雨') waterField(g, p)

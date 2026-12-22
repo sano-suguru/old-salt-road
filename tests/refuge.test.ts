@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { actions } from '../src/game/life'
-import { maintenance } from '../src/game/build'
+import { maintenance, preview } from '../src/game/build'
 import { advanceItems, kit, stack, swap, work } from '../src/game/items'
 import { respawn, targets } from '../src/game/simulation'
 import { breakPart } from '../src/game/strikes'
@@ -8,6 +8,7 @@ import { pos, type Prop } from '../src/game/model'
 import { parse } from '../src/save/check'
 import { addProp, barrier, blocked } from '../src/world/space'
 import { at } from '../src/world/terrain'
+import { changed } from '../src/world/district'
 import { savedVillage } from './saveFixture'
 
 function farmhouse() {
@@ -94,5 +95,40 @@ test('閉じた戸を開けられる寝室は帰還でき、施錠や家具に�
     expect(g.player.bed).toBe(bed.id)
     expect(g.noises).toEqual([])
     expect(gate.open).toBeUndefined()
+  }
+})
+
+test('戸口に直接重ならなくても、選んだ寝具から唯一の通路を塞ぐ木箱を事前に拒む', () => {
+  const { g, bed, part } = farmhouse()
+  const wall = part('wall', 'divider-left', 509, 1503.5, 4, 0.2)
+  part('wall', 'divider-right', 513.5, 1503.5, 3, 0.2)
+  g.player.bed = bed.id
+  Object.assign(g.player, at(511.5, 1504.5))
+  const site = at(511.5, 1503.5)
+  expect(preview(g, 'crate', site, 0).error).toContain('退路')
+  wall.hp = 0
+  changed(g, wall)
+  expect(preview(g, 'crate', site, 0).error).toBe('')
+  wall.hp = 60
+  changed(g, wall)
+  expect(preview(g, 'crate', site, 0).error).toContain('退路')
+  expect(preview(g, 'door', site, 0).error).toBe('')
+})
+
+test('地下の寝具は階段の相手側がない場合や地上で袋小路になる場合も避ける', () => {
+  for (const route of ['none', 'lock', 'free']) {
+    const { g, gate, part } = farmhouse()
+    g.generatorVersion = 2
+    const stair = part('stairs', 'below', 511, 1503, 1, 1)
+    stair.floor = -1
+    stair.to = at(511, 1503)
+    const bed = part('bed', 'underground', 511, 1500, 1, 1)
+    bed.floor = -1
+    if (route !== 'none') part('stairs', 'above', 511, 1503, 1, 1).to = pos(stair)
+    if (route === 'lock') gate.barred = true
+    g.player.bed = bed.id
+    g.player.hp = 0
+    respawn(g, '従士')
+    expect(pos(g.player), route).toEqual(pos(route === 'free' ? bed : g.spawn))
   }
 })

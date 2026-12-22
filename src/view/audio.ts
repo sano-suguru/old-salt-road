@@ -1,3 +1,4 @@
+import { windPhase, gust as windStrength } from '../game/sky'
 import { audibility } from '../world/acoustics'
 import { distance, type Actor, type Game, type Noise, type Pos } from '../game/model'
 import { attackVoice } from '../game/combat'
@@ -221,9 +222,19 @@ export function listen(
     const at = context.currentTime
     const sheltered = g.player.floor < 0 || !!inside(g, g.player)
     const rain = g.weather === '雨'
+    const wind = g.player.floor ? 0 : windStrength(windPhase(g.time)) * (sheltered ? 0.25 : 1)
     adjust(engine.effects.gain, effects, at)
-    adjust(engine.ambient.gain, ambient * (sheltered ? 0.075 : rain ? 0.22 : 0.16), at)
-    adjust(air.frequency, sheltered ? 225 : rain ? 2900 : g.weather === '霧' ? 285 : 430, at)
+    adjust(
+      engine.ambient.gain,
+      ambient * ((sheltered ? 0.075 : rain ? 0.22 : 0.16) + wind * 0.19),
+      at,
+    )
+    adjust(
+      air.frequency,
+      (sheltered ? 225 : rain ? 2900 : g.weather === '霧' ? 285 : 430) +
+        wind * (rain && !sheltered ? -1750 : 770),
+      at,
+    )
   }
   const incoming: Cue[] = []
   const fresh: Noise[] = []

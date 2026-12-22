@@ -14,7 +14,7 @@ export default defineConfig({
     launchOptions: executablePath ? { executablePath } : {},
   },
   webServer: {
-    command: 'vite --mode e2e --host 127.0.0.1 --port 5174 --strictPort',
+    command: 'vite --mode e2e --bypass-lock --host 127.0.0.1 --port 5174 --strictPort',
     url: baseURL,
     gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 },
   },

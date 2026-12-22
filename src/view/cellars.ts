@@ -597,19 +597,19 @@ function ripple(p: Paint, b: Prop) {
   }
 }
 
-// 5版の共通木箱を基準点にする。古い地図と納骨堂には手を加えない。
+// 木箱を動かしても地下の原点が動かないよう、固定された二つの踊り場の中点を使う。
 export function cellars(bg: Paint, p: Paint, visible: Prop[], cut: Set<string>, rebuild: boolean) {
-  const cache = visible.find(
-    (b) => b.floor === -1 && b.kind === 'crate' && b.name === '木箱' && b.id.includes('-cellar-'),
+  const [first, second] = visible.filter(
+    (b) => b.floor === -1 && b.kind === 'stairs' && b.id.includes('-cellar-'),
   )
-  if (!cache) return undefined
-  const area = cache.id[0]!,
+  if (!first || !second || first.id[0] !== second.id[0]) return undefined
+  const area = first.id[0]!,
     theme = settings[area]
   if (!theme) return undefined
-  const x = cache.x,
-    y = cache.y + 4
+  const x = (first.x + second.x) / 2,
+    y = (first.y + second.y) / 2
   for (const s of sides) p.lamp(x + s * 11.72, y + 0.548, 1.71, 1.08)
-  // 手すりの灯りと共通木箱を低画質でも優先する。補助灯は設備の傍に置く。
+  // 手すりと奥の壁の灯りを低画質でも優先する。補助灯は設備の傍に置く。
   function lantern(dx: number, dy: number, z: number, power: number) {
     if (rebuild) lamp(bg, x + dx, y + dy, z)
     p.lamp(x + dx, y + dy, z, power)
@@ -627,8 +627,12 @@ export function cellars(bg: Paint, p: Paint, visible: Prop[], cut: Set<string>, 
     path(bg, area, x, y)
     rim(bg, area, x, y, visible, cut)
     for (const s of sides) stairs(bg, x + s * 11, y, s)
-    for (const b of visible)
-      if (b.id.startsWith('cellar-') && b.hp && b.kind !== 'door') supply(bg, b, cut.has(b.id))
+  }
+  // 固有の収納も地上の木箱と同じく動かせる。床を再構築しない間も位置を更新する。
+  for (const b of visible) {
+    if (!b.id.startsWith('cellar-') || !b.hp || b.kind === 'door') continue
+    if (b.kind === 'crate') supply(p, b, false)
+    else if (rebuild) supply(bg, b, cut.has(b.id))
   }
   return theme.light
 }

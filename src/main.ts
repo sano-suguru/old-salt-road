@@ -1,3 +1,4 @@
+import { human } from './game/strikes'
 import { stoneHint } from './game/masonry'
 import { atRisk } from './ui/neighbors'
 import { canTrade } from './game/village'
@@ -38,6 +39,7 @@ let game: Game | undefined,
   angle = 30,
   zoom = 1,
   turn = 0,
+  moving: Prop | undefined,
   building: Part | undefined
 let view = viewport(0, 0),
   cursor: { x: number; y: number } | null = null
@@ -82,6 +84,7 @@ function close() {
   traders = []
   risk = undefined
   refreshPanel = undefined
+  moving = undefined
   building = undefined
   held = -1
   attack = undefined
@@ -177,10 +180,18 @@ async function record(exit = false) {
   }
 }
 let hintUntil = 0,
-  hint = ''
+  hint = '',
+  teaching = ''
+function learned(id: string) {
+  if (teaching === id) hintUntil = 0
+  if (!settings.seen.includes(id)) {
+    settings.seen.push(id)
+    persist()
+  }
+}
 function teach(g: Game, id: string, text: string) {
-  settings.seen.push(id)
-  persist()
+  learned(id)
+  teaching = id
   hint = text
   hintUntil = g.tick + 120
 }
@@ -296,6 +307,7 @@ function interact(long: boolean) {
     near = reach(g),
     first = near[0],
     river = waterOption(g)
+  if (first || river) learned('actions')
   if (
     !long &&
     first &&
@@ -351,6 +363,11 @@ function interact(long: boolean) {
         }
         const floor = g.player.floor
         a.start()
+        if (a.move && 'kind' in t) {
+          building = a.move
+          moving = t
+          turn = 0
+        }
         if (a.risk && work(g)?.name === a.name) risk = a.risk
         if (floor !== g.player.floor) {
           reset()
@@ -449,8 +466,10 @@ window.addEventListener('keydown', (e) => {
       return
     }
     if (k === 'Tab') inventory()
-    else if (k === 'KeyB') buildMenu()
-    else {
+    else if (k === 'KeyB') {
+      learned('build')
+      buildMenu()
+    } else {
       pane = 'map'
       refreshPanel = map(g, close)
     }
@@ -464,7 +483,10 @@ window.addEventListener('keydown', (e) => {
   }
   if (k === 'KeyR') swap(g)
   if (k === 'KeyQ' || k === 'KeyF') angle = (angle + (k === 'KeyQ' ? 270 : 90)) % 360
-  if (k === 'Space') push = true
+  if (k === 'Space') {
+    if (!p.ride) learned('push')
+    push = true
+  }
   if (k.startsWith('Digit')) {
     const id = g.quick[Number(k.slice(-1)) - 1]
     const item = p.items.find((i) => i.item === id)
@@ -497,7 +519,8 @@ canvas.addEventListener('mousedown', (e) => {
     return
   }
   if (building) {
-    if (e.button === 0) construct(game, building, aim(game), turn)
+    if (e.button === 0) construct(game, building, aim(game), turn, moving)
+    moving = undefined
     building = undefined
   } else if (e.button === 0) attack = { at: aim(game), guard }
   else if (e.button === 2) guard = settings.toggle ? !guard : true
@@ -575,7 +598,7 @@ function draw(g: Game, alpha: number) {
   cx = center.x + shift.x
   cy = center.y + shift.y
   const at = aim(g)
-  const plan = building ? preview(g, building, at, turn) : null
+  const plan = building ? preview(g, building, at, turn, moving) : null
   if (!pane && !work(g)) risk = undefined
   const shake =
     settings.shake && !building && !ranged && p.hit
@@ -598,7 +621,10 @@ function draw(g: Game, alpha: number) {
   write('clock', clock(g.time) + '　' + g.weather)
   write('caption', !pane && settings.captions ? subtitle : '')
   write('danger', pane && settings.captions ? subtitle : '')
-  write('notice', savePending ? '保存中…' : g.tick < g.until ? g.notice : '')
+  write(
+    'notice',
+    savePending ? '保存中…' : g.tick < g.until ? g.notice.replace('Space', keyName('Space')) : '',
+  )
   const action = work(g)
   write(
     'progress',
@@ -611,27 +637,36 @@ function draw(g: Game, alpha: number) {
   const text = []
   if (p.hp < 99.99 || p.stamina < 99.9)
     text.push('体力 ' + Math.ceil(p.hp) + '　持久 ' + Math.floor(p.stamina))
-  if (p.bleeding) text.push('◆ 出血　清潔な布で止血')
+  if (p.bleeding) text.push('◆出血 清潔な布で止血')
   if (p.water <= 20) text.push('喉が渇いた')
   if (p.food <= 20) text.push('空腹')
   if (p.cold > 0) text.push('冷え')
   if (p.crouch) text.push('しゃがみ')
+  for (const s of p.items) {
+    if ((s.slot === 'hand' || s.slot === 'off') && s.wear >= 0 && s.wear <= 5)
+      text.push(label(s.item) + (s.wear === 0 ? '　破損' : '　残り' + s.wear + '回'))
+  }
   write('state', text.join('\n'))
   if (!pane && !building && settings.hints && !p.rest) {
     if (
+      !p.ride &&
       !settings.seen.includes('push') &&
       g.actors.some(
         (a) =>
           a.hp > 0 &&
-          !['鬼火', '兎', '車大工', '渡守', '渡守の馬', '炭焼き'].includes(a.name) &&
+          (human(a) || (a.name === '食屍鬼' && !a.combat?.special && !a.combat?.dash)) &&
           distance(a, p) < 3.6 &&
           !barrier(g, p, a, 'sight'),
       )
     ) {
       teach(g, 'push', keyName('Space') + '　押し返して距離をとる')
     } else if (g.tick >= hintUntil) {
-      if (selected && !settings.toggle && !settings.seen.includes('actions'))
-        teach(g, 'actions', keyName('KeyE') + '　長押しで操作一覧')
+      if (selected && !settings.seen.includes('actions'))
+        teach(
+          g,
+          'actions',
+          keyName('KeyE') + (settings.toggle ? '　操作一覧' : '　長押しで操作一覧'),
+        )
       else if (
         room &&
         !settings.seen.includes('build') &&
@@ -645,7 +680,7 @@ function draw(g: Game, alpha: number) {
     prompt =
       plans[building].name +
       '　' +
-      (plan.error || costText(building) + '　支持 ' + (plan.b.supports?.length ?? 0))
+      (plan.error || plan.hint || costText(building) + '　支持 ' + (plan.b.supports?.length ?? 0))
   else if (!pane) {
     if (selected)
       prompt =
@@ -661,7 +696,7 @@ function draw(g: Game, alpha: number) {
           : '') +
         (target?.keyId && target.hp > 0 ? '　鍵が必要' : '')
     else if (waterOption(g)) prompt = keyName('KeyE') + '　川の水'
-    else if (settings.hints && g.tick < 240)
+    else if (settings.hints && g.tick < 240 && g.tick >= hintUntil)
       prompt = walkKeys() + '　歩く　　' + keyName('Tab') + '　持ち物'
   }
   write('hint', !pane && !building && settings.hints && g.tick < hintUntil ? hint : '')

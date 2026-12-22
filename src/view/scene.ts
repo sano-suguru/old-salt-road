@@ -1,3 +1,4 @@
+import { windPhase } from '../game/sky'
 import { isPatch } from '../world/masonry'
 import { meter } from '../../e2e/meter'
 import { inlets } from './inlets'
@@ -5,17 +6,18 @@ import { cellars } from './cellars'
 import { foundry, exposeVent } from './furnace'
 import { roost } from './roost'
 import { huntSigns } from './hunt'
-import design from '../../data/design.json'
+import { missiles } from './missiles'
 import { type Game, distance } from '../game/model'
 import { buildings, prepare } from '../world/district'
 import { visibleProps, inside, barrier, propRevision } from '../world/space'
 import { margin, pipeline } from './batch'
 import { projection } from './projection'
-import { Paint, type Camera, cream } from './paint'
+import { Paint, type Camera } from './paint'
 import { building, land } from './country'
 import { sight } from './aim'
 import { feet, figure } from './figures'
-import { bowLight, freight } from './freight'
+import { Occlusion } from './lighting'
+import { freight } from './freight'
 import { fallWarning, prop, prune } from './props'
 import { weather } from './weather'
 import { mat } from './palette'
@@ -43,6 +45,7 @@ export function createScene(gl: WebGL2RenderingContext) {
 
 export function compose(draw: ReturnType<typeof pipeline>) {
   const p = new Paint()
+  const mask = new Occlusion()
   const bg = new Paint(),
     waves = new Paint()
   let world: Game | undefined
@@ -52,7 +55,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
     origin = { x: 0, y: 0, floor: 0 }
   return (g: Game, c: Camera) => {
     const t = (g.tick + c.alpha) / 30
-    p.start(c, t)
+    p.start(c, t, g)
     const player = g.player,
       eye = { x: c.x, y: c.y, floor: player.floor }
     const radius = c.k === 12 ? 46 : c.k === 16 ? 36 : 27
@@ -139,7 +142,10 @@ export function compose(draw: ReturnType<typeof pipeline>) {
     }
     const hour = (g.time / 3600) % 24,
       day = player.floor ? 0 : Math.max(0, Math.min(1, hour - 5.5, 19.5 - hour))
+    const wind = player.floor ? 0 : windPhase(g.time)
+    const bank = Math.floor(wind * 50) / 50
     let state = [
+      bank,
       c.angle,
       c.k,
       c.low,
@@ -155,12 +161,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
         state += '/' + b.id + ':' + [b.hp, b.open, b.barred].join(',')
       if ((b.kind === 'tree' || b.kind === 'apple') && prune(p, g, b)) state += '*' + b.id
       if (b.kind === 'apple' && (b.ready ?? 0) > g.time) state += '~' + b.id
-      if (b.kind === 'hearth' && (b.fuel ?? 0) > g.time) state += '!' + b.id
     }
-    if (player.items.some((i) => i.slot === 'off' && (i.litUntil ?? 0) > g.time))
-      state += '/' + Math.round(player.x) + '/' + Math.round(player.y)
-    if (ride?.kind === 'boat' && bowLight(g))
-      state += '/bow/' + ride.angle + '/' + Math.round(player.x) + '/' + Math.round(player.y)
     const rebuild = shifted || state !== key
     if (rebuild) {
       key = state
@@ -244,22 +245,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
     const pitch = c.aim?.z ? Math.atan2(c.aim.z - 1, distance(player, c.aim)) : 0
     figure(p, g, player, c.blood !== false, position, pitch, rider)
     const heroEnd = p.count
-    for (const s of g.shots) {
-      if (distance(eye, s) > radius) continue
-      const weapon = design.weapons.find((w) => w.id === s.item)
-      const travelled = weapon ? Math.max(0, weapon.rangeM - s.range) : 0
-      const offset = (1 - c.alpha) * Math.min(travelled, (weapon?.speedMps ?? 0) / 30)
-      const length = s.item === 'javelin' ? 1.47 : s.item === 'crossbow' ? 0.51 : 0.79
-      const tipX = s.x - s.dx * offset,
-        tipY = s.y - s.dy * offset,
-        tipZ = (s.z ?? 1) - (s.dz ?? 0) * offset
-      if (s.item === 'sling') {
-        p.box(tipX, tipY, tipZ, 0.145, 0.145, 0.145, 0xbfae99)
-        continue
-      }
-      p.rod(tipX, tipY, tipZ, -s.dx * 0.19, -s.dy * 0.19, -(s.dz ?? 0) * 0.19, 0.13, 0xc3dbea)
-      p.rod(tipX, tipY, tipZ, -s.dx * length, -s.dy * length, -(s.dz ?? 0) * length, 0.091, cream)
-    }
+    missiles(p, g, c)
     if (c.aim && player.guard) sight(p, g, c.aim)
     if (c.focus && c.focus.id !== player.ride) {
       const b = c.focus
@@ -288,6 +274,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       ambient[1] = 0.65
       ambient[2] = 0.69
     }
+    mask.update(g, p.lamps, p.used, rebuild)
     if (import.meta.env.MODE === 'measure') meter.prepare.push(performance.now() - meter.start)
     draw(
       p,
@@ -300,6 +287,9 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       rebuild ? bg : undefined,
       heroStart,
       heroEnd,
+      wind,
+      bank,
+      mask,
     )
   }
 }

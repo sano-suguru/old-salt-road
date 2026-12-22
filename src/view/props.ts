@@ -1,3 +1,4 @@
+import { recovered } from './missiles'
 import { isPatch } from '../world/masonry'
 import { patch } from './masonry'
 import { bridgehead } from './bridgehead'
@@ -261,38 +262,7 @@ export function prop(p: Paint, g: Game, b: Prop, home: House | undefined, cut: b
       break
     case 'bag':
       if (!b.items.length) break
-      if (b.shaft !== undefined && b.angle !== undefined && b.items.length === 1) {
-        const item = b.items[0]!.item
-        if (item === 'javelin' || item === 'arrow' || item === 'bolt') {
-          const spear = item === 'javelin',
-            len = spear ? 1.45 : item === 'bolt' ? 0.51 : 0.79
-          const dx = -Math.cos(b.angle),
-            dy = -Math.sin(b.angle)
-          const z = b.shaft
-          p.rod(x, y, z, dx * len, dy * len, 0.04, spear ? 0.074 : 0.056, 0xefd19e)
-          p.rod(
-            x + 0.08 * dx,
-            y + 0.08 * dy,
-            z,
-            -dx * (spear ? 0.27 : 0.16),
-            -dy * (spear ? 0.27 : 0.16),
-            0,
-            spear ? 0.128 : 0.092,
-            0xcedde7,
-          )
-          p.rod(
-            x + dx * len,
-            y + dy * len,
-            z + 0.04,
-            -dx * 0.18,
-            -dy * 0.18,
-            0,
-            0.105,
-            spear ? 0xcc6540 : cream,
-          )
-          break
-        }
-      }
+      if (recovered(p, g, b)) break
       p.box(x, y, 0.08, 0.46, 0.46, 0.36, 0xa86e35, mat.wood)
       p.box(x, y, 0.4, 0.27, 0.27, 0.091, dark)
       p.box(x, y, 0.49, 0.36, 0.24, 0.134, 0xc09858)

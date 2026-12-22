@@ -241,7 +241,7 @@ label {
   padding: 0.35rem 0.64rem;
 }
 #hud,
-#notice,
+#messages,
 #danger,
 #warning {
   pointer-events: none;
@@ -249,7 +249,7 @@ label {
   text-shadow: 0 2px 3px #000;
 }
 #hud > div,
-#notice,
+#messages > div,
 #danger,
 #warning {
   position: fixed;
@@ -259,41 +259,101 @@ label {
   font-size: 0.91rem;
 }
 #hud > div:empty,
-#notice:empty,
+#messages > div:empty,
+#hud[hidden] ~ #messages #hint,
+#menu:not(:empty) ~ #messages #hint,
 #danger:empty,
 #warning:empty {
   display: none;
 }
-#place {
-  left: 2vw;
-  top: 3vh;
+/* 字幕と手仕事が折り返しても、次の操作や体調の表示を隠さない。 */
+#hud {
+  display: grid;
+  padding: 3vh 2vw 4vh;
+  grid-template-columns: 24% 52% 24%;
+  grid-template-rows: auto 1fr auto auto auto;
+  align-items: end;
+  justify-items: center;
+  row-gap: 1vh;
+}
+#hud > div,
+#messages > div {
+  position: static;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+#hud #place {
+  grid-area: 1/1;
+  place-self: start;
   letter-spacing: 0.12em;
 }
 #clock {
-  right: 2vw;
-  top: 3vh;
+  grid-area: 1/3;
+  place-self: start end;
 }
-#state {
-  left: 2vw;
-  bottom: 4vh;
+#hud #state {
+  grid-area: 2/1/-1;
+  justify-self: start;
+  text-align: left;
   white-space: pre-line;
   line-height: 1.7;
 }
-#prompt,
-#caption,
-#notice,
-#progress,
+#progress {
+  grid-area: 3/2;
+}
+#caption {
+  grid-area: 4/2;
+  color: #ffe9c6;
+}
+#prompt {
+  grid-area: 5/2;
+}
+#messages {
+  position: fixed;
+  top: 3vh;
+  left: 26%;
+  width: 48%;
+  display: grid;
+  justify-items: center;
+  gap: 1vh;
+  z-index: 4;
+}
+#hint {
+  color: var(--gold);
+}
 #warning {
   left: 50%;
   transform: translateX(-50%);
   max-width: 60vw;
   text-align: center;
 }
-#prompt {
-  bottom: 7vh;
-}
-#caption {
-  bottom: 14vh;
+@media (max-width: 1000px), (max-height: 610px) {
+  #hud {
+    grid-template-columns: 31% 38% 31%;
+    padding: 2vh 1.5vw 3vh;
+  }
+  #hud > div,
+  #messages > div,
+  #danger {
+    font-size: min(0.91rem, 2.5vw, 4.5vh);
+    padding: 0.28em 0.55em;
+    line-height: 1.35;
+  }
+  #hud #state {
+    line-height: 1.45;
+  }
+  #messages {
+    left: 32%;
+    width: 36%;
+    top: 2vh;
+  }
+  #progress,
+  #caption,
+  #prompt {
+    grid-column: 2/-1;
+    justify-self: end;
+  }
 }
 #danger {
   bottom: 0.5vh;
@@ -303,16 +363,9 @@ label {
   font-weight: bold;
   z-index: 4;
 }
-#notice {
-  top: 2.8vh;
-  z-index: 4;
-}
 #warning {
   top: 1vh;
   color: #ffdf9d;
-}
-#progress {
-  bottom: 21vh;
 }
 [hidden] {
   display: none !important;
@@ -321,12 +374,6 @@ label {
   text-wrap: balance;
   word-break: keep-all;
   overflow-wrap: anywhere;
-}
-#hint {
-  top: 11vh;
-  left: 50%;
-  transform: translateX(-50%);
-  color: var(--gold);
 }
 .intro p {
   max-width: 24rem;
