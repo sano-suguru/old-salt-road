@@ -4,7 +4,16 @@
 
 ![石橋村で水をくむ](docs/screenshots/well.png)
 
-[林の丸木橋](docs/screenshots/hunt.png) · [峠の砦](docs/screenshots/gate.png) · [銅山の軌道](docs/screenshots/mine.png) · [市壁の町の荷揚げ場](docs/screenshots/wharf.png) · [中庭で降下を避ける動画](docs/screenshots/flight.mp4)
+[工兵が木盾を持ち帰る動画](docs/screenshots/chain.mp4) · [林の丸木橋](docs/screenshots/hunt.png) · [峠の砦](docs/screenshots/gate.png) · [銅山の軌道](docs/screenshots/mine.png) · [市壁の町の荷揚げ場](docs/screenshots/wharf.png) · [中庭で降下を避ける動画](docs/screenshots/flight.mp4)
+
+## 石橋村からの旅
+
+井戸で革袋を満たし、家の棚を調べてから、どの道を進むか決めます。帰りは拾った道具の重さや戸を壊した音で、行きと同じ道が危険になることがあります。
+
+- [木盾を持ち帰る四つの帰路](docs/chain.md)　工兵で石橋を渡り、斧を振るった後の選択を比べます。
+- [七か所の作業の動画](docs/screenshots/workshop.mp4)・[霧夜の葦原の動画](docs/screenshots/marsh.mp4)・[荷車と舟の動画](docs/screenshots/freight.mp4)
+- [砦で振り向くときの羽音と敵16種の予告](docs/echo.md)　左右の音量差を確認できます。
+- [六地域を巡る二つの旅](docs/pilgrim.md)　武器を探した場所と、住民を失ってから修理に使った物資を記録しています。
 
 ## 起動
 
@@ -51,6 +60,8 @@ WebGL 2 と IndexedDB が使えるブラウザで「世界を選ぶ」→「新�
 | `pnpm test:forks`     | [七街道の分岐](docs/forks.md)で道標を読み、回転後の矢印を照合する                       |
 | `pnpm test:doors`     | [出入りの検収](docs/threshold.md)で建物の内外と主人公の遮蔽を確認する                   |
 | `pnpm test:wildlife`  | 26A節と葦原の水面。ポート5215で、保存の前後から同じ操作を再生して比較する               |
+| `pnpm test:goods`     | 納屋で所持品、収納、床の品、重なった荷物の選択を確認                                    |
+| `pnpm test:sections`  | 小物の断面を四方向と三倍率で撮影し、[林の遠景](docs/boughs.md)の品質を往復              |
 | `pnpm test:proof`     | 26B節の内部画像とUI前の転送を対で保存する。撮影はポート5215で実行                       |
 | `pnpm test:quick`     | 単体試験のワーカーを再利用。変更中の短い反復用                                          |
 | `pnpm test:measure`   | 22・22A節の負荷6場面を表示・保存し、処理時間と描画枚数を計測                            |
@@ -60,7 +71,7 @@ WebGL 2 と IndexedDB が使えるブラウザで「世界を選ぶ」→「新�
 | `pnpm test:e2e`       | Playwright で初動、保存復帰、音声、画素を確認。ポート5174で Vite を自動起動・終了       |
 | `pnpm build`          | Vite で `dist/` に出力                                                                  |
 
-`pnpm test:release` はシード518の移動試験から4地点の記録を `test-results/road/` に作り、ポート5175の製品ビルドで取り込み・描画・再保存します。G02では修復後の世界を読み込み、施療棟の棚から予備庫を経て裏庭まで歩きます。さらに3枠に別々の世界を保存し、別のChromiumに記録を移して再開します。画面は `test-results/release/` に残ります。通常のブラウザ試験は `test-results/` を初期化するため、必要な画像は先にコピーしてください。
+`pnpm test:release` はシード518の移動試験から4地点の記録を `test-results/road/` に作り、ポート5175の製品ビルドで取り込み・描画・再保存します。G02では修復後の世界を読み込み、鍵番の棚から予備庫を経て裏庭まで歩きます。さらに3枠に別々の世界を保存し、別のChromiumに記録を移して再開します。画面は `test-results/release/` に残ります。通常のブラウザ試験は `test-results/` を初期化するため、必要な画像は先にコピーしてください。
 
 `OSR_EXPEDITION=1 OSR_CHECKPOINTS=1 pnpm test tests/expedition.test.ts --maxWorkers=1` で、村から六つの地下を回る従士の移動試験を実行します。街道に出る前の記録は `coverage/expedition/` に保存されます。同じ生成版と条件で、例えば砦から再検査するときは `OSR_FROM=BC` を加えます。途中からの再検査は27節の通し試験には含めません。帰宅まで記録した後に `OSR_CARGO=1 pnpm test:release` を実行すると、舟と荷車に乗ったままの記録も製品ビルドに読み込み、移動してから積み荷を検査します。
 
@@ -82,7 +93,7 @@ WebGL 2 と IndexedDB が使えるブラウザで「世界を選ぶ」→「新�
 
 ### 画面と処理時間の確認
 
-通常のCIに長い検査を加えるときは、pushする最後のコミットのメッセージに `[遠征確認]` または `[負荷確認]` を含めます。前者は[現地調達](docs/supplies.md)、全職の迂回と従士の遠征・配布版での帰宅と退避、後者は次の短時間計測です。`[全域確認]` で1,000世界の生成、`[長期確認]` で遠征から30日目までを画面試験と別のジョブで実行します。`[街道確認]` で分岐と入口、`[生態確認]` で26A節、`[画素確認]` で26B節と怪物12種の予告、`[照準確認]` で36射、`[一時間確認]` で配布版の60分移動を行います。PRのCIでは重複実行しません。
+`[断面確認]` で木工・石工の断面と林の遠景を検査できます。通常のCIに長い検査を加えるときは、pushする最後のコミットのメッセージに `[遠征確認]` または `[負荷確認]` を含めます。前者は[現地調達](docs/supplies.md)、全職の迂回と従士の遠征・配布版での帰宅と退避、後者は次の短時間計測です。`[全域確認]` で1,000世界の生成、`[長期確認]` で遠征から30日目までを画面試験と別のジョブで実行します。`[街道確認]` で分岐と入口、`[生態確認]` で26A節、`[画素確認]` で26B節と怪物12種の予告、`[照準確認]` で36射、`[一時間確認]` で配布版の60分移動を行います。PRのCIでは重複実行しません。
 
 `OSR_BRIEF=1 pnpm test:measure` で村、教会前60体、破壊と150体、林の浅瀬、砦、市壁の町を1280×720で予行します。通常と軽量で各1回、予熱1秒と計測4秒。1場面だけなら末尾に `-g 'siege 軽量'` のように付けます。全6場面の設定と配置は `e2e/places.ts` と `e2e/crowds.ts` にあります。通常のゲームとは別に、村以外は主人公の体力を検査側で毎tick補い、敵・炎・破壊を集中させます。
 
