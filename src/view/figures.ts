@@ -169,6 +169,55 @@ export function figure(
       color,
     )
   }
+  if (!human && a.combat?.prone) {
+    // 掌を先に返し、両肘から肩を起こしてから膝を伸ばす。静止中は
+    // 腕が前へ投げ出された形と兜で、倒した死体とは見分けられる。
+    const t = 36 - (a.combat.rising ?? 36)
+    const up = Math.max(0, Math.min(1, (t - 5) / 22))
+    const legs = Math.max(0, (t - 14) / 22)
+    const knuckle = t > 0 && t < 12 ? 0.12 * Math.abs(Math.sin(t * 0.72)) : 0
+    const guard = name === '元衛兵'
+    const shirt = guard ? 0x474850 : 0x75634e
+    const flesh = 0xb5af87
+    const hips = 0.15 + legs * 0.65
+    const chestX = 0.51 - up * 0.42
+    const chestZ = hips + 0.06 + up * 0.51
+    p.ground(x, y, 0.082, 1.85 - legs * 0.95, 0.72, 0x584434, mat.leaf, a.angle)
+    for (const sign of [-1, 1]) {
+      const heel = -0.77 * (1 - legs)
+      const knee = heel * 0.5 + 0.28 * Math.sin(legs * Math.PI)
+      const kz = hips * 0.55 + 0.12 * Math.sin(legs * Math.PI)
+      const side = 0.13 * sign
+      rod(heel, side, 0.1, knee - heel, 0, kz - 0.1, 0.17, dark)
+      rod(knee, side, kz, -knee, 0, hips - kz, 0.18, shirt)
+      box(heel, side, 0.01, 0.22, 0.16, 0.14, dark)
+      const elbow = chestX - 0.22 + 0.44 * up
+      const ez = chestZ - 0.08 - 0.14 * up
+      rod(chestX, 0.2 * sign, chestZ, elbow - chestX, 0.14 * sign, ez - chestZ, 0.17, shirt)
+      rod(elbow, 0.34 * sign, ez, 0.34, 0, 0.02 - 0.12 * up, 0.119, flesh)
+      box(elbow + 0.32, 0.34 * sign, ez - 0.04, 0.16, 0.145, 0.1, flesh)
+      for (const delta of [-1, 0, 1])
+        rod(elbow + 0.38, 0.34 * sign + delta * 0.052, ez, 0.13, 0, knuckle, 0.044, cream)
+    }
+    for (let i = 0; i <= 5; i++) {
+      const v = i / 5
+      box(
+        chestX * v,
+        0,
+        hips + (chestZ - hips) * v - 0.11,
+        0.245,
+        0.394 + v * 0.077,
+        0.241,
+        i === 1 ? dark : shirt,
+      )
+    }
+    const neck = chestX + 0.25 - 0.21 * up
+    const skull = chestZ - 0.14 + up * 0.22
+    box(neck, 0, skull, 0.28, 0.31, 0.28, flesh)
+    box(neck, 0, skull + 0.168, 0.32, 0.35, 0.16, guard ? iron : 0x555142)
+    if (guard) box(neck, 0, skull + 0.14, 0.396, 0.415, 0.063, dark)
+    return
+  }
   p.ground(
     x + 0.38 * scale * crouch,
     y - 0.15 * scale * crouch,

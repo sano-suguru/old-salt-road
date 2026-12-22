@@ -1,3 +1,4 @@
+import { isPatch, patchStrength } from '../world/masonry'
 import { generatorVersion as latestGenerator } from '../world/version'
 import design from '../../data/design.json'
 import type { Fighter, Game, House, Kind, Pos, Stack } from '../game/model'
@@ -143,10 +144,14 @@ export function checkWorld(g: Game) {
           [c.draw, c.aggressor, c.quarry, c.victim, c.entry, c.mount, c.snack, c.special].every(
             (s) => s === undefined || text(s),
           ) &&
+          (c.prone === undefined ||
+            (flag(c.prone) && 'name' in p && (p.name === '歩く死者' || p.name === '元衛兵'))) &&
+          (c.rising === undefined ||
+            (c.prone === true && natural(c.rising) && c.rising >= 1 && c.rising <= 36)) &&
           (c.trail === undefined || (natural(c.trail) && c.trail < 8)) &&
           [c.lookAfter, c.lookSince, c.routeSince].every((n) => n === undefined || natural(n)) &&
           (c.waypoint === undefined || location(c.waypoint)) &&
-          [c.barked, c.warned, c.beast, c.eaten].every(flag) &&
+          [c.countered, c.barked, c.warned, c.beast, c.eaten].every(flag) &&
           [
             c.aim,
             c.death,
@@ -249,6 +254,7 @@ export function checkWorld(g: Game) {
       kinds.has(prop.kind) &&
         rect(prop) &&
         bounded(prop.hp, 0, 100000) &&
+        (!isPatch(prop) || (Number.isInteger(prop.hp) && prop.hp <= patchStrength)) &&
         (prop.house === undefined || houses.has(prop.house)) &&
         (prop.to === undefined || location(prop.to)) &&
         (prop.dock === undefined || location(prop.dock)) &&

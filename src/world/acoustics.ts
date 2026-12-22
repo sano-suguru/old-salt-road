@@ -1,5 +1,5 @@
 import type { Land, Noise, Pos } from '../game/model'
-import { intercept, isChannel, nearby } from './space'
+import { intercept, isChannel, lowPass, nearby } from './space'
 
 const distance = (a: Pos, b: Pos) =>
   a.floor === b.floor ? Math.hypot(a.x - b.x, a.y - b.y) : Infinity
@@ -12,7 +12,7 @@ function direct(g: Land, a: Pos, b: Pos) {
     { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, floor: a.floor },
     d / 2 + 0.001,
   )) {
-    if (!part.hp || isChannel(part) || intercept(a, b, part) === Infinity) continue
+    if (!part.hp || isChannel(part) || lowPass(part) || intercept(a, b, part) === Infinity) continue
     if ((part.kind === 'door' && !part.open) || (part.kind === 'window' && part.barred))
       attenuation += 5
     if (part.kind === 'stone' && part.name === '石柱') {

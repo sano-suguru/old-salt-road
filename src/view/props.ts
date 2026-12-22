@@ -93,6 +93,16 @@ function wall(p: Paint, b: Prop, home: House | undefined, cut: boolean) {
     }
     return
   }
+  if (b.kind === 'stone' && b.name === '支柱の隙間') {
+    const rise = (b.stage ?? 45) / 100
+    for (const side of [-1, 1]) {
+      part(side * (d / 2 - 0.09), 0, 0.18, 0.29, rise, oak, mat.wood)
+      part(side * (d / 2 - 0.09), 0.065, 0.2, 0.32, 0.068, iron)
+    }
+    part(0, rise, d + 0.1, 0.35, 0.25, wood, mat.wood)
+    for (const side of [-1, 1]) part(side * (d / 2 - 0.09), rise - 0.01, 0.092, 0.377, 0.27, iron)
+    return
+  }
   if (b.kind === 'stone' && !home) {
     part(0, 0, d, Math.min(w, h), b.name === '石壁' && !low ? 2.6 : 0.65, rock, mat.stone)
     return

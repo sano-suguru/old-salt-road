@@ -1,5 +1,5 @@
 import { houndTrail } from '../world/hunt'
-import { nearby } from '../world/space'
+import { nearby, blocked, barrier } from '../world/space'
 import { at } from '../world/terrain'
 import { distance, pos, sound, type Game, type Actor, type Pos, type Prop } from './model'
 
@@ -15,6 +15,11 @@ const den = at(fork.x, 454),
   corner = at(fork.x, front.y)
 const shortcut = [back, fork, den, fork, back]
 const around = [front, corner, fork, den, fork, corner, front]
+
+export function nearPatrol(a: Actor, p: Pos) {
+  const route = a.name === '死んだ猟犬' ? pack : a.combat?.warned ? around : shortcut
+  return route.some((point) => distance(point, p) <= 32)
+}
 
 function head(a: Actor, p: Pos) {
   const c = a.combat!
@@ -56,4 +61,38 @@ export function fleePack(g: Game, a: Actor) {
     c.trail = c.warned ? 3 : 2
     head(a, den)
   }
+}
+
+// 橋から南の浅瀬でトロールを見た犬は、いったん足を止める。
+// 戻る途中で岸の獲物を見直しても、渡りきるまではまた浅瀬へ向かわない。
+export function flankBank(g: Game, a: Actor, troll?: Actor) {
+  const c = a.combat!
+  if (troll) {
+    if (distance(troll.home, bridge) > 12 || distance(troll, troll.home) > 6 || a.x < 439)
+      return false
+    delete c.quarry
+    delete a.search
+    c.trail = 3
+    c.retreat = g.tick + 270
+    a.cooldown = 9
+  }
+  if ((c.retreat ?? 0) <= g.tick || distance(a, opposite) < 0.16) {
+    delete c.retreat
+    return false
+  }
+  if (distance(a, bridge) < 0.16) c.trail = 4
+  head(a, c.trail === 4 ? opposite : bridge)
+  return true
+}
+
+// 人狼は犬との間に壁がなく、その犬から離れる半歩も残っていないときだけ反撃。
+export function cornered(g: Game, a: Actor, dog: Actor) {
+  if (distance(a, dog) > 1.2 || barrier(g, a, dog)) return false
+  const away = Math.atan2(a.y - dog.y, a.x - dog.x)
+  for (let i = -3; i <= 3; i++) {
+    const dir = away + (i * Math.PI) / 8
+    const next = at(a.x + 0.48 * Math.cos(dir), a.y + 0.48 * Math.sin(dir), a.floor)
+    if (!blocked(g, next) && !barrier(g, a, next)) return false
+  }
+  return true
 }
