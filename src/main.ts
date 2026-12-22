@@ -38,6 +38,8 @@ const gl = canvas.getContext('webgl2', { antialias: false, alpha: false })
 let scene: ReturnType<typeof createScene> | undefined
 // 復旧時に窓が小さければ、描画できる大きさに戻るまで最初の転送を待つ。
 let needsFrame = false
+// 確定画面は現在の世界のものだけを使う。別枠やGPU復旧前の像は使わない。
+let hasPicture = false
 let game: Game | undefined,
   slot = 0,
   paused = true,
@@ -159,6 +161,7 @@ function pause() {
   paused = true
   silence()
   if (!savePending) write('notice', '')
+  still(game)
   menu.className = 'pause'
   const g = game,
     ready = !!view && !!gl && !gl.isContextLost() && !needsFrame,
@@ -262,6 +265,7 @@ function teach(g: Game, id: string, text: string) {
 function enter(g: Game, n: number) {
   hintUntil = 0
   game = g
+  hasPicture = false
   slot = n
   cx = g.player.x
   cy = g.player.y
@@ -289,6 +293,7 @@ function showTitle() {
   title(enter, () => !!scene)
 }
 function init() {
+  hasPicture = false
   try {
     if (gl) scene = createScene(gl)
   } catch (e) {
@@ -301,6 +306,7 @@ function resize() {
   const small = !view
   const w = Math.round(innerWidth * devicePixelRatio),
     h = Math.round(innerHeight * devicePixelRatio)
+  const changed = canvas.width !== w || canvas.height !== h
   if (w && h) {
     if (canvas.width !== w) canvas.width = w
     if (canvas.height !== h) canvas.height = h
@@ -309,6 +315,8 @@ function resize() {
   view =
     w && h && gl && !lost ? viewport(gl.drawingBufferWidth, gl.drawingBufferHeight) : viewport(w, h)
   if (needsFrame && view && !lost) verifyFrame()
+  // Canvas の寸法変更は転送先を消す。停止中は最後の640×360をそのまま再転送。
+  else if (changed && game && paused && view && !lost && hasPicture) scene?.redisplay()
   write(
     'warning',
     lost
@@ -346,6 +354,7 @@ function verifyFrame() {
     cx = game.player.x
     cy = game.player.y
     scene(game, { ...appearance(), x: cx, y: cy, alpha: 0 })
+    hasPicture = true
     // 復旧直後の一枚だけ調べる。毎フレームのGPU同期は避ける。
     if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR) scene = undefined
   } catch (e) {
@@ -674,11 +683,20 @@ function tick(g: Game) {
   if (g.player.hp <= 0) defeat(g, true)
   else if (resting && !g.player.rest) void record()
 }
+// 保存直後の死や最初の描画前の停止でも、手前の画面だけを出さない。
+// 音や操作案内を消費せず、補間や入力処理を始める前の世界を映す。
+function still(g: Game) {
+  if (hasPicture || !view || !scene || needsFrame || gl?.isContextLost()) return
+  scene(g, { ...appearance(), x: cx, y: cy, alpha: 0 })
+  hasPicture = true
+  backdrop.hidden = true
+}
 function defeat(g: Game, first = false) {
   reset()
   close()
   silence()
   paused = true
+  still(g)
   const d = panel('谷に帰る', pause, 'defeat')
   const job = chooseJob(d, true)
   d.append(
@@ -719,6 +737,7 @@ function draw(g: Game, alpha: number) {
     ...(risk ? { risk } : {}),
     ...(plan ? { preview: { ...plan.b, open: !plan.error } } : {}),
   })
+  hasPicture = true
   const subtitle = listen(g, angle, settings.effects / 100, settings.ambient / 100, !!pane)
   const room = inside(g, p)
   write('place', area(p) + (room ? '　／　' + room.name : ''))
@@ -826,8 +845,13 @@ function draw(g: Game, alpha: number) {
 }
 function frame(now: number) {
   requestAnimationFrame(frame)
-  if (!game || paused || !view || !scene) return
-  if (canvas.width !== Math.round(innerWidth * devicePixelRatio)) resize()
+  if (!game || !scene) return
+  if (
+    canvas.width !== Math.round(innerWidth * devicePixelRatio) ||
+    canvas.height !== Math.round(innerHeight * devicePixelRatio)
+  )
+    resize()
+  if (paused || !view || !scene) return
   const g = game
   const delta = Math.max(0, now - last)
   budget.measure(delta)

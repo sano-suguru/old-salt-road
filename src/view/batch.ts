@@ -418,7 +418,8 @@ export function pipeline(gl: WebGL2RenderingContext) {
     oldY = 0,
     cx = 0,
     cy = 0
-  return (
+  const redisplay = () => present(gl, frame)
+  function draw(
     batch: Batch,
     opaque: number,
     camera: { x: number; y: number; k: number; angle: number },
@@ -436,7 +437,7 @@ export function pipeline(gl: WebGL2RenderingContext) {
     wetStart = 0,
     wetEnd = 0,
     sky?: { start: number; end: number; strength: number },
-  ) => {
+  ) {
     const { x, y, k, angle } = camera
     const p = projection(angle, k),
       delta = p.project(x, y, 0),
@@ -575,6 +576,7 @@ export function pipeline(gl: WebGL2RenderingContext) {
       gl.depthMask(true)
       gl.disable(gl.BLEND)
     }
-    present(gl, frame)
+    redisplay()
   }
+  return Object.assign(draw, { redisplay })
 }

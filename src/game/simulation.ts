@@ -130,7 +130,7 @@ export function respawn(g: Game, job: Job) {
   g.player = player(job, at, true)
   if (bed) g.player.bed = bed.id
   for (const s of g.player.items) s.id = uid(g)
-  notify(g, '手元には粗衣と空の肩袋が残った')
+  notify(g, '粗衣と空の肩袋で再出発')
 }
 
 export type Controls = {
