@@ -80,7 +80,7 @@ WebGL 2 と IndexedDB が使えるブラウザで「世界を選ぶ」→「新�
 
 `OSR_EXPEDITION=1 OSR_CHECKPOINTS=1 pnpm test tests/expedition.test.ts --maxWorkers=1` で、村から六つの地下を回る従士の移動試験を実行します。街道に出る前の記録は `coverage/expedition/` に保存されます。同じ生成版と条件で、例えば砦から再検査するときは `OSR_FROM=BC` を加えます。途中からの再検査は27節の通し試験には含めません。帰宅まで記録した後に `OSR_CARGO=1 pnpm test:release` を実行すると、舟と荷車に乗ったままの記録も製品ビルドに読み込み、移動してから積み荷を検査します。
 
-`pnpm test:soak` は実時間を使います。シード518の農家の室内から始め、四方位の移動、カメラと品質切替、一分ごとの書き出し、最後の保存再開を行います。経過は `coverage/soak-results/` に出力します。`OSR_SECONDS=12 pnpm test:soak` は起動と操作の予行用です。
+`pnpm test:soak` は実時間を使います。シード518の農家の室内から始め、四方位の移動、カメラと品質切替、一分ごとの書き出し、最後の保存再開を行います。毎回、製品のWebGL投影から方位と倍率を読み、軽量設定、経過時間、位置、体力とともに `coverage/soak-results/` 以下の `walk.jsonl` に出力します。`OSR_SECONDS=12 pnpm test:soak` は起動と操作の予行、`OSR_SECONDS=24 pnpm test:soak` は短い歩行を24回繰り返す予行です。停止・設定・書き出しの時間は別にかかります。
 
 `OSR_HOME=30 pnpm test tests/homelife.test.ts --maxWorkers=1` で、30日間の農家暮らしを徒歩で進めます。戦闘・設備を含むCPU試験で、保存先は `coverage/homelife/` です。`OSR_HOME=practice` では装備を失った後の再建だけを予行し、`OSR_HOME_FROM=20 OSR_HOME=21` では19日目の保存から2日間再試験します。
 
