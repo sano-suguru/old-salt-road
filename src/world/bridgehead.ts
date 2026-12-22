@@ -4,7 +4,7 @@ import { InvalidLayout } from './alternative'
 import { path } from './approach'
 import { worldRoll } from './random'
 import { barrier, blocked, inside, nearby } from './space'
-import { at } from './terrain'
+import { at, churchyard } from './terrain'
 import { villageVersion } from './version'
 
 // 08B・14。手前の横道は石垣の陰から石橋と南の浅瀬へ。墓地の南は搬入口に続く。
@@ -92,9 +92,11 @@ export function bridgehead(g: Land, seed: number) {
     settle(id(group[i]!), point, Math.PI - (i === 0 ? 0.67 : 0.08))
 
   // 北列の墓標の前で土が掘り返されている。中央の列間は両隣から見通せる。
-  put('churchyard-north', '墓地の石塀', 586.5, 1480.5, 13.4, 0.44)
-  for (const x of [580, 593]) put('churchyard-side-' + x, '墓地の石塀', x, 1483.5, 0.44, 6)
-  for (const x of [583, 590]) put('churchyard-screen-' + x, '墓地の石塀', x, 1489.2, 5, 0.44)
+  put('churchyard-north', '墓地の石塀', 586.5, churchyard.north, 13.4, 0.44)
+  for (const x of [churchyard.west, churchyard.east])
+    put('churchyard-side-' + x, '墓地の石塀', x, 1483.5, 0.44, 6)
+  for (const x of [583, 590])
+    put('churchyard-screen-' + x, '墓地の石塀', x, churchyard.south, 5, 0.44)
   const yard = choose(
     'churchyard',
     [
