@@ -203,20 +203,39 @@ export function intercept(a: Pos, b: Pos, p: Prop) {
 }
 export function barrier(g: Land, a: Pos, b: Pos, mode: Mode = 'walk', crawl = false) {
   if (a.floor !== b.floor) return undefined
+  // 交差する部材は必ず線分を直径とした円に触れる。候補配列を作らず、
+  // nearbyと同じ円の格子・初出順のまま、最初の遮蔽物だけを求める。
+  const r = Math.hypot(b.x - a.x, b.y - a.y) / 2 + 0.00001
+  const cx = (a.x + b.x) / 2,
+    cy = (a.y + b.y) / 2
+  const minX = Math.floor((cx - r) / 4),
+    maxX = Math.floor((cx + r) / 4)
+  const minY = Math.floor((cy - r) / 4),
+    maxY = Math.floor((cy + r) / 4)
+  const { cells } = index(g)
   let first: Prop | undefined,
     t = Infinity
-  for (const p of nearby(
-    g,
-    { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, floor: a.floor },
-    Math.hypot(b.x - a.x, b.y - a.y) / 2 + 0.00001,
-  )) {
-    if (!solid(p, mode, crawl)) continue
-    const contact = intercept(a, b, p)
-    if (contact < t) {
-      t = contact
-      first = p
+  for (let x = minX; x <= maxX; x++)
+    for (let y = minY; y <= maxY; y++) {
+      const bucket = cells.get(key(x, y, a.floor))
+      if (!bucket) continue
+      for (const p of bucket) {
+        if (
+          Math.abs(p.x - cx) - p.w / 2 > r ||
+          Math.abs(p.y - cy) - p.h / 2 > r ||
+          p.floor !== a.floor ||
+          !solid(p, mode, crawl)
+        )
+          continue
+        if ((x !== minX && p.x - p.w / 2 < x * 4) || (y !== minY && p.y - p.h / 2 < y * 4)) continue
+        const contact = intercept(a, b, p)
+        if (contact < t) {
+          if (contact === 0) return p
+          t = contact
+          first = p
+        }
+      }
     }
-  }
   return first
 }
 

@@ -1,6 +1,16 @@
 import { expect, test } from 'vitest'
 import type { Land, Pos, Prop } from '../src/game/model'
-import { addProp, barrier, blocked, gap, move, nearby, relocate } from '../src/world/space'
+import {
+  addProp,
+  barrier,
+  blocked,
+  gap,
+  intercept,
+  move,
+  nearby,
+  relocate,
+  solid,
+} from '../src/world/space'
 import { at, water } from '../src/world/terrain'
 import { savedVillage } from './saveFixture'
 
@@ -139,4 +149,30 @@ test('同じ地物を共有する地図は移動を共有し、同数の別配�
   expect(nearby(g, after, 0)).not.toContain(b)
   expect(nearby(g, before, 0)).toContain(g.props[0])
   expect(nearby(other, after, 0)).toContain(b)
+})
+
+test('21B　線分を遮る最初の部材と同距離の順序が円内の全候補を調べた時と一致する', () => {
+  const g = floorPlan()
+  const low = g.props[5]!
+  Object.assign(low, { kind: 'stone', name: '支柱の隙間', stage: 45 })
+  for (let i = 0; i < 250; i++) {
+    const a = at(500 + ((i * 17) % 128) / 8, 1499 + ((i * 7) % 96) / 8, i % 3 === 0 ? -1 : 0)
+    const b =
+      i % 13 === 0 ? a : at(i % 2 ? a.x : 500 + (i % 16), i % 5 ? 1500 + (i % 11) : a.y, a.floor)
+    const r = Math.hypot(b.x - a.x, b.y - a.y) / 2 + 0.00001
+    const ordered = scan(g, at((a.x + b.x) / 2, (a.y + b.y) / 2, a.floor), r)
+    for (const mode of ['walk', 'shot', 'sight'] as const) {
+      const crawl = i % 2 === 0
+      let t = Infinity,
+        first: Prop | undefined
+      for (const p of ordered) {
+        const contact = intercept(a, b, p)
+        if (contact < t && solid(p, mode, crawl)) {
+          t = contact
+          first = p
+        }
+      }
+      expect(barrier(g, a, b, mode, crawl)).toBe(first)
+    }
+  }
 })
