@@ -28,7 +28,7 @@ import { building, land } from './country'
 import { sight, missile } from './aim'
 import { asleep } from './bedding'
 import { feet, figure } from './figures'
-import { Occlusion } from './lighting'
+import { Occlusion, sun } from './lighting'
 import { freight } from './freight'
 import { fallWarning, prop, prune } from './props'
 import { cutGutter, weather } from './weather'
@@ -267,8 +267,7 @@ export function compose(draw: Draw, limitBackground = trim) {
       )
         cut.add(b.id)
     }
-    const hour = (g.time / 3600) % 24,
-      day = player.floor ? 0 : Math.max(0, Math.min(1, hour - 5.5, 19.5 - hour))
+    const day = player.floor ? 0 : sun(g.time)
     const wind = player.floor ? 0 : windPhase(g.time)
     const bank = Math.floor(wind * 50) / 50
     let state = [

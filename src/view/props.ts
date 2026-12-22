@@ -2,6 +2,7 @@ import { caskRail } from './tavern'
 import { tavernVersion } from '../world/version'
 import { coppice } from './hunt'
 import { placard } from './placard'
+import { lantern, townLamp } from './lantern'
 import { cistern } from './cistern'
 import { appleTree } from './pippin'
 import { scarp } from '../world/elevation'
@@ -272,6 +273,10 @@ export function prop(
     }
     case 'hearth':
     case 'torch': {
+      if (townLamp(b)) {
+        lantern(p, g, b, attackers)
+        break
+      }
       const torch = b.kind === 'torch'
       if (torch) {
         p.box(x, y, 0, 0.123, 0.123, 1.6, wood)

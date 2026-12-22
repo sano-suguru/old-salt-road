@@ -13,6 +13,7 @@ export default defineConfig({
     'porch.gallery.ts',
     'landmark.gallery.ts',
     'steeple.gallery.ts',
+    'lantern.gallery.ts',
   ],
   outputDir: 'coverage/terrain',
 })
