@@ -9,10 +9,30 @@ import { exchange, exchangePlan } from './inventory'
 import { wisp } from './ecology'
 
 const day = 86400
-const offers = new Map<string, [string, number, string, number, string]>([
-  ['炭焼き', ['cooked', 1, 'whetstone', 1, '山の火なら、朝に水車が回ると出るよ']],
-  ['車大工', ['plank', 3, 'wheel', 1, 'あの坂は、空の車でも二人で押した']],
-  ['渡守', ['bread', 1, 'rope', 2, '舟を出す前に、水を叩いてみな']],
+const offers = new Map<string, [string, number, string, number, string, string]>([
+  [
+    '炭焼き',
+    [
+      'cooked',
+      1,
+      'whetstone',
+      1,
+      '山の火なら、朝に水車が回ると出るよ',
+      '銅山の炉は、朝八時から夕方四時さ',
+    ],
+  ],
+  [
+    '車大工',
+    [
+      'plank',
+      3,
+      'wheel',
+      1,
+      'あの坂は、空の車でも二人で押した',
+      '市場から南へ、車道を行きゃ荷揚げ場だ',
+    ],
+  ],
+  ['渡守', ['bread', 1, 'rope', 2, '舟を出す前に、水を叩いてみな', '浅瀬の縄が張ったら、岸へ戻れ']],
 ])
 export function isThreat(a: Actor) {
   return (
@@ -39,12 +59,13 @@ function threatened(g: Game, a: Actor) {
   return true
 }
 
+const nextTrade = '次は朝六時に来てくれ'
 function refusal(g: Game, a: Actor) {
   if (a.hp <= 0) return 'もう返事はない'
   if (a.offended === Math.floor(g.time / day)) return '今日は顔を見せるな'
   if ((a.refugeUntil ?? 0) > g.tick || threatened(g, a)) return '今は逃げろ'
   if (g.player.cooldown || g.player.hit || g.player.stun) return '戦闘中は交換できない'
-  if (a.traded === Math.floor((g.time - 21600) / day)) return '次は朝六時に来てくれ'
+  if (a.traded === Math.floor((g.time - 21600) / day)) return nextTrade
   return ''
 }
 // 選択中も時間は進む。交換品の引き渡しは最後のクリックまで行わない。
@@ -60,10 +81,18 @@ export function canTrade(g: Game, a: Actor) {
 export function residentActions(g: Game, a: Actor) {
   const offer = offers.get(a.name)
   if (!offer || a.hp <= 0) return []
-  const [take, n, give, m, story] = offer
-  const talk = { name: '土地の話を聞く', run: () => notify(g, `${a.name}「${story}」`) }
+  const [take, n, give, m, story, clue] = offer
+  // 11A。品を渡さなくても話を最後まで聞ける。交換の帰り際は要点と重量を残す。
+  const talk = {
+    name: '土地の話を聞く',
+    run: () => notify(g, `${a.name}「${story}。${clue}」`, 180),
+  }
   const reason = refusal(g, a)
-  if (reason) return [talk, { name: reason, run: () => notify(g, reason) }]
+  if (reason) {
+    const reply = { name: reason, run: () => notify(g, reason) }
+    // 一日の交換を終えた後も、避難中や戦闘中でなければ話せる。
+    return reason === nextTrade ? [talk, reply] : [reply]
+  }
   // 期限内の食品と足元の束を、実際の引き渡しと同じ規則で選ぶ。
   // life.actions は確定時に表示と支払う現物を照合する。
   const cost = { [take]: n }
@@ -84,7 +113,7 @@ export function residentActions(g: Game, a: Actor) {
       run: () => {
         if (refusal(g, a) || !exchange(g, cost, goods, false, true)) return
         a.traded = Math.floor((g.time - 21600) / day)
-        notify(g, `${a.name}「${story}」　${weight}`)
+        notify(g, `${a.name}「${clue}」　${weight}`, 150)
       },
     },
   ]

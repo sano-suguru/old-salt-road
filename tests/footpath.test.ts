@@ -117,6 +117,83 @@ test('06A　以前歩いて囲んだ場所でも、端の未踏部分が少し�
   expect(other[8]).toEqual(a)
 })
 
+test('06A　30度の扇形の途中、東西の軸でも、円周にわずかな隙間があれば足跡を残す', () => {
+  const here = at(500, 1500)
+  const rim = (angle: number) => at(here.x + 20 * Math.cos(angle), here.y + 20 * Math.sin(angle))
+  const half = Math.acos(20 / 48)
+  for (const angle of [0, Math.PI, 0.25, -0.25, Math.PI - 0.25, -Math.PI + 0.25]) {
+    // 3点のうち2点の円弧が角度angleで接する位置の両側を試す。
+    const edge = (delta: number): Track[] => [
+      rim(angle - half - delta),
+      rim(angle + half + delta),
+      rim(angle + Math.PI),
+    ]
+    const covered = edge(-1e-6)
+    traceStep(covered, here)
+    expect(covered).toHaveLength(3)
+    const open = edge(1e-6)
+    traceStep(open, here)
+    expect(open[3]).toEqual(here)
+    // 一歩の片方の端だけが覆われていてもその線は残す。
+    const beyond = at(here.x + Math.cos(angle) * 0.01, here.y + Math.sin(angle) * 0.01)
+    traceStep(covered, beyond, here)
+    expect(covered[3]).toEqual({ ...here, end: beyond })
+    const returning = edge(-1e-6)
+    traceStep(returning, here, beyond)
+    expect(returning[3]).toEqual({ ...beyond, end: here })
+  }
+})
+
+test('06A　一歩の両端に古い点があっても途中を確認する。真西をまたぐ円弧は連続して扱う', () => {
+  const a = at(500, 1499.95)
+  const b = at(500, 1500.05)
+  // 中点の東西24 mは両端から24 mより遠い。
+  const separate: Track[] = [a, b]
+  traceStep(separate, b, a)
+  expect(separate[2]).toEqual({ ...a, end: b })
+  // 西の古い円への方角はこの一歩の途中で +π と -π をまたぐ。
+  const angle = Math.PI - 2 * Math.acos(20 / 48) + 0.01
+  const west: Track[] = [
+    at(480, 1500),
+    at(500 + 20 * Math.cos(angle), 1500 + 20 * Math.sin(angle)),
+    at(500 + 20 * Math.cos(angle), 1500 - 20 * Math.sin(angle)),
+  ]
+  traceStep(west, b, a)
+  traceStep(west, a, b)
+  expect(west).toHaveLength(3)
+})
+
+test('06A・23　帰宅後、棚や寝具へ少しずつ経路をずらして歩いても同じ家の記録を重ね続けない', () => {
+  const g = room()
+  let p = at(511, 1504)
+  // 先に同じ32 m区画の屋外を歩いたときの記録。
+  g.visited = Array.from({ length: 16 }, (_, i) => at(510 - i / 4, 1510))
+  const old = structuredClone(g.visited)
+  let resumed: Track[] | undefined
+  for (let round = 1; round <= 60; round++) {
+    for (const [x, y] of [
+      [510, 1501.15],
+      [512, 1500.35],
+      [511.9, 1503.6],
+      [510.8, 1503.3],
+    ] as const) {
+      const a = p
+      const b = at(x + 0.16 * Math.sin(round * 0.61 + y), y + 0.16 * Math.cos(round * 0.37 + x))
+      const steps = Math.ceil((distance(a, b) * 30) / 2.2)
+      for (let i = 1; i <= steps; i++) {
+        const next = at(a.x + ((b.x - a.x) * i) / steps, a.y + ((b.y - a.y) * i) / steps)
+        traceStep(g.visited, next, p)
+        if (resumed) traceStep(resumed, next, p)
+        p = next
+      }
+    }
+    if (round === 30) resumed = parse(JSON.stringify(g)).visited
+  }
+  expect(g.visited.slice(0, old.length)).toEqual(old)
+  expect(resumed).toEqual(g.visited)
+  expect(g.visited.length - old.length).toBeLessThan(70)
+})
+
 test('06A　広域の地名を歩いた線の上に記す。地域境と地下から町の位置を推測しない', () => {
   const v: Track[] = [at(510, 1510), at(1030, 1510), at(1550, 1530, -1)]
   expect(settlements(v)).toEqual([{ ...v[0], name: '石橋村' }])

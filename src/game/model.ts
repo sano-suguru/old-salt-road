@@ -210,9 +210,9 @@ export function remains(g: Game, a: Actor, at = g.time) {
     (a.diedAt === undefined || at < a.diedAt + 48 * 3600)
   )
 }
-export function notify(g: Game, message: string) {
+export function notify(g: Game, message: string, ticks = 90) {
   g.notice = message
-  g.until = g.tick + 90
+  g.until = g.tick + ticks
 }
 // 発声後、同じ固定更新の打撃で構えが消えたり位置が動いたりする。音の履歴には参照を保存しない。
 const callers = new WeakMap<Noise, Actor>()

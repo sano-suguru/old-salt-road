@@ -65,28 +65,81 @@ function sectors(c: Pos, a: Pos, b: Pos) {
   return ends & ((ends << 1) | (ends >>> 11))
 }
 
+// 古い円が今回の円周を覆う角度を昇順に保つ。隣り合う範囲に隙間があれば残す。
+const turn = Math.PI * 2
+type Arc = { start: number; end: number }
+
+function addArc(arcs: Arc[], start: number, end: number) {
+  let i = 0
+  while (i < arcs.length && arcs[i]!.end < start) i++
+  const first = arcs[i]
+  if (!first || first.start > end) {
+    arcs.splice(i, 0, { start, end })
+    return false
+  }
+  first.start = Math.min(first.start, start)
+  first.end = Math.max(first.end, end)
+  while (i + 1 < arcs.length && arcs[i + 1]!.start <= first.end) {
+    first.end = Math.max(first.end, arcs[i + 1]!.end)
+    arcs.splice(i + 1, 1)
+  }
+  return first.start === 0 && first.end === turn
+}
+
+// 中心間距離dなら、半径Rの等しい二円は中心方向から左右acos(d / 2R)で交わる。
+// 中心が一致すれば全周。一歩の両端で共通する角度だけを使い、途中の扇形も保証する。
+function overlap(arcs: Arc[], c: Pos, a: Pos, b: Pos) {
+  const ax = c.x - a.x,
+    ay = c.y - a.y,
+    bx = c.x - b.x,
+    by = c.y - b.y
+  const da = ax * ax + ay * ay,
+    db = bx * bx + by * by
+  if (Math.max(da, db) > reachMetres ** 2) return false
+  if (!da && !db) return true
+  const from = da ? Math.atan2(ay, ax) : Math.atan2(by, bx)
+  let to = db ? Math.atan2(by, bx) : from
+  if (to - from > Math.PI) to -= turn
+  if (from - to > Math.PI) to += turn
+  const u = da ? Math.acos(Math.sqrt(da) / (2 * reachMetres)) : Math.PI
+  const v = db ? Math.acos(Math.sqrt(db) / (2 * reachMetres)) : Math.PI
+  const start = Math.max(from - u, to - v),
+    end = Math.min(from + u, to + v)
+  if (end <= start) return false
+  if (end < 0) return addArc(arcs, start + turn, end + turn)
+  if (start < 0) return addArc(arcs, 0, end) || addArc(arcs, start + turn, turn)
+  return addArc(arcs, start, end)
+}
+
 // 始点から24 mで線を分ける。前後1区画だけ調べれば、逆走時にも同じ線を見つけられる。
 function already(history: Track[], a: Pos, b: Pos) {
   const cells = index(history)
   const id = district(a)
-  // 何度も往復した村だけで調査が膨れないよう、各区画の初めの8区間から重なりを調べる。
-  // 見落とした場合は新しい線をそのまま残す。
+  // まず逆走と、各区画の直近8本の30度ごとの重なりを調べる。
+  // 境目が扇形の途中にある場合や壁際で少しずつずれた往復は、円弧で確かめる。
   let covered = 0
-  for (let y = -districtColumns; y <= districtColumns; y += districtColumns)
-    for (let x = -1; x <= 1; x++) {
-      const group = cells.get(id + x + y)
-      if (!group) continue
-      for (let i = 0; i < group.length; i++) {
-        const v = group[i]!
-        if (v.floor !== a.floor) continue
-        if (onTrack(v, a) && (a === b || onTrack(v, b))) return true
-        if (i < 8) {
-          covered |= sectors(v, a, b)
-          if (v.end) covered |= sectors(v.end, a, b)
-          if (covered === 0xfff) return true
+  for (let pass = 0; pass < 2; pass++) {
+    const arcs: Arc[] | undefined = pass ? [] : undefined
+    for (let y = -districtColumns; y <= districtColumns; y += districtColumns)
+      for (let x = -1; x <= 1; x++) {
+        const group = cells.get(id + x + y)
+        if (!group) continue
+        for (let i = group.length - 1; i >= 0; i--) {
+          const v = group[i]!
+          if (v.floor !== a.floor) continue
+          if (arcs) {
+            if (overlap(arcs, v, a, b) || (v.end && overlap(arcs, v.end, a, b))) return true
+            continue
+          }
+          if (onTrack(v, a) && (a === b || onTrack(v, b))) return true
+          if (i >= group.length - 8) {
+            covered |= sectors(v, a, b)
+            if (v.end) covered |= sectors(v.end, a, b)
+            if (covered === 0xfff) return true
+          }
         }
       }
-    }
+  }
   return false
 }
 
