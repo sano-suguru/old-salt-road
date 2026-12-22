@@ -14,6 +14,11 @@ export function treads({ x, y, w, h }: Prop, emit: Box) {
 export function nosings(x: number, y: number, emit: Box) {
   for (let j = 4; j >= 0; j--) emit(x, y - 0.602 + j * 0.28, 0.153 + j * 0.089, 1.289, 0.06, 0.038)
 }
+// 貯炭庫。平らな五段に続いて荷を引き上げる二本の板と横桟。
+export const skid = { offset: 0.46, half: 0.135, start: 0.62, top: 0.46, run: 2.65, fall: 0.424 }
+export function ties(x: number, y: number, emit: Box) {
+  for (let i = 0; i < 5; i++) emit(x, y + 0.89 + i * 0.51, 0.027, 1.44, 0.194, 0.36 - i * 0.08)
+}
 export const stoneDeck = 0.006
 const logBridge = crossings.find((b) => b.name === '林の小橋')!
 export const deck = [logBridge.x, logBridge.y, 0.01, 8.4, 2.1] as const
@@ -38,13 +43,26 @@ export function surface(g: Game, pr: ReturnType<typeof projection>, base: Pos): 
     const front = Math.min(u + du, v + dv, z + rise)
     if (front > nearest && front >= Math.max(u - du, v - dv, z)) nearest = front
   }
-  // 一番高い地下の段鼻でも、床面上で視線がずれる距離は0.8 m未満。
-  for (const b of nearby(g, base, 0.8)) {
+  // 地下の段鼻のずれは0.8 m未満。地上は搬出板の裾も候補に含める。
+  for (const b of nearby(g, base, base.floor ? 0.8 : 2.75)) {
     if (!b.hp) continue
     if (b.kind === 'floor') check(b.x, b.y, -0.07, b.w, b.h, 0.15)
     if (b.kind !== 'stairs') continue
     if (b.floor === -1 && g.generatorVersion >= 5 && b.id.includes('-cellar-'))
       nosings(b.x, b.y, check)
+    if (!b.floor && b.id === 'A-cellar-6') {
+      ties(b.x, b.y, check)
+      // 斜面と、床からカメラへ戻る直線の交点。板の間から見える土は残す。
+      const slope = skid.fall / skid.run
+      const z = (skid.top - slope * (base.y - b.y - skid.start)) / (1 + slope * d.y)
+      if (
+        z > nearest &&
+        z <= skid.top &&
+        z >= skid.top - skid.fall &&
+        Math.abs(Math.abs(base.x + d.x * z - b.x) - skid.offset) <= skid.half
+      )
+        nearest = z
+    }
     treads(b, check)
     check(b.x, b.y, landing, b.w, b.h, 0)
   }

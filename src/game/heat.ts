@@ -12,13 +12,17 @@ export function inSteam(p: Pos, b: Pos) {
   )
 }
 export const heatingTime = 1800
+// 固定更新の時計と同じ1/5秒単位で差を取る。30分ちょうどで再操作しても切替前の熱を持ち越さない。
+export function intakeTime(b: Prop, time: number) {
+  return (Math.round(time * 5) - Math.round((b.ready ?? 0) * 5)) / 5
+}
 // 取水板を途中で戻しても、切り替え前に石が持っていた熱が瞬時に反転しない。
 export function warm(b: Prop, time: number) {
   if (!b.hp) return false
-  if (time - (b.ready ?? 0) >= heatingTime) return !!b.open
+  if (intakeTime(b, time) >= heatingTime) return !!b.open
   return b.stage === undefined ? !b.open : !!b.stage
 }
 export function blowing(b: Prop, time: number) {
   const hour = (time / 3600) % 24
-  return !!b.open && warm(b, time) && time - (b.ready ?? 0) >= heatingTime && hour >= 8 && hour < 16
+  return !!b.hp && !!b.open && intakeTime(b, time) >= heatingTime && hour >= 8 && hour < 16
 }

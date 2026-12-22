@@ -6,6 +6,7 @@ import { clock, ticksPerHour, warningTicks, skyClock, interval } from './sky'
 import { changed } from '../world/district'
 import { blowing, inSteam, vent, warm } from './heat'
 import { covered, dripTicks, outlet } from '../world/rain'
+import { throughGrate } from '../world/grate'
 import { advanceBell, linkedBell, pin, ringBell } from './bell'
 import { hut } from './hut'
 import { worldRoll } from '../world/random'
@@ -514,8 +515,7 @@ function facility(g: Game, p: Prop): Choice[] {
     case '町の雨樋':
       return [
         choice(p.open ? '樋を戻す' : '鎖を引いて路地へ流す', () => {
-          p.open = !p.open
-          splash(g, p)
+          divert(g, p)
           notify(g, p.open ? '樋を路地に向けた' : '樋を戻した')
         }),
       ]
@@ -716,6 +716,31 @@ function forgeActive(g: Game, at = g.time) {
 
 function splash(g: Game, p: Prop) {
   if (g.weather === '雨' && p.hp > 0) sound(g, outlet(p), '落水', 12)
+}
+function divert(g: Game, p: Prop) {
+  const previous = outlet(p)
+  p.open = !p.open
+  if (g.weather !== '雨' || p.hp <= 0) return
+  // 自然落水と鎖が同じ固定更新に重なれば、次の聞き取りまでにその一滴を移す。
+  const i = g.noises.findLastIndex(
+    (n) =>
+      n.tick === g.tick &&
+      n.name === '落水' &&
+      n.floor === p.floor &&
+      n.x === previous.x &&
+      n.y === previous.y,
+  )
+  if (i < 0) {
+    splash(g, p)
+    return
+  }
+  const drop = g.noises[i]!
+  drop.x = outlet(p).x
+  // 格子を通った分は地上の音の直後にだけある。移動で届かなくなる場合もある。
+  const next = g.noises[i + 1]
+  const count = next?.name === '落水' && next.tick === g.tick && next.floor !== p.floor ? 1 : 0
+  const echo = throughGrate(g, drop)
+  g.noises.splice(i + 1, count, ...(echo ? [echo] : []))
 }
 function advanceMachines(g: Game) {
   for (const p of facilities(g)) {
