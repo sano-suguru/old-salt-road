@@ -1,11 +1,12 @@
 import { body, contact, timber } from './contacts'
 import { raiseSledge, strikeStone, recovery } from './masonry'
 import { offset, sweepStop } from './sweep'
+import { shaftSurface } from './pins'
 import { changed } from '../world/district'
 import { touchdown, traceShot } from './airspace'
 import { water } from '../world/terrain'
 import design from '../../data/design.json'
-import { addProp, barrier, blocked, move } from '../world/space'
+import { addProp, barrier, blocked, intercept, move } from '../world/space'
 import {
   distance,
   notify,
@@ -61,11 +62,11 @@ function spend(g: Game, amount: number) {
   p.regen = 21
   return true
 }
-export function breakPart(g: Game, d: Prop, damage: number, source: Pos = g.player, tip: Pos = d) {
+export function breakPart(g: Game, d: Prop, damage: number, source: Pos = g.player, point?: Pos) {
   if (d.kind === 'stone' || d.hp <= 0 || (d.open && d.kind === 'door')) return
   // 窓枠は板を外した後も通行を止める。板の耐久だけを削る。
   if (d.kind === 'window' && !d.reinforced) return
-  timber(g, d, source, tip)
+  timber(g, d, source, point)
   d.hp = Math.max(0, d.hp - damage)
   if (d.kind === 'window' && d.hp <= 24) {
     d.hp = 24
@@ -76,7 +77,7 @@ export function breakPart(g: Game, d: Prop, damage: number, source: Pos = g.play
     return
   }
   if (d.hp) {
-    sound(g, d, '戸を叩く', 9)
+    sound(g, d, d.kind === 'door' ? '戸を叩く' : '木を叩く', 9)
     return
   }
   changed(g, d)
@@ -232,7 +233,7 @@ function swipe(g: Game, w: Weapon, item: Stack, elapsed: number, duration: numbe
   const p = g.player,
     arc = w.arcDeg!,
     limit = ['sword', 'poleaxe', 'greatsword'].includes(w.id) ? 2 : 1
-  if (hits.length >= limit) return
+  if (item.wear === 0 || hits.length >= limit) return
   const sweep = p.angle + (((elapsed + 0.5) / duration - 0.5) * arc * Math.PI) / 180
   const reach = w.rangeM
   const wide = w.id === 'greatsword' || w.id === 'poleaxe'
@@ -258,12 +259,17 @@ function swipe(g: Game, w: Weapon, item: Stack, elapsed: number, duration: numbe
       if (delta > 1e-10 || (Math.abs(delta) <= 1e-10 && cut.d <= distance(p, a))) continue
     }
     impact(g, w, a, p, hits.length ? 0.5 : 1)
-    if (!hits.length) wear(item)
+    // 命中ごとに消耗する。最後の一回で折れたら、そのtick内も次の相手に届かない。
+    wear(item)
     hits.push(a.id)
-    if (hits.length >= limit) return
+    if (item.wear === 0 || hits.length >= limit) return
   }
   const tip = forward(p, sweep, reach)
-  const wall = cut?.wall ?? barrier(g, p, tip)
+  // 手斧はこのコマの刃の中心を優先する。脇の石組みにかすっても戸に届く。
+  // 中心線の間に入る18 cm角の支柱も、扇形の残りで拾う。
+  const center = cut ? undefined : barrier(g, p, tip)
+  const edge = cut ?? (!center && w.id === 'axe' ? sweepStop(g, start, span, reach) : undefined)
+  const wall = center ?? edge?.wall
   if (
     !wall &&
     (w.id === 'staff' || w.id === 'club') &&
@@ -277,12 +283,15 @@ function swipe(g: Game, w: Weapon, item: Stack, elapsed: number, duration: numbe
     (w.id === 'axe' || w.id === 'poleaxe') &&
     (['door', 'wall', 'post'].includes(wall.kind) || (wall.kind === 'window' && wall.reinforced))
   ) {
+    const bonus = p.job === '工兵' && (wall.kind === 'door' || wall.kind === 'wall')
     breakPart(
       g,
       wall,
-      w.id === 'poleaxe' ? 18 : p.job === '工兵' ? 15 : 10,
+      w.id === 'poleaxe' ? 18 : bonus ? 15 : 10,
       p,
-      cut ? forward(p, start + cut.angle, reach + 0.001) : tip,
+      edge
+        ? forward(p, start + edge.angle, edge.d)
+        : forward(p, sweep, reach * intercept(p, tip, wall)),
     )
     wear(item)
     hits.push(wall.id)
@@ -496,7 +505,7 @@ function flight(g: Game, shot: Shot) {
   let noise = splash ? '石の着水音' : w.id === 'sling' ? '石が砕ける' : '着弾'
   if (target && body(target) === 'blood') noise = target.hp ? '肉を打つ' : '倒れる'
   if (!target && wall) {
-    const wood = ['wall', 'door', 'post', 'tree', 'apple', 'window'].includes(wall)
+    const wood = shaftSurface(wall)
     noise = wood ? '木への着弾' : '石への着弾'
     contact(g, wood ? 'wood' : 'stone', shot, shot.z, heading + Math.PI)
   } else if (target && body(target) === 'metal') noise = '鉄への着弾'
@@ -507,11 +516,7 @@ function flight(g: Game, shot: Shot) {
   impactPoint.x = Math.max(0, Math.min(3072 - 0.001, impactPoint.x))
   impactPoint.y = Math.max(0, Math.min(2048 - 0.001, impactPoint.y))
   function drop(at: Pos, item: Stack, name: string) {
-    const embedded =
-      face &&
-      !target &&
-      at === impactPoint &&
-      ['wall', 'door', 'tree', 'apple', 'post'].includes(face.kind)
+    const embedded = face && !target && at === impactPoint && shaftSurface(face.kind)
     const height = embedded ? Math.min(5, Math.max(0.1, shot.z ?? 1)) : 0.13
     addProp(g, {
       ...pos(at),
@@ -556,11 +561,7 @@ function flight(g: Game, shot: Shot) {
   if (shot.cargo) {
     const point = target ? (target.z ? touchdown(g, target) : pos(target)) : impactPoint
     drop(bank(point), shot.cargo, '投槍')
-  } else if (
-    !target &&
-    w.id !== 'sling' &&
-    (!wall || ['wall', 'door', 'tree', 'apple', 'post'].includes(wall))
-  )
+  } else if (!target && w.id !== 'sling' && (!wall || shaftSurface(wall)))
     drop(bank(impactPoint), stack(uid(g), w.ammo!), w.ammo === 'arrow' ? '矢' : '太矢')
   return false
 }

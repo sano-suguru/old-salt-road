@@ -1,4 +1,5 @@
 import { covered } from '../world/rain'
+import { lintel } from './pins'
 import { elevation, postHeight, roofSections } from './roofline'
 import { blocked, gap, intercept, isChannel, nearby } from '../world/space'
 import { distance, pos, type Land, type Pos, type Prop } from './model'
@@ -143,7 +144,7 @@ export function traceShot(g: Land, from: Pos, to: Pos, z0: number, z1: number) {
           ? 2.4
           : 2.5
         : b.kind === 'window' && !b.barred
-          ? 2.1
+          ? lintel
           : 0
     if (Math.max(z0, z1) < low || Math.min(z0, z1) > high) continue
     const start = dz ? Math.max(0, ((dz > 0 ? low : high) - z0) / dz) : 0

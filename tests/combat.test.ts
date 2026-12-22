@@ -284,6 +284,20 @@ for (const w of design.weapons) {
               ? 1
               : 0),
         )
+        const refused = condition === '消耗'
+        expect(g.player.stamina, reason).toBe(refused ? 0 : 100 - w.stamina)
+        if (ranged) {
+          // 装填は弾の移動。投槍は射出後、命中しても実物が一つだけ残る。
+          const reserve = g.player.items
+            .filter((i) => i.item === w.ammo)
+            .reduce((n, s) => n + s.count, tool.loaded ? 1 : 0)
+          const recovered = g.props.flatMap((b) => b.items).filter((i) => i.item === w.ammo)
+          expect(reserve, reason).toBe(refused ? 1 : 0)
+          expect(recovered, reason).toHaveLength(
+            !refused && (w.id === 'javelin' || (panel && w.id !== 'sling')) ? 1 : 0,
+          )
+          expect(g.shots, reason).toHaveLength(0)
+        }
         expect(distance(g.player, a)).toBeGreaterThan(0)
         row.push(200 - a.hp + '（' + cause + '）')
       }

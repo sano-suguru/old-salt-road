@@ -42,8 +42,10 @@ export function body(a: Actor): Contact['material'] {
   return 'blood'
 }
 
-export function timber(g: Game, b: Prop, source: Pos, tip: Pos) {
-  const t = intercept(source, tip, b)
+export function timber(g: Game, b: Prop, source: Pos, point?: Pos) {
+  // 扇形と部材の接点は既知。角を通る線分をもう一度検査すると丸めで外れうる。
+  const tip = point ?? b
+  const t = point ? 1 : intercept(source, b, b)
   const angle = Math.atan2(source.y - tip.y, source.x - tip.x)
   if (!Number.isFinite(t)) return
   contact(
