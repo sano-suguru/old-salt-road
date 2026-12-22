@@ -1,4 +1,6 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
+import { generate } from '../src/world/land'
+import * as corners from '../src/world/corners'
 import { start } from '../src/game/simulation'
 import { parse } from '../src/save/check'
 import { connected, neighborhood, type Site } from '../src/world/corners'
@@ -100,4 +102,19 @@ test('23　生成版15で無傷だった納屋の向かいの農家を、再開�
   expect(again.generatorVersion).toBe(15)
   expect(again.houses.find((v) => v.id === h.id)).toEqual(h)
   expect(again.props.find((p) => p.id === d.id)).toEqual(d)
+})
+
+test('16　一巡目だけ分断した通りの両戸を記録し、採用した配置の補正を重ねない', () => {
+  const cut = vi.spyOn(corners, 'connected').mockReturnValueOnce(false)
+  try {
+    const g = generate(518)
+    const [, a, b] = cut.mock.calls[0]!
+    expect(g.layoutSeed).toBeUndefined()
+    expect(g.repairs).toEqual([
+      `被害が広がる通りを補正 ${a.id}・${b.id} 1巡目`,
+      ...valley518().repairs!,
+    ])
+  } finally {
+    cut.mockRestore()
+  }
 })

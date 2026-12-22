@@ -58,7 +58,12 @@ test('16A　群れに入れない最後の一体も、教会内や北壁の中�
     const a = g.actors.find((b) => b.id === 'D-dead19')!
     Object.assign(a, original, { home: pos(original) })
     expect(!!inside(g, a) || blocked(g, a)).toBe(true)
+    const before = [...g.repairs!]
     expect(yards(g, 518, [a], [])).toHaveLength(0)
+    const row = `道端を補正 D-dead19 (587.34,${y.toFixed(2)},0)→(${a.x.toFixed(2)},${a.y.toFixed(2)},0)`
+    expect(g.repairs).toEqual([...before, row])
+    yards(g, 518, [a], [])
+    expect(g.repairs).toEqual([...before, row])
     expect(distance(a, original)).toBeLessThan(11)
     expect(inside(g, a)).toBeUndefined()
     expect(blocked(g, a, 0.4)).toBe(false)
