@@ -1,3 +1,4 @@
+import { cistern } from './cistern'
 import { appleTree } from './pippin'
 import { scarp } from '../world/elevation'
 import { bluff } from './bluffs'
@@ -19,46 +20,11 @@ import { distance, type Game, type Pos, type Prop, type House } from '../game/mo
 import { machine } from './mill'
 import { finish } from './roofing'
 import { mat, noise } from './palette'
-import { type Paint, white, iron, wood, oak, beam, cream, rock, tau, tone } from './paint'
-import { roof, tree } from './country'
+import { type Paint, iron, wood, oak, beam, cream, rock, tone } from './paint'
+import { tree } from './country'
 import { fire, gutter } from './weather'
 import { belfry } from './belfry'
 import { treatment } from './ward'
-
-function well(p: Paint, x: number, y: number, spring: boolean) {
-  for (let layer = 0; layer < (spring ? 1 : 4); layer++) {
-    for (let i = 0; i < 14; i++) {
-      const a = (tau * (i + 0.5 * (layer % 2))) / 14
-      p.box(
-        x + 0.72 * Math.cos(a),
-        y + 0.72 * Math.sin(a),
-        0.2 * layer,
-        layer === 3 ? 0.35 : 0.29,
-        0.312,
-        0.193,
-        tone(rock, 0.83 + noise(i, layer) * 0.28),
-        0,
-        a,
-      )
-    }
-  }
-  p.ground(x, y, 0.13, 1.31, 1.31, white, mat.water)
-  if (spring) return
-  for (const s of [-1, 1]) {
-    p.box(x + s * 0.79, y, 0, 0.16, 0.2, 2.35, beam)
-    p.box(x + s * 0.79, y, 1.45, 0.22, 0.24, 0.33, iron)
-    p.rod(x + s * 0.79, y, 1.9, -s * 0.35, 0, 0.39, 0.11, wood)
-  }
-  p.box(x, y, 1.56, 2.32, 0.14, 0.13, oak)
-  for (let j = 0; j < 6; j++)
-    p.box(x - 0.19 + j * 0.071, y, 1.49, 0.062, 0.26, 0.28, j % 2 ? 0xc9a15d : 0xa16c37)
-  p.box(x, y, 0.85, 0.067, 0.067, 0.67, cream)
-  p.box(x, y, 0.69, 0.37, 0.37, 0.32, oak, mat.wood)
-  p.box(x, y, 0.96, 0.41, 0.41, 0.065, iron)
-  p.box(x + 1.15, y, 1.25, 0.09, 0.09, 0.41, iron)
-  p.box(x + 1.26, y, 1.23, 0.34, 0.08, 0.12, oak)
-  roof(p, x, y, 2.21, 1.48, 0.73, 0.52, 0x96613b)
-}
 
 function wall(p: Paint, b: Prop, home: House | undefined, cut: boolean) {
   const { x, y, w, h } = b,
@@ -267,7 +233,7 @@ export function prop(
       wall(p, b, obstructing ? undefined : home, cut || obstructing)
       break
     case 'well':
-      well(p, x, y, b.name === '湧水')
+      cistern(p, b, cut || obstructing)
       break
     case 'apple':
       appleTree(
