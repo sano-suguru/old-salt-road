@@ -266,7 +266,7 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
       equip(g, s.id)
       expect(carrying(item)?.slot, g.notice).not.toBe(s.slot)
     }
-    function salvage(count: number) {
+    function salvage(count: number, defend = false) {
       toggle('mallet')
       for (let i = 0; i < count; i++) {
         let part = act('木壁', '外す')
@@ -279,6 +279,15 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
         expect(part.hp, JSON.stringify([pos(g.player), g.notice, part.id])).toBe(0)
       }
       toggle('mallet')
+      if (defend) {
+        // 壁を外すと、狭い隙間を一体ずつ抜けてくる。板を持つまでは片手剣を使える。
+        const spot = pos(g.player)
+        toggle('sword')
+        stand(510, true)
+        recover()
+        go(spot, false)
+        toggle('sword')
+      }
       for (let i = 0; i < count; i++) take(what('板'), 'plank')
     }
     function holdGround() {
@@ -522,12 +531,10 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
       if (id === 'B') floor([-2, 2], [2, -2], [7, -2], [11, 0])
       if (id === 'C') {
         floor([-2, 2], [1, -3])
-        if (pilgrim) {
-          // 金槌や板で手が塞がる前に、走る死者の後ろから這ってくる相手も迎え撃つ。
-          stand(480, true)
-          recover()
-          floor([1, -3])
-        } else holdGround()
+        // 金槌や板で手が塞がる前に、走る死者の後ろから這ってくる相手も迎え撃つ。
+        stand(480, true)
+        recover()
+        floor([1, -3])
         take(what('木箱'), 'mallet')
         take(what('木箱'), 'rope')
         floor([2, -2], [7, -2], [11, 0])
@@ -598,13 +605,11 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
         const upper = what('巻き上げ場')
         store(upper, 'shield')
         path([30, -12.35])
-        if (pilgrim) {
-          // 金槌や板で手が塞がる前に、走る死者の後ろから這ってくる相手も迎え撃つ。
-          stand(480, true)
-          recover()
-          path([30, -12.35])
-        } else holdGround()
-        salvage(2)
+        // 板を持ち上げる前に、巻き上げ機と壁の間で迎え撃つ。
+        stand(480, true)
+        recover()
+        path([30, -12.35])
+        salvage(2, true)
         path([30, -15])
         expect(act('巻き上げ場', '巻き上げ機を直す').stage, g.notice).toBe(1)
         take(upper, 'shield')
@@ -657,11 +662,9 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
         const pier = what('川舟')
         store(pier, 'shield')
         path([0, 31], [14, 31], [14, 29.3])
-        if (pilgrim) {
-          stand(450, true)
-          recover()
-          path([14, 29.3])
-        }
+        stand(450, true)
+        recover()
+        path([14, 29.3])
         salvage(2)
         path([14, 31], [0, 31], [0, 43.5])
         expect(act('川舟', '川舟を直す').stage, g.notice).toBe(1)
