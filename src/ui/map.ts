@@ -1,5 +1,8 @@
+import design from '../../data/design.json'
+import { mapVersion } from '../world/district'
+import { overview, reachMetres, settlements, widestScale } from '../world/footpath'
 import { crossings, water } from '../world/terrain'
-import { propRevision, inside } from '../world/space'
+import { sceneryRevision, inside } from '../world/space'
 import { landmark, toggleMark } from '../world/travel'
 import { noise } from '../view/palette'
 import { mapSymbols, region, type Game, type Pos, type Mark } from '../game/model'
@@ -69,13 +72,33 @@ function icon(symbol: Seal) {
   return svg
 }
 
+// 紙の繊維と縁の濃淡は紙面に固定。初回に一枚だけ刷り、開き直しても使う。
+let grain: HTMLCanvasElement | undefined
+function paperGrain() {
+  if (grain) return grain
+  grain = element('canvas')
+  grain.width = 1560
+  grain.height = 880
+  const fiber = grain.getContext('2d', { willReadFrequently: true })!
+  fiber.scale(2, 2)
+  const stain = fiber.createRadialGradient(390, 220, 75, 390, 220, 500)
+  stain.addColorStop(0, '#58391200')
+  stain.addColorStop(1, '#58391239')
+  fiber.fillStyle = stain
+  fiber.fillRect(0, 0, 780, 440)
+  fiber.fillStyle = '#58391216'
+  for (let i = 0; i < 9000; i++)
+    fiber.fillRect(noise(i, 21) * 780, noise(i, 12) * 440, (i % 4) + 1, 1)
+  return grain
+}
+
 export function map(g: Game, close: () => void) {
   const p = g.player,
     d = panel('旅の地図', close, 'map')
   const sheet = element('canvas')
   sheet.width = 1560
   sheet.height = 880
-  const ctx = sheet.getContext('2d')!
+  const ctx = sheet.getContext('2d', { alpha: false, willReadFrequently: true })!
   ctx.scale(2, 2)
   const center = { x: p.x, y: p.y, floor: p.floor }
   const nearScale = (v: Pos) => (inside(g, v) ? 14 : 8)
@@ -88,13 +111,24 @@ export function map(g: Game, close: () => void) {
     ctx.arc(x(v), y(v), r, 0, Math.PI * 2)
     ctx.fill()
   }
+  // 紙を引いている間、先に塗った端の余白まで使う。外に出たときだけ描き足す。
+  const padX = 80,
+    padY = 48
+  const width = 780 + 2 * padX,
+    height = 440 + 2 * padY
   const layer = element('canvas')
-  layer.width = sheet.width
-  layer.height = sheet.height
-  const pen = layer.getContext('2d')!
+  layer.width = width * 2
+  layer.height = height * 2
+  const pen = layer.getContext('2d', { alpha: false, willReadFrequently: true })!
   pen.scale(2, 2)
+  let origin = center
+  const mapX = (v: Pos) => 390 + padX + (v.x - origin.x) * k
+  const mapY = (b: Pos) => 220 + padY + (b.y - origin.y) * k
   let last = ''
-  let playerPosition = ''
+  let towns: ReturnType<typeof settlements> | undefined
+  let visited = 0,
+    tipX: number | undefined,
+    tipY: number | undefined
   let fixtures = g.props.filter(landmark)
   // 切通しは不動の地形。探索済みの紙面に限り、岩肌と柵を実寸で記す。
   const ridges = g.props.filter(
@@ -102,7 +136,7 @@ export function map(g: Game, close: () => void) {
       b.kind === 'stone' &&
       (b.name.endsWith('岩稜') || (b.h > 4 && (b.name === '尾根の柵' || b.name === '崩れた石垣'))),
   )
-  let revision = propRevision(g)
+  let revision = sceneryRevision(g)
   const bed = g.props.find((b) => b.id === p.bed && b.kind === 'bed')
   const title = d.querySelector('h2')!
   const side = element('div', '', 'map-index')
@@ -124,6 +158,7 @@ export function map(g: Game, close: () => void) {
     center.x = v.x
     center.y = v.y
     center.floor = v.floor
+    last = ''
     k = nearScale(v)
     draw()
   }
@@ -151,41 +186,14 @@ export function map(g: Game, close: () => void) {
   home.prepend(icon('帰還'))
   home.append(where)
   home.disabled = !bed
-  // 紙目はスクロールや拡縮ごとに描き直さない。
-  const grain = element('canvas')
-  grain.width = layer.width
-  grain.height = layer.height
-  const fiber = grain.getContext('2d')!
-  fiber.scale(2, 2)
-  fiber.fillStyle = '#58391216'
-  for (let i = 0; i < 9000; i++)
-    fiber.fillRect(noise(i, 21) * 780, noise(i, 12) * 440, (i % 4) + 1, 1)
-
   function trace() {
-    const color = pen.createRadialGradient(390, 220, 75, 390, 220, 500)
-    color.addColorStop(0, '#d5bd90')
-    color.addColorStop(1, '#b19569')
-    pen.fillStyle = color
-    pen.fillRect(0, 0, 780, 440)
     pen.save()
-    pen.beginPath()
-    for (const v of g.visited) {
-      if (
-        v.floor !== center.floor ||
-        Math.abs(x(v) - 390) > 390 + 24 * k ||
-        Math.abs(y(v) - 220) > 220 + 24 * k
-      )
-        continue
-      pen.moveTo(x(v) + 24 * k, y(v))
-      pen.arc(x(v), y(v), 24 * k, 0, 2 * Math.PI)
-    }
-    pen.clip()
     pen.fillStyle = paper
-    pen.fillRect(0, 0, 780, 440)
+    pen.fillRect(0, 0, width, height)
     if (!center.floor) {
       for (const road of g.roads) {
         pen.beginPath()
-        for (const v of road.points) pen.lineTo(x(v), y(v))
+        for (const v of road.points) pen.lineTo(mapX(v), mapY(v))
         pen.lineWidth = Math.max(1, k * (road.cart ? 2.1 : 1))
         pen.strokeStyle = road.cart ? '#a47848' : '#c39860'
         pen.stroke()
@@ -198,9 +206,9 @@ export function map(g: Game, close: () => void) {
       for (const b of ridges) {
         const w = Math.max(1, b.w * k),
           h = b.h * k
-        const u = x(b) - w / 2,
-          v = y(b) - h / 2
-        if (u + w < 0 || u > 780 || v + h < 0 || v > 440) continue
+        const u = mapX(b) - w / 2,
+          v = mapY(b) - h / 2
+        if (u + w < 0 || u > width || v + h < 0 || v > height) continue
         pen.fillStyle = b.w < 1 ? sepia : '#877258'
         pen.fillRect(u, v, w, h + 0.2)
         if (k < 2 || b.w < 1) continue
@@ -222,12 +230,12 @@ export function map(g: Game, close: () => void) {
         [2373, 2387, 850, 1100],
       ] as const)
         for (
-          let j = Math.max(north, Math.floor(center.y - 220 / k));
-          j < Math.min(south, center.y + 220 / k);
+          let j = Math.max(north, Math.floor(origin.y - height / 2 / k));
+          j < Math.min(south, origin.y + height / 2 / k);
           j++
         ) {
-          let start = Math.max(west, Math.floor(center.x - 390 / k))
-          const end = Math.min(east, Math.ceil(center.x + 390 / k))
+          let start = Math.max(west, Math.floor(origin.x - width / 2 / k))
+          const end = Math.min(east, Math.ceil(origin.x + width / 2 / k))
           while (start < end) {
             const kind = water(start + 0.5, j + 0.5, g.template, g.generatorVersion)
             let i = start + 1
@@ -235,8 +243,8 @@ export function map(g: Game, close: () => void) {
             if (kind) {
               pen.fillStyle = kind === 'bridge' ? sepia : kind === 'ford' ? '#93b5ab' : '#5c9390'
               pen.fillRect(
-                390 + (start - center.x) * k,
-                220 + (j - center.y) * k,
+                width / 2 + (start - origin.x) * k,
+                height / 2 + (j - origin.y) * k,
                 (i - start) * k,
                 k + 0.3,
               )
@@ -245,12 +253,16 @@ export function map(g: Game, close: () => void) {
           }
         }
       for (const h of g.houses) {
-        if (h.floor || Math.abs(x(h) - 390) > 390 + h.w * k || Math.abs(y(h) - 220) > 220 + h.h * k)
+        if (
+          h.floor ||
+          Math.abs(mapX(h) - width / 2) > width / 2 + h.w * k ||
+          Math.abs(mapY(h) - height / 2) > height / 2 + h.h * k
+        )
           continue
         const w = h.w * k,
           l = h.h * k,
-          u = x(h) - w / 2,
-          v = y(h) - l / 2
+          u = mapX(h) - w / 2,
+          v = mapY(h) - l / 2
         pen.fillStyle = '#a16b45'
         pen.fillRect(u, v, w, l)
         pen.fillStyle = '#bd875c'
@@ -284,60 +296,112 @@ export function map(g: Game, close: () => void) {
           continue
         pen.fillStyle = wall.kind === 'door' ? '#a26139' : sepia
         pen.fillRect(
-          x(wall) - (wall.w * k) / 2,
-          y(wall) - (wall.h * k) / 2,
+          mapX(wall) - (wall.w * k) / 2,
+          mapY(wall) - (wall.h * k) / 2,
           Math.max(1, wall.w * k),
           Math.max(1, wall.h * k),
         )
       }
     }
     pen.restore()
-    pen.drawImage(grain, 0, 0, 780, 440)
-    pen.strokeStyle = '#72503599'
-    pen.lineWidth = 1
-    pen.strokeRect(6, 6, 768, 428)
-    pen.strokeRect(9, 9, 762, 422)
-    const known = new Set(g.discoveries)
+  }
+  // 06A。紙面と未踏部分を分け、歩くたびに古い足跡や谷の川筋を描き直さない。
+  const fog = element('canvas')
+  fog.width = layer.width
+  fog.height = layer.height
+  const brush = fog.getContext('2d', { willReadFrequently: true })!
+  brush.scale(2, 2)
+  function unveil(reset: boolean) {
+    const tip = g.visited.at(-1)?.end
+    const changed = visited !== g.visited.length || tipX !== tip?.x || tipY !== tip?.y
+    if (!reset && !changed) return
+    if (changed) towns = undefined
+    brush.save()
+    if (reset) {
+      brush.fillStyle = '#d5bd90'
+      brush.fillRect(0, 0, width, height)
+    }
+    brush.globalCompositeOperation = 'destination-out'
+    brush.beginPath()
+    const r = reachMetres * k
+    brush.lineWidth = 2 * r
+    brush.lineCap = 'round'
+    if (p.floor === center.floor) {
+      brush.moveTo(mapX(p), mapY(p))
+      brush.lineTo(mapX(p), mapY(p))
+    }
+    // 末尾の直進区間だけが伸びる。旧版の点は長さ0の線を丸い先端で描く。
+    for (let i = reset ? 0 : Math.max(0, visited - 1); i < g.visited.length; i++) {
+      const v = g.visited[i]!
+      if (v.floor !== center.floor) continue
+      const end = v.end ?? v
+      const margin = v.end ? 2 * r : r
+      if (
+        Math.abs(mapX(v) - width / 2) > width / 2 + margin ||
+        Math.abs(mapY(v) - height / 2) > height / 2 + margin
+      )
+        continue
+      brush.moveTo(mapX(v), mapY(v))
+      brush.lineTo(mapX(end), mapY(end))
+    }
+    brush.stroke()
+    brush.restore()
+    visited = g.visited.length
+    tipX = tip?.x
+    tipY = tip?.y
+  }
+  function annotate() {
+    ctx.strokeStyle = '#72503599'
+    ctx.lineWidth = 1
+    ctx.strokeRect(6, 6, 768, 428)
+    ctx.strokeRect(9, 9, 762, 422)
     const visible = (v: Pos) =>
       v.floor === center.floor && x(v) > 16 && x(v) < 764 && y(v) > 16 && y(v) < 424
     const pins: Pin[] = []
-    if (revision !== propRevision(g)) {
-      revision = propRevision(g)
+    if (revision !== sceneryRevision(g)) {
+      revision = sceneryRevision(g)
       fixtures = g.props.filter(landmark)
     }
     if (bed && visible(bed)) {
       // 家の印を寝具に重ねても、旗と壊れた印が見えるように引き出す。
       const flag = { ...bed, y: bed.y + (y(bed) > 45 ? -25 : 25) / k }
-      pen.beginPath()
-      pen.moveTo(x(bed), y(bed))
-      pen.lineTo(x(flag), y(flag))
-      pen.strokeStyle = bed.hp ? teal : rust
-      pen.lineWidth = 1.5
-      pen.stroke()
+      ctx.beginPath()
+      ctx.moveTo(x(bed), y(bed))
+      ctx.lineTo(x(flag), y(flag))
+      ctx.strokeStyle = bed.hp ? teal : rust
+      ctx.lineWidth = 1.5
+      ctx.stroke()
       pins.push({
         ...flag,
         name: bed.hp ? '帰還先' : '帰還先・破損',
         icon: bed.hp ? '帰還' : '破損',
       })
     }
-    for (const b of crossings)
-      if (visible(b) && known.has(b.name)) pins.push({ ...b, icon: '設備' })
-    for (const h of g.houses) if (visible(h) && known.has(h.id)) pins.push({ ...h, icon: '設備' })
-    for (const b of fixtures) {
-      if (b === bed || !known.has(b.id) || !visible(b)) continue
-      const symbol =
-        b.kind === 'hearth'
-          ? '炉'
-          : b.kind === 'bed'
-            ? '寝具'
-            : b.kind === 'crate' || b.kind === 'shelf'
-              ? '倉'
-              : '設備'
-      if (k < 5 && symbol !== '設備') continue
-      pins.push({ ...b, icon: symbol })
+    const wide = k <= 1 && center.floor === 0
+    if (wide) {
+      towns ??= settlements(g.visited)
+      for (const town of towns) if (visible(town)) pins.push({ ...town, icon: '設備' })
+    } else {
+      const known = new Set(g.discoveries)
+      for (const b of crossings)
+        if (visible(b) && known.has(b.name)) pins.push({ ...b, icon: '設備' })
+      for (const h of g.houses) if (visible(h) && known.has(h.id)) pins.push({ ...h, icon: '設備' })
+      for (const b of fixtures) {
+        if (b === bed || !known.has(b.id) || !visible(b)) continue
+        const symbol =
+          b.kind === 'hearth'
+            ? '炉'
+            : b.kind === 'bed'
+              ? '寝具'
+              : b.kind === 'crate' || b.kind === 'shelf'
+                ? '倉'
+                : '設備'
+        if (k < 5 && symbol !== '設備') continue
+        pins.push({ ...b, icon: symbol })
+      }
     }
-    pen.font = 'bold 15px serif'
-    pen.lineJoin = 'round'
+    ctx.font = 'bold 15px serif'
+    ctx.lineJoin = 'round'
     const labels = [
       ...(p.floor === center.floor ? [{ u: x(p) - 8, v: y(p) - 8, w: 16, h: 16 }] : []),
       ...g.marks.filter(visible).map((m) => ({ u: x(m) - 12, v: y(m) - 12, w: 24, h: 24 })),
@@ -347,8 +411,8 @@ export function map(g: Game, close: () => void) {
     for (const v of pins) {
       const a = x(v),
         b = y(v)
-      if (k < 3 && v.icon !== '帰還' && v.icon !== '破損') continue
-      const w = pen.measureText(v.name).width + 8
+      if (!wide && k < 3 && v.icon !== '帰還' && v.icon !== '破損') continue
+      const w = ctx.measureText(v.name).width + 8
       for (const [u, t] of [
         [a + 12, b - 22],
         [a - w - 12, b - 22],
@@ -363,72 +427,108 @@ export function map(g: Game, close: () => void) {
         if (pins.some((z) => x(z) > u - 10 && x(z) < u + w + 10 && y(z) > t - 10 && y(z) < t + 30))
           continue
         labels.push({ u, v: t, w, h: 20 })
-        pen.strokeStyle = sepia
-        pen.lineWidth = 1
-        pen.beginPath()
-        pen.moveTo(a, b)
-        pen.lineTo(Math.max(u, Math.min(u + w, a)), t + 10)
-        pen.stroke()
-        pen.strokeStyle = paper
-        pen.lineWidth = 4
-        pen.strokeText(v.name, u + 4, t + 16)
-        pen.fillStyle = v.icon === '破損' ? rust : teal
-        pen.fillText(v.name, u + 4, t + 16)
+        ctx.strokeStyle = sepia
+        ctx.lineWidth = 1
+        ctx.beginPath()
+        ctx.moveTo(a, b)
+        ctx.lineTo(Math.max(u, Math.min(u + w, a)), t + 10)
+        ctx.stroke()
+        ctx.strokeStyle = paper
+        ctx.lineWidth = 4
+        ctx.strokeText(v.name, u + 4, t + 16)
+        ctx.fillStyle = v.icon === '破損' ? rust : teal
+        ctx.fillText(v.name, u + 4, t + 16)
         break
       }
     }
-    for (const v of pins.toReversed())
-      stampIcon(pen, v.icon, x(v), y(v), v.icon === '破損' ? rust : teal, k < 3 ? 0.55 : 0.88)
-    pen.fillStyle = sepia
-    pen.font = 'bold 17px serif'
-    pen.fillText('北', 729, 36)
+    for (const v of pins.toReversed()) {
+      if (wide && v.icon === '設備') {
+        // 地域名は設備の菱形と区別し、現在地に重なる点は省く。
+        if (p.floor === center.floor && (x(v) - x(p)) ** 2 + (y(v) - y(p)) ** 2 < 12 ** 2) continue
+        ink(v, teal, 4.5)
+        ink(v, paper, 3.25)
+        ink(v, teal, 1.75)
+      } else
+        stampIcon(ctx, v.icon, x(v), y(v), v.icon === '破損' ? rust : teal, k < 3 ? 0.55 : 0.88)
+    }
+    ctx.fillStyle = sepia
+    ctx.font = 'bold 17px serif'
+    ctx.fillText('北', 729, 36)
     for (let i = 0; i < 4; i++) {
-      pen.save()
-      pen.translate(738, 66)
-      pen.rotate((i * Math.PI) / 2)
-      pen.beginPath()
-      pen.moveTo(0, -24)
-      pen.lineTo(-5, 0)
-      pen.lineTo(5, 0)
-      pen.closePath()
-      pen.fillStyle = i === 0 ? '#9e311b' : sepia
-      pen.fill()
-      pen.restore()
+      ctx.save()
+      ctx.translate(738, 66)
+      ctx.rotate((i * Math.PI) / 2)
+      ctx.beginPath()
+      ctx.moveTo(0, -24)
+      ctx.lineTo(-5, 0)
+      ctx.lineTo(5, 0)
+      ctx.closePath()
+      ctx.fillStyle = i === 0 ? '#9e311b' : sepia
+      ctx.fill()
+      ctx.restore()
     }
     const m = k >= 8 ? 10 : k >= 4 ? 20 : k >= 1 ? 50 : 200
-    pen.fillRect(26, 407, k * m, 2)
-    for (const n of [0, 0.5, 1]) pen.fillRect(26 + k * m * n, 402, 2, 10)
-    pen.fillText(m + ' m', 26, 397)
+    ctx.fillRect(26, 407, k * m, 2)
+    for (const n of [0, 0.5, 1]) ctx.fillRect(26 + k * m * n, 402, 2, 10)
+    ctx.fillText(m + ' m', 26, 397)
   }
+  let inked = ''
   function draw() {
-    const key = [
-      center.x,
-      center.y,
+    const mapKey = [
       center.floor,
       k,
+      center.floor ? sceneryRevision(g) : 0,
+      center.floor ? mapVersion(g) : 0,
+    ].join('/')
+    const viewChanged =
+      last !== mapKey ||
+      Math.abs(center.x - origin.x) * k > padX ||
+      Math.abs(center.y - origin.y) * k > padY
+    if (viewChanged) {
+      origin = { ...center }
+      trace()
+      last = mapKey
+    }
+    const key = [
+      mapKey,
+      center.x,
+      center.y,
       g.visited.length,
+      g.visited.at(-1)?.end?.x,
+      g.visited.at(-1)?.end?.y,
+      p.x,
+      p.y,
+      p.floor,
       g.discoveries?.length,
       g.marks.length,
       bed?.hp,
       bed?.x,
       bed?.y,
       bed?.floor,
-      propRevision(g),
+      sceneryRevision(g),
     ].join('/')
-    if (last !== key) {
-      trace()
-      last = key
-      playerPosition = ''
-      const seenFloor = g.visited.some(
-        (v) => v.floor === center.floor && region(v) === region(center),
-      )
-      const place = seenFloor ? area(center) : center.floor ? '未踏の地下' : '未踏の地'
-      title.textContent = '旅の地図　' + place
-      floors.forEach((b, i) => (b.ariaPressed = String(-i === center.floor)))
+    const dirty = viewChanged || inked !== key
+    if (dirty) {
+      unveil(viewChanged)
+      inked = key
+      const seen = (v: Pos) => v.floor === center.floor && region(v) === region(center)
+      const seenFloor = seen(p) || g.visited.some((v) => seen(v) || (v.end && seen(v.end)))
+      const place =
+        !center.floor && k <= 1
+          ? '旧塩街道'
+          : seenFloor
+            ? area(center)
+            : center.floor
+              ? '未踏の地下'
+              : '未踏の地'
+      const heading = '旅の地図　' + place
+      if (title.textContent !== heading) title.textContent = heading
+      if (viewChanged) floors.forEach((b, i) => (b.ariaPressed = String(-i === center.floor)))
       const bedName = bed && (g.houses.find((h) => h.id === bed.house)?.name ?? area(bed))
-      where.textContent = bed
+      const label = bed
         ? (bed.hp ? '' : '破損・') + bedName + '　' + (bed.floor ? '地下' : '地上')
         : '未指定'
+      if (where.textContent !== label) where.textContent = label
       home.classList.toggle('broken', !!bed && !bed.hp)
       next.disabled = !g.marks.length
     }
@@ -439,10 +539,15 @@ export function map(g: Game, close: () => void) {
       (stamp === '家' ? '炉・寝具・収納がそろった家の寝具の近くに記入' : '右クリックで印を付け外し')
     if (note.textContent !== message) note.textContent = message
     // 休息中は時計だけが進むことが多い。紙面と人物の位置が同じなら転写も省く。
-    const position = [p.x, p.y, p.floor].join('/')
-    if (playerPosition === position) return
-    playerPosition = position
-    ctx.drawImage(layer, 0, 0, 780, 440)
+    if (!dirty) return
+    const sx = Math.round((origin.x - center.x) * k * 2) / 2 - padX,
+      sy = Math.round((origin.y - center.y) * k * 2) / 2 - padY
+    ctx.drawImage(layer, sx, sy, width, height)
+    ctx.drawImage(fog, sx, sy, width, height)
+    ctx.drawImage(paperGrain(), 0, 0, 780, 440)
+    ctx.save()
+    annotate()
+    ctx.restore()
     for (const v of g.marks)
       if (v.floor === center.floor) {
         // 自分の印には輪を付け、同じ炉と倉の記号も見たものと区別する。
@@ -469,13 +574,13 @@ export function map(g: Game, close: () => void) {
     }
   }
   function clamp() {
-    center.x = Math.min(3071.99, Math.max(0, center.x))
-    center.y = Math.min(2047.99, Math.max(0, center.y))
+    center.x = Math.min(design.widthM - 0.01, Math.max(0, center.x))
+    center.y = Math.min(design.heightM - 0.01, Math.max(0, center.y))
   }
   sheet.addEventListener('wheel', (e) => {
     e.preventDefault()
     const old = k
-    k = Math.min(16, Math.max(0.25, k * (e.deltaY > 0 ? 0.5 : 2)))
+    k = e.deltaY > 0 ? Math.max(widestScale, k / 2) : k < 0.25 ? 0.25 : Math.min(16, k * 2)
     const b = sheet.getBoundingClientRect()
     center.x += ((e.clientX - b.left) / b.width - 0.5) * 780 * (1 / old - 1 / k)
     center.y += ((e.clientY - b.top) / b.height - 0.5) * 440 * (1 / old - 1 / k)
@@ -543,7 +648,14 @@ export function map(g: Game, close: () => void) {
       draw()
     }),
     button('遠く', () => {
-      k = 0.5
+      // 村を中心に縮めるだけでは北や東の帰路が紙の外に残る。歩いた道の両端を収める。
+      const view = overview(g.visited, p, center.floor)
+      if (view) {
+        center.x = view.x
+        center.y = view.y
+      }
+      last = ''
+      k = view?.scale ?? 0.5
       draw()
     }),
     button('現在地', () => centerOn(p)),

@@ -1,6 +1,8 @@
 import { throughGrate } from '../world/grate'
 
 export type Pos = { x: number; y: number; floor: number }
+// 開始地点と旧版の足跡は点。直進した区間だけ終点も残す。
+export type Track = Pos & { end?: Pos }
 export const restHours = [1, 3, 6] as const
 export const mapSymbols = ['目印', '家', '倉', '炉', '危険'] as const
 // 初期版の種別なしの印は通常の×にする。
@@ -170,7 +172,7 @@ export type Game = Land & {
   player: Player
   noises: Noise[]
   shots: Shot[]
-  visited: Pos[]
+  visited: Track[]
   marks: Mark[]
   discoveries?: string[]
   quick: string[]
