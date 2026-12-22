@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { fight } from '../src/game/combat'
-import { phase } from '../src/game/activity'
+import { candidates, phase } from '../src/game/activity'
 import { parse } from '../src/save/check'
 import { start } from '../src/game/simulation'
 import { sound, type Actor, type Game } from '../src/game/model'
@@ -132,4 +132,36 @@ test('21B　別階では目撃地点への経路を塞いだ戸を壊さず、�
   expect(Math.abs(dead.x - dead.home.x)).toBeLessThan(0.12)
   expect(door.hp).toBe(40)
   expect(resident.hp).toBe(60)
+})
+
+test('21A・B　近くの音では同じ候補を使い、矩形の外や別階に届く音では必ず拾い直す', () => {
+  const local = actor('dead-1', 30),
+    edge = actor('dead-2', 80.25)
+  const below = actor('dead-3', 1, '歩く死者', -1)
+  const g = setup(local, edge, below)
+  const initial = candidates(g, [])
+  expect(initial.pool).toEqual([local])
+  ++g.tick
+  const bell = { ...g.spawn, name: '鐘', radius: 32, tick: 0 }
+  const same = candidates(g, [bell])
+  expect(same).toBe(initial)
+  ++g.tick
+  const far = candidates(g, [bell, { ...bell, x: edge.x - 32 }])
+  expect(far.pool).toEqual([local, edge])
+  ++g.tick
+  const cellar = candidates(g, [bell, { ...bell, floor: -1 }])
+  expect(cellar.pool).toEqual([local, below])
+})
+
+test('21A　全員が止まった後も同じ活動範囲で鐘に反応し、復帰の有無で捜索を変えない', () => {
+  const a = actor('dead-1', 30)
+  const g = setup(a)
+  tick(g)
+  tick(g)
+  sound(g, g.player, '鐘', 32)
+  const restored = parse(JSON.stringify(g))
+  for (const run of [g, restored]) tick(run)
+  expect(a.search).toBe(360)
+  expect(a.x).toBeLessThan(a.home.x)
+  expect(restored).toEqual(g)
 })
