@@ -82,7 +82,10 @@ export function pilgrimage(folder: string, full: boolean) {
     })
     if (full) {
       expect([...regions]).toEqual(['A', 'B', 'C', 'F', 'E', 'D'])
-      expect(monsters.size).toBe(12)
+      const missing = g.actors
+        .filter((a) => /^m\d+$/.test(a.id) && !sightings.has(a.id))
+        .map((a) => a.id + '・' + a.name)
+      expect(monsters.size, '未確認の個体 ' + missing.join('、')).toBe(12)
       expect(weapons.size).toBe(16)
       expect([...weapons].toSorted()).toEqual(design.weapons.map((w) => w.id).toSorted())
       expect([...sightings].toSorted()).toEqual(

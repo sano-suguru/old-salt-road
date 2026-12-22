@@ -549,6 +549,9 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
           path([-20, -17], [7, -17], [14, -10])
           visit('B-h0', 'longbow', true)
           path([7, -4], [7, -17], [14, -17])
+          // 軒下へ駆け込む前に、巣を離れて南へ飛び出す個体を確かめる。
+          path([14, -19.4])
+          for (let i = 0; i < 30; i++) wait(at(1494, 355))
           visit('B-h1', 'greatsword')
           path([7, -17], [7, 0])
         }
