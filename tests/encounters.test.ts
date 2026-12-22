@@ -8,6 +8,7 @@ import { start, step, door } from '../src/game/simulation'
 import { breakPart, wound } from '../src/game/strikes'
 import { parse } from '../src/save/check'
 import { choices } from '../src/ui/interact'
+import { listen, restoreAudio } from '../src/view/audio'
 import { mat } from '../src/view/palette'
 import { Paint } from '../src/view/paint'
 import { figure } from '../src/view/figures'
@@ -537,3 +538,41 @@ test.each([
     })
   },
 )
+
+test.each(['板戸', '裏木戸'])('08D　閉じた%sの外で掛け金が鳴り、33 tick後に外れる', (name) => {
+  const g = scene('人狼')
+  const panel = g.props.find((b) => b.name === name && b.kind === 'door' && b.house === 'A-h2')!
+  const sign = name === '裏木戸' ? -1 : 1
+  if (sign < 0) {
+    Object.assign(g.player, at(panel.x, panel.y + 1))
+    actions(g, panel)
+      .find((a) => a.name === '横木を抜く')!
+      .start()
+  }
+  g.time = 20 * 3600
+  Object.assign(g.player, at(panel.x, panel.y + sign * 0.8))
+  const wolf = actor(g, '人狼')
+  until(g, () => wolf.combat?.special === 'open')
+  expect(wolf.windup).toBe(33)
+  expect(wolf.combat?.entry).toBe(panel.id)
+  expect(panel.open).toBeFalsy()
+  const source = g.noises.filter((n) => n.name === '掛け金が鳴る')
+  expect(source).toEqual([{ ...pos(wolf), name: '掛け金が鳴る', radius: 6, tick: g.tick }])
+  const heard = listen(g, 30, 0, 0, true)
+  expect(heard).toContain('掛け金が鳴る')
+  expect(listen(g, 30, 0, 0)).toBe(heard)
+  // 木戸で5 m減衰し、戸から1 mを超えると聞こえない。
+  const outside = structuredClone(g)
+  outside.player.y = panel.y + sign * 1.01
+  expect(listen(outside, 30, 0, 0)).not.toContain('掛け金が鳴る')
+  // 直前の物音の履歴が消えても、前の構えを字幕で引き継ぐ。
+  ticks(g, 32)
+  const resumed = parse(JSON.stringify(g))
+  expect(resumed.noises.some((n) => n.name === '掛け金が鳴る')).toBe(false)
+  restoreAudio(resumed, 30)
+  expect(listen(resumed, 30, 0, 0)).toBe(heard)
+  ticks(resumed, 1)
+  expect(prop(resumed, panel.id).open).toBe(true)
+  expect(listen(resumed, 30, 0, 0)).toContain('掛け金が外れる')
+  expect(listen(resumed, 30, 0, 0, true)).not.toContain('掛け金が鳴る')
+})
