@@ -1,3 +1,5 @@
+import { progressTicks } from '../game/machinery'
+import { saw } from './millrace'
 import { vent } from '../game/heat'
 import { work } from '../game/items'
 import type { Game, Prop } from '../game/model'
@@ -67,26 +69,6 @@ function wheel(p: Paint, b: Prop, phase: number) {
     )
     p.rod(x - 0.56, y + u * 1.17, z + v * 1.17, 1.12, 0, 0, 0.093, i === 1 || i === 2 ? cream : oak)
   }
-}
-
-function saw(p: Paint, b: Prop, phase: number) {
-  const { x, y } = b
-  for (const s of signs) {
-    p.box(x + s * 0.94, y, 0.11, 0.24, 1.15, 0.71, beam)
-    p.box(x, y + s * 0.44, 0.77, 2.79, 0.24, 0.22, oak)
-    p.box(x + 0.23, y + s * 0.57, 0.78, 0.16, 0.21, 1.82, beam)
-  }
-  p.box(x + 0.23, y, 2.49, 0.27, 1.44, 0.18, wood)
-  const stroke = 0.19 * Math.sin(phase * 9)
-  for (const h of [0.56, 2.11]) p.box(x + 0.23, y, h + stroke, 0.22, 1.21, 0.12, wood)
-  p.box(x + 0.23, y, 0.63 + stroke, 0.077, 0.27, 1.51, 0x9babb0)
-  for (let i = 0; i < 8; i++) p.box(x + 0.17, y, 0.72 + i * 0.17 + stroke, 0.083, 0.23, 0.078, iron)
-  if (phase) {
-    p.box(x, y, 0.97, 2.35, 0.58, 0.51, wood, mat.wood)
-    for (const s of signs) p.box(x + 1.18 * s, y, 1, 0.062, 0.49, 0.46, cream)
-  } else if (b.ready) {
-    for (let i = 0; i < 3; i++) p.box(x, y - 0.28 + i * 0.29, 0.98, 2.31, 0.27, 0.16, oak, mat.wood)
-  } else if (!b.stage) p.box(x - 0.21, y, 0.91, 0.25, 1.34, 0.39, wood)
 }
 
 function crank(p: Paint, x: number, y: number, z: number, phase: number) {
@@ -173,8 +155,13 @@ function bellows(p: Paint, b: Prop) {
   }
 }
 
+// 補間する端数だけを描画時刻から取り、投入時の姿勢を開始コマとする。
+function elapsed(p: Paint, g: Game, b: Prop) {
+  if (!b.ready || b.ready <= g.time) return 0
+  return progressTicks(b.ready, g.time) / 30 + (p.seconds - g.tick / 30)
+}
 export function machinePhase(p: Paint, g: Game, b: Prop) {
-  return b.ready && b.ready > g.time ? (Math.floor(p.seconds * 12) + 1) / 12 : 0
+  return Math.floor(elapsed(p, g, b) * 12 + 1e-8) / 12
 }
 
 export function machine(p: Paint, g: Game, b: Prop) {
@@ -182,10 +169,10 @@ export function machine(p: Paint, g: Game, b: Prop) {
   const phase = machinePhase(p, g, b)
   switch (b.name) {
     case '水車':
-      wheel(p, b, phase)
+      wheel(p, b, (phase * tau * 5) / 32)
       return
     case '製材台':
-      saw(p, b, phase)
+      saw(p, g, b, elapsed(p, g, b))
       return
     case '巻き上げ場':
       lift(p, g, b)
