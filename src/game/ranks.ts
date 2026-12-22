@@ -12,7 +12,8 @@ const index = (x: number, y: number, floor: number) => x + y * 1024 + floor * 10
 export class Ranks {
   private cells?: Map<number, Actor[]>
   private actors: Actor[]
-  private close: Actor[] = []
+  readonly close: Actor[] = []
+  count = 0
   constructor(actors: Actor[]) {
     this.actors = actors
   }
@@ -29,16 +30,25 @@ export class Ranks {
         else cells.set(key, [b])
       }
     }
+    // 各歩ごとに長さを0に戻すと領域が捨てられるため、このtick内だけ上書きする。
     const close = this.close
-    close.length = 0
-    for (let x = Math.floor((a.x - margin) / 4); x <= Math.floor((a.x + margin) / 4); x++)
-      for (let y = Math.floor((a.y - margin) / 4); y <= Math.floor((a.y + margin) / 4); y++) {
-        const occupants = this.cells.get(index(x, y, a.floor))
+    let count = 0
+    const ax = a.x,
+      ay = a.y,
+      floor = a.floor
+    const right = Math.floor((ax + margin) / 4),
+      bottom = Math.floor((ay + margin) / 4)
+    const top = Math.floor((ay - margin) / 4)
+    for (let x = Math.floor((ax - margin) / 4); x <= right; x++)
+      for (let y = top; y <= bottom; y++) {
+        const occupants = this.cells.get(index(x, y, floor))
         if (!occupants) continue
         for (const b of occupants)
-          if (b !== a && Math.abs(b.x - a.x) < margin && Math.abs(b.y - a.y) < margin) close.push(b)
+          if (b !== a && Math.abs(b.x - ax) < margin && Math.abs(b.y - ay) < margin)
+            close[count++] = b
       }
-    return close.length ? close : undefined
+    this.count = count
+    return count ? this : undefined
   }
 }
 
@@ -51,10 +61,11 @@ function leansOnPlayer(g: Game, before: Pos, next: Pos) {
   return d < 0.55 ** 2 && d < square(p, before)
 }
 
-function crowded(near: Actor[], before: Pos, next: Pos) {
+function crowded(near: Ranks, before: Pos, next: Pos) {
   let front: Actor | undefined,
     gap = spacing ** 2
-  for (const b of near) {
+  for (let i = 0; i < near.count; i++) {
+    const b = near.close[i]!
     const d = square(next, b)
     // 重なったままの旧記録からは、今より離れる方向へ出られる。
     if (d > gap || (d === gap && (!front || front.id < b.id)) || d >= square(before, b)) continue
@@ -62,6 +73,14 @@ function crowded(near: Actor[], before: Pos, next: Pos) {
     front = b
   }
   return front
+}
+
+function occupied(near: Ranks, front: Actor, flank: Pos) {
+  for (let i = 0; i < near.count; i++) {
+    const b = near.close[i]!
+    if (b !== front && square(flank, b) < spacing ** 2) return true
+  }
+  return false
 }
 
 // 壁に沿って滑った結果を含め、前列を踏む一歩だけを横へ回す。
@@ -100,11 +119,7 @@ export function separate(g: Game, a: Actor, before: Pos, step: number, ranks: Ra
         y: front.y + u * turn * spacing,
         floor: a.floor,
       }
-      if (
-        near.some((b) => b !== front && square(flank, b) < spacing ** 2) ||
-        blocked(g, flank, 0.3, a.name === '這う死者')
-      )
-        continue
+      if (occupied(near, front, flank) || blocked(g, flank, 0.3, a.name === '這う死者')) continue
     } else if (turn !== side) return true
     const point = { x: before.x - v * turn * step, y: before.y + u * turn * step, floor: a.floor }
     if (
