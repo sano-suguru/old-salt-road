@@ -1,6 +1,6 @@
 import { motorPeriod, processTime, progressTicks } from './machinery'
 import { cordVersion, weatherVersion } from '../world/version'
-import { reserve, type Cost } from './inventory'
+import { reserve, samePayment, type Cost, type Portion } from './inventory'
 import { clock, ticksPerHour, warningTicks, skyClock, interval } from './sky'
 import { changed } from '../world/district'
 import { blowing, inSteam, vent, warm } from './heat'
@@ -37,7 +37,7 @@ export type Option = {
   risk?: Prop[]
   move?: 'crate' | 'hearth' | 'bed'
 }
-type Choice = { name: string; run: () => void; tool?: Stack }
+type Choice = { name: string; run: () => void; tool?: Stack; payment?: Portion[] | undefined }
 const choice = (name: string, run: () => void): Choice => ({ name, run })
 const hint = (g: Game, message: string) => choice(message, () => notify(g, message))
 const duration = (until: number, g: Game) =>
@@ -659,7 +659,7 @@ function choices(g: Game, p: Target): Choice[] {
 }
 
 export function actions(g: Game, p: Target): Option[] {
-  return choices(g, p).map(({ name, tool }) => ({
+  return choices(g, p).map(({ name, tool, payment }) => ({
     name,
     start() {
       if (!inReach(g, p)) {
@@ -673,7 +673,8 @@ export function actions(g: Game, p: Target): Option[] {
       // メニューを開いたままでも同じ束を二度取らず、危険を察した住人とは取引しない。
       const current = choices(g, p).find((action) => action.name === name)
       if (current) {
-        if (sameTool(g, tool, current.tool)) current.run()
+        if (!samePayment(payment, current.payment)) notify(g, '渡す品が変わった。交換を選び直そう')
+        else if (sameTool(g, tool, current.tool)) current.run()
       } else notify(g, '様子が変わった。もう一度調べよう')
     },
   }))
