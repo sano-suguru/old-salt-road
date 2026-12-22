@@ -1,11 +1,14 @@
+import { projection } from '../src/view/projection'
+import { choices, reach } from '../src/ui/interact'
+import { advanceItems, work } from '../src/game/items'
 import { checkCaches } from './caches'
 import { actions } from '../src/game/life'
 import { transfer } from '../src/game/inventory'
 import { stack } from '../src/game/catalog'
 import { parse } from '../src/save/check'
 import { expect, test } from 'vitest'
-import { distance, pos } from '../src/game/model'
-import { start, stairs, door } from '../src/game/simulation'
+import { distance, pos, type Game } from '../src/game/model'
+import { start, stairs, door, step } from '../src/game/simulation'
 import { generate } from '../src/world/land'
 import { checkCellars } from '../src/world/cellars'
 import { at } from '../src/world/terrain'
@@ -145,4 +148,102 @@ test('09A・23　点検廊から持ち帰った一粒で魚籠を仕掛け、読
   expect(later.props.find((b) => b.id === chest.id)?.items.some((s) => s.item === 'grain')).toBe(
     false,
   )
+})
+
+function cellarPassage(g: Game, name: string) {
+  const stair = reach(g).find((b) => b.name.endsWith(name))
+  if (!stair || !('kind' in stair) || stair.kind !== 'stairs') throw new Error(name)
+  const choice = choices(g, stair, () => {}).find((option) => option.name === '通り抜ける')
+  if (!choice) throw new Error(name)
+  choice.start()
+  expect(pos(g.player)).toEqual(stair.to)
+}
+
+test('01C・25　酒場で横木を抜いた後の荷揚げ口からの帰路は、読み直しても開いている', () => {
+  const g = start(structuredClone(land), 518, '従士')
+  Object.assign(g.player, at(1550, 1598))
+  cellarPassage(g, '・酒場')
+  // 建物の通行と所要時間を分けて確認する。戦闘は次の初訪問で進める。
+  move(g, g.player, 14, 0)
+  const lever = g.props.find((b) => b.name === '地下倉の横木')!
+  const gate = g.props.find((b) => b.name === '酒場の戸')!
+  expect(reach(g)).toContain(lever)
+  choices(g, lever, () => {})
+    .find((b) => b.name.includes('横木を抜く'))!
+    .start()
+  expect(work(g)?.left).toBe(90)
+  for (let i = 0; i < 89; i++) advanceItems(g, false)
+  expect(blocked(g, gate)).toBe(true)
+  expect(gate.barred).toBe(true)
+  advanceItems(g, false)
+  expect(gate.open).toBe(true)
+  expect(gate.barred).toBeFalsy()
+  expect(gate.hp).toBe(40)
+  move(g, g.player, 8, 0)
+  cellarPassage(g, '運河の荷揚げ口から地上へ')
+  const resumed = parse(JSON.stringify(g))
+  cellarPassage(resumed, '・運河の荷揚げ口')
+  move(resumed, resumed.player, -22, 0)
+  cellarPassage(resumed, '酒場から地上へ')
+  expect(pos(resumed.player)).toEqual(at(1550, 1598))
+})
+
+test('05・11・16A　荷揚げ口から初めて入った工兵が死者に追われ、酒場の戸を破って逃げる', () => {
+  const g = start(structuredClone(land), 518, '工兵')
+  const p = g.player
+  Object.assign(p, at(1550, 1611))
+  cellarPassage(g, '・運河の荷揚げ口')
+  const gate = g.props.find((b) => b.name === '酒場の戸')!
+  const lever = g.props.find((b) => b.name === '地下倉の横木')!
+  const dead = g.actors.filter((a) => a.hp > 0 && distance(a, gate) < 20)
+  expect(dead).toHaveLength(8)
+  const camera = projection(30, 16)
+  // 30度の視点、左Shiftを押したままのキー入力。照準は戸の中心。
+  function run(keys: 'A' | 'AW' | 'AS' | 'W', ticks: number) {
+    const vector = camera.unproject(
+      -Number(keys.includes('A')),
+      Number(keys.includes('S')) - Number(keys.includes('W')),
+      0,
+    )
+    for (let i = 0; i < ticks; i++)
+      step(g, { ...vector, aim: gate, run: true, attack: false, push: false, guard: false })
+  }
+  run('A', 10)
+  run('AW', 20)
+  run('A', 10)
+  expect(p.x).toBeGreaterThan(gate.x)
+  expect(reach(g)).toContain(gate)
+  expect(reach(g)).not.toContain(lever)
+  choices(g, gate, () => {})[0]!.start()
+  expect(g.notice).toContain('酒場側に横木')
+  expect(gate.barred).toBe(true)
+  expect(dead.some((a) => a.windup)).toBe(true)
+  const strength = [gate.hp]
+  for (let t = 0; t < 100 && gate.hp; t++) {
+    step(g, { x: 0, y: 0, aim: gate, attack: !p.cooldown, guard: false, push: false, run: false })
+    if (gate.hp !== strength.at(-1)) strength.push(gate.hp)
+  }
+  expect(strength).toEqual([40, 25, 10, 0])
+  expect(lever.open).toBeFalsy()
+  expect(p.hp).toBeLessThan(100)
+  // まっすぐ進むと挟まれる。開口を抜けたら南の壁沿い、最後の麻袋の裏から階段へ。
+  run('AW', 11)
+  run('A', 9)
+  run('AW', 5)
+  run('A', 7)
+  run('AS', 30)
+  expect(p.y).toBeGreaterThan(1602)
+  run('AW', 4)
+  run('A', 10)
+  run('AW', 14)
+  run('A', 14)
+  run('AW', 18)
+  run('A', 25)
+  run('AW', 26)
+  run('A', 11)
+  run('W', 68)
+  expect(p.hp).toBeGreaterThan(0)
+  expect(dead.every((a) => a.hp > 0)).toBe(true)
+  cellarPassage(g, '酒場から地上へ')
+  expect(pos(p)).toEqual(at(1550, 1598))
 })
