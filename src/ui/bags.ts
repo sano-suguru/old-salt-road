@@ -421,6 +421,17 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
       const output = element('strong', task.title)
       output.append(element('small', task.seconds + '秒'))
       const parts = element('div', '', 'materials')
+      const target = task.target
+      if (target) {
+        // 袋の通し番号は持ち物一覧の上から数える。補修は移し替えても同じ現物を追う。
+        const place = target.slot
+          ? where[target.slot]
+          : '袋' + (p.items.filter((s) => !s.slot).findIndex((s) => s.id === target.id) + 1)
+        const note =
+          place + '　' + (target.wear ? '耐久 ' : '破損 ') + target.wear + ' → ' + target.after
+        parts.append(element('small', note, target.wear ? '' : 'red'))
+        b.ariaLabel = task.name + '　' + note
+      }
       for (const m of task.materials) {
         const part = element('small', m.name + '×' + m.amount)
         if (m.lack) part.append(element('span', '（あと' + m.lack + '）', 'red'))

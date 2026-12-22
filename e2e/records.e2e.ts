@@ -95,3 +95,56 @@ test('23　休息中の死亡で前世代を保ち、別画面の書き込み後
   await key('Escape')
   await expect(page.locator('#menu')).not.toContainText('別の画面')
 })
+
+test('S02　自動保存の容量不足から再開し、120秒後にもう一度保存できる', async ({ page }, info) => {
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
+  await page.clock.install()
+  await page.goto('/')
+  await click('世界を選ぶ')
+  await click('新しい世界を作る')
+  await page.getByLabel('シード').fill('518')
+  await click('石橋村へ')
+  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 45000 })
+  await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 60000))
+
+  const writes = await page.evaluateHandle(() => {
+    const put: typeof IDBObjectStore.prototype.put = Reflect.get(IDBObjectStore.prototype, 'put')
+    const attempts = {
+      count: 0,
+      release: () => {
+        IDBObjectStore.prototype.put = put
+      },
+    }
+    IDBObjectStore.prototype.put = function () {
+      attempts.count++
+      throw new DOMException('容量不足', 'QuotaExceededError')
+    }
+    return attempts
+  })
+  await page.clock.fastForward(120000)
+  await expect(page.locator('#menu')).toContainText('空き容量', { timeout: 15000 })
+  await expect(page.getByRole('button', { name: '書き出す' })).toBeEnabled()
+  await page.screenshot({ path: info.outputPath('quota.png') })
+  await click('再開')
+  const start = await page.evaluate(() => window.road.tick)
+  await page.clock.fastForward(1000)
+  // 同じ2ストアの読込で、このフレームに始まった書込があれば完了まで待つ。
+  const saved = () =>
+    page.evaluate(async () => {
+      const store = await import('../src/save/store.ts')
+      return (await store.load(1)).tick
+    })
+  const original = await saved()
+  expect(original).toBeLessThan(start)
+  expect(await writes.evaluate((w) => w.count)).toBe(1)
+  await page.clock.fastForward(118000)
+  expect(await saved()).toBe(original)
+  expect(await writes.evaluate((w) => w.count)).toBe(1)
+  expect(await page.evaluate(() => window.road.tick)).toBeGreaterThan(start)
+  await writes.evaluate((w) => w.release())
+  await page.clock.fastForward(1000)
+  await expect(page.locator('#autosave')).toHaveText('保存しました', { timeout: 15000 })
+  expect(await saved()).toBe(await page.evaluate(() => window.road.tick))
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#menu')).not.toContainText('空き容量')
+})
