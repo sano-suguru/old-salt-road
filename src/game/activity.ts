@@ -18,6 +18,13 @@ export function phase(a: Actor, index: number) {
 export function investigates(a: Actor) {
   return human(a) || a.name === '納骨堂の巨人'
 }
+// 視線が切れると quarry を先に消し、最後に見聞きした地点が残る。
+// 同じ時計を使う餌場での待機、食事、温床への移動は退出時に休止してよい。
+export function pursuing(a: Actor) {
+  if (!a.search) return false
+  const c = a.combat
+  return !!c?.quarry || (!c?.snack && a.name !== 'トロール' && a.name !== 'バジリスク')
+}
 const { sleepM, settleTicks } = ecology.timing
 export function active(a: Actor, p: Player, sounds: Noise[]) {
   if (a.floor === p.floor) {
@@ -26,7 +33,7 @@ export function active(a: Actor, p: Player, sounds: Noise[]) {
   }
   if (a.windup || a.cooldown || a.hit) return true
   if (a.hp <= 0) return false
-  if (a.search && human(a)) return true
+  if (pursuing(a)) return true
   const c = a.combat
   if (
     c &&

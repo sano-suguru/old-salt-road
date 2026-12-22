@@ -15,6 +15,7 @@ export function waterCall(a: Actor, n: Noise) {
 function headFor(a: Actor, p: Pos, search = 0) {
   const c = a.combat!
   delete c.quarry
+  delete c.returnUntil
   if (!a.target || distance(a.target, p) > 0.5) {
     delete c.waypoint
     delete c.replan
