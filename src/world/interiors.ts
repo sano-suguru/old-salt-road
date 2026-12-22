@@ -1,5 +1,5 @@
 import { layout } from './layouts'
-import { stack } from '../game/catalog'
+import { crateSlots, description, stack } from '../game/catalog'
 import type { House, Kind, Prop } from '../game/model'
 
 type Draw = (id: string, purpose: string, index?: number) => number
@@ -254,7 +254,7 @@ const rooms: Record<string, Room> = {
     rack: '武器架',
     entrance: '食器棚',
     fixed: ['sling'],
-    food: ['fish'],
+    food: ['fish', 'meat'],
     tools: ['knife'],
     stock: ['grain', 'flask', 'pot', 'cloth'],
   },
@@ -292,6 +292,7 @@ function supply(
   guaranteed = false,
   count = bundles[item] ?? 1,
 ) {
+  if (to.items.length >= crateSlots) throw new Error('初期の収納が満杯 ' + to.id)
   const s = stack(to.id + '-i' + to.items.length, item, count)
   // 略奪で残された刃物ほど使い込まれている。初動の小刀と公開施設の道具は新品。
   if (s.wear > 0 && to.house !== 'D-h0' && to.house !== 'D-h3') {
@@ -360,6 +361,42 @@ export function furnish(
   return { home, shelf, containers, spec, state }
 }
 
+type Choice = {
+  dest: Prop
+  item: string
+  state: Condition
+  priority: number
+  weight: number
+}
+
+// 単品食では全戸に一つずつ配ると被害差が消える。家の重みで一食ずつ
+// 順位を引き足し、同じ家・同じ品の当選分は期限を保った一束にする。
+function portions(options: Choice[], count: number, draw: Draw, fishing: boolean) {
+  const tickets = []
+  const travel = fishing && count >= 3 ? options.find((o) => o.item === 'meat') : undefined
+  for (const option of options) {
+    const { dest, item, weight } = option
+    // 漁師の旅支度。食器棚に残す干し肉は、一区画で最も優先度の高い一食まで。
+    if (fishing && item === 'meat') {
+      if (option === travel) tickets.push({ option, rank: option.priority * 2 })
+      continue
+    }
+    let rank = option.priority
+    tickets.push({ option, rank })
+    for (let i = 1; i < description(item).limit; i++) {
+      rank -= Math.log(1 - draw(dest.house!, 'stock-' + item, i)) / weight
+      tickets.push({ option, rank })
+    }
+  }
+  if (tickets.length < count) throw new Error('食料を置けない ' + options[0]?.dest.house)
+  tickets.sort((a, b) => a.rank - b.rank)
+  const servings = new Map<Choice, number>()
+  for (const { option } of tickets.slice(0, count))
+    servings.set(option, (servings.get(option) ?? 0) + 1)
+  for (const [{ dest, item, state }, amount] of servings)
+    supply(dest, item, draw, state, false, amount)
+}
+
 // 区画ごとに先に食数や道具の総数を決め、各収納の品目枠を重み付き非復元抽出する。
 // 同じ用途でも鍵の掛かった建物や別の区画を介して予算を動かさない。
 function provision(block: Interior[], draw: Draw, kind: 'food' | 'tools' | 'stock') {
@@ -390,10 +427,15 @@ function provision(block: Interior[], draw: Draw, kind: 'food' | 'tools' | 'stoc
       if (!furniture.length) continue
       const dest = furniture[Math.floor(draw(room.home.id, 'place-' + item) * furniture.length)]!
       const priority = -Math.log(1 - draw(room.home.id, 'stock-' + item)) / weight
-      options.push({ dest, item, priority, state: room.state })
+      options.push({ dest, item, priority, weight, state: room.state })
     }
   }
   options.sort((a, b) => a.priority - b.priority)
+  const fishing = pool.includes('fish')
+  if (kind === 'food' && left > 0 && (pool.length === 1 || fishing || left > options.length)) {
+    portions(options, left, draw, fishing)
+    return
+  }
   for (const { dest, item, state } of options) {
     if (left <= 0) break
     const amount = Math.min(left, bundles[item] ?? 1)
@@ -410,6 +452,30 @@ export function orderedContainers(room: Interior) {
   )
 }
 
+// 同用途の棟を長い辺で二分する。北と南へ分けると東西の通りが残る。
+// 分け目で隣り合う戸を切るなら二街区分の距離を割り引く。端数は最後の一組だけ。
+export function stockBlocks<T extends { home: House }>(homes: T[]): T[][] {
+  const rows = homes.toSorted((a, b) => a.home.y - b.home.y || a.home.x - b.home.x)
+  if (homes.length <= 4) return [rows]
+  const columns = homes.toSorted((a, b) => a.home.x - b.home.x || a.home.y - b.home.y)
+  const cut = 4 * Math.ceil((homes.length - 1) / 8)
+  function splitCost(group: T[]) {
+    let cost = 0
+    for (let i = 0; i < cut; i++) {
+      const a = group[i]!.home
+      for (let j = cut; j < group.length; j++) {
+        const b = group[j]!.home
+        if (a.y === b.y && Math.abs(a.x - b.x) < 16) cost += 64
+      }
+    }
+    return cost
+  }
+  const width = columns.at(-1)!.home.x - columns[0]!.home.x
+  const height = rows.at(-1)!.home.y - rows[0]!.home.y
+  const order = width - splitCost(columns) > height * 1.5 - splitCost(rows) ? columns : rows
+  return [...stockBlocks(order.slice(0, cut)), ...stockBlocks(order.slice(cut))]
+}
+
 export function distribute(interiors: Interior[], draw: Draw) {
   const sorted = interiors.toSorted((a, b) => (a.home.id < b.home.id ? -1 : 1))
   const groups = new Map<string, Interior[]>()
@@ -419,9 +485,7 @@ export function distribute(interiors: Interior[], draw: Draw) {
     groups.set(room.home.name, group)
   }
   for (const group of groups.values()) {
-    group.sort((a, b) => a.home.y - b.home.y || a.home.x - b.home.x)
-    for (let i = 0; i < group.length; i += 4) {
-      const block = group.slice(i, i + 4)
+    for (const block of stockBlocks(group)) {
       provision(block, draw, 'food')
       provision(block, draw, 'tools')
       provision(block, draw, 'stock')
