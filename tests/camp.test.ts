@@ -8,6 +8,7 @@ import { choices, reach } from '../src/ui/interact'
 import { inside, nearby } from '../src/world/space'
 import { at } from '../src/world/terrain'
 import { generatorVersion } from '../src/world/version'
+import { overnight } from './overnight'
 
 // 林に着いてから石橋村に戻らず生活する。出発から数えて日数を指定。再現手順は docs/camp.md。
 const days = process.env.OSR_CAMP
@@ -262,3 +263,5 @@ it.runIf(!!days)(
   },
   7200000,
 )
+
+overnight('camp', stay)
