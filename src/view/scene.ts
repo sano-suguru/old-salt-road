@@ -1,3 +1,4 @@
+import { windPhase } from '../game/sky'
 import { isPatch } from '../world/masonry'
 import { meter } from '../../e2e/meter'
 import { inlets } from './inlets'
@@ -139,7 +140,10 @@ export function compose(draw: ReturnType<typeof pipeline>) {
     }
     const hour = (g.time / 3600) % 24,
       day = player.floor ? 0 : Math.max(0, Math.min(1, hour - 5.5, 19.5 - hour))
+    const wind = player.floor ? 0 : windPhase(g.time)
+    const bank = Math.floor(wind * 50) / 50
     let state = [
+      bank,
       c.angle,
       c.k,
       c.low,
@@ -300,6 +304,8 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       rebuild ? bg : undefined,
       heroStart,
       heroEnd,
+      wind,
+      bank,
     )
   }
 }

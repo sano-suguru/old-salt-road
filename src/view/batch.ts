@@ -51,6 +51,7 @@ uniform vec4 lamps[6];
 uniform vec2 center;
 uniform float mist;
 uniform float waterTime;
+uniform vec2 clouds;
 uniform bool silhouette;
 out vec4 outputColor;
 void main(){
@@ -67,6 +68,11 @@ void main(){
  if(map.z!=10.&&map.z!=11.){
  float shade=texture(depth,shadow.xy).r+.003<shadow.z?1.:0.;
  vec3 light=ambient*mix(vec3(1.),vec3(.59,.65,.78),shade);
+ if(clouds.y>0.){
+  vec2 q=world.xy*vec2(.29,.19)-clouds.x*vec2(10.,4.);
+  float cloud=smoothstep(-.8,.84,sin(q.x+sin(q.y))+cos(q.y*1.7)+.32*cos(2.2*q.x-q.y));
+  light*=1.-vec3(.24,.18,.10)*clouds.y*cloud;
+ }
  for (int i=0;i<6;i++){
  vec3 d=(world-lamps[i].xyz);
  float power=max(0.,1.-dot(d,d)*.048);
@@ -249,6 +255,7 @@ export function pipeline(gl: WebGL2RenderingContext) {
     lamps = location('lamps'),
     mist = location('mist'),
     water = location('waterTime'),
+    clouds = location('clouds'),
     silhouette = location('silhouette'),
     matrix = location('projection'),
     offset = location('offset'),
@@ -280,6 +287,8 @@ export function pipeline(gl: WebGL2RenderingContext) {
     background?: Batch,
     heroStart = 0,
     heroEnd = 0,
+    wind = 0,
+    bank = 0,
   ) => {
     const { x, y, k, angle } = camera
     const p = projection(angle, k),
@@ -306,7 +315,10 @@ export function pipeline(gl: WebGL2RenderingContext) {
     gl.uniform3fv(ambient, light)
     gl.uniform4fv(lamps, lights)
     gl.uniform1f(mist, fog)
-    gl.uniform1f(water, Math.floor(t * 8) / 128)
+    // 予兆の間に流れが一周期だけ進み、いつもの速さに戻る。
+    const surge = wind * wind * (3 - 2 * wind)
+    gl.uniform1f(water, Math.floor(t * 8 + 128 * surge) / 128)
+    gl.uniform2f(clouds, bank, Math.sin(bank * Math.PI) ** 2)
     // 静止面の色と深度を同じ範囲で保存し、移動中は整数画素の矩形を読む。
     if (background) {
       oldX = dx

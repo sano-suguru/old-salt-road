@@ -1,3 +1,4 @@
+import { warningTicks, skyClock, interval } from './sky'
 import { changed } from '../world/district'
 import { blowing, inSteam, vent, warm } from './heat'
 import { covered, dripTicks, outlet } from '../world/rain'
@@ -33,10 +34,9 @@ function inReach(g: Game, p: Target) {
 
 // 各窓は [開始tick, 終了tick)。作中秒の加算誤差が蓄積しても境界を一度だけ通る。
 function forecast(g: Game) {
-  const tick = Math.round(g.time / step)
-  const period = 6 * ticksPerHour
-  const at = tick + 2 * ticksPerHour
-  if (!((at + 375) % period)) {
+  const period = interval
+  const at = skyClock(g.time)
+  if (!((at + warningTicks) % period)) {
     if (g.player.floor === 0) notify(g, '風向きが変わった')
   }
   if (!(at % period)) {
