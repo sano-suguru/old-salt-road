@@ -1,10 +1,12 @@
+import { hounds } from '../game/activity'
 import { pos, type Actor, type Game, type Noise } from '../game/model'
 
 // 描画と共有する一コマの振れ角。人型と常歩は10 Hz、突進だけ15 Hz。
-export const gaitRate = { dead: 1.15, walk: 0.75, charge: 1.36 }
+export const gaitRate = { dead: 1.15, walk: 0.75, hound: 1.243, charge: 1.36 }
 
 // 片足を引く間隔は5〜6コマ。次の接地直前まで字幕を保ち、左右の方向を読み取れるようにする。
 export function footfallCaption(name: string) {
+  if (name === '首輪の音') return Math.ceil((2 * Math.PI) / gaitRate.hound) * 3 - 1
   return name === '具足の音' || name === '足を引きずる'
     ? Math.ceil((2 * Math.PI) / gaitRate.dead) * 3 - 1
     : 15
@@ -27,11 +29,21 @@ export function footfalls(g: Game, last: number) {
   const hoof = landed(gaitRate.walk, 3, Math.PI)
   const charge = landed(gaitRate.charge, 2, Math.PI)
   const nearest: Footfall[] = []
-  if (!run && !hoof && !charge) return nearest
-  for (const a of g.actors) {
+  // 猟犬は前脚の片側が下りて革帯が戻るたびに一度。鉄輪だけのコマは組だけを見る。
+  const collar = landed(gaitRate.hound, 3, 2 * Math.PI)
+  const all = run || hoof || charge
+  if (!all && !collar) return nearest
+  for (const a of all ? g.actors : hounds(g)) {
     if (a.hp <= 0 || a.windup || a.floor !== g.player.floor || a.z || a.combat?.prone) continue
     let name: string, radius: number
-    if (a.name === '首のない軍馬') {
+    if (a.name === '死んだ猟犬') {
+      if (!collar || !a.moving) continue
+      name = '首輪の音'
+      // 並走中は革帯が強く鳴る歩を交互にずらす。同じコマに二頭分を重ねず、
+      // 一方のすぐ隣でもう一方の足音をいつも隠してしまうのを防ぐ。
+      const stride = Math.floor((Math.floor(g.tick / 3) * gaitRate.hound) / (2 * Math.PI))
+      radius = a.combat?.barked === (stride % 2 === 1) ? 10 : 16
+    } else if (a.name === '首のない軍馬') {
       if (a.combat?.dash ? !charge : !hoof || !a.moving) continue
       name = '蹄の音'
       radius = 14
