@@ -18,14 +18,15 @@ import { foundry, exposeVent } from './furnace'
 import { roost } from './roost'
 import { huntSigns } from './hunt'
 import { missiles } from './missiles'
-import { type Game, distance } from '../game/model'
+import { type Game, type Prop, type House, distance } from '../game/model'
 import { buildings, prepare } from '../world/district'
-import { visibleProps, inside, barrier, propRevision } from '../world/space'
+import { visibleProps, gap, inside, barrier, propRevision } from '../world/space'
 import { Batch, margin, pipeline } from './batch'
 import { projection } from './projection'
 import { Paint, type Camera, sparse } from './paint'
 import { building, land } from './country'
 import { sight, missile } from './aim'
+import { asleep } from './bedding'
 import { feet, figure } from './figures'
 import { Occlusion } from './lighting'
 import { freight } from './freight'
@@ -343,6 +344,7 @@ export function compose(draw: Draw, limitBackground = trim) {
       player.floor < 0 && g.generatorVersion >= 5
         ? cellars(bg, p, visible, cut, rebuild)
         : undefined
+    let bed: { b: Prop; home: House | undefined; range: number } | undefined
     for (const b of visible) {
       if (b === ride) continue
       if (cellarLight && b.id.startsWith('cellar-') && b.kind !== 'door') continue
@@ -389,6 +391,17 @@ export function compose(draw: Draw, limitBackground = trim) {
       if (b.kind === 'facility' && b.name.endsWith('雨樋') && cutGutter(p, b, player, homes, cut))
         cut.add(b.id)
       const home = b.house ? homes.find((h) => b.house === h.id) : undefined
+      if (player.rest && !ride && b.kind === 'bed' && b.hp > 0) {
+        // 見えている寝具だけに重ねる。旧記録では届く範囲の一番近い寝具を選ぶ。
+        const range = gap(player, b)
+        if (
+          range <= 1.5 &&
+          (player.restBed !== undefined
+            ? player.restBed === b.id
+            : (!bed || range < bed.range) && !barrier(g, player, b, 'sight'))
+        )
+          bed = { b, home, range }
+      }
       const face =
         (cellarLight || grate) && b.kind === 'stone' && !cut.has(b.id) ? backing(p, b) : b
       prop(fixed ? bg : p, g, face, home, cut.has(home?.id ?? b.id), cut.has(b.id), cut, attackers)
@@ -436,7 +449,8 @@ export function compose(draw: Draw, limitBackground = trim) {
       c.aim && player.guard && (c.aim.z || (p.hills && missile(player)))
         ? aimPitch(g, player, c.aim)
         : 0
-    figure(p, g, player, c.blood !== false, position, pitch, rider)
+    if (bed) asleep(p, g, bed.b, bed.home)
+    else figure(p, g, player, c.blood !== false, position, pitch, rider)
     const heroEnd = p.count
     missiles(p, g, c)
     if (c.aim && player.guard) sight(p, g, c.aim)
@@ -501,6 +515,8 @@ export function compose(draw: Draw, limitBackground = trim) {
             end: actorEnd,
             strength: (1 - day) * (g.weather === '雨' ? 0.86 : 1),
           },
+      // 寝具は上掛けや枕と重なる。隠れた体を示す格子まで毛布の上には出さない。
+      !bed,
     )
   }
 }

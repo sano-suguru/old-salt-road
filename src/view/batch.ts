@@ -483,6 +483,7 @@ export function pipeline(gl: WebGL2RenderingContext) {
     wetStart = 0,
     wetEnd = 0,
     sky?: { start: number; end: number; strength: number },
+    outline = true,
   ) {
     const { x, y, k, angle } = camera
     const p = projection(angle, k),
@@ -601,15 +602,17 @@ export function pipeline(gl: WebGL2RenderingContext) {
       slices(batch.people, 1)
       slices(batch.distant, 2)
       mesh()
-      gl.depthMask(false)
-      gl.depthFunc(gl.GREATER)
-      gl.uniform1i(silhouette, 1)
-      gl.drawElements(gl.TRIANGLES, (heroEnd - heroStart) * 6, gl.UNSIGNED_INT, heroStart * 6 * 4)
-      slices(batch.player, 1)
-      mesh()
-      gl.uniform1i(silhouette, 0)
-      gl.depthFunc(gl.LEQUAL)
-      gl.depthMask(true)
+      if (outline) {
+        gl.depthMask(false)
+        gl.depthFunc(gl.GREATER)
+        gl.uniform1i(silhouette, 1)
+        gl.drawElements(gl.TRIANGLES, (heroEnd - heroStart) * 6, gl.UNSIGNED_INT, heroStart * 6 * 4)
+        slices(batch.player, 1)
+        mesh()
+        gl.uniform1i(silhouette, 0)
+        gl.depthFunc(gl.LEQUAL)
+        gl.depthMask(true)
+      }
     }
     gl.drawElements(gl.TRIANGLES, (opaque - heroStart) * 6, gl.UNSIGNED_INT, heroStart * 6 * 4)
     planes(lit, batch.planes, heroEnd > heroStart ? batch.planes?.held : 0)

@@ -1,3 +1,4 @@
+import { bedstead } from './bedding'
 import { imprint } from './sections'
 import { chest, cupboardBody, spare } from './woodwork'
 import type { House, Prop } from '../game/model'
@@ -498,34 +499,13 @@ function coffer(p: Paint, b: Prop, home?: House) {
 }
 
 export function furniture(p: Paint, b: Prop, home?: House) {
-  const { x, y, w, h } = b
   switch (b.kind) {
     case 'shelf':
       cupboard(p, b, home)
       break
-    case 'bed': {
-      const head = home && y > home.y ? 1 : -1
-      const blanket = home?.name === '兵舎' ? 0x474f61 : noise(x, y) < 0.5 ? 0x56756a : 0x903c2e
-      for (const s of [-1, 1]) {
-        for (const t of [-1, 1])
-          p.box(
-            x + s * w * 0.44,
-            y + t * h * 0.45,
-            0.08,
-            0.109,
-            0.115,
-            t === head ? 0.74 : 0.45,
-            beam,
-          )
-        p.box(x + s * w * 0.45, y, 0.22, 0.081, h, 0.17, oak, mat.wood)
-      }
-      p.box(x, y + head * h * 0.46, 0.26, w, 0.086, 0.45, wood, mat.wood)
-      p.box(x, y, 0.27, w - 0.09, h - 0.11, 0.17, 0xcda861)
-      p.box(x, y + head * h * 0.31, 0.44, w * 0.76, 0.32, 0.15, cream)
-      p.box(x, y - head * h * 0.18, 0.44, w + 0.01, h * 0.61, 0.096, blanket)
-      for (const i of [0, 1]) p.ground(x, y - head * (h * 0.34 + i * 0.108), 0.55, w, 0.052, cream)
+    case 'bed':
+      bedstead(p, b, home)
       break
-    }
     case 'crate':
       if (b.name === '薪置き') logStand(p, b)
       else if (
