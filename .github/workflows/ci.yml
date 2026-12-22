@@ -18,10 +18,9 @@ jobs:
           node-version-file: .node-version
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: pnpm install --frozen-lockfile
-      - run: pnpm check
-      - run: pnpm build
-      - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test:e2e
+      - name: 検査・ビルドと並行して Chromium を準備する
+        run: sh scripts/prepare-ci.sh
+      - run: pnpm test:e2e --workers=2
       - name: 内部と出力を照合し、ズームとGPU復帰を検査する
         if: github.event_name == 'push' && contains(github.event.head_commit.message, '[画素確認]')
         run: pnpm test:proof
