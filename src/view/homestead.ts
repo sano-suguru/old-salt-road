@@ -3,6 +3,7 @@ import { centre } from '../world/terrain'
 import { type Paint, beam, cream, dark, iron, oak, rock, white, wood, tone } from './paint'
 import { mat, noise } from './palette'
 import { battlement, pennant, rafters } from './battlement'
+import { firewood, linen, ruts, threshold } from './yard'
 import { pitch } from './roofing'
 
 const signs = [-1, 1]
@@ -66,10 +67,16 @@ export function spouts(p: Paint, x: number, y: number, z: number) {
   }
 }
 
-export function homestead(p: Paint, h: House, cut: boolean, modern = false) {
+export function homestead(p: Paint, h: House, cut: boolean, modern = false, backyards = false) {
   const { x, y, w, h: d, name } = h
   const front = /^[A-F]-/.test(h.id) ? Math.sign(centre(h.id[0]!).y - y) || 1 : 1
-  flagstones(p, h, front)
+  const yard = backyards && name === '農家' ? -front : front
+  flagstones(p, h, yard)
+  ruts(p, h, front)
+  if (name === '農家') {
+    threshold(p, h, front, cut)
+    firewood(p, h, yard, cut)
+  }
   if (!modern && (h.id === 'E-h1' || h.id === 'E-h2')) {
     // 西門と荷揚げ場。軒柱に載せた梁を飛来する二体の止まり場と同じ高さで結ぶ。
     p.box(x, y + 5, 3.19, 6.45, 0.39, 0.31, beam)
@@ -115,33 +122,18 @@ export function homestead(p: Paint, h: House, cut: boolean, modern = false) {
     case '農家':
     case '漁師宅': {
       const fish = name === '漁師宅'
+      const line = y + yard * (d / 2 + 0.21)
       const u = x + w * 0.26
-      p.rod(u - 1.07, v + front * 0.31, 1.99, 2.18, 0, 0.11, 0.067, cream)
-      for (const s of signs) p.rod(u + s * 1.07, v, 2.06, 0, front * 0.39, 0, 0.14, beam)
+      p.rod(u - 1.07, line + yard * 0.31, 1.99, 2.18, 0, 0.11, 0.067, cream)
+      for (const s of signs) p.rod(u + s * 1.07, line, 2.06, 0, yard * 0.39, 0, 0.14, beam)
       if (h.history === 'moved') break
       if (fish) {
         for (let j = 0; j < 6; j++) {
           const a = u - 0.82 + j * 0.31
-          p.box(a, v + front * 0.32, 1.38, 0.17, 0.19, 0.65, j % 2 ? 0x81a696 : 0xd6c394)
-          p.box(a, v + front * 0.32, 1.33, 0.27, 0.15, 0.12, 0x548188)
+          p.box(a, line + yard * 0.32, 1.38, 0.17, 0.19, 0.65, j % 2 ? 0x81a696 : 0xd6c394)
+          p.box(a, line + yard * 0.32, 1.33, 0.27, 0.15, 0.12, 0x548188)
         }
-      } else
-        for (const j of [-1, 0, 1]) {
-          const a = u + j * 0.65,
-            b = v + front * 0.35,
-            c = j === 0 ? 0x507875 : 0xf2ddb0
-          p.box(a, b, 1.04 + j * 0.15, 0.55, 0.085, 1.01 - j * 0.13, c)
-          p.box(a, b, 1.13 + j * 0.15, 0.55, 0.097, 0.071, j ? 0x9a5940 : cream)
-          p.box(a, b, 1.99, 0.093, 0.12, 0.16, oak)
-        }
-      if (!fish)
-        for (let i = 0; i < 6; i++) {
-          const a = x - w * 0.27 + noise(i, y) * 0.33,
-            b = v + front * (i % 2) * 0.27,
-            z = 0.08 + Math.floor(i / 2) * 0.22
-          p.box(a, b, z, 1.51, 0.24, 0.21, i % 3 === 0 ? beam : wood, mat.wood)
-          p.box(a + 0.76, b, z, 0.081, 0.24, 0.21, oak)
-        }
+      } else linen(p, h, u, line + yard * 0.315, yard)
       break
     }
     case '猟師宅':

@@ -25,6 +25,8 @@ export const mat = {
   flame: 18,
   smoke: 19,
   wick: 20,
+  straw: 21,
+  shake: 22,
 }
 function soft(x: number, y: number, s: number) {
   const i = Math.floor(x / s),
@@ -131,6 +133,28 @@ export function palette() {
         mat.wood,
         0xffffff,
         (e === 0 ? 0.59 : e === 1 ? 1 : 0.88) + v + (noise(x >> 4, y) - 0.5) * 0.2,
+      )
+      // 長い藁の筋と継ぎ目の影。薄い木羽板は一枚ずつ端がささくれ、北側に苔が残る。
+      const fibre = noise(x, (y + (x % 3)) >> 4)
+      const edgeY = (y + Math.floor(noise(x, 2) * 3)) % 16
+      put(
+        mat.straw,
+        0xffffff,
+        0.68 +
+          fibre * 0.37 +
+          v * 0.68 +
+          f * 0.14 +
+          (edgeY === 15 ? -0.22 : edgeY === 14 ? 0.13 : 0),
+      )
+      const slat = x + 2 * ((y >> 3) % 2)
+      const grain = noise(slat >> 2, y >> 3)
+      const split = (y + Math.floor(grain * 2)) % 8
+      put(
+        mat.shake,
+        f < 0.31 ? 0xd2f3ad : 0xfff5e8,
+        (split === 7 ? 0.44 : slat % 4 === 0 ? 0.62 : split === 6 ? 1.09 : 0.86) +
+          (grain - 0.5) * 0.32 +
+          v,
       )
       put(mat.plaster, 0xffffff, f < 0.18 ? 0.7 : 0.97 + v * 0.55)
       const u = x / 64 - 1,

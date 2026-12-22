@@ -13,6 +13,7 @@ import { roost } from './roost'
 import { huntSigns } from './hunt'
 import { missiles } from './missiles'
 import { type Game, distance } from '../game/model'
+import { layoutVersion } from '../world/version'
 import { buildings, prepare } from '../world/district'
 import { visibleProps, inside, barrier, propRevision } from '../world/space'
 import { Batch, margin, pipeline } from './batch'
@@ -251,7 +252,14 @@ export function compose(draw: ReturnType<typeof pipeline>, limitBackground = tri
       if (grate) vault(bg, grate)
       if (arcade) cloister(bg, arcade, cut.has(arcade.id))
       for (const h of homes)
-        building(bg, h, cut.has(h.id), g.weather === '雨', g.generatorVersion >= 4)
+        building(
+          bg,
+          h,
+          cut.has(h.id),
+          g.weather === '雨',
+          g.generatorVersion >= 4,
+          g.generatorVersion >= layoutVersion,
+        )
     }
     foundry(p, g, visible)
     const cellarLight =

@@ -1,10 +1,11 @@
 import { roofline, roofProfile } from '../game/roofline'
 import type { House } from '../game/model'
+import { centre } from '../world/terrain'
 import { mat, noise } from './palette'
 import { type Paint, beam, dark, oak, rock, iron, wood, tone } from './paint'
 
 // 屋根の材、軒から棟までの高さ、棟の向き、外壁の仕上げを職と土地で決める。
-type Finish = [color: number, wall: number, surface: number]
+type Finish = [color: number, wall: number, surface: number, skin?: number]
 const plaster = mat.plaster,
   stone = mat.stone,
   board = mat.wood
@@ -32,10 +33,26 @@ const designs: Record<string, Finish> = {
   渡守小屋: [0xa6894f, 0xb6aa7c, plaster],
 }
 const town: Finish = [0x835345, 0xc4b39b, stone]
+// 水車と井戸のある中心では焼瓦が多く、外れで畑が広くなるほど自家の藁で葺く。
+// 持ち出しや襲撃よりも古い地所の違い。被害が変わっても同じ屋根に修繕痕を重ねる。
+const straw: Finish = [0xb79957, 0xdec28c, plaster, mat.straw]
+const shakes: Finish = [0x928776, 0xcfb594, plaster, mat.shake]
+const village = centre('D')
+function farmhouse(h: House) {
+  const field = Math.min(1, Math.hypot(h.x - village.x, h.y - village.y) / 64)
+  const roof = noise(h.x + 7, h.y + 1)
+  if (roof < 0.25 + field * 0.36) return straw
+  if (roof > 0.76 - field * 0.1) return shakes
+  return designs['農家']!
+}
 export function finish(h: House) {
-  const [base, face, m] =
-    h.name === '門楼' && h.id[0] === 'E' ? town : (designs[h.name] ?? designs['農家']!)
-  return [base, ...roofProfile(h), face, m] as const
+  const [base, face, m, skin] =
+    h.name === '農家'
+      ? farmhouse(h)
+      : h.name === '門楼' && h.id[0] === 'E'
+        ? town
+        : (designs[h.name] ?? designs['農家']!)
+  return [base, ...roofProfile(h), face, m, skin] as const
 }
 const signs = [-1, 1]
 
@@ -67,11 +84,17 @@ function loft(p: Paint, h: House, z: number) {
 // 水平棟と妻入りを同じ架構で組む。屋根は斜面一枚ずつ、軒や棟木だけ厚みを付ける。
 export function pitch(p: Paint, h: House) {
   const { x, y, name } = h
-  const [base, , , face, m] = finish(h)
+  const [base, , , face, m, skin] = finish(h)
   const seed = noise(x, y)
-  const { z, width, depth, w, run, rise, peak, north, tall, thatch } = roofline(h)
+  const { z, width, depth, w, run, rise, peak, north, tall, thatch: thick } = roofline(h)
+  const thatch = thick || skin === mat.straw
+  const split = skin === mat.shake
   const shingle = thatch || h.id[0] === 'A' || name === '舟小屋'
-  const color = tone(base, 0.8 + seed * 0.34)
+  const age = noise(x + 7, y + 1)
+  const color =
+    name === '納屋'
+      ? tone(age < 0.4 ? 0xa1844c : age < 0.68 ? 0xc59446 : 0xccac68, 0.83 + seed * 0.32)
+      : tone(base, 0.8 + seed * 0.34)
   if (tall) loft(p, h, z)
   function box(
     u: number,
@@ -151,7 +174,27 @@ export function pitch(p: Paint, h: House) {
       box(u + s * 0.171, 0, z + 0.12, 0.44, barn ? 1.74 : 1.08, 0.119, oak)
       if (barn) {
         box(u + s * 0.22, 0.29, z + 0.21, 0.078, 0.72, 1.28, wood, board)
-        box(u + s * 0.36, -0.32, z + 0.26, 0.52, 0.63, 0.44, 0xcf9f52, board)
+        if (h.history !== 'moved') {
+          box(u + s * 0.36, -0.32, z + 0.26, 0.52, 0.63, 0.44, 0xcf9f52, mat.straw)
+          box(u + s * 0.36, -0.3, z + 0.25, 0.54, 0.09, 0.48, beam)
+        }
+        if (name === '納屋') {
+          // 持ち出し済みなら滑車に麻縄だけが残る。
+          box(u + s * 0.62, 0, z + 1.62, 1.42, 0.17, 0.19, beam)
+          box(u + s * 1.17, 0, z + 1.37, 0.28, 0.2, 0.29, wood)
+          box(
+            u + s * 1.2,
+            0,
+            z + (h.history === 'moved' ? 0.12 : 0.86),
+            0.066,
+            0.072,
+            h.history === 'moved' ? 1.39 : 0.69,
+            0xd0ab71,
+          )
+        }
+      } else if (split || (thatch && name === '農家')) {
+        for (let j = 0; j < 3; j++)
+          box(u + s * 0.235, 0, z + 0.31 + j * 0.21, 0.11, 0.74, 0.094, j === 0 ? beam : wood)
       } else for (const t of signs) box(u + s * 0.224, t * 0.15, z + 0.29, 0.072, 0.183, 0.61, oak)
     }
     const eave = thatch ? 0.32 : 0.19
@@ -168,14 +211,20 @@ export function pitch(p: Paint, h: House) {
       north ? 0 : s * run,
       -rise,
       tone(color, s > 0 ? 1.08 : 0.81),
-      shingle ? board : mat.tile,
+      thatch ? mat.straw : split ? mat.shake : shingle ? board : mat.tile,
       w / 8,
       slope / 8,
     )
     if (h.history === 'raid') {
-      for (let j = 0; j < 6; j++) {
-        const q = 0.37 + noise(y, j) * 0.15
-        const a = (seed - 0.5) * w * 0.45 + j * 0.24
+      // 荒らされた時に葺き材が欠け、板で覆った面。隣家と左右の斜面で傷をずらす。
+      const mark = noise(x + s * 7, y + 1)
+      const from = (mark - 0.5) * w * 0.54 - 0.87
+      const top = 0.23 + noise(y + s, x) * 0.27
+      const boards = 4 + Math.floor(noise(x, y + 2 * s) * 5)
+      for (let j = 0; j < boards; j++) {
+        const q = top + noise(x + j, y + s * 2) * 0.16
+        const length = 0.2 + noise(y - j, x + s) * 0.2
+        const a = from + j * 0.24
         p.quad(
           x + (north ? q * run * s : a),
           y + (north ? a : q * run * s),
@@ -183,15 +232,26 @@ export function pitch(p: Paint, h: House) {
           north ? 0 : 0.235,
           north ? 0.235 : 0,
           0,
-          north ? run * s * 0.36 : 0,
-          north ? 0 : run * s * 0.36,
-          -rise * 0.36,
-          j % 3 ? beam : 0x443732,
+          north ? run * s * length : 0,
+          north ? 0 : run * s * length,
+          -rise * length,
+          j % 3 ? (mark < 0.54 ? 0x704530 : beam) : 0x443732,
           board,
           0.037,
           0.29,
         )
       }
+      const tie = top + 0.184
+      rod(
+        from - 0.1,
+        s * run * tie,
+        peak - rise * tie + 0.097,
+        boards * 0.24 + 0.2,
+        0,
+        0,
+        0.114,
+        0x956234,
+      )
     }
     if (shingle) {
       // 木羽・葦束を棟から軒まで押さえた綱。束ごとに軒の厚さが違う。
@@ -212,6 +272,13 @@ export function pitch(p: Paint, h: House) {
       for (const q of [0.31, 0.74])
         rod(-w / 2, s * run * q, peak - rise * q + 0.04, w, 0, 0, 0.085, thatch ? oak : dark)
     }
+    if (split) {
+      for (const q of [0.26, 0.79]) {
+        rod(-w / 2, s * run * q, peak - rise * q + 0.084, w, 0, 0, 0.123, 0x49372b)
+        for (const t of signs)
+          box(t * w * 0.31, s * run * q, peak - rise * q + 0.144, 0.39, 0.31, 0.22, 0x827966, stone)
+      }
+    }
     if (name === '家屋') {
       for (let j = 0; j < 6; j++)
         rod(w * 0.24 + 0.29 * j, run * s, z, 0, s * 0.139, 0.4, 0.076, iron)
@@ -230,6 +297,10 @@ export function pitch(p: Paint, h: House) {
   if (!['納屋', '舟小屋', '倉庫', '製材所', '炉屋', '詰所'].includes(name)) {
     const u = (seed < 0.49 ? -1 : 1) * w * 0.243
     box(u, 0.83, z, 0.69, 0.68, rise + 0.54, rock, stone)
+    if (name === '農家') {
+      box(u, 0.83, peak + 0.19, 0.77, 0.79, 0.19, 0x754737, stone)
+      box(u, 0.83, peak + 0.35, 0.71, 0.74, 0.15, 0x574236)
+    }
     box(u, 0.83, peak + 0.48, 0.85, 0.84, 0.23, 0x705041)
     box(u, 0.83, peak + 0.71, 0.46, 0.45, 0.018, iron)
   }
