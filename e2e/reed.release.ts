@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises'
+import type { Game } from '../src/game/model'
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
@@ -10,6 +12,15 @@ for (const [moment, place] of [
     const errors: string[] = []
     page.on('pageerror', (error) => errors.push(error.message))
     const file = 'coverage/pilgrim/' + moment + '.json'
+    // 道中で追跡時間が数tick変わるだけで分をまたぐ。旅の記録から実際の到着分を求める。
+    const source: Game = JSON.parse(await readFile(file, 'utf8'))
+    const minute = Math.floor(source.time / 60)
+    const day = Math.floor(minute / 1440) + 1
+    const hour = Math.floor(minute / 60) % 24
+    expect([day, hour, source.weather]).toEqual(moment === 'fire' ? [2, 5, '晴れ'] : [8, 22, '霧'])
+    if (moment === 'light') expect(minute % 60).toBe(0)
+    const time = [hour, minute % 60].map((v) => String(v).padStart(2, '0')).join(':')
+    console.log(place, source.tick, source.time, time)
     const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
     await page.clock.install()
     await page.goto('/')
@@ -21,11 +32,10 @@ for (const [moment, place] of [
     await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
     await click('続きから')
     await expect(page.locator('#hud')).toBeVisible()
-    await page.clock.fastForward(120)
+    // 再開後の1コマ。30 Hzの最初の更新が走る前に照合する。
+    await page.clock.fastForward(17)
     await expect(page.locator('#place')).toContainText(moment === 'fire' ? '漁師宅' : '葦原')
-    await expect(page.locator('#clock')).toHaveText(
-      moment === 'fire' ? /2日目.+05:15.+晴れ/ : /8日目.+22:00.+霧/,
-    )
+    await expect(page.locator('#clock')).toHaveText(day + '日目　' + time + '　' + source.weather)
     async function capture(heading: number) {
       if (heading !== 30) await page.keyboard.press('f')
       await page.clock.fastForward(120)
