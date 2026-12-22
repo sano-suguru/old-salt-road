@@ -1,5 +1,7 @@
 import design from '../../data/design.json'
-import { distance, pos, type Game, type Pos, type Prop, type Mark } from '../game/model'
+import { raycast } from '../game/airspace'
+import { steeple } from '../game/roofline'
+import { distance, pos, type Game, type House, type Pos, type Prop, type Mark } from '../game/model'
 import { barrier, nearby, inside } from './space'
 import { crossings } from './terrain'
 
@@ -11,20 +13,28 @@ export const landmark = (v: Prop) =>
 export function discover(g: Game) {
   const p = g.player
   const known = (g.discoveries ??= [])
+  const room = inside(g, p)?.id
   const haze =
     g.weather === '霧' || p.floor !== 0 || g.time % 86400 < 21600 || g.time % 86400 >= 68400
-  function record(v: Pos, id: string, far: boolean, house?: string) {
-    if (distance(p, v) > (haze ? 10 : far ? 32 : 18) || known.includes(id)) return
+  const horizon = haze ? 10 : 32
+  function record(v: Pos, id: string, far: boolean, house?: House) {
+    if (distance(p, v) > (far || haze ? horizon : 18) || known.includes(id)) return
     const wall = barrier(g, p, v, 'sight')
-    if (!wall || (wall.house === house && !!house)) known.push(id)
+    if (!wall || (house && wall.house === house.id)) known.push(id)
+    else if (!haze && !room && house?.name === '教会') {
+      // 詰所や施療棟の屋根越しに、緑青の尖塔の下部まで見える。地上の設備には適用しない。
+      const tower = { x: house.x + steeple.x, y: house.y + steeple.y, floor: house.floor }
+      const eye = p.crouch ? 1.25 : 1.6
+      if (distance(p, tower) <= horizon && raycast(g, p, tower, eye, steeple.eave + 1) === Infinity)
+        known.push(id)
+    }
   }
   if (!p.floor) {
     for (const b of crossings) record(b, b.name, true)
     for (const h of g.houses)
-      if (h.name === '教会' || h.name === '塔' || h.name === '門楼') record(h, h.id, true, h.id)
+      if (h.name === '教会' || h.name === '塔' || h.name === '門楼') record(h, h.id, true, h)
   }
-  const room = inside(g, p)?.id
-  for (const b of nearby(g, p, haze ? 10 : 32)) {
+  for (const b of nearby(g, p, horizon)) {
     if (b.house && room !== b.house && ['hearth', 'bed', 'crate', 'shelf'].includes(b.kind))
       continue
     if (b.hp > 0 && landmark(b)) record(b, b.id, b.kind === 'sign')

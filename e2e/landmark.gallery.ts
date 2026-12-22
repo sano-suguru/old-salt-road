@@ -2,10 +2,15 @@ import { expect } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
 import { test } from './turn'
 
-for (const route of ['石橋', '浅瀬'])
-  test('13 ' + route + 'から鐘楼を見つけ、前庭を抜けて正門へ', async ({ page }, info) => {
+for (const route of ['石橋', '浅瀬', '街道']) {
+  const title =
+    route === '街道'
+      ? '01C 石橋で鐘楼を見つけ、町へ向かう街道から振り返る'
+      : '13 ' + route + 'から鐘楼を見つけ、前庭を抜けて正門へ'
+  test(title, async ({ page }, info) => {
     await page.goto('/e2e/frames.ts')
-    const shots = await page.evaluate(async (bridge) => {
+    const shots = await page.evaluate(async (path) => {
+      const bridge = path !== '浅瀬'
       const { generate } = await import('../src/world/land.ts')
       const { start, step } = await import('../src/game/simulation.ts')
       const { at } = await import('../src/world/terrain.ts')
@@ -79,9 +84,10 @@ for (const route of ['石橋', '浅瀬'])
       })
       function take(id: string, angle: number, k: number, light = 'day') {
         name = [id, angle, k, light].join('-')
-        check = id === 'bridge' || id === 'east' || id === 'bank'
+        check = id === 'bridge' || id === 'east' || id === 'bank' || id === 'road'
         const { weather, time } = g
         g.weather = light === 'fog' ? '霧' : '晴れ'
+        if (light === 'night') g.time = 23 * 3600
         if (light === 'dusk') g.time = 18.93 * 3600
         draw(g, { x: p.x, y: p.y, angle, k, alpha: 0, low: false })
         Object.assign(g, { weather, time })
@@ -97,6 +103,22 @@ for (const route of ['石橋', '浅瀬'])
         walk(548, 1512)
         walk(555, 1511)
         walk(561, 1511)
+        if (!g.discoveries?.includes(bell.house!))
+          throw Error('石橋で見た教会が地図に記されなかった')
+        if (path === '街道') {
+          take('bridge', 120, 16)
+          take('dark', 120, 16, 'night')
+          walk(566, 1511)
+          take('bank', 30, 12)
+          for (const x of [576, 582, 588, 594, 600]) walk(x, 1510)
+          take('road', 300, 16)
+          take('road', 210, 24)
+          walk(606, 1510)
+          walk(612, 1510)
+          take('road', 210, 16)
+          take('road', 210, 16, 'fog')
+          return images
+        }
         tower('bridge', 120)
         walk(566, 1511)
         take('bank', 30, 12)
@@ -124,7 +146,7 @@ for (const route of ['石橋', '浅瀬'])
       if (!g.discoveries?.includes(bell.house!)) throw Error('教会が地図に記されなかった')
       take('door', 30, 16)
       return images
-    }, route === '石橋')
+    }, route)
     await Promise.all(
       shots.map(({ name, png, cross, bowl, check }) => {
         if (check) console.log(name, cross, bowl)
@@ -132,10 +154,11 @@ for (const route of ['石橋', '浅瀬'])
       }),
     )
     const towers = shots.filter((s) => s.check)
-    expect(towers).toHaveLength(route === '石橋' ? 6 : 5)
+    expect(towers).toHaveLength(route === '浅瀬' ? 5 : 6)
     // 同じ形なら面積は倍率の二乗に比例。石橋の拡大時だけ、鐘の大半が下端で切れる。
     for (const { name, k, cross, bowl } of towers) {
       expect(cross, name).toBeGreaterThan(k * k * 0.37)
       if (route !== '石橋' || k !== 24) expect(bowl, name).toBeGreaterThan(k * k * 0.84)
     }
   })
+}
