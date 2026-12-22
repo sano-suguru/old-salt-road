@@ -3,9 +3,10 @@ import { breakPart } from '../src/game/strikes'
 import { actions } from '../src/game/life'
 import { reach } from '../src/ui/interact'
 import { expect, test } from 'vitest'
+import { parkCart } from './parking'
 import { valley518 } from './valleyFixture'
-import { construct } from '../src/game/build'
-import { stack, swap, transfer } from '../src/game/items'
+import { construct, preview, maintenance, collapse } from '../src/game/build'
+import { stack, swap, transfer, work } from '../src/game/items'
 import { distance, pos, type Game } from '../src/game/model'
 import { door, start, step } from '../src/game/simulation'
 import { transport } from '../src/game/transport'
@@ -13,7 +14,7 @@ import { advanceVillage } from '../src/game/village'
 import { parse } from '../src/save/check'
 import { changed, mapVersion } from '../src/world/district'
 import { lodging } from '../src/world/shelter'
-import { addProp, blocked, cartRadius, gap, inside } from '../src/world/space'
+import { addProp, blocked, cartRadius, gap, inside, relocate } from '../src/world/space'
 
 function walk(g: Game, n: number, y = 0) {
   const input = { x: 0, y, run: false, guard: false, push: false, attack: false, aim: g.spawn }
@@ -241,4 +242,81 @@ test('09　家の外でも窓を挟まなければ休息と帰還先の指定が
   menu[0]!.start()
   expect(g.player.bed).toBe(bed.id)
   expect(g.player.rest).toBeGreaterThan(0)
+})
+
+function park() {
+  const { g, cart, materials, at } = parkCart(around('E-resident'))
+  expect(at.x - cart.x).toBeCloseTo(1.335)
+  expect(g.notice).toBe('床を設置した')
+  expect(blocked(g, cart, cartRadius)).toBe(false)
+  return { g, cart, materials, at }
+}
+
+test('10B・11　車輪が回らない隙間には戸も木箱も置かず、退いてから建てる', () => {
+  const { g, cart, materials, at } = park()
+  const proposed = preview(g, 'door', at, 3)
+  expect(gap(cart, proposed.b)).toBeCloseTo(0.76)
+  expect(proposed.error).toContain('荷車')
+  expect(preview(g, 'crate', at, 0).error).toContain('荷車')
+  construct(g, 'door', at, 3)
+  expect(g.notice).toContain('荷車')
+  expect(materials.items).toHaveLength(2)
+  relocate(g, cart, { ...pos(cart), x: cart.x - 0.2 })
+  construct(g, 'door', at, 3)
+  walk(g, 120)
+  expect(g.notice).toBe('板戸を設置した')
+  expect(blocked(g, cart, cartRadius)).toBe(false)
+})
+
+test('10B・11B　建て直しを終える前に荷車が来たら材料を残し、故障中も塞がない', () => {
+  const { g, cart, materials, at } = park()
+  const panel = preview(g, 'door', at, 3).b
+  Object.assign(panel, { id: 'damaged', hp: 0 })
+  addProp(g, panel)
+  const restore = () =>
+    maintenance(g, panel)
+      .find((o) => o.name.includes('板戸を新設'))!
+      .start()
+  const parked = pos(cart)
+  relocate(g, cart, { ...parked, x: parked.x - 0.2 })
+  restore()
+  walk(g, 119)
+  expect(work(g)?.left).toBe(1)
+  relocate(g, cart, parked)
+  walk(g, 1)
+  expect(panel.hp).toBe(0)
+  expect(g.notice).toBe('戸口が塞がっている')
+  expect(materials.items).toHaveLength(2)
+  cart.hp = 0
+  restore()
+  expect(work(g)).toBeUndefined()
+  expect(g.notice).toBe('戸口が塞がっている')
+  relocate(g, cart, { ...parked, x: parked.x - 0.2 })
+  restore()
+  walk(g, 120)
+  expect(panel.hp).toBe(40)
+  expect(blocked(g, cart, cartRadius)).toBe(false)
+})
+
+test('10B・11B　崩落で木箱を移すとき、荷車の退路を残す次の床へ送る', () => {
+  const { g, cart, at, materials } = park()
+  g.player.y -= 2
+  materials.items = []
+  const body = { ...at, x: at.x + 1, w: 1, h: 1, hp: 40, items: [] }
+  const chest = {
+    ...body,
+    kind: 'crate' as const,
+    id: 'stock',
+    name: '木箱',
+    items: [stack('reserve', 'shield')],
+  }
+  const safe = { ...body, kind: 'floor' as const, id: 'safe', name: '床', x: at.x + 3 }
+  addProp(g, { ...body, kind: 'floor', id: 'under', name: '床' })
+  addProp(g, chest)
+  addProp(g, { ...body, kind: 'roof', id: 'fall', name: '屋根', supports: [], falls: g.tick })
+  addProp(g, safe)
+  collapse(g)
+  expect(pos(chest)).toEqual(pos(safe))
+  expect(chest.items[0]?.id).toBe('reserve')
+  expect(blocked(g, cart, cartRadius)).toBe(false)
 })

@@ -23,6 +23,8 @@ import {
 import {
   addProp,
   barrier,
+  cartInWay,
+  solid,
   gap,
   inside,
   nearby,
@@ -249,6 +251,7 @@ export function preview(g: Game, part: Part, at: Pos, turn: number, moving?: Pro
       }
       if (overlaps(p, b) && !adjacent(p, b)) return p.name + 'に重なる'
     }
+    if (solid(b, 'walk') && cartInWay(g, b)) return '荷車の退路を塞いでしまう'
     if (needsTool(part, moving) && !handTool(g)) return '手に金槌を持つ'
     if (obstructs(g, b, moving, commit))
       return part === 'bed' ? '寝具から外へ出られない' : '退路を塞いでしまう'
@@ -382,6 +385,7 @@ function rescue(g: Game, roof: Prop) {
         )
       )
         continue
+      if (b.kind === 'crate' && cartInWay(g, moved)) continue
       if (blocksExit(g, moved, b)) continue
       place(g, b, moved)
       break
@@ -439,6 +443,7 @@ const halfY = (v: Prop) => (v.kind !== 'post' && v.h > v.w ? v.h / 2 : 0)
 // 通常格子に合わない外壁は既存の端と厚みを使う。直角に交わる端同士と、
 // 端に立つ支柱は重複扱いしない。開口に置かれた収納・人・残る荷物は埋めない。
 function vacant(g: Game, b: Prop, cost: Cost, restorePanel: boolean) {
+  if (cartInWay(g, b)) return false
   if ([g.player, ...g.actors].some((a) => a.hp > 0 && !('z' in a && a.z) && gap(a, b) < 0.32))
     return false
   const plan = exchangePlan(g, cost, {}, true, undefined, b)
