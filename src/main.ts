@@ -158,6 +158,7 @@ function pause() {
   close()
   paused = true
   silence()
+  if (!savePending) write('notice', '')
   menu.className = 'pause'
   const g = game,
     ready = !!view && !!gl && !gl.isContextLost() && !needsFrame,
@@ -751,7 +752,16 @@ function draw(g: Game, alpha: number) {
     if ((s.slot === 'hand' || s.slot === 'off') && s.wear >= 0 && s.wear <= 5)
       text.push(label(s.item) + (s.wear === 0 ? '　破損' : '　残り' + s.wear + '回'))
   }
-  write('state', text.join('\n'))
+  // 世界が進む操作パネルでも、傷を負ったらすぐ気付けるようにする。
+  const injured = p.hp < 99.99 || p.bleeding
+  write(
+    'state',
+    pane
+      ? injured
+        ? '体力 ' + Math.ceil(p.hp) + (p.bleeding ? '　◆出血' : '')
+        : ''
+      : text.join('\n'),
+  )
   if (!pane && !building && settings.hints && !p.rest) {
     if (
       !p.ride &&

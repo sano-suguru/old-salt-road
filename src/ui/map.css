@@ -2,7 +2,10 @@
   /* 紙面だけを拡大縮小し、右の印刷欄は必ず残す。 */
   --gutter: 1em;
   --marginalia: 12.7em;
-  width: min(96vw, calc(min(62rem, (92vh - 8em) * 1.77) + var(--marginalia) + 3 * var(--gutter)));
+  width: min(
+    96vw,
+    calc(min(62rem, (var(--sheet-height) - 8em) * 1.77) + var(--marginalia) + 3 * var(--gutter))
+  );
   min-width: 0;
   max-height: 94vh;
   padding: 0.8em var(--gutter);
@@ -154,7 +157,7 @@
 }
 @media (max-height: 500px), (max-width: 850px) {
   #menu .map {
-    font-size: min(1rem, 3.3vh, 1.95vw);
+    font-size: min(1rem, 3vh, 1.95vw);
     --gutter: 0.7em;
   }
   .map .map-index {

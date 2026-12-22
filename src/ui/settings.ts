@@ -72,7 +72,11 @@ export function persist() {
     /* 現在のタブで有効 */
   }
 }
-export const keyName = (code: string) => (settings.keys[code] ?? code).replace(/^Key|^Digit/, '')
+export const keyName = (code: string) =>
+  (settings.keys[code] ?? code)
+    .replace(/^Key|^Digit/, '')
+    .replace(/^(Shift|Alt)Left$/, '左$1')
+    .replace(/^(Shift|Alt)Right$/, '右$1')
 export const binding = (code: string) =>
   Object.keys(defaults).find((k) => (settings.keys[k] ?? k) === code)
 export function options(back: () => void) {
