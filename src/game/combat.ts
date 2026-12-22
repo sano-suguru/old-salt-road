@@ -1035,7 +1035,9 @@ export function fight(g: Game, input: CombatInput, terrainDamage?: Resolution) {
       c.stare ||
       (c.feast && !watching)
     )
-    const heard = sounds.length ? listen(g, a, sounds) : undefined
+    // 人型は振りかぶりと戻りを終えるまで、音で目標を変えない。
+    // 予告中でも犬の声や蹄を聞く人狼やガーゴイルの処理は維持する。
+    const heard = sounds.length && !(committed && human(a)) ? listen(g, a, sounds) : undefined
     const behavior = schedule(
       ecology.timing,
       {

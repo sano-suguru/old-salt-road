@@ -1,4 +1,3 @@
-import { layoutVersion, marshVersion } from '../world/version'
 import { homestead } from './homestead'
 import { chapel, wardYard } from './church'
 import { aperture } from './pippin'
@@ -126,6 +125,5 @@ export function building(p: Paint, h: House, cut: boolean, wet = false, version 
     h.floor ? 0x737f74 : 0xad875c,
     h.floor ? mat.stone : mat.boards,
   )
-  if (!h.floor)
-    homestead(p, h, cut, version >= 4, version >= layoutVersion, trim, version >= marshVersion)
+  if (!h.floor) homestead(p, h, cut, version, trim)
 }

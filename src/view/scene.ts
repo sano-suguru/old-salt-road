@@ -128,9 +128,12 @@ export function compose(draw: Draw, limitBackground = trim) {
     // 足元だけでは、手を伸ばした先の荷や杭が手前の軒に隠れる。
     const target =
       c.focus && !c.focus.house && c.focus.id !== ride?.id ? focusPoint(c.focus) : undefined
-    // 製材所裏と坑口では、手前の家の屋根を退けても資材が奥の外壁に隠れる。
+    // 裏庭と壁の隙間は0.5m。戸前から薪を見るときは建物の裏側まで開かない。
+    const fuel = target?.id.endsWith('-fuel')
+    // 薪置き、製材所裏と坑口では、手前の家の屋根を退けても資材が奥の外壁に隠れる。
     const stock =
-      target && (target.kind === 'scrap' || (target.kind === 'log' && target.name !== '流木'))
+      target &&
+      (fuel || target.kind === 'scrap' || (target.kind === 'log' && target.name !== '流木'))
         ? target
         : undefined
     const cut = new Set<string>()
@@ -192,7 +195,7 @@ export function compose(draw: Draw, limitBackground = trim) {
         (!h.floor &&
           (obscures(p, player, h, 6) ||
             (vehicle && obscures(p, vehicle, h, 6, 0.77)) ||
-            (target && obscures(p, target, h, 6, 0.77)) ||
+            (target && obscures(p, target, h, 6, fuel ? 0.32 : 0.77)) ||
             (lift && obscures(p, lift, h, 7, 1.24))))
       if (open) cut.add(h.id)
       else if (
