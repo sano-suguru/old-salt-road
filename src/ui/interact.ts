@@ -1,5 +1,6 @@
 import { clock } from '../game/sky'
 import { torchState } from './torch'
+import { inspectYard } from '../world/trades'
 import { bearing } from '../view/direction'
 import { integrity, label } from '../game/catalog'
 import { landing } from '../game/dock'
@@ -175,7 +176,14 @@ export function choices(g: Game, t: Prop | Actor, open: (box: Prop) => void) {
     if (t.kind === 'stairs') offer('通り抜ける', () => stairs(g, t))
     if (t.kind === 'sign')
       offer(t.id.endsWith('-trace') ? '調べる' : '読む', () =>
-        notify(g, t.name === '桟橋' ? '舟の乗り降りと荷の積み降ろしは桟橋で' : t.name),
+        notify(
+          g,
+          t.name === '桟橋'
+            ? '舟の乗り降りと荷の積み降ろしは桟橋で'
+            : t.id.startsWith('yard-')
+              ? inspectYard(g, t)
+              : t.name,
+        ),
       )
     list.push(...transport(g, t))
     const shaft = t.items[0]

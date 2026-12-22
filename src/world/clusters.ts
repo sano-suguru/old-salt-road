@@ -7,7 +7,7 @@ import { at, centre } from './terrain'
 import { worldRoll } from './random'
 import { gatheringVersion, villageVersion } from './version'
 
-type Group = { center: Pos; members: Actor[] }
+export type Group = { center: Pos; members: Actor[] }
 const districtKeys = ['A', 'B', 'C', 'D', 'E', 'F'] as const
 // 08B・14。群れの一人ずつの昼の視野を半径14mの円で包む。門や塀が壊れても重ならない。
 function apart(point: Pos, others: Group[]) {
@@ -150,7 +150,7 @@ function placements(h: House, busy: number, draw: number): [number, number][] {
 }
 
 // 角に立てても追跡できない袋小路を避ける。道の中央まで0.5 m刻みで調べる。
-function toRoad(g: Land, p: Pos, y: number) {
+export function toRoad(g: Land, p: Pos, y: number) {
   const n = Math.max(1, Math.ceil(Math.abs(p.y - y) * 2))
   for (let i = 0; i <= n; i++)
     if (blocked(g, at(p.x, p.y + ((y - p.y) * i) / n), 0.48)) return false

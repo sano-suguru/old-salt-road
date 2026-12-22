@@ -1,0 +1,329 @@
+import { scenes } from './trades'
+import {
+  distance,
+  pos,
+  type Land,
+  type Pos,
+  type Actor,
+  type House,
+  type Prop,
+} from '../game/model'
+import { at, centre } from './terrain'
+import { addProp, blocked, inside, nearby, barrier } from './space'
+import { toRoad, type Group } from './clusters'
+import { lodging } from './shelter'
+import { worldRoll } from './random'
+import { yardVersion } from './version'
+import { InvalidLayout } from './alternative'
+
+// 16A。集落の街区とは別に、死者の仕事場とそこで途切れた作業を選ぶ。
+const trades: Record<string, string[]> = {
+  B: ['兵舎', '塔', '作業場', '門楼'],
+  C: ['工房', '炉屋'],
+  D: ['納屋', '粉屋', '詰所'],
+  E: ['店', '倉庫', '門楼'],
+  F: ['舟小屋', '渡守小屋'],
+}
+function trade(h: House) {
+  switch (h.name) {
+    case '兵舎':
+    case '塔':
+    case '門楼':
+    case '詰所':
+      return 'drill'
+    case '工房':
+    case '炉屋':
+      return 'ore'
+    case '粉屋':
+    case '納屋':
+      return 'grain'
+    case '舟小屋':
+    case '渡守小屋':
+      return 'nets'
+    case '店':
+      return 'cloth'
+    default:
+      return 'cargo'
+  }
+}
+type Yard = {
+  h: House
+  field: boolean
+  center: Pos
+  mark: Prop
+  want: string
+  front: number
+  spots: Pos[]
+  rank: number
+}
+const control = (g: Land, p: Pos) =>
+  nearby(g, p, 0.8).some((b) =>
+    ['door', 'stairs', 'bell', 'cart', 'boat', 'facility', 'sign'].includes(b.kind),
+  )
+function yard(
+  g: Land,
+  seed: number,
+  h: House,
+  center: Pos,
+  crowd: Actor[],
+  local: Actor[],
+): Yard | undefined {
+  const regionId = h.id[0]!
+  const town = centre(regionId)
+  const cx = center.x
+  const front = Math.sign(town.y - center.y)
+  const field = cx !== h.x || center.y !== h.y
+  const placeId = field ? h.id + (cx > h.x ? '-east' : cx < h.x ? '-west' : '-back') : h.id
+  const roll = (purpose: string, index = 0) =>
+    worldRoll(seed, { version: yardVersion, regionId, placeId, purpose, index })
+  const edge = h.w / 2 + 1.25
+  const job = trade(h)
+  // 的を挟んで向かい合う稽古場と、同じ側に積み込む荷場では足取りが違う。
+  const sites: [number, number][] = !field
+    ? [
+        [1.35, 5.65],
+        [-edge, -0.3],
+        [-1.7, 5.2],
+        [edge, 1.6],
+        [-edge, 2.35],
+        [edge, -1],
+        [3.9, 6.15],
+        [-3.7, 5.6],
+        [-0.95, 6.32],
+      ]
+    : job === 'drill'
+      ? [
+          [3.45, 0.55],
+          [-3.45, -0.85],
+          [3.65, -2.25],
+          [-3.2, 2.1],
+          [1.22, 4.5],
+          [-4.74, -3.3],
+          [4.85, 3.4],
+          [-1.32, 3.25],
+        ]
+      : job === 'cargo' || job === 'grain'
+        ? [
+            [-1.85, 3.55],
+            [-3.68, 2.16],
+            [-3.85, -0.17],
+            [1.65, -3.65],
+            [3.65, -1.45],
+            [4.27, 1.55],
+            [1.75, 2.96],
+            [-1.55, -3.5],
+          ]
+        : [
+            [-3.3, 1.25],
+            [2.65, 2.7],
+            [3.5, -1.4],
+            [-0.75, 4.24],
+            [-2.7, -2.4],
+            [0.74, -3.88],
+            [4.91, 0.6],
+            [-4.52, 3.6],
+          ]
+  const side = roll('wall') < 0.5 ? -1 : 1
+  const p = field ? center : at(cx + side * (h.w / 2 - 1.15), h.y + front * 4.5)
+  if (
+    blocked(g, p, field ? 1.25 : 0.48) ||
+    inside(g, p) ||
+    Math.abs(p.x - town.x) <= 12 ||
+    Math.abs(p.y - town.y) <= 14 ||
+    control(g, p) ||
+    local.some((a) => distance(p, a) < 1)
+  )
+    return undefined
+  const mark: Prop = {
+    ...p,
+    id: 'yard-' + job + '-' + placeId + '-trace',
+    name: scenes[job].name,
+    kind: 'sign',
+    hp: 1,
+    w: field ? 2.4 : 1.22,
+    h: field ? 1.55 : 0.65,
+    house: h.id,
+    items: [],
+  }
+  const outer =
+    regionId === 'E' && Math.max(Math.abs(cx - town.x), Math.abs(center.y - town.y)) > 70
+  const spots: Pos[] = []
+  for (const [i, [dx, dy]] of sites.entries()) {
+    const q = at(
+      cx + side * (dx + 0.52 * (roll('along', i) - 0.5)),
+      center.y + front * (dy + 0.52 * (roll('across', i) - 0.5)),
+    )
+    // 生成時に幹線の両軸を昼の視野へ入れない。入口から通りまでは正面を空ける。
+    if (
+      Math.abs(q.x - town.x) <= 14 ||
+      Math.abs(q.y - town.y) <= 14 ||
+      distance(q, p) < 1.15 ||
+      distance(q, center) > 9 ||
+      distance(q, center) < 3 ||
+      local.some((a) => distance(a, q) < 1.25) ||
+      spots.some((v) => distance(v, q) < 1.4) ||
+      crowd.some((a) => distance(a, q) <= 28) ||
+      inside(g, q) ||
+      control(g, q) ||
+      !toRoad(g, q, center.y + 8 * front)
+    )
+      continue
+    spots.push(q)
+    if (spots.length === (outer ? 2 : 5)) break
+  }
+  if (spots.length < 2) return undefined
+  const weight =
+    (outer ? 0.15 : h.name === '兵舎' || h.name === '店' ? 2 : 1) * (h.history === 'intact' ? 1 : 2)
+  return {
+    h,
+    field,
+    mark,
+    spots,
+    center,
+    front,
+    want: scenes[job].want,
+    rank: -Math.log(1 - roll('trade')) / weight,
+  }
+}
+function choose(g: Land, options: Yard[], total: number) {
+  const picked: Yard[] = []
+  let left = total
+  for (const site of options.toSorted(
+    (a, b) =>
+      b.spots.length - a.spots.length ||
+      a.rank - b.rank ||
+      (a.mark.id < b.mark.id ? -1 : a.mark.id > b.mark.id ? 1 : 0),
+  )) {
+    if (left < 2) break
+    if (picked.some((s) => s.h === site.h)) continue
+    const open = site.spots.filter(
+      (p) => !picked.some((s) => s.spots.some((q) => distance(p, q) <= 28)),
+    )
+    if (open.length < 2) continue
+    const road = at(site.center.x, site.center.y + site.front * 8)
+    const head = open.findIndex((a) => !barrier(g, a, road, 'sight'))
+    if (head < 0 || !toRoad(g, site.mark, road.y)) continue
+    if (head) open.unshift(open.splice(head, 1)[0]!)
+
+    const spots = open.slice(0, left)
+    picked.push({ ...site, spots })
+    left -= spots.length
+  }
+  return picked
+}
+function assign(g: Land, sites: Yard[], pool: Actor[], facilities: Group[]) {
+  const groups = sites.map((s) => ({ center: pos(s.center), members: [] as Actor[] }))
+  // まず各施設に一人。稽古場では元衛兵、選鉱場では這う死者を優先。
+  for (let n = 0; n < 5; n++)
+    for (const [i, site] of sites.entries()) {
+      const p = site.spots[n]
+      if (!p) continue
+      const town = centre(site.h.id[0]!)
+      const cost = (a: Actor) =>
+        distance(a, p) +
+        (n === 0 && a.name !== site.want ? 500 : 0) +
+        (site.h.id.startsWith('E') && Math.abs(a.x - town.x) <= 70 ? 225 : 0)
+      const a = pool.reduce((best, v) => (cost(v) < cost(best) ? v : best))
+      pool.splice(pool.indexOf(a), 1)
+      const front = site.front
+      // 一人か二人が道を向き、残りは用具か作業仲間の方を向く。
+      const angle = (site.field ? n !== 1 && n !== 4 : n === 0 && Math.abs(p.y - site.h.y) > 4)
+        ? Math.atan2(site.mark.y - p.y, site.mark.x - p.x)
+        : Math.atan2(front * 6, (p.x - site.center.x) * 0.87)
+      Object.assign(a, p, { home: pos(p), angle })
+      groups[i]!.members.push(a)
+    }
+  facilities.push(...groups)
+  for (const site of sites) addProp(g, site.mark)
+}
+// 予備の個体は元の足場を優先。群れと重なった場合や室内に入り込んだ場合だけ近くへ。
+function restore(g: Land, a: Actor) {
+  const free = (p: Pos) =>
+    !inside(g, p) &&
+    !blocked(g, p, 0.4) &&
+    !control(g, p) &&
+    distance(p, g.spawn) >= 20 &&
+    !g.actors.some(
+      (b) => !b.floor && a !== b && Math.abs(p.x - b.x) < 1.25 && distance(p, b) < 1.25,
+    )
+  if (free(a)) return
+  for (let i = 1; i <= 240; i++) {
+    const r = Math.sqrt(i) * 0.65
+    const q = at(a.x + r * Math.cos(i * 2.4), a.y + r * Math.sin(i * 2.4))
+    if (!free(q)) continue
+    Object.assign(a, q, { home: pos(q) })
+    return
+  }
+  throw new InvalidLayout('予備の道端がない ' + a.id)
+}
+export function yards(g: Land, seed: number, streets: Actor[], groups: Group[]) {
+  const facilities: Group[] = []
+  const assigned = new Set(groups.flatMap((q) => q.members))
+  const available = streets.filter((a) => !assigned.has(a))
+  const protectedActors = g.actors.filter(
+    (a) => !a.floor && !a.id.includes('-dead') && a.name !== '兎',
+  )
+  for (const [id, names] of Object.entries(trades)) {
+    const pool = available.filter((a) => a.id.startsWith(id + '-') && !a.combat?.prone)
+    if (pool.length < 2) continue
+    const moving = new Set(pool)
+    const town = centre(id)
+    const avoid = g.actors.filter(
+      (a) =>
+        !a.floor && !moving.has(a) && Math.abs(a.x - town.x) < 115 && Math.abs(a.y - town.y) < 115,
+    )
+    const crowd = [...assigned].filter((a) => a.id.startsWith(id + '-'))
+    const sites: Yard[] = []
+    for (const h of g.houses) {
+      if (
+        !h.id.startsWith(id + '-') ||
+        !names.includes(h.name) ||
+        distance(h, g.spawn) < 32 ||
+        lodging.some(([, key]) => h.id === key) ||
+        protectedActors.some((a) => distance(h, a) < 23)
+      )
+        continue
+      const anchors = [pos(h), at(h.x - 14, h.y), at(h.x + 14, h.y)]
+      const rear = at(h.x, h.y + 17 * Math.sign(h.y - town.y))
+      const roadY = rear.y + 8 * Math.sign(town.y - rear.y)
+      if (
+        g.roads.some(
+          (r) =>
+            r.points.length === 2 &&
+            r.points[0]!.y === roadY &&
+            r.points[1]!.y === roadY &&
+            r.points[0]!.x <= h.x &&
+            r.points[1]!.x >= h.x,
+        )
+      )
+        anchors.push(rear)
+      for (const anchor of anchors) {
+        const cx = anchor.x
+        if (
+          (cx !== h.x || anchor.y !== h.y) &&
+          (Math.abs(cx - town.x) > 98 ||
+            Math.abs(anchor.y - town.y) > 59 ||
+            distance(anchor, g.spawn) < 32 ||
+            protectedActors.some((a) => distance(anchor, a) < 23) ||
+            g.houses.some(
+              (other) => Math.abs(other.x - cx) < 10 && Math.abs(other.y - anchor.y) < 10,
+            ))
+        )
+          continue
+        const options = yard(
+          g,
+          seed,
+          h,
+          anchor,
+          crowd.filter((a) => distance(anchor, a) <= 37),
+          avoid.filter((a) => Math.abs(a.x - cx) < 11 && Math.abs(a.y - anchor.y) < 11),
+        )
+        if (options) sites.push(options)
+      }
+    }
+    assign(g, choose(g, sites, pool.length), pool, facilities)
+  }
+  const moved = new Set(facilities.flatMap((q) => q.members))
+  for (const a of available) if (!moved.has(a) && (!a.combat?.prone || inside(g, a))) restore(g, a)
+  return facilities
+}
