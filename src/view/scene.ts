@@ -121,6 +121,9 @@ export function compose(draw: Draw, limitBackground = trim) {
           distance(b, player) <= 1.8 &&
           !barrier(g, player, b, 'sight'),
       )
+    // 足元だけでは、手を伸ばした先の荷や杭が手前の軒に隠れる。
+    const target =
+      c.focus && !c.focus.house && c.focus.id !== ride?.id ? focusPoint(c.focus) : undefined
     const cut = new Set<string>()
     if (!current) cutHut(g, p, cut)
     // 視線の通る構えだけを対象にする。壁越しの敵に反応して木を透かさない。
@@ -180,6 +183,7 @@ export function compose(draw: Draw, limitBackground = trim) {
         (!h.floor &&
           (obscures(p, player, h, 6) ||
             (vehicle && obscures(p, vehicle, h, 6, 0.77)) ||
+            (target && obscures(p, target, h, 6, 0.77)) ||
             (lift && obscures(p, lift, h, 7, 1.24))))
       if (open) cut.add(h.id)
       else if (
@@ -265,12 +269,17 @@ export function compose(draw: Draw, limitBackground = trim) {
         !barrier(g, player, b, 'sight')
       )
         cut.add(b.house)
-      if (
-        b.id.startsWith('roost-') &&
-        (b.kind === 'roof' || b.kind === 'post') &&
-        obscures(p, player, b, 3)
-      )
-        cut.add(b.id)
+      if (b.kind === 'roof' || b.kind === 'post') {
+        // 町の軒は石像の翼が高さ4.62 mまで張り出す。柱の陰の手元も残す。
+        if ((b.name === '軒柱' || b.id.startsWith('roost-E')) && !b.floor) {
+          const length = b.kind === 'post' ? 4.7 : 6.8
+          if (
+            obscures(p, player, b, length, 0.57) ||
+            (target && obscures(p, target, b, length, 0.77))
+          )
+            cut.add(b.id)
+        } else if (b.id.startsWith('roost-') && obscures(p, player, b, 3)) cut.add(b.id)
+      }
       if (
         !b.house &&
         (b.kind === 'stone' ||
