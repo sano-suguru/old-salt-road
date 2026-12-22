@@ -885,7 +885,7 @@ function travel(g: Game, a: Actor, s: Attack, dest: Pos, ranks: Ranks) {
   }
   if (c.quarry === g.player.id && distance(a, g.player) < 0.62) return
   move(g, a, point.x - a.x, point.y - a.y, radius(a), a.name === '這う死者')
-  const waiting = human(a) && separate(g, a, prev, step, ranks)
+  const waiting = separate(g, a, prev, step, ranks)
   if ((guard || (waiting && a.search)) && !inRange(g, a, a) && inRange(g, a, prev))
     Object.assign(a, prev)
   if (g.generatorVersion >= 4 && a.name === '水馬' && onBank && shallows(g, a))
