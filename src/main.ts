@@ -432,7 +432,8 @@ function point(e: MouseEvent) {
 function aim(g: Game) {
   const p = g.player
   if (!cursor) return { x: p.x + Math.cos(p.angle), y: p.y + Math.sin(p.angle), floor: p.floor }
-  return pick(g, shown, cx, cy, cursor, guard && !building && !keys.has('AltLeft') && !!missile(p))
+  const mode = building || !missile(p) ? 'surface' : guard && !keys.has('AltLeft') ? 'air' : 'floor'
+  return pick(g, shown, cx, cy, cursor, mode)
 }
 window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' && !e.repeat) {

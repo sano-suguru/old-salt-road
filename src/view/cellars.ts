@@ -1,3 +1,4 @@
+import { nosings } from './surfaces'
 import { isChannel } from '../world/space'
 import type { Prop } from '../game/model'
 import { type Paint, beam, cream, dark, iron, oak, rock, tau, tone, wood } from './paint'
@@ -284,8 +285,7 @@ function stairs(p: Paint, x: number, y: number, s: number) {
     p.box(x + j * 0.706, y + 0.548, 1.287, 0.24, 0.224, 0.085, brass)
     p.rod(x + j * 0.706, y - 0.591, 0.663, 0, 1.14, 0.566, 0.112, oak)
   }
-  for (let j = 0; j < 5; j++)
-    p.box(x, y - 0.602 + j * 0.28, 0.153 + j * 0.089, 1.289, 0.06, 0.038, cream)
+  nosings(x, y, (...box) => p.box(...box, cream))
   lamp(p, x + 0.72 * s, y + 0.548, 1.71)
 }
 function ring(p: Paint, x: number, y: number, z: number, r: number, color: number) {

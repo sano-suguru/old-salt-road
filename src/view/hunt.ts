@@ -1,3 +1,4 @@
+import { deck, logs } from './surfaces'
 import { thicket } from '../game/hare'
 import type { Prop } from '../game/model'
 import { type Paint, beam, dark, oak, iron, wood, tau, cream, tone } from './paint'
@@ -5,8 +6,7 @@ import { noise, mat } from './palette'
 
 // 丸太の木口、渡し材、たるんだ縄。浅瀬に隣接する北の橋だけに用いる。
 export function logBridge(p: Paint) {
-  const x = 440,
-    y = 468
+  const [x, y] = deck
   for (const s of [-1, 1]) {
     const u = x + 3.6 * s
     p.box(u, y, -0.09, 0.47, 2.7, 0.21, beam, mat.wood)
@@ -17,12 +17,11 @@ export function logBridge(p: Paint) {
       for (const z of [0.78, 0.875]) p.box(u, v, z, 0.28, 0.28, 0.066, 0xd8ae63)
     }
   }
-  p.ground(x, y, 0.01, 8.4, 2.1, 0x35251e, mat.wood)
-  for (let n = 0; n < 6; n++) {
-    const v = y + (n - 2.5) * 0.347
-    const len = 8.35 + noise(n, 77) * 0.36
-    p.box(x, v, 0.011, len, 0.307, 0.125, tone(wood, 0.73 + 0.39 * noise(5, n)), mat.wood)
-    p.box(x, v, 0.136, len, 0.204, 0.04, tone(oak, 0.7 + noise(7, n) * 0.27), mat.wood)
+  p.ground(...deck, 0x35251e, mat.wood)
+  for (const [n, log] of logs.entries()) {
+    const [, v, , len] = log.bark
+    p.box(...log.bark, tone(wood, 0.73 + 0.39 * noise(5, n)), mat.wood)
+    p.box(...log.top, tone(oak, 0.7 + noise(7, n) * 0.27), mat.wood)
     for (const side of [-1, 1]) p.box(x + 3.22 * side, v, 0.175, 0.118, 0.348, 0.058, 0xd9ad64)
     for (const s of [-1, 1]) p.box(x + (s * len) / 2, v, 0.018, 0.03, 0.22, 0.19, 0xc8a06a)
   }

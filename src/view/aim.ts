@@ -1,3 +1,4 @@
+import { surface } from './surfaces'
 import design from '../../data/design.json'
 import { type Game, type Pos, type Player, distance } from '../game/model'
 import { raycast } from '../game/airspace'
@@ -32,7 +33,7 @@ export function pick(
   cx: number,
   cy: number,
   cursor: Point,
-  air: boolean,
+  mode: 'surface' | 'floor' | 'air',
 ): Target {
   const p = g.player
   const center = pr.project(cx, cy, 0)
@@ -43,7 +44,8 @@ export function pick(
     return { x: v.x + cx, y: v.y + cy, floor: p.floor }
   }
   let target: Target = plane(0)
-  if (!air) return target
+  if (mode === 'surface') return surface(g, pr, target)
+  if (mode === 'floor') return target
   for (const a of g.actors) {
     if (!a.z || a.hp <= 0 || a.floor !== p.floor || a.z + 1 <= (target.z ?? 0)) continue
     const z = a.z + 1,
