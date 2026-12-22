@@ -22,6 +22,15 @@ for (const { job, dawn } of trips) {
       await page.clock.install()
       await page.goto('/')
       expect(await page.evaluate(() => 'road' in window)).toBe(false)
+      // 一人だけ設定を替え、ほかの三職と翌朝までは標準操作を確認する。
+      const remap = job === '従士' && !dawn
+      if (remap) {
+        await click('設定')
+        await click('地図　M')
+        await page.keyboard.press('ShiftLeft')
+        await expect(button('地図　左Shift')).toBeVisible()
+        await click('戻る')
+      }
       await click('世界を選ぶ')
       await click('新しい世界を作る')
       await page.getByLabel('シード').fill('518')
@@ -61,7 +70,19 @@ for (const { job, dawn } of trips) {
       await shot('shelf')
       const take = (name: RegExp) =>
         shelf.getByRole('button', { name }).click({ modifiers: ['Shift'], timeout: 5000 })
-      await take(/パン/)
+      if (remap) {
+        // Shiftを押す前にパンに合わせる。収納が閉じても同じ画面位置を押す。
+        const bread = shelf.getByRole('button', { name: /パン/ })
+        await bread.hover()
+        await page.keyboard.down('ShiftLeft')
+        await page.mouse.down()
+        await page.mouse.up()
+        await page.keyboard.up('ShiftLeft')
+        await page.clock.fastForward(135)
+        await shot('shift')
+        expect(await shelf.isVisible()).toBe(true)
+        await expect(page.locator('#notice')).toContainText('パン')
+      } else await take(/パン/)
       await take(/清潔な布/)
       await take(/^布/)
       await expect(shelf.getByRole('button', { name: /パン|清潔な布|^布/ })).toHaveCount(0)
@@ -88,7 +109,8 @@ for (const { job, dawn } of trips) {
         await page.setViewportSize({ width: 1280, height: 720 })
         await page.clock.fastForward(100)
       }
-      await page.keyboard.press('Escape')
+      await page.keyboard.press(remap ? 'ShiftLeft' : 'Escape')
+      if (remap) await expect(shelf).toHaveCount(0)
       if (dawn) {
         const press = (key: string) => page.keyboard.press(key)
         const notice = page.locator('#notice')
@@ -162,6 +184,10 @@ for (const { job, dawn } of trips) {
           .map((b) => [b.open, b.barred]),
       )
       expect(g.player.job).toBe(job)
+      if (remap) {
+        expect(g.player.stamina).toBe(100)
+        expect(g.noises.some((sound) => sound.name === '振りかぶる')).toBe(false)
+      }
       expect(g.player.items.find((s) => s.item === 'flask')?.water).toBe(dawn ? 2 : 4)
       const supply = (item: string) =>
         g.player.items.filter((s) => s.item === item).reduce((sum, s) => sum + s.count, 0)
@@ -200,6 +226,11 @@ for (const { job, dawn } of trips) {
       await expect(page.locator('.bag-lists')).toContainText('清潔な布')
       await expect(notes).toHaveText(held)
       await shot('resume')
+      if (remap) {
+        await page.keyboard.press('Escape')
+        await page.keyboard.press('ShiftLeft')
+        await expect(page.getByRole('heading', { name: '旅の地図' })).toBeVisible()
+      }
       expect(errors).toEqual([])
     },
   )
