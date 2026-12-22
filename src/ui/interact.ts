@@ -9,7 +9,7 @@ import { isPatch } from '../world/masonry'
 import { actions, rearLatch, type Option } from '../game/life'
 import { fill, recipes, transfer, work } from '../game/items'
 import { accessible, handBarrier, refill } from '../game/inventory'
-import { maintenance, meetsPost } from '../game/build'
+import { maintenance, meetsPost, plans } from '../game/build'
 import {
   distance,
   notify,
@@ -147,6 +147,25 @@ export function doorPrompt(g: Game, b: Prop, name = b.name) {
   if (!b.barred) return name + 'を開ける'
   if (rearLatch(g, b)) return name + 'の横木を抜く'
   return name + 'を調べる　' + latchHint(b)
+}
+
+// 階段は一覧で移動を確定する。戸は短押しの開閉と、手入れを選ぶ操作を区別する。
+export function buildingPrompt(g: Game, b: Prop, toggle: boolean) {
+  if (b.kind === 'stairs') return (toggle ? '一覧で' : '長押しで') + '「通り抜ける」　' + b.name
+  if (b.kind === 'door') {
+    const action = doorPrompt(g, b)
+    if (toggle || !b.hp || b.barred) return action
+    return action + (b.hp < plans.door.hp ? '　長押しで補修' : '　長押しで手入れ')
+  }
+  if (b.kind === 'wall' || b.kind === 'post') {
+    const task = !b.hp
+      ? '建て直す'
+      : b.kind === 'wall' && b.hp < plans.wall.hp
+        ? '補修・解体'
+        : '解体'
+    return b.name + (toggle ? '　' : '　長押しで') + task
+  }
+  return undefined
 }
 
 function waterChoice(g: Game, well: Prop | undefined, discard?: string): Option {
