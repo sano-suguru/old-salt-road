@@ -569,7 +569,7 @@ export function maintenance(g: Game, b: Prop) {
         : {
             name: action + '　' + (needsTool(part, b) ? '金槌・' : '') + plans[part].seconds + '秒',
             move: part,
-            start: () => notify(g, '移す場所を選ぶ　左で確定、右で取消'),
+            start: () => notify(g, 'ホイールで回転、左で確定、右で取消'),
           },
     )
     return options
