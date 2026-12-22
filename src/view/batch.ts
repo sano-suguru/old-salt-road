@@ -7,12 +7,14 @@ import { H, W, present } from './pixels.ts'
 import { mat, palette, size } from './palette.ts'
 import { projection, sinB } from './projection.ts'
 
+// 19C。遠い辺で三角形を切り直すと、動かなかった屋根や雨樋にも一画素のずれが出る。
+// 視錐台だけを二の累乗に広げ、実際の色面と深度は中央の640×360（背景は余白付き）のまま。
+const span = 1024
 const vertex = `#version 300 es
 layout(location=0) in vec3 origin;
 layout(location=1) in vec4 info;
 uniform vec4 projection;
 uniform vec2 offset;
-uniform vec2 extent;
 uniform vec2 center;
 uniform bool depthOnly;
 uniform vec4 figures;
@@ -38,7 +40,7 @@ void main(){
  vec2 xy=vec2(rotated.x*projection.z,rotated.y*projection.w-world.z*projection.z*.819152)+offset;
  float near=rotated.y*.819152+world.z*.573576;
  shadow=vec3((world.xy-center-vec2(.8,-.38)*world.z)/96.+.5,1.-(world.z+1.)/32.);
- gl_Position=depthOnly?vec4(shadow*2.-1.,1.):vec4(xy/extent,-near/8192.,1.);
+ gl_Position=depthOnly?vec4(shadow*2.-1.,1.):vec4(xy/vec2(${span}.,-${span}.),-near/8192.,1.);
  texcoord=info.zw;
  cell=vec2(0.);
  if(spacing<0){
@@ -282,6 +284,9 @@ export class Batch {
 
 export const margin = 72
 export function pipeline(gl: WebGL2RenderingContext) {
+  function view(pad: number) {
+    gl.viewport(W / 2 + pad - span, H / 2 + pad - span, 2 * span, 2 * span)
+  }
   const layers = depthLimit(gl)
   if (!layers) throw new Error('画像の上限を超えました')
   function program(fragment: string, sourceVertex = vertex) {
@@ -428,7 +433,6 @@ export function pipeline(gl: WebGL2RenderingContext) {
     return {
       matrix: location('projection'),
       offset: location('offset'),
-      extent: location('extent'),
       center: location('center'),
       lamps: location('lamps'),
       lampCount: location('lampCount'),
@@ -446,7 +450,7 @@ export function pipeline(gl: WebGL2RenderingContext) {
   const illuminate = spill(gl, program)
   const wet = bind(pool),
     dry = bind(lit)
-  const { extent, center, lampCount, silhouette } = dry
+  const { center, lampCount, silhouette } = dry
   const slices = prepareSlices(gl, lit)
   const planes = preparePlanes(gl, sun, lit, tiles, first, page, layers)
   function mesh() {
@@ -544,13 +548,12 @@ export function pipeline(gl: WebGL2RenderingContext) {
       planes(sun, background.planes)
       mesh()
       gl.bindFramebuffer(gl.FRAMEBUFFER, scenery)
-      gl.viewport(0, 0, W + margin * 2, H + margin * 2)
+      view(margin)
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
       gl.useProgram(lit)
       gl.uniform1f(dry.skylight, 0)
       gl.uniform1i(lampCount, 0)
       gl.uniform2f(center, cx, cy)
-      gl.uniform2f(extent, W / 2 + margin, -H / 2 - margin)
       gl.drawElements(gl.TRIANGLES, background.count * 6, gl.UNSIGNED_INT, 0)
       planes(lit, background.planes)
       mesh()
@@ -577,7 +580,7 @@ export function pipeline(gl: WebGL2RenderingContext) {
       gl.useProgram(lit)
     }
     gl.uniform1i(lampCount, count)
-    gl.uniform2f(extent, W / 2, -H / 2)
+    view(0)
     if (sky) gl.uniform4f(dry.figures, sky.start * 4, sky.end * 4, heroStart * 4, heroEnd * 4)
     gl.uniform1f(dry.skylight, sky?.strength ?? 0)
     upload(batch)
@@ -587,7 +590,6 @@ export function pipeline(gl: WebGL2RenderingContext) {
         uniforms(pool, wet)
         gl.uniform1f(wet.moon, moonlight)
         gl.uniform2f(wet.center, cx, cy)
-        gl.uniform2f(wet.extent, W / 2, -H / 2)
         gl.uniform1i(wet.lampCount, count)
         gl.drawElements(gl.TRIANGLES, (wetEnd - wetStart) * 6, gl.UNSIGNED_INT, wetStart * 24)
         gl.useProgram(lit)

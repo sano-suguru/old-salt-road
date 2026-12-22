@@ -35,6 +35,7 @@ import { tree } from './country'
 import { fire, gutter } from './weather'
 import { belfry, pullCord } from './belfry'
 import { yardTrace } from './market'
+import { mortuaryBar, hatchPin } from './mortuary'
 import { treatment } from './ward'
 
 function wall(p: Paint, b: Prop, home: House | undefined, cut: boolean) {
@@ -77,6 +78,7 @@ function wall(p: Paint, b: Prop, home: House | undefined, cut: boolean) {
       }
       if (b.barred || b.reinforced) part(0, low ? 0.26 : 1.04, d + 0.38, 0.49, 0.18, oak)
     }
+    if (b.name === '搬入口の板戸') hatchPin(p, b, low)
     return
   }
   if (b.kind === 'stone' && b.name === '支柱の隙間') {
@@ -241,6 +243,10 @@ export function prop(
     return
   if (b.name === '鐘楼の引き綱') {
     pullCord(p, g, b, hidden)
+    return
+  }
+  if (b.name === '搬入口の横木') {
+    mortuaryBar(p, g, b)
     return
   }
   if (treatment(p, b, cut)) return
