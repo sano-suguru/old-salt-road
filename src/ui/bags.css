@@ -138,6 +138,10 @@
   background: #101c1b30;
   opacity: 0.77;
 }
+.bag-list .meal-source {
+  color: var(--accent);
+  white-space: nowrap;
+}
 .bag-list .bag-slot {
   color: var(--slate);
   width: 2.2em;
