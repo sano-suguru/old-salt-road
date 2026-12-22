@@ -45,11 +45,6 @@ function wear(p: Paint, b: Prop, home: House) {
         0,
         i,
       )
-  } else if (home.history === 'moved') {
-    for (const s of sides) {
-      p.ground(home.x + s * 0.39, home.y + front * 1.74, 0.099, 0.087, 3.35, 0x785433)
-      p.ground(home.x + s * 0.39 + 0.1, home.y + front * 1.74, 0.099, 0.051, 3.35, 0xd2b27e)
-    }
   }
 }
 
