@@ -3,7 +3,16 @@ import { eligible, radius, collision, swingContact } from './impact'
 import { between } from './airspace'
 import { changed } from '../world/district'
 import { Patrol, lookOrder, resolveRoutes, type Route } from './limits'
-import { barred, forestPatrol, fleePack, nearPatrol, flankBank, cornered } from './trail'
+import {
+  barred,
+  forestPatrol,
+  fleePack,
+  nearPatrol,
+  flankBank,
+  cornered,
+  daylight,
+  shallowRefuge,
+} from './trail'
 import { phase, candidates, active, investigates } from './activity'
 import { shallows, shoreTarget, waterCall } from './shore'
 import { warm } from './heat'
@@ -402,7 +411,6 @@ function investigate(g: Game, a: Actor, heard: Heard) {
 }
 function think(g: Game, a: Actor, s: Attack, heard: Heard | undefined, actors: Actor[]) {
   const c = state(a),
-    p = g.player,
     name = a.name
   if (name === '首のない軍馬') {
     if (heard) {
@@ -422,7 +430,13 @@ function think(g: Game, a: Actor, s: Attack, heard: Heard | undefined, actors: A
     return
   }
   if (name === '人狼') {
-    if (!!c.beast !== night(g)) {
+    const dark = night(g)
+    if (!dark && !daylight(g, a)) return
+    if (!!c.beast !== dark) {
+      delete c.quarry
+      delete a.target
+      delete a.search
+      delete c.waypoint
       prepare(g, a, 'shift', 90, specialVoices.shift!, 12)
       return
     }
@@ -451,10 +465,9 @@ function think(g: Game, a: Actor, s: Attack, heard: Heard | undefined, actors: A
       fleePack(g, a)
       return
     }
-    if (!c.beast || a.hp <= 28 || (c.retreat ?? 0) > g.tick) {
+    if (a.hp <= 28 || (c.retreat ?? 0) > g.tick) {
       delete c.quarry
-      if (distance(a, p) < 4 && !c.beast) mark(a, forward(a, angle(p, a), 3))
-      else mark(a, a.home)
+      mark(a, a.home)
       return
     }
   }
@@ -480,7 +493,7 @@ function think(g: Game, a: Actor, s: Attack, heard: Heard | undefined, actors: A
   }
   if (name === 'トロール' && a.hp <= 45) {
     delete c.quarry
-    mark(a, a.home)
+    mark(a, shallowRefuge(g, a))
     return
   }
   const scan = new Patrol(g, a, !!heard || !!a.hit)
