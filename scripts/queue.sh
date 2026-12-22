@@ -32,8 +32,8 @@ if [ "$1" = --cpu ]; then
     for file in "$@"; do
       case "/$file" in
         */expedition.test.ts) [ "${OSR_EXPEDITION-}" != 1 ] || short=no ;;
-        */camp.test.ts) [ -z "${OSR_CAMP-}" ] || short=no ;;
-        */homelife.test.ts) [ -z "${OSR_HOME-}" ] || short=no ;;
+        */camp.test.ts) [ -z "${OSR_CAMP-}${OSR_REVISIT-}" ] || short=no ;;
+        */homelife.test.ts) [ -z "${OSR_HOME-}${OSR_REVISIT-}" ] || short=no ;;
         */land.test.ts) [ "${OSR_SEEDS:-1}" = 1 ] || short=no ;;
       esac
     done

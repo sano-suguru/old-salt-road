@@ -295,7 +295,8 @@ export function compose(draw: Draw, limitBackground = trim) {
         !barrier(g, player, b, 'sight')
       )
         cut.add(b.house)
-      if (b.kind === 'stairs' && !b.floor && b.hp) cutEntrance(p, b, player, attackers, cut)
+      if (b.kind === 'stairs' && !b.floor && b.hp)
+        cutEntrance(p, b, player, attackers, cut, vehicle)
       if (b.kind === 'roof' || b.kind === 'post') {
         // 町の軒は石像の翼が高さ4.62 mまで張り出す。柱の陰の手元も残す。
         if ((b.name === '軒柱' || b.id.startsWith('roost-E')) && !b.floor) {

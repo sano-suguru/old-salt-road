@@ -152,6 +152,16 @@ export function checkValley(count: number) {
       const below = g.props.find((b) => b.kind === 'stairs' && distance(b, upper.to!) === 0)
       assert(below?.to && distance(below.to, upper) === 0)
       assert(!house.some((b) => b.name === '市の染物'))
+      // 10B・11A。酒場裏は徒歩の路地。市場から南に延びる車道では中心線の両脇に90cmを確保。
+      const market = centre('E')
+      const quay = g.props.find((b) => b.id === 'E-cellar-6')!
+      const road = g.roads.find(
+        (r) =>
+          r.points.length === 2 && !distance(r.points[0]!, market) && !distance(r.points[1]!, quay),
+      )
+      assert(road?.cart && quay.y === market.y + 81 && quay.x === market.x, '南の車道がない')
+      for (let y = market.y; y <= quay.y; y += 0.25)
+        assert(!blocked(g, at(market.x, y), cartRadius), '市場から南へ荷車を押せない ' + y)
       // 01A・16A。水門側の二棟だけが堤側にも出られる。東の修繕壁は裏口にしない。
       const huts = g.houses.filter((h) => region(h) === 'F')
       assert.equal(huts.filter((h) => h.name === '漁師宅').length, 8)
