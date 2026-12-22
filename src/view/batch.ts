@@ -127,14 +127,33 @@ void main(){
  #ifdef WATER
  uv.x+=waterTime;
  #endif
+ float bias=.003;
+ if(material==${mat.outcrop}.){
+  // 急面を上から見た影の1画素は、高さが数十cm違う箇所も覆う。
+  // 光に対する面の傾きから半画素ぶんの許容差を求め、岩盤上の縞を防ぐ。
+  vec3 n=cross(dFdx(world),dFdy(world));
+  float slope=abs(dot(n,vec3(.8,-.38,1.)));
+  vec3 a=abs(n);
+  bias=clamp(.0015*(a.x+a.y)/max(.000001,slope),bias,.042);
+  uv.xy=(a.z>max(a.x,a.y)?world.xy:vec2(a.x>a.y?world.y:world.x,world.z))/8.;
+ }
  vec4 tile=texel(uv.xy);
  if(tile.a==0.)discard;
  vec3 c=tile.rgb*tint;
+ if(material==${mat.outcrop}.){
+  // 正なら緑青、負なら黄銅。層の厚い場所でも粒の間に母岩が残る。
+  float ore=tile.a+abs(texcoord.x)*.31;
+  if(ore>1.){
+   vec3 pigment=texcoord.x>0.?vec3(.29,.73,.59):vec3(1.,.72,.27);
+   c=mix(c,pigment*tile.rgb,ore>1.07?1.:.67);
+  }
+  tile.a=1.;
+ }
  float fog=clamp(distance(center,world.xy)*mist,0.,.7);
  if(material==${mat.wick}.||material==${mat.flame}.||material==${mat.glow}.||material==${mat.smoke}.){
   c=mix(c,vec3(.68,.72,.7)*ambient,fog);
  }else if(material!=${mat.ring}.&&material!=${mat.warning}.){
- float shade=texture(depth,shadow.xy).r+.003<shadow.z?1.:0.;
+ float shade=texture(depth,shadow.xy).r+bias<shadow.z?1.:0.;
  vec3 light=ambient*mix(vec3(1.),vec3(.59,.65,.78),shade);
  if(clouds.y>0.){
   vec2 q=world.xy*vec2(.29,.19)-clouds.x*vec2(10.,4.);
@@ -185,7 +204,7 @@ export class Batch {
   player = new Figures()
   data = new Float32Array(4096 * stride)
   count = 0
-  append(other: Batch) {
+  append(other: Pick<Batch, 'data' | 'count'>) {
     if (!other.count) return
     if ((this.count + other.count) * stride > this.data.length) {
       const a = new Float32Array((this.count + other.count) * stride * 2)

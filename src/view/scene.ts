@@ -321,7 +321,7 @@ export function compose(draw: Draw, limitBackground = trim) {
         continue
       }
       const home = b.house ? homes.find((h) => b.house === h.id) : undefined
-      prop(fixed ? bg : p, g, b, home, cut.has(home?.id ?? b.id), cut.has(b.id))
+      prop(fixed ? bg : p, g, b, home, cut.has(home?.id ?? b.id), cut.has(b.id), cut)
     }
     if (rebuild) {
       if (bg.hills) raiseLand(bg)
