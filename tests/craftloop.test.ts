@@ -254,3 +254,17 @@ test('11B　炉の縁から2 mなら暖を取れる。手の届く範囲は変�
   run(g, 1)
   expect(g.player.drying).toBe(0)
 })
+
+test('09・23　旧記録で壁越しの火を頼りにした休息は、炉を消さず一度だけ中断する', () => {
+  const { g, h } = partition('wall')
+  g.props.push({ ...g.props[1]!, ...g.spawn, id: 'sleep-cover' })
+  Object.assign(g.player, { rest: 90, restFire: true })
+  const resumed = parse(JSON.stringify(g))
+  run(resumed, 1)
+  expect(resumed.player.rest).toBe(0)
+  expect(resumed.player.restFire).toBeUndefined()
+  expect(resumed.notice).toContain('炉の暖が届かなくなった')
+  expect(resumed.props.find((p) => p.id === h.id)!.fuel).toBeGreaterThan(resumed.time)
+  run(resumed, 1)
+  expect(resumed.player.rest).toBe(0)
+})

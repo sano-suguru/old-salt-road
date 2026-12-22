@@ -92,11 +92,14 @@ function shelter(g: Game) {
   const p = g.player
   const props = nearby(g, p, 2)
   // 11B。暖は炉の縁から2 m。調理と同じ遮蔽を使い、手が届く1.5 mより広く取る。
-  const fire = props.some(
-    (b) => b.kind === 'hearth' && b.hp > 0 && (b.fuel ?? 0) > g.time && !barrier(g, p, b, 'sight'),
-  )
+  let lit = false
+  const fire = props.some((b) => {
+    if (b.kind !== 'hearth' || b.hp <= 0 || (b.fuel ?? 0) <= g.time) return false
+    lit = true
+    return !barrier(g, p, b, 'sight')
+  })
   const indoors = covered(g, p, props)
-  return { fire, indoors }
+  return { fire, indoors, lit }
 }
 
 function survival(g: Game, running: boolean, interrupted: boolean) {
@@ -107,7 +110,7 @@ function survival(g: Game, running: boolean, interrupted: boolean) {
     delete p.restFire
     return
   }
-  const { fire, indoors } = shelter(g)
+  const { fire, indoors, lit } = shelter(g)
   const armor = p.items.find((s) => s.slot === 'armor' && s.wear !== 0)?.item
   const previous = p.water
   p.water = clamp(p.water - (running ? 6 : 4) / ticksPerHour)
@@ -149,7 +152,9 @@ function survival(g: Game, running: boolean, interrupted: boolean) {
         : p.water <= 20
           ? '喉の渇きで目が覚めた'
           : p.restFire && !fire
-            ? '火が消えた'
+            ? lit
+              ? '炉の暖が届かなくなった'
+              : '火が消えた'
             : danger(g)
               ? '近くに足音がする'
               : ''
