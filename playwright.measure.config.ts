@@ -13,7 +13,8 @@ export default defineConfig({
     launchOptions: executablePath ? { executablePath } : {},
   },
   webServer: {
-    command: 'vite preview --outDir coverage/measure --host 127.0.0.1 --port 5191 --strictPort',
+    command:
+      'vite preview --bypass-lock --outDir coverage/measure --host 127.0.0.1 --port 5191 --strictPort',
     url: baseURL,
     gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 },
   },

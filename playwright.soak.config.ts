@@ -14,7 +14,7 @@ export default defineConfig({
     launchOptions: executablePath ? { executablePath } : {},
   },
   webServer: {
-    command: 'vite preview --host 127.0.0.1 --port 5189 --strictPort',
+    command: 'vite preview --bypass-lock --host 127.0.0.1 --port 5189 --strictPort',
     url: baseURL,
     gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 },
   },
