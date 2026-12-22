@@ -19,6 +19,7 @@ export default defineConfig({
     'swap.gallery.ts',
     'shears.gallery.ts',
     'refill.gallery.ts',
+    'drink.gallery.ts',
     'platter.gallery.ts',
     'stride.gallery.ts',
     'woodpile.gallery.ts',
