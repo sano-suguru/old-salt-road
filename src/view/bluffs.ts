@@ -4,7 +4,16 @@ import { tone, type Paint } from './paint'
 import { mat, noise } from './palette'
 
 type Corner = [number, number, number]
-function slab(p: Paint, a: Corner, b: Corner, c: Corner, d: Corner, color: number, lo = 0, hi = 0) {
+export function slab(
+  p: Paint,
+  a: Corner,
+  b: Corner,
+  c: Corner,
+  d: Corner,
+  color: number,
+  lo = 0,
+  hi = 0,
+) {
   p.quad(
     a[0],
     a[1],
@@ -32,7 +41,15 @@ function slab(p: Paint, a: Corner, b: Corner, c: Corner, d: Corner, color: numbe
 }
 
 // 割れ落ちた一片。低い側を地面に埋め、高い割れ口に光を残す。
-function flake(p: Paint, x: number, y: number, z: number, size: number, r: number, color: number) {
+export function flake(
+  p: Paint,
+  x: number,
+  y: number,
+  z: number,
+  size: number,
+  r: number,
+  color: number,
+) {
   const dx = (r - 0.5) * size
   const a: Corner = [x - size * 0.62, y + dx, z - 0.16]
   const b: Corner = [x - dx * 0.47, y - size * 0.43, z - 0.12]
