@@ -1,3 +1,4 @@
+import { riverEnds } from './riverEnds'
 import { logBridge } from './hunt'
 import { shore, quay, span } from './bank'
 import { meadow, undergrowth } from './woodland'
@@ -55,6 +56,7 @@ export function land(p: Paint, g: Game, c: Camera, homes: House[], waves: Paint)
     (x0 >= 1498 && Math.abs(y0 - 1618) < 60) ||
     (Math.abs(x0 - 440) < 60 && Math.abs(y0 - 470) < 149) ||
     (Math.abs(x0 - 2380) < 60 && y0 >= 795 && y0 <= 1155)
+  if (nearStream) riverEnds(p, g, x0, y0, radius, low)
   for (let x = x0 - radius; x <= x0 + radius; x++)
     for (let y = y0 - radius; y <= y0 + radius; y++) {
       const dx = x - x0,
@@ -114,8 +116,11 @@ export function land(p: Paint, g: Game, c: Camera, homes: House[], waves: Paint)
           crossings.some((b) => Math.abs(x + r - b.x) < b.w / 2 && Math.abs(y + s - b.y) < b.h / 2))
       )
         continue
-      const patch = noise(x >> 2, y >> 2)
-      if (r > patch * (low ? 0.32 : 0.63) + 0.16) continue
+      // 生える場所と、株の形や密度を別々に選ぶ。花を毎mの同じ側に寄せない。
+      const patch =
+        noise((x + y) >> 2, (y - x) >> 3) * 0.74 + noise((x + 3 * y) >> 4, (y - 3 * x) >> 5) * 0.26
+      const chance = noise(x + g.seed, y + 117)
+      if (chance > patch * (low ? 0.34 : 0.63) + 0.13) continue
       if (
         homes.some((h) => {
           const edge = h.name === '教会' || h.name === '施療棟' ? 3 : 0.15
@@ -123,6 +128,14 @@ export function land(p: Paint, g: Game, c: Camera, homes: House[], waves: Paint)
         })
       )
         continue
-      undergrowth(p, x + r, y + s, s, r, roadDistance > 3 ? patch : Math.min(patch, 0.77), low)
+      undergrowth(
+        p,
+        x + r,
+        y + s,
+        r + s >= 1 ? r + s - 1 : r + s,
+        chance,
+        roadDistance > 3 ? patch : Math.min(patch, 0.77),
+        low,
+      )
     }
 }

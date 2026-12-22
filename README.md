@@ -55,6 +55,7 @@ WebGL 2 と IndexedDB が使えるブラウザで「世界を選ぶ」→「新�
 | `pnpm format`         | Oxfmt でコードを整形                                                                    |
 | `pnpm format:check`   | ファイルを書き換えずに整形を確認                                                        |
 | `pnpm test`           | Vitest でゲームのロジック、描画計算、設定データを検査                                   |
+| `pnpm test:compose`   | 林・浅瀬・草地での描画準備のCPU時間を比較。操作とGPUの性能は含まない                    |
 | `pnpm test:seeds`     | 生成検査をまとめてビルドし、0〜999の地図と全職の支給品を検査。件数は `OSR_SEEDS` で指定 |
 | `pnpm test:sight`     | 配布版で四方位・三倍率の照準を36射で確認。ポート5216                                    |
 | `pnpm test:forks`     | [七街道の分岐](docs/forks.md)で道標を読み、回転後の矢印を照合する                       |
@@ -90,6 +91,8 @@ WebGL 2 と IndexedDB が使えるブラウザで「世界を選ぶ」→「新�
 `pnpm test:proof` は `coverage/proof/` に66組のPNGと怪物12種の予告を出力します。怪物は `-g C04` で指定します。格子は `-g grid`、ブラウザの125%表示は `-g P02`、教会と地下は `-g church`、水面と休止は `-g jetty`、降下とGPU復帰は `-g steam` で個別に検査できます。再実行時には出力先を初期化するので、比較用には `--output=coverage/after` のように別の場所を指定します。
 
 枠の作成・移動だけを再検査するには、ビルド後に `pnpm exec playwright test -c playwright.release.config.ts -g 3枠` を実行します。照準だけを調べる場合は `pnpm test:sight` で `coverage/sight/` に結果が残ります。
+
+開発中の `test:look` は対象が見つからないクリックなどの1操作を20秒、ページ遷移を90秒で失敗として報告します。長い処理は完了を示す文字や状態を `expect` で待ち、個別に必要な制限時間を指定できます。試験全体の上限と撮影の順番待ちは別です。
 
 同じLinux機の作業ツリーで重い検査が重なるときは、各コマンドに `queue` を挟みます。例は `pnpm queue check` と `pnpm queue test:proof -g jetty`。Gitの共通ディレクトリのロックを `flock`（util-linux）で取得し、空くまでの時間を検査の制限時間に含めません。終了や中断でロックは解除されます。短い対象指定の単体試験やlintまで並べると、直前の画面試験が終わるまで待つことになります。短い検査とCIでは通常のコマンドを使います。
 

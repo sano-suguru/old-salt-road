@@ -128,17 +128,29 @@ void main(){
  uv.x+=waterTime;
  #endif
  float bias=.003;
- if(material==${mat.outcrop}.){
+ if(material==${mat.outcrop}. || material==${mat.grass}.){
   // 急面を上から見た影の1画素は、高さが数十cm違う箇所も覆う。
-  // 光に対する面の傾きから半画素ぶんの許容差を求め、岩盤上の縞を防ぐ。
+  // 光に対する面の傾きから半画素ぶんの許容差を求め、岩盤と32角の枝葉の縞を防ぐ。
   vec3 n=cross(dFdx(world),dFdy(world));
   float slope=abs(dot(n,vec3(.8,-.38,1.)));
   vec3 a=abs(n);
-  bias=clamp(.0015*(a.x+a.y)/max(.000001,slope),bias,.042);
-  uv.xy=(a.z>max(a.x,a.y)?world.xy:vec2(a.x>a.y?world.y:world.x,world.z))/8.;
+  if(material==${mat.outcrop}. || uv.y>=.25)bias=clamp(.0015*(a.x+a.y)/max(.000001,slope),bias,.042);
+  if(material==${mat.outcrop}.)uv.xy=(a.z>max(a.x,a.y)?world.xy:vec2(a.x>a.y?world.y:world.x,world.z))/8.;
+ }
+ // 8 m角の葉に、斜めに広がる草地の斑を重ねる。どちらも世界の1/16 mに固定。
+ float turf=0.;
+ if(material==${mat.meadow}.){
+  vec2 grain=floor(uv.xy*128.);
+  vec4 land=texel((floor(mat2(.215,-.097,.121,.149)*grain)+.5)/128.);
+  turf=land.a*2.-1.5;
+  uv.xy=(grain+floor(vec2(turf*39.,(land.g-.5)*18.))+.5)/128.;
  }
  vec4 tile=texel(uv.xy);
  if(tile.a==0.)discard;
+ if(material==${mat.meadow}.){
+  tile.rgb+=turf*vec3(.42,.26,.03);
+  tile.a=1.;
+ }
  vec3 c=tile.rgb*tint;
  if(material==${mat.outcrop}.){
   // 正なら緑青、負なら黄銅。層の厚い場所でも粒の間に母岩が残る。
@@ -211,7 +223,11 @@ export class Batch {
       a.set(this.data)
       this.data = a
     }
-    this.data.set(other.data.subarray(0, other.count * stride), this.count * stride)
+    const vertices = other.count * stride
+    this.data.set(
+      other.data.length === vertices ? other.data : other.data.subarray(0, vertices),
+      this.count * stride,
+    )
     this.count += other.count
   }
   quad(
@@ -239,18 +255,28 @@ export class Batch {
       this.data = d
     }
     const a = this.data
-    let i = this.count++ * stride
-    for (let j = 0; j < 4; j++) {
-      const f = j % 2,
-        g = j >> 1
-      a[i++] = x + f * ax + g * bx
-      a[i++] = y + f * ay + g * by
-      a[i++] = z + f * az + g * bz
-      a[i++] = m
-      a[i++] = c
-      a[i++] = f * u
-      a[i++] = g * v + (m === mat.road ? 0.5 - v * 0.5 : 0)
-    }
+    const i = this.count++ * stride
+    const top = m === mat.road ? 0.5 - v * 0.5 : 0
+    // 4頂点の共通値を一度だけ決める。片側の辺が極端に短い面でも
+    // 四隅の和の順序を揃え、隣接する面と同じ画素へ丸める。
+    a[i] = x
+    a[i + 1] = y
+    a[i + 2] = z
+    a[i + 7] = x + ax
+    a[i + 8] = y + ay
+    a[i + 9] = z + az
+    a[i + 14] = x + bx
+    a[i + 15] = y + by
+    a[i + 16] = z + bz
+    a[i + 21] = x + ax + bx
+    a[i + 22] = y + ay + by
+    a[i + 23] = z + az + bz
+    a[i + 3] = a[i + 10] = a[i + 17] = a[i + 24] = m
+    a[i + 4] = a[i + 11] = a[i + 18] = a[i + 25] = c
+    a[i + 5] = a[i + 19] = 0
+    a[i + 12] = a[i + 26] = u
+    a[i + 6] = a[i + 13] = top
+    a[i + 20] = a[i + 27] = v + top
   }
 }
 
