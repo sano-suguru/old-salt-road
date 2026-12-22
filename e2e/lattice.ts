@@ -1,8 +1,9 @@
+import { internal, type RecordPair } from './frames'
 import swatches from '../data/swatches.json'
 import { W, H, present, pointer } from '../src/view/pixels'
 
 // ゲームの最終転送に1画素の格子と色見本を渡す。照合と読出しはこのページに限る。
-export function lattice() {
+export function lattice(record?: RecordPair) {
   const canvas = document.createElement('canvas')
   document.body.replaceChildren(canvas)
   canvas.style.width = '847.5px'
@@ -65,6 +66,7 @@ export function lattice() {
           throw Error('色が混ざった ' + [width, x, y])
       }
     }
+    if (record) record('P01-' + width, gl, internal(gl, fbo))
     const box = canvas.getBoundingClientRect()
     for (const x of [-0.5, 0.5, W * n - 0.5, W * n + 0.5])
       for (const y of [-0.5, 0.5, H * n - 0.5, H * n + 0.5]) {

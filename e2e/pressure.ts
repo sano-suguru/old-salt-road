@@ -1,4 +1,5 @@
-import { start } from '../src/game/simulation'
+import { monitor, type RecordPair } from './frames'
+import { start, step } from '../src/game/simulation'
 import { pos } from '../src/game/model'
 import { stack } from '../src/game/catalog'
 import { generate } from '../src/world/land'
@@ -11,14 +12,15 @@ const delta = (a: Uint32Array, b: Uint32Array) =>
   a.reduce((sum, v, i) => sum + Number(v !== b[i]), 0)
 
 // P07 専用の負荷配置。描画中にゲームを進めず、復旧時に一度だけ同じ時刻を再構成。
-export function pressure() {
+export function pressure(record?: RecordPair) {
   const g = start(generate(518), 518, '従士')
   const canvas = document.createElement('canvas')
-  canvas.width = 640
-  canvas.height = 360
+  canvas.width = record ? 1280 : 640
+  canvas.height = record ? 720 : 360
   document.body.replaceChildren(canvas)
   document.body.style.margin = '0'
   const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true })!
+  const internal = record && monitor(gl)
   const ext = gl.getExtension('WEBGL_lose_context')
   if (!ext) throw Error('WEBGL_lose_context')
   g.weather = '雨'
@@ -52,6 +54,7 @@ export function pressure() {
   const current = JSON.stringify(g)
   const c = { ...pos(player), k: 16, alpha: 0, low: false, angle: 30 }
   // 危険帯と影は不透明部に残す。復旧後に同じ絵が返るだけでは、常時欠ける予告を検出できない。
+  const rain: number[] = []
   function instrument() {
     const render = pipeline(gl)
     return compose((...args) => {
@@ -78,23 +81,68 @@ export function pressure() {
       }
       if (!shadow || !landing || paths < 2 || strips < 2)
         throw Error('予告が欠けた ' + JSON.stringify({ shadow, landing, paths, strips }))
+      let drops = 0
+      for (let j = opaque * 28; j < batch.count * 28; j += 28) {
+        const color = batch.data[j + 4]
+        if (color === 0x95aeb8 || color === 0xb4cbd1) drops++
+      }
+      rain.push(drops)
       render(...args)
     })
   }
   let draw = instrument()
-  const read = (low: boolean) => {
+  const read = (low: boolean, name: string) => {
     draw(g, { ...c, low })
+    if (JSON.stringify(g) !== current) throw Error('描画中に世界が変化')
+    if (internal && record) {
+      const data = internal()
+      record('P07-' + name, gl, data)
+      return data
+    }
     const data = new Uint8Array(640 * 360 * 4)
     gl.readPixels(0, 0, 640, 360, gl.RGBA, gl.UNSIGNED_BYTE, data)
     if (gl.getError()) throw Error('画素の読出し')
-    if (JSON.stringify(g) !== current) throw Error('描画中に世界が変化')
     return new Uint32Array(data.buffer)
   }
-  const full = read(false)
+  // 同じ予告から実際に着地まで進める。軽量切替と復旧を挟んだ本体を、通常表示の複製と照合。
+  function follow(world: typeof g, low: boolean) {
+    const beast = world.actors.find((b) => b.id === a.id)!
+    const heard = new Set(world.noises)
+    const cues: string[] = []
+    let contact = 0
+    const render = compose(pipeline(gl))
+    for (let i = 1; i <= 60; i++) {
+      step(world, {
+        x: 0,
+        y: 0,
+        aim: pos(beast),
+        run: false,
+        attack: false,
+        guard: false,
+        push: false,
+      })
+      for (const n of world.noises) {
+        if (!heard.has(n)) cues.push([n.name, n.tick, n.x, n.y].join('/'))
+        heard.add(n)
+      }
+      const hit = beast.combat?.flight?.hits?.includes(world.player.id) && !contact
+      if (hit) contact = world.tick
+      if (i === 24 || i === 51 || hit) {
+        render(world, { ...c, low })
+        if (record && internal)
+          record('P07-' + (low ? 'after' : 'before') + '-' + world.tick, gl, internal())
+      }
+    }
+    return { contact, cues, hp: world.player.hp }
+  }
+  const full = read(false, 'normal')
+  let baseline: ReturnType<typeof follow> | undefined
   let before: Uint32Array
   return {
     reduce() {
-      before = read(true)
+      before = read(true, 'low')
+      // 別の世界での描画は復旧前の転送元を読み終えてから行う。静的地形を上書きしない。
+      if (record) baseline = follow(structuredClone(g), false)
       return delta(full, before)
     },
     restore() {
@@ -112,7 +160,20 @@ export function pressure() {
           () => {
             try {
               draw = instrument()
-              resolve(delta(before, read(true)))
+              const changed = delta(before, read(true, 'recovered'))
+              if (!rain[1] || rain[1] !== rain[2] || rain[1] > 160)
+                throw Error('復旧直後の雨筋 ' + rain)
+              if (baseline) {
+                const result = follow(g, true)
+                if (
+                  !result.contact ||
+                  result.cues.filter((n) => n.startsWith('重い着地/')).length !== 1 ||
+                  JSON.stringify(result) !== JSON.stringify(baseline)
+                )
+                  throw Error('降下と着地 ' + JSON.stringify({ baseline, result }))
+                console.log('P07', JSON.stringify({ rain, ...result }))
+              }
+              resolve(changed)
             } catch (e) {
               reject(e)
             }

@@ -20,6 +20,7 @@ export const mat = {
   fan: 13,
   carving: 14,
   beastShadow: 15,
+  warning: 16,
 }
 function soft(x: number, y: number, s: number) {
   const i = Math.floor(x / s),
@@ -49,6 +50,7 @@ export function palette() {
         h = soft(x, y, 32),
         v = (r - 0.5) * 0.15
       put(mat.flat, 0xffffff)
+      put(mat.warning, 0xffffff)
       const cover = h * 0.25 + g * 0.35 + f * 0.26 + r * 0.14
       put(
         mat.meadow,

@@ -1,3 +1,4 @@
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { start, door, stairs } from '../src/game/simulation'
 import { transfer, stack } from '../src/game/items'
@@ -5,6 +6,7 @@ import { valley518 } from './valleyFixture'
 import { checkChurch, crossings, secureApproach } from '../src/world/approach'
 import { at } from '../src/world/terrain'
 import { barrier, blocked, move } from '../src/world/space'
+import { choices, doorPrompt } from '../src/ui/interact'
 import { parse } from '../src/save/check'
 
 const original = valley518()
@@ -41,6 +43,12 @@ test('G02　倒木と、予備庫の中に閉じ込めた唯一の鍵を検出�
   expect(gate.open).toBeUndefined()
   secureApproach(g)
   expect(g.repairs).toHaveLength(2)
+  if (process.env.OSR_TOUR === '1') {
+    // 修復後の世界のまま、鍵番の棚に立った記録から配布版の操作を始める。
+    Object.assign(g.player, at(600, 1502))
+    mkdirSync('test-results/road', { recursive: true })
+    writeFileSync('test-results/road/repaired.json', JSON.stringify(g))
+  }
 })
 
 test('鍵番の棚の鍵だけで予備庫を開けられる。再読込後は鍵を置いても出られる', () => {
@@ -50,6 +58,8 @@ test('鍵番の棚の鍵だけで予備庫を開けられる。再読込後は�
   const approach = at(597, 1492, -1)
   Object.assign(g.player, approach)
   g.player.items.push(stack('other', 'key'))
+  expect(doorPrompt(g, gate)).toContain('合う鍵が必要')
+  expect(choices(g, gate, () => {})[0]?.name).toContain('合う鍵が必要')
   door(g, gate)
   expect(gate.barred).toBe(true)
   g.player.items.pop()
@@ -57,8 +67,11 @@ test('鍵番の棚の鍵だけで予備庫を開けられる。再読込後は�
   transfer(g, gate.keyId!, part('keeper'))
   expect(g.player.items.some((s) => s.id === gate.keyId)).toBe(true)
   Object.assign(g.player, approach)
+  expect(doorPrompt(g, gate)).toBe('予備庫の戸を鍵で開ける')
+  expect(choices(g, gate, () => {})[0]?.name).toBe('戸を鍵で開ける')
   door(g, gate)
   expect(gate.open).toBe(true)
+  expect(doorPrompt(g, gate)).toBe('予備庫の戸を閉める')
   expect(gate.keyId).toBeUndefined()
   door(g, gate)
   const loaded = parse(JSON.stringify(g))
@@ -92,6 +105,7 @@ test('納骨堂を戸口から逆に抜ける。鐘がなくても鉄格子の�
     expect(g.player.y).toBeCloseTo(to.y)
   }
   stairs(g, part('tower-return'))
+  expect(g.notice).toBe('鐘楼下の階段から地上へ出た')
   expect(g.player.floor).toBe(0)
   expect(blocked(g, g.player)).toBe(false)
 })

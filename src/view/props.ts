@@ -310,14 +310,15 @@ export function prop(p: Paint, g: Game, b: Prop, home: House | undefined, cut: b
 }
 
 // 落下時の gap < 0.3 と同じ輪郭。幅の広い庇でも四隅が警告の外に出ないようにする。
+// 軒下や夜でも境界の内外を読めるよう、暗い縁と橙の線は照明に左右されない。
 export function fallWarning(p: Paint, b: Prop) {
   for (const s of [-1, 1]) {
     for (const [z, r, c] of [
       [0.112, 0.19, 0x66321c],
       [0.126, 0.098, 0xffab49],
     ] as const) {
-      p.ground(b.x, b.y + s * (b.h / 2 + 0.3), z, b.w, r, c)
-      p.ground(b.x + s * (b.w / 2 + 0.3), b.y, z, r, b.h, c)
+      p.ground(b.x, b.y + s * (b.h / 2 + 0.3), z, b.w, r, c, mat.warning)
+      p.ground(b.x + s * (b.w / 2 + 0.3), b.y, z, r, b.h, c, mat.warning)
       for (const t of [-1, 1]) {
         p.ground(
           b.x + s * (b.w / 2 + 0.15),
@@ -326,7 +327,7 @@ export function fallWarning(p: Paint, b: Prop) {
           0.47,
           r,
           c,
-          0,
+          mat.warning,
           (-s * t * Math.PI) / 4,
         )
       }

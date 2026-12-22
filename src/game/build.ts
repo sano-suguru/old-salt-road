@@ -4,6 +4,7 @@ import { covered } from '../world/rain'
 import { blocksExit } from './refuge'
 import { salvage } from './salvage'
 import { roofFall } from './flight'
+import { contact } from './contacts'
 import { wound } from './strikes'
 import { begin, label } from './items'
 import {
@@ -356,7 +357,10 @@ export function collapse(g: Game) {
       if (!b.supports.length) {
         b.falls = g.tick + 24
         sound(g, b, '梁が軋む', 9)
-        if (distance(g.player, b) < 4) notify(g, '屋根が落ちる！')
+        if (distance(g.player, b) < 4) {
+          notify(g, '屋根が落ちる！')
+          g.until = b.falls
+        }
       }
     } else if (b.falls <= g.tick) {
       b.hp = 0
@@ -369,6 +373,8 @@ export function collapse(g: Game) {
           } else if (!a.z) wound(g, a, 20)
           else roofFall(g, a, b.id)
         }
+      // 落下と同じtickで一度だけ。読込時に瓦をもう一度跳ね上げない。
+      contact(g, b.id.startsWith('roost-') && b.name !== '厩' ? 'stone' : 'wood', b, 0.27, 0, b)
       rescue(g, b)
       sound(g, b, '屋根が落ちる', 22)
     }

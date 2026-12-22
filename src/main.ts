@@ -14,7 +14,7 @@ import { chooseJob, download, title } from './ui/start'
 import { area, button, clock, element, menu, panel } from './ui/dom'
 import { bags } from './ui/bags'
 import { map } from './ui/map'
-import { choices, reach, waterOption } from './ui/interact'
+import { choices, doorPrompt, reach, waterOption } from './ui/interact'
 import { step, respawn } from './game/simulation'
 import { costText, construct, plans, preview, type Part } from './game/build'
 import { type Game, type Prop, distance, notify } from './game/model'
@@ -209,6 +209,8 @@ function enter(g: Game, n: number) {
   angle = 30
   zoom = 1
   shown = camera()
+  // 最初の固定更新前に保存済みの音を無音で読み、字幕だけを引き継ぐ。
+  listen(g, angle, 0, 0)
   if (import.meta.env.MODE === 'e2e') Object.assign(window, { road: g })
   if (canPlay()) resume()
   else pause()
@@ -685,15 +687,11 @@ function draw(g: Game, alpha: number) {
       prompt =
         keyName('KeyE') +
         '　' +
-        (target?.kind === 'stone' ? stoneHint(target) : selected.name) +
-        (target?.kind === 'door'
-          ? !target.hp
-            ? 'の補修'
-            : target.open
-              ? 'を閉める'
-              : 'を開ける'
-          : '') +
-        (target?.keyId && target.hp > 0 ? '　鍵が必要' : '')
+        (target?.kind === 'stone'
+          ? stoneHint(target)
+          : target?.kind === 'door'
+            ? doorPrompt(g, target)
+            : selected.name)
     else if (waterOption(g)) prompt = keyName('KeyE') + '　川の水'
     else if (settings.hints && g.tick < 240 && g.tick >= hintUntil)
       prompt = walkKeys() + '　歩く　　' + keyName('Tab') + '　持ち物'

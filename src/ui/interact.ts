@@ -4,7 +4,7 @@ import { actions, type Option } from '../game/life'
 import { fill, recipes, transfer } from '../game/items'
 import { maintenance } from '../game/build'
 import { distance, notify, pos, uid, type Game, type Prop, type Actor } from '../game/model'
-import { door, stairs, targets, waterEdge } from '../game/simulation'
+import { door, hasKey, stairs, targets, waterEdge } from '../game/simulation'
 import { transport } from '../game/transport'
 import { barrier, gap, addProp } from '../world/space'
 
@@ -44,6 +44,13 @@ export function reach(g: Game) {
   return [...props, ...actors].toSorted((a, b) => priority(a) - priority(b))
 }
 
+export function doorPrompt(g: Game, b: Prop, name = b.name) {
+  if (!b.hp) return name + 'の補修'
+  if (b.open) return name + 'を閉める'
+  if (!b.keyId) return name + 'を開ける'
+  return hasKey(g, b.keyId) ? name + 'を鍵で開ける' : name + 'を調べる　合う鍵が必要'
+}
+
 export function choices(g: Game, t: Prop | Actor, open: (box: Prop) => void) {
   const list: Option[] = []
   function offer(name: string, start: () => void) {
@@ -58,7 +65,7 @@ export function choices(g: Game, t: Prop | Actor, open: (box: Prop) => void) {
       if (t.hp) offer('大槌で叩く　あと' + t.hp + '打', () => raiseSledge(g, t))
       return list.concat(maintenance(g, t))
     }
-    if (t.kind === 'door' && t.hp > 0) offer(t.open ? '戸を閉める' : '戸を開ける', () => door(g, t))
+    if (t.kind === 'door' && t.hp > 0) offer(doorPrompt(g, t, '戸'), () => door(g, t))
     if (t.kind === 'well') offer('革袋に水をくむ', () => fill(g, false))
     if (t.kind === 'stairs') offer('通り抜ける', () => stairs(g, t))
     if (t.kind === 'sign')
