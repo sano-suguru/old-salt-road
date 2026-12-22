@@ -66,7 +66,7 @@ let pane = '',
 const motion = new Motion(),
   timebase = new FrameClock(),
   budget = new Budget()
-let savePending = false,
+let savePending: { stopped: boolean; exit: boolean } | undefined,
   pausedError = ''
 let cx = 0,
   cy = 0
@@ -120,9 +120,38 @@ function resume() {
   unlock()
   reset()
   close()
+  if (savePending) savePending.stopped = false
   paused = false
 }
 const walkKeys = () => ['KeyW', 'KeyA', 'KeyS', 'KeyD'].map(keyName).join('')
+// 書込先を失った世界でも、退避と取消を選べる。ほかのタブの枠には触れない。
+function leaveUnsaved(g: Game) {
+  if (savePending) return
+  const d = panel('保存せずタイトルに戻りますか', pause, 'abandon')
+  const actions = element('div', '', 'choices')
+  d.append(
+    element('p', area(g.player) + '　' + clock(g.time) + '　種 ' + g.seed),
+    element(
+      'p',
+      'この画面での未保存の変更は失われます。残したい場合は「書き出す」でファイルを保存してください。',
+      'red',
+    ),
+    actions,
+  )
+  // 前画面の「保存せずタイトルへ」と同じ位置に確定ボタンを置かない。
+  actions.append(
+    button(
+      '保存せずに戻る',
+      () => {
+        if (game !== g || savePending) return
+        game = undefined
+        showTitle()
+      },
+      'red',
+    ),
+    button('書き出す', () => download(g)),
+  )
+}
 function pause() {
   if (!game) return
   reset()
@@ -132,7 +161,7 @@ function pause() {
   menu.className = 'pause'
   const g = game,
     ready = !!view && !!gl && !gl.isContextLost() && !needsFrame,
-    d = panel('一時停止', ready && scene ? resume : undefined)
+    d = panel('一時停止', ready && scene ? resume : undefined, 'pause-sheet')
   d.append(element('p', area(g.player) + '　' + clock(g.time) + '　種 ' + g.seed))
   if (pausedError) d.append(element('p', pausedError, 'red'))
   const list = element('div', '', 'choices')
@@ -145,6 +174,7 @@ function pause() {
     button('書き出す', () => download(g)),
     button('保存してタイトルへ', () => void record(true)),
   )
+  if (pausedError) list.append(button('保存せずタイトルへ', () => leaveUnsaved(g), 'red'))
   d.append(
     list,
     element(
@@ -180,27 +210,36 @@ function pause() {
   )
 }
 async function record(exit = false) {
-  if (!game || savePending) return
+  if (!game) return
   const g = game
-  savePending = true
-  write('notice', '保存中…')
   if (exit) menu.replaceChildren(element('h2', '保存中…', 'busy'))
+  // 同じ停止画面での連打をまとめる。先行する自動保存の途中で死亡・
+  // 再出発しても、新しい記録はその場で切り取り、ストア側で順に書く。
+  if (savePending?.stopped) {
+    savePending.exit ||= exit
+    return
+  }
+  const pending = { stopped: paused, exit }
+  savePending = pending
+  write('notice', '保存中…')
   try {
     await save(slot, g)
+    if (savePending !== pending) return
     pausedError = ''
     elapsed = 0
     notify(g, '保存しました')
     write('notice', g.notice)
-    if (exit) {
+    if (pending.exit) {
       game = undefined
       showTitle()
-    } else if (paused) pause()
+    } else if (paused && menu.querySelector('.pause-sheet')) pause()
   } catch (e) {
-    pausedError = String(e)
+    if (savePending !== pending) return
+    pausedError = e instanceof Error ? e.message : String(e)
     pause()
     write('notice', '保存できませんでした')
   } finally {
-    savePending = false
+    if (savePending === pending) savePending = undefined
   }
 }
 let hintUntil = 0,
@@ -240,6 +279,7 @@ function enter(g: Game, n: number) {
   else pause()
 }
 function showTitle() {
+  pausedError = ''
   write('notice', '')
   close()
   paused = true
@@ -472,7 +512,7 @@ function back() {
     return
   }
   if (paused) {
-    if (menu.querySelector('.settings')) pause()
+    if (menu.querySelector('.settings,.abandon,.defeat')) pause()
     else if (!savePending) resume()
   } else if (pane || building) close()
   else pause()
@@ -630,15 +670,15 @@ function tick(g: Game) {
   )
     close()
   if (g.tick % 10 === 0) refreshPanel?.()
-  if (resting && !g.player.rest) void record()
   if (g.player.hp <= 0) defeat(g, true)
+  else if (resting && !g.player.rest) void record()
 }
 function defeat(g: Game, first = false) {
   reset()
   close()
   silence()
   paused = true
-  const d = panel('谷に帰る', () => pause())
+  const d = panel('谷に帰る', pause, 'defeat')
   d.append(element('p', '持ち物は死亡袋に残った。'))
   const job = chooseJob(d, true)
   d.append(
@@ -651,11 +691,7 @@ function defeat(g: Game, first = false) {
       'gold',
     ),
   )
-  if (first)
-    void save(slot, g).catch((e) => {
-      pausedError = String(e)
-      write('notice', pausedError)
-    })
+  if (first) void record()
 }
 function draw(g: Game, alpha: number) {
   const p = g.player
