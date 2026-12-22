@@ -17,6 +17,7 @@ import {
   swap,
   transfer,
   use,
+  useQuick,
   validLoadout,
   validStack,
   work,
@@ -382,10 +383,11 @@ it('登録食は束をまたぎ、傷んだものを残して期限の近いパ�
     stack('first', 'bread', 1, 50000),
   ]
   g.time = 200000
-  use(g, 'bad')
+  g.quick[1] = 'bread'
+  useQuick(g, 1)
   expect(g.player.food).toBe(85)
   expect(g.player.items.map((s) => s.id)).toEqual(['bad', 'last'])
-  use(g, 'last')
+  useQuick(g, 1)
   expect(g.player.items.map((s) => s.id)).toEqual(['bad'])
 })
 

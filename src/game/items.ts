@@ -148,6 +148,11 @@ export function quickItem(g: Game, index: number) {
   if (!type) return undefined
   const ref = g.quickRefs?.[index]
   const items = g.player.items
+  // 登録食は束を指定しない。食べられる分がなければ傷んだ束を表示する。
+  if (!ref && description(type).food && description(type).hours) {
+    const first = oldestUsable(items, type, g.time)
+    if (first) return first
+  }
   // 初期設定の革袋では、最初の袋が空か汚水でも次の飲み水を探す。
   const drink =
     type === 'flask' && !ref && items.find((s) => s.item === type && s.water && !s.dirty)
@@ -163,7 +168,15 @@ export function useQuick(g: Game, index: number) {
   else notify(g, (ref ? '登録した' : '') + label(type) + 'を持っていない')
 }
 
-export function use(g: Game, id: string): void {
+// 直接選ぶときは食べられる束に限る。その上で携行分のうち古い一食を示す。
+export function mealPlan(g: Game, s: Stack) {
+  if (!description(s.item).food || usable(s, g.time) < 0) return undefined
+  const source = s.expires ? oldestUsable(g.player.items, s.item, g.time, s)! : s
+  const index = usable(source, g.time)
+  return { source, index, deadline: source.expires?.[index] }
+}
+
+export function use(g: Game, id: string, shown?: ReturnType<typeof mealPlan>): void {
   const p = g.player
   const s = p.items.find((i) => i.id === id)
   if (!s) {
@@ -215,20 +228,22 @@ export function use(g: Game, id: string): void {
     return
   }
   const info = description(s.item)
-  // 食品の登録欄は種類だけを保持する。先頭の束が傷んでも別の束の古い一個から食べる。
-  const portion = info.food && s.expires ? (oldestUsable(p.items, s.item, g.time) ?? s) : s
-  const first = usable(portion, g.time)
-  if (first < 0) {
+  if (usable(s, g.time) < 0) {
     notify(g, '傷んでいる。畑で捨てられる')
     return
   }
   if (info.food) {
+    const meal = mealPlan(g, s)!
+    if (shown && (shown.source.id !== meal.source.id || shown.deadline !== meal.deadline)) {
+      notify(g, '食べる分が変わった。選び直そう')
+      return
+    }
     if (p.food >= 100) {
       notify(g, '腹はいっぱいだ')
       return
     }
     p.food = Math.min(100, p.food + info.food)
-    remove(p.items, portion, 1, first)
+    remove(p.items, meal.source, 1, meal.index)
     notify(g, info.name + 'を食べた')
     return
   }

@@ -33,11 +33,34 @@ function index(g: Land): Grid {
   grid.set(g.props, current)
   return current
 }
+// 荷車を動かした後、矢や袋の追加で格子が変わっても、屋根同士の配置は変わらない。
+// 追加処理を経ない配列への直接追加も propRevision で検出する。
+const layouts = new WeakMap<Prop[], { revision: number; added: Prop[] }>()
+export function roofLayout(g: Land) {
+  const revision = propRevision(g)
+  const current = layouts.get(g.props)
+  if (current?.revision === revision) return current
+  const layout = { revision, added: [] as Prop[] }
+  layouts.set(g.props, layout)
+  return layout
+}
+function structural(p: Prop) {
+  return (
+    p.kind === 'roof' || p.kind === 'post' || p.kind === 'wall' || (p.kind === 'stone' && !!p.house)
+  )
+}
+
 export function invalidate(g: Land) {
   grid.delete(g.props)
+  layouts.delete(g.props)
 }
 export function addProp(g: Land, p: Prop) {
   const current = grid.get(g.props)
+  const layout = layouts.get(g.props)
+  if (layout && layout.revision === propRevision(g)) {
+    layout.revision++
+    if (structural(p)) layout.added.push(p)
+  }
   g.props.push(p)
   // 落ちた矢や建材の追加で毎回全域を作り直さない。移動済みなら次の検索で
   // 従来どおり登録順を戻し、同距離の遮蔽物の優先順位を保持する。
@@ -288,6 +311,7 @@ export function clearBag(g: Land, b: Prop) {
 // 動く荷台だけを入れ替え、静止した家の登録には触らない。
 export function relocate(g: Land, b: Prop, to: Pos) {
   const current = index(g)
+  if (structural(b)) layouts.delete(g.props)
   current.moved = true
   delete current.view
   const { cells } = current

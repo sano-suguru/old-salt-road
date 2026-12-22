@@ -35,6 +35,7 @@ import {
   relocate,
   clearBag,
   propRevision,
+  roofLayout,
 } from '../world/space'
 import { accessible, exchangePlan, handBarrier, reserve } from './inventory'
 import { water } from '../world/terrain'
@@ -65,30 +66,21 @@ function handTool(g: Game, allowAxe = false) {
       s.wear !== 0,
   )
 }
-// 厩・石庇・軒の梁は1m格子より広い。足元を囲む柱を調べ、柱の増設時だけ列挙し直す。
-const beams = new WeakMap<Prop, { revision: number; posts: Prop[] }>()
-function supports(g: Game, b: Prop) {
-  if (b.id.startsWith('roost-')) {
-    let entry = beams.get(b)
-    if (!entry || entry.revision !== propRevision(g)) {
-      const posts = nearby(g, b, Math.hypot(b.w, b.h) / 2).filter(
-        (p) => p.kind === 'post' && gap(p, b) === 0,
-      )
-      entry = { revision: propRevision(g), posts }
-      beams.set(b, entry)
-    }
-    const live = entry.posts.filter((p) => p.hp > 0)
-    return live.length > 4 ? live.slice(0, 4) : live
-  }
-  return nearby(g, b, 0.74)
-    .filter(
-      (p) =>
-        p.hp > 0 &&
-        (p.kind === 'post' || p.kind === 'wall' || (p.kind === 'stone' && p.house)) &&
-        Math.abs(Math.abs(p.x - b.x) - b.w / 2) <= p.w / 2 + 0.001 &&
-        Math.abs(Math.abs(p.y - b.y) - b.h / 2) <= p.h / 2 + 0.001,
-    )
-    .slice(0, 4)
+// まだ壊れている支点も含め、位置だけで候補を決める。同じ部材が別IDで復旧し得る。
+function touchesRoof(b: Prop, p: Prop) {
+  if (b.id.startsWith('roost-')) return p.kind === 'post' && gap(p, b) === 0
+  return (
+    (p.kind === 'post' || p.kind === 'wall' || (p.kind === 'stone' && !!p.house)) &&
+    Math.abs(Math.abs(p.x - b.x) - b.w / 2) <= p.w / 2 + 0.001 &&
+    Math.abs(Math.abs(p.y - b.y) - b.h / 2) <= p.h / 2 + 0.001
+  )
+}
+function braces(g: Game, b: Prop) {
+  const radius = b.id.startsWith('roost-') ? Math.hypot(b.w, b.h) / 2 : 0.74
+  return nearby(g, b, radius).filter((p) => touchesRoof(b, p))
+}
+function live(candidates: Prop[]) {
+  return candidates.filter((p) => p.hp > 0).slice(0, 4)
 }
 type Furniture = 'crate' | 'hearth' | 'bed'
 // 棺や祭壇も収納の仕組みを使っている。実際に運べる家具だけを選ぶ。
@@ -177,7 +169,7 @@ export function preview(g: Game, part: Part, at: Pos, turn: number, moving?: Pro
     b.hp = moving.hp
   }
   const close = nearby(g, b, 1.6).filter((p) => p.hp > 0 && p !== moving)
-  if (part === 'roof') b.supports = supports(g, b).map((p) => p.id)
+  if (part === 'roof') b.supports = live(braces(g, b)).map((p) => p.id)
   const room = inside(g, b)
   const platform = room || close.some((p) => p.kind === 'floor' && gap(b, p) === 0)
   if (room) b.house = room.id
@@ -306,14 +298,43 @@ export function construct(g: Game, part: Part, at: Pos, turn: number, moving?: P
     notify(g, b.name + (moving ? 'を移した' : 'を設置した') + toolNote(g, chosen))
   })
 }
-// 地形の全数走査を毎tick繰り返さない。破損後の部材も配列には残る。
-const roofs = new WeakMap<Game, { revision: number; list: Prop[] }>()
+type Span = { roof: Prop; candidates: Prop[] }
+const roofs = new WeakMap<ReturnType<typeof roofLayout>, Span[]>()
 function activeRoofs(g: Game) {
-  const cached = roofs.get(g)
-  if (cached?.revision === propRevision(g)) return cached.list
-  const list = g.props.filter((b) => b.kind === 'roof' && b.hp > 0)
-  roofs.set(g, { revision: propRevision(g), list })
+  const layout = roofLayout(g)
+  const cached = roofs.get(layout)
+  if (cached && !layout.added.length) return cached
+  const list = cached ?? []
+  // 最初は全域を登録。増築後は加えた支点に触れる屋根だけ格子順に戻す。
+  for (const b of cached ? layout.added : g.props) {
+    if (b.kind === 'roof') {
+      if (b.hp > 0 && (b.supports || b.id.startsWith('roost-')))
+        list.push({ roof: b, candidates: braces(g, b) })
+    } else if (cached) {
+      for (const span of list)
+        if (b.floor === span.roof.floor && touchesRoof(span.roof, b))
+          span.candidates = braces(g, span.roof)
+    }
+  }
+  layout.added.length = 0
+  roofs.set(layout, list)
   return list
+}
+
+// 生きている先頭4つの順とIDを毎tick照合。耐久の更新通知には依存しない。
+// 先頭が折れれば5つ目以降も支えになる。変化がない間は保存用配列を作り直さない。
+function supported(b: Prop, candidates: Prop[]) {
+  let n = 0
+  for (const p of candidates) {
+    if (p.hp <= 0) continue
+    if (b.supports?.[n] !== p.id) {
+      b.supports = live(candidates).map((other) => other.id)
+      return true
+    }
+    if (++n === 4) break
+  }
+  if (b.supports?.length !== n) b.supports = b.supports?.slice(0, n) ?? []
+  return n > 0
 }
 // 柱の中心は、接合する壁の端点そのもの。別の壁越しには届かない。
 export function meetsPost(b: Prop, other: Prop) {
@@ -390,11 +411,10 @@ function rescue(g: Game, roof: Prop) {
   }
 }
 export function collapse(g: Game) {
-  for (const b of activeRoofs(g)) {
-    if (b.hp <= 0 || (!b.supports && !b.id.startsWith('roost-'))) continue
+  for (const { roof: b, candidates } of activeRoofs(g)) {
+    if (b.hp <= 0) continue
     if (b.falls === undefined) {
-      b.supports = supports(g, b).map((p) => p.id)
-      if (!b.supports.length) {
+      if (!supported(b, candidates)) {
         b.falls = g.tick + 24
         sound(g, b, '梁が軋む', 9)
         if (distance(g.player, b) < 4) {
@@ -507,7 +527,7 @@ function endangered(g: Game, b: Prop) {
   return nearby(g, b, 1).filter((r) => {
     if (r.kind !== 'roof' || !r.hp || r.falls || (!r.supports && !r.id.startsWith('roost-')))
       return false
-    const remaining = supports(g, r)
+    const remaining = live(braces(g, r))
     return remaining.length === 1 && remaining[0] === b
   })
 }

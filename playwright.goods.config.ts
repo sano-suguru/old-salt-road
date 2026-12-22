@@ -17,6 +17,9 @@ export default defineConfig({
     'bedside.gallery.ts',
     'swap.gallery.ts',
     'shears.gallery.ts',
+    'refill.gallery.ts',
+    'platter.gallery.ts',
+    'stride.gallery.ts',
   ],
   outputDir: 'coverage/goods',
 })

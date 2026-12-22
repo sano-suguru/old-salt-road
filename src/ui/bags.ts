@@ -4,6 +4,7 @@ import {
   equip,
   registerQuick,
   quickItem,
+  mealPlan,
   label,
   mass,
   recipes,
@@ -68,7 +69,8 @@ function facts(g: Game, s: Stack) {
       )
     }
   }
-  if (data.food) lines.push('満腹 ＋' + data.food)
+  if (data.food)
+    lines.push(s.expires?.every((t) => t <= g.time) ? '畑で捨てられる' : '満腹 ＋' + data.food)
   if (s.water && !s.dirty) lines.push('水分 ＋25')
   if (s.item === 'clean') lines.push('止血')
   if (s.item === 'bandage') lines.push('止血・体力 ＋5')
@@ -231,6 +233,7 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
   function show() {
     const carried = p.items.find((s) => s.id === selected)
     const s = carried ?? box?.items.find((i) => i.id === selected)
+    lists.querySelector('.meal-source')?.remove()
     controls.replaceChildren()
     info.replaceChildren()
     updateFacts = undefined
@@ -274,8 +277,17 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
       const data = description(s.item)
       const plan = transferPlan(g, s.id, box, amount, freshOnly)
       if (carried) {
+        const meal = mealPlan(g, s)
+        let eat = meal ? '食べる' : '傷んでいる'
+        if (meal && meal.source !== s) {
+          const place = '袋' + (p.items.filter((i) => !i.slot).indexOf(meal.source) + 1)
+          eat = place + 'から食べる'
+          for (const node of lists.querySelectorAll<HTMLButtonElement>('button'))
+            if (node.dataset.id === meal.source.id)
+              node.prepend(element('small', place, 'meal-source'))
+        }
         const verb = data.food
-          ? '食べる'
+          ? eat
           : s.item === 'flask'
             ? '飲む'
             : s.item === 'clean' || s.item === 'bandage'
@@ -285,17 +297,18 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
                 : flame === '新品'
                   ? '点火'
                   : ''
-        if (verb)
-          controls.append(
-            button(
-              verb,
-              () => {
-                use(g, s.id)
-                close()
-              },
-              box ? '' : 'gold',
-            ),
+        if (verb) {
+          const action = button(
+            verb,
+            () => {
+              use(g, s.id, meal)
+              close()
+            },
+            box ? '' : 'gold',
           )
+          action.disabled = !!data.food && !meal
+          controls.append(action)
+        }
         if (data.slot && data.slot !== 'bag' && !data.bulky) {
           const next = outfit(g, s.id)
           const action = button(data.slot === s.slot ? '外す' : '装備', () => {
@@ -357,7 +370,7 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
     const canRegister =
       carried &&
       torchState(carried, g.time) !== '使用済み' &&
-      (description(carried.item).food ||
+      ((description(carried.item).food && !carried.expires?.every((t) => t <= g.time)) ||
         (description(carried.item).slot &&
           !description(carried.item).bulky &&
           description(carried.item).slot !== 'bag') ||

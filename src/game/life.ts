@@ -32,6 +32,8 @@ type Target = Actor | Prop
 export type Option = {
   name: string
   start: () => void
+  detail?: string
+  disabled?: boolean
   risk?: Prop[]
   move?: 'crate' | 'hearth' | 'bed'
 }
