@@ -6,7 +6,13 @@ import { at } from './terrain'
 import { barrier, blocked, nearby, gap, inside } from './space'
 
 /** 操作できる床への歩行距離。0.5 m 格子上で斜めの両脇も通れる場合だけ結ぶ。 */
-export function walkDistances(g: Land, from: Pos, goals: Pos[], radius: number) {
+export function walkDistances(
+  g: Land,
+  from: Pos,
+  goals: Pos[],
+  radius: number,
+  finish?: (p: Pos, metres: number) => boolean,
+) {
   const n = Math.ceil(radius * 2),
     stride = 2 * n + 1,
     mid = n * stride + n
@@ -26,8 +32,9 @@ export function walkDistances(g: Land, from: Pos, goals: Pos[], radius: number) 
       ? mid + Math.round((p.y - from.y) * 2) * stride + Math.round((p.x - from.x) * 2)
       : -1,
   )
-  let remaining = goals.length
-  while (open.length && remaining > 0) {
+  let remaining = goals.length,
+    done = !finish
+  while (open.length && (remaining > 0 || !done)) {
     let best = 0
     for (let i = 1; i < open.length; i++) if (cost[open[i]!]! < cost[open[best]!]!) best = i
     const u = open[best]!
@@ -35,6 +42,7 @@ export function walkDistances(g: Land, from: Pos, goals: Pos[], radius: number) 
     open.pop()
     visits[u] = 2
     if (targets.includes(u)) remaining--
+    if (!done && finish) done = finish(point(u), cost[u]!)
     const x = u % stride,
       y = Math.floor(u / stride)
     for (let dx = -1; dx <= 1; dx++) {
@@ -71,11 +79,48 @@ function withOpenDoors<T>(doors: Prop[], run: () => T) {
   }
 }
 
+// 16。井戸と同じ探索で歩行距離の短い順に、素手で採れる位置を確定する。
+// 採集物の中心は幹の中のこともあるため、操作範囲の格子から遮蔽を調べる。
+type Source = { prop: Prop; stand: Pos; metres: number }
+type Crop = 'branch' | 'rock' | 'apple'
+function harvests(g: Land, props: Prop[]) {
+  const found: Partial<Record<Crop, Source>> = {}
+  const sources = props.filter(
+    (b): b is Prop & { kind: Crop } =>
+      b.hp > 0 &&
+      !b.ready &&
+      b.name !== '流木' &&
+      (b.kind === 'branch' || b.kind === 'rock' || b.kind === 'apple'),
+  )
+  function visit(p: Pos, metres: number) {
+    for (const b of sources) {
+      if (
+        Math.abs(p.x - b.x) > 1.5 + b.w / 2 ||
+        Math.abs(p.y - b.y) > 1.5 + b.h / 2 ||
+        found[b.kind] ||
+        gap(p, b) > 1.5
+      )
+        continue
+      const wall = barrier(g, p, b, 'sight')
+      if (!wall || wall === b) found[b.kind] = { prop: b, stand: p, metres }
+    }
+    return !!(found.branch && found.rock && found.apple)
+  }
+  function get(key: Crop) {
+    const source = found[key]
+    if (!source) throw new InvalidLayout('採集できない ' + key)
+    return source
+  }
+  return { visit, get }
+}
+
 export function survey(g: Land) {
   if (g.houses.length !== 144 || blocked(g, g.spawn))
     throw new InvalidLayout('開始地点か建物数が不正')
   const first = g.houses.find((h) => h.id === 'D-h0')!
-  const essentials = nearby(g, g.spawn, 15)
+  const radius = 16
+  const essentials = nearby(g, g.spawn, radius + 1.5)
+  const crops = harvests(g, essentials)
   const well = essentials.find((p) => p.kind === 'well' && p.hp > 0)
   const door = essentials.find(
     (p) => p.house === first.id && p.kind === 'door' && p.hp > 0 && !p.barred && !p.keyId,
@@ -95,7 +140,7 @@ export function survey(g: Land) {
   // 戸の内側から棚と寝具に届き、実際に立てる0.5m格子を測る。
   const bedside = at(Math.round((bedding.x - 1) * 2) / 2, Math.round(bedding.y * 2) / 2)
   const [water = Infinity, food = Infinity, bed = Infinity] = withOpenDoors([door], () =>
-    walkDistances(g, g.spawn, [pump, kitchen, bedside], 16),
+    walkDistances(g, g.spawn, [pump, kitchen, bedside], radius, crops.visit),
   )
   if (
     water > 90 ||
@@ -125,6 +170,7 @@ export function survey(g: Land) {
     weapon: food,
     pump,
     kitchen,
+    harvest: { branch: crops.get('branch'), rock: crops.get('rock'), apple: crops.get('apple') },
     wellId: well.id,
     shelfId: shelf.id,
     bedside,
