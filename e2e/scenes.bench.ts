@@ -51,19 +51,38 @@ for (const width of quick ? [1280] : [1280, 1920])
           if (place === 'siege') expect(data.broken).toBeGreaterThan(0)
           if (place === 'village') expect(data.end).not.toEqual(data.origin)
           const click = (name: string) =>
-            page.getByRole('button', { name, exact: true }).first().click()
+            page.getByRole('button', { name, exact: true }).first().click({ timeout: 30000 })
+          // 150体の中央では再開直後の1 tickでも死亡し得る。戦闘を再開する前に
+          // 停止時とIndexedDBで確定した全状態を比較し、復帰操作はその後に行う。
+          async function exportState() {
+            const [download] = await Promise.all([
+              page.waitForEvent('download', { timeout: 30000 }),
+              click('書き出す'),
+            ])
+            const stream = await download.createReadStream()
+            const chunks: Buffer[] = []
+            for await (const b of stream) chunks.push(b)
+            return Buffer.concat(chunks).toString()
+          }
+          const before = await exportState()
           await click('保存してタイトルへ')
-          await click('続きから')
+          await click('世界を選ぶ')
+          const saved = await exportState()
+          expect(saved === before, '保存前後で確定した状態が変わった').toBe(true)
+          const g = JSON.parse(saved)
+          expect(g.tick).toBe(data.ticks)
+          expect(g.actors.length).toBe(data.actors)
+          await click('読み込む')
           await expect(page.locator('#hud')).toBeVisible({ timeout: 25000 })
           await page.keyboard.press('Escape')
-          const download = page.waitForEvent('download')
-          await click('書き出す')
-          const stream = await (await download).createReadStream()
-          const chunks: Buffer[] = []
-          for await (const b of stream) chunks.push(b)
-          const g = JSON.parse(Buffer.concat(chunks).toString())
-          expect(g.tick).toBeGreaterThanOrEqual(data.ticks)
-          expect(g.actors.length).toBe(data.actors)
+          const again = page.getByRole('button', { name: '同じ世界に戻る' })
+          if (await again.isVisible()) {
+            await again.click()
+            await page.keyboard.press('Escape')
+          }
+          await expect(page.getByRole('button', { name: '再開', exact: true })).toBeVisible()
+          await click('再開')
+          await expect(page.locator('#menu.pause')).toHaveCount(0)
           expect(errors).toEqual([])
         })
       }
