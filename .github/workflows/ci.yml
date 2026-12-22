@@ -38,6 +38,10 @@ jobs:
         run: |
           pnpm test:forks
           pnpm exec playwright test -c playwright.terrain.config.ts
+          pnpm sketch D-town-0@4,1 C-town-0@4,2 A-town-0@4,2
+          for region in A C D; do
+            cmp coverage/sketch/view-*/*-"$region"-town-0-30-16.png coverage/terrain/watering.gallery.ts-水辺と果樹/"$region"-well.png
+          done
           pnpm test:doors
       - name: 生態の保存と再開を同時刻の実画面で照合する
         if: github.event_name == 'push' && contains(github.event.head_commit.message, '[生態確認]')
