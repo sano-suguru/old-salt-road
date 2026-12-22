@@ -3,9 +3,39 @@ export function cover(canvas: HTMLCanvasElement) {
   const c = canvas.getContext('2d')!
   let seed = 9367
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+  // 同色の枝が何度も重なる。先端の隙間は塗らず、一つの林を横一列ずつ刷る。
+  const mask = new Uint8Array(640 * 360)
+  let inked = ''
   function rect(color: string, x: number, y: number, w = 1, h = 1) {
+    const u = Math.round(x),
+      v = Math.round(y),
+      a = Math.round(w),
+      b = Math.round(h)
+    if (inked) {
+      for (let row = Math.max(0, v); row < Math.min(v + b, 360); row++)
+        for (let i = Math.max(0, u); i < Math.min(u + a, 640); i++) mask[row * 640 + i] = 1
+      return
+    }
     c.fillStyle = color
-    c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h))
+    c.fillRect(u, v, a, b)
+  }
+  function print() {
+    c.fillStyle = inked
+    inked = ''
+    for (let row = 0; row < 360; row++) {
+      let j = row * 640
+      const end = j + 640
+      while (j < end) {
+        if (!mask[j]) {
+          j++
+          continue
+        }
+        const start = j
+        while (j < end && mask[j]) j++
+        c.fillRect(start % 640, row, j - start, 1)
+      }
+    }
+    mask.fill(0)
   }
   function line(color: string, x: number, y: number, u: number, v: number, t = 1) {
     const n = Math.ceil(Math.max(Math.abs(x - u), Math.abs(y - v)))
@@ -39,6 +69,7 @@ export function cover(canvas: HTMLCanvasElement) {
       rect(y < 70 ? '#515b5d65' : '#cb856065', x + rand() * w, y + j * 2, w * rand(), rand() * 4)
   }
   for (const [layer, col] of ['#c48c65', '#a5775d', '#876451', '#5d5850', '#43494a'].entries()) {
+    inked = col
     let noise = 0
     for (let x = 0; x < 640; x++) {
       noise = noise * 0.986 + rand() * 3 - 1.5
@@ -51,6 +82,7 @@ export function cover(canvas: HTMLCanvasElement) {
       rect(col, x, y, 1, 360 - y)
       if (layer > 1 && rand() < 0.28) pine(x, y + 2, rand() * (layer - 1) * 6, col)
     }
+    print()
   }
   const ink = '#262e31'
   function cottage(x: number, y: number, w: number, h: number, tower = false) {
@@ -76,11 +108,13 @@ export function cover(canvas: HTMLCanvasElement) {
   cottage(490, 210, 30, 20)
   for (let i = 0; i < 34; i++)
     cottage(359 + rand() * 187, 213 + i * 0.56, 9 + rand() * 13, 7 + rand() * 9)
+  inked = '#303c3c'
   for (let x = 0; x < 640; x++) {
     const y = 220 + Math.sin(x / 33) * 7 + rand() * 4
-    rect('#303c3c', x, y, 1, 360 - y)
-    if (rand() < 0.24) pine(x, y + 2, rand() * Math.min(62, Math.abs(x - 468) * 0.46), '#303c3c')
+    rect(inked, x, y, 1, 360 - y)
+    if (rand() < 0.24) pine(x, y + 2, rand() * Math.min(62, Math.abs(x - 468) * 0.46), inked)
   }
+  print()
   for (let i = 0; i < 140; i++) {
     const w = 20 + i * 0.66,
       x = 446 + Math.sin(i * 0.057) * i * 0.69 - w * 0.5
@@ -90,6 +124,7 @@ export function cover(canvas: HTMLCanvasElement) {
   }
   for (let i = 0; i < 2; i++) {
     const col = i ? '#141f22' : ink
+    inked = col
     for (let x = 0; x < 640; x++) {
       const d = Math.min(160, Math.abs(x - 450))
       const y = 276 + 66 * i - d * (0.45 + i * 0.25) + Math.cos(x / 30) * 12 + rand() * 5
@@ -97,6 +132,7 @@ export function cover(canvas: HTMLCanvasElement) {
       if (d > 94 && rand() < 0.15) pine(x, y + 3, rand() * Math.max(12, d - 75) * 2, col)
       if (rand() < 0.6) line(col, x, y, x + rand() * 7 - 3, y - rand() * 13)
     }
+    print()
   }
   for (let i = 0; i < 7; i++) {
     const x = 355 + rand() * 60,
