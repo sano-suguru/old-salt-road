@@ -27,7 +27,7 @@ export function grip(a: Actor | Player, id: string) {
   const arc = ((spec?.arcDeg ?? 65) * Math.PI) / 180
   const active = a.combat?.swing
   const thrust = key === 'spear' || key === 'bill'
-  const guard = 'job' in a && !!a.guard
+  const guard = 'job' in a && !!a.guard && !a.items.some((s) => s.slot === 'hand' && s.wear === 0)
   let az = guard ? -0.62 : 0.16,
     rise = guard ? 0.97 : 0.52
   let x = 0.21,

@@ -14,7 +14,7 @@ type Point = { x: number; y: number }
 type Target = Pos & { z?: number }
 const ranged = design.weapons.filter((w) => w.kind === 'ranged')
 export function missile(p: Player) {
-  const id = p.items.find((i) => i.slot === 'hand')?.item
+  const id = p.items.find((i) => i.slot === 'hand' && i.wear !== 0)?.item
   return ranged.find((w) => w.id === id)
 }
 

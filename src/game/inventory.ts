@@ -162,12 +162,18 @@ export function transferPlan(
   return { error, carrying, storage, split, n, original, depositing, slot }
 }
 
-function checkGrip(g: Game) {
+export function checkGrip(g: Game) {
   const c = g.player.combat
   if (!c) return
-  const id = g.player.items.find((s) => s.slot === 'hand')?.id
-  if (c.swing && c.swing.id !== id) delete c.swing
-  if (c.draw !== id) c.aim = 0
+  const p = g.player
+  const id = p.ride ? undefined : p.items.find((s) => s.slot === 'hand')?.id
+  // 振りかぶりの残りを持ち替えた武器に移さない。戻りの時計は進め続ける。
+  if (c.swing && c.swing.id !== id) {
+    delete c.swing
+    p.windup = 0
+  }
+  if (p.ride || c.draw !== id) c.aim = 0
+  if (p.ride) p.guard = false
 }
 
 export function transfer(

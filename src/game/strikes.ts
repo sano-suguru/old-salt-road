@@ -400,8 +400,9 @@ export function strike(g: Game, input: CombatInput, pending?: Resolution[]): voi
     delete c.swing
     return
   }
-  // 武器を手放したら当たり判定だけを消し、戻り時間は残す。
+  // 旧記録に持ち替え前の振りかぶりが残っていても、戻り時間だけを残す。
   if (c.swing && (p.ride || c.swing.id !== item?.id)) delete c.swing
+  if (!c.swing && p.windup) p.windup = 0
   if (p.cooldown) {
     const advance =
       !p.slow || !c.swing || Math.floor(g.tick * 0.65) !== Math.floor((g.tick - 1) * 0.65)

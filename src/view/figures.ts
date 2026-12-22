@@ -427,6 +427,7 @@ export function figure(
     for (let i = 0; i < 4; i++)
       box(lean - 0.241, 0, 0.872 + i * 0.106, 0.118, 0.507, 0.079, i === 1 ? dark : 0x63482f)
   const off = rider ? undefined : a.items.find((s) => s.slot === 'off')
+  const raised = human && !!a.guard && off?.wear !== 0
   const weapon = rider ? undefined : a.items.find((s) => s.slot === 'hand')
   const hand =
     weapon?.item ?? (name === '黒騎士' ? 'greatsword' : name === 'トロール' ? 'club' : '')
@@ -502,8 +503,8 @@ export function figure(
       v = -0.34
       w = 1
     } else if (side === -1 && (off?.item === 'shield' || off?.item === 'buckler')) {
-      u = human && a.guard ? 0.46 : 0.09
-      v = human && a.guard ? -0.11 : -0.39
+      u = raised ? 0.46 : 0.09
+      v = raised ? -0.11 : -0.39
       w = 0.97
     } else if (sway) {
       u -= step * side * 0.228
@@ -564,7 +565,7 @@ export function figure(
   } else if (human && gear) dress(a, gear, lean, box, rod)
   else if (armored) box(lean, 0, 1.548, 0.48, 0.48, 0.073, iron)
   if (off?.item === 'shield' || off?.item === 'buckler') {
-    shield(off, human && !!a.guard, false, human && a.guard ? 0.46 : 0.09, box, rod)
+    shield(off, raised, false, raised ? 0.46 : 0.09, box, rod)
   } else if (off?.item === 'torch') {
     const burnt = off.litUntil !== undefined && off.litUntil <= g.time
     rod(0.23, -0.34, 0.73, 0, 0, 0.46, 0.11, wood)
