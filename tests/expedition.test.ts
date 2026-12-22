@@ -343,7 +343,11 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
 
     function cart() {
       if (pilgrim) {
-        go(at(546, 1510))
+        // 石垣の南側へ追い詰められないよう、倒れた荷車の手前で迎え撃つ。
+        go(at(561.5, 1510), false)
+        stand(510, true)
+        recover()
+        go(at(546, 1510), false)
         stand(360, true)
         visit('D-h5', 'sword')
         go(at(546, 1510))
@@ -744,12 +748,13 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
               go(at(1459.35, 1532.8), false)
               go(at(1462, 1531), false)
               go(at(1466, 1530), false)
+              // 門楼の前ではガーゴイルが翼を広げる。ここからは走って出入りする。
+              crouch()
               visit('E-h1', 'bill')
               go(at(1466, 1530), false)
               go(at(1462, 1531), false)
               go(at(1459.35, 1532.8), false)
               go(at(1444, 1533.5), false)
-              crouch()
               go(at(1444, 1564))
             }
             go(at(1410, 1564))
