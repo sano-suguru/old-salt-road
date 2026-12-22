@@ -252,6 +252,49 @@ test('26A 坑口　人型が視線を横切る。17/18 tickで遮蔽板に隠れ
     })
   }
 })
+test('08A　杖は跳躍中の食屍鬼を傷つけるが、横へ逸らして接触を消さない', () => {
+  for (const weapon of ['staff', 'crudeStaff']) {
+    const g = scene()
+    const m = actor(g, '食屍鬼')
+    Object.assign(g.player, at(m.x, m.y - 3.8))
+    g.player.items = [{ ...stack('stick', weapon), slot: 'hand' }]
+    const aim = at(g.player.x - 0.52, g.player.y + 1.4)
+    ticks(g, 21)
+    expect(m.combat?.special).toBe('leap')
+    step(g, { x: 0, y: 0, aim, run: false, attack: true, guard: false, push: false })
+    for (let i = 0; i < 7; i++)
+      step(g, { x: 1, y: 0, aim, run: false, attack: false, guard: false, push: false })
+    expect(m.combat?.dash).toBeCloseTo(2)
+    expect(m.hp).toBe(72)
+    replay(g, (game) => {
+      const ghoul = actor(game, '食屍鬼')
+      const from = pos(ghoul)
+      ticks(game, 1)
+      expect(ghoul.hp).toBe(52)
+      expect(ghoul.x).toBeCloseTo(from.x)
+      expect(ghoul.y).toBeCloseTo(from.y - 1 / 3)
+      ticks(game, 4)
+      expect(game.player.hp).toBe(82)
+      expect(ghoul.combat?.dash).toBeUndefined()
+      expect(ghoul.cooldown).toBe(30)
+    })
+  }
+})
+
+test('08A　足の着いた食屍鬼には杖の0.35 mと押し返しの0.8 mが効く', () => {
+  for (const push of [true, false]) {
+    const g = scene('食屍鬼')
+    const m = actor(g, '食屍鬼')
+    Object.assign(g.player, at(m.x, m.y - 1))
+    g.player.items = [{ ...stack('stick', 'staff'), slot: 'hand' }]
+    const from = pos(m)
+    step(g, { x: 0, y: 0, aim: from, run: false, attack: !push, guard: false, push })
+    if (!push) ticks(g, 8)
+    expect(m.hp).toBe(push ? 72 : 52)
+    expect(distance(m, from)).toBeCloseTo(push ? 0.8 : 0.35)
+  }
+})
+
 test('08A　食屍鬼は食事中でも正面の人と背後からの攻撃を優先する', () => {
   for (const behind of [false, true]) {
     const g = scene('m1', 'D-dead2')
