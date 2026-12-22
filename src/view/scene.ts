@@ -25,7 +25,6 @@ import { type Game, type Prop, type Pos, type House, distance } from '../game/mo
 import { buildings, prepare } from '../world/district'
 import { visibleProps, gap, inside, barrier, sceneryRevision, focusPoint } from '../world/space'
 import { Batch, margin, pipeline } from './batch'
-import { projection } from './projection'
 import { Paint, type Camera, sparse } from './paint'
 import { building, land } from './country'
 import { sight, missile } from './aim'
@@ -57,6 +56,20 @@ const staticPart = (b: Game['props'][number]) =>
     ((b.kind === 'sign' && b.id.endsWith('-trace')) || b.kind === 'roof')) ||
   b.name === '回廊の屋根'
 
+// 一辺を投影前の96画素以内に揃える。画面の横方向は30度のとき最大で
+// (48+3) × (cos30°+sin30°) ≈ 69.67画素。丸めても72画素の余白に収まる。
+// 足元から僅かにずれただけの視点は、被弾時の揺れや補間で区画を跨がないようにする。
+export function backgroundOrigin(c: Pick<Camera, 'x' | 'y' | 'k'>, player: Pos) {
+  const center =
+    Math.max(Math.abs(c.x - player.x), Math.abs(c.y - player.y)) * c.k <= 3 ? player : c
+  const side = Math.floor(96 / c.k)
+  return {
+    x: Math.round(center.x / side) * side,
+    y: Math.round(center.y / side) * side,
+    floor: player.floor,
+  }
+}
+
 export function createScene(gl: WebGL2RenderingContext) {
   const render = pipeline(gl)
   return Object.assign(compose(render), { redisplay: render.redisplay })
@@ -84,10 +97,7 @@ export function compose(draw: Draw, limitBackground = trim) {
   bg.waterFaces = waves
   p.waterFaces = water
   let world: Game | undefined
-  let key = '',
-    x = 0,
-    y = 0,
-    origin = { x: 0, y: 0, floor: 0 }
+  let key = ''
   return (g: Game, c: Camera) => {
     const t = (g.tick + c.alpha) / 30
     p.start(c, t, g)
@@ -99,15 +109,7 @@ export function compose(draw: Draw, limitBackground = trim) {
     p.hills =
       g.generatorVersion >= terrainVersion && !player.floor && !lowland(c.x, c.y, radius + 18)
     p.datum = p.hills ? height(c.x, c.y) : 0
-    const pos = projection(c.angle, c.k).project(c.x, c.y, p.datum)
-    const nextX = Math.round(pos.x),
-      nextY = Math.round(pos.y)
-    const shifted =
-      Math.abs(nextX - x) > margin ||
-      Math.abs(nextY - y) > margin ||
-      origin.floor !== eye.floor ||
-      world !== g
-    if (shifted) origin = eye
+    const origin = backgroundOrigin(c, player)
     prepare(g, origin, radius + 20)
     const homes = buildings(g, origin, radius + 20)
     const visible = visibleProps(g, origin, radius + 12)
@@ -344,14 +346,15 @@ export function compose(draw: Draw, limitBackground = trim) {
     const wind = player.floor ? 0 : windPhase(g.time)
     const bank = Math.floor(wind * 50) / 50
     let state = [
-      bank,
+      origin.x,
+      origin.y,
+      origin.floor,
       c.angle,
       c.k,
       sparse(c),
       p.hills,
       g.weather,
       sceneryRevision(g),
-      Math.round(day * 30),
       ...cut,
     ].join('/')
     for (const b of visible) {
@@ -360,18 +363,16 @@ export function compose(draw: Draw, limitBackground = trim) {
         state += '/' + b.id + ':' + [b.hp, b.open, b.barred].join(',')
       if (b.kind === 'apple' && (b.ready ?? 0) > g.time) state += '~' + b.id
     }
-    const rebuild = shifted || state !== key
+    const rebuild = world !== g || state !== key
     if (rebuild) {
       key = state
-      x = nextX
-      y = nextY
-      origin = eye
-      bg.start(c, t)
-      bg.datum = p.datum
+      const basis = { ...c, x: origin.x, y: origin.y }
+      bg.start(basis, t)
+      bg.datum = p.hills ? height(origin.x, origin.y) : 0
       bg.hills = p.hills
       const ground = [
-        Math.floor(c.x),
-        Math.floor(c.y),
+        origin.x,
+        origin.y,
         player.floor,
         c.angle,
         c.k,
@@ -383,10 +384,10 @@ export function compose(draw: Draw, limitBackground = trim) {
       if (world !== g || groundKey !== ground) {
         groundKey = ground
         world = g
-        soil.start(c, t)
+        soil.start(basis, t)
         soil.hills = p.hills
-        waves.start(c, t)
-        land(soil, g, c, homes, waves)
+        waves.start(basis, t)
+        land(soil, g, basis, homes, waves)
         if (p.hills) {
           raiseLand(soil)
           raiseLand(waves)
@@ -396,7 +397,7 @@ export function compose(draw: Draw, limitBackground = trim) {
       // 井戸や水車の水はこの後に足す。古い水面を重ねない。
       waves.count = river
       bg.append(soil)
-      inlets(bg, g, c)
+      inlets(bg, g, basis)
       huntSigns(bg, visible)
       if (grate) vault(bg, grate, visible, cut)
       if (arcade) cloister(bg, arcade, cut.has(arcade.id))
@@ -474,7 +475,7 @@ export function compose(draw: Draw, limitBackground = trim) {
     }
     if (rebuild) {
       if (bg.hills) raiseLand(bg, 0, soil.count)
-      limitBackground(bg, c.x, c.y, margin)
+      limitBackground(bg, origin.x, origin.y, margin)
     }
     loads.draw(p)
     if (grate) {
@@ -584,6 +585,8 @@ export function compose(draw: Draw, limitBackground = trim) {
           },
       // 寝具は上掛けや枕と重なる。隠れた体を示す格子まで毛布の上には出さない。
       !bed,
+      position,
+      origin,
     )
   }
 }

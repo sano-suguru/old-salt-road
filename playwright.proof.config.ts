@@ -21,6 +21,7 @@ export default defineConfig({
     'proof.gallery.ts',
     'zoom.gallery.ts',
     'rewind.gallery.ts',
+    'ward-return.gallery.ts',
   ],
   outputDir: 'coverage/proof',
   use: { baseURL, launchOptions: executablePath ? { executablePath } : {} },

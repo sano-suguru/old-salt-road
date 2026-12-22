@@ -1,3 +1,4 @@
+import { atmosphere } from './daylight'
 import { rays } from './lighting'
 import { H, W, limit } from './pixels'
 
@@ -61,6 +62,7 @@ flat in int id;
 in vec2 local;
 flat in float nearLight;
 out vec4 outputColor;
+${atmosphere}
 ${localLight}
 void main(){
  ivec2 at=ivec2(gl_FragCoord.xy)+origin;
@@ -68,7 +70,9 @@ void main(){
  vec2 uv=vec2(local.x,local.y*.573576+n*.819152);
  vec2 xy=mat2(projection.x,projection.y,-projection.y,projection.x)*uv;
  vec3 d=vec3(xy,n*.573576-local.y*.819152);
- outputColor=vec4(texelFetch(surface,at,0).rgb*glow(id,d),0.);
+ vec4 tile=texelFetch(surface,at,0);
+ float fog=haze(lamps[id].xy+xy);
+ outputColor=vec4(tile.rgb*glow(id,d)*(1.-fog)*step(.25,tile.a),0.);
 }
 `
 
@@ -81,7 +85,9 @@ export function spill(
   const lamps = location('lamps'),
     projection = location('projection'),
     offset = location('offset'),
-    origin = location('origin')
+    origin = location('origin'),
+    observer = location('observer'),
+    mist = location('mist')
   gl.useProgram(light)
   gl.uniform1i(location('reach'), 3)
   gl.uniform1i(location('depth'), 4)
@@ -101,12 +107,16 @@ export function spill(
     dy: number,
     sx: number,
     sy: number,
+    eye: { x: number; y: number },
+    fog: number,
   ) => {
     gl.useProgram(light)
     gl.uniform4fv(lamps, lights)
     gl.uniform4f(projection, cos, sin, k, 0)
     gl.uniform2f(offset, -dx, -dy)
     gl.uniform2i(origin, sx, sy)
+    gl.uniform2f(observer, eye.x, eye.y)
+    gl.uniform1f(mist, fog)
     gl.disable(gl.DEPTH_TEST)
     gl.enable(gl.BLEND)
     gl.blendFunc(gl.ONE, gl.ONE)
