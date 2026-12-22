@@ -31,7 +31,7 @@ jobs:
           pnpm test:sections
           pnpm exec playwright test -c playwright.costumes.config.ts
           pnpm exec playwright test -c playwright.poses.config.ts
-      - name: 納屋で床と手元と収納の品を照合し、同じ位置の荷を選ぶ
+      - name: 床・手元・備蓄の品を照合し、同じ位置の荷や登録した装備を選ぶ
         if: github.event_name == 'push' && contains(github.event.head_commit.message, '[品物確認]')
         run: pnpm test:goods
       - name: 道標の向きと建物の出入りを全域で撮影する

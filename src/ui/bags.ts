@@ -2,6 +2,7 @@ import type { Game, Prop, Slot, Stack } from '../game/model'
 import {
   capacity,
   equip,
+  registerQuick,
   label,
   mass,
   recipes,
@@ -13,7 +14,7 @@ import {
 } from '../game/items'
 import { landing } from '../game/dock'
 import { outfit, transferPlan } from '../game/inventory'
-import { cargoLimits, description } from '../game/catalog'
+import { cargoLimits, crateSlots, description } from '../game/catalog'
 import { button, element, kg, panel, row } from './dom'
 import { keyName } from './settings'
 import { itemIcon } from './itemIcon'
@@ -37,6 +38,11 @@ function title(s: Stack) {
     (s.water !== undefined ? '　' + (s.dirty ? '汚水' : '水') + s.water + '口' : '')
   )
 }
+function remaining(until: number, time: number, short = false) {
+  const min = Math.ceil((until - time) / 60)
+  if (short && min >= 60) return Math.floor(min / 60) + '時間'
+  return (min >= 60 ? Math.floor(min / 60) + '時間' : '') + (min % 60 ? (min % 60) + '分' : '')
+}
 function facts(g: Game, s: Stack) {
   const data = description(s.item)
   const lines = [kg(mass([s]))]
@@ -47,11 +53,11 @@ function facts(g: Game, s: Stack) {
     const edible = s.expires.filter((t) => t > g.time)
     if (edible.length < s.count) lines.push('傷み ' + (s.count - edible.length))
     if (edible.length) {
-      const min = Math.ceil((edible[0]! - g.time) / 60)
+      const times = [...new Set(edible.map((t) => remaining(t, g.time)))]
       lines.push(
         '期限まで ' +
-          (min >= 60 ? Math.floor(min / 60) + '時間' : '') +
-          (min % 60 ? (min % 60) + '分' : ''),
+          times.slice(0, 2).join('・') +
+          (times.length > 2 ? ' ほか' + (times.length - 2) : ''),
       )
     }
   }
@@ -110,6 +116,11 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
     selected = '',
     amount = 1
   let previous = ''
+  let freshOnly = false,
+    nextExpiry = Infinity,
+    minute = 0
+  const dates: (() => void)[] = []
+  let updateFacts: (() => void) | undefined
   const controls = element('div', '', 'bag-controls')
   const info = element('div', '', 'bag-info')
   const quick = element('div', '', 'bag-quick')
@@ -128,19 +139,20 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
   }
   function choose(s: Stack) {
     selected = s.id
+    freshOnly = false
     amount = s.count
     lists.querySelector('.chosen')?.classList.remove('chosen')
     for (const node of lists.querySelectorAll<HTMLButtonElement>('button'))
       if (node.dataset.id === s.id) node.classList.add('chosen')
     show()
   }
-  function move(s: Stack, to: Prop | null, count = s.count, slot?: Slot) {
+  function move(s: Stack, to: Prop | null, count = s.count, slot?: Slot, fresh = false) {
     // Shift移動では装備を決めない。確認後に作業完了などで置き先が変わった場合も選び直す。
-    if (transferPlan(g, s.id, to, count).slot !== slot) {
+    if (transferPlan(g, s.id, to, count, fresh).slot !== slot) {
       choose(s)
       return
     }
-    transfer(g, s.id, to, count)
+    transfer(g, s.id, to, count, fresh)
     selected = ''
     refresh()
   }
@@ -156,15 +168,33 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
     b.dataset.id = s.id
     b.replaceChildren(itemIcon(s.item), element('span', label(s.item)))
     if (s.slot) b.prepend(element('small', where[s.slot], 'bag-slot'))
+    if (s.expires) {
+      const i = s.expires.findIndex((t) => t > g.time)
+      if (i >= 0) nextExpiry = Math.min(nextExpiry, s.expires[i]!)
+      const note = element('small', '', i === 0 ? 'fresh' : 'red')
+      b.append(note)
+      const sync = () => {
+        const expiry =
+          i < 0
+            ? '全て傷み'
+            : (i > 0 ? '傷み' + i + '　' : '') + remaining(s.expires![i]!, g.time, true)
+        if (note.textContent === expiry) return
+        note.textContent = expiry
+        b.ariaDescription = expiry
+      }
+      sync()
+      dates.push(sync)
+    }
     const note =
       s.count > 1
         ? '×' + s.count
         : s.water !== undefined
           ? (s.dirty ? '汚水' : '水') + s.water + '口'
-          : s.wear >= 0 && s.wear <= 5
+          : s.wear >= 0
             ? '残' + s.wear
             : ''
     if (note) b.append(element('small', note, s.wear >= 0 && s.wear <= 5 ? 'red' : ''))
+    if (s.wear >= 0) b.ariaDescription = '耐久' + s.wear
     return b
   }
   function show() {
@@ -172,6 +202,7 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
     const s = carried ?? box?.items.find((i) => i.id === selected)
     controls.replaceChildren()
     info.replaceChildren()
+    updateFacts = undefined
     quick.replaceChildren()
     if (!s) {
       info.append(
@@ -183,11 +214,32 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
         ),
       )
     } else {
-      amount = Math.min(amount, s.count)
+      const stale = s.expires?.filter((t) => t <= g.time).length ?? 0
+      const limit = freshOnly ? s.count - stale : s.count
+      amount = Math.min(amount, limit)
       const heading = element('strong', title(s))
-      info.append(heading, element('small', facts(g, s)))
+      const name = row(heading)
+      if (freshOnly || (stale && stale < s.count)) {
+        const keep = element('label', '傷みを残す', 'bag-fresh')
+        const input = element('input')
+        input.type = 'checkbox'
+        input.checked = freshOnly
+        input.addEventListener('change', () => {
+          freshOnly = input.checked
+          amount = freshOnly ? s.count - stale : s.count
+          show()
+        })
+        keep.prepend(input)
+        name.append(keep)
+      }
+      const descriptionLine = element('small', facts(g, s))
+      info.append(name, descriptionLine)
+      if (s.expires)
+        updateFacts = () => {
+          descriptionLine.textContent = facts(g, s)
+        }
       const data = description(s.item)
-      const plan = transferPlan(g, s.id, box, amount)
+      const plan = transferPlan(g, s.id, box, amount, freshOnly)
       if (carried) {
         const verb = data.food
           ? '食べる'
@@ -233,7 +285,7 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
         less.ariaLabel = '一つ減らす'
         more.ariaLabel = '一つ増やす'
         less.disabled = amount <= 1
-        more.disabled = amount >= s.count
+        more.disabled = amount >= limit
         const stepper = row(less, count, more)
         stepper.classList.add('quantity')
         controls.append(stepper)
@@ -249,12 +301,16 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
       } else if (plan.slot === 'back') verb = '背に掛ける'
       else if (plan.slot === 'hand') verb = data.both ? '両手で持つ' : '主手に持つ'
       else if (plan.slot === 'off') verb = '副手に持つ'
-      const action = button(verb, () => move(s, box, amount, plan.slot), box ? 'gold' : '')
+      const action = button(
+        verb,
+        () => move(s, box, amount, plan.slot, freshOnly),
+        box ? 'gold' : '',
+      )
       action.disabled = !!plan.error
       controls.append(action)
       if (box && carried) {
-        const drop = button('置く', () => move(s, null, amount))
-        drop.disabled = !!transferPlan(g, s.id, null, amount).error
+        const drop = button('置く', () => move(s, null, amount, undefined, freshOnly))
+        drop.disabled = !!transferPlan(g, s.id, null, amount, freshOnly).error
         controls.append(drop)
       }
       if (plan.error) controls.append(element('small', plan.error, 'red'))
@@ -279,14 +335,29 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
         key + ' ' + label(item),
         () => {
           if (!canRegister) return
-          g.quick[i] = carried.item
+          registerQuick(g, i, carried.id)
           show()
         },
         'minor',
       )
       shortcut.disabled = !canRegister
-      shortcut.classList.toggle('registered', carried?.item === item)
+      const ref = g.quickRefs?.[i]
+      shortcut.classList.toggle('registered', ref ? carried?.id === ref : carried?.item === item)
       shortcut.replaceChildren(element('kbd', key), itemIcon(item), element('span', label(item)))
+      if (ref) {
+        const held = p.items.find((entry) => entry.id === ref)
+        const note = !held
+          ? '未携行'
+          : held.wear >= 0
+            ? '残' + held.wear
+            : held.water !== undefined
+              ? held.water + '口'
+              : ''
+        if (note) {
+          shortcut.append(element('small', note))
+          shortcut.ariaDescription = note
+        }
+      }
       quick.append(shortcut)
     }
   }
@@ -329,7 +400,7 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
       box?.kind === 'boat' && !!landing(g, box),
       !!work(g),
       !!p.rest,
-      Math.floor(g.time / 60),
+      making ? Math.floor(g.time / 60) : null,
       making ? p.x : null,
       making ? p.y : null,
     ])
@@ -342,6 +413,9 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
     tools.hidden = !making
     lists.hidden = details.hidden = making
     const scroll = Array.from(d.querySelectorAll('.bag-list,.craft-list'), (e) => e.scrollTop)
+    nextExpiry = Infinity
+    minute = Math.floor(g.time / 60)
+    dates.length = 0
     if (making) handwork()
     else {
       const gear = group('装備', p.job)
@@ -374,7 +448,11 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
         const load = kg(mass(box.items))
         const storage = group(
           box.name,
-          limit ? `${box.items.length} / ${limit.slots} 枠　${load} / ${kg(limit.grams)}` : load,
+          limit
+            ? `${box.items.length} / ${limit.slots} 枠　${load} / ${kg(limit.grams)}`
+            : box.kind === 'crate'
+              ? `${box.items.length} / ${crateSlots} 枠　${load}`
+              : load,
         )
         storage.list.append(...box.items.map(pack))
         if (!box.items.length) storage.list.append(element('p', '空'))
@@ -389,6 +467,12 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
   refresh()
   return () => {
     summary()
-    if (previous !== signature()) refresh()
+    if (g.time >= nextExpiry || previous !== signature()) refresh()
+    // 作中で分が変わるたびに全ボタンを作り直すと、押している途中の品が消える。
+    else if (minute !== Math.floor(g.time / 60)) {
+      minute = Math.floor(g.time / 60)
+      for (const update of dates) update()
+      updateFacts?.()
+    }
   }
 }

@@ -248,7 +248,7 @@
 .bag-quick kbd {
   font: 1.1em sans-serif;
 }
-.bag-quick small {
+.bag-quick > small {
   width: 7.5em;
 }
 .bag-tools {
@@ -345,4 +345,29 @@
   .bag-quick {
     padding-top: 0.22em;
   }
+}
+
+.bag-list .fresh,
+.bag-quick button small {
+  color: var(--slate);
+}
+.bag-quick button small {
+  margin-left: auto;
+}
+.bag-quick button.registered small,
+.bag-quick button:hover:enabled small {
+  color: inherit;
+}
+.bag-fresh {
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  font-size: 0.88em;
+  cursor: pointer;
+}
+.bag-fresh input {
+  margin: 0;
+  width: 1em;
+  height: 1em;
+  accent-color: var(--accent);
 }
