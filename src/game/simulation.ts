@@ -230,7 +230,8 @@ export function step(g: Game, input: Controls) {
     input.guard
   )
   // §18の完了処理で、期限と稼働時間はこのtickの終刻と照合する。
-  const end = (Math.round(g.time * 5) + 4) / 5
+  const previous = g.time
+  const end = (Math.round(previous * 5) + 4) / 5
   advanceItems(g, interrupted, end)
   g.time = end
   // 寝台の端で壁に押しつける入力でも身を起こせる。作業の中断条件とは分ける。
@@ -242,7 +243,21 @@ export function step(g: Game, input: Controls) {
   for (const a of g.actors) {
     if (a.hp > 0) continue
     a.diedAt ??= g.time
-    if (a.name === '兎' || !a.items.length || remains(g, a)) continue
+    if (a.name === '兎' || remains(g, a)) continue
+    // 16。荷がない死体でも、消える刻に一度だけ休止中の食屍鬼からも参照を外す。
+    if (remains(g, a, previous)) {
+      for (const b of g.actors) {
+        if (b.name !== '食屍鬼' || b.combat?.snack !== a.id) continue
+        delete b.combat.snack
+        if (!b.combat.quarry && !b.windup && b.target && distance(b.target, a) < 0.01) {
+          delete b.search
+          delete b.target
+          delete b.combat.waypoint
+          delete b.combat.replan
+        }
+      }
+    }
+    if (!a.items.length) continue
     addProp(g, {
       ...pos(a),
       id: uid(g),
