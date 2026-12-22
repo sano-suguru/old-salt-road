@@ -66,7 +66,7 @@ test('09A　町と葦原の杭から仕掛け、4時間の境で朱の浮きが�
   }
 })
 
-test('09A　岸沿いを漕ぐと魚籠は船底に沈み、舟が通り過ぎると再び二尾見える', () => {
+test.each([false, true])('09A　舟が通り過ぎると再び二尾見える（杭の前で沖へ転舵 %s）', (turn) => {
   const g = start(valley518(), 518, '工兵')
   const p = new Paint()
   const b = g.props.find((t) => t.kind === 'fish' && t.x === 1559)!
@@ -79,9 +79,11 @@ test('09A　岸沿いを漕ぐと魚籠は船底に沈み、舟が通り過ぎ�
     .start()
   for (let t = 0; t <= 100; t++) {
     if (t === 0 || t === 100) expect(catchAt(p, g, b)).toEqual([2, 0])
-    if (t === 50) expect(catchAt(p, g, b)).toEqual([0, 0])
+    // 南へ向けた船尾は杭から4.5 m離れても、まだ籠のすぐ上にある。
+    if (t === 50 || (turn && (t === 79 || t === 80))) expect(catchAt(p, g, b)).toEqual([0, 0])
     g.tick++
-    drive(g, 1, 0, false)
+    if (turn && t >= 50) drive(g, 0, 1, false)
+    else drive(g, 1, 0, false)
   }
   expect(boat.hp).toBe(60)
   expect(b.ready).toBe(g.time)

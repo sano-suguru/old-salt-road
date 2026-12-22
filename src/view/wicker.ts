@@ -15,12 +15,14 @@ const tar = 0x342825
 // 船底が近づいたら籠を押し下げ、通り過ぎたら元に戻す。舳先の向きも考慮。
 function draught(g: Game, b: Prop) {
   let sink = 0
-  for (const boat of nearby(g, b, 4)) {
+  // 杭を中心に探すと、沖へ転舵した舟の船尾を見落とす。
+  const center = { x: b.x, y: b.y + span(b), floor: b.floor }
+  for (const boat of nearby(g, center, 4)) {
     if (boat.kind !== 'boat') continue
     const a = boat.angle ?? 0,
       dx = b.x - boat.x,
       // 岸すれすれに漕ぐときは、水面に入った縄の上も船底が通る。
-      dy = Math.min(b.y + span(b), Math.max(b.y + 1.4, boat.y)) - boat.y
+      dy = Math.min(center.y, Math.max(b.y + 1.4, boat.y)) - boat.y
     const gap = Math.hypot(
       Math.max(0, Math.abs(dx * Math.cos(a) + dy * Math.sin(a)) - boat.w / 2),
       Math.max(0, Math.abs(dy * Math.cos(a) - dx * Math.sin(a)) - boat.h / 2),

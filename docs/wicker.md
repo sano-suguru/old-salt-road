@@ -32,4 +32,4 @@ Chromium、1280×720。町では荷揚げ場 (1556, 1612.2) から穀物一粒�
 
 `pnpm queue --cpu test:quick tests/wicker.test.ts tests/life.test.ts tests/transport.test.ts tests/bank.test.ts tests/contacts.test.ts tests/scene.test.ts tests/roost.test.ts`
 
-CPUでは六つの杭への到達、4時間の1 tick前とちょうどの描き分け、収穫失敗・成功、船底で隠れた後の再表示を検査する。描画は既存の地形と収穫予定時刻を参照し、生成や保存の項目は追加していない。
+CPUでは六つの杭への到達、4時間の1 tick前とちょうどの描き分け、収穫失敗・成功、船底で隠れた後の再表示を検査する。岸沿いに通過するほか、籠の手前で沖へ転舵し、杭から4.5 mの位置でも船尾が籠の上にある間は魚が浮かび上がらないことを確かめる。描画は既存の地形と収穫予定時刻を参照し、生成や保存の項目は追加していない。
