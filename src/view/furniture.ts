@@ -52,16 +52,17 @@ function wear(p: Paint, b: Prop, home: House) {
     const dx = home.x - u,
       dy = home.y - v
     const len = Math.hypot(dx, dy)
+    if (len < 0.01) return
+    const angle = Math.atan2(dy, dx)
     const ax = dx / len,
       ay = dy / len
     for (const s of sides) {
-      const offset = s * 0.26,
-        angle = Math.atan2(dy, dx)
+      const offset = s * 0.26
       const run = len * (0.6 + noise(x, y + s) * 0.27)
-      const a = u + (ax * run) / 2 - ay * offset,
-        b = v + (ay * run) / 2 + ax * offset
-      p.ground(a, b, 0.095, run, 0.112, 0x825331, 0, angle)
-      p.ground(a - ay * 0.065, b + ax * 0.065, 0.096, run, 0.047, 0xedc892, 0, angle)
+      const cx = u + (ax * run) / 2 - ay * offset,
+        cy = v + (ay * run) / 2 + ax * offset
+      p.ground(cx, cy, 0.095, run, 0.112, 0x825331, 0, angle)
+      p.ground(cx - ay * 0.065, cy + ax * 0.065, 0.096, run, 0.047, 0xedc892, 0, angle)
     }
   }
 }
