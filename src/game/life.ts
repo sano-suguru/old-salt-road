@@ -56,7 +56,7 @@ function forecast(g: Game) {
     g.weather = weather
     if (weather === '雨')
       for (const p of g.props) {
-        if (p.kind === 'field' && p.stage === 1 && p.hp > 0) waterField(g, p)
+        if (p.kind === 'field' && p.stage === 1 && p.hp > 0 && !covered(g, p)) waterField(g, p)
       }
   }
 }
@@ -192,6 +192,10 @@ function crop(g: Game, p: Prop): Choice[] {
     if (!p.stage)
       return [
         choice('穀物を一粒播く', () => {
+          if (covered(g, p)) {
+            notify(g, '屋根の陰で日が当たらない')
+            return
+          }
           if (!exchange(g, { grain: 1 }, {})) return
           p.stage = 1
           if (g.weather === '雨') waterField(g, p)

@@ -370,3 +370,17 @@ it('500回荷を置いて拾い直しても空袋や格子の登録は増えず�
   expect(g.props).toEqual([shelf])
   expect(nearby(g, g.player, 2)).toEqual([shelf])
 })
+it('登録食は束をまたぎ、傷んだものを残して期限の近いパンから使う', () => {
+  const g = savedVillage()
+  g.player.items = [
+    stack('bad', 'bread', 1, 100),
+    stack('last', 'bread', 1, 100000),
+    stack('first', 'bread', 1, 50000),
+  ]
+  g.time = 200000
+  use(g, 'bad')
+  expect(g.player.food).toBe(85)
+  expect(g.player.items.map((s) => s.id)).toEqual(['bad', 'last'])
+  use(g, 'last')
+  expect(g.player.items.map((s) => s.id)).toEqual(['bad'])
+})

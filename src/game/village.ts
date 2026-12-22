@@ -183,7 +183,7 @@ export function advanceVillage(g: Game) {
         if (a.hp > 0) break
         a.diedAt ??= g.time
         if (
-          g.time - a.diedAt >= 129600 &&
+          g.time - (a.harvestedAt ?? a.diedAt) >= 36 * 3600 &&
           distance(g.player, a.home) >= 40 &&
           distance(g.player, a) >= 40 &&
           !blocked(g, a.home, 0.15)

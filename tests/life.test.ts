@@ -268,3 +268,44 @@ if (process.env.ROAD_MONTH === '1')
     const { month } = await import('./month')
     month()
   }, 600000)
+test('屋根の陰では種を消費せず、播いた後で屋根をかけても雨が当たらない', () => {
+  const g = village()
+  const b = prop(g, 'field', '畑')
+  const roof = prop(g, 'roof', '屋根')
+  g.player.items.push(stack('seed', 'grain'))
+  act(g, b)
+  expect(g.notice).toContain('日が当たらない')
+  expect(held(g, 'grain')).toBe(1)
+  roof.hp = 0
+  act(g, b)
+  expect(b.stage).toBe(1)
+  roof.hp = 1
+  for (let i = 0; i < 80 && g.weather !== '雨'; i++) {
+    g.time = (16 + i * 6) * 3600 - 0.8
+    run(g, 1)
+  }
+  expect(g.weather).toBe('雨')
+  expect(b.stage).toBe(1)
+  roof.hp = 0
+  g.time -= 0.8
+  run(g, 1)
+  expect(b.stage).toBe(2)
+})
+test('解体を翌日に回した兎の再生は解体から36時間後、巣と死体の双方が遠い時だけ', () => {
+  const g = village()
+  const a = actor(g, '兎')
+  a.hp = 0
+  run(g, 1)
+  g.time += 86400
+  g.player.items.push(stack('knife', 'knife'))
+  act(g, a)
+  run(g, 180)
+  expect(a.harvestedAt).toBeDefined()
+  g.player.x += 50
+  g.time += 35 * 3600
+  run(g, 1)
+  expect(a.hp).toBe(0)
+  g.time += 3600
+  run(g, 1)
+  expect(a.hp).toBe(12)
+})

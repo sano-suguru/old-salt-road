@@ -7,6 +7,7 @@ import {
   transfer,
   remove,
   usable,
+  oldestUsable,
   type Cost,
 } from './inventory'
 import {
@@ -170,7 +171,9 @@ export function use(g: Game, id: string): void {
     return
   }
   const info = description(s.item)
-  const first = usable(s, g.time)
+  // 登録欄は種類だけを保持する。先頭の束が傷んでも別の束の古い一個から食べる。
+  const portion = info.food && s.expires ? (oldestUsable(p.items, s.item, g.time) ?? s) : s
+  const first = usable(portion, g.time)
   if (first < 0) {
     notify(g, '傷んでいる。畑で捨てられる')
     return
@@ -181,7 +184,7 @@ export function use(g: Game, id: string): void {
       return
     }
     p.food = Math.min(100, p.food + info.food)
-    remove(p.items, s, 1, first)
+    remove(p.items, portion, 1, first)
     notify(g, info.name + 'を食べた')
     return
   }
