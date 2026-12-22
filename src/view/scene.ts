@@ -1,3 +1,4 @@
+import { isPatch } from '../world/masonry'
 import { meter } from '../../e2e/meter'
 import { inlets } from './inlets'
 import { cellars } from './cellars'
@@ -127,7 +128,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
     ].join('/')
     for (const b of visible) {
       if (b.hp && b.falls) state += '!' + b.id
-      if (staticPart(b) && (!b.hp || b.barred || b.open))
+      if (staticPart(b) && (!b.hp || b.barred || b.open || isPatch(b)))
         state += '/' + b.id + ':' + [b.hp, b.open, b.barred].join(',')
       if ((b.kind === 'tree' || b.kind === 'apple') && prune(p, g, b)) state += '*' + b.id
       if (b.kind === 'apple' && (b.ready ?? 0) > g.time) state += '~' + b.id

@@ -1,3 +1,5 @@
+import { isPatch } from '../world/masonry'
+import { patch } from './masonry'
 import { bridgehead } from './bridgehead'
 import { roadside } from './roadside'
 import { furniture } from './furniture'
@@ -91,7 +93,7 @@ function wall(p: Paint, b: Prop, home: House | undefined, cut: boolean) {
     }
     return
   }
-  if (b.kind === 'stone') {
+  if (b.kind === 'stone' && !home) {
     part(0, 0, d, Math.min(w, h), b.name === '石壁' && !low ? 2.6 : 0.65, rock, mat.stone)
     return
   }
@@ -150,6 +152,10 @@ export function prune(p: Paint, g: Game, b: Prop) {
 export function prop(p: Paint, g: Game, b: Prop, home: House | undefined, cut: boolean) {
   const { x, y, w, h } = b,
     ripe = (b.ready ?? 0) <= g.time
+  if (isPatch(b)) {
+    patch(p, b, cut && (!home || (b.y - home.y) * p.cos > 0))
+    return
+  }
   if (b.hp <= 0 && b.kind !== 'boat' && b.kind !== 'cart') {
     if (b.kind === 'wall' || b.kind === 'door')
       for (let j = 0; j < 4; j++)
