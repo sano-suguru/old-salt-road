@@ -15,7 +15,7 @@ import {
   clearBag,
   propRevision,
 } from '../world/space'
-import { accessible } from './inventory'
+import { accessible, exchangePlan } from './inventory'
 import { water } from '../world/terrain'
 
 type Cost = Record<string, number>
@@ -53,7 +53,8 @@ function supports(g: Game, b: Prop) {
       entry = { revision: propRevision(g), posts }
       beams.set(b, entry)
     }
-    return entry.posts.filter((p) => p.hp > 0)
+    const live = entry.posts.filter((p) => p.hp > 0)
+    return live.length > 4 ? live.slice(0, 4) : live
   }
   return nearby(g, b, 0.74)
     .filter(
@@ -275,20 +276,51 @@ function panel(
   return undefined
 }
 
+const halfX = (v: Prop) => (v.kind !== 'post' && v.w > v.h ? v.w / 2 : 0)
+const halfY = (v: Prop) => (v.kind !== 'post' && v.h > v.w ? v.h / 2 : 0)
+// 通常格子に合わない外壁は既存の端と厚みを使う。直角に交わる端同士と、
+// 端に立つ支柱は重複扱いしない。開口に置かれた収納・人・残る荷物は埋めない。
+function vacant(g: Game, b: Prop, cost: Cost, restorePanel: boolean) {
+  if ([g.player, ...g.actors].some((a) => a.hp > 0 && !('z' in a && a.z) && gap(a, b) < 0.32))
+    return false
+  const plan = exchangePlan(g, cost, {}, true, undefined, b)
+  for (const p of nearby(g, b, Math.hypot(b.w, b.h) / 2)) {
+    if (p === b || p.hp <= 0 || p.kind === 'floor' || p.kind === 'roof') continue
+    const dx = Math.abs(b.x - p.x),
+      dy = Math.abs(b.y - p.y)
+    if (dx >= (p.w + b.w) / 2 - 0.001 || dy >= (p.h + b.h) / 2 - 0.001) continue
+    if (p.kind === 'bag') {
+      if (restorePanel && p.items.length === 1 && panel(g, b)?.bag === p) continue
+      const index = plan.sources?.indexOf(p) ?? -1
+      if (index >= 0 && !plan.storage?.[index]?.length) continue
+      if (plan.error) continue
+    }
+    if (['door', 'wall', 'window', 'post'].includes(p.kind)) {
+      if (
+        (b.kind !== 'post' || p.kind !== 'post') &&
+        Math.abs(dx - halfX(p) - halfX(b)) < 0.001 &&
+        Math.abs(dy - halfY(p) - halfY(b)) < 0.001
+      )
+        continue
+    }
+    return false
+  }
+  return true
+}
+
+function endangered(g: Game, b: Prop) {
+  return nearby(g, b, 1).filter((r) => {
+    if (r.kind !== 'roof' || !r.hp || r.falls || (!r.supports && !r.id.startsWith('roost-')))
+      return false
+    const remaining = supports(g, r)
+    return remaining.length === 1 && remaining[0] === b
+  })
+}
 export function maintenance(g: Game, b: Prop) {
-  const options: { name: string; start: () => void }[] = []
+  const options: { name: string; start: () => void; risk?: Prop[] }[] = []
   const door = b.kind === 'door',
     window = b.kind === 'window'
   const indoors = () => inside(g, g.player)?.id === b.house
-  const vacant = () =>
-    ![g.player, ...g.actors].some((a) => a.hp > 0 && gap(a, b) < 0.32) &&
-    !nearby(g, b, 0.6).some(
-      (p) =>
-        p.hp > 0 &&
-        p !== b &&
-        ['door', 'wall', 'post', 'crate', 'hearth', 'bed'].includes(p.kind) &&
-        gap(b, p) < 0.1,
-    )
   const oldId = b.id,
     wasOpen = b.open,
     wasBarred = b.barred,
@@ -300,6 +332,7 @@ export function maintenance(g: Game, b: Prop) {
     finish: () => void,
     needsHammer = true,
     available = () => true,
+    risk?: Prop[],
   ) {
     const valid = () => {
       if (
@@ -324,14 +357,15 @@ export function maintenance(g: Game, b: Prop) {
         notify(g, '手に金槌を持つ')
         return false
       }
-      if (destroyed && !vacant()) {
-        notify(g, '戸口が塞がっている')
+      if (destroyed && !vacant(g, b, cost, !needsHammer)) {
+        notify(g, door ? '戸口が塞がっている' : '建て直す場所が塞がっている')
         return false
       }
       return true
     }
     options.push({
       name,
+      ...(risk?.length ? { risk } : {}),
       start: () => {
         if (valid() && exchange(g, cost, {}, true, true, undefined, b))
           begin(g, name, 4, () => {
@@ -347,6 +381,18 @@ export function maintenance(g: Game, b: Prop) {
     })
   }
   if (destroyed) {
+    if (b.kind === 'wall' || b.kind === 'post') {
+      const part = b.kind
+      offer(
+        (part === 'wall' ? '木壁' : '支柱') + 'を建て直す　' + costText(part),
+        plans[part].cost,
+        () => {
+          b.id = uid(g)
+          b.hp = plans[part].hp
+          delete b.salvaged
+        },
+      )
+    }
     if (!door) return options
     const replace = (hp: number) => {
       b.hp = hp
@@ -413,11 +459,9 @@ export function maintenance(g: Game, b: Prop) {
       )
   }
   if ((door && !b.barred) || b.kind === 'post' || b.kind === 'wall') {
-    const risk = nearby(g, b, 1).some(
-      (r) => r.hp > 0 && r.supports?.includes(b.id) && supports(g, r).length === 1,
-    )
+    const risk = endangered(g, b)
     offer(
-      (risk ? '屋根崩落　' : '') + b.name + 'を外す',
+      (risk.length ? '屋根崩落　' : '') + b.name + 'を外す',
       {},
       () => {
         if (door) b.stage = b.hp
@@ -425,6 +469,8 @@ export function maintenance(g: Game, b: Prop) {
         salvage(g, b, door ? 'panel' : b.kind === 'post' ? 'log' : 'plank')
       },
       !door,
+      () => endangered(g, b).every((r) => risk.includes(r)),
+      risk,
     )
   }
   return options

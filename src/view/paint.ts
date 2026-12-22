@@ -16,6 +16,7 @@ export type Camera = {
   blood?: boolean
   flash?: boolean
   preview?: Prop
+  risk?: Prop[]
 }
 export const wood = 0x825336,
   dark = 0x442f27,

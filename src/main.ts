@@ -46,6 +46,7 @@ let attack = false,
   elapsed = 0
 let pane = '',
   box: Prop | null = null,
+  risk: Prop[] | undefined,
   refreshPanel: (() => void) | undefined
 const motion = new Motion(),
   timebase = new FrameClock(),
@@ -70,6 +71,7 @@ function close() {
   menu.className = ''
   pane = ''
   box = null
+  risk = undefined
   refreshPanel = undefined
   building = undefined
   held = -1
@@ -319,29 +321,44 @@ function interact(long: boolean) {
       element(
         'h3',
         t.name +
-          ('kind' in t && ['wall', 'door', 'window', 'cart', 'boat'].includes(t.kind)
+          ('kind' in t && ['wall', 'door', 'window', 'cart', 'boat', 'post'].includes(t.kind)
             ? '　耐久 ' + t.hp
             : ''),
       ),
     )
     const group = element('div', '', 'choices')
-    for (const a of list)
-      group.append(
-        button(a.name, () => {
-          close()
-          if (!reach(g).includes(t)) {
-            notify(g, '手が届かない')
-            return
-          }
-          const floor = g.player.floor
-          a.start()
-          if (floor !== g.player.floor) {
-            reset()
-            cx = g.player.x
-            cy = g.player.y
-          }
-        }),
-      )
+    for (const a of list) {
+      const item = button(a.name, () => {
+        close()
+        if (!reach(g).includes(t)) {
+          notify(g, '手が届かない')
+          return
+        }
+        const floor = g.player.floor
+        a.start()
+        if (a.risk && work(g)?.name === a.name) risk = a.risk
+        if (floor !== g.player.floor) {
+          reset()
+          cx = g.player.x
+          cy = g.player.y
+        }
+      })
+      if (a.risk) {
+        d.classList.add('dismantle')
+        item.classList.add('red')
+        const show = () => {
+          risk = a.risk
+        }
+        const hide = () => {
+          if (risk === a.risk) risk = undefined
+        }
+        item.addEventListener('pointerenter', show)
+        item.addEventListener('focus', show)
+        item.addEventListener('pointerleave', hide)
+        item.addEventListener('blur', hide)
+      }
+      group.append(item)
+    }
     d.append(group)
   }
   if (river)
@@ -542,6 +559,7 @@ function draw(g: Game, alpha: number) {
   cy = center.y + shift.y
   const at = aim(g)
   const plan = building ? preview(g, building, at, turn) : null
+  if (!pane && !work(g)) risk = undefined
   const shake =
     settings.shake && !building && !ranged && p.hit
       ? camera().unproject(p.hit % 2 ? 1 : -1, 0, 0)
@@ -554,6 +572,7 @@ function draw(g: Game, alpha: number) {
     alpha,
     aim: at,
     ...(target && !pane ? { focus: target } : {}),
+    ...(risk ? { risk } : {}),
     ...(plan ? { preview: { ...plan.b, open: !plan.error } } : {}),
   })
   const subtitle = listen(g, angle, settings.effects / 100, settings.ambient / 100)

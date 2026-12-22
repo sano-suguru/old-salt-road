@@ -243,6 +243,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       const b = c.focus
       p.ground(b.x, b.y, 0.121, b.w + 0.68, b.h + 0.68, 0xffdf8d, mat.ring)
     }
+    for (const roof of c.risk ?? []) if (roof.hp && !roof.falls) fallWarning(p, roof)
     if (c.preview) {
       const b = c.preview,
         color = b.open ? 0x8dfdd3 : 0xec6539

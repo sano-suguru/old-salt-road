@@ -1,3 +1,4 @@
+import { canLeave } from './refuge'
 import { changed, exitFrom } from '../world/district'
 import { meter } from '../../e2e/meter'
 import { discover } from '../world/travel'
@@ -100,10 +101,11 @@ export function respawn(g: Game, job: Job) {
         a.hp > 0 &&
         distance(a, p) <= 12 &&
         !['兎', '渡守', '車大工', '炭焼き', '渡守の馬', '鬼火'].includes(a.name),
-    )
+    ) &&
+    canLeave(g, p)
   let at: Pos | undefined = bed && safe(bed) ? bed : undefined
   for (let r = 0; !at && r <= 120; r += 2)
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < (r ? 16 : 1); i++) {
       const p = {
         x: g.spawn.x + Math.cos((i * Math.PI) / 8) * r,
         y: g.spawn.y + Math.sin((i * Math.PI) / 8) * r,
@@ -296,7 +298,12 @@ export function targets(g: Game) {
   return nearby(g, p, 1.5)
     .filter(
       (b) =>
-        (b.hp > 0 || b.kind === 'boat' || b.kind === 'cart' || b.kind === 'door') &&
+        (b.hp > 0 ||
+          b.kind === 'boat' ||
+          b.kind === 'cart' ||
+          b.kind === 'door' ||
+          b.kind === 'wall' ||
+          b.kind === 'post') &&
         !['floor', 'roof', 'stone', 'tree', 'torch', 'grave'].includes(b.kind) &&
         !(b.kind === 'bag' && !b.items.length),
     )
