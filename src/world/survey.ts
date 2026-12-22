@@ -200,6 +200,18 @@ export function checkPassages(g: Land) {
         if (blocked(g, at(h.x, h.y - (dir * i) / 2)))
           throw new InvalidLayout('室内の奥に通れない ' + h.id)
       }
+      if (h.name === '農家') {
+        // 裏木戸を出た先の通路から、薪置きの長辺の前へ半歩ずつ寄れること。
+        const pile = nearby(g, h, 5).find((b) => b.id === h.id + '-fuel')
+        if (!pile || !yard) throw new InvalidLayout('裏庭に薪置きがない ' + h.id)
+        const spot = at(h.x, h.y - dir * end)
+        while (spot.x > pile.x) {
+          spot.x -= 0.5
+          if (blocked(g, spot)) throw new InvalidLayout('薪置きへ寄れない ' + h.id)
+        }
+        if (gap(spot, pile) > 1.5 || barrier(g, spot, pile, 'sight'))
+          throw new InvalidLayout('薪置きに手が届かない ' + h.id)
+      }
       for (const b of nearby(g, h, 4)) {
         if (
           b.house !== h.id ||
