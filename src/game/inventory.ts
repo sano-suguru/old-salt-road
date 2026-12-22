@@ -90,6 +90,11 @@ export function transferPlan(g: Game, id: string, container: Prop | null, count?
   if (!original) {
     return { error: 'その品はもうない' }
   }
+  if (container?.kind === 'hearth' && original.item === 'flint') {
+    return {
+      error: depositing ? '炉を調べて火打ち道具を固定する' : '備え付けの火打ち道具は取り外せない',
+    }
+  }
   const n = count ?? original.count
   if (!Number.isInteger(n) || n < 1 || n > original.count) {
     return { error: '数量を確かめてほしい' }

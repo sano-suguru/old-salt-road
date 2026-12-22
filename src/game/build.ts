@@ -1,3 +1,4 @@
+import { isPatch, patchStrength } from '../world/masonry'
 import { changed } from '../world/district'
 import { salvage } from './salvage'
 import { roofFall } from './flight'
@@ -60,7 +61,7 @@ function supports(g: Game, b: Prop) {
     .filter(
       (p) =>
         p.hp > 0 &&
-        (p.kind === 'post' || p.kind === 'wall') &&
+        (p.kind === 'post' || p.kind === 'wall' || (p.kind === 'stone' && p.house)) &&
         Math.abs(p.x - b.x) <= 0.51 &&
         Math.abs(p.y - b.y) <= 0.51,
     )
@@ -358,7 +359,14 @@ export function maintenance(g: Game, b: Prop) {
         return false
       }
       if (destroyed && !vacant(g, b, cost, !needsHammer)) {
-        notify(g, door ? '戸口が塞がっている' : '建て直す場所が塞がっている')
+        notify(
+          g,
+          isPatch(b)
+            ? '開口部が塞がっている'
+            : door
+              ? '戸口が塞がっている'
+              : '建て直す場所が塞がっている',
+        )
         return false
       }
       return true
@@ -374,11 +382,26 @@ export function maintenance(g: Game, b: Prop) {
             if (needsHammer && tool?.item === 'crudeMallet') tool.wear--
             finish()
             changed(g, b)
-            sound(g, b, '板を打つ', 9)
+            if (isPatch(b)) sound(g, g.player, '石を積む', 9)
+            else sound(g, b, '板を打つ', 9)
             notify(g, name + '　完了')
           })
       },
     })
+  }
+  if (isPatch(b)) {
+    const count = patchStrength - b.hp
+    if (count > 0)
+      offer(
+        '石' + count + 'と金槌で補修　4秒',
+        { stone: count },
+        () => {
+          b.hp = patchStrength
+        },
+        true,
+        () => b.hp === patchStrength - count,
+      )
+    return options
   }
   if (destroyed) {
     if (b.kind === 'wall' || b.kind === 'post') {

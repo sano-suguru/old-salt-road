@@ -1,3 +1,4 @@
+import { isPatch } from '../world/masonry'
 import { meter } from '../../e2e/meter'
 import { inlets } from './inlets'
 import { cellars } from './cellars'
@@ -87,6 +88,10 @@ export function compose(draw: ReturnType<typeof pipeline>) {
           ((h.name === '施療棟' && obscures(p, arcade, h, 7)) ||
             (h.name === '教会' && hidesChapel(p, arcade, h)))) ||
         (h.name === '教会' && hidesChapel(p, player, h)) ||
+        // 水輪と堰の間で、壁の外へ張り出した粉屋の軒にも視線が当たる。
+        (h.id === 'D-h6' &&
+          !player.floor &&
+          obscures(p, player, { ...h, w: h.w + 2.4, h: h.h + 2.4 }, 8)) ||
         (!h.floor &&
           [0, 1, 2, 3, 4, 5, 6].some(
             (i) =>
@@ -97,6 +102,15 @@ export function compose(draw: ReturnType<typeof pipeline>) {
     }
     // 納骨堂や搬入口には家屋の指定がない。視線に入った壁・柱だけを低くする。
     for (const b of visible) {
+      // 旧裏口が開いたら、手の届く位置から室内への抜け道を見通せる。
+      if (
+        !b.hp &&
+        b.house &&
+        isPatch(b) &&
+        distance(player, b) <= 1.8 &&
+        !barrier(g, player, b, 'sight')
+      )
+        cut.add(b.house)
       if (
         b.id.startsWith('roost-') &&
         (b.kind === 'roof' || b.kind === 'post') &&
@@ -112,6 +126,10 @@ export function compose(draw: ReturnType<typeof pipeline>) {
           b.name === '回廊の柱') &&
         (b.floor ||
           b.name === '石壁' ||
+          b.id === 'D-wreck' ||
+          b.id === 'D-lane-weir' ||
+          b.id.startsWith('D-churchyard-') ||
+          b.id.startsWith('D-toll-') ||
           b.id.startsWith('road-') ||
           b.name === '搬入口の板戸' ||
           b.name === '回廊の柱') &&
@@ -133,7 +151,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
     ].join('/')
     for (const b of visible) {
       if (b.hp && b.falls) state += '!' + b.id
-      if (staticPart(b) && (!b.hp || b.barred || b.open))
+      if (staticPart(b) && (!b.hp || b.barred || b.open || isPatch(b)))
         state += '/' + b.id + ':' + [b.hp, b.open, b.barred].join(',')
       if ((b.kind === 'tree' || b.kind === 'apple') && prune(p, g, b)) state += '*' + b.id
       if (b.kind === 'apple' && (b.ready ?? 0) > g.time) state += '~' + b.id

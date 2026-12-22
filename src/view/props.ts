@@ -1,3 +1,6 @@
+import { isPatch } from '../world/masonry'
+import { patch } from './masonry'
+import { bridgehead } from './bridgehead'
 import { freight } from './freight'
 import { roadside } from './roadside'
 import { furniture } from './furniture'
@@ -91,7 +94,17 @@ function wall(p: Paint, b: Prop, home: House | undefined, cut: boolean) {
     }
     return
   }
-  if (b.kind === 'stone') {
+  if (b.kind === 'stone' && b.name === '支柱の隙間') {
+    const rise = (b.stage ?? 45) / 100
+    for (const side of [-1, 1]) {
+      part(side * (d / 2 - 0.09), 0, 0.18, 0.29, rise, oak, mat.wood)
+      part(side * (d / 2 - 0.09), 0.065, 0.2, 0.32, 0.068, iron)
+    }
+    part(0, rise, d + 0.1, 0.35, 0.25, wood, mat.wood)
+    for (const side of [-1, 1]) part(side * (d / 2 - 0.09), rise - 0.01, 0.092, 0.377, 0.27, iron)
+    return
+  }
+  if (b.kind === 'stone' && !home) {
     part(0, 0, d, Math.min(w, h), b.name === '石壁' && !low ? 2.6 : 0.65, rock, mat.stone)
     return
   }
@@ -150,6 +163,10 @@ export function prune(p: Paint, g: Game, b: Prop) {
 export function prop(p: Paint, g: Game, b: Prop, home: House | undefined, cut: boolean) {
   const { x, y, w, h } = b,
     ripe = (b.ready ?? 0) <= g.time
+  if (isPatch(b)) {
+    patch(p, b, cut && (!home || (b.y - home.y) * p.cos > 0))
+    return
+  }
   if (b.hp <= 0 && b.kind !== 'boat' && b.kind !== 'cart') {
     if (b.kind === 'wall' || b.kind === 'door')
       for (let j = 0; j < 4; j++)
@@ -157,6 +174,13 @@ export function prop(p: Paint, g: Game, b: Prop, home: House | undefined, cut: b
     return
   }
   if (b.name === '坑道の遮蔽板') return // 板全体は foundry で視線に合わせて描く。
+  if (
+    g.generatorVersion >= 6 &&
+    !b.floor &&
+    (b.kind === 'grave' || b.kind === 'stone') &&
+    bridgehead(p, b, cut)
+  )
+    return
   if (treatment(p, b, cut)) return
   if (b.id.startsWith('road-') && roadside(p, b, cut || (b.kind === 'tree' && prune(p, g, b))))
     return

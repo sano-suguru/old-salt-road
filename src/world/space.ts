@@ -106,7 +106,11 @@ export function isChannel(b: Prop) {
   return b.kind === 'stone' && b.name === '点検水路' && b.floor === -1
 }
 type Mode = 'sight' | 'shot' | 'walk'
-export function solid(b: Prop, mode: Mode) {
+// 指定された開口の高さはcm単位。普通の石壁や低い窓に同じ扱いを広げない。
+export function lowPass(b: Prop) {
+  return b.kind === 'stone' && b.name === '支柱の隙間' && (b.stage ?? 0) >= 45
+}
+export function solid(b: Prop, mode: Mode, crawl = false) {
   if (b.hp <= 0) return false
   switch (b.kind) {
     case 'door':
@@ -114,6 +118,7 @@ export function solid(b: Prop, mode: Mode) {
     case 'window':
       return mode === 'walk' || !!b.barred
     case 'stone':
+      if (crawl && lowPass(b)) return false
       return mode === 'walk' || !isChannel(b)
     case 'wall':
     case 'post':
@@ -132,7 +137,7 @@ export function solid(b: Prop, mode: Mode) {
   }
 }
 // 通行検査では候補の配列や一歩ごとの仮座標を作らず、最初の衝突で止める。
-function obstructed(g: Land, px: number, py: number, floor: number, r: number) {
+function obstructed(g: Land, px: number, py: number, floor: number, r: number, crawl: boolean) {
   if (px < r || py < r || px > 3072 - r || py > 2048 - r) return true
   if (floor === 0) {
     const tile = water(px, py, g.template)
@@ -150,24 +155,24 @@ function obstructed(g: Land, px: number, py: number, floor: number, r: number) {
         const dx = Math.abs(px - b.x) - b.w / 2
         if (dx >= r) continue
         const dy = Math.abs(py - b.y) - b.h / 2
-        if (dy < r && b.floor === floor && solid(b, 'walk') && reaches(dx, dy, r, false))
+        if (dy < r && b.floor === floor && solid(b, 'walk', crawl) && reaches(dx, dy, r, false))
           return true
       }
     }
   return false
 }
 
-export function blocked(g: Land, p: Pos, radius = 0.3) {
-  return obstructed(g, p.x, p.y, p.floor, radius)
+export function blocked(g: Land, p: Pos, radius = 0.3, crawl = false) {
+  return obstructed(g, p.x, p.y, p.floor, radius, crawl)
 }
-export function move(g: Land, p: Pos, dx: number, dy: number, radius = 0.3) {
+export function move(g: Land, p: Pos, dx: number, dy: number, radius = 0.3, crawl = false) {
   if (!dx && !dy) return
   const n = Math.abs(dx) + Math.abs(dy) < 0.15 ? 1 : Math.ceil(Math.hypot(dx, dy) / 0.15)
   const sx = dx / n,
     sy = dy / n
   for (let i = 0; i < n; i++) {
-    if (dx && !obstructed(g, p.x + sx, p.y, p.floor, radius)) p.x += sx
-    if (dy && !obstructed(g, p.x, p.y + sy, p.floor, radius)) p.y += sy
+    if (dx && !obstructed(g, p.x + sx, p.y, p.floor, radius, crawl)) p.x += sx
+    if (dy && !obstructed(g, p.x, p.y + sy, p.floor, radius, crawl)) p.y += sy
   }
 }
 // 線分の各軸が矩形内にある区間を重ね、入口が一番近い遮蔽物を選ぶ。
@@ -190,7 +195,7 @@ export function intercept(a: Pos, b: Pos, p: Prop) {
   }
   return enter
 }
-export function barrier(g: Land, a: Pos, b: Pos, mode: Mode = 'walk') {
+export function barrier(g: Land, a: Pos, b: Pos, mode: Mode = 'walk', crawl = false) {
   if (a.floor !== b.floor) return undefined
   let first: Prop | undefined,
     t = Infinity
@@ -199,7 +204,7 @@ export function barrier(g: Land, a: Pos, b: Pos, mode: Mode = 'walk') {
     { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, floor: a.floor },
     Math.hypot(b.x - a.x, b.y - a.y) / 2 + 0.00001,
   )) {
-    if (!solid(p, mode)) continue
+    if (!solid(p, mode, crawl)) continue
     const contact = intercept(a, b, p)
     if (contact < t) {
       t = contact

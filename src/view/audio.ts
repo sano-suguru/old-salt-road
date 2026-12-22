@@ -1,8 +1,12 @@
 import { audibility } from '../world/acoustics'
-import { distance, type Game, type Noise } from '../game/model'
-import { inside } from '../world/space'
+import { distance, type Actor, type Game, type Noise, type Pos } from '../game/model'
+import { attackVoice } from '../game/combat'
+import { covered } from '../world/rain'
+import { crossings } from '../world/terrain'
+import { paved } from './church'
+import { inside, nearby } from '../world/space'
 import { projection } from './projection'
-import { noise, playEffect } from './sound'
+import { noise, playEffect, Voices, type Footing } from './sound'
 
 function mixer() {
   const context = new AudioContext()
@@ -29,12 +33,12 @@ function mixer() {
   wind.loop = true
   wind.connect(air).connect(ambient)
   wind.start()
-  return { context, effects, ambient, air }
+  return { context, effects, ambient, air, voices: new Voices() }
 }
 let engine: ReturnType<typeof mixer> | undefined
 let world: Game | undefined
 let seen = new WeakSet<Noise>()
-type Cue = { event: Noise; priority: number; until: number; level: number }
+type Cue = { event: Noise; priority: number; until: number; level: number; actor?: Actor }
 let captions: Cue[] = []
 const overhead = new Set(['大きな羽音', '翼をたたむ', '翼を広げる'])
 const strike = new Set([
@@ -80,6 +84,7 @@ export function silence() {
   if (silent) return
   silent = true
   if (engine) {
+    engine.voices.clear()
     const { context, effects, ambient } = engine
     for (const bus of [effects, ambient]) {
       targets.delete(bus.gain)
@@ -103,32 +108,112 @@ function adjust(param: AudioParam, target: number, at: number) {
   param.setTargetAtTime(target, at, 0.08)
 }
 
-// 聴覚用の履歴が消えたあとも、長い降下予告の途中で保存した世界には構えが残る。
-// 字幕だけを復元して再生、敵の反応、被弾処理は増やさない。
-function remainingWarnings(g: Game) {
-  const restored: Cue[] = []
-  for (const a of g.actors) {
-    const flight = a.combat?.flight
-    if (flight?.phase !== 'warn' || !a.hp || !a.windup) continue
-    const wyvern = a.name === 'ワイバーン'
-    const radius = wyvern ? 18 : 12
-    const d = distance(a, g.player)
-    if (d > radius) continue
-    const name = wyvern ? '翼をたたむ' : '翼を広げる'
-    if (g.noises.some((n) => n.name === name && n.tick === flight.attack && distance(a, n) < 0.1))
-      continue
-    const event = { x: a.x, y: a.y, floor: a.floor, tick: flight.attack ?? g.tick, radius, name }
-    restored.push({ event, priority: 2, until: g.tick + a.windup, level: 1 - (0.85 * d) / radius })
+// 伝播の半径は変えず、描画された足場から発音時の材質だけを選ぶ。
+export function footing(g: Game, p: Pos): Footing {
+  if (p.floor < 0) return 'stone'
+  for (const b of crossings) {
+    if (Math.abs(p.x - b.x) <= b.w / 2 && Math.abs(p.y - b.y) <= b.h / 2)
+      return g.generatorVersion >= 4 && b.name === '林の小橋' ? 'wood' : 'stone'
   }
-  return restored
+  if (g.houses.some((h) => paved(h, p.x, p.y))) return 'stone'
+  if (inside(g, p)) return 'wood'
+  for (const b of nearby(g, p, 3.6)) {
+    if (b.name === '桟橋' && Math.abs(p.x - b.x) <= 3.2 && Math.abs(p.y - b.y + 0.55) <= 1.05)
+      return 'wood'
+    if (!b.hp || Math.abs(p.x - b.x) > b.w / 2 || Math.abs(p.y - b.y) > b.h / 2) continue
+    if (b.kind === 'floor') return 'wood'
+    if (b.name === '回廊の屋根') return 'stone'
+  }
+  return g.weather === '雨' && !covered(g, p) ? 'mud' : 'earth'
+}
+
+function volumeAt(g: Game, n: Noise) {
+  // 上空からの翼の音は低い地上の壁を越える。地下へは届かせない。
+  const margin = overhead.has(n.name)
+    ? n.radius - distance(g.player, n)
+    : audibility(g, g.player, n)
+  return margin < 0 ? 0 : 0.15 + (0.85 * margin) / n.radius
+}
+
+// 構えた本人と声を組にする。音の履歴が切れた後の読込でも、残りの構えから字幕だけを復元する。
+function windups(g: Game, fresh: Noise[], loading: boolean) {
+  const matches = new Map<Noise, Actor>()
+  for (const a of g.actors) {
+    if (!a.windup || a.hp <= 0 || a.floor !== g.player.floor) continue
+    const flight = a.combat?.flight
+    const diving = flight?.phase === 'warn'
+    const special = a.combat?.special
+    if (special === 'climb' || flight?.phase === 'rise') continue
+    const name = diving
+      ? a.name === 'ワイバーン'
+        ? '翼をたたむ'
+        : '翼を広げる'
+      : attackVoice(a.name, special)
+    if (!name) continue
+    const original = fresh.find(
+      (n) =>
+        n.name === name &&
+        distance(a, n) < 0.1 &&
+        !matches.has(n) &&
+        (!diving || flight.attack === undefined || n.tick === flight.attack),
+    )
+    if (original) {
+      matches.set(original, a)
+      continue
+    }
+    if (!loading) continue
+    const radius = diving
+      ? a.name === 'ワイバーン'
+        ? 18
+        : 12
+      : special === 'open'
+        ? 6
+        : special === 'charge' || special === 'warn' || special === 'shift'
+          ? 12
+          : 9
+    const event = {
+      x: a.x,
+      y: a.y,
+      floor: a.floor,
+      tick: diving ? (flight.attack ?? g.tick) : g.tick,
+      name,
+      radius,
+    }
+    const level = volumeAt(g, event)
+    if (level > 0)
+      captions.push({
+        event,
+        level,
+        priority: warning.has(name) ? 2 : 1,
+        until: g.tick + a.windup,
+        actor: a,
+      })
+  }
+  return matches
+}
+
+function audible(c: Cue, g: Game) {
+  return (
+    c.until >= g.tick &&
+    c.event.floor === g.player.floor &&
+    (!c.actor || (c.actor.hp > 0 && !!c.actor.windup))
+  )
 }
 
 // 余韻の再生と字幕は通知を読むだけ。同じtickの別々の音は残し、描画ごとの再生を防ぐ。
-export function listen(g: Game, angle: number, effects: number, ambient: number): string {
-  if (world !== g) {
+export function listen(
+  g: Game,
+  angle: number,
+  effects: number,
+  ambient: number,
+  warningsOnly = false,
+): string {
+  const loading = world !== g
+  if (loading) {
+    engine?.voices.clear()
     world = g
     seen = new WeakSet()
-    captions = remainingWarnings(g)
+    captions = []
   }
   silent = false
   if (engine) {
@@ -141,36 +226,43 @@ export function listen(g: Game, angle: number, effects: number, ambient: number)
     adjust(air.frequency, sheltered ? 225 : rain ? 2900 : g.weather === '霧' ? 285 : 430, at)
   }
   const incoming: Cue[] = []
+  const fresh: Noise[] = []
   for (let i = g.noises.length - 1; i >= 0; i--) {
     const n = g.noises[i]!
     if (seen.has(n)) break
     seen.add(n)
+    if (n.radius > 0) fresh.push(n)
+  }
+  const actors =
+    loading || fresh.some((n) => warning.has(n.name) || strike.has(n.name) || n.name === '鎖を引く')
+      ? windups(g, fresh, loading)
+      : undefined
+  for (const n of fresh) {
+    const actor = actors?.get(n)
     const duration = warning.get(n.name)
-    const priority = duration ? 2 : strike.has(n.name) ? 1 : 0
+    const priority = duration ? 2 : actor || strike.has(n.name) ? 1 : 0
     const age = g.tick - n.tick
-    if (age > (duration ?? (priority ? 21 : 8)) || n.radius <= 0) continue
-    // 上空からの翼の音は低い地上の壁を越える。地下へは届かせない。
-    const margin = overhead.has(n.name)
-      ? n.radius - distance(g.player, n)
-      : audibility(g, g.player, n)
-    if (margin < 0) continue
-    incoming.push({
+    if (!actor && age > (duration ?? (priority ? 21 : 8))) continue
+    const level = volumeAt(g, n)
+    if (!level) continue
+    const cue: Cue = {
       event: n,
       priority,
-      until: n.tick + (duration ?? (priority ? 21 : 46)),
-      level: 0.15 + (0.85 * margin) / n.radius,
-    })
+      until: actor?.windup ? g.tick + actor.windup : n.tick + (duration ?? (priority ? 21 : 46)),
+      level,
+    }
+    if (actor) cue.actor = actor
+    incoming.push(cue)
   }
   if (incoming.length) {
     incoming.sort(byDanger)
     // 大勢の死者が同時に動いても降下予告と蹄の音を先に鳴らす。
     if (engine && effects > 0) {
+      const { voices, context, effects: bus } = engine
       let played = 0
       const crowd = incoming.length > 4 ? new Set<string>() : undefined
       const alert =
-        captions.some(
-          (c) => c.priority === 2 && c.until >= g.tick && c.event.floor === g.player.floor,
-        ) || incoming[0]!.priority === 2
+        captions.some((c) => c.priority === 2 && audible(c, g)) || incoming[0]!.priority === 2
       for (const cue of incoming) {
         const n = cue.event
         // 復帰時は残っていた予告を字幕で引き継ぎ、古い音の出だしを重ねない。
@@ -179,24 +271,34 @@ export function listen(g: Game, angle: number, effects: number, ambient: number)
         if (crowd?.has(word)) continue
         crowd?.add(word)
         const volume = alert && cue.priority < 2 ? cue.level * 0.38 : cue.level
-        playEffect(engine.context, engine.effects, n.name, pan, volume)
-        if (++played >= 8) break
+        voices.play(context.currentTime, cue.priority, volume, () =>
+          playEffect(
+            context,
+            bus,
+            n.name,
+            pan,
+            volume,
+            n.name === '足音' ? footing(g, n) : undefined,
+          ),
+        )
+        if (++played >= Voices.limit) break
       }
     }
     captions.push(...incoming.filter((c) => c.event.name !== '足音'))
-    captions.sort(byDanger)
   }
+  if (loading || incoming.length) captions.sort(byDanger)
   if (!captions.length) return ''
   const words: string[] = []
   const keep: Cue[] = []
   for (const cue of captions) {
-    if (cue.until < g.tick || cue.event.floor !== g.player.floor) continue
-    if (words.length && !cue.priority) break
+    if (!audible(cue, g)) continue
+    if (keep.length && !cue.priority) break
+    // 表示枠は二件。三件目以降の予告も構えが続く限り候補に残す。
+    keep.push(cue)
+    if (words.length === 2 || (warningsOnly && !cue.priority)) continue
     const word = direction(g, cue.event, angle).word
     if (words.includes(word)) continue
-    keep.push(cue)
     words.push(word)
-    if (words.length === 2) break
   }
   captions = keep
   return words.join('　')

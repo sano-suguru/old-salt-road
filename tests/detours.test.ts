@@ -29,7 +29,7 @@ const paths: Walk[] = [
     foes: [],
   },
   {
-    name: '荷車を北へ回り石橋へ',
+    name: '納屋の荷車を北へ回り、倒れた荷車は横道から石橋へ',
     hour: 14,
     start: [518, 1510],
     route: [
@@ -39,10 +39,10 @@ const paths: Walk[] = [
       [558, 1511],
       [568, 1511],
     ],
-    foes: ['D-dead0', 'D-dead21'],
+    foes: ['D-dead0', 'D-dead20', 'D-dead21', 'D-dead22'],
   },
   {
-    name: '墓地の南・墓石の陰',
+    name: '墓地の南・開いた墓と人型を石塀の陰から回る',
     hour: 14,
     start: [578, 1486],
     route: [
@@ -50,7 +50,7 @@ const paths: Walk[] = [
       [596, 1490],
       [601, 1492],
     ],
-    foes: ['m1'],
+    foes: ['m1', 'D-dead2', 'D-dead3'],
   },
   {
     name: '正門から納骨堂の南回廊・裏庭へ',
@@ -109,6 +109,10 @@ const paths: Walk[] = [
     hour: 15,
     start: [1479, 386],
     route: [
+      [1471, 391],
+      [1469, 393],
+      [1461, 393],
+      [1461, 383.8],
       [1466, 383],
       '下る',
       [1460, 385.5],
@@ -199,6 +203,21 @@ function pass(land: Land, job: Job, path: Walk) {
   g.time = path.hour * 3600
   const label = job + ' ' + path.name
   const foes = path.foes.map((id) => g.actors.find((a) => a.id === id)!)
+  if (path.foes.includes('D-dead22')) {
+    const wreck = g.props.find((b) => b.name === '倒れた荷車')!
+    const watch = foes.slice(1)
+    expect(watch.map((a) => a.name)).toEqual(['歩く死者', '歩く死者', '元衛兵'])
+    for (const a of watch) expect(distance(wreck, a)).toBeLessThanOrEqual(9)
+  }
+  if (path.foes.includes('m1')) {
+    const pit = g.props.find((b) => b.kind === 'grave' && b.open)!
+    const ghoul = foes[0]!
+    expect(distance(pit, ghoul)).toBeLessThanOrEqual(4)
+    for (const a of foes.slice(1)) {
+      expect(human(a)).toBe(true)
+      expect(distance(ghoul, a)).toBeLessThanOrEqual(12)
+    }
+  }
   const nearest = foes.map(() => Infinity)
   const dry = path.foes.includes('m16')
   let steps = 0,
@@ -255,7 +274,8 @@ function pass(land: Land, job: Job, path: Walk) {
         x: dest.x - p.x,
         y: dest.y - p.y,
         aim: dest,
-        run: true,
+        // 番所の南を歩き、建物の西端から走る。入口に足音を届けず持久を残す。
+        run: !path.foes.includes('m9') || p.floor < 0 || p.x <= 1462 || p.y < 386,
         attack: false,
         push: false,
         guard: false,

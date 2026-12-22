@@ -31,10 +31,11 @@ export function active(a: Actor, p: Player, sounds: Noise[]) {
   if (
     c &&
     (c.dash !== undefined ||
+      c.rising ||
       c.stare ||
       c.feast ||
       c.returnUntil !== undefined ||
-      (c.outside ?? 0) < settleTicks)
+      (!c.prone && (c.outside ?? 0) < settleTicks))
   )
     return true
   if (sounds.length && investigates(a))

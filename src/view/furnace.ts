@@ -11,7 +11,11 @@ export function exposeVent(p: Paint, player: Pos, visible: Prop[], cut: Set<stri
   const machine = visible.find((b) => b.name === 'ふいご')
   if (!machine || distance(machine, player) > 11) return
   for (const b of visible) {
-    if ((b.house !== 'C-h2' && b.house !== 'C-h0') || cut.has(b.house) || b.kind !== 'wall')
+    if (
+      (b.house !== 'C-h2' && b.house !== 'C-h0') ||
+      cut.has(b.house) ||
+      (b.kind !== 'wall' && b.kind !== 'stone')
+    )
       continue
     for (let i = 0; i <= 4; i++) {
       const target = { x: machine.x, y: machine.y + (vent.length * i) / 4, floor: machine.floor }

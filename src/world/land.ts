@@ -1,3 +1,9 @@
+import { lanes, checkLanes } from './lanes'
+import { clusters, checkClusters } from './clusters'
+import { masonry } from './masonry'
+import { ambush, ambushRole, checkAmbush, sleepers } from './ambush'
+import { shelters, lodging } from './shelter'
+import { bridgehead, checkBridgehead, villageRole } from './bridgehead'
 import { cellars, checkCellars } from './cellars'
 import { inlets, checkInlets } from './inlets'
 import { furnace, checkFurnace } from './furnace'
@@ -112,6 +118,7 @@ type Draw = (placeId: string, purpose: string, index?: number) => number
 function layout(area: string, draw: Draw, template: number) {
   const district = districts[area]!
   const sites = district.sites.slice()
+  if (area === 'D' && template === 1) sites.push(['納屋', 14, 25], ['納屋', 28, 8])
   const stock = { ...district.stock }
   for (const [name] of sites) stock[name] = stock[name]! - 1
   const plots = []
@@ -245,8 +252,7 @@ function placeRegion(land: Land, area: string, seed: number, template: number) {
     actors.push(a)
     return a
   }
-  const damaged: number[] = [],
-    houses: House[] = [],
+  const houses: House[] = [],
     bandages: StorageSlot[] = []
   const seen = new Set<string>()
   // 猟師宅は戸口を閉めて裏口の横木に回れる家を一軒確保する。
@@ -293,7 +299,6 @@ function placeRegion(land: Land, area: string, seed: number, template: number) {
     if (raid) {
       entrance.hp = 0
       entrance.open = true
-      damaged.push(index)
     }
     const room = furnish(
       h,
@@ -402,7 +407,7 @@ function placeRegion(land: Land, area: string, seed: number, template: number) {
       mark('grave', '墓標', 72 + (index % 4) * 3, -22 - Math.floor(index / 4) * 3, 0.65, 0.45)
     land.roads.push({
       cart: false,
-      points: [local(43, 0), local(43, 30), local(58, 30), local(58, 0)],
+      points: [local(43, 0), local(43, 30), local(58, 30), local(58, template === 2 ? 17 : 0)],
     })
   }
   if (area === 'E') {
@@ -532,11 +537,7 @@ function placeRegion(land: Land, area: string, seed: number, template: number) {
       a.items[0]!.wear = 19
     }
   }
-  // 襲撃跡と街道から群れを引き、初動の井戸周辺には置かない。
-  const groups = damaged
-    .map((i) => houses[i]!)
-    .filter((h) => distance(h, land.spawn) >= 32)
-    .slice(0, 4)
+  // 個々の居所を先に決め、全区画の配置後に群れの分を襲撃跡へ回す。
   const choices = [
     ['歩く死者', 60],
     ['這う死者', 32],
@@ -544,34 +545,32 @@ function placeRegion(land: Land, area: string, seed: number, template: number) {
     ['元衛兵', 80],
   ] as const
   const candidates = houses.filter(
-    (h) => distance(h, land.spawn) > 24 && h.name !== '教会' && h.name !== '施療棟',
+    (h) =>
+      !lodging.some(([, id]) => id === h.id) &&
+      distance(h, land.spawn) > 24 &&
+      h.name !== '教会' &&
+      h.name !== '施療棟',
   )
   for (let i = 0; i < spec.undead; i++) {
     const id = area + '-dead' + i
     const type = draw(id, 'type')
+    const fixed = i === 0 ? 0 : area === 'D' ? villageRole(i) : ambushRole(id)
     const [name, hp] =
       choices[
-        i === 0 || (area === 'D' && (i === 1 || (i >= 23 && i <= 26)))
-          ? 0
-          : type < (area === 'B' ? 0.5 : 0.12)
+        fixed ??
+          (type < (area === 'B' ? 0.5 : 0.12)
             ? 3
             : type < 0.63
               ? 0
               : type < (area === 'C' ? 0.95 : 0.8)
                 ? 1
-                : 2
+                : 2)
       ]
     const angle = draw(id, 'facing') * 2 * Math.PI
     let p: Pos
-    const group = groups[Math.floor(i / 5)]
     if (i === 0 && area === 'D') p = local(20.5, 0)
     else if (area === 'D' && i === 1) p = at(585, 1513)
     else if (area === 'D' && cryptPositions[i - 23]) p = cryptPositions[i - 23]!
-    else if (group)
-      p = at(
-        group.x + Math.cos(angle) * (3 + draw(id, 'radius') * 5),
-        group.y - Math.sign(group.y - cy) * (5 + draw(id, 'depth') * 3),
-      )
     else if (i < spec.undead / 2)
       p = local(
         (i % 2 ? 1 : -1) * (30 + draw(id, 'market') * 64),
@@ -587,11 +586,13 @@ function placeRegion(land: Land, area: string, seed: number, template: number) {
     else if (draw(id, 'pocket') < 0.28) addItem(actor, 'cloth', 1)
   }
   land.actors.push(...actors)
+  return houses[centreIndex]!
 }
 
-function settleActors(g: Land) {
+function settleActors(g: Land, reserved: Set<Actor>) {
   const placed: Actor[] = []
-  for (const actor of g.actors) {
+  const order = [...reserved, ...g.actors.filter((a) => !reserved.has(a))]
+  for (const actor of order) {
     if (actor.name !== '鬼火' && !actor.z) {
       const safe = (p: Pos) =>
         distance(p, g.spawn) >= 20 &&
@@ -655,14 +656,29 @@ function create(seed: number) {
     actors: [],
     props: [],
   }
-  for (const { id } of design.regions) placeRegion(g, id, seed, template)
+  const raids = design.regions.map(({ id }) => placeRegion(g, id, seed, template))
+  masonry(g)
+  shelters(g)
+  lanes(g)
+  bridgehead(g, seed)
   hunt(g, seed)
   roost(g, seed)
   furnace(g, seed)
   inlets(g, seed)
+  ambush(g)
   roadside(g, seed)
   secureApproach(g)
-  settleActors(g)
+  const reserved = new Set(
+    g.actors.filter((a) => !a.id.includes('-dead') || ambushRole(a.id) === 1),
+  )
+  const groups = clusters(g, seed, [...reserved])
+  for (const group of groups) for (const a of group.members) reserved.add(a)
+  settleActors(g, reserved)
+  checkClusters(groups)
+  sleepers(g, seed)
+  checkAmbush(g)
+  checkLanes(g)
+  checkBridgehead(g)
   checkCellars(g)
   checkHunt(g)
   checkChurch(g)
@@ -670,5 +686,5 @@ function create(seed: number) {
   checkFurnace(g)
   checkInlets(g)
   checkRoadside(g)
-  return { land: g, metrics: survey(g), lengths: checkPassages(g) }
+  return { land: g, raids, groups, metrics: survey(g), lengths: checkPassages(g) }
 }

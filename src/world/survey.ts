@@ -1,3 +1,4 @@
+import { checkShelters } from './shelter'
 import { InvalidLayout } from './alternative'
 import design from '../../data/design.json'
 import { distance, region, type Land, type Pos, type Prop } from '../game/model'
@@ -107,6 +108,7 @@ export function survey(g: Land) {
 export function checkPassages(g: Land) {
   const doors = g.props.filter((p) => p.kind === 'door')
   return withOpenDoors(doors, () => {
+    checkShelters(g)
     // 町の小路から戸の中心を横切り、家具を避けて部屋の中央に達する。
     for (const h of g.houses) {
       const front = doors.find((p) => p.house === h.id && !p.barred)

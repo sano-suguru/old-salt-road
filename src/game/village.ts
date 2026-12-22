@@ -21,7 +21,7 @@ function threatened(g: Game, a: Actor) {
     (enemy) =>
       isThreat(enemy) &&
       distance(enemy, a) <= 12 &&
-      ((a.refugeUntil ?? 0) > g.tick || !barrier(g, a, enemy, 'sight')),
+      ((a.refugeUntil ?? -1) >= g.tick || !barrier(g, a, enemy, 'sight')),
   )
 }
 
@@ -32,6 +32,16 @@ function refusal(g: Game, a: Actor) {
   if (a.traded === Math.floor((g.time - 21600) / day)) return '次は朝六時に来てくれ'
   return ''
 }
+// 選択中も時間は進む。交換品の引き渡しは最後のクリックまで行わない。
+export function canTrade(g: Game, a: Actor) {
+  return (
+    offers.has(a.name) &&
+    !refusal(g, a) &&
+    distance(g.player, a) < 1.5 &&
+    !barrier(g, g.player, a, 'sight')
+  )
+}
+
 export function residentActions(g: Game, a: Actor) {
   const offer = offers.get(a.name)
   if (!offer || a.hp <= 0) return []
@@ -64,38 +74,70 @@ function resident(g: Game, a: Actor) {
   const hour = (g.time % day) / 3600
   const far = distance(g.player, a) > 64
   if ((a.hit ?? 0) >= 5) {
-    a.offended = Math.floor(g.time / day)
+    if (a.combat?.aggressor === g.player.id) {
+      a.offended = Math.floor(g.time / day)
+      delete a.combat.aggressor
+    }
     a.refugeUntil = g.tick + 300
   }
-  if (!far && g.tick % 3 === 0 && threatened(g, a)) a.refugeUntil = g.tick + 300
+  if (!far && (g.tick % 3 === 0 || (a.refugeUntil ?? 0) >= g.tick) && threatened(g, a))
+    a.refugeUntil = g.tick + 300
   const stay = hour < 6 || hour >= 18 || (a.refugeUntil ?? 0) > g.tick
   const to = stay ? a.home : a.work
   if (far) {
-    if (distance(a, to) > 0.1 && !blocked(g, to)) Object.assign(a, to)
     a.moving = false
-    return
+    if (distance(a, to) <= 0.1 || blocked(g, to)) return
+    Object.assign(a, to)
+  } else {
+    a.moving = distance(a, to) > 0.1
+    if (!a.moving && g.tick % 15 !== 0) return
   }
-  a.moving = distance(a, to) > 0.1
-  if (a.moving) {
-    a.angle = Math.atan2(to.y - a.y, to.x - a.x)
-    const door = barrier(g, a, to)
-    if (door?.kind === 'door' && !door.barred && gap(a, door) < 1) {
-      door.open = true
-      changed(g, door)
-      sound(g, door, '戸を開ける', 6)
+  const corner = { x: a.work.x, y: a.home.y, floor: a.home.floor }
+  const inner = a.id + '-door'
+  if (!far) {
+    if (a.moving) {
+      // 仕事場から玄関を抜けて部屋の中央で曲がる。帰宅途中で安全になっても同じ道を戻る。
+      const turn = stay ? Math.abs(a.y - corner.y) : Math.abs(a.x - corner.x)
+      const next = turn > 0.04 ? corner : to
+      a.angle = Math.atan2(next.y - a.y, next.x - a.x)
+      const door = barrier(g, a, next)
+      if (
+        door?.kind === 'door' &&
+        (!door.barred || (door.id === inner && !door.reinforced)) &&
+        gap(a, door) < 1
+      ) {
+        door.open = true
+        if (door.id === inner) door.barred = false
+        changed(g, door)
+        sound(g, door, '戸を開ける', 6)
+      }
+      move(g, a, Math.cos(a.angle) * 0.06, Math.sin(a.angle) * 0.06)
     }
-    move(g, a, Math.cos(a.angle) * 0.06, Math.sin(a.angle) * 0.06)
+    if (g.tick % 15 !== 0) return
   }
-  if (g.tick % 15 !== 0) return
-  // 出入りが済んでから戸を閉める。戸口に誰かいる場合は待つ。
-  for (const p of nearby(g, a.home, 5)) {
-    if (p.kind !== 'door' || !p.open || p.hp <= 0 || gap(a, p) < 0.8 || gap(g.player, p) < 0.35)
+  for (const door of nearby(g, corner, 5)) {
+    if (door.kind !== 'door' || door.hp <= 0 || door.reinforced || gap(a, door) < 0.72) continue
+    const privateDoor = door.id === inner
+    if (!privateDoor && (Math.abs(door.x - corner.x) > 0.1 || Math.abs(door.y - corner.y) > 4.5))
       continue
-    if (Math.abs(p.x - a.home.x) > 0.1 || Math.abs(p.y - a.home.y) > 4.5) continue
-    if (a.moving || g.actors.some((actor) => actor.hp > 0 && gap(actor, p) < 0.35)) continue
-    p.open = false
-    changed(g, p)
-    sound(g, p, '戸を閉める', 6)
+    if (!door.open && (!privateDoor || door.barred)) continue
+    // これから通る戸と、誰かが通っている戸は閉めない。プレイヤーを内室に閉じ込めない。
+    if (a.moving && (a.x - door.x) * (to.x - door.x) + (a.y - door.y) * (to.y - door.y) <= 0)
+      continue
+    if (gap(g.player, door) < 0.35 || g.actors.some((b) => b.hp > 0 && gap(b, door) < 0.35))
+      continue
+    if (
+      privateDoor &&
+      g.player.floor === door.floor &&
+      Math.abs(g.player.y - door.y) < 0.96 &&
+      (g.player.x - door.x) * Math.sign(a.home.x - door.x) > 0 &&
+      Math.abs(g.player.x - door.x) < 1.91
+    )
+      continue
+    door.open = false
+    if (privateDoor) door.barred = true
+    changed(g, door)
+    if (!far) sound(g, door, privateDoor ? '鍵を回す' : '戸を閉める', 6)
   }
 }
 

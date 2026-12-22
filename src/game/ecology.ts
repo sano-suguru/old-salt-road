@@ -1,21 +1,21 @@
 // 製品仕様 08G〜I、21B の判定。移動・視線・聴覚・攻撃判定は呼び出し側の責任。
 export type Signal = { id: number; priority: number; distance2: number; eligible: boolean }
 
+// 静的な生態表では数値、実際の個体には保存上の文字列IDを使う。
+type Choice = { id: number | string; priority: number; distance2: number }
+export function precedence(a: Choice, b: Choice, current?: number | string) {
+  return (
+    a.priority - b.priority ||
+    Number(b.id === current) - Number(a.id === current) ||
+    a.distance2 - b.distance2 ||
+    (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+  )
+}
 export function choose(candidates: readonly Signal[], current?: number): number | undefined {
   let best: Signal | undefined
   for (const s of candidates) {
     if (!s.eligible || !Number.isFinite(s.distance2) || s.distance2 < 0) continue
-    if (!best || s.priority < best.priority) {
-      best = s
-      continue
-    }
-    if (s.priority !== best.priority || best.id === current) continue
-    if (
-      s.id === current ||
-      s.distance2 < best.distance2 ||
-      (s.distance2 === best.distance2 && s.id < best.id)
-    )
-      best = s
+    if (!best || precedence(s, best, current) < 0) best = s
   }
   return best?.id
 }

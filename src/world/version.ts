@@ -1,8 +1,9 @@
 // 確定地図は保存枠に保持し、新しい世界だけに適用する。
-export const generatorVersion = 5
+export const generatorVersion = 6
 // 既存の村の地割りと個体配置は同じシードで再現できるよう抽選版を固定。
 export const settlementVersion = 2
 // 遭遇地を増やしても、無関係な街道や目印の抽選は同じにする。
 export const roadsideVersion = 3
 export const furnitureVersion = 3
 export const habitatVersion = 4
+export const cellarVersion = 5

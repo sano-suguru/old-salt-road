@@ -1,3 +1,6 @@
+import { stoneHint } from './game/masonry'
+import { atRisk } from './ui/neighbors'
+import { canTrade } from './game/village'
 import { meter } from '../e2e/meter'
 import { Motion, Budget, FrameClock } from './view/motion'
 import { createScene } from './view/scene'
@@ -44,6 +47,7 @@ let guard = false,
   held = -1,
   last = performance.now(),
   elapsed = 0
+let traders: Game['actors'] = []
 let pane = '',
   box: Prop | null = null,
   risk: Prop[] | undefined,
@@ -70,10 +74,12 @@ function reset() {
   budget.reset()
 }
 function close() {
+  write('danger', '')
   menu.replaceChildren()
   menu.className = ''
   pane = ''
   box = null
+  traders = []
   risk = undefined
   refreshPanel = undefined
   building = undefined
@@ -324,6 +330,7 @@ function interact(long: boolean) {
   for (const t of near) {
     const list = choices(g, t, inventory)
     if (!list.length) continue
+    if (!('kind' in t) && canTrade(g, t)) traders.push(t)
     count++
     d.append(
       element(
@@ -526,7 +533,7 @@ function tick(g: Game) {
   if (
     (box &&
       (gap(g.player, box) > 1.5 || (box.hp <= 0 && box.kind !== 'cart' && box.kind !== 'boat'))) ||
-    (pane === 'choices' && g.player.hit)
+    (pane === 'choices' && (g.player.hit || traders.some((a) => !canTrade(g, a))))
   )
     close()
   if (g.tick % 10 === 0) refreshPanel?.()
@@ -585,11 +592,12 @@ function draw(g: Game, alpha: number) {
     ...(risk ? { risk } : {}),
     ...(plan ? { preview: { ...plan.b, open: !plan.error } } : {}),
   })
-  const subtitle = listen(g, angle, settings.effects / 100, settings.ambient / 100)
+  const subtitle = listen(g, angle, settings.effects / 100, settings.ambient / 100, !!pane)
   const room = inside(g, p)
   write('place', area(p) + (room ? '　／　' + room.name : ''))
   write('clock', clock(g.time) + '　' + g.weather)
   write('caption', !pane && settings.captions ? subtitle : '')
+  write('danger', pane && settings.captions ? subtitle : '')
   write('notice', savePending ? '保存中…' : g.tick < g.until ? g.notice : '')
   const action = work(g)
   write(
@@ -643,7 +651,7 @@ function draw(g: Game, alpha: number) {
       prompt =
         keyName('KeyE') +
         '　' +
-        selected.name +
+        (target?.kind === 'stone' ? stoneHint(target) : selected.name) +
         (target?.kind === 'door'
           ? !target.hp
             ? 'の補修'
@@ -657,6 +665,10 @@ function draw(g: Game, alpha: number) {
       prompt = walkKeys() + '　歩く　　' + keyName('Tab') + '　持ち物'
   }
   write('hint', !pane && !building && settings.hints && g.tick < hintUntil ? hint : '')
+  if (!pane && !building) {
+    const resident = atRisk(g, at)
+    if (resident) prompt = '⚠ ' + resident.name + 'に当たる　攻撃に注意'
+  }
   write('prompt', prompt)
 }
 function frame(now: number) {

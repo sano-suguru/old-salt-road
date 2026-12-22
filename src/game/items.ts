@@ -342,10 +342,16 @@ function fireChoices(g: Game, h: Prop): Choice[] {
   const options: Choice[] = []
   const lit = () => (h.fuel ?? 0) > g.time
   const valid = () => accessible(g, h) && !raining(g, h)
+  const fixed = () => h.items.some((s) => s.item === 'flint')
+  const strike = () => lit() || fixed() || !!toolFor(g, 'flint')
   const dry = () => h.stage === undefined && covered(g, h)
   const stoke = (meat: boolean): void => {
     if (!valid()) {
       notify(g, '雨にさらされた炉は使えない')
+      return
+    }
+    if (!strike() || (meat && !lit())) {
+      notify(g, meat ? '火が消えた' : '火打ち道具が必要だ')
       return
     }
     if (meat && !dry()) {
@@ -364,16 +370,45 @@ function fireChoices(g: Game, h: Prop): Choice[] {
   }
   options.push({
     name:
-      (lit() ? '薪を足す' : '炉に火を起こす') + '　薪1・4秒' + (covered(g, h) ? '' : '　雨ざらし'),
+      (lit() ? '薪を足す' : '炉に火を起こす') +
+      '　薪1・4秒' +
+      (lit() ? '' : fixed() ? '・備え付けの火打ち道具' : '・火打ち道具') +
+      (covered(g, h) ? '' : '　雨ざらし'),
     start: (): void => {
       if (!valid()) {
         notify(g, '雨にさらされた炉は使えない')
+        return
+      }
+      if (!strike()) {
+        notify(g, '火打ち道具を持つか、備え付けの炉を探そう')
         return
       }
       if (exchange(g, { wood: 1 }, {}, true, true))
         begin(g, '炉に薪をくべる', 4, () => stoke(false))
     },
   })
+  if (!fixed() && toolFor(g, 'flint')) {
+    options.push({
+      name: '火打ち道具を炉に固定する（取り外せない）',
+      start() {
+        const flint = toolFor(g, 'flint')
+        if (
+          !flint ||
+          fixed() ||
+          !accessible(g, h) ||
+          work(g) ||
+          g.player.rest ||
+          g.player.hp <= 0
+        ) {
+          notify(g, '火打ち道具を取り付けられない')
+          return
+        }
+        g.player.items.splice(g.player.items.indexOf(flint), 1)
+        h.items.push(flint)
+        notify(g, '火打ち道具を炉に取り付けた。次からは薪だけでいい')
+      },
+    })
+  }
   if (lit() && dry())
     options.push({ name: '肉を干す　生肉1・薪1・作中2時間', start: () => stoke(true) })
   for (const s of h.items.filter((held) => held.item === 'meat')) {

@@ -4,7 +4,7 @@ import { blocked } from './space'
 type Node = Pos & { cost: number; score: number; first?: Pos }
 // 21節。局所的な迂回路を0.5 m格子で探索し、最初の一歩だけ確定する。
 // 長距離を一度に引かず、音源が変われば次の分岐で選び直す。
-export function detour(g: Game, a: Pos, b: Pos, radius: number) {
+export function detour(g: Game, a: Pos, b: Pos, radius: number, crawl = false) {
   if (a.floor !== b.floor) return undefined
   const meter = load(g)
   const queue: Node[] = [{ ...a, cost: 0, score: distance(a, b) }]
@@ -16,7 +16,7 @@ export function detour(g: Game, a: Pos, b: Pos, radius: number) {
     const id = key(x, y)
     let ok = solid.get(id)
     if (ok === undefined) {
-      ok = !blocked(g, { x, y, floor: a.floor }, radius)
+      ok = !blocked(g, { x, y, floor: a.floor }, radius, crawl)
       solid.set(id, ok)
     }
     return ok

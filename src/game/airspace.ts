@@ -45,7 +45,7 @@ export function between(from: Pos, to: Pos, t: number) {
   return { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t, floor: from.floor }
 }
 // 平面で部材を半径だけ広げる。四隅は円弧なので、角をかすめるだけでは止めない。
-function entry(from: Pos, to: Pos, b: Prop, r: number) {
+export function entry(from: Pos, to: Pos, b: Prop, r: number) {
   if (gap(from, b) <= r) return 0
   let time = Math.min(
     intercept(from, to, { ...b, w: b.w + 2 * r }),

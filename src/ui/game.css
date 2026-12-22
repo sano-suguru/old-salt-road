@@ -242,6 +242,7 @@ label {
 }
 #hud,
 #notice,
+#danger,
 #warning {
   pointer-events: none;
   font-family: system-ui, sans-serif;
@@ -249,6 +250,7 @@ label {
 }
 #hud > div,
 #notice,
+#danger,
 #warning {
   position: fixed;
   padding: 0.47em 0.92em;
@@ -258,6 +260,7 @@ label {
 }
 #hud > div:empty,
 #notice:empty,
+#danger:empty,
 #warning:empty {
   display: none;
 }
@@ -291,6 +294,14 @@ label {
 }
 #caption {
   bottom: 14vh;
+}
+#danger {
+  bottom: 0.5vh;
+  background: #421915f5;
+  border-color: #ff9873;
+  color: #ffdfb0;
+  font-weight: bold;
+  z-index: 4;
 }
 #notice {
   top: 2.8vh;
