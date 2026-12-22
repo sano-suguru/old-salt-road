@@ -4,6 +4,7 @@ import { valley518 } from './valleyFixture'
 import { distance, pos, type Prop, type Game } from '../src/game/model'
 import { move } from '../src/world/space'
 import { start } from '../src/game/simulation'
+import { generateWithSurvey } from '../src/world/land'
 import { checkRoadside } from '../src/world/itinerary'
 import { reach } from '../src/ui/interact'
 import { transfer } from '../src/game/inventory'
@@ -59,3 +60,27 @@ test('16A 一人少ない見張り、帰りにだけ逆を指す荷札、同じ�
   box.items[0]!.item = 'iron'
   expect(() => checkWayfarers(g)).toThrow('積み荷')
 })
+
+test('16A 道を外れた草原と荷車の通行枠を街道の死者の初期位置に使えない', () => {
+  const g = valley518()
+  const a = g.actors.find((v) => v.id === 'D-dead36')!
+  const mark = g.props.find((p) => p.id === 'road-DE-4-trace')!
+  for (const point of [{ x: 302.14, y: 1508.83, floor: 0 }, pos(mark)]) {
+    Object.assign(a, point, { home: pos(point) })
+    expect(() => checkRoadside(g)).toThrow('道端')
+    expect(() => checkWayfarers(g)).toThrow('街道との距離')
+  }
+})
+
+test('16A 本線の荷車と税逃れの小径が近い時も、近道の見張りと混ぜずに最初の地図を保つ', () => {
+  for (const seed of [50, 116, 769]) {
+    const { land, history } = generateWithSurvey(seed)
+    expect(history.rejected, String(seed)).toEqual([])
+    const trace = land.props.find((b) => b.id === 'road-DE-5-cut-trace')!
+    expect(land.props.some((b) => b.id === 'road-DE-5-cut-chest')).toBe(true)
+    const travellers = land.actors.filter((a) => /^E-dead(69|7[0-9]|8[01])$/.test(a.id))
+    expect(travellers).toHaveLength(13)
+    expect(Math.min(...travellers.map((a) => distance(a, trace)))).toBeGreaterThanOrEqual(7)
+    checkWayfarers(land)
+  }
+}, 30000)

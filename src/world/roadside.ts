@@ -1,6 +1,8 @@
 import design from '../../data/design.json'
 import { wayfarers, shoulder, footpath, type Halt, type Fork } from './wayfarers'
 import { distance, type Land, type Pos, type Prop } from '../game/model'
+import { line } from './line'
+import type { Verge } from './verge'
 import { worldRoll } from './random'
 import { cartRadius } from './space'
 import { ridge } from './ridge'
@@ -83,37 +85,6 @@ const profiles: Record<string, Roadside> = {
   },
 }
 
-function line(points: Pos[]) {
-  const segments = points.slice(1).map((b, i) => {
-    const a = points[i]!,
-      d = distance(a, b)
-    return { a, d, dx: (b.x - a.x) / d, dy: (b.y - a.y) / d }
-  })
-  const length = segments.reduce((m, s) => m + s.d, 0)
-  function station(m: number) {
-    let offset = m
-    for (const { a, d, dx, dy } of segments) {
-      if (offset > d) {
-        offset -= d
-        continue
-      }
-      const side = (lateral = 0, along = 0) =>
-        at(a.x + dx * (offset + along) - dy * lateral, a.y + dy * (offset + along) + dx * lateral)
-      return { m, side, angle: Math.atan2(dy, dx), vertical: Math.abs(dy) > Math.abs(dx) }
-    }
-    throw new RangeError('街道の終点を超過')
-  }
-  function near(p: Pos, radius: number) {
-    return segments.some(({ a, d, dx, dy }) => {
-      const x = p.x - a.x,
-        y = p.y - a.y
-      const t = Math.max(0, Math.min(d, x * dx + y * dy))
-      return (x - dx * t) ** 2 + (y - dy * t) ** 2 < radius ** 2
-    })
-  }
-  return { length, station, near }
-}
-
 function bearing(radians: number) {
   return ['東', '南東', '南', '南西', '西', '北西', '北', '北東'][
     (Math.round((4 * radians) / Math.PI) + 8) % 8
@@ -161,6 +132,7 @@ function squeeze(
 
 export function roadside(g: Land, seed: number) {
   const halts: Halt[] = []
+  const verges: Verge[] = []
   const forks: Fork[] = []
   const halfBox = Math.hypot(shoulder.width, shoulder.depth) / 2
   for (const [i, { ends }] of design.roads.entries()) {
@@ -247,7 +219,16 @@ export function roadside(g: Land, seed: number) {
       const pair = Math.floor((n - 1) / 2)
       const flip = pair > 0 && draw('ruins', 'shelter', pair) < 0.5 ? 1 : 0
       const cover = plan.cover[(n + offset + flip) % 2]!
-      put('cover', 'stone', cover, side(flank * 4.8), vertical ? 0.8 : 3.5, vertical ? 3.5 : 0.8)
+      const shelter = put(
+        'cover',
+        'stone',
+        cover,
+        side(flank * 4.8),
+        vertical ? 0.8 : 3.5,
+        vertical ? 3.5 : 0.8,
+      )
+      // 切通しの狭い口には置かない。
+      if (route.cart || n !== 4) verges.push({ trace, shelter, flank })
       const roof = ['厩の跡', '税小屋跡', '旧坑口', '炭窯跡'].includes(cover) || id === 'DA'
       if (n === fork + 1) {
         if (id === 'DA' && cover === '風倒木') branch.note = '街道に干し場'
@@ -371,6 +352,7 @@ export function roadside(g: Land, seed: number) {
     cart: false,
     points: [at(1480, 390), at(1487.8, 390), at(1487.8, 410), at(1480, 410)],
   })
-  wayfarers(g, seed, halts)
+  const { travellers, occupied } = wayfarers(g, seed, halts)
   for (const branch of forks) for (const post of branch.posts) post.name += '　' + branch.note
+  return { travellers, verges: verges.filter((s) => !occupied.has(s.trace)), occupied }
 }
