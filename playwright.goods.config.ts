@@ -9,6 +9,7 @@ export default defineConfig({
     'barter.gallery.ts',
     'mooring.gallery.ts',
     'supper.gallery.ts',
+    'craftloop.gallery.ts',
     'spenttorch.gallery.ts',
   ],
   outputDir: 'coverage/goods',

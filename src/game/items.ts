@@ -40,7 +40,7 @@ export {
 export { equip, swap, transfer, fill, exchange } from './inventory'
 
 // 予約は保存しない。死亡、離脱、読込時は未確定の出力も消える。
-type Order = { name: string; left: number; total: number; at: Pos; complete: () => void }
+type Order = { name: string; left: number; total: number; at: Pos; complete: (end: number) => void }
 const orders = new WeakMap<Game, Order>()
 export function work(g: Game) {
   return orders.get(g)
@@ -48,7 +48,7 @@ export function work(g: Game) {
 export function cancelWork(g: Game) {
   orders.delete(g)
 }
-export function begin(g: Game, name: string, seconds: number, complete: () => void) {
+export function begin(g: Game, name: string, seconds: number, complete: (end: number) => void) {
   if (orders.has(g) || g.player.rest > 0 || g.player.hp <= 0) {
     notify(g, '今は別の作業ができない')
     return false
@@ -69,7 +69,7 @@ function hearths(g: Game) {
   ovens.set(g, { revision: propRevision(g), list })
   return list
 }
-export function advanceItems(g: Game, interrupted: boolean) {
+export function advanceItems(g: Game, interrupted: boolean, end = g.time) {
   const p = g.player
   const action = orders.get(g)
   if (action) {
@@ -78,12 +78,16 @@ export function advanceItems(g: Game, interrupted: boolean) {
       notify(g, action.name + 'を中断した')
     } else if (--action.left <= 0) {
       cancelWork(g)
-      action.complete()
+      action.complete(end)
     }
   }
+  advanceFire(g, end)
+}
+export function advanceFire(g: Game, end: number) {
+  const p = g.player
   for (const s of p.items) {
     if (!s.litUntil) continue
-    if (s.litUntil <= g.time || s.slot !== 'off' || raining(g, p)) {
+    if (s.litUntil <= end || s.slot !== 'off' || raining(g, p)) {
       extinguish(g, s)
       notify(g, '松明が消えた')
     }
@@ -92,16 +96,16 @@ export function advanceItems(g: Game, interrupted: boolean) {
     if (!h.fuel || h.hp <= 0) continue
     // 干し肉の加工は火がついていた時間だけ進む。終了時刻を過ぎた分は数えない。
     if (h.stage && h.ready !== undefined) {
-      const through = Math.min(g.time, h.fuel)
+      const through = Math.min(end, h.fuel)
       h.stage -= Math.max(0, through - h.ready)
-      h.ready = g.time
+      h.ready = end
       if (h.stage <= 0.00001) {
         h.items.push(stack(uid(g), 'meat', 1, through))
         delete h.stage
         delete h.ready
       }
     }
-    if (h.fuel <= g.time || raining(g, h)) {
+    if (h.fuel <= end || raining(g, h)) {
       h.fuel = 0
       contact(g, 'smoke', h, 0.69, 0)
     }
@@ -346,9 +350,9 @@ function craft(g: Game, r: Recipe, h?: Prop) {
     '　' +
     r.seconds +
     '秒'
-  function check() {
+  function check(at = g.time) {
     if (h && !accessible(g, h)) return '設備から離れた'
-    if (r.fire && (h?.fuel ?? 0) <= g.time) return '火を起こす必要がある'
+    if (r.fire && (h?.fuel ?? 0) <= at) return '火を起こす必要がある'
     if (r.tool && !toolFor(g, r.tool, r.target)) return toolName + 'が要る'
     if (
       r.target &&
@@ -389,13 +393,13 @@ function craft(g: Game, r: Recipe, h?: Prop) {
       if (!unchanged(g, shown, origin())) return
       const commit = reserve(g, r.take, r.output)
       if (!commit) return
-      begin(g, title, r.seconds, (): void => {
-        const invalid = check()
+      begin(g, title, r.seconds, (end): void => {
+        const invalid = check(end)
         if (invalid) {
           notify(g, invalid)
           return
         }
-        if (!commit()) return
+        if (!commit(end)) return
         const target = g.player.items.find((s) => s.id === r.target)
         if (target) target.wear = Math.min(description(target.item).wear, target.wear + 20)
         const tool = r.tool ? toolFor(g, r.tool, r.target) : undefined
@@ -407,17 +411,21 @@ function craft(g: Game, r: Recipe, h?: Prop) {
 }
 function fireChoices(g: Game, h: Prop): Choice[] {
   const options: Choice[] = []
-  const lit = () => (h.fuel ?? 0) > g.time
+  const lit = (at = g.time) => (h.fuel ?? 0) > at
   const valid = () => accessible(g, h) && !raining(g, h)
   const fixed = () => h.items.some((s) => s.item === 'flint')
-  const strike = () => lit() || fixed() || !!toolFor(g, 'flint')
+  const strike = (at = g.time) => lit(at) || fixed() || !!toolFor(g, 'flint')
   const dry = () => h.stage === undefined && covered(g, h)
-  const stoke = (meat: boolean, pay: () => boolean): void => {
+  const stoke = (meat: boolean, pay: () => boolean, at = g.time): void => {
+    if (work(g) || g.player.rest || g.player.hp <= 0) {
+      notify(g, '今は手がふさがっている')
+      return
+    }
     if (!valid()) {
       notify(g, '雨にさらされた炉は使えない')
       return
     }
-    if (!strike() || (meat && !lit())) {
+    if (!strike(at) || (meat && !lit(at))) {
       notify(g, meat ? '火が消えた' : '火打ち道具が必要だ')
       return
     }
@@ -426,11 +434,13 @@ function fireChoices(g: Game, h: Prop): Choice[] {
       return
     }
     if (!pay()) return
-    h.fuel = Math.max(g.time, h.fuel ?? 0) + 7200
+    // 再点火では冷えていた時間を飛ばす。燃焼中の継ぎ足しでは直前の乾燥時刻を残す。
+    if (h.stage && !h.fuel) h.ready = at
+    h.fuel = Math.max(at, h.fuel ?? 0) + 7200
     if (meat) {
       h.stage = 7200
-      h.ready = g.time
-    } else if (h.stage) h.ready = g.time
+      h.ready = at
+    }
     sound(g, h, '薪がはぜる', 4)
     notify(g, meat ? '肉を干し始めた' : '炉に薪をくべた')
   }
@@ -450,7 +460,7 @@ function fireChoices(g: Game, h: Prop): Choice[] {
         return
       }
       const pay = reserve(g, { wood: 1 }, {})
-      if (pay) begin(g, '炉に薪をくべる', 4, () => stoke(false, pay))
+      if (pay) begin(g, '炉に薪をくべる', 4, (end) => stoke(false, pay, end))
     },
   })
   if (!fixed() && toolFor(g, 'flint')) {
@@ -490,9 +500,9 @@ function fireChoices(g: Game, h: Prop): Choice[] {
     options.push({ name: '干し肉を取る', start: () => transfer(g, s.id, h) })
   }
   if (!lit()) return options
-  const boilable = (id?: string) =>
+  const boilable = (id?: string, at = g.time) =>
     valid() &&
-    lit() &&
+    lit(at) &&
     toolFor(g, 'pot') &&
     g.player.items.find((s) => (!id || s.id === id) && s.dirty && s.water === 2)
   options.push({
@@ -503,8 +513,8 @@ function fireChoices(g: Game, h: Prop): Choice[] {
         notify(g, '鍋と汚水二口が要る')
         return
       }
-      begin(g, '汚水を沸かす', 12, (): void => {
-        const s = boilable(flask.id)
+      begin(g, '汚水を沸かす', 12, (end): void => {
+        const s = boilable(flask.id, end)
         if (!s) {
           notify(g, '湯を沸かせなかった')
           return

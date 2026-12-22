@@ -194,11 +194,11 @@ export function occupied(g: Land, at: Pos, from?: Pos) {
   )
 }
 // 死体だけを消して操作の手掛かりが残らないようにする。所持品の回収は別扱い。
-export function remains(g: Game, a: Actor) {
+export function remains(g: Game, a: Actor, at = g.time) {
   return (
     a.hp <= 0 &&
     a.harvestedAt === undefined &&
-    (a.diedAt === undefined || g.time - a.diedAt < 48 * 3600)
+    (a.diedAt === undefined || at - a.diedAt < 48 * 3600)
   )
 }
 export function notify(g: Game, message: string) {
