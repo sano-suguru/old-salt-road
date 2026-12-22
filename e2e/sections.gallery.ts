@@ -227,7 +227,8 @@ test('20　23種類の断面で三つの配列を往復し、半分の画素は�
     }
     return { calls, changed, colors: colors.size }
   })
-  expect(result).toEqual({ calls: [11, 11, 1, 11, 11, 1], changed: 0, colors: 23 })
+  // 藁と木羽板を加えた23層を除き、1配列あたり9層。同一順、入れ替え後の両方で3配列を使う。
+  expect(result).toEqual({ calls: [9, 9, 5, 9, 9, 5], changed: 0, colors: 23 })
 })
 
 test('22B 炭焼き林と浅瀬の遠くの枝、視点を戻すと元の姿', async ({ page }, info) => {
