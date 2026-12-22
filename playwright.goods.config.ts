@@ -15,6 +15,7 @@ export default defineConfig({
     'spenttorch.gallery.ts',
     'frame.gallery.ts',
     'bedside.gallery.ts',
+    'swap.gallery.ts',
   ],
   outputDir: 'coverage/goods',
 })
