@@ -7,7 +7,7 @@ import { covered } from '../world/rain'
 import { crossings } from '../world/terrain'
 import { paved } from './church'
 import { inside, nearby } from '../world/space'
-import { projection } from './projection'
+import { bearing } from './direction'
 import { weatherBed, playEffect, Voices, type Footing } from './sound'
 
 function mixer() {
@@ -120,15 +120,10 @@ export function silence() {
 }
 function direction(g: Game, n: Noise, angle: number) {
   if (ownStep(n.name)) return { pan: 0, word: '足元・' + n.name }
-  const { x, y } = projection(angle, 1).project(n.x - g.player.x, n.y - g.player.y, 0)
-  // 近接時は投影で奥行きが縮む。正面0.6mの攻撃を足元の音にしない。
-  const d = distance(g.player, n)
-  const threshold = d >= 0.4 ? Math.min(0.4, d * 0.3) : 0.4
-  const side = Math.abs(x) < threshold ? '' : x > 0 ? '右' : '左'
-  const depth = Math.abs(y) < threshold ? '' : y > 0 ? '手前' : '奥'
-  const heading = side + depth || (overhead.has(n.name) ? '頭上' : '')
+  const { heading: side, pan } = bearing(g.player, n, angle)
+  const heading = side || (overhead.has(n.name) ? '頭上' : '')
   const name = heading ? heading + '・' + n.name : /鐘/.test(n.name) ? n.name : '足元・' + n.name
-  return { pan: x / Math.max(1.5, d), word: name }
+  return { pan, word: name }
 }
 const targets = new WeakMap<AudioParam, number>()
 function adjust(param: AudioParam, target: number, at: number) {

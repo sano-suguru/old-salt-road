@@ -1,4 +1,4 @@
-import { distance, type Land, type Prop } from '../game/model'
+import { distance, type Land, type Pos, type Prop } from '../game/model'
 import { projection } from './projection'
 
 export function roadPost(b: Prop) {
@@ -23,9 +23,19 @@ export function directions(roads: Land['roads'], post: Prop, angle: number) {
   const bearings = [main + Math.PI, main, trail(roads, post)?.angle]
   const view = projection(angle, 1)
   return post.name.split('　').map((text, i) => {
-    const bearing = bearings[i]
-    if (bearing === undefined) return { text, turn: undefined }
-    const { x, y } = view.project(Math.cos(bearing), Math.sin(bearing), 0)
+    const heading = bearings[i]
+    if (heading === undefined) return { text, turn: undefined }
+    const { x, y } = view.project(Math.cos(heading), Math.sin(heading), 0)
     return { text, turn: Math.atan2(y, x) }
   })
+}
+
+// 画面の奥行きが縮むので、近接時は0.6 m先も足元と区別する。音と調べる一覧で共用。
+export function bearing(from: Pos, to: Pos, angle: number) {
+  const { x, y } = projection(angle, 1).project(to.x - from.x, to.y - from.y, 0)
+  const d = distance(from, to)
+  const threshold = d >= 0.4 ? Math.min(0.4, d * 0.3) : 0.4
+  const side = Math.abs(x) < threshold ? '' : x > 0 ? '右' : '左'
+  const depth = Math.abs(y) < threshold ? '' : y > 0 ? '手前' : '奥'
+  return { heading: side + depth, pan: x / Math.max(1.5, d) }
 }

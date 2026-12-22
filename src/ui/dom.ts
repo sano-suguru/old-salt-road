@@ -20,9 +20,7 @@ export function button(name: string, fn: (e: MouseEvent) => void, style = '') {
   })
   return b
 }
-export function clock(time: number) {
-  return Math.floor(time / 86400) + 1 + '日目　' + n((time / 3600) % 24) + ':' + n((time / 60) % 60)
-}
+export { clock } from '../game/sky'
 export function area(p: Pos) {
   const r = design.regions.find((s) => s.id === region(p))!
   return p.floor < 0 ? r.underground : r.name
@@ -38,5 +36,3 @@ export function panel(name: string, back?: () => void, style = '') {
   return d
 }
 export const kg = (grams: number) => Number((grams / 1000).toFixed(2)) + ' kg'
-
-const n = (t: number) => Math.floor(t).toString().padStart(2, '0')

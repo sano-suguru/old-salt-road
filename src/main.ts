@@ -1,3 +1,4 @@
+import { harvestHint } from './game/life'
 import { itemIcon } from './ui/itemIcon'
 import { inscription } from './ui/inscription'
 import { roadPost } from './view/direction'
@@ -17,7 +18,16 @@ import { chooseJob, download, title } from './ui/start'
 import { area, button, clock, element, menu, panel } from './ui/dom'
 import { bags } from './ui/bags'
 import { map } from './ui/map'
-import { cargoPrompt, choices, doorPrompt, pile, reach, subject, waterOption } from './ui/interact'
+import {
+  cargoPrompt,
+  choices,
+  doorPrompt,
+  pile,
+  reach,
+  subject,
+  subjects,
+  waterOption,
+} from './ui/interact'
 import { step, respawn } from './game/simulation'
 import { costText, construct, plans, preview, type Part } from './game/build'
 import { type Game, type Prop, distance, notify } from './game/model'
@@ -443,13 +453,17 @@ function interact(long: boolean) {
   pane = 'choices'
   const d = panel('調べる', close)
   let count = 0
-  for (const t of near) {
+  const headings = subjects(g, near, angle)
+  for (const [index, t] of near.entries()) {
     const list = choices(g, t, inventory)
     if (!list.length) continue
     if (!('kind' in t) && canTrade(g, t)) traders.push(t)
     count++
-    d.append(element('h3', subject(t)))
+    const name = headings[index]!
+    d.append(element('h3', name))
     const group = element('div', '', 'choices')
+    group.role = 'group'
+    group.ariaLabel = name
     for (const a of list) {
       const item = button(a.name, () => {
         close()
@@ -815,6 +829,9 @@ function draw(g: Game, alpha: number) {
       '　' +
       (plan.error || plan.hint || costText(building) + '　支持 ' + (plan.b.supports?.length ?? 0))
   else if (!pane) {
+    const next = target && harvestHint(g, target)
+    // 調べた直後の通知と操作欄に同じ時刻を二度出さない。
+    const announced = !savePending && g.tick < g.until && g.notice === next
     if (selected)
       prompt =
         keyName('KeyE') +
@@ -831,7 +848,7 @@ function draw(g: Game, alpha: number) {
                 ? cargoPrompt(g, target)
                 : target && roadPost(target)
                   ? '石の道標を読む'
-                  : selected.name)
+                  : (!announced && next) || selected.name)
     else if (waterOption(g)) prompt = keyName('KeyE') + '　川の水'
     else if (settings.hints && g.tick < 240 && g.tick >= hintUntil)
       prompt = walkKeys() + '　歩く　　' + keyName('Tab') + '　持ち物'
