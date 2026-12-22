@@ -1,4 +1,5 @@
 import { imprint } from './sections'
+import { dress, outfit, shield } from './costumes'
 import { cargo } from './goods'
 import type { Rider } from './freight'
 import { animal, towline, hunterTrim } from './fauna'
@@ -9,7 +10,7 @@ import { sinB } from './projection'
 import type { Actor, Game, Player } from '../game/model'
 import { anchorDelta } from './pixels'
 import { mat } from './palette'
-import { type Paint, iron, dark, cream, wood, oak, rock } from './paint'
+import { type Paint, iron, dark, cream, wood, oak } from './paint'
 import { fire } from './weather'
 
 export function feet(p: Paint, x: number, y: number) {
@@ -99,8 +100,11 @@ export function figure(
   const shrinking = ghoul && a.combat?.special === 'leap'
   const scale = giant ? 2 : name === 'トロール' ? 1.47 : name === '黒騎士' ? 1.25 : 1
   const highlight = a.hp > 0 && p.flash && (a.hit ?? 0) > 0
-  const armored = name === '元衛兵' || name === '黒騎士' || a.items.some((s) => s.slot === 'head')
-  const armor = a.items.find((s) => s.slot === 'armor')?.item
+  const gear = human ? outfit(a) : undefined
+  const armored =
+    name === '元衛兵' ||
+    name === '黒騎士' ||
+    (gear?.helmet ?? a.items.some((s) => s.slot === 'head'))
   const burner = name === '炭焼き',
     wright = name === '車大工',
     ferryman = name === '渡守'
@@ -109,18 +113,8 @@ export function figure(
   const workshirt = burner ? 0x505347 : wright ? 0xd6b982 : ferryman ? 0x386573 : 0x75634e
   const cloth = highlight
     ? 0xd05c40
-    : human
-      ? armor === 'mail'
-        ? 0x78858c
-        : armor === 'leather'
-          ? wood
-          : a.job === '工兵'
-            ? 0xb87530
-            : a.job === '修道騎士'
-              ? 0xd9c79b
-              : a.job === '弓兵'
-                ? 0x395d41
-                : 0x255162
+    : gear
+      ? gear.cloth
       : hunter
         ? 0x445b35
         : name === '黒騎士'
@@ -134,8 +128,8 @@ export function figure(
                 : workshirt
   const trim = hunter
     ? hunterTrim
-    : human
-      ? 0xc44a24
+    : gear
+      ? gear.trim
       : ferryman
         ? 0xeee1c0
         : burner
@@ -159,12 +153,44 @@ export function figure(
     crouch = rider.crouch
     lean = rider.lean
   }
-  const speed = human && a.running ? 1.7 : 1
-  const step = rider?.step ?? (a.moving ? Math.sin(Math.floor(p.seconds * 10) * speed * 1.15) : 0)
+  const walking = human && a.moving && !rider
+  const frame = Math.floor(p.seconds * 10)
+  // 固定更新で鳴る足音の間隔（走る8、歩く13、しゃがむ17 tick）に着地を合わせる。
+  const phase = walking ? Math.PI * ((frame * 3) / (a.running ? 8 : a.crouch ? 17 : 13) + 0.5) : 0
+  let step =
+    rider?.step ??
+    (a.moving
+      ? human
+        ? Math.sin(phase) * (a.running ? 1.48 : a.crouch ? 0.86 : 1.26)
+        : Math.sin(frame * 1.15)
+      : 0)
+  let sideStep = 0,
+    lift = 0
   const heading = rider?.angle ?? a.angle,
     cx = Math.cos(heading),
     cy = Math.sin(heading)
-  function box(u: number, v: number, h: number, w: number, d: number, r: number, color: number) {
+  if (walking) {
+    lift = Math.cos(phase) * (a.running ? 0.175 : a.crouch ? 0.082 : 0.136)
+    // 直前位置が取れるときは後退、横移動を反映。横歩きは足同士が交差しない幅に抑える。
+    const dx = a.x - at.x,
+      dy = a.y - at.y,
+      distance = Math.hypot(dx, dy)
+    if (distance > 1e-8 && distance < 0.5) {
+      sideStep = (0.21 * step * (dy * cx - dx * cy)) / distance
+      step *= (dx * cx + dy * cy) / distance
+    }
+    if (!a.guard && !a.windup && !a.combat?.swing) lean += a.running ? 0.092 : 0.036
+  }
+  function box(
+    u: number,
+    v: number,
+    h: number,
+    w: number,
+    d: number,
+    r: number,
+    color: number,
+    turn = 0,
+  ) {
     p.box(
       x + (cx * u - cy * v) * scale,
       y + (cy * u + cx * v) * scale,
@@ -174,7 +200,7 @@ export function figure(
       r * scale * crouch,
       color,
       0,
-      heading,
+      heading + turn,
     )
   }
   function rod(
@@ -340,7 +366,10 @@ export function figure(
     cloth,
     trim,
     skin,
-    armored ? 0x66737b : human ? 0x51362b : 0x555142,
+    armored ? 0x66737b : (gear?.hair ?? 0x555142),
+    lift,
+    gear && !gear.boots ? skin : dark,
+    sideStep,
   )
   // 仕事着は背後からでも頭と肩の形で違いを残す。
   if (burner) {
@@ -416,6 +445,17 @@ export function figure(
     pose.dy = 0.069
     pose.rise = -0.71
   }
+  const sway = walking && !a.guard && !wind && !a.combat?.swing
+  if (pose && sway) {
+    const dx = -step * (pose.left ? 0.046 : 0.097),
+      dz = Math.abs(step) * 0.049
+    pose.x += dx
+    pose.z += dz
+    if (pose.left) {
+      pose.left[0] += dx
+      pose.left[2] += dz
+    }
+  }
   const tilted = pose?.guard && pitch && pose.key !== 'sling' ? elevate(pose, pitch) : undefined
   for (const side of [-1, 1]) {
     const reach = wind
@@ -467,6 +507,9 @@ export function figure(
       u = human && a.guard ? 0.46 : 0.09
       v = human && a.guard ? -0.11 : -0.39
       w = 0.97
+    } else if (sway) {
+      u -= step * side * 0.228
+      w = 0.827 + Math.abs(step) * 0.082
     }
     if (human && a.slow) {
       box(u, v, w - 0.124, 0.192, 0.187, 0.093, 0x96dad3)
@@ -477,6 +520,21 @@ export function figure(
       elbowZ = (1.22 + w) / 2 - 0.12
     rod(lean, 0.31 * side, 1.22, elbowX - lean, elbowY - 0.31 * side, elbowZ - 1.22, 0.18, cloth)
     rod(elbowX, elbowY, elbowZ, u - elbowX, v - elbowY, w - elbowZ, 0.15, cloth)
+    if (gear && !gear.rough) {
+      const du = u - elbowX,
+        dv = v - elbowY,
+        dz = w - elbowZ
+      rod(
+        u - du * 0.4,
+        v - dv * 0.4,
+        w - dz * 0.4,
+        du * 0.29,
+        dv * 0.29,
+        dz * 0.29,
+        0.163,
+        gear.armor === 'mail' ? iron : dark,
+      )
+    }
     box(u, v, w - 0.08, 0.16, 0.139, 0.17, skin)
     if (reaching)
       for (const f of [-1, 0, 1])
@@ -487,7 +545,15 @@ export function figure(
       for (const d of [-0.09, 0, 0.09])
         box(lean + reach * 0.76 + d, 0.33, base + 0.05, 0.045, 0.27, 0.12, dark)
     }
-    box(lean + 0.215, 0.085 * side, 1.47, 0.038, 0.072, 0.077, wind ? 0xff9933 : iron)
+    box(
+      lean + (human ? 0.243 : 0.215),
+      0.085 * side,
+      1.47,
+      0.038,
+      0.072,
+      0.077,
+      wind ? 0xff9933 : iron,
+    )
   }
   if (!human && name === '黒騎士') {
     box(0.032, 0, 1.451, 0.487, 0.521, 0.318, iron)
@@ -497,24 +563,10 @@ export function figure(
       box(wind ? -0.141 : 0.011, 0.329 * j, 1.232, 0.489, 0.252, 0.228, 0x383841)
       box(wind ? -0.137 : 0.011, 0.329 * j, 1.233, 0.502, 0.269, 0.054, 0x887151)
     }
-  } else if (armored) box(lean, 0, 1.548, 0.48, 0.48, 0.073, iron)
-  if (human) {
-    box(-0.2, 0.03, 0.87, 0.17, 0.39, 0.43, wood)
-    box(-0.295, 0.04, 1.09, 0.043, 0.41, 0.12, oak)
-    box(-0.29, 0, 1.3, 0.35, 0.46, 0.09, trim)
-    box(-0.44, -0.07, 1.18, 0.25, 0.23, 0.07, trim)
-    box(0.195, 0, 0.94, 0.04, 0.121, 0.087, cream)
-  }
+  } else if (human && gear) dress(a, gear, lean, box, rod)
+  else if (armored) box(lean, 0, 1.548, 0.48, 0.48, 0.073, iron)
   if (off?.item === 'shield' || off?.item === 'buckler') {
-    const u = human && a.guard ? 0.5 : 0.13,
-      v = human && a.guard ? -0.11 : -0.39
-    const r = off.item === 'shield' ? 0.39 : 0.27
-    for (let i = -5; i <= 5; i++) {
-      const width = Math.sqrt(1 - (i * i) / 34) * r
-      box(u, v, 0.94 + (i * r) / 5, 0.109, width * 2, r / 5, i === -5 || i === 5 ? iron : 0xa96a35)
-    }
-    box(u + 0.057, v, 0.63, 0.05, 0.076, 0.62, iron)
-    box(u + 0.085, v, 0.88, 0.052, 0.18, 0.18, rock)
+    shield(off, human && !!a.guard, false, human && a.guard ? 0.46 : 0.09, box, rod)
   } else if (off?.item === 'torch') {
     rod(0.23, -0.34, 0.73, 0, 0, 0.72, 0.11, wood)
     if ((off.litUntil ?? 0) > g.time)
