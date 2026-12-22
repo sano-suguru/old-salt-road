@@ -1,3 +1,4 @@
+import { grist } from './grist'
 import { progressTicks } from '../game/machinery'
 import { saw } from './millrace'
 import { vent } from '../game/heat'
@@ -12,8 +13,8 @@ function currentOrder(g: Game, name: string) {
   return task?.name === name ? 1 - task.left / task.total : 0
 }
 
-// 軸が壁に入るよう水輪の二面を YZ 平面に立てる。壊れた羽板は補修まで掛けない。
-function wheel(p: Paint, b: Prop, phase: number) {
+// 水輪の二面を YZ 平面に立てる。壊れた羽板は補修まで掛けない。
+function wheel(p: Paint, g: Game, b: Prop, phase: number) {
   const { x, y } = b
   const z = 1.54,
     r = 1.33
@@ -28,11 +29,12 @@ function wheel(p: Paint, b: Prop, phase: number) {
   }
   for (const s of signs) {
     p.box(x - 1.49, y + s * 1.64, 0, 4.81, 0.22, 0.083, rock, mat.stone)
-    p.box(x + s * 0.77, y, 0.06, 0.23, 0.34, 1.78, beam)
-    p.rod(x + s * 0.77, y, 1.43, 0, -0.99, -1.28, 0.17, wood)
-    p.box(x + s * 0.77, y, z - 0.32, 0.34, 0.57, 0.51, iron)
+    p.box(x + s * 0.634, y, 0.06, 0.165, 0.34, 1.78, beam)
+    p.rod(x + s * 0.634, y, 1.43, 0, -0.99, -1.28, 0.17, wood)
+    p.box(x + s * 0.634, y, z - 0.32, 0.244, 0.57, 0.51, iron)
   }
-  p.box(x + 0.89, y, z - 0.15, 3.81, 0.29, 0.3, oak)
+  p.box(x, y, z - 0.15, 1.58, 0.29, 0.3, oak)
+  grist(p, g, b, phase)
   for (let i = 0; i < 16; i++) {
     const a = phase + (tau * i) / 16,
       u = r * Math.cos(a),
@@ -169,7 +171,7 @@ export function machine(p: Paint, g: Game, b: Prop) {
   const phase = machinePhase(p, g, b)
   switch (b.name) {
     case '水車':
-      wheel(p, b, (phase * tau * 5) / 32)
+      wheel(p, g, b, (phase * tau * 5) / 32)
       return
     case '製材台':
       saw(p, g, b, elapsed(p, g, b))
