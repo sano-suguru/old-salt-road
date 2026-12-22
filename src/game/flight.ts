@@ -490,7 +490,8 @@ export function fly(
     }
     if (!wyvern) {
       if (a.windup) return 'ground'
-      if (!local) return 'stop'
+      // 柱を失って徒歩で追っていた場合だけ、最後の目撃地点から帰る。
+      if (!local) return a.search || c.returnUntil !== undefined ? 'walk' : 'stop'
       if (think || g.tick < (f.awakeUntil ?? 0)) return returnToPost(g, a, f)
       return a.target ? 'walk' : 'ground'
     }
