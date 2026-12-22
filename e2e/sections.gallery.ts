@@ -349,7 +349,8 @@ for (const place of ['village', 'woods', 'chapel', 'siege', 'fort', 'town'] as c
           const before = bg.count
           render(...args)
           const all = readPixels(gl, 640, 360)
-          trim(bg, c.x, c.y, margin)
+          const center = args[19] ?? c
+          trim(bg, center.x, center.y, margin)
           render(...args)
           const shown = readPixels(gl, 640, 360)
           const at = shown.findIndex((pixel, i) => pixel !== all[i])

@@ -48,10 +48,8 @@ export class Paint extends Batch {
   private world: Game | undefined
   private cx = 0
   private cy = 0
-  private economy = false
-  farTree(x: number, y: number) {
-    return this.economy && (this.cx - x) ** 2 + (this.cy - y) ** 2 > 22 ** 2
-  }
+  // 小さな木は倍率を変えるまで同じ本数の枝で描く。移動中に幹ごと切り替えない。
+  simple = false
   used = 0
   lightLimit = 0
   start(camera: Camera, t: number, g?: Game) {
@@ -59,7 +57,7 @@ export class Paint extends Batch {
     this.world = g
     this.cx = g?.player.x ?? camera.x
     this.cy = g?.player.y ?? camera.y
-    this.economy = sparse(camera)
+    this.simple = sparse(camera)
     this.flash = camera.flash !== false
     this.count = 0
     if (this.planes) this.planes.count = this.planes.held = 0
