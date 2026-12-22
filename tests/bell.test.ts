@@ -156,12 +156,17 @@ test('雨の回廊と樋。乾いた床で休み、軒下から落水位置を�
   advanceLife(g, false, false)
   expect(g.player.wet).toBeLessThan(50)
   stand(g, 590, 1507)
+  const prior = g.noises.map((n) => ({ ...n }))
   operate(g, 'D-gutter', '鎖')
-  expect(g.noises.at(-1)).toMatchObject({ name: '落水', x: 593, y: 1506.5, radius: 12 })
+  // 教会と町では同じ刻に落ちる。列の末尾は町のままで、鎖を引いた一滴だけが移る。
+  expect(g.noises.filter((n) => n.floor === 0 && n.y === 1506.5 && n.name === '落水')).toEqual([
+    { name: '落水', x: 593, y: 1506.5, radius: 12, tick: g.tick, floor: 0 },
+  ])
+  expect(g.noises.filter((n) => n.y !== 1506.5)).toEqual(prior.filter((n) => n.y !== 1506.5))
   g.weather = '晴れ'
-  const count = g.noises.length
+  const heard = structuredClone(g.noises)
   operate(g, 'D-gutter', '戻す')
-  expect(g.noises.length).toBe(count)
+  expect(g.noises).toEqual(heard)
 })
 
 test('04・08A　前庭の綱と屋内の把手で同じ鐘を鳴らし、留め具と吊り木は屋内だけで扱う', () => {
