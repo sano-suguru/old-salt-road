@@ -4,7 +4,7 @@ import { landing } from './dock'
 import { begin, label } from './items'
 import { accessible, reserve } from './inventory'
 import { notify, pos, sound, type Game, type Pos, type Prop } from './model'
-import { blocked, nearby, relocate } from '../world/space'
+import { cartRadius, blocked, nearby, relocate } from '../world/space'
 import { water } from '../world/terrain'
 
 type Choice = { name: string; start: () => void }
@@ -218,7 +218,7 @@ function sail(g: Game, b: Prop, next: Pos) {
 
 function push(g: Game, b: Prop, next: Pos, at: Pos) {
   if (
-    blocked(g, next, 0.9) ||
+    blocked(g, next, cartRadius) ||
     blocked(g, at) ||
     water(next.x, next.y, g.template, g.generatorVersion) === 'ford'
   )
@@ -233,7 +233,7 @@ function push(g: Game, b: Prop, next: Pos, at: Pos) {
     )
     if (tile && tile !== 'bridge') return false
   }
-  return !nearby(g, next, 0.9).some((t) => t.kind === 'cart' && t !== b)
+  return !nearby(g, next, cartRadius).some((t) => t.kind === 'cart' && t !== b)
 }
 
 export function drive(g: Game, dx: number, dy: number, brake: boolean) {

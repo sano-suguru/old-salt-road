@@ -2,6 +2,9 @@ import type { Land, Pos, Prop } from '../game/model'
 import { water } from './terrain'
 export { inside } from './district'
 
+// 10B。幅1.4 mの荷車を押すには左右に各0.2 mの余裕が必要。
+export const cartRadius = 0.9
+
 // 地上と地下の4 m格子。広い部材も接する全セルに入れる。
 type Cells = Map<number, Prop[]>
 type Grid = {

@@ -299,10 +299,9 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
     }
     function mill() {
       go(at(569, 1510), false)
-      if (pilgrim) {
-        stand(480, true)
-        recover()
-      }
+      // 水車と石壁の間に入る前に、街道へ寄ってくる元衛兵を広場で迎え撃つ。
+      stand(480, true)
+      recover()
       // 雨の遠征後は一撃も耐えられないことがある。死者が構えたら
       // 戸口で一歩引き、振り終えてから水車の壁まで戻る。
       go(at(569.64, 1514.92), false)
@@ -473,7 +472,8 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
       }
       if (id === 'A' || id === 'F') {
         if (id === 'F') {
-          if (pilgrim) stand(300, true)
+          // 鎖の先の狭い点検廊へ走り込む前に、階段側で間合いを取りながら死者を迎え撃つ。
+          stand(300, true)
           floor([-5, 2])
           expect(act('点検廊の鎖', '鎖を外す').open).toBe(true)
           floor([-6, 0])
@@ -481,7 +481,10 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
           floor([-6, -1.5], [0, -2.8])
           if (!carrying('mallet')) take(what('木箱'), 'mallet')
           take(what('木箱'), 'rope')
-          floor([7, -1.5], [11, 0])
+          if (pilgrim) {
+            // 遅い到着では柱の手前で挟まれる。木箱を東から回って北壁の際を抜ける。
+            floor([1.25, -3.4], [1.25, -5], [9.5, -5], [10, -2], [11, 0])
+          } else floor([7, -1.5], [11, 0])
         } else floor([-6, -1.5], [8, -1.5], [11, 0])
       }
       if (id === 'B') floor([-2, 2], [2, -2], [7, -2], [11, 0])
@@ -546,6 +549,9 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
           path([-20, -17], [7, -17], [14, -10])
           visit('B-h0', 'longbow', true)
           path([7, -4], [7, -17], [14, -17])
+          // 軒下へ駆け込む前に、巣を離れて南へ飛び出す個体を確かめる。
+          path([14, -19.4])
+          for (let i = 0; i < 30; i++) wait(at(1494, 355))
           visit('B-h1', 'greatsword')
           path([7, -17], [7, 0])
         }
@@ -616,7 +622,7 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
         if (carrying('shield')?.slot !== 'off') toggle('shield')
         toggle('sword')
         if (pilgrim) {
-          // 舟を直してから堤へ戻り、霧の出る翌朝4時を待つ。
+          // 堤の鬼火を見た後、舟を直してから夜明けの天候の変わり目まで待つ。
           path([0, 36], [19, 36])
           while (g.tick < 63000 && g.player.hp > 0) wait(g.spawn)
           path([19, 38.3], [19, 36], [0, 36], [0, 43.5])

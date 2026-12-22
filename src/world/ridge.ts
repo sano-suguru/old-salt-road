@@ -1,6 +1,6 @@
 import type { Land, Pos, Prop } from '../game/model'
 import { InvalidLayout } from './alternative'
-import { blocked } from './space'
+import { cartRadius, blocked } from './space'
 import { at } from './terrain'
 
 // 北端から南の車道の手前まで続く二本の岩稜。道の上にだけ通行制限を
@@ -53,7 +53,8 @@ export function ridge(g: Land, id: string, pass: Pos) {
 // 直進だけの検査では最初の柵の脇を回り込めてしまう。
 export function checkRidge(g: Land, objects: Map<string, Prop>, id: string, pass: Pos) {
   const key = 'road-' + id + '-4-'
-  if (blocked(g, pass) || !blocked(g, pass, 0.9)) throw new InvalidLayout('切通しの幅が不正 ' + id)
+  if (blocked(g, pass) || !blocked(g, pass, cartRadius))
+    throw new InvalidLayout('切通しの幅が不正 ' + id)
   for (const dir of [-1, 1]) {
     let previous = objects.get(key + 'edge' + dir)
     for (let i = 0; previous?.hp; i++) {
@@ -61,7 +62,7 @@ export function checkRidge(g: Land, objects: Map<string, Prop>, id: string, pass
       if (!next) break
       if (
         Math.abs(next.x - previous.x) > (next.w + previous.w) / 2 ||
-        (next.y - previous.y) * dir - (next.h + previous.h) / 2 >= 1.8
+        (next.y - previous.y) * dir - (next.h + previous.h) / 2 >= 2 * cartRadius
       )
         throw new InvalidLayout('岩稜に荷車が通る隙間 ' + id)
       previous = next

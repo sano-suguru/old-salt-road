@@ -21,7 +21,7 @@ import { advanceItems, cancelWork, kit, mass, isBulky } from './items'
 import { fight } from './combat'
 import { advanceLife, replacement } from './life'
 import { drive, wreck } from './transport'
-import { addProp, blocked, clearBag, gap, move, nearby } from '../world/space'
+import { cartRadius, addProp, blocked, clearBag, gap, move, nearby } from '../world/space'
 import { water } from '../world/terrain'
 import { generatorVersion } from '../world/version'
 import { collapse } from './build'
@@ -255,6 +255,16 @@ export function door(g: Game, b: Prop) {
   }
   if (b.open && [g.player, ...g.actors].some((a) => a.hp > 0 && gap(a, b) < 0.3)) {
     notify(g, '戸口に誰かいる')
+    return
+  }
+  // 荷車の中心から閉めた戸まで、押して通る時と同じ余白が必要。
+  if (
+    b.open &&
+    nearby(g, b, Math.max(b.w, b.h) / 2 + cartRadius).some(
+      (t) => t.kind === 'cart' && gap(t, b) < cartRadius,
+    )
+  ) {
+    notify(g, '戸口に荷車がある')
     return
   }
   b.open = !b.open
