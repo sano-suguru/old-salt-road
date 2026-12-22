@@ -9,7 +9,8 @@ import { atRisk } from './ui/neighbors'
 import { canTrade } from './game/village'
 import { meter } from '../e2e/meter'
 import { Motion, Budget, FrameClock } from './view/motion'
-import { createScene } from './view/scene'
+import { depthLimit } from './view/planes'
+import type { createScene } from './view/scene'
 import { pointer, viewport } from './view/pixels'
 import { lookAhead, missile, pick } from './view/aim'
 import { projection } from './view/projection'
@@ -46,6 +47,9 @@ const write = (id: string, text: string) => {
   if (el.textContent !== text) el.textContent = text
 }
 const gl = canvas.getContext('webgl2', { antialias: false, alpha: false })
+let painter: typeof createScene | undefined
+const tooSmall = '描画用の画像を確保できません。'
+let unavailable = ''
 let scene: ReturnType<typeof createScene> | undefined
 // 復旧時に窓が小さければ、描画できる大きさに戻るまで最初の転送を待つ。
 let needsFrame = false
@@ -312,14 +316,45 @@ function showTitle() {
   paused = true
   hud.hidden = true
   backdrop.hidden = false
-  title(enter, () => !!scene)
+  title(enter, () => (!gl || gl.isContextLost() ? 'WebGL 2 が使えません。' : unavailable), prepare)
+}
+// タイトル時点でWebGL 2を確認し、風景と断面は地図の生成・読込に合わせて用意する。
+// 読込失敗時は保存に進まない。書き出しと設定には描画器を必要としない。
+async function prepare() {
+  if (!gl || gl.isContextLost() || unavailable) return false
+  if (scene) return true
+  let timer: number | undefined
+  try {
+    // 遅れて届いた風景で、別の枠を選択中の画面を切り替えない。
+    painter ??= (
+      await Promise.race([
+        import('./view/scene'),
+        new Promise<never>((_, reject) => {
+          timer = window.setTimeout(() => reject(new Error('風景の応答待ち')), 60000)
+        }),
+      ])
+    ).createScene
+    if (!scene && !gl.isContextLost()) init()
+    return !!scene
+  } catch {
+    unavailable = '風景を読み込めませんでした。接続を確かめてください。'
+    return false
+  } finally {
+    clearTimeout(timer)
+  }
 }
 function init() {
   hasPicture = false
   try {
-    if (gl) scene = createScene(gl)
+    if (!gl) return
+    if (painter) {
+      scene = painter(gl)
+      unavailable = ''
+    } else if (!depthLimit(gl)) unavailable = tooSmall
+    else if (unavailable === tooSmall) unavailable = ''
   } catch (e) {
     console.error(e)
+    unavailable = '描画の準備に失敗しました。'
     scene = undefined
   }
 }
@@ -376,9 +411,12 @@ function verifyFrame() {
     cx = game.player.x
     cy = game.player.y
     scene(game, { ...appearance(), x: cx, y: cy, alpha: 0 })
-    hasPicture = true
     // 復旧直後の一枚だけ調べる。毎フレームのGPU同期は避ける。
     if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR) scene = undefined
+    else {
+      hasPicture = true
+      backdrop.hidden = true
+    }
   } catch (e) {
     console.error(e)
     scene = undefined
@@ -387,10 +425,11 @@ function verifyFrame() {
 function restore() {
   if (!gl || gl.isContextLost()) return
   init()
-  needsFrame = !!scene
+  needsFrame = !!scene || !game
   resize()
-  if (!game) showTitle()
-  else pause()
+  // 応答待ちの枠を再度選べると、古い応答で進行中の旅を上書きし得る。
+  if (game) pause()
+  else if (!menu.querySelector('.busy')) showTitle()
 }
 canvas.addEventListener('webglcontextrestored', restore)
 window.addEventListener('blur', () => {
@@ -915,6 +954,9 @@ cover(backdrop)
 init()
 resize()
 if (import.meta.env.MODE === 'measure') {
-  void import('../e2e/measure').then(({ measure }) => measure(gl!, enter, pause))
+  void Promise.all([prepare(), import('../e2e/measure')]).then(([ok, { measure }]) => {
+    if (!ok) throw Error('計測用の画面を準備できません')
+    return measure(gl!, enter, pause)
+  })
 } else showTitle()
 requestAnimationFrame(frame)
