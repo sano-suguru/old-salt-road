@@ -83,11 +83,11 @@ export function chooseJob(d: HTMLElement, again: boolean) {
   select(0)
   return () => roles[current]!.name
 }
-export function title(play: Launch, available: () => boolean) {
+export function title(play: Launch, failure: () => string, prepare: () => Promise<boolean>) {
   const screen = document.querySelector<HTMLElement>('#cover')!
   screen.hidden = false
   menu.className = 'title'
-  const again = () => title(play, available)
+  const again = () => title(play, failure, prepare)
   let writable = true
   let saves: Awaited<ReturnType<typeof store.list>> = []
   function problem(e: unknown, back = again) {
@@ -96,13 +96,29 @@ export function title(play: Launch, available: () => boolean) {
     return d
   }
 
+  function unavailable() {
+    const d = problem(
+      (failure() || '描画の準備に失敗しました。') + '記録は「世界を選ぶ」から書き出せます。',
+    )
+    d.append(button('再読み込み', () => location.reload()))
+  }
   async function read(selected: (typeof saves)[number], prior = false, exporting = false) {
     const n = selected.slot
     try {
-      const saved = await store.load(n, prior, selected)
+      if (!exporting) {
+        if (failure()) {
+          unavailable()
+          return
+        }
+        busy('記録を読み込んでいます')
+      }
+      const [saved, ready] = await Promise.all([
+        store.load(n, prior, selected),
+        exporting || prepare(),
+      ])
       if (exporting) download(saved)
-      else if (available()) play(saved, n)
-      else problem('WebGL 2 が必要です。ブラウザの描画設定を確かめてください。')
+      else if (ready && !failure()) play(saved, n)
+      else unavailable()
     } catch (e) {
       // 他のタブの復旧後に、古い案内から更新済みの枠の前世代を開かない。
       if (e instanceof store.ChangedSelection) {
@@ -140,10 +156,18 @@ export function title(play: Launch, available: () => boolean) {
         error.textContent = '0〜4294967295の整数を指定してください'
         return
       }
+      if (failure()) {
+        unavailable()
+        return
+      }
       const id = raw ? Number(raw) : crypto.getRandomValues(new Uint32Array(1))[0]!
       busy('谷に道を通しています')
       try {
-        const land = await make(n, id)
+        const [land, ready] = await Promise.all([make(n, id), prepare()])
+        if (!ready || failure()) {
+          unavailable()
+          return
+        }
         const g = start(land, id, job())
         await store.save(n, g, true)
         play(g, n)
@@ -170,7 +194,7 @@ export function title(play: Launch, available: () => boolean) {
       if (!head) {
         if (!writable) continue
         const add = button('新しい世界を作る', () => create(n))
-        add.disabled = !available()
+        add.disabled = !!failure()
         const file = element('input')
         file.type = 'file'
         file.accept = '.json'
@@ -228,13 +252,9 @@ export function title(play: Launch, available: () => boolean) {
             },
             'minor',
           )
-          entry.append(
-            row(
-              button('読み込む', () => void read(head)),
-              backup,
-              erase,
-            ),
-          )
+          const load = button('読み込む', () => void read(head))
+          load.disabled = !!failure()
+          entry.append(row(load, backup, erase))
         }
       }
       d.append(entry)
@@ -259,9 +279,9 @@ export function title(play: Launch, available: () => boolean) {
     button('設定', () => options(again)),
   )
   menu.replaceChildren(intro)
-  if (!available())
+  if (failure())
     intro.append(
-      element('p', 'WebGL 2 が使えません。記録の書き出しは可能です。'),
+      element('p', failure() + '記録の書き出しは可能です。'),
       button('描画を再試行', () => location.reload()),
     )
   void store
@@ -269,7 +289,7 @@ export function title(play: Launch, available: () => boolean) {
     .then(store.list)
     .then((list) => {
       saves = list
-      resume.disabled = !list.length || !available()
+      resume.disabled = !list.length || !!failure()
       select.disabled = false
       if (!list.length) select.classList.add('primary')
     })

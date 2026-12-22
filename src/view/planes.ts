@@ -1,3 +1,4 @@
+import { layers as bodyLayers } from './slices'
 import { size, mat } from './palette'
 
 // 20。地形の配列の後ろを使う。小物用の層は等寸で、使う矩形だけを転送する。
@@ -5,6 +6,13 @@ import { size, mat } from './palette'
 export const base = Object.keys(mat).length
 // 最初の配列だけに共通素材を置き、追加分では家具のための8層だけを確保する。
 export const capacity = (limit: number) => Math.min(base + 8, limit)
+// タイトルと復旧時にも確認する。まだ材質や描画先は作らない。
+export function depthLimit(gl: WebGL2RenderingContext) {
+  const layers = capacity(gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS))
+  const side = gl.getParameter(gl.MAX_TEXTURE_SIZE)
+  return layers >= Math.max(base + 1, bodyLayers) && side >= Math.max(size, 1024) ? layers : 0
+}
+
 export type Plane = {
   z: number
   w: number
