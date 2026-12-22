@@ -1,0 +1,151 @@
+import { expect, type Page } from '@playwright/test'
+import { writeFile } from 'node:fs/promises'
+import { test } from './turn'
+
+for (const seed of [518, 4]) {
+  test('09A　村の巣穴と河岸の畦　種' + seed, async ({ page }, info) => {
+    test.slow()
+    await page.goto('/e2e/frames.ts')
+    const frames = await page.evaluate(async (id) => {
+      const { start, step } = await import('../src/game/simulation.ts')
+      const { generate } = await import('../src/world/land.ts')
+      const { readPixels } = await import('./frames.ts')
+      const { createScene } = await import('../src/view/scene.ts')
+      const { at } = await import('../src/world/terrain.ts')
+      const { blocked } = await import('../src/world/space.ts')
+      const g = start(generate(id), id, '弓兵')
+      const canvas = document.createElement('canvas')
+      canvas.width = 640
+      canvas.height = 360
+      const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true })!
+      const draw = createScene(gl)
+      const photos = []
+      for (const spot of id === 518 ? [0, 1, 2, 3] : [4]) {
+        const hare = g.actors.find((v) => v.id === 'D-hare' + spot)
+        const aim = hare?.home ?? at(553, 1498.36)
+        const camera = { x: aim.x - 1.5, y: aim.y + 0.5, k: 24, angle: 30, low: false, alpha: 0 }
+        Object.assign(g.player, at(aim.x - (hare ? 8.1 : 1.7), aim.y), { angle: 0 })
+        if (blocked(g, g.player)) throw Error('足場' + spot)
+        for (const tick of hare ? [0, 20, 70] : [0]) {
+          if (tick)
+            for (let i = tick === 20 ? 0 : 20; i < tick; i++)
+              step(g, {
+                x: i < 32 ? 1 : 0,
+                y: 0,
+                aim,
+                run: false,
+                guard: false,
+                push: false,
+                attack: false,
+              })
+          for (const angle of tick === 70 ? [30, 120, 210, 300] : [30]) {
+            draw(g, { ...camera, angle })
+            const image = canvas.toDataURL().split(',')[1]!
+            // 逃げた兎のいる画面を保存した後、比較用にその一匹だけを絵から除く。
+            let changed = 0
+            if (hare && tick === 70) {
+              const withHare = readPixels(gl, 640, 360)
+              draw({ ...g, actors: g.actors.filter((a) => a !== hare) }, { ...camera, angle })
+              const empty = readPixels(gl, 640, 360)
+              for (let n = 0; n < withHare.length; n++)
+                if (Math.abs((withHare[n]! & 255) - (empty[n]! & 255)) > 40) changed++
+            }
+            photos.push({
+              changed,
+              check: tick === 70,
+              key: spot + '-' + tick + (angle === 30 ? '' : '-' + angle),
+              image,
+              x: hare?.x,
+              y: hare?.y,
+            })
+          }
+        }
+      }
+      return photos
+    }, seed)
+    console.log(frames.map(({ key, x, y, changed }) => [key, x, y, changed]))
+    await Promise.all(
+      frames.map((f) => writeFile(info.outputPath(f.key + '.png'), Buffer.from(f.image, 'base64'))),
+    )
+    expect(frames).toHaveLength(seed === 518 ? 24 : 1)
+    for (const f of frames) if (f.check) expect(f.changed, f.key).toBeGreaterThan(12)
+  })
+}
+
+async function arrive(page: Page, seed: number) {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.clock.install()
+  await page.goto('/')
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
+  await click('世界を選ぶ')
+  await click('新しい世界を作る')
+  await page.getByLabel('シード').fill(String(seed))
+  await click('弓兵')
+  await click('石橋村へ')
+  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
+  await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 60000))
+}
+
+// 09A。南の巣の南西から近づき、逃げた後に残る穴の縁を調べる。
+test('石橋村の外れで兎を追い、巣穴を調べる', async ({ page }, info) => {
+  test.slow()
+  await arrive(page, 518)
+  await page.evaluate(() => {
+    const g = window.road
+    const a = g.actors.find((v) => v.id === 'D-hare1')!
+    Object.assign(g.player, {
+      x: a.home.x - 8.14 * Math.cos(Math.PI / 6),
+      y: a.home.y + 8.14 * Math.sin(Math.PI / 6),
+    })
+  })
+  async function frames(n: number) {
+    // oxlint-disable-next-line no-await-in-loop
+    for (let i = 0; i < n; i++) await page.clock.fastForward(135)
+  }
+  const shoot = (label: string) => page.screenshot({ path: info.outputPath(label + '.png') })
+  const where = () =>
+    page.evaluate(() => {
+      const g = window.road
+      const a = g.actors.find((v) => v.id === 'D-hare1')!
+      return {
+        step: g.tick,
+        x: g.player.x,
+        y: g.player.y,
+        hareX: a.x,
+        hareY: a.y,
+        fromDen: Math.hypot(a.x - a.home.x, a.y - a.home.y),
+      }
+    })
+  await frames(1)
+  await shoot('wait')
+  expect((await where()).fromDen).toBe(0)
+  await page.keyboard.down('ShiftLeft')
+  await page.keyboard.down('d')
+  await frames(5)
+  await shoot('flee')
+  await frames(8)
+  await page.keyboard.up('d')
+  await page.keyboard.up('ShiftLeft')
+  await frames(1)
+  await shoot('den')
+  const result = await where()
+  console.log(result)
+  expect(result.fromDen).toBeGreaterThan(2)
+  await expect(page.locator('#prompt')).toContainText('兎の巣')
+  await page.keyboard.press('e')
+  await frames(1)
+  await shoot('trail')
+  await expect(page.locator('#notice')).toContainText('穴の縁')
+})
+
+test('河岸道で穂の札を読む', async ({ page }, info) => {
+  test.slow()
+  await arrive(page, 4)
+  await page.evaluate(() => Object.assign(window.road.player, { x: 553.76, y: 1498.47 }))
+  await page.clock.fastForward(135)
+  await expect(page.locator('#prompt')).toContainText('麦穂の立て札を読む')
+  await page.keyboard.press('e')
+  await page.clock.fastForward(135)
+  await expect(page.locator('#notice')).toContainText('井戸の南の畦')
+  await page.screenshot({ path: info.outputPath('wheat.png') })
+})

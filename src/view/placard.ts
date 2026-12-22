@@ -38,6 +38,15 @@ const wheel = carve([
   '.##.#.##.',
   '..#####..',
 ])
+const wheat = carve([
+  '....#....',
+  '.##.#.##.',
+  '..##.##..',
+  '....#....',
+  '..#.#.#..',
+  '...###...',
+  '....#....',
+])
 const boat = carve([
   '....#....',
   '....##...',
@@ -64,10 +73,11 @@ export function placard(p: Paint, b: Prop, player: Pos, attackers?: readonly Pos
   const y = b.y + (ford ? 0.074 : 0)
   const fire = b.id[0] === 'A'
   const cart = b.id[0] === 'E'
-  const sign = ford ? rope : fire ? flame : cart ? wheel : boat
+  const crop = b.id === 'D-lane-note'
+  const sign = crop ? wheat : ford ? rope : fire ? flame : cart ? wheel : boat
   const ochre = 0xffbd4d
-  const base = ford ? 0x2d4a51 : fire ? 0x783729 : cart ? 0x62472a : 0x275965
-  const pigment = ford || fire ? ochre : cream
+  const base = crop ? 0x224127 : ford ? 0x2d4a51 : fire ? 0x783729 : cart ? 0x62472a : 0x275965
+  const pigment = crop || ford || fire ? ochre : cream
   const side = Math.sign(p.cos)
   // 軒先は店番の肩と並ぶ。東へ少し寄せ、頭一つ低く据える。
   const size = ford ? 1 : 0.83

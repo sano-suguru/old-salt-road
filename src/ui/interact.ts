@@ -49,6 +49,7 @@ export function reach(g: Game) {
     const pier = props.findIndex((b) => b.kind === 'sign' && b.name === '桟橋')
     if (pier !== -1) props.splice(pier, 1)
   }
+  // 巣の上で射た獲物を先に表示し、短押しで解体も巣穴も選べるようにする。
   const priority = (s: Prop | Actor) =>
     'kind' in s
       ? s.id === p.ride
@@ -58,7 +59,7 @@ export function reach(g: Game) {
           : ['wall', 'window', 'post'].includes(s.kind)
             ? 2 + gap(p, s)
             : gap(p, s)
-      : s.hp > 0
+      : s.hp > 0 || (s.name === '兎' && props.some((b) => b.name === '兎の巣'))
         ? -1
         : distance(p, s)
   return [...props, ...actors].toSorted((a, b) => priority(a) - priority(b))

@@ -1,3 +1,4 @@
+import { sinB, cosB } from './projection'
 import { deck, logs } from './surfaces'
 import { thicket } from '../game/hare'
 import type { Prop } from '../game/model'
@@ -159,14 +160,17 @@ export function huntSigns(p: Paint, visible: Prop[]) {
   for (const b of visible) {
     if (b.kind === 'tree' && b.hp && !b.floor) {
       const brush = thicket(b)
+      // 刈った草のくぼみへ潜る。背と耳を隠し切らず、寝ている獲物の尾も残す。
+      const hollow = b.id.startsWith('D-copse-')
       for (let i = 0; i < 6; i++) {
         const a = 2.4 * i
+        const height = hollow ? 0.14 + 0.095 * noise(i, b.x) : 0.36 + 0.32 * noise(i, b.x)
         p.sprite(
           brush.x + 0.3 * Math.cos(a),
           brush.y + 0.3 * Math.sin(a),
           0.04,
-          0.59,
-          0.36 + 0.32 * noise(i, b.x),
+          hollow ? 0.39 : 0.59,
+          height,
           tone(0x657e34, 0.7 + 0.57 * noise(i, b.y)),
           mat.leaf,
         )
@@ -241,5 +245,88 @@ export function huntSigns(p: Paint, visible: Prop[]) {
             )
       }
     }
+  }
+}
+
+// 果樹園の縁は薪を切った後のひこばえ。村の北は幹を残し、枝の方を落とした楡。
+// 巣から見た奥へ枝を張らせ、手前は兎が隠れる低い下草だけにする。
+export function coppice(p: Paint, b: Prop, cut: boolean) {
+  const { x, y } = b
+  const brush = thicket(b)
+  const angle = (b.angle ?? 0) + Math.PI
+  const high = y < 1510
+  const shoots = high ? 4 : 7
+  const h = (high ? 0.9 : 0.36) + noise(x, y) * 0.56
+  const leaves = high ? 0x5e843f : 0x76863a
+  const top = cut ? 0.42 : h
+  p.box(x, y, 0, 0.36, 0.34, top, beam, mat.wood)
+  p.box(x, y, top, 0.28, 0.28, 0.052, oak)
+  for (let i = 0; i < shoots; i++) {
+    const a = angle + (noise(x, i) - 0.5) * 3.7
+    const r = 0.38 + noise(y, i) * 0.88
+    const dx = Math.cos(a) * r,
+      dy = Math.sin(a) * r
+    p.rod(x, y, 0.22, -dx * 0.4, -dy * 0.4, -0.21, 0.12, dark)
+    if (cut) {
+      if (i < 2) {
+        p.rod(x, y, 0.28, dx * 0.52, dy * 0.52, 0.19, 0.092, beam)
+        p.sprite(
+          x + dx * 0.55,
+          y + dy * 0.55,
+          0.26,
+          0.66,
+          0.44,
+          tone(leaves, 0.81 + i * 0.22),
+          mat.leaf,
+        )
+      }
+      continue
+    }
+    const z = h + 0.2 + noise(x + y, i) * (high ? 1.4 : 0.7)
+    p.rod(x, y, h * 0.47, dx * 0.73, dy * 0.73, z - h * 0.47, 0.096, beam)
+    for (let j = 0; j < 4; j++) {
+      const u = dx * (0.62 + j * 0.13)
+      const v = dy * (0.62 + j * 0.13)
+      const height = 0.62 + noise(i + x, j) * 0.66
+      // 草にかぶる手前の枝葉だけ幅を抑える。兎がいない時も同じ木立になる。
+      const foot = z - height * 0.55 + noise(y + j, i) * 0.22
+      const bx = x + u - brush.x,
+        by = y + v - brush.y
+      const front = bx * p.sin + by * p.cos
+      let width = 0.88 + noise(i + y, j) * 0.53
+      if (
+        front > 0 &&
+        foot * cosB - front * sinB < 0.49 &&
+        (foot + height) * cosB - front * sinB > 0.07
+      ) {
+        width = Math.min(width, 2 * (Math.abs(bx * p.cos - by * p.sin) - 0.24))
+        if (width < 0.3) continue
+      }
+      p.sprite(
+        x + u,
+        y + v,
+        foot,
+        width,
+        height,
+        tone(leaves, 0.83 + noise(i, j) * 0.48 - u * 0.15 + v * 0.12),
+        mat.leaf,
+      )
+    }
+  }
+  for (let i = 0; i < 10; i++) {
+    const d = 0.42 + noise(i, x) * 0.28
+    const u = x + Math.cos(i * 2.4) * d,
+      v = y + Math.sin(i * 2.4) * d
+    p.ground(u, v, 0.011, 0.38, 0.48, tone(0x72613a, 0.72 + noise(i, x) * 0.32), mat.leaf, i)
+    if (i % 2 === 0)
+      p.sprite(
+        (brush.x + u) * 0.5,
+        (brush.y + v) * 0.5,
+        0,
+        0.57,
+        0.29,
+        tone(leaves, 0.66 + noise(i, y) * 0.37),
+        mat.leaf,
+      )
   }
 }

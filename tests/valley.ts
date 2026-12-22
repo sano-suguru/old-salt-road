@@ -12,8 +12,8 @@ import { validLoadout } from '../src/game/catalog'
 import design from '../data/design.json'
 import ecology from '../data/ecology.json'
 import { generateWithSurvey } from '../src/world/land'
-import { distance, region, type Land } from '../src/game/model'
-import { barrier, blocked, cartRadius, inside } from '../src/world/space'
+import { distance, region, type Land, type Prop } from '../src/game/model'
+import { barrier, blocked, cartRadius, inside, nearby } from '../src/world/space'
 import { at, centre } from '../src/world/terrain'
 import { checkArmory } from './armory'
 
@@ -27,11 +27,18 @@ const loadouts = [
 // 検査対象を別の配列に写さず、設備と資源は一度の走査で地域ごとに数える。
 export function checkCounts(g: Land) {
   const ids = new Set<string>()
+  const dens: Prop[] = []
+  let grain = 0
   const wells = new Map<string, number>(),
     apples = new Map<string, number>()
   let count = g.props.length + g.houses.length + g.actors.length
   for (const p of g.props) {
     ids.add(p.id)
+    if (p.kind === 'grain' && p.hp > 0) {
+      assert.equal(region(p), 'D')
+      grain++
+    }
+    if (p.kind === 'sign' && p.name === '兎の巣' && p.hp > 0) dens.push(p)
     if (p.kind === 'well' && !p.house) {
       const area = region(p)
       wells.set(area, (wells.get(area) ?? 0) + 1)
@@ -48,6 +55,34 @@ export function checkCounts(g: Land) {
       for (const item of b.items) ids.add(item.id)
     }
   assert.equal(ids.size, count)
+  assert.equal(grain, 6)
+  assert.equal(dens.length, 8)
+  for (const area of ['A', 'D']) {
+    const nests = dens.filter((b) => region(b) === area)
+    const hares = g.actors.filter((a) => a.name === '兎' && region(a) === area)
+    assert.equal(nests.length, 4)
+    assert.equal(hares.length, 4)
+    for (const b of nests) {
+      assert.equal(
+        hares.filter((a) => distance(a.home, b) === 0 && distance(a, b) === 0).length,
+        1,
+        b.id,
+      )
+      assert(!blocked(g, b), b.id)
+      if (area === 'D') {
+        const trees = nearby(g, b, 7).filter(
+          (t) => t.kind === 'tree' && t.hp > 0 && t.id.startsWith('D-copse-'),
+        )
+        assert.equal(trees.length, 3, b.id)
+        // 真横に並んだ三本で済ませず、どの方向から来ても奥へ回れること。
+        const rays = trees.map((t) => Math.atan2(t.y - b.y, t.x - b.x)).toSorted((a, c) => a - c)
+        for (let i = 0; i < rays.length; i++) {
+          const next = rays[i + 1] ?? rays[0]! + 2 * Math.PI
+          assert(next - rays[i]! < Math.PI, b.id)
+        }
+      }
+    }
+  }
   for (const area of design.regions) {
     assert.equal(g.houses.filter((h) => region(h) === area.id).length, area.buildings)
     assert.equal(g.actors.filter((a) => a.id.startsWith(area.id + '-dead')).length, area.undead)
