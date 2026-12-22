@@ -102,3 +102,23 @@ it('20C 井戸と運河、浸水した舟の水だけを毎回反射用の範囲
   expect(samples[3]).toBeGreaterThan(samples[2]!)
   expect(samples[4]).toBe(samples[3])
 })
+
+it('10B 石橋村の戸の前で荷車を修理する位置から、戸と隣の木壁を一緒に低くする', () => {
+  const g = start(generate(518), 518, '従士')
+  Object.assign(g.player, { x: 524, y: 1513.5248993975918 })
+  const door = g.props.find((b) => b.id === 'D-h1-0')!
+  const wall = g.props.find((b) => b.id === 'D-h1-5')!
+  door.open = false
+  const draw = compose((...args) => {
+    const p = args[0]
+    if (!(p instanceof Paint)) throw Error('描画対象がない')
+    expect(p.cover!.cut.has(door.id)).toBe(true)
+    expect(p.cover!.cut.has(wall.id)).toBe(true)
+    expect(p.cover!.cut.has('D-h1-6')).toBe(true)
+  })
+  for (const dx of [0, 0.01, -0.02]) {
+    g.player.x = 524 + dx
+    draw(g, { x: g.player.x, y: g.player.y, k: 16, angle: 30, alpha: 0, low: true })
+  }
+  expect(door.open).toBe(false)
+})

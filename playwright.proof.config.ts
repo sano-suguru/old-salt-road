@@ -9,6 +9,7 @@ export default defineConfig({
   testDir: './e2e',
   testMatch: [
     'torch.gallery.ts',
+    'stairs.gallery.ts',
     'awning.gallery.ts',
     'hazards.gallery.ts',
     'proof.gallery.ts',

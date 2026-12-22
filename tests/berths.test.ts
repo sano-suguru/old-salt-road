@@ -1,3 +1,4 @@
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { equip, transfer, work, use } from '../src/game/items'
 import { distance, pos, region, type Game, type Prop, type Actor } from '../src/game/model'
@@ -175,6 +176,11 @@ for (const [site, area, kind, x, y] of [
       expect(b.stage).toBe(0)
       const original = pos(b)
       prepare(g, site, b)
+      expect(reach(g)[0]).toBe(b)
+      if (process.env.OSR_PORTS) {
+        mkdirSync('coverage/ports', { recursive: true })
+        writeFileSync('coverage/ports/' + site + '.json', JSON.stringify(g))
+      }
       act(g, b, 'を直す', boat ? 10 : 12)
       expect(b.hp, g.notice).toBe(60)
       transfer(g, 'start-flint', b)

@@ -88,6 +88,14 @@ export function compose(draw: ReturnType<typeof pipeline>) {
     const ride = player.ride
       ? visible.find((b) => b.id === player.ride && (b.kind === 'cart' || b.kind === 'boat'))
       : undefined
+    const vehicle =
+      ride ??
+      visible.find(
+        (b) =>
+          (b.kind === 'cart' || b.kind === 'boat') &&
+          distance(b, player) <= 1.8 &&
+          !barrier(g, player, b, 'sight'),
+      )
     const cut = new Set<string>()
     // 視線の通る構えだけを対象にする。壁越しの敵に反応して木を透かさない。
     const attackers = g.actors.filter(
@@ -117,12 +125,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
         (h.id === 'D-h6' &&
           !player.floor &&
           obscures(p, player, { ...h, w: h.w + 2.4, h: h.h + 2.4 }, 8)) ||
-        (!h.floor &&
-          [0, 1, 2, 3, 4, 5, 6].some(
-            (i) =>
-              Math.abs(player.x + p.sin * i - h.x) < h.w / 2 + 0.18 &&
-              Math.abs(player.y + p.cos * i - h.y) < h.h / 2 + 0.18,
-          ))
+        (!h.floor && (obscures(p, player, h, 6) || (vehicle && obscures(p, vehicle, h, 6, 0.77))))
       if (open) cut.add(h.id)
     }
     // 納骨堂や搬入口には家屋の指定がない。視線に入った壁・柱だけを低くする。
@@ -133,7 +136,9 @@ export function compose(draw: ReturnType<typeof pipeline>) {
         b.house !== current?.id &&
         cut.has(b.house) &&
         (b.kind === 'door' || b.kind === 'wall' || b.kind === 'stone' || b.kind === 'window') &&
-        (obscures(p, player, b, 4) || attackers.some((a) => obscures(p, a, b, 4)))
+        (obscures(p, player, b, 4, 0.31) ||
+          (vehicle && obscures(p, vehicle, b, 4, 0.77)) ||
+          attackers.some((a) => obscures(p, a, b, 4)))
       )
         cut.add(b.id)
       if (

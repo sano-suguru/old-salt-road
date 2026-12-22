@@ -136,3 +136,29 @@ test('離岸した最初の一歩から積み降ろしを止め、水面に荷�
   transfer(g, id, b)
   expect(b.items.map((s) => s.id)).toEqual(['drift', id])
 })
+
+for (const [name, kind, logs, slots] of [
+  ['荷車', 'cart', 12, 16],
+  ['川舟', 'boat', 20, 24],
+] as const) {
+  test('10B　' + name + 'の重量と枠の上限を受け渡し・読込の両方で守る', () => {
+    // 丸太は1本5 kg。革袋は軽いので枠数だけを調べる。
+    const g = savedVillage()
+    const b = g.props[0]!
+    Object.assign(b, { kind, name })
+    if (kind === 'boat') g.props.push({ ...b, id: 'pier', kind: 'sign', name: '桟橋', items: [] })
+    for (const [item, n, message] of [
+      ['log', logs, '上限'],
+      ['flask', slots, '空きがない'],
+    ] as const) {
+      b.items = Array.from({ length: n }, (_, i) => stack('load-' + i, item))
+      expect(parse(JSON.stringify(g))).toEqual(g)
+      transfer(g, 'start-flint', b)
+      expect(g.notice).toContain(message)
+      expect(b.items).toHaveLength(n)
+      expect(g.player.items.some((s) => s.id === 'start-flint')).toBe(true)
+      b.items.push(stack('over', 'flint'))
+      expect(() => parse(JSON.stringify(g))).toThrow(/積載量/)
+    }
+  })
+}

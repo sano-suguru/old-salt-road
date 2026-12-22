@@ -11,8 +11,9 @@ import {
   work,
   isBulky,
 } from '../game/items'
+import { landing } from '../game/dock'
 import { outfit, transferPlan } from '../game/inventory'
-import { description } from '../game/catalog'
+import { cargoLimits, description } from '../game/catalog'
 import { button, element, kg, panel, row } from './dom'
 import { keyName } from './settings'
 import { itemIcon } from './itemIcon'
@@ -312,6 +313,8 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
       p.items,
       box?.items,
       box?.ready,
+      // 収納を開いたまま舟を動かしても、接岸するまでは受け渡せない。
+      box?.kind === 'boat' && !!landing(g, box),
       !!work(g),
       !!p.rest,
       Math.floor(g.time / 60),
@@ -355,7 +358,12 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
       if (!slots(p.items)) carried.list.append(element('p', '空'))
       lists.replaceChildren(gear.section, carried.section)
       if (box) {
-        const storage = group(box.name, kg(mass(box.items)))
+        const limit = box.kind === 'cart' || box.kind === 'boat' ? cargoLimits[box.kind] : undefined
+        const load = kg(mass(box.items))
+        const storage = group(
+          box.name,
+          limit ? `${box.items.length} / ${limit.slots} 枠　${load} / ${kg(limit.grams)}` : load,
+        )
         storage.list.append(...box.items.map(pack))
         if (!box.items.length) storage.list.append(element('p', '空'))
         lists.append(storage.section)

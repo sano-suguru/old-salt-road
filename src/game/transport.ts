@@ -1,3 +1,4 @@
+import { integrity } from './catalog'
 import { landing } from './dock'
 // 10B節。荷台のID・積荷・座標を一体で更新し、停止中には動かさない。
 import { begin, label } from './items'
@@ -7,7 +8,6 @@ import { blocked, nearby, relocate } from '../world/space'
 import { water } from '../world/terrain'
 
 type Choice = { name: string; start: () => void }
-const integrity = 60
 const grip = (b: Pos, a: number) => ({
   x: b.x - Math.cos(a) * 1.25,
   y: b.y - Math.sin(a) * 1.25,

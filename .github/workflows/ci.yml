@@ -51,7 +51,8 @@ jobs:
           OSR_DETOUR=1 pnpm test tests/detours.test.ts --maxWorkers=1
           OSR_EXPEDITION=1 OSR_CHECKPOINTS=1 pnpm test tests/expedition.test.ts --maxWorkers=1
           node -e "const g = require('./coverage/expedition/returned.json'); console.log(g.generatorVersion, g.tick, g.time, g.player.hp)"
-          OSR_CARGO=1 pnpm test:release
+          OSR_PORTS=1 pnpm test tests/berths.test.ts --maxWorkers=1
+          OSR_PORTS=1 OSR_CARGO=1 pnpm test:release
   survey:
     if: >-
       github.event_name == 'push' &&

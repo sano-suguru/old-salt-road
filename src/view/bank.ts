@@ -1,3 +1,4 @@
+import { stoneDeck } from './surfaces'
 import type { crossings } from '../world/terrain'
 import { type Paint, beam, oak, rock, tone, dark, iron } from './paint'
 import { mat, noise } from './palette'
@@ -104,7 +105,7 @@ export function shore(p: Paint, x: number, y: number, template: number | undefin
 // 欄干は川の蛇行によらず道と平行に通す。土の道に少し掛けて橋詰をつくる。
 export function span(p: Paint, b: (typeof crossings)[number]) {
   const { x, y, w, h } = b
-  p.ground(x, y, 0.006, w, h, 0xb6ab95, mat.stone)
+  p.ground(x, y, stoneDeck, w, h, 0xb6ab95, mat.stone)
   for (const s of [-1, 1]) {
     const v = y + s * (h / 2 - 0.13)
     p.box(x, v, 0, w, 0.28, 0.39, rock, mat.stone)

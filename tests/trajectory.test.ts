@@ -31,7 +31,7 @@ test('V01 四方位と三倍率で、同じ柱の両脇から同じ死者に矢�
         const x = view.x + view.scale * screen(point.x, center.x, 320)
         const y = view.y + view.scale * screen(point.y, center.y, 180)
         const mouse = pointer(view, box, (Math.floor(x) + 0.5) / 1.5, (Math.floor(y) + 0.5) / 1.5)!
-        const aim = pick(g, pr, cx, cy, mouse, true)
+        const aim = pick(g, pr, cx, cy, mouse, 'air')
         for (g.tick = 1; g.tick <= 18; g.tick++)
           strike(g, { guard: true, push: false, attack: g.tick === 18, aim })
         expect(g.shots).toHaveLength(1)
@@ -79,7 +79,7 @@ test('V01　空を狙うときだけ小屋の支柱を越え、大きな軒柱�
   Object.assign(a, { x: p.x + 8, y: p.y, z: 4, hp: 62, name: 'ガーゴイル' })
   const point = pr.project(8, 0, 5)
   const cursor = { x: screen(point.x, eye.x, 320), y: screen(point.y, eye.y, 180) }
-  const aim = () => pick(g, pr, p.x, p.y, cursor, true)
+  const aim = () => pick(g, pr, p.x, p.y, cursor, 'air')
   expect(aim().z).toBe(5)
   post.name = '軒柱'
   expect(aim().z).toBeUndefined()

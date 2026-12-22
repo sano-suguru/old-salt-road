@@ -1,3 +1,6 @@
+import { pick } from '../src/view/aim'
+import { projection } from '../src/view/projection'
+import { screen } from '../src/view/pixels'
 import { expect, it } from 'vitest'
 import { breakPart } from '../src/game/strikes'
 import { door, start } from '../src/game/simulation'
@@ -32,4 +35,33 @@ it('25　全棟の表と裏から入り、鍵番の棚から予備庫、地下�
   expect(entries.size).toBe(312 + 7 + 3 + 1)
   const saved = JSON.stringify(g)
   expect(JSON.stringify(parse(saved)) === saved).toBe(true)
+})
+
+it('19A　地上12か所と地下12か所で、最後の一段を指したとき表示中の階に戻る', () => {
+  const g = start(valley518(), 518, '従士')
+  const entries = g.props.filter((b) => b.kind === 'stairs')
+  expect(entries).toHaveLength(24)
+  for (const b of entries) {
+    const x = b.x,
+      y = b.y + 0.518,
+      z = b.floor && !b.id.startsWith('D-') ? 0.547 : 0.521
+    const p = g.player
+    Object.assign(p, { x: x - 1.5, y: y - 1.5, floor: b.floor })
+    for (const angle of [30, 120, 210, 300]) {
+      const pr = projection(angle, 16)
+      const center = pr.project(p.x, p.y, 0)
+      const pt = pr.project(x - p.x, y - p.y, z)
+      const at = pick(
+        g,
+        pr,
+        p.x,
+        p.y,
+        { x: screen(pt.x, center.x, 320), y: screen(pt.y, center.y, 180) },
+        'surface',
+      )
+      expect(at.floor, b.id).toBe(b.floor)
+      expect(at.x, b.id).toBeCloseTo(x, 8)
+      expect(at.y, b.id).toBeCloseTo(y, 8)
+    }
+  }
 })

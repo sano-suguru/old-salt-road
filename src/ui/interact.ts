@@ -1,3 +1,5 @@
+import { integrity } from '../game/catalog'
+import { landing } from '../game/dock'
 import { raiseSledge } from '../game/masonry'
 import { isPatch } from '../world/masonry'
 import { actions, type Option } from '../game/life'
@@ -29,6 +31,11 @@ export function reach(g: Game) {
         : a.name === '兎' || a.items.length) &&
       !barrier(g, p, a, 'sight'),
   )
+  // 桟橋は足元の標識。舟が手の届く位置にあるときは短押しで舟を調べる。
+  if (props.some((b) => b.kind === 'boat')) {
+    const pier = props.findIndex((b) => b.kind === 'sign' && b.name === '桟橋')
+    if (pier !== -1) props.splice(pier, 1)
+  }
   const priority = (s: Prop | Actor) =>
     'kind' in s
       ? s.id === p.ride
@@ -42,6 +49,24 @@ export function reach(g: Game) {
         ? -1
         : distance(p, s)
   return [...props, ...actors].toSorted((a, b) => priority(a) - priority(b))
+}
+
+export function subject(t: Prop | Actor) {
+  if (!('kind' in t)) return t.name
+  if (t.kind === 'boat' || t.kind === 'cart')
+    return t.name + (t.stage ? '　耐久 ' + t.hp + ' / ' + integrity : '　要補修')
+  return ['wall', 'door', 'window', 'post'].includes(t.kind) ? t.name + '　耐久 ' + t.hp : t.name
+}
+
+export function cargoPrompt(g: Game, b: Prop) {
+  if (!b.stage) return b.name + 'を直す・荷を見る'
+  const riding = b.id === g.player.ride
+  if (b.kind === 'boat') {
+    if (!landing(g, b)) return '川舟の荷を見る　積み降ろしは桟橋で'
+    return riding ? '桟橋に降りる・荷を見る' : '川舟に乗る・荷を見る'
+  }
+  if (!b.hp) return '車輪を替える・荷を見る'
+  return riding ? '荷車を放す・荷を見る' : '荷車を握る・荷を見る'
 }
 
 export function doorPrompt(g: Game, b: Prop, name = b.name) {
@@ -69,7 +94,9 @@ export function choices(g: Game, t: Prop | Actor, open: (box: Prop) => void) {
     if (t.kind === 'well') offer('革袋に水をくむ', () => fill(g, false))
     if (t.kind === 'stairs') offer('通り抜ける', () => stairs(g, t))
     if (t.kind === 'sign')
-      offer(t.id.endsWith('-trace') ? '調べる' : '読む', () => notify(g, t.name))
+      offer(t.id.endsWith('-trace') ? '調べる' : '読む', () =>
+        notify(g, t.name === '桟橋' ? '舟の乗り降りと荷の積み降ろしは桟橋で' : t.name),
+      )
     list.push(...transport(g, t))
     const shaft = t.items[0]
     if (t.shaft !== undefined && shaft && t.items.length === 1)

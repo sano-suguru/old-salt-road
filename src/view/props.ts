@@ -1,3 +1,4 @@
+import { landing, treads } from './surfaces'
 import { postHeight } from '../game/roofline'
 import { lowered } from './cut'
 import { recovered } from './missiles'
@@ -227,10 +228,18 @@ export function prop(
       furniture(p, b, home)
       break
     case 'stairs':
-      p.ground(x, y, 0.105, w, h, iron)
-      for (let i = 0; i < 5; i++)
-        p.box(x, y - h * 0.43 + (h * i) / 5, 0.11, w - 0.09, h * 0.177, 0.089 * i + 0.055, rock)
-      for (const s of [-1, 1]) p.box(x + (s * w) / 2, y, 0.06, 0.13, h, 0.6, beam)
+      p.ground(x, y, landing, w, h, iron)
+      // 炉の傍でも一枚の白い板に見えないよう、踏まれた石の縁に暗い溝を残す。
+      treads(b, (u, v, z, width, depth, rise) => {
+        p.box(u, v, z, width, depth, rise, tone(0x847b68, 0.56 + rise), mat.stone)
+        p.ground(u, v + depth * 0.32, z + rise + 0.002, width, depth * 0.29, 0x3e3831)
+      })
+      for (const s of [-1, 1]) {
+        const edge = x + (s * w) / 2
+        p.box(edge, y, 0.06, 0.13, h, 0.6, beam, mat.wood)
+        p.box(edge, y, 0.63, 0.145, h, 0.065, oak)
+        for (const end of [-1, 1]) p.box(edge, y + end * h * 0.34, 0.56, 0.172, 0.118, 0.153, iron)
+      }
       break
     case 'bell':
       belfry(p, g, b, home?.name === '教会' && !cut)
