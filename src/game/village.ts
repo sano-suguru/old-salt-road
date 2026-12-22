@@ -274,7 +274,7 @@ export function advanceVillage(g: Game) {
         // 最も広い視野でも地上の半対角は約37.4 m。構えの先読みは最長10 m。
         const outside = g.player.guard ? 48 : 40
         if (
-          g.time - (a.harvestedAt ?? a.diedAt) >= 36 * 3600 &&
+          g.time >= (a.harvestedAt ?? a.diedAt) + 36 * 3600 &&
           distance(g.player, a.home) >= outside &&
           distance(g.player, a) >= outside &&
           !blocked(g, a.home, 0.15)

@@ -45,6 +45,11 @@ export function within(a: Pos, b: Pos, dir: number, arc: number) {
   return inArc(angle(a, b) - dir, arc)
 }
 export const human = (a: Actor) => ['歩く死者', '元衛兵', '走る死者', '這う死者'].includes(a.name)
+// 08I。死んだ時刻から期限を作る。時刻同士の引き算では2時間ちょうどで端数が残る。
+export function carrion(a: Actor, time: number) {
+  const c = a.combat
+  return !a.hp && c?.death !== undefined && !c.eaten && time < c.death + 7200 && human(a)
+}
 export const living = (a: Actor) => ['炭焼き', '車大工', '渡守'].includes(a.name)
 export const ticks = (seconds: number) => Math.max(1, Math.round(seconds * 30))
 const hand = (p: Player) => p.items.find((s) => s.slot === 'hand')

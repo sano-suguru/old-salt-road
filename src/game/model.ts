@@ -206,7 +206,7 @@ export function remains(g: Game, a: Actor, at = g.time) {
   return (
     a.hp <= 0 &&
     a.harvestedAt === undefined &&
-    (a.diedAt === undefined || at - a.diedAt < 48 * 3600)
+    (a.diedAt === undefined || at < a.diedAt + 48 * 3600)
   )
 }
 export function notify(g: Game, message: string) {
