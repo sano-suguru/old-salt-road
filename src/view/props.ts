@@ -328,7 +328,7 @@ export function prop(
     case 'stairs':
       if (!b.floor) headworks(p, b, hidden)
       if (!b.floor && g.generatorVersion >= tavernVersion && b.id.startsWith('E-cellar-'))
-        caskRail(p, x, y, !b.house)
+        caskRail(p, x, y, !b.house, !!hidden?.has(b.id + '/1'))
       p.ground(x, y, landing, w, h, iron)
       // 炉の傍でも一枚の白い板に見えないよう、踏まれた石の縁に暗い溝を残す。
       treads(b, (u, v, z, width, depth, rise) => {
