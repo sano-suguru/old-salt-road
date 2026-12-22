@@ -36,4 +36,4 @@
 | ![霧の農家でパンを食べた後](screenshots/legacy-home-8.png) | ![雨の村へ帰った後](screenshots/legacy-home-9.png) |
 
 1. 版8の住民死亡後の旅で得た `coverage/loss/dinner.json` を `coverage/legacy/8.json` に、版9の通常遠征の `coverage/expedition/returned.json` を `coverage/legacy/9.json` に複製する。どちらも種518の `OSR_CHECKPOINTS=1` で生成した実際の保存を使う。
-2. `pnpm build` の後に `OSR_LEGACY_TRIPS=1 pnpm queue --turns exec playwright test -c playwright.release.config.ts -g 旧版` を実行。保存自体はリポジトリに含まれないため、通常の配布検査とは別に指定する。
+2. `pnpm build` の後に `OSR_LEGACY_TRIPS=1 pnpm queue --turns exec playwright test -c playwright.release.config.ts -g 旧版` を実行。現在は[版7〜10の旅](oldtrips.md)が同梱されており、手順1を省いて実行できる。
