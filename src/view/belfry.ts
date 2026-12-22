@@ -40,7 +40,7 @@ function hanging(p: Paint, x: number, y: number, z: number, k: number, phase: nu
       r,
       r,
       0.15 * k,
-      i === 2 || i === 7 ? 0x805531 : tone(brass, 1 - i * 0.033),
+      i === 2 || i === 7 ? 0x805531 : i === 8 && k > 1 ? 0xffbd58 : tone(brass, 1 - i * 0.033),
     )
   }
   p.rod(x, y, z, s * k, 0, -c * k, 0.09 * k, iron)
@@ -59,8 +59,9 @@ export function belfry(p: Paint, g: Game, b: Prop, tower: boolean) {
   const swing = 0.55 * Math.sin(6 * time) * Math.exp(-time * 0.26)
   const lift = weightHeight(g, b)
   if (tower) {
-    hanging(p, x, y, 10.18, 1.48, swing)
-    p.box(x, y, 10.12, 3.25, 0.24, 0.24, beam)
+    hanging(p, x, y, 10, 1.58, swing)
+    p.box(x, y, 9.94, 3.25, 0.24, 0.24, beam)
+    for (const s of [-1, 1]) p.box(x + s * 1.47, y, 9.89, 0.18, 0.33, 0.91, iron)
     // 軒の外へ張り出した滑車。地上からも屋根の補修跡の横に錘が見える。
     p.box(x - 2.06, y + 1.56, 9.92, 1.49, 0.19, 0.24, wood)
     p.rod(x - 1.57, y + 1.56, 9.03, -0.75, 0, 0.9, 0.16, beam)
