@@ -1,6 +1,7 @@
 import { throughGrate } from '../world/grate'
 
 export type Pos = { x: number; y: number; floor: number }
+export const restHours = [1, 3, 6] as const
 export const mapSymbols = ['目印', '家', '倉', '炉', '危険'] as const
 // 初期版の種別なしの印は通常の×にする。
 export type Mark = Pos & { kind?: (typeof mapSymbols)[number] }

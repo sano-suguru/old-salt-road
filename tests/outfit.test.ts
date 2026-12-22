@@ -115,7 +115,12 @@ function encounter(g: Game, item: string, id: string, initial: number) {
     if (item === 'javelin' && wear() === undefined && !g.shots.length) {
       const found = reach(g).find((b): b is Prop => 'kind' in b && b.items.some((s) => s.id === id))
       if (found) {
-        act(g, found, '拾う')
+        let opened: Prop | undefined
+        choices(g, found, (b) => {
+          opened = b
+        })[0]!.start()
+        expect(opened).toBe(found)
+        take(g, found, item)
         equip(g, id)
       }
     }

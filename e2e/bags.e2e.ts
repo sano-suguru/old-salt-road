@@ -1,7 +1,6 @@
-import { expect, test } from '@playwright/test'
-test('表示125％で施療の備蓄を分けて取る。包帯を登録し、予備の麻服を手仕事に使う', async ({
-  page,
-}, info) => {
+import { expect, test, type Page } from '@playwright/test'
+
+async function start(page: Page) {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.addInitScript(() =>
     localStorage.setItem('road-settings', JSON.stringify({ scale: 125 })),
@@ -17,6 +16,13 @@ test('表示125％で施療の備蓄を分けて取る。包帯を登録し、�
   await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 25000 })
   const now = await page.evaluate(() => Date.now())
   await page.clock.pauseAt(new Date(now + 60000))
+  return { action, click }
+}
+
+test('表示125％で施療の備蓄を分けて取る。包帯を登録し、予備の麻服を手仕事に使う', async ({
+  page,
+}, info) => {
+  const { click } = await start(page)
   // 調べる直前の位置を再現し、生成された収納の中身をそのまま操作する。
   await page.evaluate(() => {
     const g = window.road
@@ -66,4 +72,42 @@ test('表示125％で施療の備蓄を分けて取る。包帯を登録し、�
   await page.clock.fastForward(40)
   await expect(page.locator('#progress')).toContainText('布×3')
   expect(await page.evaluate(() => window.road.player.stamina)).toBe(100)
+})
+
+test('納屋で袋と長物を選んでも、装備先を確かめるまで移さない', async ({ page }, info) => {
+  const { action, click } = await start(page)
+  await page.evaluate(() => {
+    const g = window.road
+    const rack = g.props.find((b) => b.id === 'D-h1-33')!
+    Object.assign(g.player, { x: rack.x, y: rack.y - rack.h / 2 - 0.4 })
+  })
+  await page.clock.fastForward(40)
+  await page.keyboard.press('e')
+  const panel = page.locator('.bags')
+  const shift = (name: string) => action(name).click({ modifiers: ['Shift'] })
+  const equipment = () =>
+    page.evaluate(() =>
+      Object.fromEntries(window.road.player.items.filter((s) => s.slot).map((s) => [s.slot, s.id])),
+    )
+  const original = await equipment()
+  await expect(action('丈夫な袋')).toBeVisible()
+  await shift('丈夫な袋')
+  expect(await equipment()).toEqual(original)
+  await expect(panel).toContainText('肩袋をここに預ける')
+  await expect(panel).toContainText('8枠 → 12枠')
+  await page.screenshot({ path: info.outputPath('exchange.png') })
+  await click('背負い替える')
+  expect((await equipment()).bag).toBeDefined()
+  expect((await equipment()).bag).not.toBe(original.bag)
+  await expect(panel.locator('.bag-list').last().locator('[data-id="start-bag"]')).toHaveCount(1)
+  await shift('木盾')
+  await shift('木盾')
+  expect((await equipment()).back).toBeUndefined()
+  await click('背に掛ける')
+  expect((await equipment()).back).toBe(original.off)
+  await shift('片手剣')
+  await click('片手剣')
+  expect((await equipment()).hand).toBeUndefined()
+  await click('主手に持つ')
+  expect((await equipment()).hand).toBe(original.hand)
 })

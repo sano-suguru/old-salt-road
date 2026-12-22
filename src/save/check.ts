@@ -3,6 +3,7 @@ import { generatorVersion as latestGenerator } from '../world/version'
 import design from '../../data/design.json'
 import {
   mapSymbols,
+  restHours,
   type Fighter,
   type Game,
   type House,
@@ -10,7 +11,8 @@ import {
   type Pos,
   type Stack,
 } from '../game/model'
-import { cargoLimits, integrity, validLoadout, validStack, mass } from '../game/catalog'
+import { ticksPerHour } from '../game/sky'
+import { cargoLimits, crateSlots, integrity, validLoadout, validStack, mass } from '../game/catalog'
 
 const kinds = new Set<Kind>([
   'door',
@@ -64,6 +66,8 @@ export function checkVersion(g: Pick<Game, 'schemaVersion' | 'generatorVersion'>
 const bounded = (n: number, min = 0, max = Number.MAX_SAFE_INTEGER) =>
   Number.isFinite(n) && n >= min && n <= max
 const natural = (n: number) => Number.isSafeInteger(n) && n >= 0
+// 毎tick 1ずつ引いてゼロで止める値は、端数や負数を受け入れると解除できない。
+const counter = (n?: number) => n === undefined || natural(n)
 const optional = (n?: number) => n === undefined || Number.isFinite(n)
 const flag = (value?: boolean) => value === undefined || typeof value === 'boolean'
 const text = (s: string) => typeof s === 'string' && s.length <= 512 && !/[<>"'&]/.test(s)
@@ -160,7 +164,7 @@ export function checkWorld(g: Game) {
           (c.rising === undefined ||
             (c.prone === true && natural(c.rising) && c.rising >= 1 && c.rising <= 36)) &&
           (c.trail === undefined || (natural(c.trail) && c.trail < 8)) &&
-          [c.lookAfter, c.lookSince, c.routeSince].every((n) => n === undefined || natural(n)) &&
+          [c.lookAfter, c.lookSince, c.routeSince].every(counter) &&
           (c.waypoint === undefined || location(c.waypoint)) &&
           [c.countered, c.barked, c.warned, c.beast, c.eaten].every(flag) &&
           [
@@ -195,10 +199,7 @@ export function checkWorld(g: Game) {
         bounded(p.hp, 0, 1000) &&
         Number.isFinite(p.angle) &&
         flag(p.moving) &&
-        optional(p.stun) &&
-        optional(p.windup) &&
-        optional(p.cooldown) &&
-        optional(p.hit),
+        [p.stun, p.windup, p.cooldown, p.hit].every(counter),
       '人物',
     )
   }
@@ -240,12 +241,13 @@ export function checkWorld(g: Game) {
     ['従士', '弓兵', '工兵', '修道騎士'].includes(p.job) &&
       p.hp <= 100 &&
       [p.running, p.guard, p.slow, p.restFire].every(flag) &&
-      [p.exposure, p.drying, p.bleedTicks, p.snare].every(optional) &&
+      [p.exposure, p.drying, p.bleedTicks, p.snare].every(counter) &&
       (p.bed === undefined || text(p.bed)) &&
       [p.stamina, p.water, p.food, p.wet].every((n) => bounded(n, 0, 100)) &&
-      Number.isFinite(p.regen) &&
-      bounded(p.rest) &&
-      bounded(p.cold) &&
+      natural(p.regen) &&
+      natural(p.rest) &&
+      p.rest <= Math.max(...restHours) * ticksPerHour &&
+      natural(p.cold) &&
       typeof p.bleeding === 'boolean' &&
       typeof p.crouch === 'boolean',
     '体調',
@@ -297,6 +299,7 @@ export function checkWorld(g: Game) {
       if (prop.hp > 0 && !prop.open) locks.push(prop.keyId)
     }
     items(prop.items)
+    if (prop.kind === 'crate') requireField(prop.items.length <= crateSlots, '木箱の枠数')
     if (prop.kind === 'cart' || prop.kind === 'boat') {
       const limit = cargoLimits[prop.kind]
       requireField(

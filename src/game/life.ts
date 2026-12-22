@@ -1,19 +1,17 @@
 import { reserve, type Cost } from './inventory'
-import { warningTicks, skyClock, interval } from './sky'
+import { ticksPerHour, warningTicks, skyClock, interval } from './sky'
 import { changed } from '../world/district'
 import { blowing, inSteam, vent, warm } from './heat'
 import { covered, dripTicks, outlet } from '../world/rain'
 import { advanceBell, pin, ringBell } from './bell'
 import { worldRoll } from '../world/random'
 import { barrier, gap, inside, nearby } from '../world/space'
-import { distance, notify, sound, uid, type Actor, type Game, type Prop } from './model'
+import { distance, notify, restHours, sound, uid, type Actor, type Game, type Prop } from './model'
 import { begin, exchange, label, mass, stack, work } from './items'
 import { advanceVillage, isThreat, residentActions } from './village'
 
 const hour = 3600
 const day = 24 * hour
-const step = 24 / 30
-const ticksPerHour = hour / step
 const clamp = (x: number) => Math.max(0, Math.min(100, x))
 type Target = Actor | Prop
 export type Option = {
@@ -138,11 +136,28 @@ function survival(g: Game, running: boolean, interrupted: boolean) {
   }
 }
 
+// Bで新設した戸や壁は別IDになる。破損した枠が残っていても、同じ辺を
+// 覆う現役の部材があれば、そちらの状態で休息と操作対象を判定する。
+export function replacement(g: Game, frame: Prop) {
+  if (frame.hp > 0 || (frame.kind !== 'door' && frame.kind !== 'wall')) return undefined
+  return nearby(g, frame, 0).find(
+    (b) =>
+      b.hp > 0 &&
+      (b.kind === 'door' || b.kind === 'wall') &&
+      b.x === frame.x &&
+      b.y === frame.y &&
+      (frame.w > frame.h ? b.w >= frame.w : b.h >= frame.h),
+  )
+}
+function unsealed(g: Game, b: Prop) {
+  const current = replacement(g, b) ?? b
+  return current.hp <= 0 || (current.kind === 'door' && !!current.open)
+}
+
 function rest(g: Game, p: Prop, hours: number) {
   const room = inside(g, p)
   const doorOpen = g.props.some(
-    (b) =>
-      b.kind === 'door' && (b.open || b.hp <= 0) && (room ? b.house === room.id : gap(p, b) < 6),
+    (b) => b.kind === 'door' && (room ? b.house === room.id : gap(p, b) < 6) && unsealed(g, b),
   )
   const breach =
     room &&
@@ -151,7 +166,8 @@ function rest(g: Game, p: Prop, hours: number) {
         b.house === room.id &&
         b.kind === 'wall' &&
         !b.hp &&
-        (Math.abs(room.x - b.x) === room.w / 2 || Math.abs(room.y - b.y) === room.h / 2),
+        (Math.abs(room.x - b.x) === room.w / 2 || Math.abs(room.y - b.y) === room.h / 2) &&
+        unsealed(g, b),
     )
   const reason = work(g)
     ? '作業中は眠れない'
@@ -532,7 +548,7 @@ function choices(g: Game, p: Target): Choice[] {
       ]
     case 'bed':
       return [
-        ...[1, 3, 6].map((hours) => choice(`${hours}時間休む`, () => rest(g, p, hours))),
+        ...restHours.map((hours) => choice(`${hours}時間休む`, () => rest(g, p, hours))),
         choice('ここを帰還先にする', () => {
           g.player.bed = p.id
           notify(g, '帰還先に決めた')
