@@ -110,7 +110,8 @@ it('10B 石橋村の戸の前で荷車を修理する位置から、戸と隣の
   const wall = g.props.find((b) => b.id === 'D-h1-5')!
   door.open = false
   const draw = compose((...args) => {
-    const p = args[0] as Paint
+    const p = args[0]
+    if (!(p instanceof Paint)) throw Error('描画対象がない')
     expect(p.cover!.cut.has(door.id)).toBe(true)
     expect(p.cover!.cut.has(wall.id)).toBe(true)
     expect(p.cover!.cut.has('D-h1-6')).toBe(true)
