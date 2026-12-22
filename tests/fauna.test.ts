@@ -25,8 +25,8 @@ function fixture(name: string, x = 100, y = 100) {
   }
   const g = start({ spawn, houses: [], props: [], roads: [], actors: [a] }, 1, '従士')
   const p = new Capture()
-  function pose(t = 0, angle = 30) {
-    p.start({ ...spawn, k: 16, low: true, angle, alpha: 0 }, t)
+  function pose(t = 0, angle = 30, flash = true) {
+    p.start({ ...spawn, k: 16, low: true, angle, alpha: 0, flash }, t)
     p.faces = []
     figure(p, g, a, false)
     return p.faces
@@ -161,4 +161,25 @@ it('08J 霧の中の鬼火は小さな一枚絵だけで、周囲を照らさな
   expect(pose()).toHaveLength(1)
   expect(p.used).toBe(0)
   expect(p.faces[0]![10]).toBe(mat.glow)
+})
+
+it('09A 兎は被弾で耳を伏せ、横臥すると尾を残す。点滅と血痕を切っても姿勢を区別できる', () => {
+  const { a, pose } = fixture('兎')
+  for (const angle of [30, 120, 210, 300]) {
+    a.hp = 12
+    a.hit = 0
+    const still = pose(0, angle, false)
+    a.hp = 4
+    a.hit = 6
+    const hurt = pose(0, angle, false)
+    expect(high(hurt)).toBeLessThan(high(still))
+    const flash = pose(0, angle)
+    expect(flash).not.toEqual(hurt)
+    expect(high(flash)).toEqual(high(hurt))
+    a.hp = 0
+    const fallen = pose(0, angle, false)
+    expect(high(fallen)).toBeLessThan(high(hurt))
+    expect(fallen.some((face) => face[9] === 0x63281e)).toBe(false)
+    expect(fallen.some((face) => face[9] === tone(0xfce3a4, 1.13))).toBe(true)
+  }
 })

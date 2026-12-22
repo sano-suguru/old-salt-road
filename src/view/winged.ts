@@ -200,7 +200,7 @@ export function winged(
     forecast(p, a, phase, large, progress)
   } else if (z > 0)
     p.ground(x, y, 0.091, large ? 5.58 : 1.8, large ? 4.3 : 1.6, 0x40372c, mat.beastShadow, angle)
-  else if (large && blood) p.ground(x, y, 0.088, 2.73, 1.78, 0x6a2a1f, mat.leaf, angle)
+  else if (large && blood) p.ground(a.x, a.y, 0.088, 2.73, 1.78, 0x6a2a1f, mat.leaf, angle)
 
   const flap = glide ? beat : 0
   const accent = struck ? 0xcb5026 : large ? scales : shale
