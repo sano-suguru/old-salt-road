@@ -203,6 +203,77 @@ function rack(p: Paint, b: Prop, items: Stack[]) {
   }
 }
 
+// 漁師と渡守の仕事台。片側だけ網を干し、浮きと錘を寄せて竿の下の手元まで見せる。
+function tackle(p: Paint, b: Prop, front: number, items: Stack[], torn: boolean) {
+  const { x, y, w, h } = b
+  const back = y - front * 0.28
+  for (const side of sides) {
+    const u = x + side * 0.654
+    p.box(u, y, 0.08, 0.124, 0.65, 0.184, oak)
+    p.box(u, back, 0.247, 0.108, 0.106, 1.638, beam)
+    p.box(u, y + front * 0.25, 0.22, 0.102, 0.105, 0.59, wood)
+    p.box(u, back, 1.656, 0.147, 0.159, 0.094, teal)
+  }
+  p.box(x, y, 0.32, w, h, 0.094, wood, mat.wood)
+  p.box(x, y, 0.782, w, h, 0.127, oak, mat.wood)
+  p.box(x, y + front * 0.346, 0.736, 1.43, 0.066, 0.088, teal)
+  p.box(x, back, 1.719, 1.63, 0.094, 0.095, wood)
+  for (let i = 0; i < 4; i++) {
+    const u = x - 0.493 + i * 0.115
+    if (torn && i === 1) continue
+    const z = 1.735 - 0.043 * i
+    for (const side of sides)
+      p.rod(u + side * 0.123, back, z, -side * 0.246, 0, -0.606, 0.048, linen)
+    p.box(u, back, z - 0.076, 0.103, 0.121, 0.135, i % 2 ? 0xe27035 : cream)
+    p.box(u, back, z - 0.669, 0.086, 0.085, 0.112, iron)
+  }
+  // 磨り減った板と丸い跡は道具を持ち出しても残る。
+  p.ground(x, y + front * 0.045, 0.914, 1.19, 0.46, beam, mat.wood)
+  p.ground(x + 0.229, y + front * 0.045, 0.918, 0.432, 0.421, wood, mat.ring)
+  const coil = items.find((s) => s.item === 'rope')
+  if (coil) {
+    const u = x + (items.some((s) => s.item === 'knife') ? -0.348 : 0.229)
+    for (let i = 0; i < 4; i++)
+      p.ground(
+        u,
+        y + front * 0.045,
+        0.936 + i * 0.057,
+        0.556,
+        0.524,
+        i % 2 ? cream : bronze,
+        mat.ring,
+      )
+    p.rod(u - 0.196, y + front * 0.164, 1.107, -0.126, front * 0.122, -0.156, 0.068, cream)
+    p.rod(u - 0.322, y + front * 0.286, 0.951, -0.051, front * 0.143, -0.32, 0.064, cream)
+  }
+  const blade = items.find((s) => s.item === 'knife')
+  if (blade) {
+    const v = y + front * 0.06
+    p.box(x + 0.169, v, 0.921, 0.489, 0.162, 0.118, steel, 0, 0.247)
+    p.box(x + 0.176, v, 1.039, 0.391, 0.069, 0.039, 0xe1eaed, 0, 0.247)
+    p.box(x + 0.51, v + 0.087, 0.928, 0.228, 0.122, 0.101, 0xad452c, 0, 0.247)
+    p.box(x + 0.388, v + 0.055, 0.928, 0.079, 0.221, 0.132, bronze, 0, 0.247)
+  }
+  const stowed = items.filter((s) => s !== coil && s !== blade)
+  for (const [i, s] of stowed.slice(0, 3).entries()) dish(p, x + (i - 1) * 0.397, y, 0.417, s)
+}
+
+function tinder(p: Paint, b: Prop, items: Stack[], broken: boolean) {
+  // 完全な天板なら火花や火口のたまる一角に火打ちを置く。天板が割れたら下段へ。
+  if (broken) return items
+  const { x, y } = b
+  p.box(x - 0.18, y, 1.689, 0.92, 0.494, 0.057, beam, mat.wood)
+  p.ground(x - 0.18, y, 1.751, 0.802, 0.368, dark)
+  p.box(x + 0.482, y, 1.689, 0.216, 0.39, 0.126, 0x985631)
+  p.box(x + 0.482, y, 1.781, 0.134, 0.257, 0.08, bronze)
+  const stone = items.find((s) => s.item === 'flint')
+  if (!stone) return items
+  p.box(x - 0.369, y + 0.02, 1.758, 0.294, 0.197, 0.105, steel, 0, 0.19)
+  p.box(x - 0.401, y + 0.039, 1.859, 0.211, 0.118, 0.051, cream, 0, 0.19)
+  p.ground(x - 0.023, y, 1.779, 0.263, 0.27, bronze, mat.ring)
+  return items.filter((s) => s !== stone)
+}
+
 function cupboard(p: Paint, b: Prop, home?: House) {
   const { x, y, w, h } = b
   const front = home ? Math.sign(home.y - y) : 1
@@ -211,7 +282,12 @@ function cupboard(p: Paint, b: Prop, home?: House) {
   const broken = home?.history === 'raid'
   if (home && home.name !== '教会' && home.name !== '施療棟' && Math.abs(y - home.y) > 1.9)
     wear(p, b, home)
-  const items = maces(p, b, countertop(p, b))
+  let items = maces(p, b, countertop(p, b))
+  if (tools && (home?.name === '漁師宅' || home?.name === '渡守小屋')) {
+    tackle(p, b, front, items, broken)
+    return
+  }
+  if (tools && (home?.name === '小屋' || home?.name === '塔')) items = tinder(p, b, items, broken)
   if (b.name === '武器架' && home?.name !== '教会') {
     rack(p, b, items)
     if (home?.name === '漁師宅' || home?.name === '渡守小屋') {

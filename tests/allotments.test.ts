@@ -115,3 +115,58 @@ test('14・15・23　総数の合う矢と太矢の入れ替え、余分な包�
   expect(restored.generatorVersion).toBe(19)
   expect(restored.props.find((b) => b.id === 'D-h5-36')?.items).toEqual(bag)
 })
+
+// 二棟目で仕事道具が当たる抽選。家具を逆に列挙しても道具と食料を同じ家に残す。
+test('14　仕事の棚と台所・旅袋・薪置き。家ごとの品数は武器架の時と同じ', () => {
+  for (const [area, home, weapon, tool] of [
+    ['A', '小屋', 'club', 'flint'],
+    ['B', '塔', 'greatsword', 'flint'],
+    ['F', '漁師宅', 'sling', 'knife'],
+    ['F', '渡守小屋', 'spear', 'rope'],
+  ] as const) {
+    const draw: Draw = (id, key) => {
+      if (key === 'budget-tools') return 0.75
+      if (key === 'stock-' + tool) return id.endsWith('h6') ? 0.001 : 0.04
+      return 0.22
+    }
+    function furnishPair(legacy: boolean, reverse = false) {
+      const rooms = [room(home, 0, false, draw, area), room(home, 1, true, draw, area)]
+      if (legacy) rooms[1]!.shelf.name = '武器架'
+      if (reverse) for (const r of rooms) r.containers.reverse()
+      distribute(reverse ? rooms.toReversed() : rooms, draw)
+      if (reverse) for (const r of rooms) r.containers.reverse()
+      return rooms
+    }
+    const old = furnishPair(true)
+    const pair = furnishPair(false)
+    expect(furnishPair(false, true)).toEqual(pair)
+    const quantities = (r: Interior) =>
+      contents(r)
+        .map((s) => [s.item, s.count].join(' '))
+        .toSorted()
+    expect(pair.map(quantities)).toEqual(old.map(quantities))
+    expect(pair[0]).toEqual(old[0])
+    expect(pair[0]!.shelf.items.map((s) => s.item)).toContain(weapon)
+    expect(old[1]!.shelf.items).toHaveLength(0)
+    expect(pair[1]!.shelf.name).toBe('道具棚')
+    expect(pair[1]!.shelf.items.map((s) => s.item)).toEqual([tool])
+  }
+})
+
+test('14・23　漁具を持ち出した後も、版26の空の武器架を読んだ時にも棚を補充しない', () => {
+  const g = start(valley518(), 518, '従士')
+  const counts = checkRations(g, 518)
+  expect(counts).toEqual({ 小屋: 2, 塔: 0, 漁師宅: 2, 渡守小屋: 1 })
+  const fishingShelf = (game: typeof g) => game.props.find((b) => b.id === 'F-h6-32')!
+  const b = fishingShelf(g)
+  expect(b.name).toBe('道具棚')
+  const blade = b.items.pop()!
+  expect(blade.item).toBe('knife')
+  g.player.items.push(blade)
+  const after = parse(JSON.stringify(g))
+  expect(fishingShelf(after).items).toEqual([])
+  expect(after.player.items).toContainEqual(blade)
+  b.name = '武器架'
+  g.generatorVersion = 26
+  expect(fishingShelf(parse(JSON.stringify(g)))).toEqual(b)
+})

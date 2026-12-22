@@ -26,6 +26,14 @@ const hours = new Map([
   ['apple', 0],
 ])
 
+// 最初の一棟には地域の保証武器。他の家ではその仕事で使える道具だけが奥の棚に入る。
+const workrooms = new Map<string, readonly [string, string]>([
+  ['小屋', ['club', 'flint']],
+  ['塔', ['greatsword', 'flint']],
+  ['漁師宅', ['sling', 'knife']],
+  ['渡守小屋', ['spear', 'rope']],
+] as const)
+
 export function checkRations(g: Land, seed: number) {
   let spares = 0
   const containers = new Map<string, Prop[]>()
@@ -79,11 +87,30 @@ export function checkRations(g: Land, seed: number) {
     }
   }
   assert.equal(spares, 1, '予備の包帯')
+  const work: Record<string, number> = {}
   for (const group of groups.values()) {
     // 生成時の一棟目は地域内の通番の最小値。家や収納の列挙順とは独立に調べる。
     const first = group.reduce((a, b) =>
       Number(a.home.id.slice(3)) < Number(b.home.id.slice(3)) ? a : b,
     ).home
+    const workshop = workrooms.get(first.name)
+    if (workshop) {
+      const [weapon, item] = workshop
+      work[first.name] = 0
+      for (const { home } of group) {
+        const racks = containers
+          .get(home.id)!
+          .filter((b) => b.kind === 'shelf' && b.name !== '食器棚')
+        assert.equal(racks.length, 1, home.id)
+        const b = racks[0]!
+        if (home === first) {
+          assert(b.name === '武器架' && b.items.some((i) => i.item === weapon), home.id)
+        } else {
+          assert(b.name === '道具棚' && b.items.every((i) => i.item === item), home.id)
+          if (b.items.length) work[first.name]!++
+        }
+      }
+    }
     for (const block of stockBlocks(group)) {
       const placeId = block[0]!.home.id
       // 地割りを使わず実際の戸が面する通りを比べる。
@@ -195,4 +222,5 @@ export function checkRations(g: Land, seed: number) {
         assert(block.filter(({ home }) => dried.has(home.id)).length <= (total >= 3 ? 1 : 0))
     }
   }
+  return work
 }

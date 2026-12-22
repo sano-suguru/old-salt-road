@@ -24,6 +24,7 @@ export default defineConfig({
     'platter.gallery.ts',
     'stride.gallery.ts',
     'woodpile.gallery.ts',
+    'nets.gallery.ts',
     'flour.gallery.ts',
     'mortuary.gallery.ts',
   ],
