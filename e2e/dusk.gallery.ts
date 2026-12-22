@@ -10,7 +10,7 @@ test('20C　夜の林、雨の町、霧の堤で手元と相手の姿を残す',
     const { compose } = await import('../src/view/scene.ts')
     const { pipeline } = await import('../src/view/batch.ts')
     const { crowd, advance } = await import('./crowds.ts')
-    const { readPixels } = await import('./frames.ts')
+    const { readPixels, luma } = await import('./frames.ts')
     const canvas = document.createElement('canvas')
     canvas.width = 640
     canvas.height = 360
@@ -21,8 +21,6 @@ test('20C　夜の林、雨の町、霧の堤で手元と相手の姿を残す',
       if (reference) args[16] = undefined
       paint(...args)
     })
-    const luma = (v: number) =>
-      ((v & 255) * 54 + ((v >>> 8) & 255) * 183 + ((v >>> 16) & 255) * 19) / 256
     const images = []
     for (const place of ['woods', 'town', 'levee', 'village', 'road'] as const) {
       const g = start(valley518(), 518, '従士')
@@ -99,14 +97,16 @@ test('20C　夜の林、雨の町、霧の堤で手元と相手の姿を残す',
     return images
   })
   expect(photos).toHaveLength(16)
-  for (const { id, colors, png, before, changed, near, lift, gold } of photos) {
-    console.info(id, { changed, near, lift, gold })
-    expect(near).toBeGreaterThan(40)
-    expect(lift).toBeGreaterThan(2)
-    expect(changed).toBeLessThan(640 * 360 * 0.08)
-    expect(gold).toBe(0)
-    await writeFile(info.outputPath(id + '-old.png'), Buffer.from(before, 'base64'))
-    expect(colors).toBeGreaterThan(100)
-    await writeFile(info.outputPath(id + '.png'), Buffer.from(png, 'base64'))
-  }
+  await Promise.all(
+    photos.map(async ({ id, colors, png, before, changed, near, lift, gold }) => {
+      console.info(id, { changed, near, lift, gold })
+      expect(near).toBeGreaterThan(40)
+      expect(lift).toBeGreaterThan(2)
+      expect(changed).toBeLessThan(640 * 360 * 0.08)
+      expect(gold).toBe(0)
+      await writeFile(info.outputPath(id + '-old.png'), Buffer.from(before, 'base64'))
+      expect(colors).toBeGreaterThan(100)
+      await writeFile(info.outputPath(id + '.png'), Buffer.from(png, 'base64'))
+    }),
+  )
 })

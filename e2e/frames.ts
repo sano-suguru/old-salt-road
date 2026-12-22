@@ -62,3 +62,7 @@ export function album() {
   }
   return { pairs, record }
 }
+
+// RGBA8の明るさを0〜255で比較する。
+export const luma = (v: number) =>
+  ((v & 255) * 54 + ((v >>> 8) & 255) * 183 + ((v >>> 16) & 255) * 19) / 256
