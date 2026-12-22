@@ -26,3 +26,14 @@
 - `pnpm test:quick tests/layouts.test.ts tests/interiors.test.ts tests/threshold.test.ts tests/land.test.ts` で家具同士の隙間、横木の操作、収納、全棟出入り、武器16種と防具5種、4職の初動を確認する。裏口を通る記録は農家の増分で16枚増え、`pnpm queue --turns test:doors` 全体で341枚になる。
 - `pnpm queue --turns test:proof -g 家具の間取り` で農家3戸、兵舎2棟、工房、店、舟小屋を640×360で撮る。出力先は `coverage/proof`。
 - 版9の種518で生成した保存データを版10で読み戻し、保存値が一致した。同じ種の新規生成では144棟の位置・用途と来歴、325体の配置、既存9535点の持ち物が一致し、新たに増えた8点は兵舎の寝具だった。裏木戸は既存の裏壁と差し替える。比較値はこの変更単独での結果。
+
+## 旧版の遠征から帰宅した保存を開く
+
+生成版10の配布ビルドで次の2件を取り込んだ。どちらもFで視点を回し、保存してタイトルへ戻り、書き出しと再開まで通した。旧版8の農家の裏壁と旧版9の城壁36点が残った。建物に属する家具や戸の位置、耐久、開閉状態、荷車に預けた火打ち道具、手持ち品、住民3人の生死も再確認した。
+
+| 版8で住民を失った旅                                        | 版9で城門を開けた旅                                |
+| ---------------------------------------------------------- | -------------------------------------------------- |
+| ![霧の農家でパンを食べた後](screenshots/legacy-home-8.png) | ![雨の村へ帰った後](screenshots/legacy-home-9.png) |
+
+1. 版8の住民死亡後の旅で得た `coverage/loss/dinner.json` を `coverage/legacy/8.json` に、版9の通常遠征の `coverage/expedition/returned.json` を `coverage/legacy/9.json` に複製する。どちらも種518の `OSR_CHECKPOINTS=1` で生成した実際の保存を使う。
+2. `pnpm build` の後に `OSR_LEGACY_TRIPS=1 pnpm queue --turns exec playwright test -c playwright.release.config.ts -g 旧版` を実行。保存自体はリポジトリに含まれないため、通常の配布検査とは別に指定する。

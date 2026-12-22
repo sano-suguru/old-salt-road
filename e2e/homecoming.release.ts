@@ -3,15 +3,26 @@ import { expect } from '@playwright/test'
 import { test } from './turn'
 import type { Game } from '../src/game/model'
 
+const furniture = (g: Game) =>
+  g.props
+    .filter((b) => b.house || b.id.startsWith('B-rampart-'))
+    .map((b) => [b.id, b.kind, b.x, b.y, b.hp, b.barred, b.open])
+
 for (const [snapshot, place] of [
   ['pilgrim/returned', '全武器の旅'],
   ['loss/dinner', '住民を失った村'],
+  ['legacy/8', '旧版8の農家'],
+  ['legacy/9', '旧版9の石橋村'],
 ] as const) {
   test('帰宅後の保存と再開　' + place, async ({ page }, info) => {
-    test.skip(!process.env.OSR_JOURNEYS, '武器と住民喪失の通し検査後に実行')
+    const legacy = snapshot.startsWith('legacy/')
+    test.skip(
+      legacy ? !process.env.OSR_LEGACY_TRIPS : !process.env.OSR_JOURNEYS,
+      '帰宅した旅の保存を用意した場合に実行',
+    )
     const path = 'coverage/' + snapshot + '.json'
     const source: Game = JSON.parse(await readFile(path, 'utf8'))
-    const lost = snapshot === 'loss/dinner'
+    const lost = snapshot === 'loss/dinner' || snapshot === 'legacy/8'
     const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
     const errors: string[] = []
     page.on('pageerror', (e) => errors.push(e.message))
@@ -43,10 +54,19 @@ for (const [snapshot, place] of [
     expect(traders.every((a) => (lost ? a.hp === 0 : a.hp > 0))).toBe(true)
     expect(saved.props.find((b) => b.items.some((s) => s.id === 'start-flint'))?.kind).toBe('cart')
     expect(saved.props.some((b) => b.kind === 'boat' && b.stage)).toBe(true)
+    if (legacy) {
+      // 旧版の宿と旅の道を、読み直した際に現在の配置で上書きしない。
+      expect(saved.generatorVersion).toBe(snapshot === 'legacy/8' ? 8 : 9)
+      expect(furniture(saved)).toEqual(furniture(source))
+      expect(saved.props.some((b) => b.house === 'D-h0' && b.name === '裏木戸')).toBe(false)
+      expect(saved.props.filter((b) => b.id.startsWith('B-rampart-'))).toHaveLength(
+        snapshot === 'legacy/8' ? 0 : 36,
+      )
+    }
     if (lost) {
       expect(saved.player.food).toBeGreaterThan(60)
       expect(saved.player.items.some((s) => s.item === 'bread')).toBe(false)
-    } else {
+    } else if (!legacy) {
       const lines = await readFile('coverage/pilgrim/journey.jsonl', 'utf8')
       const weapons = lines
         .trim()
