@@ -239,3 +239,80 @@ test('08G　人狼は犬に袋小路へ追い詰められた時だけ一度反�
     expect(restored.actors[1]?.hp).toBe(closed ? 38 : 60)
   }
 })
+
+function hunter() {
+  const wolf = actor('人狼')
+  const home = at(459, 460)
+  Object.assign(wolf, home, { home, combat: { beast: true } })
+  const g = scene(wolf)
+  g.player.items = []
+  Object.assign(g.player, at(460, 460))
+  g.time = 72000
+  return { g, wolf }
+}
+
+test.each([4, 21])(
+  '08G・I　人狼が爪を振るう途中と戻り（%i tick）に聞いた声で一度だけ退く',
+  (when) => {
+    const { g, wolf } = hunter()
+    tick(g, 1)
+    expect(wolf.windup).toBe(17)
+    tick(g, when - 1)
+    sound(g, at(459, 459), '吠え声', 18)
+    tick(g)
+    const copy = saved(g)
+    for (const run of [g, copy]) {
+      const a = run.actors[0]!
+      tick(run, 43 - run.tick)
+      expect(run.player.hp).toBe(78)
+      expect(a.cooldown).toBe(0)
+      expect(pos(a)).toEqual(a.home)
+      tick(run)
+      expect(a.y).toBeLessThan(a.home.y)
+      const until = run.tick + 90
+      expect(a.combat?.retreat).toBe(until)
+      sound(run, at(459, 459), '吠え声', 18)
+      tick(run)
+      expect(a.combat?.retreat).toBe(until)
+    }
+    expect(copy).toEqual(g)
+  },
+)
+
+test('08G・21B　昼と10 mの外では吠え声を覚えず、夜明けや長い休止の後にも逃げ直さない', () => {
+  for (const day of [false, true]) {
+    const { g, wolf } = hunter()
+    Object.assign(g.player, at(471, 460))
+    sound(g, at(459, 449.99), '吠え声', 18)
+    tick(g)
+    expect(wolf.combat?.retreat).toBeUndefined()
+    sound(g, at(wolf.x, wolf.y - 10), '吠え声', 18)
+    tick(g)
+    expect(wolf.combat?.retreat).toBe(g.tick + 90)
+    if (day) {
+      g.time = 86400 + 21600
+      sound(g, at(459, 459), '吠え声', 18)
+    } else {
+      g.player.floor = -1
+      tick(g, 170)
+      g.player.floor = 0
+    }
+    const run = saved(g)
+    tick(run)
+    expect(run.actors[0]!.combat?.retreat).toBeUndefined()
+  }
+})
+
+test('08G　変身を始める刻に届いた声は、変身後に一度だけ使う', () => {
+  const { g, wolf } = hunter()
+  wolf.combat = {}
+  sound(g, at(459, 459), '吠え声', 18)
+  tick(g)
+  expect(wolf.windup).toBe(90)
+  tick(g, 90)
+  expect(wolf.combat?.beast).toBe(true)
+  expect(pos(wolf)).toEqual(wolf.home)
+  tick(g)
+  expect(wolf.combat?.retreat).toBe(g.tick + 90)
+  expect(wolf.y).toBeLessThan(wolf.home.y)
+})
