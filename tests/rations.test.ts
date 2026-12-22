@@ -65,15 +65,50 @@ test('14　品目が一つでも予算の七食を残し、荒らしの棟数と
   expect(rations(1)[0]).toBe(0)
 })
 
-test('14・23　漁師宅の三尾を一尾に減らすと予算違反。旧版の保存なら一尾のまま再開', () => {
+test('14・23　別の路地と予算を分けた漁師宅の二尾を減らすと予算違反。旧版の保存は維持', () => {
   const g = start(valley518(), 518, '従士')
   checkRations(g, 518)
   const shelf = g.props.find((p) => p.id === 'F-h7-36')!
-  expect(shelf.items).toEqual([stack('F-h7-36-i0', 'fish', 3)])
+  expect(shelf.items[0]).toEqual(stack('F-h7-36-i0', 'fish', 2))
   shelf.items = [stack('F-h7-36-i0', 'fish', 1)]
   expect(() => checkRations(g, 518)).toThrow('食数')
-  g.generatorVersion = 12
-  const restored = parse(JSON.stringify(g))
-  expect(restored.generatorVersion).toBe(12)
-  expect(restored.props.find((p) => p.id === shelf.id)?.items).toEqual(shelf.items)
+  for (const [version, amount] of [
+    [12, 1],
+    [16, 3],
+  ] as const) {
+    g.generatorVersion = version
+    shelf.items = [stack('F-h7-36-i0', 'fish', amount)]
+    const restored = parse(JSON.stringify(g))
+    expect(restored.generatorVersion).toBe(version)
+    expect(restored.props.find((p) => p.id === shelf.id)?.items).toEqual(shelf.items)
+  }
+})
+
+const guardhouses = (...points: [number, number][]) =>
+  points.map(([x, y], i) => ({
+    home: { ...at(x, y), name: '詰所', id: 'D-h' + i, w: 7, h: 7 },
+  }))
+
+test('14　同じ用途の家が四軒以下でも両岸、遠い路地、鎖状の端同士で分ける', () => {
+  const watch = stockBlocks(guardhouses([546, 1502], [575, 1502]))
+  expect(watch.map((b) => b.length)).toEqual([1, 1])
+  const isolated = stockBlocks(guardhouses([482, 1451], [482, 1502]))
+  expect(isolated).toHaveLength(2)
+  const chain = guardhouses([440, 1502], [468, 1502], [496, 1502], [524, 1502])
+  const local = stockBlocks(chain)
+  expect(local.map((b) => b.length)).toEqual([2, 2])
+  expect(stockBlocks(chain.toReversed())).toEqual(local)
+})
+
+test('14　地上の来歴と別に遠征や長期滞在に使った棚を調べる', () => {
+  const g = valley518()
+  for (const [id, item, count] of [
+    ['A-h9-30', 'coat', 1],
+    ['C-h1-28', 'nail', 4],
+    ['E-h2-29', 'rope', 1],
+    ['F-h2-29', 'wood', 1],
+  ] as const) {
+    const p = g.props.find((b) => b.id === id)!
+    expect(p.items.find((s) => s.item === item)?.count).toBeGreaterThanOrEqual(count)
+  }
 })

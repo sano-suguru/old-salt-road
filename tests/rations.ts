@@ -30,10 +30,11 @@ export function checkRations(g: Land, seed: number) {
   const storages = new Map<string, Set<string>>()
   const groups = new Map<string, { home: House }[]>()
   const meals = new Map<string, number>()
+  const fronts = new Map<string, number>()
   const fisher = new Set<string>()
   const dried = new Set<string>()
   for (const home of g.houses) {
-    if (!kitchens.has(home.name)) continue
+    if (home.name === '教会' || home.name === '施療棟') continue
     const key = home.id[0] + home.name
     const group = groups.get(key) ?? []
     group.push({ home })
@@ -41,6 +42,7 @@ export function checkRations(g: Land, seed: number) {
     if (home.name === '漁師宅') fisher.add(home.id)
   }
   for (const b of g.props) {
+    if (b.kind === 'door' && b.house && !b.barred) fronts.set(b.house, b.y)
     if (!b.house || b.floor || (b.kind !== 'crate' && b.kind !== 'shelf')) continue
     assert(b.items.length <= crateSlots, b.id)
     const items = storages.get(b.house) ?? new Set<string>()
@@ -69,17 +71,48 @@ export function checkRations(g: Land, seed: number) {
   for (const group of groups.values())
     for (const block of stockBlocks(group)) {
       const placeId = block[0]!.home.id
-      const value = worldRoll(g.layoutSeed ?? seed, {
-        version: furnitureVersion,
-        regionId: placeId[0]!,
-        placeId,
-        purpose: 'budget-food',
-        index: 0,
-      })
-      const full = 4 + Math.floor(value * 4)
+      // 地割りを使わず実際の戸が面する通りを比べる。
+      assert(block.length <= 4)
+      const lane = (h: House) => {
+        const y = fronts.get(h.id)!
+        return y + 4.5 * Math.sign(y - h.y)
+      }
+      for (const { home: a } of block)
+        for (const { home: b } of block) {
+          if (placeId.startsWith('D-')) assert.equal(a.x < 561, b.x < 561, '対岸と共有 ' + placeId)
+          const across = Math.abs(lane(a) - lane(b))
+          assert(across <= 34 && across + Math.abs(a.x - b.x) <= 64, '備蓄が遠い ' + placeId)
+        }
+      if (!kitchens.has(block[0]!.home.name)) continue
+      const budget = (purpose: string, min: number, span: number) => {
+        const roll = (index: number) =>
+          worldRoll(g.layoutSeed ?? seed, {
+            version: furnitureVersion,
+            regionId: placeId[0]!,
+            placeId,
+            purpose,
+            index,
+          })
+        const quarters = (min + Math.floor(roll(0) * span)) * block.length
+        return Math.floor(quarters / 4) + Number(4 * roll(1) < quarters % 4)
+      }
+      const full = budget('budget-food', 4, 4)
       const shares = block.reduce((n, { home }) => n + (home.history === 'raid' ? 1 : 2), 0)
       const total = block.reduce((n, { home }) => n + (meals.get(home.id) ?? 0), 0)
-      assert.equal(total, Math.ceil((full * shares) / 8), '食数 ' + placeId)
+      const start = block.some(({ home }) => home.id === 'D-h0')
+      assert.equal(
+        total,
+        start && block.length === 1 ? 1 : Math.ceil((full * shares) / (2 * block.length)),
+        '食数 ' + placeId,
+      )
+      if (block[0]!.home.name === '農家') {
+        const tools = block.filter(({ home }) => storages.get(home.id)?.has('knife')).length
+        assert.equal(
+          tools,
+          Math.max(Number(start), budget('budget-tools', 1, 2)),
+          '工具 ' + placeId,
+        )
+      }
       if (fisher.has(placeId))
         assert(block.filter(({ home }) => dried.has(home.id)).length <= (total >= 3 ? 1 : 0))
     }

@@ -505,7 +505,6 @@ function placeRegion(
       below.to = pos(outside)
     }
     const cache = room('crate', '木箱', 0, -4)
-    for (const item of ['clean', 'mallet', 'rope']) addItem(cache, item)
     if (area === 'E') {
       const door = room('door', '酒場の戸', 5, 0, 0.3, 1.4)
       door.barred = true
@@ -522,7 +521,7 @@ function placeRegion(
       lower.to = pos(lift)
     }
     if (area === 'F') room('facility', '点検廊の鎖', -5, 2)
-    cellars(land, area, local(sx, sy, -1), seed)
+    cellars(land, area, local(sx, sy, -1), seed, cache)
   }
   const lairs: Record<string, Pos[]> = {
     ghoul: [local(79, -24)],
