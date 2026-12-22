@@ -1,6 +1,6 @@
 // 11A。各家の食器棚・武器架側の窓の前に、外からも話せる奥の小部屋を仕切る。
 import { type Land, type Prop, pos, distance } from '../game/model'
-import { at } from './terrain'
+import { at, shoals } from './terrain'
 import { barrier, blocked } from './space'
 import { InvalidLayout } from './alternative'
 import { stack } from '../game/catalog'
@@ -18,6 +18,16 @@ export function shelters(g: Land) {
     if (!oven) throw new InvalidLayout('炉がない ' + id)
     oven.items.push(stack(oven.id + '-flint', 'flint'))
   }
+  g.props.push({
+    ...at(shoals[1]!.x, 1608.25),
+    id: 'F-water-note',
+    name: '棒で水を叩け。縄が浮いたら岸へ戻れ',
+    kind: 'sign',
+    w: 0.4,
+    h: 0.34,
+    hp: 60,
+    items: [],
+  })
   for (const [id, house, note] of lodging) {
     const room = g.houses.find((h) => h.id === house)!
     const shelf = g.props.find((b) => b.house === house && b.kind === 'shelf')!

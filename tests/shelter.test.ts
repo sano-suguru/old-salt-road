@@ -182,3 +182,15 @@ test('24補 再出発用に6地域で各一つの炉に備え付け、町では�
     'F-h0',
   ])
 })
+
+test('11A 住民を失っても三つの作業場と水際で手掛かりが読める', () => {
+  const g = start(structuredClone({ ...full, actors: [] }), 518, '従士')
+  for (const id of [...lodging.map(([key]) => key + '-note'), 'F-water-note']) {
+    const note = g.props.find((b) => b.id === id)!
+    Object.assign(g.player, at(note.x, note.y - 0.7))
+    expect(blocked(g, g.player)).toBe(false)
+    expect(reach(g)).toContain(note)
+    choices(g, note, () => {})[0]!.start()
+    expect(g.notice).toBe(note.name)
+  }
+})
