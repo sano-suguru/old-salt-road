@@ -39,6 +39,7 @@ import {
 import {
   angle,
   breakPart,
+  carrion,
   defend,
   displace,
   forward,
@@ -272,14 +273,7 @@ function food(g: Game, a: Actor, actors: Actor[], scan: Patrol) {
   }
   if (a.name !== '食屍鬼') return undefined
   const dead = actors
-    .filter(
-      (b) =>
-        human(b) &&
-        !b.hp &&
-        !b.combat?.eaten &&
-        (b.combat?.death ?? -Infinity) > g.time - 7200 &&
-        distance(a, b) <= 12,
-    )
+    .filter((b) => carrion(b, g.time) && distance(a, b) <= 12)
     .toSorted((u, v) => v.combat!.death! - u.combat!.death! || idSort(u, v))
     .find((b) => scan.check(distance(a, b) < 1) && !barrier(g, a, b, 'sight'))
   if (!dead) return undefined

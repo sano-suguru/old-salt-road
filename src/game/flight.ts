@@ -3,7 +3,7 @@ import { precedence } from './ecology'
 import { standing } from './roofline'
 import { Patrol } from './limits'
 import { between, contact, entry, covered, obstruction, openGround, touchdown } from './airspace'
-import { angle, forward, human, living, wound } from './strikes'
+import { angle, forward, carrion, living, wound } from './strikes'
 import {
   distance,
   pos,
@@ -167,7 +167,8 @@ function land(g: Game, a: Actor, f: Flight) {
   f.phase = 'land'
   delete f.roof
   sound(g, a, wyvern ? '重い着地' : '石畳に着地', wyvern ? 18 : 12)
-  if (snack && !snack.combat?.eaten && distance(a, snack) < 1) {
+  // 予告した降下と着地の隙は変えず、食事を始められるかだけを着地時に確かめ直す。
+  if (snack && carrion(snack, g.time) && distance(a, snack) < 1) {
     c.snack = snack.id
     c.feast = 90
     sound(g, a, '骨を噛む', 6)
@@ -312,15 +313,7 @@ function pick(g: Game, a: Actor, actors: Actor[], f: Flight, active: boolean) {
   person(g.player)
   for (const b of actors) {
     if (living(b)) person(b)
-    else if (
-      wyvern &&
-      active &&
-      !b.hp &&
-      human(b) &&
-      !b.combat?.eaten &&
-      (b.combat?.death ?? -Infinity) > g.time - 7200
-    )
-      offer(b, 2)
+    else if (wyvern && active && carrion(b, g.time)) offer(b, 2)
   }
   for (const { target: b, priority } of targets.toSorted((x, y) => precedence(x, y, c.quarry))) {
     if (!canLand(g, a, b)) continue
