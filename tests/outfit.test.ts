@@ -292,12 +292,13 @@ test.runIf(enabled)('24B 枝と石の刃で矢を削り、最後の4回を納屋
 
 test.runIf(enabled)('24B 木の金槌で木壁を5枚外し、拾った板と二本目で直す', () => {
   const g = gather(4, 4)
-  station(g, at(509, 1497.5))
+  // 裏木戸の西側二枚は、薪置きの前から手が届く半歩ぶん外を通る。
+  station(g, at(509, 1497))
   make(g, '木の金槌×', 5)
   const id = g.player.items.find((s) => s.item === 'crudeMallet')!.id
   equip(g, id)
   for (let i = 0; i < 5; i++) {
-    go(g, at(509 + i, 1497.5))
+    go(g, at(509 + i, i < 2 ? 1497 : 1497.5))
     const wall = reach(g).find(
       (b): b is Prop => 'kind' in b && b.kind === 'wall' && b.house === 'D-h0' && b.hp > 0,
     )!

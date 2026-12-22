@@ -1,14 +1,14 @@
+import { thread, verdigris } from './wrist'
 import type { Prop } from '../game/model'
 import { mat } from './palette'
 import { type Paint, iron, oak, rock, wood, beam, white, cream, dark } from './paint'
 
-const wax = 0xffcb68,
-  verdigris = 0x528881
+const wax = 0xffcb68
 function numbered(p: Paint, x: number, y: number, z: number) {
   p.box(x, y, z, 0.51, 0.44, 0.39, white)
-  for (const u of [-0.126, 0, 0.126]) p.box(x + u, y, z + 0.089, 0.061, 0.457, 0.21, 0x74422c)
+  for (const u of [-0.126, 0, 0.126]) p.box(x + u, y, z + 0.089, 0.061, 0.457, 0.21, thread)
   p.box(x, y, z + 0.06, 0.49, 0.46, 0.04, verdigris)
-  for (const d of [-0.13, 0, 0.13]) p.ground(x + d, y, z + 0.398, 0.063, 0.26, 0x74422c)
+  for (const d of [-0.13, 0, 0.13]) p.ground(x + d, y, z + 0.398, 0.063, 0.26, thread)
 }
 function candles(p: Paint, x: number, y: number, z: number) {
   for (let i = 0; i < 3; i++) {
@@ -118,9 +118,6 @@ export function treatment(p: Paint, b: Prop, cut: boolean) {
       p.box(x, y, 0.4, w - 0.18, h - 0.18, 1.75, rock, mat.stone)
       p.box(x, y, 2.14, w + 0.06, h + 0.06, 0.21, verdigris)
       p.box(x, y, 2.35, w, h, 0.26, rock, mat.stone)
-      return true
-    case '搬入口の横木':
-      p.box(x, y, 0.52, 0.23, 1.6, 0.22, oak)
       return true
     case '回廊の柱':
       p.box(x, y, 0, 0.42, 0.42, 0.4, rock, mat.stone)

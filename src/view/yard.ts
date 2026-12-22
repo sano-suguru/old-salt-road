@@ -61,7 +61,7 @@ export function ruts(p: Paint, h: House, front: number) {
 }
 
 // 裏木戸へ往復した片足ずつの泥。薪を割った木口と樹皮の欠片は敷居の脇へ。
-export function firewood(p: Paint, h: House, side: number, cut: boolean) {
+export function firewood(p: Paint, h: House, side: number, cut: boolean, storage: boolean) {
   const { x, y, w } = h
   const v = y + (side * h.h) / 2
   for (let i = 0; i < 6; i++) {
@@ -70,10 +70,16 @@ export function firewood(p: Paint, h: House, side: number, cut: boolean) {
     p.ground(u, b, 0.093, 0.19, 0.34, 0x5d4532, mat.leaf, (i % 2 ? 1 : -1) * 0.21)
     p.ground(u, b + side * 0.16, 0.094, 0.13, 0.09, 0x775339)
   }
-  if (cut) return
-  const left = x - w * 0.265
-  const count =
-    h.history === 'moved' ? 2 : h.history === 'raid' ? 4 : 7 + Math.floor(noise(y, x) * 4)
+  if (cut && !storage) return
+  // 新しい庭の薪は、奥の壁と一緒に隠したり移設後も描いたりしない。割り屑は元の地面に残る。
+  const left = x - (storage ? 2 : w * 0.265)
+  const count = storage
+    ? 0
+    : h.history === 'moved'
+      ? 2
+      : h.history === 'raid'
+        ? 4
+        : 7 + Math.floor(noise(y, x) * 4)
   for (let i = 0; i < count; i++) {
     const a = left + noise(i, y) * 0.18
     const b = v + side * (0.31 + (i % 2) * 0.232)
@@ -86,7 +92,16 @@ export function firewood(p: Paint, h: House, side: number, cut: boolean) {
   for (let j = 0; j < 7; j++) {
     const a = left + noise(x - 2, j) - 0.36
     const b = v + side * (0.65 + 0.65 * noise(j, y))
-    p.ground(a, b, 0.026, 0.16 + noise(j, x) * 0.19, 0.078, j % 3 ? oak : beam, 0, j * 0.87)
+    p.ground(
+      a,
+      b,
+      storage ? 0.075 : 0.026,
+      0.16 + noise(j, x) * 0.19,
+      0.078,
+      j % 3 ? oak : beam,
+      0,
+      j * 0.87,
+    )
   }
 }
 

@@ -192,7 +192,7 @@ const rooms: Record<string, Room> = {
     fixed: ['knife', 'bread', 'clean', 'cloth'],
     food: ['bread', 'apple', 'meat'],
     tools: ['knife'],
-    stock: ['grain', 'pot', 'linen', 'cloth'],
+    stock: ['grain', 'pot', 'linen', 'cloth', 'wood'],
   },
   納屋: {
     rack: '道具棚',

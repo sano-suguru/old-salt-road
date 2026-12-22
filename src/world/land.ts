@@ -363,6 +363,13 @@ function placeRegion(
                 : 'shed',
       })
     }
+    if (name === '農家') {
+      // 屋内の収納と予備包帯の候補が決まってから、裏木戸の脇に屋外の木箱を置く。
+      // 食器棚と同じ家の予算で配るが、屋根や地図の入室判定には含めない。
+      const pile = put('crate', '薪置き', h.x - 2, h.y - front * (h.h / 2 + 0.5), 1.4, 0.56)
+      pile.id = h.id + '-fuel'
+      room.containers.push(pile)
+    }
   }
   distribute(rooms, furnishingDraw)
   const winner = pickSpareBandage(bandages, draw('clinic', 'spareBandage'))
