@@ -47,6 +47,8 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
         時刻: Math.round(g.time / 36) / 100,
         天候: g.weather,
         体力: Math.round(p.hp),
+        濡れ: Math.round(p.wet),
+        冷え: !!p.cold,
         水分: Math.round(p.water),
         満腹: Math.round(p.food),
       })
@@ -181,13 +183,15 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
             (a) => a.hp > 0 && distance(a, p) < 2.1 && a.name !== '渡守の馬' && a.name !== '鬼火',
           )
           .toSorted((a, b) => distance(a, p) - distance(b, p))[0]
+        // 水馬の予告中は次の振りを止め、引きずり込まれる前に正面で受ける。
+        const brace = foe?.name === '水馬' && !!foe.windup && foe.windup <= 24
         const back = retreat && foe?.windup && distance(foe, p) < 1.31
         step(g, {
           x: back ? p.x - foe.x : 0,
           y: back ? p.y - foe.y : 0,
           run: false,
-          guard: false,
-          attack: !!foe && distance(foe, p) <= 1.55 && p.stamina >= 16,
+          guard: brace,
+          attack: !brace && !!foe && distance(foe, p) <= 1.55 && p.stamina >= 16,
           push: false,
           aim: foe ?? pos(p),
         })
@@ -458,7 +462,9 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
         crouch()
         path([-7, 37], [-35.8, 37], [-35.8, 40.55])
         // 水馬の攻撃で8秒の操作が中断されるので、先に片手剣で迎撃する。
+        log('水門前')
         stand(435)
+        log('水馬の迎撃後')
         path([-35.8, 40.55])
         expect(act('堤ハンドル', '回す').open).toBe(true)
         path([-35.5, 37], [0, 37])
