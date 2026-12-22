@@ -1,3 +1,4 @@
+import { mat } from '../src/view/palette'
 import { Motion, Budget } from '../src/view/motion'
 import { expect, it } from 'vitest'
 import { start } from '../src/game/simulation'
@@ -63,4 +64,41 @@ it('遅延時は2秒ごとに1段下げ、10秒安定したら1段だけ戻す',
   expect(b.level).toBe(3)
   b.measure(16)
   expect(b.level).toBe(2)
+})
+
+it('20C 井戸と運河、浸水した舟の水だけを毎回反射用の範囲へ集める', () => {
+  const g = start(generate(518), 518, '従士')
+  const boat = g.props.find((b) => b.kind === 'boat')!
+  const samples: number[] = []
+  const draw = compose((...args) => {
+    const [batch, , , , , , , bg, hero] = args
+    const begin = args[14]!,
+      end = args[15]!
+    expect(end).toBe(hero)
+    expect(end).toBeGreaterThan(begin)
+    if (bg)
+      for (let i = 0; i < bg.count; i++) {
+        if (bg.data[i * 28 + 3] === mat.water) throw Error('水を背景に固定')
+      }
+    for (let i = 0; i < batch.count; i++) {
+      if ((batch.data[i * 28 + 3] === mat.water) !== (i >= begin && i < end))
+        throw Error('反射面の混在')
+    }
+    samples.push(end - begin)
+  })
+  function frame() {
+    draw(g, { x: g.player.x, y: g.player.y, k: 16, angle: 30, alpha: 0, low: true })
+  }
+  frame()
+  frame()
+  Object.assign(g.player, { x: boat.x, y: boat.y, ride: boat.id })
+  boat.stage = 1
+  boat.hp = 60
+  frame()
+  boat.hp = 0
+  frame()
+  frame()
+  expect(samples[0]).toBe(samples[1])
+  expect(samples[3]).toBeGreaterThan(samples[2]!)
+  expect(samples[4]).toBe(samples[3])
 })

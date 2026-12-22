@@ -11,7 +11,7 @@ import { missiles } from './missiles'
 import { type Game, distance } from '../game/model'
 import { buildings, prepare } from '../world/district'
 import { visibleProps, inside, barrier, propRevision } from '../world/space'
-import { margin, pipeline } from './batch'
+import { Batch, margin, pipeline } from './batch'
 import { projection } from './projection'
 import { Paint, type Camera } from './paint'
 import { building, land } from './country'
@@ -47,10 +47,14 @@ export function createScene(gl: WebGL2RenderingContext) {
 }
 
 export function compose(draw: ReturnType<typeof pipeline>) {
-  const p = new Paint()
+  const p = new Paint(),
+    over = new Paint()
   const mask = new Occlusion()
   const bg = new Paint(),
     waves = new Paint()
+  const water = new Batch()
+  bg.waterFaces = waves
+  p.waterFaces = water
   let world: Game | undefined
   let key = '',
     x = 0,
@@ -59,6 +63,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
   return (g: Game, c: Camera) => {
     const t = (g.tick + c.alpha) / 30
     p.start(c, t, g)
+    water.count = 0
     const player = g.player,
       eye = { x: c.x, y: c.y, floor: player.floor }
     const radius = c.k === 12 ? 46 : c.k === 16 ? 36 : 27
@@ -246,7 +251,8 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       p.lamp(grate.x + 4, grate.y - 7, 1.7, 0.7)
       p.lamp(grate.x + 16, grate.y - 11, 1.7, 0.65)
     }
-    p.append(waves)
+    over.count = 0
+    p.cover = { homes, visible, player, cut, over }
     for (const a of g.actors) {
       // 画面外から始まる降下の影と終点も残す。
       const approach = a.combat?.dash ?? 0
@@ -266,6 +272,10 @@ export function compose(draw: ReturnType<typeof pipeline>) {
     }
     const position = c.motion?.sample(player, c.alpha) ?? player
     const rider = ride ? freight(p, g, ride, feet(p, position.x, position.y)) : undefined
+    const wetStart = p.count
+    p.append(waves)
+    p.append(water)
+    const wetEnd = p.count
     const heroStart = p.count
     const pitch = c.aim?.z ? Math.atan2(c.aim.z - 1, distance(player, c.aim)) : 0
     figure(p, g, player, c.blood !== false, position, pitch, rider)
@@ -287,6 +297,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
     }
     const marks = fragments(p, g, c, cut, homes, visible)
     const opaque = p.count
+    p.append(over)
     weather(p, g, c, homes, visible, marks)
     const sunset = 4 * day * (1 - day),
       gray = g.weather === '雨' ? 0.75 : g.weather === '霧' ? 0.84 : 1
@@ -317,6 +328,8 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       bank,
       mask,
       (1 - day) * (g.weather === '雨' ? 0 : g.weather === '霧' ? 0.72 : 1),
+      wetStart,
+      wetEnd,
     )
   }
 }
