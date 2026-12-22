@@ -54,4 +54,25 @@ test('06・13　石橋で見た丘の塔を旅の地図に残し、鐘楼下の�
   for (const id of ['D-tower', 'D-chime', 'D-bell', 'D-grille'])
     expect(saved.known).not.toContain(id)
   expect(saved.pixel).toEqual([24, 72, 76, 255])
+
+  // 教会東の路地。両側の窓を通して施療棟と教会の作業場所は記さない。
+  await page.keyboard.press('m')
+  const arrival = await page.evaluate(() => {
+    Object.assign(window.road.player, { x: 596.5, y: 1500 })
+    return window.road.tick
+  })
+  // 静止中は60 tickごとに発見判定。
+  for (let i = 0; i < 18; i++) {
+    // oxlint-disable-next-line no-await-in-loop
+    await page.clock.fastForward(135)
+  }
+  expect((await page.evaluate(() => window.road.tick)) - arrival).toBeGreaterThanOrEqual(60)
+  await page.screenshot({ path: info.outputPath('alley.png') })
+  await page.keyboard.press('m')
+  await expect(sheet).toBeVisible()
+  await page.screenshot({ path: info.outputPath('alley-map.png') })
+  const alley = await page.evaluate(() => window.road.discoveries)
+  expect(alley).toContain(saved.id)
+  for (const id of ['D-tower', 'D-bell', 'D-grille', 'D-basin', 'D-jug'])
+    expect(alley).not.toContain(id)
 })
