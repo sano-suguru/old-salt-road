@@ -79,7 +79,9 @@ test('渡守を剣先から外し、夕方に施錠した小屋の窓越しで�
   await page.keyboard.press('e')
   await click('土地の話を聞く')
   await page.clock.fastForward(135)
-  await expect(page.locator('#notice')).toHaveText('渡守「舟を出す前に、水を叩いてみな」')
+  await expect(page.locator('#notice')).toHaveText(
+    '渡守「舟を出す前に、水を叩いてみな。浅瀬の縄が張ったら、岸へ戻れ」',
+  )
   await page.screenshot({ path: info.outputPath('shelter-window.png') })
   // 荷物を扱っている間にも攻撃予告はメニューの手前に出す。
   await page.keyboard.press('Tab')

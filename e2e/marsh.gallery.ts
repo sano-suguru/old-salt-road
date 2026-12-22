@@ -57,7 +57,7 @@ test('葦原で西から堤と二つの舟小屋をたどる', async ({ page }, 
   console.log(result)
   expect(result.rope).toBe(true)
   expect(result.wet).toBe(0)
-  expect(pics.length).toBe(16)
+  expect(pics.length).toBe(17)
   await Promise.all(
     pics.map((pic) =>
       writeFile(info.outputPath(pic.name + '.png'), Buffer.from(pic.png, 'base64')),

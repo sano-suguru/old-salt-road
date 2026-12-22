@@ -151,10 +151,23 @@ jobs:
       - name: 遠征の記録を分けて、帰宅後の石橋村と旅先の炭焼き林で30日間暮らす
         if: contains(github.event.head_commit.message, '[長期確認]')
         run: |
+          # 到着記録の作成と並行して、配布版用のブラウザを用意する。
+          sh scripts/chromium.sh --only-shell &
+          browser=$!
           OSR_EXPEDITION=1 OSR_CHECKPOINTS=1 pnpm test tests/expedition.test.ts --maxWorkers=1
+          wait "$browser"
           OSR_RETURNED=coverage/expedition/returned.json OSR_HOME=30 OSR_CAMP=30 pnpm test tests/homelife.test.ts tests/camp.test.ts --maxWorkers=2 --reporter=verbose
           tail -1 coverage/homecoming/1-30.jsonl
           tail -1 coverage/camp/1-30.jsonl
+      - name: 30日経った両方の家を配布版で記し、翌日も同じ家から歩き出す
+        if: contains(github.event.head_commit.message, '[長期確認]')
+        env:
+          OSR_REVISIT: '30'
+        run: |
+          pnpm build
+          pnpm exec playwright test -c playwright.release.config.ts overnight.release.ts --fully-parallel --workers=2 --reporter=list --output=coverage/overnight
+          pnpm test tests/homelife.test.ts tests/camp.test.ts --maxWorkers=2 --reporter=verbose
+          OSR_TOMORROW=1 pnpm exec playwright test -c playwright.release.config.ts overnight.release.ts --fully-parallel --workers=2 --reporter=list --output=coverage/tomorrow
 
   # 生態の操作は初夜と同じ Chromium を使い、断面と品物の撮影とは並行する。
   dawn:

@@ -10,6 +10,7 @@ import { generate } from '../src/world/land'
 import { inside, nearby } from '../src/world/space'
 import { at } from '../src/world/terrain'
 import { generatorVersion } from '../src/world/version'
+import { overnight } from './overnight'
 
 // OSR_HOME=1 で初日、30 で通し。OSR_HOME=21 OSR_HOME_FROM=20 なら19日目の終わりから2日。
 // OSR_HOME=practice は初日に死と再建だけを予行する。短縮試験を通し試験の合格に数えない。
@@ -364,3 +365,5 @@ it.runIf(!!mode)(
   },
   7200000,
 )
+
+overnight('homecoming', (g, day) => village(g, day, false))

@@ -32,6 +32,7 @@ export function cutEntrance(
   player: Pos,
   threats: readonly Pos[],
   cut: Set<string>,
+  vehicle?: Pos,
 ) {
   const side = (s: number, w: number, h: number, high: number, dy = 0) => {
     const edge = { ...b, x: b.x + 0.72 * s, y: b.y + dy, w, h }
@@ -52,6 +53,21 @@ export function cutEntrance(
     case 'C-cellar-6':
       side(1, 0.49, 1.25, 1.99)
       break
+    case 'E-cellar-4':
+      side(1, 0.25, 0.98, 1.75)
+      break
+    case 'E-cellar-6': {
+      // 桟橋の樽の看板は東へ張り出す。取っ手より前にある荷台の縁にも重ねない。
+      const board = { ...b, x: b.x + 1.33, y: b.y - 0.44, w: 1.83, h: 0.27 }
+      const behind = (q: Pos) => obscures(p, q, board, 3.15, 0.31)
+      if (
+        behind(player) ||
+        threats.some(behind) ||
+        (vehicle && obscures(p, vehicle, board, 3.69, 0.77))
+      )
+        cut.add(b.id + '/1')
+      break
+    }
     case 'F-cellar-4':
       side(1, 0.29, 1.36, 1.61)
       break

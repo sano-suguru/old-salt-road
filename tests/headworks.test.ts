@@ -141,3 +141,46 @@ it('16B・20 斜坑を選んで遮蔽板を低くしたときも、石化の視�
   expect(barrier(g, snake, stairs, 'sight')).toBe(plank)
   expect(plank.hp).toBe(60)
 })
+
+it('20　酒場と桟橋の手すりは人や荷台と重なる側だけ看板を外し、段を残す', () => {
+  const g = start(valley518(), 518, '工兵')
+  const p = new Capture()
+  for (const id of ['E-cellar-4', 'E-cellar-6']) {
+    const b = g.props.find((s) => s.id === id)!
+    for (const angle of angles)
+      for (const k of [12, 16, 24]) {
+        p.start({ ...pos(b), angle, k, alpha: 0, low: k === 12 }, 0)
+        const at = (d: number) => ({
+          x: b.x + (id.endsWith('6') ? 1.33 : 0.69) + p.sin * d,
+          y: b.y - (id.endsWith('6') ? 0.44 : 0) + p.cos * d,
+          floor: 0,
+        })
+        const back = at(-1),
+          front = at(3)
+        const seen = (
+          who: typeof front,
+          threats: (typeof front)[] = [],
+          vehicle?: typeof front,
+        ) => {
+          const cut = new Set<string>()
+          cutEntrance(p, b, who, threats, cut, vehicle)
+          p.faces = []
+          prop(p, g, b, undefined, false, false, cut)
+          return {
+            size: p.faces.length,
+            low: cut.has(id + '/1'),
+            feet: p.faces.filter(([, , z]) => z < 0.45),
+          }
+        }
+        const full = seen(front)
+        expect(full.low).toBe(false)
+        const cut = seen(back)
+        expect(cut.low).toBe(true)
+        expect(cut.size).toBeLessThan(full.size)
+        expect(cut.feet.length).toBeGreaterThan(8)
+        expect(seen(front, [back])).toEqual(cut)
+        expect(seen(front, [], back).low).toBe(id.endsWith('6'))
+        expect(seen(front)).toEqual(full)
+      }
+  }
+})
