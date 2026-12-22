@@ -11,6 +11,7 @@ import { windPhase } from '../game/sky'
 import { isPatch } from '../world/masonry'
 import { meter } from '../../e2e/meter'
 import { inlets } from './inlets'
+import { backing } from './arch'
 import { cellars } from './cellars'
 import { foundry, exposeVent } from './furnace'
 import { roost } from './roost'
@@ -272,7 +273,7 @@ export function compose(draw: Draw, limitBackground = trim) {
       land(bg, g, c, homes, waves)
       inlets(bg, g, c)
       huntSigns(bg, visible)
-      if (grate) vault(bg, grate)
+      if (grate) vault(bg, grate, visible, cut)
       if (arcade) cloister(bg, arcade, cut.has(arcade.id))
       for (const h of homes)
         building(
@@ -333,7 +334,9 @@ export function compose(draw: Draw, limitBackground = trim) {
       if (b.kind === 'facility' && b.name.endsWith('雨樋') && cutGutter(p, b, player, homes, cut))
         cut.add(b.id)
       const home = b.house ? homes.find((h) => b.house === h.id) : undefined
-      prop(fixed ? bg : p, g, b, home, cut.has(home?.id ?? b.id), cut.has(b.id), cut, attackers)
+      const face =
+        (cellarLight || grate) && b.kind === 'stone' && !cut.has(b.id) ? backing(p, b) : b
+      prop(fixed ? bg : p, g, face, home, cut.has(home?.id ?? b.id), cut.has(b.id), cut, attackers)
     }
     if (rebuild) {
       if (bg.hills) raiseLand(bg)

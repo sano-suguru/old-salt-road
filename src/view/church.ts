@@ -1,4 +1,5 @@
 import type { House, Pos, Prop } from '../game/model'
+import { arch, recess } from './arch'
 import { mat, noise } from './palette'
 import { type Paint, beam, cream, iron, oak, rock, tau, tone } from './paint'
 
@@ -380,9 +381,14 @@ export function cloister(p: Paint, b: Prop, cut: boolean) {
   }
 }
 
-export function vault(p: Paint, grate: Prop) {
+export function vault(p: Paint, grate: Prop, visible: Prop[], cut: Set<string>) {
   const x = grate.x + 6,
     y = grate.y - 4
+  // 他の地下室と同様に手前の外壁を二面だけ低くし、格子と予備庫は残す。
+  for (const b of visible) {
+    if (b.id.startsWith('D-vault-') && (b.w > b.h ? (b.y - y) * p.cos : (b.x - x) * p.sin) > 0)
+      cut.add(b.id)
+  }
   p.ground(x, y, 0.04, 26, 20, 0x82948d, mat.stone)
   p.ground(x, y, 0.057, 24.6, 18.68, 0x5d6664, mat.stone)
   // 棺を運んだ道に残る大判の敷石と、縁から侵食する緑青。
@@ -399,28 +405,40 @@ export function vault(p: Paint, grate: Prop) {
       sy = y + noise(i, 33) * 18 - 9
     p.ground(sx, sy, 0.062, 1.4 + noise(i, 22) * 1.56, 1.51, copper, mat.leaf, i)
   }
-  for (const s of sides) {
-    if (s * p.cos >= 0) continue
-    for (let j = 0; j <= 8; j++) {
-      const u = x - 12 + j * 3,
-        v = y + s * 9.7
-      p.box(u, v, 0.08, 0.64, 0.74, 1.84, rock, mat.stone)
-      p.box(u, v, 1.91, 0.75, 0.85, 0.22, copper)
-      if (j < 8) {
-        p.box(u + 1.5, v + s * 0.17, 0.3, 2.27, 0.21, 1.38, iron)
-        for (let k = 0; k < 3; k++)
-          p.box(u + 1.5, v + s * 0.06, 0.44 + k * 0.46, 2.32, 0.46, 0.09, 0x6c7670)
-        // 壁龕の骨壺。場所により空いている段を残す。
-        for (let k = 0; k < 9; k++) {
-          const r = noise(j, k)
-          if (r < 0.32) continue
-          const u1 = u + 0.94 + (k % 3) * 0.55,
-            v1 = v - s * 0.1,
-            z = 0.53 + Math.floor(k / 3) * 0.46
-          p.box(u1, v1, z, 0.34, 0.32, 0.27, r > 0.7 ? 0xbab499 : 0xa48c76, mat.plaster)
-          p.box(u1, v1, z + 0.27, 0.23, 0.23, 0.08, joint)
-        }
+  // 搬入口へ折れる轍は車輪の幅だけ磨かれ、所々で途切れる。
+  for (let i = 0; i < 9; i++) {
+    for (const s of sides) {
+      const u = x + 10 + s * 0.51,
+        v = y + 1 - i
+      p.ground(u, v, 0.064, 0.966, 0.975, tone(0x909489, 0.77 + noise(i, s) * 0.22), mat.plaster)
+      if (noise(s, i) > 0.17) p.ground(u, v, 0.066, 0.162, 0.971, 0x616562)
+    }
+  }
+  const s = -Math.sign(p.cos)
+  const wall = y + s * (10 + recess)
+  for (let j = 0; j <= 8; j++) {
+    const u = x - 12 + j * 3,
+      v = wall - s * 0.286
+    p.box(u, v, 0.08, 0.441, 0.446, 1.71, rock, mat.stone)
+    p.box(u, v, 1.79, 0.486, 0.52, 0.235, copper)
+    if (j === 8) break
+    const mid = u + 1.5
+    arch(p, mid, wall, s, 1.83, 1.042, 0.34, 0xcec6a9)
+    // 空いた一段と、淡い石の蓋の並ぶ壁龕。棚に縁を残し、骨壺の影を受ける。
+    for (let row = 0; row < 2; row++) {
+      const z = 0.361 + row * 0.667
+      p.box(mid, v, z, 2.117, 0.49, 0.126, 0xa19886)
+      for (let k = 0; k < 3; k++) {
+        const r = noise(j, k + row * 3)
+        if (r < 0.24) continue
+        const a = mid + (k - 1) * 0.624
+        p.box(a, v - s * 0.137, z + 0.126, 0.431, 0.233, 0.362, r > 0.46 ? 0xe4d8b2 : 0xaf7853)
+        p.box(a, v - s * 0.137, z + 0.488, 0.292, 0.25, 0.109, lime)
       }
     }
+    p.box(mid, v, 1.695, 2.131, 0.478, 0.115, copper)
+    if (j % 3 === 0) continue
+    p.box(mid, v - s * 0.095, 1.81, 0.146, 0.213, 0.869, 0xdac684)
+    p.box(mid, v - s * 0.095, 2.27, 0.647, 0.213, 0.138, 0xdac684)
   }
 }
