@@ -131,12 +131,12 @@ export function impact(
   return 1
 }
 
-export function inFrame(p: Paint, c: Camera, x: number, y: number, z: number) {
+export function inFrame(p: Paint, c: Camera, x: number, y: number, z: number, radius = 0) {
   const u = x - c.x,
     v = y - c.y
   return (
-    Math.abs(u * p.cos - v * p.sin) * p.k <= W / 2 + 3 &&
-    Math.abs((u * p.sin + v * p.cos) * sinB - z * cosB) * p.k <= H / 2 + 6
+    Math.abs(u * p.cos - v * p.sin) * p.k <= W / 2 + 3 + radius * p.k &&
+    Math.abs((u * p.sin + v * p.cos) * sinB - z * cosB) * p.k <= H / 2 + 6 + radius * p.k
   )
 }
 
