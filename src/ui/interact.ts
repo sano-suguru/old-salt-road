@@ -4,7 +4,7 @@ import { raiseSledge } from '../game/masonry'
 import { isPatch } from '../world/masonry'
 import { actions, type Option } from '../game/life'
 import { fill, recipes, transfer } from '../game/items'
-import { maintenance } from '../game/build'
+import { maintenance, meetsPost } from '../game/build'
 import { distance, notify, pos, uid, type Game, type Prop, type Actor } from '../game/model'
 import { door, hasKey, stairs, targets, waterEdge } from '../game/simulation'
 import { transport } from '../game/transport'
@@ -15,7 +15,7 @@ export function reach(g: Game) {
   let fixed = false
   const props = targets(g).filter((b) => {
     const wall = barrier(g, p, b, 'sight')
-    if (wall && wall !== b) return false
+    if (wall && wall !== b && !meetsPost(b, wall)) return false
     // 同じ石積みの隣り合う区画には、最も近い一つで打音を試す。
     if (b.kind === 'stone' && !isPatch(b)) {
       if (fixed) return false
