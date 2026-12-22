@@ -48,13 +48,13 @@ export function createScene(gl: WebGL2RenderingContext) {
 }
 
 export function compose(draw: ReturnType<typeof pipeline>) {
-  const p = new Paint(),
+  const p = new Paint(true),
     over = new Paint(),
     air = new Paint()
   p.air = air
   const order = new AirOrder()
   const mask = new Occlusion()
-  const bg = new Paint(),
+  const bg = new Paint(true),
     waves = new Paint()
   const water = new Batch()
   bg.waterFaces = waves
@@ -312,6 +312,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
     p.append(water)
     const wetEnd = p.count
     const heroStart = p.count
+    if (p.planes) p.planes.held = p.planes.count
     const pitch = c.aim?.z ? Math.atan2(c.aim.z - 1, distance(player, c.aim)) : 0
     figure(p, g, player, c.blood !== false, position, pitch, rider)
     const heroEnd = p.count

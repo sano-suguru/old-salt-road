@@ -20,7 +20,11 @@ test('19 収納と建具を四方から見て元に戻る', async ({ page }, inf
       internal = monitor(gl)
     let faces = 0
     const draw = compose((...args) => {
-      faces = args[0].count + (args[7]?.count ?? 0)
+      faces =
+        args[0].count +
+        (args[7]?.count ?? 0) +
+        (args[0].planes?.count ?? 0) +
+        (args[7]?.planes?.count ?? 0)
       render(...args)
     })
     const g = start(valley518(), 518, '従士')
@@ -95,7 +99,7 @@ test('19 断面から四方位の遠景絵を出力する', async ({ page }, inf
     const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true })!
     const render = pipeline(gl),
       capture = monitor(gl)
-    const p = new Paint(),
+    const p = new Paint(true),
       bg = new Paint()
     const shots = album()
     // 1コマ40×46、基準点は左上から20、32。空白は透明にする。
@@ -164,4 +168,64 @@ test('19 断面から四方位の遠景絵を出力する', async ({ page }, inf
       ),
     ),
   )
+})
+
+test('20　23種類の断面で三つの配列を往復し、半分の画素は床に戻る', async ({ page }) => {
+  await page.goto('/e2e/frames.ts')
+  const result = await page.evaluate(async () => {
+    const { projection } = await import('../src/view/projection.ts')
+    const { pipeline } = await import('../src/view/batch.ts')
+    const { Paint } = await import('../src/view/paint.ts')
+    const { readPixels } = await import('./frames.ts')
+    const canvas = document.createElement('canvas')
+    canvas.width = 640
+    canvas.height = 360
+    const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true })!
+    const draw = pipeline(gl)
+    const calls: number[] = []
+    const original = gl.drawArraysInstanced.bind(gl)
+    gl.drawArraysInstanced = (...args) => {
+      calls.push(args[3])
+      original(...args)
+    }
+    const bg = new Paint()
+    const batch = new Paint(true)
+    const lens = projection(30, 16)
+    const c = { x: 0, y: 0, angle: 30, k: 16, alpha: 0, low: false }
+    const images = Array.from({ length: 23 }, (_, i) => ({
+      w: 64,
+      h: 64,
+      z: 0.5,
+      parts: [{ x: 0, y: 0, w: 32, h: 64, material: 0, color: 0x903820 + 0x40602 * i }],
+    }))
+    const positions = images.map((_, i) =>
+      lens.unproject(((i % 6) - 2.5) * 96, (Math.floor(i / 6) - 1.5) * 80, 0.5),
+    )
+    let first: Uint32Array | undefined
+    let changed = 0
+    const colors = new Set<number>()
+    for (const order of [images.map((_, i) => i), images.map((_, i) => (i * 11) % 23)]) {
+      batch.start(c, 0)
+      bg.start(c, 0)
+      bg.ground(0, 0, -0.1, 180, 180, 0x575d66)
+      for (const i of order) {
+        const p = positions[i]!
+        batch.planes!.put(images[i]!, p.x, p.y, 0.5, 1, 0, 4, 4)
+      }
+      draw(batch, 0, c, [1, 1, 1], 0, batch.lamps, 0, bg)
+      const pixels = readPixels(gl, 640, 360)
+      for (const p of positions) {
+        const sample = (offset: number) => {
+          const { x, y } = lens.project(p.x + offset, p.y, 0.5)
+          return pixels[320 + Math.floor(x) + (179 - Math.floor(y)) * 640]!
+        }
+        if (sample(1) !== pixels[0]) throw Error('透明な穴が床を隠した')
+        colors.add(sample(-1))
+      }
+      if (first) changed = pixels.filter((v, i) => v !== first![i]).length
+      first = pixels
+    }
+    return { calls, changed, colors: colors.size }
+  })
+  expect(result).toEqual({ calls: [11, 11, 1, 11, 11, 1], changed: 0, colors: 23 })
 })

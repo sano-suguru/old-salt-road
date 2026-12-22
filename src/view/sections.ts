@@ -1,3 +1,4 @@
+import type { Plane } from './planes'
 import { tone, type Paint } from './paint'
 import { size as tileSize } from './palette'
 
@@ -105,6 +106,19 @@ export function carve(width: number, depth: number, height: number, ink: Ink) {
     return faces
   }
   const top = merge(2, 1, 1.13)
+  const planes: Plane[] = []
+  for (const f of top) {
+    const z = f.at[2]
+    if (planes.at(-1)?.z !== z) planes.push({ z, w: width, h: depth, parts: [] })
+    planes.at(-1)!.parts.push({
+      x: f.at[0] * 16 + width / 2,
+      y: f.at[1] * 16 + depth / 2,
+      w: f.along[0] * 16,
+      h: f.across[1] * 16,
+      color: f.color,
+      material: f.material,
+    })
+  }
   const east = merge(0, 1, 0.61),
     west = merge(0, -1, 0.78),
     north = merge(1, -1, 0.71),
@@ -117,7 +131,18 @@ export function carve(width: number, depth: number, height: number, ink: Ink) {
     [...top, ...west, ...south],
   ]
   // 底の接地形状と、各列の最上面を別に残す。台座より広い墓標の横木も測れる。
-  return { axis, w, d, layers, ground: layers[0]!, heights, bounds, views }
+  return {
+    axis,
+    w,
+    d,
+    layers,
+    ground: layers[0]!,
+    heights,
+    bounds,
+    views,
+    planes,
+    tops: top.length,
+  }
 }
 
 export function imprint(
@@ -139,7 +164,21 @@ export function imprint(
   const east = p.sin * a + p.cos * b > 0
   const south = p.cos * a - p.sin * b > 0
   const faces = model.views[east ? (south ? 0 : 1) : south ? 3 : 2]!
-  for (const { at, along, across, color, material, u, v } of faces) {
+  if (p.planes) {
+    for (const image of model.planes)
+      p.planes.put(
+        image,
+        x,
+        y,
+        z + Z(image.z),
+        a,
+        b,
+        fit?.w ?? image.w / 16,
+        fit?.h ?? image.h / 16,
+      )
+  }
+  for (let i = p.planes ? model.tops : 0; i < faces.length; i++) {
+    const { at, along, across, color, material, u, v } = faces[i]!
     const x0 = X(at[0]),
       y0 = Y(at[1]),
       z0 = Z(at[2])

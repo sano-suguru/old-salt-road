@@ -1,3 +1,5 @@
+import { base, Shelves, bake } from '../src/view/planes'
+import { palette } from '../src/view/palette'
 import { savedVillage } from './saveFixture'
 import { onSurface } from '../src/game/pins'
 import { prop } from '../src/view/props'
@@ -159,4 +161,44 @@ it('19・20C 開閉前後で縦戸と横戸の両面が矢の先に接する', (
         }
       }
     }
+})
+
+it('20　露出した水平面だけを配列の不透明画素にし、輻や棚の隙間に深度を残さない', () => {
+  const tiles = palette()
+  for (const m of models) {
+    const paint = new Paint(true)
+    imprint(paint, m, 13, 17, 0.25, Math.PI / 2)
+    const planes = paint.planes!
+    expect(planes.count).toBe(m.planes.length)
+    for (let k = 0; k < m.layers.length; k++) {
+      const layer = m.layers[k]!
+      const plane = m.planes.find((sheet) => sheet.z === (k + 1) / 16)
+      const pixels = plane ? bake(plane, tiles) : undefined
+      for (let i = 0; i < layer.length; i++) {
+        const x = (i % m.w) - 1,
+          y = Math.floor(i / m.w) - 1
+        if (x < 0 || y < 0 || x >= m.w - 2 || y >= m.d - 2) continue
+        const visible = !!layer[i] && !m.layers[k + 1]?.[i]
+        const alpha = pixels?.[4 * (x + y * (m.w - 2)) + 3] ?? 0
+        if (alpha !== (visible ? 255 : 0)) throw Error([x, y, k, alpha].join('/'))
+      }
+    }
+    expect(planes.data[4]).toBe(13)
+    expect(planes.data[5]).toBe(17)
+    expect(planes.data[6]).toBe(0.25 + m.planes[0]!.z)
+    expect(planes.data[9]).toBe((m.w - 2) / 16)
+    expect(planes.data[10]).toBe(-(m.d - 2) / 16)
+  }
+})
+
+it('20　上限に収まらない場合は次の配列へ進み、先の素材や隣の層を書き換えない', () => {
+  const bins = new Shelves(base + 2)
+  const first = bins.place(14, 14)
+  expect(first).toEqual({ page: 0, layer: base, x: 0, y: 0 })
+  expect(bins.place(42, 4)).toEqual({ page: 0, layer: base + 1, x: 0, y: 0 })
+  for (let i = 1; i < 16; i++) expect(bins.place(24, 12).layer).toBe(base)
+  expect(bins.place(10, 12)).toEqual({ ...first, page: 1 })
+  expect(bins.place(128, 1)).toEqual({ ...first, page: 1, layer: base + 1 })
+  expect(bins.place(42, 4)).toEqual({ page: 0, layer: base + 1, x: 64, y: 0 })
+  expect(() => bins.place(9, 129)).toThrow()
 })
