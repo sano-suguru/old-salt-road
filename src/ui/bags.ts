@@ -437,6 +437,7 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
         if (m.lack) part.append(element('span', '（あと' + m.lack + '）', 'red'))
         parts.append(part)
       }
+      if (task.tool) parts.append(element('small', task.tool))
       line.append(output, parts)
       if (task.error && !task.materials.some((m) => m.lack))
         line.append(element('small', task.error, 'red'))

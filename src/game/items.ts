@@ -1,3 +1,4 @@
+import { blades, toolFor, toolLabel, finishWithTool, sameTool, toolNote } from './tools'
 import { contact, extinguish } from './contacts'
 import { description, label, stack } from './catalog'
 import {
@@ -267,7 +268,6 @@ const cooking: Recipe[] = [
   { take: { flour: 1, water: 1 }, output: { bread: 1 }, seconds: 8, fire: true },
   { take: { iron: 1 }, output: { nail: 8 }, seconds: 8, tool: 'mallet', fire: true },
 ]
-const blades = ['knife', 'sword', 'axe', 'poleaxe', 'greatsword', 'crudeKnife']
 function repairedWear(s: Stack) {
   return Math.min(description(s.item).wear, s.wear + 20)
 }
@@ -292,24 +292,6 @@ function repair(s: Stack): Recipe {
           : { whetstone: 1 }
   }
   return plan
-}
-// 補修対象そのものを工具に選ぶと、直したばかりの木の金槌を摩耗させてしまう。
-export function toolFor(g: Game, id: string, target?: string) {
-  return g.player.items.find(
-    (s) =>
-      s.id !== target &&
-      s.wear !== 0 &&
-      (s.item === id ||
-        (id === 'blade' && blades.includes(s.item)) ||
-        (id === 'mallet' && s.item === 'crudeMallet') ||
-        (id === 'knife' && s.item === 'crudeKnife')),
-  )
-}
-// 補修と製作、狩りで使った刃物が袋の中でも、残り回数を結果に添える。
-export function toolNote(tool: Stack | undefined) {
-  return tool && tool.wear >= 0 && tool.wear <= 5
-    ? '　' + label(tool.item) + (tool.wear ? '　残り' + tool.wear + '回' : '　破損')
-    : ''
 }
 function cost(c: Cost) {
   return Object.entries(c)
@@ -347,6 +329,8 @@ function craft(g: Game, r: Recipe, h?: Prop) {
   const second =
     r.target && g.player.items.some((s) => s.id === r.target && s.item === 'crudeMallet')
   const toolName = second ? '別の金槌' : r.tool === 'blade' ? '刃物' : r.tool ? label(r.tool) : ''
+  const currentTool = () => (r.tool ? toolFor(g, r.tool, r.target) : undefined)
+  const shownTool = currentTool()
   const title = r.name ?? cost(r.output)
   const perishable =
     h && Object.keys(r.take).some((item) => item !== 'water' && description(item).hours)
@@ -357,14 +341,14 @@ function craft(g: Game, r: Recipe, h?: Prop) {
     ' ← ' +
     cost(r.take) +
     shown +
-    (toolName ? '・' + toolName : '') +
+    (toolName ? '・' + (shownTool ? toolLabel(g, shownTool) : toolName) : '') +
     '　' +
     r.seconds +
     '秒'
   function check(at = g.time) {
     if (h && !accessible(g, h)) return '設備から離れた'
     if (r.fire && (h?.fuel ?? 0) <= at) return '火を起こす必要がある'
-    if (r.tool && !toolFor(g, r.tool, r.target)) return toolName + 'が要る'
+    if (r.tool && !currentTool()) return toolName + 'が要る'
     if (
       r.target &&
       !g.player.items.some((s) => s.id === r.target && s.wear < description(s.item).wear)
@@ -383,11 +367,12 @@ function craft(g: Game, r: Recipe, h?: Prop) {
         amount,
         lack: plan.missing[id] ?? 0,
       }))
-      if (r.tool)
-        materials.push({ name: toolName, amount: 1, lack: toolFor(g, r.tool, r.target) ? 0 : 1 })
+      const tool = currentTool()
+      if (r.tool && !tool) materials.push({ name: toolName, amount: 1, lack: 1 })
       const blocking = work(g) ? '作業中' : g.player.rest ? '休息中' : ''
       const target = r.target ? g.player.items.find((s) => s.id === r.target) : undefined
       return {
+        tool: tool && toolLabel(g, tool),
         icon: Object.keys(r.output)[0] ?? target?.item,
         target: target && {
           id: target.id,
@@ -408,6 +393,8 @@ function craft(g: Game, r: Recipe, h?: Prop) {
         return
       }
       if (!unchanged(g, shown, origin())) return
+      const chosen = currentTool()
+      if (shownTool && !sameTool(g, shownTool, chosen)) return
       const commit = reserve(g, r.take, r.output)
       if (!commit) return
       begin(g, title, r.seconds, (end): void => {
@@ -416,12 +403,10 @@ function craft(g: Game, r: Recipe, h?: Prop) {
           notify(g, invalid)
           return
         }
-        if (!commit(end)) return
+        if (!finishWithTool(g, chosen, currentTool(), () => commit(end))) return
         const target = g.player.items.find((s) => s.id === r.target)
         if (target) target.wear = repairedWear(target)
-        const tool = r.tool ? toolFor(g, r.tool, r.target) : undefined
-        if (tool && tool.wear > 0) tool.wear--
-        notify(g, title + '　完了' + toolNote(tool))
+        notify(g, title + '　完了' + toolNote(g, chosen))
       })
     },
   }

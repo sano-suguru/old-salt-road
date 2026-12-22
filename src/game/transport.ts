@@ -2,6 +2,7 @@ import { integrity } from './catalog'
 import { landing } from './dock'
 // 10B節。荷台のID・積荷・座標を一体で更新し、停止中には動かさない。
 import { begin, label } from './items'
+import { toolFor, toolLabel, sameTool, finishWithTool, toolNote } from './tools'
 import { accessible, checkGrip, reserve } from './inventory'
 import { distance, notify, occupied, pos, sound, type Game, type Pos, type Prop } from './model'
 import { cartRadius, blocked, nearby, relocate } from '../world/space'
@@ -112,8 +113,8 @@ function repair(g: Game, b: Prop): Choice {
   const materials = Object.entries(cost)
     .map(([id, n]) => label(id) + '×' + n)
     .join('・')
-  const tool = () =>
-    g.player.items.find((s) => (s.item === 'mallet' || s.item === 'crudeMallet') && s.wear !== 0)
+  const tool = () => (first ? toolFor(g, 'mallet') : undefined)
+  const shown = tool()
   function check() {
     if (
       !accessible(g, b) ||
@@ -131,19 +132,24 @@ function repair(g: Game, b: Prop): Choice {
     return true
   }
   return {
-    name: name + '　' + materials + (first ? '・金槌' : '') + '　' + seconds + '秒',
+    name:
+      name +
+      '　' +
+      materials +
+      (shown ? '・' + toolLabel(g, shown) : first ? '・金槌' : '') +
+      '　' +
+      seconds +
+      '秒',
     start(): void {
-      if (!check()) return
+      if (!check() || !sameTool(g, shown, tool())) return
       const commit = reserve(g, cost, {}, true, b)
       if (!commit) return
       begin(g, name, seconds, () => {
-        if (!check() || !commit()) return
-        const hammer = tool()
-        if (first && hammer && hammer.wear > 0) hammer.wear--
+        if (!check() || !finishWithTool(g, shown, tool(), commit)) return
         b.stage = 1
         b.hp = first || cart ? integrity : Math.min(integrity, b.hp + 20)
         sound(g, b, '木を打つ', 9)
-        notify(g, b.name + 'を直した　耐久 ' + b.hp + ' / ' + integrity)
+        notify(g, b.name + 'を直した　耐久 ' + b.hp + ' / ' + integrity + toolNote(g, shown))
       })
     },
   }
