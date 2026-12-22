@@ -170,7 +170,7 @@ test('19 断面から四方位の遠景絵を出力する', async ({ page }, inf
   )
 })
 
-test('20　23種類の断面で三つの配列を往復し、半分の画素は床に戻る', async ({ page }) => {
+test('20　23種類の断面で三つの配列を往復し、半分の画素は床に戻る', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const result = await page.evaluate(async () => {
     const { mat } = await import('../src/view/palette.ts')
@@ -182,6 +182,14 @@ test('20　23種類の断面で三つの配列を往復し、半分の画素は�
     canvas.width = 640
     canvas.height = 360
     const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true })!
+    const depths: number[] = []
+    const allocate = gl.texStorage3D.bind(gl)
+    gl.texStorage3D = (...args) => {
+      const [target, , format, w, h, depth] = args
+      if (target === gl.TEXTURE_2D_ARRAY && format === gl.RGBA8 && w === 128 && h === 128)
+        depths.push(depth)
+      allocate(...args)
+    }
     const draw = pipeline(gl)
     const calls: number[] = []
     const original = gl.drawArraysInstanced.bind(gl)
@@ -226,14 +234,20 @@ test('20　23種類の断面で三つの配列を往復し、半分の画素は�
       if (first) changed = pixels.filter((v, i) => v !== first![i]).length
       first = pixels
     }
-    return { calls, changed, colors: colors.size, materials: Object.keys(mat).length }
+    return {
+      calls,
+      changed,
+      colors: colors.size,
+      materials: Object.keys(mat).length,
+      depths,
+      png: canvas.toDataURL().split(',')[1]!,
+    }
   })
-  // 32層から実際の地形素材を引いた残りに大きい断面が一枚ずつ入る。
-  // 描画側の棚割りは参照せず、二つの順番とも3配列に収まったかを調べる。
-  const room = 32 - result.materials
-  const pages = [room, room, 23 - 2 * room]
-  expect(pages[2]).toBeGreaterThan(0)
-  expect(pages[2]).toBeLessThanOrEqual(room)
+  await writeFile(info.outputPath('tiles.png'), Buffer.from(result.png, 'base64'))
+  console.log('地形と家具', result.depths, result.calls, result.changed)
+  // 1枚で1層を使う断面。実際のWebGLの確保量と描画回数を別々に検査する。
+  expect(result.depths).toEqual([result.materials + 8, 8, 8])
+  const pages = [8, 8, 7]
   expect(result.calls).toEqual([...pages, ...pages])
   expect(result.changed).toBe(0)
   expect(result.colors).toBe(23)

@@ -197,8 +197,11 @@ it('20　上限に収まらない場合は次の配列へ進み、先の素材�
   expect(first).toEqual({ page: 0, layer: base, x: 0, y: 0 })
   expect(bins.place(42, 4)).toEqual({ page: 0, layer: base + 1, x: 0, y: 0 })
   for (let i = 1; i < 16; i++) expect(bins.place(24, 12).layer).toBe(base)
-  expect(bins.place(10, 12)).toEqual({ ...first, page: 1 })
-  expect(bins.place(128, 1)).toEqual({ ...first, page: 1, layer: base + 1 })
+  expect(bins.place(10, 12)).toEqual({ ...first, page: 1, layer: 0 })
+  expect(bins.place(128, 1)).toEqual({ ...first, page: 1, layer: 1 })
+  // 2本目以降も確保した層の範囲に入り、別配列の同じ番号には上書きしない。
+  expect(bins.place(128, 128)).toEqual({ ...first, page: 2, layer: 0 })
+  expect(bins.place(12, 12)).toEqual({ ...first, page: 1, layer: 0, x: 32 })
   expect(bins.place(42, 4)).toEqual({ page: 0, layer: base + 1, x: 64, y: 0 })
   expect(() => bins.place(9, 129)).toThrow()
 })
