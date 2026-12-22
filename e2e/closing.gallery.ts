@@ -144,3 +144,56 @@ test('11A　室内の木箱の脇を通って鍵をかける', async ({ page }, 
   expect(home.dist).toBeLessThan(0.1)
   expect(home.locked).toBe(true)
 })
+
+test('09・11B　窓越しには寝具を使わず、部屋に入ってから帰還先にする', async ({ page }, info) => {
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
+  const inspect = async () => {
+    await page.clock.fastForward(100)
+    await page.keyboard.down('e')
+    await page.clock.fastForward(510)
+    await page.keyboard.up('e')
+    await page.clock.fastForward(50)
+  }
+  const outside = await page.evaluate(async () => {
+    const { construct } = await import('../src/game/build.ts')
+    const { stack } = await import('../src/game/items.ts')
+    const { step } = await import('../src/game/simulation.ts')
+    const { uid } = await import('../src/game/model.ts')
+    const g = window.road
+    const h = g.houses.find((b) => b.id === 'A-h3')!
+    const win = g.props.find((b) => b.kind === 'window' && b.house === h.id && b.x < h.x)!
+    const at = { x: win.x + 1.5, y: win.y + 0.5, floor: 0 }
+    Object.assign(g.player, { ...at, x: at.x + 1.1 })
+    g.player.items.push(stack(uid(g), 'cloth', 2), stack(uid(g), 'straw'))
+    construct(g, 'bed', at, 0)
+    const input = { x: 0, y: 0, run: false, guard: false, push: false, attack: false, aim: g.spawn }
+    for (let i = 0; i < 180; i++) step(g, input)
+    Object.assign(g.player, { x: win.x - 0.45, y: win.y })
+    return {
+      notice: g.notice,
+      id: g.props.find((b) => b.kind === 'bed' && b.x === at.x && b.y === at.y)?.id,
+      at,
+    }
+  })
+  expect(outside.notice).toBe('寝具を設置した')
+  expect(outside.id).toBeDefined()
+  await page.mouse.move(280, 190)
+  await page.mouse.wheel(0, -100)
+  await inspect()
+  await page.screenshot({ path: info.outputPath('window.png') })
+  await expect(page.getByRole('button', { name: /時間休む|帰還先にする/ })).toHaveCount(0)
+  await click('窓越しには使えない')
+  expect(await page.evaluate(() => !!(window.road.player.rest || window.road.player.bed))).toBe(
+    false,
+  )
+  await page.evaluate((at) => {
+    Object.assign(window.road.player, { ...at, x: at.x + 1.1 })
+  }, outside.at)
+  await inspect()
+  await page.screenshot({ path: info.outputPath('inside.png') })
+  await click('ここを帰還先にする')
+  expect(await page.evaluate(() => window.road.player.bed)).toBe(outside.id)
+  await inspect()
+  await click('1時間休む')
+  expect(await page.evaluate(() => window.road.player.rest)).toBeGreaterThan(0)
+})

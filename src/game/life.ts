@@ -7,7 +7,7 @@ import { covered, dripTicks, outlet } from '../world/rain'
 import { advanceBell, pin, ringBell } from './bell'
 import { hut } from './hut'
 import { worldRoll } from '../world/random'
-import { barrier, gap, inside, nearby } from '../world/space'
+import { barrier, gap, inside, intercept, nearby } from '../world/space'
 import {
   distance,
   notify,
@@ -591,6 +591,14 @@ function choices(g: Game, p: Target): Choice[] {
         }),
       ]
     case 'bed':
+      // 話し声と視線が通っても窓枠は越えられない。寝具は屋外にも置ける。
+      // 箱などが間にある場合も、最初の障害物だけで窓を見落とさない。
+      if (
+        nearby(g, p, 1.5 + Math.hypot(p.w, p.h) / 2).some(
+          (b) => b.kind === 'window' && b.hp > 0 && intercept(g.player, p, b) < Infinity,
+        )
+      )
+        return [hint(g, '窓越しには使えない')]
       return [
         ...restHours.map((hours) => choice(`${hours}時間休む`, () => rest(g, p, hours))),
         choice('ここを帰還先にする', () => {
