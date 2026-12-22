@@ -63,15 +63,21 @@ jobs:
           node-version-file: .node-version
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
-      - name: 四職の迂回、六地域の遠征、配布版への積み替えを検査する
+      - run: pnpm exec playwright install --with-deps --only-shell chromium
+      - name: 四職で迂回し、六地域の遠征と発着場を確認する
         run: |
           OSR_GEAR=1 pnpm test tests/outfit.test.ts --maxWorkers=1
           OSR_DETOUR=1 pnpm test tests/detours.test.ts --maxWorkers=1
           OSR_EXPEDITION=1 OSR_CHECKPOINTS=1 pnpm test tests/expedition.test.ts --maxWorkers=1
           node -e "const g = require('./coverage/expedition/returned.json'); console.log(g.generatorVersion, g.tick, g.time, g.player.hp)"
           OSR_PORTS=1 pnpm test tests/berths.test.ts --maxWorkers=1
-          OSR_PORTS=1 OSR_CARGO=1 pnpm test:release
+      - name: 全武器と全住処、取引先喪失後の二つの旅を通す
+        run: |
+          OSR_EXPEDITION=1 OSR_CHECKPOINTS=1 OSR_PILGRIM=1 pnpm test tests/expedition.test.ts --maxWorkers=1 --reporter=verbose
+          cat coverage/pilgrim/journey.jsonl
+          OSR_EXPEDITION=1 OSR_CHECKPOINTS=1 OSR_LOSS=1 pnpm test tests/expedition.test.ts --maxWorkers=1 --reporter=verbose
+      - name: 配布版で積み荷を移し、帰宅後に保存して再開する
+        run: OSR_JOURNEYS=1 OSR_PORTS=1 OSR_CARGO=1 pnpm test:release
   survey:
     if: >-
       github.event_name == 'push' &&
@@ -116,7 +122,7 @@ jobs:
           node-version-file: .node-version
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright install --with-deps --only-shell chromium
       - run: pnpm test:soak
       - name: 歩行と体力を記録
         if: always()
