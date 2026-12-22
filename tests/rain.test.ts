@@ -5,6 +5,8 @@ import { advanceItems, stack } from '../src/game/items'
 import { actions, advanceLife } from '../src/game/life'
 import type { Game, Pos, Prop } from '../src/game/model'
 import { start } from '../src/game/simulation'
+import { contact } from '../src/game/contacts'
+import { compose } from '../src/view/scene'
 import { Paint, type Camera } from '../src/view/paint'
 import { mat } from '../src/view/palette'
 import { limit } from '../src/view/pixels'
@@ -231,5 +233,64 @@ test('水馬の威嚇には水滴を出さず、着水音に合わせて同じ�
       expect(Math.abs(x - loc.x)).toBeCloseTo(0.364)
       expect(Math.min(x, x + w)).toBeGreaterThanOrEqual(loc.x - 0.365)
     }
+  }
+})
+
+test('22B 稼働中の水車と落水の飛沫を火花と合算し、満杯でも波紋を残す', () => {
+  const g = rain()
+  g.weather = '晴れ'
+  g.actors = []
+  g.tick = 200
+  const wheel = g.props.find((b) => b.kind === 'facility' && b.name === '水車')!
+  Object.assign(g.player, { x: wheel.x - 1.3, y: wheel.y })
+  wheel.stage = 1
+  wheel.ready = g.time + 100
+  const c = camera(g.player)
+  let sparks = 0,
+    splashes = 0,
+    rings = 0
+  const draw = compose((p, opaque) => {
+    sparks = splashes = rings = 0
+    for (let i = opaque * 28; i < p.count * 28; i += 28) {
+      const color = p.data[i + 4],
+        layer = p.data[i + 3]
+      if (layer === mat.ring) rings++
+      if (color === 0xffffff && layer === 0) splashes++
+      if (color === 0xfff4b3 || color === 0xffae49) sparks++
+    }
+  })
+  draw(g, c)
+  expect(splashes).toBe(7)
+  draw(g, { ...c, x: wheel.x + 24 })
+  expect(splashes).toBe(0)
+  g.noises = [{ ...wheel, name: '落水', tick: g.tick, radius: 8 }]
+  for (let i = 0; i < 50; i++) contact(g, 'metal', g.player, 1.1, 0.01 * i)
+  for (const options of [c, { ...c, low: true }, { ...c, level: 1 }]) {
+    draw(g, options)
+    expect(sparks).toBe(options === c ? 256 : 128)
+    expect(splashes).toBe(0)
+    expect(rings).toBe(1)
+  }
+})
+
+test('22B 溢れた落水の初滴と庇の雫を区別し、床の波紋だけ別枠にする', () => {
+  const g = rain()
+  const p = new Paint()
+  const c = { ...camera(g.player), low: true }
+  p.start(c, 0)
+  g.weather = '晴れ'
+  g.noises = Array.from({ length: 20 }, () => ({
+    ...g.player,
+    tick: g.tick,
+    radius: 8,
+    name: '落水',
+  }))
+  weather(p, g, c, [], [])
+  expect(p.count).toBe(128 + 20)
+  const roof = { ...g.props.find((b) => b.kind === 'roof')!, x: c.x, y: c.y, hp: 0, w: 1, h: 1 }
+  for (const cap of [0, 1]) {
+    p.start(c, 0)
+    drops(p, c, [], [roof], [], 1, 1, cap)
+    expect(p.count).toBe(1 + cap)
   }
 })

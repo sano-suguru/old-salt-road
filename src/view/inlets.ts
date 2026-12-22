@@ -1,7 +1,7 @@
 import type { Game } from '../game/model'
 import { nearby } from '../world/space'
 import { shoals, water } from '../world/terrain'
-import { type Camera, type Paint, oak, beam, cream, tone } from './paint'
+import { type Camera, type Paint, oak, beam, cream, tone, sparse } from './paint'
 import { mat, noise } from './palette'
 
 // 道を示す白布は通れる岸にだけ結ぶ。支柱を抜けば一緒に消える。
@@ -13,7 +13,7 @@ export function inlets(p: Paint, g: Game, c: Camera) {
     Math.abs(c.y - 1610) > 55
   )
     return
-  const low = c.low || (c.level ?? 0) > 1
+  const low = sparse(c)
   for (const b of nearby(g, { x: c.x, y: c.y, floor: 0 }, 55)) {
     if (!b.hp || b.name !== '白布の杭') continue
     const { x, y } = b

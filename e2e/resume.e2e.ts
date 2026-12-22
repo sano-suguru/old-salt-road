@@ -1,5 +1,6 @@
 import { projection } from '../src/view/projection'
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
+import { test } from './turn'
 
 // S02で別のタブにフォーカスを移すため、headless shellではなく通常版を使う。
 test.use({ channel: 'chromium' })
@@ -274,4 +275,82 @@ test('調べる途中で地図や建築を開いても、背後の戸を操作�
   await page.keyboard.press('Escape')
   await page.keyboard.press('e')
   expect(await isOpen()).toBe(true)
+})
+
+test('S02　縮小中のGPU復旧は窓を広げた後の最初の画面を検査する', async ({ page }, info) => {
+  await page.goto('/')
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
+  await click('世界を選ぶ')
+  await click('新しい世界を作る')
+  await page.getByLabel('シード').fill('518')
+  await click('石橋村へ')
+  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 45000 })
+  const warning = page.locator('#warning')
+  const world = page.locator('#world')
+  const tick = () => page.evaluate(() => window.road.tick)
+  const resume = page.getByRole('button', { name: '再開', exact: true })
+  const retry = page.getByRole('button', { name: '描画を再試行' })
+  async function recover(bad: boolean) {
+    await page.setViewportSize({ width: 620, height: 348 })
+    await expect(warning).toContainText('640×360')
+    const stopped = await tick()
+    const supported = await world.evaluate((canvas: HTMLCanvasElement, fail: boolean) => {
+      const gl = canvas.getContext('webgl2')!
+      const ext = gl.getExtension('WEBGL_lose_context')
+      if (!ext) return false
+      canvas.addEventListener(
+        'webglcontextlost',
+        () => setTimeout(() => ext.restoreContext(), 150),
+        { once: true },
+      )
+      canvas.addEventListener(
+        'webglcontextrestored',
+        () => {
+          canvas.dataset.restored = String(fail)
+          canvas.dataset.first = '未転送'
+          const blit = gl.blitFramebuffer.bind(gl)
+          gl.blitFramebuffer = (...args) => {
+            blit(...args)
+            if (gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING) !== null) return
+            canvas.dataset.first = gl.drawingBufferWidth + '×' + gl.drawingBufferHeight
+            // 最初の画面を転送するまでは失敗を発生させない。
+            gl.blitFramebuffer = blit
+            if (fail) gl.enable(0)
+          }
+        },
+        { capture: true, once: true },
+      )
+      ext.loseContext()
+      return true
+    }, bad)
+    test.skip(!supported, 'WEBGL_lose_context非対応')
+    await expect(world).toHaveAttribute('data-restored', String(bad), { timeout: 20000 })
+    await expect(world).toHaveAttribute('data-first', '未転送')
+    await expect(resume).toBeDisabled()
+    await page.keyboard.press('Escape')
+    expect(await tick()).toBe(stopped)
+    await page.screenshot({ path: info.outputPath('small.png') })
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await expect(world).toHaveAttribute('width', '1280', { timeout: 15000 })
+    await page.screenshot({ path: info.outputPath(bad ? 'fault.png' : 'verified.png') })
+    await expect(world).toHaveAttribute('data-first', '1280×720')
+    expect(await tick()).toBe(stopped)
+    return stopped
+  }
+  const stopped = await recover(true)
+  await expect(warning).toContainText('復旧できません')
+  await expect(resume).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  const download = page.waitForEvent('download')
+  await click('書き出す')
+  expect((await download).suggestedFilename()).toContain('518-' + stopped)
+  await retry.click()
+  await expect(warning).toHaveText('')
+  expect(await tick()).toBe(stopped)
+  await resume.click()
+  await expect.poll(tick, { timeout: 15000 }).toBeGreaterThan(stopped)
+  const verified = await recover(false)
+  await expect(warning).toHaveText('')
+  await resume.click()
+  await expect.poll(tick, { timeout: 15000 }).toBeGreaterThan(verified)
 })

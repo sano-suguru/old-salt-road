@@ -1,3 +1,4 @@
+import { waysideTree } from '../src/view/woodland'
 import { mat } from '../src/view/palette'
 import { Motion, Budget } from '../src/view/motion'
 import { expect, it } from 'vitest'
@@ -121,4 +122,47 @@ it('10B 石橋村の戸の前で荷車を修理する位置から、戸と隣の
     draw(g, { x: g.player.x, y: g.player.y, k: 16, angle: 30, alpha: 0, low: true })
   }
   expect(door.open).toBe(false)
+})
+
+it('22B 手動軽量の計測は通常に持ち越さず、一時停止だけなら低減の段を保つ', () => {
+  const b = new Budget()
+  for (let i = 0; i < 100; i++) b.measure(40)
+  b.reset(false)
+  expect(b.level).toBe(2)
+  b.reset(true)
+  for (let i = 0; i < 300; i++) b.measure(33)
+  expect(b.level).toBe(0)
+  b.reset(false)
+  for (let i = 0; i < 49; i++) b.measure(40)
+  expect(b.level).toBe(0)
+  b.measure(40)
+  expect(b.level).toBe(1)
+})
+
+it('22B 遠景を替えるときだけ背景を作り直す', () => {
+  const g = start(generate(73), 73, '従士')
+  const camera = { x: g.player.x, y: g.player.y, k: 16, angle: 30, alpha: 0, low: false }
+  const builds: boolean[] = []
+  const draw = compose((...args) => builds.push(!!args[7]))
+  for (const level of [0, 1, 2, 3, 2, 1, 0]) draw(g, { ...camera, level })
+  draw(g, { ...camera, low: true })
+  expect(builds).toEqual([true, false, true, false, false, true, false, true])
+})
+
+it('22B 林の幹と切り取りを守り、22 mより遠い枝葉だけを減らす', () => {
+  const p = new Paint()
+  for (const name of ['樅', '柳', '楡']) {
+    function tree(range: number, level: number, cut = false, low = false) {
+      p.start({ x: 423 - range, y: 460, k: 12, angle: 30, alpha: 0, low, level }, 0)
+      waysideTree(p, 423, 460, name, cut)
+      return p.data.slice(0, p.count * 28)
+    }
+    const original = tree(23, 1)
+    const reduced = tree(23, 2)
+    expect(tree(22, 2)).toEqual(original)
+    expect(tree(23, 0, true, true)).toEqual(tree(23, 0, true))
+    expect(tree(23, 0, false, true)).toEqual(reduced)
+    expect(reduced.length).toBeLessThan(original.length)
+    expect(reduced.slice(0, 28 * 5)).toEqual(original.slice(0, 28 * 5))
+  }
 })
