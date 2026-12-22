@@ -192,7 +192,7 @@ export function defend(g: Game, foe: Actor, damage: number, heavy = false) {
   return defended
 }
 // 08A。跳ぶ向きを決めて背を縮めた後は、着地するまで杖でも押し返しでも逸らさない。
-function canPush(a: Actor) {
+export function canPush(a: Actor) {
   return human(a) || (a.name === '食屍鬼' && !a.combat?.special && !a.combat?.dash)
 }
 

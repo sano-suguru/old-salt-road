@@ -8,6 +8,18 @@ export const shoals = [
   { x: 2550, width: 4.1, depth: 4.9 },
 ] as const
 
+// 08H。塀が途切れたところにも、石塀の中心を結ぶ墓地の境を使う。
+export const churchyard = { west: 580, east: 593, north: 1480.5, south: 1489.2 }
+export function inChurchyard(p: Pos) {
+  return (
+    p.floor === 0 &&
+    p.x >= churchyard.west &&
+    p.x <= churchyard.east &&
+    p.y >= churchyard.north &&
+    p.y <= churchyard.south
+  )
+}
+
 // どの村案でも石橋と浅瀬の接続点は固定。河岸道と畑からの見通しを変える。
 export function water(x: number, y: number, template = 0, version = 2) {
   // 旧版の世界では沢のあった場所に建てられた家もあるので地形を変えない。
