@@ -279,7 +279,7 @@ function repair(s: Stack): Recipe {
   return plan
 }
 // 補修対象そのものを工具に選ぶと、直したばかりの木の金槌を摩耗させてしまう。
-function toolFor(g: Game, id: string, target?: string) {
+export function toolFor(g: Game, id: string, target?: string) {
   return g.player.items.find(
     (s) =>
       s.id !== target &&
@@ -289,6 +289,12 @@ function toolFor(g: Game, id: string, target?: string) {
         (id === 'mallet' && s.item === 'crudeMallet') ||
         (id === 'knife' && s.item === 'crudeKnife')),
   )
+}
+// 補修と製作、狩りで使った刃物が袋の中でも、残り回数を結果に添える。
+export function toolNote(tool: Stack | undefined) {
+  return tool && tool.wear >= 0 && tool.wear <= 5
+    ? '　' + label(tool.item) + (tool.wear ? '　残り' + tool.wear + '回' : '　破損')
+    : ''
 }
 function cost(c: Cost) {
   return Object.entries(c)
@@ -310,13 +316,36 @@ function flowing(g: Game) {
   return false
 }
 type Choice = { name: string; start: () => void }
+// 火のそばで、手元より先に足元の食材を使う場合は選ぶ前に示す。
+// 期限切れや取り出しで支払元が変わったら、勝手に新しい方を使わない。
+function groundFood(g: Game, take: Cost, give: Cost) {
+  const parts = exchangePlan(g, take, give, true).booking?.parts
+  const part = parts?.find((s) => s.owner !== g.player.id && s.expires !== undefined)
+  return part ? '（足元の' + label(part.item) + '）' : ''
+}
+function unchanged(g: Game, shown: string, actual: string) {
+  if (shown === actual) return true
+  notify(g, '使える食材が変わった。選び直そう')
+  return false
+}
 function craft(g: Game, r: Recipe, h?: Prop) {
   const second =
     r.target && g.player.items.some((s) => s.id === r.target && s.item === 'crudeMallet')
   const toolName = second ? '別の金槌' : r.tool === 'blade' ? '刃物' : r.tool ? label(r.tool) : ''
   const title = r.name ?? cost(r.output)
+  const perishable =
+    h && Object.keys(r.take).some((item) => item !== 'water' && description(item).hours)
+  const origin = () => (perishable ? groundFood(g, r.take, r.output) : '')
+  const shown = origin()
   const name =
-    title + ' ← ' + cost(r.take) + (toolName ? '・' + toolName : '') + '　' + r.seconds + '秒'
+    title +
+    ' ← ' +
+    cost(r.take) +
+    shown +
+    (toolName ? '・' + toolName : '') +
+    '　' +
+    r.seconds +
+    '秒'
   function check() {
     if (h && !accessible(g, h)) return '設備から離れた'
     if (r.fire && (h?.fuel ?? 0) <= g.time) return '火を起こす必要がある'
@@ -357,6 +386,7 @@ function craft(g: Game, r: Recipe, h?: Prop) {
         notify(g, reason)
         return
       }
+      if (!unchanged(g, shown, origin())) return
       const commit = reserve(g, r.take, r.output)
       if (!commit) return
       begin(g, title, r.seconds, (): void => {
@@ -368,12 +398,9 @@ function craft(g: Game, r: Recipe, h?: Prop) {
         if (!commit()) return
         const target = g.player.items.find((s) => s.id === r.target)
         if (target) target.wear = Math.min(description(target.item).wear, target.wear + 20)
-        const tool = r.tool && toolFor(g, r.tool, r.target)
-        if (tool && tool.wear > 0) {
-          tool.wear--
-          if (tool.wear <= 5) notify(g, label(tool.item) + '　残り' + tool.wear + '回')
-        }
-        if (!tool || tool.wear < 0 || tool.wear > 5) notify(g, title + '　完了')
+        const tool = r.tool ? toolFor(g, r.tool, r.target) : undefined
+        if (tool && tool.wear > 0) tool.wear--
+        notify(g, title + '　完了' + toolNote(tool))
       })
     },
   }
@@ -448,11 +475,17 @@ function fireChoices(g: Game, h: Prop): Choice[] {
       },
     })
   }
-  if (lit() && dry())
+  if (lit() && dry()) {
+    const take = { raw: 1, wood: 1 }
+    const source = groundFood(g, take, {})
     options.push({
-      name: '肉を干す　生肉1・薪1・作中2時間',
-      start: () => stoke(true, () => exchange(g, { raw: 1, wood: 1 }, {}, false, true)),
+      name: '肉を干す　生肉1・薪1・作中2時間' + source,
+      start: () => {
+        if (unchanged(g, source, groundFood(g, take, {})))
+          stoke(true, () => exchange(g, take, {}, false, true))
+      },
     })
+  }
   for (const s of h.items.filter((held) => held.item === 'meat')) {
     options.push({ name: '干し肉を取る', start: () => transfer(g, s.id, h) })
   }
