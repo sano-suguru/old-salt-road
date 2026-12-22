@@ -19,10 +19,16 @@ export function inlets(p: Paint, g: Game, c: Camera) {
     const { x, y } = b
     p.box(x, y, -0.05, 0.26, 0.24, 0.47, beam, mat.wood)
     p.box(x, y, 2.55, 0.23, 0.23, 0.1, oak)
-    p.box(x, y, 1.89, 0.248, 0.236, 0.34, 0xf5f1dc, mat.plaster)
-    p.box(x, y, 2.01, 0.26, 0.26, 0.056, 0xbfa37c)
-    p.rod(x, y, 2.16, 0.42, 0.05, -0.13, 0.215, 0xfaf3d9)
-    p.rod(x + 0.4, y + 0.05, 2.03, 0.18, -0.06, -0.31, 0.16, 0xe1d9be)
+    // 帯の上で結んだ布を二つ折りに垂らす。堤の反対側からは短い端が見える。
+    p.box(x, y, 1.81, 0.302, 0.29, 0.483, 0xfffbea, mat.plaster)
+    p.box(x, y, 1.93, 0.313, 0.306, 0.087, 0xe8dec2)
+    p.box(x + 0.146, y, 2.014, 0.248, 0.312, 0.239, 0xf3e7c9)
+    const fold = noise(x, 59) - 0.5
+    const dy = 0.058 + fold * 0.4
+    const dz = -0.154 + fold * 0.29
+    p.rod(x + 0.199, y, 2.128, 0.452, dy, dz, 0.274, 0xfffaed)
+    p.rod(x + 0.637, y + dy, 2.128 + dz, 0.241 + fold * 0.24, 0.022, -0.303, 0.249, 0xe5e1d1)
+    p.rod(x + 0.151, y + 0.02, 2.044, 0.238, -0.161, -0.511 + fold * 0.296, 0.159, 0xd5cbb9)
     if (x === 2508)
       for (let j = 0; j < 4; j++) p.box(x, y, 0.87 + j * 0.085, 0.28, 0.28, 0.077, cream, mat.wood)
   }

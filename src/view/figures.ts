@@ -45,16 +45,14 @@ export function figure(
   const name = human ? a.job : a.name
   const { x, y } = feet(p, at.x, at.y)
   if (name === '鬼火') {
-    if (a.moving)
-      (p.air ?? p).sprite(
-        x,
-        y,
-        0.55 + Math.sin(p.seconds * 3) * 0.22,
-        0.37,
-        0.55,
-        0x86ecf5,
-        mat.glow,
-      )
+    if (a.moving) {
+      // 水面に反射を作る灯りには登録しない。遠景でも最低限の芯と縁を残す。
+      const w = Math.max(0.744, 11 / p.k),
+        h = Math.max(0.918, 13 / p.k)
+      const center = 0.854 + Math.sin(p.seconds * 3) * 0.177
+      const air = p.air ?? p
+      air.flame(x, y, center - h / 2, w, h, mat.glow, Math.floor(p.seconds * 12) % 12)
+    }
     return
   }
   const z = rider?.z ?? ('z' in a ? (a.z ?? 0) : 0)

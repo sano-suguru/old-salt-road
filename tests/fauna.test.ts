@@ -3,7 +3,7 @@ import type { Actor } from '../src/game/model'
 import { start } from '../src/game/simulation'
 import { figure } from '../src/view/figures'
 import { Paint, tone } from '../src/view/paint'
-import { mat } from '../src/view/palette'
+import { mat, palette, size } from '../src/view/palette'
 import { telegraph } from '../src/view/threat'
 type Face = Parameters<Paint['quad']>
 class Capture extends Paint {
@@ -33,6 +33,7 @@ function fixture(name: string, x = 100, y = 100) {
   }
   return { a, g, p, pose }
 }
+const tips = (faces: Face[]) => faces.filter((f) => f[9] === 0xadcdc2)
 function high(faces: Face[]) {
   return Math.max(...faces.map((f) => f[2] + Math.max(f[5], 0) + Math.max(f[8], 0)))
 }
@@ -96,8 +97,13 @@ it('08F 昼の水馬は水面に背だけを出す。暗くなると歯の水草
   const wet = pose()
   expect(high(wet)).toBeGreaterThan(2)
   expect(wet.some((f) => f[9] === 0x97bd4e)).toBe(true)
+  expect(tips(wet)).toHaveLength(2)
+  expect(tips(wet).every((f) => f[5] > 0.16)).toBe(true)
   a.windup = 20
-  expect(high(pose())).toBeLessThan(high(wet) - 0.33)
+  const lowered = pose()
+  expect(high(lowered)).toBeLessThan(high(wet) - 0.33)
+  expect(tips(lowered)).toHaveLength(2)
+  expect(tips(lowered).every((f) => f[3] < -0.2 && f[5] < 0.06)).toBe(true)
   a.name = '渡守の馬'
   a.windup = 0
   const bell = pose()
@@ -161,6 +167,31 @@ it('08J 霧の中の鬼火は小さな一枚絵だけで、周囲を照らさな
   expect(pose()).toHaveLength(1)
   expect(p.used).toBe(0)
   expect(p.faces[0]![10]).toBe(mat.glow)
+})
+
+it('20 鬼火の芯は全12コマで同じ位置に残り、薄い縁と上端の曲がりで揺れを出す', () => {
+  const data = palette()
+  const { a, g } = fixture('鬼火')
+  a.moving = true
+  const p = new Paint()
+  const peaks = new Set<number>()
+  for (let i = 0; i < 12; i++) {
+    p.start({ ...g.player, angle: 210, low: true, k: 12, alpha: 0, flash: false }, i / 12)
+    figure(p, g, a, false)
+    expect(p.count).toBe(1)
+    expect(p.used).toBe(0)
+    const x = p.data[5]! * size,
+      y = p.data[6]! * size
+    expect([x, y]).toEqual([(i % 8) * 16, Math.floor(i / 8) * 16])
+    const alpha = (u: number, v: number) =>
+      data[4 * ((mat.glow * size + y + v) * size + x + u) + 3]!
+    expect(alpha(7, 9)).toBe(255)
+    expect(alpha(1, 9)).toBeGreaterThan(0)
+    expect(alpha(1, 9)).toBeLessThan(96)
+    peaks.add(Array.from({ length: 16 }, (_, u) => u).find((u) => alpha(u, 1) === 255) ?? -1)
+  }
+  expect(peaks.size).toBeGreaterThan(2)
+  expect(peaks.has(-1)).toBe(false)
 })
 
 it('09A 兎は被弾で耳を伏せ、横臥すると尾を残す。点滅と血痕を切っても姿勢を区別できる', () => {

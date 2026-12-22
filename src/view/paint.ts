@@ -2,7 +2,7 @@ import { heldSource, score } from './lighting'
 import { limit } from './pixels'
 import type { Pos, Prop, Game } from '../game/model'
 import { Batch } from './batch'
-import { mat } from './palette'
+import { mat, size } from './palette'
 
 export type Camera = {
   motion?: import('./motion').Motion
@@ -203,6 +203,16 @@ export class Paint extends Batch {
       uv,
       uv,
     )
+  }
+  // 炎も鬼火も16×16の枠を横に8枚並べる。一灯の芯と縁を同じ面に載せる。
+  flame(x: number, y: number, z: number, w: number, h: number, m: number, frame: number) {
+    const lines = m === mat.wick ? 12 : 16
+    const start = this.count
+    this.sprite(x, y, z, w, h, white, m)
+    for (let i = start * 28; i < this.count * 28; i += 7) {
+      this.data[i + 5] = ((frame % 8) * 16 + this.data[i + 5]! * 16) / size
+      this.data[i + 6] = (Math.floor(frame / 8) * 16 + this.data[i + 6]! * lines) / size
+    }
   }
   rod(
     x: number,

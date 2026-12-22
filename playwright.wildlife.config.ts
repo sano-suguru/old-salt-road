@@ -13,6 +13,7 @@ export default defineConfig({
     'parry.gallery.ts',
     'round.gallery.ts',
     'broken.gallery.ts',
+    'willow.gallery.ts',
   ],
   outputDir: 'coverage/wildlife',
 })
