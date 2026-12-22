@@ -220,8 +220,62 @@ function grave(p: Paint, b: Prop) {
   p.rod(x - 1.23, y + 0.29, 1.35, 0.33, 0, 0, 0.1, beam)
 }
 
+// 水輪の下手。両端の石積みは水路と粉屋の壁まで続き、横板の下だけに水が抜ける。
+function weir(p: Paint, b: Prop, cut: boolean) {
+  const { x, y, w } = b
+  const height = cut ? 0.45 : 1.52
+  const bay = w / 2 - 0.21
+  p.ground(x, y - 0.36, 0.021, 2.69, 2.22, 0x659ca0, mat.water)
+  p.ground(x - 0.61, y + 0.92, 0.019, 2.61, 1.35, 0x6d9891, mat.water, -0.18)
+  for (const side of [-1, 1]) {
+    const u = x + side * bay
+    p.box(u, y, 0, 0.49, 0.69, height, 0x88826c, mat.stone)
+    p.box(u, y, height, 0.58, 0.75, 0.14, 0xb8ad91, mat.plaster)
+    p.box(u, y + 0.05, height + 0.13, 0.41, 0.54, 0.075, moss, mat.leaf)
+    const brace = x + side * 1.05
+    p.box(brace, y, 0, 0.25, 0.58, height + 0.25, beam, mat.wood)
+    p.box(brace, y, height + 0.11, 0.29, 0.63, 0.079, iron)
+    if (!cut)
+      for (const face of [-1, 1]) {
+        p.rod(brace, y + face * 0.22, height - 0.12, u - brace, 0, -height + 0.24, 0.15, wood)
+        p.box(brace, y + face * 0.31, 1.22, 0.12, 0.07, 0.12, iron)
+      }
+  }
+  const count = cut ? 2 : 6
+  for (let i = 0; i < count; i++) {
+    const step = (height - 0.12) / count
+    p.box(
+      x,
+      y,
+      0.12 + step * i,
+      w - 0.52,
+      0.34,
+      step - 0.01,
+      i < 2 ? 0x574636 : i % 2 ? oak : wood,
+      mat.wood,
+    )
+  }
+  p.box(x, y, height, w - 0.58, 0.46, 0.09, beam)
+  for (let j = 0; j < 18; j++) {
+    const u = x - 0.9 + noise(j, y) * 1.6
+    const t = noise(j, x)
+    p.ground(
+      u - t * 0.66,
+      y + 0.22 + t,
+      0.032,
+      0.056,
+      0.3,
+      noise(x, j) > 0.45 ? 0xafd1bf : 0x79b6ba,
+      0,
+      0.47,
+    )
+    p.sprite(u, y + 0.3 + t * 0.3, 0.06 + t * (1 - t) * 0.7, 0.08, 0.08, 0xf2f1d5)
+  }
+}
+
 export function bridgehead(p: Paint, b: Prop, cut: boolean) {
   if (b.kind === 'grave') grave(p, b)
+  else if (b.id === 'D-lane-weir') weir(p, b, cut)
   else if (b.id === 'D-wreck') wreck(p, b.x, b.y, cut)
   else if (b.name === '墓地の石塀' || b.name === '橋番の石垣') fence(p, b, cut)
   else return false

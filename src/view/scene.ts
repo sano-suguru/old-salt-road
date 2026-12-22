@@ -79,6 +79,10 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       const open =
         h === current ||
         (h.name === '教会' && hidesChapel(p, player, h)) ||
+        // 水輪と堰の間で、壁の外へ張り出した粉屋の軒にも視線が当たる。
+        (h.id === 'D-h6' &&
+          !player.floor &&
+          obscures(p, player, { ...h, w: h.w + 2.4, h: h.h + 2.4 }, 8)) ||
         (!h.floor &&
           [0, 1, 2, 3, 4, 5, 6].some(
             (i) =>
@@ -105,6 +109,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
         (b.floor ||
           b.name === '石壁' ||
           b.id === 'D-wreck' ||
+          b.id === 'D-lane-weir' ||
           b.id.startsWith('D-churchyard-') ||
           b.id.startsWith('D-toll-') ||
           b.id.startsWith('road-') ||

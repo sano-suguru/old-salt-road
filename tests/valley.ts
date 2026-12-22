@@ -1,3 +1,4 @@
+import { parish } from './parish'
 import assert from 'node:assert/strict'
 import { start } from '../src/game/simulation'
 import { validLoadout } from '../src/game/catalog'
@@ -22,6 +23,10 @@ export function checkValley(count: number) {
     farFood = 0
   const begins = performance.now()
   const templates = [0, 0, 0]
+  const local = parish()
+  let minGroups = Infinity,
+    maxGroups = 0,
+    shortest = Infinity
   const reasons = new Map<string, number>()
   let repairs = 0,
     retries = 0,
@@ -30,7 +35,23 @@ export function checkValley(count: number) {
     if (seed && seed % 100 === 0)
       console.log('検査済み', seed, '件', Math.round(performance.now() - begins), 'ms')
     try {
-      const { land: g, metrics, lengths } = generateWithSurvey(seed)
+      const { land: g, metrics, lengths, raids, groups } = generateWithSurvey(seed)
+      if (count > 3) local.collect(g, raids, metrics.water)
+      for (const area of design.regions) {
+        const n = groups.filter((group) =>
+          group.members[0]!.id.startsWith(area.id + '-dead'),
+        ).length
+        minGroups = Math.min(minGroups, n)
+        maxGroups = Math.max(maxGroups, n)
+        assert(n >= 2 && n <= 4, '地域の群れの数')
+      }
+      for (const [i, group] of groups.entries()) {
+        assert(group.members.length >= 2 && group.members.length <= 5)
+        for (const other of groups.slice(0, i))
+          for (const a of group.members)
+            for (const b of other.members) shortest = Math.min(shortest, distance(a, b))
+      }
+      assert(shortest > 28, '別の群れと昼の視野が重なる')
       checkArmory(g, seed)
       farWater = Math.max(farWater, metrics.water)
       farFood = Math.max(farFood, metrics.food)
@@ -89,6 +110,10 @@ export function checkValley(count: number) {
       farWater,
       farFood,
       templates,
+      minGroups,
+      maxGroups,
+      shortest,
+      village: JSON.stringify(local.report()),
       repairs,
       reasons: Object.fromEntries(reasons),
       retries,
