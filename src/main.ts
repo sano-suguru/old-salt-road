@@ -765,7 +765,7 @@ function draw(g: Game, alpha: number) {
   hasPicture = true
   const subtitle = listen(g, angle, settings.effects / 100, settings.ambient / 100, !!pane)
   const room = inside(g, p)
-  write('place', area(p) + (room ? '　／　' + room.name : ''))
+  write('place', area(p) + (room ? '　／　' + (room.tavern ? '酒場' : room.name) : ''))
   write('clock', clock(g.time) + '　' + g.weather)
   write('caption', !pane && settings.captions ? subtitle : '')
   write('danger', pane && settings.captions ? subtitle : '')

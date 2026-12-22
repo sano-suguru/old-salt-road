@@ -84,6 +84,7 @@ export type House = Pos & {
   name: string
   w: number
   h: number
+  tavern?: boolean
   history?: 'raid' | 'moved' | 'intact'
 }
 export type Fighter = Pos & {

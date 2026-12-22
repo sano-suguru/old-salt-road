@@ -488,7 +488,12 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
           collect('E-h2', 'crossbow')
           path([14, 78])
         }
-        path([14, 74.4], [14, 68], [0, 68])
+        // 倉庫前から市場裏の通りへ出る。酒場の正面で迎撃し、土間の階段を下りる。
+        path([14, 74.4], [14, 68], [0, 68], [0, 34], [-14, 34], [-14, 37.5])
+        act('板戸', '開ける')
+        stand(330, true)
+        recover()
+        path([-14, 37.5], [-14, 40.5])
       }
       if (id === 'D') {
         path([78, -3])
@@ -503,8 +508,9 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
       const down = act('階段', '通り抜ける')
       expect(g.player.floor).toBe(-1)
       recover()
+      const origin = id === 'E' ? at(down.to!.x + 11, down.to!.y, -1) : down
       const floor = (...points: [number, number][]) => {
-        for (const [x, y] of points) go(at(down.x + x, down.y + y, -1), false)
+        for (const [x, y] of points) go(at(origin.x + x, origin.y + y, -1), false)
       }
       if (id === 'A' || id === 'F') {
         if (id === 'F') {
@@ -752,8 +758,9 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
               // 門楼の前ではガーゴイルが翼を広げる。ここからは走って出入りする。
               crouch()
               visit('E-h1', 'bill')
-              go(at(1466, 1530), false)
-              go(at(1462, 1531), false)
+              // 軍馬が正面から戸口を塞ぐ前に東へ抜け、広い通りで南から回る。
+              go(at(1468, 1530))
+              go(at(1463, 1533))
               go(at(1459.35, 1532.8), false)
               go(at(1444, 1533.5), false)
               go(at(1444, 1564))

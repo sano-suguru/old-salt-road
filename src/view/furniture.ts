@@ -1,4 +1,5 @@
 import { bedstead } from './bedding'
+import { tap } from './tavern'
 import { imprint } from './sections'
 import { chest, cupboardBody, spare } from './woodwork'
 import type { House, Prop } from '../game/model'
@@ -412,6 +413,8 @@ function bench(p: Paint, b: Prop, home: House) {
     for (let j = 0; j < 4; j++)
       p.ground(x - 0.245, y, 0.94 + 0.057 * j, 0.48, 0.47, linen, mat.ring)
     p.box(x + 0.28, y, 0.927, 0.18, 0.6, 0.129, wood, 0, 0.21)
+  } else if (home.tavern) {
+    tap(p, x, y, home.history)
   } else if (home.name === '店') {
     // 天秤の皿が板目に溶け込まないよう、深緑の店布を垂らす。
     p.box(x, y, 0.93, 1.28, h + 0.06, 0.053, teal)

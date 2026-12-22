@@ -20,7 +20,7 @@ test('16A　集落の群れと別に、砦の稽古場、選鉱場、脱穀場�
   expect(totals('B')).toEqual([15, 12])
   expect(totals('C')).toEqual([15, 5])
   expect(totals('D')).toEqual([15, 5])
-  expect(totals('E')).toEqual([20, 20])
+  expect(totals('E')).toEqual([20, 24])
   expect(totals('F')).toEqual([10, 4])
   const traces = land.props.filter((b) => b.id.startsWith('yard-'))
   expect(traces).toHaveLength(facilities.length)

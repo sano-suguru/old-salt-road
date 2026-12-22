@@ -41,7 +41,7 @@ function trade(h: House) {
     case '渡守小屋':
       return 'nets'
     case '店':
-      return 'cloth'
+      return h.tavern ? 'cargo' : 'cloth'
     default:
       return 'cargo'
   }

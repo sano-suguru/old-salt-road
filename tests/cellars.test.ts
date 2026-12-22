@@ -1,3 +1,5 @@
+import { openTavern, carry } from './tavern'
+import { checkTavern } from '../src/world/tavern'
 import { projection } from '../src/view/projection'
 import { choices, reach } from '../src/ui/interact'
 import { advanceItems, work } from '../src/game/items'
@@ -161,7 +163,7 @@ function cellarPassage(g: Game, name: string) {
 
 test('01C・25　酒場で横木を抜いた後の荷揚げ口からの帰路は、読み直しても開いている', () => {
   const g = start(structuredClone(land), 518, '従士')
-  Object.assign(g.player, at(1550, 1598))
+  Object.assign(g.player, at(1536, 1570.5))
   cellarPassage(g, '・酒場')
   // 建物の通行と所要時間を分けて確認する。戦闘は次の初訪問で進める。
   move(g, g.player, 14, 0)
@@ -185,7 +187,7 @@ test('01C・25　酒場で横木を抜いた後の荷揚げ口からの帰路は
   cellarPassage(resumed, '・運河の荷揚げ口')
   move(resumed, resumed.player, -22, 0)
   cellarPassage(resumed, '酒場から地上へ')
-  expect(pos(resumed.player)).toEqual(at(1550, 1598))
+  expect(pos(resumed.player)).toEqual(at(1536, 1570.5))
 })
 
 test('05・11・16A　荷揚げ口から初めて入った工兵が死者に追われ、酒場の戸を破って逃げる', () => {
@@ -199,14 +201,21 @@ test('05・11・16A　荷揚げ口から初めて入った工兵が死者に追�
   expect(dead).toHaveLength(8)
   const camera = projection(30, 16)
   // 30度の視点、左Shiftを押したままのキー入力。照準は戸の中心。
-  function run(keys: 'A' | 'AW' | 'AS' | 'W', ticks: number) {
+  function run(keys: 'A' | 'AW' | 'AS' | 'W' | 'DW', ticks: number) {
     const vector = camera.unproject(
-      -Number(keys.includes('A')),
+      Number(keys.includes('D')) - Number(keys.includes('A')),
       Number(keys.includes('S')) - Number(keys.includes('W')),
       0,
     )
     for (let i = 0; i < ticks; i++)
-      step(g, { ...vector, aim: gate, run: true, attack: false, push: false, guard: false })
+      step(g, {
+        ...vector,
+        aim: p.floor ? gate : at(1536, 1564),
+        run: true,
+        attack: false,
+        push: false,
+        guard: false,
+      })
   }
   run('A', 10)
   run('AW', 20)
@@ -245,5 +254,53 @@ test('05・11・16A　荷揚げ口から初めて入った工兵が死者に追�
   expect(p.hp).toBeGreaterThan(0)
   expect(dead.every((a) => a.hp > 0)).toBe(true)
   cellarPassage(g, '酒場から地上へ')
-  expect(pos(p)).toEqual(at(1550, 1598))
+  expect(pos(p)).toEqual(at(1536, 1570.5))
+  // 版21。酒場の奥には別の死者がいる。地下から出た足で市場裏まで走る。
+  run('DW', 6)
+  const front = g.props.find((b) => b.kind === 'door' && b.house === 'E-h30' && !b.barred)!
+  expect(reach(g)).toContain(front)
+  door(g, front)
+  run('DW', 39)
+  expect(p.y).toBeLessThan(1567)
+  expect(p.hp).toBeGreaterThan(0)
 })
+
+test('01C・16A　店14棟の内に酒場があり、裏木戸と土間の階段に荷を置ける隙間が要る', () => {
+  const g = structuredClone(land)
+  const stores = g.houses.filter((h) => h.id.startsWith('E-') && h.name === '店')
+  expect(stores).toHaveLength(14)
+  expect(stores.filter((h) => h.tavern)).toHaveLength(1)
+  const room = stores.find((h) => h.tavern)!
+  const top = g.props.find((b) => b.name.endsWith('・酒場'))!
+  expect(top.house).toBe(room.id)
+  expect(Math.abs(room.x - top.x)).toBeLessThan(room.w / 2 - 0.7)
+  expect(Math.abs(room.y - top.y)).toBeLessThan(room.h / 2 - 0.7)
+  const box = g.props.find((b) => b.house === room.id && b.name === '木箱')!
+  expect(() => checkTavern({ ...g, props: [...g.props, { ...box, ...pos(top) }] })).toThrow(
+    '酒場の階段',
+  )
+  expect(() =>
+    checkTavern({ ...g, props: [...g.props, { ...box, ...at(room.x, room.y + 5) }] }),
+  ).toThrow('酒場の裏道')
+})
+
+test('01C　同じ雨の桟橋から穀物を運ぶ。地上では裏口、地下なら横木を抜いた道で雨をしのぐ', () => {
+  const saved = openTavern(start(structuredClone(land), 518, '従士'))
+  const tunnel = carry(saved, true)
+  const street = carry(saved, false)
+  expect(tunnel.id).toBe(street.id)
+  for (const { g, id } of [tunnel, street]) {
+    expect(g.weather).toBe('雨')
+    expect(g.player.hp).toBeGreaterThan(0)
+    expect(g.player.y).toBeGreaterThan(1578)
+    const load = g.props.filter((b) => b.items.some((s) => s.id === id))
+    expect(load).toHaveLength(1)
+    expect(load[0]!.house).toBe('E-h30')
+    expect(load[0]!.items.find((s) => s.id === id)?.count).toBe(2)
+    expect(g.player.items.some((s) => s.id === id)).toBe(false)
+    expect(g.props.find((b) => b.name === '酒場の戸')).toMatchObject({ hp: 40, open: true })
+  }
+  expect(tunnel.ticks).toBeLessThan(street.ticks)
+  expect(street.wet).toBeGreaterThan(4)
+  expect(tunnel.wet).toBeLessThan(0)
+}, 120000)

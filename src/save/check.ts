@@ -261,7 +261,10 @@ export function checkWorld(g: Game) {
   for (const h of g.houses) {
     register(h.id)
     requireField(
-      rect(h) && (h.history === undefined || ['raid', 'moved', 'intact'].includes(h.history)),
+      rect(h) &&
+        flag(h.tavern) &&
+        (!h.tavern || h.name === '店') &&
+        (h.history === undefined || ['raid', 'moved', 'intact'].includes(h.history)),
       '建物',
     )
     houses.add(h.id)

@@ -1,3 +1,4 @@
+import { reserveTavern, quayRoad, tavernId, tavernSteps } from './tavern'
 import { meadow } from './meadow'
 import { connected, neighborhood, type Site } from './corners'
 import { yards } from './market'
@@ -159,6 +160,7 @@ function layout(area: string, draw: Draw, template: number) {
       sites.push([name, plot.x, plot.y])
     }
   }
+  if (area === 'E') reserveTavern(sites)
   return sites
 }
 
@@ -179,7 +181,7 @@ function wallRing(h: House, doorSide: number, doorWidth: number, put: Put) {
   for (const side of [-1, 1]) {
     const y = h.y + (side * h.h) / 2
     if (side !== doorSide) {
-      if (['農家', '猟師宅', '粉屋', '施療棟'].includes(h.name)) {
+      if (h.tavern || ['農家', '猟師宅', '粉屋', '施療棟'].includes(h.name)) {
         const back = part(h.x, y, doorWidth, 0.22, 'door')
         back.name = '裏木戸'
         back.barred = true
@@ -292,6 +294,7 @@ function placeRegion(
       w: publicHouse?.w ?? (start ? 8 : 7 + Math.floor(draw(section, 'width') * 3)),
       h: publicHouse?.h ?? 7,
     }
+    if (h.id === tavernId) h.tavern = true
     land.houses.push(h)
     houses.push(h)
     if (!publicHouse) roads.add(y + front * 8)
@@ -430,6 +433,7 @@ function placeRegion(
     })
   }
   if (area === 'E') {
+    quayRoad(land, roads)
     mark('facility', '雨樋', 6, 82)
     for (const [x, y] of [
       [-84, -3],
@@ -501,6 +505,7 @@ function placeRegion(
         1.4,
         1.4,
       )
+      if (area === 'E' && !end) Object.assign(outside, tavernSteps, { house: tavernId })
       const below = room('stairs', plan.entries[end] + 'から地上へ', end ? 11 : -11, 0, 1.4, 1.4)
       outside.to = pos(below)
       below.to = pos(outside)

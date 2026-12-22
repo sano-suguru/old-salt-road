@@ -1,3 +1,4 @@
+import { checkTavern, tavernSteps } from './tavern'
 import { distance, type Land, type Pos, type Prop } from '../game/model'
 import { obstruction, openGround } from '../game/airspace'
 import { InvalidLayout } from './alternative'
@@ -274,11 +275,11 @@ export function checkRoost(g: Land) {
       }
     }
   }
-  path(g, '西門から酒場', [at(1466, 1530), at(1550, 1530), at(1550, 1598)])
+  checkTavern(g)
   const door = nearby(g, at(1555, 1598, -1), 0).find((b) => b.kind === 'door')
   const lever = nearby(g, at(1553.2, 1598, -1), 0).find((b) => b.name === '地下倉の横木')
   if (!door || !lever || !door.barred) throw new InvalidLayout('地下倉の横木')
-  const start = stairs(g, at(1550, 1598)),
+  const start = stairs(g, tavernSteps),
     end = stairs(g, at(1550, 1611))
   path(g, '地下倉の横木', [start, lever])
   // 横木を外して通り抜けられるか確かめ、生成時の閉じた状態へ戻す。
