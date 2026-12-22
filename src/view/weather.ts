@@ -18,7 +18,8 @@ function phase(id: string) {
 export function fire(p: Paint, x: number, y: number, z: number, held = false, id = '') {
   const flame = Math.floor(p.seconds * 12) + phase(id)
   const air = p.air ?? p
-  p.lamp(x, y, z, p.flash ? 0.89 + noise(flame, 14) * 0.11 : 0.95, held)
+  // 負の値は揺れる火の縁の位相。通常の灯りの強さとは区別する。
+  p.lamp(x, y, z, p.flash ? -(0.5 + noise(flame, 14)) : -1, held)
   // 芯、縁、火の粉を一面で転送する。奥行き順で背の高い縁が芯を覆わない。
   const frame = flame % 12
   const w = Math.max(0.79, 12 / p.k)
