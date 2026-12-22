@@ -8,7 +8,7 @@ import design from '../data/design.json'
 import ecology from '../data/ecology.json'
 import { generateWithSurvey } from '../src/world/land'
 import { distance, region } from '../src/game/model'
-import { blocked } from '../src/world/space'
+import { blocked, inside } from '../src/world/space'
 import { checkArmory } from './armory'
 
 const loadouts = [
@@ -61,6 +61,20 @@ export function checkValley(count: number) {
             for (const b of other.members) shortest = Math.min(shortest, distance(a, b))
       }
       assert(shortest > 28, '別の群れと昼の視野が重なる')
+      const doors = new Map(
+        g.props.filter((p) => p.house && p.kind === 'door' && !p.barred).map((p) => [p.house, p]),
+      )
+      const occupied = new Set<string>()
+      for (const a of g.actors) {
+        if (a.floor || !a.id.includes('-dead')) continue
+        const h = inside(g, a)
+        assert(h?.id !== 'A-h2', '人狼のいる小屋に人型を重ねた ' + a.id)
+        if (h?.history !== 'intact') continue
+        assert(!occupied.has(h.id), '平時の家に二体目がいる ' + h.id)
+        occupied.add(h.id)
+        const front = doors.get(h.id)!
+        assert((a.y - h.y) * (front.y - h.y) < 0, '平時の家の奥にいない ' + h.id)
+      }
       checkArmory(g, seed)
       farWater = Math.max(farWater, metrics.water)
       farFood = Math.max(farFood, metrics.food)

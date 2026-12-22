@@ -2,6 +2,8 @@ import { expect, test } from 'vitest'
 import { checkValley } from './valley'
 import { generate } from '../src/world/land'
 import { survey } from '../src/world/survey'
+import { inside } from '../src/world/space'
+import { valley518 } from './valleyFixture'
 import { water } from '../src/world/terrain'
 
 test('全域の戸口と街道の通行、初動、地域ごとの個体と物資の予算', () => {
@@ -27,4 +29,28 @@ test('三案とも二本の渡河路を保つ', () => {
     expect(water(561, 1540, t)).toBe('ford')
     expect(water(561, 1525, t)).toBe('river')
   }
+})
+
+test('14　無傷の塔には奥の元衛兵だけを残し、二体を同じ砦の空室に振り分ける', () => {
+  const g = valley518()
+  const rooms = new Set<string>()
+  for (const [id, name] of [
+    ['B-dead34', '元衛兵'],
+    ['B-dead37', '這う死者'],
+    ['B-dead41', '走る死者'],
+  ]) {
+    const a = g.actors.find((b) => b.id === id)!
+    expect(a.name).toBe(name)
+    const h = inside(g, a)!
+    expect(h.id.startsWith('B-h')).toBe(true)
+    expect(h.history).toBe('intact')
+    expect(inside(g, a.home)).toBe(h)
+    if (id === 'B-dead34') {
+      expect(h.id).toBe('B-h12')
+      expect(a.y).toBeGreaterThan(h.y)
+      expect(a.items[0]).toMatchObject({ item: 'bolt', count: 2 })
+    }
+    rooms.add(h.id)
+  }
+  expect(rooms.size).toBe(3)
 })

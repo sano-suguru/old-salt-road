@@ -251,6 +251,41 @@ test('26A 坑口　人型が視線を横切る。17/18 tickで遮蔽板に隠れ
     })
   }
 })
+test('08A　食屍鬼は食事中でも正面の人と背後からの攻撃を優先する', () => {
+  for (const behind of [false, true]) {
+    const g = scene('m1', 'D-dead2')
+    const ghoul = actor(g, 'm1')
+    const dead = actor(g, 'D-dead2')
+    Object.assign(dead, at(ghoul.x, ghoul.y - 0.3))
+    wound(g, dead, dead.hp)
+    Object.assign(g.player, at(ghoul.x - 16, ghoul.y))
+    until(g, () => !!ghoul.combat?.feast)
+    Object.assign(g.player, at(ghoul.x, ghoul.y + (behind ? 1 : -1)))
+    expect(blocked(g, g.player)).toBe(false)
+    if (behind) {
+      ticks(g, 6)
+      expect(ghoul.combat?.feast).toBe(114)
+      step(g, { aim: pos(ghoul), attack: true, guard: false, push: false, run: false, x: 0, y: 0 })
+      until(g, () => !!ghoul.hit, 15)
+    }
+    replay(g, (run) => {
+      const eater = actor(run, 'm1')
+      const corpse = actor(run, dead.id)
+      until(run, () => !!eater.windup, 3)
+      expect(eater.combat?.feast).toBeUndefined()
+      expect(eater.combat?.snack).toBeUndefined()
+      expect(eater.combat?.quarry).toBe(run.player.id)
+      ticks(run, 15)
+      expect(run.player.hp).toBeCloseTo(89)
+      expect(corpse.combat?.eaten).toBeFalsy()
+      Object.assign(run.player, at(eater.x - 16, eater.y))
+      until(run, () => !!eater.combat?.feast)
+      expect(eater.combat?.feast).toBe(120)
+      ticks(run, 120)
+      expect(corpse.combat?.eaten).toBe(true)
+    })
+  }
+})
 test('26A 墓地の食事中に荷を回収し小鐘を引く。食事と上下階の反応は一度ずつ', () => {
   const g = scene('m1', 'm3', 'D-dead1', 'D-dead2', 'D-dead23')
   const dead = actor(g, 'D-dead2'),

@@ -194,6 +194,41 @@ test('人より露天の死体を優先し、食事をやり直さない。黒�
     expect(w.windup).toBeFalsy()
   }
 })
+test('08G　退避中に門外で予告を受けて門内へ走ったら、翼は門外に降りる', () => {
+  const g = setup(1480, 402, 7)
+  const w = actor(g)
+  g.actors = [w]
+  const gate = g.props.find((b) => b.kind === 'door' && b.name === '城門')!
+  gate.open = true
+  delete gate.barred
+  Object.assign(w, at(1480, 390))
+  w.combat = { retreat: 900, flight: { phase: 'cruise', route: 4, progress: 0 } }
+  until(g, () => !!w.windup, 3)
+  expect(w.target).toEqual(pos(g.player))
+  const restored = parse(JSON.stringify(g))
+  for (const run of [g, restored]) {
+    const wing = actor(run)
+    for (let i = 0; i < 40; i++)
+      step(run, {
+        x: 0,
+        y: -1,
+        run: true,
+        attack: false,
+        guard: false,
+        push: false,
+        aim: pos(wing),
+      })
+    advance(run, 8)
+    expect(run.player.y).toBeLessThan(397)
+    expect(wing.combat!.flight!.phase).toBe('dive')
+    expect(wing.target!.y).toBeGreaterThanOrEqual(gate.y)
+    until(run, () => wing.z === 0, 42)
+    expect(wing.y).toBeGreaterThanOrEqual(gate.y)
+    expect(wing.combat!.flight!.hits).toEqual([])
+    expect(run.player.hp).toBe(100)
+  }
+  expect(restored.actors).toEqual(g.actors)
+})
 test('西門の滑空で軍馬が向き直る。柱が崩れたら地面に留まり、建て直した柱を登る', () => {
   const g = setup(1466, 1531, 14)
   const a = actor(g, 'm13')
