@@ -2,6 +2,7 @@ import { monitor, type RecordPair } from './frames'
 import { start, step } from '../src/game/simulation'
 import { pos } from '../src/game/model'
 import { stack } from '../src/game/catalog'
+import { height } from '../src/world/elevation'
 import { generate } from '../src/world/land'
 import { compose } from '../src/view/scene'
 import { pipeline } from '../src/view/batch'
@@ -69,14 +70,15 @@ export function pressure(record?: RecordPair) {
           color = data[i + 4]
         if (layer === mat.beastShadow) shadow = true
         if (color === 0xffdb75 && layer === mat.ring) landing = true
-        if (color === 0xffdb75 && layer === mat.warning && Math.abs(data[i + 2]! - 0.14) < 0.001)
-          paths++
-        if (
-          color === 0xffffff &&
-          layer === mat.warning &&
-          Math.abs(data[i + 2]! - 0.12) < 0.001 &&
-          Math.abs(data[i + 15]! - data[i + 1]!) > 2
-        )
+        if (layer !== mat.warning) continue
+        // 鉱山の作業場は標高10 m。地面に沿った帯の四隅をそれぞれ直下の地表から測る。
+        const raised = (z: number) => {
+          for (let j = i; j < i + 28; j += 7)
+            if (Math.abs(data[j + 2]! - height(data[j]!, data[j + 1]!) - z) >= 0.001) return false
+          return true
+        }
+        if (color === 0xffdb75 && raised(0.14)) paths++
+        if (color === 0xffffff && raised(0.12) && Math.abs(data[i + 15]! - data[i + 1]!) > 2)
           strips++
       }
       if (!shadow || !landing || paths < 2 || strips < 2)
