@@ -73,7 +73,7 @@ export function pressure(record?: RecordPair) {
           paths++
         if (
           color === 0xffffff &&
-          layer === mat.flat &&
+          layer === mat.warning &&
           Math.abs(data[i + 2]! - 0.12) < 0.001 &&
           Math.abs(data[i + 15]! - data[i + 1]!) > 2
         )

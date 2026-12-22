@@ -46,15 +46,12 @@ test('20D 手の位置を動かしても松明は12コマ。芯の根元と光�
     air.start(camera, t)
     fire(p, x, 4, 1.32, true, 'pine')
     expect(p.count).toBe(0)
-    expect(air.count).toBe(6)
+    expect(air.count).toBe(1)
     expect(p.lamps[0]).toBeCloseTo(x)
-    const dy = []
-    for (let i = 0; i < 5 * 28; i += 28) {
-      expect((air.data[i]! + air.data[i + 14]!) / 2).toBeCloseTo(x, 5)
-      expect((air.data[i + 2]! + air.data[i + 16]!) / 2).toBeCloseTo(1.32, 5)
-      dy.push(air.data[i + 9])
-    }
-    return dy
+    expect((air.data[14]! + air.data[21]!) / 2).toBeCloseTo(x, 5)
+    expect(air.data[16]).toBeCloseTo(1.32 - 0.022, 5)
+    expect(air.data[3]).toBe(mat.wick)
+    return [air.data[5], air.data[6]]
   }
   const phase = sample(0, 1.2)
   expect(sample(0.08, 8.1)).toEqual(phase)
