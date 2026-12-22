@@ -15,6 +15,9 @@ uniform vec2 offset;
 uniform vec2 extent;
 uniform vec2 center;
 uniform bool depthOnly;
+uniform vec4 figures;
+uniform float skylight;
+flat out float sky;
 out vec3 world;
 out vec2 texcoord;
 flat out float material;
@@ -26,6 +29,9 @@ void main(){
  uint c=uint(info.y);
  float light=1.;
  world=origin;
+ // 乗った舟や危険帯は人物と分け、人物の実際の断面だけで空の反射を受ける。
+ float index=float(gl_VertexID);
+ sky=spacing>0||(spacing==0&&((index>=figures.x&&index<figures.y)||(index>=figures.z&&index<figures.w)))?skylight:0.;
  if(spacing>0)body(world,c,light);
  if(spacing<0)world=foot.xyz+vec3(pose.xy*(origin.x-.5)+pose.zw*(origin.y-.5),0.);
  vec2 rotated=vec2(dot(world.xy,projection.xy),dot(world.xy,vec2(-projection.y,projection.x)));
@@ -64,6 +70,7 @@ const color = (wet: boolean) =>
   (wet ? '#define WATER\n' : '') +
   `
 in vec3 tint;
+flat in float sky;
 in vec3 shadow;
 in vec3 world;
 uniform sampler2D depth;
@@ -109,6 +116,7 @@ layout(location=0) out vec4 outputColor;
 layout(location=1) out vec4 surface;
 void main(){
  surface=vec4(0.);
+ float top=1.-step(.0002,abs(dFdy(world.z)));
  if(silhouette){
    if(material!=0.||mod(gl_FragCoord.x+gl_FragCoord.y,2.)<1.)discard;
    outputColor=vec4(1.,.83,.52,1.);
@@ -150,6 +158,13 @@ void main(){
  for(int i=0;i<lampCount;i++)light+=glow(i,world-lamps[i].xyz);
  #endif
  surface=vec4(c*(1.-fog)*tile.a,1.);
+ #ifndef WATER
+ // 霧を重ねる前に上向きの肩と武器の縁を一段明るくする。灯りのそばでは暖色を残す。
+ if(sky>0. && world.z>.12 && material!=${mat.beastShadow}.){
+  float rim=sky*(1.-shade*.72)*(1.-smoothstep(.4,1.,light.r));
+  glints+=rim*(vec3(.057,.081,.102)+vec3(.171,.238,.274)*top)*(.34+.85*c);
+ }
+ #endif
  c=c*light+glints+vec3(.028,.042,.059)*shade;
  c=mix(c,vec3(.68,.72,.7)*ambient,fog);
  }
@@ -380,6 +395,8 @@ export function pipeline(gl: WebGL2RenderingContext) {
       water: location('waterTime'),
       moon: location('moon'),
       clouds: location('clouds'),
+      figures: location('figures'),
+      skylight: location('skylight'),
       silhouette: location('silhouette'),
     }
   }
@@ -418,6 +435,7 @@ export function pipeline(gl: WebGL2RenderingContext) {
     moonlight = 0,
     wetStart = 0,
     wetEnd = 0,
+    sky?: { start: number; end: number; strength: number },
   ) => {
     const { x, y, k, angle } = camera
     const p = projection(angle, k),
@@ -485,6 +503,7 @@ export function pipeline(gl: WebGL2RenderingContext) {
       gl.viewport(0, 0, W + margin * 2, H + margin * 2)
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
       gl.useProgram(lit)
+      gl.uniform1f(dry.skylight, 0)
       gl.uniform1i(lampCount, 0)
       gl.uniform2f(center, cx, cy)
       gl.uniform2f(extent, W / 2 + margin, -H / 2 - margin)
@@ -515,6 +534,8 @@ export function pipeline(gl: WebGL2RenderingContext) {
     }
     gl.uniform1i(lampCount, count)
     gl.uniform2f(extent, W / 2, -H / 2)
+    if (sky) gl.uniform4f(dry.figures, sky.start * 4, sky.end * 4, heroStart * 4, heroEnd * 4)
+    gl.uniform1f(dry.skylight, sky?.strength ?? 0)
     upload(batch)
     // 自分の背面を誤って着色しないよう、背景と他者の深度だけを先に用意。
     if (heroEnd > heroStart) {
