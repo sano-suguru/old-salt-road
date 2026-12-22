@@ -10,13 +10,16 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - &node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - &pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: pnpm install --frozen-lockfile
       - name: 検査・ビルドと並行して Chromium を準備する
         run: sh scripts/prepare-ci.sh
@@ -24,17 +27,34 @@ jobs:
       - name: 製品ビルドの新規作成から四職で井戸、戸締まり、食器棚、再開まで進める
         if: github.event_name == 'push' && contains(github.event.head_commit.message, '[品物確認]')
         run: OSR_SETTLE=1 pnpm exec playwright test -c playwright.release.config.ts settle.release.ts
-      - name: 内部と出力を照合し、ズームとGPU復帰を検査する
-        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[画素確認]')
-        run: pnpm test:proof
       - name: 配布版で柱と両脇へ36射する
         if: github.event_name == 'push' && contains(github.event.head_commit.message, '[照準確認]')
         run: pnpm exec playwright test -c playwright.sight.config.ts
+  # 画面倍率の試験では通常版のChromiumも使う。負荷予行だけなら軽いシェルのみ。
+  render:
+    if: >-
+      github.event_name == 'push' &&
+      (contains(github.event.head_commit.message, '[画素確認]') ||
+       contains(github.event.head_commit.message, '[負荷確認]'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *node
+      - *pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: sh scripts/chromium.sh
+        if: contains(github.event.head_commit.message, '[画素確認]')
+      - run: sh scripts/chromium.sh --only-shell
+        if: contains(github.event.head_commit.message, '[画素確認]') == false
+      - name: 内部と出力を照合し、ズームとGPU復帰を検査する
+        if: contains(github.event.head_commit.message, '[画素確認]')
+        run: pnpm test:proof
       - name: 林と浅瀬、草地で描画の準備時間を測る
-        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[負荷確認]')
+        if: contains(github.event.head_commit.message, '[負荷確認]')
         run: pnpm test:compose
       - name: 六場面の負荷試験を予行する
-        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[負荷確認]')
+        if: contains(github.event.head_commit.message, '[負荷確認]')
         env:
           OSR_BRIEF: '1'
           OSR_POWER: 'GitHub Actions'
@@ -46,18 +66,13 @@ jobs:
       github.event_name == 'push' &&
       (contains(github.event.head_commit.message, '[断面確認]') ||
        contains(github.event.head_commit.message, '[品物確認]') ||
-       contains(github.event.head_commit.message, '[街道確認]') ||
        contains(github.event.head_commit.message, '[生態確認]'))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - *checkout
+      - *node
+      - *pnpm
       - run: pnpm install --frozen-lockfile
       - run: sh scripts/chromium.sh --only-shell
       - name: 木工と石工の断面を四方から全倍率で撮影する
@@ -69,8 +84,20 @@ jobs:
       - name: 床・手元・備蓄の品を照合し、同じ位置の荷や登録した装備を選ぶ
         if: contains(github.event.head_commit.message, '[品物確認]')
         run: pnpm test:goods
+      - name: 生態の保存と再開を同時刻の実画面で照合する
+        if: contains(github.event.head_commit.message, '[生態確認]')
+        run: pnpm test:wildlife
+  roads:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[街道確認]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *node
+      - *pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: sh scripts/chromium.sh --only-shell
       - name: 道標の向きと建物の出入りを全域で撮影する
-        if: contains(github.event.head_commit.message, '[街道確認]')
         run: |
           pnpm test:forks
           pnpm exec playwright test -c playwright.terrain.config.ts
@@ -79,21 +106,14 @@ jobs:
             cmp coverage/sketch/view-*/*-"$region"-town-0-30-16.png coverage/terrain/watering.gallery.ts-水辺と果樹/"$region"-well.png
           done
           pnpm test:doors
-      - name: 生態の保存と再開を同時刻の実画面で照合する
-        if: contains(github.event.head_commit.message, '[生態確認]')
-        run: pnpm test:wildlife
   voyage:
     if: github.event_name == 'push' && contains(github.event.head_commit.message, '[遠征確認]')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - *checkout
+      - *node
+      - *pnpm
       - run: pnpm install --frozen-lockfile
       - run: sh scripts/chromium.sh --only-shell
       - name: 四職で迂回し、六地域の遠征と発着場を確認する
@@ -119,27 +139,19 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - *checkout
+      - *node
+      - *pnpm
       - run: pnpm install --frozen-lockfile
       - name: 全職で1,000世界の地形と初動を検査する
         if: contains(github.event.head_commit.message, '[全域確認]')
         run: pnpm test:seeds
-      - name: 遠征から帰った記録で30日目まで進める
+      - name: 遠征の記録を分けて、帰宅後の石橋村と旅先の炭焼き林で30日間暮らす
         if: contains(github.event.head_commit.message, '[長期確認]')
         run: |
           OSR_EXPEDITION=1 OSR_CHECKPOINTS=1 pnpm test tests/expedition.test.ts --maxWorkers=1
-          OSR_RETURNED=coverage/expedition/returned.json OSR_HOME=30 pnpm test tests/homelife.test.ts --maxWorkers=1
+          OSR_RETURNED=coverage/expedition/returned.json OSR_HOME=30 OSR_CAMP=30 pnpm test tests/homelife.test.ts tests/camp.test.ts --maxWorkers=2 --reporter=verbose
           tail -1 coverage/homecoming/1-30.jsonl
-      - name: 同じ旅の途中から炭焼き林で30日間暮らす
-        if: contains(github.event.head_commit.message, '[長期確認]')
-        run: |
-          OSR_CAMP=30 pnpm test tests/camp.test.ts --maxWorkers=1
           tail -1 coverage/camp/1-30.jsonl
 
   walk:
@@ -147,13 +159,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 100
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - *checkout
+      - *node
+      - *pnpm
       - run: pnpm install --frozen-lockfile
       - run: sh scripts/chromium.sh --only-shell
       - run: pnpm test:soak

@@ -27,7 +27,17 @@ if [ "$1" = --cpu ]; then
   if [ "${1-}" = test:quick ]; then
     shift
     # ファイル指定の反復だけ通し試験から分ける。全件を走らせる場合は従来の順番。
-    case "${1-}" in *.test.ts) cpu=$quick ;; esac
+    # 長期滞在や遠征は単独ファイルでも数分かかる。ファイルが後ろでも同じ判定にする。
+    short=yes
+    for file in "$@"; do
+      case "/$file" in
+        */expedition.test.ts) [ "${OSR_EXPEDITION-}" != 1 ] || short=no ;;
+        */camp.test.ts) [ -z "${OSR_CAMP-}" ] || short=no ;;
+        */homelife.test.ts) [ -z "${OSR_HOME-}" ] || short=no ;;
+        */land.test.ts) [ "${OSR_SEEDS:-1}" = 1 ] || short=no ;;
+      esac
+    done
+    case "${1-}" in *.test.ts) if [ "$short" = yes ]; then cpu=$quick; fi ;; esac
     set -- test --no-isolate "$@"
   fi
   case "${1-}" in
