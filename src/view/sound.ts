@@ -19,7 +19,7 @@ export function noise(ctx: BaseAudioContext) {
 
 export type Footing = 'earth' | 'mud' | 'wood' | 'stone'
 
-type Voice = { until: number; stop: () => void }
+type Voice = { until: number; stop: () => void; turn?: (angle: number) => void }
 type Effect = Voice & { priority: number; level: number }
 
 // 鐘の倍音や鎖の複数の打音をまとめて一つと数える。描画の境界で発音枠を戻さない。
@@ -29,6 +29,9 @@ export class Voices {
   clear() {
     for (const voice of this.active) voice.stop()
     this.active.length = 0
+  }
+  turn(now: number, angle: number) {
+    for (const v of this.active) if (v.until > now) v.turn?.(angle)
   }
   play(now: number, priority: number, level: number, start: () => Voice | undefined) {
     const active = this.active
@@ -58,7 +61,7 @@ export function playEffect(
   pan: number,
   level: number,
   surface: Footing = 'earth',
-): Voice | undefined {
+): (Voice & { pan: AudioParam }) | undefined {
   if (level <= 0) return undefined
   const at = ctx.currentTime
   const sources: AudioScheduledSourceNode[] = []
@@ -540,6 +543,7 @@ export function playEffect(
   } else knock(156)
   return {
     until,
+    pan: side.pan,
     stop() {
       side.disconnect()
       for (const source of sources) source.stop()
