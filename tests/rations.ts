@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { crateSlots, validStack } from '../src/game/catalog'
-import type { House, Land } from '../src/game/model'
-import { stockBlocks } from '../src/world/interiors'
+import type { House, Land, Prop } from '../src/game/model'
+import { allotments, guarantees, stockBlocks } from '../src/world/interiors'
 import { worldRoll } from '../src/world/random'
 import { furnitureVersion } from '../src/world/version'
 
@@ -27,6 +27,8 @@ const hours = new Map([
 ])
 
 export function checkRations(g: Land, seed: number) {
+  let spares = 0
+  const containers = new Map<string, Prop[]>()
   const storages = new Map<string, Set<string>>()
   const groups = new Map<string, { home: House }[]>()
   const meals = new Map<string, number>()
@@ -45,11 +47,18 @@ export function checkRations(g: Land, seed: number) {
     if (b.kind === 'door' && b.house && !b.barred) fronts.set(b.house, b.y)
     if (!b.house || b.floor || (b.kind !== 'crate' && b.kind !== 'shelf')) continue
     assert(b.items.length <= crateSlots, b.id)
+    const shelves = containers.get(b.house) ?? []
+    shelves.push(b)
+    containers.set(b.house, shelves)
     const items = storages.get(b.house) ?? new Set<string>()
     storages.set(b.house, items)
     for (const s of b.items) {
       assert(!items.has(s.item) && validStack(s), s.id)
       items.add(s.item)
+      if (s.item === 'bandage') {
+        assert(b.house.startsWith('D-'), b.id)
+        spares += s.count
+      }
       const duration = hours.get(s.item)
       if (duration === undefined) continue
       if (duration)
@@ -68,7 +77,12 @@ export function checkRations(g: Land, seed: number) {
       meals.set(b.house, (meals.get(b.house) ?? 0) + s.count)
     }
   }
-  for (const group of groups.values())
+  assert.equal(spares, 1, '予備の包帯')
+  for (const group of groups.values()) {
+    // 生成時の一棟目は地域内の通番の最小値。家や収納の列挙順とは独立に調べる。
+    const first = group.reduce((a, b) =>
+      Number(a.home.id.slice(3)) < Number(b.home.id.slice(3)) ? a : b,
+    ).home
     for (const block of stockBlocks(group)) {
       const placeId = block[0]!.home.id
       // 地割りを使わず実際の戸が面する通りを比べる。
@@ -83,6 +97,40 @@ export function checkRations(g: Land, seed: number) {
           const across = Math.abs(lane(a) - lane(b))
           assert(across <= 34 && across + Math.abs(a.x - b.x) <= 64, '備蓄が遠い ' + placeId)
         }
+      // 14・16A。家具の中身から予算を逆算せず、確定した地割り・用途・種から再計算する。
+      const sites = block.map(({ home }) => ({
+        home,
+        reserved: guarantees(home, home === first),
+        containers: containers.get(home.id)!,
+      }))
+      const { budget: plan } = allotments(sites, (id, purpose, index = 0) =>
+        worldRoll(g.layoutSeed ?? seed, {
+          version: furnitureVersion,
+          regionId: id[0]!,
+          placeId: id,
+          purpose,
+          index,
+        }),
+      )
+      const amounts = new Map<string, number>()
+      for (const room of sites) {
+        for (const item of room.reserved)
+          assert(storages.get(room.home.id)?.has(item), '保証品 ' + room.home.id + ' ' + item)
+        for (const b of room.containers)
+          for (const s of b.items) {
+            if (s.item === 'bandage') continue
+            assert(plan.has(s.item), '予算外 ' + b.id + ' ' + s.item)
+            amounts.set(s.item, (amounts.get(s.item) ?? 0) + s.count)
+          }
+      }
+      for (const [item, { fixed, total }] of plan) {
+        assert(total >= fixed, '保証不足 ' + placeId + ' ' + item)
+        assert.equal(
+          amounts.get(item) ?? 0,
+          total,
+          (hours.has(item) ? '食数 ' : '品目別予算 ') + placeId + ' ' + item,
+        )
+      }
       if (!kitchens.has(block[0]!.home.name)) continue
       const budget = (purpose: string, min: number, span: number) => {
         const roll = (index: number) =>
@@ -116,4 +164,5 @@ export function checkRations(g: Land, seed: number) {
       if (fisher.has(placeId))
         assert(block.filter(({ home }) => dried.has(home.id)).length <= (total >= 3 ? 1 : 0))
     }
+  }
 }

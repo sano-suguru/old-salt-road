@@ -282,7 +282,7 @@ export type Interior = {
   home: House
   shelf: Prop
   containers: Prop[]
-  spec: Room
+  reserved: readonly string[]
   state: Condition
 }
 function supply(
@@ -303,6 +303,16 @@ function supply(
     )
   }
   to.items.push(s)
+}
+
+const starter = ['wood', 'pot', 'straw', 'grain', 'flask']
+export function guarantees(home: House, first: boolean): readonly string[] {
+  const fixed =
+    home.id.startsWith('E-') && home.name === '門楼'
+      ? ['bill', 'buckler', 'helmet']
+      : rooms[home.name]!.fixed
+  const items = first ? (fixed ?? []) : []
+  return home.id === 'D-h0' ? [...starter, ...items] : items
 }
 
 export function furnish(
@@ -345,113 +355,157 @@ export function furnish(
     )
     containers.push(bench)
     if (plan.bunk) place('bed', '寝具', ...plan.bunk, 1.1, 1.8)
-    if (start)
-      for (const item of ['wood', 'pot', 'straw', 'grain', 'flask'])
-        supply(bench, item, draw, state, true)
   }
-  if (first) {
-    const fixed =
-      id.startsWith('E-') && name === '門楼' ? ['bill', 'buckler', 'helmet'] : spec.fixed
-    for (const item of fixed ?? []) {
-      const placeOrder = containers.length === 1 ? [shelf] : [shelf, containers[2]!, containers[1]!]
-      const dest = placeOrder.find((p) => accepts[p.name]!.includes(item))
-      if (!dest) throw new Error(name + 'に置けない保証品 ' + item)
-      supply(dest, item, draw, state, true)
-    }
+  const reserved = guarantees(home, first)
+  for (const item of reserved) {
+    const order = containers.length === 1 ? [shelf] : [shelf, containers[2]!, containers[1]!]
+    const dest =
+      start && starter.includes(item)
+        ? containers[2]
+        : order.find((p) => accepts[p.name]!.includes(item))
+    if (!dest) throw new Error(name + 'に置けない保証品 ' + item)
+    supply(dest, item, draw, state, true)
   }
-  return { home, shelf, containers, spec, state }
+  return { home, shelf, containers, reserved, state }
 }
 
-type Choice = {
-  dest: Prop
-  item: string
+type Site = Pick<Interior, 'home' | 'containers' | 'reserved'>
+type KindOfSupply = 'food' | 'tools' | 'stock'
+type Ticket = {
+  furniture: Prop[]
   state: Condition
-  priority: number
-  weight: number
+  item: string
+  rank: number
+  amount: number
+  order: number
+  reserved: boolean
 }
+type Allowance = { fixed: number; total: number }
+const sturdy = new Set(['pot', 'plank', 'cloth', 'linen', 'wood'])
 
-// 単品食では全戸に一つずつ配ると被害差が消える。家の重みで一食ずつ
-// 順位を引き足し、同じ家・同じ品の当選分は期限を保った一束にする。
-function portions(options: Choice[], count: number, draw: Draw, fishing: boolean) {
-  const tickets = []
-  const travel = fishing && count >= 3 ? options.find((o) => o.item === 'meat') : undefined
-  for (const option of options) {
-    const { dest, item, weight } = option
-    // 漁師の旅支度。食器棚に残す干し肉は、一区画で最も優先度の高い一食まで。
-    if (fishing && item === 'meat') {
-      if (option === travel) tickets.push({ option, rank: option.priority * 2 })
-      continue
-    }
-    let rank = option.priority
-    tickets.push({ option, rank })
-    for (let i = 1; i < description(item).limit; i++) {
-      rank -= Math.log(1 - draw(dest.house!, 'stock-' + item, i)) / weight
-      tickets.push({ option, rank })
-    }
-  }
-  if (tickets.length < count) throw new Error('食料を置けない ' + options[0]?.dest.house)
-  tickets.sort((a, b) => a.rank - b.rank)
-  const servings = new Map<Choice, number>()
-  for (const { option } of tickets.slice(0, count))
-    servings.set(option, (servings.get(option) ?? 0) + 1)
-  for (const [{ dest, item, state }, amount] of servings)
-    supply(dest, item, draw, state, false, amount)
-}
-
-// 区画ごとに先に食数や道具の総数を決め、各収納の品目枠を重み付き非復元抽出する。
-// 同じ用途でも鍵の掛かった建物や別の区画を介して予算を動かさない。
-function provision(block: Interior[], draw: Draw, kind: 'food' | 'tools' | 'stock') {
-  const pool = block[0]!.spec[kind]
-  if (!pool) return
+function share(block: Site[], draw: Draw, kind: KindOfSupply) {
   const key = block[0]!.home.id
   const count =
     kind === 'tools'
       ? 1 + Math.floor(draw(key, 'budget-tools') * 2)
       : 4 + Math.floor(draw(key, 'budget-' + kind) * 4)
   const size = block.length
-  // 一軒ごとに工具を切り上げず、四軒分の予算から端数の確率で一つ加える。
-  // まとめて残る資材は最寄りの整数にし、食料は平時の食数を決めてから被害を引く。
-  const share = (count * size) / 4
-  let left = Math.round(share)
-  if (kind !== 'stock' && !Number.isInteger(share))
-    left = Math.floor(share) + Number(draw(key, 'budget-' + kind, 1) < share % 1)
-  if (kind === 'food') {
-    const raided = block.filter((r) => r.state === 'raid').length
-    left = Math.ceil((left * (2 * size - raided)) / (2 * size))
-  }
-  const options = []
-  for (const room of block) {
-    const occupied = new Set<string>()
-    for (const b of room.containers)
-      for (const s of b.items)
-        if (pool.includes(s.item)) {
-          occupied.add(s.item)
-          left -= s.count
-        }
-    if (room.home.id === 'D-h0') continue
-    for (const item of pool) {
-      if (occupied.has(item)) continue
-      const sturdy = ['pot', 'plank', 'cloth', 'linen', 'wood'].includes(item)
-      const weight = room.state === 'intact' ? 12 : sturdy ? 8 : room.state === 'moved' ? 3 : 1
-      const furniture = room.containers.filter((p) => accepts[p.name]!.includes(item))
-      if (!furniture.length) continue
-      const dest = furniture[Math.floor(draw(room.home.id, 'place-' + item) * furniture.length)]!
-      const priority = -Math.log(1 - draw(room.home.id, 'stock-' + item)) / weight
-      options.push({ dest, item, priority, weight, state: room.state })
+  // 農家四軒に4〜7食、工具1〜2個。端数を確率で足し、被害は食数に一度だけ反映。
+  const units = (count * size) / 4
+  if (kind === 'stock') return Math.round(units)
+  const full =
+    Math.floor(units) +
+    Number(!Number.isInteger(units) && draw(key, 'budget-' + kind, 1) < units % 1)
+  const raids = kind === 'food' ? block.filter((r) => r.home.history === 'raid').length : 0
+  return Math.ceil((full * (2 * size - raids)) / (2 * size))
+}
+
+// 14節。先に保証分を品目ごとに予約し、残りを家の状態で配る前に品目別の総量を決める。
+// 同じ品を置ける家具が多い家も候補一つ。抽選の鍵は既存の家と品目の組を保つ。
+export function allotments(block: Site[], draw: Draw) {
+  const budget = new Map<string, Allowance>()
+  const choices: Ticket[] = []
+  for (const room of block)
+    for (const item of room.reserved) {
+      const fixed = (budget.get(item)?.fixed ?? 0) + (bundles[item] ?? 1)
+      budget.set(item, { fixed, total: fixed })
     }
+  const spec = rooms[block[0]!.home.name]!
+  if (block.length === 1 && block[0]!.home.id === 'D-h0') return { budget, choices }
+  for (const kind of ['food', 'tools', 'stock'] as const) {
+    const pool = spec[kind]
+    if (!pool) continue
+    const stock = kind === 'stock'
+    const fishing = pool.includes('fish')
+    const portions = kind === 'food' && (pool.length === 1 || fishing)
+    let count = share(block, draw, kind)
+    // 食数と工具数は保証分も合わせた個数。矢束や薪などは同じ品の予算だけを充てる。
+    if (!stock)
+      count = Math.max(0, count - pool.reduce((n, item) => n + (budget.get(item)?.fixed ?? 0), 0))
+    if (!count) continue
+    const tickets: Ticket[] = []
+    for (const { home, containers, reserved: items } of block) {
+      for (const item of pool) {
+        const reserved = items.includes(item)
+        if (reserved && !stock) continue
+        if (!reserved && home.id === 'D-h0') continue
+        const furniture = containers.filter((p) => accepts[p.name]!.includes(item))
+        if (!furniture.length) continue
+        let rank = -Math.log(1 - draw(home.id, 'stock-' + item))
+        // 家の状態にかかわらず残りやすい資材を4、携帯品を3とする。
+        if (stock && sturdy.has(item)) rank *= 3 / 4
+        const ticket = {
+          furniture,
+          state: home.history!,
+          item,
+          rank,
+          amount: bundles[item] ?? 1,
+          reserved,
+          order: stock ? 2 : kind === 'tools' ? 1 : 0,
+        }
+        if (fishing && item === 'meat') {
+          // 旅の干し肉は食数に余裕がある区画に一食まで。魚の半分の重み。
+          if (count >= 3) tickets.push({ ...ticket, rank: rank * 2 })
+          continue
+        }
+        tickets.push(ticket)
+        if (portions)
+          for (let i = 1; i < description(item).limit; i++) {
+            rank -= Math.log(1 - draw(home.id, 'stock-' + item, i))
+            tickets.push({ ...ticket, rank })
+          }
+      }
+    }
+    if (!tickets.length) continue
+    tickets.sort((a, b) => a.rank - b.rank)
+    const requested = new Map<string, number>()
+    for (const { item, amount } of tickets) {
+      if (!count) break
+      if (fishing && item === 'meat' && requested.has(item)) continue
+      const n = Math.min(amount, count)
+      requested.set(item, (requested.get(item) ?? 0) + n)
+      count -= n
+    }
+    if (count) throw new Error('品目の候補が足りない ' + block[0]!.home.id)
+    for (const [item, n] of requested) {
+      const fixed = budget.get(item)?.fixed ?? 0
+      budget.set(item, { fixed, total: stock ? Math.max(n, fixed) : fixed + n })
+    }
+    choices.push(...tickets.filter((t) => !t.reserved && requested.has(t.item)))
   }
-  options.sort((a, b) => a.priority - b.priority)
-  const fishing = pool.includes('fish')
-  if (kind === 'food' && left > 0 && (pool.length === 1 || fishing || left > options.length)) {
-    portions(options, left, draw, fishing)
-    return
+  return { budget, choices }
+}
+
+function provision(block: Interior[], draw: Draw) {
+  const { budget, choices } = allotments(block, draw)
+  const remaining = new Map<string, number>()
+  for (const [item, { total, fixed }] of budget) remaining.set(item, total - fixed)
+  // 被害で鍋や板の残りやすさを変えても、別の品目の総量は変えない。
+  for (const t of choices) {
+    t.rank /= t.state === 'intact' ? 12 : sturdy.has(t.item) ? 8 : t.state === 'moved' ? 3 : 1
   }
-  for (const { dest, item, state } of options) {
-    if (left <= 0) break
-    const amount = Math.min(left, bundles[item] ?? 1)
-    supply(dest, item, draw, state, false, amount)
-    left -= amount
+  choices.sort((a, b) => a.order - b.order || a.rank - b.rank)
+  const shipments = new Map<Prop, Map<string, number>>()
+  for (const { furniture, item, amount } of choices) {
+    const left = remaining.get(item)!
+    if (!left) continue
+    const n = Math.min(amount, left)
+    // 当選した品の置き場が複数あるときだけ、家具を抽選する。
+    const index =
+      furniture.length === 1
+        ? 0
+        : Math.floor(draw(furniture[0]!.house!, 'place-' + item) * furniture.length)
+    const dest = furniture[index]!
+    const packages = shipments.get(dest) ?? new Map<string, number>()
+    packages.set(item, (packages.get(item) ?? 0) + n)
+    shipments.set(dest, packages)
+    remaining.set(item, left - n)
   }
+  for (const { containers, state } of block)
+    for (const dest of containers) {
+      const goods = shipments.get(dest)
+      if (goods) for (const [item, amount] of goods) supply(dest, item, draw, state, false, amount)
+    }
 }
 
 // 家具IDは家ごとの共通接頭辞と10進の通番。桁数を先に比較して
@@ -535,17 +589,11 @@ export function distribute(interiors: Interior[], draw: Draw) {
   const sorted = interiors.toSorted((a, b) => (a.home.id < b.home.id ? -1 : 1))
   const groups = new Map<string, Interior[]>()
   for (const room of sorted) {
-    const group = groups.get(room.home.name) ?? []
+    const key = room.home.id[0] + room.home.name
+    const group = groups.get(key) ?? []
     group.push({ ...room, containers: orderedContainers(room) })
-    groups.set(room.home.name, group)
+    groups.set(key, group)
   }
-  for (const group of groups.values()) {
-    for (const block of stockBlocks(group)) {
-      // 開始農家が単独なら既に保証の一食・小刀・生活資材がそろっている。
-      if (block.length === 1 && block[0]!.home.id === 'D-h0') continue
-      provision(block, draw, 'food')
-      provision(block, draw, 'tools')
-      provision(block, draw, 'stock')
-    }
-  }
+  for (const group of groups.values())
+    for (const block of stockBlocks(group)) provision(block, draw)
 }
