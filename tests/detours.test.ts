@@ -217,6 +217,9 @@ function pass(land: Land, job: Job, path: Walk) {
   g.time = path.hour * 3600
   const label = job + ' ' + path.name
   const foes = path.foes.map((id) => g.actors.find((a) => a.id === id)!)
+  const knight = foes.find((a) => a.id === 'm9')
+  const gate = knight && g.props.find((b) => b.kind === 'door' && b.name === '城門')
+  if (knight) expect(gate?.barred).toBeTruthy()
   if (path.foes.includes('D-dead22')) {
     const wreck = g.props.find((b) => b.name === '倒れた荷車')!
     const watch = foes.slice(1)
@@ -288,13 +291,15 @@ function pass(land: Land, job: Job, path: Walk) {
         x: dest.x - p.x,
         y: dest.y - p.y,
         aim: dest,
-        // 番所の南を歩き、建物の西端から走る。入口に足音を届けず持久を残す。
-        run: !path.foes.includes('m9') || p.floor < 0 || p.x <= 1462 || p.y < 386,
+        // 羽音で死者が中庭へ出るのを待ち、番所の真南から走って西端へ回り込む。
+        run: !knight || p.floor < 0 || p.x <= 1466 || p.y < 386,
         attack: false,
         push: false,
         guard: false,
       })
       if (!p.hp) fail('死亡')
+      if (knight?.combat?.quarry === p.id) fail('黒騎士に追われた')
+      if (gate && (gate.open || !gate.barred)) fail('城門が開いた')
       if (dry && water(p.x, p.y, g.template, g.generatorVersion)) fail('入水')
       metres += distance(before, p)
       for (let i = 0; i < foes.length; i++)
