@@ -15,6 +15,14 @@ test('25　六地域の設備と織機で手を動かし、稼働音と受取を
     canvas.height = 360
     const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true })!
     const draw = createScene(gl)
+    function diff(a: Uint32Array, after: Uint32Array) {
+      let changes = 0
+      for (let x = 264; x < 376; x++)
+        for (let y = 149; y < 241; y++) {
+          if (a[y * canvas.width + x] !== after[y * canvas.width + x]) changes++
+        }
+      return changes
+    }
     return jobs.map((job) => {
       const w = workshop(land, job)
       const { g, b, duration } = w
@@ -30,14 +38,6 @@ test('25　六地域の設備と織機で手を動かし、稼働音と受取を
       const middle = capture()
       w.advance(duration)
       const last = capture()
-      function diff(a: Uint32Array, b: Uint32Array) {
-        let changes = 0
-        for (let x = 264; x < 376; x++)
-          for (let y = 149; y < 241; y++) {
-            if (a[y * 640 + x] !== b[y * 640 + x]) changes++
-          }
-        return changes
-      }
       return {
         key: job[0],
         finished: w.finish(),
