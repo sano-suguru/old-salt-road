@@ -346,6 +346,10 @@ function prepare(
   a.moving = false
   sound(g, a, name, r)
 }
+// 08D・H。警告は棒を打った時の相手だけに有効。餌場で人が入れ替われば改めて鳴らす。
+function needsWarning(c: CombatState, b: Target) {
+  return ('job' in b || living(b)) && (!c.warned || c.quarry !== b.id)
+}
 function chooseTarget(g: Game, a: Actor, actors: Actor[], scan: Patrol, reach: number) {
   const c = state(a)
   if (human(a) && !actors.length) {
@@ -375,7 +379,7 @@ function chooseTarget(g: Game, a: Actor, actors: Actor[], scan: Patrol, reach: n
       priority:
         nearest || b.id === c.aggressor
           ? 0
-          : (a.name === 'トロール' && 'job' in b && !c.warned) || ('name' in b && b.name === '兎')
+          : (a.name === 'トロール' && needsWarning(c, b)) || ('name' in b && b.name === '兎')
             ? 2
             : 1,
       distance2: (a.x - b.x) ** 2 + (a.y - b.y) ** 2,
@@ -538,10 +542,8 @@ function think(g: Game, a: Actor, s: Attack, heard: Heard | undefined, actors: A
     delete c.snack
   }
   // まだ警告を受けていない通行者は、橋へ誘い餌を置ける。攻撃後は加害者が優先。
-  if (
-    !target ||
-    (name === 'トロール' && 'job' in target && target.id !== c.aggressor && !c.warned)
-  ) {
+  const warn = name === 'トロール' && target && needsWarning(c, target)
+  if (!target || (warn && target.id !== c.aggressor)) {
     const meal = food(g, a, actors, scan)
     if (meal) {
       scan.finish(true)
@@ -586,7 +588,7 @@ function think(g: Game, a: Actor, s: Attack, heard: Heard | undefined, actors: A
   const d = distance(a, target)
   mark(a, target)
   c.quarry = target.id
-  if (name === 'トロール' && !c.warned && 'job' in target) {
+  if (warn) {
     prepare(g, a, 'warn', 60, specialVoices.warn!, 12)
     c.warned = true
     return
