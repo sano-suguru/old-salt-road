@@ -1,6 +1,6 @@
 import { motorPeriod, processTime, progressTicks } from './machinery'
 import { cordVersion, weatherVersion } from '../world/version'
-import { reserve, type Cost } from './inventory'
+import { reserve, samePayment, type Cost, type Portion } from './inventory'
 import { clock, ticksPerHour, warningTicks, skyClock, interval } from './sky'
 import { changed } from '../world/district'
 import { blowing, inSteam, vent, warm } from './heat'
@@ -37,7 +37,7 @@ export type Option = {
   risk?: Prop[]
   move?: 'crate' | 'hearth' | 'bed'
 }
-type Choice = { name: string; run: () => void; tool?: Stack }
+type Choice = { name: string; run: () => void; tool?: Stack; payment?: Portion[] | undefined }
 const choice = (name: string, run: () => void): Choice => ({ name, run })
 const hint = (g: Game, message: string) => choice(message, () => notify(g, message))
 const duration = (until: number, g: Game) =>
@@ -91,9 +91,15 @@ function danger(g: Game) {
 function shelter(g: Game) {
   const p = g.player
   const props = nearby(g, p, 2)
-  const fire = props.some((b) => b.kind === 'hearth' && b.hp > 0 && (b.fuel ?? 0) > g.time)
+  // 11B。暖は炉の縁から2 m。調理と同じ遮蔽を使い、手が届く1.5 mより広く取る。
+  let lit = false
+  const fire = props.some((b) => {
+    if (b.kind !== 'hearth' || b.hp <= 0 || (b.fuel ?? 0) <= g.time) return false
+    lit = true
+    return !barrier(g, p, b, 'sight')
+  })
   const indoors = covered(g, p, props)
-  return { fire, indoors }
+  return { fire, indoors, lit }
 }
 
 function survival(g: Game, running: boolean, interrupted: boolean) {
@@ -104,7 +110,7 @@ function survival(g: Game, running: boolean, interrupted: boolean) {
     delete p.restFire
     return
   }
-  const { fire, indoors } = shelter(g)
+  const { fire, indoors, lit } = shelter(g)
   const armor = p.items.find((s) => s.slot === 'armor' && s.wear !== 0)?.item
   const previous = p.water
   p.water = clamp(p.water - (running ? 6 : 4) / ticksPerHour)
@@ -146,7 +152,9 @@ function survival(g: Game, running: boolean, interrupted: boolean) {
         : p.water <= 20
           ? '喉の渇きで目が覚めた'
           : p.restFire && !fire
-            ? '火が消えた'
+            ? lit
+              ? '炉の暖が届かなくなった'
+              : '火が消えた'
             : danger(g)
               ? '近くに足音がする'
               : ''
@@ -659,7 +667,7 @@ function choices(g: Game, p: Target): Choice[] {
 }
 
 export function actions(g: Game, p: Target): Option[] {
-  return choices(g, p).map(({ name, tool }) => ({
+  return choices(g, p).map(({ name, tool, payment }) => ({
     name,
     start() {
       if (!inReach(g, p)) {
@@ -673,7 +681,8 @@ export function actions(g: Game, p: Target): Option[] {
       // メニューを開いたままでも同じ束を二度取らず、危険を察した住人とは取引しない。
       const current = choices(g, p).find((action) => action.name === name)
       if (current) {
-        if (sameTool(g, tool, current.tool)) current.run()
+        if (!samePayment(payment, current.payment)) notify(g, '渡す品が変わった。交換を選び直そう')
+        else if (sameTool(g, tool, current.tool)) current.run()
       } else notify(g, '様子が変わった。もう一度調べよう')
     },
   }))

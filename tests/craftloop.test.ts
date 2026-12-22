@@ -166,3 +166,105 @@ test('09・18　雨が降り始めた瞬間に雨ざらしの炉が消え、火�
   expect(g.player.rest).toBe(0)
   expect(g.notice).toContain('火が消えた')
 })
+
+function partition(kind: 'door' | 'wall') {
+  const { g, h } = kitchen()
+  Object.assign(g.player, { wet: 95, cold: 20, drying: 0 })
+  g.weather = '雨'
+  for (const b of g.props) b.x = g.player.x + 1.85
+  const screen: Prop = {
+    ...g.spawn,
+    x: g.player.x + 0.9,
+    w: 0.2,
+    h: 1,
+    items: [],
+    kind,
+    name: kind === 'wall' ? '壁' : '戸',
+    id: 'divider',
+    hp: 40,
+  }
+  g.props.push(screen)
+  return { g, h, screen }
+}
+
+test('09・11B　閉めた戸で火が遮られれば、暖も料理も不可。開けると焼き上がり、10分で冷えが解ける', () => {
+  const { g, h, screen } = partition('door')
+  choose(g, h, '焼き肉')
+  expect(work(g)).toBeUndefined()
+  run(g, 750)
+  expect(g.player.wet).toBe(100)
+  expect(g.player.cold).toBe(770)
+  expect(g.player.drying).toBe(0)
+  screen.open = true
+  choose(g, h, '焼き肉')
+  run(g, 749)
+  expect(g.player.items.some((s) => s.item === 'roast')).toBe(true)
+  expect(g.player.drying).toBe(749)
+  expect(g.player.cold).toBeGreaterThan(0)
+  const shut = parse(JSON.stringify(g))
+  shut.props.find((b) => b.id === screen.id)!.open = false
+  run(shut, 1)
+  expect(shut.player.drying).toBe(0)
+  expect(shut.player.cold).toBeGreaterThan(0)
+  const resumed = parse(JSON.stringify(g))
+  run(g, 1)
+  run(resumed, 1)
+  expect(resumed).toEqual(g)
+  expect(g.player.wet).toBeCloseTo(90)
+  expect(g.player.cold).toBe(0)
+})
+
+test.each([false, true])(
+  '09　壁を壊して寝具に暖が届いた時だけ、消火で目が覚める（破損 %s）',
+  (broken) => {
+    const { g, h, screen } = partition('wall')
+    if (broken) screen.hp = 0
+    const bed: Prop = {
+      ...g.spawn,
+      id: 'mat',
+      kind: 'bed',
+      name: '寝具',
+      w: 1,
+      h: 1,
+      hp: 30,
+      items: [],
+    }
+    g.props.push(bed, { ...g.props[1]!, ...g.spawn, id: 'sleep-cover' })
+    h.fuel = g.time + 1.6
+    actions(g, bed)[0]!.start()
+    expect(g.player.restFire).toBe(broken)
+    const runAgain = parse(JSON.stringify(g))
+    run(runAgain, 1)
+    expect(runAgain.player.wet).toBeCloseTo(95 - (broken ? 60 : 20) / 4500, 8)
+    run(runAgain, 1)
+    expect(runAgain.player.rest).toBe(broken ? 0 : 4498)
+    if (broken) expect(runAgain.notice).toContain('火が消えた')
+  },
+)
+
+test('11B　炉の縁から2 mなら暖を取れる。手の届く範囲は変えない', () => {
+  const { g, h } = kitchen()
+  Object.assign(g.player, { wet: 95, cold: 20 })
+  for (const b of g.props) b.x = g.player.x + 2 + b.w / 2
+  choose(g, h, '焼き肉')
+  expect(work(g)).toBeUndefined()
+  run(g, 1)
+  expect(g.player.drying).toBe(1)
+  g.player.x -= 0.001
+  run(g, 1)
+  expect(g.player.drying).toBe(0)
+})
+
+test('09・23　旧記録で壁越しの火を頼りにした休息は、炉を消さず一度だけ中断する', () => {
+  const { g, h } = partition('wall')
+  g.props.push({ ...g.props[1]!, ...g.spawn, id: 'sleep-cover' })
+  Object.assign(g.player, { rest: 90, restFire: true })
+  const resumed = parse(JSON.stringify(g))
+  run(resumed, 1)
+  expect(resumed.player.rest).toBe(0)
+  expect(resumed.player.restFire).toBeUndefined()
+  expect(resumed.notice).toContain('炉の暖が届かなくなった')
+  expect(resumed.props.find((p) => p.id === h.id)!.fuel).toBeGreaterThan(resumed.time)
+  run(resumed, 1)
+  expect(resumed.player.rest).toBe(0)
+})
