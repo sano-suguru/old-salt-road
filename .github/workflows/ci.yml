@@ -154,6 +154,20 @@ jobs:
           tail -1 coverage/homecoming/1-30.jsonl
           tail -1 coverage/camp/1-30.jsonl
 
+  dawn:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[初夜確認]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - *checkout
+      - *node
+      - *pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: sh scripts/chromium.sh --only-shell
+      - run: pnpm build
+      - name: 配布版で戸締まりして食事を取り、翌朝の世界を保存し直す
+        run: OSR_DAWN=1 pnpm exec playwright test -c playwright.release.config.ts settle.release.ts --reporter=list
+
   walk:
     if: github.event_name == 'push' && contains(github.event.head_commit.message, '[一時間確認]')
     runs-on: ubuntu-24.04
