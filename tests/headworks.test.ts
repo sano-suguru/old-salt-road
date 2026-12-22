@@ -1,3 +1,5 @@
+import { foundry } from '../src/view/furnace'
+import { barrier } from '../src/world/space'
 import { it, expect } from 'vitest'
 import { door, start } from '../src/game/simulation'
 import { maintenance } from '../src/game/build'
@@ -113,4 +115,29 @@ it('01A 砦の門楼を28 m西にある地下牢の番所と取り違えない�
   door(r, open)
   expect(r.notice).toBe('門楼の戸を閉めた')
   expect(open.open).toBe(false)
+})
+
+it('16B・20 斜坑を選んで遮蔽板を低くしたときも、石化の視線は遮る', () => {
+  const g = start(valley518(), 518, '工兵')
+  const stairs = g.props.find((b) => b.id === 'C-cellar-4')!
+  const plank = g.props.find((b) => b.id === 'C-screen-portal')!
+  const mine = g.props.find((b) => b.id === 'C-screen-rock')!
+  const snake = g.actors.find((a) => a.name === 'バジリスク')!
+  const p = new Capture()
+  Object.assign(g.player, { x: stairs.x, y: stairs.y - 1.31 })
+  const height = (angle: number, selected: boolean) => {
+    p.start({ ...pos(stairs), angle, k: 16, alpha: 0, low: false }, 0)
+    p.faces = []
+    foundry(p, g, [plank, mine], selected ? stairs : undefined)
+    return Math.max(
+      ...p.faces
+        .filter(([x, y]) => Math.abs(x - plank.x) < 0.36 && Math.abs(y - plank.y) < 0.83)
+        .map((q) => q[2]),
+    )
+  }
+  expect(height(120, false)).toBeGreaterThan(2)
+  expect(height(120, true)).toBeLessThan(0.6)
+  expect(height(300, true)).toBeGreaterThan(2)
+  expect(barrier(g, snake, stairs, 'sight')).toBe(plank)
+  expect(plank.hp).toBe(60)
 })

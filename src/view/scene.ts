@@ -401,7 +401,7 @@ export function compose(draw: Draw, limitBackground = trim) {
           cut.has('crown/' + h.id),
         )
     }
-    foundry(p, g, visible)
+    foundry(p, g, visible, c.focus)
     const cellarLight =
       player.floor < 0 && g.generatorVersion >= 5
         ? cellars(bg, p, visible, cut, rebuild)
