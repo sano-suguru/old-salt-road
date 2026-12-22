@@ -1,3 +1,4 @@
+import { trim } from './horizon'
 import { Loads } from './goods'
 import { AirOrder } from './air'
 import { fragments } from './impacts'
@@ -48,7 +49,7 @@ export function createScene(gl: WebGL2RenderingContext) {
   return compose(pipeline(gl))
 }
 
-export function compose(draw: ReturnType<typeof pipeline>) {
+export function compose(draw: ReturnType<typeof pipeline>, limitBackground = trim) {
   const p = new Paint(true),
     over = new Paint(),
     air = new Paint()
@@ -292,6 +293,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
       const home = b.house ? homes.find((h) => b.house === h.id) : undefined
       prop(fixed ? bg : p, g, b, home, cut.has(home?.id ?? b.id), cut.has(b.id))
     }
+    if (rebuild) limitBackground(bg, c.x, c.y, margin)
     loads.draw(p)
     if (grate) {
       p.lamp(grate.x - 1, grate.y, 2, 0.87)
