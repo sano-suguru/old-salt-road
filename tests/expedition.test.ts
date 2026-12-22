@@ -142,7 +142,10 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
     }
     function what(name: string) {
       const b = reach(g).find(
-        (a) => 'kind' in a && (name === '階段' ? a.kind === 'stairs' : a.name.includes(name)),
+        (a) =>
+          'kind' in a &&
+          (name !== '木壁' || a.hp > 0) &&
+          (name === '階段' ? a.kind === 'stairs' : a.name.includes(name)),
       )
       if (!b || !('kind' in b))
         throw new Error(
@@ -237,12 +240,12 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
     function gate() {
       const p = g.player,
         knight = g.actors.find((a) => a.name === '黒騎士')!
-      // 足を止めた大振りの外に回り、斬り終わった背側から剣を当てる。
+      // 大振りの外を回り、剣を振る持久力を残して背側から当てる。
       for (let i = 0; i < 2300 && p.hp && knight.hp; i++) {
         const d = distance(p, knight)
         const a = Math.atan2(knight.y - p.y, knight.x - p.x)
         const evade = !!knight.windup
-        const dir = a + (evade ? Math.PI / 2 - 0.115 : 0)
+        const dir = a - (evade ? Math.PI / 2 - 0.115 : 0)
         const speed = evade || d > 1.3 ? 1 : 0
         step(g, {
           x: speed * Math.cos(dir),
@@ -250,7 +253,7 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
           attack: !evade && d < 1.53 && p.stamina >= 16,
           guard: false,
           push: false,
-          run: evade,
+          run: evade && p.stamina >= 28,
           aim: knight,
         })
       }
