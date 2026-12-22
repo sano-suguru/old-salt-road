@@ -1,10 +1,11 @@
-import type { Prop } from '../game/model'
+import { trail } from './direction'
+import type { Prop, Land, Pos } from '../game/model'
 import { type Paint, beam, dark, wood, oak, iron, cream, rock, tau, tone } from './paint'
 import { mat, noise } from './palette'
 import { waysideTree } from './woodland'
 
 // 轍の長手をu軸とし、並びが世界の東西に固定されないようにする。
-function frame(p: Paint, b: Prop, angle = b.angle ?? 0) {
+function frame(p: Paint, b: Pos, angle: number) {
   const c = Math.cos(angle),
     s = Math.sin(angle)
   function box(
@@ -50,9 +51,10 @@ function frame(p: Paint, b: Prop, angle = b.angle ?? 0) {
 type Frame = ReturnType<typeof frame>
 const sides = [-1, 1]
 
-function milestone({ box, rod }: Frame) {
+function milestone({ box, rod }: Frame, cut: boolean) {
   box(0, 0, -0.05, 0.86, 0.74, 0.3, 0x80776a, mat.stone)
-  box(0, 0, 0.25, 0.58, 0.51, 1.36, 0xc3bcaa, mat.plaster)
+  box(0, 0, 0.25, 0.58, 0.51, cut ? 0.31 : 1.36, 0xc3bcaa, mat.plaster)
+  if (cut) return
   box(0, 0, 1.6, 0.74, 0.62, 0.2, 0xd4cdb2)
   box(0, 0, 1.8, 0.45, 0.46, 0.13, rock)
   for (const s of sides) {
@@ -66,6 +68,37 @@ function milestone({ box, rod }: Frame) {
       box(-s * 0.47, y, z + 0.11, 0.08, 0.05, 0.08, iron)
     }
     for (let n = -1; n <= 1; n++) box(0.12 * n, 0.26 * s, 0.54, 0.056, 0.04, 0.21, 0x635646)
+  }
+}
+
+// 近道の木札と小さな積み石に同じ顔料。歩く筋を本線と重なる所から辿れるようにする。
+const blue = 0x2f6472,
+  ochre = 0xf3c267
+function branch(post: Frame) {
+  post.box(0, 0, 1.91, 0.19, 0.2, 0.56, beam)
+  post.box(0.38, 0, 2.04, 1.39, 0.27, 0.34, blue)
+  post.box(0.38, 0, 2.38, 1.43, 0.32, 0.065, oak)
+  for (const s of sides) {
+    post.rod(0, s * 0.15, 2.21, 0.93, 0, 0, 0.086, ochre)
+    post.rod(0.63, s * 0.15, 2.21 + s * 0.12, 0.31, 0, -s * 0.12, 0.096, ochre)
+    post.rod(0.63, s * 0.15, 2.21 - s * 0.12, 0.31, 0, s * 0.12, 0.096, ochre)
+  }
+}
+function cairn({ box, ground }: Frame, flank: number) {
+  const x = 7.5,
+    y = 1.44 * flank
+  ground(x, y, 1.1, 0.72, 0x765131)
+  box(x, y, -0.04, 0.8, 0.52, 0.21, 0x776958, mat.stone, 0.26)
+  box(x - 0.05, y, 0.17, 0.54, 0.47, 0.19, rock, mat.stone, -0.1)
+  box(x - 0.03, y, 0.36, 0.42, 0.4, 0.18, blue)
+  box(x - 0.03, y, 0.54, 0.43, 0.42, 0.1, ochre)
+  box(x, y, 0.64, 0.32, 0.33, 0.12, rock, mat.stone, 0.4)
+  for (let i = 0; i < 15; i++) {
+    const u = 1.62 + i * 0.66,
+      v = (i % 2 ? 0.16 : -0.16) + Math.sin(i * 0.57) * 0.21
+    const tint = i % 3 === 0 ? 0x835c38 : 0x64412b
+    ground(u, v, 0.21, 0.13, tint)
+    ground(u - 0.17, v, 0.082, 0.12, tint)
   }
 }
 
@@ -154,17 +187,32 @@ function trace(f: Frame, b: Prop) {
   }
 }
 
-export function roadside(p: Paint, b: Prop, cut: boolean) {
+export function roadside(p: Paint, b: Prop, cut: boolean, roads: Land['roads'] = [], player?: Pos) {
   if (b.kind === 'tree') {
     waysideTree(p, b.x, b.y, b.name, cut)
   } else if (b.kind === 'sign') {
-    if (b.id.endsWith('-trace')) trace(frame(p, b), b)
-    else milestone(frame(p, b))
+    const angle = b.angle ?? 0
+    const footway = trail(roads, b)
+    if (b.id.endsWith('-trace')) {
+      trace(frame(p, b, angle), b)
+      // 正反対から入ると左右が逆転する。主道から離れた縁に積む。
+      if (footway)
+        cairn(frame(p, footway.at, footway.angle), Math.sign(Math.sin(2 * (footway.angle - angle))))
+    } else {
+      if (player) {
+        const dx = b.x - player.x,
+          dy = b.y - player.y
+        const ahead = dx * p.sin + dy * p.cos
+        cut ||= ahead >= 0 && ahead < 1.84 && Math.abs(dx * p.cos - dy * p.sin) < 0.62
+      }
+      milestone(frame(p, b, angle), cut)
+      if (footway && !cut) branch(frame(p, b, footway.angle))
+    }
   } else if (b.kind === 'roof') {
     const angle = b.w > b.h ? 0 : Math.PI / 2
     shed(frame(p, b, angle), Math.max(b.w, b.h), Math.min(b.w, b.h), cut, b.id.split('-')[1])
   } else if (b.kind === 'hearth' && b.name === '干し場') {
-    const { box, rod } = frame(p, b)
+    const { box, rod } = frame(p, b, b.angle ?? 0)
     for (const s of sides) {
       for (const n of sides) rod(s * 0.71, n * 0.51, 0, 0, -n * 0.55, 1.47, 0.104, wood)
     }

@@ -1,3 +1,5 @@
+import { inscription } from './ui/inscription'
+import { roadPost } from './view/direction'
 import { human } from './game/strikes'
 import { stoneHint } from './game/masonry'
 import { atRisk } from './ui/neighbors'
@@ -622,10 +624,11 @@ function draw(g: Game, alpha: number) {
   write('clock', clock(g.time) + '　' + g.weather)
   write('caption', !pane && settings.captions ? subtitle : '')
   write('danger', pane && settings.captions ? subtitle : '')
-  write(
-    'notice',
-    savePending ? '保存中…' : g.tick < g.until ? g.notice.replace('Space', keyName('Space')) : '',
-  )
+  if (savePending || g.tick >= g.until || !inscription(g, angle))
+    write(
+      'notice',
+      savePending ? '保存中…' : g.tick < g.until ? g.notice.replace('Space', keyName('Space')) : '',
+    )
   const action = work(g)
   write(
     'progress',
@@ -691,7 +694,9 @@ function draw(g: Game, alpha: number) {
           ? stoneHint(target)
           : target?.kind === 'door'
             ? doorPrompt(g, target)
-            : selected.name)
+            : target && roadPost(target)
+              ? '石の道標を読む'
+              : selected.name)
     else if (waterOption(g)) prompt = keyName('KeyE') + '　川の水'
     else if (settings.hints && g.tick < 240 && g.tick >= hintUntil)
       prompt = walkKeys() + '　歩く　　' + keyName('Tab') + '　持ち物'

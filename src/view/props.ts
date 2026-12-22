@@ -169,7 +169,7 @@ export function prop(
   const { x, y, w, h } = b,
     ripe = (b.ready ?? 0) <= g.time
   if (isPatch(b)) {
-    patch(p, b, cut && (!home || (b.y - home.y) * p.cos > 0))
+    patch(p, b, obstructing || (cut && (!home || (b.y - home.y) * p.cos > 0)))
     return
   }
   if (b.hp <= 0 && b.kind !== 'boat' && b.kind !== 'cart') {
@@ -187,7 +187,7 @@ export function prop(
   )
     return
   if (treatment(p, b, cut)) return
-  if (b.id.startsWith('road-') && roadside(p, b, cut || obstructing)) return
+  if (b.id.startsWith('road-') && roadside(p, b, cut || obstructing, g.roads, g.player)) return
   if (b.name === '教会の雨樋' || b.name === '町の雨樋' || b.name === '雨樋') {
     gutter(p, g, b)
     return
