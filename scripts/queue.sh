@@ -11,6 +11,12 @@ qa="$common/old-salt-road-qa.lock"
 # 一つのコアで通し検査を進め、ほかの作業ツリーの撮影を待たせない。
 cpu="$common/old-salt-road-cpu.lock"
 quick="$common/old-salt-road-quick.lock"
+# 画面を直しながら四枚までを取り直す。全量や性能測定とは重ねない。
+if [ "$1" = --draft ]; then
+  shift
+  export OSR_DRAFT=1
+  exec flock --verbose "$quick" nice -n 10 node scripts/sketch.ts "$@"
+fi
 if [ "$1" = --cpu ]; then
   shift
   # test:quick は単独ならワーカー2個。Vitest の --maxWorkers を重ねない。
@@ -29,6 +35,10 @@ if [ "$1" = --cpu ]; then
 fi
 # 既に起動したサーバーとブラウザを保ち、試験ごとにロックを渡す。
 if [ "$1" = --turns ]; then
+  if [ "${2-}" = sketch ]; then
+    shift
+    exec flock --verbose "$qa" pnpm "$@"
+  fi
   shift
   export OSR_TURNS="$qa"
   OSR_TURN_PORT=$(node -e 'const server=require("node:net").createServer();server.listen(0,"127.0.0.1",()=>{console.log(server.address().port);server.close()})')
