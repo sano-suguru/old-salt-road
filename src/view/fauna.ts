@@ -209,7 +209,7 @@ function canine({ box, rod }: Shape, a: Actor, t: number, far: boolean, hit: boo
   const attack = !!a.windup && !a.combat?.special
   const standing = wolf && (attack || a.combat?.special === 'shift' || a.combat?.special === 'open')
   const spring = attack ? 1 - (a.windup ?? 0) / (wolf ? 18 : 14) : 0
-  const gait = a.moving ? Math.sin(t * 1.243) : 0
+  const gait = a.moving ? Math.sin(t * gaitRate.hound) : 0
   const strike = !a.windup && (a.cooldown ?? 0) > (wolf ? 20 : 28)
   const hips = (wolf ? 0.68 : 0.47) + 0.065 * Math.abs(gait)
   const shoulder = standing

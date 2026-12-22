@@ -61,7 +61,13 @@ export function weatherBed(ctx: BaseAudioContext) {
 
 export type Footing = 'earth' | 'mud' | 'wood' | 'stone'
 
-type Voice = { until: number; stop: () => void; turn?: (angle: number) => void }
+const fadeSeconds = 0.012
+type Voice = {
+  until: number
+  stop: (fade?: boolean) => void
+  turn?: (angle: number) => void
+  interrupted?: () => boolean
+}
 type Effect = Voice & { priority: number; level: number }
 
 // 鐘の倍音や鎖の複数の打音をまとめて一つと数える。描画の境界で発音枠を戻さない。
@@ -75,9 +81,25 @@ export class Voices {
   turn(now: number, angle: number) {
     for (const v of this.active) if (v.until > now) v.turn?.(angle)
   }
+  prune(now: number) {
+    for (let i = this.active.length - 1; i >= 0; i--) {
+      const voice = this.active[i]!
+      if (voice.until > now) {
+        if (!voice.interrupted?.()) continue
+        voice.stop(true)
+        // 減衰中も八音に数え、新しい音に最初に枠を譲る。
+        voice.until = Math.min(voice.until, now + fadeSeconds)
+        voice.priority = -Infinity
+        delete voice.interrupted
+        delete voice.turn
+        continue
+      }
+      this.active.splice(i, 1)
+    }
+  }
   play(now: number, priority: number, level: number, start: () => Voice | undefined) {
+    this.prune(now)
     const active = this.active
-    for (let i = active.length - 1; i >= 0; i--) if (active[i]!.until <= now) active.splice(i, 1)
     if (active.length >= Voices.limit) {
       let weakest = active[0]!
       for (const v of active)
@@ -112,14 +134,17 @@ export function playEffect(
   let until = at
   const side = ctx.createStereoPanner()
   side.pan.value = pan
+  let destination = output
   if (muffled) {
     // 閉じた戸や壁を回った音は高域が落ちる。半径と音量の距離減衰は共有の音路判定に任せる。
     const panel = ctx.createBiquadFilter()
     panel.type = 'lowpass'
     panel.frequency.value = 1600
     panel.Q.value = -3
-    side.connect(panel).connect(output)
-  } else side.connect(output)
+    panel.connect(output)
+    destination = panel
+  }
+  side.connect(destination)
   let noiseOffset = (at * 31) % 2
   function envelope(
     source: AudioScheduledSourceNode,
@@ -389,11 +414,11 @@ export function playEffect(
     }
     if (name.endsWith('外れる')) knock(144, 0.18)
   } else if (name === '吠え声') {
-    throat(197, 815, 0.26, 0.77)
-    throat(151, 498, 0.31, 0.69, 0.043)
-    rasp(168, 108, 0.32, 0.19, 0.026, 48)
-    rub(1410, 370, 0.41, 0.54, 0, 0.067)
-    rub(940, 263, 0.28, 0.44, 0.23, 0.07)
+    throat(176, 896, 0.198, 1.08)
+    throat(153, 524, 0.254, 0.91, 0.031)
+    rasp(175, 88, 0.261, 0.234, 0.018, 55)
+    rub(1810, 390, 0.255, 0.41, 0, 0.037)
+    rub(910, 277, 0.28, 0.224, 0.193, 0.07)
   } else if (name === '唸り声') {
     throat(51, 324, 0.47, 0.72)
     throat(64, 413, 0.34, 0.57, 0.18)
@@ -469,6 +494,21 @@ export function playEffect(
     tone(base * 2.01, base * 2.01, length, 0.064, 0.15, 0.055)
     tone(base * 3.97, base * 3.97, length * 0.8, 0.036, 0.23, 0.08)
     rub(3800, 500, 0.13, 0.25)
+  } else if (name === '首輪の音') {
+    // 蹴った土に遅れて革帯の小さな輪が触れる。身を沈める予告の三打より薄く短く。
+    const hard = surface === 'stone' || surface === 'wood'
+    rub(hard ? 2860 : 1520, 390, 0.129, 0.315)
+    tone(137 + impact * 17, 84, 0.099, 0.085)
+    const delay = 0.029 + 0.015 * impact
+    const ring = 1631 + impact * 69
+    rub(5281, 1935, 0.093, 0.244, delay)
+    tone(ring, ring * 0.995, 0.159, 0.046, delay)
+    tone(3670 + impact * 73, 3641, 0.091, 0.034, delay)
+    if (impact > -0.28) {
+      const tap = delay + 0.042 + impact * 0.021
+      rub(3100, 1131, 0.085, 0.15, tap)
+      tone(2200, 2174, 0.08, 0.034, tap)
+    }
   } else if (name === '蹄の音') {
     // 石に返る鉄蹄の縁と胴。突進の予告で地面を掻く音より短く軽い。
     const hard = surface === 'stone' || surface === 'wood'
@@ -649,9 +689,17 @@ export function playEffect(
   return {
     until,
     pan: side.pan,
-    stop() {
+    stop(fade = false) {
       side.disconnect()
-      for (const source of sources) source.stop()
+      const now = ctx.currentTime
+      // 構えの中断時に唸り声が途切れてクリック音にならないよう、末尾だけを短く減衰させる。
+      if (fade) {
+        const tail = ctx.createGain()
+        tail.gain.setValueAtTime(1, now)
+        tail.gain.linearRampToValueAtTime(0, now + fadeSeconds)
+        side.connect(tail).connect(destination)
+      }
+      for (const source of sources) source.stop(fade ? now + fadeSeconds : now)
     },
   }
 }

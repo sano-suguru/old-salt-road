@@ -1,8 +1,19 @@
+import { detour } from '../world/detour'
+import { standing } from './roofline'
 import { Patrol } from './limits'
-import { between, contact, covered, obstruction, openGround, touchdown } from './airspace'
+import { between, contact, entry, covered, obstruction, openGround, touchdown } from './airspace'
 import { angle, forward, human, living, wound } from './strikes'
-import { distance, pos, sound, type Actor, type Game, type Player, type Pos } from './model'
-import { barrier, blocked, gap, nearby } from '../world/space'
+import {
+  distance,
+  pos,
+  sound,
+  type Actor,
+  type Game,
+  type Player,
+  type Pos,
+  type Prop,
+} from './model'
+import { barrier, blocked, gap, nearby, solid } from '../world/space'
 
 export type Flight = {
   phase: 'perch' | 'cruise' | 'warn' | 'dive' | 'land' | 'glide' | 'climb' | 'rise'
@@ -135,6 +146,7 @@ function cruise(g: Game, a: Actor, f: Flight, active: boolean) {
 function release(a: Actor, f: Flight) {
   const c = a.combat!
   delete c.special
+  delete c.mount
   delete c.dash
   delete c.snack
   delete c.quarry
@@ -166,10 +178,15 @@ type Strike = (target: Target, power: number, heavy: boolean) => void
 // 途中で屋根ができても、影を避けて別の相手へ飛び移らない。
 function track(g: Game, a: Actor, targets: Target[]) {
   const c = a.combat!
-  if (!c.quarry) return
-  const b = targets.find((v) => v.id === c.quarry)
-  if (!b?.hp || b.floor !== a.floor || covered(g, b) || !a.target || distance(a.target, b) < 1e-8)
+  if (!c.quarry || !a.target) return
+  // 予告した帯に庇や壁が割り込んだら、その場で針路を固定する。
+  // 降下中の接触位置で初めて滑空に移る。読込時にも追尾を再開させない。
+  if (Number.isFinite(obstruction(g, a, a.target, a.z!, 0, radius(a)))) {
+    delete c.quarry
     return
+  }
+  const b = targets.find((v) => v.id === c.quarry)
+  if (!b?.hp || b.floor !== a.floor || covered(g, b) || distance(a.target, b) < 1e-8) return
   const direction = angle(a, b)
   const length = Math.min(14, distance(a, b))
   const end = forward(a, direction, length)
@@ -212,8 +229,8 @@ function dive(g: Game, a: Actor, f: Flight, targets: Target[], hit: Strike) {
   const wall = obstruction(g, a, end, z, z1, r)
   let first = wall
   let victim: Target | undefined
-  if (f.phase === 'dive' && z1 <= 1.8 && !f.hits?.length) {
-    const t = z <= 1.8 ? 0 : (z - 1.8) / (z - z1)
+  if (f.phase === 'dive' && z1 <= standing && !f.hits?.length) {
+    const t = z <= standing ? 0 : (z - standing) / (z - z1)
     const start = between(a, end, t)
     for (const b of targets) {
       if (b === a || !b.hp || ('name' in b && (b.z || b.name === '鬼火' || b.name === '渡守の馬')))
@@ -300,7 +317,6 @@ function pick(g: Game, a: Actor, actors: Actor[], f: Flight, active: boolean) {
 
 function fall(g: Game, a: Actor, f: Flight) {
   release(a, f)
-  delete a.combat!.mount
   delete f.roof
   Object.assign(a, touchdown(g, a))
   f.phase = 'land'
@@ -339,24 +355,54 @@ function returnToPost(g: Game, a: Actor, f: Flight, reserve = false) {
   const posts = nearby(g, a, 12)
     .filter((b) => b.kind === 'post' && b.hp > 0 && distance(a.home, b) < 6)
     .toSorted((x, y) => distance(a, x) - distance(a, y) || x.id.localeCompare(y.id))
+  function walk(post: Prop, end: Pos) {
+    if (c.mount !== post.id || !a.target || distance(a.target, end) > 0.3) {
+      c.mount = post.id
+      a.target = end
+      delete c.waypoint
+      delete c.replan
+      delete c.quarry
+      delete a.search
+    }
+    return 'walk' as const
+  }
+  const reaches = (at: Pos, post: Prop) => gap(at, post) < 0.6 && barrier(g, at, post) === post
+  function clear(end: Pos) {
+    if (blocked(g, end)) return false
+    const obstacles = nearby(g, between(a, end, 0.5), distance(a, end) / 2 + 0.3)
+    return !obstacles.some((b) => solid(b, 'walk') && entry(a, end, b, 0.3) <= 1)
+  }
+  // 歩くたびに探索格子をずらすと、壁の両端を交互に選んで立ち往生する。
+  // 柱と足場が残っている間は一歩分を歩ききる。次の一歩は改めて選ぶ。
+  const dest = a.target
+  if (c.mount && dest && distance(a, dest) >= 0.12 && clear(dest)) {
+    const post = posts.find((b) => b.id === c.mount)
+    if (post && !reaches(a, post)) return 'walk'
+  }
+  // 近い柱に壁を隔てて張り付かない。まず胴がまっすぐ通る柱を選ぶ。
   for (const post of posts) {
-    const end = forward(post, angle(post, a), Math.max(post.w, post.h) / 2 + 0.45)
-    if (blocked(g, end)) continue
-    c.mount = post.id
-    if (!reserve && gap(a, post) < 0.6 && barrier(g, a, post) === post) {
+    if (!reserve && reaches(a, post)) {
+      c.mount = post.id
       a.windup = 60
       c.special = 'climb'
       f.phase = 'climb'
       sound(g, a, '爪が石を掻く', 8)
       return 'stop'
     }
-    if (!a.target || distance(a.target, end) > 0.3) {
-      a.target = end
-      delete c.waypoint
-      delete c.replan
-      delete c.quarry
-    }
-    return 'walk'
+    const end = forward(post, angle(post, a), Math.max(post.w, post.h) / 2 + 0.45)
+    if (!reaches(end, post) || !clear(end)) continue
+    return walk(post, end)
+  }
+  if (posts.length) {
+    // 回り込める柱は全て一度の探索で調べる。長い壁などで
+    // どの根元にも届かない時は爪を使う。探索枠を使い切った時は次の刻へ。
+    let goal: Prop | undefined
+    const next = detour(g, a, posts[0]!, 0.3, false, (at) => {
+      goal = posts.find((post) => reaches(at, post))
+      return !!goal
+    })
+    if (next === null) return 'stop'
+    if (next && goal) return walk(goal, next)
   }
   if (c.mount) {
     delete c.mount
@@ -444,7 +490,8 @@ export function fly(
     }
     if (!wyvern) {
       if (a.windup) return 'ground'
-      if (!local) return 'stop'
+      // 柱を失って徒歩で追っていた場合だけ、最後の目撃地点から帰る。
+      if (!local) return a.search || c.returnUntil !== undefined ? 'walk' : 'stop'
       if (think || g.tick < (f.awakeUntil ?? 0)) return returnToPost(g, a, f)
       return a.target ? 'walk' : 'ground'
     }

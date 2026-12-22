@@ -15,7 +15,7 @@ import {
   daylight,
   shallowRefuge,
 } from './trail'
-import { phase, candidates, active, investigates } from './activity'
+import { phase, candidates, active, investigates, pursuing, hounds } from './activity'
 import { shallows, shoreTarget, waterCall } from './shore'
 import { warm } from './heat'
 import { soundPath } from '../world/acoustics'
@@ -516,6 +516,8 @@ function think(g: Game, a: Actor, s: Attack, heard: Heard | undefined, actors: A
     return
   }
   const scan = new Patrol(g, a, !!heard || !!a.hit)
+  // 短い見失いでは役割を保ち、捜索が終わってから次の発見で吠える。
+  if (!a.search && c.barked !== undefined) delete c.barked
   if (name === '死んだ猟犬' && g.generatorVersion >= 5) {
     if (c.retreat !== undefined && flankBank(g, a)) return
     const troll = actors.find((b) => b.name === 'トロール' && b.hp && distance(a, b.home) <= 10)
@@ -605,15 +607,27 @@ function think(g: Game, a: Actor, s: Attack, heard: Heard | undefined, actors: A
     return
   }
   if (name === '死んだ猟犬') {
-    const mate = actors.find((b) => b !== a && b.hp && b.name === name)
-    if (!c.barked) {
-      c.barked = true
-      if (!mate?.combat?.barked) sound(g, a, '吠え声', 18)
+    // 格子が離れても組を保つ。相方の視界や目標は共有しない。
+    const dogs = hounds(g)
+    const i = dogs.indexOf(a)
+    const partner = dogs[i % 2 ? i - 1 : i + 1]
+    const mate = partner?.hp && partner.floor === a.floor ? partner : undefined
+    // barked は吠えた先頭が真、声を出さない相方が偽、未発見なら未設定。
+    const answered = mate?.search ? mate.combat?.barked : undefined
+    if (c.barked === undefined) {
+      c.barked = !answered
+      if (answered === undefined) sound(g, a, '吠え声', 18)
     }
     if (mate) {
-      if (mate.id < a.id && d > 4) {
-        const side = forward(target, a.angle + Math.PI / 2, 3)
-        if (inRange(g, a, side) && !blocked(g, side)) a.target = side
+      // 両方に印がある旧記録では、従来通り小さいIDの犬を先頭にする。
+      if (answered && c.barked && mate.id < a.id) c.barked = false
+      if (!c.barked && mate.combat?.quarry === target.id && d > 4) {
+        for (const side of [1, -1]) {
+          const point = forward(target, a.angle + (side * Math.PI) / 2, 3)
+          if (!inRange(g, a, point) || blocked(g, point)) continue
+          a.target = point
+          break
+        }
       }
       if (mate.windup || (mate.cooldown ?? 0) > s.recovery - 15) return
     }
@@ -785,6 +799,7 @@ function advance(g: Game, a: Actor, s: Attack, local: boolean, routes: Route[], 
     }
   }
   if (
+    local &&
     a.name === '人狼' &&
     !(g.generatorVersion >= 5 && c.warned) &&
     obstacle?.kind === 'door' &&
@@ -826,17 +841,17 @@ function advance(g: Game, a: Actor, s: Attack, local: boolean, routes: Route[], 
   if (c.routeSince !== undefined) delete c.routeSince
   travel(g, a, s, c.waypoint ?? target, ranks)
 }
+// 帰路の期限は、浅瀬から陸へ上がったり、走り終えても戻れる速度で見積もる。
+function pace(a: Actor, s: Attack, onBank = true, running = false) {
+  if (onBank && a.name === '溺死者') return 0.65
+  if (onBank && a.name === '水馬') return 2
+  if (a.name === '走る死者' && !running) return 1.4
+  return s.speed
+}
 function travel(g: Game, a: Actor, s: Attack, dest: Pos, ranks: Ranks) {
   const c = state(a)
   const onBank = water(a.x, a.y, g.template, g.generatorVersion) !== 'ford'
-  const speed =
-    onBank && a.name === '溺死者'
-      ? 0.65
-      : onBank && a.name === '水馬'
-        ? 2
-        : a.name === '走る死者' && (c.runUntil ?? 0) < g.tick
-          ? 1.4
-          : s.speed
+  const speed = pace(a, s, onBank, (c.runUntil ?? 0) >= g.tick)
   const prev = pos(a),
     step = Math.min(speed / 30, distance(a, dest))
   a.angle = angle(a, dest)
@@ -1021,14 +1036,16 @@ export function fight(g: Game, input: CombatInput, terrainDamage?: Resolution) {
       (g.tick >= c.returnUntil || (!a.search && distance(a, a.home) < 0.12))
     )
       delete c.returnUntil
-    // 目撃後に別階へ逃げられても、死者は最後の地点の捜索と帰還を済ませる。
-    // 遠くでは新たな標的や戸を攻撃しない。塞がれた帰路の探索には上限を置く。
-    if (behavior.asleep && c.returnUntil === undefined && !(a.search && human(a))) continue
+    // 階を移っても、既に見聞きした地点の捜索と帰路だけは済ませる。
+    // 鐘に引かれた巨人は元の期限を保つ。塞がれた帰路は歩行時間＋4秒で諦める。
+    const remote = !behavior.newEncounter && pursuing(a)
+    if (behavior.asleep && c.returnUntil === undefined && !remote) continue
     if (a.search && !--a.search) {
-      if (human(a)) {
-        const speed = a.name === '走る死者' ? 1.4 : s.speed
+      if (human(a) || (remote && c.returnUntil === undefined)) {
+        const speed = pace(a, s)
         c.returnUntil = g.tick + Math.ceil((30 * distance(a, a.home)) / speed) + 120
       }
+      if (remote && a.name === 'トロール') delete c.warned
       delete a.target
       delete c.quarry
       delete c.aggressor

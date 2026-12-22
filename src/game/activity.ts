@@ -18,6 +18,13 @@ export function phase(a: Actor, index: number) {
 export function investigates(a: Actor) {
   return human(a) || a.name === '納骨堂の巨人'
 }
+// 視線が切れると quarry を先に消し、最後に見聞きした地点が残る。
+// 同じ時計を使う餌場での待機、食事、温床への移動は退出時に休止してよい。
+export function pursuing(a: Actor) {
+  if (!a.search) return false
+  const c = a.combat
+  return !!c?.quarry || (!c?.snack && a.name !== 'トロール' && a.name !== 'バジリスク')
+}
 const { sleepM, settleTicks } = ecology.timing
 export function active(a: Actor, p: Player, sounds: Noise[]) {
   if (a.floor === p.floor) {
@@ -26,7 +33,7 @@ export function active(a: Actor, p: Player, sounds: Noise[]) {
   }
   if (a.windup || a.cooldown || a.hit) return true
   if (a.hp <= 0) return false
-  if (a.search && human(a)) return true
+  if (pursuing(a)) return true
   const c = a.combat
   if (
     c &&
@@ -55,11 +62,19 @@ type Area = {
   tick: number
   actors: Actor[]
   size: number
+  hounds: Actor[]
   pool: Actor[]
   others: Actor[]
   still: Pos | undefined
 }
 const areas = new WeakMap<Game, Area>()
+// 一組の両方を活動範囲から独立に参照する。読込直後など、最初の更新前だけは
+// 地図の個体順から直接引く。鉄輪の音にも同じ二頭を使う。
+export function hounds(g: Game) {
+  const area = areas.get(g)
+  if (area?.actors === g.actors && area.size === g.actors.length) return area.hounds
+  return g.actors.filter((a) => a.name === '死んだ猟犬')
+}
 export function candidates(g: Game, sounds: Noise[]) {
   const p = g.player
   const last = areas.get(g)
@@ -77,10 +92,13 @@ export function candidates(g: Game, sounds: Noise[]) {
     last.tick = g.tick
     return last
   }
-  const pool: Actor[] = [],
+  const dogs: Actor[] = [],
+    pool: Actor[] = [],
     others: Actor[] = []
   for (let i = 0; i < g.actors.length; i++) {
     const a = g.actors[i]!
+    // 死後も順序を詰めない。別の組の犬と再結成させないため。
+    if (a.name === '死んだ猟犬') dogs.push(a)
     if (
       (a.floor === p.floor && Math.abs(a.x - p.x) <= extent && Math.abs(a.y - p.y) <= extent) ||
       living(a) ||
@@ -97,6 +115,7 @@ export function candidates(g: Game, sounds: Noise[]) {
     actors: g.actors,
     size: g.actors.length,
     tick: g.tick,
+    hounds: dogs,
     pool,
     others,
     still: undefined,

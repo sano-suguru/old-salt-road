@@ -1,3 +1,4 @@
+import { inWay } from './clearance'
 import { lodging } from '../world/shelter'
 import { changed, mapVersion } from '../world/district'
 import { barrier, blocked, cartInWay, gap, move, nearby, solid } from '../world/space'
@@ -199,8 +200,7 @@ function resident(g: Game, a: Actor) {
     // これから通る戸と、誰かが通っている戸は閉めない。プレイヤーを内室に閉じ込めない。
     if (a.moving && (a.x - door.x) * (to.x - door.x) + (a.y - door.y) * (to.y - door.y) <= 0)
       continue
-    if (gap(g.player, door) < 0.35 || g.actors.some((b) => b.hp > 0 && gap(b, door) < 0.35))
-      continue
+    if (inWay(g, door, 0.35)) continue
     if (
       inner &&
       g.player.floor === door.floor &&

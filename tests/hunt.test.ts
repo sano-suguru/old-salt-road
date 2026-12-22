@@ -26,7 +26,9 @@ test('16B　猟犬が猟師宅裏から人狼の横道、餌場、浅瀬へ歩�
   expect(water(439, 468)).toBe('bridge')
   expect(water(439, 473)).toBe('river')
   expect(distance(atBank, at(444.5, 477))).toBeLessThan(2)
-  expect(g.props.filter((b) => b.name === '兎の巣' && b.id.startsWith('hunt-'))).toHaveLength(4)
+  expect(
+    g.props.filter((b) => b.name === '兎の巣' && b.id.startsWith('hunt-') && b.y < 1024),
+  ).toHaveLength(4)
   expect(g.actors.filter((a) => a.name === '兎' && a.home.x < 434 && a.home.y < 500)).toHaveLength(
     2,
   )

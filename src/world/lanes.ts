@@ -36,7 +36,7 @@ export function lanes(g: Land) {
   }
   if (g.template === 0) {
     place('bank', '畑の石垣', 'stone', at(553, 1499), 3.2, 0.4)
-    place('wheat', '穀物の穂', 'grain', at(553, 1498.36), 0.8, 0.6)
+    place('note', '種にする穂は井戸の南の畦に六株残した', 'sign', at(553, 1498.36), 0.8, 0.6)
     place('elm', '楡', 'tree', at(552.4, 1503), 0.42, 0.42)
   } else if (g.template === 1) {
     place('border', '畑の石垣', 'stone', at(526.1, 1523.7), 0.4, 3.1)

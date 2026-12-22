@@ -34,7 +34,7 @@ import { type Game, type Prop, distance, notify } from './game/model'
 import { useQuick, work, swap, label } from './game/items'
 import { save } from './save/store'
 import { barrier, gap, inside } from './world/space'
-import { unlock, silence, listen } from './view/audio'
+import { unlock, silence, listen, restoreAudio } from './view/audio'
 
 const canvas = document.querySelector<HTMLCanvasElement>('#world')!
 const backdrop = document.querySelector<HTMLCanvasElement>('#cover')!
@@ -286,7 +286,7 @@ function enter(g: Game, n: number) {
   zoom = 1
   shown = camera()
   // 最初の固定更新前に保存済みの音を無音で読み、字幕だけを引き継ぐ。
-  listen(g, angle, 0, 0)
+  restoreAudio(g, angle)
   if (import.meta.env.MODE === 'e2e') Object.assign(window, { road: g })
   if (needsFrame) {
     // タイトルや読込の途中で復旧した場合も、初回描画から始める。

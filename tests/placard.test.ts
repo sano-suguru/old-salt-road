@@ -4,7 +4,7 @@ import { Paint, cream } from '../src/view/paint'
 import { hidesBoard, placard } from '../src/view/placard'
 import { valley518 } from './valleyFixture'
 
-test('03・11A　立て札には四種の印。手前に来た時だけ札を下げ、構えを見せる', () => {
+test('03・09A・11A　立て札には五種の印。手前に来た時だけ札を下げ、構えを見せる', () => {
   const p = new Paint()
   const notes = valley518().props.filter((b) => b.kind === 'sign' && b.id.endsWith('-note'))
   expect(notes.map((b) => b.id).toSorted()).toEqual([
@@ -13,6 +13,8 @@ test('03・11A　立て札には四種の印。手前に来た時だけ札を下
     'F-resident-note',
     'F-water-note',
   ])
+  // 河岸道専用の麦穂の印も、炭焼きの札と同じ位置で比較。
+  notes.push({ ...notes.find((b) => b.id === 'A-resident-note')!, id: 'D-lane-note' })
   const marks = new Set<string>()
   for (const b of notes) {
     for (const angle of [30, 120, 210, 300]) {
@@ -47,7 +49,7 @@ test('03・11A　立て札には四種の印。手前に来た時だけ札を下
       expect(p.data.slice(0, p.count * 28)).toEqual(cut)
     }
   }
-  expect(marks.size).toBe(4)
+  expect(marks.size).toBe(5)
 })
 
 test('03・20　門楼と見張り塔は重なる上層を外し、石床までを残す', () => {

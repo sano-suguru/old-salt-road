@@ -2,7 +2,7 @@ import { terrainVersion } from '../world/version'
 import { altitude, rise as climb, scarp } from '../world/elevation'
 import { covered } from '../world/rain'
 import { lintel } from './pins'
-import { elevation, postHeight, roofSections } from './roofline'
+import { elevation, postHeight, roofSections, wallTop } from './roofline'
 import { blocked, gap, intercept, isChannel, nearby } from '../world/space'
 import { distance, pos, type Land, type Pos, type Prop } from './model'
 
@@ -61,9 +61,9 @@ export function entry(from: Pos, to: Pos, b: Prop, r: number) {
 }
 
 const tops: Partial<Record<Prop['kind'], number>> = {
-  wall: 2.6,
-  window: 2.6,
-  door: 2.6,
+  wall: wallTop,
+  window: wallTop,
+  door: wallTop,
   tree: 5,
   apple: 4,
   // 飛行経路の余裕。射線は各柱の実寸で調べる。

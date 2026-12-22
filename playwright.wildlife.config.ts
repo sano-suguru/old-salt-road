@@ -15,6 +15,7 @@ export default defineConfig({
     'broken.gallery.ts',
     'willow.gallery.ts',
     'sentry.gallery.ts',
+    'aerie.gallery.ts',
   ],
   outputDir: 'coverage/wildlife',
 })

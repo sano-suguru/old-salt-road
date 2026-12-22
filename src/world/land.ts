@@ -1,3 +1,4 @@
+import { meadow } from './meadow'
 import { connected, neighborhood, type Site } from './corners'
 import { yards } from './market'
 import { orchard, checkGatheringSites } from './orchards'
@@ -760,6 +761,7 @@ function create(seed: number) {
   bluffs(g)
   gather(g, seed, groups)
   const facilities = yards(g, seed, streets, groups)
+  meadow(g, seed)
   checkClusters([...groups, ...facilities])
   checkGatheringSites(g)
   checkAmbush(g)
