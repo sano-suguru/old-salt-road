@@ -1,3 +1,4 @@
+import { goods } from './goods'
 import { landing, treads } from './surfaces'
 import { imprint } from './sections'
 import { doorLeaf, pier } from './woodwork'
@@ -275,7 +276,7 @@ export function prop(
       break
     case 'bag':
       if (!b.items.length) break
-      if (recovered(p, g, b)) break
+      if (recovered(p, g, b) || goods(p, b)) break
       p.box(x, y, 0.08, 0.46, 0.46, 0.36, 0xa86e35, mat.wood)
       p.box(x, y, 0.4, 0.27, 0.27, 0.091, dark)
       p.box(x, y, 0.49, 0.36, 0.24, 0.134, 0xc09858)

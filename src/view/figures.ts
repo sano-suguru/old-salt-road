@@ -1,5 +1,5 @@
 import { imprint } from './sections'
-import { carriedWheel } from './woodwork'
+import { cargo } from './goods'
 import type { Rider } from './freight'
 import { animal, towline, hunterTrim } from './fauna'
 import { telegraph } from './threat'
@@ -403,7 +403,10 @@ export function figure(
   const weapon = rider ? undefined : a.items.find((s) => s.slot === 'hand')
   const hand =
     weapon?.item ?? (name === '黒騎士' ? 'greatsword' : name === 'トロール' ? 'club' : '')
-  const pose = hand ? grip(a, hand) : undefined
+  const load = cargo(hand, weapon?.count ?? 1)
+  const wheel = hand === 'wheel'
+  const reachLoad = hand === 'panel' ? 0.59 : 0.39
+  const pose = hand && !load ? grip(a, hand) : undefined
   if (pose && name === 'トロール' && a.combat?.special === 'warn') {
     // 牽制では棒の先を地面に落とし、実際の薙ぎ払いでは高く振りかぶる。
     const strike = Math.abs(Math.sin(((a.windup ?? 0) * Math.PI) / 20))
@@ -445,10 +448,10 @@ export function figure(
       u = rider.u
       v = side * rider.v
       w = rider.h
-    } else if (hand === 'wheel') {
-      u = 0.39
-      v = side * 0.408
-      w = 0.907
+    } else if (load) {
+      u = reachLoad
+      v = side * (wheel ? 0.408 : 0.345)
+      w = wheel ? 0.907 : 0.8
     } else if (pose && side === 1) {
       u = pose.x
       v = pose.y
@@ -524,16 +527,36 @@ export function figure(
         off.id,
       )
   }
-  if (hand === 'wheel') {
+  if (load) {
+    // 板と丸太を下から両手で支える。車輪は縁を持つ。
     imprint(
       p,
-      carriedWheel,
-      x + 0.39 * cx,
-      y + 0.39 * cy,
-      z + 0.075 + 0.907 * crouch - carriedWheel.bounds.top / 2,
-      heading,
+      load,
+      x + reachLoad * cx,
+      y + reachLoad * cy,
+      z + 0.075 + (wheel ? 0.907 * crouch - load.bounds.top / 2 : 0.8 * crouch + 0.025),
+      wheel ? heading : heading + Math.PI / 2,
     )
-  } else if (['log', 'panel', 'plank'].includes(hand)) {
-    box(0.39, 0, 0.79, 0.48, 1.44, 0.19, oak)
+  } else if (pose && (hand === 'mallet' || hand === 'crudeMallet')) {
+    const { x: u, y: v, z: w, dx, dy, rise } = pose
+    rod(
+      u - dx * 0.16,
+      v - dy * 0.16,
+      w - rise * 0.16,
+      dx * 0.71,
+      dy * 0.71,
+      rise * 0.71,
+      0.093,
+      oak,
+    )
+    box(
+      u + dx * 0.5,
+      v + dy * 0.5,
+      w + rise * 0.5 - 0.08,
+      0.15,
+      0.35,
+      0.16,
+      hand === 'mallet' ? 0xa0b6ba : wood,
+    )
   } else if (pose) carry(pose, tilted ? tilted.rotate(rod) : rod, box, !!weapon?.loaded, p.seconds)
 }

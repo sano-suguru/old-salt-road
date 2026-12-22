@@ -184,43 +184,152 @@ const drawings: Record<string, Drawing> = {
     [gold, 'M3 13L9 7V4L12 1V5L15 4 13 7H10L8 9H12L8 11H6L3 15Z'],
     [linen, 'M6 8V3L8 6V8Z M3 10V6L5 9V10Z'],
   ],
+  // かさばる資材の木口、蝶番、八本の輻は床置き・運搬中と共通。
+  log: [
+    [leather, 'M1 9L9 1H13L15 3V7L7 15H3L1 13Z'],
+    [oak, 'M1 9L9 1H12L3 10Z M7 13L14 6V8L7 15Z'],
+    [linen, 'M1 10L3 8H6L8 10V13L6 15H3L1 13Z'],
+    [oak, 'M3 10H6V13H3Z'],
+  ],
+  panel: [
+    [oak, 'M3 1H13V15H3Z'],
+    [leather, 'M6 1H7V15H6Z M9 1H10V15H9Z'],
+    [iron, 'M2 3H10V5H2Z M2 11H10V13H2Z'],
+    [gold, 'M10 7H12V9H10Z'],
+  ],
+  wheel: [
+    [iron, 'M5 1H11L15 5V11L11 15H5L1 11V5ZM6 3L3 6V10L6 13H10L13 10V6L10 3Z'],
+    [oak, 'M7 2H9V14H7Z M2 7H14V9H2Z M3 4L4 3 13 12 12 13Z M12 3L13 4 4 13 3 12Z'],
+    [gold, 'M6 6H10V10H6Z'],
+    [shade, 'M7 7H9V9H7Z'],
+  ],
+  branch: [[oak, shaft + ' M6 10V5L8 3V9Z M8 8H14L12 10H6Z']],
+  stone: [
+    [iron, 'M1 9L5 3H10L15 8 14 12 10 14H4Z'],
+    [shade, 'M1 9L6 11H11L15 8 14 12 10 14H4Z'],
+  ],
+  iron: [
+    [iron, 'M1 9L8 3H14V8L9 13H2Z'],
+    [bright, 'M1 9L8 3H14L8 9Z'],
+    [shade, 'M8 10L14 4V8L9 13Z'],
+  ],
+  straw: [
+    [gold, 'M1 9L9 1 15 7 7 15Z'],
+    [linen, 'M2 10L10 2 11 3 3 11Z M5 13L13 5 14 6 6 14Z'],
+    [leather, 'M4 6L6 4 12 10 10 12Z'],
+  ],
+  flour: [
+    [linen, 'M2 13V8L5 4 4 1H12L11 4 14 8V13L12 15H4Z'],
+    [bright, 'M3 12V9L7 5H9L7 8V12Z'],
+    [oak, 'M4 4H12V6H4Z'],
+  ],
+  raw: [
+    [red, 'M1 8L8 2H13L15 4V9L9 14H4L1 12Z'],
+    [linen, 'M1 8L8 2H13L7 5 5 8 1 10Z M6 13L10 8 11 4 13 5 12 9 8 13Z'],
+  ],
+  roast: [
+    [linen, 'M1 11H6V15H1Z'],
+    [leather, 'M4 8L9 2H13L15 5V8L9 13H5Z'],
+    [gold, 'M6 6L7 5 12 10 11 11Z M9 3L10 2 14 6 13 7Z'],
+  ],
+  cooked: [
+    [oak, 'M1 10L4 11 7 5 12 2H15V6L10 10 5 12 7 15H1Z'],
+    [leather, 'M11 4H13V6H11Z M8 4L11 7 10 8 7 5Z M6 7L9 10 8 11 5 8Z'],
+  ],
+  crudeKnife: [
+    [oak, grip],
+    [iron, 'M4 9L10 3V5H13L10 9H8V11H6Z'],
+    [linen, 'M3 11L5 9 7 11 5 13Z'],
+  ],
+  poleaxe: [
+    [oak, shaft],
+    [iron, axe + ' M9 6L15 1 14 4 12 7Z'],
+    [bright, 'M7 2L12 4 14 7 12 9 10 5Z'],
+  ],
+  greatsword: [
+    [oak, grip],
+    [iron, 'M4 9L12 1H15V4L7 12Z'],
+    [bright, blade],
+    [gold, 'M1 6L2 5 11 14 10 15Z M1 13H3V15H1Z'],
+  ],
+  bill: [
+    [oak, shaft],
+    [bright, 'M8 5L15 1 11 8 8 8Z M10 6L7 3 4 6V2H8L12 6Z'],
+  ],
+  club: [
+    [leather, shaft],
+    [oak, 'M5 8L10 2H14V6L8 11Z'],
+    [shade, 'M8 5L10 3 13 6 11 8Z'],
+  ],
+  hammer: [
+    [oak, shaft],
+    [iron, 'M5 3L8 1 12 5 15 6 14 9 10 7Z'],
+    [bright, 'M4 3L7 1 9 3 6 5Z'],
+  ],
+  crudeStaff: [
+    [oak, 'M1 13L6 7 9 6 11 1H14L11 7 8 8 3 15Z'],
+    [linen, 'M5 8L7 6 10 9 8 11Z'],
+  ],
+  longbow: [
+    [linen, shaft],
+    [oak, 'M1 15V9L3 5 7 2 15 1 14 3 8 4 5 6 3 10 2 15Z'],
+    [leather, 'M2 6L5 3 7 5 4 8Z'],
+  ],
+  crossbow: [
+    [oak, 'M1 12L12 2 14 4 4 15H1Z'],
+    [linen, 'M2 6L10 14 9 15 1 7Z'],
+    [iron, 'M1 6L7 1 15 9 10 15 9 14 12 9 7 4 2 7Z'],
+  ],
+  bolt: [
+    [oak, 'M3 12L10 5 11 6 4 13Z'],
+    [iron, 'M8 4L14 2 12 8Z'],
+    [red, 'M2 10L5 8 8 11 5 14H2Z'],
+  ],
+  sling: [
+    [linen, 'M1 14L7 5 8 6 4 12 11 9 12 10 2 15Z'],
+    [leather, 'M6 5L11 2 15 6 12 11Z'],
+    [iron, 'M9 5H12V8H9Z'],
+  ],
+  javelin: [
+    [oak, shaft],
+    [bright, 'M10 4L15 1 12 6 10 6Z'],
+    [red, 'M1 13L4 10 6 12 3 15H1Z'],
+  ],
+  buckler: [
+    [iron, 'M5 2H11L14 5V11L11 14H5L2 11V5Z'],
+    [oak, 'M5 4H11L12 5V11L11 12H5L4 11V5Z'],
+    [bright, 'M6 6H10V10H6Z'],
+  ],
+  leather: [
+    [leather, 'M4 1H6V4H10V1H12V6H14V14H2V6H4Z'],
+    [gold, 'M9 6H11V8H9Z M9 10H11V12H9Z'],
+  ],
+  rough: [
+    [oak, tunic],
+    [leather, 'M8 8H11V11H8Z M4 12H7V15H4Z'],
+  ],
+  pack: [
+    [leather, 'M1 3H15V15H1Z'],
+    [oak, 'M1 5H15V9H1Z'],
+    [linen, 'M3 2H5V14H3Z M11 2H13V14H11Z'],
+    [gold, 'M2 7H6V10H2Z M10 7H14V10H10Z'],
+  ],
+  crudeMallet: [
+    [oak, shaft],
+    [leather, 'M5 4L8 1 15 8 12 11Z'],
+    [linen, 'M6 3L8 1 10 3 8 5Z'],
+  ],
+  sledge: [
+    [oak, shaft],
+    [iron, 'M4 4L8 1 15 8 12 12Z'],
+    [bright, 'M4 4L8 1 10 3 6 6Z'],
+    [shade, 'M11 9L13 6 15 8 12 12Z'],
+  ],
 }
-const related: Record<string, string> = {
-  crudeKnife: 'knife',
-  poleaxe: 'axe',
-  greatsword: 'sword',
-  bill: 'spear',
-  club: 'staff',
-  hammer: 'mallet',
-  crudeStaff: 'staff',
-  longbow: 'bow',
-  crossbow: 'bow',
-  bolt: 'arrow',
-  sling: 'rope',
-  javelin: 'spear',
-  buckler: 'shield',
-  leather: 'coat',
-  rough: 'linen',
-  pack: 'bag',
-  crudeMallet: 'mallet',
-  sledge: 'mallet',
-  log: 'wood',
-  panel: 'plank',
-  branch: 'staff',
-  stone: 'whetstone',
-  straw: 'grain',
-  wheel: 'rope',
-  iron: 'whetstone',
-  flour: 'bag',
-  raw: 'meat',
-  roast: 'meat',
-  cooked: 'fish',
-}
-export function itemIcon(item: string) {
+export function itemIcon(id: string) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
   svg.setAttribute('viewBox', '0 0 16 16')
   svg.setAttribute('aria-hidden', 'true')
-  const id = Object.hasOwn(related, item) ? related[item]! : item
   if (!Object.hasOwn(drawings, id)) return svg
   for (const [fill, d] of drawings[id]!) {
     const path = document.createElementNS(svg.namespaceURI, 'path')
