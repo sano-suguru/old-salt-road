@@ -159,7 +159,8 @@ export function traceShot(g: Land, from: Pos, to: Pos, z0: number, z1: number) {
         const hit = (i - 1 + (prev > 0 ? prev / (prev - above) : 0)) / n
         if (hit < t) {
           t = hit
-          kind = 'stone'
+          // 木の床や舗装は着地点で調べる。上に重なる壁や人の判定を先に済ませる。
+          kind = 'floor'
         }
         break
       }

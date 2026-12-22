@@ -103,6 +103,7 @@ test('20C　着弾の材質、板の破壊、負傷、甲冑の予告と命中�
     route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>打音</title>' }),
   )
   await page.goto('/hits-test.html')
+  const [earth] = await pair(page, '土への着弾', '木への着弾')
   const [wood, stone] = await pair(page, '木への着弾', '石への着弾')
   const [iron, chip] = await pair(page, '鉄への着弾', '石肌が欠ける')
   const [knock, breakage] = await pair(page, '戸を叩く', '板が割れる')
@@ -114,6 +115,8 @@ test('20C　着弾の材質、板の破壊、負傷、甲冑の予告と命中�
   expect(fallen.last).toBeLessThan(1.6)
   expect(fallen.last).toBeGreaterThan(pierced.last + 0.8)
   expect(guard.roughness).toBeGreaterThan(flesh.roughness * 1.5)
+  expect(wood.roughness).toBeGreaterThan(earth.roughness * 1.15)
+  expect(wood.last).toBeGreaterThan(earth.last + 0.06)
   expect(iron.roughness).toBeGreaterThan(wood.roughness * 2)
   expect(stone.roughness).toBeGreaterThan(iron.roughness * 1.1)
   expect(chip.last).toBeGreaterThan(stone.last + 0.1)

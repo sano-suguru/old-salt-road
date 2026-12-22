@@ -1,3 +1,5 @@
+import { cartInPath } from './transport'
+import { radius } from './impact'
 import { blocked } from '../world/space'
 import { human } from './strikes'
 import type { Actor, Game, Pos } from './model'
@@ -75,7 +77,7 @@ function crowded(near: Ranks, before: Pos, next: Pos) {
   return front
 }
 
-function occupied(near: Ranks, front: Actor, flank: Pos) {
+function occupied(near: Ranks, front: Pos, flank: Pos) {
   for (let i = 0; i < near.count; i++) {
     const b = near.close[i]!
     if (b !== front && square(flank, b) < spacing ** 2) return true
@@ -86,15 +88,19 @@ function occupied(near: Ranks, front: Actor, flank: Pos) {
 // 壁に沿って滑った結果を含め、前列を踏む一歩だけを横へ回す。
 // 既に構えた個体を押さず、次の攻撃の向きや時刻も予約しない。
 export function separate(g: Game, a: Actor, before: Pos, step: number, ranks: Ranks) {
+  const walker = human(a)
+  const cart = g.player.ride && !a.z ? cartInPath(g, before, a, radius(a)) : undefined
+  if (!walker && !cart) return false
   if (leansOnPlayer(g, before, a)) {
     a.x = before.x
     a.y = before.y
     return true
   }
-  const near = ranks.near(a)
-  if (!near) return false
-  const front = crowded(near, before, a)
+  // 握った車を盾にしても、横が空いていれば前列と同じように回り込める。
+  const near = walker ? ranks.near(a) : undefined
+  const front = cart ?? (near && crowded(near, before, a))
   if (!front) return false
+  const clearance = cart ? cart.w / 2 + radius(a) : spacing
   const x = front.x - before.x,
     y = front.y - before.y
   const gap = Math.hypot(x, y)
@@ -103,29 +109,34 @@ export function separate(g: Game, a: Actor, before: Pos, step: number, ranks: Ra
   const cross = x * dy - y * dx
   // 旧記録で既に重なった体は、狭い円を描いて前後が入れ替わらないよう
   // 進路に直角に抜けてから、前列の輪郭に沿って回る。
-  const u = gap < spacing ? dx : x / gap,
-    v = gap < spacing ? dy : y / gap
+  const u = gap < clearance ? dx : x / gap,
+    v = gap < clearance ? dy : y / gap
   const side = Math.abs(cross) < 1e-8 ? (a.id < front.id ? -1 : 1) : Math.sign(cross)
   a.x = before.x
   a.y = before.y
   // 曲がり角の目印を先頭が占めている間は、目印の両側を往復しない。
-  if (a.combat?.waypoint && square(a.combat.waypoint, front) < spacing ** 2) return true
+  if (!cart && a.combat?.waypoint && square(a.combat.waypoint, front) < spacing ** 2) return true
   for (const turn of [side, -side]) {
     // 横を回り始める前に一人分先の肩口を調べる。両脇が戸枠なら並んで待つ。
     // 既に回り込んだ後は、毎tick左右に足を踏み替えない。
     if (Math.abs(cross) < 0.16) {
       const flank = {
-        x: front.x - v * turn * spacing,
-        y: front.y + u * turn * spacing,
+        x: front.x - v * turn * clearance,
+        y: front.y + u * turn * clearance,
         floor: a.floor,
       }
-      if (occupied(near, front, flank) || blocked(g, flank, 0.3, a.name === '這う死者')) continue
+      if (
+        (near && occupied(near, front, flank)) ||
+        blocked(g, flank, radius(a), a.name === '這う死者')
+      )
+        continue
     } else if (turn !== side) return true
     const point = { x: before.x - v * turn * step, y: before.y + u * turn * step, floor: a.floor }
     if (
       leansOnPlayer(g, before, point) ||
-      crowded(near, before, point) ||
-      blocked(g, point, 0.3, a.name === '這う死者')
+      (near && crowded(near, before, point)) ||
+      (g.player.ride && cartInPath(g, before, point, radius(a))) ||
+      blocked(g, point, radius(a), a.name === '這う死者')
     )
       continue
     a.x = point.x

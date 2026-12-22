@@ -157,6 +157,12 @@ export function doorPrompt(g: Game, b: Prop, name = partName(b)) {
 function hasFlask(g: Game) {
   return g.player.items.some((s) => s.item === 'flask')
 }
+// 07B。矢はその場で束に戻せる。投槍は手と背の空きを持ち物画面で調べる。
+function shaftAction(b: Prop) {
+  if (b.shaft === undefined || b.items.length !== 1 || b.items[0]!.item === 'javelin')
+    return undefined
+  return b.shaft > 0.15 ? '引き抜く' : '拾う'
+}
 
 // 階段は一覧で移動を確定する。戸は短押しの開閉と、手入れを選ぶ操作を区別する。
 export function buildingPrompt(g: Game, b: Prop, toggle: boolean) {
@@ -166,6 +172,10 @@ export function buildingPrompt(g: Game, b: Prop, toggle: boolean) {
     const plan = refill(g.player.items, false)
     if (plan.replace) return b.name + '　長押しで飲む・汚水を替える'
     return b.name + (plan.error ? '' : 'で水をくむ') + '　長押しで飲む'
+  }
+  if (b.kind === 'bag' && b.shaft !== undefined && b.items.length) {
+    const action = shaftAction(b)
+    return b.name + 'を' + (toggle || !action ? '調べる' : action)
   }
   if (b.kind === 'facility' && b.name === '搬入口の横木') {
     return b.name + '　' + (hatchHint(hatchDoor(g, b)) || '抜くと地上の戸が開く')
@@ -251,9 +261,8 @@ export function choices(g: Game, t: Prop | Actor, open: (box: Prop) => void) {
     if (t.kind === 'sign') offer(signAction(t), () => notify(g, inspect(g, t)))
     list.push(...transport(g, t))
     const shaft = t.items[0]
-    // 投槍は手か背を使う。矢と違い、短押しで装備せず荷物画面で置き先を示す。
-    if (t.shaft !== undefined && shaft && shaft.item !== 'javelin' && t.items.length === 1)
-      offer(t.shaft > 0.15 ? '引き抜く' : '拾う', () => transfer(g, shaft.id, t))
+    const recovery = shaftAction(t)
+    if (shaft && recovery) offer(recovery, () => transfer(g, shaft.id, t))
     if (
       ['bag', 'shelf', 'crate', 'cart', 'boat'].includes(t.kind) ||
       t.name === '巻き上げ場' ||

@@ -16,6 +16,7 @@ export default defineConfig({
     'frame.gallery.ts',
     'laying.gallery.ts',
     'bedside.gallery.ts',
+    'dry-bedding.gallery.ts',
     'swap.gallery.ts',
     'shears.gallery.ts',
     'refill.gallery.ts',

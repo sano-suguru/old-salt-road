@@ -1,3 +1,4 @@
+import { cartInPath } from './transport'
 import { inWay } from './clearance'
 import { lodging } from '../world/shelter'
 import { changed, mapVersion } from '../world/district'
@@ -201,7 +202,12 @@ function resident(g: Game, a: Actor) {
         changed(g, door)
         sound(g, door, '戸を開ける', 6)
       }
+      const before = g.player.ride ? pos(a) : undefined
       move(g, a, Math.cos(a.angle) * 0.06, Math.sin(a.angle) * 0.06)
+      if (before && cartInPath(g, before, a, 0.3)) {
+        Object.assign(a, before)
+        a.moving = false
+      }
     }
     if (g.tick % 15 !== 0) return
   }

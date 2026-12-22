@@ -1,3 +1,4 @@
+import { paving, porch, slab } from '../world/surface'
 import type { House, Pos, Prop } from '../game/model'
 import { steeple } from '../game/roofline'
 import { arch, recess } from './arch'
@@ -258,42 +259,6 @@ function floor(p: Paint, h: House) {
   }
   p.ground(x, y, 0.078, 0.77, 0.77, 0x655949, 0, 0.78)
   p.ground(x, y, 0.079, 0.53, 0.53, 0xe5b16b, 0, 0.78)
-}
-
-// 敷石の寸法を足跡の材質判定と共用する。搬入口の轍は石一枚ずつ曲がる。
-function paving(h: House) {
-  const isChapel = h.name === '教会'
-  return [
-    h.x,
-    h.y,
-    isChapel ? 0.002 : 0.005,
-    h.w + (isChapel ? 1.82 : 1.64),
-    h.h + (isChapel ? 1.85 : 1.61),
-  ] as const
-}
-function porch(h: House) {
-  return [h.x, h.y + h.h / 2 + 1.22, 0.026, 3.45, 2.5] as const
-}
-function slab(h: House, i: number) {
-  return [
-    h.x + Math.min(1, Math.max(0, (i - 12) / 8)),
-    h.y - h.h / 2 - i * 0.25,
-    0.015,
-    2.12,
-    0.31,
-  ] as const
-}
-export function paved(h: House, x: number, y: number) {
-  if (h.name !== '教会' && h.name !== '施療棟') return false
-  const on = (tile: readonly [number, number, number, number, number]) =>
-    Math.abs(x - tile[0]) <= tile[3] / 2 && Math.abs(y - tile[1]) <= tile[4] / 2
-  if (on(paving(h))) return true
-  if (h.name === '教会') return on(porch(h))
-  if (h.h < 10) return false
-  const n = (h.y - h.h / 2 - y) * 4
-  for (let i = Math.max(0, Math.floor(n)); i <= Math.min(Math.ceil(n), 29); i++)
-    if (on(slab(h, i))) return true
-  return false
 }
 
 export function chapel(p: Paint, h: House, cut: boolean) {

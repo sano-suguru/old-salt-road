@@ -1,3 +1,4 @@
+import { sleepingTorch } from './bedding'
 import { history, traceLimit, type Contact } from './traces'
 export { contacts, type Contact } from './traces'
 import { barrier, intercept } from '../world/space'
@@ -63,7 +64,14 @@ export function timber(g: Game, b: Prop, source: Pos, point?: Pos) {
 
 export function extinguish(g: Game, s: Stack) {
   if (!s.litUntil) return
+  // 手動で消してすぐに保存しても、次の固定更新で休息を終えて自動保存する。
+  if (g.player.rest && g.player.items.some((item) => item.id === s.id)) g.player.torchOut = true
   s.litUntil = 0
+  const at = sleepingTorch(g)
+  if (at) {
+    contact(g, 'smoke', at, at.z, 0)
+    return
+  }
   const p = g.player,
     c = Math.cos(p.angle),
     d = Math.sin(p.angle)
