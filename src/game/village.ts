@@ -1,6 +1,7 @@
+import { lodging } from '../world/shelter'
 import { changed } from '../world/district'
 import { barrier, blocked, gap, move, nearby } from '../world/space'
-import { distance, notify, pos, sound, type Actor, type Game } from './model'
+import { distance, notify, pos, sound, type Actor, type Game, type Prop } from './model'
 import { exchange, label, mass, stack } from './items'
 import { wisp } from './ecology'
 
@@ -68,6 +69,15 @@ export function residentActions(g: Game, a: Actor) {
   ]
 }
 
+// 戸板を新設した後は部材のIDが変わる。横木や補強を解かないよう、
+// 元の戸以外は自分の住居の内室だけを対象にする。
+function privateDoor(a: Actor, door: Prop) {
+  return (
+    door.id === a.id + '-door' ||
+    (door.name === '内室の戸' && lodging.some(([id, house]) => id === a.id && house === door.house))
+  )
+}
+
 function resident(g: Game, a: Actor) {
   if (a.hp <= 0) return
   a.work ??= pos(a)
@@ -93,7 +103,6 @@ function resident(g: Game, a: Actor) {
     if (!a.moving && g.tick % 15 !== 0) return
   }
   const corner = { x: a.work.x, y: a.home.y, floor: a.home.floor }
-  const inner = a.id + '-door'
   if (!far) {
     if (a.moving) {
       // 仕事場から玄関を抜けて部屋の中央で曲がる。帰宅途中で安全になっても同じ道を戻る。
@@ -103,11 +112,12 @@ function resident(g: Game, a: Actor) {
       const door = barrier(g, a, next)
       if (
         door?.kind === 'door' &&
-        (!door.barred || (door.id === inner && !door.reinforced)) &&
-        gap(a, door) < 1
+        !door.reinforced &&
+        gap(a, door) < 1 &&
+        (!door.barred || privateDoor(a, door))
       ) {
         door.open = true
-        if (door.id === inner) door.barred = false
+        if (door.barred) door.barred = false
         changed(g, door)
         sound(g, door, '戸を開ける', 6)
       }
@@ -117,17 +127,16 @@ function resident(g: Game, a: Actor) {
   }
   for (const door of nearby(g, corner, 5)) {
     if (door.kind !== 'door' || door.hp <= 0 || door.reinforced || gap(a, door) < 0.72) continue
-    const privateDoor = door.id === inner
-    if (!privateDoor && (Math.abs(door.x - corner.x) > 0.1 || Math.abs(door.y - corner.y) > 4.5))
-      continue
-    if (!door.open && (!privateDoor || door.barred)) continue
+    const inner = privateDoor(a, door)
+    if (!inner && (Math.abs(door.x - corner.x) > 0.1 || Math.abs(door.y - corner.y) > 4.5)) continue
+    if (!door.open && (!inner || door.barred)) continue
     // これから通る戸と、誰かが通っている戸は閉めない。プレイヤーを内室に閉じ込めない。
     if (a.moving && (a.x - door.x) * (to.x - door.x) + (a.y - door.y) * (to.y - door.y) <= 0)
       continue
     if (gap(g.player, door) < 0.35 || g.actors.some((b) => b.hp > 0 && gap(b, door) < 0.35))
       continue
     if (
-      privateDoor &&
+      inner &&
       g.player.floor === door.floor &&
       Math.abs(g.player.y - door.y) < 0.96 &&
       (g.player.x - door.x) * Math.sign(a.home.x - door.x) > 0 &&
@@ -135,9 +144,9 @@ function resident(g: Game, a: Actor) {
     )
       continue
     door.open = false
-    if (privateDoor) door.barred = true
+    if (inner) door.barred = true
     changed(g, door)
-    if (!far) sound(g, door, privateDoor ? '鍵を回す' : '戸を閉める', 6)
+    if (!far) sound(g, door, inner ? '鍵を回す' : '戸を閉める', 6)
   }
 }
 
