@@ -66,8 +66,10 @@ test('02・09 農家で横になり、視点を回して寝具と荷物、起き
   await expect(notice).toHaveText('喉の渇きで目が覚めた')
   await shot('dry')
   const visible = await page.evaluate(() => {
-    const r = (id: string) => document.getElementById(id)!.getBoundingClientRect()
-    return r('clock').bottom < r('autosave').top && r('notice').right < r('autosave').left
+    const clock = document.getElementById('clock')!.getBoundingClientRect()
+    const autosave = document.getElementById('autosave')!.getBoundingClientRect()
+    const message = document.getElementById('notice')!.getBoundingClientRect()
+    return clock.bottom < autosave.top && message.right < autosave.left
   })
   expect(visible).toBe(true)
   await page.evaluate(() => {
