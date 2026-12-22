@@ -3,7 +3,7 @@ import { standing } from './roofline'
 import { pitch, rise } from '../world/elevation'
 import { extinguish } from './contacts'
 import { isPatch } from '../world/masonry'
-import { canLeave } from './refuge'
+import { canLeave, nearestDeathBag } from './refuge'
 import { changed, exitFrom } from '../world/district'
 import { meter } from '../../e2e/meter'
 import { discover } from '../world/travel'
@@ -78,6 +78,8 @@ function die(g: Game) {
   const p = g.player
   p.hp = 0
   const at = p.ride ? wreck(g) : pos(p)
+  // 空荷でも先に舟は曳き戻す。回収できない空袋で三つの枠を奪わない。
+  if (!p.items.length) return
   const bag: Prop = {
     ...at,
     kind: 'bag',
@@ -95,9 +97,11 @@ function die(g: Game) {
   p.items = []
   addProp(g, bag)
   const bags = g.props.filter((b) => b.kind === 'bag' && b.name === '死亡袋' && b.hp > 0)
-  if (bags.length > 3) {
-    const old = bags.shift()!
-    const nearest = bags.toSorted((a, b) => distance(a, old) - distance(b, old))[0]!
+  for (const b of bags) if (!b.items.length) clearBag(g, b)
+  const kept = bags.filter((b) => b.hp > 0)
+  if (kept.length > 3) {
+    const old = kept.shift()!
+    const nearest = nearestDeathBag(g, old, kept)
     nearest.items.push(...old.items)
     old.items = []
     clearBag(g, old)
