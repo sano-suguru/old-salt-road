@@ -1,3 +1,4 @@
+import { postHeight } from '../game/roofline'
 import { lowered } from './cut'
 import { recovered } from './missiles'
 import { isPatch } from '../world/masonry'
@@ -238,21 +239,19 @@ export function prop(
     case 'boat':
       freight(p, g, b)
       break
-    case 'grave':
-    case 'sign':
     case 'post': {
+      const top = postHeight(b)
+      p.box(x, y, 0, w, h, top, wood, mat.wood)
+      if (w >= 0.3)
+        for (const z of [0.23, top - 0.26]) p.box(x, y, z, w + 0.025, h + 0.025, 0.097, iron)
+      break
+    }
+    case 'grave':
+    case 'sign': {
       if (b.kind === 'sign' && b.name === '桟橋') break
       const grave = b.kind === 'grave'
-      p.box(
-        x,
-        y,
-        0,
-        grave ? 0.45 : 0.17,
-        0.18,
-        b.name === '軒柱' ? 3.25 : b.kind === 'post' ? 2.59 : 1.44,
-        grave ? rock : wood,
-      )
-      if (b.kind !== 'post') p.box(x, y, 1, grave ? 0.87 : 1.37, 0.245, 0.26, grave ? rock : oak)
+      p.box(x, y, 0, grave ? 0.45 : 0.17, 0.18, 1.44, grave ? rock : wood)
+      p.box(x, y, 1, grave ? 0.87 : 1.37, 0.245, 0.26, grave ? rock : oak)
       break
     }
     case 'floor':

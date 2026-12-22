@@ -1,4 +1,7 @@
 import { expect, test } from 'vitest'
+import { traceShot } from '../src/game/airspace'
+import { Paint } from '../src/view/paint'
+import { prop } from '../src/view/props'
 import { kit } from '../src/game/catalog'
 import { projectiles, strike } from '../src/game/strikes'
 import { pick } from '../src/view/aim'
@@ -40,4 +43,45 @@ test('V01 四方位と三倍率で、同じ柱の両脇から同じ死者に矢�
         expect(a.hp).toBe(side ? 58 : 100)
         expect(g.props.filter((b) => b.shaft !== undefined)).toHaveLength(side ? 0 : 1)
       }
+})
+
+test('V01　支柱の幅と上端を描画と照合し、上端の直上だけ射線が抜ける', () => {
+  const paint = new Paint()
+  for (const [name, width, height] of [
+    ['支柱', 0.18, 2.59],
+    ['坑口の支柱', 0.55, 2.59],
+    ['軒柱', 0.4, 3.25],
+  ] as const) {
+    const g = savedVillage(),
+      p = g.player,
+      post = g.props[0]!
+    Object.assign(post, { kind: 'post', name, x: p.x + 4, w: width, h: width })
+    const end = { x: p.x + 8, y: p.y, floor: p.floor }
+    expect(traceShot(g, p, end, height - 0.001, height - 0.001).face).toBe(post)
+    expect(traceShot(g, p, end, height + 0.001, height + 0.001).face).toBeUndefined()
+    paint.start({ x: p.x, y: p.y, k: 16, angle: 30, alpha: 0, low: false }, 0)
+    prop(paint, g, post, undefined, false)
+    // 支柱の上面。端を巻いた金具の厚さは含めない。
+    expect(paint.data[2]).toBeCloseTo(height, 4)
+    expect(paint.data[7]! - paint.data[0]!).toBeCloseTo(width, 3)
+    expect(paint.data[15]! - paint.data[1]!).toBeCloseTo(width, 3)
+  }
+})
+
+test('V01　空を狙うときだけ小屋の支柱を越え、大きな軒柱には止まる', () => {
+  const g = savedVillage(),
+    p = g.player,
+    post = g.props[0]!
+  Object.assign(post, { kind: 'post', name: '支柱', x: p.x + 4, w: 0.18, h: 0.18 })
+  const pr = projection(30, 16),
+    eye = pr.project(p.x, p.y, 0)
+  const a = g.actors[0]!
+  Object.assign(a, { x: p.x + 8, y: p.y, z: 4, hp: 62, name: 'ガーゴイル' })
+  const point = pr.project(8, 0, 5)
+  const cursor = { x: screen(point.x, eye.x, 320), y: screen(point.y, eye.y, 180) }
+  const aim = () => pick(g, pr, p.x, p.y, cursor, true)
+  expect(aim().z).toBe(5)
+  post.name = '軒柱'
+  expect(aim().z).toBeUndefined()
+  expect(traceShot(g, p, a, 1, 1).face).toBe(post)
 })

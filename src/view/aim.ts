@@ -3,7 +3,8 @@ import { type Game, type Pos, type Player, distance } from '../game/model'
 import { raycast } from '../game/airspace'
 import type { Paint } from './paint'
 import { relative } from './pixels'
-import { sinB, type projection } from './projection'
+import { mat } from './palette'
+import { cosB, sinB, type projection } from './projection'
 
 type View = ReturnType<typeof projection>
 type Point = { x: number; y: number }
@@ -56,44 +57,54 @@ export function pick(
 
 export function sight(p: Paint, g: Game, aim: Target) {
   const shooter = g.player
-  const w = missile(shooter)
-  if (!w) return
+  const weapon = missile(shooter)
+  if (!weapon) return
   const dz = (aim.z ?? 1) - 1
   const run = distance(shooter, aim),
     length = Math.hypot(run, dz)
   if (!length || !Number.isFinite(length)) return
-  const reach = Math.min(w.rangeM, length)
+  const reach = Math.min(weapon.rangeM, length)
   const dx = (Math.cos(shooter.angle) * run) / length,
     dy = (Math.sin(shooter.angle) * run) / length,
     slope = dz / length
   const end = { x: shooter.x + dx * reach, y: shooter.y + dy * reach, floor: shooter.floor }
   const hit = raycast(g, shooter, end, 1, 1 + slope * reach)
   const stop = reach * Math.min(1, hit)
+  // 草や暗い床と重なっても読めるように、内部1pxの影を置く。手前の壁では隠れる。
+  const u = 1 / p.k,
+    v = u / cosB
+  const ink = 0x32231c
   for (let d = 0.55; d < stop; d += 0.53) {
     const x = shooter.x + dx * d,
-      y = shooter.y + dy * d
-    if (aim.z) p.box(x, y, 1 + slope * d - 0.05, 0.105, 0.105, 0.105, 0xffecc2)
-    else p.ground(x, y, 0.153, 0.124, 0.124, 0xfce3a4)
+      y = shooter.y + dy * d,
+      z = aim.z ? 1 + slope * d : 0.153
+    p.sprite(x, y, z - 2 * v, 2 * u, v, ink, mat.warning)
+    p.sprite(x, y, z - v, 2 * u, 2 * v, 0xffecb9, mat.warning)
   }
   if (aim.z || hit <= 1) {
     // 照準だけを投影位置を保ったまま手前へ。胴や壁の中に埋めない。
-    const offset = 2
-    const x = shooter.x + dx * stop + p.sin * offset,
-      y = shooter.y + dy * stop + p.cos * offset,
-      z = 1 + slope * stop + (offset * sinB) / Math.sqrt(1 - sinB * sinB)
     const color = hit <= 1 || reach < length ? 0xff8255 : 0xffea9d
-    for (const side of [-1, 1]) {
-      p.rod(x, y, z + side * 0.23, 0, 0, side * 0.23, 0.085, color)
-      p.rod(
-        x + side * 0.23 * p.cos,
-        y - side * 0.23 * p.sin,
-        z,
-        side * 0.23 * p.cos,
-        -side * 0.23 * p.sin,
-        0,
-        0.085,
-        color,
-      )
+    for (const edge of [1, 0]) {
+      // 縁取りと線を同じ深度で重ねると角度によって片方が欠ける。
+      const offset = 2 - edge * 0.125
+      const x = shooter.x + dx * stop + p.sin * offset,
+        y = shooter.y + dy * stop + p.cos * offset,
+        z = 1 + slope * stop + (offset * sinB) / cosB
+      for (const side of [-1, 1]) {
+        const w = 1 + 2 * edge,
+          h = 4 + 2 * edge
+        const tint = edge ? ink : color
+        p.sprite(x, y, z + (side * 3.5 - h / 2) * v, w * u, h * v, tint, mat.warning)
+        p.sprite(
+          x + side * 3.5 * p.cos * u,
+          y - side * 3.5 * p.sin * u,
+          z - (w / 2) * v,
+          h * u,
+          w * v,
+          tint,
+          mat.warning,
+        )
+      }
     }
   }
 }

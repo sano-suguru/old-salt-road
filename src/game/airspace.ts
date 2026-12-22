@@ -1,5 +1,5 @@
 import { covered } from '../world/rain'
-import { elevation, roofSections } from './roofline'
+import { elevation, postHeight, roofSections } from './roofline'
 import { blocked, gap, intercept, isChannel, nearby } from '../world/space'
 import { distance, pos, type Land, type Pos, type Prop } from './model'
 
@@ -63,6 +63,7 @@ const tops: Partial<Record<Prop['kind'], number>> = {
   door: 2.6,
   tree: 5,
   apple: 4,
+  // 飛行経路の余裕。射線は各柱の実寸で調べる。
   post: 3.25,
   stone: 2.6,
 }
@@ -127,7 +128,14 @@ export function traceShot(g: Land, from: Pos, to: Pos, z0: number, z1: number) {
   const dz = z1 - z0
   for (const b of nearby(g, between(from, to, 0.5), distance(from, to) / 2 + 1e-5)) {
     if (!b.hp || (b.kind === 'door' && b.open)) continue
-    const high = b.kind === 'roof' ? elevation(b) : isChannel(b) ? 0.385 : tops[b.kind]
+    const high =
+      b.kind === 'roof'
+        ? elevation(b)
+        : b.kind === 'post'
+          ? postHeight(b)
+          : isChannel(b)
+            ? 0.385
+            : tops[b.kind]
     if (!high) continue
     const low =
       b.kind === 'roof'

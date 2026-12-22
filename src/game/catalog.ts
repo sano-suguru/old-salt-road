@@ -1,5 +1,5 @@
 // 24〜24B節。重量はグラム、期限は作中時間。携行方法は許される装備欄と袋の別。
-import design from '../../data/design.json'
+import design from '../../data/design.json' with { type: 'json' }
 import type { Job, Slot, Stack } from './model'
 
 type Item = {
