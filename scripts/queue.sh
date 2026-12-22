@@ -14,11 +14,12 @@ quick="$common/old-salt-road-quick.lock"
 # 型とlintは一つずつ。読み取りだけの整形検査はその間も許し、一括検査の間は両方を止める。
 scan="$common/old-salt-road-scan.lock"
 compiler="$common/old-salt-road-compiler.lock"
+draft="$common/old-salt-road-draft.lock"
 # 画面を直しながら四枚までを取り直す。全量や性能測定とは重ねない。
 if [ "$1" = --draft ]; then
   shift
   export OSR_DRAFT=1
-  exec flock --verbose "$quick" nice -n 10 node scripts/sketch.ts "$@"
+  exec flock --verbose "$draft" flock --verbose --shared "$scan" nice -n 10 node scripts/sketch.ts "$@"
 fi
 if [ "$1" = --cpu ]; then
   shift

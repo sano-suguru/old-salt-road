@@ -109,7 +109,7 @@ GitHub Actions は push とプルリクエストで `pnpm check`、`pnpm build`�
 
 [検収手順と確認範囲](docs/acceptance.md) · [製品仕様](docs/spec.md) · [設定データと回帰テスト](docs/reference/README.md)
 
-美術の途中で同じ四景までを撮り直すときは `pnpm queue --draft D-town-0@4,1 D-town-1 --angle=30,120` で短い作業の順番を使えます。並行実行で重くなる場合や、もっと多くの画像を記録したいときには `pnpm queue --turns sketch start --angle=30,120,210,300 --scale=12,16,24` とすると通常の撮影の順番を待ちます。いずれも試し撮りです。実操作と検収は専用の試験で行います。
+美術の途中で同じ四景までを撮り直すときは `pnpm queue --draft D-town-0@4,1 D-town-1 --angle=30,120` で試し撮り専用の順番を使えます。並行実行で重くなる場合や、もっと多くの画像を記録したいときには `pnpm queue --turns sketch start --angle=30,120,210,300 --scale=12,16,24` とすると通常の撮影の順番を待ちます。いずれも試し撮りです。実操作と検収は専用の試験で行います。
 
 操作の試験と材質の撮影を続けたいときには、`pnpm queue --turns test:look swatches.e2e.ts sections.gallery.ts -g '松明から着水|23種類'` のように試験を絞れます。Vite と Chromium を共有し、各試験の保存と設定は分けます。配布版と負荷計測には専用のコマンドを使ってください。
 
