@@ -1,3 +1,4 @@
+import { footfalls } from './footfalls'
 import { windPhase, gust as windStrength } from '../game/sky'
 import { audibility } from '../world/acoustics'
 import { distance, type Actor, type Game, type Noise, type Pos } from '../game/model'
@@ -47,8 +48,10 @@ type Cue = {
   level: number
   muffled: boolean
   actor?: Actor
+  walker?: Actor
 }
 let captions: Cue[] = []
+let heardThrough = 0
 const overhead = new Set(['大きな羽音', '翼をたたむ', '翼を広げる'])
 const strike = new Set([
   '呻き声',
@@ -81,11 +84,15 @@ const warning = new Map([
 function ownStep(name: string) {
   return name === '水音' || name === '足音'
 }
+// 戸などの単発音は0.4秒読めるようにし、その後は近づく足音の方角を優先。
+function captionTime(cue: Cue) {
+  return cue.event.tick - (cue.walker ? 12 : 0)
+}
 function byDanger(a: Cue, b: Cue) {
   return (
     b.priority - a.priority ||
     Number(ownStep(a.event.name)) - Number(ownStep(b.event.name)) ||
-    b.event.tick - a.event.tick ||
+    captionTime(b) - captionTime(a) ||
     b.level - a.level
   )
 }
@@ -230,6 +237,7 @@ function audible(c: Cue, g: Game) {
   return (
     c.until >= g.tick &&
     c.event.floor === g.player.floor &&
+    (!c.walker || c.walker.hp > 0) &&
     (!c.actor || (c.actor.hp > 0 && !!c.actor.windup))
   )
 }
@@ -280,7 +288,20 @@ export function listen(
     incoming.push(cue)
   }
   if (incoming.length) incoming.sort(byDanger)
+  // 足運びを足す前の件数で同音の間引きを決め、元の出来事の発音枠と順序を守る。
+  const crowded = incoming.length > 4
   const alert = !!incoming[0]?.priority || captions.some((c) => c.priority && audible(c, g))
+  if (!loading && !alert && heardThrough !== g.tick) {
+    let loudest: Cue | undefined
+    for (const { event, walker } of footfalls(g, heardThrough)) {
+      const mix = volumeAt(g, event)
+      if (mix && (!loudest || mix.level > loudest.level)) {
+        loudest = { event, walker, priority: 0, until: g.tick + 15, ...mix }
+      }
+    }
+    if (loudest) incoming.push(loudest)
+  }
+  heardThrough = g.tick
   if (engine) {
     const { context, air, listener } = engine
     const at = context.currentTime
@@ -317,7 +338,7 @@ export function listen(
     if (engine && effects > 0) {
       const { voices, context, effects: bus } = engine
       let played = 0
-      const crowd = incoming.length > 4 ? new Set<string>() : undefined
+      const crowd = crowded ? new Set<string>() : undefined
       for (const cue of incoming) {
         const n = cue.event
         // 復帰時は残っていた予告を字幕で引き継ぎ、古い音の出だしを重ねない。
@@ -326,15 +347,15 @@ export function listen(
         if (crowd?.has(word)) continue
         crowd?.add(word)
         const volume = alert && !cue.priority ? cue.level * 0.38 : cue.level
-        voices.play(context.currentTime, cue.priority, volume, () => {
+        voices.play(context.currentTime, cue.walker ? -1 : cue.priority, volume, () => {
           const voice = playEffect(
             context,
             bus,
             n.name,
             pan,
             volume,
-            n.name === '足音' ? footing(g, n) : undefined,
-            ownStep(n.name) ? Math.sin(n.tick * 2.39) : 0,
+            n.name === '足音' || cue.walker ? footing(g, n) : undefined,
+            ownStep(n.name) || cue.walker ? Math.sin(n.tick * 2.39) : 0,
             cue.muffled,
           )
           // 足元で出した音を移動するたびに背後に振らない。

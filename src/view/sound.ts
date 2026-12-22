@@ -444,6 +444,29 @@ export function playEffect(
     tone(base * 2.01, base * 2.01, length, 0.064, 0.15, 0.055)
     tone(base * 3.97, base * 3.97, length * 0.8, 0.036, 0.23, 0.08)
     rub(3800, 500, 0.13, 0.25)
+  } else if (name === '蹄の音') {
+    // 石に返る鉄蹄の縁と胴。突進の予告で地面を掻く音より短く軽い。
+    const hard = surface === 'stone' || surface === 'wood'
+    const root = 218 + impact * 21
+    tone(root, root * 0.74, 0.17, 0.145)
+    tone(488 + impact * 39, 413, 0.1, 0.085, 0.018)
+    rub(hard ? 3500 : 1380, 426, 0.124, 0.4)
+    rub(2130, 720, 0.093, 0.23, 0.036 + 0.01 * impact)
+    if (hard) tone(1492, 1471, 0.179, 0.052, 0.025)
+    // 轡が遅れて揺れる。規則的な攻撃予告の二打と違い、毎歩は鳴らさない。
+    if (impact > 0.25) {
+      tone(1597, 1581, 0.173, 0.066, 0.078)
+      tone(2773, 2751, 0.135, 0.046, 0.082)
+    }
+  } else if (name === '足を引きずる' || name === '具足の音' || name === '駆け足') {
+    const fast = name === '駆け足'
+    const hard = surface === 'stone' || surface === 'wood'
+    const heel = (surface === 'wood' ? 167 : 114) + impact * 19
+    tone(heel, heel * 0.67, 0.197, 0.135)
+    rub(hard ? 3100 : 1130, 353, 0.125, 0.39)
+    if (!fast)
+      rub(490, 1710 + impact * 610, 0.28 + 0.06 * impact, 0.28, 0.061 + 0.029 * impact, 0.081)
+    if (name === '具足の音') tone(1160 + impact * 52, 1070, 0.154, 0.054, 0.068)
   } else if (name === '水音') {
     // 浅瀬で踵が沈んだ後、爪先の水が散る。飲む音や投石の気泡と分ける。
     tone(111 + 21 * impact, 49, 0.167, 0.122)

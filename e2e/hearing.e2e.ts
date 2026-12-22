@@ -9,18 +9,8 @@ test('08・20A　雨の浅瀬で足を止め、屋根の下で戸越しに鉄輪
     const { savedVillage } = await import('../tests/saveFixture.ts')
     const { step } = await import('../src/game/simulation.ts')
     const { sound } = await import('../src/game/model.ts')
-    const rate = 24000
-    let played = 0
-    const ctx = new OfflineAudioContext(2, 14 * rate, rate)
-    Object.assign(window, {
-      AudioContext: function () {
-        return ctx
-      },
-    })
-    ctx.createStereoPanner = () => {
-      played++
-      return BaseAudioContext.prototype.createStereoPanner.call(ctx)
-    }
+    const { record, encode } = await import('./record.ts')
+    const { ctx, count } = record(14)
     unlock()
     const g = savedVillage()
     const p = g.player
@@ -58,19 +48,7 @@ test('08・20A　雨の浅瀬で足を止め、屋根の下で戸越しに鉄輪
       // oxlint-disable-next-line no-await-in-loop
       await ctx.resume()
     }
-    const buffer = await mix
-    const left = buffer.getChannelData(0),
-      right = buffer.getChannelData(1)
-    const bytes = new Int16Array(2 * buffer.length)
-    for (let i = 0; i < buffer.length; i++) {
-      bytes[2 * i] = Math.round(left[i]! * 32767)
-      bytes[2 * i + 1] = Math.round(right[i]! * 32767)
-    }
-    let binary = ''
-    const data = new Uint8Array(bytes.buffer)
-    for (let i = 0; i < data.length; i += 8192)
-      binary += String.fromCharCode(...data.subarray(i, i + 8192))
-    return { pcm: btoa(binary), played, cues }
+    return { pcm: encode(await mix), played: count(), cues }
   })
   const pcm = Buffer.from(report.pcm, 'base64')
   await writeFile(info.outputPath('ford.pcm'), pcm)
@@ -126,4 +104,65 @@ test('08・20A　雨の浅瀬で足を止め、屋根の下で戸越しに鉄輪
   }
   expect(Math.abs(correlation(1))).toBeLessThan(0.85)
   expect(Math.abs(correlation(4 * 48000))).toBeLessThan(0.2)
+})
+
+test('02・21　近づく死者と巡回する軍馬の足運びを聞き、敵の聴覚には戻さない', async ({
+  page,
+}, info) => {
+  await page.goto('/e2e/frames.ts')
+  const result = await page.evaluate(async () => {
+    const { listen, unlock } = await import('../src/view/audio.ts')
+    const { savedVillage } = await import('../tests/saveFixture.ts')
+    const { step } = await import('../src/game/simulation.ts')
+    const { record, encode } = await import('./record.ts')
+    const { ctx, count } = record(8)
+    unlock()
+    function yard(horse: boolean) {
+      const g = savedVillage()
+      g.generatorVersion = 4
+      g.props = []
+      const at = { ...g.spawn, x: g.spawn.x + (horse ? 6 : -6) }
+      g.actors = [
+        {
+          ...at,
+          home: at,
+          hp: 60,
+          items: [],
+          angle: 0,
+          id: 'a1',
+          name: horse ? '首のない軍馬' : '歩く死者',
+        },
+      ]
+      return g
+    }
+    // 毎tickで止めずに、同じ録音に8秒分の発音時刻を予約する。
+    const g = yard(false)
+    Object.defineProperty(ctx, 'currentTime', { get: () => g.tick / 30 })
+    listen(g, 30, 0.65, 0.3)
+    const notes: string[] = []
+    const sounds = new Set<string>()
+    for (let i = 1; i < 240; i++) {
+      if (i === 120) g.actors = yard(true).actors
+      step(g, { x: 0, y: 0, aim: g.player, run: false, guard: false, attack: false, push: false })
+      for (const n of g.noises) sounds.add(n.name)
+      const before = count()
+      const cue = listen(g, 30, 0.65, 0.3)
+      listen(g, 30, 0.65, 0.3)
+      if (count() > before) notes.push(i + ':' + cue)
+    }
+    return {
+      pcm: encode(await ctx.startRendering()),
+      played: count(),
+      notes,
+      sounds: Array.from(sounds),
+    }
+  })
+  const { played, notes, sounds } = result
+  console.log({ played, notes, sounds })
+  await writeFile(info.outputPath('steps.pcm'), Buffer.from(result.pcm, 'base64'))
+  expect(played).toBe(notes.length)
+  expect(notes.filter((v) => v.endsWith('左奥・足を引きずる'))).toHaveLength(5)
+  expect(notes.join()).toContain('呻き声')
+  expect(notes.filter((v) => v.endsWith('右手前・蹄の音'))).toHaveLength(9)
+  expect(sounds).toEqual(['呻き声', '負傷'])
 })
