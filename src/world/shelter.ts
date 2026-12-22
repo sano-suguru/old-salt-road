@@ -19,7 +19,7 @@ export function shelters(g: Land) {
     oven.items.push(stack(oven.id + '-flint', 'flint'))
   }
   g.props.push({
-    ...at(shoals[1]!.x, 1608.25),
+    ...at(shoals[1].x, 1608.25),
     id: 'F-water-note',
     name: '棒で水を叩け。縄が浮いたら岸へ戻れ',
     kind: 'sign',
