@@ -2,11 +2,12 @@ import { extinguish } from './contacts'
 import { landing } from './dock'
 import { cargoLimits, crateSlots, description, label, loadError, mass, stack } from './catalog'
 import { notify, pos, sound, uid, type Game, type Pos, type Prop, type Stack } from './model'
-import { addProp, barrier, clearBag, gap, nearby } from '../world/space'
+import { addProp, barrier, clearBag, fireBarrier, gap, nearby } from '../world/space'
 
 // 粉屋で壁が壊れると、枠の中心と落ちた板が堰の東端に重なる。
 // 室内から端に手を伸ばせる。堰越しの操作や移動・射線は変えない。
 export function handBarrier(g: Game, b: Prop) {
+  if (b.kind === 'hearth') return fireBarrier(g, g.player, b)
   const obstacle = barrier(g, g.player, b, 'sight')
   if (
     obstacle?.id === 'D-lane-weir' &&
