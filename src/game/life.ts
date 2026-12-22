@@ -720,6 +720,7 @@ function splash(g: Game, p: Prop) {
 function divert(g: Game, p: Prop) {
   const previous = outlet(p)
   p.open = !p.open
+  if (g.weather !== '雨' || p.hp <= 0) return
   // 自然落水と鎖が同じ固定更新に重なれば、次の聞き取りまでにその一滴を移す。
   const i = g.noises.findLastIndex(
     (n) =>
