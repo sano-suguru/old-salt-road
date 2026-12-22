@@ -11,6 +11,7 @@ import {
   sound,
   notify,
   occupied,
+  remains,
   uid,
   type Game,
   type Job,
@@ -218,7 +219,7 @@ export function step(g: Game, input: Controls) {
   for (const a of g.actors) {
     if (a.hp > 0) continue
     a.diedAt ??= g.time
-    if (a.name === '兎' || !a.items.length || g.time - a.diedAt < 172800) continue
+    if (a.name === '兎' || !a.items.length || remains(g, a)) continue
     addProp(g, {
       ...pos(a),
       id: uid(g),

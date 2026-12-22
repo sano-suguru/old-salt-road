@@ -9,7 +9,7 @@ import { telegraph } from './threat'
 import { winged } from './winged'
 import { carry, grip, elevate } from './arms'
 import { sinB, cosB } from './projection'
-import type { Actor, Game, Player } from '../game/model'
+import { remains, type Actor, type Game, type Player } from '../game/model'
 import { anchorDelta } from './pixels'
 import { mat } from './palette'
 import { type Paint, iron, dark, cream, wood, oak } from './paint'
@@ -58,13 +58,7 @@ export function figure(
     return
   }
   const z = rider?.z ?? ('z' in a ? (a.z ?? 0) : 0)
-  if (a.hp <= 0) {
-    if (
-      'harvestedAt' in a ||
-      ('diedAt' in a && a.diedAt !== undefined && g.time - a.diedAt >= 172800)
-    )
-      return
-  }
+  if (!human && a.hp <= 0 && !remains(g, a)) return
   if (!human && (name === 'ワイバーン' || name === 'ガーゴイル')) {
     winged(p, g, a, x, y, blood)
     return

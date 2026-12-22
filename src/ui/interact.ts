@@ -6,7 +6,16 @@ import { isPatch } from '../world/masonry'
 import { actions, rearLatch, type Option } from '../game/life'
 import { fill, recipes, transfer } from '../game/items'
 import { maintenance, meetsPost } from '../game/build'
-import { distance, notify, pos, uid, type Game, type Prop, type Actor } from '../game/model'
+import {
+  distance,
+  notify,
+  pos,
+  remains,
+  uid,
+  type Game,
+  type Prop,
+  type Actor,
+} from '../game/model'
 import { door, hasKey, latchHint, stairs, targets, waterEdge } from '../game/simulation'
 import { transport } from '../game/transport'
 import { barrier, gap, addProp } from '../world/space'
@@ -29,7 +38,7 @@ export function reach(g: Game) {
       distance(a, p) < 1.5 &&
       (a.hp > 0
         ? ['車大工', '渡守', '炭焼き'].includes(a.name)
-        : a.name === '兎' || a.items.length) &&
+        : (a.name === '兎' && remains(g, a)) || a.items.length) &&
       !barrier(g, p, a, 'sight'),
   )
   // 桟橋は足元の標識。舟が手の届く位置にあるときは短押しで舟を調べる。

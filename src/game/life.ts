@@ -8,8 +8,18 @@ import { advanceBell, pin, ringBell } from './bell'
 import { hut } from './hut'
 import { worldRoll } from '../world/random'
 import { barrier, gap, inside, nearby } from '../world/space'
-import { distance, notify, restHours, sound, uid, type Actor, type Game, type Prop } from './model'
-import { begin, exchange, label, mass, stack, work } from './items'
+import {
+  distance,
+  notify,
+  remains,
+  restHours,
+  sound,
+  uid,
+  type Actor,
+  type Game,
+  type Prop,
+} from './model'
+import { begin, exchange, label, mass, stack, work, toolFor, toolNote } from './items'
 import { advanceVillage, isThreat, residentActions } from './village'
 
 const hour = 3600
@@ -301,7 +311,7 @@ function repair(g: Game, p: Prop, name: string, seconds: number, cost: Record<st
       if (tool && tool.wear > 0) tool.wear--
       p.stage = 1
       sound(g, p, '金槌', 9)
-      notify(g, `${p.name}を直した`)
+      notify(g, `${p.name}を直した` + toolNote(tool))
     },
     { take: cost, give: {}, ground: true },
   )
@@ -514,7 +524,8 @@ export function rearLatch(g: Game, p: Prop) {
 
 function choices(g: Game, p: Target): Choice[] {
   if (!('kind' in p)) {
-    if (p.name === '兎' && p.hp <= 0 && p.harvestedAt === undefined)
+    if (p.name === '兎' && remains(g, p)) {
+      if (!toolFor(g, 'knife')) return [hint(g, '解体には小刀が必要')]
       return [
         timed(
           g,
@@ -522,10 +533,11 @@ function choices(g: Game, p: Target): Choice[] {
           '小刀で兎を捌く',
           6,
           (commit) => {
-            if (p.hp > 0 || p.harvestedAt !== undefined) return
-            const knife = g.player.items.find(
-              (s) => ['knife', 'crudeKnife'].includes(s.item) && s.wear !== 0,
-            )
+            if (!remains(g, p)) {
+              notify(g, 'もう解体できない')
+              return
+            }
+            const knife = toolFor(g, 'knife')
             if (!knife) {
               notify(g, '小刀が必要')
               return
@@ -534,11 +546,12 @@ function choices(g: Game, p: Target): Choice[] {
             const tool = g.player.items.find((s) => s.id === knife.id)
             if (tool && tool.wear > 0) tool.wear--
             p.harvestedAt = g.time
-            notify(g, '生肉を二つ取った')
+            notify(g, '生肉を二つ取った' + toolNote(tool))
           },
           { take: {}, give: { raw: 2 } },
         ),
       ]
+    }
     return residentActions(g, p)
   }
   if (p.hp <= 0) return []

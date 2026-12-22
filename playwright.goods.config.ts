@@ -8,6 +8,7 @@ export default defineConfig({
     'rations.gallery.ts',
     'barter.gallery.ts',
     'mooring.gallery.ts',
+    'supper.gallery.ts',
   ],
   outputDir: 'coverage/goods',
 })

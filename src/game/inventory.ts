@@ -19,19 +19,24 @@ function clone(items: Stack[]) {
 export function usable(s: Stack, time: number) {
   return s.expires?.findIndex((until) => until > time) ?? 0
 }
-export function oldestUsable(items: Stack[], item: string, time: number) {
-  let first: Stack | undefined
+function firstPortion(pools: Stack[][], item: string, time: number) {
+  let first: { stack: Stack; i: number; index: number } | undefined
   let deadline = Infinity
-  for (const s of items) {
-    if (s.item !== item || (item === 'linen' && s.slot)) continue
-    if (!s.expires) return s
-    const i = usable(s, time)
-    if (i >= 0 && s.expires[i]! < deadline) {
-      first = s
-      deadline = s.expires[i]!
+  // 同じ期限なら手元を優先。期限のない資材も元の順で使う。
+  for (const [i, items] of pools.entries())
+    for (const s of items) {
+      if (s.item !== item || (item === 'linen' && s.slot)) continue
+      if (!s.expires) return { stack: s, i, index: 0 }
+      const index = usable(s, time)
+      if (index >= 0 && s.expires[index]! < deadline) {
+        first = { stack: s, i, index }
+        deadline = s.expires[index]!
+      }
     }
-  }
   return first
+}
+export function oldestUsable(items: Stack[], item: string, time: number) {
+  return firstPortion([items], item, time)?.stack
 }
 export function remove(items: Stack[], s: Stack, n: number, index = 0) {
   s.count -= n
@@ -373,30 +378,31 @@ function planExchange(
       if (!Number.isSafeInteger(amount) || amount <= 0)
         return { error: '材料の数を確かめてほしい', missing }
       let remaining = amount
-      for (const [i, pool] of pools.entries()) {
-        const owner = i === 0 ? p.id : sources[i - 1]!.id
-        if (item === 'water') {
+      if (item === 'water') {
+        for (const [i, pool] of pools.entries()) {
+          const owner = i === 0 ? p.id : sources[i - 1]!.id
           for (const s of pool) {
             if (s.item !== 'flask' || s.dirty || !s.water) continue
             const n = Math.min(remaining, s.water)
-            if (n === 0) break
             parts.push({ owner, id: s.id, item, count: n })
             s.water -= n
             remaining -= n
+            if (!remaining) break
           }
-        } else {
-          while (remaining) {
-            const oldest = oldestUsable(pool, item, g.time)
-            if (!oldest) break
-            const index = usable(oldest, g.time)
-            const n = oldest.expires ? 1 : Math.min(oldest.count, remaining)
-            parts.push({ owner, id: oldest.id, item, count: n, expires: oldest.expires?.[index] })
-            if (oldest.frame) retired.push(oldest.frame)
-            remove(pool, oldest, n, index)
-            remaining -= n
-          }
+          if (!remaining) break
         }
-        if (!remaining) break
+      } else {
+        while (remaining) {
+          const choice = firstPortion(pools, item, g.time)
+          if (!choice) break
+          const { stack: s, i, index } = choice
+          const owner = i === 0 ? p.id : sources[i - 1]!.id
+          const n = s.expires ? 1 : Math.min(s.count, remaining)
+          parts.push({ owner, id: s.id, item, count: n, expires: s.expires?.[index] })
+          if (s.frame) retired.push(s.frame)
+          remove(pools[i]!, s, n, index)
+          remaining -= n
+        }
       }
       if (remaining) missing[item] = remaining
     }
