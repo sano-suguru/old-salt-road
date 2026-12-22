@@ -1,4 +1,6 @@
 import { riverEnds } from './riverEnds'
+import { marshVersion } from '../world/version'
+import { planking } from './marsh'
 import { logBridge } from './hunt'
 import { shore, quay, span } from './bank'
 import { meadow, undergrowth } from './woodland'
@@ -51,6 +53,12 @@ export function land(p: Paint, g: Game, c: Camera, homes: House[], waves: Paint)
     track(p, points, i, cart, start, end, l, cs, sn)
     roads.push({ x: a.x, y: a.y, cs, sn, l, cart })
   }
+  if (
+    g.generatorVersion >= marshVersion &&
+    Math.abs(x0 - 2524) < radius + 37 &&
+    Math.abs(y0 - 1590) < radius + 18
+  )
+    planking(p, x0, radius)
   const nearStream =
     (x0 >= 496 && x0 < 625 && y0 > 1225 && y0 < 1848) ||
     (x0 >= 1498 && Math.abs(y0 - 1618) < 60) ||

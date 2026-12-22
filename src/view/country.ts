@@ -1,3 +1,4 @@
+import { layoutVersion, marshVersion } from '../world/version'
 import { homestead } from './homestead'
 import { chapel, wardYard } from './church'
 import type { House } from '../game/model'
@@ -57,15 +58,7 @@ export function tree(p: Paint, x: number, y: number, cut: boolean) {
   }
 }
 
-export function building(
-  p: Paint,
-  h: House,
-  cut: boolean,
-  wet = false,
-  modern = false,
-  backyards = false,
-  trim = false,
-) {
+export function building(p: Paint, h: House, cut: boolean, wet = false, version = 0, trim = false) {
   if (h.name === '教会') {
     chapel(p, h, cut)
     return
@@ -82,5 +75,6 @@ export function building(
     h.floor ? 0x737f74 : 0xad875c,
     h.floor ? mat.stone : mat.boards,
   )
-  if (!h.floor) homestead(p, h, cut, modern, backyards, trim)
+  if (!h.floor)
+    homestead(p, h, cut, version >= 4, version >= layoutVersion, trim, version >= marshVersion)
 }

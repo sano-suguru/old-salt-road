@@ -52,7 +52,7 @@ test('entrances', async ({ page }, info) => {
         }
         return false
       }
-      // 342枚を一つの応答に詰めず、建物ごとに保存して転送中の画像を制限する。
+      // 344枚を一つの応答に詰めず、建物ごとに保存して転送中の画像を制限する。
       const pending: Promise<void>[] = []
       const results: { label: string; hidden: number; roof: boolean }[] = []
       function capture(label: string, angle: number, home?: House) {
@@ -107,7 +107,7 @@ test('entrances', async ({ page }, info) => {
     rows.toSorted((a, b) => b.hidden - a.hidden).slice(0, 12),
   )
   expect(rows.length).toBeGreaterThan(0)
-  if (!process.env.OSR_ENTRY) expect(rows.length).toBe(325 + 16 + 1)
+  if (!process.env.OSR_ENTRY) expect(rows.length).toBe(325 + 16 + 1 + 2)
   for (const row of rows) {
     expect(row.roof, row.label).toBe(true)
     if (/^D-h5-(patch|wall)$/.test(row.label)) expect(row.hidden, row.label).toBeLessThan(35)

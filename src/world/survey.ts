@@ -194,7 +194,7 @@ export function checkPassages(g: Land) {
       // 03、16。検査時には戸が全て開いている。家具が土間を塞ぐと
       // 表から入れても棚を調べられないので、中央を奥まで通してから左右を調べる。
       if (h.name === '教会' || h.name === '施療棟') continue
-      const yard = h.tavern || h.name === '農家' || h.name === '猟師宅' || h.name === '粉屋'
+      const yard = doors.some((b) => b.house === h.id && b.name === '裏木戸')
       const end = yard ? 5 : 3
       for (let i = 1; i <= end * 2; i++) {
         if (blocked(g, at(h.x, h.y - (dir * i) / 2)))

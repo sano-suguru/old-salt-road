@@ -151,6 +151,24 @@ export function checkValley(count: number) {
       const below = g.props.find((b) => b.kind === 'stairs' && distance(b, upper.to!) === 0)
       assert(below?.to && distance(below.to, upper) === 0)
       assert(!house.some((b) => b.name === '市の染物'))
+      // 01A・16A。水門側の二棟だけが堤側にも出られる。東の修繕壁は裏口にしない。
+      const huts = g.houses.filter((h) => region(h) === 'F')
+      assert.equal(huts.filter((h) => h.name === '漁師宅').length, 8)
+      assert.equal(huts.filter((h) => h.name === '渡守小屋').length, 2)
+      assert.equal(huts.filter((h) => h.name === '舟小屋').length, 6)
+      const sheds = huts.filter((h) => h.name !== '漁師宅')
+      assert(sheds.every((h) => h.x >= 2470 && h.x <= 2554 && h.y >= 1578 && h.y <= 1595))
+      const rear = g.props.filter((p) => p.house?.startsWith('F-h') && p.name === '裏木戸')
+      assert.deepEqual(
+        rear.map((p) => p.x).toSorted((a, b) => a - b),
+        [2498, 2512],
+      )
+      assert(rear.every((p) => p.kind === 'door' && p.barred && p.y === 1598.5))
+      assert(
+        g.props.some(
+          (p) => p.kind === 'wall' && p.name === '木壁' && p.hp && p.x === 2554 && p.y === 1598.5,
+        ),
+      )
       const near = checkCorners(g, seed, raids)
       if (count > 3) local.collect(g, raids, metrics.water, near)
       for (const area of population) {

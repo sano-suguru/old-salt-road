@@ -1,7 +1,7 @@
 import { hidesCrown } from './battlement'
 import { jet, cutWell } from './cistern'
 import { height, pitch as aimPitch, scarp, lowland } from '../world/elevation'
-import { layoutVersion, terrainVersion } from '../world/version'
+import { terrainVersion } from '../world/version'
 import { raiseLand } from './elevation'
 import { trim } from './horizon'
 import { cutHut } from './cut'
@@ -333,8 +333,7 @@ export function compose(draw: Draw, limitBackground = trim) {
           h,
           cut.has(h.id),
           g.weather === '雨',
-          g.generatorVersion >= 4,
-          g.generatorVersion >= layoutVersion,
+          g.generatorVersion,
           cut.has('crown/' + h.id),
         )
     }
