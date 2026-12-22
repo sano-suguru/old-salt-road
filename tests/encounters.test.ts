@@ -496,3 +496,44 @@ test('26A 確定した渡守の交換は遠方で保存して戻っても翌朝�
     expect(run.player.items.find((s) => s.item === 'rope')?.count).toBe(2)
   })
 })
+
+test.each([
+  ['猟師宅', 68328, at(467, 467.3)],
+  ['林の外れ', 68336, at(480, 490)],
+] as const)(
+  '08G・21B　%sで観察。日没に一度吠えられた人狼は、変身を終えてから裏木戸へ退く',
+  (_, time, observer) => {
+    // 種518の初期位置。近くの兎は狩猟済み。二頭は自力で獣道を東へ歩く。
+    const g = scene('人狼', '死んだ猟犬')
+    g.time = time
+    Object.assign(g.player, observer)
+    const rear = g.props.find((b) => b.house === 'A-h2' && b.name === '裏木戸')!
+    rear.barred = false
+    rear.open = true
+    const wolf = actor(g, '人狼')
+    until(g, () => g.noises.some((n) => n.name === '吠え声'))
+    expect(wolf.combat?.special).toBe('shift')
+    expect(wolf.windup).toBeGreaterThan(1)
+    const call = g.noises.find((n) => n.name === '吠え声')!
+    expect(distance(wolf, call)).toBeLessThan(10)
+    const remaining = wolf.windup!
+    ticks(g, 1)
+    expect(wolf.windup).toBe(remaining - 1)
+    replay(g, (run) => {
+      const a = actor(run, '人狼')
+      ticks(run, remaining - 2)
+      expect(a.windup).toBe(1)
+      expect(pos(a)).toEqual(a.home)
+      ticks(run, 1)
+      expect(a.combat?.beast).toBe(true)
+      expect(a.combat?.retreat).toBe(run.tick + 91)
+      ticks(run, 1)
+      expect(a.moving).toBe(true)
+      ticks(run, 79)
+      expect(a.y).toBeLessThan(rear.y)
+      expect(a.x).toBeLessThan(rear.x)
+      expect(a.combat?.victim).toBeUndefined()
+      expect(a.hp).toBe(82)
+    })
+  },
+)

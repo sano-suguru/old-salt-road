@@ -14,6 +14,7 @@ export default defineConfig({
     'craftloop.gallery.ts',
     'spenttorch.gallery.ts',
     'frame.gallery.ts',
+    'laying.gallery.ts',
     'bedside.gallery.ts',
     'swap.gallery.ts',
     'shears.gallery.ts',
