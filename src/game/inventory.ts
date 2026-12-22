@@ -49,8 +49,9 @@ function firstPortion(pools: Stack[][], item: string, time: number) {
     }
   return first
 }
-export function oldestUsable(items: Stack[], item: string, time: number) {
-  return firstPortion([items], item, time)?.stack
+export function oldestUsable(items: Stack[], item: string, time: number, selected?: Stack) {
+  // 期限が同じなら、持ち物で選んだ束を先に使う。
+  return firstPortion(selected ? [[selected], items] : [items], item, time)?.stack
 }
 export function remove(items: Stack[], s: Stack, n: number, index = 0) {
   s.count -= n
