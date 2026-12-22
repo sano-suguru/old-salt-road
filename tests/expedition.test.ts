@@ -299,10 +299,9 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
     }
     function mill() {
       go(at(569, 1510), false)
-      if (pilgrim) {
-        stand(480, true)
-        recover()
-      }
+      // 水車と石壁の間に入る前に、街道へ寄ってくる元衛兵を広場で迎え撃つ。
+      stand(480, true)
+      recover()
       // 雨の遠征後は一撃も耐えられないことがある。死者が構えたら
       // 戸口で一歩引き、振り終えてから水車の壁まで戻る。
       go(at(569.64, 1514.92), false)
