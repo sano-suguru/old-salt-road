@@ -1,4 +1,5 @@
 import { harvestHint } from './game/life'
+import { restTime } from './ui/rest'
 import { itemIcon } from './ui/itemIcon'
 import { inscription } from './ui/inscription'
 import { signPrompt } from './ui/clues'
@@ -66,6 +67,7 @@ let line: ReturnType<typeof pick> | undefined
 let attack: { at: ReturnType<typeof pick>; guard: boolean } | undefined
 let guard = false,
   push = false,
+  wake = false,
   brake: string | undefined,
   held = -1,
   last = performance.now(),
@@ -78,7 +80,7 @@ let pane = '',
 const motion = new Motion(),
   timebase = new FrameClock(),
   budget = new Budget()
-let savePending: { stopped: boolean; exit: boolean } | undefined,
+let savePending: { stopped: boolean; exit: boolean; automatic: boolean } | undefined,
   pausedError = ''
 let cx = 0,
   cy = 0
@@ -89,7 +91,7 @@ let shown = camera()
 function cancelAction() {
   line = undefined
   attack = undefined
-  guard = push = false
+  guard = push = wake = false
   held = -1
 }
 function reset(crossing = false) {
@@ -228,22 +230,28 @@ async function record(exit = false) {
   if (!game) return
   const g = game
   if (exit) menu.replaceChildren(element('h2', '保存中…', 'busy'))
-  write('notice', exit ? '' : '保存中…')
+  const automatic = !paused && !exit
+  if (!automatic) write('autosave', '')
+  write(automatic ? 'autosave' : 'notice', exit ? '' : '保存中…')
   // 同じ停止画面での連打をまとめる。先行する自動保存の途中で死亡・
   // 再出発しても、新しい記録はその場で切り取り、ストア側で順に書く。
   if (savePending?.stopped) {
     savePending.exit ||= exit
     return
   }
-  const pending = { stopped: paused, exit }
+  const pending = { stopped: paused, exit, automatic }
   savePending = pending
   try {
     await save(slot, g)
     if (savePending !== pending) return
     pausedError = ''
     elapsed = 0
-    notify(g, '保存しました')
-    write('notice', g.notice)
+    // 渇き、足音、消火などで起きた理由を直後の自動保存で消さない。
+    if (automatic) write('autosave', '保存しました')
+    else {
+      notify(g, '保存しました')
+      write('notice', g.notice)
+    }
     if (pending.exit) {
       game = undefined
       showTitle()
@@ -253,6 +261,7 @@ async function record(exit = false) {
     savePending = undefined
     pausedError = e instanceof Error ? e.message : String(e)
     pause()
+    write('autosave', '')
     write('notice', '保存できませんでした')
   } finally {
     if (savePending === pending) savePending = undefined
@@ -277,6 +286,7 @@ function teach(g: Game, id: string, text: string) {
 function enter(g: Game, n: number) {
   hintUntil = 0
   game = g
+  write('autosave', '')
   hasPicture = false
   slot = n
   cx = g.player.x
@@ -593,7 +603,8 @@ window.addEventListener('keydown', (e) => {
   if (pane) return
   if (k === 'KeyC') p.crouch = !p.crouch
   if (k === 'KeyE') {
-    if (settings.toggle) interact(true)
+    if (p.rest) wake = true
+    else if (settings.toggle) interact(true)
     else held = g.tick
   }
   if (k === 'KeyR') swap(g)
@@ -676,13 +687,14 @@ function tick(g: Game) {
     ...vector,
     run: keys.has('ShiftLeft'),
     attack: !!attack,
+    wake,
     // 徒歩の押し返しと荷車を放す操作は一度だけ。舟の制動は押している間続く。
     push: push || (!!brake && brake === g.player.ride),
     guard: attack?.guard ?? guard,
     aim: attack?.at ?? aim(g),
   })
   attack = undefined
-  push = false
+  push = wake = false
   if (brake !== g.player.ride) brake = undefined
   if (
     (box &&
@@ -726,7 +738,7 @@ function defeat(g: Game, first = false) {
 }
 function draw(g: Game, alpha: number) {
   const p = g.player
-  const near = reach(g),
+  const near = p.rest ? [] : reach(g),
     selected = near[0],
     drops = pile(near),
     target = selected && 'kind' in selected ? selected : null
@@ -757,19 +769,16 @@ function draw(g: Game, alpha: number) {
   write('clock', clock(g.time) + '　' + g.weather)
   write('caption', !pane && settings.captions ? subtitle : '')
   write('danger', pane && settings.captions ? subtitle : '')
-  if (savePending || g.tick >= g.until || !inscription(g, angle))
+  const manual = savePending && !savePending.automatic
+  if (manual || g.tick >= g.until || !inscription(g, angle))
     write(
       'notice',
-      savePending ? '保存中…' : g.tick < g.until ? g.notice.replace('Space', keyName('Space')) : '',
+      manual ? '保存中…' : g.tick < g.until ? g.notice.replace('Space', keyName('Space')) : '',
     )
   const action = work(g)
   write(
     'progress',
-    action
-      ? action.name + '　' + Math.ceil(action.left / 30) + '秒'
-      : p.rest
-        ? '休息中　移動で起きる'
-        : '',
+    action ? action.name + '　' + Math.ceil(action.left / 30) + '秒' : restTime(p.rest),
   )
   const text = []
   if (p.hp < 99.99 || p.stamina < 99.9)
@@ -822,7 +831,8 @@ function draw(g: Game, alpha: number) {
     }
   }
   let prompt = ''
-  if (building && plan)
+  if (p.rest && !pane && !building) prompt = keyName('KeyE') + '　起きる'
+  else if (building && plan)
     prompt =
       plans[building].name +
       '　' +
@@ -830,7 +840,7 @@ function draw(g: Game, alpha: number) {
   else if (!pane) {
     const next = target && harvestHint(g, target)
     // 調べた直後の通知と操作欄に同じ時刻を二度出さない。
-    const announced = !savePending && g.tick < g.until && g.notice === next
+    const announced = !manual && g.tick < g.until && g.notice === next
     if (selected)
       prompt =
         keyName('KeyE') +
@@ -852,8 +862,8 @@ function draw(g: Game, alpha: number) {
     else if (settings.hints && g.tick < 240 && g.tick >= hintUntil)
       prompt = walkKeys() + '　歩く　　' + keyName('Tab') + '　持ち物'
   }
-  write('hint', !pane && !building && settings.hints && g.tick < hintUntil ? hint : '')
-  if (!pane && !building) {
+  write('hint', !p.rest && !pane && !building && settings.hints && g.tick < hintUntil ? hint : '')
+  if (!pane && !building && !p.rest) {
     const resident = atRisk(g, at)
     if (resident) prompt = '⚠ ' + resident.name + 'に当たる　攻撃に注意'
   }
@@ -871,6 +881,7 @@ function frame(now: number) {
   const g = game
   const delta = Math.max(0, now - last)
   budget.measure(delta)
+  if (!savePending && elapsed < 3 && elapsed + delta / 1000 >= 3) write('autosave', '')
   elapsed += delta / 1000
   last = Math.max(last, now)
   for (let steps = timebase.advance(now); steps > 0; steps--) {

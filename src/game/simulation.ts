@@ -143,6 +143,7 @@ export type Controls = {
   y: number
   run: boolean
   attack: boolean
+  wake?: boolean
   push: boolean
   guard: boolean
   aim: Pos & { z?: number }
@@ -222,7 +223,8 @@ export function step(g: Game, input: Controls) {
   const end = (Math.round(g.time * 5) + 4) / 5
   advanceItems(g, interrupted, end)
   g.time = end
-  advanceLife(g, !!p.running, interrupted)
+  // 寝台の端で壁に押しつける入力でも身を起こせる。作業の中断条件とは分ける。
+  advanceLife(g, !!p.running, interrupted || !!input.wake || !!input.x || !!input.y)
   if (p.hp <= 0) die(g)
   if (g.tick % 15 === 0 && (p.moving || g.tick % 60 === 0)) discover(g)
   if (g.tick % 15 === 0 && !g.visited.some((v) => distance(v, p) < 6)) g.visited.push(pos(p))
