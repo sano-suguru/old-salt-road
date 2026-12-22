@@ -167,11 +167,18 @@ it('11　部分補修は損傷分の石を使う。足下の袋を開口に閉�
     w: 0.35,
     h: 0.35,
     hp: 1,
-    items: [stack('last', 'stone')],
+    items: [stack('last', 'stone'), stack('spare', 'nail')],
   })
   actions(g, b)[0]!.start()
   expect(work(g)).toBeUndefined()
   expect(g.notice).toContain('塞がっている')
+  // 最後の石だけなら補修完了時に使い切る。空袋も開口に残さない。
+  const parcel = g.props.find((s) => s.id === 'parcel')!
+  transfer(g, 'spare', parcel)
+  actions(g, b)[0]!.start()
+  run(g, b, 120)
+  expect(b.hp).toBe(4)
+  expect(g.props).not.toContain(parcel)
 })
 
 it('11　保存した補修壁は未破壊・破壊途中・開口のいずれかに限る', () => {

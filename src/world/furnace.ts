@@ -2,7 +2,7 @@ import { distance, pos, type Land, type Prop, type Pos } from '../game/model'
 import { vent } from '../game/heat'
 import { InvalidLayout } from './alternative'
 import { worldRoll } from './random'
-import { barrier, blocked, intercept, move, nearby } from './space'
+import { barrier, blocked, intercept, move, nearby, solid } from './space'
 import { at, centre } from './terrain'
 import { habitatVersion } from './version'
 
@@ -80,7 +80,17 @@ export function furnace(g: Land, seed: number) {
     const boards = screens(rock, stone)
     const test = { ...area, props: [...area.props, ...boards] }
     if (
-      boards.some((b) => blocked(area, b, Math.max(b.w, b.h) / 2)) ||
+      boards.some((b) =>
+        // 地下は低い梁と平行に並ぶ。長辺の半分を半径にすると離れた梁にも当たる。
+        b.floor < 0
+          ? nearby(area, b, Math.hypot(b.w, b.h) / 2).some(
+              (v) =>
+                solid(v, 'walk') &&
+                Math.abs(v.x - b.x) < (v.w + b.w) / 2 &&
+                Math.abs(v.y - b.y) < (v.h + b.h) / 2,
+            )
+          : blocked(area, b, Math.max(b.w, b.h) / 2),
+      ) ||
       blocked(test, rock) ||
       blocked(test, stone) ||
       !clear(test, rock, stone) ||
