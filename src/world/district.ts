@@ -1,3 +1,4 @@
+import { clearStains } from '../game/traces'
 import { movePins } from '../game/pins'
 import type { Game, House, Land, Pos, Prop } from '../game/model'
 
@@ -208,6 +209,7 @@ export function mapVersion(g: Game, p?: Pos) {
   return (p ? map?.areas.get(district(p)) : map?.revision) ?? 0
 }
 export function changed(g: Game, b: Prop) {
+  clearStains(g, b)
   movePins(g, b)
   let map = versions.get(g)
   if (!map) {

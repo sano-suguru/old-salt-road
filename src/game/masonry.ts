@@ -1,3 +1,4 @@
+import { contact } from './contacts'
 import { changed } from '../world/district'
 import { barrier, intercept } from '../world/space'
 import { isPatch } from '../world/masonry'
@@ -59,6 +60,7 @@ export function strikeStone(g: Game) {
   const hit = ahead(g, p.angle)
   if (!hit) return
   const { wall, at } = hit
+  contact(g, isPatch(wall) ? 'stone' : 'metal', at, 1, p.angle + Math.PI)
   if (!isPatch(wall)) {
     sound(g, at, '石に大槌が弾かれる', 12)
     notify(g, '固い石積みは壊せない')

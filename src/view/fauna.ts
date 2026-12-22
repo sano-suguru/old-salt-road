@@ -341,15 +341,27 @@ function lizard({ box, rod }: Shape, a: Actor, t: number, far: boolean, hit: boo
     if (staring) box(jaw + 0.192, 0.301 * j, h + 0.1, 0.068, 0.042, 0.126, 0x6ba5a1)
   }
 }
-function rabbit({ box, rod }: Shape, t: number, moving?: boolean) {
-  const hop = moving ? Math.abs(Math.sin(t * 1.28)) * 0.161 : 0
-  box(0, 0, 0.044 + hop, 0.311, 0.217, 0.217, 0xb39773)
-  box(0.142, 0, 0.146 + hop, 0.165, 0.144, 0.149, 0xc7b49b)
+function rabbit({ box, rod }: Shape, t: number, a: Actor, flash: boolean) {
+  // 点滅を切っても耳を伏せ、後ろ足を蹴り出す形を残す。
+  const struck = !!a.hit
+  const hop = struck ? 0.09 : a.moving ? Math.abs(Math.sin(t * 1.28)) * 0.161 : 0
+  box(0, 0, 0.044 + hop, 0.311, 0.217, 0.217, flash ? 0xd05c40 : 0xb39773)
+  box(0.142, 0, 0.146 + hop, 0.165, 0.144, 0.149, flash ? 0xe5936c : 0xc7b49b)
   box(-0.164, 0, 0.122 + hop, 0.118, 0.125, 0.107, cream)
   for (const j of sides) {
-    rod(0.113, 0.047 * j, 0.258 + hop, -0.07, 0.033 * j, 0.201, 0.063, 0xb08e7c)
+    rod(
+      0.113,
+      0.047 * j,
+      0.258 + hop,
+      struck ? -0.235 : -0.07,
+      0.033 * j,
+      struck ? 0.048 : 0.201,
+      0.063,
+      0xb08e7c,
+    )
     box(0.195, 0.075 * j, 0.212 + hop, 0.039, 0.04, 0.045, coal)
-    box(-0.063, 0.095 * j, hop, 0.187, 0.076, 0.084, 0x8a6b54)
+    if (struck) rod(-0.098, 0.081 * j, hop + 0.092, -0.202, 0.044 * j, -0.12, 0.078, 0x8a6b54)
+    else box(-0.063, 0.095 * j, hop, 0.187, 0.076, 0.084, 0x8a6b54)
   }
 }
 
@@ -368,10 +380,23 @@ export function animal(
     hare = a.name === '兎'
   const hit = p.flash && !!a.hit
   if (a.hp <= 0) {
-    const length = hare ? 0.39 : horse ? 1.99 : 1.18,
-      w = hare ? 0.24 : horse ? 0.71 : 0.482
-    const coat = hare ? 0x947056 : horse ? 0x453532 : a.name === 'バジリスク' ? 0x525f35 : 0x564742
-    if (blood) ground(0, 0, 0.012, length * 1.14, w * 1.53, 0x63281e, mat.leaf)
+    if (hare) {
+      // 横臥。耳は地面に沿わせ、腹と尾を明るくして茂みでも狩りの跡が読めるようにする。
+      if (blood) p.ground(a.x, a.y, 0.087, 0.49, 0.36, 0x63281e, mat.leaf, a.angle)
+      box(-0.04, 0, 0.021, 0.32, 0.208, 0.148, 0x947056)
+      box(-0.04, 0.081, 0.018, 0.307, 0.091, 0.09, 0xdac6a5)
+      box(-0.219, 0, 0.04, 0.114, 0.127, 0.122, cream)
+      box(0.164, 0.04, 0.025, 0.151, 0.152, 0.121, 0xc7b49b)
+      for (const j of sides) {
+        rod(0.139, -0.022, 0.093, -0.061 + 0.051 * j, -0.197, -0.043, 0.073, 0xb08e7c)
+        rod(-0.095 * j, 0.088, 0.081, 0.079, 0.145, -0.047, 0.068, 0x8a6b54)
+      }
+      return
+    }
+    const length = horse ? 1.99 : 1.18,
+      w = horse ? 0.71 : 0.482
+    const coat = horse ? 0x453532 : a.name === 'バジリスク' ? 0x525f35 : 0x564742
+    if (blood) p.ground(a.x, a.y, 0.087, length * 1.14, w * 1.53, 0x63281e, mat.leaf, a.angle)
     box(0, 0, 0.032, length, w, w * 0.51, coat)
     for (const f of sides)
       rod(length * f * 0.318, 0.022, w * 0.39, 0.126 * f, w, 0.028 - w * 0.39, w * 0.19, coal)
@@ -401,7 +426,7 @@ export function animal(
   }
   const size = hare ? 0.53 : horse ? 2.411 : 1.59
   ground(0.08, 0, 0.012, size, size * 0.416, 0x4a3c2d, mat.leaf)
-  if (hare) rabbit(rig, t, a.moving)
+  if (hare) rabbit(rig, t, a, hit)
   else if (horse) mount(rig, a, t, far, hit)
   else if (a.name === 'バジリスク') lizard(rig, a, t, far, hit)
   else canine(rig, a, t, far, hit)

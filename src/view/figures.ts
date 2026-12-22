@@ -69,48 +69,17 @@ export function figure(
       return
     }
   }
-  if (a.hp <= 0) {
-    if (!human && name === '黒騎士') {
-      // 留め具が外れ、空の兜が胸甲から少し離れて転がる。
-      const turn = a.angle
-      const roll = 0.64 + 0.53 * Math.min(1, Math.max(0, (g.time - (a.diedAt ?? g.time)) / 12))
-      const hx = x + roll * Math.cos(turn),
-        hy = y + roll * Math.sin(turn)
-      p.box(x, y, 0.09, 1.14, 0.56, 0.22, iron, 0, turn)
-      p.box(x, y, 0.294, 0.79, 0.697, 0.17, 0x43434a, 0, turn)
-      p.box(x, y, 0.461, 0.64, 0.561, 0.029, 0x1a191d, 0, turn)
-      p.box(hx, hy, 0.088, 0.45, 0.48, 0.387, iron, 0, turn + roll)
-      p.box(hx, hy, 0.469, 0.343, 0.352, 0.03, 0x141419, 0, turn + roll)
-      return
-    }
-    if (blood) p.ground(x, y, 0.085, 1.38, 1.14, 0x6a2a1f, mat.leaf, a.angle)
-    p.box(x, y, 0.09, 1.23, 0.43, 0.18, 0x584c41, mat.wood, a.angle)
-    if (marked) {
-      p.box(x, y, 0.22, 0.31, 0.55, 0.12, 0xfffbdb, 0, a.angle)
-      for (const d of [-0.1, 0, 0.1])
-        p.box(
-          x + d * Math.cos(a.angle),
-          y + d * Math.sin(a.angle),
-          0.34,
-          0.052,
-          0.45,
-          0.03,
-          dark,
-          0,
-          a.angle,
-        )
-    }
-    p.box(
-      x + 0.73 * Math.cos(a.angle),
-      y + 0.73 * Math.sin(a.angle),
-      0.09,
-      0.3,
-      0.31,
-      0.26,
-      rock,
-      0,
-      a.angle,
-    )
+  if (a.hp <= 0 && !human && name === '黒騎士') {
+    // 留め具が外れ、空の兜が胸甲から少し離れて転がる。
+    const turn = a.angle
+    const roll = 0.64 + 0.53 * Math.min(1, Math.max(0, (g.time - (a.diedAt ?? g.time)) / 12))
+    const hx = x + roll * Math.cos(turn),
+      hy = y + roll * Math.sin(turn)
+    p.box(x, y, 0.09, 1.14, 0.56, 0.22, iron, 0, turn)
+    p.box(x, y, 0.294, 0.79, 0.697, 0.17, 0x43434a, 0, turn)
+    p.box(x, y, 0.461, 0.64, 0.561, 0.029, 0x1a191d, 0, turn)
+    p.box(hx, hy, 0.088, 0.45, 0.48, 0.387, iron, 0, turn + roll)
+    p.box(hx, hy, 0.469, 0.343, 0.352, 0.03, 0x141419, 0, turn + roll)
     return
   }
   const giant = name === '納骨堂の巨人'
@@ -119,6 +88,49 @@ export function figure(
   const ghoul = name === '食屍鬼'
   const shrinking = ghoul && a.combat?.special === 'leap'
   const scale = giant ? 2 : name === 'トロール' ? 1.47 : name === '黒騎士' ? 1.25 : 1
+  const highlight = a.hp > 0 && p.flash && (a.hit ?? 0) > 0
+  const armored = name === '元衛兵' || name === '黒騎士' || a.items.some((s) => s.slot === 'head')
+  const armor = a.items.find((s) => s.slot === 'armor')?.item
+  const burner = name === '炭焼き',
+    wright = name === '車大工',
+    ferryman = name === '渡守'
+  const villager = hunter || burner || wright || ferryman
+  const skin = human || villager ? 0xe3a36f : 0xa29e77
+  const workshirt = burner ? 0x505347 : wright ? 0xd6b982 : ferryman ? 0x386573 : 0x75634e
+  const cloth = highlight
+    ? 0xd05c40
+    : human
+      ? armor === 'mail'
+        ? 0x78858c
+        : armor === 'leather'
+          ? wood
+          : a.job === '工兵'
+            ? 0xb87530
+            : a.job === '修道騎士'
+              ? 0xd9c79b
+              : a.job === '弓兵'
+                ? 0x395d41
+                : 0x255162
+      : hunter
+        ? 0x445b35
+        : name === '黒騎士'
+          ? 0x302e36
+          : armored
+            ? 0x474850
+            : name === '走る死者'
+              ? 0x9d4e30
+              : name === '溺死者'
+                ? 0x315550
+                : workshirt
+  const trim = hunter
+    ? hunterTrim
+    : human
+      ? 0xc44a24
+      : ferryman
+        ? 0xeee1c0
+        : burner
+          ? 0xbb663c
+          : 0x4d3029
   let crouch = 1,
     lean = human ? 0.01 : 0.13
   if (ghoul) {
@@ -175,6 +187,72 @@ export function figure(
       width * scale,
       color,
     )
+  }
+  if (a.hp <= 0) {
+    // 生前の体格と衣装を残す。伏せて待つ死者と違い、片膝を投げ出し腕は脇に落ちる。
+    const side = name === '走る死者' || ghoul ? -1 : 1
+    const curl = name === '這う死者' || ghoul ? 0.27 : 0.1
+    p.ground(x, y, 0.08, 2.3 * scale, 1.03 * scale, 0x493e35, mat.leaf, a.angle)
+    if (blood) p.ground(a.x, a.y, 0.085, 1.38 * scale, 1.14 * scale, 0x6a2a1f, mat.leaf, a.angle)
+    function part(u: number, v: number, h: number, w: number, d: number, r: number, color: number) {
+      p.box(
+        x + (cx * u - cy * v) * scale,
+        y + (cy * u + cx * v) * scale,
+        0.087 + h * scale,
+        w * scale,
+        d * scale,
+        r * scale,
+        color,
+        0,
+        heading,
+      )
+    }
+    for (const d of [-1, 1]) {
+      const knee = d === side ? curl : 0
+      part(-0.53, 0.114 * d, 0.02, 0.53 - knee, 0.173, 0.163, d === side ? 0x675744 : 0x554639)
+      part(-0.82 + knee, d * (0.12 + knee * 0.4), 0, 0.217, 0.17, 0.215, dark)
+      part(-0.24, 0.102 * d, 0.032, 0.34, 0.192, 0.17 + knee * 0.31, 0x5e503f)
+      const spread = d === side ? 0.12 : 0
+      part(0.255, d * 0.293, 0.025, 0.379, 0.14, 0.153, cloth)
+      part(0.02, d * (0.31 + spread), 0.016, 0.24, 0.14, 0.14, skin)
+      part(-0.098, d * (0.31 + spread), 0.023, 0.125, 0.165, 0.13, skin)
+    }
+    part(0.19, 0, 0.01, 0.681, 0.44, 0.27, cloth)
+    part(0.342, 0, 0.217, 0.314, 0.479, 0.095, cloth)
+    part(-0.036, 0, 0.014, 0.094, 0.465, 0.28, dark)
+    part(-0.04, 0.05, 0.299, 0.083, 0.145, 0.018, oak)
+    part(0.499, 0, 0.043, 0.101, 0.38, 0.237, trim)
+    part(0.692, -0.036 * side, 0.006, 0.3, 0.31, 0.26, skin)
+    part(
+      0.752,
+      -0.063 * side,
+      0.13,
+      0.234,
+      0.315,
+      0.175,
+      armored ? iron : burner ? 0x393735 : 0x514838,
+    )
+    if (armored || ferryman || wright) {
+      part(
+        0.709,
+        0,
+        0.235,
+        0.381,
+        ferryman ? 0.58 : 0.378,
+        0.084,
+        armored ? 0x66737b : ferryman ? 0xcd974e : 0xffe3b9,
+      )
+      if (armored) part(0.692, 0, 0.324, 0.095, 0.362, 0.022, 0x87867a)
+    }
+    if (giant) {
+      part(0.18, 0.23, 0.08, 0.72, 0.35, 0.22, wood)
+      for (const u of [-0.12, 0.04, 0.2, 0.36, 0.52]) part(u, 0.23, 0.27, 0.059, 0.399, 0.093, oak)
+    }
+    if (marked) {
+      part(0.237, 0, 0.313, 0.31, 0.55, 0.029, 0xfffbdb)
+      for (const d of [-0.1, 0, 0.1]) part(0.237 + d, 0, 0.343, 0.052, 0.45, 0.018, dark)
+    }
+    return
   }
   if (!human && a.combat?.prone) {
     // 掌を先に返し、両肘から肩を起こしてから膝を伸ばす。静止中は
@@ -237,36 +315,6 @@ export function figure(
       -0.41,
     )
   const wind = !!a.windup
-  const highlight = p.flash && (a.hit ?? 0) > 0
-  const armored = name === '元衛兵' || name === '黒騎士' || a.items.some((s) => s.slot === 'head')
-  const armor = a.items.find((s) => s.slot === 'armor')?.item
-  const skin = human || ['渡守', '炭焼き', '車大工', '人狼'].includes(name) ? 0xe3a36f : 0xa29e77
-  const cloth = highlight
-    ? 0xd05c40
-    : human
-      ? armor === 'mail'
-        ? 0x78858c
-        : armor === 'leather'
-          ? wood
-          : a.job === '工兵'
-            ? 0xb87530
-            : a.job === '修道騎士'
-              ? 0xd9c79b
-              : a.job === '弓兵'
-                ? 0x395d41
-                : 0x255162
-      : hunter
-        ? 0x445b35
-        : name === '黒騎士'
-          ? 0x302e36
-          : armored
-            ? 0x474850
-            : name === '走る死者'
-              ? 0x9d4e30
-              : name === '溺死者'
-                ? 0x315550
-                : 0x75634e
-  const trim = hunter ? hunterTrim : human ? 0xc44a24 : 0x4d3029
   // 28 層のうち脚と胴、頭を独立させ、歩幅に伴う傾きを層ごとに加える。
   const bodies = human ? p.player : farAway ? p.distant : p.people
   bodies.add(
@@ -284,6 +332,29 @@ export function figure(
     skin,
     armored ? 0x66737b : human ? 0x51362b : 0x555142,
   )
+  // 仕事着は背後からでも頭と肩の形で違いを残す。
+  if (burner) {
+    // 炭窯の煤で黒ずんだ頭巾と、首の後ろで結んだ布。
+    box(0.12, 0, 1.565, 0.439, 0.449, 0.223, 0x393735)
+    box(-0.039, 0, 1.296, 0.168, 0.466, 0.36, 0x393735)
+    box(-0.043, 0, 1.233, 0.273, 0.59, 0.106, trim)
+    rod(-0.143, -0.115, 1.265, -0.102, -0.074, -0.378, 0.127, trim)
+  } else if (wright) {
+    // 麻の被り物、革の胸当てと肩紐、腰に差した木尺。
+    box(0.151, 0, 1.566, 0.397, 0.401, 0.213, 0xffe3b9)
+    box(0.03, 0, 1.575, 0.248, 0.435, 0.081, 0x9b5434)
+    box(0.263, 0, 0.663, 0.074, 0.501, 0.572, 0x9c522f)
+    for (const side of [-1, 1])
+      rod(-0.123, 0.174 * side, 0.908, 0.039, -0.29 * side, 0.408, 0.071, wood)
+    rod(-0.026, -0.281, 0.805, 0.155, -0.048, 0.378, 0.076, cream)
+  } else if (ferryman) {
+    // 葦を編んだ広いつば。杭にも巻いた白布を片肩から垂らす。
+    box(0.163, 0, 1.564, 0.703, 0.531, 0.065, 0xcd974e)
+    box(0.163, 0, 1.565, 0.489, 0.69, 0.067, 0xcd974e)
+    box(0.145, 0, 1.632, 0.445, 0.457, 0.078, wood)
+    box(0.145, 0, 1.71, 0.37, 0.372, 0.099, 0xe4b76a)
+    rod(-0.078, 0.193, 1.277, -0.157, 0.013, -0.437, 0.111, trim)
+  }
   // 巨人の背の遺体籠。結び目の下に腕と施療棟と同じ番号布が垂れる。
   const reaching = !human && giant && !!a.combat?.returnUntil && !!a.search && !a.moving
   if (giant) {
@@ -352,6 +423,13 @@ export function figure(
       u = lean + (wind ? -0.14 : a.combat?.dash ? 0.931 : 0.673)
       w = wind ? 1.783 : a.combat?.dash ? 1.03 : 0.413
       for (let j = 0; j < 3; j++) rod(u, v + (j - 1) * 0.067, w, 0.157, 0, -0.175, 0.047, cream)
+    }
+    if (villager && !wind && !shifting) {
+      // 死者の突き出した腕と分け、歩くときは足と交互に振る。
+      const swing = -step * side
+      u = lean + 0.044 + swing * 0.32
+      v = side * 0.35
+      w = 0.71 + Math.abs(swing) * 0.13
     }
     if (rider) {
       u = rider.u

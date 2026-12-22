@@ -1,3 +1,4 @@
+import { extinguish } from './contacts'
 import { landing } from './dock'
 import { description, label, loadError, mass, stack } from './catalog'
 import { notify, pos, sound, uid, type Game, type Pos, type Prop, type Stack } from './model'
@@ -150,6 +151,11 @@ export function transfer(g: Game, id: string, container: Prop | null, count?: nu
   }
   const { split, n, original, depositing, storage } = plan
   const p = g.player
+  // 副手から外れた瞬間に消す。試着・容量検査の間は元の束に触れない。
+  if (depositing && original.litUntil) {
+    const stored = storage.find((s) => s.id === original.id)
+    if (stored) extinguish(g, stored)
+  }
   if (split) g.serial++
   p.items = plan.carrying
   checkGrip(g)
@@ -212,6 +218,7 @@ function changeSlot(g: Game, id: string, rotate: boolean): void {
     notify(g, result.error)
     return
   }
+  for (const s of result.items) if (s.litUntil && s.slot !== 'off') extinguish(g, s)
   g.player.items = result.items
   checkGrip(g)
   notify(g, result.notice)

@@ -1,3 +1,4 @@
+import { contact, extinguish } from './contacts'
 import { description, label, stack } from './catalog'
 import {
   accessible,
@@ -82,7 +83,7 @@ export function advanceItems(g: Game, interrupted: boolean) {
   for (const s of p.items) {
     if (!s.litUntil) continue
     if (s.litUntil <= g.time || s.slot !== 'off' || raining(g, p)) {
-      s.litUntil = 0
+      extinguish(g, s)
       notify(g, '松明が消えた')
     }
   }
@@ -99,7 +100,10 @@ export function advanceItems(g: Game, interrupted: boolean) {
         delete h.ready
       }
     }
-    if (h.fuel <= g.time || raining(g, h)) h.fuel = 0
+    if (h.fuel <= g.time || raining(g, h)) {
+      h.fuel = 0
+      contact(g, 'smoke', h, 0.69, 0)
+    }
   }
 }
 function heal(g: Game, s: Stack): void {
@@ -153,7 +157,7 @@ export function use(g: Game, id: string): void {
   }
   if (s.item === 'torch') {
     if (s.litUntil && s.litUntil > g.time) {
-      s.litUntil = 0
+      extinguish(g, s)
       notify(g, '松明を消した')
       return
     }

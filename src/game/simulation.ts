@@ -1,3 +1,4 @@
+import { extinguish } from './contacts'
 import { isPatch } from '../world/masonry'
 import { canLeave } from './refuge'
 import { changed, exitFrom } from '../world/district'
@@ -82,7 +83,10 @@ function die(g: Game) {
     h: 0.5,
     items: p.items,
   }
-  for (const s of p.items) delete s.slot
+  for (const s of p.items) {
+    extinguish(g, s)
+    delete s.slot
+  }
   p.items = []
   addProp(g, bag)
   const bags = g.props.filter((b) => b.kind === 'bag' && b.name === '死亡袋' && b.hp > 0)
