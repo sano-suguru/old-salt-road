@@ -17,9 +17,13 @@ export function visitLanding(game: Game, show?: Capture) {
   watch.walk(2498, 1593.7)
   watch.walk(2498.58, 1593.7)
   const bag = watch.act('旅袋', '中身を見る')
-  const rope = bag.items.find((s) => s.item === 'rope')!
-  transfer(game, rope.id, bag)
   watch.walk(2498, 1593.7)
+  watch.walk(2498, 1597.5)
+  watch.walk(2497.04, 1597.45)
+  const shelf = watch.act('道具棚', '中身を見る')
+  const rope = shelf.items.find((s) => s.item === 'rope') ?? watch.fail('番小屋に縄がない')
+  show?.(game, 'shelf', 210, 24)
+  transfer(game, rope.id, shelf)
   watch.walk(2498, 1597.5)
   watch.act('裏木戸', '横木を抜く')
   watch.act('裏木戸', '開ける')
@@ -49,5 +53,5 @@ export function visitLanding(game: Game, show?: Capture) {
   const boat = act('川舟', '中身を見る')
   transfer(g, rope.id, boat)
   show?.(g, 'ties', 30, 16)
-  return { g, boat, rope }
+  return { g, boat, rope, bagId: bag.id, shelfId: shelf.id }
 }

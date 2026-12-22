@@ -108,6 +108,7 @@ export function checkValley(count: number) {
   }
   const begins = performance.now()
   const templates = [0, 0, 0]
+  const benches: Record<string, number> = {}
   const local = parish()
   let minGroups = Infinity,
     maxGroups = 0,
@@ -258,7 +259,8 @@ export function checkValley(count: number) {
         const front = doors.get(h.id)!
         assert((a.y - h.y) * (front.y - h.y) < 0, '平時の家の奥にいない ' + h.id)
       }
-      checkRations(g, seed)
+      for (const [room, n] of Object.entries(checkRations(g, seed)))
+        benches[room] = (benches[room] ?? 0) + n
       checkCaches(g)
       checkWayfarers(g)
       checkArmory(g, seed)
@@ -343,6 +345,7 @@ export function checkValley(count: number) {
       farFood,
       longest,
       templates,
+      benches,
       population,
       minGroups,
       maxGroups,

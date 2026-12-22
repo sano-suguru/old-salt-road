@@ -1,7 +1,7 @@
 import { blades, toolFor, toolLabel, finishWithTool, sameTool, toolNote } from './tools'
 import { sleepingTorch } from './bedding'
 import { contact, extinguish } from './contacts'
-import { description, label, stack } from './catalog'
+import { defaultQuick, description, label, quickBinding, stack } from './catalog'
 import {
   accessible,
   equip,
@@ -141,10 +141,15 @@ function heal(g: Game, s: Stack): void {
 // 既存の登録欄と初期設定は従来の品目指定のまま読む。
 export function registerQuick(g: Game, index: number, id: string) {
   const s = g.player.items.find((row) => row.id === id)
-  if (!s || g.quick[index] === undefined) return
+  if (!s || !Number.isInteger(index) || index < 0 || index >= defaultQuick.length) return
+  // 初版の空の一覧は、実際に登録するまで保存内容を変えない。
+  if (g.quick.length === 0) {
+    g.quick = defaultQuick.map(() => '')
+    delete g.quickRefs
+  }
   g.quick[index] = s.item
   const refs = (g.quickRefs ??= g.quick.map(() => null))
-  refs[index] = s.item === 'flask' || description(s.item).slot ? s.id : null
+  refs[index] = quickBinding(s.item) === 'id' ? s.id : null
 }
 
 // 数字キーと持ち物画面で、同じ品（特に飲める革袋）を指す。

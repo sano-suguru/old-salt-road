@@ -103,6 +103,8 @@ const accepts: Record<string, string[]> = {
 
 type Room = {
   rack: string
+  // 保証武器のある最初の家だけ別の棚を使う。
+  firstRack?: string
   entrance?: string
   store?: boolean
   fixed?: string[]
@@ -121,7 +123,8 @@ const rooms: Record<string, Room> = {
     stock: ['plank', 'wood', 'nail', 'flint'],
   },
   小屋: {
-    rack: '武器架',
+    rack: '道具棚',
+    firstRack: '武器架',
     entrance: '薪置き',
     fixed: ['club'],
     stock: ['branch', 'wood', 'coat', 'flint'],
@@ -143,7 +146,8 @@ const rooms: Record<string, Room> = {
     stock: ['arrow', 'bolt', 'coat', 'shoes'],
   },
   塔: {
-    rack: '武器架',
+    rack: '道具棚',
+    firstRack: '武器架',
     entrance: '薪置き',
     fixed: ['greatsword'],
     stock: ['wood', 'torch', 'flint', 'coat'],
@@ -245,14 +249,16 @@ const rooms: Record<string, Room> = {
     stock: ['rope', 'plank', 'iron', 'nail'],
   },
   渡守小屋: {
-    rack: '武器架',
+    rack: '道具棚',
+    firstRack: '武器架',
     entrance: '旅袋',
     fixed: ['spear'],
     food: ['bread'],
     stock: ['flask', 'rope', 'torch'],
   },
   漁師宅: {
-    rack: '武器架',
+    rack: '道具棚',
+    firstRack: '武器架',
     entrance: '食器棚',
     fixed: ['sling'],
     food: ['fish', 'meat'],
@@ -336,7 +342,8 @@ export function furnish(
   }
   const plan = spec.entrance ? layout(home, !!spec.store, roll) : undefined
   const [x, y] = plan?.shelf ?? (name === '教会' ? [-4, 3] : [-2, -3.5])
-  const shelf = place('shelf', spec.rack, x, y, 1.5, 0.7)
+  const rack = first ? (spec.firstRack ?? spec.rack) : spec.rack
+  const shelf = place('shelf', rack, x, y, 1.5, 0.7)
   const containers = [shelf]
   if (spec.entrance && plan) {
     if (!plan.bed) containers.push(place('crate', '木箱', ...plan.chest, 1.6, 1.1))
