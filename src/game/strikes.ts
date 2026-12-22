@@ -110,7 +110,9 @@ export function wound(g: Game, a: Actor, damage: number, source: Pos = g.player,
   contact(g, material, at, (a.z ?? 0) + height, material === 'blood' ? from + Math.PI : from)
   const impactSound =
     material === 'metal'
-      ? '甲冑が鳴る'
+      ? a.hp
+        ? '甲冑が鳴る'
+        : '甲冑が崩れる'
       : material === 'stone'
         ? '石肌が欠ける'
         : a.hp
@@ -538,7 +540,7 @@ function flight(g: Game, shot: Shot) {
     const wood = shaftSurface(wall)
     noise = wood ? '木への着弾' : '石への着弾'
     contact(g, wood ? 'wood' : 'stone', shot, shot.z, heading + Math.PI)
-  } else if (target && body(target) === 'metal') noise = '鉄への着弾'
+  } else if (target && body(target) === 'metal') noise = target.hp ? '鉄への着弾' : '甲冑が崩れる'
   else if (target && body(target) === 'stone') noise = '石への着弾'
   sound(g, shot, noise, w.noiseM![1]!)
   // 矢尻は衝突面にあっても、手で抜ける軸は手前側に残る。

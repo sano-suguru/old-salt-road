@@ -227,3 +227,20 @@ it('22B　多数の屋根が同時に落ちても、破片だけを軽量の上�
   fragments(paint, g, camera)
   expect(box.mock.calls).toHaveLength(limit.low.debris)
 })
+
+for (const shot of [false, true])
+  it('08C　黒騎士の致命打の音と火花は一度、' + (shot ? '短弓5m' : '剣9m') + 'を保つ', () => {
+    const { g, p, a } = setup()
+    a.name = '黒騎士'
+    a.hp = 1
+    if (shot) {
+      g.shots.push({ x: p.x, y: p.y, floor: 0, dx: 0, dy: -1, z: 1, item: 'bow', range: 18 })
+      for (let i = 0; i < 10; i++) projectiles(g)
+    } else wound(g, a, 1)
+    expect(a.hp).toBe(0)
+    wound(g, a, 1)
+    expect(contacts(g).map((h) => h.material)).toEqual(['metal'])
+    expect(g.noises).toHaveLength(1)
+    expect(g.noises[0]).toMatchObject({ name: '甲冑が崩れる', radius: shot ? 5 : 9 })
+    expect(a.items.filter((s) => s.item === 'poleaxe')).toHaveLength(1)
+  })
