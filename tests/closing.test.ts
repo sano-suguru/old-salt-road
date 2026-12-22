@@ -1,3 +1,7 @@
+import { savedVillage } from './saveFixture'
+import { breakPart } from '../src/game/strikes'
+import { actions } from '../src/game/life'
+import { reach } from '../src/ui/interact'
 import { expect, test } from 'vitest'
 import { valley518 } from './valleyFixture'
 import { construct } from '../src/game/build'
@@ -9,7 +13,7 @@ import { advanceVillage } from '../src/game/village'
 import { parse } from '../src/save/check'
 import { changed, mapVersion } from '../src/world/district'
 import { lodging } from '../src/world/shelter'
-import { addProp, blocked, cartRadius, gap } from '../src/world/space'
+import { addProp, blocked, cartRadius, gap, inside } from '../src/world/space'
 
 function walk(g: Game, n: number, y = 0) {
   const input = { x: 0, y, run: false, guard: false, push: false, attack: false, aim: g.spawn }
@@ -163,4 +167,78 @@ test('11A　通れない補強戸に向かって足踏みせず、遠方でも�
   changed(g, gate)
   walk(g, 210)
   expect(distance(a, a.home)).toBeLessThan(0.1)
+})
+
+test('09・11B　窓枠を挟む時だけ寝具を使わず、直前と読込後の帰還先を守る', () => {
+  const old = full.props.find((b) => b.house === 'D-h0' && b.kind === 'bed')!
+  const g = start(
+    structuredClone({
+      ...full,
+      actors: [],
+      props: full.props.filter((b) => b.house === 'A-h3' || b === old),
+    }),
+    518,
+    '工兵',
+  )
+  const house = g.houses.find((h) => h.id === 'A-h3')!
+  const win = g.props.find((b) => b.kind === 'window' && b.house === house.id && b.x < house.x)!
+  const at = { x: win.x + 1.5, y: win.y + 0.5, floor: 0 }
+  const room = { ...at, x: at.x + 1.1 }
+  Object.assign(g.player, room)
+  g.player.items.push(stack('thread', 'cloth', 2), stack('straw', 'straw'))
+  construct(g, 'bed', at, 0)
+  walk(g, 180)
+  expect(g.notice).toBe('寝具を設置した')
+  const bed = g.props.find((b) => b.kind === 'bed' && distance(b, at) < 0.01)!
+  g.player.bed = old.id
+  const menu = actions(g, bed)
+  const outside = { ...pos(win), x: win.x - 0.45 }
+  Object.assign(g.player, outside)
+  expect(inside(g, g.player)).toBeUndefined()
+  expect(reach(g)).toContain(bed)
+  for (const choice of menu) choice.start()
+  expect(g.player.rest).toBe(0)
+  expect(g.player.bed).toBe(old.id)
+  const loaded = parse(JSON.stringify(g))
+  const same = loaded.props.find((b) => b.id === bed.id)!
+  const frame = loaded.props.find((b) => b.id === win.id)!
+  const options = () => actions(loaded, same).map((o) => o.name)
+  expect(options()).toEqual(['窓越しには使えない'])
+  expect(loaded.player.bed).toBe(old.id)
+  Object.assign(frame, { barred: true, reinforced: true, hp: 48 })
+  expect(reach(loaded)).not.toContain(same)
+  breakPart(loaded, frame, 24)
+  expect(reach(loaded)).toContain(same)
+  expect(options()).toEqual(['窓越しには使えない'])
+  // 板を割っても窓枠は残る。枠そのものが失われた保存では遮らない。
+  frame.hp = 0
+  expect(options()).toContain('1時間休む')
+  frame.hp = 24
+  Object.assign(loaded.player, room)
+  expect(inside(loaded, loaded.player)?.id).toBe(house.id)
+  actions(loaded, same)
+    .find((o) => o.name === 'ここを帰還先にする')!
+    .start()
+  expect(parse(JSON.stringify(loaded)).player.bed).toBe(same.id)
+  actions(loaded, same)[0]!.start()
+  expect(loaded.player.rest).toBeGreaterThan(0)
+})
+
+test('09　家の外でも窓を挟まなければ休息と帰還先の指定ができる', () => {
+  const g = savedVillage()
+  const bed = {
+    ...g.props[0]!,
+    kind: 'bed' as const,
+    id: 'bed',
+    name: '寝具',
+    hp: 20,
+    items: [],
+    x: g.player.x + 1,
+  }
+  g.props = [bed]
+  const menu = actions(g, bed)
+  menu.find((o) => o.name === 'ここを帰還先にする')!.start()
+  menu[0]!.start()
+  expect(g.player.bed).toBe(bed.id)
+  expect(g.player.rest).toBeGreaterThan(0)
 })
