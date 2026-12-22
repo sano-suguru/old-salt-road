@@ -1,3 +1,4 @@
+import { woodpile } from './woodpile'
 import { foldedStack, countertop, littleKey } from './dressings'
 import { bedstead } from './bedding'
 import { tap } from './tavern'
@@ -545,7 +546,8 @@ export function furniture(p: Paint, b: Prop, home?: House) {
       bedstead(p, b, home)
       break
     case 'crate':
-      if (b.name === '薪置き') logStand(p, b)
+      if (b.id.endsWith('-fuel')) woodpile(p, b)
+      else if (b.name === '薪置き') logStand(p, b)
       else if (
         home?.history &&
         b.id.startsWith(home.id + '-') &&

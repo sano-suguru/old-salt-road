@@ -1,6 +1,7 @@
 import { it, expect } from 'vitest'
 import type { House } from '../src/game/model'
 import { roofline } from '../src/game/roofline'
+import { generatorVersion } from '../src/world/version'
 import { homestead } from '../src/view/homestead'
 import { Paint } from '../src/view/paint'
 import { mat } from '../src/view/palette'
@@ -31,7 +32,7 @@ it('14　持ち出した棟の両輪が敷居から道まで続き、切り取�
     signs.add(front)
     for (const cut of [false, true]) {
       p.count = 0
-      homestead(p, h, cut, true, true)
+      homestead(p, h, cut, generatorVersion)
       const inner = vertices(p, 0x785433)
       const outer = vertices(p, 0x624329)
       const end = vertices(p, 0x805f40)
@@ -58,7 +59,7 @@ it('03　泥の足跡と薪は実際の裏木戸側、旧版の農家は戸の�
     const door = world.props.find((b) => b.house === h.id && b.name === '裏木戸')!
     for (const rear of [false, true]) {
       p.count = 0
-      homestead(p, h, true, true, rear)
+      homestead(p, h, true, rear ? generatorVersion : 9)
       const prints = vertices(p, 0x5d4532)
       const facing = Math.sign(door.y - h.y) * (rear ? 1 : -1)
       expect(prints.length).toBe(24)
