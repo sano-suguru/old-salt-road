@@ -223,7 +223,11 @@ export class Batch {
       a.set(this.data)
       this.data = a
     }
-    this.data.set(other.data.subarray(0, other.count * stride), this.count * stride)
+    const vertices = other.count * stride
+    this.data.set(
+      other.data.length === vertices ? other.data : other.data.subarray(0, vertices),
+      this.count * stride,
+    )
     this.count += other.count
   }
   quad(
@@ -251,18 +255,28 @@ export class Batch {
       this.data = d
     }
     const a = this.data
-    let i = this.count++ * stride
-    for (let j = 0; j < 4; j++) {
-      const f = j % 2,
-        g = j >> 1
-      a[i++] = x + f * ax + g * bx
-      a[i++] = y + f * ay + g * by
-      a[i++] = z + f * az + g * bz
-      a[i++] = m
-      a[i++] = c
-      a[i++] = f * u
-      a[i++] = g * v + (m === mat.road ? 0.5 - v * 0.5 : 0)
-    }
+    const i = this.count++ * stride
+    const top = m === mat.road ? 0.5 - v * 0.5 : 0
+    // 4頂点の共通値を一度だけ決める。片側の辺が極端に短い面でも
+    // 四隅の和の順序を揃え、隣接する面と同じ画素へ丸める。
+    a[i] = x
+    a[i + 1] = y
+    a[i + 2] = z
+    a[i + 7] = x + ax
+    a[i + 8] = y + ay
+    a[i + 9] = z + az
+    a[i + 14] = x + bx
+    a[i + 15] = y + by
+    a[i + 16] = z + bz
+    a[i + 21] = x + ax + bx
+    a[i + 22] = y + ay + by
+    a[i + 23] = z + az + bz
+    a[i + 3] = a[i + 10] = a[i + 17] = a[i + 24] = m
+    a[i + 4] = a[i + 11] = a[i + 18] = a[i + 25] = c
+    a[i + 5] = a[i + 19] = 0
+    a[i + 12] = a[i + 26] = u
+    a[i + 6] = a[i + 13] = top
+    a[i + 20] = a[i + 27] = v + top
   }
 }
 

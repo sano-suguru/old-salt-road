@@ -1,4 +1,4 @@
-import { height } from '../world/elevation'
+import { vertexHeight as height } from '../world/elevation'
 import type { Paint } from './paint'
 
 // 不動の背景では組み直した時だけ変換する。動くものは補間・接地後の座標。
@@ -7,8 +7,11 @@ function raise(a: Float32Array, stride: number, count: number, start = 0) {
   const end = start + stride * count
   for (let i = start; i < end; i += stride) a[i + 2] = a[i + 2]! + height(a[i]!, a[i + 1]!)
 }
-export function raiseLand(p: Paint) {
-  raise(p.data, 7, p.count * 4)
+// 地形補正済みの川面だけを飛ばす。舟や井戸の水はその後ろに並ぶ。
+export function raiseLand(p: Paint, fixedStart = 0, fixedCount = 0) {
+  const end = fixedStart + fixedCount
+  if (fixedStart) raise(p.data, 7, fixedStart * 4)
+  raise(p.data, 7, (p.count - end) * 4, end * 28)
   for (const group of [p.people, p.player, p.distant]) raise(group.data, 16, group.count)
   if (p.planes) raise(p.planes.data, 12, p.planes.count, 4)
   raise(p.lamps, 4, p.used)

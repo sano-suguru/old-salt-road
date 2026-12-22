@@ -5,7 +5,7 @@ import { traceShot } from '../src/game/airspace'
 import { projectiles, strike } from '../src/game/strikes'
 import { start } from '../src/game/simulation'
 import { parse } from '../src/save/check'
-import { altitude, height, rise, scarp } from '../src/world/elevation'
+import { altitude, height, rise, scarp, vertexHeight } from '../src/world/elevation'
 import { at, centre, water } from '../src/world/terrain'
 import { barrier, blocked, move, nearby, intercept } from '../src/world/space'
 import { pick } from '../src/view/aim'
@@ -142,5 +142,15 @@ test('16A 旧版の地表と天気、新版の崖を保存。種518の晴雨と�
       actual += old.weather[0]
     }
     expect(actual).toBe(days)
+  }
+})
+
+test('13・22 北の平場と縁で描画用の高さが足元と一致する', () => {
+  for (const x of [0, 0.11, 15.1234, 302.567, 439.88, 639.99, 640, 640.01, 1390]) {
+    for (const y of [303.99, 304, 383.523, 448, 470.456, 607.99, 608, 608.01]) {
+      const u = Math.fround(x),
+        v = Math.fround(y)
+      expect(vertexHeight(u, v)).toBe(height(u, v))
+    }
   }
 })

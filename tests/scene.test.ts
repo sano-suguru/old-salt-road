@@ -1,3 +1,4 @@
+import { valley518 } from './valleyFixture'
 import { waysideTree } from '../src/view/woodland'
 import { mat } from '../src/view/palette'
 import { Motion, Budget } from '../src/view/motion'
@@ -197,4 +198,39 @@ it('20D 夕暮れに人物と手元だけが空の光を受け、地中や昼に
   g.player.floor = -1
   draw(g, camera)
   expect(values).toEqual([0, 0.5, 1, 0.86, 0])
+})
+
+const sameWater = (a: Float32Array | undefined, b: Float32Array) =>
+  a?.length === b.length && a.every((v, k) => v === b[k])
+
+it('20C・22 林の渡しと石橋の岸で、地形を再利用しても水を重ねず、標高を一度だけ足す', () => {
+  const g = start(valley518(), 518, '従士')
+  const camera = { x: 444, y: 474, k: 12, angle: 30, alpha: 0, low: false }
+  let actual: Float32Array | undefined
+  let wet: Float32Array | undefined
+  const draw = compose((p, _o, _c, _day, _fog, _lamps, _t, bg, _h0, _h1, _w, _b, _m, _n, i, j) => {
+    if (bg) actual = bg.data.slice(0, bg.count * 28)
+    wet = p.data.slice(i! * 28, j! * 28)
+  })
+  function compare() {
+    Object.assign(g.player, { x: camera.x, y: camera.y })
+    g.weather = '晴れ'
+    draw(g, camera)
+    actual = wet = undefined
+    // 足元を変えずに天候だけ変わる。枝・建物は描き直し、川は同じ場所。
+    g.weather = '雨'
+    draw(g, camera)
+    compose((...a) => {
+      const bg = a[7]!
+      const surface = a[0].data.slice(a[14]! * 28, a[15]! * 28)
+      expect(surface.length).toBeGreaterThan(280)
+      expect(sameWater(wet, surface)).toBe(true)
+      expect(sameWater(actual, bg.data.subarray(0, bg.count * 28))).toBe(true)
+    })(g, camera)
+  }
+  compare()
+  Object.assign(camera, { x: 563, y: 1500, angle: 210, k: 16, low: true })
+  compare()
+  Object.assign(camera, { angle: 30, k: 24 })
+  compare()
 })
