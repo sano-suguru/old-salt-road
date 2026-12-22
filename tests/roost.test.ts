@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { generate } from '../src/world/land'
-import { checkRoost, roost } from '../src/world/roost'
+import { checkRoost, roost, towerRemains } from '../src/world/roost'
 import { at } from '../src/world/terrain'
 import { addProp, blocked } from '../src/world/space'
 import { distance } from '../src/game/model'
@@ -57,6 +57,7 @@ test('厩の候補が塞がっても門と西門の位置・個体数を保っ�
       items: [],
     })
   roost(g, 518)
+  towerRemains(g)
   checkRoost(g)
   expect(g.props.find((p) => p.name === '厩')!.y).toBeGreaterThan(424)
   expect(g.props.find((p) => p.name === '西門の軒')).toEqual(old)

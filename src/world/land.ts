@@ -15,7 +15,7 @@ import { bridgehead, checkBridgehead, villageRole } from './bridgehead'
 import { cellars, checkCellars } from './cellars'
 import { inlets, checkInlets } from './inlets'
 import { furnace, checkFurnace } from './furnace'
-import { roost, checkRoost } from './roost'
+import { roost, checkRoost, towerRemains } from './roost'
 import { hunt, checkHunt } from './hunt'
 import { InvalidLayout, recordMove, surveyLayout } from './alternative'
 import design from '../../data/design.json'
@@ -774,6 +774,7 @@ function create(seed: number) {
   gather(g, seed, groups)
   const facilities = yards(g, seed, streets, groups)
   meadow(g, seed)
+  towerRemains(g)
   checkClusters([...groups, ...facilities])
   checkGatheringSites(g)
   checkAmbush(g)
