@@ -2,6 +2,7 @@ import design from '../../data/design.json'
 import { distance, region, type Land, type Pos } from '../game/model'
 import { InvalidLayout } from './alternative'
 import { path } from './approach'
+import { canUnpack } from './wayfarers'
 import { barrier, blocked } from './space'
 import { checkRidge } from './ridge'
 import { at } from './terrain'
@@ -67,15 +68,29 @@ export function checkRoadside(g: Land) {
       )
         throw new InvalidLayout('近道の痕跡が途切れています ' + key)
       if (midway) marked = true
-      if (objects.has(key + '-chest')) {
-        const guards = g.actors.filter(
-          (a) => distance(a, trace) < 7 && a.id.startsWith(region(a) + '-dead'),
-        )
-        if (guards.length < 2) throw new InvalidLayout('街道の死者がいない ' + key)
-        for (const actor of guards) path(g, '街道の死者 ' + key, [actor, trace])
-      }
     }
     checkInterval(mileage(road, road.at(-1)!))
     if (!marked) throw new InvalidLayout('近道の痕跡がない ' + id)
+  }
+  const seen = new Set<string>()
+  for (const { id } of design.regions) {
+    const boxes = [...objects.values()].filter((b) => b.id.endsWith('-chest') && region(b) === id)
+    const count = design.roads.filter((r) => r.ends.includes(id)).length
+    if (boxes.length !== count) throw new InvalidLayout('街道の荷がない ' + id)
+    let total = 0
+    for (const b of boxes) {
+      const trace = objects.get(b.id.replace(/chest$/, 'trace'))
+      if (!trace || !canUnpack(g, trace, b)) throw new InvalidLayout('街道の荷に届かない ' + b.id)
+      const guards = g.actors.filter((a) => a.id.startsWith(id + '-dead') && distance(a, trace) < 7)
+      if (!guards.length || guards.length > 3) throw new InvalidLayout('街道の死者の人数 ' + b.id)
+      for (const a of guards) {
+        if (seen.has(a.id) || region(a) !== id || distance(a, b) < 3 || distance(a, b) > 9)
+          throw new InvalidLayout('見張りの位置 ' + a.id)
+        path(g, '街道の死者 ' + b.id, [a, trace])
+        seen.add(a.id)
+        total++
+      }
+    }
+    if (total !== count * 2) throw new InvalidLayout('街道の死者が不足 ' + id)
   }
 }

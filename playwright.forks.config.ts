@@ -5,7 +5,13 @@ const baseURL = `http://127.0.0.1:${port}`
 export default defineConfig({
   ...standard,
   timeout: 300000,
-  testMatch: ['forks.gallery.ts', 'clues.gallery.ts', 'placard.gallery.ts', 'crown.gallery.ts'],
+  testMatch: [
+    'forks.gallery.ts',
+    'clues.gallery.ts',
+    'placard.gallery.ts',
+    'crown.gallery.ts',
+    'wayfarers.gallery.ts',
+  ],
   outputDir: 'coverage/forks',
   use: { ...standard.use, baseURL },
   webServer: {

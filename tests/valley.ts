@@ -1,3 +1,4 @@
+import { checkWayfarers } from './wayfarers'
 import { checkCaches } from './caches'
 import { checkCorners } from './corners'
 import { checkRations } from './rations'
@@ -184,6 +185,7 @@ export function checkValley(count: number) {
       }
       checkRations(g, seed)
       checkCaches(g)
+      checkWayfarers(g)
       checkArmory(g, seed)
       checkOrchards(g, seed)
       farWater = Math.max(farWater, metrics.water)
