@@ -7,7 +7,11 @@ function raise(a: Float32Array, stride: number, count: number, start = 0) {
   const end = start + stride * count
   for (let i = start; i < end; i += stride) a[i + 2] = a[i + 2]! + height(a[i]!, a[i + 1]!)
 }
-// 地形補正済みの川面だけを飛ばす。舟や井戸の水はその後ろに並ぶ。
+// 手や目の面を前回から再利用できるよう、一体分ずつ先に補正する。
+export function raiseFaces(p: Paint, start: number) {
+  raise(p.data, 7, (p.count - start) * 4, start * 28)
+}
+// 地形補正済みの人物と川面を飛ばす。舟や井戸の水はその後ろに並ぶ。
 export function raiseLand(p: Paint, fixedStart = 0, fixedCount = 0) {
   const end = fixedStart + fixedCount
   if (fixedStart) raise(p.data, 7, fixedStart * 4)

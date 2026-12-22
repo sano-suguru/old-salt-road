@@ -61,6 +61,7 @@ export function addProp(g: Land, p: Prop) {
     layout.revision++
     if (structural(p)) layout.added.push(p)
   }
+  if (p.kind === 'bag') drops.set(g.props, (drops.get(g.props) ?? 0) + 1)
   g.props.push(p)
   // 落ちた矢や建材の追加で毎回全域を作り直さない。移動済みなら次の検索で
   // 従来どおり登録順を戻し、同距離の遮蔽物の優先順位を保持する。
@@ -290,6 +291,13 @@ function unregister(cells: Cells, b: Prop) {
 const removed = new WeakMap<Prop[], number>()
 export function propRevision(g: Land) {
   return g.props.length + (removed.get(g.props) ?? 0)
+}
+
+// 命中した矢・壊れた壁から出た板・足元の荷は毎回描く。袋の追加だけなら
+// 建物と日陰を焼き直さない。直後の建築や配列への直接追加は従来どおり検出。
+const drops = new WeakMap<Prop[], number>()
+export function sceneryRevision(g: Land) {
+  return propRevision(g) - (drops.get(g.props) ?? 0)
 }
 
 export function clearBag(g: Land, b: Prop) {
