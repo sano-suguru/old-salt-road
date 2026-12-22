@@ -4,6 +4,9 @@
   --gold: #edc585;
   --ink: #151e1e;
   --line: #ae926456;
+  /* 操作中に字幕が増減しても、マウスの下のボタンを動かさない。 */
+  --strip: min(8.33vh, max(2rem, 30px));
+  --sheet-height: calc(100vh - 2 * var(--strip));
   font-family: 'Noto Serif CJK JP', 'Yu Mincho', serif;
   color: var(--ivory);
   background: #080c0e;
@@ -334,7 +337,6 @@ label {
 #warning {
   left: 50%;
   transform: translateX(-50%);
-  max-width: 60vw;
   text-align: center;
 }
 @media (max-width: 1000px), (max-height: 610px) {
@@ -365,7 +367,9 @@ label {
   }
 }
 #danger {
-  bottom: 0.5vh;
+  bottom: 0;
+  left: 1vw;
+  max-width: 68vw;
   background: #421915f5;
   border-color: #ff9873;
   color: #ffdfb0;
@@ -373,8 +377,70 @@ label {
   z-index: 4;
 }
 #warning {
-  top: 1vh;
+  top: 0;
+  max-width: 98vw;
+  width: max-content;
+  z-index: 5;
   color: #ffdf9d;
+}
+/* パネルの上に通知、下に危険な音と体力。背景に時刻や操作案内の端を残さない。 */
+#menu:not(.title) .panel:not(.defeat) {
+  max-height: min(90vh, var(--sheet-height));
+}
+#hud:has(+ #menu:not(:empty)) > div:not(#state),
+#hud:has(+ #menu.pause, + #menu .defeat) #state,
+#menu:not(:empty) ~ #messages #notice:has(.inscription) {
+  display: none;
+}
+#menu:not(:empty) ~ #messages {
+  left: 1vw;
+  width: 98vw;
+  top: 0;
+}
+/* 復旧待ちでも保存中と書き込み結果を隠さない。 */
+#menu.pause ~ #messages:has(+ #warning:not(:empty)) {
+  top: auto;
+  bottom: 0;
+}
+#menu:not(:empty) ~ #messages #notice,
+#warning,
+#danger,
+#hud:has(+ #menu:not(:empty)) #state {
+  padding: 0.2em 0.55em;
+  font-size: min(0.91rem, 2.4vw, calc(0.52 * var(--strip)));
+  line-height: 1.3;
+}
+#hud:has(+ #menu:not(:empty)) #state {
+  position: fixed;
+  bottom: 0;
+  right: 1vw;
+  color: #ffdfb0;
+}
+@media (max-height: 500px) {
+  #menu:not(.title) .panel:not(.bags, .map, .defeat) {
+    padding: 0.65em 1em;
+    font-size: min(1rem, 4.6vh, 2.6vw);
+    scrollbar-color: var(--gold) var(--ink);
+  }
+  .pause-sheet p {
+    margin-block: 0.22em;
+    line-height: 1.4;
+  }
+  #menu:not(.title) .panel:not(.bags, .map, .defeat) .top {
+    margin: 0 0 0.5em;
+    padding-bottom: 0.3em;
+  }
+  #menu:not(.title) .panel:not(.bags, .map, .defeat) h2 {
+    margin: 0;
+    font-size: 1.2em;
+  }
+  #menu:not(.title) .panel:not(.bags, .map, .defeat) .choices {
+    margin: 0.5em 0;
+    gap: 0.3em;
+  }
+  #menu:not(.title) .panel:not(.bags, .map, .defeat) button {
+    padding: 0.35em 0.55em;
+  }
 }
 [hidden] {
   display: none !important;
