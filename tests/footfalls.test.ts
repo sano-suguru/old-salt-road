@@ -152,3 +152,35 @@ test('02 元衛兵の具足、走る死者の駆け足。攻撃が始まった�
   g.tick += 49
   expect(listen(g, 30, 0, 0)).toBe('')
 })
+
+test('06・20　片足を引く歩調の長い一歩でも字幕が瞬かず、止まれば一歩で消える', () => {
+  for (const name of ['元衛兵', '歩く死者', '走る死者'])
+    for (const stride of [1, 2, 3, 4]) {
+      const g = yard()
+      const a = g.actors[0]!
+      a.name = name
+      a.moving = true
+      g.tick = 28
+      listen(g, 30, 0, 0)
+      let last = 0,
+        count = 0
+      const text = name === '元衛兵' ? '具足の音' : '足を引きずる'
+      for (; g.tick < 180;) {
+        const before = g.tick
+        g.tick += stride
+        const steps = footfalls(g, before)
+        if (steps.length) {
+          last = g.tick
+          count++
+        }
+        const words = listen(g, 30, 0, 0)
+        expect(words, name + ' ' + g.tick + ' ' + stride).toEqual(last ? '左奥・' + text : '')
+        if (last) expect(listen(g, 30, 0, 0, true)).toBe('')
+      }
+      expect(count).toBeGreaterThanOrEqual(9)
+      a.moving = false
+      g.tick = last + 18
+      expect(listen(g, 30, 0, 0)).toBe('')
+      expect(g.noises).toEqual([])
+    }
+})
