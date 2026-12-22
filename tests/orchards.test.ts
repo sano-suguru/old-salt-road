@@ -1,3 +1,4 @@
+import { checkRampart } from '../src/world/rampart'
 import { expect, test } from 'vitest'
 import { orchard, checkGatheringSites } from '../src/world/orchards'
 import { checkInlets } from '../src/world/inlets'
@@ -51,4 +52,13 @@ test('16B　湧水で堤か桟橋から舟小屋までの道が塞がる案を�
     relocate(g, spring, { ...home, x: home.x + 5.4, y: home.y + y })
     expect(() => checkInlets(g)).toThrow(reason)
   }
+})
+
+test('01C　門の正面を空けても荷車を切り返せない門前の水場を拒否する', () => {
+  const g = valley518()
+  const spring = g.props.find((b) => b.id === 'B-town-1')!
+  const home = centre('B')
+  checkRampart(g)
+  relocate(g, spring, { ...home, x: home.x - 4.4, y: home.y + 30.2 })
+  expect(() => checkRampart(g)).toThrow('切り返し')
 })

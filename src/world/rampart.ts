@@ -69,6 +69,12 @@ export function checkRampart(g: Land) {
     throw new InvalidLayout('城門の開口が不正')
   for (const side of sides) {
     const x = (offset: number) => town.x + side * offset
+    // 門が閉じていたら10 m後退して左右に切り返す。門前の水場にも車輪を取られない。
+    for (let offset = 0; offset <= 11; offset += 0.5) {
+      const y = gateY + 10
+      if (blocked(g, at(x(offset), y), cartRadius) || blocked(g, at(x(offset), y + 1.25)))
+        throw new InvalidLayout('門前の荷車の切り返し')
+    }
     const wing = nearby(g, at(x(4), gateY), 0).find((b) => b.kind === 'stone')
     const rubble = nearby(g, at(x(turn), gateY), 0).find((b) => b.kind === 'stone')
     const wall = g.props
