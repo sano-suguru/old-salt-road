@@ -183,3 +183,73 @@ it('09A 兎は被弾で耳を伏せ、横臥すると尾を残す。点滅と血
     expect(fallen.some((face) => face[9] === tone(0xfce3a4, 1.13))).toBe(true)
   }
 })
+
+it('06・20　閉じた戸の向こうや別の階に予告を出さない。倒れた瞬間にも消える', () => {
+  const { a, g, p } = fixture('人狼')
+  g.player.x += 1
+  a.windup = 12
+  a.combat = { beast: true, victim: g.player.id }
+  const door = {
+    id: 'door',
+    name: '木戸',
+    kind: 'door' as const,
+    hp: 40,
+    x: 100.5,
+    y: 100,
+    w: 0.15,
+    h: 1.5,
+    floor: 0,
+    items: [],
+    open: false,
+  }
+  g.props.push(door)
+  const marks = () => {
+    p.faces = []
+    telegraph(p, g, a)
+    return p.faces
+  }
+  expect(marks()).toHaveLength(0)
+  door.open = true
+  expect(marks().some((f) => f[10] === mat.ring)).toBe(true)
+  a.floor = -1
+  expect(marks()).toHaveLength(0)
+  a.floor = 0
+  a.hp = 0
+  expect(marks()).toHaveLength(0)
+  a.hp = 50
+  a.windup = 0
+  expect(marks()).toHaveLength(0)
+})
+
+it('08　目の前の一人を狙う打撃では構えた方向の左右にも届く縁を描く', () => {
+  for (const [name, reach] of [
+    ['人狼', 1.45],
+    ['死んだ猟犬', 1.2],
+    ['元衛兵', 1.1],
+    ['這う死者', 1.1],
+  ] as const) {
+    const { g, p, a } = fixture(name)
+    a.windup = 4
+    a.combat = { victim: g.player.id }
+    g.player.x += 1
+    const marks = () => {
+      p.faces = []
+      telegraph(p, g, a)
+      return p.faces.filter((f) => f[10] === mat.warning)
+    }
+    const strokes = marks()
+    for (const side of [-1, 1])
+      expect(
+        strokes.some((f) => {
+          const dx = f[0] + (f[3] + f[6]) / 2 - a.x,
+            dy = f[1] + (f[4] + f[7]) / 2 - a.y
+          return dx > 0.65 && side * dy > 0.45 && Math.hypot(dx, dy) <= reach
+        }),
+        name,
+      ).toBe(true)
+    g.player.x += 2
+    expect(marks()).toEqual(strokes)
+    a.combat.victim = 'other'
+    expect(marks()).toHaveLength(2)
+  }
+})
