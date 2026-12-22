@@ -28,18 +28,21 @@ function fruit(p: Paint, x: number, y: number, z: number, summer: boolean) {
 }
 
 // 手前にある枝のうち、実際に人に重なる範囲だけを抜く。元の葉の模様と座標を残す。
-function aperture(p: Paint, focus: Pos, threats: readonly Pos[]) {
+export function aperture(p: Paint, focus: Pos, threats: readonly Pos[]) {
   const base = p.hills ? height(focus.x, focus.y) : 0
   const lateral = (x: number, y: number) => (x - focus.x) * p.cos - (y - focus.y) * p.sin
+  const ahead = (x: number, y: number) => (x - focus.x) * p.sin + (y - focus.y) * p.cos
   const up = (x: number, y: number, z: number) =>
-    (z + (p.hills ? height(x, y) - base : 0)) * cosB -
-    ((x - focus.x) * p.sin + (y - focus.y) * p.cos) * sinB
+    (z + (p.hills ? height(x, y) - base : 0)) * cosB - ahead(x, y) * sinB
+  // 幹が人物の奥にある時は、奥の幹と枝を残して手前に張り出した分だけを退ける。
+  let rear = -0.36
   let l = -0.58,
     r = 0.58,
     b = 0.22,
     t = 1.88
   // 見えている相手がこの木の下で攻撃を構えた場合は、そちらへも広げる。
   for (const a of threats) {
+    rear = Math.min(rear, ahead(a.x, a.y) - 0.42)
     const u = lateral(a.x, a.y),
       v = up(a.x, a.y, 0)
     l = Math.min(l, u - 0.74)
@@ -83,10 +86,10 @@ function aperture(p: Paint, focus: Pos, threats: readonly Pos[]) {
     segment(0, Math.min(1, a, d))
     segment(Math.max(0, a, d), 1)
   }
-  function blocks(x: number, y: number, z: number, margin: number) {
+  function blocks(x: number, y: number, z: number, margin: number, vertical = margin) {
     const off = lateral(x, y),
       rise = up(x, y, z)
-    return off + margin > l && off - margin < r && rise + margin > b && rise - margin < t
+    return off + margin > l && off - margin < r && rise + vertical > b && rise - vertical < t
   }
   function fringe(
     x: number,
@@ -136,7 +139,7 @@ function aperture(p: Paint, focus: Pos, threats: readonly Pos[]) {
     portion(u, v, 0, (top - t) / (h * cosB))
     portion(u, v, (top - b) / (h * cosB), 1)
   }
-  return { fringe, blocks, twig }
+  return { fringe, blocks, twig, before: (x: number, y: number) => ahead(x, y) > rear }
 }
 export function appleTree(
   p: Paint,

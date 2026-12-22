@@ -1,8 +1,54 @@
+import { aperture } from './pippin'
+import type { Pos } from '../game/model'
 import { type Paint, beam, dark, tau, tone } from './paint'
 import { mat, noise } from './palette'
 
+// 最後の面を草のシートの指定枠へ移す。影も本体と同じ切り抜きになる。
+function frame(p: Paint, id: number, columns: number) {
+  const u = (id % columns) / columns,
+    v = Math.floor(id / columns) / columns
+  const a = p.data,
+    first = (p.count - 1) * 28
+  a[first + 5] = a[first + 19] = u
+  a[first + 12] = a[first + 26] = u + 1 / columns
+  a[first + 6] = a[first + 13] = v
+  a[first + 20] = a[first + 27] = v + 1 / columns
+}
+
+// 32角の枠は4〜6が樅の枝、7が梢、8〜10が広葉、11が柳の糸、12が落葉。
+function spray(
+  p: Paint,
+  gap: ReturnType<typeof aperture> | undefined,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  c: number,
+  id: number,
+) {
+  if (gap?.before(x, y) && gap.blocks(x, y, z + h / 2, Math.abs(w) * 0.45, h * 0.39)) return
+  p.sprite(x, y, z, w, h, c, mat.grass, 0.25)
+  frame(p, id, 4)
+}
+
+// 各段の枝の向きをまとめておき、樅ごとのねじれだけを根元で加える。
+const rays = Array.from({ length: 25 }, (_, i) => {
+  const a = ((i % 5) * tau) / 5 + Math.floor(i / 5) * 1.25
+  return { cos: Math.cos(a), sin: Math.sin(a) }
+})
+
 // 枝の頂点や根は伐採判定のある幹を基準にし、遮蔽時も幹の位置を残す。
-export function waysideTree(p: Paint, x: number, y: number, name: string, cut: boolean) {
+export function waysideTree(
+  p: Paint,
+  x: number,
+  y: number,
+  name: string,
+  cut: boolean,
+  focus?: Pos,
+  threats?: readonly Pos[],
+) {
+  const gap = cut ? aperture(p, focus ?? { x, y, floor: 0 }, threats ?? []) : undefined
   const seed = Math.round(x * 16 + y * 37),
     r = noise(seed, 39),
     fir = name === '樅',
@@ -11,17 +57,38 @@ export function waysideTree(p: Paint, x: number, y: number, name: string, cut: b
     bark = willow ? 0x685345 : beam,
     far = !cut && p.farTree(x, y),
     width = 0.27 + r * 0.17
-  p.box(x, y, -0.07, width, width, cut ? 1.66 : h * (fir ? 0.94 : 0.65), bark, mat.wood)
+  const trunk = h * (fir ? 0.68 : 0.65)
+  const obstruction = gap?.before(x, y) ? gap : undefined
+  const lowered = obstruction?.blocks(x, y, trunk * 0.5, width * 0.75, trunk * 0.42)
+  p.box(x, y, -0.07, width, width, lowered ? 0.63 : trunk, bark, mat.shake)
+  const radius = 1.06 + noise(seed, 344) * 0.92
+  p.quad(
+    x - radius,
+    y - radius,
+    -0.066,
+    radius * 2,
+    0,
+    0,
+    0,
+    radius * 2,
+    0,
+    willow ? 0x6a7e57 : fir ? 0x665f42 : 0x92704a,
+    mat.grass,
+    0.25,
+    0.25,
+  )
+  frame(p, 12, 4)
   for (let i = 0; i < 5; i++) {
     if (far && i % 2) continue
     const a = (i * tau) / 5 + r,
       u = Math.cos(a),
       v = Math.sin(a)
     p.rod(x, y, 0.34, 0.55 * u, 0.55 * v, -0.36, 0.14, bark)
-    if (cut) {
-      p.rod(x, y, 1.42, 0.44 * u, 0.44 * v, 0.36, 0.1, bark)
+    if (lowered) {
+      p.rod(x, y, 0.47, 0.26 * u, 0.26 * v, 0.18, 0.08, bark)
       continue
     }
+    if (obstruction) continue
     if (fir) {
       p.rod(x, y, h * 0.37, 0.76 * u, 0.76 * v, -0.23, 0.09, dark)
     } else {
@@ -29,17 +96,12 @@ export function waysideTree(p: Paint, x: number, y: number, name: string, cut: b
       p.rod(x + u * 0.72, y + v * 0.72, h * 0.71, u * 0.67, v * 0.67, h * 0.09, 0.13, bark)
     }
   }
-  if (cut) {
-    if (fir) {
-      for (let level = 0; level < 3; level++)
-        p.sprite(x, y, h * (0.18 + level * 0.24), 4 - level * 1.2, h * 0.47, 0x4e7760, mat.fringe)
-    } else p.sprite(x, y, h - 2.42, 5.33, 4.39, willow ? 0x899747 : 0x71913d, mat.fringe)
-    return
-  }
   // 葉の群れに水平断面を通し、太陽の側から見ても枝葉の厚みを保つ。
+  const shape = noise(seed, 23)
   for (let i = 0; i < 3; i++) {
-    const span = fir ? (1.97 - i * 0.48) * (0.9 + r * 0.23) : 2.27 - i * 0.28,
-      z = h * (fir ? 0.39 + 0.21 * i : 0.64 + 0.136 * i)
+    const span = fir ? (1.45 - i * 0.43) * (0.7 + shape * 0.38) : 2.27 - i * 0.28,
+      z = h * (fir ? 0.38 + 0.22 * i : 0.64 + 0.136 * i)
+    if (gap?.blocks(x, y, z, span, span * 0.58)) continue
     p.quad(
       x - span,
       y - span,
@@ -50,35 +112,60 @@ export function waysideTree(p: Paint, x: number, y: number, name: string, cut: b
       0,
       span * 2,
       0,
-      fir ? 0x345043 : willow ? 0x728346 : 0x587334,
+      fir ? 0x283e36 : willow ? 0x728346 : 0x587334,
       mat.leaf,
     )
   }
+  const height = 0.86 + 0.29 * noise(seed, 24)
   if (fir) {
-    // 階段状の枝張り。各段の重なりに暗い枝葉を残す。
-    const leaf = r < 0.37 ? 0x355447 : 0x405f3d
+    // 幹の太い所が足元より下でも、先細りの部分だけ胸に重なる距離がある。
+    if (!lowered && !obstruction?.blocks(x, y, h * 0.755, 0.1, h * 0.12))
+      p.rod(x, y, h * 0.62, 0, 0, h * 0.27, 0.123, bark)
+    const bare = noise(seed, 81),
+      cs = Math.cos(r),
+      sn = Math.sin(r)
+    const leaf = r < 0.34 ? 0x507454 : r < 0.73 ? 0x56774c : 0x42675c
+    // 枝元を各段の幹へ、枝先を光の入る外へ向ける。
     for (let level = 0; level < 5; level++) {
-      const span = (1.1 - level * 0.2) * (0.9 + r * 0.25),
-        z = h * (0.22 + level * 0.15)
-      for (let i = 0; i < 6; i += far ? 2 : 1) {
-        const a = (i * tau) / 6 + level * 1.25 + r,
-          u = Math.cos(a),
-          v = Math.sin(a)
-        p.sprite(
-          x + u * span,
-          y + v * span,
-          z + noise(seed + level, i) * 0.3,
-          (0.38 + span * 1.18) * (far ? 1.13 : 1),
-          h * 0.28,
-          tone(leaf, 0.81 + level * 0.09 - u * 0.18 + v * 0.09),
-          mat.leaf,
+      const span = (2.14 - level * 0.36) * (0.67 + shape * 0.46),
+        z = h * (0.41 + level * 0.123 + bare * (4 - level) * 0.033)
+      for (let i = 0; i < 5; i += far ? 2 : 1) {
+        const ray = rays[level * 5 + i]!,
+          u = ray.cos * cs - ray.sin * sn,
+          v = ray.sin * cs + ray.cos * sn,
+          spread = noise(seed + level, i),
+          length = Math.min(2.21, span * (0.84 + spread * 0.33)),
+          extent = u * p.cos - v * p.sin,
+          w = (0.9 + 0.39 * Math.abs(extent)) * length * (far ? 1.11 : 1),
+          depth = Math.min(z, (1.88 - 0.146 * level) * height),
+          color = tone(leaf, 0.74 + level * 0.123 - u * 0.235 + v * 0.11 + spread * 0.12)
+        spray(
+          p,
+          gap,
+          x + u * length * 0.46,
+          y + v * length * 0.46,
+          z - depth + noise(seed + i, level) * 0.27,
+          extent > 0 ? w : -w,
+          depth,
+          color,
+          4 + ((level + i) % 3),
         )
       }
     }
-    p.sprite(x, y, h * 0.9, 0.58, h * 0.31, tone(leaf, 1.44), mat.leaf)
+    spray(
+      p,
+      gap,
+      x,
+      y,
+      h * 0.766,
+      0.94 + shape * 0.53,
+      h * (0.355 + bare * 0.076),
+      tone(leaf, 1.23),
+      7,
+    )
     return
   }
-  const leaf = willow ? 0x748543 : r < 0.5 ? 0x597328 : 0x78853b
+  const leaf = willow ? 0x8d9f50 : r < 0.5 ? 0x759339 : 0x8c9d48
   for (let i = 0; i < 18; i++) {
     // 外周の葉と柳の垂れ枝を残し、重なりの多い中心から間引く。
     if (far && (i < 7 ? i % 2 : i % 3 === 1)) continue
@@ -86,14 +173,22 @@ export function waysideTree(p: Paint, x: number, y: number, name: string, cut: b
       span = Math.sqrt(i / 18) * 1.58,
       u = Math.cos(a) * span,
       v = Math.sin(a) * span,
-      z = h - span * 0.65 + noise(seed, i) * 0.68,
-      c = tone(leaf, 1.28 - u * 0.17 + v * 0.08 - span * 0.16)
-    p.sprite(x + u, y + v, z - 0.91, 1.64 + noise(seed, 23 + i) * 0.97, 1.9, c, mat.leaf)
+      z = h - span * (0.45 + 0.24 * shape) + noise(seed, i) * 0.93,
+      c = tone(leaf, 1.17 - u * 0.14 + v * 0.08 - span * 0.16)
+    spray(
+      p,
+      gap,
+      x + u,
+      y + v,
+      z - 1.04,
+      1.43 + noise(seed, 23 + i) * 1.18,
+      2.08 * height,
+      c,
+      8 + (i % 3),
+    )
     if (willow && i >= 7) {
-      const length = 1.92 + noise(seed, i + 52) * 1.08
-      p.sprite(x + u * 1.36, y + v * 1.36, z - length + 0.43, 0.82, length, tone(c, 1.24), mat.leaf)
-      if (!far)
-        p.rod(x + u * 1.42, y + v * 1.42, z - 0.52, 0.07, 0, 0.9 - length, 0.064, tone(c, 1.45))
+      const length = Math.min(z, 1.9 + noise(seed, i + 52) * 1.35)
+      spray(p, gap, x + u * 1.28, y + v * 1.28, z - length + 0.23, 1.12, length, tone(c, 1.12), 11)
     }
   }
 }
@@ -155,15 +250,50 @@ export function undergrowth(
     : ridge
       ? 0xadb474
       : pine
-        ? 0x74954a
+        ? 0x698349
         : wet
-          ? 0xa2a951
+          ? 0x749153
           : s > 0.8
-            ? 0xe9bf6b
+            ? 0xc3a360
             : s > 0.54
-              ? 0xb9bb6e
+              ? 0xb6aa62
               : 0x657238
-  p.sprite(x, y, -0.05, 0.35 + s * 0.5, (wet ? 0.46 : 0.2) + s * 0.35, grass, mat.grass, 0.125)
+  const bloom = r < 0.17 && s > 0.52 && (patch > 0.63 || patch < 0.21)
+  const stand = patch > 0.77 && r < 0.29
+  // 左上を岸用に残し、細葉、シダ、葦、花、枯れ穂の順に16角の枠を並べた。
+  const tuft =
+    wet && stand
+      ? 6 + Number(s > 0.5)
+      : bloom
+        ? 8 + (Math.floor(s * 25) % 3)
+        : pine && (stand || patch < 0.39)
+          ? 4 + Number(s > 0.5)
+          : mine || ridge || (!wet && !pine && patch > 0.68)
+            ? 11 + Math.floor(s * 5)
+            : 1 + Math.floor(s * 3)
+  const flower = wet
+    ? 0xc4acd9
+    : pine
+      ? 0xa0b7d4
+      : mine
+        ? 0xffae55
+        : patch > 0.73
+          ? 0xe7de97
+          : patch < 0.51
+            ? 0xc86631
+            : 0xc7b3d5
+  const h = wet ? (stand ? 1.08 : 0.56) : stand ? 0.7 : bloom ? 0.68 : 0.34
+  p.sprite(
+    x,
+    y,
+    -0.064,
+    (0.5 + s * 0.56) * (r > 0.18 ? -1 : 1),
+    h + s * 0.38,
+    tuft === 6 || tuft === 7 ? 0xb0ac67 : bloom ? flower : tone(grass, 1.07),
+    mat.grass,
+    0.125,
+  )
+  frame(p, tuft, 8)
   if ((mine || ridge) && patch > 0.68 && r < 0.14) {
     // 地中に埋まった露頭。通行を塞ぐ大石は地物側で描く。
     const c = mine ? (s < 0.51 ? 0x89573f : 0xba825a) : 0x8f9083
@@ -183,38 +313,19 @@ export function undergrowth(
       p.box(x + offset - 0.3, y + 0.39, -0.07, 0.15 + s * 0.22, 0.22, 0.11, tone(c, 0.81), 0, s)
       if (r < 0.09) p.box(x + 0.25, y - 0.24, -0.05, 0.18, 0.19, 0.09, tone(c, 1.14), 0, s)
     }
-  } else if (r < (low ? 0.026 : 0.061) && s > 0.41) {
-    const flower = wet
-      ? 0xc8b2e0
-      : pine
-        ? 0xc6ceec
-        : mine
-          ? 0xf9b344
-          : patch > 0.59
-            ? 0xf6edb7
-            : patch < 0.28
-              ? 0xcf6a36
-              : 0xaca0df
-    for (let n = 0; n < 3; n++) {
-      const u = x + 0.18 * Math.cos(n * 2),
-        v = y + 0.16 * Math.sin(n * 2),
-        h = (wet ? 0.42 : 0.22) + r * n
-      if (!low) p.sprite(u, v, -0.04, 0.06, h + 0.04, 0x506329)
-      p.sprite(u, v, h, 0.125, 0.114, flower)
-    }
   }
-  if (patch > 0.78 && r < 0.18 && !mine) {
-    if (wet) {
-      // 流れから離れた葦にも黄褐色の穂が混じる。
-      for (let i = 0; i < (low ? 2 : 4); i++) {
-        const u = x + 0.17 * i,
-          h = 0.65 + noise(x + i, y) * 0.46
-        p.rod(u, y, 0, 0.11, 0.05, h, 0.08, grass)
-        p.rod(u + 0.11, y + 0.05, h, 0.04, 0, 0.19, 0.08, 0x855337)
-      }
-    } else {
-      p.sprite(x, y, -0.09, 0.75 + s, 0.8 + r, pine ? 0x324c39 : 0x425d38, mat.leaf)
-      p.sprite(x + 0.28, y - 0.15, 0.1, 0.72, 0.85, pine ? 0x63844c : 0x718340, mat.leaf)
-    }
+  if (stand && r > 0.1 && !mine && !wet) {
+    // 林床の低木は最大0.67 m。足に重なる部分を抑える。
+    p.sprite(
+      x,
+      y,
+      -0.117,
+      0.84 + s * 0.7,
+      0.62 + r * 0.56,
+      pine ? 0x4d6648 : 0x6e7f3a,
+      mat.grass,
+      0.25,
+    )
+    frame(p, 8 + Math.floor(s * 3), 4)
   }
 }

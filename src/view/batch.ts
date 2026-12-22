@@ -128,17 +128,29 @@ void main(){
  uv.x+=waterTime;
  #endif
  float bias=.003;
- if(material==${mat.outcrop}.){
+ if(material==${mat.outcrop}. || material==${mat.grass}.){
   // 急面を上から見た影の1画素は、高さが数十cm違う箇所も覆う。
-  // 光に対する面の傾きから半画素ぶんの許容差を求め、岩盤上の縞を防ぐ。
+  // 光に対する面の傾きから半画素ぶんの許容差を求め、岩盤と32角の枝葉の縞を防ぐ。
   vec3 n=cross(dFdx(world),dFdy(world));
   float slope=abs(dot(n,vec3(.8,-.38,1.)));
   vec3 a=abs(n);
-  bias=clamp(.0015*(a.x+a.y)/max(.000001,slope),bias,.042);
-  uv.xy=(a.z>max(a.x,a.y)?world.xy:vec2(a.x>a.y?world.y:world.x,world.z))/8.;
+  if(material==${mat.outcrop}. || uv.y>=.25)bias=clamp(.0015*(a.x+a.y)/max(.000001,slope),bias,.042);
+  if(material==${mat.outcrop}.)uv.xy=(a.z>max(a.x,a.y)?world.xy:vec2(a.x>a.y?world.y:world.x,world.z))/8.;
+ }
+ // 8 m角の葉に、斜めに広がる草地の斑を重ねる。どちらも世界の1/16 mに固定。
+ float turf=0.;
+ if(material==${mat.meadow}.){
+  vec2 grain=floor(uv.xy*128.);
+  vec4 land=texel((floor(mat2(.215,-.097,.121,.149)*grain)+.5)/128.);
+  turf=land.a*2.-1.5;
+  uv.xy=(grain+floor(vec2(turf*39.,(land.g-.5)*18.))+.5)/128.;
  }
  vec4 tile=texel(uv.xy);
  if(tile.a==0.)discard;
+ if(material==${mat.meadow}.){
+  tile.rgb+=turf*vec3(.42,.26,.03);
+  tile.a=1.;
+ }
  vec3 c=tile.rgb*tint;
  if(material==${mat.outcrop}.){
   // 正なら緑青、負なら黄銅。層の厚い場所でも粒の間に母岩が残る。

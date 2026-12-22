@@ -230,9 +230,16 @@ function trace(f: Frame, b: Prop) {
   }
 }
 
-export function roadside(p: Paint, b: Prop, cut: boolean, roads: Land['roads'] = [], player?: Pos) {
+export function roadside(
+  p: Paint,
+  b: Prop,
+  cut: boolean,
+  roads: Land['roads'] = [],
+  player?: Pos,
+  threats?: readonly Pos[],
+) {
   if (b.kind === 'tree') {
-    waysideTree(p, b.x, b.y, b.name, cut)
+    waysideTree(p, b.x, b.y, b.name, cut, player, threats)
   } else if (b.kind === 'sign') {
     const angle = b.angle ?? 0
     const footway = trail(roads, b)

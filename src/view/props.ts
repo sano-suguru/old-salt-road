@@ -185,6 +185,13 @@ export function prune(p: Paint, focus: Pick<Prop, 'x' | 'y'>, b: Prop) {
   const front = (b.x - focus.x) * p.sin + (b.y - focus.y) * p.cos
   // 幹が少し奥にあっても、こちらへ張り出した低い果樹の枝が顔にかかる。
   if (b.kind === 'apple') return Math.abs(off) < 3.45 && front > -1.4 && front < 7.6
+  // 柳の垂れ枝は幹から手前へ約2m。背の高い樅は8m先からも梢が胸にかかる。
+  if (b.kind === 'tree' && b.id.startsWith('road-'))
+    return (
+      Math.abs(off) < 3.2 &&
+      front > (b.name === '柳' ? -2.38 : -1.53) &&
+      front < (b.name === '樅' ? 9.8 : 8)
+    )
   return Math.abs(off) < 2.9 && front > 0 && front < 8
 }
 export function prop(
@@ -222,7 +229,13 @@ export function prop(
   )
     return
   if (treatment(p, b, cut)) return
-  if (b.id.startsWith('road-') && roadside(p, b, cut || obstructing, g.roads, g.player)) return
+  if (b.id.startsWith('road-')) {
+    const threats =
+      b.kind === 'tree' && obstructing && attackers?.length
+        ? attackers.filter((a) => prune(p, a, b))
+        : undefined
+    if (roadside(p, b, cut || obstructing, g.roads, g.player, threats)) return
+  }
   if (b.name === '教会の雨樋' || b.name === '町の雨樋' || b.name === '雨樋') {
     gutter(p, g, b, cut || obstructing)
     return

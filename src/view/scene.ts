@@ -324,8 +324,10 @@ export function compose(draw: Draw, limitBackground = trim) {
       if (b === arcade || (b.id.startsWith('hunt-') && (b.kind === 'sign' || b.kind === 'stone')))
         continue
       if (b.kind === 'well' && b.name === '湧水' && b.hp > 0) jet(p, b)
-      // 視線にかかった果樹の枝は、移動に沿って人物の前だけを透かす。
-      const fixed = staticPart(b) && !(b.kind === 'apple' && cut.has(b.id))
+      // 視線にかかった木の枝は、移動に沿って人物の前だけを透かす。
+      const fixed =
+        staticPart(b) &&
+        !((b.kind === 'apple' || (b.kind === 'tree' && b.id.startsWith('road-'))) && cut.has(b.id))
       if (fixed && !rebuild) continue
       if (!fixed) {
         const u = b.x - c.x,
