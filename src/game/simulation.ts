@@ -243,6 +243,13 @@ export function step(g: Game, input: Controls) {
 export function hasKey(g: Game, id: string) {
   return g.player.items.some((s) => s.item === 'key' && s.id === id)
 }
+export function latchHint(b: Prop) {
+  if (b.reinforced) return '補強板あり'
+  if (b.name === '搬入口の板戸') return '地下に横木'
+  if (b.name === '酒場の戸') return '酒場側に横木'
+  if (b.name === '城門') return '内側に閂'
+  return '内側に横木'
+}
 export function door(g: Game, b: Prop) {
   if (b.hp <= 0 || gap(g.player, b) > 1.5) return
   if (b.keyId) {
@@ -255,7 +262,9 @@ export function door(g: Game, b: Prop) {
     sound(g, b, '鍵を回す', 2)
   }
   if (b.barred) {
-    notify(g, b.id === 'D-hatch' ? '地下の階段脇に横木がある' : '内側に横木か補強板がある')
+    if (b.reinforced) notify(g, '内側から補強板を外す必要がある')
+    else if (b.name === '搬入口の板戸') notify(g, '地下の階段脇に横木がある')
+    else notify(g, latchHint(b) + 'がある')
     return
   }
   if (b.open && [g.player, ...g.actors].some((a) => a.hp > 0 && gap(a, b) < 0.3)) {
@@ -296,11 +305,18 @@ export function stairs(g: Game, b: Prop) {
       }
       if (blocked(g, at) || g.actors.some((a) => a.hp > 0 && distance(a, at) < 0.6)) continue
       Object.assign(g.player, at)
-      const barred =
+      const hatch =
         (b.id === 'D-yard-return' || b.id === 'D-yard') &&
-        g.props.some((p) => p.id === 'D-hatch' && p.hp > 0 && p.barred)
+        g.props.find((p) => p.name === '搬入口の板戸' && p.hp > 0 && p.barred)
       const passage = b.name + (b.name.endsWith('地上へ') ? '出た' : 'を通った')
-      notify(g, barred ? '板戸は地下の階段脇で横木を抜くと開く' : passage)
+      notify(
+        g,
+        hatch
+          ? hatch.reinforced
+            ? '地上の板戸に補強板が打ち付けてある'
+            : '板戸は地下の階段脇で横木を抜くと開く'
+          : passage,
+      )
       return
     }
   notify(g, '踊り場が塞がっている')
