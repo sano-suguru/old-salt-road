@@ -61,7 +61,13 @@ export function weatherBed(ctx: BaseAudioContext) {
 
 export type Footing = 'earth' | 'mud' | 'wood' | 'stone'
 
-type Voice = { until: number; stop: () => void; turn?: (angle: number) => void }
+const fadeSeconds = 0.012
+type Voice = {
+  until: number
+  stop: (fade?: boolean) => void
+  turn?: (angle: number) => void
+  interrupted?: () => boolean
+}
 type Effect = Voice & { priority: number; level: number }
 
 // 鐘の倍音や鎖の複数の打音をまとめて一つと数える。描画の境界で発音枠を戻さない。
@@ -75,9 +81,25 @@ export class Voices {
   turn(now: number, angle: number) {
     for (const v of this.active) if (v.until > now) v.turn?.(angle)
   }
+  prune(now: number) {
+    for (let i = this.active.length - 1; i >= 0; i--) {
+      const voice = this.active[i]!
+      if (voice.until > now) {
+        if (!voice.interrupted?.()) continue
+        voice.stop(true)
+        // 減衰中も八音に数え、新しい音に最初に枠を譲る。
+        voice.until = Math.min(voice.until, now + fadeSeconds)
+        voice.priority = -Infinity
+        delete voice.interrupted
+        delete voice.turn
+        continue
+      }
+      this.active.splice(i, 1)
+    }
+  }
   play(now: number, priority: number, level: number, start: () => Voice | undefined) {
+    this.prune(now)
     const active = this.active
-    for (let i = active.length - 1; i >= 0; i--) if (active[i]!.until <= now) active.splice(i, 1)
     if (active.length >= Voices.limit) {
       let weakest = active[0]!
       for (const v of active)
@@ -112,14 +134,17 @@ export function playEffect(
   let until = at
   const side = ctx.createStereoPanner()
   side.pan.value = pan
+  let destination = output
   if (muffled) {
     // 閉じた戸や壁を回った音は高域が落ちる。半径と音量の距離減衰は共有の音路判定に任せる。
     const panel = ctx.createBiquadFilter()
     panel.type = 'lowpass'
     panel.frequency.value = 1600
     panel.Q.value = -3
-    side.connect(panel).connect(output)
-  } else side.connect(output)
+    panel.connect(output)
+    destination = panel
+  }
+  side.connect(destination)
   let noiseOffset = (at * 31) % 2
   function envelope(
     source: AudioScheduledSourceNode,
@@ -649,9 +674,17 @@ export function playEffect(
   return {
     until,
     pan: side.pan,
-    stop() {
+    stop(fade = false) {
       side.disconnect()
-      for (const source of sources) source.stop()
+      const now = ctx.currentTime
+      // 構えの中断時に唸り声が途切れてクリック音にならないよう、末尾だけを短く減衰させる。
+      if (fade) {
+        const tail = ctx.createGain()
+        tail.gain.setValueAtTime(1, now)
+        tail.gain.linearRampToValueAtTime(0, now + fadeSeconds)
+        side.connect(tail).connect(destination)
+      }
+      for (const source of sources) source.stop(fade ? now + fadeSeconds : now)
     },
   }
 }

@@ -205,11 +205,20 @@ export function notify(g: Game, message: string) {
   g.notice = message
   g.until = g.tick + 90
 }
-export function sound(g: Game, p: Pos, name: string, radius: number) {
+// 発声後、同じ固定更新の打撃で構えが消えたり位置が動いたりする。音の履歴には参照を保存しない。
+const callers = new WeakMap<Noise, Actor>()
+export function caller(n: Noise) {
+  return callers.get(n)
+}
+export function sound(g: Game, p: Pos | Actor, name: string, radius: number) {
   const n = { ...pos(p), tick: g.tick, name, radius }
   g.noises.push(n)
   const other = throughGrate(g, n)
   if (other) g.noises.push(other)
+  if ('home' in p && p.windup) {
+    callers.set(n, p)
+    if (other) callers.set(other, p)
+  }
 }
 export function uid(g: Game) {
   return 'new-' + ++g.serial

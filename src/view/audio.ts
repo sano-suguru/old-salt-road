@@ -1,7 +1,9 @@
 import { footfalls, footfallCaption } from './footfalls'
 import { windPhase, gust as windStrength } from '../game/sky'
+import { throughGrate } from '../world/grate'
 import { audibility } from '../world/acoustics'
-import { distance, type Actor, type Game, type Noise, type Pos } from '../game/model'
+import { caller, distance, type Actor, type Game, type Noise, type Pos } from '../game/model'
+import { shallows } from '../game/shore'
 import { attackVoice } from '../game/combat'
 import { covered } from '../world/rain'
 import { crossings } from '../world/terrain'
@@ -171,11 +173,16 @@ function volumeAt(g: Game, n: Noise) {
   }
 }
 
+function fromActor(n: Noise, a: Actor) {
+  const source = caller(n)
+  return source ? source === a : distance(a, n) < 0.1
+}
+
 // 構えた本人と声を組にする。音の履歴が切れた後の読込でも、残りの構えから字幕だけを復元する。
 function windups(g: Game, fresh: Noise[], loading: boolean) {
   const matches = new Map<Noise, Actor>()
   for (const a of g.actors) {
-    if (!a.windup || a.hp <= 0 || a.floor !== g.player.floor) continue
+    if (!a.windup || a.hp <= 0) continue
     const flight = a.combat?.flight
     const diving = flight?.phase === 'warn'
     const special = a.combat?.special
@@ -184,12 +191,16 @@ function windups(g: Game, fresh: Noise[], loading: boolean) {
       ? a.name === 'ワイバーン'
         ? '翼をたたむ'
         : '翼を広げる'
-      : attackVoice(a.name, special)
+      : attackVoice(
+          a.name === '溺死者' && g.generatorVersion >= 4 && !shallows(g, a) ? '歩く死者' : a.name,
+          special,
+        )
     if (!name) continue
     const original = fresh.find(
       (n) =>
+        n.floor === g.player.floor &&
         n.name === name &&
-        distance(a, n) < 0.1 &&
+        fromActor(n, a) &&
         !matches.has(n) &&
         (!diving || flight.attack === undefined || n.tick === flight.attack),
     )
@@ -207,7 +218,7 @@ function windups(g: Game, fresh: Noise[], loading: boolean) {
         : special === 'charge' || special === 'warn' || special === 'shift'
           ? 12
           : 9
-    const event = {
+    const source = {
       x: a.x,
       y: a.y,
       floor: a.floor,
@@ -215,6 +226,9 @@ function windups(g: Game, fresh: Noise[], loading: boolean) {
       name,
       radius,
     }
+    // 別階から聞こえるときは、保存前と同じく格子の出口を音源にする。
+    const event = a.floor === g.player.floor ? source : throughGrate(g, source)
+    if (!event) continue
     const mix = volumeAt(g, event)
     if (mix)
       captions.push({
@@ -245,6 +259,20 @@ export function listen(
   ambient: number,
   warningsOnly = false,
 ): string {
+  return mixSound(g, angle, effects, ambient, warningsOnly ? 'danger' : 'all')
+}
+
+export function restoreAudio(g: Game, angle: number) {
+  mixSound(g, angle, 0, 0, 'restore')
+}
+
+function mixSound(
+  g: Game,
+  angle: number,
+  effects: number,
+  ambient: number,
+  mode: 'all' | 'danger' | 'restore',
+): string {
   const loading = world !== g
   if (loading) {
     engine?.voices.clear()
@@ -270,6 +298,14 @@ export function listen(
     const duration = warning.get(n.name)
     const priority = duration ? 2 : actor || strike.has(n.name) ? 1 : 0
     const age = g.tick - n.tick
+    // 履歴のうち、本人が構えを解いた予告は復元しない。打撃や戸の単発音はそのまま。
+    // 通常の描画でも、初めて聞くまでに本人が倒れたり、鉄槌で姿勢を崩したりする。
+    if (
+      !actor &&
+      (priority || n.name === '鎖を引く') &&
+      (caller(n) || mode === 'restore' || (loading && age > 0))
+    )
+      continue
     if (!actor && age > (duration ?? (priority ? 21 : 8))) continue
     const mix = volumeAt(g, n)
     if (!mix) continue
@@ -306,6 +342,7 @@ export function listen(
   if (engine) {
     const { context, air, listener } = engine
     const at = context.currentTime
+    engine.voices.prune(at)
     const moved =
       listener.x !== g.player.x || listener.y !== g.player.y || listener.floor !== g.player.floor
     // 自作の屋根や軒下も雨の遮蔽に含む。同じ場所で屋根が落ちたら再検査する。
@@ -359,6 +396,10 @@ export function listen(
             ownStep(n.name) || cue.walker ? Math.sin(n.tick * 2.39) : 0,
             cue.muffled,
           )
+          // 正常に打ち終えた後の余韻は残し、予備中に倒れた個体の次の一打は止める。
+          const actor = cue.actor
+          if (voice && actor)
+            voice.interrupted = () => g.tick < cue.until && (!actor.windup || actor.hp <= 0)
           // 足元で出した音を移動するたびに背後に振らない。
           if (!voice || ownStep(n.name) || distance(g.player, n) < 0.4) return voice
           let previous = pan
@@ -385,7 +426,7 @@ export function listen(
     if (keep.length && !cue.priority) break
     // 表示枠は二件。三件目以降の予告も構えが続く限り候補に残す。
     keep.push(cue)
-    if (words.length === 2 || (warningsOnly && !cue.priority)) continue
+    if (words.length === 2 || (mode === 'danger' && !cue.priority)) continue
     const word = direction(g, cue.event, angle).word
     if (words.includes(word)) continue
     words.push(word)
