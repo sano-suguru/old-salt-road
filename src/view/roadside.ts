@@ -1,3 +1,4 @@
+import { oreBank, clinker } from './ore'
 import { trail } from './direction'
 import { cargo, tag, wheel } from './consignment'
 import type { Prop, Land, Pos } from '../game/model'
@@ -284,6 +285,10 @@ export function roadside(
     // 炉本体と着火後の炎は共通の描画を使う。
     return false
   } else if (b.kind === 'stone') {
+    if (b.id === oreBank) {
+      clinker(p, b)
+      return true
+    }
     if (b.name.endsWith('岩稜')) {
       outcrop(p, b, cut)
       return true

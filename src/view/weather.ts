@@ -1,3 +1,4 @@
+import { oreBank, fume } from './ore'
 import { townLamp } from './lantern'
 import { clearAir } from './air'
 import { machinePhase } from './mill'
@@ -220,6 +221,10 @@ export function weather(
   for (const b of visible) {
     if (n >= budget.particles) break
     if (!b.hp) continue
+    if (b.kind === 'stone' && b.id === oreBank) {
+      n += fume(p, g, c, b, budget.particles - n)
+      continue
+    }
     if (b.kind === 'facility' && b.name === '水車') {
       // 加工中の水輪と同じコマで、材質反応を描いた残りの枠に飛沫を収める。
       const turn = machinePhase(p, g, b)

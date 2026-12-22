@@ -39,7 +39,9 @@ export class AirOrder {
 // 表示のために切った壁も、そこから向こうへ煙や砂埃を通さない。
 export function clearAir(g: Game, source: Pos, x: number, y: number, top: number) {
   const at = { x, y, floor: source.floor }
-  if (barrier(g, source, at, 'sight')) return false
+  // 煙から起点へ辿り、起点の岩そのものより手前の壁だけで遮る。
+  const hit = barrier(g, at, source, 'sight')
+  if (hit && hit !== source) return false
   const roof = at.floor < 0 ? 3 : rainHeight(x, y, g.houses, nearby(g, at, 0))
   return !roof || top < roof
 }
