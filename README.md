@@ -68,6 +68,7 @@ WebGL 2 と IndexedDB が使えるブラウザで「世界を選ぶ」→「新�
 | `pnpm report:measure` | 負荷計測の結果を同じ条件の試行ごとに一覧表示                                            |
 | `pnpm test:soak`      | 配布ビルドで60分間移動し、表示設定と保存再開を確認                                      |
 | `pnpm test:release`   | 配布ビルドを起動し、村から納骨堂までの4地点と、鍵の修復後の脱出を検査                   |
+| `pnpm test:look`      | 一度の起動で操作と撮影を続ける。例 `pnpm test:look bags.e2e.ts goods.gallery.ts`        |
 | `pnpm test:e2e`       | Playwright で初動、保存復帰、音声、画素を確認。ポート5174で Vite を自動起動・終了       |
 | `pnpm build`          | Vite で `dist/` に出力                                                                  |
 
@@ -106,6 +107,8 @@ GitHub Actions は push とプルリクエストで `pnpm check`、`pnpm build`�
 ブラウザ検査をローカルで初めて実行する場合は `pnpm exec playwright install chromium` で Chromium を用意します。インストール済みの Chromium を使う場合は `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` に実行ファイルのパスを指定します。設定済みのクラウドでは追加インストールは不要です。
 
 [検収手順と確認範囲](docs/acceptance.md) · [製品仕様](docs/spec.md) · [設定データと回帰テスト](docs/reference/README.md)
+
+操作の試験と材質の撮影を続けたいときには、`pnpm queue --turns test:look swatches.e2e.ts sections.gallery.ts -g '松明から着水|23種類'` のように試験を絞れます。Vite と Chromium を共有し、各試験の保存と設定は分けます。配布版と負荷計測には専用のコマンドを使ってください。
 
 同じLinux機で撮影と通し試験が重なる場合、`pnpm queue --turns test:e2e`、`pnpm queue --turns test:proof`、`pnpm queue --turns test:wildlife`、準備済みの配布版で `pnpm queue --turns exec playwright test -c playwright.release.config.ts` とすると、各試験の境目で次の作業ツリーに順番を渡します。これらの実行では空きポートを一つ選び、サーバーは起動したまま交替します。通常のブラウザ試験、分岐、戸口、姿勢、照準も `e2e/turn.ts` で一件ずつ交替します。`pnpm queue --turns test:goods` も同じ方法で、[納屋の床置きと収納](docs/goods.md)を比較できます。
 

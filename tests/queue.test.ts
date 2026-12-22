@@ -26,6 +26,30 @@ it.skipIf(process.platform !== 'linux')(
         encoding: 'utf8',
       })
       expect(args.split('\n')).toContain('test --no-isolate tests/scene.test.ts --maxWorkers=1')
+      // タイトルなどの操作試験と断面撮影で同じサーバーを一度だけ起動する。
+      const look = resolve('scripts/look.sh')
+      expect(spawnSync('sh', [look], { cwd, env }).status).toBe(2)
+      writeFileSync(join(cwd, 'playwright'), '#!/bin/sh\nprintf "%s\\n" "$@"\n', { mode: 0o755 })
+      const files = ['swatches.e2e.ts', 'sections.gallery.ts', '-g', '着水|23種類']
+      expect(
+        execFileSync('sh', [look, ...files], { cwd, env, encoding: 'utf8' })
+          .trim()
+          .split('\n'),
+      ).toEqual(['test', '-c', 'playwright.look.config.ts', ...files])
+      writeFileSync(
+        join(cwd, 'pnpm'),
+        '#!/bin/sh\necho "$OSR_TURNS"\necho "$OSR_TURN_PORT"\necho "$@"\ncat >/dev/null\n',
+        { mode: 0o755 },
+      )
+      const turns = execFileSync('sh', [script, '--turns', 'test:e2e'], {
+        cwd,
+        env,
+        encoding: 'utf8',
+      })
+        .trim()
+        .split('\n')
+      expect(turns).toEqual([qa, expect.stringMatching(/^[1-9]\d+$/), 'test:e2e'])
+      expect(Number(turns[1])).toBeLessThan(65536)
       async function check(busy: string, unused: string) {
         const occupied = spawn('flock', [busy, 'sh', '-c', 'echo ready && cat >/dev/null'])
         const released = once(occupied, 'close')
