@@ -1,3 +1,4 @@
+import { riverEnds } from './riverEnds'
 import { logBridge } from './hunt'
 import { shore, quay, span } from './bank'
 import { meadow, undergrowth } from './woodland'
@@ -55,6 +56,7 @@ export function land(p: Paint, g: Game, c: Camera, homes: House[], waves: Paint)
     (x0 >= 1498 && Math.abs(y0 - 1618) < 60) ||
     (Math.abs(x0 - 440) < 60 && Math.abs(y0 - 470) < 149) ||
     (Math.abs(x0 - 2380) < 60 && y0 >= 795 && y0 <= 1155)
+  if (nearStream) riverEnds(p, g, x0, y0, radius, low)
   for (let x = x0 - radius; x <= x0 + radius; x++)
     for (let y = y0 - radius; y <= y0 + radius; y++) {
       const dx = x - x0,
