@@ -1,4 +1,5 @@
 import type { House, Pos, Prop } from '../game/model'
+import { steeple } from '../game/roofline'
 import { arch, recess } from './arch'
 import { mat, noise } from './palette'
 import { type Paint, beam, cream, iron, oak, rock, tau, tone } from './paint'
@@ -113,7 +114,7 @@ function tower(p: Paint, x: number, y: number) {
     p.box(
       x,
       y,
-      11.11 + 0.17 * i,
+      steeple.eave + 0.17 * i,
       width,
       width,
       0.171,
@@ -222,7 +223,7 @@ function nave(p: Paint, h: House) {
       )
   }
   p.box(x, y, 8.87, 0.25, d + 1.25, 0.19, slate)
-  tower(p, x - 3, y - 1)
+  tower(p, x + steeple.x, y + steeple.y)
 }
 
 function floor(p: Paint, h: House) {
@@ -351,7 +352,7 @@ export function obscures(p: Paint, player: Pos, h: House, distance: number, marg
 export function hidesChapel(p: Paint, player: Pos, h: House) {
   return (
     obscures(p, player, h, 11) ||
-    obscures(p, player, { ...h, x: h.x - 3, y: h.y - 1, w: 4, h: 4 }, 23)
+    obscures(p, player, { ...h, x: h.x + steeple.x, y: h.y + steeple.y, w: 4, h: 4 }, 23)
   )
 }
 

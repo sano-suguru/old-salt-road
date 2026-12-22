@@ -4,6 +4,7 @@ import { start } from '../src/game/simulation'
 import { generate } from '../src/world/land'
 import { valley518 } from './valleyFixture'
 import { discover, toggleMark } from '../src/world/travel'
+import { barrier, inside } from '../src/world/space'
 import { at } from '../src/world/terrain'
 import { parse } from '../src/save/check'
 
@@ -29,6 +30,52 @@ it('地図には目視できた石橋と鐘楼を残し、屋内の階段や地�
   expect(g.discoveries).toContain('D-tower')
   expect(g.discoveries).not.toContain('D-chime')
   expect(parse(JSON.stringify(g)).discoveries).toEqual(g.discoveries)
+})
+
+it('06　石橋と町への街道で、ほかの建物越しに見えた尖塔を記入する', () => {
+  const g = start(valley518(), 518, '従士')
+  const church = g.houses.find((h) => h.name === '教会')!
+  const initial = g.discoveries!.slice()
+  for (const v of [at(561, 1511), at(566, 1511), at(612, 1510)]) {
+    Object.assign(g.player, v)
+    g.discoveries = initial.slice()
+    const wall = barrier(g, g.player, church, 'sight')
+    expect(wall?.house).toBeTruthy()
+    expect(wall?.house).not.toBe(church.id)
+    discover(g)
+    discover(g)
+    expect(g.discoveries.filter((id) => id === church.id)).toHaveLength(1)
+    for (const id of ['D-tower', 'D-grille', 'D-bell', 'D-chime'])
+      expect(g.discoveries).not.toContain(id)
+  }
+  g.weather = '霧'
+  const saved = parse(JSON.stringify(g))
+  discover(saved)
+  expect(saved.discoveries).toEqual(g.discoveries)
+})
+
+it('06　詰所の壁・屋根の陰、遠方、夜、霧では尖塔を推測しない', () => {
+  const g = start(valley518(), 518, '従士')
+  const church = g.houses.find((h) => h.name === '教会')!
+  expect(inside(g, at(575, 1502))?.name).toBe('詰所')
+  const visit = (x: number, y: number, floor = 0) => {
+    Object.assign(g.player, at(x, y, floor))
+    discover(g)
+    return g.discoveries!.includes(church.id)
+  }
+  expect(visit(575, 1502)).toBe(false)
+  expect(visit(575, 1506)).toBe(false)
+  expect(visit(575, 1507)).toBe(false)
+  expect(visit(616, 1510)).toBe(false)
+  expect(visit(557, 1510)).toBe(false)
+  expect(visit(585, 1499, -1)).toBe(false)
+  g.weather = '霧'
+  expect(visit(561, 1511)).toBe(false)
+  g.weather = '晴れ'
+  g.time = 19 * 3600
+  expect(visit(561, 1511)).toBe(false)
+  g.time = 6 * 3600
+  expect(visit(575, 1508)).toBe(true)
 })
 
 it('桟橋の発見は積み荷や敵の位置を記録しない', () => {

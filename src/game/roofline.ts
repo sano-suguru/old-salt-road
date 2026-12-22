@@ -4,6 +4,8 @@ import type { House, Prop } from './model'
 // 軒から棟までの高さと棟の向き。雨・射線・降下・描画で共通の寸法を使う。
 export const wallTop = 2.6
 export const standing = 1.8
+// 身廊の中心を原点とした鐘楼の位置と、緑青の尖塔の軒高。
+export const steeple = { x: -3, y: -1, eave: 11.11 } as const
 const profiles: Record<string, [number, boolean]> = {
   小屋: [1.88, false],
   猟師宅: [2.93, true],
