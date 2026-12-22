@@ -86,6 +86,15 @@ function stay(g: Game, day: number) {
     const entrance = prop('A-h9-0')
     const dead = g.actors.find((a) => a.id === 'A-dead22')!
     go(476, 497)
+    // 版14では村からの道で一体に気づかれている。そのまま小屋まで引くと退路が塞がる。
+    const tail = g.actors.find((a) => a.id === 'A-dead14')!
+    expect(tail.combat?.quarry).toBe('player')
+    expect(distance(p, tail)).toBeLessThan(3)
+    const limit = g.tick + 120
+    while (g.tick < limit && tail.hp > 0 && p.hp > 0)
+      step(g, { ...idle, attack: distance(p, tail) < 1.5, aim: pos(tail) })
+    expect(tail.hp).toBe(0)
+    expect(p.hp).toBeGreaterThan(0)
     go(476, 509)
     go(466, 510.4)
     act(entrance, '戸を開ける')
@@ -210,8 +219,11 @@ it.runIf(!!days)(
     expect(g.generatorVersion).toBe(generatorVersion)
     expect(g.seed).toBe(518)
     expect(g.player.job).toBe('従士')
-    expect(g.tick).toBe(9819)
-    expect(distance(g.player, at(480, 490))).toBeLessThan(0.08)
+    expect(g.tick).toBe(9821)
+    // 版14では村から林への所要時間が2 tick延びた。同じ引き継ぎ地点をmm単位で照合する。
+    expect(distance(g.player, at(480, 490.095))).toBeLessThan(0.001)
+    expect(g.time).toBeCloseTo(58256.8, 5)
+    expect(g.player.hp).toBe(100)
     mkdirSync(folder, { recursive: true })
     const report = folder + '/1-' + last + '.jsonl'
     writeFileSync(report, '')
