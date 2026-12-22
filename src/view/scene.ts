@@ -20,7 +20,7 @@ import { huntSigns } from './hunt'
 import { missiles } from './missiles'
 import { type Game, type Prop, type Pos, type House, distance } from '../game/model'
 import { buildings, prepare } from '../world/district'
-import { visibleProps, gap, inside, barrier, propRevision } from '../world/space'
+import { visibleProps, gap, inside, barrier, propRevision, focusPoint } from '../world/space'
 import { Batch, margin, pipeline } from './batch'
 import { projection } from './projection'
 import { Paint, type Camera, sparse } from './paint'
@@ -471,7 +471,7 @@ export function compose(draw: Draw, limitBackground = trim) {
     missiles(p, g, c)
     if (c.aim && player.guard) sight(p, g, c.aim)
     if (c.focus && c.focus.id !== player.ride) {
-      const b = c.focus
+      const b = focusPoint(c.focus)
       p.ground(b.x, b.y, 0.121, b.w + 0.68, b.h + 0.68, 0xffdf8d, mat.ring)
     }
     for (const roof of c.risk ?? []) if (roof.hp && !roof.falls) fallWarning(p, roof)

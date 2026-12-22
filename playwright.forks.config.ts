@@ -8,6 +8,7 @@ export default defineConfig({
   testMatch: [
     'forks.gallery.ts',
     'clues.gallery.ts',
+    'poacher.gallery.ts',
     'placard.gallery.ts',
     'crown.gallery.ts',
     'wayfarers.gallery.ts',
