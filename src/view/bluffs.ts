@@ -128,7 +128,7 @@ export function bluff(p: Paint, g: Game, b: Prop, cut: boolean, hidden?: Readonl
   const N = Math.max(3, Math.ceil(1.24 * radius))
   const point = (u: number, v: number, z: number): Corner => (horizontal ? [u, v, z] : [v, u, z])
   const dry = copper || lime
-  const far = p.simple && !cut
+  const far = p.simple && p.k <= 12 && !cut
   const keep = !cut && !leftCut && !rightCut && !far
   const cache = ledges.get(g)
   const saved = keep && cache?.get(b)

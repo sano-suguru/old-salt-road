@@ -55,7 +55,7 @@ export function waysideTree(
     willow = name === '柳',
     h = fir ? 4.45 + r * 1.55 : 3.35 + r * 1.09,
     bark = willow ? 0x685345 : beam,
-    far = !cut && p.simple,
+    far = !cut && p.simple && p.k <= 12,
     width = 0.27 + r * 0.17
   const trunk = h * (fir ? 0.68 : 0.65)
   const obstruction = gap?.before(x, y) ? gap : undefined

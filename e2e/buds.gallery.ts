@@ -35,10 +35,17 @@ for (const [single, title] of [
         if (!Number.isFinite(x) || blocked(game, { x, y, floor: 0 }))
           throw Error('足場がない ' + id)
         Object.assign(game.player, { x, y, angle: one ? 0 : -Math.PI / 6 })
+        const views = one
+          ? ([
+              [16, false],
+              [12, false],
+              [24, false],
+              [16, true],
+            ] as const)
+          : ([[16, false]] as const)
         for (const angle of [30, 120, 210, 300])
-          for (const k of one ? [16, 12, 24] : [16]) {
-            const render = (empty = false) =>
-              draw(game, { x, y, k, angle, alpha: 0, low: false }, empty)
+          for (const [k, low] of views) {
+            const render = (empty = false) => draw(game, { x, y, k, angle, alpha: 0, low }, empty)
             const near = render()
             const png = canvas.toDataURL().split(',')[1]!
             const alone = render(true)
@@ -56,16 +63,17 @@ for (const [single, title] of [
                   c = near[i]!
                 if (c !== bare[i] && (c & 255) > 140 && (c & 255) > ((c >> 8) & 255) * 1.65) red++
               }
-            shots.push({ id, angle, k, ...overlap(k, near, alone, free, ground), red, png })
+            shots.push({ id, angle, k, low, ...overlap(k, near, alone, free, ground), red, png })
           }
       }
       return shots
     }, single)
     console.table(
-      views.map(({ id, angle, k, body, hidden, face, covered, red }) => ({
+      views.map(({ id, angle, k, low, body, hidden, face, covered, red }) => ({
         id,
         angle,
         k,
+        low,
         body,
         hidden,
         face,
@@ -74,16 +82,16 @@ for (const [single, title] of [
       })),
     )
     await Promise.all(
-      views.map(({ id, k, angle, png }) =>
+      views.map(({ id, k, low, angle, png }) =>
         writeFile(
-          info.outputPath((single ? k + '-' : id) + angle + '.png'),
+          info.outputPath((single ? (low ? 'light-' : '') + k + '-' : id) + angle + '.png'),
           Buffer.from(png, 'base64'),
         ),
       ),
     )
-    expect(views).toHaveLength(single ? 12 : 24)
-    for (const { id, k, angle, body, hidden, face, covered, red } of views) {
-      const key = id + ' ' + angle + '°・' + k + ' px/m'
+    expect(views).toHaveLength(single ? 16 : 24)
+    for (const { id, k, low, angle, body, hidden, face, covered, red } of views) {
+      const key = (low ? '軽量 ' : '') + id + ' ' + angle + '°・' + k + ' px/m'
       if (single) expect(red, key).toBeGreaterThanOrEqual(6)
       expect(face, key).toBeGreaterThan(24)
       expect(body, key).toBeGreaterThan(face)

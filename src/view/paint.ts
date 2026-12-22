@@ -57,7 +57,7 @@ export class Paint extends Batch {
     this.world = g
     this.cx = g?.player.x ?? camera.x
     this.cy = g?.player.y ?? camera.y
-    this.simple = sparse(camera) && camera.k <= 12
+    this.simple = sparse(camera)
     this.flash = camera.flash !== false
     this.count = 0
     if (this.planes) this.planes.count = this.planes.held = 0
