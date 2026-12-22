@@ -12,6 +12,7 @@ export default defineConfig({
     'crown.gallery.ts',
     'wayfarers.gallery.ts',
     'tavern.gallery.ts',
+    'marsh.gallery.ts',
   ],
   outputDir: 'coverage/forks',
   use: { ...standard.use, baseURL },

@@ -1,3 +1,4 @@
+import { canvas } from './marsh'
 import { alehouse } from './tavern'
 import type { House } from '../game/model'
 import { centre } from '../world/terrain'
@@ -75,6 +76,7 @@ export function homestead(
   modern = false,
   backyards = false,
   trim = false,
+  waterfront = false,
 ) {
   const { x, y, w, h: d, name } = h
   const front = /^[A-F]-/.test(h.id) ? Math.sign(centre(h.id[0]!).y - y) || 1 : 1
@@ -155,6 +157,10 @@ export function homestead(
       break
     case '舟小屋':
     case '渡守小屋':
+      if (waterfront) {
+        canvas(p, h)
+        break
+      }
       for (const s of signs) {
         p.rod(x - 2.36 + s * 0.78, v, 0.26, -s * 1.56, 0, 1.94, 0.12, oak)
         p.rod(x - 2.36 + s * 0.78, v, 0.26, -s * 0.36, 0, 0.45, 0.29, 0x428b80)

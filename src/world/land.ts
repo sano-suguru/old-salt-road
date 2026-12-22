@@ -1,3 +1,4 @@
+import { boatyards, landingPaths, watchHut, towShed } from './marsh'
 import { reserveTavern, quayRoad, tavernId, tavernSteps } from './tavern'
 import { meadow } from './meadow'
 import { connected, neighborhood, type Site } from './corners'
@@ -181,7 +182,12 @@ function wallRing(h: House, doorSide: number, doorWidth: number, put: Put) {
   for (const side of [-1, 1]) {
     const y = h.y + (side * h.h) / 2
     if (side !== doorSide) {
-      if (h.tavern || ['農家', '猟師宅', '粉屋', '施療棟'].includes(h.name)) {
+      if (
+        h.tavern ||
+        h.id === watchHut ||
+        h.id === towShed ||
+        ['農家', '猟師宅', '粉屋', '施療棟'].includes(h.name)
+      ) {
         const back = part(h.x, y, doorWidth, 0.22, 'door')
         back.name = '裏木戸'
         back.barred = true
@@ -241,6 +247,7 @@ function placeRegion(
   const spec = design.regions.find((r) => r.id === area)!
   const plan = districts[area]!
   const sites = layout(area, draw, template)
+  if (area === 'F') boatyards(sites, seed)
   let section = 'town',
     serial = 0
   const put: Put = (kind, name, x, y, w = 0.8, h = 0.8, floor = 0) => {
@@ -442,6 +449,7 @@ function placeRegion(
       for (const side of [-1, 1]) mark('post', '軒柱', x + side * 2, y, 0.4, 0.4)
   }
   if (area === 'F') {
+    landingPaths(land)
     mark('facility', '堤ハンドル', -35.5, 42)
     inhabit('F-horse', '渡守の馬', 70, local(-32, 40))
     inhabit('F-light', '鬼火', 1, local(18, 47))

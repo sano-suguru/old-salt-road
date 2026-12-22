@@ -1,3 +1,4 @@
+import { checkLandingPaths } from './marsh'
 import { distance, pos, type Actor, type Land, type Pos } from '../game/model'
 import { audibility } from './acoustics'
 import { InvalidLayout } from './alternative'
@@ -128,6 +129,7 @@ export function inlets(g: Land, seed: number) {
 }
 
 export function checkInlets(g: Land) {
+  checkLandingPaths(g)
   const { drowned, kelpie, horse, wisp } = animals(g)
   const gate = g.props.find((p) => p.name === '堤ハンドル')
   const dock = g.props.find((p) => p.name === '桟橋' && p.x > 2500)

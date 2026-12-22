@@ -1,5 +1,6 @@
+import { boatwork } from './marsh'
 import { caskRail } from './tavern'
-import { tavernVersion } from '../world/version'
+import { marshVersion, tavernVersion } from '../world/version'
 import { coppice } from './hunt'
 import { placard } from './placard'
 import { lantern, townLamp } from './lantern'
@@ -250,6 +251,8 @@ export function prop(
     case 'wall':
     case 'stone':
       wall(p, b, obstructing ? undefined : home, cut || obstructing)
+      if (!cut && !obstructing && home && home.id[0] === 'F' && g.generatorVersion >= marshVersion)
+        boatwork(p, b, home)
       break
     case 'well':
       cistern(p, b, cut || obstructing)

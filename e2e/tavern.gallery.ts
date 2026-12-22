@@ -1,7 +1,7 @@
 import { test } from './turn'
 import { expect } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
-import type { Capture } from '../tests/tavern'
+import type { Capture } from '../tests/hands'
 
 test('酒場を市場裏と荷揚げ口から訪れる', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
