@@ -1048,7 +1048,8 @@ export function fight(g: Game, input: CombatInput, terrainDamage?: Resolution) {
       if (remote && a.name === 'トロール') delete c.warned
       delete a.target
       delete c.quarry
-      delete c.aggressor
+      // 捜索の最終刻に受けた新たな一撃は飛行側で判定し直す。
+      if (!c.flight || a.hit !== 5) delete c.aggressor
       delete c.waypoint
       delete c.replan
     }
