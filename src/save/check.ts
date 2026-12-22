@@ -247,6 +247,7 @@ export function checkWorld(g: Game) {
       [p.running, p.guard, p.slow, p.restFire].every(flag) &&
       [p.exposure, p.drying, p.bleedTicks, p.snare].every(counter) &&
       (p.bed === undefined || text(p.bed)) &&
+      (p.restBed === undefined || text(p.restBed)) &&
       [p.stamina, p.water, p.food, p.wet].every((n) => bounded(n, 0, 100)) &&
       natural(p.regen) &&
       natural(p.rest) &&

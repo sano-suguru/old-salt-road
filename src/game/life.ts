@@ -95,6 +95,8 @@ function survival(g: Game, running: boolean, interrupted: boolean) {
   const p = g.player
   if (p.hp <= 0) {
     p.rest = 0
+    delete p.restBed
+    delete p.restFire
     return
   }
   const { fire, indoors } = shelter(g)
@@ -146,6 +148,7 @@ function survival(g: Game, running: boolean, interrupted: boolean) {
     p.rest = reason ? 0 : p.rest - 1
     if (!p.rest) {
       delete p.restFire
+      delete p.restBed
       notify(g, reason || '目が覚めた')
     }
   }
@@ -207,6 +210,7 @@ function rest(g: Game, p: Prop, hours: number) {
   }
   g.player.rest = hours * ticksPerHour
   g.player.restFire = shelter(g).fire
+  g.player.restBed = p.id
   notify(g, '身を横たえた')
 }
 
