@@ -481,7 +481,10 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
           floor([-6, -1.5], [0, -2.8])
           if (!carrying('mallet')) take(what('木箱'), 'mallet')
           take(what('木箱'), 'rope')
-          floor([7, -1.5], [11, 0])
+          if (pilgrim) {
+            // 遅い到着では柱の手前で挟まれる。木箱を東から回って北壁の際を抜ける。
+            floor([1.25, -3.4], [1.25, -5], [9.5, -5], [10, -2], [11, 0])
+          } else floor([7, -1.5], [11, 0])
         } else floor([-6, -1.5], [8, -1.5], [11, 0])
       }
       if (id === 'B') floor([-2, 2], [2, -2], [7, -2], [11, 0])
@@ -616,7 +619,7 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
         if (carrying('shield')?.slot !== 'off') toggle('shield')
         toggle('sword')
         if (pilgrim) {
-          // 舟を直してから堤へ戻り、霧の出る翌朝4時を待つ。
+          // 堤の鬼火を見た後、舟を直してから夜明けの天候の変わり目まで待つ。
           path([0, 36], [19, 36])
           while (g.tick < 63000 && g.player.hp > 0) wait(g.spawn)
           path([19, 38.3], [19, 36], [0, 36], [0, 43.5])
