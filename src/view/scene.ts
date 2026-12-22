@@ -122,7 +122,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
         b.house &&
         b.house !== current?.id &&
         cut.has(b.house) &&
-        (b.kind === 'door' || b.kind === 'wall' || b.kind === 'window') &&
+        (b.kind === 'door' || b.kind === 'wall' || b.kind === 'stone' || b.kind === 'window') &&
         (obscures(p, player, b, 4) || attackers.some((a) => obscures(p, a, b, 4)))
       )
         cut.add(b.id)

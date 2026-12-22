@@ -169,7 +169,7 @@ export function prop(
   const { x, y, w, h } = b,
     ripe = (b.ready ?? 0) <= g.time
   if (isPatch(b)) {
-    patch(p, b, cut && (!home || (b.y - home.y) * p.cos > 0))
+    patch(p, b, obstructing || (cut && (!home || (b.y - home.y) * p.cos > 0)))
     return
   }
   if (b.hp <= 0 && b.kind !== 'boat' && b.kind !== 'cart') {
