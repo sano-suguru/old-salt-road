@@ -71,7 +71,7 @@ void main(){
  vec4 tile=texture(tiles,vec3(fract(uv.xy),uv.z));
  if(tile.a==0.)discard;
  vec3 c=tile.rgb*tint;
- if(map.z!=10.&&map.z!=11.){
+ if(map.z!=${mat.ring}.&&map.z!=${mat.glow}.&&map.z!=${mat.warning}.){
  float shade=texture(depth,shadow.xy).r+.003<shadow.z?1.:0.;
  vec3 light=ambient*mix(vec3(1.),vec3(.59,.65,.78),shade);
  if(clouds.y>0.){

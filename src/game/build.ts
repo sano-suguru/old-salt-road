@@ -356,7 +356,10 @@ export function collapse(g: Game) {
       if (!b.supports.length) {
         b.falls = g.tick + 24
         sound(g, b, '梁が軋む', 9)
-        if (distance(g.player, b) < 4) notify(g, '屋根が落ちる！')
+        if (distance(g.player, b) < 4) {
+          notify(g, '屋根が落ちる！')
+          g.until = b.falls
+        }
       }
     } else if (b.falls <= g.tick) {
       b.hp = 0

@@ -75,6 +75,7 @@ it('B01 二本の支柱を順に壊すと0.8秒後に一度だけ落下し、箱
   b.hp = 0
   collapse(g)
   expect(roof.falls).toBe(24)
+  expect(g.until).toBe(roof.falls)
   g.tick = 23
   collapse(g)
   expect(g.player.hp).toBe(100)
