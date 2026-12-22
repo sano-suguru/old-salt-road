@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test'
 import { test } from './turn'
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { platform, release, totalmem } from 'node:os'
 import { places } from './places'
 
@@ -29,8 +29,15 @@ for (const width of quick ? [1280] : [1280, 1920])
             timeout: 155000,
           })
           const data = await r.jsonValue()
+          // Viteのファイル名に含まれるビルド識別子で、異なる版の集計を防ぐ。
+          const build = readFileSync('coverage/measure/index.html', 'utf8').match(
+            /src="([^"]+\.js)"/,
+          )?.[1]
           const result = {
             ...data,
+            build,
+            machine: process.env.OSR_GPU,
+            recovered: false,
             quick,
             n,
             os: platform() + ' ' + release(),
@@ -101,5 +108,7 @@ for (const width of quick ? [1280] : [1280, 1920])
           await click('再開')
           await expect(page.locator('#menu.pause')).toHaveCount(0)
           expect(errors).toEqual([])
+          result.recovered = true
+          writeFileSync(info.outputPath('result.json'), JSON.stringify(result, null, 2))
         })
       }
