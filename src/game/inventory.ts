@@ -248,14 +248,23 @@ export function outfit(g: Game, id: string, rotate = false) {
   } else {
     const fromBack = s.slot === 'back'
     const old = items.find((i) => i.slot === info.slot)
+    const off = info.slot === 'hand' && info.both ? items.find((i) => i.slot === 'off') : undefined
+    const shield = off && description(off.item).long
+    if (fromBack && info.slot === 'off') {
+      // 背から盾を取る時は両手武器だけを背に回し、片手武器は主手に残す。
+      const hand = items.find((i) => i.slot === 'hand')
+      if (hand && description(hand.item).both) hand.slot = 'back'
+    }
     if (old) {
-      if ((fromBack && info.slot === 'hand') || description(old.item).long) old.slot = 'back'
+      // 背から弓を抜く時は盾を先に背負う。小刀なら袋へ、長物なら交換できない。
+      const long = description(old.item).long
+      if (shield && long) return { error: '主手の長物と盾を同時に背負えない' }
+      if ((fromBack && info.slot === 'hand' && !shield) || long) old.slot = 'back'
       else delete old.slot
     }
     s.slot = info.slot
-    const off = items.find((i) => i.slot === 'off')
-    if (info.slot === 'hand' && info.both && off) {
-      if (description(off.item).long) off.slot = 'back'
+    if (off) {
+      if (shield) off.slot = 'back'
       else delete off.slot
     }
   }
