@@ -1,4 +1,4 @@
-import { windPhase, gust } from '../game/sky'
+import { windPhase, gust as windStrength } from '../game/sky'
 import { audibility } from '../world/acoustics'
 import { distance, type Actor, type Game, type Noise, type Pos } from '../game/model'
 import { attackVoice } from '../game/combat'
@@ -222,7 +222,7 @@ export function listen(
     const at = context.currentTime
     const sheltered = g.player.floor < 0 || !!inside(g, g.player)
     const rain = g.weather === '雨'
-    const wind = g.player.floor ? 0 : gust(windPhase(g.time)) * (sheltered ? 0.25 : 1)
+    const wind = g.player.floor ? 0 : windStrength(windPhase(g.time)) * (sheltered ? 0.25 : 1)
     adjust(engine.effects.gain, effects, at)
     adjust(
       engine.ambient.gain,

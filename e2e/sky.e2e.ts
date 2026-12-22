@@ -28,12 +28,11 @@ test('同じ晴れの石橋で予兆の雲が動き、抽選を過ぎると陰�
     })
   })
   for (const f of frames) expect(f.error).toBe(0)
-  const [before, first, second, after] = frames.map((f) => f.sum) as [
-    number,
-    number,
-    number,
-    number,
-  ]
+  expect(frames).toHaveLength(4)
+  const before = frames[0]!.sum,
+    first = frames[1]!.sum,
+    second = frames[2]!.sum,
+    after = frames[3]!.sum
   expect(after).toBe(before)
   expect(first).toBeLessThan(0.98 * before)
   expect(second).toBeLessThan(0.98 * before)
