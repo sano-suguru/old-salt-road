@@ -12,8 +12,7 @@ import {
   work,
   isBulky,
 } from '../game/items'
-import { landing } from '../game/dock'
-import { outfit, transferPlan } from '../game/inventory'
+import { cargoError, outfit, transferPlan } from '../game/inventory'
 import { cargoLimits, crateSlots, description } from '../game/catalog'
 import { button, element, kg, panel, row } from './dom'
 import { keyName } from './settings'
@@ -396,8 +395,9 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
       p.items,
       box?.items,
       box?.ready,
-      // 収納を開いたまま舟を動かしても、接岸するまでは受け渡せない。
-      box?.kind === 'boat' && !!landing(g, box),
+      // 収納を開いたまま離岸したり、車輪が壊れて手が空いたりしても再判定する。
+      p.ride,
+      box && cargoError(g, box),
       !!work(g),
       !!p.rest,
       making ? Math.floor(g.time / 60) : null,
