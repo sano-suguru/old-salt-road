@@ -39,6 +39,7 @@ import { secureApproach } from './approach'
 import { blocked, inside } from './space'
 import { checkChurch, chapel, ward, church, cryptPositions } from './church'
 import { furnitureVersion, generatorVersion, layoutVersion, settlementVersion } from './version'
+import { firstTraveller, populate } from './verge'
 import { roadside } from './roadside'
 import { checkRoadside } from './itinerary'
 import { furnish, distribute, orderedContainers, type Interior } from './interiors'
@@ -617,10 +618,10 @@ function placeRegion(
       )
     else if (i < spec.undead * 0.58)
       p = local(sx + draw(id, 'vault') * 14 - 7, sy + draw(id, 'aisle') * 6 - 3, -1)
-    else if (i < spec.undead * 0.78) {
+    else if (i < firstTraveller(spec.undead)) {
       room = candidates[Math.floor(draw(id, 'inside') * candidates.length)]!
       p = roomPoint(room)
-    } else p = local((i % 2 ? 1 : -1) * (110 + draw(id, 'road') * 115), draw(id, 'edge') * 6 - 3)
+    } else p = local(0, 0) // 荷と道の脇の地形が決まってから割り当てる。
     const actor = inhabit(id, name, hp, p, i === 0 ? Math.PI : angle)
     if (
       i < spec.undead / 2 &&
@@ -735,10 +736,10 @@ function assemble(seed: number, map?: Land, affected?: Set<string>) {
   furnace(g, seed)
   inlets(g, seed)
   ambush(g)
-  roadside(g, seed)
+  const roads = roadside(g, seed)
   rampart(g, seed)
   secureApproach(g)
-  return { g, streets, raids }
+  return { g, streets, raids, roads }
 }
 
 function create(seed: number) {
@@ -767,10 +768,13 @@ function create(seed: number) {
   )
   const groups = clusters(g, seed, [...reserved])
   for (const group of groups) for (const a of group.members) reserved.add(a)
-  settleActors(g, reserved)
+  // ここで道端の死者のために崖を切ると、所持品や地形の抽選が同じでも道幅が変わる。
+  const settled = { ...g, actors: g.actors.filter((a) => !draft.roads.travellers.has(a)) }
+  settleActors(settled, reserved)
   checkClusters(groups)
   sleepers(g, seed)
-  bluffs(g)
+  bluffs(settled)
+  populate(g, seed, draft.roads)
   gather(g, seed, groups)
   const facilities = yards(g, seed, streets, groups)
   meadow(g, seed)

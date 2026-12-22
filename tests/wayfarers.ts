@@ -1,7 +1,23 @@
 import assert from 'node:assert/strict'
 import design from '../data/design.json'
 import { label, validStack } from '../src/game/catalog'
-import { distance, region, type Land, type Prop } from '../src/game/model'
+import { distance, region, type Land, type Pos, type Prop } from '../src/game/model'
+import { blocked, inside } from '../src/world/space'
+import { water } from '../src/world/terrain'
+
+// 起点の東西に置いただけでは曲がり角や南北の街道を外す。全区間の線分へ垂線を下ろす。
+function gap(p: Pos, points: Pos[]) {
+  let best = Infinity
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1]!,
+      b = points[i]!,
+      dx = b.x - a.x,
+      dy = b.y - a.y
+    const t = Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy)))
+    best = Math.min(best, Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy))
+  }
+  return best
+}
 
 // 01B・16A。配達先の決定関数は使わず、往復両側の現物から荷と見張りを数え直す。
 export function checkWayfarers(g: Land) {
@@ -95,4 +111,40 @@ export function checkWayfarers(g: Land) {
       assert(watchers.delete(id + '-dead' + (undead - i)), '街道へ回す人数 ' + id)
   }
   assert.equal(watchers.size, 0)
+  const cover = new Map(g.props.filter((b) => b.id.endsWith('-cover')).map((b) => [b.id, b]))
+  const stops = [...signs.values()].filter((b) => /^road-[A-F]{2}-\d+-trace$/.test(b.id))
+  const census = new Map<string, number>()
+  const people = new Map(g.actors.map((a) => [a.id, a]))
+  // 16A。荷番28体とは別の35体。配置の割当関数と独立の内訳で数える。
+  for (const [id, first, last] of [
+    ['A', 25, 27],
+    ['B', 46, 51],
+    ['C', 35, 39],
+    ['D', 36, 41],
+    ['E', 69, 81],
+    ['F', 22, 23],
+  ] as const)
+    for (let i = first; i <= last; i++) {
+      const key = id + '-dead' + i
+      const a = people.get(key)!
+      assert(a && a.floor === 0 && region(a) === id && !distance(a.home, a), key)
+      assert(
+        !blocked(g, a, 0.45) && !inside(g, a) && !water(a.x, a.y, g.template, g.generatorVersion),
+        key,
+      )
+      const gaps = g.roads.map((r) => gap(a, r.points))
+      assert(
+        Math.min(...gaps) >= 1.8 && Math.min(...gaps.slice(0, design.roads.length)) < 11,
+        '街道との距離 ' + key,
+      )
+      assert(!g.actors.some((b) => a !== b && Math.abs(a.x - b.x) < 2 && distance(a, b) < 2), key)
+      const trace = stops.find((b) => Math.abs(a.x - b.x) < 11 && distance(b, a) < 11)
+      assert(trace && region(trace) === id, key)
+      const shelter = cover.get(trace.id.replace(/trace$/, 'cover'))!
+      assert(shelter && distance(a, shelter) >= 3 && distance(a, shelter) <= 9, key)
+      assert(!crates.some((b) => distance(b, trace) < 11), key)
+      const size = (census.get(trace.id) ?? 0) + 1
+      assert(size <= 4, trace.id)
+      census.set(trace.id, size)
+    }
 }

@@ -5,7 +5,9 @@ import { path } from './approach'
 import { canUnpack } from './wayfarers'
 import { barrier, blocked } from './space'
 import { checkRidge } from './ridge'
+import { line, offset } from './line'
 import { at } from './terrain'
+import { firstTraveller } from './verge'
 
 // 枝道の両端と痕跡は実際の街道上にあるか。直線距離でなく折れ線に沿って測る。
 function mileage(points: Pos[], target: Pos) {
@@ -72,8 +74,11 @@ export function checkRoadside(g: Land) {
     checkInterval(mileage(road, road.at(-1)!))
     if (!marked) throw new InvalidLayout('近道の痕跡がない ' + id)
   }
+  const traces = [...objects.values()].filter((p) => /^road-[A-F]{2}-\d+-trace$/.test(p.id))
+  const roads = g.roads.map((r) => line(r.points))
+  const actors = new Map(g.actors.map((a) => [a.id, a]))
   const seen = new Set<string>()
-  for (const { id } of design.regions) {
+  for (const { id, undead } of design.regions) {
     const boxes = [...objects.values()].filter((b) => b.id.endsWith('-chest') && region(b) === id)
     const count = design.roads.filter((r) => r.ends.includes(id)).length
     if (boxes.length !== count) throw new InvalidLayout('街道の荷がない ' + id)
@@ -92,5 +97,17 @@ export function checkRoadside(g: Land) {
       }
     }
     if (total !== count * 2) throw new InvalidLayout('街道の死者が不足 ' + id)
+    // 道沿いに残す全員を、確定後の地形で再検査する。近道上の荷番は上で照合済み。
+    for (let n = firstTraveller(undead); n < undead; n++) {
+      const key = id + '-dead' + n
+      if (seen.has(key)) continue
+      const a = actors.get(key)
+      const trace = a && traces.find((b) => Math.abs(a.x - b.x) < 11 && distance(b, a) < 11)
+      if (!a || !trace || region(a) !== id || roads.some((r) => r.near(a, 1.8)))
+        throw new InvalidLayout('街道の死者が道端にいません ' + key)
+      const along =
+        (a.x - trace.x) * Math.cos(trace.angle!) + (a.y - trace.y) * Math.sin(trace.angle!)
+      path(g, '街道の死者 ' + key, [trace, offset(trace, along, 0), a])
+    }
   }
 }

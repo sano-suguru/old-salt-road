@@ -144,3 +144,12 @@ test.runIf(process.env.OSR_ROADS === '1')(
   },
   180000,
 )
+
+test.runIf(process.env.OSR_ROADS === '1')(
+  '16A　街道の死者が見張る九つの道端で、往復の歩き方と捜索数を比べる',
+  async () => {
+    const { passBy } = await import('./traffic')
+    passBy(g)
+  },
+  180000,
+)

@@ -5,7 +5,7 @@ import { start, step } from '../src/game/simulation'
 import { drive, transport } from '../src/game/transport'
 import { projection } from '../src/view/projection'
 import { choices } from '../src/ui/interact'
-import { move } from '../src/world/space'
+import { blocked, move } from '../src/world/space'
 import { at } from '../src/world/terrain'
 import { reverse, routes } from './roads'
 
@@ -203,4 +203,61 @@ export function haul(land: Land) {
   drive(g, 0, 0, true)
   expect(g.player.ride).toBeUndefined()
   expect(cart.items).toEqual(cargo)
+}
+
+// 16A。車輪や庇の反対側へ寄る余地があるか、同じ40 mを往復して計る。
+// 始点だけを指定。攻撃・防御・障害物回避はせず、位置の補正もしない。
+export function passBy(land: Land) {
+  const records: { aware: number; hurt: boolean }[][] = []
+  for (const stop of ['DA-2', 'AB-1', 'AB-5', 'BE-4', 'CF-1', 'CF-4', 'DE-4', 'DE-8', 'EF-1']) {
+    const trace = land.props.find((b) => b.id === 'road-' + stop + '-trace')!
+    const shelter = land.props.find((b) => b.id === trace.id.replace('trace', 'cover'))!
+    const u = Math.cos(trace.angle!),
+      v = Math.sin(trace.angle!)
+    const flank = Math.sign((shelter.y - trace.y) * u - (shelter.x - trace.x) * v)
+    for (const direction of [1, -1]) {
+      const modes = []
+      for (const [lateral, speed] of [
+        [0, '歩'],
+        [-2, '歩'],
+        [-2, '低'],
+        [0, '走'],
+      ] as const) {
+        const g = start(structuredClone(land), 518, '従士'),
+          p = g.player
+        const side = lateral * flank
+        const point = (along: number) =>
+          at(trace.x + u * along - v * side, trace.y + v * along + u * side)
+        const from = point(direction * -20),
+          aim = point(direction * 20)
+        expect(blocked(g, from) || blocked(g, aim), stop).toBe(false)
+        const x = aim.x - from.x,
+          y = aim.y - from.y
+        Object.assign(p, from, { angle: Math.atan2(y, x), crouch: speed === '低' })
+        let still = 0
+        const aware = new Set<string>(),
+          near = g.actors.filter((d) => distance(d, trace) < 20)
+        while (p.hp > 0 && distance(p, aim) > 0.15 && g.tick < 1100 && still < 30) {
+          const previous = pos(p)
+          step(g, { x, y, run: speed === '走', attack: false, guard: false, push: false, aim })
+          for (const foe of near) if (foe.search) aware.add(foe.id)
+          still = distance(previous, p) < 0.005 ? still + 1 : 0
+        }
+        expect(distance(p, aim), [stop, direction, lateral, speed].join(' ')).toBeLessThanOrEqual(
+          0.15,
+        )
+        modes.push({ aware: aware.size, hurt: p.hp < 100 })
+      }
+      records.push(modes)
+    }
+  }
+  const results = ['中央を歩く', '端を歩く', '端を低く', '中央を走る'].map((name, i) => ({
+    name,
+    searches: records.reduce((sum, modes) => sum + modes[i]!.aware, 0),
+    wounded: records.filter((modes) => modes[i]!.hurt).length,
+    count: records.length,
+  }))
+  console.log(results)
+  expect(results[1]!.searches).toBeLessThan(results[0]!.searches)
+  expect(results[0]!.searches).toBeLessThan(results[3]!.searches)
 }

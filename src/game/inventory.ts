@@ -369,7 +369,7 @@ export function fill(g: Game, dirty: boolean, shown?: ReturnType<typeof refill>)
 }
 
 export type Cost = Record<string, number>
-type Portion = {
+export type Portion = {
   owner: string
   id: string
   item: string
@@ -377,6 +377,25 @@ type Portion = {
   expires?: number | undefined
 }
 type Booking = { parts: Portion[]; destinations: Destination[] }
+
+// 一覧を開いてから決めるまでに歩いたり、同じ束の先頭だけが傷んだりする。
+// 受け渡す分だけを比較し、使わない予備や袋の並びには依存しない。
+export function samePayment(shown: Portion[] | undefined, current: Portion[] | undefined) {
+  if (!shown || !current) return shown === current
+  return (
+    shown.length === current.length &&
+    shown.every((a, i) => {
+      const b = current[i]!
+      return (
+        a.owner === b.owner &&
+        a.id === b.id &&
+        a.item === b.item &&
+        a.count === b.count &&
+        a.expires === b.expires
+      )
+    })
+  )
+}
 
 // 完了時に別の束を選び直さない。食材は同じ束の期限まで、飲み水は革袋と口数まで照合する。
 function withdraw(pool: Stack[] | undefined, part: Portion, time: number, retired: string[]) {
