@@ -55,6 +55,7 @@ export class Paint extends Batch {
     this.cy = g?.player.y ?? camera.y
     this.flash = camera.flash !== false
     this.count = 0
+    if (this.planes) this.planes.count = this.planes.held = 0
     this.people.count = this.distant.count = this.player.count = 0
     this.cos = Math.cos((camera.angle * Math.PI) / 180)
     this.sin = Math.sin((camera.angle * Math.PI) / 180)

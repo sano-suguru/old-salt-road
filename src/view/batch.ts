@@ -1,3 +1,4 @@
+import { base, capacity as pageDepth, Planes, preparePlanes } from './planes'
 import { rays, type Occlusion } from './lighting'
 import { localLight, spill } from './spill'
 import { limit } from './pixels'
@@ -17,6 +18,7 @@ uniform bool depthOnly;
 out vec3 world;
 out vec2 texcoord;
 flat out float material;
+flat out vec2 cell;
 out vec3 tint;
 out vec3 shadow;
 ${sliceShader}
@@ -25,12 +27,18 @@ void main(){
  float light=1.;
  world=origin;
  if(spacing>0)body(world,c,light);
+ if(spacing<0)world=foot.xyz+vec3(pose.xy*(origin.x-.5)+pose.zw*(origin.y-.5),0.);
  vec2 rotated=vec2(dot(world.xy,projection.xy),dot(world.xy,vec2(-projection.y,projection.x)));
  vec2 xy=vec2(rotated.x*projection.z,rotated.y*projection.w-world.z*projection.z*.819152)+offset;
  float near=rotated.y*.819152+world.z*.573576;
  shadow=vec3((world.xy-center-vec2(.8,-.38)*world.z)/96.+.5,1.-(world.z+1.)/32.);
  gl_Position=depthOnly?vec4(shadow*2.-1.,1.):vec4(xy/extent,-near/8192.,1.);
  texcoord=info.zw;
+ cell=vec2(0.);
+ if(spacing<0){
+   cell=vec2(mod(foot.w,${size}.),floor(foot.w/${size}.));
+   texcoord=info.zw*origin.xy;
+ }
  material=info.x;
  if(info.x==1.||info.x==9.)texcoord=world.xy/8.;
 
@@ -42,10 +50,15 @@ precision highp float;
 precision highp sampler2DArray;
 in vec2 texcoord;
 flat in float material;
+flat in vec2 cell;
 uniform sampler2DArray tiles;
+// 枠の場所を補間に混ぜると、読込順で木口の縁が一画素変わる。
+vec4 texel(vec2 uv){
+ if(material>=${base}.)return texelFetch(tiles,ivec3(floor(uv*${size}.)+cell,material),0);
+ return texture(tiles,vec3(fract(uv),material));
+}
 `
-const shadow =
-  common + `void main(){if(texture(tiles,vec3(fract(texcoord),material)).a<.5)discard;}`
+const shadow = common + `void main(){if(texel(texcoord).a<.5)discard;}`
 const color = (wet: boolean) =>
   common +
   (wet ? '#define WATER\n' : '') +
@@ -106,7 +119,7 @@ void main(){
  #ifdef WATER
  uv.x+=waterTime;
  #endif
- vec4 tile=texture(tiles,vec3(fract(uv.xy),uv.z));
+ vec4 tile=texel(uv.xy);
  if(tile.a==0.)discard;
  vec3 c=tile.rgb*tint;
  float fog=clamp(distance(center,world.xy)*mist,0.,.7);
@@ -146,6 +159,10 @@ void main(){
 `
 const stride = 28
 export class Batch {
+  readonly planes?: Planes
+  constructor(sectioned = false) {
+    if (sectioned) this.planes = new Planes()
+  }
   waterFaces?: Batch
   people = new Figures()
   distant = new Figures()
@@ -227,31 +244,40 @@ export function pipeline(gl: WebGL2RenderingContext) {
     lit = program(color(false)),
     pool = program(color(true))
   function setupTexture(target: number) {
-    gl.bindTexture(target, gl.createTexture())
+    const texture = gl.createTexture()
+    gl.bindTexture(target, texture)
     gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
     gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
     gl.texParameteri(target, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
     gl.texParameteri(target, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    return texture
   }
-  const layers = Object.keys(mat).length
+  const layers = pageDepth(gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS))
   if (
-    gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS) < Math.max(layers, bodyLayers) ||
-    gl.getParameter(gl.MAX_TEXTURE_SIZE) < 1024
+    layers < Math.max(base + 1, bodyLayers) ||
+    gl.getParameter(gl.MAX_TEXTURE_SIZE) < Math.max(size, 1024)
   )
     throw new Error('画像の上限を超えました')
+  const tiles = palette()
+  function page() {
+    const array = setupTexture(gl.TEXTURE_2D_ARRAY)
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA8, size, size, layers)
+    return array
+  }
   gl.activeTexture(gl.TEXTURE0)
-  setupTexture(gl.TEXTURE_2D_ARRAY)
-  gl.texImage3D(
+  const first = page()
+  gl.texSubImage3D(
     gl.TEXTURE_2D_ARRAY,
     0,
-    gl.RGBA8,
-    size,
-    size,
-    layers,
     0,
+    0,
+    0,
+    size,
+    size,
+    base,
     gl.RGBA,
     gl.UNSIGNED_BYTE,
-    palette(),
+    tiles,
   )
   const shadows = gl.createFramebuffer(),
     frame = gl.createFramebuffer()
@@ -363,6 +389,7 @@ export function pipeline(gl: WebGL2RenderingContext) {
     dry = bind(lit)
   const { extent, center, lampCount, silhouette } = dry
   const slices = prepareSlices(gl, lit)
+  const planes = preparePlanes(gl, sun, lit, tiles, first, page, layers)
   function mesh() {
     gl.bindVertexArray(vao)
     gl.bindBuffer(gl.ARRAY_BUFFER, buf)
@@ -452,6 +479,8 @@ export function pipeline(gl: WebGL2RenderingContext) {
       gl.viewport(0, 0, 1024, 1024)
       gl.clear(gl.DEPTH_BUFFER_BIT)
       gl.drawElements(gl.TRIANGLES, background.count * 6, gl.UNSIGNED_INT, 0)
+      planes(sun, background.planes)
+      mesh()
       gl.bindFramebuffer(gl.FRAMEBUFFER, scenery)
       gl.viewport(0, 0, W + margin * 2, H + margin * 2)
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
@@ -460,6 +489,8 @@ export function pipeline(gl: WebGL2RenderingContext) {
       gl.uniform2f(center, cx, cy)
       gl.uniform2f(extent, W / 2 + margin, -H / 2 - margin)
       gl.drawElements(gl.TRIANGLES, background.count * 6, gl.UNSIGNED_INT, 0)
+      planes(lit, background.planes)
+      mesh()
     }
     const sx = margin + dx - oldX,
       sy = margin + oldY - dy
@@ -498,6 +529,7 @@ export function pipeline(gl: WebGL2RenderingContext) {
       }
       if (wetStart) gl.drawElements(gl.TRIANGLES, wetStart * 6, gl.UNSIGNED_INT, 0)
       gl.drawElements(gl.TRIANGLES, (heroStart - wetEnd) * 6, gl.UNSIGNED_INT, wetEnd * 24)
+      planes(lit, batch.planes, 0, batch.planes?.held)
       slices(batch.people, 1)
       slices(batch.distant, 2)
       mesh()
@@ -512,6 +544,7 @@ export function pipeline(gl: WebGL2RenderingContext) {
       gl.depthMask(true)
     }
     gl.drawElements(gl.TRIANGLES, (opaque - heroStart) * 6, gl.UNSIGNED_INT, heroStart * 6 * 4)
+    planes(lit, batch.planes, heroEnd > heroStart ? batch.planes?.held : 0)
     slices(batch.player, 1)
     mesh()
     if (batch.count > opaque) {
