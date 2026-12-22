@@ -43,7 +43,10 @@ export function track(
     const u = a.x + s * cs,
       v = a.y + s * sn
     // 道幅と左右への片寄りは世界座標に固定する。
-    const shift = (noise(Math.floor(u / 4), Math.floor(v / 4)) - 0.5) * (cart ? 0.39 : 0.65)
+    const shift =
+      p.hills && v === 1510 && u >= 578 && u <= 584
+        ? 0
+        : (noise(Math.floor(u / 4), Math.floor(v / 4)) - 0.5) * (cart ? 0.39 : 0.65)
     return { x: u - sn * shift, y: v + cs * shift, nx: -sn, ny: cs }
   }
   let prev = sample(start)
@@ -57,19 +60,22 @@ export function track(
       v = dy / span,
       r = noise(prev.x, prev.y),
       w = (cart ? 2.9 : 1.86) * (0.88 + 0.27 * r)
+    // 教会下の坂は2 mで勾配が折れる。前後の区間をまたぐと車輪跡が土に潜る。
+    const overlap =
+      p.hills && Math.abs(prev.x - 581) < 5 && Math.abs(prev.y - 1510) < 2 ? 0.018 : 0.51
     p.quad(
-      prev.x + v * w - u * 0.51,
-      prev.y - u * w - v * 0.51,
+      prev.x + v * w - u * overlap,
+      prev.y - u * w - v * overlap,
       cart ? -0.05 : -0.06,
-      dx + u * 1.02,
-      dy + v * 1.02,
+      dx + u * overlap * 2,
+      dy + v * overlap * 2,
       0,
       -2 * v * w,
       2 * u * w,
       0,
       cart ? 0xffffff : 0xc7bda9,
       mat.road,
-      (span + 1.02) / 8,
+      (span + overlap * 2) / 8,
       5.8 / 8,
     )
     if (cart) {

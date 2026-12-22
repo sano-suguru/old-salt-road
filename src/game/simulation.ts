@@ -1,3 +1,4 @@
+import { pitch, rise } from '../world/elevation'
 import { extinguish } from './contacts'
 import { isPatch } from '../world/masonry'
 import { canLeave } from './refuge'
@@ -204,8 +205,8 @@ export function step(g: Game, input: Controls) {
   // 放すtickで歩いても仰角は直前の照準のまま。弾の出発点は移動後の手元。
   const combat = p.ride
     ? { ...input, attack: false, push: false, guard: false }
-    : input.attack && input.guard && p.guard && input.aim.z
-      ? { ...input, pitch: Math.atan2(input.aim.z - 1, distance(p, input.aim)) }
+    : input.attack && input.guard && p.guard && (input.aim.z || rise(g, p, input.aim) !== 0)
+      ? { ...input, pitch: pitch(g, p, input.aim) }
       : input
   walk(g, input)
   if (import.meta.env.MODE === 'measure') meter.cpu = performance.now()

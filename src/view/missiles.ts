@@ -1,3 +1,5 @@
+import { height } from '../world/elevation'
+import { rigid } from './elevation'
 import design from '../../data/design.json'
 import { distance, type Game, type Prop, type Shot } from '../game/model'
 import { pinned } from '../game/pins'
@@ -59,15 +61,17 @@ function shaft(p: Paint, item: string, t: Point, a: Axis, travel = Infinity) {
 export function missiles(p: Paint, g: Game, c: Camera) {
   for (const s of g.shots) {
     if (distance({ ...c, floor: g.player.floor }, s) > 46) continue
+    const start = p.count
     const t = tip(s, c.alpha)
     if (s.item === 'sling') {
       const d = Math.min(0.28, t.travel)
       if (d > 0) p.rod(t.x, t.y, t.z, -d * s.dx, -d * s.dy, -d * (s.dz ?? 0), 1 / p.k, 0xbaa791)
       p.box(t.x, t.y, t.z - 0.072, 0.158, 0.151, 0.15, 0xa89c91)
-      continue
+    } else {
+      const item = flight.get(s.item)?.ammo ?? 'javelin'
+      shaft(p, item, t, { dx: s.dx, dy: s.dy, dz: s.dz ?? 0 }, t.travel)
     }
-    const item = flight.get(s.item)?.ammo ?? 'javelin'
-    shaft(p, item, t, { dx: s.dx, dy: s.dy, dz: s.dz ?? 0 }, t.travel)
+    if (p.hills) rigid(p, start, height(s.x, s.y))
   }
 }
 

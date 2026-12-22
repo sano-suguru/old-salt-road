@@ -1,3 +1,5 @@
+import { terrainVersion } from '../world/version'
+import { altitude, rise as climb, scarp } from '../world/elevation'
 import { covered } from '../world/rain'
 import { lintel } from './pins'
 import { elevation, postHeight, roofSections } from './roofline'
@@ -68,12 +70,15 @@ const tops: Partial<Record<Prop['kind'], number>> = {
   post: 3.25,
   stone: 2.6,
 }
+function top(b: Prop) {
+  return scarp(b) ? b.stage! / 100 : tops[b.kind]
+}
 // 降下区間のうち、胴の下端が部材の頂部を下回った部分だけを検査。
 // 巡航の高さなら北塔の壁の上を通過できる。
 export function obstruction(g: Land, from: Pos, to: Pos, z0: number, z1: number, r: number) {
   let first = Infinity
   for (const b of nearby(g, between(from, to, 0.5), distance(from, to) / 2 + r)) {
-    const h = b.kind === 'roof' ? elevation(b) : tops[b.kind]
+    const h = b.kind === 'roof' ? elevation(b) : top(b)
     if (!h || !b.hp || z1 > h || (b.kind === 'door' && b.open)) continue
     const start = z0 <= h ? 0 : (z0 - h) / (z0 - z1)
     const t = entry(between(from, to, start), to, b, r)
@@ -85,7 +90,14 @@ export function obstruction(g: Land, from: Pos, to: Pos, z0: number, z1: number,
 // 屋根裏を底面と二つの斜面で閉じ、線分のパラメータ区間を順に絞る。
 // 軒からの張り出しは雨や描画と共通。塔・門楼と二階のある家は2.44mから上が塞がる。
 function attic(g: Land, from: Pos, to: Pos, z0: number, z1: number, r: number) {
-  if (from.floor || Math.max(z0, z1) < 2.44) return Infinity
+  // 高い土台から軒下を狙うときも、屋根の高さをその家の床から測る。
+  const max = Math.max(z0, z1)
+  if (
+    from.floor ||
+    (max < 2.44 &&
+      ((g.generatorVersion ?? 0) < terrainVersion || max + distance(from, to) * 0.46 < 2.44))
+  )
+    return Infinity
   let first = Infinity
   const mid = between(from, to, 0.5)
   const rx = Math.abs(from.x - to.x) / 2 + r + 1,
@@ -93,6 +105,9 @@ function attic(g: Land, from: Pos, to: Pos, z0: number, z1: number, r: number) {
   for (const h of g.houses) {
     if (h.floor || Math.abs(h.x - mid.x) > rx + h.w / 2 || Math.abs(h.y - mid.y) > ry + h.h / 2)
       continue
+    const start = z0 + climb(g, h, from),
+      end = z1 + climb(g, h, to)
+    if (Math.max(start, end) < 2.44) continue
     for (const { north, run, peak, rise, w, z, tall } of roofSections(h)) {
       let enter = 0,
         exit = 1
@@ -103,7 +118,7 @@ function attic(g: Land, from: Pos, to: Pos, z0: number, z1: number, r: number) {
         else if (b > 0) exit = Math.min(exit, a / (a - b))
       }
       const bottom = tall || !rise ? 2.44 : z
-      clip(bottom - z0, bottom - z1)
+      clip(bottom - start, bottom - end)
       const u = north ? 'y' : 'x',
         v = north ? 'x' : 'y'
       for (const side of [-1, 1]) {
@@ -113,7 +128,7 @@ function attic(g: Land, from: Pos, to: Pos, z0: number, z1: number, r: number) {
           y1 = side * (to[v] - h[v]) - r
         clip(x0 - w / 2, x1 - w / 2)
         clip(y0 - run, y1 - run)
-        clip(z0 - peak + (rise * y0) / run, z1 - peak + (rise * y1) / run)
+        clip(start - peak + (rise * y0) / run, end - peak + (rise * y1) / run)
       }
       if (enter <= exit) first = Math.min(first, enter)
     }
@@ -126,27 +141,54 @@ export function traceShot(g: Land, from: Pos, to: Pos, z0: number, z1: number) {
   let t = attic(g, from, to, z0, z1, 0)
   let face: Prop | undefined
   let kind: Prop['kind'] | undefined = t <= 1 ? 'roof' : undefined
-  const dz = z1 - z0
+  const dz = z1 - z0 + climb(g, from, to)
+  // 一射は直線で進む。登りの地面が射線を越えた地点と、矢の直前の面を比べる。
+  const run = distance(from, to)
+  if (
+    !from.floor &&
+    (g.generatorVersion ?? 0) >= terrainVersion &&
+    Math.min(z0, z1) <= 0.46 * run
+  ) {
+    const n = Math.max(2, Math.ceil(run * 2))
+    const base = altitude(g, from)
+    let prev = z0
+    for (let i = 1; i <= n; i++) {
+      const at = i / n
+      const above = i === n ? z1 : z0 + dz * at + base - altitude(g, between(from, to, at))
+      if (above < 0) {
+        const hit = (i - 1 + (prev > 0 ? prev / (prev - above) : 0)) / n
+        if (hit < t) {
+          t = hit
+          kind = 'stone'
+        }
+        break
+      }
+      prev = above
+    }
+  }
   for (const b of nearby(g, between(from, to, 0.5), distance(from, to) / 2 + 1e-5)) {
     if (!b.hp || (b.kind === 'door' && b.open)) continue
-    const high =
+    const rim =
       b.kind === 'roof'
         ? elevation(b)
         : b.kind === 'post'
           ? postHeight(b)
           : isChannel(b)
             ? 0.385
-            : tops[b.kind]
-    if (!high) continue
+            : top(b)
+    if (!rim) continue
+    const base = climb(g, from, b),
+      high = rim + base
     const low =
-      b.kind === 'roof'
+      base +
+      (b.kind === 'roof'
         ? b.name === '街道の庇' || b.name === '回廊の屋根'
           ? 2.4
           : 2.5
         : b.kind === 'window' && !b.barred
           ? lintel
-          : 0
-    if (Math.max(z0, z1) < low || Math.min(z0, z1) > high) continue
+          : 0)
+    if (Math.max(z0, z0 + dz) < low || Math.min(z0, z0 + dz) > high) continue
     const start = dz ? Math.max(0, ((dz > 0 ? low : high) - z0) / dz) : 0
     const end = dz ? Math.min(1, ((dz > 0 ? high : low) - z0) / dz) : 1
     const f = intercept(between(from, to, start), between(from, to, end), b)

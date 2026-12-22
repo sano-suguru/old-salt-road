@@ -1,3 +1,6 @@
+import { height, pitch as aimPitch, scarp, lowland } from '../world/elevation'
+import { layoutVersion, terrainVersion } from '../world/version'
+import { raiseLand } from './elevation'
 import { trim } from './horizon'
 import { cutHut } from './cut'
 import { Loads } from './goods'
@@ -13,14 +16,13 @@ import { roost } from './roost'
 import { huntSigns } from './hunt'
 import { missiles } from './missiles'
 import { type Game, distance } from '../game/model'
-import { layoutVersion } from '../world/version'
 import { buildings, prepare } from '../world/district'
 import { visibleProps, inside, barrier, propRevision } from '../world/space'
 import { Batch, margin, pipeline } from './batch'
 import { projection } from './projection'
 import { Paint, type Camera, sparse } from './paint'
 import { building, land } from './country'
-import { sight } from './aim'
+import { sight, missile } from './aim'
 import { feet, figure } from './figures'
 import { Occlusion } from './lighting'
 import { freight } from './freight'
@@ -79,7 +81,10 @@ export function compose(draw: Draw, limitBackground = trim) {
     const player = g.player,
       eye = { x: c.x, y: c.y, floor: player.floor }
     const radius = c.k === 12 ? 46 : c.k === 16 ? 36 : 27
-    const pos = projection(c.angle, c.k).project(c.x, c.y, 0)
+    p.hills =
+      g.generatorVersion >= terrainVersion && !player.floor && !lowland(c.x, c.y, radius + 18)
+    p.datum = p.hills ? height(c.x, c.y) : 0
+    const pos = projection(c.angle, c.k).project(c.x, c.y, p.datum)
     const nextX = Math.round(pos.x),
       nextY = Math.round(pos.y)
     const shifted =
@@ -156,6 +161,12 @@ export function compose(draw: Draw, limitBackground = trim) {
     }
     // 納骨堂や搬入口には家屋の指定がない。視線に入った壁・柱だけを低くする。
     for (const b of visible) {
+      if (
+        scarp(b) &&
+        (obscures(p, player, b, b.stage! * 0.015 + 0.8) ||
+          attackers.some((a) => obscures(p, a, b, b.stage! * 0.015 + 0.8)))
+      )
+        cut.add(b.id)
       if (
         b.kind === 'door' &&
         b.name === '城門' &&
@@ -247,6 +258,8 @@ export function compose(draw: Draw, limitBackground = trim) {
       y = nextY
       origin = eye
       bg.start(c, t)
+      bg.datum = p.datum
+      bg.hills = p.hills
       waves.start(c, t)
       land(bg, g, c, homes, waves)
       inlets(bg, g, c)
@@ -310,7 +323,10 @@ export function compose(draw: Draw, limitBackground = trim) {
       const home = b.house ? homes.find((h) => b.house === h.id) : undefined
       prop(fixed ? bg : p, g, b, home, cut.has(home?.id ?? b.id), cut.has(b.id))
     }
-    if (rebuild) limitBackground(bg, c.x, c.y, margin)
+    if (rebuild) {
+      if (bg.hills) raiseLand(bg)
+      limitBackground(bg, c.x, c.y, margin)
+    }
     loads.draw(p)
     if (grate) {
       p.lamp(grate.x - 1, grate.y, 2, 0.87)
@@ -346,7 +362,10 @@ export function compose(draw: Draw, limitBackground = trim) {
     const wetEnd = p.count
     const heroStart = p.count
     if (p.planes) p.planes.held = p.planes.count
-    const pitch = c.aim?.z ? Math.atan2(c.aim.z - 1, distance(player, c.aim)) : 0
+    const pitch =
+      c.aim && player.guard && (c.aim.z || (p.hills && missile(player)))
+        ? aimPitch(g, player, c.aim)
+        : 0
     figure(p, g, player, c.blood !== false, position, pitch, rider)
     const heroEnd = p.count
     missiles(p, g, c)
@@ -368,6 +387,10 @@ export function compose(draw: Draw, limitBackground = trim) {
     const opaque = p.count
     p.append(over)
     weather(air, g, c, homes, visible, marks)
+    if (p.hills) {
+      raiseLand(p)
+      raiseLand(air)
+    }
     order.arrange(air)
     p.append(air)
     const sunset = 4 * day * (1 - day),

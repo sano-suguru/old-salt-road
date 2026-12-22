@@ -1,3 +1,4 @@
+import { bluffs } from './bluffs'
 import { rampart, checkRampart } from './rampart'
 import { lanes, checkLanes } from './lanes'
 import { clusters, checkClusters } from './clusters'
@@ -688,6 +689,7 @@ function create(seed: number) {
     }) * 3,
   )
   const g: Land = {
+    generatorVersion,
     template,
     repairs: [],
     houses: [],
@@ -717,6 +719,7 @@ function create(seed: number) {
   settleActors(g, reserved)
   checkClusters(groups)
   sleepers(g, seed)
+  bluffs(g)
   checkAmbush(g)
   checkLanes(g)
   checkBridgehead(g)

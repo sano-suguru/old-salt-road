@@ -1,3 +1,4 @@
+import { height } from '../world/elevation'
 import { imprint } from './sections'
 import { dress, outfit, shield } from './costumes'
 import { cargo } from './goods'
@@ -6,7 +7,7 @@ import { animal, towline, hunterTrim } from './fauna'
 import { telegraph } from './threat'
 import { winged } from './winged'
 import { carry, grip, elevate } from './arms'
-import { sinB } from './projection'
+import { sinB, cosB } from './projection'
 import type { Actor, Game, Player } from '../game/model'
 import { anchorDelta } from './pixels'
 import { mat } from './palette'
@@ -15,7 +16,9 @@ import { fire } from './weather'
 
 export function feet(p: Paint, x: number, y: number) {
   const u = anchorDelta((x * p.cos - y * p.sin) * p.k) / p.k,
-    v = anchorDelta((x * p.sin + y * p.cos) * p.k * sinB) / (p.k * sinB)
+    v =
+      anchorDelta(((x * p.sin + y * p.cos) * sinB - (p.hills ? height(x, y) : 0) * cosB) * p.k) /
+      (p.k * sinB)
   return { x: x + u * p.cos + v * p.sin, y: y - u * p.sin + v * p.cos }
 }
 

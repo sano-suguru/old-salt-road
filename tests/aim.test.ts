@@ -1,3 +1,4 @@
+import { altitude, rise } from '../src/world/elevation'
 import { test, expect } from 'vitest'
 import { start } from '../src/game/simulation'
 import { strike } from '../src/game/strikes'
@@ -29,8 +30,9 @@ test('手前の胴と床を切替えても視点が飛ばず、カーソルと�
     for (const k of [12, 16, 24]) {
       const { g, p, a } = range(),
         pr = projection(angle, k)
-      const eye = pr.project(p.x, p.y, 0)
-      const at = pr.project(a.x - p.x + 0.28, a.y - p.y - 0.09, 7)
+      const eye = pr.project(p.x, p.y, altitude(g, p))
+      const spot = { x: a.x + 0.28, y: a.y - 0.09, floor: 0 }
+      const at = pr.project(spot.x - p.x, spot.y - p.y, 7 + rise(g, p, a))
       const cursor = { x: screen(at.x, eye.x, 320), y: screen(at.y, eye.y, 180) }
       const back = pr.unproject(at.x, at.y, 5)
       g.actors.unshift({
@@ -42,7 +44,7 @@ test('手前の胴と床を切替えても視点が飛ばず、カーソルと�
         z: 4,
       })
       const aim = pick(g, pr, p.x, p.y, cursor, 'air')
-      expect(aim.z).toBe(7)
+      expect(aim.z! + rise(g, a, aim)).toBeCloseTo(7, 9)
       expect(aim.x).toBeCloseTo(a.x + 0.28)
       expect(aim.y).toBeCloseTo(a.y - 0.09)
       const shift = lookAhead(pr, cursor)
@@ -52,17 +54,21 @@ test('手前の胴と床を切替えても視点が飛ばず、カーソルと�
       expect(Math.hypot(shift.x, shift.y)).toBeLessThanOrEqual(10.000001)
       for (let i = 0; i < 17; i++) strike(g, { aim, attack: i === 16, guard: true, push: false })
       const arrow = g.shots[0]!
-      const meters = Math.hypot(aim.x - arrow.x, aim.y - arrow.y, aim.z! - arrow.z!)
+      const meters = Math.hypot(
+        aim.x - arrow.x,
+        aim.y - arrow.y,
+        aim.z! - arrow.z! + rise(g, arrow, aim),
+      )
       expect(arrow.x + arrow.dx * meters).toBeCloseTo(aim.x)
       expect(arrow.y + arrow.dy * meters).toBeCloseTo(aim.y)
-      expect(arrow.z! + arrow.dz! * meters).toBeCloseTo(aim.z!)
+      expect(arrow.z! + arrow.dz! * meters).toBeCloseTo(aim.z! + rise(g, arrow, aim))
     }
 })
 
 test('翼端、影、閉じた戸の向こう、死骸と階違いは選べない', () => {
   const { g, p, a } = range(),
     pr = projection(30, 16)
-  const eye = pr.project(p.x, p.y, 0)
+  const eye = pr.project(p.x, p.y, altitude(g, p))
   function at(y = 0, z = 7) {
     const point = pr.project(a.x - p.x, y, z)
     return pick(
@@ -90,7 +96,7 @@ test('翼端、影、閉じた戸の向こう、死骸と階違いは選べな�
   })
   expect(at().z).toBeUndefined()
   g.props[0]!.open = true
-  expect(at().z).toBe(7)
+  expect(at().z).toBeCloseTo(7, 9)
   a.floor = -1
   expect(at().z).toBeUndefined()
   a.floor = 0

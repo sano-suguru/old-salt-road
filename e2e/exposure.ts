@@ -1,3 +1,4 @@
+import { height as ground } from '../src/world/elevation'
 import { type RecordPair, monitor, readPixels } from './frames'
 import { start } from '../src/game/simulation'
 import { actions } from '../src/game/life'
@@ -91,8 +92,8 @@ export function exposure(record?: RecordPair) {
   Object.assign(g.player, { x: spout.x, y: spout.y + 1.26, floor: 0 })
   function differenceAt(before: Uint32Array, after: Uint32Array, x: number, y: number) {
     const lens = projection(c.angle, c.k)
-    const center = lens.project(c.x, c.y, 0),
-      point = lens.project(x, y, 0.075)
+    const center = lens.project(c.x, c.y, ground(c.x, c.y)),
+      point = lens.project(x, y, ground(x, y) + 0.075)
     const left = 320 + Math.round(point.x) - Math.round(center.x)
     const bottom = 179 - Math.round(point.y) + Math.round(center.y)
     let count = 0

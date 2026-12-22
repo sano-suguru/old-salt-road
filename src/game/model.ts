@@ -137,6 +137,7 @@ export type Player = Fighter & {
   snare?: number
 }
 export type Land = {
+  generatorVersion?: number
   layoutSeed?: number
   template?: number
   repairs?: string[]

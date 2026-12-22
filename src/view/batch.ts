@@ -168,12 +168,13 @@ void main(){
  c=c*light+glints+vec3(.028,.042,.059)*shade;
  c=mix(c,vec3(.68,.72,.7)*ambient,fog);
  }
- if(material==${mat.beastShadow}. && world.z>1.)outputColor=vec4(.021,.024,.043,.54);
+ if(material==${mat.beastShadow}. && tint.r==0.)outputColor=vec4(.021,.024,.043,.54);
  else outputColor=vec4(c,1.)*tile.a;
 }
 `
 const stride = 28
 export class Batch {
+  datum = 0
   readonly planes?: Planes
   constructor(sectioned = false) {
     if (sectioned) this.planes = new Planes()
@@ -440,7 +441,7 @@ export function pipeline(gl: WebGL2RenderingContext) {
   ) {
     const { x, y, k, angle } = camera
     const p = projection(angle, k),
-      delta = p.project(x, y, 0),
+      delta = p.project(x, y, batch.datum),
       axis = p.project(1, 0, 0),
       side = p.project(0, 1, 0)
     const dx = Math.round(delta.x),

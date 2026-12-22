@@ -1,3 +1,4 @@
+import { scarp } from '../world/elevation'
 import { contact } from './contacts'
 import { changed } from '../world/district'
 import { barrier, intercept } from '../world/space'
@@ -10,6 +11,7 @@ export const recovery = 15
 const reach = 1.5
 
 export function stoneHint(wall: Prop) {
+  if (scarp(wall)) return wall.name + '　登れない'
   return !isPatch(wall)
     ? '石壁　破壊不可'
     : wall.hp
@@ -63,7 +65,7 @@ export function strikeStone(g: Game) {
   contact(g, isPatch(wall) ? 'stone' : 'metal', at, 1, p.angle + Math.PI)
   if (!isPatch(wall)) {
     sound(g, at, '石に大槌が弾かれる', 12)
-    notify(g, '固い石積みは壊せない')
+    notify(g, scarp(wall) ? '岩盤には歯が立たない' : '固い石積みは壊せない')
     return
   }
   wall.hp--

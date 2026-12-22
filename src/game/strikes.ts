@@ -1,3 +1,4 @@
+import { altitude, pitch, rise } from '../world/elevation'
 import { body, contact, timber } from './contacts'
 import { raiseSledge, strikeStone, recovery } from './masonry'
 import { offset, sweepStop } from './sweep'
@@ -332,8 +333,7 @@ function ranged(g: Game, input: CombatInput, item: Stack, w: Weapon, drawn?: num
     return
   }
   if (!spend(g, w.stamina)) return
-  const dz = (input.aim.z ?? 1) - 1,
-    elevation = input.pitch ?? Math.atan2(dz, distance(p, input.aim))
+  const elevation = input.pitch ?? pitch(g, p, input.aim)
   const shot: Shot = {
     ...pos(p),
     item: w.id,
@@ -343,7 +343,10 @@ function ranged(g: Game, input: CombatInput, item: Stack, w: Weapon, drawn?: num
     z: 1,
     range:
       w.id === 'sling' && input.aim.z === undefined && wetTarget(g, input.aim)
-        ? Math.min(w.rangeM, Math.max(0.1, distance(p, input.aim)))
+        ? Math.min(
+            w.rangeM,
+            Math.max(0.1, Math.hypot(distance(p, input.aim), rise(g, p, input.aim))),
+          )
         : w.rangeM,
   }
   wear(item)
@@ -466,19 +469,22 @@ function flight(g: Game, shot: Shot) {
   const w = weapon(shot.item)!
   const length = Math.min(w.speedMps! / 30, shot.range)
   const end = { x: shot.x + length * shot.dx, y: shot.y + length * shot.dy, floor: shot.floor }
+  // 保存する高さは足元から、飛行中の方角は発射時の三次元方向。
   const startZ = shot.z ?? 1
+  const level = altitude(g, shot)
   const {
     kind: wall,
     t: fraction,
     face,
-  } = traceShot(g, shot, end, startZ, startZ + (shot.dz ?? 0) * length)
+  } = traceShot(g, shot, end, startZ, startZ + (shot.dz ?? 0) * length + (level - altitude(g, end)))
   let t = Math.min(1, fraction) * length
   let target: Actor | undefined
   for (const a of g.actors) {
     if (a.floor !== shot.floor || !a.hp || ['渡守の馬', '鬼火'].includes(a.name)) continue
     const x = a.x - shot.x,
-      y = a.y - shot.y,
-      z = (a.z ?? 0) + 1 - (shot.z ?? 1)
+      y = a.y - shot.y
+    if (Math.abs(x) > length + 1 || Math.abs(y) > length + 1) continue
+    const z = (a.z ?? 0) + 1 - startZ + (altitude(g, a) - level)
     const v = x * shot.dx + y * shot.dy + z * (shot.dz ?? 0)
     const radius = a.name === 'ワイバーン' ? 1 : a.name === 'ガーゴイル' ? 0.5 : 0.35
     const h2 = radius ** 2 - x * x - y * y - z * z + v * v
@@ -491,7 +497,7 @@ function flight(g: Game, shot: Shot) {
   }
   shot.x += t * shot.dx
   shot.y += t * shot.dy
-  shot.z = (shot.z ?? 1) + t * (shot.dz ?? 0)
+  shot.z = startZ + t * (shot.dz ?? 0) + (level - altitude(g, shot))
   shot.range = Math.max(0, shot.range - t)
   if (shot.x < 0 || shot.x >= 3072 || shot.y < 0 || shot.y >= 2048) {
     shot.range = 0

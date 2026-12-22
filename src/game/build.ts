@@ -1,3 +1,4 @@
+import { rise, scarp } from '../world/elevation'
 import { isPatch, patchStrength } from '../world/masonry'
 import { changed, mapVersion } from '../world/district'
 import { covered } from '../world/rain'
@@ -197,6 +198,22 @@ export function preview(g: Game, part: Part, at: Pos, turn: number, moving?: Pro
         ))
     )
       return '水面や谷の外には置けない'
+    if (
+      !b.floor &&
+      (close.some(
+        (p) =>
+          scarp(p) &&
+          Math.abs(p.x - b.x) < (p.w + b.w) / 2 &&
+          Math.abs(p.y - b.y) < (p.h + b.h) / 2,
+      ) ||
+        [-0.5, 0.5].some((dx) =>
+          [-0.5, 0.5].some(
+            (dy) =>
+              Math.abs(rise(g, b, { x: b.x + b.w * dx, y: b.y + b.h * dy, floor: 0 })) > 0.026,
+          ),
+        ))
+    )
+      return '傾きの急な場所には置けない'
     const obstacle = barrier(g, g.player, b, 'sight')
     if (obstacle && part !== 'roof' && !meetsPost(b, obstacle)) return '壁の向こうには届かない'
     if (part !== 'floor' && !platform) return '床の上に置く'

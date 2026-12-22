@@ -1,3 +1,4 @@
+import { altitude, rise } from '../src/world/elevation'
 import { pick } from '../src/view/aim'
 import { projection } from '../src/view/projection'
 import { screen } from '../src/view/pixels'
@@ -49,8 +50,8 @@ it('19A　地上12か所と地下12か所で、最後の一段を指したとき
     Object.assign(p, { x: x - 1.5, y: y - 1.5, floor: b.floor })
     for (const angle of [30, 120, 210, 300]) {
       const pr = projection(angle, 16)
-      const center = pr.project(p.x, p.y, 0)
-      const pt = pr.project(x - p.x, y - p.y, z)
+      const center = pr.project(p.x, p.y, altitude(g, p))
+      const pt = pr.project(x - p.x, y - p.y, z + rise(g, p, { x, y, floor: b.floor }))
       const at = pick(
         g,
         pr,
