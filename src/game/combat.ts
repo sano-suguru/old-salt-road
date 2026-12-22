@@ -597,7 +597,7 @@ function think(g: Game, a: Actor, s: Attack, heard: Heard | undefined, actors: A
 }
 function hurt(g: Game, a: Actor, v: Target, damage: number, heavy: boolean) {
   if ('name' in v) {
-    wound(g, v, damage)
+    wound(g, v, damage, a)
     if (v.hp) state(v).aggressor = a.id
     return
   }
@@ -668,7 +668,7 @@ function finish(g: Game, a: Actor, s: Attack, targets: Target[], pending: (() =>
           id: part.id,
           priority: 0,
           distance2: d * d,
-          apply: () => breakPart(g, part, s.wood),
+          apply: () => breakPart(g, part, s.wood, a),
         })
     }
   }
@@ -713,7 +713,7 @@ function dash(g: Game, a: Actor, s: Attack, targets: Target[], pending: (() => v
   }
   if (!edge || time === 0) {
     if (body) pending.push(() => hurt(g, a, body, ghoul ? 18 : s.damage, s.heavy))
-    else if (horse && obstacle?.kind === 'door') pending.push(() => breakPart(g, obstacle, 40))
+    else if (horse && obstacle?.kind === 'door') pending.push(() => breakPart(g, obstacle, 40, a))
     else if (horse && obstacle?.kind === 'cart')
       pending.push(() => {
         obstacle.hp = Math.max(0, obstacle.hp - 20)

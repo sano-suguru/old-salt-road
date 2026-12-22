@@ -1,3 +1,4 @@
+import { traceLimit } from '../game/traces'
 // 19B〜20D。左上原点、サイズは描画バッファ上の物理画素。
 export const W = 640
 export const H = 360
@@ -43,7 +44,7 @@ export const poseHz = {
 } as const
 
 export const limit = {
-  normal: { rain: 320, particles: 256, marks: 96, debris: 64, lights: 6 },
+  normal: { rain: 320, particles: 256, marks: traceLimit, debris: 64, lights: 6 },
   low: { rain: 160, particles: 128, marks: 48, debris: 32, lights: 3 },
 } as const
 

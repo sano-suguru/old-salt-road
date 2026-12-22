@@ -1,3 +1,4 @@
+import { lowered } from './cut'
 import { recovered } from './missiles'
 import { isPatch } from '../world/masonry'
 import { patch } from './masonry'
@@ -55,12 +56,7 @@ function wall(p: Paint, b: Prop, home: House | undefined, cut: boolean) {
     vertical = w < h,
     d = vertical ? h : w
   const angle = vertical ? Math.PI * 0.5 : 0
-  const back = vertical ? p.sin : p.cos
-  const near = home ? (vertical ? x - home.x : y - home.y) * back > 0 : true
-  // 回り込んだ時は噴出口に面した壁も腰の高さまで退ける。
-  const facingVent =
-    vertical && ((home?.id === 'C-h2' && x < home.x) || (home?.id === 'C-h0' && x > home.x))
-  const low = (near || facingVent) && cut
+  const low = lowered(p, b, home, cut)
   function part(
     u: number,
     z: number,
@@ -142,7 +138,7 @@ function wall(p: Paint, b: Prop, home: House | undefined, cut: boolean) {
   } else if (d > 0.66) {
     part(-d / 2, 0.54, 0.112, 0.285, 1.7, beam)
     if (plaster && Math.floor(x + y) % 3 === 0) {
-      const s = back > 0 ? 0.144 : -0.144
+      const s = (vertical ? p.sin : p.cos) > 0 ? 0.144 : -0.144
       p.rod(
         x + (vertical ? s : -0.46),
         y + (vertical ? -0.46 : s),

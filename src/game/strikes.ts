@@ -1,3 +1,4 @@
+import { body, contact, timber } from './contacts'
 import { raiseSledge, strikeStone, recovery } from './masonry'
 import { offset, sweepStop } from './sweep'
 import { changed } from '../world/district'
@@ -59,10 +60,11 @@ function spend(g: Game, amount: number) {
   p.regen = 21
   return true
 }
-export function breakPart(g: Game, d: Prop, damage: number) {
+export function breakPart(g: Game, d: Prop, damage: number, source: Pos = g.player, tip: Pos = d) {
   if (d.kind === 'stone' || d.hp <= 0 || (d.open && d.kind === 'door')) return
   // 窓枠は板を外した後も通行を止める。板の耐久だけを削る。
   if (d.kind === 'window' && !d.reinforced) return
+  timber(g, d, source, tip)
   d.hp = Math.max(0, d.hp - damage)
   if (d.kind === 'window' && d.hp <= 24) {
     d.hp = 24
@@ -91,11 +93,24 @@ export function displace(g: Game, a: Player | Actor, dir: number, d: number) {
     move(g, a, next.x - a.x, next.y - a.y)
   }
 }
-export function wound(g: Game, a: Actor, damage: number) {
+export function wound(g: Game, a: Actor, damage: number, source: Pos = g.player, shot = false) {
   if (a.hp <= 0) return
   a.hp = Math.max(0, a.hp - Math.ceil(damage))
   a.hit = 6
-  sound(g, a, a.hp ? '肉を打つ' : '倒れる', 9)
+  const material = body(a)
+  const from = angle(a, source)
+  const at = material === 'blood' ? a : forward(a, from, 0.31)
+  const height = a.name === '兎' || a.name === '這う死者' ? 0.28 : material === 'metal' ? 1.31 : 1
+  contact(g, material, at, (a.z ?? 0) + height, material === 'blood' ? from + Math.PI : from)
+  const impactSound =
+    material === 'metal'
+      ? '甲冑が鳴る'
+      : material === 'stone'
+        ? '石肌が欠ける'
+        : a.hp
+          ? '肉を打つ'
+          : '倒れる'
+  if (!shot) sound(g, a, impactSound, 9)
   if (a.hp) return
   if (a.z && (a.name === 'ワイバーン' || a.name === 'ガーゴイル')) {
     Object.assign(a, touchdown(g, a))
@@ -137,6 +152,7 @@ export function defend(g: Game, foe: Actor, damage: number, heavy = false) {
         : 20
     if (spend(g, cost)) {
       defended = true
+      contact(g, 'metal', forward(p, angle(p, foe), 0.38), 1.1, angle(p, foe))
       sound(g, p, '攻撃を受ける', 9)
       if (shield) {
         wear(shield)
@@ -158,6 +174,7 @@ export function defend(g: Game, foe: Actor, damage: number, heavy = false) {
   p.hp = Math.max(0, p.hp - damage)
   p.hit = 6
   if (!defended && damage >= 15) p.bleeding = true
+  if (!defended) contact(g, 'blood', p, 1, angle(foe, p))
   sound(g, p, '負傷', 9)
   return defended
 }
@@ -180,7 +197,7 @@ function impact(g: Game, w: Weapon, a: Actor, source: Pos, scale: number) {
     !within(a, source, a.angle, 180)
   )
     power *= 0.5
-  wound(g, a, power * scale)
+  wound(g, a, power * scale, source, w.kind === 'ranged')
   if (!a.hp) return
   const c = (a.combat ??= {})
   c.aggressor = p.id
@@ -259,7 +276,13 @@ function swipe(g: Game, w: Weapon, item: Stack, elapsed: number, duration: numbe
     (w.id === 'axe' || w.id === 'poleaxe') &&
     (['door', 'wall', 'post'].includes(wall.kind) || (wall.kind === 'window' && wall.reinforced))
   ) {
-    breakPart(g, wall, w.id === 'poleaxe' ? 18 : p.job === '工兵' ? 15 : 10)
+    breakPart(
+      g,
+      wall,
+      w.id === 'poleaxe' ? 18 : p.job === '工兵' ? 15 : 10,
+      p,
+      cut ? forward(p, start + cut.angle, reach + 0.001) : tip,
+    )
     wear(item)
     hits.push(wall.id)
   }
@@ -442,9 +465,9 @@ function flight(g: Game, shot: Shot) {
     const radius = a.name === 'ワイバーン' ? 1 : a.name === 'ガーゴイル' ? 0.5 : 0.35
     const h2 = radius ** 2 - x * x - y * y - z * z + v * v
     if (h2 < 0 || v + Math.sqrt(h2) < 0) continue
-    const contact = Math.max(0, v - Math.sqrt(h2))
-    if (contact < t || (contact === t && ((!wall && !target) || (target && a.id < target.id)))) {
-      t = contact
+    const touch = Math.max(0, v - Math.sqrt(h2))
+    if (touch < t || (touch === t && ((!wall && !target) || (target && a.id < target.id)))) {
+      t = touch
       target = a
     }
   }
@@ -460,9 +483,17 @@ function flight(g: Game, shot: Shot) {
   if (shot.range > 1e-8 && !wall && !target) return true
   if (target) impact(g, w, target, shot, 1)
   const splash = w.id === 'sling' && !target && !wall && wetTarget(g, shot)
-  sound(g, shot, splash ? '石の着水音' : w.id === 'sling' ? '石が砕ける' : '着弾', w.noiseM![1]!)
-  // 矢尻は衝突面にあっても、手で抜ける軸は手前側に残る。
   const heading = Math.atan2(shot.dy, shot.dx)
+  let noise = splash ? '石の着水音' : w.id === 'sling' ? '石が砕ける' : '着弾'
+  if (target && body(target) === 'blood') noise = target.hp ? '肉を打つ' : '倒れる'
+  if (!target && wall) {
+    const wood = ['wall', 'door', 'post', 'tree', 'apple', 'window'].includes(wall)
+    noise = wood ? '木への着弾' : '石への着弾'
+    contact(g, wood ? 'wood' : 'stone', shot, shot.z, heading + Math.PI)
+  } else if (target && body(target) === 'metal') noise = '鉄への着弾'
+  else if (target && body(target) === 'stone') noise = '石への着弾'
+  sound(g, shot, noise, w.noiseM![1]!)
+  // 矢尻は衝突面にあっても、手で抜ける軸は手前側に残る。
   const impactPoint = wall && !target ? forward(shot, heading, -0.09) : pos(shot)
   impactPoint.x = Math.max(0, Math.min(3072 - 0.001, impactPoint.x))
   impactPoint.y = Math.max(0, Math.min(2048 - 0.001, impactPoint.y))

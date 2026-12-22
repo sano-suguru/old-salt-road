@@ -1,10 +1,11 @@
+import { spray } from './impacts'
 import type { Game, House, Prop } from '../game/model'
 import { limit } from './pixels'
 import { inFrame, downpour, drops, impact, patch, muddy, wetFloor } from './rainfall'
 import { nearby } from '../world/space'
 import { outlet, rainHeight } from '../world/rain'
 import { mat, noise } from './palette'
-import { type Paint, type Camera, white, cream, tau } from './paint'
+import { type Paint, type Camera, white, tau } from './paint'
 
 export function fire(p: Paint, x: number, y: number, z: number, held = false) {
   const flame = Math.floor(p.seconds * 12 + x + y)
@@ -80,12 +81,10 @@ export function gutter(p: Paint, g: Game, b: Prop) {
 }
 // 岸の音には水草が擦れる予告もあるため、実際に水面へ触る音だけを扱う。
 const surfaceEvents = new Set(['水音', '石の着水音', '棒で水を打つ', '水しぶき', '着水音'])
-export function weather(p: Paint, g: Game, c: Camera, homes: House[], visible: Prop[]) {
+export function weather(p: Paint, g: Game, c: Camera, homes: House[], visible: Prop[], marks = 0) {
   const budget = limit[c.low || (c.level ?? 0) > 0 ? 'low' : 'normal']
   const raining = g.weather === '雨' && !g.player.floor
-  let n = 0,
-    marks = 0,
-    chips = 0
+  let n = spray(p, g, c, budget.particles)
   for (let i = g.noises.length - 1; i >= 0; i--) {
     const s = g.noises[i]!
     if (s.floor !== g.player.floor || Math.abs(s.x - c.x) > 36 || Math.abs(s.y - c.y) > 36) continue
@@ -109,15 +108,13 @@ export function weather(p: Paint, g: Game, c: Camera, homes: House[], visible: P
     const surface = surfaceEvents.has(s.name)
     const landing = surface || s.name === '落水'
     const splash = landing || s.name === '水を汲む' || s.name === '船底から浸水'
-    const chip = s.name.includes('割') || s.name.includes('壊')
-    const spark = s.name.includes('盾') || s.name.includes('弾')
-    if (!splash && !chip && !spark) continue
+    if (!splash) continue
     const height = s.name === '落水' ? rainHeight(s.x, s.y, homes, nearby(g, s, 0)) : 0
     if (landing && marks < budget.marks) {
       impact(p, s.x, s.y, height + 0.078, age, surface ? g : undefined)
       marks++
     }
-    const count = Math.min(9, budget.particles - n, chip ? budget.debris - chips : 9)
+    const count = Math.min(9, budget.particles - n)
     for (let j = 0; j < count; j++) {
       const angle = (j * tau) / 9,
         dist = age * (0.8 + noise(j, s.tick))
@@ -129,10 +126,9 @@ export function weather(p: Paint, g: Game, c: Camera, homes: House[], visible: P
         height + z,
         Math.max(1 / p.k, 0.076),
         0.123,
-        splash ? (j % 2 ? white : 0x98cbd6) : chip ? 0xad7236 : cream,
+        j % 2 ? white : 0x98cbd6,
       )
       n++
-      if (chip) chips++
     }
   }
   // 先に新しい接触の飛沫・破片を確保し、残りを煙と火の粉で分ける。

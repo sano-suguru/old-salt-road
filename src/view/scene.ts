@@ -1,3 +1,4 @@
+import { fragments } from './impacts'
 import { windPhase } from '../game/sky'
 import { isPatch } from '../world/masonry'
 import { meter } from '../../e2e/meter'
@@ -260,8 +261,9 @@ export function compose(draw: ReturnType<typeof pipeline>) {
         for (const d of [-1, 1])
           p.box(b.x + (s * b.w) / 2, b.y + (d * b.h) / 2, 0, 0.071, 0.071, 0.48, color)
     }
+    const marks = fragments(p, g, c, cut, homes)
     const opaque = p.count
-    weather(p, g, c, homes, visible)
+    weather(p, g, c, homes, visible, marks)
     const sunset = 4 * day * (1 - day),
       gray = g.weather === '雨' ? 0.75 : g.weather === '霧' ? 0.84 : 1
     const ambient = [
