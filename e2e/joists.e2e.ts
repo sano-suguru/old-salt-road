@@ -116,20 +116,32 @@ test('B01　荷揚げ場の軒柱を順に外し、予告を見て退避。再�
   expect(safe.edge).toBeGreaterThan(0.3)
   expect(safe.tick).toBe(warning.falls! - 1)
   expect(safe.roof).toBe(60)
+  // 一つの効果音で複数の音源を使うため、出力側の左右定位を一つとして数える。
+  const count = await page.evaluateHandle(() => {
+    let played = 0
+    AudioContext.prototype.createStereoPanner = function () {
+      played++
+      return BaseAudioContext.prototype.createStereoPanner.call(this)
+    }
+    return () => played
+  })
   await frames(1)
+  const played = await count.evaluate((read) => read())
+  expect(played).toBeGreaterThan(0)
   await expect(page.locator('#notice')).toBeEmpty()
   expect(await outline('fallen')).toBe(0)
   const fallen = await state()
   expect(fallen).toMatchObject({ hp: 100, beast: 42, height: 0, roof: 0, crashes: [warning.falls] })
   await page.keyboard.press('Escape')
-  await page.clock.resume()
   await click('保存してタイトルへ')
   await click('続きから')
   await expect(page.locator('#hud')).toBeVisible()
-  await expect
-    .poll(async () => (await state()).tick, { timeout: 15000 })
-    .toBeGreaterThan(fallen.tick + 24)
+  await frames(1)
+  await expect(page.locator('#caption')).toContainText('屋根が落ちる')
+  expect(await count.evaluate((read) => read())).toBe(played)
+  await frames(7)
   const restored = await state()
+  expect(restored.tick).toBeGreaterThan(fallen.tick + 24)
   expect(restored).toMatchObject({ roof: 0, supports: 0, falls: warning.falls, beast: 42 })
   expect(restored.crashes.filter((n) => n > fallen.tick)).toEqual([])
   expect(await outline('restored')).toBe(0)

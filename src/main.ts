@@ -209,6 +209,8 @@ function enter(g: Game, n: number) {
   angle = 30
   zoom = 1
   shown = camera()
+  // 最初の固定更新前に保存済みの音を無音で読み、字幕だけを引き継ぐ。
+  listen(g, angle, 0, 0)
   if (import.meta.env.MODE === 'e2e') Object.assign(window, { road: g })
   if (canPlay()) resume()
   else pause()
