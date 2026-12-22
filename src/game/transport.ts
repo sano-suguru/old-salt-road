@@ -1,3 +1,6 @@
+import { inReach } from './clearance'
+import { contact } from './airspace'
+import { radius } from './impact'
 import { traceStep } from '../world/footpath'
 import { integrity } from './catalog'
 import { landing } from './dock'
@@ -240,6 +243,40 @@ function sail(g: Game, b: Prop, next: Pos) {
   return true
 }
 
+// §10B。車幅の半分と相手の半径を足して、この一歩の途中まで調べる。
+// 最初から重なる記録は、さらに食い込む向きだけ止めて退路を残す。
+function crosses(from: Pos, to: Pos, other: Pos, r: number) {
+  const approach = (to.x - from.x) * (other.x - from.x) + (to.y - from.y) * (other.y - from.y)
+  return approach > 1e-12 && contact(from, to, other, r - 1e-9) <= 1
+}
+
+// 先に車と押し手が動き、次に人が歩く。同じ荷車に逆から近づく一歩にも適用。
+export function cartInPath(g: Game, from: Pos, to: Pos, r: number) {
+  const p = g.player
+  // 押し手から車軸までの1.25 m、半幅0.7 m、最大半径0.8 mと歩幅に余裕を持たせる。
+  if (
+    !p.ride ||
+    from.floor !== p.floor ||
+    Math.abs(from.x - p.x) > 3.2 ||
+    Math.abs(from.y - p.y) > 3.2
+  )
+    return undefined
+  const cart = nearby(g, p, 1.5).find((t) => t.id === p.ride && t.kind === 'cart')
+  return cart && crosses(from, to, cart, cart.w / 2 + r) ? cart : undefined
+}
+
+function runsInto(g: Game, b: Prop, next: Pos, at: Pos) {
+  // 押し手は車軸の1.25m後ろ。両者の一歩と間合いを含む2mに候補を絞る。
+  return g.actors.some(
+    (a) =>
+      Math.abs(a.x - b.x) < 2 &&
+      Math.abs(a.y - b.y) < 2 &&
+      a.floor === b.floor &&
+      inReach(a, 0) &&
+      (crosses(b, next, a, b.w / 2 + radius(a)) || crosses(g.player, at, a, 0.55)),
+  )
+}
+
 function push(g: Game, b: Prop, next: Pos, at: Pos) {
   if (
     blocked(g, next, cartRadius) ||
@@ -276,7 +313,7 @@ export function drive(g: Game, dx: number, dy: number, brake: boolean) {
   const step = (boat ? (b.hp ? 3 : 0.75) : 1.65) / 30
   const next = { x: b.x + dx * step, y: b.y + dy * step, floor: b.floor }
   const at = boat ? next : grip(next, b.angle ?? 0)
-  if (!boat && occupied(g, at, p)) {
+  if (!boat && runsInto(g, b, next, at)) {
     notify(g, '通り道に誰かいる')
     return
   }

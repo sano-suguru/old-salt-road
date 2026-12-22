@@ -14,14 +14,17 @@ test('09A・20　六地域48本。枝を透かしても左右に実が残り、�
   for (const b of apples) {
     for (const angle of [30, 120, 210, 300]) {
       const view = { x: b.x, y: b.y, angle, k: 16, alpha: 0, low: false }
-      const show = (cut: boolean, low = false) => {
-        p.start({ ...view, x: b.x - 24, low }, 0)
+      const show = (cut: boolean, low = false, range = 24, k = 16) => {
+        p.start({ ...view, x: b.x - range, low, k }, 0)
         prop(p, g, b, undefined, cut)
         return p.data.slice(0, p.count * 28)
       }
       const ripe = show(false)
       expect(p.count).toBeLessThanOrEqual(96)
       const far = show(false, true)
+      expect(show(false, true, 3)).toEqual(far)
+      expect(show(false, true, 3, 12).length).toBeLessThan(show(false, false, 3, 12).length)
+      expect(show(false, true, 3, 24)).toEqual(show(false, false, 3, 24))
       expect(far.length).toBeLessThan(ripe.length)
       expect(far.slice(0, 10 * 28)).toEqual(ripe.slice(0, 10 * 28))
       const near = show(true)
