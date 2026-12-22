@@ -52,8 +52,8 @@ function mount({ box, rod }: Shape, a: Actor, t: number, far: boolean, hit: bool
     running = !!a.combat?.dash && !ready
   const swing = a.moving || running ? Math.sin(t * (running ? gaitRate.charge : gaitRate.walk)) : 0
   const lift = (running ? 0.145 : 0.054) * Math.abs(swing)
-  const coat = hit ? 0xce5e39 : war ? 0x473436 : wet ? 0x345455 : 0xa75e3c
-  const mane = wet ? 0x122f34 : war ? coal : 0x4f3527
+  const coat = hit ? 0xce5e39 : war ? 0x473436 : wet ? 0x3e6665 : 0xa75e3c
+  const mane = wet ? 0x152d32 : war ? coal : 0x4f3527
   const h = 1.07 + lift
   box(0, 0, h - 0.237, 1.32, 0.563, 0.535, coat)
   box(0, 0, h + 0.211, 1.26, 0.458, 0.112, tone(coat, 1.1))
@@ -125,6 +125,11 @@ function mount({ box, rod }: Shape, a: Actor, t: number, far: boolean, hit: bool
   const reach = biting ? 0.23 : 0
   const brow = h + 0.806 + 0.056 * swing + 0.031 * Math.sin(t * 0.51) - bend
   const nose = 0.989 + reach
+  if (wet) {
+    // 鬣の濡れた縁。肩越しでも伏せた耳と背中が一塊にならないよう切れ目を作る。
+    box(-0.497, 0, h + 0.362, 0.331, 0.121, 0.022, 0x749895)
+    rod(0.439, 0, h + 0.383, nose - 0.705, 0, brow - h - 0.239, 0.093, 0x77988c)
+  }
   rod(0.569, 0, h + 0.113, nose - 0.667, 0, brow - h - 0.197, 0.474, coat)
   rod(0.392, 0, h + 0.281, nose - 0.612, 0, brow - h - 0.232, 0.19, mane)
   for (let j = 0; j < 5; j++) {
@@ -146,29 +151,35 @@ function mount({ box, rod }: Shape, a: Actor, t: number, far: boolean, hit: bool
   box(nose + 0.33, 0, brow - 0.326, 0.22, 0.271, 0.186, wet ? 0x182e36 : 0x6e4939)
   for (const j of sides) {
     const short = !wet && j === 1
-    rod(
-      nose - 0.09,
-      j * 0.121,
-      brow + 0.155,
-      biting ? -0.279 : 0.019,
-      j * 0.061,
-      short ? 0.127 : biting ? 0.043 : 0.302,
-      0.111,
-      mane,
-    )
+    const ear = biting ? -0.363 : 0.019
+    const spread = j * (biting ? 0.15 : 0.061)
+    const up = short ? 0.127 : biting ? 0.022 : 0.302
+    rod(nose - 0.09, j * 0.121, brow + 0.155, ear, spread, up, wet ? 0.154 : 0.111, mane)
+    if (wet)
+      rod(
+        nose - 0.09 + ear * 0.33,
+        j * 0.121 + spread * 0.33,
+        brow + 0.188 + up * 0.33,
+        ear * 0.7,
+        spread * 0.7,
+        up * 0.7,
+        0.101,
+        0xadcdc2,
+      )
     box(nose + 0.112, 0.177 * j, brow + 0.015, 0.091, 0.048, 0.079, wet ? cream : coal)
     if (wet) {
-      rod(nose + 0.275, j * 0.112, brow - 0.307, 0.083, j * 0.064, -0.209, 0.078, weed)
+      rod(nose + 0.275, j * 0.112, brow - 0.307, 0.083, j * 0.126, -0.209, 0.115, weed)
       rod(
         nose + 0.358,
-        j * 0.176,
+        j * 0.238,
         brow - 0.516,
         -0.186 - 0.066 * Math.sin(t * 0.49),
         j * 0.041,
         -0.186,
-        0.071,
+        0.104,
         weed,
       )
+      rod(nose + 0.358, j * 0.238, brow - 0.51, 0.084, 0.154 * j, -0.193, 0.088, 0xc8d874)
       box(0.141, j * 0.286, h + 0.121, 0.407, 0.028, 0.065, 0x7c9b95)
       if (!far) rod(nose - 0.211, -0.151 * j, brow + 0.127, -0.153, -0.076 * j, -0.317, 0.1, mane)
     } else {
@@ -415,14 +426,19 @@ export function animal(
     g.time % 86400 < 68400 &&
     shallows(g, a)
   ) {
-    const rise = 0.019 * Math.sin(t * 0.29)
+    // 水門の黒い枠に重なりやすい。昼も腰と肩にだけ濡れた筋を残す。
+    const rise = 0.024 * Math.sin(t * 0.29)
     for (const j of sides) {
-      rod(-0.71, 0.14 * j, 0.021, 0.377, 0.186 * j, 0, 0.06, 0x8bb4a9)
-      rod(0.118, 0.349 * j, 0.029, 0.429, -0.086 * j, 0, 0.06, 0x8bb4a9)
+      const spread = 0.412 - rise * 2
+      rod(-0.814, 0.138 * j, 0.021, 0.442, (spread - 0.138) * j, 0, 0.079, 0xa9c2ab)
+      rod(0.118, spread * j, 0.029, 0.527, -0.129 * j, 0, 0.069, 0xa9c2ab)
     }
-    box(0, 0, 0, 1.298, 0.46, 0.121 + rise, 0x263b38)
-    box(0.021, 0, 0.088, 0.774, 0.31, 0.116 + rise, 0x355350)
-    box(0.261, 0.146, 0.148, 0.438, 0.068, 0.048 + rise, 0x6f9c88)
+    box(0, 0, 0, 1.421, 0.513, 0.121 + rise, 0x1a322f)
+    box(0.021, 0, 0.09 + rise, 1.085, 0.398, 0.106, 0x345552)
+    for (const j of sides) {
+      box(0.466 * j, 0, 0.18 + rise, 0.305, 0.301, 0.057, 0x42655f)
+      box(0.453 * j, 0.048, 0.233 + rise, 0.279, 0.093, 0.026, 0x91b5a8)
+    }
     return
   }
   const size = hare ? 0.53 : horse ? 2.411 : 1.59
@@ -464,19 +480,19 @@ export function towline(p: Paint, g: Game, a: Actor, x: number, y: number) {
       du - offsetX,
       dv - offsetY,
       0,
-      0.097,
-      i % 3 ? line : 0xa87839,
+      0.131,
+      i % 3 ? line : 0x92532c,
     )
     offsetX = du
     offsetY = dv
   }
-  box(tip - loop * 0.446, 0.091, h + 0.008, 0.127, 0.148, 0.076, 0x906332)
+  box(tip - loop * 0.446, 0.091, h + 0.008, 0.193, 0.189, 0.113, 0x906332)
   if (under) {
-    rod(tip - loop * 0.39, 0.086, h + 0.032, -0.311, 0.195, -0.084, 0.075, line)
+    rod(tip - loop * 0.39, 0.086, h + 0.032, -0.356, 0.195, -0.084, 0.114, line)
     if (ticks > 5) {
       box(0.027, 0.25, 0.008, 0.192, 0.168, pull * 0.31, 0x919278)
       for (let j = 0; j < 3; j++)
-        rod(0.055 + j * 0.058, 0.241, pull * 0.24, 0.09, 0, 0.16, 0.059, 0xbac4a1)
+        rod(0.055 + j * 0.058, 0.241, pull * 0.24, 0.09, 0, 0.16, 0.074, 0xbac4a1)
     }
     return true
   }

@@ -25,11 +25,7 @@ export function fire(p: Paint, x: number, y: number, z: number, held = false, id
   // 芯、縁、火の粉を一面で転送する。奥行き順で背の高い縁が芯を覆わない。
   const frame = flame % 12
   const w = Math.max(0.79, 12 / p.k)
-  air.sprite(x, y, z - 0.022, w, 0.89, white, mat.wick)
-  for (let i = (air.count - 1) * 28; i < air.count * 28; i += 7) {
-    air.data[i + 5] = ((frame % 8) * 16 + air.data[i + 5]! * 16) / 128
-    air.data[i + 6] = (Math.floor(frame / 8) * 16 + air.data[i + 6]! * 12) / 128
-  }
+  air.flame(x, y, z - 0.022, w, 0.89, mat.wick, frame)
 }
 function smoke(p: Paint, g: Game, b: Prop, z: number, count: number) {
   const { x, y } = b
