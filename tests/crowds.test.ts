@@ -43,7 +43,10 @@ function replay(initial: Scene, fps: number, low: boolean) {
   const clock = new FrameClock()
   clock.reset(0)
   const draw = compose(() => {})
-  const seconds = place === 'woods' ? 2 : 4
+  // 人型の足場を分けると、トロールが二体を同時に払えずもう一度振る。
+  // 林でもその攻撃と魚を取るまでの4秒を同じ入力で再生する。
+  const seconds = 4
+  let meal: number | undefined
   const states: number[] = []
   const phases = new Set<string>()
   const hits: number[] = []
@@ -51,6 +54,10 @@ function replay(initial: Scene, fps: number, low: boolean) {
     for (let steps = clock.advance((i * 1000) / fps); steps > 0; steps--) {
       advance(scene)
       step(g, idle)
+      if (scene.fish?.items[0]?.count === 2 && meal === undefined) {
+        meal = g.tick
+        expect(scene.beasts.find((a) => a.name === 'トロール')?.combat?.feast).toBe(240)
+      }
       const hit = g.actors.filter((a) => a.hit === 6).map((a) => a.id)
       if (g.player.hit === 6) hit.push(g.player.id)
       if (hit.length) hits.push(g.tick)
@@ -87,7 +94,7 @@ function replay(initial: Scene, fps: number, low: boolean) {
     expect(phases.has('warn') && phases.has('dive')).toBe(true)
     expect(hits.length).toBeGreaterThan(0)
   }
-  return { states, hits }
+  return { states, hits, meal }
 }
 
 test.each(['woods', 'fort', 'town'] as const)(

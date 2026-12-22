@@ -210,7 +210,7 @@ it.runIf(!!days)(
     expect(g.generatorVersion).toBe(generatorVersion)
     expect(g.seed).toBe(518)
     expect(g.player.job).toBe('従士')
-    expect(g.tick).toBe(9820)
+    expect(g.tick).toBe(9819)
     expect(distance(g.player, at(480, 490))).toBeLessThan(0.08)
     mkdirSync(folder, { recursive: true })
     const report = folder + '/1-' + last + '.jsonl'

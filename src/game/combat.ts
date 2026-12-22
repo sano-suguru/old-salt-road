@@ -1,3 +1,4 @@
+import { Ranks, separate } from './ranks'
 import { fleeHare } from './hare'
 import { usable, remove } from './inventory'
 import { eligible, radius, collision, swingContact } from './impact'
@@ -419,9 +420,10 @@ function think(g: Game, a: Actor, s: Attack, heard: Heard | undefined, actors: A
       a.angle = angle(a, heard)
       if (d >= 4 && d <= 12) {
         delete c.waypoint
+        delete c.waitUntil
         c.dash = 10
         prepare(g, a, 'charge', 30, s.voice, 12)
-      }
+      } else c.waitUntil = g.tick + 12
     } else if (g.generatorVersion >= 4 && (!a.target || distance(a, a.target) < 0.14)) {
       // 西門の逃げ場に沿う14m。突進後も直前に向かっていた道端へ戻る。
       const east = a.home.x + 3.5
@@ -735,7 +737,7 @@ function dash(g: Game, a: Actor, s: Attack, targets: Target[], pending: (() => v
     a.cooldown = ghoul ? 30 : s.recovery
   }
 }
-function advance(g: Game, a: Actor, s: Attack, local: boolean, routes: Route[]) {
+function advance(g: Game, a: Actor, s: Attack, local: boolean, routes: Route[], ranks: Ranks) {
   const c = state(a),
     target = a.target ?? a.home
   if (
@@ -799,16 +801,16 @@ function advance(g: Game, a: Actor, s: Attack, local: boolean, routes: Route[]) 
         if (waypoint === null) return false
         if (waypoint) c.waypoint = waypoint
         c.replan = g.tick + (waypoint ? 2 : 30)
-        travel(g, a, s, c.waypoint ?? target)
+        travel(g, a, s, c.waypoint ?? target, ranks)
         return true
       },
     })
     return
   }
   if (c.routeSince !== undefined) delete c.routeSince
-  travel(g, a, s, c.waypoint ?? target)
+  travel(g, a, s, c.waypoint ?? target, ranks)
 }
-function travel(g: Game, a: Actor, s: Attack, dest: Pos) {
+function travel(g: Game, a: Actor, s: Attack, dest: Pos, ranks: Ranks) {
   const c = state(a)
   const onBank = water(a.x, a.y, g.template, g.generatorVersion) !== 'ford'
   const speed =
@@ -832,10 +834,17 @@ function travel(g: Game, a: Actor, s: Attack, dest: Pos) {
   }
   if (c.quarry === g.player.id && distance(a, g.player) < 0.62) return
   move(g, a, point.x - a.x, point.y - a.y, radius(a), a.name === '這う死者')
+  const waiting = human(a) && separate(g, a, prev, step, ranks)
+  if (waiting && a.search && !inRange(g, a, a) && inRange(g, a, prev)) Object.assign(a, prev)
   if (g.generatorVersion >= 4 && a.name === '水馬' && onBank && shallows(g, a))
     sound(g, a, '着水音', 8)
   a.moving = distance(a, prev) > 0.001
-  if (!a.moving) delete c.waypoint
+  if (!a.moving) {
+    if (!waiting) delete c.waypoint
+    // 前列と両脇が塞がったら、歩行の再試行だけを10Hzにする。
+    // 思考・振りかぶり・接触は休ませない。走る死者は突進の歩幅を毎回調べる。
+    else if (a.name !== '走る死者') c.waitUntil = g.tick + 3
+  }
 }
 export function fight(g: Game, input: CombatInput) {
   const p = g.player,
@@ -866,11 +875,11 @@ export function fight(g: Game, input: CombatInput) {
     else if (!human(a) && a.name !== '兎' && eligible(a)) mixed = true
   }
   let targets: Target[] | undefined
-  // 4 mの区画ごとに同じ候補を共用。人型だけなら住民とプレイヤー以外は
-  // 候補にならない。16mの判定は従来どおり個体の現在位置から行う。
+  // 4 mの区画ごとに同じ候補を共用。人型が狙うのは異種がいても住民と主人公に
+  // 限られる。16mの判定は従来どおり個体の現在位置から行う。
   let cells: Map<number, Actor[]> | undefined
   function neighborhood(a: Actor) {
-    if (!mixed) return residents
+    if (!mixed || human(a)) return residents
     const x = Math.floor(a.x / 4),
       y = Math.floor(a.y / 4),
       key = x + y * 1024 + a.floor * 1048576
@@ -884,6 +893,7 @@ export function fight(g: Game, input: CombatInput) {
     cells.set(key, local)
     return local
   }
+  const ranks = new Ranks(actors)
   const alone = !mixed && !residents.length && !sounds.length
   let stopped = alone
   let exposed = false
@@ -1031,7 +1041,7 @@ export function fight(g: Game, input: CombatInput) {
       )
       if (order === 'stop') continue
       if (order === 'walk') {
-        advance(g, a, s, behavior.newEncounter, routes)
+        advance(g, a, s, behavior.newEncounter, routes, ranks)
         continue
       }
     }
@@ -1070,7 +1080,12 @@ export function fight(g: Game, input: CombatInput) {
     if (c.feast && !watching) continue
     if (due && behavior.newEncounter) think(g, a, s, heard, neighborhood(a))
     else if (!behavior.newEncounter && heard && investigates(a)) investigate(g, a, heard)
-    if (!a.windup && !a.cooldown && !c.feast) advance(g, a, s, behavior.newEncounter, routes)
+    // 突進にならない物音には足を止めて体を向ける。新しい音はすぐ聞く。
+    if (c.waitUntil !== undefined && a.name !== '走る死者') {
+      if (g.tick < c.waitUntil) continue
+      delete c.waitUntil
+    }
+    if (!a.windup && !a.cooldown && !c.feast) advance(g, a, s, behavior.newEncounter, routes, ranks)
   }
   resolveRoutes(g, routes)
   area.still = stopped ? (quiet ? area.still : pos(p)) : undefined
