@@ -1,4 +1,5 @@
 import { detour } from '../world/detour'
+import { precedence } from './ecology'
 import { standing } from './roofline'
 import { Patrol } from './limits'
 import { between, contact, entry, covered, obstruction, openGround, touchdown } from './airspace'
@@ -57,7 +58,8 @@ function smooth(route: readonly (readonly [number, number])[]) {
 }
 // 生成4の厩は踏み石の24m南。旧版にはこの空き地の予約がない。
 const oldBends = smooth(tower)
-const bends = smooth(tower.map((p, i) => (i === 5 ? ([-14, 65] as const) : p)))
+const stable = tower.map((p, i) => (i === 5 ? ([-14, 65] as const) : p))
+const bends = smooth(stable)
 const ledge = [
   [0, 0],
   [-1.4, 0],
@@ -267,32 +269,64 @@ function dive(g: Game, a: Actor, f: Flight, targets: Target[], hit: Strike) {
   f.progress += move
   if (!z1) land(g, a, f)
 }
+
+// 曲線で角を丸める前の巡回点から追跡の限界を測る。
+function inPatrol(g: Game, a: Actor, b: Target) {
+  if (b.floor !== a.floor) return false
+  const modern = g.generatorVersion >= 4
+  const route = a.name === 'ワイバーン' ? (modern ? stable : tower) : modern ? ledge : eaves
+  const x = b.x - a.home.x,
+    y = b.y - a.home.y
+  return route.some(([u, v]) => (x - u) ** 2 + (y - v) ** 2 <= 32 ** 2)
+}
+
+// 08I。誰かに殴られた事実だけでは、無関係な人を狙わない。
+// 加害者に降りられない間は地上と同じ捜索時間を使い、確定した降下の目標には触れない。
+function pursueAttacker(g: Game, a: Actor, targets: Target[]) {
+  const c = a.combat!
+  if (!c.aggressor) return
+  const attacker =
+    c.aggressor === g.player.id ? g.player : targets.find((v) => v.id === c.aggressor)
+  if (!attacker?.hp || ('name' in attacker && !living(attacker)) || !inPatrol(g, a, attacker)) {
+    delete c.aggressor
+    delete a.search
+  } else if (!a.search || a.hit === 5) a.search = 180
+}
+
 function pick(g: Game, a: Actor, actors: Actor[], f: Flight, active: boolean) {
   const c = a.combat!,
-    wyvern = a.name === 'ワイバーン'
-  const defended = !!c.aggressor || !!a.hit
-  const scan = new Patrol(g, a, defended)
-  const targets: Target[] = []
-  if (wyvern && !defended && active) {
-    targets.push(
-      ...actors
-        .filter(
-          (b) =>
-            !b.hp && human(b) && !b.combat?.eaten && (b.combat?.death ?? -Infinity) > g.time - 7200,
-        )
-        .toSorted((x, y) => y.combat!.death! - x.combat!.death! || x.id.localeCompare(y.id)),
+    wyvern = a.name === 'ワイバーン',
+    limit = wyvern ? 14 : 8
+  const scan = new Patrol(g, a)
+  const targets: { target: Target; id: string; priority: number; distance2: number }[] = []
+  function offer(target: Target, priority: number) {
+    const d = distance(a, target)
+    if (d <= limit + 1e-8) targets.push({ target, id: target.id, priority, distance2: d * d })
+  }
+  function person(b: Target) {
+    if (!b.hp) return
+    if (b.id === c.aggressor) offer(b, 0)
+    else if (wyvern && distance(a.home, b) <= 6) offer(b, 1)
+    else if (active) offer(b, 3)
+  }
+  person(g.player)
+  for (const b of actors) {
+    if (living(b)) person(b)
+    else if (
+      wyvern &&
+      active &&
+      !b.hp &&
+      human(b) &&
+      !b.combat?.eaten &&
+      (b.combat?.death ?? -Infinity) > g.time - 7200
     )
+      offer(b, 2)
   }
-  const people: Target[] = [g.player, ...actors.filter((b) => b.hp && living(b))]
-  for (const b of people.toSorted((x, y) => distance(a, x) - distance(a, y))) {
-    if (b.hp && (active || defended || (wyvern && distance(a.home, b) <= 6))) targets.push(b)
-  }
-  for (const b of targets) {
+  for (const { target: b, priority } of targets.toSorted((x, y) => precedence(x, y, c.quarry))) {
+    if (!canLand(g, a, b)) continue
     const d = distance(a, b)
-    const limit = wyvern ? 14 : 8
-    if (d > limit + 1e-8 || !canLand(g, a, b)) continue
     // 平時の餌・巡航先の照会だけを分割。予告後の降下では毎tick遮蔽を確認する。
-    if (!scan.check(d <= radius(a) + 0.3)) continue
+    if (!scan.check(priority === 0 || d <= radius(a) + 0.3)) continue
     if (Number.isFinite(obstruction(g, a, b, a.z!, 0, radius(a)))) continue
     scan.finish(true)
     a.angle = angle(a, b)
@@ -497,6 +531,7 @@ export function fly(
     }
     f.phase = 'rise'
   }
+  pursueAttacker(g, a, targets)
   if (f.phase === 'rise') {
     a.z = Math.min(height(a), (a.z ?? 0) + 0.15)
     if (a.z === height(a)) f.phase = 'cruise'
@@ -513,8 +548,13 @@ export function fly(
     if (roof) f.roof = roof.id
     if (!wyvern && g.tick % 120 === 0) sound(g, a, '石像の寝息', 4)
     if (!think) return 'stop'
-    if (!active && !a.hit && !c.aggressor && (!wyvern || distance(a.home, g.player) > 6))
-      return 'stop'
+    if (!active && !a.hit && !c.aggressor) {
+      if (
+        !wyvern ||
+        !targets.some((b) => b.hp && (!('name' in b) || living(b)) && distance(a.home, b) <= 6)
+      )
+        return 'stop'
+    }
     if (!a.z) {
       f.phase = 'rise'
       return 'stop'
