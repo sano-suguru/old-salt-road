@@ -25,6 +25,9 @@ jobs:
       - name: 内部と出力を照合し、ズームとGPU復帰を検査する
         if: github.event_name == 'push' && contains(github.event.head_commit.message, '[画素確認]')
         run: pnpm test:proof
+      - name: 木工と石工の断面を四方から全倍率で撮影する
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[断面確認]')
+        run: pnpm test:sections
       - name: 道標の向きと建物の出入りを全域で撮影する
         if: github.event_name == 'push' && contains(github.event.head_commit.message, '[街道確認]')
         run: |
