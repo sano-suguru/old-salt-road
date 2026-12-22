@@ -15,6 +15,8 @@ export default defineConfig({
     'broken.gallery.ts',
     'willow.gallery.ts',
     'sentry.gallery.ts',
+    'wrist.gallery.ts',
+    'wristwalk.gallery.ts',
     'silences.gallery.ts',
     'aerie.gallery.ts',
   ],
