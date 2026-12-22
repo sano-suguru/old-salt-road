@@ -276,21 +276,26 @@ async function record(exit = false) {
     if (savePending === pending) savePending = undefined
   }
 }
+type Lesson = 'actions' | 'push' | 'build'
 let hintUntil = 0,
-  hint = '',
-  teaching = ''
-function learned(id: string) {
+  teaching: Lesson | undefined
+function learned(id: Lesson) {
   if (teaching === id) hintUntil = 0
   if (!settings.seen.includes(id)) {
     settings.seen.push(id)
     persist()
   }
 }
-function teach(g: Game, id: string, text: string) {
+function teach(g: Game, id: Lesson) {
   learned(id)
   teaching = id
-  hint = text
   hintUntil = g.tick + 120
+}
+// 一時停止中に割り当てや長押しを替えても、足元の表示と同じ操作を案内する。
+function hint() {
+  if (teaching === 'push') return keyName('Space') + '　押し返して距離をとる'
+  if (teaching === 'build') return keyName('KeyB') + '　建築'
+  return keyName('KeyE') + (settings.toggle ? '　操作一覧' : '　長押しで操作一覧')
 }
 function enter(g: Game, n: number) {
   hintUntil = 0
@@ -880,20 +885,15 @@ function draw(g: Game, alpha: number) {
           !barrier(g, p, a, 'sight'),
       )
     ) {
-      teach(g, 'push', keyName('Space') + '　押し返して距離をとる')
+      teach(g, 'push')
     } else if (g.tick >= hintUntil) {
-      if (selected && !settings.seen.includes('actions'))
-        teach(
-          g,
-          'actions',
-          keyName('KeyE') + (settings.toggle ? '　操作一覧' : '　長押しで操作一覧'),
-        )
+      if (selected && !settings.seen.includes('actions')) teach(g, 'actions')
       else if (
         room &&
         !settings.seen.includes('build') &&
         !g.actors.some((a) => a.hp > 0 && inside(g, a) === room)
       )
-        teach(g, 'build', keyName('KeyB') + '　建築')
+        teach(g, 'build')
     }
   }
   let prompt = ''
@@ -931,7 +931,7 @@ function draw(g: Game, alpha: number) {
     else if (settings.hints && g.tick < 240 && g.tick >= hintUntil)
       prompt = walkKeys() + '　歩く　　' + keyName('Tab') + '　持ち物'
   }
-  write('hint', !p.rest && !pane && !building && settings.hints && g.tick < hintUntil ? hint : '')
+  write('hint', !p.rest && !pane && !building && settings.hints && g.tick < hintUntil ? hint() : '')
   if (!pane && !building && !p.rest) {
     const resident = atRisk(g, at)
     if (resident) prompt = '⚠ ' + resident.name + 'に当たる　攻撃に注意'
