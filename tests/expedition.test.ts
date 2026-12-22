@@ -575,7 +575,13 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
           visit('A-h2', 'bow', true)
           path([-21, -20])
           recover()
-          path([-21, -29.2], [-29, -29.2])
+          // 猟犬が並ぶ狭い軒下へ押し入らず、足跡から5 m手前で迎え撃つ。
+          path([-21, -29.2], [-24, -29.2])
+          log('軒下で迎撃')
+          stand(300, true)
+          recover()
+          log('足跡へ')
+          path([-29, -29.2])
           pilgrim.pawprints(g, act('二頭分', '調べる'))
           // 雨音の中では足跡を調べている間に猟犬と走る死者が軒下に集まる。
           stand(450, true)
