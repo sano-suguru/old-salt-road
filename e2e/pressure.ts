@@ -167,7 +167,7 @@ export function pressure(record?: RecordPair) {
                 const result = follow(g, true)
                 if (
                   !result.contact ||
-                  !result.cues.some((n) => n.startsWith('重い着地/')) ||
+                  result.cues.filter((n) => n.startsWith('重い着地/')).length !== 1 ||
                   JSON.stringify(result) !== JSON.stringify(baseline)
                 )
                   throw Error('降下と着地 ' + JSON.stringify({ baseline, result }))
