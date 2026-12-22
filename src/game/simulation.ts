@@ -157,7 +157,11 @@ function walk(g: Game, input: Controls) {
     canMove &&
     input.run &&
     !input.attack &&
-    !input.guard &&
+    // 空の弩は右を押したまま走り出せる。装填済みの狙いと盾は従来通り構えを優先。
+    (!input.guard ||
+      p.items.some(
+        (s) => s.slot === 'hand' && s.item === 'crossbow' && !s.loaded && s.wear !== 0,
+      )) &&
     !p.cooldown &&
     !p.windup &&
     !p.crouch &&
@@ -186,6 +190,10 @@ function walk(g: Game, input: Controls) {
     sound(g, p, wet ? '水音' : '足音', r)
   }
 }
+function terrainDamage(g: Game) {
+  if (import.meta.env.MODE === 'measure') meter.fight.push(performance.now() - meter.cpu)
+  collapse(g)
+}
 export function step(g: Game, input: Controls) {
   const p = g.player
   if (p.hp <= 0) return
@@ -199,9 +207,7 @@ export function step(g: Game, input: Controls) {
       : input
   walk(g, input)
   if (import.meta.env.MODE === 'measure') meter.cpu = performance.now()
-  fight(g, combat)
-  if (import.meta.env.MODE === 'measure') meter.fight.push(performance.now() - meter.cpu)
-  collapse(g)
+  fight(g, combat, terrainDamage)
   const interrupted = !!(
     p.moving ||
     p.hit ||
