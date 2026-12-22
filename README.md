@@ -55,6 +55,7 @@ WebGL 2 と IndexedDB が使えるブラウザで「世界を選ぶ」→「新�
 | `pnpm format`         | Oxfmt でコードを整形                                                                    |
 | `pnpm format:check`   | ファイルを書き換えずに整形を確認                                                        |
 | `pnpm test`           | Vitest でゲームのロジック、描画計算、設定データを検査                                   |
+| `pnpm test:compose`   | 林・浅瀬・草地での描画準備のCPU時間を比較。操作とGPUの性能は含まない                    |
 | `pnpm test:seeds`     | 生成検査をまとめてビルドし、0〜999の地図と全職の支給品を検査。件数は `OSR_SEEDS` で指定 |
 | `pnpm test:sight`     | 配布版で四方位・三倍率の照準を36射で確認。ポート5216                                    |
 | `pnpm test:forks`     | [七街道の分岐](docs/forks.md)で道標を読み、回転後の矢印を照合する                       |

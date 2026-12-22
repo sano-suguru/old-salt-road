@@ -27,6 +27,9 @@ jobs:
       - name: 配布版で柱と両脇へ36射する
         if: github.event_name == 'push' && contains(github.event.head_commit.message, '[照準確認]')
         run: pnpm exec playwright test -c playwright.sight.config.ts
+      - name: 林と浅瀬、草地で描画の準備時間を測る
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[負荷確認]')
+        run: pnpm test:compose
       - name: 六場面の負荷試験を予行する
         if: github.event_name == 'push' && contains(github.event.head_commit.message, '[負荷確認]')
         env:

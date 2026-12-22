@@ -1,5 +1,6 @@
 import { noise } from '../world/noise'
 export { noise }
+import { foliage } from './foliage'
 import { flightShadow, sail, stoneWing } from './membrane'
 // 8 m 四方の地面と建材を 1/16 m 単位で焼く。柄は世界座標に固定する。
 export const size = 128
@@ -69,6 +70,7 @@ function wick(x: number, y: number) {
 }
 export function palette() {
   const out = new Uint8ClampedArray(size * size * 4 * Object.keys(mat).length)
+  foliage(out, size, mat.grass)
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++) {
       function put(layer: number, c: number, t = 1, a = 1) {
@@ -88,7 +90,8 @@ export function palette() {
       const fire = wick(x, y)
       if (fire) put(mat.wick, fire)
       put(mat.warning, 0xffffff)
-      const cover = h * 0.25 + g * 0.35 + f * 0.26 + r * 0.14
+      // 草地のαは粗い区画を横切る湿り気。影の閾値以上に保ち、地面の色だけに使う。
+      const cover = g * 0.35 + f * 0.4 + r * 0.25
       put(
         mat.meadow,
         cover < 0.28
@@ -101,6 +104,7 @@ export function palette() {
                 ? 0x93974d
                 : 0xabad59,
         1 + v,
+        0.5 + (h * 0.72 + g * 0.28) * 0.5,
       )
       const d = Math.abs(y - 64) / 32,
         edge = d + g * 0.22 + f * 0.15 + r * 0.16
@@ -181,12 +185,13 @@ export function palette() {
         put(mat.fringe, 0xffffff, (f > 0.52 ? 1.13 : 0.86) - w * 0.22)
       const a = x % 16,
         j = y % 16
-      put(
-        mat.grass,
-        0xffffff,
-        1 - j * 0.036,
-        j > 6 + noise(x, y >> 4) * 7 && a > 1 && a < 15 && r > 0.28 ? 1 : 0,
-      )
+      if (x < 16 && y < 16)
+        put(
+          mat.grass,
+          0xffffff,
+          1 - j * 0.036,
+          j > 6 + noise(x, y >> 4) * 7 && a > 1 && a < 15 && r > 0.28 ? 1 : 0,
+        )
       put(
         mat.water,
         r > 0.89 && f > 0.58 ? 0xafd2bc : noise(x >> 3, y) > 0.77 ? 0x649594 : 0x416d72,

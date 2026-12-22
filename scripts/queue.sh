@@ -42,8 +42,8 @@ if [ "$1" = --cpu ]; then
       export GOMAXPROCS=2 RAYON_NUM_THREADS=2
       exec flock --verbose "$compiler" flock --verbose --shared "$scan" nice -n 10 pnpm "$@"
       ;;
-    test:seeds) exec flock --verbose "$cpu" nice -n 10 pnpm "$@" ;;
-    *) echo "CPU用は test、test:quick、test:seeds、build、lint、typecheck、format:check に対応" >&2; exit 2 ;;
+    test:seeds|test:compose) exec flock --verbose "$cpu" nice -n 10 pnpm "$@" ;;
+    *) echo "CPU用は test、test:quick、test:seeds、test:compose、build、lint、typecheck、format:check に対応" >&2; exit 2 ;;
   esac
 fi
 # 既に起動したサーバーとブラウザを保ち、試験ごとにロックを渡す。

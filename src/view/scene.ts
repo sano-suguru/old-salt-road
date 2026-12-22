@@ -69,6 +69,12 @@ export function compose(draw: Draw, limitBackground = trim) {
   const mask = new Occlusion()
   const bg = new Paint(true),
     waves = new Paint()
+  // 草地、街道、川面は1 mごとの同じ原点を使う。枝や屋根だけが
+  // 視線に入ったときは、直前の地面を傾斜補正の済んだ状態で写す。
+  const soil = new Paint()
+  soil.waterFaces = waves
+  let groundKey = '',
+    river = 0
   const water = new Batch()
   bg.waterFaces = waves
   p.waterFaces = water
@@ -269,6 +275,7 @@ export function compose(draw: Draw, limitBackground = trim) {
       c.angle,
       c.k,
       sparse(c),
+      p.hills,
       g.weather,
       propRevision(g),
       Math.round(day * 30),
@@ -283,15 +290,39 @@ export function compose(draw: Draw, limitBackground = trim) {
     const rebuild = shifted || state !== key
     if (rebuild) {
       key = state
-      world = g
       x = nextX
       y = nextY
       origin = eye
       bg.start(c, t)
       bg.datum = p.datum
       bg.hills = p.hills
-      waves.start(c, t)
-      land(bg, g, c, homes, waves)
+      const ground = [
+        Math.floor(c.x),
+        Math.floor(c.y),
+        player.floor,
+        c.angle,
+        c.k,
+        sparse(c),
+        p.hills,
+        propRevision(g),
+        ...homes.map((h) => h.id),
+      ].join('/')
+      if (world !== g || groundKey !== ground) {
+        groundKey = ground
+        world = g
+        soil.start(c, t)
+        soil.hills = p.hills
+        waves.start(c, t)
+        land(soil, g, c, homes, waves)
+        if (p.hills) {
+          raiseLand(soil)
+          raiseLand(waves)
+        }
+        river = waves.count
+      }
+      // 井戸や水車の水はこの後に足す。古い水面を重ねない。
+      waves.count = river
+      bg.append(soil)
       inlets(bg, g, c)
       huntSigns(bg, visible)
       if (grate) vault(bg, grate, visible, cut)
@@ -324,8 +355,10 @@ export function compose(draw: Draw, limitBackground = trim) {
       if (b === arcade || (b.id.startsWith('hunt-') && (b.kind === 'sign' || b.kind === 'stone')))
         continue
       if (b.kind === 'well' && b.name === '湧水' && b.hp > 0) jet(p, b)
-      // 視線にかかった果樹の枝は、移動に沿って人物の前だけを透かす。
-      const fixed = staticPart(b) && !(b.kind === 'apple' && cut.has(b.id))
+      // 視線にかかった木の枝は、移動に沿って人物の前だけを透かす。
+      const fixed =
+        staticPart(b) &&
+        !((b.kind === 'apple' || (b.kind === 'tree' && b.id.startsWith('road-'))) && cut.has(b.id))
       if (fixed && !rebuild) continue
       if (!fixed) {
         const u = b.x - c.x,
@@ -361,7 +394,7 @@ export function compose(draw: Draw, limitBackground = trim) {
       prop(fixed ? bg : p, g, face, home, cut.has(home?.id ?? b.id), cut.has(b.id), cut, attackers)
     }
     if (rebuild) {
-      if (bg.hills) raiseLand(bg)
+      if (bg.hills) raiseLand(bg, 0, soil.count)
       limitBackground(bg, c.x, c.y, margin)
     }
     loads.draw(p)
@@ -425,7 +458,7 @@ export function compose(draw: Draw, limitBackground = trim) {
     p.append(over)
     weather(air, g, c, homes, visible, marks, cut)
     if (p.hills) {
-      raiseLand(p)
+      raiseLand(p, wetStart, river)
       raiseLand(air)
     }
     order.arrange(air)

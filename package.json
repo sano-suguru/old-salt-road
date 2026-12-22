@@ -15,6 +15,7 @@
     "sketch": "node scripts/sketch.ts",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test",
     "test:soak": "pnpm build && vite build --ssr tests/farm.ts --outDir coverage/farm && node coverage/farm/farm.js && playwright test -c playwright.soak.config.ts",
+    "test:compose": "vite build --ssr tests/compose.ts --outDir coverage/compose && node coverage/compose/compose.js",
     "test:seeds": "vite build --ssr tests/seeds.ts --outDir coverage/seeds && node coverage/seeds/seeds.js",
     "queue": "sh scripts/queue.sh",
     "test:sight": "pnpm build && playwright test -c playwright.sight.config.ts",
