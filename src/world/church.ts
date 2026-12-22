@@ -75,6 +75,8 @@ export function church(g: Land, chapelHouse: House, wardHouse: House) {
   below('bar', 'facility', '搬入口の横木', 601.5, 1488).to = pos(hatch)
 
   const bell = put('bell', 'bell', '前庭の鐘', 585, 1499)
+  // 正門西の壁から前庭へ垂れた綱。音源と再使用時刻は尖塔下の仕掛けに一つだけ。
+  put('cord', 'facility', '鐘楼の引き綱', 583.65, 1506.6, 0.5, 0.36).to = pos(bell)
   const grille = put('grille', 'facility', '鐘楼の格子', 586, 1499)
   const chime = below('chime', 'bell', '格子の小鐘', 585, 1499)
   bell.to = pos(chime)

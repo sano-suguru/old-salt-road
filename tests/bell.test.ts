@@ -3,9 +3,12 @@ import { advanceBell, weightHeight } from '../src/game/bell'
 import { advanceLife, actions } from '../src/game/life'
 import { start, door, stairs } from '../src/game/simulation'
 import { advanceItems, fill, recipes, transfer, work } from '../src/game/items'
-import { sound, type Game } from '../src/game/model'
+import { pos, sound, type Game } from '../src/game/model'
 import { valley518 } from './valleyFixture'
-import { blocked } from '../src/world/space'
+import { oldTrip } from './oldtrips'
+import { reach } from '../src/ui/interact'
+import { discover } from '../src/world/travel'
+import { blocked, move, inside } from '../src/world/space'
 import { parse } from '../src/save/check'
 import { listen } from '../src/view/audio'
 
@@ -159,4 +162,71 @@ test('雨の回廊と樋。乾いた床で休み、軒下から落水位置を�
   const count = g.noises.length
   operate(g, 'D-gutter', '戻す')
   expect(g.noises.length).toBe(count)
+})
+
+test('04・08A　前庭の綱と屋内の把手で同じ鐘を鳴らし、留め具と吊り木は屋内だけで扱う', () => {
+  const g = church()
+  const cord = place(g, 'D-cord')
+  const bell = place(g, 'D-bell')
+  expect(inside(g, bell)?.name).toBe('教会')
+  expect(inside(g, cord)).toBeUndefined()
+  expect(cord.to).toEqual(pos(bell))
+  stand(g, 588, 1508)
+  move(g, g.player, -3.7, -0.4)
+  expect(g.player.x).toBeCloseTo(584.3)
+  expect(g.player.y).toBeCloseTo(1507.6)
+  expect(reach(g)[0]).toBe(cord)
+  discover(g)
+  expect(g.discoveries).toContain(cord.id)
+  for (const b of ['D-bell', 'D-grille', 'D-chime', 'D-tower'])
+    expect(g.discoveries).not.toContain(b)
+  const pull = actions(g, cord)
+  expect(pull.map((a) => a.name)).toEqual(['引き綱を引いて鐘を鳴らす'])
+  stand(g, 584.3, 1505.5)
+  expect(reach(g)).not.toContain(cord)
+  pull[0]!.start()
+  expect(g.noises).toHaveLength(0)
+  stand(g, 584.3, 1507.6)
+  pull[0]!.start()
+  expect(g.noises).toMatchObject([
+    { ...pos(bell), name: '前庭の鐘', radius: 32 },
+    { ...pos(place(g, 'D-chime')), name: '頭上の鐘', radius: 28 },
+  ])
+  expect(cord.ready).toBeUndefined()
+  expect(place(g, 'D-chime').ready).toBeUndefined()
+  const loaded = parse(JSON.stringify(g))
+  stand(loaded, 585, 1498)
+  runBell(loaded, 599)
+  operate(loaded, 'D-bell', '鳴らす')
+  expect(loaded.notice).toContain('まだ鐘が揺れている')
+  runBell(loaded, 1)
+  operate(loaded, 'D-bell', '鳴らす')
+  expect(loaded.noises.filter((n) => n.name === '前庭の鐘')).toHaveLength(2)
+  operate(loaded, 'D-bell', '抜く')
+  stand(loaded, 584.3, 1507.6)
+  operate(loaded, 'D-cord', '鳴らす')
+  expect(loaded.notice).toContain('まだ鐘が揺れている')
+  runBell(loaded, 600)
+  operate(loaded, 'D-cord', '鳴らす')
+  expect(loaded.noises.filter((n) => n.name === '前庭の鐘')).toHaveLength(3)
+  stand(loaded, 585, 1498)
+  operate(loaded, 'D-bell', '吊り木')
+  for (let i = 0; i < 120; i++) advanceItems(loaded, false)
+  const broken = parse(JSON.stringify(loaded))
+  stand(broken, 584.3, 1507.6)
+  expect(actions(broken, place(broken, 'D-cord')).map((a) => a.name)).toEqual([
+    '吊り木が折れ、綱はたるんでいる',
+  ])
+})
+
+test('23　保存済みの巡礼に前庭の綱を足さず、元の鐘楼下の綱を使える', () => {
+  const g = parse(oldTrip(10))
+  expect(g.props.some((p) => p.id === 'D-cord')).toBe(false)
+  stand(g, 585, 1498)
+  const bell = place(g, 'D-bell')
+  expect(reach(g)).toContain(bell)
+  const pull = actions(g, bell).find((a) => a.name === '鐘を鳴らす')!
+  pull.start()
+  expect(g.noises.at(-2)).toMatchObject({ ...pos(bell), name: '前庭の鐘' })
+  expect(g.noises.at(-1)).toMatchObject({ ...pos(place(g, 'D-chime')), name: '頭上の鐘' })
 })

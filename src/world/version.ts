@@ -1,5 +1,5 @@
 // 確定地図は保存枠に保持し、新しい世界だけに適用する。
-export const generatorVersion = 22
+export const generatorVersion = 23
 // 版11は高低差だけを導入し、既存の種の天候暦を保つ。
 export const weatherVersion = 10
 export const substituteVersion = 10
@@ -23,3 +23,4 @@ export const wayfarerVersion = 18
 export const meadowVersion = 19
 export const tavernVersion = 21
 export const marshVersion = 22
+export const cordVersion = 23

@@ -94,6 +94,18 @@ export function checkChurch(g: Land) {
     if (!p) throw new InvalidLayout('教会の部材が不足 ' + id)
     return p
   }
+  const cord = find('D-cord')
+  const gate = parish.find((p) => p.name === '教会の正門')
+  if (
+    !gate ||
+    cord.house ||
+    cord.floor ||
+    cord.y <= gate.y ||
+    !cord.to ||
+    distance(cord.to, find('D-bell'))
+  )
+    throw new InvalidLayout('前庭の引き綱が鐘楼に通じていません')
+  path(g, '前庭の引き綱', [front, at(cord.x, front.y), cord])
   const doors = parish.filter((p) => p.kind === 'door')
   const unlocked = doors.filter((p) => !p.barred && !p.keyId)
   const opened = new Map<Prop, boolean | undefined>()

@@ -147,3 +147,26 @@ test('16B　巨人が墓地に出た配置、音が上下に抜けない配置�
   delete part(tower, 'grille').to
   expect(() => checkChurch(tower)).toThrow('格子')
 })
+
+test('04　閉じた正門の脇で引くと前庭の死者が向き直り、格子下の巨人が寄る', () => {
+  const g = world()
+  Object.assign(g.player, { x: 584.3, y: 1507.6 })
+  const watcher = actor(g, 'D-dead1')
+  const angle = watcher.angle
+  const giant = actor(g, 'm3')
+  const gate = g.props.find((b) => b.name === '教会の正門')!
+  expect(gate.open).toBe(false)
+  actions(g, part(g, 'cord'))[0]!.start()
+  rest(g, 1)
+  expect(watcher.angle).not.toBe(angle)
+  expect(watcher.target).toEqual(pos(part(g, 'bell')))
+  expect(watcher.search).toBe(360)
+  expect(giant.search).toBe(360)
+  expect(giant.target?.floor).toBe(-1)
+  expect(gap(giant.target!, part(g, 'bars'))).toBeLessThan(1)
+  rest(g, 100)
+  expect(watcher.combat?.quarry).toBe(g.player.id)
+  expect(g.player.hp).toBeLessThan(100)
+  expect(giant.x).toBeLessThan(590)
+  expect(gate.open).toBe(false)
+})

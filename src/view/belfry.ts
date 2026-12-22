@@ -1,5 +1,6 @@
 import type { Game, Prop } from '../game/model'
-import { weightHeight } from '../game/bell'
+import { cordVersion } from '../world/version'
+import { linkedBell, weightHeight } from '../game/bell'
 import { type Paint, beam, iron, dark, wood, oak, cream, tau, tone } from './paint'
 import { mat } from './palette'
 
@@ -47,16 +48,57 @@ function hanging(p: Paint, x: number, y: number, z: number, k: number, phase: nu
   p.box(x + s * 1.15 * k, y, z - 1.29 * c * k, 0.19 * k, 0.19 * k, 0.22 * k, dark)
 }
 
-function counterweight(p: Paint, x: number, y: number, z: number, top: number) {
-  p.rod(x, y, z, 0, 0, top - z, 0.091, cream)
+function counterweight(p: Paint, x: number, y: number, z: number, top: number, rope = 0.091) {
+  p.rod(x, y, z, 0, 0, top - z, rope, cream)
   p.box(x, y, z, 0.44, 0.44, 0.69, iron, mat.wood)
   for (const h of [0.08, 0.54]) p.box(x, y, z + h, 0.48, 0.48, 0.079, brass)
 }
 
+function swinging(g: Game, b: Prop) {
+  const time = 20 - Math.max(0, (b.ready ?? 0) - g.time) / 24
+  return 0.55 * Math.sin(6 * time) * Math.exp(-time * 0.26)
+}
+
+// 軒の外で綱を受ける滑車と、手の届く高さの結び目。屋根を退けた時も下の輪を残す。
+export function pullCord(p: Paint, g: Game, b: Prop, hidden?: ReadonlySet<string>) {
+  const { x, y } = b
+  const bell = linkedBell(g, b)
+  const angle = bell?.hp ? swinging(g, bell) : 0
+  const cut = bell?.house && hidden?.has(bell.house) && p.cos > 0
+  const z = bell?.hp ? 1.08 - 0.64 * angle : 0.33
+  const linen = 0xffe6ac
+  p.box(x, y - 0.36, 0.04, 0.32, 0.21, cut ? 1.38 : 2.94, beam, mat.wood)
+  p.box(x, y - 0.36, 0.04, 0.31, 0.32, 0.32, iron)
+  const top = cut ? 1.39 : 2.8
+  p.box(x, y - 0.21, top - 0.06, 0.27, 0.66, 0.14, wood)
+  if (!cut) {
+    p.rod(x, y - 0.36, 2.21, 0, 0.42, 0.55, 0.1, iron)
+    p.rod(x, y - 0.9, 3.11, 0, 0.87, -0.13, 0.12, linen)
+    p.box(x, y, 2.62, 0.62, 0.3, 0.42, iron)
+    p.box(x, y, 2.96, 0.79, 0.43, 0.09, 0x518784)
+    p.sprite(x, y + 0.21, 2.62, 0.45, 0.44, brass, mat.ring)
+    p.box(x, y, 2.73, 0.13, 0.48, 0.14, oak)
+    p.box(x, y - 0.36, 1.65, 0.38, 0.25, 0.12, brass)
+  }
+  if (bell?.hp) p.rod(x, y, top, 0, 0, z - top, 0.145, linen)
+  else {
+    // 吊り木を失った綱は輪の横まで落ち、地面で折り返す。
+    p.rod(x, y, top, -0.32, 0, 0.4 - top, 0.145, linen)
+    p.rod(x - 0.32, y, 0.4, -0.14, 0.12, -0.29, 0.145, linen)
+    p.rod(x - 0.46, y + 0.12, 0.11, 0.46, -0.12, z - 0.11, 0.145, linen)
+  }
+  p.box(x, y, z - 0.06, 0.25, 0.21, 0.23, 0xc3562f)
+  p.box(x, y, z + 0.1, 0.27, 0.22, 0.07, brass)
+  for (const side of [-1, 1]) {
+    p.rod(x, y, z, side * 0.24, 0, -0.24, 0.086, linen)
+    p.box(x + side * 0.29, y, z - 0.29, 0.12, 0.15, 0.15, brass)
+  }
+  p.box(x, y, z - 0.29, 0.51, 0.15, 0.14, oak)
+}
+
 export function belfry(p: Paint, g: Game, b: Prop, tower: boolean) {
   const { x, y } = b
-  const time = 20 - Math.max(0, (b.ready ?? 0) - g.time) / 24
-  const swing = 0.55 * Math.sin(6 * time) * Math.exp(-time * 0.26)
+  const swing = swinging(g, b)
   const lift = weightHeight(g, b)
   if (tower) {
     hanging(p, x, y, 10, 1.58, swing)
@@ -75,9 +117,21 @@ export function belfry(p: Paint, g: Game, b: Prop, tower: boolean) {
   hanging(p, x, y, base, b.floor ? 0.8 : 0.92, swing)
   if (!b.floor) {
     gears(p, x - 0.67, y + 0.13, 1.73, lift * tau * 1.7, 0.51)
-    counterweight(p, x + 0.66, y + 0.29, 0.11 + lift * 1.26, base + 0.09)
-    p.rod(x - 0.67, y + 0.29, 2.29, 1.33, 0, 0, 0.077, cream)
+    const crank = g.generatorVersion >= cordVersion
+    counterweight(p, x + 0.66, y + 0.29, 0.11 + lift * 1.26, base + 0.09, crank ? 0.14 : 0.091)
+    p.rod(x - 0.67, y + 0.29, 2.29, 1.33, 0, 0, crank ? 0.14 : 0.077, cream)
     if (!b.barred) p.box(x - 0.68, y + 0.37, 1.31, 0.135, 0.24, 0.123, brass)
+    if (crank) {
+      // 歯車から滑車を介して錘まで太い綱を渡す。綱の端は前庭だけ。
+      p.box(x + 0.49, y + 0.21, 1.96, 0.34, 0.26, 0.32, iron)
+      p.sprite(x + 0.49, y + 0.36, 1.92, 0.4, 0.4, brass, mat.ring)
+      p.rod(x + 0.49, y + 0.29, 2.12, 0, 0.19, 0, 0.13, oak)
+      const dx = 0.43 * Math.cos(swing),
+        dz = -0.43 * Math.sin(swing)
+      p.rod(x - 0.67, y + 0.32, 1.73, dx, 0, dz, 0.13, iron)
+      p.rod(x - 0.67 + dx, y + 0.32, 1.73 + dz, 0, 0.31, 0, 0.14, brass)
+      return
+    }
   }
   p.rod(x - 0.37, y + 0.37, base, 0, 0, -base + 0.49 + 0.16 * swing, 0.086, cream)
   p.box(x - 0.37, y + 0.37, 0.44 + 0.16 * swing, 0.22, 0.14, 0.14, oak)
