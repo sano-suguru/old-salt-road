@@ -103,3 +103,111 @@ test('11A　渡守の前を横切っても別の荷のパンで支払わない',
   await frame()
   expect(await goods()).toEqual({ bread: ['start-bread'], rope: 2, traded: 0 })
 })
+
+test('11A　初めて会う炭焼きと車大工の話。交換後にも窓の外で渡守の話を聞く', async ({
+  page,
+}, info) => {
+  const notice = page.locator('#notice')
+  const frame = () => page.clock.fastForward(135)
+  const talk = page.getByRole('button', { name: '土地の話を聞く' })
+  const fits = () =>
+    notice.evaluate((el) => {
+      const above = el.getBoundingClientRect()
+      const pane = document.querySelector('.panel')
+      if (pane) return above.bottom <= pane.getBoundingClientRect().top
+      const place = document.querySelector('#place')!.getBoundingClientRect()
+      const clock = document.querySelector('#clock')!.getBoundingClientRect()
+      return (
+        above.left >= place.right &&
+        above.right <= clock.left &&
+        above.bottom < innerHeight / 2 &&
+        el.scrollWidth <= el.clientWidth
+      )
+    })
+  async function ask(id: string, clue: string) {
+    await page.evaluate((area) => {
+      const { player, actors } = window.road
+      const owner = actors.find((a) => a.id === area + '-resident')!
+      Object.assign(player, { x: owner.x - 1, y: owner.y })
+    }, id)
+    await frame()
+    await page.keyboard.press('e')
+    await talk.click()
+    await frame()
+    await expect(notice).toContainText(clue)
+    expect(await fits()).toBe(true)
+    await page.screenshot({ path: info.outputPath(id + '.png') })
+  }
+  await ask('A', '銅山の炉は、朝八時から夕方四時さ')
+  await ask('E', '市場から南へ、車道を行きゃ荷揚げ場だ')
+  // 句読点と括弧を含めて39字。最小幅でも持ち物の見出しと重ならない。
+  await page.setViewportSize({ width: 640, height: 360 })
+  await frame()
+  expect(await fits()).toBe(true)
+  await page.keyboard.press('Tab')
+  await frame()
+  await expect(page.locator('.bags')).toBeVisible()
+  await expect(notice).toContainText('荷揚げ場')
+  expect(await fits()).toBe(true)
+  await page.screenshot({ path: info.outputPath('E-narrow-bag.png') })
+  await page.keyboard.press('Escape')
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await ask('F', '浅瀬の縄が張ったら、岸へ戻れ')
+  await page.keyboard.press('e')
+  await page.getByRole('button', { name: /交換後/ }).click()
+  await frame()
+  await page.setViewportSize({ width: 640, height: 360 })
+  await frame()
+  await expect(notice).toContainText('浅瀬の縄が張ったら、岸へ戻れ')
+  await expect(notice).toContainText('交換後 11.00 kg')
+  expect(await fits()).toBe(true)
+  await page.screenshot({ path: info.outputPath('F-narrow.png') })
+  await page.keyboard.press('Tab')
+  await frame()
+  await expect(page.locator('.bags')).toBeVisible()
+  expect(await fits()).toBe(true)
+  await page.screenshot({ path: info.outputPath('F-narrow-bag.png') })
+  await page.keyboard.press('Escape')
+  await page.evaluate(() => {
+    const g = window.road
+    Object.assign(g.player, g.spawn)
+    g.time = 18 * 3600
+  })
+  await frame()
+  await page.evaluate(() => {
+    const g = window.road
+    const owner = g.actors.find((a) => a.id === 'F-resident')!
+    const side = Math.sign(owner.home.x - owner.work!.x)
+    Object.assign(g.player, { x: owner.home.x + side * 1.27, y: owner.home.y })
+  })
+  await frame()
+  await page.keyboard.press('e')
+  await expect(page.getByRole('button', { name: '次は朝六時に来てくれ' })).toBeVisible()
+  await talk.click()
+  await frame()
+  await expect(notice).toContainText('舟を出す前に')
+  await expect(notice).toContainText('浅瀬の縄が張ったら、岸へ戻れ')
+  expect(await fits()).toBe(true)
+  await page.screenshot({ path: info.outputPath('F-narrow-talk.png') })
+  await page.keyboard.press('Tab')
+  await frame()
+  await expect(page.locator('.bags')).toBeVisible()
+  expect(await fits()).toBe(true)
+  await page.screenshot({ path: info.outputPath('F-narrow-repeat.png') })
+  // 同じ窓の内側でも、避難している最中に話を続けない。
+  await page.keyboard.press('Escape')
+  await page.evaluate(() => {
+    const g = window.road
+    const owner = g.actors.find((a) => a.id === 'F-resident')!
+    owner.refugeUntil = g.tick + 300
+  })
+  await frame()
+  await page.keyboard.press('e')
+  const flee = page.getByRole('button', { name: '今は逃げろ' })
+  await expect(flee).toBeVisible()
+  await expect(talk).toHaveCount(0)
+  await flee.click()
+  await frame()
+  await expect(notice).toHaveText('今は逃げろ')
+  await page.screenshot({ path: info.outputPath('F-narrow-flee.png') })
+})
