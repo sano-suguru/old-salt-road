@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { AirOrder, clearAir } from '../src/view/air'
 import { Paint } from '../src/view/paint'
 import { fire } from '../src/view/weather'
-import { mat } from '../src/view/palette'
+import { mat, palette, size } from '../src/view/palette'
 import { start } from '../src/game/simulation'
 import { valley518 } from './valleyFixture'
 
@@ -56,4 +56,21 @@ test('20D 手の位置を動かしても松明は12コマ。芯の根元と光�
   const phase = sample(0, 1.2)
   expect(sample(0.08, 8.1)).toEqual(phase)
   expect(sample(1 / 12, 8.1)).not.toEqual(phase)
+})
+
+test('20D 石の目地から明るい縁までの五段、点滅軽減では光量を固定する', () => {
+  const data = palette()
+  const tones = new Set<number>()
+  for (let i = 0; i < size * size; i++) tones.add(data[(mat.stone * size * size + i) * 4]!)
+  expect([...tones].toSorted((a, b) => a - b)).toEqual([92, 133, 173, 214, 255])
+  const p = new Paint()
+  for (const flash of [true, false]) {
+    const light = new Set<number>()
+    for (let frame = 0; frame < 12; frame++) {
+      p.start({ ...camera, flash }, frame / 12)
+      fire(p, 2, 4, 1.32, true, 'pine')
+      light.add(p.lamps[3]!)
+    }
+    expect(light.size).toBe(flash ? 12 : 1)
+  }
 })

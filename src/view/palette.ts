@@ -109,12 +109,15 @@ export function palette() {
       )
       const b = (x + ((y >> 2) % 2) * 4) % 8,
         e = y % 4
+      // 目地、欠け、石肌、磨いた面、明るい縁。表面の模様はカメラによらない。
+      const stone =
+        (b === 0 || e === 3 ? 0.47 : e === 0 ? 1 : 0.78) +
+        v +
+        (noise((x + 4 * ((y >> 2) % 2)) >> 3, y >> 2) - 0.5) * 0.27
       put(
         mat.stone,
         0xffffff,
-        (b === 0 || e === 3 ? 0.47 : e === 0 ? 1 : 0.78) +
-          v +
-          (noise((x + 4 * ((y >> 2) % 2)) >> 3, y >> 2) - 0.5) * 0.27,
+        0.36 + 0.16 * Math.max(0, Math.min(4, Math.round((stone - 0.36) / 0.16))),
       )
       const i = (x + ((y >> 2) % 2) * 3) % 8
       put(

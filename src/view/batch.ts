@@ -439,7 +439,7 @@ export function pipeline(gl: WebGL2RenderingContext) {
       gl.bufferData(gl.ARRAY_BUFFER, source.data, gl.STREAM_DRAW, 0, source.count * stride)
     }
     let count = 0
-    while (count < limit.normal.lights && lights[count * 4 + 3]! > 0) count++
+    while (count < limit.normal.lights && lights[count * 4 + 3]! !== 0) count++
     if (mask?.dirty) {
       gl.activeTexture(gl.TEXTURE3)
       gl.texSubImage2D(

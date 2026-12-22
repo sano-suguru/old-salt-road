@@ -117,6 +117,8 @@ void body(out vec3 point, out uint dye, out float light){
  int slot=int(shift.z);
  dye=slot==4?0x442f27u:(slot==5?0x453e3bu:uint(fabric[slot]));
  light=shift.w*(face==0?1.13:face==1?.63+.15*sx*(-axis.x+.48*axis.y):.78+.18*sy*(axis.y+.48*axis.x));
+ // 上衣、縁取り、脚絆だけに五段の明暗を付ける。肌と髪はそのまま。
+ if(slot==0||slot==1||slot==5)light=.37+.19*clamp(floor((light-.37)/.19+.5),0.,4.);
 }
 `
 

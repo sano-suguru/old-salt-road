@@ -70,3 +70,91 @@ test('20B　戸を閉じた夜の炉と左手の松明', async ({ page }, info) 
   expect(scenes[2]!.core).toBeGreaterThan(scenes[1]!.core + 2)
   expect(scenes[2]!.sparks).toBe(scenes[1]!.sparks + 1)
 })
+
+test('20D　揺れる灯の中心は固定、縁は隣の一段まで。床を横に送っても模様は同じ', async ({
+  page,
+}) => {
+  await page.goto('/e2e/frames.ts')
+  const result = await page.evaluate(async () => {
+    const { pipeline } = await import('../src/view/batch.ts')
+    const { Paint } = await import('../src/view/paint.ts')
+    const { Occlusion } = await import('../src/view/lighting.ts')
+    const { projection } = await import('../src/view/projection.ts')
+    const { readPixels } = await import('./frames.ts')
+    const canvas = document.createElement('canvas')
+    canvas.width = 640
+    canvas.height = 360
+    const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true })!
+    const draw = pipeline(gl)
+    const fixed = new Paint(),
+      moving = new Paint()
+    const mask = new Occlusion()
+    mask.dirty = true
+    mask.reach.fill(255)
+    const lens = projection(30, 16)
+    const numbers = []
+    for (const background of [true, false]) {
+      function sample(strength: number, offset: number) {
+        const { x, y } = lens.unproject(offset, 0, 0)
+        const c = { x, y, angle: 30, k: 16, alpha: 0, low: false }
+        moving.start(c, 0)
+        fixed.start(c, 0)
+        const receiver = background ? fixed : moving
+        receiver.ground(0, 0, 0, 24, 24, 0xa0a0a0)
+        moving.lamp(0, 0, 0.35, strength)
+        draw(
+          moving,
+          moving.count,
+          c,
+          [0.2, 0.2, 0.2],
+          0,
+          moving.lamps,
+          0,
+          offset ? undefined : fixed,
+          0,
+          0,
+          0,
+          0,
+          mask,
+        )
+        return readPixels(gl, 640, 360)
+      }
+      const low = sample(-0.5, 0),
+        high = sample(-1.5, 0),
+        shift = sample(-1.5, 7)
+      let core = 0,
+        changed = 0,
+        max = 0,
+        slide = 0
+      const levels = new Set<number>()
+      for (let y = 125; y < 235; y++)
+        for (let x = 240; x < 400; x++) {
+          const i = y * 640 + x
+          const delta = Math.abs((high[i]! & 255) - (low[i]! & 255))
+          const r = Math.hypot(x - 319.5, (y - 179.5) / 0.573576) / 16
+          if (r < 2 && delta) core++
+          if (r > 2.6) levels.add(high[i]! & 255)
+          if (delta) changed++
+          max = Math.max(max, delta)
+          if (high[i] !== shift[i - 7]) slide++
+        }
+      numbers.push({
+        background,
+        core,
+        changed,
+        max,
+        slide,
+        levels: [...levels].toSorted((a, b) => a - b),
+      })
+    }
+    return numbers
+  })
+  console.log(result)
+  for (const r of result) {
+    expect(r.core).toBe(0)
+    expect(r.changed).toBeGreaterThan(30)
+    expect(r.max).toBeLessThanOrEqual(20)
+    expect(r.levels.length).toBe(5)
+    expect(r.slide).toBe(0)
+  }
+})

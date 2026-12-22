@@ -14,7 +14,22 @@ vec3 glow(int id, vec3 d) {
  int face=(alongX?0:2)+(axis<0.?1:0);
  int bin=clamp(int((slope+1.)*${rays / 2}.),0,${rays - 1});
  float wall=texelFetch(reach,ivec2(face*${rays}+bin,id),0).r*5.1;
- return abs(axis)>wall?vec3(0.):vec3(1.,.61,.22)*falloff*falloff*lamps[id].w;
+ if(abs(axis)>wall)return vec3(0.);
+ float power=lamps[id].w;
+ float flux=falloff*falloff;
+ if(power<0.){
+    // 内側は一定。外側の弱い光だけを四段と消灯にし、段の境目を4×4で崩す。
+    float edge=flux*8.;
+    if(edge<4.){
+      vec3 point=lamps[id].xyz+d;
+      ivec2 cell=ivec2(floor(point.xy*16.)) & 3;
+      const int bayer[16]=int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5);
+      float threshold=(float(bayer[cell.x+4*cell.y])+.5)/16.;
+      flux=clamp(floor(edge+.5+(.5-threshold)*.62+(-power-1.)*.35),0.,4.)*.125;
+    }
+    power=.95;
+ }
+ return vec3(1.,.61,.22)*flux*power;
 }
 `
 
