@@ -35,9 +35,11 @@ export function discover(g: Game) {
       if (h.name === '教会' || h.name === '塔' || h.name === '門楼') record(h, h.id, true, h)
   }
   for (const b of nearby(g, p, horizon)) {
-    if (b.house && room !== b.house && ['hearth', 'bed', 'crate', 'shelf'].includes(b.kind))
-      continue
-    if (b.hp > 0 && landmark(b)) record(b, b.id, b.kind === 'sign')
+    if (b.hp <= 0 || !landmark(b)) continue
+    // 窓越しに視線が通っても入室前は記さない。製材台など棟の指定がない設備は足元で判定。
+    const home = b.house ?? inside(g, b)?.id
+    if (home && room !== home) continue
+    record(b, b.id, b.kind === 'sign')
   }
 }
 

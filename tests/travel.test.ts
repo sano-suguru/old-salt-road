@@ -4,7 +4,7 @@ import { start } from '../src/game/simulation'
 import { generate } from '../src/world/land'
 import { valley518 } from './valleyFixture'
 import { discover, toggleMark } from '../src/world/travel'
-import { barrier, inside } from '../src/world/space'
+import { barrier, blocked, inside } from '../src/world/space'
 import { at } from '../src/world/terrain'
 import { parse } from '../src/save/check'
 
@@ -76,6 +76,51 @@ it('06　詰所の壁・屋根の陰、遠方、夜、霧では尖塔を推測�
   expect(visit(561, 1511)).toBe(false)
   g.time = 6 * 3600
   expect(visit(575, 1508)).toBe(true)
+})
+
+it('06　教会と施療棟の路地から窓越しに両棟の設備を記さず、入った棟の設備だけ残す', () => {
+  const g = start(valley518(), 518, '従士')
+  const church = ['D-tower', 'D-grille', 'D-bell']
+  const ward = ['D-jug', 'D-basin']
+  const alley = at(596.5, 1500)
+  expect(blocked(g, alley)).toBe(false)
+  expect(inside(g, alley)).toBeUndefined()
+  Object.assign(g.player, alley)
+  discover(g)
+  expect(g.discoveries).toContain('D-h3')
+  for (const id of [...church, ...ward]) expect(g.discoveries).not.toContain(id)
+  Object.assign(g.player, at(585, 1497))
+  discover(g)
+  for (const id of church) expect(g.discoveries).toContain(id)
+  for (const id of ward) expect(g.discoveries).not.toContain(id)
+  Object.assign(g.player, at(605, 1500))
+  discover(g)
+  const saved = parse(JSON.stringify(g))
+  for (const id of [...church, ...ward]) expect(saved.discoveries).toContain(id)
+})
+
+it('06　酒場の階段と家の指定がない製材台も入室後に記す。屋外の織機と荷揚げ口は隠さない', () => {
+  const g = start(valley518(), 518, '従士')
+  const mill = g.props.find((b) => b.name === '製材台')!
+  for (const [outdoor, indoor, id] of [
+    [at(1543, 1572.5), at(1536, 1572), 'E-cellar-4'],
+    [at(459, 482), at(452, 483), mill.id],
+  ] as const) {
+    expect(blocked(g, outdoor)).toBe(false)
+    expect(inside(g, outdoor)).toBeUndefined()
+    Object.assign(g.player, outdoor)
+    discover(g)
+    expect(g.discoveries).not.toContain(id)
+    Object.assign(g.player, indoor)
+    discover(g)
+    expect(g.discoveries).toContain(id)
+  }
+  Object.assign(g.player, at(499, 1512))
+  discover(g)
+  expect(g.discoveries).toContain(g.props.find((b) => b.name === '織機' && b.x === 499)!.id)
+  Object.assign(g.player, at(1554, 1613))
+  discover(g)
+  expect(g.discoveries).toContain('E-cellar-6')
 })
 
 it('桟橋の発見は積み荷や敵の位置を記録しない', () => {
