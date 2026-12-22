@@ -1,6 +1,6 @@
 import { clock } from '../game/sky'
 import { torchState } from './torch'
-import { inspectYard } from '../world/trades'
+import { inspect, signAction, signName } from './clues'
 import { bearing } from '../view/direction'
 import { integrity, label } from '../game/catalog'
 import { landing } from '../game/dock'
@@ -81,6 +81,7 @@ export function pile(near: (Actor | Prop)[]) {
 
 export function subject(t: Prop | Actor) {
   if (!('kind' in t)) return t.name
+  if (t.kind === 'sign') return signName(t)
   if (t.kind === 'bag' && t.name === '置いた荷' && t.items.length) {
     const id = t.items[0]!.item
     const total = t.items.reduce((sum, s) => (s.item === id ? sum + s.count : sum), 0)
@@ -174,17 +175,7 @@ export function choices(g: Game, t: Prop | Actor, open: (box: Prop) => void) {
     }
     if (t.kind === 'well') offer('革袋に水をくむ', () => fill(g, false))
     if (t.kind === 'stairs') offer('通り抜ける', () => stairs(g, t))
-    if (t.kind === 'sign')
-      offer(t.id.endsWith('-trace') ? '調べる' : '読む', () =>
-        notify(
-          g,
-          t.name === '桟橋'
-            ? '舟の乗り降りと荷の積み降ろしは桟橋で'
-            : t.id.startsWith('yard-')
-              ? inspectYard(g, t)
-              : t.name,
-        ),
-      )
+    if (t.kind === 'sign') offer(signAction(t), () => notify(g, inspect(g, t)))
     list.push(...transport(g, t))
     const shaft = t.items[0]
     // 投槍は手か背を使う。矢と違い、短押しで装備せず荷物画面で置き先を示す。
