@@ -49,8 +49,8 @@ test('640×360・150％と1280×720・125％で負傷、装備、警告、進捗
   await page.goto('/')
   const inspect = async (width: number, height: number, scale: number) => {
     await page.setViewportSize({ width, height })
-    const overlaps = await page.evaluate((scale) => {
-      document.documentElement.style.fontSize = scale + '%'
+    const overlaps = await page.evaluate((percent) => {
+      document.documentElement.style.fontSize = percent + '%'
       document.getElementById('hud')!.hidden = false
       const content = {
         place: '石橋村　／　農家',
