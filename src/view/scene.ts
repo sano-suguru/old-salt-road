@@ -261,7 +261,7 @@ export function compose(draw: ReturnType<typeof pipeline>) {
         for (const d of [-1, 1])
           p.box(b.x + (s * b.w) / 2, b.y + (d * b.h) / 2, 0, 0.071, 0.071, 0.48, color)
     }
-    const marks = fragments(p, g, c, cut, homes)
+    const marks = fragments(p, g, c, cut, homes, visible)
     const opaque = p.count
     weather(p, g, c, homes, visible, marks)
     const sunset = 4 * day * (1 - day),

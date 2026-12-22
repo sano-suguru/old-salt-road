@@ -133,7 +133,7 @@ function thatch(p: Paint, b: Prop) {
 }
 
 export function roost(p: Paint, b: Prop, cut: boolean) {
-  if (!b.hp) return
+  if (!b.hp && b.kind !== 'roof') return
   if (b.kind === 'sign') {
     trace(p, b)
     return
@@ -165,6 +165,8 @@ export function roost(p: Paint, b: Prop, cut: boolean) {
     stable ? 0x805d3b : 0x958878,
     stable ? mat.road : mat.stone,
   )
+  // 石畳や踏み固めた床は柱を外しても残る。落下中の屋根は破片として別に描く。
+  if (!b.hp || b.falls) return
   if (town) {
     const edge = y + 0.88
     p.box(x, edge, 3.19, 6.26, 0.39, 0.31, beam)

@@ -3,7 +3,14 @@ export { contacts, type Contact } from './traces'
 import { barrier, intercept } from '../world/space'
 import { pos, type Actor, type Game, type Pos, type Stack, type Prop } from './model'
 
-export function contact(g: Game, material: Contact['material'], at: Pos, z: number, angle: number) {
+export function contact(
+  g: Game,
+  material: Contact['material'],
+  at: Pos,
+  z: number,
+  angle: number,
+  roof?: Prop,
+) {
   let hits = history.get(g)
   if (!hits) {
     hits = []
@@ -11,6 +18,7 @@ export function contact(g: Game, material: Contact['material'], at: Pos, z: numb
   }
   if (hits.length >= traceLimit) hits.shift()
   const hit: Contact = { ...pos(at), material, z, angle, tick: g.tick, travel: 1.18 }
+  if (roof) hit.roof = roof
   hits.push(hit)
   if (material !== 'blood' || z > 2.4) return
   const dx = Math.cos(angle) * hit.travel,

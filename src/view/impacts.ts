@@ -1,6 +1,7 @@
+import { falling } from './falling'
 import { lowered } from './cut'
 import { barrier } from '../world/space'
-import type { Game, House } from '../game/model'
+import type { Game, House, Prop } from '../game/model'
 import { contacts, type Contact } from '../game/contacts'
 import { onSurface } from '../game/pins'
 import { water } from '../world/terrain'
@@ -81,10 +82,23 @@ export function fragments(
   c: Camera,
   cut?: ReadonlySet<string>,
   homes?: House[],
+  surfaces?: Prop[],
 ) {
   const budget = limit[c.low || (c.level ?? 0) > 0 ? 'low' : 'normal']
   let marks = 0,
     debris = 0
+  if (surfaces)
+    for (const roof of surfaces) {
+      if (
+        !roof.falls ||
+        !roof.hp ||
+        roof.kind !== 'roof' ||
+        roof.floor !== g.player.floor ||
+        !inFrame(p, c, roof.x, roof.y, 1)
+      )
+        continue
+      debris += falling(p, roof, (g.tick + c.alpha - roof.falls) / 30, budget.debris - debris)
+    }
   const hits = contacts(g)
   for (let i = hits.length - 1; i >= 0; i--) {
     const h = hits[i]!
@@ -92,6 +106,10 @@ export function fragments(
     if (age > 24) break
     if (!visible(p, g, c, h)) continue
     if (h.material === 'blood' && marks < budget.marks && stain(p, g, h, age, cut, homes)) marks++
+    if (h.roof) {
+      debris += falling(p, h.roof, age, budget.debris - debris)
+      continue
+    }
     const wood = h.material === 'wood'
     if (age > 0.75 || (!wood && h.material !== 'stone')) continue
     for (let j = 0; j < 8 && debris < budget.debris; j++) {

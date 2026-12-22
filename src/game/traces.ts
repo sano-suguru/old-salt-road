@@ -11,6 +11,7 @@ export type Contact = Pos & {
   // 飛沫が最初にぶつかる面までの水平距離。
   travel: number
   stain?: Stain
+  roof?: Prop
 }
 
 // 22B。一度確定した命中を記録する。保存する足跡・物資や音の伝播から独立。

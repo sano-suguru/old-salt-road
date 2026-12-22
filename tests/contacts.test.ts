@@ -1,3 +1,6 @@
+import { collapse } from '../src/game/build'
+import { roost } from '../src/view/roost'
+import { mat } from '../src/view/palette'
 import { step } from '../src/game/simulation'
 import { equip, transfer, stack, advanceItems, use } from '../src/game/items'
 import { expect, it, vi } from 'vitest'
@@ -166,4 +169,61 @@ it('20C　炉が燃え尽きても干し肉を加工する時間や消火の煙�
   expect(door.fuel).toBe(0)
   expect(contacts(g)).toHaveLength(1)
   expect(spray(paint, g, camera, 128)).toBe(1)
+})
+
+it('B01　落下の1 tick前から石庇が割れ、足元の石畳は残る。読込で破片が跳ね直さない', () => {
+  const { g, door, paint, camera } = setup()
+  Object.assign(door, {
+    kind: 'roof',
+    id: 'roost-E-test',
+    name: '石庇',
+    falls: 1,
+    w: 6,
+    h: 2,
+    supports: [],
+  })
+  const box = vi.spyOn(paint, 'box')
+  const ground = vi.spyOn(paint, 'ground')
+  const frame = () => {
+    box.mockClear()
+    fragments(paint, g, camera, undefined, undefined, [door])
+    return box.mock.calls.map((call) => call[2])
+  }
+  const before = frame()
+  expect(before.length).toBeGreaterThan(8)
+  expect(before.every((z) => z > 0.09)).toBe(true)
+  g.tick++
+  collapse(g)
+  expect(door.hp).toBe(0)
+  expect(frame()).toEqual(before.map(() => 0.082))
+  g.tick += 3
+  expect(frame().every((z) => z > 0.082)).toBe(true)
+  roost(paint, door, false)
+  expect(ground.mock.calls.some((call) => call[6] === mat.stone)).toBe(true)
+  const loaded = parse(JSON.stringify(g))
+  expect(contacts(loaded)).toHaveLength(0)
+  g.tick += 45
+  expect(frame()).toHaveLength(0)
+})
+it('22B　多数の屋根が同時に落ちても、破片だけを軽量の上限で切る', () => {
+  const { g, door, paint, camera } = setup()
+  const roofs = Array.from({ length: 16 }, (_, i) => ({
+    ...door,
+    id: 'r' + i,
+    kind: 'roof' as const,
+    falls: 1,
+    supports: [],
+  }))
+  g.props = roofs
+  const box = vi.spyOn(paint, 'box')
+  camera.low = true
+  fragments(paint, g, camera, undefined, undefined, roofs)
+  expect(box.mock.calls).toHaveLength(limit.low.debris)
+  g.tick++
+  collapse(g)
+  expect(roofs.every((b) => b.hp === 0)).toBe(true)
+  expect(contacts(g)).toHaveLength(16)
+  box.mockClear()
+  fragments(paint, g, camera)
+  expect(box.mock.calls).toHaveLength(limit.low.debris)
 })
