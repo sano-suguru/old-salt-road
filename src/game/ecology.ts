@@ -1,3 +1,5 @@
+// 攻撃判定とアニメーションで予備動作と硬直の秒数、距離、角度を共有する。
+export const giantSweep = { windup: 1.2, recovery: 1.6, reach: 2.8, arc: 100, height: 2.3 } as const
 // 突進、跳躍、降下の開始と、保存した残り距離の検査で共用する。
 export const dashMetres = { 首のない軍馬: 10, 食屍鬼: 4, ワイバーン: 14, ガーゴイル: 8 } as const
 export const specialMoves = [

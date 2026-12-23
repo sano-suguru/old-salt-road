@@ -1,3 +1,5 @@
+import { giantSweep } from '../game/ecology'
+import { giantArm, drawSleeve } from './giant'
 import { torchGrip } from '../game/torch'
 import { band, spilled, restingHand } from './wrist'
 import { height } from '../world/elevation'
@@ -138,7 +140,7 @@ export function figure(
     crouch = 0.84 + 0.036 * Math.sin(p.seconds * 23)
     lean = 0.167
   } else if (human && a.crouch) crouch = 0.78
-  else if (giant) crouch = 2.3 / (scale * 1.75)
+  else if (giant) crouch = giantSweep.height / (scale * 1.75)
   else if (name === '這う死者') {
     lean = 0.59
     crouch = 0.31
@@ -396,7 +398,9 @@ export function figure(
     rod(-0.078, 0.193, 1.277, -0.157, 0.013, -0.437, 0.111, trim)
   }
   // 巨人の背の遺体籠。結び目の下に腕と施療棟と同じ番号布が垂れる。
-  const reaching = !human && giant && !!a.combat?.returnUntil && !!a.search && !a.moving
+  const reaching =
+    !human && giant && !wind && !a.cooldown && !!a.combat?.returnUntil && !!a.search && !a.moving
+  const arm = giant && !reaching ? giantArm(a) : undefined
   if (giant) {
     box(-0.27, 0, 0.62, 0.38, 0.68, 0.83, wood)
     for (let i = 0; i < 5; i++)
@@ -457,7 +461,24 @@ export function figure(
     }
   }
   const tilted = pose?.guard && pitch && pose.key !== 'sling' ? elevate(pose, pitch) : undefined
+  function eye(side: number) {
+    if (!knight)
+      box(
+        lean + (human ? 0.243 : 0.215),
+        0.085 * side,
+        1.47,
+        0.038,
+        0.072,
+        0.077,
+        wind ? 0xff9933 : iron,
+      )
+  }
   for (const side of [-1, 1]) {
+    if (arm && side === 1) {
+      drawSleeve(box, rod, arm, cloth, skin)
+      eye(side)
+      continue
+    }
     const reach = wind
       ? -0.12
       : giant
@@ -472,6 +493,12 @@ export function figure(
     let u = lean + reach,
       v = side * 0.33,
       w = wind ? 1.6 : human ? 0.93 : 1.08
+    if (arm) {
+      // 左腕を前に残し、振り抜くときは胸元へ引き戻す。
+      u = lean + 0.13 + 0.222 * arm.twist
+      v = -0.33 - 0.098 * arm.raised
+      w = 1.08 - 0.157 * arm.raised
+    }
     if (ghoul) {
       u = lean + (wind ? -0.14 : a.combat?.dash ? 0.931 : 0.673)
       w = wind ? 1.783 : a.combat?.dash ? 1.03 : 0.413
@@ -515,7 +542,7 @@ export function figure(
       box(u, v, w - 0.124, 0.192, 0.187, 0.093, 0x96dad3)
       rod(u, v, w + 0.056, 0.057, 0, 0.187, 0.065, 0xe0fbff)
     }
-    const joint = lean - shoulder * (side === 1 ? 0.275 : 0.065)
+    const joint = lean - shoulder * (side === 1 ? 0.275 : 0.065) + (arm ? 0.12 * arm.twist : 0)
     const elbowY = (0.31 * side + v) / 2 + side * 0.094
     const elbowX = (u + joint) / 2 - 0.088,
       elbowZ = (1.22 + w) / 2 - 0.12
@@ -556,16 +583,7 @@ export function figure(
         )
       }
     }
-    if (!knight)
-      box(
-        lean + (human ? 0.243 : 0.215),
-        0.085 * side,
-        1.47,
-        0.038,
-        0.072,
-        0.077,
-        wind ? 0xff9933 : iron,
-      )
+    eye(side)
   }
   if (knight) {
     visor(box)
@@ -574,9 +592,13 @@ export function figure(
     box(0.119, 0, 0.761, 0.421, 0.593, 0.087, 0x815032)
     for (const j of [-1, 1]) {
       const u = 0.041 - shoulder * (j === 1 ? 0.24 : 0.048)
-      box(u, 0.337 * j, 1.21, 0.497, 0.264, 0.211, 0x4d4b56)
-      box(u, 0.337 * j, 1.216, 0.516, 0.277, 0.052, 0xc18f55)
-      box(u, 0.337 * j, 1.421, 0.414, 0.207, 0.067, 0x686372)
+      const raiseArm = j === 1 ? shoulder : 0
+      const v = 0.337 * j + raiseArm * 0.112
+      const shoulderZ = 1.21 + raiseArm * 0.213
+      box(u, v, shoulderZ, 0.497, 0.264, 0.211, 0x4d4b56)
+      box(u, v, shoulderZ + 0.006, 0.516, 0.277, 0.052, 0xc18f55)
+      box(u, v, shoulderZ + 0.211, 0.414, 0.207, 0.067, 0x686372)
+      if (j === 1) box(u, v + 0.113, shoulderZ + 0.205, 0.417, 0.075, 0.065, 0xd1a465)
     }
   } else if (human && gear) dress(a, gear, lean, box, rod)
   else if (armored) box(lean, 0, 1.548, 0.48, 0.48, 0.073, iron)

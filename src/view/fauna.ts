@@ -1,3 +1,4 @@
+import { poseTick } from './motion'
 import { gaitRate } from './footfalls'
 import type { Actor, Game } from '../game/model'
 import { shallows } from '../game/shore'
@@ -48,7 +49,8 @@ type Shape = ReturnType<typeof shape>
 function mount({ box, rod }: Shape, a: Actor, t: number, far: boolean, hit: boolean) {
   const war = a.name === '首のない軍馬',
     wet = a.name === '水馬'
-  const ready = !!a.windup,
+  const windup = a.windup ?? 0
+  const ready = windup > 0,
     running = !!a.combat?.dash && !ready
   const swing = a.moving || running ? Math.sin(t * (running ? gaitRate.charge : gaitRate.walk)) : 0
   const lift = (running ? 0.145 : 0.054) * Math.abs(swing)
@@ -64,13 +66,25 @@ function mount({ box, rod }: Shape, a: Actor, t: number, far: boolean, hit: bool
     for (const j of sides) {
       const side = 0.194 * j
       const pawing = war && ready && f === 1 && j === 1
-      const paw = pawing ? Math.sin((a.windup ?? 0) * 0.49) : 0
-      const stride = swing * j * f * (running ? 0.56 : 0.243) + paw * 0.244
-      const z = Math.max(0, stride * 0.37) + (pawing ? 0.104 : 0)
-      const knee = shoulder + stride * 0.47 + (f === 1 ? 0.071 : -0.093)
+      // 1秒の攻撃予告中に右前脚を2回上げる。前に出す間は持ち上げ、後ろに引く間は接地する。
+      const phase = pawing ? (poseTick(30 - windup) * tau) / 15 : 0
+      const paw = pawing ? 0.5 - 0.5 * Math.cos(phase) : 0
+      const stride = swing * j * f * (running ? 0.56 : 0.243) + paw * 0.501
+      const z = pawing ? 0.32 * Math.max(0, Math.sin(phase)) : Math.max(0, stride * 0.37)
+      const knee = shoulder + stride * 0.47 + (f === 1 ? 0.071 : -0.093) + (pawing ? z * 0.49 : 0)
+      const kneeZ = 0.43 + (pawing ? z * 0.69 : 0)
       box(shoulder, side, h - 0.446, 0.264, 0.207, 0.409, tone(coat, 0.89))
-      rod(shoulder, side, h - 0.376, knee - shoulder, 0, 0.42 - h + 0.376, 0.189, coat)
-      rod(knee, side, 0.43, shoulder + stride - knee, 0, z - 0.33, 0.122, wet ? mane : 0x4b3630)
+      rod(shoulder, side, h - 0.376, knee - shoulder, 0, kneeZ - 0.01 - h + 0.376, 0.189, coat)
+      rod(
+        knee,
+        side,
+        kneeZ,
+        shoulder + stride - knee,
+        0,
+        z + 0.1 - kneeZ,
+        0.122,
+        wet ? mane : 0x4b3630,
+      )
       box(shoulder + stride + 0.035, side, z, 0.207, 0.174, 0.128, war ? steel : coal)
       if (!far)
         box(
@@ -83,11 +97,13 @@ function mount({ box, rod }: Shape, a: Actor, t: number, far: boolean, hit: bool
           war ? 0x89402c : wet ? 0x627e76 : 0xe4bb87,
         )
       if (pawing) {
+        box(shoulder + stride + 0.073, side, z + 0.018, 0.192, 0.193, 0.093, cream)
+        if (z > 0 || phase === 0) continue
         for (let i = 0; i < 4; i++)
           box(
-            0.31 - i * 0.112 + paw * 0.07,
-            side + i * 0.033,
-            0.01 + Math.abs(Math.sin(i * 4 + t)) * 0.063,
+            shoulder + stride - i * 0.113,
+            side + i * 0.053,
+            0.01 + Math.abs(Math.sin(i * 4 + phase)) * 0.127,
             0.09,
             0.094,
             0.06,
@@ -206,17 +222,20 @@ export const hunterTrim = scarf
 function canine({ box, rod }: Shape, a: Actor, t: number, far: boolean, hit: boolean) {
   const wolf = a.name === '人狼'
   const coat = hit ? 0xb94733 : wolf ? 0x50484a : 0x785849
-  const attack = !!a.windup && !a.combat?.special
+  const windup = a.windup ?? 0
+  const attack = windup > 0 && !a.combat?.special
   const standing = wolf && (attack || a.combat?.special === 'shift' || a.combat?.special === 'open')
-  const spring = attack ? 1 - (a.windup ?? 0) / (wolf ? 18 : 14) : 0
+  const spring = attack && wolf ? 1 - windup / 18 : 0
+  // 猟犬は攻撃直前に前脚を伸ばし、重心を後ろに移す。頭がプレイヤーと重なっても背中と首輪が動く。
+  const crouch = attack && !wolf ? Math.sqrt(poseTick(14 - windup) / 12) : 0
   const gait = a.moving ? Math.sin(t * gaitRate.hound) : 0
   const strike = !a.windup && (a.cooldown ?? 0) > (wolf ? 20 : 28)
-  const hips = (wolf ? 0.68 : 0.47) + 0.065 * Math.abs(gait)
+  const hips = (wolf ? 0.68 : 0.47) + 0.065 * Math.abs(gait) - 0.063 * crouch
   const shoulder = standing
     ? 0.878 + spring * 0.423
-    : hips + (wolf ? 0.192 : 0.069) - (attack ? 0.264 * spring : 0)
-  const chest = standing ? 0.021 : 0.325
-  const jaw = standing ? 0.363 : 0.662 + (strike ? 0.239 : 0)
+    : hips + (wolf ? 0.192 : 0.069) - 0.256 * crouch
+  const chest = standing ? 0.021 : 0.325 - 0.141 * crouch
+  const jaw = standing ? 0.363 : 0.662 + (strike ? (wolf ? 0.239 : 0.161) : 0) - 0.119 * crouch
   const nose = shoulder + (standing ? 0.482 : 0.16)
   const bone = 0xd1c4a1
   box(-0.323, 0, hips - 0.16, 0.411, 0.366, 0.374, coat)
@@ -245,15 +264,29 @@ function canine({ box, rod }: Shape, a: Actor, t: number, far: boolean, hit: boo
       jaw - 0.087,
       0.098 * j,
       nose + 0.107,
-      wolf ? -0.083 : -0.187,
-      0.036 * j,
-      wolf ? 0.264 : 0.098,
+      wolf ? -0.083 : -0.187 - 0.061 * crouch,
+      (0.036 + 0.146 * crouch) * j,
+      wolf ? 0.264 : 0.098 - 0.123 * crouch,
       0.102,
       coal,
     )
     box(jaw + 0.111, 0.164 * j, nose + 0.053, 0.096, 0.053, 0.076, attack ? cream : 0xe4ac56)
     if (!far) rod(jaw + 0.282, 0.071 * j, nose - 0.078, 0.027, 0, -0.106, 0.051, cream)
-    const paw = standing ? 0.56 : 0.311 - gait * j * 0.229 + (strike ? 0.245 : 0)
+    if (!wolf && attack) {
+      // 耳を外側に倒し、首輪の縁と牙が見えるようにする。
+      rod(
+        jaw - 0.075,
+        j * 0.104,
+        nose + 0.16,
+        -0.23,
+        j * (0.04 + 0.155 * crouch),
+        0.089 - 0.115 * crouch,
+        0.084,
+        0xb69875,
+      )
+      rod(jaw + 0.011, j * 0.166, nose + 0.061, 0.186, j * 0.021, -0.175, 0.096, bone)
+    }
+    const paw = standing ? 0.56 : 0.311 - gait * j * 0.229 + (strike ? 0.245 : 0) + 0.23 * crouch
     const up = standing ? 0.904 + Math.max(0, j * spring) * 0.302 : Math.max(0, -gait * j * 0.154)
     const elbow = standing ? 0.143 : 0.282 - gait * j * 0.12
     const h = standing ? 0.714 : shoulder * 0.47
@@ -282,10 +315,15 @@ function canine({ box, rod }: Shape, a: Actor, t: number, far: boolean, hit: boo
       box(chest + 0.031, j * 0.243, shoulder + 0.161, 0.198, 0.1, 0.127, scarf)
     } else {
       // 鉄輪と肋骨は赤茶の革帯に重ならない位置に置く。
-      rod(0.45, side, shoulder + 0.25, 0.057, j * 0.061, -0.316, 0.094, steel)
-      box(0.509, side + j * 0.049, shoulder - 0.135, 0.127, 0.082, 0.132, iron)
-      box(0.203, 0.176 * j, shoulder - 0.169, 0.107, 0.071, 0.398, beam)
-      box(0.213, 0.213 * j, shoulder + 0.015, 0.087, 0.059, 0.105, brass)
+      const neck = chest + 0.125
+      if (attack) {
+        rod(neck + 0.086, 0, shoulder + 0.31, 0, j * 0.219, -0.06, 0.132, steel)
+        rod(neck + 0.086, j * 0.219, shoulder + 0.25, 0.042, j * 0.057, -0.264, 0.109, 0xe3dfc3)
+      }
+      rod(neck, side, shoulder + 0.25, 0.057, j * 0.061, -0.316, 0.094, steel)
+      box(neck + 0.059, side + j * 0.049, shoulder - 0.135, 0.127, 0.082, 0.132, iron)
+      box(chest - 0.122, 0.176 * j, shoulder - 0.169, 0.107, 0.071, 0.398, beam)
+      box(chest - 0.112, 0.213 * j, shoulder + 0.015, 0.087, 0.059, 0.105, brass)
       if (!far)
         for (let k = 0; k < 3; k++)
           rod(-0.161 + k * 0.098, 0.151 * j, hips + 0.13, -0.034, j * 0.032, -0.217, 0.056, bone)
@@ -294,7 +332,7 @@ function canine({ box, rod }: Shape, a: Actor, t: number, far: boolean, hit: boo
   if (wolf) {
     box(chest + 0.093, 0, shoulder + 0.252, 0.171, 0.487, 0.107, scarf)
     rod(chest - 0.033, 0.168, shoulder + 0.253, -0.444, 0.197, -0.198, 0.113, scarf)
-  } else box(0.452, 0, shoulder + 0.188, 0.139, 0.382, 0.084, steel)
+  } else box(chest + 0.127, 0, shoulder + 0.188, 0.139, 0.382, 0.084, steel)
 }
 
 function lizard({ box, rod }: Shape, a: Actor, t: number, far: boolean, hit: boolean) {

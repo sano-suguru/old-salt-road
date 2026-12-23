@@ -2,6 +2,9 @@ import type { Game, Pos } from '../game/model'
 
 export const restSpeed = 8
 
+// 30 Hzのシミュレーションに合わせ、攻撃アニメーションを2 tickごとに更新する。
+export const poseTick = (elapsed: number) => 2 * Math.floor(Math.max(0, elapsed) / 2)
+
 // 補間のための直前位置はセーブに含めない。階移動・復活などの飛びは補間しない。
 export class Motion {
   private previous = new Map<string, Pos>()

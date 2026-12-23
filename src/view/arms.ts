@@ -1,9 +1,10 @@
+import { poseTick } from './motion'
 import { lift, recovery as settle } from '../game/masonry'
 import design from '../../data/design.json'
 import type { Player, Actor } from '../game/model'
 import { cream, dark, iron, oak, rock, wood } from './paint'
 
-type Rod = (
+export type Rod = (
   x: number,
   y: number,
   z: number,
@@ -18,9 +19,7 @@ const steel = 0xd7dde1
 const brass = 0xd99a43
 const edge = 0xfffbe1
 
-// 準備と戻りは2 tickで一コマ。掃引中は毎tickの接触位置と一致させる。
-const poseTick = (elapsed: number) => 2 * Math.floor(Math.max(0, elapsed) / 2)
-// 柄は両手の間隔を固定し、体が人の1.25倍でも斧の先を2.3 mに収める。
+// 両手の間隔を固定し、体が人の1.25倍でも斧の先を2.3 mに収める。
 // 攻撃の前に右肩を引き、接触後は逆の肩から刃を下ろす。
 export const knightScale = 1.25
 // 斧の表示は最後の8 tickで加速する。命中する tick は戦闘処理が決める。

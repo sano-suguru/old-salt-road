@@ -207,6 +207,9 @@ jobs:
       - name: 生態の保存と再開を同時刻の実画面で照合する
         if: contains(github.event.head_commit.message, '[生態確認]')
         run: pnpm test:wildlife
+      - name: 軽量設定と消音で12種の攻撃予告を4方向と3段階のズームで検証する
+        if: contains(github.event.head_commit.message, '[生態確認]')
+        run: OSR_OMENS=1 pnpm test:look omens.gallery.ts basket-sweep.gallery.ts --output=coverage/attack-cues --reporter=list
       - name: 配布ファイルの名前・サイズ・中身を記録する
         if: contains(github.event.head_commit.message, '[初夜確認]')
         id: release

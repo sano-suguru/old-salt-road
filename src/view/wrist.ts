@@ -1,6 +1,6 @@
 import { dark, oak, white, wood } from './paint'
 
-type Box = (
+export type Box = (
   x: number,
   y: number,
   z: number,
