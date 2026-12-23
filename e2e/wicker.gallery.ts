@@ -6,7 +6,7 @@ test('町と葦原の岸から籠を上げる', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const result = await page.evaluate(async (quick) => {
     const { valley518 } = await import('../tests/valleyFixture.ts')
-    const { start } = await import('../src/game/simulation.ts')
+    const { start } = await import('../tests/journey.ts')
     const { drive, transport } = await import('../src/game/transport.ts')
     const { stack } = await import('../src/game/catalog.ts')
     const { reach, choices } = await import('../src/ui/interact.ts')

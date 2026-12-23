@@ -75,11 +75,12 @@ function spend(g: Game, amount: number) {
 }
 export function breakPart(g: Game, d: Prop, damage: number, source: Pos = g.player, point?: Pos) {
   if (d.kind === 'stone' || d.hp <= 0 || (d.open && d.kind === 'door')) return
-  // 窓枠は板を外した後も通行を止める。板の耐久だけを削る。
-  if (d.kind === 'window' && !d.reinforced) return
+  // 板を外した窓枠は人の武器では壊れない。死者は体ごと枠を押し抜く。
+  const dead = 'home' in source
+  if (d.kind === 'window' && !d.reinforced && !dead) return
   timber(g, d, source, point)
   d.hp = Math.max(0, d.hp - damage)
-  if (d.kind === 'window' && d.hp <= 24) {
+  if (d.kind === 'window' && d.reinforced && d.hp <= 24) {
     d.hp = 24
     d.reinforced = false
     d.barred = false
@@ -88,13 +89,13 @@ export function breakPart(g: Game, d: Prop, damage: number, source: Pos = g.play
     return
   }
   if (d.hp) {
-    sound(g, d, d.kind === 'door' ? '戸を叩く' : '木を叩く', 9)
+    sound(g, d, d.kind === 'door' ? '戸を叩く' : d.kind === 'window' ? '窓を叩く' : '木を叩く', 9)
     return
   }
   changed(g, d)
   delete d.keyId
   if (d.kind === 'door' || d.kind === 'wall') salvage(g, d, 'plank')
-  sound(g, d, '板が割れる', 22)
+  sound(g, d, d.kind === 'window' ? '窓が破れる' : '板が割れる', 22)
 }
 // 食事中の目標は動かない死体の位置。接触が途切れたら4秒数え直す。
 // 捜索は残し、戻る前に死後2時間を過ぎたら再び食事を始めない。
@@ -223,6 +224,7 @@ function impact(g: Game, w: Weapon, a: Actor, source: Pos, scale: number, from =
     !within(a, source, a.angle, 180)
   )
     power *= 0.5
+  if (p.arm) power *= 0.65
   wound(g, a, power * scale, source, w.kind === 'ranged')
   if (!a.hp) return
   // 時刻を進めたり、同じ tick の敵の一撃で加害者が替わったりする前に被害日を決める。

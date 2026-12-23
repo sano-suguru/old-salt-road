@@ -11,7 +11,7 @@ for (const lightMode of [false, true])
       const data = await page.evaluate(
         async ({ low, prior }) => {
           const { valley518 } = await import('../tests/valleyFixture.ts')
-          const { start, step } = await import('../src/game/simulation.ts')
+          const { start, step } = await import('../tests/journey.ts')
           const { crowd, advance } = await import('./crowds.ts')
           const { addProp } = await import('../src/world/space.ts')
           const { stack } = await import('../src/game/catalog.ts')

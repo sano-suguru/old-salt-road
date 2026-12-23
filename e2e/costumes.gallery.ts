@@ -5,8 +5,9 @@ test('石橋村での軽装、構え、着替えと再出発', async ({ page }, 
   await page.goto('/e2e/poses.ts')
   const shots = await page.evaluate(async () => {
     const { generate } = await import('../src/world/land.ts')
-    const { start, step } = await import('../src/game/simulation.ts')
-    const { kit, stack } = await import('../src/game/catalog.ts')
+    const { start, step } = await import('../tests/journey.ts')
+    const { stack } = await import('../src/game/catalog.ts')
+    const { kit } = await import('../tests/journey.ts')
     const { createScene } = await import('../src/view/scene.ts')
     const canvas = document.createElement('canvas')
     canvas.height = 360
@@ -62,7 +63,7 @@ test('石橋村で鉄槌を運んで打つ', async ({ page }, info) => {
   await page.goto('/e2e/poses.ts')
   const frames = await page.evaluate(async () => {
     const { generate } = await import('../src/world/land.ts')
-    const { start, step } = await import('../src/game/simulation.ts')
+    const { start, step } = await import('../tests/journey.ts')
     const { createScene } = await import('../src/view/scene.ts')
     const { Motion } = await import('../src/view/motion.ts')
     const canvas = document.createElement('canvas')

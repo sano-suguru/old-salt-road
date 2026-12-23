@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { stack } from '../src/game/catalog'
-import { start } from '../src/game/simulation'
+import { start } from './journey'
 import { parse } from '../src/save/check'
 import { distribute, furnish, stockBlocks } from '../src/world/interiors'
 import { at } from '../src/world/terrain'

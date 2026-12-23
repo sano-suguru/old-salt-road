@@ -82,6 +82,11 @@ Object.assign(catalog, {
   flint: defineItem('火打ち道具', 150),
   apple: defineItem('リンゴ', 150, 4, { food: 10 }),
   torch: defineItem('松明', 500, 1, { slot: 'off' }),
+  // 蜜蝋は一本で三人を見送るか、一晩の灯になる。脂の蝋燭では誰も見送れない。
+  candle: defineItem('蜜蝋の蝋燭', 200, 1, { slot: 'off', wear: 3 }),
+  tallow: defineItem('脂の蝋燭', 200, 1, { slot: 'off', wear: 2 }),
+  salve: defineItem('膏薬', 150, 2),
+  splint: defineItem('添え木', 300, 2),
   whetstone: defineItem('砥石', 300),
   key: defineItem('鍵', 50),
   rope: defineItem('縄', 400, 4),
@@ -98,6 +103,8 @@ Object.assign(catalog, {
   crudeMallet: defineItem('木の金槌', 800, 1, { slot: 'hand', wear: 5 }),
 })
 
+// 一段が燃える時間。作中の秒数。
+export const burning: Record<string, number> = { torch: 3600, candle: 14400, tallow: 5400 }
 export function description(id: string): Item {
   const info = catalog[id]
   if (!info) throw new RangeError('未登録の品目 ' + id)
@@ -155,7 +162,7 @@ export function validStack(s: Stack): boolean {
     return false
   if (
     s.litUntil !== undefined &&
-    (s.item !== 'torch' || !Number.isFinite(s.litUntil) || s.litUntil < 0)
+    (!(s.item in burning) || !Number.isFinite(s.litUntil) || s.litUntil < 0)
   )
     return false
   return info.hours
@@ -213,13 +220,15 @@ export function kit(job: Job, respawn = false): Stack[] {
     const s = stack('start-' + item, item, count)
     if (slot) s.slot = slot
     if (item === 'flask') s.water = 1
+    // 旅の間に使い込んだ得物。最初の晩を越えるまでに、次の一本を探す。
+    if (slot === 'hand') s.wear = Math.ceil(s.wear * 0.12)
     items.push(s)
   }
   add(respawn ? 'rough' : 'linen', 'body')
   add('bag', 'bag')
   if (respawn) return items
   add('shoes', 'feet')
-  for (const item of ['clean', 'flask', 'bread', 'flint']) add(item)
+  for (const item of ['clean', 'flask', 'bread', 'flint', 'candle']) add(item)
   switch (job) {
     case '従士':
       add('sword', 'hand')
@@ -229,12 +238,12 @@ export function kit(job: Job, respawn = false): Stack[] {
     case '弓兵':
       add('bow', 'hand')
       add('arrow', undefined, 6)
-      add('knife', 'back')
       break
     case '工兵':
       add('axe', 'hand')
       add('mallet', 'back')
       add('nail', undefined, 4)
+      add('rope')
       break
     case '修道騎士':
       add('mace', 'hand')
@@ -242,6 +251,8 @@ export function kit(job: Job, respawn = false): Stack[] {
       add('coat', 'armor')
       break
   }
+  // 弔い人に預けられる蜜蝋は、一人を見送る分しかない。
+  for (const s of items) if (s.item === 'candle') s.wear = job === '修道騎士' ? 2 : 1
   if (!validLoadout(items)) throw new RangeError('初期装備を運べない ' + job)
   return items
 }

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { pos, type Game, type Job, type Prop, type Pos } from '../src/game/model'
 import { equip, stack, transfer, validLoadout } from '../src/game/items'
-import { start, step } from '../src/game/simulation'
+import { start, step } from './journey'
 import { addProp, blocked } from '../src/world/space'
 import { FrameClock } from '../src/view/motion'
 import { valley518 } from './valleyFixture'

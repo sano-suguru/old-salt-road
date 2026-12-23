@@ -6,7 +6,7 @@ test('分岐と合流の道標を四方から見る', async ({ page }, info) => 
   await page.goto('/e2e/frames.ts')
   const shots = await page.evaluate(async () => {
     const { generate } = await import('../src/world/land.ts')
-    const { start } = await import('../src/game/simulation.ts')
+    const { start } = await import('../tests/journey.ts')
     const { rise } = await import('../src/world/elevation.ts')
     const { nearby } = await import('../src/world/space.ts')
     const { createScene } = await import('../src/view/scene.ts')

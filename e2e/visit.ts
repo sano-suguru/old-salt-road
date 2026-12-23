@@ -53,6 +53,7 @@ export function visit(args: string[], draft = false) {
     options: {
       seed: { type: 'string', default: '518' },
       job: { type: 'string', default: '工兵' },
+      hurt: { type: 'string', default: '' },
       hour: { type: 'string', default: '14' },
       weather: { type: 'string', default: '晴れ' },
       angle: { type: 'string', default: '30' },
@@ -79,6 +80,7 @@ export function visit(args: string[], draft = false) {
   return {
     seed,
     job,
+    hurt: v.hurt.split(',').filter(Boolean),
     weather,
     hour: number(v.hour, 0, 23.999),
     low: v.low,

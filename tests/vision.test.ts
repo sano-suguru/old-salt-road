@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { Actor, Game, Prop } from '../src/game/model'
-import { start } from '../src/game/simulation'
+import { start } from './journey'
 import { lampLimit, rays } from '../src/view/shaders'
 import { darkRange, dayRange, Vision } from '../src/view/vision'
 

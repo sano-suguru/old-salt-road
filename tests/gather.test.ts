@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { valley518 } from './valleyFixture'
-import { start } from '../src/game/simulation'
+import { start } from './journey'
 import { actions } from '../src/game/life'
 import { survey } from '../src/world/survey'
 import { addProp, blocked, gap } from '../src/world/space'

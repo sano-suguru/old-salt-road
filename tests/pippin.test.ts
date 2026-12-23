@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { mat } from '../src/view/palette'
 import { cosB, sinB } from '../src/view/projection'
-import { start } from '../src/game/simulation'
+import { start } from './journey'
 import { Paint } from '../src/view/paint'
 import { prop, prune } from '../src/view/props'
 import { valley518 } from './valleyFixture'

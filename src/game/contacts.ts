@@ -1,6 +1,7 @@
 import { torchPoint } from './torch'
 import { history, traceLimit, type Contact } from './traces'
 export { contacts, type Contact } from './traces'
+import { burning } from './catalog'
 import { barrier, intercept } from '../world/space'
 import { pos, type Actor, type Game, type Pos, type Stack, type Prop } from './model'
 
@@ -66,7 +67,12 @@ export function extinguish(g: Game, s: Stack) {
   if (!s.litUntil) return
   // 手動で消してすぐに保存しても、次の固定更新で休息を終えて自動保存する。
   if (g.player.rest && g.player.items.some((item) => item.id === s.id)) g.player.torchOut = true
-  s.litUntil = 0
+  if (s.item !== 'torch') {
+    // 蝋燭は吹き消せる。使いかけの一段は戻らない。
+    const left = Math.floor((s.litUntil - g.time) / burning[s.item]!)
+    s.wear = Math.max(0, left)
+    delete s.litUntil
+  } else s.litUntil = 0
   const at = torchPoint(g)
   contact(g, 'smoke', at, at.z, 0)
 }

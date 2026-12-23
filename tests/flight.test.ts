@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { stack } from '../src/game/catalog'
 import { valley518 } from './valleyFixture'
-import { start, step, type Controls } from '../src/game/simulation'
+import { start, step, type Controls } from './journey'
 import { distance, pos, type Game, type Job, type Prop } from '../src/game/model'
 import { parse } from '../src/save/check'
 import { wound, breakPart, projectiles } from '../src/game/strikes'

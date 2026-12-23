@@ -6,7 +6,7 @@ test('門楼と見張り塔の手前に立ち、上層の陰でも輪郭で位�
   await page.goto('/e2e/frames.ts')
   const photos = await page.evaluate(async () => {
     const { valley518 } = await import('../tests/valleyFixture.ts')
-    const { start } = await import('../src/game/simulation.ts')
+    const { start } = await import('../tests/journey.ts')
     const { blocked } = await import('../src/world/space.ts')
     const { surveyor, overlap } = await import('./visibility.ts')
     const canvas = document.createElement('canvas')

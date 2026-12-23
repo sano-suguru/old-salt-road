@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
-import { distance, pos, type Game } from '../src/game/model'
-import { start, step } from '../src/game/simulation'
+import { distance, pos, sound, type Game } from '../src/game/model'
+import { start, step } from './journey'
 import { stack } from '../src/game/catalog'
 import { inGate } from '../src/game/flight'
 import { wound } from '../src/game/strikes'
@@ -93,6 +93,7 @@ test('門外の歩く死者を無視し、開門後に入り込んだ死者へ�
   expect(k.combat?.quarry).toBeUndefined()
   gate.open = true
   delete gate.barred
+  sound(g, at(1480, 397.5), '鐘', 32)
   until(g, () => k.combat?.quarry === walker.id)
   expect(walker.y).toBeLessThan(gate.y)
   expect(k.y).toBeLessThan(gate.y)

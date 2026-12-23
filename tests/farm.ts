@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs'
-import { start } from '../src/game/simulation'
+import { start } from './journey'
 import { generate } from '../src/world/land'
 import { pos } from '../src/game/model'
 import { parse } from '../src/save/check'

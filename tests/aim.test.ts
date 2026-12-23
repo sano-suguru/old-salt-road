@@ -1,6 +1,6 @@
 import { altitude, rise } from '../src/world/elevation'
 import { test, expect } from 'vitest'
-import { start } from '../src/game/simulation'
+import { start } from './journey'
 import { strike } from '../src/game/strikes'
 import type { Actor } from '../src/game/model'
 import { addProp } from '../src/world/space'

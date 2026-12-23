@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { valley518 } from './valleyFixture'
-import { start } from '../src/game/simulation'
+import { start } from './journey'
 import { land } from '../src/view/ground'
 import { roadside } from '../src/view/roadside'
 import { Paint } from '../src/view/paint'

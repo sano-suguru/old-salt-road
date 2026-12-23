@@ -1,7 +1,7 @@
 import { thicket, fleeHare } from '../src/game/hare'
 import { expect, test } from 'vitest'
 import { distance, pos, type Prop } from '../src/game/model'
-import { start, door } from '../src/game/simulation'
+import { start, door } from './journey'
 import { actions } from '../src/game/life'
 import { generate } from '../src/world/land'
 import { furnish } from '../src/world/interiors'

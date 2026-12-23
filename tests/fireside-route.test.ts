@@ -4,7 +4,7 @@ import { region, pos, distance } from '../src/game/model'
 import { checkTavern } from '../src/world/tavern'
 import { addProp, blocked } from '../src/world/space'
 import { at, centre } from '../src/world/terrain'
-import { start } from '../src/game/simulation'
+import { start } from './journey'
 import { transport, drive } from '../src/game/transport'
 import { stack, mass } from '../src/game/catalog'
 

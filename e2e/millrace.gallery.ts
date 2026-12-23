@@ -8,7 +8,7 @@ test('林の製材台と川の間。止め木、取水口、回転、板三枚�
     const { canvas, draw, gl } = await import('./observe.ts')
     const { luma, readPixels } = await import('./frames.ts')
     const { generate } = await import('../src/world/land.ts')
-    const { start } = await import('../src/game/simulation.ts')
+    const { start } = await import('../tests/journey.ts')
     const { blocked } = await import('../src/world/space.ts')
     const shots: { label: string; png: string }[] = []
     const changes: number[] = []

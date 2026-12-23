@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { test } from './turn'
+import { test, seasoned } from './turn'
 
 test('薪を足す前に炉を調べ、乾くまでの時間を確かめて夕食を持ち出す', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
@@ -19,6 +19,7 @@ test('薪を足す前に炉を調べ、乾くまでの時間を確かめて夕�
   await click('石橋村へ')
   await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
   await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 60000))
+  await seasoned(page)
   // 食事の前に薪と肉を拾い、村の炉の前に着いたところから。
   const oven = await page.evaluate(async () => {
     const { stack } = await import('../src/game/catalog.ts')

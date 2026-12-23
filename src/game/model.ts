@@ -55,6 +55,7 @@ export type Kind =
   | 'roof'
   | 'crate'
   | 'sign'
+  | 'candle'
 export type Prop = Pos & {
   keyId?: string
   shaft?: number
@@ -109,6 +110,14 @@ export type Actor = Fighter & {
   offended?: number
   refugeUntil?: number
   work?: Pos
+  // 生前の仕事。地図が決めない個体は、持ち場の近くの物から選ぶ。
+  habit?: import('./habits').Habit
+  // 起き上がる前の名前。住民と弔い人は、死んでも本人と分かる姿で歩く。
+  was?: string
+  risen?: boolean
+  laid?: 'candle' | 'ash'
+  vigil?: number
+  pyre?: number
   name: string
   home: Pos
   target?: Pos
@@ -140,6 +149,16 @@ export type Player = Fighter & {
   ride?: string
   guard?: boolean
   snare?: number
+  mimic?: boolean
+  // 噛まれてからの tick。洗わずに放っておくと化膿する。
+  bite?: number
+  fester?: boolean
+  leg?: number
+  arm?: number
+  splint?: 'leg' | 'arm'
+  tired?: number
+  dread?: number
+  peek?: string
 }
 export type Land = {
   generatorVersion?: number
@@ -152,7 +171,13 @@ export type Land = {
   roads: { points: Pos[]; cart: boolean }[]
   spawn: Pos
 }
-export type Noise = Pos & { tick: number; name: string; radius: number; prior?: boolean }
+export type Noise = Pos & {
+  tick: number
+  name: string
+  radius: number
+  prior?: boolean
+  faint?: boolean
+}
 export type Shot = Pos & {
   dx: number
   dy: number
@@ -180,6 +205,9 @@ export type Game = Land & {
   quickRefs?: (string | null)[]
   notice: string
   until: number
+  tolled?: number
+  arrivals?: number
+  hinges?: { id: string; until: number; span: number }[]
 }
 export const distance = (a: Pos, b: Pos) =>
   a.floor === b.floor ? Math.hypot(a.x - b.x, a.y - b.y) : Infinity
@@ -224,12 +252,16 @@ const callers = new WeakMap<Noise, Actor>()
 export function caller(n: Noise) {
   return callers.get(n)
 }
-export function sound(g: Game, p: Pos | Actor, name: string, radius: number) {
-  const n = { ...pos(p), tick: g.tick, name, radius }
+export function sound(g: Game, p: Pos | Actor, name: string, radius: number, faint = false) {
+  const n: Noise = { ...pos(p), tick: g.tick, name, radius }
   sources.add(n)
+  if (faint) n.faint = true
   g.noises.push(n)
   const other = throughGrate(g, n)
-  if (other) g.noises.push(other)
+  if (other) {
+    if (faint) other.faint = true
+    g.noises.push(other)
+  }
   if ('home' in p && p.windup) {
     callers.set(n, p)
     if (other) callers.set(other, p)

@@ -10,7 +10,7 @@ for (const [single, title] of [
     await page.goto('/e2e/frames.ts')
     const views = await page.evaluate(async (one) => {
       const { valley518 } = await import('../tests/valleyFixture.ts')
-      const { start } = await import('../src/game/simulation.ts')
+      const { start } = await import('../tests/journey.ts')
       const { surveyor, overlap } = await import('./visibility.ts')
       const { blocked } = await import('../src/world/space.ts')
       const canvas = document.createElement('canvas')

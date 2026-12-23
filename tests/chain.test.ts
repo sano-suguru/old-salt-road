@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 import { mass } from '../src/game/catalog'
 import { transfer } from '../src/game/items'
 import { distance, pos, type Game, type Pos } from '../src/game/model'
-import { start, step } from '../src/game/simulation'
+import { start, step, swung } from './journey'
 import { parse } from '../src/save/check'
 import { choices, reach } from '../src/ui/interact'
 import { inside } from '../src/world/space'
@@ -48,6 +48,7 @@ function walk(g: Game) {
     }).find((a) => a.name === name)
     if (!action) throw Error(b.name + 'で' + name + 'を選べない')
     action.start()
+    swung(g)
     if (name === '中身を見る') expect(opened).toBe(true)
     return b
   }
@@ -76,8 +77,8 @@ function crossBridge(g: Game) {
   use('D-h0-0', '戸を閉める')
   go(510, 1510, 28)
   wait(110)
-  go(526, 1509, 28)
-  go(535, 1509, 28)
+  go(526, 1508, 28)
+  go(535, 1508, 28)
   go(541, 1512, 28)
   go(548, 1512, 28)
   go(555, 1511, 28)

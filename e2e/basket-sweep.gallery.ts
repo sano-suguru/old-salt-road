@@ -5,7 +5,7 @@ import { test } from './turn'
 test('巨人の攻撃予告、命中、待機姿勢への復帰を検証する', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const result = await page.evaluate(async (film) => {
-    const { start, step } = await import('../src/game/simulation.ts')
+    const { start, step } = await import('../tests/journey.ts')
     const { pos } = await import('../src/game/model.ts')
     const { generate } = await import('../src/world/land.ts')
     const { createScene } = await import('../src/view/scene.ts')

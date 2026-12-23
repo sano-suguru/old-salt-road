@@ -7,7 +7,7 @@ test('酒場を市場裏と荷揚げ口から訪れる', async ({ page }, info) 
   await page.goto('/e2e/frames.ts')
   const result = await page.evaluate(async () => {
     const { valley518 } = await import('../tests/valleyFixture.ts')
-    const { start } = await import('../src/game/simulation.ts')
+    const { start } = await import('../tests/journey.ts')
     const { createScene } = await import('../src/view/scene.ts')
     const { openTavern, carry } = await import('../tests/tavern.ts')
     const c = document.createElement('canvas')

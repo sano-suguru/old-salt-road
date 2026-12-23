@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { test } from './turn'
+import { test, seasoned } from './turn'
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
@@ -17,6 +17,7 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
   const now = await page.evaluate(() => Date.now())
   await page.clock.pauseAt(new Date(now + 60000))
+  await seasoned(page)
 })
 
 test('期限切れのパンを残し、足元の一食で渡守から縄をもらう', async ({ page }, info) => {

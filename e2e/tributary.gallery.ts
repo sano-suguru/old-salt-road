@@ -4,7 +4,7 @@ import { writeFile } from 'node:fs/promises'
 test('村と林の湧き口、伏流。岸で水をくんで回り込む', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const shots = await page.evaluate(async () => {
-    const { start, step } = await import('../src/game/simulation.ts')
+    const { start, step } = await import('../tests/journey.ts')
     const { valley518 } = await import('../tests/valleyFixture.ts')
     const { createScene } = await import('../src/view/scene.ts')
     const { at } = await import('../src/world/terrain.ts')

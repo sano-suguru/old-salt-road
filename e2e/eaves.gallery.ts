@@ -6,7 +6,7 @@ test('屋根を退けた室内・軒下・路地の雨樋と落水', async ({ pa
   await page.goto('/e2e/frames.ts')
   const captures = await page.evaluate(async () => {
     const { generate } = await import('../src/world/land.ts')
-    const { start } = await import('../src/game/simulation.ts')
+    const { start } = await import('../tests/journey.ts')
     const { actions } = await import('../src/game/life.ts')
     const { reach } = await import('../src/ui/interact.ts')
     const { blocked } = await import('../src/world/space.ts')

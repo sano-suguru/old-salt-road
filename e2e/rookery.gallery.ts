@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { withCaptions, test } from './turn'
+import { withCaptions, test, seasoned } from './turn'
 
 test('峠の北塔に入る前に胸当ての傷を調べ、塔の下から退く', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
@@ -14,6 +14,7 @@ test('峠の北塔に入る前に胸当ての傷を調べ、塔の下から退�
   await click('石橋村へ')
   await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
   await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 60000))
+  await seasoned(page)
   // 北塔南西の道までの移動だけを省略。時刻、天候、個体、地形は生成時のまま。
   await page.evaluate(() => {
     Object.assign(window.road.player, { x: 1487.44, y: 363.2 })

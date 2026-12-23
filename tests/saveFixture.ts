@@ -1,4 +1,5 @@
-import { defaultQuick, kit, stack } from '../src/game/catalog'
+import { defaultQuick, stack } from '../src/game/catalog'
+import { kit } from './outfit'
 import type { Game } from '../src/game/model'
 export function savedVillage(): Game {
   const spawn = { x: 510, y: 1510, floor: 0 }

@@ -7,7 +7,7 @@ for (const seed of [518, 4]) {
     test.slow()
     await page.goto('/e2e/frames.ts')
     const frames = await page.evaluate(async (id) => {
-      const { start, step } = await import('../src/game/simulation.ts')
+      const { start, step } = await import('../tests/journey.ts')
       const { generate } = await import('../src/world/land.ts')
       const { readPixels } = await import('./frames.ts')
       const { createScene } = await import('../src/view/scene.ts')

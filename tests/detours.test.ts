@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { distance, pos, type Job, type Land, type Pos } from '../src/game/model'
-import { start, step } from '../src/game/simulation'
+import { start, step } from './journey'
 import { human } from '../src/game/strikes'
 import { reach, choices } from '../src/ui/interact'
 import { generateWithSurvey } from '../src/world/land'

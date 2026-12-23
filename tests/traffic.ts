@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { mass, stack } from '../src/game/catalog'
 import { distance, pos, region, type Land, type Pos } from '../src/game/model'
-import { start, step } from '../src/game/simulation'
+import { start, step } from './journey'
 import { drive, transport } from '../src/game/transport'
 import { projection } from '../src/view/projection'
 import { choices } from '../src/ui/interact'

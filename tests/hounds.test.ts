@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { distance, pos, type Actor, type Game } from '../src/game/model'
-import { start, step } from '../src/game/simulation'
+import { start, step } from './journey'
 import { parse } from '../src/save/check'
 import { addProp } from '../src/world/space'
 import { at } from '../src/world/terrain'

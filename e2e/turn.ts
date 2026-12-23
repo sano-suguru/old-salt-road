@@ -65,3 +65,18 @@ export async function withCaptions(page: Page) {
     )
   })
 }
+
+// 開始直後の支給と時刻ではなく、装備を整えた昼から操作を調べる試験で使う。
+export async function seasoned(page: Page, hour = 14) {
+  await page.evaluate(async (at) => {
+    const { kit } = await import('../tests/journey.ts')
+    const g = window.road
+    g.time = at * 3600
+    g.player.items = kit(g.player.job)
+  }, hour)
+}
+// 戸が開き切るまで、画面の時計を一コマずつ進める。
+export async function swing(page: Page) {
+  // oxlint-disable-next-line no-await-in-loop
+  for (let i = 0; i < 9; i++) await page.clock.fastForward(135)
+}

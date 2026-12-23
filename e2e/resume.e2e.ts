@@ -244,8 +244,14 @@ test('調べる途中で地図や建築を開いても、背後の戸を操作�
       () => !!window.road.props.find((b) => b.kind === 'door' && b.house === 'D-h0')?.open,
     )
   const heading = page.getByRole('heading').first()
+  const swing = async () => {
+    // 戸が開き切るまで、一コマずつ進める。
+    // oxlint-disable-next-line no-await-in-loop
+    for (let i = 0; i < 9; i++) await page.clock.fastForward(135)
+  }
   // まず同じ位置で短押しが有効なことを確かめる。
   await page.keyboard.press('e')
+  await swing()
   expect(await isOpen()).toBe(true)
   await page.keyboard.press('e')
   expect(await isOpen()).toBe(false)
@@ -271,6 +277,7 @@ test('調べる途中で地図や建築を開いても、背後の戸を操作�
   await page.screenshot({ path: info.outputPath('build-at-door.png') })
   await page.keyboard.press('Escape')
   await page.keyboard.press('e')
+  await swing()
   expect(await isOpen()).toBe(true)
 })
 

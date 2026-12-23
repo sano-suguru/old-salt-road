@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
-import { kit, stack } from '../src/game/catalog'
+import { stack } from '../src/game/catalog'
+import { kit } from './journey'
 import { pos, type Game, type Prop } from '../src/game/model'
 import { stairs, step, type Controls } from '../src/game/simulation'
 import { parse } from '../src/save/check'

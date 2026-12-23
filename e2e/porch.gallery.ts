@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { test } from './turn'
+import { test, seasoned, swing } from './turn'
 
 test('前庭を抜けて正門を閉める', async ({ page }, info) => {
   const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
@@ -13,6 +13,7 @@ test('前庭を抜けて正門を閉める', async ({ page }, info) => {
   await click('石橋村へ')
   await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
   await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 60000))
+  await seasoned(page)
   async function walk(n: number, ...keys: string[]) {
     await Promise.all(keys.map((k) => page.keyboard.down(k)))
     // oxlint-disable-next-line no-await-in-loop
@@ -42,6 +43,7 @@ test('前庭を抜けて正門を閉める', async ({ page }, info) => {
   await shot('gate')
   await expect(page.locator('#prompt')).toContainText('教会の正門')
   await page.keyboard.press('e')
+  await swing(page)
   await walk(7, 'w', 'd')
   await page.keyboard.press('e')
   await walk(1)

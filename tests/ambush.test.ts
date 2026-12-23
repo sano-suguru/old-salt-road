@@ -1,6 +1,6 @@
 import { test, expect } from 'vitest'
 import { generate } from '../src/world/land'
-import { start, step } from '../src/game/simulation'
+import { start, step } from './journey'
 import { at } from '../src/world/terrain'
 import { actions, advanceLife } from '../src/game/life'
 import { checkAmbush } from '../src/world/ambush'

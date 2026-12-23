@@ -1,7 +1,7 @@
 import { test, expect } from 'vitest'
 import { valley518 } from './valleyFixture'
 import { distance, pos } from '../src/game/model'
-import { start, step } from '../src/game/simulation'
+import { start, step } from './journey'
 import { breakPart, wound } from '../src/game/strikes'
 import { drive, transport } from '../src/game/transport'
 import { barrier, blocked } from '../src/world/space'

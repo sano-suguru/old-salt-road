@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { test } from './turn'
+import { test, seasoned } from './turn'
 import { writeFile, readFile } from 'node:fs/promises'
 import type { Land } from '../src/game/model'
 
@@ -13,7 +13,7 @@ for (const seed of [518, 0])
     const frames = await page.evaluate(
       async ({ seed: worldSeed, initial: source }) => {
         const { generate } = await import('../src/world/land.ts')
-        const { start } = await import('../src/game/simulation.ts')
+        const { start } = await import('../tests/journey.ts')
         const { centre } = await import('../src/world/terrain.ts')
         const { createScene } = await import('../src/view/scene.ts')
         const { blocked } = await import('../src/world/space.ts')
@@ -83,6 +83,7 @@ test('市の染物を調べ、盾を構えて引き返す', async ({ page }, inf
   await click('石橋村へ')
   await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
+  await seasoned(page, 22)
 
   // 市の裏道までは省き、ここから露店までを歩く。
   await page.evaluate(() => Object.assign(window.road.player, { x: 1521.51, y: 1551.9 }))

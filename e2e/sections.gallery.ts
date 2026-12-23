@@ -7,7 +7,7 @@ test('収納と建具を四方から見て元に戻る', async ({ page }, info) 
   const quick = process.env.OSR_DETAIL ?? ''
   const photos = await page.evaluate(async (focus) => {
     const { valley518 } = await import('../tests/valleyFixture.ts')
-    const { start } = await import('../src/game/simulation.ts')
+    const { start } = await import('../tests/journey.ts')
     const { compose } = await import('../src/view/scene.ts')
     const { pipeline } = await import('../src/view/pipeline.ts')
     const { readPixels, monitor } = await import('./frames.ts')
@@ -145,7 +145,7 @@ test('炭焼き林と浅瀬の遠くの枝、視点を戻すと元の姿', async
   await page.goto('/e2e/frames.ts')
   const views = await page.evaluate(async () => {
     const { valley518 } = await import('../tests/valleyFixture.ts')
-    const { start } = await import('../src/game/simulation.ts')
+    const { start } = await import('../tests/journey.ts')
     const { compose } = await import('../src/view/scene.ts')
     const { pipeline } = await import('../src/view/pipeline.ts')
     const { readPixels } = await import('./frames.ts')

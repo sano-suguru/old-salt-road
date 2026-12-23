@@ -5,7 +5,7 @@ import { test } from './turn'
 test('両側から近づく猟犬。最初の吠え声、走る鉄輪、身を縮める予告', async ({ page }, info) => {
   await page.goto('/e2e/hazards.ts')
   const result = await page.evaluate(async () => {
-    const { start, step } = await import('../src/game/simulation.ts')
+    const { start, step } = await import('../tests/journey.ts')
     const { at } = await import('../src/world/terrain.ts')
     const { createScene } = await import('../src/view/scene.ts')
     const { listen, unlock } = await import('../src/view/audio.ts')

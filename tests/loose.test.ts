@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { stack } from '../src/game/catalog'
-import { start, step } from '../src/game/simulation'
+import { start, step } from './journey'
 import { pick } from '../src/view/aim'
 import { screen } from '../src/view/pixels'
 import { projection } from '../src/view/projection'

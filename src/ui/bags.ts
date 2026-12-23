@@ -54,7 +54,12 @@ function facts(g: Game, s: Stack) {
   if (flame === '新品') lines.push('新品　作中1時間・雨で消える・使い切り')
   if (flame === '使用済み') lines.push('使用済み　再点火不可')
   if (flame === '点灯中')
-    lines.push('点灯中　残り' + torchMinutes(s, g.time) + '分・消すと再点火不可')
+    lines.push(
+      '点灯中　残り' +
+        torchMinutes(s, g.time) +
+        '分' +
+        (s.item === 'torch' ? '・消すと再点火不可' : ''),
+    )
   if (data.both) lines.push('両手')
   if (s.wear >= 0) lines.push('耐久 ' + s.wear + ' / ' + data.wear)
   if (s.loaded) lines.push('装填済み')

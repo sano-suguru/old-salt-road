@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { test } from './turn'
+import { test, seasoned } from './turn'
 
 test('銅山で手斧を上げたまま階段を通り、地上の遮蔽板を傷つけない', async ({ page }, info) => {
   const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
@@ -13,6 +13,7 @@ test('銅山で手斧を上げたまま階段を通り、地上の遮蔽板を�
   await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 60000))
   await click('石橋村へ')
   await expect(page.locator('#hud')).toBeVisible({ timeout: 60000 })
+  await seasoned(page)
   // 銅山までの徒歩だけ省く。斜坑の配置・敵・支給品は生成したまま。
   await page.evaluate(() => {
     const g = window.road

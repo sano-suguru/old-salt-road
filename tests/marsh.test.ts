@@ -1,7 +1,7 @@
 import type { Site } from '../src/world/corners'
 import { boatyards } from '../src/world/marsh'
 import { test, expect } from 'vitest'
-import { start } from '../src/game/simulation'
+import { start } from './journey'
 import { checkInlets } from '../src/world/inlets'
 import { addProp } from '../src/world/space'
 import { Paint } from '../src/view/paint'

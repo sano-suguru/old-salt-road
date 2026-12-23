@@ -1,6 +1,7 @@
 // 各棟の正面または一つ目の階段から始める。時間と生物を止め、
 // 実際の移動・操作判定で奥の収納と別の出口までを調べる。
 import { advanceItems, transfer, work } from '../src/game/items'
+import { swung } from './journey'
 import { breakPart } from '../src/game/strikes'
 import { type Game, type House, type Pos, type Prop, distance, pos } from '../src/game/model'
 import { choices, reach } from '../src/ui/interact'
@@ -30,6 +31,7 @@ function use(g: Game, b: Prop, name: string) {
   const option = offers(g, b).find((o) => o.name.includes(name))
   if (!option) throw Error(b.id + ' ' + name)
   option.start()
+  swung(g)
 }
 const key = (x: number, y: number) => Math.round(x * 2) + Math.round(y * 2) * 8192
 // 今いる部屋から出ず、0.5 m格子で操作点まで進む。選んだ経路はさらに

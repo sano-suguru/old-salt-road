@@ -3,7 +3,7 @@ import { stack } from '../src/game/catalog'
 import { contacts } from '../src/game/contacts'
 import { transfer } from '../src/game/inventory'
 import type { Game } from '../src/game/model'
-import { start, step } from '../src/game/simulation'
+import { start, step } from './journey'
 import { projectiles } from '../src/game/strikes'
 import { parse } from '../src/save/check'
 import { reach } from '../src/ui/interact'
@@ -54,7 +54,7 @@ for (const [weapon, ammo, draw, radius] of [
       finish(g)
       finish(saved)
       expect(shafts(saved)).toEqual(shafts(g))
-      expect(saved.noises.filter((n) => n.tick === saved.tick)).toMatchObject([
+      expect(saved.noises.filter((n) => n.tick === saved.tick && !n.faint)).toMatchObject([
         { name: '土への着弾', radius },
       ])
       expect(contacts(saved)).toHaveLength(0)

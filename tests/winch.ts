@@ -1,4 +1,4 @@
-import { start, step } from '../src/game/simulation'
+import { start, step } from './journey'
 import { compose } from '../src/view/scene'
 import { valley518 } from './valleyFixture'
 

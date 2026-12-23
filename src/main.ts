@@ -739,6 +739,7 @@ function tick(g: Game) {
   step(g, {
     ...vector,
     run: keys.has('ShiftLeft'),
+    peek: keys.has('KeyV') && !pane && !building,
     attack: !!attack,
     wake,
     // 徒歩の押し返しと荷車を放す操作は一度だけ。舟の制動は押している間続く。

@@ -6,7 +6,7 @@ test('石橋村と町の道端の人数、荷車の両脇を通る足音', async
   await page.goto('/e2e/frames.ts')
   const result = await page.evaluate(async () => {
     const { generate } = await import('../src/world/land.ts')
-    const { start, step } = await import('../src/game/simulation.ts')
+    const { start, step } = await import('../tests/journey.ts')
     const { distance } = await import('../src/game/model.ts')
     const { createScene } = await import('../src/view/scene.ts')
     const { blocked } = await import('../src/world/space.ts')
@@ -85,6 +85,7 @@ test('石橋村と町の道端の人数、荷車の両脇を通る足音', async
     expect(report.hp).toBe(100)
     expect(report.walked).toBeCloseTo(40, 0)
   }
-  expect(reports[0]!.alerted).toHaveLength(1)
+  // 昼は、路肩を歩いて抜けるかぎり誰にも気づかれない。走れば足音で振り向く。
+  expect(reports[0]!.alerted).toHaveLength(0)
   expect(reports[1]!.alerted).toHaveLength(3)
 })

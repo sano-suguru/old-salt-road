@@ -1,7 +1,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { afterAll, expect, test } from 'vitest'
 import { audibility, fight } from '../src/game/combat'
-import { kit, stack } from '../src/game/catalog'
+import { stack } from '../src/game/catalog'
+import { kit } from './journey'
 import { distance, pos, sound, type Game, type Prop, type Actor } from '../src/game/model'
 import design from '../data/design.json'
 import ecology from '../data/ecology.json'
@@ -21,7 +22,7 @@ function game(name = '歩く死者', d = 1): Game {
     generatorVersion: 1,
     tick: 0,
     serial: 0,
-    time: 50400,
+    time: 79200,
     weather: '晴れ',
     player: {
       ...origin,
@@ -110,13 +111,13 @@ test('壁越しの打撃を止める。戸の破壊は5回で一度だけ', () =
   expect(g.noises.filter((s) => s.name === '板が割れる')).toHaveLength(1)
 })
 test('音は戸の枚数で減衰し、目撃中は鐘に惑わされない', () => {
-  const g = game('歩く死者', 8)
+  const g = game('歩く死者', 5)
   const a = g.actors[0]!
   sound(g, g.player, '鐘', 32)
   const n = g.noises[0]!
-  expect(audibility(g, a, n)).toBe(24)
+  expect(audibility(g, a, n)).toBe(27)
   const panel = door(g)
-  expect(audibility(g, a, n)).toBe(19)
+  expect(audibility(g, a, n)).toBe(22)
   panel.open = true
   sound(g, { ...origin, x: 521 }, '鐘', 32)
   advance(g, 1)

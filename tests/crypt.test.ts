@@ -2,7 +2,7 @@ import { test, expect } from 'vitest'
 import { checkChurch } from '../src/world/church'
 import { valley518 } from './valleyFixture'
 import { blocked, barrier, gap } from '../src/world/space'
-import { start, step } from '../src/game/simulation'
+import { start, step } from './journey'
 import { actions } from '../src/game/life'
 import { active } from '../src/game/activity'
 import { load, nodeLimit } from '../src/game/limits'
@@ -85,9 +85,14 @@ test('夕方の鐘は別階と72 m圏外の死者にも届く。遠くの戸は�
   expect(actor(g, 'm3').search).toBe(360)
   rest(g, 240)
   expect(actor(g, 'm3').search).toBe(360)
-  expect(actor(g, 'D-dead1').search).toBe(360)
+  // 人型は立ち止まって教会を向き、鐘の場所までは歩かない。
+  const upper = actor(g, 'D-dead1')
+  expect(upper.search).toBe(0)
+  expect(pos(upper)).toEqual(upper.home)
+  expect(Math.cos(upper.angle - Math.atan2(front.y - upper.y, front.x - upper.x))).toBeGreaterThan(
+    0.8,
+  )
   expect(front.hp).toBe(40)
-  expect(gap(actor(g, 'D-dead1'), front)).toBeLessThan(1.2)
   expect(gap(actor(g, 'm3'), part(g, 'bars'))).toBeLessThan(1.1)
 })
 test('巨人は狭い回廊へ入れず、視認した相手から小鐘に逸れない', () => {

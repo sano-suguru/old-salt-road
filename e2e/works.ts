@@ -1,5 +1,5 @@
 import type { Land } from '../src/game/model'
-import { start, step } from '../src/game/simulation'
+import { start, step } from '../tests/journey'
 import { stack } from '../src/game/catalog'
 import { actions } from '../src/game/life'
 import { blocked, barrier } from '../src/world/space'

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { savedVillage } from './saveFixture'
 import { pos, type Actor, type Prop } from '../src/game/model'
-import { door, stairs } from '../src/game/simulation'
+import { door, stairs } from './journey'
 import { breakPart } from '../src/game/strikes'
 import { parse } from '../src/save/check'
 import { at } from '../src/world/terrain'

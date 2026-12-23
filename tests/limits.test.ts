@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { fight } from '../src/game/combat'
 import { load } from '../src/game/limits'
 import { distance, pos, type Actor, type Game, type Prop } from '../src/game/model'
-import { start } from '../src/game/simulation'
+import { start, night } from './journey'
 import { parse } from '../src/save/check'
 import { at } from '../src/world/terrain'
 
@@ -11,7 +11,10 @@ function enemy(id: string, x: number, y = 1510, name = '歩く死者'): Actor {
   return { id, ...home, home, name, angle: Math.PI, hp: 60, items: [] }
 }
 function field(actors: Actor[], props: Prop[] = []) {
-  return start({ spawn: at(510, 1510), houses: [], roads: [], actors, props }, 518, '従士')
+  return night(
+    start({ spawn: at(510, 1510), houses: [], roads: [], actors, props }, 518, '従士'),
+    true,
+  )
 }
 function wall(x: number): Prop {
   return {
@@ -67,6 +70,7 @@ test('食屍鬼は石壁で遮られた死体の続きを調べ、後ろの一�
     return b
   })
   const g = field([ghoul, ...meals], [wall(532)])
+  g.time = 14 * 3600
   expect(tick(g)).toMatchObject({ sight: 48, sightDeferred: 1 })
   expect(ghoul.combat?.lookAfter).toBe(48)
   expect(ghoul.target).toBeUndefined()

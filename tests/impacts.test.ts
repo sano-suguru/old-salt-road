@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { stack } from '../src/game/catalog'
 import { distance, pos, sound, type Actor, type Game, type Prop } from '../src/game/model'
-import { start, step } from '../src/game/simulation'
+import { start, step, night } from './journey'
 import { parse } from '../src/save/check'
 import { barrier, blocked } from '../src/world/space'
 import { at, water } from '../src/world/terrain'
@@ -14,7 +14,9 @@ function prop(kind: Prop['kind'], x: number, name = '戸', id = 'door'): Prop {
   return { ...at(x, 1510), kind, name, id, w: 0.2, h: 1.2, hp: 60, items: [] }
 }
 function scene(a: Actor, props: Prop[] = [], x = 520) {
-  return start({ spawn: at(x, 1510), actors: [a], props, houses: [], roads: [] }, 518, '従士')
+  return night(
+    start({ spawn: at(x, 1510), actors: [a], props, houses: [], roads: [] }, 518, '従士'),
+  )
 }
 function tick(g: Game, n = 1) {
   for (let i = 0; i < n; i++)
@@ -56,7 +58,7 @@ test('伏せた歩く死者と元衛兵は3mの小音を聞くまで起きない
     }
     expect(copy).toEqual(g)
     a.combat.prone = true
-    a.combat.rising = 37
+    a.combat.rising = 76
     expect(() => saved(g)).toThrow()
   }
 })
@@ -93,7 +95,7 @@ test('死亡袋、旧い包み、壁裏の魚を残し、手前の束から新�
   bait.items = [expired, mixed]
   tick(g)
   expect(a.combat?.feast).toBe(240)
-  expect(mixed.expires).toEqual([50399, 57600])
+  expect(mixed.expires).toEqual([79199, 86400])
   expect(expired.count).toBe(1)
   for (const b of bags.slice(0, 3)) expect(b.items[0]?.count).toBe(2)
   tick(g, 239)
@@ -119,9 +121,9 @@ test('自分を殴った侵入者を魚より先に狙う。範囲外の追跡�
   expect(bag.items[0]?.count).toBe(2)
   const b = actor('歩く死者')
   const field = scene(b, [], 556)
+  field.time = 14 * 3600
   b.x = 540
-  sound(field, at(542, 1510), '足音', 4)
-  sound(field, at(542.1, 1510), '鐘', 32)
+  sound(field, at(542, 1510), '板が割れる', 22)
   tick(field)
   expect(b.target).toEqual(at(542, 1510))
   tick(field, 40)

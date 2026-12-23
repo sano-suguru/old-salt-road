@@ -119,6 +119,7 @@ test('近づく死者と巡回する軍馬の足運びを聞き、敵の聴覚�
       const g = savedVillage()
       g.generatorVersion = 4
       g.props = []
+      g.time = 22 * 3600
       const at = { ...g.spawn, x: g.spawn.x + (horse ? 6 : -6) }
       g.actors = [
         {

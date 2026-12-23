@@ -175,7 +175,7 @@ test('層数と画像寸法の上限はタイトルで確認する', async ({ pa
     const gpu = WebGL2RenderingContext.prototype
     gpu.getParameter = new Proxy(Reflect.get(gpu, 'getParameter'), {
       apply(target, that, args) {
-        if (location.search === '?layers' && args[0] === gpu.MAX_ARRAY_TEXTURE_LAYERS) return 27
+        if (location.search === '?layers' && args[0] === gpu.MAX_ARRAY_TEXTURE_LAYERS) return 25
         if (location.search === '?size' && args[0] === gpu.MAX_TEXTURE_SIZE) return 1023
         return Reflect.apply(target, that, args)
       },

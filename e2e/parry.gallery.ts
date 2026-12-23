@@ -8,7 +8,7 @@ test('短弓が黒騎士の肩をかすめる時の正面と横', async ({ page 
     const { createScene } = await import('../src/view/scene.ts')
     const { room, foe, input, spawn } = await import('../tests/ranks.ts')
     const { step } = await import('../src/game/simulation.ts')
-    const { kit } = await import('../src/game/catalog.ts')
+    const { kit } = await import('../tests/journey.ts')
     const canvas = document.createElement('canvas')
     canvas.width = 640
     canvas.height = 360

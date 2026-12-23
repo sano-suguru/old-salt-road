@@ -1,5 +1,5 @@
 import { type Game, pos } from '../src/game/model'
-import { start } from '../src/game/simulation'
+import { start } from '../tests/journey'
 import { make } from '../src/world/generation'
 import { settings } from '../src/ui/settings'
 import { advance, crowd } from './crowds'

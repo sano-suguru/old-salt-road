@@ -1,13 +1,13 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
-import { test } from './turn'
+import { test, swing } from './turn'
 
 test('漁の小刀と縄、林の火打ち道具を取り、預け直す', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const prior = process.env.OSR_STORES26
   const runs = await page.evaluate(
     async ({ old, keep }) => {
-      const { start } = await import('../src/game/simulation.ts')
+      const { start } = await import('../tests/journey.ts')
       const { valley518 } = await import('../tests/valleyFixture.ts')
       const { reach } = await import('../src/ui/interact.ts')
       const { transfer } = await import('../src/game/items.ts')
@@ -119,6 +119,7 @@ test('戸を開けて網の台から小刀を取り、帰って食器棚に魚�
   await page.clock.fastForward(120)
   await expect(page.locator('#prompt')).toContainText('板戸')
   await key('e')
+  await swing(page)
   const blade = await page.evaluate(async () => {
     const { step } = await import('../src/game/simulation.ts')
     const { distance } = await import('../src/game/model.ts')

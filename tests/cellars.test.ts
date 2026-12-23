@@ -10,7 +10,7 @@ import { stack } from '../src/game/catalog'
 import { parse } from '../src/save/check'
 import { expect, test } from 'vitest'
 import { distance, pos, type Game } from '../src/game/model'
-import { start, stairs, door, step } from '../src/game/simulation'
+import { start, stairs, door, step } from './journey'
 import { generate } from '../src/world/land'
 import { checkCellars } from '../src/world/cellars'
 import { at } from '../src/world/terrain'
@@ -190,7 +190,7 @@ test('酒場で横木を抜いた後の荷揚げ口からの帰路は、読み�
   expect(pos(resumed.player)).toEqual(at(1536, 1570.5))
 })
 
-test('荷揚げ口から初めて入った工兵が死者に追われ、酒場の戸を破って逃げる', () => {
+test('荷揚げ口から入った工兵が酒場の戸を破ると、音に集まった死者に囲まれて倒れる', () => {
   const g = start(structuredClone(land), 518, '工兵')
   const p = g.player
   Object.assign(p, at(1550, 1611))
@@ -201,16 +201,12 @@ test('荷揚げ口から初めて入った工兵が死者に追われ、酒場�
   expect(dead).toHaveLength(8)
   const camera = projection(30, 16)
   // 30度の視点、左Shiftを押したままのキー入力。照準は戸の中心。
-  function run(keys: 'A' | 'AW' | 'AS' | 'W' | 'DW', ticks: number) {
-    const vector = camera.unproject(
-      Number(keys.includes('D')) - Number(keys.includes('A')),
-      Number(keys.includes('S')) - Number(keys.includes('W')),
-      0,
-    )
+  function run(keys: 'A' | 'AW', ticks: number) {
+    const vector = camera.unproject(-Number(keys.includes('A')), -Number(keys.includes('W')), 0)
     for (let i = 0; i < ticks; i++)
       step(g, {
         ...vector,
-        aim: p.floor ? gate : at(1536, 1564),
+        aim: gate,
         run: true,
         attack: false,
         push: false,
@@ -234,35 +230,12 @@ test('荷揚げ口から初めて入った工兵が死者に追われ、酒場�
   }
   expect(strength).toEqual([40, 25, 10, 0])
   expect(lever.open).toBeFalsy()
-  expect(p.hp).toBeLessThan(100)
-  // まっすぐ進むと挟まれる。開口を抜けたら南の壁沿い、最後の麻袋の裏から階段へ。
-  run('AW', 11)
-  run('A', 9)
-  run('AW', 5)
-  run('A', 7)
-  run('AS', 30)
-  expect(p.y).toBeGreaterThan(1602)
-  run('AW', 4)
-  run('A', 10)
-  run('AW', 14)
-  run('A', 14)
-  run('AW', 18)
-  run('A', 25)
-  run('AW', 26)
-  run('A', 11)
-  run('W', 68)
-  expect(p.hp).toBeGreaterThan(0)
-  expect(dead.every((a) => a.hp > 0)).toBe(true)
-  cellarPassage(g, '酒場から地上へ')
-  expect(pos(p)).toEqual(at(1536, 1570.5))
-  // 版21。酒場の奥には別の死者がいる。地下から出た足で市場裏まで走る。
-  run('DW', 6)
-  const front = g.props.find((b) => b.kind === 'door' && b.house === 'E-h30' && !b.barred)!
-  expect(reach(g)).toContain(front)
-  door(g, front)
-  run('DW', 39)
-  expect(p.y).toBeLessThan(1567)
-  expect(p.hp).toBeGreaterThan(0)
+  expect(dead.some((a) => a.combat?.quarry === p.id)).toBe(true)
+  for (let i = 0; i < 160 && p.hp; i++)
+    step(g, { x: 0, y: 0, aim: gate, attack: false, guard: false, push: false, run: false })
+  expect(p.hp).toBe(0)
+  expect(dead.filter((a) => distance(a, p) < 3).length).toBeGreaterThan(3)
+  expect(g.props.filter((b) => b.name === '死亡袋')).toHaveLength(1)
 })
 
 test('店14棟の内に酒場があり、裏木戸と土間の階段に荷を置ける隙間が要る', () => {

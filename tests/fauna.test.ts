@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { Actor } from '../src/game/model'
-import { start } from '../src/game/simulation'
+import { start } from './journey'
 import {
   hare,
   horseHead,

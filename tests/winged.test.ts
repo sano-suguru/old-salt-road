@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { Actor } from '../src/game/model'
-import { start } from '../src/game/simulation'
+import { start } from './journey'
 import { winged } from '../src/view/beasts'
 import { drakeTrunk, wing } from '../src/view/bodies'
 import { Paint } from '../src/view/paint'

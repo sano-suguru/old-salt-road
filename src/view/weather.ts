@@ -29,6 +29,15 @@ export function fire(p: Paint, x: number, y: number, z: number, held = false, id
   const w = Math.max(0.34, 9 / p.k)
   air.flame(x, y, z - 0.03, w, w * 1.15, mat.wick, frame)
 }
+// 細い蝋燭。減った分だけ短くなり、炎は小さく、まっすぐに立つ。
+export function taper(p: Paint, x: number, y: number, z: number, left: number, id = '') {
+  const tall = 0.05 + left * 0.17
+  p.rod(x, y, z, 0, 0, tall, 0.045, 0xb9a878)
+  const flame = Math.floor(p.seconds * 9) + phase(id)
+  p.lamp(x, y, z + tall + 0.05, 0.62 + (p.flash ? noise(flame, 14) * 0.05 : 0), false, undefined, 5)
+  const w = Math.max(0.16, 5 / p.k)
+  ;(p.air ?? p).flame(x, y, z + tall - 0.02, w, w * 1.3, mat.wick, flame % 12)
+}
 function smoke(p: Paint, g: Game, b: Prop, z: number, count: number) {
   const { x, y } = b
   const t = (Math.floor(p.seconds * 8) + phase(b.id)) / 8

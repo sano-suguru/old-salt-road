@@ -165,6 +165,28 @@ const drawings: Record<string, Drawing> = {
     [gold, 'M8 5L10 3 13 6 11 8Z'],
     [linen, 'M6 7L7 6 10 9 9 10Z M11 2L12 1 15 4 14 5Z'],
   ],
+  candle: [
+    [linen, 'M5 5H10V14H5Z'],
+    [bright, 'M5 5H7V14H5Z'],
+    [shade, 'M7 2H8V5H7Z'],
+    [oak, 'M3 13H12V15H3Z'],
+  ],
+  tallow: [
+    ['#a08a58', 'M5 7H11V14H5Z'],
+    ['#c4ad74', 'M5 7H7V12H5Z M10 9H12V12H10Z'],
+    [shade, 'M8 4H9V7H8Z'],
+    [oak, 'M3 13H13V15H3Z'],
+  ],
+  salve: [
+    [oak, 'M3 6H13V14H3Z'],
+    [linen, 'M4 7H12V9H4Z'],
+    [green, 'M5 6H11V8H5Z'],
+    [shade, 'M3 13H13V14H3Z'],
+  ],
+  splint: [
+    [oak, 'M3 1H6V15H3Z M10 1H13V15H10Z'],
+    [linen, 'M2 4H14V6H2Z M2 10H14V12H2Z'],
+  ],
   apple: [
     [red, 'M2 8L5 5H11L14 8V11L11 15H5L2 11Z'],
     [green, 'M8 5V2L13 1 11 4Z'],

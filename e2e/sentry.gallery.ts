@@ -6,7 +6,7 @@ test('門の内側を往復し、門外で追撃をやめる。庇の柱で戻�
   await page.goto('/e2e/hazards.ts')
   const result = await page.evaluate(async () => {
     const { createScene } = await import('../src/view/scene.ts')
-    const { start, step } = await import('../src/game/simulation.ts')
+    const { start, step } = await import('../tests/journey.ts')
     const { valley518 } = await import('../tests/valleyFixture.ts')
     const g = start(valley518(), 518, '従士')
     const p = g.player,

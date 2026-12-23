@@ -1,6 +1,7 @@
 import { projection } from '../src/view/projection'
-import { type Game, type Pos, type Prop, distance, pos } from '../src/game/model'
+import { type Game, type Pos, type Prop, distance, pos, sound } from '../src/game/model'
 import { step } from '../src/game/simulation'
+import { swung } from './journey'
 import { work } from '../src/game/items'
 import { choices, reach } from '../src/ui/interact'
 import { at } from '../src/world/terrain'
@@ -60,7 +61,9 @@ export function hands(g: Game) {
     for (let i = 0; i < 480 && distance(p, end) > 0.07; i++) tick(x - p.x, y - p.y, end)
     if (distance(p, end) > 0.07) fail('進めない ' + x + ',' + y)
   }
+  // 仕事を続ける死者を物音で呼び、戸口で迎える。
   function defend(ticks: number, back = false) {
+    sound(g, p, '戸を叩く', 14)
     for (let i = 0; i < ticks; i++) {
       const enemy = g.actors
         .filter((a) => a.hp > 0 && distance(a, p) < 2.1)
@@ -84,6 +87,7 @@ export function hands(g: Game) {
     const choice = choices(g, b, () => {}).find((o) => o.name.includes(verb))
     if (!choice) return fail('操作できない ' + name + ' ' + verb)
     choice.start()
+    swung(g)
     for (let i = 0; i < 90 && work(g); i++) tick(0, 0, b)
     return b
   }

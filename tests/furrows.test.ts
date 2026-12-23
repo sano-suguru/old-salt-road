@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { actions, harvestHint } from '../src/game/life'
-import { start } from '../src/game/simulation'
+import { start } from './journey'
 import type { Game, Prop } from '../src/game/model'
 import { parse } from '../src/save/check'
 import { prop } from '../src/view/props'

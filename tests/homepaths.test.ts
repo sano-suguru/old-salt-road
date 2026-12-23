@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { start, door } from '../src/game/simulation'
+import { start, door } from './journey'
 import { pos, type Pos, type Track } from '../src/game/model'
 import { move, blocked } from '../src/world/space'
 import { projection } from '../src/view/projection'

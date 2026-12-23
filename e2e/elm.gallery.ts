@@ -7,7 +7,7 @@ test('農家の中までかかる楡の梢と、幹のそばから振り返る�
   await page.goto('/e2e/frames.ts')
   const result = await page.evaluate(async () => {
     const { valley518 } = await import('../tests/valleyFixture.ts')
-    const { start } = await import('../src/game/simulation.ts')
+    const { start } = await import('../tests/journey.ts')
     const { actions } = await import('../src/game/life.ts')
     const { blocked } = await import('../src/world/space.ts')
     const { surveyor, overlap } = await import('./visibility.ts')

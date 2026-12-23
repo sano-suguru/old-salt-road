@@ -3,7 +3,7 @@ import { AirOrder, clearAir } from '../src/view/air'
 import { Paint } from '../src/view/paint'
 import { fire } from '../src/view/weather'
 import { mat, palette, size } from '../src/view/palette'
-import { start } from '../src/game/simulation'
+import { start } from './journey'
 import { valley518 } from './valleyFixture'
 
 const camera = { x: 510, y: 1510, angle: 30, k: 24, low: false, alpha: 0 }

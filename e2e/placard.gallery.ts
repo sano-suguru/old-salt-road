@@ -6,7 +6,7 @@ test('浅瀬の札を四方で見つけ、足元で顔を隠さない', async ({
   await page.goto('/e2e/frames.ts')
   const shots = await page.evaluate(async () => {
     const { valley518 } = await import('../tests/valleyFixture.ts')
-    const { start } = await import('../src/game/simulation.ts')
+    const { start } = await import('../tests/journey.ts')
     const { blocked } = await import('../src/world/space.ts')
     const { surveyor, overlap } = await import('./visibility.ts')
     const canvas = document.createElement('canvas')
@@ -77,7 +77,7 @@ test('戸の前で働く住民と札を同時に見つける', async ({ page }, 
   await page.goto('/e2e/frames.ts')
   const shots = await page.evaluate(async () => {
     const { valley518 } = await import('../tests/valleyFixture.ts')
-    const { start } = await import('../src/game/simulation.ts')
+    const { start } = await import('../tests/journey.ts')
     const { blocked } = await import('../src/world/space.ts')
     const { surveyor } = await import('./visibility.ts')
     const canvas = document.createElement('canvas')

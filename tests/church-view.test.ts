@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { start } from '../src/game/simulation'
+import { start } from './journey'
 import { parts } from './parts'
 import { valley518 } from './valleyFixture'
 import { asleep, bedding } from '../src/view/bedding'

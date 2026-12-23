@@ -35,6 +35,7 @@ import { water } from '../world/terrain'
 import { generatorVersion } from '../world/version'
 import { collapse, fallingOn } from './build'
 import { isThreat } from './village'
+import { advanceHinges, peek, swing, swinging } from './hinges'
 
 function player(job: Job, at: Pos, again = false): Player {
   return {
@@ -55,6 +56,8 @@ function player(job: Job, at: Pos, again = false): Player {
     rest: 0,
   }
 }
+// 日没の鐘まで、村の家を調べる時間が五分ある。
+export const arrival = 17 * 3600
 export function start(land: Land, seed: number, job: Job): Game {
   const g: Game = {
     ...land,
@@ -65,7 +68,7 @@ export function start(land: Land, seed: number, job: Job): Game {
     generatorVersion,
     tick: 0,
     serial: 0,
-    time: 50400,
+    time: arrival,
     weather: '晴れ',
     player: player(job, land.spawn),
     noises: [],
@@ -79,6 +82,21 @@ export function start(land: Land, seed: number, job: Job): Game {
   discover(g)
   return g
 }
+// 倒れた弔い人も、見送る者がいなければ後の夜に歩き出す。
+function fall(g: Game, at: Pos) {
+  const p = g.player
+  g.actors.push({
+    id: uid(g),
+    name: '弔い人',
+    was: p.job,
+    ...pos(at),
+    home: pos(at),
+    hp: 0,
+    angle: p.angle,
+    diedAt: g.time,
+    items: [],
+  })
+}
 function die(g: Game) {
   // 手仕事を進めた後にも出血・寒さで倒れ得る。再出発へ予約を持ち越さない。
   cancelWork(g)
@@ -86,6 +104,7 @@ function die(g: Game) {
   p.hp = 0
   const at = p.ride ? wreck(g) : pos(p)
   // 空荷でも先に舟は曳き戻す。回収できない空袋で三つの枠を奪わない。
+  fall(g, at)
   if (!p.items.length) return
   const bag: Prop = {
     ...at,
@@ -160,6 +179,7 @@ export type Controls = {
   run: boolean
   attack: boolean
   wake?: boolean
+  peek?: boolean
   push: boolean
   guard: boolean
   aim: Pos & { z?: number }
@@ -187,10 +207,12 @@ function walk(g: Game, input: Controls) {
     !p.ride &&
     p.stamina >= 0.5 &&
     weight <= 20000 &&
+    !p.leg &&
     !isBulky(p.items)
   if (p.ride) drive(g, dx, dy, input.push)
   else if (canMove) {
-    const speed = (run ? 4.3 : (p.crouch ? 1.2 : 2.2) * (p.slow ? 0.65 : 1)) / 30
+    const speed =
+      (run ? 4.3 : (p.crouch ? 1.2 : 2.2) * (p.slow ? 0.65 : 1) * (p.leg ? 0.6 : 1)) / 30
     move(g, p, dx * speed, dy * speed)
     if (occupied(g, p, before)) Object.assign(p, before)
   }
@@ -229,6 +251,8 @@ export function step(g: Game, input: Controls) {
       ? { ...input, pitch: pitch(g, p, input.aim) }
       : input
   const before = walk(g, input)
+  peek(g, !!input.peek)
+  advanceHinges(g)
   if (import.meta.env.MODE === 'measure') meter.cpu = performance.now()
   fight(g, combat, terrainDamage)
   const interrupted = !!(
@@ -316,10 +340,13 @@ export function door(g: Game, b: Prop) {
     notify(g, '戸口に荷車がある')
     return
   }
-  b.open = !b.open
+  if (!b.open) {
+    if (!swinging(g, b)) swing(g, b, !!g.player.running)
+    return
+  }
+  b.open = false
   changed(g, b)
-  sound(g, b, b.open ? '戸を開ける' : '戸を閉める', 6)
-  notify(g, partName(b) + 'を' + (b.open ? '開けた' : '閉めた'))
+  sound(g, b, '戸を閉める', 6)
 }
 export function stairs(g: Game, b: Prop) {
   if (!b.to || b.barred || g.player.ride) {

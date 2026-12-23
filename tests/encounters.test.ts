@@ -4,7 +4,7 @@ import { expect, test } from 'vitest'
 import { actions } from '../src/game/life'
 import { stack, transfer } from '../src/game/items'
 import { distance, sound, pos, type Game, type Actor, type Pos } from '../src/game/model'
-import { start, step, door } from '../src/game/simulation'
+import { start, step, door } from './journey'
 import { breakPart, wound } from '../src/game/strikes'
 import { parse } from '../src/save/check'
 import { choices } from '../src/ui/interact'
@@ -617,7 +617,7 @@ test('取水停止と休息　離れた寝具で一時間休み、坑口へ戻�
       .start()
     expect(run.player.rest).toBe(4500)
     ticks(run, 4500)
-    expect(run.notice).toBe('目が覚めた')
+    expect(run.player.rest).toBe(0)
     expect(run.actors.map((a) => a.id)).toEqual(ids)
     expect(run.actors.map((a) => a.hp)).toEqual(hp)
     expect(pos(viper)).toEqual(viper.work)

@@ -2,7 +2,7 @@
 import { generate } from '../src/world/land'
 import { blocked } from '../src/world/space'
 import { createScene } from '../src/view/scene'
-import { start } from '../src/game/simulation'
+import { start } from '../tests/journey'
 import { W, H } from '../src/view/pixels'
 import type { Visit } from './visit'
 import type { Slot } from '../src/game/model'
@@ -13,6 +13,11 @@ export function shoot(visit: Visit) {
   const g = start(generate(seed), seed, job)
   g.weather = weather
   g.time = hour * 3600
+  // 傷の姿勢を見比べる。
+  for (const wound of visit.hurt) {
+    if (wound === 'leg' || wound === 'arm') g.player[wound] = 9000
+    if (wound === 'fester') g.player.fester = true
+  }
   const canvas = document.createElement('canvas')
   canvas.width = W
   canvas.height = H

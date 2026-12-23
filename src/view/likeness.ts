@@ -73,7 +73,8 @@ const figures: Record<Player['job'], Partial<Build>> = {
     seed: 9,
   },
 }
-export function heroine(a: Player): Look {
+type Bearer = Pick<Player, 'job' | 'items' | 'hp' | 'bleeding'>
+export function heroine(a: Bearer): Look {
   const gear = outfit(a)
   const garb: Garb = gear.rough
     ? 'shroud'
@@ -237,8 +238,21 @@ function hamper() {
   ))
 }
 
-function special(a: Actor): Look | undefined {
-  switch (a.name) {
+const jobs = ['従士', '弓兵', '工兵', '修道騎士'] as const
+// 知った人の服のまま、血の気だけが失せている。
+function returned(name: string): Look | undefined {
+  const job = jobs.find((j) => j === name)
+  const base = job ? heroine({ job, items: [], hp: 30, bleeding: false }) : special(name)
+  if (!base) return undefined
+  return {
+    ...base,
+    build: build({ ...base.build, dead: true, crick: 0.1 }),
+    dress: { ...base.dress, skin: 0x7a7362, gore: 0.16 },
+    slump: 0.45,
+  }
+}
+function special(name: string): Look | undefined {
+  switch (name) {
     case '黒騎士':
       return {
         build: build({
@@ -446,11 +460,12 @@ function special(a: Actor): Look | undefined {
 
 export function likeness(a: Actor | Player): Look {
   if ('job' in a) return heroine(a)
-  const known = fixed.get(a.name)
+  const self = a.was ?? a.name
+  const known = fixed.get(self)
   if (known) return known
-  const made = special(a)
+  const made = a.was ? returned(a.was) : special(a.name)
   if (made) {
-    fixed.set(a.name, made)
+    fixed.set(self, made)
     return made
   }
   const key = a.name + a.id

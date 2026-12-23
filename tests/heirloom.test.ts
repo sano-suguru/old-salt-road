@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { collapse, construct, maintenance, preview } from '../src/game/build'
-import { kit, stack, transfer, work } from '../src/game/items'
+import { stack, transfer, work } from '../src/game/items'
+import { kit } from './journey'
 import { actions } from '../src/game/life'
 import { pos, uid, type Game, type Prop } from '../src/game/model'
 import { respawn, step, targets } from '../src/game/simulation'

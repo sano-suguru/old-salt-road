@@ -1,5 +1,5 @@
 import { pos, sound, type Land } from '../src/game/model'
-import { start, step } from '../src/game/simulation'
+import { start, step } from '../tests/journey'
 import { listen } from '../src/view/audio'
 import { blocked } from '../src/world/space'
 

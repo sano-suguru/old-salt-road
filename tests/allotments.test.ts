@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { start } from '../src/game/simulation'
+import { start } from './journey'
 import { parse } from '../src/save/check'
 import { allotments, distribute, furnish, type Interior } from '../src/world/interiors'
 import { at } from '../src/world/terrain'

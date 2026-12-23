@@ -24,6 +24,7 @@ import {
 } from '../game/model'
 import { door, hasKey, latchHint, stairs, targets, waterEdge } from '../game/simulation'
 import { transport } from '../game/transport'
+import { restless } from '../game/wake'
 import { barrier, gap, addProp, focusPoint } from '../world/space'
 
 export function reach(g: Game) {
@@ -44,7 +45,9 @@ export function reach(g: Game) {
       distance(a, p) < 1.5 &&
       (a.hp > 0
         ? ['車大工', '渡守', '炭焼き'].includes(a.name)
-        : (a.name === '兎' && remains(g, a)) || a.items.length) &&
+        : (a.name === '兎' && remains(g, a)) ||
+          a.items.length ||
+          ((restless(a) || a.vigil || a.pyre) && remains(g, a))) &&
       !barrier(g, p, a, 'sight'),
   )
   // 桟橋は足元の標識。舟が手の届く位置にあるときは短押しで舟を調べる。
@@ -84,7 +87,7 @@ export function pile(near: (Actor | Prop)[]) {
 }
 
 export function subject(t: Prop | Actor) {
-  if (!('kind' in t)) return t.name
+  if (!('kind' in t)) return t.hp > 0 ? t.name : (t.was ?? t.name) + 'の遺体'
   if (t.kind === 'sign') return signName(t)
   if (t.kind === 'bag' && t.name === '置いた荷' && t.items.length) {
     const id = t.items[0]!.item

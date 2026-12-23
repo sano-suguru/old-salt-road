@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { test } from './turn'
+import { test, seasoned } from './turn'
 
 test('小刀の補修先を見分け、木盾を背に回して短弓へ戻す', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
@@ -21,6 +21,7 @@ test('小刀の補修先を見分け、木盾を背に回して短弓へ戻す',
   await click('石橋村へ')
   await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
+  await seasoned(page)
   await key('r')
   // 盾と予備の小刀を拾った直後。砥石は最後の一つで両方の補修には足りない。
   await page.evaluate(async () => {

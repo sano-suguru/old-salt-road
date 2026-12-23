@@ -8,7 +8,7 @@ test('搬入口の階段と内角で四方向三倍率、手前の木製ドア�
   await page.goto('/e2e/frames.ts')
   const views = await page.evaluate(async () => {
     const { valley518 } = await import('../tests/valleyFixture.ts')
-    const { start, step } = await import('../src/game/simulation.ts')
+    const { start, step } = await import('../tests/journey.ts')
     const { projection } = await import('../src/view/projection.ts')
     const { pipeline } = await import('../src/view/pipeline.ts')
     const { compose } = await import('../src/view/scene.ts')

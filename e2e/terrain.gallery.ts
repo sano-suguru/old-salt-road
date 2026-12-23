@@ -6,7 +6,7 @@ test('谷と岸の標高、斜面と切通し', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const views = await page.evaluate(async () => {
     const { valley518 } = await import('../tests/valleyFixture.ts')
-    const { start } = await import('../src/game/simulation.ts')
+    const { start } = await import('../tests/journey.ts')
     const { createScene } = await import('../src/view/scene.ts')
     const { readPixels } = await import('./frames.ts')
     const canvas = document.createElement('canvas')

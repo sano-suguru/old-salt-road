@@ -6,7 +6,7 @@ test('葦原で西から堤と二つの舟小屋をたどる', async ({ page }, 
   await page.goto('/e2e/frames.ts')
   const shots = await page.evaluate(async () => {
     const { valley518 } = await import('../tests/valleyFixture.ts')
-    const { start } = await import('../src/game/simulation.ts')
+    const { start } = await import('../tests/journey.ts')
     const { createScene } = await import('../src/view/scene.ts')
     const { blocked } = await import('../src/world/space.ts')
     const c = document.createElement('canvas')

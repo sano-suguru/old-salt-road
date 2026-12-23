@@ -4,7 +4,6 @@ import {
   capacity,
   equip,
   use,
-  kit,
   mass,
   recipes,
   slots,
@@ -14,6 +13,7 @@ import {
   validLoadout,
   work,
 } from '../src/game/items'
+import { kit } from './journey'
 import { outfit } from '../src/game/inventory'
 import { supplyNote } from '../src/ui/supplies'
 import { savedVillage } from './saveFixture'

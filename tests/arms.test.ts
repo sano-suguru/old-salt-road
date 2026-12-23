@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import design from '../data/design.json'
-import { start } from '../src/game/simulation'
+import { start } from './journey'
 import { stack } from '../src/game/catalog'
 import { strike, ticks } from '../src/game/strikes'
 import { grip, elevate } from '../src/view/arms'

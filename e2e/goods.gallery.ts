@@ -7,7 +7,7 @@ test('納屋で資材と昼食を床へ置いてから持ち直す', async ({ pa
   await page.goto('/e2e/frames.ts')
   const result = await page.evaluate(async (quick) => {
     const { valley518 } = await import('../tests/valleyFixture.ts')
-    const { start } = await import('../src/game/simulation.ts')
+    const { start } = await import('../tests/journey.ts')
     const { transfer } = await import('../src/game/inventory.ts')
     const { stack, description } = await import('../src/game/catalog.ts')
     const { compose } = await import('../src/view/scene.ts')

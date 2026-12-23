@@ -1,5 +1,8 @@
+import { chore, roused, type Habit } from '../game/habits'
+import { hourOf } from '../game/hours'
 import type { Actor, Game, Player } from '../game/model'
 import { remains } from '../game/model'
+import { human as dead } from '../game/strikes'
 import { torchGrip } from '../game/torch'
 import { height } from '../world/elevation'
 import { joints } from './anatomy'
@@ -40,7 +43,7 @@ import { at, chain, frame, pointing, type Frame, type Vec } from './rig'
 import { corpseLook, likeness, type Look } from './likeness'
 import { telegraph } from './threat'
 import type { Dress } from './volume'
-import { fire } from './weather'
+import { fire, taper } from './weather'
 
 const named = (a: Actor | Player, name: string) => 'name' in a && a.name === name
 
@@ -123,7 +126,34 @@ function living(p: Paint, a: Actor | Player, s: Puppet, hero: boolean): Pose {
     pose.hands[side] = blend(relaxed, hug, Math.max(cold * 0.85, side ? 0 : weary * 0.9))
   }
   pose.skirt = Math.abs(swing) * 0.12 * go
+  if (player) ailing(pose, player, s, t)
   return pose
+}
+// 折れた脚は曲げずに引き、折れた腕は胸の前で抱える。膿んだ傷の熱で、背が丸まり震える。
+function ailing(pose: Pose, a: Player, s: Puppet, t: number) {
+  if (a.leg) {
+    const set = a.splint === 'leg' ? 0.55 : 1
+    const load = Math.max(0, -Math.sin(s.phase)) * s.go
+    pose.feet[0] = [
+      pose.feet[0][0] * (1 - 0.45 * set) - 0.05,
+      -0.13,
+      joints.ankle + (pose.feet[0][2] - joints.ankle) * (1 - 0.85 * set),
+    ]
+    pose.toes[0] = -0.12 * set
+    pose.hips = [pose.hips[0], pose.hips[1] + 0.035 * set, pose.hips[2] - 0.05 * load * set]
+    pose.hipTurn = [pose.hipTurn[0], pose.hipTurn[1] - 0.1 * set, pose.hipTurn[2]]
+    pose.spine = [
+      pose.spine[0] + 0.1 + 0.16 * load * set,
+      pose.spine[1] + 0.12 * set,
+      pose.spine[2],
+    ]
+  }
+  if (a.arm) pose.hands[0] = [0.17, -0.02, pose.hips[2] + 0.2]
+  if (a.fester) {
+    const heat = Math.sin(t * 41) * 0.006 + Math.sin(t * 2.3) * 0.012
+    pose.spine = [pose.spine[0] + 0.2 + heat, pose.spine[1] + heat, pose.spine[2]]
+    pose.neck = [pose.neck[0] + 0.16, pose.neck[1] + heat * 2, pose.neck[2]]
+  }
 }
 
 // 死者の歩き。片足を引き、途中で一拍止まり、首と肩が遅れて付いてくる。
@@ -197,6 +227,94 @@ function shambling(p: Paint, a: Actor, s: Puppet, look: Look, turn: number): Pos
   }
   pose.skirt = 0.04 * Math.sin(s.phase * 2) * go
   return pose
+}
+
+// 生前の仕事の続き。道具はもう持っておらず、手だけが同じ所をなぞる。
+function toil(p: Paint, s: Puppet, pose: Pose, habit: Habit) {
+  const t = p.seconds * 0.8 + trait(s.seed, 14) * 40
+  // 途中で手が止まり、しばらくして初めからやり直す。
+  const lapse = Math.sin(t * 0.21) > 0.86 ? 0 : 1
+  const beat = Math.sin(t * 1.7) * lapse
+  const crook = (spine: number, neck: number, turn = 0) => {
+    pose.spine = [spine, pose.spine[1] * 0.5, turn]
+    pose.neck = [neck, pose.neck[1], pose.neck[2]]
+  }
+  switch (habit) {
+    case 'queue':
+      crook(0.16, 0.5)
+      pose.hands = [
+        [0.2, -0.07, 0.86],
+        [0.2, 0.07, 0.86],
+      ]
+      break
+    case 'till':
+      crook(0.5 + beat * 0.22, 0.12)
+      pose.hands = [
+        [0.44 + beat * 0.1, -0.05, 0.86 - beat * 0.26],
+        [0.34 + beat * 0.08, 0.13, 1.0 - beat * 0.22],
+      ]
+      break
+    case 'pray':
+      pose.hips = [-0.12, 0, 0.47]
+      pose.feet = [
+        [-0.5, -0.12, 0.08],
+        [-0.48, 0.12, 0.08],
+      ]
+      pose.toes = [1.2, 1.2]
+      crook(0.3 + Math.sin(t * 0.6) * 0.1 * lapse, 0.42)
+      pose.hands = [
+        [0.3, -0.03, 0.84],
+        [0.3, 0.03, 0.84],
+      ]
+      break
+    case 'sweep':
+      crook(0.3, 0.3, beat * 0.35)
+      pose.hands = [
+        [0.34, -0.2 + beat * 0.22, 0.9],
+        [0.26, 0.02 + beat * 0.2, 1.12],
+      ]
+      break
+    case 'watch':
+      crook(0.02, -0.02)
+      pose.neck = [0, pose.neck[1] * 0.4, Math.sin(t * 0.23) * 0.7]
+      break
+    case 'haul':
+      crook(0.55, -0.2)
+      pose.hands = [
+        [-0.08, -0.12, 1.12],
+        [-0.08, 0.12, 1.12],
+      ]
+      break
+    case 'weave':
+      crook(0.2, 0.36)
+      pose.hands = [
+        [0.4, -0.18 + beat * 0.16, 1.0],
+        [0.4, 0.18 + beat * 0.16, 1.02],
+      ]
+      break
+    case 'tend':
+      pose.hips = [-0.14, 0, 0.42]
+      pose.feet = [
+        [0.12, -0.14, joints.ankle],
+        [-0.3, 0.12, joints.ankle + 0.04],
+      ]
+      pose.toes = [0, 0.7]
+      crook(0.42, 0.2)
+      pose.hands = [
+        [0.44, -0.1, 0.62 + beat * 0.05],
+        [0.42, 0.12, 0.6 - beat * 0.05],
+      ]
+  }
+}
+// 鐘を聞いた姿。震えも仕事も止み、背が伸び、顔だけが上がる。
+function hark(pose: Pose) {
+  pose.hips = [0, 0, joints.hip - 0.02]
+  pose.spine = [-0.03, 0, 0]
+  pose.neck = [-0.22, 0, 0]
+  pose.hands = [
+    [0.03, -0.22, 0.8],
+    [0.03, 0.22, 0.8],
+  ]
 }
 
 // 掴みかかる動き。息を止めて上体を引き、両手を開いてから倒れ込む。
@@ -425,7 +543,10 @@ function offhand(p: Paint, g: Game, a: Actor | Player, pose: Pose) {
   if (!off) return undefined
   const raised = 'job' in a && !!a.guard && off.wear !== 0
   pose.grip[0] = true
-  if (off.item === 'torch') {
+  if (off.item === 'candle' || off.item === 'tallow') {
+    pose.hands[0] = [0.3, -0.2, 1.06]
+    pose.elbows[0] = [-0.5, -1, -0.6]
+  } else if (off.item === 'torch') {
     // 芯の高さは消火の判定と共通。手はその下の柄を握る。
     const tip = torchGrip.tip * ('job' in a && a.crouch ? 0.78 : 1)
     pose.hands[0] = [torchGrip.u, torchGrip.v, tip - 0.3]
@@ -496,6 +617,10 @@ export function figure(
     flash: p.flash && (a.hit ?? 0) > 0 ? 0.6 : 0,
     gore: blood ? (look.dress.gore ?? 0) : 0,
   }
+  if (!human && a.hp <= 0 && a.laid === 'ash') {
+    p.ground(x, y, 0.086, 1.9, 1.1, 0x1b1917, mat.ash, a.angle)
+    return
+  }
   const base = groundAt(p, x, y) + (rider?.z ?? ('z' in a ? (a.z ?? 0) : 0)) + 0.02
   if (a.hp <= 0) {
     const s = puppet(a, where, p.seconds, 1)
@@ -551,6 +676,20 @@ export function figure(
     const placed = assemble(p, look.build, { ...dress, ...corpseLook }, root, pose, helm)
     if (marked) numberCloth(p, placed, dress)
     look.extras?.(p, placed, dress, a, s)
+    if (!human && a.vigil) {
+      const [u, v, w] = at(placed.torso, [0.02, 0, 0.12])
+      taper(p, u, v, Math.max(w, 0.18) + 0.06, clamp((a.vigil - g.time) / 3600), a.id)
+    }
+    if (!human && a.pyre)
+      for (const d of [-0.45, 0, 0.45])
+        fire(
+          p,
+          x + Math.cos(a.angle) * d,
+          y + Math.sin(a.angle) * d,
+          0.3 + 0.12 * Math.sin(d * 9 + p.seconds * 3),
+          false,
+          a.id + d,
+        )
     return
   }
   const s = puppet(
@@ -575,12 +714,17 @@ export function figure(
     if (name === '這う死者') pose = crawling(p, a, s, turn)
     else {
       pose = shambling(p, a, s, look, turn)
+      if (dead(a) && !roused(a) && s.go < 0.4) {
+        const hour = hourOf(g)
+        if (hour === 'hush') hark(pose)
+        else if (hour === 'day' && !a.windup && !a.cooldown) toil(p, s, pose, chore(g, a))
+      }
       if (!a.items.some((i) => i.slot === 'hand') && name !== '黒騎士' && name !== 'トロール')
         lunge(pose, a, s)
     }
   }
   if (!human && a.combat?.prone) {
-    const t = clamp((36 - (a.combat.rising ?? 36)) / 36)
+    const t = clamp((36 - Math.min(36, a.combat.rising ?? 36)) / 36)
     const down = corpsePose(s.seed | 1)
     const e = t * t * (3 - 2 * t)
     pose = between(down, pose, e)
@@ -652,6 +796,13 @@ export function figure(
       m[11] = tip[2] - w
       p.volumes.put(torchModel(lit ? 'lit' : spent ? 'spent' : 'fresh'), m)
       if (lit) fire(p, tip[0], tip[1], tip[2] - groundAt(p, x, y), human, off.id)
+    } else if (off.item === 'candle' || off.item === 'tallow') {
+      // 受け皿ごと胸の前で持つ。炎は手の届く範囲だけを照らす。
+      const z = hand[2] - groundAt(p, x, y)
+      p.rod(hand[0], hand[1], z, 0, 0, 0.022, 0.15, 0x4a4339)
+      if ((off.litUntil ?? 0) > g.time)
+        taper(p, hand[0], hand[1], z + 0.02, (off.wear + 1) / 4, off.id)
+      else p.rod(hand[0], hand[1], z + 0.02, 0, 0, 0.05 + off.wear * 0.04, 0.045, 0xb9a878)
     } else if (off.item === 'shield' || off.item === 'buckler')
       p.volumes.put(
         shieldModel(off.item === 'shield', off.wear === 0),
