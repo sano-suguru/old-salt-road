@@ -4,6 +4,8 @@ import { valley518 } from './valleyFixture'
 import { blocked, barrier, gap } from '../src/world/space'
 import { start, step } from '../src/game/simulation'
 import { actions } from '../src/game/life'
+import { active } from '../src/game/activity'
+import { load, nodeLimit } from '../src/game/limits'
 import { pos, distance, type Game } from '../src/game/model'
 import { parse } from '../src/save/check'
 import { wound, breakPart } from '../src/game/strikes'
@@ -169,4 +171,65 @@ test('04　閉じた正門の脇で引くと前庭の死者が向き直り、格
   expect(g.player.hp).toBeLessThan(100)
   expect(giant.x).toBeLessThan(590)
   expect(gate.open).toBe(false)
+})
+
+test('08I・21B　奥まで巨人を誘い、横木を抜いて逃げても巨人が格子側の持ち場まで戻る', () => {
+  const g = world()
+  const p = g.player
+  const giant = actor(g, 'm3')
+  const bar = part(g, 'bar')
+  const stairs = part(g, 'yard-return')
+  // 主人公の出発位置だけ指定。石柱の列を東へ歩いてから北の搬入口へ。
+  Object.assign(p, { x: 595, y: 1499, floor: -1 })
+  function walk(x: number, y: number) {
+    const aim = { x, y, floor: -1 }
+    const end = g.tick + 200
+    while (distance(p, aim) > 0.09 && g.tick < end && p.hp)
+      step(g, { x: x - p.x, y: y - p.y, aim, attack: false, push: false, guard: false, run: false })
+    expect(distance(p, aim)).toBeLessThanOrEqual(0.09)
+  }
+  walk(604, 1499)
+  rest(g, 80)
+  walk(604, 1488)
+  walk(602.8, 1488)
+  rest(g, 65)
+  expect(giant.combat?.quarry).toBe(p.id)
+  expect(distance(giant, giant.home)).toBeGreaterThan(12)
+  expect(reach(g)).toContain(bar)
+  choices(g, bar, () => {})
+    .find((o) => o.name === '搬入口の横木を抜く')!
+    .start()
+  expect(bar.open).toBe(true)
+  expect(reach(g)).toContain(stairs)
+  choices(g, stairs, () => {})
+    .find((o) => o.name === '通り抜ける')!
+    .start()
+  expect(p.floor).toBe(0)
+  rest(g, 1)
+  expect(giant.target).toEqual(pos(bar))
+  expect(giant.search).toBe(180)
+  rest(g, 179)
+  expect(giant.search).toBe(1)
+  expect(distance(giant, giant.home)).toBeGreaterThan(13)
+  const saved = parse(JSON.stringify(g))
+  for (const run of [g, saved]) {
+    const a = actor(run, giant.id)
+    rest(run, 1)
+    expect(a.search).toBe(0)
+    expect(a.target).toBeUndefined()
+    let peak = 0,
+      stride = 0
+    for (let i = 0; i < 480; i++) {
+      const before = pos(a)
+      rest(run, 1)
+      peak = Math.max(peak, load(run).nodes)
+      stride = Math.max(stride, distance(a, before))
+    }
+    expect(stride).toBeLessThanOrEqual(1.2 / 30 + 1e-9)
+    expect(peak).toBeLessThanOrEqual(nodeLimit)
+    expect(distance(a, a.home)).toBeLessThan(0.12)
+    expect(a.combat?.returnUntil).toBeUndefined()
+    expect(active(a, run.player, [])).toBe(false)
+  }
+  expect(JSON.stringify(saved)).toBe(JSON.stringify(g))
 })
