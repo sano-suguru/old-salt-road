@@ -9,6 +9,7 @@ test('林の製材台と川の間。止め木、取水口、回転、板三枚�
     const { luma, readPixels } = await import('./frames.ts')
     const { generate } = await import('../src/world/land.ts')
     const { start } = await import('../tests/journey.ts')
+    const { stack } = await import('../src/game/catalog.ts')
     const { blocked } = await import('../src/world/space.ts')
     const shots: { label: string; png: string }[] = []
     const changes: number[] = []
@@ -16,6 +17,9 @@ test('林の製材台と川の間。止め木、取水口、回転、板三枚�
       const g = start(generate(seed), seed, '工兵'),
         b = g.props.find((t) => t.name === '製材台')!
       const p = g.player
+      // 作業場は昼も暗い。松明の明かりで台を見る。
+      p.items = p.items.filter((s) => s.slot !== 'off')
+      p.items.push({ ...stack('lit', 'torch'), slot: 'off', litUntil: g.time + 3600 })
       function take(label: string, dx: number, dy: number, angle = 30, k = 24, low = false) {
         Object.assign(p, { x: b.x + dx, y: b.y + dy, angle: Math.atan2(-dy, -dx) })
         if (blocked(g, p)) throw Error('足場 ' + [seed, dx, dy])

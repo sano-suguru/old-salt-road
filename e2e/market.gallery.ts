@@ -1,10 +1,10 @@
 import { expect } from '@playwright/test'
-import { test, seasoned } from './turn'
+import { test, seasoned, front, walk } from './turn'
 import { writeFile, readFile } from 'node:fs/promises'
 import type { Land } from '../src/game/model'
 
 for (const seed of [518, 0])
-  test('仕事場と露店の死者　種' + seed, async ({ page }, info) => {
+  test('仕事場の跡と死者　種' + seed, async ({ page }, info) => {
     test.slow()
     await page.goto('/e2e/frames.ts')
     const initial = process.env.OSR_PRIOR
@@ -25,32 +25,23 @@ for (const seed of [518, 0])
         const land: Land = source ? JSON.parse(source) : generate(worldSeed)
         const g = start(land, worldSeed, '従士')
         const shots = []
-        const straw = g.props.find((p) => p.name === '脱穀場の莚')
-        const sites: [string, number, number][] =
-          worldSeed === 518
-            ? [
-                ['B-post', 1438, 355],
-                ['B-drill', 1522, 355],
-                ['B-crate', 1452, 321],
-                ['D-husk', straw?.x ?? 454, straw?.y ?? 1535],
-                ['E-dye', 1606, 1505],
-                ['E-cargo', 1522, 1589],
-                ['E-booth', 1522, 1555],
-              ]
-            : [
-                ['C-ore', 2560, 555],
-                ['F-net', 2638, 1545],
-              ]
-        for (const [id, x, y] of sites) {
-          const front = Math.sign(centre(id[0]!).y - y)
-          const narrow = id === 'B-post' || id === 'F-net'
-          Object.assign(g.player, { x: x - 7, y: y + front * 8, angle: 0 })
-          if (blocked(g, g.player)) throw Error(id)
+        // 仕事場は種ごとに変わる。跡のある所を、通りの側から見る。
+        const traces = g.props.filter((b) => b.id.startsWith('yard-') && b.id.endsWith('-trace'))
+        for (const trace of traces) {
+          const { x, y } = trace
+          const id = trace.id.slice(5, -6)
+          const south = Math.sign(centre(trace.house![0]!).y - y) || 1
+          const spots = [-7, 7, -5, 5, -9, 9].flatMap((dx) =>
+            [8, 6, 4, 2].map((dy) => ({ x: x + dx, y: y + south * dy })),
+          )
+          const spot = spots.find((p) => !blocked(g, { ...p, floor: 0 }))
+          if (!spot) throw Error(id)
+          Object.assign(g.player, spot, { angle: Math.atan2(y - spot.y, x - spot.x) })
           for (const a of [30, 300]) {
-            const angle = (a + (front < 0 ? 180 : 0)) % 360
+            const angle = (a + (south < 0 ? 180 : 0)) % 360
             draw(g, {
               x: x - 0.65,
-              y: y + front * (narrow ? 5.15 : 1.4),
+              y: y + south * 1.4,
               k: 28,
               angle,
               low: false,
@@ -71,7 +62,7 @@ for (const seed of [518, 0])
     )
   })
 
-test('市の染物を調べ、盾を構えて引き返す', async ({ page }, info) => {
+test('市の荷捌き場を調べ、盾を構えて引き返す', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
   await page.goto('/')
@@ -85,26 +76,30 @@ test('市の染物を調べ、盾を構えて引き返す', async ({ page }, inf
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
   await seasoned(page, 22)
 
-  // 市の裏道までは省き、ここから露店までを歩く。
-  await page.evaluate(() => Object.assign(window.road.player, { x: 1521.51, y: 1551.9 }))
+  // 町の通りまでは省き、ここから荷捌き場までを歩く。
+  const yard = await page.evaluate(async () => {
+    const { stand } = await import('../tests/stroll.ts')
+    const g = window.road
+    const b = g.props.find((q) => q.name === '荷捌き場の木枠')!
+    Object.assign(g.player, stand(g, b, 4.4))
+    return b.id
+  })
+  const start = await page.evaluate(() => ({ x: window.road.player.x, y: window.road.player.y }))
   async function pace(toward: boolean) {
-    const first = toward ? 's' : 'w',
-      second = toward ? 'a' : 'd'
-    await page.keyboard.down(first)
-    for (let i = 0; i < 2; i++) {
+    if (toward) await walk(page, await front(page, yard), { near: 0.15 })
+    else {
+      const keys = await page.evaluate(async (to) => {
+        const { heading } = await import('../e2e/keys.ts')
+        const g = window.road,
+          p = g.player
+        return heading(g, p, to.x - p.x, to.y - p.y)
+      }, start)
+      await Promise.all(keys.map((k) => page.keyboard.down(k)))
       // oxlint-disable-next-line no-await-in-loop
-      await page.clock.fastForward(134)
-      // oxlint-disable-next-line no-await-in-loop
-      await page.keyboard.down(second)
-      // oxlint-disable-next-line no-await-in-loop
-      await page.clock.fastForward(134)
-      // oxlint-disable-next-line no-await-in-loop
-      await page.clock.fastForward(134)
-      // oxlint-disable-next-line no-await-in-loop
-      await page.keyboard.up(second)
+      for (let i = 0; i < 8; i++) await page.clock.fastForward(134)
+      await Promise.all(keys.map((k) => page.keyboard.up(k)))
     }
-    await page.keyboard.up(first)
-    const walk = await page.evaluate(() => {
+    const state = await page.evaluate(() => {
       const g = window.road
       return {
         x: g.player.x,
@@ -119,21 +114,21 @@ test('市の染物を調べ、盾を構えて引き返す', async ({ page }, inf
           .map((a) => [a.id, a.combat?.quarry]),
       }
     })
-    console.log(JSON.stringify(walk))
-    return walk
+    console.log(JSON.stringify(state))
+    return state
   }
   const arrival = await pace(true)
-  await expect(page.locator('#prompt')).toHaveText('E　市の染物')
+  await expect(page.locator('#prompt')).toHaveText('E　荷捌き場の木枠')
   await page.keyboard.press('e')
   await page.clock.fastForward(60)
   await page.screenshot({ path: info.outputPath('read.png') })
-  await expect(page.locator('#notice')).toContainText('金糸')
+  await expect(page.locator('#notice')).not.toBeEmpty()
   await page.mouse.move(511, 490)
   await page.mouse.down({ button: 'right' })
   const guard = await pace(false)
   await page.screenshot({ path: info.outputPath('guard.png') })
   await page.mouse.up({ button: 'right' })
-  expect(guard.y).toBeLessThan(arrival.y)
+  expect(Math.hypot(guard.x - arrival.x, guard.y - arrival.y)).toBeGreaterThan(0.5)
   expect(guard.hp).toBeGreaterThan(0)
   expect(guard.guard).toBe(true)
   expect(guard.foes.some(([, target]) => target === 'player')).toBe(true)

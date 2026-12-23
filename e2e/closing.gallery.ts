@@ -164,20 +164,45 @@ test('窓越しには寝具を使わず、部屋に入ってから帰還先に�
     const { stack } = await import('../src/game/items.ts')
     const { step } = await import('../src/game/simulation.ts')
     const { uid } = await import('../src/game/model.ts')
+    const { blocked } = await import('../src/world/space.ts')
     const g = window.road
     const h = g.houses.find((b) => b.id === 'A-h3')!
-    const win = g.props.find((b) => b.kind === 'window' && b.house === h.id && b.x < h.x)!
-    const at = { x: win.x + 1.5, y: win.y + 0.5, floor: 0 }
-    Object.assign(g.player, { ...at, x: at.x + 1.1 })
+    // 外から窓に寄れ、窓の内側に寝具一つ分の空きがある窓を選ぶ。
+    const room = [-0.5, 0, 0.5]
+      .flatMap((d) =>
+        g.props
+          .filter((b) => b.kind === 'window' && b.house === h.id && b.hp > 0)
+          .map((b) => {
+            const side = Math.abs(b.x - h.x) / h.w > Math.abs(b.y - h.y) / h.h
+            const u = side ? Math.sign(h.x - b.x) : 0,
+              v = side ? 0 : Math.sign(h.y - b.y)
+            const spot = (n: number) => ({
+              x: b.x + u * n + (side ? 0 : d),
+              y: b.y + v * n + (side ? d : 0),
+              floor: 0,
+            })
+            return {
+              win: b,
+              turn: side ? 0 : 1,
+              at: spot(1.25),
+              side: spot(2.4),
+              out: { x: b.x - u * 0.45, y: b.y - v * 0.45, floor: 0 },
+            }
+          }),
+      )
+      .find((q) => !blocked(g, q.at, 0.92) && !blocked(g, q.side) && !blocked(g, q.out))!
+    const { at, side, out, turn } = room
+    delete room.win.barred
+    Object.assign(g.player, side)
     g.player.items.push(stack(uid(g), 'cloth', 2), stack(uid(g), 'straw'))
-    construct(g, 'bed', at, 0)
+    construct(g, 'bed', at, turn)
     const input = { x: 0, y: 0, run: false, guard: false, push: false, attack: false, aim: g.spawn }
     for (let i = 0; i < 180; i++) step(g, input)
-    Object.assign(g.player, { x: win.x - 0.45, y: win.y })
+    Object.assign(g.player, out)
     return {
       notice: g.notice,
-      id: g.props.find((b) => b.kind === 'bed' && b.x === at.x && b.y === at.y)?.id,
-      at,
+      id: g.props.findLast((b) => b.kind === 'bed' && Math.hypot(b.x - at.x, b.y - at.y) < 0.8)?.id,
+      side,
     }
   })
   expect(outside.notice).toBe('寝具を設置した')
@@ -191,9 +216,9 @@ test('窓越しには寝具を使わず、部屋に入ってから帰還先に�
   expect(await page.evaluate(() => !!(window.road.player.rest || window.road.player.bed))).toBe(
     false,
   )
-  await page.evaluate((at) => {
-    Object.assign(window.road.player, { ...at, x: at.x + 1.1 })
-  }, outside.at)
+  await page.evaluate((side) => {
+    Object.assign(window.road.player, side)
+  }, outside.side)
   await inspect()
   await page.screenshot({ path: info.outputPath('inside.png') })
   await click('ここを帰還先にする')

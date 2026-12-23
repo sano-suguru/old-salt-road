@@ -15,6 +15,8 @@ test('四日目の夜、取水を30分止め、石床から坑口へ戻る様子
     let g = start(valley518(), 518, '工兵')
     const beast = () => g.actors.find((a) => a.name === 'バジリスク')!
     const gate = () => g.props.find((b) => b.name === '取水板')!
+    // 夜の死者は別の試験で扱う。ここではバジリスクの行き来だけを見る。
+    g.actors = g.actors.filter((a) => a.name === 'バジリスク')
     g.tick = 262232
     g.time = 260185.6
     Object.assign(g.player, { x: 2500.1, y: 514 })

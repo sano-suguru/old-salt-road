@@ -27,7 +27,9 @@
 
 | 変更対象               | 再現方法                                                                                                                                                                                                                                                  |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 生成、鍵、経路探索     | `pnpm test tests/worldOrder.test.ts tests/church.test.ts tests/land.test.ts` で生成順、鍵の配置、開始地点からの到達性を検証します。                                                                                                                       |
+| 生成、鍵、経路探索     | `pnpm test tests/worldOrder.test.ts tests/church.test.ts tests/land.test.ts tests/settlement.test.ts` で生成順、鍵の配置、開始地点からの到達性、建物の並びと損傷の差を検証します。1,000シードは `pnpm test:seeds` で検証します。                          |
+| 地形と音を出す物       | `pnpm test tests/going.test.ts tests/alarms.test.ts tests/happenings.test.ts` で地形ごとの速度・足音・発見距離、枝や陶器などの音、一度だけの出来事の保存を検証します。                                                                                    |
+| 地下と構図             | `pnpm test tests/depths.test.ts tests/framing.test.ts` で入口と別の出口、鍵と内側から開く戸、行き止まりと、構図を使う場所でのカメラの位置と距離を検証します。                                                                                             |
 | 攻撃、音、クラス補正   | `pnpm test tests/cadence.test.ts tests/bridgeCombat.test.ts tests/hearing.test.ts` で30・60・120 fpsの入力、命中 tick、聴覚判定を比較します。                                                                                                             |
 | 敵AI                   | `pnpm test tests/hazards.test.ts tests/encounters.test.ts` で接触前後のロードを検証します。`pnpm test:wildlife` と `pnpm test:proof hazards.gallery.ts nearview.gallery.ts` で動作、攻撃予告、字幕を確認します。                                          |
 | 昼と夜                 | `pnpm test tests/nightfall.test.ts` で昼の行動、鐘、侵入、起き上がり、弔い、流入、傷、ロード後の一致を検証します。`pnpm test:look nightfall.gallery.ts` で同じ村の昼の作業、籠城、覗き、見送り、幻の画像を確認します。                                    |

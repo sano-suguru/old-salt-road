@@ -101,7 +101,12 @@ test('寝具の頭上で屋根が落ち、死亡袋から手斧と資材を取�
     const id = await setup.evaluate(
       ({ g }, kind) =>
         g.props
-          .find((p) => p.kind === 'bag' && p.items.some((s) => s.item === kind))
+          .find(
+            (p) =>
+              p.kind === 'bag' &&
+              Math.hypot(p.x - g.player.x, p.y - g.player.y) < 3 &&
+              p.items.some((s) => s.item === kind),
+          )
           ?.items.find((s) => s.item === kind)?.id,
       item,
     )

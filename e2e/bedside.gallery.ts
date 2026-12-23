@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { test } from './turn'
+import { front, test } from './turn'
 
 test('農家で横になり、視点を回して寝具と荷物、起きる操作を確かめる', async ({ page }, info) => {
   await page.clock.install()
@@ -18,10 +18,8 @@ test('農家で横になり、視点を回して寝具と荷物、起きる操�
   await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
   // 省略した井戸・台所の手順は配布版の settle.release から続けて調べる。
-  await page.evaluate(() => {
-    const g = window.road
-    Object.assign(g.player, { x: 511.52, y: 1500.31 })
-  })
+  const spot = await front(page, 'D-h0-33')
+  await page.evaluate((p) => Object.assign(window.road.player, p), spot)
   await step()
   await page.keyboard.press('e')
   await shot('menu')

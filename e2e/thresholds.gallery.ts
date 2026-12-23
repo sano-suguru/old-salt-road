@@ -75,7 +75,8 @@ test('貯炭庫、地下牢、坑道、水門への八つの入口を踏んで�
           guard: false,
           attack: false,
         }
-        for (let i = 0; i < 23; i++) step(g, path)
+        // 沼地の口だけは泥に足を取られ、同じ距離に長くかかる。
+        for (let i = 0; i < 40 && distance(p, stairs) > 1.35; i++) step(g, path)
         if (distance(p, stairs) > 1.4 || !reach(g).includes(stairs))
           throw Error('手が届かない ' + label + ' ' + JSON.stringify(pos(p)))
         for (const k of quick ? [24] : [24, 16, 12])

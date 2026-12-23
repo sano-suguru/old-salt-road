@@ -4,7 +4,7 @@ import { at } from '../src/world/terrain'
 
 const cell = 0.5
 const body = 0.36
-const around = [
+const steps = [
   [1, 0],
   [-1, 0],
   [0, 1],
@@ -78,7 +78,7 @@ export function plan(g: Land, from: Pos, to: Pos, avoid: Pos[] = [], berth = 0):
       }
       return path
     }
-    for (const [dx, dy] of around) {
+    for (const [dx, dy] of steps) {
       const i = n.i + dx,
         j = n.j + dy
       const p = point(i, j)
@@ -92,8 +92,8 @@ export function plan(g: Land, from: Pos, to: Pos, avoid: Pos[] = [], berth = 0):
   throw Error('道がない ' + JSON.stringify([pos(from), pos(to)]))
 }
 
-// 物の前で操作できる立ち位置。from から歩いて着ける所を選び、戸の向こう側は除く。
-export function beside(g: Land, b: Prop, from: Pos, r = 1.1): Pos {
+// 物の周りで、手が届き体の入る所。
+function around(g: Land, b: Prop, r: number) {
   const spots: Pos[] = []
   for (const extra of [0, 0.2, 0.4])
     for (let i = 0; i < 16; i++) {
@@ -102,14 +102,23 @@ export function beside(g: Land, b: Prop, from: Pos, r = 1.1): Pos {
         y = Math.sin(a) * (b.h / 2 + r + extra - 0.4)
       const p = at(b.x + x, b.y + y, b.floor)
       const wall = barrier(g, p, b, 'sight')
-      const room = inside(g, p)
-      if (
-        !blocked(g, p, body) &&
-        (!wall || wall === b) &&
-        (!room || room === inside(g, from) || room.id !== b.house || b.kind !== 'door')
-      )
-        spots.push(p)
+      if (!blocked(g, p, body) && (!wall || wall === b)) spots.push(p)
     }
+  return spots
+}
+// 歩く手順を省く時の立ち位置。家の中の物なら、同じ部屋の側に立つ。
+export function stand(g: Land, b: Prop, r = 0.9, ok?: (p: Pos) => boolean): Pos {
+  const room = inside(g, b)
+  const spots = around(g, b, r).filter((p) => (!b.house || inside(g, p) === room) && (!ok || ok(p)))
+  if (!spots.length) throw Error('前に立てない ' + b.id)
+  return spots.reduce((a, p) => (distance(p, room ?? b) < distance(a, room ?? b) ? p : a))
+}
+// 物の前で操作できる立ち位置。from から歩いて着ける所を選び、戸の向こう側は除く。
+export function beside(g: Land, b: Prop, from: Pos, r = 1.1): Pos {
+  const spots = around(g, b, r).filter((p) => {
+    const room = inside(g, p)
+    return !room || room === inside(g, from) || room.id !== b.house || b.kind !== 'door'
+  })
   spots.sort((p, q) => distance(p, from) - distance(q, from))
   for (const p of spots) {
     try {

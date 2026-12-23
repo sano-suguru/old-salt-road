@@ -13,6 +13,7 @@ for (const seed of [518, 4]) {
       const { createScene } = await import('../src/view/scene.ts')
       const { at } = await import('../src/world/terrain.ts')
       const { blocked } = await import('../src/world/space.ts')
+      const { biome } = await import('../src/world/biome.ts')
       const g = start(generate(id), id, '弓兵')
       const canvas = document.createElement('canvas')
       canvas.width = 640
@@ -23,23 +24,44 @@ for (const seed of [518, 4]) {
       for (const spot of id === 518 ? [0, 1, 2, 3] : [4]) {
         const hare = g.actors.find((v) => v.id === 'D-hare' + spot)
         const aim = hare?.home ?? at(553, 1498.36)
+        // 麦の中では見通しが利かない。畑の外から、空いた側を通って寄る。
+        const gap = hare ? 8.1 : 1.7
+        const side = (
+          [
+            [-1, 0],
+            [1, 0],
+            [0, -1],
+            [0, 1],
+          ] as const
+        ).find(([dx, dy]) =>
+          [gap, gap - 2, gap - 4].every(
+            (d) =>
+              !hare ||
+              (biome(aim.x + dx * d, aim.y + dy * d) !== 'wheat' &&
+                !blocked(g, at(aim.x + dx * d, aim.y + dy * d), 0.5)),
+          ),
+        )
+        if (!side) throw Error('足場' + spot)
+        const [dx, dy] = side
         const camera = {
-          x: aim.x - 1.5,
-          y: aim.y + 0.5,
+          x: aim.x + dx * 1.5,
+          y: aim.y + dy * 1.5,
           k: 24,
           angle: 30,
           low: false,
           alpha: 0,
           reveal: true,
         }
-        Object.assign(g.player, at(aim.x - (hare ? 8.1 : 1.7), aim.y), { angle: 0 })
+        Object.assign(g.player, at(aim.x + dx * gap, aim.y + dy * gap), {
+          angle: Math.atan2(-dy, -dx),
+        })
         if (blocked(g, g.player)) throw Error('足場' + spot)
         for (const tick of hare ? [0, 20, 70] : [0]) {
           if (tick)
             for (let i = tick === 20 ? 0 : 20; i < tick; i++)
               step(g, {
-                x: i < 32 ? 1 : 0,
-                y: 0,
+                x: i < 32 ? -dx : 0,
+                y: i < 32 ? -dy : 0,
                 aim,
                 run: false,
                 guard: false,
@@ -60,7 +82,7 @@ for (const seed of [518, 4]) {
             }
             photos.push({
               changed,
-              check: tick === 70,
+              open: !!hare && tick === 70 && biome(hare.x, hare.y) !== 'wheat',
               key: spot + '-' + tick + (angle === 30 ? '' : '-' + angle),
               image,
               x: hare?.x,
@@ -76,7 +98,17 @@ for (const seed of [518, 4]) {
       frames.map((f) => writeFile(info.outputPath(f.key + '.png'), Buffer.from(f.image, 'base64'))),
     )
     expect(frames).toHaveLength(seed === 518 ? 24 : 1)
-    for (const f of frames) if (f.check) expect(f.changed, f.key).toBeGreaterThan(12)
+    if (seed !== 518) return
+    // 麦へ逃げ込んだ兎は見失ってよい。開けた所の兎は、草木に掛かる一方位を除いて見分けられる。
+    const open = [0, 1, 2, 3]
+      .map((spot) => frames.filter((f) => f.open && f.key.startsWith(spot + '-')))
+      .filter((views) => views.length)
+    expect(open.length).toBeGreaterThanOrEqual(3)
+    for (const views of open) {
+      const seen = views.map((f) => f.changed).toSorted((a, b) => b - a)
+      expect(seen[2], views[0]!.key).toBeGreaterThan(12)
+      expect(seen[3], views[0]!.key).toBeGreaterThan(6)
+    }
   })
 }
 

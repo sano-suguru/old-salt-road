@@ -56,7 +56,8 @@ test('教会西の段丘から土へ矢を射て坂下で拾う', async ({ page 
   const pos = projection(30, 24).project(-2, 0, -0.85)
   await page.mouse.move(640 + pos.x * scale, 360 + pos.y * scale)
   await page.mouse.down({ button: 'right' })
-  await run(5)
+  // 教会の前では画面が奥へ寄っている。構えて通常の画面へ戻るのを待つ。
+  await run(30)
   await page.mouse.click(640 + pos.x * scale, 360 + pos.y * scale)
   await page.mouse.up({ button: 'right' })
   await run(1)

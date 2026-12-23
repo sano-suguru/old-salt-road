@@ -71,7 +71,8 @@ test('林の木陰と空き地を歩き、軽量と通常の遠景を往復す�
       if (blocked(g, p)) throw Error('足場 ' + name)
       for (let i = 0; i < 80; i++)
         step(g, { x: dx, y: dy, aim: p, run: false, attack: false, guard: false, push: false })
-      if (Math.hypot(p.x - x, p.y - y) < 4.9) throw Error('進路 ' + name)
+      // 沼地では泥に足を取られ、進みが遅い。
+      if (Math.hypot(p.x - x, p.y - y) < (name === 'wet' ? 3.8 : 4.9)) throw Error('進路 ' + name)
       const before = JSON.stringify(g)
       const capture = (low: boolean, label?: string, a: number = angle, scale: number = k) => {
         show(g, { x: p.x, y: p.y, k: scale, angle: a, alpha: 0, reveal: true, low })

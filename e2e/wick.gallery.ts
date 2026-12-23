@@ -57,14 +57,22 @@ test('雨の納屋で松明を左手に持ち、軒から灯だけを出し入�
     const { uid } = await import('../src/game/model.ts')
     const { roofline } = await import('../src/game/roofline.ts')
     const { blocked } = await import('../src/world/space.ts')
+    const { covered } = await import('../src/world/rain.ts')
     const g = window.road,
       p = g.player
-    const barn = g.houses.find((h) => h.id.startsWith('D-') && h.name === '納屋')!
-    const edge = barn.x + roofline(barn).run
-    const at = [0, 1, -1, 2, -2, 3, -3]
-      .map((n) => n + barn.y)
-      .find((y) => [-0.13, 0.16].every((d) => !blocked(g, { x: edge + d, y, floor: 0 })))
-    if (at === undefined) throw Error('納屋の軒下に立てない')
+    // 隣の家の軒が重ならず、雨の当たる所まで一歩で出られる納屋を選ぶ。
+    const spot = g.houses
+      .filter((h) => h.id.startsWith('D-') && h.name === '納屋' && roofline(h).north)
+      .flatMap((h) =>
+        [0, 1, -1, 2, -2, 3, -3].map((n) => ({ edge: h.x + roofline(h).run, at: h.y + n })),
+      )
+      .find(
+        ({ edge: x, at: y }) =>
+          [-0.13, 0.16].every((d) => !blocked(g, { x: x + d, y, floor: 0 })) &&
+          !covered(g, { x: x + 0.8, y, floor: 0 }),
+      )
+    if (!spot) throw Error('納屋の軒下に立てない')
+    const { edge, at } = spot
     Object.assign(p, { x: edge - 0.13, y: at })
     Object.assign(g, { tick: 10800, time: 19 * 3600, weather: '晴れ', noises: [] })
     for (const i of [0, 1]) {

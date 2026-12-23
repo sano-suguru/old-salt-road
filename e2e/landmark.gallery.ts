@@ -160,6 +160,7 @@ for (const route of ['石橋', '浅瀬', '街道']) {
     // 見通せる距離の外でも、町へ入る前に塔の先か鐘のどちらかが闇の中に見分けられる。
     for (const { name, k, cross, bowl } of towers)
       if (/^(bridge|east)-\d+-\d+-(day|fog)$/.test(name))
-        expect(cross + bowl, name).toBeGreaterThan(k * k * 0.1)
+        // 最も寄った画面では鐘が下端の外になり、屋根の十字架だけが目印になる。
+        expect(cross + bowl, name).toBeGreaterThan(k * k * (bowl ? 0.1 : 0.06))
   })
 }

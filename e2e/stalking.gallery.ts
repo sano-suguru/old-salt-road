@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 import { test } from './turn'
 import { writeFile } from 'node:fs/promises'
 
-test('炭焼き林で左から追う具足の音を消音でも読み続ける', async ({ page }, info) => {
+test('炭焼き林で追ってくる具足の音を消音でも読み続ける', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.addInitScript(() =>
     localStorage.setItem(
@@ -97,7 +97,11 @@ test('炭焼き林で左から追う具足の音を消音でも読み続ける',
   expect(finish.guard).toBe(true)
   expect(finish.hp).toBe(100)
   expect(finish.chasing).toBeGreaterThanOrEqual(2)
-  expect(samples.some((s) => s.text === '左奥・具足の音')).toBe(true)
-  expect(samples.some((s) => s.text === '左手前・具足の音')).toBe(true)
-  expect(samples.slice(13).every((s) => !!s.text)).toBe(true)
+  // 近づくにつれて、奥から手前へ読みが変わる。
+  const heard = (place: string) => samples.findIndex((s) => s.text?.startsWith(place))
+  const far = heard('右奥'),
+    close = heard('右手前')
+  expect(far).toBeGreaterThanOrEqual(0)
+  expect(close).toBeGreaterThan(far)
+  expect(samples.slice(18).every((s) => !!s.text)).toBe(true)
 })

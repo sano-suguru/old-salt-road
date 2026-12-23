@@ -124,7 +124,10 @@ test('保存を直列化し、破損・書込中断を経ても正常な世代�
   })
 })
 
-test('保存した世界を復元し、他タブで更新・削除・再作成した世界を保護する', async ({ page, context }) => {
+test('保存した世界を復元し、他タブで更新・削除・再作成した世界を保護する', async ({
+  page,
+  context,
+}) => {
   await context.route('**/save-test.html', (route) =>
     route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>世代の照合</title>' }),
   )
@@ -204,7 +207,7 @@ test('保存した世界を復元し、他タブで更新・削除・再作成�
     const store: typeof import('../src/save/store') = await import(path)
     return [(await store.load(1)).tick, (await store.load(2)).generatorVersion]
   })
-  expect(read).toEqual([0, 2])
+  expect(read).toEqual([0, generatorVersion])
 })
 
 test('起動時の容量不足でも前の記録を書き出せる', async ({ page }, info) => {
