@@ -11,3 +11,5 @@
 `tests/shelter.test.ts` は同じ家と当事者だけを抜き出し、短弓は被弾直後、同時打撃は命中の1刻前からの再開で全状態を比較する。保存項目の追加や既存の日付の書き換えはない。
 
 `docker-init -s -- pnpm queue --cpu test:quick tests/shelter.test.ts tests/life.test.ts tests/exchange-source.test.ts tests/impacts.test.ts tests/retort.test.ts` で62件を通過。変更前は追加4件のうち日付、避難時間、同時の加害の3件に失敗した。
+
+Chromiumでも `pnpm queue --turns test:look shelter.e2e.ts barter.gallery.ts -g '渡守を剣先|初めて会う'` の2件を確認。3人との初めの会話と交換、窓越しの会話、夕方の施錠と剣先の警告を操作した。日付の境目と同時打撃はCPUで判定した。
