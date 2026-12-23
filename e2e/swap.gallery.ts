@@ -49,6 +49,12 @@ test('06・10A　小刀の補修先を見分け、木盾を背に回して短弓
   expect(
     await choices.evaluateAll((rows) => rows.every((b) => b.scrollWidth <= b.clientWidth + 1)),
   ).toBe(true)
+  await click('持ち物')
+  await click('短弓')
+  await expect(page.locator('.bag-info')).toContainText('両手に装備')
+  await expect(page.locator('.bag-info')).toContainText('小刀→袋')
+  await expect(page.locator('.bag-info')).toContainText('木盾→背')
+  await shot('preview')
   await key('Escape')
   await key('r')
   await key('Tab')

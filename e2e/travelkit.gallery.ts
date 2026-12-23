@@ -14,6 +14,14 @@ test('06A・10・10A　小窓で装備の行き先と受け渡しを確かめる
   const key = (k: string) => page.keyboard.press(k)
   const shot = async (name: string) => {
     await page.clock.fastForward(40)
+    const overflow = await page
+      .locator(
+        '.bags,.bag-details,.bag-info,.bag-controls,.bag-lists section:first-child .bag-list',
+      )
+      .evaluateAll((elements) =>
+        elements.map((e) => [e.scrollHeight - e.clientHeight, e.scrollWidth - e.clientWidth]),
+      )
+    expect.soft(Math.max(...overflow.flat()), name).toBeLessThanOrEqual(1)
     await page.screenshot({ path: info.outputPath(name + '.png') })
   }
   await click('世界を選ぶ')
@@ -26,7 +34,14 @@ test('06A・10・10A　小窓で装備の行き先と受け渡しを確かめる
   const details = page.locator('.bag-info')
   await key('Tab')
   await click('木盾')
+  await expect(details).toContainText('正面120°')
+  await expect(details).toContainText('持久力を15消費')
+  await expect(details).toContainText('外すと背へ')
+  await expect(controls).toContainText('置くと 7.3 kg')
+  await shot('shield')
   await click('外す')
+  await expect(page.locator('.bag-load')).toContainText('10.5 kg')
+  await expect(page.locator('button[data-id="start-shield"]')).toContainText('背木盾')
   await click('片手剣')
   await expect(btn('外す')).toBeDisabled()
   await expect(details).toContainText('背がふさがっている')
@@ -49,6 +64,10 @@ test('06A・10・10A　小窓で装備の行き先と受け渡しを確かめる
     const g = window.road
     const chest = g.props.find((p) => p.id === 'D-reserves')!
     Object.assign(g.player, { x: chest.x, y: chest.y + 1, floor: chest.floor })
+    chest.items.push(stack('test-mail', 'mail'), stack('test-bow', 'bow'), {
+      ...stack('test-buckler', 'buckler'),
+      wear: 0,
+    })
     g.player.items.push({
       ...stack('torch-example', 'torch'),
       slot: 'off',
@@ -60,8 +79,30 @@ test('06A・10・10A　小窓で装備の行き先と受け渡しを確かめる
   await shift('松明')
   await expect(details).toContainText('消すと再点火不可')
   await expect(btn('消す')).toBeEnabled()
-  await click('預ける')
+  await click('木盾')
+  await expect(details).toContainText('副手に装備')
+  await expect(details).toContainText('松明→袋（再点火不可）')
+  await shot('torch')
+  await click('装備')
   await expect(page.locator('button[data-id="torch-example"]')).toContainText('使用済み')
+  await click('小盾')
+  await expect(details).toContainText('破損中')
+  await expect(details).toContainText('副手　木盾')
+  await shot('broken')
+  await click('鎖帷子')
+  await expect(details).toContainText('直撃を7軽減')
+  await expect(details).toContainText('厚い上着　直撃を3軽減')
+  await expect(controls).toContainText('移動後 18 kg')
+  await shot('mail')
+  await click('取る')
+  await click('鎖帷子')
+  await expect(details).toContainText('厚い上着→袋')
+  await shot('replace')
+  await click('装備')
+  await expect(page.locator('.bag-load')).toContainText('18 kg')
+  await expect(page.locator('.bag-list').nth(1)).toContainText('厚い上着')
+  await shift('麻服')
+  await expect(controls).toContainText('防具の下に麻服か粗衣が要る')
   // 弓兵の初期装備に予備の松明を追加。
   await page.evaluate(async () => {
     const { stack, kit } = await import('../src/game/catalog.ts')

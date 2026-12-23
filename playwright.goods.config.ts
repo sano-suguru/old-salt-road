@@ -24,6 +24,7 @@ export default defineConfig({
     'last-chime.gallery.ts',
     'vespers.gallery.ts',
     'swap.gallery.ts',
+    'travelkit.gallery.ts',
     'shears.gallery.ts',
     'refill.gallery.ts',
     'drink.gallery.ts',

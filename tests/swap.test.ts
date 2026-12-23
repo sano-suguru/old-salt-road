@@ -15,6 +15,7 @@ import {
   work,
 } from '../src/game/items'
 import { outfit } from '../src/game/inventory'
+import { supplyNote } from '../src/ui/supplies'
 import { savedVillage } from './saveFixture'
 
 function archer(shield = 'shield') {
@@ -54,7 +55,10 @@ test('06・10　弓を背から抜くとき小刀を袋にしまい、空いた�
 test('06・24A　小盾が破損していても袋の最終枠は使える。空きなしなら構えも装備も変えない', () => {
   const g = archer('buckler')
   const items = g.player.items
-  items.find((s) => s.id === 'guard')!.wear = 0
+  const guard = items.find((s) => s.id === 'guard')!
+  expect(supplyNote(g, guard)).toBe('残28')
+  guard.wear = 0
+  expect(supplyNote(g, guard)).toBe('破損')
   items.push(stack('tool', 'mallet'), stack('chip', 'whetstone'), stack('tinder', 'flint'))
   expect(slots(items)).toBe(capacity(items))
   const before = structuredClone(items)
@@ -168,4 +172,15 @@ test('06A・10　手が塞がる品の名前と、長物を掛けられない背
   transfer(g, 'board', shelf)
   expect(g.notice).toBe('主手がふさがっている')
   expect(p.items.find((s) => s.slot === 'hand')?.item).toBe('knife')
+})
+
+test('06A　棚に預ける、持ち帰る、足元に置く操作を通知でも区別する', () => {
+  const g = savedVillage()
+  const shelf = g.props[0]!
+  transfer(g, 'start-shield', shelf)
+  expect(g.notice).toBe('木盾×1を預けた')
+  transfer(g, 'start-shield', shelf)
+  expect(g.notice).toBe('木盾×1を取った')
+  transfer(g, 'start-shield', null)
+  expect(g.notice).toBe('木盾×1を置いた')
 })
