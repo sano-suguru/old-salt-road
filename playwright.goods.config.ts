@@ -29,6 +29,7 @@ export default defineConfig({
     'woodpile.gallery.ts',
     'nets.gallery.ts',
     'flour.gallery.ts',
+    'milling.gallery.ts',
     'mortuary.gallery.ts',
   ],
   outputDir: 'coverage/goods',

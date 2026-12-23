@@ -1,4 +1,4 @@
-import { harvestHint, harvestLoad, type Option } from './game/life'
+import { harvestHint, harvestLoad } from './game/life'
 import { restTime } from './ui/rest'
 import { itemIcon } from './ui/itemIcon'
 import { inscription } from './ui/inscription'
@@ -18,6 +18,7 @@ import { cover } from './ui/cover'
 import { settings, binding, keyName, options, persist } from './ui/settings'
 import { chooseJob, download, title } from './ui/start'
 import { area, button, clock, element, menu, panel } from './ui/dom'
+import { examine } from './ui/examine'
 import { bags } from './ui/bags'
 import { map } from './ui/map'
 import {
@@ -27,7 +28,6 @@ import {
   pile,
   reach,
   subject,
-  subjects,
   waterOption,
 } from './ui/interact'
 import { step, respawn, waterEdge } from './game/simulation'
@@ -456,14 +456,6 @@ function inventory(container: Prop | null = null) {
   box = container
   refreshPanel = bags(game, box, close)
 }
-function describeWater(item: HTMLButtonElement, action: Option) {
-  if (action.detail) {
-    item.append(element('small', action.detail, 'water-note'))
-    item.ariaDescription = action.detail
-    item.disabled = !!action.disabled
-  }
-}
-
 function interact(long: boolean) {
   if (!game) return
   const g = game,
@@ -520,71 +512,30 @@ function interact(long: boolean) {
   }
   close()
   pane = 'choices'
-  const d = panel('調べる', close)
-  let count = 0
-  const headings = subjects(g, near, angle)
-  for (const [index, t] of near.entries()) {
-    const list = choices(g, t, inventory)
-    if (!list.length) continue
-    if (!('kind' in t) && canTrade(g, t)) traders.push(t)
-    count++
-    const name = headings[index]!
-    d.append(element('h3', name))
-    const group = element('div', '', 'choices')
-    group.role = 'group'
-    group.ariaLabel = name
-    for (const a of list) {
-      const item = button(a.name, () => {
-        close()
-        if (!reach(g).includes(t)) {
-          notify(g, '手が届かない')
-          return
-        }
-        const floor = g.player.floor
-        a.start()
-        if (a.move && 'kind' in t) {
-          building = a.move
-          moving = t
-          turn = 0
-        }
-        if (a.risk && work(g)?.name === a.name) risk = a.risk
-        if (floor !== g.player.floor) {
-          reset(true)
-          cx = g.player.x
-          cy = g.player.y
-        }
-      })
-      describeWater(item, a)
-      if (a.risk) {
-        d.classList.add('dismantle')
-        item.classList.add('red')
-        const show = () => {
-          risk = a.risk
-        }
-        const hide = () => {
-          if (risk === a.risk) risk = undefined
-        }
-        item.addEventListener('pointerenter', show)
-        item.addEventListener('focus', show)
-        item.addEventListener('pointerleave', hide)
-        item.addEventListener('blur', hide)
-      }
-      group.append(item)
-    }
-    d.append(group)
-  }
-  if (river) {
-    const item = button(river.name, () => {
+  refreshPanel = examine(g, near, river, angle, {
+    open: inventory,
+    close,
+    traders,
+    highlight: (parts) => {
+      risk = parts
+    },
+    choose(t, a) {
       close()
-      river.start()
-    })
-    describeWater(item, river)
-    d.append(item)
-  }
-  if (!count && !river) {
-    close()
-    notify(g, 'もう少し近づく')
-  }
+      const floor = g.player.floor
+      a.start()
+      if (a.move && 'kind' in t) {
+        building = a.move
+        moving = t
+        turn = 0
+      }
+      if (a.risk && work(g)?.name === a.name) risk = a.risk
+      if (floor !== g.player.floor) {
+        reset(true)
+        cx = g.player.x
+        cy = g.player.y
+      }
+    },
+  })
 }
 function buildMenu() {
   pane = 'build'
