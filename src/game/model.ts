@@ -152,7 +152,7 @@ export type Land = {
   roads: { points: Pos[]; cart: boolean }[]
   spawn: Pos
 }
-export type Noise = Pos & { tick: number; name: string; radius: number }
+export type Noise = Pos & { tick: number; name: string; radius: number; prior?: boolean }
 export type Shot = Pos & {
   dx: number
   dy: number

@@ -20,6 +20,7 @@ export default defineConfig({
     'bedside.gallery.ts',
     'dry-bedding.gallery.ts',
     'heirloom.gallery.ts',
+    'last-chime.gallery.ts',
     'swap.gallery.ts',
     'shears.gallery.ts',
     'refill.gallery.ts',

@@ -140,6 +140,9 @@ export function respawn(g: Game, job: Job) {
     notify(g, '安全な帰還先が見つからない')
     return
   }
+  // 同じ刻に次の旅人が鐘を鳴らせる。既にあった分だけ区別して、
+  // 敵の聞き取りや地面に残る水しぶきのための履歴は消さない。
+  for (const n of g.noises) n.prior = true
   g.player = player(job, at, true)
   traceStep(g.visited, at)
   if (bed) g.player.bed = bed.id

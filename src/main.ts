@@ -757,7 +757,13 @@ function defeat(g: Game, first = false) {
       '同じ世界に戻る',
       () => {
         respawn(g, job())
-        if (g.player.hp > 0) resume()
+        if (g.player.hp > 0) {
+          hintUntil = 0
+          cx = g.player.x
+          cy = g.player.y
+          restoreAudio(g, angle, 'respawn')
+          resume()
+        }
       },
       'gold',
     ),
