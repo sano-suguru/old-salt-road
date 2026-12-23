@@ -9,7 +9,7 @@ test('林の木陰と空き地を歩き、軽量と通常の遠景を往復す�
     const { start, step } = await import('../src/game/simulation.ts')
     const { valley518 } = await import('../tests/valleyFixture.ts')
     const { compose } = await import('../src/view/scene.ts')
-    const { pipeline } = await import('../src/view/batch.ts')
+    const { pipeline } = await import('../src/view/pipeline.ts')
     const { blocked } = await import('../src/world/space.ts')
     const { album, monitor, luma } = await import('./frames.ts')
     const canvas = document.createElement('canvas')
@@ -20,10 +20,10 @@ test('林の木陰と空き地を歩き、軽量と通常の遠景を往復す�
       out = monitor(gl),
       draw = pipeline(gl)
     let quads = 0
-    const show = compose((...args) => {
-      const background = args[7]
-      if (background) quads = background.count + (background.planes?.count ?? 0)
-      draw(...args)
+    const show = compose((frame) => {
+      const { background } = frame
+      if (background) quads = background.batch.count + background.batch.volumes.count
+      draw(frame)
     })
     // X軸に8 m離れた地面は16 px/m、30度で右に111画素、下へ37画素。
     // 内部画面は左下原点。重なる全画素で輝度の相関を測る。
@@ -33,13 +33,16 @@ test('林の木陰と空き地を歩き、軽量と通常の遠景を往復す�
         aa = 0,
         bb = 0,
         ab = 0
-      const width = 640 - 111,
+      const width = 640 - 114,
         height = 360 - 37,
         n = width * height
       for (let y = 37; y < 360; y++)
         for (let x = 0; x < width; x++) {
-          const u = luma(image[y * 640 + x]!),
-            v = luma(image[(y - 37) * 640 + x + 111]!)
+          // 視界の縁の暗がりは絵の繰り返しではない。隣との差だけを比べる。
+          const i = y * 640 + x,
+            j = i - 37 * 640 + 111
+          const u = luma(image[i]!) - luma(image[i + 3]!),
+            v = luma(image[j]!) - luma(image[j + 3]!)
           a += u
           b += v
           aa += u * u
@@ -52,7 +55,7 @@ test('林の木陰と空き地を歩き、軽量と通常の遠景を往復す�
     const visits: Record<string, { normal: number; low: number; x: number; y: number }> = {}
     for (const [name, x, y, dx, dy, k, angle] of [
       ['kiln', 454, 460, 1, 0, 16, 30],
-      ['lodge', 435, 468, -1, 0, 12, 210],
+      ['lodge', 435, 468, -1, 0, 20, 210],
       ['nest', 428, 466, -0.5, -0.866, 24, 30],
       ['road', 420, 905, 0, -1, 16, 120],
       ['willow', 2100, 1606, 1, 0, 16, 30],
@@ -71,7 +74,7 @@ test('林の木陰と空き地を歩き、軽量と通常の遠景を往復す�
       if (Math.hypot(p.x - x, p.y - y) < 4.9) throw Error('進路 ' + name)
       const before = JSON.stringify(g)
       const capture = (low: boolean, label?: string, a: number = angle, scale: number = k) => {
-        show(g, { x: p.x, y: p.y, k: scale, angle: a, alpha: 0, low })
+        show(g, { x: p.x, y: p.y, k: scale, angle: a, alpha: 0, reveal: true, low })
         const image = out()
         if (label) scene.record(label, gl, image)
         return image
@@ -81,7 +84,7 @@ test('林の木陰と空き地を歩き、軽量と通常の遠景を往復す�
       if (['north', 'field', 'wet'].includes(name)) grass.push(repeats(regular))
       capture(true, name + '-low')
       visits[name] = { normal, low: quads, x: p.x, y: p.y }
-      if (name === 'nest') for (const a of [120, 210, 300]) capture(false, name + a, a, 16)
+      if (name === 'nest') for (const a of [120, 210, 300]) capture(false, name + a, a, 20)
       const back = capture(false)
       if (regular.some((value, i) => back[i] !== value)) throw Error('復帰 ' + name)
       if (JSON.stringify(g) !== before) throw Error('状態 ' + name)

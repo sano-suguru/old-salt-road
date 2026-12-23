@@ -20,7 +20,7 @@ test('壊れた盾と短弓、振りかぶり中に持ち替えた大剣', async
     const g = room(),
       p = g.player
     const save = (name: string) => {
-      draw(g, { ...spawn, k: 24, angle: 30, low: false, alpha: 0, aim: input.aim })
+      draw(g, { ...spawn, k: 24, angle: 30, low: false, alpha: 0, reveal: true, aim: input.aim })
       images.push({ name, aiming: !!missile(p), image: canvas.toDataURL().split(',')[1]! })
     }
     const cover = { ...stack('wood', 'shield'), slot: 'off' as const, wear: 1 }

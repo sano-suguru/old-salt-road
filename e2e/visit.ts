@@ -15,9 +15,36 @@ function target(text: string) {
   const m = /^([A-Za-z0-9_-]+)(?:@([^,]+),([^,]+))?$/.exec(text)
   if (!m || m[1]!.length > 80) throw Error('対象はIDかID@東,南 ' + text)
   const id = m[1]!
-  const dx = number(m[2] ?? (id === 'start' ? '0' : '-1.5'), -100, 100)
+  const dx = number(m[2] ?? (id === 'start' || id === 'field' ? '0' : '-1.5'), -100, 100)
   const dy = number(m[3] ?? '0', -100, 100)
   return { id, dx, dy }
+}
+// 一緒に写す敵や住民。例: 歩く死者@2,1:90;元衛兵@3,0
+function company(text: string) {
+  return text
+    .split(';')
+    .filter(Boolean)
+    .map((one) => {
+      const m =
+        /^([^@]+)@([^,]+),([^:!^#+*_]+)(?::([^!^#+*_]+))?(?:\^([\d.]+))?(!)?(\*)?(?:#(\d+))?(?:_(\d+))?(\+\d*)?$/.exec(
+          one,
+        )
+      if (!m) throw Error('同行者は名前@東,南:向き ' + one)
+      const fallen = m[10] === undefined ? undefined : number(m[10].slice(1) || '9000', 0, 9000)
+      return {
+        name: m[1]!,
+        dx: number(m[2]!, -30, 30),
+        dy: number(m[3]!, -30, 30),
+        face: number(m[4] ?? '0', -360, 360),
+        z: number(m[5] ?? '0', 0, 30),
+        moving: !!m[6],
+        // * は獣の姿、# は予備動作、_ は硬直の残りtick、+ は倒れてからのtick。
+        beast: !!m[7],
+        windup: number(m[8] ?? '0', 0, 200),
+        cooldown: number(m[9] ?? '0', 0, 200),
+        fallen,
+      }
+    })
 }
 export function visit(args: string[], draft = false) {
   const { values: v, positionals } = parseArgs({
@@ -29,14 +56,18 @@ export function visit(args: string[], draft = false) {
       hour: { type: 'string', default: '14' },
       weather: { type: 'string', default: '晴れ' },
       angle: { type: 'string', default: '30' },
-      scale: { type: 'string', default: '16' },
+      scale: { type: 'string', default: '24' },
+      face: { type: 'string', default: '45' },
+      with: { type: 'string', default: '' },
+      wear: { type: 'string', default: '' },
+      reveal: { type: 'boolean', default: false },
       low: { type: 'boolean', default: false },
     },
   })
   if (!positionals.length) throw Error('例　pnpm sketch D-town-0@4,1 D-town-1 --angle=30,210')
   const targets = positionals.map(target)
   const angles = list(v.angle, [30, 120, 210, 300])
-  const scales = list(v.scale, [12, 16, 24])
+  const scales = list(v.scale, [20, 24, 32, 40, 64, 96])
   const max = draft ? 4 : 48
   if (targets.length * angles.length * scales.length > max) throw Error('一度に' + max + '画面まで')
   const job = (['従士', '弓兵', '工兵', '修道騎士'] as const).find((j) => j === v.job)
@@ -51,6 +82,10 @@ export function visit(args: string[], draft = false) {
     weather,
     hour: number(v.hour, 0, 23.999),
     low: v.low,
+    face: number(v.face, -360, 360),
+    reveal: v.reveal,
+    company: company(v.with),
+    wear: v.wear.split(',').filter(Boolean),
     angles,
     scales,
     targets,

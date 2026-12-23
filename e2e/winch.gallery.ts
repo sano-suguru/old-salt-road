@@ -26,7 +26,7 @@ test('銅山の巻き上げ場を地上と坑道から見る', async ({ page }, 
       const before = world.player
       // 観察中だけ工兵とカメラを移す。見守る階で到着時刻を変えない。
       world.player = { ...before, x: box.x + 1.25, y: box.y, floor: box.floor }
-      draw(world, { x: box.x, y: box.y, angle: 30, k: 24, low: true, alpha: 0 })
+      draw(world, { x: box.x, y: box.y, angle: 30, k: 24, low: true, alpha: 0, reveal: true })
       const data = pixels()
       roll.record((top ? 'upper-' : 'lower-') + name, gl, data)
       world.player = before

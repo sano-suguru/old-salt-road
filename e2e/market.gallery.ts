@@ -55,6 +55,7 @@ for (const seed of [518, 0])
               angle,
               low: false,
               alpha: 0,
+              reveal: true,
             })
             shots.push({ name: id + '-' + angle, image: canvas.toDataURL().split(',')[1]! })
           }

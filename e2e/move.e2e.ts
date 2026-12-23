@@ -39,7 +39,7 @@ test('農家の木箱を空にし、移設の取消後に90度回して保存す
   async function choose() {
     await examine()
     await click('木箱を移す　6秒')
-    const target = projection(30, 16).project(1, -1.1, 0)
+    const target = projection(30, 32).project(1, -1.1, 0)
     await page.mouse.move(640 + target.x * 2, 360 + target.y * 2)
     await frames(1)
     await expect(page.locator('#notice')).toContainText('ホイールで回転')

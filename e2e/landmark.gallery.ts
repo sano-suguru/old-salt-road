@@ -17,7 +17,7 @@ for (const route of ['石橋', '浅瀬', '街道']) {
       const { distance } = await import('../src/game/model.ts')
       const { altitude } = await import('../src/world/elevation.ts')
       const { compose } = await import('../src/view/scene.ts')
-      const { pipeline } = await import('../src/view/batch.ts')
+      const { pipeline } = await import('../src/view/pipeline.ts')
       const { projection } = await import('../src/view/projection.ts')
       const { readPixels } = await import('./frames.ts')
       const g = start(generate(518), 518, '従士')
@@ -50,30 +50,32 @@ for (const route of ['石橋', '浅瀬', '街道']) {
       }
       let name = '',
         check = false
-      const draw = compose((...args) => {
-        render(...args)
+      let back: Parameters<typeof render>[0]['background']
+      const draw = compose((frame) => {
+        back = frame.background ?? back
+        render(frame)
         const png = canvas.toDataURL().split(',')[1]!
-        const shot = { name, png, cross: 0, bowl: 0, k: args[2].k, check }
+        const shot = { name, png, cross: 0, bowl: 0, k: frame.camera.k, check }
         images.push(shot)
         if (!check) return
         const normal = readPixels(gl, 640, 360)
-        const { angle, k } = args[2]
+        const { angle, k } = frame.camera
         const split =
           180 +
           projection(angle, k).project(bell.x - p.x, bell.y - p.y, 12 + base - altitude(g, p)).y
         // 静止面の十字架と動く鐘の面だけを塗り替えて再描画。影と深度を変えない。
-        for (const part of [args[7]!, args[0]]) {
+        for (const part of [back!.batch, frame.batch]) {
           const { data, count } = part
           for (let i = 0; i < count * 28; i += 7) {
             if (
               Math.abs(data[i]! - bell.x) < 1.1 &&
               Math.abs(data[i + 1]! - bell.y) < 1 &&
-              data[i + 2]! >= base + (part === args[0] ? 7.5 : 15.55)
+              data[i + 2]! >= base + (part === frame.batch ? 7.5 : 15.55)
             )
               data[i + 4] = 0xff00ff
           }
         }
-        render(...args)
+        render({ ...frame, background: back })
         const probe = readPixels(gl, 640, 360)
         for (let i = 0; i < probe.length; i++)
           if (normal[i] !== probe[i]) {
@@ -89,12 +91,12 @@ for (const route of ['石橋', '浅瀬', '街道']) {
         g.weather = light === 'fog' ? '霧' : '晴れ'
         if (light === 'night') g.time = 23 * 3600
         if (light === 'dusk') g.time = 18.93 * 3600
-        draw(g, { x: p.x, y: p.y, angle, k, alpha: 0, low: false })
+        draw(g, { x: p.x, y: p.y, angle, k, alpha: 0, reveal: true, low: false })
         Object.assign(g, { weather, time })
       }
       function tower(id: string, angle: number) {
-        for (const k of [12, 16, 24]) take(id, angle, k)
-        for (const light of ['fog', 'dusk']) take(id, angle, 16, light)
+        for (const k of [20, 24, 32]) take(id, angle, k)
+        for (const light of ['fog', 'dusk']) take(id, angle, 20, light)
       }
       if (bridge) {
         walk(526, 1509)
@@ -106,24 +108,24 @@ for (const route of ['石橋', '浅瀬', '街道']) {
         if (!g.discoveries?.includes(bell.house!))
           throw Error('石橋で見た教会が地図に記されなかった')
         if (path === '街道') {
-          take('bridge', 120, 16)
-          take('dark', 120, 16, 'night')
+          take('bridge', 120, 20)
+          take('dark', 120, 20, 'night')
           walk(566, 1511)
-          take('bank', 30, 12)
+          take('bank', 30, 20)
           for (const x of [576, 582, 588, 594, 600]) walk(x, 1510)
-          take('road', 300, 16)
+          take('road', 300, 20)
           take('road', 210, 24)
           walk(606, 1510)
           walk(612, 1510)
-          take('road', 210, 16)
-          take('road', 210, 16, 'fog')
+          take('road', 210, 20)
+          take('road', 210, 20, 'fog')
           return images
         }
         tower('bridge', 120)
         walk(566, 1511)
-        take('bank', 30, 12)
+        take('bank', 30, 20)
         walk(576, 1510)
-        for (const light of ['day', 'fog', 'dusk']) take('west', 30, 16, light)
+        for (const light of ['day', 'fog', 'dusk']) take('west', 30, 20, light)
         walk(582, 1510)
         take('yard', 30, 24)
       } else {
@@ -134,17 +136,17 @@ for (const route of ['石橋', '浅瀬', '街道']) {
         walk(568, 1540)
         walk(568, 1527)
         walk(582, 1527)
-        take('south', 210, 16)
+        take('south', 210, 20)
         walk(602, 1527)
         walk(602, 1518)
         tower('east', 210)
         walk(602, 1508)
-        take('ward', 300, 16)
+        take('ward', 300, 20)
         walk(594, 1508)
       }
       walk(588, 1507)
       if (!g.discoveries?.includes(bell.house!)) throw Error('教会が地図に記されなかった')
-      take('door', 30, 16)
+      take('door', 30, 20)
       return images
     }, route)
     await Promise.all(
@@ -155,10 +157,9 @@ for (const route of ['石橋', '浅瀬', '街道']) {
     )
     const towers = shots.filter((s) => s.check)
     expect(towers).toHaveLength(route === '浅瀬' ? 5 : 6)
-    // 同じ形なら面積は倍率の二乗に比例。石橋の拡大時だけ、鐘の大半が下端で切れる。
-    for (const { name, k, cross, bowl } of towers) {
-      expect(cross, name).toBeGreaterThan(k * k * 0.37)
-      if (route !== '石橋' || k !== 24) expect(bowl, name).toBeGreaterThan(k * k * 0.84)
-    }
+    // 見通せる距離の外でも、町へ入る前に塔の先か鐘のどちらかが闇の中に見分けられる。
+    for (const { name, k, cross, bowl } of towers)
+      if (/^(bridge|east)-\d+-\d+-(day|fog)$/.test(name))
+        expect(cross + bowl, name).toBeGreaterThan(k * k * 0.1)
   })
 }

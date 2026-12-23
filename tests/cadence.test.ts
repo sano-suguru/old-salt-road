@@ -5,6 +5,7 @@ import { compose } from '../src/view/scene'
 import { frame } from '../src/view/pixels'
 import { start, step } from '../src/game/simulation'
 import { pos, type Game } from '../src/game/model'
+import { picture } from './parts'
 import { valley518 } from './valleyFixture'
 
 test('200msのうち4回だけ進め、端数を残す。停止中の経過は復帰時に破棄', () => {
@@ -34,17 +35,14 @@ function replay(fps: number, low: boolean) {
   const seen = new WeakSet<Game['noises'][number]>()
   const poses: string[] = [],
     vertices: number[] = []
-  const draw = compose((p, opaque, _, _light, _fog, lamps, seconds) => {
-    let key = crc32(new Uint8Array(lamps.buffer, lamps.byteOffset, lamps.byteLength))
-    for (const b of [p, p.people, p.distant, p.player]) {
-      const size = b === p ? 28 : 16
-      key = crc32(new Uint8Array(b.data.buffer, 0, b.count * size * 4), key)
-    }
-    vertices.push(seconds, opaque, key)
+  const draw = compose(({ batch, air, lamps, lampCount, time }) => {
+    let key = crc32(new Uint8Array(lamps.buffer, 0, lampCount * 16))
+    for (const b of [batch, air]) key = crc32(new Uint8Array(picture(b).buffer), key)
+    vertices.push(time, batch.count, key)
   })
   let base = 782.172
   t.reset(base)
-  const show = () => draw(g, { motion, alpha: t.alpha, x: 1480, y: 380, angle: 30, k: 16, low })
+  const show = () => draw(g, { motion, alpha: t.alpha, x: 1480, y: 380, angle: 30, k: 24, low })
   for (let i = 1; i <= fps * 10; i++) {
     const ms = (i * 1000) / fps
     for (let n = t.advance(base + ms); n > 0; n--) {

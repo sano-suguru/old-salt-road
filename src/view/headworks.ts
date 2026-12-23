@@ -1,6 +1,5 @@
-import { obscures } from './church'
 import { skid, ties } from './surfaces'
-import type { Prop, Pos } from '../game/model'
+import type { Prop } from '../game/model'
 import { type Paint, beam, oak, wood, cream, iron, dark, rock, tau, tone } from './paint'
 import { mat, noise } from './palette'
 
@@ -25,57 +24,6 @@ function scatter(p: Paint, x: number, y: number, c: number, w: number, h: number
   }
 }
 
-// 高い側だけを視線で切り、足元の印や段板は残す。切り替えを背景の更新にも使う。
-export function cutEntrance(
-  p: Paint,
-  b: Prop,
-  player: Pos,
-  threats: readonly Pos[],
-  cut: Set<string>,
-  vehicle?: Pos,
-) {
-  const side = (s: number, w: number, h: number, high: number, dy = 0) => {
-    const edge = { ...b, x: b.x + 0.72 * s, y: b.y + dy, w, h }
-    const inFront = (q: Pos) => obscures(p, q, edge, (high - 0.68) * 1.43, 0.21)
-    if (inFront(player) || threats.some(inFront)) cut.add(b.id + '/' + s)
-  }
-  switch (b.id) {
-    case 'A-cellar-4':
-      side(1, 0.64, 1.66, 1.37)
-      break
-    case 'B-cellar-4':
-      side(-1, 0.33, 1.5, 1.93)
-      side(1, 0.24, 1.04, 1.85)
-      break
-    case 'C-cellar-4':
-      side(0, 1.89, 0.31, 2.2, -0.462)
-      break
-    case 'C-cellar-6':
-      side(1, 0.49, 1.25, 1.99)
-      break
-    case 'E-cellar-4':
-      side(1, 0.25, 0.98, 1.75)
-      break
-    case 'E-cellar-6': {
-      // 桟橋の樽の看板は東へ張り出す。取っ手より前にある荷台の縁にも重ねない。
-      const board = { ...b, x: b.x + 1.33, y: b.y - 0.44, w: 1.83, h: 0.27 }
-      const behind = (q: Pos) => obscures(p, q, board, 3.15, 0.31)
-      if (
-        behind(player) ||
-        threats.some(behind) ||
-        (vehicle && obscures(p, vehicle, board, 3.69, 0.77))
-      )
-        cut.add(b.id + '/1')
-      break
-    }
-    case 'F-cellar-4':
-      side(1, 0.29, 1.36, 1.61)
-      break
-    case 'F-cellar-6':
-      side(-1, 0.27, 0.25, 2.06, -0.416)
-      break
-  }
-}
 function coal(p: Paint, x: number, y: number, ramp: boolean, low: boolean) {
   scatter(p, x, y + 0.73, soot, 2.1, 3)
   if (ramp) {

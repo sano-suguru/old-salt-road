@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { Paint } from '../src/view/paint'
-import { cistern, cutWell, jet } from '../src/view/cistern'
+import { cistern, jet } from '../src/view/cistern'
 import { mat } from '../src/view/palette'
 import { valley518 } from './valleyFixture'
 
@@ -11,7 +11,7 @@ test('六地域の滑車と縁、井戸の手前では屋根を外さない', ()
   const finishes = new Set<number>()
   for (const b of wells) {
     for (const angle of [30, 120, 210, 300]) {
-      const camera = { x: b.x - 1.5, y: b.y, k: 16, angle, alpha: 0, low: false }
+      const camera = { x: b.x - 1.5, y: b.y, k: 24, angle, alpha: 0, low: false }
       const tiles = (cut: boolean) => {
         p.start(camera, 0)
         cistern(p, b, cut)
@@ -22,10 +22,6 @@ test('六地域の滑車と縁、井戸の手前では屋根を外さない', ()
       expect(end.length).toBeLessThan(full.length)
       expect(full.length / 28).toBeLessThan(300)
       expect(end).toContain(0x78a9a3)
-      expect(cutWell(p, b, { x: b.x - 1.5, y: b.y, floor: 0 })).toBe(angle === 30 || angle === 120)
-      expect(cutWell(p, b, { x: b.x - p.sin * 3, y: b.y - p.cos * 3, floor: 0 })).toBe(true)
-      expect(cutWell(p, b, { x: b.x - 6 * p.sin, y: b.y - 6 * p.cos, floor: 0 })).toBe(false)
-      expect(cutWell(p, b, { x: b.x + 1.5 * p.sin, y: b.y + 1.5 * p.cos, floor: 0 })).toBe(false)
       if (angle === 30) finishes.add(full[4]!)
     }
   }
@@ -38,7 +34,7 @@ test('湧水の反射は8 Hz、四コマで巡り、低画質でも落下点は�
   expect(pools).toHaveLength(6)
   for (const b of pools) {
     const shown = (t: number, low = false) => {
-      p.start({ x: b.x - 1.5, y: b.y, k: 16, angle: 30, alpha: 0, low }, t)
+      p.start({ x: b.x - 1.5, y: b.y, k: 24, angle: 30, alpha: 0, low }, t)
       jet(p, b)
       return p.data.slice(0, p.count * 28)
     }

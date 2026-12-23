@@ -1,7 +1,7 @@
 import { noise } from '../world/noise'
 export { noise }
 import { foliage } from './foliage'
-import { flightShadow, sail, stoneWing } from './membrane'
+import { flightShadow } from './membrane'
 // 8 m 四方の地面と建材を 1/16 m 単位で焼く。柄は世界座標に固定する。
 export const size = 128
 export const mat = {
@@ -17,20 +17,20 @@ export const mat = {
   water: 9,
   ring: 10,
   glow: 11,
-  arm: 12,
-  fan: 13,
-  carving: 14,
-  beastShadow: 15,
-  warning: 16,
-  fringe: 17,
-  flame: 18,
-  smoke: 19,
-  wick: 20,
-  straw: 21,
-  shake: 22,
-  outcrop: 23,
-  boards: 24,
-  scree: 25,
+  beastShadow: 12,
+  warning: 13,
+  fringe: 14,
+  flame: 15,
+  smoke: 16,
+  wick: 17,
+  straw: 18,
+  shake: 19,
+  outcrop: 20,
+  boards: 21,
+  scree: 22,
+  mud: 23,
+  ash: 24,
+  blood: 25,
 }
 function soft(x: number, y: number, s: number) {
   const i = Math.floor(x / s),
@@ -176,22 +176,36 @@ export function palette() {
       put(
         mat.meadow,
         cover < 0.28
-          ? 0x57633b
+          ? 0x4c4836
           : cover < 0.38
-            ? 0x707a42
+            ? 0x5d5a42
             : cover < 0.56
-              ? 0x848949
+              ? 0x6c6749
               : cover < 0.69
-                ? 0x93974d
-                : 0xabad59,
+                ? 0x7a7352
+                : 0x8a8262,
         1 + v,
         0.5 + (h * 0.72 + g * 0.28) * 0.5,
+      )
+      // 踏み荒らした泥と、降り積もった灰。泥は足跡ほどの窪みに水が残る。
+      const pit = soft((x + 40) % size, (y + 24) % size, 8) * 0.6 + f * 0.4
+      put(
+        mat.mud,
+        pit < 0.3 ? 0x2f2a24 : pit < 0.42 ? 0x443a2f : pit < 0.66 ? 0x594c3c : 0x6d5e4a,
+        1 + v,
+        0.5 + (h * 0.5 + pit * 0.5) * 0.5,
+      )
+      put(
+        mat.ash,
+        cover < 0.36 ? 0x33312e : cover < 0.6 ? 0x4a4743 : cover < 0.72 ? 0x5f5b55 : 0x7b766c,
+        1 + v * 1.3,
+        0.5 + (h * 0.6 + g * 0.4) * 0.5,
       )
       const d = Math.abs(y - 64) / 32,
         edge = d + g * 0.22 + f * 0.15 + r * 0.16
       put(
         mat.road,
-        f < 0.12 ? 0x866947 : g > 0.75 ? 0xb39762 : 0xa68454,
+        f < 0.2 ? 0x564738 : g > 0.75 ? 0x86745a : 0x73624b,
         1 + v + (f - 0.5) * 0.25,
         edge > 1.21 ? 0 : 1,
       )
@@ -264,6 +278,10 @@ export function palette() {
       // 視線を遮る樹冠は芯を抜き、色と位置の変わらない葉の縁だけ残す。
       if (l > 0.65 && l + (0.5 - f) * 0.36 + v < 0.85 && r > 0.49)
         put(mat.fringe, 0xffffff, (f > 0.52 ? 1.13 : 0.86) - w * 0.22)
+      // 溜まりと、飛んだ滴。縁ほど乾いて薄い。
+      const spot = l * 1.15 + (0.5 - g) * 0.75 + (0.5 - f) * 0.5
+      const drop = l < 0.95 && f > 0.78 && r > 0.35
+      if (spot < 0.62 || drop) put(mat.blood, 0xffffff, spot < 0.42 ? 0.85 + v : 0.65 + v)
       const a = x % 16,
         j = y % 16
       if (x < 16 && y < 16)
@@ -275,17 +293,11 @@ export function palette() {
         )
       put(
         mat.water,
-        r > 0.89 && f > 0.58 ? 0xafd2bc : noise(x >> 3, y) > 0.77 ? 0x649594 : 0x416d72,
+        r > 0.93 && f > 0.62 ? 0x6e7468 : noise(x >> 3, y) > 0.77 ? 0x3c443f : 0x272d2b,
         0.86 + g * 0.22,
       )
       const across = (x + 0.5) / size,
         along = (y + 0.5) / size
-      const arm = sail(across, along, f, false),
-        fan = sail(across, along, f, true),
-        carving = stoneWing(across, along)
-      if (arm) put(mat.arm, arm)
-      if (fan) put(mat.fan, fan)
-      if (carving) put(mat.carving, carving)
       if (flightShadow(across, along)) put(mat.beastShadow, 0xffffff)
       put(mat.ring, 0xffffff, 1, l > 0.81 && l < 0.99 ? 1 : 0)
       // 粒の格子に定着した縁。大きく膨らむほど輪郭の欠けが見える。

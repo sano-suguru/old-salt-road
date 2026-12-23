@@ -1,0 +1,99 @@
+// 関節のつながり。体の向きは x が前、y が右、z が上。行列は列ベクトル3本と原点。
+export type Frame = number[]
+export type Vec = readonly [number, number, number]
+
+export function frame(
+  x: number,
+  y: number,
+  z: number,
+  yaw = 0,
+  pitch = 0,
+  roll = 0,
+  size = 1,
+): Frame {
+  const cy = Math.cos(yaw),
+    sy = Math.sin(yaw),
+    cp = Math.cos(pitch),
+    sp = Math.sin(pitch),
+    cr = Math.cos(roll),
+    sr = Math.sin(roll)
+  // pitch は前へ倒す向き、roll は右へ傾ける向きを正にする。
+  const s = size
+  return [
+    s * cy * cp,
+    s * sy * cp,
+    -s * sp,
+    s * (cy * sp * -sr - sy * cr),
+    s * (sy * sp * -sr + cy * cr),
+    -s * cp * sr,
+    s * (cy * sp * cr - sy * sr),
+    s * (sy * sp * cr + cy * sr),
+    s * cp * cr,
+    x,
+    y,
+    z,
+  ]
+}
+export function chain(a: Frame, b: Frame): Frame {
+  const out: Frame = []
+  for (let c = 0; c < 4; c++)
+    for (let r = 0; r < 3; r++)
+      out.push(
+        a[r]! * b[c * 3]! +
+          a[r + 3]! * b[c * 3 + 1]! +
+          a[r + 6]! * b[c * 3 + 2]! +
+          (c === 3 ? a[r + 9]! : 0),
+      )
+  return out
+}
+export const at = (m: Frame, v: Vec): Vec => [
+  m[0]! * v[0] + m[3]! * v[1] + m[6]! * v[2] + m[9]!,
+  m[1]! * v[0] + m[4]! * v[1] + m[7]! * v[2] + m[10]!,
+  m[2]! * v[0] + m[5]! * v[1] + m[8]! * v[2] + m[11]!,
+]
+const norm = (v: Vec): Vec => {
+  const n = Math.hypot(...v) || 1
+  return [v[0] / n, v[1] / n, v[2] / n]
+}
+const cross = (a: Vec, b: Vec): Vec => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+]
+// z軸を from から to の逆向きへ合わせる。骨は原点から下へ伸びる形に彫る。
+export function bone(from: Vec, to: Vec, forward: Vec, size = 1): Frame {
+  const z = norm([from[0] - to[0], from[1] - to[1], from[2] - to[2]])
+  let y = cross(z, forward)
+  if (Math.hypot(...y) < 1e-4) y = [0, 1, 0]
+  y = norm(y)
+  const x = cross(y, z)
+  return [...x, ...y, ...z].map((v) => v * size).concat(from)
+}
+// 刃先へ向かって x軸が伸びる道具。
+export function pointing(from: Vec, dir: Vec, up: Vec = [0, 0, 1], size = 1): Frame {
+  const x = norm(dir)
+  let y = cross(up, x)
+  if (Math.hypot(...y) < 1e-4) y = [0, 1, 0]
+  y = norm(y)
+  const z = cross(x, y)
+  return [...x, ...y, ...z].map((v) => v * size).concat(from)
+}
+// 二つの骨の先を目標へ届かせる。bend の側へ膝や肘を出す。
+export function reach(from: Vec, to: Vec, a: number, b: number, bend: Vec): [Vec, Vec] {
+  const d: Vec = [to[0] - from[0], to[1] - from[1], to[2] - from[2]]
+  const full = Math.hypot(...d) || 1e-6
+  const length = Math.max(Math.abs(a - b) + 1e-3, Math.min(a + b - 1e-3, full))
+  const u: Vec = [d[0] / full, d[1] / full, d[2] / full]
+  const along = (a * a - b * b + length * length) / (2 * length)
+  const out = Math.sqrt(Math.max(0, a * a - along * along))
+  const dot = bend[0] * u[0] + bend[1] * u[1] + bend[2] * u[2]
+  const side = norm([bend[0] - u[0] * dot, bend[1] - u[1] * dot, bend[2] - u[2] * dot])
+  return [
+    [
+      from[0] + u[0] * along + side[0] * out,
+      from[1] + u[1] * along + side[1] * out,
+      from[2] + u[2] * along + side[2] * out,
+    ],
+    [from[0] + u[0] * length, from[1] + u[1] * length, from[2] + u[2] * length],
+  ]
+}

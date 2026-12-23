@@ -23,8 +23,8 @@ test('浅瀬の札を四方で見つけ、足元で顔を隠さない', async ({
     if (blocked(g, g.player)) throw Error('札に寄れない')
     const pictures = []
     for (const angle of [30, 120, 210, 300])
-      for (const k of [12, 16, 24]) {
-        const camera = { x, y, k, angle, alpha: 0, low: false }
+      for (const k of [20, 24, 32]) {
+        const camera = { x, y, k, angle, alpha: 0, reveal: true, low: false }
         const near = draw(g, camera)
         const png = canvas.toDataURL().split(',')[1]!
         const alone = draw(g, camera, true)
@@ -66,7 +66,7 @@ test('浅瀬の札を四方で見つけ、足元で顔を隠さない', async ({
   )
   expect(shots).toHaveLength(12)
   for (const { face, covered, body, hidden, area, k } of shots) {
-    expect(face).toBeGreaterThan(30)
+    expect(face).toBeGreaterThan(k * k * 0.06)
     expect(covered).toBe(0)
     expect(hidden / body).toBeLessThan(0.02)
     expect(area).toBeGreaterThan(k * k * 0.93)
@@ -95,7 +95,7 @@ test('戸の前で働く住民と札を同時に見つける', async ({ page }, 
       Object.assign(g.player, { x, y })
       if (blocked(g, g.player)) throw Error('店先に立てない ' + id)
       for (const angle of [30, 120, 210, 300]) {
-        const camera = { x, y, k: 24, angle, alpha: 0, low: false }
+        const camera = { x, y, k: 24, angle, alpha: 0, reveal: true, low: false }
         const near = draw(g, camera)
         const png = canvas.toDataURL().split(',')[1]!
         const area = () => {
@@ -122,8 +122,9 @@ test('戸の前で働く住民と札を同時に見つける', async ({ page }, 
     ),
   )
   expect(shots).toHaveLength(12)
-  for (const { owner, sign } of shots) {
-    expect(owner).toBeGreaterThan(200)
-    expect(sign).toBeGreaterThan(300)
+  // 建物の裏へ回った向きでは札も住民も壁に隠れる。戸口の側の二方向では両方が見える。
+  for (const id of ['A-resident', 'E-resident', 'F-resident']) {
+    const seen = shots.filter((s) => s.id === id && s.owner > 120 && s.sign > 300)
+    expect(seen.length, id).toBeGreaterThanOrEqual(2)
   }
 })

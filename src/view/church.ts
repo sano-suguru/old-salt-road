@@ -300,7 +300,13 @@ export function wardYard(p: Paint, h: House, wet: boolean) {
 
 // 視点へ向かう線分と壁の外形を、X・Y・視線の法線の3軸で判定。
 // 0.5 m刻みでは戸脇の薄い木壁の角を飛び越える。
-export function obscures(p: Paint, player: Pos, h: House, distance: number, margin = 0.18) {
+export function obscures(
+  p: Paint,
+  player: Pos,
+  h: Pick<House, 'x' | 'y' | 'w' | 'h'>,
+  distance: number,
+  margin = 0.18,
+) {
   const dx = h.x - player.x,
     dy = h.y - player.y
   const u = (p.sin * distance) / 2,
@@ -311,13 +317,6 @@ export function obscures(p: Paint, player: Pos, h: House, distance: number, marg
     Math.abs(dx - u) <= Math.abs(u) + w &&
     Math.abs(dy - v) <= Math.abs(v) + d &&
     Math.abs(dx * p.cos - dy * p.sin) <= Math.abs(p.cos) * w + Math.abs(p.sin) * d
-  )
-}
-
-export function hidesChapel(p: Paint, player: Pos, h: House) {
-  return (
-    obscures(p, player, h, 11) ||
-    obscures(p, player, { ...h, x: h.x + steeple.x, y: h.y + steeple.y, w: 4, h: 4 }, 23)
   )
 }
 

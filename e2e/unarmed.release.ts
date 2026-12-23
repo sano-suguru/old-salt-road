@@ -111,7 +111,7 @@ test('空の手で井戸から農家へ歩き、袋を持たずに小刀を取�
   await expect(button('続きから')).toBeEnabled({ timeout: 30000 })
   await page.reload()
   await click('続きから')
-  await expect(page.locator('#place')).toContainText('農家', { timeout: 30000 })
+  await expect(page.locator('#world')).toHaveAttribute('aria-label', /農家/, { timeout: 30000 })
   await key('Tab')
   await expect(page.locator('.bag-lists button[data-id="' + blade + '"]')).toContainText('主手小刀')
   await photo('return')

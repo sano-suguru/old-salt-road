@@ -27,7 +27,7 @@ test('銅山から赤錆の浅瀬を渡り、四方から上流を見る', async
     const aim = { x: mark.x + x * 90, y: mark.y + y * 90, floor: 0 }
     const visits = []
     const capture = (id: string, angle: number, k = 16, low = false) => {
-      draw(g, { x: p.x, y: p.y, k, angle, low, alpha: 0 })
+      draw(g, { x: p.x, y: p.y, k, angle, low, alpha: 0, reveal: true })
       const image = out()
       book.record(id, gl, image)
       return image
@@ -62,15 +62,15 @@ test('銅山から赤錆の浅瀬を渡り、四方から上流を見る', async
       if (name === 'mid') {
         for (const angle of [120, 210, 300]) capture(name + angle, angle)
         capture('close', 30, 24)
-        capture('far', 210, 12, true)
+        capture('far', 210, 20, true)
         const weather = g.weather
         g.weather = '雨'
-        capture('rain', 120, 16, true)
+        capture('rain', 120, 20, true)
         g.weather = weather
         const back = capture('back', 30)
         if (one.some((v, i) => back[i] !== v)) throw Error('回転後の差')
       }
-      if (name === 'south') capture('low', 210, 12, true)
+      if (name === 'south') capture('low', 210, 20, true)
       if (JSON.stringify(g) !== state) throw Error('描画による世界の変化')
     }
     return { visits, rocks, pairs: book.pairs }

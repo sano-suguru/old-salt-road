@@ -6,7 +6,7 @@ import { mat, palette, size } from '../src/view/palette'
 import { start } from '../src/game/simulation'
 import { valley518 } from './valleyFixture'
 
-const camera = { x: 510, y: 1510, angle: 30, k: 16, low: false, alpha: 0 }
+const camera = { x: 510, y: 1510, angle: 30, k: 24, low: false, alpha: 0 }
 
 test('雨と火の間に入る煙と同じ深さの2粒を、回転中も共通の順で描く', () => {
   const air = new Paint(),
@@ -49,7 +49,9 @@ test('手の位置を動かしても松明は12コマ。芯の根元と光源は
     expect(air.count).toBe(1)
     expect(p.lamps[0]).toBeCloseTo(x)
     expect((air.data[14]! + air.data[21]!) / 2).toBeCloseTo(x, 5)
-    expect(air.data[16]).toBeCloseTo(1.32 - 0.022, 5)
+    // 芯の先にかぶさる。拡大しても根元の高さは変わらない。
+    expect(air.data[16]).toBeGreaterThan(1.26)
+    expect(air.data[16]).toBeLessThan(1.32)
     expect(air.data[3]).toBe(mat.wick)
     return [air.data[5], air.data[6]]
   }

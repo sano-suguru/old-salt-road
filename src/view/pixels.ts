@@ -32,20 +32,9 @@ export const relative = (pixel: number, cameraPx: number, center: number) =>
 // 親の足元だけで差分を計算し、すべての層と手持ち装備に同じ値を加える。
 export const anchorDelta = (foot: number) => snap(foot) - foot
 
-export const poseHz = {
-  walk: 10,
-  attack: 15,
-  flame: 12,
-  smoke: 8,
-  water: 8,
-  blood: 30,
-  spark: 30,
-  debris: 30,
-} as const
-
 export const limit = {
-  normal: { rain: 320, particles: 256, marks: traceLimit, debris: 64, lights: 6 },
-  low: { rain: 160, particles: 128, marks: 48, debris: 32, lights: 3 },
+  normal: { rain: 320, particles: 256, marks: traceLimit, debris: 64, lights: 12 },
+  low: { rain: 160, particles: 128, marks: 48, debris: 32, lights: 6 },
 } as const
 
 // 30 Hzの経過tickと補間率を渡す。非ループの -1 は終了済み。

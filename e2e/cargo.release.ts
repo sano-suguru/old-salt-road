@@ -28,7 +28,7 @@ for (const [name, area, ride] of [
     await click('続きから')
     await expect(page.locator('#hud')).toBeVisible({ timeout: 20000 })
     await page.clock.fastForward(135)
-    await expect(page.locator('#place')).toContainText(area)
+    await expect(page.locator('#world')).toHaveAttribute('aria-label', RegExp(area))
     await page.keyboard.down('a')
     for (let i = 0; i < 5; i++) {
       // oxlint-disable-next-line no-await-in-loop

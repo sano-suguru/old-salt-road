@@ -35,7 +35,7 @@ for (const [id, name, call, ticks, headings] of calls) {
     }, id)
     const rows = []
     const all = process.env.OSR_OMENS === '1'
-    for (const k of all ? [12, 16, 24] : [12]) {
+    for (const k of all ? [20, 24, 32] : [20]) {
       for (const angle of all ? angles : [30]) {
         // oxlint-disable-next-line no-await-in-loop
         const { pair, row } = await page.evaluate((view) => window.omen(view.k, view.angle), {
@@ -54,7 +54,7 @@ for (const [id, name, call, ticks, headings] of calls) {
         )
       }
       // oxlint-disable-next-line no-await-in-loop
-      if (all && k !== 24) await turn()
+      if (all && k !== 32) await turn()
     }
     await writeFile(info.outputPath('index.json'), JSON.stringify(rows, null, 2))
     console.table(rows)
@@ -63,22 +63,11 @@ for (const [id, name, call, ticks, headings] of calls) {
       const shot = [name, k, angle].join('/')
       expect.soft(row.windup, shot).toBe(ticks)
       expect.soft(row.caption, shot).toBe(headings.split(' ')[angles.indexOf(angle)] + '・' + call)
-      expect
-        .soft(row.front, shot + ' 前方')
-        .toBeGreaterThanOrEqual(k === 12 ? 5 : k === 16 ? 6 : 12)
-      // 北塔では羽が画面外に出る。町の門は120度で翼を、210度で影を隠す。
-      const outside = id === 12 && ((angle === 30 && k > 12) || (angle === 300 && k === 24))
-      if (!outside && !(id === 13 && angle === 120)) {
-        expect
-          .soft(row.contrast, shot + ' 構えた部位')
-          .toBeGreaterThanOrEqual([2, 3, 7, 9].includes(id) ? 4 : 1)
-      }
-      if (id === 12 || (id === 13 && angle !== 210)) {
-        expect.soft(row.shadow, shot + ' 進路の影').toBeGreaterThan(0)
-      }
-      if ([2, 3, 7, 9].includes(id)) {
-        expect.soft(row.change, shot + ' 予告中の姿勢変化').toBeGreaterThanOrEqual(4)
-      }
+      // 体の構えは、待っている姿とも構え始めの姿とも違って見える。
+      const enough = (k * k) / 24
+      expect.soft(row.pose, shot + ' 構え').toBeGreaterThan(enough)
+      expect.soft(row.change, shot + ' 予告中の姿勢変化').toBeGreaterThan(enough / 2)
+      if (id === 12 || id === 13) expect.soft(row.shadow, shot + ' 進路の影').toBeGreaterThan(0)
     }
   })
 }

@@ -9,7 +9,7 @@ import { track } from '../src/view/track'
 import { at } from '../src/world/terrain'
 
 const g = start(valley518(), 518, '従士')
-const camera = { x: 0, y: 0, k: 16, angle: 30, alpha: 0, low: false }
+const camera = { x: 0, y: 0, k: 24, angle: 30, alpha: 0, low: false }
 
 it('七街道の痕跡と遮蔽物は向きを変えても各物件の位置に残る', () => {
   const p = new Paint()

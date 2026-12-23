@@ -24,7 +24,7 @@ test('門の内側を往復し、門外で追撃をやめる。庇の柱で戻�
     }
     const frames: { key: string; image: string }[] = []
     function capture(key: string, point = k.home) {
-      draw(g, { ...point, k: 24, angle: 210, low: false, alpha: 0 })
+      draw(g, { ...point, k: 24, angle: 210, low: false, alpha: 0, reveal: true })
       frames.push({ key, image: canvas.toDataURL().split(',')[1]! })
     }
     Object.assign(p, k.home, { y: k.home.y - 9 })

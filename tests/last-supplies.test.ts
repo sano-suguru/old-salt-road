@@ -76,9 +76,9 @@ test('二日間は空でも、床を敷けない倒木と廃材の位置、隣�
   const g = startOver()
   const p = new Paint()
   function draw(b: Game['props'][number]) {
-    p.start({ ...b, k: 16, alpha: 0, low: false, angle: 30 }, 0)
+    p.start({ ...b, k: 24, alpha: 0, low: false, angle: 30 }, 0)
     prop(p, g, b, undefined, false)
-    return p.count
+    return p.count + p.volumes.count
   }
   const driftwood = g.props.find((b) => b.name === '流木')!
   expect(harvestLoad(driftwood)).toBeUndefined()

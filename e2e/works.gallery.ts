@@ -28,7 +28,7 @@ test('六地域の設備と織機で手を動かし、稼働音と受取を記�
       const { g, b, duration } = w
       const images: string[] = []
       const capture = () => {
-        draw(g, { x: b.x, y: b.y, angle: 30, k: 24, alpha: 0, low: true })
+        draw(g, { x: b.x, y: b.y, angle: 30, k: 24, alpha: 0, reveal: true, low: true })
         images.push(canvas.toDataURL().split(',')[1]!)
         return readPixels(gl, 640, 360)
       }
@@ -81,7 +81,7 @@ test('砦の外壁と徒歩の迂回路、開門後の荷車を四方から見�
       p = g.player
     const frames: Record<string, string> = {}
     function show(name: string, k = 16, angle = 30) {
-      draw(g, { x: p.x, y: p.y, angle, k, alpha: 0, low: angle === 210 })
+      draw(g, { x: p.x, y: p.y, angle, k, alpha: 0, reveal: true, low: angle === 210 })
       frames[name] = canvas.toDataURL().split(',')[1]!
     }
     function walk(x: number, y: number) {
@@ -144,7 +144,15 @@ test('家具の間取りを正面の戸から歩いて見比べる', async ({ pa
       if (front.hp && !front.open) door(g, front)
       move(g, p, 0, h.y - p.y)
       if (inside(g, p) !== h || Math.abs(p.y - h.y) > 0.01) throw Error('入れない ' + id)
-      draw(g, { x: p.x, y: p.y, angle: side > 0 ? 30 : 210, k: 24, alpha: 0, low: false })
+      draw(g, {
+        x: p.x,
+        y: p.y,
+        angle: side > 0 ? 30 : 210,
+        k: 24,
+        alpha: 0,
+        reveal: true,
+        low: false,
+      })
       frames[id] = canvas.toDataURL().split(',')[1]!
     }
     return frames

@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('井戸の西で顔を隠さずに四方を見回せる', async ({ page }, info) => {
+test('井戸の西に立ち、陰に入っても輪郭で位置が分かる', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const shots = await page.evaluate(async () => {
     const { valley518 } = await import('../tests/valleyFixture.ts')
@@ -23,8 +23,8 @@ test('井戸の西で顔を隠さずに四方を見回せる', async ({ page }, 
     if (blocked(g, g.player)) throw Error('井戸に寄れない')
     const pictures = []
     for (const angle of [30, 120, 210, 300])
-      for (const k of [12, 16, 24]) {
-        const camera = { x, y, k, angle, alpha: 0, low: false }
+      for (const k of [20, 24, 32]) {
+        const camera = { x, y, k, angle, alpha: 0, reveal: true, low: false }
         const near = draw(g, camera)
         const png = canvas.toDataURL().split(',')[1]!
         const alone = draw(g, camera, true)
@@ -56,8 +56,9 @@ test('井戸の西で顔を隠さずに四方を見回せる', async ({ page }, 
     const key = angle + '°・' + k + ' px/m'
     expect(face, key).toBeGreaterThan(24)
     expect(body, key).toBeGreaterThan(face)
-    expect(covered, key).toBeLessThanOrEqual(face * 0.05)
-    expect(hidden, key).toBeLessThanOrEqual(body * 0.05)
+    // 隠れた部分も、網目の輪郭が半分の画素に残る。
+    expect(covered, key).toBeLessThanOrEqual(face * 0.6)
+    expect(hidden, key).toBeLessThanOrEqual(body * 0.6)
   }
 })
 

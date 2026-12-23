@@ -244,7 +244,7 @@ for (const { job, dawn } of trips) {
       expect(g.props.find((b) => b.id === 'D-h0-1')?.barred).toBe(true)
       await page.reload()
       await click('続きから')
-      await expect(page.locator('#place')).toContainText('農家', { timeout: 30000 })
+      await expect(page.locator('#world')).toHaveAttribute('aria-label', /農家/, { timeout: 30000 })
       if (dawn) await expect(page.locator('#clock')).toContainText('2日目　08:')
       await page.keyboard.press('Tab')
       await expect(page.locator('.bag-lists')).toContainText('清潔な布')

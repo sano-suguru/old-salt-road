@@ -29,7 +29,7 @@ function setup() {
     items: [],
     open: false,
   })
-  const camera = { x: p.x, y: p.y, k: 16, alpha: 0, angle: 30, low: false, blood: true }
+  const camera = { x: p.x, y: p.y, k: 24, alpha: 0, angle: 30, low: false, blood: true }
   const paint = new Paint()
   paint.start(camera, 0)
   return { g, p, a, door, camera, paint }

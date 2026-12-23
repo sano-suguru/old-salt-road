@@ -48,10 +48,10 @@ test('黒騎士を倒した後の長柄斧の描画と回収後の所持数を�
         canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true })!,
       )
       const angles = [30, 120, 210, 300]
-      const zooms = [12, 16, 24]
+      const zooms = [20, 24, 32]
       const shots: { name: string; png: string }[] = []
       function frame(angle: number, k: number) {
-        draw(g, { x: g.player.x, y: g.player.y, k, angle, alpha: 0, low: k === 12 })
+        draw(g, { x: g.player.x, y: g.player.y, k, angle, alpha: 0, reveal: true, low: k === 20 })
         return canvas.toDataURL().split(',')[1]!
       }
       function snap(name: string, angle = 30, k = 24) {

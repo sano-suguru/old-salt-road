@@ -10,7 +10,7 @@ test('搬入口の階段と内角で四方向三倍率、手前の木製ドア�
     const { valley518 } = await import('../tests/valleyFixture.ts')
     const { start, step } = await import('../src/game/simulation.ts')
     const { projection } = await import('../src/view/projection.ts')
-    const { pipeline } = await import('../src/view/batch.ts')
+    const { pipeline } = await import('../src/view/pipeline.ts')
     const { compose } = await import('../src/view/scene.ts')
     const { readPixels } = await import('./frames.ts')
     const g = start(valley518(), 518, '従士')
@@ -29,18 +29,18 @@ test('搬入口の階段と内角で四方向三倍率、手前の木製ドア�
     const counts: number[][] = []
     let column = 0,
       row = 0
-    const draw = compose((...args) => {
-      const [batch, , camera] = args
+    const draw = compose((frame) => {
+      const { batch, camera } = frame
       // 透過シルエットを除き、同じ断面・背景から人物本体のみを抜いた差を測る。
-      args[17] = false
-      render(...args)
+      const bare = { ...frame, outline: false }
+      render(bare)
       ctx.drawImage(canvas, 248, 110, 144, 120, column * 144, row * 120, 144, 120)
       const full = readPixels(gl, 640, 360)
-      const n = batch.player.count
-      batch.player.count = 0
-      args[7] = undefined
-      render(...args)
-      batch.player.count = n
+      const { volumes } = batch
+      const n = volumes.count
+      volumes.count = frame.hero[1]
+      render({ ...bare, background: undefined })
+      volumes.count = n
       const ground = readPixels(gl, 640, 360)
       let head = 0,
         body = 0,
@@ -60,7 +60,7 @@ test('搬入口の階段と内角で四方向三倍率、手前の木製ドア�
         where === 'stairs'
           ? { x: 0, y: 0 }
           : where === 'stride'
-            ? projection(30, 16).unproject(1, 0, 0)
+            ? projection(30, 24).unproject(1, 0, 0)
             : { x: where === 'right' ? 1 : -1, y: where === 'back' ? -1 : 1 }
       for (let i = 0; i < 24; i++)
         step(g, {
@@ -74,10 +74,10 @@ test('搬入口の階段と内角で四方向三倍率、手前の木製ドア�
       if (p.moving) throw Error(where + 'に停止していない')
       counts.length = 0
       row = 0
-      for (const k of [12, 16, 24]) {
+      for (const k of [20, 24, 32]) {
         column = 0
         for (const angle of [30, 120, 210, 300]) {
-          draw(g, { x: p.x, y: p.y, k, angle, alpha: 0, low: false })
+          draw(g, { x: p.x, y: p.y, k, angle, alpha: 0, reveal: true, low: false })
           column++
         }
         row++

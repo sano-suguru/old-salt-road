@@ -113,11 +113,11 @@ test('初めて会う炭焼きと車大工の話。交換後にも窓の外で�
       const above = el.getBoundingClientRect()
       const pane = document.querySelector('.panel')
       if (pane) return above.bottom <= pane.getBoundingClientRect().top
-      const place = document.querySelector('#place')!.getBoundingClientRect()
-      const clock = document.querySelector('#clock')!.getBoundingClientRect()
+      const name = document.querySelector('#place')!
+      const place = name.getBoundingClientRect()
       return (
-        above.left >= place.right &&
-        above.right <= clock.left &&
+        (!name.textContent || above.left >= place.right) &&
+        above.right <= innerWidth &&
         above.bottom < innerHeight / 2 &&
         el.scrollWidth <= el.clientWidth
       )

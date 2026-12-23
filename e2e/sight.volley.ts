@@ -47,7 +47,7 @@ function yard() {
 }
 
 for (const angle of [30, 120, 210, 300])
-  for (const k of [12, 16, 24])
+  for (const k of [20, 24, 32])
     test(
       angle + '度 ' + k + 'px/mで柱の両側と中央を短弓で狙い、照準の表示と当たり判定を照合する',
       async ({ page }, info) => {
@@ -76,7 +76,7 @@ for (const angle of [30, 120, 210, 300])
         if (angle === 120 || angle === 210) await turn()
         if (angle === 210) await turn()
         await page.mouse.move(640, 360)
-        if (k !== 16) await page.mouse.wheel(0, k === 24 ? -120 : 120)
+        if (k !== 24) await page.mouse.wheel(0, k === 32 ? -120 : 120)
         async function advance(n: number) {
           // 1フレーム4 tick。初回は構え17 tick、次からは戻しの残りも含む。
           // oxlint-disable-next-line no-await-in-loop

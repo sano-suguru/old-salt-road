@@ -26,7 +26,7 @@ for (const [name, area, turn] of [
     await expect(page.locator('#hud')).toBeVisible({ timeout: 20000 })
     if (turn) await page.keyboard.press(turn)
     await page.clock.fastForward(100)
-    await expect(page.locator('#place')).toContainText(area)
+    await expect(page.locator('#world')).toHaveAttribute('aria-label', RegExp(area))
     expect(await page.evaluate(() => 'road' in window)).toBe(false)
     await page.screenshot({ path: info.outputPath(name + '.png') })
     if (name === 'nave') {

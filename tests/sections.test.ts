@@ -1,5 +1,3 @@
-import { base, Shelves, bake } from '../src/view/planes'
-import { palette } from '../src/view/palette'
 import { savedVillage } from './saveFixture'
 import { onSurface } from '../src/game/pins'
 import { prop } from '../src/view/props'
@@ -17,6 +15,8 @@ import {
   lintel,
 } from '../src/view/woodwork'
 import { Paint } from '../src/view/paint'
+import { atlas, Racks } from '../src/view/volume'
+import { extent, parts } from './parts'
 
 const models = [
   cask(false, false),
@@ -92,34 +92,31 @@ it('車輪の軸を横へ倒すと荷箱の上の予備車輪に重なる', () =
       }
 })
 
-// 各ボクセルから見える三方の面積を、同色の矩形にまとめた後の面積と照合。
-it('四方位の輪郭と各層の接合、隠れた面の除去', () => {
+it('小物を置く位置、向き、寸法合わせを画素の中心で確かめる', () => {
   const p = new Paint()
   for (const model of models) {
-    const { layers, w } = model
-    for (const angle of [30, 120, 210, 300]) {
-      p.start({ x: 24, y: -10, k: 24, angle, low: false, alpha: 0 }, 0)
-      imprint(p, model, 24, -10, 0)
-      const dx = p.sin > 0 ? 1 : -1,
-        dy = p.cos > 0 ? w : -w
-      const area = [0, 0, 0],
-        reference = [0, 0, 0]
-      for (const [i, layer] of layers.entries())
-        for (let j = 0; j < layer.length; j++) {
-          if (!layer[j]) continue
-          if (!layer[j + dx]) reference[0]!++
-          if (!layer[j + dy]) reference[1]!++
-          if (!layers[i + 1]?.[j]) reference[2]!++
-        }
-      for (let i = 0; i < p.count * 28; i += 28) {
-        const size = [0, 1, 2].map((j) => Math.abs(p.data[i + j + 21]! - p.data[i + j]!) * 16)
-        const normal = size.indexOf(0)
-        area[normal]! += size.reduce((n, m) => n * (m || 1), 1)
-      }
-      expect(area).toEqual(reference)
-      expect(p.count).toBeLessThan(reference[0]! + reference[1]! + reference[2]!)
-    }
+    p.start({ x: 24, y: -10, k: 24, angle: 30, low: false, alpha: 0 }, 0)
+    imprint(p, model, 24, -10, 0.25)
+    imprint(p, model, 24, -10, 0.25, Math.PI / 2)
+    const [plain, turned] = parts(p.volumes)
+    const a = extent(plain!),
+      b = extent(turned!)
+    const { bounds } = model
+    const half = 1 / 32
+    expect(a.low[0]).toBeCloseTo(24 + bounds.x + half, 4)
+    expect(a.high[0]).toBeCloseTo(24 + bounds.x + bounds.w - half, 4)
+    expect(a.low[1]).toBeCloseTo(-10 + bounds.y + half, 4)
+    expect(a.low[2]).toBeCloseTo(0.25 + half, 4)
+    expect(a.high[2]).toBeCloseTo(0.25 + bounds.top - half, 4)
+    // 90度回すと、幅が奥行きになる。
+    expect(b.high[1] - b.low[1]).toBeCloseTo(a.high[0] - a.low[0], 4)
+    expect(b.high[0] - b.low[0]).toBeCloseTo(a.high[1] - a.low[1], 4)
   }
+  p.start({ x: 0, y: 0, k: 24, angle: 30, low: false, alpha: 0 }, 0)
+  imprint(p, pier(0.38, 0.38, 2.44), 0, 0, 0, 0, { w: 0.5, h: 0.25, top: 2 })
+  const { low, high } = extent(parts(p.volumes)[0]!)
+  expect(high[2] + low[2]).toBeCloseTo(2, 4)
+  expect(high[0] - low[0]).toBeGreaterThan(1.8 * (high[1] - low[1]))
 })
 
 it('開閉前後で縦戸と横戸の両面が矢の先に接する', () => {
@@ -127,81 +124,88 @@ it('開閉前後で縦戸と横戸の両面が矢の先に接する', () => {
   const gate = g.props[0]!
   gate.kind = 'door'
   gate.name = '板戸'
-  // 柱・楣の箱を除き、木製ドアの描画面だけを照合する。
-  class Leaf extends Paint {
-    override box() {}
-  }
-  const p = new Leaf()
+  const p = new Paint()
   for (const vertical of [false, true])
-    for (const open of [false, true]) {
+    for (const open of [false, true])
       for (const [span, depth] of [
         [1, 0.15],
         [1.4, 0.22],
         [2.6, 0.3],
       ] as const) {
         Object.assign(gate, { open, w: vertical ? depth : span, h: vertical ? span : depth })
-        for (const angle of [30, 120, 210, 300]) {
-          p.start({ ...g.player, k: 16, low: false, angle, alpha: 0 }, 0)
-          prop(p, g, gate, undefined, false)
-          const axis = vertical !== open ? 0 : 1
-          const sign = Math.sign(axis ? p.cos : p.sin)
-          const side = ((open && !vertical ? sign : open ? -sign : sign) * depth) / 2
+        p.start({ ...g.player, k: 24, low: false, angle: 30, alpha: 0 }, 0)
+        prop(p, g, gate, undefined, false)
+        // 柱と楣を除き、戸板だけを比べる。
+        const leaf = parts(p.volumes)
+          .map((part) => ({ part, box: extent(part) }))
+          .find(({ part }) => part.model === doorLeaf(span, false).volume)!.box
+        const axis = vertical !== open ? 0 : 1
+        for (const s of [-1, 1]) {
+          const side = (s * depth) / 2
           const at = onSurface(gate, vertical ? side : 0, vertical ? 0 : side)
           const plane = axis ? at.y : at.x
-          let area = 0
-          for (let i = 0; i < p.count * 28; i += 28) {
-            const v = p.data[i + axis]!,
-              u = p.data[i + 21 + axis]!
-            if (Math.abs(plane - v) > 0.0002 || v !== u) continue
-            area += Math.abs(
-              (p.data[i + 1 - axis]! - p.data[i + 22 - axis]!) * (p.data[i + 2]! - p.data[i + 23]!),
-            )
-          }
-          expect(area).toBeCloseTo(span * 2.08, 3)
+          const face = s > 0 ? leaf.high[axis] : leaf.low[axis]
+          const other = s > 0 ? leaf.low[axis] : leaf.high[axis]
+          // 画素の中心は面から半画素だけ内側にある。開くと表裏が入れ替わる戸もある。
+          expect(Math.min(Math.abs(face - plane), Math.abs(other - plane))).toBeLessThan(0.04)
         }
+        expect(leaf.high[1 - axis]! - leaf.low[1 - axis]!).toBeGreaterThan(span * 0.9)
       }
-    }
 })
 
-it('露出した水平面だけを配列の不透明画素にし、輻や棚の隙間に深度を残さない', () => {
-  const tiles = palette()
-  for (const m of models) {
-    const paint = new Paint(true)
-    imprint(paint, m, 13, 17, 0.25, Math.PI / 2)
-    const planes = paint.planes!
-    expect(planes.count).toBe(m.planes.length)
-    for (let k = 0; k < m.layers.length; k++) {
-      const layer = m.layers[k]!
-      const plane = m.planes.find((sheet) => sheet.z === (k + 1) / 16)
-      const pixels = plane ? bake(plane, tiles) : undefined
-      for (let i = 0; i < layer.length; i++) {
-        const x = (i % m.w) - 1,
-          y = Math.floor(i / m.w) - 1
-        if (x < 0 || y < 0 || x >= m.w - 2 || y >= m.d - 2) continue
-        const visible = !!layer[i] && !m.layers[k + 1]?.[i]
-        const alpha = pixels?.[4 * (x + y * (m.w - 2)) + 3] ?? 0
-        if (alpha !== (visible ? 255 : 0)) throw Error([x, y, k, alpha].join('/'))
-      }
-    }
-    expect(planes.data[4]).toBe(13)
-    expect(planes.data[5]).toBe(17)
-    expect(planes.data[6]).toBe(0.25 + m.planes[0]!.z)
-    expect(planes.data[9]).toBe((m.w - 2) / 16)
-    expect(planes.data[10]).toBe(-(m.d - 2) / 16)
+it('断面の配列は一画素の余白を含む領域を重ねず、入りきらない時は知らせる', () => {
+  const racks = new Racks()
+  const placed: number[][] = []
+  const sizes = [
+    [34, 22, 40],
+    [18, 18, 38],
+    [120, 90, 20],
+    [12, 6, 8],
+    [70, 64, 40],
+    [16, 16, 41],
+  ] as const
+  for (let i = 0; i < 400; i++) {
+    const [w, d, h] = sizes[i % sizes.length]!
+    const at = racks.place(w, d, h)
+    if (!at) continue
+    const [x, y, z] = at
+    expect(x + w).toBeLessThanOrEqual(atlas.w)
+    expect(y + d).toBeLessThanOrEqual(atlas.d)
+    expect(z + h).toBeLessThanOrEqual(atlas.h)
+    for (const q of placed)
+      if (
+        x < q[0]! + q[3]! &&
+        q[0]! < x + w &&
+        y < q[1]! + q[4]! &&
+        q[1]! < y + d &&
+        z < q[2]! + q[5]! &&
+        q[2]! < z + h
+      )
+        throw Error('配置が重なる ' + [x, y, z, w, d, h, ...q].join())
+    placed.push([x, y, z, w, d, h])
   }
+  expect(placed.length).toBeGreaterThan(30)
+  expect(new Racks().place(atlas.w, atlas.d, atlas.h)).toEqual([0, 0, 0])
+  expect(() => racks.place(atlas.w + 1, 4, 4)).toThrow('大きすぎます')
 })
 
-it('上限に収まらない場合は次の配列へ進み、先の素材や隣の層を書き換えない', () => {
-  const bins = new Shelves(base + 2)
-  const first = bins.place(14, 14)
-  expect(first).toEqual({ page: 0, layer: base, x: 0, y: 0 })
-  expect(bins.place(42, 4)).toEqual({ page: 0, layer: base + 1, x: 0, y: 0 })
-  for (let i = 1; i < 16; i++) expect(bins.place(24, 12).layer).toBe(base)
-  expect(bins.place(10, 12)).toEqual({ ...first, page: 1, layer: 0 })
-  expect(bins.place(128, 1)).toEqual({ ...first, page: 1, layer: 1 })
-  // 2本目以降も確保した層の範囲に入り、別配列の同じ番号には上書きしない。
-  expect(bins.place(128, 128)).toEqual({ ...first, page: 2, layer: 0 })
-  expect(bins.place(12, 12)).toEqual({ ...first, page: 1, layer: 0, x: 32 })
-  expect(bins.place(42, 4)).toEqual({ page: 0, layer: base + 1, x: 64, y: 0 })
-  expect(() => bins.place(9, 129)).toThrow()
+it('露出した面だけに向きを付け、内側と空の画素には余分な値を残さない', () => {
+  for (const { volume: v } of models) {
+    const row = v.w * v.d
+    let faces = 0
+    for (let i = 0; i < v.w * v.d * v.h; i++) {
+      const solid = v.colors[i * 4 + 3]!
+      const n = [0, 1, 2].map((j) => v.normals[i * 4 + j]!)
+      if (!solid) {
+        expect(n).toEqual([0, 0, 0])
+        continue
+      }
+      const open = [1, -1, v.w, -v.w, row, -row].some(
+        (d) => i + d < 0 || i + d >= v.w * v.d * v.h || !v.colors[(i + d) * 4 + 3],
+      )
+      if (!open) expect(n).toEqual([0, 0, 0])
+      else if (n.some((c) => Math.abs(c - 128) > 60)) faces++
+    }
+    expect(faces).toBeGreaterThan(0)
+  }
 })

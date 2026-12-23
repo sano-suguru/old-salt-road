@@ -16,7 +16,7 @@ test('同じ晴れの石橋で予兆の雲が動き、抽選を過ぎると陰�
     canvas.height = 360
     const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true })!
     const draw = createScene(gl)
-    const c = { x: 568, y: 1511, k: 16, angle: 30, alpha: 0, low: false }
+    const c = { x: 568, y: 1511, k: 24, angle: 30, alpha: 0, low: false }
     Object.assign(g.player, { x: c.x, y: c.y })
     return [320, 172, 110, 0].map((left) => {
       g.time = 16 * 3600 - left
@@ -34,9 +34,10 @@ test('同じ晴れの石橋で予兆の雲が動き、抽選を過ぎると陰�
     first = frames[1]!.sum,
     second = frames[2]!.sum,
     after = frames[3]!.sum
-  expect(after).toBe(before)
-  expect(first).toBeLessThan(0.98 * before)
-  expect(second).toBeLessThan(0.98 * before)
+  // 4分余りで日が傾く分だけ暗くなる。
+  expect(Math.abs(after / before - 1)).toBeLessThan(0.015)
+  expect(first).toBeLessThan(0.98 * after)
+  expect(second).toBeLessThan(0.99 * after)
   expect(first).not.toBe(second)
   await Promise.all(
     frames.map((f) =>

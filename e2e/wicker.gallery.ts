@@ -11,7 +11,7 @@ test('町と葦原の岸から籠を上げる', async ({ page }, info) => {
     const { stack } = await import('../src/game/catalog.ts')
     const { reach, choices } = await import('../src/ui/interact.ts')
     const { compose } = await import('../src/view/scene.ts')
-    const { pipeline } = await import('../src/view/batch.ts')
+    const { pipeline } = await import('../src/view/pipeline.ts')
     const { monitor, album } = await import('./frames.ts')
     const g = start(valley518(), 518, '工兵'),
       p = g.player
@@ -23,9 +23,9 @@ test('町と葦原の岸から籠を上げる', async ({ page }, info) => {
       render = pipeline(gl),
       shots = album()
     const counts: number[] = []
-    const draw = compose((...args) => {
-      counts.push(args[0].count)
-      render(...args)
+    const draw = compose((frame) => {
+      counts.push(frame.batch.count)
+      render(frame)
     })
     p.items.push(stack('grain', 'grain', 5, g.time))
     const traps = g.props.filter((b) => b.kind === 'fish').toSorted((a, b) => a.x - b.x)
@@ -46,15 +46,24 @@ test('町と葦原の岸から籠を上げる', async ({ page }, info) => {
     if (p.items.find((s) => s.item === 'fish')?.count !== 2) throw Error(g.notice)
     for (const x of [1561, 2551]) {
       Object.assign(p, { x: x - 2, y: 1611.71, angle: 1.54 })
-      for (const k of quick ? [24] : [24, 16, 12])
+      for (const k of quick ? [24] : [32, 24, 20])
         for (const angle of quick ? [30, 120, 210] : [30, 120, 210, 300]) {
           const name = x + '-' + k + '-' + angle
           const focus = traps[x === 1561 ? 0 : 3]!
-          draw(g, { x, y: 1613.5, k, angle, alpha: 0, low: x === 2551, focus })
+          draw(g, { x, y: 1613.5, k, angle, alpha: 0, reveal: true, low: x === 2551, focus })
           if (x === 1561 && k === 24 && (angle === 120 || angle === 210)) {
             shots.record(name, gl, lens())
             Object.assign(p, { x: 1563 })
-            draw(g, { x, y: 1613.5, k, angle, alpha: 0, low: false, focus: traps[1]! })
+            draw(g, {
+              x,
+              y: 1613.5,
+              k,
+              angle,
+              alpha: 0,
+              reveal: true,
+              low: false,
+              focus: traps[1]!,
+            })
             shots.record('east-' + angle, gl, lens())
             p.x = 1559
             continue
@@ -73,7 +82,7 @@ test('町と葦原の岸から籠を上げる', async ({ page }, info) => {
       g.tick++
       drive(g, 1, 0, false)
       if (t === 90 || t === 130) {
-        draw(g, { x: 2551, y: 1613.5, k: 24, angle: 30, alpha: 0, low: true })
+        draw(g, { x: 2551, y: 1613.5, k: 24, angle: 30, alpha: 0, reveal: true, low: true })
         shots.record('boat-' + t, gl, lens())
       }
     }

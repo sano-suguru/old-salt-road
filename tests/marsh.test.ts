@@ -42,7 +42,7 @@ test('東の舟小屋の造りかけの舷側は旧版の壁、切り取り、�
   const wall = g.props.find((b) => b.kind === 'wall' && b.x === h.x && b.y === h.y + h.h / 2)!
   const p = new Paint()
   const panels = (version: number, hp: number, cut = false) => {
-    p.start({ x: h.x, y: h.y + 6, k: 16, angle: 30, alpha: 0, low: false }, 0)
+    p.start({ x: h.x, y: h.y + 6, k: 24, angle: 30, alpha: 0, low: false }, 0)
     g.generatorVersion = version
     prop(p, g, { ...wall, hp }, h, cut)
     return p.count

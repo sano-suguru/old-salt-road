@@ -76,7 +76,7 @@ test('備蓄の期限と個別装備を調べ、登録した小刀と水を再�
   await expect(button('続きから')).toBeEnabled({ timeout: 30000 })
   await page.reload()
   await click('続きから')
-  await expect(page.locator('#place')).toBeVisible({ timeout: 30000 })
+  await expect(page.locator('#hud')).toBeVisible({ timeout: 30000 })
   await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 60000))
   await key('4')
   await key('1')

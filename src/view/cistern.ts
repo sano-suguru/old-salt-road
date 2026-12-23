@@ -1,4 +1,4 @@
-import type { Prop, Pos } from '../game/model'
+import type { Prop } from '../game/model'
 import { mat, noise } from './palette'
 import { type Paint, tau, tone, white, beam, wood, cream, oak, iron } from './paint'
 
@@ -14,19 +14,6 @@ const local: Record<string, Source> = {
   E: { stone: 0xb2ab93, roof: 0x405d65, skin: mat.tile, rim: 0xd9b56c },
   F: { stone: 0x9e9777, roof: 0xc7a250, skin: mat.straw, rim: 0xe1c481 },
 }
-// 軒が手前へ張り出す分まで。手前側に立っていても手や頭が軒と交差する。
-export function cutWell(p: Paint, b: Prop, who: Pos) {
-  const dx = b.x - who.x,
-    dy = b.y - who.y
-  const across = dx * p.cos - dy * p.sin,
-    front = dx * p.sin + dy * p.cos
-  return (
-    front > -0.55 &&
-    front < 5.2 &&
-    Math.abs(across) < Math.abs(p.cos) * 1.27 + Math.abs(p.sin) * 0.92 + 0.39
-  )
-}
-
 function cap(p: Paint, x: number, y: number, id: string, t: Source) {
   const rise = id === 'F' ? 0.78 : id === 'B' || id === 'E' ? 0.68 : 0.52
   const eave = id === 'F' ? 0.9 : 0.8

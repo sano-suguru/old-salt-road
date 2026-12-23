@@ -74,7 +74,7 @@ it('屋根の材は地所で決め、被害や向きで葺き替えず、共通�
   const p = new Paint()
   const seen = new Set<number>()
   function surface(h: House, angle: number) {
-    p.start({ x: h.x, y: h.y, k: 16, angle, alpha: 0, low: false }, 0)
+    p.start({ x: h.x, y: h.y, k: 24, angle, alpha: 0, low: false }, 0)
     const { peak, z } = roofline(h)
     expect(pitch(p, h)).toBeCloseTo(peak)
     const faces = vertices(p).filter((pt) =>

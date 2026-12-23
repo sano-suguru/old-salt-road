@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { test } from './turn'
+import { withCaptions, test } from './turn'
 
 test('石橋村で死者の振りかぶりを見て保存し、読み直して一撃を受ける', async ({ page }, info) => {
   const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
@@ -8,6 +8,7 @@ test('石橋村で死者の振りかぶりを見て保存し、読み直して�
   await page.addInitScript(() =>
     localStorage.setItem('road-settings', JSON.stringify({ low: true })),
   )
+  await withCaptions(page)
   await page.goto('/')
   await click('世界を選ぶ')
   await click('新しい世界を作る')

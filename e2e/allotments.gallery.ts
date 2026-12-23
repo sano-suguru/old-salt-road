@@ -68,7 +68,7 @@ for (const legacy of [false, true])
       await expect(button('続きから')).toBeEnabled({ timeout: 30000 })
       await page.reload()
       await click('続きから')
-      await expect(page.locator('#place')).toContainText('詰所', { timeout: 30000 })
+      await expect(page.locator('#world')).toHaveAttribute('aria-label', /詰所/, { timeout: 30000 })
       const kept = await page.evaluate(() => {
         const g = window.road
         return {

@@ -10,7 +10,7 @@ test('地下の奥壁と仕事場を六地域で比較し、持ち物と地形�
     const { start } = await import('../src/game/simulation.ts')
     const { valley518 } = await import('../tests/valleyFixture.ts')
     const { compose } = await import('../src/view/scene.ts')
-    const { pipeline } = await import('../src/view/batch.ts')
+    const { pipeline } = await import('../src/view/pipeline.ts')
     const { album, monitor } = await import('./frames.ts')
     const g = start(valley518(), 518, '工兵')
     g.time = 14 * 3600
@@ -25,9 +25,9 @@ test('地下の奥壁と仕事場を六地域で比較し、持ち物と地形�
     const counts: Record<string, number> = {}
     const dots: Record<string, number> = {}
     let name = ''
-    const draw = compose((...args) => {
-      if (args[7]) counts[name] = args[7].count
-      render(...args)
+    const draw = compose((frame) => {
+      if (frame.background) counts[name] = frame.background.batch.count
+      render(frame)
     })
     const props = JSON.stringify(g.props.filter((b) => b.floor < 0))
     const gear = JSON.stringify(g.player.items)
@@ -39,16 +39,16 @@ test('地下の奥壁と仕事場を六地域で比較し、持ち物と地形�
       Object.assign(g.player, { x, y, floor: -1 })
       const capture = (k: number, angle: number, key: string, low = false) => {
         name = area + '-' + key
-        draw(g, { x, y, angle, k, alpha: 0, low })
+        draw(g, { x, y, angle, k, alpha: 0, reveal: true, low })
         const pixels = read()
         scenes.record(name, gl, pixels)
         return pixels
       }
-      const before = capture(16, 30, 'room')
-      capture(12, 120, 'across', true)
-      capture(24, 210, 'work')
-      capture(16, 300, 'back')
-      const after = capture(16, 30, 'return')
+      const before = capture(24, 30, 'room')
+      capture(20, 120, 'across', true)
+      capture(32, 210, 'work')
+      capture(24, 300, 'back')
+      const after = capture(24, 30, 'return')
       if (before.some((pixel, i) => pixel !== after[i])) throw Error('一周で画素が変わった ' + area)
       // 壁から1 cm離して立つ。隠れた人物の網点色を頭、手、足の周囲で数える。
       const offset: Record<string, number> = { A: -1.5, D: -1.5, E: 8.2, F: 1.5 }

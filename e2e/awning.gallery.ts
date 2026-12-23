@@ -8,7 +8,7 @@ test('飛行中の影は斜面と軒をまたぎ、隠した屋根の下へ落�
     const { generate } = await import('../src/world/land.ts')
     const { start } = await import('../src/game/simulation.ts')
     const { compose } = await import('../src/view/scene.ts')
-    const { pipeline } = await import('../src/view/batch.ts')
+    const { pipeline } = await import('../src/view/pipeline.ts')
     const { mat } = await import('../src/view/palette.ts')
     const { readPixels } = await import('./frames.ts')
     const canvas = document.createElement('canvas')
@@ -17,13 +17,13 @@ test('飛行中の影は斜面と軒をまたぎ、隠した屋根の下へ落�
     const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true })!
     const render = pipeline(gl)
     let omit = false
-    const draw = compose((...args) => {
-      const batch = args[0]
+    const draw = compose((frame) => {
+      const batch = frame.air
       if (omit)
         for (let i = 0; i < batch.count * 28; i += 28)
           if (batch.data[i + 3] === mat.beastShadow)
             for (let j = 0; j < 28; j += 7) batch.data[i + j + 2] = -100
-      render(...args)
+      render(frame)
     })
     const g = start(generate(518), 518, '従士')
     const hut = g.houses.find((h) => h.id === 'B-h2')!
@@ -34,7 +34,7 @@ test('飛行中の影は斜面と軒をまたぎ、隠した屋根の下へ落�
     for (const id of ['roof', 'room', 'edge']) {
       Object.assign(g.player, { x: hut.x, y: hut.y + (id === 'roof' ? 10 : 0) })
       if (id === 'edge') wing.y += hut.h / 2
-      const camera = { x: hut.x, y: hut.y, angle: 30, k: 24, low: true, alpha: 0 }
+      const camera = { x: hut.x, y: hut.y, angle: 30, k: 24, low: true, alpha: 0, reveal: true }
       omit = false
       draw(g, camera)
       const a = readPixels(gl, 640, 360)

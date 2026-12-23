@@ -1,26 +1,12 @@
 import { expect, it, vi } from 'vitest'
 import { start } from '../src/game/simulation'
+import { parts } from './parts'
 import { valley518 } from './valleyFixture'
 import { asleep, bedding } from '../src/view/bedding'
 import { prop } from '../src/view/props'
 import { compose } from '../src/view/scene'
-import { Paint, tone, white } from '../src/view/paint'
+import { Paint, white } from '../src/view/paint'
 import { belfry, pullCord } from '../src/view/belfry'
-import { hidesChapel } from '../src/view/church'
-
-it('身廊の外でも鐘楼が主人公に重なる方角だけ屋根を退ける', () => {
-  const g = start(valley518(), 518, '従士')
-  const h = g.houses.find((b) => b.name === '教会')!
-  const p = new Paint()
-  for (const angle of [30, 120, 210, 300]) {
-    p.start({ x: h.x, y: h.y, angle, k: 16, alpha: 0, low: false }, 0)
-    const tower = { x: h.x - 3, y: h.y - 1, floor: 0 }
-    const side = (d: number) => ({ ...tower, x: tower.x + d * p.sin, y: tower.y + d * p.cos })
-    expect(hidesChapel(p, side(-19), h)).toBe(true)
-    expect(hidesChapel(p, side(19), h)).toBe(false)
-    expect(hidesChapel(p, side(-30), h)).toBe(false)
-  }
-})
 
 it('夕方に錘と歯車が動き、屋根や石畳は描き直さない', () => {
   const g = start(valley518(), 518, '従士')
@@ -30,9 +16,7 @@ it('夕方に錘と歯車が動き、屋根や石畳は描き直さない', () =
   g.time = 18.75 * 3600 + 0.8
   bell.stage = 1
   const builds: boolean[] = []
-  const draw = compose((_batch, _opaque, _camera, _light, _fog, _lamps, _time, background) => {
-    builds.push(!!background)
-  })
+  const draw = compose(({ background }) => builds.push(!!background))
   const p = new Paint()
   const capture = () => {
     draw(g, camera)
@@ -57,7 +41,7 @@ it('前庭の輪は本堂の鐘に合わせて動き、吊り木が折れると�
   const cord = g.props.find((b) => b.id === 'D-cord')!
   const p = new Paint()
   const draw = () => {
-    p.start({ x: cord.x, y: cord.y, k: 16, angle: 30, alpha: 0, low: false }, 0)
+    p.start({ x: cord.x, y: cord.y, k: 24, angle: 30, alpha: 0, low: false }, 0)
     pullCord(p, g, cord)
     expect(p.data.every(Number.isFinite)).toBe(true)
     return p.data.slice()
@@ -78,7 +62,6 @@ it('施療棟の簡易寝台を移しても、白い枕は頭の下、青緑の�
   const home = g.houses.find((h) => h.id === bed.house)!
   const paint = new Paint()
   const boxes = vi.spyOn(paint, 'box')
-  const faces = vi.spyOn(paint, 'quad')
   for (const [x, y, w, h] of [
     [604, 1501, 1.1, 1.8],
     [604, 1499, 1.1, 1.8],
@@ -97,13 +80,21 @@ it('施療棟の簡易寝台を移しても、白い枕は頭の下、青緑の�
     const [footX, footY] = frame.point(0, 0.625)
     expect(Math.hypot(cover[0] - footX, cover[1] - footY)).toBeLessThan(cover[4] / 2)
 
-    faces.mockClear()
     asleep(paint, g, b, home)
-    // 上から見た鼻の中心と枕のずれは断面1画素以内。
-    const nose = faces.mock.calls.find((face) => face[9] === tone(0xffc589, 1.13))!
-    const headX = nose[0] + (nose[3] + nose[6]) / 2,
-      headY = nose[1] + (nose[4] + nose[7]) / 2
-    expect(Math.hypot(pillow[0] - headX, pillow[1] - headY)).toBeLessThan(1 / 16)
-    expect(faces.mock.calls.some((face) => face[9] === tone(cover[6], 1.13))).toBe(true)
+    // 上から見た鼻の中心と枕のずれは断面2画素以内。
+    const [body] = parts(paint.volumes)
+    const { w: width, h: deep, colors } = body!.model
+    let nose = [0, 0]
+    let n = 0
+    const top = deep - 1
+    for (let i = 0, v = 0; v < body!.model.d; v++)
+      for (let u = 0; u < width; u++, i++)
+        if (colors[(top * body!.model.d * width + i) * 4 + 3]) {
+          const at = body!.at(u + 0.5, v + 0.5, top + 0.5)
+          nose = [nose[0]! + at[0], nose[1]! + at[1]]
+          n++
+        }
+    expect(n).toBeGreaterThan(0)
+    expect(Math.hypot(pillow[0] - nose[0]! / n, pillow[1] - nose[1]! / n)).toBeLessThan(2.5 / 16)
   }
 })

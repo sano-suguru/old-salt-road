@@ -21,7 +21,7 @@ test('鍵番の鍵を持ち出し、施療室で包帯と布を分ける', async
       out = monitor(gl),
       draw = createScene(gl)
     const capture = (id: string, angle = 30, k = 24, low = false) => {
-      draw(g, { x: p.x, y: p.y, k, angle, low, alpha: 0 })
+      draw(g, { x: p.x, y: p.y, k, angle, low, alpha: 0, reveal: true })
       const image = out()
       book.record(id, gl, image)
       return image
@@ -37,7 +37,7 @@ test('鍵番の鍵を持ち出し、施療室で包帯と布を分ける', async
     const keeper = stand('鍵番の棚')
     const full = capture('keeper')
     capture('keeper210', 210)
-    capture('keeper-low', 30, 12, true)
+    capture('keeper-low', 30, 20, true)
     transfer(g, 'D-store-key', keeper)
     const changed: number[] = []
     function compare(before: Uint32Array, name: string) {
@@ -46,14 +46,14 @@ test('鍵番の鍵を持ち出し、施療室で包帯と布を分ける', async
       return frame
     }
     compare(full, 'taken')
-    capture('gone', 30, 16)
+    capture('gone', 30, 20)
     const shelf = stand('薬棚')
     const bare = capture('medicine')
     transfer(g, p.items.find((s) => s.item === 'bandage')!.id, shelf)
     const both = compare(bare, 'both')
     for (const angle of [120, 210, 300]) capture('both' + angle, angle)
-    capture('middle', 30, 16)
-    capture('far', 30, 12, true)
+    capture('middle', 30, 20)
+    capture('far', 30, 20, true)
     let last = capture('again')
     const diff = both.reduce((n, v, i) => n + Number(v !== last[i]), 0)
     const goods = () => shelf.items.map((s) => [s.item, s.count])
@@ -191,7 +191,7 @@ test('鉄槌を教会の二本目にし、詰所の武器架から施療室の�
       if (!reach(g).includes(b)) throw Error('手が届かない ' + b.id)
       if (name === 'guard') transfer(g, b.items.find((s) => s.item === 'arrow')!.id, b)
       const snap = (state: string, angle = 30) => {
-        draw(g, { x: p.x, y: p.y, k: 24, angle, low: false, alpha: 0 })
+        draw(g, { x: p.x, y: p.y, k: 24, angle, low: false, alpha: 0, reveal: true })
         const image = out()
         book.record(name + state, gl, image)
         return image

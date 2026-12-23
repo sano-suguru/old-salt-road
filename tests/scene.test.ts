@@ -6,19 +6,20 @@ import { expect, it } from 'vitest'
 import { start } from '../src/game/simulation'
 import { generate } from '../src/world/land'
 import { height } from '../src/world/elevation'
-import { margin } from '../src/view/batch'
+import type { Batch } from '../src/view/batch'
+import { margin } from '../src/view/pipeline'
 import { backgroundOrigin, compose } from '../src/view/scene'
 import { feet } from '../src/view/figures'
 import { Paint } from '../src/view/paint'
 import { projection } from '../src/view/projection'
 
-it('地形の再描画は画角や切り取り、建具の変化時だけ', () => {
+it('地形の再描画は画角、縮尺、区画の変化時だけ。戸の開閉では作り直さない', () => {
   const g = start(generate(73), 73, '従士')
-  const camera = { x: g.player.x, y: g.player.y, k: 16, angle: 30, alpha: 0, low: false }
+  const camera = { x: g.player.x, y: g.player.y, k: 24, angle: 30, alpha: 0, low: false }
   const builds: boolean[] = []
-  const draw = compose((batch, opaque, _camera, _light, _fog, _lamps, _time, background) => {
-    expect(batch.count).toBeGreaterThanOrEqual(opaque)
-    expect(opaque).toBeGreaterThan(0)
+  const draw = compose(({ background, hero, batch }) => {
+    expect(hero[0]).toBeLessThanOrEqual(hero[2])
+    expect(hero[2]).toBeLessThanOrEqual(batch.count)
     builds.push(!!background)
   })
   draw(g, camera)
@@ -30,16 +31,16 @@ it('地形の再描画は画角や切り取り、建具の変化時だけ', () =
   draw(g, camera)
   camera.angle = 120
   draw(g, camera)
-  camera.k = 24
+  camera.k = 32
   draw(g, camera)
   camera.x += 10
   draw(g, camera)
-  expect(builds).toEqual([true, false, true, false, true, true, true])
+  expect(builds).toEqual([true, false, false, false, true, true, true])
 })
 it('四方位・三倍率で足の基準点を一度だけ丸める', () => {
   const p = new Paint()
   for (const angle of [30, 120, 210, 300])
-    for (const k of [12, 16, 24]) {
+    for (const k of [20, 24, 32]) {
       p.start({ x: 510, y: 1510, k, angle, alpha: 0, low: false }, 0)
       const at = feet(p, 510.123, 1510.382)
       const camera = projection(angle, k)
@@ -74,24 +75,20 @@ it('井戸と運河、浸水した舟の水だけを毎回反射用の範囲へ�
   const g = start(generate(518), 518, '従士')
   const boat = g.props.find((b) => b.kind === 'boat')!
   const samples: number[] = []
-  const draw = compose((...args) => {
-    const [batch, , , , , , , bg, hero] = args
-    const begin = args[14]!,
-      end = args[15]!
-    expect(end).toBe(hero)
+  const draw = compose(({ batch, wet, hero, background }) => {
+    const [begin, end] = wet
+    expect(end).toBeLessThanOrEqual(hero[0])
     expect(end).toBeGreaterThan(begin)
-    if (bg)
-      for (let i = 0; i < bg.count; i++) {
-        if (bg.data[i * 28 + 3] === mat.water) throw Error('水を背景に固定')
-      }
-    for (let i = 0; i < batch.count; i++) {
+    if (background)
+      for (let i = 0; i < background.batch.count; i++)
+        if (background.batch.data[i * 28 + 3] === mat.water) throw Error('水を背景に固定')
+    for (let i = 0; i < batch.count; i++)
       if ((batch.data[i * 28 + 3] === mat.water) !== (i >= begin && i < end))
         throw Error('反射面の混在')
-    }
     samples.push(end - begin)
   })
   function frame() {
-    draw(g, { x: g.player.x, y: g.player.y, k: 16, angle: 30, alpha: 0, low: true })
+    draw(g, { x: g.player.x, y: g.player.y, k: 24, angle: 30, alpha: 0, low: true })
   }
   frame()
   frame()
@@ -107,24 +104,77 @@ it('井戸と運河、浸水した舟の水だけを毎回反射用の範囲へ�
   expect(samples[4]).toBe(samples[3])
 })
 
-it('石橋村の戸の前で荷車を修理する位置から、戸と隣の木壁を一緒に低くする', () => {
+it('屋根と壁を外すのは中にいる間だけ。裏へ回っても外観は崩さず、影は室内にも残す', () => {
   const g = start(generate(518), 518, '従士')
-  Object.assign(g.player, { x: 524, y: 1513.5248993975918 })
-  const door = g.props.find((b) => b.id === 'D-h1-0')!
-  const wall = g.props.find((b) => b.id === 'D-h1-5')!
-  door.open = false
-  const draw = compose((...args) => {
-    const p = args[0]
-    if (!(p instanceof Paint)) throw Error('描画対象がない')
-    expect(p.cover!.cut.has(door.id)).toBe(true)
-    expect(p.cover!.cut.has(wall.id)).toBe(true)
-    expect(p.cover!.cut.has('D-h1-6')).toBe(true)
-  })
-  for (const dx of [0, 0.01, -0.02]) {
-    g.player.x = 524 + dx
-    draw(g, { x: g.player.x, y: g.player.y, k: 16, angle: 30, alpha: 0, low: true })
+  const home = g.houses.find((h) => h.id === 'D-h1')!
+  const high = ({ data, count }: Batch) => {
+    let n = 0
+    for (let i = 0; i < count * 28; i += 28)
+      if (
+        data[i + 2]! > 2.6 &&
+        Math.abs(data[i]! - home.x) < home.w / 2 &&
+        Math.abs(data[i + 1]! - home.y) < home.h / 2
+      )
+        n++
+    return n
   }
-  expect(door.open).toBe(false)
+  let roof = 0,
+    shade = 0
+  const draw = compose(({ background }) => {
+    if (!background) return
+    roof = high(background.batch)
+    shade = high(background.casters)
+  })
+  function look(x: number, y: number, angle: number) {
+    Object.assign(g.player, { x, y })
+    roof = shade = -1
+    draw(g, { x, y, k: 24, angle, alpha: 0, low: false })
+    return [roof, shade] as const
+  }
+  for (const angle of [30, 120, 210, 300]) {
+    // 画面の奥へ回り、屋根に体が隠れる位置。
+    const turn = (angle * Math.PI) / 180
+    const away = 1.1 / Math.max(Math.abs(Math.sin(turn)), Math.abs(Math.cos(turn)))
+    const [seen, extra] = look(
+      home.x - Math.sin(turn) * away * (home.w / 2 + 0.6),
+      home.y - Math.cos(turn) * away * (home.h / 2 + 0.6),
+      angle,
+    )
+    expect(seen).toBeGreaterThan(0)
+    expect(extra).toBe(0)
+    const [inside, caster] = look(home.x, home.y, angle)
+    expect(inside).toBeLessThan(seen / 4)
+    expect(caster).toBeGreaterThan(0)
+  }
+})
+
+it('視界の外の相手は描かず、振り向くと現れる。撮影用の全周表示では常に描く', () => {
+  const g = start(generate(518), 518, '従士')
+  Object.assign(g.player, { x: 1319, y: 1391, angle: 0 })
+  g.time = 13 * 3600
+  g.actors = [
+    { ...g.actors.find((a) => a.name === '歩く死者')!, x: 1323, y: 1391, floor: 0, items: [] },
+  ]
+  let bodies = 0
+  const draw = compose(({ batch, hero }) => {
+    bodies = hero[1]
+    expect(batch.volumes.count).toBeGreaterThan(hero[1])
+  })
+  const camera = { x: 1319, y: 1391, k: 24, angle: 30, alpha: 0, low: false }
+  function settle(reveal = false) {
+    for (let i = 0; i < 20; i++) {
+      g.tick += 3
+      draw(g, { ...camera, reveal })
+    }
+    return bodies
+  }
+  const seen = settle()
+  expect(seen).toBeGreaterThan(10)
+  g.player.angle = Math.PI
+  expect(settle()).toBe(0)
+  expect(settle(true)).toBeGreaterThan(10)
+  g.player.angle = 0
+  expect(settle()).toBe(seen)
 })
 
 it('手動軽量の計測は通常に持ち越さず、一時停止だけなら低減の段を保つ', () => {
@@ -144,9 +194,9 @@ it('手動軽量の計測は通常に持ち越さず、一時停止だけなら�
 
 it('遠景を替えるときだけ背景を作り直す', () => {
   const g = start(generate(73), 73, '従士')
-  const camera = { x: g.player.x, y: g.player.y, k: 16, angle: 30, alpha: 0, low: false }
+  const camera = { x: g.player.x, y: g.player.y, k: 24, angle: 30, alpha: 0, low: false }
   const builds: boolean[] = []
-  const draw = compose((...args) => builds.push(!!args[7]))
+  const draw = compose(({ background }) => builds.push(!!background))
   for (const level of [0, 1, 2, 3, 2, 1, 0]) draw(g, { ...camera, level })
   draw(g, { ...camera, low: true })
   expect(builds).toEqual([true, false, true, false, false, true, false, true])
@@ -163,7 +213,7 @@ it('林の幹と切り取りを守り、遠景の倍率では近づいても同�
     const original = tree(23, 1)
     const reduced = tree(23, 2)
     for (const d of [3, 18, 22, 38]) expect(tree(d, 2)).toEqual(reduced)
-    for (const k of [16, 24])
+    for (const k of [24, 32])
       expect(tree(23, 2, false, false, k)).toEqual(tree(23, 1, false, false, k))
     expect(tree(23, 0, true, true)).toEqual(tree(23, 0, true))
     expect(tree(23, 0, false, true)).toEqual(reduced)
@@ -172,36 +222,25 @@ it('林の幹と切り取りを守り、遠景の倍率では近づいても同�
   }
 })
 
-it('夕暮れに人物と手元だけが空の光を受け、地中や昼には残らない', () => {
+it('夕暮れに空と日差しが落ち、地下には外の光を入れない', () => {
   const g = start(generate(518), 518, '従士')
-  const camera = { x: 503, y: 1460, k: 16, angle: 30, alpha: 0, low: false }
+  const camera = { x: 503, y: 1460, k: 24, angle: 30, alpha: 0, low: false }
   Object.assign(g.player, { x: camera.x, y: camera.y })
-  Object.assign(
-    g.actors.find((a) => a.name === '元衛兵')!,
-    { x: 506.25, y: 1460, floor: 0 },
-  )
-  const values: number[] = []
-  const draw = compose((...args) => {
-    const sky = args[16]
-    values.push(sky?.strength ?? 0)
-    if (!sky) return
-    expect(sky.start).toBeGreaterThanOrEqual(0)
-    expect(sky.end).toBeGreaterThan(sky.start)
-    expect(sky.end).toBeLessThanOrEqual(args[14]!)
-    expect(args[15]).toBe(args[8])
-    expect(args[9]).toBeGreaterThan(args[8]!)
-    expect(args[1]).toBeGreaterThanOrEqual(args[9]!)
-  })
+  const rows: { sun: number; sky: number; fog: number }[] = []
+  const draw = compose(({ sun, sky, fog }) => rows.push({ sun: sun[1]!, sky: sky[1]!, fog }))
   g.weather = '晴れ'
-  for (const hour of [12, 19, 21]) {
+  for (const hour of [12, 18.9, 22]) {
     g.time = hour * 3600
     draw(g, camera)
   }
-  g.weather = '雨'
-  draw(g, { ...camera, low: true })
   g.player.floor = -1
+  g.time = 12 * 3600
   draw(g, camera)
-  expect(values).toEqual([0, 0.5, 1, 0.86, 0])
+  const [noon, dusk, night, cellar] = rows
+  expect(dusk!.sun).toBeLessThan(noon!.sun)
+  expect(night!.sun).toBeLessThan(dusk!.sun)
+  expect(night!.sky).toBeLessThan(noon!.sky / 3)
+  expect(cellar!.sun).toBe(0)
 })
 
 const sameWater = (a: Float32Array | undefined, b: Float32Array) =>
@@ -209,12 +248,12 @@ const sameWater = (a: Float32Array | undefined, b: Float32Array) =>
 
 it('林の渡しと石橋の岸で、地形を再利用しても水を重ねず、標高を一度だけ足す', () => {
   const g = start(valley518(), 518, '従士')
-  const camera = { x: 444, y: 474, k: 12, angle: 30, alpha: 0, low: false }
+  const camera = { x: 444, y: 474, k: 20, angle: 30, alpha: 0, low: false }
   let actual: Float32Array | undefined
   let wet: Float32Array | undefined
-  const draw = compose((p, _o, _c, _day, _fog, _lamps, _t, bg, _h0, _h1, _w, _b, _m, _n, i, j) => {
-    if (bg) actual = bg.data.slice(0, bg.count * 28)
-    wet = p.data.slice(i! * 28, j! * 28)
+  const draw = compose(({ batch, background, wet: [i, j] }) => {
+    if (background) actual = background.batch.data.slice(0, background.batch.count * 28)
+    wet = batch.data.slice(i * 28, j * 28)
   })
   function compare() {
     Object.assign(g.player, { x: camera.x, y: camera.y })
@@ -224,26 +263,26 @@ it('林の渡しと石橋の岸で、地形を再利用しても水を重ねず�
     // 足元を変えずに天候だけ変わる。枝・建物は描き直し、川は同じ場所。
     g.weather = '雨'
     draw(g, camera)
-    compose((...a) => {
-      const bg = a[7]!
-      const surface = a[0].data.slice(a[14]! * 28, a[15]! * 28)
+    compose(({ batch, background, wet: [i, j] }) => {
+      const bg = background!.batch
+      const surface = batch.data.slice(i * 28, j * 28)
       expect(surface.length).toBeGreaterThan(280)
       expect(sameWater(wet, surface)).toBe(true)
       expect(sameWater(actual, bg.data.subarray(0, bg.count * 28))).toBe(true)
     })(g, camera)
   }
   compare()
-  Object.assign(camera, { x: 563, y: 1500, angle: 210, k: 16, low: true })
+  Object.assign(camera, { x: 563, y: 1500, angle: 210, k: 24, low: true })
   compare()
-  Object.assign(camera, { angle: 30, k: 24 })
+  Object.assign(camera, { angle: 30, k: 32 })
   compare()
 })
 
 it('四方位の段丘と山道で、補間と揺れを含めて背景の縁を越えない', () => {
   let widest = 0,
     tallest = 0
-  for (const k of [12, 16, 24]) {
-    const side = 96 / k
+  for (const k of [20, 24, 32, 40]) {
+    const side = Math.floor(96 / k)
     for (const angle of [30, 120, 210, 300]) {
       const lens = projection(angle, k)
       for (const [x, y] of [
@@ -285,10 +324,10 @@ it('日暮れや天候の予兆は同じ背景に重ね、屋根が濡れると�
   const built: boolean[] = [],
     light: number[] = [],
     wind: number[] = []
-  const draw = compose((...a) => {
-    built.push(!!a[7])
-    light.push(a[3][1]!)
-    wind.push(a[11]!)
+  const draw = compose((frame) => {
+    built.push(!!frame.background)
+    light.push(frame.sun[1]! + frame.sky[1]!)
+    wind.push(frame.bank)
   })
   for (const time of [
     15 * 3600,

@@ -34,7 +34,7 @@ test('日暮れ後、バジリスクの目の前で斜坑に逃げ、捜索の�
       })
     const frames: { name: string; png: string }[] = []
     function photo(name: string) {
-      draw(g, { ...pos(g.player), k: 24, angle: 30, alpha: 0, low: false })
+      draw(g, { ...pos(g.player), k: 24, angle: 30, alpha: 0, reveal: true, low: false })
       frames.push({ name, png: canvas.toDataURL().split(',')[1]! })
     }
     for (let i = 0; i < 10 && distance(g.player, aim) > 0.09; i++) move(true)

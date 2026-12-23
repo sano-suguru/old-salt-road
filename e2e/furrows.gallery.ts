@@ -75,7 +75,7 @@ test('種518の工兵が穀物を取り出し、石垣の畑に播いて収穫�
         ready: field.ready,
         grain: count(),
       })
-      draw(g, { x: p.x, y: p.y, k, angle, low, alpha: 0 })
+      draw(g, { x: p.x, y: p.y, k, angle, low, alpha: 0, reveal: true })
       const image = out()
       book.record(id, gl, image)
       return image
@@ -103,7 +103,7 @@ test('種518の工兵が穀物を取り出し、石垣の畑に播いて収穫�
     const after = count()
     g.weather = '雨'
     use(field.id, '播く')
-    capture('rain', 120, 16, true)
+    capture('rain', 120, 20, true)
     // 同じ六区画を時差播き。比較用に天候と収穫を待つ分だけ時計を進める。
     walk(508, 1520.5)
     const plots = g.props.filter(
@@ -117,7 +117,7 @@ test('種518の工兵が穀物を取り出し、石垣の畑に播いて収穫�
     walk(510.7, 1520.4)
     const first = capture('garden')
     for (const angle of [120, 210, 300]) capture('garden' + angle, angle)
-    capture('distant', 210, 12, true)
+    capture('distant', 210, 20, true)
     const back = capture('back')
     if (first.some((v, i) => back[i] !== v)) throw Error('畝が回転で変わった')
     return { pairs: book.pairs, stages, before, after }

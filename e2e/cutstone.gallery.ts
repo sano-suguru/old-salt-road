@@ -13,6 +13,7 @@ test('川岸と坑口で岩の切り口を四方から見て一画素分動く',
     const { height } = await import('../src/world/elevation.ts')
     const { W, H } = await import('../src/view/pixels.ts')
     const { album, monitor } = await import('./frames.ts')
+    const { differences } = await import('./ward-pixels.ts')
     const canvas = document.createElement('canvas')
     canvas.width = 2 * W
     canvas.height = 2 * H
@@ -28,11 +29,11 @@ test('川岸と坑口で岩の切り口を四方から見て一画素分動く',
     ] as const) {
       Object.assign(g.player, { x, y })
       for (const [k, low] of [
-        [12, true],
-        [16, true],
+        [20, true],
+        [32, true],
         [24, false],
       ] as const) {
-        const c: Camera = { x, y, k, low, alpha: 0, angle }
+        const c: Camera = { x, y, k, low, alpha: 0, reveal: true, angle }
         const paint = () => {
           draw(g, c)
           return pixels()
@@ -55,9 +56,7 @@ test('川岸と坑口で岩の切り口を四方から見て一画素分動く',
           if (Math.abs(dx) > 1 || Math.abs(dy) > 1) throw Error('一画素を越えて移動')
           if (dx && dy) shift++
           const next = paint()
-          for (let row = Math.max(0, -dy); row < H - Math.max(0, dy); row++)
-            for (let col = Math.max(0, -dx); col < W - Math.max(0, dx); col++)
-              if (origin[(row + dy) * W + col + dx] !== next[row * W + col]) drift++
+          drift += differences(origin, next, dx, dy).n
         }
         c.x = x
         c.y = y

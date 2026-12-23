@@ -34,7 +34,10 @@ for (const [moment, place] of [
     await expect(page.locator('#hud')).toBeVisible()
     // 再開後の1コマ。30 Hzの最初の更新が走る前に照合する。
     await page.clock.fastForward(17)
-    await expect(page.locator('#place')).toContainText(moment === 'fire' ? '漁師宅' : '葦原')
+    await expect(page.locator('#world')).toHaveAttribute(
+      'aria-label',
+      RegExp(moment === 'fire' ? '漁師宅' : '葦原'),
+    )
     await expect(page.locator('#clock')).toHaveText(day + '日目　' + time + '　' + source.weather)
     async function capture(heading: number) {
       if (heading !== 30) await page.keyboard.press('f')

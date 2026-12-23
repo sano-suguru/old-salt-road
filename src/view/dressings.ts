@@ -3,7 +3,7 @@ import { type Paint, dark, oak } from './paint'
 import { carve, imprint } from './sections'
 
 // 床と荷物欄と同じ、黄銅の鍵、緑の紐、巻布の朱帯。単位は1/16 m。
-const key = carve(14, 7, 2, (x, y, z) => {
+export const key = carve(14, 7, 2, (x, y, z) => {
   if (x < 7) {
     const tooth = (x < 2 || x === 4) && y > 4
     if (!tooth && y !== 3 && y !== 4) return 0
@@ -16,7 +16,7 @@ export const littleKey = carve(7, 4, 1, (x, y) => {
   const teeth = x < 3 && (y === 2 || (y === 3 && x !== 1))
   return ring || teeth ? 0xf3bb4e : 0
 })
-const roll = carve(6, 4, 4, (x, y, z) => {
+export const roll = carve(6, 4, 4, (x, y, z) => {
   const edge = y === 0 || y === 3
   if (edge && (z === 0 || z === 3)) return 0
   if (x === 1 || x === 2) return 0xd52c24
@@ -29,8 +29,8 @@ const folded = (clean: boolean) =>
     if (clean) return z ? 0xf5fffa : 0x9eb5b7
     return z ? 0xe2be80 : 0x935534
   })
-const washed = folded(true),
-  cloth = folded(false)
+export const washed = folded(true)
+export const cloth = folded(false)
 const top = 27 / 16
 
 // 鍵を取っても右の革袋は動かさない。敷物に残るのは取った品の空きだけ。

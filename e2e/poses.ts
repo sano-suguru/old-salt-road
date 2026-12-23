@@ -1,3 +1,4 @@
+import { apart } from './frames'
 // 配置を変えずに姿勢を比較するため、同じ個体を繰り返し描画する。
 import ecology from '../data/ecology.json'
 import { generate } from '../src/world/land'
@@ -6,11 +7,12 @@ import { shallows } from '../src/game/shore'
 import { strike, wound } from '../src/game/strikes'
 import { kit, stack, validLoadout } from '../src/game/catalog'
 import type { Actor, Game, Job, Player } from '../src/game/model'
-import { pipeline } from '../src/view/batch'
+import { pipeline } from '../src/view/pipeline'
 import { Paint } from '../src/view/paint'
 import { figure } from '../src/view/figures'
 import { projection } from '../src/view/projection'
 import { W, H } from '../src/view/pixels'
+import { still } from './still'
 
 type Cell = { name: string; pose: string; subject: Player | Actor }
 type Sheet = { id: string; rows: Cell[][] }
@@ -178,6 +180,10 @@ function sheets(g: Game) {
 }
 
 // 試験専用ページ。描画先を作るのは一度だけ。出力と内部画面を共に左上原点へ揃える。
+function darkened(pixel: number, floor: number) {
+  const parts = [0, 8, 16].map((n) => ((pixel >> n) & 255) / Math.max(1, (floor >> n) & 255))
+  return Math.max(...parts) < 1 && Math.max(...parts) - Math.min(...parts) < 0.16
+}
 export function studio(only?: string) {
   const g = start(generate(518), 518, '従士')
   g.tick = 21
@@ -215,10 +221,13 @@ export function studio(only?: string) {
   }
   const bg = new Paint(),
     p = new Paint()
+  const vacant = new Paint()
+  let floor = new Uint32Array(0)
   return (angle: number, k: number) => {
     const c = { x: 0, y: 0, k, angle, low: false, alpha: 0 }
     const lens = projection(angle, k)
     bg.start(c, g.tick / 30)
+    vacant.start(c, g.tick / 30)
     bg.ground(0, 0, -0.08, 180, 180, 0x847968)
     return list.map(({ id, rows }, i) => {
       p.start(c, g.tick / 30)
@@ -234,7 +243,7 @@ export function studio(only?: string) {
           const center = lens.project(d / 2, 0, 0)
           const x = Math.round((left + right) / 2 - center.x),
             y = Math.round(
-              top + (bottom - top) * (d ? 0.59 : id === 'crypt' ? 0.61 : 0.66) - center.y,
+              top + (bottom - top) * (d ? 0.59 : id === 'crypt' ? 0.74 : 0.66) - center.y,
             )
           const at = lens.unproject(x - W / 2, y - H / 2, 0)
           // 撮影台で全員を同じ近距離・同じ方角にする。攻撃予告も足元に追従する。
@@ -248,26 +257,18 @@ export function studio(only?: string) {
           return { name, pose, left, right, top, bottom }
         }),
       )
-      const player = id === 'jobs'
-      // 人物の断面は主人公の輪郭を描く前に転送される。住民だけの台紙では主人公を画面外へ置く。
-      const other = player ? 0 : p.count
-      if (!player) figure(p, g, { ...g.player, x: 150, y: 150 }, true)
-      source = null
-      render(
-        p,
-        p.count,
-        c,
-        [1, 1, 1],
-        0,
-        p.lamps,
-        p.seconds,
-        i === 0 ? bg : undefined,
-        other,
-        p.count,
-      )
-      if (!source) throw Error('内部画面の転送なし')
-      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, source)
-      const inner = capture(1)
+      const shoot = (paint: Paint, back?: Paint) => {
+        source = null
+        // 松明の光は床の色も変える。姿の輪郭を比べるため、ここでは灯さない。
+        render({ ...still(paint, c, back), lampCount: 0 })
+        if (!source) throw Error('内部画面の転送なし')
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, source)
+        return capture(1)
+      }
+      // 画面には周辺の暗さとざらつきがある。誰もいない床との差を姿とみなす。
+      const none = i === 0 ? shoot(vacant, bg).pixels : floor
+      floor = none
+      const inner = shoot(p)
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null)
       const outer = capture(2)
       if (gl.getError() !== gl.NO_ERROR) throw Error('WebGLの描画に失敗 ' + id)
@@ -281,9 +282,16 @@ export function studio(only?: string) {
         for (let y = top; y < bottom; y++)
           for (let x = left; x < right; x++) {
             const pixel = inner.pixels[x + y * W]!
-            if (pixel !== inner.pixels[0]) {
-              if (x === left || x === right - 1 || y === top || y === bottom - 1)
-                throw Error('枠外にはみ出し ' + [name, pose, k, angle, x, y])
+            if (apart(pixel, none[x + y * W]!) > 7) {
+              // 落ちた影は隣の枠へ伸びてよい。床より明るいか、色の違う画素だけを体とみなす。
+              if (
+                (x === left || x === right - 1 || y === top || y === bottom - 1) &&
+                !darkened(pixel, none[x + y * W]!)
+              )
+                throw Error(
+                  '枠外にはみ出し ' +
+                    [name, pose, k, angle, x, y, pixel.toString(16), none[x + y * W]!.toString(16)],
+                )
               count++
               colors.add(pixel)
             }
@@ -299,9 +307,12 @@ export function studio(only?: string) {
               let different = 0
               const offset = b.left - a.left + (b.top - a.top) * W
               for (let y = a.top; y < a.bottom; y++)
-                for (let x = a.left; x < a.right; x++)
-                  if (inner.pixels[x + y * W] !== inner.pixels[x + y * W + offset]) different++
-              if (!different) throw Error('同じ絵 ' + [a.name, a.pose, b.name, b.pose, k, angle])
+                for (let x = a.left; x < a.right; x++) {
+                  const q = x + y * W
+                  const here = inner.pixels[q] !== none[q]
+                  if (here !== (inner.pixels[q + offset] !== none[q + offset])) different++
+                }
+              if (different < 6) throw Error('同じ絵 ' + [a.name, a.pose, b.name, b.pose, k, angle])
             }
         }
         distinct(inventory.filter((cell) => cell.pose === '死亡'))

@@ -9,7 +9,7 @@ test('井戸の灯具と桟橋の灯り、日暮れから夜明けまで', async
     const { start } = await import('../src/game/simulation.ts')
     const { relocate } = await import('../src/world/space.ts')
     const { compose } = await import('../src/view/scene.ts')
-    const { pipeline } = await import('../src/view/batch.ts')
+    const { pipeline } = await import('../src/view/pipeline.ts')
     const { projection } = await import('../src/view/projection.ts')
     const { readPixels } = await import('./frames.ts')
     const canvas = document.createElement('canvas')
@@ -21,12 +21,12 @@ test('井戸の灯具と桟橋の灯り、日暮れから夜明けまで', async
     const torch = g.props.find((b) => b.id === 'D-town-2')!
     const boat = g.props.find((b) => b.kind === 'boat')!
     let power = 0
-    const draw = compose((...args) => {
+    const draw = compose((frame) => {
       power = 0
-      const lamps = args[5]
+      const lamps = frame.lamps.subarray(0, frame.lampCount * 4)
       for (let i = 0; i < lamps.length; i += 4)
         if (lamps[i] === torch.x && lamps[i + 1] === torch.y) power = lamps[i + 3]!
-      render(...args)
+      render(frame)
     })
     function take(
       label: string,
@@ -39,7 +39,7 @@ test('井戸の灯具と桟橋の灯り、日暮れから夜明けまで', async
       g.time = hour * 3600
       g.weather = weather
       g.tick = 87
-      const c = { x: g.player.x, y: g.player.y, angle, k, low, alpha: 0 }
+      const c = { x: g.player.x, y: g.player.y, angle, k, low, alpha: 0, reveal: true }
       draw(g, c)
       const image = canvas.toDataURL().split(',')[1]!
       const strength = power
@@ -82,9 +82,9 @@ test('井戸の灯具と桟橋の灯り、日暮れから夜明けまで', async
       take('storm', 14, '雨'),
       take('evening', 18.93, '晴れ'),
       take('rain', 23, '雨'),
-      take('roof', 23, '霧', 16, 120, true),
-      take('mist', 23, '霧', 16, 300, true),
-      take('dawn', 6.5, '晴れ', 12, 300),
+      take('roof', 23, '霧', 24, 120, true),
+      take('mist', 23, '霧', 24, 300, true),
+      take('dawn', 6.5, '晴れ', 20, 300),
     ]
     Object.assign(g.player, { x: boat.x, y: boat.y, ride: boat.id })
     boat.stage = 1

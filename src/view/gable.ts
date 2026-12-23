@@ -1,32 +1,6 @@
-import type { House, Pos } from '../game/model'
-import { roofline } from '../game/roofline'
-import { sinB, cosB } from './projection'
+import type { House } from '../game/model'
 import { type Paint, beam, oak, tone } from './paint'
 import { mat } from './palette'
-
-// 町の二階家の棟は街路から6m以上離れても足を隠す。
-// 視線を棟の長手と勾配の方向に分け、軒の平面図に入る区間だけを調べる。
-export function hidesGable(p: Paint, who: Pos, h: House, margin = 0.3) {
-  const x = who.x - h.x,
-    y = who.y - h.y
-  if (who.floor !== h.floor || Math.abs(x) > 17 || Math.abs(y) > 17) return false
-  const { north, w, run, peak, rise } = roofline(h)
-  const u = north ? y : x,
-    v = north ? x : y
-  const du = (north ? p.cos : p.sin) || 1e-12,
-    dv = (north ? p.sin : p.cos) || 1e-12
-  const a = -u / du,
-    b = -v / dv,
-    length = (w / 2 + margin) / Math.abs(du),
-    depth = (run + margin) / Math.abs(dv)
-  const first = Math.max(0, a - length, b - depth),
-    last = Math.min(a + length, b + depth)
-  if (first > last) return false
-  // 屋根までの高さの差が最大になるのは、線分の端か棟を横切る点。
-  const below = (t: number) =>
-    (t * sinB) / cosB <= peak + 0.12 - (Math.max(0, Math.abs(v + dv * t) - margin) * rise) / run
-  return below(first) || below(last) || (b > first && b < last && below(b))
-}
 
 // 奥の家の一階は見せず、軒と天井の断面だけを残す。
 export function ceiling(p: Paint, h: House, color: number) {

@@ -53,7 +53,7 @@ test('地下の木箱を開け、点検廊の縄で舟を直す支度をする',
   await expect(button('続きから')).toBeEnabled({ timeout: 30000 })
   await page.reload()
   await click('続きから')
-  await expect(page.locator('#place')).toContainText('点検廊', { timeout: 30000 })
+  await expect(page.locator('#world')).toHaveAttribute('aria-label', /点検廊/, { timeout: 30000 })
   const remaining = await page.evaluate((id) => {
     const g = window.road
     return [

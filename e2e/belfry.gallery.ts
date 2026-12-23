@@ -1,10 +1,11 @@
 import { expect } from '@playwright/test'
-import { test } from './turn'
+import { withCaptions, test } from './turn'
 
 test('閉じた正門の外で引き綱を引き、前庭と格子下に鐘を響かせる', async ({ page }, info) => {
   const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
+  await withCaptions(page)
   await page.goto('/')
   await click('世界を選ぶ')
   await click('新しい世界を作る')

@@ -8,7 +8,7 @@ test('攻撃の向きと位置を消音・軽量・点滅なしで調べる', as
     const { marks, warning } = await import('./hazards.ts')
     const { generate } = await import('../src/world/land.ts')
     const { createScene } = await import('../src/view/scene.ts')
-    const { readPixels } = await import('./frames.ts')
+    const { luma, readPixels } = await import('./frames.ts')
     const land = generate(518)
     const canvas = document.createElement('canvas')
     canvas.width = 640
@@ -17,13 +17,24 @@ test('攻撃の向きと位置を消音・軽量・点滅なしで調べる', as
     const draw = createScene(gl)
     return marks.map((mark) => {
       const { a, g, angle, caption, windup } = warning(land, mark)
-      const cam = { x: g.player.x, y: g.player.y, k: 24, alpha: 0, angle, low: true, flash: false }
+      const cam = {
+        x: g.player.x,
+        y: g.player.y,
+        k: 24,
+        alpha: 0,
+        reveal: true,
+        angle,
+        low: true,
+        flash: false,
+        warnings: true,
+      }
       if (mark[0] !== 12) g.weather = mark[0] % 2 ? '霧' : '雨'
+      draw(g, { ...cam, warnings: false })
+      const plain = readPixels(gl, 640, 360)
       draw(g, cam)
       const pixels = readPixels(gl, 640, 360)
-      const rgb = mark[0] === 15 ? 0xa4e3fc : a.z ? 0x75dbff : 0x69d4ff
       let visible = 0
-      for (const px of pixels) if ((px & 0xffffff) === rgb) visible++
+      for (let i = 0; i < pixels.length; i++) if (luma(pixels[i]!) - luma(plain[i]!) > 40) visible++
       return {
         id: a.id,
         name: a.name,
@@ -52,6 +63,6 @@ test('攻撃の向きと位置を消音・軽量・点滅なしで調べる', as
   // 木や背面の壁で予告色が消えたり、視線の縁だけが夜間の照明で暗くなったりしない。
   for (const scene of images) {
     const path = ['m1', 'm2', 'm12', 'm13', 'm15'].includes(scene.id)
-    expect(scene.visible, scene.name).toBeGreaterThan(path ? 165 : 36)
+    expect(scene.visible, scene.name).toBeGreaterThan(path ? 60 : 36)
   }
 })

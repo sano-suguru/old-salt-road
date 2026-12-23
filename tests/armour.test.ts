@@ -3,8 +3,9 @@ import { expect, it } from 'vitest'
 import { savedVillage } from './saveFixture'
 import { parse } from '../src/save/check'
 import { wound } from '../src/game/strikes'
-import { fallen, tumble } from '../src/view/armour'
-import { bounces, breastplate } from '../src/view/clatter'
+import { bounces, breastplate, tumble } from '../src/view/clatter'
+import { figure } from '../src/view/figures'
+import { extent, lowest, parts, picture } from './parts'
 import { grip, knightScale } from '../src/view/arms'
 import { Paint } from '../src/view/paint'
 
@@ -66,31 +67,34 @@ it('胸甲の後、兜が床に当たり、二度跳ねて転がりきる', () =
   expect(frames[44]).toEqual(frames.at(-1))
 })
 
-it('装具の角度は死亡時刻から復元し、斧を取ったら鎧だけを残す', () => {
+it('黒騎士は膝から崩れ、外れた兜が音と同じ時刻に床へ当たる。読み込み後も途中から続く', () => {
   const g = savedVillage()
   const a = g.actors[0]!
   a.name = '黒騎士'
   a.hp = 1
   wound(g, a, 1)
   const paint = new Paint()
-  const vertices = (game: typeof g) => {
-    paint.count = 0
-    fallen(paint, game, game.actors[0]!, a.x, a.y)
-    return paint.data.slice(0, paint.count * 28)
+  const draw = (game: typeof g) => {
+    paint.start({ x: a.x, y: a.y, k: 32, angle: 30, alpha: 0, low: false }, game.tick / 30, game)
+    figure(paint, game, game.actors[0]!, true)
+    return parts(paint.volumes)
   }
+  const tops: number[] = []
   const death = g.time
-  for (const elapsed of [0, 8, 12, 17, 23, 27, 32, 43, 55]) {
-    g.time = death + (elapsed + 1) * 0.8
-    g.tick = elapsed + 1
-    const original = vertices(g)
+  for (const elapsed of [1, 6, 12, 17, 23, 27, 32, 43, 55]) {
+    g.time = death + elapsed * 0.8
+    g.tick = elapsed
+    const body = draw(g)
+    const original = picture(paint)
     expect(original.every(Number.isFinite)).toBe(true)
-    expect(vertices(parse(JSON.stringify(g)))).toEqual(original)
+    // 倒れた鎧は床へわずかに沈むだけで、深くは刺さらない。
+    expect(lowest(body)).toBeGreaterThan(-0.15)
+    draw(parse(JSON.stringify(g)))
+    expect(picture(paint)).toEqual(original)
+    tops.push(Math.max(...body.map((part) => extent(part).high[2])))
   }
-  const full = vertices(g)
-  a.items = []
-  const empty = vertices(g)
-  expect(empty.length).toBeLessThan(full.length)
-  expect(empty).toEqual(full.slice(0, empty.length))
+  expect(tops[0]).toBeGreaterThan(1.7)
+  expect(tops.at(-1)).toBeLessThan(0.75)
 })
 
 it('巨人の攻撃アニメーションを15 fpsで再生し、腕の長さを保って命中から48 tickで待機姿勢に戻る', () => {

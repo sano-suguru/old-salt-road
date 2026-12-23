@@ -7,13 +7,16 @@ import { projectiles, strike } from '../src/game/strikes'
 import { pick } from '../src/view/aim'
 import { projection } from '../src/view/projection'
 import { pointer, screen, viewport } from '../src/view/pixels'
+import { extent, parts } from './parts'
 import { savedVillage } from './saveFixture'
+
+const inner = (n: number) => 1 - 1 / Math.round(n * 16)
 
 test('四方位と三倍率で、同じ柱の両脇から同じ死者に矢が届く。中央は柱に刺さる', () => {
   const view = viewport(2040, 1200)!
   const box = { left: 0, top: 0, width: 1360, height: 800 }
   for (const angle of [30, 120, 210, 300])
-    for (const k of [12, 16, 24])
+    for (const k of [20, 24, 32])
       for (const side of [-1, 0, 1]) {
         const g = savedVillage(),
           p = g.player,
@@ -59,12 +62,15 @@ test('支柱の幅と上端を描画と照合し、上端の直上だけ射線�
     const end = { x: p.x + 8, y: p.y, floor: p.floor }
     expect(traceShot(g, p, end, height - 0.001, height - 0.001).face).toBe(post)
     expect(traceShot(g, p, end, height + 0.001, height + 0.001).face).toBeUndefined()
-    paint.start({ x: p.x, y: p.y, k: 16, angle: 30, alpha: 0, low: false }, 0)
+    paint.start({ x: p.x, y: p.y, k: 24, angle: 30, alpha: 0, low: false }, 0)
     prop(paint, g, post, undefined, false)
-    // 支柱の上面。端を巻いた金具の厚さは含めない。
-    expect(paint.data[2]).toBeCloseTo(height, 4)
-    expect(paint.data[7]! - paint.data[0]!).toBeCloseTo(width, 3)
-    expect(paint.data[15]! - paint.data[1]!).toBeCloseTo(width, 3)
+    // 断面の外側の面で比べる。画素の中心より半画素だけ外にある。
+    const [part] = parts(paint.volumes)
+    const { low, high } = extent(part!)
+    expect(low[2]).toBeGreaterThan(0)
+    expect(high[2] + low[2]).toBeCloseTo(height, 2)
+    expect((high[0] - low[0]) / width).toBeCloseTo(inner(width), 1)
+    expect((high[1] - low[1]) / width).toBeCloseTo(inner(width), 1)
   }
 })
 

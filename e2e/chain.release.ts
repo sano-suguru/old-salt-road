@@ -43,7 +43,7 @@ test('木盾を拾った工兵が石垣の角から軒沿いに逃げ、農家�
   await expect(page.locator('#prompt')).toContainText('板戸を閉める')
   await press('e')
   await frames(25)
-  await expect(page.locator('#place')).toContainText('農家')
+  await expect(page.locator('#world')).toHaveAttribute('aria-label', /農家/)
   await page.screenshot({ path: info.outputPath('safe.png') })
   await press('Escape')
   await click('保存してタイトルへ')

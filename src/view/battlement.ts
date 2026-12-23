@@ -1,7 +1,5 @@
 import { roofline } from '../game/roofline'
-import { obscures } from './church'
-import { sinB, cosB } from './projection'
-import type { House, Pos } from '../game/model'
+import type { House } from '../game/model'
 import { type Paint, beam, cream, oak, rock, iron, wood, tone } from './paint'
 import { mat } from './palette'
 const signs = [-1, 1]
@@ -49,39 +47,6 @@ export function rafters(p: Paint, h: House) {
   p.box(x, y, top - 0.21, 2.65, 2.43, 0.22, beam, mat.wood)
   for (let i = 0; i < 5; i++)
     p.box(x, y + (i - 2) * 0.45, top - 0.035, 2.68 - 0.27 * (i % 3), 0.4, 0.075, oak, mat.wood)
-}
-
-const reach = (height: number) => (height * cosB) / sinB
-// 村の家を透かす距離では門楼の尖り屋根が通りの人を覆う。35度の視線を
-// 塔の石積み、門の左右の小屋、長旗へ順に延ばす。肩の幅は真横にも残す。
-export function hidesCrown(p: Paint, who: Pos, h: House, margin = 0.41) {
-  const z = roofline(h).z
-  if (obscures(p, who, h, reach(z + 0.9), 0.32 + margin)) return true
-  const gate = h.name === '門楼'
-  if (gate) {
-    for (const side of signs) {
-      const hut = { ...h, x: h.x + side * h.w * 0.322, w: 3.04, h: h.h + 0.29 }
-      if (obscures(p, who, hut, reach(z + 2.85), margin)) return true
-      if (obscures(p, who, { ...hut, w: 1.75, h: hut.h * 0.63 }, reach(z + 5.36), margin))
-        return true
-    }
-  }
-  if (h.id === 'B-h1')
-    return obscures(
-      p,
-      who,
-      { ...h, x: h.x - 0.91, y: h.y + 1.78, w: 3.5, h: 4 },
-      reach(z + 2.3),
-      margin,
-    )
-  const x = h.x + (gate ? h.w * 0.322 : 0)
-  return obscures(
-    p,
-    who,
-    { ...h, x: x + 0.87, w: 1.92, h: 0.2 },
-    reach(z + (gate ? 7.75 : 2.46)),
-    margin,
-  )
 }
 
 export function battlement(p: Paint, h: House, trim = false) {

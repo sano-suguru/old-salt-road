@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { test as base } from '@playwright/test'
+import { test as base, type Page } from '@playwright/test'
 
 async function acquire(lock: string) {
   const worker = spawn('flock', [lock, 'sh', '-c', 'echo ready && cat >/dev/null'], {
@@ -52,3 +52,16 @@ export const test = base.extend<{ turn: () => Promise<void> }>({
     { auto: true, timeout: 0 },
   ],
 })
+
+// 音の字幕は標準で出ない。字幕の文面を調べる試験だけ、開始前の設定で有効にする。
+export async function withCaptions(page: Page) {
+  await page.addInitScript(() => {
+    const saved = localStorage.getItem('road-settings')
+    localStorage.setItem(
+      'road-settings',
+      saved
+        ? saved.replace('{', '{"captions":true,').replace(/,"captions":false/, '')
+        : '{"captions":true}',
+    )
+  })
+}

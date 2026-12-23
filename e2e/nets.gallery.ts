@@ -16,6 +16,7 @@ test('漁の小刀と縄、林の火打ち道具を取り、預け直す', async
       const { pos } = await import('../src/game/model.ts')
       const { createScene } = await import('../src/view/scene.ts')
       const { album, monitor } = await import('./frames.ts')
+      const { differences } = await import('./ward-pixels.ts')
       const canvas = document.createElement('canvas')
       canvas.width = 1280
       canvas.height = 720
@@ -25,6 +26,7 @@ test('漁の小刀と縄、林の火打ち道具を取り、預け直す', async
         draw = createScene(gl)
       const initial = old ? parse(old) : start(valley518(), 518, '従士')
       const counts: Record<string, number[]> = {}
+      const restored: Record<string, number> = {}
       for (const [place, item] of [
         ['F-h6', 'knife'],
         ['F-h15', 'rope'],
@@ -40,16 +42,16 @@ test('漁の小刀と縄、林の火打ち道具を取り、預け直す', async
         if (!reach(g).includes(shelf)) throw Error('手が届かない ' + shelf.id)
         const { x, y } = p
         const angles = [30, 120, 210, 300]
-        const views = [24, 16, 12].flatMap((k) => angles.map((angle) => ({ k, angle })))
+        const views = [32, 24, 20].flatMap((k) => angles.map((angle) => ({ k, angle })))
         function shoot(label: string, angle = 30, k = 24) {
-          draw(g, { x, y, angle, k, alpha: 0, low: k === 12, focus: shelf })
+          draw(g, { x, y, angle, k, alpha: 0, reveal: true, low: k === 20, focus: shelf })
           const frame = out()
           if (label && (keep || ['30', '210', 'low', 'empty30', 'restored'].includes(label)))
             book.record(item + '-' + label, gl, frame)
           return frame
         }
         const full = views.map(({ k, angle }) =>
-          shoot(k === 24 ? String(angle) : k === 12 && angle === 30 ? 'low' : '', angle, k),
+          shoot(k === 32 ? String(angle) : k === 20 && angle === 30 ? 'low' : '', angle, k),
         )
         if (old) {
           if (shelf.name !== '武器架' || shelf.items.length) throw Error('旧版を変更 ' + shelf.id)
@@ -60,16 +62,18 @@ test('漁の小刀と縄、林の火打ち道具を取り、預け直す', async
         transfer(g, tool.id, shelf)
         if (shelf.items.length) throw Error('取り出せない ' + item)
         counts[item] = views.map(({ k, angle }, i) => {
-          const frame = shoot(k === 24 ? 'empty' + angle : '', angle, k)
+          const frame = shoot(k === 32 ? 'empty' + angle : '', angle, k)
           let changed = 0
           for (let j = 0; j < frame.length; j++) if (full[i]![j] !== frame[j]) changed++
           return changed
         })
         transfer(g, tool.id, shelf)
         if (!shelf.items.some((s) => s.item === item)) throw Error('戻せない ' + item)
-        shoot('restored')
+        // 棚へ戻せば、取る前と同じ絵になる。
+        const back = shoot('restored')
+        restored[item] = differences(shoot(''), back).n + differences(full[0]!, shoot('', 30, 32)).n
       }
-      return { pairs: book.pairs, counts }
+      return { pairs: book.pairs, counts, restored }
     },
     { old: prior ? await readFile(prior, 'utf8') : '', keep: !!process.env.OSR_NETS },
   )
@@ -89,7 +93,7 @@ test('漁の小刀と縄、林の火打ち道具を取り、預け直す', async
       for (const [i, minimum] of [20, 8, 5].entries())
         expect(Math.min(...changes.slice(i * 4, i * 4 + 4)), id).toBeGreaterThanOrEqual(minimum)
       expect(shot('empty30') === shot('30'), id).toBe(false)
-      expect(shot('restored') === shot('30'), id).toBe(true)
+      expect(runs.restored[id], id).toBeLessThanOrEqual(4)
     }
 })
 
@@ -160,7 +164,9 @@ test('戸を開けて網の台から小刀を取り、帰って食器棚に魚�
   await expect(button('続きから')).toBeEnabled({ timeout: 30000 })
   await page.reload()
   await click('続きから')
-  await expect(page.locator('#place')).toHaveText('葦原　／　漁師宅', { timeout: 30000 })
+  await expect(page.locator('#world')).toHaveAttribute('aria-label', /葦原　漁師宅/, {
+    timeout: 30000,
+  })
   await key('e')
   await expect(page.locator('.bags')).toContainText('道具棚')
   const kept = await page.evaluate((id) => {

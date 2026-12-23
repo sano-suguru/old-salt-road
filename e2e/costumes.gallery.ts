@@ -20,7 +20,7 @@ test('石橋村での軽装、構え、着替えと再出発', async ({ page }, 
     function shoot(key: string, angle: number, k: number) {
       const p = g.player
       const state = JSON.stringify(p)
-      draw(g, { x: p.x, y: p.y, k, angle, low: false, alpha: 0 })
+      draw(g, { x: p.x, y: p.y, k, angle, low: false, alpha: 0, reveal: true })
       if (JSON.stringify(p) !== state || gl.getError()) throw Error('装備描画 ' + key)
       photos[key] = canvas.toDataURL().split(',')[1]!
     }
@@ -31,7 +31,7 @@ test('石橋村での軽装、構え、着替えと再出発', async ({ page }, 
         job,
       ).player
       for (let i = 0; i < 12; i++) step(g, input)
-      shoot(job, 30, 16)
+      shoot(job, 30, 20)
       for (let i = 0; i < 18; i++) step(g, { ...input, guard: true })
       shoot(job + '構え', 120, 24)
     }
@@ -89,7 +89,7 @@ test('石橋村で鉄槌を運んで打つ', async ({ page }, info) => {
       if (tick <= 27 ? tick % 3 !== 0 : tick % 2 !== 1) continue
       if (tick <= 27 && !p.moving) throw Error('前進を妨げる障害')
       const at = motion.sample(p, 0)
-      draw(g, { motion, x: at.x, y: at.y, k: 24, angle: 30, alpha: 0, low: false })
+      draw(g, { motion, x: at.x, y: at.y, k: 24, angle: 30, alpha: 0, reveal: true, low: false })
       if (gl.getError()) throw Error('鉄槌の描画')
       result.push({
         tick,

@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
-import { test } from './turn'
+import { withCaptions, test } from './turn'
 
 test('浅瀬、炭窯、猟師宅で足元の輪を除いても攻撃の方向が残る', async ({ page }, info) => {
   await page.goto('/e2e/hazards.ts')
@@ -11,7 +11,7 @@ test('浅瀬、炭窯、猟師宅で足元の輪を除いても攻撃の方向�
     const { projection } = await import('../src/view/projection.ts')
     const { createScene } = await import('../src/view/scene.ts')
     const { listen } = await import('../src/view/audio.ts')
-    const { readPixels } = await import('./frames.ts')
+    const { luma, readPixels } = await import('./frames.ts')
     const land = generate(518)
     const canvas = document.createElement('canvas')
     canvas.width = 640
@@ -24,9 +24,12 @@ test('浅瀬、炭窯、猟師宅で足元の輪を除いても攻撃の方向�
       const { a, g } = warning(land, mark)
       g.weather = mark[0] % 2 ? '霧' : '雨'
       const { x, y } = g.player
-      for (const k of [12, 16, 24])
+      for (const k of [20, 24, 32])
         for (const angle of [30, 120, 210, 300]) {
-          draw(g, { x, y, k, angle, alpha: 0, low: true, flash: false })
+          const cam = { x, y, k, angle, alpha: 0, reveal: true, low: true, flash: false }
+          draw(g, cam)
+          const plain = readPixels(gl, 640, 360)
+          draw(g, { ...cam, warnings: true })
           const pixels = readPixels(gl, 640, 360)
           const view = projection(angle, k)
           const center = view.project(x, y, altitude(g, g.player))
@@ -34,7 +37,7 @@ test('浅瀬、炭窯、猟師宅で足元の輪を除いても攻撃の方向�
           let total = 0,
             front = 0
           for (let i = 0; i < pixels.length; i++) {
-            if ((pixels[i]! & 0xffffff) !== 0x69d4ff) continue
+            if (luma(pixels[i]!) - luma(plain[i]!) <= 40) continue
             total++
             // 足元の輪は半径0.59 m。中心から振りの向きへ0.65 m以上の画素だけを数える。
             const d = view.unproject(
@@ -81,13 +84,14 @@ test('浅瀬、炭窯、猟師宅で足元の輪を除いても攻撃の方向�
     expect(caption).toContain(
       '・' + (id === 'm4' ? '縄が張る' : id === 'm7' ? '鉄輪が鳴る' : '唸り声'),
     )
-    expect(front, [id, k, angle].join('/')).toBeGreaterThanOrEqual(k === 12 ? 5 : k === 16 ? 6 : 12)
+    expect(front, [id, k, angle].join('/')).toBeGreaterThanOrEqual(k === 20 ? 5 : k === 24 ? 6 : 12)
   }
 })
 
 test('消音と軽量で猟師宅の人狼に向き直る', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
+  await withCaptions(page)
   await page.goto('/')
   const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
   await click('設定')

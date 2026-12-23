@@ -30,7 +30,7 @@ test('貯炭庫、地下牢、坑道、水門への八つの入口を踏んで�
     const { pos, distance } = await import('../src/game/model.ts')
     const { reach, choices } = await import('../src/ui/interact.ts')
     const { compose } = await import('../src/view/scene.ts')
-    const { pipeline } = await import('../src/view/batch.ts')
+    const { pipeline } = await import('../src/view/pipeline.ts')
     const { monitor, album } = await import('./frames.ts')
     const canvas = document.createElement('canvas')
     canvas.width = 1280
@@ -63,7 +63,7 @@ test('貯炭庫、地下牢、坑道、水門への八つの入口を踏んで�
         })
         if (blocked(g, p)) throw Error('開始位置 ' + label)
         for (const angle of quick ? [30, 120] : [30, 120, 210, 300]) {
-          draw(g, { ...focus, k: 24, angle, alpha: 0, low: false })
+          draw(g, { ...focus, k: 24, angle, alpha: 0, reveal: true, low: false })
           pairs.record(label + '-far-' + angle, gl, lens())
         }
         const path = {
@@ -81,7 +81,7 @@ test('貯炭庫、地下牢、坑道、水門への八つの入口を踏んで�
         for (const k of quick ? [24] : [24, 16, 12])
           for (const angle of quick ? [30, 210] : [30, 120, 210, 300]) {
             const name = label + '-' + k + '-' + angle
-            draw(g, { ...focus, k, angle, alpha: 0, low: k === 12, focus: stairs })
+            draw(g, { ...focus, k, angle, alpha: 0, reveal: true, low: k === 20, focus: stairs })
             pairs.record(name, gl, lens())
           }
         // 入口ごとに出力し、次の撮影を待つ間も入口の時刻は固定する。

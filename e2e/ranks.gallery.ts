@@ -15,7 +15,7 @@ test('戸口と広場の行列、軍馬の向き直り', async ({ page }, info) 
     const draw = createScene(gl)
     const { spawn, input, foe, room, line } = await import('../tests/ranks.ts')
     function capture(g: ReturnType<typeof room>, key: string, angle = 30) {
-      draw(g, { x: spawn.x + 2, y: spawn.y, k: 24, angle, low: false, alpha: 0 })
+      draw(g, { x: spawn.x + 2, y: spawn.y, k: 24, angle, low: false, alpha: 0, reveal: true })
       return {
         key,
         image: canvas.toDataURL().split(',')[1]!,

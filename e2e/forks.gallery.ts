@@ -23,7 +23,7 @@ test('分岐と合流の道標を四方から見る', async ({ page }, info) => 
         Object.assign(g.player, point)
         const post = nearby(g, point, 3).find((b) => b.id.endsWith('-sign'))!
         return [30, 120, 210, 300].map((angle) => {
-          const camera = { x: point.x, y: point.y, angle, k: 16, low: true, alpha: 0 }
+          const camera = { x: point.x, y: point.y, angle, k: 24, low: true, alpha: 0, reveal: true }
           draw(g, camera)
           const pixels = readPixels(gl, 640, 360),
             png = canvas.toDataURL().split(',')[1]!

@@ -34,7 +34,7 @@ it('木の床、石の地下、白い教会を区別し、屋根の切り取り�
   for (const angle of [30, 120, 210, 300])
     for (const cut of [true, false]) {
       const materials = (h: typeof home) => {
-        p.start({ x: h.x, y: h.y, k: 16, alpha: 0, angle, low: false }, 0)
+        p.start({ x: h.x, y: h.y, k: 24, alpha: 0, angle, low: false }, 0)
         building(p, h, cut)
         const faces = []
         for (let i = 0; i < p.count; i++) faces.push(p.data[i * 28 + 3])

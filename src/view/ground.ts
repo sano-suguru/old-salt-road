@@ -16,7 +16,7 @@ import { type Camera, type Paint, white, rock, sparse } from './paint'
 export function land(p: Paint, g: Game, c: Camera, homes: House[], waves: Paint) {
   const x0 = Math.floor(c.x),
     y0 = Math.floor(c.y)
-  const radius = c.k === 12 ? 51 : c.k === 16 ? 39 : 26
+  const radius = Math.ceil(600 / c.k + 6)
   const under = g.player.floor < 0
   if (under) {
     p.ground(x0, y0, -0.08, 96, 96, 0x1d2827, mat.stone)

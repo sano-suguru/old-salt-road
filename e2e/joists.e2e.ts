@@ -18,9 +18,7 @@ test('荷揚げ場の軒柱を順に外し、予告を見て退避。再開後�
       context.drawImage(image, -400, -220)
       const { data } = context.getImageData(0, 0, canvas.width, canvas.height)
       let amber = 0
-      for (let i = 0; i < data.length; i += 4)
-        if (data[i]! > 250 && Math.abs(data[i + 1]! - 171) < 4 && Math.abs(data[i + 2]! - 73) < 4)
-          amber++
+      for (let i = 0; i < data.length; i += 4) if (data[i]! - data[i + 2]! > 140) amber++
       return amber
     }, png.toString('base64'))
   }
@@ -35,6 +33,9 @@ test('荷揚げ場の軒柱を順に外し、予告を見て退避。再開後�
     await page.keyboard.up('e')
   }
   await page.setViewportSize({ width: 1280, height: 720 })
+  await page.addInitScript(() =>
+    localStorage.setItem('road-settings', JSON.stringify({ captions: true })),
+  )
   await page.clock.install()
   await page.goto('/')
   await click('世界を選ぶ')

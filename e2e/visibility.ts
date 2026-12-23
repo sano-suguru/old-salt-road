@@ -1,22 +1,20 @@
 import type { Game } from '../src/game/model'
 import type { Camera } from '../src/view/paint'
 import { compose } from '../src/view/scene'
-import { pipeline } from '../src/view/batch'
+import { pipeline } from '../src/view/pipeline'
 import { readPixels } from './frames'
 
 // 足場とカメラを保ったまま最後の主人公の描画だけを取り除く。
 export function surveyor(gl: WebGL2RenderingContext) {
   const paint = pipeline(gl)
   let omit = false
-  const draw = compose((...args) => {
+  const draw = compose((frame) => {
+    const { batch, hero } = frame
     if (omit) {
-      const batch = args[0]
-      args[1] = batch.count = args[8]!
-      batch.player.count = 0
-      if (batch.planes) batch.planes.count = batch.planes.held
-      args[8] = args[9] = 0
+      batch.count = hero[0]
+      batch.volumes.count = hero[1]
     }
-    paint(...args)
+    paint(omit ? { ...frame, hero: [hero[0], hero[1], hero[0]], outline: false } : frame)
   })
   return (game: Game, camera: Camera, empty = false) => {
     omit = empty
@@ -43,7 +41,7 @@ export function overlap(
         dy = v - 179.5
       if (Math.abs(u - 319.5) > k * 0.43 || dy < k * 0.38 || dy > k * 1.8 || free[i] === ground[i])
         continue
-      const masked = near[i] === alone[i] || (near[i]! & 0xffffff) === 0x85d4ff
+      const masked = near[i] === alone[i]
       body++
       if (masked) hidden++
       if (dy < k * 1.11) continue

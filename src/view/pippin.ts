@@ -7,7 +7,7 @@ import { type Paint, beam, dark, tau, tone } from './paint'
 // 実は倒木や地面に落ちた品から区別できるよう、小枝から下へ垂らす。
 function fruit(p: Paint, x: number, y: number, z: number, summer: boolean) {
   p.rod(x, y, z + 0.21, 0, 0, -0.18, 0.065, 0x583225)
-  const size = p.k === 12 ? 0.245 : 0.218
+  const size = p.k === 20 ? 0.245 : 0.218
   p.sprite(x, y, z - 0.11, size + 0.027, size + 0.025, 0x972920)
   p.sprite(
     x + p.sin * 0.013,
@@ -194,7 +194,7 @@ export function appleTree(
     gap.fringe(x + u, y + v, h + 0.15, 3.25, 1.53, tone(leaf, 1.38), mat.fringe)
   }
   const edge = mat.leaf
-  const far = p.simple && p.k <= 16
+  const far = p.simple && p.k <= 24
   const count = wide ? 7 : 6
   for (let i = 0; i < count; i++) {
     const a = opening + (tau * i) / count

@@ -41,7 +41,7 @@ test('街道の積み荷と脇道を同じ目印から見比べる', async ({ pa
       const q = at(mark.x - Math.cos(angle) * 3.5, mark.y - Math.sin(angle) * 3.5)
       if (blocked(g, q)) throw Error('足場' + key)
       Object.assign(g.player, q, { angle })
-      const camera = { x: q.x, y: q.y, k: 16, angle: 30, low: false, alpha: 0 }
+      const camera = { x: q.x, y: q.y, k: 24, angle: 30, low: false, alpha: 0, reveal: true }
       draw(g, camera)
       frames.push({ key: key.slice(5), image: canvas.toDataURL().split(',')[1]!, cut, cache })
     }
@@ -134,7 +134,7 @@ test('往復の道標を読み、浅瀬の箱から釘を分けて持ち帰る',
   await expect(button('続きから')).toBeEnabled({ timeout: 30000 })
   await page.reload()
   await click('続きから')
-  await expect(page.locator('#place')).toContainText('銅山', { timeout: 30000 })
+  await expect(page.locator('#world')).toHaveAttribute('aria-label', /銅山/, { timeout: 30000 })
   const counts = await page.evaluate((chest) => {
     const { player, props } = window.road
     return [player.items, props.find((b) => b.id === chest)!.items].map(

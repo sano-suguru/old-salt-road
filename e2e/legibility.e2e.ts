@@ -8,7 +8,7 @@ test('操作中の体力、危険字幕、通知と復旧案内に別々の場�
   const frame = () => page.clock.fastForward(35)
   await page.setViewportSize({ width: 640, height: 360 })
   await page.addInitScript(() =>
-    localStorage.setItem('road-settings', JSON.stringify({ scale: 150 })),
+    localStorage.setItem('road-settings', JSON.stringify({ scale: 150, captions: true })),
   )
   await page.clock.install()
   await page.goto('/')

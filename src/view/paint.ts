@@ -19,6 +19,17 @@ export type Camera = {
   flash?: boolean
   preview?: Prop
   risk?: Prop[]
+  // 設定で選ぶ攻撃範囲の表示、広げた視界の角度、暗部の明るさ。
+  warnings?: boolean
+  wider?: number
+  bright?: number
+  // 正気の揺らぎと、倍率を変えた直後の溶暗の残り。
+  dread?: number
+  blend?: number
+  // 撮影と形の確認では、視界の判定を省いて全身を映す。
+  reveal?: boolean
+  // 止まった場面でも視線の動きだけは進める。
+  now?: number
 }
 export const sparse = (camera: Camera) => camera.low || (camera.level ?? 0) >= 2
 export const wood = 0x825336,
@@ -29,6 +40,8 @@ export const wood = 0x825336,
   white = 0xffffff,
   rock = 0xaaa28b,
   iron = 0x34333a
+// 獣脂の炎は煤けた橙、弔いの蜜蝋は澄んだ淡い金。
+export const tallow = [1.25, 0.66, 0.27] as const
 export const tau = 2 * Math.PI
 export const tone = (c: number, v: number) =>
   (Math.min(255, (c >> 16) * v) << 16) |
@@ -37,13 +50,17 @@ export const tone = (c: number, v: number) =>
 export class Paint extends Batch {
   air: Paint | undefined
   cover: import('./canopy').Cover | undefined
+  // 設定で選んだときだけ、攻撃の届く範囲を地面に描く。
+  warnings = false
   hills = false
   cos = 1
   sin = 0
   k = 16
   flash = true
   seconds = 0
+  // 位置と強さ、色と届く距離。
   lamps = new Float32Array(4 * limit.normal.lights)
+  hues = new Float32Array(4 * limit.normal.lights)
   private order = new Float64Array(limit.normal.lights)
   private world: Game | undefined
   private cx = 0
@@ -60,8 +77,7 @@ export class Paint extends Batch {
     this.simple = sparse(camera)
     this.flash = camera.flash !== false
     this.count = 0
-    if (this.planes) this.planes.count = this.planes.held = 0
-    this.people.count = this.distant.count = this.player.count = 0
+    this.volumes.count = 0
     this.cos = Math.cos((camera.angle * Math.PI) / 180)
     this.sin = Math.sin((camera.angle * Math.PI) / 180)
     this.k = camera.k
@@ -70,7 +86,16 @@ export class Paint extends Batch {
     this.used = 0
     this.lightLimit = limit[camera.low || (camera.level ?? 0) >= 3 ? 'low' : 'normal'].lights
   }
-  lamp(x: number, y: number, z: number, v = 1, held = false) {
+  // 負の強さは揺れる炎の位相。暗い所ほど揺れが分かる程度の幅に留める。
+  lamp(
+    x: number,
+    y: number,
+    z: number,
+    v = 1,
+    held = false,
+    hue: readonly [number, number, number] = tallow,
+    radius = 5 + Math.min(1.4, v < 0 ? 0.92 - v * 0.08 : v) * 4,
+  ) {
     if (!this.lightLimit) return
     if (held && this.world) {
       const hand = heldSource(this.world, x, y)
@@ -83,19 +108,25 @@ export class Paint extends Batch {
       if (rank >= this.order[0]!) return
       this.order.copyWithin(0, 1, this.used)
       this.lamps.copyWithin(0, 4, 4 * this.used)
+      this.hues.copyWithin(0, 4, 4 * this.used)
       this.used--
     }
     let at = this.used
     while (at > 0 && this.order[at - 1]! < rank) at--
     this.order.copyWithin(at + 1, at, this.used)
     this.lamps.copyWithin((at + 1) * 4, at * 4, 4 * this.used)
+    this.hues.copyWithin((at + 1) * 4, at * 4, 4 * this.used)
     this.order[at] = rank
     this.used++
     const i = at * 4
     this.lamps[i] = x
     this.lamps[i + 1] = y
     this.lamps[i + 2] = z
-    this.lamps[i + 3] = v
+    this.lamps[i + 3] = v < 0 ? 0.98 - v * 0.14 : v
+    this.hues[i] = hue[0]
+    this.hues[i + 1] = hue[1]
+    this.hues[i + 2] = hue[2]
+    this.hues[i + 3] = radius
   }
   ground(x: number, y: number, z: number, w: number, h: number, c: number, m = 0, angle = 0) {
     const a = Math.cos(angle),
@@ -118,7 +149,7 @@ export class Paint extends Batch {
       decal ? 1 : h / 8,
     )
   }
-  // 手前の二面と上面。片側だけの斜材は quad で直接登録する。
+  // 上面と手前の二面。明暗は面の向きと灯りから求めるため、色は変えない。片側だけの斜材は quad で直接登録する。
   box(
     x: number,
     y: number,
@@ -148,7 +179,7 @@ export class Paint extends Batch {
       hx,
       hy,
       0,
-      tone(c, 1.13),
+      c,
       m,
       w / 8,
       h / 8,
@@ -163,7 +194,7 @@ export class Paint extends Batch {
       0,
       0,
       height,
-      tone(c, 0.63 + 0.15 * sx * (-a + 0.48 * b)),
+      c,
       m,
       h / 8,
       height / 8,
@@ -178,7 +209,7 @@ export class Paint extends Batch {
       0,
       0,
       height,
-      tone(c, 0.78 + 0.18 * sy * (b + 0.48 * a)),
+      c,
       m,
       w / 8,
       height / 8,

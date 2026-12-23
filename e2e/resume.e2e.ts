@@ -110,7 +110,7 @@ test.describe('画面端と余白', () => {
     expect(
       await page.locator('#world').evaluate((el: HTMLCanvasElement) => [el.width, el.height]),
     ).toEqual([2040, 1200])
-    const pr = projection(30, 16)
+    const pr = projection(30, 24)
     async function strike(x: number, y: number, accepted: boolean, z = 0) {
       const { x: cx, y: cy } = await page.evaluate(() => {
         const p = window.road.player
@@ -143,8 +143,8 @@ test.describe('画面端と余白', () => {
     await strike(680, 39, false)
     await strike(1320, 400, false)
     await strike(680, 760, false)
-    // 種518の左上は納屋、右下は農家の床。ほかの二隅は地面。
-    await strike(40, 40, true, 0.075)
+    // 種518の右下は農家の床。ほかの三隅は地面。
+    await strike(40, 40, true)
     await strike(1319, 40, true)
     await strike(1319, 759, true, 0.075)
     await strike(40, 759, true)

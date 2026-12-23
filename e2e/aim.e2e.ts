@@ -28,7 +28,7 @@ test('荷揚げ場の軒で弓を引き、床と空中を撃ち分ける', async
   }
   await run(2)
   // 構え中の視点はカーソルと射手の間の四割。
-  const pos = projection(30, 16).project(target.x, target.y, target.z)
+  const pos = projection(30, 24).project(target.x, target.y, target.z)
   await page.mouse.move(640 + pos.x * 1.2, 360 + pos.y * 1.2)
   await page.mouse.down({ button: 'right' })
   await page.keyboard.down('Alt')
@@ -140,7 +140,7 @@ test('弓を引いて旋回した最初の画面でも照準と発射が同じ�
   expect(start.mark?.angle).toBe(30)
   expect(turn).toMatchObject({ tick: start.tick + 1, mark: { angle: 120 } })
   expect(fast[3]).toMatchObject({ tick: second.tick + 1, mark: { angle: 30 } })
-  expect(zoom.mark?.k).toBe(24)
+  expect(zoom.mark?.k).toBe(32)
   for (const frame of [start, turn, second, ...fast, zoom]) {
     expect(frame.mark?.x).toBeCloseTo(0.55, 2)
     expect(frame.mark?.y).toBeCloseTo(0, 2)

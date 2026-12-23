@@ -6,27 +6,6 @@ import { mat, noise } from './palette'
 
 const sides = [-1, 1]
 
-// 危険帯からカメラに向かう線が通ったときだけ、手前の坑夫宅か炉屋の屋根を退ける。
-export function exposeVent(p: Paint, player: Pos, visible: Prop[], cut: Set<string>) {
-  const machine = visible.find((b) => b.name === 'ふいご')
-  if (!machine || distance(machine, player) > 11) return
-  for (const b of visible) {
-    if (
-      (b.house !== 'C-h2' && b.house !== 'C-h0') ||
-      cut.has(b.house) ||
-      (b.kind !== 'wall' && b.kind !== 'stone')
-    )
-      continue
-    for (let i = 0; i <= 4; i++) {
-      const target = { x: machine.x, y: machine.y + (vent.length * i) / 4, floor: machine.floor }
-      if (obscures(p, target, b, 6.5)) {
-        cut.add(b.house)
-        break
-      }
-    }
-  }
-}
-
 function screen(p: Paint, b: Prop, player: Pos, focus?: Prop) {
   // 坑口の遮蔽板は斜めから見ると、立つ人を隠さず選んだ一段目だけを覆う。
   if (

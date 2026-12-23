@@ -23,7 +23,7 @@ test('葦原で西から堤と二つの舟小屋をたどる', async ({ page }, 
       ['gate', 2499, 1604, 16, 30, false],
       ['west', 2512, 1602, 24, 30, false],
       ['ferry', 2526, 1589, 16, 210, false],
-      ['levee', 2527, 1607, 12, 30, true],
+      ['levee', 2527, 1607, 20, 30, true],
       ['east', 2554, 1601, 24, 30, false],
       ['repair', 2554, 1599.3, 24, 30, false],
       ['return', 2554, 1599.3, 24, 210, false],
@@ -32,7 +32,7 @@ test('葦原で西から堤と二つの舟小屋をたどる', async ({ page }, 
     ] as const) {
       Object.assign(g.player, { x, y })
       if (blocked(g, g.player)) throw Error(name + 'の足場がない')
-      const camera = { x, y, k, angle, low, alpha: 0 }
+      const camera = { x, y, k, angle, low, alpha: 0, reveal: true }
       paint(g, camera)
       pics.push({ name, png: c.toDataURL().split(',')[1]! })
     }
@@ -41,7 +41,7 @@ test('葦原で西から堤と二つの舟小屋をたどる', async ({ page }, 
       start(valley518(), 518, '従士'),
       (game, name, angle, k, low = false) => {
         const { x, y } = game.player
-        paint(game, { x, y, k, angle, low, alpha: 0 })
+        paint(game, { x, y, k, angle, low, alpha: 0, reveal: true })
         pics.push({ name, png: c.toDataURL().split(',')[1]! })
       },
     )

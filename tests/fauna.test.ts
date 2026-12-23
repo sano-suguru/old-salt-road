@@ -1,10 +1,23 @@
 import { expect, it } from 'vitest'
 import type { Actor } from '../src/game/model'
 import { start } from '../src/game/simulation'
-import { feet, figure } from '../src/view/figures'
-import { cream, Paint, tone } from '../src/view/paint'
+import {
+  hare,
+  horseHead,
+  horseLeg,
+  horseNeck,
+  horseTrunk,
+  houndHead,
+  houndTrunk,
+  lizardHead,
+  wolfHead,
+} from '../src/view/bodies'
+import { figure } from '../src/view/figures'
+import { Paint } from '../src/view/paint'
 import { mat, palette, size } from '../src/view/palette'
 import { telegraph } from '../src/view/threat'
+import type { Volume } from '../src/view/volume'
+import { extent, highest, lowest, parts, picture, type Part } from './parts'
 type Face = Parameters<Paint['quad']>
 class Capture extends Paint {
   faces: Face[] = []
@@ -25,134 +38,134 @@ function fixture(name: string, x = 100, y = 100) {
   }
   const g = start({ spawn, houses: [], props: [], roads: [], actors: [a] }, 1, '従士')
   const p = new Capture()
-  function pose(t = 0, angle = 30, flash = true) {
-    p.start({ ...spawn, k: 16, low: true, angle, alpha: 0, flash }, t)
-    p.faces = []
-    figure(p, g, a, false)
-    return p.faces
+  let clock = 0
+  // 1 tick進めて描く。姿勢は時間で滑らかに移る。
+  function pose(ticks = 1, flash = true) {
+    for (let i = 0; i < ticks; i++) {
+      clock++
+      p.start({ ...spawn, k: 24, low: false, angle: 30, alpha: 0, flash }, clock / 30, g)
+      p.faces = []
+      figure(p, g, a, false)
+    }
+    return parts(p.volumes)
   }
   return { a, g, p, pose }
 }
-const tips = (faces: Face[]) => faces.filter((f) => f[9] === 0xadcdc2)
-function high(faces: Face[]) {
-  return Math.max(...faces.map((f) => f[2] + Math.max(f[5], 0) + Math.max(f[8], 0)))
-}
+const only = (list: Part[], model: Volume) => list.filter((part) => part.model === model)
+
+// 体の右（+y）にある前脚の先。
+const hoof = (list: Part[]) =>
+  Math.max(
+    ...only(list, horseLeg('war', false, true))
+      .map(extent)
+      .filter((e) => e.low[1] > 100)
+      .map((e) => e.low[2]),
+  )
+
 it('軍馬は突進前の30 tickで右前脚を2回上げ、地面をかく', () => {
   const { a, pose } = fixture('首のない軍馬')
+  const rest = pose(20)
   a.combat = { special: 'charge', dash: 10 }
-  const hoof = Array.from({ length: 30 }, (_, t) => {
+  const ground = hoof(rest)
+  const heights = Array.from({ length: 30 }, (_, t) => {
     a.windup = 30 - t
-    const top = pose().find((f) => f[9] === tone(cream, 1.13))!
-    return { x: top[0] + top[3] / 2, z: top[2] }
+    return hoof(pose()) - ground
   })
-  const ground = hoof[0]!
-  let lifts = 0
-  for (let t = 1; t < hoof.length; t++) {
-    const prev = hoof[t - 1]!,
-      now = hoof[t]!
-    if (t % 2) expect(now).toEqual(prev)
-    if (now.z > ground.z && prev.z === ground.z) lifts++
-    if (now.x < prev.x) expect(now.z).toBeCloseTo(ground.z)
-  }
-  expect(lifts).toBe(2)
-  expect(Math.max(...hoof.map((h) => h.z)) - ground.z).toBeGreaterThan(0.3)
-  expect(hoof.at(-1)!.z).toBeCloseTo(ground.z)
+  const lifts = heights.filter((h, i) => h > 0.15 && (heights[i - 1] ?? 0) <= 0.15)
+  expect(lifts).toHaveLength(2)
+  expect(Math.max(...heights)).toBeGreaterThan(0.3)
+  expect(heights.at(-1)).toBeLessThan(0.08)
 })
 
-it('猟犬は2 tickごとに頭を下げ、攻撃時にも鼻先が射程を超えない', () => {
-  const { a, pose, p } = fixture('死んだ猟犬')
-  const eyes = Array.from({ length: 14 }, (_, t) => {
-    a.windup = 14 - t
-    return pose().find((f) => f[9] === tone(cream, 1.13))![2]
-  })
-  for (let t = 1; t < eyes.length; t++) {
-    if (t % 2) expect(eyes[t]).toBe(eyes[t - 1])
-    else expect(eyes[t]).toBeLessThan(eyes[t - 1]!)
-  }
-  expect(eyes[0]! - eyes.at(-1)!).toBeGreaterThan(0.3)
+it('猟犬は構えると頭と背を下げ、噛みつく鼻先は射程の付近で止まる', () => {
+  const { a, pose } = fixture('死んだ猟犬')
+  const still = pose(10)
+  const back = highest(only(still, houndTrunk()))
+  a.windup = 14
+  const low = pose(12)
+  expect(highest(only(low, houndTrunk()))).toBeLessThan(back - 0.02)
   a.windup = 0
   a.cooldown = 33
-  const nose = pose().filter((f) => f[9] === tone(0x242127, 1.13))
-  const reach = Math.max(...nose.map((f) => f[0] + f[3])) - feet(p, a.x, a.y).x
-  expect(reach).toBeGreaterThan(1.18)
-  expect(reach).toBeLessThanOrEqual(1.2 + 1e-9)
+  const [head] = only(pose(2), houndHead())
+  const nose = extent(head!).high[0] - a.x
+  expect(nose).toBeGreaterThan(0.95)
+  expect(nose).toBeLessThanOrEqual(1.25)
 })
-it('軍馬の突進予告は残りの移動距離に合わせて幅1.2 mで表示する', () => {
-  const { a, p, pose } = fixture('首のない軍馬')
+
+it('軍馬の突進予告は残りの移動距離に合わせて幅1.2 mで表示する。既定では描かない', () => {
+  const { a, g, p, pose } = fixture('首のない軍馬')
   a.combat = { special: 'charge', dash: 10 }
   a.windup = 12
+  pose()
+  expect(p.faces.some((f) => f[10] === mat.warning)).toBe(false)
   for (const d of [10, 2, 0.2]) {
     a.combat.dash = d
-    pose()
+    p.faces = []
+    telegraph(p, g, a)
     const lanes = p.faces.filter((f) => f[9] === 0xffd469 && f[3] === d && f[10] === mat.warning)
     expect(lanes).toHaveLength(2)
     expect(lanes[0]![0]).toBeCloseTo(a.x)
     expect(lanes[1]![1] - lanes[0]![1]).toBeCloseTo(1.2)
   }
 })
-it('浅瀬では縄だけを見せ、水音の後は手から浮かぶ。予備動作は待たずに立つ', () => {
+
+it('浅瀬では縄と指だけを見せ、水音の後は手から浮かぶ。予備動作は待たずに立つ', () => {
   const { a, g, p, pose } = fixture('溺死者', 2500, 1613)
   const submerged = pose()
-  expect(submerged.filter((f) => f[10] === mat.ring)).toHaveLength(0)
-  expect(submerged.filter((f) => f[9] === 0xe4bc76).length).toBeGreaterThan(8)
-  expect(high(submerged)).toBeLessThan(0.3)
-  expect(p.people.count).toBe(0)
+  expect(p.faces.filter((f) => f[10] === mat.ring)).toHaveLength(0)
+  expect(submerged.length).toBeGreaterThan(1)
+  expect(highest(submerged)).toBeLessThan(0.4)
   a.search = 180
   g.tick += 9
-  expect(high(pose())).toBeGreaterThan(0.4)
-  expect(p.people.count).toBe(0)
+  const rising = pose()
+  expect(highest(rising)).toBeGreaterThan(highest(submerged) + 0.1)
+  expect(highest(rising)).toBeLessThan(1.4)
   a.windup = 24
-  pose()
-  expect(p.people.count).toBe(1)
+  expect(highest(pose())).toBeGreaterThan(1.4)
   a.search = a.windup = 0
   a.y = 1608
-  pose()
-  expect(p.people.count).toBe(1)
+  expect(highest(pose())).toBeGreaterThan(1.4)
 })
-it('猟犬は伏せ、人狼は立ち上がる。変身中には人の胴と耳だけが現れる', () => {
-  const { a, p, pose } = fixture('死んだ猟犬')
-  const hunt = high(pose())
-  a.windup = 3
-  expect(high(pose())).toBeLessThan(hunt)
-  a.name = '人狼'
-  a.combat = { special: 'shift' }
-  const shift = pose()
-  expect(p.people.count).toBe(1)
-  expect(shift.some((f) => f[10] === mat.ring)).toBe(false)
+
+it('人狼は人の服で立ち、変身中に背を起こす。獣は四つ足で歩き、攻撃前に後ろ脚で立つ', () => {
+  const { a, pose } = fixture('人狼')
+  expect(only(pose(), wolfHead())).toHaveLength(0)
+  a.combat = { special: 'shift', beast: true }
+  expect(only(pose(), wolfHead())).toHaveLength(1)
   a.combat = { beast: true }
-  const upright = high(pose())
-  expect(p.people.count).toBe(0)
+  const down = highest(pose(30))
+  a.windup = 14
+  const up = highest(pose(14))
+  expect(up).toBeGreaterThan(down + 0.5)
   a.windup = 0
-  expect(upright).toBeGreaterThan(high(pose()) + 0.38)
+  expect(highest(pose(30))).toBeCloseTo(down, 0)
 })
-it('昼の水馬は水面に背だけを出す。暗くなると歯の水草、渡守の馬には遠方でも鈴', () => {
-  const { a, g, pose } = fixture('水馬', 2500, 1613)
+
+it('昼の水馬は水面に背だけを出す。暗くなると全身を現し、渡守の馬とは別の姿になる', () => {
+  const { a, g, p, pose } = fixture('水馬', 2500, 1613)
   g.player.x += 25
   g.time = 12 * 3600
-  expect(high(pose())).toBeLessThan(0.4)
-  g.time = 19 * 3600
   const wet = pose()
-  expect(high(wet)).toBeGreaterThan(2)
-  expect(wet.some((f) => f[9] === 0x97bd4e)).toBe(true)
-  expect(tips(wet)).toHaveLength(2)
-  expect(tips(wet).every((f) => f[5] > 0.16)).toBe(true)
-  a.windup = 20
-  const lowered = pose()
-  expect(high(lowered)).toBeLessThan(high(wet) - 0.33)
-  expect(tips(lowered)).toHaveLength(2)
-  expect(tips(lowered).every((f) => f[3] < -0.2 && f[5] < 0.06)).toBe(true)
+  expect(only(wet, horseHead('drowned'))).toHaveLength(0)
+  expect(highest(wet)).toBeLessThan(0.6)
+  g.time = 19 * 3600
+  const full = pose()
+  expect(only(full, horseHead('drowned'))).toHaveLength(1)
+  expect(highest(full)).toBeGreaterThan(1.7)
   a.name = '渡守の馬'
-  a.windup = 0
-  const bell = pose()
-  expect(bell.some((f) => f[9] === 0x97bd4e)).toBe(false)
-  expect(bell.some((f) => f[9] === tone(0xeebf55, 1.13))).toBe(true)
-  expect(high(bell)).toBeCloseTo(high(wet), 1)
+  const tame = pose()
+  expect(only(tame, horseTrunk('drowned'))).toHaveLength(0)
+  expect(only(tame, horseNeck('work'))).toHaveLength(1)
+  expect(highest(tame)).toBeGreaterThan(1.7)
+  expect(p.faces).toHaveLength(0)
 })
+
 it('バジリスクが頭を上げると視線は半角25度、半径7m。遮蔽板を越えない', () => {
   const { a, g, p, pose } = fixture('バジリスク')
-  const belly = high(pose())
+  const head = () => highest(only(pose(30), lizardHead()))
+  const belly = head()
   a.combat = { stare: 60 }
-  expect(high(pose())).toBeGreaterThan(belly + 0.5)
+  expect(head()).toBeGreaterThan(belly + 0.4)
   p.faces = []
   telegraph(p, g, a)
   const edge = p.faces[0]!
@@ -178,30 +191,38 @@ it('バジリスクが頭を上げると視線は半角25度、半径7m。遮蔽
   telegraph(p, g, a)
   expect(p.faces[0]).toEqual(edge)
 })
-it('22mを越えてから歩行を簡略化し、予備から戻りの終端までは蹄と馬具を省かない', () => {
-  const { a, g, pose } = fixture('首のない軍馬')
-  const near = pose().length
-  g.player.x += 23
-  const far = pose().length
-  expect(far).toBeLessThan(near)
-  a.windup = 20
-  a.combat = { special: 'charge', dash: 10 }
-  expect(pose().length).toBeGreaterThan(near)
-  a.windup = 0
-  a.combat = {}
-  a.cooldown = 1
-  expect(pose()).toHaveLength(near)
-  g.player.x -= 3
-  a.cooldown = 0
-  expect(pose()).toHaveLength(far)
-  g.player.x -= 2
-  expect(pose()).toHaveLength(near)
+it('馬と猟犬の足先は歩いても走っても地面に着き、沈み込まない。止まれば脚が動かない', () => {
+  for (const [name, model, speeds] of [
+    ['首のない軍馬', horseLeg('war', false, true), [1.4, 6]],
+    ['渡守の馬', horseLeg('work', false, true), [1.2]],
+    ['死んだ猟犬', undefined, [1.2, 5]],
+  ] as const) {
+    for (const speed of speeds) {
+      const { a, pose } = fixture(name)
+      a.moving = true
+      const hoofs: number[] = []
+      for (let t = 0; t < 60; t++) {
+        a.x += speed / 30
+        const body = pose()
+        if (t > 20) hoofs.push(lowest(model ? only(body, model) : body))
+      }
+      expect(Math.min(...hoofs), name).toBeGreaterThan(-0.1)
+      expect(Math.min(...hoofs), name).toBeLessThan(0.08)
+      a.moving = false
+      pose(40)
+      const rest = lowest(pose())
+      expect(lowest(pose(5)), name).toBeCloseTo(rest, 2)
+    }
+  }
 })
+
 it('霧の中の発光オブジェクトは小さな一枚絵だけで、周囲を照らさない', () => {
   const { a, p, pose } = fixture('鬼火')
   expect(pose()).toHaveLength(0)
+  expect(p.faces).toHaveLength(0)
   a.moving = true
-  expect(pose()).toHaveLength(1)
+  expect(pose()).toHaveLength(0)
+  expect(p.faces).toHaveLength(1)
   expect(p.used).toBe(0)
   expect(p.faces[0]![10]).toBe(mat.glow)
 })
@@ -213,7 +234,7 @@ it('発光オブジェクトの芯は全12コマで同じ位置に残り、薄�
   const p = new Paint()
   const peaks = new Set<number>()
   for (let i = 0; i < 12; i++) {
-    p.start({ ...g.player, angle: 210, low: true, k: 12, alpha: 0, flash: false }, i / 12)
+    p.start({ ...g.player, angle: 210, low: true, k: 24, alpha: 0, flash: false }, i / 12)
     figure(p, g, a, false)
     expect(p.count).toBe(1)
     expect(p.used).toBe(0)
@@ -231,25 +252,24 @@ it('発光オブジェクトの芯は全12コマで同じ位置に残り、薄�
   expect(peaks.has(-1)).toBe(false)
 })
 
-it('兎は被弾で耳を伏せ、横臥すると尾を残す。点滅と血痕を切っても姿勢を区別できる', () => {
-  const { a, pose } = fixture('兎')
-  for (const angle of [30, 120, 210, 300]) {
-    a.hp = 12
-    a.hit = 0
-    const still = pose(0, angle, false)
-    a.hp = 4
-    a.hit = 6
-    const hurt = pose(0, angle, false)
-    expect(high(hurt)).toBeLessThan(high(still))
-    const flash = pose(0, angle)
-    expect(flash).not.toEqual(hurt)
-    expect(high(flash)).toEqual(high(hurt))
-    a.hp = 0
-    const fallen = pose(0, angle, false)
-    expect(high(fallen)).toBeLessThan(high(hurt))
-    expect(fallen.some((face) => face[9] === 0x63281e)).toBe(false)
-    expect(fallen.some((face) => face[9] === tone(0xfce3a4, 1.13))).toBe(true)
-  }
+it('兎は被弾で頭を伏せ、倒れると横になる。点滅を切っても姿勢を区別できる', () => {
+  const { a, p, pose } = fixture('兎')
+  const still = highest(pose(10, false))
+  a.hp = 4
+  a.hit = 6
+  const hurt = pose(4, false)
+  expect(highest(hurt)).toBeLessThan(still)
+  expect(hurt.every((part) => part.dress.flash === 0)).toBe(true)
+  const shape = picture(p)
+  expect(pose(1).every((part) => part.dress.flash > 0)).toBe(true)
+  expect(picture(p)).not.toEqual(shape)
+  a.hp = 0
+  a.hit = 0
+  const fallen = pose(1, false)
+  expect(only(fallen, hare('body'))).toHaveLength(1)
+  expect(highest(fallen)).toBeLessThan(still - 0.04)
+  // 血痕を切っているので、死体の下に血だまりを描かない。
+  expect(p.faces.some((f) => f[10] === mat.blood)).toBe(false)
 })
 
 it('閉じた戸の向こうや別の階に予告を出さない。倒れた瞬間にも消える', () => {
@@ -325,7 +345,7 @@ it('目の前の一人を狙う打撃では構えた方向の左右にも届く�
 it('巨人の攻撃範囲を全ズーム倍率で100度、半径2.8 mの円弧で表示する', () => {
   const { a, g, p } = fixture('納骨堂の巨人')
   a.windup = 18
-  for (const k of [12, 16, 24]) {
+  for (const k of [20, 24, 32]) {
     p.k = k
     p.faces = []
     telegraph(p, g, a)

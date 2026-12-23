@@ -31,7 +31,7 @@ test('集落の正面と脇にいる死者を通りから見る', async ({ page 
       if (blocked(g, g.player)) throw Error(name)
       for (const view of [30, 300]) {
         const angle = (view + (sign < 0 ? 180 : 0)) % 360
-        draw(g, { x: x + 1, y: y - sign * 1.75, k: 24, angle, low: false, alpha: 0 })
+        draw(g, { x: x + 1, y: y - sign * 1.75, k: 24, angle, low: false, alpha: 0, reveal: true })
         photos.push({ name: name + angle, image: canvas.toDataURL().split(',')[1]! })
       }
     }

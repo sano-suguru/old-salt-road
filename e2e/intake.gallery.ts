@@ -26,7 +26,7 @@ test('四日目の夜、取水を30分止め、石床から坑口へ戻る様子
     )
     const shots: { name: string; png: string }[] = []
     function photo(name: string, angle = 210) {
-      draw(g, { x: 2506.5, y: 516, k: 24, angle, alpha: 0, low: false })
+      draw(g, { x: 2506.5, y: 516, k: 24, angle, alpha: 0, reveal: true, low: false })
       shots.push({ name, png: canvas.toDataURL().split(',')[1]! })
     }
     function operate() {

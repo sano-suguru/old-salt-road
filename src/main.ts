@@ -9,7 +9,7 @@ import { atRisk } from './ui/neighbors'
 import { canTrade } from './game/village'
 import { meter } from '../e2e/meter'
 import { Motion, Budget, FrameClock, restSpeed } from './view/motion'
-import { depthLimit } from './view/planes'
+import { supported } from './view/pipeline'
 import type { createScene } from './view/scene'
 import { pointer, viewport } from './view/pixels'
 import { lookAhead, missile, pick } from './view/aim'
@@ -82,6 +82,8 @@ let pane = '',
   box: Prop | null = null,
   risk: Prop[] | undefined,
   refreshPanel: (() => void) | undefined
+let region = '',
+  regionUntil = 0
 const motion = new Motion(),
   timebase = new FrameClock(),
   budget = new Budget()
@@ -89,7 +91,12 @@ let savePending: { stopped: boolean; exit: boolean; automatic: boolean } | undef
   pausedError = ''
 let cx = 0,
   cy = 0
-const scale = () => [12, 16, 24][zoom]!
+// 屋外は横約27 m、屋内は約20 mを映す。ホイールの一段はどちらでも同じ比率で動く。
+let indoors = false
+const scale = () => (indoors ? [24, 32, 40] : [20, 24, 32])[zoom]!
+// 倍率や向きを変えた時刻。直前の画面を短く溶かして切り替える。
+const fadeTime = 260
+let cutAt = -Infinity
 const camera = () => projection(angle, scale())
 // 入力は最後に表示した画面上で解決する。次の描画までに回転や倍率変更が入る場合がある。
 let shown = camera()
@@ -371,7 +378,7 @@ function init() {
     if (painter) {
       scene = painter(gl)
       unavailable = ''
-    } else if (!depthLimit(gl)) unavailable = tooSmall
+    } else if (!supported(gl)) unavailable = tooSmall
     else if (unavailable === tooSmall) unavailable = ''
   } catch (e) {
     console.error(e)
@@ -422,6 +429,11 @@ function appearance() {
     level: settings.low ? 3 : budget.level,
     blood: settings.blood,
     flash: settings.flash,
+    warnings: settings.ranges,
+    wider: settings.wider * 20,
+    bright: 1 + settings.bright * 0.22,
+    now: performance.now() / 1000,
+    blend: Math.max(0, 1 - (performance.now() - cutAt) / fadeTime),
   }
 }
 function verifyFrame() {
@@ -712,9 +724,12 @@ function tick(g: Game) {
   // 視点と入力を同じ固定更新で切り替える。描画だけのコマでは回さない。
   // 既に押した攻撃は、押した時に見ていた画面の照準を保持する。
   const turning = angle !== nextAngle
-  if (turning || zoom !== nextZoom) {
+  const sheltered = g.player.floor < 0 || !!inside(g, g.player)
+  if (turning || zoom !== nextZoom || sheltered !== indoors) {
     angle = nextAngle
     zoom = nextZoom
+    indoors = sheltered
+    cutAt = performance.now()
     shown = camera()
     focus(g, g.player)
   }
@@ -823,8 +838,16 @@ function draw(g: Game, alpha: number) {
   hasPicture = true
   const subtitle = hear(g)
   const room = inside(g, p)
-  write('place', area(p) + (room ? '　／　' + (room.tavern ? '酒場' : room.name) : ''))
-  write('clock', clock(g.time) + '　' + g.weather)
+  // 地名は、その地域に入ったときだけ短く見せる。
+  const here = area(p)
+  if (here !== region) {
+    region = here
+    regionUntil = g.tick + 135
+  }
+  write('place', g.tick < regionUntil ? here : '')
+  // 画面には出さず、読み上げにはいつでも今の場所を渡す。
+  const where = room ? here + '　' + (room.tavern ? '酒場' : room.name) : here
+  if (canvas.ariaLabel !== where) canvas.ariaLabel = where
   write('caption', !pane && settings.captions ? subtitle : '')
   write('danger', pane && settings.captions ? subtitle : '')
   const manual = savePending && !savePending.automatic
