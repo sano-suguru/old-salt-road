@@ -58,7 +58,7 @@ function threatened(g: Game, a: Actor) {
     distance(enemy, a) <= 12 &&
     isThreat(enemy) &&
     (!mingling || !human(enemy) || roused(enemy)) &&
-    (hiding || !barrier(g, a, enemy, 'sight'))
+    (hiding || !barrier(g, a, enemy, 'look'))
   const last = g.actors[nearbyThreat.get(a) ?? -1]
   if (last && dangerous(last)) return true
   const index = g.actors.findIndex(dangerous)

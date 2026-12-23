@@ -90,8 +90,15 @@ function bearing(radians: number) {
     (Math.round((4 * radians) / Math.PI) + 8) % 8
   ]!
 }
+// 谷の者は里程を数えない。歩いてどれほどかを、三つの言葉だけで書く。
 function arrow(name: string, angle: number, metres: number) {
-  return bearing(angle) + '・' + name + 'まで' + Math.round(metres) + 'm'
+  return (
+    bearing(angle) +
+    '・' +
+    name +
+    'へ' +
+    (metres < 250 ? '一息' : metres < 600 ? '半刻余り' : '一刻余り')
+  )
 }
 
 // 道の法線に対し角を一つずつ寄せる。倒木や石積みが長くても、足元の隙間は

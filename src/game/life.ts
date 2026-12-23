@@ -43,6 +43,7 @@ import { dark, dawn } from './hours'
 import { advanceDead, restless } from './wake'
 import { advanceAlarms } from './alarms'
 import { advanceHappenings, overnight } from './happenings'
+import { advanceBlood } from './blood'
 import { advanceMind, advanceWounds } from './wounds'
 import { daybreak } from './wake'
 import { farewell, feedFurnace, lieDown, mournable, undecided } from './ending'
@@ -267,7 +268,7 @@ function rest(g: Game, p: Prop, hours: number) {
 }
 
 const gather: Partial<Record<Prop['kind'], [string, number, number]>> = {
-  apple: ['apple', 1, 24],
+  apple: ['apple', 1, 60],
   grain: ['grain', 1, 24],
   straw: ['straw', 1, 24],
   branch: ['branch', 1, 12],
@@ -690,6 +691,13 @@ function lamps(g: Game, p: Prop): Choice[] {
     ]
   })
 }
+// 弔いの灯のもとでだけ、戻れる記録を残せる。書き込みは画面側が行う。
+const asked = new WeakSet<Game>()
+export const takeRecord = (g: Game) => asked.delete(g)
+export function mayRecord(g: Game, p: Prop) {
+  const room = inside(g, p)
+  return !!p.stage && (p.fuel ?? 0) > g.time && !!room && inside(g, g.player)?.id === room.id
+}
 function snuff(g: Game, p: Prop): Choice[] {
   const item = p.stage ? 'candle' : 'tallow'
   const left = Math.floor(((p.fuel ?? 0) - g.time) / burning[item]!)
@@ -783,7 +791,9 @@ function choices(g: Game, p: Target): Choice[] {
         }),
       ]
     case 'candle':
-      return snuff(g, p)
+      return mayRecord(g, p)
+        ? [choice('灯のもとで、ここまでを書き留める', () => asked.add(g)), ...snuff(g, p)]
+        : snuff(g, p)
     case 'shelf':
     case 'crate':
       return lamps(g, p)
@@ -976,6 +986,7 @@ export function advanceLife(g: Game, running: boolean, interrupted: boolean) {
   advanceAlarms(g)
   advanceHappenings(g)
   advanceWounds(g)
+  advanceBlood(g)
   advanceMind(g)
   survival(g, running, interrupted)
 }

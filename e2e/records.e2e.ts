@@ -31,7 +31,23 @@ test('休息中の死亡で前世代を保ち、別画面の書き込み後に�
   // 次の固定更新で空腹死する状態のみ用意し、休息終了と死亡を同じtickにする。
   await page.evaluate(() => Object.assign(window.road.player, { hp: 0.0005, food: 0, rest: 4500 }))
   await page.clock.fastForward(135)
-  await expect(page.locator('#notice')).toHaveText('保存しました', { timeout: 15000 })
+  // 倒れた後は保存の文字を出さず、遺体を映してから次の人を選ぶ画面に移る。
+  await expect(page.locator('#menu')).toHaveClass('death')
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          const store = await import('../src/save/store.ts')
+          return (await store.load(1)).player.hp
+        }),
+      { timeout: 15000 },
+    )
+    .toBe(0)
+  await expect(page.locator('#notice')).toHaveText('')
+  await expect(page.locator('#menu h2')).toHaveCount(0)
+  await page.clock.fastForward(2500)
+  await photo('fallen')
+  await page.clock.fastForward(2500)
   const copies = await page.evaluate(async () => {
     const store = await import('../src/save/store.ts')
     const current = await store.load(1)
@@ -47,7 +63,7 @@ test('休息中の死亡で前世代を保ち、別画面の書き込み後に�
     [initial, 100, 0],
   ])
   const heading = page.locator('#menu h2')
-  await expect(heading).toHaveText('谷に帰る')
+  await expect(heading).toHaveText('次の弔い人')
   await expect(page.locator('.issue span')).toHaveText(['粗衣', '肩袋'])
   await expect(page.locator('.rations')).toContainText('前の荷は、倒れた場所')
   await photo('death')
@@ -57,7 +73,7 @@ test('休息中の死亡で前世代を保ち、別画面の書き込み後に�
   await click('工兵')
   await expect(page.locator('.issue span')).toHaveText(['粗衣', '肩袋'])
   await expect(page.locator('.tactics')).toContainText('木壁を早く破る')
-  await click('同じ世界に戻る')
+  await click('村へ向かう')
   await page.clock.fastForward(135)
   const tick = await page.evaluate(() => window.road.tick)
   // 別途読み込んだ記録から枠を更新。プレイ中の古い参照を使った保存は拒まれる。
@@ -90,7 +106,7 @@ test('休息中の死亡で前世代を保ち、別画面の書き込み後に�
   await click('保存せずに戻る')
   await expect(page.getByRole('button', { name: '続きから' })).toBeEnabled({ timeout: 15000 })
   await click('続きから')
-  await expect(heading).toHaveText('谷に帰る')
+  await expect(heading).toHaveText('次の弔い人')
   expect(await page.evaluate(() => window.road.tick)).toBe(other)
   await key('Escape')
   await expect(page.locator('#menu')).not.toContainText('別の画面')

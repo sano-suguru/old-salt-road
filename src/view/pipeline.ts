@@ -14,8 +14,6 @@ export type Frame = {
   // 地面、人物、小物。水面と主人公の位置は、面と断面それぞれの番号で渡す。
   batch: Batch
   wet: readonly [number, number]
-  // 建物の陰に重なる相手の始まり。主人公の手前まで続く。
-  veiled: number
   // 範囲の表示を選んだときの、陰でも見せる予告。
   traced: readonly [from: number, to: number]
   hero: readonly [quads: number, volumes: number, end: number]
@@ -345,7 +343,6 @@ export function pipeline(gl: WebGL2RenderingContext) {
   gl.depthFunc(gl.LEQUAL)
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
   gl.frontFace(gl.CCW)
-  gl.clearColor(0, 0, 0, 0)
 
   let anchor = { x: 0, y: 0 },
     centre: [number, number, number] = [0, 0, 0],
@@ -419,6 +416,8 @@ export function pipeline(gl: WebGL2RenderingContext) {
       if (background) shade(skyMap, 2, 1, cover)
       gl.bindFramebuffer(gl.FRAMEBUFFER, scenery)
       gl.viewport(W / 2 + margin - span, H / 2 + margin - span, 2 * span, 2 * span)
+      // 画面への転送が消去色を不透明な黒に変える。面のない画素は透明な黒で見分ける。
+      gl.clearColor(0, 0, 0, 0)
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
       aim(programs.volume, 0, -oldX, -oldY)
       aim(programs.quad, 0, -oldX, -oldY)
@@ -467,24 +466,20 @@ export function pipeline(gl: WebGL2RenderingContext) {
     things.draw(heroEnd, batch.count)
     const body = programs.volume
     gl.enable(gl.CULL_FACE)
-    bodies(volumes, 0, f.veiled, () => gl.useProgram(body.p))
-    // 壁や屋根の裏は、粗い網目の輪郭だけを重ねる。
-    const ghost = (from: number, to: number, r: number, g: number, b: number) => {
-      if (from >= to) return
+    bodies(volumes, 0, heroBody, () => gl.useProgram(body.p))
+    // 壁や屋根の裏にいる主人公だけ、粗い網目の輪郭を重ねる。
+    if (f.outline && heroBody < volumes.count) {
       gl.depthFunc(gl.GREATER)
       gl.depthMask(false)
-      bodies(volumes, from, to, () => {
+      bodies(volumes, heroBody, volumes.count, () => {
         gl.useProgram(body.p)
         gl.uniform1i(body.at('silhouette'), 1)
-        gl.uniform3f(body.at('ghost'), r, g, b)
+        gl.uniform3f(body.at('ghost'), 0.42, 0.4, 0.34)
       })
       gl.uniform1i(body.at('silhouette'), 0)
       gl.depthMask(true)
       gl.depthFunc(gl.LEQUAL)
     }
-    ghost(f.veiled, heroBody, 0.34, 0.2, 0.15)
-    bodies(volumes, f.veiled, heroBody, () => gl.useProgram(body.p))
-    if (f.outline) ghost(heroBody, volumes.count, 0.42, 0.4, 0.34)
     bodies(volumes, heroBody, volumes.count, () => gl.useProgram(body.p))
     gl.disable(gl.CULL_FACE)
     gl.useProgram(programs.quad.p)

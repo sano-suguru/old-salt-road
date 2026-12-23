@@ -1,8 +1,13 @@
 import { barrier, nearby } from '../world/space'
+import { biome } from '../world/biome'
 import { water } from '../world/terrain'
 import { distance, pos, type Actor, type Game, type Noise, type Pos } from './model'
 
 export const shallows = (g: Game, p: Pos) => p.floor === 0 && water(p.x, p.y, g.template) === 'ford'
+// 泥炭に沈んでいた者は、沼から出るまで水の中と同じように掴む。
+export const sunkId = 'in-mire-'
+export const wading = (g: Game, a: Actor) =>
+  shallows(g, a) || (a.id.startsWith(sunkId) && !a.floor && biome(a.x, a.y) === 'bog')
 // ride は舟の乗員と荷車の取っ手を握る歩行者で共用。水際の攻撃を免れるのは乗員だけ。
 export function aboardBoat(g: Game) {
   const p = g.player

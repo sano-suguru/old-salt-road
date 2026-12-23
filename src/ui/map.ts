@@ -96,6 +96,13 @@ function paperGrain() {
   return grain
 }
 
+const corners = (b: { x: number; y: number; w: number; h: number }) => [
+  { x: b.x - b.w / 2, y: b.y - b.h / 2 },
+  { x: b.x + b.w / 2, y: b.y - b.h / 2 },
+  { x: b.x + b.w / 2, y: b.y + b.h / 2 },
+  { x: b.x - b.w / 2, y: b.y + b.h / 2 },
+]
+
 export function map(g: Game, close: () => void, angle: () => number) {
   const p = g.player,
     d = panel('旅の地図', close, 'map')
@@ -136,8 +143,8 @@ export function map(g: Game, close: () => void, angle: () => number) {
   const pen = layer.getContext('2d', { alpha: false, willReadFrequently: true })!
   pen.scale(2, 2)
   let origin = center
-  const mapX = (v: Pos) => 390 + padX + (v.x - origin.x) * k
-  const mapY = (b: Pos) => 220 + padY + (b.y - origin.y) * k
+  const mapX = (v: { x: number; y: number }) => 390 + padX + (v.x - origin.x) * k
+  const mapY = (b: { x: number; y: number }) => 220 + padY + (b.y - origin.y) * k
   let last = ''
   let towns: ReturnType<typeof settlements> | undefined
   let visited = 0,
@@ -211,14 +218,36 @@ export function map(g: Game, close: () => void, angle: () => number) {
   home.prepend(icon('帰還'))
   home.append(where)
   home.disabled = !bed
+  // 手で引いた線の揺れ。谷の座標で決め、紙を動かしても形を変えない。
+  function sway(v: { x: number; y: number }) {
+    const u = v.x * Math.max(k, 1.5) * 0.11,
+      w = v.y * Math.max(k, 1.5) * 0.11
+    return [
+      mapX(v) + 1.3 * Math.sin(w * 1.7 + 2 * Math.sin(u)) + 0.6 * Math.sin(w * 5.1 + u),
+      mapY(v) + 1.3 * Math.sin(u * 1.9 + 2 * Math.sin(w)) + 0.6 * Math.sin(u * 4.7 - w),
+    ] as const
+  }
+  function trail(points: readonly { x: number; y: number }[], loop = false) {
+    const step = 9 / k
+    const all = loop ? [...points, points[0]!] : points
+    pen.moveTo(...sway(all[0]!))
+    for (let i = 1; i < all.length; i++) {
+      const a = all[i - 1]!,
+        b = all[i]!
+      const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / step))
+      for (let j = 1; j <= n; j++)
+        pen.lineTo(...sway({ x: a.x + ((b.x - a.x) * j) / n, y: a.y + ((b.y - a.y) * j) / n }))
+    }
+  }
   function trace() {
     pen.save()
+    pen.lineJoin = 'round'
     pen.fillStyle = paper
     pen.fillRect(0, 0, width, height)
     if (!center.floor) {
       for (const road of g.roads) {
         pen.beginPath()
-        for (const v of road.points) pen.lineTo(mapX(v), mapY(v))
+        trail(road.points)
         pen.lineWidth = Math.max(1, k * (road.cart ? 2.1 : 1))
         pen.strokeStyle = road.cart ? '#75573a' : '#8a6d48'
         pen.stroke()
@@ -226,6 +255,12 @@ export function map(g: Game, close: () => void, angle: () => number) {
           pen.lineWidth = Math.max(0.4, k * 1.4)
           pen.strokeStyle = '#a18b62'
           pen.stroke()
+          // 筆の掠れ。轍の所だけに濃い墨が残る。
+          pen.lineWidth = 0.8
+          pen.strokeStyle = '#4f382470'
+          pen.setLineDash([17, 6, 5, 9])
+          pen.stroke()
+          pen.setLineDash([])
         }
       }
       for (const b of ridges) {
@@ -267,8 +302,9 @@ export function map(g: Game, close: () => void, angle: () => number) {
             while (i < end && water(i + 0.5, j + 0.5, g.template) === kind) i++
             if (kind) {
               pen.fillStyle = kind === 'bridge' ? sepia : kind === 'ford' ? '#66716a' : '#3f504e'
+              const ragged = (noise(j, west) - 0.5) * 0.7
               pen.fillRect(
-                width / 2 + (start - origin.x) * k,
+                width / 2 + (start + ragged - origin.x) * k,
                 height / 2 + (j - origin.y) * k,
                 (i - start) * k,
                 k + 0.3,
@@ -286,17 +322,19 @@ export function map(g: Game, close: () => void, angle: () => number) {
         pen.strokeStyle = '#64391c80'
         pen.lineWidth = 0.8
         pen.setLineDash([3, 2])
-        pen.strokeRect(u, v, h.w * k, h.h * k)
+        pen.beginPath()
+        trail(corners(h), true)
+        pen.stroke()
         pen.setLineDash([])
       }
       pen.fillStyle = sepia
-      for (const b of walls)
-        pen.fillRect(
-          mapX(b) - (b.w * k) / 2,
-          mapY(b) - (b.h * k) / 2,
-          Math.max(1, b.w * k),
-          Math.max(1, b.h * k),
-        )
+      for (const b of walls) {
+        if (Math.abs(mapX(b) - width / 2) > width || Math.abs(mapY(b) - height / 2) > height)
+          continue
+        pen.beginPath()
+        trail(corners({ ...b, w: Math.max(1 / k, b.w), h: Math.max(1 / k, b.h) }), true)
+        pen.fill()
+      }
       for (const h of g.houses) {
         if (
           h.floor ||
@@ -304,31 +342,40 @@ export function map(g: Game, close: () => void, angle: () => number) {
           Math.abs(mapY(h) - height / 2) > height / 2 + h.h * k
         )
           continue
-        const w = h.w * k,
-          l = h.h * k,
-          u = mapX(h) - w / 2,
-          v = mapY(h) - l / 2
-        pen.fillStyle = '#6d4630'
-        pen.fillRect(u, v, w, l)
-        pen.fillStyle = '#80593c'
-        pen.fillRect(u, v, w, l * 0.5)
-        pen.strokeStyle = sepia
-        pen.lineWidth = 1
-        pen.strokeRect(u, v, w, l)
-        if (k >= 6) {
-          pen.lineWidth = 0.7
-          pen.strokeStyle = '#64391c59'
-          for (let i = 4; i < w - 2; i += 5) {
-            pen.beginPath()
-            pen.moveTo(u + i, v + 1)
-            pen.lineTo(u + i - 1, v + l - 1)
-            pen.stroke()
-          }
-          pen.strokeStyle = sepia
-        }
+        const w = h.w * k
+        // 家は墨で囲み、日陰の側だけ斜めの線で潰す。囲みの線は二度引かれて少しずれる。
+        const ring = corners(h)
         pen.beginPath()
-        pen.moveTo(u, v + l * 0.5)
-        pen.lineTo(u + w, v + l * 0.5)
+        trail(ring, true)
+        pen.fillStyle = '#7d5a3ca8'
+        pen.fill()
+        pen.strokeStyle = sepia
+        pen.lineWidth = k < 2 ? 0.9 : 1.5
+        pen.stroke()
+        if (k < 3) continue
+        pen.beginPath()
+        for (let i = 0; i < w; i += 4.5) {
+          const t = i / k
+          if (noise(h.x + i, h.y) < 0.12) continue
+          trail([
+            { x: h.x - h.w / 2 + t, y: h.y },
+            { x: h.x - h.w / 2 + Math.max(0, t - 0.5), y: h.y + h.h / 2 - 0.1 },
+          ])
+        }
+        pen.lineWidth = 0.9
+        pen.strokeStyle = '#3b2a1e90'
+        pen.stroke()
+        pen.beginPath()
+        trail([
+          { x: h.x - h.w / 2 - 0.3, y: h.y - 0.05 },
+          { x: h.x + h.w / 2 + 0.3, y: h.y + 0.05 },
+        ])
+        trail([
+          { x: h.x - h.w / 2 - 0.35, y: h.y - h.h / 2 + 0.12 },
+          { x: h.x + h.w / 2 + 0.3, y: h.y - h.h / 2 - 0.12 },
+        ])
+        pen.lineWidth = 0.8
+        pen.strokeStyle = '#3b2a1ec0'
         pen.stroke()
       }
     } else {
@@ -340,14 +387,17 @@ export function map(g: Game, close: () => void, angle: () => number) {
         )
           continue
         pen.fillStyle = wall.kind === 'door' ? '#6e4028' : sepia
-        pen.fillRect(
-          mapX(wall) - (wall.w * k) / 2,
-          mapY(wall) - (wall.h * k) / 2,
-          Math.max(1, wall.w * k),
-          Math.max(1, wall.h * k),
-        )
+        pen.beginPath()
+        trail(corners({ ...wall, w: Math.max(1 / k, wall.w), h: Math.max(1 / k, wall.h) }), true)
+        pen.fill()
       }
     }
+    // 紙に滲んだ墨。
+    pen.setTransform(1, 0, 0, 1, 0, 0)
+    pen.globalCompositeOperation = 'multiply'
+    pen.globalAlpha = 0.4
+    pen.filter = 'blur(3px)'
+    pen.drawImage(layer, 0, 0)
     pen.restore()
   }
   // 紙面と未踏部分を分け、歩くたびに古い足跡や谷の川筋を描き直さない。
@@ -371,6 +421,9 @@ export function map(g: Game, close: () => void, angle: () => number) {
     const r = reachMetres * k
     brush.lineWidth = 2 * r
     brush.lineCap = 'round'
+    // 見た所の縁は、指で擦ったようにぼかす。
+    brush.shadowColor = '#000'
+    brush.shadowBlur = Math.min(26, r * 0.7)
     // 長さ0の線はChromiumで消える。出発点・踊り場・旧記録は独立した円で抜く。
     let dots: Path2D | undefined
     function dot(v: Pos) {
@@ -460,8 +513,7 @@ export function map(g: Game, close: () => void, angle: () => number) {
     const labels = [
       ...(p.floor === center.floor ? [{ u: x(p) - 8, v: y(p) - 8, w: 16, h: 16 }] : []),
       ...g.marks.filter(visible).map((m) => ({ u: x(m) - 12, v: y(m) - 12, w: 24, h: 24 })),
-      { u: 699, v: 5, w: 76, h: 99 },
-      { u: 8, v: 371, w: 175, h: 60 },
+      { u: 699, v: 5, w: 76, h: 108 },
     ]
     for (const v of pins) {
       const a = x(v),
@@ -509,11 +561,11 @@ export function map(g: Game, close: () => void, angle: () => number) {
     ctx.fillStyle = sepia
     ctx.font = "16px 'Road Text'"
     ctx.save()
-    ctx.translate(733, 67)
+    ctx.translate(733, 76)
     ctx.strokeStyle = paper
     ctx.lineWidth = 3
-    ctx.strokeText('北', -8.5, -31)
-    ctx.fillText('北', -8.5, -31)
+    ctx.strokeText('北', -8.5, -40)
+    ctx.fillText('北', -8.5, -40)
     ctx.beginPath()
     ctx.arc(0, 0, 16, 0, Math.PI * 2)
     ctx.fillStyle = '#b3a077bc'
@@ -536,10 +588,6 @@ export function map(g: Game, close: () => void, angle: () => number) {
     ctx.rotate(compass.turn)
     stampIcon(ctx, '方角', 26, 0, teal, 0.97)
     ctx.restore()
-    const m = k >= 8 ? 10 : k >= 4 ? 20 : k >= 1 ? 50 : 200
-    ctx.fillRect(26, 407, k * m, 2)
-    for (const n of [0, 0.5, 1]) ctx.fillRect(26 + k * m * n, 402, 2, 10)
-    ctx.fillText(m + ' m', 26, 397)
   }
   let inked = ''
   function draw() {

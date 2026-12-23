@@ -4,7 +4,7 @@ import { imprint } from './sections'
 import { cask, lintel, pier, chest } from './woodwork'
 import { isChannel } from '../world/space'
 import type { Prop } from '../game/model'
-import { type Paint, beam, cream, dark, iron, oak, rock, tau, tone, wood } from './paint'
+import { type Paint, beam, chunk, cream, dark, iron, oak, rock, tau, tone, wood } from './paint'
 import { mat, noise } from './palette'
 
 const sides = [-1, 1]
@@ -192,8 +192,8 @@ function lode(p: Paint, x: number, y: number, d: number, j: number) {
     )
     p.box(a, y, 0.062, 0.397, 0.284, 2.384, tone(0x98776a, 0.711 + q * 0.392), mat.plaster)
     const seam = 1.051 + tilt * i * 0.193 + 0.352 * q
-    p.box(a, y - d * 0.118, seam, 0.375, 0.188, 0.216 + 0.277 * q, q > 0.761 ? 0xe1873c : 0x58b397)
-    if (q > 0.5) p.box(a - 0.094, y - d * 0.132, seam - 0.262, 0.137, 0.145, 0.142, 0xb6975d)
+    chunk(p, a, y - d * 0.112, seam, 0.17 + 0.09 * q, q > 0.761 ? 0x7c5439 : 0x4b675d, i)
+    if (q > 0.5) chunk(p, a - 0.094, y - d * 0.126, seam - 0.2, 0.09, 0x746549, j)
   }
 }
 
@@ -232,7 +232,7 @@ function stock(p: Paint, x: number, y: number, d: number, j: number) {
         0.705,
         0.249,
         h,
-        v > 0.62 ? 0xbf613f : v > 0.45 ? 0x4e887b : 0xc7995d,
+        v > 0.62 ? 0x6b4437 : v > 0.45 ? 0x465750 : 0x7d6848,
       )
       p.box(a, y - d * 0.175, z + 0.146, 0.107, 0.258, h + 0.018, cream)
       p.quad(
@@ -671,17 +671,19 @@ function supply(p: Paint, b: Prop, cut: boolean) {
           w / nx + 0.08,
           h / ny + 0.09,
           z,
-          tone(0x886e60, 0.72 + r * 0.46),
-          mat.plaster,
+          tone(0x6c5c55, 0.7 + r * 0.46),
+          mat.outcrop,
+          (r - 0.5) * 0.5,
         )
-        p.box(
+        // 上端は割れ口のまま。鉱脈の色は、所々に鈍く覗くだけにする。
+        chunk(
+          p,
           u,
           v,
-          z,
-          (w / nx) * 0.83,
-          (h / ny) * 0.71,
-          0.144,
-          r > 0.78 ? 0x60ac92 : r < 0.2 ? 0xba6c39 : 0x6c5c55,
+          z - 0.1,
+          0.24 + r * 0.1,
+          r > 0.82 ? 0x4b665c : r < 0.14 ? 0x74503a : 0x665750,
+          i * 9 + j,
         )
       }
     return

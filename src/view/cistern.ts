@@ -18,12 +18,14 @@ function cap(p: Paint, x: number, y: number, id: string, t: Source) {
   const rise = id === 'F' ? 0.78 : id === 'B' || id === 'E' ? 0.68 : 0.52
   const eave = id === 'F' ? 0.9 : 0.8
   const ridge = 2.21 + rise
+  // 銅と茅の屋根は片側が落ち、骨だけが残る。
+  const fallen = id === 'C' ? 1 : id === 'F' ? -1 : 0
   for (const s of [-1, 1]) {
     p.quad(
       x - 1.19,
       y,
       ridge,
-      2.38,
+      s === fallen ? 0.8 : 2.38,
       0,
       0,
       0,
@@ -31,7 +33,7 @@ function cap(p: Paint, x: number, y: number, id: string, t: Source) {
       -rise,
       tone(t.roof, s > 0 ? 1.1 : 0.77),
       t.skin,
-      2.38 / 8,
+      (s === fallen ? 0.8 : 2.38) / 8,
       Math.hypot(eave, rise) / 8,
     )
     p.box(x, y + eave * s, 2.07, 2.45, 0.155, 0.154, beam, mat.wood)
@@ -120,6 +122,62 @@ export function jet(p: Paint, b: Prop) {
   p.ground(x, y + 0.14, 0.193, 0.172, 0.14, white, mat.ring)
 }
 
+function bucket(p: Paint, x: number, y: number) {
+  p.box(x, y, 0.179, 0.377, 0.383, 0.354, oak, mat.wood)
+  for (const z of [0.192, 0.486]) p.box(x, y, z, 0.417, 0.42, 0.063, iron)
+  p.ground(x, y, 0.551, 0.295, 0.31, 0x78a9a3)
+}
+// 屋根のない井戸の汲み上げ。森は丸太のはねつるべ、砦は吊るし具を流用した鉄の腕、町は錆びた鉄の飾り枠。
+function hoist(p: Paint, x: number, y: number, id: string, t: Source) {
+  p.box(x, y, 0.55, 0.05, 0.05, id === 'A' ? 1.5 : 1.35, cream)
+  if (id === 'A') {
+    const px = x - 1.5,
+      py = y - 0.5
+    p.rod(px, py, -0.06, 0.06, 0, 2.15, 0.2, 0x5d5141)
+    p.rod(px, py, 1.7, 0.24, 0.1, 0.55, 0.12, 0x5d5141)
+    p.rod(px - 1.5, py - 0.5, 2.62, 3.05, 1.02, -0.62, 0.13, 0x6f6250)
+    // 重りの石を縄で縛り付けてある。
+    p.box(px - 1.35, py - 0.45, 2.1, 0.44, 0.4, 0.46, t.stone, 0, 0.4)
+    p.box(px - 1.35, py - 0.45, 2.24, 0.47, 0.43, 0.06, 0x8d7a58, 0, 0.4)
+    return
+  }
+  if (id === 'B') {
+    p.box(x - 1.05, y, 0, 0.34, 0.36, 0.7, t.stone, mat.stone)
+    p.rod(x - 1.05, y, 0.6, 0, 0, 2.2, 0.17, iron)
+    p.rod(x - 1.05, y, 2.72, 1.35, 0, 0.08, 0.13, iron)
+    p.rod(x - 1.05, y, 2, 0.78, 0, 0.72, 0.08, iron)
+    for (let i = 0; i < 6; i++)
+      p.box(x, y, 1.9 + i * 0.14, i % 2 ? 0.1 : 0.045, i % 2 ? 0.045 : 0.1, 0.12, 0x3b3834)
+    return
+  }
+  const n = 7
+  for (const turn of [0, Math.PI / 2])
+    for (let i = 0; i < n; i++) {
+      // 片側の一本は途中で折れている。
+      if (turn && i > 3) continue
+      const a = (Math.PI * i) / n,
+        b = (Math.PI * (i + 1)) / n,
+        r = 0.78
+      p.rod(
+        x - Math.cos(a) * r * Math.cos(turn),
+        y - Math.cos(a) * r * Math.sin(turn),
+        0.75 + Math.sin(a) * 1.55,
+        (Math.cos(a) - Math.cos(b)) * r * Math.cos(turn),
+        (Math.cos(a) - Math.cos(b)) * r * Math.sin(turn),
+        (Math.sin(b) - Math.sin(a)) * 1.55,
+        0.085,
+        iron,
+      )
+    }
+  p.box(x, y, 2.28, 0.24, 0.24, 0.12, iron)
+  p.rod(x, y, 2.36, 0.05, 0, 0.44, 0.07, iron)
+  for (const [u, v, h] of [
+    [1.15, 0.2, 0.32],
+    [0.95, 0.75, 0.22],
+    [1.4, 0.62, 0.17],
+  ] as const)
+    p.box(x + u, y + v, -0.05, 0.42, 0.34, h, tone(t.stone, 0.8), mat.stone, u * 2)
+}
 export function cistern(p: Paint, b: Prop, cut: boolean) {
   const { x, y } = b,
     id = b.id[0]!,
@@ -151,6 +209,11 @@ export function cistern(p: Paint, b: Prop, cut: boolean) {
     spring(p, x, y, id, t)
     return
   }
+  if (id === 'A' || id === 'B' || id === 'E') {
+    bucket(p, x, y)
+    if (!cut) hoist(p, x, y, id, t)
+    return
+  }
   // 滑車の足元は濡れて減った石。井戸を透かすときは低い縁と支柱の根だけを残す。
   for (const s of [-1, 1]) {
     p.box(x + s * 0.745, y, 0, 0.184, 0.234, cut ? 0.592 : 2.35, beam, mat.wood)
@@ -169,9 +232,7 @@ export function cistern(p: Paint, b: Prop, cut: boolean) {
     p.rod(x + s * 0.745, y, 1.91, -s * 0.365, 0, 0.466, 0.108, oak)
   }
   // 桶は水際。屋根を外したときも紐を除いた同じ桶と箍が見える。
-  p.box(x, y, 0.179, 0.377, 0.383, 0.354, oak, mat.wood)
-  for (const z of [0.192, 0.486]) p.box(x, y, z, 0.417, 0.42, 0.063, iron)
-  p.ground(x, y, 0.551, 0.295, 0.31, 0x78a9a3)
+  bucket(p, x, y)
   if (cut) return
   p.box(x, y, 1.567, 2.18, 0.149, 0.145, oak, mat.wood)
   for (let j = 0; j < 5; j++)

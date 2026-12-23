@@ -1,4 +1,4 @@
-import { exposure, hallowed } from './going'
+import { crops, exposure, hallowed, stooped, upright } from './going'
 import { Ranks, separate } from './ranks'
 import { fleeHare } from './hare'
 import { usable, remove } from './inventory'
@@ -17,7 +17,7 @@ import {
   shallowRefuge,
 } from './trail'
 import { phase, candidates, active, investigates, pursuing, hounds } from './activity'
-import { aboardBoat, shallows, shoreTarget, waterCall } from './shore'
+import { aboardBoat, shallows, shoreTarget, wading, waterCall } from './shore'
 import { warm } from './heat'
 import { injure } from './wounds'
 import { murmur } from './murmur'
@@ -244,7 +244,8 @@ function sees(g: Game, a: Actor, b: Target, scan: Patrol, reach: number) {
       a.name === '黒騎士' ||
       a.name === 'トロール') &&
     scan.check(d <= reach || a.combat?.quarry === b.id || a.combat?.aggressor === b.id) &&
-    !barrier(g, a, b, 'sight', a.name === '這う死者')
+    !barrier(g, a, b, 'look', a.name === '這う死者') &&
+    !crops(g, a, b, 'job' in b && b.crouch ? stooped : upright)
   )
 }
 function freshFish(g: Game, p: Prop) {
@@ -541,15 +542,6 @@ function think(g: Game, a: Actor, s: Attack, heard: Heard | undefined, actors: A
     }
     return
   }
-  if (
-    name === '水馬' &&
-    (!night(g) ||
-      actors.some((b) => b.name === '溺死者' && b.hp && (b.search ?? 0) > 0 && distance(a, b) < 8))
-  ) {
-    delete c.quarry
-    mark(a, a.home)
-    return
-  }
   if (name === 'トロール' && a.hp <= 45) {
     delete c.quarry
     mark(a, shallowRefuge(g, a))
@@ -656,7 +648,7 @@ function think(g: Game, a: Actor, s: Attack, heard: Heard | undefined, actors: A
       if (answered === undefined) sound(g, a, '吠え声', 18)
     }
     if (mate) {
-      // 両方に印がある旧記録では、従来通り小さいIDの犬を先頭にする。
+      // 両方が吠えた印を持ったら、小さいIDの犬を先頭にする。
       if (answered && c.barked && mate.id < a.id) c.barked = false
       if (!c.barked && mate.combat?.quarry === target.id && d > 4) {
         for (const side of [1, -1]) {
@@ -685,9 +677,10 @@ function hurt(g: Game, a: Actor, v: Target, damage: number, heavy: boolean) {
   if (defend(g, a, damage, heavy)) return
   injure(g, a, damage, heavy)
   // 陸では歩く死者の一撃だけが入り、水中への引きは発生しない。
-  if (a.name === '溺死者' && !shallows(g, a)) return
+  if (a.name === '溺死者' && !wading(g, a)) return
   const c = state(v)
   if ((c.pullUntil ?? 0) > g.tick) return
+  if (a.name === '溺死者') v.snare = 24
   if (a.name === '這う死者') {
     v.snare = 24
     c.pullUntil = g.tick + 84
@@ -969,7 +962,7 @@ function pace(a: Actor, s: Attack, onBank = true, running = false) {
 }
 function travel(g: Game, a: Actor, s: Attack, dest: Pos, ranks: Ranks) {
   const c = state(a)
-  const onBank = water(a.x, a.y, g.template) !== 'ford'
+  const onBank = a.name === '溺死者' ? !wading(g, a) : water(a.x, a.y, g.template) !== 'ford'
   const speed = pace(a, s, onBank, (c.runUntil ?? 0) >= g.tick)
   const prev = pos(a),
     step = Math.min(speed / 30, distance(a, dest))
@@ -1083,7 +1076,7 @@ export function fight(g: Game, input: CombatInput, terrainDamage?: Resolution) {
       fleeHare(g, a, d)
       continue
     }
-    const s = a.name === '溺死者' && !shallows(g, a) ? species['歩く死者'] : species[a.name]
+    const s = a.name === '溺死者' && !wading(g, a) ? species['歩く死者'] : species[a.name]
     if (!s) continue
     const c = state(a)
     const sleeping = (c.outside ?? 0) >= ecology.timing.settleTicks
@@ -1252,7 +1245,12 @@ export function fight(g: Game, input: CombatInput, terrainDamage?: Resolution) {
     }
     if (c.stare) {
       c.stare--
-      exposed = d <= 7 && within(a, p, a.angle, 50) && !barrier(g, a, p, 'sight')
+      // 目を合わせた時だけ体が固まる。顔を背ければ避けられる。
+      exposed =
+        d <= 7 &&
+        within(a, p, a.angle, 50) &&
+        within(p, a, p.angle, 120) &&
+        !barrier(g, a, p, 'look')
       continue
     }
     if (c.feast && a.hit && a.name === 'トロール' && c.aggressor) {

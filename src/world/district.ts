@@ -1,4 +1,4 @@
-import { clearStains } from '../game/traces'
+import { clearStains } from '../game/blood'
 import { movePins } from '../game/pins'
 import type { Game, House, Land, Pos, Prop } from '../game/model'
 

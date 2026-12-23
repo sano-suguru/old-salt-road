@@ -1,3 +1,4 @@
+import { isThreat } from '../game/village'
 import { knows } from '../game/folk'
 import { plume, vigil } from './landmarks'
 import { height, pitch as aimPitch, lowland, scarp } from '../world/elevation'
@@ -31,6 +32,7 @@ import { huntSigns } from './hunt'
 import { fragments } from './impacts'
 import { monument, tallness } from '../world/monuments'
 import { plots } from './ruins'
+import { aftermath } from './aftermath'
 import { inlets } from './inlets'
 import { Occlusion, slant } from './lighting'
 import { missiles } from './missiles'
@@ -40,6 +42,7 @@ import { Phantoms } from './phantom'
 import { pipeline, type Frame } from './pipeline'
 import { fallWarning, prop } from './props'
 import { roost } from './roost'
+import { presence } from './threat'
 import { Vision, dayRange } from './vision'
 import { concealed, outlook } from '../game/going'
 import { weather } from './weather'
@@ -110,7 +113,7 @@ export function compose(draw: (frame: Frame) => void) {
   let world: Game | undefined
   let key = ''
   function render(g: Game, c: Camera) {
-    const t = (g.tick + c.alpha) / 30
+    const t = (g.tick + c.alpha) / 30 + (c.after ?? 0)
     p.start(c, t, g)
     p.warnings = !!c.warnings
     air.start(c, t)
@@ -242,6 +245,7 @@ export function compose(draw: (frame: Frame) => void) {
       if (!player.floor) plots(bg, g, origin, radius + 6)
       for (const h of homes) {
         building(bg, h, cut.has(h.id), g.weather === '雨')
+        if (cut.has(h.id)) aftermath(bg, h, visible)
         // 外した屋根と壁も、影と室内の暗さには残す。
         if (cut.has(h.id)) building(casters, h, false, false)
       }
@@ -327,8 +331,6 @@ export function compose(draw: (frame: Frame) => void) {
     vision.illuminate(p.lamps, p.hues, p.used)
     air.cover = { homes, visible, player, cut, over: air }
     const actorStart = p.count
-    // 見えている相手が建物の陰に重なるときは、最後にまとめて輪郭も描く。
-    const behind: (() => void)[] = []
     for (const a of g.actors) {
       // 画面外から始まる降下の影と終点も残す。
       const approach = a.combat?.dash ?? 0
@@ -341,24 +343,26 @@ export function compose(draw: (frame: Frame) => void) {
       )
         continue
       const at = c.motion?.sample(a, c.alpha) ?? a
-      // 麦の中を這う死者は、葉の揺れる近さになるまで姿が見えない。
-      if (!c.reveal && a.name === '這う死者' && a.hp > 0 && concealed(g, a)) continue
-      const fade = c.reveal ? 1 : vision.fade(g, a, at)
+      // 麦の向こうの相手は、葉の揺れる近さになるまで姿が見えない。
+      const veiledBy = !c.reveal && a.hp > 0 && !a.z && concealed(g, a)
+      const fade = c.reveal ? 1 : veiledBy ? 0 : vision.fade(g, a, at)
+      if (!c.reveal && fade < 1 && isThreat(a) && vision.presence(at, a.floor))
+        presence(air, vision, at, 1 - fade)
       if (fade <= 0) continue
-      const paint = () => {
-        const before = import.meta.env.MODE === 'measure' ? geometry(p) : 0
-        const start = p.count
-        figure(p, g, a, c.blood !== false, at, 0, undefined, fade)
-        if (p.hills) raiseFaces(p, start)
-        if (import.meta.env.MODE === 'measure' && geometry(p) > before) meter.seen.add(a.id)
-      }
-      if (
-        a.hp > 0 &&
-        !a.floor &&
-        homes.some((h) => !cut.has(h.id) && obscures(p, { ...at, floor: a.floor }, h, 5))
-      )
-        behind.push(paint)
-      else paint()
+      const before = import.meta.env.MODE === 'measure' ? geometry(p) : 0
+      const start = p.count
+      figure(p, g, a, c.blood !== false, at, 0, undefined, fade)
+      if (p.hills) raiseFaces(p, start)
+      if (import.meta.env.MODE === 'measure' && geometry(p) > before) meter.seen.add(a.id)
+    }
+    for (let i = 0; i < soil.wicks.length; i += 3) {
+      const wx = soil.wicks[i]!,
+        wy = soil.wicks[i + 1]!,
+        wz = soil.wicks[i + 2]!
+      air.flame(wx, wy, wz, 0.17, 0.23, mat.wick, Math.floor(t * 7 + i * 1.7) % 12)
+      // 一本ずつの光は弱い。近くの塊だけが足元の蝋を照らす。
+      if (i % 4 === 0 && Math.abs(wx - eye.x) < 8 && Math.abs(wy - eye.y) < 8)
+        p.lamp(wx, wy, wz + 0.15, 0.34, false, undefined, 2.6)
     }
     // 遺体と音の鳴る物は、伏せた死者と同じ条件で見え隠れさせる。
     for (const b of visible) {
@@ -382,8 +386,6 @@ export function compose(draw: (frame: Frame) => void) {
       figure(p, g, phantom.body, false, phantom.body, 0, undefined, phantom.fade * 0.85)
       if (p.hills) raiseFaces(p, start)
     }
-    const veiled = p.volumes.count
-    for (const paint of behind) paint()
     const actorEnd = p.count
     const rider = ride ? freight(p, g, ride, feet(p, position.x, position.y)) : undefined
     if (p.hills && p.count > actorEnd) raiseFaces(p, actorEnd)
@@ -428,7 +430,6 @@ export function compose(draw: (frame: Frame) => void) {
       camera: c,
       batch: p,
       wet: [wetStart, wetEnd],
-      veiled,
       traced: p.warnings ? [actorStart, wetStart] : [0, 0],
       hero: [heroStart, heroBody, heroEnd],
       air,

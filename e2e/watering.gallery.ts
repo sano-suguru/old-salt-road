@@ -121,11 +121,11 @@ test('アルブルック村の湧水から畑の南を歩き、収穫した木�
   await page.keyboard.press('e')
   await frames(1)
   const prompt = page.locator('#prompt')
-  const due = '次に採れるのは明日'
+  const due = '次に採れるのは数日先'
   await expect(prompt).toContainText(due)
   await shoot('bare')
   const stored = await crop()
-  expect(stored).toEqual({ ...spot, ready: time + 86400, apples: spot.apples + 1 })
+  expect(stored).toEqual({ ...spot, ready: time + 60 * 3600, apples: spot.apples + 1 })
   await page.keyboard.press('Escape')
   await page.clock.resume()
   await click('保存してタイトルへ')

@@ -1,6 +1,6 @@
 import { boulder } from './bluffs'
 import { twig } from '../game/going'
-import { biome, type Biome } from '../world/biome'
+import { biome, soft, type Biome } from '../world/biome'
 import { steep } from '../world/relief'
 import { aperture } from './pippin'
 import { snag } from './snag'
@@ -305,10 +305,23 @@ const density: Record<Biome, number> = {
   street: 0.05,
   yard: 0.22,
 }
+// 燭の丘の小さな蝋燭の塊。灯の位置と揃うよう、本数と高さを一か所で決める。
+export function cluster(x: number, y: number, r: number, s: number, low: boolean) {
+  const n = low ? 2 : 2 + Math.floor(s * 5)
+  const at = (i: number) =>
+    [
+      x + (noise(i, x * 8) - 0.5) * 0.6,
+      y + (noise(y * 8, i) - 0.5) * 0.5,
+      0.1 + noise(i, y * 4) * (r < 0.1 ? 0.55 : 0.28),
+    ] as const
+  return [at, n] as const
+}
 // 地面に落ちている物。歩く邪魔にならず、その土地で何があったかを見せる。
 function litter(p: Paint, kind: Biome, x: number, y: number, r: number, s: number, low: boolean) {
   const turn = s * tau
-  if (kind === 'street' || kind === 'yard') {
+  if (kind === 'heath') {
+    moor(p, x, y, r, s, turn, low)
+  } else if (kind === 'street' || kind === 'yard') {
     if (r < 0.03) {
       // 轍に溜まった水。
       p.ground(x, y, -0.062, 0.9 + s * 1.7, 0.5 + s * 0.9, 0x1d1d1a, mat.leaf, turn)
@@ -330,7 +343,11 @@ function litter(p: Paint, kind: Biome, x: number, y: number, r: number, s: numbe
     else if (r < 0.108) bones(p, x, y, turn)
     else if (r < 0.116) p.box(x, y, -0.06, 0.62, 0.1, 0.05, 0x3f3227, mat.wood, turn)
   } else if (kind === 'battle') {
-    if (r < 0.02) {
+    if (r > 0.94) {
+      // 掘り返された泥と、水の溜まった穴。
+      p.ground(x, y, -0.06, 1.4 + s * 1.8, 0.9 + s * 1.2, 0x241b16, mat.leaf, turn)
+      if (r > 0.98) p.ground(x, y, -0.056, 0.9 + s, 0.5 + s * 0.7, 0x2f2a26, mat.leaf, turn)
+    } else if (r < 0.02) {
       // 斜めに刺さった矢。
       const u = Math.cos(turn) * 0.3,
         v = Math.sin(turn) * 0.3
@@ -373,21 +390,21 @@ function litter(p: Paint, kind: Biome, x: number, y: number, r: number, s: numbe
       )
     else if (r < 0.06) p.ground(x, y, -0.05, 0.8 + s, 0.6 + s * 0.4, 0x3d3329, mat.leaf, turn)
   } else if (kind === 'candles') {
-    if (r < 0.075) {
-      // 溶けて固まった蝋と、燃え残りの芯。
-      p.ground(x, y, -0.05, 0.3 + s * 0.4, 0.26 + s * 0.3, 0x8d8068, mat.leaf, turn)
-      const n = low ? 1 : 1 + Math.floor(s * 4)
-      for (let i = 0; i < n; i++)
-        p.box(
-          x + (noise(i, x * 8) - 0.5) * 0.4,
-          y + (noise(y * 8, i) - 0.5) * 0.34,
-          -0.05,
-          0.07,
-          0.07,
-          0.06 + noise(i, y * 4) * 0.2,
-          0xb0a180,
-          mat.plaster,
-        )
+    if (r < 0.34) {
+      // 供えては溶け、その上にまた供えられた蝋燭。背の高い物も、もう芯しか残らない物もある。
+      const [near, n] = cluster(x, y, r, s, low)
+      p.ground(x, y, -0.05, 0.42 + s * 0.6, 0.36 + s * 0.44, 0x9c8e73, mat.leaf, turn)
+      for (let i = 0; i < n; i++) {
+        const [u, v, h] = near(i)
+        const w = 0.06 + noise(i, y * 3) * 0.06
+        p.box(u, v, -0.05, w, w, h, tone(0xc4b48f, 0.75 + noise(x, i) * 0.35), mat.plaster, i)
+        if (noise(y * 3, x + i) < 0.42) p.wicks.push(u, v, h - 0.02)
+      }
+    } else if (r < 0.375) {
+      // 名のない小さな墓標。
+      const h = 0.34 + s * 0.4
+      p.box(x, y, -0.06, 0.44, 0.13, h, tone(0x958a78, 0.75 + s * 0.4), mat.plaster, turn * 0.06)
+      p.ground(x, y + 0.5, -0.05, 0.6, 1.1, 0x4a4138, mat.leaf, turn * 0.06)
     }
   } else if (kind === 'bog') {
     if (r < 0.07) {
@@ -408,6 +425,43 @@ function litter(p: Paint, kind: Biome, x: number, y: number, r: number, s: numbe
         kind === 'slag' ? (s < 0.4 ? 0x5a3328 : 0x3d3632) : 0x5e594f,
       )
   }
+}
+// 荒れ地の起伏。剥げた泥炭と、枯れたヒースの群れが、十数mごとに入れ替わる。
+const lie = (x: number, y: number) => soft(x / 11 + 40, y / 11) * 0.7 + soft(x / 4, y / 4 + 9) * 0.3
+function moor(p: Paint, x: number, y: number, r: number, s: number, turn: number, low: boolean) {
+  const rise = lie(x, y)
+  if (rise < 0.4 && r > 0.8) {
+    // 雨に削られて出た黒い泥炭。底には水が残る。
+    p.ground(x, y, -0.066, 2.2 + s * 3, 1.3 + s * 1.9, 0x3d3328, mat.leaf, turn)
+    p.ground(x, y, -0.064, 1.2 + s * 1.9, 0.6 + s * 1.1, 0x2f271f, mat.leaf, turn + 0.4)
+    if (rise < 0.33 && r > 0.93)
+      p.ground(x, y, -0.06, 0.9 + s * 1.4, 0.5 + s * 0.8, 0x262a29, mat.leaf, turn)
+  }
+  if (r < 0.016) boulder(p, x, y, -0.12, 0.16 + s * 0.4, 0.2 + s * 0.34, 1, 0.75, 0x57524a)
+  else if (r < 0.03) {
+    // 風下へ倒れたまま枯れた茨。
+    const n = low ? 5 : 9
+    for (let i = 0; i < n; i++) {
+      const a = turn + (i * tau) / n + noise(i, x),
+        l = 0.3 + noise(y, i) * 0.5
+      p.rod(
+        x,
+        y,
+        -0.06,
+        Math.cos(a) * l + 0.22,
+        Math.sin(a) * l * 0.7,
+        0.32 + noise(i, y) * 0.5,
+        0.035,
+        i % 3 ? 0x32291f : 0x4a3d2f,
+      )
+    }
+  } else if (r < 0.0307) {
+    // 誰かを埋めた盛り土。枝を縛った印だけが立っている。
+    p.ground(x, y, -0.05, 2.2, 1, 0x2a211a, mat.leaf, 0.3)
+    p.box(x, y, -0.07, 1.5, 0.52, 0.12, 0x3a2f25, mat.mud, 0.3)
+    p.rod(x - 0.85, y - 0.26, -0.06, 0.06, 0.03, 0.85, 0.055, 0x4b3d2e)
+    p.rod(x - 1.02, y - 0.3, 0.5, 0.42, 0.12, 0.05, 0.045, 0x4b3d2e)
+  } else if (r < 0.034) bones(p, x, y, turn)
 }
 function bones(p: Paint, x: number, y: number, turn: number) {
   for (let i = 0; i < 4; i++) {
@@ -437,7 +491,7 @@ export function undergrowth(
   const kind = biome(x, y)
   litter(p, kind, x, y, r, s, low)
   if (kind === 'wheat' && patch > 0.12) {
-    // 刈る人のいない麦。立ったまま黒く枯れ、腰から胸の高さで先を隠す。
+    // 刈る人のいない麦。病んだまま人の背丈まで伸び、煤けて黒く枯れて先を隠す。
     const n = low ? 1 : 2
     for (let i = 0; i < n; i++) {
       const q = noise(x * 5 + i * 3, y * 3 - i),
@@ -447,9 +501,10 @@ export function undergrowth(
         u,
         v,
         -0.064,
-        (0.95 + q * 0.4) * (q > 0.5 ? -1 : 1),
-        0.95 + q * 0.42,
-        tone(0x5a4f3c, 0.6 + q * 0.62),
+        (1.15 + q * 0.5) * (q > 0.5 ? -1 : 1),
+        1.55 + q * 0.6,
+        // 黒い穂の間に、灰色の穂だけがまばらに残る。
+        q > 0.9 ? 0x5b5346 : tone(0x2d2722, 0.75 + q * 0.7),
         mat.grass,
         0.125,
       )
@@ -458,6 +513,25 @@ export function undergrowth(
     return
   }
   const fresh = noise(x * 5, y * 3)
+  if (kind === 'heath' && lie(x, y) > 0.55 && fresh < (low ? 0.6 : 0.95)) {
+    // 腰まである枯れたヒースの群れ。煤で黒ずみ、先だけに色が残る。
+    const n = low ? 1 : 3
+    for (let i = 0; i < n; i++) {
+      const q = noise(x * 7 + i, y * 5 - i)
+      p.sprite(
+        x + (i ? q - 0.5 : 0),
+        y + (i ? noise(y + i, x) - 0.5 : 0),
+        -0.064,
+        (0.8 + q * 0.6) * (q > 0.5 ? -1 : 1),
+        0.34 + s * 0.3 + q * 0.16,
+        tone(q > 0.8 ? 0x6a5450 : i % 2 ? 0x4e4439 : 0x3d352d, 0.8 + fresh * 0.4),
+        mat.grass,
+        0.125,
+      )
+      frame(p, i === 1 ? 1 + Math.floor(q * 3) : 8 + Math.floor(q * 3), 8)
+    }
+    return
+  }
   if (fresh > density[kind] * (0.35 + patch * 0.95) * (low ? 0.6 : 1)) return
   let pick = noise(y * 7, x * 5),
     index = 0

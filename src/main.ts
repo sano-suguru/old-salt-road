@@ -1,5 +1,5 @@
 import { Framing } from './view/framing'
-import { harvestHint, harvestLoad } from './game/life'
+import { harvestHint, harvestLoad, takeRecord } from './game/life'
 import { restTime } from './ui/rest'
 import { Whisper } from './ui/body'
 import { ailments } from './game/wording'
@@ -201,6 +201,7 @@ function pause() {
   reset()
   close()
   paused = true
+  fallen = 0
   silence()
   if (!savePending) write('notice', '')
   still(game)
@@ -255,13 +256,15 @@ function pause() {
     ),
   )
 }
-async function record(exit = false) {
+async function record(exit = false, keep = false) {
   if (!game) return
   const g = game
+  // 遺体を映している間と次の人を選ぶ画面には、保存の文字を重ねない。
+  const quiet = g.player.hp <= 0 && !exit && !menu.querySelector('.pause-sheet')
   if (exit) menu.replaceChildren(element('h2', '保存中…', 'busy'))
-  const automatic = !paused && !exit
+  const automatic = !paused && !exit && !keep
   if (!automatic) write('autosave', '')
-  write(automatic ? 'autosave' : 'notice', exit ? '' : '保存中…')
+  write(automatic ? 'autosave' : 'notice', exit || quiet ? '' : '保存中…')
   // 同じ停止画面での連打をまとめる。先行する自動保存の途中で死亡・
   // 再出発しても、新しい記録はその場で切り取り、ストア側で順に書く。
   if (savePending?.stopped) {
@@ -271,14 +274,14 @@ async function record(exit = false) {
   const pending = { stopped: paused, exit, automatic }
   savePending = pending
   try {
-    await save(slot, g)
+    await save(slot, g, false, keep)
     if (savePending !== pending) return
     pausedError = ''
     elapsed = 0
     // 渇き、足音、消火などで起きた理由を直後の自動保存で消さない。
-    if (automatic) write('autosave', '保存しました')
-    else {
-      notify(g, '保存しました')
+    if (automatic) write('autosave', quiet ? '' : '保存しました')
+    else if (!quiet) {
+      notify(g, keep ? '書き留めた。この灯の時まで戻れる' : '保存しました')
       write('notice', g.notice)
     }
     if (pending.exit) {
@@ -541,6 +544,7 @@ function interact(long: boolean) {
     const action = choices(g, first, inventory)[0]
     if (action) {
       action.start()
+      if (takeRecord(g)) void record(false, true)
       return
     }
   }
@@ -557,6 +561,7 @@ function interact(long: boolean) {
       close()
       const floor = g.player.floor
       a.start()
+      if (takeRecord(g)) void record(false, true)
       if (a.move && 'kind' in t) {
         building = a.move
         moving = t
@@ -783,7 +788,7 @@ function tick(g: Game) {
   // 起床した tick に8倍速が終わる。地図と荷物欄にも寝具の破損や体調をすぐ反映する。
   if (woke || g.tick % 10 === 0 || (freight && g.player.ride) || (turning && pane === 'map'))
     refreshPanel?.()
-  if (g.player.hp <= 0) defeat(g, true)
+  if (g.player.hp <= 0) collapse(g)
   else if (g.ending && !g.ending.seen) conclude(g)
   else if (woke) void record()
 }
@@ -795,17 +800,33 @@ function still(g: Game) {
   hasPicture = true
   backdrop.hidden = true
 }
-function defeat(g: Game, first = false) {
+// 遺体を数秒映してから暗くする。世界の更新は止まっているので、描画の時刻だけを進める。
+const vigilTime = 4.6
+let fallen = 0
+function collapse(g: Game) {
+  reset()
+  close()
+  hud.hidden = true
+  fallen = performance.now()
+  menu.replaceChildren()
+  menu.className = 'death'
+  write('notice', '')
+  void record()
+  hear(g)
+}
+function defeat(g: Game) {
+  fallen = 0
   reset()
   close()
   silence()
   paused = true
   still(g)
-  const d = panel('谷に帰る', pause, 'defeat')
+  menu.className = 'death'
+  const d = panel('次の弔い人', pause, 'defeat')
   const job = chooseJob(d, true)
   d.append(
     button(
-      '同じ世界に戻る',
+      '村へ向かう',
       () => {
         respawn(g, job())
         if (g.player.hp > 0) {
@@ -820,7 +841,6 @@ function defeat(g: Game, first = false) {
       'gold',
     ),
   )
-  if (first) void record()
 }
 // 選んだ後の文章を読み終えると、同じ場所から生活を続ける。
 function conclude(g: Game) {
@@ -984,13 +1004,19 @@ function frame(now: number) {
     resize()
   if (paused || !view || !scene) return
   const g = game
+  if (fallen) {
+    const after = (now - fallen) / 1000
+    if (after > vigilTime) defeat(g)
+    else scene(g, { ...appearance(), x: cx, y: cy, alpha: 1, after: Math.max(0, after) })
+    return
+  }
   const delta = Math.max(0, now - last)
   budget.measure(delta)
   if (!savePending && elapsed < 3 && elapsed + delta / 1000 >= 3) write('autosave', '')
   elapsed += delta / 1000
   last = Math.max(last, now)
   for (let steps = timebase.advance(now); steps > 0; steps--) {
-    if (paused) break
+    if (paused || fallen) break
     const repeat = g.player.rest ? restSpeed : 1
     for (let n = 0; n < repeat; n++) {
       if (import.meta.env.MODE === 'measure') {
@@ -1002,13 +1028,13 @@ function frame(now: number) {
         meter.ticks.push(performance.now() - meter.start)
         meter.afterTick()
       }
-      if (paused || !g.player.rest) break
+      if (paused || fallen || !g.player.rest) break
     }
     // 休息中は描画までに最大32 tick進み、途中の鐘が30 tickの履歴から消える。
     // 早送りの一区切りごとに聞き、最後の分は通常どおり描画時に聞く。
     if (!paused && steps > 1 && repeat > 1) hear(g)
   }
-  if (!paused) {
+  if (!paused && !fallen) {
     if (import.meta.env.MODE === 'measure') {
       meter.begin()
       meter.start = performance.now()

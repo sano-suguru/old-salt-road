@@ -72,7 +72,8 @@ function living(p: Paint, a: Actor | Player, s: Puppet, hero: boolean): Pose {
   const player = hero && isPlayer(a) ? a : undefined
   const low = !!player?.crouch
   const run = !!player?.running && s.go > 0.3
-  const weary = player ? clamp((58 - player.hp) / 50) : 0
+  // 傷と寝不足は、どちらも背を丸めさせる。
+  const weary = player ? clamp(Math.max((58 - player.hp) / 50, ((player.tired ?? 0) - 55) / 60)) : 0
   const cold = player ? clamp((player.cold - 35) / 50) : 0
   // 息が切れると肩で息をし、膝に手を置きかける。
   const spent = player ? clamp((45 - player.stamina) / 35) : 0
@@ -201,12 +202,12 @@ function shambling(p: Paint, a: Actor, s: Puppet, look: Look, turn: number): Pos
   pose.hipTurn = [0.05, roll * 0.6, Math.sin(s.phase + 1.3) * 0.12 * go]
   pose.spine = [
     0.13 + slump * 0.32 + fast * 0.3 + breath * 0.016 + jitter(1, 9) * 0.01 + spasm * 0.12,
-    -roll * 1.2 + (trait(s.seed, 6) - 0.5) * 0.3 * (1 - fast),
+    -roll * 1.2 + (trait(s.seed, 6) - 0.5) * 0.46 * (1 - fast),
     Math.sin(s.phase + 2.1) * 0.13 * go + jitter(2, 7) * 0.02,
   ]
   pose.neck = [
     0.24 - slump * 0.4 - fast * 0.4 + jitter(3, 13) * 0.045 - spasm * 0.5,
-    (trait(s.seed, 7) - 0.5) * 0.9 * (1 - fast * 0.6) + jitter(4, 11) * 0.05 + spasm * 0.4,
+    (trait(s.seed, 7) - 0.5) * 1.25 * (1 - fast * 0.6) + jitter(4, 11) * 0.05 + spasm * 0.4,
     turn - pose.spine[2] + jitter(5, 17) * 0.035,
   ]
   const lift = trait(s.seed, 8)
@@ -220,8 +221,9 @@ function shambling(p: Paint, a: Actor, s: Puppet, look: Look, turn: number): Pos
         pose.spine[0] * 0.45 +
         Math.sin(s.phase + sign) * 0.05 * go +
         jitter(6 + side, 10) * 0.008,
-      sign * (0.215 + trait(s.seed, 9 + side) * 0.04),
-      0.8 - slump * 0.09 + jitter(8 + side, 12) * 0.008 + spasm * 0.12,
+      sign * (0.2 + trait(s.seed, 9 + side) * 0.05),
+      // 片方の肩だけが抜けたように下がり、その腕は前へ流れる。
+      0.82 - slump * 0.12 - (side === bad ? 0.07 : 0) + jitter(8 + side, 12) * 0.008 + spasm * 0.12,
     ]
     const claw: Vec = [
       0.47 + jitter(6 + side, 6) * 0.02,
@@ -229,7 +231,8 @@ function shambling(p: Paint, a: Actor, s: Puppet, look: Look, turn: number): Pos
       1.2 + (side === bad ? -0.12 : 0) + jitter(8 + side, 9) * 0.016,
     ]
     pose.hands[side] = blend(hang, claw, extend * 0.9)
-    pose.elbows[side] = [-0.6, sign, -0.5]
+    // 肘は後ろへ折る。横へ張ると、腰に手を当てた人に見える。
+    pose.elbows[side] = [-1, sign * (0.12 + trait(s.seed, 11 + side) * 0.2), -0.5]
   }
   pose.skirt = 0.04 * Math.sin(s.phase * 2) * go
   return pose
@@ -241,6 +244,10 @@ function toil(p: Paint, s: Puppet, pose: Pose, habit: Habit) {
   // 途中で手が止まり、しばらくして初めからやり直す。
   const lapse = Math.sin(t * 0.21) > 0.86 ? 0 : 1
   const beat = Math.sin(t * 1.7) * lapse
+  pose.elbows = [
+    [-0.7, -0.3, -0.9],
+    [-0.7, 0.3, -0.9],
+  ]
   const crook = (spine: number, neck: number, turn = 0) => {
     pose.spine = [spine, pose.spine[1] * 0.5, turn]
     pose.neck = [neck, pose.neck[1], pose.neck[2]]
@@ -249,8 +256,8 @@ function toil(p: Paint, s: Puppet, pose: Pose, habit: Habit) {
     case 'queue':
       crook(0.16, 0.5)
       pose.hands = [
-        [0.2, -0.07, 0.86],
-        [0.2, 0.07, 0.86],
+        [0.25, -0.09, 0.76],
+        [0.22, 0.05, 0.72],
       ]
       break
     case 'till':
@@ -287,8 +294,8 @@ function toil(p: Paint, s: Puppet, pose: Pose, habit: Habit) {
     case 'haul':
       crook(0.55, -0.2)
       pose.hands = [
-        [-0.08, -0.12, 1.12],
-        [-0.08, 0.12, 1.12],
+        [0.17, -0.02, 1.08],
+        [0.12, 0.1, 1.14],
       ]
       break
     case 'weave':
@@ -331,13 +338,13 @@ function lunge(pose: Pose, a: Actor, s: Puppet) {
     pose.spine = [mix(pose.spine[0], -0.16, w), mix(pose.spine[1], 0, w), pose.spine[2] * (1 - w)]
     pose.neck = [mix(pose.neck[0], -0.34, w), pose.neck[1] * (1 - w * 0.6), pose.neck[2]]
     pose.hands = [
-      blend(pose.hands[0], [0.12, -0.42, 1.52], w),
-      blend(pose.hands[1], [0.12, 0.42, 1.58], w),
+      blend(pose.hands[0], [0.34, -0.2, 1.42], w),
+      blend(pose.hands[1], [0.2, 0.24, 1.66], w),
     ]
     pose.hips = [pose.hips[0] - 0.08 * w, pose.hips[1], pose.hips[2] - 0.05 * w]
     pose.elbows = [
-      [-0.8, -1, -0.2],
-      [-0.8, 1, -0.2],
+      [-0.6, -0.45, -0.8],
+      [-0.8, 0.5, -0.5],
     ]
   }
   if (after) {
@@ -641,7 +648,8 @@ export function figure(
     )
     const knight = name === '黒騎士'
     const drop = since / (knight ? breastplate : 0.5)
-    const down = corpsePose(knight ? 3 : s.seed)
+    // 主人公は職ごとに倒れ方が違う。
+    const down = corpsePose(knight ? 3 : human ? look.build.seed : s.seed)
     let pose = down
     if (drop < 1.3) {
       const e = drop < 1 ? drop * drop : 1 - 0.06 * Math.sin(((drop - 1) / 0.3) * Math.PI)
@@ -684,7 +692,14 @@ export function figure(
     look.extras?.(p, placed, dress, a, s)
     if (!human && a.vigil) {
       const [u, v, w] = at(placed.torso, [0.02, 0, 0.12])
-      taper(p, u, v, Math.max(w, 0.18) + 0.06, clamp((a.vigil - g.time) / 3600), a.id)
+      taper(
+        p,
+        u,
+        v,
+        Math.max(w - groundAt(p, u, v), 0.18) + 0.06,
+        clamp((a.vigil - g.time) / 3600),
+        a.id,
+      )
     }
     if (!human && a.pyre)
       for (const d of [-0.45, 0, 0.45])

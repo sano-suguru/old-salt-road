@@ -1,7 +1,7 @@
 import { blowing, heatingTime, intakeTime, vent, warm } from '../game/heat'
 import { distance, type Game, type Pos, type Prop } from '../game/model'
 import { obscures } from './church'
-import { type Paint, beam, dark, iron, oak, rock, tau, wood } from './paint'
+import { type Paint, beam, chunk, dark, iron, oak, rock, tau, wood } from './paint'
 import { mat, noise } from './palette'
 
 const sides = [-1, 1]
@@ -124,14 +124,14 @@ function gallery(p: Paint, west: Prop) {
       p.ground(u, v, 0.035, 0.36, 1.35, i % 3 === 0 ? 0x72503d : 0x876244, mat.wood, slope)
       for (const d of sides) p.ground(u, v + d * 0.44, 0.044, 0.62, 0.071, 0x817968, 0, slope)
       if (i % 3 === 0)
-        p.box(
+        chunk(
+          p,
           u + noise(i, s) * 0.61,
           v + sign * (0.85 + noise(i, 8)),
-          0.01,
-          0.23,
-          0.28,
-          0.17,
-          i % 2 ? 0x36796e : 0x9b673f,
+          0,
+          0.1 + noise(i, 3) * 0.08,
+          i % 2 ? 0x405a53 : 0x6f4f39,
+          i,
         )
     }
     const u = x + s * 4,
@@ -139,7 +139,15 @@ function gallery(p: Paint, west: Prop) {
     for (let i = 0; i < 13; i++) {
       const along = v + i * 0.4 - 2.36
       const z = 0.59 + noise(i, s) * 0.57
-      p.box(u - 0.3 * s, along, z, 0.297, 0.46, 0.33, i % 3 === 0 ? 0xc57a45 : 0x42a28b)
+      chunk(
+        p,
+        u - 0.3 * s,
+        along,
+        z,
+        0.2 + noise(s, i) * 0.09,
+        i % 3 === 0 ? 0x765039 : 0x48655c,
+        i,
+      )
       p.box(u - 0.31 * s, along, z - 0.16, 0.23, 0.14, 0.32, rock)
     }
     const torchX = u - s * 0.56,
@@ -221,7 +229,7 @@ export function foundry(p: Paint, g: Game, visible: Prop[], focus?: Prop) {
     )
     if (i % 3 === 0) {
       p.box(x, pathY - 1.51, 0, 0.33, 0.24, 0.16, 0x786054)
-      p.box(x + 0.29, pathY - 1.38, 0, 0.22, 0.17, 0.12, 0x3d7368)
+      chunk(p, x + 0.29, pathY - 1.38, 0, 0.11, 0x43584f, i)
     }
   }
   sluice(p, intake, g.time)

@@ -228,6 +228,13 @@ export type Shot = Pos & {
   z?: number
   dz?: number
 }
+// 乾いていく血の跡。壁の血は、戸が動いても板の上の位置に付いていく。
+export type Stain = Pos & {
+  tick: number
+  angle: number
+  drop?: boolean
+  wall?: { id: string; u: number; v: number; side: number; z: number; travel: number }
+}
 export type Game = Land & {
   seed: number
   schemaVersion: number
@@ -241,6 +248,7 @@ export type Game = Land & {
   shots: Shot[]
   visited: Track[]
   marks: Mark[]
+  blood?: Stain[]
   discoveries?: string[]
   quick: string[]
   quickRefs?: (string | null)[]

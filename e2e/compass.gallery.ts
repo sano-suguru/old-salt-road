@@ -103,7 +103,7 @@ test('北を上に置いた地図に画面奥の移動を示す', async ({ page 
       const size = lens[2]
       const view = (360 + Math.round((Math.atan2(-lens[1], lens[0]) * 180) / Math.PI)) % 360
       const ctx = document.querySelector<HTMLCanvasElement>('.map canvas')!.getContext('2d')!
-      const pixels = ctx.getImageData(2 * (733 - 36), 2 * (67 - 36), 144, 144).data
+      const pixels = ctx.getImageData(2 * (733 - 36), 2 * (76 - 36), 144, 144).data
       let dx = 0,
         dy = 0
       for (let j = 0; j < pixels.length; j += 4) {

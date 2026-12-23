@@ -14,6 +14,7 @@ import {
   type Stack,
 } from '../game/model'
 import { ticksPerHour } from '../game/sky'
+import { stainLimit } from '../game/blood'
 import { dashMetres, specialMoves } from '../game/ecology'
 import {
   cargoLimits,
@@ -296,6 +297,21 @@ export function checkWorld(g: Game) {
         (Array.isArray(g.hinges) &&
           g.hinges.every(
             (h) => text(h.id) && natural(h.until) && natural(h.span) && h.span > 0 && h.span <= 60,
+          ))) &&
+      (g.blood === undefined ||
+        (Array.isArray(g.blood) &&
+          g.blood.length <= stainLimit &&
+          g.blood.every(
+            (s) =>
+              location(s) &&
+              Number.isInteger(s.tick) &&
+              Number.isFinite(s.angle) &&
+              flag(s.drop) &&
+              (s.wall === undefined ||
+                (text(s.wall.id) &&
+                  [s.wall.u, s.wall.v, s.wall.side, s.wall.z, s.wall.travel].every(
+                    Number.isFinite,
+                  ))),
           ))) &&
       (g.happened === undefined || (Array.isArray(g.happened) && g.happened.every(text))) &&
       (g.ending === undefined ||

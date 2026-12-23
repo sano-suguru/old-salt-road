@@ -47,13 +47,13 @@ test('歩いて近づけても壁越しには拾えない。別の落ち枝を�
   expect(g.props.find((p) => p.house === 'D-h0' && p.kind === 'door')?.open).toBe(false)
 })
 
-test('枝と石は12時間、リンゴは24時間で一つだけ戻り、長い留守でも蓄積しない', () => {
+test('枝と石は12時間、リンゴは60時間で一つだけ戻り、長い留守でも蓄積しない', () => {
   const land = valley518()
   const { harvest } = survey(land)
   for (const [kind, item, hours] of [
     ['branch', 'branch', 12],
     ['rock', 'stone', 12],
-    ['apple', 'apple', 24],
+    ['apple', 'apple', 60],
   ] as const) {
     const g = start(land, 518, '弓兵')
     const { stand, prop } = harvest[kind]

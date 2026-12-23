@@ -305,20 +305,20 @@ export function palette() {
       // 粒の格子に定着した縁。大きく膨らむほど輪郭の欠けが見える。
       const veil = 1 - l + 0.81 * (g - 0.5) + 0.33 * (f - 0.5)
       put(mat.smoke, 0xffffff, 1, veil > 0.54 ? 0.67 : veil > 0.29 ? 0.48 : veil > 0.13 ? 0.25 : 0)
-      // 水に映らない一灯。雫形の芯を残し、上の薄い舌だけが左右に曲がる。
+      // 水に映らない一灯。屍蝋の燐が燃える膿んだ黄緑で、雫形の芯を残し、上の薄い舌だけが左右に曲がる。
       const pose = (x >> 4) + 8 * (y >> 4)
       if (pose < 12) {
         const up = Math.max(0, 9 - j) / 8
         const side = a - 7.5 - knots[pose]! * up * up * 1.35
         const bulb = Math.hypot(side, (j - 9) * 0.937)
         const tongue = Math.abs(side + up * 0.637)
-        if (bulb < 1.914) put(mat.glow, 0xeefff2)
-        else if (bulb < 3.232 || (j < 9 && tongue < 2.02 - 1.5 * up)) put(mat.glow, 0x83fff1)
+        if (bulb < 1.914) put(mat.glow, 0xf3f2cc)
+        else if (bulb < 3.232 || (j < 9 && tongue < 2.02 - 1.5 * up)) put(mat.glow, 0xc6cd7c)
         else if (bulb < 4.213 || (j < 9 && tongue < 3.683 - 2.203 * up))
-          put(mat.glow, 0x30cce2, 1, 0.84)
+          put(mat.glow, 0x8c9648, 1, 0.84)
         else if (bulb < 5.621 || (j < 9 && tongue < 5.21 - 2.5 * up))
-          put(mat.glow, 0x289ecb, 1, 0.49)
-        else if (bulb < 7.357) put(mat.glow, 0x439fea, 1, 0.22)
+          put(mat.glow, 0x5f6a34, 1, 0.49)
+        else if (bulb < 7.357) put(mat.glow, 0x4c5230, 1, 0.22)
       }
     }
   return new Uint8Array(out.buffer)

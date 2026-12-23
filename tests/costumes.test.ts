@@ -53,7 +53,8 @@ test('四職の配色と実際の装備。袋・背負い物・矢束を外す�
     rough.add(JSON.stringify({ ...outfit(p), hair: 0, skin: 0 }))
   }
   expect(colors.size).toBe(4)
-  expect(rough.size).toBe(1)
+  // 着古した布は一人ずつ違う。装備を失っても誰なのかが分かる。
+  expect(rough.size).toBe(4)
   // 髪形と頭巾は四人とも別の形。
   expect(heads.size).toBeGreaterThanOrEqual(4)
 })

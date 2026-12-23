@@ -106,7 +106,7 @@ export function daylight(g: Game, a: Actor) {
   delete c.aggressor
   delete a.search
   const p = g.player
-  const seen = distance(p, a) < 8 && !barrier(g, a, p, 'sight')
+  const seen = distance(p, a) < 8 && !barrier(g, a, p, 'look')
   if (seen && distance(a, p) < 4) {
     const away = Math.atan2(a.y - p.y, a.x - p.x)
     for (const step of [1.6, 0.55])

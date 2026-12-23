@@ -5,6 +5,8 @@ import { step } from '../src/game/simulation'
 import { equip, transfer, stack, advanceItems, use } from '../src/game/items'
 import { expect, it, vi } from 'vitest'
 import { savedVillage } from './saveFixture'
+import { advanceBlood, spill, stainHours } from '../src/game/blood'
+import { ticksPerHour } from '../src/game/sky'
 import { body, contact, contacts } from '../src/game/contacts'
 import { breakPart, projectiles, wound } from '../src/game/strikes'
 import { changed } from '../src/world/district'
@@ -35,11 +37,12 @@ function setup() {
   return { g, p, a, door, camera, paint }
 }
 
-it('固定した血痕は攻撃後に戸を開けると一緒に回り、破壊後や再読込で復活しない', () => {
+const light = (c: number) => (c >> 16) + ((c >> 8) & 255) + (c & 255)
+
+it('固定した血痕は攻撃後に戸を開けると一緒に回り、読み直しても残り、壊すと戻らない', () => {
   const { g, p, a, door, camera, paint } = setup()
   wound(g, a, 15, p)
-  const trace = contacts(g)[0]!
-  expect(trace.stain?.face).toBe(door)
+  expect(g.blood).toMatchObject([{ wall: { id: door.id } }])
   expect(spray(paint, g, camera, 256)).toBeGreaterThan(0)
   expect(spray(paint, g, { ...camera, blood: false }, 256)).toBe(0)
   g.tick += 20
@@ -54,7 +57,11 @@ it('固定した血痕は攻撃後に戸を開けると一緒に回り、破壊�
   expect(fragments(paint, g, camera)).toBe(1)
   expect(box.mock.calls[2]![1]).toBeCloseTo(door.y - door.w / 2)
   expect(fragments(paint, g, { ...camera, blood: false })).toBe(0)
-  expect(contacts(parse(JSON.stringify(g)))).toHaveLength(0)
+  // 飛沫は一度きりで、板に付いた血は読み直しても残る。
+  const loaded = parse(JSON.stringify(g))
+  expect(contacts(loaded)).toHaveLength(0)
+  expect(spray(paint, loaded, camera, 256)).toBe(0)
+  expect(fragments(paint, loaded, camera)).toBe(1)
   door.open = false
   breakPart(g, door, 40)
   expect(contacts(g).map((h) => h.material)).toEqual(['blood', 'wood'])
@@ -76,8 +83,44 @@ it('床の跡は被弾者と離れて残り、設定で隠せる', () => {
   expect(fragments(paint, g, camera)).toBe(1)
   expect(ground.mock.calls[0]).toEqual(before)
   expect(fragments(paint, g, { ...camera, blood: false })).toBe(0)
-  g.tick += 720
-  expect(fragments(paint, g, camera)).toBe(0)
+  // 一日経っても、黒ずんで残っている。
+  g.tick += 24 * ticksPerHour
+  ground.mockClear()
+  expect(fragments(paint, g, camera)).toBe(1)
+  expect(ground.mock.calls[0]!.slice(0, 5)).toEqual(before!.slice(0, 5))
+  expect(light(ground.mock.calls[1]![5])).toBeLessThan(light(0x842e23) * 0.7)
+})
+
+it('出血したまま歩くと滴が続き、止血すると途切れる。屋外の血は雨で流れ、屋内の血は残る', () => {
+  const { g, p } = setup()
+  const marks = () => g.blood ?? []
+  Object.assign(p, { bleeding: true, moving: true })
+  const from = p.x
+  for (let i = 0; i < 90; i++) {
+    p.x += 0.05
+    advanceBlood(g)
+  }
+  expect(marks().length).toBeGreaterThanOrEqual(4)
+  expect(marks().every((s) => s.drop && s.x > from)).toBe(true)
+  p.bleeding = false
+  const n = marks().length
+  for (let i = 0; i < 90; i++) {
+    p.x += 0.05
+    advanceBlood(g)
+  }
+  expect(marks()).toHaveLength(n)
+  const room = { x: 480, y: 480, floor: 0 }
+  g.houses.push({ ...g.houses[0]!, id: 'dry', name: '家', ...room, w: 6, h: 6, floor: 0 })
+  spill(g, { ...room, angle: 0 })
+  g.tick = 3 * ticksPerHour
+  advanceBlood(g)
+  expect(marks()).toHaveLength(n + 1)
+  g.weather = '雨'
+  advanceBlood(g)
+  expect(marks()).toMatchObject([room])
+  g.tick = stainHours * ticksPerHour + ticksPerHour
+  advanceBlood(g)
+  expect(marks()).toHaveLength(0)
 })
 
 for (const [name, material, sound] of [

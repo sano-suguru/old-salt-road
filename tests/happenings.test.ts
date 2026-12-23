@@ -4,7 +4,9 @@ import { distance, type Game, pos } from '../src/game/model'
 import { reach } from '../src/ui/interact'
 import { parse } from '../src/save/check'
 import { depthOf, lotPoint } from '../src/world/frontage'
-import { inside } from '../src/world/space'
+import { wading } from '../src/game/shore'
+import { biome } from '../src/world/biome'
+import { blocked, inside } from '../src/world/space'
 import { at } from '../src/world/terrain'
 import { start, step } from './journey'
 import { valley518 } from './sharedValley'
@@ -55,6 +57,45 @@ test('一晩明けると離れた家の窓が塞がれ、火の付いた蝋燭�
   }
   morning(g, 2)
   expect(g.happened).toEqual(['night-1', 'night-2'])
+})
+
+test('泥炭の沼では、沈んだ家や杭の下から手が出る。場所ごとに一度だけで、掴まれると足が止まる', () => {
+  const g = world()
+  g.actors = []
+  const p = g.player
+  const grabbed: string[] = []
+  let quiet = 0
+  const marks = g.props.filter((b) => b.name === '沈んだ家' || b.name === '沈んだ杭')
+  for (const b of marks) {
+    const spot = [0, 1, 2, 3, 4, 5, 6, 7]
+      .map((i) => at(b.x + Math.cos(i) * 3.4, b.y + Math.sin(i) * 3.4))
+      .find((q) => biome(q.x, q.y) === 'bog' && !blocked(g, q))
+    if (!spot) continue
+    Object.assign(p, spot, { moving: true })
+    const before = g.actors.length
+    for (let i = 0; i < 40; i++) {
+      g.tick = i * 10
+      advanceHappenings(g)
+    }
+    expect(g.actors.length - before).toBeLessThanOrEqual(3)
+    if (g.actors.length > before) grabbed.push(b.id)
+    else quiet++
+  }
+  expect(grabbed.length).toBeGreaterThan(8)
+  expect(quiet).toBeGreaterThan(grabbed.length)
+  expect(g.actors.every((a) => a.name === '溺死者' && wading(g, a))).toBe(true)
+  // 手は泥の中から、脛の届く所まで寄って掴む。
+  const a = g.actors[0]!
+  g.actors = [a]
+  Object.assign(p, at(a.x + 1, a.y), { moving: false, hp: 100 })
+  const still = { x: 0, y: 0, aim: at(a.x + 9, a.y), run: false, attack: false, guard: false }
+  for (let i = 0; i < 120 && p.hp === 100; i++) step(g, { ...still, push: false })
+  expect(p.hp).toBeLessThan(100)
+  expect(p.snare).toBeGreaterThan(0)
+  const held = pos(p)
+  step(g, { ...still, x: 1, push: false })
+  expect(pos(p)).toEqual(held)
+  expect(parse(JSON.stringify(g)).happened).toEqual(g.happened)
 })
 
 test('奥まで入って戻る時に窓が破られるのは、家ごとに一度だけ', () => {

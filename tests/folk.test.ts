@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { valley518 } from './sharedValley'
 import { start, step } from './journey'
-import { actions } from '../src/game/life'
+import { actions, mayRecord, takeRecord } from '../src/game/life'
 import { choices } from '../src/ui/interact'
 import { alive, folk, husbandId, isResident, motherId, person, type Folk } from '../src/game/folk'
 import { guarded, houseOf, tonight } from '../src/game/perils'
@@ -113,6 +113,28 @@ test('会っていない住民も、九晩目からは危なくなる', () => {
   expect(folk.every((name) => find(g, name).strain === undefined)).toBe(true)
   pass(g, 9)
   expect(folk.every((name) => find(g, name).strain === 1)).toBe(true)
+})
+
+test('戻れる記録は、弔いの灯が燃えている部屋の中でだけ残せる', () => {
+  const g = scene()
+  const a = find(g, 'ヨースト')
+  light(g, a)
+  const lamp = g.props.find((b) => b.kind === 'candle')!
+  const room = dwelling(g, a)
+  Object.assign(g.player, at(lamp.x + 0.7, lamp.y))
+  const write = () => actions(g, lamp).find((o) => o.name.includes('書き留める'))
+  write()!.start()
+  expect(takeRecord(g)).toBe(true)
+  expect(takeRecord(g)).toBe(false)
+  lamp.stage = 0
+  expect(write(), '脂の蝋燭').toBeUndefined()
+  lamp.stage = 1
+  const { fuel } = lamp
+  lamp.fuel = g.time
+  expect(write(), '燃え尽きた灯').toBeUndefined()
+  Object.assign(lamp, { fuel })
+  g.player.x = room.x + room.w
+  expect(mayRecord(g, lamp), '部屋の外').toBe(false)
 })
 
 test('一晩に守れる家は二軒まで。三軒目には弔いの灯をともせない', () => {

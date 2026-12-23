@@ -21,7 +21,7 @@ export const restless = (a: Actor) =>
   a.hp <= 0 && !a.risen && !a.laid && (human(a) || living(a) || a.name === '弔い人')
 
 export function watched(g: Game, p: Pos) {
-  return distance(g.player, p) <= 16 && !barrier(g, g.player, p, 'sight')
+  return distance(g.player, p) <= 16 && !barrier(g, g.player, p, 'look')
 }
 // 遺体の持ち物は、起き上がった場所に残る。
 export function shed(g: Game, a: Actor) {

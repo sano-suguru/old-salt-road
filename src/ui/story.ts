@@ -9,8 +9,9 @@ const origins: Record<Job, string> = {
   工兵: '最後に組んだのは橋ではなく、棺だった。',
   修道騎士: '修道院の門は、外から釘で打たれていた。',
 }
-const errand = 'アルブルックの司祭へ、最後の蜜蝋を届ける。煙は、三日前から見えている。'
-const successor = '前の弔い人は戻らなかった。鐘の鳴る方へ、街道を下る。'
+const errand =
+  'アルブルックの司祭へ、最後の蜜蝋を届ける。煙は、三日前から見えている。何を燃やしているのか、確かめて来い。'
+const successor = '前の弔い人は戻らなかった。煙は、まだ上がっている。鐘の鳴る方へ、街道を下る。'
 export const foreword = (g: Game) =>
   g.actors.some((a) => a.name === '弔い人') ? [successor] : [origins[g.player.job], errand]
 

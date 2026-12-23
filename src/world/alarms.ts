@@ -116,16 +116,23 @@ export function scatter(g: Land, seed: number) {
       break
     }
   }
-  for (let i = 0; i < 90; i++) {
+  // 倒れた時のまま、数人ずつ折り重なっている。
+  for (let i = 0; i < 170; i++) {
     const id = 'fallen-' + i
     const [x, y, u, v] = fields[i % 3]!
-    const p = {
+    const heap = {
       x: x + (roll(id, 'x') * 2 - 1) * u,
       y: y + (roll(id, 'y') * 2 - 1) * v,
       floor: 0,
     }
-    if (biome(p.x, p.y) === 'battle' && free(p, 0.5) && !near(p, 2.4))
-      put(id, 'sign', '遺体', p, 1.5, 0.8)
+    const n = 1 + Math.floor(roll(id, 'heap') * 4.5)
+    for (let k = 0; k < n; k++) {
+      const turn = (k * 2.4 + roll(id, 'turn')) * 2,
+        r = k ? 1.1 + roll(id, 'gap', k) * 1.3 : 0
+      const p = { x: heap.x + Math.cos(turn) * r, y: heap.y + Math.sin(turn) * r, floor: 0 }
+      if (biome(p.x, p.y) === 'battle' && free(p, 0.5) && !near(p, 1.25))
+        put(id + (k ? '-' + k : ''), 'sign', '遺体', p, 1.5, 0.8)
+    }
   }
   g.props.push(...added)
 }

@@ -114,7 +114,7 @@ for (const width of quick ? [1280] : [1280, 1920])
           await click('読み込む')
           await expect(page.locator('#hud')).toBeVisible({ timeout: 25000 })
           await page.keyboard.press('Escape')
-          const again = page.getByRole('button', { name: '同じ世界に戻る' })
+          const again = page.getByRole('button', { name: '村へ向かう' })
           if (await again.isVisible()) {
             await again.click()
             await page.keyboard.press('Escape')

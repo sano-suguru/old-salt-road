@@ -47,6 +47,9 @@ export function lineup(again: boolean): HTMLCanvasElement[] {
     figure(p, g, { ...g.player, ...at, job, items, angle: front + facing[i]! }, false, at)
     const lamp = lens.unproject((i - 1.5) * (W / 4) - 46, H * 0.36, 0)
     p.lamp(lamp.x, lamp.y, 0.7, 0.95, false, [1, 0.62, 0.3], 2.6)
+    // 顔の側へ、弱い光をもう一つ足す。
+    const near = lens.unproject((i - 1.5) * (W / 4) + 30, H * 0.44, 0)
+    p.lamp(near.x, near.y, 1.7, 0.5, false, [0.85, 0.66, 0.48], 2.4)
   })
   const mask = new Occlusion()
   mask.reach.fill(99)
@@ -57,7 +60,6 @@ export function lineup(again: boolean): HTMLCanvasElement[] {
   const frame: Frame = {
     camera,
     batch: p,
-    veiled: p.volumes.count,
     traced: [0, 0],
     wet: [p.count, p.count],
     hero: [p.count, p.volumes.count, p.count],

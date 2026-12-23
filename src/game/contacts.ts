@@ -1,3 +1,4 @@
+import { spill } from './blood'
 import { torchPoint } from './torch'
 import { history, traceLimit, type Contact } from './traces'
 export { contacts, type Contact } from './traces'
@@ -27,16 +28,29 @@ export function contact(
     dy = Math.sin(angle) * hit.travel
   const end = { x: at.x + dx, y: at.y + dy, floor: at.floor }
   const face = barrier(g, at, end, 'sight')
-  if (!face) return
-  const t = intercept(at, end, face)
-  hit.travel *= t
-  if (face.kind !== 'door' && face.kind !== 'wall' && face.kind !== 'stone') return
-  const u = at.x + dx * t - face.x,
-    v = at.y + dy * t - face.y
-  // 横長の壁の正面は南北。側面・角では板からはみ出させない。
-  const vertical = face.w < face.h
-  if (Math.abs(vertical ? v : u) + 0.15 > Math.max(face.w, face.h) / 2) return
-  hit.stain = { face, u, v, side: Math.sign(vertical ? u : v) }
+  if (face) hit.travel *= intercept(at, end, face)
+  if (face && ['door', 'wall', 'stone'].includes(face.kind)) {
+    const u = at.x + (dx * hit.travel) / 1.18 - face.x,
+      v = at.y + (dy * hit.travel) / 1.18 - face.y
+    // 横長の壁の正面は南北。側面・角では板からはみ出させない。
+    const vertical = face.w < face.h
+    if (Math.abs(vertical ? v : u) + 0.15 > Math.max(face.w, face.h) / 2) return
+    const wall = {
+      id: face.id,
+      u,
+      v,
+      side: Math.sign(vertical ? u : v),
+      z,
+      travel: hit.travel,
+    }
+    spill(g, { ...pos(at), angle, wall })
+  } else if (hit.travel >= 1)
+    spill(g, {
+      x: at.x + 0.76 * Math.cos(angle),
+      y: at.y + 0.76 * Math.sin(angle),
+      floor: at.floor,
+      angle,
+    })
 }
 export function body(a: Actor): Contact['material'] {
   if (a.name === '黒騎士') return 'metal'

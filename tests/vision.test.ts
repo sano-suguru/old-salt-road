@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import type { Actor, Game, Prop } from '../src/game/model'
 import { start } from './journey'
+import { barrier } from '../src/world/space'
 import { lampLimit, rays } from '../src/view/shaders'
 import { darkRange, dayRange, Vision } from '../src/view/vision'
 
@@ -90,6 +91,23 @@ it('壁と閉じた戸で遮り、開きかけの戸は隙間の側だけを通�
   expect([99.2, 100, 100.8].map(sees)).toEqual([true, true, true])
 })
 
+const across = (more: Partial<Prop>) => {
+  const { g, vision } = scene(13, [wall({ w: 0.7, h: 1.5, ...more })])
+  return [
+    vision.sees(g, { x: 105, y: 100, floor: 0 }),
+    barrier(g, g.player, g.actors[0]!, 'look') === undefined,
+    // 棚の中身には手が届く。
+    barrier(g, g.player, g.actors[0]!, 'sight') === undefined,
+  ]
+}
+
+it('背の高い棚と織機の向こうは見えず、低い箱と寝台の向こうは見える', () => {
+  expect(across({ kind: 'shelf', name: '食器棚' })).toEqual([false, false, true])
+  expect(across({ kind: 'loom', name: '織機' })).toEqual([false, false, true])
+  expect(across({ kind: 'crate', name: '木箱' })).toEqual([true, true, true])
+  expect(across({ kind: 'bed', name: '寝具' })).toEqual([true, true, true])
+})
+
 it('相手は短い間に現れて消える。背後でも3 m以内なら気配だけを伝える', () => {
   const { g, a, vision, look } = scene()
   expect(vision.fade(g, a)).toBeLessThan(0.1)
@@ -106,9 +124,9 @@ it('相手は短い間に現れて消える。背後でも3 m以内なら気配�
   }
   expect(steps).toBeGreaterThan(6)
   expect(steps).toBeLessThan(30)
-  expect(vision.presence(a)).toBe(false)
+  expect(vision.presence(a, 0)).toBe(false)
   a.x = 102.5
-  expect(vision.presence(a)).toBe(true)
+  expect(vision.presence(a, 0)).toBe(true)
   expect(vision.fade(g, a)).toBe(0)
 })
 

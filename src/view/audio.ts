@@ -6,7 +6,7 @@ import { windPhase, gust as windStrength } from '../game/sky'
 import { throughGrate } from '../world/grate'
 import { audibility } from '../world/acoustics'
 import { caller, distance, type Actor, type Game, type Noise } from '../game/model'
-import { shallows } from '../game/shore'
+import { wading } from '../game/shore'
 import { attackVoice } from '../game/combat'
 import { covered } from '../world/rain'
 import { inside, nearby } from '../world/space'
@@ -262,7 +262,7 @@ function windups(g: Game, fresh: Noise[], loading: boolean) {
       ? a.name === 'ワイバーン'
         ? '翼をたたむ'
         : '翼を広げる'
-      : attackVoice(a.name === '溺死者' && !shallows(g, a) ? '歩く死者' : a.name, special)
+      : attackVoice(a.name === '溺死者' && !wading(g, a) ? '歩く死者' : a.name, special)
     if (!name) continue
     const original = fresh.find(
       (n) =>
