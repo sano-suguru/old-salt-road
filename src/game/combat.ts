@@ -1040,6 +1040,9 @@ export function fight(g: Game, input: CombatInput, terrainDamage?: Resolution) {
       continue
     }
     stopped = false
+    // 08I。食事中の目標は動かない死体の位置。押し返されて届かなくなれば、
+    // そこへ歩いて戻り、まだ餌になる場合だけ改めて4秒調べる。
+    if (c.feast && a.name === '食屍鬼' && a.target && distance(a, a.target) >= 1) delete c.feast
     // 遠方や別階では食事だけを終える。近くの食屍鬼は通常の思考周期で周囲を見る。
     const watching = a.name === '食屍鬼' && c.feast && d <= ecology.timing.midM
     const committed = !!(
