@@ -59,20 +59,32 @@ for (const width of quick ? [1280] : [1280, 1920])
           expect(data.missing).toEqual([])
           if (place === 'fort') {
             expect(data.beasts).toHaveLength(2)
+            expect(data.shown.open + data.shown.closed).toBe(data.frames.n)
             if (!quick) {
+              expect(data.shown.switches).toBeGreaterThanOrEqual(2)
               expect(data.actions.warn).toBeGreaterThan(0)
               expect(data.actions.dive).toBeGreaterThan(0)
             }
           }
-          if (place === 'town') expect(data.beasts).toHaveLength(3)
+          if (place === 'town') {
+            expect(data.beasts).toHaveLength(3)
+            expect(data.shown.cart).toBe(data.frames.n)
+            expect(data.shown.rain).toBe(data.frames.n)
+            expect(data.shown.leastRain).toBeGreaterThan(0)
+          }
+          if (place === 'chapel' || place === 'siege') expect(data.shown.fire).toBe(data.frames.n)
           if (place === 'woods') {
             expect(data.beasts).toHaveLength(3)
             if (!quick) {
+              expect(data.actions.hunt).toBeGreaterThan(0)
               expect(data.actions.feast).toBeGreaterThan(0)
               expect(data.fish).toBeLessThan(3)
             }
           }
-          if (place === 'siege') expect(data.broken).toBeGreaterThan(0)
+          if (place === 'siege') {
+            expect(data.broken).toBeGreaterThan(0)
+            if (!quick) expect(data.shown.broken).toBeGreaterThan(1)
+          }
           if (place === 'village') expect(data.end).not.toEqual(data.origin)
           const click = (name: string) =>
             page.getByRole('button', { name, exact: true }).first().click({ timeout: 30000 })

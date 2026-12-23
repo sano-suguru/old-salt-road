@@ -24,6 +24,16 @@ console.log(
 )
 console.log('時間はms。保存前後の全状態比較と再開まで完了した試行に○を表示。')
 const ms = (v: number) => v.toFixed(2)
+function visible(v: Trial) {
+  const s = v.shown
+  if (!s) return '未記録'
+  if (v.place === 'town') return '車' + s.cart + '枚・雨' + s.leastRain + '本以上'
+  if (v.place === 'fort') return '門と屋根' + s.switches + '回・降下' + v.actions?.dive + ' tick'
+  if (v.place === 'woods')
+    return '追跡' + v.actions?.hunt + ' tick・食事' + v.actions?.feast + ' tick'
+  if (s.fire) return '炎' + s.fire + '枚' + (v.place === 'siege' ? '・破壊' + s.broken + '回' : '')
+  return '—'
+}
 console.table(
   values.map((v) => ({
     場面: v.place,
@@ -40,6 +50,7 @@ console.table(
     準備95: ms(v.prepare.p95),
     GPU95: v.gpu ? ms(v.gpu.p95) : '—',
     群れ: v.drawn + '/' + v.crowd,
+    同時表示: visible(v),
     例外: v.errors.length,
     復帰: v.recovered ? '○' : '未確認',
   })),

@@ -1,8 +1,12 @@
+import { meter } from '../e2e/meter'
+import { submissions } from '../e2e/submissions'
+import { mapVersion } from '../src/world/district'
+import { covered } from '../src/world/rain'
 import { crc32 } from 'node:zlib'
 import { active } from '../src/game/activity'
 import { FrameClock } from '../src/view/motion'
 import { compose } from '../src/view/scene'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { places } from '../e2e/places'
 import { advance, crowd } from '../e2e/crowds'
 import { valley518 } from './valleyFixture'
@@ -21,6 +25,10 @@ for (const place of ['village', 'chapel', 'siege', 'woods', 'fort', 'town'] as c
     const g = start(valley518(), 518, '従士')
     const scene = crowd(g, place)
     expect(scene.visitors.length).toBe(places[place][2])
+    if (place === 'chapel' || place === 'siege') {
+      expect(new Set(scene.flames.map((b) => b.id)).size).toBe(6)
+    }
+    if (place === 'town') expect(scene.cart).toMatchObject({ stage: 1, hp: 60 })
     expect(blocked(g, g.player)).toBe(false)
     expect(scene.visitors.every((a) => !inside(g, a) && !blocked(g, a))).toBe(true)
     const idle = still(scene)
@@ -47,6 +55,9 @@ function replay(initial: Scene, fps: number, low: boolean) {
   // 林でもその攻撃と魚を取るまでの4秒を同じ入力で再生する。
   const seconds = 4
   let meal: number | undefined
+  let hunt: number | undefined
+  const dog = scene.beasts.find((a) => a.name === '死んだ猟犬')
+  const wolf = scene.beasts.find((a) => a.name === '人狼')
   const states: number[] = []
   const phases = new Set<string>()
   const hits: number[] = []
@@ -54,6 +65,7 @@ function replay(initial: Scene, fps: number, low: boolean) {
     for (let steps = clock.advance((i * 1000) / fps); steps > 0; steps--) {
       advance(scene)
       step(g, idle)
+      if (wolf && dog?.combat?.quarry === wolf.id) hunt ??= g.tick
       if (scene.fish?.items[0]?.count === 2 && meal === undefined) {
         meal = g.tick
         expect(scene.beasts.find((a) => a.name === 'トロール')?.combat?.feast).toBe(240)
@@ -88,13 +100,14 @@ function replay(initial: Scene, fps: number, low: boolean) {
   }
   expect(g.tick).toBe(initial.g.tick + seconds * 30)
   if (place === 'woods') {
+    expect(hunt).toBeDefined()
     expect(scene.fish?.items[0]?.count).toBe(2)
     expect(scene.beasts.some((a) => a.combat?.feast)).toBe(true)
   } else {
     expect(phases.has('warn') && phases.has('dive')).toBe(true)
     expect(hits.length).toBeGreaterThan(0)
   }
-  return { states, hits, meal }
+  return { states, hits, meal, hunt }
 }
 
 test.each(['woods', 'fort', 'town'] as const)(
@@ -118,3 +131,77 @@ test.each(['woods', 'fort', 'town'] as const)(
     expect(replay(initial, 120, false)).toEqual(baseline)
   },
 )
+
+test('22A　砦の開門と屋根の掛け替えで通り道と雨の当たりが変わる', () => {
+  const scene = crowd(start(valley518(), 518, '従士'), 'fort')
+  const { g, gate } = scene
+  const roof = scene.roof!
+  expect(roof.supports).toHaveLength(1)
+  expect(roof).toMatchObject({ w: 1, h: 1 })
+  expect(gate.barred).toBe(true)
+  expect(blocked(g, gate)).toBe(true)
+  expect(covered(g, roof)).toBe(false)
+  const initial = mapVersion(g)
+  for (let n = 0; n < 3; n++) {
+    g.tick = 45 * n
+    advance(scene)
+    const open = n % 2 === 0
+    expect(gate.open).toBe(open)
+    expect(gate.barred).toBeUndefined()
+    expect(scene.latch?.open).toBe(true)
+    expect(mapVersion(g)).toBe(initial + 2 * (n + 1))
+    expect(blocked(g, gate)).toBe(!open)
+    expect(covered(g, roof)).toBe(open)
+  }
+})
+
+test('22A　画面に入っても断面のない個体と消えた炎は描画数に含めない', () => {
+  vi.stubEnv('MODE', 'measure')
+  try {
+    const scene = crowd(start(valley518(), 518, '従士'), 'chapel')
+    const draw = compose(() => {})
+    const check = submissions(scene)
+    const visit = () => {
+      check.begin()
+      draw(scene.g, { ...pos(scene.g.player), k: 16, angle: 30, alpha: 0, low: true })
+      check.record()
+      return check.result()
+    }
+    expect(visit()).toMatchObject({ drawn: 60, missing: [], shown: { fire: 1 } })
+    expect(visit()).toMatchObject({ drawn: 60, missing: [], shown: { fire: 2 } })
+    const a = scene.visitors[0]!
+    a.hp = 0
+    a.harvestedAt = scene.g.time
+    const flame = scene.flames[0]!
+    flame.hp = 0
+    expect(visit()).toMatchObject({ drawn: 59, missing: [a.id, flame.id], shown: { fire: 2 } })
+  } finally {
+    vi.unstubAllEnvs()
+    meter.props.clear()
+  }
+})
+
+test('22A　砦の背景を再利用する間も門の開閉を保ち、支えた一枚だけを数える', () => {
+  vi.stubEnv('MODE', 'measure')
+  try {
+    const scene = crowd(start(valley518(), 518, '従士'), 'fort')
+    const draw = compose(() => {})
+    const check = submissions(scene)
+    for (const tick of [0, 1, 45, 46, 90]) {
+      scene.g.tick = tick
+      advance(scene)
+      check.begin()
+      draw(scene.g, { ...pos(scene.g.player), k: 16, angle: 30, alpha: 0, low: false })
+      check.record()
+    }
+    expect(check.result()).toMatchObject({
+      drawn: 20,
+      missing: [],
+      shown: { open: 3, closed: 2, switches: 2 },
+    })
+  } finally {
+    vi.unstubAllEnvs()
+    meter.props.clear()
+    meter.gate = undefined
+  }
+})
