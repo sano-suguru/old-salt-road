@@ -440,3 +440,72 @@ test('06A・11A　渡守の前で剣を振ったら交換の確定を止め、�
     }
   }
 })
+
+test.each([0, 1])('11A・18　渡守の窓へ短弓を放つ。命中した日のみ交換を断る（日付 %d）', (after) => {
+  const g = home('F-resident', true)
+  const a = g.actors[0]!
+  // 離れた家で施錠してから窓へ。戦闘は時刻を進める前に解決する。
+  g.tick = 45000 - 26 + after
+  g.time = 50400 + g.tick * 0.8
+  wait(g, 1)
+  Object.assign(g.player, at(a.home.x + 1.25, a.home.y))
+  expect(reach(g)).toContain(a)
+  const draw = { x: 0, y: 0, aim: pos(a), run: false, guard: true, attack: false, push: false }
+  for (let i = 0; i < 24; i++) step(g, draw)
+  expect(g.time).toBe(after ? 86400 : 86399.2)
+  step(g, { ...draw, attack: true })
+  expect(a.hp).toBe(18)
+  expect(a.offended).toBe(after)
+  const restored = parse(JSON.stringify(g))
+  for (const run of [g, restored]) {
+    const owner = run.actors[0]!
+    wait(run, 299)
+    expect(canTrade(run, owner)).toBe(false)
+    expect(owner.refugeUntil).toBe(run.tick + 1)
+    wait(run, 1)
+    expect(canTrade(run, owner)).toBe(!after)
+    const list = choices(run, owner, () => {})
+    if (after) {
+      expect(list.map((o) => o.name)).toEqual(['今日は顔を見せるな'])
+      expect(owner.traded).toBeUndefined()
+    } else {
+      const trade = list.find((o) => o.name.includes('交換後'))!
+      trade.start()
+      trade.start()
+      expect(owner.traded).toBe(0)
+      expect(run.player.items.filter((s) => s.item === 'rope').map((s) => s.count)).toEqual([2])
+    }
+  }
+  expect(restored).toEqual(g)
+})
+
+test.each([false, true])(
+  '11A・18　死者に殴られた渡守が、同じ刻の主人公の一撃も覚える（剣 %s）',
+  (strike) => {
+    const g = home('F-resident')
+    const a = g.actors[0]!
+    // 死者を作業場の西まで誘い込んだ場面。攻撃の予約はどちらも通常の処理を通す。
+    const dead = structuredClone(full.actors.find((b) => b.id === 'F-dead17')!)
+    Object.assign(dead, at(a.x - 0.77, a.y + 0.2), { angle: 0 })
+    g.actors.push(dead)
+    Object.assign(g.player, at(a.x + 1, a.y + 0.9))
+    const aim = at(a.x, a.y + 0.9)
+    wait(g, 8)
+    expect(dead.combat?.victim).toBe(a.id)
+    step(g, { x: 0, y: 0, run: false, guard: false, attack: strike, push: false, aim })
+    wait(g, 8)
+    expect(a.hp).toBe(60)
+    expect(dead.windup).toBe(1)
+    const restored = parse(JSON.stringify(g))
+    for (const run of [g, restored]) {
+      const owner = run.actors[0]!
+      wait(run, 1)
+      expect(owner.hp).toBe(strike ? 12 : 44)
+      expect(owner.offended).toBe(strike ? 0 : undefined)
+      expect(choices(run, owner, () => {}).map((o) => o.name)).toEqual([
+        strike ? '今日は顔を見せるな' : '今は逃げろ',
+      ])
+    }
+    expect(restored).toEqual(g)
+  },
+)
