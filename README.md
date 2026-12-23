@@ -4,7 +4,7 @@ PCブラウザ向けのシングルプレイサバイバルゲームです。6�
 
 ![石橋村で給水する操作画面](docs/screenshots/well.png)
 
-[プレイ動画](docs/screenshots/chain.mp4) ・ [森林](docs/screenshots/hunt.png) ・ [砦](docs/screenshots/gate.png) ・ [鉱山](docs/screenshots/mine.png) ・ [港](docs/screenshots/wharf.png)
+[給水・アイテム取得・戦闘・装備の動画](docs/screenshots/gameplay.mp4) ・ [炭焼き林](docs/screenshots/hunt.png) ・ [峠の砦](docs/screenshots/gate.png) ・ [銅山の坑道](docs/screenshots/mine.png) ・ [葦原の桟橋](docs/screenshots/wharf.png)
 
 ## 起動
 
