@@ -29,6 +29,7 @@ export const settings = {
   toggle: false,
   captions: true,
   hints: true,
+  replay: false,
   seen: [] as string[],
   effects: 65,
   ambient: 30,
@@ -40,7 +41,16 @@ function bindable(code: string) {
 try {
   const saved = JSON.parse(localStorage.getItem('road-settings') ?? '{}')
   // 以前割り当てられた、ブラウザ操作と競合するキーは次の起動時に戻す。
-  for (const key of ['low', 'blood', 'flash', 'shake', 'toggle', 'captions', 'hints'] as const)
+  for (const key of [
+    'low',
+    'blood',
+    'flash',
+    'shake',
+    'toggle',
+    'captions',
+    'hints',
+    'replay',
+  ] as const)
     if (typeof saved?.[key] === 'boolean') settings[key] = saved[key]
   for (const key of ['scale', 'effects', 'ambient'] as const) {
     const v = saved?.[key]
@@ -124,6 +134,7 @@ export function options(back: () => void) {
     button('操作案内をもう一度表示', () => {
       settings.hints = true
       settings.seen = []
+      settings.replay = true
       persist()
       options(back)
     }),
