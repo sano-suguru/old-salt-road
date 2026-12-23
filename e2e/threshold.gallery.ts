@@ -111,7 +111,7 @@ test('entrances', async ({ page }, info) => {
     rows.toSorted((a, b) => b.hidden - a.hidden).slice(0, 12),
   )
   expect(rows.length).toBeGreaterThan(0)
-  if (!process.env.OSR_ENTRY) expect(rows.length).toBe(325 + 16 + 1 + 2)
+  if (!process.env.OSR_ENTRY) expect(rows.length).toBe(326 + 16 + 1 + 2)
   for (const row of rows) {
     expect(row.roof, row.label).toBe(true)
     if (/^D-h5-(patch|wall)$/.test(row.label)) expect(row.hidden, row.label).toBeLessThan(35)

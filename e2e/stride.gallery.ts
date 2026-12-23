@@ -9,8 +9,8 @@ test('搬入口の内角へ走り込み、止まっている間は走行分の�
   await click('世界を選ぶ')
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 60000 })
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
   // 教会の搬入口の階段から。横木や壁は生成のまま。
   await page.evaluate(() => {

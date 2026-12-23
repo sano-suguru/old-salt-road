@@ -1,6 +1,6 @@
 import { stack } from '../src/game/catalog'
 import { expect, test } from 'vitest'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 import { at } from '../src/world/terrain'
 import { blocked, move, relocate } from '../src/world/space'
 import { checkRampart } from '../src/world/rampart'

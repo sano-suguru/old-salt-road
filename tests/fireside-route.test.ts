@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 import { region, pos, distance } from '../src/game/model'
 import { checkTavern } from '../src/world/tavern'
 import { addProp, blocked } from '../src/world/space'

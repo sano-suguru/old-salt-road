@@ -96,7 +96,7 @@ export function furnace(g: Land, seed: number) {
       !clear(test, rock, stone) ||
       !clear(test, stone, rock)
     ) {
-      g.repairs?.push('銅山の岩と石床を再選定 ' + candidate.id)
+      g.repairs?.push('クプファー鉱山の岩と石床を再選定 ' + candidate.id)
       continue
     }
     g.props.push(...boards)
@@ -105,7 +105,7 @@ export function furnace(g: Land, seed: number) {
     Object.assign(fallen, drill, { home: pos(drill), name: '這う死者', hp: 32 })
     return
   }
-  throw new InvalidLayout('銅山で石床まで腹を引ける坑口がない')
+  throw new InvalidLayout('クプファー鉱山で石床まで腹を引ける坑口がない')
 }
 
 export function checkFurnace(g: Land) {
@@ -116,7 +116,7 @@ export function checkFurnace(g: Land) {
     !forge ||
     !nearby(g, pit, 0).some((b) => b.kind === 'stairs' && b.to?.floor === -1)
   )
-    throw new InvalidLayout('銅山の巣か入口がない')
+    throw new InvalidLayout('クプファー鉱山の巣か入口がない')
   const { home: rock, work: stone } = snake
   if (
     distance(snake, rock) > 0 ||
@@ -134,7 +134,7 @@ export function checkFurnace(g: Land) {
     [stone, stoneCover, 'stone'],
   ] as const) {
     if (blocked(g, to) || barrier(g, from, to, 'sight')?.id !== 'C-screen-' + id)
-      throw new InvalidLayout('銅山の遮蔽が欠損 ' + id)
+      throw new InvalidLayout('クプファー鉱山の遮蔽が欠損 ' + id)
   }
   const fallen = g.actors.find((a) => a.id === 'C-dead22')
   if (fallen?.name !== '這う死者' || distance(fallen, drill) > 0)
@@ -155,7 +155,7 @@ export function checkFurnace(g: Land) {
   let prev = site(19.5, 0)
   for (const p of [landing, stoneCover, landing, stairs, rockCover, at(pit.x, stairs.y), pit]) {
     if (!clear(g, prev, p) || intercept(prev, p, danger) <= 1)
-      throw new InvalidLayout('銅山の外階段を通れない')
+      throw new InvalidLayout('クプファー鉱山の外階段を通れない')
     prev = p
   }
 }

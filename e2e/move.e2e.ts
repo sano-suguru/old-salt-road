@@ -10,7 +10,7 @@ test('農家の木箱を空にし、移設の取消後に90度回して保存す
   await click('世界を選ぶ')
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
-  await click('石橋村へ')
+  await click('アルブルック村へ')
   await page.waitForFunction(() => window.road?.player)
   const now = await page.evaluate(() => Date.now())
   await page.clock.pauseAt(new Date(now + 60000))

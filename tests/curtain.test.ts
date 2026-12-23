@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 import { Paint } from '../src/view/paint'
 import { foundations } from '../src/view/curtain'
 import { roadside } from '../src/view/roadside'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 test('西門で高さがある石は元の障害物内に限り、退避口や荷車の轍に被せない', () => {
   const p = new Paint()

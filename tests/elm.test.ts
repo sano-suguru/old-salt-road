@@ -5,7 +5,7 @@ import { mat } from '../src/view/palette'
 import { prop, prune } from '../src/view/props'
 import { compose } from '../src/view/scene'
 import { cosB, sinB } from '../src/view/projection'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 test('楡の脇で構える相手と自分を枝が横切らず、枝先が左右に残る', () => {
   const g = start(valley518(), 518, '従士')

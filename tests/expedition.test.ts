@@ -20,7 +20,7 @@ import { pilgrimage } from './pilgrim'
 // OSR_FROM=home は教会前から帰宅まで。途中からの再試験は通し検証に含めない。
 // 30 Hz の移動入力と画面で選べる操作だけで進める。各地域で同じ枠を保存・再読込する。
 it.runIf(process.env.OSR_EXPEDITION === '1')(
-  '村から炭焼き林・砦・鉱山・葦原・町をたどって村へ戻る',
+  '村からケーラーの森・砦・鉱山・リート沼・町をたどって村へ戻る',
   () => {
     const route = ['DA', 'AB', 'BC', 'CF', 'FE', 'ED']
     const beginAt = process.env.OSR_FROM
@@ -39,7 +39,7 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
     const lost = process.env.OSR_LOSS === '1'
     const extended = process.env.OSR_PILGRIM === '1'
     if (((reed && reed !== 'boat') || through === 'shore') && !extended)
-      throw Error('葦原での宿泊は巡礼のみ')
+      throw Error('リート沼での宿泊は巡礼のみ')
     if (reed && through === 'shore') throw Error('宿泊途中からは入宿前へ戻れない')
     if (extended && lost) throw Error('住民死亡と武器の旅は別々に指定')
     const folder = lost ? 'coverage/loss' : extended ? 'coverage/pilgrim' : 'coverage/expedition'
@@ -49,7 +49,9 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
     // 出発時に3人の死亡だけを与え、以後は通常の保存と移動を使う。
     function residents() {
       const traders = g.actors.filter((a) => a.id.endsWith('-resident'))
-      expect(traders.map((a) => a.name).toSorted()).toEqual(['渡守', '炭焼き', '車大工'].toSorted())
+      expect(traders.map((a) => a.name).toSorted()).toEqual(
+        ['マティス', 'ヨースト', 'ベルタ'].toSorted(),
+      )
       return traders
     }
     function alone() {
@@ -226,7 +228,8 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
       for (let i = 0; i < ticks && p.hp > 0; i++) {
         const foe = g.actors
           .filter(
-            (a) => a.hp > 0 && distance(a, p) < 2.1 && a.name !== '渡守の馬' && a.name !== '鬼火',
+            (a) =>
+              a.hp > 0 && distance(a, p) < 2.1 && a.name !== 'マティスの馬' && a.name !== '鬼火',
           )
           .toSorted((a, b) => distance(a, p) - distance(b, p))[0]
         // 水馬の予告中は次の振りを止め、引きずり込まれる前に正面で受ける。

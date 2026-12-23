@@ -70,7 +70,8 @@ export function disturbed(g: Game, a: Actor, actors: Actor[]) {
   const near = (b: Player | Actor) =>
     b.hp > 0 && distance(a, b) <= tolerance(g, a, b) && !barrier(g, a, b, 'sight')
   if (near(g.player)) return g.player
-  return actors.find((b) => living(b) && near(b))
+  // ティルの歩き方は、死者には見分けられない。
+  return actors.find((b) => living(b) && b.name !== 'ティル' && near(b))
 }
 // 忍び足と普通の足音では、昼の仕事をやめない。
 export const ignores = (name: string, radius: number) =>
@@ -135,6 +136,7 @@ function gathering(g: Game, a: Actor) {
 
 // 夜の死者は持ち場を離れる。灯りがあれば灯りへ、なければ群れの行き先へ歩く。
 export function prowl(g: Game, a: Actor) {
+  if (a.bound) return
   const c = (a.combat ??= {})
   const light = lures(g)
     .filter((l) => distance(a, l) <= l.reach)

@@ -158,7 +158,7 @@ test('住人が寝台に立つ間は寝つけない。休息中に寝具を失�
   const actor = {
     ...pos(bed),
     id: 'helper',
-    name: '車大工',
+    name: 'ベルタ',
     hp: 60,
     items: [],
     angle: 0,

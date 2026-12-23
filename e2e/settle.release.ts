@@ -10,7 +10,7 @@ if (process.env.OSR_DAWN) trips.push({ job: '従士', dawn: true })
 for (const { job, dawn } of trips) {
   test(
     dawn
-      ? '従士が石橋村で寝具を決め、二度食事して朝を迎える'
+      ? '従士がアルブルック村で寝具を決め、二度食事して朝を迎える'
       : job + 'が革袋を満たし、戸締まりして一食と予備の布を確保する',
     async ({ page, turn }, info) => {
       if (dawn) test.setTimeout(process.env.OSR_TURNS ? 3600000 : 1200000)
@@ -35,8 +35,8 @@ for (const { job, dawn } of trips) {
       await click('新しい世界を作る')
       await page.getByLabel('シード').fill('518')
       await click(job)
-      await click('石橋村へ')
-      await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 45000 })
+      await click('アルブルック村へ')
+      await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 45000 })
       const now = await page.evaluate(() => Date.now())
       await page.clock.pauseAt(new Date(now + 60000))
       const shot = async (name: string) => {

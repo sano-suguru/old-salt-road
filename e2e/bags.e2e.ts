@@ -13,8 +13,8 @@ async function start(page: Page) {
   await click('世界を選ぶ')
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 25000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 25000 })
   const now = await page.evaluate(() => Date.now())
   await page.clock.pauseAt(new Date(now + 60000))
   return { action, click }
@@ -37,9 +37,9 @@ test('表示125％で施療の備蓄を分けて取る。包帯を登録し、�
   const panel = page.locator('.bags')
   await expect(panel).toContainText('施療の備蓄')
   await click('包帯 ×2')
-  await expect(panel).toContainText('移動後 10.9 kg')
+  await expect(panel).toContainText('移動後 11.3 kg')
   await click('一つ減らす')
-  await expect(panel).toContainText('移動後 10.8 kg')
+  await expect(panel).toContainText('移動後 11.2 kg')
   await page.screenshot({ path: info.outputPath('split.png') })
   await click('取る')
   expect(

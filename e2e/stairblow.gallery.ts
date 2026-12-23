@@ -1,7 +1,9 @@
 import { expect } from '@playwright/test'
 import { test, seasoned } from './turn'
 
-test('銅山で手斧を上げたまま階段を通り、地上の遮蔽板を傷つけない', async ({ page }, info) => {
+test('クプファー鉱山で手斧を上げたまま階段を通り、地上の遮蔽板を傷つけない', async ({
+  page,
+}, info) => {
   const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
@@ -11,10 +13,10 @@ test('銅山で手斧を上げたまま階段を通り、地上の遮蔽板を�
   await page.getByLabel('シード').fill('518')
   await click('工兵')
   await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 60000))
-  await click('石橋村へ')
+  await click('アルブルック村へ')
   await expect(page.locator('#hud')).toBeVisible({ timeout: 60000 })
   await seasoned(page)
-  // 銅山までの徒歩だけ省く。斜坑の配置・敵・支給品は生成したまま。
+  // クプファー鉱山までの徒歩だけ省く。斜坑の配置・敵・支給品は生成したまま。
   await page.evaluate(() => {
     const g = window.road
     const b = g.props.find((part) => part.id === 'C-cellar-4')!

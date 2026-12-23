@@ -4,10 +4,10 @@ import { readFile } from 'node:fs/promises'
 import type { Game } from '../src/game/model'
 
 for (const [site, vehicle] of [
-  ['葦原', '川舟'],
-  ['石橋村', '荷車'],
+  ['リート沼', '川舟'],
+  ['アルブルック村', '荷車'],
   ['荷揚げ場', '川舟'],
-  ['車大工', '荷車'],
+  ['ベルタ', '荷車'],
 ] as const) {
   test(
     site + 'で' + vehicle + 'を修理し、移動中のロード後も積み荷を維持して元の位置に戻る',

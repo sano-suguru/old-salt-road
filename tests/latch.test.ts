@@ -5,7 +5,7 @@ import { pos, type Prop } from '../src/game/model'
 import { start, swung } from './journey'
 import { choices, doorPrompt } from '../src/ui/interact'
 import { inside, nearby } from '../src/world/space'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 function site() {
   const g = start(valley518(), 518, '従士')

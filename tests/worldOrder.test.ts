@@ -4,7 +4,7 @@ import * as interiors from '../src/world/interiors'
 import { start } from './journey'
 import { land } from '../src/view/ground'
 import { Paint } from '../src/view/paint'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 test('全地域の収納候補を逆転し草を減らしても家、鍵、個体、物資のIDと位置が同じ', () => {
   const furnish = interiors.furnish

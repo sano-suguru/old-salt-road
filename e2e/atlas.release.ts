@@ -57,7 +57,7 @@ test('遠征の帰路を見渡し、ドラッグと現在地で地図を往復�
   await expect(page.locator('.map h2')).not.toContainText('旧塩街道')
   expect((await paper()) === far, '隣の階を重ねない').toBe(false)
   await click('現在地')
-  await expect(page.locator('.map h2')).toContainText('石橋村')
+  await expect(page.locator('.map h2')).toContainText('アルブルック村')
   expect((await paper()) === close, '村に戻る').toBe(true)
   await page.screenshot({ path: info.outputPath('village.png') })
   await page.keyboard.press('Escape')

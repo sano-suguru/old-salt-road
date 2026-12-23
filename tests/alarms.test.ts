@@ -6,7 +6,7 @@ import { line } from '../src/world/line'
 import { at } from '../src/world/terrain'
 import { parse } from '../src/save/check'
 import { start } from './journey'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 function near(name: string, d: number, state: Partial<Game['player']>) {
   const g = start(valley518(), 518, '従士')

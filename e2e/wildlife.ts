@@ -199,7 +199,7 @@ function prepare(g: Game, scene: Scene) {
       break
     }
     case 'trade': {
-      const keeper = g.actors.find((a) => a.name === '渡守')!
+      const keeper = g.actors.find((a) => a.name === 'マティス')!
       Object.assign(p, at(keeper.x + 0.65, keeper.y))
       actions(g, keeper)
         .find((o) => o.name.includes('交換'))!
@@ -483,7 +483,7 @@ function play(g: Game, scene: Scene, record: Frame) {
       break
     }
     case 'trade': {
-      const keeper = g.actors.find((a) => a.name === '渡守')!
+      const keeper = g.actors.find((a) => a.name === 'マティス')!
       see('away')
       advance(g, 60)
       see('home')

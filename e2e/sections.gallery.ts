@@ -144,7 +144,7 @@ test('一枚の配列に収まらない数の断面も描き分け、並べる�
   expect(result.colors).toBeGreaterThan(16)
 })
 
-test('炭焼き林と浅瀬の遠くの枝、視点を戻すと元の姿', async ({ page }, info) => {
+test('ケーラーの森と浅瀬の遠くの枝、視点を戻すと元の姿', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const views = await page.evaluate(async () => {
     const { valley518 } = await import('../tests/valleyFixture.ts')

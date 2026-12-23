@@ -4,7 +4,7 @@ import { pos, uid, type Game } from '../src/game/model'
 import { step } from '../src/game/simulation'
 import { addProp } from '../src/world/space'
 
-// 石橋村の井戸の東に一枚屋根の寝床を作る。資材集めだけを省く。
+// アルブルック村の井戸の東に一枚屋根の寝床を作る。資材集めだけを省く。
 export function leanTo(g: Game) {
   const from = { ...pos(g.spawn), x: g.spawn.x + 0.5, y: g.spawn.y + 0.5 }
   const at = { ...from, x: from.x + 1 }

@@ -1,3 +1,4 @@
+import { dwelling, isFolk } from '../game/folk'
 import { landmarks } from './landmarks'
 import { scatter } from './alarms'
 import { landingPaths, towShed, trails, watchHut } from './marsh'
@@ -14,7 +15,8 @@ import { lanes, checkLanes } from './lanes'
 import { clusters, checkClusters, gather } from './clusters'
 import { masonry } from './masonry'
 import { ambush, ambushRole, checkAmbush, sleepers, hide } from './ambush'
-import { shelters, lodging } from './shelter'
+import { notes } from './notes'
+import { shelters } from './shelter'
 import { monuments } from './monuments'
 import { ruins } from './ruins'
 import { bridgehead, checkBridgehead, villageRole } from './bridgehead'
@@ -265,9 +267,10 @@ function placeRegion(
     const raid =
       !publicHouse &&
       !start &&
+      !dwelling(h.id) &&
       !protectedDoor(index) &&
       (index === centreIndex || roll >= (nearby ? 3 : 7))
-    const moved = !start && !raid && roll >= (nearby ? 1 : 5)
+    const moved = !start && !dwelling(h.id) && !raid && roll >= (nearby ? 1 : 5)
     if (raid) {
       entrance.hp = 0
       entrance.open = true
@@ -399,13 +402,14 @@ function placeRegion(
   if (area === 'F') {
     landingPaths(land)
     mark('facility', '堤ハンドル', -35.5, 42)
-    inhabit('F-horse', '渡守の馬', 70, local(-32, 40))
+    inhabit('F-horse', 'マティスの馬', 70, local(-32, 40))
     inhabit('F-light', '鬼火', 1, local(18, 47))
   }
   for (const [key, job, index] of [
-    ['A', '炭焼き', 1],
-    ['E', '車大工', 0],
-    ['F', '渡守', 0],
+    ['D', 'リーゼ', 2],
+    ['A', 'ヨースト', 1],
+    ['E', 'ベルタ', 0],
+    ['F', 'マティス', 0],
   ] as const) {
     if (area === key) {
       const house = houses[index]!
@@ -534,10 +538,7 @@ function placeRegion(
   ] as const
   const candidates = houses.filter(
     (h) =>
-      !lodging.some(([, id]) => id === h.id) &&
-      distance(h, land.spawn) > 24 &&
-      h.name !== '教会' &&
-      h.name !== '施療棟',
+      !dwelling(h.id) && distance(h, land.spawn) > 24 && h.name !== '教会' && h.name !== '施療棟',
   )
   // 全員の元の抽選先を先に確保し、平時の家に二体目を入れない。
   // 余った個体だけ同じ地域の近い空室へ。別の家の当選者や荷物は抽選し直さない。
@@ -623,11 +624,16 @@ function placeRegion(
 
 const roomPoint = (h: House) => (h.history === 'intact' ? lotPoint(h, 0, -1.5) : pos(h))
 
+// 住民と家族は決めた場所から動かさず、ほかの個体がよける。
+const kept = (a: Actor) => isFolk(a.name) || !!a.was
 function settleActors(g: Land, reserved: Set<Actor>) {
   const placed: Actor[] = []
-  const order = [...reserved, ...g.actors.filter((a) => !reserved.has(a))]
+  const order = [
+    ...g.actors.filter(kept),
+    ...[...reserved, ...g.actors.filter((a) => !reserved.has(a))].filter((a) => !kept(a)),
+  ]
   for (const actor of order) {
-    if (actor.name !== '鬼火' && !actor.z) {
+    if (!kept(actor) && actor.name !== '鬼火' && !actor.z) {
       const safe = (p: Pos) =>
         distance(p, g.spawn) >= 20 &&
         !blocked(g, p) &&
@@ -753,6 +759,7 @@ export function create(seed: number) {
   scatter(g, seed)
   landmarks(g, seed)
   towerRemains(g)
+  notes(g)
   checkClusters([...groups, ...facilities])
   checkGatheringSites(g)
   checkAmbush(g)

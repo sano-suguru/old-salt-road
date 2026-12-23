@@ -31,8 +31,8 @@ test('傷んだパンを残し、持ち物で次に食べる束を見分ける',
   await click('世界を選ぶ')
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 60000 })
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
   await seasoned(page)
   // 3束を持って棚に立つ。期限と並び順を固定する。

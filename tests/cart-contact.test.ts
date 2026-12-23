@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 import { type Game, pos, distance } from '../src/game/model'
 import { stack, swap } from '../src/game/items'
 import { start, step } from './journey'
@@ -7,7 +7,7 @@ import { drive, transport } from '../src/game/transport'
 import { advanceVillage } from '../src/game/village'
 import { parse } from '../src/save/check'
 
-function scene(dx: number, dy = 0, name = '車大工') {
+function scene(dx: number, dy = 0, name = 'ベルタ') {
   const g = start(valley518(), 518, '修道騎士')
   const b = g.props.find((t) => t.kind === 'cart')!
   Object.assign(b, { hp: 60, stage: 1, items: [stack('cargo', 'grain', 4)] })
@@ -146,7 +146,7 @@ test('車と死者が正面から近づく。同じ速さで追われてもそ�
 test('朝の通い道に荷車がある間は車大工が立ち止まり、空けば仕事場に戻る', () => {
   const g = start(valley518(), 518, '修道騎士')
   const b = g.props.find((t) => t.kind === 'cart' && t.x > 1000)!
-  const a = g.actors.find((t) => t.name === '車大工')!
+  const a = g.actors.find((t) => t.name === 'ベルタ')!
   g.actors = [a]
   g.time = 4 * 3600
   advanceVillage(g)

@@ -1,7 +1,9 @@
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('銅山で白い蒸気を見てから横に退くと、ふいごが噴いてもやけどしない', async ({ page }, info) => {
+test('クプファー鉱山で白い蒸気を見てから横に退くと、ふいごが噴いてもやけどしない', async ({
+  page,
+}, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
   await page.goto('/')
@@ -9,8 +11,8 @@ test('銅山で白い蒸気を見てから横に退くと、ふいごが噴い�
   await click('世界を選ぶ')
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 25000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 25000 })
   const now = await page.evaluate(() => Date.now())
   await page.clock.pauseAt(new Date(now + 60000))
   // 予告の直前から始める。帯を出るまでの移動には通常のキー入力を使う。

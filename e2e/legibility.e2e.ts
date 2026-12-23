@@ -15,8 +15,8 @@ test('操作中の体力、危険字幕、通知と復旧案内に別々の場�
   await click('世界を選ぶ')
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 45000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 45000 })
   await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 60000))
   // 施療の備蓄のそばで、負傷、長い通知、左右の攻撃音を重ねる。
   await page.evaluate(async () => {

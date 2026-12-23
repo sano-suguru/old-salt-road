@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { checkWayfarers } from './wayfarers'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 import { distance, pos, type Prop, type Game } from '../src/game/model'
 import { move } from '../src/world/space'
 import { start } from './journey'

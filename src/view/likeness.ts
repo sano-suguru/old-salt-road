@@ -251,8 +251,105 @@ function returned(name: string): Look | undefined {
     slump: 0.45,
   }
 }
+// 寝台の脚から足首へ延びる鎖。動ける長さだけ床に余る。
+function tether(p: Paint, a: Actor | Player) {
+  if (!('home' in a) || !a.bound) return
+  const x = a.home.x,
+    y = a.home.y + 0.62
+  const iron = 0x55504a
+  p.box(x, y, 0, 0.13, 0.13, 0.09, iron)
+  const n = 11
+  for (let i = 0; i < n; i++) {
+    const t = (i + 0.5) / n
+    const slack = Math.sin(t * Math.PI) * Math.max(0, 0.42 - Math.hypot(a.x - x, a.y - y) * 0.3)
+    p.box(
+      x + (a.x - x) * t + slack,
+      y + (a.y - y) * t,
+      0.015,
+      i % 2 ? 0.085 : 0.04,
+      i % 2 ? 0.04 : 0.085,
+      0.03,
+      iron,
+      0,
+      Math.atan2(a.y - y, a.x - x),
+    )
+  }
+}
 function special(name: string): Look | undefined {
   switch (name) {
+    case 'リーゼ':
+      return {
+        build: build({
+          garb: 'apron',
+          head: 'bun',
+          shoulder: 0.84,
+          waist: 0.76,
+          hip: 1.02,
+          limb: 0.86,
+          bust: 0.88,
+          depth: 0.86,
+          seed: 24,
+        }),
+        // 洗っても落ちない染みの残る、施療院の前掛け。
+        dress: { cloth: 0x4b4741, trim: 0x6a6353, skin: 0x9c8370, hair: 0x5a4a3a, gore: 0.1 },
+        size: 0.95,
+        slump: 0.16,
+      }
+    case 'ティル':
+      return {
+        build: build({
+          garb: 'shroud',
+          head: 'crop',
+          boots: false,
+          shoulder: 0.88,
+          waist: 0.82,
+          hip: 0.9,
+          limb: 0.78,
+          depth: 0.82,
+          seed: 26,
+        }),
+        // 灰と泥を塗り、死者の布をかぶっている。
+        dress: { cloth: 0x4f493c, trim: 0x3f392f, skin: 0x7d6e5c, hair: 0x33281f, gore: 0.05 },
+        size: 0.76,
+        slump: 0.75,
+      }
+    case 'ティルの母':
+      return {
+        build: build({
+          garb: 'gown',
+          head: 'braid',
+          boots: false,
+          shoulder: 0.84,
+          waist: 0.78,
+          hip: 1,
+          limb: 0.78,
+          bust: 0.85,
+          bone: 0.2,
+          seed: 28,
+        }),
+        dress: { cloth: 0x5b5648, trim: 0x474237, skin: 0x8a7c6a, hair: 0x3b2e24 },
+        size: 0.95,
+        slump: 0.3,
+      }
+    case 'ベルタの夫':
+      return {
+        build: build({
+          garb: 'tunic',
+          head: 'crop',
+          boots: false,
+          shoulder: 1.08,
+          waist: 1.25,
+          limb: 0.98,
+          depth: 1.1,
+          belly: 0.9,
+          bone: 0.12,
+          seed: 30,
+        }),
+        dress: { cloth: 0x7b725f, trim: 0x5d5546, skin: 0x7f735f, hair: 0x4d463c },
+        size: 1.02,
+        slump: 0.5,
+        extras: (p, _placed, _dress, a) => tether(p, a),
+      }
     case '黒騎士':
       return {
         build: build({
@@ -417,14 +514,14 @@ function special(name: string): Look | undefined {
         size: 1.03,
         slump: 0.1,
       }
-    case '炭焼き':
+    case 'ヨースト':
       return {
         build: build({ garb: 'tunic', head: 'hood', shoulder: 1.05, limb: 1.05, seed: 16 }),
         dress: { cloth: 0x37352f, trim: 0x2a2723, skin: 0x8a6d58, hair: 0x26211d },
         size: 1,
         slump: 0.2,
       }
-    case '車大工':
+    case 'ベルタ':
       return {
         build: build({
           garb: 'apron',
@@ -440,7 +537,7 @@ function special(name: string): Look | undefined {
         size: 0.97,
         slump: 0,
       }
-    case '渡守':
+    case 'マティス':
       return {
         build: build({
           garb: 'coat',
@@ -460,7 +557,8 @@ function special(name: string): Look | undefined {
 
 export function likeness(a: Actor | Player): Look {
   if ('job' in a) return heroine(a)
-  const self = a.was ?? a.name
+  // 生きている本人と、起き上がった本人は別の姿で覚える。
+  const self = a.was ? a.name + a.was : a.name
   const known = fixed.get(self)
   if (known) return known
   const made = a.was ? returned(a.was) : special(a.name)

@@ -34,6 +34,7 @@ export function chooseJob(d: HTMLElement, again: boolean) {
   const shared = roles[0]!.gear.filter((s) =>
     roles.every(({ gear }) => gear.some((t) => t.id === s.id)),
   )
+  // 最後の蜜蝋は旅の始まりの文章で示す。
   let current = 0
   function select(index: number) {
     current = index
@@ -78,7 +79,10 @@ export function chooseJob(d: HTMLElement, again: boolean) {
   const line = again
     ? '帰還時の支給は粗衣と肩袋だけ。武具は死亡袋に残る。'
     : '共通の支給品　' +
-      shared.map((s) => label(s.item) + (s.water ? '（水' + s.water + '口）' : '')).join('、')
+      shared
+        .filter((s) => s.item !== 'wax')
+        .map((s) => label(s.item) + (s.water ? '（水' + s.water + '口）' : ''))
+        .join('、')
   d.append(buttons, info, element('p', line, 'rations'))
   select(0)
   return () => roles[current]!.name
@@ -190,7 +194,7 @@ export function title(play: Launch, failure: () => string, prepare: () => Promis
     const actions = row(
       caption,
       seed,
-      button('石橋村へ', () => void embark(), 'gold'),
+      button('アルブルック村へ', () => void embark(), 'gold'),
     )
     actions.classList.add('embark')
     d.append(actions, error)

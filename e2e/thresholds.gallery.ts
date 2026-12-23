@@ -144,7 +144,7 @@ test('門楼で短く戸を開閉し、排水路と堤の戸を一覧から選�
   await page.getByLabel('シード').fill('518')
   await click('工兵')
   await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 60000))
-  await click('石橋村へ')
+  await click('アルブルック村へ')
   await expect(page.locator('#hud')).toBeVisible({ timeout: 60000 })
   await seasoned(page)
   await place('B-h0-0', 0, -0.89)

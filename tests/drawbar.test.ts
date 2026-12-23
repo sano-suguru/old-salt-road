@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 import { type Game, type Prop, pos, distance } from '../src/game/model'
 import { stack, swap, transfer } from '../src/game/items'
 import { transferPlan } from '../src/game/inventory'
@@ -128,7 +128,7 @@ test('桟橋の降り場が占有されているときは船内に留まり、�
   const { g, b } = prepare('boat')
   const land = landing(g, b)!
   act(g, b, '舟に乗る')
-  const actor = g.actors.find((a) => a.name === '渡守')!
+  const actor = g.actors.find((a) => a.name === 'マティス')!
   Object.assign(actor, land)
   act(g, b, '桟橋に降りる')
   expect(g.player.ride).toBe(b.id)
@@ -155,7 +155,7 @@ test('操作候補を選んでから1.5mを超えたら回転しない', () => {
 test('荷車を引いても徒歩と同じ間隔で止まり、押し返されても離れられる', () => {
   const { g, b } = prepare('cart')
   const p = g.player
-  const horse = g.actors.find((a) => a.name === '渡守の馬')!
+  const horse = g.actors.find((a) => a.name === 'マティスの馬')!
   Object.assign(horse, { x: p.x - 0.82, y: p.y })
   const origin = pos(b)
   const foot = structuredClone(g)

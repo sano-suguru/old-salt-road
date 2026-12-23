@@ -1,3 +1,4 @@
+import { isFolk } from './folk'
 import { altitude, pitch, rise } from '../world/elevation'
 import { body, contact, timber } from './contacts'
 import { raiseSledge, strikeStone, recovery } from './masonry'
@@ -52,7 +53,7 @@ export function carrion(a: Actor, time: number) {
   const c = a.combat
   return !a.hp && c?.death !== undefined && !c.eaten && time < c.death + 7200 && human(a)
 }
-export const living = (a: Actor) => ['炭焼き', '車大工', '渡守'].includes(a.name)
+export const living = (a: Actor) => isFolk(a.name)
 export const ticks = (seconds: number) => Math.max(1, Math.round(seconds * 30))
 const hand = (p: Player) => p.items.find((s) => s.slot === 'hand')
 const weapon = (id: string) =>
@@ -278,7 +279,7 @@ function swipe(g: Game, w: Weapon, item: Stack, elapsed: number, duration: numbe
     g.actors.filter(
       (a) =>
         a.hp > 0 &&
-        !['渡守の馬', '鬼火'].includes(a.name) &&
+        !['マティスの馬', '鬼火'].includes(a.name) &&
         !hits.includes(a.id) &&
         distance(p, a) <= reach &&
         (a.z ?? 0) <= (w.id === 'spear' || w.id === 'bill' ? 2.4 : 1.8) &&
@@ -532,7 +533,7 @@ function flight(g: Game, shot: Shot) {
   let t = Math.min(1, fraction) * length
   let target: Actor | undefined
   for (const a of g.actors) {
-    if (a.floor !== shot.floor || !a.hp || ['渡守の馬', '鬼火'].includes(a.name)) continue
+    if (a.floor !== shot.floor || !a.hp || ['マティスの馬', '鬼火'].includes(a.name)) continue
     const x = a.x - shot.x,
       y = a.y - shot.y
     if (Math.abs(x) > length + 1 || Math.abs(y) > length + 1) continue

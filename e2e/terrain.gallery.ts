@@ -67,8 +67,8 @@ test('石橋を渡ってきた弓兵が坂を上がり、段丘へ矢を放つ',
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
   await click('弓兵')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 45000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 45000 })
   const now = await page.evaluate(() => Date.now())
   await page.clock.pauseAt(new Date(now + 60000))
   const place = await page.evaluate(() => {

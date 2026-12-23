@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('再出発して銅山の廃材と林の倒木を素手で拾う', async ({ page }, info) => {
+test('再出発してクプファー鉱山の廃材と林の倒木を素手で拾う', async ({ page }, info) => {
   test.slow()
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
@@ -12,13 +12,13 @@ test('再出発して銅山の廃材と林の倒木を素手で拾う', async ({
   await page.getByLabel('シード').fill('518')
   await click('工兵')
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
-  await click('石橋村へ')
+  await click('アルブルック村へ')
   await expect(page.locator('#hud')).toBeVisible({ timeout: 60000 })
   const shot = async (key: string) => {
     await page.clock.fastForward(80)
     await page.screenshot({ path: info.outputPath(key + '.png') })
   }
-  // 死亡直前と各集落への移動だけを省略。両手を空け、銅山から林の順に拾う。
+  // 死亡直前と各集落への移動だけを省略。両手を空け、クプファー鉱山から林の順に拾う。
   await page.evaluate(async () => {
     const { step, respawn } = await import('../src/game/simulation.ts')
     const g = window.road

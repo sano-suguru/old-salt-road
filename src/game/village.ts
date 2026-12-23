@@ -2,41 +2,45 @@ import { cartInPath } from './transport'
 import { inWay } from './clearance'
 import { lodging } from '../world/shelter'
 import { changed, mapVersion } from '../world/district'
-import { barrier, blocked, cartInWay, gap, move, nearby, solid } from '../world/space'
+import { inside, barrier, blocked, cartInWay, gap, move, nearby, solid } from '../world/space'
 import { distance, notify, pos, sound, type Actor, type Game, type Pos, type Prop } from './model'
 import { label, mass } from './catalog'
 import { exchange, exchangePlan } from './inventory'
 import { wisp } from './ecology'
+import {
+  dwellings,
+  husbandId,
+  isFolk,
+  isResident,
+  knows,
+  learn,
+  type Folk,
+  type Resident,
+} from './folk'
+import { roused } from './habits'
+import { dark } from './hours'
+import { begin } from './items'
+import { human } from './strikes'
+import { speak } from './voices'
+import { watched } from './wake'
 
 const day = 86400
-const offers = new Map<string, [string, number, string, number, string, string]>([
-  [
-    '炭焼き',
-    [
-      'cooked',
-      1,
-      'whetstone',
-      1,
-      '山の火なら、朝に水車が回ると出るよ',
-      '銅山の炉は、朝八時から夕方四時さ',
-    ],
-  ],
-  [
-    '車大工',
-    [
-      'plank',
-      3,
-      'wheel',
-      1,
-      'あの坂は、空の車でも二人で押した',
-      '市場から南へ、車道を行きゃ荷揚げ場だ',
-    ],
-  ],
-  ['渡守', ['bread', 1, 'rope', 2, '舟を出す前に、水を叩いてみな', '浅瀬の縄が張ったら、岸へ戻れ']],
-])
+type Offer = readonly [take: string, count: number, give: string, amount: number]
+const offers: Record<Folk, Offer> = {
+  リーゼ: ['cloth', 2, 'bandage', 1],
+  ティル: ['apple', 2, 'tallow', 1],
+  ヨースト: ['cooked', 1, 'whetstone', 1],
+  ベルタ: ['plank', 3, 'wheel', 1],
+  マティス: ['bread', 1, 'rope', 2],
+}
 export function isThreat(a: Actor) {
   return (
-    a.hp > 0 && a.name !== '兎' && a.name !== '渡守の馬' && a.name !== '鬼火' && !offers.has(a.name)
+    a.hp > 0 &&
+    !a.bound &&
+    a.name !== '兎' &&
+    a.name !== 'マティスの馬' &&
+    a.name !== '鬼火' &&
+    !isFolk(a.name)
   )
 }
 
@@ -44,12 +48,15 @@ export function isThreat(a: Actor) {
 // 同じ敵が休止している間、遠い家から毎tick全員を探し直さずに済む。
 const nearbyThreat = new WeakMap<Actor, number>()
 function threatened(g: Game, a: Actor) {
+  // 昼のティルは死者の列に混じっている。気づいた死者からだけ逃げる。
+  const mingling = a.name === 'ティル' && !dark(g)
   const hiding = (a.refugeUntil ?? -1) >= g.tick
   const dangerous = (enemy: Actor) =>
     enemy.floor === a.floor &&
     Math.abs(enemy.x - a.x) <= 12 &&
     distance(enemy, a) <= 12 &&
     isThreat(enemy) &&
+    (!mingling || !human(enemy) || roused(enemy)) &&
     (hiding || !barrier(g, a, enemy, 'sight'))
   const last = g.actors[nearbyThreat.get(a) ?? -1]
   if (last && dangerous(last)) return true
@@ -71,27 +78,157 @@ function refusal(g: Game, a: Actor) {
 // 選択中も時間は進む。交換品の引き渡しは最後のクリックまで行わない。
 export function canTrade(g: Game, a: Actor) {
   return (
-    offers.has(a.name) &&
+    isFolk(a.name) &&
     !refusal(g, a) &&
     distance(g.player, a) < 1.5 &&
     !barrier(g, g.player, a, 'sight')
   )
 }
 
+const meals = ['bread', 'apple', 'cooked', 'roast', 'meat'] as const
+type Service = { name: string; reason?: string; run: () => void }
+const wounded = (p: Game['player']) =>
+  p.bleeding ||
+  p.bite !== undefined ||
+  !!p.fester ||
+  p.hp < 70 ||
+  (['leg', 'arm'] as const).some((limb) => p[limb] && p.splint !== limb)
+// 取引のほかに、その人だけに頼めること。
+function services(g: Game, a: Resident): Service[] {
+  const p = g.player
+  const say = (text: string, ticks = 210) => notify(g, `${a.name}「${text}」`, ticks)
+  switch (a.name) {
+    case 'リーゼ': {
+      const today = Math.floor(g.time / day)
+      const list: Service[] = []
+      if (wounded(p))
+        list.push({
+          name: '傷を手当てしてもらう',
+          ...(a.tended === today ? { reason: '今日はもう薬がない' } : {}),
+          run: () =>
+            begin(g, '手当てを受ける', 8, () => {
+              if (a.hp <= 0 || distance(p, a) > 1.8 || a.tended === today) return
+              a.tended = today
+              p.bleeding = false
+              delete p.bite
+              delete p.fester
+              if (p.leg) p.splint = 'leg'
+              else if (p.arm) p.splint = 'arm'
+              p.hp = Math.min(100, p.hp + 20)
+              say(
+                g.time % 2 < 1
+                  ? '動かないで。……結び目は、きつくしてある。自分ではほどかないこと'
+                  : '左手で結ぶから、変な形でしょう。……昔から、直らないの',
+              )
+            }),
+        })
+      if (knows(g, 'cloth') && !knows(g, 'asked-cloth-2'))
+        list.push({
+          name: '番号の布のことを聞く',
+          run: () => {
+            if (!knows(g, 'asked-cloth')) {
+              learn(g, 'asked-cloth')
+              say('患者さんを、間違えないためよ。……それだけ。それだけの布')
+            } else if (a.told && a.told > 3) {
+              learn(g, 'asked-cloth-2')
+              say(
+                'ほどけないように結んだの。教わったとおりに、誰かが。……四十一番のことは、聞かないで',
+              )
+            } else say('その話は、また今度。手が、震えるから')
+          },
+        })
+      return list
+    }
+    case 'ティル': {
+      const food = meals.find((item) =>
+        p.items.some((s) => s.item === item && s.expires?.some((t) => t > g.time) !== false),
+      )
+      if (!knows(g, 'till-fed'))
+        return [
+          {
+            name: '食べ物を分ける',
+            ...(food ? {} : { reason: '分けられる食べ物がない' }),
+            run: () => {
+              if (!food || !exchange(g, { [food]: 1 }, {})) return
+              learn(g, 'till-fed')
+              say('……ありがとう。お礼に、歩き方を教えてあげる。覚えたら、列の中を歩けるよ')
+            },
+          },
+        ]
+      if (p.mimic) return []
+      return [
+        {
+          name: '死者の歩き方を教わる',
+          run: () =>
+            begin(g, '歩き方を真似る', 10, () => {
+              if (a.hp <= 0 || distance(p, a) > 2.5) return
+              p.mimic = true
+              say(
+                'しゃがむくらいに腰を落として。構えないこと。走らないこと。……うまいよ。うますぎるくらい',
+                270,
+              )
+            }),
+        },
+      ]
+    }
+    case 'ヨースト':
+      return knows(g, 'furnace') && !knows(g, 'jost-wax')
+        ? [
+            {
+              name: '炉が燃えていたと伝える',
+              run: () => {
+                if (!exchange(g, {}, { candle: 1 }, false, true)) return
+                learn(g, 'jost-wax')
+                say(
+                  '……そうか。これを持っていけ。最後の巣から採った蝋だ。俺の分だったが、俺には要らん',
+                  240,
+                )
+              },
+            },
+          ]
+        : []
+    case 'ベルタ': {
+      const door = g.props.find((b) => b.id === a.id + '-door')
+      const kin = g.actors.find((b) => b.id === husbandId)
+      if (!door?.hp || !door.barred || !kin?.bound || !a.told) return []
+      return [
+        {
+          name: '奥の部屋を見せてもらう',
+          run: () => {
+            if (a.told! < 3) {
+              say('だめ。……知らない人が来ると、暴れるんだ')
+              return
+            }
+            delete door.barred
+            changed(g, door)
+            sound(g, door, '鍵を回す', 5)
+            learn(g, 'husband-door')
+            say('見るだけだよ。鎖は、床の印までしか届かない。……灯をやるって言うなら、止めない', 270)
+          },
+        },
+      ]
+    }
+    default:
+      return []
+  }
+}
+
 export function residentActions(g: Game, a: Actor) {
-  const offer = offers.get(a.name)
-  if (!offer || a.hp <= 0) return []
-  const [take, n, give, m, story, clue] = offer
-  // 品を渡さなくても話を最後まで聞ける。交換の帰り際は要点と重量を残す。
+  if (!isResident(a) || a.hp <= 0) return []
+  const [take, n, give, m] = offers[a.name]
+  // 品を渡さなくても話を最後まで聞ける。
   const talk = {
-    name: '土地の話を聞く',
-    run: () => notify(g, `${a.name}「${story}。${clue}」`, 180),
+    name: '話す',
+    run: () => {
+      const line = speak(g, a)
+      notify(g, `${a.name}「${line}」`, Math.max(150, line.length * 5))
+    },
   }
   const reason = refusal(g, a)
   if (reason) {
     const reply = { name: reason, run: () => notify(g, reason) }
     // 一日の交換を終えた後も、避難中や戦闘中でなければ話せる。
-    return reason === nextTrade ? [talk, reply] : [reply]
+    return reason === nextTrade ? [talk, ...services(g, a), reply] : [reply]
   }
   // 期限内の食品と足元の束を、実際の引き渡しと同じ規則で選ぶ。
   // life.actions は確定時に表示と支払う現物を照合する。
@@ -107,13 +244,14 @@ export function residentActions(g: Game, a: Actor) {
   const weight = plan.carrying ? '交換後 ' + (mass(plan.carrying) / 1000).toFixed(2) + ' kg' : ''
   return [
     talk,
+    ...services(g, a),
     {
       name: [trade, weight, plan.error].filter(Boolean).join(' · '),
       payment: plan.booking?.parts,
       run: () => {
         if (refusal(g, a) || !exchange(g, cost, goods, false, true)) return
         a.traded = Math.floor((g.time - 21600) / day)
-        notify(g, `${a.name}「${clue}」　${weight}`, 150)
+        notify(g, `${label(give)}を受け取った　${weight}`, 150)
       },
     },
   ]
@@ -144,19 +282,26 @@ const axis = (v: number, l: number, r: number) =>
 function nearest(p: Pos, from: Pos, to: Pos) {
   return { x: axis(p.x, from.x, to.x), y: axis(p.y, from.y, to.y), floor: from.floor }
 }
-const paths = new WeakMap<Actor, { revision: number; points?: Pos[] }>()
+// 歩いて通う距離。これより遠い持ち場へは、見られていない間に移る。
+const stride = 22
+const paths = new WeakMap<Actor, { revision: number; key: string; points?: Pos[] }>()
 function commute(g: Game, a: Actor, work: Pos, corner: Pos) {
+  // 離れた所に移り住んだ者は、見られていない間に行き来する。
+  if (distance(work, a.home) > stride) return undefined
+  const key = [work.x, work.y, a.home.x, a.home.y].join(' ')
   const revision = mapVersion(g)
   const previous = paths.get(a)
-  if (previous?.revision === revision) return previous.points
-  const obstacles = nearby(g, corner, 6).filter((b) => solid(b, 'walk') && !canPass(a, b))
+  if (previous?.revision === revision && previous.key === key) return previous.points
+  const obstacles = nearby(g, corner, Math.max(6, distance(work, corner) + 1)).filter(
+    (b) => solid(b, 'walk') && !canPass(a, b),
+  )
   // 玄関幅1.4 m、歩く半径0.3 m。中央が家具で塞がれば左右に0.35 m寄る。
   const lanes = [0, -0.35, 0.35]
   for (const dx of lanes)
     for (const dy of lanes) {
       const turn = { ...corner, x: corner.x + dx, y: corner.y + dy }
       const points = [work]
-      if (dx) points.push({ ...work, x: turn.x })
+      if (turn.x !== work.x) points.push({ ...work, x: turn.x })
       points.push(turn)
       if (dy) points.push({ ...a.home, y: turn.y })
       points.push(a.home)
@@ -166,10 +311,10 @@ function commute(g: Game, a: Actor, work: Pos, corner: Pos) {
         )
       )
         continue
-      paths.set(a, { revision, points })
+      paths.set(a, { revision, key, points })
       return points
     }
-  paths.set(a, { revision })
+  paths.set(a, { revision, key })
   return undefined
 }
 
@@ -202,10 +347,14 @@ function resident(g: Game, a: Actor) {
     a.refugeUntil = g.tick + 300
   const stay = hour < 6 || hour >= 18 || (a.refugeUntil ?? 0) > g.tick
   const to = stay ? a.home : a.work
-  const corner = { x: a.work.x, y: a.home.y, floor: a.home.floor }
+  const own = isResident(a) && g.houses.find((h) => h.id === dwellings[a.name])
+  // 自分の家へは、戸口の正面から入る。
+  const gate = own && distance(own, a.home) < 5 ? own.x : a.work.x
+  const corner = { x: gate, y: a.home.y, floor: a.home.floor }
   if (far) {
     a.moving = false
-    if (distance(a, to) <= 0.1 || blocked(g, to) || !commute(g, a, a.work, corner)) return
+    if (distance(a, to) <= 0.1 || blocked(g, to)) return
+    if (distance(a.work, a.home) <= stride && !commute(g, a, a.work, corner)) return
     Object.assign(a, to)
   } else {
     a.moving = distance(a, to) > 0.1
@@ -215,6 +364,8 @@ function resident(g: Game, a: Actor) {
       const route = commute(g, a, a.work, corner)
       if (!route) {
         a.moving = false
+        const away = distance(a.work, a.home) > stride && g.tick % 15 === 0
+        if (away && !watched(g, a) && !watched(g, to) && !blocked(g, to)) Object.assign(a, pos(to))
         return
       }
       const next = waypoint(a, route, stay)
@@ -240,10 +391,14 @@ function resident(g: Game, a: Actor) {
     const inner = privateDoor(a, door)
     if (!inner && (Math.abs(door.x - corner.x) > 0.1 || Math.abs(door.y - corner.y) > 4.5)) continue
     if (!door.open && (!inner || door.barred)) continue
+    // 出かけた先から表の戸は閉められない。
+    if (!inner && !far && gap(a, door) > 2.5 && inside(g, a)?.id !== door.house) continue
     // これから通る戸と、誰かが通っている戸は閉めない。プレイヤーを内室に閉じ込めない。
     if (a.moving && (a.x - door.x) * (to.x - door.x) + (a.y - door.y) * (to.y - door.y) <= 0)
       continue
     if (inWay(g, door, 0.35)) continue
+    // 主人公が開けて入ろうとしている表の戸は、目の前で閉めない。
+    if (!inner && g.player.floor === door.floor && distance(g.player, door) < 1.8) continue
     if (
       inner &&
       g.player.floor === door.floor &&
@@ -292,7 +447,7 @@ export function advanceVillage(g: Game) {
       case '鬼火':
         wanderingLight(g, a)
         break
-      case '渡守の馬':
+      case 'マティスの馬':
         if (a.hp > 0 && g.tick % 240 === 0 && distance(g.player, a) <= 32) {
           a.angle += Math.PI / 4
           sound(g, a, '馬の鈴', 12)

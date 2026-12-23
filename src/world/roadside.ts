@@ -211,7 +211,7 @@ export function roadside(g: Land, seed: number) {
         notice.push(bearing(turn) + 'の' + plan.trail + 'は徒歩')
       }
       if (!route.cart && (n === 1 || n === 4 || n === count - 1))
-        notice.push(id === 'AB' ? '尾根は徒歩　荷車は町へ' : '崖は徒歩　荷車は葦原へ')
+        notice.push(id === 'AB' ? '尾根は徒歩　荷車は町へ' : '崖は徒歩　荷車はリート沼へ')
       const post = put('sign', 'sign', notice.join('　'), side(flank * 2.3), 0.45, 0.45)
       if (end) branch.posts.push(post)
       const trace = put('trace', 'sign', plan.trace, side(), 0.6, 0.6)

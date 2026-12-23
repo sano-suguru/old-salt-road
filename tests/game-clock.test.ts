@@ -7,7 +7,7 @@ import { distance, pos, remains, type Game } from '../src/game/model'
 import { start, step } from './journey'
 import { wound } from '../src/game/strikes'
 import { parse } from '../src/save/check'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 // 作中の期限の前後だけを進める。時刻は開始からの固定更新数で再現し、
 // 「現在の浮動小数点時刻から期限までの秒数を引く」式は期待値に使わない。

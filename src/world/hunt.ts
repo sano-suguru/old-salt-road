@@ -39,7 +39,7 @@ export function hunt(g: Land, seed: number) {
       score -= weight
       if (score < 0) return { id, point: at(x, y) }
     }
-    throw new InvalidLayout('炭焼き林で候補なし ' + place)
+    throw new InvalidLayout('ケーラーの森で候補なし ' + place)
   }
   function put(id: string, kind: Prop['kind'], name: string, p: Pos, w = 0.6, h = w, angle = 0) {
     const key = kind === 'tree' ? 'road-A-hunt-' : 'hunt-'
@@ -52,7 +52,7 @@ export function hunt(g: Land, seed: number) {
     put(id + '-trace', 'sign', name, p, 0.66, 0.5, angle)
   function settle(actorId: string, p: Pos, angle: number) {
     const a = g.actors.find((v) => v.id === actorId)
-    if (!a) throw new InvalidLayout('炭焼き林の個体不足 ' + actorId)
+    if (!a) throw new InvalidLayout('ケーラーの森の個体不足 ' + actorId)
     Object.assign(a, pos(p), { home: pos(p), angle })
   }
   const inhabitant = (name: string) => g.actors.find((a) => a.name === name)!.id

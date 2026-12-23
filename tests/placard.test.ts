@@ -2,13 +2,14 @@ import { battlement } from '../src/view/battlement'
 import { expect, test } from 'vitest'
 import { Paint, cream } from '../src/view/paint'
 import { hidesBoard, placard } from '../src/view/placard'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
-test('立て札には五種の印。手前に来た時だけ札を下げ、構えを見せる', () => {
+test('立て札には六種の印。手前に来た時だけ札を下げ、構えを見せる', () => {
   const p = new Paint()
   const notes = valley518().props.filter((b) => b.kind === 'sign' && b.id.endsWith('-note'))
   expect(notes.map((b) => b.id).toSorted()).toEqual([
     'A-resident-note',
+    'D-resident-note',
     'E-resident-note',
     'F-resident-note',
     'F-water-note',
@@ -49,7 +50,7 @@ test('立て札には五種の印。手前に来た時だけ札を下げ、構�
       expect(p.data.slice(0, p.count * 28)).toEqual(cut)
     }
   }
-  expect(marks.size).toBe(5)
+  expect(marks.size).toBe(6)
 })
 
 test('門楼と見張り塔は重なる上層を外し、石床までを残す', () => {

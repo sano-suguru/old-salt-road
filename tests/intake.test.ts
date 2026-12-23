@@ -7,7 +7,7 @@ import { parse } from '../src/save/check'
 import { choices, reach } from '../src/ui/interact'
 import { foundry } from '../src/view/furnace'
 import { Paint } from '../src/view/paint'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 const gate = (g: Game) => g.props.find((b) => b.name === '取水板')!
 const beast = (g: Game) => g.actors.find((a) => a.name === 'バジリスク')!

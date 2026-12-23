@@ -11,7 +11,7 @@ test('町の荷揚げ場から魚籠を調べる', async ({ page }, info) => {
   await page.getByLabel('シード').fill('518')
   await click('工兵')
   await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 60000))
-  await click('石橋村へ')
+  await click('アルブルック村へ')
   await expect(page.locator('#hud')).toBeVisible({ timeout: 60000 })
   const shot = async (name: string) => {
     await page.clock.fastForward(40)

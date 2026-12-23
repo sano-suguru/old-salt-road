@@ -4,8 +4,8 @@ import { test } from './turn'
 
 // 全行程で記録した荷を配布ビルドへ持ち込み、乗ったまま移動した結果を書き出す。
 for (const [name, area, ride] of [
-  ['boat', '葦原', '川舟'],
-  ['cart', '石橋村', '荷車'],
+  ['boat', 'リート沼', '川舟'],
+  ['cart', 'アルブルック村', '荷車'],
 ] as const) {
   test('遠征の続き　' + ride, async ({ page }, info) => {
     test.skip(!process.env.OSR_CARGO, 'OSR_CHECKPOINTS=1 の遠征後に実行')

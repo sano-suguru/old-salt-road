@@ -6,13 +6,13 @@ import { addProp } from '../src/world/space'
 import { at, water } from '../src/world/terrain'
 import { pos, type House, type Land, type Prop } from '../src/game/model'
 import { streetPoint } from '../src/world/frontage'
-import { checkCorners } from './corners'
-import { valley518 } from './valleyFixture'
+import { checkCorners, inhabited } from './corners'
+import { valley518 } from './sharedValley'
 
 // 東西に延びる通りに面した家並み。face 1 は南、3 は北を向く。
 const row = (specs: readonly (readonly [string, number, number, 1 | 3])[]): House[] =>
   specs.map(([name, x, y, face], i) => ({
-    id: 'D-h' + i,
+    id: 'D-h' + (i ? i + 10 : 0),
     name,
     ...at(1000 + x, 1000 + y),
     w: 7,
@@ -79,7 +79,8 @@ const gate = (h: House, dx: number): Prop => ({
   hp: 40,
   items: [],
 })
-const fixed = (h: House) => ['教会', '施療棟'].includes(h.name) || ['D-h0', 'A-h2'].includes(h.id)
+const fixed = (h: House) =>
+  ['教会', '施療棟'].includes(h.name) || ['D-h0', 'A-h2', ...inhabited].includes(h.id)
 
 test('川を挟んだ二軒は隣に数えない', () => {
   const g = valley518()

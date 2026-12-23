@@ -13,8 +13,8 @@ test('鋸屑から分かれ道を読み、杭の立て札を小画面でも調�
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
   await click('従士')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 60000 })
   await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 60000))
   const point = async (key: string) => {
     await page.evaluate((id) => {
@@ -53,7 +53,7 @@ test('鋸屑から分かれ道を読み、杭の立て札を小画面でも調�
   await expect(page.getByRole('button', { name: '調べる', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: '石の道標' })).toBeVisible()
   await expect(page.getByRole('group', { name: '鋸屑' })).toBeVisible()
-  await expect(page.locator('#menu')).not.toContainText('石橋村まで')
+  await expect(page.locator('#menu')).not.toContainText('アルブルック村まで')
   await photo('wood-choice')
   await click('読む')
   await page.clock.fastForward(100)

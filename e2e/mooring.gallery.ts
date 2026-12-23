@@ -10,8 +10,8 @@ test('隣の舟の荷物を見たまま自分の舟が離岸、再接岸する',
   await click('世界を選ぶ')
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 60000 })
   await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 60000))
   // 北岸の桟橋に隣り合わせで係留した舟から荷を取る。乗員の乗降、操船、収納は通常入力。
   await page.evaluate(async () => {

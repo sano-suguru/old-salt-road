@@ -22,7 +22,7 @@ function route(walls: boolean) {
   function to(x: number, y: number) {
     walk(x - p.x, y - p.y, Math.round((Math.hypot(x - p.x, y - p.y) * 30) / 2.2))
   }
-  // 同じ区画の畑を先に回った後で、石橋村の農家へ入る。方角は15度刻み。
+  // 同じ区画の畑を先に回った後で、アルブルック村の農家へ入る。方角は15度刻み。
   for (const [d, n] of [
     [10, 22],
     [4, 11],

@@ -5,7 +5,7 @@ import type { Game, Prop } from '../src/game/model'
 import { parse } from '../src/save/check'
 import { prop } from '../src/view/props'
 import { Paint } from '../src/view/paint'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 const camera = { x: 508, y: 1518.84, angle: 30, k: 24, low: false, alpha: 0 }
 const brush = new Paint()

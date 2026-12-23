@@ -56,7 +56,7 @@ for (const [snapshot, place] of [
     await click('再開')
     await page.keyboard.press('f')
     await page.clock.fastForward(120)
-    await expect(page.locator('#place')).toContainText(lost ? '農家' : '石橋村')
+    await expect(page.locator('#place')).toContainText(lost ? '農家' : 'アルブルック村')
     await page.screenshot({ path: info.outputPath('village.png') })
     await page.keyboard.press('Escape')
     const paused = await exportWorld()
@@ -97,7 +97,7 @@ for (const [snapshot, place] of [
     expect((await exportWorld()) === written, '再読込直後').toBe(true)
     await click('再開')
     await page.clock.fastForward(120)
-    await expect(page.locator('#place')).toContainText(lost ? '農家' : '石橋村')
+    await expect(page.locator('#place')).toContainText(lost ? '農家' : 'アルブルック村')
     expect(errors).toEqual([])
   })
 }

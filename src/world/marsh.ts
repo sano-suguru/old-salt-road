@@ -2,7 +2,7 @@ import type { Land } from '../game/model'
 import { path } from './approach'
 import { at } from './terrain'
 
-// 葦原の西の水門に交代の渡守と曳き舟の小屋。東の修繕小屋と住民の家はそのまま。
+// リート沼の西の水門に交代の渡守と曳き舟の小屋。東の修繕小屋と住民の家はそのまま。
 export const watchHut = 'F-h3'
 export const towShed = 'F-h4'
 export const slipway = 'F-h2'

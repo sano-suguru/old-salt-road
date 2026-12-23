@@ -298,6 +298,10 @@ export function checkWorld(g: Game) {
             (h) => text(h.id) && natural(h.until) && natural(h.span) && h.span > 0 && h.span <= 60,
           ))) &&
       (g.happened === undefined || (Array.isArray(g.happened) && g.happened.every(text))) &&
+      (g.ending === undefined ||
+        (['furnace', 'person', 'self'].includes(g.ending.choice) &&
+          (g.ending.name === undefined || text(g.ending.name)) &&
+          flag(g.ending.seen))) &&
       (g.discoveries === undefined || (Array.isArray(g.discoveries) && g.discoveries.every(text))),
     '記録',
   )
@@ -308,7 +312,9 @@ export function checkWorld(g: Game) {
   requireField(
     ['従士', '弓兵', '工兵', '修道騎士'].includes(p.job) &&
       p.hp <= 100 &&
-      [p.running, p.guard, p.slow, p.restFire, p.torchOut, p.mimic, p.fester].every(flag) &&
+      [p.running, p.guard, p.slow, p.restFire, p.torchOut, p.mimic, p.fester, p.sealed].every(
+        flag,
+      ) &&
       [p.exposure, p.drying, p.bleedTicks, p.snare, p.bite, p.leg, p.arm].every(counter) &&
       (p.bed === undefined || text(p.bed)) &&
       (p.restBed === undefined || text(p.restBed)) &&
@@ -408,6 +414,12 @@ export function checkWorld(g: Game) {
           a.refugeUntil,
           a.vigil,
           a.pyre,
+          a.told,
+          a.tended,
+          a.strain,
+          a.counted,
+          a.doom,
+          a.bound,
         ].every(optional) &&
         flag(a.risen) &&
         (a.was === undefined || text(a.was)) &&

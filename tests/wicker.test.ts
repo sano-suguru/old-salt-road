@@ -10,7 +10,7 @@ import { prop } from '../src/view/props'
 import { minnow } from '../src/view/wicker'
 import { water } from '../src/world/terrain'
 import { extent, origin, parts } from './parts'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 // 籠の上に出た小魚と、朱の浮きを数える。どの部品も岸の上へは出ない。
 function catchAt(p: Paint, g: Game, b: Prop, k = 24, angle = 30) {
@@ -26,7 +26,7 @@ function catchAt(p: Paint, g: Game, b: Prop, k = 24, angle = 30) {
   return [fish.filter((part) => extent(part).high[2] > 0).length, floats.length]
 }
 
-test('町と葦原の杭から仕掛け、4時間の境で朱の浮きが小魚二尾に替わる', () => {
+test('町とリート沼の杭から仕掛け、4時間の境で朱の浮きが小魚二尾に替わる', () => {
   const g = start(valley518(), 518, '工兵')
   const p = new Paint()
   const traps = g.props.filter((b) => b.kind === 'fish')

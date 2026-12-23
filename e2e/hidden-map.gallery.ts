@@ -9,8 +9,8 @@ test('村と踊り場の24mを記し、未踏の店と運河は同じ白紙に�
   await click('世界を選ぶ')
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 60000 })
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
   // 互いの印が近景に入らない間隔で、未踏の場所に自分の印を付けておく。
   const shop = await page.evaluate(() => {

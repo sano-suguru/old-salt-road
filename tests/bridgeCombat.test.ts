@@ -4,7 +4,7 @@ import { equip, stack, transfer, validLoadout } from '../src/game/items'
 import { start, step } from './journey'
 import { addProp, blocked } from '../src/world/space'
 import { FrameClock } from '../src/view/motion'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 function bridge(job: Job) {
   const g = start(valley518(), 518, job)

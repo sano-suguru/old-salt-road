@@ -141,7 +141,7 @@ it('人狼は人の服で立ち、変身中に背を起こす。獣は四つ足�
   expect(highest(pose(30))).toBeCloseTo(down, 0)
 })
 
-it('昼の水馬は水面に背だけを出す。暗くなると全身を現し、渡守の馬とは別の姿になる', () => {
+it('昼の水馬は水面に背だけを出す。暗くなると全身を現し、マティスの馬とは別の姿になる', () => {
   const { a, g, p, pose } = fixture('水馬', 2500, 1613)
   g.player.x += 25
   g.time = 12 * 3600
@@ -152,7 +152,7 @@ it('昼の水馬は水面に背だけを出す。暗くなると全身を現し�
   const full = pose()
   expect(only(full, horseHead('drowned'))).toHaveLength(1)
   expect(highest(full)).toBeGreaterThan(1.7)
-  a.name = '渡守の馬'
+  a.name = 'マティスの馬'
   const tame = pose()
   expect(only(tame, horseTrunk('drowned'))).toHaveLength(0)
   expect(only(tame, horseNeck('work'))).toHaveLength(1)
@@ -194,7 +194,7 @@ it('バジリスクが頭を上げると視線は半角25度、半径7m。遮蔽
 it('馬と猟犬の足先は歩いても走っても地面に着き、沈み込まない。止まれば脚が動かない', () => {
   for (const [name, model, speeds] of [
     ['首のない軍馬', horseLeg('war', false, true), [1.4, 6]],
-    ['渡守の馬', horseLeg('work', false, true), [1.2]],
+    ['マティスの馬', horseLeg('work', false, true), [1.2]],
     ['死んだ猟犬', undefined, [1.2, 5]],
   ] as const) {
     for (const speed of speeds) {

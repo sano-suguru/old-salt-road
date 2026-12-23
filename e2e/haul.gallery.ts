@@ -10,8 +10,8 @@ test('馬を背に荷車を引き、止まってから押し戻す', async ({ pa
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
   await click('修道騎士')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 60000 })
   await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 60000))
   // A の方向に取っ手を置き、四度の更新で重なる間隔に馬をつなぐ。
   await page.evaluate(() => {
@@ -20,7 +20,7 @@ test('馬を背に荷車を引き、止まってから押し戻す', async ({ pa
     Object.assign(cart, { stage: 1, hp: 60 })
     const west = Math.cos(Math.PI / 6)
     Object.assign(player, { x: cart.x - west * 1.25, y: cart.y + 0.625 })
-    const horse = actors.find((a) => a.name === '渡守の馬')!
+    const horse = actors.find((a) => a.name === 'マティスの馬')!
     Object.assign(horse, { x: player.x - west * 0.88, y: player.y + 0.44, angle: Math.PI / 2 })
   })
   const frame = () => page.clock.fastForward(135)
@@ -28,7 +28,7 @@ test('馬を背に荷車を引き、止まってから押し戻す', async ({ pa
     page.evaluate(() => {
       const { player: p, props, actors } = window.road
       const cart = props.find((b) => b.kind === 'cart')!
-      const horse = actors.find((a) => a.name === '渡守の馬')!
+      const horse = actors.find((a) => a.name === 'マティスの馬')!
       return { range: Math.hypot(p.x - horse.x, p.y - horse.y), x: cart.x, y: cart.y, ride: p.ride }
     })
   await page.keyboard.press('r')

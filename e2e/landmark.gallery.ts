@@ -130,8 +130,8 @@ for (const route of ['石橋', '浅瀬', '街道']) {
         take('yard', 30, 24)
       } else {
         walk(513, 1511)
-        walk(513, 1527)
-        walk(553, 1527)
+        walk(513, 1523)
+        walk(553, 1523)
         walk(553, 1540)
         walk(568, 1540)
         walk(568, 1527)

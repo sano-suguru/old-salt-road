@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
 import { test, seasoned, front, walk } from './turn'
 
-// 石橋村の初動を含め、井戸、湧水、果樹のある所から立ち位置を選ぶ。
+// アルブルック村の初動を含め、井戸、湧水、果樹のある所から立ち位置を選ぶ。
 test('水辺と果樹', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const views = await page.evaluate(async () => {
@@ -56,7 +56,9 @@ test('水辺と果樹', async ({ page }, info) => {
   )
 })
 
-test('石橋村の湧水から畑の南を歩き、収穫した木のそばで旅を再開する', async ({ page }, info) => {
+test('アルブルック村の湧水から畑の南を歩き、収穫した木のそばで旅を再開する', async ({
+  page,
+}, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
   await page.goto('/')
@@ -67,8 +69,8 @@ test('石橋村の湧水から畑の南を歩き、収穫した木のそばで�
   await click('世界を選ぶ')
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 45000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 45000 })
   await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 60000))
   await seasoned(page)
   // ここからは操作だけで水を飲み、畑を抜け、果樹園まで行く。

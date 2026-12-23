@@ -7,7 +7,7 @@ import { parse } from '../src/save/check'
 import type { Prop } from '../src/game/model'
 import { blocked } from '../src/world/space'
 import { choices, reach, subjects } from '../src/ui/interact'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 test('収穫時刻を作中の日付と分で示す。日をまたいで一覧を押しても二重に採らない', () => {
   const g = start(valley518(), 518, '従士')

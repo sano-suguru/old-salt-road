@@ -3,6 +3,7 @@ import type { Land, Prop } from '../game/model'
 import { roadPost } from '../view/direction'
 import { inspectYard } from '../world/trades'
 import { readings } from '../world/depths'
+import { letters } from '../world/notes'
 
 // 近くでは見える物の名前だけを示す。調べて分かることは既存の保存にも残っている。
 const names = new Map([
@@ -20,10 +21,11 @@ const names = new Map([
   ['hunt-claws-trace', '靴跡'],
   ['hunt-pack-trace', '犬の足跡'],
   ['hunt-trail-trace', '岸の足跡'],
-  ['A-resident-note', '炭焼きの立て札'],
+  ['A-resident-note', 'ヨーストの立て札'],
   ['D-lane-note', '麦穂の立て札'],
-  ['E-resident-note', '車大工の立て札'],
-  ['F-resident-note', '渡守の立て札'],
+  ['E-resident-note', 'ベルタの立て札'],
+  ['F-resident-note', 'マティスの立て札'],
+  ['D-resident-note', 'リーゼの立て札'],
   ['F-water-note', '浅瀬の警告札'],
 ])
 export function signName(b: Prop) {
@@ -90,13 +92,13 @@ const roads: Record<string, string[]> = {
     '蹄の跡に車輪が重なる。町へ行く荷は重い',
   ],
   DE: [
-    '外れた車輪の内側に、塩袋を背負った人の深い靴跡',
-    '車軸に麻紐が絡んでいる。結び目から白い塩がこぼれた',
+    '外れた車輪の内側に、重い袋を背負った人の深い靴跡',
+    '車軸に麻紐が絡んでいる。結び目に、名前を書いた札が挟まったまま',
     '壊れた車輪を台にして、荷を小分けした跡がある',
     '楔がまだ新しい。材を削ってここで直そうとしたようだ',
     '車輪の泥に蹄の跡が深く食い込んでいる',
-    '轍の間で塩が固まっている。細道へ白い跡が続く',
-    '車輪には小刀で数を刻んだ跡。塩一袋につき一筋か',
+    '轍の間で脂が固まっている。細道へ白い跡が続く',
+    '車輪には小刀で数を刻んだ跡。一人につき一筋か',
     '木の輪に小さな手形。道の脇まで押して運んだらしい',
     '縁に鉈の跡が幾つもある。車輪を薪に割りかけている',
   ],
@@ -105,7 +107,7 @@ const roads: Record<string, string[]> = {
     '舟底を擦った長い傷の脇から、細い道が堤を下る',
     '舟を転がす丸太の跡。軟らかい地面に深く沈んでいる',
     '堤に上がる足跡が、舟を引く二本の綱の間に合流する',
-    'ぬかるみに舟板が刺さり、木目に白い塩が噴いている',
+    'ぬかるみに舟板が刺さり、木目に白い脂が染みている',
     '舟を引いた綱の切れ端に、馬の長い毛が絡んでいる',
     '細い擦れ跡が何本も重なる。葦の葉が一緒に潰れている',
   ],
@@ -128,7 +130,7 @@ export function inspect(g: Land, b: Prop) {
     for (const c of b.id) n = (n * 31 + c.charCodeAt(0)) % 9973
     return lines[n % lines.length]!
   }
-  const reading = readings[b.id]
+  const reading = readings[b.id] ?? letters[b.id]
   if (reading) return reading[1]
   if (b.name === '桟橋') return '舟の乗り降りと荷の積み降ろしは桟橋で'
   if (b.id.startsWith('yard-')) return inspectYard(g, b)

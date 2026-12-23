@@ -1,3 +1,4 @@
+import { knows } from '../game/folk'
 import { plume, vigil } from './landmarks'
 import { height, pitch as aimPitch, lowland, scarp } from '../world/elevation'
 import { geometry, meter } from '../../e2e/meter'
@@ -363,7 +364,7 @@ export function compose(draw: (frame: Frame) => void) {
       if (b.name === '大蝋燭' || b.name === '炉の煙突') {
         const from = p.count
         if (b.name === '大蝋燭') vigil(p, b)
-        else plume(p, b)
+        else if (!knows(g, 'end-furnace')) plume(p, b)
         if (p.hills) raiseFaces(p, from)
       }
       if (!remnant(b) || !b.hp || distance(b, eye) > radius) continue

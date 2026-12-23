@@ -4,7 +4,7 @@ import { reach, choices } from '../src/ui/interact'
 import { use } from '../src/game/items'
 import { distance, pos } from '../src/game/model'
 
-// 種518。漁師宅で夜霧を待つ。葦原の交点からの相対位置で歩く。
+// 種518。漁師宅で夜霧を待つ。リート沼の交点からの相対位置で歩く。
 export function reedCamp(
   g: Game,
   path: (...points: [number, number][]) => void,

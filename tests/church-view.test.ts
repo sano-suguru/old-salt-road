@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import { start } from './journey'
 import { parts } from './parts'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 import { asleep, bedding } from '../src/view/bedding'
 import { prop } from '../src/view/props'
 import { compose } from '../src/view/scene'

@@ -2,7 +2,7 @@ import { test } from './turn'
 import { writeFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
 
-test('葦原で西から堤と二つの舟小屋をたどる', async ({ page }, info) => {
+test('リート沼で西から堤と二つの舟小屋をたどる', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const shots = await page.evaluate(async () => {
     const { valley518 } = await import('../tests/valleyFixture.ts')
@@ -80,8 +80,8 @@ test('渡守小屋の内側から横木を抜いて堤に出る', async ({ page 
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
   await click('従士')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 60000 })
   await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 60000))
   // 番小屋の裏口の手前から、操作一覧で横木と戸を選ぶ。
   await page.evaluate(() => Object.assign(window.road.player, { x: 2498, y: 1597.48 }))

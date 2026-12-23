@@ -82,6 +82,8 @@ Object.assign(catalog, {
   flint: defineItem('火打ち道具', 150),
   apple: defineItem('リンゴ', 150, 4, { food: 10 }),
   torch: defineItem('松明', 500, 1, { slot: 'off' }),
+  // 施療院の炉まで携える一本。日々の灯や見送りには使えない。
+  wax: defineItem('最後の蜜蝋', 400),
   // 蜜蝋は一本で三人を見送るか、一晩の灯になる。脂の蝋燭では誰も見送れない。
   candle: defineItem('蜜蝋の蝋燭', 200, 1, { slot: 'off', wear: 3 }),
   tallow: defineItem('脂の蝋燭', 200, 1, { slot: 'off', wear: 2 }),
@@ -179,7 +181,8 @@ export function mass(items: Stack[]) {
   )
 }
 export function slots(items: Stack[]) {
-  return items.filter((s) => !s.slot).length
+  // 最後の蜜蝋は懐に入れて運ぶ。
+  return items.filter((s) => !s.slot && s.item !== 'wax').length
 }
 export function capacity(items: Stack[]) {
   const bag = items.find((s) => s.slot === 'bag')
@@ -228,6 +231,7 @@ export function kit(job: Job, respawn = false): Stack[] {
   add('bag', 'bag')
   if (respawn) return items
   add('shoes', 'feet')
+  add('wax')
   for (const item of ['clean', 'flask', 'bread', 'flint', 'candle']) add(item)
   switch (job) {
     case '従士':

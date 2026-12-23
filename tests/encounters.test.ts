@@ -15,7 +15,7 @@ import { figure } from '../src/view/figures'
 import { projection } from '../src/view/projection'
 import { addProp, barrier, blocked, gap, relocate } from '../src/world/space'
 import { at } from '../src/world/terrain'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 const initial = valley518()
 function scene(...roles: string[]) {
@@ -542,7 +542,7 @@ test('西門　夜の着地音で決めた突進方向は変わらず、折れ�
 })
 
 test('入り江　噛む一歩前に投石で縄を起こし、横にかわす。夜明けに発光オブジェクトだけが消える', () => {
-  const g = scene('水馬', '溺死者', '鬼火', '渡守の馬')
+  const g = scene('水馬', '溺死者', '鬼火', 'マティスの馬')
   g.time = 21600 - 160
   g.weather = '霧'
   Object.assign(g.player, at(2504.5, 1607))
@@ -667,8 +667,8 @@ test('桟橋　櫂に反応した溺死者のすぐ脇まで漕いでも舟と�
 })
 
 test('確定した渡守の交換は遠方で保存して戻っても翌朝まで一度だけ', () => {
-  const g = scene('渡守')
-  const keeper = actor(g, '渡守')
+  const g = scene('マティス')
+  const keeper = actor(g, 'マティス')
   Object.assign(g.player, at(keeper.x + 0.65, keeper.y))
   actions(g, keeper)
     .find((o) => o.name.includes('交換'))!
@@ -676,7 +676,7 @@ test('確定した渡守の交換は遠方で保存して戻っても翌朝ま�
   Object.assign(g.player, pos(g.spawn))
   ticks(g, 40)
   replay(g, (run) => {
-    const person = actor(run, '渡守')
+    const person = actor(run, 'マティス')
     ticks(run, 60)
     Object.assign(run.player, at(person.x + 0.65, person.y))
     expect(actions(run, person).map((o) => o.name)).toContain('次は朝六時に来てくれ')

@@ -9,8 +9,8 @@ test('停止中に画面を縮小して戻しても、水面と雨は同じ一�
   await click('世界を選ぶ')
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 45000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 45000 })
   await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 60000))
   // 川岸で粒子と水面が動く一枚を作る。実転送の直後だけ表示バッファを読む。
   const reads = await page.evaluateHandle(async () => {

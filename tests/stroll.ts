@@ -93,7 +93,7 @@ export function plan(g: Land, from: Pos, to: Pos, avoid: Pos[] = [], berth = 0):
 }
 
 // 物の周りで、手が届き体の入る所。
-function around(g: Land, b: Prop, r: number) {
+export function around(g: Land, b: Prop, r: number) {
   const spots: Pos[] = []
   for (const extra of [0, 0.2, 0.4])
     for (let i = 0; i < 16; i++) {

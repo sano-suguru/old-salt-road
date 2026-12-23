@@ -321,6 +321,52 @@ button:disabled:has(.water-note) {
   white-space: pre-line;
   line-height: 1.7;
 }
+#foreword {
+  grid-area: 2/1/2/-1;
+  align-self: end;
+  text-align: center;
+  animation: surface 11s both;
+}
+#foreword p {
+  margin: 0.5em 0;
+  font-size: 1.05rem;
+  color: #d8cdb4;
+}
+@keyframes surface {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  12%,
+  82% {
+    opacity: 1;
+  }
+}
+#menu.ending {
+  background: #050606f2;
+}
+.epilogue {
+  display: grid;
+  gap: 1.1em;
+  width: min(34rem, 88vw);
+}
+.epilogue p {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.9;
+  color: #d8cdb4;
+  animation: arrive 2.4s both;
+}
+.epilogue button {
+  justify-self: center;
+  margin-top: 1em;
+  background: none;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}
 #progress {
   grid-area: 3/2;
 }

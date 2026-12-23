@@ -9,7 +9,7 @@ import { parse } from '../src/save/check'
 import { reach } from '../src/ui/interact'
 import { blocked } from '../src/world/space'
 import { at, water } from '../src/world/terrain'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 const ridge = at(582, 1492)
 const aim = at(580, ridge.y)

@@ -13,7 +13,7 @@ test('死亡袋を開かず井戸に寄り、粗衣と肩袋で水を飲む', as
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
-  await click('石橋村へ')
+  await click('アルブルック村へ')
   await expect(page.locator('#hud')).toBeVisible({ timeout: 60000 })
   // 最後の出血直前だけを用意し、再出発と第一歩からは入力だけを使う。
   await page.evaluate(() =>

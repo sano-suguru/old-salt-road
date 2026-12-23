@@ -30,7 +30,7 @@ function field(name: string) {
 }
 
 test('生身の住民には初手で2秒警告し、居残ったときだけ棒を振り上げる', () => {
-  for (const name of ['炭焼き', '車大工', '渡守']) {
+  for (const name of ['ヨースト', 'ベルタ', 'マティス']) {
     const { g, troll, human } = field(name)
     wait(g, 1)
     expect(troll.windup, name).toBe(60)
@@ -54,7 +54,7 @@ test('生身の住民には初手で2秒警告し、居残ったときだけ棒�
 })
 
 test('警告した相手が引いたら、代わりに現れた別人にも警告する', () => {
-  const { g, troll, human } = field('炭焼き')
+  const { g, troll, human } = field('ヨースト')
   wait(g, 1)
   human.x = 519
   g.player.x = 511.25
@@ -81,7 +81,7 @@ test('死者には直ちに振りかぶる。確定した薙ぎ払いの途中�
 })
 
 test('餌場の境は6 m。魚を置いて通れるが、先に殴れば本人へ警告する', () => {
-  const boundary = field('渡守')
+  const boundary = field('マティス')
   boundary.human.x = 516.01
   wait(boundary.g, 4)
   expect(boundary.troll.windup).toBeFalsy()
@@ -89,7 +89,7 @@ test('餌場の境は6 m。魚を置いて通れるが、先に殴れば本人�
   wait(boundary.g, 3)
   expect(boundary.troll.combat?.special).toBe('warn')
   for (const hit of [false, true]) {
-    const { g, troll, human } = field('渡守')
+    const { g, troll, human } = field('マティス')
     const fish = stack('bait', 'fish', 2)
     addProp(g, {
       ...at(510.3, 1510),

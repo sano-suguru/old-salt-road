@@ -8,8 +8,8 @@ const days = Number(process.env.OSR_REVISIT)
 const tomorrow = process.env.OSR_TOMORROW === '1'
 const day = days + Number(tomorrow)
 const homes = [
-  { place: '石橋村', name: '農家', house: 'D-h0', folder: 'homecoming' },
-  { place: '炭焼き林', name: '猟師宅', house: 'A-h12', folder: 'camp' },
+  { place: 'アルブルック村', name: '農家', house: 'D-h0', folder: 'homecoming' },
+  { place: 'ケーラーの森', name: '猟師宅', house: 'A-h12', folder: 'camp' },
 ] as const
 
 function check(g: Game, house: string) {

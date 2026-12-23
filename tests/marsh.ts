@@ -9,7 +9,7 @@ import { hands, type Capture } from './hands'
 const front = (h: House) => lotPoint(h, 0, depthOf(h) / 2 + 1.1)
 const back = (h: House, depth: number) => lotPoint(h, 0, -depthOf(h) / 2 + depth)
 
-// 市壁の町から来た道を南へ。最初の分岐からは戦闘、戸、保存も含め毎tickを進める。
+// ローデンの町から来た道を南へ。最初の分岐からは戦闘、戸、保存も含め毎tickを進める。
 export function visitLanding(game: Game, show?: Capture) {
   const home = (id: string) => game.houses.find((h) => h.id === id)!
   const ferry = home('F-h3'),

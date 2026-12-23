@@ -50,7 +50,7 @@ test('両方の寝床で視線を遮り、炉の脇を抜けて斜坑へ戻れ�
   expect(() => checkFurnace(g)).toThrow('外階段')
 })
 
-test('寝床をふさいでも銅山の組だけを選び直す。再生成した石床と遮蔽板も対応する', () => {
+test('寝床をふさいでもクプファー鉱山の組だけを選び直す。再生成した石床と遮蔽板も対応する', () => {
   const { g, snake } = village()
   const old = pos(snake)
   const other = g.actors.find((a) => a.id === 'C-dead0')!
@@ -69,7 +69,7 @@ test('寝床をふさいでも銅山の組だけを選び直す。再生成し�
   })
   furnace(g, 518)
   checkFurnace(g)
-  expect(g.repairs[0]).toContain('銅山')
+  expect(g.repairs[0]).toContain('クプファー鉱山')
   expect(blocked(g, snake.home)).toBe(false)
   expect(distance(old, snake.home)).toBeGreaterThan(0.4)
   expect(other).toEqual(copy)

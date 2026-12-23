@@ -12,7 +12,7 @@ test('短弓を引いた直後の一射と、射程の外の軒', async ({ page 
   await page.getByLabel('シード').fill('518')
   await click('弓兵')
   await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 60000))
-  await click('石橋村へ')
+  await click('アルブルック村へ')
   await expect(page.locator('#hud')).toBeVisible({ timeout: 45000 })
   await page.evaluate(() => {
     const g = window.road

@@ -13,8 +13,8 @@ test.beforeEach(async ({ page }) => {
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
   await click('従士')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 60000 })
   const now = await page.evaluate(() => Date.now())
   await page.clock.pauseAt(new Date(now + 60000))
   await seasoned(page)
@@ -26,7 +26,7 @@ test('期限切れのパンを残し、足元の一食で渡守から縄をも�
     const { stack } = await import('../src/game/catalog.ts')
     const { transfer } = await import('../src/game/inventory.ts')
     const g = window.road
-    const owner = g.actors.find((a) => a.name === '渡守')!
+    const owner = g.actors.find((a) => a.name === 'マティス')!
     const p = g.player
     Object.assign(p, { x: owner.x - 1, y: owner.y })
     p.items.find((i) => i.item === 'bread')!.expires = [g.time - 1]
@@ -56,7 +56,7 @@ test('渡守の前を横切っても別の荷のパンで支払わない', async
     const { stack } = await import('../src/game/catalog.ts')
     const { transfer } = await import('../src/game/inventory.ts')
     const g = window.road
-    const a = g.actors.find((b) => b.name === '渡守')!
+    const a = g.actors.find((b) => b.name === 'マティス')!
     const p = g.player
     Object.assign(p, { x: a.x + 1.23, y: a.y + 0.13 })
     p.items.push(stack('east', 'bread', 1, g.time))
@@ -78,7 +78,7 @@ test('渡守の前を横切っても別の荷のパンで支払わない', async
           .filter((b) => b.name === '置いた荷')
           .flatMap((b) => b.items.map((s) => s.id)),
         rope: g.player.items.find((s) => s.item === 'rope')?.count ?? 0,
-        traded: g.actors.find((a) => a.name === '渡守')!.traded ?? null,
+        traded: g.actors.find((a) => a.name === 'マティス')!.traded ?? null,
       }
     })
   await frame()
@@ -108,7 +108,7 @@ test('渡守の前を横切っても別の荷のパンで支払わない', async
 test('初めて会う炭焼きと車大工の話。交換後にも窓の外で渡守の話を聞く', async ({ page }, info) => {
   const notice = page.locator('#notice')
   const frame = () => page.clock.fastForward(135)
-  const talk = page.getByRole('button', { name: '土地の話を聞く' })
+  const talk = page.getByRole('button', { name: '話す' })
   const fits = () =>
     notice.evaluate((el) => {
       const above = el.getBoundingClientRect()
@@ -137,28 +137,27 @@ test('初めて会う炭焼きと車大工の話。交換後にも窓の外で�
     expect(await fits()).toBe(true)
     await page.screenshot({ path: info.outputPath(id + '.png') })
   }
-  await ask('A', '銅山の炉は、朝八時から夕方四時さ')
-  await ask('E', '市場から南へ、車道を行きゃ荷揚げ場だ')
-  // 句読点と括弧を含めて39字。最小幅でも持ち物の見出しと重ならない。
+  await ask('A', 'あるのは炭だけだ')
+  await ask('E', '亭主が寝てるから')
+  // 最小幅でも持ち物の見出しと重ならない。
   await page.setViewportSize({ width: 640, height: 360 })
   await frame()
   expect(await fits()).toBe(true)
   await page.keyboard.press('Tab')
   await frame()
   await expect(page.locator('.bags')).toBeVisible()
-  await expect(notice).toContainText('荷揚げ場')
+  await expect(notice).toContainText('亭主が寝てるから')
   expect(await fits()).toBe(true)
   await page.screenshot({ path: info.outputPath('E-narrow-bag.png') })
   await page.keyboard.press('Escape')
   await page.setViewportSize({ width: 1280, height: 720 })
-  await ask('F', '浅瀬の縄が張ったら、岸へ戻れ')
+  await ask('F', '今のは数に入れてないよ')
   await page.keyboard.press('e')
   await page.getByRole('button', { name: /交換後/ }).click()
   await frame()
   await page.setViewportSize({ width: 640, height: 360 })
   await frame()
-  await expect(notice).toContainText('浅瀬の縄が張ったら、岸へ戻れ')
-  await expect(notice).toContainText('交換後 11.00 kg')
+  await expect(notice).toContainText('縄を受け取った')
   expect(await fits()).toBe(true)
   await page.screenshot({ path: info.outputPath('F-narrow.png') })
   await page.keyboard.press('Tab')
@@ -184,8 +183,7 @@ test('初めて会う炭焼きと車大工の話。交換後にも窓の外で�
   await expect(page.getByRole('button', { name: '次は朝六時に来てくれ' })).toBeVisible()
   await talk.click()
   await frame()
-  await expect(notice).toContainText('舟を出す前に')
-  await expect(notice).toContainText('浅瀬の縄が張ったら、岸へ戻れ')
+  await expect(notice).toContainText('マティス「')
   expect(await fits()).toBe(true)
   await page.screenshot({ path: info.outputPath('F-narrow-talk.png') })
   await page.keyboard.press('Tab')

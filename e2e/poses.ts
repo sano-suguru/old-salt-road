@@ -77,7 +77,10 @@ function sheets(g: Game) {
   const fallen = giant.pop()!
   const result: Sheet[] = [
     { id: 'jobs', rows: jobs.map((job) => equipment(g, job)) },
-    { id: 'village', rows: ['炭焼き', '車大工', '渡守', '兎'].map((name) => row(name, false)) },
+    {
+      id: 'village',
+      rows: ['ヨースト', 'ベルタ', 'マティス', '兎'].map((name) => row(name, false)),
+    },
     { id: 'dead', rows: ['歩く死者', '走る死者', '這う死者', '元衛兵'].map((name) => row(name)) },
     { id: 'night', rows: ['食屍鬼', '溺死者', '人狼', '死んだ猟犬'].map((name) => row(name)) },
     { id: 'gate', rows: [row('トロール'), row('黒騎士')] },
@@ -107,8 +110,8 @@ function sheets(g: Game) {
       id: 'quay',
       rows: [
         [
-          take('渡守の馬', '待機'),
-          take('渡守の馬', '向き替え', { angle: Math.PI / 4 }),
+          take('マティスの馬', '待機'),
+          take('マティスの馬', '向き替え', { angle: Math.PI / 4 }),
           take('鬼火', '発光', { moving: true }),
         ],
         row('首のない軍馬', false),

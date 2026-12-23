@@ -6,7 +6,7 @@ import { expect, it } from 'vitest'
 import { breakPart } from '../src/game/strikes'
 import { door, start } from './journey'
 import { parse } from '../src/save/check'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 import { inside } from '../src/world/space'
 import { visit, through, furnishing } from './threshold'
 

@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 import { test } from './turn'
 import { writeFile } from 'node:fs/promises'
 
-test('炭焼き林で追ってくる具足の音を消音でも読み続ける', async ({ page }, info) => {
+test('ケーラーの森で追ってくる具足の音を消音でも読み続ける', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.addInitScript(() =>
     localStorage.setItem(
@@ -17,14 +17,14 @@ test('炭焼き林で追ってくる具足の音を消音でも読み続ける',
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
   await click('従士')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 60000 })
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
   await page.keyboard.press('f')
   await page.mouse.move(442, 558)
   const start = await page.evaluate(() => {
     const g = window.road
-    Object.assign(g.player, { x: 567, y: 490 })
+    Object.assign(g.player, { x: 598, y: 490 })
     return g.tick
   })
   const pace = async (ms: number) => {
@@ -92,16 +92,13 @@ test('炭焼き林で追ってくる具足の音を消音でも読み続ける',
   )
   await writeFile(info.outputPath('caption.json'), JSON.stringify(samples))
   const finish = samples.at(-1)!
-  expect(samples[12]!.x).toBeGreaterThan(574)
-  expect(finish.x).toBeLessThan(569)
+  expect(samples[12]!.x).toBeGreaterThan(605)
+  expect(finish.x).toBeLessThan(600)
   expect(finish.guard).toBe(true)
   expect(finish.hp).toBe(100)
   expect(finish.chasing).toBeGreaterThanOrEqual(2)
-  // 近づくにつれて、奥から手前へ読みが変わる。
-  const heard = (place: string) => samples.findIndex((s) => s.text?.startsWith(place))
-  const far = heard('右奥'),
-    close = heard('右手前')
-  expect(far).toBeGreaterThanOrEqual(0)
-  expect(close).toBeGreaterThan(far)
+  // 真横から近づかれ、退いた後は手前で読める。
+  expect(samples.some((s) => s.text?.startsWith('左・'))).toBe(true)
+  expect(finish.text).toMatch(/^左手前/)
   expect(samples.slice(18).every((s) => !!s.text)).toBe(true)
 })

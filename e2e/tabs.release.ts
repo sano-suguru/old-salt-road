@@ -71,7 +71,7 @@ test('配布版の二つのタブで同じ枠を進め、競合した旅を書�
   await click(slot(page, 1), '新しい世界を作る')
   await page.getByLabel('シード').fill('518')
   await click(page, '従士')
-  await click(page, '石橋村へ')
+  await click(page, 'アルブルック村へ')
   await expect(page.locator('#hud')).toBeVisible({ timeout: 60000 })
   await page.keyboard.press('Escape')
   await expect(page.locator('#menu h2')).toHaveText('一時停止')

@@ -6,6 +6,7 @@ import { hallowed } from './going'
 import { contact } from './contacts'
 import { distance, pos, sound, uid, type Actor, type Game, type Pos } from './model'
 import { human, living } from './strikes'
+import { knows } from './folk'
 
 const vigour: Record<string, number> = { 歩く死者: 60, 這う死者: 32, 走る死者: 44, 元衛兵: 80 }
 // 流れ着いた死者が同時に歩ける数。負荷の測定で決めた上限。
@@ -118,6 +119,8 @@ function forget(g: Game) {
 }
 
 const waves = [3600, 4 * 3600, 7 * 3600]
+// 煙が止まると、煙を目印に来る者が減る。
+const drawn = (g: Game) => (knows(g, 'end-furnace') ? waves.slice(0, 1) : waves)
 export function advanceDead(g: Game) {
   for (const a of g.actors) {
     if (a.hp > 0 || (!a.vigil && !a.pyre)) continue
@@ -147,7 +150,7 @@ export function advanceDead(g: Game) {
     if (g.time >= from + 1800 + chance(g, a.id, 'rise') * 8 * 3600) rise(g, a)
   }
   // 最初の晩は流れて来ない。
-  const passed = waves.filter((t) => g.time >= from + t).length
+  const passed = drawn(g).filter((t) => g.time >= from + t).length
   const wave = night * 3 + passed - 1
   if (night < 1 || !passed || (g.arrivals ?? -1) >= wave) return
   g.arrivals = wave

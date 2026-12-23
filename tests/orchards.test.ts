@@ -4,7 +4,7 @@ import { orchard, checkGatheringSites } from '../src/world/orchards'
 import { checkInlets } from '../src/world/inlets'
 import { centre } from '../src/world/terrain'
 import { relocate } from '../src/world/space'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 import { checkOrchards } from './gather'
 
 test('六つの違う水場と果樹。木と剪定枝の抽選は互いの順序によらない', () => {

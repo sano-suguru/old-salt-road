@@ -22,8 +22,8 @@ test('教会西の段丘から土へ矢を射て坂下で拾う', async ({ page 
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
   await click('弓兵')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 60000 })
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
   const run = async (frames: number) => {
     // oxlint-disable-next-line no-await-in-loop

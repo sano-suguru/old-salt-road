@@ -226,7 +226,11 @@ function dive(g: Game, a: Actor, f: Flight, targets: Target[], hit: Strike) {
     const t = z <= standing ? 0 : (z - standing) / (z - z1)
     const start = between(a, end, t)
     for (const b of targets) {
-      if (b === a || !b.hp || ('name' in b && (b.z || b.name === '鬼火' || b.name === '渡守の馬')))
+      if (
+        b === a ||
+        !b.hp ||
+        ('name' in b && (b.z || b.name === '鬼火' || b.name === 'マティスの馬'))
+      )
         continue
       const enter = contact(start, end, b, r + 0.3)
       if (enter > 1) continue

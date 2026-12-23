@@ -1,3 +1,4 @@
+import { isFolk } from '../src/game/folk'
 import { fromLot } from '../src/world/frontage'
 import { line } from '../src/world/line'
 import { beside, plan } from './stroll'
@@ -419,7 +420,7 @@ export function checkValley(count: number) {
       for (const { name, count: n } of ecology.species)
         assert.equal(g.actors.filter((a) => a.name === name).length, n)
       assert.equal(
-        g.actors.every((a) => distance(a, g.spawn) >= 20),
+        g.actors.every((a) => a.hp <= 0 || isFolk(a.name) || distance(a, g.spawn) >= 20),
         true,
       )
       assert.equal(

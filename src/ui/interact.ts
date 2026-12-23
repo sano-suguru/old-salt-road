@@ -25,6 +25,8 @@ import {
 import { door, hasKey, latchHint, stairs, targets, waterEdge } from '../game/simulation'
 import { transport } from '../game/transport'
 import { restless } from '../game/wake'
+import { mournable } from '../game/ending'
+import { isFolk, witness } from '../game/folk'
 import { barrier, gap, addProp, focusPoint } from '../world/space'
 
 export function reach(g: Game) {
@@ -44,10 +46,10 @@ export function reach(g: Game) {
     (a) =>
       distance(a, p) < 1.5 &&
       (a.hp > 0
-        ? ['車大工', '渡守', '炭焼き'].includes(a.name)
+        ? isFolk(a.name)
         : (a.name === '兎' && remains(g, a)) ||
           a.items.length ||
-          ((restless(a) || a.vigil || a.pyre) && remains(g, a))) &&
+          ((restless(a) || a.vigil || a.pyre || mournable(g, a)) && remains(g, a))) &&
       !barrier(g, p, a, 'sight'),
   )
   // 桟橋は足元の標識。舟が手の届く位置にあるときは短押しで舟を調べる。
@@ -265,7 +267,11 @@ export function choices(g: Game, t: Prop | Actor, open: (box: Prop) => void) {
         if (s.item === 'flask' && s.water && s.dirty) list.push(waterChoice(g, t, s.id))
     }
     if (t.kind === 'stairs') offer('通り抜ける', () => stairs(g, t))
-    if (t.kind === 'sign') offer(signAction(t), () => notify(g, inspect(g, t)))
+    if (t.kind === 'sign')
+      offer(signAction(t), () => {
+        witness(g, t.id)
+        notify(g, inspect(g, t))
+      })
     list.push(...transport(g, t))
     const shaft = t.items[0]
     const recovery = shaftAction(t)

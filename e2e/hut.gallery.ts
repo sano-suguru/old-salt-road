@@ -17,8 +17,8 @@ test('自作小屋の壁際に寝具を作り、帰還先を決める', async ({
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
   await click('工兵')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 45000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 45000 })
   await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 60000))
   // 3×3の壁と床まで用意する。確認対象の寝具は資材を持ってBから設置する。
   const eye = await page.evaluate(async () => {

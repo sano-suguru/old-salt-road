@@ -4,7 +4,7 @@ import { bluff } from '../src/view/bluffs'
 import { Paint } from '../src/view/paint'
 import { mat, palette, size } from '../src/view/palette'
 import { scarp } from '../src/world/elevation'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 function points(p: Paint) {
   const result = []

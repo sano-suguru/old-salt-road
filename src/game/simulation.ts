@@ -96,6 +96,7 @@ function fall(g: Game, at: Pos) {
     angle: p.angle,
     diedAt: g.time,
     items: [],
+    ...(p.sealed ? { laid: 'candle' as const } : {}),
   })
 }
 function die(g: Game) {

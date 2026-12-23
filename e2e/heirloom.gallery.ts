@@ -21,7 +21,7 @@ test('寝具の頭上で屋根が落ち、死亡袋から手斧と資材を取�
   await page.getByLabel('シード').fill('518')
   await act('工兵')
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
-  await act('石橋村へ')
+  await act('アルブルック村へ')
   await expect(page.locator('#hud')).toBeVisible({ timeout: 60000 })
   await seasoned(page)
   const setup = await page.evaluateHandle(async () => {
@@ -150,9 +150,9 @@ test('寝具の頭上で屋根が落ち、死亡袋から手斧と資材を取�
   await expect(page.locator('#hud')).toBeVisible({ timeout: 60000 })
   expect(await setup.evaluate(({ g }) => g !== window.road)).toBe(true)
   await frame()
-  await expect(page.locator('#world')).toHaveAttribute('aria-label', /^石橋村/)
+  await expect(page.locator('#world')).toHaveAttribute('aria-label', /^アルブルック村/)
   await key('m')
-  await expect(page.locator('.map-home')).toHaveText('石橋村　地上')
+  await expect(page.locator('.map-home')).toHaveText('アルブルック村　地上')
   await photo('new-home')
   const saved = await page.evaluate(() => {
     const g = window.road

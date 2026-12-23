@@ -13,7 +13,7 @@ const period = Number(process.env.OSR_TICKS ?? 12000)
 if (!Number.isInteger(period) || period < 300 || period % 300)
   throw new Error('OSR_TICKS は正の300の倍数')
 for (const [name, seed, x, y, loud] of [
-  ['石橋村', 518, 510, 1510, false],
+  ['アルブルック村', 518, 510, 1510, false],
   ['農家', 3456, 511, 1502, false],
   ['道中', 106, 1120, 585, false],
   ['砦', 71, 1480, 390, true],

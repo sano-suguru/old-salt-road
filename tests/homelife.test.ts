@@ -34,7 +34,7 @@ function village(g: Game, day: number, practice: boolean, retained: Retained) {
   function plots(kind: Prop['kind']) {
     return g.props.filter((b) => b.kind === kind && b.id.startsWith('D-town-'))
   }
-  const traders = g.actors.filter((a) => ['車大工', '炭焼き', '渡守'].includes(a.name))
+  const traders = g.actors.filter((a) => ['ベルタ', 'ヨースト', 'マティス'].includes(a.name))
   let metres = 0
   const idle = { x: 0, y: 0, guard: false, attack: false, push: false, run: false, aim: g.spawn }
   function fail(reason: string): never {
@@ -290,7 +290,7 @@ function village(g: Game, day: number, practice: boolean, retained: Retained) {
 it.runIf(!!mode)(
   returned
     ? '遠征と帰宅後を合わせて30日暮らす'
-    : '石橋村で一か月暮らし、商人と装備を失ってから立て直す',
+    : 'アルブルック村で一か月暮らし、商人と装備を失ってから立て直す',
   () => {
     const practice = mode === 'practice'
     if (practice && returned) throw Error('遠征からの再開は OSR_HOME で最終日を指定')

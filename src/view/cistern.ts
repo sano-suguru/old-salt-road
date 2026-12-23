@@ -2,7 +2,7 @@ import type { Prop } from '../game/model'
 import { mat, noise } from './palette'
 import { type Paint, tau, tone, white, beam, wood, cream, oak, iron } from './paint'
 
-// 炭焼きの割板、砦の石板、銅山の継いだ銅板、村の焼瓦、町の釉瓦、葦原の茅。
+// 炭焼きの割板、砦の石板、クプファー鉱山の継いだ銅板、村の焼瓦、町の釉瓦、リート沼の茅。
 // 汲み口の大きさと横木はどの土地でも同じ形にする。
 type Source = { stone: number; roof: number; skin: number; rim: number }
 const village: Source = { stone: 0xc5b48d, roof: 0xc0562c, skin: mat.tile, rim: 0xe5be8c }

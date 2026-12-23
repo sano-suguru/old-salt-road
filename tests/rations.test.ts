@@ -5,7 +5,7 @@ import { parse } from '../src/save/check'
 import { distribute, furnish, stockBlocks } from '../src/world/interiors'
 import { at } from '../src/world/terrain'
 import { checkRations } from './rations'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 test('通り沿いの二軒を残して遠い区画を分け、端数は一組に留める', () => {
   const rooms = [0, 17].flatMap((y) =>

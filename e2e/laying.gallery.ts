@@ -28,8 +28,8 @@ test('井戸から農家を経て納屋へ歩き、運んだ板を置いた格�
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
   await click('工兵')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 60000 })
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
   await seasoned(page)
   const well = await page.evaluate(
@@ -44,7 +44,12 @@ test('井戸から農家を経て納屋へ歩き、運んだ板を置いた格�
   expect(
     await page.evaluate(() => window.road.player.items.find((s) => s.item === 'flask')?.water),
   ).toBe(4)
-  // 略奪された農家で、表の戸は破られている。
+  // ティルの納屋の戸は閉まっている。
+  await walk(page, { x: 524, y: 1513.95 }, { near: 0.15 })
+  await go(1)
+  await expect(page.locator('#prompt')).toContainText('板戸を開ける')
+  await key('e')
+  await go(14)
   await walk(page, await front(page, 'D-h1-35'), { near: 0.15 })
   await key('r')
   await key('e')

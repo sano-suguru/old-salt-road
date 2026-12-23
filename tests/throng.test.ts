@@ -6,7 +6,7 @@ import { depthOf, lotPoint } from '../src/world/frontage'
 import { line } from '../src/world/line'
 import { toRoad } from '../src/world/clusters'
 import { barrier, cartRadius, inside } from '../src/world/space'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 const people = (g: Land, h: House) => {
   const zone = h.id[0]! + '-dead'
@@ -83,12 +83,12 @@ function pass(id: string, side: number, run: boolean, late = false) {
   return { g, h, first, chase, again, from }
 }
 
-test('林の小屋の前を歩けば気付かれず、走ると軒先の者に加えて裏の者にも追われる', () => {
-  const calm = pass('A-h11', 1, false)
+test('鉱山の炉屋の前を歩けば気付かれず、走ると軒先の者に加えて裏の者にも追われる', () => {
+  const calm = pass('C-h14', -1, false)
   expect(calm.chase.size).toBe(0)
   expect(calm.g.player.hp).toBe(100)
   expect(distance(calm.g.player, calm.from)).toBeLessThan(0.15)
-  const sprint = pass('A-h11', 1, true)
+  const sprint = pass('C-h14', -1, true)
   expect(sprint.first.length).toBeGreaterThan(3)
   const door = lotPoint(sprint.h, 0, depthOf(sprint.h) / 2 + 0.7)
   const land = valley518()

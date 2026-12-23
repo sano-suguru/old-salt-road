@@ -4,7 +4,7 @@ import { Framing } from '../src/view/framing'
 import { barrier, blocked } from '../src/world/space'
 import { at } from '../src/world/terrain'
 import { start } from './journey'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 function settle(view: Framing, g: Game, ticks = 200) {
   for (let i = 0; i < ticks; i++) {

@@ -3,7 +3,7 @@ import { between, contact, entry } from './airspace'
 import { distance, type Actor, type Game, type Player, type Pos, type Prop } from './model'
 import { forward, within } from './strikes'
 
-export const eligible = (a: Actor) => a.hp > 0 && a.name !== '渡守の馬' && a.name !== '鬼火'
+export const eligible = (a: Actor) => a.hp > 0 && a.name !== 'マティスの馬' && a.name !== '鬼火'
 export const radius = (a: Actor) =>
   a.name === '首のない軍馬' ? 0.6 : a.name === '納骨堂の巨人' ? 0.8 : 0.3
 type Target = Actor | Player

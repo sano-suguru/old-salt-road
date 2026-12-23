@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 import { start } from './journey'
 import { use } from '../src/game/items'
 import { waterOption } from '../src/ui/interact'

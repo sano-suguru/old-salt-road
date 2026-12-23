@@ -133,7 +133,7 @@ test('視認後に閉じた木戸を遠くで破らず、目の前の住民に�
   const resident: Actor = {
     ...at(511, 1510),
     id: 'prey',
-    name: '炭焼き',
+    name: 'ヨースト',
     hp: 60,
     home: at(511, 1510),
     angle: 0,

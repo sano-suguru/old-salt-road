@@ -11,7 +11,7 @@ import { Paint } from '../src/view/paint'
 import { prop } from '../src/view/props'
 import { blocked } from '../src/world/space'
 import { at } from '../src/world/terrain'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 function startOver() {
   const g = start(valley518(), 518, '工兵')

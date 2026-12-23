@@ -5,7 +5,7 @@ import { drive, transport } from '../src/game/transport'
 import { checkRoadside } from '../src/world/itinerary'
 import { at } from '../src/world/terrain'
 import { blocked, nearby, relocate } from '../src/world/space'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 for (const id of ['AB', 'BC']) {
   const key = 'road-' + id + '-4-'
@@ -70,7 +70,7 @@ for (const id of ['AB', 'BC']) {
   test(id + 'の道標で積荷の迂回先を示し、岩が抜け落ちたら生成を止める', () => {
     const g = valley518()
     expect(g.props.find((b) => b.id === key + 'sign')!.name).toContain(
-      id === 'AB' ? '荷車は町へ' : '荷車は葦原へ',
+      id === 'AB' ? '荷車は町へ' : '荷車はリート沼へ',
     )
     const rock = g.props.find((b) => b.id === key + 'ridge1-0')!
     rock.hp = 0

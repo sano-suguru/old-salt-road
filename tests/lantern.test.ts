@@ -5,7 +5,7 @@ import { Paint } from '../src/view/paint'
 import { mat } from '../src/view/palette'
 import { prop } from '../src/view/props'
 import { weather } from '../src/view/weather'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 function well() {
   const g = start(valley518(), 518, '従士')

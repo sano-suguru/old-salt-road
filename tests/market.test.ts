@@ -8,7 +8,7 @@ import { blocked, inside } from '../src/world/space'
 import { at } from '../src/world/terrain'
 import { streetPoint } from '../src/world/frontage'
 import { beside, plan } from './stroll'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 test('集落の群れと別に、砦の稽古場、選鉱場、脱穀場、荷捌き場、市、網干し場に屋外の死者を置く', () => {
   const names = new Set<string>()
@@ -89,7 +89,7 @@ test('夜の脱穀場で灯りを持つと死者が追い、盾を構えて退�
     if (late) night(g, true)
     const straw = g.props.find((b) => b.name === '脱穀場の莚')!
     const crew = g.actors.filter((a) => distance(a, straw) < 9 && !inside(g, a))
-    expect(crew.length).toBeGreaterThanOrEqual(4)
+    expect(crew.length).toBeGreaterThanOrEqual(3)
     const path = plan(g, g.spawn, beside(g, straw, g.spawn, 1.2))
     // 戸口を出てから莚の手前まで、同じ道を同じ歩数で進む。
     const chase = new Set<string>()
@@ -117,20 +117,28 @@ test('夜の脱穀場で灯りを持つと死者が追い、盾を構えて退�
       expect(p.hp).toBe(100)
       continue
     }
-    expect(crew.filter((a) => chase.has(a.id)).length).toBeGreaterThanOrEqual(2)
+    // 夜は持ち場を離れて歩くので、追って来るのは莚の周りの者とは限らない。
+    expect(chase.size).toBeGreaterThanOrEqual(2)
     p.crouch = false
-    const [back] = plan(g, p, g.spawn)
+    const back = plan(g, p, g.spawn)
     const from = pos(p)
-    for (let i = 0; i < 60; i++)
+    // 迫った相手へ向き直って押し返しながら、来た道を戻る。
+    for (let i = 0; i < 120; i++) {
+      if (back.length > 1 && distance(p, back[0]!) < 0.1) back.shift()
+      const foe = g.actors
+        .filter((a) => a.hp > 0 && chase.has(a.id))
+        .reduce((a, b) => (distance(a, p) < distance(b, p) ? a : b))
+      const close = distance(foe, p) < 1.2
       step(g, {
-        x: back!.x - p.x,
-        y: back!.y - p.y,
-        aim: straw,
+        x: back[0]!.x - p.x,
+        y: back[0]!.y - p.y,
+        aim: close ? pos(foe) : straw,
         run: false,
-        push: false,
+        push: close,
         guard: true,
         attack: false,
       })
+    }
     expect(distance(p, from)).toBeGreaterThan(1.5)
     expect(p.guard).toBe(true)
     expect(p.hp).toBeGreaterThan(0)

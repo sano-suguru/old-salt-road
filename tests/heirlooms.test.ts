@@ -12,7 +12,7 @@ test('死亡の次の tick でNPCのアイテムが移動しても、死亡時�
   const expired = g.time - 2,
     soon = g.time + 1.6
   const trader = g.actors[0]!
-  trader.name = '炭焼き'
+  trader.name = 'ヨースト'
   trader.x += 2
   trader.diedAt = soon - 48 * 3600
   trader.items.push(stack('stone', 'whetstone'))

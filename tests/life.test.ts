@@ -198,7 +198,7 @@ test('製材の中断、再開と遠隔での完成。板3枚を手に取れる�
 
 test('朝の交換は一度だけ。足元の板と持ち板を合わせ、危険時に取り消す', () => {
   const g = village()
-  const tr = actor(g, '車大工')
+  const tr = actor(g, 'ベルタ')
   const boards = prop(g, 'bag', '荷')
   boards.items = [stack('plank1', 'plank')]
   g.player.items.push({ ...stack('plank2', 'plank', 2), slot: 'hand' })
@@ -318,8 +318,8 @@ test('解体を翌日に回した兎の再生は解体から36時間後、巣と
 })
 
 for (const [name, item, price] of [
-  ['渡守', 'bread', '1.70'],
-  ['炭焼き', 'cooked', '1.20'],
+  ['マティス', 'bread', '1.70'],
+  ['ヨースト', 'cooked', '1.20'],
 ] as const)
   test(name + '　食品が傷むと足元から払うため、同じ重量のまま確定しない', () => {
     const g = village()
@@ -353,7 +353,7 @@ for (const [name, item, price] of [
   })
 test('手近な木箱や荷台から勝手に払わず、袋の空きや所有者が変わったときに持ち直す', () => {
   const g = village()
-  const owner = actor(g, '渡守')
+  const owner = actor(g, 'マティス')
   const box = prop(g, 'crate', '木箱')
   box.x++
   box.items = [stack('meal', 'bread')]

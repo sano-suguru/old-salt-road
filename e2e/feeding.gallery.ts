@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import { withCaptions, test } from './turn'
 
-test('石橋村の墓標の間で押し返し、食事を再開する音を聞く', async ({ page }, info) => {
+test('アルブルック村の墓標の間で押し返し、食事を再開する音を聞く', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
   await withCaptions(page)
@@ -12,7 +12,7 @@ test('石橋村の墓標の間で押し返し、食事を再開する音を聞�
   await page.getByLabel('シード').fill('518')
   await click('従士')
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
-  await click('石橋村へ')
+  await click('アルブルック村へ')
   await expect(page.locator('#hud')).toBeVisible({ timeout: 60000 })
   await page.evaluate(async () => {
     const { wound } = await import('../src/game/strikes.ts')

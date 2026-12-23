@@ -70,6 +70,8 @@ function nextDoor(g: Land, a: Front, b: Front) {
   return stops.every((p, i) => !i || pass(g, stops[i - 1]!, p))
 }
 
+// 五人の住民がいる家は、荒らされず、住人も去っていない。
+export const inhabited = ['D-h2', 'D-h1', 'A-h1', 'E-h0', 'F-h0']
 // 実際の戸から求めた一段目だけ配分を変え、乱数の生値から全棟を照合する。
 export function checkCorners(g: Land, seed: number, raids: House[]) {
   const entries = frontages(g)
@@ -80,7 +82,8 @@ export function checkCorners(g: Land, seed: number, raids: House[]) {
     const { h, d } = entry
     const area = h.id[0]!
     const center = centers.get(area)!
-    const fixed = h.id === 'D-h0' || h.name === '教会' || h.name === '施療棟'
+    const fixed =
+      h.id === 'D-h0' || h.name === '教会' || h.name === '施療棟' || inhabited.includes(h.id)
     const hunter = h.id === 'A-h2'
     if (entry === center) assert(!fixed && !hunter && !h.id.endsWith('-h0'), '中心の制約 ' + h.id)
     const close = !fixed && !hunter && entry !== center && nextDoor(g, center, entry)

@@ -1,7 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
 import { test } from './turn'
-test('石橋村での軽装、構え、着替えと再出発', async ({ page }, info) => {
+test('アルブルック村での軽装、構え、着替えと再出発', async ({ page }, info) => {
   await page.goto('/e2e/poses.ts')
   const shots = await page.evaluate(async () => {
     const { generate } = await import('../src/world/land.ts')
@@ -59,7 +59,7 @@ test('石橋村での軽装、構え、着替えと再出発', async ({ page }, 
   )
 })
 
-test('石橋村で鉄槌を運んで打つ', async ({ page }, info) => {
+test('アルブルック村で鉄槌を運んで打つ', async ({ page }, info) => {
   await page.goto('/e2e/poses.ts')
   const frames = await page.evaluate(async () => {
     const { generate } = await import('../src/world/land.ts')

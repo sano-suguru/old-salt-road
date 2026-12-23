@@ -4,7 +4,7 @@ import { cosB, sinB } from '../src/view/projection'
 import { start } from './journey'
 import { Paint } from '../src/view/paint'
 import { prop, prune } from '../src/view/props'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 // 実の色。夏の実とそれ以外。
 const red = new Set([0x8d3b21, 0x8a231b])
