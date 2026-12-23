@@ -1,6 +1,8 @@
+import { landmarks } from './landmarks'
+import { scatter } from './alarms'
 import { landingPaths, towShed, trails, watchHut } from './marsh'
 import { tavernId, tavernSteps } from './tavern'
-import { depthOf, faceOf, frontWidth, lotPoint, sideways } from './frontage'
+import { depthOf, frontWidth, lotPoint, sideways } from './frontage'
 import { settle } from './settlement'
 import { meadow } from './meadow'
 import { connected, neighborhood } from './corners'
@@ -11,7 +13,7 @@ import { rampart, checkRampart } from './rampart'
 import { lanes, checkLanes } from './lanes'
 import { clusters, checkClusters, gather } from './clusters'
 import { masonry } from './masonry'
-import { ambush, ambushRole, checkAmbush, sleepers } from './ambush'
+import { ambush, ambushRole, checkAmbush, sleepers, hide } from './ambush'
 import { shelters, lodging } from './shelter'
 import { monuments } from './monuments'
 import { ruins } from './ruins'
@@ -310,9 +312,9 @@ function placeRegion(
     if (name === '農家') {
       // 屋内の収納と予備包帯の候補が決まってから、裏木戸の脇に屋外の木箱を置く。
       // 食器棚と同じ家の予算で配るが、屋根や地図の入室判定には含めない。
-      const spot = lotPoint(h, -2, -depthOf(h) / 2 - 0.5)
+      const heap = lotPoint(h, -2, -depthOf(h) / 2 - 0.5)
       const turned = sideways(h)
-      const pile = put('crate', '薪置き', spot.x, spot.y, turned ? 0.56 : 1.4, turned ? 1.4 : 0.56)
+      const pile = put('crate', '薪置き', heap.x, heap.y, turned ? 0.56 : 1.4, turned ? 1.4 : 0.56)
       pile.id = h.id + '-fuel'
       room.containers.push(pile)
     }
@@ -543,7 +545,6 @@ function placeRegion(
   const occupied = new Set<House>()
   if (den) occupied.add(den)
   const overflow: { actor: Actor; home: House }[] = []
-  const roomPoint = (h: House) => (h.history === 'intact' ? lotPoint(h, 0, -1.5) : pos(h))
   for (let i = 0; i < spec.undead; i++) {
     const id = area + '-dead' + i
     const type = draw(id, 'type')
@@ -614,15 +615,13 @@ function placeRegion(
   return {
     center: houses[centreIndex]!,
     neighbors: [...neighbors].map((i) => houses[i]!),
-    vacant: vacant.map((v) => ({
-      ...local(v.x, v.y),
-      w: v.w,
-      h: v.h,
-      face: v.face,
-      reach: v.reach,
-    })),
+    vacant: vacant.map(({ x, y, w, h, face, reach }) =>
+      Object.assign(local(x, y), { w, h, face, reach }),
+    ),
   }
 }
+
+const roomPoint = (h: House) => (h.history === 'intact' ? lotPoint(h, 0, -1.5) : pos(h))
 
 function settleActors(g: Land, reserved: Set<Actor>) {
   const placed: Actor[] = []
@@ -750,6 +749,9 @@ export function create(seed: number) {
     seed,
     draft.vacant.map((vacant, i) => ({ area: design.regions[i]!.id, vacant })),
   )
+  hide(g, seed)
+  scatter(g, seed)
+  landmarks(g, seed)
   towerRemains(g)
   checkClusters([...groups, ...facilities])
   checkGatheringSites(g)
@@ -764,14 +766,5 @@ export function create(seed: number) {
   checkInlets(g)
   checkRoadside(g)
   checkRampart(g)
-  if ((globalThis as { osrDraft?: boolean }).osrDraft)
-    return {
-      land: g,
-      raids,
-      groups,
-      facilities,
-      metrics: {} as ReturnType<typeof survey>,
-      lengths: [],
-    }
   return { land: g, raids, groups, facilities, metrics: survey(g), lengths: checkPassages(g) }
 }

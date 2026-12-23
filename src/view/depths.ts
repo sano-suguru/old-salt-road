@@ -1,6 +1,5 @@
-import type { Game, Pos, Prop } from '../game/model'
+import type { Pos, Prop } from '../game/model'
 import { solid, stubs, wing } from '../world/depths'
-import { figure } from './figures'
 import { mat, noise } from './palette'
 import { type Paint, beam, dark, iron, oak, tau, tone, wood } from './paint'
 import { fire } from './weather'
@@ -22,14 +21,7 @@ const tall = 2.7
 
 export const deep = (b: Prop) => b.floor < 0 && b.id.startsWith('under-')
 
-export function depths(
-  bg: Paint,
-  p: Paint,
-  g: Game,
-  origin: Pos,
-  visible: Prop[],
-  rebuild: boolean,
-) {
+export function depths(bg: Paint, p: Paint, origin: Pos, visible: Prop[], rebuild: boolean) {
   const mark = visible.find(deep)
   if (!mark) return
   const area = mark.id.split('-')[1]!
@@ -45,8 +37,10 @@ export function depths(
   }
   for (const b of visible) {
     if (!deep(b) || !b.hp) continue
-    if (b.name === '遺体') lying(p, g, b)
-    else if (rebuild && (b.kind === 'sign' || (b.kind === 'stone' && b.name !== '石壁')))
+    if (
+      rebuild &&
+      ((b.kind === 'sign' && b.name !== '遺体') || (b.kind === 'stone' && b.name !== '石壁'))
+    )
       piece(bg, b, area)
     if (b.name === '地下の炉') hearth(p, b)
   }
@@ -237,27 +231,6 @@ function candles(p: Paint, x: number, y: number) {
     p.box(x + noise(k, y) * 0.5 - 0.22, y + noise(x, k) * 0.4 - 0.2, 0, 0.09, 0.09, h, wax)
   }
   p.box(x + 0.04, y, 0, 0.1, 0.1, 0.27, wax)
-}
-
-// 起き上がらない遺体。人物と同じ体を、倒れた姿勢のまま描く。
-function lying(p: Paint, g: Game, b: Prop) {
-  const seed = noise(b.x, b.y)
-  figure(
-    p,
-    g,
-    {
-      id: b.id,
-      name: b.id === 'under-D-x0' ? '黒衣の遺体' : '歩く死者',
-      hp: 0,
-      x: b.x,
-      y: b.y,
-      floor: b.floor,
-      home: b,
-      angle: seed * tau,
-      items: [],
-    },
-    true,
-  )
 }
 
 function hearth(p: Paint, b: Prop) {

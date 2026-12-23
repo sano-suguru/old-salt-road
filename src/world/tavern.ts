@@ -1,4 +1,4 @@
-import { type Land, pos } from '../game/model'
+import type { Land } from '../game/model'
 import { InvalidLayout } from './alternative'
 import { path } from './approach'
 import { arm, at, centre } from './terrain'

@@ -1,3 +1,4 @@
+import { drag, tread as snap } from './going'
 import { traceStep } from '../world/footpath'
 import { inWay, inReach } from './clearance'
 import { standing } from './roofline'
@@ -212,7 +213,8 @@ function walk(g: Game, input: Controls) {
   if (p.ride) drive(g, dx, dy, input.push)
   else if (canMove) {
     const speed =
-      (run ? 4.3 : (p.crouch ? 1.2 : 2.2) * (p.slow ? 0.65 : 1) * (p.leg ? 0.6 : 1)) / 30
+      ((run ? 4.3 : (p.crouch ? 1.2 : 2.2) * (p.slow ? 0.65 : 1) * (p.leg ? 0.6 : 1)) * drag(g)) /
+      30
     move(g, p, dx * speed, dy * speed)
     if (occupied(g, p, before)) Object.assign(p, before)
   }
@@ -232,6 +234,7 @@ function walk(g: Game, input: Controls) {
     if (wet) p.wet = Math.min(100, p.wet + 1)
     const noise = sound(g, p, wet ? '水音' : '足音', r)
     if (!wet) tread(g, noise, before)
+    if (!p.floor) snap(g)
   }
   return before
 }

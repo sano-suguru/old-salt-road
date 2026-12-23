@@ -2,6 +2,7 @@ import { barrier, blocked, nearby } from '../world/space'
 import { chapel } from '../world/church'
 import { inside, mapVersion } from '../world/district'
 import { worldRoll } from '../world/random'
+import { exposure, hallowed } from './going'
 import { hourOf, nightOf } from './hours'
 import { lures } from './lures'
 import { distance, type Actor, type Game, type Player, type Pos } from './model'
@@ -54,11 +55,12 @@ export function roused(a: Actor) {
   return !!(a.search || c?.quarry || c?.aggressor)
 }
 // 昼の死者が振り向く間合い。背後からと、死者の歩き方を真似た時は近くを通れる。
-export function tolerance(a: Actor, b: Player | Actor) {
+export function tolerance(g: Game, a: Actor, b: Player | Actor) {
   let reach = within(a, b, a.angle, 120) ? 2.7 : 1.7
   if ('job' in b) {
     if (b.mimic && b.crouch && !b.guard && !b.windup) return reach * 0.45
     if (b.crouch) reach *= 0.8
+    reach *= exposure(g)
     if (b.running) reach += 1.6
     if (b.guard || b.windup) reach += 0.8
   }
@@ -66,7 +68,7 @@ export function tolerance(a: Actor, b: Player | Actor) {
 }
 export function disturbed(g: Game, a: Actor, actors: Actor[]) {
   const near = (b: Player | Actor) =>
-    b.hp > 0 && distance(a, b) <= tolerance(a, b) && !barrier(g, a, b, 'sight')
+    b.hp > 0 && distance(a, b) <= tolerance(g, a, b) && !barrier(g, a, b, 'sight')
   if (near(g.player)) return g.player
   return actors.find((b) => living(b) && near(b))
 }
@@ -125,7 +127,7 @@ function gathering(g: Game, a: Actor) {
       y: (y + 0.5) * herd + Math.sin(dir) * far,
       floor: a.floor,
     }
-    if (!blocked(g, point, 0.6) && !inside(g, point)) found = point
+    if (!hallowed(point) && !blocked(g, point, 0.6) && !inside(g, point)) found = point
   }
   memory.set(key, found)
   return found

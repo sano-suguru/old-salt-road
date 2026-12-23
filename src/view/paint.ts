@@ -22,6 +22,8 @@ export type Camera = {
   // 設定で選ぶ攻撃範囲の表示、広げた視界の角度、暗部の明るさ。
   warnings?: boolean
   wider?: number
+  // 大きな建物の前で引いている間は、輪郭の分かる距離まで見せる。
+  distant?: boolean
   bright?: number
   // 正気の揺らぎと、倍率を変えた直後の溶暗の残り。
   dread?: number

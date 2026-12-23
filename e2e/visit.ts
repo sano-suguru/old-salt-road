@@ -69,13 +69,15 @@ export function visit(args: string[], draft = false) {
       wear: { type: 'string', default: '' },
       reveal: { type: 'boolean', default: false },
       low: { type: 'boolean', default: false },
+      // 建物の前や廊下での構図まで含めて写す。
+      frame: { type: 'boolean', default: false },
       floor: { type: 'string', default: '' },
     },
   })
   if (!positionals.length) throw Error('例　pnpm sketch D-town-0@4,1 D-town-1 --angle=30,210')
   const targets = positionals.map(target)
   const angles = list(v.angle, [30, 120, 210, 300])
-  const scales = list(v.scale, [10, 14, 20, 24, 32, 40, 64, 96])
+  const scales = list(v.scale, [10, 14, 16, 20, 24, 32, 40, 64, 96])
   const max = draft ? 4 : 48
   if (targets.length * angles.length * scales.length > max) throw Error('一度に' + max + '画面まで')
   const job = (['従士', '弓兵', '工兵', '修道騎士'] as const).find((j) => j === v.job)
@@ -91,6 +93,7 @@ export function visit(args: string[], draft = false) {
     weather,
     hour: number(v.hour, 0, 23.999),
     low: v.low,
+    frame: v.frame,
     floor: v.floor ? number(v.floor, -2, 0) : undefined,
     face: number(v.face, -360, 360),
     reveal: v.reveal,

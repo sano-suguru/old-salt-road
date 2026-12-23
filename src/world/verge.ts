@@ -1,5 +1,6 @@
 import design from '../../data/design.json'
 import { distance, pos, region, type Land, type Prop, type Actor } from '../game/model'
+import { biome } from './biome'
 import { InvalidLayout } from './alternative'
 import { line, clear, offset } from './line'
 import { worldRoll } from './random'
@@ -79,6 +80,7 @@ export function populate(
             const foot = offset(trace, along, 0)
             return (
               region(p) === area &&
+              biome(p.x, p.y) !== 'candles' &&
               !water(p.x, p.y, g.template, g.generatorVersion) &&
               !inside(g, p) &&
               !blocked(g, p, 0.45) &&

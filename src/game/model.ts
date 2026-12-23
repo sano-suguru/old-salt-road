@@ -56,6 +56,8 @@ export type Kind =
   | 'crate'
   | 'sign'
   | 'candle'
+  | 'alarm'
+  | 'mark'
 export type Prop = Pos & {
   keyId?: string
   shaft?: number
@@ -234,6 +236,8 @@ export type Game = Land & {
   until: number
   tolled?: number
   arrivals?: number
+  // 一度だけの出来事のうち、もう調べ終えた場所。
+  happened?: string[]
   hinges?: { id: string; until: number; span: number }[]
 }
 export const distance = (a: Pos, b: Pos) =>

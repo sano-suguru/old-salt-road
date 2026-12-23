@@ -1,5 +1,4 @@
-import { centre } from '../world/terrain'
-import { region, type Prop } from '../game/model'
+import type { Prop } from '../game/model'
 import { type Paint, beam, cream, dark, iron, oak, wood, tone } from './paint'
 import { mat, noise } from './palette'
 

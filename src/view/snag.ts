@@ -45,7 +45,8 @@ export function snag(
   })
   const blocked = gap?.before(x, y) && gap.blocks(x, y, 0.95, thick, 0.75)
   const foot = at(0.24)
-  p.box(x, y, -0.07, thick, thick, blocked ? 0.5 : foot.z + 0.07, color, mat.shake, lean)
+  if (blocked) p.rod(x, y, -0.07, 0, 0, 0.5, thick, color)
+  else p.rod(x, y, -0.07, foot.x - x, foot.y - y, foot.z + 0.07, thick, color)
   if (!blocked) {
     let from = { x, y, z: foot.z }
     for (let i = 1; i <= 3; i++) {

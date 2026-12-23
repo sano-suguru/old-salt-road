@@ -40,6 +40,8 @@ import { advanceFire, begin, flame, exchange, label, mass, stack, work } from '.
 import { toolFor, toolLabel, sameTool, finishWithTool, toolNote } from './tools'
 import { dark, dawn } from './hours'
 import { advanceDead, restless } from './wake'
+import { advanceAlarms } from './alarms'
+import { advanceHappenings, overnight } from './happenings'
 import { advanceMind, advanceWounds } from './wounds'
 import { daybreak } from './wake'
 import { advanceVillage, isThreat, residentActions } from './village'
@@ -935,7 +937,12 @@ export function advanceLife(g: Game, running: boolean, interrupted: boolean) {
   advanceMachines(g)
   advanceVillage(g)
   advanceDead(g)
-  if (!dark(g) && g.time % day < dawn + 1) daybreak(g)
+  if (!dark(g) && g.time % day < dawn + 1) {
+    daybreak(g)
+    overnight(g)
+  }
+  advanceAlarms(g)
+  advanceHappenings(g)
   advanceWounds(g)
   advanceMind(g)
   survival(g, running, interrupted)

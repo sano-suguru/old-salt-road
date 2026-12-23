@@ -40,11 +40,12 @@ export function upright(h: House): House {
   if (!sideways(h)) return h
   let copy = homes.get(h)
   if (!copy) {
-    copy = Object.create(h, {
+    const made: House = Object.create(h, {
       w: { value: h.h, enumerable: true },
       h: { value: h.w, enumerable: true },
       face: { value: faceOf(h) === 0 ? 1 : 3, enumerable: true },
-    }) as House
+    })
+    copy = made
     homes.set(h, copy)
   }
   return copy
@@ -54,12 +55,13 @@ export function uprightProp(h: House, b: Prop): Prop {
   if (!sideways(h)) return b
   let copy = pieces.get(b)
   if (!copy) {
-    copy = Object.create(b, {
+    const made: Prop = Object.create(b, {
       x: { value: h.x - (b.y - h.y), enumerable: true },
       y: { value: h.y + (b.x - h.x), enumerable: true },
       w: { value: b.h, enumerable: true },
       h: { value: b.w, enumerable: true },
-    }) as Prop
+    })
+    copy = made
     pieces.set(b, copy)
   }
   return copy

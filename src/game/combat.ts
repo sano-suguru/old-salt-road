@@ -1,3 +1,4 @@
+import { exposure, hallowed } from './going'
 import { Ranks, separate } from './ranks'
 import { fleeHare } from './hare'
 import { usable, remove } from './inventory'
@@ -237,12 +238,15 @@ function listen(g: Game, a: Actor, sounds: Noise[]) {
   return best
 }
 const maxSight = 14
+const farthest = maxSight * 1.5
 function sees(g: Game, a: Actor, b: Target, scan: Patrol, reach: number) {
   const d = distance(a, b)
-  if (d > maxSight || b.hp <= 0 || a.name === '首のない軍馬') return false
+  if (d > farthest || b.hp <= 0 || a.name === '首のない軍馬') return false
+  // 主人公だけは、立っている地形で見つかる距離が変わる。
+  const clear = 'job' in b && !a.floor ? exposure(g) : 1
   const lit = b.items.some((s) => s.litUntil && s.litUntil > g.time)
   const sight = night(g) || a.floor < 0 ? (lit ? 12 : 6) : maxSight
-  if (d > Math.min(sight, g.weather === '霧' ? 8 : maxSight)) return false
+  if (d > Math.min(sight, g.weather === '霧' ? 8 : maxSight) * (lit ? 1 : clear)) return false
   return (
     (within(a, b, a.angle, 120) ||
       a.combat?.aggressor === b.id ||
@@ -979,6 +983,15 @@ function travel(g: Game, a: Actor, s: Attack, dest: Pos, ranks: Ranks) {
     step = Math.min(speed / 30, distance(a, dest))
   a.angle = angle(a, dest)
   const point = forward(a, a.angle, step)
+  if (human(a) && hallowed(point) && !hallowed(a)) {
+    // 燭の丘の縁で立ち止まり、見ているだけで追って来ない。
+    a.moving = false
+    delete c.quarry
+    delete c.waypoint
+    delete a.search
+    delete a.target
+    return
+  }
   const guard = a.name === '黒騎士'
   // 死体の探索範囲とプレイヤーの追跡範囲を個別に判定する。
   const scavenging = guardsYard(g, a) && c.snack && !c.quarry

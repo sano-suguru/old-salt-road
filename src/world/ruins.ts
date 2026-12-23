@@ -49,7 +49,7 @@ export function ruins(g: Land, seed: number, lots: { area: string; vacant: Vacan
   const placed: Prop[] = []
   const roads = g.roads.map(({ points, cart }) => ({ road: line(points), wide: cart ? 1.9 : 1.15 }))
   const keep = [
-    ...g.actors.filter((a) => !a.floor).flatMap((a) => [a, a.home]),
+    ...g.actors.flatMap((a) => (a.floor ? [] : [a, a.home])),
     ...g.props.flatMap((b) => (b.floor < 0 && b.to ? [b.to] : [])),
     g.spawn,
   ]

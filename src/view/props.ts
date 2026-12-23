@@ -1,3 +1,4 @@
+import { landmark } from './landmarks'
 import { sideways, upright, uprightProp } from '../world/frontage'
 import { headworks } from './headworks'
 import { timber, offcuts } from './stock'
@@ -33,7 +34,6 @@ import { machine } from './mill'
 import { finish } from './roofing'
 import { mat, noise } from './palette'
 import { type Paint, iron, wood, oak, beam, cream, rock, tone } from './paint'
-import {} from './country'
 import { aging } from './country'
 import { wreckage } from './ruins'
 import { snag } from './snag'
@@ -351,6 +351,9 @@ function piece(
     case 'candle':
       if ((b.fuel ?? 0) > g.time)
         taper(p, x, y, b.floor < 0 ? 0.1 : 0.8, Math.min(1, ((b.fuel ?? 0) - g.time) / 43200), b.id)
+      break
+    case 'mark':
+      landmark(p, b, cut)
       break
     case 'well':
       cistern(p, b, cut || obstructing)

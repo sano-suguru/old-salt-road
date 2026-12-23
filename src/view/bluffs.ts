@@ -1,6 +1,6 @@
 import type { Game, Prop } from '../game/model'
 import { nearby } from '../world/space'
-import { tone, type Paint } from './paint'
+import { tone, type Paint, tau } from './paint'
 import { mat, noise } from './palette'
 
 type Corner = [number, number, number]
@@ -390,4 +390,43 @@ export function bluff(p: Paint, g: Game, b: Prop, cut: boolean, hidden?: Readonl
     if (nearbyLedges.size >= (cut ? 8 : 72)) nearbyLedges.delete(nearbyLedges.keys().next().value!)
     nearbyLedges.set(b, { count: p.count - start, data: p.data.slice(start * 28, p.count * 28) })
   }
+}
+
+// 面取りした岩。角の数と割れ方を置き場所ごとに変える。
+export function boulder(
+  p: Paint,
+  x: number,
+  y: number,
+  z: number,
+  radius: number,
+  height: number,
+  salt: number,
+  squash = 0.8,
+  color = 0x8f897c,
+) {
+  const n = radius < 0.3 ? 5 : 7,
+    spin = noise(salt, x) * tau
+  const ring = Array.from({ length: n }, (_, i) => {
+    const a = spin + (i * tau) / n,
+      d = radius * (0.82 + noise(i + salt, y) * 0.36),
+      top = 0.42 + noise(x, i + salt) * 0.26,
+      u = Math.cos(a) * d,
+      v = Math.sin(a) * d * squash
+    return {
+      base: [x + u, y + v, z] as [number, number, number],
+      rim: [x + u * 0.8, y + v * 0.8, z + height * top] as [number, number, number],
+      peak: [x + u * 0.3, y + v * 0.3, z + height * (0.9 + noise(i, salt) * 0.12)] as [
+        number,
+        number,
+        number,
+      ],
+    }
+  })
+  for (const [i, a] of ring.entries()) {
+    const b = ring[(i + 1) % n]!,
+      c = tone(color, 0.74 + noise(i + salt * 3, x) * 0.42)
+    slab(p, a.base, b.base, a.rim, b.rim, tone(c, 0.82), 0)
+    slab(p, a.rim, b.rim, a.peak, b.peak, c, 0)
+  }
+  p.ground(x, y, z + height * 0.93, radius * 0.62, radius * squash * 0.62, color, mat.outcrop, spin)
 }

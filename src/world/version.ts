@@ -27,3 +27,4 @@ export const cordVersion = 23
 export const vergeVersion = 25
 export const woodpileVersion = 26
 export const ruinVersion = 29
+export const alarmVersion = 29

@@ -8,7 +8,7 @@ import { blocked } from './space'
 import { at, water, shoals } from './terrain'
 import { generatorVersion, habitatVersion } from './version'
 
-const levee = 1607
+export const levee = 1607
 const stakes = [2491, 2497, 2508, 2515, 2525, 2535, 2542, 2546, 2556]
 const surface = (g: Land, p: Pos) => water(p.x, p.y, g.template, generatorVersion)
 function animals(g: Land) {

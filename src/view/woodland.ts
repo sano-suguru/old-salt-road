@@ -1,3 +1,5 @@
+import { boulder } from './bluffs'
+import { twig } from '../game/going'
 import { biome, type Biome } from '../world/biome'
 import { steep } from '../world/relief'
 import { aperture } from './pippin'
@@ -51,7 +53,12 @@ export function waysideTree(
   focus?: Pos,
   threats?: readonly Pos[],
 ) {
-  if (name !== '樅') {
+  // 枯死林と伐採跡では、樅もほとんどが葉を落として立ち枯れている。
+  const ground = name === '樅' ? biome(x, y) : undefined
+  const dead =
+    (ground === 'deadwood' && noise(x * 7, y * 5) < 0.86) ||
+    (ground !== 'crag' && noise(x * 7, y * 5) < 0.45)
+  if (name !== '樅' || dead) {
     snag(
       p,
       x,
@@ -74,7 +81,7 @@ export function waysideTree(
   const trunk = h * 0.68
   const obstruction = gap?.before(x, y) ? gap : undefined
   const lowered = obstruction?.blocks(x, y, trunk * 0.5, width * 0.75, trunk * 0.42)
-  p.box(x, y, -0.07, width, width, lowered ? 0.63 : trunk, bark, mat.shake)
+  p.rod(x, y, -0.07, 0, 0, lowered ? 0.63 : trunk, width, bark)
   const radius = 1.06 + noise(seed, 344) * 0.92
   p.quad(
     x - radius,
@@ -175,6 +182,20 @@ const soils: Record<Biome, readonly [number, number]> = {
   street: [mat.mud, 0xb8b0a6],
   yard: [mat.mud, 0xc4b4a0],
 }
+// 境に散らす染みの色。素材を通した後の土の色に合わせる。
+const stains: Record<Biome, number> = {
+  heath: 0x3f3b2a,
+  wheat: 0x332920,
+  deadwood: 0x322d23,
+  stumps: 0x383029,
+  candles: 0x4b443b,
+  battle: 0x3e2f22,
+  bog: 0x252720,
+  crag: 0x3a3631,
+  slag: 0x2b221f,
+  street: 0x393027,
+  yard: 0x3e3222,
+}
 export function meadow(p: Paint, x0: number, y0: number, radius: number) {
   const lay = (x: number, y: number, s: number, w = s, h = s) => {
     // 境では1 mごとに隣の土を拾い、混じり合った縁にする。
@@ -186,6 +207,28 @@ export function meadow(p: Paint, x0: number, y0: number, radius: number) {
     const [m, color] = soils[kind]
     const tint = 0.93 + noise(x >> 3, y >> 3) * 0.14
     p.ground(x + w / 2, y + h / 2, -0.08, w, h, tone(color, tint), m)
+    // 境の升目が見えないよう、隣の土を不揃いな染みで食い込ませる。
+    if (s < 4)
+      for (const [u, v] of [
+        [1.1, 0],
+        [0, 1.1],
+        [-1.1, 0],
+        [0, -1.1],
+      ] as const) {
+        const next = biome(x + s / 2 + u, y + s / 2 + v)
+        if (next === kind || noise(x + u, y - v) < 0.35) continue
+        const r = noise(x * 3 + u, y * 5 + v)
+        p.ground(
+          x + s / 2 + u * 0.4,
+          y + s / 2 + v * 0.4,
+          -0.076 + r * 0.004,
+          1.1 + r * 0.9,
+          0.8 + r * 0.6,
+          stains[next],
+          mat.leaf,
+          r * tau,
+        )
+      }
   }
   for (let x = (x0 - radius) & ~15; x <= x0 + radius; x += 16)
     for (let y = (y0 - radius) & ~15; y <= y0 + radius; y += 16) {
@@ -283,7 +326,7 @@ function litter(p: Paint, kind: Biome, x: number, y: number, r: number, s: numbe
           0x6d6148,
         )
     } else if (r < 0.1)
-      p.box(x, y, -0.07, 0.16 + s * 0.24, 0.13 + s * 0.12, 0.09, 0x57534a, mat.stone, turn)
+      p.box(x, y, -0.07, 0.16 + s * 0.24, 0.13 + s * 0.12, 0.09, 0x6b655a, mat.plaster, turn)
     else if (r < 0.108) bones(p, x, y, turn)
     else if (r < 0.116) p.box(x, y, -0.06, 0.62, 0.1, 0.05, 0x3f3227, mat.wood, turn)
   } else if (kind === 'battle') {
@@ -302,7 +345,22 @@ function litter(p: Paint, kind: Biome, x: number, y: number, r: number, s: numbe
       p.rod(x, y, -0.03, Math.cos(turn) * 1.3, Math.sin(turn) * 1.3, 0.05, 0.05, 0x4b3b2c)
     else if (r < 0.07) p.ground(x, y, -0.05, 1.3, 0.8, 0x2e2622, mat.leaf, turn)
   } else if (kind === 'stumps' || kind === 'deadwood') {
-    if (r < 0.035)
+    if (twig(x, y)) {
+      // 踏むと折れる枝。灰色に乾き、ほかの落ち枝より明るい。
+      const c = tone(0x6f6555, 0.75 + s * 0.35),
+        l = 0.75 + noise(y, x * 3) * 0.7,
+        u = Math.cos(turn),
+        v = Math.sin(turn)
+      p.rod(x - u * l * 0.5, y - v * l * 0.5, -0.04, u * l * 0.55, v * l * 0.55, 0.09, 0.06, c)
+      p.rod(x, y, 0.05, u * l * 0.42 - v * 0.12, v * l * 0.42 + u * 0.12, -0.07, 0.045, c)
+      for (let i = 0; i < 4; i++) {
+        const t = -0.3 + i * 0.22,
+          side = i % 2 ? 1 : -1,
+          b = turn + side * (0.55 + noise(i, x) * 0.6),
+          n = 0.2 + noise(y, i) * 0.3
+        p.rod(x + u * l * t, y + v * l * t, 0.02, Math.cos(b) * n, Math.sin(b) * n, 0.05, 0.03, c)
+      }
+    } else if (r < 0.035)
       p.rod(
         x,
         y,
@@ -338,16 +396,16 @@ function litter(p: Paint, kind: Biome, x: number, y: number, r: number, s: numbe
     }
   } else if (kind === 'crag' || kind === 'slag') {
     if (r < 0.06)
-      p.box(
+      boulder(
+        p,
         x,
         y,
         -0.09,
-        0.18 + s * 0.5,
-        0.14 + s * 0.3,
-        0.1 + s * 0.24,
-        kind === 'slag' ? (s < 0.4 ? 0x54362a : 0x37302d) : 0x6f6c65,
-        mat.stone,
-        turn,
+        0.12 + s * 0.24,
+        0.16 + s * 0.24,
+        1,
+        0.8,
+        kind === 'slag' ? (s < 0.4 ? 0x5a3328 : 0x3d3632) : 0x5e594f,
       )
   }
 }
@@ -378,6 +436,27 @@ export function undergrowth(
 ) {
   const kind = biome(x, y)
   litter(p, kind, x, y, r, s, low)
+  if (kind === 'wheat' && patch > 0.12) {
+    // 刈る人のいない麦。立ったまま黒く枯れ、腰から胸の高さで先を隠す。
+    const n = low ? 1 : 2
+    for (let i = 0; i < n; i++) {
+      const q = noise(x * 5 + i * 3, y * 3 - i),
+        u = x + (i ? 0.5 - s * 0.3 : 0),
+        v = y + (i ? 0.46 - r * 0.3 : 0)
+      p.sprite(
+        u,
+        v,
+        -0.064,
+        (0.95 + q * 0.4) * (q > 0.5 ? -1 : 1),
+        0.95 + q * 0.42,
+        tone(0x5a4f3c, 0.6 + q * 0.62),
+        mat.grass,
+        0.125,
+      )
+      frame(p, 11 + Math.floor(q * 3), 8)
+    }
+    return
+  }
   const fresh = noise(x * 5, y * 3)
   if (fresh > density[kind] * (0.35 + patch * 0.95) * (low ? 0.6 : 1)) return
   let pick = noise(y * 7, x * 5),

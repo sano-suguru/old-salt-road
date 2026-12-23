@@ -1,3 +1,4 @@
+import { Framing } from './view/framing'
 import { harvestHint, harvestLoad } from './game/life'
 import { restTime } from './ui/rest'
 import { itemIcon } from './ui/itemIcon'
@@ -92,8 +93,10 @@ let savePending: { stopped: boolean; exit: boolean; automatic: boolean } | undef
 let cx = 0,
   cy = 0
 // 屋外は横約27 m、屋内は約20 mを映す。ホイールの一段はどちらでも同じ比率で動く。
-let indoors = false
-const scale = () => (indoors ? [24, 32, 40] : [20, 24, 32])[zoom]!
+let indoors = false,
+  distant = false
+const framing = new Framing()
+const scale = () => (indoors ? [24, 32, 40] : distant ? [16, 20, 24] : [20, 24, 32])[zoom]!
 // 倍率や向きを変えた時刻。直前の画面を短く溶かして切り替える。
 const fadeTime = 260
 let cutAt = -Infinity
@@ -426,6 +429,7 @@ function appearance() {
     angle,
     k: scale(),
     low: settings.low,
+    distant,
     level: settings.low ? 3 : budget.level,
     blood: settings.blood,
     flash: settings.flash,
@@ -709,8 +713,8 @@ canvas.addEventListener('wheel', (e) => {
 function focus(g: Game, center: { x: number; y: number }) {
   const ranged = guard && !building && !!missile(g.player)
   const shift = lookAhead(shown, ranged ? cursor : null)
-  cx = center.x + shift.x
-  cy = center.y + shift.y
+  cx = center.x + shift.x + framing.x
+  cy = center.y + shift.y + framing.y
   return ranged
 }
 function tick(g: Game) {
@@ -725,7 +729,9 @@ function tick(g: Game) {
   // 既に押した攻撃は、押した時に見ていた画面の照準を保持する。
   const turning = angle !== nextAngle
   const sheltered = g.player.floor < 0 || !!inside(g, g.player)
-  if (turning || zoom !== nextZoom || sheltered !== indoors) {
+  const far = framing.update(g).far && !sheltered
+  if (turning || zoom !== nextZoom || sheltered !== indoors || far !== distant) {
+    distant = far
     angle = nextAngle
     zoom = nextZoom
     indoors = sheltered

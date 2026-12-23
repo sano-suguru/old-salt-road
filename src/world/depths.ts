@@ -275,7 +275,7 @@ export function depths(land: Land, area: string, seed: number) {
     exit: Prop | undefined
   const locks: Prop[] = []
   for (const [j, row] of rows.entries())
-    for (const [i, c] of [...row].entries()) {
+    for (const [i, c] of row.split('').entries()) {
       if (c === '#' || c === '.' || c === '*') continue
       const n = count[c] ?? 0
       const x = i + 0.5,
@@ -349,14 +349,14 @@ const purpose = (regionId: string, placeId: string, use: string) => ({
 export function stubs(area: string) {
   const { x, y, rows } = wing(area)
   return rows.flatMap((row, j) =>
-    [...row].flatMap((c, i) => (c === '*' ? [{ x: x + i + 0.5, y: y + j + 0.5 }] : [])),
+    row.split('').flatMap((c, i) => (c === '*' ? [{ x: x + i + 0.5, y: y + j + 0.5 }] : [])),
   )
 }
 // 奥へ居着く死者の位置。壁や設備のある升と、両端の口の近くを避ける。
 export function haunt(area: string, roll: number): Pos {
   const { x, y, rows } = wing(area)
   const free = rows.flatMap((row, j) =>
-    [...row].flatMap((c, i) => {
+    row.split('').flatMap((c, i) => {
       if (c !== '.' || j > rows.length - 5) return []
       for (let v = -1; v <= 1; v++)
         for (let u = -1; u <= 1; u++) if (!'.~*'.includes(rows[j + v]?.[i + u] ?? '#')) return []

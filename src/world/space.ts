@@ -189,6 +189,7 @@ export function solid(b: Prop, mode: Mode, crawl = false) {
     case 'grave':
     case 'loom':
     case 'hearth':
+    case 'mark':
       return mode === 'walk'
     default:
       return false

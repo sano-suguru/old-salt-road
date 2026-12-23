@@ -1,3 +1,4 @@
+import { plume, vigil } from './landmarks'
 import { height, pitch as aimPitch, lowland, scarp } from '../world/elevation'
 import { geometry, meter } from '../../e2e/meter'
 import { narrowed } from '../game/wounds'
@@ -15,6 +16,7 @@ import { backing } from './arch'
 import { asleep } from './bedding'
 import { cellars } from './cellars'
 import { deep, depths } from './depths'
+import { alarm, likely, lying, remnant } from './alarms'
 import { cloister, obscures, vault } from './church'
 import { building, land } from './country'
 import { jet } from './cistern'
@@ -37,7 +39,8 @@ import { Phantoms } from './phantom'
 import { pipeline, type Frame } from './pipeline'
 import { fallWarning, prop } from './props'
 import { roost } from './roost'
-import { Vision } from './vision'
+import { Vision, dayRange } from './vision'
+import { concealed, outlook } from '../game/going'
 import { weather } from './weather'
 
 const staticPart = (b: Prop) =>
@@ -243,10 +246,11 @@ export function compose(draw: (frame: Frame) => void) {
     }
     foundry(p, g, visible, c.focus)
     const underground = player.floor < 0 && cellars(bg, p, visible, cut, rebuild)
-    if (player.floor < 0) depths(bg, p, g, origin, visible, rebuild)
+    if (player.floor < 0) depths(bg, p, origin, visible, rebuild)
     for (const b of visible) {
       if (b === ride) continue
       if (underground && b.id.startsWith('cellar-') && b.kind !== 'door') continue
+      if (remnant(b)) continue
       if (deep(b) && (b.kind === 'stone' || b.kind === 'sign')) continue
       if (b.name === '坑道の遮蔽板') continue
       if (b.id.startsWith('roost-')) {
@@ -315,6 +319,7 @@ export function compose(draw: (frame: Frame) => void) {
     }
     const position = c.motion?.sample(player, c.alpha) ?? player
     vision.z = p.hills ? height(position.x, position.y) : 0
+    vision.sight.range = dayRange * outlook(g) * (c.distant ? 1.35 : 1)
     vision.sight.arc = c.reveal ? 360 : 120 + (c.wider ?? 0) - narrowed(g.player)
     vision.update(g, position, c.now ?? t, mask.reach, (b) => ajar(g, b))
     vision.illuminate(p.lamps, p.hues, p.used)
@@ -334,6 +339,8 @@ export function compose(draw: (frame: Frame) => void) {
       )
         continue
       const at = c.motion?.sample(a, c.alpha) ?? a
+      // 麦の中を這う死者は、葉の揺れる近さになるまで姿が見えない。
+      if (!c.reveal && a.name === '這う死者' && a.hp > 0 && concealed(g, a)) continue
       const fade = c.reveal ? 1 : vision.fade(g, a, at)
       if (fade <= 0) continue
       const paint = () => {
@@ -350,6 +357,22 @@ export function compose(draw: (frame: Frame) => void) {
       )
         behind.push(paint)
       else paint()
+    }
+    // 遺体と音の鳴る物は、伏せた死者と同じ条件で見え隠れさせる。
+    for (const b of visible) {
+      if (b.name === '大蝋燭' || b.name === '炉の煙突') {
+        const from = p.count
+        if (b.name === '大蝋燭') vigil(p, b)
+        else plume(p, b)
+        if (p.hills) raiseFaces(p, from)
+      }
+      if (!remnant(b) || !b.hp || distance(b, eye) > radius) continue
+      const fade = c.reveal ? 1 : vision.fade(g, likely(b), b)
+      if (fade <= 0) continue
+      const from = p.count
+      if (b.kind === 'alarm') alarm(p, g, b, fade)
+      else lying(p, g, b, fade)
+      if (p.hills) raiseFaces(p, from)
     }
     const phantom = c.reveal ? undefined : phantoms.update(g, vision, c.now ?? t)
     if (phantom) {

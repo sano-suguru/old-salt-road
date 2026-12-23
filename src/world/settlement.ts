@@ -854,6 +854,7 @@ const apart = (a: Box, b: Box) => Math.max(a[0] - b[2], b[0] - a[2], a[1] - b[3]
 
 export type Settlement = { lots: Lot[]; vacant: Lot[]; roads: { cart: boolean; points: Pos[] }[] }
 
+const half = (v: number) => Math.round(v * 2) / 2
 export function settle(
   area: string,
   draw: Draw,
@@ -935,7 +936,6 @@ export function settle(
         let lot: Lot | undefined
         for (let push = 0; push < 5 && !lot; push++) {
           const out = edge + setback + deep / 2 + push * 0.5
-          const half = (v: number) => Math.round(v * 2) / 2
           const x = half(flat ? px : px + Math.sign(ox) * out),
             y = half(flat ? py + Math.sign(oy) * out : py)
           const box = boxOf({ x, y, w, h })
@@ -1001,18 +1001,14 @@ export function settle(
     throw new InvalidLayout(`宅地の不足 ${area} ${plots.length}/${names.length}`)
   // 中心から遠い宅地ほど空き地になりやすい。
   const ranked = plots
-    .map((lot) => ({
-      lot,
-      key: lot.lane + '-' + lot.order,
-      score: 0,
-    }))
-    .map((v) => ({
-      ...v,
-      score:
-        -Math.log(1 - draw(v.key, 'plot')) *
-        Math.exp(Math.hypot(v.lot.x, v.lot.y) / plan.spread) *
-        (v.lot.row ? 0.7 : 1),
-    }))
+    .map((lot) => {
+      const key = lot.lane + '-' + lot.order
+      const score =
+        -Math.log(1 - draw(key, 'plot')) *
+        Math.exp(Math.hypot(lot.x, lot.y) / plan.spread) *
+        (lot.row ? 0.7 : 1)
+      return { lot, key, score }
+    })
     .toSorted((a, b) => a.score - b.score)
   const chosen = ranked.slice(0, names.length)
   // 立地を選ぶ家種から先に決め、残りを数の多い家種で埋める。
@@ -1045,7 +1041,7 @@ export function settle(
         .filter((id) => id[0] === area)
         .map((id) => ({
           cart: true,
-          points: [[0, 0], ...arms[id]!].map(([x, y]) => at(town.x + x!, town.y + y!)),
+          points: [[0, 0], ...arms[id]!].map(([x, y]) => at(town.x + x, town.y + y)),
         })),
     ],
   }

@@ -60,6 +60,8 @@ const kinds = new Set<Kind>([
   'crate',
   'sign',
   'candle',
+  'alarm',
+  'mark',
 ])
 const habits = new Set(['queue', 'till', 'pray', 'sweep', 'watch', 'haul', 'weave', 'tend'])
 
@@ -208,7 +210,9 @@ export function checkWorld(g: Game) {
             (s) => s === undefined || text(s),
           ) &&
           (c.prone === undefined ||
-            (flag(c.prone) && 'name' in p && (p.name === '歩く死者' || p.name === '元衛兵'))) &&
+            (flag(c.prone) &&
+              'name' in p &&
+              ['歩く死者', '走る死者', '元衛兵'].includes(String(p.name)))) &&
           (c.rising === undefined ||
             (c.prone === true && natural(c.rising) && c.rising >= 1 && c.rising <= 75)) &&
           (c.trail === undefined || (natural(c.trail) && c.trail < 8)) &&
@@ -297,6 +301,7 @@ export function checkWorld(g: Game) {
           g.hinges.every(
             (h) => text(h.id) && natural(h.until) && natural(h.span) && h.span > 0 && h.span <= 60,
           ))) &&
+      (g.happened === undefined || (Array.isArray(g.happened) && g.happened.every(text))) &&
       (g.discoveries === undefined || (Array.isArray(g.discoveries) && g.discoveries.every(text))),
     '記録',
   )

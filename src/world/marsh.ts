@@ -1,5 +1,4 @@
 import type { Land } from '../game/model'
-import { InvalidLayout } from './alternative'
 import { path } from './approach'
 import { at } from './terrain'
 

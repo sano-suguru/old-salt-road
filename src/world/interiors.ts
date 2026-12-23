@@ -568,9 +568,9 @@ export function stockBlocks<T extends Plot>(homes: T[]): T[][] {
     for (const { home: p } of a)
       for (const { home: q } of b) {
         if (area === 'D' && west(p) !== west(q)) return Infinity
-        const a = streetPoint(p),
-          b = streetPoint(q)
-        far = Math.max(far, Math.abs(a.x - b.x) + Math.abs(a.y - b.y))
+        const from = streetPoint(p),
+          to = streetPoint(q)
+        far = Math.max(far, Math.abs(from.x - to.x) + Math.abs(from.y - to.y))
       }
     return far
   }
