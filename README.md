@@ -4,7 +4,7 @@ PCブラウザ向けのシングルプレイサバイバルゲームです。6�
 
 ![石橋村で給水する操作画面](docs/screenshots/well.png)
 
-[プレイ動画](docs/screenshots/chain.mp4) ・ [森林](docs/screenshots/hunt.png) ・ [砦](docs/screenshots/gate.png) ・ [鉱山](docs/screenshots/mine.png) ・ [港](docs/screenshots/wharf.png)
+[給水・アイテム取得・戦闘・装備の動画](docs/screenshots/gameplay.mp4) ・ [炭焼き林](docs/screenshots/hunt.png) ・ [峠の砦](docs/screenshots/gate.png) ・ [銅山の坑道](docs/screenshots/mine.png) ・ [葦原の桟橋](docs/screenshots/wharf.png)
 
 ## 起動
 
@@ -28,10 +28,12 @@ pnpm dev
 | 攻撃、防御・照準、押し返し、武器切り替え | 左クリック、右ボタン、Space、R |
 | 弓の照準と発射                           | 右ボタンを押したまま左クリック |
 | 空中の敵と重なる床を狙う                 | 左 Alt を併用                  |
-| インベントリとクラフト、収納との一括移動 | Tab、Shift ＋クリック          |
+| インベントリとクラフト、収納への出し入れ | Tab、Shift ＋クリック          |
 | 建築、マップ                             | B、M                           |
 | カメラ回転、ズーム                       | Q・F、マウスホイール           |
 | メニューを閉じる、ポーズ                 | Esc                            |
+
+収納を開いて Shift ＋クリックすると、選んだアイテムを1スタック移動します。取得と同時に装備する場合は、画面に表示される装備先を確認してボタンを押します。
 
 マップは北が上です。青緑色の矢印が W キーで移動する方向を示します。「遠く」で移動履歴を表示し、「現在地」でプレイヤーの位置に戻ります。右クリックでマーカーを追加・削除できます。家具を移動するには E を長押しして移動を選択し、ホイールで回転、左クリックで確定、右クリックでキャンセルします。
 
