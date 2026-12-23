@@ -223,6 +223,11 @@ function impact(g: Game, w: Weapon, a: Actor, source: Pos, scale: number, from =
     power *= 0.5
   wound(g, a, power * scale, source, w.kind === 'ranged')
   if (!a.hp) return
+  // 11A・18。時刻を進めたり、同じ刻の敵の一撃で加害者が替わったりする前に被害日を決める。
+  if (living(a)) {
+    a.offended = Math.floor(g.time / 86400)
+    return
+  }
   const c = (a.combat ??= {})
   c.aggressor = p.id
   if (w.id === 'staff' && canPush(a)) displace(g, a, angle(p, a), 0.35)
