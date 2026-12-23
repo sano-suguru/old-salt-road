@@ -1,27 +1,20 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
-import { distance, pos, type Job, type Land } from '../src/game/model'
+import { distance, pos, type Job, type Land, type Pos } from '../src/game/model'
 import { start, step } from '../src/game/simulation'
 import { human } from '../src/game/strikes'
 import { reach, choices } from '../src/ui/interact'
-import { generate } from '../src/world/land'
+import { generateWithSurvey } from '../src/world/land'
 import { blocked, nearby } from '../src/world/space'
 import { at, water } from '../src/world/terrain'
+import { steer, towns, type Point, type Walk } from './townBypasses'
+import { encounters, passed, across, register, type Site } from './encounterSites'
 
 // OSR_DETOUR=1 nice -n 12 pnpm test tests/detours.test.ts --maxWorkers=1
-// OSR_DETOUR=return は街道だけ反対の地域から入る。
+// OSR_DETOUR=return で道路28区間の進行方向を反転する。
 const returning = process.env.OSR_DETOUR === 'return'
 // 08B・26 C04・27。区間ごとに出発地点と作中時刻を指定する。敵・天候・装備は
 // 生成直後のまま。プレイヤーを動かすのは30Hzの入力と実際の階段の操作だけ。
-type Point = [number, number]
-type Walk = {
-  name: string
-  hour: number
-  start: Point
-  route: (Point | '井戸' | '戸' | '下る' | '上る' | '横木')[]
-  foes: string[]
-}
-
 const paths: Walk[] = [
   {
     name: '石橋村・水を飲んで農家へ',
@@ -210,13 +203,14 @@ function caches(land: Land): Walk[] {
   return routes
 }
 
-function pass(land: Land, job: Job, path: Walk) {
+function pass(land: Land, job: Job, path: Walk, sites: Site[], keys: boolean) {
   const g = start(structuredClone(land), 518, job)
   const p = g.player
   Object.assign(p, at(...path.start))
   g.time = path.hour * 3600
   const label = job + ' ' + path.name
-  const foes = path.foes.map((id) => g.actors.find((a) => a.id === id)!)
+  const enemies = g.actors.filter((a) => human(a) || a.id.startsWith('m'))
+  const foes = path.foes.map((id) => enemies.find((a) => a.id === id)!)
   const knight = foes.find((a) => a.id === 'm9')
   const gate = knight && g.props.find((b) => b.kind === 'door' && b.name === '城門')
   if (knight) expect(gate?.barred).toBeTruthy()
@@ -235,8 +229,24 @@ function pass(land: Land, job: Job, path: Walk) {
       expect(distance(ghoul, a)).toBeLessThanOrEqual(12)
     }
   }
-  const nearest = foes.map(() => Infinity)
+  const nearest = new Map<string, number>()
   const dry = path.foes.includes('m16')
+  const near = new Map<string, number>()
+  const track: Pos[] = []
+  const through: string[] = []
+  function endFloor() {
+    through.push(...passed(sites, track, near))
+    for (const [id, d] of near) nearest.set(id, Math.min(d, nearest.get(id) ?? Infinity))
+    track.length = 0
+    near.clear()
+  }
+  function wait(n: number) {
+    for (let i = 0; i < n; i++) {
+      step(g, { x: 0, y: 0, aim: pos(p), run: false, attack: false, guard: false, push: false })
+      if (!p.hp) fail('死亡')
+    }
+  }
+  let entered: Pos | undefined
   let steps = 0,
     metres = 0
   function fail(reason: string): never {
@@ -256,40 +266,47 @@ function pass(land: Land, job: Job, path: Walk) {
   if (blocked(g, p) || g.actors.some((a) => distance(a, p) < 0.55 && !a.z))
     fail('出発点が塞がっている')
   for (const move of path.route) {
+    if (typeof move === 'object' && 'wait' in move) {
+      wait(move.wait)
+      continue
+    }
     if (typeof move === 'string') {
-      const kind =
-        move === '戸' ? 'door' : move === '井戸' ? 'well' : move === '横木' ? 'facility' : 'stairs'
+      const bar = move === '横木' ? '搬入口の横木' : move === '地下倉の横木' ? move : undefined
+      const kind = move === '戸' ? 'door' : move === '井戸' ? 'well' : bar ? 'facility' : 'stairs'
       const action =
         move === '戸'
           ? '戸を開ける'
           : move === '井戸'
             ? 'その場で水を飲む'
-            : move === '横木'
-              ? '搬入口の横木を抜く'
+            : bar
+              ? '横木を抜く'
               : '通り抜ける'
-      const b = reach(g).find(
-        (a) => 'kind' in a && a.kind === kind && (move !== '横木' || a.name === '搬入口の横木'),
-      )
+      const b = reach(g).find((a) => 'kind' in a && a.kind === kind && (!bar || a.name === bar))
       if (!b || !('kind' in b)) fail('手が届かない ' + move)
       const pick = choices(g, b, () => {}).find((c) => c.name.includes(action))
       if (!pick) fail('選択肢がない ' + action)
       pick.start()
       if (move === '井戸') expect(p.water).toBeGreaterThan(65)
-      if (move === '横木' || move === '戸') expect(b.open).toBe(true)
+      if (move === '地下倉の横木') wait(90)
+      if (bar || move === '戸') expect(b.open, label).toBe(true)
       if (move === '下る' || move === '上る') {
         expect(p.floor).toBe(move === '下る' ? -1 : 0)
+        endFloor()
+        if (move === '下る') entered = pos(b)
+        else expect(distance(entered!, p), label).toBeGreaterThan(5)
         steps++
       }
       continue
     }
     const dest = at(...move, p.floor)
+    // 従来の27区間は入力を保つ。追加分は各視点の8方向へ丸める。
+    const towards = keys ? steer(p, dest) : () => ({ x: dest.x - p.x, y: dest.y - p.y })
     const limit = g.tick + Math.ceil(distance(p, dest) * 18) + 30
     while (distance(p, dest) > 0.09) {
       if (g.tick >= limit) fail('進めない ' + move.join(','))
       const before = pos(p)
       step(g, {
-        x: dest.x - p.x,
-        y: dest.y - p.y,
+        ...towards(),
         aim: dest,
         // 羽音で死者が中庭へ出るのを待ち、番所の真南から走って西端へ回り込む。
         run: !knight || p.floor < 0 || p.x <= 1466 || p.y < 386,
@@ -302,57 +319,90 @@ function pass(land: Land, job: Job, path: Walk) {
       if (gate && (gate.open || !gate.barred)) fail('城門が開いた')
       if (dry && water(p.x, p.y, g.template, g.generatorVersion)) fail('入水')
       metres += distance(before, p)
-      for (let i = 0; i < foes.length; i++)
-        nearest[i] = Math.min(nearest[i]!, distance(p, foes[i]!))
+      track.push(pos(p))
+      for (const a of enemies) {
+        if (Math.abs(a.x - p.x) > 14 || Math.abs(a.y - p.y) > 14 || !a.combat) continue
+        const d = distance(p, a)
+        if (d <= 14 && d < (near.get(a.id) ?? Infinity)) near.set(a.id, d)
+      }
     }
   }
+  endFloor()
   expect(steps, label).toBe(path.route.includes('下る') ? 2 : 0)
   expect(p.floor, label).toBe(0)
   expect(metres, label).toBeGreaterThan(8)
-  for (const [i, a] of foes.entries()) {
-    expect(nearest[i], label + a.id).toBeLessThanOrEqual(14)
+  for (const a of foes) {
+    expect(nearest.get(a.id), label + a.id).toBeLessThanOrEqual(14)
     expect(a.combat, label + a.id).toBeDefined()
   }
   expect(
-    g.actors.filter((a) => !a.hp && (human(a) || a.id.startsWith('m'))).map((a) => a.id),
+    enemies.filter((a) => !a.hp).map((a) => a.id),
     label,
   ).toEqual([])
   return {
     job,
     site: path.name,
+    keys,
+    through,
     hour: path.hour,
     metres: Number(metres.toFixed(2)),
     ticks: g.tick,
     hp: p.hp,
-    nearest: Object.fromEntries(foes.map((a, i) => [a.id, Number(nearest[i]!.toFixed(2))])),
+    nearest: Object.fromEntries([...nearest].map(([id, d]) => [id, Number(d.toFixed(2))])),
   }
 }
 
+it('27　片側からの接近、引き返し、階や距離が離れた2回の接近を通過判定から除外する', () => {
+  const origin = at(0, 0)
+  const west = at(-5, 8),
+    east = at(5, 8)
+  expect(across([west, at(0, 8), east], origin, 10)).toBe(true)
+  expect(across([east, at(0, 8), west], origin, 10)).toBe(true)
+  expect(across([west, at(1, 8)], origin)).toBe(false)
+  expect(across([west, east, west], origin)).toBe(false)
+  expect(across([west, at(0, 8, -1), east], origin)).toBe(false)
+  expect(across([west, at(0, 15), east], origin)).toBe(false)
+  expect(across([at(11, -6), at(11, 6)], origin, 10)).toBe(false)
+})
+
 it.runIf(process.env.OSR_DETOUR === '1' || returning)(
-  '27　全職で12種16体の住処と街道の群れを討伐せずに通過',
+  '27　4クラスで全遭遇地点を敵を倒さずに通過できることを確認する',
   () => {
-    const land = generate(518)
+    const { land, groups, facilities, history } = generateWithSurvey(518)
+    expect(history.rejected).toEqual([])
+    const { sites, verges } = encounters(land, groups, facilities, returning)
     const routes = [...paths, ...caches(land)]
+    expect(routes).toHaveLength(27)
+    const initial = new Set(routes.map((r) => r.name))
     const ids = new Set(routes.flatMap((r) => r.foes))
+    routes.push(...verges, ...towns)
+    expect(new Set(routes.map((r) => r.name)).size).toBe(routes.length)
     expect(land.actors.filter((a) => a.id.startsWith('m') && ids.has(a.id))).toHaveLength(16)
     expect(
       new Set(land.actors.filter((a) => ids.has(a.id) && human(a)).map((a) => a.name)).size,
     ).toBe(4)
     const output = returning ? 'coverage/detours-return' : 'coverage/detours'
     mkdirSync(output, { recursive: true })
+    writeFileSync(output + '/sites.json', JSON.stringify(register(sites), null, 2))
     const startTime = process.threadCpuUsage()
     for (const job of ['従士', '弓兵', '工兵', '修道騎士'] as const) {
       const errors: string[] = []
       const rows = []
       for (const route of routes)
         try {
-          rows.push(pass(land, job, route))
+          rows.push(pass(land, job, route, sites, !initial.has(route.name)))
         } catch (error) {
           errors.push(String(error))
         }
+      const reached = new Set(rows.flatMap((r) => r.through))
+      const prior = new Set(rows.filter((r) => !r.keys).flatMap((r) => r.through))
+      const missed = sites.filter((s) => !reached.has(s.name))
+      for (const s of missed)
+        errors.push('未通過 ' + s.name + ' ' + s.members.map((a) => a.id).join(' '))
+      console.log(job, '従来', prior.size, '→', reached.size, '/', sites.length, '地点')
       writeFileSync(
         output + '/' + job + '.json',
-        JSON.stringify({ seed: 518, rows, errors }, null, 2),
+        JSON.stringify({ seed: 518, version: land.generatorVersion, rows, errors }, null, 2),
       )
       const elapsed = process.threadCpuUsage(startTime)
       console.log(
@@ -367,6 +417,8 @@ it.runIf(process.env.OSR_DETOUR === '1' || returning)(
         ((elapsed.user + elapsed.system) / 1e6).toFixed(2),
       )
       expect(errors).toEqual([])
+      expect(rows).toHaveLength(routes.length)
+      expect(new Set(rows.flatMap((r) => Object.keys(r.nearest))).size).toBe(312)
     }
   },
   600000,

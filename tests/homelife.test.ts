@@ -3,13 +3,14 @@ import { expect, it } from 'vitest'
 import { recipes, transfer, use, work } from '../src/game/items'
 import { actions } from '../src/game/life'
 import { distance, pos, type Game, type Prop } from '../src/game/model'
-import { respawn, start, step } from '../src/game/simulation'
+import { start, step } from '../src/game/simulation'
 import { parse } from '../src/save/check'
 import { choices, reach } from '../src/ui/interact'
 import { generate } from '../src/world/land'
 import { inside, nearby } from '../src/world/space'
 import { at } from '../src/world/terrain'
 import { generatorVersion } from '../src/world/version'
+import { deathBag, restart, stored } from './heirlooms'
 import { overnight } from './overnight'
 
 // OSR_HOME=1 で初日、30 で通し。OSR_HOME=21 OSR_HOME_FROM=20 なら19日目の終わりから2日。
@@ -24,7 +25,8 @@ const orchardDay = returned ? 2 : 1
 const file = (day: number) => folder + '/day-' + day + '.json'
 const mode = process.env.OSR_HOME
 
-function village(g: Game, day: number, practice: boolean) {
+type Retained = { bag?: Prop; stock?: string[] }
+function village(g: Game, day: number, practice: boolean, retained: Retained) {
   const base = (day - 1) * dayTicks
   const home = g.props.filter((b) => b.house === 'D-h0')
   const bed = home.find((b) => b.kind === 'bed')!
@@ -202,19 +204,22 @@ function village(g: Game, day: number, practice: boolean) {
   }
   expect(g.tick).toBe(base)
   expect(traders).toHaveLength(3)
-  if (day === 10 || practice) for (const trader of traders) trader.hp = 0
-  if (day >= 10 || practice)
+  if (day === 10 || practice) {
+    expect(traders.every((a) => a.hp > 0)).toBe(true)
+    for (const trader of traders) trader.hp = 0
+  }
+  if (day >= 10 || practice) {
     expect(traders.every((a) => a.hp === 0 && !actions(g, a).length)).toBe(true)
+    retained.stock ??= stored(g)
+  }
+  // 区間再試験と配布版からの翌日は、読み込んだ時点の袋を基準にする。
+  if (day > 20) retained.bag ??= structuredClone(deathBag(g))
   if (practice) enter()
   const rebuild = day === 20 || practice
   if (rebuild) {
-    // 指定日だけ致死の出血。装備の移動、復活地点、再出発の服と袋は製品で決める。
-    Object.assign(g.player, { hp: 1, bleeding: true, bleedTicks: 89 })
-    step(g, idle)
-    expect(g.player.hp).toBe(0)
-    respawn(g, '工兵')
+    retained.bag = restart(g, idle)
+    expect(stored(g)).toEqual(retained.stock)
     expect(pos(g.player)).toEqual(pos(bed))
-    expect(g.player.items.map((s) => s.item)).toEqual(['rough', 'bag'])
   }
   // 作中一日の消費60と果実6個が釣り合う。死亡日は復活直後の満腹から残り時間分を差し引く。
   const foodAtEnd = g.player.food + (60 * (g.tick - base)) / dayTicks
@@ -257,9 +262,9 @@ function village(g: Game, day: number, practice: boolean) {
     expect(g.player.items.map((s) => s.item)).toEqual(
       expect.arrayContaining(['cloth', 'crudeStaff', 'crudeMallet']),
     )
-    expect(g.props.find((b) => b.name === '死亡袋')?.items.some((s) => s.item === 'sword')).toBe(
-      true,
-    )
+    const bag = deathBag(g)
+    expect(bag).toStrictEqual(retained.bag)
+    expect(reach(g)).toContain(bag)
   }
   if (practice) {
     sleep(1)
@@ -317,12 +322,40 @@ it.runIf(!!mode)(
     }
     let metres = 0
     const weather = new Set<string>()
+    const retained: Retained = {}
     for (let day = first; day <= last; day++) {
-      metres += village(g, day, practice)
+      const rebuild = day === 20 || practice
+      const carrying = structuredClone(g.player.items)
+      metres += village(g, day, practice, retained)
       weather.add(g.weather)
       const snapshot = JSON.stringify(g)
       g = parse(snapshot)
       expect(JSON.stringify(g) === snapshot).toBe(true)
+      if (retained.stock) {
+        expect(stored(g), day + '日目の保管品').toEqual(retained.stock)
+        const traders = g.actors.filter((a) => a.id.endsWith('-resident'))
+        expect(traders).toHaveLength(3)
+        for (const a of traders) {
+          expect(a.hp).toBe(0)
+          expect(actions(g, a)).toHaveLength(0)
+          if (!practice) expect(a.diedAt).toBe(50400 + 9 * 86400 + 0.8)
+        }
+        if (day >= 20 || practice) expect(deathBag(g)).toStrictEqual(retained.bag)
+        else expect(g.props.some((b) => b.name === '死亡袋')).toBe(false)
+        if (rebuild) {
+          const goods = g.player.items.filter((s) => s.item !== 'apple')
+          const apples = g.player.items.filter((s) => s.item === 'apple')
+          expect(apples.map((s) => s.count)).toEqual(practice ? [3] : [])
+          expect(goods.map((s) => s.item).toSorted()).toEqual([
+            'bag',
+            'cloth',
+            'crudeMallet',
+            'crudeStaff',
+            'rough',
+          ])
+          expect(goods.every((s) => s.count === 1)).toBe(true)
+        } else expect(g.player.items).toStrictEqual(carrying)
+      }
       if (returned) {
         // 遠征の荷と開けた城門は残り、一度食べたパンは棚にも持ち物にも復活しない。
         expect(
@@ -355,6 +388,9 @@ it.runIf(!!mode)(
         weather: g.weather,
         job: g.player.job,
         apples: (day - Math.max(orchardDay, first) + 1) * 6,
+        storedStacks: retained.stock?.length,
+        deathBag: retained.bag?.id,
+        dropped: rebuild || day === last ? retained.bag?.items : undefined,
         elapsedMs: Math.round(performance.now() - begun),
         cpuMs: Math.round((elapsed.system + elapsed.user) / 1000),
       }
@@ -366,4 +402,4 @@ it.runIf(!!mode)(
   7200000,
 )
 
-overnight('homecoming', (g, day) => village(g, day, false))
+overnight('homecoming', (g, day) => village(g, day, false, {}))
