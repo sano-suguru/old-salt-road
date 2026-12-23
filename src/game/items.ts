@@ -479,15 +479,20 @@ function fireChoices(g: Game, h: Prop): Choice[] {
     sound(g, h, '薪がはぜる', 4)
     notify(g, meat ? '肉を干し始めた' : '炉に薪をくべた')
   }
+  const burning = lit()
   options.push({
     name:
-      (lit() ? '薪を足す' : '炉に火を起こす') +
+      (burning ? '薪を足す' : '炉に火を起こす') +
       '　薪1・4秒' +
-      (lit() ? '' : fixed() ? '・備え付けの火打ち道具' : '・火打ち道具') +
+      (burning ? '' : fixed() ? '・備え付けの火打ち道具' : '・火打ち道具') +
       (covered(g, h) ? '' : '　雨ざらし'),
     start: (): void => {
       if (!valid()) {
         notify(g, '雨にさらされた炉は使えない')
+        return
+      }
+      if (lit() !== burning) {
+        notify(g, '炉の火が変わった。操作を選び直そう')
         return
       }
       if (!strike()) {

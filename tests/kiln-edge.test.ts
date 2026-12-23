@@ -183,3 +183,25 @@ test('09A　中断時の表示は1分前の境目で端数を二重に切り上�
     expect(subjects(g, [oven], 30)[0]).toBe('炉　乾燥中断　火を起こしてあと' + text)
   }
 })
+
+test('06A・09A　薪を足そうとして消えた火は、火打ち道具があっても選び直す', () => {
+  const g = camp()
+  const { oven } = kitchen(g)
+  g.player.items.push(stack(uid(g), 'wood', 1))
+  oven.items.push(stack(uid(g), 'flint'))
+  oven.fuel = g.time + 0.8
+  const stoke = recipes(g, oven).find((r) => r.name.startsWith('薪を足す'))!
+  step(g, input)
+  expect(oven.fuel).toBe(0)
+  stoke.start()
+  expect(g.notice).toContain('選び直')
+  expect(work(g)).toBeUndefined()
+  expect(g.player.items.some((s) => s.item === 'wood')).toBe(true)
+  recipes(g, oven)
+    .find((r) => r.name.startsWith('炉に火を起こす'))!
+    .start()
+  expect(work(g)?.left).toBe(120)
+  wait(g, 120)
+  expect(oven.fuel).toBe(g.time + 7200)
+  expect(g.player.items.some((s) => s.item === 'wood')).toBe(false)
+})
