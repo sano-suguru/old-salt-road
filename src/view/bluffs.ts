@@ -13,6 +13,7 @@ export function slab(
   color: number,
   lo = 0,
   hi = 0,
+  material: number = mat.outcrop,
 ) {
   p.quad(
     a[0],
@@ -25,7 +26,7 @@ export function slab(
     c[1] - a[1],
     c[2] - a[2],
     color,
-    mat.outcrop,
+    material,
     0,
   )
   const i = p.count * 28
@@ -49,14 +50,19 @@ export function flake(
   size: number,
   r: number,
   color: number,
+  limit = Infinity,
 ) {
+  // 読みやすいように下げた岩棚の上へ、割れ口だけが飛び出さないようにする。
+  const left = size * (0.11 + 0.39 * r)
+  const right = size * (0.54 - 0.35 * r)
+  z = Math.min(z, limit - Math.max(left, right))
   const dx = (r - 0.5) * size
   const a: Corner = [x - size * 0.62, y + dx, z - 0.16]
   const b: Corner = [x - dx * 0.47, y - size * 0.43, z - 0.12]
   const c: Corner = [x + size * 0.51, y - dx, z - 0.14]
   const d: Corner = [x + dx * 0.7, y + size * 0.41, z - 0.12]
-  const u: Corner = [x - 0.38 * size, y + dx * 0.5, z + size * (0.11 + 0.39 * r)]
-  const v: Corner = [x + 0.24 * size, y - dx * 0.68, z + size * (0.54 - 0.35 * r)]
+  const u: Corner = [x - 0.38 * size, y + dx * 0.5, z + left]
+  const v: Corner = [x + 0.24 * size, y - dx * 0.68, z + right]
   slab(p, a, b, u, v, tone(color, 0.84))
   slab(p, b, c, v, v, tone(color, 0.63))
   slab(p, c, d, v, u, tone(color, 0.74))
@@ -87,8 +93,10 @@ function shrub(p: Paint, foot: Corner, w: number, h: number, leaf: number) {
 }
 
 // 露頭は不動。標高を加える手前の岩肌を近場だけ蓄え、回転や風での作り直しを避ける。
-// 人物を透かした箇所とその両隣、省略描画の遠景は都度組み直す。
-const ledges = new WeakMap<Game, Map<Prop, Pick<Paint, 'count' | 'data'>>>()
+// 人物の手前で下げた区画は別枠。斜めに削る両隣と省略描画の遠景は都度組み直す。
+type Profiles = Map<Prop, Pick<Paint, 'count' | 'data'>>
+const ledges = new WeakMap<Game, Profiles>()
+const lowered = new WeakMap<Game, Profiles>()
 export function bluff(p: Paint, g: Game, b: Prop, cut: boolean, hidden?: ReadonlySet<string>) {
   const horizontal = b.id.startsWith('bluff-x-')
   const { name } = b
@@ -129,8 +137,9 @@ export function bluff(p: Paint, g: Game, b: Prop, cut: boolean, hidden?: Readonl
   const point = (u: number, v: number, z: number): Corner => (horizontal ? [u, v, z] : [v, u, z])
   const dry = copper || lime
   const far = p.simple && p.k <= 12 && !cut
-  const keep = !cut && !leftCut && !rightCut && !far
-  const cache = ledges.get(g)
+  const keep = cut || (!leftCut && !rightCut && !far)
+  const profiles = cut ? lowered : ledges
+  const cache = profiles.get(g)
   const saved = keep && cache?.get(b)
   if (saved) {
     p.append(saved)
@@ -232,7 +241,21 @@ export function bluff(p: Paint, g: Game, b: Prop, cut: boolean, hidden?: Readonl
           tone(color, 0.53 + 0.37 * rand(k + 23) + k * 0.057),
         )
       }
-      if (s.end && !cut)
+      if (s.end && cut) {
+        // 崖の端は長い直線にせず、ずれた板石の先だけを草から覗かせる。
+        const a = next[1]!
+        const t = rand(33)
+        flake(
+          p,
+          a[0],
+          a[1],
+          0.04,
+          0.62 + t * 0.44,
+          rand(13),
+          tone(rock, 0.8 + rand(19) * 0.46),
+          0.58,
+        )
+      } else if (s.end)
         chips(next[0]!, rand(49), horizontal ? s.edge : 0, horizontal ? 0 : s.edge, rand)
       prev = next
     }
@@ -259,7 +282,11 @@ export function bluff(p: Paint, g: Game, b: Prop, cut: boolean, hidden?: Readonl
         tone(rock, 0.56 + rand(2) * 0.36),
         rock,
         lichen && !dry ? leaf : rock,
-        tone(cap, 0.59 + (0.41 * (prev.blend + next.blend)) / 2),
+        cut
+          ? rand(133) > 0.83
+            ? tone(cap, 1.05)
+            : tone(rock, 0.89 + rand(72) * 0.38)
+          : tone(cap, 0.59 + (0.41 * (prev.blend + next.blend)) / 2),
       ]
       for (let k = 0; k < 6; k++) {
         const light = k === 5 ? 0.98 + rand(k + 7) * 0.23 : 0.84 + sun + rand(k + 7) * 0.31
@@ -272,13 +299,51 @@ export function bluff(p: Paint, g: Game, b: Prop, cut: boolean, hidden?: Readonl
           tone(colors[k]!, light),
           k === 2 ? low : k === 3 ? ore : 0,
           k === 1 ? low : k === 2 ? ore : 0,
+          k >= 4 && (cut || prev.blend + next.blend < 1.1) ? mat.scree : mat.outcrop,
         )
       }
       if (far) continue
       if (cut) {
         // 切り下げた縁にも破砕面を残し、歩ける坂との区別をつける。
         const [x, y, z] = u[4]!
-        flake(p, x, y, z - 0.13, 0.39 + stain * 0.34, rand(11), tone(rock, 0.97 + rand(5) * 0.49))
+        flake(
+          p,
+          x,
+          y,
+          z - 0.13,
+          0.39 + stain * 0.34,
+          rand(11),
+          tone(rock, 0.97 + rand(5) * 0.49),
+          0.58,
+        )
+        const foot = u[1]!
+        const width = 0.55 + rand(86) * 0.46
+        if (stain > 0.36)
+          flake(p, foot[0], foot[1], 0.04, width, rand(81), tone(rock, 0.78 + stain * 0.38), 0.58)
+        const front = u[5]!,
+          back = u[6]!
+        const dx = back[0] - front[0],
+          dy = back[1] - front[1]
+        const count = Math.max(1, Math.round(half * 0.78))
+        for (let piece = 0; piece < count; piece++) {
+          const t = (piece + rand(73 + piece) * 0.75) / count
+          const r = rand(95 + piece)
+          if (r > 0.38) {
+            const gain = rand(156 + piece)
+            const size = 0.56 + r * 0.53
+            const top = 0.48 + 0.103 * rand(233 + piece)
+            flake(
+              p,
+              front[0] + dx * t,
+              front[1] + dy * t,
+              0.39,
+              size,
+              gain,
+              tone(rock, 0.95 + rand(271 + piece) * 0.51),
+              top,
+            )
+          }
+        }
         continue
       }
       const dx = horizontal ? 0 : sign,
@@ -321,8 +386,8 @@ export function bluff(p: Paint, g: Game, b: Prop, cut: boolean, hidden?: Readonl
   close(prev)
   if (keep) {
     const nearbyLedges = cache ?? new Map<Prop, Pick<Paint, 'count' | 'data'>>()
-    if (!cache) ledges.set(g, nearbyLedges)
-    if (nearbyLedges.size >= 72) nearbyLedges.delete(nearbyLedges.keys().next().value!)
+    if (!cache) profiles.set(g, nearbyLedges)
+    if (nearbyLedges.size >= (cut ? 8 : 72)) nearbyLedges.delete(nearbyLedges.keys().next().value!)
     nearbyLedges.set(b, { count: p.count - start, data: p.data.slice(start * 28, p.count * 28) })
   }
 }
