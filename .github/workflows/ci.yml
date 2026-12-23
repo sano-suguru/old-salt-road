@@ -132,7 +132,7 @@ jobs:
           cat coverage/pilgrim/journey.jsonl
           OSR_EXPEDITION=1 OSR_CHECKPOINTS=1 OSR_LOSS=1 pnpm test tests/expedition.test.ts --maxWorkers=1 --reporter=verbose
       - name: 配布版で積み荷を移し、帰宅後に保存して再開する
-        run: OSR_CHAIN=1 OSR_JOURNEYS=1 OSR_REEDS=1 OSR_PORTS=1 OSR_CARGO=1 OSR_LEGACY_TRIPS=1 pnpm test:release
+        run: OSR_CHAIN=1 OSR_JOURNEYS=1 OSR_REEDS=1 OSR_PORTS=1 OSR_CARGO=1 OSR_LEGACY_TRIPS=1 OSR_CHARGE=1 pnpm test:release
   survey:
     if: >-
       github.event_name == 'push' &&
@@ -206,3 +206,22 @@ jobs:
       - name: 歩行と体力を記録
         if: always()
         run: find coverage/soak-results -name walk.jsonl -exec cat {} +
+
+  # 通常の予行と分け、1台で全条件を続けて測る。実機GPUの区分は指定しない。
+  measure:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[通し負荷確認]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 210
+    steps:
+      - *checkout
+      - *node
+      - *pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: sh scripts/chromium.sh --only-shell
+      - name: 通常と軽量で六場面を二解像度ずつ各三回計測する
+        env:
+          OSR_POWER: 'GitHub Actions'
+        run: pnpm test:measure --reporter=list
+      - name: 予熱後の時間と描画、保存復帰を記録
+        if: success() || failure()
+        run: pnpm report:measure

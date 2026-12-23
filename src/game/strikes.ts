@@ -12,6 +12,7 @@ import { addProp, barrier, blocked, intercept, move } from '../world/space'
 import {
   distance,
   notify,
+  occupied,
   pos,
   sound,
   uid,
@@ -99,9 +100,13 @@ export function displace(g: Game, a: Player | Actor, dir: number, d: number) {
   const count = Math.ceil(d / 0.1)
   for (let i = 0; i < count; i++) {
     const next = forward(a, dir, d / count)
-    const closer = (b: Actor | Player) =>
-      a !== b && b.hp > 0 && distance(b, next) < 0.55 && distance(b, next) < distance(a, b)
-    if (closer(g.player) || g.actors.some(closer)) break
+    // 自分から離れる一歩は占有判定を通る。鬼火と上空の個体は徒歩と同様に通過できる。
+    const p = g.player
+    if (
+      occupied(g, next, a) ||
+      (a !== p && p.hp > 0 && distance(p, next) < 0.55 && distance(p, next) < distance(a, p))
+    )
+      break
     move(g, a, next.x - a.x, next.y - a.y)
   }
 }
@@ -222,15 +227,17 @@ function impact(g: Game, w: Weapon, a: Actor, source: Pos, scale: number, from =
   c.aggressor = p.id
   if (w.id === 'staff' && canPush(a)) displace(g, a, angle(p, a), 0.35)
   if (!human(a)) return
+  // 走る死者の息継ぎは打撃の予備とは別。引き寄せても走り出すまでの予告を残す。
+  const winding = a.windup && !c.special
   if (w.id === 'bill' && !short && (c.pullUntil ?? 0) <= g.tick) {
     displace(g, a, angle(a, p), 0.65)
     c.pullUntil = g.tick + 45
-    if (a.windup) {
+    if (winding) {
       a.windup = 0
       a.cooldown = 12
     }
   }
-  if (w.id === 'mace' && a.windup && !a.stun) {
+  if (w.id === 'mace' && winding && !a.stun) {
     a.windup = 0
     a.stun = p.job === '修道騎士' ? 24 : 12
     a.cooldown = 0

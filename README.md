@@ -112,6 +112,8 @@ WebGL 2 と IndexedDB が使えるブラウザで「世界を選ぶ」→「新�
 
 GitHub Actions は push とプルリクエストで `pnpm check`、`pnpm build`、`pnpm test:e2e` を実行します。push の先頭コミットのメッセージに `[負荷確認]` を含めたときに限り、同じ環境で六場面の予行と集計も実行します。
 
+`[通し負荷確認]` は別の1台で[六場面の描画と復帰](docs/limit.md)を計72回調べます。予熱と計測だけで126分かかるため、通し試験用のpushで指定します。クラウドの結果には実機のGPU区分を指定しません。
+
 ブラウザ検査をローカルで初めて実行する場合は `pnpm exec playwright install chromium` で Chromium を用意します。インストール済みの Chromium を使う場合は `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` に実行ファイルのパスを指定します。設定済みのクラウドでは追加インストールは不要です。
 
 [検収手順と確認範囲](docs/acceptance.md) · [製品仕様](docs/spec.md) · [設定データと回帰テスト](docs/reference/README.md)

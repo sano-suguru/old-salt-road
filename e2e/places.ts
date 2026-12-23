@@ -7,3 +7,7 @@ export const places = {
   town: [1460, 1530, 60],
 } as const
 export type Place = keyof typeof places
+
+export function known(name: string | null): name is Place {
+  return name !== null && Object.hasOwn(places, name)
+}

@@ -1,5 +1,8 @@
 import { pos, sound, uid, type Actor, type Game, type Prop } from '../src/game/model'
 import { stack } from '../src/game/catalog'
+import { changed } from '../src/world/district'
+import { plans } from '../src/game/build'
+import { postWidth } from '../src/game/hut'
 import { breakPart } from '../src/game/strikes'
 import { addProp, blocked, inside, invalidate } from '../src/world/space'
 import { at } from '../src/world/terrain'
@@ -20,14 +23,20 @@ export function crowd(g: Game, place: Place) {
   const torch = g.props.find((b) => b.kind === 'torch')!
   const gate = g.props.find((b) => b.name === '城門' && b.kind === 'door')!
   const pieces: Prop[] = []
+  const flames: Prop[] = []
+  let cart: Prop | undefined
+  let latch: Prop | undefined
   function add(kind: Prop['kind'], name: string, dx: number, dy: number, w: number, h: number) {
     const b: Prop = { ...at(x + dx, y + dy), id: uid(g), kind, name, hp: 40, w, h, items: [] }
     addProp(g, b)
     return b
   }
   if (place === 'chapel' || place === 'siege') {
-    for (const k of [-8, -5, -2, 2, 5, 8])
-      addProp(g, { ...torch, id: uid(g), x: x + k, y: y - 2, floor: 0, items: [] })
+    for (const k of [-8, -5, -2, 2, 5, 8]) {
+      const flame = { ...torch, id: uid(g), x: x + k, y: y - 2, floor: 0, items: [] }
+      addProp(g, flame)
+      flames.push(flame)
+    }
     if (place === 'siege')
       for (let i = 0; i < 12; i++) pieces.push(add('wall', '板壁', i - 5.5, 3, 0.96, 0.15))
   }
@@ -39,7 +48,13 @@ export function crowd(g: Game, place: Place) {
     g.time = 15 * 3600
     beasts.push(find('黒騎士'), find('ワイバーン'))
     shift(find('ワイバーン'), 1488, 392)
-    roof = add('roof', '木の屋根', 3, 1, 3, 3)
+    latch = g.props.find((b) => b.kind === 'facility' && b.name === '城門')!
+    // 柱で支えた製品と同寸の一枚。群れの外で、板戸と同じ画面に収める。
+    const post = add('post', plans.post.name, -6, 0, postWidth, postWidth)
+    post.hp = plans.post.hp
+    roof = add('roof', plans.roof.name, -5.5, 0.5, 1, 1)
+    roof.supports = [post.id]
+    roof.hp = 0
   }
   if (place === 'woods') {
     g.time = 21 * 3600
@@ -56,10 +71,9 @@ export function crowd(g: Game, place: Place) {
     const second = g.actors.find((a) => a.name === 'ガーゴイル' && a.x > 1500)!
     beasts.push(find('首のない軍馬'), ...g.actors.filter((a) => a.name === 'ガーゴイル'))
     shift(second, x - 4, y + 3)
-    Object.assign(
-      g.props.find((b) => b.kind === 'cart')!,
-      at(x + 3, y),
-    )
+    // 町の補修済みの車輪が死者の山に隠れないよう、西の車道に寄せる。
+    cart = g.props.find((b) => b.kind === 'cart' && b.id.startsWith('E-'))!
+    Object.assign(cart, at(x - 9, y), { stage: 1, hp: 60 })
     invalidate(g)
   }
   const mob = g.actors.filter((a) => a.id.includes('-dead'))
@@ -78,7 +92,7 @@ export function crowd(g: Game, place: Place) {
     }
     if (count !== total) throw Error('配置できない死者あり')
   }
-  return { g, place, visitors, beasts, fish, pieces, gate, roof, broken: 0 }
+  return { g, place, visitors, beasts, fish, pieces, gate, latch, roof, flames, cart, broken: 0 }
 }
 
 // 配置と参照先をひとまとまりで複製し、同じ予熱済みの状態から再生できる。
@@ -92,9 +106,16 @@ export function advance(scene: ReturnType<typeof crowd>) {
     breakPart(g, b, 40)
     scene.broken++
   }
-  if (roof && g.tick % 45 === 0) {
+  if (roof && scene.latch && g.tick % 45 === 0) {
     gate.open = !gate.open
-    roof.hp = gate.open ? 40 : 0
+    // 初回だけ閂を引く。開閉と屋根の有無を交互に変え、経路と視線の再計算も含める。
+    if (gate.barred) {
+      delete gate.barred
+      scene.latch.open = true
+    }
+    changed(g, gate)
+    roof.hp = gate.open ? plans.roof.hp : 0
+    changed(g, roof)
     sound(g, gate, '城門', 24)
   }
   if (visitors.length && g.tick % 90 === 0) sound(g, g.player, '鐘', 32)

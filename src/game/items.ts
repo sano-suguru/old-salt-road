@@ -1,5 +1,5 @@
 import { blades, toolFor, toolLabel, finishWithTool, sameTool, toolNote } from './tools'
-import { sleepingTorch } from './bedding'
+import { torchPoint } from './torch'
 import { contact, extinguish } from './contacts'
 import { defaultQuick, description, label, quickBinding, stack } from './catalog'
 import {
@@ -65,7 +65,8 @@ function raining(g: Game, p: Pos) {
   return g.weather === '雨' && !covered(g, p)
 }
 function torchInRain(g: Game) {
-  return g.weather === '雨' && !covered(g, sleepingTorch(g) ?? g.player)
+  // 舟では両手で櫂を握り、向きと無関係に乗員の位置で雨を受ける。
+  return g.weather === '雨' && !covered(g, g.player.ride ? g.player : torchPoint(g))
 }
 const ovens = new WeakMap<Game, { revision: number; list: Prop[] }>()
 function hearths(g: Game) {
@@ -100,9 +101,11 @@ export function advanceFire(g: Game, end: number) {
   }
   for (const h of hearths(g)) {
     if (!h.fuel || h.hp <= 0) continue
-    // 干し肉の加工は火がついていた時間だけ進む。終了時刻を過ぎた分は数えない。
+    // 雨の中で屋根が崩れた刻は、干し肉を直前の時刻までしか乾かせない。
+    // 作業の後で降り始めた雨は、既にこの刻の終わりまで進めてから再判定する。
+    const wet = raining(g, h)
     if (h.stage && h.ready !== undefined) {
-      const through = Math.min(end, h.fuel)
+      const through = Math.min(wet ? g.time : end, h.fuel)
       h.stage -= Math.max(0, through - h.ready)
       h.ready = end
       if (h.stage <= 0.00001) {
@@ -111,7 +114,7 @@ export function advanceFire(g: Game, end: number) {
         delete h.ready
       }
     }
-    if (h.fuel <= end || raining(g, h)) {
+    if (h.fuel <= end || wet) {
       h.fuel = 0
       contact(g, 'smoke', h, 0.69, 0)
     }
@@ -374,6 +377,9 @@ function craft(g: Game, r: Recipe, h?: Prop) {
     '秒'
   function check(at = g.time) {
     if (h && !accessible(g, h)) return '設備から離れた'
+    // 屋根の崩落は作業完了より先、炉の消火は後。雨ざらしなら湯沸かしと同じく材料を残す。
+    if (r.fire && h && raining(g, h))
+      return at > g.time ? '雨で火が消えた　材料は残った' : '雨にさらされた炉は使えない'
     if (r.fire && (h?.fuel ?? 0) <= at) return '火を起こす必要がある'
     if (r.tool && !currentTool()) return toolName + 'が要る'
     if (

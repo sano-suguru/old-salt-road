@@ -1,3 +1,4 @@
+import { torchGrip } from '../game/torch'
 import { band, spilled, restingHand } from './wrist'
 import { height } from '../world/elevation'
 import { gaitRate } from './footfalls'
@@ -499,8 +500,8 @@ export function figure(
       ;[u, v, w] = pose.left
       if (tilted) [u, w] = tilted.at(u, w)
     } else if (side === -1 && off?.item === 'torch') {
-      u = 0.23
-      v = -0.34
+      u = torchGrip.u
+      v = torchGrip.v
       w = 1
     } else if (side === -1 && (off?.item === 'shield' || off?.item === 'buckler')) {
       u = raised ? 0.46 : 0.09
@@ -582,19 +583,20 @@ export function figure(
   if (off?.item === 'shield' || off?.item === 'buckler') {
     shield(off, raised, false, raised ? 0.46 : 0.09, box, rod)
   } else if (off?.item === 'torch') {
+    const { u, v, tip } = torchGrip
     const burnt = off.litUntil !== undefined && off.litUntil <= g.time
-    rod(0.23, -0.34, 0.73, 0, 0, 0.46, 0.11, wood)
-    box(0.23, -0.34, 1.18, 0.17, 0.17, 0.065, 0xcbb88c)
+    rod(u, v, 0.73, 0, 0, 0.46, 0.11, wood)
+    box(u, v, 1.18, 0.17, 0.17, 0.065, 0xcbb88c)
     // 従士の赤い肩掛けの前でも新品の黄色い布が見えるよう、上端まで巻く。
-    box(0.23, -0.34, 1.245, 0.195, 0.195, 0.09, burnt ? iron : 0xd6492e)
-    if (burnt) box(0.23, -0.34, 1.335, 0.16, 0.16, 0.059, 0xa0b6ba)
-    else box(0.23, -0.34, 1.335, 0.214, 0.214, 0.115, 0xf0c466)
+    box(u, v, 1.245, 0.195, 0.195, 0.09, burnt ? iron : 0xd6492e)
+    if (burnt) box(u, v, 1.335, 0.16, 0.16, 0.059, 0xa0b6ba)
+    else box(u, v, 1.335, 0.214, 0.214, 0.115, 0xf0c466)
     if ((off.litUntil ?? 0) > g.time)
       fire(
         p,
-        x + (0.23 * cx + 0.34 * cy) * scale,
-        y + (0.23 * cy - 0.34 * cx) * scale,
-        z + 0.075 + 1.45 * scale * crouch,
+        x + (u * cx - v * cy) * scale,
+        y + (u * cy + v * cx) * scale,
+        z + 0.075 + tip * scale * crouch,
         human,
         off.id,
       )
