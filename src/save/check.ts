@@ -1,7 +1,7 @@
 import { reachMetres } from '../world/footpath'
 import { isPatch, patchStrength } from '../world/masonry'
 import { generatorVersion as latestGenerator } from '../world/version'
-import design from '../../data/design.json'
+import design from '../../data/design.json' with { type: 'json' }
 import {
   mapSymbols,
   distance,
@@ -60,21 +60,22 @@ const kinds = new Set<Kind>([
   'crate',
   'sign',
   'candle',
+  'alarm',
+  'mark',
 ])
 const habits = new Set(['queue', 'till', 'pray', 'sweep', 'watch', 'haul', 'weave', 'tend'])
 
 export class Unsupported extends Error {
   constructor() {
-    super('この版では読み込めない世界です。新しい版の旧塩街道をお試しください。')
+    super('この版では読み込めない世界です。世界を作った時と同じ版の旧塩街道で開いてください。')
   }
 }
-// 地図は保存済みのものをそのまま使う。生成関数を再実行せず、旧版の配置も維持する。
+// 地図は保存済みのものをそのまま使い、生成関数を再実行しない。
+// 公開前の版では地図の作りを変えるたびに、古い記録を読まずに断る。
 export function checkVersion(g: Pick<Game, 'schemaVersion' | 'generatorVersion'>) {
-  if (g.schemaVersion > 1 || g.generatorVersion > latestGenerator) throw new Unsupported()
-  requireField(
-    g.schemaVersion === 1 && Number.isInteger(g.generatorVersion) && g.generatorVersion >= 1,
-    '版番号',
-  )
+  if (g.schemaVersion > 1 || (g.generatorVersion ?? latestGenerator) !== latestGenerator)
+    throw new Unsupported()
+  requireField(g.schemaVersion === 1 && Number.isInteger(g.generatorVersion), '版番号')
 }
 
 const bounded = (n: number, min = 0, max = Number.MAX_SAFE_INTEGER) =>
@@ -102,11 +103,11 @@ function requireField(condition: boolean, field: string) {
 const validSerial = (id: string, serial: number) =>
   !/^new-\d+$/.test(id) || Number(id.slice(4)) <= serial
 
-function checkQuick({ quick, quickRefs, generatorVersion, serial }: Game) {
-  // 初版の空の一覧と、品目だけを登録した旧記録もそのまま読む。
+function checkQuick({ quick, quickRefs, serial }: Game) {
+  // 品目だけを登録した欄もそのまま読む。
   requireField(
     Array.isArray(quick) &&
-      (quick.length === defaultQuick.length || (generatorVersion === 1 && quick.length === 0)) &&
+      quick.length === defaultQuick.length &&
       (quickRefs === undefined || (Array.isArray(quickRefs) && quickRefs.length === quick.length)),
     '登録欄',
   )
@@ -208,7 +209,9 @@ export function checkWorld(g: Game) {
             (s) => s === undefined || text(s),
           ) &&
           (c.prone === undefined ||
-            (flag(c.prone) && 'name' in p && (p.name === '歩く死者' || p.name === '元衛兵'))) &&
+            (flag(c.prone) &&
+              'name' in p &&
+              ['歩く死者', '走る死者', '元衛兵'].includes(String(p.name)))) &&
           (c.rising === undefined ||
             (c.prone === true && natural(c.rising) && c.rising >= 1 && c.rising <= 75)) &&
           (c.trail === undefined || (natural(c.trail) && c.trail < 8)) &&
@@ -257,10 +260,7 @@ export function checkWorld(g: Game) {
     )
   }
   checkVersion(g)
-  requireField(
-    g.template === undefined ? g.generatorVersion === 1 : natural(g.template) && g.template < 3,
-    '村の地形',
-  )
+  requireField(g.template !== undefined && natural(g.template) && g.template < 3, '村の地形')
   requireField(
     natural(g.seed) &&
       (g.layoutSeed === undefined ||
@@ -297,6 +297,7 @@ export function checkWorld(g: Game) {
           g.hinges.every(
             (h) => text(h.id) && natural(h.until) && natural(h.span) && h.span > 0 && h.span <= 60,
           ))) &&
+      (g.happened === undefined || (Array.isArray(g.happened) && g.happened.every(text))) &&
       (g.discoveries === undefined || (Array.isArray(g.discoveries) && g.discoveries.every(text))),
     '記録',
   )
@@ -428,6 +429,17 @@ export function checkWorld(g: Game) {
         r.points.length >= 2 &&
         r.points.every(location),
       '道路',
+    )
+  for (const h of g.plots ?? [])
+    requireField(
+      text(h.id) &&
+        text(h.use) &&
+        location(h) &&
+        bounded(h.w) &&
+        bounded(h.h) &&
+        [0, 1, 2, 3].includes(h.face) &&
+        natural(h.seed),
+      '廃墟',
     )
   for (const s of g.shots) {
     const weapon = design.weapons.find((w) => w.kind === 'ranged' && w.id === s.item)

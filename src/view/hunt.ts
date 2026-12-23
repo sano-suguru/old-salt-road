@@ -198,7 +198,7 @@ export function huntSigns(p: Paint, visible: Prop[]) {
           0.04,
           hollow ? 0.39 : 0.59,
           height,
-          tone(0x657e34, 0.7 + 0.57 * noise(i, b.y)),
+          tone(0x53503b, 0.7 + 0.57 * noise(i, b.y)),
           mat.leaf,
         )
       }
@@ -232,7 +232,7 @@ export function huntSigns(p: Paint, visible: Prop[]) {
           0.13,
           0.48,
           0.43 + 0.28 * noise(x, i),
-          tone(0x6f862f, 0.8 + noise(y, i) * 0.6),
+          tone(0x58543c, 0.8 + noise(y, i) * 0.6),
           mat.leaf,
         )
       }
@@ -284,7 +284,7 @@ export function coppice(p: Paint, b: Prop, cut: boolean) {
   const high = y < 1510
   const shoots = high ? 4 : 7
   const h = (high ? 0.9 : 0.36) + noise(x, y) * 0.56
-  const leaves = high ? 0x5e843f : 0x76863a
+  const leaves = high ? 0x4a4636 : 0x524a37
   const top = cut ? 0.42 : h
   p.box(x, y, 0, 0.36, 0.34, top, beam, mat.wood)
   p.box(x, y, top, 0.28, 0.28, 0.052, oak)

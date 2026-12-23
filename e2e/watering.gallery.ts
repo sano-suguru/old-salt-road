@@ -1,6 +1,6 @@
 import { writeFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
-import { test, seasoned } from './turn'
+import { test, seasoned, front, walk } from './turn'
 
 // 石橋村の初動を含め、井戸、湧水、果樹のある所から立ち位置を選ぶ。
 test('水辺と果樹', async ({ page }, info) => {
@@ -56,7 +56,7 @@ test('水辺と果樹', async ({ page }, info) => {
   )
 })
 
-test('石橋村の湧水から畑の南を走り、収穫した木のそばで旅を再開する', async ({ page }, info) => {
+test('石橋村の湧水から畑の南を歩き、収穫した木のそばで旅を再開する', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
   await page.goto('/')
@@ -96,14 +96,7 @@ test('石橋村の湧水から畑の南を走り、収穫した木のそばで�
   const water = await page.evaluate(() => window.road.player.water)
   expect(water).toBeGreaterThan(79)
   expect(water).toBeLessThanOrEqual(80)
-  await page.keyboard.down('ShiftLeft')
-  await page.keyboard.down('s')
-  await frames(15)
-  await page.keyboard.up('s')
-  await page.keyboard.down('a')
-  await frames(33)
-  await page.keyboard.up('a')
-  await page.keyboard.up('ShiftLeft')
+  await walk(page, await front(page, 'D-town-9'), { near: 0.15 })
   await frames(1)
   await shoot('fruit')
   const crop = () =>

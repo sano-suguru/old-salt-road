@@ -176,21 +176,23 @@ test('窓枠を挟む時だけ寝具を使わず、直前と読込後の帰還�
     structuredClone({
       ...full,
       actors: [],
-      props: full.props.filter((b) => b.house === 'A-h3' || b === old),
+      props: full.props.filter((b) => b.house === 'A-h17' || b === old),
     }),
     518,
     '工兵',
   )
-  const house = g.houses.find((h) => h.id === 'A-h3')!
-  const win = g.props.find((b) => b.kind === 'window' && b.house === house.id && b.x < house.x)!
-  const at = { x: win.x + 1.5, y: win.y + 0.5, floor: 0 }
+  const house = g.houses.find((h) => h.id === 'A-h17')!
+  const win = g.props.find(
+    (b) => b.kind === 'window' && b.house === house.id && b.h > b.w && b.x < house.x,
+  )!
+  const at = { x: win.x + 1.5, y: win.y, floor: 0 }
   const room = { ...at, x: at.x + 1.1 }
   Object.assign(g.player, room)
   g.player.items.push(stack('thread', 'cloth', 2), stack('straw', 'straw'))
   construct(g, 'bed', at, 0)
   walk(g, 180)
   expect(g.notice).toBe('寝具を設置した')
-  const bed = g.props.find((b) => b.kind === 'bed' && distance(b, at) < 0.01)!
+  const bed = g.props.find((b) => b.kind === 'bed' && b.id !== old.id)!
   g.player.bed = old.id
   const menu = actions(g, bed)
   const outside = { ...pos(win), x: win.x - 0.45 }
@@ -310,7 +312,7 @@ test('崩落で木箱を移すとき、荷車の退路を残す次の床へ送�
     name: '木箱',
     items: [stack('reserve', 'shield')],
   }
-  const safe = { ...body, kind: 'floor' as const, id: 'safe', name: '床', x: at.x + 3 }
+  const safe = { ...body, kind: 'floor' as const, id: 'safe', name: '床', y: at.y - 3 }
   addProp(g, { ...body, kind: 'floor', id: 'under', name: '床' })
   addProp(g, chest)
   addProp(g, { ...body, kind: 'roof', id: 'fall', name: '屋根', supports: [], falls: g.tick })

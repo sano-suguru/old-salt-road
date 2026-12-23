@@ -391,18 +391,22 @@ function niche(p: Paint, x: number, y: number, d: number, area: string, j: numbe
 function rim(p: Paint, area: string, x: number, y: number, visible: Prop[], cut: Set<string>) {
   const { ledge } = settings[area]!
   for (const b of visible) {
-    if (b.name !== '石壁' || !b.hp) continue
-    const across = b.w === 28,
-      depth = b.h === 12
+    if (b.name !== '石壁' || !b.hp || !b.id.includes('-cellar-')) continue
+    // 外周だけを扱う。北の壁は奥へ抜ける口で三つに分かれている。
+    const across = b.h === 0.5 && Math.abs(b.y - y) === 6,
+      depth = b.w === 0.5 && b.h === 12
     if (!across && !depth) continue
     const side = Math.sign(across ? b.y - y : b.x - x)
     const front = side * (across ? p.cos : p.sin) > 0
     if (front) cut.add(b.id)
-    const n = across ? 14 : 6
-    for (let j = -n; j < n; j++) {
-      const a = across ? x + j + 0.5 : x + 14.57 * side
+    // 北の壁の裏は奥の区画なので、外側に岩を積まない。
+    const shared = across && side < 0
+    const n = (across ? b.w : b.h) / 2
+    for (let j = -n; j < n - 0.3; j++) {
+      const a = across ? b.x + j + 0.5 : x + 14.57 * side
       const v = across ? y + (front ? 6.57 : 7.02) * side : y + j + 0.5
       const q = noise(a, v)
+      if (shared) continue
       const top = front ? 0.573 : 2.28
       p.box(
         a,
@@ -428,7 +432,11 @@ function rim(p: Paint, area: string, x: number, y: number, visible: Prop[], cut:
     }
     if (cut.has(b.id)) continue
     if (across) {
-      for (let j = -4; j <= 4; j++) niche(p, x + 3 * j, b.y + side * recess, side, area, j)
+      for (let j = -4; j <= 4; j++) {
+        const from = x + 3 * j
+        if (from - 0.3 >= b.x - b.w / 2 && from + (j === 4 ? 0.3 : 2.9) <= b.x + b.w / 2)
+          niche(p, from, b.y + side * recess, side, area, j)
+      }
     } else {
       for (const j of [-4.5, -1.6, 1.6, 4.5]) {
         p.box(b.x - side * 0.283, y + j, 0.03, 0.511, 0.437, 2.59, ledge, mat.stone)

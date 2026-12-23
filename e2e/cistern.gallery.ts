@@ -82,7 +82,7 @@ test('初めての石橋村で井戸に歩いて寄り、反対側から革袋�
   await page.keyboard.down('a')
   await page.keyboard.down('w')
   for (let i = 0; i < 11; i++) {
-    if (i === 8)
+    if (i === 10)
       // oxlint-disable-next-line no-await-in-loop
       await page.keyboard.up('w')
     // oxlint-disable-next-line no-await-in-loop

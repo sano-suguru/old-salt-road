@@ -1,6 +1,6 @@
 import type { House } from '../game/model'
 import { mat, noise } from './palette'
-import { type Paint, beam, wood, oak, tone } from './paint'
+import { type Paint, beam, oak, tone } from './paint'
 
 // 持ち出しに使った手車の両輪。棚が壁際のどちらにあっても戸口でそろい、
 // 土間から敷居を越えて沈み、奥の車輪ほど細く途切れながら道へ向かう。
@@ -61,8 +61,8 @@ export function ruts(p: Paint, h: House, front: number) {
 }
 
 // 裏木戸へ往復した片足ずつの泥。薪を割った木口と樹皮の欠片は敷居の脇へ。
-export function firewood(p: Paint, h: House, side: number, cut: boolean, storage: boolean) {
-  const { x, y, w } = h
+export function firewood(p: Paint, h: House, side: number) {
+  const { x, y } = h
   const v = y + (side * h.h) / 2
   for (let i = 0; i < 6; i++) {
     const u = x + 0.18 * (i % 2 ? 1 : -1) + noise(i, y) * 0.12,
@@ -70,38 +70,12 @@ export function firewood(p: Paint, h: House, side: number, cut: boolean, storage
     p.ground(u, b, 0.093, 0.19, 0.34, 0x5d4532, mat.leaf, (i % 2 ? 1 : -1) * 0.21)
     p.ground(u, b + side * 0.16, 0.094, 0.13, 0.09, 0x775339)
   }
-  if (cut && !storage) return
-  // 新しい庭の薪は、奥の壁と一緒に隠したり移設後も描いたりしない。割り屑は元の地面に残る。
-  const left = x - (storage ? 2 : w * 0.265)
-  const count = storage
-    ? 0
-    : h.history === 'moved'
-      ? 2
-      : h.history === 'raid'
-        ? 4
-        : 7 + Math.floor(noise(y, x) * 4)
-  for (let i = 0; i < count; i++) {
-    const a = left + noise(i, y) * 0.18
-    const b = v + side * (0.31 + (i % 2) * 0.232)
-    const z = 0.044 + Math.floor(i / 2) * 0.19
-    const length = 1.14 + 0.41 * noise(x + 5, i)
-    p.box(a, b, z, length, 0.22, 0.2, i % 3 ? wood : beam, mat.wood)
-    for (const s of [-1, 1])
-      p.box(a + length * s * 0.5, b, z + 0.028, 0.044, 0.19, 0.15, tone(oak, 1.26))
-  }
+  // 薪の束は部材として別に置く。割り屑だけが地面に残る。
+  const left = x - 2
   for (let j = 0; j < 7; j++) {
     const a = left + noise(x - 2, j) - 0.36
     const b = v + side * (0.65 + 0.65 * noise(j, y))
-    p.ground(
-      a,
-      b,
-      storage ? 0.075 : 0.026,
-      0.16 + noise(j, x) * 0.19,
-      0.078,
-      j % 3 ? oak : beam,
-      0,
-      j * 0.87,
-    )
+    p.ground(a, b, 0.075, 0.16 + noise(j, x) * 0.19, 0.078, j % 3 ? oak : beam, 0, j * 0.87)
   }
 }
 
@@ -145,7 +119,7 @@ export function threshold(p: Paint, h: House, front: number, cut: boolean) {
     for (let j = 0; j < reach * 5; j++) {
       const b = noise(x + j, y + i) * 0.29 + 0.24
       const u = a + dir * ((0.19 * j) / (reach * 5) + (j % 2 ? 0.145 : -0.12))
-      const c = j % 3 ? 0x667529 : 0x93a242
+      const c = j % 3 ? 0x4d4834 : 0x6b644b
       p.quad(
         u - 0.5 * b,
         v + front * 0.058,

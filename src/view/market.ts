@@ -1,5 +1,4 @@
-import { centre } from '../world/terrain'
-import { region, type Prop } from '../game/model'
+import type { Prop } from '../game/model'
 import { type Paint, beam, cream, dark, iron, oak, wood, tone } from './paint'
 import { mat, noise } from './palette'
 
@@ -50,10 +49,14 @@ export function yardTrace(p: Paint, b: Prop) {
         turn + r * 1.25,
       )
     }
-    const sign = Math.sign(centre(region(b)).y - y)
+    const street = b.angle ?? Math.PI / 2,
+      ahead = Math.cos(street),
+      aside = Math.sin(street)
     for (let i = 0; i < 11; i++) {
-      const v = y + sign * (1.6 + i * 0.51)
-      const u = x + 0.32 * Math.sin(i * 0.41 + turn) + (i % 2 === 0 ? 0.2 : -0.2)
+      const run = 1.6 + i * 0.51,
+        sway = 0.32 * Math.sin(i * 0.41 + turn) + (i % 2 === 0 ? 0.2 : -0.2)
+      const u = x + ahead * run + aside * sway,
+        v = y + aside * run + ahead * sway
       p.ground(u, v, 0.031, 0.14, 0.28, i % 2 === 0 ? 0x604329 : 0x86603a, 0, turn)
       if (i < 5)
         p.ground(u + 0.3, v, 0.028, 0.11, 0.058, job === 'grain' ? 0xccac4d : 0x855236, 0, i)

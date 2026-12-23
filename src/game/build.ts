@@ -205,9 +205,7 @@ export function preview(
       b.y > 2047 ||
       (b.floor === 0 &&
         [-0.5, 0, 0.5].some((dx) =>
-          [-0.5, 0, 0.5].some((dy) =>
-            water(b.x + b.w * dx, b.y + b.h * dy, g.template, g.generatorVersion),
-          ),
+          [-0.5, 0, 0.5].some((dy) => water(b.x + b.w * dx, b.y + b.h * dy, g.template)),
         ))
     )
       return '水面や谷の外には置けない'
@@ -601,6 +599,9 @@ function innerFace(g: Game, b: Prop) {
       return p.y < b.y
     case '酒場の戸':
       return p.x < b.x
+    case '仕切り戸':
+    case '炉の裏戸':
+      return p.x > b.x
     case '監房の戸': {
       // 地下牢は通路の両側に向かい合う。階段から遠い側が房内。
       const stairs = nearby(g, b, 5).find((t) => t.kind === 'stairs')

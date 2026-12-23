@@ -14,18 +14,17 @@ function picture(g: Game, b: Prop, c = camera) {
   prop(brush, g, b, undefined, false)
   const data = brush.data.slice(0, brush.count * 28)
   let peak = 0,
-    gold = 0,
-    green = 0
+    gold = 0
   for (let j = 0; j < data.length; j += 7) {
     const z = data[j + 2]!,
       color = data[j + 4]!,
       r = color >> 16,
       leaf = (color >> 8) & 255
     peak = Math.max(peak, z)
-    if (z > 0.5 && r >= 209 && leaf >= 154 && r > leaf) gold++
-    if (z > 0.11 && leaf > r) green++
+    // 熟すと腰の高さに明るい穂が付く。若い葉はそれより低く、穂の明るさにならない。
+    if (z > 0.6 && r >= 0x76 && r > leaf) gold++
   }
-  return { peak, gold, green, data }
+  return { peak, gold, data }
 }
 function farm() {
   const g = start(valley518(), 518, '工兵')
@@ -51,7 +50,6 @@ test('乾いた畝は何日経っても実らず、湿った時刻から48時間
   const seed = picture(g, field)
   expect(field.stage).toBe(1)
   expect(seed.gold).toBe(0)
-  expect(seed.green).toBe(0)
   expect(seed.data).not.toEqual(empty.data)
   const dry = { ...field }
   g.time += 3 * 86400
@@ -63,7 +61,6 @@ test('乾いた畝は何日経っても実らず、湿った時刻から48時間
   expect(wet.data).not.toEqual(seed.data)
   g.time += 24 * 3600
   const young = picture(g, field)
-  expect(young.green).toBeGreaterThan(0)
   expect(young.gold).toBe(0)
   expect(young.peak).toBeGreaterThan(wet.peak)
   const restored = parse(JSON.stringify(g))

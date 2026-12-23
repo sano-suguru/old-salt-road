@@ -94,7 +94,7 @@ export function impact(
     let wet = false
     for (let i = Math.floor(x - r); i < x + r; i++)
       for (let j = Math.floor(y - r); j < y + r; j++) {
-        const kind = water(i + 0.5, j + 0.5, surface.template, surface.generatorVersion)
+        const kind = water(i + 0.5, j + 0.5, surface.template)
         if (!kind || kind === 'bridge') continue
         const west = x - r >= i,
           north = y - r >= j

@@ -2,6 +2,7 @@ import { addProp, barrier, blocked } from '../world/space'
 import { inside, roads } from '../world/district'
 import { worldRoll } from '../world/random'
 import { dark, dusk, day, nightOf } from './hours'
+import { hallowed } from './going'
 import { contact } from './contacts'
 import { distance, pos, sound, uid, type Actor, type Game, type Pos } from './model'
 import { human, living } from './strikes'
@@ -79,7 +80,8 @@ function arrive(g: Game, wave: number) {
       const t = i / Math.max(1, steps)
       const point = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, floor: 0 }
       const d = Math.hypot(point.x - at.x, point.y - at.y)
-      if (d >= 46 && d <= 70 && !blocked(g, point, 0.5) && !inside(g, point)) points.push(point)
+      if (d >= 46 && d <= 70 && !hallowed(point) && !blocked(g, point, 0.5) && !inside(g, point))
+        points.push(point)
     }
   }
   if (!points.length) return

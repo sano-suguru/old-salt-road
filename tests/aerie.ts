@@ -1,11 +1,9 @@
-import { generatorVersion } from '../src/world/version'
 import { savedVillage } from './saveFixture'
 import type { Game, Prop } from '../src/game/model'
 import { at } from '../src/world/terrain'
 import { addProp } from '../src/world/space'
 export function court(air = false) {
   const g = savedVillage()
-  g.generatorVersion = generatorVersion
   const a = g.actors[0]!
   g.props = []
   g.time = (air ? 15 : 22) * 3600

@@ -1,3 +1,4 @@
+import { drag, tread as snap } from './going'
 import { traceStep } from '../world/footpath'
 import { inWay, inReach } from './clearance'
 import { standing } from './roofline'
@@ -212,7 +213,8 @@ function walk(g: Game, input: Controls) {
   if (p.ride) drive(g, dx, dy, input.push)
   else if (canMove) {
     const speed =
-      (run ? 4.3 : (p.crouch ? 1.2 : 2.2) * (p.slow ? 0.65 : 1) * (p.leg ? 0.6 : 1)) / 30
+      ((run ? 4.3 : (p.crouch ? 1.2 : 2.2) * (p.slow ? 0.65 : 1) * (p.leg ? 0.6 : 1)) * drag(g)) /
+      30
     move(g, p, dx * speed, dy * speed)
     if (occupied(g, p, before)) Object.assign(p, before)
   }
@@ -228,10 +230,11 @@ function walk(g: Game, input: Controls) {
     const r =
       (p.crouch ? 1 : p.running ? 10 : 4) +
       (p.items.some((s) => s.item === 'mail' && s.slot === 'armor' && s.wear !== 0) ? 2 : 0)
-    const wet = p.floor === 0 && water(p.x, p.y, g.template, g.generatorVersion) === 'ford'
+    const wet = p.floor === 0 && water(p.x, p.y, g.template) === 'ford'
     if (wet) p.wet = Math.min(100, p.wet + 1)
     const noise = sound(g, p, wet ? '水音' : '足音', r)
     if (!wet) tread(g, noise, before)
+    if (!p.floor) snap(g)
   }
   return before
 }
@@ -313,6 +316,7 @@ export function latchHint(b: Prop) {
   if (b.name === '搬入口の板戸') return '地下に横木'
   if (b.name === '酒場の戸') return '酒場側に横木'
   if (b.name === '城門') return '内側に閂'
+  if (b.name === '仕切り戸' || b.name === '炉の裏戸') return '向こう側に横木'
   return '内側に横木'
 }
 export function door(g: Game, b: Prop) {
@@ -354,7 +358,7 @@ export function stairs(g: Game, b: Prop) {
     return
   }
   const exit = exitFrom(g, b)
-  if ((!exit && g.generatorVersion >= 2) || (exit && !exit.hp)) {
+  if (!exit?.hp) {
     notify(g, '先の踊り場が見つからない')
     return
   }
@@ -401,7 +405,6 @@ export function waterEdge(g: Game) {
       p.x + Math.cos((i * Math.PI) / 6),
       p.y + Math.sin((i * Math.PI) / 6),
       g.template,
-      g.generatorVersion,
     )
     if (t && t !== 'bridge') return true
   }

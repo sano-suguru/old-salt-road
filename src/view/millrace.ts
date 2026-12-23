@@ -133,7 +133,7 @@ function trough(p: Paint, x: number, y: number, clogged: boolean, lift: number, 
         z + 0.04,
         0.53,
         0.5,
-        i % 2 ? 0xabb03f : 0x4b722d,
+        i % 2 ? 0x746b4f : 0x4b4a34,
         mat.leaf,
         i,
       )

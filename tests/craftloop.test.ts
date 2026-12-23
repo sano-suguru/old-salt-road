@@ -146,8 +146,8 @@ test('焼き上がる直前と同時に出血で倒れたら死亡袋にはど�
 
 test('雨が降り始めた瞬間に雨ざらしの炉が消え、火のそばの休息が止まる', () => {
   const { g, h } = kitchen()
-  // 保存用の種518・生成版1では二日目22時に雨が降る。
-  g.time = 46 * 3600 - 0.8
+  // 種518では三日目の4時に雨が降る。
+  g.time = 52 * 3600 - 0.8
   g.props[1]!.hp = 0
   h.fuel = g.time + 3600
   g.player.items = g.player.items.filter((s) => s.item !== 'shield')

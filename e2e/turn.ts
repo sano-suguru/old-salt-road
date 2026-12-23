@@ -80,3 +80,66 @@ export async function swing(page: Page) {
   // oxlint-disable-next-line no-await-in-loop
   for (let i = 0; i < 9; i++) await page.clock.fastForward(135)
 }
+// 家並みは生成で変わる。道順だけを地図から求め、移動は方向キーで行う。
+// goal は物のIDか位置。戸は開けず、手の届く手前で止まる。
+export async function walk(
+  page: Page,
+  goal: string | { x: number; y: number },
+  { angle = 30, run = false, near = 0.3 } = {},
+) {
+  const held = new Set<string>()
+  const hold = async (keys: string[]) => {
+    const change = [...held].filter((k) => !keys.includes(k)).map((k) => page.keyboard.up(k))
+    await Promise.all([
+      ...change,
+      ...keys.filter((k) => !held.has(k)).map((k) => page.keyboard.down(k)),
+    ])
+    held.clear()
+    for (const k of keys) held.add(k)
+  }
+  for (let i = 0; i < 900; i++) {
+    // oxlint-disable-next-line no-await-in-loop
+    const keys = await page.evaluate(
+      async ({ to, turned, close, shift }) => {
+        const { beside, plan } = await import('../tests/stroll.ts')
+        const { heading } = await import('../e2e/keys.ts')
+        const g = window.road,
+          p = g.player
+        const end =
+          typeof to === 'string'
+            ? beside(
+                g,
+                g.props.find((q) => q.id === to)!,
+                p,
+              )
+            : { ...p, ...to }
+        if (Math.hypot(end.x - p.x, end.y - p.y) < close) return []
+        const next = plan(g, p, end).find((q) => Math.hypot(q.x - p.x, q.y - p.y) > 0.2) ?? end
+        const pressed = heading(g, p, next.x - p.x, next.y - p.y, turned)
+        return shift ? [...pressed, 'Shift'] : pressed
+      },
+      { to: goal, turned: angle, close: near, shift: run },
+    )
+    // oxlint-disable-next-line no-await-in-loop
+    await hold(keys)
+    if (!keys.length) return
+    // oxlint-disable-next-line no-await-in-loop
+    await page.clock.fastForward(67)
+  }
+  const at = await page.evaluate(() => [window.road.player.x, window.road.player.y])
+  throw Error('歩いて着けない ' + JSON.stringify(goal) + ' ' + at)
+}
+// 短押しの対象が、その物になる立ち位置。隣に落ち枝などがあっても選び間違えない。
+export const front = (page: Page, id: string) =>
+  page.evaluate(async (name) => {
+    const { reach } = await import('../src/ui/interact.ts')
+    const { stand } = await import('../tests/stroll.ts')
+    const g = window.road
+    const b = g.props.find((q) => q.id === name)!
+    const probe = { ...g, player: { ...g.player } }
+    const { x, y } = stand(g, b, 0.9, (p) => {
+      Object.assign(probe.player, p)
+      return reach(probe)[0] === b
+    })
+    return { x, y }
+  }, id)

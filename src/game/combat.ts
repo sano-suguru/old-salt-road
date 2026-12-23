@@ -1,3 +1,4 @@
+import { exposure, hallowed } from './going'
 import { Ranks, separate } from './ranks'
 import { fleeHare } from './hare'
 import { usable, remove } from './inventory'
@@ -27,8 +28,7 @@ import { soundPath } from '../world/acoustics'
 export { audibility } from '../world/acoustics'
 import { detour } from '../world/detour'
 import { water, inChurchyard } from '../world/terrain'
-import { villageVersion } from '../world/version'
-import ecology from '../../data/ecology.json'
+import ecology from '../../data/ecology.json' with { type: 'json' }
 import { barrier, blocked, gap, intercept, move, nearby, clearBag } from '../world/space'
 import {
   distance,
@@ -188,7 +188,7 @@ const idSort = (a: Target, b: Target) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0
 type Heard = Noise & { via?: Pos }
 // 村の古い記録には塀がない。塀のある墓地を住処にした個体だけを制限する。
 function guardsYard(g: Game, a: Actor) {
-  return a.name === '食屍鬼' && g.generatorVersion >= villageVersion && inChurchyard(a.home)
+  return a.name === '食屍鬼' && inChurchyard(a.home)
 }
 function inRange(g: Game, a: Actor, b: Pos) {
   if (guardsYard(g, a)) return inChurchyard(b)
@@ -196,9 +196,7 @@ function inRange(g: Game, a: Actor, b: Pos) {
   if (a.name === 'トロール') return distance(a.home, b) <= 6
   if (a.name === '水馬') return distance(a.home, b) <= 5
   if (distance(a.home, b) <= (human(a) && night(g) ? 72 : 32)) return true
-  return (
-    g.generatorVersion >= 5 && (a.name === '死んだ猟犬' || a.name === '人狼') && nearPatrol(a, b)
-  )
+  return (a.name === '死んだ猟犬' || a.name === '人狼') && nearPatrol(a, b)
 }
 function listen(g: Game, a: Actor, sounds: Noise[]) {
   let best: Heard | undefined,
@@ -206,19 +204,13 @@ function listen(g: Game, a: Actor, sounds: Noise[]) {
   const idle = human(a) && !night(g) && !roused(a)
   for (const n of sounds) {
     if (idle && ignores(n.name, n.radius)) continue
-    if (g.generatorVersion >= 4 && a.name === '溺死者' && !waterCall(a, n)) continue
+    if (a.name === '溺死者' && !waterCall(a, n)) continue
     if (a.combat?.prone && (a.x - n.x) ** 2 + (a.y - n.y) ** 2 > 9) continue
     if (a.name === '人狼' && n.name === '窓の外の息') continue
     // 上空で翼を広げた音に向かって、着地より先に路面を突進しない。
     if (a.name === '首のない軍馬' && ['翼を広げる', '翼をたたむ', '大きな羽音'].includes(n.name))
       continue
-    if (
-      (n.x === a.x &&
-        n.y === a.y &&
-        !a.combat?.prone &&
-        (g.generatorVersion < 4 || a.name !== '溺死者')) ||
-      n.radius <= 0
-    )
+    if ((n.x === a.x && n.y === a.y && !a.combat?.prone && a.name !== '溺死者') || n.radius <= 0)
       continue
     if (
       n.floor !== a.floor ||
@@ -237,12 +229,15 @@ function listen(g: Game, a: Actor, sounds: Noise[]) {
   return best
 }
 const maxSight = 14
+const farthest = maxSight * 1.5
 function sees(g: Game, a: Actor, b: Target, scan: Patrol, reach: number) {
   const d = distance(a, b)
-  if (d > maxSight || b.hp <= 0 || a.name === '首のない軍馬') return false
+  if (d > farthest || b.hp <= 0 || a.name === '首のない軍馬') return false
+  // 主人公だけは、立っている地形で見つかる距離が変わる。
+  const clear = 'job' in b && !a.floor ? exposure(g) : 1
   const lit = b.items.some((s) => s.litUntil && s.litUntil > g.time)
   const sight = night(g) || a.floor < 0 ? (lit ? 12 : 6) : maxSight
-  if (d > Math.min(sight, g.weather === '霧' ? 8 : maxSight)) return false
+  if (d > Math.min(sight, g.weather === '霧' ? 8 : maxSight) * (lit ? 1 : clear)) return false
   return (
     (within(a, b, a.angle, 120) ||
       a.combat?.aggressor === b.id ||
@@ -483,7 +478,7 @@ function think(g: Game, a: Actor, s: Attack, heard: Heard | undefined, actors: A
         c.dash = dashMetres[name]
         prepare(g, a, 'charge', 30, s.voice, 12)
       } else c.waitUntil = g.tick + 12
-    } else if (g.generatorVersion >= 4 && (!a.target || distance(a, a.target) < 0.14)) {
+    } else if (!a.target || distance(a, a.target) < 0.14) {
       // 西門の逃げ場に沿う14m。突進後も直前に向かっていた道端へ戻る。
       const east = a.home.x + 3.5
       a.target = { ...a.home, x: a.target?.x === east ? east - 14 : east }
@@ -502,7 +497,7 @@ function think(g: Game, a: Actor, s: Attack, heard: Heard | undefined, actors: A
       prepare(g, a, 'shift', shiftTicks, specialVoices.shift!, 12)
       return
     }
-    if (g.generatorVersion >= 5 && c.beast && a.hp > 28 && (c.retreat ?? 0) > g.tick) {
+    if (c.beast && a.hp > 28 && (c.retreat ?? 0) > g.tick) {
       if (!c.countered) {
         const dog = actors
           .filter((b) => b.name === '死んだ猟犬' && b.hp && cornered(g, a, b))
@@ -529,7 +524,7 @@ function think(g: Game, a: Actor, s: Attack, heard: Heard | undefined, actors: A
       return
     }
   }
-  if (g.generatorVersion >= 4 && (name === '水馬' || name === '溺死者')) {
+  if (name === '水馬' || name === '溺死者') {
     const target = shoreTarget(g, a, heard, actors, night(g))
     if (!target) return
     mark(a, target)
@@ -557,7 +552,7 @@ function think(g: Game, a: Actor, s: Attack, heard: Heard | undefined, actors: A
   const scan = new Patrol(g, a, !!heard || !!a.hit)
   // 短い見失いでは役割を保ち、捜索が終わってから次の発見で吠える。
   if (!a.search && c.barked !== undefined) delete c.barked
-  if (name === '死んだ猟犬' && g.generatorVersion >= 5) {
+  if (name === '死んだ猟犬') {
     if (c.retreat !== undefined && flankBank(g, a)) return
     const troll = actors.find((b) => b.name === 'トロール' && b.hp && distance(a, b.home) <= 10)
     if (troll && sees(g, a, troll, scan, s.reach) && flankBank(g, a, troll)) {
@@ -603,12 +598,7 @@ function think(g: Game, a: Actor, s: Attack, heard: Heard | undefined, actors: A
       if (!a.target || distance(a.target, rest) > 0.01) mark(a, rest)
       return
     }
-    if (
-      g.generatorVersion >= 5 &&
-      !a.search &&
-      !heard &&
-      (name === '死んだ猟犬' || name === '人狼')
-    ) {
+    if (!a.search && !heard && (name === '死んだ猟犬' || name === '人狼')) {
       forestPatrol(g, a)
       return
     }
@@ -689,7 +679,7 @@ function hurt(g: Game, a: Actor, v: Target, damage: number, heavy: boolean) {
   if (defend(g, a, damage, heavy)) return
   injure(g, a, damage, heavy)
   // 陸では歩く死者の一撃だけが入り、水中への引きは発生しない。
-  if (g.generatorVersion >= 4 && a.name === '溺死者' && !shallows(g, a)) return
+  if (a.name === '溺死者' && !shallows(g, a)) return
   const c = state(v)
   if ((c.pullUntil ?? 0) > g.tick) return
   if (a.name === '這う死者') {
@@ -698,7 +688,7 @@ function hurt(g: Game, a: Actor, v: Target, damage: number, heavy: boolean) {
   }
   if (waterAttack) {
     const { x, y } = v
-    displace(g, v, angle(v, g.generatorVersion >= 4 ? a.home : a), a.name === '水馬' ? 1.2 : 0.6)
+    displace(g, v, angle(v, a.home), a.name === '水馬' ? 1.2 : 0.6)
     // 荷台と積荷は堤に残す。握ったままだと、次の移動で取っ手へ引き戻される。
     if (v.ride && (x !== v.x || y !== v.y)) {
       delete v.ride
@@ -733,7 +723,7 @@ function finish(g: Game, a: Actor, s: Attack, targets: Target[], pending: Resolu
     return
   }
   a.cooldown = s.recovery
-  if (g.generatorVersion >= 4 && a.name === '水馬') {
+  if (a.name === '水馬') {
     c.retreat = g.tick + s.recovery + 30
     delete c.quarry
     a.target = pos(a.home)
@@ -923,7 +913,7 @@ function advance(g: Game, a: Actor, s: Attack, local: boolean, routes: Route[], 
   if (
     local &&
     a.name === '人狼' &&
-    !(g.generatorVersion >= 5 && c.warned) &&
+    !c.warned &&
     obstacle?.kind === 'door' &&
     obstacle.barred &&
     obstacle.house &&
@@ -973,12 +963,21 @@ function pace(a: Actor, s: Attack, onBank = true, running = false) {
 }
 function travel(g: Game, a: Actor, s: Attack, dest: Pos, ranks: Ranks) {
   const c = state(a)
-  const onBank = water(a.x, a.y, g.template, g.generatorVersion) !== 'ford'
+  const onBank = water(a.x, a.y, g.template) !== 'ford'
   const speed = pace(a, s, onBank, (c.runUntil ?? 0) >= g.tick)
   const prev = pos(a),
     step = Math.min(speed / 30, distance(a, dest))
   a.angle = angle(a, dest)
   const point = forward(a, a.angle, step)
+  if (human(a) && hallowed(point) && !hallowed(a)) {
+    // 燭の丘の縁で立ち止まり、見ているだけで追って来ない。
+    a.moving = false
+    delete c.quarry
+    delete c.waypoint
+    delete a.search
+    delete a.target
+    return
+  }
   const guard = a.name === '黒騎士'
   // 死体の探索範囲とプレイヤーの追跡範囲を個別に判定する。
   const scavenging = guardsYard(g, a) && c.snack && !c.quarry
@@ -994,8 +993,7 @@ function travel(g: Game, a: Actor, s: Attack, dest: Pos, ranks: Ranks) {
   const waiting = separate(g, a, prev, step, ranks)
   if ((guard || (waiting && a.search)) && !inRange(g, a, a) && inRange(g, a, prev))
     Object.assign(a, prev)
-  if (g.generatorVersion >= 4 && a.name === '水馬' && onBank && shallows(g, a))
-    sound(g, a, '着水音', 8)
+  if (a.name === '水馬' && onBank && shallows(g, a)) sound(g, a, '着水音', 8)
   a.moving = distance(a, prev) > 0.001
   if (!a.moving) {
     // 同じ目印の前で向かい合ったら、着いたものとして次へ進む。
@@ -1077,10 +1075,7 @@ export function fight(g: Game, input: CombatInput, terrainDamage?: Resolution) {
       fleeHare(g, a, d)
       continue
     }
-    const s =
-      g.generatorVersion >= 4 && a.name === '溺死者' && !shallows(g, a)
-        ? species['歩く死者']
-        : species[a.name]
+    const s = a.name === '溺死者' && !shallows(g, a) ? species['歩く死者'] : species[a.name]
     if (!s) continue
     const c = state(a)
     const sleeping = (c.outside ?? 0) >= ecology.timing.settleTicks

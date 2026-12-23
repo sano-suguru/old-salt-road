@@ -7,7 +7,7 @@ import { changed } from '../world/district'
 import { touchdown, traceShot } from './airspace'
 import { water } from '../world/terrain'
 import { floorMaterial } from '../world/surface'
-import design from '../../data/design.json'
+import design from '../../data/design.json' with { type: 'json' }
 import { addProp, barrier, blocked, intercept, move } from '../world/space'
 import {
   distance,
@@ -258,8 +258,8 @@ function nearest(origin: Pos, actors: Actor[]) {
   )
 }
 function wetTarget(g: Game, p: Pos) {
-  if (g.generatorVersion < 4 || p.floor !== 0) return false
-  const tile = water(p.x, p.y, g.template, g.generatorVersion)
+  if (p.floor !== 0) return false
+  const tile = water(p.x, p.y, g.template)
   return tile === 'ford' || tile === 'canal' || tile === 'river'
 }
 function swipe(g: Game, w: Weapon, item: Stack, elapsed: number, duration: number, hits: string[]) {
@@ -610,7 +610,7 @@ function flight(g: Game, shot: Shot) {
   // 発射後に動いた射手の位置を使わず、飛行中の保存にも残る射程と方向から逆算。
   function bank(point: Pos) {
     if (point.floor !== 0) return point
-    const tile = water(point.x, point.y, g.template, g.generatorVersion)
+    const tile = water(point.x, point.y, g.template)
     if (tile !== 'river' && tile !== 'canal') return point
     const travel = Math.max(0, w.rangeM - shot.range)
     const q = pos(shot)

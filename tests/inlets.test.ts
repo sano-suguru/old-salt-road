@@ -37,12 +37,11 @@ function ticks(g: Game, n: number) {
   }
 }
 
-test('水門前の鈴が届く浅瀬。旧版と舟の航路を変えず、堤の封鎖を検出する', () => {
-  expect(water(2500, 1610, 0, 3)).toBeUndefined()
-  expect(water(2500, 1610, 0, 4)).toBe('ford')
+test('水門前の鈴が届く浅瀬。舟の航路を変えず、堤の封鎖を検出する', () => {
+  expect(water(2500, 1610, 0)).toBe('ford')
   for (let x = 2488; x <= 2570; x += 1) {
-    expect(water(x, 1607, 0, 4)).toBeUndefined()
-    expect(water(x, 1618, 0, 4)).toBe('canal')
+    expect(water(x, 1607, 0)).toBeUndefined()
+    expect(water(x, 1618, 0)).toBe('canal')
   }
   const g = night()
   g.tick = 240
@@ -219,7 +218,7 @@ test('浅瀬から出た溺死者は歩く死者と同じ損傷を与え、引�
     windup: 1,
     combat: { victim: g.player.id },
   })
-  expect(water(a.x, a.y, g.template, g.generatorVersion)).not.toBe('ford')
+  expect(water(a.x, a.y, g.template)).not.toBe('ford')
   ticks(g, 1)
   expect(g.player.hp).toBe(84)
   expect(pos(g.player)).toEqual(startAt)

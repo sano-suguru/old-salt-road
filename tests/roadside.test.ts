@@ -1,11 +1,10 @@
 import { expect, test } from 'vitest'
-import design from '../data/design.json'
+import design from '../data/design.json' with { type: 'json' }
 import { distance } from '../src/game/model'
 import { generate } from '../src/world/land'
 import { checkRoadside } from '../src/world/itinerary'
 import { blocked, nearby } from '../src/world/space'
 import { at, water } from '../src/world/terrain'
-import { generatorVersion } from '../src/world/version'
 import { connections, disconnected } from './roads'
 
 const g = generate(518)
@@ -31,10 +30,7 @@ test('七街道の寄り道には徒歩なら通れる隙間か浅瀬があり�
       for (let m = 0; m < span; m++) {
         const x = a!.x + ((b!.x - a!.x) * m) / span,
           y = a!.y + ((b!.y - a!.y) * m) / span
-        if (water(x, y, g.template, generatorVersion) === 'ford') {
-          wet++
-          expect(water(x, y, g.template, 2)).toBeUndefined()
-        }
+        if (water(x, y, g.template) === 'ford') wet++
       }
       expect(wet).toBeGreaterThan(5)
     } else expect(blocked(g, mid, 0.9)).toBe(true)

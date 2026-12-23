@@ -1,4 +1,5 @@
 import { noise } from '../world/noise'
+import { sideways } from '../world/frontage'
 import type { House, Prop } from './model'
 
 // 軒から棟までの高さと棟の向き。雨・射線・降下・描画で共通の寸法を使う。
@@ -30,13 +31,28 @@ const profiles: Record<string, [number, boolean]> = {
   渡守小屋: [3.14, true],
   教会: [5.61, true],
 }
-export function roofProfile(h: House) {
-  return profiles[h.name] ?? profiles['農家']!
+const upper = new Set(['家屋', '店', '倉庫', '粉屋'])
+// 同じ職の家でも、棟の向きと階数は一軒ずつ違う。
+export function roofProfile(h: House): readonly [steep: number, along: boolean] {
+  const [steep, along] = profiles[h.name] ?? profiles['農家']!
+  const turned =
+    ['家屋', '店', '農家', '坑夫宅', '小屋', '倉庫'].includes(h.name) &&
+    noise(h.x * 3 + 11, h.y * 3) < 0.36
+  return [steep, along !== turned]
+}
+export function storeys(h: House) {
+  if (!upper.has(h.name)) return 1
+  const r = noise(h.x * 5, h.y * 5 + 3)
+  if (h.id[0] !== 'E') return r < 0.3 ? 1 : 2
+  return r < 0.16 ? 1 : r < 0.68 ? 2 : 3
 }
 
 export function roofline(h: House) {
-  const [steep, north] = roofProfile(h)
-  const tall = ['家屋', '店', '倉庫', '粉屋'].includes(h.name)
+  const [steep, along] = roofProfile(h)
+  // 棟の向きは戸口を基準に決まる。東西を向く家では世界の軸に対して入れ替わる。
+  const north = along !== sideways(h)
+  const floors = storeys(h)
+  const tall = floors > 1
   const thatch = ['納屋', '漁師宅', '渡守小屋'].includes(h.name)
   const width = north ? h.h : h.w,
     depth = north ? h.w : h.h
@@ -50,13 +66,13 @@ export function roofline(h: House) {
           ? 5.91
           : 7.92
         : tall
-          ? 3.92
+          ? 1.28 + floors * 1.32
           : 2.58
   const w = width + (!steep ? 0.59 : tall ? 1.3 : 0.94),
     run = depth / 2 + (!steep ? 0.295 : church ? 0.43 : thatch ? 0.66 : tall ? 0.64 : 0.48)
   const rise = church || !steep ? steep : steep + (noise(h.x, h.y) - 0.5) * 0.58,
     peak = z + rise
-  return { z, w, run, rise, peak, north, tall, thatch, width, depth }
+  return { z, w, run, rise, peak, north, tall, floors, thatch, width, depth }
 }
 
 // 教会は身廊と左右の低い差し掛けに分ける。

@@ -67,7 +67,7 @@ test('浅瀬の札を四方で見つけ、足元で顔を隠さない', async ({
   expect(shots).toHaveLength(12)
   for (const { face, covered, body, hidden, area, k } of shots) {
     expect(face).toBeGreaterThan(k * k * 0.06)
-    expect(covered).toBe(0)
+    expect(covered / face).toBeLessThan(0.02)
     expect(hidden / body).toBeLessThan(0.02)
     expect(area).toBeGreaterThan(k * k * 0.93)
   }

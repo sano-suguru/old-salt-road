@@ -127,7 +127,7 @@ export function curtain(p: Paint, b: Prop, cut: boolean) {
       x = b.x + side * (i - 1.5) * w,
       h = cut ? 0.08 : 0.11 + (i === 0 ? 0 : 0.22) + 0.32 * r
     p.box(x, b.y, height, w - 0.02, b.h, h, tone(0x988f79, 0.88 + 0.24 * r), mat.stone)
-    p.box(x, b.y, height + h, w - 0.04, b.h, 0.08, r > 0.44 ? 0xa89f83 : 0x7e8346, mat.plaster)
-    if (r > 0.45) p.ground(x, b.y, height + h + 0.083, w * 0.82, 0.48, 0x79803c, mat.leaf, 0.2)
+    p.box(x, b.y, height + h, w - 0.04, b.h, 0.08, r > 0.44 ? 0xa89f83 : 0x565242, mat.plaster)
+    if (r > 0.45) p.ground(x, b.y, height + h + 0.083, w * 0.82, 0.48, 0x544f3e, mat.leaf, 0.2)
   }
 }

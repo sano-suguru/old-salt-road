@@ -1,4 +1,4 @@
-import design from '../../data/design.json'
+import design from '../../data/design.json' with { type: 'json' }
 import { wayfarers, shoulder, footpath, type Halt, type Fork } from './wayfarers'
 import { distance, type Land, type Pos, type Prop } from '../game/model'
 import { line } from './line'
@@ -7,7 +7,7 @@ import { worldRoll } from './random'
 import { cartRadius } from './space'
 import { ridge } from './ridge'
 import { at, water } from './terrain'
-import { generatorVersion, roadsideVersion } from './version'
+import { roadsideVersion } from './version'
 
 // 起点から数えて何番目の目印で脇道に入るか。二つ先の目印で本線へ戻る。
 type Roadside = {
@@ -291,8 +291,7 @@ export function roadside(g: Land, seed: number) {
           draw(k, 'along', j) * 14 - 7,
         )
         if (pass && Math.abs(p.x - pass.x) < 6 && Math.abs(p.y - pass.y) < 17) continue
-        if (path.near(p, 3.5) || cut.near(p, 2.5) || water(p.x, p.y, g.template, generatorVersion))
-          continue
+        if (path.near(p, 3.5) || cut.near(p, 2.5) || water(p.x, p.y, g.template)) continue
         if (clearings.some((c) => (p.x - c.x) ** 2 + (p.y - c.y) ** 2 < 5.7 ** 2) || !free(p))
           continue
         g.props.push({

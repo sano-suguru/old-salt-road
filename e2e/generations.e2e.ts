@@ -72,7 +72,7 @@ test('世代の番号が壊れた枠だけを復旧し、別世界と未知の�
   const contents = () => slot.evaluate((s) => s.contents())
   await slot.evaluate((s) => s.change('future'))
   const future = await contents()
-  await expect(slot.evaluate((s) => s.retry())).rejects.toThrow('新しい版')
+  await expect(slot.evaluate((s) => s.retry())).rejects.toThrow('同じ版')
   expect(await contents()).toEqual(future)
   await slot.evaluate((s) => s.change('foreign'))
   const foreign = await contents()

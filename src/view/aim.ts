@@ -1,7 +1,6 @@
 import { altitude, height, rise } from '../world/elevation'
-import { terrainVersion } from '../world/version'
 import { surface } from './surfaces'
-import design from '../../data/design.json'
+import design from '../../data/design.json' with { type: 'json' }
 import { type Game, type Pos, type Player, distance } from '../game/model'
 import { raycast } from '../game/airspace'
 import type { Paint } from './paint'
@@ -38,7 +37,7 @@ export function pick(
   mode: 'surface' | 'floor' | 'air',
 ): Target {
   const p = g.player
-  const hills = !p.floor && g.generatorVersion >= terrainVersion
+  const hills = !p.floor
   const base = hills ? height(cx, cy) : 0
   const center = pr.project(cx, cy, base)
   const sx = relative(cursor.x, center.x, 320),

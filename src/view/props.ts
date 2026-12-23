@@ -1,10 +1,11 @@
+import { landmark } from './landmarks'
+import { sideways, upright, uprightProp } from '../world/frontage'
 import { headworks } from './headworks'
 import { timber, offcuts } from './stock'
 import { creel } from './wicker'
 import { wheat } from './furrows'
 import { boatwork } from './marsh'
 import { caskRail } from './tavern'
-import { marshVersion, tavernVersion } from '../world/version'
 import { coppice } from './hunt'
 import { placard } from './placard'
 import { lantern, townLamp } from './lantern'
@@ -32,7 +33,9 @@ import { machine } from './mill'
 import { finish } from './roofing'
 import { mat, noise } from './palette'
 import { type Paint, iron, wood, oak, beam, cream, rock, tone } from './paint'
-import { tree } from './country'
+import { aging } from './country'
+import { wreckage } from './ruins'
+import { snag } from './snag'
 import { fire, gutter, taper } from './weather'
 import { belfry, pullCord } from './belfry'
 import { yardTrace } from './market'
@@ -235,7 +238,40 @@ export function prune(p: Paint, focus: Pick<Prop, 'x' | 'y'>, b: Prop) {
     return Math.abs(off) < 3.15 && front > -1.45 && front < 8.5
   return Math.abs(off) < 2.9 && front > 0 && front < 8
 }
+// 向きのある家具は、家を南北に向けた時の形で描いてから家ごと回す。
+// 実りと若い葉を見分けられるよう、作物は石や木ほど黒ずませない。
+const crops = new Set(['field', 'grain'])
+const oriented = new Set(['shelf', 'bed', 'crate', 'hearth'])
 export function prop(
+  p: Paint,
+  g: Game,
+  b: Prop,
+  home: House | undefined,
+  cut: boolean,
+  obstructing = false,
+  hidden?: ReadonlySet<string>,
+  attackers?: readonly Pos[],
+) {
+  const turned = !!home && sideways(home) && oriented.has(b.kind) && b.hp > 0
+  // 屋内の家具は雨に当たらないため、外壁ほどは黒ずまない。
+  const sheltered = home && !['wall', 'window', 'door', 'stone', 'post'].includes(b.kind)
+  // 落とした荷や刺さった矢は、置かれたばかりの色のまま描く。
+  p.wear = home
+    ? aging(home) * (sheltered ? 0.35 : 1)
+    : b.kind === 'bag'
+      ? 0
+      : crops.has(b.kind)
+        ? 0.5
+        : 1.2
+  if (!turned) piece(p, g, b, home, cut, obstructing, hidden, attackers)
+  else {
+    p.turn(home)
+    piece(p, g, uprightProp(home, b), upright(home), cut, obstructing, hidden, attackers)
+    p.unturn()
+  }
+  p.wear = 0
+}
+function piece(
   p: Paint,
   g: Game,
   b: Prop,
@@ -265,14 +301,9 @@ export function prop(
     bluff(p, g, b, cut, hidden)
     return
   }
+  if (b.kind === 'stone' && wreckage(p, b, cut || obstructing)) return
   if (b.name === '坑道の遮蔽板') return // 板全体は foundry で視線に合わせて描く。
-  if (
-    g.generatorVersion >= 6 &&
-    !b.floor &&
-    (b.kind === 'grave' || b.kind === 'stone') &&
-    bridgehead(p, b, cut)
-  )
-    return
+  if (!b.floor && (b.kind === 'grave' || b.kind === 'stone') && bridgehead(p, b, cut)) return
   if (b.name === '鐘楼の引き綱') {
     pullCord(p, g, b, hidden)
     return
@@ -306,12 +337,19 @@ export function prop(
         cut || obstructing,
         b.kind === 'door' ? ajar(g, b) : 0,
       )
-      if (!cut && !obstructing && home && home.id[0] === 'F' && g.generatorVersion >= marshVersion)
-        boatwork(p, b, home)
+      if (!cut && !obstructing && home && home.id[0] === 'F') {
+        const turned = sideways(home)
+        if (turned) p.turn(home)
+        boatwork(p, uprightProp(home, b), upright(home))
+        if (turned) p.unturn()
+      }
       break
     case 'candle':
       if ((b.fuel ?? 0) > g.time)
         taper(p, x, y, b.floor < 0 ? 0.1 : 0.8, Math.min(1, ((b.fuel ?? 0) - g.time) / 43200), b.id)
+      break
+    case 'mark':
+      landmark(p, b, cut)
       break
     case 'well':
       cistern(p, b, cut || obstructing)
@@ -331,10 +369,11 @@ export function prop(
     case 'tree': {
       if (b.id.startsWith('D-copse-')) coppice(p, b, cut || obstructing)
       else
-        tree(
+        snag(
           p,
           x,
           y,
+          0.9,
           cut || obstructing,
           g.player,
           attackers?.length && (cut || obstructing)
@@ -369,7 +408,7 @@ export function prop(
       break
     case 'stairs':
       if (!b.floor) headworks(p, b, hidden)
-      if (!b.floor && g.generatorVersion >= tavernVersion && b.id.startsWith('E-cellar-'))
+      if (!b.floor && b.id.startsWith('E-cellar-'))
         caskRail(p, x, y, !b.house, !!hidden?.has(b.id + '/1'))
       p.ground(x, y, landing, w, h, iron)
       // 炉の傍でも一枚の白い板に見えないよう、踏まれた石の縁に暗い溝を残す。
@@ -432,7 +471,7 @@ export function prop(
       for (let i = 0; i < 18; i++) {
         const u = x + noise(i, 23) - 0.5,
           v = y + noise(i, 54) - 0.5
-        p.rod(u, v, 0, 0.1, 0.03, ripe ? 0.71 : 0.31, 0.066, ripe ? 0xedba50 : 0x709847)
+        p.rod(u, v, 0, 0.1, 0.03, ripe ? 0.71 : 0.31, 0.066, ripe ? 0xedba50 : 0x64624a)
         if (ripe) p.box(u + 0.1, v, 0.69, 0.096, 0.11, 0.19, cream)
       }
       break

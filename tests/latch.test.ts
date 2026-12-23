@@ -1,3 +1,4 @@
+import { fromLot, lotPoint } from '../src/world/frontage'
 import { expect, test } from 'vitest'
 import { actions } from '../src/game/life'
 import { pos, type Prop } from '../src/game/model'
@@ -96,7 +97,12 @@ test('家屋IDを持たない既設の戸や内室の戸でも、補強板の取
   const { g, names } = site()
   const seen = new Set<string>()
   for (const b of g.props) {
-    if (b.kind !== 'door' || !b.hp || (b.house && b.name !== '内室の戸' && b.name !== '裏木戸'))
+    if (
+      b.kind !== 'door' ||
+      !b.hp ||
+      (b.house && b.name !== '内室の戸' && b.name !== '裏木戸') ||
+      (b.id.startsWith('under-') && b.name !== '炉の裏戸')
+    )
       continue
     seen.add(b.name)
     Object.assign(b, { barred: true, reinforced: true, open: false })
@@ -109,12 +115,17 @@ test('家屋IDを持たない既設の戸や内室の戸でも、補強板の取
     } else if (b.name === '酒場の戸') {
       dx = -0.8
       dy = 0
+    } else if (b.name === '仕切り戸' || b.name === '炉の裏戸') {
+      dx = 0.8
+      dy = 0
     } else if (b.name === '内室の戸') {
       dx = Math.sign(b.x - inside(g, b)!.x) * 0.8
       dy = 0
     } else if (b.name === '裏木戸') {
       const home = g.houses.find((h) => h.id === b.house)!
-      dy = Math.sign(home.y - b.y) * 0.8
+      const inner = lotPoint(home, 0, fromLot(home, b).depth + 0.8)
+      dx = inner.x - b.x
+      dy = inner.y - b.y
     }
     Object.assign(g.player, { x: b.x + dx, y: b.y + dy, floor: b.floor })
     expect(doorPrompt(g, b), b.name).toContain('補強板')
@@ -131,6 +142,8 @@ test('家屋IDを持たない既設の戸や内室の戸でも、補強板の取
       '酒場の戸',
       '内室の戸',
       '監房の戸',
+      '仕切り戸',
+      '炉の裏戸',
       '裏木戸',
     ]),
   )

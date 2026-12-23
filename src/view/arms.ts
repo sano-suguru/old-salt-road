@@ -1,7 +1,7 @@
 import { poseTick } from './motion'
 import { lift, recovery as settle } from '../game/masonry'
 import { tempo } from '../game/combat'
-import design from '../../data/design.json'
+import design from '../../data/design.json' with { type: 'json' }
 import type { Player, Actor } from '../game/model'
 
 // 両手の間隔を固定し、体が人の1.25倍でも斧の先を2.3 mに収める。

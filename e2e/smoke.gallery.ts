@@ -54,7 +54,7 @@ test('銅山から赤錆の浅瀬を渡り、四方から上流を見る', async
         y: p.y,
         tick: g.tick,
         wet: p.wet,
-        water: water(p.x, p.y, g.template, g.generatorVersion),
+        water: water(p.x, p.y, g.template),
       })
       const state = JSON.stringify(g)
       const one = capture(name, 30)

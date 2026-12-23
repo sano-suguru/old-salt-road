@@ -143,11 +143,11 @@ test.describe('画面端と余白', () => {
     await strike(680, 39, false)
     await strike(1320, 400, false)
     await strike(680, 760, false)
-    // 種518の右下は農家の床。ほかの三隅は地面。
     await strike(40, 40, true)
     await strike(1319, 40, true)
+    // 種518の手前の二隅は農家の床。奥の二隅は地面。
     await strike(1319, 759, true, 0.075)
-    await strike(40, 759, true)
+    await strike(40, 759, true, 0.075)
   })
 })
 

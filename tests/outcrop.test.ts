@@ -89,11 +89,9 @@ test('露頭は向きを変えても根と影が動かず、省略した遠景�
   const offset = mat.scree * size * size * 4
   const face = tiles.subarray(offset, offset + size * size * 4)
   expect(face.every((v, i) => i % 4 !== 3 || v === 255)).toBe(true)
-  const shades = [new Set<number>(), new Set<number>()]
+  const shades = new Set<string>()
   for (let i = 0; i < face.length; i += 4) {
-    const r = face[i]!,
-      green = face[i + 1]!
-    shades[green > r ? 1 : 0]!.add(r)
+    shades.add(face.subarray(i, i + 3).join())
   }
-  expect(shades.map((s) => s.size)).toEqual([5, 5])
+  expect(shades.size).toBe(10)
 })

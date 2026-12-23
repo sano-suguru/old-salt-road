@@ -1,4 +1,4 @@
-import ecology from '../../data/ecology.json'
+import ecology from '../../data/ecology.json' with { type: 'json' }
 import { pos, type Game, type Pos, type Player, type Actor, type Noise } from './model'
 import { human, living } from './strikes'
 

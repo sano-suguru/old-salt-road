@@ -64,7 +64,7 @@ function stain(
     dy = Math.sin(hit.angle)
   const x = hit.x + 0.76 * dx,
     y = hit.y + 0.76 * dy
-  if (!hit.floor && water(x, y, g.template, g.generatorVersion)) return false
+  if (!hit.floor && water(x, y, g.template)) return false
   p.ground(x, y, 0.091, 0.52, 0.36, 0x471f1c, mat.leaf, hit.angle)
   p.ground(x, y, 0.093, 0.38, 0.22, 0x842e23, mat.leaf, hit.angle)
   p.ground(x + dx * 0.23 - dy * 0.13, y + dy * 0.23 + dx * 0.13, 0.091, 0.16, 0.13, 0x65201c)
@@ -179,8 +179,7 @@ export function spray(p: Paint, g: Game, c: Camera, cap: number) {
       metal = h.material === 'metal'
     if (
       stone &&
-      ((g.weather === '雨' && muddy(g, h.x, h.y)) ||
-        (!h.floor && water(h.x, h.y, g.template, g.generatorVersion)))
+      ((g.weather === '雨' && muddy(g, h.x, h.y)) || (!h.floor && water(h.x, h.y, g.template)))
     )
       continue
     if (metal && age > 0.28) continue

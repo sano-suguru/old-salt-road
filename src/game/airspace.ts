@@ -1,9 +1,9 @@
-import { terrainVersion } from '../world/version'
 import { altitude, rise as climb, scarp } from '../world/elevation'
+import { monument } from '../world/monuments'
 import { covered } from '../world/rain'
 import { lintel } from './pins'
 import { elevation, postHeight, roofSections, wallTop } from './roofline'
-import { blocked, gap, intercept, isChannel, nearby } from '../world/space'
+import { blocked, gap, intercept, isChannel, nearby, waistHigh } from '../world/space'
 import { distance, pos, type Land, type Pos, type Prop } from './model'
 
 // 表示上カットした屋根も遮蔽判定に使う。既存の屋根と増築した屋根を分けて扱う。
@@ -71,7 +71,7 @@ const tops: Partial<Record<Prop['kind'], number>> = {
   stone: 2.6,
 }
 function top(b: Prop) {
-  return scarp(b) ? b.stage! / 100 : tops[b.kind]
+  return scarp(b) || monument(b) ? b.stage! / 100 : tops[b.kind]
 }
 // 降下区間のうち、胴の下端が部材の頂部を下回った部分だけを検査。
 // 巡航の高さなら北塔の壁の上を通過できる。
@@ -92,12 +92,7 @@ export function obstruction(g: Land, from: Pos, to: Pos, z0: number, z1: number,
 function attic(g: Land, from: Pos, to: Pos, z0: number, z1: number, r: number) {
   // 高い土台から軒下を狙うときも、屋根の高さをその家の床から測る。
   const max = Math.max(z0, z1)
-  if (
-    from.floor ||
-    (max < 2.44 &&
-      ((g.generatorVersion ?? 0) < terrainVersion || max + distance(from, to) * 0.46 < 2.44))
-  )
-    return Infinity
+  if (from.floor || (max < 2.44 && max + distance(from, to) * 0.46 < 2.44)) return Infinity
   let first = Infinity
   const mid = between(from, to, 0.5)
   const rx = Math.abs(from.x - to.x) / 2 + r + 1,
@@ -144,11 +139,7 @@ export function traceShot(g: Land, from: Pos, to: Pos, z0: number, z1: number) {
   const dz = z1 - z0 + climb(g, from, to)
   // 一射は直線で進む。登りの地面が射線を越えた地点と、矢の直前の面を比べる。
   const run = distance(from, to)
-  if (
-    !from.floor &&
-    (g.generatorVersion ?? 0) >= terrainVersion &&
-    Math.min(z0, z1) <= 0.46 * run
-  ) {
+  if (!from.floor && Math.min(z0, z1) <= 0.46 * run) {
     const n = Math.max(2, Math.ceil(run * 2))
     const base = altitude(g, from)
     let prev = z0
@@ -176,7 +167,9 @@ export function traceShot(g: Land, from: Pos, to: Pos, z0: number, z1: number) {
           ? postHeight(b)
           : isChannel(b)
             ? 0.385
-            : top(b)
+            : waistHigh(b)
+              ? 0.9
+              : top(b)
     if (!rim) continue
     const base = climb(g, from, b),
       high = rim + base

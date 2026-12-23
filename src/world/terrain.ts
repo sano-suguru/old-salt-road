@@ -1,5 +1,5 @@
 import type { Pos } from '../game/model'
-import design from '../../data/design.json'
+import design from '../../data/design.json' with { type: 'json' }
 
 // 左から水門、渡守小屋、魚籠の岸。深い航路の北縁だけを歩ける浅瀬にする。
 export const shoals = [
@@ -27,19 +27,14 @@ const canal = { west: 1550, east: 2570, north: 1614, south: 1622 }
 export const waterways = [forestRiver, villageRiver, canal] as const
 
 // どの村案でも石橋と浅瀬の接続点は固定。河岸道と畑からの見通しを変える。
-export function water(x: number, y: number, template = 0, version = 2) {
-  // 旧版の世界では沢のあった場所に建てられた家もあるので地形を変えない。
-  if (version >= 3 && y >= 850 && y <= 1100 && Math.abs(x - 2380 - 4 * Math.sin(y * 0.05)) <= 3)
-    return 'ford'
+export function water(x: number, y: number, template = 0) {
+  if (y >= 850 && y <= 1100 && Math.abs(x - 2380 - 4 * Math.sin(y * 0.05)) <= 3) return 'ford'
   if (y >= canal.north && y <= canal.south && x >= canal.west && x <= canal.east) return 'canal'
-  if (version >= 4 && x >= 2494 && x <= 2555 && y >= 1609 && y < 1614) {
+  if (x >= 2494 && x <= 2555 && y >= 1609 && y < 1614) {
     for (const bank of shoals) {
       if (((x - bank.x) / bank.width) ** 2 + ((1614 - y) / bank.depth) ** 2 <= 1) return 'ford'
     }
     return undefined
-  }
-  if (x >= 2490 && x <= 2570 && y >= 1611 && y < 1614) {
-    for (const bank of [2500, 2520, 2550]) if ((x - bank) ** 2 + (y - 1615) ** 2 < 12) return 'ford'
   }
   // 水車の西。主流の判定を優先し、板道の手前だけを浅い引き込みにする。
   if (
@@ -57,7 +52,7 @@ export function water(x: number, y: number, template = 0, version = 2) {
       if (Math.abs(y - 1540) <= 2) return 'ford'
       return 'river'
     }
-    if (version >= 8 && x >= 564 && x < 567.05 && Math.abs(y - 1517) < 1.55) return 'ford'
+    if (x >= 564 && x < 567.05 && Math.abs(y - 1517) < 1.55) return 'ford'
   }
   if (
     x >= forestRiver.west &&
@@ -82,12 +77,120 @@ export function centre(id: string) {
   return at(x!, y!)
 }
 
+// 集落の中を通る街道。中心から外へ向かう折れ点を、中心からの相対値で置く。
+// 街道の経路と家並みの両方が同じ線を使う。
+type Point = readonly [number, number]
+export const arms: Record<string, Point[]> = {
+  'A-east': [
+    [18, 0],
+    [40, 5],
+    [66, -3],
+    [90, 0],
+    [110, 0],
+  ],
+  'A-south': [
+    [0, 24],
+    [4, 48],
+    [-2, 66],
+    [0, 95],
+  ],
+  'A-west': [[-110, 0]],
+  'B-west': [
+    [-60, 0],
+    [-110, 0],
+  ],
+  'B-east': [
+    [60, 0],
+    [110, 0],
+  ],
+  'B-south': [[0, 90]],
+  'C-west': [
+    [-34, 0],
+    [-60, -5],
+    [-84, 0],
+    [-110, 0],
+  ],
+  'C-east': [
+    [36, 0],
+    [56, 4],
+    [84, -4],
+    [110, 0],
+  ],
+  'C-south': [[0, 90]],
+  'D-north': [
+    [-2, 1],
+    [-7, 1],
+    [-7, -30],
+    [-12, -58],
+    [-5, -86],
+    [-7, -160],
+  ],
+  'D-west': [
+    [-30, 0],
+    [-55, 4],
+    [-82, -1],
+    [-108, 0],
+  ],
+  'D-east': [
+    [51, 0],
+    [110, 0],
+  ],
+  'E-west': [
+    [-20, 0],
+    [-46, 3],
+    [-70, 0],
+    [-110, 0],
+  ],
+  'E-east': [
+    [22, 0],
+    [40, -3],
+    [60, 0],
+    [110, 0],
+  ],
+  'E-north': [
+    [0, -20],
+    [4, -46],
+    [0, -70],
+    [0, -100],
+  ],
+  'E-south': [[0, 81]],
+  'F-west': [
+    [-12, 0],
+    [-30, -3],
+    [-51, 0],
+    [-78, 0],
+    [-110, 0],
+  ],
+  'F-east': [
+    [30, 4],
+    [58, -2],
+    [110, 0],
+  ],
+  'F-north': [
+    [0, -26],
+    [5, -60],
+    [0, -90],
+  ],
+}
+const gates: Record<string, [string, string]> = {
+  DA: ['D-north', 'A-south'],
+  AB: ['A-east', 'B-west'],
+  BC: ['B-east', 'C-west'],
+  BE: ['B-south', 'E-north'],
+  DE: ['D-east', 'E-west'],
+  EF: ['E-east', 'F-west'],
+  CF: ['C-south', 'F-north'],
+}
+// 街道の続きにならない側の道。集落の外れで途切れる。
+export const spurs = Object.keys(arms).filter((id) => !Object.values(gates).flat().includes(id))
+export function arm(id: string): Pos[] {
+  const { x, y } = centre(id[0]!)
+  return (arms[id] ?? []).map(([dx, dy]) => at(x + dx, y + dy))
+}
+
 // 街道の中継点。出入口を家並みの間に予約し、中心間の実長を検査する。
 const bends: Record<string, number[][]> = {
   DA: [
-    [508, 1511],
-    [503, 1511],
-    [503, 1350],
     [420, 1300],
     [420, 800],
     [480, 720],
@@ -134,7 +237,9 @@ export function routes() {
     cart: r.cart,
     points: [
       centre(r.ends[0]!),
+      ...arm(gates[r.ends.join('')]![0]),
       ...bends[r.ends.join('')]!.map(([x, y]) => at(x!, y!)),
+      ...arm(gates[r.ends.join('')]![1]).toReversed(),
       centre(r.ends[1]!),
     ],
   }))

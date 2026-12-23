@@ -4,6 +4,7 @@ import { step } from '../src/game/simulation'
 import { swung } from './journey'
 import { work } from '../src/game/items'
 import { choices, reach } from '../src/ui/interact'
+import { plan } from './stroll'
 import { at } from '../src/world/terrain'
 
 export type Capture = (g: Game, name: string, angle: number, k: number, low?: boolean) => void
@@ -61,6 +62,10 @@ export function hands(g: Game) {
     for (let i = 0; i < 480 && distance(p, end) > 0.07; i++) tick(x - p.x, y - p.y, end)
     if (distance(p, end) > 0.07) fail('進めない ' + x + ',' + y)
   }
+  // 閉じた戸と壁を避けて歩く。
+  function to(goal: Pos) {
+    for (const q of plan(g, p, goal)) walk(q.x, q.y)
+  }
   // 仕事を続ける死者を物音で呼び、戸口で迎える。
   function defend(ticks: number, back = false) {
     sound(g, p, '戸を叩く', 14)
@@ -91,5 +96,5 @@ export function hands(g: Game) {
     for (let i = 0; i < 90 && work(g); i++) tick(0, 0, b)
     return b
   }
-  return { walk, act, defend, fail }
+  return { walk, to, act, defend, fail }
 }

@@ -3,6 +3,7 @@ import { generate } from '../src/world/land'
 import { blocked } from '../src/world/space'
 import { createScene } from '../src/view/scene'
 import { start } from '../tests/journey'
+import { Framing } from '../src/view/framing'
 import { W, H } from '../src/view/pixels'
 import type { Visit } from './visit'
 import type { Slot } from '../src/game/model'
@@ -31,11 +32,15 @@ export function shoot(visit: Visit) {
         ? { x: 1319, y: 1391, floor: 0 }
         : id === 'start'
           ? g.spawn
-          : (g.props.find((b) => b.id === id) ?? g.actors.find((a) => a.id === id))
+          : id === 'at'
+            ? { x: 0, y: 0, floor: 0 }
+            : (g.props.find((b) => b.id === id) ??
+              g.actors.find((a) => a.id === id) ??
+              g.houses.find((h) => h.id === id))
     if (!origin) throw Error('対象がない ' + id)
     const x = origin.x + dx,
       y = origin.y + dy,
-      floor = origin.floor
+      floor = visit.floor ?? origin.floor
     if (blocked(g, { x, y, floor }))
       throw Error('指定位置に立てない ' + id + '　@東,南で位置を変えてください')
     Object.assign(g.player, { x, y, floor, angle: (visit.face * Math.PI) / 180 })
@@ -76,6 +81,9 @@ export function shoot(visit: Visit) {
     for (const angle of visit.angles) {
       for (const k of visit.scales) {
         // 視界の濃さと歩幅が落ち着くまで、同じ場面を続けて描く。
+        const framing = new Framing()
+        if (visit.frame) for (let i = 0; i < 120; i++, g.tick++) framing.update(g)
+        const distant = framing.far
         for (let i = 0; i < 12; i++) {
           g.tick += 3
           for (const a of g.actors)
@@ -83,7 +91,7 @@ export function shoot(visit: Visit) {
               a.x += Math.cos(a.angle) * 0.09
               a.y += Math.sin(a.angle) * 0.09
             }
-          draw(g, { x, y, angle, k, alpha: 0, low, reveal })
+          draw(g, { x: x + framing.x, y: y + framing.y, angle, k, alpha: 0, low, reveal, distant })
         }
         const png = canvas.toDataURL().split(',')[1]!
         if (!png || gl.isContextLost() || gl.getError()) throw Error('描画失敗 ' + id)

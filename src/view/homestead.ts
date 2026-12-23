@@ -1,10 +1,9 @@
-import { layoutVersion, marshVersion, woodpileVersion } from '../world/version'
 import { ceiling } from './gable'
 import { canvas } from './marsh'
 import { alehouse } from './tavern'
 import { raceway } from './millrace'
 import type { House } from '../game/model'
-import { centre } from '../world/terrain'
+import { forward } from '../world/frontage'
 import { type Paint, beam, cream, dark, iron, oak, rock, white, wood, tone } from './paint'
 import { mat, noise } from './palette'
 import { battlement, pennant, rafters } from './battlement'
@@ -48,15 +47,38 @@ function flagstones(p: Paint, h: House, front: number) {
   }
 }
 
+// 店先の日除け。雨で色の抜けた一枚布が、支えの折れた側へ垂れている。
 function canopy(p: Paint, x: number, y: number, z: number, s: number, color: number) {
+  const sag = noise(x, y) > 0.5 ? 1 : -1
   for (let i = 0; i < 9; i++) {
-    const u = x + (i - 4) * 0.56,
-      c = i % 2 ? 0xe7d2a0 : color
-    p.quad(u - 0.28, y, z, 0.56, 0, 0, 0, 1.39 * s, -0.58, c, mat.plaster, 0.074, 0.19)
-    p.box(u, y + 1.39 * s, z - 0.81, 0.56, 0.07, 0.25, c)
-    p.box(u, y + 1.39 * s, z - 0.92, 0.36, 0.07, 0.12, c)
+    const u = x + (i - 4) * 0.56
+    const torn = noise(i + x, y)
+    if (torn < 0.14) continue
+    const drop = 0.58 + Math.max(0, sag * (i - 4)) * 0.17
+    const reach = 1.39 - (torn > 0.72 ? 0.4 : 0)
+    const c = tone(color, 0.82 + torn * 0.3)
+    p.quad(u - 0.28, y, z, 0.56, 0, -sag * 0.02, 0, reach * s, -drop, c, mat.plaster, 0.074, 0.19)
+    if (torn > 0.3)
+      p.quad(
+        u - 0.28,
+        y + reach * s,
+        z - drop,
+        0.56,
+        0,
+        0,
+        0,
+        0.03 * s,
+        -0.14 - torn * 0.26,
+        tone(c, 0.8),
+        mat.plaster,
+        0.07,
+        0.05,
+      )
   }
-  for (const t of signs) p.rod(x + 2.38 * t, y, z - 1.09, 0, 1.31 * s, 0.41, 0.12, beam)
+  for (const t of signs) {
+    const low = t === sag ? 0.6 : 0
+    p.rod(x + 2.38 * t, y, z - 1.09, 0, 1.31 * s, 0.41 - low, 0.12, beam)
+  }
 }
 export function spouts(p: Paint, x: number, y: number, z: number) {
   for (const s of signs) {
@@ -72,26 +94,16 @@ export function spouts(p: Paint, x: number, y: number, z: number) {
   }
 }
 
-export function homestead(p: Paint, h: House, cut: boolean, version: number, trim = false) {
+export function homestead(p: Paint, h: House, cut: boolean, trim = false) {
   const { x, y, w, h: d, name } = h
-  const front = /^[A-F]-/.test(h.id) ? Math.sign(centre(h.id[0]!).y - y) || 1 : 1
-  const yard = version >= layoutVersion && name === '農家' ? -front : front
+  const front = forward(h)
+  const yard = name === '農家' ? -front : front
   flagstones(p, h, yard)
   if (h.id === 'A-h0' && h.name === '製材所') raceway(p, h)
   ruts(p, h, front)
   if (name === '農家') {
     threshold(p, h, front, cut)
-    firewood(p, h, yard, cut, version >= woodpileVersion)
-  }
-  if (version < 4 && (h.id === 'E-h1' || h.id === 'E-h2')) {
-    // 西門と荷揚げ場。軒柱に載せた梁を飛来する二体の止まり場と同じ高さで結ぶ。
-    p.box(x, y + 5, 3.19, 6.45, 0.39, 0.31, beam)
-    for (const s of signs) {
-      p.box(x + s * 2, y + 4.21, 3.16, 0.24, 1.84, 0.25, oak)
-      p.box(x + s * 2, y + 3.62, 0.17, 0.29, 0.24, 3.19, beam)
-      p.rod(x + s * 2, y + 3.62, 2.18, 0, 1.14, 1.03, 0.184, oak)
-    }
-    spouts(p, x, y + 5, 3.5)
+    firewood(p, h, yard)
   }
   if (cut && h.id === 'B-h1') rafters(p, h)
   if (cut) return
@@ -119,13 +131,13 @@ export function homestead(p: Paint, h: House, cut: boolean, version: number, tri
   else {
     const peak = pitch(p, h)
     if (name === '詰所' || name === '渡守小屋' || name === '兵舎') {
-      pennant(p, x, y, peak, name === '渡守小屋' ? 0x387671 : 0xa43a29)
+      pennant(p, x, y, peak, name === '渡守小屋' ? 0x46524c : 0x5a2f28)
     }
   }
   switch (name) {
     case '店':
       if (h.tavern) alehouse(p, h)
-      else canopy(p, x, v, 3.08, front, noise(x, y) > 0.49 ? 0xb8452a : 0x2f6e65)
+      else canopy(p, x, v, 3.08, front, noise(x, y) > 0.49 ? 0x6e4338 : 0x4a524c)
       break
     case '農家':
     case '漁師宅': {
@@ -154,14 +166,7 @@ export function homestead(p: Paint, h: House, cut: boolean, version: number, tri
       break
     case '舟小屋':
     case '渡守小屋':
-      if (version >= marshVersion) {
-        canvas(p, h)
-        break
-      }
-      for (const s of signs) {
-        p.rod(x - 2.36 + s * 0.78, v, 0.26, -s * 1.56, 0, 1.94, 0.12, oak)
-        p.rod(x - 2.36 + s * 0.78, v, 0.26, -s * 0.36, 0, 0.45, 0.29, 0x428b80)
-      }
+      canvas(p, h)
       break
     case '炉屋':
     case '工房':

@@ -5,7 +5,6 @@ import { start, door, stairs } from './journey'
 import { advanceItems, fill, recipes, transfer, work } from '../src/game/items'
 import { pos, sound, type Game } from '../src/game/model'
 import { valley518 } from './valleyFixture'
-import { oldTrip } from './oldtrips'
 import { reach } from '../src/ui/interact'
 import { discover } from '../src/world/travel'
 import { blocked, move, inside } from '../src/world/space'
@@ -222,16 +221,4 @@ test('前庭の綱と屋内の把手で同じ鐘を鳴らし、留め具と吊�
   expect(actions(broken, place(broken, 'D-cord')).map((a) => a.name)).toEqual([
     '吊り木が折れ、綱はたるんでいる',
   ])
-})
-
-test('保存済みの巡礼に前庭の綱を足さず、元の鐘楼下の綱を使える', () => {
-  const g = parse(oldTrip(10))
-  expect(g.props.some((p) => p.id === 'D-cord')).toBe(false)
-  stand(g, 585, 1498)
-  const bell = place(g, 'D-bell')
-  expect(reach(g)).toContain(bell)
-  const pull = actions(g, bell).find((a) => a.name === '鐘を鳴らす')!
-  pull.start()
-  expect(g.noises.at(-2)).toMatchObject({ ...pos(bell), name: '前庭の鐘' })
-  expect(g.noises.at(-1)).toMatchObject({ ...pos(place(g, 'D-chime')), name: '頭上の鐘' })
 })

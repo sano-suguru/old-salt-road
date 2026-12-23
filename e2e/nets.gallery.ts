@@ -1,6 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
-import { test, swing } from './turn'
+import { test, swing, front, walk } from './turn'
 
 test('漁の小刀と縄、林の火打ち道具を取り、預け直す', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
@@ -10,10 +10,9 @@ test('漁の小刀と縄、林の火打ち道具を取り、預け直す', async
       const { start } = await import('../tests/journey.ts')
       const { valley518 } = await import('../tests/valleyFixture.ts')
       const { reach } = await import('../src/ui/interact.ts')
-      const { transfer } = await import('../src/game/items.ts')
+      const { stack, transfer } = await import('../src/game/items.ts')
       const { parse } = await import('../src/save/check.ts')
-      const { move } = await import('../src/world/space.ts')
-      const { pos } = await import('../src/game/model.ts')
+      const { stand } = await import('../tests/stroll.ts')
       const { createScene } = await import('../src/view/scene.ts')
       const { album, monitor } = await import('./frames.ts')
       const { differences } = await import('./ward-pixels.ts')
@@ -27,18 +26,21 @@ test('漁の小刀と縄、林の火打ち道具を取り、預け直す', async
       const initial = old ? parse(old) : start(valley518(), 518, '従士')
       const counts: Record<string, number[]> = {}
       const restored: Record<string, number> = {}
-      for (const [place, item] of [
-        ['F-h6', 'knife'],
-        ['F-h15', 'rope'],
-        ['A-h4', 'flint'],
+      for (const [area, item] of [
+        ['F', 'knife'],
+        ['F', 'rope'],
+        ['A', 'flint'],
       ] as const) {
         const g = structuredClone(initial)
-        const home = g.houses.find((h) => h.id === place)!
-        const shelf = g.props.find((b) => b.house === place && b.kind === 'shelf')!
+        const shelf = g.props.find(
+          (b) =>
+            b.house?.startsWith(area + '-h') && b.name === '道具棚' && b.items[0]?.item === item,
+        )!
         const p = g.player
-        Object.assign(p, pos(home))
-        move(g, p, 0, shelf.y - home.y)
-        move(g, p, shelf.x - p.x - Math.sign(shelf.x - home.x) * 1.5, 0)
+        Object.assign(p, stand(g, shelf))
+        // 窓を塞いだ小屋は昼も暗い。松明の明かりで棚を見る。
+        p.items = p.items.filter((s) => s.slot !== 'off')
+        p.items.push({ ...stack('lit', 'torch'), slot: 'off', litUntil: g.time + 3600 })
         if (!reach(g).includes(shelf)) throw Error('手が届かない ' + shelf.id)
         const { x, y } = p
         const angles = [30, 120, 210, 300]
@@ -85,14 +87,19 @@ test('漁の小刀と縄、林の火打ち道具を取り、預け直す', async
   )
   if (!prior)
     for (const id of ['knife', 'rope', 'flint']) {
-      const shot = (label: string) => runs.pairs.find((r) => r.name === id + '-' + label)!.inner
       const changes = runs.counts[id]!
       console.log(id, changes)
       expect(changes).toHaveLength(12)
-      // 640×360の原寸。どの方位でも網やプレイヤーの陰に入り切ることがない。
-      for (const [i, minimum] of [20, 8, 5].entries())
-        expect(Math.min(...changes.slice(i * 4, i * 4 + 4)), id).toBeGreaterThanOrEqual(minimum)
-      expect(shot('empty30') === shot('30'), id).toBe(false)
+      // 640×360の原寸。棚の背が手前に来る方位を除き、二方向以上から品を見分けられる。
+      for (const [i, clear, faint] of [
+        [0, 20, 8],
+        [1, 8, 4],
+        [2, 5, 3],
+      ] as const) {
+        const seen = changes.slice(i * 4, i * 4 + 4).toSorted((a, b) => b - a)
+        expect(seen[0], id).toBeGreaterThanOrEqual(clear)
+        expect(seen[1], id).toBeGreaterThanOrEqual(faint)
+      }
       expect(runs.restored[id], id).toBeLessThanOrEqual(4)
     }
 })
@@ -112,42 +119,27 @@ test('戸を開けて網の台から小刀を取り、帰って食器棚に魚�
   await click('石橋村へ')
   await expect(page.locator('#hud')).toBeVisible({ timeout: 60000 })
   // 村から葦原までの旅を省き、漁師宅の外から歩く。戸や品物には触れない。
-  await page.evaluate(() => {
+  const { bench, food, door } = await page.evaluate(async () => {
+    const { depthOf, lotPoint } = await import('../src/world/frontage.ts')
     const g = window.road
-    Object.assign(g.player, { x: 2596, y: 1515.6 })
+    const shelves = g.props.filter((b) => b.kind === 'shelf' && b.house?.startsWith('F-h'))
+    const tools = shelves.find((b) => b.name === '道具棚' && b.items[0]?.item === 'knife')!
+    const h = g.houses.find((b) => b.id === tools.house)!
+    // 漁師宅の食器棚には、朝の魚を一尾だけ残しておく。
+    const larder = shelves.find((b) => b.house === h.id && b !== tools)!
+    larder.items = [{ id: larder.id + '-i0', item: 'fish', count: 1, wear: -1, expires: [93600] }]
+    Object.assign(g.player, lotPoint(h, 0, depthOf(h) / 2 + 1))
+    return { bench: tools.id, food: larder.id, door: h.id + '-0' }
   })
   await page.clock.fastForward(120)
   await expect(page.locator('#prompt')).toContainText('板戸')
   await key('e')
   await swing(page)
-  const blade = await page.evaluate(async () => {
-    const { step } = await import('../src/game/simulation.ts')
-    const { distance } = await import('../src/game/model.ts')
-    const { at } = await import('../src/world/terrain.ts')
-    const g = window.road,
-      p = g.player
-    if (!g.props.find((b) => b.id === 'F-h6-0')!.open) throw Error('戸が閉じたまま')
-    const walk = (x: number, y: number) => {
-      const aim = at(x, y),
-        limit = g.tick + 180
-      while (distance(p, aim) > 0.06) {
-        if (g.tick >= limit || p.hp <= 0) throw Error('立往生 ' + [p.x, p.y])
-        step(g, {
-          x: x - p.x,
-          y: y - p.y,
-          aim,
-          run: false,
-          attack: false,
-          push: false,
-          guard: false,
-        })
-      }
-    }
-    walk(2596, 1508.55)
-    walk(2596.75, 1508.55)
-    const b = g.props.find((q) => q.id === 'F-h6-32')!
-    return b.items[0]!
-  })
+  await walk(page, await front(page, bench), { near: 0.15 })
+  const blade = await page.evaluate(
+    (id) => window.road.props.find((b) => b.id === id)!.items[0]!,
+    bench,
+  )
   expect(blade.item).toBe('knife')
   await page.mouse.wheel(0, -100)
   await page.clock.fastForward(120)
@@ -170,20 +162,23 @@ test('戸を開けて網の台から小刀を取り、帰って食器棚に魚�
   })
   await key('e')
   await expect(page.locator('.bags')).toContainText('道具棚')
-  const kept = await page.evaluate((id) => {
-    const g = window.road,
-      inHome = (n: string) => g.props.find((b) => b.id === 'F-h6-' + n)!
-    return {
-      held: g.player.items.filter((s) => s.id === id),
-      bench: inHome('32').items,
-      fish: inHome('36').items,
-      open: inHome('0').open,
-    }
-  }, blade.id)
+  const kept = await page.evaluate(
+    ([id, tools, larder, gate]) => {
+      const g = window.road,
+        find = (n: string) => g.props.find((b) => b.id === n)!
+      return {
+        held: g.player.items.filter((s) => s.id === id),
+        bench: find(tools!).items,
+        fish: find(larder!).items,
+        open: find(gate!).open,
+      }
+    },
+    [blade.id, bench, food, door],
+  )
   expect(kept).toEqual({
     held: [blade],
     bench: [],
-    fish: [{ id: 'F-h6-36-i0', item: 'fish', count: 1, wear: -1, expires: [93600] }],
+    fish: [{ id: food + '-i0', item: 'fish', count: 1, wear: -1, expires: [93600] }],
     open: true,
   })
   await shot('return')

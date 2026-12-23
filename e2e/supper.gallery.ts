@@ -27,20 +27,11 @@ test('炉で足元の肉を先に焼き、解体後に肩袋の小刀の残り�
   await page.evaluate(async () => {
     const { stack } = await import('../src/game/catalog.ts')
     const { transfer } = await import('../src/game/inventory.ts')
-    const { blocked } = await import('../src/world/space.ts')
+    const { stand } = await import('../tests/stroll.ts')
     const g = window.road,
       p = g.player
     const h = g.props.find((b) => b.kind === 'hearth' && b.house === 'D-h0')!
-    const spot = [
-      [1, 0],
-      [-1, 0],
-      [0, -1],
-      [0, 1],
-    ]
-      .map(([x, y]) => ({ x: h.x + x! * 1.12, y: h.y + y! * 1.12, floor: 0 }))
-      .find((v) => !blocked(g, v))
-    if (!spot) throw Error('炉のそばに立てない')
-    Object.assign(p, spot)
+    Object.assign(p, stand(g, h))
     h.fuel = g.time + 3600
     p.items.push(stack('fresh', 'raw', 1, g.time), stack('early', 'raw', 1, g.time - 43200 + 300))
     transfer(g, 'early', null)
@@ -88,10 +79,18 @@ test('炉で足元の肉を先に焼き、解体後に肩袋の小刀の残り�
       p = g.player
     p.items.push({ ...stack('tool', 'knife'), wear: 6 })
     const hare = g.actors.find((a) => a.name === '兎')!
-    Object.assign(hare, { hp: 0, diedAt: g.time, x: p.x + 0.32, y: p.y })
+    const hearth = g.props.find((b) => b.kind === 'hearth' && b.house === 'D-h0')!
+    // 炉と反対側の足元。
+    Object.assign(hare, {
+      hp: 0,
+      diedAt: g.time,
+      x: p.x + (p.x - hearth.x) * 0.2,
+      y: p.y + (p.y - hearth.y) * 0.2,
+    })
   })
   await frame()
   await choose()
+  await shoot('hare')
   await page.getByRole('button', { name: /小刀で兎を捌く/ }).click()
   await wait()
   await shoot('knife')

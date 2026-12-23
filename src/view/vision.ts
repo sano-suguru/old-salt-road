@@ -86,6 +86,11 @@ export class Vision {
         x = b.x,
         y = b.y
       if (gap >= 1) continue
+      // 炉や窯は芯だけで視線を切り、手前の面と上面が見えるようにする。
+      if (b.kind === 'stone' && b.id.endsWith('-heart')) {
+        w *= 0.35
+        h *= 0.35
+      }
       if (gap > 0) {
         // 蝶番の側に残る戸板。隙間は戸先から広がる。
         if (w >= h) {

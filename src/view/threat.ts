@@ -81,7 +81,7 @@ export function telegraph(p: Paint, g: Game, a: Actor) {
   if (special === 'warn' || special === 'sprint') return
   const dx = Math.cos(a.angle),
     dy = Math.sin(a.angle)
-  const walking = a.name === '溺死者' && g.generatorVersion >= 4 && !shallows(g, a)
+  const walking = a.name === '溺死者' && !shallows(g, a)
   const reach = walking ? 1.1 : (dash ?? ranges[a.name] ?? 1.1)
   if (span) {
     // 俯角35度では細い点が消える。薙ぎ払いの端は足元の輪と同じく最小幅を保つ。

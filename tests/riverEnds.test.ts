@@ -5,7 +5,6 @@ import { use } from '../src/game/items'
 import { waterOption } from '../src/ui/interact'
 import { blocked, move } from '../src/world/space'
 import { at, water } from '../src/world/terrain'
-import { generatorVersion } from '../src/world/version'
 import { Paint } from '../src/view/paint'
 import { mat } from '../src/view/palette'
 import { riverEnds } from '../src/view/riverEnds'
@@ -43,12 +42,7 @@ test('三案の湧き口と伏流の背の高い岩は通行不可の水面か�
       for (const low of [false, true]) {
         const c = { x, y, k: 24, low, alpha: 0, angle: 30 }
         p.start(c, 0)
-        riverEnds(p, { template, generatorVersion: 2 }, x, y, 39, low)
-        const old = p.data.slice(0, p.count * 28)
-        p.start(c, 0)
-        riverEnds(p, { template, generatorVersion }, x, y, 39, low)
-        expect(old.length).toBe(p.count * 28)
-        expect(old.every((v, i) => p.data[i] === v)).toBe(true)
+        riverEnds(p, { template }, x, y, 39, low)
         let tall = 0
         const leaks = []
         for (let i = 0; i < p.count * 28; i += 7) {
@@ -56,7 +50,7 @@ test('三案の湧き口と伏流の背の高い岩は通行不可の水面か�
           tall++
           const u = p.data[i]!,
             v = p.data[i + 1]!
-          if (water(u, v, template, generatorVersion) !== 'river') leaks.push([u, v])
+          if (water(u, v, template) !== 'river') leaks.push([u, v])
         }
         expect(tall).toBeGreaterThan(0)
         expect(leaks).toEqual([])

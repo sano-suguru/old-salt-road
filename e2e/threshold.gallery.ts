@@ -47,7 +47,11 @@ test('entrances', async ({ page }, info) => {
           const dx = a[i + 21]! - x,
             dy = a[i + 22]! - y
           if (Math.max(Math.abs(dx), Math.abs(dy)) < 5) continue
-          if (Math.abs(x + dx / 2 - h.x) < h.w / 2 && Math.abs(y + dy / 2 - h.y) < h.h / 2)
+          // 続き屋では隣の二階の壁が境に立つ。縁の0.4 mは数えない。
+          if (
+            Math.abs(x + dx / 2 - h.x) < h.w / 2 - 0.4 &&
+            Math.abs(y + dy / 2 - h.y) < h.h / 2 - 0.4
+          )
             return true
         }
         return false

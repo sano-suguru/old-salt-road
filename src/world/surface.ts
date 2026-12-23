@@ -56,7 +56,7 @@ export function floorMaterial(g: Land, p: Pos) {
   if (p.floor < 0) return 'stone'
   for (const b of crossings) {
     if (Math.abs(p.x - b.x) <= b.w / 2 && Math.abs(p.y - b.y) <= b.h / 2)
-      return (g.generatorVersion ?? 0) >= 4 && b.name === '林の小橋' ? 'wood' : 'stone'
+      return b.name === '林の小橋' ? 'wood' : 'stone'
   }
   for (const h of g.houses) {
     if (paved(h, p.x, p.y)) return 'stone'

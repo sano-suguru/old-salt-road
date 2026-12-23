@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { beforeAll, expect, test } from 'vitest'
-import design from '../data/design.json'
+import design from '../data/design.json' with { type: 'json' }
 import { description, mass } from '../src/game/catalog'
 import { equip, recipes, transfer, use, work } from '../src/game/items'
 import { distance, pos, type Game, type Pos, type Prop } from '../src/game/model'
@@ -11,6 +11,7 @@ import { blocked } from '../src/world/space'
 import { at } from '../src/world/terrain'
 import { generate } from '../src/world/land'
 import { checkArmory } from './armory'
+import { beside, plan } from './stroll'
 
 // 品ごとに同じ世界でやり直す。装備と材料の調達先、戦闘の開始地点を指定。
 // 街道の移動は expedition、耐久を使い切るまでの全打は gear で別に検査する。
@@ -59,6 +60,12 @@ function go(g: Game, dest: Pos) {
       aim: dest,
     })
   }
+}
+// 家具の配置に合わせ、手の届く所まで歩いて寄る。
+function visit(g: Game, id: string) {
+  const b = g.props.find((part) => part.id === id)!
+  for (const p of plan(g, g.player, beside(g, b, g.player))) go(g, p)
+  return near(g, id)
 }
 function wait(g: Game, n: number) {
   for (let i = 0; i < n; i++)
@@ -148,10 +155,8 @@ function encounter(g: Game, item: string, id: string, initial: number) {
     wait(g, 90)
     expect(p.bleeding, g.notice).toBe(false)
   }
-  go(g, at(524, 1510))
-  go(g, at(524, 1513.5))
-  act(g, near(g, 'D-h1-0'), '開ける')
-  go(g, at(524, 1516.4))
+  // 略奪された農家で、戸は破られている。
+  visit(g, 'D-h1-35')
   return wear()!
 }
 
@@ -270,20 +275,22 @@ test.runIf(enabled)('枝と石の刃で矢を削り、最後の4回を納屋前�
   make(read, '欠けた小刀を補修 ＋5', 6)
   expect(read.player.items.find((s) => s.id === knife.id)?.wear).toBe(5)
   expect(read.player.items.some((s) => s.item === 'whetstone')).toBe(false)
-  go(read, at(524, 1519.85))
-  take(read, near(read, 'D-h1-33'), 'pack')
-  go(read, at(524, 1516.4))
+  take(read, visit(read, 'D-h1-33'), 'pack')
+  visit(read, 'D-h1-35')
   equip(read, knife.id)
   take(read, near(read, 'D-h1-35'), 'plank', 2)
   expect(read.player.items.find((s) => s.slot === 'bag')?.item).toBe('pack')
-  go(read, at(524, 1520))
-  take(read, near(read, 'D-h1-32'), 'mallet')
+  take(read, visit(read, 'D-h1-32'), 'mallet')
   make(read, '車輪×1', 10)
   expect(read.player.items.find((s) => s.slot === 'hand')?.item).toBe('wheel')
   expect(read.player.items.some((s) => s.item === 'iron' || s.item === 'plank')).toBe(false)
-  go(read, at(524, 1513.5))
+  const porch = at(524, 1513)
+  const wreck = read.props
+    .filter((b) => b.kind === 'cart')
+    .toSorted((a, b) => distance(a, porch) - distance(b, porch))[0]!
+  visit(read, wreck.id)
   const wheel = read.player.items.find((s) => s.item === 'wheel')!
-  const cart = reach(read).find((b): b is Prop => 'kind' in b && b.kind === 'cart')!
+  const cart = near(read, wreck.id)
   transfer(read, wheel.id, cart)
   expect(parse(JSON.stringify(read)).props.find((b) => b.id === cart.id)?.items[0]?.id).toBe(
     wheel.id,

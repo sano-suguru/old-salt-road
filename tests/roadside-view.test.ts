@@ -55,24 +55,6 @@ it('七街道の痕跡と遮蔽物は向きを変えても各物件の位置に�
   expect(traces.size).toBe(7)
 })
 
-it('旧版には銅山の新しい浅瀬を描かず、軽量設定でも水際を動かさない', () => {
-  const p = new Paint(),
-    waves = new Paint()
-  const draw = (generatorVersion: number, low: boolean) => {
-    const c = { ...camera, x: 2380, y: 950, low }
-    p.start(c, 0)
-    waves.start(c, 0)
-    land(p, { ...g, generatorVersion }, c, [], waves)
-    return waves.data.slice(0, waves.count * 28)
-  }
-  expect(draw(2, false)).toHaveLength(0)
-  const water = draw(3, false)
-  expect(water.length).toBeGreaterThan(0)
-  expect(water[3]).toBe(mat.water)
-  expect(draw(3, true).every((v, i) => v === water[i])).toBe(true)
-  expect(waves.count * 28).toBe(water.length)
-})
-
 it('回転や再描画で道端の草や花を抽選し直さず、葦原にも異常な長さの茎を作らない', () => {
   const p = new Paint(),
     waves = new Paint()
@@ -111,9 +93,10 @@ it('車道の曲がり角を両輪が曲がり、脇道では轍が途切れる'
   const left = grooves(1, true).slice(-2)
   const right = grooves(2, true).slice(0, 2)
   expect(left).toHaveLength(2)
+  // 轍は所々で途切れる。抜けるのは続けて一区間まで。
   for (const [i, line] of left.entries()) {
     const next = right[i]!
-    expect(Math.hypot(line[2] - next[0], line[3] - next[1])).toBeLessThan(0.66)
+    expect(Math.hypot(line[2] - next[0], line[3] - next[1])).toBeLessThan(2.3)
   }
 })
 

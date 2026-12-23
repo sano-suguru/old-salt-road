@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import design from '../data/design.json'
+import design from '../data/design.json' with { type: 'json' }
 import { transferPlan } from '../src/game/inventory'
 import { region, pos, type Land, type Pos, type Prop } from '../src/game/model'
 import { start } from './journey'

@@ -1,21 +1,25 @@
 import { type House, type Land, type Pos, distance } from '../game/model'
-import { at, centre, water } from './terrain'
+import { line } from './line'
+import { at, water } from './terrain'
 import { barrier, blocked, nearby } from './space'
 import { worldRoll } from './random'
 import { damageVersion } from './version'
+import { depthOf, lotPoint, streetPoint } from './frontage'
 
-// 通常の家では戸は中央の通り向き。裏口の先にある別の通りには広げない。
-export type Site = [name: string, x: number, y: number]
-const street = (y: number) => y - Math.sign(y) * 8
+// 同じ通りに戸口を開く、並びか向かいの家。裏口の先にある別の通りには広げない。
+const reach = 18
+const kin = (a: House, b: House) => a !== b && distance(streetPoint(a), streetPoint(b)) < reach
 
-function sharesStreet([, x, y]: Site, [, px, py]: Site) {
-  return street(y) === street(py) && (y === py ? Math.abs(px - x) < 16 : x === px)
-}
-
-export function neighborhood(seed: number, area: string, sites: Site[], first: number, map?: Land) {
+export function neighborhood(
+  seed: number,
+  area: string,
+  houses: House[],
+  first: number,
+  map?: Land,
+) {
   const candidates: number[] = []
   const canSpread = (i: number) => {
-    const [name] = sites[i]!
+    const { name } = houses[i]!
     return (
       !(area === 'D' && i === 0) &&
       !(area === 'A' && i === 2) &&
@@ -23,14 +27,14 @@ export function neighborhood(seed: number, area: string, sites: Site[], first: n
       name !== '施療棟'
     )
   }
-  for (let i = 1; i < sites.length; i++) if (canSpread(i)) candidates.push(i)
+  for (let i = 1; i < houses.length; i++) if (canSpread(i)) candidates.push(i)
   const choose = (index: number) => {
     const neighbors = new Set<number>()
-    for (const [i, site] of sites.entries()) {
-      if (i === index || !canSpread(i) || !sharesStreet(sites[index]!, site)) continue
+    for (const [i, house] of houses.entries()) {
+      if (i === index || !canSpread(i) || !kin(houses[index]!, house)) continue
       if (map) {
-        const a = map.houses.find((h) => h.id === area + '-h' + index)!
-        const b = map.houses.find((h) => h.id === area + '-h' + i)!
+        const a = map.houses.find((h) => h.id === houses[index]!.id)!
+        const b = map.houses.find((h) => h.id === house.id)!
         if (!connected(map, a, b)) continue
       }
       neighbors.add(i)
@@ -40,8 +44,7 @@ export function neighborhood(seed: number, area: string, sites: Site[], first: n
   // 町中は人が通る家並み、街道の外れでは一軒だけの被害も残す。
   const primary = choose(candidates[Math.floor(first * candidates.length)]!)
   if (primary.neighbors.size) return primary
-  const [, x, y] = sites[primary.index]!
-  const chance = Math.max(Math.abs(x), Math.abs(y)) > 70 ? 0.5 : 0.75
+  const chance = 0.75
   const roll = worldRoll(seed, {
     version: damageVersion,
     regionId: area,
@@ -59,49 +62,45 @@ function clear(g: Land, a: Pos, b: Pos) {
   const steps = Math.max(1, Math.ceil(distance(a, b) * 2))
   for (let i = 0; i <= steps; i++) {
     const p = at(a.x + ((b.x - a.x) * i) / steps, a.y + ((b.y - a.y) * i) / steps)
-    if (water(p.x, p.y, g.template, g.generatorVersion) || blocked(g, p)) return false
+    if (water(p.x, p.y, g.template) || blocked(g, p)) return false
   }
   return true
 }
 
-// 戸のすぐ外から道へ、道からもう一軒の戸まで。橋や浅瀬を渡る場合も対岸へは続けない。
+// 戸のすぐ外から道へ、道からもう一軒の戸まで。通りが曲がる所では道の中心をたどる。
 export function connected(g: Land, a: House, b: House) {
-  const area = a.id[0]!
-  const town = centre(area)
-  const plot = (h: House): Site => [h.name, h.x - town.x, h.y - town.y]
-  if (a === b || area !== b.id[0] || !sharesStreet(plot(a), plot(b))) return false
-  const streetY = town.y + street(a.y - town.y)
-  const left = at(a.x, streetY),
-    right = at(b.x, streetY)
-  if (
-    !g.roads.some(({ points }) => {
-      if (points.length !== 2) return false
-      const p = points[0]!,
-        q = points[1]!
-      return (
-        p.y === streetY &&
-        q.y === streetY &&
-        Math.min(p.x, q.x) <= Math.min(a.x, b.x) &&
-        Math.max(p.x, q.x) >= Math.max(a.x, b.x)
-      )
-    })
-  )
-    return false
+  if (a.id[0] !== b.id[0] || !kin(a, b)) return false
+  const left = streetPoint(a),
+    right = streetPoint(b)
+  const road = g.roads.find(({ points }) => {
+    const way = line(points)
+    return way.near(left, 1) && way.near(right, 1)
+  })
+  if (!road) return false
   function sill(h: House) {
-    const face = Math.sign(streetY - h.y)
-    const front = at(h.x, h.y + (face * h.h) / 2)
+    const front = lotPoint(h, 0, depthOf(h) / 2)
     const door = nearby(g, front, 0).find((p) => p.house === h.id && p.kind === 'door' && !p.barred)
-    return door && at(door.x, door.y + face * 0.7)
+    return door && lotPoint(h, 0, depthOf(h) / 2 + 0.7)
   }
   const from = sill(a),
     to = sill(b)
-  // 道が通れても二つの玄関の間に塀が切り込んでいたら隣に数えない。
-  return (
-    !!from &&
-    !!to &&
-    !barrier(g, from, to, 'sight') &&
-    clear(g, from, left) &&
-    clear(g, left, right) &&
-    clear(g, right, to)
-  )
+  if (!from || !to || !clear(g, from, left) || !clear(g, right, to)) return false
+  const way = line(road.points)
+  const n = Math.ceil(way.length),
+    span = way.length - 1e-6
+  let start = 0,
+    end = 0
+  for (let i = 0; i <= n; i++) {
+    const p = way.station((span * i) / n).side()
+    if (distance(p, left) < distance(way.station((span * start) / n).side(), left)) start = i
+    if (distance(p, right) < distance(way.station((span * end) / n).side(), right)) end = i
+  }
+  let last = left
+  const step = start < end ? 1 : -1
+  for (let i = start; i !== end + step; i += step) {
+    const p = way.station((span * i) / n).side()
+    if (!clear(g, last, p)) return false
+    last = p
+  }
+  return clear(g, last, right)
 }

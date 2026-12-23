@@ -1,6 +1,6 @@
 import type { Game, Prop } from '../game/model'
 import { nearby } from '../world/space'
-import { tone, type Paint } from './paint'
+import { tone, type Paint, tau } from './paint'
 import { mat, noise } from './palette'
 
 type Corner = [number, number, number]
@@ -120,8 +120,8 @@ export function bluff(p: Paint, g: Game, b: Prop, cut: boolean, hidden?: Readonl
           : wet
             ? 0x876947
             : 0x947d5e
-  const cap = copper ? 0x997962 : lime ? 0xa19c8a : moss ? 0x586d38 : wet ? 0x7c873e : 0x8d9747
-  const leaf = moss ? 0x325735 : wet ? 0x77802c : lime ? 0x858348 : 0x7b783c
+  const cap = copper ? 0x997962 : lime ? 0xa19c8a : moss ? 0x484636 : wet ? 0x595441 : 0x645e49
+  const leaf = moss ? 0x325735 : wet ? 0x544e39 : lime ? 0x585244 : 0x514b3c
   const prefix = b.id.slice(0, b.id.lastIndexOf('-') + 1)
   const key = Number(prefix.split('-')[2])
   const adjoining = nearby(g, b, radius + 0.1).filter((q) => q !== b && q.id.startsWith(prefix))
@@ -390,4 +390,43 @@ export function bluff(p: Paint, g: Game, b: Prop, cut: boolean, hidden?: Readonl
     if (nearbyLedges.size >= (cut ? 8 : 72)) nearbyLedges.delete(nearbyLedges.keys().next().value!)
     nearbyLedges.set(b, { count: p.count - start, data: p.data.slice(start * 28, p.count * 28) })
   }
+}
+
+// 面取りした岩。角の数と割れ方を置き場所ごとに変える。
+export function boulder(
+  p: Paint,
+  x: number,
+  y: number,
+  z: number,
+  radius: number,
+  height: number,
+  salt: number,
+  squash = 0.8,
+  color = 0x8f897c,
+) {
+  const n = radius < 0.3 ? 5 : 7,
+    spin = noise(salt, x) * tau
+  const ring = Array.from({ length: n }, (_, i) => {
+    const a = spin + (i * tau) / n,
+      d = radius * (0.82 + noise(i + salt, y) * 0.36),
+      top = 0.42 + noise(x, i + salt) * 0.26,
+      u = Math.cos(a) * d,
+      v = Math.sin(a) * d * squash
+    return {
+      base: [x + u, y + v, z] as [number, number, number],
+      rim: [x + u * 0.8, y + v * 0.8, z + height * top] as [number, number, number],
+      peak: [x + u * 0.3, y + v * 0.3, z + height * (0.9 + noise(i, salt) * 0.12)] as [
+        number,
+        number,
+        number,
+      ],
+    }
+  })
+  for (const [i, a] of ring.entries()) {
+    const b = ring[(i + 1) % n]!,
+      c = tone(color, 0.74 + noise(i + salt * 3, x) * 0.42)
+    slab(p, a.base, b.base, a.rim, b.rim, tone(c, 0.82), 0)
+    slab(p, a.rim, b.rim, a.peak, b.peak, c, 0)
+  }
+  p.ground(x, y, z + height * 0.93, radius * 0.62, radius * squash * 0.62, color, mat.outcrop, spin)
 }

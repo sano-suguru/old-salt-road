@@ -20,13 +20,13 @@ test('赤錆の浅瀬　上流の岸にだけ煙があり、四方位とも同�
   const p = new Paint()
   const b = up!
   expect(height(b.x, b.y)).toBeGreaterThan(height(down!.x, down!.y))
-  expect(water(camera.x, camera.y, g.template, g.generatorVersion)).toBe('ford')
+  expect(water(camera.x, camera.y, g.template)).toBe('ford')
   p.start(camera, 0)
   expect(roadside(p, b, false)).toBe(true)
   for (let j = 0; j < p.count * 28; j += 7) {
     const x = p.data[j]!,
       y = p.data[j + 1]!
-    if (water(x, y, g.template, g.generatorVersion)) throw Error('浅瀬の上に岩')
+    if (water(x, y, g.template)) throw Error('浅瀬の上に岩')
     if (p.data[j + 2]! > 0.21) {
       expect(Math.abs(x - b.x)).toBeLessThanOrEqual(b.w / 2)
       expect(Math.abs(y - b.y)).toBeLessThanOrEqual(b.h / 2)

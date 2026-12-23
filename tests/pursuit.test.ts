@@ -77,7 +77,7 @@ test('同じ獣道を歩く猟犬が、堰のトロールを見たときだけ�
     let crossing
     for (let i = 0; i < 252 && !crossing; i++) {
       tick(g)
-      crossing = water(dog.x, dog.y, g.template, g.generatorVersion)
+      crossing = water(dog.x, dog.y, g.template)
     }
     expect(crossing).toBe(alive ? 'bridge' : 'ford')
   }
@@ -87,7 +87,7 @@ test('負傷したトロールは餌場の中心から浅瀬へ退く', () => {
   troll.hp = 45
   const g = field([troll], 445, 474)
   tick(g, 95)
-  expect(water(troll.x, troll.y, g.template, g.generatorVersion)).toBe('ford')
+  expect(water(troll.x, troll.y, g.template)).toBe('ford')
   expect(troll.windup).toBeFalsy()
   expect(g.player.hp).toBe(100)
 })

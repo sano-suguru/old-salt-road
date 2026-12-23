@@ -15,8 +15,14 @@ function target(text: string) {
   const m = /^([A-Za-z0-9_-]+)(?:@([^,]+),([^,]+))?$/.exec(text)
   if (!m || m[1]!.length > 80) throw Error('対象はIDかID@東,南 ' + text)
   const id = m[1]!
-  const dx = number(m[2] ?? (id === 'start' || id === 'field' ? '0' : '-1.5'), -100, 100)
-  const dy = number(m[3] ?? '0', -100, 100)
+  // at は世界の座標をそのまま指定する。
+  const free = id === 'at'
+  const dx = number(
+    m[2] ?? (id === 'start' || id === 'field' ? '0' : '-1.5'),
+    free ? 0 : -100,
+    free ? 3072 : 100,
+  )
+  const dy = number(m[3] ?? '0', free ? 0 : -100, free ? 2048 : 100)
   return { id, dx, dy }
 }
 // 一緒に写す敵や住民。例: 歩く死者@2,1:90;元衛兵@3,0
@@ -24,14 +30,24 @@ function company(text: string) {
   return text
     .split(';')
     .filter(Boolean)
-    .map((one) => {
+    .map((entry) => {
       const m =
         /^([^@]+)@([^,]+),([^:!^#+*_]+)(?::([^!^#+*_]+))?(?:\^([\d.]+))?(!)?(\*)?(?:#(\d+))?(?:_(\d+))?(\+\d*)?$/.exec(
-          one,
+          entry,
         )
-      if (!m) throw Error('同行者は名前@東,南:向き ' + one)
-      const fallen = m[10] === undefined ? undefined : number(m[10].slice(1) || '9000', 0, 9000)
-      return {
+      if (!m) throw Error('同行者は名前@東,南:向き ' + entry)
+      const one: {
+        name: string
+        dx: number
+        dy: number
+        face: number
+        z: number
+        moving: boolean
+        beast: boolean
+        windup: number
+        cooldown: number
+        fallen?: number
+      } = {
         name: m[1]!,
         dx: number(m[2]!, -30, 30),
         dy: number(m[3]!, -30, 30),
@@ -42,8 +58,9 @@ function company(text: string) {
         beast: !!m[7],
         windup: number(m[8] ?? '0', 0, 200),
         cooldown: number(m[9] ?? '0', 0, 200),
-        fallen,
       }
+      if (m[10] !== undefined) one.fallen = number(m[10].slice(1) || '9000', 0, 9000)
+      return one
     })
 }
 export function visit(args: string[], draft = false) {
@@ -63,12 +80,15 @@ export function visit(args: string[], draft = false) {
       wear: { type: 'string', default: '' },
       reveal: { type: 'boolean', default: false },
       low: { type: 'boolean', default: false },
+      // 建物の前や廊下での構図まで含めて写す。
+      frame: { type: 'boolean', default: false },
+      floor: { type: 'string', default: '' },
     },
   })
   if (!positionals.length) throw Error('例　pnpm sketch D-town-0@4,1 D-town-1 --angle=30,210')
   const targets = positionals.map(target)
   const angles = list(v.angle, [30, 120, 210, 300])
-  const scales = list(v.scale, [20, 24, 32, 40, 64, 96])
+  const scales = list(v.scale, [10, 14, 16, 20, 24, 32, 40, 64, 96])
   const max = draft ? 4 : 48
   if (targets.length * angles.length * scales.length > max) throw Error('一度に' + max + '画面まで')
   const job = (['従士', '弓兵', '工兵', '修道騎士'] as const).find((j) => j === v.job)
@@ -84,6 +104,8 @@ export function visit(args: string[], draft = false) {
     weather,
     hour: number(v.hour, 0, 23.999),
     low: v.low,
+    frame: v.frame,
+    floor: v.floor ? number(v.floor, -2, 0) : undefined,
     face: number(v.face, -360, 360),
     reveal: v.reveal,
     company: company(v.with),

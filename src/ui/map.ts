@@ -1,4 +1,5 @@
-import design from '../../data/design.json'
+import design from '../../data/design.json' with { type: 'json' }
+import { monument } from '../world/monuments'
 import { mapVersion } from '../world/district'
 import { overview, reachMetres, settlements, widestScale } from '../world/footpath'
 import { crossings, water } from '../world/terrain'
@@ -148,6 +149,7 @@ export function map(g: Game, close: () => void, angle: () => number) {
       b.kind === 'stone' &&
       (b.name.endsWith('岩稜') || (b.h > 4 && (b.name === '尾根の柵' || b.name === '崩れた石垣'))),
   )
+  const walls = g.props.filter((b) => !b.floor && monument(b))
   let revision = sceneryRevision(g)
   const bed = g.props.find((b) => b.id === p.bed && b.kind === 'bed')
   const title = d.querySelector('h2')!
@@ -260,9 +262,9 @@ export function map(g: Game, close: () => void, angle: () => number) {
           let start = Math.max(west, Math.floor(origin.x - width / 2 / k))
           const end = Math.min(east, Math.ceil(origin.x + width / 2 / k))
           while (start < end) {
-            const kind = water(start + 0.5, j + 0.5, g.template, g.generatorVersion)
+            const kind = water(start + 0.5, j + 0.5, g.template)
             let i = start + 1
-            while (i < end && water(i + 0.5, j + 0.5, g.template, g.generatorVersion) === kind) i++
+            while (i < end && water(i + 0.5, j + 0.5, g.template) === kind) i++
             if (kind) {
               pen.fillStyle = kind === 'bridge' ? sepia : kind === 'ford' ? '#93b5ab' : '#5c9390'
               pen.fillRect(
@@ -275,6 +277,26 @@ export function map(g: Game, close: () => void, angle: () => number) {
             start = i
           }
         }
+      // 廃墟は輪郭だけ、市壁と大聖堂は石の厚みのまま写す。
+      for (const h of g.plots ?? []) {
+        if (!['burnt', 'collapsed', 'sunk', 'nave', 'keep'].includes(h.use)) continue
+        const u = mapX(h) - (h.w * k) / 2,
+          v = mapY(h) - (h.h * k) / 2
+        if (u + h.w * k < 0 || u > width || v + h.h * k < 0 || v > height) continue
+        pen.strokeStyle = '#64391c80'
+        pen.lineWidth = 0.8
+        pen.setLineDash([3, 2])
+        pen.strokeRect(u, v, h.w * k, h.h * k)
+        pen.setLineDash([])
+      }
+      pen.fillStyle = sepia
+      for (const b of walls)
+        pen.fillRect(
+          mapX(b) - (b.w * k) / 2,
+          mapY(b) - (b.h * k) / 2,
+          Math.max(1, b.w * k),
+          Math.max(1, b.h * k),
+        )
       for (const h of g.houses) {
         if (
           h.floor ||

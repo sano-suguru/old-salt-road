@@ -1,6 +1,11 @@
+import { boulder } from './bluffs'
+import { twig } from '../game/going'
+import { biome, type Biome } from '../world/biome'
+import { steep } from '../world/relief'
 import { aperture } from './pippin'
+import { snag } from './snag'
 import type { Pos } from '../game/model'
-import { type Paint, beam, dark, tau, tone } from './paint'
+import { type Paint, dark, tau, tone } from './paint'
 import { mat, noise } from './palette'
 
 // 最後の面を草のシートの指定枠へ移す。影も本体と同じ切り抜きになる。
@@ -48,19 +53,35 @@ export function waysideTree(
   focus?: Pos,
   threats?: readonly Pos[],
 ) {
+  // 枯死林と伐採跡では、樅もほとんどが葉を落として立ち枯れている。
+  const ground = name === '樅' ? biome(x, y) : undefined
+  const dead =
+    (ground === 'deadwood' && noise(x * 7, y * 5) < 0.86) ||
+    (ground !== 'crag' && noise(x * 7, y * 5) < 0.45)
+  if (name !== '樅' || dead) {
+    snag(
+      p,
+      x,
+      y,
+      name === '柳' ? 0.92 : 1,
+      cut,
+      focus ?? { x, y, floor: 0 },
+      threats,
+      name === '柳',
+    )
+    return
+  }
   const gap = cut ? aperture(p, focus ?? { x, y, floor: 0 }, threats ?? []) : undefined
   const seed = Math.round(x * 16 + y * 37),
     r = noise(seed, 39),
-    fir = name === '樅',
-    willow = name === '柳',
-    h = fir ? 4.45 + r * 1.55 : 3.35 + r * 1.09,
-    bark = willow ? 0x685345 : beam,
+    h = 4.45 + r * 1.55,
+    bark = 0x37302a,
     far = !cut && p.simple && p.k <= 20,
     width = 0.27 + r * 0.17
-  const trunk = h * (fir ? 0.68 : 0.65)
+  const trunk = h * 0.68
   const obstruction = gap?.before(x, y) ? gap : undefined
   const lowered = obstruction?.blocks(x, y, trunk * 0.5, width * 0.75, trunk * 0.42)
-  p.box(x, y, -0.07, width, width, lowered ? 0.63 : trunk, bark, mat.shake)
+  p.rod(x, y, -0.07, 0, 0, lowered ? 0.63 : trunk, width, bark)
   const radius = 1.06 + noise(seed, 344) * 0.92
   p.quad(
     x - radius,
@@ -72,7 +93,7 @@ export function waysideTree(
     0,
     radius * 2,
     0,
-    willow ? 0x6a7e57 : fir ? 0x665f42 : 0x92704a,
+    0x4a4234,
     mat.grass,
     0.25,
     0.25,
@@ -89,146 +110,318 @@ export function waysideTree(
       continue
     }
     if (obstruction) continue
-    if (fir) {
-      p.rod(x, y, h * 0.37, 0.76 * u, 0.76 * v, -0.23, 0.09, dark)
-    } else {
-      p.rod(x, y, h * 0.38, 0.72 * u, 0.72 * v, h * 0.33, 0.19, dark)
-      p.rod(x + u * 0.72, y + v * 0.72, h * 0.71, u * 0.67, v * 0.67, h * 0.09, 0.13, bark)
-    }
+    p.rod(x, y, h * 0.37, 0.76 * u, 0.76 * v, -0.23, 0.09, dark)
   }
   // 葉の群れに水平断面を通し、太陽の側から見ても枝葉の厚みを保つ。
   const shape = noise(seed, 23)
   for (let i = 0; i < 3; i++) {
-    const span = fir ? (1.45 - i * 0.43) * (0.7 + shape * 0.38) : 2.27 - i * 0.28,
-      z = h * (fir ? 0.38 + 0.22 * i : 0.64 + 0.136 * i)
+    const span = (1.45 - i * 0.43) * (0.7 + shape * 0.38),
+      z = h * (0.38 + 0.22 * i)
     if (gap?.blocks(x, y, z, span, span * 0.58)) continue
-    p.quad(
-      x - span,
-      y - span,
-      z,
-      span * 2,
-      0,
-      0,
-      0,
-      span * 2,
-      0,
-      fir ? 0x283e36 : willow ? 0x728346 : 0x587334,
-      mat.leaf,
-    )
+    p.quad(x - span, y - span, z, span * 2, 0, 0, 0, span * 2, 0, 0x20241f, mat.leaf)
   }
   const height = 0.86 + 0.29 * noise(seed, 24)
-  if (fir) {
-    // 幹の太い所が足元より下でも、先細りの部分だけ胸に重なる距離がある。
-    if (!lowered && !obstruction?.blocks(x, y, h * 0.755, 0.1, h * 0.12))
-      p.rod(x, y, h * 0.62, 0, 0, h * 0.27, 0.123, bark)
-    const bare = noise(seed, 81),
-      cs = Math.cos(r),
-      sn = Math.sin(r)
-    const leaf = r < 0.34 ? 0x46503f : r < 0.73 ? 0x4b5238 : 0x3c4840
-    // 枝元を各段の幹へ、枝先を光の入る外へ向ける。
-    for (let level = 0; level < 5; level++) {
-      const span = (2.14 - level * 0.36) * (0.67 + shape * 0.46),
-        z = h * (0.41 + level * 0.123 + bare * (4 - level) * 0.033)
-      for (let i = 0; i < 5; i += far ? 2 : 1) {
-        const ray = rays[level * 5 + i]!,
-          u = ray.cos * cs - ray.sin * sn,
-          v = ray.sin * cs + ray.cos * sn,
-          spread = noise(seed + level, i),
-          length = Math.min(2.21, span * (0.84 + spread * 0.33)),
-          extent = u * p.cos - v * p.sin,
-          w = (0.9 + 0.39 * Math.abs(extent)) * length * (far ? 1.11 : 1),
-          depth = Math.min(z, (1.88 - 0.146 * level) * height),
-          color = tone(leaf, 0.74 + level * 0.123 - u * 0.235 + v * 0.11 + spread * 0.12)
-        spray(
-          p,
-          gap,
-          x + u * length * 0.46,
-          y + v * length * 0.46,
-          z - depth + noise(seed + i, level) * 0.27,
-          extent > 0 ? w : -w,
-          depth,
-          color,
-          4 + ((level + i) % 3),
-        )
-      }
-    }
-    spray(
-      p,
-      gap,
-      x,
-      y,
-      h * 0.766,
-      0.94 + shape * 0.53,
-      h * (0.355 + bare * 0.076),
-      tone(leaf, 1.23),
-      7,
-    )
-    return
-  }
-  const leaf = willow ? 0x70704a : r < 0.5 ? 0x66643a : 0x74683c
-  for (let i = 0; i < 18; i++) {
-    // 外周の葉と柳の垂れ枝を残し、重なりの多い中心から間引く。
-    if (far && (i < 7 ? i % 2 : i % 3 === 1)) continue
-    const a = i * 2.4 + r,
-      span = Math.sqrt(i / 18) * 1.58,
-      u = Math.cos(a) * span,
-      v = Math.sin(a) * span,
-      z = h - span * (0.45 + 0.24 * shape) + noise(seed, i) * 0.93,
-      c = tone(leaf, 1.17 - u * 0.14 + v * 0.08 - span * 0.16)
-    spray(
-      p,
-      gap,
-      x + u,
-      y + v,
-      z - 1.04,
-      1.43 + noise(seed, 23 + i) * 1.18,
-      2.08 * height,
-      c,
-      8 + (i % 3),
-    )
-    if (willow && i >= 7) {
-      const length = Math.min(z, 1.9 + noise(seed, i + 52) * 1.35)
-      spray(p, gap, x + u * 1.28, y + v * 1.28, z - length + 0.23, 1.12, length, tone(c, 1.12), 11)
+  // 幹の太い所が足元より下でも、先細りの部分だけ胸に重なる距離がある。
+  if (!lowered && !obstruction?.blocks(x, y, h * 0.755, 0.1, h * 0.12))
+    p.rod(x, y, h * 0.62, 0, 0, h * 0.27, 0.123, bark)
+  const bare = noise(seed, 81),
+    cs = Math.cos(r),
+    sn = Math.sin(r)
+  const leaf = r < 0.34 ? 0x363a2f : r < 0.73 ? 0x40382a : 0x2c322d
+  // 枝元を各段の幹へ、枝先を光の入る外へ向ける。
+  for (let level = 0; level < 5; level++) {
+    const span = (2.14 - level * 0.36) * (0.67 + shape * 0.46),
+      z = h * (0.41 + level * 0.123 + bare * (4 - level) * 0.033)
+    for (let i = 0; i < 5; i += far ? 2 : 1) {
+      const ray = rays[level * 5 + i]!,
+        u = ray.cos * cs - ray.sin * sn,
+        v = ray.sin * cs + ray.cos * sn,
+        spread = noise(seed + level, i),
+        length = Math.min(2.21, span * (0.84 + spread * 0.33)),
+        extent = u * p.cos - v * p.sin,
+        w = (0.9 + 0.39 * Math.abs(extent)) * length * (far ? 1.11 : 1),
+        depth = Math.min(z, (1.88 - 0.146 * level) * height),
+        color = tone(leaf, 0.74 + level * 0.123 - u * 0.235 + v * 0.11 + spread * 0.12)
+      spray(
+        p,
+        gap,
+        x + u * length * 0.46,
+        y + v * length * 0.46,
+        z - depth + noise(seed + i, level) * 0.27,
+        extent > 0 ? w : -w,
+        depth,
+        color,
+        4 + ((level + i) % 3),
+      )
     }
   }
+  spray(
+    p,
+    gap,
+    x,
+    y,
+    h * 0.766,
+    0.94 + shape * 0.53,
+    h * (0.355 + bare * 0.076),
+    tone(leaf, 1.23),
+    7,
+  )
 }
 
-const clamp = (v: number) => Math.min(1, Math.max(0, v))
-
-// 石灰の尾根、黄土の鉱山、針葉樹林、川下の湿地が道の途中で移り変わる。
-// 視点を跨いでも色が跳ねないよう、緩い色の差は世界座標の小区画ごとにつける。
+// 地形ごとの地面の素材と色。明るさは空と灯りに任せ、彩度だけを抑える。
+const soils: Record<Biome, readonly [number, number]> = {
+  heath: [mat.meadow, 0xb8b0a0],
+  wheat: [mat.mud, 0xa79c92],
+  deadwood: [mat.meadow, 0x8f8a80],
+  stumps: [mat.ash, 0xb8aca0],
+  candles: [mat.ash, 0xd6cdbd],
+  battle: [mat.mud, 0xc0b0a0],
+  bog: [mat.mud, 0x7f8478],
+  crag: [mat.scree, 0x5c5751],
+  slag: [mat.scree, 0x453832],
+  street: [mat.mud, 0xb8b0a6],
+  yard: [mat.mud, 0xc4b4a0],
+}
+// 境に散らす染みの色。素材を通した後の土の色に合わせる。
+const stains: Record<Biome, number> = {
+  heath: 0x3f3b2a,
+  wheat: 0x332920,
+  deadwood: 0x322d23,
+  stumps: 0x383029,
+  candles: 0x4b443b,
+  battle: 0x3e2f22,
+  bog: 0x252720,
+  crag: 0x3a3631,
+  slag: 0x2b221f,
+  street: 0x393027,
+  yard: 0x3e3222,
+}
 export function meadow(p: Paint, x0: number, y0: number, radius: number) {
-  for (let x = (x0 - radius) & ~15; x <= x0 + radius; x += 16) {
+  const lay = (x: number, y: number, s: number, w = s, h = s) => {
+    // 境では1 mごとに隣の土を拾い、混じり合った縁にする。
+    const mixed = s < 4 ? 1.6 : 0
+    const kind = biome(
+      x + s / 2 + (noise(x, y) - 0.5) * mixed,
+      y + s / 2 + (noise(y, x) - 0.5) * mixed,
+    )
+    const [m, color] = soils[kind]
+    const tint = 0.93 + noise(x >> 3, y >> 3) * 0.14
+    p.ground(x + w / 2, y + h / 2, -0.08, w, h, tone(color, tint), m)
+    // 境の升目が見えないよう、隣の土を不揃いな染みで食い込ませる。
+    if (s < 4)
+      for (const [u, v] of [
+        [1.1, 0],
+        [0, 1.1],
+        [-1.1, 0],
+        [0, -1.1],
+      ] as const) {
+        const next = biome(x + s / 2 + u, y + s / 2 + v)
+        if (next === kind || noise(x + u, y - v) < 0.35) continue
+        const r = noise(x * 3 + u, y * 5 + v)
+        p.ground(
+          x + s / 2 + u * 0.4,
+          y + s / 2 + v * 0.4,
+          -0.076 + r * 0.004,
+          1.1 + r * 0.9,
+          0.8 + r * 0.6,
+          stains[next],
+          mat.leaf,
+          r * tau,
+        )
+      }
+  }
+  for (let x = (x0 - radius) & ~15; x <= x0 + radius; x += 16)
     for (let y = (y0 - radius) & ~15; y <= y0 + radius; y += 16) {
-      const north = clamp((1330 - y) / 665),
-        east = clamp((x - 1700) / 560),
-        mine = east * clamp((1230 - y) / 480),
-        marsh = east * clamp((y - 1280) / 310),
-        forest = clamp((1030 - x) / 430) * north,
-        ridge = north * (1 - east) * (1 - forest)
-      const red = 255 - forest * 108 - ridge * 54 - mine * 18 - marsh * 74,
-        green = 255 - forest * 58 - ridge * 52 - mine * 66 - marsh * 41,
-        blue = 255 - forest * 53 - ridge * 7 - mine * 38 - marsh * 48
-      const color = (red << 16) | (green << 8) | Math.floor(blue)
-      // 教会の段丘の登りだけは短い。折れ目に頂点を置く。
-      if (p.hills && x >= 576 && x < 640 && y >= 1456 && y < 1520) {
-        const w = x === 576 ? 2 : x >= 608 ? 8 : 16
-        const h = y === 1504 ? 2 : 16
-        for (let u = 0; u < 16; u += w)
-          for (let v = 0; v < 16; v += h) {
-            const ramp = x + u === 580 && y + v < 1516
-            p.ground(
-              x + u + w / 2,
-              y + v + h / 2,
-              -0.08,
-              w,
-              h,
-              ramp ? tone(color, 0.77) : color,
-              mat.meadow,
-            )
-          }
-      } else p.ground(x + 8, y + 8, -0.08, 16, 16, color, mat.meadow)
+      const here = biome(x + 8, y + 8)
+      // 四隅と辺が同じ地形なら一枚で済ませる。
+      let even = !(p.hills && steep(x, y))
+      for (let i = 0; even && i <= 4; i++)
+        for (let j = 0; even && j <= 4; j++) even = biome(x + i * 4, y + j * 4) === here
+      if (even) {
+        lay(x, y, 16)
+        continue
+      }
+      for (let u = x; u < x + 16; u += 4)
+        for (let v = y; v < y + 16; v += 4) {
+          const local = biome(u + 2, v + 2)
+          const whole =
+            biome(u, v) === local &&
+            biome(u + 4, v) === local &&
+            biome(u, v + 4) === local &&
+            biome(u + 4, v + 4) === local
+          if (whole && !(p.hills && steep(u, v, 4))) lay(u, v, 4)
+          else for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) lay(u + a, v + b, 1)
+        }
     }
+}
+
+// 下草の枠。1〜3は細葉、4と5はシダ、6と7は葦、8〜10は枯れた実、11〜15は枯れ穂。
+type Tuft = readonly [frames: readonly number[], color: number, height: number, chance: number]
+const growth: Partial<Record<Biome, readonly Tuft[]>> = {
+  heath: [
+    [[1, 2, 3], 0x6f6a55, 0.32, 0.6],
+    [[11, 12, 13], 0x7d745c, 0.5, 0.28],
+    [[8, 9, 10], 0x5f5648, 0.6, 0.12],
+  ],
+  wheat: [[[1, 2, 3], 0x4c463b, 0.34, 1]],
+  deadwood: [
+    [[4, 5], 0x5b4d3a, 0.4, 0.45],
+    [[1, 2, 3], 0x565242, 0.3, 0.55],
+  ],
+  stumps: [
+    [[1, 2], 0x5d5446, 0.24, 0.7],
+    [[8, 10], 0x4b4038, 0.5, 0.3],
+  ],
+  candles: [[[1, 2], 0x7a7362, 0.22, 1]],
+  battle: [
+    [[1, 2, 3], 0x5f5643, 0.28, 0.75],
+    [[8, 9], 0x55493b, 0.55, 0.25],
+  ],
+  bog: [
+    [[6, 7], 0x6a6850, 1.05, 0.4],
+    [[1, 2, 3], 0x545a45, 0.42, 0.6],
+  ],
+  crag: [
+    [[11, 14], 0x77705f, 0.4, 0.6],
+    [[1, 2], 0x68665a, 0.26, 0.4],
+  ],
+  slag: [[[8, 12], 0x5c4a3e, 0.38, 1]],
+  street: [[[1, 2], 0x5a5546, 0.2, 1]],
+  yard: [
+    [[1, 2, 3], 0x625b48, 0.26, 0.8],
+    [[8, 9], 0x564b3d, 0.5, 0.2],
+  ],
+}
+const density: Record<Biome, number> = {
+  heath: 0.6,
+  wheat: 0.3,
+  deadwood: 0.42,
+  stumps: 0.3,
+  candles: 0.16,
+  battle: 0.34,
+  bog: 0.62,
+  crag: 0.24,
+  slag: 0.13,
+  street: 0.05,
+  yard: 0.22,
+}
+// 地面に落ちている物。歩く邪魔にならず、その土地で何があったかを見せる。
+function litter(p: Paint, kind: Biome, x: number, y: number, r: number, s: number, low: boolean) {
+  const turn = s * tau
+  if (kind === 'street' || kind === 'yard') {
+    if (r < 0.03) {
+      // 轍に溜まった水。
+      p.ground(x, y, -0.062, 0.9 + s * 1.7, 0.5 + s * 0.9, 0x1d1d1a, mat.leaf, turn)
+      p.ground(x, y, -0.058, 0.6 + s * 1.3, 0.32 + s * 0.62, 0x3a3f3e, mat.leaf, turn)
+    } else if (r < 0.075) {
+      for (let i = 0; i < (low ? 2 : 5); i++)
+        p.rod(
+          x + noise(i, x) * 0.7,
+          y + noise(y, i) * 0.7,
+          -0.05,
+          Math.cos(i * 1.7 + turn) * 0.34,
+          Math.sin(i * 1.7 + turn) * 0.34,
+          0.02,
+          0.035,
+          0x6d6148,
+        )
+    } else if (r < 0.1)
+      p.box(x, y, -0.07, 0.16 + s * 0.24, 0.13 + s * 0.12, 0.09, 0x6b655a, mat.plaster, turn)
+    else if (r < 0.108) bones(p, x, y, turn)
+    else if (r < 0.116) p.box(x, y, -0.06, 0.62, 0.1, 0.05, 0x3f3227, mat.wood, turn)
+  } else if (kind === 'battle') {
+    if (r < 0.02) {
+      // 斜めに刺さった矢。
+      const u = Math.cos(turn) * 0.3,
+        v = Math.sin(turn) * 0.3
+      p.rod(x, y, -0.06, u, v, 0.62, 0.035, 0x5c4a36)
+      p.rod(x + u * 0.82, y + v * 0.82, 0.45, u * 0.2, v * 0.2, 0.12, 0.09, 0x7c7566)
+    } else if (r < 0.034) bones(p, x, y, turn)
+    else if (r < 0.044) {
+      p.ground(x, y, -0.03, 0.78, 0.7, 0x3b2f28, mat.leaf, turn)
+      p.ground(x, y, -0.02, 0.52, 0.48, s > 0.5 ? 0x4d2a26 : 0x39404a, mat.boards, turn)
+      p.box(x, y, -0.02, 0.15, 0.15, 0.07, 0x4b4a4c, 0, turn)
+    } else if (r < 0.056)
+      p.rod(x, y, -0.03, Math.cos(turn) * 1.3, Math.sin(turn) * 1.3, 0.05, 0.05, 0x4b3b2c)
+    else if (r < 0.07) p.ground(x, y, -0.05, 1.3, 0.8, 0x2e2622, mat.leaf, turn)
+  } else if (kind === 'stumps' || kind === 'deadwood') {
+    if (twig(x, y)) {
+      // 踏むと折れる枝。灰色に乾き、ほかの落ち枝より明るい。
+      const c = tone(0x6f6555, 0.75 + s * 0.35),
+        l = 0.75 + noise(y, x * 3) * 0.7,
+        u = Math.cos(turn),
+        v = Math.sin(turn)
+      p.rod(x - u * l * 0.5, y - v * l * 0.5, -0.04, u * l * 0.55, v * l * 0.55, 0.09, 0.06, c)
+      p.rod(x, y, 0.05, u * l * 0.42 - v * 0.12, v * l * 0.42 + u * 0.12, -0.07, 0.045, c)
+      for (let i = 0; i < 4; i++) {
+        const t = -0.3 + i * 0.22,
+          side = i % 2 ? 1 : -1,
+          b = turn + side * (0.55 + noise(i, x) * 0.6),
+          n = 0.2 + noise(y, i) * 0.3
+        p.rod(x + u * l * t, y + v * l * t, 0.02, Math.cos(b) * n, Math.sin(b) * n, 0.05, 0.03, c)
+      }
+    } else if (r < 0.035)
+      p.rod(
+        x,
+        y,
+        -0.04,
+        Math.cos(turn) * (0.4 + s),
+        Math.sin(turn) * (0.4 + s),
+        0.08,
+        0.05 + s * 0.04,
+        0x40342a,
+      )
+    else if (r < 0.06) p.ground(x, y, -0.05, 0.8 + s, 0.6 + s * 0.4, 0x3d3329, mat.leaf, turn)
+  } else if (kind === 'candles') {
+    if (r < 0.075) {
+      // 溶けて固まった蝋と、燃え残りの芯。
+      p.ground(x, y, -0.05, 0.3 + s * 0.4, 0.26 + s * 0.3, 0x8d8068, mat.leaf, turn)
+      const n = low ? 1 : 1 + Math.floor(s * 4)
+      for (let i = 0; i < n; i++)
+        p.box(
+          x + (noise(i, x * 8) - 0.5) * 0.4,
+          y + (noise(y * 8, i) - 0.5) * 0.34,
+          -0.05,
+          0.07,
+          0.07,
+          0.06 + noise(i, y * 4) * 0.2,
+          0xb0a180,
+          mat.plaster,
+        )
+    }
+  } else if (kind === 'bog') {
+    if (r < 0.07) {
+      p.ground(x, y, -0.064, 1.2 + s * 2.2, 0.8 + s * 1.3, 0x11140f, mat.leaf, turn)
+      p.ground(x, y, -0.06, 0.8 + s * 1.6, 0.5 + s * 0.9, 0x232a26, mat.leaf, turn)
+    }
+  } else if (kind === 'crag' || kind === 'slag') {
+    if (r < 0.06)
+      boulder(
+        p,
+        x,
+        y,
+        -0.09,
+        0.12 + s * 0.24,
+        0.16 + s * 0.24,
+        1,
+        0.8,
+        kind === 'slag' ? (s < 0.4 ? 0x5a3328 : 0x3d3632) : 0x5e594f,
+      )
+  }
+}
+function bones(p: Paint, x: number, y: number, turn: number) {
+  for (let i = 0; i < 4; i++) {
+    const a = turn + (i - 1.5) * 0.32
+    p.rod(
+      x + (i - 1.5) * 0.13,
+      y,
+      -0.04,
+      Math.cos(a + 1.3) * 0.34,
+      Math.sin(a + 1.3) * 0.34,
+      0.06,
+      0.045,
+      0x8d8570,
+    )
   }
 }
 
@@ -241,91 +434,46 @@ export function undergrowth(
   patch: number,
   low: boolean,
 ) {
-  const mine = x > 1800 && y < 1240,
-    ridge = x > 970 && x < 1800 && y < 940,
-    pine = x <= 970 && y < 1300,
-    wet = x > 1750 && y > 1350
-  const grass = mine
-    ? 0xc8a66a
-    : ridge
-      ? 0xadb474
-      : pine
-        ? 0x698349
-        : wet
-          ? 0x749153
-          : s > 0.8
-            ? 0xc3a360
-            : s > 0.54
-              ? 0xb6aa62
-              : 0x657238
-  const bloom = r < 0.17 && s > 0.52 && (patch > 0.63 || patch < 0.21)
-  const stand = patch > 0.77 && r < 0.29
-  // 左上を岸用に残し、細葉、シダ、葦、花、枯れ穂の順に16角の枠を並べた。
-  const tuft =
-    wet && stand
-      ? 6 + Number(s > 0.5)
-      : bloom
-        ? 8 + (Math.floor(s * 25) % 3)
-        : pine && (stand || patch < 0.39)
-          ? 4 + Number(s > 0.5)
-          : mine || ridge || (!wet && !pine && patch > 0.68)
-            ? 11 + Math.floor(s * 5)
-            : 1 + Math.floor(s * 3)
-  const flower = wet
-    ? 0xc4acd9
-    : pine
-      ? 0xa0b7d4
-      : mine
-        ? 0xffae55
-        : patch > 0.73
-          ? 0xe7de97
-          : patch < 0.51
-            ? 0xc86631
-            : 0xc7b3d5
-  const h = wet ? (stand ? 1.08 : 0.56) : stand ? 0.7 : bloom ? 0.68 : 0.34
+  const kind = biome(x, y)
+  litter(p, kind, x, y, r, s, low)
+  if (kind === 'wheat' && patch > 0.12) {
+    // 刈る人のいない麦。立ったまま黒く枯れ、腰から胸の高さで先を隠す。
+    const n = low ? 1 : 2
+    for (let i = 0; i < n; i++) {
+      const q = noise(x * 5 + i * 3, y * 3 - i),
+        u = x + (i ? 0.5 - s * 0.3 : 0),
+        v = y + (i ? 0.46 - r * 0.3 : 0)
+      p.sprite(
+        u,
+        v,
+        -0.064,
+        (0.95 + q * 0.4) * (q > 0.5 ? -1 : 1),
+        0.95 + q * 0.42,
+        tone(0x5a4f3c, 0.6 + q * 0.62),
+        mat.grass,
+        0.125,
+      )
+      frame(p, 11 + Math.floor(q * 3), 8)
+    }
+    return
+  }
+  const fresh = noise(x * 5, y * 3)
+  if (fresh > density[kind] * (0.35 + patch * 0.95) * (low ? 0.6 : 1)) return
+  let pick = noise(y * 7, x * 5),
+    index = 0
+  const kinds = growth[kind]!
+  while (index < kinds.length - 1 && pick > kinds[index]![3]) pick -= kinds[index++]![3]
+  const [frames, color, height] = kinds[index]!
+  const size = height * (0.75 + s * 0.7)
   p.sprite(
     x,
     y,
     -0.064,
-    (0.5 + s * 0.56) * (r > 0.18 ? -1 : 1),
-    h + s * 0.38,
-    tuft === 6 || tuft === 7 ? 0xb0ac67 : bloom ? flower : tone(grass, 1.07),
+    (0.44 + s * 0.4) * (r > 0.4 ? -1 : 1) * (height > 0.9 ? 1.2 : 1),
+    size,
+    tone(color, 0.82 + noise(x, y) * 0.36),
     mat.grass,
     0.125,
   )
-  frame(p, tuft, 8)
-  if ((mine || ridge) && patch > 0.68 && r < 0.14) {
-    // 地中に埋まった露頭。通行を塞ぐ大石は地物側で描く。
-    const c = mine ? (s < 0.51 ? 0x89573f : 0xba825a) : 0x8f9083
-    const offset = noise(y, x)
-    p.box(
-      x,
-      y,
-      -0.09,
-      0.16 + s * offset * 1.12,
-      0.12 + s * 0.4,
-      0.13 + r * 0.41,
-      c,
-      mat.plaster,
-      offset * 1.7,
-    )
-    if (!low && s > 0.55) {
-      p.box(x + offset - 0.3, y + 0.39, -0.07, 0.15 + s * 0.22, 0.22, 0.11, tone(c, 0.81), 0, s)
-      if (r < 0.09) p.box(x + 0.25, y - 0.24, -0.05, 0.18, 0.19, 0.09, tone(c, 1.14), 0, s)
-    }
-  }
-  if (stand && r > 0.1 && !mine && !wet) {
-    // 林床の低木は最大0.67 m。足に重なる部分を抑える。
-    p.sprite(
-      x,
-      y,
-      -0.117,
-      0.84 + s * 0.7,
-      0.62 + r * 0.56,
-      pine ? 0x4d6648 : 0x6e7f3a,
-      mat.grass,
-      0.25,
-    )
-    frame(p, 8 + Math.floor(s * 3), 4)
-  }
+  frame(p, frames[Math.floor(s * frames.length)] ?? frames[0]!, 8)
 }

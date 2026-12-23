@@ -1,4 +1,4 @@
-import design from '../../data/design.json'
+import design from '../../data/design.json' with { type: 'json' }
 import { region, type Game, type Job } from '../game/model'
 import { parse, checkWorld, checkVersion, Unsupported } from './check'
 export { parse }

@@ -44,7 +44,7 @@ it('林の取水口と落ち口は岸から製材所の土台へ。間の通り�
       y = p.data[i + 1]!
     if (x < h.x - h.w / 2) expect(p.data[i + 2]).toBeLessThan(0.03)
     if (p.data[i + 3] !== mat.water) continue
-    expect(water(x, y, g.template, g.generatorVersion)).toBe('river')
+    expect(water(x, y, g.template)).toBe('river')
     expect(p.data[i + 7]).toBeCloseTo(h.x - h.w / 2)
     ends.push(Math.sign(y - b.y))
     expect(footing(g, { x: 444, y: y + 0.35, floor: 0 })).toBe('wood')

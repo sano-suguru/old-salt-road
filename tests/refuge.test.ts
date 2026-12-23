@@ -119,7 +119,6 @@ test('戸口に直接重ならなくても、選んだ寝具から唯一の通�
 test('地下の寝具は階段の相手側がない場合や地上で袋小路になる場合も避ける', () => {
   for (const route of ['none', 'lock', 'free']) {
     const { g, gate, part } = farmhouse()
-    g.generatorVersion = 2
     const stair = part('stairs', 'below', 511, 1503, 1, 1)
     stair.floor = -1
     stair.to = at(511, 1503)
@@ -136,7 +135,6 @@ test('地下の寝具は階段の相手側がない場合や地上で袋小路�
 
 test('地下の帰還先から地上へ出た後の唯一の通路も木箱で塞げない', () => {
   const { g, part, gate } = farmhouse()
-  g.generatorVersion = 2
   const bottom = part('stairs', 'down', 511, 1500, 1, 1)
   bottom.floor = -1
   bottom.to = at(511, 1500)

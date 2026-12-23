@@ -8,7 +8,7 @@ import {
   processTime,
   progressTicks,
 } from './machinery'
-import { cordVersion, weatherVersion } from '../world/version'
+import { weatherVersion } from '../world/version'
 import { reserve, samePayment, type Cost, type Portion } from './inventory'
 import { clock, ticksPerHour, warningTicks, skyClock, interval } from './sky'
 import { changed } from '../world/district'
@@ -40,6 +40,8 @@ import { advanceFire, begin, flame, exchange, label, mass, stack, work } from '.
 import { toolFor, toolLabel, sameTool, finishWithTool, toolNote } from './tools'
 import { dark, dawn } from './hours'
 import { advanceDead, restless } from './wake'
+import { advanceAlarms } from './alarms'
+import { advanceHappenings, overnight } from './happenings'
 import { advanceMind, advanceWounds } from './wounds'
 import { daybreak } from './wake'
 import { advanceVillage, isThreat, residentActions } from './village'
@@ -82,7 +84,7 @@ function forecast(g: Game) {
   }
   if (!(at % period)) {
     const draw = worldRoll(g.seed, {
-      version: Math.min(g.generatorVersion, weatherVersion),
+      version: weatherVersion,
       regionId: 'valley',
       placeId: 'sky',
       purpose: 'weather',
@@ -473,11 +475,12 @@ function facility(g: Game, p: Prop): Choice[] {
     case '巻き上げ場':
       return hoist(g, p)
     case '城門':
-    case '地下倉の横木': {
+    case '地下倉の横木':
+    case '通路の横木': {
       const gate = p.name === '城門'
-      const door = nearby(g, p, 3).find(
-        (b) => b.kind === 'door' && b.name === (gate ? '城門' : '酒場の戸'),
-      )
+      const door = p.to
+        ? nearby(g, p.to, 0).find((b) => b.kind === 'door')
+        : nearby(g, p, 3).find((b) => b.kind === 'door' && b.name === (gate ? '城門' : '酒場の戸'))
       if (!door || !door.hp) return [hint(g, '戸が壊れている')]
       if (door.reinforced) return [hint(g, '戸に補強板が打ち付けてある')]
       if (!door.barred) return [hint(g, '閂は外れている')]
@@ -770,7 +773,7 @@ function choices(g: Game, p: Target): Choice[] {
       ]
     }
     case 'bell': {
-      const handle = g.generatorVersion >= cordVersion && p.id === 'D-bell'
+      const handle = p.id === 'D-bell'
       const options = [
         choice(handle ? '把手を回して鐘を鳴らす' : '鐘を鳴らす', () => ringBell(g, p)),
       ]
@@ -934,7 +937,12 @@ export function advanceLife(g: Game, running: boolean, interrupted: boolean) {
   advanceMachines(g)
   advanceVillage(g)
   advanceDead(g)
-  if (!dark(g) && g.time % day < dawn + 1) daybreak(g)
+  if (!dark(g) && g.time % day < dawn + 1) {
+    daybreak(g)
+    overnight(g)
+  }
+  advanceAlarms(g)
+  advanceHappenings(g)
   advanceWounds(g)
   advanceMind(g)
   survival(g, running, interrupted)

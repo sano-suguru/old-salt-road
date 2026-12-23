@@ -151,15 +151,3 @@ test('段丘から石橋へ届く太矢は砕け、下流側の川面に落ち�
     }
   }
 })
-
-test('生成版10では段丘がなく、水平射の射程末端は保存後も変わらない', () => {
-  const g = field()
-  g.generatorVersion = 10
-  fire(g, 17)
-  const old = parse(JSON.stringify(g))
-  finish(old)
-  // 射程の終点は川の中。音は終点に、拾える矢は手前の岸に置く。
-  expect(old.noises.find((n) => n.name === '着弾')).toMatchObject({ x: 564, y: 1492 })
-  expect(shafts(old)).toMatchObject([{ x: 567.5, y: 1492 }])
-  expect(blocked(old, shafts(old)[0]!)).toBe(false)
-})

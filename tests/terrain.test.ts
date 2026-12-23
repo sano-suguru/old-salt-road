@@ -16,7 +16,7 @@ import { valley518 } from './valleyFixture'
 test('谷底から砦まで上り、銅山へ下る。橋と集落は水平で地下へ高度を持ち込まない', () => {
   const g = valley518()
   expect(['D', 'A', 'B', 'C', 'F', 'E'].map((id) => altitude(g, centre(id)))).toEqual([
-    0, 7, 16, 10, 0, 0,
+    0, 7, 19.4, 10, 0, 0,
   ])
   expect(height(1480, 510)).toBeGreaterThan(height(1480, 700))
   expect(height(1900, 318)).toBeGreaterThan(height(2150, 318))
@@ -56,7 +56,7 @@ test('急崖は歩行・視線・矢・建築を止める。道と水面、他�
       for (let j = 0.5; j < b.h; j++) {
         const x = b.x - b.w / 2 + i,
           y = b.y - b.h / 2 + j
-        if (water(x, y, g.template, g.generatorVersion)) throw Error('岩盤が流路を塞ぐ ' + b.id)
+        if (water(x, y, g.template)) throw Error('岩盤が流路を塞ぐ ' + b.id)
       }
   }
   const b = bluffs.find((p) => p.x === 2500 && p.y === 505)!
@@ -113,36 +113,17 @@ test('道がせり上がる所では矢が地面に当たる。坂を狙う矢�
   }
 })
 
-test('旧版の地表と天気、新版の崖を保存。種518の晴雨と霧は版10から変えない', () => {
+test('崖を保存し、種518の晴雨と霧は同じ順に巡る', () => {
   const original = start(valley518(), 518, '従士')
   const game = parse(JSON.stringify(original))
   expect(game.props.filter(scarp)).toEqual(original.props.filter(scarp))
-  const last = '雨晴晴晴晴晴雨霧雨晴晴晴雨晴晴雨晴雨雨晴雨雨晴晴晴雨雨晴晴霧'
-  for (const [version, days] of [
-    [1, '晴晴晴晴晴雨晴雨晴雨雨晴霧雨晴晴晴晴霧霧晴晴晴雨晴雨晴霧晴晴'],
-    [8, '霧晴霧雨晴霧雨晴雨晴霧晴晴晴晴雨雨晴雨晴晴霧晴雨雨雨晴雨霧晴'],
-    [9, '晴霧雨晴雨雨雨雨霧晴雨雨晴晴霧雨霧霧晴雨晴晴晴晴霧雨晴晴雨晴'],
-    [10, last],
-    [11, last],
-    [12, last],
-    [13, last],
-  ] as const) {
-    const g = start(
-      { spawn: centre('B'), props: [], roads: [], houses: [], actors: [] },
-      518,
-      '従士',
-    )
-    g.generatorVersion = version
-    const old = parse(JSON.stringify(g))
-    expect(altitude(old, old.player)).toBe(version >= 11 ? 16 : 0)
-    let actual = ''
-    for (let index = 3; index <= 32; index++) {
-      old.time = index * 21600 - 7200
-      advanceLife(old, false, false)
-      actual += old.weather[0]
-    }
-    expect(actual).toBe(days)
+  let actual = ''
+  for (let index = 3; index <= 32; index++) {
+    game.time = index * 21600 - 7200
+    advanceLife(game, false, false)
+    actual += game.weather[0]
   }
+  expect(actual).toBe('雨晴晴晴晴晴雨霧雨晴晴晴雨晴晴雨晴雨雨晴雨雨晴晴晴雨雨晴晴霧')
 })
 
 test('北の平場と縁で描画用の高さが足元と一致する', () => {

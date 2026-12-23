@@ -1,5 +1,4 @@
 import type { Game, Prop } from '../game/model'
-import { cordVersion } from '../world/version'
 import { linkedBell, weightHeight } from '../game/bell'
 import { type Paint, beam, iron, dark, wood, oak, cream, tau, tone } from './paint'
 import { mat } from './palette'
@@ -117,21 +116,18 @@ export function belfry(p: Paint, g: Game, b: Prop, tower: boolean) {
   hanging(p, x, y, base, b.floor ? 0.8 : 0.92, swing)
   if (!b.floor) {
     gears(p, x - 0.67, y + 0.13, 1.73, lift * tau * 1.7, 0.51)
-    const crank = g.generatorVersion >= cordVersion
-    counterweight(p, x + 0.66, y + 0.29, 0.11 + lift * 1.26, base + 0.09, crank ? 0.14 : 0.091)
-    p.rod(x - 0.67, y + 0.29, 2.29, 1.33, 0, 0, crank ? 0.14 : 0.077, cream)
+    counterweight(p, x + 0.66, y + 0.29, 0.11 + lift * 1.26, base + 0.09, 0.14)
+    p.rod(x - 0.67, y + 0.29, 2.29, 1.33, 0, 0, 0.14, cream)
     if (!b.barred) p.box(x - 0.68, y + 0.37, 1.31, 0.135, 0.24, 0.123, brass)
-    if (crank) {
-      // 歯車から滑車を介して錘まで太い綱を渡す。綱の端は前庭だけ。
-      p.box(x + 0.49, y + 0.21, 1.96, 0.34, 0.26, 0.32, iron)
-      p.sprite(x + 0.49, y + 0.36, 1.92, 0.4, 0.4, brass, mat.ring)
-      p.rod(x + 0.49, y + 0.29, 2.12, 0, 0.19, 0, 0.13, oak)
-      const dx = 0.43 * Math.cos(swing),
-        dz = -0.43 * Math.sin(swing)
-      p.rod(x - 0.67, y + 0.32, 1.73, dx, 0, dz, 0.13, iron)
-      p.rod(x - 0.67 + dx, y + 0.32, 1.73 + dz, 0, 0.31, 0, 0.14, brass)
-      return
-    }
+    // 歯車から滑車を介して錘まで太い綱を渡す。綱の端は前庭だけ。
+    p.box(x + 0.49, y + 0.21, 1.96, 0.34, 0.26, 0.32, iron)
+    p.sprite(x + 0.49, y + 0.36, 1.92, 0.4, 0.4, brass, mat.ring)
+    p.rod(x + 0.49, y + 0.29, 2.12, 0, 0.19, 0, 0.13, oak)
+    const dx = 0.43 * Math.cos(swing),
+      dz = -0.43 * Math.sin(swing)
+    p.rod(x - 0.67, y + 0.32, 1.73, dx, 0, dz, 0.13, iron)
+    p.rod(x - 0.67 + dx, y + 0.32, 1.73 + dz, 0, 0.31, 0, 0.14, brass)
+    return
   }
   p.rod(x - 0.37, y + 0.37, base, 0, 0, -base + 0.49 + 0.16 * swing, 0.086, cream)
   p.box(x - 0.37, y + 0.37, 0.44 + 0.16 * swing, 0.22, 0.14, 0.14, oak)

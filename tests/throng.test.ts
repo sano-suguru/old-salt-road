@@ -1,134 +1,124 @@
 import { expect, test } from 'vitest'
-import { distance, pos } from '../src/game/model'
+import { distance, type House, type Land, type Pos, pos } from '../src/game/model'
 import { start, step, night } from './journey'
 import { parse } from '../src/save/check'
-import { barrier, inside, move } from '../src/world/space'
-import { at } from '../src/world/terrain'
+import { depthOf, lotPoint } from '../src/world/frontage'
+import { line } from '../src/world/line'
+import { toRoad } from '../src/world/clusters'
+import { barrier, cartRadius, inside } from '../src/world/space'
 import { valley518 } from './valleyFixture'
 
-test('工房と坑夫宅の割れ戸。室内の三体の向かいに一体だけ見え、角の四体も通りへ出られる', () => {
-  const g = valley518()
-  const workshop = at(2518, 538)
-  const door = at(2518, 526.2)
-  const home = inside(g, at(2518, 522))!
-  expect(home.history).toBe('raid')
-  expect(inside(g, workshop)?.history).toBe('raid')
-  const dead = g.actors.filter((a) => a.id.startsWith('C-dead'))
-  expect(dead.filter((a) => inside(g, a) === home)).toHaveLength(3)
-  const outside = dead.filter((a) => distance(a, workshop) <= 9 && !inside(g, a))
-  expect(outside).toHaveLength(5)
-  expect(outside.filter((a) => !barrier(g, door, a, 'sight'))).toHaveLength(1)
-  for (const a of outside) {
-    const p = pos(a)
-    move(g, p, 0, 530 - p.y)
-    expect(p.y).toBeCloseTo(530)
+const people = (g: Land, h: House) => {
+  const zone = h.id[0]! + '-dead'
+  const near = g.actors.filter((a) => a.id.startsWith(zone) && distance(h, a) <= 9)
+  return {
+    indoors: near.filter((a) => inside(g, a) === h),
+    outdoors: near.filter((a) => !inside(g, a)),
   }
-})
-
-test('砦の脇道だけに二人を分け、衛兵の矢と室内の一体を残す', () => {
-  const g = valley518()
-  const group = (id: string) => {
-    const h = g.houses.find((v) => v.id === id)!
-    return g.actors.filter((a) => a.id.startsWith('B-dead') && distance(h, a) <= 9 && !inside(g, a))
-  }
-  const shop = g.houses.find((v) => v.id === 'B-h17')!
-  expect(shop.history).toBe('moved')
-  expect(g.actors.filter((a) => inside(g, a) === shop).map((a) => a.name)).toEqual(['元衛兵'])
-  expect(group('B-h17').map((a) => a.name)).toEqual(['這う死者', '元衛兵'])
-  expect(group('B-h17').find((a) => a.name === '元衛兵')!.items[0]).toMatchObject({
-    item: 'bolt',
-    count: 2,
-  })
-  expect(group('B-h18')).toHaveLength(4)
-  expect(group('B-h6')).toHaveLength(4)
-})
-
-function pass(run: boolean) {
-  const g = start(valley518(), 518, '従士')
-  // 西の道へ着くまでを省き、同じ所から同じ距離を進む。
-  Object.assign(g.player, at(567, 490))
-  const group = g.actors.filter((a) => a.id.startsWith('A-dead') && distance(a, at(578, 498)) <= 9)
-  const fallen = group.find((a) => a.combat?.prone)!
-  expect(distance(fallen, at(578, 494.5))).toBeLessThan(3)
-  const chase = new Set<string>()
-  const advance = (back: boolean) => {
-    step(g, {
-      x: back ? -1 : 1,
-      y: 0,
-      aim: at(578, 490),
-      attack: false,
-      guard: back,
-      push: false,
-      run: !back && run,
-    })
-    for (const a of group) if (a.combat?.quarry === 'player') chase.add(a.id)
-  }
-  for (let i = 0; i < 120 && g.player.x < 574.5; i++) advance(false)
-  expect(g.player.x).toBeGreaterThanOrEqual(574.5)
-  const first = [...chase]
-  for (let i = 0; i < 120 && g.player.x > 567.14; i++) advance(true)
-  expect(g.player.x).toBeLessThanOrEqual(567.14)
-  expect(g.player.hp).toBe(100)
-  expect(fallen.combat?.prone).toBe(true)
-  return { first, all: [...chase] }
 }
 
-test('炭焼き林の小屋を西から通る。歩けば気付かれず、走ると壁の裏に続いて室内からも追われる', () => {
-  expect(pass(false)).toEqual({ first: [], all: [] })
-  const sprint = pass(true)
-  expect(sprint.first.toSorted()).toEqual(['A-dead6', 'A-dead8'])
-  expect(sprint.all.toSorted()).toEqual(['A-dead20', 'A-dead23', 'A-dead6', 'A-dead8'])
+test('荒らされた坑夫宅。室内の三体の外に五体いて、戸口から見えるのは一部だけ。陰の者も通りへ出られる', () => {
+  const g = valley518()
+  const home = g.houses.find((h) => h.id === 'C-h2')!
+  expect(home.history).toBe('raid')
+  const { indoors, outdoors } = people(g, home)
+  expect(indoors).toHaveLength(3)
+  expect(outdoors).toHaveLength(5)
+  const door = lotPoint(home, 0, depthOf(home) / 2 + 0.7)
+  const seen = outdoors.filter((a) => !barrier(g, door, a, 'sight'))
+  expect(seen.length).toBeGreaterThan(0)
+  expect(seen.length).toBeLessThan(3)
+  for (const a of outdoors) expect(toRoad(g, home, a), a.id).toBe(true)
 })
 
-test('版13で元の大通りにいた死者は、読み直しても脇道に移されない', () => {
-  const game = start(valley518(), 518, '従士')
-  const crawl = game.actors.find((a) => a.id === 'B-dead4')!
-  // 版13・種518の作業場前。今の生成で選ばれる軒からは100m以上離れている。
-  const old = at(1467.2084489349277, 381.53312084325125)
-  expect(distance(crawl, old)).toBeGreaterThan(100)
-  game.generatorVersion = 13
-  Object.assign(crawl, old, { home: pos(old) })
-  const again = parse(JSON.stringify(game))
-  expect(again.generatorVersion).toBe(13)
-  expect(again.actors.find((a) => a.id === crawl.id)).toEqual(crawl)
+test('砦の死者は荷車の通る道を塞がず、衛兵は軒先でも矢を持つ', () => {
+  const g = valley518()
+  const carts = g.roads.filter((r) => r.cart).map((r) => line(r.points))
+  const raids = g.houses.filter((h) => h.id.startsWith('B-') && h.history === 'raid')
+  const crowds = raids.map((h) => people(g, h).outdoors).filter((list) => list.length > 3)
+  expect(crowds.length).toBeGreaterThan(2)
+  for (const list of crowds) {
+    for (const a of list)
+      expect(
+        carts.some((way) => way.near(a, cartRadius)),
+        a.id,
+      ).toBe(false)
+    for (const a of list)
+      if (a.name === '元衛兵')
+        expect(
+          a.items.some((s) => s.item === 'bolt'),
+          a.id,
+        ).toBe(true)
+  }
+  expect(crowds.flat().some((a) => a.name === '元衛兵')).toBe(true)
 })
 
-function barn(late: boolean) {
+// 通りを端から家の前まで進み、盾を構えて引き返す。
+function pass(id: string, side: number, run: boolean, late = false) {
   const g = start(valley518(), 518, '従士')
   if (late) night(g, true)
-  const walk = {
-    x: -1,
-    y: 0,
-    aim: at(468, 1510),
-    attack: false,
-    guard: false,
-    push: false,
-    run: false,
+  const h = g.houses.find((b) => b.id === id)!
+  const from = lotPoint(h, 12 * side, h.reach!),
+    to = lotPoint(h, 3.5 * side, h.reach!)
+  Object.assign(g.player, from)
+  const chase = new Set<string>()
+  const go = (goal: Pos, back: boolean) => {
+    for (let i = 0; i < 200 && distance(g.player, goal) > 0.12; i++) {
+      step(g, {
+        x: goal.x - g.player.x,
+        y: goal.y - g.player.y,
+        aim: to,
+        attack: false,
+        guard: back,
+        push: false,
+        run: !back && run,
+      })
+      for (const a of g.actors) if (a.combat?.quarry === 'player') chase.add(a.id)
+    }
   }
-  // 井戸を南から回り込み、道の北寄りを納屋へ歩く。
-  for (let n = 0; n < 14; n++) step(g, { ...walk, x: 0, y: 1 })
-  for (let n = 0; n < 100; n++) step(g, walk)
-  for (let n = 0; n < 25; n++) step(g, { ...walk, x: 0, y: -1 })
-  for (let n = 0; n < 400 && g.player.x > 476.5; n++) step(g, walk)
-  expect(g.player.x).toBeLessThanOrEqual(476.5)
-  return { g, back: { ...walk, x: 1, guard: true } }
+  go(to, false)
+  const first = [...chase]
+  const again = parse(JSON.stringify(g))
+  go(from, true)
+  return { g, h, first, chase, again, from }
 }
 
-const hunting = (g: ReturnType<typeof start>) =>
-  g.actors.filter((a) => a.combat?.quarry === 'player').length
-test('昼は納屋の前まで歩いても追われない。夜に灯りを持つと囲まれ、盾を構えて退いても傷を負う', () => {
-  const calm = barn(false)
-  expect(hunting(calm.g)).toBe(0)
+test('林の小屋の前を歩けば気付かれず、走ると軒先の者に加えて裏の者にも追われる', () => {
+  const calm = pass('A-h11', 1, false)
+  expect(calm.chase.size).toBe(0)
   expect(calm.g.player.hp).toBe(100)
-  const { g, back } = barn(true)
-  expect(hunting(g)).toBeGreaterThan(1)
-  const again = parse(JSON.stringify(g))
-  for (const world of [g, again]) for (let n = 0; n < 60; n++) step(world, back)
-  expect(again.player.x).toBeGreaterThan(477)
-  expect(again.player.guard).toBe(true)
-  expect(again.player.hp).toBeLessThan(100)
-  expect(again.player).toEqual(g.player)
-  expect(again.actors.filter((a) => a.id.startsWith('D-dead'))).toEqual(
-    g.actors.filter((a) => a.id.startsWith('D-dead')),
+  expect(distance(calm.g.player, calm.from)).toBeLessThan(0.15)
+  const sprint = pass('A-h11', 1, true)
+  expect(sprint.first.length).toBeGreaterThan(3)
+  const door = lotPoint(sprint.h, 0, depthOf(sprint.h) / 2 + 0.7)
+  const land = valley518()
+  const hidden = land.actors.filter(
+    (a) => sprint.chase.has(a.id) && barrier(land, door, a, 'sight'),
   )
+  expect(hidden.length).toBeGreaterThan(0)
+})
+
+test('昼は納屋の前まで歩いても追われない。夜に灯りを持つと囲まれ、盾を構えて退いても傷を負う', () => {
+  const calm = pass('D-h28', -1, false)
+  expect(calm.chase.size).toBe(0)
+  expect(calm.g.player.hp).toBe(100)
+  const { g, first, again, from } = pass('D-h28', -1, false, true)
+  expect(first.length).toBeGreaterThan(1)
+  expect(g.player.guard).toBe(true)
+  expect(g.player.hp).toBeLessThan(100)
+  // 囲まれた所の保存から、同じ操作で同じ結果になる。
+  const retreat = structuredClone(again)
+  for (const world of [again, retreat])
+    for (let n = 0; n < 60; n++)
+      step(world, {
+        x: from.x - world.player.x,
+        y: from.y - world.player.y,
+        aim: pos(from),
+        attack: false,
+        guard: true,
+        push: false,
+        run: false,
+      })
+  expect(again.player).toEqual(retreat.player)
+  expect(again.actors).toEqual(retreat.actors)
 })

@@ -23,9 +23,10 @@ test('川岸と坑口で岩の切り口を四方から見て一画素分動く',
     const book = album(),
       pixels = monitor(gl)
     const log = []
+    // 立ち位置は、足元が画素の境目にちょうど重ならない所にする。重なると接地する数画素が揺れる。
     for (const [site, x, y, angle] of [
       ['river', 432.5, 417.5, 300],
-      ['pit', 2499, 510.5, 210],
+      ['pit', 2500.5, 511, 210],
     ] as const) {
       Object.assign(g.player, { x, y })
       for (const [k, low] of [

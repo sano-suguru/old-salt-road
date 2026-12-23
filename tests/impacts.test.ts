@@ -206,7 +206,7 @@ test('犬は浅瀬のトロールを見ると足を止めて丸木橋で渡る�
   expect(dog.cooldown).toBe(9)
   expect(pos(dog)).toEqual(at(444.5, 471))
   tick(g, 89)
-  expect(water(dog.x, dog.y, g.template, g.generatorVersion)).toBe('bridge')
+  expect(water(dog.x, dog.y, g.template)).toBe('bridge')
   const copy = saved(g)
   for (const run of [g, copy]) {
     tick(run, 55)

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import design from '../data/design.json'
+import design from '../data/design.json' with { type: 'json' }
 import { start } from './journey'
 import { stack } from '../src/game/catalog'
 import { strike, ticks } from '../src/game/strikes'

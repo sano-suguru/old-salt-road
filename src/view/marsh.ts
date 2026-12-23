@@ -202,7 +202,7 @@ export function boatwork(p: Paint, b: Prop, h: House) {
   } else if (s < 0) {
     if (u === -2.2) {
       if (h.id === towShed || h.id === slipway) pulley(p, x, y, s)
-      else if (h.name === '渡守小屋' || h.id === 'F-h13') {
+      else if (h.name === '渡守小屋' || h.id === 'F-h6') {
         if (!used) cable(p, x, y, s)
       } else net(p, x, y, used)
     }
@@ -211,7 +211,7 @@ export function boatwork(p: Paint, b: Prop, h: House) {
     for (let i = 0; i < n; i++) {
       const a = x + (i - (n - 1) * 0.5) * 0.41
       const run =
-        (h.id === watchHut || h.id === 'F-h13' ? (i === 0 ? -0.43 : 0.43) : i % 2 ? 0.28 : 0.43) *
+        (h.id === watchHut || h.id === 'F-h6' ? (i === 0 ? -0.43 : 0.43) : i % 2 ? 0.28 : 0.43) *
         (used ? -1 : 1)
       const height = 2.42 - i * 0.23
       p.rod(a, y, 0.13, run, 0, height, 0.109, oak)

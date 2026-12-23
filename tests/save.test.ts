@@ -128,7 +128,7 @@ const cases: [string, (g: Game) => void][] = [
   [
     '未対応の生成版',
     (g) => {
-      g.generatorVersion = generatorVersion + 1
+      g.generatorVersion = generatorVersion - 1
     },
   ],
   [
@@ -211,7 +211,7 @@ test('既に見た塔や橋の記録は旧版で省略でき、文字列以外�
 })
 test('欠損した版番号は将来の版と区別する', () => {
   expect(() => parse('{}')).toThrow('版番号')
-  expect(() => parse('{"schemaVersion":2}')).toThrow('新しい版')
+  expect(() => parse('{"schemaVersion":2}')).toThrow('同じ版')
 })
 test('範囲外の保存枠はストレージを開く前に拒否する', async () => {
   await expect(save(4, savedVillage())).rejects.toThrow('保存枠')
@@ -223,50 +223,36 @@ test('石橋村で生成した地図を世界ごと取り込む', () => {
   expect(JSON.stringify(parse(source)) === source).toBe(true)
 })
 
-test('生成版1の確定地図と死亡・収納の記録を再抽選しない', () => {
+test('四つの登録欄と三つの村案のいずれかを要する', () => {
   const g = savedVillage()
-  g.props[0]!.x = 500.375
-  g.player.items.push(g.props[0]!.items.pop()!)
-  expect(parse(JSON.stringify(g))).toEqual(g)
-})
-
-test('初版の空の一覧と村案の省略を保ち、後の版では四つの登録欄と三案のいずれかを要する', () => {
-  const g = savedVillage()
-  delete g.template
-  const original = { ...g, quick: [] }
-  const empty = parse(JSON.stringify(original))
+  const empty = parse(JSON.stringify({ ...g, quick: ['', '', '', ''] }))
   registerQuick(empty, 4, 'start-flask')
-  expect(empty).toEqual(original)
+  expect(empty.quick).toEqual(['', '', '', ''])
   registerQuick(empty, 3, 'start-flask')
   expect(parse(JSON.stringify(empty))).toMatchObject({
     quick: ['', '', '', 'flask'],
     quickRefs: [null, null, null, 'start-flask'],
   })
-  for (const version of [2, generatorVersion]) {
-    g.generatorVersion = version
-    expect(() => parse(JSON.stringify(g))).toThrow('村の地形')
-    for (const template of [0, 1, 2]) {
-      const world = { ...g, template }
-      expect(parse(JSON.stringify(world))).toEqual(world)
-      for (const quick of [undefined, null, [], g.quick.slice(1), [...g.quick, 'torch']])
-        expect(() => parse(JSON.stringify({ ...world, quick }))).toThrow('登録欄')
-    }
+  expect(() => parse(JSON.stringify({ ...g, template: undefined }))).toThrow('村の地形')
+  for (const template of [0, 1, 2]) {
+    const world = { ...g, template }
+    expect(parse(JSON.stringify(world))).toEqual(world)
+    for (const quick of [undefined, null, [], g.quick.slice(1), [...g.quick, 'torch']])
+      expect(() => parse(JSON.stringify({ ...world, quick }))).toThrow('登録欄')
   }
 })
 
 test('村案の範囲外と端数、数字キーや持ち物画面で読めない品目を拒む', () => {
-  for (const version of [1, generatorVersion]) {
-    const g = { ...savedVillage(), generatorVersion: version }
-    for (const template of [-1, 0.5, 3, null, '1'])
-      expect(() => parse(JSON.stringify({ ...g, template }))).toThrow('村の地形')
-    for (const item of ['bad', '__proto__', 'constructor', 'water', 3, null, ['clean']]) {
-      const quick = ['flask', 'bread', item, 'bandage']
-      expect(() => parse(JSON.stringify({ ...g, quick }))).toThrow('登録品')
-    }
+  const g = savedVillage()
+  for (const template of [-1, 0.5, 3, null, '1'])
+    expect(() => parse(JSON.stringify({ ...g, template }))).toThrow('村の地形')
+  for (const item of ['bad', '__proto__', 'constructor', 'water', 3, null, ['clean']]) {
+    const quick = ['flask', 'bread', item, 'bandage']
+    expect(() => parse(JSON.stringify({ ...g, quick }))).toThrow('登録品')
   }
 })
 
-test('旧版の素材、空欄、手放した装備を保ち、食品や空欄に現物を指定しない', () => {
+test('素材、空欄、手放した装備を保ち、食品や空欄に現物を指定しない', () => {
   const g = savedVillage()
   g.quick = ['nail', '', 'sword', 'bread']
   expect(parse(JSON.stringify(g))).toEqual(g)
@@ -308,7 +294,6 @@ test('同じ一本の二重登録と棚への移動を保ち、異なる品目�
 
 test('施錠した戸は鍵を持ち出しても復元でき、同じIDの別の品では代用できない', () => {
   const g = savedVillage()
-  g.generatorVersion = 2
   const shelf = g.props[0]!
   g.props.push({
     ...shelf,
@@ -362,19 +347,6 @@ test('木箱は12枠まで読み込み、死亡袋に木箱の上限を課さな
   box.kind = 'bag'
   box.name = '死亡袋'
   expect(parse(JSON.stringify(g)).props[0]!.items).toHaveLength(13)
-})
-
-test('店舗の用途がない旧版はそのまま読み、酒場の用途は店だけに認める', () => {
-  const g = savedVillage()
-  const store = { ...g.spawn, name: '店', id: 'E-h30', w: 8, h: 7 }
-  g.houses.push(store)
-  g.generatorVersion = 20
-  expect(parse(JSON.stringify(g)).houses).toEqual([store])
-  g.generatorVersion = generatorVersion
-  Object.assign(store, { tavern: true })
-  expect(parse(JSON.stringify(g)).houses).toEqual([store])
-  store.name = '倉庫'
-  expect(() => parse(JSON.stringify(g))).toThrow('建物')
 })
 
 test('別階でも捜索・凝視・食事が終わるよう残りtickの負数と端数を拒む', () => {

@@ -6,6 +6,7 @@ import { drive, transport } from '../src/game/transport'
 import { projection } from '../src/view/projection'
 import { choices } from '../src/ui/interact'
 import { blocked, move } from '../src/world/space'
+import { line } from '../src/world/line'
 import { at } from '../src/world/terrain'
 import { reverse, routes } from './roads'
 
@@ -43,6 +44,9 @@ export function pursuit(land: Land) {
         518,
         '従士',
       )
+      // 昼の死者は、物音などで起こされるまで近くの人を追わない。
+      const foe = g.actors[0]!
+      Object.assign(foe, { search: 1500, target: pos(g.player) })
       const route = sign === 1 ? id : reverse(id)
       const target = onLine(36)
       expect(region(home)).toBe(route[0])
@@ -208,6 +212,7 @@ export function haul(land: Land) {
 // 車輪や庇の反対側へ寄る余地があるか、同じ40 mを往復して計る。
 // 始点だけを指定。攻撃・防御・障害物回避はせず、位置の補正もしない。
 export function passBy(land: Land) {
+  const paths = land.roads.map((r) => line(r.points))
   const records: { aware: number; hurt: boolean }[][] = []
   for (const stop of ['DA-2', 'AB-1', 'AB-5', 'BE-4', 'CF-1', 'CF-4', 'DE-4', 'DE-8', 'EF-1']) {
     const trace = land.props.find((b) => b.id === 'road-' + stop + '-trace')!
@@ -228,8 +233,20 @@ export function passBy(land: Land) {
         const side = lateral * flank
         const point = (along: number) =>
           at(trace.x + u * along - v * side, trace.y + v * along + u * side)
-        const from = point(direction * -20),
-          aim = point(direction * 20)
+        // 街道が曲がる所では、曲がり角までの直線を歩く。
+        const end = (sign: number) => {
+          let m = 20
+          while (
+            m > 8 &&
+            !paths.some((path) =>
+              path.near(at(trace.x + u * sign * m, trace.y + v * sign * m), 0.5),
+            )
+          )
+            m--
+          return point(sign * m)
+        }
+        const from = end(-direction),
+          aim = end(direction)
         expect(blocked(g, from) || blocked(g, aim), stop).toBe(false)
         const x = aim.x - from.x,
           y = aim.y - from.y
@@ -258,6 +275,8 @@ export function passBy(land: Land) {
     count: records.length,
   }))
   console.log(results)
-  expect(results[1]!.searches).toBeLessThan(results[0]!.searches)
+  // 昼の死者は主に足音で気付く。端へ寄るだけでは変わらないことがあるが、低く進めば減る。
+  expect(results[1]!.searches).toBeLessThanOrEqual(results[0]!.searches)
+  expect(results[2]!.searches).toBeLessThan(results[1]!.searches)
   expect(results[0]!.searches).toBeLessThan(results[3]!.searches)
 }

@@ -1,6 +1,8 @@
+import { lines } from '../world/alarms'
 import type { Land, Prop } from '../game/model'
 import { roadPost } from '../view/direction'
 import { inspectYard } from '../world/trades'
+import { readings } from '../world/depths'
 
 // 近くでは見える物の名前だけを示す。調べて分かることは既存の保存にも残っている。
 const names = new Map([
@@ -30,7 +32,12 @@ export function signName(b: Prop) {
   return names.get(b.id) ?? b.name
 }
 export function signAction(b: Prop) {
-  return b.id.endsWith('-trace') || b.id.startsWith('roost-') ? '調べる' : '読む'
+  return b.id.endsWith('-trace') ||
+    b.id.startsWith('roost-') ||
+    b.id.startsWith('under-') ||
+    b.name === '遺体'
+    ? '調べる'
+    : '読む'
 }
 export function signPrompt(b: Prop) {
   const name = signName(b)
@@ -116,6 +123,13 @@ const roads: Record<string, string[]> = {
 }
 
 export function inspect(g: Land, b: Prop) {
+  if (b.name === '遺体' && !readings[b.id]) {
+    let n = 0
+    for (const c of b.id) n = (n * 31 + c.charCodeAt(0)) % 9973
+    return lines[n % lines.length]!
+  }
+  const reading = readings[b.id]
+  if (reading) return reading[1]
   if (b.name === '桟橋') return '舟の乗り降りと荷の積み降ろしは桟橋で'
   if (b.id.startsWith('yard-')) return inspectYard(g, b)
   if (b.id.startsWith('road-') && b.id.endsWith('-trace')) {

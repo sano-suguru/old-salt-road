@@ -115,7 +115,7 @@ function distances(g: Land, target: Prop, { cost, flag }: ReturnType<typeof grid
     const name = crossing === 'bridge' ? '石橋' : '浅瀬'
     const p = at(561, y)
     for (let i = stride / 2 + 2 * (p.x - g.spawn.x); i < size; i += stride)
-      flag[i] = water(p.x, point(i).y, g.template, g.generatorVersion) === crossing ? 0 : -1
+      flag[i] = water(p.x, point(i).y, g.template) === crossing ? 0 : -1
     return walk(g.spawn, p, name) + walk(p, at(588, 1508), name + '経由で教会')
   }
   return { medicine, bridge: via('bridge', 1510), ford: via('ford', 1540) }

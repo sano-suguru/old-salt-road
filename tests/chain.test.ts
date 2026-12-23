@@ -33,7 +33,7 @@ function walk(g: Game) {
         attack: false,
         aim,
       })
-      if (water(p.x, p.y, g.template, g.generatorVersion) === 'bridge') bridge++
+      if (water(p.x, p.y, g.template) === 'bridge') bridge++
     }
     if (p.hp > 0 && distance(p, aim) > 0.115)
       throw Error(g.tick + '　' + x + ',' + y + 'に届かない ' + JSON.stringify(pos(p)))
@@ -90,7 +90,7 @@ function crossBridge(g: Game) {
 function breach(g: Game) {
   const { prop, tick, wait } = walk(g)
   const gate = prop('D-h8-0')
-  const listeners = ['D-dead1', 'D-dead32']
+  const listeners = ['D-dead1']
   const foes = (world: Game) => listeners.map((id) => world.actors.find((a) => a.id === id)!)
   expect(gate.hp).toBe(40)
   for (const hp of [25, 10]) {
@@ -101,7 +101,9 @@ function breach(g: Game) {
   // 不用意に視線に入っただけでないことを、三振り目をやめた場合と比べる。
   const quiet = structuredClone(g)
   walk(quiet).wait(28)
-  expect(foes(quiet).every((a) => !a.target && !distance(a, a.home))).toBe(true)
+  expect(foes(quiet).map((a) => [a.target, a.combat?.quarry, distance(a, a.home) < 1])).toEqual(
+    foes(quiet).map(() => [undefined, undefined, true]),
+  )
   tick(gate, true)
   wait(10)
   expect(gate.hp).toBe(0)
@@ -118,7 +120,7 @@ function breach(g: Game) {
   wait(16)
   expect(foes(g).every((a) => distance(a, gate) < distance(a.home, gate))).toBe(true)
   expect(g.actors.filter((a) => a.combat?.quarry === g.player.id).map((a) => a.id)).toEqual(
-    expect.arrayContaining([...listeners, 'D-dead21']),
+    expect.arrayContaining(['D-dead1', 'D-dead21']),
   )
 }
 

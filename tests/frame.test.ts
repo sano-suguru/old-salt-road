@@ -3,12 +3,12 @@ import { maintenance } from '../src/game/build'
 import { advanceItems, stack, swap, work } from '../src/game/items'
 import { accessible } from '../src/game/inventory'
 import { actions } from '../src/game/life'
-import { type Game, pos, type Prop, uid } from '../src/game/model'
+import { distance, type Game, pos, type Prop, uid } from '../src/game/model'
 import { door, start } from './journey'
 import { breakPart } from '../src/game/strikes'
 import { parse } from '../src/save/check'
 import { reach } from '../src/ui/interact'
-import { addProp, barrier, blocked, nearby } from '../src/world/space'
+import { addProp, barrier, blocked, invalidate, nearby } from '../src/world/space'
 import { valley518 } from './valleyFixture'
 
 function engineer() {
@@ -137,7 +137,13 @@ test('内室の仕切りと外壁を両方建て直せる。教会の雨樋と�
     Object.assign(g.player, pos(b), { y: b.y - 1 })
     rebuild(g, b)
   }
-  const mill = part('D-h6-14')
+  const weir = part('D-lane-weir')
+  // 家具を片付け、壁の向こうの堰だけが残る状態で比べる。
+  g.props = g.props.filter((p) => p.house !== 'D-h6' || p.kind !== 'crate')
+  invalidate(g)
+  const mill = g.props
+    .filter((p) => p.house === 'D-h6' && p.kind === 'wall')
+    .toSorted((a, b) => distance(a, weir) - distance(b, weir))[0]!
   Object.assign(g.player, pos(mill), { x: mill.x + 1 })
   breakPart(g, mill, mill.hp)
   expect(barrier(g, g.player, mill)).toBe(part('D-lane-weir'))

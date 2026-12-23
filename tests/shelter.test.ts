@@ -485,14 +485,26 @@ test.each([false, true])(
   (strike) => {
     const g = home('F-resident')
     const a = g.actors[0]!
-    // 死者を作業場の西まで誘い込んだ場面。攻撃の予約はどちらも通常の処理を通す。
-    const dead = structuredClone(full.actors.find((b) => b.id === 'F-dead17')!)
-    Object.assign(dead, at(a.x - 0.77, a.y + 0.2), { angle: 0, combat: { quarry: a.id } })
+    // 逃げる渡守の脇へ死者が回り込んだ場面。攻撃の予約はどちらも通常の処理を通す。
+    const dead = structuredClone(
+      full.actors.find((b) => b.id.startsWith('F-dead') && b.name === '歩く死者')!,
+    )
+    const spot = at(a.x - 0.9, a.y + 0.5)
+    Object.assign(dead, spot, {
+      home: spot,
+      angle: Math.atan2(-0.5, 0.9),
+      combat: { quarry: a.id },
+    })
     g.actors.push(dead)
     Object.assign(g.player, at(a.x + 1, a.y + 0.9))
-    const aim = at(a.x, a.y + 0.9)
-    wait(g, 8)
+    // 剣が届くまでの長さだけ残して、同じ tick に当たるように振り始める。
+    for (let i = 0; i < 60 && dead.windup !== 10; i++) wait(g, 1)
+    expect(dead.windup).toBe(10)
     expect(dead.combat?.victim).toBe(a.id)
+    // 渡守は歩き続ける。当たる時にいる所を狙う。
+    const ahead = structuredClone(g)
+    wait(ahead, 10)
+    const aim = pos(ahead.actors[0]!)
     step(g, { x: 0, y: 0, run: false, guard: false, attack: strike, push: false, aim })
     wait(g, 8)
     expect(a.hp).toBe(60)

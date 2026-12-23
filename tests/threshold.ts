@@ -6,6 +6,7 @@ import { breakPart } from '../src/game/strikes'
 import { type Game, type House, type Pos, type Prop, distance, pos } from '../src/game/model'
 import { choices, reach } from '../src/ui/interact'
 import { barrier, blocked, inside, move, nearby } from '../src/world/space'
+import { forward, fromLot, lotPoint } from '../src/world/frontage'
 import { covered } from '../src/world/rain'
 import { at } from '../src/world/terrain'
 import { exitFrom } from '../src/world/district'
@@ -62,7 +63,7 @@ function approach(g: Game, target: Prop | House, room?: House) {
       const address = key(next.x, next.y)
       if (visited.has(address)) continue
       visited.add(address)
-      if (distance(next, origin) > 34 || blocked(g, next) || (room && inside(g, next) !== room))
+      if (distance(next, origin) > 60 || blocked(g, next) || (room && inside(g, next) !== room))
         continue
       prev.set(next, here)
       queue.push(next)
@@ -92,10 +93,10 @@ export function visit(g: Game, h: House, view: RecordView) {
   const props = nearby(g, h, 9).filter((b) => b.house === h.id || (!b.house && inside(g, b) === h))
   const front = props.find((b) => b.kind === 'door' && !b.barred)!
   const rear = props.find((b) => b.name === '裏木戸')
-  const sign = Math.sign(front.y - h.y)
   // 坑夫宅は30度だとふいごの噴出口への視線で屋根が退く。戸を見通す反対側から比較。
-  const angle = h.id === 'C-h2' ? 300 : sign > 0 ? 30 : 210
-  const outside = at(front.x, front.y + sign * 1.5)
+  const angle = h.id === 'C-h2' ? 300 : forward(h) > 0 ? 30 : 210
+  const door = fromLot(h, front)
+  const outside = lotPoint(h, door.across, door.depth + 1.5)
   Object.assign(p, outside)
   check(!blocked(g, p) && !inside(g, p), h.id + 'の正面')
   view(h.id + '-front', angle)
@@ -114,10 +115,11 @@ export function visit(g: Game, h: House, view: RecordView) {
   const lock = props.find((b) => b.name === '内室の戸')
   if (lock) {
     check(blocked(g, lock) && !!lock.barred, lock.id + 'の施錠')
-    const dx = Math.sign(lock.x - h.x)
-    walk(g, at(lock.x - dx, lock.y))
+    const dx = lock.h > lock.w ? Math.sign(lock.x - h.x) : 0,
+      dy = dx ? 0 : Math.sign(lock.y - h.y)
+    walk(g, at(lock.x - dx, lock.y - dy))
     breakPart(g, lock, 40)
-    walk(g, at(lock.x + dx, lock.y))
+    walk(g, at(lock.x + dx, lock.y + dy))
     view(h.id + '-lock', angle)
     walk(g, h)
   }
@@ -132,10 +134,11 @@ export function visit(g: Game, h: House, view: RecordView) {
     walk(g, h)
   }
   if (rear) {
-    walk(g, at(rear.x, rear.y + sign))
+    const { across, depth } = fromLot(h, rear)
+    walk(g, lotPoint(h, across, depth + 1))
     use(g, rear, '横木を抜く')
     use(g, rear, '開ける')
-    walk(g, at(rear.x, rear.y - sign * 1.5))
+    walk(g, lotPoint(h, across, depth - 1.5))
     check(!inside(g, p), h.id + 'の裏口')
     view(h.id + '-rear', angle === 30 ? 210 : 30)
     walk(g, h)
@@ -152,6 +155,8 @@ export function through(g: Game, id: string, view: RecordView) {
   )
   if (!left || !right) throw Error(id + 'の入口')
   Object.assign(p, pos(left))
+  // 鍵を拾えるよう、支給品を置いてから下りる。
+  p.items = p.items.filter((s) => s.slot === 'bag' || s.item === 'key')
   for (const [from, to, angle] of [
     [left, right, 30],
     [right, left, 210],
@@ -159,25 +164,54 @@ export function through(g: Game, id: string, view: RecordView) {
     use(g, from, '通り抜ける')
     check(p.floor === -1 && distance(p, exitFrom(g, from)!) <= 1.5, from.name + 'に下りられない')
     view(from.id + '-below', angle)
-    if (from === left) {
-      const region = nearby(g, p, 34)
-      const bar = region.find((b) => b.kind === 'facility' && b.name.includes('横木'))
-      if (bar) {
-        approach(g, bar)
+    // 横木は片側からだけ外せ、戸の先に次の戸がある。手の届くものから順に開ける。
+    const region = nearby(g, p, 40)
+    const bars = region.filter((b) => b.kind === 'facility' && b.name.includes('横木'))
+    const gates = region.filter((b) => b.kind === 'door' && b.hp)
+    const reachable = (b: Prop) => {
+      try {
+        approach(g, b)
+        return true
+      } catch {
+        return false
+      }
+    }
+    for (let progress = true; progress;) {
+      progress = false
+      for (const bar of bars) {
+        if (bar.open || !reachable(bar)) continue
         use(g, bar, '横木を抜く')
-        if (id === 'E') {
-          check(work(g)?.left === 90, '酒場の戸の作業時間')
+        if (work(g)) {
+          check(work(g)!.left === 90, bar.name + 'の作業時間')
           for (let i = 0; i < 90; i++) advanceItems(g, false)
         }
         check(bar.open, '横木が残っている')
+        progress = true
       }
-      for (const b of region.filter((gate) => gate.kind === 'door' && !gate.open)) {
-        approach(g, b)
-        use(g, b, '開ける')
-        check(b.open, b.name + 'が開かない')
+      for (const b of gates) {
+        if (b.open || !reachable(b)) continue
+        const names = offers(g, b).map((o) => o.name)
+        const open = names.find((name) => name.includes('開ける'))
+        if (!open) continue
+        use(g, b, open)
+        if (!b.open) continue
+        progress = true
       }
-      furnishings.push(...region.filter(furnishing))
-      for (const b of furnishings) inspect(g, b)
+      for (const b of region.filter(furnishing)) {
+        if (furnishings.includes(b) || !reachable(b)) continue
+        inspect(g, b)
+        // 錠の下りた戸の鍵は、同じ地下の棚か遺体にある。
+        const latch = b.items.find((s) => s.item === 'key')
+        if (latch) {
+          transfer(g, latch.id, b)
+          check(
+            p.items.some((s) => s.id === latch.id),
+            '鍵を持てない ' + g.notice,
+          )
+        }
+        furnishings.push(b)
+        progress = true
+      }
     }
     const exit = exitFrom(g, to)!
     approach(g, exit)

@@ -4,14 +4,12 @@ import { kit } from './journey'
 import { pos, type Game, type Prop } from '../src/game/model'
 import { stairs, step, type Controls } from '../src/game/simulation'
 import { parse } from '../src/save/check'
-import { generatorVersion } from '../src/world/version'
 import { input, spawn } from './ranks'
 import { savedVillage } from './saveFixture'
 
 const below = { ...spawn, floor: -1, x: spawn.x - 11 }
 function stairwell() {
   const g = savedVillage()
-  g.generatorVersion = generatorVersion
   g.player.job = '工兵'
   g.player.items = kit('工兵')
   g.actors = []
@@ -40,29 +38,26 @@ function wall(b: Prop) {
 }
 
 test('銅山の地下で上げた手斧を下ろす。読込や往復で戻り時間や消費を飛ばさない', () => {
-  for (const version of [1, generatorVersion]) {
-    const g = stairwell()
-    g.generatorVersion = version
-    tick(g, 1, { attack: true })
-    const { cooldown, stamina } = g.player
-    expect(g.player.windup).toBe(10)
-    const copy = parse(JSON.stringify(g))
-    expect(copy.player.combat?.swing).toEqual(g.player.combat?.swing)
-    use(copy)
-    expect(pos(copy.player)).toEqual(spawn)
-    expect(copy.player).toMatchObject({ windup: 0, cooldown, stamina })
-    expect(copy.player.combat?.swing).toBeUndefined()
-    const saved = parse(JSON.stringify(copy))
-    use(saved)
-    use(saved)
-    tick(saved, cooldown! - 1, { attack: true })
-    expect(saved.props[2]!.hp).toBe(60)
-    expect(saved.player.items.find((s) => s.item === 'axe')!.wear).toBe(50)
-    expect(saved.player.cooldown).toBe(1)
-    tick(saved, 1, { attack: true })
-    tick(saved, 14)
-    expect(saved.props[2]!.hp).toBe(50)
-  }
+  const g = stairwell()
+  tick(g, 1, { attack: true })
+  const { cooldown, stamina } = g.player
+  expect(g.player.windup).toBe(10)
+  const copy = parse(JSON.stringify(g))
+  expect(copy.player.combat?.swing).toEqual(g.player.combat?.swing)
+  use(copy)
+  expect(pos(copy.player)).toEqual(spawn)
+  expect(copy.player).toMatchObject({ windup: 0, cooldown, stamina })
+  expect(copy.player.combat?.swing).toBeUndefined()
+  const saved = parse(JSON.stringify(copy))
+  use(saved)
+  use(saved)
+  tick(saved, cooldown! - 1, { attack: true })
+  expect(saved.props[2]!.hp).toBe(60)
+  expect(saved.player.items.find((s) => s.item === 'axe')!.wear).toBe(50)
+  expect(saved.player.cooldown).toBe(1)
+  tick(saved, 1, { attack: true })
+  tick(saved, 14)
+  expect(saved.props[2]!.hp).toBe(50)
 })
 
 test('有効期間中も次の階を斬らない。踊り場が埋まっていればその場で振りきる', () => {

@@ -7,10 +7,11 @@ import { compose } from '../src/view/scene'
 import { cosB, sinB } from '../src/view/projection'
 import { valley518 } from './valleyFixture'
 
-test('楡の脇で構える相手と自分を葉が横切らず、枝先が左右に残る', () => {
+test('楡の脇で構える相手と自分を枝が横切らず、枝先が左右に残る', () => {
   const g = start(valley518(), 518, '従士')
   const b = g.props.find((t) => t.kind === 'tree' && t.x === 517.5 && t.y === 1498)!
   const p = new Paint()
+  const sides = new Set<number>()
   for (const angle of [30, 120, 210, 300]) {
     const c = { x: b.x, y: b.y, angle, k: 24, alpha: 0, low: false }
     p.start(c, 0)
@@ -25,7 +26,6 @@ test('楡の脇で構える相手と自分を葉が横切らず、枝先が左�
     expect(prune(p, at(0, 10), b)).toBe(false)
     const other = at(1.31, 2.1)
     Object.assign(g.player, at(-0.9, 2.2))
-    const sides = new Set<number>()
     let old = 0,
       masked = 0
     for (const signal of [false, true]) {
@@ -33,7 +33,8 @@ test('楡の脇で構える相手と自分を葉が横切らず、枝先が左�
       prop(p, g, b, undefined, false, true, undefined, signal ? [other] : [])
       const d = p.data
       for (let i = 0; i < p.count * 28; i += 28) {
-        if (d[i + 3] !== mat.leaf) continue
+        // 判定のある根元と幹は残す。人の腰より上に張り出した枝だけを見る。
+        if (Math.min(d[i + 2]!, d[i + 16]!) < 1) continue
         const x = d[i]! - other.x,
           y = d[i + 1]! - other.y
         const u = x * p.cos - y * p.sin
@@ -49,8 +50,8 @@ test('楡の脇で構える相手と自分を葉が横切らず、枝先が左�
     }
     expect(old).toBeGreaterThan(0)
     expect(masked).toBe(0)
-    expect(sides).toEqual(new Set([-1, 1]))
   }
+  expect(sides).toEqual(new Set([-1, 1]))
 })
 
 test('家や主人公の向きが変わっても楡を描き直さず、枝葉の形を保つ', () => {

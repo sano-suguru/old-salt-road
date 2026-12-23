@@ -71,7 +71,7 @@ export function alehouse(p: Paint, h: House) {
             1.89 + noise(q, j) * 0.43,
             0.28,
             0.31,
-            j % 2 ? 0x728233 : 0x939c3c,
+            j % 2 ? 0x56513c : 0x676047,
             mat.leaf,
           )
         }

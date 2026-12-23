@@ -104,7 +104,10 @@ test('一枚の配列に収まらない数の断面も描き分け、並べる�
     // 中央に穴のある大きな箱。色で互いを見分ける。
     const count = 24
     const models = Array.from({ length: count }, (_, i) => {
-      const color = 0x803020 + ((i * 37) % 24) * 0x040702
+      const color = [1, 3, 9].reduce(
+        (rgb, d) => rgb * 256 + 0x40 + (Math.floor(i / d) % 3) * 0x50,
+        0,
+      )
       return carve(56, 56, 30, (x, y) =>
         Math.max(Math.abs(x - 27.5), Math.abs(y - 27.5)) < 9 ? 0 : color,
       )

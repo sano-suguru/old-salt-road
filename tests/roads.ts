@@ -1,4 +1,4 @@
-import design from '../data/design.json'
+import design from '../data/design.json' with { type: 'json' }
 import { distance, pos, type Land, type Pos } from '../src/game/model'
 import { blocked, move } from '../src/world/space'
 import { centre } from '../src/world/terrain'

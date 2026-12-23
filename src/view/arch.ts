@@ -5,7 +5,11 @@ import { type Paint, tone } from './paint'
 // 収納や石壁の当たり判定に用いる値は元のまま。ここで返すのは描画専用の下地。
 export const recess = 0.3
 export function backing(p: Paint, b: Prop) {
-  if (b.name !== '石壁' || b.h !== 0.5 || !(b.w === 28 || b.id.startsWith('D-vault-side-')))
+  if (
+    b.name !== '石壁' ||
+    b.h !== 0.5 ||
+    !(/-cellar-\d+$/.test(b.id) || b.id.startsWith('D-vault-side-'))
+  )
     return b
   return { ...b, y: b.y - (Math.sign(p.cos) * recess) / 2, h: b.h - recess }
 }

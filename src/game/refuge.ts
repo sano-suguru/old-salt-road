@@ -12,8 +12,7 @@ const directions = [
 
 function linked(g: Game, b: Prop): b is Prop & { to: Pos } {
   if (b.kind !== 'stairs' || !b.to || !b.hp || b.barred) return false
-  const exit = exitFrom(g, b)
-  return exit ? !!exit.hp : g.generatorVersion < 2
+  return !!exitFrom(g, b)?.hp
 }
 
 // 地下の帰還先からは実際の階段と同じ順で地上の踊り場を探す。

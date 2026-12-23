@@ -1,8 +1,8 @@
 import { it, expect } from 'vitest'
 import type { House } from '../src/game/model'
 import { roofline } from '../src/game/roofline'
-import { generatorVersion } from '../src/world/version'
 import { homestead } from '../src/view/homestead'
+import { upright, uprightProp } from '../src/world/frontage'
 import { Paint } from '../src/view/paint'
 import { mat } from '../src/view/palette'
 import { pitch } from '../src/view/roofing'
@@ -25,14 +25,16 @@ it('持ち出した棟の両輪が敷居から道まで続き、切り取り中�
   expect(taken.length).toBeGreaterThan(20)
   const signs = new Set<number>()
   for (const h of taken) {
-    const door = world.props.find(
-      (b) => b.house === h.id && b.kind === 'door' && b.name !== '裏木戸',
-    )!
+    const local = upright(h),
+      door = uprightProp(
+        h,
+        world.props.find((b) => b.house === h.id && b.kind === 'door' && b.name !== '裏木戸')!,
+      )
     const front = Math.sign(door.y - h.y)
     signs.add(front)
     for (const cut of [false, true]) {
       p.count = 0
-      homestead(p, h, cut, generatorVersion)
+      homestead(p, local, cut)
       const inner = vertices(p, 0x785433)
       const outer = vertices(p, 0x624329)
       const end = vertices(p, 0x805f40)
@@ -52,21 +54,22 @@ it('持ち出した棟の両輪が敷居から道まで続き、切り取り中�
   expect(p.count).toBe(0)
 })
 
-it('泥の足跡と薪は実際の裏木戸側、旧版の農家は戸のあった表側に残る', () => {
+it('泥の足跡と薪は実際の裏木戸側に残る', () => {
   const p = new Paint()
   expect(homes).toHaveLength(16)
   for (const h of homes) {
     const door = world.props.find((b) => b.house === h.id && b.name === '裏木戸')!
-    for (const rear of [false, true]) {
-      p.count = 0
-      homestead(p, h, true, rear ? generatorVersion : 9)
-      const prints = vertices(p, 0x5d4532)
-      const facing = Math.sign(door.y - h.y) * (rear ? 1 : -1)
-      expect(prints.length).toBe(24)
-      expect(prints.every((pt) => (pt.y - h.y) * facing > h.h / 2 - 0.1)).toBe(true)
-      expect(prints.some((pt) => (pt.y - h.y) * facing > h.h / 2 + 1.5)).toBe(true)
-      expect(vertices(p).every((pt) => pt.z < 0.1)).toBe(true)
-    }
+    // 描画は南北を向けた写しで組み、東西を向く家は後から回す。
+    const local = upright(h),
+      wood = uprightProp(h, door)
+    p.count = 0
+    homestead(p, local, true)
+    const prints = vertices(p, 0x5d4532)
+    const facing = Math.sign(wood.y - h.y)
+    expect(prints.length).toBe(24)
+    expect(prints.every((pt) => (pt.y - h.y) * facing > local.h / 2 - 0.1)).toBe(true)
+    expect(prints.some((pt) => (pt.y - h.y) * facing > local.h / 2 + 1.5)).toBe(true)
+    expect(vertices(p).every((pt) => pt.z < 0.1)).toBe(true)
   }
 })
 

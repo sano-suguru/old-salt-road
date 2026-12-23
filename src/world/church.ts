@@ -85,7 +85,16 @@ export function church(g: Land, chapelHouse: House, wardHouse: House) {
 
   const stone = (id: string, x: number, y: number, w: number, h: number, name = '石壁') =>
     below(id, 'stone', name, x, y, w, h)
-  for (const x of [580, 606]) stone('vault-end-' + x, x, 1495, 0.5, 20)
+  stone('vault-end-580', 580, 1495, 0.5, 20)
+  // 東は施療院の地下へ続く。南が入口、北が搬入口の脇へ戻る近道。
+  for (const [i, [from, to]] of (
+    [
+      [1485, 1487],
+      [1489, 1502],
+      [1504, 1505],
+    ] as const
+  ).entries())
+    stone('vault-end-606-' + i, 606, (from + to) / 2, 0.5, to - from)
   for (const y of [1485, 1505]) stone('vault-side-' + y, 593, y, 26, 0.5)
   // 階段を降りると鉄格子越しに広間。両端の隙間は人が通れて巨人が通れない。
   stone('bars', 587, 1499, 0.22, 7, '鉄格子')

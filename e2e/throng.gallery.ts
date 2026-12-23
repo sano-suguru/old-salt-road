@@ -45,7 +45,7 @@ test('集落の正面と脇にいる死者を通りから見る', async ({ page 
   )
 })
 
-test('西の納屋へ寄り、盾を構えて身を引く', async ({ page }, info) => {
+test('通りから群れへ寄り、盾を構えて身を引く', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
   await page.goto('/')
@@ -58,27 +58,51 @@ test('西の納屋へ寄り、盾を構えて身を引く', async ({ page }, inf
   await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
   await seasoned(page, 22)
-  // 西の通りへ入るまでを省き、残る道はWASDで進む。配置と敵はそのまま。
-  await page.evaluate(() => Object.assign(window.road.player, { x: 475.6, y: 1512.6 }))
-  async function pace(toward: boolean) {
-    const first = toward ? 'a' : 'd',
-      second = toward ? 'w' : 's'
-    await page.keyboard.down(first)
-    for (let i = 0; i < 5; i++) {
-      // oxlint-disable-next-line no-await-in-loop
-      await page.clock.fastForward(134)
-      // oxlint-disable-next-line no-await-in-loop
-      await page.keyboard.down(second)
-      // oxlint-disable-next-line no-await-in-loop
-      await page.clock.fastForward(134)
-      // oxlint-disable-next-line no-await-in-loop
-      await page.keyboard.up(second)
+  // 集落の群れが見える通りの上までを省き、残る道は方向キーで進む。配置と敵はそのまま。
+  const { foe, from } = await page.evaluate(async () => {
+    const { line } = await import('../src/world/line.ts')
+    const { barrier, blocked } = await import('../src/world/space.ts')
+    const g = window.road
+    const dead = g.actors.filter((a) => a.id.startsWith('D-dead') && !a.floor && a.hp > 0)
+    const near = (p: { x: number; y: number }, r: number) =>
+      dead.filter((a) => Math.hypot(a.x - p.x, a.y - p.y) < r).length
+    for (const road of g.roads) {
+      const way = line(road.points)
+      for (let m = 0; m < way.length; m += 1) {
+        const p = way.station(m).side()
+        if (Math.hypot(p.x - g.spawn.x, p.y - g.spawn.y) > 160 || blocked(g, p) || near(p, 8))
+          continue
+        const target = dead.find(
+          (a) => Math.hypot(a.x - p.x, a.y - p.y) < 11 && near(a, 6) > 1 && !barrier(g, p, a),
+        )
+        if (!target) continue
+        Object.assign(g.player, p)
+        return { foe: target.id, from: { x: p.x, y: p.y } }
+      }
     }
-    await page.keyboard.up(first)
+    throw Error('通りから見える群れがない')
+  })
+  async function pace(toward: boolean) {
+    // 群れとの間を8方向のキーで詰め、同じ向きのまま戻る。
+    const keys = await page.evaluate(
+      async ({ id, sign }) => {
+        const { heading } = await import('../e2e/keys.ts')
+        const g = window.road,
+          p = g.player,
+          a = g.actors.find((b) => b.id === id)!
+        return heading(g, p, (a.x - p.x) * sign, (a.y - p.y) * sign)
+      },
+      { id: foe, sign: toward ? 1 : -1 },
+    )
+    await Promise.all(keys.map((k) => page.keyboard.down(k)))
+    // oxlint-disable-next-line no-await-in-loop
+    for (let i = 0; i < 10; i++) await page.clock.fastForward(134)
+    await Promise.all(keys.map((k) => page.keyboard.up(k)))
     const walk = await page.evaluate(() => {
       const g = window.road
       return {
         x: g.player.x,
+        y: g.player.y,
         hp: g.player.hp,
         tick: g.tick,
         guard: !!g.player.guard,
@@ -93,13 +117,16 @@ test('西の納屋へ寄り、盾を構えて身を引く', async ({ page }, inf
     console.log(JSON.stringify(walk))
     return walk
   }
-  const arrival = await pace(true)
-  expect(arrival.x).toBeLessThan(478)
+  let arrival = await pace(true)
+  const noticed = () => arrival.foes.some(([, , , target]) => target === 'player')
+  // oxlint-disable-next-line no-await-in-loop
+  for (let i = 0; i < 3 && !noticed(); i++) arrival = await pace(true)
+  expect(Math.hypot(arrival.x - from.x, arrival.y - from.y)).toBeGreaterThan(1)
   await page.mouse.move(392, 313)
   await page.mouse.down({ button: 'right' })
   const guard = await pace(false)
   await page.mouse.up({ button: 'right' })
-  expect(guard.x).toBeGreaterThan(arrival.x)
+  expect(Math.hypot(guard.x - arrival.x, guard.y - arrival.y)).toBeGreaterThan(0.5)
   expect(guard.hp).toBeGreaterThan(0)
   expect(guard.guard).toBe(true)
   expect(guard.foes.some(([, , , target]) => target === 'player')).toBe(true)

@@ -1,3 +1,4 @@
+import { biome } from './biome'
 import { distance, pos, type Land } from '../game/model'
 import { InvalidLayout } from './alternative'
 import { at } from './terrain'
@@ -112,5 +113,26 @@ export function sleepers(g: Land, seed: number) {
       }
     }
     if (sleeper) sleeper.combat = { prone: true }
+  }
+}
+
+// 麦の中には這う死者が伏せ、古戦場では、遺体に混じって死者が寝ている。
+export function hide(g: Land, seed: number) {
+  for (const a of g.actors) {
+    if (a.floor || !a.id.includes('-dead') || a.combat?.prone || inside(g, a)) continue
+    const ground = biome(a.x, a.y)
+    if (ground === 'wheat' && a.name === '歩く死者') {
+      a.name = '這う死者'
+      a.hp = 32
+    }
+    if (ground !== 'battle' || !['歩く死者', '元衛兵'].includes(a.name)) continue
+    const roll = worldRoll(seed, {
+      version: villageVersion,
+      regionId: a.id[0]!,
+      placeId: a.id,
+      purpose: 'among-dead',
+      index: 0,
+    })
+    if (roll < 0.7) a.combat = { prone: true }
   }
 }

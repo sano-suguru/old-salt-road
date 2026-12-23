@@ -6,13 +6,7 @@ import { mat, noise } from './palette'
 
 // 道を示す白布は通れる岸にだけ結ぶ。支柱を抜けば一緒に消える。
 export function inlets(p: Paint, g: Game, c: Camera) {
-  if (
-    g.player.floor ||
-    g.generatorVersion < 4 ||
-    Math.abs(c.x - 2527) > 93 ||
-    Math.abs(c.y - 1610) > 55
-  )
-    return
+  if (g.player.floor || Math.abs(c.x - 2527) > 93 || Math.abs(c.y - 1610) > 55) return
   const low = sparse(c)
   for (const b of nearby(g, { x: c.x, y: c.y, floor: 0 }, 55)) {
     if (!b.hp || b.name !== '白布の杭') continue
@@ -75,7 +69,7 @@ export function inlets(p: Paint, g: Game, c: Camera) {
           v = y + 0.5
         const r = noise(x + g.seed, y),
           s = noise(y + g.seed, x)
-        const wet = water(u, v, g.template, g.generatorVersion) === 'ford'
+        const wet = water(u, v, g.template) === 'ford'
         const edge = ((u - bank.x) / bank.width) ** 2 + ((1614 - v) / bank.depth) ** 2
         if (edge > 0.75 && edge < 1.53) {
           const w = 0.6 + r * 1.4
@@ -111,7 +105,7 @@ export function inlets(p: Paint, g: Game, c: Camera) {
               size,
               size * 0.76,
               0.042,
-              0x899143,
+              0x605a46,
               0,
               r + j,
             )
@@ -137,9 +131,9 @@ function reed(p: Paint, x: number, y: number, r: number, low: boolean) {
       v = y + noise(x, j) * 0.95 - 0.48
     const h = (0.51 + noise(j, x + y) * 0.7) * (0.66 + r * 0.65),
       bend = 0.25 * (r + (j % 2)) - 0.12
-    const green = tone(j % 3 ? 0x869243 : 0xc0a355, 0.85 + 0.4 * r)
+    const green = tone(j % 3 ? 0x605b46 : 0xc0a355, 0.85 + 0.4 * r)
     p.rod(u, v, 0, bend, -0.08, h, 0.071, green)
-    p.rod(u, v, 0.19, -0.27, 0.12, h * 0.48, 0.081, 0x697b3e)
+    p.rod(u, v, 0.19, -0.27, 0.12, h * 0.48, 0.081, 0x514e3d)
     if (j % 2 === 0) p.rod(u + bend, v - 0.08, h, 0.04, 0, 0.32, 0.115, 0x6d4326)
   }
 }

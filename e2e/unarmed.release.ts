@@ -105,7 +105,7 @@ test('空の手で井戸から農家へ歩き、袋を持たずに小刀を取�
   const home = g.props.filter((b) => b.house === 'D-h0')
   expect(home.some((b) => b.items.some((s) => s.id === blade))).toBe(false)
   expect(home.find((b) => b.id === 'D-h0-0')?.open).toBe(false)
-  expect(home.find((b) => b.id === 'D-h0-1')?.barred).toBe(true)
+  expect(home.find((b) => b.name === '裏木戸')?.barred).toBe(true)
   expect(g.player.rest).toBeGreaterThan(0)
   await page.clock.resume()
   await click('保存してタイトルへ')

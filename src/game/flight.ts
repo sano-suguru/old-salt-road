@@ -56,8 +56,7 @@ function smooth(route: readonly (readonly [number, number])[]) {
     })
   })
 }
-// 生成4の厩は踏み石の24m南。旧版にはこの空き地の予約がない。
-const oldBends = smooth(tower)
+// 厩は踏み石の24m南。
 const stable = tower.map((p, i) => (i === 5 ? ([-14, 65] as const) : p))
 const bends = smooth(stable)
 const ledge = [
@@ -65,19 +64,10 @@ const ledge = [
   [-1.4, 0],
   [0, 0],
 ] as const
-const eaves = [
-  [0, 0],
-  [-0.9, 0.45],
-  [0.9, 0.45],
-] as const
 const height = (a: Actor) => (a.name === 'ワイバーン' ? 6 : 3.5)
 const radius = (a: Actor) => (a.name === 'ワイバーン' ? 1 : 0.5)
-function point(g: Game, a: Actor, index: number, turn: number) {
-  const modern = g.generatorVersion >= 4
-  const [x, y] =
-    a.name === 'ワイバーン'
-      ? (modern ? bends : oldBends)[index]![turn]!
-      : (modern ? ledge : eaves)[index]!
+function point(a: Actor, index: number, turn: number) {
+  const [x, y] = a.name === 'ワイバーン' ? bends[index]![turn]! : ledge[index]!
   return { x: a.home.x + x, y: a.home.y + y, floor: a.floor }
 }
 // 踏み石は城門の4m北。門の外は開門中も騎士の縄張りから外れる。
@@ -106,7 +96,7 @@ function cruise(g: Game, a: Actor, f: Flight, active: boolean) {
   let budget = (wyvern ? 8 : 1.3) / 30
   while (budget > 0) {
     const turn = f.turn ?? 0
-    const dest = point(g, a, f.route, turn)
+    const dest = point(a, f.route, turn)
     const d = distance(a, dest)
     if (d > 1e-8) {
       const moved = Math.min(budget, d)
@@ -272,10 +262,9 @@ function dive(g: Game, a: Actor, f: Flight, targets: Target[], hit: Strike) {
 }
 
 // 曲線で角を丸める前の巡回点から追跡の限界を測る。
-function inPatrol(g: Game, a: Actor, b: Target) {
+function inPatrol(a: Actor, b: Target) {
   if (b.floor !== a.floor) return false
-  const modern = g.generatorVersion >= 4
-  const route = a.name === 'ワイバーン' ? (modern ? stable : tower) : modern ? ledge : eaves
+  const route = a.name === 'ワイバーン' ? stable : ledge
   const x = b.x - a.home.x,
     y = b.y - a.home.y
   return route.some(([u, v]) => (x - u) ** 2 + (y - v) ** 2 <= 32 ** 2)
@@ -288,7 +277,7 @@ function pursueAttacker(g: Game, a: Actor, targets: Target[]) {
   if (!c.aggressor) return
   const attacker =
     c.aggressor === g.player.id ? g.player : targets.find((v) => v.id === c.aggressor)
-  if (!attacker?.hp || ('name' in attacker && !living(attacker)) || !inPatrol(g, a, attacker)) {
+  if (!attacker?.hp || ('name' in attacker && !living(attacker)) || !inPatrol(a, attacker)) {
     delete c.aggressor
     delete a.search
   } else if (!a.search || a.hit === 5) a.search = 180

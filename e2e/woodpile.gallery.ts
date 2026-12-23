@@ -11,7 +11,7 @@ test('工兵が石橋村南西の農家で薪を運び、炉を使う', async ({
       const { reach } = await import('../src/ui/interact.ts')
       const { parse } = await import('../src/save/check.ts')
       const { valley518 } = await import('../tests/valleyFixture.ts')
-      const { carryFuel } = await import('../tests/woodpile.ts')
+      const { carryFuel, farm } = await import('../tests/woodpile.ts')
       const { createScene } = await import('../src/view/scene.ts')
       const { album, monitor } = await import('./frames.ts')
       const canvas = document.createElement('canvas')
@@ -25,7 +25,7 @@ test('工兵が石橋村南西の農家で薪を運び、炉を使う', async ({
       const end = carryFuel(initial, (label, g) => {
         const { x, y } = g.player
         const selected = reach(g)[0]
-        if (!old && label !== 'fire' && selected?.id !== 'D-h20-fuel')
+        if (!old && label !== 'fire' && selected?.id !== farm + '-fuel')
           throw Error('短押しの対象 ' + selected?.id)
         const focus = selected && 'kind' in selected ? selected : undefined
         const capture = (name: string, angle = 30, k = 24, low = false) => {
@@ -39,14 +39,12 @@ test('工兵が石橋村南西の農家で薪を運び、炉を使う', async ({
           }
         }
         capture(label)
-        if (label === 'yard') {
-          for (const angle of [120, 210, 300]) capture(label + angle, angle)
-          capture('low', 30, 20, true)
-        }
+        for (const angle of [120, 210, 300]) capture(label + angle, angle)
+        if (label === 'yard') capture('low', 30, 20, true)
       })
       return {
         pairs: book.pairs,
-        fuel: end.props.find((b) => b.id === 'D-h20-31')?.fuel,
+        fuel: end.props.find((b) => b.house === farm && b.kind === 'hearth')?.fuel,
         time: end.time,
         tick: end.tick,
         version: end.generatorVersion,
@@ -64,8 +62,12 @@ test('工兵が石橋村南西の農家で薪を運び、炉を使う', async ({
   if (!source) {
     expect(result.fuel).toBe(result.time + 7200)
     const frame = (label: string) => result.pairs.find((p) => p.name === label)!.inner
-    expect(new Set(['yard', 'half', 'empty'].map(frame)).size).toBe(3)
-    expect(frame('half') === frame('return')).toBe(true)
+    // 薪置きは家の裏にある。家に隠れない方位で、本数の違いを見分ける。
+    const clear = ['', '120', '210', '300'].filter(
+      (angle) => new Set(['yard', 'half', 'empty'].map((s) => frame(s + angle))).size === 3,
+    )
+    expect(clear.length).toBeGreaterThanOrEqual(2)
+    for (const angle of clear) expect(frame('half' + angle) === frame('return' + angle)).toBe(true)
   }
 })
 
