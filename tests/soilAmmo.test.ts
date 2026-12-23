@@ -77,7 +77,7 @@ for (const [weapon, ammo, draw, radius] of [
   )
 
 test('07B 上り坂に当たる矢は土に残り、土台の板と教会の敷石、石壁を区別する', () => {
-  for (const surface of ['土', '板', '敷石', '石壁'] as const) {
+  for (const surface of ['土', '板', '敷石', '石壁', '崩れた回廊'] as const) {
     const g = field()
     // 石壁は坂の始まりに立て、地面より先に矢が壁面に当たるようにする。
     const center = at(surface === '石壁' ? 580 : 580.5, 1492)
@@ -93,6 +93,17 @@ test('07B 上り坂に当たる矢は土に残り、土台の板と教会の敷�
         items: [],
       })
     if (surface === '敷石') g.houses.push({ ...center, id: 'church', name: '教会', w: 4, h: 4 })
+    if (surface === '崩れた回廊')
+      g.props.push({
+        ...center,
+        id: 'D-cloister',
+        kind: 'roof',
+        name: '回廊の屋根',
+        w: 1.5,
+        h: 1.5,
+        hp: 0,
+        items: [],
+      })
     g.shots.push({ ...at(579, 1492), item: 'bow', dx: 1, dy: 0, z: 0.2, range: 12 })
     for (let i = 0; i < 3; i++) projectiles(g)
     const soft = surface === '土' || surface === '板'

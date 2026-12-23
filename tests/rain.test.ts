@@ -3,18 +3,20 @@ import { obstruction } from '../src/game/airspace'
 import { collapse } from '../src/game/build'
 import { advanceItems, stack } from '../src/game/items'
 import { actions, advanceLife } from '../src/game/life'
-import type { Game, Pos, Prop } from '../src/game/model'
-import { start } from '../src/game/simulation'
+import { sound, type Game, type Pos, type Prop } from '../src/game/model'
+import { step, start } from '../src/game/simulation'
+import { footMaterial, footprint } from '../src/game/traces'
+import { parse } from '../src/save/check'
 import { contact } from '../src/game/contacts'
 import { compose } from '../src/view/scene'
 import { Paint, type Camera } from '../src/view/paint'
 import { mat } from '../src/view/palette'
 import { limit } from '../src/view/pixels'
 import { cosB, projection, sinB } from '../src/view/projection'
-import { downpour, drops, muddy } from '../src/view/rainfall'
+import { downpour, drops } from '../src/view/rainfall'
 import { cutGutter, gutter, weather } from '../src/view/weather'
 import { valley518 } from './valleyFixture'
-import { covered, outlet, rainHeight } from '../src/world/rain'
+import { covered, outlet, rainHeight, muddy } from '../src/world/rain'
 import { addProp, nearby } from '../src/world/space'
 import { savedVillage } from './saveFixture'
 
@@ -204,6 +206,8 @@ test('雨の泥跡は前庭に残り、石敷きの玄関、荷車の通り道�
   const roof = g.props.find((b) => b.id === 'D-cloister')!
   roof.hp = 0
   expect(muddy(g, roof.x, roof.y)).toBe(false)
+  expect(footMaterial(g, roof)).toBe('stone')
+  expect(footMaterial(g, { ...roof, x: roof.x + roof.w / 2 + 0.04 })).toBe('stone')
 })
 
 test('切取時にも屋根内に雨筋を描かず、倍率や負荷に応じて画素寸法と上限を守る', () => {
@@ -278,7 +282,8 @@ test('水馬の威嚇には水滴を出さず、着水音に合わせて同じ�
   function draw(name: string) {
     faces.mockClear()
     p.start(c, g.tick / 30)
-    g.noises = [{ ...loc, tick: 0, radius: 8, name }]
+    g.noises = []
+    sound(g, loc, name, 8).tick = 0
     weather(p, g, c, [], [])
     return faces.mock.calls.filter((q) => q[10] === mat.ring)
   }
@@ -325,7 +330,7 @@ test('22B 稼働中の水車と落水の飛沫を火花と合算し、満杯で�
   expect(splashes).toBe(7)
   draw(g, { ...c, x: wheel.x + 24 })
   expect(splashes).toBe(0)
-  g.noises = [{ ...wheel, name: '落水', tick: g.tick, radius: 8 }]
+  sound(g, wheel, '落水', 8)
   for (let i = 0; i < 50; i++) contact(g, 'metal', g.player, 1.1, 0.01 * i)
   for (const options of [c, { ...c, low: true }, { ...c, level: 1 }]) {
     draw(g, options)
@@ -341,12 +346,7 @@ test('22B 溢れた落水の初滴と庇の雫を区別し、床の波紋だけ�
   const c = { ...camera(g.player), low: true }
   p.start(c, 0)
   g.weather = '晴れ'
-  g.noises = Array.from({ length: 20 }, () => ({
-    ...g.player,
-    tick: g.tick,
-    radius: 8,
-    name: '落水',
-  }))
+  for (let i = 0; i < 20; i++) sound(g, g.player, '落水', 8)
   weather(p, g, c, [], [])
   expect(p.count).toBe(128 + 20)
   const roof = { ...g.props.find((b) => b.kind === 'roof')!, x: c.x, y: c.y, hp: 0, w: 1, h: 1 }
@@ -355,4 +355,76 @@ test('22B 溢れた落水の初滴と庇の雫を区別し、床の波紋だけ�
     drops(p, c, [], [roof], [], 1, 1, cap)
     expect(p.count).toBe(1 + cap)
   }
+})
+
+test('20C　足跡は雨の土で着地した方向。晴れていた時や石床の足音には残さない', () => {
+  const g = rain()
+  Object.assign(g.player, { x: 588, y: 1511 })
+  const walk = (x: number, y: number) =>
+    step(g, {
+      x,
+      y,
+      aim: { ...g.player, x: g.player.x + 2 },
+      guard: false,
+      push: false,
+      attack: false,
+      run: false,
+    })
+  for (let i = 0; i < 13; i++) walk(0, -1)
+  const first = g.noises.findLast((n) => n.name === '足音')!
+  expect(footprint(first)).toBeCloseTo(-Math.PI / 2)
+  for (let i = 0; i < 12; i++) walk(0, -1)
+  sound(g, g.player, '落水', 4)
+  walk(1, 0)
+  const second = g.noises.findLast((n) => n.name === '足音')!
+  expect(footprint(second)).toBe(0)
+  expect(second.tick - first.tick).toBe(13)
+  const h = parse(JSON.stringify(g))
+  expect(h.noises).toEqual(g.noises)
+  expect(h.noises.every((n) => footprint(n) === undefined)).toBe(true)
+  walk(1, 0)
+  step(h, {
+    x: 1,
+    y: 0,
+    aim: { ...h.player, x: h.player.x + 2 },
+    guard: false,
+    push: false,
+    attack: false,
+    run: false,
+  })
+  expect(h.actors).toEqual(g.actors)
+  g.weather = '晴れ'
+  for (let i = 0; i < 12; i++) walk(-1, 0)
+  g.weather = '雨'
+  const dry = g.noises.findLast((n) => n.name === '足音')!
+  expect(footprint(dry)).toBeUndefined()
+  expect(footMaterial(g, dry)).toBe('earth')
+  expect(footMaterial(g, { ...dry })).toBe('mud')
+  Object.assign(g.player, { x: 588, y: 1508.5 })
+  for (let i = 0; i < 13; i++) walk(0, -1)
+  const last = g.noises.findLast((n) => n.name === '足音')!
+  expect(last.tick).toBe(52)
+  expect(footprint(last)).toBeUndefined()
+})
+
+test('22B　雨樋の飛沫は格子越しに届く音や再開した時の記録からは作らない', () => {
+  const g = rain()
+  g.weather = '晴れ'
+  const grate = g.props.find((p) => p.kind === 'facility' && p.name === '鐘楼の格子')!
+  const below = grate.to!
+  sound(g, grate, '落水', 12)
+  expect(g.noises.map((n) => n.floor)).toEqual([0, below.floor])
+  const p = new Paint()
+  function count(world: Game, at: Pos) {
+    const c = camera(at)
+    Object.assign(world.player, { x: at.x, y: at.y, floor: at.floor })
+    p.start(c, world.tick / 30)
+    weather(p, world, c, [], [])
+    return p.count
+  }
+  expect(count(g, grate)).toBeGreaterThan(0)
+  const loaded = parse(JSON.stringify(g))
+  expect(loaded.noises).toEqual(g.noises)
+  expect(count(loaded, grate)).toBe(0)
+  expect(count(g, below)).toBe(0)
 })

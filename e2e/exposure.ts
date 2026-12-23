@@ -1,6 +1,8 @@
 import { height as ground } from '../src/world/elevation'
 import { type RecordPair, monitor, readPixels } from './frames'
 import { start } from '../src/game/simulation'
+import { sound } from '../src/game/model'
+import { tread } from '../src/game/traces'
 import { actions } from '../src/game/life'
 import { covered } from '../src/world/rain'
 import { stack } from '../src/game/catalog'
@@ -114,14 +116,17 @@ export function exposure(record?: RecordPair) {
     g.noises = []
     spills.push(differenceAt(capture('P05-control-' + Number(open)), after, hit.x, hit.y))
   }
-  function tread(y: number) {
+  function footprint(y: number) {
     g.noises = []
     const before = capture('P05-before-' + y)
-    g.noises = [{ x: 588, y, floor: 0, name: '足音', radius: 4, tick: g.tick - 9 }]
+    const at = { x: 588, y, floor: 0 }
+    const noise = sound(g, at, '足音', 4)
+    noise.tick -= 9
+    tread(g, noise, { ...at, y: y + 1 })
     return differenceAt(before, capture('P05-tread-' + y), 588, y)
   }
-  const mud = tread(1510)
-  const stone = tread(1507.6)
+  const mud = footprint(1510)
+  const stone = footprint(1507.6)
   g.noises = []
   Object.assign(g.player, { x: arcade.x - 1, y: arcade.y })
   g.tick = 7

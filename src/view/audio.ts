@@ -1,16 +1,16 @@
-import { floorMaterial } from '../world/surface'
+import { footMaterial as footing } from '../game/traces'
 import { restSpeed } from './motion'
 import { footfalls, footfallCaption } from './footfalls'
 import { windPhase, gust as windStrength } from '../game/sky'
 import { throughGrate } from '../world/grate'
 import { audibility } from '../world/acoustics'
-import { caller, distance, type Actor, type Game, type Noise, type Pos } from '../game/model'
+import { caller, distance, type Actor, type Game, type Noise } from '../game/model'
 import { shallows } from '../game/shore'
 import { attackVoice } from '../game/combat'
 import { covered } from '../world/rain'
 import { nearby } from '../world/space'
 import { bearing } from './direction'
-import { weatherBed, playEffect, Voices, type Footing } from './sound'
+import { weatherBed, playEffect, Voices } from './sound'
 
 function mixer() {
   const context = new AudioContext()
@@ -134,12 +134,7 @@ function adjust(param: AudioParam, target: number, at: number) {
   param.setTargetAtTime(target, at, target ? 0.08 : 0.008)
 }
 
-// 伝播の半径は変えず、描画された足場から発音時の材質だけを選ぶ。
-export function footing(g: Game, p: Pos): Footing {
-  const surface = floorMaterial(g, p)
-  if (surface !== 'earth') return surface
-  return g.weather === '雨' && !covered(g, p) ? 'mud' : 'earth'
-}
+export { footing }
 
 function volumeAt(g: Game, n: Noise) {
   // 上空からの翼の音は低い地上の壁を越える。地下へは届かせない。
