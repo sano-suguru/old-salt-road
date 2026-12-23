@@ -272,7 +272,7 @@ export function harvestLoad(p: Prop) {
   return `${p.name}　${info.name}×${count}　${(info.grams * count) / 1000} kg${hands}`
 }
 
-// 作中の時刻で知らせる。調べる一覧を開いたまま日付が進んでも表示は変わらない。
+// 収穫できる日と時刻を知らせる。収穫できるようになったら案内を消す。
 export function harvestHint(g: Game, p: Prop) {
   if (!p.ready || p.ready <= g.time || p.hp <= 0) return undefined
   if (p.kind !== 'fish' && p.kind !== 'field' && (!gather[p.kind] || p.name === '流木'))

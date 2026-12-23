@@ -194,6 +194,10 @@ label {
   gap: 0.35rem;
   margin: 0.75rem 0;
 }
+/* カーソルの下で操作が変わる。文字と地の明暗を一度に切り替える。 */
+.examine button {
+  transition: none;
+}
 .water-note {
   display: block;
   font-size: 0.8em;
