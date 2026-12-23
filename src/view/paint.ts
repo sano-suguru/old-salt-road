@@ -47,6 +47,35 @@ export const tone = (c: number, v: number) =>
   (Math.min(255, (c >> 16) * v) << 16) |
   (Math.min(255, ((c >> 8) & 255) * v) << 8) |
   Math.min(255, (c & 255) * v)
+// 炎や血など、材の古さに関係しない面。
+const lit = new Set<number>([
+  mat.water,
+  mat.ring,
+  mat.glow,
+  mat.warning,
+  mat.flame,
+  mat.smoke,
+  mat.wick,
+  mat.blood,
+])
+const stained = new Map<number, number>()
+// 鮮やかな色ほど灰色へ寄せ、明るい漆喰ほど強く沈める。灯りの下で材の違いは残す。
+export function grime(c: number, wear: number) {
+  const key = c + (Math.round(wear * 32) << 24)
+  const old = stained.get(key)
+  if (old !== undefined) return old
+  const r = c >> 16,
+    g = (c >> 8) & 255,
+    b = c & 255
+  const l = r * 0.3 + g * 0.59 + b * 0.11
+  const rich = (Math.max(r, g, b) - Math.min(r, g, b)) / 255
+  const fade = Math.min(0.88, 0.46 + wear * 0.16 + rich * 0.4),
+    dim = Math.max(0.2, 1.02 - wear * 0.18 - (l / 255) * 0.34)
+  const mix = (v: number, k: number) => Math.round((v * (1 - fade) + l * k * fade) * dim)
+  const out = (mix(r, 1.05) << 16) | (mix(g, 0.98) << 8) | mix(b, 0.88)
+  stained.set(key, out)
+  return out
+}
 export class Paint extends Batch {
   air: Paint | undefined
   cover: import('./canopy').Cover | undefined
@@ -69,6 +98,42 @@ export class Paint extends Batch {
   simple = false
   used = 0
   lightLimit = 0
+  // 煤と雨で古びた程度。0なら材の色をそのまま使う。
+  wear = 0
+  // 東西を向く家は、南北を向く家として組んだ形を家の中心で四分の一回して置く。
+  spin: { x: number; y: number } | undefined
+  turn(h: { x: number; y: number }) {
+    this.spin = { x: h.x, y: h.y }
+    const { cos, sin } = this
+    this.cos = sin
+    this.sin = -cos
+  }
+  unturn() {
+    this.spin = undefined
+    const { cos, sin } = this
+    this.cos = -sin
+    this.sin = cos
+  }
+  override quad(
+    x: number,
+    y: number,
+    z: number,
+    ax: number,
+    ay: number,
+    az: number,
+    bx: number,
+    by: number,
+    bz: number,
+    c: number,
+    m = 0,
+    u = 1,
+    v = 1,
+  ) {
+    if (this.wear && !lit.has(m)) c = grime(c, this.wear)
+    const s = this.spin
+    if (s) super.quad(s.x + y - s.y, s.y - x + s.x, z, ay, -ax, az, by, -bx, bz, c, m, u, v)
+    else super.quad(x, y, z, ax, ay, az, bx, by, bz, c, m, u, v)
+  }
   start(camera: Camera, t: number, g?: Game) {
     this.cover = undefined
     this.world = g
@@ -84,6 +149,7 @@ export class Paint extends Batch {
     this.seconds = t
     this.lamps.fill(0)
     this.used = 0
+    this.wear = 0
     this.lightLimit = limit[camera.low || (camera.level ?? 0) >= 3 ? 'low' : 'normal'].lights
   }
   // 負の強さは揺れる炎の位相。暗い所ほど揺れが分かる程度の幅に留める。
@@ -97,6 +163,12 @@ export class Paint extends Batch {
     radius = 5 + Math.min(1.4, v < 0 ? 0.92 - v * 0.08 : v) * 4,
   ) {
     if (!this.lightLimit) return
+    const s = this.spin
+    if (s) {
+      const u = s.x + y - s.y
+      y = s.y - x + s.x
+      x = u
+    }
     if (held && this.world) {
       const hand = heldSource(this.world, x, y)
       x = hand.x

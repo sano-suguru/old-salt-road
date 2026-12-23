@@ -145,7 +145,7 @@ export function threshold(p: Paint, h: House, front: number, cut: boolean) {
     for (let j = 0; j < reach * 5; j++) {
       const b = noise(x + j, y + i) * 0.29 + 0.24
       const u = a + dir * ((0.19 * j) / (reach * 5) + (j % 2 ? 0.145 : -0.12))
-      const c = j % 3 ? 0x667529 : 0x93a242
+      const c = j % 3 ? 0x4d4834 : 0x6b644b
       p.quad(
         u - 0.5 * b,
         v + front * 0.058,

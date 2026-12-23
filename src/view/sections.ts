@@ -1,5 +1,5 @@
 import { vertexHeight } from '../world/elevation'
-import type { Paint } from './paint'
+import { grime, type Paint } from './paint'
 import { mat } from './palette'
 import { bakeVolume, glossy, grade, textured, type Volume } from './volume'
 
@@ -74,7 +74,7 @@ function harden(cells: Uint32Array, w: number, d: number, h: number, axis: Point
       m = c >>> 24
     const [u, v] = !cells[i + row] ? [x, y] : !cells[i + w] || !cells[i - w] ? [x, z] : [y, z]
     const gloss = m === mat.stone || m === mat.tile ? 1 : m === mat.wood || m === mat.boards ? 0 : 1
-    ink[i] = glossy(grade(textured(c & 0xffffff, m, u, v)) || 1, gloss)
+    ink[i] = glossy(grade(grime(textured(c & 0xffffff, m, u, v), 0.8)) || 1, gloss)
   }
   return bakeVolume(w, d, h, 1 / 16, axis, ink)
 }
@@ -92,6 +92,12 @@ export function imprint(
   const sx = fit ? fit.w / w : 1,
     sy = fit ? fit.h / h : 1,
     sz = fit ? fit.top / top : 1
+  if (p.spin) {
+    const u = p.spin.x + y - p.spin.y
+    y = p.spin.y - x + p.spin.x
+    x = u
+    angle -= Math.PI / 2
+  }
   const a = Math.cos(angle),
     b = Math.sin(angle)
   p.volumes.put(model.volume, [

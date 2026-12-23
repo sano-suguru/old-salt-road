@@ -59,7 +59,7 @@ export function track(
     const u = dx / span,
       v = dy / span,
       r = noise(prev.x, prev.y),
-      w = (cart ? 2.9 : 1.86) * (0.88 + 0.27 * r)
+      w = (cart ? 2.9 : 1.86) * (0.96 + 0.42 * r)
     // 教会下の坂は2 mで勾配が折れる。前後の区間をまたぐと車輪跡が土に潜る。
     const overlap =
       p.hills && Math.abs(prev.x - 581) < 5 && Math.abs(prev.y - 1510) < 2 ? 0.018 : 0.51
@@ -73,7 +73,7 @@ export function track(
       -2 * v * w,
       2 * u * w,
       0,
-      cart ? 0xffffff : 0xc7bda9,
+      cart ? 0xe6dccf : 0xb5a998,
       mat.road,
       (span + overlap * 2) / 8,
       5.8 / 8,
@@ -86,7 +86,8 @@ export function track(
           ay = next.y + next.ny * side * 0.72 - oy,
           shade = noise(ox * 7, oy * 3),
           stretch = shade < 0.16 ? 0.77 : 1.02,
-          width = 0.106 + shade * 0.084
+          width = 0.09 + shade * 0.17
+        if (noise(oy * 5, ox * 2) < 0.24) continue
         p.quad(
           ox + (v * width) / 2,
           oy - (u * width) / 2,
@@ -97,7 +98,7 @@ export function track(
           -v * width,
           u * width,
           0,
-          shade < 0.16 ? 0x967347 : shade < 0.74 ? 0x815939 : 0x6e5036,
+          shade < 0.16 ? 0x5a4c3d : shade < 0.74 ? 0x332c26 : 0x2a2521,
           mat.plaster,
         )
         if (shade < 0.39)
@@ -107,7 +108,7 @@ export function track(
             -0.036,
             0.27 + shade,
             0.074,
-            0xc5a365,
+            0x2c3133,
             0,
             Math.atan2(ay, ax),
           )

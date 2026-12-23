@@ -1,7 +1,8 @@
 import { layout } from './layouts'
 import { crateSlots, description, stack } from '../game/catalog'
 import { region, type House, type Kind, type Prop } from '../game/model'
-import { centre, crossings } from './terrain'
+import { crossings } from './terrain'
+import { depthOf, frontWidth, lotPoint, sideways, streetPoint } from './frontage'
 
 type Draw = (id: string, purpose: string, index?: number) => number
 type Put = (kind: Kind, name: string, x: number, y: number, w: number, h: number) => Prop
@@ -323,7 +324,6 @@ export function guarantees(home: House, first: boolean): readonly string[] {
 
 export function furnish(
   home: House,
-  front: number,
   first: boolean,
   state: Condition,
   put: Put,
@@ -335,8 +335,17 @@ export function furnish(
   const start = id === 'D-h0'
   const spec = rooms[name]!
   const side = start || !spec.entrance || draw(id, 'cupboard') < 0.5 ? 1 : -1
+  // 間取りは間口7 m、奥行き7 mを基準に組む。広い家では壁際の家具を壁へ寄せる。
+  const turned = sideways(home)
+  const wide = spec.entrance ? Math.min(0.5, (frontWidth(home) - 7) / 2) : 0,
+    deep = spec.entrance ? (depthOf(home) - 7) / 2 : 0
   function place(kind: Kind, label: string, x: number, y: number, w: number, h: number) {
-    const p = put(kind, label, home.x + side * x, home.y + front * y, w, h)
+    // 部屋の中央から手が届く範囲までしか離さない。
+    const push = Math.abs(x) > 1.8 ? Math.max(0, Math.min(wide, 1.95 + w / 2 - Math.abs(x))) : 0
+    const across = side * (x + Math.sign(x) * push),
+      depth = y + (Math.abs(y) > 1.4 ? Math.sign(y) * deep : 0)
+    const spot = lotPoint(home, across, depth)
+    const p = put(kind, label, spot.x, spot.y, turned ? h : w, turned ? w : h)
     p.house = id
     return p
   }
@@ -553,17 +562,15 @@ function rowsOfFour<T extends Plot>(homes: T[]): T[][] {
 export function stockBlocks<T extends Plot>(homes: T[]): T[][] {
   if (!homes.length) return []
   const area = region(homes[0]!.home)
-  const town = centre(area)
-  const street = (h: House) => h.y - Math.sign(h.y - town.y) * 8
   function span(a: T[], b: T[]) {
     if (a.length + b.length > 4) return Infinity
     let far = 0
     for (const { home: p } of a)
       for (const { home: q } of b) {
         if (area === 'D' && west(p) !== west(q)) return Infinity
-        const across = Math.abs(street(p) - street(q))
-        if (across > 34) return Infinity
-        far = Math.max(far, across + Math.abs(p.x - q.x))
+        const a = streetPoint(p),
+          b = streetPoint(q)
+        far = Math.max(far, Math.abs(a.x - b.x) + Math.abs(a.y - b.y))
       }
     return far
   }

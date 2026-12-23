@@ -1,4 +1,5 @@
 import type { Land, Pos, Prop } from '../game/model'
+import { relief, uneven } from './relief'
 import { terrainVersion } from './version'
 
 // 谷を横切る測線。各行の左は南北座標、右は西から東へ順に測った標高（m）。
@@ -42,6 +43,9 @@ for (let j = 1; j < levels.length; j++) {
 // 16mごとの測点間は1m格子の頂点でも足元でも同じ双一次補間。
 // 教会と施療棟の敷地は川岸の上の段丘。粉屋、詰所との境に短い登りがある。
 export function height(x: number, y: number) {
+  return valley(x, y) + relief(x, y)
+}
+function valley(x: number, y: number) {
   if (y <= 1664 && (y >= 1472 || (x < 640 && y >= 1312))) {
     if (x <= 580 || x >= 640 || y <= 1456 || y >= 1520) return 0
     return (
@@ -69,7 +73,7 @@ export function height(x: number, y: number) {
 // 炭焼き林はy=608の測線まで7 mの平場。描画用の単精度頂点は
 // そのまま同じ高さを使い、地形に接する判定は従来の倍精度内挿を保つ。
 export function vertexHeight(x: number, y: number) {
-  return x <= 640 && y >= 304 && y <= 608 ? 7 : height(x, y)
+  return x <= 640 && y >= 304 && y <= 608 ? 7 + relief(x, y) : height(x, y)
 }
 export function altitude(g: Land, p: Pos) {
   return !p.floor && (g.generatorVersion ?? 0) >= terrainVersion ? height(p.x, p.y) : 0
@@ -85,6 +89,7 @@ export function pitch(g: Land, a: Pos, b: Pos & { z?: number }) {
 // 低地の平場だけが見える場合は、地表と全ての小物の頂点を触らずに済む。
 // 余白、光源と影の参照先を含む半径を渡す。
 export function lowland(x: number, y: number, r: number) {
+  if (uneven(x, y, r)) return false
   if (y + r > 1664 || y - r < 1312) return false
   if (x + r <= 580) return true
   if (x - r < 640) return false

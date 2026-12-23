@@ -4,7 +4,7 @@ import type { Prop } from '../game/model'
 import { type Paint, beam, wood, oak, cream, rock, iron, tau, tone } from './paint'
 import { mat, noise } from './palette'
 
-const moss = 0x767b3a
+const moss = 0x514c3c
 
 // 片輪が空を向いたまま、道の外で荷台が横倒しになった。外れた方は塩袋のそば。
 function wheel(p: Paint, x: number, y: number, z: number, broken: boolean) {
@@ -133,7 +133,7 @@ function fence(p: Paint, b: Prop, cut: boolean) {
     const z = cut ? 0.32 : (tall ? 1.6 : 1.28) + r * 0.12
     const a = vertical ? Math.PI / 2 : 0
     p.box(u, v, 0, step, 0.42, z, 0x9a9580, mat.stone, a)
-    p.box(u, v, z, step - 0.018, 0.55, 0.145, r > 0.49 ? 0x9b9957 : 0xb4a98c, mat.plaster, a)
+    p.box(u, v, z, step - 0.018, 0.55, 0.145, r > 0.49 ? 0x666050 : 0xb4a98c, mat.plaster, a)
     if (r > 0.52) {
       for (const offset of [-0.28, 0, 0.28])
         p.box(
@@ -166,7 +166,7 @@ function grave(p: Paint, b: Prop) {
         0.011,
         0.69 + t * 0.13,
         0.32,
-        r > 0.43 ? 0x79613c : 0x797537,
+        r > 0.43 ? 0x79613c : 0x504a3a,
         mat.plaster,
         r * 0.08,
       )

@@ -25,6 +25,8 @@ import { foundry } from './furnace'
 import { Loads } from './goods'
 import { huntSigns } from './hunt'
 import { fragments } from './impacts'
+import { monument, tallness } from '../world/monuments'
+import { plots } from './ruins'
 import { inlets } from './inlets'
 import { Occlusion, slant } from './lighting'
 import { missiles } from './missiles'
@@ -153,6 +155,16 @@ export function compose(draw: (frame: Frame) => void) {
         )
           cut.add(b.id)
     for (const b of visible)
+      if (
+        b.kind === 'stone' &&
+        !b.floor &&
+        (b.name === '焼けた壁' || b.name === '焼け残った煙突') &&
+        obscures(p, player, b, 3)
+      )
+        cut.add(b.id)
+      // 高い石造りは、主人公の周りが見える幅だけ低く切る。
+      else if (monument(b) && obscures(p, player, b, tallness(b) * 1.05 + 1.5, 5)) cut.add(b.id)
+    for (const b of visible)
       if (scarp(b) && obscures(p, player, b, b.stage! * 0.015 + 0.8)) cut.add(b.id)
     const cot = sleepingBed(g)
     const bed =
@@ -221,6 +233,7 @@ export function compose(draw: (frame: Frame) => void) {
       huntSigns(bg, visible)
       if (grate) vault(bg, grate, visible, cut)
       if (arcade) cloister(bg, arcade, false)
+      if (!player.floor) plots(bg, g, origin, radius + 6)
       for (const h of homes) {
         building(bg, h, cut.has(h.id), g.weather === '雨', g.generatorVersion)
         // 外した屋根と壁も、影と室内の暗さには残す。
@@ -280,6 +293,7 @@ export function compose(draw: (frame: Frame) => void) {
       prop(layer, g, face, home, open, cut.has(b.id), cut)
       if (fixed && open && home && (b.kind === 'wall' || b.kind === 'window' || b.kind === 'stone'))
         prop(casters, g, face, home, false)
+      if (fixed && open && monument(b)) prop(casters, g, face, home, false)
       if (inspect && geometry(layer) > start) {
         if (b.kind === 'door') {
           if (b.hp > 0) meter.gate = !!b.open

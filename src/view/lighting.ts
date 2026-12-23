@@ -1,3 +1,4 @@
+import { monument } from '../world/monuments'
 import { scarp } from '../world/elevation'
 import type { Game, Prop } from '../game/model'
 import { inside, intercept, nearby } from '../world/space'
@@ -28,7 +29,8 @@ export function opaque(b: Prop) {
     (b.kind === 'wall' ||
       (b.kind === 'stone' &&
         (scarp(b) ||
-          /^(石壁|補修壁|坑道の岩盤|城壁|岩壁|棺の壁)$/.test(b.name) ||
+          monument(b) ||
+          /^(石壁|補修壁|坑道の岩盤|城壁|焼けた壁|焼け残った煙突|岩壁|棺の壁)$/.test(b.name) ||
           (b.floor < 0 && b.w * b.h > 0.6 && !b.name.includes('格子') && b.name !== '点検水路'))) ||
       (b.kind === 'window' && b.barred) ||
       (b.kind === 'door' && !b.open))

@@ -1,9 +1,10 @@
 import { terrainVersion } from '../world/version'
 import { altitude, rise as climb, scarp } from '../world/elevation'
+import { monument } from '../world/monuments'
 import { covered } from '../world/rain'
 import { lintel } from './pins'
 import { elevation, postHeight, roofSections, wallTop } from './roofline'
-import { blocked, gap, intercept, isChannel, nearby } from '../world/space'
+import { blocked, gap, intercept, isChannel, nearby, waistHigh } from '../world/space'
 import { distance, pos, type Land, type Pos, type Prop } from './model'
 
 // 表示上カットした屋根も遮蔽判定に使う。既存の屋根と増築した屋根を分けて扱う。
@@ -71,7 +72,7 @@ const tops: Partial<Record<Prop['kind'], number>> = {
   stone: 2.6,
 }
 function top(b: Prop) {
-  return scarp(b) ? b.stage! / 100 : tops[b.kind]
+  return scarp(b) || monument(b) ? b.stage! / 100 : tops[b.kind]
 }
 // 降下区間のうち、胴の下端が部材の頂部を下回った部分だけを検査。
 // 巡航の高さなら北塔の壁の上を通過できる。
@@ -176,7 +177,9 @@ export function traceShot(g: Land, from: Pos, to: Pos, z0: number, z1: number) {
           ? postHeight(b)
           : isChannel(b)
             ? 0.385
-            : top(b)
+            : waistHigh(b)
+              ? 0.9
+              : top(b)
     if (!rim) continue
     const base = climb(g, from, b),
       high = rim + base

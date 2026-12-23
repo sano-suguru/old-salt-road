@@ -3,7 +3,9 @@ import design from '../../data/design.json'
 import { type Actor, type House, type Land, type Pos, distance, pos } from '../game/model'
 import { InvalidLayout } from './alternative'
 import { barrier, blocked, inside, nearby } from './space'
-import { at, centre } from './terrain'
+import { at } from './terrain'
+import { line } from './line'
+import { depthOf, fromLot, frontWidth, lotAngle, lotPoint } from './frontage'
 import { worldRoll } from './random'
 import { gatheringVersion, villageVersion } from './version'
 
@@ -36,7 +38,6 @@ export function clusters(g: Land, seed: number, residents: Actor[]) {
         { center: site('開いた墓'), members: [dead(2), dead(3)] },
       )
     }
-    const { y } = centre(area)
     const streets = g.houses
       .filter(
         (h) =>
@@ -57,10 +58,9 @@ export function clusters(g: Land, seed: number, residents: Actor[]) {
       if (groups.length >= 2 && h.history !== 'raid') continue
       const n = Math.min(5, Math.ceil(count / 2) - next)
       const points: Pos[] = []
-      const side = Math.sign(y - h.y)
       for (const [i, offset] of [-3.75, 2.5, -1.8, 4.6, 0.9].entries()) {
         const d = 5.4 + roll(h.id, 'steps', i) * 1.33
-        const point = at(h.x + offset + roll(h.id, 'scatter', i) * 0.6, h.y + side * d)
+        const point = lotPoint(h, offset + roll(h.id, 'scatter', i) * 0.6, d)
         if (
           !apart(point, groups) ||
           inside(g, point) ||
@@ -99,7 +99,7 @@ export function checkClusters(groups: Group[]) {
 // 戸の外の一点から見たときに、屋内と通りの全員が一列に重ならないよう
 // 土間の続き、軒先、壁の陰へ振り分ける。内側・向かいの戸が騒がしいほど脇へ寄る。
 function placements(h: House, busy: number, draw: number): [number, number][] {
-  const side = h.w / 2 + 1.15
+  const side = frontWidth(h) / 2 + 1.15
   if (busy >= 2)
     return [
       [1.45, 4.8],
@@ -149,11 +149,12 @@ function placements(h: House, busy: number, draw: number): [number, number][] {
   ]
 }
 
-// 角に立てても追跡できない袋小路を避ける。道の中央まで0.5 m刻みで調べる。
-export function toRoad(g: Land, p: Pos, y: number) {
-  const n = Math.max(1, Math.ceil(Math.abs(p.y - y) * 2))
+// 角に立てても追跡できない袋小路を避ける。家の向きに沿って、通りの中心まで0.5 m刻みで調べる。
+export function toRoad(g: Land, h: House, p: Pos, street = h.reach ?? 8) {
+  const { across, depth } = fromLot(h, p)
+  const n = Math.max(1, Math.ceil(Math.abs(depth - street) * 2))
   for (let i = 0; i <= n; i++)
-    if (blocked(g, at(p.x, p.y + ((y - p.y) * i) / n), 0.48)) return false
+    if (blocked(g, lotPoint(h, across, depth + ((street - depth) * i) / n), 0.48)) return false
   return true
 }
 
@@ -175,14 +176,15 @@ function arrange(
   others: Group[],
   rooms: ReadonlyMap<House, number>,
 ) {
-  const front = Math.sign(centre(h.id[0]!).y - h.y)
-  const door = at(h.x, h.y + front * (h.h / 2 + 0.7))
-  const facing = inside(g, at(h.x, h.y + 16 * front))
+  const street = h.reach ?? 8,
+    half = depthOf(h) / 2
+  const door = lotPoint(h, 0, half + 0.7)
+  const facing = inside(g, lotPoint(h, 0, street * 2))
   const busy = (house: House) => (house.history === 'raid' ? (rooms.get(house) ?? 0) : 0)
   const count = busy(h) + (facing && !barrier(g, h, facing, 'sight') ? busy(facing) : 0)
   const steps = placements(h, count, gatherRoll(seed, h, 'pattern'))
   // 片側を石垣や設備が塞ぐときは、反対側で空いた位置を軒と路肩から補う。
-  const edge = h.w / 2 + 1.35
+  const edge = frontWidth(h) / 2 + 1.35
   const extra: [number, number][] = [
     [1.5, 4.95],
     [-edge, 1.3],
@@ -202,10 +204,11 @@ function arrange(
     const spots: Pos[] = []
     const options = side === first ? steps : steps.concat(extra)
     for (const [i, [x, y]] of options.entries()) {
-      if (!spots.length && y < h.h / 2) continue
-      const p = at(
-        h.x + side * (x + (gatherRoll(seed, h, 'across', i) - 0.5) * 0.65),
-        h.y + front * (y + (gatherRoll(seed, h, 'depth', i) - 0.5) * 0.65),
+      if (!spots.length && y < half) continue
+      const p = lotPoint(
+        h,
+        side * (x + (gatherRoll(seed, h, 'across', i) - 0.5) * 0.65),
+        y + (gatherRoll(seed, h, 'depth', i) - 0.5) * 0.65,
       )
       const radius = distance(p, h)
       if (
@@ -219,7 +222,7 @@ function arrange(
         nearby(g, p, 0.75).some((b) =>
           ['door', 'stairs', 'bell', 'cart', 'boat', 'facility'].includes(b.kind),
         ) ||
-        !toRoad(g, p, h.y + front * 8)
+        !toRoad(g, h, p)
       )
         continue
       spots.push(p)
@@ -231,15 +234,13 @@ function arrange(
       Object.assign(a, p, { home: pos(p) })
       if (a.combat?.prone) continue
       // 屋内の仲間へ向く一体。脇で壁を見つめるだけの個体は、通りの方を向く。
-      if (j === 0 && busy(h)) a.angle = Math.atan2(h.y + (front * h.h) / 2 - p.y, h.x - p.x)
+      const { across, depth } = fromLot(h, p)
+      if (j === 0 && busy(h)) a.angle = lotAngle(h, -across, half - depth)
       else if (
-        Math.abs(p.y - h.y) < h.h / 2 &&
+        Math.abs(depth) < half &&
         barrier(g, p, at(p.x + Math.cos(a.angle) * 2.4, p.y + Math.sin(a.angle) * 2.4), 'sight')
       ) {
-        a.angle = Math.atan2(
-          front * 7,
-          Math.sign(p.x - h.x) * (1 + gatherRoll(seed, h, 'watch', j) * 4),
-        )
+        a.angle = lotAngle(h, Math.sign(across) * (1 + gatherRoll(seed, h, 'watch', j) * 4), 7)
       }
     }
     return true
@@ -256,13 +257,13 @@ function split(g: Land, seed: number, groups: Group[], rooms: ReadonlyMap<House,
     if (local.length >= 4) continue
     const donors = local.filter((q) => q.members.length === 5)
     if (donors.length < 2) continue
-    const road = centre(regionId).y
+    const roads = g.roads.filter((r) => r.cart).map((r) => line(r.points))
     const candidates = g.houses
       .filter(
         (h) =>
           h.id.startsWith(regionId + '-h') &&
           (h.history === 'raid' || (h.history === 'moved' && rooms.has(h))) &&
-          Math.abs(h.y - road) > 8 &&
+          !roads.some((r) => r.near(h, 8.5)) &&
           distance(g.spawn, h) >= 32 &&
           !lodging.some(([, id]) => id === h.id) &&
           !reserved.some((a) => distance(h, a) < 23) &&

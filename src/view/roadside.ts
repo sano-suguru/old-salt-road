@@ -263,7 +263,7 @@ export function windbreak(p: Paint, g: Land, b: Prop) {
         0.33 + n * 0.41,
         0.26,
         0.063 + n * 0.041,
-        tone(0x718037, 0.76 + n * 0.39),
+        tone(0x54503c, 0.76 + n * 0.39),
         mat.plaster,
       )
       box(
@@ -584,7 +584,7 @@ function outcrop(p: Paint, b: Prop, cut: boolean) {
   const forest = b.name === '苔むした岩稜'
   const gully = noise(Math.floor(b.y / 11), 42)
   const base = tone(forest ? 0x6b6a5c : 0x805f53, 0.76 + gully * 0.54)
-  const vein = forest ? 0x798634 : 0x478578
+  const vein = forest ? 0x58533d : 0x478578
   const key = Math.round(b.y * 10)
   const count = 3 + Math.floor(noise(key, 77) * 3)
   const width = b.h / count
@@ -685,7 +685,7 @@ function outcrop(p: Paint, b: Prop, cut: boolean) {
             z,
             size * (1.1 - i * 0.11),
             size * 0.75,
-            tone(0x557332, 0.72 + i * 0.16),
+            tone(0x4c4a36, 0.72 + i * 0.16),
             mat.leaf,
           )
         }

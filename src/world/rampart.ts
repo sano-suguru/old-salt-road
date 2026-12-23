@@ -12,8 +12,8 @@ const town = centre('B')
 const gateY = town.y + 20
 const wallY = town.y + 14
 const turn = 9
-const edge = 106
-const gaps = [35, 77]
+const edge = 61
+const gaps = [35]
 const sides = [-1, 1]
 export function rampart(g: Land, seed: number) {
   for (const side of sides) {
@@ -23,7 +23,8 @@ export function rampart(g: Land, seed: number) {
       g.props.push({
         ...at(x(u), y),
         kind: 'stone',
-        name: '石壁',
+        name: '城塞の壁',
+        stage: 480,
         id: 'B-rampart-' + side + '-' + serial++,
         w,
         h,
@@ -39,7 +40,7 @@ export function rampart(g: Land, seed: number) {
       const stop = next === edge ? edge : next - 0.65
       const count = Math.ceil((stop - start) / 6)
       const w = (stop - start) / count
-      for (let i = 0; i < count; i++) stone(start + (i + 0.5) * w, wallY, w, 0.7)
+      for (let i = 0; i < count; i++) stone(start + (i + 0.5) * w, wallY, w, 0.9)
       start = next + 0.65
     }
   }

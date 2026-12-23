@@ -31,11 +31,15 @@ export function shoot(visit: Visit) {
         ? { x: 1319, y: 1391, floor: 0 }
         : id === 'start'
           ? g.spawn
-          : (g.props.find((b) => b.id === id) ?? g.actors.find((a) => a.id === id))
+          : id === 'at'
+            ? { x: 0, y: 0, floor: 0 }
+            : (g.props.find((b) => b.id === id) ??
+              g.actors.find((a) => a.id === id) ??
+              g.houses.find((h) => h.id === id))
     if (!origin) throw Error('対象がない ' + id)
     const x = origin.x + dx,
       y = origin.y + dy,
-      floor = origin.floor
+      floor = visit.floor ?? origin.floor
     if (blocked(g, { x, y, floor }))
       throw Error('指定位置に立てない ' + id + '　@東,南で位置を変えてください')
     Object.assign(g.player, { x, y, floor, angle: (visit.face * Math.PI) / 180 })

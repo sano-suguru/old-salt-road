@@ -29,7 +29,7 @@ function ledge(p: Paint, x: number, y: number, d: number, w: number, h: number) 
     j,
     [i[0] - 0.14, i[1] + 0.11 * d, i[2] + 0.06],
     [j[0] - 0.09, j[1] + 0.16 * d, j[2] + 0.03],
-    0x869043,
+    0x5f5a46,
   )
 }
 
@@ -103,7 +103,7 @@ function mouth(p: Paint, x: number, y: number, d: number, woods: boolean, low: b
     const u = x + (r - 0.5) * 12 * scale,
       v = y + d * (1.7 - n * (1.5 + 4.7 * r))
     const w = (1.2 - n * 0.54) * 1.96
-    p.ground(u, v, -0.007, w, w * 0.87, n > 0.42 ? 0x68703a : 0x655940, mat.leaf, n)
+    p.ground(u, v, -0.007, w, w * 0.87, n > 0.42 ? 0x4a4638 : 0x655940, mat.leaf, n)
     if (n < 0.7) flake(p, u, v, 0, 0.08 + 0.14 * r, n, 0x959177)
   }
   if (d > 0) source(p, x, y, woods)
@@ -117,7 +117,7 @@ function mouth(p: Paint, x: number, y: number, d: number, woods: boolean, low: b
       const u = x + s * (2.19 + 1.73 * n),
         v = y + d * (0.09 + noise(y, j) * reach)
       const h = (d > 0 ? 0.63 : 1.05) * (1 + n * 0.52)
-      p.rod(u, v, 0, 0.24, 0.07, h, 0.074, n < 0.67 ? 0x677737 : 0xb3a259)
+      p.rod(u, v, 0, 0.24, 0.07, h, 0.074, n < 0.67 ? 0x4f4b39 : 0xb3a259)
       if (n > 0.53) p.rod(u + 0.24, v + 0.07, h, 0.03, 0, 0.16, 0.115, 0x744522)
       if (j < 4) flake(p, x + s * (1.87 + n), v, 0, scale * (0.45 + n * 0.62), n, 0x817e70)
     }

@@ -100,11 +100,11 @@ export function wheat(p: Paint, b: Prop, time: number) {
     const h = (cut ? 0.14 : ripe ? 0.78 : 0.11 + growth * 0.61) * (0.82 + r * 0.3)
     const dx = wild ? u * 0.42 : 0.047 * (a - 0.25)
     const dy = wild ? v * 0.31 : 0.028
-    const stem = cut || ripe ? 0xb7893a : 0x759833
+    const stem = cut || ripe ? 0xb7893a : 0x646043
     p.rod(x, y, z, dx, dy, h, 0.062, tone(stem, 0.8 + 0.38 * a))
     if (cut) continue
     const fan = 0.11 + growth * 0.06
-    const leaf = ripe ? 0x97913d : 0x89bd40
+    const leaf = ripe ? 0x645b46 : 0x7d7853
     p.rod(
       x + dx * 0.33,
       y + dy * 0.33,
@@ -135,7 +135,7 @@ export function wheat(p: Paint, b: Prop, time: number) {
       dy,
       tip,
       0.129,
-      ripe ? tone(0xf4b345, 0.79 + a * 0.24) : 0xb1bb51,
+      ripe ? tone(0xf4b345, 0.79 + a * 0.24) : 0x7b7358,
     )
     p.rod(
       x + dx * 1.35 + 0.032,
@@ -145,7 +145,7 @@ export function wheat(p: Paint, b: Prop, time: number) {
       dy,
       tip * 0.61,
       0.064,
-      ripe ? tone(0xffe9a1, 0.91 + r * 0.11) : 0xc8d374,
+      ripe ? tone(0xffe9a1, 0.91 + r * 0.11) : 0x8b846c,
     )
   }
 }

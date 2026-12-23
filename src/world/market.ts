@@ -11,6 +11,8 @@ import {
 import { at, centre } from './terrain'
 import { addProp, blocked, inside, nearby, barrier } from './space'
 import { toRoad, type Group } from './clusters'
+import { line } from './line'
+import { depthOf, fromLot, frontWidth, lotAngle, lotPoint, sideways, streetPoint } from './frontage'
 import { lodging } from './shelter'
 import { worldRoll } from './random'
 import { yardVersion } from './version'
@@ -52,7 +54,8 @@ type Yard = {
   center: Pos
   mark: Prop
   want: string
-  front: number
+  // 家の正面を基準にした、この作業場の枠。空き地では中心だけがずれる。
+  lot: House
   spots: Pos[]
   rank: number
 }
@@ -64,19 +67,18 @@ function yard(
   g: Land,
   seed: number,
   h: House,
-  center: Pos,
+  lot: House,
+  placeId: string,
+  roads: ReturnType<typeof line>[],
   crowd: Actor[],
   local: Actor[],
 ): Yard | undefined {
   const regionId = h.id[0]!
-  const town = centre(regionId)
-  const cx = center.x
-  const front = Math.sign(town.y - center.y)
-  const field = cx !== h.x || center.y !== h.y
-  const placeId = field ? h.id + (cx > h.x ? '-east' : cx < h.x ? '-west' : '-back') : h.id
+  const center = pos(lot)
+  const field = lot !== h
   const roll = (purpose: string, index = 0) =>
     worldRoll(seed, { version: yardVersion, regionId, placeId, purpose, index })
-  const edge = h.w / 2 + 1.25
+  const edge = frontWidth(h) / 2 + 1.25
   const job = trade(h)
   // 的を挟んで向かい合う稽古場と、同じ側に積み込む荷場では足取りが違う。
   const sites: [number, number][] = !field
@@ -124,12 +126,13 @@ function yard(
             [-4.52, 3.6],
           ]
   const side = roll('wall') < 0.5 ? -1 : 1
-  const p = field ? center : at(cx + side * (h.w / 2 - 1.15), h.y + front * 4.5)
+  const p = field ? center : lotPoint(h, side * (frontWidth(h) / 2 - 1.15), depthOf(h) / 2 + 1)
+  const turned = sideways(h)
+  const busy = (q: Pos, r: number) => roads.some((way) => way.near(q, r))
   if (
     blocked(g, p, field ? 1.25 : 0.48) ||
     inside(g, p) ||
-    Math.abs(p.x - town.x) <= 12 ||
-    Math.abs(p.y - town.y) <= 14 ||
+    busy(p, 9) ||
     control(g, p) ||
     local.some((a) => distance(p, a) < 1)
   )
@@ -140,23 +143,23 @@ function yard(
     name: scenes[job].name,
     kind: 'sign',
     hp: 1,
-    w: field ? 2.4 : 1.22,
-    h: field ? 1.55 : 0.65,
+    w: turned ? (field ? 1.55 : 0.65) : field ? 2.4 : 1.22,
+    h: turned ? (field ? 2.4 : 1.22) : field ? 1.55 : 0.65,
     house: h.id,
+    angle: lotAngle(lot, 0, 1),
     items: [],
   }
-  const outer =
-    regionId === 'E' && Math.max(Math.abs(cx - town.x), Math.abs(center.y - town.y)) > 70
+  const outer = regionId === 'E' && distance(center, centre(regionId)) > 45
   const spots: Pos[] = []
   for (const [i, [dx, dy]] of sites.entries()) {
-    const q = at(
-      cx + side * (dx + 0.52 * (roll('along', i) - 0.5)),
-      center.y + front * (dy + 0.52 * (roll('across', i) - 0.5)),
+    const q = lotPoint(
+      lot,
+      side * (dx + 0.52 * (roll('along', i) - 0.5)),
+      dy + 0.52 * (roll('across', i) - 0.5),
     )
     // 生成時に幹線の両軸を昼の視野へ入れない。入口から通りまでは正面を空ける。
     if (
-      Math.abs(q.x - town.x) <= 14 ||
-      Math.abs(q.y - town.y) <= 14 ||
+      busy(q, 11) ||
       distance(q, p) < 1.15 ||
       distance(q, center) > 9 ||
       distance(q, center) < 3 ||
@@ -165,7 +168,7 @@ function yard(
       crowd.some((a) => distance(a, q) <= 28) ||
       inside(g, q) ||
       control(g, q) ||
-      !toRoad(g, q, center.y + 8 * front)
+      !toRoad(g, lot, q)
     )
       continue
     spots.push(q)
@@ -180,7 +183,7 @@ function yard(
     mark,
     spots,
     center,
-    front,
+    lot,
     want: scenes[job].want,
     rank: -Math.log(1 - roll('trade')) / weight,
   }
@@ -200,9 +203,9 @@ function choose(g: Land, options: Yard[], total: number) {
       (p) => !picked.some((s) => s.spots.some((q) => distance(p, q) <= 28)),
     )
     if (open.length < 2) continue
-    const road = at(site.center.x, site.center.y + site.front * 8)
+    const road = streetPoint(site.lot)
     const head = open.findIndex((a) => !barrier(g, a, road, 'sight'))
-    if (head < 0 || !toRoad(g, site.mark, road.y)) continue
+    if (head < 0 || !toRoad(g, site.lot, site.mark)) continue
     if (head) open.unshift(open.splice(head, 1)[0]!)
 
     const spots = open.slice(0, left)
@@ -222,14 +225,14 @@ function assign(g: Land, sites: Yard[], pool: Actor[], facilities: Group[]) {
       const cost = (a: Actor) =>
         distance(a, p) +
         (n === 0 && a.name !== site.want ? 500 : 0) +
-        (site.h.id.startsWith('E') && Math.abs(a.x - town.x) <= 70 ? 225 : 0)
+        (site.h.id.startsWith('E') && distance(a, town) <= 45 ? 225 : 0)
       const a = pool.reduce((best, v) => (cost(v) < cost(best) ? v : best))
       pool.splice(pool.indexOf(a), 1)
-      const front = site.front
+      const { across, depth } = fromLot(site.lot, p)
       // 一人か二人が道を向き、残りは用具か作業仲間の方を向く。
-      const angle = (site.field ? n !== 1 && n !== 4 : n === 0 && Math.abs(p.y - site.h.y) > 4)
+      const angle = (site.field ? n !== 1 && n !== 4 : n === 0 && depth > 4)
         ? Math.atan2(site.mark.y - p.y, site.mark.x - p.x)
-        : Math.atan2(front * 6, (p.x - site.center.x) * 0.87)
+        : lotAngle(site.lot, across * 0.87, 6)
       Object.assign(a, p, { home: pos(p), angle })
       groups[i]!.members.push(a)
     }
@@ -275,6 +278,8 @@ export function yards(g: Land, seed: number, streets: Actor[], groups: Group[]) 
     )
     const crowd = [...assigned].filter((a) => a.id.startsWith(id + '-'))
     const sites: Yard[] = []
+    const ways = g.roads.map((r) => line(r.points))
+    const roads = ways.filter((_, i) => g.roads[i]!.cart)
     for (const h of g.houses) {
       if (
         !h.id.startsWith(id + '-') ||
@@ -284,30 +289,31 @@ export function yards(g: Land, seed: number, streets: Actor[], groups: Group[]) 
         protectedActors.some((a) => distance(h, a) < 23)
       )
         continue
-      const anchors = [pos(h), at(h.x - 14, h.y), at(h.x + 14, h.y)]
-      const rear = at(h.x, h.y + 17 * Math.sign(h.y - town.y))
-      const roadY = rear.y + 8 * Math.sign(town.y - rear.y)
-      if (
-        g.roads.some(
-          (r) =>
-            r.points.length === 2 &&
-            r.points[0]!.y === roadY &&
-            r.points[1]!.y === roadY &&
-            r.points[0]!.x <= h.x &&
-            r.points[1]!.x >= h.x,
-        )
-      )
-        anchors.push(rear)
-      for (const anchor of anchors) {
-        const cx = anchor.x
+      const step = frontWidth(h) / 2 + 9.5
+      // 家の前庭と、両隣と裏の空き地。空き地は表の通りか、裏の通りへ出られる所だけ。
+      const anchors: [string, House][] = [[h.id, h]]
+      for (const [key, across, depth] of [
+        ['west', -step, 0],
+        ['east', step, 0],
+        ['back', 0, -depthOf(h) / 2 - 10],
+      ] as const) {
+        const spot = lotPoint(h, across, depth)
+        const lot: House = { ...h, ...spot, w: 7, h: 7 }
+        let reach = 0
+        for (let d = 4; d <= 12 && !reach; d += 0.5)
+          if (ways.some((way) => way.near(lotPoint(lot, 0, d), 0.5))) reach = d
+        if (reach) anchors.push([h.id + '-' + key, { ...lot, reach }])
+      }
+      for (const [placeId, lot] of anchors) {
         if (
-          (cx !== h.x || anchor.y !== h.y) &&
-          (Math.abs(cx - town.x) > 98 ||
-            Math.abs(anchor.y - town.y) > 59 ||
-            distance(anchor, g.spawn) < 32 ||
-            protectedActors.some((a) => distance(anchor, a) < 23) ||
+          lot !== h &&
+          (distance(lot, town) > 98 ||
+            distance(lot, g.spawn) < 32 ||
+            protectedActors.some((a) => distance(lot, a) < 23) ||
             g.houses.some(
-              (other) => Math.abs(other.x - cx) < 10 && Math.abs(other.y - anchor.y) < 10,
+              (other) =>
+                Math.abs(other.x - lot.x) < other.w / 2 + 5.5 &&
+                Math.abs(other.y - lot.y) < other.h / 2 + 5.5,
             ))
         )
           continue
@@ -315,9 +321,11 @@ export function yards(g: Land, seed: number, streets: Actor[], groups: Group[]) 
           g,
           seed,
           h,
-          anchor,
-          crowd.filter((a) => distance(anchor, a) <= 37),
-          avoid.filter((a) => Math.abs(a.x - cx) < 11 && Math.abs(a.y - anchor.y) < 11),
+          lot,
+          placeId,
+          roads,
+          crowd.filter((a) => distance(lot, a) <= 37),
+          avoid.filter((a) => Math.abs(a.x - lot.x) < 11 && Math.abs(a.y - lot.y) < 11),
         )
         if (options) sites.push(options)
       }

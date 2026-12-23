@@ -120,8 +120,8 @@ export function bluff(p: Paint, g: Game, b: Prop, cut: boolean, hidden?: Readonl
           : wet
             ? 0x876947
             : 0x947d5e
-  const cap = copper ? 0x997962 : lime ? 0xa19c8a : moss ? 0x586d38 : wet ? 0x7c873e : 0x8d9747
-  const leaf = moss ? 0x325735 : wet ? 0x77802c : lime ? 0x858348 : 0x7b783c
+  const cap = copper ? 0x997962 : lime ? 0xa19c8a : moss ? 0x484636 : wet ? 0x595441 : 0x645e49
+  const leaf = moss ? 0x325735 : wet ? 0x544e39 : lime ? 0x585244 : 0x514b3c
   const prefix = b.id.slice(0, b.id.lastIndexOf('-') + 1)
   const key = Number(prefix.split('-')[2])
   const adjoining = nearby(g, b, radius + 0.1).filter((q) => q !== b && q.id.startsWith(prefix))

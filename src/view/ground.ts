@@ -122,7 +122,7 @@ export function land(p: Paint, g: Game, c: Camera, homes: House[], waves: Paint)
       }
       if (roadDistance < 1.52) {
         if (r < 0.18)
-          p.ground(x + r, y + s, 0, 0.08 + s * 0.15, 0.08, s > 0.4 ? 0xdcb67b : 0x79573c)
+          p.ground(x + r, y + s, 0, 0.08 + s * 0.15, 0.08, s > 0.4 ? 0x7a6d5b : 0x3b3129)
         continue
       }
       if (
@@ -135,7 +135,6 @@ export function land(p: Paint, g: Game, c: Camera, homes: House[], waves: Paint)
       const patch =
         noise((x + y) >> 2, (y - x) >> 3) * 0.74 + noise((x + 3 * y) >> 4, (y - 3 * x) >> 5) * 0.26
       const chance = noise(x + g.seed, y + 117)
-      if (chance > patch * (low ? 0.34 : 0.63) + 0.13) continue
       if (
         homes.some((h) => {
           const edge = h.name === '教会' || h.name === '施療棟' ? 3 : 0.15

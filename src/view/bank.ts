@@ -96,7 +96,7 @@ export function shore(p: Paint, x: number, y: number, template: number | undefin
       const bx = u + k * 0.69 - 0.33,
         by = v + t * 0.69 - 0.33,
         h = 0.31 + k * 0.72
-      p.rod(bx, by, -0.01, t * 0.26, 0.07, h, 0.068, t > 0.55 ? 0xb7aa56 : 0x7a8d42)
+      p.rod(bx, by, -0.01, t * 0.26, 0.07, h, 0.068, t > 0.55 ? 0x796f59 : 0x5d5944)
       if (k > 0.63) p.rod(bx + t * 0.26, by + 0.07, h - 0.04, 0.025, 0, 0.22, 0.098, 0x784529)
     }
   }

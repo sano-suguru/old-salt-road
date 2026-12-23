@@ -34,8 +34,8 @@ export function foliage(out: Uint8ClampedArray, size: number, layer: number) {
         y = (rush ? 3 : fern ? 5 : 7) + r * 6,
         bend = (x + base) * 0.5,
         knee = (15 + y) * 0.5 - (rush ? 0 : 2)
-      line(base, 15, bend, knee, bloom ? 0x607a28 : 0x7c776d)
-      line(bend, knee, x, y, bloom ? 0x89a433 : r < 0.45 ? 0xfaffdb : 0xc6cead)
+      line(base, 15, bend, knee, bloom ? 0x6c665a : 0x7c776d)
+      line(bend, knee, x, y, bloom ? 0x9a917f : r < 0.45 ? 0xefe9da : 0xc4bda9)
       if (fern)
         for (let j = 0; j < 4; j++) {
           const u = bend + ((x - bend) * j) / 4,
@@ -48,13 +48,13 @@ export function foliage(out: Uint8ClampedArray, size: number, layer: number) {
       for (let i = 0; i < 1 + (id % 3); i++) {
         const x = 3 + 4 * i + noise(id, i) * 2,
           y = 2 + noise(id + 39, i) * 5
-        line(8, 15, x, y, bloom ? 0x718336 : 0xccbc79)
+        line(8, 15, x, y, bloom ? 0x827a69 : 0xb9ab8c)
         if (rush || id >= 11) {
-          line(x, y + 3, x - 1, y, rush ? 0x9d5a37 : 0xffefa9)
+          line(x, y + 3, x - 1, y, rush ? 0x7d5a44 : 0xd8c9a4)
         } else {
-          dot(x + 1, y, 0xdedabc)
-          dot(x, y + 1, 0xa89578)
-          dot(x, y, 0xffffff)
+          // 花ではなく、黒ずんだ実の殻が残る。
+          dot(x, y + 1, 0x5b5145)
+          dot(x, y, 0x786c5c)
         }
       }
     }

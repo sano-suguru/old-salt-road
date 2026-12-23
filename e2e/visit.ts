@@ -15,8 +15,14 @@ function target(text: string) {
   const m = /^([A-Za-z0-9_-]+)(?:@([^,]+),([^,]+))?$/.exec(text)
   if (!m || m[1]!.length > 80) throw Error('対象はIDかID@東,南 ' + text)
   const id = m[1]!
-  const dx = number(m[2] ?? (id === 'start' || id === 'field' ? '0' : '-1.5'), -100, 100)
-  const dy = number(m[3] ?? '0', -100, 100)
+  // at は世界の座標をそのまま指定する。
+  const free = id === 'at'
+  const dx = number(
+    m[2] ?? (id === 'start' || id === 'field' ? '0' : '-1.5'),
+    free ? 0 : -100,
+    free ? 3072 : 100,
+  )
+  const dy = number(m[3] ?? '0', free ? 0 : -100, free ? 2048 : 100)
   return { id, dx, dy }
 }
 // 一緒に写す敵や住民。例: 歩く死者@2,1:90;元衛兵@3,0
@@ -63,12 +69,13 @@ export function visit(args: string[], draft = false) {
       wear: { type: 'string', default: '' },
       reveal: { type: 'boolean', default: false },
       low: { type: 'boolean', default: false },
+      floor: { type: 'string', default: '' },
     },
   })
   if (!positionals.length) throw Error('例　pnpm sketch D-town-0@4,1 D-town-1 --angle=30,210')
   const targets = positionals.map(target)
   const angles = list(v.angle, [30, 120, 210, 300])
-  const scales = list(v.scale, [20, 24, 32, 40, 64, 96])
+  const scales = list(v.scale, [10, 14, 20, 24, 32, 40, 64, 96])
   const max = draft ? 4 : 48
   if (targets.length * angles.length * scales.length > max) throw Error('一度に' + max + '画面まで')
   const job = (['従士', '弓兵', '工兵', '修道騎士'] as const).find((j) => j === v.job)
@@ -84,6 +91,7 @@ export function visit(args: string[], draft = false) {
     weather,
     hour: number(v.hour, 0, 23.999),
     low: v.low,
+    floor: v.floor ? number(v.floor, -2, 0) : undefined,
     face: number(v.face, -360, 360),
     reveal: v.reveal,
     company: company(v.with),

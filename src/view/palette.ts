@@ -165,7 +165,7 @@ export function palette() {
         h = soft(x, y, 32),
         v = (r - 0.5) * 0.15
       const moss = g * 0.51 + f * 0.34 + r * 0.15 > 0.604
-      put(mat.scree, moss ? 0xb7d280 : 0xfff3ee, fracture(x, y, r, f, g, h))
+      put(mat.scree, moss ? 0x8b8770 : 0xfff3ee, fracture(x, y, r, f, g, h))
       put(mat.flat, 0xffffff)
       put(mat.flame, 0xffffff)
       const fire = wick(x, y)
@@ -201,13 +201,15 @@ export function palette() {
         1 + v * 1.3,
         0.5 + (h * 0.6 + g * 0.4) * 0.5,
       )
+      // 道は踏み固められた泥。蹄と車輪に掘られた所へ水が残り、縁は草地へ崩れる。
       const d = Math.abs(y - 64) / 32,
-        edge = d + g * 0.22 + f * 0.15 + r * 0.16
+        edge = d + (g - 0.5) * 0.7 + (f - 0.5) * 0.5 + r * 0.2
+      const hoof = soft((x + 13) % size, (y + 51) % size, 4)
       put(
         mat.road,
-        f < 0.2 ? 0x564738 : g > 0.75 ? 0x86745a : 0x73624b,
-        1 + v + (f - 0.5) * 0.25,
-        edge > 1.21 ? 0 : 1,
+        pit < 0.34 ? 0x37302a : hoof < 0.26 ? 0x3f362d : hoof > 0.76 ? 0x6e6252 : 0x554a3d,
+        1 + v + (f - 0.5) * 0.2,
+        edge > 0.98 ? 0 : 1,
       )
       const b = (x + ((y >> 2) % 2) * 4) % 8,
         e = y % 4

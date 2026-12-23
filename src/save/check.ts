@@ -429,6 +429,17 @@ export function checkWorld(g: Game) {
         r.points.every(location),
       '道路',
     )
+  for (const h of g.plots ?? [])
+    requireField(
+      text(h.id) &&
+        text(h.use) &&
+        location(h) &&
+        bounded(h.w) &&
+        bounded(h.h) &&
+        [0, 1, 2, 3].includes(h.face) &&
+        natural(h.seed),
+      '廃墟',
+    )
   for (const s of g.shots) {
     const weapon = design.weapons.find((w) => w.kind === 'ranged' && w.id === s.item)
     requireField(

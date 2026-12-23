@@ -8,14 +8,14 @@ import { type Paint, beam, dark, tau, tone } from './paint'
 function fruit(p: Paint, x: number, y: number, z: number, summer: boolean) {
   p.rod(x, y, z + 0.21, 0, 0, -0.18, 0.065, 0x583225)
   const size = p.k === 20 ? 0.245 : 0.218
-  p.sprite(x, y, z - 0.11, size + 0.027, size + 0.025, 0x972920)
+  p.sprite(x, y, z - 0.11, size + 0.027, size + 0.025, 0x4d1a17)
   p.sprite(
     x + p.sin * 0.013,
     y + p.cos * 0.013,
     z - 0.06,
     size,
     size * 0.82,
-    summer ? 0xe65b25 : 0xeb3120,
+    summer ? 0x8d3b21 : 0x8a231b,
   )
   p.sprite(
     x - 0.046 * p.cos + 0.025 * p.sin,
@@ -23,7 +23,7 @@ function fruit(p: Paint, x: number, y: number, z: number, summer: boolean) {
     z + 0.032,
     0.084,
     0.083,
-    0xffab4e,
+    0xb0603a,
   )
 }
 
@@ -161,7 +161,7 @@ export function appleTree(
   const wide = b.id.startsWith('A-') || b.id.startsWith('C-')
   const bank = b.id.startsWith('F-')
   const h = 3.11 + noise(seed, 93) * 1.09 - (wide ? 0.18 : 0)
-  const leaf = tone(bank ? 0x73843a : wide ? 0x718735 : 0x70802f, 0.85 + noise(seed, 29) * 0.18)
+  const leaf = tone(bank ? 0x4a4733 : wide ? 0x4d4731 : 0x4a412c, 0.85 + noise(seed, 29) * 0.18)
   const trunk = gap?.blocks(x, y, 0.73, 0.55) ? 0.44 : 0.98 + noise(seed, 56) * 0.25
   const bend = wide ? 0.28 : 0.12
   const u = Math.cos(opening) * bend,

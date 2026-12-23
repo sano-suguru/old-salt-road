@@ -21,22 +21,22 @@ const designs: Record<string, Finish> = {
   工房: [0x665854, 0x92694a, board],
   炉屋: [0x553e38, 0x896a59, stone],
   農家: [0xb95732, 0xe7ce9e, plaster],
-  納屋: [0xc29147, 0x97603a, board],
+  納屋: [0x7a6850, 0x97603a, board],
   詰所: [0x59676f, 0xd2c5af, stone],
   粉屋: [0x9c4b34, 0xdac8a0, plaster],
   施療棟: [0x845338, 0xe2ceae, plaster],
   家屋: [0xac4f35, 0xe7c596, plaster],
   店: [0xab5133, 0xe9d4a5, plaster],
   倉庫: [0x586467, 0x9b7861, board],
-  漁師宅: [0x99804b, 0x907351, board],
+  漁師宅: [0x6d6047, 0x907351, board],
   舟小屋: [0x635244, 0x6b7362, board],
-  渡守小屋: [0xa6894f, 0xb6aa7c, plaster],
+  渡守小屋: [0x746449, 0xb6aa7c, plaster],
 }
 const town: Finish = [0x835345, 0xc4b39b, stone]
 // 水車と井戸のある中心では焼瓦が多く、外れで畑が広くなるほど自家の藁で葺く。
 // 持ち出しや襲撃よりも古い地所の違い。被害が変わっても同じ屋根に修繕痕を重ねる。
-const straw: Finish = [0xb79957, 0xdec28c, plaster, mat.straw]
-const shakes: Finish = [0x928776, 0xcfb594, plaster, mat.shake]
+const straw: Finish = [0x7d6d54, 0xdec28c, plaster, mat.straw]
+const shakes: Finish = [0x6d655a, 0xcfb594, plaster, mat.shake]
 const village = centre('D')
 function farmhouse(h: House) {
   const field = Math.min(1, Math.hypot(h.x - village.x, h.y - village.y) / 64)
@@ -56,27 +56,79 @@ export function finish(h: House) {
 }
 const signs = [-1, 1]
 
-function loft(p: Paint, h: House, z: number) {
-  const { x, y, w, h: d } = h
-  const color = h.name === '店' ? 0xf2dca7 : h.name === '倉庫' ? 0xa48666 : 0xe1b387
-  p.box(x, y, 2.44, w + 0.59, d + 0.54, 0.25, beam)
-  p.box(x, y, 2.69, w + 0.36, d + 0.36, z - 2.69, color, h.name === '倉庫' ? board : plaster)
-  for (const s of signs) {
-    for (const j of [-1, 0, 1]) {
-      const u = x + j * w * 0.31,
-        v = y + s * (d / 2 + 0.21)
-      p.box(u, v, 2.73, 0.92, 0.16, 0.84, dark)
-      for (const side of signs) p.box(u + side * 0.19, v, 2.8, 0.29, 0.18, 0.6, 0x678080)
-      p.box(u, v, 2.7, 1.12, 0.3, 0.105, oak)
-      p.box(u, v, 3.12, 0.88, 0.2, 0.09, beam)
-      p.box(x + s * (w / 2 + 0.22), y + j * d * 0.34, 2.65, 0.17, 0.17, z - 2.65, beam)
-    }
-    for (const t of signs) {
-      p.box(x + t * (w / 2 + 0.16), y + s * (d / 2 + 0.17), 2.61, 0.25, 0.28, z - 2.61, beam)
-      const u = x + t * w * 0.155,
-        v = y + s * (d / 2 + 0.23)
-      p.box(u, v, 2.66, 0.16, 0.16, z - 2.66, beam)
-      p.rod(x + t * (w / 2 + 0.23), y + s * d * 0.31, 2.71, 0, -s * 1.22, z - 2.78, 0.145, beam)
+// 二階から上は、階ごとに通り側へ少しずつ張り出す。
+function loft(p: Paint, h: House, z: number, floors: number) {
+  const { x, y } = h
+  const color = h.name === '店' ? 0xcbb88f : h.name === '倉庫' ? 0xa48666 : 0xb89a78
+  const lift = (z - 2.6) / (floors - 1)
+  for (let n = 0; n < floors - 1; n++) {
+    const base = 2.44 + n * lift,
+      top = n === floors - 2 ? z : base + lift + 0.1
+    const w = h.w + 0.36 + n * 0.3,
+      d = h.h + 0.36 + n * 0.3
+    p.box(x, y, base, w + 0.23, d + 0.18, 0.25, beam)
+    p.box(x, y, base + 0.25, w, d, top - base - 0.25, color, h.name === '倉庫' ? board : plaster)
+    for (const s of signs) {
+      for (const j of [-1, 0, 1]) {
+        const u = x + j * h.w * 0.31,
+          v = y + s * (d / 2 + 0.03)
+        // 板で塞いだ窓と、破れて黒く空いた窓が混じる。
+        const state = noise(h.x + j * 3 + n * 7, h.y + s)
+        p.box(u, v, base + 0.29, 0.92, 0.16, 0.84, 0x100e0d)
+        if (state < 0.4)
+          for (let k = 0; k < 3; k++)
+            p.box(u, v + s * 0.05, base + 0.36 + k * 0.26, 0.98, 0.12, 0.17, k === 1 ? oak : wood)
+        else if (state < 0.72)
+          for (const side of signs)
+            p.box(u + side * 0.19, v, base + 0.36, 0.29, 0.18, 0.6, 0x2b3030)
+        else p.rod(u - 0.5, v + s * 0.07, base + 0.98, 0.42, s * 0.1, -0.62, 0.1, wood)
+        p.box(u, v, base + 0.26, 1.12, 0.3, 0.105, oak)
+        p.box(u, v, base + 0.68, 0.88, 0.2, 0.09, beam)
+        p.box(
+          x + s * (w / 2 + 0.04),
+          y + j * h.h * 0.34,
+          base + 0.21,
+          0.17,
+          0.17,
+          top - base - 0.21,
+          beam,
+        )
+      }
+      for (const t of signs) {
+        p.box(
+          x + t * (w / 2 - 0.02),
+          y + s * (d / 2 - 0.01),
+          base + 0.17,
+          0.25,
+          0.28,
+          top - base - 0.17,
+          beam,
+        )
+        const u = x + t * h.w * 0.155,
+          v = y + s * (d / 2 + 0.05)
+        p.box(u, v, base + 0.22, 0.16, 0.16, top - base - 0.22, beam)
+        p.rod(
+          x + t * (w / 2 + 0.05),
+          y + s * h.h * 0.31,
+          base + 0.27,
+          0,
+          -s * 1.22,
+          top - base - 0.34,
+          0.145,
+          beam,
+        )
+        if (n)
+          p.rod(
+            x + t * h.w * 0.38,
+            y + s * (d / 2 - 0.3),
+            base - 0.42,
+            0,
+            s * 0.3,
+            0.44,
+            0.13,
+            beam,
+          )
+      }
     }
   }
 }
@@ -86,16 +138,16 @@ export function pitch(p: Paint, h: House) {
   const { x, y, name } = h
   const [base, , , face, m, skin] = finish(h)
   const seed = noise(x, y)
-  const { z, width, depth, w, run, rise, peak, north, tall, thatch: thick } = roofline(h)
+  const { z, width, depth, w, run, rise, peak, north, tall, floors, thatch: thick } = roofline(h)
   const thatch = thick || skin === mat.straw
   const split = skin === mat.shake
   const shingle = thatch || h.id[0] === 'A' || name === '舟小屋'
   const age = noise(x + 7, y + 1)
   const color =
     name === '納屋'
-      ? tone(age < 0.4 ? 0xa1844c : age < 0.68 ? 0xc59446 : 0xccac68, 0.83 + seed * 0.32)
+      ? tone(age < 0.4 ? 0x6f6048 : age < 0.68 ? 0x7d6a4c : 0x857659, 0.83 + seed * 0.32)
       : tone(base, 0.8 + seed * 0.34)
-  if (tall) loft(p, h, z)
+  if (tall) loft(p, h, z, floors)
   function box(
     u: number,
     v: number,
@@ -220,6 +272,38 @@ export function pitch(p: Paint, h: House) {
       const mark = noise(x + s * 7, y + 1)
       const from = (mark - 0.5) * w * 0.54 - 0.87
       const top = 0.23 + noise(y + s, x) * 0.27
+      // 葺き材と下地が抜け落ち、垂木の間から暗い屋根裏が見える。
+      const hole = (noise(y * 3, x + s) - 0.5) * w * 0.5
+      if (noise(x + s * 3, y * 5) < 0.62) {
+        const size = 1.3 + noise(x, y * 7 + s) * 1.5
+        for (const [k, q] of [0.28, 0.5, 0.66].entries()) {
+          const a = hole + (noise(k + x, y) - 0.5) * 0.7 - size / 2
+          p.quad(
+            x + (north ? q * run * s : a),
+            y + (north ? a : q * run * s),
+            peak - rise * q + 0.035 + k * 0.004,
+            north ? 0 : size,
+            north ? size : 0,
+            0,
+            north ? run * s * 0.32 : 0,
+            north ? 0 : run * s * 0.32,
+            -rise * 0.32,
+            0x090807,
+            mat.leaf,
+          )
+        }
+        for (let j = 0; j < 4; j++)
+          rod(
+            hole - size / 2 + (j * size) / 3,
+            s * run * 0.28,
+            peak - rise * 0.28 + 0.06,
+            0,
+            s * run * (0.36 + noise(j, x) * 0.24),
+            -rise * (0.36 + noise(j, x) * 0.24),
+            0.1,
+            beam,
+          )
+      }
       const boards = 4 + Math.floor(noise(x, y + 2 * s) * 5)
       for (let j = 0; j < boards; j++) {
         const q = top + noise(x + j, y + s * 2) * 0.16

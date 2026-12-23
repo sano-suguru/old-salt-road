@@ -3,6 +3,7 @@ import { InvalidLayout } from './alternative'
 import design from '../../data/design.json'
 import { distance, region, type Land, type Pos, type Prop } from '../game/model'
 import { at } from './terrain'
+import { depthOf, fromLot, lotPoint } from './frontage'
 import { cartRadius, barrier, blocked, nearby, gap, inside } from './space'
 
 /** 操作できる床への歩行距離。0.5 m 格子上で斜めの両脇も通れる場合だけ結ぶ。 */
@@ -186,39 +187,42 @@ export function checkPassages(g: Land) {
     for (const h of g.houses) {
       const front = doors.find((p) => p.house === h.id && !p.barred)
       if (!front) throw new InvalidLayout('入口がない ' + h.id)
-      const dir = Math.sign(front.y - h.y)
-      for (let i = 0; i <= 16; i++) {
-        const p = at(h.x, h.y + (i * dir) / 2)
+      const half = depthOf(h) / 2
+      for (let i = 0; i <= (h.reach ?? 8) * 2; i++) {
+        const p = lotPoint(h, 0, i / 2)
         if (blocked(g, p)) throw new InvalidLayout('戸口を通れない ' + h.id + ' ' + p.x + ',' + p.y)
       }
       // 検査時には戸が全て開いている。家具が土間を塞ぐと
       // 表から入れても棚を調べられないので、中央を奥まで通してから左右を調べる。
       if (h.name === '教会' || h.name === '施療棟') continue
       const yard = doors.some((b) => b.house === h.id && b.name === '裏木戸')
-      const end = yard ? 5 : 3
+      const end = yard ? half + 1.5 : half - 0.5
       for (let i = 1; i <= end * 2; i++) {
-        if (blocked(g, at(h.x, h.y - (dir * i) / 2)))
+        if (blocked(g, lotPoint(h, 0, -i / 2)))
           throw new InvalidLayout('室内の奥に通れない ' + h.id)
       }
       if (h.name === '農家') {
         // 裏木戸を出た先の通路から、薪置きの長辺の前へ半歩ずつ寄れること。
-        const pile = nearby(g, h, 5).find((b) => b.id === h.id + '-fuel')
+        const pile = nearby(g, h, 6).find((b) => b.id === h.id + '-fuel')
         if (!pile || !yard) throw new InvalidLayout('裏庭に薪置きがない ' + h.id)
-        const spot = at(h.x, h.y - dir * end)
-        while (spot.x > pile.x) {
-          spot.x -= 0.5
+        const goal = fromLot(h, pile).across
+        let spot = lotPoint(h, 0, -end)
+        for (let across = 0; across > goal;) {
+          across -= 0.5
+          spot = lotPoint(h, across, -end)
           if (blocked(g, spot)) throw new InvalidLayout('薪置きへ寄れない ' + h.id)
         }
         if (gap(spot, pile) > 1.5 || barrier(g, spot, pile, 'sight'))
           throw new InvalidLayout('薪置きに手が届かない ' + h.id)
       }
-      for (const b of nearby(g, h, 4)) {
+      for (const b of nearby(g, h, 5)) {
         if (
           b.house !== h.id ||
           (b.kind !== 'shelf' && b.kind !== 'crate' && b.kind !== 'hearth' && b.kind !== 'bed')
         )
           continue
-        const spot = at(h.x + Math.sign(b.x - h.x) * 0.5, b.y)
+        const { across, depth } = fromLot(h, b)
+        const spot = lotPoint(h, Math.sign(across) * 0.5, depth)
         if (blocked(g, spot) || gap(spot, b) > 1.5 || barrier(g, spot, b, 'sight'))
           throw new InvalidLayout('家具に手が届かない ' + b.id)
       }

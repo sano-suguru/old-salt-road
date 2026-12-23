@@ -88,6 +88,11 @@ export type House = Pos & {
   w: number
   h: number
   tavern?: boolean
+  // 正面の方角と、中心から表の通りの中心までの距離。
+  face?: import('../world/frontage').Face
+  reach?: number
+  // 隣家と壁を接して並ぶ家。窓は表と裏だけに開く。
+  row?: boolean
   history?: 'raid' | 'moved' | 'intact'
 }
 export type Fighter = Pos & {
@@ -160,6 +165,27 @@ export type Player = Fighter & {
   dread?: number
   peek?: string
 }
+// 家の建っていない宅地。焼け跡や畑など、地面の様子と置かれた物をまとめて決める。
+export type Plot = Pos & {
+  id: string
+  w: number
+  h: number
+  face: import('../world/frontage').Face
+  reach: number
+  use:
+    | 'burnt'
+    | 'collapsed'
+    | 'sunk'
+    | 'field'
+    | 'pen'
+    | 'timber'
+    | 'midden'
+    | 'nave'
+    | 'square'
+    | 'keep'
+    | 'bridge'
+  seed: number
+}
 export type Land = {
   generatorVersion?: number
   layoutSeed?: number
@@ -169,6 +195,7 @@ export type Land = {
   props: Prop[]
   actors: Actor[]
   roads: { points: Pos[]; cart: boolean }[]
+  plots?: Plot[]
   spawn: Pos
 }
 export type Noise = Pos & {

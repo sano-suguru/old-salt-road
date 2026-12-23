@@ -144,6 +144,18 @@ export function visibleProps(g: Land, p: Pos, radius: number) {
 export function isChannel(b: Prop) {
   return b.kind === 'stone' && b.name === '点検水路' && b.floor === -1
 }
+// 腰までの高さの残骸と柵。歩く者だけを止め、視線と矢と声は上を通る。
+const lowStones = new Set([
+  '崩れた壁',
+  '朽ちた柵',
+  '飼葉桶',
+  '丸太の山',
+  '瓦礫',
+  '低い石垣',
+  '祭壇',
+  '処刑台',
+])
+export const waistHigh = (b: Prop) => b.kind === 'stone' && lowStones.has(b.name)
 type Mode = 'sight' | 'shot' | 'walk'
 // 指定された開口の高さはcm単位。普通の石壁や低い窓に同じ扱いを広げない。
 export function lowPass(b: Prop) {
@@ -158,7 +170,7 @@ export function solid(b: Prop, mode: Mode, crawl = false) {
       return mode === 'walk' || !!b.barred
     case 'stone':
       if (crawl && lowPass(b)) return false
-      return mode === 'walk' || !isChannel(b)
+      return mode === 'walk' || (!isChannel(b) && !waistHigh(b))
     case 'wall':
     case 'post':
     case 'tree':

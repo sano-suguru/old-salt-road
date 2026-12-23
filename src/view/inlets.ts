@@ -111,7 +111,7 @@ export function inlets(p: Paint, g: Game, c: Camera) {
               size,
               size * 0.76,
               0.042,
-              0x899143,
+              0x605a46,
               0,
               r + j,
             )
@@ -137,9 +137,9 @@ function reed(p: Paint, x: number, y: number, r: number, low: boolean) {
       v = y + noise(x, j) * 0.95 - 0.48
     const h = (0.51 + noise(j, x + y) * 0.7) * (0.66 + r * 0.65),
       bend = 0.25 * (r + (j % 2)) - 0.12
-    const green = tone(j % 3 ? 0x869243 : 0xc0a355, 0.85 + 0.4 * r)
+    const green = tone(j % 3 ? 0x605b46 : 0xc0a355, 0.85 + 0.4 * r)
     p.rod(u, v, 0, bend, -0.08, h, 0.071, green)
-    p.rod(u, v, 0.19, -0.27, 0.12, h * 0.48, 0.081, 0x697b3e)
+    p.rod(u, v, 0.19, -0.27, 0.12, h * 0.48, 0.081, 0x514e3d)
     if (j % 2 === 0) p.rod(u + bend, v - 0.08, h, 0.04, 0, 0.32, 0.115, 0x6d4326)
   }
 }

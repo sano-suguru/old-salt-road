@@ -58,7 +58,7 @@ function grass(p: Paint, x: number, y: number, high: boolean) {
       v * 0.52,
       (high ? 0.32 : 0.1) + noise(2, j) * 0.33,
       0.072,
-      j % 2 ? 0x687336 : 0x94a04a,
+      j % 2 ? 0x4c4838 : 0x6a644d,
     )
   }
 }
@@ -78,7 +78,7 @@ function spring(p: Paint, x: number, y: number, id: string, t: Source) {
       0,
       0.21 * u,
     )
-    p.box(x + u, y - 0.56, h + 0.14, 0.29, 0.3, 0.044, i === 2 ? t.rim : 0x798248, 0, 0.21 * u)
+    p.box(x + u, y - 0.56, h + 0.14, 0.29, 0.3, 0.044, i === 2 ? t.rim : 0x565243, 0, 0.21 * u)
   }
   const pipe = id === 'B' || id === 'C' || id === 'E'
   p.box(x, y - 0.333, 0.624, 0.233, 0.59, 0.17, pipe ? 0x53716a : wood, mat.wood)
@@ -93,7 +93,7 @@ function spring(p: Paint, x: number, y: number, id: string, t: Source) {
         const u = x + side * (0.57 + i * 0.15),
           v = y - 0.53 - i * 0.11,
           h = 0.45 + noise(44, side * i) * 0.44
-        p.rod(u, v, 0, side * 0.13, 0, h, 0.063, 0xb4aa52)
+        p.rod(u, v, 0, side * 0.13, 0, h, 0.063, 0x776d56)
         p.rod(u + side * 0.13, v, h, side * 0.067, 0, 0.21, 0.103, 0x774732)
       }
   if (id === 'B' || id === 'D' || id === 'E')
