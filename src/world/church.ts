@@ -1,4 +1,4 @@
-// 04、08A。正門から回廊を通って施療室へ。地下の通り抜けに鍵も討伐も要らない。
+// 正門から回廊を通って施療室へ。地下の通り抜けに鍵も討伐も要らない。
 import { stack } from '../game/catalog'
 import { distance, pos, type House, type Kind, type Land, type Prop } from '../game/model'
 import { at } from './terrain'
@@ -55,7 +55,7 @@ export function church(g: Land, chapelHouse: House, wardHouse: House) {
     }
   put('cloister', 'roof', '回廊の屋根', 595.75, 1500, 4.5, 3)
 
-  // 搬入口は外から板戸を割れる。内側の横木も同じ戸に作用する。
+  // 搬入口は外から木製ドアを割れる。内側の横木も同じ戸に作用する。
   put('hatch-back', 'stone', '石壁', 603, 1486.5, 3, 0.3)
   for (const x of [601.5, 604.5]) put('hatch-side-' + x, 'stone', '石壁', x, 1488, 0.3, 3)
   const hatch = put('hatch', 'door', '搬入口の板戸', 603, 1489.5, 3, 0.3)

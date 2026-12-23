@@ -22,7 +22,7 @@ function home(kind: Prop['kind'], name: string, hp: number) {
   expect(reach(g)[0]).toBe(b)
   return { g, b, list, hint }
 }
-test('06・06A　板戸で開けると手入れを区別。補修量は現在の傷みと一致し、横木のある戸を外す案内はしない', () => {
+test('ドアの開閉と修理を区別し、修理量と取り外しの可否を現在の状態に合わせる', () => {
   const { b, list, hint } = home('door', '板戸', 40)
   expect(hint()).toBe('板戸を開ける　長押しで手入れ')
   expect(hint(true)).not.toContain('長押し')
@@ -34,7 +34,7 @@ test('06・06A　板戸で開けると手入れを区別。補修量は現在の
   expect(hint()).toContain('内側に横木')
   expect(list()).not.toContain('板戸を外す')
 })
-test('11B　木壁と支柱は傷みと破損で操作を区別する', () => {
+test('木壁と支柱は傷みと破損で操作を区別する', () => {
   for (const kind of ['wall', 'post'] as const) {
     const { b, list, hint } = home(kind, kind === 'wall' ? '木壁' : '支柱', 60)
     expect(hint()).toContain('長押しで解体')
@@ -48,7 +48,7 @@ test('11B　木壁と支柱は傷みと破損で操作を区別する', () => {
     expect(hint(true)).not.toContain('長押し')
   }
 })
-test('21A　階段は開いた一覧で通行を選ぶ。操作の切替設定でも同じ選択肢を示す', () => {
+test('階段は開いた一覧で通行を選ぶ。操作の切替設定でも同じ選択肢を示す', () => {
   const { g, b, list, hint } = home('stairs', '納骨堂・裏庭の搬入口', 60)
   b.to = { ...g.spawn, floor: -1 }
   expect(hint()).toContain('長押しで「通り抜ける」')

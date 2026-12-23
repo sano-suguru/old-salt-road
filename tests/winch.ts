@@ -2,7 +2,7 @@ import { start, step } from '../src/game/simulation'
 import { compose } from '../src/view/scene'
 import { valley518 } from './valleyFixture'
 
-// 01C・21。地上の巻き上げ場が見えている間を固定歩幅の4秒で通る。
+// 地上の巻き上げ場が見えている間を固定歩幅の4秒で通る。
 // 描画のCPU時間を120回分まとめる。AI、描画先への転送とGPUは計測に含めない。
 const time = () => {
   const q = process.threadCpuUsage()

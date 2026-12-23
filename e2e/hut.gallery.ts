@@ -3,7 +3,7 @@ import { test } from './turn'
 import { projection } from '../src/view/projection'
 import { screen } from '../src/view/pixels'
 
-test('11B　自作小屋の壁際に寝具を作り、帰還先を決める', async ({ page }, info) => {
+test('自作小屋の壁際に寝具を作り、帰還先を決める', async ({ page }, info) => {
   const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
   const photo = (name: string) => page.screenshot({ path: info.outputPath(name + '.png') })
   async function frames(count: number) {

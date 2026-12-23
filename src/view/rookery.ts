@@ -24,7 +24,7 @@ function bones(p: Paint, x: number, y: number, bone: number, head: number) {
   }
 }
 
-// 08E。割れた肩の継ぎ目に晒した革。調べる輪の中央に三筋の傷を残す。
+// インタラクトのマーカーが重なっても中央の傷が見えるようにする。
 export function wreckage(p: Paint, mark: Prop) {
   const { x, y } = mark
   p.ground(x, y, 0.04, 1.2, 0.94, 0x483627, mat.leaf)

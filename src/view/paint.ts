@@ -202,7 +202,7 @@ export class Paint extends Batch {
       uv,
     )
   }
-  // 炎も鬼火も16×16の枠を横に8枚並べる。一灯の芯と縁を同じ面に載せる。
+  // 炎も発光オブジェクトも16×16の枠を横に8枚並べる。一灯の芯と縁を同じ面に載せる。
   flame(x: number, y: number, z: number, w: number, h: number, m: number, frame: number) {
     const lines = m === mat.wick ? 12 : 16
     const start = this.count

@@ -64,7 +64,7 @@ function sample(machine = '内蔵') {
   return values
 }
 
-it('22　72試行のうち機器に対応した品質の30試行でp95を比較する', () => {
+it('72試行のうち機器に対応した品質の30試行でp95を比較する', () => {
   for (const [machine, target] of [
     ['内蔵', 35],
     ['独立', 18],
@@ -80,7 +80,7 @@ it('22　72試行のうち機器に対応した品質の30試行でp95を比較�
   }
 })
 
-it('22　異なる版の混入と重複を検出し、計測漏れや復帰未確認なら保留する', () => {
+it('異なる版の混入と重複を検出し、計測漏れや復帰未確認なら保留する', () => {
   const runs = sample()
   const [first, ...rest] = runs
   expect(assess(rest).speed).toBeUndefined()
@@ -97,7 +97,7 @@ it('22　異なる版の混入と重複を検出し、計測漏れや復帰未�
   }
 })
 
-it('22　申告だけではソフトウェア描画や短時間の予行を実機として扱わない', () => {
+it('申告だけではソフトウェア描画や短時間の予行を実機として扱わない', () => {
   const runs = sample()
   for (const change of [
     { renderer: 'ANGLE SwiftShader Device' },
@@ -113,7 +113,7 @@ it('22　申告だけではソフトウェア描画や短時間の予行を実�
   expect(assess(short)).toMatchObject({ total: 12, reasons: ['短時間の予行'], speed: undefined })
 })
 
-it('22A　数だけが揃っていても、炎や雨、車、門と屋根の切替が欠ければ保留する', () => {
+it('数だけが揃っていても、炎や雨、車、門と屋根の切替が欠ければ保留する', () => {
   for (const [place, key, value] of [
     ['town', 'rain', 2799],
     ['town', 'cart', 2799],
@@ -140,7 +140,7 @@ it('22A　数だけが揃っていても、炎や雨、車、門と屋根の切�
   expect(assess(runs).speed).toBeUndefined()
 })
 
-it('22A　予熱後に魚を食べず、追跡や降下が起きなかった回を除外する', () => {
+it('予熱後に魚を食べず、追跡や降下が起きなかった回を除外する', () => {
   const runs = sample()
   const forest = runs.find((r) => r.place === 'woods')!
   const fort = runs.find((r) => r.place === 'fort')!
@@ -156,7 +156,7 @@ it('22A　予熱後に魚を食べず、追跡や降下が起きなかった回�
   expect(assess(runs).speed).toBeUndefined()
 })
 
-it('22　手動軽量と通常選択後の自動低減を分けて、最終段が続いた回を数える', () => {
+it('手動軽量と通常選択後の自動低減を分けて、最終段が続いた回を数える', () => {
   const values = sample('独立')
   const normal = values.filter((v) => !v.low)
   normal[0]!.levels = [0, 0, 0, 2800]
@@ -176,7 +176,7 @@ it('22　手動軽量と通常選択後の自動低減を分けて、最終段�
   expect(assess(values).speed).toEqual({ target: 35, timed: 30, over: [] })
 })
 
-it('22　記録なし、段階の数え違い、手動軽量への通常の混入を検出する', () => {
+it('記録なし、段階の数え違い、手動軽量への通常の混入を検出する', () => {
   const runs = sample()
   const trial = runs[0]!
   delete trial.levels

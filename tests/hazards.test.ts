@@ -35,7 +35,7 @@ function play(g: Game, n: number, turn?: number) {
   for (let i = 0; i < n; i++) step(g, input)
 }
 for (const mark of marks)
-  test('C04　予告中の回避と接触を挟む保存　m' + mark[0], () => {
+  test('予告中の回避と接触を挟む保存　m' + mark[0], () => {
     const { g, a, caption, windup } = warning(source, mark)
     const [time, hit, hp] = hits[mark[0]]!
     expect(windup).toBe(time)

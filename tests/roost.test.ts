@@ -6,7 +6,7 @@ import { addProp, blocked } from '../src/world/space'
 import { distance } from '../src/game/model'
 import { start, step } from '../src/game/simulation'
 import { covered } from '../src/world/rain'
-test('16B 閉じた城門の両側は露天で、切れ目のない降下帯と地下牢を確保する', () => {
+test('閉じた城門の両側は露天で、切れ目のない降下帯と地下牢を確保する', () => {
   const stable = new Set<string>(),
     eaves = new Set<string>()
   for (const seed of [518, 14, 876, 0]) {

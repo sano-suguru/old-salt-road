@@ -9,7 +9,7 @@ import { clear, offset } from './line'
 import { firstTraveller } from './verge'
 import { wayfarerVersion } from './version'
 
-// 01B・14。荷を下ろす仕事と、運び手が休む場所。各道に一束ずつ二種。
+// 荷を下ろす仕事と、運び手が休む場所。各道に一束ずつ二種。
 // 重い車輪や板を徒歩の脇道に残さない。
 type Load = [name: string, item: string, cover: string, quantity?: number]
 const freight: Record<string, [Load, Load]> = {

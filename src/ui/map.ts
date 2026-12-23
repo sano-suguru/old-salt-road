@@ -328,7 +328,7 @@ export function map(g: Game, close: () => void, angle: () => number) {
     }
     pen.restore()
   }
-  // 06A。紙面と未踏部分を分け、歩くたびに古い足跡や谷の川筋を描き直さない。
+  // 紙面と未踏部分を分け、歩くたびに古い足跡や谷の川筋を描き直さない。
   const fog = element('canvas')
   fog.width = layer.width
   fog.height = layer.height

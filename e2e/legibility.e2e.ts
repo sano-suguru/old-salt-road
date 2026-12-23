@@ -1,9 +1,7 @@
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('06・19B　操作中の体力、危険字幕、通知と復旧案内に別々の場所を確保する', async ({
-  page,
-}, info) => {
+test('操作中の体力、危険字幕、通知と復旧案内に別々の場所を確保する', async ({ page }, info) => {
   test.slow()
   const key = (k: string) => page.keyboard.press(k)
   const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()

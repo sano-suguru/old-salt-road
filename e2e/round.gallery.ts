@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('07B　右長押しで弩を構え、走ってから改めて装填する', async ({ page }, info) => {
+test('右長押しで弩を構え、走ってから改めて装填する', async ({ page }, info) => {
   const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
@@ -42,7 +42,7 @@ test('07B　右長押しで弩を構え、走ってから改めて装填する',
     page.evaluate(async () => {
       const { step } = await import('../src/game/simulation.ts')
       const g = window.road
-      // 最後の1刻を操作するため、同じ入力を95刻目まで進める。
+      // 最後の1 tickを操作するため、同じ入力を95 tick目まで進める。
       while ((g.player.combat?.aim ?? 0) < 95) {
         const before = g.player.combat?.aim ?? 0
         step(g, {

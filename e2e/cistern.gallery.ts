@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('03・20　井戸の西で顔を隠さずに四方を見回せる', async ({ page }, info) => {
+test('井戸の西で顔を隠さずに四方を見回せる', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const shots = await page.evaluate(async () => {
     const { valley518 } = await import('../tests/valleyFixture.ts')
@@ -61,7 +61,7 @@ test('03・20　井戸の西で顔を隠さずに四方を見回せる', async (
   }
 })
 
-test('03・06　初めての石橋村で井戸に歩いて寄り、反対側から革袋を満たす', async ({ page }, info) => {
+test('初めての石橋村で井戸に歩いて寄り、反対側から革袋を満たす', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
   const shoot = (name: string) => page.screenshot({ path: info.outputPath(name + '.png') })

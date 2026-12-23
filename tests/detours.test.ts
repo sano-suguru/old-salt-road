@@ -13,7 +13,7 @@ import { encounters, passed, across, register, type Site } from './encounterSite
 // OSR_DETOUR=1 nice -n 12 pnpm test tests/detours.test.ts --maxWorkers=1
 // OSR_DETOUR=return で道路28区間の進行方向を反転する。
 const returning = process.env.OSR_DETOUR === 'return'
-// 08B・26 C04・27。区間ごとに出発地点と作中時刻を指定する。敵・天候・装備は
+// 区間ごとに出発地点と作中時刻を指定する。敵・天候・装備は
 // 生成直後のまま。プレイヤーを動かすのは30Hzの入力と実際の階段の操作だけ。
 const paths: Walk[] = [
   {
@@ -352,7 +352,7 @@ function pass(land: Land, job: Job, path: Walk, sites: Site[], keys: boolean) {
   }
 }
 
-it('27　片側からの接近、引き返し、階や距離が離れた2回の接近を通過判定から除外する', () => {
+it('片側からの接近、引き返し、階や距離が離れた2回の接近を通過判定から除外する', () => {
   const origin = at(0, 0)
   const west = at(-5, 8),
     east = at(5, 8)
@@ -366,7 +366,7 @@ it('27　片側からの接近、引き返し、階や距離が離れた2回の�
 })
 
 it.runIf(process.env.OSR_DETOUR === '1' || returning)(
-  '27　4クラスで全遭遇地点を敵を倒さずに通過できることを確認する',
+  '4クラスで全遭遇地点を敵を倒さずに通過できることを確認する',
   () => {
     const { land, groups, facilities, history } = generateWithSurvey(518)
     expect(history.rejected).toEqual([])

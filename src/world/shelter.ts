@@ -1,4 +1,4 @@
-// 11A。各家の食器棚・武器架側の窓の前に、外からも話せる奥の小部屋を仕切る。
+// 各家の食器棚・武器架側の窓の前に、外からも話せる奥の小部屋を仕切る。
 import { type Land, type Prop, pos, distance } from '../game/model'
 import { at, shoals } from './terrain'
 import { barrier, blocked } from './space'

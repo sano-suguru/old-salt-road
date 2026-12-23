@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('06A　短い寄り道から戻っても、歩いた場所から24 mまでの地形を残す', async ({ page }, info) => {
+test('短い寄り道から戻っても、歩いた場所から24 mまでの地形を残す', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
   await page.goto('/')

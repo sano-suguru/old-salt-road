@@ -5,9 +5,7 @@ import type { Game } from '../src/game/model'
 
 for (const push of [true, false])
   test(
-    push
-      ? '07　上空の個体の下へ押し返して打撃を避ける'
-      : '07・08　鉄槌が当たっても走り出す息継ぎは続く',
+    push ? '上空の個体の下へ押し返して打撃を避ける' : '鉄槌が当たっても走り出す息継ぎは続く',
     async ({ page }, info) => {
       test.skip(!process.env.OSR_CHARGE, '製品版で押し返しと息継ぎを比較する際に実行')
       test.slow()
@@ -34,7 +32,7 @@ for (const push of [true, false])
       await click('保存してタイトルへ')
       await expect(page.getByRole('button', { name: '続きから' })).toBeEnabled({ timeout: 30000 })
       await click('世界を選ぶ')
-      // 生成した記録で試験対象の配置だけを変更。敵の思考周期と構え始めの刻はIDで揃える。
+      // 生成した記録で試験対象の配置だけを変更。敵のIDを固定し、AIの更新周期と予備動作の開始 tick を揃える。
       const place = (name: string, dx: number, id?: string) => {
         const a = g.actors.find((b) => b.name === name && (!id || b.id === id))!
         const at = { ...g.spawn, x: g.spawn.x + dx }
@@ -56,7 +54,7 @@ for (const push of [true, false])
       await click('世界を選ぶ')
       await page.getByRole('article').nth(1).getByRole('button', { name: '読み込む' }).click()
       await expect(page.locator('#hud')).toBeVisible({ timeout: 30000 })
-      // 固定更新より前に一度描画し、方位30度、東の地面へ向けたまま最初の刻で操作。
+      // 固定更新より前に一度描画し、方位30度、東の地面へ向けたまま最初の tick で操作。
       await page.clock.fastForward(17)
       await page.mouse.move(904, 447)
       if (push) await page.keyboard.press('Space')

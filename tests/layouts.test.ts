@@ -22,7 +22,7 @@ function pattern(h: House, front: Prop, furniture: Prop[]) {
   )
 }
 
-test('14　間取りは用途・履歴・間口によって変わる。左右と戸の向きだけで型数を増やさない', () => {
+test('間取りは用途・履歴・間口によって変わる。左右と戸の向きだけで型数を増やさない', () => {
   const land = valley518()
   const shapes = new Set<string>()
   const farms = new Map<string, string>()
@@ -55,7 +55,7 @@ test('14　間取りは用途・履歴・間口によって変わる。左右と
   expect(checkArmory(land, 518).size).toBe(21)
 })
 
-test('03　農家と粉屋の表戸から入り、内側で横木を抜くと庭へ抜けられる。旧版では裏壁を残す', () => {
+test('農家と粉屋の表戸から入り、内側で横木を抜くと庭へ抜けられる。旧版では裏壁を残す', () => {
   const g = start(valley518(), 518, '弓兵')
   g.actors = []
   const p = g.player

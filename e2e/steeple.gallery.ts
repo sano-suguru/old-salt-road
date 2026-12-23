@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('06・13　石橋で見た丘の塔を旅の地図に残し、鐘楼下の階段は記さない', async ({ page }, info) => {
+test('石橋で見た丘の塔を旅の地図に残し、鐘楼下の階段は記さない', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
   await page.goto('/')

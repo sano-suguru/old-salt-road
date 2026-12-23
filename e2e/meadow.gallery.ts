@@ -3,7 +3,7 @@ import { writeFile } from 'node:fs/promises'
 import { test } from './turn'
 
 for (const seed of [518, 4]) {
-  test('09A　村の巣穴と河岸の畦　種' + seed, async ({ page }, info) => {
+  test('村の巣穴と河岸の畦　種' + seed, async ({ page }, info) => {
     test.slow()
     await page.goto('/e2e/frames.ts')
     const frames = await page.evaluate(async (id) => {
@@ -86,7 +86,7 @@ async function arrive(page: Page, seed: number) {
   await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 60000))
 }
 
-// 09A。南の巣の南西から近づき、逃げた後に残る穴の縁を調べる。
+// 南の巣の南西から近づき、逃げた後に残る穴の縁を調べる。
 test('石橋村の外れで兎を追い、巣穴を調べる', async ({ page }, info) => {
   test.slow()
   await arrive(page, 518)

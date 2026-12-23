@@ -9,7 +9,7 @@ import { prop } from '../src/view/props'
 import { valley518 } from './valleyFixture'
 import { visitLanding } from './marsh'
 
-test('01A　街道から番小屋と曳き舟の小屋の裏木戸を抜け、縄を桟橋へ届ける', () => {
+test('街道から番小屋と曳き舟の小屋の裏木戸を抜け、縄を桟橋へ届ける', () => {
   const { g, boat, rope, bagId, shelfId } = visitLanding(start(valley518(), 518, '従士'))
   const stock = (id: string) => g.props.find((b) => b.id === id)!.items
   expect(stock(bagId).map((s) => [s.item, s.count])).toEqual([
@@ -28,7 +28,7 @@ test('01A　街道から番小屋と曳き舟の小屋の裏木戸を抜け、�
   }
 })
 
-test('16A　戸を開けずに街道から堤へ回る小路を塞げば生成検査が検出する', () => {
+test('戸を開けずに街道から堤へ回る小路を塞げば生成検査が検出する', () => {
   const g = valley518()
   checkInlets(g)
   const post = g.props.find((b) => b.name === '白布の杭')!
@@ -36,7 +36,7 @@ test('16A　戸を開けずに街道から堤へ回る小路を塞げば生成�
   expect(() => checkInlets(g)).toThrow(/小路/)
 })
 
-test('03　東の舟小屋の造りかけの舷側は旧版の壁、切り取り、壁板を外した跡には残らない', () => {
+test('東の舟小屋の造りかけの舷側は旧版の壁、切り取り、壁板を外した跡には残らない', () => {
   const g = start(valley518(), 518, '工兵')
   const h = g.houses.find((home) => home.id === 'F-h2')!
   const wall = g.props.find((b) => b.kind === 'wall' && b.x === h.x && b.y === h.y + h.h / 2)!
@@ -52,7 +52,7 @@ test('03　東の舟小屋の造りかけの舷側は旧版の壁、切り取り
   expect(panels(22, 0)).toBe(panels(21, 0))
 })
 
-test('14　水門の適地を先に漁師宅が埋めても、元の三棟を動かさず敷地を交換する', () => {
+test('水門の適地を先に漁師宅が埋めても、元の三棟を動かさず敷地を交換する', () => {
   const lots: Site[] = [
     ['渡守小屋', -14, 25],
     ['漁師宅', 14, 8],

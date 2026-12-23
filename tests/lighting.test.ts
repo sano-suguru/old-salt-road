@@ -5,7 +5,7 @@ import { Paint } from '../src/view/paint'
 import { compose } from '../src/view/scene'
 import { savedVillage } from './saveFixture'
 
-it('11B 窓板と閉戸は両面から灯りを止め、取り外した直後には通す', () => {
+it('窓板と閉戸は両面から灯りを止め、取り外した直後には通す', () => {
   const g = savedVillage()
   const { x, y } = g.player
   const b = {
@@ -47,7 +47,7 @@ it('11B 窓板と閉戸は両面から灯りを止め、取り外した直後に
   expect(at(1, 1)).toBe(255)
 })
 
-it('20 灯りに近い方の壁を優先し、壁面に近付く手は向こう側を照らさない', () => {
+it('灯りに近い方の壁を優先し、壁面に近付く手は向こう側を照らさない', () => {
   const g = savedVillage()
   const { x, y } = g.player
   g.props.push(
@@ -69,7 +69,7 @@ it('20 灯りに近い方の壁を優先し、壁面に近付く手は向こう�
   expect(mask.reach[rays / 2]).toBeLessThan(90)
 })
 
-it('22B 部屋の近い灯りと手持ちを残す。補助灯の上限は登録順に依存しない', () => {
+it('部屋の近い灯りと手持ちを残す。補助灯の上限は登録順に依存しない', () => {
   const g = savedVillage()
   const { x, y } = g.player
   g.houses.push({ ...g.spawn, id: 'home', name: '農家', x: x - 3, w: 8, h: 7 })
@@ -83,7 +83,7 @@ it('22B 部屋の近い灯りと手持ちを残す。補助灯の上限は登録
   }
 })
 
-it('P03 松明の回転と移動で光は追従するが、地形を作り直さない', () => {
+it('松明の回転と移動で光は追従するが、地形を作り直さない', () => {
   const g = savedVillage()
   const { x, y } = g.player
   g.player.items = g.player.items.filter((i) => i.slot !== 'off')

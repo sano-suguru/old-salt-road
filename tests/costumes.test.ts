@@ -31,7 +31,7 @@ function sample(job: Job) {
   return { p, draw }
 }
 
-test('05・19　四職の配色と実際の装備。袋・背負い物・矢束を外すと絵からも消える', () => {
+test('四職の配色と実際の装備。袋・背負い物・矢束を外すと絵からも消える', () => {
   const colors = new Set<number>()
   const rough = new Set<string>()
   for (const job of ['従士', '弓兵', '工兵', '修道騎士'] as const) {
@@ -51,7 +51,7 @@ test('05・19　四職の配色と実際の装備。袋・背負い物・矢束�
   expect(colors.size).toBe(4)
   expect(rough.size).toBe(1)
 })
-test('10A　鉄兜と鎖帷子は頭と胴に着けて効いている間だけ見える', () => {
+test('鉄兜と鎖帷子は頭と胴に着けて効いている間だけ見える', () => {
   const { p, draw } = sample('工兵')
   const plain = draw()
   const cap = stack('h', 'helmet'),
@@ -68,7 +68,7 @@ test('10A　鉄兜と鎖帷子は頭と胴に着けて効いている間だけ�
   expect(draw()).toEqual(plain)
 })
 
-test('20D　3tickごとに足運びを更新。後退・横歩きは構えの方向と分離', () => {
+test('3tickごとに足運びを更新。後退・横歩きは構えの方向と分離', () => {
   const { p, draw } = sample('修道騎士')
   p.moving = true
   p.guard = true
@@ -84,7 +84,7 @@ test('20D　3tickごとに足運びを更新。後退・横歩きは構えの方
   expect(draw(3)).toMatchObject({ forward: 0, side: 0, lift: 0 })
 })
 
-test('20D　鉄槌を15コマで段階的に振り上げ、添え手も同じ柄の上に残す', () => {
+test('鉄槌を15コマで段階的に振り上げ、添え手も同じ柄の上に残す', () => {
   const { p } = sample('修道騎士')
   const ready = grip(p, 'mace')
   let height = ready.z

@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 import { test } from './turn'
 import { writeFile } from 'node:fs/promises'
 
-test('09A　町と葦原の岸から籠を上げる', async ({ page }, info) => {
+test('町と葦原の岸から籠を上げる', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const result = await page.evaluate(async (quick) => {
     const { valley518 } = await import('../tests/valleyFixture.ts')

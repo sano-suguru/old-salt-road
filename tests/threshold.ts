@@ -1,4 +1,4 @@
-// 25節。各棟の正面または一つ目の階段から始める。時間と生物を止め、
+// 各棟の正面または一つ目の階段から始める。時間と生物を止め、
 // 実際の移動・操作判定で奥の収納と別の出口までを調べる。
 import { advanceItems, transfer, work } from '../src/game/items'
 import { breakPart } from '../src/game/strikes'

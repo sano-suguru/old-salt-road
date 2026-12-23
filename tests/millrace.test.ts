@@ -32,7 +32,7 @@ class Measure extends Paint {
   }
 }
 
-it('01C・20 林の取水口と落ち口は岸から製材所の土台へ。間の通りを塞がない', () => {
+it('林の取水口と落ち口は岸から製材所の土台へ。間の通りを塞がない', () => {
   const { g, b } = workshop(valley518(), jobs[0])
   const h = g.houses.find((house) => house.id === 'A-h0')!
   const p = new Paint()
@@ -54,7 +54,7 @@ it('01C・20 林の取水口と落ち口は岸から製材所の土台へ。間�
   expect(ends).toEqual([-1, 1])
 })
 
-it('01C・20 止め木とごみを別に外し、軸と鋸を同じ腕で3往復させ、板3枚を受け取る', () => {
+it('止め木とごみを別に外し、軸と鋸を同じ腕で3往復させ、板3枚を受け取る', () => {
   const w = workshop(valley518(), jobs[0])
   const { g, b } = w
   delete b.stage
@@ -103,7 +103,7 @@ it('01C・20 止め木とごみを別に外し、軸と鋸を同じ腕で3往復
   expect(w.finish()).toBe(true)
 })
 
-it('20　鋸の中を通るときだけ切り取り、離れると作業台が戻る。台と足場は動かさない', () => {
+it('鋸の中を通るときだけ切り取り、離れると作業台が戻る。台と足場は動かさない', () => {
   const { g, b } = workshop(valley518(), jobs[0])
   const p = new Paint()
   const draw = () => {
@@ -142,7 +142,7 @@ it('20　鋸の中を通るときだけ切り取り、離れると作業台が�
   expect(JSON.stringify(b)).toBe(saved)
 })
 
-it.each(['saw', 'mill'])('01C　%s 59 tick目に載せても運転音は60 tick間隔', (key) => {
+it.each(['saw', 'mill'])('%s 59 tick目に載せても運転音は60 tick間隔', (key) => {
   const w = workshop(valley518(), key === 'saw' ? jobs[0] : jobs[3])
   const radius = key === 'saw' ? 22 : 16
   w.advance(59)

@@ -35,7 +35,7 @@ function state(g: Game, id: string) {
   return [torchState(s, g.time), torchMinutes(s, g.time)]
 }
 
-test('24補　点灯から1時間。保存しても残り時間と登録した現物を維持し、別の一本を勝手に使わない', () => {
+test('点灯から1時間。保存しても残り時間と登録した現物を維持し、別の一本を勝手に使わない', () => {
   const g = night()
   expect(state(g, 'pine')).toEqual(['新品', 0])
   expect(state(g, 'cedar')).toEqual(['点灯中', 60])
@@ -59,7 +59,7 @@ test('24補　点灯から1時間。保存しても残り時間と登録した�
 })
 
 for (const how of ['雨', '外す', '消す', '収納', '死亡'])
-  test('24補 ' + how + 'で消えた松明を再読込し、新品と同時に手元へ戻す', () => {
+  test(how + 'で消えた松明を再読込し、新品と同時に手元へ戻す', () => {
     const g = night()
     if (how === '雨') {
       g.weather = '雨'
@@ -90,7 +90,7 @@ for (const how of ['雨', '外す', '消す', '収納', '死亡'])
     expect(resumed.notice).toBe('新しい松明が要る')
   })
 
-test('24補　手に持った先端と床の二本。使った方の灰を区別し、点灯中の一本だけに光源を置く', () => {
+test('手に持った先端と床の二本。使った方の灰を区別し、点灯中の一本だけに光源を置く', () => {
   const g = night()
   const p = new Paint()
   const start = () => p.start({ ...g.player, angle: 30, k: 16, low: false, alpha: 0 }, 0)
@@ -125,7 +125,7 @@ test('24補　手に持った先端と床の二本。使った方の灰を区別
 })
 
 test.each([0, 1, 2, 3])(
-  '20C・24補　軒に向かって左手を出す。方位 %i、雨の中で点火と保存',
+  '方位 %i で屋根の下の松明を点火し、ロード後に手を雨に出した場合だけ消火する',
   (turn) => {
     const g = savedVillage()
     const p = g.player
@@ -189,7 +189,7 @@ test.each([0, 1, 2, 3])(
   },
 )
 
-test('20C・24補　雨に突き出した芯は点火できず、新品のまま盾も外さない', () => {
+test('雨に突き出した芯は点火できず、新品のまま盾も外さない', () => {
   const g = savedVillage()
   const p = g.player
   g.props = [{ ...g.props[0]!, id: 'roof', kind: 'roof', name: '屋根', items: [], y: p.y + 0.4 }]

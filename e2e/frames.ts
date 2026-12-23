@@ -1,6 +1,6 @@
 import { W, H, viewport } from '../src/view/pixels'
 
-// 26B 検査ページ専用。WebGLの下原点をPNGの上原点へ写す。
+// テスト用のPNGではWebGLのピクセルを上下反転し、左上を原点にする。
 // 絵を再描画せず、同じ転送の読出し元と出力を対にして残す。
 export type Pair = { name: string; inner: string; outer: string; width: number; height: number }
 export type RecordPair = (name: string, gl: WebGL2RenderingContext, pixels: Uint32Array) => void

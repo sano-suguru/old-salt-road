@@ -1,7 +1,7 @@
 import { test } from './turn'
 import { expect } from '@playwright/test'
 
-test('06・11　井戸から農家へ歩き、戸を開けずに長押しで解体を調べる', async ({ page }, info) => {
+test('井戸から農家へ歩き、戸を開けずに長押しで解体を調べる', async ({ page }, info) => {
   await page.addInitScript(() =>
     localStorage.setItem('road-settings', JSON.stringify({ scale: 125, low: true })),
   )
@@ -89,9 +89,7 @@ test('06・11　井戸から農家へ歩き、戸を開けずに長押しで解�
   expect((await read()).open).toBe(true)
 })
 
-test('06・21A　階段を通る前に選び直し、移動後は押していたキーを引き継がない', async ({
-  page,
-}, info) => {
+test('階段を通る前に選び直し、移動後は押していたキーを引き継がない', async ({ page }, info) => {
   await page.addInitScript(() =>
     localStorage.setItem(
       'road-settings',

@@ -28,7 +28,7 @@ for (const [name, hp, reduction] of [
   ['元衛兵', 80, 0.5],
   ['黒騎士', 115, 0.75],
 ] as const)
-  test('07A・08C　' + name + 'へ肩をかすめる矢も飛来方向で正面120度を見分ける', () => {
+  test(name + 'へ肩をかすめる矢も飛来方向で正面120度を見分ける', () => {
     for (const [weapon, ammo, damage] of [
       ['bow', 'arrow', 42],
       ['longbow', 'arrow', 58],
@@ -74,7 +74,7 @@ function unloaded(g: Game) {
   expect(p.combat?.aim).toBe(0)
   expect(g.notice).not.toBe('太矢を装填した')
 }
-test('07B・18　96刻目に敵の打撃・崩落を受けると装填を中断し、太矢を残す', () => {
+test('96 tick目に敵の打撃・崩落を受けると装填を中断し、太矢を残す', () => {
   for (const hit of ['打撃', '崩落']) {
     const { g, p } = reload()
     if (hit === '打撃') blow(g)
@@ -99,7 +99,7 @@ test('07B・18　96刻目に敵の打撃・崩落を受けると装填を中断�
     unloaded(parse(JSON.stringify(g)))
   }
 })
-test('07B　95刻目から再開して装填を完了し、次の被弾では太矢を失わない', () => {
+test('95 tick目から再開して装填を完了し、次の被弾では太矢を失わない', () => {
   const g = parse(JSON.stringify(reload().g)),
     p = g.player
   draw(g, 1)
@@ -111,7 +111,7 @@ test('07B　95刻目から再開して装填を完了し、次の被弾では太
   expect(p.hp).toBeCloseTo(84)
   expect(tool.loaded).toBe(true)
 })
-test('07B　走行開始で装填を中断する。歩きながらの装填や装填後の照準は可能', () => {
+test('走行開始で装填を中断する。歩きながらの装填や装填後の照準は可能', () => {
   const { g, p, tool } = reload(),
     x = p.x
   step(g, { ...input, guard: true, x: 1, run: true })
@@ -126,7 +126,7 @@ test('07B　走行開始で装填を中断する。歩きながらの装填や�
   expect(p.running).toBe(false)
   expect(p.guard).toBe(true)
 })
-test('07B　装填の途中で押し返すと構え直し、硬直の間は装填しない', () => {
+test('装填の途中で押し返すと構え直し、硬直の間は装填しない', () => {
   const { g, p, tool } = reload()
   step(g, { ...input, push: true, guard: true })
   unloaded(g)
@@ -135,7 +135,7 @@ test('07B　装填の途中で押し返すと構え直し、硬直の間は装�
   expect(tool.loaded).toBeFalsy()
   expect(p.combat?.aim).toBe(1)
 })
-test('07B・23　装填完了の直前に倒れたら弩と未使用の太矢が別々に死亡袋へ残る', () => {
+test('装填完了の直前に倒れたら弩と未使用の太矢が別々に死亡袋へ残る', () => {
   const { g, p } = reload()
   p.hp = 1
   blow(g)
@@ -147,7 +147,7 @@ test('07B・23　装填完了の直前に倒れたら弩と未使用の太矢が
   expect(bag.items.find((s) => s.item === 'bolt')?.count).toBe(1)
 })
 
-test('07・10A　盾が割れたら剣だけで受け、刃まで壊れたらどちらも使えない', () => {
+test('盾が割れたら剣だけで受け、刃まで壊れたらどちらも使えない', () => {
   for (const shield of ['shield', 'buckler']) {
     const { g, p, tool } = equipped('sword')
     const cover = { ...stack('cover', shield), slot: 'off' as const, wear: 1 }
@@ -172,7 +172,7 @@ test('07・10A　盾が割れたら剣だけで受け、刃まで壊れたらど
   }
 })
 
-test('07B　投槍を構えたままなら盾で受け、投げる刻と戻り中は受けられない', () => {
+test('投槍を構えたままなら盾で受け、投げる tick と硬直中は受けられない', () => {
   for (const attack of [0, 1, 2]) {
     const { g, p } = equipped('javelin')
     const cover = { ...stack('cover', 'shield'), slot: 'off' as const, wear: 1 }
@@ -187,7 +187,7 @@ test('07B　投槍を構えたままなら盾で受け、投げる刻と戻り�
     expect(p.guard).toBe(!attack)
   }
 })
-test('07　盾を正面120度の端で崩されると15刻動けず、直後の16刻目に退ける', () => {
+test('盾を正面120度の端で崩されると15 tick動けず、直後の16 tick目に退ける', () => {
   for (const turn of [-60, 60, -60.01, 60.01]) {
     const { g, p } = equipped('sword')
     p.items.push({ ...stack('cover', 'shield'), slot: 'off' })
@@ -206,7 +206,7 @@ test('07　盾を正面120度の端で崩されると15刻動けず、直後の1
     expect(x - p.x).toBeCloseTo(2.2 / 30)
   }
 })
-test('07B・10A　壊れた射撃武器を持ったまま右を押しても照準や構えが出ない', () => {
+test('壊れた射撃武器を持ったまま右を押しても照準や構えが出ない', () => {
   for (const id of ['bow', 'longbow', 'crossbow', 'sling', 'javelin']) {
     const { g, p, tool } = equipped(id)
     expect(missile(p)?.id).toBe(id)
@@ -217,7 +217,7 @@ test('07B・10A　壊れた射撃武器を持ったまま右を押しても照�
   }
 })
 
-test('06・07　振りかぶった直後に武器を交換したら戻りと消費を残し、新しい武器は振りかぶらない', () => {
+test('振りかぶった直後に武器を交換したら戻りと消費を残し、新しい武器は振りかぶらない', () => {
   const { g, p } = equipped('poleaxe')
   p.items.push({ ...stack('other', 'greatsword'), slot: 'back' })
   const target = { ...foe('foe', '歩く死者', 1), stun: 90 }
@@ -243,7 +243,7 @@ test('06・07　振りかぶった直後に武器を交換したら戻りと消�
   step(saved, { ...input, attack: true })
   expect(saved.player.combat?.swing?.id).toBe('other')
 })
-test('06・10B　振りかぶり中に荷車を握るには一度背にしまう。舟の乗降でも攻撃は再開しない', () => {
+test('振りかぶり中に荷車を握るには一度背にしまう。舟の乗降でも攻撃は再開しない', () => {
   for (const kind of ['cart', 'boat'] as const) {
     const { g, p } = equipped('axe')
     const vehicle = {

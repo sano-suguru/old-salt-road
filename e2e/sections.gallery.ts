@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 import { test } from './turn'
 import { writeFile } from 'node:fs/promises'
 
-test('19 収納と建具を四方から見て元に戻る', async ({ page }, info) => {
+test('収納と建具を四方から見て元に戻る', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const quick = process.env.OSR_DETAIL ?? ''
   const photos = await page.evaluate(async (focus) => {
@@ -83,7 +83,7 @@ test('19 収納と建具を四方から見て元に戻る', async ({ page }, inf
   )
 })
 
-test('19 断面から四方位の遠景絵を出力する', async ({ page }, info) => {
+test('断面から四方位の遠景絵を出力する', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const sheets = await page.evaluate(async () => {
     const { projection } = await import('../src/view/projection.ts')
@@ -170,7 +170,7 @@ test('19 断面から四方位の遠景絵を出力する', async ({ page }, inf
   )
 })
 
-test('20　23種類の断面で三つの配列を往復し、半分の画素は床に戻る', async ({ page }, info) => {
+test('23種類の断面で三つの配列を往復し、半分の画素は床に戻る', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const result = await page.evaluate(async () => {
     const { mat } = await import('../src/view/palette.ts')
@@ -253,7 +253,7 @@ test('20　23種類の断面で三つの配列を往復し、半分の画素は�
   expect(result.colors).toBe(23)
 })
 
-test('22B 炭焼き林と浅瀬の遠くの枝、視点を戻すと元の姿', async ({ page }, info) => {
+test('炭焼き林と浅瀬の遠くの枝、視点を戻すと元の姿', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const views = await page.evaluate(async () => {
     const { valley518 } = await import('../tests/valleyFixture.ts')
@@ -308,7 +308,7 @@ test('22B 炭焼き林と浅瀬の遠くの枝、視点を戻すと元の姿', a
 })
 
 for (const place of ['village', 'woods', 'chapel', 'siege', 'fort', 'town'] as const)
-  test('20　画面外の面を除いても影と縁が一致　' + place, async ({ page }) => {
+  test('画面外の面を除いても影と縁が一致　' + place, async ({ page }) => {
     await page.goto('/e2e/frames.ts')
     const samples = await page.evaluate(async (name) => {
       const { valley518 } = await import('../tests/valleyFixture.ts')

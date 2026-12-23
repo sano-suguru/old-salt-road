@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
 import { test } from './turn'
 
-test('07A・08C　短弓が黒騎士の肩をかすめる時の正面と横', async ({ page }, info) => {
+test('短弓が黒騎士の肩をかすめる時の正面と横', async ({ page }, info) => {
   await page.goto('/e2e/hazards.ts')
   const poses = await page.evaluate(async () => {
     const { createScene } = await import('../src/view/scene.ts')

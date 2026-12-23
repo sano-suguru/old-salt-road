@@ -45,7 +45,7 @@ function wait(g: Game, n: number) {
   for (let i = 0; i < n; i++) step(g, idle)
 }
 for (const [id, house] of lodging)
-  test('11A ' + house + ' 作業場、内室の施錠、窓越しの会話と朝の仕事', () => {
+  test(house + ' 作業場、内室の施錠、窓越しの会話と朝の仕事', () => {
     const g = home(id)
     const person = g.actors[0]!
     const side = Math.sign(person.home.x - person.work!.x)
@@ -92,7 +92,7 @@ for (const [id, house] of lodging)
     expect(distance(resident, resident.work!)).toBeLessThan(0.1)
     expect(restored.props.filter((b) => b.kind === 'door' && b.hp && b.open)).toHaveLength(0)
   })
-test('11A 交換の提示中に敵が近づくと交換せず逃げる。敵が離れて10秒後に仕事へ向かう', () => {
+test('交換の提示中に敵が近づくと交換せず逃げる。敵が離れて10秒後に仕事へ向かう', () => {
   const g = home('F-resident')
   const owner = g.actors[0]!
   Object.assign(g.player, at(owner.x + 1, owner.y))
@@ -129,7 +129,8 @@ test('11A 交換の提示中に敵が近づくと交換せず逃げる。敵が�
 })
 for (const archer of [false, true])
   test(
-    '11A ' + (archer ? '弓' : '片手剣') + 'の先に住民の警告。誤って傷つけるとその日の交換を断る',
+    (archer ? '弓' : '片手剣') +
+      'で住民を狙うと警告を表示し、攻撃が命中した場合はその日の取引を停止する',
     () => {
       const g = home('F-resident', archer)
       const owner = g.actors[0]!
@@ -152,7 +153,7 @@ for (const archer of [false, true])
       expect(choices(g, owner, () => {}).some((o) => o.name.includes('今日は'))).toBe(true)
     },
   )
-test('10・24補 火打ち道具を途中で手放すと薪を消費せず中断。炉へ固定して死亡・読込後も使える', () => {
+test('火打ち道具を途中で手放すと薪を消費せず中断。炉へ固定して死亡・読込後も使える', () => {
   const g = home('D-h2')
   const oven = g.props.find((b) => b.kind === 'hearth')!
   Object.assign(
@@ -195,7 +196,7 @@ test('10・24補 火打ち道具を途中で手放すと薪を消費せず中断
   expect(loaded.props.find((b) => b.id === oven.id)!.fuel).toBeGreaterThan(loaded.time + 7199)
   expect(loaded.player.items.some((s) => s.item === 'wood')).toBe(false)
 })
-test('24補 再出発用に6地域で各一つの炉に備え付け、町では舟着き場の倉庫', () => {
+test('再出発用に6地域で各一つの炉に備え付け、町では舟着き場の倉庫', () => {
   const ovens = full.props.filter(
     (b) => b.kind === 'hearth' && b.items.some((s) => s.item === 'flint'),
   )
@@ -210,7 +211,7 @@ test('24補 再出発用に6地域で各一つの炉に備え付け、町では�
   ])
 })
 
-test('11A 住民を失っても三つの作業場と水際で手掛かりが読める', () => {
+test('住民を失っても三つの作業場と水際で手掛かりが読める', () => {
   const g = start(
     structuredClone({ ...full, actors: full.actors.filter((a) => a.id.endsWith('-resident')) }),
     518,
@@ -234,7 +235,7 @@ test('11A 住民を失っても三つの作業場と水際で手掛かりが読�
   }
 })
 
-// 破壊した板戸から板1を回収。足元から残りを払い、新しい戸を据える。
+// 破壊した木製ドアから板1を回収。足元から残りを払い、新しい戸を据える。
 function rebuild(id: string) {
   const g = home(id)
   const owner = g.actors[0]!
@@ -268,7 +269,7 @@ function rebuild(id: string) {
   return { world, owner: world.actors[0]!, door: world.props.find((b) => b.id === door.id)!, side }
 }
 for (const [id, house] of lodging)
-  test('11A・11B ' + house + ' 新設した内室の戸も、夜に施錠し翌朝自分で開けて仕事に出る', () => {
+  test(house + ' 新設した内室の戸も、夜に施錠し翌朝自分で開けて仕事に出る', () => {
     const { world: g, owner, door, side } = rebuild(id)
     const window = g.props.find(
       (b) => b.kind === 'window' && Math.sign(b.x - owner.work!.x) === side,
@@ -284,7 +285,7 @@ for (const [id, house] of lodging)
     expect(distance(owner, owner.work!)).toBeLessThan(0.1)
     expect(door).toMatchObject({ open: false, barred: true })
   })
-test('11A　遠方でも施錠し、主人公が内室と戸口を出るまで閉めない', () => {
+test('遠方でも施錠し、主人公が内室と戸口を出るまで閉めない', () => {
   const { world: g, owner, door, side } = rebuild('F-resident')
   Object.assign(g.player, g.spawn)
   g.time = 18 * 3600
@@ -302,7 +303,7 @@ test('11A　遠方でも施錠し、主人公が内室と戸口を出るまで�
   wait(g, 15)
   expect(door).toMatchObject({ open: false, barred: true })
 })
-test('11A　補強した新しい戸は住民にも開かず、死んだ住民は施錠しない', () => {
+test('補強した新しい戸は住民にも開かず、死んだ住民は施錠しない', () => {
   const { world: g, owner, door } = rebuild('A-resident')
   Object.assign(door, { barred: true, reinforced: true, hp: 64 })
   g.time = 18 * 3600
@@ -315,7 +316,7 @@ test('11A　補強した新しい戸は住民にも開かず、死んだ住民�
   expect(door.open).toBe(true)
 })
 
-test('11A・21　遠方で朝を迎えても、北の死者が12 m以内に残れば炭焼きは避難を続ける', () => {
+test('遠方で朝を迎えても、北の死者が12 m以内に残れば炭焼きは避難を続ける', () => {
   const owner = full.actors.find((a) => a.id === 'A-resident')!
   const g = start(
     structuredClone({
@@ -390,7 +391,7 @@ test('11A・21　遠方で朝を迎えても、北の死者が12 m以内に残�
   expect(restored).toEqual(g)
 })
 
-test('06A・11A　渡守の前で剣を振ったら交換の確定を止め、空振りなら戻りを終えてから再開する', () => {
+test('渡守の前で剣を振ったら交換の確定を止め、空振りなら戻りを終えてから再開する', () => {
   for (const aimAtSeller of [true, false]) {
     const g = home('F-resident')
     const seller = g.actors[0]!
@@ -441,7 +442,7 @@ test('06A・11A　渡守の前で剣を振ったら交換の確定を止め、�
   }
 })
 
-test.each([0, 1])('11A・18　渡守の窓へ短弓を放つ。命中した日のみ交換を断る（日付 %d）', (after) => {
+test.each([0, 1])('渡守の窓へ短弓を放つ。命中した日のみ交換を断る（日付 %d）', (after) => {
   const g = home('F-resident', true)
   const a = g.actors[0]!
   // 離れた家で施錠してから窓へ。戦闘は時刻を進める前に解決する。
@@ -480,7 +481,7 @@ test.each([0, 1])('11A・18　渡守の窓へ短弓を放つ。命中した日�
 })
 
 test.each([false, true])(
-  '11A・18　死者に殴られた渡守が、同じ刻の主人公の一撃も覚える（剣 %s）',
+  '敵とプレイヤーが同じ tick に渡守を攻撃した場合もプレイヤーの攻撃を記録する（剣 %s）',
   (strike) => {
     const g = home('F-resident')
     const a = g.actors[0]!

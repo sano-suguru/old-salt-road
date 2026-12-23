@@ -5,7 +5,7 @@ import { worldRoll } from './random'
 import { addProp, blocked, nearby } from './space'
 import { meadowVersion } from './version'
 
-// 09A・16A。南は果樹畑の外、北は家並みと街道の間。草の密度や飾りを変えても
+// 南は果樹畑の外、北は家並みと街道の間。草の密度や飾りを変えても
 // 兎の帰る場所と逃げ先を変えず、荷車や他の個体、家の当選位置も動かさない。
 export function meadow(g: Land, seed: number) {
   for (const a of g.actors) {
@@ -31,7 +31,7 @@ export function meadow(g: Land, seed: number) {
     for (let i = 0; i < 3; i++) {
       const angle = offset + (i * 2 * Math.PI) / 3 + (draw('tilt', i) - 0.5) * 0.42
       const radius = 4.6 + draw('distance', i) * 2.35
-      // 19A。巣に近い側で、四方位から見ても幹の真裏にならない茂みを使う。
+      // 巣に近い側で、四方位から見ても幹の真裏にならない茂みを使う。
       // 方位30度に対して斜め45度の位置から、幹の周りを90度ずつ選ぶ。
       const first = Math.PI / 12
       const side = first + Math.round((angle + Math.PI - first) / (Math.PI / 2)) * (Math.PI / 2)

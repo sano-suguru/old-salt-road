@@ -3,7 +3,7 @@ import { directions, roadPost } from '../view/direction'
 import { nearby } from '../world/space'
 import { element } from './dom'
 
-// 11A。話を聞くときはひと息ずつ、交換なら重さをひとまとめにする。
+// 会話は短く区切り、取引時は重量をまとめて表示する。
 // 保存した本文は改行を含めず、メニューを開けば続けて一行で読める。
 function speech(text: string) {
   const trade = text.indexOf('」　交換後')
@@ -18,7 +18,7 @@ function speech(text: string) {
   return true
 }
 
-// 操作後に道標のそばを離れたり視点を変えたりしても、同じ刻字に方角を添える。
+// 操作後に道標のそばを離れたり視点を変えたりしても、同じ案内文に方角を添える。
 export function inscription(g: Game, angle: number) {
   if (g.notice.includes('「')) return speech(g.notice)
   if (!g.notice.includes('まで')) return false

@@ -421,7 +421,7 @@ function mixSound(
   const words: string[] = []
   const keep: Cue[] = []
   for (const cue of captions) {
-    // 休息中の単発音も46刻分の読む時間を保つ。攻撃の予告は本人の動きに従う。
+    // 休息中の単発音も46 tick分の読む時間を保つ。攻撃の予告は本人の動きに従う。
     if (!loading && g.player.rest && !cue.priority && !cue.walker) {
       const elapsed = g.tick - Math.max(previousTick, cue.event.tick)
       if (elapsed > 0 && elapsed <= restSpeed) cue.until += elapsed * (1 - 1 / restSpeed)

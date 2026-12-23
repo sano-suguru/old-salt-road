@@ -79,7 +79,7 @@ function withOpenDoors<T>(doors: Prop[], run: () => T) {
   }
 }
 
-// 16。井戸と同じ探索で歩行距離の短い順に、素手で採れる位置を確定する。
+// 井戸と同じ探索で歩行距離の短い順に、素手で採れる位置を確定する。
 // 採集物の中心は幹の中のこともあるため、操作範囲の格子から遮蔽を調べる。
 type Source = { prop: Prop; stand: Pos; metres: number }
 type Crop = 'branch' | 'rock' | 'apple'
@@ -191,7 +191,7 @@ export function checkPassages(g: Land) {
         const p = at(h.x, h.y + (i * dir) / 2)
         if (blocked(g, p)) throw new InvalidLayout('戸口を通れない ' + h.id + ' ' + p.x + ',' + p.y)
       }
-      // 03、16。検査時には戸が全て開いている。家具が土間を塞ぐと
+      // 検査時には戸が全て開いている。家具が土間を塞ぐと
       // 表から入れても棚を調べられないので、中央を奥まで通してから左右を調べる。
       if (h.name === '教会' || h.name === '施療棟') continue
       const yard = doors.some((b) => b.house === h.id && b.name === '裏木戸')

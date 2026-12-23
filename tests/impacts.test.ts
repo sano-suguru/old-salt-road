@@ -24,7 +24,7 @@ function saved(g: Game) {
   return parse(JSON.stringify(g))
 }
 
-test('08　伏せた歩く死者と元衛兵は3mの小音を聞くまで起きない。起立の36tickは追加の音や保存で延びない', () => {
+test('伏せた歩く死者と元衛兵は3mの小音を聞くまで起きない。起立の36tickは追加の音や保存で延びない', () => {
   for (const name of ['歩く死者', '元衛兵']) {
     const a = actor(name)
     a.combat = { prone: true }
@@ -60,7 +60,7 @@ test('08　伏せた歩く死者と元衛兵は3mの小音を聞くまで起き�
     expect(() => saved(g)).toThrow()
   }
 })
-test('08　45cmの支柱の下は這う個体だけが直進し、低すぎる開口では別の道を取る', () => {
+test('45cmの支柱の下は這う個体だけが直進し、低すぎる開口では別の道を取る', () => {
   for (const height of [44, 45]) {
     const a = actor('這う死者')
     const beam = { ...prop('stone', 511, '支柱の隙間'), stage: height }
@@ -77,7 +77,7 @@ test('08　45cmの支柱の下は這う個体だけが直進し、低すぎる�
     } else expect(a.x).toBeLessThan(511)
   }
 })
-test('08I　死亡袋、旧い包み、壁裏の魚を残し、手前の束から新鮮な一尾だけ。8秒後に岸を離れ30秒間は戻らない', () => {
+test('死亡袋、旧い包み、壁裏の魚を残し、手前の束から新鮮な一尾だけ。8秒後に岸を離れ30秒間は戻らない', () => {
   const a = actor('トロール')
   const bags = ['死亡袋', '古い包み', '置いた荷', '置いた荷'].map((name, i) => {
     const b = prop('bag', [510.1, 510.2, 510.65, 509.5][i]!, name, 'bag' + i)
@@ -107,7 +107,7 @@ test('08I　死亡袋、旧い包み、壁裏の魚を残し、手前の束か�
   tick(g, 100)
   expect(mixed.count).toBe(1)
 })
-test('08I　自分を殴った侵入者を魚より先に狙う。範囲外の追跡先を物音で更新しない', () => {
+test('自分を殴った侵入者を魚より先に狙う。範囲外の追跡先を物音で更新しない', () => {
   const a = actor('トロール')
   const bag = prop('bag', 510.2, '置いた荷')
   bag.items = [stack('fish', 'fish', 2)]
@@ -130,7 +130,7 @@ test('08I　自分を殴った侵入者を魚より先に狙う。範囲外の�
   expect(b.x).toBeLessThan(542)
   expect(b.target).toBeUndefined()
 })
-test('08B　突進が同じ一歩で戸と体に届く時は先着だけ。保存を挟んでも二重に当たらない', () => {
+test('突進が同じ一歩で戸と体に届く時は先着だけ。保存を挟んでも二重に当たらない', () => {
   for (const first of ['body', 'door', 'wall', 'cart']) {
     const a = actor('首のない軍馬')
     a.combat = { dash: 10 }
@@ -166,7 +166,7 @@ test('08B　突進が同じ一歩で戸と体に届く時は先着だけ。保�
     expect(copy).toEqual(g)
   }
 })
-test('08A・C・D　振りかぶった後の戸や柱。体への貫通、遮蔽の裏への二重損傷を防ぐ', () => {
+test('振りかぶった後の戸や柱。体への貫通、遮蔽の裏への二重損傷を防ぐ', () => {
   for (const [name, damage] of [
     ['トロール', 24],
     ['納骨堂の巨人', 48],
@@ -192,7 +192,7 @@ test('08A・C・D　振りかぶった後の戸や柱。体への貫通、遮蔽
     if (name === '黒騎士') expect(a.cooldown).toBe(60)
   }
 })
-test('08G　犬は浅瀬のトロールを見ると足を止めて丸木橋で渡る。途中の保存で引き返さない', () => {
+test('犬は浅瀬のトロールを見ると足を止めて丸木橋で渡る。途中の保存で引き返さない', () => {
   const dog = actor('死んだ猟犬')
   Object.assign(dog, at(444.5, 471), { home: at(444.5, 460), angle: Math.PI / 2 })
   const troll = actor('トロール', 510, 'bank')
@@ -213,7 +213,7 @@ test('08G　犬は浅瀬のトロールを見ると足を止めて丸木橋で�
   }
   expect(copy).toEqual(g)
 })
-test('08G　人狼は犬に袋小路へ追い詰められた時だけ一度反撃する', () => {
+test('人狼は犬に袋小路へ追い詰められた時だけ一度反撃する', () => {
   for (const closed of [true, false]) {
     const wolf = actor('人狼')
     Object.assign(wolf, at(459, 454), { home: at(459, 454), combat: { beast: true } })
@@ -252,7 +252,7 @@ function hunter() {
 }
 
 test.each([4, 21])(
-  '08G・I　人狼が爪を振るう途中と戻り（%i tick）に聞いた声で一度だけ退く',
+  '人狼が攻撃の予備動作中または硬直中（%i tick）に猟犬の声を聞くと、攻撃後に1回だけ退避する',
   (when) => {
     const { g, wolf } = hunter()
     tick(g, 1)
@@ -279,7 +279,7 @@ test.each([4, 21])(
   },
 )
 
-test('08G・21B　昼と10 mの外では吠え声を覚えず、夜明けや長い休止の後にも逃げ直さない', () => {
+test('昼と10 mの外では吠え声を覚えず、夜明けや長い休止の後にも逃げ直さない', () => {
   for (const day of [false, true]) {
     const { g, wolf } = hunter()
     Object.assign(g.player, at(471, 460))
@@ -303,7 +303,7 @@ test('08G・21B　昼と10 mの外では吠え声を覚えず、夜明けや長�
   }
 })
 
-test('08G　変身を始める刻に届いた声は、変身後に一度だけ使う', () => {
+test('変身を開始した tick に届いた声は、変身後に一度だけ使う', () => {
   const { g, wolf } = hunter()
   wolf.combat = {}
   sound(g, at(459, 459), '吠え声', 18)

@@ -1,4 +1,4 @@
-// 25節の人物・生物。世界に新しい個体を足さず、同じ個体の各姿勢を台紙に並べる。
+// 配置を変えずに姿勢を比較するため、同じ個体を繰り返し描画する。
 import ecology from '../data/ecology.json'
 import { generate } from '../src/world/land'
 import { start } from '../src/game/simulation'

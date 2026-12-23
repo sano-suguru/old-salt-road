@@ -19,7 +19,7 @@ test.beforeEach(async ({ page }) => {
   await page.clock.pauseAt(new Date(now + 60000))
 })
 
-test('11A　期限切れのパンを残し、足元の一食で渡守から縄をもらう', async ({ page }, info) => {
+test('期限切れのパンを残し、足元の一食で渡守から縄をもらう', async ({ page }, info) => {
   // 交換の直前、鍋と古いパンを持った従士が、新しいパンだけを地面に置いた状態。
   await page.evaluate(async () => {
     const { stack } = await import('../src/game/catalog.ts')
@@ -49,7 +49,7 @@ test('11A　期限切れのパンを残し、足元の一食で渡守から縄�
   await page.screenshot({ path: info.outputPath('received.png') })
 })
 
-test('11A　渡守の前を横切っても別の荷のパンで支払わない', async ({ page }, info) => {
+test('渡守の前を横切っても別の荷のパンで支払わない', async ({ page }, info) => {
   // 渡守の前にパンを二つ、画面の左右に2 m離して置く。
   await page.evaluate(async () => {
     const { stack } = await import('../src/game/catalog.ts')
@@ -104,9 +104,7 @@ test('11A　渡守の前を横切っても別の荷のパンで支払わない',
   expect(await goods()).toEqual({ bread: ['start-bread'], rope: 2, traded: 0 })
 })
 
-test('11A　初めて会う炭焼きと車大工の話。交換後にも窓の外で渡守の話を聞く', async ({
-  page,
-}, info) => {
+test('初めて会う炭焼きと車大工の話。交換後にも窓の外で渡守の話を聞く', async ({ page }, info) => {
   const notice = page.locator('#notice')
   const frame = () => page.clock.fastForward(135)
   const talk = page.getByRole('button', { name: '土地の話を聞く' })

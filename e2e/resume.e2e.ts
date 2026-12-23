@@ -2,7 +2,7 @@ import { projection } from '../src/view/projection'
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-// S02で別のタブにフォーカスを移すため、headless shellではなく通常版を使う。
+// 別タブへのフォーカス移動を検証するため、通常版のChromiumを使う。
 test.use({ channel: 'chromium' })
 
 test('余白入力と停止中の経過を捨て、GPU復旧後に改めて再開する', async ({ page }) => {
@@ -94,7 +94,7 @@ test('GPU復旧の最初の画面に失敗したときは停止を維持し、�
   await expect.poll(tick, { timeout: 15000 }).toBeGreaterThan(stopped)
 })
 
-test.describe('P02　画面端と余白', () => {
+test.describe('画面端と余白', () => {
   test.use({ deviceScaleFactor: 1.5, viewport: { width: 1360, height: 800 } })
   test('実描画2040×1200、3倍の四隅へ振り向き、右と下の外縁では攻撃しない', async ({ page }) => {
     await page.clock.install()
@@ -151,10 +151,7 @@ test.describe('P02　画面端と余白', () => {
   })
 })
 
-test('S02　生成待ち・攻撃直前にタブを離れ、入力と経過を捨てて再開する', async ({
-  page,
-  context,
-}) => {
+test('生成待ち・攻撃直前にタブを離れ、入力と経過を捨てて再開する', async ({ page, context }) => {
   const other = await context.newPage()
   await page.bringToFront()
   const session = await context.newCDPSession(page)
@@ -277,7 +274,7 @@ test('調べる途中で地図や建築を開いても、背後の戸を操作�
   expect(await isOpen()).toBe(true)
 })
 
-test('S02　縮小中のGPU復旧は窓を広げた後の最初の画面を検査する', async ({ page }, info) => {
+test('縮小中のGPU復旧は窓を広げた後の最初の画面を検査する', async ({ page }, info) => {
   await page.goto('/')
   const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
   await click('世界を選ぶ')

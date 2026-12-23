@@ -3,7 +3,7 @@ import { expect } from '@playwright/test'
 import { test } from './turn'
 
 // 別々の道の歩き始めだけを合わせる。描画用の地図で道や木を足さない。
-test('12、20、22B 林の木陰と空き地を歩き、軽量と通常の遠景を往復する', async ({ page }, info) => {
+test('林の木陰と空き地を歩き、軽量と通常の遠景を往復する', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const result = await page.evaluate(async () => {
     const { start, step } = await import('../src/game/simulation.ts')
@@ -102,7 +102,7 @@ test('12、20、22B 林の木陰と空き地を歩き、軽量と通常の遠景
   for (const site of Object.values(result.visits)) expect(site.low).toBeLessThan(site.normal)
 })
 
-test('01B 林の獣道を歩いて振り向き、空き地で木立の外を確かめる', async ({ page }, info) => {
+test('林の獣道を歩いて振り向き、空き地で木立の外を確かめる', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
   await page.goto('/')

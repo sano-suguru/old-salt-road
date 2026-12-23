@@ -3,7 +3,7 @@ import { writeFile } from 'node:fs/promises'
 import { projection } from '../src/view/projection'
 import { test } from './turn'
 
-test('07B・24A　教会西の段丘から土へ矢を射て坂下で拾う', async ({ page }, info) => {
+test('教会西の段丘から土へ矢を射て坂下で拾う', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
   await page.goto('/')

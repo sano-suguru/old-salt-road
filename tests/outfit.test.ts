@@ -12,7 +12,7 @@ import { at } from '../src/world/terrain'
 import { generate } from '../src/world/land'
 import { checkArmory } from './armory'
 
-// 25節。品ごとに同じ世界でやり直す。装備と材料の調達先、戦闘の開始地点を指定。
+// 品ごとに同じ世界でやり直す。装備と材料の調達先、戦闘の開始地点を指定。
 // 街道の移動は expedition、耐久を使い切るまでの全打は gear で別に検査する。
 const enabled = process.env.OSR_GEAR === '1'
 let land: ReturnType<typeof generate>
@@ -164,7 +164,7 @@ for (const item of [
   'helmet',
 ]) {
   test.runIf(enabled)(
-    '25節 ' + description(item).name + 'を持ち出し、納屋前で戦い、現物で補修して保管',
+    description(item).name + 'を持ち出し、納屋前で戦い、現物で補修して保管',
     () => {
       const g = start(structuredClone(land), 518, '工兵')
       const p = g.player
@@ -222,7 +222,7 @@ for (const item of [
   )
 }
 
-// 24B。支給品の工具を預け、枝と石から代用品を作る。
+// 支給品の工具を預け、枝と石から代用品を作る。
 function gather(branches: number, stones: number) {
   const g = start(structuredClone(land), 518, '工兵')
   station(g, stores.get('knife')!.position)
@@ -252,7 +252,7 @@ function make(g: Game, name: string, seconds: number) {
   expect(work(g)).toBeUndefined()
 }
 
-test.runIf(enabled)('24B 枝と石の刃で矢を削り、最後の4回を納屋前で使い切り、沢の砥石で直す', () => {
+test.runIf(enabled)('枝と石の刃で矢を削り、最後の4回を納屋前で使い切り、沢の砥石で直す', () => {
   const g = gather(3, 4)
   station(g, at(2511, 516))
   act(g, near(g, 'C-town-27'), '鉄片を採る')
@@ -290,7 +290,7 @@ test.runIf(enabled)('24B 枝と石の刃で矢を削り、最後の4回を納屋
   )
 })
 
-test.runIf(enabled)('24B 木の金槌で木壁を5枚外し、拾った板と二本目で直す', () => {
+test.runIf(enabled)('木の金槌で木壁を5枚外し、拾った板と二本目で直す', () => {
   const g = gather(4, 4)
   // 裏木戸の西側二枚は、薪置きの前から手が届く半歩ぶん外を通る。
   station(g, at(509, 1497))

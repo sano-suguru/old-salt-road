@@ -8,7 +8,7 @@ import { blocked } from '../src/world/space'
 import { at, water } from '../src/world/terrain'
 import { reach } from '../src/ui/interact'
 
-// 07B。運河の岸に沿って斜めに放つ。射線直下の最後の乾いた地面には
+// 運河の岸に沿って斜めに放つ。射線直下の最後の乾いた地面には
 // 木箱があるため、歩いて拾える場所はその手前で終わる。
 for (const [item, ammo, ticks, range] of [
   ['bow', 'arrow', 24, 18],
@@ -17,7 +17,7 @@ for (const [item, ammo, ticks, range] of [
   ['javelin', 'javelin', 18, 12],
   ['sling', 'stone', 21, 14],
 ] as const)
-  test('07B ' + label(item) + 'の飛翔中に再開。運河の音と拾える岸は別の場所', () => {
+  test(label(item) + 'の飛翔中に再開。運河の音と拾える岸は別の場所', () => {
     const spawn = at(1800, 1613)
     let g = start(
       {

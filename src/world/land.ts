@@ -590,7 +590,7 @@ function placeRegion(
       h.name !== '教会' &&
       h.name !== '施療棟',
   )
-  // 14。全員の元の抽選先を先に確保し、平時の家に二体目を入れない。
+  // 全員の元の抽選先を先に確保し、平時の家に二体目を入れない。
   // 余った個体だけ同じ地域の近い空室へ。別の家の当選者や荷物は抽選し直さない。
   const den = houses.find((_, i) => protectedDoor(i))
   const occupied = new Set<House>()

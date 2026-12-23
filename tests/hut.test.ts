@@ -56,7 +56,7 @@ function sleep(g: Game, bed: Prop) {
   return result
 }
 
-it('11B　3×3の壁際に寝具・炉・箱。柱の隣も使えるが入口と既存の家具を塞げない', () => {
+it('3×3の壁際に寝具・炉・箱。柱の隣も使えるが入口と既存の家具を塞げない', () => {
   const g = site()
   build(g)
   const post = put(g, 'post', 0, 0)
@@ -73,7 +73,7 @@ it('11B　3×3の壁際に寝具・炉・箱。柱の隣も使えるが入口と
   expect(preview(g, 'hearth', cell(1, 0), 0).error).toBe('')
 })
 
-it('10　戸の内側からだけ補強を外せる。増床で縁側を作っても、古い保存を読み直しても変わらない', () => {
+it('戸の内側からだけ補強を外せる。増床で縁側を作っても、古い保存を読み直しても変わらない', () => {
   const g = site()
   const door = build(g)
   // 金槌を手に持ったまま、足元から板を一枚使う。
@@ -111,7 +111,7 @@ it('10　戸の内側からだけ補強を外せる。増床で縁側を作っ�
   expect(loaded.props.flatMap((b) => b.items).map((s) => s.item)).toEqual(['plank'])
 })
 
-it('09　隣棟の開いた戸ではなく、6mを超えた自室の戸と破損した外壁で休息を判断する', () => {
+it('隣棟の開いた戸ではなく、6mを超えた自室の戸と破損した外壁で休息を判断する', () => {
   const g = site()
   const door = build(g, 9)
   put(g, 'floor', 0, 4)
@@ -133,7 +133,7 @@ it('09　隣棟の開いた戸ではなく、6mを超えた自室の戸と破損
   expect(sleep(g, bed)).toBe('身を横たえた')
 })
 
-it('11B　外壁の補修と屋根崩落後の木箱の退避にも壁際の床を使う', () => {
+it('外壁の補修と屋根崩落後の木箱の退避にも壁際の床を使う', () => {
   const g = site()
   build(g)
   const box = put(g, 'crate', 0, 1)
@@ -164,7 +164,7 @@ it('11B　外壁の補修と屋根崩落後の木箱の退避にも壁際の床�
   expect([cell(0, 0), cell(0, 2)]).toContainEqual(pos(box))
   expect(box.items[0]?.item).toBe('shield')
 })
-it('20　回転すると手前だけが下がる。床をつないでも仕切りの反対側は別室', () => {
+it('回転すると手前だけが下がる。床をつないでも仕切りの反対側は別室', () => {
   const g = site()
   const door = build(g)
   const roof = put(g, 'roof', 0, 0)
@@ -192,7 +192,7 @@ it('20　回転すると手前だけが下がる。床をつないでも仕切�
   expect(draw(30).has(roof.id)).toBe(false)
 })
 
-it('10　床を敷けない地下の既設扉は、従来の保存からも補強を外せる', () => {
+it('床を敷けない地下の既設扉は、従来の保存からも補強を外せる', () => {
   const g = site()
   g.player.floor = -1
   const door: Prop = {
@@ -219,7 +219,7 @@ it('10　床を敷けない地下の既設扉は、従来の保存からも補�
   expect(frame.hp).toBe(40)
 })
 
-it.each([10, 28])('11B %imの長屋の反対端を屋外とみなさず、壁で最後の出口を塞がせない', (width) => {
+it.each([10, 28])('%imの長屋の反対端を屋外とみなさず、壁で最後の出口を塞がせない', (width) => {
   const g = site()
   const door = build(g, width)
   const x = width - 2

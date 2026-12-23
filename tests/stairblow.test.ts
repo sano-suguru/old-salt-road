@@ -38,7 +38,7 @@ function wall(b: Prop) {
   return { ...b, kind: 'stone' as const, name: '補修壁', hp: 4 }
 }
 
-test('21A・23　銅山の地下で上げた手斧を下ろす。読込や往復で戻り時間や消費を飛ばさない', () => {
+test('銅山の地下で上げた手斧を下ろす。読込や往復で戻り時間や消費を飛ばさない', () => {
   for (const version of [1, generatorVersion]) {
     const g = stairwell()
     g.generatorVersion = version
@@ -64,7 +64,7 @@ test('21A・23　銅山の地下で上げた手斧を下ろす。読込や往復
   }
 })
 
-test('21A　有効期間中も次の階を斬らない。踊り場が埋まっていればその場で振りきる', () => {
+test('有効期間中も次の階を斬らない。踊り場が埋まっていればその場で振りきる', () => {
   for (const blocked of [false, true]) {
     const g = stairwell()
     Object.assign(g.player, spawn)
@@ -85,7 +85,7 @@ test('21A　有効期間中も次の階を斬らない。踊り場が埋まっ�
   }
 })
 
-test('21A　補修壁への大槌も階を越えない', () => {
+test('補修壁への大槌も階を越えない', () => {
   const g = stairwell()
   g.player.items = [{ ...stack('tool', 'sledge'), slot: 'hand' }]
   const stone = wall(g.props[2]!)
@@ -99,7 +99,7 @@ test('21A　補修壁への大槌も階を越えない', () => {
   expect(g.props[3]!.hp).toBe(4)
 })
 
-test('07B・21A　装填は構え直し。装填済みの太矢と、既に放った弾は一つだけ残す', () => {
+test('装填は構え直し。装填済みの太矢と、既に放った弾は一つだけ残す', () => {
   const g = stairwell()
   g.player.items = [
     { ...stack('tool', 'crossbow'), slot: 'hand' },
@@ -130,7 +130,7 @@ test('07B・21A　装填は構え直し。装填済みの太矢と、既に放�
   ).toEqual([-1])
 })
 
-test('07・21A　盾は下ろす。既に押し返した後の硬直と再拘束禁止は保つ', () => {
+test('盾は下ろす。既に押し返した後の硬直と再拘束禁止は保つ', () => {
   const g = stairwell()
   g.player.items = kit('従士')
   tick(g, 1, { guard: true })

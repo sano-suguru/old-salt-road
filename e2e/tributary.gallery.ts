@@ -1,7 +1,7 @@
 import { test } from './turn'
 import { writeFile } from 'node:fs/promises'
 
-test('12、13　村と林の湧き口、伏流。岸で水をくんで回り込む', async ({ page }, info) => {
+test('村と林の湧き口、伏流。岸で水をくんで回り込む', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const shots = await page.evaluate(async () => {
     const { start, step } = await import('../src/game/simulation.ts')

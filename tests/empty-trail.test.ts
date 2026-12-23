@@ -25,7 +25,7 @@ function ticks(g: Game, n: number) {
     step(g, { x: 0, y: 0, aim: g.player, attack: false, push: false, guard: false, run: false })
 }
 
-test('21　見られた直後に階を変えても、最後の地点の捜索と帰路までを解決する', () => {
+test('見られた直後に階を変えても、最後の地点の捜索と帰路までを解決する', () => {
   for (const name of [
     '食屍鬼',
     '死んだ猟犬',
@@ -65,7 +65,7 @@ test('21　見られた直後に階を変えても、最後の地点の捜索と
   }
 })
 
-test('21B　遠くで1時間休む。追跡を止めたトロールは、再び餌場へ入った人をまず警告する', () => {
+test('遠くで1時間休む。追跡を止めたトロールは、再び餌場へ入った人をまず警告する', () => {
   const { g, a } = pursuit('トロール')
   ticks(g, 1)
   expect(a.windup).toBe(60)
@@ -96,7 +96,7 @@ test('21B　遠くで1時間休む。追跡を止めたトロールは、再び�
   expect(a.windup).toBe(60)
 })
 
-test('21B　帰路で再び見かければ目標を取り直し、古い帰還期限では止まらない', () => {
+test('帰路で再び見かければ目標を取り直し、古い帰還期限では止まらない', () => {
   const { g, a } = pursuit('食屍鬼')
   ticks(g, 1)
   g.player.floor = -1
@@ -115,7 +115,7 @@ test('21B　帰路で再び見かければ目標を取り直し、古い帰還�
   expect(saved).toEqual(g)
 })
 
-test('21B　視認後に閉じた木戸を遠くで破らず、目の前の住民にも手を出さない', () => {
+test('視認後に閉じた木戸を遠くで破らず、目の前の住民にも手を出さない', () => {
   const { g, a } = pursuit('納骨堂の巨人')
   ticks(g, 1)
   const door: Prop = {
@@ -148,7 +148,7 @@ test('21B　視認後に閉じた木戸を遠くで破らず、目の前の住�
   expect(g.noises).toHaveLength(0)
 })
 
-test('21B　遠くで行く手を完全に塞がれても、帰路の探索を打ち切り再攻撃しない', () => {
+test('遠くで行く手を完全に塞がれても、帰路の探索を打ち切り再攻撃しない', () => {
   const { g, a } = pursuit('黒騎士')
   ticks(g, 1)
   g.player.floor = -1
@@ -183,7 +183,7 @@ test('21B　遠くで行く手を完全に塞がれても、帰路の探索を�
   expect(wall.hp).toBe(60)
 })
 
-test('21B　夜の温床は休止した位置と目的を保つ。巨人の鐘は12秒', () => {
+test('夜の温床は休止した位置と目的を保つ。巨人の鐘は12秒', () => {
   const { g, a } = pursuit('バジリスク')
   a.work = at(520, 1510)
   g.player.x = 539
@@ -219,7 +219,7 @@ test('21B　夜の温床は休止した位置と目的を保つ。巨人の鐘�
   expect(distance(giant, giant.home)).toBeLessThan(0.12)
 })
 
-test('21B　陸の溺死者は、帰りかけてもう一度水音を聞けば、新しい調査地点から帰れる', () => {
+test('陸の溺死者は、帰りかけてもう一度水音を聞けば、新しい調査地点から帰れる', () => {
   const { g, a } = pursuit('溺死者')
   g.player.x = 532
   for (let i = 0; i < 2; i++) {
@@ -242,7 +242,7 @@ test('21B　陸の溺死者は、帰りかけてもう一度水音を聞けば�
   expect(active(a, g.player, [])).toBe(false)
 })
 
-test('21B　プレイヤーが階を変えると、人狼は横木を見ても新たに別の戸を狙わない', () => {
+test('プレイヤーが階を変えると、人狼は横木を見ても新たに別の戸を狙わない', () => {
   const { g, a } = pursuit('人狼')
   ticks(g, 1)
   const front: Prop = {

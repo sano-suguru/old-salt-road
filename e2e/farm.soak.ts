@@ -36,7 +36,7 @@ function parse(data: string) {
 }
 
 // 実時間で操作する。死亡や補給の影響を分けるため、閉めた農家の中から出発。
-test('27節　四方位・三倍率・二品質を切替えながら60分間歩く', async ({ page }, info) => {
+test('四方位・三倍率・二品質を切替えながら60分間歩く', async ({ page }, info) => {
   const duration = Number(process.env.OSR_SECONDS ?? 3600) * 1000
   expect(Number.isFinite(duration)).toBe(true)
   expect(duration).toBeGreaterThan(0)
@@ -87,7 +87,7 @@ test('27節　四方位・三倍率・二品質を切替えながら60分間歩�
       await page.mouse.wheel(0, k > previous ? -150 : 150)
       previous = k
     }
-    // 19A。製品に計測用の入口を設けず、転送後に残った投影行列を読む。
+    // 製品に計測用の入口を設けず、転送後に残った投影行列を読む。
     const view = await page.waitForFunction(
       (expected) => {
         const gl = document.querySelector<HTMLCanvasElement>('#world')!.getContext('webgl2')!

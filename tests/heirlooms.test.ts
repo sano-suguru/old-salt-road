@@ -5,7 +5,7 @@ import { parse } from '../src/save/check'
 import { deathBag, restart, stored } from './heirlooms'
 import { savedVillage } from './saveFixture'
 
-test('11・23・27　死亡の次の tick でNPCのアイテムが移動しても、死亡時に落とした食料の消費期限を保持する', () => {
+test('死亡の次の tick でNPCのアイテムが移動しても、死亡時に落とした食料の消費期限を保持する', () => {
   const g = savedVillage()
   g.props[0]!.x += 3
   g.time += 48 * 3600
@@ -51,7 +51,7 @@ test('11・23・27　死亡の次の tick でNPCのアイテムが移動して�
   )
 })
 
-test('23・27　別IDで複製したアイテムと保存中の耐久値の変化を検出する', () => {
+test('別IDで複製したアイテムと保存中の耐久値の変化を検出する', () => {
   const g = savedVillage()
   const shelf = g.props[0]!
   const axe = stack('saved', 'axe')

@@ -407,7 +407,7 @@ function share(block: Site[], draw: Draw, kind: KindOfSupply) {
   return Math.ceil((full * (2 * size - raids)) / (2 * size))
 }
 
-// 14節。先に保証分を品目ごとに予約し、残りを家の状態で配る前に品目別の総量を決める。
+// 先に保証分を品目ごとに予約し、残りを家の状態で配る前に品目別の総量を決める。
 // 同じ品を置ける家具が多い家も候補一つ。抽選の鍵は既存の家と品目の組を保つ。
 export function allotments(block: Site[], draw: Draw) {
   const budget = new Map<string, Allowance>()

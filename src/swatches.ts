@@ -7,7 +7,7 @@ const status = document.querySelector('p')!
 const colors: Record<string, string> = palette
 const context = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true })
 
-// 仕様書20Cの見本を内部画面に描き、WebGL 2 で転送する。
+// 色の混合を確認できるよう、色見本をゲームと同じ処理で拡大する。
 function showSamples(gl: WebGL2RenderingContext) {
   const frame = gl.createFramebuffer()
   const buffer = gl.createRenderbuffer()

@@ -106,7 +106,7 @@ test('14mを42tickで降下。着地前の保存からも一撃で止まり90tic
     expect(w.z).toBeGreaterThan(0)
   }
 })
-test('18　接触より一刻早い撃墜なら無傷、同じ刻なら翼を仕留めても降下を受ける', () => {
+test('接触の1 tick前に飛行敵を倒すと急降下を回避でき、同一 tick では相打ちになる', () => {
   const g = setup(1494, 373.8)
   actor(g).hp = 32
   advance(g, 99)
@@ -141,7 +141,7 @@ test('18　接触より一刻早い撃墜なら無傷、同じ刻なら翼を仕
   advance(resumed, 1)
   expect(resumed.props.filter((b) => b.name === '死亡袋')).toHaveLength(1)
 })
-test('18　弓兵が降下と同時に放つ矢も相打ちになる', () => {
+test('弓兵が降下と同時に放つ矢も相打ちになる', () => {
   const g = setup(1494, 373.8, 15, '弓兵')
   actor(g).hp = 1
   const draw = { guard: true, aim: at(1494, 371) }
@@ -151,7 +151,7 @@ test('18　弓兵が降下と同時に放つ矢も相打ちになる', () => {
   expect(actor(g).hp).toBe(0)
   expect(g.player.hp).toBe(66)
 })
-test('18　西門のガーゴイルも剣が当たった刻の滑空で一度だけ傷を負わせる', () => {
+test('剣が命中した tick でガーゴイルの滑空攻撃も1回だけ成立する', () => {
   const g = setup(1466, 1531, 20)
   const a = actor(g, 'm13')
   a.hp = 1
@@ -255,7 +255,7 @@ test('人より露天の死体を優先し、食事をやり直さない。黒�
     expect(w.windup).toBeFalsy()
   }
 })
-test('08G　退避中に門外で予告を受けて門内へ走ったら、翼は門外に降りる', () => {
+test('退避中に門外で予告を受けて門内へ走ったら、翼は門外に降りる', () => {
   const g = setup(1480, 402, 7)
   const w = actor(g)
   g.actors = [w]

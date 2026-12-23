@@ -27,7 +27,7 @@ const deadlines = (g: Game) =>
   all(g)
     .flatMap((s) => s.expires ?? [])
     .toSorted((a, b) => a - b)
-test('09A・23　傷んだ食べ物を残して一食ずつ分け、往復・読込後も最古の一食だけを使う', () => {
+test('傷んだ食べ物を残して一食ずつ分け、往復・読込後も最古の一食だけを使う', () => {
   const g = provisions()
   const before = deadlines(g)
   const b = g.props[0]!
@@ -57,7 +57,7 @@ test('09A・23　傷んだ食べ物を残して一食ずつ分け、往復・読
   expect(next.props[0]!.items[0]!.expires).toEqual([g.time - 1])
   expect(next.player.food).toBe(85)
 })
-test('06A　分割する直前に期限が切れたら傷んだ分を勝手に動かさない', () => {
+test('分割する直前に期限が切れたら傷んだ分を勝手に動かさない', () => {
   const g = provisions()
   const b = g.props[0]!
   expect(transferPlan(g, 'mixed', b, 2, true).error).toBe('')
@@ -76,7 +76,7 @@ test('06A　分割する直前に期限が切れたら傷んだ分を勝手に�
       .map((s) => s.count),
   ).toEqual([3, 1])
 })
-test('10　空き枠・重量の境界を1食で往復し、満杯なら整理した分だけ移す', () => {
+test('空き枠・重量の境界を1食で往復し、満杯なら整理した分だけ移す', () => {
   const g = provisions()
   const b = g.props[0]!
   // 従士の初期荷物10.50 kgに鎖帷子2、鍋、枝1本を足す。
@@ -101,7 +101,7 @@ test('10　空き枠・重量の境界を1食で往復し、満杯なら整理�
   expect(transferPlan(g, 'sharp', b).error).toContain('袋に空きがない')
   expect(read(g).props[0]!.items.some((s) => s.id === 'sharp')).toBe(true)
 })
-test('06・11・23　同じ道具の二本目を登録。保存と四度の死亡袋統合の後も別の一本を抜かない', () => {
+test('同じ道具の二本目を登録。保存と四度の死亡袋統合の後も別の一本を抜かない', () => {
   const g = provisions()
   const b = g.props[0]!
   for (const id of ['spent', 'sharp', 'stream', 'spring']) transfer(g, id, b)
@@ -135,7 +135,7 @@ test('06・11・23　同じ道具の二本目を登録。保存と四度の死�
   expect(new Set(all(replay).map((s) => s.id)).size).toBe(all(replay).length)
 })
 
-test('11B　12枠の木箱は同じ束に収まる分だけ預けられる。拒否しても品と通番を保つ', () => {
+test('12枠の木箱は同じ束に収まる分だけ預けられる。拒否しても品と通番を保つ', () => {
   const g = provisions()
   const b = g.props[0]!
   b.kind = 'crate'
@@ -154,7 +154,7 @@ test('11B　12枠の木箱は同じ束に収まる分だけ預けられる。拒
   expect(deadlines(read(g))).toEqual(expired)
 })
 
-test('23　旧版の品目登録と選んだ革袋の現物登録を分け、登録を上書きするときに参照を外す', () => {
+test('旧版の品目登録と選んだ革袋の現物登録を分け、登録を上書きするときに参照を外す', () => {
   const g = read(provisions())
   const b = g.props[0]!
   transfer(g, 'spring', b)
@@ -171,7 +171,7 @@ test('23　旧版の品目登録と選んだ革袋の現物登録を分け、登
   expect(() => parse(JSON.stringify({ ...g, quickRefs: [5, null, null, null] }))).toThrow()
 })
 
-test('02・06 使える分を登録欄で数え、予備の水と選んだ革袋を取り違えない', () => {
+test('使える分を登録欄で数え、予備の水と選んだ革袋を取り違えない', () => {
   const g = provisions()
   const b = g.props[0]!
   const show = (i: number) => supplyNote(g, quickItem(g, i))

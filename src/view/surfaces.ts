@@ -29,7 +29,7 @@ export const logs = Array.from({ length: 6 }, (_, n) => {
   return { bark: [x, y, 0.011, w, 0.307, 0.125], top: [x, y, 0.136, w, 0.204, 0.04] } as const
 })
 
-// 19A。床に当たる点から視線を引き戻す。4方位ではX・Yとも方向成分は0にならず、
+// 床に当たる点から視線を引き戻す。4方位ではX・Yとも方向成分は0にならず、
 // 同じ画素なら高い交点ほど手前。踏み面同士の隙間では、手前の段の蹴込みにも当たる。
 export function surface(g: Game, pr: ReturnType<typeof projection>, base: Pos): Pos {
   const d = pr.unproject(0, 0, 1)

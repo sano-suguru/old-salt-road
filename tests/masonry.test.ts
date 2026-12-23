@@ -49,7 +49,7 @@ function room() {
   return { g, b }
 }
 
-it('11・24補　粉屋の大槌を持ち出し、詰所の旧裏口を四打で開く。途中の記録から振りと破損を再開する', () => {
+it('粉屋の大槌を持ち出し、詰所の旧裏口を四打で開く。途中の記録から振りと破損を再開する', () => {
   let g = start(valley518(), 518, '工兵')
   const patches = g.props.filter(isPatch)
   expect(patches.length).toBeGreaterThan(2)
@@ -99,7 +99,7 @@ it('11・24補　粉屋の大槌を持ち出し、詰所の旧裏口を四打で
   expect(reach(g)).toContain(b)
 })
 
-it('11　固定石は金属が弾かれ、手斧や打撃を受けても補修部は開かない', () => {
+it('固定石は金属が弾かれ、手斧や打撃を受けても補修部は開かない', () => {
   const { g, b } = room()
   breakPart(g, b, 99)
   expect(b.hp).toBe(4)
@@ -124,7 +124,7 @@ it('11　固定石は金属が弾かれ、手斧や打撃を受けても補修�
   expect(b.hp).toBe(4)
 })
 
-it('11　開口に人が入ると補修中断。補修時だけ資材を使い、再保存で遮蔽も戻る', () => {
+it('開口に人が入ると補修中断。補修時だけ資材を使い、再保存で遮蔽も戻る', () => {
   const { g, b } = room()
   b.hp = 0
   swap(g)
@@ -148,7 +148,7 @@ it('11　開口に人が入ると補修中断。補修時だけ資材を使い�
   expect(blocked(parse(JSON.stringify(g)), b)).toBe(true)
 })
 
-it('11　部分補修は損傷分の石を使う。足下の袋を開口に閉じ込めない', () => {
+it('部分補修は損傷分の石を使う。足下の袋を開口に閉じ込めない', () => {
   const { g, b } = room()
   run(g, b, 31, true)
   swap(g)
@@ -181,7 +181,7 @@ it('11　部分補修は損傷分の石を使う。足下の袋を開口に閉�
   expect(g.props).not.toContain(parcel)
 })
 
-it('11　保存した補修壁は未破壊・破壊途中・開口のいずれかに限る', () => {
+it('保存した補修壁は未破壊・破壊途中・開口のいずれかに限る', () => {
   const { g, b } = room()
   for (const hp of [0, 1, 2, 3, 4]) {
     b.hp = hp

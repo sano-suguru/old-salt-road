@@ -4,7 +4,7 @@ import { test } from './turn'
 
 for (const legacy of [false, true])
   test(
-    '14 詰所に残った旅袋を調べる ' + (legacy ? '版19の取込' : '新しい谷'),
+    '詰所に残った旅袋を調べる ' + (legacy ? '版19の取込' : '新しい谷'),
     async ({ page }, info) => {
       const source = process.env.OSR_STOCK19
       test.skip(legacy && !source, '版19の種518、従士の記録を用意した時に実行')

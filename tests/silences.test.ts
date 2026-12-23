@@ -17,7 +17,7 @@ function descend(g: Game, stairs: Prop) {
   expect(g.player.floor).toBe(-1)
 }
 
-test('21B　石橋村の通りを往復。72m圏外の89tick目で読み直し、追手を北にかわして64m以内へ戻る', () => {
+test('石橋村の通りを往復。72m圏外の89tick目で読み直し、追手を北にかわして64m以内へ戻る', () => {
   const g = start(valley518(), 518, '従士')
   const gate = g.actors.find((a) => a.id === 'D-dead1')!,
     chaser = g.actors.find((a) => a.id === 'D-dead0')!
@@ -50,7 +50,7 @@ test('21B　石橋村の通りを往復。72m圏外の89tick目で読み直し�
   expect(JSON.stringify(restored)).toBe(JSON.stringify(g))
 })
 
-test('21A　砦の番所で敵の打撃直前に地下へ逃げる。戻り、最後の捜索、帰路を別階で終える', () => {
+test('砦の番所で敵の打撃直前に地下へ逃げる。戻り、最後の捜索、帰路を別階で終える', () => {
   const g = start(valley518(), 518, '弓兵')
   const stairs = g.props.find((b) => b.id === 'B-cellar-4')!,
     guard = g.actors.find((a) => a.id === 'B-dead0')!
@@ -84,7 +84,7 @@ test('21A　砦の番所で敵の打撃直前に地下へ逃げる。戻り、�
   expect(JSON.stringify(restored)).toBe(JSON.stringify(g))
 })
 
-test('21A・B　町の酒場から下り、地上に残った矢が一度だけ命中する', () => {
+test('町の酒場から下り、地上に残った矢が一度だけ命中する', () => {
   const g = start(valley518(), 518, '弓兵')
   const stairs = g.props.find((b) => b.id === 'E-cellar-4')!,
     enemy = g.actors.find((a) => a.id === 'E-dead66')!
@@ -107,7 +107,7 @@ test('21A・B　町の酒場から下り、地上に残った矢が一度だけ�
   expect(JSON.stringify(restored)).toBe(JSON.stringify(g))
 })
 
-test('21A・B　貯炭庫の階段で猟犬の噛みつきまで1刻。地下へ逃げても兎への一撃は残る', () => {
+test('貯炭庫の階段で猟犬の噛みつきまで1 tick。地下へ逃げても兎への一撃は残る', () => {
   const g = start(valley518(), 518, '従士')
   const stairs = g.props.find((b) => b.id === 'A-cellar-4')!
   const dog = g.actors.find((a) => a.id === 'm7')!

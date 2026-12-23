@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 import { test } from './turn'
 import { writeFile } from 'node:fs/promises'
 
-test('14　集落の正面と脇にいる死者を通りから見る', async ({ page }, info) => {
+test('集落の正面と脇にいる死者を通りから見る', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const frames = await page.evaluate(async () => {
     const { generateWithSurvey } = await import('../src/world/land.ts')
@@ -45,7 +45,7 @@ test('14　集落の正面と脇にいる死者を通りから見る', async ({ 
   )
 })
 
-test('08　西の納屋へ寄り、盾を構えて身を引く', async ({ page }, info) => {
+test('西の納屋へ寄り、盾を構えて身を引く', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
   await page.goto('/')

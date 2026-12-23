@@ -29,7 +29,7 @@ function field(name: string) {
   return { g, troll, human }
 }
 
-test('08D・H　生身の住民には初手で2秒警告し、居残ったときだけ棒を振り上げる', () => {
+test('生身の住民には初手で2秒警告し、居残ったときだけ棒を振り上げる', () => {
   for (const name of ['炭焼き', '車大工', '渡守']) {
     const { g, troll, human } = field(name)
     wait(g, 1)
@@ -53,7 +53,7 @@ test('08D・H　生身の住民には初手で2秒警告し、居残ったとき
   }
 })
 
-test('08D　警告した相手が引いたら、代わりに現れた別人にも警告する', () => {
+test('警告した相手が引いたら、代わりに現れた別人にも警告する', () => {
   const { g, troll, human } = field('炭焼き')
   wait(g, 1)
   human.x = 519
@@ -70,7 +70,7 @@ test('08D　警告した相手が引いたら、代わりに現れた別人に�
   expect(g.noises.filter((s) => s.name === '棒が地面を叩く')).toHaveLength(2)
 })
 
-test('08D・I　死者には直ちに振りかぶる。確定した薙ぎ払いの途中に割り込めば人にも当たる', () => {
+test('死者には直ちに振りかぶる。確定した薙ぎ払いの途中に割り込めば人にも当たる', () => {
   const { g, troll } = field('歩く死者')
   wait(g, 1)
   expect(troll.windup).toBe(33)
@@ -80,7 +80,7 @@ test('08D・I　死者には直ちに振りかぶる。確定した薙ぎ払い�
   expect(g.player.hp).toBeLessThan(100)
 })
 
-test('08D・I　餌場の境は6 m。魚を置いて通れるが、先に殴れば本人へ警告する', () => {
+test('餌場の境は6 m。魚を置いて通れるが、先に殴れば本人へ警告する', () => {
   const boundary = field('渡守')
   boundary.human.x = 516.01
   wait(boundary.g, 4)

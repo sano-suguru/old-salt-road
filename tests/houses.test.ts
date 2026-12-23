@@ -26,7 +26,7 @@ class Survey extends Paint {
   }
 }
 
-it('01A・19 全144棟の屋根が四方位から描け、屋内から屋根が退く', () => {
+it('全144棟の屋根が四方位から描け、屋内から屋根が退く', () => {
   const { houses } = valley518()
   expect(houses).toHaveLength(144)
   const p = new Survey()
@@ -51,7 +51,7 @@ it('01A・19 全144棟の屋根が四方位から描け、屋内から屋根が�
   }
 })
 
-it('01C 水車・製材台・織機の動力は加工中だけ回る', () => {
+it('水車・製材台・織機の動力は加工中だけ回る', () => {
   const g = start(valley518(), 518, '従士')
   const p = new Paint()
   const camera = { x: g.player.x, y: g.player.y, k: 16, angle: 30, alpha: 0, low: false }

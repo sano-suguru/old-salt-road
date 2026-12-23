@@ -18,7 +18,7 @@ class Capture extends Paint {
   }
 }
 const angles = [30, 120, 210, 300]
-it('01A 地上の四地域で八つの仕事の跡を描き分け、既存の段と地下はそのまま', () => {
+it('地上の四地域で八つの仕事の跡を描き分け、既存の段と地下はそのまま', () => {
   const g = start(valley518(), 518, '工兵')
   const p = new Capture()
   const n = new Set<string>()
@@ -54,7 +54,7 @@ it('01A 地上の四地域で八つの仕事の跡を描き分け、既存の段
   expect(n.size).toBe(8)
 })
 
-it('20 番所の格子、坑口の梁と水門の板戸は手前だけを切り、主人公と予告の両方を守る', () => {
+it('番所の格子、坑口の梁と水門の木製ドアは手前だけを切り、主人公と予告の両方を守る', () => {
   const g = start(valley518(), 518, '工兵')
   const p = new Capture()
   for (const [id, s, y] of [
@@ -94,7 +94,7 @@ it('20 番所の格子、坑口の梁と水門の板戸は手前だけを切り�
   }
 })
 
-it('01A 砦の門楼を28 m西にある地下牢の番所と取り違えない。保存の戸名は残す', () => {
+it('砦の門楼を28 m西にある地下牢の番所と取り違えない。保存の戸名は残す', () => {
   const g = start(valley518(), 518, '工兵')
   const b = g.props.find((t) => t.id === 'B-h0-0')!
   const stairs = g.props.find((t) => t.id === 'B-cellar-4')!
@@ -117,7 +117,7 @@ it('01A 砦の門楼を28 m西にある地下牢の番所と取り違えない�
   expect(open.open).toBe(false)
 })
 
-it('16B・20 斜坑を選んで遮蔽板を低くしたときも、石化の視線は遮る', () => {
+it('斜坑を選んで遮蔽板を低くしたときも、石化の視線は遮る', () => {
   const g = start(valley518(), 518, '工兵')
   const stairs = g.props.find((b) => b.id === 'C-cellar-4')!
   const plank = g.props.find((b) => b.id === 'C-screen-portal')!
@@ -142,7 +142,7 @@ it('16B・20 斜坑を選んで遮蔽板を低くしたときも、石化の視�
   expect(plank.hp).toBe(60)
 })
 
-it('20　酒場と桟橋の手すりは人や荷台と重なる側だけ看板を外し、段を残す', () => {
+it('酒場と桟橋の手すりは人や荷台と重なる側だけ看板を外し、段を残す', () => {
   const g = start(valley518(), 518, '工兵')
   const p = new Capture()
   for (const id of ['E-cellar-4', 'E-cellar-6']) {

@@ -16,7 +16,7 @@ function well() {
   return { g, b, c, p: new Paint() }
 }
 
-test('20 集落ごとに一つ。雨でも空の明るさとともに灯し、夜明けには消灯', () => {
+test('集落ごとに一つ。雨でも空の明るさとともに灯し、夜明けには消灯', () => {
   const { g, b, c, p } = well()
   expect(g.props.filter(townLamp)).toHaveLength(6)
   g.weather = '雨'
@@ -41,7 +41,7 @@ test('20 集落ごとに一つ。雨でも空の明るさとともに灯し、�
     }
 })
 
-test('20B 角板に透ける炎の縁だけ毎秒12コマ。点滅軽減で固定。外へ煙も火の粉も出さない', () => {
+test('角板に透ける炎の縁だけ毎秒12コマ。点滅軽減で固定。外へ煙も火の粉も出さない', () => {
   const { g, b, c, p } = well()
   function draw(seconds: number, flash = true) {
     p.start({ ...c, flash }, seconds, g)

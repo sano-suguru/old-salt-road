@@ -43,7 +43,7 @@ function farm() {
   return { g, field, wild, held, act }
 }
 
-test('09A　乾いた畝は何日経っても実らず、湿った時刻から48時間ちょうどで金色になる', () => {
+test('乾いた畝は何日経っても実らず、湿った時刻から48時間ちょうどで金色になる', () => {
   const { g, field, wild, act, held } = farm()
   const empty = picture(g, field)
   act(wild, '採る')
@@ -94,7 +94,7 @@ test('09A　乾いた畝は何日経っても実らず、湿った時刻から48
   expect(picture(g, field)).toEqual(empty)
 })
 
-test('09A　畦の六株は一粒ずつ採れ、24時間で復活。雨で播いた畑にはまだ穂がない', () => {
+test('畦の六株は一粒ずつ採れ、24時間で復活。雨で播いた畑にはまだ穂がない', () => {
   const { g, field, wild, act, held } = farm()
   const stocks = g.props.filter((b) => b.kind === 'grain')
   expect(stocks).toHaveLength(6)

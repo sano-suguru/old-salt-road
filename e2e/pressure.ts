@@ -12,7 +12,7 @@ import { addProp } from '../src/world/space'
 const delta = (a: Uint32Array, b: Uint32Array) =>
   a.reduce((sum, v, i) => sum + Number(v !== b[i]), 0)
 
-// P07 専用の負荷配置。描画中にゲームを進めず、復旧時に一度だけ同じ時刻を再構成。
+// 負荷テストでは描画中のゲーム進行を止め、復旧時に同じ状態を一度だけ再現する。
 export function pressure(record?: RecordPair) {
   const g = start(generate(518), 518, '従士')
   const canvas = document.createElement('canvas')

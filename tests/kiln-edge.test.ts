@@ -34,7 +34,7 @@ test.each([
   ['清潔な布', 'cloth', 240],
   ['湯を沸かす', 'pot', 360],
   ['薪を足す', 'wood', 120],
-] as const)('09・10・18　雨の下で%sの最終刻に屋根が崩れる', (name, item, ticks) => {
+] as const)('雨の下で%sの最終 tick に屋根が崩れる', (name, item, ticks) => {
   const { g, oven, post, roof } = site()
   const items = g.player.items
   items.push(stack(uid(g), item, 1, g.time))
@@ -66,7 +66,7 @@ test.each([
   expect(parse(JSON.stringify(g)).player.items).toEqual(before)
 })
 
-test('09A・11　雨の中、肉が乾く最終刻に自分で支柱を外した屋根が落ちる', () => {
+test('雨の中、肉が乾く最終 tick に自分で支柱を外した屋根が落ちる', () => {
   const { g, oven, post, roof } = site()
   g.player.items.push(stack(uid(g), 'raw', 1, g.time), stack(uid(g), 'wood', 2))
   const choose = (name: string) =>
@@ -116,7 +116,7 @@ test('09A・11　雨の中、肉が乾く最終刻に自分で支柱を外した
   expect(h.items).toHaveLength(1)
 })
 
-test.each([-1, 0, 1])('18　天候更新が焼き上がりの %i tick 後なら完了の時点の火を使う', (offset) => {
+test.each([-1, 0, 1])('天候更新が焼き上がりの %i tick 後なら完了の時点の火を使う', (offset) => {
   const g = camp()
   g.time = 16 * 3600 - 144 - offset * 0.8
   const { oven, roof } = kitchen(g)
@@ -132,7 +132,7 @@ test.each([-1, 0, 1])('18　天候更新が焼き上がりの %i tick 後なら�
   expect(oven.fuel === 0).toBe(offset <= 0)
 })
 
-test('10　晴天に屋根を失っても炉の火が残り、水と粉をパン一つにする', () => {
+test('晴天に屋根を失っても炉の火が残り、水と粉をパン一つにする', () => {
   const { g, oven, post } = site()
   g.weather = '晴れ'
   g.player.items.push(stack(uid(g), 'flour', 1, g.time))
@@ -148,7 +148,7 @@ test('10　晴天に屋根を失っても炉の火が残り、水と粉をパン
   expect(g.player.items.find((i) => i.item === 'bread')!.count).toBe(2)
 })
 
-test('09A・18　屋根が落ち、同じ刻の作業が終わってから降り始める雨は干し上がりを取り消さない', () => {
+test('屋根が落ち、同じ tick の作業が終わってから降り始める雨は干し上がりを取り消さない', () => {
   const g = camp()
   const { oven, post } = kitchen(g)
   g.player.items.push(stack(uid(g), 'raw', 1, g.time), stack(uid(g), 'wood'))
@@ -170,7 +170,7 @@ test('09A・18　屋根が落ち、同じ刻の作業が終わってから降り
   expect(contacts(g).filter((c) => c.material === 'smoke')).toHaveLength(1)
 })
 
-test('09A　中断時の表示は1分前の境目で端数を二重に切り上げない', () => {
+test('中断時の表示は1分前の境目で端数を二重に切り上げない', () => {
   const { g, oven } = site()
   oven.fuel = 0
   for (const [seconds, text] of [
@@ -184,7 +184,7 @@ test('09A　中断時の表示は1分前の境目で端数を二重に切り上�
   }
 })
 
-test('06A・09A　薪を足そうとして消えた火は、火打ち道具があっても選び直す', () => {
+test('薪を足そうとして消えた火は、火打ち道具があっても選び直す', () => {
   const g = camp()
   const { oven } = kitchen(g)
   g.player.items.push(stack(uid(g), 'wood', 1))

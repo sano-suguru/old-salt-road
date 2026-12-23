@@ -24,7 +24,7 @@ function approach(g: Game, b: Prop) {
     b.id,
   ).toBe(true)
 }
-test('01B 七街道の荷は道の上から歩いて調べられ、浅瀬に残した釘を復路でも回収できる', () => {
+test('七街道の荷は道の上から歩いて調べられ、浅瀬に残した釘を復路でも回収できる', () => {
   const g = start(valley518(), 518, '従士')
   checkWayfarers(g)
   const crates = g.props.filter((b) => b.id.startsWith('road-') && b.kind === 'crate')
@@ -47,7 +47,7 @@ test('01B 七街道の荷は道の上から歩いて調べられ、浅瀬に残�
   expect(loaded.player.items.find((s) => s.item === 'nail')?.count).toBe(2)
 })
 
-test('16A 一人少ない見張り、帰りにだけ逆を指す荷札、同じ品の二重供給を検出', () => {
+test('一人少ない見張り、帰りにだけ逆を指す荷札、同じ品の二重供給を検出', () => {
   const g = valley518()
   const people = g.actors.filter((a) => a.id !== 'D-dead42')
   expect(() => checkRoadside({ ...g, actors: people })).toThrow('街道の死者')
@@ -61,7 +61,7 @@ test('16A 一人少ない見張り、帰りにだけ逆を指す荷札、同じ�
   expect(() => checkWayfarers(g)).toThrow('積み荷')
 })
 
-test('16A 道を外れた草原と荷車の通行枠を街道の死者の初期位置に使えない', () => {
+test('道を外れた草原と荷車の通行枠を街道の死者の初期位置に使えない', () => {
   const g = valley518()
   const a = g.actors.find((v) => v.id === 'D-dead36')!
   const mark = g.props.find((p) => p.id === 'road-DE-4-trace')!
@@ -72,7 +72,7 @@ test('16A 道を外れた草原と荷車の通行枠を街道の死者の初期�
   }
 })
 
-test('16A 本線の荷車と税逃れの小径が近い時も、近道の見張りと混ぜずに最初の地図を保つ', () => {
+test('本線の荷車と税逃れの小径が近い時も、近道の見張りと混ぜずに最初の地図を保つ', () => {
   for (const seed of [50, 116, 769]) {
     const { land, history } = generateWithSurvey(seed)
     expect(history.rejected, String(seed)).toEqual([])

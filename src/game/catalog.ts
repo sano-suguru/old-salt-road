@@ -1,8 +1,8 @@
-// 24〜24B節。重量はグラム、期限は作中時間。携行方法は許される装備欄と袋の別。
+// 重量はグラム、期限はゲーム内の時間で指定する。装備できるスロットと収納の可否を区別する。
 import design from '../../data/design.json' with { type: 'json' }
 import type { Job, Slot, Stack } from './model'
 
-// 10B。受け渡し、積み荷の表示、読込で同じ上限を使う。
+// 受け渡し、積み荷の表示、読込で同じ上限を使う。
 export const crateSlots = 12
 export const integrity = 60
 export const cargoLimits = {
@@ -103,7 +103,7 @@ export function description(id: string): Item {
   if (!info) throw new RangeError('未登録の品目 ' + id)
   return info
 }
-// 10A。通常の盾受けに限り従士の消費を軽くする。大技は全職共通。
+// 従士のスタミナ軽減は盾で通常攻撃を防いだ場合に限る。特殊攻撃には全クラス共通の消費量を使う。
 export function guardCost(guard: Guard, job: Job) {
   return guard.cost - (job === '従士' ? 5 : 0)
 }

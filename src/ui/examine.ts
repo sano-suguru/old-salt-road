@@ -95,7 +95,7 @@ export function examine(
         const old = previous[j]
         if (old && same(old, a)) continue
         const item = control(a, () => {
-          // 最後の表示から次の更新まで（最大9刻）にも火は消え、戸は動く。
+          // 最後の表示から次の更新まで（最大9 tick）にも火は消え、戸は動く。
           if (!reach(g).includes(t)) {
             ui.close()
             notify(g, '手が届かない')

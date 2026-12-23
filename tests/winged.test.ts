@@ -36,14 +36,14 @@ function fixture(name = 'ワイバーン') {
   return { a, g, pose }
 }
 
-it('20A 皮膜の前縁と後縁が肘の両側でつながり、翼端は細く尖る', () => {
+it('皮膜の前縁と後縁が肘の両側でつながり、翼端は細く尖る', () => {
   const samples = Array.from({ length: 128 }, (_, j) => (j + 0.5) / 128)
   const join = samples.map((u) => !!sail(u, 1, 0, false))
   expect(samples.map((u) => !!sail(u, 0, 0, true))).toEqual(join)
   expect(samples.filter((u) => sail(u, 0.99, 0, true)).length).toBeLessThan(6)
   expect(samples.filter((u) => stoneWing(u, 0.99)).length).toBeLessThan(6)
 })
-it('08E 巡航中に左右各二面で翼幅9m。四方位で肩と肘の接点がずれない', () => {
+it('巡航中に左右各二面で翼幅9m。四方位で肩と肘の接点がずれない', () => {
   const { a, pose } = fixture()
   a.moving = true
   for (const angle of [30, 120, 210, 300]) {
@@ -61,7 +61,7 @@ it('08E 巡航中に左右各二面で翼幅9m。四方位で肩と肘の接点�
     }
   }
 })
-it('20A 22mを越えると遠景、18m以内で復帰。予告中は常に着地点と動く影が残る', () => {
+it('22mを越えると遠景、18m以内で復帰。予告中は常に着地点と動く影が残る', () => {
   const { g, a, pose } = fixture()
   a.moving = true
   const near = pose().length
@@ -82,7 +82,7 @@ it('20A 22mを越えると遠景、18m以内で復帰。予告中は常に着地
   expect(shadow).toHaveLength(1)
   expect(shadow[0]![0] + shadow[0]![3] * 0.5).toBeCloseTo(a.x + 5)
 })
-it('08E 飾りに似た石の翼は左右一面ずつ。喉は動き、死亡後は床に落ちて静止する', () => {
+it('飾りに似た石の翼は左右一面ずつ。喉は動き、死亡後は床に落ちて静止する', () => {
   const { a, pose } = fixture('ガーゴイル')
   const perch = pose()
   expect(perch.filter((f) => f[10] === mat.carving)).toHaveLength(2)
@@ -93,7 +93,7 @@ it('08E 飾りに似た石の翼は左右一面ずつ。喉は動き、死亡後
   expect(pose(0.42)).toEqual(fallen)
 })
 
-it('07C 空中の死亡時は着地可能点を動かさず、直前に見た姿だけが落下する', () => {
+it('空中の死亡時は着地可能点を動かさず、直前に見た姿だけが落下する', () => {
   const { a, g, pose } = fixture()
   pose()
   a.hp = 0
@@ -115,7 +115,7 @@ it('07C 空中の死亡時は着地可能点を動かさず、直前に見た姿
   expect(a.z).toBe(0)
 })
 
-it('08E 同じ降下でも石像は翼を広げ、ワイバーンはたたむ。着地で予告を消す', () => {
+it('同じ降下でも石像は翼を広げ、ワイバーンはたたむ。着地で予告を消す', () => {
   for (const name of ['ガーゴイル', 'ワイバーン']) {
     const { a, pose } = fixture(name)
     const large = name === 'ワイバーン'
@@ -139,7 +139,7 @@ it('08E 同じ降下でも石像は翼を広げ、ワイバーンはたたむ。
   }
 })
 
-it('08E 柱を登る爪を攻撃の予告として描画しない', () => {
+it('柱を登る爪を攻撃の予告として描画しない', () => {
   const { a, pose } = fixture('ガーゴイル')
   a.combat = { flight: { phase: 'climb', route: 0, progress: 0 } }
   a.windup = 30

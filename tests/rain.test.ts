@@ -37,7 +37,7 @@ function checkHeight(g: Game, p: Pos, expected: number) {
   expect(hit <= 1 ? 12 * (1 - hit) : 0).toBeCloseTo(height, 5)
 }
 
-test('P05 教会の棟・斜面・正面の軒と回廊の高さは降下時の衝突と一致する', () => {
+test('教会の棟・斜面・正面の軒と回廊の高さは降下時の衝突と一致する', () => {
   const g = rain()
   checkHeight(g, { x: 588, y: 1500, floor: 0 }, 8.96)
   checkHeight(g, { x: 588, y: 1506.42, floor: 0 }, 8.96)
@@ -246,7 +246,7 @@ test('切取時にも屋根内に雨筋を描かず、倍率や負荷に応じ�
     }
 })
 
-test('P07 飛沫と煙は同じ上限を守り、満灯の部屋でも手持ち灯は消さない', () => {
+test('飛沫と煙は同じ上限を守り、満灯の部屋でも手持ち灯は消さない', () => {
   const g = rain()
   g.weather = '晴れ'
   const p = new Paint()
@@ -303,7 +303,7 @@ test('水馬の威嚇には水滴を出さず、着水音に合わせて同じ�
   }
 })
 
-test('22B 稼働中の水車と落水の飛沫を火花と合算し、満杯でも波紋を残す', () => {
+test('稼働中の水車と落水の飛沫を火花と合算し、満杯でも波紋を残す', () => {
   const g = rain()
   g.weather = '晴れ'
   g.actors = []
@@ -340,7 +340,7 @@ test('22B 稼働中の水車と落水の飛沫を火花と合算し、満杯で�
   }
 })
 
-test('22B 溢れた落水の初滴と庇の雫を区別し、床の波紋だけ別枠にする', () => {
+test('溢れた落水の初滴と庇の雫を区別し、床の波紋だけ別枠にする', () => {
   const g = rain()
   const p = new Paint()
   const c = { ...camera(g.player), low: true }
@@ -357,7 +357,7 @@ test('22B 溢れた落水の初滴と庇の雫を区別し、床の波紋だけ�
   }
 })
 
-test('20C　足跡は雨の土で着地した方向。晴れていた時や石床の足音には残さない', () => {
+test('足跡は雨の土で着地した方向。晴れていた時や石床の足音には残さない', () => {
   const g = rain()
   Object.assign(g.player, { x: 588, y: 1511 })
   const walk = (x: number, y: number) =>
@@ -407,7 +407,7 @@ test('20C　足跡は雨の土で着地した方向。晴れていた時や石�
   expect(footprint(last)).toBeUndefined()
 })
 
-test('22B　雨樋の飛沫は格子越しに届く音や再開した時の記録からは作らない', () => {
+test('雨樋の飛沫は格子越しに届く音や再開した時の記録からは作らない', () => {
   const g = rain()
   g.weather = '晴れ'
   const grate = g.props.find((p) => p.kind === 'facility' && p.name === '鐘楼の格子')!

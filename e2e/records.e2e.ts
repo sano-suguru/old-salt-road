@@ -3,7 +3,7 @@ import { expect } from '@playwright/test'
 import type { Game } from '../src/game/model'
 import { test } from './turn'
 
-test('23　休息中の死亡で前世代を保ち、別画面の書き込み後にも書き出して戻れる', async ({
+test('休息中の死亡で前世代を保ち、別画面の書き込み後にも書き出して戻れる', async ({
   page,
 }, info) => {
   test.slow()
@@ -96,7 +96,7 @@ test('23　休息中の死亡で前世代を保ち、別画面の書き込み後
   await expect(page.locator('#menu')).not.toContainText('別の画面')
 })
 
-test('S02　自動保存の容量不足から再開し、120秒後にもう一度保存できる', async ({ page }, info) => {
+test('自動保存の容量不足から再開し、120秒後にもう一度保存できる', async ({ page }, info) => {
   const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
   await page.clock.install()
   await page.goto('/')

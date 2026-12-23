@@ -109,7 +109,7 @@ test('三つの足場で点検水路を渡れる。鉱山と貯炭庫では積�
   }
 })
 
-test('14・23　旧版で手前から取った金槌は再開後も奥に増えない', () => {
+test('旧版で手前から取った金槌は再開後も奥に増えない', () => {
   const g = start(structuredClone(land), 518, '従士')
   const b = g.props.find((p) => p.id === 'B-cellar-8')!
   const back = g.props.find((p) => p.id === 'cellar-B-store')!
@@ -127,7 +127,7 @@ test('14・23　旧版で手前から取った金槌は再開後も奥に増え�
   for (const box of [b, back]) expect(resumed.props.find((p) => p.id === box.id)).toEqual(box)
 })
 
-test('09A・23　点検廊から持ち帰った一粒で魚籠を仕掛け、読み直した後に二尾取る', () => {
+test('点検廊から持ち帰った一粒で魚籠を仕掛け、読み直した後に二尾取る', () => {
   const g = start(structuredClone(land), 518, '従士')
   const chest = g.props.find((b) => b.id === 'F-cellar-8')!
   // 木箱の前と堤の水際へ着くまで、魚を待つ四時間の移動と戦闘は省略。
@@ -161,7 +161,7 @@ function cellarPassage(g: Game, name: string) {
   expect(pos(g.player)).toEqual(stair.to)
 }
 
-test('01C・25　酒場で横木を抜いた後の荷揚げ口からの帰路は、読み直しても開いている', () => {
+test('酒場で横木を抜いた後の荷揚げ口からの帰路は、読み直しても開いている', () => {
   const g = start(structuredClone(land), 518, '従士')
   Object.assign(g.player, at(1536, 1570.5))
   cellarPassage(g, '・酒場')
@@ -190,7 +190,7 @@ test('01C・25　酒場で横木を抜いた後の荷揚げ口からの帰路は
   expect(pos(resumed.player)).toEqual(at(1536, 1570.5))
 })
 
-test('05・11・16A　荷揚げ口から初めて入った工兵が死者に追われ、酒場の戸を破って逃げる', () => {
+test('荷揚げ口から初めて入った工兵が死者に追われ、酒場の戸を破って逃げる', () => {
   const g = start(structuredClone(land), 518, '工兵')
   const p = g.player
   Object.assign(p, at(1550, 1611))
@@ -265,7 +265,7 @@ test('05・11・16A　荷揚げ口から初めて入った工兵が死者に追�
   expect(p.hp).toBeGreaterThan(0)
 })
 
-test('01C・16A　店14棟の内に酒場があり、裏木戸と土間の階段に荷を置ける隙間が要る', () => {
+test('店14棟の内に酒場があり、裏木戸と土間の階段に荷を置ける隙間が要る', () => {
   const g = structuredClone(land)
   const stores = g.houses.filter((h) => h.id.startsWith('E-') && h.name === '店')
   expect(stores).toHaveLength(14)
@@ -284,7 +284,7 @@ test('01C・16A　店14棟の内に酒場があり、裏木戸と土間の階段
   ).toThrow('酒場の裏道')
 })
 
-test('01C　同じ雨の桟橋から穀物を運ぶ。地上では裏口、地下なら横木を抜いた道で雨をしのぐ', () => {
+test('同じ雨の桟橋から穀物を運ぶ。地上では裏口、地下なら横木を抜いた道で雨をしのぐ', () => {
   const saved = openTavern(start(structuredClone(land), 518, '従士'))
   const tunnel = carry(saved, true)
   const street = carry(saved, false)

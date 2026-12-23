@@ -37,7 +37,7 @@ const tips = (faces: Face[]) => faces.filter((f) => f[9] === 0xadcdc2)
 function high(faces: Face[]) {
   return Math.max(...faces.map((f) => f[2] + Math.max(f[5], 0) + Math.max(f[8], 0)))
 }
-it('08A 軍馬の予告は持ち上がる蹄と残距離に沿う幅1.2mの帯。音に釣られても左右がぶれない', () => {
+it('軍馬の予告は持ち上がる蹄と残距離に沿う幅1.2mの帯。音に釣られても左右がぶれない', () => {
   const { a, p, pose } = fixture('首のない軍馬')
   a.combat = { special: 'charge', dash: 10 }
   a.windup = 19
@@ -53,7 +53,7 @@ it('08A 軍馬の予告は持ち上がる蹄と残距離に沿う幅1.2mの帯�
     expect(lanes[1]![1] - lanes[0]![1]).toBeCloseTo(1.2)
   }
 })
-it('08C 浅瀬では縄だけを見せ、水音の後は手から浮かぶ。予備動作は待たずに立つ', () => {
+it('浅瀬では縄だけを見せ、水音の後は手から浮かぶ。予備動作は待たずに立つ', () => {
   const { a, g, p, pose } = fixture('溺死者', 2500, 1613)
   const submerged = pose()
   expect(submerged.filter((f) => f[10] === mat.ring)).toHaveLength(0)
@@ -72,7 +72,7 @@ it('08C 浅瀬では縄だけを見せ、水音の後は手から浮かぶ。予
   pose()
   expect(p.people.count).toBe(1)
 })
-it('08C/08D 猟犬は伏せ、人狼は立ち上がる。変身中には人の胴と耳だけが現れる', () => {
+it('猟犬は伏せ、人狼は立ち上がる。変身中には人の胴と耳だけが現れる', () => {
   const { a, p, pose } = fixture('死んだ猟犬')
   const hunt = high(pose())
   a.windup = 3
@@ -88,7 +88,7 @@ it('08C/08D 猟犬は伏せ、人狼は立ち上がる。変身中には人の�
   a.windup = 0
   expect(upright).toBeGreaterThan(high(pose()) + 0.38)
 })
-it('08F 昼の水馬は水面に背だけを出す。暗くなると歯の水草、渡守の馬には遠方でも鈴', () => {
+it('昼の水馬は水面に背だけを出す。暗くなると歯の水草、渡守の馬には遠方でも鈴', () => {
   const { a, g, pose } = fixture('水馬', 2500, 1613)
   g.player.x += 25
   g.time = 12 * 3600
@@ -111,7 +111,7 @@ it('08F 昼の水馬は水面に背だけを出す。暗くなると歯の水草
   expect(bell.some((f) => f[9] === tone(0xeebf55, 1.13))).toBe(true)
   expect(high(bell)).toBeCloseTo(high(wet), 1)
 })
-it('08F バジリスクが頭を上げると視線は半角25度、半径7m。遮蔽板を越えない', () => {
+it('バジリスクが頭を上げると視線は半角25度、半径7m。遮蔽板を越えない', () => {
   const { a, g, p, pose } = fixture('バジリスク')
   const belly = high(pose())
   a.combat = { stare: 60 }
@@ -141,7 +141,7 @@ it('08F バジリスクが頭を上げると視線は半角25度、半径7m。�
   telegraph(p, g, a)
   expect(p.faces[0]).toEqual(edge)
 })
-it('20A 22mを越えてから歩行を簡略化し、予備から戻りの終端までは蹄と馬具を省かない', () => {
+it('22mを越えてから歩行を簡略化し、予備から戻りの終端までは蹄と馬具を省かない', () => {
   const { a, g, pose } = fixture('首のない軍馬')
   const near = pose().length
   g.player.x += 23
@@ -160,7 +160,7 @@ it('20A 22mを越えてから歩行を簡略化し、予備から戻りの終端
   g.player.x -= 2
   expect(pose()).toHaveLength(near)
 })
-it('08J 霧の中の鬼火は小さな一枚絵だけで、周囲を照らさない', () => {
+it('霧の中の発光オブジェクトは小さな一枚絵だけで、周囲を照らさない', () => {
   const { a, p, pose } = fixture('鬼火')
   expect(pose()).toHaveLength(0)
   a.moving = true
@@ -169,7 +169,7 @@ it('08J 霧の中の鬼火は小さな一枚絵だけで、周囲を照らさな
   expect(p.faces[0]![10]).toBe(mat.glow)
 })
 
-it('20 鬼火の芯は全12コマで同じ位置に残り、薄い縁と上端の曲がりで揺れを出す', () => {
+it('発光オブジェクトの芯は全12コマで同じ位置に残り、薄い縁と上端の曲がりで揺れを出す', () => {
   const data = palette()
   const { a, g } = fixture('鬼火')
   a.moving = true
@@ -194,7 +194,7 @@ it('20 鬼火の芯は全12コマで同じ位置に残り、薄い縁と上端�
   expect(peaks.has(-1)).toBe(false)
 })
 
-it('09A 兎は被弾で耳を伏せ、横臥すると尾を残す。点滅と血痕を切っても姿勢を区別できる', () => {
+it('兎は被弾で耳を伏せ、横臥すると尾を残す。点滅と血痕を切っても姿勢を区別できる', () => {
   const { a, pose } = fixture('兎')
   for (const angle of [30, 120, 210, 300]) {
     a.hp = 12
@@ -215,7 +215,7 @@ it('09A 兎は被弾で耳を伏せ、横臥すると尾を残す。点滅と血
   }
 })
 
-it('06・20　閉じた戸の向こうや別の階に予告を出さない。倒れた瞬間にも消える', () => {
+it('閉じた戸の向こうや別の階に予告を出さない。倒れた瞬間にも消える', () => {
   const { a, g, p } = fixture('人狼')
   g.player.x += 1
   a.windup = 12
@@ -252,7 +252,7 @@ it('06・20　閉じた戸の向こうや別の階に予告を出さない。倒
   expect(marks()).toHaveLength(0)
 })
 
-it('08　目の前の一人を狙う打撃では構えた方向の左右にも届く縁を描く', () => {
+it('目の前の一人を狙う打撃では構えた方向の左右にも届く縁を描く', () => {
   for (const [name, reach] of [
     ['人狼', 1.45],
     ['死んだ猟犬', 1.2],

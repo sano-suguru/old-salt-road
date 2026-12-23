@@ -17,7 +17,7 @@ function setup(angle: number, k: number) {
   return { p, at }
 }
 
-it('20 遠い面だけを除き、上端だけ見える木や角の余白を四方から残す', () => {
+it('遠い面だけを除き、上端だけ見える木や角の余白を四方から残す', () => {
   for (const angle of [30, 120, 210, 300])
     for (const k of [12, 16, 24]) {
       const { p, at } = setup(angle, k)
@@ -44,7 +44,7 @@ it('20 遠い面だけを除き、上端だけ見える木や角の余白を四�
     }
 })
 
-it('20 塔の上部が画面外でも、地面に落ちる影と影の縁を省かない', () => {
+it('塔の上部が画面外でも、地面に落ちる影と影の縁を省かない', () => {
   const { p, at } = setup(30, 16)
   const b = H / 2 + margin
   const top = at(0, -b - 40, 8)

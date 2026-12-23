@@ -2,7 +2,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('03・14　漁の小刀と縄、林の火打ち道具を取り、預け直す', async ({ page }, info) => {
+test('漁の小刀と縄、林の火打ち道具を取り、預け直す', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const prior = process.env.OSR_STORES26
   const runs = await page.evaluate(
@@ -93,9 +93,7 @@ test('03・14　漁の小刀と縄、林の火打ち道具を取り、預け直�
     }
 })
 
-test('06A・14・23　戸を開けて網の台から小刀を取り、帰って食器棚に魚が残る', async ({
-  page,
-}, info) => {
+test('戸を開けて網の台から小刀を取り、帰って食器棚に魚が残る', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
   await page.goto('/')

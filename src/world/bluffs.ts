@@ -2,7 +2,7 @@ import type { Land, Pos, Prop } from '../game/model'
 import { noise } from './noise'
 import { addProp, intercept, nearby } from './space'
 
-// 01A/13。尾根の中心線（始点、終点）、厚さ、峰の比高。街道と独立した固定地形。
+// 尾根の中心線（始点、終点）、厚さ、峰の比高。街道と独立した固定地形。
 // 峠では抜け道側を開き、沢沿いでは流路と岸の間に歩ける幅を残す。
 const ridges = [
   ['苔の岩棚', 405, 414, 399, 535, 11, 5],

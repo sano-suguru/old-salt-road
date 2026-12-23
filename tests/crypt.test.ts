@@ -76,7 +76,7 @@ test('納骨堂で鐘を引くと巨人と死者が格子に並び、地上の�
   }
   expect(g.actors).toEqual(saved.actors)
 }, 30000)
-test('夕刻の鐘は別階と72 m圏外の死者にも届く。遠くの戸は壊さない', () => {
+test('夕方の鐘は別階と72 m圏外の死者にも届く。遠くの戸は壊さない', () => {
   const g = world()
   g.time = 19 * 3600 - 0.8
   const front = g.props.find((b) => b.name === '教会の正門')!
@@ -141,7 +141,7 @@ test('予備庫の戸を壊したときは鍵の照合を終了し、板を一�
   expect(loaded.props.filter((b) => b.kind === 'bag' && distance(b, store) === 0)).toHaveLength(1)
 })
 
-test('16B　巨人が墓地に出た配置、音が上下に抜けない配置を棄却する', () => {
+test('巨人が墓地に出た配置、音が上下に抜けない配置を棄却する', () => {
   const yard = world()
   actor(yard, 'm3').floor = 0
   expect(() => checkChurch(yard)).toThrow('墓地')
@@ -150,7 +150,7 @@ test('16B　巨人が墓地に出た配置、音が上下に抜けない配置�
   expect(() => checkChurch(tower)).toThrow('格子')
 })
 
-test('04　閉じた正門の脇で引くと前庭の死者が向き直り、格子下の巨人が寄る', () => {
+test('閉じた正門の脇で引くと前庭の死者が向き直り、格子下の巨人が寄る', () => {
   const g = world()
   Object.assign(g.player, { x: 584.3, y: 1507.6 })
   const watcher = actor(g, 'D-dead1')
@@ -173,7 +173,7 @@ test('04　閉じた正門の脇で引くと前庭の死者が向き直り、格
   expect(gate.open).toBe(false)
 })
 
-test('08I・21B　奥まで巨人を誘い、横木を抜いて逃げても巨人が格子側の持ち場まで戻る', () => {
+test('奥まで巨人を誘い、横木を抜いて逃げても巨人が格子側の持ち場まで戻る', () => {
   const g = world()
   const p = g.player
   const giant = actor(g, 'm3')

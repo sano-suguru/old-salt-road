@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
 import { test } from './turn'
 
-test('20A・C04　浅瀬、炭窯、猟師宅で足元の輪を除いても攻撃の方向が残る', async ({ page }, info) => {
+test('浅瀬、炭窯、猟師宅で足元の輪を除いても攻撃の方向が残る', async ({ page }, info) => {
   await page.goto('/e2e/hazards.ts')
   const images = await page.evaluate(async () => {
     const { marks, warning } = await import('./hazards.ts')
@@ -85,7 +85,7 @@ test('20A・C04　浅瀬、炭窯、猟師宅で足元の輪を除いても攻�
   }
 })
 
-test('20A　消音と軽量で猟師宅の人狼に向き直る', async ({ page }, info) => {
+test('消音と軽量で猟師宅の人狼に向き直る', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
   await page.goto('/')

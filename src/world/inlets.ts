@@ -33,7 +33,7 @@ export function inlets(g: Land, seed: number) {
     worldRoll(seed, { version: habitatVersion, regionId: 'F', placeId: id, purpose, index: 0 })
   // 同じ岸に寄せられた流れ藻に縄が絡む。水馬はその反対側から上がる。
   const drift = draw('shore', 'current') < 0.6 ? 1 : -1
-  // 白布は堤の歩ける側だけに結び、鬼火の出る先には置かない。
+  // 白布は堤の歩ける側だけに結び、発光オブジェクトの出る先には置かない。
   for (const x of stakes)
     g.props.push({
       ...at(x, levee + 1.15),
@@ -81,7 +81,7 @@ export function inlets(g: Land, seed: number) {
   }
   shoals.forEach(({ x }, i) => {
     const side = i === 0 ? -1 : drift
-    // 東岸の先は鬼火の深み。流れが東向きでも、縄は浅瀬の中ほどで止まる。
+    // 東岸の先は発光オブジェクトの深み。流れが東向きでも、縄は浅瀬の中ほどで止まる。
     const edge = i === 2 && side === 1 ? 0.55 : 2.25 * side
     choose(
       drowned[i]!,

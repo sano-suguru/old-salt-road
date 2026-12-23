@@ -1,4 +1,4 @@
-// 26A 生成済みの壁・扉・庇はそのまま使い、当事者を分けて同じ操作列を比較する。
+// 生成済みの壁・扉・庇はそのまま使い、当事者を分けて同じ操作列を比較する。
 // 保存の直後から読み直した世界でも、持ち物や攻撃の残り時間まで一致すること。
 import { expect, test } from 'vitest'
 import { actions } from '../src/game/life'
@@ -59,7 +59,7 @@ function rotate(g: Game, a: Actor) {
   }
 }
 
-test('26A 林の猟師宅　板のない窓、閉じた正面戸、裏木戸の掛け金と横木を区別する', () => {
+test('林の猟師宅　板のない窓、閉じた正面戸、裏木戸の掛け金と横木を区別する', () => {
   for (const bar of [false, true]) {
     const g = scene('人狼')
     const doors = g.props.filter((b) => b.house === 'A-h2' && b.kind === 'door')
@@ -96,7 +96,7 @@ test('26A 林の猟師宅　板のない窓、閉じた正面戸、裏木戸の�
     })
   }
 })
-test('26A 犬の吠え声を聞いて横道に退く。二頭と一人のIDを保つ', () => {
+test('犬の吠え声を聞いて横道に退く。二頭と一人のIDを保つ', () => {
   const g = scene('人狼', '死んだ猟犬')
   const wolf = actor(g, '人狼')
   g.time = 20 * 3600
@@ -117,7 +117,7 @@ test('26A 犬の吠え声を聞いて横道に退く。二頭と一人のIDを�
     expect(run.actors.map((a) => a.id)).toEqual(ids)
   })
 })
-test('26A 上流の橋　荷台の魚を残し、地面の束から一尾だけ食べる。橋の外に追わない', () => {
+test('上流の橋　荷台の魚を残し、地面の束から一尾だけ食べる。橋の外に追わない', () => {
   const g = scene('トロール', 'A-dead4')
   const troll = actor(g, 'トロール')
   const cart = g.props.find((b) => b.kind === 'cart')!
@@ -150,7 +150,7 @@ test('26A 上流の橋　荷台の魚を残し、地面の束から一尾だけ�
   })
 })
 
-test('26A 峠の門　同距離の走者と翼を高度・門内外で選び分ける', () => {
+test('峠の門　同距離の走者と翼を高度・門内外で選び分ける', () => {
   for (const state of ['air', 'outside', 'tie'] as const) {
     const flying = state === 'air',
       runnerInside = state !== 'outside'
@@ -184,7 +184,7 @@ test('26A 峠の門　同距離の走者と翼を高度・門内外で選び分�
   }
 })
 
-test('26A 峠の庇　露天の死体へ降下する影を見て石庇へ逃げる', () => {
+test('峠の庇　露天の死体へ降下する影を見て石庇へ逃げる', () => {
   const g = scene('ワイバーン', 'B-dead0')
   g.time = 15 * 3600
   const roof = g.props.find((b) => b.name === '門内の石庇' && b.kind === 'roof')!
@@ -216,7 +216,7 @@ function edge(g: Game, snake: Actor): Pos {
   }
   throw Error('坑口で視線を遮れる点がない')
 }
-test('26A 坑口　人型が視線を横切る。17/18 tickで遮蔽板に隠れ、向きを変えて30 tick待つ', () => {
+test('坑口　人型が視線を横切る。17/18 tickで遮蔽板に隠れ、向きを変えて30 tick待つ', () => {
   for (const length of [17, 18]) {
     const g = scene('バジリスク', 'C-dead0')
     const snake = actor(g, 'バジリスク')
@@ -253,7 +253,7 @@ test('26A 坑口　人型が視線を横切る。17/18 tickで遮蔽板に隠れ
     })
   }
 })
-test('08H　石塀の切れ目を抜けた後、確定した跳躍だけが南の小道に届く', () => {
+test('石塀の切れ目を抜けた後、確定した跳躍だけが南の小道に届く', () => {
   for (const side of [-1, 1]) {
     const g = start(valley518(), 518, '弓兵')
     const ghoul = actor(g, 'm1')
@@ -288,7 +288,7 @@ test('08H　石塀の切れ目を抜けた後、確定した跳躍だけが南�
   }
 })
 
-test('08H　塀の外で走る人を追わず、隙間から入ると攻撃する', () => {
+test('塀の外で走る人を追わず、隙間から入ると攻撃する', () => {
   const g = scene('m1')
   const m = actor(g, 'm1')
   Object.assign(m, at(586.5, 1487.4))
@@ -304,7 +304,7 @@ test('08H　塀の外で走る人を追わず、隙間から入ると攻撃す�
   until(g, () => m.combat?.quarry === g.player.id, 8)
 })
 
-test('08H　塀の南の死体は同じ階の12 m以内なら調べ、外の主人公は追わない', () => {
+test('塀の南の死体は同じ階の12 m以内なら調べ、外の主人公は追わない', () => {
   const g = scene('m1', 'D-dead2')
   const m = actor(g, 'm1')
   const body = actor(g, 'D-dead2')
@@ -327,7 +327,7 @@ test('08H　塀の南の死体は同じ階の12 m以内なら調べ、外の主�
   })
 })
 
-test('08H　以前の記録で塀の外を追跡中なら歩いて戻る。石塀のない旧村では従来どおり', () => {
+test('以前の記録で塀の外を追跡中なら歩いて戻る。石塀のない旧村では従来どおり', () => {
   for (const version of [5, 6]) {
     const g = scene('m1')
     g.generatorVersion = version
@@ -351,7 +351,7 @@ test('08H　以前の記録で塀の外を追跡中なら歩いて戻る。石�
   }
 })
 
-test('08A　杖は跳躍中の食屍鬼を傷つけるが、横へ逸らして接触を消さない', () => {
+test('杖は跳躍中の食屍鬼を傷つけるが、横へ逸らして接触を消さない', () => {
   for (const weapon of ['staff', 'crudeStaff']) {
     const g = scene()
     const m = actor(g, '食屍鬼')
@@ -380,7 +380,7 @@ test('08A　杖は跳躍中の食屍鬼を傷つけるが、横へ逸らして�
   }
 })
 
-test('08A　足の着いた食屍鬼には杖の0.35 mと押し返しの0.8 mが効く', () => {
+test('足の着いた食屍鬼には杖の0.35 mと押し返しの0.8 mが効く', () => {
   for (const push of [true, false]) {
     const g = scene('食屍鬼')
     const m = actor(g, '食屍鬼')
@@ -394,7 +394,7 @@ test('08A　足の着いた食屍鬼には杖の0.35 mと押し返しの0.8 mが
   }
 })
 
-test('08A　食屍鬼は食事中でも正面の人と背後からの攻撃を優先する', () => {
+test('食屍鬼は食事中でも正面の人と背後からの攻撃を優先する', () => {
   for (const behind of [false, true]) {
     const g = scene('m1', 'D-dead2')
     const ghoul = actor(g, 'm1')
@@ -431,7 +431,7 @@ test('08A　食屍鬼は食事中でも正面の人と背後からの攻撃を�
 })
 
 test.each(['接触を保つ', '離れる', '離れて期限切れ'])(
-  '08I　食事中の食屍鬼を墓標の間で押し返す（%s）',
+  '食事中の食屍鬼を墓標の間で押し返す（%s）',
   (result) => {
     const g = scene('m1', 'D-dead2')
     const ghoul = actor(g, 'm1')
@@ -439,20 +439,20 @@ test.each(['接触を保つ', '離れる', '離れて期限切れ'])(
     const away = result !== '接触を保つ'
     Object.assign(g.player, at(586.2, 1487))
     wound(g, body, body.hp)
-    // 押した刻の終わりに2時間経過。既に始めた食事は、届く間だけ続けられる。
+    // 押し返した tick の終わりに2時間経過。既に始めた食事は、届く間だけ続けられる。
     if (result === '離れて期限切れ') g.time += 7200 - 41 * 0.8
     until(g, () => !!ghoul.combat?.feast)
     const began = g.tick
     const aim = pos(ghoul)
     const input = { run: true, aim, attack: false, guard: false, push: false }
-    // 背後からShift＋W、次にShift＋W＋A。切り替えを1刻ずらすと死体に届く。
+    // 背後からShift＋W、次にShift＋W＋A。切り替えを1 tickずらすと死体に届く。
     const view = projection(30, 16)
     const turn = away ? 10 : 11
     for (let i = 0; i < 17; i++) step(g, { ...input, ...view.unproject(i < turn ? 0 : -1, -1, 0) })
     step(g, { ...input, x: 0, y: 0, push: true })
     expect(distance(ghoul, aim)).toBeCloseTo(0.8)
     expect(distance(ghoul, body) >= 1).toBe(away)
-    // 18。押した刻の保存にも、中断済みの食事時間を残さない。
+    // 押し返した tick の保存にも、中断済みの食事時間を残さない。
     if (away) expect(ghoul.combat?.feast).toBeUndefined()
     else expect(ghoul.combat?.feast).toBe(102)
     // 旧版で食事が残ったままの保存も比較する。
@@ -481,7 +481,7 @@ test.each(['接触を保つ', '離れる', '離れて期限切れ'])(
   },
 )
 
-test('26A 墓地の食事中に荷を回収し小鐘を引く。食事と上下階の反応は一度ずつ', () => {
+test('墓地の食事中に荷を回収し小鐘を引く。食事と上下階の反応は一度ずつ', () => {
   const g = scene('m1', 'm3', 'D-dead1', 'D-dead2', 'D-dead23')
   const dead = actor(g, 'D-dead2'),
     ghoul = actor(g, 'm1')
@@ -515,7 +515,7 @@ test('26A 墓地の食事中に荷を回収し小鐘を引く。食事と上下�
   })
 })
 
-test('26A 西門　夜の着地音で決めた突進方向は変わらず、折れた登り柱の復旧まで飛べない', () => {
+test('西門　夜の着地音で決めた突進方向は変わらず、折れた登り柱の復旧まで飛べない', () => {
   const g = scene('m13', '首のない軍馬')
   Object.assign(g.player, at(1466, 1531))
   ticks(g, 30)
@@ -548,7 +548,7 @@ test('26A 西門　夜の着地音で決めた突進方向は変わらず、折�
   })
 })
 
-test('26A 入り江　噛む一歩前に投石で縄を起こし、横にかわす。夜明けに鬼火だけが消える', () => {
+test('入り江　噛む一歩前に投石で縄を起こし、横にかわす。夜明けに発光オブジェクトだけが消える', () => {
   const g = scene('水馬', '溺死者', '鬼火', '渡守の馬')
   g.time = 21600 - 160
   g.weather = '霧'
@@ -593,7 +593,7 @@ test('26A 入り江　噛む一歩前に投石で縄を起こし、横にかわ�
   })
 })
 
-test('26A 取水停止と休息　離れた寝具で一時間休み、坑口へ戻ると岩へ這い戻る', () => {
+test('取水停止と休息　離れた寝具で一時間休み、坑口へ戻ると岩へ這い戻る', () => {
   const g = scene()
   const snake = actor(g, 'バジリスク')
   const intake = g.props.find((p) => p.name === '取水板')!
@@ -629,7 +629,7 @@ test('26A 取水停止と休息　離れた寝具で一時間休み、坑口へ�
   })
 })
 
-test('26A 浅瀬　噛みついた直後に別の縄が当たっても二秒間は再び引かない', () => {
+test('浅瀬　噛みついた直後に別の縄が当たっても二秒間は再び引かない', () => {
   const g = scene('水馬', '溺死者')
   g.time = 20 * 3600
   const a = actor(g, '水馬'),
@@ -651,7 +651,7 @@ test('26A 浅瀬　噛みついた直後に別の縄が当たっても二秒間�
     expect(p.combat?.pullUntil).toBe(lock)
   })
 })
-test('26A 桟橋　櫂に反応した溺死者のすぐ脇まで漕いでも舟と船頭には損傷がない', () => {
+test('桟橋　櫂に反応した溺死者のすぐ脇まで漕いでも舟と船頭には損傷がない', () => {
   const g = scene('水馬', '溺死者')
   const boat = g.props.find((b) => b.kind === 'boat')!
   boat.stage = 1
@@ -673,7 +673,7 @@ test('26A 桟橋　櫂に反応した溺死者のすぐ脇まで漕いでも舟�
   })
 })
 
-test('26A 確定した渡守の交換は遠方で保存して戻っても翌朝まで一度だけ', () => {
+test('確定した渡守の交換は遠方で保存して戻っても翌朝まで一度だけ', () => {
   const g = scene('渡守')
   const keeper = actor(g, '渡守')
   Object.assign(g.player, at(keeper.x + 0.65, keeper.y))
@@ -696,7 +696,7 @@ test.each([
   ['猟師宅', 68328, at(467, 467.3)],
   ['林の外れ', 68336, at(480, 490)],
 ] as const)(
-  '08G・21B　%sで観察。日没に一度吠えられた人狼は、変身を終えてから裏木戸へ退く',
+  '%sで観察。日没に一度吠えられた人狼は、変身を終えてから裏木戸へ退く',
   (_, time, observer) => {
     // 種518の初期位置。近くの兎は狩猟済み。二頭は自力で獣道を東へ歩く。
     const g = scene('人狼', '死んだ猟犬')
@@ -733,7 +733,7 @@ test.each([
   },
 )
 
-test.each(['板戸', '裏木戸'])('08D　閉じた%sの外で掛け金が鳴り、33 tick後に外れる', (name) => {
+test.each(['板戸', '裏木戸'])('閉じた%sの外で掛け金が鳴り、33 tick後に外れる', (name) => {
   const g = scene('人狼')
   const panel = g.props.find((b) => b.name === name && b.kind === 'door' && b.house === 'A-h2')!
   const sign = name === '裏木戸' ? -1 : 1

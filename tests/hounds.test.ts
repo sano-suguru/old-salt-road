@@ -21,7 +21,7 @@ function tick(g: Game, n = 1) {
     step(g, { x: 0, y: 0, aim: g.player, run: false, attack: false, guard: false, push: false })
 }
 const calls = (g: Game) => g.noises.filter((n) => n.name === '吠え声')
-test('08C　20 m離れた一組。先に発見した側だけが吠え、後から見つけた側が横へ出る', () => {
+test('20 m離れた一組。先に発見した側だけが吠え、後から見つけた側が横へ出る', () => {
   for (const reverse of [false, true]) {
     const a = dog('m7', 510),
       b = dog('m8', 530)
@@ -45,7 +45,7 @@ test('08C　20 m離れた一組。先に発見した側だけが吠え、後か�
   }
 })
 
-test('08C　横の点が壁なら逆側へ。相方が倒れた後は同じ追跡で吠え直さず正面へ', () => {
+test('横の点が壁なら逆側へ。相方が倒れた後は同じ追跡で吠え直さず正面へ', () => {
   const g = yard()
   addProp(g, {
     ...at(520, 1513),
@@ -67,7 +67,7 @@ test('08C　横の点が壁なら逆側へ。相方が倒れた後は同じ追�
   expect(calls(g)).toHaveLength(1)
 })
 
-test('08C　見失った直後の再発見と、捜索を終えてからの次の出会い', () => {
+test('見失った直後の再発見と、捜索を終えてからの次の出会い', () => {
   const g = yard()
   tick(g, 2)
   g.player.floor = -1
@@ -91,7 +91,7 @@ test('08C　見失った直後の再発見と、捜索を終えてからの次�
   expect(copy).toEqual(g)
 })
 
-test('08C　二組の先頭はそれぞれ独立。片方を失っても別の組から補充しない', () => {
+test('二組の先頭はそれぞれ独立。片方を失っても別の組から補充しない', () => {
   const a = dog('m7', 514),
     b = dog('m8', 526),
     d = dog('d2', 526, 1512)
@@ -103,7 +103,7 @@ test('08C　二組の先頭はそれぞれ独立。片方を失っても別の�
   expect(d.combat?.quarry).toBe('player')
 })
 
-test('08C　接触前後で読み直しても2頭の接触間隔を15 tick以上空け、1回だけ噛む', () => {
+test('接触前後で読み直しても2頭の接触間隔を15 tick以上空け、1回だけ噛む', () => {
   const g = yard([dog('m7', 519), dog('m8', 521)])
   g.player.items = []
   const hits: number[] = []
@@ -123,7 +123,7 @@ test('08C　接触前後で読み直しても2頭の接触間隔を15 tick以上
   for (let i = 1; i < hits.length; i++) expect(hits[i]! - hits[i - 1]!).toBeGreaterThanOrEqual(15)
 })
 
-test('08C　両方に吠えた印のある旧記録でも、再び吠えず小さいIDの側が正面から追う', () => {
+test('両方に吠えた印のある旧記録でも、再び吠えず小さいIDの側が正面から追う', () => {
   const g = yard()
   tick(g, 2)
   for (const a of g.actors) a.combat!.barked = true
@@ -134,7 +134,7 @@ test('08C　両方に吠えた印のある旧記録でも、再び吠えず小�
   expect(distance(copy.actors[1]!.target!, copy.spawn)).toBeCloseTo(3)
 })
 
-test('08C　走る鉄輪は2頭の接地から一つだけ聞かせ、消音中の字幕と予告を分ける', () => {
+test('走る鉄輪は2頭の接地から一つだけ聞かせ、消音中の字幕と予告を分ける', () => {
   const control = yard()
   tick(control, 142)
   const g = yard()
@@ -164,7 +164,7 @@ test('08C　走る鉄輪は2頭の接地から一つだけ聞かせ、消音中�
   expect(g).toEqual(control)
 })
 
-test('20A　16 m以内の鉄輪だけが届き、閉じた戸の向こうと倒れた犬は静かになる', () => {
+test('16 m以内の鉄輪だけが届き、閉じた戸の向こうと倒れた犬は静かになる', () => {
   const g = yard([dog('m7', 505)])
   const a = g.actors[0]!
   a.moving = true
@@ -201,7 +201,7 @@ test('20A　16 m以内の鉄輪だけが届き、閉じた戸の向こうと倒�
   }
 })
 
-test('08C　別の格子で吠えても、見えず聞こえない相方は獲物を知らない', () => {
+test('別の格子で吠えても、見えず聞こえない相方は獲物を知らない', () => {
   const g = yard()
   const a = g.actors[0]!
   a.angle = Math.PI

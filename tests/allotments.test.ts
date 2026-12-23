@@ -30,7 +30,7 @@ function room(name: string, i: number, raided: boolean, draw: Draw, area = 'D') 
 }
 const contents = (r: Interior) => r.containers.flatMap((b) => b.items)
 
-test('14・24B　詰所の矢6と太矢4は別の品の予算を食わず、同じ品を追加で配らない', () => {
+test('詰所の矢6と太矢4は別の品の予算を食わず、同じ品を追加で配らない', () => {
   for (const choice of ['arrow', 'bolt', 'pack']) {
     const draw: Draw = (_, key) => (key === 'stock-' + choice ? 0.01 : 0.8)
     const watch = room('詰所', 0, true, draw)
@@ -59,7 +59,7 @@ function stores(east: boolean, reverse = false) {
   return group.map(contents)
 }
 
-test('14　倉庫の被害が逆になると鉄片と縄の所在だけが変わり、品目ごとの個数は動かない', () => {
+test('倉庫の被害が逆になると鉄片と縄の所在だけが変わり、品目ごとの個数は動かない', () => {
   const east = stores(true),
     west = stores(false)
   expect(stores(true, true)).toEqual(east)
@@ -71,7 +71,7 @@ test('14　倉庫の被害が逆になると鉄片と縄の所在だけが変わ
 })
 
 const drawSite: Draw = () => 0.3
-test('14　道具棚のない作業場で、部屋の候補と合わない寝箱は空のまま', () => {
+test('道具棚のない作業場で、部屋の候補と合わない寝箱は空のまま', () => {
   const shed = room('作業場', 1, false, drawSite)
   shed.shelf.name = '寝箱'
   shed.containers = [shed.shelf]
@@ -79,7 +79,7 @@ test('14　道具棚のない作業場で、部屋の候補と合わない寝箱
   expect(contents(shed)).toEqual([])
 })
 
-test('16A　同じ用途の隣接区画でも、地域をまたいで工具や資材を融通しない', () => {
+test('同じ用途の隣接区画でも、地域をまたいで工具や資材を融通しない', () => {
   const sites = () => ['A', 'B'].map((area) => room('作業場', 1, false, drawSite, area))
   const together = sites(),
     separate = sites()
@@ -88,7 +88,7 @@ test('16A　同じ用途の隣接区画でも、地域をまたいで工具や�
   expect(together).toEqual(separate)
 })
 
-test('14・15・23　総数の合う矢と太矢の入れ替え、余分な包帯を検出。旧版の旅袋は補充しない', () => {
+test('総数の合う矢と太矢の入れ替え、余分な包帯を検出。旧版の旅袋は補充しない', () => {
   const g = start(valley518(), 518, '従士')
   checkRations({ ...g, houses: g.houses.toReversed(), props: g.props.toReversed() }, 518)
   const items = (id: string) => g.props.find((b) => b.id === id)!.items
@@ -117,7 +117,7 @@ test('14・15・23　総数の合う矢と太矢の入れ替え、余分な包�
 })
 
 // 二棟目で仕事道具が当たる抽選。家具を逆に列挙しても道具と食料を同じ家に残す。
-test('14　仕事の棚と台所・旅袋・薪置き。家ごとの品数は武器架の時と同じ', () => {
+test('仕事の棚と台所・旅袋・薪置き。家ごとの品数は武器架の時と同じ', () => {
   for (const [area, home, weapon, tool] of [
     ['A', '小屋', 'club', 'flint'],
     ['B', '塔', 'greatsword', 'flint'],
@@ -153,7 +153,7 @@ test('14　仕事の棚と台所・旅袋・薪置き。家ごとの品数は武
   }
 })
 
-test('14・23　漁具を持ち出した後も、版26の空の武器架を読んだ時にも棚を補充しない', () => {
+test('漁具を持ち出した後も、版26の空の武器架を読んだ時にも棚を補充しない', () => {
   const g = start(valley518(), 518, '従士')
   const counts = checkRations(g, 518)
   expect(counts).toEqual({ 小屋: 2, 塔: 0, 漁師宅: 2, 渡守小屋: 1 })

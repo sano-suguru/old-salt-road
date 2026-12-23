@@ -338,7 +338,7 @@ function prepare(
   a.moving = false
   sound(g, a, name, r)
 }
-// 08D・H。警告は棒を打った時の相手だけに有効。餌場で人が入れ替われば改めて鳴らす。
+// 警告は棒を打った時の相手だけに有効。餌場で人が入れ替われば改めて鳴らす。
 function needsWarning(c: CombatState, b: Target) {
   return ('job' in b || living(b)) && (!c.warned || c.quarry !== b.id)
 }
@@ -388,7 +388,7 @@ function chooseTarget(g: Game, a: Actor, actors: Actor[], scan: Patrol, reach: n
   }
   return undefined
 }
-// 04節。音の届く側の格子前に身体の幅だけ間を取り、同じ位置に重ねない。
+// 音の届く側の格子前に身体の幅だけ間を取り、同じ位置に重ねない。
 function atBars(g: Game, a: Actor, n: Noise) {
   const bars = nearby(g, n, Math.min(4, n.radius)).find(
     (b) => b.hp && b.kind === 'stone' && b.name.includes('格子') && intercept(a, n, b) !== Infinity,
@@ -412,7 +412,7 @@ function atBars(g: Game, a: Actor, n: Noise) {
   }
   return undefined
 }
-// 21〜21B節。音で起きた死者は同じ階の最後の音源まで歩く。遠方では
+// 音で起きた死者は同じ階の最後の音源まで歩く。遠方では
 // 目標の再取得や戸の破壊をせず、捜索後に来た道へ戻る。
 function investigate(g: Game, a: Actor, heard: Heard) {
   const c = state(a)
@@ -424,8 +424,8 @@ function investigate(g: Game, a: Actor, heard: Heard) {
   if (heard.via) c.waypoint = pos(heard.via)
   if (investigates(a)) c.returnUntil = g.tick + 2 * duration + 120
 }
-// 08G・I。犬の声は発見時に一度しか届かない。変身や攻撃を取り消さず、
-// 最初に動ける刻から横道へ退く。退避期限は休止中にも進む絶対tick。
+// 犬の声は発見時に一度しか届かない。変身や攻撃を取り消さず、
+// 最初に動ける tick から横道へ退く。退避期限は休止中にも進む絶対tick。
 const shiftTicks = 90
 const fleeTicks = 90
 function hearPack(g: Game, a: Actor, s: Attack, heard: Heard | undefined) {
@@ -435,7 +435,7 @@ function hearPack(g: Game, a: Actor, s: Attack, heard: Heard | undefined) {
     delete c.countered
   }
   if (c.retreat === undefined && heard?.name === '吠え声' && night(g) && distance(a, heard) <= 10) {
-    // 通常攻撃にだけ戻りがある。未変身なら、この刻に始める変身も待つ。
+    // 通常攻撃にだけ戻りがある。未変身なら、この tick に始める変身も待つ。
     const recovery = a.windup && !c.special ? s.recovery : (a.cooldown ?? 0)
     const shift = !c.beast && c.special !== 'shift' ? shiftTicks + 1 : 0
     c.retreat = g.tick + (a.windup ?? 0) + recovery + shift + fleeTicks
@@ -539,7 +539,7 @@ function think(g: Game, a: Actor, s: Attack, heard: Heard | undefined, actors: A
     }
   }
   const target = chooseTarget(g, a, actors, scan, s.reach)
-  // 08A。食事中も正面の人や反撃できる相手を優先する。背後の物音だけでは
+  // 食事中も正面の人や反撃できる相手を優先する。背後の物音だけでは
   // 死体を離れず、見つからなければ食事の残り時間をそのまま進める。
   if (name === '食屍鬼' && c.feast) {
     if (!target) {
@@ -874,7 +874,7 @@ function travel(g: Game, a: Actor, s: Attack, dest: Pos, ranks: Ranks) {
   a.angle = angle(a, dest)
   const point = forward(a, a.angle, step)
   const guard = a.name === '黒騎士'
-  // 地上の死体は08Aの半径12mで調べる。人を追う距離と分ける。
+  // 死体の探索範囲とプレイヤーの追跡範囲を個別に判定する。
   const scavenging = guardsYard(g, a) && c.snack && !c.quarry
   if ((guard || (a.search && !scavenging)) && !inRange(g, a, point) && inRange(g, a, a)) {
     delete c.quarry
@@ -1088,7 +1088,7 @@ export function fight(g: Game, input: CombatInput, terrainDamage?: Resolution) {
       if (remote && a.name === 'トロール') delete c.warned
       delete a.target
       delete c.quarry
-      // 捜索の最終刻に受けた新たな一撃は飛行側で判定し直す。
+      // 捜索の最終 tick に受けた新たな一撃は飛行側で判定し直す。
       if (!c.flight || a.hit !== 5) delete c.aggressor
       delete c.waypoint
       delete c.replan
@@ -1111,7 +1111,7 @@ export function fight(g: Game, input: CombatInput, terrainDamage?: Resolution) {
         due,
         behavior.newEncounter,
         heard?.name,
-        // 18節。降下中に確定した接触は、同じ刻の剣や矢で翼を倒しても取り消さない。
+        // 同一 tick で飛行中の敵が死亡しても、急降下で確定した接触判定は取り消さない。
         (b, damage, heavy) => pending.push(() => hurt(g, a, b, damage, heavy)),
       )
       if (order === 'stop') continue

@@ -85,7 +85,7 @@ async function pair(page: Page, first: string, second: string) {
   return results
 }
 
-test('08E 左から膜翼の低い二打、右から石の翼。滑空予告だけ先に終わる', async ({ page }) => {
+test('左から膜翼の低い二打、右から石の翼。滑空予告だけ先に終わる', async ({ page }) => {
   await page.route('**/wings-test.html', (route) =>
     route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>羽音</title>' }),
   )
@@ -98,7 +98,7 @@ test('08E 左から膜翼の低い二打、右から石の翼。滑空予告だ�
   expect(stone.roughness).toBeGreaterThan(membrane.roughness * 1.5)
 })
 
-test('20C　着弾の材質、板の破壊、負傷、甲冑の予告と命中を聞き分ける', async ({ page }) => {
+test('着弾の材質、板の破壊、負傷、甲冑の予告と命中を聞き分ける', async ({ page }) => {
   await page.route('**/hits-test.html', (route) =>
     route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>打音</title>' }),
   )
@@ -125,7 +125,7 @@ test('20C　着弾の材質、板の破壊、負傷、甲冑の予告と命中�
   expect(warning.last).toBeGreaterThan(hit.last + 0.5)
 })
 
-test('25　水車と鋸の往復、織機と滑車、門と水門で音色と長さを分ける', async ({ page }) => {
+test('水車と鋸の往復、織機と滑車、門と水門で音色と長さを分ける', async ({ page }) => {
   await page.goto('/e2e/frames.ts')
   const [wheel, saw] = await pair(page, '水車', '製材台')
   const [loom, hoist] = await pair(page, '織機', '滑車')

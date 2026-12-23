@@ -10,7 +10,7 @@ declare global {
   }
 }
 
-// 25節。戸に正対した外観と、操作中の室内とで実際に転送する屋根を検査する。
+// 戸に正対した外観と、操作中の室内とで実際に転送する屋根を検査する。
 test('entrances', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   await page.exposeFunction('saveBuilding', (label: string, png: string) =>

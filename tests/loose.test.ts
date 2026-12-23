@@ -15,7 +15,7 @@ function field() {
   return g
 }
 
-test('07　引き始めの一射で、見えていた照準線の17.95m先の身体に当てる', () => {
+test('引き始めの一射で、見えていた照準線の17.95m先の身体に当てる', () => {
   const g = field()
   step(g, draw)
   const { angle } = g.player
@@ -37,7 +37,7 @@ test('07　引き始めの一射で、見えていた照準線の17.95m先の身
   expect(g.actors[0]!.hp).toBe(18)
 })
 
-test('07C　足を踏み出す瞬間も、表示した仰角を保って手元から放つ', () => {
+test('足を踏み出す瞬間も、表示した仰角を保って手元から放つ', () => {
   const g = field()
   const input = { ...draw, aim: { ...east(10), z: 7 } }
   step(g, input)
@@ -57,7 +57,7 @@ for (const [item, range] of [
   ['sling', 14],
   ['javelin', 12],
 ] as const)
-  test('07B　' + item + 'の三次元射程の境界で、胴と床を選び分ける', () => {
+  test(item + 'の三次元射程の境界で、胴と床を選び分ける', () => {
     const g = field()
     g.player.items = [{ ...stack('test', item), slot: 'hand' }]
     const m = Math.sqrt(range ** 2 - 6 ** 2)
@@ -87,7 +87,7 @@ for (const [item, range] of [
     }
   })
 
-test('07　構えと発射が同じtickなら直前の立ち姿につられずカーソルへ放つ', () => {
+test('構えと発射が同じtickなら直前の立ち姿につられずカーソルへ放つ', () => {
   const g = field()
   g.player.angle = Math.PI
   const other = field()
@@ -97,7 +97,7 @@ test('07　構えと発射が同じtickなら直前の立ち姿につられず�
   expect(Math.atan2(shot.dy, shot.dx)).toBeCloseTo(other.player.angle, 12)
 })
 
-test('07C　届かない胴の奥に届く別の胴が重なったら、後者を選べる', () => {
+test('届かない胴の奥に届く別の胴が重なったら、後者を選べる', () => {
   const g = field()
   const pr = projection(30, 16)
   const eye = pr.project(spawn.x, spawn.y, 0)

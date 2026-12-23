@@ -19,7 +19,7 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
   await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 60000))
 })
-test('10B・11A　車大工の表戸に荷車を寄せ、戸締まりの前に引き返す', async ({ page }, info) => {
+test('車大工の表戸に荷車を寄せ、戸締まりの前に引き返す', async ({ page }, info) => {
   const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
   // 到着と修理だけを省き、実際にある荷車を町の初期位置から押す。
   await page.evaluate(async () => {
@@ -85,7 +85,7 @@ test('10B・11A　車大工の表戸に荷車を寄せ、戸締まりの前に�
   expect(back.open).toBe(false)
 })
 
-test('11A　室内の木箱の脇を通って鍵をかける', async ({ page }, info) => {
+test('室内の木箱の脇を通って鍵をかける', async ({ page }, info) => {
   await page.evaluate(async () => {
     const { construct } = await import('../src/game/build.ts')
     const { swap, stack } = await import('../src/game/items.ts')
@@ -147,7 +147,7 @@ test('11A　室内の木箱の脇を通って鍵をかける', async ({ page }, 
   expect(home.locked).toBe(true)
 })
 
-test('09・11B　窓越しには寝具を使わず、部屋に入ってから帰還先にする', async ({ page }, info) => {
+test('窓越しには寝具を使わず、部屋に入ってから帰還先にする', async ({ page }, info) => {
   const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
   const inspect = async () => {
     await page.clock.fastForward(100)
@@ -200,7 +200,7 @@ test('09・11B　窓越しには寝具を使わず、部屋に入ってから帰
   expect(await page.evaluate(() => window.road.player.rest)).toBeGreaterThan(0)
 })
 
-test('10B・11　荷車の脇に板戸を建てる前に車輪の余白を確かめる', async ({ page }, info) => {
+test('荷車の脇に木製ドアを建てる前に車輪の余白を確かめる', async ({ page }, info) => {
   const eye = await page.evaluate(async () => {
     const { parkCart } = await import('../tests/parking.ts')
     const { pos } = await import('../src/game/model.ts')

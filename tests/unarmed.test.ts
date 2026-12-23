@@ -29,7 +29,7 @@ function walk(g: Game, x: number, y: number, ticks: number) {
   return metres
 }
 
-test('G03　最遠例の種0を全職で歩き、井戸と農家の小刀・食料・布・寝台に手が届く', () => {
+test('最遠例の種0を全職で歩き、井戸と農家の小刀・食料・布・寝台に手が届く', () => {
   const { land, metrics } = generateWithSurvey(0)
   for (const job of ['従士', '弓兵', '工兵', '修道騎士'] as const)
     for (const bag of [false, true]) {
@@ -111,7 +111,7 @@ function load(bag: string, n: number): Stack[] {
     ...Array.from({ length: n }, (_, i) => stack('pot' + i, 'pot')),
   ]
 }
-test('06・10・24A　袋の最終枠まで優先し、満杯か袋なしの時だけ小物を主手へ。長物と大物は従来の欄', () => {
+test('袋の最終枠まで優先し、満杯か袋なしの時だけ小物を主手へ。長物と大物は従来の欄', () => {
   for (const item of ['knife', 'crudeKnife', 'mallet', 'crudeMallet', 'sling', 'sword', 'plank']) {
     for (const carried of [[], load('bag', 7), load('bag', 8), load('pack', 12)]) {
       const { g, shelf } = stock(item, carried)
@@ -148,7 +148,7 @@ function blocked(item: string, carried: Stack[], reason: string) {
   expect(shelf.items).toEqual(before.props[0]!.items)
   expect(g.serial).toBe(before.serial)
 }
-test('10　主手を奪わない。小盾と小刀を持てても投石紐には両手、荷車では両手を空けておく', () => {
+test('主手を奪わない。小盾と小刀を持てても投石紐には両手、荷車では両手を空けておく', () => {
   const hand = { ...stack('sword', 'sword'), slot: 'hand' } as const
   const off = { ...stack('guard', 'buckler'), slot: 'off' } as const
   blocked('knife', [hand], '主手を空けるか肩袋を背負う')
@@ -172,7 +172,7 @@ test('10　主手を奪わない。小盾と小刀を持てても投石紐には
   expect(exchangePlan(stock('knife').g, {}, { crudeKnife: 1 }).error).toContain('肩袋')
 })
 
-test('10　満杯の肩袋を外せず、手に取る重さも26 kgまで', () => {
+test('満杯の肩袋を外せず、手に取る重さも26 kgまで', () => {
   const heavy = load('bag', 4)
   for (let i = 0; i < 3; i++) heavy.push(stack('mail' + i, 'mail'))
   blocked('knife', [...heavy, stack('cloth', 'cloth')], '26 kg')
@@ -184,7 +184,7 @@ test('10　満杯の肩袋を外せず、手に取る重さも26 kgまで', () =
   expect(g.player.items.at(-1)?.slot).toBe('hand')
 })
 
-test('11・23　主手のまま倒れ、職を変えて肩袋を置いた後も元の一本を死亡袋から回収できる', () => {
+test('主手のまま倒れ、職を変えて肩袋を置いた後も元の一本を死亡袋から回収できる', () => {
   const { g, shelf } = stock('knife')
   shelf.items[0]!.wear = 17
   transfer(g, 'found', shelf)

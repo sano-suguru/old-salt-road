@@ -158,7 +158,7 @@ test('雨の回廊と樋。乾いた床で休み、軒下から落水位置を�
   stand(g, 590, 1507)
   const prior = g.noises.map((n) => ({ ...n }))
   operate(g, 'D-gutter', '鎖')
-  // 教会と町では同じ刻に落ちる。列の末尾は町のままで、鎖を引いた一滴だけが移る。
+  // 教会と町では同じ tick に落ちる。列の末尾は町のままで、鎖を引いた一滴だけが移る。
   expect(g.noises.filter((n) => n.floor === 0 && n.y === 1506.5 && n.name === '落水')).toEqual([
     { name: '落水', x: 593, y: 1506.5, radius: 12, tick: g.tick, floor: 0 },
   ])
@@ -169,7 +169,7 @@ test('雨の回廊と樋。乾いた床で休み、軒下から落水位置を�
   expect(g.noises).toEqual(heard)
 })
 
-test('04・08A　前庭の綱と屋内の把手で同じ鐘を鳴らし、留め具と吊り木は屋内だけで扱う', () => {
+test('前庭の綱と屋内の把手で同じ鐘を鳴らし、留め具と吊り木は屋内だけで扱う', () => {
   const g = church()
   const cord = place(g, 'D-cord')
   const bell = place(g, 'D-bell')
@@ -224,7 +224,7 @@ test('04・08A　前庭の綱と屋内の把手で同じ鐘を鳴らし、留め
   ])
 })
 
-test('23　保存済みの巡礼に前庭の綱を足さず、元の鐘楼下の綱を使える', () => {
+test('保存済みの巡礼に前庭の綱を足さず、元の鐘楼下の綱を使える', () => {
   const g = parse(oldTrip(10))
   expect(g.props.some((p) => p.id === 'D-cord')).toBe(false)
   stand(g, 585, 1498)

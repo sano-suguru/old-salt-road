@@ -16,7 +16,7 @@ async function begin(page: Page) {
   await page.keyboard.press('Escape')
 }
 
-test('23　前の世代を開く直前に他のタブで復旧して荷を置いた', async ({ page, context }, info) => {
+test('前の世代を開く直前に他のタブで復旧して荷を置いた', async ({ page, context }, info) => {
   await begin(page)
   await choice(page, '保存してタイトルへ').click()
   await expect(choice(page, '続きから')).toBeEnabled({ timeout: 15000 })
@@ -93,7 +93,7 @@ test('23　前の世代を開く直前に他のタブで復旧して荷を置い
   expect(kept.dropped).toEqual(['start-bread'])
 })
 
-test('06A　終了の保存待ちに最小サイズをまたいで縮小・復元', async ({ page }, info) => {
+test('終了の保存待ちに最小サイズをまたいで縮小・復元', async ({ page }, info) => {
   await begin(page)
   const release = await blockSlot(page)
   await choice(page, '保存してタイトルへ').click()
@@ -121,10 +121,7 @@ test('06A　終了の保存待ちに最小サイズをまたいで縮小・復�
   ).toBe(true)
 })
 
-test('23　書込待ちでタブを閉じても直前の二世代とパンの置き場所が残る', async ({
-  page,
-  context,
-}) => {
+test('書込待ちでタブを閉じても直前の二世代とパンの置き場所が残る', async ({ page, context }) => {
   await context.route('**/withdraw.html', (route) =>
     route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>中断</title>' }),
   )

@@ -172,7 +172,7 @@ export function roost(g: Land, seed: number) {
   town(g, seed, false)
 }
 
-// 08E。南西の崩れた縁の下。すべての抽選を済ませてから、道端に落ちた一つを足す。
+// 南西の崩れた縁の下。すべての抽選を済ませてから、道端に落ちた一つを足す。
 export function towerRemains(g: Land) {
   const h = g.houses.find((b) => b.id === 'B-h1')!
   addProp(g, part('B-plate', '裂けた胸当て', 'sign', h.x - 4.55, h.y + 6.46, 0.5, 0.36))

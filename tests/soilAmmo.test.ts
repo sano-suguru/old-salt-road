@@ -34,7 +34,8 @@ for (const [weapon, ammo, draw, radius] of [
   ['crossbow', 'bolt', 17, 8],
 ] as const)
   test(
-    '07B・24A ' + weapon + 'で段丘から西へ射る。飛翔中と着弾後の再開を挟んで一つだけ拾える',
+    weapon +
+      'で高低差のある地形を西へ射撃し、飛行中と着弾後にロードしても同じ弾薬を1本だけ回収できる',
     () => {
       const g = weapon === 'bow' ? start(valley518(), 518, '弓兵') : field()
       Object.assign(g.player, ridge)
@@ -76,7 +77,7 @@ for (const [weapon, ammo, draw, radius] of [
     },
   )
 
-test('07B 上り坂に当たる矢は土に残り、土台の板と教会の敷石、石壁を区別する', () => {
+test('上り坂に当たる矢は土に残り、土台の板と教会の敷石、石壁を区別する', () => {
   for (const surface of ['土', '板', '敷石', '石壁', '崩れた回廊'] as const) {
     const g = field()
     // 石壁は坂の始まりに立て、地面より先に矢が壁面に当たるようにする。
@@ -121,7 +122,7 @@ test('07B 上り坂に当たる矢は土に残り、土台の板と教会の敷�
   }
 })
 
-test('07B 段丘から石橋へ届く太矢は砕け、下流側の川面に落ちれば手前の岸に残る', () => {
+test('段丘から石橋へ届く太矢は砕け、下流側の川面に落ちれば手前の岸に残る', () => {
   for (const y of [1510, 1514]) {
     const g = field()
     const len = Math.hypot(9, 0.85)
@@ -151,7 +152,7 @@ test('07B 段丘から石橋へ届く太矢は砕け、下流側の川面に落�
   }
 })
 
-test('07B 生成版10では段丘がなく、水平射の射程末端は保存後も変わらない', () => {
+test('生成版10では段丘がなく、水平射の射程末端は保存後も変わらない', () => {
   const g = field()
   g.generatorVersion = 10
   fire(g, 17)

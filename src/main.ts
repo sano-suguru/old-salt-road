@@ -702,8 +702,8 @@ function focus(g: Game, center: { x: number; y: number }) {
   return ranged
 }
 function tick(g: Game) {
-  // stepで刻が進む前に、これから処理する12刻目の入力を長押しと決める。
-  // 次の固定更新を待つと、ちょうど12刻で離した場合だけ短押しになる。
+  // step で次の tick に進む前に、これから処理する12 tick目の入力を長押しと決める。
+  // 次の固定更新を待つと、ちょうど12 tickで離した場合だけ短押しになる。
   if (held >= 0 && g.tick + 1 - held >= 12) {
     held = -1
     interact(true)
@@ -751,7 +751,7 @@ function tick(g: Game) {
   // 舟の接岸が変わったフレームから、荷台の受け渡しを確定時と揃える。
   const freight = box?.kind === 'boat' || box?.kind === 'cart'
   const woke = resting && !g.player.rest
-  // 起床した刻に8倍速が終わる。地図と荷物欄にも寝具の破損や体調をすぐ反映する。
+  // 起床した tick に8倍速が終わる。地図と荷物欄にも寝具の破損や体調をすぐ反映する。
   if (woke || g.tick % 10 === 0 || (freight && g.player.ride) || (turning && pane === 'map'))
     refreshPanel?.()
   if (g.player.hp <= 0) defeat(g, true)
@@ -964,7 +964,7 @@ function frame(now: number) {
       }
       if (paused || !g.player.rest) break
     }
-    // 休息中は描画までに最大32刻進み、途中の鐘が30刻の履歴から消える。
+    // 休息中は描画までに最大32 tick進み、途中の鐘が30 tickの履歴から消える。
     // 早送りの一区切りごとに聞き、最後の分は通常どおり描画時に聞く。
     if (!paused && steps > 1 && repeat > 1) hear(g)
   }

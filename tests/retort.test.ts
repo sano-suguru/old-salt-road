@@ -11,7 +11,7 @@ function ticks(g: Game, count: number, x = 0, y = 0) {
   for (let i = 0; i < count; i++) step(g, idle)
 }
 
-test('08E・I　西門で短弓を当て、街道で約40 mまで離れて戻っても昼の滑空を予約しない', () => {
+test('西門で短弓を当て、街道で約40 mまで離れて戻っても昼の滑空を予約しない', () => {
   const land = valley518()
   land.actors = land.actors.filter((a) => a.id === 'm13')
   land.props = land.props.filter((b) => b.kind === 'cart' || distance(b, land.actors[0]!) <= 80)
@@ -67,7 +67,7 @@ function sky(wyvern = false, x = 515) {
   return { g, wing, passer }
 }
 
-test('08E　昼に屋根や壁の後ろの加害者を見失っても、別の人へ反撃しない', () => {
+test('昼に屋根や壁の後ろの加害者を見失っても、別の人へ反撃しない', () => {
   for (const obstacle of ['roof', 'wall', '遠方', '別階', '圏外'] as const) {
     const { g, wing } = sky()
     wing.combat = { aggressor: g.player.id }
@@ -91,7 +91,7 @@ test('08E　昼に屋根や壁の後ろの加害者を見失っても、別の�
   }
 })
 
-test('08I　飛行中も加害者が最優先。夜の通行人は同距離なら固定IDで決める', () => {
+test('飛行中も加害者が最優先。夜の通行人は同距離なら固定IDで決める', () => {
   const { g, wing } = sky()
   wing.combat = { aggressor: g.player.id }
   ticks(g, 1)
@@ -103,7 +103,7 @@ test('08I　飛行中も加害者が最優先。夜の通行人は同距離な�
   expect(night.wing.target).toEqual(night.passer.home)
 })
 
-test('08I　射程外で見失った相手の捜索は6秒。直前に読み戻しても延長しない', () => {
+test('射程外で見失った相手の捜索は6秒。直前に読み戻しても延長しない', () => {
   const { g, wing } = sky(false, 522)
   wing.combat = { aggressor: g.player.id }
   ticks(g, 180)
@@ -118,7 +118,7 @@ test('08I　射程外で見失った相手の捜索は6秒。直前に読み戻�
   expect(restored).toEqual(g)
 })
 
-test('08E・I　北塔では加害者、巣の侵入者、露天の死体、通行人の順に確かめる', () => {
+test('北塔では加害者、巣の侵入者、露天の死体、通行人の順に確かめる', () => {
   for (const first of ['加害者', '巣', '死体', '生者', '鎧'] as const) {
     const { g, wing, passer } = sky(true, 519)
     const meal = actor('歩く死者', 'meal', 520)
@@ -139,7 +139,7 @@ test('08E・I　北塔では加害者、巣の侵入者、露天の死体、通�
   }
 })
 
-test('08I　捜索終了と同時に次の被弾があれば古い相手と区別する', () => {
+test('捜索終了と同時に次の被弾があれば古い相手と区別する', () => {
   const { g, wing } = sky()
   wing.combat = { aggressor: g.player.id, flight: { phase: 'cruise', route: 1, progress: 0 } }
   wing.search = 1
@@ -149,7 +149,7 @@ test('08I　捜索終了と同時に次の被弾があれば古い相手と区�
   expect(wing.target).toEqual(pos(g.player))
 })
 
-test('08E　北塔の死体へ向けた降下は、予告中に別の相手が攻撃しても曲げない', () => {
+test('北塔の死体へ向けた降下は、予告中に別の相手が攻撃しても曲げない', () => {
   const { g, wing, passer } = sky(true, 519)
   passer.x = 522
   const meal = actor('元衛兵', 'body', 500)

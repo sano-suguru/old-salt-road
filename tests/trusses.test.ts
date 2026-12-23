@@ -10,7 +10,7 @@ import { parse } from '../src/save/check'
 import { savedVillage } from './saveFixture'
 
 // 支点の追加、損傷と再建は寸法が変わらない場合もある。通知なしで変わる耐久も検査。
-test('11・21　四隅の支持と五つ目の控え、建て直した柱のID、離れた後の落下', () => {
+test('四隅の支持と五つ目の控え、建て直した柱のID、離れた後の落下', () => {
   const g = savedVillage()
   const roof = {
     ...g.props[0]!,
@@ -66,7 +66,7 @@ test('11・21　四隅の支持と五つ目の控え、建て直した柱のID�
   expect(saved).toEqual(g)
 })
 
-test('11　荷車の移動と空袋の回収を挟み、石壁と岩の区別、支柱の直接追加を確認', () => {
+test('荷車の移動と空袋の回収を挟み、石壁と岩の区別、支柱の直接追加を確認', () => {
   const g = savedVillage()
   const roof: Prop = { ...g.props[0]!, kind: 'roof', id: 'roof', items: [], supports: [] }
   const post: Prop = {
@@ -100,7 +100,7 @@ test('11　荷車の移動と空袋の回収を挟み、石壁と岩の区別、
   expect(roof.falls).toBeUndefined()
 })
 
-test('21C　広い止まり場では柱を増設し、元の柱を失っても支える。落下時は一度だけ損傷', () => {
+test('広い止まり場では柱を増設し、元の柱を失っても支える。落下時は一度だけ損傷', () => {
   const g = savedVillage()
   const beam: Prop = { ...g.props[0]!, kind: 'roof', id: 'roost-test', items: [], w: 10, h: 4 }
   const left: Prop = { ...beam, id: 'left', kind: 'post', x: beam.x - 4, w: 0.2, h: 0.2 }
@@ -213,7 +213,7 @@ function measure(g: Game, update: (g: Game) => void) {
 }
 
 test.runIf(process.env.OSR_TRUSSES)(
-  '22　多数の屋根を置いた後の更新と全状態の比較',
+  '多数の屋根を置いた後の更新と全状態の比較',
   async () => {
     const { generate } = await import('../src/world/land')
     const path = '../coverage/truss-reference/src/game/'

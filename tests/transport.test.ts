@@ -141,7 +141,7 @@ for (const [name, kind, logs, slots] of [
   ['荷車', 'cart', 12, 16],
   ['川舟', 'boat', 20, 24],
 ] as const) {
-  test('10B　' + name + 'の重量と枠の上限を受け渡し・読込の両方で守る', () => {
+  test(name + 'の重量と枠の上限を受け渡し・読込の両方で守る', () => {
     // 丸太は1本5 kg。革袋は軽いので枠数だけを調べる。
     const g = savedVillage()
     const b = g.props[0]!

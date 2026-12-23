@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('10B　舟で制動を保ち、荷車を回して握り直す', async ({ page }, info) => {
+test('舟で制動を保ち、荷車を回して握り直す', async ({ page }, info) => {
   const click = (name: string) =>
     page.getByRole('button', { name, exact: true }).first().click({ timeout: 8000 })
   async function frames(n: number) {

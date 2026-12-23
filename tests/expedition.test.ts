@@ -46,7 +46,7 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
     const pilgrim = extended ? pilgrimage(folder, !beginAt && !through) : undefined
     const file = (leg: string) => folder + '/' + leg + '.json'
     let g = beginAt ? parse(readFileSync(file(beginAt), 'utf8')) : start(generate(518), 518, '従士')
-    // 11A節。出発時に3人の死亡だけを与え、以後は通常の保存と移動を使う。
+    // 出発時に3人の死亡だけを与え、以後は通常の保存と移動を使う。
     function residents() {
       const traders = g.actors.filter((a) => a.id.endsWith('-resident'))
       expect(traders.map((a) => a.name).toSorted()).toEqual(['渡守', '炭焼き', '車大工'].toSorted())

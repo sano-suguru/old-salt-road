@@ -30,7 +30,7 @@ export function pick(g: Game, kind: Crop, source?: Prop) {
   delete target.ready
 }
 
-// 09A。全域で街道の交点から実際の歩行衝突に従い、井戸と再生資源へ往復する。
+// 全域で街道の交点から実際の歩行衝突に従い、井戸と再生資源へ往復する。
 // 最短距離は測らず、砦の外壁は門西の切れ目、葦原の運河は東端から迂回する。
 export function checkOrchards(land: Land, seed: number) {
   const g = start(land, seed, '従士')

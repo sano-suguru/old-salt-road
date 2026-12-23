@@ -4,7 +4,7 @@ import { mat } from './palette'
 import { type Paint, beam, cream, dark, oak, tau, wood } from './paint'
 import { cosB } from './projection'
 
-// 09A。町と葦原の六つの杭は運河の北縁から1 m内側にある。
+// 町と葦原の六つの杭は運河の北縁から1 m内側にある。
 // 操作は杭のまま。縄だけを南へ渡し、籠の縁まで水に入れる。
 // 荷揚げ場は石の雨吐きに重ならないよう、縄をもう一巻き繰り出す。
 const span = (b: Prop) => (b.id.startsWith('E-') ? 3.12 : 1.94)

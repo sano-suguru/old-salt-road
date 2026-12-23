@@ -5,7 +5,7 @@ import { sound } from '../src/game/model'
 import { respawn, step } from '../src/game/simulation'
 import { parse } from '../src/save/check'
 
-it('20A 消音中も翼と蹄の方向を残す。雨、足音、死者の群れに警告を流されない', () => {
+it('消音中も翼と蹄の方向を残す。雨、足音、死者の群れに警告を流されない', () => {
   const g = savedVillage()
   g.weather = '雨'
   const left = { ...g.spawn, x: g.spawn.x - 10 },
@@ -30,7 +30,7 @@ it('20A 消音中も翼と蹄の方向を残す。雨、足音、死者の群れ
   expect(listen(g, 30, 0, 0)).toBe('')
 })
 
-it('11・20A 再出発では死亡前の字幕と未再生の一打を持ち越さない。新しい音は同じ刻でも聞く', () => {
+it('リスポーン時に古い字幕と予約音を破棄し、同じ tick の新しい音は再生する', () => {
   const g = savedVillage()
   g.player.x += 45
   sound(g, g.player, '屋根が落ちる', 22)
@@ -61,7 +61,7 @@ it('11・20A 再出発では死亡前の字幕と未再生の一打を持ち越�
   }
 })
 
-it('08・11 再出発後も死亡時の鐘に死者が向かい、30刻を過ぎれば履歴から消える', () => {
+it('再出発後も死亡時の鐘に死者が向かい、30 tickを過ぎれば履歴から消える', () => {
   const g = savedVillage()
   g.props = []
   g.player.hp = 0
@@ -89,7 +89,7 @@ it('08・11 再出発後も死亡時の鐘に死者が向かい、30刻を過ぎ
   expect(loaded.noises.filter((n) => n.prior)).toEqual([])
 })
 
-it('11・26A 帰還先で聞こえる降下予告だけを残し、敵が構えを解けば消す', () => {
+it('帰還先で聞こえる降下予告だけを残し、敵が構えを解けば消す', () => {
   const g = savedVillage()
   g.player.x += 50
   const wing = (x: number, id: string) => ({
@@ -114,7 +114,7 @@ it('11・26A 帰還先で聞こえる降下予告だけを残し、敵が構え�
   expect(g.noises).toEqual([])
 })
 
-it('08E 石壁越しの羽音は地上だけに届き、真上からの予告を足元と取り違えない', () => {
+it('石壁越しの羽音は地上だけに届き、真上からの予告を足元と取り違えない', () => {
   const g = savedVillage()
   g.props.push({
     ...g.props[0]!,
@@ -140,7 +140,7 @@ it('08E 石壁越しの羽音は地上だけに届き、真上からの予告を
   expect(listen(g, 30, 0, 0)).toBe('')
 })
 
-it('08G 同じ町の二体が同時に開いた翼を両側に出し、離れた着地音は伝えない', () => {
+it('同じ町の二体が同時に開いた翼を両側に出し、離れた着地音は伝えない', () => {
   const g = savedVillage()
   for (const side of [-1, 1]) sound(g, { ...g.spawn, x: g.spawn.x + side * 7 }, '翼を広げる', 12)
   const caption = listen(g, 30, 0, 0)
@@ -153,7 +153,7 @@ it('08G 同じ町の二体が同時に開いた翼を両側に出し、離れた
   expect(listen(g, 30, 0, 0)).toBe('右手前・石畳に着地')
 })
 
-it('08D 同じ戸の向こうでも息と掛け金の届く距離が異なる', () => {
+it('同じ戸の向こうでも息と掛け金の届く距離が異なる', () => {
   const g = savedVillage()
   const door = {
     ...g.props[0]!,
@@ -177,7 +177,7 @@ it('08D 同じ戸の向こうでも息と掛け金の届く距離が異なる', 
   expect(listen(g, 30, 0, 0)).toContain('窓の外の息')
 })
 
-it('26A 予告の終盤で読み直しても翼の字幕を残し、音の履歴を新しく作らない', () => {
+it('予告の終盤で読み直しても翼の字幕を残し、音の履歴を新しく作らない', () => {
   const g = savedVillage()
   g.tick = 42
   g.actors = [
@@ -197,7 +197,7 @@ it('26A 予告の終盤で読み直しても翼の字幕を残し、音の履歴
   expect(listen(g, 30, 0, 0)).toBe('')
 })
 
-it('20D 操作中も三体目の構えを捨てず、空いた表示枠で残りの予告と方向を知らせる', () => {
+it('操作中も三体目の構えを捨てず、空いた表示枠で残りの予告と方向を知らせる', () => {
   const g = savedVillage()
   const giant = { ...g.actors[0]!, hp: 110, x: g.spawn.x + 3, name: '納骨堂の巨人', windup: 36 }
   g.actors = [giant]
@@ -227,7 +227,7 @@ it.each([
   ['黒騎士', '甲冑が軋む', 30],
   ['トロール', '棒を振り上げる', 33],
 ] as const)(
-  '20A %sの長い構えを履歴の有無にかかわらず残り時間だけ復元する',
+  '%sの攻撃予告が継続中であれば、音の履歴の有無にかかわらず残り時間だけ字幕を表示する',
   (name, voice, duration) => {
     for (const withNoise of [true, false]) {
       const g = savedVillage()
@@ -244,7 +244,7 @@ it.each([
   },
 )
 
-it('20A 変身中の長い鎖の予告は石壁越しには復元せず、途切れたら消す', () => {
+it('変身中の長い鎖の予告は石壁越しには復元せず、途切れたら消す', () => {
   const g = savedVillage()
   const actor = g.actors[0]!
   actor.hp = 25
@@ -262,7 +262,7 @@ it('20A 変身中の長い鎖の予告は石壁越しには復元せず、途切
   expect(listen(open, 30, 0, 0, true)).toBe('')
 })
 
-it('20D 足音は雨の土道と石橋、林の丸太橋、桟橋、建てた床を区別する', () => {
+it('足音は雨の土道と石橋、林の丸太橋、桟橋、建てた床を区別する', () => {
   const g = savedVillage()
   g.generatorVersion = 5
   g.props.push({ ...g.props[0]!, kind: 'sign', id: 'pier', name: '桟橋', x: 2501, y: 1613 })
@@ -279,7 +279,7 @@ it('20D 足音は雨の土道と石橋、林の丸太橋、桟橋、建てた床
   expect(footing(g, { ...g.spawn, floor: -1 })).toBe('stone')
 })
 
-it('06・08 水を踏んで進んでも足元の表示を保ち、戸や敵の方向を自分の水音で隠さない', () => {
+it('水を踏んで進んでも足元の表示を保ち、戸や敵の方向を自分の水音で隠さない', () => {
   const g = savedVillage()
   const from = { ...g.player, x: g.player.x - 3 }
   sound(g, g.player, '水音', 4)
@@ -298,14 +298,14 @@ it('06・08 水を踏んで進んでも足元の表示を保ち、戸や敵の�
   expect(listen(g, 210, 0, 0, true)).toBe('右手前・鉄輪が鳴る')
 })
 
-it('06・20A　至近距離の攻撃の構えを足元の音と取り違えない', () => {
+it('至近距離の攻撃の構えを足元の音と取り違えない', () => {
   const g = savedVillage()
   sound(g, { ...g.player, y: g.player.y - 0.6 }, '呻き声', 9)
   expect(listen(g, 0, 0, 0)).toBe('奥・呻き声')
   expect(listen(g, 180, 0, 0)).toBe('手前・呻き声')
 })
 
-it('04・18 休息中も単発音を同じ長さで読める。聞き直し、視点の回転、途中の起床で延びない', () => {
+it('休息中も単発音を同じ長さで読める。聞き直し、視点の回転、途中の起床で延びない', () => {
   for (const wake of [0, 13, 46]) {
     const g = savedVillage()
     g.player.rest = wake ? 4500 : 0
@@ -322,7 +322,7 @@ it('04・18 休息中も単発音を同じ長さで読める。聞き直し、�
   }
 })
 
-it('18・20A 早送りの途中の小鐘は鳴った時から数え、攻撃予告は構えの長さを保つ', () => {
+it('早送りの途中の小鐘は鳴った時から数え、攻撃予告は構えの長さを保つ', () => {
   const g = savedVillage()
   g.player.rest = 4500
   listen(g, 30, 0, 0)

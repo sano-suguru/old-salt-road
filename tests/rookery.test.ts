@@ -29,7 +29,7 @@ function walk(g: Game, ticks: number, x = 0) {
   }
   for (let i = 0; i < ticks; i++) step(g, input)
 }
-test('03・08E　塔の南西の道で折り返す。巣を起こさず東西両方から傷を調べられる', () => {
+test('塔の南西の道で折り返す。巣を起こさず東西両方から傷を調べられる', () => {
   for (const dir of [1, -1]) {
     const g = visit(1489.45 - dir * 2.2, 363)
     const b = plate(g)
@@ -55,7 +55,7 @@ test('03・08E　塔の南西の道で折り返す。巣を起こさず東西両
   }
 })
 
-test('16B　痕跡は旧軍道や射線を塞がず、戸の操作と重ならない。巣の中への移動や手前の木を検出する', () => {
+test('痕跡は旧軍道や射線を塞がず、戸の操作と重ならない。巣の中への移動や手前の木を検出する', () => {
   const g = visit(1494, 359.6)
   const b = plate(g)
   const door = reach(g)[0]!
@@ -75,7 +75,7 @@ test('16B　痕跡は旧軍道や射線を塞がず、戸の操作と重なら�
   expect(() => checkRoost(g)).toThrow('胸当て')
 })
 
-test('08E　14時の巣の境は6m。6.01mで待つ場合と踏み込んだ場合を比べる', () => {
+test('14時の巣の境は6m。6.01mで待つ場合と踏み込んだ場合を比べる', () => {
   const outside = visit(1494, 361.01)
   walk(outside, 105)
   expect(wing(outside).combat?.flight?.phase).toBe('perch')
@@ -85,7 +85,7 @@ test('08E　14時の巣の境は6m。6.01mで待つ場合と踏み込んだ場�
   expect(intrusion.player.hp).toBeLessThan(outside.player.hp)
 })
 
-test('08E　晴れた15時は道端も降下先になる。調べた後の足元へ48刻の予告と着地', () => {
+test('晴天の15時には道路脇も降下対象になり、調べた地点に48 tickの予告後に着地する', () => {
   const g = visit(1489.45, 363, 15)
   const w = wing(g)
   expect(reach(g)[0]).toBe(plate(g))

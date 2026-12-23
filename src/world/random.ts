@@ -1,4 +1,4 @@
-// 仕様書15節の比較実験は従来の固定キーを使う。地図生成には worldRoll を使う。
+// 包帯の配置テストは過去の分布と比較できるように乱数キーを固定する。地図生成には worldRoll を使う。
 export function unit(seed: number, key: string): number {
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffff_ffff)
     throw new RangeError('seed must be an unsigned 32-bit integer')
@@ -18,7 +18,7 @@ type WorldDraw = {
   index: number
 }
 
-// 仕様書16A。index は同じ場所・用途内の0始まりの抽選番号。
+// index は同じ場所・用途内の0始まりの抽選番号。
 export function worldRoll(seed: number, { version, regionId, placeId, purpose, index }: WorldDraw) {
   if (!Number.isSafeInteger(version) || version < 1)
     throw new RangeError('invalid generation version')

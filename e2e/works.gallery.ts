@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 import { test } from './turn'
 import { writeFile } from 'node:fs/promises'
 
-test('25　六地域の設備と織機で手を動かし、稼働音と受取を記録する', async ({ page }, info) => {
+test('六地域の設備と織機で手を動かし、稼働音と受取を記録する', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const list = await page.evaluate(async () => {
     const { valley518 } = await import('../tests/valleyFixture.ts')
@@ -66,7 +66,7 @@ test('25　六地域の設備と織機で手を動かし、稼働音と受取を
   }
 })
 
-test('01C　砦の外壁と徒歩の迂回路、開門後の荷車を四方から見る', async ({ page }, info) => {
+test('砦の外壁と徒歩の迂回路、開門後の荷車を四方から見る', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const photos = await page.evaluate(async () => {
     const { valley518 } = await import('../tests/valleyFixture.ts')
@@ -125,7 +125,7 @@ test('01C　砦の外壁と徒歩の迂回路、開門後の荷車を四方か�
   expect(Object.keys(photos)).toHaveLength(8)
 })
 
-test('03・14　家具の間取りを正面の戸から歩いて見比べる', async ({ page }, info) => {
+test('家具の間取りを正面の戸から歩いて見比べる', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const photos = await page.evaluate(async () => {
     const { valley518 } = await import('../tests/valleyFixture.ts')

@@ -13,7 +13,7 @@ function site() {
   return { g, options, names }
 }
 
-test('06　裏木戸は内側から横木を抜いて開ける。表戸と違い、外から横木には届かない', () => {
+test('裏木戸は内側から横木を抜いて開ける。表戸と違い、外から横木には届かない', () => {
   const { g, options, names } = site()
   const doors = g.props.filter((b) => b.house === 'A-h2' && b.kind === 'door')
   const rear = doors.find((b) => b.name === '裏木戸')!
@@ -46,7 +46,7 @@ test('06　裏木戸は内側から横木を抜いて開ける。表戸と違い
   expect(g.notice).toContain('様子が変わった')
 })
 
-test('06　鍵は持ち主の両手が剣と木盾でふさがっていても対応IDで照合する', () => {
+test('鍵は持ち主の両手が剣と木盾でふさがっていても対応IDで照合する', () => {
   const { g, options } = site()
   const lock = g.props.find((p) => p.id === 'D-store')!
   Object.assign(g.player, pos(lock))
@@ -64,7 +64,7 @@ test('06　鍵は持ち主の両手が剣と木盾でふさがっていても対
   expect(g.player.items).toContain(key)
 })
 
-test('06・10　城門、地下倉、搬入口は専用の閂を案内し、補強後に閂で板を外せない', () => {
+test('城門、地下倉、搬入口は専用の閂を案内し、補強後に閂で板を外せない', () => {
   const { g, options, names } = site()
   for (const [name, fixture, reason] of [
     ['城門', '城門', '内側に閂'],
@@ -90,7 +90,7 @@ test('06・10　城門、地下倉、搬入口は専用の閂を案内し、補�
   }
 })
 
-test('10　家屋IDを持たない既設の戸や内室の戸でも、補強板の取り外しは内側だけ', () => {
+test('家屋IDを持たない既設の戸や内室の戸でも、補強板の取り外しは内側だけ', () => {
   const { g, names } = site()
   const seen = new Set<string>()
   for (const b of g.props) {

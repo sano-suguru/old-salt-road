@@ -145,7 +145,7 @@ export const towns: Walk[] = [
   },
 ]
 
-// 19A。追加区間では目的地ごとに視点を一つ選び、その視点のWASDだけで向きを調整する。
+// 追加区間では目的地ごとに視点を一つ選び、その視点のWASDだけで向きを調整する。
 function keys(angle: number) {
   const view = projection(angle, 16)
   const dirs = []

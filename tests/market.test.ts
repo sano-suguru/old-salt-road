@@ -9,7 +9,7 @@ import { blocked, inside } from '../src/world/space'
 import { at } from '../src/world/terrain'
 import { valley518 } from './valleyFixture'
 
-test('16A　集落の群れと別に、砦の稽古場、選鉱場、脱穀場、市、網干し場に屋外の死者を置く', () => {
+test('集落の群れと別に、砦の稽古場、選鉱場、脱穀場、市、網干し場に屋外の死者を置く', () => {
   const { land, groups, facilities } = generateWithSurvey(0)
   const totals = (district: string) => {
     const people = (sites: typeof groups) =>
@@ -40,7 +40,7 @@ test('16A　集落の群れと別に、砦の稽古場、選鉱場、脱穀場�
   }
 })
 
-test('14　教会の壁のすぐ内側に迷入した走る死者を、納屋の仕事場へ移す', () => {
+test('教会の壁のすぐ内側に迷入した走る死者を、納屋の仕事場へ移す', () => {
   const g = generate(10)
   expect(inside(g, at(587.34387, 1494.52456))?.id).toBe('D-h3')
   const runner = g.actors.find((a) => a.id === 'D-dead19')!
@@ -51,7 +51,7 @@ test('14　教会の壁のすぐ内側に迷入した走る死者を、納屋の
   expect(distance(straw, runner)).toBeLessThanOrEqual(9)
 })
 
-test('16A　群れに入れない最後の一体も、教会内や北壁の中に残さない', () => {
+test('群れに入れない最後の一体も、教会内や北壁の中に残さない', () => {
   for (const y of [1494, 1494.52456]) {
     const g = valley518()
     const original = at(587.34387, y)
@@ -71,7 +71,7 @@ test('16A　群れに入れない最後の一体も、教会内や北壁の中�
   }
 })
 
-test('03　染物を調べると、店ごとに残った品と持ち出しの跡を読み分けられる', () => {
+test('染物を調べると、店ごとに残った品と持ち出しの跡を読み分けられる', () => {
   const g = start(valley518(), 518, '従士')
   const inspect = (x: number, y: number) => {
     Object.assign(g.player, at(x, y))
@@ -87,7 +87,7 @@ test('03　染物を調べると、店ごとに残った品と持ち出しの跡
   expect(inspect(1606, 1506)).toContain('引きずった跡')
 })
 
-test('08・23　市の露店では二体が追い、盾を構えて退ける。一本隣の大通りでは追わない', () => {
+test('市の露店では二体が追い、盾を構えて退ける。一本隣の大通りでは追わない', () => {
   for (const y of [1513, 1530]) {
     const g = start(valley518(), 518, '従士')
     Object.assign(g.player, at(1617, y), { crouch: true })
@@ -126,7 +126,7 @@ test('08・23　市の露店では二体が追い、盾を構えて退ける。�
   }
 })
 
-test('23　版14で市外れを這っていた死者は、読み直しても露店へ移らない', () => {
+test('版14で市外れを這っていた死者は、読み直しても露店へ移らない', () => {
   const g = start(valley518(), 518, '従士')
   const crawler = g.actors.find((a) => a.id === 'E-dead30')!
   const old = at(1456.4689602851868, 1511.6995402919129)

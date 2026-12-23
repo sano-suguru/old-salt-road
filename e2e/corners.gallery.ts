@@ -4,7 +4,7 @@ import type { Land } from '../src/game/model'
 import { test } from './turn'
 
 for (const seed of [518, 0])
-  test('14　道の両側の被害　種' + seed, async ({ page }, info) => {
+  test('道の両側の被害　種' + seed, async ({ page }, info) => {
     test.slow()
     await page.goto('/e2e/frames.ts')
     const prior = process.env.OSR_PRIOR

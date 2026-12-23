@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 import { test } from './turn'
 import { writeFile } from 'node:fs/promises'
 
-test('14・16A　石橋村と町の道端の人数、荷車の両脇を通る足音', async ({ page }, info) => {
+test('石橋村と町の道端の人数、荷車の両脇を通る足音', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const result = await page.evaluate(async () => {
     const { generate } = await import('../src/world/land.ts')

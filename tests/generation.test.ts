@@ -22,7 +22,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
   vi.useRealTimers()
 })
-test('21A　同じ種と世界で再試行し、古い要求、別世界、別区画の地形を捨てる', async () => {
+test('同じ種と世界で再試行し、古い要求、別世界、別区画の地形を捨てる', async () => {
   mock((w, q) => {
     if (proposals.length === 1) {
       w.dispatchEvent(new Event('error'))

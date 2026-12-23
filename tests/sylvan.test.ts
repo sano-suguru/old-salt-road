@@ -6,7 +6,7 @@ import { Paint } from '../src/view/paint'
 import { mat, palette, size } from '../src/view/palette'
 import { waysideTree } from '../src/view/woodland'
 
-it('19、20 岸の草と枝が混ざらず、湿り気で地面の影が抜けない', () => {
+it('岸の草と枝が混ざらず、湿り気で地面の影が抜けない', () => {
   const tiles = palette()
   const alpha = (layer: number, x: number, y: number) =>
     tiles[((layer * size + y) * size + x) * 4 + 3]!
@@ -26,7 +26,7 @@ it('19、20 岸の草と枝が混ざらず、湿り気で地面の影が抜け�
   expect(tree.slice(4, 13).every((n) => n > 0 && n < 32 * 32)).toBe(true)
 })
 
-it('01B、19 林床と葉を幹のそばに収め、軽量でも樹冠や根を動かさない', () => {
+it('林床と葉を幹のそばに収め、軽量でも樹冠や根を動かさない', () => {
   const p = new Paint()
   for (const name of ['樅', '柳', '楡'])
     for (const angle of [30, 120, 210, 300]) {
@@ -48,7 +48,7 @@ it('01B、19 林床と葉を幹のそばに収め、軽量でも樹冠や根を�
     }
 })
 
-it('20、22B 幹の前後で顔と胸に重なる葉を退け、梢と根は残す', () => {
+it('幹の前後で顔と胸に重なる葉を退け、梢と根は残す', () => {
   const p = new Paint()
   for (const [name, x, y] of [
     ['樅', 424.7885, 466.1993],
@@ -98,7 +98,7 @@ it('20、22B 幹の前後で顔と胸に重なる葉を退け、梢と根は残�
   }
 })
 
-it('20 樅の太い幹が足元より下でも細い先端だけ胸を横切らない', () => {
+it('樅の太い幹が足元より下でも細い先端だけ胸を横切らない', () => {
   const p = new Paint()
   const x = 420,
     y = 470

@@ -43,7 +43,7 @@ function warning() {
   return site
 }
 
-test('11・11B　崩落予告中は本人も寝具も無傷。別の階と隣の寝具は残り、休息から起きる', () => {
+test('崩落予告中は本人も寝具も無傷。別の階と隣の寝具は残り、休息から起きる', () => {
   const { g, idle, roof, bed } = warning()
   const other = { ...bed, id: uid(g), x: bed.x + 1 }
   const below = { ...bed, id: uid(g), floor: -1 }
@@ -69,7 +69,7 @@ test('11・11B　崩落予告中は本人も寝具も無傷。別の階と隣の
   expect(targets(loaded)).not.toContain(found(bed))
 })
 
-test('11　寝具と開始点の両方に落下予告が掛かるときも安全な位置で再出発', () => {
+test('寝具と開始点の両方に落下予告が掛かるときも安全な位置で再出発', () => {
   const { g, idle, roof, bed } = warning()
   const above = { ...roof, ...g.spawn, id: uid(g) }
   addProp(g, above)
@@ -86,7 +86,7 @@ test('11　寝具と開始点の両方に落下予告が掛かるときも安全
   expect(loaded.props.filter((p) => p.kind === 'roof' && p.hp)).toHaveLength(0)
 })
 
-test('11　帰還時に住人が立っている寝具は避ける。空けば同じ寝具を使える', () => {
+test('帰還時に住人が立っている寝具は避ける。空けば同じ寝具を使える', () => {
   const { g, bed } = shelter()
   const helper = {
     ...pos(bed),
@@ -108,7 +108,7 @@ test('11　帰還時に住人が立っている寝具は避ける。空けば同
   expect(pos(g.player)).toEqual(pos(bed))
 })
 
-test('11・23　鍵と食料を寝具から床へ。死亡袋と別に保存し、壊れた寝具の位置で一度だけ作り直す', () => {
+test('鍵と食料を寝具から床へ。死亡袋と別に保存し、壊れた寝具の位置で一度だけ作り直す', () => {
   const { g, bed, idle, at, from } = warning()
   // 旧記録で家具の中に品があった場合も、鍵と期限をそのまま救う。
   const key = stack(uid(g), 'key')
@@ -164,7 +164,7 @@ test('11・23　鍵と食料を寝具から床へ。死亡袋と別に保存し�
   expect(fresh.props.find((p) => p.id === next.id)?.hp).toBe(20)
 })
 
-test('11・23　丈夫な寝具には一度だけ20。崩落後の記録を再開しても重ねて減らない', () => {
+test('丈夫な寝具には一度だけ20。崩落後の記録を再開しても重ねて減らない', () => {
   const { g, bed, roof } = warning()
   bed.hp = 40
   g.tick = roof.falls!

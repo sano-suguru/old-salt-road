@@ -76,7 +76,7 @@ function route(walls: boolean) {
 }
 
 test.runIf(process.env.OSR_FOOTPATH === 'home')(
-  '06A・23　種518の農家で家財を巡る経路と壁沿いを各1,000周する',
+  '種518の農家で家財を巡る経路と壁沿いを各1,000周する',
   () => {
     for (const walls of [false, true]) {
       const { g, path } = route(walls)

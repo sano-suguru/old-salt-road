@@ -7,7 +7,7 @@ import { at } from '../src/world/terrain'
 import { checkRations } from './rations'
 import { valley518 } from './valleyFixture'
 
-test('14　通り沿いの二軒を残して遠い区画を分け、端数は一組に留める', () => {
+test('通り沿いの二軒を残して遠い区画を分け、端数は一組に留める', () => {
   const rooms = [0, 17].flatMap((y) =>
     [0, 14, 140, 154].map((x) => ({
       home: { ...at(x, y), name: '農家', id: x + '-' + y, w: 7, h: 7 },
@@ -56,7 +56,7 @@ const rations = (raids: number, reverse = false) => {
   })
 }
 
-test('14　品目が一つでも予算の七食を残し、荒らしの棟数と優先度を反映する', () => {
+test('品目が一つでも予算の七食を残し、荒らしの棟数と優先度を反映する', () => {
   for (let i = 0; i <= 4; i++) {
     const counts = rations(i)
     expect(counts.reduce((a, b) => a + b, 0)).toBe(Math.ceil((7 * (8 - i)) / 8))
@@ -65,7 +65,7 @@ test('14　品目が一つでも予算の七食を残し、荒らしの棟数と
   expect(rations(1)[0]).toBe(0)
 })
 
-test('14・23　別の路地と予算を分けた漁師宅の二尾を減らすと予算違反。旧版の保存は維持', () => {
+test('別の路地と予算を分けた漁師宅の二尾を減らすと予算違反。旧版の保存は維持', () => {
   const g = start(valley518(), 518, '従士')
   checkRations(g, 518)
   const shelf = g.props.find((p) => p.id === 'F-h7-36')!
@@ -89,7 +89,7 @@ const guardhouses = (...points: [number, number][]) =>
     home: { ...at(x, y), name: '詰所', id: 'D-h' + i, w: 7, h: 7 },
   }))
 
-test('14　同じ用途の家が四軒以下でも両岸、遠い路地、鎖状の端同士で分ける', () => {
+test('同じ用途の家が四軒以下でも両岸、遠い路地、鎖状の端同士で分ける', () => {
   const watch = stockBlocks(guardhouses([546, 1502], [575, 1502]))
   expect(watch.map((b) => b.length)).toEqual([1, 1])
   const isolated = stockBlocks(guardhouses([482, 1451], [482, 1502]))
@@ -100,7 +100,7 @@ test('14　同じ用途の家が四軒以下でも両岸、遠い路地、鎖状
   expect(stockBlocks(chain.toReversed())).toEqual(local)
 })
 
-test('14　地上の来歴と別に遠征や長期滞在に使った棚を調べる', () => {
+test('地上の来歴と別に遠征や長期滞在に使った棚を調べる', () => {
   const g = valley518()
   for (const [id, item, count] of [
     ['A-h9-30', 'coat', 1],

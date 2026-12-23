@@ -51,7 +51,7 @@ function onGrate(h: House, x: number, y: number) {
   )
 }
 
-// 07B・20C。足音、敷石の描画、斜面へ射た矢の回収で同じ足場を使う。
+// 足音、敷石の描画、斜面へ射た矢の回収で同じ足場を使う。
 export function floorMaterial(g: Land, p: Pos) {
   if (p.floor < 0) return 'stone'
   for (const b of crossings) {

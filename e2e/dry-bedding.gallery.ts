@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('09・10B　雨の夜、屋根の外から寝具を使い、荷車を放して休む', async ({ page }, info) => {
+test('雨の夜、屋根の外から寝具を使い、荷車を放して休む', async ({ page }, info) => {
   const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
   const frames = () => page.clock.fastForward(135)
   const shot = (name: string) => page.screenshot({ path: info.outputPath(name + '.png') })
@@ -102,7 +102,7 @@ test('09・10B　雨の夜、屋根の外から寝具を使い、荷車を放し
   await shot('flame')
   await expect(page.locator('#notice')).toHaveText('松明に火を点けた')
   await page.keyboard.press('1')
-  // 最初の刻で休息が止まる。起き上がってからも煙は松明を立てた場所にとどまる。
+  // 最初の tick で休息が止まる。起き上がってからも煙は松明を立てた場所にとどまる。
   await frames()
   await frames()
   await shot('smoke')

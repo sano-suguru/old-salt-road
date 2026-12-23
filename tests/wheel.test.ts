@@ -9,7 +9,7 @@ import { footing } from '../src/view/audio'
 import { reach } from '../src/ui/interact'
 import { parse } from '../src/save/check'
 
-test.each([4, 0, 518])('13　種%iの水輪をすり抜けず、西の板道を通って補修する', (seed) => {
+test.each([4, 0, 518])('種%iの水輪をすり抜けず、西の板道を通って補修する', (seed) => {
   const g = start(generate(seed), seed, '工兵')
   const wheel = g.props.find((b) => b.name === '水車')!
   const p = g.player

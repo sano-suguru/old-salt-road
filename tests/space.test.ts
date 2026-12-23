@@ -151,7 +151,7 @@ test('同じ地物を共有する地図は移動を共有し、同数の別配�
   expect(nearby(other, after, 0)).toContain(b)
 })
 
-test('21B　線分を遮る最初の部材と同距離の順序が円内の全候補を調べた時と一致する', () => {
+test('線分を遮る最初の部材と同距離の順序が円内の全候補を調べた時と一致する', () => {
   const g = floorPlan()
   const low = g.props[5]!
   Object.assign(low, { kind: 'stone', name: '支柱の隙間', stage: 45 })

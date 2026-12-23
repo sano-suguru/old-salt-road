@@ -8,7 +8,7 @@ import { Paint, tone, white } from '../src/view/paint'
 import { belfry, pullCord } from '../src/view/belfry'
 import { hidesChapel } from '../src/view/church'
 
-it('03 身廊の外でも鐘楼が主人公に重なる方角だけ屋根を退ける', () => {
+it('身廊の外でも鐘楼が主人公に重なる方角だけ屋根を退ける', () => {
   const g = start(valley518(), 518, '従士')
   const h = g.houses.find((b) => b.name === '教会')!
   const p = new Paint()
@@ -22,7 +22,7 @@ it('03 身廊の外でも鐘楼が主人公に重なる方角だけ屋根を退�
   }
 })
 
-it('04 夕方に錘と歯車が動き、屋根や石畳は描き直さない', () => {
+it('夕方に錘と歯車が動き、屋根や石畳は描き直さない', () => {
   const g = start(valley518(), 518, '従士')
   const bell = g.props.find((b) => b.name === '前庭の鐘')!
   const camera = { x: bell.x + 1, y: bell.y, k: 24, angle: 30, alpha: 0, low: false }
@@ -51,7 +51,7 @@ it('04 夕方に錘と歯車が動き、屋根や石畳は描き直さない', (
   expect(builds).toEqual([true, false, false])
 })
 
-it('08A　前庭の輪は本堂の鐘に合わせて動き、吊り木が折れると垂れ下がる', () => {
+it('前庭の輪は本堂の鐘に合わせて動き、吊り木が折れると垂れ下がる', () => {
   const g = start(structuredClone(valley518()), 518, '従士')
   const bell = g.props.find((b) => b.id === 'D-bell')!
   const cord = g.props.find((b) => b.id === 'D-cord')!
@@ -72,7 +72,7 @@ it('08A　前庭の輪は本堂の鐘に合わせて動き、吊り木が折れ�
   expect(draw()).not.toEqual(still)
 })
 
-it('04・19 施療棟の簡易寝台を移しても、白い枕は頭の下、青緑の上掛けは足元に残る', () => {
+it('施療棟の簡易寝台を移しても、白い枕は頭の下、青緑の上掛けは足元に残る', () => {
   const g = start(valley518(), 518, '修道騎士')
   const bed = g.props.find((b) => b.id === 'D-bed')!
   const home = g.houses.find((h) => h.id === bed.house)!

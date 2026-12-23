@@ -10,7 +10,7 @@ for (const [site, vehicle] of [
   ['車大工', '荷車'],
 ] as const) {
   test(
-    '10B　' + site + 'で' + vehicle + 'を補修し、積み荷を運ぶ途中で再開する',
+    site + 'で' + vehicle + 'を修理し、移動中のロード後も積み荷を維持して元の位置に戻る',
     async ({ page }, info) => {
       test.skip(!process.env.OSR_PORTS, 'OSR_PORTS=1 の現地調達後に実行')
       test.slow()

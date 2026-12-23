@@ -289,8 +289,8 @@ function village(g: Game, day: number, practice: boolean, retained: Retained) {
 
 it.runIf(!!mode)(
   returned
-    ? '25・27節　遠征と帰宅後を合わせて30日暮らす'
-    : '27節 石橋村で一か月暮らし、商人と装備を失ってから立て直す',
+    ? '遠征と帰宅後を合わせて30日暮らす'
+    : '石橋村で一か月暮らし、商人と装備を失ってから立て直す',
   () => {
     const practice = mode === 'practice'
     if (practice && returned) throw Error('遠征からの再開は OSR_HOME で最終日を指定')

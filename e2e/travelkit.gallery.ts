@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('06A・10・10A　小窓で装備の行き先と受け渡しを確かめる', async ({ page }, info) => {
+test('小窓で装備の行き先と受け渡しを確かめる', async ({ page }, info) => {
   await page.setViewportSize({ width: 640, height: 360 })
   await page.addInitScript(() =>
     localStorage.setItem('road-settings', JSON.stringify({ scale: 150 })),

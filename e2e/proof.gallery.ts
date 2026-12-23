@@ -8,7 +8,7 @@ for (const [scene, count] of [
   ['jetty', 12],
   ['steam', 9],
 ] as const)
-  test('26B ' + scene, async ({ page }, info) => {
+  test(scene, async ({ page }, info) => {
     page.on('console', (msg) => {
       if (msg.text().startsWith('P07')) console.log(msg.text())
     })

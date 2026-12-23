@@ -1,4 +1,4 @@
-// 24〜24Bの収納絵と床置きを7品ずつ比較する順序。
+// 収納時と床に置いた状態のアイコンを7品ずつ比較する。
 export const samples = [
   ['log', 'plank', 'panel', 'wheel', 'rope', 'wood', 'branch'],
   ['straw', 'stone', 'iron', 'whetstone', 'nail', 'flint', 'key'],

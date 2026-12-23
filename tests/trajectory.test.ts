@@ -9,7 +9,7 @@ import { projection } from '../src/view/projection'
 import { pointer, screen, viewport } from '../src/view/pixels'
 import { savedVillage } from './saveFixture'
 
-test('V01 四方位と三倍率で、同じ柱の両脇から同じ死者に矢が届く。中央は柱に刺さる', () => {
+test('四方位と三倍率で、同じ柱の両脇から同じ死者に矢が届く。中央は柱に刺さる', () => {
   const view = viewport(2040, 1200)!
   const box = { left: 0, top: 0, width: 1360, height: 800 }
   for (const angle of [30, 120, 210, 300])
@@ -45,7 +45,7 @@ test('V01 四方位と三倍率で、同じ柱の両脇から同じ死者に矢�
       }
 })
 
-test('V01　支柱の幅と上端を描画と照合し、上端の直上だけ射線が抜ける', () => {
+test('支柱の幅と上端を描画と照合し、上端の直上だけ射線が抜ける', () => {
   const paint = new Paint()
   for (const [name, width, height] of [
     ['支柱', 0.18, 2.59],
@@ -68,7 +68,7 @@ test('V01　支柱の幅と上端を描画と照合し、上端の直上だけ�
   }
 })
 
-test('V01　空を狙うときだけ小屋の支柱を越え、大きな軒柱には止まる', () => {
+test('空を狙うときだけ小屋の支柱を越え、大きな軒柱には止まる', () => {
   const g = savedVillage(),
     p = g.player,
     post = g.props[0]!

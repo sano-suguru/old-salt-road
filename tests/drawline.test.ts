@@ -28,7 +28,7 @@ function same(a: Batch, b: Batch) {
   if (a.planes && b.planes) equal(a.planes.data, b.planes.data, a.planes.count * 12)
 }
 
-test('P04　傾斜地の150体を一体ずつ組み直した場合と、足踏み・装備・予告・遠景の頂点まで等しい', () => {
+test('傾斜地の150体を一体ずつ組み直した場合と、足踏み・装備・予告・遠景の頂点まで等しい', () => {
   const g = savedVillage()
   Object.assign(g.player, { x: 582, y: 1512 })
   const names = ['歩く死者', '元衛兵', '走る死者', '這う死者']
@@ -82,7 +82,7 @@ test('P04　傾斜地の150体を一体ずつ組み直した場合と、足踏�
   frame(0.61, 300, 24)
 })
 
-test('P03　木壁に矢を刺して抜く間は背景を保ち、同数の壁に置き替わると日陰も作り直す', () => {
+test('木壁に矢を刺して抜く間は背景を保ち、同数の壁に置き替わると日陰も作り直す', () => {
   const g = savedVillage()
   const wall: Prop = {
     ...g.props[0]!,
@@ -150,7 +150,7 @@ function meter(make: typeof compose) {
   }
 }
 test.runIf(process.env.OSR_DRAWLINE === '1')(
-  '22　教会前で150体に囲まれ、壁が壊れ矢が落ちる200枚の比較',
+  '教会前で150体に囲まれ、壁が壊れ矢が落ちる200枚の比較',
   async () => {
     const { valley518 } = await import('./valleyFixture')
     const path = '../coverage/line/scene.ts'

@@ -7,7 +7,7 @@ import { Paint } from '../src/view/paint'
 import { machine } from '../src/view/mill'
 import { grind } from './flour'
 
-test('01C・03　水車の投入から挽き上がりを見分け、取り出すと袋が消える', () => {
+test('水車の投入から挽き上がりを見分け、取り出すと袋が消える', () => {
   const g = start(valley518(), 518, '工兵')
   const p = new Paint()
   const pose = (world: Game, wheel: Prop) => {

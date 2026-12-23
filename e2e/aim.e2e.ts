@@ -60,7 +60,7 @@ test('荷揚げ場の軒で弓を引き、床と空中を撃ち分ける', async
   expect(await hp()).toBeLessThan(62)
 })
 
-test('19C　弓を引いて旋回した最初の画面でも照準と発射が同じ方向', async ({ page }, info) => {
+test('弓を引いて旋回した最初の画面でも照準と発射が同じ方向', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
   await page.goto('/')

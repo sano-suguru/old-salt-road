@@ -16,7 +16,7 @@ import { worldRoll } from './random'
 import { yardVersion } from './version'
 import { InvalidLayout, recordMove } from './alternative'
 
-// 16A。集落の街区とは別に、死者の仕事場とそこで途切れた作業を選ぶ。
+// 集落の街区とは別に、死者の仕事場とそこで途切れた作業を選ぶ。
 const trades: Record<string, string[]> = {
   B: ['兵舎', '塔', '作業場', '門楼'],
   C: ['工房', '炉屋'],

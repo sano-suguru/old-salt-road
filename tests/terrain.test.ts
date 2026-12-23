@@ -13,7 +13,7 @@ import { projection } from '../src/view/projection'
 import { screen } from '../src/view/pixels'
 import { valley518 } from './valleyFixture'
 
-test('13 谷底から砦まで上り、銅山へ下る。橋と集落は水平で地下へ高度を持ち込まない', () => {
+test('谷底から砦まで上り、銅山へ下る。橋と集落は水平で地下へ高度を持ち込まない', () => {
   const g = valley518()
   expect(['D', 'A', 'B', 'C', 'F', 'E'].map((id) => altitude(g, centre(id)))).toEqual([
     0, 7, 16, 10, 0, 0,
@@ -31,7 +31,7 @@ test('13 谷底から砦まで上り、銅山へ下る。橋と集落は水平�
   }
 })
 
-test('13 急崖は歩行・視線・矢・建築を止める。道と水面、他の資材にはかからない', () => {
+test('急崖は歩行・視線・矢・建築を止める。道と水面、他の資材にはかからない', () => {
   const g = start(valley518(), 518, '工兵')
   const bluffs = g.props.filter(scarp)
   expect(new Set(bluffs.map((b) => b.name)).size).toBe(6)
@@ -72,7 +72,7 @@ test('13 急崖は歩行・視線・矢・建築を止める。道と水面、�
   expect(preview(g, 'floor', at(2500, 508), 0).error).toMatch(/傾き/)
 })
 
-test('19A 上り、下り、斜面の折れ目を全倍率・全方位で逆投影。カーソルの地上座標が変わらない', () => {
+test('上り、下り、斜面の折れ目を全倍率・全方位で逆投影。カーソルの地上座標が変わらない', () => {
   const g = start(valley518(), 518, '弓兵')
   for (const center of [at(579.2, 1501.1), at(2194, 432.6)]) {
     for (const angle of [30, 120, 210, 300])
@@ -91,7 +91,7 @@ test('19A 上り、下り、斜面の折れ目を全倍率・全方位で逆投�
   }
 })
 
-test('07C 道がせり上がる所では矢が地面に当たる。坂を狙う矢の仰角と途中保存が一致', () => {
+test('道がせり上がる所では矢が地面に当たる。坂を狙う矢の仰角と途中保存が一致', () => {
   const spawn = at(578.5, 1493)
   const aim = at(584.5, 1493)
   const g = start({ spawn, houses: [], roads: [], props: [], actors: [] }, 518, '弓兵')
@@ -113,7 +113,7 @@ test('07C 道がせり上がる所では矢が地面に当たる。坂を狙う�
   }
 })
 
-test('16A 旧版の地表と天気、新版の崖を保存。種518の晴雨と霧は版10から変えない', () => {
+test('旧版の地表と天気、新版の崖を保存。種518の晴雨と霧は版10から変えない', () => {
   const original = start(valley518(), 518, '従士')
   const game = parse(JSON.stringify(original))
   expect(game.props.filter(scarp)).toEqual(original.props.filter(scarp))
@@ -145,7 +145,7 @@ test('16A 旧版の地表と天気、新版の崖を保存。種518の晴雨と�
   }
 })
 
-test('13・22 北の平場と縁で描画用の高さが足元と一致する', () => {
+test('北の平場と縁で描画用の高さが足元と一致する', () => {
   for (const x of [0, 0.11, 15.1234, 302.567, 439.88, 639.99, 640, 640.01, 1390]) {
     for (const y of [303.99, 304, 383.523, 448, 470.456, 607.99, 608, 608.01]) {
       const u = Math.fround(x),

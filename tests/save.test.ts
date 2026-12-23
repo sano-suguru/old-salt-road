@@ -19,7 +19,7 @@ test.each([
   ['食屍鬼', 4],
   ['ワイバーン', 14],
   ['ガーゴイル', 8],
-] as const)('23　%sの残り距離は初版の記録でも零から上限まで。後退や超過を拒む', (name, limit) => {
+] as const)('%sの残り距離は初版の記録でも零から上限まで。後退や超過を拒む', (name, limit) => {
   const g = savedVillage()
   const a = g.actors[0]!
   a.name = name
@@ -33,7 +33,7 @@ test.each([
   }
 })
 
-test('23　突進のない生物や主人公に突進距離を付けず、未知の予備動作も受け付けない', () => {
+test('突進のない生物や主人公に突進距離を付けず、未知の予備動作も受け付けない', () => {
   const g = savedVillage()
   const a = g.actors[0]!
   a.name = '黒騎士'
@@ -49,7 +49,7 @@ test('23　突進のない生物や主人公に突進距離を付けず、未知
   expect(read).toThrow('戦闘記録')
 })
 
-test('23　照準や凝視の刻と、端数のある死の時刻を区別する', () => {
+test('照準と視線判定に使う tick 数を整数に制限し、死亡時刻は小数のまま保持する', () => {
   const g = savedVillage()
   const a = g.actors[0]!
   a.combat = { death: g.time - 0.25 }
@@ -67,7 +67,7 @@ test('23　照準や凝視の刻と、端数のある死の時刻を区別する
   }
 })
 
-test('23　武器の有効時間の逆転と三件目の命中を拒み、長柄で壁を打った二件を保つ', () => {
+test('武器の有効時間の逆転と三件目の命中を拒み、長柄で壁を打った二件を保つ', () => {
   const g = savedVillage()
   const swing = { id: 'poleaxe', elapsed: 2, duration: 2, hits: ['wall', 'wall'] }
   const read = () => parse(JSON.stringify(g))
@@ -230,7 +230,7 @@ test('生成版1の確定地図と死亡・収納の記録を再抽選しない'
   expect(parse(JSON.stringify(g))).toEqual(g)
 })
 
-test('23　初版の空の一覧と村案の省略を保ち、後の版では四つの登録欄と三案のいずれかを要する', () => {
+test('初版の空の一覧と村案の省略を保ち、後の版では四つの登録欄と三案のいずれかを要する', () => {
   const g = savedVillage()
   delete g.template
   const original = { ...g, quick: [] }
@@ -254,7 +254,7 @@ test('23　初版の空の一覧と村案の省略を保ち、後の版では四
   }
 })
 
-test('23　村案の範囲外と端数、数字キーや持ち物画面で読めない品目を拒む', () => {
+test('村案の範囲外と端数、数字キーや持ち物画面で読めない品目を拒む', () => {
   for (const version of [1, generatorVersion]) {
     const g = { ...savedVillage(), generatorVersion: version }
     for (const template of [-1, 0.5, 3, null, '1'])
@@ -266,7 +266,7 @@ test('23　村案の範囲外と端数、数字キーや持ち物画面で読め
   }
 })
 
-test('06・23　旧版の素材、空欄、手放した装備を保ち、食品や空欄に現物を指定しない', () => {
+test('旧版の素材、空欄、手放した装備を保ち、食品や空欄に現物を指定しない', () => {
   const g = savedVillage()
   g.quick = ['nail', '', 'sword', 'bread']
   expect(parse(JSON.stringify(g))).toEqual(g)
@@ -289,7 +289,7 @@ test('06・23　旧版の素材、空欄、手放した装備を保ち、食品�
   }
 })
 
-test('23　同じ一本の二重登録と棚への移動を保ち、異なる品目や設備、未発行の通番を拒む', () => {
+test('同じ一本の二重登録と棚への移動を保ち、異なる品目や設備、未発行の通番を拒む', () => {
   const g = savedVillage()
   const bag = g.player.items.find((s) => s.item === 'flask')!
   registerQuick(g, 0, bag.id)
@@ -377,7 +377,7 @@ test('店舗の用途がない旧版はそのまま読み、酒場の用途は�
   expect(() => parse(JSON.stringify(g))).toThrow('建物')
 })
 
-test('21B・23　別階でも捜索・凝視・食事が終わるよう残りtickの負数と端数を拒む', () => {
+test('別階でも捜索・凝視・食事が終わるよう残りtickの負数と端数を拒む', () => {
   for (const [name, key] of [
     ['歩く死者', 'search'],
     ['バジリスク', 'stare'],

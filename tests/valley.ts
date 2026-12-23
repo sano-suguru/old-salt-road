@@ -139,7 +139,7 @@ export function checkValley(count: number) {
         facilities,
         history,
       } = generateWithSurvey(seed)
-      // 01C。種が変わっても、店の数を保ち、市場裏の一軒へ戻れる。
+      // 種が変わっても、店の数を保ち、市場裏の一軒へ戻れる。
       const shops = g.houses.filter((h) => region(h) === 'E' && h.name === '店')
       assert.equal(shops.length, 14)
       const pubs = shops.filter((h) => h.tavern)
@@ -152,7 +152,7 @@ export function checkValley(count: number) {
       const below = g.props.find((b) => b.kind === 'stairs' && distance(b, upper.to!) === 0)
       assert(below?.to && distance(below.to, upper) === 0)
       assert(!house.some((b) => b.name === '市の染物'))
-      // 10B・11A。酒場裏は徒歩の路地。市場から南に延びる車道では中心線の両脇に90cmを確保。
+      // 酒場裏は徒歩の路地。市場から南に延びる車道では中心線の両脇に90cmを確保。
       const market = centre('E')
       const quay = g.props.find((b) => b.id === 'E-cellar-6')!
       const road = g.roads.find(
@@ -162,7 +162,7 @@ export function checkValley(count: number) {
       assert(road?.cart && quay.y === market.y + 81 && quay.x === market.x, '南の車道がない')
       for (let y = market.y; y <= quay.y; y += 0.25)
         assert(!blocked(g, at(market.x, y), cartRadius), '市場から南へ荷車を押せない ' + y)
-      // 01A・16A。水門側の二棟だけが堤側にも出られる。東の修繕壁は裏口にしない。
+      // 水門側の二棟だけが堤側にも出られる。東の修繕壁は裏口にしない。
       const huts = g.houses.filter((h) => region(h) === 'F')
       assert.equal(huts.filter((h) => h.name === '漁師宅').length, 8)
       assert.equal(huts.filter((h) => h.name === '渡守小屋').length, 2)
@@ -316,7 +316,7 @@ export function checkValley(count: number) {
           assert(!blocked(game, player))
           pick(game, kind, prop)
         }
-        // G03 距離と鍵はsurveyで共通。扉を元に戻した後の寝具で各職が
+        // 距離と鍵はsurveyで共通。扉を元に戻した後の寝具で各職が
         // 支給品を全部外したまま休めるか、操作を選んで確かめる。
         player.items = []
         Object.assign(player, metrics.pump)

@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('09A　傷んだパンを残し、持ち物で次に食べる束を見分ける', async ({ page }, info) => {
+test('傷んだパンを残し、持ち物で次に食べる束を見分ける', async ({ page }, info) => {
   await page.addInitScript(() =>
     localStorage.setItem('road-settings', JSON.stringify({ scale: 125 })),
   )

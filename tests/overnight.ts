@@ -9,7 +9,7 @@ export function overnight(place: 'homecoming' | 'camp', advance: (g: Game, day: 
   const days = Number(process.env.OSR_REVISIT)
   const forest = place === 'camp'
   it.runIf(!!process.env.OSR_REVISIT)(
-    '23・25・27節　配布版で保存した' + (forest ? '炭焼き林' : '石橋村') + 'からさらに一日暮らす',
+    '配布版で保存した' + (forest ? '炭焼き林' : '石橋村') + 'からさらに一日暮らす',
     () => {
       if (days !== 2 && days !== 30) throw Error('OSR_REVISIT は予行の2か通しの30を指定')
       const file = (stage: string) => 'coverage/' + place + '/' + stage + '-' + days + '.json'

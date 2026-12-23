@@ -3,7 +3,7 @@ import { expect } from '@playwright/test'
 import { test } from './turn'
 import type { Game } from '../src/game/model'
 
-test('28　木盾を拾った工兵が石垣の角から軒沿いに逃げ、農家の戸を閉める', async ({ page }, info) => {
+test('木盾を拾った工兵が石垣の角から軒沿いに逃げ、農家の戸を閉める', async ({ page }, info) => {
   test.slow()
   test.skip(!process.env.OSR_CHAIN, '石垣までの通し検査後に実行')
   const path = 'coverage/chain/corner.json'

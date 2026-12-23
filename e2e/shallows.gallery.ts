@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('08G　水を飲む、岸から誘う、引かれる、水馬が戻る音を区別する', async ({ page }, info) => {
+test('水を飲む、岸から誘う、引かれる、水馬が戻る音を区別する', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const result = await page.evaluate(async () => {
     const { playEffect } = await import('../src/view/sound.ts')

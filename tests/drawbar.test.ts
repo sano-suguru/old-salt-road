@@ -152,7 +152,7 @@ test('操作候補を選んでから1.5mを超えたら回転しない', () => {
   expect(g.notice).toContain('離れている')
 })
 
-test('10B　荷車を引いても徒歩と同じ間隔で止まり、押し返されても離れられる', () => {
+test('荷車を引いても徒歩と同じ間隔で止まり、押し返されても離れられる', () => {
   const { g, b } = prepare('cart')
   const p = g.player
   const horse = g.actors.find((a) => a.name === '渡守の馬')!
@@ -182,7 +182,7 @@ test('10B　荷車を引いても徒歩と同じ間隔で止まり、押し返�
   expect(parse(JSON.stringify(g)).player.items.find((i) => i.id === 'cargo')?.count).toBe(3)
 })
 
-test('10B　押し手が斜めに人をかすめた後、進路が空けば走行を再開する', () => {
+test('押し手が斜めに人をかすめた後、進路が空けば走行を再開する', () => {
   const { g, b } = prepare('cart')
   const p = g.player
   const walker = g.actors.find((a) => a.name === '歩く死者')!
@@ -197,7 +197,7 @@ test('10B　押し手が斜めに人をかすめた後、進路が空けば走�
   expect(distance(b, p)).toBeCloseTo(1.25)
 })
 
-test('10B　近づく死者にぶつかる前に後退を止め、手を放せば押し返せる', () => {
+test('近づく死者にぶつかる前に後退を止め、手を放せば押し返せる', () => {
   const { g, b } = prepare('cart')
   const p = g.player
   const walker = g.actors.find((a) => a.name === '歩く死者')!
@@ -224,7 +224,7 @@ test('10B　近づく死者にぶつかる前に後退を止め、手を放せ�
   expect(pos(b)).toEqual(end)
 })
 
-test('10B　桟橋から離れても、岸に置いた荷は1.5 mの範囲で手持ちにだけ戻せる', () => {
+test('桟橋から離れても、岸に置いた荷は1.5 mの範囲で手持ちにだけ戻せる', () => {
   const { g, b } = prepare('boat')
   const dock = landing(g, b)!
   const p = g.player
@@ -259,7 +259,7 @@ test('10B　桟橋から離れても、岸に置いた荷は1.5 mの範囲で手
   expect(p.items.filter((s) => s.id === 'start-bread')).toHaveLength(1)
 })
 
-test('10B　離岸中は荷車の荷にも触れず、接岸して積み替えたら車輪で運べる', () => {
+test('離岸中は荷車の荷にも触れず、接岸して積み替えたら車輪で運べる', () => {
   const { g, b } = prepare('boat')
   const dock = landing(g, b)!
   const cart = g.props.find((t) => t.kind === 'cart')!

@@ -18,9 +18,7 @@ async function backup(page: Page) {
   return readFile(await (await downloaded).path(), 'utf8')
 }
 
-test('06A・23　風景を受け取れない時は新規作成を止め、保存済みの世界を書き出せる', async ({
-  page,
-}, info) => {
+test('風景を受け取れない時は新規作成を止め、保存済みの世界を書き出せる', async ({ page }, info) => {
   test.slow()
   const errors: string[] = []
   const shots: string[] = []
@@ -84,7 +82,7 @@ test('06A・23　風景を受け取れない時は新規作成を止め、保存
   expect(errors).toEqual([])
 })
 
-test('S02　風景の読込を待つ間にGPUが戻っても別枠の操作を開かず、最初の絵で停止する', async ({
+test('風景の読込を待つ間にGPUが戻っても別枠の操作を開かず、最初の絵で停止する', async ({
   page,
 }, info) => {
   test.slow()
@@ -132,7 +130,7 @@ test('S02　風景の読込を待つ間にGPUが戻っても別枠の操作を�
   await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 30000 })
 })
 
-test('23　WebGL 2 が無効な時も風景を読まず記録を取り出せる', async ({ page }, info) => {
+test('WebGL 2 が無効な時も風景を読まず記録を取り出せる', async ({ page }, info) => {
   test.slow()
   await page.goto('/')
   await outfit(page)
@@ -168,7 +166,7 @@ test('23　WebGL 2 が無効な時も風景を読まず記録を取り出せる'
   expect(shots).toHaveLength(0)
 })
 
-test('20　層数と画像寸法の上限はタイトルで確認する', async ({ page }) => {
+test('層数と画像寸法の上限はタイトルで確認する', async ({ page }) => {
   const shots: string[] = []
   page.on('request', (r) => {
     if (scene.test(r.url())) shots.push(r.url())
@@ -194,7 +192,7 @@ test('20　層数と画像寸法の上限はタイトルで確認する', async 
   expect(shots).toHaveLength(0)
 })
 
-test('23　風景の応答が途絶えてから届いても、新しい旅を勝手に始めない', async ({ page }) => {
+test('風景の応答が途絶えてから届いても、新しい旅を勝手に始めない', async ({ page }) => {
   test.slow()
   await page.clock.install()
   await page.goto('/')

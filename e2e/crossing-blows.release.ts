@@ -5,7 +5,7 @@ import type { Game } from '../src/game/model'
 
 const wing = (g: Game) => g.actors.find((a) => a.name === 'ワイバーン')!
 
-test('18　剣と降下が重なる直前に保存しても双方が一度ずつ負傷する', async ({ page }, info) => {
+test('剣と降下が重なる直前に保存しても双方が一度ずつ負傷する', async ({ page }, info) => {
   test.skip(!process.env.OSR_CROSSING, '配布版で北塔の相打ちを比較する際に実行')
   test.slow()
   const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
@@ -53,7 +53,7 @@ test('18　剣と降下が重なる直前に保存しても双方が一度ずつ
   await click('世界を選ぶ')
   await page.getByRole('article').nth(1).getByRole('button', { name: '読み込む' }).click()
   await hud()
-  // 100刻まで待ち、北から飛び込む翼へ片手剣の振り始めを合わせる。
+  // 100 tickまで待ち、北から飛び込む翼へ片手剣の振り始めを合わせる。
   // oxlint-disable-next-line no-await-in-loop
   for (let i = 0; i < 25; i++) await page.clock.fastForward(134)
   await photo('dive')

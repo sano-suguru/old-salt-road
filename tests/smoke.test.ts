@@ -16,7 +16,7 @@ const [up, down] = g.props
   .toSorted((a, b) => a.y - b.y)
 const camera = { x: 2380.52, y: 940.13, k: 16, angle: 30, alpha: 0, low: false }
 
-test('01B 赤錆の浅瀬　上流の岸にだけ煙があり、四方位とも同じ割れ目から昇る', () => {
+test('赤錆の浅瀬　上流の岸にだけ煙があり、四方位とも同じ割れ目から昇る', () => {
   const p = new Paint()
   const b = up!
   expect(height(b.x, b.y)).toBeGreaterThan(height(down!.x, down!.y))
@@ -47,7 +47,7 @@ test('01B 赤錆の浅瀬　上流の岸にだけ煙があり、四方位とも�
   }
 })
 
-test('20C・26B　煙は毎秒8コマ。雨では低く、風で流れ、枠外へ追従しない', () => {
+test('煙は毎秒8コマ。雨では低く、風で流れ、枠外へ追従しない', () => {
   const p = new Paint()
   function plume(seconds: number, c = camera, budget = 128, time = g.time, sky = g.weather) {
     p.start(c, seconds)
@@ -70,7 +70,7 @@ test('20C・26B　煙は毎秒8コマ。雨では低く、風で流れ、枠外�
   expect(plume(t, camera, 128, g.time, '雨').at(-26)!).toBeLessThan(still.at(-26)!)
 })
 
-test('26B P06　風の予告の10秒間、30・60・120fpsの全コマで煙の時刻を合わせる', () => {
+test('風の予告の10秒間、30・60・120fpsの全コマで煙の時刻を合わせる', () => {
   const p = new Paint()
   const world = { ...g }
   const poses = new Map<number, Float32Array>()
@@ -90,7 +90,7 @@ test('26B P06　風の予告の10秒間、30・60・120fpsの全コマで煙の�
   expect(poses.size).toBe(80)
 })
 
-test('20C　上流の風下に立てた壁や屋根を煙が通り抜けない', () => {
+test('上流の風下に立てた壁や屋根を煙が通り抜けない', () => {
   const p = new Paint()
   const b = up!
   const world = { ...g, props: g.props.slice() }

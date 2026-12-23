@@ -12,7 +12,7 @@ import { feet } from '../src/view/figures'
 import { Paint } from '../src/view/paint'
 import { projection } from '../src/view/projection'
 
-it('P03 地形の再描画は画角や切り取り、建具の変化時だけ', () => {
+it('地形の再描画は画角や切り取り、建具の変化時だけ', () => {
   const g = start(generate(73), 73, '従士')
   const camera = { x: g.player.x, y: g.player.y, k: 16, angle: 30, alpha: 0, low: false }
   const builds: boolean[] = []
@@ -36,7 +36,7 @@ it('P03 地形の再描画は画角や切り取り、建具の変化時だけ', 
   draw(g, camera)
   expect(builds).toEqual([true, false, true, false, true, true, true])
 })
-it('P04 四方位・三倍率で足の基準点を一度だけ丸める', () => {
+it('四方位・三倍率で足の基準点を一度だけ丸める', () => {
   const p = new Paint()
   for (const angle of [30, 120, 210, 300])
     for (const k of [12, 16, 24]) {
@@ -70,7 +70,7 @@ it('遅延時は2秒ごとに1段下げ、10秒安定したら1段だけ戻す',
   expect(b.level).toBe(2)
 })
 
-it('20C 井戸と運河、浸水した舟の水だけを毎回反射用の範囲へ集める', () => {
+it('井戸と運河、浸水した舟の水だけを毎回反射用の範囲へ集める', () => {
   const g = start(generate(518), 518, '従士')
   const boat = g.props.find((b) => b.kind === 'boat')!
   const samples: number[] = []
@@ -107,7 +107,7 @@ it('20C 井戸と運河、浸水した舟の水だけを毎回反射用の範囲
   expect(samples[4]).toBe(samples[3])
 })
 
-it('10B 石橋村の戸の前で荷車を修理する位置から、戸と隣の木壁を一緒に低くする', () => {
+it('石橋村の戸の前で荷車を修理する位置から、戸と隣の木壁を一緒に低くする', () => {
   const g = start(generate(518), 518, '従士')
   Object.assign(g.player, { x: 524, y: 1513.5248993975918 })
   const door = g.props.find((b) => b.id === 'D-h1-0')!
@@ -127,7 +127,7 @@ it('10B 石橋村の戸の前で荷車を修理する位置から、戸と隣の
   expect(door.open).toBe(false)
 })
 
-it('22B 手動軽量の計測は通常に持ち越さず、一時停止だけなら低減の段を保つ', () => {
+it('手動軽量の計測は通常に持ち越さず、一時停止だけなら低減の段を保つ', () => {
   const b = new Budget()
   for (let i = 0; i < 100; i++) b.measure(40)
   b.reset(false)
@@ -142,7 +142,7 @@ it('22B 手動軽量の計測は通常に持ち越さず、一時停止だけな
   expect(b.level).toBe(1)
 })
 
-it('22B 遠景を替えるときだけ背景を作り直す', () => {
+it('遠景を替えるときだけ背景を作り直す', () => {
   const g = start(generate(73), 73, '従士')
   const camera = { x: g.player.x, y: g.player.y, k: 16, angle: 30, alpha: 0, low: false }
   const builds: boolean[] = []
@@ -152,7 +152,7 @@ it('22B 遠景を替えるときだけ背景を作り直す', () => {
   expect(builds).toEqual([true, false, true, false, false, true, false, true])
 })
 
-it('22B 林の幹と切り取りを守り、遠景の倍率では近づいても同じ枝を残す', () => {
+it('林の幹と切り取りを守り、遠景の倍率では近づいても同じ枝を残す', () => {
   const p = new Paint()
   for (const name of ['樅', '柳', '楡']) {
     function tree(range: number, level: number, cut = false, low = false, k = 12) {
@@ -172,7 +172,7 @@ it('22B 林の幹と切り取りを守り、遠景の倍率では近づいても
   }
 })
 
-it('20D 夕暮れに人物と手元だけが空の光を受け、地中や昼には残らない', () => {
+it('夕暮れに人物と手元だけが空の光を受け、地中や昼には残らない', () => {
   const g = start(generate(518), 518, '従士')
   const camera = { x: 503, y: 1460, k: 16, angle: 30, alpha: 0, low: false }
   Object.assign(g.player, { x: camera.x, y: camera.y })
@@ -207,7 +207,7 @@ it('20D 夕暮れに人物と手元だけが空の光を受け、地中や昼に
 const sameWater = (a: Float32Array | undefined, b: Float32Array) =>
   a?.length === b.length && a.every((v, k) => v === b[k])
 
-it('20C・22 林の渡しと石橋の岸で、地形を再利用しても水を重ねず、標高を一度だけ足す', () => {
+it('林の渡しと石橋の岸で、地形を再利用しても水を重ねず、標高を一度だけ足す', () => {
   const g = start(valley518(), 518, '従士')
   const camera = { x: 444, y: 474, k: 12, angle: 30, alpha: 0, low: false }
   let actual: Float32Array | undefined
@@ -239,7 +239,7 @@ it('20C・22 林の渡しと石橋の岸で、地形を再利用しても水を�
   compare()
 })
 
-it('19C・22　四方位の段丘と山道で、補間と揺れを含めて背景の縁を越えない', () => {
+it('四方位の段丘と山道で、補間と揺れを含めて背景の縁を越えない', () => {
   let widest = 0,
     tallest = 0
   for (const k of [12, 16, 24]) {
@@ -277,7 +277,7 @@ it('19C・22　四方位の段丘と山道で、補間と揺れを含めて背�
   expect(tallest).toBeLessThanOrEqual(margin)
 })
 
-it('20B・22　日暮れや天候の予兆は同じ背景に重ね、屋根が濡れるときは描き直す', () => {
+it('日暮れや天候の予兆は同じ背景に重ね、屋根が濡れるときは描き直す', () => {
   const g = start(valley518(), 518, '修道騎士')
   g.weather = '晴れ'
   const c = { x: 601.24, y: 1497.5, k: 24, angle: 30, alpha: 0, low: false }

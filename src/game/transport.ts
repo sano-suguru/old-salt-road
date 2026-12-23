@@ -4,7 +4,7 @@ import { radius } from './impact'
 import { traceStep } from '../world/footpath'
 import { integrity } from './catalog'
 import { landing } from './dock'
-// 10B節。荷台のID・積荷・座標を一体で更新し、停止中には動かさない。
+// 荷台のID・積荷・座標を一体で更新し、停止中には動かさない。
 import { begin, label } from './items'
 import { toolFor, toolLabel, sameTool, finishWithTool, toolNote } from './tools'
 import { accessible, checkGrip, reserve } from './inventory'
@@ -243,7 +243,7 @@ function sail(g: Game, b: Prop, next: Pos) {
   return true
 }
 
-// §10B。車幅の半分と相手の半径を足して、この一歩の途中まで調べる。
+// 車幅の半分と相手の半径を足して、この一歩の途中まで調べる。
 // 最初から重なる記録は、さらに食い込む向きだけ止めて退路を残す。
 function crosses(from: Pos, to: Pos, other: Pos, r: number) {
   const approach = (to.x - from.x) * (other.x - from.x) + (to.y - from.y) * (other.y - from.y)

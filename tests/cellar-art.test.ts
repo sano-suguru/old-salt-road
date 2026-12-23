@@ -71,7 +71,7 @@ it('五地域で床と光を変え、四方位とも手前の外壁だけを低�
   expect(lights.size).toBe(5)
 })
 
-it('03 納骨堂は四方位で外周だけを切り、奥の壁龕を主人公の立てる範囲より外に収める', () => {
+it('納骨堂は四方位で外周だけを切り、奥の壁龕を主人公の立てる範囲より外に収める', () => {
   const grate = world.props.find((b) => b.id === 'D-bars')!
   const walls = nearby(world, grate, 30)
   const p = new Capture()

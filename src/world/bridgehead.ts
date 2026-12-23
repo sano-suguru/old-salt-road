@@ -7,7 +7,7 @@ import { barrier, blocked, inside, nearby } from './space'
 import { at, churchyard } from './terrain'
 import { villageVersion } from './version'
 
-// 08B・14。手前の横道は石垣の陰から石橋と南の浅瀬へ。墓地の南は搬入口に続く。
+// 手前の横道は石垣の陰から石橋と南の浅瀬へ。墓地の南は搬入口に続く。
 const lane = [at(538, 1510), at(541, 1513), at(552, 1513), at(557, 1511), at(561, 1510)]
 const garden = [at(578, 1486), at(580, 1490), at(596, 1490), at(601, 1492)]
 const group = [20, 21, 22] as const

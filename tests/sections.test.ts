@@ -36,7 +36,7 @@ const models = [
   carriedWheel,
 ]
 
-it('19 断面は床から始まり、軸と一画素以上の余白を全層で共有する', () => {
+it('断面は床から始まり、軸と一画素以上の余白を全層で共有する', () => {
   for (const model of models) {
     const { w, d, axis, layers, bounds } = model
     expect(axis).toEqual([w / 2, d / 2, 0])
@@ -58,7 +58,7 @@ it('19 断面は床から始まり、軸と一画素以上の余白を全層で�
   expect(() => carve(2, 2, 3, (_x, _y, z) => (z === 1 ? 0 : 0xffffff))).toThrow('断面が空')
 })
 
-it('19 家具と戸の投影前の幅、奥行き、支柱の高さは通行・射線判定から半層以内', () => {
+it('家具と戸の投影前の幅、奥行き、支柱の高さは通行・射線判定から半層以内', () => {
   const cases: [Model, number, number][] = [
     [chest(1.18, 0.62, true), 1.18, 0.62],
     [chest(1.6, 1.1, false), 1.6, 1.1],
@@ -80,7 +80,7 @@ it('19 家具と戸の投影前の幅、奥行き、支柱の高さは通行・�
   expect(doorLeaf(1.4, false)).toBe(doorLeaf(1.4, false))
 })
 
-it('19 車輪の軸を横へ倒すと荷箱の上の予備車輪に重なる', () => {
+it('車輪の軸を横へ倒すと荷箱の上の予備車輪に重なる', () => {
   for (let z = 0; z < 15; z++)
     for (let y = 0; y < 15; y++)
       for (let x = 0; x < 4; x++) {
@@ -93,7 +93,7 @@ it('19 車輪の軸を横へ倒すと荷箱の上の予備車輪に重なる', (
 })
 
 // 各ボクセルから見える三方の面積を、同色の矩形にまとめた後の面積と照合。
-it('19 四方位の輪郭と各層の接合、隠れた面の除去', () => {
+it('四方位の輪郭と各層の接合、隠れた面の除去', () => {
   const p = new Paint()
   for (const model of models) {
     const { layers, w } = model
@@ -122,12 +122,12 @@ it('19 四方位の輪郭と各層の接合、隠れた面の除去', () => {
   }
 })
 
-it('19・20C 開閉前後で縦戸と横戸の両面が矢の先に接する', () => {
+it('開閉前後で縦戸と横戸の両面が矢の先に接する', () => {
   const g = savedVillage()
   const gate = g.props[0]!
   gate.kind = 'door'
   gate.name = '板戸'
-  // 柱・楣の箱を除き、板戸の描画面だけを照合する。
+  // 柱・楣の箱を除き、木製ドアの描画面だけを照合する。
   class Leaf extends Paint {
     override box() {}
   }
@@ -163,7 +163,7 @@ it('19・20C 開閉前後で縦戸と横戸の両面が矢の先に接する', (
     }
 })
 
-it('20　露出した水平面だけを配列の不透明画素にし、輻や棚の隙間に深度を残さない', () => {
+it('露出した水平面だけを配列の不透明画素にし、輻や棚の隙間に深度を残さない', () => {
   const tiles = palette()
   for (const m of models) {
     const paint = new Paint(true)
@@ -191,7 +191,7 @@ it('20　露出した水平面だけを配列の不透明画素にし、輻や�
   }
 })
 
-it('20　上限に収まらない場合は次の配列へ進み、先の素材や隣の層を書き換えない', () => {
+it('上限に収まらない場合は次の配列へ進み、先の素材や隣の層を書き換えない', () => {
   const bins = new Shelves(base + 2)
   const first = bins.place(14, 14)
   expect(first).toEqual({ page: 0, layer: base, x: 0, y: 0 })

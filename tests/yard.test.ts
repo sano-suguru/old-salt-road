@@ -19,7 +19,7 @@ function vertices(p: Paint, color?: number) {
   return a
 }
 
-it('14　持ち出した棟の両輪が敷居から道まで続き、切り取り中も消えない', () => {
+it('持ち出した棟の両輪が敷居から道まで続き、切り取り中も消えない', () => {
   const p = new Paint()
   const taken = world.houses.filter((h) => h.history === 'moved')
   expect(taken.length).toBeGreaterThan(20)
@@ -52,7 +52,7 @@ it('14　持ち出した棟の両輪が敷居から道まで続き、切り取�
   expect(p.count).toBe(0)
 })
 
-it('03　泥の足跡と薪は実際の裏木戸側、旧版の農家は戸のあった表側に残る', () => {
+it('泥の足跡と薪は実際の裏木戸側、旧版の農家は戸のあった表側に残る', () => {
   const p = new Paint()
   expect(homes).toHaveLength(16)
   for (const h of homes) {
@@ -70,7 +70,7 @@ it('03　泥の足跡と薪は実際の裏木戸側、旧版の農家は戸の�
   }
 })
 
-it('03　屋根の材は地所で決め、被害や向きで葺き替えず、共通の棟と軒に載せる', () => {
+it('屋根の材は地所で決め、被害や向きで葺き替えず、共通の棟と軒に載せる', () => {
   const p = new Paint()
   const seen = new Set<number>()
   function surface(h: House, angle: number) {

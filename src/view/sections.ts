@@ -154,7 +154,7 @@ export function imprint(
   angle = 0,
   fit?: { w: number; h: number; top: number },
 ) {
-  // 端数が残る支柱と板戸だけ、最外周を物理面に合わせる。中の層の間隔と軸は保つ。
+  // 端数が残る支柱と木製ドアだけ、最外周を物理面に合わせる。中の層の間隔と軸は保つ。
   const { w, h, top } = model.bounds
   const X = (v: number) => (fit && Math.abs(v) === w / 2 ? (Math.sign(v) * fit.w) / 2 : v)
   const Y = (v: number) => (fit && Math.abs(v) === h / 2 ? (Math.sign(v) * fit.h) / 2 : v)

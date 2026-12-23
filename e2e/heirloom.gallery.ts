@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('11・11B　寝具の頭上で屋根が落ち、死亡袋から手斧と資材を取って同じ床で作り直す', async ({
+test('寝具の頭上で屋根が落ち、死亡袋から手斧と資材を取って同じ床で作り直す', async ({
   page,
 }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })

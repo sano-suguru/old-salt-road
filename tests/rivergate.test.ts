@@ -12,7 +12,7 @@ import { riverBank } from './riverBank'
 import { savedVillage } from './saveFixture'
 
 test.each(['bend', 'straight'] as const)(
-  '11・11B　川と壁に挟まれた寝具を最後の木壁で閉じ込めない（%s）',
+  '川と壁に挟まれた寝具を最後の木壁で閉じ込めない（%s）',
   (layout) => {
     const g = start(valley518(), 518, '工兵')
     const { site, bed, turn, idle } = riverBank(g, layout)
@@ -38,7 +38,7 @@ test.each(['bend', 'straight'] as const)(
   },
 )
 
-test('11　同じ川でも、対岸へ歩ける橋や浅瀬は出口になる', () => {
+test('同じ川でも、対岸へ歩ける橋や浅瀬は出口になる', () => {
   const g = savedVillage()
   g.player.job = '工兵'
   g.player.items = kit('工兵')

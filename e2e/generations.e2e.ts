@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('23　世代の番号が壊れた枠だけを復旧し、別世界と未知の版は両世代を残す', async ({ page }) => {
+test('世代の番号が壊れた枠だけを復旧し、別世界と未知の版は両世代を残す', async ({ page }) => {
   await page.route('**/generations.html', (route) =>
     route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>世代番号</title>' }),
   )
@@ -97,7 +97,7 @@ test('23　世代の番号が壊れた枠だけを復旧し、別世界と未知
   await slot.evaluate((s) => s.close())
 })
 
-test('23　別世界を空き枠にせず、容量不足でも壊れた見出しを直さずに書き出せる', async ({
+test('別世界を空き枠にせず、容量不足でも壊れた見出しを直さずに書き出せる', async ({
   page,
 }, info) => {
   await page.goto('/')

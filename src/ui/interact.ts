@@ -157,11 +157,11 @@ export function doorPrompt(g: Game, b: Prop, name = partName(b)) {
   return name + 'を調べる　' + latchHint(b)
 }
 
-// 11。再出発では粗衣と肩袋しかない。革袋があるときは汚水や重量を確かめてから補給する。
+// 再出発では粗衣と肩袋しかない。革袋があるときは汚水や重量を確かめてから補給する。
 function hasFlask(g: Game) {
   return g.player.items.some((s) => s.item === 'flask')
 }
-// 07B。矢はその場で束に戻せる。投槍は手と背の空きを持ち物画面で調べる。
+// 矢はその場で束に戻せる。投槍は手と背の空きを持ち物画面で調べる。
 function shaftAction(b: Prop) {
   if (b.shaft === undefined || b.items.length !== 1 || b.items[0]!.item === 'javelin')
     return undefined

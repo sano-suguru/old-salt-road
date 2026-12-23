@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
 import { test } from './turn'
 
-test('01C　銅山の巻き上げ場を地上と坑道から見る', async ({ page }, info) => {
+test('銅山の巻き上げ場を地上と坑道から見る', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const result = await page.evaluate(async () => {
     const { valley518 } = await import('../tests/valleyFixture.ts')
@@ -85,7 +85,7 @@ test('01C　銅山の巻き上げ場を地上と坑道から見る', async ({ pa
   expect(report.arrived.every((n) => n > 8)).toBe(true)
 })
 
-test('01C　巻き上げ場から丸太八本を送り、釘一本の超過も区別する', async ({ page }, info) => {
+test('巻き上げ場から丸太八本を送り、釘一本の超過も区別する', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
   const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()

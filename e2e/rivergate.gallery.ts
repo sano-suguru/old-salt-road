@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('11B　川岸に建てた寝床から外の死亡袋まで戻る', async ({ page }, info) => {
+test('川岸に建てた寝床から外の死亡袋まで戻る', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.addInitScript(() =>
     localStorage.setItem(

@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('03 地下の奥壁と仕事場を六地域で比較し、持ち物と地形を変えずに旋回する', async ({
+test('地下の奥壁と仕事場を六地域で比較し、持ち物と地形を変えずに旋回する', async ({
   page,
 }, info) => {
   await page.goto('/e2e/frames.ts')

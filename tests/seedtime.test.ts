@@ -8,7 +8,7 @@ import { parish } from './parish'
 
 const empty = (): Land => ({ spawn: at(512, 1510), roads: [], actors: [], props: [], houses: [] })
 
-test('13　尾根の外から横切る道、余白ぎりぎりの人と地物を全件照合した時と同じ順で崖を置く', () => {
+test('尾根の外から横切る道、余白ぎりぎりの人と地物を全件照合した時と同じ順で崖を置く', () => {
   const blank = empty()
   bluffs(blank)
   const g = empty()
@@ -51,7 +51,7 @@ test('13　尾根の外から横切る道、余白ぎりぎりの人と地物を
   expect(g.props.slice(before)).toEqual(expected)
 })
 
-test('16　直前の地図で通れた経路を持ち越さず、計測に失敗しても戸を戻す', () => {
+test('直前の地図で通れた経路を持ち越さず、計測に失敗しても戸を戻す', () => {
   const g = empty()
   g.template = 0
   const door = {

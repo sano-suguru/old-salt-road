@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
 import { test } from './turn'
 
-test('21C　飛行中の戸締まり、庇の横への回避、壁の裏の柱', async ({ page }, info) => {
+test('飛行中の戸締まり、庇の横への回避、壁の裏の柱', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const frames = await page.evaluate(async () => {
     const { court, part } = await import('../tests/aerie.ts')

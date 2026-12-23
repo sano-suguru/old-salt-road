@@ -24,7 +24,7 @@ function points(p: Paint) {
   }
   return result
 }
-test('13　崖を人物の手前で下げると隣接する縁も徐々に低くなる。元の形と世界は変わらない', () => {
+test('崖を人物の手前で下げると隣接する縁も徐々に低くなる。元の形と世界は変わらない', () => {
   const g = start(valley518(), 518, '従士')
   const bluffs = g.props.filter(scarp)
   const before = structuredClone(bluffs)
@@ -52,7 +52,7 @@ test('13　崖を人物の手前で下げると隣接する縁も徐々に低く
   expect(points(p)).toEqual(intact)
   expect(bluffs).toEqual(before)
 })
-test('03　切通しの末端は不揃いな節理を持つ。各地方で影の投影用頂点が有限', () => {
+test('切通しの末端は不揃いな節理を持つ。各地方で影の投影用頂点が有限', () => {
   const g = start(valley518(), 518, '従士')
   const bluffs = g.props.filter(scarp)
   const p = new Paint()
@@ -77,7 +77,7 @@ test('03　切通しの末端は不揃いな節理を持つ。各地方で影の
   }
 })
 
-test('20　露頭は向きを変えても根と影が動かず、省略した遠景から戻っても同じ面に復元する', () => {
+test('露頭は向きを変えても根と影が動かず、省略した遠景から戻っても同じ面に復元する', () => {
   const g = start(valley518(), 518, '従士')
   const b = g.props.find((p) => p.x === 1863.5 && p.y === 303.5)!
   const p = new Paint()
@@ -123,7 +123,7 @@ const summary = (samples: number[]) => {
 }
 // 予熱後、毎回背景を組み直す。スレッドのCPU時間と発行面数は別に記録。
 test.runIf(process.env.OSR_OUTCROP)(
-  '22　崖を含む背景の準備と絞り込み',
+  '崖を含む背景の準備と絞り込み',
   () => {
     const g = start(valley518(), 518, '従士')
     let first = 0,

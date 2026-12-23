@@ -44,7 +44,7 @@ export function discover(g: Game) {
   }
 }
 
-// 11B。既存の家では同じ建物、自作の小屋では寝具の周囲8 mをひとまとまりとする。
+// 既存の家では同じ建物、自作の小屋では寝具の周囲8 mをひとまとまりとする。
 // 見ていない炉や箱を、印の可否から推測できないようにする。
 function equipped(g: Game, at: Pos) {
   const seen = new Set(g.discoveries)

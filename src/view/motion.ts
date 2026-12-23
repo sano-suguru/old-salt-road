@@ -34,7 +34,7 @@ export class Motion {
   }
 }
 
-// 22B節。遅延は捨てる前の値を記録し、画質だけを調整する。
+// 遅延は捨てる前の値を記録し、画質だけを調整する。
 export class Budget {
   level = 0
   private stable = 0

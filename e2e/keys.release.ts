@@ -3,7 +3,7 @@ import { test } from './turn'
 import { readFile } from 'node:fs/promises'
 import type { Game } from '../src/game/model'
 
-test('G02　修復した鍵番の棚から予備庫を開け、備蓄を持って裏庭へ出る', async ({ page }, info) => {
+test('修復した鍵番の棚から予備庫を開け、備蓄を持って裏庭へ出る', async ({ page }, info) => {
   test.slow()
   const file = 'test-results/road/repaired.json'
   const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()

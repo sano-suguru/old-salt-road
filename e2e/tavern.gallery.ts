@@ -93,7 +93,7 @@ test('市の酒場で階段を往復し、追いつかれる前に表戸を抜�
   expect(player.hp).toBeGreaterThan(0)
 })
 
-test('11A・06A　車大工の案内で市場から南へ車を押し、道と地図を比べる', async ({ page }, info) => {
+test('車大工の案内で市場から南へ車を押し、道と地図を比べる', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
   await page.goto('/')

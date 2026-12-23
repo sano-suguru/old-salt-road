@@ -2,9 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('08J 一灯の範囲を等倍で測り、月と岸の松明と鬼火、浅瀬での駆け引きを比べる', async ({
-  page,
-}, info) => {
+test('浅瀬で月、松明、発光オブジェクトの反射と照明範囲を等倍で比較する', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const report = await page.evaluate(async () => {
     const { album, monitor, luma } = await import('./frames.ts')
@@ -99,7 +97,7 @@ test('08J 一灯の範囲を等倍で測り、月と岸の松明と鬼火、浅�
   }
 })
 
-test('08F 霧の堤で耳を伏せる水馬。消音と軽量で字幕を読み、横へ退く', async ({ page }, info) => {
+test('霧の堤で耳を伏せる水馬。消音と軽量で字幕を読み、横へ退く', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
   await page.goto('/')

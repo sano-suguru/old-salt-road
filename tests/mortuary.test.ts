@@ -35,7 +35,7 @@ function alter(g: Game, b: Prop, name: string) {
   for (let i = 0; i < 120; i++) advanceItems(g, false)
   expect(g.notice).toContain('完了')
 }
-test('04　納骨堂の横木から地上の開閉を知る。解除後に読み直し、戸板を取り外して戻す', () => {
+test('納骨堂の横木から地上の開閉を知る。解除後に読み直し、戸板を取り外して戻す', () => {
   let g = start(valley518(), 518, '工兵')
   const set = picture(g)
   const unlock = read(g)
@@ -64,7 +64,7 @@ test('04　納骨堂の横木から地上の開閉を知る。解除後に読み
   alter(g, b, '戸板を元の枠に戻す')
   expect(picture(g)).toEqual(shut)
 })
-test('04・11B　板戸を先に壊してから別の戸に建て替える。補強板は横木から外せない', () => {
+test('木製ドアを先に壊してから別の戸に建て替える。補強板は横木から外せない', () => {
   const g = start(valley518(), 518, '工兵')
   swap(g)
   const b = gate(g)

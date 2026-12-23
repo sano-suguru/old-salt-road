@@ -20,10 +20,10 @@ const edge = 0xfffbe1
 
 // 準備と戻りは2 tickで一コマ。掃引中は毎tickの接触位置と一致させる。
 const poseTick = (elapsed: number) => 2 * Math.floor(Math.max(0, elapsed) / 2)
-// 08C。柄は両手の間隔を固定し、体が人の1.25倍でも斧の先を2.3 mに収める。
+// 柄は両手の間隔を固定し、体が人の1.25倍でも斧の先を2.3 mに収める。
 // 攻撃の前に右肩を引き、接触後は逆の肩から刃を下ろす。
 export const knightScale = 1.25
-// 斧は最後の8刻で加速しながら前を横切る。命中の刻は戦闘側で固定。
+// 斧の表示は最後の8 tickで加速する。命中する tick は戦闘処理が決める。
 function axeSweep(a: Actor) {
   if (!a.windup) return 0
   const stroke = Math.max(0, (poseTick(30 - a.windup) - 22) / 8)

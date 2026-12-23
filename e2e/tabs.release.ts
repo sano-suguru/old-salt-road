@@ -58,7 +58,7 @@ async function resume(page: Page, n: number, mark: string, kept: string, dropped
   await expect(page.locator('.map').getByRole('status')).toContainText(mark + '　1 / 1')
 }
 
-test('23　配布版の二つのタブで同じ枠を進め、競合した旅を書き出して別枠に戻す', async ({
+test('配布版の二つのタブで同じ枠を進め、競合した旅を書き出して別枠に戻す', async ({
   page,
   context,
 }, info) => {

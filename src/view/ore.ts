@@ -8,7 +8,7 @@ import { type Paint, type Camera, tone } from './paint'
 import { mat, noise } from './palette'
 import { inFrame, patch } from './rainfall'
 
-// 01B。鋳物の道の沢、渡る手前の上流岸だけ。向こう岸の同名の岩とは分ける。
+// 鋳物の道の沢、渡る手前の上流岸だけ。向こう岸の同名の岩とは分ける。
 export const oreBank = 'road-CF-2-cut-edge-1'
 
 // 赤錆の岩に焼けた鉱滓が堆積した跡。銅の浮いた外殻が欠け、割れ目の内側は煤けている。

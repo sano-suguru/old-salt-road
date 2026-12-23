@@ -141,7 +141,7 @@ export function respawn(g: Game, job: Job) {
     notify(g, '安全な帰還先が見つからない')
     return
   }
-  // 同じ刻に次の旅人が鐘を鳴らせる。既にあった分だけ区別して、
+  // 同じ tick に次の旅人が鐘を鳴らせる。既にあった分だけ区別して、
   // 敵の聞き取りや地面に残る水しぶきのための履歴は消さない。
   for (const n of g.noises) n.prior = true
   g.player = player(job, at, true)
@@ -195,7 +195,7 @@ function walk(g: Game, input: Controls) {
     if (occupied(g, p, before)) Object.assign(p, before)
   }
   p.moving = distance(p, before) > 0
-  // 壁や人に止められた刻は、渇きと弩の装填も足音・持久力と同じ判定にする。
+  // 壁や人に止められた tick は、渇きと弩の装填も足音・持久力と同じ判定にする。
   p.running = run && p.moving
   if (p.running) {
     p.stamina = Math.max(0, p.stamina - (weight > 12000 ? 15 : 10) / 30)
@@ -239,7 +239,7 @@ export function step(g: Game, input: Controls) {
     input.push ||
     input.guard
   )
-  // §18の完了処理で、期限と稼働時間はこのtickの終刻と照合する。
+  // 処理の完了判定には、この tick の終了時点での期限と稼働時間を使う。
   const previous = g.time
   const end = (Math.round(previous * 5) + 4) / 5
   advanceItems(g, interrupted, end)
@@ -254,7 +254,7 @@ export function step(g: Game, input: Controls) {
     if (a.hp > 0) continue
     a.diedAt ??= g.time
     if (a.name === '兎' || remains(g, a)) continue
-    // 16。荷がない死体でも、消える刻に一度だけ休止中の食屍鬼からも参照を外す。
+    // 所持品が空でも、死体を削除するときに休止中の食屍鬼が持つ参照を解除する。
     if (remains(g, a, previous)) {
       for (const b of g.actors) {
         if (b.name !== '食屍鬼' || b.combat?.snack !== a.id) continue
@@ -340,7 +340,7 @@ export function stairs(g: Game, b: Prop) {
       }
       if (blocked(g, at) || g.actors.some((a) => inReach(a, standing) && distance(a, at) < 0.6))
         continue
-      // 21A。踊り場が確定してから旧階の振りと構えを解く。
+      // 踊り場が確定してから旧階の振りと構えを解く。
       // 消費済みの持久力、戻り時間、既に飛んでいる弾はそのまま。
       Object.assign(g.player, at, { guard: false, windup: 0 })
       const combat = g.player.combat

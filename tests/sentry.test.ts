@@ -35,7 +35,7 @@ function until(g: Game, check: () => boolean, limit = 120) {
   for (let i = 0; i < limit && !check(); i++) step(g, hold)
   expect(check(), JSON.stringify([g.tick, g.actors[0]])).toBe(true)
 }
-test('08C　踏み石を横切って往復し、片道の途中で再開しても同じ刻に折り返す', () => {
+test('踏み石を横切って往復し、片道の途中で再開しても同じ tick に折り返す', () => {
   const { g, k } = court()
   expect(pos(k)).toEqual(stone)
   advance(g, 93)
@@ -56,7 +56,7 @@ test('08C　踏み石を横切って往復し、片道の途中で再開して�
   expect(turns).toEqual([-1, 1, -1])
   expect(saved).toEqual(g)
 })
-test('08C　巡回先に柱を立てられてもその手前で折り返し、門内に留まる', () => {
+test('巡回先に柱を立てられてもその手前で折り返し、門内に留まる', () => {
   const { g, k } = court()
   advance(g, 12)
   const post = {
@@ -84,7 +84,7 @@ test('08C　巡回先に柱を立てられてもその手前で折り返し、�
   expect(min - stone.x).toBeLessThan(-2.4)
   until(g, () => k.x - stone.x > 1.4, 240)
 })
-test('08C・08G　門外の歩く死者を無視し、開門後に入り込んだ死者へ向きを変え、離れたら巡回に戻る', () => {
+test('門外の歩く死者を無視し、開門後に入り込んだ死者へ向きを変え、離れたら巡回に戻る', () => {
   const { g, p, k, walker, gate } = court(true)
   Object.assign(p, at(1480, 387.95))
   Object.assign(walker, at(1480, 401.5), { home: at(1480, 401.5), angle: -Math.PI / 2 })
@@ -106,7 +106,7 @@ test('08C・08G　門外の歩く死者を無視し、開門後に入り込ん�
   until(g, () => k.x > 1482.4, 240)
   until(g, () => k.x < 1477.6, 160)
 })
-test('08C　倒れた鎧が残した長柄斧を保存し、閂を抜いた城門を死者が通り抜ける', () => {
+test('倒れた鎧が残した長柄斧を保存し、閂を抜いた城門を死者が通り抜ける', () => {
   const { g, p, k, gate, walker } = court(true)
   Object.assign(p, at(1480, 397))
   Object.assign(walker, at(1480, 403), { home: at(1480, 403), angle: -Math.PI / 2 })
@@ -127,7 +127,7 @@ test('08C　倒れた鎧が残した長柄斧を保存し、閂を抜いた城�
   expect(loot[0]!.wear).toBeLessThan(stack('fresh', 'poleaxe').wear)
   expect(saved).toEqual(g)
 })
-test('08C　踏み石から8mと門の敷居の境界。攻撃の判定直前でも外へ出れば届かない', () => {
+test('踏み石から8mと門の敷居の境界。攻撃の判定直前でも外へ出れば届かない', () => {
   for (const outer of [true, false]) {
     const { g, p, k, gate } = court()
     gate.open = true
@@ -153,7 +153,7 @@ test('08C　踏み石から8mと門の敷居の境界。攻撃の判定直前で
     expect(k.cooldown).toBe(33)
   }
 })
-test('08C　柱に当たると戻りが60刻に延びる。鉤、鉄槌、押し返しで予備は途切れない', () => {
+test('柱に衝突すると硬直が60 tickに延び、鉤、鉄槌、押し返しでは予備動作を中断しない', () => {
   for (const weapon of ['bill', 'mace', 'push']) {
     const { g, p, k } = court()
     const post = g.props.find((b) => b.id === 'roost-B-yard--1-1')!
@@ -173,7 +173,7 @@ test('08C　柱に当たると戻りが60刻に延びる。鉤、鉄槌、押し
   }
 })
 
-test('08C　門内8mの縁で柱に沿って横滑りしても、足が境界の外に出ない', () => {
+test('門内8mの縁で柱に沿って横滑りしても、足が境界の外に出ない', () => {
   const { g, k } = court()
   // 予定していた斜めの一歩は内側。北側を塞ぐと、東への移動だけが残る。
   Object.assign(k, at(1487.7, 398.15), {

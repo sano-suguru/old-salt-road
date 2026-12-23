@@ -1,5 +1,5 @@
 import { traceLimit } from '../game/traces'
-// 19B〜20D。左上原点、サイズは描画バッファ上の物理画素。
+// 左上原点、サイズは描画バッファ上の物理画素。
 export const W = 640
 export const H = 360
 

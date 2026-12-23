@@ -111,7 +111,7 @@ function replay(initial: Scene, fps: number, low: boolean) {
 }
 
 test.each(['woods', 'fort', 'town'] as const)(
-  '22A %s　30・60・120fpsで標的・命中・戸・魚・休止IDが同じ',
+  '%s　30・60・120fpsで標的・命中・戸・魚・休止IDが同じ',
   (place) => {
     const initial = crowd(start(valley518(), 518, '従士'), place)
     // 魚を食べる直前まで15秒の予熱は一度で済ませる。
@@ -132,7 +132,7 @@ test.each(['woods', 'fort', 'town'] as const)(
   },
 )
 
-test('22A　砦の開門と屋根の掛け替えで通り道と雨の当たりが変わる', () => {
+test('砦の開門と屋根の掛け替えで通り道と雨の当たりが変わる', () => {
   const scene = crowd(start(valley518(), 518, '従士'), 'fort')
   const { g, gate } = scene
   const roof = scene.roof!
@@ -155,7 +155,7 @@ test('22A　砦の開門と屋根の掛け替えで通り道と雨の当たり�
   }
 })
 
-test('22A　画面に入っても断面のない個体と消えた炎は描画数に含めない', () => {
+test('画面に入っても断面のない個体と消えた炎は描画数に含めない', () => {
   vi.stubEnv('MODE', 'measure')
   try {
     const scene = crowd(start(valley518(), 518, '従士'), 'chapel')
@@ -181,7 +181,7 @@ test('22A　画面に入っても断面のない個体と消えた炎は描画�
   }
 })
 
-test('22A　砦の背景を再利用する間も門の開閉を保ち、支えた一枚だけを数える', () => {
+test('砦の背景を再利用する間も門の開閉を保ち、支えた一枚だけを数える', () => {
   vi.stubEnv('MODE', 'measure')
   try {
     const scene = crowd(start(valley518(), 518, '従士'), 'fort')

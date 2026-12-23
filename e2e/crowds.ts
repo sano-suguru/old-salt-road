@@ -13,7 +13,7 @@ function shift(a: Actor, u: number, v: number) {
   a.home = pos(a)
 }
 
-// 22・22A節の負荷配置。手前の路上を埋め、戸と壁には重ねない。
+// 負荷テストでは手前の道路に敵を配置し、ドアと壁には重ねない。
 // 既存の個体を移し、検査終了時も同じIDで読み出せることを確かめる。
 export function crowd(g: Game, place: Place) {
   const [x, y, total] = places[place]
@@ -49,7 +49,7 @@ export function crowd(g: Game, place: Place) {
     beasts.push(find('黒騎士'), find('ワイバーン'))
     shift(find('ワイバーン'), 1488, 392)
     latch = g.props.find((b) => b.kind === 'facility' && b.name === '城門')!
-    // 柱で支えた製品と同寸の一枚。群れの外で、板戸と同じ画面に収める。
+    // 柱で支えた製品と同寸の一枚。群れの外で、木製ドアと同じ画面に収める。
     const post = add('post', plans.post.name, -6, 0, postWidth, postWidth)
     post.hp = plans.post.hp
     roof = add('roof', plans.roof.name, -5.5, 0.5, 1, 1)

@@ -85,7 +85,7 @@ export function exposure(record?: RecordPair) {
   const drift = movement()
   const turns = orbit()
   const spear = canvas.toDataURL().split(',')[1]!
-  // P05 同じ時刻・同じカメラで、落水音や足音の有無だけを変えた差分を採る。
+  // 同じ時刻・同じカメラで、落水音や足音の有無だけを変えた差分を採る。
   g.weather = '雨'
   g.tick = 90
   const spout = g.props.find((b) => b.name === '教会の雨樋')!

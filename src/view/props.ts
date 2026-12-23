@@ -67,7 +67,7 @@ function wall(p: Paint, b: Prop, home: House | undefined, cut: boolean) {
       top: rail ? 0.82 : low ? 0.36 : 2.08,
     }
     if (b.open) {
-      // 板戸は閉めたときと同じ板と金具。蝶番を中心に内側へ回す。
+      // 木製ドアは閉めたときと同じ板と金具。蝶番を中心に内側へ回す。
       if (vertical) imprint(p, leaf, x + d / 2, y - d / 2, 0.05, 0, size)
       else imprint(p, leaf, x - d / 2, y - d / 2, 0.05, -Math.PI / 2, size)
     } else {

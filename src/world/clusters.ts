@@ -9,7 +9,7 @@ import { gatheringVersion, villageVersion } from './version'
 
 export type Group = { center: Pos; members: Actor[] }
 const districtKeys = ['A', 'B', 'C', 'D', 'E', 'F'] as const
-// 08B・14。群れの一人ずつの昼の視野を半径14mの円で包む。門や塀が壊れても重ならない。
+// 群れの一人ずつの昼の視野を半径14mの円で包む。門や塀が壊れても重ならない。
 function apart(point: Pos, others: Group[]) {
   return others.every((g) =>
     g.members.every(
@@ -96,7 +96,7 @@ export function checkClusters(groups: Group[]) {
   }
 }
 
-// 14。戸の外の一点から見たときに、屋内と通りの全員が一列に重ならないよう
+// 戸の外の一点から見たときに、屋内と通りの全員が一列に重ならないよう
 // 土間の続き、軒先、壁の陰へ振り分ける。内側・向かいの戸が騒がしいほど脇へ寄る。
 function placements(h: House, busy: number, draw: number): [number, number][] {
   const side = h.w / 2 + 1.15

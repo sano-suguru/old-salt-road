@@ -79,7 +79,7 @@ it('従士が石橋を渡り、教会の正門を内側から閉めて鐘楼か�
 // OSR_TOUR=1。全職で同じ橋を渡り、修道騎士は移設後の保存から鐘を聞いて起きるまで進める。
 for (const job of ['従士', '弓兵', '修道騎士', '工兵'] as const)
   it.runIf(process.env.OSR_TOUR === '1')(
-    '04・09・11A　' + job + 'が教会で食べて布を洗い、寝台を安全な所へ移して休む',
+    job + 'が教会で食べて布を洗い、寝台を安全な所へ移して休む',
     () => {
       const { g, p, go } = enterChurch(job)
       const part = (id: string) => g.props.find((b) => b.id === id)!

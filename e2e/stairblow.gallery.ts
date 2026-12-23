@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('21A　銅山で手斧を上げたまま階段を通り、地上の遮蔽板を傷つけない', async ({ page }, info) => {
+test('銅山で手斧を上げたまま階段を通り、地上の遮蔽板を傷つけない', async ({ page }, info) => {
   const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
@@ -44,7 +44,7 @@ test('21A　銅山で手斧を上げたまま階段を通り、地上の遮蔽�
   await page.keyboard.down('e')
   await frame()
   await frame()
-  // 東を向く。長押しで一覧が開く直前の4刻で攻撃を開始。
+  // 東を向く。長押しで一覧が開く直前の4 tickで攻撃を開始。
   await page.mouse.click(776, 405)
   await frame()
   await page.keyboard.up('e')
