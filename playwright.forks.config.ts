@@ -7,6 +7,7 @@ export default defineConfig({
   timeout: 300000,
   testMatch: [
     'forks.gallery.ts',
+    'compass.gallery.ts',
     'clues.gallery.ts',
     'poacher.gallery.ts',
     'rookery.gallery.ts',

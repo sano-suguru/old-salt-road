@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { mapHeading } from '../src/view/direction'
 import { projection } from '../src/view/projection.ts'
 
 test('基準方位でX軸とY軸を別の向きに投影し、高さは画面上方へ伸ばす', () => {
@@ -49,4 +50,19 @@ test('4方位で単位軸の長さが異なり、4,356点の往復誤差が1 µm
   }
   expect(count).toBe(4356)
   expect(maxError).toBeLessThan(1e-6)
+})
+
+test.each([
+  [30, '北北西'],
+  [120, '西南西'],
+  [210, '南南東'],
+  [300, '東北東'],
+] as const)('06・19A　方位 %i° の地図で %s の矢印は画面奥の移動と重なる', (angle, name) => {
+  const guide = mapHeading(angle)
+  expect(guide.name).toBe(name)
+  for (const scale of [12, 16, 24]) {
+    const v = projection(angle, scale).project(Math.cos(guide.turn), Math.sin(guide.turn), 0)
+    expect(v.x).toBeCloseTo(0, 10)
+    expect(v.y).toBeLessThan(0)
+  }
 })
