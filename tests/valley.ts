@@ -4,7 +4,7 @@ import { checkCorners } from './corners'
 import { checkRations } from './rations'
 import { pick, checkOrchards } from './gather'
 import { actions } from '../src/game/life'
-import { parish } from './parish'
+import { checkKeys, parish } from './parish'
 import assert from 'node:assert/strict'
 import { accessible, transfer } from '../src/game/inventory'
 import { start, targets } from '../src/game/simulation'
@@ -181,7 +181,8 @@ export function checkValley(count: number) {
         ),
       )
       const near = checkCorners(g, seed, raids)
-      if (count > 3) local.collect(g, raids, metrics.water, near)
+      checkKeys(g)
+      local.collect(g, raids, metrics.water, near)
       for (const area of population) {
         const village = groups.filter((q) => region(q.center) === area.id)
         const sites = facilities.filter((q) => region(q.center) === area.id)

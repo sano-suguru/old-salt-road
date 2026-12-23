@@ -1,7 +1,32 @@
 import assert from 'node:assert/strict'
 import type { House, Land, Pos, Prop } from '../src/game/model'
-import { blocked, barrier, gap } from '../src/world/space'
-import { at } from '../src/world/terrain'
+import { checkChurch } from '../src/world/approach'
+import { blocked, barrier, gap, inside } from '../src/world/space'
+import { at, water } from '../src/world/terrain'
+
+// 16・26・27節。装飾を含む完成地形で、施療棟の鍵と地下の錠が残り、
+// 正門から入って鍵を取り、予備庫を開け、別の出口も使えるかを再探索する。
+export function checkKeys(g: Land) {
+  const gate = g.props.find((p) => p.id === 'D-store')
+  assert(
+    gate?.kind === 'door' &&
+      gate.floor === -1 &&
+      gate.hp > 0 &&
+      !gate.open &&
+      gate.barred &&
+      gate.keyId === 'D-store-key',
+    '予備庫の錠がない',
+  )
+  const shelf = g.props.find((p) => p.id === 'D-keeper')
+  assert(
+    shelf?.kind === 'shelf' &&
+      shelf.floor === 0 &&
+      inside(g, shelf)?.name === '施療棟' &&
+      shelf.items.some((s) => s.item === 'key' && s.id === gate.keyId && s.count === 1),
+    '鍵番の棚に予備庫の鍵がない',
+  )
+  checkChurch(g)
+}
 
 // 16節。村の予備包帯と二つの渡河地点。短い日常検査用の初動探索とは分ける。
 // 0.5m格子の斜め両脇を確認。最短距離を変えずに候補を絞るため、矩形までの直線距離を下界にする。
@@ -27,7 +52,7 @@ function distances(g: Land, target: Prop, { cost, flag }: ReturnType<typeof grid
     if (!flag[i]) flag[i] = blocked(g, point(i)) ? -1 : 1
     return flag[i] > 0
   }
-  function walk(from: Pos, goal: Pos | Prop) {
+  function walk(from: Pos, goal: Pos | Prop, name = '村の収納か渡河点') {
     const start = center + 2 * (from.x - g.spawn.x) + 2 * (from.y - g.spawn.y) * stride
     const object = 'kind' in goal ? goal : undefined
     // 斜め移動と縦横だけの格子。通行地図は一度だけ作り、各区間で共有する。
@@ -81,11 +106,19 @@ function distances(g: Land, target: Prop, { cost, flag }: ReturnType<typeof grid
           queue[n] = node
         }
     }
-    throw new Error('村の収納か渡河点に届かない ' + goal.x + ',' + goal.y)
+    throw new Error(name + 'に届かない ' + goal.x + ',' + goal.y)
   }
-  // 渡河地点の中心を経由して同じ教会正門前へ。岸に戻る経路はどちらも探索対象。
-  const via = (p: Pos) => walk(g.spawn, p) + walk(p, at(588, 1508))
-  return { medicine: walk(g.spawn, target), bridge: via(at(561, 1510)), ford: via(at(561, 1540)) }
+  const medicine = walk(g.spawn, target)
+  // 村と教会の間で必ず横切る一列を、測る渡河路だけに絞る。
+  // もう一方の岸から中心に寄って引き返す迂回と、斜めのすり抜けも許さない。
+  const via = (crossing: 'bridge' | 'ford', y: number) => {
+    const name = crossing === 'bridge' ? '石橋' : '浅瀬'
+    const p = at(561, y)
+    for (let i = stride / 2 + 2 * (p.x - g.spawn.x); i < size; i += stride)
+      flag[i] = water(p.x, point(i).y, g.template, g.generatorVersion) === crossing ? 0 : -1
+    return walk(g.spawn, p, name) + walk(p, at(588, 1508), name + '経由で教会')
+  }
+  return { medicine, bridge: via('bridge', 1510), ford: via('ford', 1540) }
 }
 
 type Damage = { intact: number; moved: number; raid: number }
@@ -106,9 +139,9 @@ export function parish() {
     ford: [] as number[],
   }))
   let sheet: ReturnType<typeof grid> | undefined
-  function collect(g: Land, raids: House[], water: number, near: ReadonlySet<House>) {
+  function collect(g: Land, raids: House[], wellDistance: number, near: ReadonlySet<House>) {
     const m = metrics[g.template!]!
-    m.water.push(water)
+    m.water.push(wellDistance)
     assert(
       raids.every((h) => h.history === 'raid'),
       '被害の中心が無傷',
