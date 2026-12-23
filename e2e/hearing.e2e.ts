@@ -6,6 +6,8 @@ test('雨の浅瀬で足を止め、屋根の下で戸越しに鉄輪を聞く',
   await page.goto('/e2e/frames.ts')
   const report = await page.evaluate(async () => {
     const { listen, unlock } = await import('../src/view/audio.ts')
+    const { loadRecordings } = await import('../src/view/samples.ts')
+    if (!(await loadRecordings())) throw Error('録音を読めない')
     const { savedVillage } = await import('../tests/saveFixture.ts')
     const { step } = await import('../src/game/simulation.ts')
     const { sound } = await import('../src/game/model.ts')
@@ -110,6 +112,8 @@ test('近づく死者と巡回する軍馬の足運びを聞き、敵の聴覚�
   await page.goto('/e2e/frames.ts')
   const result = await page.evaluate(async () => {
     const { listen, unlock } = await import('../src/view/audio.ts')
+    const { loadRecordings } = await import('../src/view/samples.ts')
+    if (!(await loadRecordings())) throw Error('録音を読めない')
     const { savedVillage } = await import('../tests/saveFixture.ts')
     const { step } = await import('../src/game/simulation.ts')
     const { record, encode } = await import('./record.ts')

@@ -36,6 +36,7 @@
 | 住民と物語             | `pnpm test tests/folk.test.ts tests/ending.test.ts` で住民の会話、危険な晩と灯の結果、起き上がり、エルゼの書き置き、最後の蜜蝋の三つの使い道を検証します。`pnpm test:e2e ending.e2e.ts` で前文、結末の文章、同じ世界への復帰を確認します。                |
 | 飛行AI                 | [ワイバーンの急降下攻撃](../src/game/flight.ts)では、攻撃予告中に屋根や壁が進路を遮ると追尾を停止します。`pnpm test tests/roofline.test.ts tests/flight.test.ts` でガーゴイルの帰還時のパスファインディングと飛行高度に応じたドアの開閉判定を検証します。 |
 | 攻撃予告の字幕と効果音 | `pnpm test:look ropecho.gallery.ts` で、堤防でのロード後に敵の攻撃予告字幕が重複しないことと、攻撃のキャンセル後に予約済みの効果音が再生されないことを確認します。                                                                                        |
+| 録音と環境音           | `pnpm test:e2e recordings.e2e.ts` で録音の取得に失敗した時の合成音と予告の音量を、`pnpm test:look soundscape.gallery.ts` で全効果音と6場面の音割れを確認します。聞こえ方は録音を人が聞いて判断します。                                                    |
 | 照準と建築             | `pnpm test:sight` で配布版から4方向×3倍率で射撃します。`pnpm test tests/build.test.ts` で支柱の破壊とロード後の崩落判定を確認します。                                                                                                                     |
 | 所有権と復旧           | `pnpm test tests/ownership.test.ts tests/save.test.ts` と `pnpm test:e2e save.e2e.ts resume.e2e.ts` で、アイテムの重複、容量不足、タブ切り替え、WebGLコンテキストの復旧を検証します。                                                                     |
 | 描画                   | `pnpm test:proof` で内部画像とUI合成前の出力を比較します。整数倍拡大、余白の入力、低速移動、カメラ回転、雨の遮蔽、エフェクト、GPU復旧を確認します。                                                                                                       |

@@ -1,6 +1,9 @@
 import { breastplate, bounces } from './clatter'
+import { recordings, type ClipName } from './samples'
+import { omens, voicing, type Footing, type Layer } from './voicing'
 
-// 聞こえる音だけを合成する。乱数列は音源バッファに閉じ、ゲームの抽選は進めない。
+// 録音を鳴らし、読み込みが済むまでは合成音で代替する。
+// 合成に使う乱数列は音源バッファに閉じ、ゲームの抽選は進めない。
 const beds = new WeakMap<BaseAudioContext, AudioBuffer>()
 export function noise(ctx: BaseAudioContext) {
   let buffer = beds.get(ctx)
@@ -59,8 +62,6 @@ export function weatherBed(ctx: BaseAudioContext) {
   return source
 }
 
-export type Footing = 'earth' | 'mud' | 'wood' | 'stone'
-
 const fadeSeconds = 0.012
 type Voice = {
   until: number
@@ -118,6 +119,21 @@ export class Voices {
   }
 }
 
+// 音だけに使う乱数。シミュレーションの抽選とは独立させる。
+let fate = 0x2c1b
+function chance() {
+  fate = (Math.imul(fate, 1664525) + 1013904223) >>> 0
+  return fate / 4294967296
+}
+const recent = new Map<ClipName, number>()
+// 直前と同じ録音を続けて使わない。
+function pick(name: ClipName, takes: AudioBuffer[]) {
+  let i = Math.floor(chance() * takes.length)
+  if (i === recent.get(name)) i = (i + 1) % takes.length
+  recent.set(name, i)
+  return takes[i]!
+}
+
 export function playEffect(
   ctx: BaseAudioContext,
   output: AudioNode,
@@ -127,6 +143,8 @@ export function playEffect(
   surface: Footing = 'earth',
   impact = 0,
   muffled = false,
+  // 個体ごとの声の高さ
+  timbre = 1,
 ): (Voice & { pan: AudioParam }) | undefined {
   if (level <= 0) return undefined
   const at = ctx.currentTime
@@ -134,17 +152,77 @@ export function playEffect(
   let until = at
   const side = ctx.createStereoPanner()
   side.pan.value = pan
+  const bank = recordings()
   let destination = output
   if (muffled) {
     // 閉じた戸や壁を回った音は高域が落ちる。半径と音量の距離減衰は共有の音路判定に任せる。
-    const panel = ctx.createBiquadFilter()
-    panel.type = 'lowpass'
-    panel.frequency.value = 1600
-    panel.Q.value = -3
-    panel.connect(output)
-    destination = panel
+    // 録音は高域の割合が大きいので、急な傾きで切る。
+    for (let i = 0; i < (bank ? 2 : 1); i++) {
+      const panel = ctx.createBiquadFilter()
+      panel.type = 'lowpass'
+      panel.frequency.value = bank ? 1200 : 1600
+      panel.Q.value = -3
+      panel.connect(destination)
+      destination = panel
+    }
+  }
+  const layers = bank && voicing(name, surface, impact)
+  if (layers) {
+    // 遠い音ほど高域が落ちる。予告は離れていても方向が分かる高さまで残す。
+    const air = ctx.createBiquadFilter()
+    air.type = 'lowpass'
+    air.frequency.value = Math.min(
+      ctx.sampleRate / 2,
+      (omens[name] ? 5200 : 2600) + 15000 * level * level,
+    )
+    air.connect(destination)
+    destination = air
   }
   side.connect(destination)
+  // 予告は毎回同じ音だと分かるように、揺らぎを小さくする。
+  // 鐘と鈴は、同じ物を打つ限り音高が変わらない。
+  const sway = omens[name] ? 0.015 : /[鐘鈴]/.test(name) ? 0 : 0.05
+  const drift = timbre * (1 + (chance() * 2 - 1) * sway)
+  // 予告は環境音と打撃より前に出す。
+  const loud =
+    level * (omens[name] ? 1.3 : 1) * 10 ** (((chance() * 2 - 1) * (omens[name] ? 0.5 : 1.5)) / 20)
+  function strike(layer: Layer, takes: AudioBuffer[]) {
+    const source = ctx.createBufferSource()
+    source.buffer = layer.only === undefined ? pick(layer.clip, takes) : takes[layer.only]!
+    const rate = (layer.rate ?? 1) * drift
+    source.playbackRate.value = rate
+    let signal: AudioNode = source
+    for (const [type, frequency] of [
+      ['lowpass', layer.low],
+      ['highpass', layer.high],
+    ] as const) {
+      if (!frequency) continue
+      const filter = ctx.createBiquadFilter()
+      filter.type = type
+      filter.frequency.value = frequency
+      signal.connect(filter)
+      signal = filter
+    }
+    const gain = ctx.createGain()
+    const start = at + (layer.at ?? 0)
+    const natural = source.buffer.duration / rate
+    const length = Math.min(natural, layer.length ?? natural)
+    const amplitude = layer.gain * loud
+    const attack = Math.min(layer.attack ?? 0, length / 2)
+    if (attack) {
+      gain.gain.setValueAtTime(0, start)
+      gain.gain.linearRampToValueAtTime(amplitude, start + attack)
+    } else gain.gain.setValueAtTime(amplitude, start)
+    if (length < natural) {
+      gain.gain.setValueAtTime(amplitude, start + Math.max(attack, length * 0.7))
+      gain.gain.linearRampToValueAtTime(0, start + length)
+    }
+    signal.connect(gain).connect(side)
+    source.start(start)
+    source.stop(start + length)
+    sources.push(source)
+    until = Math.max(until, start + length)
+  }
   let noiseOffset = (at * 31) % 2
   function envelope(
     source: AudioScheduledSourceNode,
@@ -257,7 +335,8 @@ export function playEffect(
       rub(1880, 510, 0.095, 0.39, t, 0.016)
     }
   }
-  if (name === '大きな羽音') {
+  if (layers) for (const layer of layers) strike(layer, bank.clips[layer.clip])
+  else if (name === '大きな羽音') {
     rub(495, 87, 0.63, 0.84, 0, 0.17)
     tone(72, 34, 0.47, 0.12, 0.071, 0.114)
     rub(1930, 720, 0.55, 0.24, 0.062, 0.096)

@@ -12,6 +12,8 @@ test('雨の納屋で松明を左手に持ち、軒から灯だけを出し入�
   await page.goto('/')
   const audio = await page.evaluateHandle(async () => {
     const { record, encode } = await import('../e2e/record.ts')
+    const { loadRecordings } = await import('../src/view/samples.ts')
+    if (!(await loadRecordings())) throw Error('録音を読めない')
     const { ctx } = record(2)
     ctx.resume = () => Promise.resolve()
     return { ctx, encode }
