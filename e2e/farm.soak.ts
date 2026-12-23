@@ -63,11 +63,11 @@ test('27節　四方位・三倍率・二品質を切替えながら60分間歩�
   await expect(page.locator('#hud')).toBeVisible({ timeout: 60000 })
   expect(await page.evaluate(() => 'road' in window)).toBe(false)
   await page.mouse.move(640, 360)
-  async function snapshot() {
+  async function exported() {
     const got = page.waitForEvent('download', { timeout: 60000 })
     await click('書き出す')
     const file = await (await got).path()
-    return parse(readFileSync(file, 'utf8'))
+    return readFileSync(file, 'utf8')
   }
   let elapsed = 0,
     round = 0,
@@ -137,7 +137,7 @@ test('27節　四方位・三倍率・二品質を切替えながら60分間歩�
     }
     elapsed += performance.now() - begun
     await page.keyboard.press('Escape')
-    const state = await snapshot()
+    const state = parse(await exported())
     expect(state.player.hp).toBeGreaterThan(0)
     expect(state.tick).toBeGreaterThan(tick)
     const here = pos(state.player)
@@ -166,16 +166,33 @@ test('27節　四方位・三倍率・二品質を切替えながら60分間歩�
   }
   await page.screenshot({ path: info.outputPath('finish.png') })
   await page.keyboard.press('Escape')
+  // 再開した時点では世界が進む。直前の確定状態を停止画面と保存枠から一度ずつ書き出す。
+  const paused = await exported()
   await click('保存してタイトルへ')
+  await click('世界を選ぶ')
+  const stored = await exported()
+  expect(stored === paused, '最後の停止時と読み直した世界が一致する').toBe(true)
+  await click('戻る')
   await click('続きから')
   await expect(page.locator('#hud')).toBeVisible({ timeout: 60000 })
   await page.keyboard.press('Escape')
-  const saved = await snapshot()
-  expect(saved.tick).toBeGreaterThanOrEqual(tick)
+  const saved = parse(await exported())
+  const stopped = parse(paused).tick
+  expect(stopped).toBeGreaterThanOrEqual(tick)
+  expect(saved.tick).toBeGreaterThanOrEqual(stopped)
   expect(saved.seed).toBe(518)
   expect(errors).toEqual([])
   expect(changes).toBeGreaterThan(round / 2)
   expect(elapsed).toBeGreaterThanOrEqual(duration)
   if (laps >= 24) expect(views.size).toBe(24)
-  console.log({ elapsed, tick, round, changes, views: views.size })
+  console.log({
+    elapsed,
+    tick,
+    round,
+    changes,
+    views: views.size,
+    stopped,
+    bytes: Buffer.byteLength(stored),
+    resumed: saved.tick,
+  })
 })
