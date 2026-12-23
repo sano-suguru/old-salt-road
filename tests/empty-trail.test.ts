@@ -65,7 +65,7 @@ test('見られた直後に階を変えても、最後の地点の捜索と帰�
   }
 })
 
-test('遠くで1時間休む。追跡を止めたトロールは、再び餌場へ入った人をまず警告する', () => {
+test('遠くでうたた寝する。追跡を止めたトロールは、再び餌場へ入った人をまず警告する', () => {
   const { g, a } = pursuit('トロール')
   ticks(g, 1)
   expect(a.windup).toBe(60)
@@ -82,7 +82,7 @@ test('遠くで1時間休む。追跡を止めたトロールは、再び餌場�
   addProp(g, bed)
   Object.assign(g.player, pos(bed))
   actions(g, bed)
-    .find((o) => o.name === '1時間休む')!
+    .find((o) => o.name === 'うたた寝する')!
     .start()
   expect(g.player.rest).toBe(4500)
   ticks(g, 4500)

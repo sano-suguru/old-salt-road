@@ -69,7 +69,7 @@ for (const [site, vehicle] of [
       await photo('start')
       await expect(page.locator('#prompt')).toContainText(vehicle + 'を直す')
       await press('e')
-      await expect(page.locator('#menu')).toContainText(vehicle + '　要補修')
+      await expect(page.locator('#menu')).toContainText(vehicle + '　壊れている')
       await frames(1)
       await photo('repair')
       await click('中身を見る')
@@ -77,9 +77,6 @@ for (const [site, vehicle] of [
       await flint.click({ modifiers: ['Shift'] })
       const hold = page.locator('.bag-lists section').nth(2)
       await expect(hold).toContainText('火打ち道具')
-      await expect(hold).toContainText(
-        boat ? '1 / 24 枠　0.15 kg / 100 kg' : '2 / 16 枠　3.15 kg / 60 kg',
-      )
       await frames(1)
       await photo('load')
       await press('Escape')
@@ -88,7 +85,7 @@ for (const [site, vehicle] of [
       await frames(1)
       await expect(page.locator('#progress')).toContainText(vehicle + 'を直す')
       await frames((boat ? 75 : 90) - 1)
-      await expect(page.locator('#notice')).toContainText('耐久 60 / 60')
+      await expect(page.locator('#notice')).toContainText(vehicle + 'を直した')
       await menu()
       await click(boat ? '舟に乗る' : '荷車を握る')
       await move(boat)

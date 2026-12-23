@@ -215,7 +215,7 @@ test('窓枠を挟む時だけ寝具を使わず、直前と読込後の帰還�
   expect(options()).toEqual(['窓越しには使えない'])
   // 板を割っても窓枠は残る。枠そのものが失われた保存では遮らない。
   frame.hp = 0
-  expect(options()).toContain('1時間休む')
+  expect(options()).toContain('うたた寝する')
   frame.hp = 24
   Object.assign(loaded.player, room)
   expect(inside(loaded, loaded.player)?.id).toBe(house.id)
@@ -277,7 +277,7 @@ test('建て直しを終える前に荷車が来たら材料を残し、故障�
   addProp(g, panel)
   const restore = () =>
     maintenance(g, panel)
-      .find((o) => o.name.includes('板戸を新設'))!
+      .find((o) => o.name.includes('板戸を新しく付ける'))!
       .start()
   const parked = pos(cart)
   relocate(g, cart, { ...parked, x: parked.x - 0.2 })

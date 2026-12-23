@@ -112,7 +112,7 @@ if (process.env.OSR_REVISIT) {
           await page.clock.fastForward(135)
           await page.keyboard.up('a')
         } else await page.clock.fastForward(16)
-        await expect(page.locator('#clock')).toHaveText(title + '　' + source.weather)
+        await expect(page.locator('#hud')).not.toContainText(title)
         await expect(page.locator('#world')).toHaveAttribute(
           'aria-label',
           RegExp(place + '　' + name),

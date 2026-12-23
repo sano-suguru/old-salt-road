@@ -123,7 +123,7 @@ test('西の板道から水車を直し、挽き上がった粉を取り出す',
   await page.mouse.wheel(0, -100)
   await page.clock.fastForward(135)
   await expect(page.locator('#prompt')).toContainText('水車')
-  await operate('水車を直す · 板1 釘2 · 8秒')
+  await operate('水車を直す · 板1 釘2　少しかかる')
   await wait(240)
   const repaired = await page.evaluate(() => [
     window.road.props.find((b) => b.name === '水車')?.stage,
@@ -131,7 +131,7 @@ test('西の板道から水車を直し、挽き上がった粉を取り出す',
   ])
   expect(repaired[0], String(repaired)).toBe(1)
   await page.screenshot({ path: info.outputPath('idle.png') })
-  await operate('穀物2を粉2に挽く · 10分')
+  await operate('穀物2を粉2に挽く　しばらくかかる')
   await wait(375)
   await page.screenshot({ path: info.outputPath('running.png') })
   await wait(375)

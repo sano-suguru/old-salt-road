@@ -224,7 +224,7 @@ test('村案や登録品、突進の破損を取込時に検出し、前の世�
     await expect(page.getByRole('button', { name: '続きから' })).toBeDisabled()
   }
   await reject(JSON.stringify({ ...old, template: 3 }), '村の地形')
-  await reject(badQuick, '登録品')
+  await reject(badQuick, 'ショートカット')
   const damaged: Game = JSON.parse(source)
   const horse = damaged.actors.find((a) => a.name === '首のない軍馬')!
   horse.combat = { ...horse.combat, dash: -2 }
@@ -233,7 +233,7 @@ test('村案や登録品、突進の破損を取込時に検出し、前の世�
   await expect(page.getByRole('button', { name: '続きから' })).toBeEnabled({ timeout: 20000 })
   await damageNext(page, badQuick)
   await click(page, '続きから')
-  await expect(menu).toContainText('保存データの登録品が不正です')
+  await expect(menu).toContainText('保存データのショートカットが不正です')
   await expect(page.locator('#hud')).toBeHidden()
   await page.screenshot({ path: info.outputPath('quick-offer.png') })
   await click(page, '前の世代を開く')
@@ -241,7 +241,7 @@ test('村案や登録品、突進の破損を取込時に検出し、前の世�
   await page.keyboard.press('1')
   await expect(page.locator('#notice')).toHaveText('水を一口飲んだ')
   await page.keyboard.press('Tab')
-  await expect(page.locator('.bag-quick button small')).toHaveText(['3口', '1食', '1枚', '未携行'])
+  await expect(page.locator('.bag-quick button small')).toHaveText(['水', '×1', '×1', 'なし'])
   await page.screenshot({ path: info.outputPath('quick-restored.png') })
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')

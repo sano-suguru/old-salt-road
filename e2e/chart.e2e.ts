@@ -77,7 +77,7 @@ test('農家で休み、家と地下に別々の印を付ける。別階から�
     await click(name)
   }
   await action('ここを帰還先にする')
-  await action('1時間休む')
+  await action('うたた寝する')
   await page.keyboard.press('m')
   await expect(page.locator('.map-live')).toContainText('休息中')
   const sheet = page.locator('.map canvas')

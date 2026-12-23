@@ -10,7 +10,8 @@ import {
 } from './machinery'
 import { weatherVersion } from '../world/version'
 import { reserve, samePayment, type Cost, type Portion } from './inventory'
-import { clock, ticksPerHour, warningTicks, skyClock, interval } from './sky'
+import { ticksPerHour, skyClock, interval } from './sky'
+import { effort, heft, until } from './wording'
 import { changed } from '../world/district'
 import { blowing, inSteam, vent, warm } from './heat'
 import { covered, dripTicks, outlet } from '../world/rain'
@@ -51,6 +52,7 @@ import { advanceVillage, isThreat, residentActions } from './village'
 const hour = 3600
 const day = 24 * hour
 const clamp = (x: number) => Math.max(0, Math.min(100, x))
+export const restNames: Record<number, string> = { 1: 'うたた寝する', 3: '少し眠る', 6: '眠る' }
 type Target = Actor | Prop
 export type Option = {
   name: string
@@ -69,8 +71,6 @@ type Choice = {
 }
 const choice = (name: string, run: () => void): Choice => ({ name, run })
 const hint = (g: Game, message: string) => choice(message, () => notify(g, message))
-const duration = (until: number, g: Game) =>
-  `あと約${Math.max(1, Math.ceil((until - g.time) / 60))}分`
 function inReach(g: Game, p: Target) {
   if (('kind' in p ? gap(g.player, p) : distance(g.player, p)) > 1.5) return false
   const obstruction = barrier(g, g.player, p, 'sight')
@@ -81,9 +81,6 @@ function inReach(g: Game, p: Target) {
 function forecast(g: Game) {
   const period = interval
   const at = skyClock(g.time)
-  if (!((at + warningTicks) % period)) {
-    if (g.player.floor === 0) notify(g, '風向きが変わった')
-  }
   if (!(at % period)) {
     const draw = worldRoll(g.seed, {
       version: weatherVersion,
@@ -93,11 +90,6 @@ function forecast(g: Game) {
       index: at / period,
     })
     const weather = draw < 0.5 ? '晴れ' : draw < 0.8 ? '雨' : '霧'
-    if (weather !== g.weather && g.player.floor === 0)
-      notify(
-        g,
-        weather === '雨' ? '雨が降り始めた' : weather === '霧' ? '霧が出てきた' : '空が晴れた',
-      )
     const startsRaining = weather === '雨' && g.weather !== '雨'
     g.weather = weather
     // 雨の降り始めだけ同じ終了時刻で消火を再判定し、暖かさや休息を次の更新に持ち越さない。
@@ -290,7 +282,7 @@ export function harvestLoad(p: Prop) {
   const [item, count] = gather[p.kind]!
   const info = description(item)
   const hands = info.both ? '・両手' : ''
-  return `${p.name}　${info.name}×${count}　${(info.grams * count) / 1000} kg${hands}`
+  return `${p.name}　${info.name}×${count}${heft(info.grams * count) && '　' + heft(info.grams * count)}${hands}`
 }
 
 // 収穫できる日と時刻を知らせる。収穫できるようになったら案内を消す。
@@ -298,7 +290,9 @@ export function harvestHint(g: Game, p: Prop) {
   if (!p.ready || p.ready <= g.time || p.hp <= 0) return undefined
   if (p.kind !== 'fish' && p.kind !== 'field' && (!gather[p.kind] || p.name === '流木'))
     return undefined
-  return p.name + '　次は' + clock(p.ready) + 'ごろ'
+  const when = until(p.ready, g.time)
+  if (p.kind === 'fish') return p.name + '　まだ軽い'
+  return p.name + (p.kind === 'field' ? '　実るのは' : '　次に採れるのは') + when
 }
 function waterField(g: Game, p: Prop) {
   p.stage = 2
@@ -321,7 +315,7 @@ function crop(g: Game, p: Prop): Choice[] {
       ]
     if (p.stage === 1)
       return [
-        choice('畑に水をやる · 一口', () => {
+        choice('畑に水をやる', () => {
           if (!exchange(g, { water: 1 }, {})) return
           waterField(g, p)
           notify(g, '畑を潤した。二日で実る')
@@ -358,7 +352,8 @@ function timed(
   order?: { take: Cost; give: Cost; ground?: boolean },
   tool?: Stack,
 ) {
-  const task = choice(`${name} · ${seconds}秒`, () => {
+  const pace = effort(seconds)
+  const task = choice(name + (pace && '　' + pace), () => {
     const commit = order ? reserve(g, order.take, order.give, !!order.ground) : () => true
     if (!commit) return
     begin(g, name, seconds, (end) => {
@@ -377,8 +372,7 @@ function timed(
 }
 function repair(g: Game, p: Prop, name: string, seconds: number, cost: Record<string, number>) {
   const hammer = toolFor(g, 'mallet')
-  if (!hammer)
-    return choice(name + ' · ' + seconds + '秒　金槌が必要', () => notify(g, '金槌が必要'))
+  if (!hammer) return choice(name + '　金槌が必要', () => notify(g, '金槌が必要'))
   return timed(
     g,
     p,
@@ -401,7 +395,7 @@ function machine(g: Game, p: Prop): Choice[] {
   if (!p.ready) {
     const task = saw ? '丸太1を板3に挽く' : loom ? '藁束2で布1を織る' : '穀物2を粉2に挽く'
     return [
-      choice(`${task} · 10分`, () => {
+      choice(task + '　しばらくかかる', () => {
         if (!exchange(g, saw ? { log: 1 } : loom ? { straw: 2 } : { grain: 2 }, {}, false, true))
           return
         p.ready = g.time + processTime
@@ -410,7 +404,7 @@ function machine(g: Game, p: Prop): Choice[] {
       }),
     ]
   }
-  if (p.ready > g.time) return [hint(g, `${p.name} · ${duration(p.ready, g)}`)]
+  if (p.ready > g.time) return [hint(g, p.name + 'はまだ動いている')]
   const item = saw ? 'plank' : loom ? 'cloth' : 'flour'
   const count = saw ? 3 : loom ? 1 : 2
   return [
@@ -441,17 +435,13 @@ function hoist(g: Game, p: Prop): Choice[] {
   if (!other) return [hint(g, '向こうの箱がない')]
   if (!p.stage && !other.stage)
     return [repair(g, p, '巻き上げ機を直す · 縄1 板2 釘4', 12, { rope: 1, plank: 2, nail: 4 })]
-  if (p.ready || other.ready) return [hint(g, `運搬中 · ${duration(p.ready ?? other.ready!, g)}`)]
+  if (p.ready || other.ready) return [hint(g, '箱はまだ動いている')]
   const weight = mass(p.items)
   const name = '向こうの箱に送る'
-  const reason = !weight
-    ? '箱が空だ'
-    : weight > liftGrams
-      ? `${weight / 1000} kg　上限を${(weight - liftGrams) / 1000} kg超える`
-      : ''
+  const reason = !weight ? '箱が空だ' : weight > liftGrams ? '重すぎて綱が動かない' : ''
   if (reason) return [{ name, reason, run: () => notify(g, reason) }]
   return [
-    choice(`${name} · ${weight / 1000} / ${liftGrams / 1000} kg · ${liftSeconds / 60}分`, () => {
+    choice(name, () => {
       p.ready = g.time + liftSeconds
       sound(g, p, '滑車', 8)
       notify(g, '箱が動き始めた')
@@ -528,7 +518,7 @@ function facility(g: Game, p: Prop): Choice[] {
           const bellows = facilities(g).find((b) => b.name === 'ふいご')
           if (bellows) bellows.stage = 0
           sound(g, p, '取水板', 6)
-          notify(g, p.open ? '炉が温まるまで30分' : '炉が冷えるまで30分')
+          notify(g, p.open ? '炉が、ゆっくり温まり始めた' : '炉が、ゆっくり冷え始めた')
         }),
       ]
     case '搬入口の横木': {
@@ -565,7 +555,7 @@ function facility(g: Game, p: Prop): Choice[] {
         }),
       ]
     case 'ふいご':
-      if (!forgeActive(g)) return [hint(g, '取水板を開け、朝八時から夕方四時までに戻ろう')]
+      if (!forgeActive(g)) return [hint(g, '取水板を開け、明るいうちに戻ろう')]
       return [
         timed(
           g,
@@ -803,7 +793,7 @@ function choices(g: Game, p: Target): Choice[] {
       return [
         ...(reason
           ? [{ name: '休む', reason, run: () => notify(g, reason) }]
-          : restHours.map((hours) => choice(`${hours}時間休む`, () => rest(g, p, hours)))),
+          : restHours.map((hours) => choice(restNames[hours]!, () => rest(g, p, hours)))),
         choice('ここを帰還先にする', () => {
           g.player.bed = p.id
           notify(g, '帰還先に決めた')

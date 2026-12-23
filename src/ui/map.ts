@@ -9,7 +9,7 @@ import { keyName } from './settings'
 import { mapHeading } from '../view/direction'
 import { noise } from '../view/palette'
 import { mapSymbols, region, type Game, type Pos, type Mark } from '../game/model'
-import { button, element, panel, row, area, clock } from './dom'
+import { button, element, panel, row, area } from './dom'
 import './map.css'
 
 // 同じ版木を紙面と凡例の両方に使う。原点が中心、幅20。
@@ -27,10 +27,10 @@ const seals = {
 }
 type Seal = keyof typeof seals
 type Pin = Pos & { name: string; icon: Seal }
-const rust = '#9f311c'
-const teal = '#18484c'
-const paper = '#f4dfb0'
-const sepia = '#5c402c'
+const rust = '#7d2416'
+const teal = '#26322f'
+const paper = '#b3a077'
+const sepia = '#3b2a1e'
 
 const glyphs = new Map<Seal, Path2D>()
 function stampIcon(
@@ -220,11 +220,11 @@ export function map(g: Game, close: () => void, angle: () => number) {
         pen.beginPath()
         for (const v of road.points) pen.lineTo(mapX(v), mapY(v))
         pen.lineWidth = Math.max(1, k * (road.cart ? 2.1 : 1))
-        pen.strokeStyle = road.cart ? '#a47848' : '#c39860'
+        pen.strokeStyle = road.cart ? '#75573a' : '#8a6d48'
         pen.stroke()
         if (road.cart) {
           pen.lineWidth = Math.max(0.4, k * 1.4)
-          pen.strokeStyle = '#e0bb80'
+          pen.strokeStyle = '#a18b62'
           pen.stroke()
         }
       }
@@ -234,10 +234,10 @@ export function map(g: Game, close: () => void, angle: () => number) {
         const u = mapX(b) - w / 2,
           v = mapY(b) - h / 2
         if (u + w < 0 || u > width || v + h < 0 || v > height) continue
-        pen.fillStyle = b.w < 1 ? sepia : '#877258'
+        pen.fillStyle = b.w < 1 ? sepia : '#5e4d3b'
         pen.fillRect(u, v, w, h + 0.2)
         if (k < 2 || b.w < 1) continue
-        pen.strokeStyle = '#e5cb9c'
+        pen.strokeStyle = '#a8946b'
         pen.lineWidth = 1
         pen.beginPath()
         for (let j = 4; j < h - 2; j += 5) {
@@ -266,7 +266,7 @@ export function map(g: Game, close: () => void, angle: () => number) {
             let i = start + 1
             while (i < end && water(i + 0.5, j + 0.5, g.template) === kind) i++
             if (kind) {
-              pen.fillStyle = kind === 'bridge' ? sepia : kind === 'ford' ? '#93b5ab' : '#5c9390'
+              pen.fillStyle = kind === 'bridge' ? sepia : kind === 'ford' ? '#66716a' : '#3f504e'
               pen.fillRect(
                 width / 2 + (start - origin.x) * k,
                 height / 2 + (j - origin.y) * k,
@@ -308,9 +308,9 @@ export function map(g: Game, close: () => void, angle: () => number) {
           l = h.h * k,
           u = mapX(h) - w / 2,
           v = mapY(h) - l / 2
-        pen.fillStyle = '#a16b45'
+        pen.fillStyle = '#6d4630'
         pen.fillRect(u, v, w, l)
-        pen.fillStyle = '#bd875c'
+        pen.fillStyle = '#80593c'
         pen.fillRect(u, v, w, l * 0.5)
         pen.strokeStyle = sepia
         pen.lineWidth = 1
@@ -339,7 +339,7 @@ export function map(g: Game, close: () => void, angle: () => number) {
           !['stone', 'wall', 'door'].includes(wall.kind)
         )
           continue
-        pen.fillStyle = wall.kind === 'door' ? '#a26139' : sepia
+        pen.fillStyle = wall.kind === 'door' ? '#6e4028' : sepia
         pen.fillRect(
           mapX(wall) - (wall.w * k) / 2,
           mapY(wall) - (wall.h * k) / 2,
@@ -363,7 +363,7 @@ export function map(g: Game, close: () => void, angle: () => number) {
     if (changed) towns = undefined
     brush.save()
     if (reset) {
-      brush.fillStyle = '#d5bd90'
+      brush.fillStyle = '#96845f'
       brush.fillRect(0, 0, width, height)
     }
     brush.globalCompositeOperation = 'destination-out'
@@ -455,7 +455,7 @@ export function map(g: Game, close: () => void, angle: () => number) {
         pins.push({ ...b, icon: symbol })
       }
     }
-    ctx.font = 'bold 15px serif'
+    ctx.font = "16px 'Road Text'"
     ctx.lineJoin = 'round'
     const labels = [
       ...(p.floor === center.floor ? [{ u: x(p) - 8, v: y(p) - 8, w: 16, h: 16 }] : []),
@@ -507,7 +507,7 @@ export function map(g: Game, close: () => void, angle: () => number) {
         stampIcon(ctx, v.icon, x(v), y(v), v.icon === '破損' ? rust : teal, k < 3 ? 0.55 : 0.88)
     }
     ctx.fillStyle = sepia
-    ctx.font = 'bold 17px serif'
+    ctx.font = "16px 'Road Text'"
     ctx.save()
     ctx.translate(733, 67)
     ctx.strokeStyle = paper
@@ -516,7 +516,7 @@ export function map(g: Game, close: () => void, angle: () => number) {
     ctx.fillText('北', -8.5, -31)
     ctx.beginPath()
     ctx.arc(0, 0, 16, 0, Math.PI * 2)
-    ctx.fillStyle = '#f4dfb0bc'
+    ctx.fillStyle = '#b3a077bc'
     ctx.fill()
     ctx.strokeStyle = '#72503599'
     ctx.lineWidth = 1
@@ -529,7 +529,7 @@ export function map(g: Game, close: () => void, angle: () => number) {
       ctx.lineTo(-5, 0)
       ctx.lineTo(5, 0)
       ctx.closePath()
-      ctx.fillStyle = i === 0 ? '#9e311b' : sepia
+      ctx.fillStyle = i === 0 ? '#7d2416' : sepia
       ctx.fill()
       ctx.restore()
     }
@@ -605,7 +605,7 @@ export function map(g: Game, close: () => void, angle: () => number) {
       home.classList.toggle('broken', !!bed && !bed.hp)
       next.disabled = !g.marks.length
     }
-    const now = clock(g.time) + (p.rest ? '　休息中' : '')
+    const now = p.rest ? '休息中' : ''
     if (live.textContent !== now) live.textContent = now
     const message =
       feedback ||

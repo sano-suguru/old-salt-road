@@ -411,7 +411,7 @@ export function checkValley(count: number) {
         player.items = []
         Object.assign(player, metrics.bedside)
         assert(targets(game).includes(bed) && accessible(game, bed))
-        const nap = actions(game, bed).find((o) => o.name.includes('1時間休む'))
+        const nap = actions(game, bed).find((o) => o.name.includes('うたた寝する'))
         assert(nap, job + 'で寝具を調べられない')
         nap.start()
         assert(player.rest > 0, job + 'で休めない ' + game.notice)

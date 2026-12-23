@@ -109,13 +109,13 @@ function checkQuick({ quick, quickRefs, serial }: Game) {
     Array.isArray(quick) &&
       quick.length === defaultQuick.length &&
       (quickRefs === undefined || (Array.isArray(quickRefs) && quickRefs.length === quick.length)),
-    '登録欄',
+    'ショートカット',
   )
   const refs = quickRefs && new Map<string, string>()
   for (const [i, item] of quick.entries()) {
-    requireField(text(item), '登録品')
+    requireField(text(item), 'ショートカット')
     const binding = quickBinding(item)
-    requireField(item === '' || binding !== undefined, '登録品')
+    requireField(item === '' || binding !== undefined, 'ショートカット')
     if (!quickRefs || !refs) continue
     const id = quickRefs[i]!
     if (id === null) continue
@@ -125,7 +125,7 @@ function checkQuick({ quick, quickRefs, serial }: Game) {
         id.length > 0 &&
         validSerial(id, serial) &&
         (!refs.has(id) || refs.get(id) === item),
-      '登録品の参照',
+      'ショートカットの参照',
     )
     refs.set(id, item)
   }
@@ -140,7 +140,7 @@ export function checkWorld(g: Game) {
   function register(id: string, item?: string) {
     requireField(text(id) && id.length > 0 && !ids.has(id) && validSerial(id, g.serial), '識別子')
     // 手放した一本は収納中・飛翔中・消費済みでもよい。同じIDの別物は認めない。
-    if (refs?.has(id)) requireField(refs.get(id) === item, '登録品の参照')
+    if (refs?.has(id)) requireField(refs.get(id) === item, 'ショートカットの参照')
     ids.add(id)
   }
   function items(list: Stack[], equipment = false) {

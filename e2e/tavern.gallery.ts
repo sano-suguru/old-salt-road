@@ -164,8 +164,8 @@ test('車大工の案内で市場から南へ車を押し、道と地図を比�
     let brown = 0,
       yellow = 0
     for (let i = 0; i < row.length; i += 4) {
-      if (row[i] === 164 && row[i + 1] === 120 && row[i + 2] === 72) brown++
-      if (row[i] === 224 && row[i + 1] === 187 && row[i + 2] === 128) yellow++
+      if (row[i] === 117 && row[i + 1] === 87 && row[i + 2] === 58) brown++
+      if (row[i] === 161 && row[i + 1] === 139 && row[i + 2] === 98) yellow++
     }
     return { brown, yellow }
   })

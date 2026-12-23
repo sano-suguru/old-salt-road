@@ -129,7 +129,7 @@ it('運んだ板2枚を置いた格子で床を敷き、完成した床だけを
   transfer(g, 'lumber', null)
   p.x--
   equip(g, 'start-mallet')
-  expect(preview(g, 'floor', at, 0)).toMatchObject({ error: '', hint: '板×2　置いた束を使う　4秒' })
+  expect(preview(g, 'floor', at, 0)).toMatchObject({ error: '', hint: '板×2　置いた束を使う' })
   construct(g, 'floor', at, 0)
   advance(g, 40)
   advanceItems(g, true)
@@ -186,7 +186,7 @@ it.each(['新設', '建て直し'])('%sの途中、戸口に新しい束が置�
   if (kind === '新設') construct(g, 'door', floor, 0)
   else
     maintenance(g, door)
-      .find((m) => m.name.includes('新設'))!
+      .find((m) => m.name.includes('新しく付ける'))!
       .start()
   expect(work(g), g.notice).toBeDefined()
   advance(g, 119)
@@ -404,10 +404,10 @@ it('屋根だけに支持点を添え、寝具、炉、木箱の費用と所要�
   const post = prop(g, 'post', 1, 0)
   post.w = post.h = 0.18
   const expected = {
-    bed: '藁束×1　布×2　6秒',
-    crate: '板×2　釘×4　6秒',
-    hearth: '石×6　薪×1　雨ざらし　10秒',
-    roof: '板×2　4秒　支持点 1',
+    bed: '藁束×1　布×2',
+    crate: '板×2　釘×4',
+    hearth: '石×6　薪×1　雨ざらし',
+    roof: '板×2　支えが弱い',
   }
   for (const part of ['bed', 'crate', 'hearth', 'roof'] as const)
     expect(preview(g, part, floor, 0)).toMatchObject({ error: '', hint: expected[part] })

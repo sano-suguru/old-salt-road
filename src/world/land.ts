@@ -607,7 +607,7 @@ function placeRegion(
           (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
       )[0]
     if (!spare) throw new InvalidLayout('人型のための空室がない ' + actor.id)
-    land.repairs?.push(`予備室へ移動 ${actor.id} ${home.id}→${spare.id}`)
+    land.repairs?.push(`予備室へ移動 ${actor.id} ${home.id}から${spare.id}`)
     occupied.add(spare)
     const point = roomPoint(spare)
     Object.assign(actor, point, { home: pos(point) })

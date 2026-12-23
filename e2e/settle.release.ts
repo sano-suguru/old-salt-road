@@ -112,7 +112,7 @@ for (const { job, dawn } of trips) {
       await take(/^布/)
       await expect(shelf.getByRole('button', { name: /パン|清潔な布|^布/ })).toHaveCount(0)
       const notes = page.locator('.bag-quick button small')
-      const held = ['4口', '2食', '2枚', job === '修道騎士' ? '2枚' : '未携行']
+      const held = ['水が満ちている', '×2', '×2', job === '修道騎士' ? '×2' : 'なし']
       await expect(notes).toHaveText(held)
       await page.clock.fastForward(50)
       await expect(page.locator('#notice')).toContainText('布×2を取った')
@@ -140,7 +140,6 @@ for (const { job, dawn } of trips) {
         const press = (key: string) => page.keyboard.press(key)
         const notice = page.locator('#notice')
         const progress = page.locator('#progress')
-        const clock = page.locator('#clock')
         await walk(['d'], 8)
         await press('e')
         await click('ここを帰還先にする')
@@ -149,16 +148,16 @@ for (const { job, dawn } of trips) {
         await shot('bed')
         async function rest(hour: string) {
           await press('e')
-          await click('6時間休む')
+          await click('眠る')
           await page.clock.fastForward(135)
-          await expect(progress).toContainText('あと6時間')
+          await expect(progress).toContainText('眠っている')
           // 30 Hzで27,000 tick。1回の更新は最大4 × 8 tick、最後だけ24 tick。
           // 時計を止めたまま、順番を待っている別の撮影にも譲る。
           for (let n = 1; n <= 13; n++) {
             // oxlint-disable-next-line no-await-in-loop
             await walk([], 64)
             // oxlint-disable-next-line no-await-in-loop
-            await expect(progress).toContainText('休息中')
+            await expect(progress).toContainText('眠っている')
             // oxlint-disable-next-line no-await-in-loop
             if (n === 7) await shot('sleep-' + hour)
             // oxlint-disable-next-line no-await-in-loop
@@ -168,8 +167,6 @@ for (const { job, dawn } of trips) {
           await expect(progress).toBeEmpty()
           await expect(notice).toHaveText('目が覚めた')
           await expect(page.locator('#autosave')).toHaveText('保存しました', { timeout: 30000 })
-          await expect(clock).toContainText(hour + ':')
-          console.log('起床', await clock.textContent())
           await shot('wake-' + hour)
         }
         async function meal() {
@@ -185,9 +182,8 @@ for (const { job, dawn } of trips) {
         await rest('02')
         await meal()
         await rest('08')
-        await expect(clock).toContainText('2日目')
-        held[0] = '2口'
-        held[1] = '未携行'
+        held[0] = '水'
+        held[1] = 'なし'
       }
       await page.keyboard.press('Escape')
       await page.clock.resume()
@@ -230,6 +226,7 @@ for (const { job, dawn } of trips) {
         )
         expect(g.player.bed).toBe('D-h0-33')
         expect(g.player.rest).toBe(0)
+        expect(Math.floor(g.time / 3600)).toBe(24 + 8)
         expect(g.player.restBed).toBeUndefined()
         expect(g.player.hp).toBe(100)
         expect(g.player.wet).toBe(0)
@@ -246,7 +243,6 @@ for (const { job, dawn } of trips) {
       await page.reload()
       await click('続きから')
       await expect(page.locator('#world')).toHaveAttribute('aria-label', /農家/, { timeout: 30000 })
-      if (dawn) await expect(page.locator('#clock')).toContainText('2日目　08:')
       await page.keyboard.press('Tab')
       await expect(page.locator('.bag-lists')).toContainText('清潔な布')
       await expect(notes).toHaveText(held)

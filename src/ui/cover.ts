@@ -1,181 +1,445 @@
-// 暮れかけたアルブルック村を街道の坂から見下ろす。タイトル専用の木版画。
-export function cover(canvas: HTMLCanvasElement) {
-  const c = canvas.getContext('2d')!
-  let seed = 9367
-  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-  // 同色の枝が何度も重なる。先端の隙間は塗らず、一つの林を横一列ずつ刷る。
-  const mask = new Uint8Array(640 * 360)
-  let inked = ''
-  function rect(color: string, x: number, y: number, w = 1, h = 1) {
-    const u = Math.round(x),
-      v = Math.round(y),
-      a = Math.round(w),
-      b = Math.round(h)
-    if (inked) {
-      for (let row = Math.max(0, v); row < Math.min(v + b, 360); row++)
-        for (let i = Math.max(0, u); i < Math.min(u + a, 640); i++) mask[row * 640 + i] = 1
-      return
-    }
-    c.fillStyle = color
-    c.fillRect(u, v, a, b)
-  }
-  function print() {
-    c.fillStyle = inked
-    inked = ''
-    for (let row = 0; row < 360; row++) {
-      let j = row * 640
-      const end = j + 640
-      while (j < end) {
-        if (!mask[j]) {
-          j++
-          continue
-        }
-        const start = j
-        while (j < end && mask[j]) j++
-        c.fillRect(start % 640, row, j - start, 1)
+import { settings } from './settings'
+
+// タイトル画面。焼けた村の炉から上がる煙と、街道の入口に立つ弔い人を640×360画素で描く。
+const W = 640
+const H = 360
+const sill = 236
+type Tone = readonly [number, number, number]
+const tones = (list: string[]) =>
+  list.map((c): Tone => {
+    const n = parseInt(c.slice(1), 16)
+    return [n >> 16, (n >> 8) & 255, n & 255]
+  })
+const air = tones(['#141113', '#1f1a1a', '#2d2421', '#3f3028', '#553d2e', '#6e4b34', '#8a5a36'])
+const soot = tones(['#0a090a', '#131011', '#1e1918', '#2c2422', '#3d322d'])
+// 隣り合う段の境目を市松に散らし、帯の縁を溶かす。
+const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
+const threshold = (x: number, y: number) => (bayer[(y & 3) * 4 + (x & 3)]! + 0.5) / 16
+
+function random(seed: number) {
+  let n = seed
+  return () => (n = (Math.imul(n, 1664525) + 1013904223) >>> 0) / 4294967296
+}
+// 端がつながる濃淡。煙と靄は、この一枚を違う速さで流して重ねる。
+const side = 256
+function cloud() {
+  const out = new Float32Array(side * side)
+  const rand = random(7219)
+  let gain = 0.5
+  for (let cells = 4; cells <= 64; cells *= 2) {
+    const grid = Float32Array.from({ length: cells * cells }, rand)
+    for (let y = 0; y < side; y++)
+      for (let x = 0; x < side; x++) {
+        const u = (x * cells) / side,
+          v = (y * cells) / side
+        const i = Math.floor(u),
+          j = Math.floor(v)
+        const a = u - i,
+          b = v - j
+        const s = a * a * (3 - 2 * a),
+          t = b * b * (3 - 2 * b)
+        const at = (p: number, q: number) => grid[((q + j) % cells) * cells + ((p + i) % cells)]!
+        const top = at(0, 0) + (at(1, 0) - at(0, 0)) * s
+        const low = at(0, 1) + (at(1, 1) - at(0, 1)) * s
+        out[y * side + x]! += (top + (low - top) * t) * gain
       }
-    }
-    mask.fill(0)
+    gain /= 2
+  }
+  return out
+}
+
+function layer(draw: (pen: ReturnType<typeof brush>) => void) {
+  const canvas = document.createElement('canvas')
+  canvas.width = W
+  canvas.height = H
+  const c = canvas.getContext('2d')!
+  draw(brush(c))
+  return canvas
+}
+function brush(c: CanvasRenderingContext2D) {
+  function rect(color: string, x: number, y: number, w = 1, h = 1) {
+    c.fillStyle = color
+    c.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h)))
   }
   function line(color: string, x: number, y: number, u: number, v: number, t = 1) {
-    const n = Math.ceil(Math.max(Math.abs(x - u), Math.abs(y - v)))
+    const n = Math.max(1, Math.ceil(Math.max(Math.abs(x - u), Math.abs(y - v))))
     for (let i = 0; i <= n; i++) rect(color, x + ((u - x) * i) / n, y + ((v - y) * i) / n, t, t)
   }
-  function pine(x: number, y: number, height: number, col: string) {
-    rect(col, x, y - height, 1, height)
-    rect(col, x - height * 0.013, y - height * 0.62, Math.max(1, height * 0.035), height * 0.62)
-    for (let j = 1; j < height * 0.91; j++) {
-      const width = j * (0.12 + Math.sin(j * 0.44) * 0.043 + rand() * 0.088)
-      line(col, x, y - height + j, x - width, y - height + j + width * 0.5, 1 + j * 0.014)
-      line(col, x, y - height + j, x + width * 0.8, y - height + j + width * 0.55, 1 + j * 0.012)
+  // 走査線で塗り、斜めの縁にも中間色を入れない。
+  function shape(color: string, ...xy: number[]) {
+    const ys = xy.filter((_, i) => i % 2)
+    for (let y = Math.floor(Math.min(...ys)); y <= Math.max(...ys); y++) {
+      const edge: number[] = []
+      for (let i = 0; i < xy.length; i += 2) {
+        const j = (i + 2) % xy.length
+        const a = xy[i + 1]!,
+          b = xy[j + 1]!
+        if (a > y !== b > y) edge.push(xy[i]! + ((xy[j]! - xy[i]!) * (y - a)) / (b - a))
+      }
+      edge.sort((a, b) => a - b)
+      for (let i = 0; i + 1 < edge.length; i += 2) rect(color, edge[i]!, y, edge[i + 1]! - edge[i]!)
     }
   }
-  const sky = c.createLinearGradient(0, 0, 0, 169)
-  sky.addColorStop(0, '#384854')
-  sky.addColorStop(0.37, '#9a8773')
-  sky.addColorStop(0.72, '#f0b86e')
-  sky.addColorStop(1, '#ffde91')
-  c.fillStyle = sky
-  c.fillRect(0, 0, 640, 200)
-  for (let y = -39; y <= 39; y++) {
-    const w = Math.sqrt(39 ** 2 - y * y)
-    rect('#fff0b0', 438 - w, 102 + y, 2 * w)
+  return { rect, line, shape }
+}
+type Pen = ReturnType<typeof brush>
+
+// 枯れ木。葉は一枚もなく、枝先ほど細かく折れる。
+function tree(p: Pen, rand: () => number, x: number, y: number, tall: number, color: string) {
+  const grow = (u: number, v: number, angle: number, length: number, thick: number) => {
+    const s = u + Math.cos(angle) * length,
+      t = v + Math.sin(angle) * length
+    p.line(color, u, v, s, t, thick)
+    if (length < 4) return
+    const forks = rand() < 0.35 ? 3 : 2
+    for (let i = 0; i < forks; i++)
+      grow(s, t, angle + (rand() - 0.5) * 1.5, length * (0.55 + rand() * 0.25), thick * 0.6)
   }
-  for (let i = 0; i < 135; i++) {
-    const x = rand() * 740 - 100,
-      y = rand() * 136,
-      w = rand() * 98
-    for (let j = 0; j < 6; j++)
-      rect(y < 70 ? '#515b5d65' : '#cb856065', x + rand() * w, y + j * 2, w * rand(), rand() * 4)
+  grow(x, y, -Math.PI / 2 + (rand() - 0.5) * 0.3, tall * 0.34, Math.max(1, tall / 22))
+}
+// 屋根の落ちた家。残った垂木が空に突き出す。
+function ruin(
+  p: Pen,
+  rand: () => number,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  burnt: number,
+) {
+  const wall = '#14100f',
+    timber = '#0b0909',
+    rim = '#4a3021'
+  const eave = y - h * 0.48,
+    ridge = y - h
+  p.shape(wall, x, y, x, eave, x + w, eave, x + w, y)
+  p.shape(wall, x, eave, x + w * 0.5, ridge, x + w, eave)
+  const gap = x + w * (0.25 + rand() * 0.2)
+  // 焼け抜けた所を空の色へ戻さず、奥の煤で埋める。
+  p.shape('#1d1715', gap, eave, gap + w * 0.18, ridge + h * 0.12, gap + w * burnt, eave)
+  for (let i = 0; i <= 5; i++) {
+    const u = x + (w * i) / 5,
+      top = ridge + (Math.abs(i - 2.5) / 2.5) * h * 0.52
+    const snapped = rand() * burnt * h * 0.3
+    p.line(timber, u, eave, u + (2.5 - i) * 0.8, top - 3 + snapped, 1.6)
   }
-  for (const [layer, col] of ['#c48c65', '#a5775d', '#876451', '#5d5850', '#43494a'].entries()) {
-    inked = col
-    let noise = 0
-    for (let x = 0; x < 640; x++) {
-      noise = noise * 0.986 + rand() * 3 - 1.5
-      const y =
-        143 +
-        layer * 20 -
-        72 * Math.min(1, Math.abs(x - 440) / 260) +
-        Math.sin(x * 0.025 + layer * 3) * 12 +
-        noise
-      rect(col, x, y, 1, 360 - y)
-      if (layer > 1 && rand() < 0.28) pine(x, y + 2, rand() * (layer - 1) * 6, col)
+  p.line(timber, x - 2, eave, x + w * 0.5, ridge - 1, 2)
+  if (burnt < 0.5) p.line(timber, x + w + 2, eave, x + w * 0.5, ridge - 1, 2)
+  // 炉の明かりが当たる側にだけ、鈍い縁を付ける。
+  p.line(rim, x + w - 1, eave + 1, x + w - 1, y - 2)
+  for (let i = 0; i < 3; i++)
+    p.rect('#070606', x + w * (0.2 + i * 0.27), y - h * 0.3, w * 0.09, h * 0.14 + rand() * 3)
+}
+function church(p: Pen) {
+  const black = '#0c0a0a',
+    dim = '#171311',
+    rim = '#5a3823'
+  // 塔の頂は欠け、十字架は傾いたまま残る。
+  p.shape(black, 404, 240, 404, 128, 409, 117, 413, 121, 418, 104, 424, 112, 431, 108, 436, 240)
+  p.shape(dim, 407, 240, 407, 134, 430, 134, 430, 240)
+  p.line(black, 417, 106, 420, 84, 2)
+  p.line(black, 413, 91, 425, 94, 2)
+  p.shape('#050505', 412, 160, 412, 146, 418, 139, 424, 146, 424, 160)
+  // 鐘は撞木を失い、片側だけで下がっている。
+  p.shape('#2a1e17', 415, 157, 417, 148, 421, 148, 424, 156)
+  p.line(rim, 431, 109, 435, 236)
+  p.shape(black, 436, 240, 436, 184, 474, 162, 512, 190, 512, 240)
+  for (let i = 0; i < 7; i++)
+    p.line('#070606', 440 + i * 11, 188, 446 + i * 9, 166 + Math.abs(i - 3) * 4, 1.4)
+  p.line(rim, 474, 162, 511, 189)
+  for (const x of [450, 470, 490])
+    p.shape('#050505', x, 226, x, 206, x + 4, 199, x + 8, 206, x + 8, 226)
+}
+// 炉の煙突。村で唯一、火の入っている所。
+function stack(p: Pen) {
+  p.shape('#0a0808', 523, 242, 526, 150, 539, 150, 544, 242)
+  p.shape('#0a0808', 523, 152, 523, 146, 542, 146, 542, 152)
+  p.line('#6b3b20', 541, 153, 543, 238)
+  for (let y = 160; y < 240; y += 9) p.line('#171110', 526, y, 540, y + 1)
+  p.shape('#0b0909', 500, 244, 500, 216, 566, 216, 572, 244)
+  p.rect('#7d3a18', 548, 226, 9, 9)
+  p.rect('#c06a25', 550, 229, 5, 6)
+  p.rect('#0b0909', 552, 226, 1, 9)
+}
+function gallows(p: Pen) {
+  const wood = '#070606'
+  p.line(wood, 352, 258, 352, 196, 3)
+  p.line(wood, 350, 197, 384, 199, 3)
+  p.line(wood, 353, 211, 365, 199, 2)
+  p.line(wood, 379, 200, 379, 211)
+  // 吊られた者。首は長く伸び、足先が地面を向く。
+  p.rect(wood, 377, 211, 5, 5)
+  p.line(wood, 379, 214, 381, 219, 2)
+  p.shape(wood, 376, 219, 384, 219, 383, 234, 385, 243, 381, 243, 380, 235, 378, 244, 375, 243)
+}
+function pilgrim(p: Pen) {
+  // 背を向けた弔い人。外套の右の縁だけが灯に浮かぶ。
+  const x = 446,
+    y = 330
+  p.shape(
+    '#060505',
+    x - 7,
+    y - 62,
+    x - 4,
+    y - 70,
+    x + 3,
+    y - 71,
+    x + 8,
+    y - 64,
+    x + 9,
+    y - 54,
+    x - 8,
+    y - 54,
+  )
+  p.shape(
+    '#0a0807',
+    x - 9,
+    y - 55,
+    x + 10,
+    y - 56,
+    x + 15,
+    y - 30,
+    x + 17,
+    y,
+    x - 15,
+    y + 1,
+    x - 13,
+    y - 28,
+  )
+  p.shape('#110d0b', x - 3, y - 50, x + 5, y - 50, x + 9, y - 2, x - 7, y - 2)
+  p.shape('#0c0908', x - 17, y - 42, x - 8, y - 46, x - 6, y - 26, x - 16, y - 24)
+  p.line('#3a2718', x - 16, y - 41, x - 9, y - 45)
+  p.line('#0a0807', x + 11, y - 50, x + 22, y - 40, 4)
+  p.line('#c58a45', x + 9, y - 63, x + 10, y - 55)
+  p.line('#a8713a', x + 11, y - 53, x + 17, y - 30)
+  p.line('#6e4626', x + 16, y - 28, x + 18, y - 3)
+  p.line('#8a6a4a', x + 22, y - 41, x + 24, y - 39, 2)
+  p.rect('#d8c08a', x + 23, y - 46, 2, 6)
+}
+const candle = { x: 470, y: 280 }
+const put = (data: Uint8ClampedArray, i: number, [r, g, b]: Tone, a = 255) => {
+  data[i] = r
+  data[i + 1] = g
+  data[i + 2] = b
+  data[i + 3] = a
+}
+const edge = (x: number) =>
+  286 + Math.sin(x / 83) * 9 + Math.sin(x / 19) * 2 - Math.max(0, 250 - x) * 0.12
+
+export function cover(canvas: HTMLCanvasElement) {
+  const c = canvas.getContext('2d')!
+  const field = cloud()
+  const sample = (x: number, y: number) =>
+    field[(Math.floor(y) & (side - 1)) * side + (Math.floor(x) & (side - 1))]!
+  const back = c.createImageData(W, H)
+  // 低く垂れた煤の空。炉のある東の地平だけが、火の色に濁る。
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const low = Math.min(1, y / sill)
+      const fire = Math.exp(-(((x - 520) / 190) ** 2)) * low ** 3
+      const v = 0.7 + low ** 1.6 * 2.9 + fire * 2.6 + (sample(x * 0.7, y * 1.9) - 0.5) * 2.6
+      const step = Math.floor(Math.max(0, Math.min(6, v)) + threshold(x, y) - 0.5)
+      put(back.data, (y * W + x) * 4, air[Math.max(0, Math.min(6, step))]!)
     }
-    print()
-  }
-  const ink = '#262e31'
-  function cottage(x: number, y: number, w: number, h: number, tower = false) {
-    const r = tower ? h * 0.77 : w * 0.46
-    rect('#ad8661', x, y - h, w, h)
-    rect('#64554a', x + w * 0.6, y - h, Math.ceil(w * 0.4), h)
-    for (let i = 0; i < r; i++) {
-      const d = (i * (w / 2 + 2)) / r
-      rect(ink, x + w / 2 - d, y - h - r + i, 2 * d + 1)
-      rect('#594438', x + w / 2 - d, y - h - r + i, d * 0.68)
+  const rand = random(40317)
+  const ridge = layer((p) => {
+    for (let x = 0; x < W; x++) {
+      const y = 214 + Math.sin(x / 61) * 11 + Math.sin(x / 23 + 2) * 4 + rand() * 2
+      p.rect('#191412', x, y, 1, H - y)
     }
-    rect('#302f32', x - 2, y - h, w + 4, 2)
-    if (tower) {
-      line(ink, x + w / 2, y - h - r - 9, x + w / 2, y - h - r)
-      rect(ink, x + w / 2 - 3, y - h - r - 6, 7)
-      rect('#392f2b', x + 2, y - h + 5, 2, 6)
-      rect('#392f2b', x + 6, y - h + 5, 2, 6)
-    } else rect(ink, x + w * 0.82, y - h - r * 0.75, 2, 5)
-    for (let j = 3; j < w - 1; j += 5) rect(rand() < 0.4 ? '#ffce74' : ink, x + j, y - 6, 2, 3)
-  }
-  for (let i = 0; i < 22; i++) pine(328 + rand() * 244, 212, rand() * 31, '#454442')
-  cottage(480, 210, 15, 48, true)
-  cottage(490, 210, 30, 20)
-  for (let i = 0; i < 34; i++)
-    cottage(359 + rand() * 187, 213 + i * 0.56, 9 + rand() * 13, 7 + rand() * 9)
-  inked = '#303c3c'
-  for (let x = 0; x < 640; x++) {
-    const y = 220 + Math.sin(x / 33) * 7 + rand() * 4
-    rect(inked, x, y, 1, 360 - y)
-    if (rand() < 0.24) pine(x, y + 2, rand() * Math.min(62, Math.abs(x - 468) * 0.46), inked)
-  }
-  print()
-  for (let i = 0; i < 140; i++) {
-    const w = 20 + i * 0.66,
-      x = 446 + Math.sin(i * 0.057) * i * 0.69 - w * 0.5
-    rect('#746049', x, 228 + i, w)
-    for (let k = 0; k < 9; k++)
-      rect(rand() < 0.55 ? '#4e4a40' : '#94704b', x + rand() * w, 228 + i, rand() * 10)
-  }
-  for (let i = 0; i < 2; i++) {
-    const col = i ? '#141f22' : ink
-    inked = col
-    for (let x = 0; x < 640; x++) {
-      const d = Math.min(160, Math.abs(x - 450))
-      const y = 276 + 66 * i - d * (0.45 + i * 0.25) + Math.cos(x / 30) * 12 + rand() * 5
-      rect(col, x, y, 1, 360 - y)
-      if (d > 94 && rand() < 0.15) pine(x, y + 3, rand() * Math.max(12, d - 75) * 2, col)
-      if (rand() < 0.6) line(col, x, y, x + rand() * 7 - 3, y - rand() * 13)
+    for (let i = 0; i < 26; i++) {
+      const x = rand() * W
+      tree(p, rand, x, 222 + Math.sin(x / 61) * 11, 16 + rand() * 20, '#14100f')
     }
-    print()
-  }
-  for (let i = 0; i < 7; i++) {
-    const x = 355 + rand() * 60,
-      y = 75 + rand() * 39,
-      d = 2 + rand() * 4
-    line(ink, x - d, y - 2, x, y + 1)
-    line(ink, x, y + 1, x + d, y - 1)
-  }
-  // 山の道が集落の灯りから手前の道標までつながる。
-  for (let i = 0; i < 130; i++) {
-    const half = 5 + i * 0.46,
-      x = 442 + Math.sin(i * 0.065) * i * 0.38 - i * 0.22,
-      y = 231 + i
-    rect(i < 52 ? '#76634d' : i < 87 ? '#625646' : '#48443d', x - half, y, 2 * half)
-    for (let k = 0; k < 10; k++)
-      rect(
-        rand() < 0.65 ? '#2d313278' : '#c28e525a',
-        x - half + rand() * 2 * half,
-        y,
-        1 + rand() * i * 0.12,
+  })
+  const village = layer((p) => {
+    for (const [x, w, h, burnt] of [
+      [262, 44, 40, 0.7],
+      [306, 38, 34, 0.3],
+      [574, 46, 44, 0.6],
+      [612, 40, 36, 0.2],
+      [352, 40, 32, 0.8],
+    ] as const)
+      ruin(p, rand, x, 246, w, h, burnt)
+    church(p)
+    stack(p)
+    for (let x = 0; x < W; x++) {
+      const y = 243 + Math.sin(x / 47) * 3 + rand() * 2
+      p.rect('#100d0c', x, y, 1, H - y)
+    }
+    gallows(p)
+    for (let i = 0; i < 46; i++) {
+      const x = 236 + rand() * 400
+      p.line('#0a0808', x, 252, x + rand() * 4 - 2, 243 - rand() * 7)
+    }
+  })
+  const near = layer((p) => {
+    for (let x = 0; x < W; x++) {
+      const y = edge(x) + rand() * 3
+      p.rect('#0b0908', x, y, 1, H - y)
+    }
+    // 灯のまわりだけ、轍と石が見える。
+    for (let i = 0; i < 2400; i++) {
+      const a = rand() * Math.PI * 2,
+        r = Math.sqrt(rand())
+      const x = candle.x - 6 + Math.cos(a) * r * 96,
+        y = 333 + Math.sin(a) * r * 25
+      if (y < edge(x) + 4 || rand() < r * 0.85) continue
+      const rut = Math.abs(((x - 380 - (y - 290) * 0.4) % 44) - 22) < 5
+      const color = rut ? '#130e0b' : r < 0.35 ? '#5b4029' : r < 0.62 ? '#38281c' : '#221914'
+      p.rect(color, x, y, 1 + rand() * 4, 1)
+    }
+    for (const [x, tall] of [
+      [40, 170],
+      [158, 118],
+      [628, 150],
+    ] as const)
+      tree(p, rand, x, 312, tall, '#060505')
+    // 杭に刺した道標代わりの骨と、傾いた墓標。
+    for (const [x, y, lean] of [
+      [214, 306, -4],
+      [252, 300, 3],
+      [566, 316, 5],
+      [596, 312, -3],
+      [536, 304, 2],
+    ] as const) {
+      p.line('#070606', x, y, x + lean, y - 27, 2.4)
+      p.line(
+        '#070606',
+        x + lean * 0.7 - 7,
+        y - 19 + lean * 0.4,
+        x + lean * 0.7 + 8,
+        y - 19 - lean * 0.4,
+        2,
       )
-    if (rand() < 0.84)
-      for (const sign of [-1, 1]) rect('#392f28ad', x + sign * half * 0.46, y, 1 + i * 0.028)
+    }
+    for (let i = 0; i < 900; i++) {
+      const x = rand() * W
+      if (Math.abs(x - candle.x) < 52) continue
+      p.line('#070606', x, edge(x) + 5 + rand() * 40, x + rand() * 6 - 3, edge(x) - rand() * 9)
+    }
+    pilgrim(p)
+  })
+  // 三本の煙。中央の炉だけが太く、村全体へ蓋をするように流れる。
+  const plumes = [
+    { x: 532, y: 148, width: 8, spread: 0.42, lean: -0.62, tone: 3, body: 2.3 },
+    { x: 288, y: 210, width: 3, spread: 0.13, lean: -0.42, tone: 2, body: 1.7 },
+    { x: 598, y: 206, width: 3, spread: 0.12, lean: -0.46, tone: 2, body: 1.7 },
+  ]
+  const veil = c.createImageData(W, sill)
+  const veilCanvas = document.createElement('canvas')
+  veilCanvas.width = W
+  veilCanvas.height = sill
+  const veilPen = veilCanvas.getContext('2d')!
+  function smoke(t: number) {
+    const { data } = veil
+    data.fill(0)
+    for (const { x, y, width, spread, lean, tone, body } of plumes)
+      for (let v = y; v >= 0; v--) {
+        const up = y - v
+        const center = x + lean * up ** 1.22 * 0.42 + (sample(v * 0.9, t * 5 + x) - 0.5) * up * 0.16
+        const half = width + up * spread
+        for (let u = Math.max(0, Math.floor(center - half)); u < Math.min(W, center + half); u++) {
+          const e = 1 - Math.abs(u - center) / half
+          const n = sample((u - center) * 0.8 + x, v * 0.85 + t * 11) - 0.5
+          const m = sample(u * 2.1, v * 2 + t * 19) - 0.5
+          const d = e * body + n * 2.6 + m * 0.7 - up * 0.0016
+          if (d < 0.42 + threshold(u, v) * 0.32) continue
+          // 炉に近い煙の下側は、わずかに火の色を受ける。
+          const lit = n * 5 + m * 3 + tone - 1.4 - up / 130
+          const i = (v * W + u) * 4
+          put(data, i, soot[Math.max(0, Math.min(4, Math.floor(lit + threshold(u, v))))]!)
+          if (up < 40 && tone > 2 && e < 0.5 && u > center && threshold(u, v) > up / 40)
+            put(data, i, air[5]!)
+        }
+      }
+    veilPen.putImageData(veil, 0, 0)
   }
-  for (let i = 0; i < 9; i++) {
-    const x = 471 + i * 7,
-      y = 247 + i * 7
-    line('#23282a', x, y, x + 2, y - 10 - i * 2, 1 + i * 0.4)
-    if (i < 8) line('#292a24', x, y - 6 - i * 2, x + 7, y - 1 - i * 2, 1 + i * 0.37)
+  const mist = c.createImageData(W, 90)
+  const mistCanvas = document.createElement('canvas')
+  mistCanvas.width = W
+  mistCanvas.height = 90
+  const mistPen = mistCanvas.getContext('2d')!
+  function fog(t: number) {
+    mist.data.fill(0)
+    for (let y = 0; y < 90; y++) {
+      const band = Math.sin((y / 90) * Math.PI)
+      for (let x = 0; x < W; x++) {
+        const d = sample(x * 0.55 + t * 3, y * 2.6 + 40) * band
+        if (d < 0.4 + threshold(x, y) * 0.2) continue
+        put(mist.data, (y * W + x) * 4, d > 0.62 ? air[3]! : air[2]!)
+      }
+    }
+    mistPen.putImageData(mist, 0, 0)
   }
-  const wood = '#211f1b'
-  line(wood, 542, 314, 550, 184, 8)
-  line('#785135', 542, 312, 550, 185, 2)
-  for (let i = -8; i <= 8; i++) line(wood, 504 + Math.abs(i), 205 + i, 573, 210 + i)
-  for (let i = -6; i <= 6; i++) line('#302820', 535, 226 + i, 592 - Math.abs(i), 222 + i)
-  line('#9f6c42', 512, 197, 573, 202)
-  line('#9f6c42', 535, 220, 586, 216)
-  rect('#aa8559', 553, 205, 2, 2)
-  rect('#aa8559', 553, 224, 2, 2)
-  for (let i = 0; i < 1100; i++) {
-    const x = rand() * 640,
-      y = 265 + rand() * 95
-    if (x < 345 || x > 533)
-      line(rand() < 0.13 ? '#827045' : '#1a2523', x, y, x + rand() * 6, y - 1 - rand() * 8)
+  function draw(t: number) {
+    c.putImageData(back, 0, 0)
+    c.drawImage(ridge, 0, 0)
+    smoke(t)
+    c.drawImage(veilCanvas, 0, 0)
+    c.drawImage(village, 0, 0)
+    fog(t)
+    c.drawImage(mistCanvas, 0, 222)
+    c.drawImage(near, 0, 0)
+    const flicker = settings.flash ? sample(t * 90, 7) - 0.5 : 0
+    const p = brush(c)
+    for (let i = 5; i > 0; i--)
+      for (let y = -i * 5; y <= i * 5; y++)
+        for (let x = -i * 5; x <= i * 5; x++) {
+          const r = Math.hypot(x, y) / (i * 5)
+          if (r < 1 && threshold(candle.x + x, candle.y + y) < (1 - r) * (0.34 + flicker * 0.12))
+            p.rect(i > 3 ? '#1d130d' : i > 1 ? '#3b2616' : '#7a4c24', candle.x + x, candle.y + y)
+        }
+    p.rect('#c8742c', candle.x - 1, candle.y - 1, 3, 4)
+    p.rect('#f0c878', candle.x, candle.y - 3 - Math.round(flicker), 1, 5)
   }
+  let last = -Infinity
+  function loop(now: number) {
+    requestAnimationFrame(loop)
+    // 毎秒8枚で足りる。ゲームの描画中とタブの裏では描かない。
+    if (canvas.hidden || document.hidden || now - last < 125) return
+    last = now
+    draw(now / 1000)
+  }
+  draw(0)
+  requestAnimationFrame(loop)
+}
+
+// 題名。古い活字の縁を欠けさせ、下に抜けた線から蝋を垂らす。
+export async function wordmark() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 236
+  canvas.height = 84
+  canvas.setAttribute('aria-hidden', 'true')
+  const c = canvas.getContext('2d', { willReadFrequently: true })!
+  await document.fonts.load('56px "Road Title"', '旧塩街道')
+  c.font = '56px "Road Title"'
+  c.textBaseline = 'top'
+  c.fillText('旧塩街道', 4, 4)
+  const image = c.getImageData(0, 0, canvas.width, canvas.height)
+  const { data } = image
+  const rand = random(918)
+  const solid = (x: number, y: number) =>
+    x >= 0 && x < canvas.width && y >= 0 && y < 68 && data[(y * canvas.width + x) * 4 + 3]! > 118
+  const filled = Array.from({ length: canvas.height }, (_, y) =>
+    Array.from({ length: canvas.width }, (_unused, x) => solid(x, y)),
+  )
+  c.clearRect(0, 0, canvas.width, canvas.height)
+  const p = brush(c)
+  filled.forEach((row, y) =>
+    row.forEach((on, x) => {
+      if (!on) return
+      const rim = !filled[y - 1]?.[x] || !row[x - 1] || !row[x + 1] || !filled[y + 1]?.[x]
+      if (rim && rand() < 0.13) return
+      const worn = rand() < 0.035
+      p.rect(worn ? '#6f6350' : y < 26 + rand() * 18 ? '#cbbd9b' : '#a9977a', x, y)
+      // 下へ抜けた縁の一部から、細い滴が伸びる。
+      if (!filled[y + 1]?.[x] && y > 34 && rand() < 0.055) {
+        const drip = 3 + Math.floor(rand() ** 2 * 15)
+        for (let i = 1; i <= drip; i++) p.rect(i > drip - 2 ? '#8d7c5d' : '#a08e6d', x, y + i)
+        p.rect('#8d7c5d', x, y + drip, 2, 2)
+      }
+    }),
+  )
+  return canvas
 }

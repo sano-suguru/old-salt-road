@@ -1,18 +1,37 @@
 import type { Game, Job } from '../game/model'
 import { make } from '../world/generation'
-import { kit, capacity, slots, mass, label } from '../game/items'
+import { kit, label } from '../game/items'
+import { burden, dayPart, space } from '../game/wording'
 import { start } from '../game/simulation'
 import * as store from '../save/store'
-import { button, element, kg, panel, row, menu, clock } from './dom'
+import { button, element, panel, row, menu } from './dom'
 import { options } from './settings'
-import { portrait } from './portraits'
 import { itemIcon } from './itemIcon'
+import { wordmark } from './cover'
 import './departure.css'
 const jobs: Record<Job, [string, string]> = {
-  従士: ['木盾の通常防御　持久力20→15', '盾が守るのは正面だけ。背を壁に。'],
-  弓兵: ['短弓の狙いが0.55秒で定まる', '曲がり角では小刀に持ち替えよう。'],
-  工兵: ['手斧で木戸や木壁に与える損傷10→15', '戸を割る音に死者が集まる。'],
-  修道騎士: ['鉄槌で人型を0.8秒よろめかせる', '振りかぶりを狙う。突進は止められない。'],
+  従士: ['盾で受けても息が乱れにくい', '盾が守るのは正面だけ。背を壁に。'],
+  弓兵: ['短弓の狙いが早く定まる', '曲がり角では小刀に持ち替えよう。'],
+  工兵: ['手斧で木戸や木壁を早く破る', '戸を割る音に死者が集まる。'],
+  修道騎士: ['鉄槌で人の形をした者をよろめかせる', '振りかぶりを狙う。突進は止められない。'],
+}
+// 風景と同じ描画器で四人を描く。読み込めない端末でも、名前と装備で選べる。
+const sketches = new Map<boolean, HTMLCanvasElement[]>()
+async function stand(frames: HTMLElement[], again: boolean) {
+  try {
+    let cards = sketches.get(again)
+    if (!cards) {
+      const { lineup } = await import('../view/scene')
+      cards = lineup(again)
+      sketches.set(again, cards)
+    }
+    cards.forEach((card, i) => {
+      card.setAttribute('aria-hidden', 'true')
+      frames[i]!.replaceChildren(card)
+    })
+  } catch {
+    /* 立ち姿がなくても選択は続けられる。 */
+  }
 }
 type Launch = (g: Game, slot: number) => void
 export function download(g: Game) {
@@ -27,7 +46,7 @@ export function chooseJob(d: HTMLElement, again: boolean) {
   const buttons = element('div', '', 'jobs'),
     info = element('div', '', 'kit')
   buttons.setAttribute('role', 'group')
-  buttons.ariaLabel = '戦闘職'
+  buttons.ariaLabel = 'クラス'
   info.ariaLive = 'polite'
   const order: Job[] = ['従士', '弓兵', '工兵', '修道騎士']
   const roles = order.map((name) => ({ name, gear: kit(name, again), choice: element('button') }))
@@ -54,18 +73,17 @@ export function chooseJob(d: HTMLElement, again: boolean) {
       entry.prepend(itemIcon(s.item))
       stock.append(entry)
     }
-    const weight = element(
-      'p',
-      '総重量 ' + kg(mass(gear)) + '　／　空き ' + (capacity(gear) - slots(gear)) + ' 枠',
-      'load',
-    )
+    const weight = element('p', [burden(gear), space(gear)].filter(Boolean).join('　'), 'load')
     const pack = element('div', '', 'provisions')
     pack.append(stock, weight)
     info.replaceChildren(tactics, pack)
   }
+  const frames: HTMLElement[] = []
   roles.forEach(({ name, choice }, i) => {
     choice.ariaLabel = name
-    choice.append(portrait(name), element('span', name))
+    const frame = element('div', '', 'figure')
+    choice.append(frame, element('span', name))
+    frames.push(frame)
     choice.addEventListener('click', () => select(i))
     choice.addEventListener('keydown', (e) => {
       if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return
@@ -77,14 +95,15 @@ export function chooseJob(d: HTMLElement, again: boolean) {
     buttons.append(choice)
   })
   const line = again
-    ? '帰還時の支給は粗衣と肩袋だけ。武具は死亡袋に残る。'
+    ? '次の弔い人は、粗衣と肩袋だけで村に着く。前の荷は、倒れた場所にある。'
     : '共通の支給品　' +
       shared
         .filter((s) => s.item !== 'wax')
-        .map((s) => label(s.item) + (s.water ? '（水' + s.water + '口）' : ''))
+        .map((s) => label(s.item) + (s.water ? '（水入り）' : ''))
         .join('、')
   d.append(buttons, info, element('p', line, 'rations'))
   select(0)
+  void stand(frames, again)
   return () => roles[current]!.name
 }
 export function title(play: Launch, failure: () => string, prepare: () => Promise<boolean>) {
@@ -144,7 +163,7 @@ export function title(play: Launch, failure: () => string, prepare: () => Promis
     }
   }
   function create(n: number) {
-    const d = panel('旅支度　／　' + n, worlds)
+    const d = panel('誰が行くか', worlds)
     const job = chooseJob(d, false)
     const seed = element('input')
     seed.placeholder = '空欄で自動生成'
@@ -231,7 +250,7 @@ export function title(play: Launch, failure: () => string, prepare: () => Promis
           ),
         )
       } else {
-        const name = n + '　' + head.region + '　' + clock(head.time) + '　' + head.job
+        const name = n + '　' + head.region + '　' + dayPart(head.time) + '　' + head.job
         const stamp = new Date(head.saved).toLocaleString('ja-JP') + '　種 ' + head.seed
         const summary = () => {
           const block = element('div')
@@ -287,14 +306,17 @@ export function title(play: Launch, failure: () => string, prepare: () => Promis
     d.scrollTop = listPosition
   }
   const intro = element('div', '', 'intro')
+  const name = element('h1', '旧塩街道')
+  void wordmark().then((mark) => {
+    name.ariaLabel = '旧塩街道'
+    name.replaceChildren(mark)
+  })
   const resume = button('続きから', () => void read(saves[0]!))
   resume.disabled = true
   const select = button('世界を選ぶ', worlds)
   select.disabled = true
   intro.append(
-    element('div', '◆', 'crest'),
-    element('h1', '旧塩街道'),
-    element('div', '', 'rule'),
+    name,
     resume,
     select,
     button('設定', () => options(again)),

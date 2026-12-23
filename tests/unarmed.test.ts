@@ -86,7 +86,7 @@ test('最遠例の種0を全職で歩き、井戸と農家の小刀・食料・�
         expect(p.food).toBeCloseTo(food + 25)
       }
       const bed = kitchen + walk(g, 1, 0, 32)
-      interact(metrics.bedId, '1時間休む')
+      interact(metrics.bedId, 'うたた寝する')
       walk(g, 0, 0, 32)
       expect(p.rest).toBe(4500 - 32)
       expect(p.restBed).toBe(metrics.bedId)
@@ -149,11 +149,11 @@ function blocked(item: string, carried: Stack[], reason: string) {
   expect(shelf.items).toEqual(before.props[0]!.items)
   expect(g.serial).toBe(before.serial)
 }
-test('主手を奪わない。小盾と小刀を持てても投石紐には両手、荷車では両手を空けておく', () => {
+test('右手を奪わない。小盾と小刀を持てても投石紐には両手、荷車では両手を空けておく', () => {
   const hand = { ...stack('sword', 'sword'), slot: 'hand' } as const
   const off = { ...stack('guard', 'buckler'), slot: 'off' } as const
-  blocked('knife', [hand], '主手を空けるか肩袋を背負う')
-  blocked('knife', [...load('bag', 8), hand], '主手と袋に空きがない')
+  blocked('knife', [hand], '右手を空けるか肩袋を背負う')
+  blocked('knife', [...load('bag', 8), hand], '右手と袋に空きがない')
   blocked('sling', [off], '両手が必要')
   const { g, shelf } = stock('knife', [off])
   transfer(g, 'found', shelf)
@@ -176,7 +176,7 @@ test('主手を奪わない。小盾と小刀を持てても投石紐には両�
 test('満杯の肩袋を外せず、手に取る重さも26 kgまで', () => {
   const heavy = load('bag', 4)
   for (let i = 0; i < 3; i++) heavy.push(stack('mail' + i, 'mail'))
-  blocked('knife', [...heavy, stack('cloth', 'cloth')], '26 kg')
+  blocked('knife', [...heavy, stack('cloth', 'cloth')], '重すぎて背負えない')
   const { g, shelf } = stock('knife', [...heavy, stack('key', 'key')])
   expect(mass(g.player.items)).toBe(25650)
   expect(transferPlan(g, 'pouch', null).error).toContain('中身')

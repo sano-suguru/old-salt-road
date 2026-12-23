@@ -74,7 +74,7 @@ test('一歩目と持ち物を順に覚え、同じ世界を読み直しても�
   expect(after).toEqual(['Tab　持ち物', ''])
   expect(done).toEqual(['', ''])
   expect(loaded).toEqual(done)
-  expect(again).toEqual(['↑←↓→　歩く', ''])
+  expect(again).toEqual(['矢印キー　歩く', ''])
   expect(firstBag).toEqual(again)
   expect(finish).toEqual(done)
 })

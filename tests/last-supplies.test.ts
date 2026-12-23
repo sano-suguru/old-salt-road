@@ -50,7 +50,7 @@ test('再出発直後に鉄片2と丸太1。読み直して同じ場所で二日
   const read = parse(JSON.stringify(g))
   const b = source(read, 'scrap')
   read.time = b.ready! - 0.8
-  expect(harvestHint(read, b)).toContain('3日目')
+  expect(harvestHint(read, b)).toBe('廃材　次に採れるのはもうすぐ')
   actions(read, b)[0]!.start()
   expect(counts(read)).toEqual(counts(g))
   read.time = b.ready!
@@ -69,7 +69,7 @@ test('再出発直後に鉄片2と丸太1。読み直して同じ場所で二日
   actions(read, trunk)[0]!.start()
   expect(read.player.items.filter((s) => s.item === 'log')).toHaveLength(1)
   expect(trunk.ready).toBe(read.time + 48 * 3600)
-  expect(harvestHint(read, trunk)).toContain('12日目')
+  expect(harvestHint(read, trunk)).toBe('倒木　次に採れるのは数日先')
 })
 
 test('二日間は空でも、床を敷けない倒木と廃材の位置、隣の石との差を残す', () => {
@@ -87,7 +87,7 @@ test('二日間は空でも、床を敷けない倒木と廃材の位置、隣�
   for (const kind of ['scrap', 'log'] as const) {
     const b = source(g, kind)
     expect(harvestLoad(b)).toBe(
-      kind === 'scrap' ? '廃材　鉄片×2　0.5 kg' : '倒木　丸太×1　5 kg・両手',
+      kind === 'scrap' ? '廃材　鉄片×2' : '倒木　丸太×1　とても重い・両手',
     )
     const ready = draw(b)
     expect(ready).toBeGreaterThan(rock)

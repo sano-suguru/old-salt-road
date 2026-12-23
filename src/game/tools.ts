@@ -1,4 +1,5 @@
 import { label } from './catalog'
+import { condition } from './wording'
 import { notify, type Game, type Stack } from './model'
 
 export const blades = ['knife', 'sword', 'axe', 'poleaxe', 'greatsword', 'crudeKnife']
@@ -30,13 +31,12 @@ export function toolFor(g: Game, kind: string, target?: string) {
 export function toolLabel(g: Game, tool: Stack) {
   const place =
     tool.slot === 'hand'
-      ? '主手'
+      ? '右手'
       : tool.slot === 'back'
         ? '背'
         : '袋' + (g.player.items.filter((s) => !s.slot).findIndex((s) => s.id === tool.id) + 1)
-  const wear =
-    tool.wear > 0 ? ' ' + tool.wear + '→' + (tool.wear === 1 ? '破損' : tool.wear - 1) : ''
-  return label(tool.item) + '（' + place + wear + '）'
+  const state = condition(tool)
+  return label(tool.item) + '（' + place + (state && '・' + state) + '）'
 }
 
 export function sameTool(g: Game, shown: Stack | undefined, current: Stack | undefined) {
@@ -63,6 +63,6 @@ export function finishWithTool(
 export function toolNote(g: Game, chosen: Stack | undefined) {
   const tool = chosen && g.player.items.find((s) => s.id === chosen.id)
   return tool && tool.wear >= 0 && tool.wear <= 5
-    ? '　' + label(tool.item) + (tool.wear ? '　残り' + tool.wear + '回' : '　破損')
+    ? '　' + label(tool.item) + 'が' + condition(tool)
     : ''
 }

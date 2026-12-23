@@ -50,7 +50,7 @@ test('備蓄の期限と個別装備を調べ、登録した小刀と水を再�
           .expires,
     )
   const original = (await mixed())!
-  await expect(item('stale')).toContainText('全て傷み')
+  await expect(item('stale')).toContainText('傷んでいる')
   await page.getByRole('checkbox', { name: '傷みを残す' }).click()
   await expect(page.locator('.quantity')).toContainText('2個')
   await click('一つ減らす')
@@ -108,7 +108,7 @@ test('備蓄の期限と個別装備を調べ、登録した小刀と水を再�
   await expect(page.locator('.bags')).toContainText('鍵番の棚')
   const last = item('salt-119')
   await last.click()
-  await expect(last).not.toContainText('傷み')
+  await expect(last).not.toContainText('傷んでいる')
   // 期限を越えてからも持ち物パネルの更新周期（10 tick）を一度は待つ。
   for (let i = 0; i < 6; i++) {
     // oxlint-disable-next-line no-await-in-loop
@@ -119,7 +119,7 @@ test('備蓄の期限と個別装備を調べ、登録した小刀と水を再�
     return g.time - g.props.find((b) => b.name === '鍵番の棚')!.items.at(-1)!.expires![0]!
   })
   expect(elapsed).toBeGreaterThanOrEqual(8)
-  await expect(last).toContainText('傷み1')
+  await expect(last).toContainText('傷み混じり')
   await expect(last).toBeInViewport({ ratio: 0.95 })
   await page.getByRole('checkbox', { name: '傷みを残す' }).click()
   await expect(page.locator('.quantity')).toContainText('2個')

@@ -20,7 +20,6 @@ export function button(name: string, fn: (e: MouseEvent) => void, style = '') {
   })
   return b
 }
-export { clock } from '../game/sky'
 export function area(p: Pos) {
   const r = design.regions.find((s) => s.id === region(p))!
   return p.floor < 0 ? r.underground : r.name
@@ -35,4 +34,3 @@ export function panel(name: string, back?: () => void, style = '') {
   menu.replaceChildren(d)
   return d
 }
-export const kg = (grams: number) => Number((grams / 1000).toFixed(2)) + ' kg'

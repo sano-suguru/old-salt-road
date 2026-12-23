@@ -9,7 +9,7 @@ import { blocked } from '../src/world/space'
 import { choices, reach, subjects } from '../src/ui/interact'
 import { valley518 } from './sharedValley'
 
-test('収穫時刻を作中の日付と分で示す。日をまたいで一覧を押しても二重に採らない', () => {
+test('次に採れる頃合いを示す。日をまたいで一覧を押しても二重に採らない', () => {
   const g = start(valley518(), 518, '従士')
   const tree = g.props.find((p) => p.id === 'D-town-9')!
   Object.assign(g.player, at(tree.x + 1.1, tree.y))
@@ -17,12 +17,13 @@ test('収穫時刻を作中の日付と分で示す。日をまたいで一覧�
   expect(harvestHint(g, tree)).toBeUndefined()
   actions(g, tree)[0]!.start()
   const note = actions(g, tree)[0]!
-  expect(note.name).toBe('リンゴの木　次は2日目　23:59ごろ')
+  expect(note.name).toBe('リンゴの木　次に採れるのは明日')
   g.time += 61
   note.start()
-  expect(g.notice).toBe(note.name)
+  expect(harvestHint(g, tree)).toBe('リンゴの木　次に採れるのは今日のうち')
+  expect(g.player.items.find((s) => s.item === 'apple')?.count).toBe(1)
   g.time = tree.ready! - 0.01
-  expect(harvestHint(g, tree)).toBe(note.name)
+  expect(harvestHint(g, tree)).toBe('リンゴの木　次に採れるのはもうすぐ')
   g.time = tree.ready!
   expect(harvestHint(g, tree)).toBeUndefined()
   note.start()
@@ -79,7 +80,7 @@ test('種518の穂を播き、水車を修理し、二作続けて同じ炉で�
       g.time = end
     }
   }
-  for (const [index, product] of ['板×1 ← 戸板', '薪×2 ← 戸板'].entries()) {
+  for (const [index, product] of ['板×1　材料 戸板', '薪×2　材料 戸板'].entries()) {
     const door = g.props.find(
       (b) =>
         b.kind === 'door' &&

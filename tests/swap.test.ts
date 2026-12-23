@@ -56,9 +56,11 @@ test('小盾が破損していても袋の最終枠は使える。空きなし�
   const g = archer('buckler')
   const items = g.player.items
   const guard = items.find((s) => s.id === 'guard')!
-  expect(supplyNote(g, guard)).toBe('残28')
+  expect(supplyNote(g, guard)).toBe('')
+  guard.wear = 4
+  expect(supplyNote(g, guard)).toBe('割れかけ')
   guard.wear = 0
-  expect(supplyNote(g, guard)).toBe('破損')
+  expect(supplyNote(g, guard)).toBe('壊れている')
   items.push(stack('tool', 'mallet'), stack('chip', 'whetstone'), stack('tinder', 'flint'))
   expect(slots(items)).toBe(capacity(items))
   const before = structuredClone(items)
@@ -107,7 +109,7 @@ test('同名の二本目を補修。中断、手放した場合、持ち替え�
   p.items.push({ ...stack('broken', 'knife'), wear: 0 }, stack('last', 'whetstone'))
   const start = () => {
     const task = recipes(g).find((r) => r.inspect().target?.id === 'broken')!
-    expect(task.inspect().target).toMatchObject({ wear: 0, after: 20 })
+    expect(task.inspect().target).toMatchObject({ state: '壊れている' })
     task.start()
     expect(work(g)).toBeDefined()
   }
@@ -123,7 +125,7 @@ test('同名の二本目を補修。中断、手放した場合、持ち替え�
   start()
   transfer(g, 'broken', g.props[0]!)
   finish()
-  expect(g.notice).toContain('補修する品が見当たらない')
+  expect(g.notice).toContain('直す品が見当たらない')
   transfer(g, 'broken', g.props[0]!)
   start()
   equip(g, 'broken')
@@ -170,7 +172,7 @@ test('手が塞がる品の名前と、長物を掛けられない背を示す',
   const shelf = g.props[0]!
   shelf.items.push(stack('board', 'plank'))
   transfer(g, 'board', shelf)
-  expect(g.notice).toBe('主手がふさがっている')
+  expect(g.notice).toBe('右手がふさがっている')
   expect(p.items.find((s) => s.slot === 'hand')?.item).toBe('knife')
 })
 

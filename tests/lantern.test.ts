@@ -59,6 +59,8 @@ test('角板に透ける炎の縁だけ毎秒12コマ。点滅軽減で固定。
   expect(draw(1)).toEqual(first)
   expect(draw(0.25, false)).toEqual(draw(0, false))
   g.weather = '晴れ'
+  // 夜の冷えた息は、灯とは別の粒として口元に出る。
+  g.player.hp = 0
   p.start(c, 0, g)
   weather(p, g, c, [], [b])
   expect(p.count).toBe(0)

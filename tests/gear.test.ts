@@ -138,7 +138,7 @@ function exercise(item: string) {
   expect(carried().wear).toBe(0)
   wait(10)
   recipes(g)
-    .find((r) => r.name.startsWith(description(item).name + 'を補修'))!
+    .find((r) => r.name.startsWith(description(item).name + 'を直す'))!
     .start()
   expect(work(g)?.total, g.notice).toBe(180)
   wait(179)
@@ -192,7 +192,7 @@ test('支給の厚い上着は預け直しと再読込後も直撃を3軽減し�
   defend(saved, foe, 8)
   expect(saved.player.hp).toBe(90)
   expect(saved.player.items.find((s) => s.id === 'start-coat')?.wear).toBe(-1)
-  expect(recipes(saved).some((r) => r.name.includes('上着を補修'))).toBe(false)
+  expect(recipes(saved).some((r) => r.name.includes('上着を直す'))).toBe(false)
 })
 
 test('同じ地域の別の建物に移した剣や、壊れた剣では詰所の入手保証を満たさない', () => {

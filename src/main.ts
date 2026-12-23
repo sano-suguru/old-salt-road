@@ -1,6 +1,8 @@
 import { Framing } from './view/framing'
 import { harvestHint, harvestLoad } from './game/life'
 import { restTime } from './ui/rest'
+import { Whisper } from './ui/body'
+import { ailments } from './game/wording'
 import { itemIcon } from './ui/itemIcon'
 import { inscription } from './ui/inscription'
 import { signPrompt } from './ui/clues'
@@ -18,7 +20,7 @@ import { projection } from './view/projection'
 import { cover } from './ui/cover'
 import { settings, binding, keyName, options, persist } from './ui/settings'
 import { chooseJob, download, title } from './ui/start'
-import { area, button, clock, element, menu, panel } from './ui/dom'
+import { area, button, element, menu, panel } from './ui/dom'
 import { examine } from './ui/examine'
 import { bags } from './ui/bags'
 import { foreword, showEnding } from './ui/story'
@@ -35,7 +37,7 @@ import {
 import { step, respawn, waterEdge } from './game/simulation'
 import { costText, construct, plans, preview, type Part } from './game/build'
 import { type Game, type Prop, distance, notify } from './game/model'
-import { useQuick, work, swap, label } from './game/items'
+import { useQuick, work, swap } from './game/items'
 import { save } from './save/store'
 import { barrier, gap, inside } from './world/space'
 import { unlock, silence, listen, restoreAudio } from './view/audio'
@@ -87,6 +89,7 @@ let pane = '',
 let forewordUntil = 0
 let region = '',
   regionUntil = 0
+const body = new Whisper()
 const motion = new Motion(),
   timebase = new FrameClock(),
   budget = new Budget()
@@ -159,14 +162,9 @@ function resume() {
   if (savePending) savePending.stopped = false
   paused = false
 }
-const arrows = new Map([
-  ['ArrowUp', '↑'],
-  ['ArrowLeft', '←'],
-  ['ArrowDown', '↓'],
-  ['ArrowRight', '→'],
-])
 function walkKeys() {
-  const names = ['KeyW', 'KeyA', 'KeyS', 'KeyD'].map(keyName).map((k) => arrows.get(k) ?? k)
+  const names = ['KeyW', 'KeyA', 'KeyS', 'KeyD'].map(keyName)
+  if (names.every((k) => k.endsWith('矢印'))) return '矢印キー'
   return names.join(names.every((k) => k.length === 1) ? '' : '・')
 }
 // 書込先を失った世界でも、退避と取消を選べる。ほかのタブの枠には触れない。
@@ -175,7 +173,7 @@ function leaveUnsaved(g: Game) {
   const d = panel('保存せずタイトルに戻りますか', pause, 'abandon')
   const actions = element('div', '', 'choices')
   d.append(
-    element('p', area(g.player) + '　' + clock(g.time) + '　種 ' + g.seed),
+    element('p', area(g.player)),
     element(
       'p',
       'この画面での未保存の変更は失われます。残したい場合は「書き出す」でファイルを保存してください。',
@@ -210,7 +208,7 @@ function pause() {
   const g = game,
     ready = !!view && !!gl && !gl.isContextLost() && !needsFrame,
     d = panel('一時停止', ready && scene ? resume : undefined, 'pause-sheet')
-  d.append(element('p', area(g.player) + '　' + clock(g.time) + '　種 ' + g.seed))
+  d.append(element('p', area(g.player)))
   if (pausedError) d.append(element('p', pausedError, 'red'))
   const list = element('div', '', 'choices')
   const play = scene ? button('再開', resume, 'gold') : button('描画を再試行', restore, 'gold')
@@ -245,7 +243,7 @@ function pause() {
         (settings.toggle ? '操作一覧を表示' : '長押しで操作一覧') +
         '　' +
         keyName('Tab') +
-        ' 荷物　' +
+        ' 持ち物　' +
         keyName('KeyB') +
         ' 建築　' +
         keyName('KeyM') +
@@ -327,6 +325,7 @@ function enter(g: Game, n: number) {
   firstUntil = 240
   hintUntil = 0
   game = g
+  body.reset(g)
   write('autosave', '')
   hasPicture = false
   slot = n
@@ -575,7 +574,7 @@ function interact(long: boolean) {
 function buildMenu() {
   pane = 'build'
   const d = panel('建築', close)
-  d.append(element('p', '1 m 格子　／　ホイールで回転、左で確定、右で取消'))
+  d.append(element('p', 'ホイールで向きを変える　左で置く　右でやめる'))
   const group = element('div', '', 'choices')
   for (const part of ['floor', 'post', 'wall', 'door', 'roof', 'crate', 'hearth', 'bed'] as const)
     group.append(
@@ -894,32 +893,13 @@ function draw(g: Game, alpha: number) {
       manual ? '保存中…' : g.tick < g.until ? g.notice.replace('Space', keyName('Space')) : '',
     )
   const action = work(g)
-  write(
-    'progress',
-    action ? action.name + '　' + Math.ceil(action.left / 30) + '秒' : restTime(p.rest),
-  )
-  const text = []
-  if (p.hp < 99.99 || p.stamina < 99.9)
-    text.push('体力 ' + Math.ceil(p.hp) + '　持久 ' + Math.floor(p.stamina))
-  if (p.bleeding) text.push('◆出血 清潔な布で止血')
-  if (p.water <= 20) text.push('喉が渇いた')
-  if (p.food <= 20) text.push('空腹')
-  if (p.cold > 0) text.push('冷え')
-  if (p.crouch) text.push('しゃがみ')
-  for (const s of p.items) {
-    if ((s.slot === 'hand' || s.slot === 'off') && s.wear >= 0 && s.wear <= 5)
-      text.push(label(s.item) + (s.wear === 0 ? '　破損' : '　残り' + s.wear + '回'))
-  }
+  write('progress', action ? action.name : restTime(p.rest))
+  const bar = document.getElementById('progress')!
+  bar.classList.toggle('working', !!action)
+  if (action) bar.style.setProperty('--done', String(1 - action.left / action.total))
   // 世界が進む操作パネルでも、傷を負ったらすぐ気付けるようにする。
-  const injured = p.hp < 99.99 || p.bleeding
-  write(
-    'state',
-    pane
-      ? injured
-        ? '体力 ' + Math.ceil(p.hp) + (p.bleeding ? '　◆出血' : '')
-        : ''
-      : text.join('\n'),
-  )
+  const injured = p.hp < 85 || p.bleeding
+  write('state', pane ? (injured ? ailments(p)[0]! : '') : body.update(g).join('\n'))
   if (!pane && !building && settings.hints && !p.rest) {
     // タイトルでの再表示も、実際に世界へ戻ったところから8秒を数える。
     if (settings.replay) {
@@ -970,7 +950,7 @@ function draw(g: Game, alpha: number) {
           ? stoneHint(target)
           : drops
             ? drops.length > 1
-              ? '足元の荷を選ぶ　' + drops.length + '組'
+              ? '足元の荷を選ぶ'
               : subject(selected)
             : entry
               ? entry
@@ -990,7 +970,7 @@ function draw(g: Game, alpha: number) {
   write('hint', !p.rest && !pane && !building && settings.hints && g.tick < hintUntil ? hint() : '')
   if (!pane && !building && !p.rest) {
     const resident = atRisk(g, at)
-    if (resident) prompt = '⚠ ' + resident.name + 'に当たる　攻撃に注意'
+    if (resident) prompt = resident.name + 'に当たる'
   }
   write('prompt', prompt)
 }

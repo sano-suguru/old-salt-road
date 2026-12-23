@@ -51,7 +51,7 @@ test('崩落予告中は本人も寝具も無傷。別の階と隣の寝具は�
   addProp(g, other)
   addProp(g, below)
   actions(g, bed)
-    .find((a) => a.name === '1時間休む')!
+    .find((a) => a.name === 'うたた寝する')!
     .start()
   for (let i = 0; i < 23; i++) step(g, idle)
   expect(g.player.rest).toBe(4500 - 23)

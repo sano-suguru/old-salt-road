@@ -54,6 +54,30 @@ function smoke(p: Paint, g: Game, b: Prop, z: number, count: number) {
   }
 }
 
+// 冷えた夜と雨の中では息が白い。息が切れると間隔が縮まり、量も増える。
+function exhale(p: Paint, g: Game) {
+  const a = g.player
+  const spent = Math.max(0, Math.min(1, (45 - a.stamina) / 35))
+  const hour = (g.time / 3600) % 24
+  const chilly = a.floor < 0 || a.cold > 20 || g.weather === '雨' || hour < 7 || hour > 18
+  if (a.hp <= 0 || (!chilly && !spent)) return 0
+  const period = 2.6 - spent * 1.7
+  const t = (Math.floor(p.seconds * 12) / 12 / period) % 1
+  if (t > 0.55) return 0
+  const reach = 0.2 + t * 0.45,
+    size = 0.09 + t * (0.22 + spent * 0.12)
+  p.sprite(
+    a.x + Math.cos(a.angle) * reach,
+    a.y + Math.sin(a.angle) * reach,
+    (a.crouch ? 1.08 : 1.5) - spent * 0.1 + t * 0.12,
+    size,
+    size,
+    0x8d8f8c,
+    mat.smoke,
+  )
+  return 1
+}
+
 const bronze = 0x5f8c83,
   brass = 0xe9b659
 const chapel = { reach: 3.84, depth: -0.28 }
@@ -175,6 +199,7 @@ export function weather(
       n++
     }
   }
+  if (n < budget.particles) n += exhale(p, g)
   // 先に新しい接触の飛沫・破片を確保し、残りを煙と火の粉で分ける。
   for (const b of visible) {
     if (n >= budget.particles) break

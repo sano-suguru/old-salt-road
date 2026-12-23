@@ -13,7 +13,7 @@ import type { Game } from '../src/game/model'
 import { respawn, step } from '../src/game/simulation'
 import { parse } from '../src/save/check'
 import { subject } from '../src/ui/interact'
-import { torchMinutes, torchState } from '../src/ui/torch'
+import { torchState } from '../src/ui/torch'
 import { feet, figure } from '../src/view/figures'
 import { goods, Loads } from '../src/view/goods'
 import { Paint } from '../src/view/paint'
@@ -33,30 +33,31 @@ function night() {
 function state(g: Game, id: string) {
   const s = g.player.items.find((item) => item.id === id)!
   expect(s, g.notice).toBeDefined()
-  return [torchState(s, g.time), torchMinutes(s, g.time)]
+  // 言葉の段階と、点いている残りの分の両方を調べる。
+  return [torchState(s, g.time), Math.max(0, Math.ceil(((s.litUntil ?? 0) - g.time) / 60))]
 }
 
 test('点灯から1時間。保存しても残り時間と登録した現物を維持し、別の一本を勝手に使わない', () => {
   const g = night()
-  expect(state(g, 'pine')).toEqual(['新品', 0])
-  expect(state(g, 'cedar')).toEqual(['点灯中', 60])
+  expect(state(g, 'pine')).toEqual(['乾いている', 0])
+  expect(state(g, 'cedar')).toEqual(['燃えている', 60])
   g.time += 59.2
-  expect(state(g, 'cedar')).toEqual(['点灯中', 60])
+  expect(state(g, 'cedar')).toEqual(['燃えている', 60])
   const resumed = parse(JSON.stringify(g))
   resumed.time += 0.8
-  expect(state(resumed, 'cedar')).toEqual(['点灯中', 59])
+  expect(state(resumed, 'cedar')).toEqual(['燃えている', 59])
   resumed.time += 3539.2
   advanceItems(resumed, false)
-  expect(state(resumed, 'cedar')).toEqual(['点灯中', 1])
+  expect(state(resumed, 'cedar')).toEqual(['消えかけ', 1])
   resumed.time += 0.8
   advanceItems(resumed, false)
-  expect(state(resumed, 'cedar')).toEqual(['使用済み', 0])
+  expect(state(resumed, 'cedar')).toEqual(['燃えさし', 0])
   useQuick(resumed, 0)
   expect(resumed.notice).toBe('新しい松明が要る')
-  expect(state(resumed, 'pine')).toEqual(['新品', 0])
+  expect(state(resumed, 'pine')).toEqual(['乾いている', 0])
   registerQuick(resumed, 0, 'pine')
   useQuick(resumed, 0)
-  expect(state(resumed, 'pine')).toEqual(['点灯中', 60])
+  expect(state(resumed, 'pine')).toEqual(['燃えている', 60])
 })
 
 for (const how of ['雨', '外す', '消す', '収納', '死亡'])
@@ -85,8 +86,8 @@ for (const how of ['雨', '外す', '消す', '収納', '死亡'])
       transfer(resumed, 'cedar', bag)
     }
     if (how === '収納') transfer(resumed, 'cedar', resumed.props[0]!)
-    expect(state(resumed, 'pine')).toEqual(['新品', 0])
-    expect(state(resumed, 'cedar')).toEqual(['使用済み', 0])
+    expect(state(resumed, 'pine')).toEqual(['乾いている', 0])
+    expect(state(resumed, 'cedar')).toEqual(['燃えさし', 0])
     useQuick(resumed, 0)
     expect(resumed.notice).toBe('新しい松明が要る')
   })
@@ -113,7 +114,7 @@ test('手に持った先端と床の二本。使った方の灰を区別し、�
   const floor = ['cedar', 'pine'].map((id) => {
     transfer(g, id, null)
     const bag = g.props.at(-1)!
-    expect(subject(bag)).toContain(id === 'pine' ? '新品' : '使用済み')
+    expect(subject(bag)).toContain(id === 'pine' ? '乾いている' : '燃えさし')
     start()
     expect(goods(p, bag)).toBe(true)
     loads.add(bag)
@@ -151,7 +152,7 @@ test.each([0, 1, 2, 3])(
     p.items.push(stack('pine', 'torch'))
     registerQuick(g, 0, 'pine')
     useQuick(g, 0)
-    expect(state(g, 'pine')).toEqual(['点灯中', 60])
+    expect(state(g, 'pine')).toEqual(['燃えている', 60])
     expect(p.items.find((s) => s.slot === 'hand')?.item).toBe('sword')
     expect(p.items.find((s) => s.slot === 'back')?.item).toBe('shield')
     const loaded = parse(JSON.stringify(g))
@@ -160,7 +161,7 @@ test.each([0, 1, 2, 3])(
     const idle = { x: 0, y: 0, guard: false, run: false, attack: false, push: false }
     step(loaded, { ...idle, aim })
     expect(q.wet).toBeGreaterThan(0)
-    expect(state(loaded, 'pine')).toEqual(['点灯中', 60])
+    expect(state(loaded, 'pine')).toEqual(['燃えている', 60])
     expect(contacts(loaded)).toHaveLength(0)
     const paint = new Paint()
     const draw = () => {
@@ -176,7 +177,7 @@ test.each([0, 1, 2, 3])(
     expect(z).toBeCloseTo(q.crouch ? 1.206 : 1.525)
     // 足はそのまま、向きを反転して左手も雨の中へ。
     step(loaded, { ...idle, aim: { ...q, x: q.x + y, y: q.y - x } })
-    expect(state(loaded, 'pine')).toEqual(['使用済み', 0])
+    expect(state(loaded, 'pine')).toEqual(['燃えさし', 0])
     const [smoke] = contacts(loaded)
     expect(smoke?.material).toBe('smoke')
     expect(smoke?.x).toBeCloseTo(q.x + y * 0.23 - x * 0.34)
@@ -186,7 +187,7 @@ test.each([0, 1, 2, 3])(
     expect(paint.used).toBe(0)
     step(loaded, { ...idle, aim })
     expect(contacts(loaded)).toHaveLength(1)
-    expect(state(parse(JSON.stringify(loaded)), 'pine')).toEqual(['使用済み', 0])
+    expect(state(parse(JSON.stringify(loaded)), 'pine')).toEqual(['燃えさし', 0])
   },
 )
 
@@ -197,14 +198,14 @@ test('雨に突き出した芯は点火できず、新品のまま盾も外さ�
   p.items.push(stack('pine', 'torch'))
   g.weather = '雨'
   use(g, 'pine')
-  expect(state(g, 'pine')).toEqual(['新品', 0])
+  expect(state(g, 'pine')).toEqual(['乾いている', 0])
   expect(p.items.find((s) => s.slot === 'off')?.item).toBe('shield')
   expect(g.notice).toContain('雨')
   g.weather = '晴れ'
   use(g, 'pine')
-  expect(state(g, 'pine')).toEqual(['点灯中', 60])
+  expect(state(g, 'pine')).toEqual(['燃えている', 60])
   g.weather = '雨'
   advanceItems(g, false)
-  expect(state(g, 'pine')).toEqual(['使用済み', 0])
+  expect(state(g, 'pine')).toEqual(['燃えさし', 0])
   expect(contacts(g)).toHaveLength(1)
 })

@@ -40,7 +40,7 @@ test('持っていない包帯や濁った革袋、傷んだ一食を手元で�
   await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 60000 })
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
   await open()
-  await expect(notes).toHaveText(['1口', '1食', '1枚', '未携行'])
+  await expect(notes).toHaveText(['水が少し', '×1', '×1', 'なし'])
   await shot('arrival')
   await page.keyboard.press('Escape')
   // 場所を動かさず、残り時間、携行している束、革袋の中身の条件だけを揃える。
@@ -57,13 +57,13 @@ test('持っていない包帯や濁った革袋、傷んだ一食を手元で�
     )
   })
   await open()
-  await expect(notes).toHaveText(['汚水', '2食', '3枚', '未携行'])
+  await expect(notes).toHaveText(['濁り水が少し', '×2', '×3', 'なし'])
   await page.locator('.bags button[data-id="chips"]').click()
   await shot('stale')
   await page.setViewportSize({ width: 640, height: 360 })
   await shot('tiny')
   await click('4 包帯')
-  await expect(notes).toHaveText(['汚水', '2食', '3枚', '残5'])
+  await expect(notes).toHaveText(['濁り水が少し', '×2', '×3'])
   await shot('knife')
   // 持ち物を閉じずに次の一食が傷む。最後の一食まで表示を追う。
   // 登録欄の更新は10 tickごと。通常の固定更新を各24 tick進めて期限をまたぐ。
@@ -72,9 +72,9 @@ test('持っていない包帯や濁った革袋、傷んだ一食を手元で�
     for (let i = 0; i < 6; i++) await step()
   }
   await waitForNextMeal()
-  await expect(notes).toHaveText(['汚水', '1食', '3枚', '残5'])
+  await expect(notes).toHaveText(['濁り水が少し', '×1', '×3'])
   await waitForNextMeal()
-  await expect(notes).toHaveText(['汚水', '傷み', '3枚', '残5'])
+  await expect(notes).toHaveText(['濁り水が少し', '傷んでいる', '×3'])
   await shot('empty')
   await page.keyboard.press('Escape')
   await page.keyboard.press('2')

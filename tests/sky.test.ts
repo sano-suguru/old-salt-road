@@ -16,13 +16,8 @@ it('風が立つのは天候を決める直前の5分間だけ。日をまたい
   }
 })
 
-it('休息の残りは作中の分に切り上げ、目が覚めたら消す', () => {
-  expect(restTime(27000)).toBe('休息中　あと6時間　移動で起きる')
-  expect(restTime(26926)).toContain('あと6時間　')
-  expect(restTime(26925)).toContain('あと5時間59分')
-  expect(restTime(4500)).toContain('あと1時間　')
-  expect(restTime(4499)).toContain('あと1時間　')
-  expect(restTime(76)).toContain('あと2分')
-  expect(restTime(1)).toContain('あと1分')
+it('休息中は起き方だけを示し、目が覚めたら消す', () => {
+  expect(restTime(27000)).toBe('眠っている　動けば起きる')
+  expect(restTime(1)).toBe('眠っている　動けば起きる')
   expect(restTime(0)).toBe('')
 })

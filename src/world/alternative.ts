@@ -53,5 +53,5 @@ function spot(p: Pos) {
   return `(${p.x.toFixed(2)},${p.y.toFixed(2)},${p.floor})`
 }
 export function recordMove(g: Land, reason: '足場' | '道端', a: Actor, to: Pos) {
-  g.repairs?.push(`${reason}を補正 ${a.id} ${spot(a)}→${spot(to)}`)
+  g.repairs?.push(`${reason}を補正 ${a.id} ${spot(a)}から${spot(to)}`)
 }

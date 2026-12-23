@@ -67,7 +67,7 @@ test('分割する直前に期限が切れたら傷んだ分を勝手に動か�
   expect(g.props).toEqual(old.props)
   expect(g.player).toEqual(old.player)
   expect(g.serial).toBe(old.serial)
-  expect(g.notice).toContain('期限')
+  expect(g.notice).toBe('傷んでいない分が足りない')
   // Shift移動は、従来通り傷んだ分も全て運べる。
   transfer(g, 'mixed', b)
   expect(
@@ -90,7 +90,7 @@ test('空き枠・重量の境界を1食で往復し、満杯なら整理した�
     stack('half', 'branch'),
   )
   expect(mass(held)).toBe(25700)
-  expect(transferPlan(g, 'mixed', b, 2, true).error).toContain('26 kg')
+  expect(transferPlan(g, 'mixed', b, 2, true).error).toBe('重すぎて背負えない')
   transfer(g, 'mixed', b, 1, true)
   expect(mass(g.player.items)).toBe(26000)
   const copy = read(g)
@@ -175,17 +175,17 @@ test('使える分を登録欄で数え、予備の水と選んだ革袋を取�
   const g = provisions()
   const b = g.props[0]!
   const show = (i: number) => supplyNote(g, quickItem(g, i))
-  expect(g.quick.map((_, i) => show(i))).toEqual(['1口', '1食', '1枚', '未携行'])
+  expect(g.quick.map((_, i) => show(i))).toEqual(['水が少し', '×1', '×1', 'なし'])
   const mixed = b.items[0]!
   g.player.items.push(mixed)
   b.items.shift()
-  expect(show(1)).toBe('3食')
+  expect(show(1)).toBe('×3')
   g.time += 300
-  expect(show(1)).toBe('2食')
+  expect(show(1)).toBe('×2')
   useQuick(g, 1)
-  expect(show(1)).toBe('1食')
+  expect(show(1)).toBe('×1')
   g.time += 48 * 3600
-  expect(show(1)).toBe('傷み')
+  expect(show(1)).toBe('傷んでいる')
   const before = g.player.food
   useQuick(g, 1)
   expect(g.player.food).toBe(before)
@@ -194,13 +194,13 @@ test('使える分を登録欄で数え、予備の水と選んだ革袋を取�
   expect(show(0)).toBe('空')
   transfer(g, 'stream', b)
   transfer(g, 'spring', b)
-  expect(show(0)).toBe('4口')
+  expect(show(0)).toBe('水が満ちている')
   registerQuick(g, 0, 'stream')
-  expect(show(0)).toBe('汚水')
+  expect(show(0)).toBe('濁り水')
   useQuick(g, 0)
-  expect(g.notice).toContain('汚水')
+  expect(g.notice).toContain('濁り水')
   transfer(g, 'stream', b)
-  expect(show(0)).toBe('未携行')
+  expect(show(0)).toBe('なし')
   useQuick(g, 0)
-  expect(g.notice).toContain('登録した革袋')
+  expect(g.notice).toContain('選んだ革袋')
 })

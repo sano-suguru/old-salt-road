@@ -74,7 +74,9 @@ function living(p: Paint, a: Actor | Player, s: Puppet, hero: boolean): Pose {
   const run = !!player?.running && s.go > 0.3
   const weary = player ? clamp((58 - player.hp) / 50) : 0
   const cold = player ? clamp((player.cold - 35) / 50) : 0
-  const breath = Math.sin(t * (1.6 + weary * 1.7) + s.seed)
+  // 息が切れると肩で息をし、膝に手を置きかける。
+  const spent = player ? clamp((45 - player.stamina) / 35) : 0
+  const breath = Math.sin(t * (1.6 + weary * 1.7 + spent * 5) + s.seed) * (1 + spent * 4)
   const long = run ? 1.42 : low ? 0.72 : 0.98
   const duty = run ? 0.4 : 0.62
   const go = s.go
@@ -103,7 +105,11 @@ function living(p: Paint, a: Actor | Player, s: Puppet, hero: boolean): Pose {
   const swing = Math.sin(s.phase + Math.PI / 2) * go * (run ? 0.3 : 0.17)
   pose.hipTurn = [low ? 0.12 : 0, -Math.sin(s.phase) * 0.04 * go, swing * 0.28]
   pose.spine = [
-    (low ? 0.42 : run ? 0.24 : 0.035) + weary * 0.24 + cold * 0.13 + breath * 0.008,
+    (low ? 0.42 : run ? 0.24 : 0.035) +
+      weary * 0.24 +
+      cold * 0.13 +
+      spent * (1 - go) * 0.2 +
+      breath * 0.008,
     Math.sin(s.phase) * 0.03 * go + weary * 0.05,
     -swing * 0.5 + Math.max(-0.4, Math.min(0.4, s.turn * 0.5)),
   ]

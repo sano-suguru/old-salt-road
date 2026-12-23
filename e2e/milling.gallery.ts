@@ -35,7 +35,7 @@ test('調べている間に水車が止まり、薪が燃え尽きる', async ({
   const inspect = () => page.keyboard.press('e')
   await steps(1)
   await inspect()
-  await click('穀物2を粉2に挽く · 10分')
+  await click('穀物2を粉2に挽く　しばらくかかる')
   const advance = (ticks: number) =>
     page.evaluate(async (n) => {
       const { step } = await import('../src/game/simulation.ts')
@@ -49,12 +49,12 @@ test('調べている間に水車が止まり、薪が燃え尽きる', async ({
   await advance(666)
   await steps(1)
   await inspect()
-  const milling = page.getByRole('button', { name: /水車 · あと約/ })
-  await expect(milling).toContainText('2分')
+  const milling = page.getByRole('button', { name: /水車はまだ動いている/ })
+  await expect(milling).toBeVisible()
   await photo('waiting')
   await steps(4)
   await photo('almost')
-  await expect(milling).toContainText('1分')
+  await expect(milling).toBeVisible()
   // 完成前の12フレームは描画を省く。次の描画に入る前はまだ1分待ち。
   await advance(48)
   await steps(6)

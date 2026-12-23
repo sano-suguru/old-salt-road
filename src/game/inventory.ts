@@ -109,7 +109,7 @@ function carryingError(g: Game, items: Stack[]) {
 function storageError(container: Prop, items: Stack[]) {
   if (container.kind === 'cart' || container.kind === 'boat') {
     const limit = cargoLimits[container.kind]
-    if (mass(items) > limit.grams) return container.name + 'の上限は' + limit.grams / 1000 + ' kgだ'
+    if (mass(items) > limit.grams) return container.name + 'には重すぎる'
     if (items.length > limit.slots) return '荷台に空きがない'
   }
   if (container.kind === 'crate' && items.length > crateSlots) return '木箱に空きがない'
@@ -163,7 +163,7 @@ export function transferPlan(
   const offset = freshOnly ? usable(original, g.time) : 0
   const n = count ?? original.count - offset
   if (freshOnly && (offset < 0 || offset + n > original.count))
-    return { error: '期限内の分が足りない' }
+    return { error: '傷んでいない分が足りない' }
   if (!Number.isInteger(n) || n < 1 || n > original.count) {
     return { error: '数量を確かめてほしい' }
   }
@@ -196,7 +196,7 @@ export function transferPlan(
     slots(carrying) >= capacity(carrying)
   ) {
     if (carrying.some((s) => s.slot === 'hand'))
-      return { error: capacity(carrying) ? '主手と袋に空きがない' : '主手を空けるか肩袋を背負う' }
+      return { error: capacity(carrying) ? '右手と袋に空きがない' : '右手を空けるか肩袋を背負う' }
     moved.slot = 'hand'
   }
   const slot = insert(target, moved, !depositing)
@@ -232,7 +232,7 @@ export function transfer(
   }
   const { split, n, original, depositing, storage } = plan
   const p = g.player
-  // 副手から外れた瞬間に消す。試着・容量検査の間は元の束に触れない。
+  // 左手から外れた瞬間に消す。試着・容量検査の間は元の束に触れない。
   if (depositing && original.litUntil) {
     const stored = storage.find((s) => s.id === original.id)
     if (stored) extinguish(g, stored)
@@ -292,7 +292,7 @@ export function outfit(g: Game, id: string, rotate = false) {
     if (old) {
       // 背から弓を抜く時は盾を先に背負う。小刀なら袋へ、長物なら交換できない。
       const long = description(old.item).long
-      if (shield && long) return { error: '主手の長物と盾を同時に背負えない' }
+      if (shield && long) return { error: '右手の長物と盾を同時に背負えない' }
       if ((fromBack && info.slot === 'hand' && !shield) || long) old.slot = 'back'
       else delete old.slot
     }
@@ -359,10 +359,10 @@ export function refill(items: Stack[], dirty: boolean, discard?: string) {
   let error = ''
   if (!flask) {
     if (discard !== undefined) error = '革袋の中身が変わった'
-    else if (replace) error = '汚水の入れ替えは操作一覧から'
+    else if (replace) error = '濁り水の入れ替えは操作一覧から'
     else if (!dirty && items.some((s) => s.item === 'flask')) error = '革袋は満杯だ'
     else error = '空の革袋が要る'
-  } else if (after(flask) > 26000) error = '水をくむと26 kgを超える'
+  } else if (after(flask) > 26000) error = '水まで背負うと重すぎる'
   return {
     id: flask?.id,
     water: flask?.water,
@@ -397,7 +397,7 @@ export function fill(g: Game, dirty: boolean, shown?: ReturnType<typeof refill>)
   }
   flask.water = amount
   flask.dirty = dirty
-  notify(g, dirty ? '汚水を二口汲んだ。鍋で沸かそう' : '革袋に水を満たした')
+  notify(g, dirty ? '濁り水を汲んだ。鍋で沸かそう' : '革袋に水を満たした')
   sound(g, g.player, '水を汲む', 4)
 }
 

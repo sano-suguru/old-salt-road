@@ -37,13 +37,12 @@ test('村と踊り場の24mを記し、未踏の店と運河は同じ白紙に�
     })
   await page.keyboard.press('m')
   await shot('village')
-  // 村から東の車道を横切る。未踏部分では紙の黄み（赤と青の差）が路面より弱い。
+  // 村から東の車道を横切る。未踏部分では路面を敷かず、紙の暗い地だけが見える。
   const road = (...offsets: number[]) =>
     page.evaluate((xs) => {
       const ctx = document.querySelector<HTMLCanvasElement>('.map canvas')!.getContext('2d')!
       return xs.map((d) => {
-        const rgb = ctx.getImageData(780 + d * 16, 440, 1, 1).data
-        return rgb[0]! - rgb[2]! > 80
+        return ctx.getImageData(780 + d * 16, 440, 1, 1).data[0]! > 150
       })
     }, offsets)
   expect(await road(23.5, 24.5)).toEqual([true, false])
@@ -100,7 +99,7 @@ test('村と踊り場の24mを記し、未踏の店と運河は同じ白紙に�
   const west = () =>
     page.evaluate(() => {
       const ctx = document.querySelector<HTMLCanvasElement>('.map canvas')!.getContext('2d')!
-      return [23.5, 24.5].map((d) => ctx.getImageData(780 - d * 16, 440, 1, 1).data[0]! > 220)
+      return [23.5, 24.5].map((d) => ctx.getImageData(780 - d * 16, 440, 1, 1).data[0]! > 165)
     })
   expect(await west()).toEqual([true, false])
   await click('地上')
