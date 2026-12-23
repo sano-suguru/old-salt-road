@@ -1,5 +1,5 @@
 import { grist } from './grist'
-import { progressTicks } from '../game/machinery'
+import { otherLanding, liftSeconds, progressTicks } from '../game/machinery'
 import { saw } from './millrace'
 import { vent } from '../game/heat'
 import { work } from '../game/items'
@@ -108,10 +108,9 @@ function sluice(p: Paint, b: Prop, t: number) {
 
 function lift(p: Paint, g: Game, b: Prop) {
   const { x, y } = b
-  const source = b.ready
-    ? b
-    : g.props.find((a) => a.name === b.name && a.floor !== b.floor && a.ready)
-  const travel = source?.ready ? Math.max(0, Math.min(1, (source.ready - g.time) / 300)) : 1
+  const box = b.ready ? b : otherLanding(g, b)
+  const source = box?.ready ? box : undefined
+  const travel = source?.ready ? Math.max(0, Math.min(1, (source.ready - g.time) / liftSeconds)) : 1
   const phase = source ? (source === b ? 1 - travel : travel) : 0
   p.ground(x, y, 0.1, 1.52, 1.63, iron)
   for (const s of signs) p.box(x + s * 0.84, y, 0.07, 0.21, 0.27, 2.54, beam)
