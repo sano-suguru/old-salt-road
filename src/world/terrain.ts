@@ -20,12 +20,18 @@ export function inChurchyard(p: Pos) {
   )
 }
 
+// 徒歩で渡れない深みがある範囲。岸の形や橋、浅瀬での通行は water で調べる。
+const forestRiver = { west: 434, east: 444, north: 385, south: 552 }
+const villageRiver = { west: 549, east: 573, north: 1280, south: 1792 }
+const canal = { west: 1550, east: 2570, north: 1614, south: 1622 }
+export const waterways = [forestRiver, villageRiver, canal] as const
+
 // どの村案でも石橋と浅瀬の接続点は固定。河岸道と畑からの見通しを変える。
 export function water(x: number, y: number, template = 0, version = 2) {
   // 旧版の世界では沢のあった場所に建てられた家もあるので地形を変えない。
   if (version >= 3 && y >= 850 && y <= 1100 && Math.abs(x - 2380 - 4 * Math.sin(y * 0.05)) <= 3)
     return 'ford'
-  if (y >= 1614 && y <= 1622 && x >= 1550 && x <= 2570) return 'canal'
+  if (y >= canal.north && y <= canal.south && x >= canal.west && x <= canal.east) return 'canal'
   if (version >= 4 && x >= 2494 && x <= 2555 && y >= 1609 && y < 1614) {
     for (const bank of shoals) {
       if (((x - bank.x) / bank.width) ** 2 + ((1614 - y) / bank.depth) ** 2 <= 1) return 'ford'
@@ -36,7 +42,12 @@ export function water(x: number, y: number, template = 0, version = 2) {
     for (const bank of [2500, 2520, 2550]) if ((x - bank) ** 2 + (y - 1615) ** 2 < 12) return 'ford'
   }
   // 水車の西。主流の判定を優先し、板道の手前だけを浅い引き込みにする。
-  if (x >= 549 && x <= 573 && y >= 1280 && y <= 1792) {
+  if (
+    x >= villageRiver.west &&
+    x <= villageRiver.east &&
+    y >= villageRiver.north &&
+    y <= villageRiver.south
+  ) {
     const bank =
       561 +
       (template - 1) * 2 * Math.sin(((y - 1510) * Math.PI) / 30) +
@@ -49,10 +60,10 @@ export function water(x: number, y: number, template = 0, version = 2) {
     if (version >= 8 && x >= 564 && x < 567.05 && Math.abs(y - 1517) < 1.55) return 'ford'
   }
   if (
-    x >= 434 &&
-    x <= 444 &&
-    y >= 385 &&
-    y <= 552 &&
+    x >= forestRiver.west &&
+    x <= forestRiver.east &&
+    y >= forestRiver.north &&
+    y <= forestRiver.south &&
     Math.abs(x - 439 - Math.sin((y - 490) * 0.2)) < 3
   ) {
     if (Math.abs(y - 490) < 2 || Math.abs(y - 468) < 1.1) return 'bridge'

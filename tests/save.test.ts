@@ -16,6 +16,14 @@ test('戦闘中の残り時間と命中済みの相手、棚から移した一�
 
 const cases: [string, (g: Game) => void][] = [
   [
+    '再出発より前か判別できない音',
+    (g) => {
+      const noise = { ...g.spawn, tick: 0, name: '小鐘', radius: 32 }
+      Object.assign(noise, { prior: 1 })
+      g.noises.push(noise)
+    },
+  ],
+  [
     '近接武器の飛翔',
     (g) => {
       g.shots.push({ ...g.spawn, item: 'sword', dx: 1, dy: 0, range: 1 })
