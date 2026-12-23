@@ -74,9 +74,20 @@ export function floorMaterial(g: Land, p: Pos) {
       return 'wood'
     if (b.name === '桟橋' && Math.abs(p.x - b.x) <= 3.2 && Math.abs(p.y - b.y + 0.55) <= 1.05)
       return 'wood'
-    if (!b.hp || Math.abs(p.x - b.x) > b.w / 2 || Math.abs(p.y - b.y) > b.h / 2) continue
-    if (b.kind === 'floor') return 'wood'
-    if (b.name === '回廊の屋根') return 'stone'
+    // 回廊は軒が落ちても石敷きが残る。床の張り出しを表示と揃える。
+    if (
+      b.name === '回廊の屋根' &&
+      Math.abs(p.x - b.x) <= (b.w + 0.12) / 2 &&
+      Math.abs(p.y - b.y) <= (b.h + 0.14) / 2
+    )
+      return 'stone'
+    if (
+      b.hp &&
+      b.kind === 'floor' &&
+      Math.abs(p.x - b.x) <= b.w / 2 &&
+      Math.abs(p.y - b.y) <= b.h / 2
+    )
+      return 'wood'
   }
   return 'earth'
 }

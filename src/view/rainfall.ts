@@ -1,26 +1,14 @@
-import type { Game, House, Pos, Prop } from '../game/model'
+import type { Game, House, Prop } from '../game/model'
 import { elevation } from '../game/roofline'
-import { covered, dripTicks, outlet, rainHeight } from '../world/rain'
+import { dripTicks, outlet, rainHeight } from '../world/rain'
 import { water } from '../world/terrain'
-import { nearby } from '../world/space'
 import { type Paint, type Camera, white, tau } from './paint'
 import { mat, noise } from './palette'
 import { H, W, limit } from './pixels'
-import { paved } from '../world/surface'
 import { sinB } from './projection'
 
 const cosB = Math.sqrt(1 - sinB * sinB)
 
-export function muddy(g: Game, x: number, y: number) {
-  const point = { x, y, floor: 0 }
-  if (water(x, y, g.template, g.generatorVersion)) return false
-  const close = nearby(g, point, 0)
-  return (
-    !covered(g, point, close) &&
-    !g.houses.some((h) => paved(h, x, y)) &&
-    !close.some((b) => (b.kind === 'floor' && b.hp > 0) || b.name === '回廊の屋根')
-  )
-}
 // 地面の繰返し模様と異なり、切り抜きは1枚分のUVを使う。
 export function patch(
   p: Paint,
@@ -50,9 +38,15 @@ export function patch(
     1,
   )
 }
-export function wetFloor(p: Paint, x: number, y: number, age: number, previous?: Pos) {
+export function wetFloor(
+  p: Paint,
+  x: number,
+  y: number,
+  age: number,
+  angle: number,
+  spray: boolean,
+) {
   // 踏み込みと同時に低い泥を押し出し、次の雨で足形を薄める。
-  const angle = previous ? Math.atan2(y - previous.y, x - previous.x) : 0
   const color = age < 0.52 ? 0x583c2b : 0x785534
   patch(p, x, y, 0.033, 0.327, 0.173, color, angle)
   patch(
@@ -65,7 +59,7 @@ export function wetFloor(p: Paint, x: number, y: number, age: number, previous?:
     color,
     angle,
   )
-  if (age < 0.24) {
+  if (spray) {
     for (let i = 0; i < 3; i++) {
       const a = angle + (tau * i) / 3
       p.sprite(

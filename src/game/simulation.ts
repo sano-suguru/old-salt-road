@@ -2,6 +2,7 @@ import { traceStep } from '../world/footpath'
 import { inWay, inReach } from './clearance'
 import { standing } from './roofline'
 import { pitch, rise } from '../world/elevation'
+import { tread } from './tread'
 import { extinguish } from './contacts'
 import { isPatch } from '../world/masonry'
 import { canLeave, nearestDeathBag } from './refuge'
@@ -207,7 +208,8 @@ function walk(g: Game, input: Controls) {
       (p.items.some((s) => s.item === 'mail' && s.slot === 'armor' && s.wear !== 0) ? 2 : 0)
     const wet = p.floor === 0 && water(p.x, p.y, g.template, g.generatorVersion) === 'ford'
     if (wet) p.wet = Math.min(100, p.wet + 1)
-    sound(g, p, wet ? '水音' : '足音', r)
+    const noise = sound(g, p, wet ? '水音' : '足音', r)
+    if (!wet) tread(g, noise, before)
   }
   return before
 }

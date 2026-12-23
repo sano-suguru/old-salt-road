@@ -4,11 +4,12 @@ import { townLamp } from './lantern'
 import { clearAir } from './air'
 import { machinePhase } from './mill'
 import { spray } from './impacts'
-import type { Game, House, Pos, Prop } from '../game/model'
+import { directSound, type Game, type House, type Pos, type Prop } from '../game/model'
+import { footprint } from '../game/tread'
 import { sinB, cosB } from './projection'
 import { obscures } from './church'
 import { limit } from './pixels'
-import { inFrame, downpour, drops, impact, patch, muddy, wetFloor } from './rainfall'
+import { inFrame, downpour, drops, impact, patch, wetFloor } from './rainfall'
 import { nearby } from '../world/space'
 import { outlet, rainHeight } from '../world/rain'
 import { mat, noise } from './palette'
@@ -178,20 +179,17 @@ export function weather(
     if (!inFrame(p, c, s.x, s.y, 0) && !inFrame(p, c, s.x, s.y, 1)) continue
     const age = (g.tick - s.tick + c.alpha) / 30
     if (age < 0 || age > 1) continue
-    if (
-      raining &&
-      s.name === '足音' &&
-      marks < budget.marks &&
-      n + 3 <= budget.particles &&
-      muddy(g, s.x, s.y)
-    ) {
-      const last = g.noises[i - 1]
-      wetFloor(p, s.x, s.y, age, last?.name === '足音' ? last : undefined)
-      if (age < 0.24) n += 3
-      marks++
+    if (s.name === '足音') {
+      const angle = footprint(s)
+      if (angle !== undefined && marks < budget.marks) {
+        const flecks = age < 0.24 && n + 3 <= budget.particles
+        wetFloor(p, s.x, s.y, age, angle, flecks)
+        if (flecks) n += 3
+        marks++
+      }
       continue
     }
-    if (age > 0.73) continue
+    if (age > 0.73 || !directSound(s)) continue
     const surface = surfaceEvents.has(s.name)
     const landing = surface || s.name === '落水'
     const splash = landing || s.name === '水を汲む' || s.name === '船底から浸水'
