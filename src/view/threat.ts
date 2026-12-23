@@ -1,3 +1,4 @@
+import { giantSweep } from '../game/ecology'
 import type { Actor, Game } from '../game/model'
 import { shallows } from '../game/shore'
 import { barrier, intercept } from '../world/space'
@@ -6,7 +7,7 @@ import { mat } from './palette'
 
 const ranges: Record<string, number> = {
   黒騎士: 2.3,
-  納骨堂の巨人: 2.8,
+  納骨堂の巨人: giantSweep.reach,
   トロール: 2.1,
   溺死者: 1.4,
   死んだ猟犬: 1.2,
@@ -68,11 +69,13 @@ export function telegraph(p: Paint, g: Game, a: Actor) {
   const span =
     a.name === 'トロール'
       ? 105
-      : a.name === '納骨堂の巨人' || a.name === '黒騎士'
-        ? 100
-        : a.name === '水馬'
-          ? 90
-          : 0
+      : a.name === '納骨堂の巨人'
+        ? giantSweep.arc
+        : a.name === '黒騎士'
+          ? 100
+          : a.name === '水馬'
+            ? 90
+            : 0
   const size = horse ? 2 : span ? 1.67 : 1.18
   p.ground(a.x, a.y, 0.113, size, size, amber, mat.ring)
   if (special === 'warn' || special === 'sprint') return
@@ -80,32 +83,37 @@ export function telegraph(p: Paint, g: Game, a: Actor) {
     dy = Math.sin(a.angle)
   const walking = a.name === '溺死者' && g.generatorVersion >= 4 && !shallows(g, a)
   const reach = walking ? 1.1 : (dash ?? ranges[a.name] ?? 1.1)
-  if (span)
+  if (span) {
+    // 俯角35度では細い点が消える。薙ぎ払いの端は足元の輪と同じく最小幅を保つ。
+    const thickness = Math.max(0.097, 1.96 / p.k)
     for (let j = -10; j <= 10; j++) {
       const turn = a.angle + (span * j * Math.PI) / 3600
       p.ground(
         a.x + Math.cos(turn) * reach,
         a.y + Math.sin(turn) * reach,
         0.115,
-        0.097,
+        Math.abs(j) === 10 ? thickness * 1.8 : thickness,
         0.16,
         amber,
         mat.warning,
         turn,
       )
     }
+  }
   const single = !dash && !span && a.combat?.victim === g.player.id
+  // 近接攻撃の矢印は最小ズームで3 pxの幅を確保し、接地点が重なっても先端を表示する。
+  const tipWidth = single ? Math.max(0.16, 3 / p.k) : 0.122
   const length = single ? 0.34 : 0.25
   const spread = single ? 0.31 : 0.22
   for (const side of [-1, 1]) {
     p.rod(
       a.x + dx * reach,
       a.y + dy * reach,
-      0.149,
+      single ? 0.219 : 0.149,
       -length * dx - spread * side * dy,
       -length * dy + spread * side * dx,
       0,
-      single ? 0.16 : 0.122,
+      tipWidth,
       amber,
       mat.warning,
     )

@@ -55,7 +55,7 @@ import {
   type CombatInput,
   type Resolution,
 } from './strikes'
-import { dashMetres, gaze, schedule, precedence, type specialMoves } from './ecology'
+import { giantSweep, dashMetres, gaze, schedule, precedence, type specialMoves } from './ecology'
 import { fly, inGate, type Flight } from './flight'
 
 export type CombatState = {
@@ -140,7 +140,17 @@ const species: Record<string, Attack> = {
   元衛兵: blow(1.45, 24, 1.1, 0.8, 0.8, '鎖の音', 120, 8),
   食屍鬼: blow(2.1, 14, 1.2, 0.5, 0.8, '歯軋り'),
   首のない軍馬: blow(1.8, 30, dashMetres['首のない軍馬'], 1, 2, '蹄が地面を掻く', 120, 40, true),
-  納骨堂の巨人: blow(1.2, 32, 2.8, 1.2, 1.6, '籠が軋む', 100, 48, true),
+  納骨堂の巨人: blow(
+    1.2,
+    32,
+    giantSweep.reach,
+    giantSweep.windup,
+    giantSweep.recovery,
+    '籠が軋む',
+    giantSweep.arc,
+    48,
+    true,
+  ),
   溺死者: blow(1.5, 10, 1.4, 0.8, 1.4, '縄が張る'),
   死んだ猟犬: blow(3.1, 12, 1.2, 0.45, 1.1, '鉄輪が鳴る'),
   黒騎士: blow(1.35, 30, 2.3, 1, 1.1, '甲冑が軋む', 100, 0, true),

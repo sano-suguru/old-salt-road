@@ -1,3 +1,4 @@
+import { giantArm } from '../src/view/giant'
 import { expect, it } from 'vitest'
 import { savedVillage } from './saveFixture'
 import { parse } from '../src/save/check'
@@ -90,4 +91,38 @@ it('装具の角度は死亡時刻から復元し、斧を取ったら鎧だけ�
   const empty = vertices(g)
   expect(empty.length).toBeLessThan(full.length)
   expect(empty).toEqual(full.slice(0, empty.length))
+})
+
+it('巨人の攻撃アニメーションを15 fpsで再生し、腕の長さを保って命中から48 tickで待機姿勢に戻る', () => {
+  const frames = Array.from({ length: 85 }, (_, t) =>
+    giantArm({
+      windup: Math.max(0, 36 - t),
+      cooldown: t < 36 ? 0 : 84 - t,
+    }),
+  )
+  expect(frames[0]).toEqual(giantArm({}))
+  expect(frames.at(-1)).toEqual(frames[0])
+  for (const [t, frame] of frames.entries()) {
+    const { x, y, z, elbowX, elbowY, elbowZ, wristX, wristY, wristZ, yaw } = frame
+    expect(Math.hypot(2 * (elbowX - x), 2 * (elbowY - y), ((elbowZ - z) * 2.3) / 1.75)).toBeCloseTo(
+      0.65,
+      8,
+    )
+    expect(
+      Math.hypot(2 * (wristX - elbowX), 2 * (wristY - elbowY), ((wristZ - elbowZ) * 2.3) / 1.75),
+    ).toBeCloseTo(0.7, 8)
+    // 中指が距離2.8mの予告線より先に出ない。
+    const tip = 2 * Math.hypot(wristX + 0.288 * Math.cos(yaw), wristY + 0.288 * Math.sin(yaw))
+    expect(tip).toBeLessThanOrEqual(2.8)
+    if (t === 36) expect(tip).toBeGreaterThan(2.45)
+    if (t % 2) expect(frame).toEqual(frames[t - 1])
+    if (t >= 2 && t <= 32 && t % 2 === 0) {
+      expect(x).toBeLessThan(frames[t - 2]!.x)
+      expect(wristZ).toBeGreaterThan(frames[t - 2]!.wristZ)
+    }
+    if (t >= 34 && t <= 40 && t % 2 === 0) expect(yaw).toBeLessThan(frames[t - 2]!.yaw)
+  }
+  expect((frames[32]!.yaw * 180) / Math.PI).toBeCloseTo(50, 8)
+  expect(frames[36]!.yaw).toBeCloseTo(0, 8)
+  expect((frames[40]!.yaw * 180) / Math.PI).toBeCloseTo(-50, 8)
 })
