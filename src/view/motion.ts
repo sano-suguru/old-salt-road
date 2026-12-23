@@ -1,5 +1,7 @@
 import type { Game, Pos } from '../game/model'
 
+export const restSpeed = 8
+
 // 補間のための直前位置はセーブに含めない。階移動・復活などの飛びは補間しない。
 export class Motion {
   private previous = new Map<string, Pos>()

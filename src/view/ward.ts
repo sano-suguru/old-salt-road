@@ -87,13 +87,6 @@ export function treatment(p: Paint, b: Prop, cut: boolean) {
       }
       p.ground(x, y, 1.03, 0.33, 0.33, white, mat.water)
       return true
-    case '簡易寝台':
-      p.box(x, y, 0.09, w, h, 0.22, wood, mat.wood)
-      p.box(x, y, 0.31, w - 0.04, h - 0.05, 0.143, 0xe9dec7)
-      p.box(x, y - h * 0.32, 0.45, w * 0.78, 0.34, 0.11, white)
-      p.box(x, y + h * 0.23, 0.45, w + 0.02, h * 0.44, 0.07, 0x548180)
-      p.ground(x, y + h * 0.32, 0.54, w, 0.08, cream)
-      return true
     case '薬棚':
       numbered(p, x - 0.49, y, 27 / 16)
       // 麻布の切れ端を二枚だけ棚の側面に掛ける。

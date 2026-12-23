@@ -65,6 +65,15 @@ test('03　切通しの末端は不揃いな節理を持つ。各地方で影の
     bluff(p, g, b, false)
     expect(p.count).toBeGreaterThan(0)
     expect(p.data.subarray(0, p.count * 28).every(Number.isFinite), b.id).toBe(true)
+    p.count = 0
+    bluff(p, g, b, true)
+    let highest = -Infinity,
+      stone = false
+    for (let i = 0; i < p.count * 28; i += 7) {
+      highest = Math.max(highest, p.data[i + 2]!)
+      if (p.data[i + 3] === mat.scree) stone = true
+    }
+    if (!stone || !(highest < 0.6)) throw Error(b.id + ' 切り口の高さ ' + highest)
   }
 })
 
@@ -72,19 +81,32 @@ test('20　露頭は向きを変えても根と影が動かず、省略した遠
   const g = start(valley518(), 518, '従士')
   const b = g.props.find((p) => p.x === 1863.5 && p.y === 303.5)!
   const p = new Paint()
-  const draw = (angle: number, low: boolean) => {
+  const draw = (angle: number, low: boolean, cut = false) => {
     p.start({ x: 0, y: 0, angle, k: 12, low, alpha: 0 }, 0, g)
-    bluff(p, g, b, false)
+    bluff(p, g, b, cut)
     return p.data.slice(0, p.count * 28)
   }
   const full = draw(30, false)
   expect(draw(120, true).length).toBeLessThan(full.length)
+  const cut = draw(30, true, true)
   expect(draw(210, false)).toEqual(full)
+  expect(draw(210, false, true)).toEqual(cut)
+  expect(draw(300, false)).toEqual(full)
   const tiles = palette()
   const layer = mat.outcrop * size * size * 4
   const alpha = tiles.subarray(layer, layer + size * size * 4).filter((_, i) => i % 4 === 3)
   expect(Math.min(...alpha)).toBeGreaterThanOrEqual(128)
   expect(new Set(alpha).size).toBeGreaterThan(32)
+  const offset = mat.scree * size * size * 4
+  const face = tiles.subarray(offset, offset + size * size * 4)
+  expect(face.every((v, i) => i % 4 !== 3 || v === 255)).toBe(true)
+  const shades = [new Set<number>(), new Set<number>()]
+  for (let i = 0; i < face.length; i += 4) {
+    const r = face[i]!,
+      green = face[i + 1]!
+    shades[green > r ? 1 : 0]!.add(r)
+  }
+  expect(shades.map((s) => s.size)).toEqual([5, 5])
 })
 
 const time = () => {
