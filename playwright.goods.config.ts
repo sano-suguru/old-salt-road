@@ -21,6 +21,7 @@ export default defineConfig({
     'dry-bedding.gallery.ts',
     'heirloom.gallery.ts',
     'last-chime.gallery.ts',
+    'vespers.gallery.ts',
     'swap.gallery.ts',
     'shears.gallery.ts',
     'refill.gallery.ts',
