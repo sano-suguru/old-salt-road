@@ -10,7 +10,7 @@ import { at } from '../src/world/terrain'
 import { generatorVersion } from '../src/world/version'
 import { overnight } from './overnight'
 
-// 林に着いてから石橋村に戻らず生活する。出発から数えて日数を指定。再現手順は docs/camp.md。
+// OSR_CAMP には村を出発してからの日数を指定する。テストには coverage/expedition/AB.json を使う。
 const days = process.env.OSR_CAMP
 const dayTicks = 108000
 const folder = 'coverage/camp'
