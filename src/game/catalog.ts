@@ -168,9 +168,13 @@ export function loadError(items: Stack[]) {
   if (mass(items) > 26000) return '総重量が26 kgを超える'
   const equipped = items.filter((s) => s.slot)
   const used = new Set(equipped.map((s) => s.slot))
-  if (used.size !== equipped.length) return '装備欄が空いていない'
-  if (used.has('off') && items.some((s) => s.slot === 'hand' && description(s.item).both))
-    return '両手が必要だ。副手を空けてほしい'
+  if (used.size !== equipped.length) {
+    if (equipped.filter((s) => s.slot === 'back').length > 1) return '背がふさがっている'
+    if (equipped.filter((s) => s.slot === 'hand').length > 1) return '主手がふさがっている'
+    return '装備欄が空いていない'
+  }
+  const both = items.find((s) => s.slot === 'hand' && description(s.item).both)
+  if (both && used.has('off')) return label(both.item) + 'は両手が必要だ。副手と併用できない'
   if (used.has('armor') && !used.has('body')) return '防具の下に麻服か粗衣が要る'
   for (const s of items) {
     if (s.slot) continue

@@ -157,9 +157,10 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
       if (node.dataset.id === s.id) node.classList.add('chosen')
     show()
   }
-  function move(s: Stack, to: Prop | null, count = s.count, slot?: Slot, fresh = false) {
+  function move(s: Stack, to: Prop | null, count?: number, slot?: Slot, fresh = false) {
     // Shift移動では装備を決めない。確認後に作業完了などで置き先が変わった場合も選び直す。
-    if (transferPlan(g, s.id, to, count, fresh).slot !== slot) {
+    const plan = transferPlan(g, s.id, to, count, fresh)
+    if ((count === undefined && plan.error) || plan.slot !== slot) {
       choose(s)
       return
     }
@@ -192,7 +193,8 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
     const b = button(
       title(s),
       (e) => {
-        if (e.shiftKey && box) move(s, box)
+        // 一度しまうと再点火できない松明は、預ける前に消灯の案内を出す。
+        if (e.shiftKey && box && !s.litUntil) move(s, box)
         else choose(s)
       },
       s.id === selected ? 'chosen' : '',
@@ -277,6 +279,7 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
       const data = description(s.item)
       const plan = transferPlan(g, s.id, box, amount, freshOnly)
       if (carried) {
+        const next = data.slot && data.slot !== 'bag' && !data.bulky ? outfit(g, s.id) : undefined
         const meal = mealPlan(g, s)
         let eat = meal ? '食べる' : '傷んでいる'
         if (meal && meal.source !== s) {
@@ -306,17 +309,18 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
             },
             box ? '' : 'gold',
           )
-          action.disabled = !!data.food && !meal
+          action.disabled =
+            (!!data.food && !meal) || (flame === '新品' && s.slot !== 'off' && !!next?.error)
           controls.append(action)
         }
-        if (data.slot && data.slot !== 'bag' && !data.bulky) {
-          const next = outfit(g, s.id)
+        if (next) {
           const action = button(data.slot === s.slot ? '外す' : '装備', () => {
             equip(g, s.id)
             refresh()
           })
           action.disabled = !!next.error
-          if (next.error) info.append(element('small', next.error, 'red'))
+          if (next.error && next.error !== plan.error)
+            info.append(element('small', next.error, 'red'))
           controls.append(action)
         }
       }
@@ -359,8 +363,11 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
         drop.disabled = !!transferPlan(g, s.id, null, amount, freshOnly).error
         controls.append(drop)
       }
-      if (plan.error) controls.append(element('small', plan.error, 'red'))
-      else if (plan.carrying) {
+      if (plan.error) {
+        const grams = plan.carrying && mass(plan.carrying)
+        const after = grams && grams > 26000 ? '移動後 ' + kg(grams) + '　' : ''
+        controls.append(element('small', after + plan.error, 'red'))
+      } else if (plan.carrying) {
         const newLoad = burden(plan.carrying)
         controls.append(
           element('small', '移動後 ' + kg(mass(plan.carrying)) + (newLoad ? ' ・ ' + newLoad : '')),

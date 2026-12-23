@@ -3,6 +3,7 @@ import {
   advanceItems,
   capacity,
   equip,
+  use,
   kit,
   mass,
   recipes,
@@ -144,4 +145,27 @@ test('10　大物は盾と交換して背負えない。片手剣は盾を抜い
   expect(p.items.find((s) => s.slot === 'hand')?.id).toBe('blade')
   expect(p.items.find((s) => s.slot === 'off')?.id).toBe('back')
   expect(validLoadout(p.items)).toBe(true)
+})
+
+test('06A・10　手が塞がる品の名前と、長物を掛けられない背を示す', () => {
+  const g = savedVillage()
+  const p = g.player
+  p.items = [...kit('弓兵'), stack('light', 'torch')]
+  const bow = structuredClone(p.items)
+  expect(outfit(g, 'light').error).toContain('短弓は両手が必要')
+  use(g, 'light')
+  expect(g.notice).toContain('短弓は両手が必要')
+  expect(p.items).toEqual(bow)
+  expect(outfit(g, 'start-bow').error).toBe('背がふさがっている')
+  swap(g)
+  use(g, 'light')
+  expect(p.items.find((s) => s.slot === 'off')).toMatchObject({
+    id: 'light',
+    litUntil: g.time + 3600,
+  })
+  const shelf = g.props[0]!
+  shelf.items.push(stack('board', 'plank'))
+  transfer(g, 'board', shelf)
+  expect(g.notice).toBe('主手がふさがっている')
+  expect(p.items.find((s) => s.slot === 'hand')?.item).toBe('knife')
 })
