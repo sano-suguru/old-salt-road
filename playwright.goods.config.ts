@@ -14,6 +14,7 @@ export default defineConfig({
     'kiln-edge.gallery.ts',
     'craftloop.gallery.ts',
     'spenttorch.gallery.ts',
+    'wick.gallery.ts',
     'frame.gallery.ts',
     'laying.gallery.ts',
     'bedside.gallery.ts',
