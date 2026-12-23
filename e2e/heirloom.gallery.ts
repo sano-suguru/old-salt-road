@@ -137,12 +137,16 @@ test('11・11B　寝具の頭上で屋根が落ち、死亡袋から手斧と資
   await act('ここを帰還先にする')
   await key('Escape')
   await act('保存してタイトルへ')
+  await expect(page.locator('#hud')).toBeHidden()
   await act('続きから')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
+  // 以前の地名は非表示中も残る。再開した世界が画面に出てから地図を開く。
+  await expect(page.locator('#hud')).toBeVisible({ timeout: 60000 })
+  expect(await setup.evaluate(({ g }) => g !== window.road)).toBe(true)
   await frame()
+  await expect(page.locator('#place')).toHaveText('石橋村')
   await key('m')
+  await expect(page.locator('.map-home')).toHaveText('石橋村　地上')
   await photo('new-home')
-  await expect(page.locator('.map-home')).not.toContainText('破損')
   const saved = await page.evaluate(() => {
     const g = window.road
     return {
