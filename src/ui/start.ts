@@ -252,11 +252,15 @@ export function title(play: Launch, failure: () => string, prepare: () => Promis
                 ),
                 button(
                   '削除する',
-                  () =>
+                  () => {
+                    // 終了を待たずに別枠の生成を始めると、削除後のタイトルから二つ目の旅が開けてしまう。
+                    if (!confirm.isConnected) return
+                    busy('保存枠 ' + n + ' を削除しています')
                     void store
-                      .remove(n)
+                      .remove(head)
                       .then(again)
-                      .catch((e) => problem(e)),
+                      .catch((e) => problem(e))
+                  },
                   'red',
                 ),
               )

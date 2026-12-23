@@ -15,7 +15,6 @@ type Head = Pick<Game, 'schemaVersion' | 'generatorVersion' | 'seed' | 'time'> &
 // 枠番号とシードが同じでも、別タブの保存や削除・再作成を上書きしない。
 // 読込時の世代はプレイ中の世界に紐付け、書き出す地図には混ぜない。
 const sessions = new WeakMap<Game, Map<number, string>>()
-const selections = new Map<number, string>()
 const revision = (h: Head) => h.revision ?? [h.saved, h.current, h.seed].join('/')
 function conflict() {
   return new Error(
@@ -252,10 +251,6 @@ async function scan(writable: boolean, protectedSlots = new Map<number, string>(
       done(result)
     },
   )
-  if (writable) {
-    selections.clear()
-    for (const h of entries) selections.set(h.slot, revision(h))
-  }
   return entries.toSorted((a, b) => b.saved - a.saved)
 }
 export function list(protectedSlots?: Map<number, string>) {
@@ -356,7 +351,6 @@ export async function save(slot: number, g: Game, requireEmpty = false) {
     }
   })
   remember(g, slot, metadata.revision)
-  selections.set(slot, metadata.revision)
   verified = { revision: metadata.revision, current: source, previous: retained }
 }
 
@@ -419,15 +413,17 @@ export async function load(slot: number, previous = false, selected?: Head) {
   return g
 }
 
-export async function remove(slot: number) {
+// 削除も確認画面に出した世代を使う。後から読み直した別の一覧に左右されない。
+export async function remove(selected: Head) {
+  const { slot } = selected
   checkSlot(slot)
-  const expected = selections.get(slot)
+  const expected = revision(selected)
   await transaction<void>('readwrite', (heads, worlds, done, abort) => {
     const read: IDBRequest<Head | undefined> = heads.get(slot)
     read.onsuccess = () => {
       const head = read.result
       if (!head || revision(head) !== expected) {
-        abort(conflict())
+        abort(new ChangedSelection())
         return
       }
       try {
@@ -442,6 +438,5 @@ export async function remove(slot: number) {
       done()
     }
   })
-  selections.delete(slot)
   verified = undefined
 }

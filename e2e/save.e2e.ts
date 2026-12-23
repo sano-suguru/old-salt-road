@@ -84,10 +84,10 @@ test('保存を直列化し、破損・書込中断を経ても正常な世代�
       () => false,
       () => true,
     )
-    await store.list()
+    const entries = await store.list()
     const indexed = [(await store.load(2)).tick, (await store.load(2, true)).tick]
     db.close()
-    await store.remove(1)
+    await store.remove(entries.find((h) => h.slot === 1)!)
     return {
       indexed,
       orphan,
@@ -157,7 +157,11 @@ test('生成版1を復元し、他タブで更新・削除・再作成した世�
     old.tick = 75
     return {
       save: () => store.save(1, old),
-      remove: () => store.remove(1),
+      remove: async () => {
+        // 以前の確認画面にある記録は、その後一覧を取得し直しても古いまま。
+        await store.list()
+        await store.remove(selected)
+      },
       read: (previous = false) => store.load(1, previous, selected),
     }
   })
@@ -178,7 +182,7 @@ test('生成版1を復元し、他タブで更新・削除・再作成した世�
   await other.evaluate(async () => {
     const path = '/src/save/store.ts'
     const store: typeof import('../src/save/store') = await import(path)
-    await store.remove(1)
+    await store.remove((await store.list()).find((h) => h.slot === 1)!)
   })
   await expect(stale.evaluate((t) => t.save())).rejects.toThrow('別の画面')
   await expect(stale.evaluate((t) => t.read())).rejects.toThrow('別の画面')
@@ -194,6 +198,7 @@ test('生成版1を復元し、他タブで更新・削除・再作成した世�
   })
   await expect(stale.evaluate((t) => t.save())).rejects.toThrow('別の画面')
   await expect(stale.evaluate((t) => t.read())).rejects.toThrow('別の画面')
+  await expect(stale.evaluate((t) => t.remove())).rejects.toThrow('別の画面')
   const read = await other.evaluate(async () => {
     const path = '/src/save/store.ts'
     const store: typeof import('../src/save/store') = await import(path)

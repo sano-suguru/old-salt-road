@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { chromium, expect, type Locator, type Page } from '@playwright/test'
 import { test } from './turn'
+import { blockSlot } from './pending'
 import { oldTrip } from '../tests/oldtrips'
 import { savedVillage } from '../tests/saveFixture'
 import type { Game } from '../src/game/model'
@@ -121,10 +122,10 @@ test('25節　製品版の3枠を使い、削除した旅を別ブラウザに�
   }
 })
 
-async function importFirst(page: Page, source: string) {
+async function importTrip(page: Page, source: string, n = 1) {
   await click(page, '世界を選ぶ')
   const pick = page.waitForEvent('filechooser')
-  await click(slot(page, 1), '取り込む')
+  await click(slot(page, n), '取り込む')
   await (
     await pick
   ).setFiles({ name: 'trip.json', mimeType: 'application/json', buffer: Buffer.from(source) })
@@ -169,7 +170,7 @@ test('06A・23　最新世代を読めない時、前の世代を書き出して
   await click(page, '設定')
   await page.getByRole('slider', { name: '表示倍率' }).fill('125')
   await page.keyboard.press('Escape')
-  await importFirst(page, source)
+  await importTrip(page, source)
   await expect(page.getByRole('button', { name: '続きから' })).toBeEnabled({ timeout: 20000 })
 
   await click(page, '世界を選ぶ')
@@ -221,7 +222,7 @@ test('06・23　村案や登録品の破損を取込時に検出し、前の世�
   await page.goto('/')
   expect(await page.evaluate(() => 'road' in window)).toBe(false)
   async function reject(text: string, field: string) {
-    await importFirst(page, text)
+    await importTrip(page, text)
     await expect(menu).toContainText('保存データの' + field + 'が不正です')
     await expect(page.getByRole('button', { name: /前の世代/ })).toHaveCount(0)
     await click(page, '戻る')
@@ -229,7 +230,7 @@ test('06・23　村案や登録品の破損を取込時に検出し、前の世�
   }
   await reject(JSON.stringify({ ...old, template: 3 }), '村の地形')
   await reject(badQuick, '登録品')
-  await importFirst(page, source)
+  await importTrip(page, source)
   await expect(page.getByRole('button', { name: '続きから' })).toBeEnabled({ timeout: 20000 })
   await damageNext(page, badQuick)
   await click(page, '続きから')
@@ -264,7 +265,7 @@ test('06・23　生成版1の空の一覧に革袋を登録し、4で使える',
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto('/')
   const source = JSON.stringify({ ...savedVillage(), quick: [], template: undefined })
-  await importFirst(page, source)
+  await importTrip(page, source)
   await click(page, '続きから')
   await expect(page.locator('#hud')).toBeVisible({ timeout: 30000 })
   await page.keyboard.press('Tab')
@@ -284,5 +285,74 @@ test('06・23　生成版1の空の一覧に革袋を登録し、4で使える',
   expect(g.quick).toEqual(['', '', '', 'flask'])
   expect(g.quickRefs).toEqual([null, null, null, 'start-flask'])
   expect(g.player.items.find((s) => s.item === 'flask')?.water).toBe(0)
+  expect(errors).toEqual([])
+})
+
+test('06A・23　削除を確定した枠だけを空け、待機中は別の旅に移らない', async ({
+  page,
+  context,
+}, info) => {
+  test.slow()
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.goto('/')
+  await click(page, '設定')
+  await page.getByRole('slider', { name: '表示倍率' }).fill('125')
+  await click(page, '戻る')
+  // 同じ種、同じ職、同じ革袋IDを持つ二つの旅。第2枠は途中で作成に進めないことを調べる。
+  const third = oldTrip(10)
+  await importTrip(page, oldTrip(8))
+  await importTrip(page, third, 3)
+  await click(page, '世界を選ぶ')
+  const first = slot(page, 1)
+  await click(first, '削除')
+  await expect(page.locator('#menu')).toContainText(/1\s+石橋村\s+2日目/)
+  // 確認画面を開いたまま別のタブで先に保存する。古い確認ではその記録を消せない。
+  const other = await context.newPage()
+  other.on('pageerror', (e) => errors.push(e.message))
+  await other.goto('/')
+  await click(other, '世界を選ぶ')
+  await click(slot(other, 1), '読み込む')
+  await expect(other.locator('#hud')).toBeVisible({ timeout: 30000 })
+  await other.keyboard.press('1')
+  await other.keyboard.press('Escape')
+  await click(other, '保存してタイトルへ')
+  await click(other, '世界を選ぶ')
+  const saved = await write(other, 1)
+  expect(saved.g.player.items.find((s) => s.id === 'start-flask')?.water).toBe(0)
+  await other.close()
+  await page.bringToFront()
+  await click(page, '削除する')
+  await expect(page.locator('#menu')).toContainText('別の画面で保存枠が変更')
+  await page.screenshot({ path: info.outputPath('changed.png') })
+  await click(page, '戻る')
+  await click(page, '世界を選ぶ')
+  expect((await write(page, 1)).text === saved.text).toBe(true)
+  expect((await write(page, 3)).text === third).toBe(true)
+
+  await click(first, '削除')
+  const release = await blockSlot(page)
+  await page.getByRole('button', { name: '削除する' }).dblclick()
+  await page.keyboard.press('Escape')
+  await page.screenshot({ path: info.outputPath('waiting.png') })
+  const menu = page.locator('#menu')
+  await expect(menu.getByRole('button')).toHaveCount(0)
+  await expect(menu.getByRole('heading')).toHaveText('保存枠 1 を削除しています')
+  await release.evaluate((unlock) => unlock())
+
+  await click(page, '世界を選ぶ')
+  await expect(first).toContainText('空き枠　1')
+  await expect(slot(page, 2)).toContainText('空き枠　2')
+  expect((await write(page, 3)).text === third).toBe(true)
+  await click(page, '戻る')
+  await click(page, '続きから')
+  await expect(page.locator('#hud')).toBeVisible({ timeout: 30000 })
+  await page.keyboard.press('1')
+  await page.keyboard.press('Escape')
+  await click(page, '保存してタイトルへ')
+  await click(page, '世界を選ぶ')
+  const { g } = await write(page, 3)
+  expect(g.generatorVersion).toBe(10)
+  expect(g.player.items.find((s) => s.id === 'start-flask')?.water).toBe(3)
   expect(errors).toEqual([])
 })
