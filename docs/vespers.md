@@ -22,3 +22,4 @@
 - 録音側はOfflineAudioContextを0.16秒と1.16秒で止め、休息中の8倍速に合わせて2音を1秒離した。端末での遅延は測っていない。0.2〜0.7秒では219 Hz、1.2〜1.7秒では522 Hzが相手の鐘の周波数より強いことを確認した。左右の実効値の差はそれぞれ左が16.12 dB、15.94 dB大きい。小鐘の字幕は1700刻で残り、1764刻で消えた。
 - `pnpm queue --turns test:look vespers.gallery.ts last-chime.gallery.ts audio.e2e.ts --reporter=list`。6件通過。早送りの録音と画面は38.46秒、再出発と保存からの再開は30.97秒。比較画像は撮影したPNGと可逆WebPの復号後の全画素を照合し、WAVもPCMとの一致を確認。
 - `pnpm queue --cpu test:quick tests/{audio,bell,ropecho,footfalls,heirloom,revival,save,hearing,cadence,bedding,dry-bedding,life}.test.ts`。12ファイル128件通過。消音、同じ刻での視点変更、途中の目覚め、攻撃の予告、音の履歴を含む。撮影は通常のCPU検査から分けた。
+- [寝台の向きを合わせた版](sanctuary.md)に取り込んで撮り直した。早送りの修正前後で同じ施療棟を比較。修正前は再び全試料が0、修正後は再録音のうち2試料で最下位の1段分だけ違った。本文の画像はこのときのもの。8秒の間隔は通常時の240刻とし、早送り中も同じ更新数で次を鳴らす。
