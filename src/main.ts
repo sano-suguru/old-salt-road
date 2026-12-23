@@ -903,11 +903,7 @@ function draw(g: Game, alpha: number) {
   }
   let prompt = ''
   if (p.rest && !pane && !building) prompt = keyName('KeyE') + '　起きる'
-  else if (building && plan)
-    prompt =
-      plans[building].name +
-      '　' +
-      (plan.error || plan.hint || costText(building) + '　支持 ' + (plan.b.supports?.length ?? 0))
+  else if (building && plan) prompt = plans[building].name + '　' + (plan.error || plan.hint)
   else if (!pane) {
     const entry = target && buildingPrompt(g, target, settings.toggle)
     const next = target && harvestHint(g, target)

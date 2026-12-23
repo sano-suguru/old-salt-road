@@ -128,7 +128,7 @@ it('11　運んだ板2枚を置いた格子で床を敷き、完成した床だ�
   transfer(g, 'lumber', null)
   p.x--
   equip(g, 'start-mallet')
-  expect(preview(g, 'floor', at, 0)).toMatchObject({ error: '', hint: '板×2　置いた束を使う' })
+  expect(preview(g, 'floor', at, 0)).toMatchObject({ error: '', hint: '板×2　置いた束を使う　4秒' })
   construct(g, 'floor', at, 0)
   advance(g, 40)
   advanceItems(g, true)
@@ -393,6 +393,23 @@ it('空箱だけを回して移す。作業中の預け入れや保存で中身�
   expect(nearby(g, box, 0)).toContain(box)
   expect(g.player.items).toEqual(contents)
   expect(parse(JSON.stringify(g)).props.filter((p) => p.id === box.id)).toEqual([box])
+})
+
+it('06・11　屋根だけに支持点を添え、寝具、炉、木箱の費用と所要時間を確定前に示す', () => {
+  const g = site()
+  const floor = prop(g, 'floor', 1.5, 0.5)
+  g.player.x += 0.5
+  g.player.y += 0.5
+  const post = prop(g, 'post', 1, 0)
+  post.w = post.h = 0.18
+  const expected = {
+    bed: '藁束×1　布×2　6秒',
+    crate: '板×2　釘×4　6秒',
+    hearth: '石×6　薪×1　雨ざらし　10秒',
+    roof: '板×2　4秒　支持点 1',
+  }
+  for (const part of ['bed', 'crate', 'hearth', 'roof'] as const)
+    expect(preview(g, part, floor, 0)).toMatchObject({ error: '', hint: expected[part] })
 })
 
 it('火や干し肉を確認してから炉を移す。雨ざらしを設置前に示し、火打ち道具は炉に残す', () => {
