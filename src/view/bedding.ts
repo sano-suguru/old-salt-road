@@ -2,18 +2,34 @@ import { bedFrame } from '../game/bedding'
 import type { Game, House, Player, Prop } from '../game/model'
 import { outfit } from './costumes'
 import { mat, noise } from './palette'
-import { type Paint, beam, cream, dark, iron, oak, tone, wood } from './paint'
+import { type Paint, beam, cream, dark, iron, oak, tone, white, wood } from './paint'
 import { carve, imprint, type Model } from './sections'
 import { fire } from './weather'
 
 export function bedding(b: Prop, home?: House) {
   const { x, y } = b
-  const blanket = home?.name === '兵舎' ? 0x474f61 : noise(x, y) < 0.5 ? 0x56756a : 0x903c2e
-  return { ...bedFrame(b, home), blanket }
+  const cot = b.name === '簡易寝台'
+  const blanket = cot
+    ? 0x548180
+    : home?.name === '兵舎'
+      ? 0x474f61
+      : noise(x, y) < 0.5
+        ? 0x56756a
+        : 0x903c2e
+  return { ...bedFrame(b, home), blanket, cot }
 }
 
 export function bedstead(p: Paint, b: Prop, home?: House) {
-  const { w, h, angle, blanket, point } = bedding(b, home)
+  const { w, h, angle, blanket, cot, point } = bedding(b, home)
+  // 施療棟の白い枕と青緑の上掛けも、眠っている人と同じ向きに置く。
+  if (cot) {
+    p.box(b.x, b.y, 0.09, w, h, 0.22, wood, mat.wood, angle)
+    p.box(b.x, b.y, 0.31, w - 0.04, h - 0.05, 0.13, 0xe9dec7, 0, angle)
+    p.box(...point(0, -h * 0.32), 0.44, w * 0.78, 0.34, 0.11, white, 0, angle)
+    p.box(...point(0, h * 0.23), 0.44, w + 0.02, h * 0.44, 0.07, blanket, 0, angle)
+    for (const v of [0.33, 0.4]) p.ground(...point(0, h * v), 0.52, w, 0.0625, cream, 0, angle)
+    return
+  }
   for (const s of [-1, 1]) {
     for (const t of [-1, 1])
       p.box(
