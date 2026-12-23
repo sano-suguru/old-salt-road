@@ -30,6 +30,7 @@ export const mat = {
   shake: 22,
   outcrop: 23,
   boards: 24,
+  scree: 25,
 }
 function soft(x: number, y: number, s: number) {
   const i = Math.floor(x / s),
@@ -106,10 +107,49 @@ function floorboards(out: Uint8ClampedArray) {
   }
 }
 
+// 人物の手前に残す露頭の断面。石の粒とずれた境界は世界の1/16 mに固定する。
+function breccia() {
+  // 8 m四方、64個の割れ目の中心を繰り返す。長手は0.5ずつ傾けて継ぎ目をずらす。
+  const cells = Array.from({ length: 64 }, (_, k) => {
+    const u = k & 7,
+      v = k >> 3
+    return { x: 0.76 * noise(u, v + 91), y: 0.76 * noise(v, u + 51), shade: noise(u + 11, v) }
+  })
+  return (x: number, y: number, r: number, t: number, g: number, h: number) => {
+    const X = (x + (t - 0.5) * 3 + r * 1.2 + (h - 0.5) * 17) / 16
+    const Y = (y + 0.5 * x + (soft(x, y, 8) - 0.5) * 7.5 - r * 0.85 + (g - 0.5) * 14) / 16
+    let a = Infinity,
+      b = Infinity,
+      shade = 0,
+      edge = 0
+    const left = Math.floor(X) - 1,
+      top = Math.floor(Y) - 1
+    for (let j = top; j < top + 3; j++)
+      for (let i = left; i < left + 3; i++) {
+        const cell = cells[(i & 7) + 8 * ((j - 4 * (i >> 3)) & 7)]!
+        const u = X - i - 0.12 - cell.x
+        const v = Y - j - 0.12 - cell.y
+        const d = u * u + v * v
+        if (d < a) {
+          b = a
+          a = d
+          shade = cell.shade
+          edge = u + v
+        } else if (d < b) b = d
+      }
+    const seam = b - a
+    const grain = 0.67 + shade * 0.38 + (r - 0.5) * 0.14
+    const light =
+      grain * (seam < 0.055 && shade < 0.66 ? 0.62 : seam < 0.2 ? (edge < 0 ? 1.19 : 0.84) : 1) +
+      (t - 0.5) * 0.25
+    return 0.39 + 0.17 * Math.max(0, Math.min(4, Math.round((light - 0.39) / 0.17)))
+  }
+}
 export function palette() {
   const out = new Uint8ClampedArray(size * size * 4 * Object.keys(mat).length)
   foliage(out, size, mat.grass)
   floorboards(out)
+  const fracture = breccia()
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++) {
       function put(layer: number, c: number, t = 1, a = 1) {
@@ -124,6 +164,8 @@ export function palette() {
         g = soft(x, y, 16),
         h = soft(x, y, 32),
         v = (r - 0.5) * 0.15
+      const moss = g * 0.51 + f * 0.34 + r * 0.15 > 0.604
+      put(mat.scree, moss ? 0xb7d280 : 0xfff3ee, fracture(x, y, r, f, g, h))
       put(mat.flat, 0xffffff)
       put(mat.flame, 0xffffff)
       const fire = wick(x, y)
