@@ -30,7 +30,7 @@ export function covered(g: Land, p: Pos, close?: readonly Prop[]) {
 }
 
 function dampSoil(g: Land, at: Pos) {
-  return at.floor === 0 && !water(at.x, at.y, g.template, g.generatorVersion) && !covered(g, at)
+  return at.floor === 0 && !water(at.x, at.y, g.template) && !covered(g, at)
 }
 // 木道・石敷き・水面を足音と土埃の両方で除く。
 export function muddy(g: Land, x: number, y: number) {

@@ -67,16 +67,15 @@ const habits = new Set(['queue', 'till', 'pray', 'sweep', 'watch', 'haul', 'weav
 
 export class Unsupported extends Error {
   constructor() {
-    super('この版では読み込めない世界です。新しい版の旧塩街道をお試しください。')
+    super('この版では読み込めない世界です。世界を作った時と同じ版の旧塩街道で開いてください。')
   }
 }
-// 地図は保存済みのものをそのまま使う。生成関数を再実行せず、旧版の配置も維持する。
+// 地図は保存済みのものをそのまま使い、生成関数を再実行しない。
+// 公開前の版では地図の作りを変えるたびに、古い記録を読まずに断る。
 export function checkVersion(g: Pick<Game, 'schemaVersion' | 'generatorVersion'>) {
-  if (g.schemaVersion > 1 || g.generatorVersion > latestGenerator) throw new Unsupported()
-  requireField(
-    g.schemaVersion === 1 && Number.isInteger(g.generatorVersion) && g.generatorVersion >= 1,
-    '版番号',
-  )
+  if (g.schemaVersion > 1 || (g.generatorVersion ?? latestGenerator) !== latestGenerator)
+    throw new Unsupported()
+  requireField(g.schemaVersion === 1 && Number.isInteger(g.generatorVersion), '版番号')
 }
 
 const bounded = (n: number, min = 0, max = Number.MAX_SAFE_INTEGER) =>
@@ -104,11 +103,11 @@ function requireField(condition: boolean, field: string) {
 const validSerial = (id: string, serial: number) =>
   !/^new-\d+$/.test(id) || Number(id.slice(4)) <= serial
 
-function checkQuick({ quick, quickRefs, generatorVersion, serial }: Game) {
-  // 初版の空の一覧と、品目だけを登録した旧記録もそのまま読む。
+function checkQuick({ quick, quickRefs, serial }: Game) {
+  // 品目だけを登録した欄もそのまま読む。
   requireField(
     Array.isArray(quick) &&
-      (quick.length === defaultQuick.length || (generatorVersion === 1 && quick.length === 0)) &&
+      quick.length === defaultQuick.length &&
       (quickRefs === undefined || (Array.isArray(quickRefs) && quickRefs.length === quick.length)),
     '登録欄',
   )
@@ -261,10 +260,7 @@ export function checkWorld(g: Game) {
     )
   }
   checkVersion(g)
-  requireField(
-    g.template === undefined ? g.generatorVersion === 1 : natural(g.template) && g.template < 3,
-    '村の地形',
-  )
+  requireField(g.template !== undefined && natural(g.template) && g.template < 3, '村の地形')
   requireField(
     natural(g.seed) &&
       (g.layoutSeed === undefined ||

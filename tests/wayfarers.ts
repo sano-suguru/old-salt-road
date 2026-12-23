@@ -157,10 +157,7 @@ export function checkWayfarers(g: Land) {
       const key = id + '-dead' + i
       const a = people.get(key)!
       assert(a && a.floor === 0 && region(a) === id && !distance(a.home, a), key)
-      assert(
-        !blocked(g, a, 0.45) && !inside(g, a) && !water(a.x, a.y, g.template, g.generatorVersion),
-        key,
-      )
+      assert(!blocked(g, a, 0.45) && !inside(g, a) && !water(a.x, a.y, g.template), key)
       const gaps = g.roads.map((r) => gap(a, r.points))
       assert(
         Math.min(...gaps) >= 1.8 && Math.min(...gaps.slice(0, design.roads.length)) < 11,

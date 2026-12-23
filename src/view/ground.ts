@@ -1,6 +1,5 @@
 import { foundations } from './curtain'
 import { riverEnds } from './riverEnds'
-import { marshVersion, roadsideVersion } from '../world/version'
 import { planking } from './marsh'
 import { logBridge } from './hunt'
 import { shore, quay, span } from './bank'
@@ -26,7 +25,7 @@ export function land(p: Paint, g: Game, c: Camera, homes: House[], waves: Paint)
   meadow(p, x0, y0, radius)
   for (const b of crossings)
     if (Math.abs(x0 - b.x) < radius + 6 && Math.abs(y0 - b.y) < radius + 3) {
-      if (g.generatorVersion >= 4 && b.name === '林の小橋') logBridge(p)
+      if (b.name === '林の小橋') logBridge(p)
       else span(p, b)
     }
   const piers = nearby(g, { x: x0, y: y0, floor: 0 }, radius + 3).filter(
@@ -54,17 +53,9 @@ export function land(p: Paint, g: Game, c: Camera, homes: House[], waves: Paint)
     track(p, points, i, cart, start, end, l, cs, sn)
     roads.push({ x: a.x, y: a.y, cs, sn, l, cart })
   }
-  if (
-    g.generatorVersion >= marshVersion &&
-    Math.abs(x0 - 2524) < radius + 37 &&
-    Math.abs(y0 - 1590) < radius + 18
-  )
+  if (Math.abs(x0 - 2524) < radius + 37 && Math.abs(y0 - 1590) < radius + 18)
     planking(p, x0, radius)
-  if (
-    g.generatorVersion >= roadsideVersion &&
-    Math.abs(x0 - 1459) < radius + 9 &&
-    Math.abs(y0 - 1530) < radius + 66
-  )
+  if (Math.abs(x0 - 1459) < radius + 9 && Math.abs(y0 - 1530) < radius + 66)
     foundations(p, y0, radius, low)
   const nearStream =
     (x0 >= 496 && x0 < 625 && y0 > 1225 && y0 < 1848) ||
@@ -82,7 +73,7 @@ export function land(p: Paint, g: Game, c: Camera, homes: House[], waves: Paint)
       )
         continue
       if (nearStream) {
-        const stream = water(x + 0.5, y + 0.5, g.template, g.generatorVersion)
+        const stream = water(x + 0.5, y + 0.5, g.template)
         if (stream) {
           const bridge = stream === 'bridge',
             ford = stream === 'ford',

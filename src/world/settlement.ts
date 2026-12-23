@@ -899,7 +899,7 @@ export function settle(
     const base = relief(town.x + box[0], town.y + box[1])
     for (const x of [box[0] - 0.5, (box[0] + box[2]) / 2, box[2] + 0.5])
       for (const y of [box[1] - 0.5, (box[1] + box[3]) / 2, box[3] + 0.5])
-        if (relief(town.x + x, town.y + y) !== base || water(town.x + x, town.y + y, template, 28))
+        if (relief(town.x + x, town.y + y) !== base || water(town.x + x, town.y + y, template))
           return false
     return true
   }

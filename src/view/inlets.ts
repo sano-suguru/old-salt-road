@@ -6,13 +6,7 @@ import { mat, noise } from './palette'
 
 // 道を示す白布は通れる岸にだけ結ぶ。支柱を抜けば一緒に消える。
 export function inlets(p: Paint, g: Game, c: Camera) {
-  if (
-    g.player.floor ||
-    g.generatorVersion < 4 ||
-    Math.abs(c.x - 2527) > 93 ||
-    Math.abs(c.y - 1610) > 55
-  )
-    return
+  if (g.player.floor || Math.abs(c.x - 2527) > 93 || Math.abs(c.y - 1610) > 55) return
   const low = sparse(c)
   for (const b of nearby(g, { x: c.x, y: c.y, floor: 0 }, 55)) {
     if (!b.hp || b.name !== '白布の杭') continue
@@ -75,7 +69,7 @@ export function inlets(p: Paint, g: Game, c: Camera) {
           v = y + 0.5
         const r = noise(x + g.seed, y),
           s = noise(y + g.seed, x)
-        const wet = water(u, v, g.template, g.generatorVersion) === 'ford'
+        const wet = water(u, v, g.template) === 'ford'
         const edge = ((u - bank.x) / bank.width) ** 2 + ((1614 - v) / bank.depth) ** 2
         if (edge > 0.75 && edge < 1.53) {
           const w = 0.6 + r * 1.4

@@ -62,7 +62,7 @@ function clear(g: Land, a: Pos, b: Pos) {
   const steps = Math.max(1, Math.ceil(distance(a, b) * 2))
   for (let i = 0; i <= steps; i++) {
     const p = at(a.x + ((b.x - a.x) * i) / steps, a.y + ((b.y - a.y) * i) / steps)
-    if (water(p.x, p.y, g.template, g.generatorVersion) || blocked(g, p)) return false
+    if (water(p.x, p.y, g.template) || blocked(g, p)) return false
   }
   return true
 }

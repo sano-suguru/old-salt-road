@@ -129,7 +129,7 @@ export function daylight(g: Game, a: Actor) {
 const refuge = at(441, 477)
 export function shallowRefuge(g: Game, a: Actor) {
   return distance(a.home, refuge) <= 6 &&
-    water(refuge.x, refuge.y, g.template, g.generatorVersion) === 'ford' &&
+    water(refuge.x, refuge.y, g.template) === 'ford' &&
     !blocked(g, refuge)
     ? refuge
     : a.home

@@ -1,10 +1,19 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { equip, transfer, work, use } from '../src/game/items'
-import { distance, pos, region, type Game, type Prop, type Actor } from '../src/game/model'
+import {
+  distance,
+  pos,
+  region,
+  type Game,
+  type Prop,
+  type Actor,
+  type Pos,
+} from '../src/game/model'
 import { start, step, swung } from './journey'
 import { parse } from '../src/save/check'
 import { choices, reach } from '../src/ui/interact'
+import { beside, plan } from './stroll'
 import { blocked } from '../src/world/space'
 import { at } from '../src/world/terrain'
 import { valley518 } from './valleyFixture'
@@ -18,7 +27,8 @@ function tick(g: Game, n: number, x = 0, y = 0) {
 function act(g: Game, t: Prop | Actor, name: string, seconds = 0) {
   expect(reach(g).includes(t), t.name + ' ' + JSON.stringify(pos(g.player))).toBe(true)
   const action = choices(g, t, () => {}).find((a) => a.name.includes(name))
-  if (!action) throw Error(t.name + ' ' + name + ' ' + g.notice)
+  if (!action)
+    throw Error(t.name + ' ' + name + ' ' + g.notice + choices(g, t, () => {}).map((a) => a.name))
   action.start()
   swung(g)
   if (seconds) {
@@ -31,14 +41,13 @@ function act(g: Game, t: Prop | Actor, name: string, seconds = 0) {
 }
 function prepare(g: Game, site: string, b: Prop) {
   const p = g.player
-  function go(x: number, y: number) {
-    const dest = at(x, y)
-    const deadline = g.tick + Math.ceil(distance(dest, p) * 15) + 20
+  function walk(dest: Pos) {
+    const deadline = g.tick + Math.ceil(distance(dest, p) * 30) + 30
     while (distance(p, dest) > 0.075) {
       if (g.tick >= deadline) throw Error('移動失敗 ' + JSON.stringify([pos(p), dest, g.notice]))
       step(g, {
-        x: x - p.x,
-        y: y - p.y,
+        x: dest.x - p.x,
+        y: dest.y - p.y,
         aim: dest,
         run: false,
         guard: false,
@@ -48,6 +57,17 @@ function prepare(g: Game, site: string, b: Prop) {
       if (!p.hp) throw Error(g.notice)
     }
   }
+  const go = (x: number, y: number) => {
+    for (const q of plan(g, p, at(x, y, p.floor))) walk(q)
+  }
+  const near = (t: Prop) => {
+    const q = beside(g, t, p)
+    go(q.x, q.y)
+  }
+  const store = (item: string, floor: number) =>
+    g.props
+      .filter((a) => a.floor === floor && a.items.some((s) => s.item === item))
+      .toSorted((a, c) => distance(a, p) - distance(c, p))[0]!
   function take(name: string) {
     const from = reach(g).find(
       (a): a is Prop =>
@@ -75,12 +95,18 @@ function prepare(g: Game, site: string, b: Prop) {
     freeHands()
     for (let i = 0; i < n; i++) take('plank')
   }
-  const resident = (name: string) =>
-    act(
-      g,
-      g.actors.find((a) => a.name === name)!,
-      'を交換',
-    )
+  const resident = (name: string) => {
+    const owner = g.actors.find((a) => a.name === name)!
+    // 住民は家と仕事場を行き来する。いる所まで会いに行く。
+    for (let i = 0; i < 8 && !reach(g).includes(owner); i++) {
+      const from = plan(g, p, owner)
+      for (const q of from.slice(0, -1)) walk(q)
+      const last = from.at(-1)!
+      const d = distance(p, last)
+      if (d > 1) walk(at(last.x + (p.x - last.x) / d, last.y + (p.y - last.y) / d))
+    }
+    act(g, owner, 'を交換')
+  }
   if (site === '石橋村') {
     // 納屋の前で死者を迎え、車輪と板を分けて運ぶ。
     go(523, 1510)
@@ -107,16 +133,13 @@ function prepare(g: Game, site: string, b: Prop) {
     }
     freeHands()
     go(524, 1513.5)
-    const door = g.props.find((a) => a.house === 'D-h1' && a.kind === 'door')!
-    act(g, door, '開ける')
-    go(524, 1519.85)
+    near(store('wheel', 0))
     take('wheel')
     go(524, 1513.5)
     transfer(g, p.items.find((s) => s.item === 'wheel')!.id, b)
-    go(524, 1516.4)
+    near(store('plank', 0))
     take('plank')
     go(524, 1513.5)
-    act(g, door, '閉める')
   } else if (site === '車大工') {
     // 交換に必要な板は3枚、抱えられるのは2枚。先に車大工の足元に置く。
     go(1562.3, 1526.5)
@@ -133,19 +156,23 @@ function prepare(g: Game, site: string, b: Prop) {
     ).toBe(true)
     go(1564, 1531.5)
     transfer(g, p.items.find((s) => s.item === 'wheel')!.id, b)
-    go(1562.4, 1533.4)
+    go(1566.2, 1526.5)
     salvage()
-    go(1564, 1533.4)
+    go(1564, 1531.5)
   } else if (site === '荷揚げ場') {
-    // 倉庫西側の壁から板を回収し、開いた場所から木箱の縄を取る。
+    // 通りの家から縄を取り、倉庫の西側の壁から板を回収する。
+    const front = g.props.find((a) => a.house === store('rope', 0).house && a.kind === 'door')!
+    if (!front.open) {
+      near(front)
+      act(g, front, '開ける')
+      tick(g, 20)
+    }
+    near(store('rope', 0))
+    take('rope')
     go(1559.4, 1607.5)
     salvage()
-    go(1560.95, 1607.5)
-    take('rope')
-    go(1558, 1607.5)
     go(1554, 1613.5)
   } else {
-    go(2527, 1589.5)
     // 渡守から支給のパンと引き換えに縄を受け取る。
     resident('渡守')
     go(2532, 1589.5)
@@ -159,7 +186,7 @@ function prepare(g: Game, site: string, b: Prop) {
 for (const [site, area, kind, x, y] of [
   ['石橋村', 'D', 'cart', 518, 1510],
   ['車大工', 'E', 'cart', 1560, 1530],
-  ['荷揚げ場', 'E', 'boat', 1554, 1607.5],
+  ['荷揚げ場', 'E', 'boat', 1556, 1552],
   ['葦原', 'F', 'boat', 2531, 1589.5],
 ] as const) {
   const boat = kind === 'boat'

@@ -90,7 +90,7 @@ test('荷車は閉門中の近道を抜けられず、歩いて閂を引いた�
   expect(loaded.props.find((b) => b.id === cart.id)?.items).toEqual(cart.items)
 })
 
-test('歩行口と城壁の欠落、門楼に伏せた元衛兵、旧版の抜け道を区別する', () => {
+test('歩行口と城壁の欠落、門楼に伏せた元衛兵を区別する', () => {
   const g = start(valley518(), 518, '従士')
   const guard = g.actors.find((a) => a.id === 'B-dead21')!
   expect(guard.name).toBe('元衛兵')
@@ -98,7 +98,7 @@ test('歩行口と城壁の欠落、門楼に伏せた元衛兵、旧版の抜�
   expect(distance(guard, at(1480, 400))).toBeLessThan(18)
   expect(blocked(g, guard)).toBe(false)
   for (const side of [-1, 1])
-    for (const x of [7.8, 35, 77]) {
+    for (const x of [7.8, 35]) {
       const p = at(1480 + side * x, x === 7.8 ? 400 : 394)
       expect(blocked(g, p)).toBe(false)
       expect(blocked(g, p, 0.9)).toBe(true)
@@ -106,11 +106,6 @@ test('歩行口と城壁の欠落、門楼に伏せた元衛兵、旧版の抜�
   const missing = g.props.find((p) => p.id === 'B-rampart-1-1')!
   missing.hp = 0
   expect(() => checkRampart(g)).toThrow('城壁')
-  g.props = g.props.filter((p) => !p.id.startsWith('B-rampart-'))
-  g.generatorVersion = 8
-  const old = parse(JSON.stringify(g))
-  expect(old.generatorVersion).toBe(8)
-  expect(blocked(old, at(1469, 394), 0.9)).toBe(false)
 })
 
 test('閉じた城門は視線を遮り、開いた軍道では死者も内側まで追ってくる', () => {

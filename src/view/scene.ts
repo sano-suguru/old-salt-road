@@ -239,9 +239,9 @@ export function compose(draw: (frame: Frame) => void) {
       if (arcade) cloister(bg, arcade, false)
       if (!player.floor) plots(bg, g, origin, radius + 6)
       for (const h of homes) {
-        building(bg, h, cut.has(h.id), g.weather === '雨', g.generatorVersion)
+        building(bg, h, cut.has(h.id), g.weather === '雨')
         // 外した屋根と壁も、影と室内の暗さには残す。
-        if (cut.has(h.id)) building(casters, h, false, false, g.generatorVersion)
+        if (cut.has(h.id)) building(casters, h, false, false)
       }
     }
     foundry(p, g, visible, c.focus)

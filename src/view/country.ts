@@ -8,15 +8,15 @@ export { land } from './ground'
 
 // 家ごとの古さ。同じ職の家でも、隣と同じ色に並ばないようにする。
 export const aging = (h: House) => 0.75 + noise(h.x * 3, h.y * 5) * 1.1
-export function building(p: Paint, h: House, cut: boolean, wet = false, version = 0, trim = false) {
+export function building(p: Paint, h: House, cut: boolean, wet = false, trim = false) {
   const turned = sideways(h)
   if (turned) p.turn(h)
   p.wear = aging(h)
-  construct(p, upright(h), cut, wet, version, trim)
+  construct(p, upright(h), cut, wet, trim)
   p.wear = 0
   if (turned) p.unturn()
 }
-function construct(p: Paint, h: House, cut: boolean, wet: boolean, version: number, trim: boolean) {
+function construct(p: Paint, h: House, cut: boolean, wet: boolean, trim: boolean) {
   if (h.name === '教会') {
     chapel(p, h, cut)
     return
@@ -36,5 +36,5 @@ function construct(p: Paint, h: House, cut: boolean, wet: boolean, version: numb
     h.floor ? mat.stone : mat.boards,
   )
   p.wear = wear
-  if (!h.floor) homestead(p, h, cut, version, trim)
+  if (!h.floor) homestead(p, h, cut, trim)
 }

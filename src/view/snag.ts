@@ -19,6 +19,7 @@ export function snag(
 ) {
   const seed = Math.round(x * 16 + y * 37)
   const gap = cut ? aperture(p, focus, threats) : undefined
+  const far = !cut && p.simple && p.k <= 20
   const h = size * (3.6 + noise(seed, 39) * 2.6)
   const lean = noise(seed, 7) * tau,
     tilt = (0.1 + noise(seed, 8) * 0.34) * size
@@ -60,7 +61,7 @@ export function snag(
     p.rod(x, y, 0.24, 0.5 * Math.cos(a), 0.5 * Math.sin(a), -0.3, thick * 0.42, color)
   }
   p.ground(x, y, -0.05, 1.7 * size, 1.5 * size, 0x2f2822, mat.leaf, lean)
-  const n = p.simple ? 5 : 7
+  const n = far ? 5 : 7
   for (let i = 0; i < n; i++) {
     const t = 0.34 + (i / n) * 0.54
     const start = at(t)
@@ -85,7 +86,7 @@ export function snag(
     }
     limb(mid.x, mid.y, mid.z, tip.x, tip.y, tip.z, w * 0.62, color)
     // 先の細い枝。遠景では省く。
-    for (let j = 0; j < (p.simple ? 1 : 3); j++) {
+    for (let j = 0; j < (far ? 1 : 3); j++) {
       const s = 0.3 + j * 0.32,
         turn = bend + (j % 2 ? 1 : -1) * (0.6 + noise(i, seed + j) * 0.5),
         l = reach * (0.42 - j * 0.07)

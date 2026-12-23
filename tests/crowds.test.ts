@@ -13,7 +13,7 @@ import { valley518 } from './valleyFixture'
 import { start, step } from './journey'
 import { blocked, inside } from '../src/world/space'
 import { parse } from '../src/save/check'
-import { pos } from '../src/game/model'
+import { distance, pos } from '../src/game/model'
 
 type Scene = ReturnType<typeof crowd>
 function still({ g }: Scene) {
@@ -55,9 +55,6 @@ function replay(initial: Scene, fps: number, low: boolean) {
   // 林でもその攻撃と魚を取るまでの4秒を同じ入力で再生する。
   const seconds = 4
   let meal: number | undefined
-  let hunt: number | undefined
-  const dog = scene.beasts.find((a) => a.name === '死んだ猟犬')
-  const wolf = scene.beasts.find((a) => a.name === '人狼')
   const states: number[] = []
   const phases = new Set<string>()
   const hits: number[] = []
@@ -65,7 +62,6 @@ function replay(initial: Scene, fps: number, low: boolean) {
     for (let steps = clock.advance((i * 1000) / fps); steps > 0; steps--) {
       advance(scene)
       step(g, idle)
-      if (wolf && dog?.combat?.quarry === wolf.id) hunt ??= g.tick
       if (scene.fish?.items[0]?.count === 2 && meal === undefined) {
         meal = g.tick
         expect(scene.beasts.find((a) => a.name === 'トロール')?.combat?.feast).toBe(240)
@@ -100,30 +96,36 @@ function replay(initial: Scene, fps: number, low: boolean) {
   }
   expect(g.tick).toBe(initial.g.tick + seconds * 30)
   if (place === 'woods') {
-    expect(hunt).toBeDefined()
     expect(scene.fish?.items[0]?.count).toBe(2)
     expect(scene.beasts.some((a) => a.combat?.feast)).toBe(true)
   } else {
     expect(phases.has('warn') && phases.has('dive')).toBe(true)
     expect(hits.length).toBeGreaterThan(0)
   }
-  return { states, hits, meal, hunt }
+  return { states, hits, meal }
 }
 
 test.each(['woods', 'fort', 'town'] as const)(
   '%s　30・60・120fpsで標的・命中・戸・魚・休止IDが同じ',
   (place) => {
     const initial = crowd(start(valley518(), 518, '従士'), place)
-    // 魚を食べる直前まで15秒の予熱は一度で済ませる。
+    // 魚を食べ始めるまでの予熱は一度で済ませる。
     if (place === 'woods') {
       const idle = still(initial)
-      let hit = false
-      for (let i = 0; i < 450; i++) {
+      const dog = initial.beasts.find((a) => a.name === '死んだ猟犬')!
+      const wolf = initial.beasts.find((a) => a.name === '人狼')!
+      let hit = false,
+        hunt = false
+      const troll = initial.beasts.find((a) => a.name === 'トロール')!
+      const feasting = () =>
+        troll.combat?.quarry === undefined && distance(troll, initial.fish!) < 1.5
+      for (let i = 0; i < 900 && !(hit && hunt && feasting()); i++) {
         advance(initial)
         step(initial.g, idle)
+        if (dog.combat?.quarry === wolf.id) hunt = true
         if (initial.g.player.hit || initial.g.actors.some((a) => a.hit)) hit = true
       }
-      expect(hit).toBe(true)
+      expect(hit && hunt && feasting()).toBe(true)
       expect(initial.fish?.items[0]?.count).toBe(3)
     }
     const baseline = replay(initial, 30, false)

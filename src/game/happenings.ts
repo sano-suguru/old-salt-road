@@ -123,7 +123,9 @@ export function advanceHappenings(g: Game) {
 
 // 朝、見ていなかった家が変わっている。窓が内側から塞がれ、火の付いた蝋燭が残る。
 export function overnight(g: Game) {
-  const night = nightOf(g.time)
+  // 旅の初日の朝は、まだ一晩も越していない。
+  const night = nightOf(g.time) + 1
+  if (night < 1) return
   const id = 'night-' + night
   if (happened(g, id)) return
   record(g, id)

@@ -72,6 +72,7 @@ const spacing: Partial<Record<Biome, number>> = {
 // 街道から見える幅だけに置く。離れた空き地まで敷き詰めても、通る人はいない。
 const reach = 26
 const cell = 5.5
+const key = (x: number, y: number) => Math.floor(y / 14) * 1000 + Math.floor(x / 14)
 export function landmarks(g: Land, seed: number) {
   const roads = g.roads.map((r) => ({ path: line(r.points), wide: r.cart ? 2.6 : 1.7 }))
   const boxes = g.roads.map((r) => {
@@ -96,7 +97,6 @@ export function landmarks(g: Land, seed: number) {
   const added: Prop[] = []
   // 近くの目印は、同じ升と隣の升だけを見れば足りる。
   const placed = new Map<number, Prop[]>()
-  const key = (x: number, y: number) => Math.floor(y / 14) * 1000 + Math.floor(x / 14)
   function crowded(x: number, y: number, r: number) {
     for (const u of [-14, 0, 14])
       for (const v of [-14, 0, 14])
@@ -130,7 +130,7 @@ export function landmarks(g: Land, seed: number) {
       g.houses.some(
         (d) => Math.abs(d.x - x) < d.w / 2 + 3 + half && Math.abs(d.y - y) < d.h / 2 + 3 + half,
       ) ||
-      water(x, y, g.template, g.generatorVersion) ||
+      water(x, y, g.template) ||
       nearby(g, p, half + 5).some(
         (b) =>
           distance(b, p) <
@@ -152,7 +152,9 @@ export function landmarks(g: Land, seed: number) {
     }
     added.push(b)
     const slot = key(x, y)
-    placed.get(slot)?.push(b) ?? placed.set(slot, [b])
+    const near = placed.get(slot)
+    if (near) near.push(b)
+    else placed.set(slot, [b])
   }
   added.push(flue(g))
   g.props.push(...added)

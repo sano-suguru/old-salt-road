@@ -194,8 +194,7 @@ export function transport(g: Game, b: Prop): Choice[] {
 }
 
 function sail(g: Game, b: Prop, next: Pos) {
-  const canal = (dx: number, dy: number) =>
-    water(next.x + dx, next.y + dy, g.template, g.generatorVersion) === 'canal'
+  const canal = (dx: number, dy: number) => water(next.x + dx, next.y + dy, g.template) === 'canal'
   if (!canal(-b.w / 2, -b.h / 2) || !canal(b.w / 2, b.h / 2)) return false
   const near = nearby(g, next, 12)
   if (
@@ -281,7 +280,7 @@ function push(g: Game, b: Prop, next: Pos, at: Pos) {
   if (
     blocked(g, next, cartRadius) ||
     blocked(g, at) ||
-    water(next.x, next.y, g.template, g.generatorVersion) === 'ford'
+    water(next.x, next.y, g.template) === 'ford'
   )
     return false
   // 肩幅で通れる路地でも車輪の両側に余裕が必要。
@@ -290,7 +289,6 @@ function push(g: Game, b: Prop, next: Pos, at: Pos) {
       next.x + side * Math.sin(b.angle ?? 0),
       next.y - side * Math.cos(b.angle ?? 0),
       g.template,
-      g.generatorVersion,
     )
     if (tile && tile !== 'bridge') return false
   }

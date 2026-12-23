@@ -12,6 +12,7 @@ test('開発用撮影で拠点、井戸の東と湧水の西を別々に指定�
     low: false,
     floor: undefined,
     reveal: false,
+    frame: false,
     face: 45,
     wear: [],
     company: [],
@@ -39,6 +40,7 @@ test('開発用撮影で拠点、井戸の東と湧水の西を別々に指定�
     'B-town-18@-1.25,-1.125',
   ])
   expect(night).toEqual({
+    frame: false,
     seed: 0,
     job: '修道騎士',
     hurt: ['leg', 'fester'],
@@ -99,7 +101,7 @@ test('指定外の表示、出力先に使えない名前、誤った種は撮�
     'a@0,',
     '--angle=45',
     '--angle=30,30',
-    '--scale=16',
+    '--scale=15',
     '--with=歩く死者',
     '--seed=0x9',
     '--seed=4294967296',

@@ -4,6 +4,7 @@ import { expect, it } from 'vitest'
 import { valley518 } from './valleyFixture'
 import { distribute, furnish } from '../src/world/interiors'
 import { blocked, gap, barrier, nearby } from '../src/world/space'
+import { fromLot, lotPoint } from '../src/world/frontage'
 import { validStack } from '../src/game/catalog'
 import { type House, type Prop } from '../src/game/model'
 import { at } from '../src/world/terrain'
@@ -19,7 +20,6 @@ function farms(seed: number, condition: NonNullable<House['history']>, reverse =
     let n = 0
     return furnish(
       h,
-      -1,
       i === 0,
       condition,
       (kind, name, x, y, w, height) => ({
@@ -73,10 +73,11 @@ it('144棟の収納は戸の軸線から手が届き、被害・残数・摩耗�
       expect(b.items.every(validStack)).toBe(true)
       if (['教会', '施療棟'].includes(h.name)) continue
       // 正面から中央に入り、左右の操作点まで0.5m間隔で調べる。
-      const end = at(h.x + 0.5 * Math.sign(b.x - h.x), Math.round(b.y * 2) / 2)
-      for (let k = 0; k <= 1; k++)
-        expect(blocked(g, at(h.x + (end.x - h.x) * k, end.y))).toBe(false)
-      expect(gap(end, b)).toBeLessThanOrEqual(1.5)
+      const { across, depth } = fromLot(h, b)
+      const end = lotPoint(h, 0.5 * Math.sign(across), Math.round(depth * 2) / 2)
+      for (const p of [lotPoint(h, 0, Math.round(depth * 2) / 2), end])
+        expect(blocked(g, p), b.id).toBe(false)
+      expect(gap(end, b), b.id).toBeLessThanOrEqual(1.5)
       expect(barrier(g, end, b, 'sight')).toBeUndefined()
       if (b.name === '食器棚')
         expect(b.items.some((s) => ['shield', 'mail', 'arrow', 'bolt'].includes(s.item))).toBe(
@@ -119,8 +120,9 @@ it('被害の痕跡と収納の現物を描き、持ち出した剣や積み直�
     expect(
       draw({ ...b, items: b.items.filter((i) => i.item !== 'sword') }, home, angle).length,
     ).toBeLessThan(full.length)
-    expect(draw(b, { ...home, history: 'raid' }, angle).length).toBeGreaterThan(full.length)
-    expect(draw(b, { ...home, history: 'moved' }, angle).length).toBeGreaterThan(full.length)
+    const kept = draw(b, { ...home, history: 'intact' }, angle)
+    for (const history of ['raid', 'moved'] as const)
+      expect(draw(b, { ...home, history }, angle).length).toBeGreaterThan(kept.length)
   }
   const farm = g.houses.find((h) => h.id === 'D-h0')!
   const table = g.props.find((t) => t.house === farm.id && t.name === '木箱')!

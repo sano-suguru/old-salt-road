@@ -264,7 +264,6 @@ it('変身中の長い鎖の予告は石壁越しには復元せず、途切れ�
 
 it('足音は雨の土道と石橋、林の丸太橋、桟橋、建てた床を区別する', () => {
   const g = savedVillage()
-  g.generatorVersion = 5
   g.props.push({ ...g.props[0]!, kind: 'sign', id: 'pier', name: '桟橋', x: 2501, y: 1613 })
   const floor = { ...g.props[0]!, id: 'floor', kind: 'floor' as const }
   g.props.push(floor)

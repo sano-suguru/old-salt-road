@@ -1,4 +1,3 @@
-import { terrainVersion } from '../world/version'
 import { altitude, rise as climb, scarp } from '../world/elevation'
 import { monument } from '../world/monuments'
 import { covered } from '../world/rain'
@@ -93,12 +92,7 @@ export function obstruction(g: Land, from: Pos, to: Pos, z0: number, z1: number,
 function attic(g: Land, from: Pos, to: Pos, z0: number, z1: number, r: number) {
   // 高い土台から軒下を狙うときも、屋根の高さをその家の床から測る。
   const max = Math.max(z0, z1)
-  if (
-    from.floor ||
-    (max < 2.44 &&
-      ((g.generatorVersion ?? 0) < terrainVersion || max + distance(from, to) * 0.46 < 2.44))
-  )
-    return Infinity
+  if (from.floor || (max < 2.44 && max + distance(from, to) * 0.46 < 2.44)) return Infinity
   let first = Infinity
   const mid = between(from, to, 0.5)
   const rx = Math.abs(from.x - to.x) / 2 + r + 1,
@@ -145,11 +139,7 @@ export function traceShot(g: Land, from: Pos, to: Pos, z0: number, z1: number) {
   const dz = z1 - z0 + climb(g, from, to)
   // 一射は直線で進む。登りの地面が射線を越えた地点と、矢の直前の面を比べる。
   const run = distance(from, to)
-  if (
-    !from.floor &&
-    (g.generatorVersion ?? 0) >= terrainVersion &&
-    Math.min(z0, z1) <= 0.46 * run
-  ) {
+  if (!from.floor && Math.min(z0, z1) <= 0.46 * run) {
     const n = Math.max(2, Math.ceil(run * 2))
     const base = altitude(g, from)
     let prev = z0

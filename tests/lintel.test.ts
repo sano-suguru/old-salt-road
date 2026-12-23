@@ -50,12 +50,18 @@ test('木壁と支柱は傷みと破損で操作を区別する', () => {
   }
 })
 test('階段は開いた一覧で通行を選ぶ。操作の切替設定でも同じ選択肢を示す', () => {
-  const { g, b, list, hint } = home('stairs', '納骨堂・裏庭の搬入口', 60)
-  b.to = { ...g.spawn, floor: -1 }
+  const { g: open, b, list, hint } = home('stairs', '納骨堂・裏庭の搬入口', 60)
+  const top = { x: b.x, y: b.y, floor: 0 }
+  b.to = { ...top, floor: -1 }
   expect(hint()).toContain('長押しで「通り抜ける」')
   expect(hint(true)).toContain('一覧で「通り抜ける」')
   expect(list()).toContain('通り抜ける')
+  // 対になる地下の踊り場を加えた世界で、一覧から選んで降りる。
+  const g = structuredClone(open)
+  g.props.push({ ...b, ...b.to, id: 'exit', to: top })
   expect(g.player.floor).toBe(0)
-  choices(g, b, () => {})[0]!.start()
-  expect(g.player.floor).toBe(-1)
+  choices(g, g.props[0]!, () => {})
+    .find((o) => o.name === '通り抜ける')!
+    .start()
+  expect(g.player.floor, g.notice).toBe(-1)
 })

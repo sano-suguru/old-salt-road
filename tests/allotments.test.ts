@@ -12,7 +12,6 @@ function room(name: string, i: number, raided: boolean, draw: Draw, area = 'D') 
   let n = 0
   return furnish(
     { id, name, ...at(480 + i * 14, 1502), w: 7, h: 7 },
-    1,
     i === 0,
     raided ? 'raid' : 'intact',
     (kind, label, x, y, w, h) => ({
@@ -88,7 +87,7 @@ test('同じ用途の隣接区画でも、地域をまたいで工具や資材�
   expect(together).toEqual(separate)
 })
 
-test('総数の合う矢と太矢の入れ替え、余分な包帯を検出。旧版の旅袋は補充しない', () => {
+test('総数の合う矢と太矢の入れ替え、余分な包帯を検出。持ち出した旅袋は補充しない', () => {
   const g = start(valley518(), 518, '従士')
   checkRations({ ...g, houses: g.houses.toReversed(), props: g.props.toReversed() }, 518)
   const items = (id: string) => g.props.find((b) => b.id === id)!.items
@@ -110,9 +109,7 @@ test('総数の合う矢と太矢の入れ替え、余分な包帯を検出。�
   expect(bag.map((s) => s.item)).toEqual(['bread', 'pack'])
   bag.pop()
   expect(() => checkRations(g, 518)).toThrow('品目別予算')
-  g.generatorVersion = 19
   const restored = parse(JSON.stringify(g))
-  expect(restored.generatorVersion).toBe(19)
   expect(restored.props.find((b) => b.id === 'D-h5-36')?.items).toEqual(bag)
 })
 
@@ -153,11 +150,13 @@ test('仕事の棚と台所・旅袋・薪置き。家ごとの品数は武器�
   }
 })
 
-test('漁具を持ち出した後も、版26の空の武器架を読んだ時にも棚を補充しない', () => {
+test('漁具を持ち出した後も棚を補充しない', () => {
   const g = start(valley518(), 518, '従士')
-  const counts = checkRations(g, 518)
-  expect(counts).toEqual({ 小屋: 2, 塔: 0, 漁師宅: 2, 渡守小屋: 1 })
-  const fishingShelf = (game: typeof g) => game.props.find((b) => b.id === 'F-h6-32')!
+  expect(checkRations(g, 518)).toMatchObject({ 漁師宅: 2 })
+  const shelfId = g.props.find(
+    (b) => b.house?.startsWith('F-') && b.name === '道具棚' && b.items[0]?.item === 'knife',
+  )!.id
+  const fishingShelf = (game: typeof g) => game.props.find((b) => b.id === shelfId)!
   const b = fishingShelf(g)
   expect(b.name).toBe('道具棚')
   const blade = b.items.pop()!
@@ -166,7 +165,4 @@ test('漁具を持ち出した後も、版26の空の武器架を読んだ時に
   const after = parse(JSON.stringify(g))
   expect(fishingShelf(after).items).toEqual([])
   expect(after.player.items).toContainEqual(blade)
-  b.name = '武器架'
-  g.generatorVersion = 26
-  expect(fishingShelf(parse(JSON.stringify(g)))).toEqual(b)
 })

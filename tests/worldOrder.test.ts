@@ -4,7 +4,6 @@ import * as interiors from '../src/world/interiors'
 import { start } from './journey'
 import { land } from '../src/view/ground'
 import { Paint } from '../src/view/paint'
-import * as woodland from '../src/view/woodland'
 import { valley518 } from './valleyFixture'
 
 test('全地域の収納候補を逆転し草を減らしても家、鍵、個体、物資のIDと位置が同じ', () => {
@@ -14,7 +13,6 @@ test('全地域の収納候補を逆転し草を減らしても家、鍵、個�
     room.containers.reverse()
     return room
   })
-  const tufts = vi.spyOn(woodland, 'undergrowth')
   try {
     const first = start(valley518(), 518, '従士')
     const second = start(generate(518), 518, '従士')
@@ -25,9 +23,8 @@ test('全地域の収納候補を逆転し草を減らしても家、鍵、個�
         waves = new Paint()
       ground.start(c, 0)
       waves.start(c, 0)
-      tufts.mockClear()
       land(ground, g, c, g.houses, waves)
-      return tufts.mock.calls.length
+      return ground.count
     }
     const regular = draw(first, false),
       light = draw(second, true)
@@ -35,7 +32,6 @@ test('全地域の収納候補を逆転し草を減らしても家、鍵、個�
     expect(light).toBeLessThan(regular)
     expect(second).toEqual(first)
   } finally {
-    tufts.mockRestore()
     reversed.mockRestore()
   }
 })

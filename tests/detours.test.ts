@@ -317,7 +317,7 @@ function pass(land: Land, job: Job, path: Walk, sites: Site[], keys: boolean) {
       if (!p.hp) fail('死亡')
       if (knight?.combat?.quarry === p.id) fail('黒騎士に追われた')
       if (gate && (gate.open || !gate.barred)) fail('城門が開いた')
-      if (dry && water(p.x, p.y, g.template, g.generatorVersion)) fail('入水')
+      if (dry && water(p.x, p.y, g.template)) fail('入水')
       metres += distance(before, p)
       track.push(pos(p))
       for (const a of enemies) {

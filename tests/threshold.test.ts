@@ -28,15 +28,18 @@ it('全棟の表と裏から入り、鍵番の棚から予備庫、地下の両�
       expect(front.hp, h.id).toBe(hp - 1)
     }
   }
-  expect(entries.has('E-h30-rear')).toBe(true)
-  expect(entries.has('F-h14-rear')).toBe(true)
-  expect(entries.has('F-h15-rear')).toBe(true)
-  expect(entries.size).toBe(288 + 7 + 16 + 3 + 1 + 1 + 2)
+  const count = (name: string) => g.props.filter((b) => b.house && b.name === name).length
+  const tavern = g.houses.find((h) => h.tavern)!
+  expect(entries.has(tavern.id + '-rear')).toBe(true)
+  for (const id of ['F-h3', 'F-h4']) expect(entries.has(id + '-rear')).toBe(true)
+  // 表と室内、裏木戸、内室、教会の回廊。
+  const surface = 288 + count('裏木戸') + count('内室の戸') + 1
+  expect(entries.size).toBe(surface)
   for (const id of 'ABCDEF') for (const b of through(g, id, record)) fixtures.add(b.id)
   const rooms = g.props.filter((b) => furnishing(b) && (b.floor || b.house || inside(g, b)))
   expect(rooms.filter((b) => !fixtures.has(b.id)).map((b) => b.name + ' ' + b.id)).toEqual([])
   expect(fixtures.size).toBe(rooms.length)
-  expect(entries.size).toBe(312 + 7 + 16 + 3 + 1 + 1 + 2)
+  expect(entries.size).toBe(surface + 24)
   const saved = JSON.stringify(g)
   expect(JSON.stringify(parse(saved)) === saved).toBe(true)
 })

@@ -4,13 +4,11 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { kit } from '../tests/outfit'
 import type { Game } from '../src/game/model'
 import { projection } from '../src/view/projection'
-import { generatorVersion } from '../src/world/version'
 import { savedVillage } from '../tests/saveFixture'
 
 // CPU試験と同じ4 m先の支柱と8 m先の歩く死者。左右に一人ずつ固定し、三射の間は移動させない。
 function yard() {
   const g = savedVillage()
-  g.generatorVersion = generatorVersion
   const p = g.player
   p.job = '弓兵'
   p.items = kit(p.job)

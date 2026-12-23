@@ -156,22 +156,3 @@ test('楡が別の個体に重なったら一本だけ寄せ、巣の位置も�
   expect(distance(planted[0]!, first)).toBeGreaterThanOrEqual(0.8)
   expect(planted.slice(1)).toEqual(old.slice(1))
 })
-
-test('生成版18の河岸道で採っていた穂は、新版での保存再開後もそこで実る', () => {
-  const g = start(generate(4), 4, '弓兵')
-  // 旧版の確定地図を再現。新版の札と巣・茂みがない。
-  g.generatorVersion = 18
-  g.props = g.props.filter((b) => !b.id.startsWith('D-copse-') && !b.id.startsWith('hunt-den-D-'))
-  const crop = g.props.find((b) => b.id === 'D-lane-note')!
-  Object.assign(crop, { kind: 'grain', id: 'D-lane-wheat', name: '穀物の穂' })
-  Object.assign(g.player, pos(crop))
-  const resumed = parse(JSON.stringify(g))
-  const old = reach(resumed)[0]!
-  expect(old.id).toBe(crop.id)
-  actions(resumed, old)[0]!.start()
-  const next = parse(JSON.stringify(resumed))
-  expect(next.generatorVersion).toBe(18)
-  expect(next.props.find((b) => b.id === crop.id)?.ready).toBe(g.time + 86400)
-  expect(next.props.filter((b) => b.name === '兎の巣')).toHaveLength(4)
-  expect(next.props.filter((b) => b.kind === 'grain')).toHaveLength(7)
-})

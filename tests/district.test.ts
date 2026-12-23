@@ -19,7 +19,6 @@ import {
 
 function site() {
   const g = savedVillage()
-  g.generatorVersion = 5
   const a = at(512, 1504),
     b = at(999, 500, -1)
   const stair: Prop = {

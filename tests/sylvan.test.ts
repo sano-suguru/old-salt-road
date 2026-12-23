@@ -50,11 +50,17 @@ it('林床と葉を幹のそばに収め、軽量でも樹冠や根を動かさ�
 
 it('幹の前後で顔と胸に重なる葉を退け、梢と根は残す', () => {
   const p = new Paint()
-  for (const [name, x, y] of [
-    ['樅', 424.7885, 466.1993],
-    ['柳', 1669.86, 1524.86],
-    ['楡', 2105.5, 1612.8],
-  ] as const) {
+  const name = '樅'
+  // 葉の残る樅が生える所から三本を選ぶ。
+  const living: { x: number; y: number }[] = []
+  for (let x = 425; living.length < 3; x += 1.7) {
+    p.start({ x, y: 466, angle: 30, k: 24, low: false, alpha: 0 }, 0)
+    waysideTree(p, x, 466, name, false)
+    let leaves = 0
+    for (let i = 0; i < p.count * 28; i += 28) if (p.data[i + 3] === mat.grass) leaves++
+    if (leaves > 8) living.push({ x, y: 466 })
+  }
+  for (const { x, y } of living) {
     const b: Prop = {
       x,
       y,
@@ -91,7 +97,7 @@ it('幹の前後で顔と胸に重なる葉を退け、梢と根は残す', () =
             p.data[i + 23]!,
           )
           if (Math.min(a.x, u.x) < 0.29 && Math.max(a.x, u.x) > -0.29 && a.y < -0.58 && u.y > -1.53)
-            throw Error('葉が顔か胸に重なる ' + [name, d, angle])
+            throw Error('葉が顔か胸に重なる ' + [x, d, angle])
         }
         expect(top).toBeGreaterThan(2.8)
       }

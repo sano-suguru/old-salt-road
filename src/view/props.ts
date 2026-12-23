@@ -6,7 +6,6 @@ import { creel } from './wicker'
 import { wheat } from './furrows'
 import { boatwork } from './marsh'
 import { caskRail } from './tavern'
-import { marshVersion, tavernVersion } from '../world/version'
 import { coppice } from './hunt'
 import { placard } from './placard'
 import { lantern, townLamp } from './lantern'
@@ -240,6 +239,8 @@ export function prune(p: Paint, focus: Pick<Prop, 'x' | 'y'>, b: Prop) {
   return Math.abs(off) < 2.9 && front > 0 && front < 8
 }
 // 向きのある家具は、家を南北に向けた時の形で描いてから家ごと回す。
+// 実りと若い葉を見分けられるよう、作物は石や木ほど黒ずませない。
+const crops = new Set(['field', 'grain'])
 const oriented = new Set(['shelf', 'bed', 'crate', 'hearth'])
 export function prop(
   p: Paint,
@@ -254,7 +255,14 @@ export function prop(
   const turned = !!home && sideways(home) && oriented.has(b.kind) && b.hp > 0
   // 屋内の家具は雨に当たらないため、外壁ほどは黒ずまない。
   const sheltered = home && !['wall', 'window', 'door', 'stone', 'post'].includes(b.kind)
-  p.wear = home ? aging(home) * (sheltered ? 0.35 : 1) : 1.2
+  // 落とした荷や刺さった矢は、置かれたばかりの色のまま描く。
+  p.wear = home
+    ? aging(home) * (sheltered ? 0.35 : 1)
+    : b.kind === 'bag'
+      ? 0
+      : crops.has(b.kind)
+        ? 0.5
+        : 1.2
   if (!turned) piece(p, g, b, home, cut, obstructing, hidden, attackers)
   else {
     p.turn(home)
@@ -295,13 +303,7 @@ function piece(
   }
   if (b.kind === 'stone' && wreckage(p, b, cut || obstructing)) return
   if (b.name === '坑道の遮蔽板') return // 板全体は foundry で視線に合わせて描く。
-  if (
-    g.generatorVersion >= 6 &&
-    !b.floor &&
-    (b.kind === 'grave' || b.kind === 'stone') &&
-    bridgehead(p, b, cut)
-  )
-    return
+  if (!b.floor && (b.kind === 'grave' || b.kind === 'stone') && bridgehead(p, b, cut)) return
   if (b.name === '鐘楼の引き綱') {
     pullCord(p, g, b, hidden)
     return
@@ -335,13 +337,7 @@ function piece(
         cut || obstructing,
         b.kind === 'door' ? ajar(g, b) : 0,
       )
-      if (
-        !cut &&
-        !obstructing &&
-        home &&
-        home.id[0] === 'F' &&
-        g.generatorVersion >= marshVersion
-      ) {
+      if (!cut && !obstructing && home && home.id[0] === 'F') {
         const turned = sideways(home)
         if (turned) p.turn(home)
         boatwork(p, uprightProp(home, b), upright(home))
@@ -412,7 +408,7 @@ function piece(
       break
     case 'stairs':
       if (!b.floor) headworks(p, b, hidden)
-      if (!b.floor && g.generatorVersion >= tavernVersion && b.id.startsWith('E-cellar-'))
+      if (!b.floor && b.id.startsWith('E-cellar-'))
         caskRail(p, x, y, !b.house, !!hidden?.has(b.id + '/1'))
       p.ground(x, y, landing, w, h, iron)
       // 炉の傍でも一枚の白い板に見えないよう、踏まれた石の縁に暗い溝を残す。

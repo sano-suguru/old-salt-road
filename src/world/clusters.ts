@@ -2,7 +2,7 @@ import { lodging } from './shelter'
 import design from '../../data/design.json'
 import { type Actor, type House, type Land, type Pos, distance, pos } from '../game/model'
 import { InvalidLayout } from './alternative'
-import { barrier, blocked, inside, nearby } from './space'
+import { barrier, blocked, cartRadius, inside, nearby } from './space'
 import { at } from './terrain'
 import { line } from './line'
 import { depthOf, fromLot, frontWidth, lotAngle, lotPoint } from './frontage'
@@ -24,6 +24,9 @@ function apart(point: Pos, others: Group[]) {
 export function clusters(g: Land, seed: number, residents: Actor[]) {
   const byId = new Map(g.actors.map((a) => [a.id, a]))
   const result: Group[] = []
+  const homes = lodging.map(([, id]) => g.houses.find((h) => h.id === id)!)
+  // 荷車が通る幅には死者を立たせない。
+  const carts = g.roads.filter((r) => r.cart).map((r) => line(r.points))
   for (const area of districtKeys) {
     const roll = (placeId: string, purpose: string, index = 0) =>
       worldRoll(seed, { version: villageVersion, regionId: area, placeId, purpose, index })
@@ -42,7 +45,8 @@ export function clusters(g: Land, seed: number, residents: Actor[]) {
       .filter(
         (h) =>
           h.id.startsWith(area + '-h') &&
-          !lodging.some(([, id]) => id === h.id) &&
+          // 住民が初日から避難したままにならないよう、群れは家の見える範囲の外に置く。
+          !homes.some((a) => distance(h, a) < 23) &&
           distance(h, g.spawn) >= 32 &&
           !['教会', '施療棟'].includes(h.name),
       )
@@ -63,6 +67,7 @@ export function clusters(g: Land, seed: number, residents: Actor[]) {
         const point = lotPoint(h, offset + roll(h.id, 'scatter', i) * 0.6, d)
         if (
           !apart(point, groups) ||
+          carts.some((way) => way.near(point, cartRadius + 0.3)) ||
           inside(g, point) ||
           blocked(g, point, 0.48) ||
           residents.some((a) => Math.abs(a.x - point.x) < 1 && distance(a, point) < 1)
@@ -198,6 +203,7 @@ function arrange(
   const obstacles = g.actors.filter(
     (a) => !a.floor && Math.abs(h.x - a.x) < 11 && Math.abs(h.y - a.y) < 11 && !members.includes(a),
   )
+  const carts = g.roads.filter((r) => r.cart).map((r) => line(r.points))
   // 倒れた体が裏へ埋まらないよう、道路から見える軒を先に確保。
   const order = members.toSorted((a, b) => Number(!!b.combat?.prone) - Number(!!a.combat?.prone))
   for (const side of [first, -first]) {
@@ -214,6 +220,7 @@ function arrange(
       if (
         radius > 9 ||
         radius < 3 ||
+        carts.some((way) => way.near(p, cartRadius + 0.3)) ||
         !apart(p, others) ||
         inside(g, p) ||
         (!spots.length && barrier(g, door, p, 'sight')) ||

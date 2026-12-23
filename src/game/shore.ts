@@ -2,8 +2,7 @@ import { barrier, nearby } from '../world/space'
 import { water } from '../world/terrain'
 import { distance, pos, type Actor, type Game, type Noise, type Pos } from './model'
 
-export const shallows = (g: Game, p: Pos) =>
-  p.floor === 0 && water(p.x, p.y, g.template, g.generatorVersion) === 'ford'
+export const shallows = (g: Game, p: Pos) => p.floor === 0 && water(p.x, p.y, g.template) === 'ford'
 // ride は舟の乗員と荷車の取っ手を握る歩行者で共用。水際の攻撃を免れるのは乗員だけ。
 export function aboardBoat(g: Game) {
   const p = g.player
@@ -78,7 +77,7 @@ export function shoreTarget(
   if (heard) {
     // 櫂を追って航路には入らない。手を伸ばせる浅瀬の端まで。
     const edge = pos(heard)
-    if (water(edge.x, edge.y, g.template, g.generatorVersion) === 'canal') edge.y = 1613.65
+    if (water(edge.x, edge.y, g.template) === 'canal') edge.y = 1613.65
     headFor(a, edge, 180)
   } else if (!a.search) {
     headFor(a, a.home)

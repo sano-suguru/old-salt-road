@@ -4,6 +4,7 @@ import { start } from './journey'
 import { parse } from '../src/save/check'
 import { inside } from '../src/world/space'
 import { generateWithSurvey } from '../src/world/land'
+import { generatorVersion } from '../src/world/version'
 import { savedVillage } from './saveFixture'
 
 it('生成失敗は4案で打ち切り、検査した固定案を採用する', () => {
@@ -52,7 +53,7 @@ it('代替案も同じ種で再現し、検査以外の例外は呼び出し側�
     return { land: { ...original, seed: 48, repairs: ['被害が広がる通りを補正'] } }
   })
   const restored = parse(JSON.stringify(land))
-  expect(restored.generatorVersion).toBe(1)
+  expect(restored.generatorVersion).toBe(generatorVersion)
   expect(restored.seed).toBe(48)
   expect(restored.layoutSeed).toBe(r.candidate)
   expect(restored.repairs).toEqual(['案1　倒木', '代替案を採用', '被害が広がる通りを補正'])

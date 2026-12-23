@@ -1,5 +1,6 @@
 import type { Game, Pos, Prop } from '../game/model'
 import { nearby, inside } from '../world/space'
+import { height } from '../world/elevation'
 import { crossings } from '../world/terrain'
 import { noise } from '../world/noise'
 import type { projection } from './projection'
@@ -34,7 +35,10 @@ export const logs = Array.from({ length: 6 }, (_, n) => {
 export function surface(g: Game, pr: ReturnType<typeof projection>, base: Pos): Pos {
   const d = pr.unproject(0, 0, 1)
   let nearest = 0
-  const check: Box = (x, y, z, w, h, rise) => {
+  // 坂では、段の足元と視線の着く地面とで標高が違う。
+  const ground = base.floor ? 0 : height(base.x, base.y)
+  const check: Box = (x, y, above, w, h, rise) => {
+    const z = base.floor ? above : above + height(x, y) - ground
     if (z + rise <= nearest) return
     const u = (x - base.x) / d.x,
       du = w / (2 * Math.abs(d.x))
@@ -48,8 +52,7 @@ export function surface(g: Game, pr: ReturnType<typeof projection>, base: Pos): 
     if (!b.hp) continue
     if (b.kind === 'floor') check(b.x, b.y, -0.07, b.w, b.h, 0.15)
     if (b.kind !== 'stairs') continue
-    if (b.floor === -1 && g.generatorVersion >= 5 && b.id.includes('-cellar-'))
-      nosings(b.x, b.y, check)
+    if (b.floor === -1 && b.id.includes('-cellar-')) nosings(b.x, b.y, check)
     if (!b.floor && b.id === 'A-cellar-6') {
       ties(b.x, b.y, check)
       // 斜面と、床からカメラへ戻る直線の交点。板の間から見える土は残す。
@@ -66,11 +69,11 @@ export function surface(g: Game, pr: ReturnType<typeof projection>, base: Pos): 
     treads(b, check)
     check(b.x, b.y, landing, b.w, b.h, 0)
   }
-  if (!base.floor && g.generatorVersion >= 8) check(567.7125, 1517, 0.035, 1.325, 3.6, 0.06)
+  if (!base.floor) check(567.7125, 1517, 0.035, 1.325, 3.6, 0.06)
   if (!base.floor)
     for (const b of crossings) {
       if (Math.abs(b.x - base.x) > b.w / 2 + 1 || Math.abs(b.y - base.y) > b.h / 2 + 1) continue
-      if (g.generatorVersion >= 4 && b === logBridge) {
+      if (b === logBridge) {
         for (const log of logs) {
           check(...log.top)
           check(...log.bark)

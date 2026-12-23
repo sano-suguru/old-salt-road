@@ -205,9 +205,7 @@ export function preview(
       b.y > 2047 ||
       (b.floor === 0 &&
         [-0.5, 0, 0.5].some((dx) =>
-          [-0.5, 0, 0.5].some((dy) =>
-            water(b.x + b.w * dx, b.y + b.h * dy, g.template, g.generatorVersion),
-          ),
+          [-0.5, 0, 0.5].some((dy) => water(b.x + b.w * dx, b.y + b.h * dy, g.template)),
         ))
     )
       return '水面や谷の外には置けない'

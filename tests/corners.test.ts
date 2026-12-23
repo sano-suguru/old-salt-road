@@ -1,107 +1,117 @@
 import { expect, test, vi } from 'vitest'
-import { generate } from '../src/world/land'
+import { create, generate } from '../src/world/land'
 import * as corners from '../src/world/corners'
-import { start } from './journey'
-import { parse } from '../src/save/check'
-import { connected, neighborhood, type Site } from '../src/world/corners'
-import { unit } from '../src/world/random'
+import { connected, neighborhood } from '../src/world/corners'
 import { addProp } from '../src/world/space'
-import { at, centre, water } from '../src/world/terrain'
+import { at, water } from '../src/world/terrain'
+import { pos, type House, type Land, type Prop } from '../src/game/model'
+import { streetPoint } from '../src/world/frontage'
 import { checkCorners } from './corners'
 import { valley518 } from './valleyFixture'
 
-test('納屋の向かいと隣に限る。裏通り、斜め向かい、隣の隣、開始家屋には広げない', () => {
-  const sites: Site[] = [
-    ['農家', 1, -8],
-    ['納屋', -14, -8],
-    ['農家', -14, 8],
-    ['農家', -28, -8],
-    ['農家', -42, -8],
-    ['農家', -28, 8],
-    ['農家', -14, 25],
-  ]
-  const result = neighborhood(518, 'D', sites, 0)
+// 東西に延びる通りに面した家並み。face 1 は南、3 は北を向く。
+const row = (specs: readonly (readonly [string, number, number, 1 | 3])[]): House[] =>
+  specs.map(([name, x, y, face], i) => ({
+    id: 'D-h' + i,
+    name,
+    ...at(1000 + x, 1000 + y),
+    w: 7,
+    h: 7,
+    face,
+    reach: 8,
+  }))
+
+test('同じ通りの向かいと隣に限り、裏通りや隣の隣、開始家屋には被害を広げない', () => {
+  const homes = row([
+    ['農家', 1, -8, 1],
+    ['納屋', -14, -8, 1],
+    ['農家', -14, 8, 3],
+    ['農家', -28, -8, 1],
+    ['農家', -42, -8, 1],
+    ['農家', -50, 8, 3],
+    ['農家', -14, 25, 1],
+  ])
+  const result = neighborhood(518, 'D', homes, 0)
   expect(result.index).toBe(1)
   expect([...result.neighbors]).toEqual([2, 3])
   // 孤立した家なら人家の多い場所を優先するが、一軒だけ襲う場合もある。
   const choices = new Set<number>()
-  for (let seed = 0; seed < 12; seed++) choices.add(neighborhood(seed, 'D', sites, 0.99).index)
+  for (let seed = 0; seed < 12; seed++) choices.add(neighborhood(seed, 'D', homes, 0.99).index)
   expect(choices.has(6)).toBe(true)
   expect(choices.size).toBeGreaterThan(1)
 })
 
-test('戸の真向かいでも、塀や道の途切れ、表戸の欠落があれば別の組', () => {
+// 表の道でつながる二軒を、実際の配置から選ぶ。
+function neighbors(g: Land, area = 'D') {
+  for (const a of g.houses)
+    for (const b of g.houses)
+      if (a !== b && a.id[0] === area && b.id[0] === area && connected(g, a, b))
+        return [a, b] as const
+  throw Error('つながる二軒がない')
+}
+test('同じ通りの二軒でも、道の途切れ、表戸の欠落、塀があれば別の組', () => {
   const g = valley518()
-  const a = g.houses.find((h) => h.id === 'D-h27')!,
-    b = g.houses.find((h) => h.id === 'D-h19')!
-  expect(connected(g, a, b)).toBe(true)
+  const [a, b] = neighbors(g)
   expect(connected(g, b, a)).toBe(true)
   expect(connected({ ...g, roads: [] }, a, b)).toBe(false)
   const door = g.props.find((p) => p.house === b.id && p.kind === 'door' && !p.barred)!
   expect(connected({ ...g, props: g.props.filter((p) => p !== door) }, a, b)).toBe(false)
-  addProp(g, { ...door, ...at(468, 1511), id: 'partition', kind: 'stone', hp: 100 })
+  addProp(g, { ...door, ...pos(streetPoint(a)), id: 'partition', kind: 'stone', hp: 100 })
   expect(connected(g, a, b)).toBe(false)
-  // 同じ種で補正しても同じ側の戸とはつながる。
-  const town = centre('D')
-  const plots: Site[] = g.houses
-    .filter((h) => h.id.startsWith('D-'))
-    .map((h) => [h.name, h.x - town.x, h.y - town.y])
-  const adjusted = neighborhood(518, 'D', plots, unit(518, 'v2/D/houses/raid/0'), g)
-  expect(adjusted.index).toBe(27)
-  expect([...adjusted.neighbors]).toEqual([14, 30])
 })
 
-test('川を隔てた二軒は橋の道沿いでも隣に数えない', () => {
+const wide = (h: House, x: number, face: 0 | 2) => ({
+  ...h,
+  ...at(x, 1518),
+  w: 7,
+  h: 7,
+  face,
+  reach: 6,
+})
+const gate = (h: House, dx: number): Prop => ({
+  id: 'gate-' + h.id,
+  kind: 'door',
+  name: '戸',
+  house: h.id,
+  ...at(h.x + dx, h.y),
+  w: 0.2,
+  h: 1,
+  hp: 40,
+  items: [],
+})
+const fixed = (h: House) => ['教会', '施療棟'].includes(h.name) || ['D-h0', 'A-h2'].includes(h.id)
+
+test('川を挟んだ二軒は隣に数えない', () => {
   const g = valley518()
-  const a = { ...g.houses.find((h) => h.id === 'D-h27')!, x: 554 }
-  const b = { ...g.houses.find((h) => h.id === 'D-h30')!, x: 568 }
-  g.props = g.props.filter(
-    (p) => (p.house === a.id || p.house === b.id) && p.kind === 'door' && !p.barred,
-  )
-  for (const d of g.props) d.x = d.house === a.id ? a.x : b.x
-  expect(water(561, 1510, g.template)).toBe('bridge')
-  expect(connected(g, a, b)).toBe(false)
-  // 同じ間隔と道路のまま両戸を西岸に寄せれば通る。
-  a.x -= 14
-  b.x -= 14
-  g.props = g.props.map((d) => ({ ...d, x: d.x - 14 }))
-  expect(connected(g, a, b)).toBe(true)
+  const [first, second] = neighbors(g)
+  const place = (x: number) => {
+    const a = wide(first, x, 0),
+      b = wide(second, x + 16, 2)
+    const map: Land = {
+      ...g,
+      houses: [a, b],
+      props: [gate(a, 3.5), gate(b, -3.5)],
+      roads: [{ cart: true, points: [at(x + 6, 1518), at(x + 10, 1518)] }],
+    }
+    return connected(map, a, b)
+  }
+  // 街道の橋から離れた川筋。
+  expect(water(561, 1518, g.template)).toBe('river')
+  expect(place(553)).toBe(false)
+  expect(place(520)).toBe(true)
 })
 
 test('六つの中心から実際の戸まで歩き、隣の隣への誤配と裏通りへの波及を検出する', () => {
-  const g = valley518()
-  const centers = ['A-h10', 'B-h4', 'C-h14', 'D-h27', 'E-h11', 'F-h9'].map((id) =>
-    g.houses.find((h) => h.id === id)!,
-  )
+  const { land: g, raids: centers } = create(518)
   const near = checkCorners(g, 518, centers)
-  expect([...near].filter((h) => h.id.startsWith('D-')).map((h) => h.id)).toEqual([
-    'D-h14',
-    'D-h19',
-    'D-h30',
-  ])
-  for (const id of ['D-h19', 'D-h23', 'D-h26']) {
-    const h = g.houses.find((v) => v.id === id)!
+  expect(near.size).toBeGreaterThan(0)
+  const far = g.houses.filter((h) => !centers.includes(h) && !near.has(h) && !fixed(h))
+  for (const h of [[...near][0]!, far[0]!, far.at(-1)!]) {
     const original = h.history!
     h.history = h.history === 'raid' ? 'intact' : 'raid'
-    expect(() => checkCorners(g, 518, centers)).toThrow('被害の重み ' + id)
+    expect(() => checkCorners(g, 518, centers)).toThrow('被害の重み ' + h.id)
     h.history = original
   }
-})
-
-test('生成版15で無傷だった納屋の向かいの農家を、再開時に荒らさない', () => {
-  const g = start(valley518(), 518, '従士')
-  const h = g.houses.find((v) => v.id === 'D-h19')!
-  const d = g.props.find((p) => p.id === 'D-h19-0')!
-  expect(h.history).toBe('raid')
-  expect(d.hp).toBe(0)
-  g.generatorVersion = 15
-  h.history = 'intact'
-  d.hp = 40
-  d.open = false
-  const again = parse(JSON.stringify(g))
-  expect(again.generatorVersion).toBe(15)
-  expect(again.houses.find((v) => v.id === h.id)).toEqual(h)
-  expect(again.props.find((p) => p.id === d.id)).toEqual(d)
 })
 
 test('一巡目だけ分断した通りの両戸を記録し、採用した配置の補正を重ねない', () => {

@@ -39,6 +39,13 @@ function until(g: Game, condition: () => boolean, limit = 450) {
       JSON.stringify([g.tick, g.player.hp, actor(g), actor(g, 'm13'), actor(g, 'm14')]),
     )
 }
+// 何もせずに立っていた時に、翼が当たる tick。
+function contact(g: Game) {
+  const copy = structuredClone(g)
+  const from = copy.tick
+  while (copy.player.hp === 100 && copy.tick < from + 300) advance(copy, 1)
+  return copy.tick - from
+}
 function roof(g: Game, x: number, y: number) {
   const b: Prop = {
     ...at(x, y),
@@ -84,7 +91,7 @@ test('北塔を離れた翼は中庭の予告中に足元を追い、48tick後�
   expect(save.actors).toEqual(g.actors)
 }, 15000)
 test('14mを42tickで降下。着地前の保存からも一撃で止まり90tick後に離陸', () => {
-  const g = setup(1494, 373.8)
+  const g = setup(1480.5, 363.5)
   const a = actor(g)
   g.actors = [a]
   until(g, () => !!a.windup)
@@ -107,11 +114,11 @@ test('14mを42tickで降下。着地前の保存からも一撃で止まり90tic
   }
 })
 test('接触の1 tick前に飛行敵を倒すと急降下を回避でき、同一 tick では相打ちになる', () => {
-  const g = setup(1494, 373.8)
+  const g = setup(1480.5, 363.5)
   actor(g).hp = 32
-  advance(g, 99)
-  // 北から来る翼に片手剣の振り始めを当てる。
-  const swing = { attack: true, aim: at(1497, 369.8) }
+  advance(g, contact(g) - 9)
+  // 北東から来る翼に片手剣の振り始めを当てる。
+  const swing = { attack: true, aim: at(1485.15, 365.34) }
   const early = parse(JSON.stringify(g))
   advance(early, 1, swing)
   advance(early, 7)
@@ -142,10 +149,10 @@ test('接触の1 tick前に飛行敵を倒すと急降下を回避でき、同�
   expect(resumed.props.filter((b) => b.name === '死亡袋')).toHaveLength(1)
 })
 test('弓兵が降下と同時に放つ矢も相打ちになる', () => {
-  const g = setup(1494, 373.8, 15, '弓兵')
+  const g = setup(1480.5, 363.5, 15, '弓兵')
   actor(g).hp = 1
-  const draw = { guard: true, aim: at(1494, 371) }
-  advance(g, 107, draw)
+  const draw = { guard: true, aim: at(1483.39, 362.71) }
+  advance(g, contact(g) - 1, draw)
   expect(g.player.hp).toBe(100)
   advance(g, 1, { ...draw, attack: true })
   expect(actor(g).hp).toBe(0)

@@ -6,6 +6,9 @@ import { Paint } from '../src/view/paint'
 import { prop, prune } from '../src/view/props'
 import { valley518 } from './valleyFixture'
 
+// 実の色。夏の実とそれ以外。
+const red = new Set([0x8d3b21, 0x8a231b])
+
 test('六地域48本。枝を透かしても左右に実が残り、熟す前後で同じ木に戻る', () => {
   const g = start(valley518(), 518, '従士')
   const apples = g.props.filter((b) => b.kind === 'apple')
@@ -31,7 +34,7 @@ test('六地域48本。枝を透かしても左右に実が残り、熟す前後
       expect(near.length).toBeLessThan(far.length)
       const sides = new Set<number>()
       for (let i = 0; i < near.length; i += 28) {
-        if (near[i + 4] !== 0x972920) continue
+        if (!red.has(near[i + 4]!)) continue
         const dx = (near[i]! + near[i + 7]!) / 2 - b.x
         const dy = (near[i + 1]! + near[i + 8]!) / 2 - b.y
         sides.add(Math.sign(dx * p.cos - dy * p.sin))
@@ -39,7 +42,7 @@ test('六地域48本。枝を透かしても左右に実が残り、熟す前後
       expect(sides, b.id).toEqual(new Set([-1, 1]))
       b.ready = g.time + 1
       const empty = show(true)
-      expect(empty).not.toContain(0x972920)
+      expect(empty.some((v) => red.has(v))).toBe(false)
       expect(empty.slice(0, 10 * 28)).toEqual(near.slice(0, 10 * 28))
       expect(show(false).length).toBeLessThan(ripe.length)
       b.ready = g.time

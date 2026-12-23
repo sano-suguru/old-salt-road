@@ -21,8 +21,7 @@ function catchAt(p: Paint, g: Game, b: Prop, k = 24, angle = 30) {
   blocks.mockRestore()
   const fish = parts(p.volumes).filter((part) => part.model === minnow())
   for (const at of [...fish.map(origin), ...floats]) {
-    if (water(at[0], at[1], g.template, g.generatorVersion) !== 'canal')
-      throw Error('岸に出た ' + b.id)
+    if (water(at[0], at[1], g.template) !== 'canal') throw Error('岸に出た ' + b.id)
   }
   return [fish.filter((part) => extent(part).high[2] > 0).length, floats.length]
 }

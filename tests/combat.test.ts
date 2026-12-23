@@ -1,3 +1,4 @@
+import { generatorVersion } from '../src/world/version'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { afterAll, expect, test } from 'vitest'
 import { audibility, fight } from '../src/game/combat'
@@ -19,7 +20,7 @@ function game(name = '歩く死者', d = 1): Game {
     spawn: origin,
     seed: 1,
     schemaVersion: 1,
-    generatorVersion: 1,
+    generatorVersion,
     tick: 0,
     serial: 0,
     time: 79200,

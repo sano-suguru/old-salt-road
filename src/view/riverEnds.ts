@@ -134,7 +134,7 @@ const limits = [
 // 1mの水面タイルの端から中心を得る。村の三案で流路は異なる。
 export function riverEnds(
   p: Paint,
-  g: Pick<Land, 'template' | 'generatorVersion'>,
+  g: Pick<Land, 'template'>,
   cx: number,
   cy: number,
   radius: number,
@@ -145,7 +145,7 @@ export function riverEnds(
     let x = 0,
       n = 0
     for (let i = mid - 8 + 0.5; i < mid + 8; i++) {
-      if (water(i, y + d * 0.5, g.template, g.generatorVersion) === 'river') {
+      if (water(i, y + d * 0.5, g.template) === 'river') {
         x += i
         n++
       }

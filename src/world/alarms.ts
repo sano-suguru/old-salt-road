@@ -41,7 +41,7 @@ export function scatter(g: Land, seed: number) {
     worldRoll(seed, { version: alarmVersion, regionId: 'valley', placeId, purpose, index })
   const near = (p: Pos, r: number) => added.some((b) => distance(b, p) < r)
   const free = (p: Pos, r: number) =>
-    !water(p.x, p.y, g.template, g.generatorVersion) &&
+    !water(p.x, p.y, g.template) &&
     !blocked(g, p, r) &&
     !inside(g, p) &&
     !nearby(g, p, 1.2).some((b) => b.kind !== 'tree') &&
@@ -106,8 +106,8 @@ export function scatter(g: Land, seed: number) {
     for (let k = 0; k < 8; k++) {
       const a = turn + (k * Math.PI) / 4
       const p = {
-        x: h.x + Math.cos(a) * (h.w / 2 + 1.1),
-        y: h.y + Math.sin(a) * (h.h / 2 + 1.1),
+        x: h.x + Math.cos(a) * (h.w / 2 + 1.6),
+        y: h.y + Math.sin(a) * (h.h / 2 + 1.6),
         floor: 0,
       }
       if (!free(p, 0.5) || near(p, 7)) continue

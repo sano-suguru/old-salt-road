@@ -182,10 +182,7 @@ function windups(g: Game, fresh: Noise[], loading: boolean) {
       ? a.name === 'ワイバーン'
         ? '翼をたたむ'
         : '翼を広げる'
-      : attackVoice(
-          a.name === '溺死者' && g.generatorVersion >= 4 && !shallows(g, a) ? '歩く死者' : a.name,
-          special,
-        )
+      : attackVoice(a.name === '溺死者' && !shallows(g, a) ? '歩く死者' : a.name, special)
     if (!name) continue
     const original = fresh.find(
       (n) =>

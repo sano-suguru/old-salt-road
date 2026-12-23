@@ -27,19 +27,14 @@ const canal = { west: 1550, east: 2570, north: 1614, south: 1622 }
 export const waterways = [forestRiver, villageRiver, canal] as const
 
 // どの村案でも石橋と浅瀬の接続点は固定。河岸道と畑からの見通しを変える。
-export function water(x: number, y: number, template = 0, version = 2) {
-  // 旧版の世界では沢のあった場所に建てられた家もあるので地形を変えない。
-  if (version >= 3 && y >= 850 && y <= 1100 && Math.abs(x - 2380 - 4 * Math.sin(y * 0.05)) <= 3)
-    return 'ford'
+export function water(x: number, y: number, template = 0) {
+  if (y >= 850 && y <= 1100 && Math.abs(x - 2380 - 4 * Math.sin(y * 0.05)) <= 3) return 'ford'
   if (y >= canal.north && y <= canal.south && x >= canal.west && x <= canal.east) return 'canal'
-  if (version >= 4 && x >= 2494 && x <= 2555 && y >= 1609 && y < 1614) {
+  if (x >= 2494 && x <= 2555 && y >= 1609 && y < 1614) {
     for (const bank of shoals) {
       if (((x - bank.x) / bank.width) ** 2 + ((1614 - y) / bank.depth) ** 2 <= 1) return 'ford'
     }
     return undefined
-  }
-  if (x >= 2490 && x <= 2570 && y >= 1611 && y < 1614) {
-    for (const bank of [2500, 2520, 2550]) if ((x - bank) ** 2 + (y - 1615) ** 2 < 12) return 'ford'
   }
   // 水車の西。主流の判定を優先し、板道の手前だけを浅い引き込みにする。
   if (
@@ -57,7 +52,7 @@ export function water(x: number, y: number, template = 0, version = 2) {
       if (Math.abs(y - 1540) <= 2) return 'ford'
       return 'river'
     }
-    if (version >= 8 && x >= 564 && x < 567.05 && Math.abs(y - 1517) < 1.55) return 'ford'
+    if (x >= 564 && x < 567.05 && Math.abs(y - 1517) < 1.55) return 'ford'
   }
   if (
     x >= forestRiver.west &&

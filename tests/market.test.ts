@@ -1,54 +1,47 @@
 import { expect, test } from 'vitest'
-import { distance, pos } from '../src/game/model'
+import { distance, pos, type Pos } from '../src/game/model'
 import { start, step, night } from './journey'
-import { parse } from '../src/save/check'
 import { choices, reach } from '../src/ui/interact'
 import { yards } from '../src/world/market'
 import { generate, generateWithSurvey } from '../src/world/land'
 import { blocked, inside } from '../src/world/space'
 import { at } from '../src/world/terrain'
+import { streetPoint } from '../src/world/frontage'
+import { beside, plan } from './stroll'
 import { valley518 } from './valleyFixture'
 
-test('集落の群れと別に、砦の稽古場、選鉱場、脱穀場、市、網干し場に屋外の死者を置く', () => {
-  const { land, groups, facilities } = generateWithSurvey(0)
-  const totals = (district: string) => {
-    const people = (sites: typeof groups) =>
-      sites.flatMap((q) => q.members).filter((a) => a.id.startsWith(district + '-dead'))
-    return [people(groups).length, people(facilities).length]
+test('集落の群れと別に、砦の稽古場、選鉱場、脱穀場、荷捌き場、市、網干し場に屋外の死者を置く', () => {
+  const names = new Set<string>()
+  for (const seed of [0, 518, 10, 77, 1, 2, 3]) {
+    const { land, groups, facilities } = generateWithSurvey(seed)
+    expect(facilities.length).toBeGreaterThanOrEqual(5)
+    const crowd = new Set(groups.flatMap((q) => q.members))
+    const traces = land.props.filter((b) => b.id.startsWith('yard-'))
+    expect(traces).toHaveLength(facilities.length)
+    for (const { members, center } of facilities) {
+      expect(members.length).toBeGreaterThanOrEqual(2)
+      const trace = traces.find((b) => distance(b, center) < 7)!
+      names.add(trace.name)
+      if (trace.name === '稽古場の的板') expect(members.some((a) => a.name === '元衛兵')).toBe(true)
+      for (const a of members) {
+        expect(crowd.has(a)).toBe(false)
+        expect(a.combat?.prone).toBeFalsy()
+        expect(distance(a, center)).toBeLessThanOrEqual(9)
+        expect(inside(land, a)).toBeUndefined()
+        expect(blocked(land, a, 0.4)).toBe(false)
+      }
+    }
   }
-  expect(totals('A')).toEqual([10, 0])
-  expect(totals('B')).toEqual([15, 12])
-  expect(totals('C')).toEqual([15, 5])
-  expect(totals('D')).toEqual([15, 5])
-  expect(totals('E')).toEqual([20, 24])
-  expect(totals('F')).toEqual([10, 4])
-  const traces = land.props.filter((b) => b.id.startsWith('yard-'))
-  expect(traces).toHaveLength(facilities.length)
-  expect(traces.map((b) => b.name)).toEqual(
-    expect.arrayContaining([
+  expect(names).toEqual(
+    new Set([
       '稽古場の的板',
       '選鉱場の浅箱',
       '脱穀場の莚',
+      '荷捌き場の木枠',
       '市の染物',
       '網干し場の網',
     ]),
   )
-  for (const { members, center } of facilities) {
-    const trace = traces.find((b) => distance(b, center) < 7)!
-    if (trace.name === '稽古場の的板') expect(members.some((a) => a.name === '元衛兵')).toBe(true)
-    expect(members.every((a) => !a.combat?.prone)).toBe(true)
-  }
-})
-
-test('教会の壁のすぐ内側に迷入した走る死者を、納屋の仕事場へ移す', () => {
-  const g = generate(10)
-  expect(inside(g, at(587.34387, 1494.52456))?.id).toBe('D-h3')
-  const runner = g.actors.find((a) => a.id === 'D-dead19')!
-  expect(runner.name).toBe('走る死者')
-  expect(blocked(g, runner, 0.48)).toBe(false)
-  expect(inside(g, runner)).toBeUndefined()
-  const straw = g.props.find((b) => b.name === '脱穀場の莚')!
-  expect(distance(straw, runner)).toBeLessThanOrEqual(9)
 })
 
 test('群れに入れない最後の一体も、教会内や北壁の中に残さない', () => {
@@ -71,73 +64,75 @@ test('群れに入れない最後の一体も、教会内や北壁の中に残�
   }
 })
 
-test('染物を調べると、店ごとに残った品と持ち出しの跡を読み分けられる', () => {
-  const g = start(valley518(), 518, '従士')
-  const inspect = (x: number, y: number) => {
-    Object.assign(g.player, at(x, y))
-    expect(blocked(g, g.player)).toBe(false)
-    const sign = reach(g)[0]!
-    expect(sign.name).toBe('市の染物')
-    const choice = choices(g, sign, () => {})[0]!
-    expect(choice.name).toBe('調べる')
-    choice.start()
-    return g.notice
+test('染物を調べると、残った品と持ち出しの跡を読み分けられる', () => {
+  const notes = new Set<string>()
+  for (const seed of [6, 13, 24]) {
+    const g = start(generate(seed), seed, '従士')
+    for (const sign of g.props.filter((b) => b.name === '市の染物')) {
+      Object.assign(
+        g.player,
+        beside(g, sign, streetPoint(g.houses.find((h) => h.id === sign.house)!), 0.9),
+      )
+      expect(reach(g)).toContain(sign)
+      const choice = choices(g, sign, () => {})[0]!
+      expect(choice.name).toBe('調べる')
+      choice.start()
+      notes.add(g.notice)
+    }
   }
-  expect(inspect(1522, 1554)).toContain('金糸')
-  expect(inspect(1606, 1506)).toContain('引きずった跡')
+  expect(notes.size).toBeGreaterThan(1)
 })
 
-test('夜の市で灯りを持つと露店の死者が追い、盾を構えて退ける。昼に屈んで通れば追わない', () => {
-  const y = 1513
+test('夜の脱穀場で灯りを持つと死者が追い、盾を構えて退ける。昼に屈んで通れば追わない', () => {
   for (const late of [true, false]) {
     const g = start(valley518(), 518, '従士')
     if (late) night(g, true)
-    Object.assign(g.player, at(1617, y), { crouch: true })
-    const input = {
-      x: -1,
-      y: 0,
-      aim: at(1606, y),
-      run: false,
-      push: false,
-      guard: false,
-      attack: false,
-    }
+    const straw = g.props.find((b) => b.name === '脱穀場の莚')!
+    const crew = g.actors.filter((a) => distance(a, straw) < 9 && !inside(g, a))
+    expect(crew.length).toBeGreaterThanOrEqual(4)
+    const path = plan(g, g.spawn, beside(g, straw, g.spawn, 1.2))
+    // 戸口を出てから莚の手前まで、同じ道を同じ歩数で進む。
     const chase = new Set<string>()
-    for (let i = 0; i < 107; i++) {
-      step(g, input)
-      for (const a of g.actors) if (a.combat?.quarry === 'player') chase.add(a.id)
+    const p = g.player
+    const go = (to: Pos) => {
+      for (let i = 0; i < 400 && p.hp && distance(p, to) > 0.1; i++) {
+        if (distance(p, straw) < 11) return
+        step(g, {
+          x: to.x - p.x,
+          y: to.y - p.y,
+          aim: straw,
+          run: false,
+          push: false,
+          guard: false,
+          attack: false,
+        })
+        for (const a of g.actors) if (a.combat?.quarry === 'player') chase.add(a.id)
+      }
     }
-    expect(g.player.x).toBeLessThan(1613)
+    p.crouch = true
+    for (const to of path) go(to)
+    expect(distance(p, straw)).toBeLessThan(11)
     if (!late) {
-      expect(chase.size).toBe(0)
+      expect([...chase]).toEqual([])
+      expect(p.hp).toBe(100)
       continue
     }
-    expect([...chase]).toEqual(expect.arrayContaining(['E-dead31', 'E-dead37']))
-    const after = parse(JSON.stringify(g))
-    for (const current of [g, after]) {
-      current.player.crouch = false
-      for (let i = 0; i < 200 && current.player.x < 1616.86; i++)
-        step(current, { ...input, x: 1, guard: true })
-    }
-    expect(after.player.x).toBeGreaterThanOrEqual(1616.86)
-    expect(after.player.guard).toBe(true)
-    expect(after.player.hp).toBe(100)
-    expect(after.player).toEqual(g.player)
-    for (const id of chase)
-      expect(after.actors.find((a) => a.id === id)).toEqual(g.actors.find((a) => a.id === id))
+    expect(crew.filter((a) => chase.has(a.id)).length).toBeGreaterThanOrEqual(2)
+    p.crouch = false
+    const [back] = plan(g, p, g.spawn)
+    const from = pos(p)
+    for (let i = 0; i < 60; i++)
+      step(g, {
+        x: back!.x - p.x,
+        y: back!.y - p.y,
+        aim: straw,
+        run: false,
+        push: false,
+        guard: true,
+        attack: false,
+      })
+    expect(distance(p, from)).toBeGreaterThan(1.5)
+    expect(p.guard).toBe(true)
+    expect(p.hp).toBeGreaterThan(0)
   }
-})
-
-test('版14で市外れを這っていた死者は、読み直しても露店へ移らない', () => {
-  const g = start(valley518(), 518, '従士')
-  const crawler = g.actors.find((a) => a.id === 'E-dead30')!
-  const old = at(1456.4689602851868, 1511.6995402919129)
-  expect(distance(crawler, old)).toBeGreaterThan(70)
-  g.generatorVersion = 14
-  g.props = g.props.filter((b) => !b.id.startsWith('yard-'))
-  Object.assign(crawler, old, { home: pos(old), angle: 4.381876855102313 })
-  const after = parse(JSON.stringify(g))
-  expect(after.generatorVersion).toBe(14)
-  expect(after.props.some((b) => b.id.startsWith('yard-'))).toBe(false)
-  expect(after.actors.find((a) => a.id === crawler.id)).toEqual(crawler)
 })

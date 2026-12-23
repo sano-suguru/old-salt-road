@@ -193,7 +193,6 @@ test('生成版1を復元し、他タブで更新・削除・再作成した世�
     const { savedVillage }: typeof import('../tests/saveFixture') = await import(fixture)
     const g = savedVillage()
     await store.save(1, g, true)
-    g.generatorVersion = 2
     await store.save(2, g, true)
   })
   await expect(stale.evaluate((t) => t.save())).rejects.toThrow('別の画面')

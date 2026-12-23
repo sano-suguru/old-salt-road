@@ -175,7 +175,6 @@ test.each([
 ] as const)('経路を持たない旧記録の%sは残り距離から降下を続ける', (name, speed) => {
   const wing = actor('wing', 3, name)
   const g = setup(wing)
-  g.generatorVersion = 1
   wing.z = 1
   wing.combat = { dash: 3 }
   const loaded = parse(JSON.stringify(g))

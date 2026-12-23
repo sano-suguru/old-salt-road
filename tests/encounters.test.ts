@@ -328,28 +328,20 @@ test('塀の南の死体は同じ階の12 m以内なら調べ、外の主人公�
   })
 })
 
-test('以前の記録で塀の外を追跡中なら歩いて戻る。石塀のない旧村では従来どおり', () => {
-  for (const version of [5, 6]) {
-    const g = scene('m1')
-    g.generatorVersion = version
-    const m = actor(g, 'm1')
-    Object.assign(m, at(589, 1490))
-    m.target = at(594.5, 1490)
-    m.search = 180
-    m.combat = { quarry: g.player.id }
-    m.angle = 0
-    Object.assign(g.player, at(595, 1490))
-    ticks(g, 10)
-    if (version === 5) {
-      expect(m.x).toBeGreaterThan(589)
-      expect(m.combat?.quarry).toBe(g.player.id)
-    } else {
-      expect(m.combat?.quarry).toBeUndefined()
-      expect(distance(m, at(589, 1490))).toBeLessThan(0.71)
-      ticks(g, 180)
-      expect(distance(m, m.home)).toBeLessThan(0.12)
-    }
-  }
+test('塀の外まで追っていた食屍鬼は、墓地へ歩いて戻る', () => {
+  const g = scene('m1')
+  const m = actor(g, 'm1')
+  Object.assign(m, at(589, 1490))
+  m.target = at(594.5, 1490)
+  m.search = 180
+  m.combat = { quarry: g.player.id }
+  m.angle = 0
+  Object.assign(g.player, at(595, 1490))
+  ticks(g, 10)
+  expect(m.combat?.quarry).toBeUndefined()
+  expect(distance(m, at(589, 1490))).toBeLessThan(0.71)
+  ticks(g, 180)
+  expect(distance(m, m.home)).toBeLessThan(0.12)
 })
 
 test('杖は跳躍中の食屍鬼を傷つけるが、横へ逸らして接触を消さない', () => {

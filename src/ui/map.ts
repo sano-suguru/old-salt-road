@@ -262,9 +262,9 @@ export function map(g: Game, close: () => void, angle: () => number) {
           let start = Math.max(west, Math.floor(origin.x - width / 2 / k))
           const end = Math.min(east, Math.ceil(origin.x + width / 2 / k))
           while (start < end) {
-            const kind = water(start + 0.5, j + 0.5, g.template, g.generatorVersion)
+            const kind = water(start + 0.5, j + 0.5, g.template)
             let i = start + 1
-            while (i < end && water(i + 0.5, j + 0.5, g.template, g.generatorVersion) === kind) i++
+            while (i < end && water(i + 0.5, j + 0.5, g.template) === kind) i++
             if (kind) {
               pen.fillStyle = kind === 'bridge' ? sepia : kind === 'ford' ? '#93b5ab' : '#5c9390'
               pen.fillRect(

@@ -179,7 +179,6 @@ function trail(p: Paint, mine: Pos, stone: Pos, hot: boolean, towardPit: boolean
 }
 
 export function foundry(p: Paint, g: Game, visible: Prop[], focus?: Prop) {
-  if (g.generatorVersion < 4) return
   const west = visible.find((b) => b.id === 'C-screen-west')
   const mine = visible.find((b) => b.id === 'C-screen-rock')
   if (!west && !mine) return

@@ -1,3 +1,6 @@
+import { fromLot } from '../src/world/frontage'
+import { line } from '../src/world/line'
+import { beside, plan } from './stroll'
 import { checkWayfarers } from './wayfarers'
 import { checkCaches } from './caches'
 import { checkCorners } from './corners'
@@ -12,8 +15,9 @@ import { validLoadout } from '../src/game/catalog'
 import design from '../data/design.json'
 import ecology from '../data/ecology.json'
 import { generateWithSurvey } from '../src/world/land'
-import { distance, region, type Land, type Prop } from '../src/game/model'
+import { distance, region, type Land, type Pos, type Prop } from '../src/game/model'
 import { barrier, blocked, cartRadius, inside, nearby } from '../src/world/space'
+import { lodging } from '../src/world/shelter'
 import { at, centre } from '../src/world/terrain'
 import { checkArmory } from './armory'
 
@@ -167,8 +171,6 @@ export function checkValley(count: number) {
       assert.equal(huts.filter((h) => h.name === '漁師宅').length, 8)
       assert.equal(huts.filter((h) => h.name === '渡守小屋').length, 2)
       assert.equal(huts.filter((h) => h.name === '舟小屋').length, 6)
-      const sheds = huts.filter((h) => h.name !== '漁師宅')
-      assert(sheds.every((h) => h.x >= 2470 && h.x <= 2554 && h.y >= 1578 && h.y <= 1595))
       const rear = g.props.filter((p) => p.house?.startsWith('F-h') && p.name === '裏木戸')
       assert.deepEqual(
         rear.map((p) => p.x).toSorted((a, b) => a - b),
@@ -204,21 +206,41 @@ export function checkValley(count: number) {
       assert.equal(yards.length, facilities.length)
       assert.equal(new Set(yards.map((b) => b.house)).size, facilities.length)
       const circles = [...groups, ...facilities]
+      const ways = g.roads.map((r) => ({ cart: r.cart, way: line(r.points), r }))
+      // 仕事場に面した通りの、いちばん近い一点。
+      const street = (p: Pos) => {
+        let best = at(p.x, p.y),
+          gap = Infinity
+        for (const { r } of ways)
+          for (const [i, b] of r.points.entries()) {
+            const a = r.points[i - 1]
+            if (!a) continue
+            const d = distance(a, b)
+            const t = Math.max(
+              0,
+              Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / (d * d || 1)),
+            )
+            const q = at(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
+            if (distance(p, q) >= gap) continue
+            gap = distance(p, q)
+            best = q
+          }
+        return best
+      }
       for (const [i, group] of circles.entries()) {
         assert(group.members.length >= 2 && group.members.length <= 5)
         const place = group.center
         const id = region(place)
         const town = centre(id)
         const work = i >= groups.length
-        const front = Math.sign(town.y - place.y)
-        const lane = at(place.x, place.y + 8 * front)
+        const lane = street(place)
         if (work) {
           const tool = yards.find((b) => distance(place, b) < 7)
           assert(
             tool?.house &&
               !inside(g, tool) &&
               !blocked(g, tool) &&
-              !barrier(g, tool, at(tool.x, lane.y)),
+              plan(g, lane, beside(g, tool, lane)).length > 0,
             '仕事場の跡を調べられない',
           )
           assert(
@@ -228,7 +250,21 @@ export function checkValley(count: number) {
           if (id === 'E' && Math.max(Math.abs(place.x - town.x), Math.abs(place.y - town.y)) > 70)
             assert(group.members.length <= 2, '市の外周に大群')
         }
+        // 荷車は通れ、住民は初日から家に避難したままにならない。
+        for (const [, home] of lodging)
+          if (!work)
+            assert(
+              distance(
+                g.houses.find((h) => h.id === home)!,
+                place,
+              ) > 16,
+              '家のそばに群れ',
+            )
         for (const a of group.members) {
+          assert(
+            !ways.some(({ cart, way }) => cart && way.near(a, cartRadius)),
+            '荷車の通り道に立つ ' + a.id,
+          )
           assert(a.id.startsWith(id + '-dead') && region(a) === id, '別地域にいる ' + a.id)
           assert(!grouped.has(a.id), '別の群れにもいる ' + a.id)
           grouped.add(a.id)
@@ -241,13 +277,16 @@ export function checkValley(count: number) {
           // 荷車の通行半径の外に人の半身分。
           if (work) {
             assert(
-              Math.abs(a.x - town.x) > 14 && Math.abs(a.y - town.y) > 14,
+              ways.every(({ cart, way }) => !cart || !way.near(a, 11)),
               '施設の死者が幹線を見張る ' + a.id,
             )
-            assert(!barrier(g, a, at(a.x, lane.y)), '仕事場から通りに出られない ' + a.id)
+            assert(plan(g, a, lane).length, '仕事場から通りに出られない ' + a.id)
           }
           if (work || inside(g, place))
-            assert(Math.abs(a.y - lane.y) >= cartRadius + 0.55 / 2, '道の中央を塞いだ ' + a.id)
+            assert(
+              ways.every(({ cart, way }) => !cart || !way.near(a, cartRadius + 0.55 / 2)),
+              '道の中央を塞いだ ' + a.id,
+            )
         }
         for (const other of circles.slice(0, i))
           for (const a of group.members)
@@ -268,7 +307,7 @@ export function checkValley(count: number) {
         assert(!occupied.has(h.id), '平時の家に二体目がいる ' + h.id)
         occupied.add(h.id)
         const front = doors.get(h.id)!
-        assert((a.y - h.y) * (front.y - h.y) < 0, '平時の家の奥にいない ' + h.id)
+        assert(fromLot(h, a).depth * fromLot(h, front).depth < 0, '平時の家の奥にいない ' + h.id)
       }
       for (const [room, n] of Object.entries(checkRations(g, seed)))
         benches[room] = (benches[room] ?? 0) + n

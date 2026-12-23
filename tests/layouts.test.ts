@@ -2,22 +2,21 @@ import { expect, test } from 'vitest'
 import { start, door } from './journey'
 import { distance, type House, type Prop } from '../src/game/model'
 import { actions } from '../src/game/life'
-import { parse } from '../src/save/check'
 import { layout } from '../src/world/layouts'
-import { at } from '../src/world/terrain'
+import { depthOf, frontWidth, fromLot, lotPoint, sideways } from '../src/world/frontage'
 import { blocked, gap, move, inside } from '../src/world/space'
 import { valley518 } from './valleyFixture'
 import { checkArmory } from './armory'
 
 // 部屋を左右反転し、正面戸の向きを揃えて比較。同じ位置の棚と箱を区別しない。
-function pattern(h: House, front: Prop, furniture: Prop[]) {
-  const side = Math.sign(furniture[0]!.x - h.x)
-  const sign = Math.sign(front.y - h.y)
+function pattern(h: House, furniture: Prop[]) {
+  const local = (b: Prop) => fromLot(h, b)
+  const side = Math.sign(local(furniture[0]!).across)
   return JSON.stringify(
     furniture.map((b) => [
       b.kind === 'shelf' ? 'crate' : b.kind,
-      Math.round((b.x - h.x) * side * 100),
-      Math.round((b.y - h.y) * sign * 100),
+      Math.round(local(b).across * side * 100),
+      Math.round(local(b).depth * 100),
     ]),
   )
 }
@@ -33,9 +32,8 @@ test('間取りは用途・履歴・間口によって変わる。左右と戸�
   for (const h of land.houses) {
     if (h.name === '施療棟' || h.name === '教会') continue
     const room = land.props.filter((b) => b.house === h.id)
-    const front = room.find((b) => b.kind === 'door' && !b.barred)!
     const pieces = room.filter((b) => ['shelf', 'crate', 'bed', 'hearth'].includes(b.kind))
-    shapes.add(pattern(h, front, pieces))
+    shapes.add([h.name, h.history, frontWidth(h), depthOf(h), pattern(h, pieces)].join(' '))
     if (h.name === '兵舎') expect(pieces.filter((b) => b.kind === 'bed')).toHaveLength(2)
     for (const b of pieces) {
       for (const a of pieces)
@@ -45,17 +43,25 @@ test('間取りは用途・履歴・間口によって変わる。左右と戸�
           expect(Math.max(dx, dy), h.id + ' ' + a.name + ' ' + b.name).toBeGreaterThanOrEqual(0)
         }
       // 入口から左右0.5 mの立ち位置で届く。開いた戸板の位置には食い込まない。
-      const spot = at(h.x + Math.sign(b.x - h.x) * 0.5, b.y)
+      const { across, depth } = fromLot(h, b)
+      const spot = lotPoint(h, Math.sign(across) * 0.5, depth)
       expect(blocked(land, spot), b.id).toBe(false)
       expect(gap(spot, b), b.id).toBeLessThanOrEqual(1.5)
-      expect(Math.abs(b.x - h.x) - b.w / 2, b.id).toBeGreaterThan(0.82)
+      expect(Math.abs(across) - (sideways(h) ? b.h : b.w) / 2, b.id).toBeGreaterThan(0.82)
     }
   }
-  expect(shapes.size).toBe(13)
+  expect(shapes.size).toBeGreaterThan(40)
+  // 同じ用途・被害・大きさの家で違う間取りは三通りまで。残りは左右と向きの違いだけ。
+  const same = new Map<string, number>()
+  for (const v of shapes) {
+    const key = v.slice(0, v.indexOf('['))
+    same.set(key, (same.get(key) ?? 0) + 1)
+  }
+  expect(Math.max(...same.values())).toBeLessThanOrEqual(3)
   expect(checkArmory(land, 518).size).toBe(21)
 })
 
-test('農家と粉屋の表戸から入り、内側で横木を抜くと庭へ抜けられる。旧版では裏壁を残す', () => {
+test('農家と粉屋の表戸から入り、内側で横木を抜くと庭へ抜けられる', () => {
   const g = start(valley518(), 518, '弓兵')
   g.actors = []
   const p = g.player
@@ -65,36 +71,23 @@ test('農家と粉屋の表戸から入り、内側で横木を抜くと庭へ�
     const room = g.props.filter((b) => b.house === h.id)
     const rear = room.find((b) => b.name === '裏木戸')!
     const front = room.find((b) => b.kind === 'door' && !b.barred)!
-    const dir = Math.sign(front.y - h.y)
-    const outside = at(rear.x, rear.y - dir)
+    const outside = lotPoint(h, 0, fromLot(h, rear).depth - 1)
+    const street = lotPoint(h, 0, fromLot(h, front).depth + 1)
     expect(rear.barred, h.id).toBe(true)
     Object.assign(p, outside)
     door(g, rear)
     expect(rear.open).toBeFalsy()
     expect(actions(g, rear).some((a) => a.name === '横木を抜く')).toBe(false)
-    Object.assign(p, at(front.x, front.y + dir))
+    Object.assign(p, street)
     if (front.hp && !front.open) door(g, front)
-    move(g, p, 0, rear.y + dir - p.y)
+    const inner = lotPoint(h, 0, fromLot(h, rear).depth + 1)
+    move(g, p, inner.x - p.x, inner.y - p.y)
     expect(inside(g, p)).toBe(h)
     actions(g, rear)
       .find((a) => a.name === '横木を抜く')!
       .start()
     door(g, rear)
-    move(g, p, 0, outside.y - p.y)
+    move(g, p, outside.x - p.x, outside.y - p.y)
     expect(distance(p, outside), h.id).toBeLessThan(0.01)
   }
-  const frontY = homes[0]!.y
-  const saved = parse(JSON.stringify(g))
-  const doorId = g.props.find((b) => b.house === homes[0]!.id && b.name === '裏木戸')!.id
-  const rear = saved.props.find((b) => b.id === doorId)!
-  expect(rear.open).toBe(true)
-  expect(rear.y).toBeLessThan(frontY)
-  Object.assign(rear, { kind: 'wall', name: '木壁', hp: 60 })
-  delete rear.open
-  delete rear.barred
-  saved.generatorVersion = 9
-  const old = parse(JSON.stringify(saved))
-  expect(old.generatorVersion).toBe(9)
-  expect(old.props.find((b) => b.id === doorId)?.kind).toBe('wall')
-  expect(blocked(old, rear)).toBe(true)
 })

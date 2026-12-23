@@ -247,7 +247,6 @@ test('飛沫と煙は同じ上限を守り、満灯の部屋でも手持ち灯�
 test('水馬の威嚇には水滴を出さず、着水音に合わせて同じ座標から水上だけに輪を広げる', () => {
   const g = savedVillage(),
     p = new Paint()
-  g.generatorVersion = 5
   g.tick = 8
   const loc = { x: 2010.31, y: 1614.07, floor: 0 }
   const c = camera(loc)

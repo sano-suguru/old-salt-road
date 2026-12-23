@@ -7,7 +7,6 @@ import { actions } from '../src/game/life'
 import { stack } from '../src/game/catalog'
 import { footing } from '../src/view/audio'
 import { reach } from '../src/ui/interact'
-import { parse } from '../src/save/check'
 
 test.each([4, 0, 518])('種%iの水輪をすり抜けず、西の板道を通って補修する', (seed) => {
   const g = start(generate(seed), seed, '工兵')
@@ -31,24 +30,11 @@ test.each([4, 0, 518])('種%iの水輪をすり抜けず、西の板道を通っ
   for (let i = 0; i < 240; i++) step(g, input)
   expect(wheel.stage, g.notice).toBe(1)
   expect(p.wet).toBe(0)
-  expect(water(566.8, 1517, g.template, g.generatorVersion)).toBe(
-    g.template === 2 ? 'river' : 'ford',
-  )
+  expect(water(566.8, 1517, g.template)).toBe(g.template === 2 ? 'river' : 'ford')
   if (g.template !== 2) {
     Object.assign(p, at(566.8, 1516))
     for (let i = 0; i < 13; i++) step(g, { ...input, y: 1 })
     expect(p.wet).toBeGreaterThan(0)
     expect(g.noises.some((n) => n.name === '水音')).toBe(true)
   }
-})
-test('生成版7で水輪の場所にいた人は再開後に離れられる', () => {
-  const g = start(generate(518), 518, '工兵')
-  g.generatorVersion = 7
-  const wheel = g.props.find((b) => b.name === '水車')!
-  wheel.w = wheel.h = 0.8
-  Object.assign(g.player, at(569, 1517))
-  const old = parse(JSON.stringify(g))
-  expect(blocked(old, old.player)).toBe(false)
-  move(old, old.player, 0, -3)
-  expect(old.player.y).toBeCloseTo(1514)
 })

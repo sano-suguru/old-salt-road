@@ -6,11 +6,11 @@ import { path } from './approach'
 import { worldRoll } from './random'
 import { blocked } from './space'
 import { at, water, shoals } from './terrain'
-import { generatorVersion, habitatVersion } from './version'
+import { habitatVersion } from './version'
 
 export const levee = 1607
 const stakes = [2491, 2497, 2508, 2515, 2525, 2535, 2542, 2546, 2556]
-const surface = (g: Land, p: Pos) => water(p.x, p.y, g.template, generatorVersion)
+const surface = (g: Land, p: Pos) => water(p.x, p.y, g.template)
 function animals(g: Land) {
   const drowned = g.actors
     .filter((a) => a.name === '溺死者')

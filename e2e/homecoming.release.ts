@@ -2,7 +2,6 @@ import { readFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
 import { test } from './turn'
 import type { Game } from '../src/game/model'
-import { oldTrip, trips } from '../tests/oldtrips'
 
 const lives = (world: Game) => world.actors.map((a) => [a.id, a.hp, a.diedAt, a.items])
 
@@ -21,38 +20,15 @@ function retainsJourney(g: Game, source: Game) {
   expect(g.props.find((b) => b.kind === 'facility' && b.name === '城門')?.open).toBe(true)
 }
 
-function retainsLegacy(g: Game, version: number) {
-  expect(g.generatorVersion).toBe(version)
-  expect(g.props.find((b) => b.name === '水車')).toMatchObject(
-    version === 7 ? { w: 0.8, h: 0.8 } : { w: 1.25, h: 3.24 },
-  )
-  expect(g.props.filter((b) => b.id.startsWith('B-rampart-'))).toHaveLength(version < 9 ? 0 : 36)
-  expect(g.props.some((b) => b.house === 'D-h0' && b.name === '裏木戸')).toBe(version >= 10)
-  expect(g.props.some((b) => b.id.startsWith('bluff-'))).toBe(false)
-  if (version === 10) {
-    expect(g.props.filter((b) => b.name === '古い包み')).toHaveLength(5)
-    expect(g.props.find((b) => b.id === 'D-h0-32')?.items.some((s) => s.item === 'knife')).toBe(
-      true,
-    )
-  }
-}
-
 for (const [snapshot, place] of [
   ['pilgrim/returned', '全武器の旅'],
   ['loss/dinner', '住民を失った村'],
-  ...trips,
 ] as const) {
   test('帰宅後の保存と再開　' + place, async ({ page }, info) => {
-    const legacy = typeof snapshot === 'number'
-    test.skip(
-      legacy ? !process.env.OSR_LEGACY_TRIPS : !process.env.OSR_JOURNEYS,
-      '帰宅した旅の保存を用意した場合に実行',
-    )
-    const text = legacy
-      ? oldTrip(snapshot)
-      : await readFile('coverage/' + snapshot + '.json', 'utf8')
+    test.skip(!process.env.OSR_JOURNEYS, '帰宅した旅の保存を用意した場合に実行')
+    const text = await readFile('coverage/' + snapshot + '.json', 'utf8')
     const source: Game = JSON.parse(text)
-    const lost = snapshot === 'loss/dinner' || snapshot === 8
+    const lost = snapshot === 'loss/dinner'
     const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
     async function exportWorld() {
       const download = page.waitForEvent('download')
@@ -97,11 +73,10 @@ for (const [snapshot, place] of [
     expect(saved.props.find((b) => b.items.some((s) => s.id === 'start-flint'))?.kind).toBe('cart')
     expect(saved.props.some((b) => b.kind === 'boat' && b.stage)).toBe(true)
     retainsJourney(saved, source)
-    if (legacy) retainsLegacy(saved, snapshot)
     if (lost) {
       expect(saved.player.food).toBeGreaterThan(60)
       expect(saved.player.items.some((s) => s.item === 'bread')).toBe(false)
-    } else if (!legacy) {
+    } else {
       const lines = await readFile('coverage/pilgrim/journey.jsonl', 'utf8')
       const weapons = lines
         .trim()

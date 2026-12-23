@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { crateSlots, validStack } from '../src/game/catalog'
 import type { House, Land, Prop } from '../src/game/model'
 import { allotments, guarantees, stockBlocks } from '../src/world/interiors'
+import { depthOf, frontWidth, fromLot, sideways, streetPoint } from '../src/world/frontage'
 import { worldRoll } from '../src/world/random'
 import { furnitureVersion } from '../src/world/version'
 
@@ -40,7 +41,6 @@ export function checkRations(g: Land, seed: number) {
   const storages = new Map<string, Set<string>>()
   const groups = new Map<string, { home: House }[]>()
   const meals = new Map<string, number>()
-  const fronts = new Map<string, number>()
   const fisher = new Set<string>()
   const dried = new Set<string>()
   for (const home of g.houses) {
@@ -52,7 +52,6 @@ export function checkRations(g: Land, seed: number) {
     if (home.name === '漁師宅') fisher.add(home.id)
   }
   for (const b of g.props) {
-    if (b.kind === 'door' && b.house && !b.barred) fronts.set(b.house, b.y)
     const owner = b.id.endsWith('-fuel') ? b.id.slice(0, -5) : b.house
     if (!owner || b.floor || (b.kind !== 'crate' && b.kind !== 'shelf')) continue
     assert(b.items.length <= crateSlots, b.id)
@@ -113,17 +112,14 @@ export function checkRations(g: Land, seed: number) {
     }
     for (const block of stockBlocks(group)) {
       const placeId = block[0]!.home.id
-      // 地割りを使わず実際の戸が面する通りを比べる。
+      // 玄関を出た通りの位置で比べる。
       assert(block.length <= 4)
-      const lane = (h: House) => {
-        const y = fronts.get(h.id)!
-        return y + 4.5 * Math.sign(y - h.y)
-      }
       for (const { home: a } of block)
         for (const { home: b } of block) {
           if (placeId.startsWith('D-')) assert.equal(a.x < 561, b.x < 561, '対岸と共有 ' + placeId)
-          const across = Math.abs(lane(a) - lane(b))
-          assert(across <= 34 && across + Math.abs(a.x - b.x) <= 64, '備蓄が遠い ' + placeId)
+          const from = streetPoint(a),
+            to = streetPoint(b)
+          assert(Math.abs(from.x - to.x) + Math.abs(from.y - to.y) <= 64, '備蓄が遠い ' + placeId)
         }
       // 家具の中身から予算を逆算せず、確定した地割り・用途・種から再計算する。
       const sites = block.map(({ home }) => ({
@@ -198,14 +194,11 @@ export function checkRations(g: Land, seed: number) {
             pile.items.every((s) => s.item === 'wood' && s.count <= 2),
             pile.id,
           )
-          assert.equal(
-            pile.y,
-            home.y - Math.sign(fronts.get(home.id)! - home.y) * (home.h / 2 + 0.5),
-          )
-          assert(
-            pile.x + pile.w / 2 <= home.x - 1 && pile.x - pile.w / 2 > home.x - home.w / 2,
-            pile.id,
-          )
+          // 家の裏の壁際で、裏木戸から家の端までの間に収まる。
+          const { across, depth } = fromLot(home, pile)
+          assert(Math.abs(depth + depthOf(home) / 2 + 0.5) < 1e-9, pile.id)
+          const half = (sideways(home) ? pile.h : pile.w) / 2
+          assert(across + half <= -1 && across - half > -frontWidth(home) / 2, pile.id)
           if (home.id === 'D-h0') assert.equal(pile.items.length, 0, pile.id)
         }
         const general = budget('budget-stock', 4, 4)

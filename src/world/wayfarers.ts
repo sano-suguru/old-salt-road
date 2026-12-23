@@ -91,7 +91,7 @@ function delivery(g: Land, seed: number, area: string, sites: Halt[], load: Load
       if (
         region(p) !== area ||
         blocked(g, p, 0.68) ||
-        water(p.x, p.y, g.template, g.generatorVersion) ||
+        water(p.x, p.y, g.template) ||
         !canUnpack(g, trace, p)
       )
         continue
@@ -160,7 +160,7 @@ function watch(g: Land, seed: number, site: Stop, ids: string[]) {
         distance(box, p) >= 3 &&
         distance(box, p) <= 9 &&
         positions.every((q) => distance(q, p) > 1.6) &&
-        !water(p.x, p.y, g.template, g.generatorVersion) &&
+        !water(p.x, p.y, g.template) &&
         clear(g, trace, p) &&
         !barrier(g, trace, p, 'sight'),
     )?.p

@@ -9,7 +9,6 @@ import { listen, restoreAudio } from '../src/view/audio'
 
 function scene(name = '溺死者', y = 1607) {
   const g = savedVillage()
-  g.generatorVersion = 4
   g.props = []
   g.player.items = []
   Object.assign(g.player, { x: 2504.5, y })
@@ -58,9 +57,8 @@ it.each([
     expect(restored(g)).toBe('')
   },
 )
-it('旧版の溺死者の縄と、現行の別方向の警告を残す', () => {
-  const g = scene()
-  g.generatorVersion = 3
+it('構えの声が残っていない溺死者の縄と、別方向の警告を区別する', () => {
+  const g = scene('溺死者', 1612)
   const a = g.actors[0]!
   a.windup = 11
   expect(danger(g)).toBe('左・縄が張る')
@@ -134,14 +132,13 @@ it('構えの終わったガーゴイルの滑空中に読み直しても翼を�
 
 it('別階の構えは鐘楼の格子から一度だけ聞こえ、中断後は再開しない', () => {
   const g = scene('歩く死者')
-  g.generatorVersion = 1
   const a = g.actors[0]!
   a.floor = -1
   a.windup = 17
   g.props.push({
     id: 'grate',
-    kind: 'bell',
-    name: '鐘',
+    kind: 'facility',
+    name: '鐘楼の格子',
     x: g.player.x + 2,
     y: a.y,
     floor: 0,

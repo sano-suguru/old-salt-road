@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { checkCounts, checkValley } from './valley'
+import { fromLot } from '../src/world/frontage'
 import { generate } from '../src/world/land'
 import { survey } from '../src/world/survey'
 import { blocked, inside } from '../src/world/space'
@@ -88,7 +89,7 @@ test('無傷の塔には奥の元衛兵だけを残し、二体を同じ砦の�
     expect(inside(g, a.home)).toBe(h)
     if (id === 'B-dead34') {
       expect(h.id).toBe('B-h12')
-      expect(a.y).toBeGreaterThan(h.y)
+      expect(fromLot(h, a).depth).toBeLessThan(0)
       expect(a.items[0]).toMatchObject({ item: 'bolt', count: 2 })
     }
     rooms.add(h.id)

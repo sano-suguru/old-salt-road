@@ -150,7 +150,6 @@ test('猟師宅の幅と間取りと左右を変えても鎖と靴を家具に�
         const furniture: Prop[] = []
         furnish(
           house,
-          1,
           true,
           'intact',
           (kind, name, x, y, width, height) => {

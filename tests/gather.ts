@@ -3,6 +3,7 @@ import { type Game, type Land, type Prop, distance } from '../src/game/model'
 import { start } from './journey'
 import { choices, reach } from '../src/ui/interact'
 import { move, blocked } from '../src/world/space'
+import { beside, plan } from './stroll'
 import { centre } from '../src/world/terrain'
 
 const yields = {
@@ -31,7 +32,6 @@ export function pick(g: Game, kind: Crop, source?: Prop) {
 }
 
 // 全域で街道の交点から実際の歩行衝突に従い、井戸と再生資源へ往復する。
-// 最短距離は測らず、砦の外壁は門西の切れ目、葦原の運河は東端から迂回する。
 export function checkOrchards(land: Land, seed: number) {
   const g = start(land, seed, '従士')
   const p = g.player
@@ -63,68 +63,40 @@ export function checkOrchards(land: Land, seed: number) {
     const home = centre(region)
     Object.assign(p, home)
     p.items = p.items.filter((s) => s.slot === 'bag')
-    function go(x: number, y: number) {
-      const to = { x: home.x + x, y: home.y + y, floor: 0 }
-      move(g, p, to.x - p.x, to.y - p.y)
-      assert(
-        distance(p, to) < 0.001,
-        region +
-          'の採集路 ' +
-          x +
-          ',' +
-          y +
-          'に着けない ' +
-          (p.x - home.x).toFixed(2) +
-          ',' +
-          (p.y - home.y).toFixed(2),
-      )
+    const visit = (b: Prop) => {
+      for (const to of plan(g, p, beside(g, b, p))) {
+        move(g, p, to.x - p.x, to.y - p.y)
+        assert(distance(p, to) < 0.001, region + 'の採集路 ' + b.id + 'に着けない')
+      }
     }
-    go(-2.5, -1)
-    const well = reach(g).find((t): t is Prop => 'kind' in t && t.kind === 'well')
-    assert(well, region + 'の井戸が使えない')
-    p.water = 65
-    options(g, well)
-      .find((o) => o.name.includes('その場で水を飲む'))!
-      .start()
-    assert(p.water > 65)
-    go(-4, 3)
-    pick(g, 'branch')
-    go(4, 3)
-    pick(g, 'rock')
-    go(0, 3)
-    // 井戸に続いて湧水からも飲む。井戸と異なる六つの帰路を確かめる。
+    const well = g.props.find((b) => b.id === region + '-town-0')!
+    visit(well)
+    assert(well.kind === 'well' && reach(g).includes(well), region + 'の井戸が使えない')
+    const drink = (source: Prop) => {
+      p.water = 65
+      options(g, source)
+        .find((o) => o.name.includes('その場で水を飲む'))!
+        .start()
+      assert(p.water > 65)
+    }
+    drink(well)
+    const near = (kind: Prop['kind']) =>
+      g.props
+        .filter((b) => b.kind === kind && b.id.startsWith(region + '-town-'))
+        .toSorted((a, b) => distance(a, home) - distance(b, home))[0]!
+    for (const kind of ['branch', 'rock'] as const) {
+      const b = near(kind)
+      visit(b)
+      pick(g, kind, b)
+    }
+    // 井戸に続いて湧水からも飲む。
     const spring = g.props.find((b) => b.id === region + '-town-1')!
-    const x = spring.x - home.x
-    const y = spring.y - home.y
-    const path: [number, number][] = []
-    if (region === 'B') path.push([0, 16], [-7.8, 16], [-7.8, 21], [0, 21])
-    if (region === 'D') path.push([3, 3])
-    const road = region === 'D' ? 3 : 0
-    if (region === 'F') path.push([0, 32], [x - 1.5, 32])
-    else path.push([road, y])
-    for (const at of path) go(...at)
-    go(x - Math.sign(x) * 1.5, y)
+    visit(spring)
     assert(reach(g).includes(spring) && spring.name === '湧水', region + 'の湧水に届かない')
-    p.water = 65
-    options(g, spring)
-      .find((o) => o.name.includes('その場で水を飲む'))!
-      .start()
-    assert(p.water > 65)
-    for (const at of path.toReversed()) go(...at)
-    go(0, 3)
-    path.length = 0
-    if (region === 'B') path.push([0, 16], [-7.8, 16], [-7.8, 21], [0, 21])
-    if (region === 'F') path.push([0, 32], [32, 32], [32, 55], [0, 55])
-    if (region === 'D') path.push([3, 3], [3, 72], [0, 72])
-    const tree = g.props.find((b) => b.id === region + '-town-' + (region === 'D' ? 9 : 3))!
-    const tx = tree.x - home.x,
-      ty = tree.y - home.y
-    path.push([0, ty], [tx - Math.sign(tx) * 1.4, ty])
-    for (const at of path) go(...at)
+    drink(spring)
+    const tree = near('apple')
+    visit(tree)
     pick(g, 'apple', tree)
-    path.pop()
-    for (const at of path.toReversed()) go(...at)
-    go(0, 3)
-    go(0, 0)
+    assert(plan(g, p, home).length, region + 'の交点へ戻れない')
   }
 }

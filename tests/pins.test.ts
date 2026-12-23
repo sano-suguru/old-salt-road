@@ -9,7 +9,6 @@ import { door } from './journey'
 import { breakPart, projectiles } from '../src/game/strikes'
 import { parse } from '../src/save/check'
 import { addProp, nearby } from '../src/world/space'
-import { generatorVersion } from '../src/world/version'
 import { savedVillage } from './saveFixture'
 
 it('戸の両面に留まる矢と投槍は、読み込み後にも蝶番で回り、回収位置と一致する', () => {
@@ -109,7 +108,6 @@ it('木壁の破損で軸は足元へ落ち、同じ矢を一度だけ回収で�
 it('谷の北端と東端で戸の木口に射た矢は開いたまま保存でき、閉じれば元の位置に戻る', () => {
   for (const east of [false, true]) {
     const g = savedVillage()
-    g.generatorVersion = generatorVersion
     g.player.items = [{ ...stack('hammer', 'mallet'), slot: 'hand' }]
     const site = { x: east ? 3070.5 : 10.5, y: east ? 10.5 : 1.5, floor: 0 }
     const hand = east ? { x: 3070, y: 10.5 } : { x: 10.5, y: 2 }

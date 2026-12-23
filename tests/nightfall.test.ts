@@ -1,3 +1,4 @@
+import { generatorVersion } from '../src/world/version'
 import { describe, expect, test } from 'vitest'
 import { actions } from '../src/game/life'
 import design from '../data/design.json'
@@ -22,7 +23,7 @@ import type { Land } from '../src/game/model'
 const field = { x: 400, y: 2000, floor: 0 }
 function meadow(props: Prop[] = [], houses: Land['houses'] = []): Land {
   return {
-    generatorVersion: 8,
+    generatorVersion,
     template: 0,
     actors: [],
     props,
@@ -160,14 +161,14 @@ describe('昼の死者', () => {
     const g = begin(12 * 3600)
     const a = dead('walk-1', by(3))
     a.angle = Math.PI
-    const plain = tolerance(a, g.player)
+    const plain = tolerance(g, a, g.player)
     g.player.crouch = true
-    const low = tolerance(a, g.player)
+    const low = tolerance(g, a, g.player)
     g.player.mimic = true
-    expect(tolerance(a, g.player)).toBeLessThan(plain / 2)
+    expect(tolerance(g, a, g.player)).toBeLessThan(plain / 2)
     expect(low).toBeLessThan(plain)
     g.player.running = true
-    expect(tolerance(a, g.player)).toBeLessThan(plain / 2)
+    expect(tolerance(g, a, g.player)).toBeLessThan(plain / 2)
   })
   test('持ち場の近くにある物が、繰り返す仕事を決める', () => {
     const well: Prop = {

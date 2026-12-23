@@ -6,6 +6,9 @@ import { type Paint, beam, dark, tau, tone } from './paint'
 
 // 実は倒木や地面に落ちた品から区別できるよう、小枝から下へ垂らす。
 function fruit(p: Paint, x: number, y: number, z: number, summer: boolean) {
+  // 枝の汚れを重ねず、採れる実だけは赤みを残す。
+  const wear = p.wear
+  p.wear = 0
   p.rod(x, y, z + 0.21, 0, 0, -0.18, 0.065, 0x583225)
   const size = p.k === 20 ? 0.245 : 0.218
   p.sprite(x, y, z - 0.11, size + 0.027, size + 0.025, 0x4d1a17)
@@ -25,6 +28,7 @@ function fruit(p: Paint, x: number, y: number, z: number, summer: boolean) {
     0.083,
     0xb0603a,
   )
+  p.wear = wear
 }
 
 // 手前にある枝のうち、実際に人に重なる範囲だけを抜く。元の葉の模様と座標を残す。

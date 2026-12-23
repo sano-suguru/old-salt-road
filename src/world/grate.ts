@@ -6,9 +6,7 @@ const openings = new WeakMap<Game, { count: number; entry: Prop | undefined }>()
 function opening(g: Game) {
   const existing = openings.get(g)
   if (existing?.count === g.props.length) return existing.entry
-  const entry =
-    g.props.find((p) => p.kind === 'facility' && p.name === '鐘楼の格子') ??
-    (g.generatorVersion === 1 ? g.props.find((p) => p.kind === 'bell' && p.floor === 0) : undefined)
+  const entry = g.props.find((p) => p.kind === 'facility' && p.name === '鐘楼の格子')
   openings.set(g, { count: g.props.length, entry })
   return entry
 }

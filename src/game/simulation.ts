@@ -230,7 +230,7 @@ function walk(g: Game, input: Controls) {
     const r =
       (p.crouch ? 1 : p.running ? 10 : 4) +
       (p.items.some((s) => s.item === 'mail' && s.slot === 'armor' && s.wear !== 0) ? 2 : 0)
-    const wet = p.floor === 0 && water(p.x, p.y, g.template, g.generatorVersion) === 'ford'
+    const wet = p.floor === 0 && water(p.x, p.y, g.template) === 'ford'
     if (wet) p.wet = Math.min(100, p.wet + 1)
     const noise = sound(g, p, wet ? '水音' : '足音', r)
     if (!wet) tread(g, noise, before)
@@ -358,7 +358,7 @@ export function stairs(g: Game, b: Prop) {
     return
   }
   const exit = exitFrom(g, b)
-  if ((!exit && g.generatorVersion >= 2) || (exit && !exit.hp)) {
+  if (!exit?.hp) {
     notify(g, '先の踊り場が見つからない')
     return
   }
@@ -405,7 +405,6 @@ export function waterEdge(g: Game) {
       p.x + Math.cos((i * Math.PI) / 6),
       p.y + Math.sin((i * Math.PI) / 6),
       g.template,
-      g.generatorVersion,
     )
     if (t && t !== 'bridge') return true
   }

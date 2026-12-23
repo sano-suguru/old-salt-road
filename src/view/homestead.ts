@@ -1,4 +1,3 @@
-import { layoutVersion, marshVersion, woodpileVersion } from '../world/version'
 import { ceiling } from './gable'
 import { canvas } from './marsh'
 import { alehouse } from './tavern'
@@ -95,26 +94,16 @@ export function spouts(p: Paint, x: number, y: number, z: number) {
   }
 }
 
-export function homestead(p: Paint, h: House, cut: boolean, version: number, trim = false) {
+export function homestead(p: Paint, h: House, cut: boolean, trim = false) {
   const { x, y, w, h: d, name } = h
   const front = forward(h)
-  const yard = version >= layoutVersion && name === '農家' ? -front : front
+  const yard = name === '農家' ? -front : front
   flagstones(p, h, yard)
   if (h.id === 'A-h0' && h.name === '製材所') raceway(p, h)
   ruts(p, h, front)
   if (name === '農家') {
     threshold(p, h, front, cut)
-    firewood(p, h, yard, cut, version >= woodpileVersion)
-  }
-  if (version < 4 && (h.id === 'E-h1' || h.id === 'E-h2')) {
-    // 西門と荷揚げ場。軒柱に載せた梁を飛来する二体の止まり場と同じ高さで結ぶ。
-    p.box(x, y + 5, 3.19, 6.45, 0.39, 0.31, beam)
-    for (const s of signs) {
-      p.box(x + s * 2, y + 4.21, 3.16, 0.24, 1.84, 0.25, oak)
-      p.box(x + s * 2, y + 3.62, 0.17, 0.29, 0.24, 3.19, beam)
-      p.rod(x + s * 2, y + 3.62, 2.18, 0, 1.14, 1.03, 0.184, oak)
-    }
-    spouts(p, x, y + 5, 3.5)
+    firewood(p, h, yard)
   }
   if (cut && h.id === 'B-h1') rafters(p, h)
   if (cut) return
@@ -177,14 +166,7 @@ export function homestead(p: Paint, h: House, cut: boolean, version: number, tri
       break
     case '舟小屋':
     case '渡守小屋':
-      if (version >= marshVersion) {
-        canvas(p, h)
-        break
-      }
-      for (const s of signs) {
-        p.rod(x - 2.36 + s * 0.78, v, 0.26, -s * 1.56, 0, 1.94, 0.12, oak)
-        p.rod(x - 2.36 + s * 0.78, v, 0.26, -s * 0.36, 0, 0.45, 0.29, 0x428b80)
-      }
+      canvas(p, h)
       break
     case '炉屋':
     case '工房':

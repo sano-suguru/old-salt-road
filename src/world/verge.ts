@@ -81,7 +81,7 @@ export function populate(
             return (
               region(p) === area &&
               biome(p.x, p.y) !== 'candles' &&
-              !water(p.x, p.y, g.template, g.generatorVersion) &&
+              !water(p.x, p.y, g.template) &&
               !inside(g, p) &&
               !blocked(g, p, 0.45) &&
               !guards.some((b) => distance(p, b) < 7) &&

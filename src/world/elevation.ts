@@ -1,6 +1,5 @@
 import type { Land, Pos, Prop } from '../game/model'
 import { relief, uneven } from './relief'
-import { terrainVersion } from './version'
 
 // 谷を横切る測線。各行の左は南北座標、右は西から東へ順に測った標高（m）。
 // 集落と水面は平場に、峠から鉱山へ下る運鉱道と旧軍道は長い坂にする。
@@ -76,7 +75,7 @@ export function vertexHeight(x: number, y: number) {
   return x <= 640 && y >= 304 && y <= 608 ? 7 + relief(x, y) : height(x, y)
 }
 export function altitude(g: Land, p: Pos) {
-  return !p.floor && (g.generatorVersion ?? 0) >= terrainVersion ? height(p.x, p.y) : 0
+  return !p.floor ? height(p.x, p.y) : 0
 }
 export function rise(g: Land, a: Pos, b: Pos) {
   return altitude(g, b) - altitude(g, a)

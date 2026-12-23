@@ -30,14 +30,24 @@ function company(text: string) {
   return text
     .split(';')
     .filter(Boolean)
-    .map((one) => {
+    .map((entry) => {
       const m =
         /^([^@]+)@([^,]+),([^:!^#+*_]+)(?::([^!^#+*_]+))?(?:\^([\d.]+))?(!)?(\*)?(?:#(\d+))?(?:_(\d+))?(\+\d*)?$/.exec(
-          one,
+          entry,
         )
-      if (!m) throw Error('同行者は名前@東,南:向き ' + one)
-      const fallen = m[10] === undefined ? undefined : number(m[10].slice(1) || '9000', 0, 9000)
-      return {
+      if (!m) throw Error('同行者は名前@東,南:向き ' + entry)
+      const one: {
+        name: string
+        dx: number
+        dy: number
+        face: number
+        z: number
+        moving: boolean
+        beast: boolean
+        windup: number
+        cooldown: number
+        fallen?: number
+      } = {
         name: m[1]!,
         dx: number(m[2]!, -30, 30),
         dy: number(m[3]!, -30, 30),
@@ -48,8 +58,9 @@ function company(text: string) {
         beast: !!m[7],
         windup: number(m[8] ?? '0', 0, 200),
         cooldown: number(m[9] ?? '0', 0, 200),
-        fallen,
       }
+      if (m[10] !== undefined) one.fallen = number(m[10].slice(1) || '9000', 0, 9000)
+      return one
     })
 }
 export function visit(args: string[], draft = false) {

@@ -8,7 +8,7 @@ import {
   processTime,
   progressTicks,
 } from './machinery'
-import { cordVersion, weatherVersion } from '../world/version'
+import { weatherVersion } from '../world/version'
 import { reserve, samePayment, type Cost, type Portion } from './inventory'
 import { clock, ticksPerHour, warningTicks, skyClock, interval } from './sky'
 import { changed } from '../world/district'
@@ -84,7 +84,7 @@ function forecast(g: Game) {
   }
   if (!(at % period)) {
     const draw = worldRoll(g.seed, {
-      version: Math.min(g.generatorVersion, weatherVersion),
+      version: weatherVersion,
       regionId: 'valley',
       placeId: 'sky',
       purpose: 'weather',
@@ -773,7 +773,7 @@ function choices(g: Game, p: Target): Choice[] {
       ]
     }
     case 'bell': {
-      const handle = g.generatorVersion >= cordVersion && p.id === 'D-bell'
+      const handle = p.id === 'D-bell'
       const options = [
         choice(handle ? '把手を回して鐘を鳴らす' : '鐘を鳴らす', () => ringBell(g, p)),
       ]
