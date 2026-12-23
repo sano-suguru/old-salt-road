@@ -165,3 +165,35 @@ test('21A　全員が止まった後も同じ活動範囲で鐘に反応し、�
   expect(a.x).toBeLessThan(a.home.x)
   expect(restored).toEqual(g)
 })
+
+test.each(['首のない軍馬', 'ワイバーン'])(
+  '21B・C　%sは確定した進路の地上の相手に一度当たり、遠くで次の狩りを始めない',
+  (name) => {
+    // 2体とも72 m圏の外。進路に先に触れた相手で止まる。
+    const attacker = actor('m2', 71.8, name)
+    const front = actor('first', 72.7)
+    const back = actor('second', 73.3)
+    const g = setup(attacker, back, front)
+    attacker.angle = 0
+    if (name === 'ワイバーン') {
+      attacker.z = 0.2
+      attacker.combat = {
+        flight: { phase: 'dive', route: 0, progress: 3, hits: [], attack: 0 },
+        dash: 0.3,
+      }
+      attacker.target = at(attacker.x + 0.3, attacker.y)
+    } else attacker.combat = { dash: 2 }
+    const saved = parse(JSON.stringify(g))
+    for (const world of [g, saved]) {
+      tick(world)
+      const hp = name === 'ワイバーン' ? 26 : 30
+      expect(world.actors[2]!.hp).toBe(hp)
+      for (let i = 0; i < 150; i++) tick(world)
+      expect(world.actors[2]!.hp).toBe(hp)
+      expect(world.actors[1]!.hp).toBe(60)
+      expect(world.actors[0]!.windup ?? 0).toBe(0)
+      expect(world.actors[0]!.cooldown).toBe(0)
+    }
+    expect(saved).toEqual(g)
+  },
+)
