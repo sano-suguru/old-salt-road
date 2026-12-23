@@ -44,7 +44,12 @@ test('井戸から農家を経て納屋へ歩き、運んだ板を置いた格�
   expect(
     await page.evaluate(() => window.road.player.items.find((s) => s.item === 'flask')?.water),
   ).toBe(4)
-  // 略奪された農家で、表の戸は破られている。
+  // ティルの納屋の戸は閉まっている。
+  await walk(page, { x: 524, y: 1513.95 }, { near: 0.15 })
+  await go(1)
+  await expect(page.locator('#prompt')).toContainText('板戸を開ける')
+  await key('e')
+  await go(14)
   await walk(page, await front(page, 'D-h1-35'), { near: 0.15 })
   await key('r')
   await key('e')

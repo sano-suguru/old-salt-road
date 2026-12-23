@@ -2,7 +2,7 @@ import { cartInPath } from './transport'
 import { inWay } from './clearance'
 import { lodging } from '../world/shelter'
 import { changed, mapVersion } from '../world/district'
-import { barrier, blocked, cartInWay, gap, move, nearby, solid } from '../world/space'
+import { inside, barrier, blocked, cartInWay, gap, move, nearby, solid } from '../world/space'
 import { distance, notify, pos, sound, type Actor, type Game, type Pos, type Prop } from './model'
 import { label, mass } from './catalog'
 import { exchange, exchangePlan } from './inventory'
@@ -391,6 +391,8 @@ function resident(g: Game, a: Actor) {
     const inner = privateDoor(a, door)
     if (!inner && (Math.abs(door.x - corner.x) > 0.1 || Math.abs(door.y - corner.y) > 4.5)) continue
     if (!door.open && (!inner || door.barred)) continue
+    // 出かけた先から表の戸は閉められない。
+    if (!inner && !far && gap(a, door) > 2.5 && inside(g, a)?.id !== door.house) continue
     // これから通る戸と、誰かが通っている戸は閉めない。プレイヤーを内室に閉じ込めない。
     if (a.moving && (a.x - door.x) * (to.x - door.x) + (a.y - door.y) * (to.y - door.y) <= 0)
       continue

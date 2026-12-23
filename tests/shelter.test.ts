@@ -556,3 +556,14 @@ test.each([false, true])(
     expect(restored).toEqual(g)
   },
 )
+test('住民が出かけている間は、主人公が開けた表の戸が離れても閉まらない', () => {
+  const g = start(valley518(), 518, '従士')
+  const gate = g.props.find((b) => b.id === 'D-h1-0')!
+  g.player.x = gate.x
+  g.player.y = gate.y - 0.6
+  gate.open = true
+  wait(g, 30)
+  g.player.y = gate.y + 3
+  wait(g, 90)
+  expect(gate.open).toBe(true)
+})

@@ -24,7 +24,7 @@ test('ケーラーの森で追ってくる具足の音を消音でも読み続�
   await page.mouse.move(442, 558)
   const start = await page.evaluate(() => {
     const g = window.road
-    Object.assign(g.player, { x: 567, y: 490 })
+    Object.assign(g.player, { x: 598, y: 490 })
     return g.tick
   })
   const pace = async (ms: number) => {
@@ -92,16 +92,13 @@ test('ケーラーの森で追ってくる具足の音を消音でも読み続�
   )
   await writeFile(info.outputPath('caption.json'), JSON.stringify(samples))
   const finish = samples.at(-1)!
-  expect(samples[12]!.x).toBeGreaterThan(574)
-  expect(finish.x).toBeLessThan(569)
+  expect(samples[12]!.x).toBeGreaterThan(605)
+  expect(finish.x).toBeLessThan(600)
   expect(finish.guard).toBe(true)
   expect(finish.hp).toBe(100)
   expect(finish.chasing).toBeGreaterThanOrEqual(2)
-  // 近づくにつれて、奥から手前へ読みが変わる。
-  const heard = (place: string) => samples.findIndex((s) => s.text?.startsWith(place))
-  const far = heard('右奥'),
-    close = heard('右手前')
-  expect(far).toBeGreaterThanOrEqual(0)
-  expect(close).toBeGreaterThan(far)
+  // 真横から近づかれ、退いた後は手前で読める。
+  expect(samples.some((s) => s.text?.startsWith('左・'))).toBe(true)
+  expect(finish.text).toMatch(/^左手前/)
   expect(samples.slice(18).every((s) => !!s.text)).toBe(true)
 })

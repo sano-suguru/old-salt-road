@@ -62,8 +62,8 @@ export function notes(g: Land) {
         blocked(g, p, 0.42) ||
         inside(g, p) !== room ||
         (!p.floor && water(p.x, p.y, g.template)) ||
-        nearby(g, p, 1.2).some(
-          (b) => b.hp > 0 && b.kind !== 'wall' && b.kind !== 'stone' && distance(b, p) < 1.1,
+        nearby(g, p, 2).some(
+          (b) => b.hp > 0 && b.kind !== 'wall' && b.kind !== 'stone' && distance(b, p) < 1.9,
         ) ||
         g.actors.some((a) => distance(a, p) < 1.5) ||
         (p.floor < 0 && barrier(g, spot, p, 'sight'))
