@@ -4,6 +4,8 @@ import { overview, reachMetres, settlements, widestScale } from '../world/footpa
 import { crossings, water } from '../world/terrain'
 import { sceneryRevision, inside } from '../world/space'
 import { landmark, toggleMark } from '../world/travel'
+import { keyName } from './settings'
+import { mapHeading } from '../view/direction'
 import { noise } from '../view/palette'
 import { mapSymbols, region, type Game, type Pos, type Mark } from '../game/model'
 import { button, element, panel, row, area, clock } from './dom'
@@ -19,6 +21,7 @@ const seals = {
   寝具: 'M-8 -6 V7 M-8 4 H8 V7 M8 4 V-2 H-2 V4 M-8 -2 H-2',
   帰還: 'M-5 9 V-8 L6 -4 L-5 0',
   破損: 'M-6 9 V-9 L6 -5 L-6 -1 M1 3 L7 9 M1 9 L7 3',
+  方角: 'M10 0 L-8 -6 L-4 0 L-8 6 Z',
   設備: 'M0 -6 L6 0 L0 6 L-6 0 Z',
 }
 type Seal = keyof typeof seals
@@ -55,7 +58,7 @@ function stampIcon(
   ctx.strokeStyle = color
   ctx.lineWidth = 2.15
   ctx.stroke(path)
-  if (symbol === '設備' || symbol === '帰還') {
+  if (symbol === '設備' || symbol === '帰還' || symbol === '方角') {
     ctx.fillStyle = color
     ctx.fill(path)
   }
@@ -92,7 +95,7 @@ function paperGrain() {
   return grain
 }
 
-export function map(g: Game, close: () => void) {
+export function map(g: Game, close: () => void, angle: () => number) {
   const p = g.player,
     d = panel('旅の地図', close, 'map')
   const sheet = element('canvas')
@@ -148,6 +151,17 @@ export function map(g: Game, close: () => void) {
   let revision = sceneryRevision(g)
   const bed = g.props.find((b) => b.id === p.bed && b.kind === 'bed')
   const title = d.querySelector('h2')!
+  const guide = element('div', '', 'map-heading')
+  const needle = icon('方角')
+  const direction = element('strong')
+  guide.append(element('kbd', keyName('KeyW')), element('span', 'で画面の奥へ'), needle, direction)
+  function orient(azimuth: number) {
+    const { turn, name } = mapHeading(azimuth)
+    needle.style.transform = 'rotate(' + turn + 'rad)'
+    direction.textContent = name
+    return { azimuth, turn }
+  }
+  let compass = orient(angle())
   const side = element('div', '', 'map-index')
   const footer = element('div', '', 'map-tools')
   const legend = element('div', '', 'map-key')
@@ -472,10 +486,21 @@ export function map(g: Game, close: () => void) {
     }
     ctx.fillStyle = sepia
     ctx.font = 'bold 17px serif'
-    ctx.fillText('北', 729, 36)
+    ctx.save()
+    ctx.translate(733, 67)
+    ctx.strokeStyle = paper
+    ctx.lineWidth = 3
+    ctx.strokeText('北', -8.5, -31)
+    ctx.fillText('北', -8.5, -31)
+    ctx.beginPath()
+    ctx.arc(0, 0, 16, 0, Math.PI * 2)
+    ctx.fillStyle = '#f4dfb0bc'
+    ctx.fill()
+    ctx.strokeStyle = '#72503599'
+    ctx.lineWidth = 1
+    ctx.stroke()
     for (let i = 0; i < 4; i++) {
       ctx.save()
-      ctx.translate(738, 66)
       ctx.rotate((i * Math.PI) / 2)
       ctx.beginPath()
       ctx.moveTo(0, -24)
@@ -486,6 +511,9 @@ export function map(g: Game, close: () => void) {
       ctx.fill()
       ctx.restore()
     }
+    ctx.rotate(compass.turn)
+    stampIcon(ctx, '方角', 26, 0, teal, 0.97)
+    ctx.restore()
     const m = k >= 8 ? 10 : k >= 4 ? 20 : k >= 1 ? 50 : 200
     ctx.fillRect(26, 407, k * m, 2)
     for (const n of [0, 0.5, 1]) ctx.fillRect(26 + k * m * n, 402, 2, 10)
@@ -493,6 +521,8 @@ export function map(g: Game, close: () => void) {
   }
   let inked = ''
   function draw() {
+    const view = angle()
+    if (compass.azimuth !== view) compass = orient(view)
     const mapKey = [
       center.floor,
       k,
@@ -510,6 +540,7 @@ export function map(g: Game, close: () => void) {
     }
     const key = [
       mapKey,
+      view,
       center.x,
       center.y,
       g.visited.length,
@@ -642,7 +673,7 @@ export function map(g: Game, close: () => void) {
   }
   const nav = row(...floors)
   nav.classList.add('map-floor')
-  title.after(nav)
+  title.after(guide, nav)
   sheet.ariaLabel = '旅の地図'
   for (const kind of ['設備', '寝具', '炉', '倉'] as const) {
     const entry = element('span', kind)
@@ -661,6 +692,7 @@ export function map(g: Game, close: () => void) {
   )
   footer.append(
     live,
+    element('small', keyName('KeyQ') + '・' + keyName('KeyF') + ' で視点を回転', 'map-turn'),
     element('small', 'ドラッグで移動　ホイールで拡縮'),
     button('近く', () => {
       k = 16

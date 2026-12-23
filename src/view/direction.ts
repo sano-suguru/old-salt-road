@@ -39,3 +39,12 @@ export function bearing(from: Pos, to: Pos, angle: number) {
   const depth = Math.abs(y) < threshold ? '' : y > 0 ? '手前' : '奥'
   return { heading: side + depth, pan: x / Math.max(1.5, d) }
 }
+
+// 06・19A。北が上の紙に、画面の一番奥へ進む入力を写す。
+// 四つの視点では、縦横のうち長い成分を先に読むと十六方位で最寄りの名になる。
+export function mapHeading(angle: number) {
+  const { x, y } = projection(angle, 1).unproject(0, -1, 0)
+  const ns = y < 0 ? '北' : '南'
+  const ew = x < 0 ? '西' : '東'
+  return { turn: Math.atan2(y, x), name: (Math.abs(x) > Math.abs(y) ? ew : ns) + ns + ew }
+}

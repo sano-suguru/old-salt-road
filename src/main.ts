@@ -660,10 +660,13 @@ window.addEventListener('keydown', (e) => {
       buildMenu()
     } else {
       pane = 'map'
-      refreshPanel = map(g, close)
+      refreshPanel = map(g, close, () => angle)
     }
     return
   }
+  // 地図では紙の北・縮尺・見ている場所を保って、画面奥に進む方角を選べる。
+  if ((!pane || pane === 'map') && (k === 'KeyQ' || k === 'KeyF'))
+    nextAngle = (nextAngle + (k === 'KeyQ' ? 270 : 90)) % 360
   if (pane) return
   if (k === 'KeyC') p.crouch = !p.crouch
   // 設置中に押した調査キーを、確定や右クリック取消後の開閉に渡さない。
@@ -673,7 +676,6 @@ window.addEventListener('keydown', (e) => {
     else held = g.tick
   }
   if (k === 'KeyR') swap(g)
-  if (k === 'KeyQ' || k === 'KeyF') nextAngle = (nextAngle + (k === 'KeyQ' ? 270 : 90)) % 360
   if (k === 'Space') {
     if (!p.ride) learned('push')
     push = true
@@ -745,7 +747,8 @@ function tick(g: Game) {
   const axis = (a: string, b: string) => Number(keys.has(a)) - Number(keys.has(b))
   // 視点と入力を同じ固定更新で切り替える。描画だけのコマでは回さない。
   // 既に押した攻撃は、押した時に見ていた画面の照準を保持する。
-  if (angle !== nextAngle || zoom !== nextZoom) {
+  const turning = angle !== nextAngle
+  if (turning || zoom !== nextZoom) {
     angle = nextAngle
     zoom = nextZoom
     shown = camera()
@@ -777,7 +780,8 @@ function tick(g: Game) {
   const freight = box?.kind === 'boat' || box?.kind === 'cart'
   const woke = resting && !g.player.rest
   // 起床した刻に8倍速が終わる。地図と荷物欄にも寝具の破損や体調をすぐ反映する。
-  if (woke || g.tick % 10 === 0 || (freight && g.player.ride)) refreshPanel?.()
+  if (woke || g.tick % 10 === 0 || (freight && g.player.ride) || (turning && pane === 'map'))
+    refreshPanel?.()
   if (g.player.hp <= 0) defeat(g, true)
   else if (woke) void record()
 }
