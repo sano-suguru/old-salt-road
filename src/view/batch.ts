@@ -51,7 +51,7 @@ void main(){
    texcoord=info.zw*origin.xy;
  }
  material=info.x;
- if(info.x==1.||info.x==9.)texcoord=world.xy/8.;
+ if(info.x==${mat.meadow}.||info.x==${mat.water}.||info.x==${mat.scree}.)texcoord=world.xy/8.;
 
  tint=min(vec3(255.),floor(vec3(c>>16,(c>>8)&255u,c&255u)*light))/255.;
 }

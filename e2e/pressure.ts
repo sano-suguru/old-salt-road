@@ -1,6 +1,6 @@
 import { monitor, type RecordPair } from './frames'
 import { start, step } from '../src/game/simulation'
-import { pos } from '../src/game/model'
+import { pos, sound } from '../src/game/model'
 import { stack } from '../src/game/catalog'
 import { height } from '../src/world/elevation'
 import { generate } from '../src/world/land'
@@ -44,14 +44,16 @@ export function pressure(record?: RecordPair) {
   const torch = g.props.find((b) => b.kind === 'torch')!
   for (let n = 0; n < 8; n++) addProp(g, { ...torch, id: 'fire-' + n, x: 2502 + n * 1.6, y: 516.7 })
   for (let i = 0; i < 48; i++)
-    g.noises.push({
-      x: 2504 + (i % 12) * 0.7,
-      y: 523.8 + Math.floor(i / 12) * 0.3,
-      floor: 0,
-      radius: 8,
-      name: i % 3 ? '水しぶき' : '板が割れる',
-      tick: g.tick - (i % 10),
-    })
+    sound(
+      g,
+      {
+        x: 2504 + (i % 12) * 0.7,
+        y: 523.8 + Math.floor(i / 12) * 0.3,
+        floor: 0,
+      },
+      i % 3 ? '水しぶき' : '板が割れる',
+      8,
+    ).tick -= i % 10
   const current = JSON.stringify(g)
   const c = { ...pos(player), k: 16, alpha: 0, low: false, angle: 30 }
   // 危険帯と影は不透明部に残す。復旧後に同じ絵が返るだけでは、常時欠ける予告を検出できない。
