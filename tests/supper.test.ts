@@ -138,7 +138,7 @@ function rabbit(wear: number) {
   p.items.push({ ...stack('tool', 'knife'), wear })
   return { g, p, hare }
 }
-test('肩袋の小刀でも残り5回と破損を知らせ、作業を一度だけ完了する', () => {
+test('肩袋の小刀でも折れかけと破損を知らせ、作業を一度だけ完了する', () => {
   for (const wear of [1, 6, 7]) {
     const { g, p, hare } = rabbit(wear)
     actions(g, hare)[0]!.start()
@@ -150,8 +150,8 @@ test('肩袋の小刀でも残り5回と破損を知らせ、作業を一度だ�
     const after = parse(JSON.stringify(g))
     expect(reach(after)).not.toContain(after.actors[0])
     expect(g.notice).toContain('生肉を二つ取った')
-    if (wear === 6) expect(g.notice).toContain('小刀　残り5回')
-    if (wear === 1) expect(g.notice).toContain('小刀　破損')
+    if (wear === 6) expect(g.notice).toContain('小刀が折れかけ')
+    if (wear === 1) expect(g.notice).toContain('小刀が壊れている')
     if (wear === 7) expect(g.notice).not.toContain('小刀')
   }
 })

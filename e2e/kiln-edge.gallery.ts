@@ -98,7 +98,7 @@ for (const drying of [true, false])
       if (drying) {
         expect(status.stage).toBeCloseTo(0.8)
         expect(status.items).toEqual([])
-        const stopped = page.getByRole('heading', { name: /乾燥中断.*あと1分未満/ })
+        const stopped = page.getByRole('heading', { name: /肉は生乾き.*火が要る/ })
         await expect(stopped).toBeVisible()
         await expect(page.getByRole('button', { name: /干し肉を取る/ })).toHaveCount(0)
         // 乾燥だけが止まっている。崩落の後で実際に保存し、同じ残り時間から一食分を仕上げる。

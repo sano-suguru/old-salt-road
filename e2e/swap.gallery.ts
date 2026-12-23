@@ -35,15 +35,15 @@ test('小刀の補修先を見分け、木盾を背に回して短弓へ戻す',
     )
   })
   await key('Tab')
-  await click('手仕事')
+  await click('作る')
   await shot('bench')
-  const choices = page.getByRole('button', { name: /^小刀を補修/ })
+  const choices = page.getByRole('button', { name: /^小刀を直す/ })
   await expect(choices).toHaveCount(2)
   expect
     .soft(await choices.allTextContents())
     .toEqual([
-      expect.stringContaining('主手　耐久 20 → 40'),
-      expect.stringContaining('袋6　破損 0 → 20'),
+      expect.stringContaining('右手　刃こぼれ'),
+      expect.stringContaining('袋6　壊れている'),
     ])
   await page.setViewportSize({ width: 640, height: 360 })
   await shot('compact')
@@ -53,8 +53,8 @@ test('小刀の補修先を見分け、木盾を背に回して短弓へ戻す',
   await click('持ち物')
   await click('短弓')
   await expect(page.locator('.bag-info')).toContainText('両手に装備')
-  await expect(page.locator('.bag-info')).toContainText('小刀→袋')
-  await expect(page.locator('.bag-info')).toContainText('木盾→背')
+  await expect(page.locator('.bag-info')).toContainText('小刀は袋へ')
+  await expect(page.locator('.bag-info')).toContainText('木盾は背へ')
   await shot('preview')
   await key('Escape')
   await key('r')
@@ -66,8 +66,8 @@ test('小刀の補修先を見分け、木盾を背に回して短弓へ戻す',
       return ['hand', 'off', 'back'].map((slot) => items.find((i) => i.slot === slot)?.item)
     }),
   ).toEqual(['bow', undefined, 'shield'])
-  await click('手仕事')
-  await page.getByRole('button', { name: /小刀を補修.*袋7.*破損/ }).click()
+  await click('作る')
+  await page.getByRole('button', { name: /小刀を直す.*袋7.*壊れている/ }).click()
   await expect(page.locator('.bags')).toHaveCount(0)
   await page.keyboard.down('d')
   await page.clock.fastForward(135)

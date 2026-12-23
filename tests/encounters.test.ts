@@ -605,7 +605,7 @@ test('取水停止と休息　離れた寝具で一時間休み、坑口へ戻�
     const ids = run.actors.map((a) => a.id)
     const hp = run.actors.map((a) => a.hp)
     actions(run, bed)
-      .find((o) => o.name === '1時間休む')!
+      .find((o) => o.name === 'うたた寝する')!
       .start()
     expect(run.player.rest).toBe(4500)
     ticks(run, 4500)
@@ -679,7 +679,7 @@ test('確定した渡守の交換は遠方で保存して戻っても翌朝ま�
     const person = actor(run, 'マティス')
     ticks(run, 60)
     Object.assign(run.player, at(person.x + 0.65, person.y))
-    expect(actions(run, person).map((o) => o.name)).toContain('次は朝六時に来てくれ')
+    expect(actions(run, person).map((o) => o.name)).toContain('次は夜が明けてから来てくれ')
     expect(run.player.items.some((s) => s.item === 'bread')).toBe(false)
     expect(run.player.items.find((s) => s.item === 'rope')?.count).toBe(2)
   })

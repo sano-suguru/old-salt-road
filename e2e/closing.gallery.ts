@@ -211,7 +211,7 @@ test('窓越しには寝具を使わず、部屋に入ってから帰還先に�
   await page.mouse.wheel(0, -100)
   await inspect()
   await page.screenshot({ path: info.outputPath('window.png') })
-  await expect(page.getByRole('button', { name: /時間休む|帰還先にする/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /うたた寝|眠る|帰還先にする/ })).toHaveCount(0)
   await click('窓越しには使えない')
   expect(await page.evaluate(() => !!(window.road.player.rest || window.road.player.bed))).toBe(
     false,
@@ -224,7 +224,7 @@ test('窓越しには寝具を使わず、部屋に入ってから帰還先に�
   await click('ここを帰還先にする')
   expect(await page.evaluate(() => window.road.player.bed)).toBe(outside.id)
   await inspect()
-  await click('1時間休む')
+  await click('うたた寝する')
   expect(await page.evaluate(() => window.road.player.rest)).toBeGreaterThan(0)
 })
 

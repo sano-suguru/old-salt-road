@@ -65,7 +65,7 @@ test('北を上に置いた地図に画面奥の移動を示す', async ({ page 
     expect(size).toBeLessThanOrEqual(1)
   }
   await within()
-  await expect(page.locator('.map-heading kbd')).toHaveText('ArrowUp')
+  await expect(page.locator('.map-heading kbd')).toHaveText('上矢印')
   await expect(page.locator('.map-turn')).toContainText('Q・V')
   await shot('village')
   await click('遠く')
@@ -107,7 +107,7 @@ test('北を上に置いた地図に画面奥の移動を示す', async ({ page 
       let dx = 0,
         dy = 0
       for (let j = 0; j < pixels.length; j += 4) {
-        if (pixels[j] !== 24 || pixels[j + 1] !== 72 || pixels[j + 2] !== 76) continue
+        if (pixels[j] !== 38 || pixels[j + 1] !== 50 || pixels[j + 2] !== 47) continue
         dx += ((j / 4) % 144) - 71.5
         dy += Math.floor(j / 4 / 144) - 71.5
       }
@@ -153,7 +153,7 @@ test('北を上に置いた地図に画面奥の移動を示す', async ({ page 
   // oxlint-enable no-await-in-loop
   await page.keyboard.press('Escape')
   await click('設定')
-  await click('上　ArrowUp')
+  await click('上　上矢印')
   await page.keyboard.press('w')
   await click('右回転　V')
   await page.keyboard.press('f')
@@ -194,7 +194,7 @@ test('北を上に置いた地図に画面奥の移動を示す', async ({ page 
   const atlas = page.locator('.map canvas')
   const print = () => atlas.evaluate((c: HTMLCanvasElement) => c.toDataURL())
   const before = await print()
-  await expect(page.locator('.map-turn')).toContainText('ArrowLeft・ArrowRight')
+  await expect(page.locator('.map-turn')).toContainText('左矢印・右矢印')
   await page.keyboard.press('ArrowLeft')
   await page.clock.fastForward(45)
   await expect(page.locator('.map-heading strong')).toHaveText('西南西')

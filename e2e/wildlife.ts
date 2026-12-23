@@ -490,7 +490,7 @@ function play(g: Game, scene: Scene, record: Frame) {
       Object.assign(p, at(keeper.x + 0.65, keeper.y))
       see('back')
       check(
-        actions(g, keeper).some((o) => o.name === '次は朝六時に来てくれ') &&
+        actions(g, keeper).some((o) => o.name === '次は夜が明けてから来てくれ') &&
           !p.items.some((s) => s.item === 'bread') &&
           p.items.find((s) => s.item === 'rope')?.count === 2,
         '交換',
@@ -509,7 +509,7 @@ function play(g: Game, scene: Scene, record: Frame) {
       Object.assign(p, pos(bed))
       const ids = g.actors.map((a) => [a.id, a.hp])
       actions(g, bed)
-        .find((o) => o.name === '1時間休む')!
+        .find((o) => o.name === 'うたた寝する')!
         .start()
       advance(g, 4500)
       check(

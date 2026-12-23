@@ -270,8 +270,9 @@ export function preview(
   const error = reason()
   const cost = moving ? '移す' : costText(part) + (payment && !error ? '　置いた束を使う' : '')
   const rain = part === 'hearth' ? (covered(g, b, close) ? '　屋根の下' : '　雨ざらし') : ''
-  const support = b.supports ? '　支持点 ' + b.supports.length : ''
-  return { b, error, hint: cost + rain + '　' + seconds(plan) + '秒' + support }
+  const held = b.supports?.length
+  const support = held === undefined ? '' : held > 1 ? '　しっかり支えられる' : '　支えが弱い'
+  return { b, error, hint: cost + rain + support }
 }
 function place(g: Game, item: Prop, to: Prop) {
   changed(g, item)
@@ -685,7 +686,7 @@ export function maintenance(g: Game, b: Prop) {
             changed(g, b)
             if (isPatch(b)) sound(g, g.player, '石を積む', 9)
             else sound(g, b, '板を打つ', 9)
-            notify(g, name + '　完了' + toolNote(g, chosen))
+            notify(g, name + '　できた' + toolNote(g, chosen))
           })
       },
     })
@@ -694,7 +695,7 @@ export function maintenance(g: Game, b: Prop) {
     const count = patchStrength - b.hp
     if (count > 0)
       offer(
-        '石' + count + 'と金槌で補修　4秒',
+        '石×' + count + 'と金槌で直す',
         { stone: count },
         () => {
           b.hp = patchStrength
@@ -740,7 +741,7 @@ export function maintenance(g: Game, b: Prop) {
         () => !!panel(g, b),
       )
     }
-    offer('板戸を新設　板2・釘2', plans.door.cost, () => {
+    offer('板戸を新しく付ける　板×2・釘×2', plans.door.cost, () => {
       b.id = uid(g)
       replace(plans.door.hp)
     })
@@ -754,7 +755,7 @@ export function maintenance(g: Game, b: Prop) {
       error
         ? { name: action + '　' + error, start: () => notify(g, error) }
         : {
-            name: action + '　' + (needsTool(part, b) ? '金槌・' : '') + plans[part].seconds + '秒',
+            name: action + (needsTool(part, b) ? '　金槌' : ''),
             move: part,
             start: () => notify(g, 'ホイールで回転、左で確定、右で取消'),
           },

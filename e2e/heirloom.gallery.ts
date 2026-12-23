@@ -132,7 +132,7 @@ test('寝具の頭上で屋根が落ち、死亡袋から手斧と資材を取�
   await frame()
   await photo('plans')
   await expect(page.locator('#caption')).not.toContainText('屋根が落ちる')
-  await expect(page.locator('#prompt')).toHaveText('寝具　藁束×1　布×2　6秒')
+  await expect(page.locator('#prompt')).toHaveText('寝具　藁束×1　布×2')
   await page.mouse.click(664, 382)
   await setup.evaluate(({ g, work, step, idle }) => {
     if (work(g)?.left !== 180) throw Error(g.notice)

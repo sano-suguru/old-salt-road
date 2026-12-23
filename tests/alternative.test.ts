@@ -30,9 +30,11 @@ it('生成失敗は4案で打ち切り、検査した固定案を採用する', 
     const actor = g.actors.find((a) => a.id === id)!
     const to = inside(g, actor)!
     expect(to.id).not.toBe('B-h12')
-    expect(r.history.repairs).toContain(`予備室へ移動 ${id} B-h12→${to.id}`)
+    expect(r.history.repairs).toContain(`予備室へ移動 ${id} B-h12から${to.id}`)
   }
-  expect(r.history.repairs).toContain('足場を補正 A-dead17 (448.18,476.34,-1)→(448.76,477.09,-1)')
+  expect(r.history.repairs).toContain(
+    '足場を補正 A-dead17 (448.18,476.34,-1)から(448.76,477.09,-1)',
+  )
   const moved = g.actors.find((a) => a.id === 'A-dead17')!
   expect(moved.floor).toBe(-1)
   expect(moved.x).toBeCloseTo(448.76)

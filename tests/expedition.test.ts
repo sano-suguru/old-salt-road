@@ -477,7 +477,7 @@ it.runIf(process.env.OSR_EXPEDITION === '1')(
         act('板戸', '開ける')
         holdGround()
         expect(act('板戸', '外す').hp, g.notice).toBe(0)
-        const split = recipes(g).find((a) => a.name.startsWith('薪×2 ← 戸板'))!
+        const split = recipes(g).find((a) => a.name.startsWith('薪×2　材料 戸板'))!
         split.start()
         while (work(g) && g.player.hp) wait(pos(g.player))
         expect(carrying('wood')?.count, g.notice).toBe(2)

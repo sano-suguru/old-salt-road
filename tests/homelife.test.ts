@@ -1,7 +1,7 @@
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { recipes, transfer, use, work } from '../src/game/items'
-import { actions } from '../src/game/life'
+import { actions, restNames } from '../src/game/life'
 import { distance, pos, type Game, type Prop } from '../src/game/model'
 import { start, step } from './journey'
 import { parse } from '../src/save/check'
@@ -169,7 +169,7 @@ function village(g: Game, day: number, practice: boolean, retained: Retained) {
     go(505, 1513)
   }
   function sleep(hours: 1 | 3 | 6) {
-    act(bed, hours + '時間休む')
+    act(bed, restNames[hours]!)
     if (g.player.rest !== 4500 * hours) fail('眠れない')
     until(g.tick + g.player.rest)
     expect(g.player.rest).toBe(0)

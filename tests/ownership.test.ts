@@ -114,8 +114,11 @@ for (const remaining of [0, 4])
     expect(exchange(g, {}, { crudeMallet: 1, plank: 1 })).toBe(true)
     const broken = g.player.items.find((s) => s.item === 'crudeMallet')!
     broken.wear = remaining
-    const recipe = recipes(g).find((r) => r.name.startsWith('木の金槌を補修'))!
-    expect(recipe.name).toContain('＋' + (5 - remaining))
+    const recipe = recipes(g).find((r) => r.name.startsWith('木の金槌を直す'))!
+    expect(recipe.inspect().target).toMatchObject({
+      id: broken.id,
+      state: remaining ? '' : '壊れている',
+    })
     if (!remaining) {
       // 補修後にもう一度工具を探すと、直ったばかりの一本目を摩耗させてしまう。
       expect(exchange(g, {}, { crudeMallet: 1 })).toBe(true)

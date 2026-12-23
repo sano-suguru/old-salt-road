@@ -94,7 +94,7 @@ test('炉で足元の肉を先に焼き、解体後に肩袋の小刀の残り�
   await page.getByRole('button', { name: /小刀で兎を捌く/ }).click()
   await wait()
   await shoot('knife')
-  await expect(page.locator('#notice')).toContainText('小刀　残り5回')
+  await expect(page.locator('#notice')).toContainText('小刀が折れかけ')
   await expect(page.locator('#prompt')).not.toContainText('兎')
   await choose()
   await expect(page.getByRole('button', { name: /小刀で兎を捌く/ })).toHaveCount(0)

@@ -53,7 +53,7 @@ function shelter(outside = false) {
     bed,
     sleep: () =>
       actions(g, bed)
-        .find((c) => c.name === '1時間休む')!
+        .find((c) => c.name === 'うたた寝する')!
         .start(),
   }
 }
@@ -201,7 +201,7 @@ test('荷車を放してから休む。旧記録で両方続いていた場合�
   expect(p.ride).toBe(cart.id)
   const menu = actions(g, bed)
   expect(menu[0]).toMatchObject({ name: '休む', disabled: true, detail: '先に荷車を放す' })
-  expect(menu.some((c) => c.name.includes('時間休む'))).toBe(false)
+  expect(menu.some((c) => /うたた寝|眠る/.test(c.name))).toBe(false)
   const old = parse(JSON.stringify({ ...g, player: { ...p, rest: 100, restBed: bed.id } }))
   step(old, idle)
   expect(old.player.rest).toBe(0)

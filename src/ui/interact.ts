@@ -1,5 +1,5 @@
 import { hatchDoor, hatchHint } from '../game/hatch'
-import { clock } from '../game/sky'
+import { sturdiness, until } from '../game/wording'
 import { torchState } from './torch'
 import { inspect, signAction, signName } from './clues'
 import { bearing } from '../view/direction'
@@ -88,6 +88,14 @@ export function pile(near: (Actor | Prop)[]) {
   )
 }
 
+const withState = (name: string, state: string) => name + (state && '　' + state)
+function fullHealth(b: Prop) {
+  return b.kind === 'door'
+    ? plans.door.hp
+    : b.kind === 'window'
+      ? Math.max(20, b.hp)
+      : plans.wall.hp
+}
 export function subject(t: Prop | Actor) {
   if (!('kind' in t)) return t.hp > 0 ? t.name : (t.was ?? t.name) + 'の遺体'
   if (t.kind === 'sign') return signName(t)
@@ -104,24 +112,21 @@ export function subject(t: Prop | Actor) {
     )
   }
   if (t.kind === 'boat' || t.kind === 'cart')
-    return t.name + (t.stage ? '　耐久 ' + t.hp + ' / ' + integrity : '　要補修')
+    return withState(t.name, t.stage ? sturdiness(t.hp, integrity) : '壊れている')
   return ['wall', 'door', 'window', 'post'].includes(t.kind)
-    ? partName(t) + '　耐久 ' + t.hp
+    ? withState(partName(t), sturdiness(t.hp, fullHealth(t)))
     : t.name
 }
 
-// 一覧を開いている間も時刻は進む。燃焼中は予定時刻、止まった肉は残り時間を示す。
+// 火の様子と、干している肉の出来具合を見た目で伝える。
 function hearthStatus(g: Game, t: Prop) {
-  if (!t.fuel || t.fuel <= g.time) {
-    if (!t.stage) return ''
-    const seconds = Math.round(t.stage * 5) / 5
-    const left = seconds < 60 ? '1分未満' : Math.ceil(seconds / 60) + '分'
-    return '　乾燥中断　火を起こしてあと' + left
-  }
-  const fire = '　火は' + clock(t.fuel) + 'まで'
-  if (!t.stage || t.ready === undefined) return fire
-  const ready = Math.round((t.ready + t.stage) * 5) / 5
-  return '　干し肉は' + clock(ready) + 'ごろ' + fire
+  const lit = !!t.fuel && t.fuel > g.time
+  const embers = lit && t.fuel! - g.time < 1800 ? '　火が弱い' : ''
+  if (!t.stage) return embers
+  if (!lit) return '　肉は生乾き　火が要る'
+  if (t.ready === undefined) return embers
+  const left = until(t.ready + t.stage, g.time)
+  return (left === 'もうすぐ' ? '　肉はもうすぐ乾く' : '　肉を干している') + embers
 }
 
 // 同名の見出しにだけ方向を添える。物が一つのときや短押しの案内はそのまま。
@@ -179,7 +184,7 @@ export function buildingPrompt(g: Game, b: Prop, toggle: boolean) {
     if (!hasFlask(g)) return b.name + (toggle ? '　一覧から飲む' : 'の水を飲む')
     if (toggle) return b.name + '　くむ・飲む'
     const plan = refill(g.player.items, false)
-    if (plan.replace) return b.name + '　長押しで飲む・汚水を替える'
+    if (plan.replace) return b.name + '　長押しで飲む・濁り水を替える'
     return b.name + (plan.error ? '' : 'で水をくむ') + '　長押しで飲む'
   }
   if (b.kind === 'bag' && b.shaft !== undefined && b.items.length) {
@@ -209,20 +214,18 @@ export function buildingPrompt(g: Game, b: Prop, toggle: boolean) {
 function waterChoice(g: Game, well: Prop | undefined, discard?: string): Option {
   const dirty = !well
   const plan = refill(g.player.items, dirty, discard)
-  const { slot, water, amount, weight, error } = plan
+  const { slot, error } = plan
   const name =
     discard !== undefined
-      ? '袋' + slot + '　汚水' + water + '口を捨ててくむ'
+      ? '袋' + slot + '　濁り水を捨ててくむ'
       : dirty
         ? '川の水をくむ'
         : '革袋に水をくむ'
-  const note =
-    discard !== undefined
-      ? '飲用水' + amount + '口'
-      : '袋' + slot + '　' + water + ' → ' + amount + '口'
   return {
     name,
-    detail: plan.replace ? '水を足せる袋がない' : error || note + '　計' + weight / 1000 + ' kg',
+    detail: plan.replace
+      ? '水を足せる袋がない'
+      : error || (discard === undefined ? '袋' + slot : ''),
     disabled: !!error,
     start() {
       if (well ? !accessible(g, well) : !waterEdge(g)) notify(g, '手が届かない')
@@ -240,10 +243,10 @@ export function choices(g: Game, t: Prop | Actor, open: (box: Prop) => void) {
   if ('kind' in t) {
     if (t.kind === 'stone') {
       if (!isPatch(t)) {
-        offer('打音を確かめる　破壊不可', () => raiseSledge(g, t))
+        offer('叩いて音を確かめる', () => raiseSledge(g, t))
         return list
       }
-      if (t.hp) offer('大槌で叩く　あと' + t.hp + '打', () => raiseSledge(g, t))
+      if (t.hp) offer(t.hp > 1 ? '大槌で叩く' : '大槌で叩く　崩れかけ', () => raiseSledge(g, t))
       return list.concat(maintenance(g, t))
     }
     if (t.kind === 'door' && t.hp > 0) {

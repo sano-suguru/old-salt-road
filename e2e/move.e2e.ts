@@ -38,12 +38,12 @@ test('農家の木箱を空にし、移設の取消後に90度回して保存す
   }, box.id)
   async function choose() {
     await examine()
-    await click('木箱を移す　6秒')
+    await click('木箱を移す')
     const target = projection(30, 32).project(1, -1.1, 0)
     await page.mouse.move(640 + target.x * 2, 360 + target.y * 2)
     await frames(1)
     await expect(page.locator('#notice')).toContainText('ホイールで回転')
-    await expect(page.locator('#prompt')).toContainText(/木箱\s+移す\s+6秒/)
+    await expect(page.locator('#prompt')).toContainText(/木箱\s+移す/)
   }
   await choose()
   await page.mouse.down({ button: 'right' })
@@ -58,7 +58,7 @@ test('農家の木箱を空にし、移設の取消後に90度回して保存す
   await page.mouse.up()
   await frames(1)
   await expect(page.locator('#progress')).toContainText('木箱を移す')
-  // 1フレーム4tickで、作業開始から6秒（180tick）。
+  // 1フレーム4tickで、作業開始から少しかかる（180tick）。
   await frames(44)
   await expect(page.locator('#progress')).toBeEmpty()
   await page.screenshot({ path: info.outputPath('placed.png') })

@@ -39,7 +39,7 @@ test('渡守を剣先から外し、夕方に施錠した小屋の窓越しで�
   await page.clock.fastForward(135)
   await expect(prompt).toHaveText(/E\s+マティス/)
   await page.keyboard.press('e')
-  const barter = page.getByRole('button', { name: /交換後/ })
+  const barter = page.getByRole('button', { name: /を交換/ })
   await expect(barter).toBeVisible()
   await page.evaluate((start) => {
     const g = window.road

@@ -35,13 +35,13 @@ test('割り当てできないキーを断り、済んだ操作の案内を消�
   await page.keyboard.press('g')
   await page.evaluate(() => {
     const p = window.road.player
-    p.items.find((s) => s.slot === 'hand')!.wear = 3
+    p.items.find((s) => s.slot === 'hand')!.wear = 0
     Object.assign(p, { x: 507.5, y: 1509 })
   })
+  await expect(page.locator('#state')).toContainText('片手剣　壊れている')
   await expect(page.locator('#hint')).toContainText('操作一覧')
   await page.keyboard.press('e')
   await expect(page.locator('#hint')).toHaveText('')
-  await expect(page.locator('#state')).toContainText('残り3回')
   const done = await page.evaluate(() => JSON.parse(localStorage.getItem('road-settings')!).seen)
   expect(done).toEqual(expect.arrayContaining(['build', 'push', 'actions']))
   await page.screenshot({ path: info.outputPath('wear.png') })
@@ -90,13 +90,12 @@ test('640×360・150％と1280×720・125％で負傷、装備、警告、進捗
       document.getElementById('hud')!.hidden = false
       const content = {
         place: 'アルブルック村　／　農家',
-        state:
-          '体力 35　持久 28\n◆出血 清潔な布で止血\n喉が渇いた\n空腹\n冷え\nしゃがみ\n片手剣　残り3回\n木盾　破損',
+        state: '血が止まらない\n足元がふらつく\n片手剣　折れかけ',
         prompt: 'E　板戸を開ける　長押しで手入れ',
         caption: '右手前・荒い息　左奥・呻き声',
         notice: '喉が渇いた。水を飲もう',
         hint: 'E　長押しで操作一覧',
-        progress: '清潔な布で傷を巻く　2秒',
+        progress: '清潔な布で傷を巻く',
       }
       const nodes = Object.entries(content).map(([id, t]) => {
         const el = document.getElementById(id)!

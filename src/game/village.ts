@@ -4,7 +4,8 @@ import { lodging } from '../world/shelter'
 import { changed, mapVersion } from '../world/district'
 import { inside, barrier, blocked, cartInWay, gap, move, nearby, solid } from '../world/space'
 import { distance, notify, pos, sound, type Actor, type Game, type Pos, type Prop } from './model'
-import { label, mass } from './catalog'
+import { label } from './catalog'
+import { burden } from './wording'
 import { exchange, exchangePlan } from './inventory'
 import { wisp } from './ecology'
 import {
@@ -66,7 +67,7 @@ function threatened(g: Game, a: Actor) {
   return true
 }
 
-const nextTrade = '次は朝六時に来てくれ'
+const nextTrade = '次は夜が明けてから来てくれ'
 function refusal(g: Game, a: Actor) {
   if (a.hp <= 0) return 'もう返事はない'
   if (a.offended === Math.floor(g.time / day)) return '今日は顔を見せるな'
@@ -240,8 +241,9 @@ export function residentActions(g: Game, a: Actor) {
     0,
   )
   const source = ground ? (ground === n ? '（足元）' : '（うち足元' + ground + '）') : ''
-  const trade = `${label(take)}${n}${source}と${label(give)}${m}を交換`
-  const weight = plan.carrying ? '交換後 ' + (mass(plan.carrying) / 1000).toFixed(2) + ' kg' : ''
+  const trade = `${label(take)}×${n}${source}と${label(give)}×${m}を交換`
+  const load = plan.carrying ? burden(plan.carrying) : ''
+  const weight = load && load !== burden(g.player.items) ? '交換すると' + load : ''
   return [
     talk,
     ...services(g, a),
@@ -251,7 +253,7 @@ export function residentActions(g: Game, a: Actor) {
       run: () => {
         if (refusal(g, a) || !exchange(g, cost, goods, false, true)) return
         a.traded = Math.floor((g.time - 21600) / day)
-        notify(g, `${label(give)}を受け取った　${weight}`, 150)
+        notify(g, `${label(give)}を受け取った`, 150)
       },
     },
   ]

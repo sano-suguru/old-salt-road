@@ -8,7 +8,7 @@ import { stack } from '../game/catalog'
 
 export const lodging = [
   ['D-resident', 'D-h2', '傷は夕方までに見せること。夜は窓から'],
-  ['A-resident', 'A-h1', '山の炉は朝の八時に水車が回り、夕方四時に止まる'],
+  ['A-resident', 'A-h1', '山の炉は、朝に水車が回り、日が傾くと止まる'],
   ['E-resident', 'E-h0', '南の荷揚げ場から坂へ、空の荷車を二人で押した跡がある'],
   ['F-resident', 'F-h0', '舟を出す前に水を叩くと、浅瀬に縄が浮く'],
 ] as const

@@ -99,7 +99,7 @@ export function reedCamp(
     path([0, 84.5], [0, 55], [32, 55], [32, 32], [0, 32])
     water()
     returnHome()
-    doAt(bed, '6時間休む')
+    doAt(bed, '眠る')
     expect(p.rest, g.notice).toBe(27000)
     until(g.tick + 27000)
     expect(g.notice).toBe('目が覚めた')

@@ -62,7 +62,7 @@ test('井戸で汚水の入った革袋を選び直す', async ({ page }, info) 
   await shot('well')
   await page.setViewportSize({ width: 640, height: 360 })
   await shot('small')
-  const items = page.getByRole('button', { name: /汚水.*捨て/ })
+  const items = page.getByRole('button', { name: /濁り水を捨て/ })
   expect(await items.count()).toBe(2)
   expect(
     await items.evaluateAll((bs) =>

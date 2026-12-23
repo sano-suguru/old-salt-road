@@ -24,7 +24,7 @@ function repair(g: Game, b: Prop, label: string) {
     .start()
   expect(work(g)?.total, b.id + ' ' + g.notice).toBe(120)
   for (let i = 0; i < 120; i++) advanceItems(g, false)
-  expect(g.notice, b.id).toContain('完了')
+  expect(g.notice, b.id).toContain('できた')
 }
 
 function rebuild(g: Game, b: Prop) {
@@ -45,7 +45,7 @@ function rebuild(g: Game, b: Prop) {
   }
   if (wall) supply.items.push(stack(uid(g), 'nail', 4))
   addProp(g, supply)
-  repair(g, b, wall ? '木壁を建て直す' : '板戸を新設')
+  repair(g, b, wall ? '木壁を建て直す' : '板戸を新しく付ける')
   expect(b.hp).toBe(wall ? 60 : 40)
   expect(b.id).not.toBe(id)
   expect(g.props.includes(salvage)).toBe(false)

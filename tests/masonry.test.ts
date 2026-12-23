@@ -70,7 +70,7 @@ it('粉屋の大槌を持ち出し、詰所の旧裏口を四打で開く。途�
   const beyond = { ...at, y: b.y + 1 }
   Object.assign(g.player, at)
   expect(reach(g)[0]?.id).toBe(b.id)
-  expect(stoneHint(b)).toContain('あと4打')
+  expect(stoneHint(b)).toContain('大槌なら崩せる')
   expect(blocked(g, b)).toBe(true)
   expect(barrier(g, at, beyond, 'sight')).toBe(b)
   const id = b.id
@@ -109,7 +109,7 @@ it('固定石は金属が弾かれ、手斧や打撃を受けても補修部は�
   expect(g.player.windup).toBeUndefined()
   swap(g)
   b.name = '石壁'
-  expect(stoneHint(b)).toContain('破壊不可')
+  expect(stoneHint(b)).toContain('壊せない')
   run(g, b, 31, true)
   const ring = g.noises.find((n) => n.name === '石に大槌が弾かれる')!
   expect(ring.y).toBeCloseTo(b.y - 0.125)
@@ -130,7 +130,7 @@ it('開口に人が入ると補修中断。補修時だけ資材を使い、再�
   swap(g)
   const repair = () =>
     actions(g, b)
-      .find((a) => a.name.includes('補修'))!
+      .find((a) => a.name.includes('直す'))!
       .start()
   repair()
   expect(work(g)?.total).toBe(120)
@@ -154,7 +154,7 @@ it('部分補修は損傷分の石を使う。足下の袋を開口に閉じ込�
   swap(g)
   expect(b.hp).toBe(3)
   actions(g, b)
-    .find((a) => a.name.includes('補修'))!
+    .find((a) => a.name.includes('直す'))!
     .start()
   run(g, b, 120)
   expect(b.hp).toBe(4)

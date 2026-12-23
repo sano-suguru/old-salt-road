@@ -37,7 +37,7 @@ function cloth(g: Game) {
   return recipes(g).find((r) => r.name.startsWith('布×3'))!
 }
 
-test('主手で選んだ小刀を使い、背の片手剣の最後の一振りを残す', () => {
+test('右手で選んだ小刀を使い、背の片手剣の最後の一振りを残す', () => {
   const g = kitchen()
   equip(g, 'blade')
   expect(validLoadout(g.player.items)).toBe(true)
@@ -47,7 +47,7 @@ test('主手で選んだ小刀を使い、背の片手剣の最後の一振り�
   expect(wear(g, 'start-sword')).toBe(1)
   expect(wear(g, 'blade')).toBe(39)
   expect(g.player.items.find((s) => s.item === 'cloth')?.count).toBe(3)
-  expect(recipe.name).toContain('小刀（主手 40→39）')
+  expect(recipe.name).toContain('小刀（右手）')
 })
 
 test('袋の専用工具と残り回数を優先。壊れた小刀は候補にしない', () => {
@@ -183,10 +183,10 @@ test('木壁解体の最後に手斧を持ち替えると、壁も手斧もそ�
   expect(wear(g, 'second')).toBe(50)
 })
 
-test('最後の一回を使うときは破損を示し、中断や読み直しでは一切消耗しない', () => {
+test('最後の一回を使うときは折れかけと示し、中断や読み直しでは一切消耗しない', () => {
   const g = kitchen()
   const job = cloth(g)
-  expect(job.name).toContain('片手剣（主手 1→破損）')
+  expect(job.name).toContain('片手剣（右手・折れかけ）')
   job.start()
   advance(g, 89)
   const resumed = structuredClone(g)
@@ -198,7 +198,7 @@ test('最後の一回を使うときは破損を示し、中断や読み直し�
   cloth(g).start()
   advance(g, 90)
   expect(wear(g, 'start-sword')).toBe(0)
-  expect(g.notice).toContain('片手剣　破損')
+  expect(g.notice).toContain('片手剣が壊れている')
   expect(wear(g, 'blade')).toBe(40)
 })
 

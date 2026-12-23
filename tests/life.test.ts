@@ -204,7 +204,6 @@ test('朝の交換は一度だけ。足元の板と持ち板を合わせ、危�
   g.player.items.push({ ...stack('plank2', 'plank', 2), slot: 'hand' })
   const trade = actions(g, tr)[1]!
   expect(trade.name).toContain('うち足元1')
-  expect(trade.name).toContain('交換後 3.90 kg')
   const enemy = actor(g, '歩く死者')
   trade.start()
   expect(held(g, 'plank')).toBe(2)
@@ -214,7 +213,7 @@ test('朝の交換は一度だけ。足元の板と持ち板を合わせ、危�
   expect(held(g, 'plank')).toBe(0)
   expect(boards.items).toHaveLength(0)
   expect(g.props).not.toContain(boards)
-  expect(actions(g, tr)[1]!.name).toContain('朝')
+  expect(actions(g, tr)[1]!.name).toContain('夜が明けて')
   g.time = 86400 + 21600
   expect(actions(g, tr)[1]!.name).toContain('交換')
 })
@@ -317,9 +316,9 @@ test('解体を翌日に回した兎の再生は解体から36時間後、巣と
   expect(a.hp).toBe(12)
 })
 
-for (const [name, item, price] of [
-  ['マティス', 'bread', '1.70'],
-  ['ヨースト', 'cooked', '1.20'],
+for (const [name, item, pay] of [
+  ['マティス', 'bread', 'パン×1と縄×2を交換'],
+  ['ヨースト', 'cooked', '焼き魚×1と砥石×1を交換'],
 ] as const)
   test(name + '　食品が傷むと足元から払うため、同じ重量のまま確定しない', () => {
     const g = village()
@@ -331,7 +330,7 @@ for (const [name, item, price] of [
     floor.items = [stack('drop', item)]
     const before = structuredClone(g)
     const stale = actions(g, tr)[1]!
-    expect(stale.name).toContain('交換後 ' + price + ' kg')
+    expect(stale.name).toBe(pay)
     expect(g).toEqual(before)
     g.time++
     stale.start()
@@ -341,13 +340,11 @@ for (const [name, item, price] of [
     expect(floor.items).toHaveLength(1)
     const current = actions(g, tr)[1]!
     const expected = item === 'bread' ? '2.00 kg' : '1.55 kg'
-    expect(current.name).toContain('交換後 ' + expected)
     expect(current.name).toContain('足元')
     current.start()
     const restored = parse(JSON.stringify(g))
     expect(restored.props).toHaveLength(0)
     expect(restored.actors[0]!.traded).toBe(0)
-    expect(restored.notice).toContain(expected)
     expect((mass(restored.player.items) / 1000).toFixed(2) + ' kg').toBe(expected)
     expect(restored.player.items.find((i) => i.id === food.id)).toEqual(food)
   })
@@ -396,12 +393,12 @@ test('丸太8本を上下で往復し、釘1本の上限超過と読込前の箱
   const logs = Array.from({ length: 8 }, (_, i) => stack('timber-' + i, 'log'))
   top.items = [...logs]
   const full = actions(g, top)[0]!
-  expect(full.name).toContain('40 / 40 kg')
+  expect(full).toMatchObject({ name: '向こうの箱に送る' })
+  expect(full.disabled).toBeFalsy()
   top.items.push(stack('extra-nail', 'nail'))
   const heavy = actions(g, top)[0]!
   expect(heavy.disabled).toBe(true)
-  expect(heavy.detail).toContain('40.02 kg')
-  expect(heavy.detail).toContain('0.02 kg超える')
+  expect(heavy.detail).toBe('重すぎて綱が動かない')
   heavy.start()
   full.start()
   expect(top.ready).toBeUndefined()
@@ -422,7 +419,7 @@ test('丸太8本を上下で往復し、釘1本の上限超過と読込前の箱
   act(g, down)
   transfer(g, logs[0]!.id, down)
   expect(down.items).toEqual(logs)
-  expect(actions(g, up)[0]!.name).toContain('運搬中')
+  expect(actions(g, up)[0]!.name).toContain('箱はまだ動いている')
   run(g, 374)
   expect(up.items).toEqual([])
   run(g, 1)

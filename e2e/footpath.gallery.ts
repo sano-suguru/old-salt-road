@@ -32,10 +32,10 @@ test('短い寄り道から戻っても、歩いた場所から24 mまでの地�
         let tile = 0
         for (let i = 0; i < px.data.length; i += 4)
           if (
-            px.data[i]! >= 140 &&
-            px.data[i]! < 194 &&
-            px.data[i + 1]! <= 140 &&
-            px.data[i + 2]! < 95
+            px.data[i]! >= 100 &&
+            px.data[i]! < 140 &&
+            px.data[i + 1]! <= 100 &&
+            px.data[i + 2]! < 70
           )
             tile++
         return tile

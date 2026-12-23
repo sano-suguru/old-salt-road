@@ -3,6 +3,7 @@ import { contact } from './airspace'
 import { radius } from './impact'
 import { traceStep } from '../world/footpath'
 import { integrity } from './catalog'
+import { effort, sturdiness } from './wording'
 import { landing } from './dock'
 // 荷台のID・積荷・座標を一体で更新し、停止中には動かさない。
 import { begin, label } from './items'
@@ -144,9 +145,7 @@ function repair(g: Game, b: Prop): Choice {
       '　' +
       materials +
       (shown ? '・' + toolLabel(g, shown) : first ? '・金槌' : '') +
-      '　' +
-      seconds +
-      '秒',
+      (effort(seconds) && '　' + effort(seconds)),
     start(): void {
       if (!check() || !sameTool(g, shown, tool())) return
       const commit = reserve(g, cost, {}, true, b)
@@ -156,7 +155,7 @@ function repair(g: Game, b: Prop): Choice {
         b.stage = 1
         b.hp = first || cart ? integrity : Math.min(integrity, b.hp + 20)
         sound(g, b, '木を打つ', 9)
-        notify(g, b.name + 'を直した　耐久 ' + b.hp + ' / ' + integrity + toolNote(g, shown))
+        notify(g, b.name + 'を直した' + toolNote(g, shown))
       })
     },
   }
@@ -233,7 +232,9 @@ function sail(g: Game, b: Prop, next: Pos) {
       sound(g, b, b.hp ? '流木に衝突' : '船底から浸水', 10)
       notify(
         g,
-        b.hp ? '船底を擦った　耐久 ' + b.hp + ' / ' + integrity : '浸水した。手で漕いで桟橋へ戻る',
+        b.hp
+          ? '船底を擦った　' + (sturdiness(b.hp, integrity) || 'まだ浮いている')
+          : '浸水した。手で漕いで桟橋へ戻る',
       )
     }
     b.bump = g.tick

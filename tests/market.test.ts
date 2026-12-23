@@ -53,7 +53,7 @@ test('群れに入れない最後の一体も、教会内や北壁の中に残�
     expect(!!inside(g, a) || blocked(g, a)).toBe(true)
     const before = [...g.repairs!]
     expect(yards(g, 518, [a], [])).toHaveLength(0)
-    const row = `道端を補正 D-dead19 (587.34,${y.toFixed(2)},0)→(${a.x.toFixed(2)},${a.y.toFixed(2)},0)`
+    const row = `道端を補正 D-dead19 (587.34,${y.toFixed(2)},0)から(${a.x.toFixed(2)},${a.y.toFixed(2)},0)`
     expect(g.repairs).toEqual([...before, row])
     yards(g, 518, [a], [])
     expect(g.repairs).toEqual([...before, row])

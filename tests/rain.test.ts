@@ -390,6 +390,8 @@ test('雨樋の飛沫は格子越しに届く音や再開した時の記録か�
   function count(world: Game, at: Pos) {
     const c = camera(at)
     Object.assign(world.player, { x: at.x, y: at.y, floor: at.floor })
+    // 雨の中の白い息は数えない。
+    world.player.hp = 0
     p.start(c, world.tick / 30)
     weather(p, world, c, [], [])
     return p.count

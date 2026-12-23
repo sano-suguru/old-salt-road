@@ -20,7 +20,7 @@ async function start(page: Page) {
   return { action, click }
 }
 
-test('表示125％で施療の備蓄を分けて取る。包帯を登録し、予備の麻服を手仕事に使う', async ({
+test('表示125％で施療の備蓄を分けて取る。包帯を登録し、予備の麻服を作るに使う', async ({
   page,
 }, info) => {
   const { click } = await start(page)
@@ -37,9 +37,9 @@ test('表示125％で施療の備蓄を分けて取る。包帯を登録し、�
   const panel = page.locator('.bags')
   await expect(panel).toContainText('施療の備蓄')
   await click('包帯 ×2')
-  await expect(panel).toContainText('移動後 11.3 kg')
+  await expect(panel.locator('.quantity')).toContainText('2')
   await click('一つ減らす')
-  await expect(panel).toContainText('移動後 11.2 kg')
+  await expect(panel.locator('.quantity')).toContainText('1')
   await page.screenshot({ path: info.outputPath('split.png') })
   await click('取る')
   expect(
@@ -54,16 +54,16 @@ test('表示125％で施療の備蓄を分けて取る。包帯を登録し、�
   await click('2 パン')
   expect(await page.evaluate(() => window.road.quick[1])).toBe('bandage')
   await page.screenshot({ path: info.outputPath('register.png') })
-  await click('手仕事')
+  await click('作る')
   const cloth = page.getByRole('button', { name: /^布×3/ })
   await expect(cloth).toBeDisabled()
-  await expect(cloth).toContainText('予備の麻服×1（あと1）')
+  await expect(cloth).toContainText('予備の麻服×1（1つ足りない）')
   await click('持ち物')
   await page
     .getByRole('button', { name: '麻服', exact: true })
     .last()
     .click({ modifiers: ['Shift'] })
-  await click('手仕事')
+  await click('作る')
   await expect(cloth).toBeEnabled()
   await expect(page.getByRole('button', { name: /^太矢/ })).toBeInViewport({ ratio: 0.99 })
   await page.screenshot({ path: info.outputPath('craft.png') })
@@ -97,7 +97,7 @@ test('納屋で袋と長物を選んでも、装備先を確かめるまで移�
   await shift('丈夫な袋')
   expect(await equipment()).toEqual(original)
   await expect(panel).toContainText('肩袋をここに預ける')
-  await expect(panel).toContainText('8枠 → 12枠')
+  await expect(panel).toContainText('もっと入る')
   await page.screenshot({ path: info.outputPath('exchange.png') })
   await click('背負い替える')
   expect((await equipment()).bag).toBeDefined()
@@ -111,6 +111,6 @@ test('納屋で袋と長物を選んでも、装備先を確かめるまで移�
   await shift('片手剣')
   await click('片手剣')
   expect((await equipment()).hand).toBeUndefined()
-  await click('主手に持つ')
+  await click('右手に持つ')
   expect((await equipment()).hand).toBe(original.hand)
 })

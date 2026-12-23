@@ -1,5 +1,6 @@
 import { expect, type Locator } from '@playwright/test'
-import { kit, mass, capacity, slots, label } from '../src/game/catalog'
+import { kit, label } from '../src/game/catalog'
+import { space } from '../src/game/wording'
 import { test } from './turn'
 
 async function fits(panel: Locator) {
@@ -12,9 +13,9 @@ async function fits(panel: Locator) {
   expect(Math.max(...excess)).toBe(0)
 }
 
-test('縮小した画面で戦闘職を比較し、矢印で選んだ職と支給品を引き継ぐ', async ({ page }, info) => {
+test('縮小した画面でクラスを比較し、矢印で選んだ職と支給品を引き継ぐ', async ({ page }, info) => {
   const button = (name: string) => page.getByRole('button', { name, exact: true }).first()
-  const group = page.getByRole('group', { name: '戦闘職' })
+  const group = page.getByRole('group', { name: 'クラス' })
   const pack = page.locator('.outfit')
   const seed = page.getByLabel('シード')
   await page.setViewportSize({ width: 640, height: 360 })
@@ -34,7 +35,7 @@ test('縮小した画面で戦闘職を比較し、矢印で選んだ職と支�
   await fits(page.locator('.worlds'))
   await button('新しい世界を作る').click()
   await expect(group.locator('canvas')).toHaveCount(4)
-  await expect(pack.locator('.rations')).toContainText('革袋（水1口）')
+  await expect(pack.locator('.rations')).toContainText('革袋（水入り）')
   await button('弓兵').hover()
   await expect(button('従士')).toHaveAttribute('aria-pressed', 'true')
   await expect(button('弓兵')).toHaveAttribute('aria-pressed', 'false')
@@ -50,15 +51,13 @@ test('縮小した画面で戦闘職を比較し、矢印で選んだ職と支�
       .filter((s) => !all.every((gear) => gear.some((t) => t.id === s.id)))
       .map((s) => label(s.item) + (s.count > 1 ? '×' + s.count : ''))
     await expect(pack.locator('.issue span')).toHaveText(list)
-    await expect(pack.locator('.load')).toHaveText(
-      '総重量 ' + mass(items) / 1000 + ' kg　／　空き ' + (capacity(items) - slots(items)) + ' 枠',
-    )
+    await expect(pack.locator('.load')).toHaveText(space(items))
     await fits(pack)
   }
-  await checkJob('従士', '20→15')
-  await checkJob('弓兵', '0.55秒')
-  await checkJob('工兵', '10→15')
-  await checkJob('修道騎士', '0.8秒')
+  await checkJob('従士', '息が乱れにくい')
+  await checkJob('弓兵', '狙いが早く定まる')
+  await checkJob('工兵', '木壁を早く破る')
+  await checkJob('修道騎士', 'よろめかせる')
   await seed.fill('4294967296')
   await seed.press('Enter')
   await expect(pack.getByRole('alert')).toContainText('4294967295')

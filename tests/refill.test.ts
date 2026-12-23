@@ -29,7 +29,7 @@ test('空の革袋を満たせない重さでも三口の袋なら26 kgに収ま
     expect(loadError(g.player.items)).toBeFalsy()
     expect(mass(g.player.items)).toBe(25750)
     const action = options()[0]!
-    expect(action.detail).toBe('袋' + (reverse ? 1 : 2) + '　3 → 4口　計26 kg')
+    expect(action.detail).toBe('袋' + (reverse ? 1 : 2))
     expect(action.disabled).toBe(false)
     action.start()
     expect(three.water).toBe(4)
@@ -37,7 +37,7 @@ test('空の革袋を満たせない重さでも三口の袋なら26 kgに収ま
     expect(mass(g.player.items)).toBe(26000)
     expect(parse(JSON.stringify(g)).player.items).toEqual(g.player.items)
     fill(g, false)
-    expect(g.notice).toContain('26 kg')
+    expect(g.notice).toBe('水まで背負うと重すぎる')
     expect(empty.water).toBe(0)
   }
 })
@@ -48,13 +48,13 @@ test('井戸は短押しで汚水を捨てない。明示した革袋だけの�
   g.player.items.push(first, stack('one', 'apple'), second)
   const before = structuredClone(g.player.items)
   options()[0]!.start()
-  expect(g.notice).toContain('汚水')
+  expect(g.notice).toContain('濁り水')
   expect(g.player.items).toEqual(before)
   expect(g.noises).toHaveLength(0)
   const jobs = replace()
   expect(jobs.map((job) => job.name)).toEqual([
-    expect.stringMatching(/袋1.*汚水2口.*捨て/),
-    expect.stringMatching(/袋3.*汚水2口.*捨て/),
+    expect.stringMatching(/袋1.*濁り水を捨て/),
+    expect.stringMatching(/袋3.*濁り水を捨て/),
   ])
   jobs[1]!.start()
   expect(second).toEqual(flask('b', 4))
@@ -98,9 +98,9 @@ test('水を替えた後に重すぎるときは汚水も減らさない。川�
   const before = structuredClone(g.player.items)
   const action = replace()[0]!
   expect(action.disabled).toBe(true)
-  expect(action.detail).toContain('26 kg')
+  expect(action.detail).toBe('水まで背負うと重すぎる')
   action.start()
-  expect(g.notice).toContain('26 kg')
+  expect(g.notice).toBe('水まで背負うと重すぎる')
   fill(g, true)
   expect(g.noises).toHaveLength(0)
   expect(g.player.items).toEqual(before)
@@ -183,7 +183,7 @@ test('水の案内に、袋の有無と汚水の入れ替え、満杯、切替�
   expect(buildingPrompt(g, well, false)).toBe('井戸　長押しで飲む')
   bag.water = 2
   bag.dirty = true
-  expect(buildingPrompt(g, well, false)).toContain('汚水を替える')
+  expect(buildingPrompt(g, well, false)).toContain('濁り水を替える')
   expect(options()[0]!.disabled).toBe(true)
   expect(options()[1]!.name).toBe('その場で水を飲む')
 })

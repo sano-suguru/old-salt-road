@@ -79,6 +79,7 @@ export function backgroundOrigin(c: Pick<Camera, 'x' | 'y' | 'k'>, player: Pos) 
 // 画面の対角と、画面外から影を落とす建物までを含む半径。
 const reachOf = (k: number) => Math.ceil(520 / k + 11)
 
+export { lineup } from './lineup'
 export function createScene(gl: WebGL2RenderingContext) {
   const render = pipeline(gl)
   const scene = compose(render)

@@ -4,7 +4,7 @@
   width: min(51em, 96vw);
   max-height: 94vh;
   padding: 1.05em 1.45em 1.25em;
-  background: linear-gradient(120deg, #26332ffb, #131e1efc);
+  background: #110e0cf7;
   line-height: 1.45;
   scrollbar-color: var(--gold) var(--ink);
 }
@@ -14,7 +14,7 @@
 }
 .outfit h2 {
   font-size: 1.33em;
-  letter-spacing: 0.12em;
+  letter-spacing: 1px;
   margin: 0;
 }
 .outfit .jobs {
@@ -27,46 +27,52 @@
   padding: 0;
   text-align: center;
   position: relative;
-  background: #121d1d;
-  color: #d6cdb8;
+  background: #0c0a09;
+  color: #c2b698;
+}
+.jobs .figure {
+  aspect-ratio: 160 / 224;
+  max-height: min(44vh, calc(94vh - 23em));
+  width: 100%;
+  overflow: hidden;
+  background: #060505;
 }
 .jobs canvas {
   display: block;
   width: 100%;
+  height: 100%;
+  object-fit: contain;
   image-rendering: pixelated;
-  object-fit: cover;
-  object-position: 50% 35%;
-  max-height: 21.5vh;
-  filter: saturate(0.71) brightness(0.82);
+  filter: brightness(0.55) saturate(0.7);
 }
 .jobs button span {
   display: block;
   padding: 0.35em 0;
-  letter-spacing: 0.11em;
-  text-indent: 0.11em;
-  font-weight: 600;
+  letter-spacing: 1px;
 }
 .jobs button[aria-pressed='false']:enabled:hover,
 .jobs button[aria-pressed='false']:focus-visible {
-  background: #32423c;
-  border-color: #d4b886;
-  color: #fff1c8;
+  background: #2a221c;
+  border-color: #8a7655;
+  color: #e2d7ba;
 }
 .jobs button:is([aria-pressed='true'], :hover, :focus-visible) canvas {
   filter: none;
 }
 .jobs button[aria-pressed='true'],
 .jobs button[aria-pressed='true']:enabled:hover {
-  color: #1a201b;
+  color: #16110d;
   background: var(--gold);
   border-color: var(--gold);
   box-shadow: 0 0 0 1px var(--gold);
 }
 .jobs button[aria-pressed='true'] span:before {
-  content: '◆';
-  font-size: 0.64em;
+  content: '';
+  display: inline-block;
+  width: 0.5em;
+  height: 0.5em;
   margin-right: 0.45em;
-  vertical-align: 0.18em;
+  background: #5e1a10;
 }
 .outfit .kit {
   display: grid;
@@ -77,15 +83,13 @@
   min-height: 5.1em;
 }
 .outfit .kit h3 {
-  font-size: 1.02em;
-  font-weight: 600;
+  font-size: 1em;
   margin: 0 0 0.35em;
 }
 .outfit .kit p,
 .outfit p.rations {
-  font:
-    0.87em/1.45 system-ui,
-    sans-serif;
+  font-size: 1em;
+  line-height: 1.45;
   text-wrap: pretty;
   word-break: normal;
   margin: 0;
@@ -98,7 +102,7 @@
   display: flex;
   gap: 0.5em 0.98em;
   flex-wrap: wrap;
-  font-size: 0.95em;
+  font-size: 1em;
   margin-bottom: 0.4em;
 }
 .issue span {
@@ -108,18 +112,19 @@
   white-space: nowrap;
 }
 .issue svg {
+  filter: saturate(0.55) brightness(0.85);
   width: 1.24em;
   height: 1.24em;
   shape-rendering: crispEdges;
 }
 .outfit .kit .load {
-  color: #9fc9b7;
+  color: #93897a;
 }
 .outfit p.rations {
   padding: 0.68em 0.84em;
-  background: #0a14154a;
-  color: #cfc3a8;
-  border-block: 1px solid #edd69b21;
+  background: #0c0a0980;
+  color: #a99e86;
+  border-block: 1px solid #4b3f33;
 }
 .outfit .embark,
 .outfit.defeat > .gold {
@@ -131,24 +136,21 @@
 }
 .embark input {
   width: 12em;
-  font:
-    0.9em system-ui,
-    sans-serif;
+  font-size: 1em;
   padding: 0.51em 0.72em;
   cursor: text;
 }
 .embark input::placeholder {
-  color: #a29e8c;
+  color: #7d7463;
 }
 .outfit .gold {
   padding: 0.54em 2.25em;
-  font-weight: 600;
   margin-left: auto;
-  letter-spacing: 0.1em;
+  letter-spacing: 1px;
   display: block;
 }
 .outfit .gold:enabled:hover {
-  background: #f4d091;
+  background: #cfc4a8;
 }
 .outfit .red:empty {
   display: none;
@@ -187,6 +189,12 @@
   }
   .outfit .jobs {
     gap: 0.55em;
+  }
+  .jobs .figure {
+    max-height: 31vh;
+  }
+  .panel.outfit > .top button {
+    padding-block: 0.1em;
   }
   .jobs button span {
     padding: 0.16em 0;
@@ -232,9 +240,25 @@
   }
   .intro button {
     padding: 0.4em 0;
-    font-size: 1.18em;
+    font-size: 1em;
   }
   .intro p {
     max-width: min(20em, 80vw);
+  }
+}
+@media (max-height: 420px) {
+  .panel.outfit {
+    font-size: 13px;
+    padding-block: 0.4em;
+  }
+  .jobs .figure {
+    max-height: 27vh;
+  }
+  .outfit .kit {
+    min-height: 3.6em;
+    padding: 0.3em 0;
+  }
+  .outfit .embark {
+    margin-top: 0.4em;
   }
 }

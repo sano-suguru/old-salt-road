@@ -63,7 +63,7 @@ it('砦の門楼を28 m西にある地下牢の番所と取り違えない。保
   expect(distance(b, stairs)).toBeCloseTo(28.04, 2)
   Object.assign(g.player, { x: b.x, y: b.y - 0.89 })
   expect(reach(g)).toContain(b)
-  expect(subject(b)).toContain('門楼の戸　耐久')
+  expect(subject(b)).toContain('門楼の戸')
   expect(buildingPrompt(g, b, false)).toContain('門楼の戸を開ける')
   expect(maintenance(g, b).some((c) => c.name.includes('門楼の戸を外す'))).toBe(true)
   door(g, b)

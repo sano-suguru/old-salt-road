@@ -57,4 +57,5 @@ pnpm test:e2e
 `pnpm check` は型チェック、lint、フォーマット、Vitest を実行します。Playwright の初回実行前に `pnpm exec playwright install chromium` で Chromium をインストールしてください。既存の Chromium を使う場合は `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` を設定します。設定済みのクラウドでは追加のインストールは不要です。
 
 - [製品仕様](docs/spec.md)でゲームの設計意図、守るべき動作、設定データの単位を確認できます。
+- [フォントの記録](docs/fonts.md)で同梱書体の利用条件と、文章を変えたときの切り出し手順を確認できます。
 - [テスト手順とリリース条件](docs/acceptance.md)で個別テスト、CI、負荷測定を再現できます。

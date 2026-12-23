@@ -32,7 +32,7 @@ test.each([
   ['パン', 'flour', 240],
   ['釘', 'iron', 240],
   ['清潔な布', 'cloth', 240],
-  ['湯を沸かす', 'pot', 360],
+  ['濁り水を沸かす', 'pot', 360],
   ['薪を足す', 'wood', 120],
 ] as const)('雨の下で%sの最終 tick に屋根が崩れる', (name, item, ticks) => {
   const { g, oven, post, roof } = site()
@@ -95,7 +95,7 @@ test('雨の中、肉が乾く最終 tick に自分で支柱を外した屋根�
   expect(oven.fuel).toBe(0)
   expect(oven.stage).toBe(left)
   expect(oven.items).toHaveLength(0)
-  expect(subjects(g, [oven], 30)[0]).toContain('あと1分未満')
+  expect(subjects(g, [oven], 30)[0]).toBe('炉　肉は生乾き　火が要る')
   const move = maintenance(g, oven).find((o) => o.name.startsWith('炉を移す'))!
   expect(move.name).toContain('干し肉')
   expect(move.move).toBeUndefined()
@@ -170,18 +170,19 @@ test('屋根が落ち、同じ tick の作業が終わってから降り始め�
   expect(contacts(g).filter((c) => c.material === 'smoke')).toHaveLength(1)
 })
 
-test('中断時の表示は1分前の境目で端数を二重に切り上げない', () => {
+test('干している間、乾く直前、火が消えた時で炉の見た目の説明が変わる', () => {
   const { g, oven } = site()
+  const says = () => subjects(g, [oven], 30)[0]
+  oven.fuel = g.time + 7200
+  oven.ready = g.time
+  oven.stage = 7200
+  expect(says()).toBe('炉　肉を干している')
+  oven.stage = 1200
+  expect(says()).toBe('炉　肉はもうすぐ乾く')
+  oven.fuel = g.time + 900
+  expect(says()).toBe('炉　肉はもうすぐ乾く　火が弱い')
   oven.fuel = 0
-  for (const [seconds, text] of [
-    [59.2, '1分未満'],
-    [60 - 1e-10, '1分'],
-    [60 + 1e-10, '1分'],
-    [60.8, '2分'],
-  ] as const) {
-    oven.stage = seconds
-    expect(subjects(g, [oven], 30)[0]).toBe('炉　乾燥中断　火を起こしてあと' + text)
-  }
+  expect(says()).toBe('炉　肉は生乾き　火が要る')
 })
 
 test('薪を足そうとして消えた火は、火打ち道具があっても選び直す', () => {

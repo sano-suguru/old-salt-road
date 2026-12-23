@@ -38,7 +38,7 @@ test('施療棟で休み、4回の更新が一画面に重なっても前庭と�
   })
   await frame()
   await page.keyboard.press('e')
-  await click('1時間休む')
+  await click('うたた寝する')
   // 8倍速で240 tickは1秒。実時間の待ちに依存しないよう、録音側の時計を別に進める。
   const recording = await audio.evaluateHandle(async ({ ctx }) => {
     const gate = ctx.suspend(0.16)

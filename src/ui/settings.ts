@@ -16,10 +16,10 @@ const defaults: Record<string, string> = {
   KeyB: '建築',
   KeyM: '地図',
   AltLeft: '床を狙う',
-  Digit1: '登録１',
-  Digit2: '登録２',
-  Digit3: '登録３',
-  Digit4: '登録４',
+  Digit1: 'ショートカット1',
+  Digit2: 'ショートカット2',
+  Digit3: 'ショートカット3',
+  Digit4: 'ショートカット4',
 }
 export const settings = {
   scale: 100,
@@ -93,9 +93,11 @@ export function persist() {
     /* 現在のタブで有効 */
   }
 }
+const ways: Record<string, string> = { Up: '上', Down: '下', Left: '左', Right: '右' }
 export const keyName = (code: string) =>
   (settings.keys[code] ?? code)
     .replace(/^Key|^Digit/, '')
+    .replace(/^Arrow(Up|Down|Left|Right)$/, (_match, way: string) => ways[way]! + '矢印')
     .replace(/^(Shift|Alt)Left$/, '左$1')
     .replace(/^(Shift|Alt)Right$/, '右$1')
 export const binding = (code: string) =>

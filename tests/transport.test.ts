@@ -148,7 +148,7 @@ for (const [name, kind, logs, slots] of [
     Object.assign(b, { kind, name })
     if (kind === 'boat') g.props.push({ ...b, id: 'pier', kind: 'sign', name: '桟橋', items: [] })
     for (const [item, n, message] of [
-      ['log', logs, '上限'],
+      ['log', logs, '重すぎる'],
       ['flask', slots, '空きがない'],
     ] as const) {
       b.items = Array.from({ length: n }, (_, i) => stack('load-' + i, item))

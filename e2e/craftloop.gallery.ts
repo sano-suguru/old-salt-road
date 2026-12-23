@@ -48,7 +48,7 @@ test('薪を足す前に炉を調べ、乾くまでの時間を確かめて夕�
   await wait(3600)
   await inspect()
   const heading = page.getByRole('heading', { name: /^炉/ }).first()
-  await expect(heading).toContainText(/干し肉は1日目.*16:.*火は1日目.*17:/)
+  await expect(heading).toContainText('肉を干している')
   await shot('drying')
   await page.setViewportSize({ width: 640, height: 360 })
   await shot('small')

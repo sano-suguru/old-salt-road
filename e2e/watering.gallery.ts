@@ -121,7 +121,7 @@ test('アルブルック村の湧水から畑の南を歩き、収穫した木�
   await page.keyboard.press('e')
   await frames(1)
   const prompt = page.locator('#prompt')
-  const due = /次は2日目\s+14:\d{2}ごろ/
+  const due = '次に採れるのは明日'
   await expect(prompt).toContainText(due)
   await shoot('bare')
   const stored = await crop()

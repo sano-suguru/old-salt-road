@@ -238,7 +238,7 @@ describe('手仕事と保存', () => {
     fill(g, true)
     use(g, 'start-flask')
     expect(g.player.water).toBe(0)
-    start(g, '湯を沸かす', h)
+    start(g, '濁り水を沸かす', h)
     advance(g, 360)
     use(g, 'start-flask')
     expect(g.player.water).toBe(25)
@@ -259,7 +259,7 @@ describe('手仕事と保存', () => {
         stack('cloth', 'cloth'),
       )
       expect(exchange(g, {}, { plank: 1 })).toBe(true)
-      start(g, w.name + 'を補修')
+      start(g, w.name + 'を直す')
       advance(g, 180)
       expect(g.player.items.find((i) => i.id === 'tool')?.wear, w.name).toBe(w.durability)
       expect(validLoadout(g.player.items)).toBe(true)
@@ -414,7 +414,7 @@ it('煮沸中に革袋を置いても別の汚水には火が通らない', () =
     Object.assign(stack(id, 'flask'), { water: 2, dirty: true }),
   )
   g.player.items = [{ ...stack('bag', 'bag'), slot: 'bag' }, stack('pot', 'pot'), ...bottles]
-  start(g, '湯を沸かす', h)
+  start(g, '濁り水を沸かす', h)
   advance(g, 359)
   transfer(g, 'river', null)
   expect(g.player.items.find((i) => i.id === 'river')).toBeUndefined()

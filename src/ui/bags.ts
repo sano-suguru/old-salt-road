@@ -12,21 +12,24 @@ import {
   transfer,
   use,
   work,
-  isBulky,
 } from '../game/items'
 import { liftGrams } from '../game/machinery'
 import { cargoError, outfit, transferPlan } from '../game/inventory'
-import { cargoLimits, crateSlots, defaultQuick, description, guardCost } from '../game/catalog'
-import { button, element, kg, panel, row } from './dom'
+import { cargoLimits, crateSlots, defaultQuick, description } from '../game/catalog'
+import { ailments, burden, condition, effort, freshness, heft, space } from '../game/wording'
+import { lore } from '../game/lore'
+import { knows } from '../game/folk'
+import { letters } from '../world/notes'
+import { button, element, panel, row } from './dom'
 import { keyName } from './settings'
 import { supplyNote } from './supplies'
 import { itemIcon } from './itemIcon'
-import { torchState, torchMinutes } from './torch'
+import { torchState } from './torch'
 import './bags.css'
 
 const where: Record<Slot, string> = {
-  hand: '主手',
-  off: '副手',
+  hand: '右手',
+  off: '左手',
   back: '背',
   head: '頭',
   body: '肌着',
@@ -36,70 +39,45 @@ const where: Record<Slot, string> = {
 }
 const order: Slot[] = ['hand', 'off', 'back', 'head', 'body', 'armor', 'feet', 'bag']
 function title(s: Stack) {
-  return (
-    label(s.item) +
-    (s.count > 1 ? ' ×' + s.count : '') +
-    (s.water !== undefined ? '　' + (s.dirty ? '汚水' : '水') + s.water + '口' : '')
-  )
+  return label(s.item) + (s.count > 1 ? ' ×' + s.count : '')
 }
-function remaining(until: number, time: number, short = false) {
-  const min = Math.ceil((until - time) / 60)
-  if (short && min >= 60) return Math.floor(min / 60) + '時間'
-  return (min >= 60 ? Math.floor(min / 60) + '時間' : '') + (min % 60 ? (min % 60) + '分' : '')
+const uses: Record<string, string> = {
+  clean: '傷に当てて血を止める',
+  bandage: '血を止め、傷をふさぐ',
+  salve: '膿んだ傷に塗る',
+  splint: '折れた骨に当てる',
+  key: '錠の合う戸で使える',
+  whetstone: '刃を研ぐ',
+  linen: '裂けば布になる',
+  torch: '一度消すと、もうつかない',
 }
 function facts(g: Game, s: Stack) {
   const data = description(s.item)
-  const lines = [kg(mass([s]))]
-  const flame = torchState(s, g.time)
-  if (flame === '新品') lines.push('新品　作中1時間・雨で消える・使い切り')
-  if (flame === '使用済み') lines.push('使用済み　再点火不可')
-  if (flame === '点灯中')
-    lines.push(
-      '点灯中　残り' +
-        torchMinutes(s, g.time) +
-        '分' +
-        (s.item === 'torch' ? '・消すと再点火不可' : ''),
-    )
-  if (data.both) lines.push('両手')
-  if (s.wear >= 0) lines.push('耐久 ' + s.wear + ' / ' + data.wear)
-  if (s.loaded) lines.push('装填済み')
-  if (s.expires) {
-    const edible = s.expires.filter((t) => t > g.time)
-    if (edible.length < s.count) lines.push('傷み ' + (s.count - edible.length))
-    if (edible.length) {
-      const times = [...new Set(edible.map((t) => remaining(t, g.time)))]
-      lines.push(
-        '期限まで ' +
-          times.slice(0, 2).join('・') +
-          (times.length > 2 ? ' ほか' + (times.length - 2) : ''),
-      )
-    }
-  }
-  if (data.food)
-    lines.push(s.expires?.every((t) => t <= g.time) ? '畑で捨てられる' : '満腹 ＋' + data.food)
-  if (s.water && !s.dirty) lines.push('水分 ＋25')
-  if (s.item === 'clean') lines.push('止血')
-  if (s.item === 'bandage') lines.push('止血・体力 ＋5')
-  if (s.item === 'key') lines.push('錠の合う戸で使える')
-  if (s.item === 'whetstone') lines.push('手仕事で刃物を研ぐ')
-  if (s.item === 'linen') lines.push('着ていなければ布に裂ける')
-  return lines.join('　')
+  return [
+    heft(mass([s])),
+    data.both ? '両手で持つ' : '',
+    torchState(s, g.time) ?? '',
+    condition(s),
+    s.loaded ? '矢をつがえてある' : '',
+    s.water === undefined ? '' : supplyNote(g, s),
+    freshness(s, g.time),
+    protection(s),
+    uses[s.item] ?? '',
+  ]
+    .filter(Boolean)
+    .join('　')
 }
-function protection(g: Game, s: Stack) {
-  if (s.wear === 0) return '破損中　手仕事で補修できる'
+function protection(s: Stack) {
   const { armor, guard } = description(s.item)
-  if (guard)
-    return '正面' + guard.arc + '°　通常防御で持久力を' + guardCost(guard, g.player.job) + '消費'
+  if (!s.wear) return ''
+  if (guard) return guard.arc > 100 ? '正面を広く守る' : '正面を守る'
   if (!armor) return ''
-  const extra =
-    s.item === 'coat'
-      ? '冷えにくい'
-      : s.item === 'mail'
-        ? '足音が響く'
-        : s.item === 'leather'
-          ? '濡れにくい'
-          : ''
-  return '直撃を' + armor + '軽減' + (extra ? '　' + extra : '')
+  const extra: Record<string, string> = {
+    coat: '　冷えにくい',
+    mail: '　歩くと鳴る',
+    leather: '　濡れにくい',
+  }
+  return (armor > 5 ? '刃を通しにくい' : '打たれても少し和らぐ') + (extra[s.item] ?? '')
 }
 function destination(s: Stack) {
   if (!s.slot) return '袋'
@@ -117,15 +95,10 @@ function changes(g: Game, s: Stack, after: Stack[]) {
       : destination(target) + 'に装備',
   ]
   for (const i of moved)
-    note.push(i.litUntil ? '松明→袋（再点火不可）' : label(i.item) + '→' + destination(i))
+    note.push(
+      i.litUntil ? label(i.item) + 'の火が消える' : label(i.item) + 'は' + destination(i) + 'へ',
+    )
   return element('small', note.join('　'), moved.some((i) => i.litUntil) ? 'red' : 'bag-plan')
-}
-function burden(items: Stack[]) {
-  const grams = mass(items)
-  if (grams > 26000) return '重量超過'
-  if (grams > 20000 || isBulky(items)) return '歩行のみ'
-  if (grams > 12000) return '走ると消耗大'
-  return ''
 }
 function group(head: string, note: string) {
   const section = element('section')
@@ -141,20 +114,21 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
   const d = panel('持ち物', close, 'bags')
   const top = d.querySelector<HTMLElement>('.top')!
   const tabs = row()
-  const toggle = button(
-    '手仕事',
-    () => {
-      making = !making
-      toggle.textContent = making ? '持ち物' : '手仕事'
-      toggle.ariaLabel = toggle.textContent
-      pageTitle.textContent = making ? '手仕事' : '持ち物'
-      tabs.classList.toggle('making', making)
-      refresh()
-    },
-    'bag-tab',
-  )
+  const pages = ['持ち物', '作る', '書き置き'] as const
+  let page: (typeof pages)[number] = '持ち物'
   const pageTitle = top.querySelector('h2')!
-  tabs.append(pageTitle, toggle)
+  const pageTabs = pages.map((name) =>
+    button(
+      name,
+      () => {
+        page = name
+        pageTitle.textContent = name
+        refresh()
+      },
+      'bag-tab',
+    ),
+  )
+  tabs.append(pageTitle, ...pageTabs)
   const weight = element('span', '', 'bag-load')
   top.prepend(tabs, weight)
   const stats = element('div', '', 'bag-stats')
@@ -162,31 +136,20 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
   const details = element('div', '', 'bag-details')
   const tools = element('div', '', 'bag-tools')
   d.append(stats, lists, details, tools)
-  let making = false,
-    selected = '',
+  let selected = '',
     amount = 1
   let previous = ''
   let freshOnly = false,
-    nextExpiry = Infinity,
     minute = 0
   const dates: (() => void)[] = []
   const shortcuts: (() => void)[] = []
-  let nextTorchMinute = Infinity
   let updateFacts: (() => void) | undefined
   const controls = element('div', '', 'bag-controls')
   const info = element('div', '', 'bag-info')
   const quick = element('div', '', 'bag-quick')
   details.append(info, controls, quick)
   function summary() {
-    const condition = [p.bleeding ? '出血' : '', p.cold ? '冷え' : ''].filter(Boolean).join('・')
-    const next = [
-      '体力 ' + Math.ceil(p.hp),
-      '持久 ' + Math.floor(p.stamina),
-      '水分 ' + Math.ceil(p.water),
-      '満腹 ' + Math.ceil(p.food),
-      '濡れ ' + Math.floor(p.wet),
-      condition,
-    ].join('　')
+    const next = ailments(p).join('　') || '痛むところはない'
     if (stats.textContent !== next) stats.textContent = next
   }
   function choose(s: Stack) {
@@ -212,21 +175,15 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
   function torchNote(b: HTMLButtonElement, s: Stack, shortcut = false) {
     const state = torchState(s, g.time)
     if (!state) return
-    const note = element('small', state, state === '使用済み' ? 'red' : 'fresh')
+    const note = element('small', state, state === '燃えさし' ? 'red' : 'fresh')
     b.append(note)
     b.ariaDescription = state
-    if (state !== '点灯中') return
+    if (!s.litUntil) return
     const sync = () => {
-      const min = torchMinutes(s, g.time)
-      // 点火した時刻から分を数える。残り時間の境目で文字だけ差し替える。
-      nextTorchMinute = Math.min(nextTorchMinute, s.litUntil! - (min - 1) * 60)
-      const left = '残' + min + '分'
-      const text = shortcut ? left : '点灯中　' + left
+      const text = torchState(s, g.time) ?? ''
       if (note.textContent === text) return
-      note.textContent = text
-      b.ariaDescription = '点灯中　残り' + min + '分'
+      note.textContent = b.ariaDescription = text
     }
-    sync()
     if (shortcut) shortcuts.push(sync)
     else dates.push(sync)
   }
@@ -245,32 +202,20 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
     torchNote(b, s)
     if (s.slot) b.prepend(element('small', where[s.slot], 'bag-slot'))
     if (s.expires) {
-      const i = s.expires.findIndex((t) => t > g.time)
-      if (i >= 0) nextExpiry = Math.min(nextExpiry, s.expires[i]!)
-      const note = element('small', '', i === 0 ? 'fresh' : 'red')
+      const note = element('small')
       b.append(note)
       const sync = () => {
-        const expiry =
-          i < 0
-            ? '全て傷み'
-            : (i > 0 ? '傷み' + i + '　' : '') + remaining(s.expires![i]!, g.time, true)
-        if (note.textContent === expiry) return
-        note.textContent = expiry
-        b.ariaDescription = expiry
+        const state = freshness(s, g.time)
+        note.className = state ? 'red' : 'fresh'
+        note.textContent = b.ariaDescription = state
       }
       sync()
       dates.push(sync)
     }
     const note =
-      s.count > 1
-        ? '×' + s.count
-        : s.water !== undefined
-          ? (s.dirty ? '汚水' : '水') + s.water + '口'
-          : s.wear >= 0
-            ? supplyNote(g, s)
-            : ''
+      s.count > 1 ? '×' + s.count : s.water !== undefined || s.wear >= 0 ? supplyNote(g, s) : ''
     if (note) b.append(element('small', note, s.wear >= 0 && s.wear <= 5 ? 'red' : ''))
-    if (s.wear >= 0) b.ariaDescription = '耐久' + s.wear
+    if (s.wear >= 0) b.ariaDescription = condition(s)
     return b
   }
   function show() {
@@ -312,14 +257,9 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
       }
       const descriptionLine = element('small', facts(g, s))
       const data = description(s.item)
-      const benefit = protection(g, s)
-      info.append(name)
-      if (benefit) {
-        name.append(descriptionLine)
-        info.append(element('small', benefit, s.wear ? '' : 'red'))
-      } else info.append(descriptionLine)
+      info.append(name, element('span', lore(s.item), 'lore'), descriptionLine)
       const flame = torchState(s, g.time)
-      if (s.expires || flame === '点灯中')
+      if (s.expires || s.litUntil)
         updateFacts = () => {
           descriptionLine.textContent = facts(g, s)
         }
@@ -334,7 +274,7 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
                 '　' +
                 label(old.item) +
                 '　' +
-                (torchState(old, g.time) ?? protection(g, old)),
+                (torchState(old, g.time) ?? protection(old)),
               'bag-plan',
             ),
           )
@@ -356,9 +296,9 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
             ? '飲む'
             : s.item === 'clean' || s.item === 'bandage'
               ? '手当て'
-              : flame === '点灯中'
+              : (s.litUntil ?? 0) > g.time
                 ? '消す'
-                : flame === '新品'
+                : flame === '乾いている'
                   ? '点火'
                   : ''
         if (verb) {
@@ -371,7 +311,7 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
             box ? '' : 'gold',
           )
           action.disabled =
-            (!!data.food && !meal) || (flame === '新品' && s.slot !== 'off' && !!next?.error)
+            (!!data.food && !meal) || (flame === '乾いている' && s.slot !== 'off' && !!next?.error)
           controls.append(action)
         }
         if (next) {
@@ -408,11 +348,15 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
         verb = old ? '背負い替える' : '背負う'
         const exchange = old ? label(old.item) + 'をここに預ける　' : ''
         info.append(
-          element('small', exchange + capacity(p.items) + '枠 → ' + capacity(plan.carrying) + '枠'),
+          element(
+            'small',
+            exchange +
+              (capacity(plan.carrying) > capacity(p.items) ? 'もっと入る' : '入る量が減る'),
+          ),
         )
       } else if (plan.slot === 'back') verb = '背に掛ける'
-      else if (plan.slot === 'hand') verb = data.both ? '両手で持つ' : '主手に持つ'
-      else if (plan.slot === 'off') verb = '副手に持つ'
+      else if (plan.slot === 'hand') verb = data.both ? '両手で持つ' : '右手に持つ'
+      else if (plan.slot === 'off') verb = '左手に持つ'
       const action = button(
         verb,
         () => move(s, box, amount, plan.slot, freshOnly),
@@ -427,37 +371,31 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
         controls.append(drop)
       }
       if (plan.error) {
-        const grams = plan.carrying && mass(plan.carrying)
-        const after = grams && grams > 26000 ? '移動後 ' + kg(grams) + '　' : ''
-        const alternate =
-          ground && !ground.error && ground.carrying ? '　置くと ' + kg(mass(ground.carrying)) : ''
-        controls.append(element('small', after + plan.error + alternate, 'red'))
+        controls.append(element('small', plan.error, 'red'))
       } else if (plan.carrying) {
-        const newLoad = burden(plan.carrying)
+        const load = burden(plan.carrying)
         const when = !carried
-          ? '移動後 '
+          ? '取ると'
           : !ground
-            ? '置くと '
+            ? '置くと'
             : ground.error
-              ? '預けると '
-              : '預ける・置くと '
-        controls.append(
-          element('small', when + kg(mass(plan.carrying)) + (newLoad ? ' ・ ' + newLoad : '')),
-        )
+              ? '預けると'
+              : '手放すと'
+        if (load) controls.append(element('small', when + '　' + load))
       }
     }
     const canRegister =
       carried &&
-      torchState(carried, g.time) !== '使用済み' &&
+      torchState(carried, g.time) !== '燃えさし' &&
       ((description(carried.item).food && !carried.expires?.every((t) => t <= g.time)) ||
         (description(carried.item).slot &&
           !description(carried.item).bulky &&
           description(carried.item).slot !== 'bag') ||
         ['clean', 'bandage', 'flask'].includes(carried.item))
-    quick.append(element('small', canRegister ? '選んだ品を登録' : '登録品'))
+    quick.append(element('small', canRegister ? 'ショートカットへ' : 'ショートカット'))
     for (let i = 0; i < defaultQuick.length; i++) {
       const item = g.quick[i]
-      const name = item ? label(item) : '未登録'
+      const name = item ? label(item) : '空き'
       const key = keyName('Digit' + (i + 1))
       const shortcut = button(
         key + ' ' + name,
@@ -492,7 +430,7 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
         const note = supplyNote(g, held)
         shortcut.classList.toggle(
           'empty',
-          !held || note === '傷み' || note === '汚水' || note === '空' || note === '破損',
+          !held || /^(傷んでいる|濁り水|空$|壊れている|破れている)/.test(note),
         )
         if (note) {
           shortcut.append(element('small', note))
@@ -515,7 +453,7 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
       })
       const line = element('div')
       const output = element('strong', task.title)
-      output.append(element('small', task.seconds + '秒'))
+      output.append(element('small', effort(task.seconds)))
       const parts = element('div', '', 'materials')
       const target = task.target
       if (target) {
@@ -523,14 +461,13 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
         const place = target.slot
           ? where[target.slot]
           : '袋' + (p.items.filter((s) => !s.slot).findIndex((s) => s.id === target.id) + 1)
-        const note =
-          place + '　' + (target.wear ? '耐久 ' : '破損 ') + target.wear + ' → ' + target.after
-        parts.append(element('small', note, target.wear ? '' : 'red'))
+        const note = place + (target.state && '　' + target.state)
+        parts.append(element('small', note, target.state ? 'red' : ''))
         b.ariaLabel = task.name + '　' + note
       }
       for (const m of task.materials) {
         const part = element('small', m.name + '×' + m.amount)
-        if (m.lack) part.append(element('span', '（あと' + m.lack + '）', 'red'))
+        if (m.lack) part.append(element('span', '（' + m.lack + 'つ足りない）', 'red'))
         parts.append(part)
       }
       if (task.tool) parts.append(element('small', task.tool))
@@ -543,10 +480,27 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
     }
     tools.replaceChildren(heading, entries)
   }
+  function correspondence() {
+    const read = Object.entries(letters).filter(([id]) => knows(g, id))
+    const entries = read.map(([, [kind, text]]) => {
+      const sheet = element('article')
+      sheet.append(element('small', kind), element('p', text))
+      return sheet
+    })
+    const list = element('div', '', 'letters')
+    list.append(...(entries.length ? entries : [element('p', 'まだ何も拾っていない')]))
+    tools.replaceChildren(list)
+  }
   function signature() {
-    // 移動しながら手仕事を開いた場合は、足元の材料も調べ直す。
+    const making = page === '作る'
+    // 移動しながら作る画面を開いた場合は、足元の材料も調べ直す。
     return JSON.stringify([
       p.items,
+      // 持ち物を開いたまま傷んだ分は、残りの数と食べられる束も変える。
+      [...p.items, ...(box?.items ?? [])].map((s) => [
+        freshness(s, g.time),
+        s.expires?.filter((t) => t <= g.time).length,
+      ]),
       box?.items,
       box?.ready,
       // 収納を開いたまま離岸したり、車輪が壊れて手が空いたりしても再判定する。
@@ -554,7 +508,7 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
       box && cargoError(g, box),
       !!work(g),
       !!p.rest,
-      making ? Math.floor(g.time / 60) : null,
+      making ? Math.floor(g.time / 60) : g.happened?.length,
       making ? p.x : null,
       making ? p.y : null,
     ])
@@ -562,16 +516,21 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
   function refresh() {
     summary()
     previous = signature()
-    weight.textContent = kg(mass(p.items)) + ' / 26 kg　' + burden(p.items)
-    stats.hidden = making
-    tools.hidden = !making
-    lists.hidden = details.hidden = making
-    const scroll = Array.from(d.querySelectorAll('.bag-list,.craft-list'), (e) => e.scrollTop)
-    nextExpiry = Infinity
-    nextTorchMinute = Infinity
+    weight.textContent = burden(p.items)
+    const carrying = page === '持ち物'
+    for (const tab of pageTabs) tab.hidden = tab.textContent === page
+    stats.hidden = tools.hidden = false
+    if (carrying) tools.hidden = true
+    else stats.hidden = true
+    lists.hidden = details.hidden = !carrying
+    const scroll = Array.from(
+      d.querySelectorAll('.bag-list,.craft-list,.letters'),
+      (e) => e.scrollTop,
+    )
     minute = Math.floor(g.time / 60)
     dates.length = 0
-    if (making) handwork()
+    if (page === '作る') handwork()
+    else if (page === '書き置き') correspondence()
     else {
       const gear = group('装備', p.job)
       for (const slot of order) {
@@ -593,23 +552,23 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
       }
       const carried = group(
         label(p.items.find((i) => i.slot === 'bag')?.item ?? '荷物'),
-        slots(p.items) + ' / ' + capacity(p.items) + ' 枠',
+        space(p.items),
       )
       carried.list.append(...p.items.filter((s) => !s.slot).map(pack))
       if (!slots(p.items)) carried.list.append(element('p', '空'))
       lists.replaceChildren(gear.section, carried.section)
       if (box) {
         const limit = box.kind === 'cart' || box.kind === 'boat' ? cargoLimits[box.kind] : undefined
-        const load = kg(mass(box.items))
+        const full = limit
+          ? Math.max(box.items.length / limit.slots, mass(box.items) / limit.grams)
+          : box.kind === 'crate'
+            ? box.items.length / crateSlots
+            : box.kind === 'facility' && box.name === '巻き上げ場'
+              ? mass(box.items) / liftGrams
+              : 0
         const storage = group(
           box.name,
-          limit
-            ? `${box.items.length} / ${limit.slots} 枠　${load} / ${kg(limit.grams)}`
-            : box.kind === 'crate'
-              ? `${box.items.length} / ${crateSlots} 枠　${load}`
-              : box.kind === 'facility' && box.name === '巻き上げ場'
-                ? `${load} / ${kg(liftGrams)}`
-                : load,
+          full > 1 ? '重すぎる' : full >= 0.95 ? 'いっぱい' : full > 0.6 ? 'まだ少し入る' : '',
         )
         storage.list.append(...box.items.map(pack))
         if (!box.items.length) storage.list.append(element('p', '空'))
@@ -617,20 +576,18 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
       }
       show()
     }
-    d.querySelectorAll('.bag-list,.craft-list').forEach((e, i) => {
+    d.querySelectorAll('.bag-list,.craft-list,.letters').forEach((e, i) => {
       e.scrollTop = scroll[i] ?? 0
     })
   }
   refresh()
   return () => {
     summary()
-    if (g.time >= nextExpiry || previous !== signature()) refresh()
-    // 作中で分が変わるたびに全ボタンを作り直すと、押している途中の品が消える。
-    else if (minute !== Math.floor(g.time / 60) || g.time >= nextTorchMinute) {
-      nextTorchMinute = Infinity
+    if (previous !== signature()) refresh()
+    // 分が変わるたびに全ボタンを作り直すと、押している途中の品が消える。
+    else if (minute !== Math.floor(g.time / 60)) {
       minute = Math.floor(g.time / 60)
-      for (const update of dates) update()
-      for (const update of shortcuts) update()
+      for (const update of [...dates, ...shortcuts]) update()
       updateFacts?.()
     }
   }

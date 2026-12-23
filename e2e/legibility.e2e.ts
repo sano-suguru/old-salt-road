@@ -42,7 +42,7 @@ test('操作中の体力、危険字幕、通知と復旧案内に別々の場�
   await expect(page.locator('#caption')).toContainText('呻き声')
   async function check(name: string) {
     await frame()
-    await expect(page.locator('#state')).toContainText('出血')
+    await expect(page.locator('#state')).toContainText('血が止まらない')
     await expect(page.locator('#danger')).toContainText('荒い息')
     const boxes = await page.evaluate(() => {
       const panel = document.querySelector('.panel')!

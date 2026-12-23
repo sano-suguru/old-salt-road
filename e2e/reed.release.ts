@@ -38,7 +38,7 @@ for (const [moment, place] of [
       'aria-label',
       RegExp(moment === 'fire' ? '漁師宅' : 'リート沼'),
     )
-    await expect(page.locator('#clock')).toHaveText(day + '日目　' + time + '　' + source.weather)
+    await expect(page.locator('#hud')).not.toContainText(source.weather)
     async function capture(heading: number) {
       if (heading !== 30) await page.keyboard.press('f')
       await page.clock.fastForward(120)

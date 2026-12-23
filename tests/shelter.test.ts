@@ -15,7 +15,7 @@ import { breakPart } from '../src/game/strikes'
 const full = valley518()
 const clues = {
   'D-resident': /鐘が鳴る前に、弔いの灯を家に.*一晩に二軒まで/,
-  'A-resident': /山の火なら、朝に水車が回ると出るよ。鉱山の炉は、朝八時から夕方四時/,
+  'A-resident': /山の火なら、朝に水車が回ると出るよ。鉱山の炉は、朝から、日が傾くまで/,
   'E-resident': /あの坂は、空の車でも二人で押した。市場から南へ、車道.*荷揚げ場/,
   'F-resident': /舟を出す前に、水を叩いてみな。浅瀬の縄が張ったら、岸/,
 }
@@ -293,7 +293,7 @@ function rebuild(id: string) {
   })
   expect(reach(g)).toContain(door)
   choices(g, door, () => {})
-    .find((a) => a.name.includes('板戸を新設'))!
+    .find((a) => a.name.includes('板戸を新しく付ける'))!
     .start()
   expect(work(g)?.total, g.notice).toBe(120)
   wait(g, 120)
@@ -434,7 +434,7 @@ test('渡守の前で剣を振ったら交換の確定を止め、空振りな�
     Object.assign(p, at(seller.x + 1, seller.y))
     const list = () => choices(g, seller, () => {})
     const stale = list()[1]!
-    expect(stale.name).toContain('パン1')
+    expect(stale.name).toContain('パン×1')
     step(g, {
       attack: true,
       run: false,
@@ -469,7 +469,7 @@ test('渡守の前で剣を振ったら交換の確定を止め、空振りな�
       expect(g.notice).toContain('縄を受け取った')
       expect(g.until).toBe(g.tick + 150)
       const after = list()
-      expect(after.map((a) => a.name)).toEqual(['話す', '次は朝六時に来てくれ'])
+      expect(after.map((a) => a.name)).toEqual(['話す', '次は夜が明けてから来てくれ'])
       expect(hear(g, seller)).toMatch(clues['F-resident'])
       expect(p.items.find((s) => s.item === 'rope')?.count).toBe(2)
     }
@@ -504,7 +504,7 @@ test.each([0, 1])('渡守の窓へ短弓を放つ。命中した日のみ交換�
       expect(list.map((o) => o.name)).toEqual(['今日は顔を見せるな'])
       expect(owner.traded).toBeUndefined()
     } else {
-      const trade = list.find((o) => o.name.includes('交換後'))!
+      const trade = list.find((o) => o.name.includes('を交換'))!
       trade.start()
       trade.start()
       expect(owner.traded).toBe(0)

@@ -53,7 +53,7 @@ test('石橋で見た丘の塔を旅の地図に残し、鐘楼下の階段は�
   expect(saved.known).toContain(saved.id)
   for (const id of ['D-tower', 'D-chime', 'D-bell', 'D-grille'])
     expect(saved.known).not.toContain(id)
-  expect(saved.pixel).toEqual([24, 72, 76, 255])
+  expect(saved.pixel).toEqual([38, 50, 47, 255])
 
   // 教会東の路地。両側の窓を通して施療棟と教会の作業場所は記さない。
   await page.keyboard.press('m')

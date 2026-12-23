@@ -238,7 +238,7 @@ test('四つの登録欄と三つの村案のいずれかを要する', () => {
     const world = { ...g, template }
     expect(parse(JSON.stringify(world))).toEqual(world)
     for (const quick of [undefined, null, [], g.quick.slice(1), [...g.quick, 'torch']])
-      expect(() => parse(JSON.stringify({ ...world, quick }))).toThrow('登録欄')
+      expect(() => parse(JSON.stringify({ ...world, quick }))).toThrow('ショートカット')
   }
 })
 
@@ -248,7 +248,7 @@ test('村案の範囲外と端数、数字キーや持ち物画面で読めな�
     expect(() => parse(JSON.stringify({ ...g, template }))).toThrow('村の地形')
   for (const item of ['bad', '__proto__', 'constructor', 'water', 3, null, ['clean']]) {
     const quick = ['flask', 'bread', item, 'bandage']
-    expect(() => parse(JSON.stringify({ ...g, quick }))).toThrow('登録品')
+    expect(() => parse(JSON.stringify({ ...g, quick }))).toThrow('ショートカット')
   }
 })
 
@@ -263,15 +263,15 @@ test('素材、空欄、手放した装備を保ち、食品や空欄に現物�
   expect(copy).toEqual(g)
   expect(quickItem(copy, 2)).toBeUndefined()
   useQuick(copy, 2)
-  expect(copy.notice).toBe('登録した片手剣を持っていない')
+  expect(copy.notice).toBe('選んだ片手剣を持っていない')
   useQuick(copy, 1)
-  expect(copy.notice).toBe('登録した片手剣を持っていない')
+  expect(copy.notice).toBe('選んだ片手剣を持っていない')
   registerQuick(copy, 1, 'replacement')
   expect(quickItem(parse(JSON.stringify(copy)), 1)?.id).toBe('replacement')
   for (const index of [0, 1, 3]) {
     const quickRefs = [...g.quickRefs!]
     quickRefs[index] = 'start-bread'
-    expect(() => parse(JSON.stringify({ ...g, quickRefs }))).toThrow('登録品の参照')
+    expect(() => parse(JSON.stringify({ ...g, quickRefs }))).toThrow('ショートカットの参照')
   }
 })
 
@@ -285,11 +285,11 @@ test('同じ一本の二重登録と棚への移動を保ち、異なる品目�
   expect(parse(JSON.stringify(g))).toEqual(g)
   for (const id of ['start-sword', 'loaf', 'shelf', 'player', 'new-1', '']) {
     const quickRefs = [id, bag.id, null, null]
-    expect(() => parse(JSON.stringify({ ...g, quickRefs }))).toThrow('登録品の参照')
+    expect(() => parse(JSON.stringify({ ...g, quickRefs }))).toThrow('ショートカットの参照')
   }
   const quick = ['sword', 'flask', '', '']
   const quickRefs = ['lost', 'lost', null, null]
-  expect(() => parse(JSON.stringify({ ...g, quick, quickRefs }))).toThrow('登録品の参照')
+  expect(() => parse(JSON.stringify({ ...g, quick, quickRefs }))).toThrow('ショートカットの参照')
 })
 
 test('施錠した戸は鍵を持ち出しても復元でき、同じIDの別の品では代用できない', () => {

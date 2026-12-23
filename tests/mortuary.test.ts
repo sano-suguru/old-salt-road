@@ -33,7 +33,7 @@ function alter(g: Game, b: Prop, name: string) {
     .find((a) => a.name.startsWith(name))!
     .start()
   for (let i = 0; i < 120; i++) advanceItems(g, false)
-  expect(g.notice).toContain('完了')
+  expect(g.notice).toContain('できた')
 }
 test('納骨堂の横木から地上の開閉を知る。解除後に読み直し、戸板を取り外して戻す', () => {
   let g = start(valley518(), 518, '工兵')
@@ -75,7 +75,7 @@ test('木製ドアを先に壊してから別の戸に建て替える。補強�
   expect(broken).not.toEqual(set)
   g.player.items.push(stack('spare', 'plank'))
   const id = b.id
-  alter(g, b, '板戸を新設')
+  alter(g, b, '板戸を新しく付ける')
   expect(b.id).not.toBe(id)
   expect(beam(g).open).toBeUndefined()
   expect(read(g).name).toContain('閉まっている')

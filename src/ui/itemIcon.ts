@@ -171,6 +171,12 @@ const drawings: Record<string, Drawing> = {
     [shade, 'M7 2H8V5H7Z'],
     [oak, 'M3 13H12V15H3Z'],
   ],
+  wax: [
+    ['#7d5f2c', 'M2 6L11 3 14 6V12L5 15 2 12Z'],
+    ['#b58d45', 'M2 6L11 3 14 6 5 9Z'],
+    ['#94733a', 'M3 8L5 9V14L3 12Z'],
+    [shade, 'M7 9H9V11H7Z M10 8H12V10H10Z'],
+  ],
   tallow: [
     ['#a08a58', 'M5 7H11V14H5Z'],
     ['#c4ad74', 'M5 7H7V12H5Z M10 9H12V12H10Z'],
@@ -364,6 +370,7 @@ const spent: Drawing = [
   [iron, 'M8 5L10 3 11 4 10 5 12 5 13 6 11 8Z'],
   [linen, 'M6 7L7 6 10 9 9 10Z'],
 ]
+const burnsUntil = (item: string | Stack) => (typeof item === 'string' ? 0 : (item.litUntil ?? 0))
 export function itemIcon(item: string | Stack, time = 0) {
   const id = typeof item === 'string' ? item : item.item
   const state = typeof item === 'string' ? undefined : torchState(item, time)
@@ -371,7 +378,12 @@ export function itemIcon(item: string | Stack, time = 0) {
   svg.setAttribute('viewBox', '0 0 16 16')
   svg.setAttribute('aria-hidden', 'true')
   if (!Object.hasOwn(drawings, id)) return svg
-  const paths = state === '点灯中' ? lit : state === '使用済み' ? spent : drawings[id]!
+  const paths =
+    id === 'torch' && state === '燃えさし'
+      ? spent
+      : id === 'torch' && time < burnsUntil(item)
+        ? lit
+        : drawings[id]!
   for (const [fill, d] of paths) {
     const path = document.createElementNS(svg.namespaceURI, 'path')
     path.setAttribute('fill', fill)

@@ -194,7 +194,7 @@ for (const item of [
         take(g, stack, 'plank')
       }
       const before = mass(p.items)
-      const recipe = recipes(g).find((r) => r.name.startsWith(description(item).name + 'を補修'))!
+      const recipe = recipes(g).find((r) => r.name.startsWith(description(item).name + 'を直す'))!
       recipe.start()
       expect(work(g)?.total, g.notice).toBe(180)
       wait(g, 180)
@@ -272,7 +272,7 @@ test.runIf(enabled)('枝と石の刃で矢を削り、最後の4回を納屋前�
   expect(encounter(g, knife.item, knife.id, knife.wear)).toBe(0)
   const read = parse(JSON.stringify(g))
   expect(read.player.items.find((s) => s.id === knife.id)?.wear).toBe(0)
-  make(read, '欠けた小刀を補修 ＋5', 6)
+  make(read, '欠けた小刀を直す', 6)
   expect(read.player.items.find((s) => s.id === knife.id)?.wear).toBe(5)
   expect(read.player.items.some((s) => s.item === 'whetstone')).toBe(false)
   take(read, visit(read, 'D-h1-33'), 'pack')
@@ -319,7 +319,7 @@ test.runIf(enabled)('木の金槌で木壁を5枚外し、拾った板と二本�
     read.props.filter((b) => b.kind === 'bag' && b.items.some((s) => s.item === 'plank'))
   expect(boards()).toHaveLength(5)
   make(read, '木の金槌×', 5)
-  make(read, '木の金槌を補修 ＋5', 6)
+  make(read, '木の金槌を直す', 6)
   expect(boards()).toHaveLength(4)
   expect(read.player.items.filter((s) => s.item === 'crudeMallet').map((s) => s.wear)).toEqual([
     5, 4,

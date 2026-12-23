@@ -1,15 +1,23 @@
+@font-face {
+  font-family: 'Road Text';
+  src: url('./fonts/body.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Road Title';
+  src: url('./fonts/title.woff2') format('woff2');
+}
 :root {
   color-scheme: dark;
-  --ivory: #f8ecd1;
-  --gold: #edc585;
-  --ink: #151e1e;
-  --line: #ae926456;
+  --ivory: #cfc4a8;
+  --gold: #bfa06a;
+  --ink: #0c0a09;
+  --line: #4b3f33;
   /* 操作中に字幕が増減しても、マウスの下のボタンを動かさない。 */
   --strip: min(8.33vh, max(2rem, 30px));
   --sheet-height: calc(100vh - 2 * var(--strip));
-  font-family: 'Noto Serif CJK JP', 'Yu Mincho', serif;
+  font-family: 'Road Text', sans-serif;
   color: var(--ivory);
-  background: #080c0e;
+  background: #060505;
 }
 * {
   box-sizing: border-box;
@@ -41,10 +49,10 @@ canvas#world,
   place-items: center;
 }
 #menu.title {
-  background: linear-gradient(90deg, #091416ee, #14212594 32%, transparent 65%);
+  background: linear-gradient(90deg, #0a0807c0, #0c0a0950 30%, transparent 55%);
 }
 #menu.pause {
-  background: #08111080;
+  background: #08060599;
 }
 #menu > * {
   pointer-events: auto;
@@ -55,46 +63,28 @@ canvas#world,
   display: grid;
   width: max-content;
 }
+/* 題名は背景の絵と同じ大きさの画素で置く。 */
 h1 {
-  font-size: clamp(3rem, 5.6vw, 7rem);
-  margin: 0;
-  letter-spacing: 0.16em;
-  font-weight: 600;
-  text-shadow: 0 4px 2px #14151650;
+  margin: 0 0 1.2rem -0.6vw;
+  font:
+    400 9vh/1.3 'Road Title',
+    serif;
 }
-.crest {
-  color: var(--gold);
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
-  font-size: 0.7rem;
-  letter-spacing: 0;
-}
-.crest:before,
-.crest:after {
-  content: '';
-  height: 1px;
-  width: 2.4rem;
-  background: var(--gold);
-}
-.rule {
-  height: 3px;
-  border-block: 1px solid #d7bc8455;
-  margin: 1rem 0 2rem;
+h1 canvas {
+  display: block;
+  image-rendering: pixelated;
+  width: max(36.875vw, calc(236 / 360 * 100vh));
 }
 button,
 input {
   color: inherit;
   font: inherit;
   accent-color: var(--gold);
-  background: #111919c9;
+  background: #0c0a09c9;
   border: 1px solid var(--line);
   padding: 0.6em 0.95em;
   text-align: left;
   cursor: pointer;
-  transition:
-    background 0.1s,
-    color 0.1s;
 }
 button:focus-visible,
 input:focus {
@@ -103,8 +93,8 @@ input:focus {
 button:hover:enabled,
 button.chosen,
 .gold {
-  background: #dcb379;
-  color: #171e1b;
+  background: #b8a37c;
+  color: #16110d;
 }
 button:disabled {
   opacity: 0.46;
@@ -114,15 +104,17 @@ button:disabled {
   background: none;
   border: 0;
   font-size: 1.24em;
-  letter-spacing: 0.2em;
-  padding: 0.56em 0;
+  letter-spacing: 1px;
+  padding: 0.4em 0;
 }
 .intro button:before {
-  content: '◇';
+  content: '';
   display: inline-block;
-  color: #f0ca88;
-  width: 2.2em;
-  font-size: 0.75em;
+  width: 0.6em;
+  height: 2px;
+  margin-right: 0.7em;
+  vertical-align: 0.3em;
+  background: #5b4d3f;
 }
 .intro button:not(:disabled):hover,
 .intro button.primary,
@@ -132,7 +124,7 @@ button:disabled {
 }
 .intro button:not(:disabled):hover:before,
 .intro button.primary:before {
-  content: '◆';
+  background: var(--gold);
 }
 h2,
 h3,
@@ -141,8 +133,7 @@ p {
 }
 h2 {
   font-size: 1.4em;
-  letter-spacing: 0.12em;
-  font-weight: 500;
+  letter-spacing: 1px;
 }
 h3 {
   font-size: 1em;
@@ -152,22 +143,20 @@ small,
 p,
 .minor,
 label {
-  font:
-    0.86em/1.7 system-ui,
-    sans-serif;
-  color: #d0c9b2;
+  font-size: 1em;
+  line-height: 1.7;
+  color: #a99e86;
 }
 .panel,
 .busy {
-  background: linear-gradient(120deg, #27332ffc, #151d1efa);
+  background: #110e0cf7;
   padding: 1.2rem 1.6rem 1.6rem;
   width: min(34rem, 96vw);
   max-height: 90vh;
   overflow: auto;
-  border: 1px solid #baa47e85;
-  outline: 1px solid #cfb68835;
-  outline-offset: -6px;
-  box-shadow: 0 14px 62px #02070880;
+  border: 1px solid #5b4d3f;
+
+  box-shadow: 0 14px 62px #00000090;
 }
 .busy {
   text-align: center;
@@ -200,7 +189,7 @@ label {
 }
 .water-note {
   display: block;
-  font-size: 0.8em;
+  font-size: 1em;
 }
 button:enabled:hover .water-note {
   color: inherit;
@@ -209,7 +198,7 @@ button:disabled:has(.water-note) {
   opacity: 0.75;
 }
 .red {
-  color: #ffa389;
+  color: #cf6e52;
 }
 .panel.worlds {
   width: min(43rem, 96vw);
@@ -266,7 +255,7 @@ button:disabled:has(.water-note) {
 #danger,
 #warning {
   pointer-events: none;
-  font-family: system-ui, sans-serif;
+  font-family: 'Road Text', sans-serif;
   text-shadow: 0 2px 3px #000;
 }
 #hud > div,
@@ -275,9 +264,9 @@ button:disabled:has(.water-note) {
 #warning {
   position: fixed;
   padding: 0.47em 0.92em;
-  background: #10191ae0;
-  border-left: 2px solid var(--gold);
-  font-size: 0.91rem;
+  background: #0c0a09d8;
+
+  font-size: 1rem;
 }
 #hud > div:empty,
 #messages > div:empty,
@@ -307,7 +296,7 @@ button:disabled:has(.water-note) {
 #hud #place {
   grid-area: 1/1;
   place-self: start;
-  letter-spacing: 0.12em;
+  letter-spacing: 1px;
 }
 #hud #autosave {
   grid-area: 2/3;
@@ -329,8 +318,8 @@ button:disabled:has(.water-note) {
 }
 #foreword p {
   margin: 0.5em 0;
-  font-size: 1.05rem;
-  color: #d8cdb4;
+  font-size: 1rem;
+  color: #c2b698;
 }
 @keyframes surface {
   0%,
@@ -343,7 +332,7 @@ button:disabled:has(.water-note) {
   }
 }
 #menu.ending {
-  background: #050606f2;
+  background: #060505f4;
 }
 .epilogue {
   display: grid;
@@ -354,7 +343,7 @@ button:disabled:has(.water-note) {
   margin: 0;
   font-size: 1rem;
   line-height: 1.9;
-  color: #d8cdb4;
+  color: #c2b698;
   animation: arrive 2.4s both;
 }
 .epilogue button {
@@ -370,9 +359,14 @@ button:disabled:has(.water-note) {
 #progress {
   grid-area: 3/2;
 }
+#progress.working {
+  background:
+    linear-gradient(var(--gold), var(--gold)) 0 100% / calc(var(--done) * 100%) 2px no-repeat,
+    #0c0a09d8;
+}
 #caption {
   grid-area: 4/2;
-  color: #ffe9c6;
+  color: #d2c19c;
 }
 #prompt {
   grid-area: 5/2;
@@ -403,7 +397,7 @@ button:disabled:has(.water-note) {
   #hud > div,
   #messages > div,
   #danger {
-    font-size: min(0.91rem, 2.5vw, 4.5vh);
+    font-size: min(1rem, 2.5vw, 4.5vh);
     padding: 0.28em 0.55em;
     line-height: 1.35;
   }
@@ -426,10 +420,9 @@ button:disabled:has(.water-note) {
   bottom: 0;
   left: 1vw;
   max-width: 68vw;
-  background: #421915f5;
-  border-color: #ff9873;
-  color: #ffdfb0;
-  font-weight: bold;
+  background: #260d0af2;
+  border-color: #a23a28;
+  color: #d9b98c;
   z-index: 4;
 }
 #warning {
@@ -437,7 +430,7 @@ button:disabled:has(.water-note) {
   max-width: 98vw;
   width: max-content;
   z-index: 5;
-  color: #ffdf9d;
+  color: #d9b98c;
 }
 /* パネルの上に通知、下に危険な音と体力。背景に時刻や操作案内の端を残さない。 */
 #menu:not(.title) .panel:not(.defeat) {
@@ -463,14 +456,14 @@ button:disabled:has(.water-note) {
 #danger,
 #hud:has(+ #menu:not(:empty)) #state {
   padding: 0.2em 0.55em;
-  font-size: min(0.91rem, 2.4vw, calc(0.52 * var(--strip)));
+  font-size: min(1rem, 2.4vw, calc(0.52 * var(--strip)));
   line-height: 1.3;
 }
 #hud:has(+ #menu:not(:empty)) #state {
   position: fixed;
   bottom: 0;
   right: 1vw;
-  color: #ffdfb0;
+  color: #d9b98c;
 }
 @media (max-height: 500px) {
   #menu:not(.title) .panel:not(.bags, .map, .defeat) {
@@ -547,7 +540,7 @@ button:disabled:has(.water-note) {
   clip-path: polygon(0 43%, 60% 43%, 47% 0, 100% 50%, 47% 100%, 60% 57%, 0 57%);
 }
 .inscription .trail {
-  color: #aae1df;
+  color: #c2b698;
 }
 .inscription .trail i {
   background: currentColor;

@@ -39,11 +39,11 @@ test('再出発してクプファー鉱山の廃材と林の倒木を素手で�
     }, kind)
     await shot(kind)
     await expect(page.locator('#prompt')).toContainText(
-      item === 'iron' ? '鉄片×2　0.5 kg' : '丸太×1　5 kg・両手',
+      item === 'iron' ? '鉄片×2' : '丸太×1　とても重い・両手',
     )
     await page.keyboard.press('e')
     await shot(kind + '-taken')
-    await expect(page.locator('#prompt')).toContainText('次は3日目')
+    await expect(page.locator('#prompt')).toContainText('次に採れるのは数日先')
     const found = await page.evaluate(
       (id) => window.road.player.items.find((s) => s.item === id)?.count,
       item,

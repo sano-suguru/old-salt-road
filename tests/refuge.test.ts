@@ -55,7 +55,7 @@ test('壊れた端数幅の外壁を元の位置へ張り直す。開口から�
   Object.assign(g.player, pos(bed))
   const rest = () =>
     actions(g, bed)
-      .find((a) => a.name.includes('1時間休む'))!
+      .find((a) => a.name.includes('うたた寝する'))!
       .start()
   rest()
   expect(g.player.rest).toBe(0)

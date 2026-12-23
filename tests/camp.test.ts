@@ -1,3 +1,4 @@
+import { restNames } from '../src/game/life'
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { transfer, use, work } from '../src/game/items'
@@ -66,7 +67,7 @@ function stay(g: Game, day: number) {
     option.start()
   }
   function sleep(hours: 3 | 6) {
-    act(bed, hours + '時間休む')
+    act(bed, restNames[hours]!)
     if (p.rest !== 4500 * hours) fail('眠れない')
     until(g.tick + p.rest)
     expect(p.rest).toBe(0)

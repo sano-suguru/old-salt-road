@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('主手の小刀で麻服を裂き、背の片手剣を使い切らない', async ({ page }, info) => {
+test('右手の小刀で麻服を裂き、背の片手剣を使い切らない', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.addInitScript(() =>
     localStorage.setItem('road-settings', JSON.stringify({ scale: 125 })),
@@ -33,11 +33,11 @@ test('主手の小刀で麻服を裂き、背の片手剣を使い切らない',
   await page.keyboard.press('Tab')
   await click('小刀')
   await click('装備')
-  await click('手仕事')
+  await click('作る')
   const cloth = page.getByRole('button', { name: /^布×3/ })
   await expect(cloth).toBeEnabled()
   await shot('sword')
-  expect.soft(await cloth.textContent()).toContain('小刀（主手 40→39）')
+  expect.soft(await cloth.textContent()).toContain('小刀（右手）')
   await page.setViewportSize({ width: 640, height: 360 })
   await shot('compact')
   expect
