@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { type Game, type Land, type Prop, distance } from '../src/game/model'
-import { start } from '../src/game/simulation'
+import { start } from './journey'
 import { choices, reach } from '../src/ui/interact'
 import { move, blocked } from '../src/world/space'
 import { centre } from '../src/world/terrain'

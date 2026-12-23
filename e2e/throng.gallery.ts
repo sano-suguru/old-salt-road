@@ -1,12 +1,12 @@
 import { expect } from '@playwright/test'
-import { test } from './turn'
+import { test, seasoned } from './turn'
 import { writeFile } from 'node:fs/promises'
 
 test('集落の正面と脇にいる死者を通りから見る', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const frames = await page.evaluate(async () => {
     const { generateWithSurvey } = await import('../src/world/land.ts')
-    const { start } = await import('../src/game/simulation.ts')
+    const { start } = await import('../tests/journey.ts')
     const { createScene } = await import('../src/view/scene.ts')
     const { blocked } = await import('../src/world/space.ts')
     const canvas = document.createElement('canvas')
@@ -57,8 +57,9 @@ test('西の納屋へ寄り、盾を構えて身を引く', async ({ page }, inf
   await click('石橋村へ')
   await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
-  // 西の通りへ入るまでを省き、残る道はWASDで進む。配置・敵・時刻はそのまま。
-  await page.evaluate(() => Object.assign(window.road.player, { x: 479, y: 1510 }))
+  await seasoned(page, 22)
+  // 西の通りへ入るまでを省き、残る道はWASDで進む。配置と敵はそのまま。
+  await page.evaluate(() => Object.assign(window.road.player, { x: 475.6, y: 1512.6 }))
   async function pace(toward: boolean) {
     const first = toward ? 'a' : 'd',
       second = toward ? 'w' : 's'

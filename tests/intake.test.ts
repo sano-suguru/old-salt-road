@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest'
 import { blowing, warm } from '../src/game/heat'
 import { type Game, distance, pos } from '../src/game/model'
-import { start, step } from '../src/game/simulation'
+import { start, step } from './journey'
 import { wound } from '../src/game/strikes'
 import { parse } from '../src/save/check'
 import { choices, reach } from '../src/ui/interact'

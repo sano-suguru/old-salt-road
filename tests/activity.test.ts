@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { fight } from '../src/game/combat'
 import { candidates, phase } from '../src/game/activity'
 import { parse } from '../src/save/check'
-import { start } from '../src/game/simulation'
+import { start, night } from './journey'
 import { sound, type Actor, type Game } from '../src/game/model'
 import { at } from '../src/world/terrain'
 
@@ -11,7 +11,10 @@ function actor(id: string, d: number, name = '歩く死者', floor = 0): Actor {
   return { ...home, home, id, hp: 60, name, angle: Math.PI, items: [] }
 }
 function setup(...actors: Actor[]) {
-  return start({ spawn: at(510, 1510), actors, props: [], houses: [], roads: [] }, 518, '従士')
+  return night(
+    start({ spawn: at(510, 1510), actors, props: [], houses: [], roads: [] }, 518, '従士'),
+    true,
+  )
 }
 function tick(g: Game) {
   ++g.tick
@@ -19,7 +22,7 @@ function tick(g: Game) {
   g.time = (Math.round(g.time * 5) + 4) / 5
 }
 
-test('退出90tick、半径72mと視界14mへの再進入は境界を含む', () => {
+test('退出90tick、半径72mと灯りを見る12mへの再進入は境界を含む', () => {
   const edge = actor('dead-1', 80),
     outer = actor('dead-2', 80.25)
   const g = setup(edge, outer)
@@ -37,7 +40,7 @@ test('退出90tick、半径72mと視界14mへの再進入は境界を含む', ()
   expect(edge.combat?.outside).toBe(90)
   expect(outer.combat?.outside).toBe(90)
   g.player.floor = 0
-  g.player.x = edge.x - 14
+  g.player.x = edge.x - 12
   for (let i = 0; i < 3; i++) tick(g)
   expect(edge.combat?.outside).toBe(0)
   expect(edge.combat?.quarry).toBe(g.player.id)
@@ -54,7 +57,7 @@ test('待機・住民の帰宅・別階の鐘と帰還・接近中の復帰は�
     // 再開時と同じく活動範囲を持ち越さない対照群。
     reference.actors = reference.actors.slice()
     for (const world of [g, reference]) {
-      if (i === 8) world.actors[2]!.x = local.home.x - 9
+      if (i === 8) world.actors[2]!.x = local.home.x - 5
       if (i === 30) world.actors[2]!.x = resident.home.x
       if (i === 50) sound(world, at(distant.home.x - 2, 1510, -1), '鐘', 32)
       if (i === 110) world.player.x += 11

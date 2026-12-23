@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest'
 import { generate } from '../src/world/land'
 import * as interiors from '../src/world/interiors'
-import { start } from '../src/game/simulation'
+import { start } from './journey'
 import { land } from '../src/view/ground'
 import { Paint } from '../src/view/paint'
 import * as woodland from '../src/view/woodland'

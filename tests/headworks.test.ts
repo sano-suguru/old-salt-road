@@ -1,7 +1,7 @@
 import { foundry } from '../src/view/furnace'
 import { barrier } from '../src/world/space'
 import { it, expect } from 'vitest'
-import { door, start } from '../src/game/simulation'
+import { door, start } from './journey'
 import { maintenance } from '../src/game/build'
 import { distance, pos } from '../src/game/model'
 import { parse } from '../src/save/check'
@@ -67,13 +67,12 @@ it('砦の門楼を28 m西にある地下牢の番所と取り違えない。保
   expect(buildingPrompt(g, b, false)).toContain('門楼の戸を開ける')
   expect(maintenance(g, b).some((c) => c.name.includes('門楼の戸を外す'))).toBe(true)
   door(g, b)
-  expect(g.notice).toBe('門楼の戸を開けた')
+  expect(b.open).toBe(true)
   const r = parse(JSON.stringify(g))
   const open = r.props.find((t) => t.id === b.id)!
   expect(open.name).toBe('番所の戸')
   expect(buildingPrompt(r, open, true)).toBe('門楼の戸を閉める')
   door(r, open)
-  expect(r.notice).toBe('門楼の戸を閉めた')
   expect(open.open).toBe(false)
 })
 

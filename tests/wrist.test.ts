@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { Actor, Game } from '../src/game/model'
-import { start } from '../src/game/simulation'
+import { start } from './journey'
 import { wound } from '../src/game/strikes'
 import { parse } from '../src/save/check'
 import { limpArm, wristband } from '../src/view/arsenal'

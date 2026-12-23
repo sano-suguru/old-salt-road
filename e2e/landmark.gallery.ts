@@ -12,7 +12,7 @@ for (const route of ['石橋', '浅瀬', '街道']) {
     const shots = await page.evaluate(async (path) => {
       const bridge = path !== '浅瀬'
       const { generate } = await import('../src/world/land.ts')
-      const { start, step } = await import('../src/game/simulation.ts')
+      const { start, step } = await import('../tests/journey.ts')
       const { at } = await import('../src/world/terrain.ts')
       const { distance } = await import('../src/game/model.ts')
       const { altitude } = await import('../src/world/elevation.ts')

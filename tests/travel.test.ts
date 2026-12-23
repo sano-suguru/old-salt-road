@@ -1,6 +1,6 @@
 import { savedVillage } from './saveFixture'
 import { expect, it } from 'vitest'
-import { start } from '../src/game/simulation'
+import { start } from './journey'
 import { generate } from '../src/world/land'
 import { valley518 } from './valleyFixture'
 import { discover, toggleMark } from '../src/world/travel'

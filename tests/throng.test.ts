@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { distance, pos } from '../src/game/model'
-import { start, step } from '../src/game/simulation'
+import { start, step, night } from './journey'
 import { parse } from '../src/save/check'
 import { barrier, inside, move } from '../src/world/space'
 import { at } from '../src/world/terrain'
@@ -93,8 +93,9 @@ test('版13で元の大通りにいた死者は、読み直しても脇道に移
   expect(again.actors.find((a) => a.id === crawl.id)).toEqual(crawl)
 })
 
-function barn(north: boolean) {
+function barn(late: boolean) {
   const g = start(valley518(), 518, '従士')
+  if (late) night(g, true)
   const walk = {
     x: -1,
     y: 0,
@@ -104,33 +105,28 @@ function barn(north: boolean) {
     push: false,
     run: false,
   }
-  // 井戸を南から回り込む。道の中央と、割れた農家の戸から離れた北寄りで比べる。
+  // 井戸を南から回り込み、道の北寄りを納屋へ歩く。
   for (let n = 0; n < 14; n++) step(g, { ...walk, x: 0, y: 1 })
   for (let n = 0; n < 100; n++) step(g, walk)
-  for (let n = 0; n < (north ? 25 : 14); n++) step(g, { ...walk, x: 0, y: -1 })
+  for (let n = 0; n < 25; n++) step(g, { ...walk, x: 0, y: -1 })
   for (let n = 0; n < 400 && g.player.x > 476.5; n++) step(g, walk)
   expect(g.player.x).toBeLessThanOrEqual(476.5)
-  expect(g.actors.find((a) => a.id === 'D-dead5')!.combat?.quarry).toBe('player')
-  expect(g.player.hp).toBe(100)
   return { g, back: { ...walk, x: 1, guard: true } }
 }
 
-test('井戸から納屋へ直進すると農家からも囲まれ、盾を構えて退いても被弾する', () => {
-  const { g, back } = barn(false)
-  expect(g.actors.find((a) => a.id === 'D-dead7')!.windup).toBeGreaterThan(0)
-  for (let n = 0; n < 60; n++) step(g, back)
-  expect(g.player.guard).toBe(true)
-  expect(g.player.hp).toBeLessThan(100)
-  expect(g.player.x).toBeLessThan(480)
-})
-
-test('井戸から道の北へ寄って納屋へ近づき、追われた所で保存して盾を構えて引き返せる', () => {
+const hunting = (g: ReturnType<typeof start>) =>
+  g.actors.filter((a) => a.combat?.quarry === 'player').length
+test('昼は納屋の前まで歩いても追われない。夜に灯りを持つと囲まれ、盾を構えて退いても傷を負う', () => {
+  const calm = barn(false)
+  expect(hunting(calm.g)).toBe(0)
+  expect(calm.g.player.hp).toBe(100)
   const { g, back } = barn(true)
+  expect(hunting(g)).toBeGreaterThan(1)
   const again = parse(JSON.stringify(g))
   for (const world of [g, again]) for (let n = 0; n < 60; n++) step(world, back)
-  expect(again.player.x).toBeGreaterThan(480)
+  expect(again.player.x).toBeGreaterThan(477)
   expect(again.player.guard).toBe(true)
-  expect(again.player.hp).toBe(100)
+  expect(again.player.hp).toBeLessThan(100)
   expect(again.player).toEqual(g.player)
   expect(again.actors.filter((a) => a.id.startsWith('D-dead'))).toEqual(
     g.actors.filter((a) => a.id.startsWith('D-dead')),

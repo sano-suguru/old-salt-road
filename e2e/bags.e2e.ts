@@ -29,15 +29,17 @@ test('表示125％で施療の備蓄を分けて取る。包帯を登録し、�
     const g = window.road
     const chest = g.props.find((p) => p.id === 'D-reserves')!
     Object.assign(g.player, { x: chest.x, y: chest.y + 1, floor: chest.floor })
+    // 手入れの済んだ得物では、一覧に補修が並ばない。
+    for (const s of g.player.items) if (s.slot === 'hand') s.wear = 80
   })
   await page.clock.fastForward(40)
   await page.keyboard.press('e')
   const panel = page.locator('.bags')
   await expect(panel).toContainText('施療の備蓄')
   await click('包帯 ×2')
-  await expect(panel).toContainText('移動後 10.7 kg')
+  await expect(panel).toContainText('移動後 10.9 kg')
   await click('一つ減らす')
-  await expect(panel).toContainText('移動後 10.6 kg')
+  await expect(panel).toContainText('移動後 10.8 kg')
   await page.screenshot({ path: info.outputPath('split.png') })
   await click('取る')
   expect(

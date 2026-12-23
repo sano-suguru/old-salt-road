@@ -6,7 +6,7 @@ test('夜の林、雨の町、霧の堤で手元と相手の姿を残す', async
   await page.goto('/e2e/frames.ts')
   const photos = await page.evaluate(async () => {
     const { valley518 } = await import('../tests/valleyFixture.ts')
-    const { start, step } = await import('../src/game/simulation.ts')
+    const { start, step } = await import('../tests/journey.ts')
     const { compose } = await import('../src/view/scene.ts')
     const { pipeline } = await import('../src/view/pipeline.ts')
     const { crowd, advance } = await import('./crowds.ts')

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { savedVillage } from './saveFixture'
 import { step } from '../src/game/simulation'
-import { kit } from '../src/game/catalog'
+import { kit } from './journey'
 import { sound, type Game } from '../src/game/model'
 import { wound } from '../src/game/strikes'
 import { Voices } from '../src/view/sound'

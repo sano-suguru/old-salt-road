@@ -5,7 +5,7 @@
 import { createHash } from 'node:crypto'
 import { fight } from '../src/game/combat'
 import { pos, sound } from '../src/game/model'
-import { start } from '../src/game/simulation'
+import { start } from './journey'
 import { generate } from '../src/world/land'
 import { at } from '../src/world/terrain'
 

@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { test } from './turn'
+import { test, seasoned } from './turn'
 
 for (const drying of [true, false])
   test(
@@ -20,6 +20,7 @@ for (const drying of [true, false])
       await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
       await act(/^石橋村へ$/)
       await expect(page.locator('#hud')).toBeVisible({ timeout: 60000 })
+      await seasoned(page)
       const scene = await page.evaluateHandle(async () => {
         const { kitchen } = await import('../tests/kitchen.ts')
         const { step } = await import('../src/game/simulation.ts')

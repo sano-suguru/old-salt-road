@@ -1,7 +1,7 @@
 import { generatorVersion } from '../src/world/version'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
-import { start, door, stairs } from '../src/game/simulation'
+import { start, door, stairs } from './journey'
 import { transfer, stack } from '../src/game/items'
 import { valley518 } from './valleyFixture'
 import { checkChurch, crossings, secureApproach } from '../src/world/approach'

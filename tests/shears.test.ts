@@ -4,7 +4,6 @@ import type { Game } from '../src/game/model'
 import {
   advanceItems,
   equip,
-  kit,
   recipes,
   stack,
   swap,
@@ -12,6 +11,7 @@ import {
   validLoadout,
   work,
 } from '../src/game/items'
+import { kit } from './journey'
 import { actions } from '../src/game/life'
 import { transport } from '../src/game/transport'
 import { construct, maintenance } from '../src/game/build'

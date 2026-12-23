@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { start, step } from '../src/game/simulation'
+import { start, step } from './journey'
 import { actions } from '../src/game/life'
 import { distance, pos, sound, type Actor, type Game, type Prop } from '../src/game/model'
 import { load, nodeLimit } from '../src/game/limits'

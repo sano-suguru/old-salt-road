@@ -6,7 +6,7 @@ test('飛行中の影は斜面と軒をまたぎ、隠した屋根の下へ落�
   await page.goto('/e2e/frames.ts')
   const images = await page.evaluate(async () => {
     const { generate } = await import('../src/world/land.ts')
-    const { start } = await import('../src/game/simulation.ts')
+    const { start } = await import('../tests/journey.ts')
     const { compose } = await import('../src/view/scene.ts')
     const { pipeline } = await import('../src/view/pipeline.ts')
     const { mat } = await import('../src/view/palette.ts')

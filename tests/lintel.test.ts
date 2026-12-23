@@ -17,6 +17,7 @@ function home(kind: Prop['kind'], name: string, hp: number) {
     items: [],
   }
   g.props = [b]
+  g.actors = []
   const list = () => choices(g, b, () => {}).map((a) => a.name)
   const hint = (toggle = false) => buildingPrompt(g, b, toggle)
   expect(reach(g)[0]).toBe(b)

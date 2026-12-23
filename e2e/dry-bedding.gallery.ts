@@ -17,7 +17,8 @@ test('雨の夜、屋根の外から寝具を使い、荷車を放して休む',
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
   // 建材と設置の手間を省き、屋根が1枚だけある寝床と、東側に荷車を用意する。
   await page.evaluate(async () => {
-    const { kit, swap } = await import('../src/game/items.ts')
+    const { swap } = await import('../src/game/items.ts')
+    const { kit } = await import('../tests/journey.ts')
     const { preview } = await import('../src/game/build.ts')
     const { addProp } = await import('../src/world/space.ts')
     const { pos, uid } = await import('../src/game/model.ts')
@@ -25,6 +26,8 @@ test('雨の夜、屋根の外から寝具を使い、荷車を放して休む',
       p = g.player
     g.time = 19 * 3600
     g.weather = '雨'
+    // 夜の死者に起こされない静かな晩で、寝具と荷車だけを調べる。
+    g.actors = []
     Object.assign(p, { x: 510.5, y: 1509.5, wet: 50 })
     swap(g)
     for (const kind of ['floor', 'post', 'roof', 'bed'] as const) {

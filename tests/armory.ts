@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import design from '../data/design.json'
 import { transferPlan } from '../src/game/inventory'
 import { region, pos, type Land, type Pos, type Prop } from '../src/game/model'
-import { start } from '../src/game/simulation'
+import { start } from './journey'
 import { reach } from '../src/ui/interact'
 import { move } from '../src/world/space'
 

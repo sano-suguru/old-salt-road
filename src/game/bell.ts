@@ -1,4 +1,5 @@
 import { nearby } from '../world/space'
+import { toll } from './habits'
 import { notify, sound, type Game, type Prop } from './model'
 
 const day = 108000
@@ -59,6 +60,7 @@ export function advanceBell(g: Game) {
   if (wind === 90 && front.stage === 1) front.stage = 2
   if (t === ringAt && (front.stage === 2 || front.stage === undefined)) {
     front.stage = strike(g, front) ? 3 : 0
+    if (front.stage) toll(g)
   }
   if (t === ringAt + dropTime && front.stage === 3) {
     front.stage = 0

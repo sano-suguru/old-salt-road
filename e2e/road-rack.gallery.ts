@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { test } from './turn'
+import { test, seasoned } from './turn'
 
 test('炭焼き林の曲がり角で、雨の中で濡れた服を乾かし肉を焼く', async ({ page }, info) => {
   test.slow()
@@ -14,6 +14,7 @@ test('炭焼き林の曲がり角で、雨の中で濡れた服を乾かし肉�
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
   await click('石橋村へ')
   await expect(page.locator('#hud')).toBeVisible({ timeout: 60000 })
+  await seasoned(page)
   const shot = async (key: string) => {
     await page.clock.fastForward(80)
     await page.screenshot({ path: info.outputPath(key + '.png') })

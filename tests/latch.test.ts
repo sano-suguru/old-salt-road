@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { actions } from '../src/game/life'
 import { pos, type Prop } from '../src/game/model'
-import { start } from '../src/game/simulation'
+import { start, swung } from './journey'
 import { choices, doorPrompt } from '../src/ui/interact'
 import { inside, nearby } from '../src/world/space'
 import { valley518 } from './valleyFixture'
@@ -32,6 +32,7 @@ test('裏木戸は内側から横木を抜いて開ける。表戸と違い、�
   expect(doorPrompt(g, rear)).toBe('裏木戸を開ける')
   expect(names(rear)).toContain('横木を掛ける')
   options(rear)[0]!.start()
+  swung(g)
   expect(rear.open).toBe(true)
   expect(doorPrompt(g, rear)).toBe('裏木戸を閉める')
   expect(names(rear)).not.toContain('横木を掛ける')
@@ -59,6 +60,7 @@ test('鍵は持ち主の両手が剣と木盾でふさがっていても対応ID
     g.player.items.filter((s) => s.slot === 'hand' || s.slot === 'off').map((s) => s.item)
   expect(hands()).toEqual(['sword', 'shield'])
   options(lock)[0]!.start()
+  swung(g)
   expect(lock.open).toBe(true)
   expect(hands()).toEqual(['sword', 'shield'])
   expect(g.player.items).toContain(key)

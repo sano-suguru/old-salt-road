@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { actions, harvestHint } from '../src/game/life'
-import { start } from '../src/game/simulation'
+import { start } from './journey'
 import { at } from '../src/world/terrain'
 import { advanceItems, recipes, transfer, use, work } from '../src/game/items'
 import { parse } from '../src/save/check'

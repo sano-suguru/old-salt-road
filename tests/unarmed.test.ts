@@ -3,7 +3,7 @@ import { capacity, mass, slots, stack, validLoadout } from '../src/game/catalog'
 import { exchangePlan, swap, transfer, transferPlan } from '../src/game/inventory'
 import { use } from '../src/game/items'
 import { distance, pos, type Game, type Prop, type Stack } from '../src/game/model'
-import { respawn, start, step } from '../src/game/simulation'
+import { respawn, start, step, swung } from './journey'
 import { parse } from '../src/save/check'
 import { choices, reach } from '../src/ui/interact'
 import { projection } from '../src/view/projection'
@@ -51,6 +51,7 @@ test('最遠例の種0を全職で歩き、井戸と農家の小刀・食料・�
         const action = name ? list.find((o) => o.name === name) : list[0]
         expect(action).toBeDefined()
         action!.start()
+        swung(g)
       }
       const well = walk(g, -1, -1, 40)
       const water = p.water

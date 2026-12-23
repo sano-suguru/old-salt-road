@@ -4,7 +4,7 @@ import { checkRoost, roost, towerRemains } from '../src/world/roost'
 import { at } from '../src/world/terrain'
 import { addProp, blocked } from '../src/world/space'
 import { distance } from '../src/game/model'
-import { start, step } from '../src/game/simulation'
+import { start, step } from './journey'
 import { covered } from '../src/world/rain'
 test('閉じた城門の両側は露天で、切れ目のない降下帯と地下牢を確保する', () => {
   const stable = new Set<string>(),

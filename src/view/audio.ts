@@ -1,5 +1,6 @@
 import { footMaterial as footing } from '../game/tread'
 import { restSpeed } from './motion'
+import { whisper } from './whispers'
 import { footfalls, footfallCaption } from './footfalls'
 import { windPhase, gust as windStrength } from '../game/sky'
 import { throughGrate } from '../world/grate'
@@ -55,7 +56,7 @@ type Cue = {
 let captions: Cue[] = []
 let heardThrough = 0
 const overhead = new Set(['大きな羽音', '翼をたたむ', '翼を広げる'])
-const strike = new Set([
+export const strike = new Set([
   '呻き声',
   '肘が鳴る',
   '荒い息',
@@ -75,7 +76,7 @@ const strike = new Set([
   '掛け金が鳴る',
 ])
 // 長い予告は構えの最後まで表示する。攻撃判定はここから作らない。
-const warning = new Map([
+export const warning = new Map([
   ['翼をたたむ', 48],
   ['翼を広げる', 27],
   ['蹄が地面を掻く', 30],
@@ -329,6 +330,9 @@ function mixSound(
       }
     }
     if (loudest) incoming.push(loudest)
+    const event = whisper(g, heardThrough)
+    const mix = event && volumeAt(g, event)
+    if (event && mix) incoming.push({ event, priority: 0, until: g.tick + 46, ...mix })
   }
   const previousTick = heardThrough
   heardThrough = g.tick

@@ -6,7 +6,7 @@ test('井戸の灯具と桟橋の灯り、日暮れから夜明けまで', async
   await page.goto('/e2e/frames.ts')
   const scenes = await page.evaluate(async () => {
     const { valley518 } = await import('../tests/valleyFixture.ts')
-    const { start } = await import('../src/game/simulation.ts')
+    const { start } = await import('../tests/journey.ts')
     const { relocate } = await import('../src/world/space.ts')
     const { compose } = await import('../src/view/scene.ts')
     const { pipeline } = await import('../src/view/pipeline.ts')

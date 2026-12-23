@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
 import type { Game } from '../src/game/model'
-import { test } from './turn'
+import { test, swing } from './turn'
 
 test('空の手で井戸から農家へ歩き、袋を持たずに小刀を取る', async ({ page }, info) => {
   test.slow()
@@ -56,6 +56,7 @@ test('空の手で井戸から農家へ歩き、袋を持たずに小刀を取�
   await walk(['d'], 14)
   await expect(page.locator('#prompt')).toContainText('板戸を開ける')
   await key('e')
+  await swing(page)
   await walk(['w', 'd'], 7)
   await expect(page.locator('#prompt')).toContainText('板戸を閉める')
   await key('e')

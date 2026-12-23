@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { places, type Place } from '../e2e/places'
 import { advance, crowd } from '../e2e/crowds'
 import { meter } from '../e2e/meter'
-import { respawn, start, step } from '../src/game/simulation'
+import { respawn, start, step } from './journey'
 import { generate } from '../src/world/land'
 import type { Land } from '../src/game/model'
 

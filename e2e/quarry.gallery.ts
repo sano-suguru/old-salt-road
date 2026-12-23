@@ -5,7 +5,7 @@ import { test } from './turn'
 test('日暮れ後、バジリスクの目の前で斜坑に逃げ、捜索の途中で読み直す', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const result = await page.evaluate(async () => {
-    const { start, step } = await import('../src/game/simulation.ts')
+    const { start, step } = await import('../tests/journey.ts')
     const { distance, pos } = await import('../src/game/model.ts')
     const { parse } = await import('../src/save/check.ts')
     const { createScene } = await import('../src/view/scene.ts')

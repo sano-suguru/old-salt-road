@@ -7,7 +7,7 @@ for (const windowSide of [true, false]) {
     await page.goto('/e2e/hazards.ts')
     const result = await page.evaluate(async (byWindow) => {
       const { valley518 } = await import('../tests/valleyFixture.ts')
-      const { start, step } = await import('../src/game/simulation.ts')
+      const { start, step } = await import('../tests/journey.ts')
       const { listen, unlock } = await import('../src/view/audio.ts')
       const { record, encode } = await import('./record.ts')
       // 猟師宅の裏木戸は横木を残し、窓と正面戸はそのまま。他の動物の声を除く。

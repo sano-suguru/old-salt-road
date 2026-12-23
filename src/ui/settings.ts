@@ -6,6 +6,7 @@ const defaults: Record<string, string> = {
   KeyD: '右',
   ShiftLeft: '走る',
   KeyC: 'しゃがむ',
+  KeyV: '戸の隙間を覗く',
   Space: '押し返す',
   KeyR: '持ち替え',
   KeyE: '調べる',

@@ -7,6 +7,7 @@ test('開発用撮影で拠点、井戸の東と湧水の西を別々に指定�
     seed: 518,
     hour: 14,
     job: '工兵',
+    hurt: [],
     weather: '晴れ',
     low: false,
     reveal: false,
@@ -24,6 +25,7 @@ test('開発用撮影で拠点、井戸の東と湧水の西を別々に指定�
   const night = visit([
     '--seed=0',
     '--job=修道騎士',
+    '--hurt=leg,fester',
     '--hour=21.25',
     '--weather=雨',
     '--low',
@@ -38,6 +40,7 @@ test('開発用撮影で拠点、井戸の東と湧水の西を別々に指定�
   expect(night).toEqual({
     seed: 0,
     job: '修道騎士',
+    hurt: ['leg', 'fester'],
     hour: 21.25,
     weather: '雨',
     low: true,

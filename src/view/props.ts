@@ -16,6 +16,7 @@ import { bundle, goods } from './goods'
 import { landing, treads } from './surfaces'
 import { imprint } from './sections'
 import { doorLeaf, pier } from './woodwork'
+import { ajar } from '../game/hinges'
 import { openThickness } from '../game/pins'
 import { postHeight } from '../game/roofline'
 import { lowered } from './cut'
@@ -32,13 +33,13 @@ import { finish } from './roofing'
 import { mat, noise } from './palette'
 import { type Paint, iron, wood, oak, beam, cream, rock, tone } from './paint'
 import { tree } from './country'
-import { fire, gutter } from './weather'
+import { fire, gutter, taper } from './weather'
 import { belfry, pullCord } from './belfry'
 import { yardTrace } from './market'
 import { mortuaryBar, hatchPin } from './mortuary'
 import { treatment } from './ward'
 
-function wall(p: Paint, b: Prop, home: House | undefined, cut: boolean) {
+function wall(p: Paint, b: Prop, home: House | undefined, cut: boolean, gap = 0) {
   const { x, y, w, h } = b,
     vertical = w < h,
     d = vertical ? h : w
@@ -71,7 +72,12 @@ function wall(p: Paint, b: Prop, home: House | undefined, cut: boolean) {
       if (vertical) imprint(p, leaf, x + d / 2, y - d / 2, 0.05, 0, size)
       else imprint(p, leaf, x - d / 2, y - d / 2, 0.05, -Math.PI / 2, size)
     } else {
-      imprint(p, leaf, x, y, 0.05, angle, size)
+      // 開き切るまでの戸板は、閉めた位置と開いた位置の間を蝶番で回る。
+      const turn = vertical ? Math.PI / 2 - (gap * Math.PI) / 2 : (-gap * Math.PI) / 2
+      const u = (Math.cos(turn) * d) / 2,
+        v = (Math.sin(turn) * d) / 2
+      if (vertical) imprint(p, leaf, x + u, y - d / 2 + v, 0.05, turn, size)
+      else imprint(p, leaf, x - d / 2 + u, y + v, 0.05, turn, size)
       if (rail) {
         part(0, 0.74, d, 0.36, 0.13, iron)
         for (const s of [-1, -0.5, 0, 0.5, 1]) part(s * d * 0.45, 0.76, 0.078, 0.417, 0.089, cream)
@@ -191,6 +197,28 @@ function wall(p: Paint, b: Prop, home: House | undefined, cut: boolean) {
     }
   }
 }
+// 押し抜かれた窓。桟の折れ口と、内側へ散った板が残る。
+function broken(p: Paint, b: Prop, cut: boolean) {
+  const vertical = b.w < b.h,
+    d = vertical ? b.h : b.w
+  const at = (u: number, v: number) => ({
+    x: b.x + (vertical ? v : u),
+    y: b.y + (vertical ? u : v),
+  })
+  p.box(b.x, b.y, 0, b.w, b.h, 0.34, rock, mat.stone)
+  if (!cut)
+    for (const s of [-1, 1]) {
+      const post = at((s * d) / 2, 0)
+      p.rod(post.x, post.y, 0.3, 0, 0, 2, 0.14, beam)
+      const stub = at(s * d * 0.32, 0)
+      p.rod(stub.x, stub.y, 1.9, vertical ? 0.05 : -s * 0.12, 0.04, 0.44, 0.07, beam)
+    }
+  for (let i = 0; i < 5; i++) {
+    const spot = at((noise(i + b.x, 5) - 0.5) * d, (noise(i + b.y, 9) - 0.5) * 1.5)
+    const way = noise(i, b.x) * 6
+    p.rod(spot.x, spot.y, 0.1, Math.cos(way) * 0.42, Math.sin(way) * 0.42, 0.03, 0.08, wood)
+  }
+}
 export function prune(p: Paint, focus: Pick<Prop, 'x' | 'y'>, b: Prop) {
   const off = (b.x - focus.x) * p.cos - (b.y - focus.y) * p.sin
   const front = (b.x - focus.x) * p.sin + (b.y - focus.y) * p.cos
@@ -221,6 +249,10 @@ export function prop(
     ripe = (b.ready ?? 0) <= g.time
   if (isPatch(b)) {
     patch(p, b, obstructing || (cut && (!home || (b.y - home.y) * p.cos > 0)))
+    return
+  }
+  if (b.kind === 'window' && b.hp <= 0) {
+    broken(p, b, cut || obstructing)
     return
   }
   if (b.hp <= 0 && b.kind !== 'boat' && b.kind !== 'cart') {
@@ -267,9 +299,19 @@ export function prop(
     case 'door':
     case 'wall':
     case 'stone':
-      wall(p, b, obstructing ? undefined : home, cut || obstructing)
+      wall(
+        p,
+        b,
+        obstructing ? undefined : home,
+        cut || obstructing,
+        b.kind === 'door' ? ajar(g, b) : 0,
+      )
       if (!cut && !obstructing && home && home.id[0] === 'F' && g.generatorVersion >= marshVersion)
         boatwork(p, b, home)
+      break
+    case 'candle':
+      if ((b.fuel ?? 0) > g.time)
+        taper(p, x, y, b.floor < 0 ? 0.1 : 0.8, Math.min(1, ((b.fuel ?? 0) - g.time) / 43200), b.id)
       break
     case 'well':
       cistern(p, b, cut || obstructing)

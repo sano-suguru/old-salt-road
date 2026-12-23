@@ -5,7 +5,7 @@ import { test } from './turn'
 test('石橋村の水車を修理し穀物二つを挽いて粉を持ち帰る', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const result = await page.evaluate(async () => {
-    const { start } = await import('../src/game/simulation.ts')
+    const { start } = await import('../tests/journey.ts')
     const { valley518 } = await import('../tests/valleyFixture.ts')
     const { grind } = await import('../tests/flour.ts')
     const { createScene } = await import('../src/view/scene.ts')

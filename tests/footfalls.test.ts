@@ -3,10 +3,11 @@ import { type Actor, sound } from '../src/game/model'
 import { step } from '../src/game/simulation'
 import { listen } from '../src/view/audio'
 import { footfalls } from '../src/view/footfalls'
+import { night } from './journey'
 import { savedVillage } from './saveFixture'
 
 function yard() {
-  const g = savedVillage()
+  const g = night(savedVillage())
   g.props = []
   const a = g.actors[0]!
   a.hp = 60

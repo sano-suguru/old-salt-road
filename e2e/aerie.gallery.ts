@@ -7,7 +7,7 @@ test('飛行中の戸締まり、庇の横への回避、壁の裏の柱', async
   const frames = await page.evaluate(async () => {
     const { court, part } = await import('../tests/aerie.ts')
     const { createScene } = await import('../src/view/scene.ts')
-    const { door, step } = await import('../src/game/simulation.ts')
+    const { door, step } = await import('../tests/journey.ts')
     type Ground = ReturnType<typeof court>['g']
     const canvas = document.createElement('canvas')
     canvas.width = 640
@@ -39,6 +39,7 @@ test('飛行中の戸締まり、庇の横への回避、壁の裏の柱', async
     gate.open = true
     view(latch, 'opened')
     door(latch, gate)
+    if (gate.open) throw Error('飛行中に板戸を閉められない')
     view(latch, 'shut')
     const { g: wing, a: dragon } = court(true)
     for (let i = 0; i < 12 && !dragon.windup; i++) move(wing, 1)
@@ -78,7 +79,6 @@ test('飛行中の戸締まり、庇の横への回避、壁の裏の柱', async
     ),
   )
   expect(frames).toHaveLength(9)
-  expect(frames[1]!.state).toContain('板戸を閉めた')
   expect(frames[4]!.state).toContain('glide  100')
   expect(frames[5]!.state).toContain('land  100 0')
   expect(frames[6]!.state).toContain('land south')

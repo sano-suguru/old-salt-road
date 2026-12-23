@@ -6,7 +6,7 @@ test('銅山から赤錆の浅瀬を渡り、四方から上流を見る', async
   test.slow()
   await page.goto('/e2e/frames.ts')
   const result = await page.evaluate(async (movie) => {
-    const { start, step } = await import('../src/game/simulation.ts')
+    const { start, step } = await import('../tests/journey.ts')
     const { valley518 } = await import('../tests/valleyFixture.ts')
     const { createScene } = await import('../src/view/scene.ts')
     const { album, monitor } = await import('./frames.ts')

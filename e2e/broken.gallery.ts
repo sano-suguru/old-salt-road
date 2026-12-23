@@ -9,7 +9,8 @@ test('壊れた盾と短弓、振りかぶり中に持ち替えた大剣', async
     const { room, foe, input, spawn } = await import('../tests/ranks.ts')
     const { step } = await import('../src/game/simulation.ts')
     const { defend } = await import('../src/game/strikes.ts')
-    const { kit, stack } = await import('../src/game/catalog.ts')
+    const { stack } = await import('../src/game/catalog.ts')
+    const { kit } = await import('../tests/journey.ts')
     const { missile } = await import('../src/view/aim.ts')
     const canvas = document.createElement('canvas')
     canvas.width = 640

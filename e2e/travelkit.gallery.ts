@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { test } from './turn'
+import { test, seasoned } from './turn'
 
 test('小窓で装備の行き先と受け渡しを確かめる', async ({ page }, info) => {
   await page.setViewportSize({ width: 640, height: 360 })
@@ -30,6 +30,7 @@ test('小窓で装備の行き先と受け渡しを確かめる', async ({ page 
   await click('石橋村へ')
   await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
+  await seasoned(page)
   const controls = page.locator('.bag-controls')
   const details = page.locator('.bag-info')
   await key('Tab')
@@ -105,7 +106,8 @@ test('小窓で装備の行き先と受け渡しを確かめる', async ({ page 
   await expect(controls).toContainText('防具の下に麻服か粗衣が要る')
   // 弓兵の初期装備に予備の松明を追加。
   await page.evaluate(async () => {
-    const { stack, kit } = await import('../src/game/catalog.ts')
+    const { stack } = await import('../src/game/catalog.ts')
+    const { kit } = await import('../tests/journey.ts')
     const g = window.road
     g.player.items = [...kit('弓兵'), stack('dark', 'torch')]
     g.player.job = '弓兵'
@@ -124,7 +126,8 @@ test('小窓で装備の行き先と受け渡しを確かめる', async ({ page 
   await expect(btn('点火')).toBeEnabled()
   // 持ち帰る鎖帷子が2着。鉄兜を取ると上限を0.1 kg超える。
   await page.evaluate(async () => {
-    const { stack, kit } = await import('../src/game/catalog.ts')
+    const { stack } = await import('../src/game/catalog.ts')
+    const { kit } = await import('../tests/journey.ts')
     const g = window.road
     const chest = g.props.find((b) => b.id === 'D-reserves')!
     g.player.items = [...kit('従士'), stack('mail1', 'mail'), stack('mail2', 'mail')]

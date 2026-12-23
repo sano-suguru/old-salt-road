@@ -1,4 +1,4 @@
-import { test } from './turn'
+import { test, seasoned, swing } from './turn'
 import { expect } from '@playwright/test'
 
 test('井戸から農家を経て納屋へ歩き、運んだ板を置いた格子に床を敷く', async ({
@@ -28,6 +28,7 @@ test('井戸から農家を経て納屋へ歩き、運んだ板を置いた格�
   await click('石橋村へ')
   await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
+  await seasoned(page)
   await go(10, 'a', 'w')
   await key('e')
   await go(14, 'd')
@@ -42,6 +43,7 @@ test('井戸から農家を経て納屋へ歩き、運んだ板を置いた格�
   await go(6, 'a', 's')
   await go(4, 'e')
   await click('戸を開ける')
+  await swing(page)
   await go(8, 'a', 's')
   await key('f')
   await go(2, 'w', 'd')

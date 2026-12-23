@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { start } from '../src/game/simulation'
+import { start } from './journey'
 import { Paint } from '../src/view/paint'
 import { mat } from '../src/view/palette'
 import { prop, prune } from '../src/view/props'

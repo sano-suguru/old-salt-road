@@ -1,4 +1,4 @@
-import { test } from './turn'
+import { test, seasoned, swing } from './turn'
 import { expect } from '@playwright/test'
 
 test('井戸から農家へ歩き、戸を開けずに長押しで解体を調べる', async ({ page }, info) => {
@@ -23,6 +23,7 @@ test('井戸から農家へ歩き、戸を開けずに長押しで解体を調�
   await click('石橋村へ')
   await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
+  await seasoned(page)
   const read = () =>
     page.evaluate(() => {
       const g = window.road,
@@ -86,6 +87,7 @@ test('井戸から農家へ歩き、戸を開けずに長押しで解体を調�
   expect((await read()).hp).toBe(before.hp)
   await expect(page.locator('#progress')).toBeEmpty()
   await key('e')
+  await swing(page)
   expect((await read()).open).toBe(true)
 })
 
@@ -109,6 +111,7 @@ test('階段を通る前に選び直し、移動後は押していたキーを�
   await click('石橋村へ')
   await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
+  await seasoned(page)
   // 教会へ向かう行程は省く。階段に立ち、長押しと選択を分ける。
   await page.evaluate(() => {
     const g = window.road

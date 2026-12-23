@@ -129,7 +129,7 @@ test('家具の間取りを正面の戸から歩いて見比べる', async ({ pa
   await page.goto('/e2e/frames.ts')
   const photos = await page.evaluate(async () => {
     const { valley518 } = await import('../tests/valleyFixture.ts')
-    const { start, door } = await import('../src/game/simulation.ts')
+    const { start, door } = await import('../tests/journey.ts')
     const { canvas, draw } = await import('./observe.ts')
     const { move, inside } = await import('../src/world/space.ts')
     const g = start(valley518(), 518, '従士')

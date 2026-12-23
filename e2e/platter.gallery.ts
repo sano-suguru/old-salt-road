@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { test } from './turn'
+import { test, seasoned } from './turn'
 
 test('傷んだパンを残し、持ち物で次に食べる束を見分ける', async ({ page }, info) => {
   await page.addInitScript(() =>
@@ -34,6 +34,7 @@ test('傷んだパンを残し、持ち物で次に食べる束を見分ける',
   await click('石橋村へ')
   await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
+  await seasoned(page)
   // 3束を持って棚に立つ。期限と並び順を固定する。
   await page.evaluate(async () => {
     const { stack } = await import('../src/game/catalog.ts')

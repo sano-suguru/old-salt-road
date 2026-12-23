@@ -2,7 +2,7 @@ import type { Scene } from './habitats'
 import { actions } from '../src/game/life'
 import { stack, transfer, use } from '../src/game/items'
 import { distance, pos, type Game, type Pos } from '../src/game/model'
-import { start, step, door } from '../src/game/simulation'
+import { start, step, door } from '../tests/journey'
 import { breakPart, wound } from '../src/game/strikes'
 import { parse } from '../src/save/check'
 import { choices } from '../src/ui/interact'
@@ -211,6 +211,8 @@ function prepare(g: Game, scene: Scene) {
     case 'sleep': {
       const snake = actor(g, 'm15')
       g.time = 21 * 3600
+      // 寝床まで灯りをたどる死者は除き、蛇が岩へ帰るまで眠り通す。
+      g.actors = g.actors.filter((a) => distance(a, g.spawn) > 90)
       Object.assign(snake, pos(snake.work!))
       Object.assign(p, pos(g.props.find((b) => b.name === '取水板')!))
       break

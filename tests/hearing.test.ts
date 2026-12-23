@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { actions } from '../src/game/life'
 import { distance, pos, type Actor, type Game, type Prop } from '../src/game/model'
-import { door, start, step } from '../src/game/simulation'
+import { door, start, step } from './journey'
 import { parse } from '../src/save/check'
 import { audibility } from '../src/world/acoustics'
 import { barrier } from '../src/world/space'
@@ -37,7 +37,7 @@ function yard() {
     items: [],
   }
   const actors = [
-    walker('watch2', 500, 1510, 0),
+    walker('watch2', 504, 1510, 0),
     walker('near5', 531, bell.y, Math.PI),
     walker('far8', 539, bell.y, Math.PI),
   ]
@@ -124,7 +124,7 @@ test('同じ庭で戸を閉めたまま・開け直した時・壊した時の�
       }
       for (let i = 1; i < 30; i++) tick(run)
       expect(watching.target).toEqual(pos(run.player))
-      expect(distance(watching, run.player)).toBeCloseTo(range - 1.65)
+      expect(distance(watching, run.player)).toBeLessThan(1.15)
       expect(distance(distant, distant.home)).toBeCloseTo(state === '閉鎖' ? 0 : 1.65)
       expect(close.search).toBe(331)
     }

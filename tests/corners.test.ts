@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest'
 import { generate } from '../src/world/land'
 import * as corners from '../src/world/corners'
-import { start } from '../src/game/simulation'
+import { start } from './journey'
 import { parse } from '../src/save/check'
 import { connected, neighborhood, type Site } from '../src/world/corners'
 import { unit } from '../src/world/random'

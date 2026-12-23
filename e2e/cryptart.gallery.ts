@@ -7,7 +7,7 @@ test('地下の奥壁と仕事場を六地域で比較し、持ち物と地形�
 }, info) => {
   await page.goto('/e2e/frames.ts')
   const result = await page.evaluate(async () => {
-    const { start } = await import('../src/game/simulation.ts')
+    const { start } = await import('../tests/journey.ts')
     const { valley518 } = await import('../tests/valleyFixture.ts')
     const { compose } = await import('../src/view/scene.ts')
     const { pipeline } = await import('../src/view/pipeline.ts')

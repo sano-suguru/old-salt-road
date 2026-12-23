@@ -37,6 +37,8 @@ test('従士が水をくみ、戸を内から閉め、食器棚の品を持っ�
   await page.screenshot({ path: info.outputPath('water.png') })
   await walk(['d'], 14)
   await page.keyboard.press('e')
+  // 戸が開き切るまで待つ。
+  await walk([], 8)
   await walk(['w', 'd'], 7)
   await page.keyboard.press('e')
   await walk(['w', 'd'], 7)

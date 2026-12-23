@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import { test } from './turn'
 import { readFile, writeFile } from 'node:fs/promises'
-import { kit } from '../src/game/catalog'
+import { kit } from '../tests/outfit'
 import type { Game } from '../src/game/model'
 import { projection } from '../src/view/projection'
 import { generatorVersion } from '../src/world/version'
@@ -111,10 +111,12 @@ for (const angle of [30, 120, 210, 300])
             const { data } = ctx.getImageData(0, 0, img.width, img.height)
             let blocked = 0,
               dots = 0
+            // 最後の色調整と減色でずれた画素も、同じ印として数える。
+            const near = (i: number, ...rgb: number[]) =>
+              rgb.every((v, c) => Math.abs(data[i + c]! - v) <= 14)
             for (let i = 0; i < data.length; i += 4) {
-              if (data[i] !== 255) continue
-              if (data[i + 1] === 130 && data[i + 2] === 85) blocked++
-              if (data[i + 1] === 236 && data[i + 2] === 185) dots++
+              if (near(i, 255, 130, 85)) blocked++
+              if (near(i, 255, 236, 185)) dots++
             }
             return { blocked, dots }
           }, png.toString('base64'))

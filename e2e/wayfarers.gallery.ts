@@ -6,7 +6,7 @@ test('街道の積み荷と脇道を同じ目印から見比べる', async ({ pa
   test.slow()
   await page.goto('/e2e/frames.ts')
   const shots = await page.evaluate(async () => {
-    const { start } = await import('../src/game/simulation.ts')
+    const { start } = await import('../tests/journey.ts')
     const { generate } = await import('../src/world/land.ts')
     const { createScene } = await import('../src/view/scene.ts')
     const { at } = await import('../src/world/terrain.ts')

@@ -5,7 +5,7 @@ import { test } from './turn'
 test('鍵番の鍵を持ち出し、施療室で包帯と布を分ける', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const result = await page.evaluate(async () => {
-    const { start } = await import('../src/game/simulation.ts')
+    const { start } = await import('../tests/journey.ts')
     const { reach } = await import('../src/ui/interact.ts')
     const { transfer } = await import('../src/game/items.ts')
     const { valley518 } = await import('../tests/valleyFixture.ts')
@@ -164,7 +164,7 @@ test('鍵は隣の肩袋へ。薬棚に預けた包帯から一つだけ戻す',
 test('鉄槌を教会の二本目にし、詰所の武器架から施療室の棚まで持ち運ぶ', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const pairs = await page.evaluate(async () => {
-    const { start } = await import('../src/game/simulation.ts')
+    const { start } = await import('../tests/journey.ts')
     const { reach } = await import('../src/ui/interact.ts')
     const { transfer } = await import('../src/game/items.ts')
     const { valley518 } = await import('../tests/valleyFixture.ts')

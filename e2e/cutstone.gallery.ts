@@ -7,7 +7,7 @@ test('川岸と坑口で岩の切り口を四方から見て一画素分動く',
   await page.goto('/e2e/frames.ts')
   const out = await page.evaluate(async () => {
     const { generate } = await import('../src/world/land.ts')
-    const { start } = await import('../src/game/simulation.ts')
+    const { start } = await import('../tests/journey.ts')
     const { createScene } = await import('../src/view/scene.ts')
     const { projection } = await import('../src/view/projection.ts')
     const { height } = await import('../src/world/elevation.ts')

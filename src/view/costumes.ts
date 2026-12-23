@@ -7,7 +7,7 @@ const clothes = {
   工兵: { linen: 0x6c5a40, trim: 0x4b3425, skin: 0xa07c62, hair: 0x1f1a18 },
   修道騎士: { linen: 0x333236, trim: 0x7a7468, skin: 0xb79a85, hair: 0x7c6a50 },
 }
-export function outfit(a: Player) {
+export function outfit(a: Pick<Player, 'job' | 'items' | 'hp'>) {
   const body = a.items.find((s) => s.slot === 'body')?.item
   // 死亡時に荷を落としたら元の職の布地を残し、再出発で粗衣にする。
   const rough = body !== 'linen' && a.hp > 0

@@ -5,7 +5,7 @@ import { test } from './turn'
 test('種518の工兵が穀物を取り出し、石垣の畑に播いて収穫する', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const result = await page.evaluate(async () => {
-    const { start, step } = await import('../src/game/simulation.ts')
+    const { start, step } = await import('../tests/journey.ts')
     const { distance } = await import('../src/game/model.ts')
     const { at } = await import('../src/world/terrain.ts')
     const { reach, choices } = await import('../src/ui/interact.ts')

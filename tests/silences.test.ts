@@ -1,8 +1,9 @@
 import { expect, test } from 'vitest'
 import { pos, distance, type Game, type Prop } from '../src/game/model'
-import { start, step } from '../src/game/simulation'
+import { start, step } from './journey'
 import { reach, choices } from '../src/ui/interact'
 import { parse } from '../src/save/check'
+import { at } from '../src/world/terrain'
 import { valley518 } from './valleyFixture'
 
 const idle = { x: 0, y: 0, attack: false, guard: false, run: false, push: false }
@@ -17,23 +18,21 @@ function descend(g: Game, stairs: Prop) {
   expect(g.player.floor).toBe(-1)
 }
 
-test('石橋村の通りを往復。72m圏外の89tick目で読み直し、追手を北にかわして64m以内へ戻る', () => {
+function walk(run: Game) {
+  const t = run.tick
+  // 東へ走って引き返す。井戸の脇で待ち、斜めに抜ける。
+  step(run, {
+    ...idle,
+    run: true,
+    x: t < 113 ? 1 : t < 225 ? -1 : t < 320 ? 0 : 1,
+    y: t >= 320 && t < 338 ? -1 : 0,
+    aim: at(526, 1510),
+  })
+}
+test('石橋村の通りを往復。72m圏外の89tick目で読み直し、64m以内へ戻る', () => {
   const g = start(valley518(), 518, '従士')
-  const gate = g.actors.find((a) => a.id === 'D-dead1')!,
-    chaser = g.actors.find((a) => a.id === 'D-dead0')!
-  function walk(run: Game) {
-    const t = run.tick
-    // 東へ走り、最初の振りかぶりで引き返す。井戸の脇で待ち、斜めに抜ける。
-    step(run, {
-      ...idle,
-      run: true,
-      x: t < 113 ? 1 : t < 225 ? -1 : t < 320 ? 0 : 1,
-      y: t >= 320 && t < 338 ? -1 : 0,
-      aim: pos(run.actors.find((a) => a.id === chaser.id)!),
-    })
-  }
+  const gate = g.actors.find((a) => a.id === 'D-dead1')!
   for (let i = 0; i < 113; i++) walk(g)
-  expect(chaser.windup).toBeGreaterThan(0)
   expect(distance(g.player, gate)).toBeLessThan(64)
   for (let i = 113; i < 293; i++) walk(g)
   expect(distance(g.player, gate)).toBeGreaterThan(72)

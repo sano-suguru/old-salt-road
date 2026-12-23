@@ -7,7 +7,7 @@ test('工兵が石橋村南西の農家で薪を運び、炉を使う', async ({
   const source = process.env.OSR_PILE_OLD
   const result = await page.evaluate(
     async (old) => {
-      const { start } = await import('../src/game/simulation.ts')
+      const { start } = await import('../tests/journey.ts')
       const { reach } = await import('../src/ui/interact.ts')
       const { parse } = await import('../src/save/check.ts')
       const { valley518 } = await import('../tests/valleyFixture.ts')

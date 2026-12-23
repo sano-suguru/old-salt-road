@@ -13,7 +13,7 @@ for (const seed of [518, 0])
     const pictures = await page.evaluate(
       async ({ world, old }) => {
         const { generate } = await import('../src/world/land.ts')
-        const { start } = await import('../src/game/simulation.ts')
+        const { start } = await import('../tests/journey.ts')
         const { blocked } = await import('../src/world/space.ts')
         const { createScene } = await import('../src/view/scene.ts')
         const canvas = document.createElement('canvas')

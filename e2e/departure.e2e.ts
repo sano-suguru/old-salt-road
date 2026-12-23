@@ -45,7 +45,10 @@ test('縮小した画面で戦闘職を比較し、矢印で選んだ職と支�
     await expect(group.getByRole('button', { pressed: true })).toHaveAccessibleName(job)
     await expect(pack.locator('.tactics')).toContainText(hint)
     const items = kit(job)
-    const list = items.slice(-3).map((s) => label(s.item) + (s.count > 1 ? '×' + s.count : ''))
+    const all = (['従士', '弓兵', '工兵', '修道騎士'] as const).map((name) => kit(name))
+    const list = items
+      .filter((s) => !all.every((gear) => gear.some((t) => t.id === s.id)))
+      .map((s) => label(s.item) + (s.count > 1 ? '×' + s.count : ''))
     await expect(pack.locator('.issue span')).toHaveText(list)
     await expect(pack.locator('.load')).toHaveText(
       '総重量 ' + mass(items) / 1000 + ' kg　／　空き ' + (capacity(items) - slots(items)) + ' 枠',

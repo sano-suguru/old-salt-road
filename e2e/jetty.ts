@@ -1,4 +1,4 @@
-import { start, step } from '../src/game/simulation'
+import { start, step } from '../tests/journey'
 import { generate } from '../src/world/land'
 import { addProp } from '../src/world/space'
 import { FrameClock } from '../src/view/motion'

@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest'
-import { start, step } from '../src/game/simulation'
+import { start, step } from './journey'
 import { pos } from '../src/game/model'
 import { drive, transport } from '../src/game/transport'
 import { checkRoadside } from '../src/world/itinerary'

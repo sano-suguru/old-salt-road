@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { distance, pos, type Game } from '../src/game/model'
-import { start, step } from '../src/game/simulation'
+import { start, step } from './journey'
 import { parse } from '../src/save/check'
 import { signPrompt } from '../src/ui/clues'
 import { choices, reach } from '../src/ui/interact'

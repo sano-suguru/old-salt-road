@@ -1,5 +1,5 @@
 import { monitor, type RecordPair } from './frames'
-import { start, step } from '../src/game/simulation'
+import { start, step } from '../tests/journey'
 import { pos, sound } from '../src/game/model'
 import { stack } from '../src/game/catalog'
 import { height } from '../src/world/elevation'

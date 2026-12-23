@@ -6,7 +6,7 @@ test('戸を閉じた夜の炉と左手の松明', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const scenes = await page.evaluate(async () => {
     const { valley518 } = await import('../tests/valleyFixture.ts')
-    const { start } = await import('../src/game/simulation.ts')
+    const { start } = await import('../tests/journey.ts')
     const { stack } = await import('../src/game/catalog.ts')
     const { compose } = await import('../src/view/scene.ts')
     const { mat } = await import('../src/view/palette.ts')

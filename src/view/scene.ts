@@ -1,5 +1,7 @@
 import { height, pitch as aimPitch, lowland, scarp } from '../world/elevation'
 import { geometry, meter } from '../../e2e/meter'
+import { narrowed } from '../game/wounds'
+import { ajar } from '../game/hinges'
 import { windPhase } from '../game/sky'
 import { sleepingBed } from '../game/bedding'
 import { type Game, type Pos, type Prop, distance } from '../game/model'
@@ -28,6 +30,7 @@ import { Occlusion, slant } from './lighting'
 import { missiles } from './missiles'
 import { mat } from './palette'
 import { Paint, type Camera, sparse } from './paint'
+import { Phantoms } from './phantom'
 import { pipeline, type Frame } from './pipeline'
 import { fallWarning, prop } from './props'
 import { roost } from './roost'
@@ -83,6 +86,7 @@ export function compose(draw: (frame: Frame) => void) {
   const order = new AirOrder()
   const mask = new Occlusion()
   const vision = new Vision()
+  const phantoms = new Phantoms()
   const bg = new Paint(),
     casters = new Paint(),
     waves = new Paint()
@@ -294,8 +298,8 @@ export function compose(draw: (frame: Frame) => void) {
     }
     const position = c.motion?.sample(player, c.alpha) ?? player
     vision.z = p.hills ? height(position.x, position.y) : 0
-    vision.sight.arc = c.reveal ? 360 : 120 + (c.wider ?? 0)
-    vision.update(g, position, c.now ?? t, mask.reach, (b) => (b.open ? 1 : 0))
+    vision.sight.arc = c.reveal ? 360 : 120 + (c.wider ?? 0) - narrowed(g.player)
+    vision.update(g, position, c.now ?? t, mask.reach, (b) => ajar(g, b))
     vision.illuminate(p.lamps, p.hues, p.used)
     air.cover = { homes, visible, player, cut, over: air }
     const actorStart = p.count
@@ -329,6 +333,12 @@ export function compose(draw: (frame: Frame) => void) {
       )
         behind.push(paint)
       else paint()
+    }
+    const phantom = c.reveal ? undefined : phantoms.update(g, vision, c.now ?? t)
+    if (phantom) {
+      const start = p.count
+      figure(p, g, phantom.body, false, phantom.body, 0, undefined, phantom.fade * 0.85)
+      if (p.hills) raiseFaces(p, start)
     }
     const veiled = p.volumes.count
     for (const paint of behind) paint()
@@ -396,7 +406,12 @@ export function compose(draw: (frame: Frame) => void) {
       indoors: !!current || player.floor < 0,
       wind,
       bank,
-      mood: [c.bright ?? 1, 0.9 - hurt * 0.55 - chill * 0.2, hurt, c.dread ?? 0],
+      mood: [
+        c.bright ?? 1,
+        0.9 - hurt * 0.55 - chill * 0.2,
+        hurt,
+        Math.max(c.dread ?? 0, ((g.player.dread ?? 0) - 40) / 60),
+      ],
       pulse: [
         0.75 + 0.25 * Math.sin(t * (3.2 + hurt * 3)),
         chill * 0.8,

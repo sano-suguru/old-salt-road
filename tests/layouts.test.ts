@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { start, door } from '../src/game/simulation'
+import { start, door } from './journey'
 import { distance, type House, type Prop } from '../src/game/model'
 import { actions } from '../src/game/life'
 import { parse } from '../src/save/check'

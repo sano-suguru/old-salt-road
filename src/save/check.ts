@@ -59,7 +59,9 @@ const kinds = new Set<Kind>([
   'roof',
   'crate',
   'sign',
+  'candle',
 ])
+const habits = new Set(['queue', 'till', 'pray', 'sweep', 'watch', 'haul', 'weave', 'tend'])
 
 export class Unsupported extends Error {
   constructor() {
@@ -208,10 +210,11 @@ export function checkWorld(g: Game) {
           (c.prone === undefined ||
             (flag(c.prone) && 'name' in p && (p.name === '歩く死者' || p.name === '元衛兵'))) &&
           (c.rising === undefined ||
-            (c.prone === true && natural(c.rising) && c.rising >= 1 && c.rising <= 36)) &&
+            (c.prone === true && natural(c.rising) && c.rising >= 1 && c.rising <= 75)) &&
           (c.trail === undefined || (natural(c.trail) && c.trail < 8)) &&
           (c.waypoint === undefined || location(c.waypoint)) &&
-          [c.countered, c.barked, c.warned, c.beast, c.eaten].every(flag) &&
+          [c.countered, c.barked, c.warned, c.beast, c.eaten, c.prowl].every(flag) &&
+          (c.breach === undefined || typeof c.breach === 'string' ? text(c.breach ?? '') : false) &&
           (c.death === undefined || bounded(c.death)) &&
           [
             c.lookAfter,
@@ -287,6 +290,13 @@ export function checkWorld(g: Game) {
           (v.end === undefined || (location(v.end) && distance(v, v.end) <= reachMetres + 1e-9)),
       ) &&
       g.marks.every((m) => location(m) && (m.kind === undefined || mapSymbols.includes(m.kind))) &&
+      optional(g.tolled) &&
+      (g.arrivals === undefined || Number.isInteger(g.arrivals)) &&
+      (g.hinges === undefined ||
+        (Array.isArray(g.hinges) &&
+          g.hinges.every(
+            (h) => text(h.id) && natural(h.until) && natural(h.span) && h.span > 0 && h.span <= 60,
+          ))) &&
       (g.discoveries === undefined || (Array.isArray(g.discoveries) && g.discoveries.every(text))),
     '記録',
   )
@@ -297,11 +307,14 @@ export function checkWorld(g: Game) {
   requireField(
     ['従士', '弓兵', '工兵', '修道騎士'].includes(p.job) &&
       p.hp <= 100 &&
-      [p.running, p.guard, p.slow, p.restFire, p.torchOut].every(flag) &&
-      [p.exposure, p.drying, p.bleedTicks, p.snare].every(counter) &&
+      [p.running, p.guard, p.slow, p.restFire, p.torchOut, p.mimic, p.fester].every(flag) &&
+      [p.exposure, p.drying, p.bleedTicks, p.snare, p.bite, p.leg, p.arm].every(counter) &&
       (p.bed === undefined || text(p.bed)) &&
       (p.restBed === undefined || text(p.restBed)) &&
       [p.stamina, p.water, p.food, p.wet].every((n) => bounded(n, 0, 100)) &&
+      [p.tired, p.dread].every((n) => n === undefined || bounded(n, 0, 100)) &&
+      (p.splint === undefined || p.splint === 'leg' || p.splint === 'arm') &&
+      (p.peek === undefined || text(p.peek)) &&
       natural(p.regen) &&
       natural(p.rest) &&
       p.rest <= Math.max(...restHours) * ticksPerHour &&
@@ -392,7 +405,13 @@ export function checkWorld(g: Game) {
           a.traded,
           a.offended,
           a.refugeUntil,
+          a.vigil,
+          a.pyre,
         ].every(optional) &&
+        flag(a.risen) &&
+        (a.was === undefined || text(a.was)) &&
+        (a.habit === undefined || habits.has(a.habit)) &&
+        (a.laid === undefined || a.laid === 'candle' || a.laid === 'ash') &&
         optional(a.z),
       '生物',
     )
@@ -430,7 +449,12 @@ export function checkWorld(g: Game) {
   }
   for (const n of g.noises)
     requireField(
-      location(n) && natural(n.tick) && text(n.name) && bounded(n.radius) && flag(n.prior),
+      location(n) &&
+        natural(n.tick) &&
+        text(n.name) &&
+        bounded(n.radius) &&
+        flag(n.prior) &&
+        flag(n.faint),
       '音',
     )
 }

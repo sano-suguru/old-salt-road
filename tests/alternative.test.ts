@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { chooseLayout, InvalidLayout, surveyLayout } from '../src/world/alternative'
-import { start } from '../src/game/simulation'
+import { start } from './journey'
 import { parse } from '../src/save/check'
 import { inside } from '../src/world/space'
 import { generateWithSurvey } from '../src/world/land'

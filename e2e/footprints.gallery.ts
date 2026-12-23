@@ -6,7 +6,7 @@ test('雨の教会前で踏み出した足を保存前後で比べる', async ({
   await page.goto('/e2e/frames.ts')
   const result = await page.evaluate(async () => {
     const { valley518 } = await import('../tests/valleyFixture.ts')
-    const { start, step } = await import('../src/game/simulation.ts')
+    const { start, step } = await import('../tests/journey.ts')
     const { sound } = await import('../src/game/model.ts')
     const { parse } = await import('../src/save/check.ts')
     const { createScene } = await import('../src/view/scene.ts')
@@ -95,7 +95,7 @@ test('蹴った瞬間の土、泥、回廊の敷石を聞き分ける', async ({
   const result = await page.evaluate(async () => {
     const { record, encode } = await import('./record.ts')
     const { valley518 } = await import('../tests/valleyFixture.ts')
-    const { start, step } = await import('../src/game/simulation.ts')
+    const { start, step } = await import('../tests/journey.ts')
     const { listen, unlock, footing } = await import('../src/view/audio.ts')
     const { ctx, count } = record(1.6)
     ctx.resume = () => Promise.resolve()

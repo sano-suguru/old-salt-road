@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { test } from './turn'
+import { test, seasoned, swing } from './turn'
 import type { Pair } from './frames'
 import { writeFile } from 'node:fs/promises'
 
@@ -25,7 +25,7 @@ test('貯炭庫、地下牢、坑道、水門への八つの入口を踏んで�
   await page.exposeFunction('saveEntrance', save)
   const result = await page.evaluate(async (quick) => {
     const { valley518 } = await import('../tests/valleyFixture.ts')
-    const { start, step } = await import('../src/game/simulation.ts')
+    const { start, step } = await import('../tests/journey.ts')
     const { blocked } = await import('../src/world/space.ts')
     const { pos, distance } = await import('../src/game/model.ts')
     const { reach, choices } = await import('../src/ui/interact.ts')
@@ -145,15 +145,16 @@ test('門楼で短く戸を開閉し、排水路と堤の戸を一覧から選�
   await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 60000))
   await click('石橋村へ')
   await expect(page.locator('#hud')).toBeVisible({ timeout: 60000 })
+  await seasoned(page)
   await place('B-h0-0', 0, -0.89)
   await shot('door')
   expect(await prompt()).toContain('門楼の戸を開ける')
   await page.keyboard.press('e')
-  await frame()
+  await swing(page)
   expect(await prompt()).toContain('門楼の戸を閉める')
   await page.keyboard.press('e')
   await frame()
-  await expect(page.locator('#notice')).toHaveText('門楼の戸を閉めた')
+  expect(await prompt()).toContain('門楼の戸を開ける')
   await page.keyboard.press('f')
   await place('B-cellar-6', -1, 0)
   await shot('channel')

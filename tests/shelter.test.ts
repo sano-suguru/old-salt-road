@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { valley518 } from './valleyFixture'
 import { pos, distance, type Actor, type Game } from '../src/game/model'
-import { step, start, respawn } from '../src/game/simulation'
+import { step, start, respawn } from './journey'
 import { canTrade } from '../src/game/village'
 import { lodging } from '../src/world/shelter'
 import { at } from '../src/world/terrain'
@@ -487,7 +487,7 @@ test.each([false, true])(
     const a = g.actors[0]!
     // 死者を作業場の西まで誘い込んだ場面。攻撃の予約はどちらも通常の処理を通す。
     const dead = structuredClone(full.actors.find((b) => b.id === 'F-dead17')!)
-    Object.assign(dead, at(a.x - 0.77, a.y + 0.2), { angle: 0 })
+    Object.assign(dead, at(a.x - 0.77, a.y + 0.2), { angle: 0, combat: { quarry: a.id } })
     g.actors.push(dead)
     Object.assign(g.player, at(a.x + 1, a.y + 0.9))
     const aim = at(a.x, a.y + 0.9)

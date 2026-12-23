@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { equip, transfer, work, use } from '../src/game/items'
 import { distance, pos, region, type Game, type Prop, type Actor } from '../src/game/model'
-import { start, step } from '../src/game/simulation'
+import { start, step, swung } from './journey'
 import { parse } from '../src/save/check'
 import { choices, reach } from '../src/ui/interact'
 import { blocked } from '../src/world/space'
@@ -20,6 +20,7 @@ function act(g: Game, t: Prop | Actor, name: string, seconds = 0) {
   const action = choices(g, t, () => {}).find((a) => a.name.includes(name))
   if (!action) throw Error(t.name + ' ' + name + ' ' + g.notice)
   action.start()
+  swung(g)
   if (seconds) {
     expect(work(g)?.total, g.notice).toBe(seconds * 30)
     tick(g, seconds * 30 - 1)
@@ -84,6 +85,9 @@ function prepare(g: Game, site: string, b: Prop) {
     // 納屋の前で死者を迎え、車輪と板を分けて運ぶ。
     go(523, 1510)
     const walker = g.actors.find((a) => a.id === 'D-dead0')!
+    // 仕事中の一体だけを、足元の物音で呼ぶ。
+    walker.search = 180
+    walker.target = pos(p)
     for (let i = 0; i < 200 && walker.hp; i++)
       step(g, {
         x: 0,

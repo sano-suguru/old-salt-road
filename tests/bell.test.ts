@@ -1,7 +1,7 @@
 import { test, expect } from 'vitest'
 import { advanceBell, weightHeight } from '../src/game/bell'
 import { advanceLife, actions } from '../src/game/life'
-import { start, door, stairs } from '../src/game/simulation'
+import { start, door, stairs } from './journey'
 import { advanceItems, fill, recipes, transfer, work } from '../src/game/items'
 import { pos, sound, type Game } from '../src/game/model'
 import { valley518 } from './valleyFixture'

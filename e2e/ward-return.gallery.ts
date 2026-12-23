@@ -6,7 +6,7 @@ import { test } from './turn'
 test('薬棚へ進み、回転の前後と石壁沿いの一画素を比べる', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const result = await page.evaluate(async () => {
-    const { start } = await import('../src/game/simulation.ts')
+    const { start } = await import('../tests/journey.ts')
     const { valley518 } = await import('../tests/valleyFixture.ts')
     const { createScene } = await import('../src/view/scene.ts')
     const { projection } = await import('../src/view/projection.ts')
@@ -97,7 +97,7 @@ test('薬棚へ進み、回転の前後と石壁沿いの一画素を比べる',
 test('風雲の下で六地域の一画素、歩いてからの回転、木立の境を照合', async ({ page }) => {
   await page.goto('/e2e/frames.ts')
   const result = await page.evaluate(async () => {
-    const { start } = await import('../src/game/simulation.ts')
+    const { start } = await import('../tests/journey.ts')
     const { valley518 } = await import('../tests/valleyFixture.ts')
     const { createScene } = await import('../src/view/scene.ts')
     const { projection } = await import('../src/view/projection.ts')

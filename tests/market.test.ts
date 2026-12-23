@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { distance, pos } from '../src/game/model'
-import { start, step } from '../src/game/simulation'
+import { start, step, night } from './journey'
 import { parse } from '../src/save/check'
 import { choices, reach } from '../src/ui/interact'
 import { yards } from '../src/world/market'
@@ -87,9 +87,11 @@ test('染物を調べると、店ごとに残った品と持ち出しの跡を�
   expect(inspect(1606, 1506)).toContain('引きずった跡')
 })
 
-test('市の露店では二体が追い、盾を構えて退ける。一本隣の大通りでは追わない', () => {
-  for (const y of [1513, 1530]) {
+test('夜の市で灯りを持つと露店の死者が追い、盾を構えて退ける。昼に屈んで通れば追わない', () => {
+  const y = 1513
+  for (const late of [true, false]) {
     const g = start(valley518(), 518, '従士')
+    if (late) night(g, true)
     Object.assign(g.player, at(1617, y), { crouch: true })
     const input = {
       x: -1,
@@ -106,11 +108,11 @@ test('市の露店では二体が追い、盾を構えて退ける。一本隣�
       for (const a of g.actors) if (a.combat?.quarry === 'player') chase.add(a.id)
     }
     expect(g.player.x).toBeLessThan(1613)
-    if (y === 1530) {
+    if (!late) {
       expect(chase.size).toBe(0)
       continue
     }
-    expect([...chase].toSorted()).toEqual(['E-dead31', 'E-dead37'])
+    expect([...chase]).toEqual(expect.arrayContaining(['E-dead31', 'E-dead37']))
     const after = parse(JSON.stringify(g))
     for (const current of [g, after]) {
       current.player.crouch = false

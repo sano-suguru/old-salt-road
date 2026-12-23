@@ -1,4 +1,4 @@
-import { description } from './catalog'
+import { burning, description } from './catalog'
 import {
   facilities,
   otherLanding,
@@ -21,10 +21,11 @@ import { sleepingBed, throughWindow } from './bedding'
 import { aboardBoat } from './shore'
 import { hut } from './hut'
 import { worldRoll } from '../world/random'
-import { barrier, fireBarrier, gap, inside, nearby } from '../world/space'
+import { addProp, barrier, fireBarrier, gap, inside, nearby } from '../world/space'
 import {
   distance,
   notify,
+  pos,
   remains,
   restHours,
   sound,
@@ -35,8 +36,12 @@ import {
   type Prop,
   type Stack,
 } from './model'
-import { advanceFire, begin, exchange, label, mass, stack, work } from './items'
+import { advanceFire, begin, flame, exchange, label, mass, stack, work } from './items'
 import { toolFor, toolLabel, sameTool, finishWithTool, toolNote } from './tools'
+import { dark, dawn } from './hours'
+import { advanceDead, restless } from './wake'
+import { advanceMind, advanceWounds } from './wounds'
+import { daybreak } from './wake'
 import { advanceVillage, isThreat, residentActions } from './village'
 
 const hour = 3600
@@ -173,8 +178,12 @@ function survival(g: Game, running: boolean, interrupted: boolean) {
       p.bleedTicks = 0
     }
   } else p.bleedTicks = 0
-  const damage = (p.food === 0 ? 5 : 0) + (p.water === 0 ? 8 : 0) + (p.cold > ticksPerHour ? 5 : 0)
-  const recovery = p.water > 20 && p.food > 20 && !p.bleeding && !p.cold ? 2 : 0
+  const damage =
+    (p.food === 0 ? 5 : 0) +
+    (p.water === 0 ? 8 : 0) +
+    (p.cold > ticksPerHour ? 5 : 0) +
+    (p.fester ? 4 : 0)
+  const recovery = p.water > 20 && p.food > 20 && !p.bleeding && !p.cold && !p.fester ? 2 : 0
   p.hp = clamp(p.hp + (recovery - damage) / ticksPerHour)
   if (previous > 20 && p.water <= 20) notify(g, '喉が渇いた。水を飲もう')
   if (p.rest > 0) {
@@ -583,6 +592,103 @@ export function rearLatch(g: Game, p: Prop) {
   )
 }
 
+// 遺体のそばでは、見送るか、焼くか、置いていくかを選ぶ。
+function lastRites(g: Game, a: Actor): Choice[] {
+  if (a.vigil) return [hint(g, '灯が燃え尽きるのを待っている')]
+  if (a.pyre) return [hint(g, '燃えている')]
+  if (!restless(a) || !remains(g, a)) return []
+  const candle = g.player.items.find((s) => s.item === 'candle' && s.wear > 0 && !s.litUntil)
+  const light = '蜜蝋の灯をともして見送る'
+  const burn = '薪をくべて焼く'
+  const wood = () => reserve(g, { wood: 2 }, {})
+  return [
+    candle && flame(g)
+      ? timed(g, a, light, 5, () => {
+          const s = g.player.items.find((i) => i.id === candle.id && i.wear > 0)
+          if (!s || !restless(a)) return
+          if (!--s.wear) g.player.items = g.player.items.filter((i) => i !== s)
+          a.vigil = g.time + hour
+          sound(g, a, '灯がともる', 3)
+          notify(g, '灯が燃え尽きるまで、消えなければいい')
+        })
+      : { name: light, reason: candle ? '火がない' : '蜜蝋の蝋燭がない', run: () => {} },
+    g.weather === '雨' && !covered(g, a)
+      ? { name: burn, reason: '雨で火がつかない', run: () => {} }
+      : flame(g)
+        ? timed(g, a, burn, 8, () => {
+            const pay = wood()
+            if (!pay || !restless(a) || !pay(g.time)) return
+            a.pyre = g.time + hour / 2
+            sound(g, a, '脂がはぜる', 14)
+            notify(g, '煙が高く上がる')
+          })
+        : { name: burn, reason: '火がない', run: () => {} },
+  ]
+}
+// 部屋の家具の上に蝋燭を置く。蜜蝋の灯があれば、その夜は死者が踏み込まない。
+function lamps(g: Game, p: Prop): Choice[] {
+  const room = inside(g, p)
+  if (!room || inside(g, g.player)?.id !== room.id) return []
+  return (['candle', 'tallow'] as const).flatMap((item) => {
+    const s = g.player.items.find((i) => i.item === item && i.wear > 0 && !i.litUntil)
+    if (!s) return []
+    return [
+      choice((item === 'candle' ? '弔いの灯' : '脂の蝋燭') + 'をここにともす', () => {
+        if (!flame(g)) {
+          notify(g, '火打ち道具か、火のそばが要る')
+          return
+        }
+        g.player.items = g.player.items.filter((i) => i !== s)
+        addProp(g, {
+          id: uid(g),
+          kind: 'candle',
+          name: item === 'candle' ? '弔いの灯' : '脂の蝋燭',
+          x: p.x + p.w * 0.28,
+          y: p.y,
+          floor: p.floor,
+          w: 0.2,
+          h: 0.2,
+          hp: 1,
+          stage: item === 'candle' ? 1 : 0,
+          fuel: g.time + s.wear * burning[item]!,
+          items: [],
+        })
+        sound(g, p, '灯がともる', 3)
+        notify(g, item === 'candle' ? '小さな炎が、まっすぐに立った' : '獣の脂のような匂いがする')
+      }),
+    ]
+  })
+}
+function snuff(g: Game, p: Prop): Choice[] {
+  const item = p.stage ? 'candle' : 'tallow'
+  const left = Math.floor(((p.fuel ?? 0) - g.time) / burning[item]!)
+  if ((p.fuel ?? 0) <= g.time) return []
+  return [
+    choice('灯を消す', () => {
+      p.fuel = 0
+      p.hp = 0
+      sound(g, p, '灯が消える', 3)
+      if (left < 1) {
+        notify(g, '蝋は残らなかった')
+        return
+      }
+      const s = stack(uid(g), item)
+      s.wear = left
+      addProp(g, {
+        id: uid(g),
+        kind: 'bag',
+        name: '置いた荷',
+        ...pos(p),
+        w: 0.4,
+        h: 0.4,
+        hp: 1,
+        items: [s],
+      })
+      notify(g, '燃え残りを置いた')
+    }),
+  ]
+}
+
 function choices(g: Game, p: Target): Choice[] {
   if (!('kind' in p)) {
     if (p.name === '兎' && remains(g, p)) {
@@ -608,7 +714,8 @@ function choices(g: Game, p: Target): Choice[] {
         ),
       ]
     }
-    return residentActions(g, p)
+    const rites = lastRites(g, p)
+    return rites.length ? rites : residentActions(g, p)
   }
   if (p.hp <= 0) return []
   const source = gather[p.kind]
@@ -643,6 +750,11 @@ function choices(g: Game, p: Target): Choice[] {
           notify(g, p.name + 'の水で喉を潤した')
         }),
       ]
+    case 'candle':
+      return snuff(g, p)
+    case 'shelf':
+    case 'crate':
+      return lamps(g, p)
     case 'bed': {
       if (throughWindow(g, p)) return [hint(g, '窓越しには使えない')]
       const reason = g.player.ride ? (aboardBoat(g) ? '先に桟橋に降りる' : '先に荷車を放す') : ''
@@ -654,6 +766,7 @@ function choices(g: Game, p: Target): Choice[] {
           g.player.bed = p.id
           notify(g, '帰還先に決めた')
         }),
+        ...lamps(g, p),
       ]
     }
     case 'bell': {
@@ -820,5 +933,9 @@ export function advanceLife(g: Game, running: boolean, interrupted: boolean) {
   advanceBell(g)
   advanceMachines(g)
   advanceVillage(g)
+  advanceDead(g)
+  if (!dark(g) && g.time % day < dawn + 1) daybreak(g)
+  advanceWounds(g)
+  advanceMind(g)
   survival(g, running, interrupted)
 }

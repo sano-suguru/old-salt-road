@@ -18,6 +18,8 @@ test('銅山で白い蒸気を見てから横に退くと、ふいごが噴い�
     const g = window.road
     const b = g.props.find((p) => p.name === 'ふいご')!
     Object.assign(g.player, { x: b.x, y: b.y + 2 })
+    // 炉が動くのは朝八時から夕方四時まで。
+    g.time = 14 * 3600
     g.tick = Math.ceil((g.tick + 1) / 180) * 180 - 1
   })
   const read = () =>

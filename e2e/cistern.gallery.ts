@@ -6,7 +6,7 @@ test('井戸の西に立ち、陰に入っても輪郭で位置が分かる', as
   await page.goto('/e2e/frames.ts')
   const shots = await page.evaluate(async () => {
     const { valley518 } = await import('../tests/valleyFixture.ts')
-    const { start } = await import('../src/game/simulation.ts')
+    const { start } = await import('../tests/journey.ts')
     const { blocked } = await import('../src/world/space.ts')
     const { surveyor, overlap } = await import('./visibility.ts')
     const canvas = document.createElement('canvas')

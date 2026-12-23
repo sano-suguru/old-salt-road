@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { savedVillage } from './saveFixture'
-import { kit, stack } from '../src/game/catalog'
+import { stack } from '../src/game/catalog'
+import { kit } from './journey'
 import { actions } from '../src/game/life'
 import { pos, type Prop } from '../src/game/model'
 import { step } from '../src/game/simulation'

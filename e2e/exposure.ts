@@ -1,6 +1,6 @@
 import { height as ground } from '../src/world/elevation'
 import { apart, type RecordPair, monitor, readPixels } from './frames'
-import { start } from '../src/game/simulation'
+import { start } from '../tests/journey'
 import { sound } from '../src/game/model'
 import { tread } from '../src/game/tread'
 import { actions } from '../src/game/life'

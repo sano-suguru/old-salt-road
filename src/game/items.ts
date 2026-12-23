@@ -1,7 +1,7 @@
 import { blades, toolFor, toolLabel, finishWithTool, sameTool, toolNote } from './tools'
 import { torchPoint } from './torch'
 import { contact, extinguish } from './contacts'
-import { defaultQuick, description, label, quickBinding, stack } from './catalog'
+import { burning, defaultQuick, description, label, quickBinding, stack } from './catalog'
 import {
   accessible,
   equip,
@@ -96,7 +96,8 @@ export function advanceFire(g: Game, end: number) {
     if (!s.litUntil) continue
     if (s.litUntil <= end || s.slot !== 'off' || torchInRain(g)) {
       extinguish(g, s)
-      notify(g, '松明が消えた')
+      notify(g, label(s.item) + 'が消えた')
+      if (s.item !== 'torch' && !s.wear) p.items = p.items.filter((i) => i !== s)
     }
   }
   for (const h of hearths(g)) {
@@ -120,8 +121,39 @@ export function advanceFire(g: Game, end: number) {
     }
   }
 }
+// 火をつけられる物を持っているか、燃えている火のそばにいるか。
+export function flame(g: Game) {
+  const p = g.player
+  return (
+    !!toolFor(g, 'flint') ||
+    p.items.some((s) => s.litUntil && s.litUntil > g.time) ||
+    hearths(g).some((h) => h.hp > 0 && (h.fuel ?? 0) > g.time && accessible(g, h))
+  )
+}
+function wash(g: Game, s: Stack) {
+  begin(g, '噛み傷を洗う', 5, () => {
+    const p = g.player
+    const current = p.items.find((i) => i.id === s.id)
+    const flask = p.items.find((i) => i.item === 'flask' && i.water && !i.dirty)
+    if (!current || !flask || p.bite === undefined) {
+      notify(g, '手当てを中断した')
+      return
+    }
+    flask.water!--
+    remove(p.items, current, 1)
+    delete p.bite
+    p.bleeding = false
+    p.bleedTicks = 0
+    notify(g, '傷を洗って巻いた')
+  })
+}
 function heal(g: Game, s: Stack): void {
   const p = g.player
+  if (p.bite !== undefined && !p.bleeding) {
+    if (p.items.some((i) => i.item === 'flask' && i.water && !i.dirty)) wash(g, s)
+    else notify(g, '噛み傷を洗う水がない')
+    return
+  }
   const bandage = s.item === 'bandage'
   if (!p.bleeding && (!bandage || p.hp >= 100)) {
     notify(g, bandage ? '手当てする傷がない' : '出血していない')
@@ -218,6 +250,55 @@ export function use(g: Game, id: string, shown?: ReturnType<typeof mealPlan>): v
     heal(g, s)
     return
   }
+  if (s.item === 'candle' || s.item === 'tallow') {
+    if (s.litUntil && s.litUntil > g.time) {
+      extinguish(g, s)
+      if (!s.wear) p.items = p.items.filter((i) => i !== s)
+      notify(g, label(s.item) + 'を吹き消した')
+      return
+    }
+    if (torchInRain(g)) {
+      notify(g, '雨の下では火がつかない')
+      return
+    }
+    if (!flame(g)) {
+      notify(g, '火打ち道具か、火のそばが要る')
+      return
+    }
+    if (s.slot !== 'off') equip(g, id)
+    const held = p.items.find((i) => i.id === id && i.slot === 'off')
+    if (held) {
+      held.litUntil = g.time + held.wear * burning[held.item]!
+      notify(g, label(s.item) + 'に火をともした')
+    }
+    return
+  }
+  if (s.item === 'salve') {
+    if (!p.fester) notify(g, '膏薬を塗る傷がない')
+    else
+      begin(g, '傷に膏薬を塗る', 5, () => {
+        const current = p.items.find((i) => i.id === s.id)
+        if (!current || !p.fester) return
+        remove(p.items, current, 1)
+        delete p.fester
+        notify(g, '熱が引いていく')
+      })
+    return
+  }
+  if (s.item === 'splint') {
+    const limb =
+      p.leg && p.splint !== 'leg' ? 'leg' : p.arm && p.splint !== 'arm' ? 'arm' : undefined
+    if (!limb) notify(g, '添え木を当てる骨がない')
+    else
+      begin(g, '添え木を当てる', 8, () => {
+        const current = p.items.find((i) => i.id === s.id)
+        if (!current || !p[limb]) return
+        remove(p.items, current, 1)
+        p.splint = limb
+        notify(g, '骨を固定した')
+      })
+    return
+  }
   if (s.item === 'torch') {
     if (s.litUntil && s.litUntil > g.time) {
       extinguish(g, s)
@@ -289,6 +370,7 @@ const basics: Recipe[] = [
   { take: { plank: 2, iron: 1 }, output: { wheel: 1 }, tool: 'mallet', seconds: 10 },
   { take: { branch: 2, iron: 1 }, output: { arrow: 4 }, tool: 'knife', seconds: 6 },
   { take: { branch: 2, iron: 1 }, output: { bolt: 3 }, tool: 'knife', seconds: 6 },
+  { take: { branch: 2, cloth: 1 }, output: { splint: 1 }, seconds: 5 },
 ]
 const cooking: Recipe[] = [
   { take: { raw: 1 }, output: { roast: 1 }, seconds: 6, fire: true },
@@ -479,19 +561,19 @@ function fireChoices(g: Game, h: Prop): Choice[] {
     sound(g, h, '薪がはぜる', 4)
     notify(g, meat ? '肉を干し始めた' : '炉に薪をくべた')
   }
-  const burning = lit()
+  const alight = lit()
   options.push({
     name:
-      (burning ? '薪を足す' : '炉に火を起こす') +
+      (alight ? '薪を足す' : '炉に火を起こす') +
       '　薪1・4秒' +
-      (burning ? '' : fixed() ? '・備え付けの火打ち道具' : '・火打ち道具') +
+      (alight ? '' : fixed() ? '・備え付けの火打ち道具' : '・火打ち道具') +
       (covered(g, h) ? '' : '　雨ざらし'),
     start: (): void => {
       if (!valid()) {
         notify(g, '雨にさらされた炉は使えない')
         return
       }
-      if (lit() !== burning) {
+      if (lit() !== alight) {
         notify(g, '炉の火が変わった。操作を選び直そう')
         return
       }
@@ -539,6 +621,20 @@ function fireChoices(g: Game, h: Prop): Choice[] {
     options.push({ name: '干し肉を取る', start: () => transfer(g, s.id, h) })
   }
   if (!lit()) return options
+  if (g.player.fester)
+    options.push({
+      name: '焼いた鉄で膿んだ傷を断つ',
+      start: () => {
+        begin(g, '傷を焼く', 6, (end) => {
+          const p = g.player
+          if (!p.fester || !lit(end)) return
+          delete p.fester
+          p.hp = Math.max(1, p.hp - 18)
+          sound(g, p, '押し殺した悲鳴', 9)
+          notify(g, '肉の焼ける匂いがした。熱は引くだろう')
+        })
+      },
+    })
   const boilable = (id?: string, at = g.time) =>
     valid() &&
     lit(at) &&

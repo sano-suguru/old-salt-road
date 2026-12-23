@@ -9,7 +9,6 @@ import {
   equip,
   exchange,
   fill,
-  kit,
   mass,
   recipes,
   slots,
@@ -22,6 +21,7 @@ import {
   validStack,
   work,
 } from '../src/game/items'
+import { kit } from './journey'
 import type { Game, Prop } from '../src/game/model'
 import { transferPlan, outfit } from '../src/game/inventory'
 

@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { withCaptions, test } from './turn'
+import { withCaptions, test, seasoned } from './turn'
 
 test('寝具の頭上で屋根が落ち、死亡袋から手斧と資材を取って同じ床で作り直す', async ({
   page,
@@ -23,6 +23,7 @@ test('寝具の頭上で屋根が落ち、死亡袋から手斧と資材を取�
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
   await act('石橋村へ')
   await expect(page.locator('#hud')).toBeVisible({ timeout: 60000 })
+  await seasoned(page)
   const setup = await page.evaluateHandle(async () => {
     const { leanTo } = await import('../tests/leanTo.ts')
     const { step } = await import('../src/game/simulation.ts')

@@ -8,7 +8,7 @@ import { validStack } from '../src/game/catalog'
 import { type House, type Prop } from '../src/game/model'
 import { at } from '../src/world/terrain'
 import { unit } from '../src/world/random'
-import { start } from '../src/game/simulation'
+import { start } from './journey'
 import { parse } from '../src/save/check'
 
 function farms(seed: number, condition: NonNullable<House['history']>, reverse = false) {

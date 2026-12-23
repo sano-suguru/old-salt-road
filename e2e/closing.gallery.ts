@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { test } from './turn'
+import { test, seasoned } from './turn'
 import { projection } from '../src/view/projection'
 import { screen } from '../src/view/pixels'
 
@@ -18,6 +18,7 @@ test.beforeEach(async ({ page }) => {
   await click('石橋村へ')
   await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
   await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 60000))
+  await seasoned(page)
 })
 test('車大工の表戸に荷車を寄せ、戸締まりの前に引き返す', async ({ page }, info) => {
   const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
@@ -73,6 +74,8 @@ test('車大工の表戸に荷車を寄せ、戸締まりの前に引き返す',
   await frame()
   await inspect()
   await click('戸を開ける')
+  // 戸が開き切るまで荷車を戸板の前で止め、続けて敷居へ進む。
+  await drive(27, -1)
   const stopped = await drive(6, -1)
   expect(stopped.open).toBe(true)
   await shot('approach')

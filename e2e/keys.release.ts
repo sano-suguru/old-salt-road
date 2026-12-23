@@ -62,8 +62,10 @@ test('修復した鍵番の棚から予備庫を開け、備蓄を持って裏�
   await expect(page.locator('#prompt')).toContainText('予備庫の戸を鍵で開ける')
   await photo('lock')
   await press('e')
-  await frame()
-  await expect(page.locator('#notice')).toContainText('予備庫の戸を開けた')
+  // 駆け込みの勢いのまま押し開ける。
+  // oxlint-disable-next-line no-await-in-loop
+  for (let i = 0; i < 3; i++) await frame()
+  await expect(page.locator('#prompt')).toContainText('予備庫の戸を閉める')
   await photo('unlocked')
   await go('北', 6)
   await page.keyboard.up('Shift')

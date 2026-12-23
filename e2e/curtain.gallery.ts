@@ -6,7 +6,7 @@ test('軍馬のいる西門で石垣の切れ目を歩いて抜ける', async ({
   await page.goto('/e2e/frames.ts')
   const result = await page.evaluate(async () => {
     const { valley518 } = await import('../tests/valleyFixture.ts')
-    const { start, step } = await import('../src/game/simulation.ts')
+    const { start, step } = await import('../tests/journey.ts')
     const { compose } = await import('../src/view/scene.ts')
     const { pipeline } = await import('../src/view/pipeline.ts')
     const { monitor, album } = await import('./frames.ts')
