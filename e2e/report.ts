@@ -2,7 +2,7 @@ import { globSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 // 短い予行と本計測を同じ表にまとめない。個々の試行は残し、遅い一回も読めるようにする。
-import { assess, type Trial } from './trials.ts'
+import { assess, counted, type Trial } from './trials.ts'
 const root = process.argv[2] ?? 'coverage/scene-results'
 const values: Trial[] = globSync(join(root, '*', 'result.json'))
   .toSorted()
@@ -38,7 +38,8 @@ console.table(
   values.map((v) => ({
     場面: v.place,
     表示: v.width + '×' + v.height,
-    品質: v.low ? '軽量' : '通常',
+    選択: v.low ? '軽量' : '通常',
+    '段階0/1/2/3': counted(v) ? v.levels!.join('/') : '要確認',
     回: v.n,
     枚: v.frames.n,
     平均: ms(v.frames.mean),
@@ -56,6 +57,19 @@ console.table(
   })),
 )
 
+if (report.normal.trials) {
+  const { trials, frames, full, reduced, lastOnly } = report.normal
+  console.log(
+    '通常を選んだ記録のうち段階を確認できた' +
+      trials +
+      '件で、自動低減あり' +
+      reduced +
+      '件、終始最終段' +
+      lastOnly +
+      '件。',
+    '低減なしは' + full + '/' + frames + '枚。手動軽量はすべて段階3。',
+  )
+}
 if (report.speed) {
   const { target, timed, over } = report.speed
   console.log(

@@ -9,6 +9,8 @@ jobs:
   check:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    outputs: &release
+      dist: ${{ steps.release.outputs.dist }}
     steps:
       - &checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -23,6 +25,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: 検査・ビルドと並行して Chromium を準備する
         run: sh scripts/prepare-ci.sh
+      - &digest
+        name: 配布ファイルの名前・サイズ・中身を記録する
+        id: release
+        run: node scripts/dist.ts
+      - name: 戦闘表の判定と損傷を256組とも照合する
+        run: diff -u docs/measure/combat28.csv coverage/combat.csv
       - run: pnpm test:e2e --workers=2
       - name: 七街道で追跡と帰巣、板60 kgを積んだ荷車での往復を調べる
         if: >-
@@ -109,6 +117,7 @@ jobs:
           done
           pnpm test:doors
   voyage:
+    outputs: *release
     if: github.event_name == 'push' && contains(github.event.head_commit.message, '[遠征確認]')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -132,8 +141,10 @@ jobs:
           cat coverage/pilgrim/journey.jsonl
           OSR_EXPEDITION=1 OSR_CHECKPOINTS=1 OSR_LOSS=1 pnpm test tests/expedition.test.ts --maxWorkers=1 --reporter=verbose
       - name: 配布版で積み荷を移し、帰宅後に保存して再開する
-        run: OSR_CHAIN=1 OSR_JOURNEYS=1 OSR_REEDS=1 OSR_PORTS=1 OSR_CARGO=1 OSR_LEGACY_TRIPS=1 OSR_CHARGE=1 pnpm test:release
+        run: OSR_CHAIN=1 OSR_JOURNEYS=1 OSR_REEDS=1 OSR_PORTS=1 OSR_CARGO=1 OSR_LEGACY_TRIPS=1 OSR_CHARGE=1 OSR_CROSSING=1 pnpm test:release
+      - *digest
   survey:
+    outputs: *release
     if: >-
       github.event_name == 'push' &&
       (contains(github.event.head_commit.message, '[全域確認]') ||
@@ -168,9 +179,14 @@ jobs:
           pnpm exec playwright test -c playwright.release.config.ts overnight.release.ts --fully-parallel --workers=2 --reporter=list --output=coverage/overnight
           pnpm test tests/homelife.test.ts tests/camp.test.ts --maxWorkers=2 --reporter=verbose
           OSR_TOMORROW=1 pnpm exec playwright test -c playwright.release.config.ts overnight.release.ts --fully-parallel --workers=2 --reporter=list --output=coverage/tomorrow
+      - name: 配布ファイルの名前・サイズ・中身を記録する
+        if: contains(github.event.head_commit.message, '[長期確認]')
+        id: release
+        run: node scripts/dist.ts
 
   # 生態の操作は初夜と同じ Chromium を使い、断面と品物の撮影とは並行する。
   dawn:
+    outputs: *release
     if: >-
       github.event_name == 'push' &&
       (contains(github.event.head_commit.message, '[初夜確認]') ||
@@ -191,8 +207,13 @@ jobs:
       - name: 生態の保存と再開を同時刻の実画面で照合する
         if: contains(github.event.head_commit.message, '[生態確認]')
         run: pnpm test:wildlife
+      - name: 配布ファイルの名前・サイズ・中身を記録する
+        if: contains(github.event.head_commit.message, '[初夜確認]')
+        id: release
+        run: node scripts/dist.ts
 
   walk:
+    outputs: *release
     if: github.event_name == 'push' && contains(github.event.head_commit.message, '[一時間確認]')
     runs-on: ubuntu-24.04
     timeout-minutes: 100
@@ -203,6 +224,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: sh scripts/chromium.sh --only-shell
       - run: pnpm test:soak
+      - *digest
       - name: 歩行と体力を記録
         if: always()
         run: find coverage/soak-results -name walk.jsonl -exec cat {} +
@@ -225,3 +247,34 @@ jobs:
       - name: 予熱後の時間と描画、保存復帰を記録
         if: success() || failure()
         run: pnpm report:measure
+
+  # 本体をビルドしたジョブだけで照合。計測用の別ビルドを含めない。
+  compare:
+    needs: [check, voyage, survey, dawn, walk]
+    if: >-
+      github.event_name == 'push' && !cancelled() &&
+      (contains(github.event.head_commit.message, '[遠征確認]') ||
+       contains(github.event.head_commit.message, '[長期確認]') ||
+       contains(github.event.head_commit.message, '[初夜確認]') ||
+       contains(github.event.head_commit.message, '[一時間確認]'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    env:
+      CHECK: ${{ needs.check.outputs.dist }}
+      VOYAGE: ${{ needs.voyage.outputs.dist }}
+      SURVEY: ${{ needs.survey.outputs.dist }}
+      DAWN: ${{ needs.dawn.outputs.dist }}
+      WALK: ${{ needs.walk.outputs.dist }}
+    steps:
+      - name: 製品ビルドの全ファイルが一致することを確認する
+        run: |
+          same() {
+            echo "$1 $2"
+            test "$CHECK" = "$2"
+          }
+          echo "check $CHECK"
+          test "${#CHECK}" -eq 64
+          if ${{ contains(github.event.head_commit.message, '[遠征確認]') }}; then same voyage "$VOYAGE"; fi
+          if ${{ contains(github.event.head_commit.message, '[長期確認]') }}; then same survey "$SURVEY"; fi
+          if ${{ contains(github.event.head_commit.message, '[初夜確認]') }}; then same dawn "$DAWN"; fi
+          if ${{ contains(github.event.head_commit.message, '[一時間確認]') }}; then same walk "$WALK"; fi
