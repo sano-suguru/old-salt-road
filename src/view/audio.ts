@@ -1,4 +1,4 @@
-import { footMaterial as footing } from '../game/traces'
+import { footMaterial as footing } from '../game/tread'
 import { restSpeed } from './motion'
 import { footfalls, footfallCaption } from './footfalls'
 import { windPhase, gust as windStrength } from '../game/sky'
