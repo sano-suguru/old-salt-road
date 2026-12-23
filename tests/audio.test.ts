@@ -304,3 +304,40 @@ it('06・20A　至近距離の攻撃の構えを足元の音と取り違えな�
   expect(listen(g, 0, 0, 0)).toBe('奥・呻き声')
   expect(listen(g, 180, 0, 0)).toBe('手前・呻き声')
 })
+
+it('04・18 休息中も単発音を同じ長さで読める。聞き直し、視点の回転、途中の起床で延びない', () => {
+  for (const wake of [0, 13, 46]) {
+    const g = savedVillage()
+    g.player.rest = wake ? 4500 : 0
+    sound(g, { ...g.spawn, x: g.spawn.x - 4 }, '前庭の鐘', 32)
+    const before = structuredClone(g.noises)
+    for (let i = 0; i <= 46; i++) {
+      expect(listen(g, 30, 0, 0)).toBe('左奥・前庭の鐘')
+      expect(listen(g, 210, 0, 0)).toBe('右手前・前庭の鐘')
+      if (i === wake) g.player.rest = 0
+      g.tick += g.player.rest ? 8 : 1
+    }
+    expect(listen(g, 30, 0, 0)).toBe('')
+    expect(g.noises).toEqual(before)
+  }
+})
+
+it('18・20A 早送りの途中の小鐘は鳴った時から数え、攻撃予告は構えの長さを保つ', () => {
+  const g = savedVillage()
+  g.player.rest = 4500
+  listen(g, 30, 0, 0)
+  g.tick = 1
+  sound(g, g.player, '格子下の小鐘', 29)
+  for (let i = 8; i <= 368; i += 8) {
+    g.tick = i
+    expect(listen(g, 30, 0, 0)).toBe('格子下の小鐘')
+  }
+  g.tick = 376
+  expect(listen(g, 30, 0, 0)).toBe('')
+  sound(g, g.player, '翼をたたむ', 18)
+  for (let i = 0; i <= 48; i += 8) {
+    expect(listen(g, 30, 0, 0)).toContain('翼をたたむ')
+    g.tick += 8
+  }
+  expect(listen(g, 30, 0, 0)).toBe('')
+})
