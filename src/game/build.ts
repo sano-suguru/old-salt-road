@@ -96,7 +96,7 @@ function moveError(g: Game, b: Prop) {
   if (g.player.ride) return '荷車や舟から離れて作業する'
   if (b.kind === 'hearth') {
     if ((b.fuel ?? 0) > g.time) return '火が残っている'
-    if (b.stage) return '肉を干し終えてから移す'
+    if (b.stage) return '干し肉の完成待ち'
   }
   if (b.items.some((s) => b.kind !== 'hearth' || s.item !== 'flint')) return '中身を空にする'
   return ''
