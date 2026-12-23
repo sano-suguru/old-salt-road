@@ -3,14 +3,12 @@ import { start } from '../src/game/simulation'
 import { make } from '../src/world/generation'
 import { settings } from '../src/ui/settings'
 import { advance, crowd } from './crowds'
-import { places, type Place } from './places'
+import { known } from './places'
 import { gpuTime } from './gpu-time'
 import { load } from '../src/game/limits'
+import { submissions } from './submissions'
 import { meter } from './meter'
 
-function known(name: string | null): name is Place {
-  return name !== null && Object.hasOwn(places, name)
-}
 function stats(values: number[]) {
   if (!values.length) throw Error('計測試料なし')
   const all = values.toSorted((a, b) => a - b)
@@ -54,9 +52,10 @@ export async function measure(
   }
   const wyvern = scene.beasts.find((a) => a.name === 'ワイバーン')
   const troll = scene.beasts.find((a) => a.name === 'トロール')
-  let drawn = scene.visitors.length
-  const missing = new Set<string>()
-  const actions = { warn: 0, dive: 0, feast: 0 }
+  const wolf = scene.beasts.find((a) => a.name === '人狼')
+  const dog = scene.beasts.find((a) => a.name === '死んだ猟犬')
+  const submitted = submissions(scene)
+  const actions = { warn: 0, dive: 0, feast: 0, hunt: 0 }
   let first = 0,
     last = 0,
     began = 0
@@ -64,7 +63,7 @@ export async function measure(
   const traffic = { maxSight: 0, maxNodes: 0, sightDeferred: 0, pathsDeferred: 0 }
   meter.begin = () => {
     // 予熱中の一枚や前フレームの提出で、以降の欠落を見逃さない。
-    meter.seen.clear()
+    submitted.begin()
     if (began) gpu?.start()
   }
   meter.afterTick = () => {
@@ -72,6 +71,7 @@ export async function measure(
     if (wyvern?.combat?.flight?.phase === 'warn') actions.warn++
     if (wyvern?.combat?.flight?.phase === 'dive') actions.dive++
     if (troll?.combat?.feast) actions.feast++
+    if (wolf && dog?.combat?.quarry === wolf.id) actions.hunt++
     const count = load(g)
     traffic.maxSight = Math.max(traffic.maxSight, count.sight)
     traffic.maxNodes = Math.max(traffic.maxNodes, count.nodes)
@@ -101,9 +101,8 @@ export async function measure(
       broken: scene.broken,
       origin,
       end: pos(g.player),
-      drawn,
+      ...submitted.result(),
       beasts: scene.beasts.map((a) => a.id),
-      missing: [...missing],
       actions,
       fish: scene.fish?.items[0]?.count,
       crowd: scene.visitors.length,
@@ -124,16 +123,11 @@ export async function measure(
     if (now - first < warm) return
     if (!began) {
       began = last = now
+      submitted.ready()
       meter.fight.length = meter.ticks.length = meter.prepare.length = 0
       return
     }
-    let actors = 0
-    for (const a of scene.visitors) {
-      if (meter.seen.has(a.id)) actors++
-      else missing.add(a.id)
-    }
-    drawn = Math.min(drawn, actors)
-    for (const a of scene.beasts) if (!meter.seen.has(a.id)) missing.add(a.id)
+    submitted.record()
     levels[settings.low ? 3 : level]!++
     samples.push(now - last)
     last = now

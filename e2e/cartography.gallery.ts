@@ -22,7 +22,11 @@ test('06A　帰宅後の旅の地図を動かして測る', async ({ page }, inf
       const length = g.visited.length,
         bytes = JSON.stringify(g.visited).length
       const start = performance.now()
-      const refresh = map(g, () => {})
+      const refresh = map(
+        g,
+        () => {},
+        () => 30,
+      )
       const sheet = menu.querySelector('canvas')!
       const ctx = sheet.getContext('2d')!
       const finish = () => ctx.getImageData(780, 440, 1, 1)

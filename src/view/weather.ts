@@ -1,3 +1,4 @@
+import { meter } from '../../e2e/meter'
 import { oreBank, fume } from './ore'
 import { townLamp } from './lantern'
 import { clearAir } from './air'
@@ -264,5 +265,7 @@ export function weather(
     budget.particles - n,
     cut,
   )
+  const start = import.meta.env.MODE === 'measure' ? p.count : 0
   downpour(p, c, homes, roofs, budget.rain - used)
+  if (import.meta.env.MODE === 'measure') meter.rain = p.count - start
 }

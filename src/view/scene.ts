@@ -13,7 +13,7 @@ import { AirOrder } from './air'
 import { fragments } from './impacts'
 import { windPhase } from '../game/sky'
 import { isPatch } from '../world/masonry'
-import { meter } from '../../e2e/meter'
+import { geometry, meter } from '../../e2e/meter'
 import { inlets } from './inlets'
 import { backing } from './arch'
 import { cellars } from './cellars'
@@ -357,6 +357,7 @@ export function compose(draw: Draw, limitBackground = trim) {
     }
     const rebuild = world !== g || state !== key
     if (rebuild) {
+      if (import.meta.env.MODE === 'measure') meter.gate = undefined
       key = state
       const basis = { ...c, x: origin.x, y: origin.y }
       bg.start(basis, t)
@@ -454,8 +455,12 @@ export function compose(draw: Draw, limitBackground = trim) {
       const home = b.house ? homes.find((h) => b.house === h.id) : undefined
       const face =
         (cellarLight || grate) && b.kind === 'stone' && !cut.has(b.id) ? backing(p, b) : b
+      const layer = fixed ? bg : p
+      const inspect = import.meta.env.MODE === 'measure' && meter.props.has(b)
+      const start = inspect ? geometry(layer) : 0
+      const beforeFire = inspect ? air.count : 0
       prop(
-        fixed ? bg : p,
+        layer,
         g,
         face,
         home,
@@ -464,6 +469,11 @@ export function compose(draw: Draw, limitBackground = trim) {
         cut,
         b.kind === 'tree' || b.kind === 'apple' ? figures : attackers,
       )
+      if (inspect && geometry(layer) > start) {
+        if (b.kind === 'door') {
+          if (b.hp > 0) meter.gate = !!b.open
+        } else if (b.kind !== 'torch' || air.count > beforeFire) meter.seen.add(b.id)
+      }
     }
     if (rebuild) {
       if (bg.hills) raiseLand(bg, 0, soil.count)
@@ -492,8 +502,9 @@ export function compose(draw: Draw, limitBackground = trim) {
       // 塔の上や軒に止まった個体を室内の住人として隠さない。
       const home = a.z ? undefined : inside(g, a)
       if (home && home !== current && barrier(g, player, a, 'sight')) continue
-      if (import.meta.env.MODE === 'measure') meter.seen.add(a.id)
+      const before = import.meta.env.MODE === 'measure' ? geometry(p) : 0
       ranks.draw(p, g, a, c.blood !== false, c.motion?.sample(a, c.alpha))
+      if (import.meta.env.MODE === 'measure' && geometry(p) > before) meter.seen.add(a.id)
     }
     const actorEnd = p.count
     const position = c.motion?.sample(player, c.alpha) ?? player

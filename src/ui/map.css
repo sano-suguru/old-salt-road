@@ -21,8 +21,36 @@
   margin: 0;
   letter-spacing: 0.08em;
 }
+.map-heading {
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.56em;
+  font-size: 0.92em;
+  white-space: nowrap;
+}
+.map-heading kbd {
+  color: var(--ivory);
+  border: 1px solid #baa47e85;
+  border-radius: 0.18em;
+  padding: 0.06em 0.45em;
+  font:
+    0.9em/1.38 system-ui,
+    sans-serif;
+}
+.map .map-heading svg {
+  width: 1.6em;
+  height: 1.6em;
+  color: #90d5c9;
+  fill: currentColor;
+  stroke-width: 0.9;
+}
+.map-heading strong {
+  color: #addecf;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
 .map-floor {
-  margin-left: auto;
   gap: 0;
 }
 .map button {
@@ -151,8 +179,14 @@
   color: var(--gold);
   margin-right: auto;
 }
+.map .map-tools button,
+.map .map-live {
+  white-space: nowrap;
+}
 .map .map-tools small {
   font-size: 0.85em;
+  line-height: 1.2;
+  text-align: center;
   margin-right: 0.6em;
 }
 @media (max-height: 500px), (max-width: 850px) {
@@ -162,6 +196,9 @@
   }
   .map .map-index {
     gap: 0.19em;
+  }
+  .map-heading {
+    gap: 0.35em;
   }
   .map h3 {
     margin: 0;
@@ -175,7 +212,7 @@
   .map .map-key span {
     padding-left: 0.3em;
   }
-  .map .map-tools small {
+  .map .map-tools small:not(.map-turn) {
     display: none;
   }
   #menu .map {
@@ -185,6 +222,7 @@
     margin-top: 0.35em;
   }
   .map .top {
+    gap: 0.4em;
     margin-bottom: 0.36em;
     padding-bottom: 0.32em;
   }
