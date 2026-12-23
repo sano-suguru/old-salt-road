@@ -44,7 +44,7 @@ function farms(seed: number, condition: NonNullable<House['history']>, reverse =
 const meals = (items: ReturnType<typeof farms>) =>
   items.reduce((n, s) => n + (['apple', 'bread', 'meat'].includes(s.item) ? s.count : 0), 0)
 
-it('G01　建物と家具候補を同時に逆順にしても農家4棟の保証分も予算に含み、荒らされた区画は食数を半分に切り上げる', () => {
+it('建物と家具候補を同時に逆順にしても農家4棟の保証分も予算に含み、荒らされた区画は食数を半分に切り上げる', () => {
   const counts = new Set<number>()
   for (let seed = 0; seed < 24; seed++) {
     const intact = farms(seed, 'intact')

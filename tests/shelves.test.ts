@@ -32,7 +32,7 @@ function marks(data: Float32Array, color: number) {
   return count
 }
 
-test('04・06A 鍵番の革袋を残し鍵を持ち出す。薬棚に包帯一巻を残して再開', () => {
+test('鍵番の革袋を残し鍵を持ち出す。薬棚に包帯一巻を残して再開', () => {
   const g = start(valley518(), 518, '修道騎士')
   const keeper = g.props.find((b) => b.id === 'D-keeper')!
   const shelf = g.props.find((b) => b.name === '薬棚')!
@@ -72,7 +72,7 @@ test('04・06A 鍵番の革袋を残し鍵を持ち出す。薬棚に包帯一�
   expect(picture(g, shelf)).toEqual(before)
 })
 
-test('24・26B　薬棚の布、清潔な布、包帯を各四点まで。番号布は空になっても残る', () => {
+test('薬棚の布、清潔な布、包帯を各四点まで。番号布は空になっても残る', () => {
   const g = start(valley518(), 518, '修道騎士')
   const shelf = g.props.find((b) => b.name === '薬棚')!
   const colors = [0xe2be80, 0x268455, 0xd52c24]
@@ -94,7 +94,7 @@ test('24・26B　薬棚の布、清潔な布、包帯を各四点まで。番号
     }
 })
 
-test('24　棚の末尾に置いても専用の置き場は保つ。食器棚でも鍵や薬の束が空の壺にならない', () => {
+test('棚の末尾に置いても専用の置き場は保つ。食器棚でも鍵や薬の束が空の壺にならない', () => {
   const g = start(valley518(), 518, '修道騎士')
   const shelf = g.props.find((b) => b.name === '薬棚')!
   const filled = Array.from({ length: 11 }, (_, i) => stack('pot-' + i, 'pot'))
@@ -113,7 +113,7 @@ test('24　棚の末尾に置いても専用の置き場は保つ。食器棚で
   }
 })
 
-test('24　鉄槌は武器架の一本目のみ斜め。二本目や末尾の一個を壺にしない', () => {
+test('鉄槌は武器架の一本目のみ斜め。二本目や末尾の一個を壺にしない', () => {
   const g = start(valley518(), 518, '修道騎士')
   const full = Array.from({ length: 12 }, (_, i) => stack('mace-' + i, 'mace'))
   const shelves = ['D-h3', 'D-h5', 'D-h4', 'D-h0'].map((id) =>

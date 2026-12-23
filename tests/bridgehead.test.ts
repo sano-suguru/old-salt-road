@@ -9,7 +9,7 @@ import { at } from '../src/world/terrain'
 import { checkBridgehead } from '../src/world/bridgehead'
 import { parse } from '../src/save/check'
 
-test('08B　村の46体と納骨堂の4体を保ち、橋詰の横道と墓地に別の群れを置く', () => {
+test('村の46体と納骨堂の4体を保ち、橋詰の横道と墓地に別の群れを置く', () => {
   const land = valley518()
   const dead = land.actors.filter((a) => a.id.startsWith('D-dead'))
   expect(dead).toHaveLength(46)
@@ -37,7 +37,7 @@ test('08B　村の46体と納骨堂の4体を保ち、橋詰の横道と墓地�
   expect(() => checkBridgehead(land)).toThrow('横道')
 })
 
-test('板戸を破って通れる。修理した荷車で納屋前と対岸を往復できる', () => {
+test('木製ドアを破って通れる。修理した荷車で納屋前と対岸を往復できる', () => {
   const g = start(valley518(), 518, '工兵')
   const carts = g.props.filter((p) => p.kind === 'cart')
   expect(carts).toHaveLength(2)

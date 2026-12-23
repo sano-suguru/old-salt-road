@@ -6,7 +6,7 @@ import { signPrompt } from '../src/ui/clues'
 import { roadPost } from '../src/view/direction'
 
 const world = () => start(valley518(), 518, '従士')
-test('01B・06　同じ鋸屑でも、街道の位置や枝道で違うことが分かる', () => {
+test('同じ鋸屑でも、街道の位置や枝道で違うことが分かる', () => {
   const g = world()
   const landmarks = g.props.filter((b) => b.kind === 'sign' && b.id.startsWith('road-'))
   const traces = landmarks.filter((b) => !roadPost(b))
@@ -31,7 +31,7 @@ test('01B・06　同じ鋸屑でも、街道の位置や枝道で違うことが
     expect(g.notice).toBe(b.name)
   }
 })
-test('03・06　地下の暮らし、足跡、立て札には操作してから気付くことがある', () => {
+test('地下の暮らし、足跡、立て札には操作してから気付くことがある', () => {
   const g = world()
   const marks = g.props.filter((b) => b.kind === 'sign')
   const before = JSON.stringify(marks)

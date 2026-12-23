@@ -32,7 +32,7 @@ function catchAt(p: Paint, g: Game, b: Prop, k = 16, angle = 30) {
   return [eyes, red]
 }
 
-test('09A　町と葦原の杭から仕掛け、4時間の境で朱の浮きが小魚二尾に替わる', () => {
+test('町と葦原の杭から仕掛け、4時間の境で朱の浮きが小魚二尾に替わる', () => {
   const g = start(valley518(), 518, '工兵')
   const p = new Paint()
   const traps = g.props.filter((b) => b.kind === 'fish')
@@ -66,7 +66,7 @@ test('09A　町と葦原の杭から仕掛け、4時間の境で朱の浮きが�
   }
 })
 
-test.each([false, true])('09A　舟が通り過ぎると再び二尾見える（杭の前で沖へ転舵 %s）', (turn) => {
+test.each([false, true])('舟が通り過ぎると再び二尾見える（杭の前で沖へ転舵 %s）', (turn) => {
   const g = start(valley518(), 518, '工兵')
   const p = new Paint()
   const b = g.props.find((t) => t.kind === 'fish' && t.x === 1559)!

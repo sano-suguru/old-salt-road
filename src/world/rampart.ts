@@ -6,7 +6,7 @@ import { path } from './approach'
 import { InvalidLayout } from './alternative'
 import { pos, type Land, type Prop } from '../game/model'
 
-// 01C。南の軍道に張り出した門から、家並みと平行に外壁を折り返す。
+// 南の軍道に張り出した門から、家並みと平行に外壁を折り返す。
 // 道の中心線に見えない制限を付けず、実際の石の幅で車輪を止める。
 const town = centre('B')
 const gateY = town.y + 20
@@ -43,7 +43,7 @@ export function rampart(g: Land, seed: number) {
       start = next + 0.65
     }
   }
-  // 16A。門楼裏の曲がり角に伏せた元衛兵。人数と装備、他の群れの抽選は変えない。
+  // 門楼裏の曲がり角に伏せた元衛兵。人数と装備、他の群れの抽選は変えない。
   const guard = g.actors.find((a) => a.id === 'B-dead21')!
   const house = g.houses.find((h) => h.id === 'B-h0')!
   const chance = worldRoll(seed, {

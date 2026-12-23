@@ -4,7 +4,7 @@ import { writeFile, readFile } from 'node:fs/promises'
 import type { Land } from '../src/game/model'
 
 for (const seed of [518, 0])
-  test('16A　仕事場と露店の死者　種' + seed, async ({ page }, info) => {
+  test('仕事場と露店の死者　種' + seed, async ({ page }, info) => {
     test.slow()
     await page.goto('/e2e/frames.ts')
     const initial = process.env.OSR_PRIOR
@@ -70,7 +70,7 @@ for (const seed of [518, 0])
     )
   })
 
-test('16A　市の染物を調べ、盾を構えて引き返す', async ({ page }, info) => {
+test('市の染物を調べ、盾を構えて引き返す', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
   await page.goto('/')

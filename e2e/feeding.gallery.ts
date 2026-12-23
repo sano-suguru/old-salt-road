@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('08I　石橋村の墓標の間で押し返し、食事を再開する音を聞く', async ({ page }, info) => {
+test('石橋村の墓標の間で押し返し、食事を再開する音を聞く', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
   await page.goto('/')
@@ -42,7 +42,7 @@ test('08I　石橋村の墓標の間で押し返し、食事を再開する音�
     // oxlint-disable-next-line no-await-in-loop
     for (const time of times) await page.clock.fastForward(time)
   }
-  // 23刻目に食事を始め、10刻走ってから左へ曲がり、7刻で止まる。
+  // 23 tick目に食事を始め、10 tick走ってから左へ曲がり、7 tickで止まる。
   await frames(134, 134, 134, 134, 134, 100)
   expect(await read('meal')).toMatchObject({ tick: 23, feast: 120, caption: '左奥・骨を噛む' })
   await page.keyboard.down('ShiftLeft')

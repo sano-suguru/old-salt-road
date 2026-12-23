@@ -19,7 +19,7 @@ function tick(g: Game) {
   g.time = (Math.round(g.time * 5) + 4) / 5
 }
 
-test('21B　退出90tick、半径72mと視界14mへの再進入は境界を含む', () => {
+test('退出90tick、半径72mと視界14mへの再進入は境界を含む', () => {
   const edge = actor('dead-1', 80),
     outer = actor('dead-2', 80.25)
   const g = setup(edge, outer)
@@ -44,7 +44,7 @@ test('21B　退出90tick、半径72mと視界14mへの再進入は境界を含�
   expect(outer.combat?.quarry).toBeUndefined()
 })
 
-test('21B　待機・住民の帰宅・別階の鐘と帰還・接近中の復帰は、毎tickの候補再構築と一致', () => {
+test('待機・住民の帰宅・別階の鐘と帰還・接近中の復帰は、毎tickの候補再構築と一致', () => {
   const local = actor('dead-1', 30),
     distant = actor('dead-2', 120, '元衛兵', -1)
   const resident = actor('work', 110, '車大工')
@@ -75,7 +75,7 @@ test('21B　待機・住民の帰宅・別階の鐘と帰還・接近中の復�
   expect(distant.x).toBeCloseTo(distant.home.x, 0)
 })
 
-test('21B　数字のない旧個体だけは活動順の変化に従って位相を再計算する', () => {
+test('数字のない旧個体だけは活動順の変化に従って位相を再計算する', () => {
   const fixed = actor('B-dead123', 20),
     old = actor('old', 20)
   for (const index of [3, 17]) {
@@ -84,7 +84,7 @@ test('21B　数字のない旧個体だけは活動順の変化に従って位�
   }
 })
 
-test('21　地下へ逃げても死者は最後の目撃地点を捜して帰り、途中の保存で探索を繰り返さない', () => {
+test('地下へ逃げても死者は最後の目撃地点を捜して帰り、途中の保存で探索を繰り返さない', () => {
   const dead = actor('dead-1', 8)
   const g = setup(dead)
   for (let i = 0; i < 3; i++) tick(g)
@@ -108,7 +108,7 @@ test('21　地下へ逃げても死者は最後の目撃地点を捜して帰り
   }
   expect(saved).toEqual(g)
 })
-test('21B　別階では目撃地点への経路を塞いだ戸を壊さず、新たな生者も追わない', () => {
+test('別階では目撃地点への経路を塞いだ戸を壊さず、新たな生者も追わない', () => {
   const dead = actor('dead-1', 8)
   const g = setup(dead)
   for (let i = 0; i < 3; i++) tick(g)
@@ -134,7 +134,7 @@ test('21B　別階では目撃地点への経路を塞いだ戸を壊さず、�
   expect(resident.hp).toBe(60)
 })
 
-test('21A・B　近くの音では同じ候補を使い、矩形の外や別階に届く音では必ず拾い直す', () => {
+test('近くの音では同じ候補を使い、矩形の外や別階に届く音では必ず拾い直す', () => {
   const local = actor('dead-1', 30),
     edge = actor('dead-2', 80.25)
   const below = actor('dead-3', 1, '歩く死者', -1)
@@ -153,7 +153,7 @@ test('21A・B　近くの音では同じ候補を使い、矩形の外や別階�
   expect(cellar.pool).toEqual([local, below])
 })
 
-test('21A　全員が止まった後も同じ活動範囲で鐘に反応し、復帰の有無で捜索を変えない', () => {
+test('全員が止まった後も同じ活動範囲で鐘に反応し、復帰の有無で捜索を変えない', () => {
   const a = actor('dead-1', 30)
   const g = setup(a)
   tick(g)
@@ -169,7 +169,7 @@ test('21A　全員が止まった後も同じ活動範囲で鐘に反応し、�
 test.each([
   ['ワイバーン', 10],
   ['ガーゴイル', 6],
-] as const)('21C・23　経路を持たない旧記録の%sは残り距離から降下を続ける', (name, speed) => {
+] as const)('経路を持たない旧記録の%sは残り距離から降下を続ける', (name, speed) => {
   const wing = actor('wing', 3, name)
   const g = setup(wing)
   g.generatorVersion = 1
@@ -185,7 +185,7 @@ test.each([
 })
 
 test.each(['首のない軍馬', 'ワイバーン'])(
-  '21B・C　%sは確定した進路の地上の相手に一度当たり、遠くで次の狩りを始めない',
+  '%sは確定した進路の地上の相手に一度当たり、遠くで次の狩りを始めない',
   (name) => {
     // 2体とも72 m圏の外。進路に先に触れた相手で止まる。
     const attacker = actor('m2', 71.8, name)

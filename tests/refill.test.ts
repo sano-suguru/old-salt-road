@@ -17,7 +17,7 @@ function stopAtWell() {
   return { g, well, options, replace }
 }
 
-test('10・24　空の革袋を満たせない重さでも三口の袋なら26 kgに収まる', () => {
+test('空の革袋を満たせない重さでも三口の袋なら26 kgに収まる', () => {
   for (const reverse of [false, true]) {
     const { g, options } = stopAtWell()
     const empty = flask('empty'),
@@ -41,7 +41,7 @@ test('10・24　空の革袋を満たせない重さでも三口の袋なら26 k
     expect(empty.water).toBe(0)
   }
 })
-test('06・24　井戸は短押しで汚水を捨てない。明示した革袋だけの中身を替える', () => {
+test('井戸は短押しで汚水を捨てない。明示した革袋だけの中身を替える', () => {
   const { g, options, replace } = stopAtWell()
   const first = flask('a', 2, true),
     second = flask('b', 2, true)
@@ -65,7 +65,7 @@ test('06・24　井戸は短押しで汚水を捨てない。明示した革袋�
   expect(g.noises).toHaveLength(1)
   expect(parse(JSON.stringify(g)).player.items).toEqual(g.player.items)
 })
-test('06　井戸と湧水で一覧を出した後に、荷と立ち位置や作業が変わり得る', () => {
+test('井戸と湧水で一覧を出した後に、荷と立ち位置や作業が変わり得る', () => {
   const { g, well, replace } = stopAtWell()
   well.name = '湧水'
   const original = flask('a', 2, true),
@@ -88,7 +88,7 @@ test('06　井戸と湧水で一覧を出した後に、荷と立ち位置や作
   expect(g.noises).toHaveLength(0)
   expect(original).toEqual(flask('a', 2, true))
 })
-test('10　水を替えた後に重すぎるときは汚水も減らさない。川で飲用水は捨てない', () => {
+test('水を替えた後に重すぎるときは汚水も減らさない。川で飲用水は捨てない', () => {
   const { g, replace } = stopAtWell()
   const dirty = flask('a', 2, true),
     fresh = flask('b', 1)
@@ -105,7 +105,7 @@ test('10　水を替えた後に重すぎるときは汚水も減らさない。
   expect(g.noises).toHaveLength(0)
   expect(g.player.items).toEqual(before)
 })
-test('24　川では空の革袋だけに煮沸一回分をくむ。井戸では空と飲用水だけを満たす', () => {
+test('川では空の革袋だけに煮沸一回分をくむ。井戸では空と飲用水だけを満たす', () => {
   const { g, options } = stopAtWell()
   const a = flask('a', 1),
     b = flask('b'),
@@ -120,7 +120,7 @@ test('24　川では空の革袋だけに煮沸一回分をくむ。井戸では
   expect(c).toEqual(flask('c', 4))
 })
 
-test('06・10　水を入れる袋の番号か重量が変わったときも選び直す', () => {
+test('水を入れる袋の番号か重量が変わったときも選び直す', () => {
   const { g, replace, options } = stopAtWell()
   const first = flask('a', 2, true)
   const other = flask('b', 3)
@@ -145,7 +145,7 @@ test('06・10　水を入れる袋の番号か重量が変わったときも選�
   expect(g.noises).toHaveLength(2)
 })
 
-test('06・09・11　革袋を持たずに再出発したら、清水は一口飲む操作から選べる', () => {
+test('革袋を持たずに再出発したら、清水は一口飲む操作から選べる', () => {
   for (const name of ['井戸', '湧水', '台所の水甕']) {
     const { g, well, options } = stopAtWell()
     well.name = name
@@ -171,7 +171,7 @@ test('06・09・11　革袋を持たずに再出発したら、清水は一口�
   }
 })
 
-test('06・10　水の案内に、袋の有無と汚水の入れ替え、満杯、切替を反映する', () => {
+test('水の案内に、袋の有無と汚水の入れ替え、満杯、切替を反映する', () => {
   const { g, well, options } = stopAtWell()
   const bag = flask('a', 1)
   g.player.items.push(bag)

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { crateSlots, validStack } from '../src/game/catalog'
 import type { Land } from '../src/game/model'
 
-// 14・24B。通路と奥の予備の二か所を合わせて保証品を数える。
+// 通路と奥の予備の二か所を合わせて保証品を数える。
 export function checkCaches(g: Land) {
   const crates = g.props.filter((p) => p.floor === -1 && p.kind === 'crate')
   for (const [area, deep, main] of [

@@ -7,7 +7,7 @@ import { directions, roadPost, trail } from '../src/view/direction'
 import { projection } from '../src/view/projection'
 import { distance } from '../src/game/model'
 
-test('25　脇道の両端から見る矢印は、方角が同じでもそれぞれの道筋に合う', () => {
+test('脇道の両端から見る矢印は、方角が同じでもそれぞれの道筋に合う', () => {
   const g = valley518()
   const posts = g.props.filter(roadPost)
   const cuts = g.roads.slice(-8, -1)
@@ -43,7 +43,7 @@ test('25　脇道の両端から見る矢印は、方角が同じでもそれぞ
 
 const top = (positions: Float32Array) => Math.max(...positions.filter((_, i) => i % 7 === 2))
 
-test('20　道標の裏で体が隠れるときだけ上の木札を退ける。地面の目印は消さない', () => {
+test('道標の裏で体が隠れるときだけ上の木札を退ける。地面の目印は消さない', () => {
   const g = valley518()
   const post = g.props.find((b) => b.id === 'road-DA-1-sign')!
   const trace = g.props.find((b) => b.id === 'road-DA-1-trace')!

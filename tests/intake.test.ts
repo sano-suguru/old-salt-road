@@ -24,7 +24,7 @@ function wait(g: Game, n: number) {
     step(g, { x: 0, y: 0, aim: g.player, run: false, guard: false, attack: false, push: false })
 }
 
-test('08J　四日目の夜、保存を挟んで取水を止めてから30分ちょうどで開き直す', () => {
+test('四日目の夜、保存を挟んで取水を止めてから30分ちょうどで開き直す', () => {
   const g = start(valley518(), 518, '工兵'),
     snake = beast(g)
   // ほかの生物の干渉を除き、実際の固定更新で通る時刻を使う。
@@ -55,7 +55,7 @@ test('08J　四日目の夜、保存を挟んで取水を止めてから30分ち
   expect(pos(beast(reloaded))).toEqual(pos(beast(g)))
 })
 
-test('08J　二日目の昼、2250 tick経つまで加工も噴出も再開しない', () => {
+test('二日目の昼、2250 tick経つまで加工も噴出も再開しない', () => {
   const g = start(valley518(), 518, '工兵')
   const b = gate(g)
   b.stage = 0
@@ -64,7 +64,7 @@ test('08J　二日目の昼、2250 tick経つまで加工も噴出も再開し�
   expect(blowing(b, 131072.8)).toBe(true)
 })
 
-test('21B　石床で討伐し、朝に戻っても引きずり痕は坑口へ向き直らない', () => {
+test('石床で討伐し、朝に戻っても引きずり痕は坑口へ向き直らない', () => {
   const g = start(valley518(), 518, '工兵')
   const snake = beast(g)
   g.time = 21 * 3600
@@ -89,7 +89,7 @@ test('21B　石床で討伐し、朝に戻っても引きずり痕は坑口へ�
   expect(traces(run)).toEqual(before)
 })
 
-test('08J　予告の終わりと噴出直後に復帰しても、各6秒で受ける傷は一度ずつ', () => {
+test('予告の終わりと噴出直後に復帰しても、各6秒で受ける傷は一度ずつ', () => {
   const g = start(valley518(), 518, '工兵')
   g.actors = []
   g.tick = 179

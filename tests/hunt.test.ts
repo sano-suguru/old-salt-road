@@ -14,7 +14,7 @@ import { huntSigns, logBridge } from '../src/view/hunt'
 
 const valley = generate(518)
 
-test('16B　猟犬が猟師宅裏から人狼の横道、餌場、浅瀬へ歩き、丸木橋へ迂回できる', () => {
+test('猟犬が猟師宅裏から人狼の横道、餌場、浅瀬へ歩き、丸木橋へ迂回できる', () => {
   const g = valley
   expect(g.layoutSeed).toBeUndefined()
   const atBank = g.actors.find((a) => a.name === 'トロール')!
@@ -106,7 +106,7 @@ test('猟師宅の鎖、足跡、炭窯、魚止め、茂み、丸木橋を四�
   }
 })
 
-test('09A　兎は8 mから逃げ、追跡者から離れた林の茂みで止まる', () => {
+test('兎は8 mから逃げ、追跡者から離れた林の茂みで止まる', () => {
   const g = start(structuredClone(valley), 518, '弓兵')
   const a = g.actors.find((v) => v.id === 'A-hare2')!
   Object.assign(g.player, pos(a), { x: a.x + 8.01 })
@@ -129,7 +129,7 @@ test('09A　兎は8 mから逃げ、追跡者から離れた林の茂みで止�
   expect(g.props.some((b) => b.kind === 'tree' && distance(a, thicket(b)) < 0.125)).toBe(true)
 })
 
-test('08D・12　猟師宅の幅と間取りと左右を変えても鎖と靴を家具に埋めない', () => {
+test('猟師宅の幅と間取りと左右を変えても鎖と靴を家具に埋めない', () => {
   const home = valley.houses.find((h) => h.id === 'A-h2')!
   const trace = valley.props.find((b) => b.id === 'hunt-chain-trace')!
   const cases = []
@@ -190,7 +190,7 @@ test('08D・12　猟師宅の幅と間取りと左右を変えても鎖と靴を
   expect(cases).toEqual([])
 })
 
-test('08D　炉を使う位置と靴を揃えた位置から別々に短押しで選べる', () => {
+test('炉を使う位置と靴を揃えた位置から別々に短押しで選べる', () => {
   const g = start(structuredClone(valley), 518, '従士')
   for (const [x, y, name] of [
     [463.68, 463.8, '太い鎖の脇に靴が揃えてある'],

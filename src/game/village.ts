@@ -40,7 +40,7 @@ export function isThreat(a: Actor) {
   )
 }
 
-// 11A。避難後は壁越しでも12 m以内に敵が残れば引き返さない。
+// 避難後は壁越しでも12 m以内に敵が残れば引き返さない。
 // 同じ敵が休止している間、遠い家から毎tick全員を探し直さずに済む。
 const nearbyThreat = new WeakMap<Actor, number>()
 function threatened(g: Game, a: Actor) {
@@ -82,7 +82,7 @@ export function residentActions(g: Game, a: Actor) {
   const offer = offers.get(a.name)
   if (!offer || a.hp <= 0) return []
   const [take, n, give, m, story, clue] = offer
-  // 11A。品を渡さなくても話を最後まで聞ける。交換の帰り際は要点と重量を残す。
+  // 品を渡さなくても話を最後まで聞ける。交換の帰り際は要点と重量を残す。
   const talk = {
     name: '土地の話を聞く',
     run: () => notify(g, `${a.name}「${story}。${clue}」`, 180),
@@ -195,7 +195,7 @@ function resident(g: Game, a: Actor) {
   a.work ??= pos(a)
   const hour = (g.time % day) / 3600
   const far = distance(g.player, a) > 64
-  // 戦闘の後に来る。次の刻の被弾表示で避難時間を延ばさない。
+  // 戦闘の後に来る。次の tick の被弾表示で避難時間を延ばさない。
   if (a.hit === 6) a.refugeUntil = g.tick + 300
   // 遠方では新たな避難を始めず、退避済みなら安全が続いた時間だけ数える。
   if (((a.refugeUntil ?? -1) >= g.tick || (!far && g.tick % 3 === 0)) && threatened(g, a))

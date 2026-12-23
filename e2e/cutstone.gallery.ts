@@ -3,7 +3,7 @@ import { expect } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
 import type { Camera } from '../src/view/paint'
 
-test('26B　川岸と坑口で岩の切り口を四方から見て一画素分動く', async ({ page }, info) => {
+test('川岸と坑口で岩の切り口を四方から見て一画素分動く', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const out = await page.evaluate(async () => {
     const { generate } = await import('../src/world/land.ts')

@@ -37,7 +37,7 @@ function cloth(g: Game) {
   return recipes(g).find((r) => r.name.startsWith('布×3'))!
 }
 
-test('10　主手で選んだ小刀を使い、背の片手剣の最後の一振りを残す', () => {
+test('主手で選んだ小刀を使い、背の片手剣の最後の一振りを残す', () => {
   const g = kitchen()
   equip(g, 'blade')
   expect(validLoadout(g.player.items)).toBe(true)
@@ -50,7 +50,7 @@ test('10　主手で選んだ小刀を使い、背の片手剣の最後の一振
   expect(recipe.name).toContain('小刀（主手 40→39）')
 })
 
-test('10　袋の専用工具と残り回数を優先。壊れた小刀は候補にしない', () => {
+test('袋の専用工具と残り回数を優先。壊れた小刀は候補にしない', () => {
   const g = kitchen()
   swap(g)
   g.player.items.find((s) => s.id === 'blade')!.wear = 1
@@ -67,7 +67,7 @@ test('10　袋の専用工具と残り回数を優先。壊れた小刀は候補
   expect(wear(g, 'blade')).toBe(1)
 })
 
-test('10　一覧の後と作業の途中で持ち替えても別の刃物は減らさない', () => {
+test('一覧の後と作業の途中で持ち替えても別の刃物は減らさない', () => {
   const g = kitchen()
   const old = cloth(g)
   equip(g, 'blade')
@@ -83,7 +83,7 @@ test('10　一覧の後と作業の途中で持ち替えても別の刃物は減
   expect(g.player.items.some((s) => s.item === 'cloth')).toBe(false)
 })
 
-test('24B　車輪は金槌があれば先に作った木の金槌を壊さず作れる', () => {
+test('車輪は金槌があれば先に作った木の金槌を壊さず作れる', () => {
   const g = savedVillage()
   g.player.items = [
     ...kit('工兵', true),
@@ -103,7 +103,8 @@ test('24B　車輪は金槌があれば先に作った木の金槌を壊さず�
 
 for (const cart of [false, true]) {
   test(
-    '10B・24B　' + (cart ? '荷車' : '水車') + 'の修理で選んだ金槌を手放せば予備も資材も残る',
+    (cart ? '荷車' : '水車') +
+      'の修理中に選択した金槌を手放すと、予備の工具と材料を消費せずに作業を中断する',
     () => {
       const g = savedVillage()
       const b = g.props[0]!
@@ -136,7 +137,7 @@ for (const cart of [false, true]) {
   )
 }
 
-test('09A　解体の最終刻に選んだ小刀がなければ兎も予備も残る', () => {
+test('解体の最終 tick に選んだ小刀がなければ兎も予備も残る', () => {
   const g = kitchen()
   const hare = g.actors[0]!
   g.props = []
@@ -154,7 +155,7 @@ test('09A　解体の最終刻に選んだ小刀がなければ兎も予備も�
   expect(g.player.items.some((s) => s.item === 'raw')).toBe(false)
 })
 
-test('11　木壁解体の最後に手斧を持ち替えると、壁も手斧もそのまま', () => {
+test('木壁解体の最後に手斧を持ち替えると、壁も手斧もそのまま', () => {
   const g = savedVillage()
   g.player.items = [
     ...kit('工兵', true),
@@ -182,7 +183,7 @@ test('11　木壁解体の最後に手斧を持ち替えると、壁も手斧も
   expect(wear(g, 'second')).toBe(50)
 })
 
-test('10　最後の一回を使うときは破損を示し、中断や読み直しでは一切消耗しない', () => {
+test('最後の一回を使うときは破損を示し、中断や読み直しでは一切消耗しない', () => {
   const g = kitchen()
   const job = cloth(g)
   expect(job.name).toContain('片手剣（主手 1→破損）')
@@ -201,7 +202,7 @@ test('10　最後の一回を使うときは破損を示し、中断や読み直
   expect(wear(g, 'blade')).toBe(40)
 })
 
-test('10・11　床を張る最終刻だけ別の金槌にすり替えても板は残る', () => {
+test('床を張る最終 tick だけ別の金槌にすり替えても板は残る', () => {
   const g = savedVillage()
   g.player.items = [
     ...kit('工兵', true),
@@ -227,7 +228,7 @@ test('10・11　床を張る最終刻だけ別の金槌にすり替えても板�
   expect(g.props.some((p) => p.kind === 'floor')).toBe(false)
 })
 
-test('04　鐘の吊り木を断つ手斧を別の一本に替えた場合は落下しない', () => {
+test('鐘の吊り木を断つ手斧を別の一本に替えた場合は落下しない', () => {
   const g = savedVillage()
   g.player.items = [
     ...kit('工兵', true),

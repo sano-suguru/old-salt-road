@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
 import { test } from './turn'
 
-test('08C　堤の溺死者が振りかぶったときに保存し、声と字幕を読み直す', async ({ page }, info) => {
+test('堤の溺死者が振りかぶったときに保存し、声と字幕を読み直す', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
   await page.goto('/')
@@ -95,7 +95,7 @@ test('08C　堤の溺死者が振りかぶったときに保存し、声と字�
   expect(done.text).not.toContain('呻き声')
 })
 
-test('08　倒れたトロールが警告の二打目を鳴らさない', async ({ page }, info) => {
+test('倒れたトロールが警告の二打目を鳴らさない', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const result = await page.evaluate(async () => {
     const { record, encode } = await import('./record.ts')
@@ -144,7 +144,7 @@ test('08　倒れたトロールが警告の二打目を鳴らさない', async 
   expect(second).toBe(0)
 })
 
-test('07　鉄槌と同時刻に途切れた呻き声を再生せず、肉を打つ音を落とさない', async ({ page }) => {
+test('鉄槌で中断した敵の音声を再生せず、命中音は再生する', async ({ page }) => {
   await page.goto('/e2e/frames.ts')
   const heard = await page.evaluate(async () => {
     const { record } = await import('./record.ts')

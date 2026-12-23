@@ -55,7 +55,7 @@ function nextDoor(g: Land, a: Front, b: Front) {
   return pass(g, a.out, p) && pass(g, p, q) && pass(g, q, b.out)
 }
 
-// 14・16。実際の戸から求めた一段目だけ配分を変え、乱数の生値から全棟を照合する。
+// 実際の戸から求めた一段目だけ配分を変え、乱数の生値から全棟を照合する。
 export function checkCorners(g: Land, seed: number, raids: House[]) {
   const entries = frontages(g)
   const centers = new Map(raids.map((h) => [h.id[0]!, entries.find((v) => v.h === h)!]))

@@ -20,7 +20,7 @@ function setup(name: string) {
   return { g, a, offer, drop }
 }
 
-test('11A　同じ重量の足元のパンを別の袋で渡さない。選び直せば成立し、保存しても一度だけ', () => {
+test('同じ重量の足元のパンを別の袋で渡さない。選び直せば成立し、保存しても一度だけ', () => {
   const { g, a, offer, drop } = setup('渡守')
   const first = drop('left', 'bread')
   const shown = offer()
@@ -43,7 +43,7 @@ test('11A　同じ重量の足元のパンを別の袋で渡さない。選び�
   expect(after.player.items.find((s) => s.item === 'rope')?.count).toBe(2)
 })
 
-test('11A　同じ袋と同じ期限でも、別の束を渡さない', () => {
+test('同じ袋と同じ期限でも、別の束を渡さない', () => {
   const { g, a, offer, drop } = setup('渡守')
   const bag = drop('first', 'bread')
   const shown = offer()
@@ -54,7 +54,7 @@ test('11A　同じ袋と同じ期限でも、別の束を渡さない', () => {
   expect(bag.items[0]?.id).toBe('second')
 })
 
-test('11A　板の受け渡しで同じ三枚でも各束の枚数が変わったら車輪を受け取らない', () => {
+test('板の受け渡しで同じ三枚でも各束の枚数が変わったら車輪を受け取らない', () => {
   const { g, a, offer, drop } = setup('車大工')
   const left = drop('left', 'plank', 2).items[0]!
   const right = drop('right', 'plank').items[0]!
@@ -70,7 +70,7 @@ test('11A　板の受け渡しで同じ三枚でも各束の枚数が変わっ�
   expect(a.traded).toBe(0)
 })
 
-test('11A　焼き魚の同じ束で一尾が期限を迎えても、新しい一尾を勝手に渡さない', () => {
+test('焼き魚の同じ束で一尾が期限を迎えても、新しい一尾を勝手に渡さない', () => {
   const { g, a, offer } = setup('炭焼き')
   const fish = { ...stack('fish', 'cooked', 2), expires: [g.time + 1, g.time + 30] }
   g.player.items.push(fish)
@@ -85,7 +85,7 @@ test('11A　焼き魚の同じ束で一尾が期限を迎えても、新しい�
   expect(g.player.items.find((s) => s.item === 'cooked')?.expires).toEqual([g.time])
 })
 
-test('11A　使わない予備が傷んでも渡すパンが変わらなければ交換できる', () => {
+test('使わない予備が傷んでも渡すパンが変わらなければ交換できる', () => {
   const { g, a, offer } = setup('渡守')
   const bread = stack('bread', 'bread')
   const roast = { ...stack('roast', 'roast'), expires: [g.time + 1] }
@@ -104,7 +104,7 @@ for (const [meal, item, ticks] of [
   ['焼き魚', 'fish', 180],
   ['パン', 'flour', 240],
 ] as const)
-  test('09A　「' + meal + '」を選ぶ間に足元の食材が傷んだら選び直す', () => {
+  test('「' + meal + '」を選ぶ間に足元の食材が傷んだら選び直す', () => {
     const { g, drop } = setup('渡守')
     const h: Prop = {
       ...g.spawn,

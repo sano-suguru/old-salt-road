@@ -4,7 +4,7 @@ import { barrier, blocked, nearby } from './space'
 import { worldRoll } from './random'
 import { damageVersion } from './version'
 
-// 12〜14。通常の家では戸は中央の通り向き。裏口の先にある別の通りには広げない。
+// 通常の家では戸は中央の通り向き。裏口の先にある別の通りには広げない。
 export type Site = [name: string, x: number, y: number]
 const street = (y: number) => y - Math.sign(y) * 8
 

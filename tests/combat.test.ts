@@ -230,7 +230,7 @@ test('トロールが食べるのは地面の魚1尾だけ', () => {
   expect(copy.props.map((p) => p.items[0]!.count)).toEqual([2, 1])
 })
 const foes = ['歩く死者', '元衛兵', '走る死者', '這う死者', ...ecology.species.map((s) => s.name)]
-// 27節。全試行を終えたときだけ、実測した損傷と判定理由を1組1行で残す。
+// 全試行を終えたときだけ、実測した損傷と判定理由を1組1行で残す。
 const conditions = ['正面', '側面', '遮蔽', '消耗']
 const results: string[][] = []
 afterAll(() => {

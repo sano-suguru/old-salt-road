@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('24補 夜道で松明を登録し、使った一本と予備を床で選び直す', async ({ page }, info) => {
+test('夜道で松明を登録し、使った一本と予備を床で選び直す', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.addInitScript(() =>
     localStorage.setItem('road-settings', JSON.stringify({ scale: 150 })),

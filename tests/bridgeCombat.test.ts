@@ -41,7 +41,7 @@ function replay(fps: number) {
   return log
 }
 
-test('C01　橋詰の戸への命中、破壊、消耗、死者からの被弾が画面の更新頻度で変わらない', () => {
+test('橋詰の戸への命中、破壊、消耗、死者からの被弾が画面の更新頻度で変わらない', () => {
   const base = replay(30)
   expect(base.map(([tick, hp, life, , wear]) => [tick, hp, life, wear])).toEqual([
     [11, 25, 100, 49],
@@ -77,7 +77,7 @@ function exchange(g: Game, names: string[]) {
   }
 }
 for (const job of ['従士', '弓兵', '工兵', '修道騎士'] as const)
-  test('C03　橋詰で盾、手斧、短弓、鉄槌を持ち替える ' + job, () => {
+  test('橋詰で盾、手斧、短弓、鉄槌を持ち替える ' + job, () => {
     for (const name of ['sword', 'axe', 'bow', 'mace']) {
       const { g, gate, walker } = bridge(job)
       const p = g.player

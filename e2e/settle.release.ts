@@ -3,15 +3,15 @@ import { expect } from '@playwright/test'
 import { test } from './turn'
 import type { Game } from '../src/game/model'
 
-// 02。配布版の開始画面から生活を整える。地図や身体を直接書き換えない。
+// 配布版の開始画面から生活を整える。地図や身体を直接書き換えない。
 const visits = process.env.OSR_SETTLE ? ['従士', '弓兵', '工兵', '修道騎士'] : []
 const trips = visits.map((job) => ({ job, dawn: false }))
 if (process.env.OSR_DAWN) trips.push({ job: '従士', dawn: true })
 for (const { job, dawn } of trips) {
   test(
     dawn
-      ? '02・09 従士が石橋村で寝具を決め、二度食事して朝を迎える'
-      : '02 ' + job + 'が革袋を満たし、戸締まりして一食と予備の布を確保する',
+      ? '従士が石橋村で寝具を決め、二度食事して朝を迎える'
+      : job + 'が革袋を満たし、戸締まりして一食と予備の布を確保する',
     async ({ page, turn }, info) => {
       if (dawn) test.setTimeout(process.env.OSR_TURNS ? 3600000 : 1200000)
       else test.slow()

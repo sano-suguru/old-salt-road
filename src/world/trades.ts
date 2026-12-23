@@ -1,6 +1,6 @@
 import type { Land, Prop } from '../game/model'
 
-// 03・14。通りでは物の名前だけが見え、調べると同じ仕事場でも店や倉の被害が読み取れる。
+// 通りでは物の名前だけが見え、調べると同じ仕事場でも店や倉の被害が読み取れる。
 export const scenes = {
   drill: {
     name: '稽古場の的板',

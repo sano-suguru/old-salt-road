@@ -35,7 +35,7 @@ test('三案とも二本の渡河路を保つ', () => {
 test.each([
   ['石橋', 560, 1510],
   ['浅瀬', 562, 1540],
-] as const)('16　%sの片岸だけ塞いでも、別の渡河路で回り込んで合格しない', (name, x, y) => {
+] as const)('%sの片岸だけ塞いでも、別の渡河路で回り込んで合格しない', (name, x, y) => {
   const g = valley518()
   g.props.push({
     ...at(x, y),
@@ -51,7 +51,7 @@ test.each([
   expect(() => parish().collect(g, [], 0, new Set())).toThrow(name)
 })
 
-test('G02　完成後に鍵番の棚が使えない、鍵が別の台にある、鍵と錠がともに消えた場合を検出する', () => {
+test('完成後に鍵番の棚が使えない、鍵が別の台にある、鍵と錠がともに消えた場合を検出する', () => {
   const g = valley518()
   const part = (id: string) => g.props.find((p) => p.id === 'D-' + id)!
   const shelf = part('keeper'),
@@ -72,7 +72,7 @@ test('G02　完成後に鍵番の棚が使えない、鍵が別の台にある�
   expect(() => checkKeys(g)).toThrow('予備庫の錠')
 })
 
-test('14　無傷の塔には奥の元衛兵だけを残し、二体を同じ砦の空室に振り分ける', () => {
+test('無傷の塔には奥の元衛兵だけを残し、二体を同じ砦の空室に振り分ける', () => {
   const g = valley518()
   const rooms = new Set<string>()
   for (const [id, name] of [
@@ -96,7 +96,7 @@ test('14　無傷の塔には奥の元衛兵だけを残し、二体を同じ砦
   expect(rooms.size).toBe(3)
 })
 
-test('16A　荷物のID重複、井戸とリンゴの地域ごとの不足を検出する', () => {
+test('荷物のID重複、井戸とリンゴの地域ごとの不足を検出する', () => {
   const g = valley518()
   const owner = g.actors.find((a) => a.items.length)!
   const shelf = g.props.find((p) => p.items.length)!

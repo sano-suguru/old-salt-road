@@ -1,7 +1,7 @@
 import { test } from './turn'
 import { expect } from '@playwright/test'
 
-test('11　井戸から農家を経て納屋へ歩き、運んだ板を置いた格子に床を敷く', async ({
+test('井戸から農家を経て納屋へ歩き、運んだ板を置いた格子に床を敷く', async ({
   page,
   turn,
 }, info) => {

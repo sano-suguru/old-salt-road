@@ -16,7 +16,7 @@ type Pose = {
   data: Float32Array<ArrayBuffer>
 }
 
-// 19C。足元を投影して揃えた後、位置・向き・姿が完全に等しい場合に限り
+// 足元を投影して揃えた後、位置・向き・姿が完全に等しい場合に限り
 // 手・目・兜と接地影の面を斜面補正ごと再利用する。装備・予告・被弾・伏せは毎回組む。
 export class Ranks {
   private poses = new WeakMap<Actor, Pose>()

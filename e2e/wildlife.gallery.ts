@@ -17,7 +17,7 @@ const test = base.extend<object, { valley: Page }>({
   ],
 })
 for (const place of scenes)
-  test('26A ' + place, async ({ valley: page }, info) => {
+  test(place, async ({ valley: page }, info) => {
     const photos = await page.evaluate(async (scene) => {
       const { replay } = await import('./wildlife.ts')
       const { readPixels } = await import('./frames.ts')
@@ -27,7 +27,7 @@ for (const place of scenes)
       const show =
         (loaded: boolean): Parameters<typeof replay>[1] =>
         (g, label, eye, angle) => {
-          // 試験開始前の負傷に付いた血痕だけは22Bの一時効果。門と鐘では設定で非表示にする。
+          // テスト前に発生した血痕はロード後に復元されないため、門と鐘のテストでは非表示にする。
           const blood = scene !== 'gate' && scene !== 'bell'
           draw(g, { blood, x: eye.x, y: eye.y, angle, k: 24, alpha: 0, low: true })
           const pixels = readPixels(gl, 640, 360),

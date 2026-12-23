@@ -3,7 +3,7 @@ import { writeFile } from 'node:fs/promises'
 import { test } from './turn'
 import ecology from '../data/ecology.json' with { type: 'json' }
 
-test('20A　砦で降下予告中に振り向くと羽音の左右が字幕とともに変わる', async ({ page }, info) => {
+test('砦で降下予告中に振り向くと羽音の左右が字幕とともに変わる', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
   await page.addInitScript(() => {
@@ -119,9 +119,7 @@ test('20A　砦で降下予告中に振り向くと羽音の左右が字幕と�
   expect(last).toBeLessThan(-3)
 })
 
-test('25　人型四種と怪物十二種の予告音を録音し、消音中の方向字幕と照合する', async ({
-  page,
-}, info) => {
+test('人型四種と怪物十二種の予告音を録音し、消音中の方向字幕と照合する', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const roster = [
     '歩く死者',

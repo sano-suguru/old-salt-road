@@ -4,7 +4,7 @@ import { InvalidLayout } from './alternative'
 import { barrier, blocked, nearby } from './space'
 import { path } from './approach'
 
-// 13。幹線と境界は共通。詰所の裏から橋、南の納屋から浅瀬、堰で途切れる東岸の三案。
+// 幹線と境界は共通。詰所の裏から橋、南の納屋から浅瀬、堰で途切れる東岸の三案。
 const plans = [
   {
     name: '河岸道',

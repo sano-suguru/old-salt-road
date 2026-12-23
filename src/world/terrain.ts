@@ -8,7 +8,7 @@ export const shoals = [
   { x: 2550, width: 4.1, depth: 4.9 },
 ] as const
 
-// 08H。塀が途切れたところにも、石塀の中心を結ぶ墓地の境を使う。
+// 塀が途切れたところにも、石塀の中心を結ぶ墓地の境を使う。
 export const churchyard = { west: 580, east: 593, north: 1480.5, south: 1489.2 }
 export function inChurchyard(p: Pos) {
   return (

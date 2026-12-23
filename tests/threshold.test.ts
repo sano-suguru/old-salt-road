@@ -10,7 +10,7 @@ import { valley518 } from './valleyFixture'
 import { inside } from '../src/world/space'
 import { visit, through, furnishing } from './threshold'
 
-it('25　全棟の表と裏から入り、鍵番の棚から予備庫、地下の両端を往復する', () => {
+it('全棟の表と裏から入り、鍵番の棚から予備庫、地下の両端を往復する', () => {
   const g = start(valley518(), 518, '従士')
   const entries = new Set<string>()
   const record = (label: string) => entries.add(label)
@@ -41,7 +41,7 @@ it('25　全棟の表と裏から入り、鍵番の棚から予備庫、地下�
   expect(JSON.stringify(parse(saved)) === saved).toBe(true)
 })
 
-it('19A　地上12か所と地下12か所で、最後の一段を指したとき表示中の階に戻る', () => {
+it('地上12か所と地下12か所で、最後の一段を指したとき表示中の階に戻る', () => {
   const g = start(valley518(), 518, '従士')
   const entries = g.props.filter((b) => b.kind === 'stairs')
   expect(entries).toHaveLength(24)

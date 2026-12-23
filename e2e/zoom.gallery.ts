@@ -65,9 +65,7 @@ async function edges(page: Page) {
   return { width, height, cssWidth, cssHeight, ratio }
 }
 
-test('P02　Chromiumのページ倍率を変更して四隅と余白を実際にクリックする', async ({
-  baseURL,
-}, info) => {
+test('Chromiumのページ倍率を変更して四隅と余白を実際にクリックする', async ({ baseURL }, info) => {
   // Chromiumのタブ倍率は1段で1.2倍。検査専用の空のプロファイルだけに指定する。
   const profile = info.outputPath('browser')
   await mkdir(profile + '/Default', { recursive: true })

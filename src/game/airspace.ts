@@ -6,7 +6,7 @@ import { elevation, postHeight, roofSections, wallTop } from './roofline'
 import { blocked, gap, intercept, isChannel, nearby } from '../world/space'
 import { distance, pos, type Land, type Pos, type Prop } from './model'
 
-// 07C、21C。切り取って表示中の屋根も残す。地上の家の屋根と増築した屋根は別管理。
+// 表示上カットした屋根も遮蔽判定に使う。既存の屋根と増築した屋根を分けて扱う。
 export { covered }
 export function openGround(g: Land, p: Pos, radius: number) {
   return !blocked(g, p, radius) && !covered(g, p)

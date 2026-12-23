@@ -58,7 +58,7 @@ function detach() {
   return g
 }
 
-it('B01 二本の支柱を順に壊すと0.8秒後に一度だけ落下し、箱を同じIDのまま退避', () => {
+it('二本の支柱を順に壊すと0.8秒後に一度だけ落下し、箱を同じIDのまま退避', () => {
   const g = site()
   const roof = prop(g, 'roof', 0, 0)
   const a = prop(g, 'post', -0.5, -0.5)
@@ -118,7 +118,7 @@ it('建設位置から1.5 mの資材を束から消費し、最後に工具と�
   expect(g.props.at(-1)?.kind).toBe('wall')
   expect(preview(g, 'roof', at, 0).b.supports).toEqual([g.props.at(-1)?.id])
 })
-it('11　運んだ板2枚を置いた格子で床を敷き、完成した床だけを保存する', () => {
+it('運んだ板2枚を置いた格子で床を敷き、完成した床だけを保存する', () => {
   const g = site()
   const p = g.player
   equip(g, 'start-mallet')
@@ -395,7 +395,7 @@ it('空箱だけを回して移す。作業中の預け入れや保存で中身�
   expect(parse(JSON.stringify(g)).props.filter((p) => p.id === box.id)).toEqual([box])
 })
 
-it('06・11　屋根だけに支持点を添え、寝具、炉、木箱の費用と所要時間を確定前に示す', () => {
+it('屋根だけに支持点を添え、寝具、炉、木箱の費用と所要時間を確定前に示す', () => {
   const g = site()
   const floor = prop(g, 'floor', 1.5, 0.5)
   g.player.x += 0.5

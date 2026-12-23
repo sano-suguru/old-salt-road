@@ -14,7 +14,7 @@ export type Contact = Pos & {
   roof?: Prop
 }
 
-// 22B。一度確定した命中を記録する。保存する足跡・物資や音の伝播から独立。
+// 命中エフェクトはセーブ対象の足跡やアイテム、音の伝播から独立して扱う。
 export const history = new WeakMap<Game, Contact[]>()
 const empty: readonly Contact[] = []
 export function contacts(g: Game): readonly Contact[] {

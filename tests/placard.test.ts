@@ -4,7 +4,7 @@ import { Paint, cream } from '../src/view/paint'
 import { hidesBoard, placard } from '../src/view/placard'
 import { valley518 } from './valleyFixture'
 
-test('03・09A・11A　立て札には五種の印。手前に来た時だけ札を下げ、構えを見せる', () => {
+test('立て札には五種の印。手前に来た時だけ札を下げ、構えを見せる', () => {
   const p = new Paint()
   const notes = valley518().props.filter((b) => b.kind === 'sign' && b.id.endsWith('-note'))
   expect(notes.map((b) => b.id).toSorted()).toEqual([
@@ -52,7 +52,7 @@ test('03・09A・11A　立て札には五種の印。手前に来た時だけ札
   expect(marks.size).toBe(5)
 })
 
-test('03・20　門楼と見張り塔は重なる上層を外し、石床までを残す', () => {
+test('門楼と見張り塔は重なる上層を外し、石床までを残す', () => {
   const p = new Paint()
   const high = valley518().houses.filter((h) => h.name === '門楼' || h.name === '塔')
   expect(high).toHaveLength(8)

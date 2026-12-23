@@ -1,6 +1,6 @@
 import type { Pos, Prop } from './model'
 
-// 08J。ふいごの口を基準に、通行検査・損傷・白い予告を同じ帯へ置く。
+// ふいごの口を基準に、通行検査・損傷・白い予告を同じ帯へ置く。
 export const vent = { half: 0.6, offset: 0.5, length: 3, period: 180, warning: 30, burst: 30 }
 export function inSteam(p: Pos, b: Pos) {
   return (

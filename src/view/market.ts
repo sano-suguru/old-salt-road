@@ -3,7 +3,7 @@ import { region, type Prop } from '../game/model'
 import { type Paint, beam, cream, dark, iron, oak, wood, tone } from './paint'
 import { mat, noise } from './palette'
 
-// 16A。荷を持って通り抜けられる低い仕事跡。軒下は通路の奥行きに合わせる。
+// 荷を持って通り抜けられる低い仕事跡。軒下は通路の奥行きに合わせる。
 export function yardTrace(p: Paint, b: Prop) {
   const { x, y } = b
   const job = b.id.split('-')[1]

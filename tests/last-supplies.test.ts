@@ -33,7 +33,7 @@ function source(g: Game, kind: 'scrap' | 'log') {
 
 const counts = (g: Game) => g.player.items.slice(2).map((s) => [s.item, s.count])
 
-test('11・24B　再出発直後に鉄片2と丸太1。読み直して同じ場所で二日後に一回分だけ補充', () => {
+test('再出発直後に鉄片2と丸太1。読み直して同じ場所で二日後に一回分だけ補充', () => {
   const g = startOver()
   for (const k of ['scrap', 'log'] as const) {
     const b = source(g, k)
@@ -72,7 +72,7 @@ test('11・24B　再出発直後に鉄片2と丸太1。読み直して同じ場�
   expect(harvestHint(read, trunk)).toContain('12日目')
 })
 
-test('24B　二日間は空でも、床を敷けない倒木と廃材の位置、隣の石との差を残す', () => {
+test('二日間は空でも、床を敷けない倒木と廃材の位置、隣の石との差を残す', () => {
   const g = startOver()
   const p = new Paint()
   function draw(b: Game['props'][number]) {
@@ -101,7 +101,7 @@ test('24B　二日間は空でも、床を敷けない倒木と廃材の位置�
   }
 })
 
-test('24B　林の倒木から入口へ回り、素手で製材台を直して板二束を受け取る', () => {
+test('林の倒木から入口へ回り、素手で製材台を直して板二束を受け取る', () => {
   const g = startOver()
   // 運搬だけを切り分けて個体を除外。戸を開ける操作と加工時間は通常どおり。
   g.actors = []

@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 import { test } from './turn'
 import { projection } from '../src/view/projection'
 
-test('04・09 施療棟の簡易寝台で眠り、横向きに移してもう一度休む', async ({ page }, info) => {
+test('施療棟の簡易寝台で眠り、横向きに移してもう一度休む', async ({ page }, info) => {
   const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
   const key = (name: string) => page.keyboard.press(name)
   const frame = () => page.clock.fastForward(135)

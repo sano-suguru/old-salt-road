@@ -49,7 +49,7 @@ function yard() {
 for (const angle of [30, 120, 210, 300])
   for (const k of [12, 16, 24])
     test(
-      'V01　' + angle + '度 ' + k + 'px/m　柱の左、中央、右に短弓を放つ',
+      angle + '度 ' + k + 'px/mで柱の両側と中央を短弓で狙い、照準の表示と当たり判定を照合する',
       async ({ page }, info) => {
         const g = yard()
         const click = (name: string) =>
@@ -131,7 +131,7 @@ for (const angle of [30, 120, 210, 300])
           await click('書き出す')
           const data: Game = JSON.parse(await readFile(await (await download).path(), 'utf8'))
           const across = 4 * Math.tan(data.player.angle)
-          // 実際に送った整数座標から、19Cの注視点の丸めを一度だけ適用。
+          // 実際に送った整数座標から、カメラの中心座標を一度だけ丸める。
           const u = x / 2 - 320,
             v = y / 2 - 180
           const target = pr.unproject(

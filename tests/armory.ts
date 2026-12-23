@@ -6,7 +6,7 @@ import { start } from '../src/game/simulation'
 import { reach } from '../src/ui/interact'
 import { move } from '../src/world/space'
 
-// 24A節。地域だけの一致や、人型が持っている武器は数えない。
+// 地域だけの一致や、人型が持っている武器は数えない。
 const sources: Record<string, string> = {
   knife: 'D　農家の台所',
   sword: 'D　詰所',

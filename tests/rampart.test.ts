@@ -28,7 +28,7 @@ function site() {
   return { g, gate, latch, cart, board }
 }
 
-test('01C 荷車は閉門中の近道を抜けられず、歩いて閂を引いた後は荷を積んだまま通れる', () => {
+test('荷車は閉門中の近道を抜けられず、歩いて閂を引いた後は荷を積んだまま通れる', () => {
   const { g, gate, latch, cart, board } = site()
   const p = g.player
   const north = (steps: number) => {
@@ -90,7 +90,7 @@ test('01C 荷車は閉門中の近道を抜けられず、歩いて閂を引い�
   expect(loaded.props.find((b) => b.id === cart.id)?.items).toEqual(cart.items)
 })
 
-test('16A 歩行口と城壁の欠落、門楼に伏せた元衛兵、旧版の抜け道を区別する', () => {
+test('歩行口と城壁の欠落、門楼に伏せた元衛兵、旧版の抜け道を区別する', () => {
   const g = start(valley518(), 518, '従士')
   const guard = g.actors.find((a) => a.id === 'B-dead21')!
   expect(guard.name).toBe('元衛兵')
@@ -113,7 +113,7 @@ test('16A 歩行口と城壁の欠落、門楼に伏せた元衛兵、旧版の�
   expect(blocked(old, at(1469, 394), 0.9)).toBe(false)
 })
 
-test('01C 閉じた城門は視線を遮り、開いた軍道では死者も内側まで追ってくる', () => {
+test('閉じた城門は視線を遮り、開いた軍道では死者も内側まで追ってくる', () => {
   const g = start(valley518(), 518, '従士')
   const gate = g.props.find((b) => b.kind === 'door' && b.name === '城門')!
   const walker = g.actors.find((a) => a.id === 'B-dead0')!

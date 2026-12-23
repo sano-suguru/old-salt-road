@@ -37,7 +37,7 @@ function setup(kind: 'boat' | 'cart') {
   }
   return { game, v, frame }
 }
-it('10B 雨の夜にも操船者の両手が櫂をつかみ、停止時には曳き波が消える', () => {
+it('雨の夜にも操船者の両手が櫂をつかみ、停止時には曳き波が消える', () => {
   const { game, v, frame } = setup('boat')
   const before = structuredClone(v)
   for (const t of [0, 0.25, 0.5, 0.75]) {

@@ -22,7 +22,7 @@ for (const id of ['AB', 'BC']) {
     return { g, x, y, cart, walker }
   }
 
-  test('01B ' + id + 'の両側から歩いて越え、追う死者も狭路を通れる', () => {
+  test(id + 'の両側から歩いて越え、追う死者も狭路を通れる', () => {
     for (const dir of [-1, 1]) {
       const { g, x, y, walker } = pass()
       Object.assign(g.player, at(x - 2 * dir, y))
@@ -42,7 +42,7 @@ for (const id of ['AB', 'BC']) {
       expect((walker.x - x) * dir).toBeGreaterThan(1)
     }
   })
-  test('10B ' + id + 'の中央と両脇で荷車を止め、後ろへ引ける', () => {
+  test(id + 'の中央と両脇で荷車を止め、後ろへ引ける', () => {
     const { g, x, y, cart } = pass()
     g.player.items = []
     cart.hp = 60
@@ -67,7 +67,7 @@ for (const id of ['AB', 'BC']) {
         expect(g.player.ride).toBeUndefined()
       }
   })
-  test('16A ' + id + 'の道標で積荷の迂回先を示し、岩が抜け落ちたら生成を止める', () => {
+  test(id + 'の道標で積荷の迂回先を示し、岩が抜け落ちたら生成を止める', () => {
     const g = valley518()
     expect(g.props.find((b) => b.id === key + 'sign')!.name).toContain(
       id === 'AB' ? '荷車は町へ' : '荷車は葦原へ',

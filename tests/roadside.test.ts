@@ -12,7 +12,7 @@ const g = generate(518)
 const cuts = g.roads.slice(-8, -1)
 const find = (id: string) => g.props.find((p) => p.id === id)!
 
-test('01B　七街道の寄り道には徒歩なら通れる隙間か浅瀬があり、両側の道標を読める', () => {
+test('七街道の寄り道には徒歩なら通れる隙間か浅瀬があり、両側の道標を読める', () => {
   expect(g.layoutSeed).toBeUndefined()
   for (const [i, { ends }] of design.roads.entries()) {
     const [a, b] = cuts[i]!.points
@@ -100,7 +100,7 @@ test('運鉱道の曲がり角では木箱・石垣を道の外側へ寄せて�
   }
 }, 30000)
 
-test('01B・16A　閉門のまま七街道を往復し、どの一本を抜いても全地域から他の五地域へ歩ける', () => {
+test('閉門のまま七街道を往復し、どの一本を抜いても全地域から他の五地域へ歩ける', () => {
   const open = connections(g)
   for (const { ends } of design.roads) {
     const key = ends.join('')
@@ -110,7 +110,7 @@ test('01B・16A　閉門のまま七街道を往復し、どの一本を抜い�
   }
 })
 
-test('16A　境界を閂で塞いだ街道は接続に数えず、二本目を抜くと村が孤立する', () => {
+test('境界を閂で塞いだ街道は接続に数えず、二本目を抜くと村が孤立する', () => {
   const barrier = {
     ...g.props.find((b) => b.kind === 'door' && b.name === '城門')!,
     id: 'blocked',
@@ -128,7 +128,7 @@ test('16A　境界を閂で塞いだ街道は接続に数えず、二本目を�
 })
 
 test.runIf(process.env.OSR_ROADS === '1')(
-  '16A　荷車を村から五つの街道で往復させて戻す',
+  '荷車を村から五つの街道で往復させて戻す',
   async () => {
     const { haul } = await import('./traffic')
     haul(g)
@@ -137,7 +137,7 @@ test.runIf(process.env.OSR_ROADS === '1')(
 )
 
 test.runIf(process.env.OSR_ROADS === '1')(
-  '16A　七街道の境界を歩く死者が両側から越え、追跡を切って戻る',
+  '七街道の境界を歩く死者が両側から越え、追跡を切って戻る',
   async () => {
     const { pursuit } = await import('./traffic')
     pursuit(g)
@@ -146,7 +146,7 @@ test.runIf(process.env.OSR_ROADS === '1')(
 )
 
 test.runIf(process.env.OSR_ROADS === '1')(
-  '16A　街道の死者が見張る九つの道端で、往復の歩き方と捜索数を比べる',
+  '街道の死者が見張る九つの道端で、往復の歩き方と捜索数を比べる',
   async () => {
     const { passBy } = await import('./traffic')
     passBy(g)

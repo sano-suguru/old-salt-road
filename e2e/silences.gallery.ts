@@ -1,9 +1,7 @@
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('21B・22B　石橋村で死者の振りかぶりを見て保存し、読み直して一撃を受ける', async ({
-  page,
-}, info) => {
+test('石橋村で死者の振りかぶりを見て保存し、読み直して一撃を受ける', async ({ page }, info) => {
   const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()

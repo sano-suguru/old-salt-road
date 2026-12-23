@@ -5,8 +5,8 @@ import { test } from './turn'
 for (const route of ['石橋', '浅瀬', '街道']) {
   const title =
     route === '街道'
-      ? '01C 石橋で鐘楼を見つけ、町へ向かう街道から振り返る'
-      : '13 ' + route + 'から鐘楼を見つけ、前庭を抜けて正門へ'
+      ? '石橋で鐘楼を見つけ、町へ向かう街道から振り返る'
+      : route + 'から鐘楼を見つけ、前庭を抜けて正門へ'
   test(title, async ({ page }, info) => {
     await page.goto('/e2e/frames.ts')
     const shots = await page.evaluate(async (path) => {

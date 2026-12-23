@@ -4,7 +4,7 @@ import { rainHeight } from '../world/rain'
 import type { Paint } from './paint'
 import { cosB, sinB } from './projection'
 
-// 20B。粒の中心で手前度を求める。発生順を同じ深度の識別子に使い、描画回数には依存させない。
+// 粒の中心で手前度を求める。発生順を同じ深度の識別子に使い、描画回数には依存させない。
 // 通常の雨の範囲では一度用意した一時領域を毎フレーム使い回す。
 export class AirOrder {
   private order: number[] = []

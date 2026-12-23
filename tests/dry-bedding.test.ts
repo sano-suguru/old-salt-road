@@ -58,7 +58,7 @@ function shelter(outside = false) {
 }
 
 test.each([false, true])(
-  '09・23 屋根の境から一時間休む。雨と夜の冷えを寝具の位置で判定（屋外の寝具 %s）',
+  '屋根の境から一時間休む。雨と夜の冷えを寝具の位置で判定（屋外の寝具 %s）',
   (outside) => {
     const { g, p, sleep } = shelter(outside)
     g.weather = '雨'
@@ -77,7 +77,7 @@ test.each([false, true])(
 )
 
 test.each([false, true])(
-  '09・23 休息途中の保存から再開。寝床と手元の松明が同じ屋根に入る（旧記録 %s）',
+  '休息途中の保存から再開。寝床と手元の松明が同じ屋根に入る（旧記録 %s）',
   (legacy) => {
     const { g, p, sleep } = shelter()
     p.items = [{ ...stack(uid(g), 'torch'), slot: 'off', litUntil: g.time + 100 }]
@@ -93,7 +93,7 @@ test.each([false, true])(
 )
 
 test.each([false, true])(
-  '09・11B 炉の縁から2 m。寝具側に届く暖だけで乾き、消火で起きる（寝具側 %s）',
+  '炉の縁から2 m。寝具側に届く暖だけで乾き、消火で起きる（寝具側 %s）',
   (near) => {
     const { g, p, bed, sleep } = shelter()
     const h: Prop = {
@@ -120,7 +120,7 @@ test.each([false, true])(
 )
 
 test.each([false, true])(
-  '09 寝具と起きる場所の両方を警戒。12 mちょうどでも敵に気づく（寝具側 %s）',
+  '寝具と起きる場所の両方を警戒。12 mちょうどでも敵に気づく（寝具側 %s）',
   (near) => {
     const { g, p, bed, sleep } = shelter()
     const actor = {
@@ -152,7 +152,7 @@ test.each([false, true])(
   },
 )
 
-test('09　住人が寝台に立つ間は寝つけない。休息中に寝具を失ってもその場で起きる', () => {
+test('住人が寝台に立つ間は寝つけない。休息中に寝具を失ってもその場で起きる', () => {
   const { g, p, bed, sleep } = shelter()
   const actor = {
     ...pos(bed),
@@ -176,7 +176,7 @@ test('09　住人が寝台に立つ間は寝つけない。休息中に寝具を
   expect(p.restBed).toBeUndefined()
 })
 
-test('10B　荷車を放してから休む。旧記録で両方続いていた場合も荷車は勝手に放さない', () => {
+test('荷車を放してから休む。旧記録で両方続いていた場合も荷車は勝手に放さない', () => {
   const { g, p, bed, sleep } = shelter()
   p.items = kit('工兵', true)
   const cart: Prop = {
@@ -210,7 +210,7 @@ test('10B　荷車を放してから休む。旧記録で両方続いていた�
   expect(p.rest).toBe(4500)
 })
 
-test('10B　舟の上では桟橋へ案内。乗船前に開いた一覧を使っても眠らない', () => {
+test('舟の上では桟橋へ案内。乗船前に開いた一覧を使っても眠らない', () => {
   const { g, p, bed } = shelter()
   const rest = actions(g, bed)[0]!
   const boat: Prop = {
@@ -232,7 +232,7 @@ test('10B　舟の上では桟橋へ案内。乗船前に開いた一覧を使�
   expect(p.ride).toBe(boat.id)
 })
 
-test('09・20C　屋根から外へ出した寝床では、消えた松明の煙も寝台の足元から上がる', () => {
+test('屋根から外へ出した寝床では、消えた松明の煙も寝台の足元から上がる', () => {
   const { g, p, bed, sleep } = shelter(true)
   p.items = [{ ...stack(uid(g), 'torch'), slot: 'off', litUntil: g.time + 100 }]
   sleep()
@@ -250,7 +250,7 @@ test('09・20C　屋根から外へ出した寝床では、消えた松明の煙
 })
 
 test.each([false, true])(
-  '09・24補　松明を点けるときと消すとき、寝床の足元が雨の下なら火がつかない（屋外の寝具 %s）',
+  '松明を点けるときと消すとき、寝床の足元が雨の下なら火がつかない（屋外の寝具 %s）',
   (outside) => {
     const { g, p, bed, sleep } = shelter(outside)
     const id = uid(g)
@@ -275,7 +275,7 @@ test.each([false, true])(
 )
 
 test.each(['時間切れ', '自分で消す', '外す'])(
-  '09・23・24補　本人の松明が消えたら、保存を挟んでも一度だけ目が覚める（%s）',
+  '本人の松明が消えたら、保存を挟んでも一度だけ目が覚める（%s）',
   (how) => {
     const { g, p, sleep } = shelter()
     const id = uid(g)
@@ -310,7 +310,7 @@ test.each(['時間切れ', '自分で消す', '外す'])(
   },
 )
 
-test('09・20B　移設した横長の寝台では、中心に屋根があっても足元の火が雨に当たる', () => {
+test('移設した横長の寝台では、中心に屋根があっても足元の火が雨に当たる', () => {
   const { g, p, bed, sleep } = shelter()
   Object.assign(bed, { w: 1.8, h: 1.1 })
   invalidate(g)
@@ -329,7 +329,7 @@ test('09・20B　移設した横長の寝台では、中心に屋根があって
   })
 })
 
-test('09　別の場所の炉が消えても、暖が届く火が残れば寝具で休息を続ける', () => {
+test('別の場所の炉が消えても、暖が届く火が残れば寝具で休息を続ける', () => {
   const { g, p, bed, sleep } = shelter()
   const hearth: Prop = {
     ...pos(bed),

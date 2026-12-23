@@ -150,7 +150,7 @@ function escape(stored: string, load: 'leave' | 'take' | 'lighter', path: 'road'
   return { g, grams, corner, shield, arrival: g.tick }
 }
 
-test('28　石橋を渡って斧で戸を破り、音に寄る群れを抜けて盾と物資を持ち帰る', () => {
+test('石橋を渡って斧で戸を破り、音に寄る群れを抜けて盾と物資を持ち帰る', () => {
   const g = start(valley518(), 518, '工兵')
   crossBridge(g)
   breach(g)

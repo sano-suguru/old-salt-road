@@ -28,7 +28,7 @@ function walk(g: Game, n: number, x = 0, y = 0) {
   for (let i = 0; i < n; i++) step(g, input)
 }
 
-test('10B　荷車を車大工へ押す。押し手が届かない位置でも車体を止め、後退する', () => {
+test('荷車を車大工へ押す。押し手が届かない位置でも車体を止め、後退する', () => {
   const { g, b, a } = scene(1.65)
   const from = pos(b)
   walk(g, 30, 1)
@@ -44,7 +44,7 @@ test('10B　荷車を車大工へ押す。押し手が届かない位置でも�
   expect(b.items[0]?.count).toBe(4)
 })
 
-test('10B　1刻の両端は通れても車輪の移動中に肩をかすめたら止まる', () => {
+test('1 tickの両端は通れても車輪の移動中に肩をかすめたら止まる', () => {
   const { g, b, a } = scene(0.0275, 0.9999)
   const from = pos(b)
   expect(distance(a, b)).toBeGreaterThan(1)
@@ -56,7 +56,7 @@ test('10B　1刻の両端は通れても車輪の移動中に肩をかすめた�
   expect(distance(b, from)).toBeCloseTo(0.055)
 })
 
-test('10B　倒した相手、別の階の人、上空の翼、鬼火には進路を塞がれない', () => {
+test('死亡した敵、別の階のNPC、上空の敵、発光オブジェクトは荷車の通行を妨げない', () => {
   const { g, b, a } = scene(1.05)
   const from = pos(b)
   g.actors = [
@@ -69,7 +69,7 @@ test('10B　倒した相手、別の階の人、上空の翼、鬼火には進�
   expect(distance(from, b)).toBeCloseTo(0.055)
 })
 
-test('10B　押しながら軍馬に近づくと体格の分だけ早く止まり、突進は車輪に一度当たる', () => {
+test('押しながら軍馬に近づくと体格の分だけ早く止まり、突進は車輪に一度当たる', () => {
   const { g, b, a } = scene(1.6, 0, '首のない軍馬')
   for (let i = 0; i < 12; i++) drive(g, 1, 0, false)
   expect(distance(a, b)).toBeCloseTo(1.325)
@@ -84,7 +84,7 @@ test('10B　押しながら軍馬に近づくと体格の分だけ早く止ま�
   expect(h).toEqual(g)
 })
 
-test('10B　すでに荷台と重なる保存でも、離れる方向だけ退ける', () => {
+test('すでに荷台と重なる保存でも、離れる方向だけ退ける', () => {
   const game = scene(0.2)
   const g = parse(JSON.stringify(game.g))
   const b = g.props.find((t) => t.id === g.player.ride)!
@@ -97,7 +97,7 @@ test('10B　すでに荷台と重なる保存でも、離れる方向だけ退�
   expect(b.items).toEqual(game.b.items)
 })
 
-test('10B　正面から襲う死者は動かない荷車の脇を回って押し手に届く', () => {
+test('正面から襲う死者は動かない荷車の脇を回って押し手に届く', () => {
   const { g, b, a } = scene(2.6, 0, '歩く死者')
   Object.assign(a, { combat: { quarry: g.player.id }, target: pos(g.player), search: 180 })
   let closest = Infinity
@@ -111,7 +111,7 @@ test('10B　正面から襲う死者は動かない荷車の脇を回って押�
   expect(g.player.hp).toBeLessThan(hp)
 })
 
-test('10B　車と死者が正面から近づく。同じ速さで追われてもその一歩から後退できる', () => {
+test('車と死者が正面から近づく。同じ速さで追われてもその一歩から後退できる', () => {
   const { g, b, a } = scene(2.6, 0, '歩く死者')
   Object.assign(a, { combat: { quarry: g.player.id }, target: pos(g.player), search: 180 })
   const from = pos(b)
@@ -143,7 +143,7 @@ test('10B　車と死者が正面から近づく。同じ速さで追われて�
   expect(b.items[0]?.count).toBe(4)
 })
 
-test('10B　朝の通い道に荷車がある間は車大工が立ち止まり、空けば仕事場に戻る', () => {
+test('朝の通い道に荷車がある間は車大工が立ち止まり、空けば仕事場に戻る', () => {
   const g = start(valley518(), 518, '修道騎士')
   const b = g.props.find((t) => t.kind === 'cart' && t.x > 1000)!
   const a = g.actors.find((t) => t.name === '車大工')!

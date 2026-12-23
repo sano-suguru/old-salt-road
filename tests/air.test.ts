@@ -8,7 +8,7 @@ import { valley518 } from './valleyFixture'
 
 const camera = { x: 510, y: 1510, angle: 30, k: 16, low: false, alpha: 0 }
 
-test('20B 雨と火の間に入る煙と同じ深さの2粒を、回転中も共通の順で描く', () => {
+test('雨と火の間に入る煙と同じ深さの2粒を、回転中も共通の順で描く', () => {
   const air = new Paint(),
     order = new AirOrder()
   for (const angle of [30, 120, 210, 300]) {
@@ -24,7 +24,7 @@ test('20B 雨と火の間に入る煙と同じ深さの2粒を、回転中も共
   }
 })
 
-test('20C 戸の陰と切り取った天井の上では煙を消す', () => {
+test('戸の陰と切り取った天井の上では煙を消す', () => {
   const g = start(valley518(), 518, '従士')
   const door = g.props.find((b) => b.kind === 'door' && b.x === 511 && b.y === 1505.5)!
   const oven = { x: door.x, y: door.y - 0.6, floor: door.floor }
@@ -37,7 +37,7 @@ test('20C 戸の陰と切り取った天井の上では煙を消す', () => {
   expect(clearAir(g, oven, oven.x, oven.y, 1)).toBe(true)
 })
 
-test('20D 手の位置を動かしても松明は12コマ。芯の根元と光源は握りに追従', () => {
+test('手の位置を動かしても松明は12コマ。芯の根元と光源は握りに追従', () => {
   const p = new Paint(),
     air = new Paint()
   p.air = air
@@ -58,7 +58,7 @@ test('20D 手の位置を動かしても松明は12コマ。芯の根元と光�
   expect(sample(1 / 12, 8.1)).not.toEqual(phase)
 })
 
-test('20D 石の目地から明るい縁までの五段、点滅軽減では光量を固定する', () => {
+test('石の目地から明るい縁までの五段、点滅軽減では光量を固定する', () => {
   const data = palette()
   const tones = new Set<number>()
   for (let i = 0; i < size * size; i++) tones.add(data[(mat.stone * size * size + i) * 4]!)

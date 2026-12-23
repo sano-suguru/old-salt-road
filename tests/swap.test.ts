@@ -30,7 +30,7 @@ function archer(shield = 'shield') {
   return g
 }
 
-test('06・10　弓を背から抜くとき小刀を袋にしまい、空いた背に木盾を移す', () => {
+test('弓を背から抜くとき小刀を袋にしまい、空いた背に木盾を移す', () => {
   const g = archer()
   const before = structuredClone(g.player.items)
   const preview = outfit(g, 'start-bow')
@@ -52,7 +52,7 @@ test('06・10　弓を背から抜くとき小刀を袋にしまい、空いた�
   expect(g.player.items).toEqual(before)
 })
 
-test('06・24A　小盾が破損していても袋の最終枠は使える。空きなしなら構えも装備も変えない', () => {
+test('小盾が破損していても袋の最終枠は使える。空きなしなら構えも装備も変えない', () => {
   const g = archer('buckler')
   const items = g.player.items
   const guard = items.find((s) => s.id === 'guard')!
@@ -81,7 +81,7 @@ test('06・24A　小盾が破損していても袋の最終枠は使える。空
   expect(validLoadout(g.player.items)).toBe(true)
 })
 
-test('10　片手剣と木盾はどちらも袋に入らない。盾なしの交換では元の主手が背に戻る', () => {
+test('片手剣と木盾はどちらも袋に入らない。盾なしの交換では元の主手が背に戻る', () => {
   const g = archer()
   const p = g.player
   p.items = p.items.map((s) =>
@@ -100,7 +100,7 @@ test('10　片手剣と木盾はどちらも袋に入らない。盾なしの交
   expect(other.player.items.find((s) => s.slot === 'back')?.item).toBe('knife')
 })
 
-test('10A　同名の二本目を補修。中断、手放した場合、持ち替えで別の一本に移らない', () => {
+test('同名の二本目を補修。中断、手放した場合、持ち替えで別の一本に移らない', () => {
   const g = archer()
   const p = g.player
   p.items.find((s) => s.item === 'knife')!.wear = 20
@@ -133,7 +133,7 @@ test('10A　同名の二本目を補修。中断、手放した場合、持ち�
   expect(p.items.find((s) => s.item === 'whetstone')).toBeUndefined()
 })
 
-test('10　大物は盾と交換して背負えない。片手剣は盾を抜いても主手に残る', () => {
+test('大物は盾と交換して背負えない。片手剣は盾を抜いても主手に残る', () => {
   const g = archer()
   const p = g.player
   p.items = [
@@ -151,7 +151,7 @@ test('10　大物は盾と交換して背負えない。片手剣は盾を抜い
   expect(validLoadout(p.items)).toBe(true)
 })
 
-test('06A・10　手が塞がる品の名前と、長物を掛けられない背を示す', () => {
+test('手が塞がる品の名前と、長物を掛けられない背を示す', () => {
   const g = savedVillage()
   const p = g.player
   p.items = [...kit('弓兵'), stack('light', 'torch')]
@@ -174,7 +174,7 @@ test('06A・10　手が塞がる品の名前と、長物を掛けられない背
   expect(p.items.find((s) => s.slot === 'hand')?.item).toBe('knife')
 })
 
-test('06A　棚に預ける、持ち帰る、足元に置く操作を通知でも区別する', () => {
+test('棚に預ける、持ち帰る、足元に置く操作を通知でも区別する', () => {
   const g = savedVillage()
   const shelf = g.props[0]!
   transfer(g, 'start-shield', shelf)

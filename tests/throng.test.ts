@@ -6,7 +6,7 @@ import { barrier, inside, move } from '../src/world/space'
 import { at } from '../src/world/terrain'
 import { valley518 } from './valleyFixture'
 
-test('14　工房と坑夫宅の割れ戸。室内の三体の向かいに一体だけ見え、角の四体も通りへ出られる', () => {
+test('工房と坑夫宅の割れ戸。室内の三体の向かいに一体だけ見え、角の四体も通りへ出られる', () => {
   const g = valley518()
   const workshop = at(2518, 538)
   const door = at(2518, 526.2)
@@ -25,7 +25,7 @@ test('14　工房と坑夫宅の割れ戸。室内の三体の向かいに一体
   }
 })
 
-test('14　砦の脇道だけに二人を分け、衛兵の矢と室内の一体を残す', () => {
+test('砦の脇道だけに二人を分け、衛兵の矢と室内の一体を残す', () => {
   const g = valley518()
   const group = (id: string) => {
     const h = g.houses.find((v) => v.id === id)!
@@ -73,14 +73,14 @@ function pass(run: boolean) {
   return { first, all: [...chase] }
 }
 
-test('08　炭焼き林の小屋を西から通る。歩けば気付かれず、走ると壁の裏に続いて室内からも追われる', () => {
+test('炭焼き林の小屋を西から通る。歩けば気付かれず、走ると壁の裏に続いて室内からも追われる', () => {
   expect(pass(false)).toEqual({ first: [], all: [] })
   const sprint = pass(true)
   expect(sprint.first.toSorted()).toEqual(['A-dead6', 'A-dead8'])
   expect(sprint.all.toSorted()).toEqual(['A-dead20', 'A-dead23', 'A-dead6', 'A-dead8'])
 })
 
-test('23　版13で元の大通りにいた死者は、読み直しても脇道に移されない', () => {
+test('版13で元の大通りにいた死者は、読み直しても脇道に移されない', () => {
   const game = start(valley518(), 518, '従士')
   const crawl = game.actors.find((a) => a.id === 'B-dead4')!
   // 版13・種518の作業場前。今の生成で選ばれる軒からは100m以上離れている。
@@ -115,7 +115,7 @@ function barn(north: boolean) {
   return { g, back: { ...walk, x: 1, guard: true } }
 }
 
-test('08　井戸から納屋へ直進すると農家からも囲まれ、盾を構えて退いても被弾する', () => {
+test('井戸から納屋へ直進すると農家からも囲まれ、盾を構えて退いても被弾する', () => {
   const { g, back } = barn(false)
   expect(g.actors.find((a) => a.id === 'D-dead7')!.windup).toBeGreaterThan(0)
   for (let n = 0; n < 60; n++) step(g, back)
@@ -124,7 +124,7 @@ test('08　井戸から納屋へ直進すると農家からも囲まれ、盾を
   expect(g.player.x).toBeLessThan(480)
 })
 
-test('08・23　井戸から道の北へ寄って納屋へ近づき、追われた所で保存して盾を構えて引き返せる', () => {
+test('井戸から道の北へ寄って納屋へ近づき、追われた所で保存して盾を構えて引き返せる', () => {
   const { g, back } = barn(true)
   const again = parse(JSON.stringify(g))
   for (const world of [g, again]) for (let n = 0; n < 60; n++) step(world, back)

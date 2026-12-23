@@ -75,7 +75,7 @@ export function tumble(t: number) {
 }
 
 export function fallen(p: Paint, g: Game, a: Actor, x: number, y: number) {
-  // 死亡を記録した刻の終わりには世界時計が0.8秒進んでいる。
+  // 死亡を記録した tick の終わりには世界時計が0.8秒進んでいる。
   const ticks = a.diedAt === undefined ? 60 : Math.round((g.time - a.diedAt) / 0.8) - 1
   const t = Math.max(0, ticks) / 30
   const angle = a.angle

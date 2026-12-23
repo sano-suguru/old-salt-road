@@ -9,10 +9,10 @@ import { vergeVersion } from './version'
 
 export type Verge = { trace: Prop; shelter: Prop; flank: number }
 
-// 16A。街道の人型のうち、先に各道で二人分ずつを荷箱の番に回す。
+// 街道の人型のうち、先に各道で二人分ずつを荷箱の番に回す。
 export const firstTraveller = (population: number) => Math.ceil(population * 0.78)
 
-// 12・14。道端の庇や荷車に寄った運び手。荷箱のない場所から選ぶ。
+// 道端の庇や荷車に寄った運び手。荷箱のない場所から選ぶ。
 // 庇の両脇で道の中心線と逆側の路肩を空ける。最後の4点は木の多い場所の予備。
 const places = [
   [3.5, 3.7],

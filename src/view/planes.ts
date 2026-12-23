@@ -1,7 +1,7 @@
 import { layers as bodyLayers } from './slices'
 import { size, mat } from './palette'
 
-// 20。地形の配列の後ろを使う。小物用の層は等寸で、使う矩形だけを転送する。
+// 地形の配列の後ろを使う。小物用の層は等寸で、使う矩形だけを転送する。
 // 画素のない部分は上面も影も捨てる。側面は露出した矩形を別にまとめる。
 export const base = Object.keys(mat).length
 // 最初の配列だけに共通素材を置き、追加分では家具のための8層だけを確保する。

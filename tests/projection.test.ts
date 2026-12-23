@@ -57,7 +57,7 @@ test.each([
   [120, '西南西'],
   [210, '南南東'],
   [300, '東北東'],
-] as const)('06・19A　方位 %i° の地図で %s の矢印は画面奥の移動と重なる', (angle, name) => {
+] as const)('方位 %i° の地図で %s の矢印は画面奥の移動と重なる', (angle, name) => {
   const guide = mapHeading(angle)
   expect(guide.name).toBe(name)
   for (const scale of [12, 16, 24]) {

@@ -52,7 +52,7 @@ function rebuild(g: Game, b: Prop) {
   expect(g.props.includes(supply)).toBe(false)
 }
 
-test('11B　教会の搬入口と農家の表戸。取り外した戸板は読込後も同じ枠へ、破壊後は新しい板戸へ', () => {
+test('教会と農家で外したドアはロード後も再設置でき、破壊したドアは新規に作成する', () => {
   let g = engineer()
   const bar = g.props.find((p) => p.id === 'D-bar')!
   Object.assign(g.player, pos(bar))
@@ -75,7 +75,7 @@ test('11B　教会の搬入口と農家の表戸。取り外した戸板は読�
   }
 })
 
-test('11B　石柱の端、枠にはみ出す石壁、別の戸や途中で置かれた荷物は戸板で埋めない', () => {
+test('石柱の端、枠にはみ出す石壁、別の戸や途中で置かれた荷物は戸板で埋めない', () => {
   const g = engineer()
   const b = g.props.find((p) => p.id === 'D-hatch')!
   const side = g.props.find((p) => p.id === 'D-hatch-side-601.5')!
@@ -117,7 +117,7 @@ test('11B　石柱の端、枠にはみ出す石壁、別の戸や途中で置�
   expect(nearby(g, b, 0).filter((p) => p.kind === 'bag')).toHaveLength(2)
 })
 
-test('11B　内室の仕切りと外壁を両方建て直せる。教会の雨樋と水車小屋の堰もそのまま残る', () => {
+test('内室の仕切りと外壁を両方建て直せる。教会の雨樋と水車小屋の堰もそのまま残る', () => {
   const g = engineer()
   g.actors = []
   g.player.items = g.player.items.filter((s) => s.item !== 'nail')

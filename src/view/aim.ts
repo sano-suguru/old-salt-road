@@ -27,7 +27,7 @@ export function lookAhead(pr: View, cursor: Point | null) {
   return { x: v.x * factor, y: v.y * factor }
 }
 
-// 07C。同じ平行視線上では、胴を通る水平面が高いほど手前にある。
+// 同じ平行視線上では、胴を通る水平面が高いほど手前にある。
 // 胴の中心への自動補正をせず、射撃と同じ線分で射手からの遮蔽を調べる。
 export function pick(
   g: Game,

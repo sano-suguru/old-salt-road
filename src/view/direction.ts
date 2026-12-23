@@ -5,7 +5,7 @@ export function roadPost(b: Prop) {
   return b.kind === 'sign' && b.id.startsWith('road-') && b.id.endsWith('-sign')
 }
 
-// 01B。主道と脇道はどちらも「北」と刻まれることがある。
+// メインルートと分岐路に同じ方角が表示される場合がある。
 // 道標の位置から直線を引くと枝道の向きがずれるので、保存された道の両端で測る。
 export function trail(roads: Land['roads'], post: Prop) {
   for (const { cart, points } of roads) {
@@ -40,7 +40,7 @@ export function bearing(from: Pos, to: Pos, angle: number) {
   return { heading: side + depth, pan: x / Math.max(1.5, d) }
 }
 
-// 06・19A。北が上の紙に、画面の一番奥へ進む入力を写す。
+// 画面の奥へ進む入力を、北を上にしたマップの座標へ変換する。
 // 四つの視点では、縦横のうち長い成分を先に読むと十六方位で最寄りの名になる。
 export function mapHeading(angle: number) {
   const { x, y } = projection(angle, 1).unproject(0, -1, 0)

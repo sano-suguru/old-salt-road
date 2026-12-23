@@ -46,7 +46,7 @@ function town() {
   return { g, cart, gate }
 }
 
-test('10B・11A　車大工と主人公が荷車を挟まず、保存後も荷ごと退いてから閉まる', () => {
+test('車大工と主人公が荷車を挟まず、保存後も荷ごと退いてから閉まる', () => {
   const { g, cart, gate } = town()
   Object.assign(cart, { stage: 1, hp: 60 })
   cart.items.push(stack('tools', 'nail', 2))
@@ -80,7 +80,7 @@ test('10B・11A　車大工と主人公が荷車を挟まず、保存後も荷�
   }
 })
 
-test('11A　歩く死者を倒すまで表戸の閉鎖を繰り返さない', () => {
+test('歩く死者を倒すまで表戸の閉鎖を繰り返さない', () => {
   const { g, gate } = town()
   const stranger = {
     ...pos(gate),
@@ -134,7 +134,7 @@ function furnished(id: string, house: string, side: number) {
   return { g, a, box }
 }
 for (const [id, house] of lodging) {
-  test('11A　' + house + ' 木箱の脇を通り、保存後も施錠して翌朝仕事場へ戻る', () => {
+  test(house + ' 木箱の脇を通り、保存後も施錠して翌朝仕事場へ戻る', () => {
     const { g, a, box } = furnished(id, house, house === 'F-h0' ? -1 : 1)
     for (let t = 0; t < 78; t++) {
       walk(g, 1)
@@ -153,7 +153,7 @@ for (const [id, house] of lodging) {
     expect(distance(b, b.work!)).toBeLessThan(0.1)
   })
 }
-test('11A　通れない補強戸に向かって足踏みせず、遠方でも通り抜けない', () => {
+test('通れない補強戸に向かって足踏みせず、遠方でも通り抜けない', () => {
   const { g, a } = furnished('E-resident', 'E-h0', 1)
   const gate = g.props.find((b) => b.house === 'E-h0' && b.name === '板戸')!
   Object.assign(gate, { reinforced: true, barred: true, open: false })
@@ -170,7 +170,7 @@ test('11A　通れない補強戸に向かって足踏みせず、遠方でも�
   expect(distance(a, a.home)).toBeLessThan(0.1)
 })
 
-test('09・11B　窓枠を挟む時だけ寝具を使わず、直前と読込後の帰還先を守る', () => {
+test('窓枠を挟む時だけ寝具を使わず、直前と読込後の帰還先を守る', () => {
   const old = full.props.find((b) => b.house === 'D-h0' && b.kind === 'bed')!
   const g = start(
     structuredClone({
@@ -225,7 +225,7 @@ test('09・11B　窓枠を挟む時だけ寝具を使わず、直前と読込後
   expect(loaded.player.rest).toBeGreaterThan(0)
 })
 
-test('09　家の外でも窓を挟まなければ休息と帰還先の指定ができる', () => {
+test('家の外でも窓を挟まなければ休息と帰還先の指定ができる', () => {
   const g = savedVillage()
   const bed = {
     ...g.props[0]!,
@@ -252,7 +252,7 @@ function park() {
   return { g, cart, materials, at }
 }
 
-test('10B・11　車輪が回らない隙間には戸も木箱も置かず、退いてから建てる', () => {
+test('車輪が回らない隙間には戸も木箱も置かず、退いてから建てる', () => {
   const { g, cart, materials, at } = park()
   const proposed = preview(g, 'door', at, 3)
   expect(gap(cart, proposed.b)).toBeCloseTo(0.76)
@@ -268,7 +268,7 @@ test('10B・11　車輪が回らない隙間には戸も木箱も置かず、退
   expect(blocked(g, cart, cartRadius)).toBe(false)
 })
 
-test('10B・11B　建て直しを終える前に荷車が来たら材料を残し、故障中も塞がない', () => {
+test('建て直しを終える前に荷車が来たら材料を残し、故障中も塞がない', () => {
   const { g, cart, materials, at } = park()
   const panel = preview(g, 'door', at, 3).b
   Object.assign(panel, { id: 'damaged', hp: 0 })
@@ -298,7 +298,7 @@ test('10B・11B　建て直しを終える前に荷車が来たら材料を残�
   expect(blocked(g, cart, cartRadius)).toBe(false)
 })
 
-test('10B・11B　崩落で木箱を移すとき、荷車の退路を残す次の床へ送る', () => {
+test('崩落で木箱を移すとき、荷車の退路を残す次の床へ送る', () => {
   const { g, cart, at, materials } = park()
   g.player.y -= 2
   materials.items = []

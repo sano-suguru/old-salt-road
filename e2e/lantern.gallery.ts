@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('03・20　井戸の灯具と桟橋の灯り、日暮れから夜明けまで', async ({ page }, info) => {
+test('井戸の灯具と桟橋の灯り、日暮れから夜明けまで', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const scenes = await page.evaluate(async () => {
     const { valley518 } = await import('../tests/valleyFixture.ts')
@@ -89,7 +89,7 @@ test('03・20　井戸の灯具と桟橋の灯り、日暮れから夜明けま�
     Object.assign(g.player, { x: boat.x, y: boat.y, ride: boat.id })
     boat.stage = 1
     shots.push(take('bow', 23, '霧'))
-    // P06と同じ位置に井戸の灯具を一つ移し、岸辺で鏡像が欠けないかを確認する。
+    // 井戸の照明を水辺へ移し、水面の反射が欠けないことを確認する。
     relocate(g, torch, { x: boat.x - 1.25, y: boat.y - 1.5, floor: 0 })
     shots.push(take('jetty', 23, '霧'))
     return shots

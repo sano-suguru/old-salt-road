@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 import { test } from './turn'
 import { writeFile } from 'node:fs/promises'
 
-test('16A　軍馬のいる西門で石垣の切れ目を歩いて抜ける', async ({ page }, info) => {
+test('軍馬のいる西門で石垣の切れ目を歩いて抜ける', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const result = await page.evaluate(async () => {
     const { valley518 } = await import('../tests/valleyFixture.ts')
@@ -41,7 +41,7 @@ test('16A　軍馬のいる西門で石垣の切れ目を歩いて抜ける', as
       }
       paths.push({ x: p.x, y: p.y, hp: p.hp, horse: [horse.x, horse.y] })
     }
-    // 西から街道を走り、蹄が地面を掻いた同じ刻を四方から見る。
+    // 西から街道を走り、蹄が地面を掻いた同じ tick を四方から見る。
     const g = start(valley518(), 518, '工兵'),
       p = g.player,
       horse = g.actors.find((a) => a.id === 'm2')!

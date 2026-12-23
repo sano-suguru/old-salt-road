@@ -99,7 +99,7 @@ function stock(g: Land, area: string, seed: number, box: Prop) {
   }
 }
 
-// 14・24B。止血用の布は手前。作業の道具を一つだけ奥へ回し、銅山と水門の
+// 止血用の布は手前。作業の道具を一つだけ奥へ回し、銅山と水門の
 // 修理に使う金槌と縄は今までの箱とIDを保つ。新しい一束は奥の積荷と重ねない。
 function kits(cache: Prop, store: Prop, spec: Store) {
   for (const [slot, item] of ['clean', 'mallet', 'rope'].entries()) {

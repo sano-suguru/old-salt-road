@@ -1,9 +1,7 @@
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('02・09 農家で横になり、視点を回して寝具と荷物、起きる操作を確かめる', async ({
-  page,
-}, info) => {
+test('農家で横になり、視点を回して寝具と荷物、起きる操作を確かめる', async ({ page }, info) => {
   await page.clock.install()
   await page.goto('/')
   const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()

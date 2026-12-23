@@ -7,7 +7,7 @@ import { Paint } from '../src/view/paint'
 import * as woodland from '../src/view/woodland'
 import { valley518 } from './valleyFixture'
 
-test('G01　全地域の収納候補を逆転し草を減らしても家、鍵、個体、物資のIDと位置が同じ', () => {
+test('全地域の収納候補を逆転し草を減らしても家、鍵、個体、物資のIDと位置が同じ', () => {
   const furnish = interiors.furnish
   const reversed = vi.spyOn(interiors, 'furnish').mockImplementation((...args) => {
     const room = furnish(...args)

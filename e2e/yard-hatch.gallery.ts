@@ -2,7 +2,7 @@ import { test } from './turn'
 import { expect } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
 
-test('20　搬入口の階段と内角で四方向三倍率、手前の板戸と石壁に人物が埋まらない', async ({
+test('搬入口の階段と内角で四方向三倍率、手前の木製ドアと石壁に人物が埋まらない', async ({
   page,
 }, info) => {
   await page.goto('/e2e/frames.ts')

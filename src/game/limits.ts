@@ -1,7 +1,7 @@
 import ecology from '../../data/ecology.json'
 import { distance, type Game, type Actor } from './model'
 
-// 21B・22節の上限は描画フレームと独立。計測値は確定した世界や保存に入れない。
+// 描画フレームに依存せず、tick ごとに処理量を制限する。計測値はゲーム状態やセーブに含めない。
 export const nodeLimit = 1500
 const sightLimit = ecology.timing.extraSightChecksPerTick
 type Load = {

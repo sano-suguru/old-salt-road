@@ -10,8 +10,7 @@
       "hp": 72,
       "speedMps": 2.1,
       "focus": "人の視認、次に新しい死体",
-      "exit": "塀を越える追跡をやめる",
-      "section": "08A"
+      "exit": "塀を越える追跡をやめる"
     },
     {
       "id": "charger",
@@ -22,8 +21,7 @@
       "hp": 130,
       "speedMps": 1.8,
       "focus": "聞こえた音",
-      "exit": "最初の衝突で停止する",
-      "section": "08A"
+      "exit": "最初の衝突で停止する"
     },
     {
       "id": "giant",
@@ -34,8 +32,7 @@
       "hp": 180,
       "speedMps": 1.2,
       "focus": "視認中の人、次に格子の小鐘",
-      "exit": "幅1.6 m未満へ進まない",
-      "section": "08A"
+      "exit": "幅1.6 m未満へ進まない"
     },
     {
       "id": "drowned",
@@ -46,8 +43,7 @@
       "hp": 52,
       "speedMps": 1.5,
       "focus": "水音と水際の人",
-      "exit": "舟は掴まない",
-      "section": "08C"
+      "exit": "舟は掴まない"
     },
     {
       "id": "hound",
@@ -58,8 +54,7 @@
       "hp": 30,
       "speedMps": 3.1,
       "focus": "人、兎、夜の人狼",
-      "exit": "トロールのいる岸で回り込む",
-      "section": "08C"
+      "exit": "トロールのいる岸で回り込む"
     },
     {
       "id": "armour",
@@ -70,8 +65,7 @@
       "hp": 115,
       "speedMps": 1.35,
       "focus": "門内の地上の侵入者",
-      "exit": "門外へ追わない",
-      "section": "08C"
+      "exit": "門外へ追わない"
     },
     {
       "id": "wolf",
@@ -82,8 +76,7 @@
       "hp": 94,
       "speedMps": 3.3,
       "focus": "夜に人と兎を追う",
-      "exit": "犬の声か耐久28以下で退避",
-      "section": "08D"
+      "exit": "犬の声か耐久28以下で退避"
     },
     {
       "id": "troll",
@@ -94,8 +87,7 @@
       "hp": 155,
       "speedMps": 1.6,
       "focus": "侵入者への警告と地面の魚",
-      "exit": "耐久45以下で浅瀬へ",
-      "section": "08D"
+      "exit": "耐久45以下で浅瀬へ"
     },
     {
       "id": "wyvern",
@@ -106,8 +98,7 @@
       "hp": 200,
       "speedMps": 8,
       "focus": "巣、露天の死体、生者",
-      "exit": "被弾後に離陸",
-      "section": "08E"
+      "exit": "被弾後に離陸"
     },
     {
       "id": "gargoyle",
@@ -118,8 +109,7 @@
       "hp": 62,
       "speedMps": 1.3,
       "focus": "夜の通行人",
-      "exit": "軍馬の予告で柱へ",
-      "section": "08E"
+      "exit": "軍馬の予告で柱へ"
     },
     {
       "id": "basilisk",
@@ -130,8 +120,7 @@
       "hp": 86,
       "speedMps": 1.2,
       "focus": "近くの生者",
-      "exit": "熱源が移れば歩く",
-      "section": "08F"
+      "exit": "熱源が移れば歩く"
     },
     {
       "id": "kelpie",
@@ -142,8 +131,7 @@
       "hp": 90,
       "speedMps": 3.5,
       "focus": "水際の人",
-      "exit": "溺死者が浮くと退避",
-      "section": "08F"
+      "exit": "溺死者が浮くと退避"
     }
   ],
   "actors": [

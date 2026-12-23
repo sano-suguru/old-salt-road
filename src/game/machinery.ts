@@ -1,7 +1,7 @@
 import type { Land, Prop } from './model'
 import { ticksPerHour } from './sky'
 
-// 01C・24B。作中10分。保存済みの完成時刻から投入時のtickを復元する。
+// ロード後も加工の進捗を維持するため、完了予定時刻から開始時の tick を復元する。
 export const processTime = 600
 export const processTicks = (processTime * ticksPerHour) / 3600
 export const motorPeriod = 60
@@ -20,7 +20,7 @@ export function facilities(g: Land) {
   return data.facilities
 }
 
-// 01C。巻き上げ場は上下に一つずつ。旧版で相手の座標を持たない箱も含める。
+// 巻き上げ場は上下に一つずつ。旧版で相手の座標を持たない箱も含める。
 export const liftSeconds = 300
 export const liftGrams = 40000
 export function otherLanding(g: Land, box: Prop) {

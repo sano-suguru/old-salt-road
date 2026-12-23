@@ -15,7 +15,7 @@ function yard() {
   return g
 }
 
-test('02 音を立てず接近する死者の歩み。30/60/120 fpsでAI・音履歴・字幕が一致する', () => {
+test('音を立てず接近する死者の歩み。30/60/120 fpsでAI・音履歴・字幕が一致する', () => {
   const control = yard()
   const input = {
     x: 0,
@@ -49,7 +49,7 @@ test('02 音を立てず接近する死者の歩み。30/60/120 fpsでAI・音�
   expect(run(4)).toEqual(heard)
 })
 
-test('06・08 消音中に振り向く。閉じた戸、静止、別階、姿勢、死亡、読込と予告を優先', () => {
+test('消音中に振り向く。閉じた戸、静止、別階、姿勢、死亡、読込と予告を優先', () => {
   const g = yard()
   const a = g.actors[0]!
   a.moving = true
@@ -102,7 +102,7 @@ test('06・08 消音中に振り向く。閉じた戸、静止、別階、姿勢
   expect(g.noises).toHaveLength(1)
 })
 
-test('21 150体が動いても同時に調べる足音は三つ、単独の音は一つ。軍馬の蹄と構えを区別する', () => {
+test('150体が動いても同時に調べる足音は三つ、単独の音は一つ。軍馬の蹄と構えを区別する', () => {
   const g = yard()
   const a = g.actors[0]!
   a.moving = true
@@ -128,7 +128,7 @@ test('21 150体が動いても同時に調べる足音は三つ、単独の音�
   expect(g.noises).toEqual([])
 })
 
-test('02 元衛兵の具足、走る死者の駆け足。攻撃が始まったら足音を新たに加えない', () => {
+test('元衛兵の具足、走る死者の駆け足。攻撃が始まったら足音を新たに加えない', () => {
   const g = yard()
   const a = g.actors[0]!
   a.moving = true
@@ -153,7 +153,7 @@ test('02 元衛兵の具足、走る死者の駆け足。攻撃が始まった�
   expect(listen(g, 30, 0, 0)).toBe('')
 })
 
-test('06・20　片足を引く歩調の長い一歩でも字幕が瞬かず、止まれば一歩で消える', () => {
+test('片足を引く歩調の長い一歩でも字幕が瞬かず、止まれば一歩で消える', () => {
   for (const name of ['元衛兵', '歩く死者', '走る死者'])
     for (const stride of [1, 2, 3, 4]) {
       const g = yard()

@@ -6,7 +6,7 @@ import { Paint } from '../src/view/paint'
 import { prop, prune } from '../src/view/props'
 import { valley518 } from './valleyFixture'
 
-test('09A・20　六地域48本。枝を透かしても左右に実が残り、熟す前後で同じ木に戻る', () => {
+test('六地域48本。枝を透かしても左右に実が残り、熟す前後で同じ木に戻る', () => {
   const g = start(valley518(), 518, '従士')
   const apples = g.props.filter((b) => b.kind === 'apple')
   expect(apples).toHaveLength(48)
@@ -51,7 +51,7 @@ test('09A・20　六地域48本。枝を透かしても左右に実が残り、�
   }
 })
 
-test('20・26B　実を採る人と向かいで構える相手に葉をかけず、見えている部分の模様を伸ばさない', () => {
+test('実を採る人と向かいで構える相手に葉をかけず、見えている部分の模様を伸ばさない', () => {
   const g = start(valley518(), 518, '従士')
   const b = g.props.find((tree) => tree.id === 'C-town-24')!
   const p = new Paint()

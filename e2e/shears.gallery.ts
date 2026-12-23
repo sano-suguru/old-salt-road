@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('10　主手の小刀で麻服を裂き、背の片手剣を使い切らない', async ({ page }, info) => {
+test('主手の小刀で麻服を裂き、背の片手剣を使い切らない', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.addInitScript(() =>
     localStorage.setItem('road-settings', JSON.stringify({ scale: 125 })),
@@ -50,7 +50,7 @@ test('10　主手の小刀で麻服を裂き、背の片手剣を使い切らな
     )
     .toEqual([])
   await cloth.click()
-  // 一度の更新は4刻まで。90刻で完了する。
+  // 一度の更新は4 tickまで。90 tickで完了する。
   for (let i = 0; i < 24; i++) {
     // oxlint-disable-next-line no-await-in-loop
     await page.clock.fastForward(135)

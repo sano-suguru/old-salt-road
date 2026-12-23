@@ -91,7 +91,7 @@ function forecast(g: Game) {
       )
     const startsRaining = weather === '雨' && g.weather !== '雨'
     g.weather = weather
-    // 雨の降り始めだけ同じ終刻で消火を再判定し、暖かさや休息を次の更新に持ち越さない。
+    // 雨の降り始めだけ同じ終了時刻で消火を再判定し、暖かさや休息を次の更新に持ち越さない。
     if (startsRaining) advanceFire(g, g.time)
     if (weather === '雨')
       for (const p of g.props) {
@@ -121,7 +121,7 @@ function restRisk(g: Game, bed: Prop | undefined) {
 
 function shelter(g: Game, p: Pos) {
   const props = nearby(g, p, 2)
-  // 11B。暖は炉の縁から2 m。調理と同じ遮蔽を使い、手が届く1.5 mより広く取る。
+  // 暖は炉の縁から2 m。調理と同じ遮蔽を使い、手が届く1.5 mより広く取る。
   let lit = false
   const fire = props.some((b) => {
     if (b.kind !== 'hearth' || b.hp <= 0 || (b.fuel ?? 0) <= g.time) return false

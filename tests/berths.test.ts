@@ -160,11 +160,7 @@ for (const [site, area, kind, x, y] of [
 ] as const) {
   const boat = kind === 'boat'
   test(
-    '25節 ' +
-      site +
-      'の' +
-      (boat ? '舟' : '荷車') +
-      'を現地で直し、積載中に読み直して元の場所へ戻す',
+    site + 'の' + (boat ? '舟' : '荷車') + 'を現地で直し、積載中に読み直して元の場所へ戻す',
     () => {
       let g = start(valley518(), 518, '工兵')
       Object.assign(g.player, at(x, y))

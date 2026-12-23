@@ -3,7 +3,7 @@ import { test } from './turn'
 import { writeFile } from 'node:fs/promises'
 import { samples } from '../tests/goodsFixture'
 
-test('24 納屋で資材と昼食を床へ置いてから持ち直す', async ({ page }, info) => {
+test('納屋で資材と昼食を床へ置いてから持ち直す', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const result = await page.evaluate(async (quick) => {
     const { valley518 } = await import('../tests/valleyFixture.ts')
@@ -90,7 +90,7 @@ test('24 納屋で資材と昼食を床へ置いてから持ち直す', async ({
     ),
   )
 })
-test('24 収納と床にある63品を見比べる', async ({ page }, info) => {
+test('収納と床にある63品を見比べる', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.goto('/e2e/frames.ts')
   await page.evaluate(async (ids) => {
@@ -162,7 +162,7 @@ test('24 収納と床にある63品を見比べる', async ({ page }, info) => {
   await page.screenshot({ path: info.outputPath('goods.png') })
 })
 
-test('24 手に持った丸太をTabで置き、移動してEで拾う', async ({ page }, info) => {
+test('手に持った丸太をTabで置き、移動してEで拾う', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
   await page.goto('/')
@@ -229,7 +229,7 @@ test('24 手に持った丸太をTabで置き、移動してEで拾う', async (
   await page.screenshot({ path: info.outputPath('held.png') })
 })
 
-test('06 同じ足元に残した三つの荷からパンだけを選ぶ', async ({ page }, info) => {
+test('同じ足元に残した三つの荷からパンだけを選ぶ', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
   await page.goto('/')

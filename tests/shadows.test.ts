@@ -4,7 +4,7 @@ import { mat, palette, size } from '../src/view/palette'
 import { figure } from '../src/view/figures'
 import { savedVillage } from './saveFixture'
 
-it('P04 足影と倒れた人の血痕は全方位・全倍率で輪郭の中心を通る。血痕設定も守る', () => {
+it('足影と倒れた人の血痕は全方位・全倍率で輪郭の中心を通る。血痕設定も守る', () => {
   const g = savedVillage()
   const body = g.actors[0]!
   body.x += 0.061
@@ -35,7 +35,7 @@ it('P04 足影と倒れた人の血痕は全方位・全倍率で輪郭の中心
           expect(alphaAt(0.98, 0.98)).toBe(0)
         }
         if (dead) {
-          // 19C。足元の影だけが丸められる。血は設定に従い、倍率や回転で移動しない。
+          // 足元の影だけが丸められる。血は設定に従い、倍率や回転で移動しない。
           const blood = layers[1]!
           expect(blood[9]).toBe(0x6a2a1f)
           expect(blood[0] + (blood[3] + blood[6]) / 2).toBeCloseTo(body.x, 10)

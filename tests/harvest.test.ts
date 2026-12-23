@@ -9,7 +9,7 @@ import { blocked } from '../src/world/space'
 import { choices, reach, subjects } from '../src/ui/interact'
 import { valley518 } from './valleyFixture'
 
-test('09A　収穫時刻を作中の日付と分で示す。日をまたいで一覧を押しても二重に採らない', () => {
+test('収穫時刻を作中の日付と分で示す。日をまたいで一覧を押しても二重に採らない', () => {
   const g = start(valley518(), 518, '従士')
   const tree = g.props.find((p) => p.id === 'D-town-9')!
   Object.assign(g.player, at(tree.x + 1.1, tree.y))
@@ -31,7 +31,7 @@ test('09A　収穫時刻を作中の日付と分で示す。日をまたいで�
   expect(actions(g, tree)[0]!.name).toBe('リンゴを採る')
 })
 
-test('06　同名の石だけに画面基準の向きを付け、回しても対象の順番は変えない', () => {
+test('同名の石だけに画面基準の向きを付け、回しても対象の順番は変えない', () => {
   const g = start(valley518(), 518, '従士')
   const stone = g.props.find((p) => p.kind === 'rock')!
   const well = g.props.find((p) => p.name === '湧水')!
@@ -44,7 +44,7 @@ test('06　同名の石だけに画面基準の向きを付け、回しても対
   expect(subjects(g, list, 300)).toEqual(['湧水', '石　右奥', '石　左', '石　足元'])
 })
 
-test('09A・10　種518の穂を播き、水車を修理し、二作続けて同じ炉でパンを焼く', () => {
+test('種518の穂を播き、水車を修理し、二作続けて同じ炉でパンを焼く', () => {
   const g = start(valley518(), 518, '工兵')
   const p = g.player
   const count = (name: string) => p.items.reduce((n, s) => n + (s.item === name ? s.count : 0), 0)

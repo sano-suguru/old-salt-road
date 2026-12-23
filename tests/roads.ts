@@ -3,7 +3,7 @@ import { distance, pos, type Land, type Pos } from '../src/game/model'
 import { blocked, move } from '../src/world/space'
 import { centre } from '../src/world/terrain'
 
-// 01B・16A。確定した街道の端点、車道指定、閉門中の歩行路を照合する。
+// 確定した街道の端点、車道指定、閉門中の歩行路を照合する。
 export const reverse = (id: string) => id[1]! + id[0]!
 
 export function routes(g: Land) {

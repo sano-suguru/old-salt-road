@@ -19,7 +19,7 @@ function gap(p: Pos, points: Pos[]) {
   return best
 }
 
-// 01B・16A。配達先の決定関数は使わず、往復両側の現物から荷と見張りを数え直す。
+// 配達先の決定関数は使わず、往復両側の現物から荷と見張りを数え直す。
 export function checkWayfarers(g: Land) {
   const signs = new Map<string, Prop>(),
     forks = new Map<string, number>()
@@ -144,7 +144,7 @@ export function checkWayfarers(g: Land) {
   const stops = [...signs.values()].filter((b) => /^road-[A-F]{2}-\d+-trace$/.test(b.id))
   const census = new Map<string, number>()
   const people = new Map(g.actors.map((a) => [a.id, a]))
-  // 16A。荷番28体とは別の35体。配置の割当関数と独立の内訳で数える。
+  // 荷番28体とは別の35体。配置の割当関数と独立の内訳で数える。
   for (const [id, first, last] of [
     ['A', 25, 27],
     ['B', 46, 51],

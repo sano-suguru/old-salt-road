@@ -4,7 +4,7 @@ import { nearby } from './space'
 import { floorMaterial } from './surface'
 import { water } from './terrain'
 
-// 20B、P05。屋根を表示から外しても、雨を受け止める高さは変わらない。
+// 屋根を表示から外しても、雨を受け止める高さは変わらない。
 // 建物の判定は軒を含む。増築部は空中の当たり判定と同じ部材寸法・高さを使う。
 export function rainHeight(x: number, y: number, homes: readonly House[], parts: readonly Prop[]) {
   let highest = 0

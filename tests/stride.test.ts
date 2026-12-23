@@ -21,7 +21,7 @@ function corner() {
   return g
 }
 
-test('09　壁際で走るキーを押し続けても、水分は立ち止まった分だけ減る', () => {
+test('壁際で走るキーを押し続けても、水分は立ち止まった分だけ減る', () => {
   const g = corner()
   const p = g.player
   p.water = 20.1
@@ -35,7 +35,7 @@ test('09　壁際で走るキーを押し続けても、水分は立ち止まっ
   expect(p.running).toBe(false)
   expect(g.notice).not.toContain('喉が渇いた')
 })
-test('09　壁沿いと離れる一歩は走行中。止まった刻だけ水分の割り増しを外す', () => {
+test('壁に沿って走る間も水分を追加で消費し、停止した tick だけ追加消費を止める', () => {
   const g = corner()
   const p = g.player
   step(g, { ...dash, y: 1 })
@@ -50,7 +50,7 @@ test('09　壁沿いと離れる一歩は走行中。止まった刻だけ水分
   expect(p.water).toBeCloseTo(65 - (6 + 4 + 6) / 4500, 8)
   expect(p.stamina).toBeCloseTo(100 - (2 * 10) / 30)
 })
-test('09　通路をふさぐ死者がいて押し戻された場合も、逃げられた一歩だけ走行分を減らす', () => {
+test('通路をふさぐ死者がいて押し戻された場合も、逃げられた一歩だけ走行分を減らす', () => {
   const g = room({ ...foe('block', '歩く死者', 0.61), stun: 30 })
   const p = g.player
   step(g, dash)
@@ -61,7 +61,7 @@ test('09　通路をふさぐ死者がいて押し戻された場合も、逃げ
   expect(p.running).toBe(true)
   expect(p.water).toBeCloseTo(65 - 10 / 4500, 8)
 })
-test('07B　壁に止められている間は弩の装填を続け、実際に走り出したら止める', () => {
+test('壁に止められている間は弩の装填を続け、実際に走り出したら止める', () => {
   const g = corner()
   const p = g.player
   p.items = [{ ...stack('crossbow', 'crossbow'), slot: 'hand' }, stack('shaft', 'bolt')]

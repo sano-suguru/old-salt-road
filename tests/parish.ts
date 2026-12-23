@@ -4,7 +4,7 @@ import { checkChurch } from '../src/world/approach'
 import { blocked, barrier, gap, inside } from '../src/world/space'
 import { at, water } from '../src/world/terrain'
 
-// 16・26・27節。装飾を含む完成地形で、施療棟の鍵と地下の錠が残り、
+// 装飾を含む完成地形で、施療棟の鍵と地下の錠が残り、
 // 正門から入って鍵を取り、予備庫を開け、別の出口も使えるかを再探索する。
 export function checkKeys(g: Land) {
   const gate = g.props.find((p) => p.id === 'D-store')
@@ -28,7 +28,7 @@ export function checkKeys(g: Land) {
   checkChurch(g)
 }
 
-// 16節。村の予備包帯と二つの渡河地点。短い日常検査用の初動探索とは分ける。
+// 村の予備包帯と二つの渡河地点。短い日常検査用の初動探索とは分ける。
 // 0.5m格子の斜め両脇を確認。最短距離を変えずに候補を絞るため、矩形までの直線距離を下界にする。
 const stride = 512,
   size = stride * 320

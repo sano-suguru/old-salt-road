@@ -1,4 +1,4 @@
-// 仕様書19A。注視点からの相対座標を使い、丸めは表示時に行う。
+// 注視点からの相対座標を使い、丸めは表示時に行う。
 const radians = Math.PI / 180
 export const sinB = Math.sin(35 * radians)
 export const cosB = Math.cos(35 * radians)

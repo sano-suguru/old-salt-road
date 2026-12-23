@@ -86,7 +86,7 @@ test('上を向いた弓は右手を動かさず添え手と矢を同じ角度�
   expect(arrow[5]).toBeGreaterThan(0.5)
 })
 
-test('20D 弓の引きと大槌の振り上げを15コマに揃え、弓の安定時刻は維持', () => {
+test('弓の引きと大槌の振り上げを15コマに揃え、弓の安定時刻は維持', () => {
   const p = archer().player
   p.guard = true
   p.combat = { aim: 0 }

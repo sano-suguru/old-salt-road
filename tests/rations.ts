@@ -5,7 +5,7 @@ import { allotments, guarantees, stockBlocks } from '../src/world/interiors'
 import { worldRoll } from '../src/world/random'
 import { furnitureVersion } from '../src/world/version'
 
-// 14。生の魚も一食。粉と穀物、教会の救済品、手荷物や地下の備蓄は別。
+// 生の魚も一食。粉と穀物、教会の救済品、手荷物や地下の備蓄は別。
 const kitchens = new Set([
   '猟師宅',
   '兵舎',
@@ -125,7 +125,7 @@ export function checkRations(g: Land, seed: number) {
           const across = Math.abs(lane(a) - lane(b))
           assert(across <= 34 && across + Math.abs(a.x - b.x) <= 64, '備蓄が遠い ' + placeId)
         }
-      // 14・16A。家具の中身から予算を逆算せず、確定した地割り・用途・種から再計算する。
+      // 家具の中身から予算を逆算せず、確定した地割り・用途・種から再計算する。
       const sites = block.map(({ home }) => ({
         home,
         reserved: guarantees(home, home === first),
@@ -183,7 +183,7 @@ export function checkRations(g: Land, seed: number) {
         '食数 ' + placeId,
       )
       if (block[0]!.home.name === '農家') {
-        // 14。追加した屋外収納も含め、品目ごとの保証分を除いた支給は同じ区画枠の内側。
+        // 追加した屋外収納も含め、品目ごとの保証分を除いた支給は同じ区画枠の内側。
         let ordinary = 0
         for (const { home, containers: shelves } of sites) {
           if (home.id !== 'D-h0')

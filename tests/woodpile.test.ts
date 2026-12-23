@@ -13,7 +13,7 @@ import { at } from '../src/world/terrain'
 import { valley518 } from './valleyFixture'
 import { carryFuel } from './woodpile'
 
-test('03・11B　裏木戸脇で薪を取り、一本を預け直して再開、炉にくべる', () => {
+test('裏木戸脇で薪を取り、一本を預け直して再開、炉にくべる', () => {
   const stocks: [string, number, number][] = []
   const result = carryFuel(start(valley518(), 518, '工兵'), (label, g) => {
     const box = g.props.find((b) => b.id === 'D-h20-fuel')!
@@ -34,7 +34,7 @@ test('03・11B　裏木戸脇で薪を取り、一本を預け直して再開、
   expect(result.props.find((b) => b.id === 'D-h20-31')?.fuel).toBe(result.time + 7200)
 })
 
-test('03・16　どちら向きの農家でも裏木戸を塞がず、屋外から短押しで手が届く', () => {
+test('どちら向きの農家でも裏木戸を塞がず、屋外から短押しで手が届く', () => {
   const g = start(valley518(), 518, '工兵')
   const homes = g.houses.filter((h) => h.name === '農家')
   expect(homes).toHaveLength(16)
@@ -62,7 +62,7 @@ test('03・16　どちら向きの農家でも裏木戸を塞がず、屋外か�
   expect(startBox.items.find((s) => s.item === 'wood')?.count).toBe(2)
 })
 
-test('11B・23・24　屋外の薪置きも12枠。空にして回転・移設、火打ち道具を預けた後もIDと向きを保つ', () => {
+test('屋外の薪置きも12枠。空にして回転・移設、火打ち道具を預けた後もIDと向きを保つ', () => {
   const g = start(valley518(), 518, '工兵')
   const pile = g.props.find((b) => b.id === 'D-h0-fuel')!
   Object.assign(g.player, at(509.5, 1497))
@@ -93,7 +93,7 @@ test('11B・23・24　屋外の薪置きも12枠。空にして回転・移設�
   expect(moved.items[0]?.item).toBe('flint')
 })
 
-test('23　生成版25に後から薪と当たり判定を足さない', () => {
+test('生成版25に後から薪と当たり判定を足さない', () => {
   const g = start(valley518(), 518, '工兵')
   g.generatorVersion = 25
   g.props = g.props.filter((b) => !b.id.endsWith('-fuel'))
@@ -103,7 +103,7 @@ test('23　生成版25に後から薪と当たり判定を足さない', () => {
   expect(blocked(saved, at(509, 1498))).toBe(false)
 })
 
-test('03　空の桟と薪一〜四本を描き分け、移設で回した後も同じ本数を同じ幅の中に積む', () => {
+test('空の桟と薪一〜四本を描き分け、移設で回した後も同じ本数を同じ幅の中に積む', () => {
   const b = valley518().props.find((p) => p.id === 'D-h0-fuel')!
   for (const turn of [false, true]) {
     if (turn) [b.w, b.h] = [b.h, b.w]

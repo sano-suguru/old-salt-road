@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('01B　街道の積み荷と脇道を同じ目印から見比べる', async ({ page }, info) => {
+test('街道の積み荷と脇道を同じ目印から見比べる', async ({ page }, info) => {
   test.slow()
   await page.goto('/e2e/frames.ts')
   const shots = await page.evaluate(async () => {
@@ -56,7 +56,7 @@ test('01B　街道の積み荷と脇道を同じ目印から見比べる', async
   expect(shots.filter((s) => s.cut)).toHaveLength(7)
 })
 
-test('01B　往復の道標を読み、浅瀬の箱から釘を分けて持ち帰る', async ({ page }, info) => {
+test('往復の道標を読み、浅瀬の箱から釘を分けて持ち帰る', async ({ page }, info) => {
   test.slow()
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.addInitScript(() =>

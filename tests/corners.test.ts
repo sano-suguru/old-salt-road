@@ -10,7 +10,7 @@ import { at, centre, water } from '../src/world/terrain'
 import { checkCorners } from './corners'
 import { valley518 } from './valleyFixture'
 
-test('14　納屋の向かいと隣に限る。裏通り、斜め向かい、隣の隣、開始家屋には広げない', () => {
+test('納屋の向かいと隣に限る。裏通り、斜め向かい、隣の隣、開始家屋には広げない', () => {
   const sites: Site[] = [
     ['農家', 1, -8],
     ['納屋', -14, -8],
@@ -30,7 +30,7 @@ test('14　納屋の向かいと隣に限る。裏通り、斜め向かい、隣
   expect(choices.size).toBeGreaterThan(1)
 })
 
-test('14　戸の真向かいでも、塀や道の途切れ、表戸の欠落があれば別の組', () => {
+test('戸の真向かいでも、塀や道の途切れ、表戸の欠落があれば別の組', () => {
   const g = valley518()
   const a = g.houses.find((h) => h.id === 'D-h27')!,
     b = g.houses.find((h) => h.id === 'D-h19')!
@@ -51,7 +51,7 @@ test('14　戸の真向かいでも、塀や道の途切れ、表戸の欠落が
   expect([...adjusted.neighbors]).toEqual([14, 30])
 })
 
-test('14　川を隔てた二軒は橋の道沿いでも隣に数えない', () => {
+test('川を隔てた二軒は橋の道沿いでも隣に数えない', () => {
   const g = valley518()
   const a = { ...g.houses.find((h) => h.id === 'D-h27')!, x: 554 }
   const b = { ...g.houses.find((h) => h.id === 'D-h30')!, x: 568 }
@@ -68,7 +68,7 @@ test('14　川を隔てた二軒は橋の道沿いでも隣に数えない', () 
   expect(connected(g, a, b)).toBe(true)
 })
 
-test('14・16　六つの中心から実際の戸まで歩き、隣の隣への誤配と裏通りへの波及を検出する', () => {
+test('六つの中心から実際の戸まで歩き、隣の隣への誤配と裏通りへの波及を検出する', () => {
   const g = valley518()
   const centers = ['A-h10', 'B-h4', 'C-h14', 'D-h27', 'E-h11', 'F-h9'].map((id) =>
     g.houses.find((h) => h.id === id)!,
@@ -88,7 +88,7 @@ test('14・16　六つの中心から実際の戸まで歩き、隣の隣への�
   }
 })
 
-test('23　生成版15で無傷だった納屋の向かいの農家を、再開時に荒らさない', () => {
+test('生成版15で無傷だった納屋の向かいの農家を、再開時に荒らさない', () => {
   const g = start(valley518(), 518, '従士')
   const h = g.houses.find((v) => v.id === 'D-h19')!
   const d = g.props.find((p) => p.id === 'D-h19-0')!
@@ -104,7 +104,7 @@ test('23　生成版15で無傷だった納屋の向かいの農家を、再開�
   expect(again.props.find((p) => p.id === d.id)).toEqual(d)
 })
 
-test('16　一巡目だけ分断した通りの両戸を記録し、採用した配置の補正を重ねない', () => {
+test('一巡目だけ分断した通りの両戸を記録し、採用した配置の補正を重ねない', () => {
   const cut = vi.spyOn(corners, 'connected').mockReturnValueOnce(false)
   try {
     const g = generate(518)

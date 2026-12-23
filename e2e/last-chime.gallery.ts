@@ -2,9 +2,7 @@ import { expect } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
 import { test } from './turn'
 
-test('11・20A・23　前の旅人が倒れた刻の鐘は聞き直さず、再出発後の一打は西から聞こえる', async ({
-  page,
-}, info) => {
+test('リスポーン時に死亡直前の鐘を再生せず、次の鐘だけを西から再生する', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.addInitScript(() =>
     localStorage.setItem(
@@ -61,7 +59,7 @@ test('11・20A・23　前の旅人が倒れた刻の鐘は聞き直さず、再�
     x: window.road.player.x,
     history: window.road.noises.map((n) => n.name),
   }))
-  // 30刻の履歴が残っている間に手動保存。読み直した時も前の一打を出さない。
+  // 30 tickの履歴が残っている間に手動保存。読み直した時も前の一打を出さない。
   await page.keyboard.press('Escape')
   await click('保存してタイトルへ')
   await expect(page.locator('#hud')).toBeHidden()

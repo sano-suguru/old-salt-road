@@ -36,7 +36,7 @@ function replay(g: Game, run: (g: Game) => void) {
   expect(JSON.stringify(g) === JSON.stringify(copy)).toBe(true)
 }
 
-test('09A　巣の外で捕獲した兎が36時間ちょうどで一度だけ戻る', () => {
+test('巣の外で捕獲した兎が36時間ちょうどで一度だけ戻る', () => {
   const id = land.actors.find((a) => a.name === '兎' && a.x < 1024 && a.y < 1024)!.id
   const g = sample(id)
   clock(g, 1)
@@ -55,7 +55,7 @@ test('09A　巣の外で捕獲した兎が36時間ちょうどで一度だけ戻
     expect(run.actors).toHaveLength(1)
   })
 })
-test('16　死体が消える48時間と持ち物が包みになる瞬間が一致する', () => {
+test('死体が消える48時間と持ち物が包みになる瞬間が一致する', () => {
   const g = sample('D-dead2')
   clock(g, 48682)
   expect(g.time).toBe(89345.6)
@@ -80,7 +80,7 @@ test('16　死体が消える48時間と持ち物が包みになる瞬間が一�
 })
 
 // 食屍鬼とワイバーンの思考の位相が、2時間ちょうどと重なる固定更新を選ぶ。
-// 18節の戦闘は時計を進める前に確定する。
+// 戦闘結果はゲーム内の時間を進める前に確定する。
 function feeding(wing: boolean, left: number) {
   const g = wing ? sample('m12', 'B-dead0') : sample('m1', 'D-dead2')
   const eater = actor(g, wing ? 'm12' : 'm1'),
@@ -100,7 +100,7 @@ function feeding(wing: boolean, left: number) {
   clock(g, due)
   return g
 }
-test.each([false, true])('08I　2時間直前にだけ死体を狙える（飛行中 %s）', (wing) => {
+test.each([false, true])('2時間直前にだけ死体を狙える（飛行中 %s）', (wing) => {
   for (const left of [1, 0, -1]) {
     const g = feeding(wing, left)
     replay(g, (run) => {
@@ -110,7 +110,7 @@ test.each([false, true])('08I　2時間直前にだけ死体を狙える（飛�
     })
   }
 })
-test('08I　予告中に2時間を迎えても降下の針路は維持し、着地してから食べ始めない', () => {
+test('予告中に死体の有効期限を過ぎても急降下の方向を維持し、着地後に捕食を開始しない', () => {
   const g = feeding(true, 1)
   wait(g)
   expect(actor(g, 'm12').combat?.snack).toBe('B-dead0')
@@ -124,7 +124,7 @@ test('08I　予告中に2時間を迎えても降下の針路は維持し、着�
     expect(a.combat?.feast).toBeFalsy()
   })
 })
-test('16　休止中の食屍鬼は古い包みを調べ続けない', () => {
+test('休止中の食屍鬼は古い包みを調べ続けない', () => {
   const g = feeding(false, 3)
   const a = actor(g, 'm1'),
     dead = actor(g, 'D-dead2')
@@ -143,7 +143,7 @@ test('16　休止中の食屍鬼は古い包みを調べ続けない', () => {
   })
 })
 
-test('09A・24　畑、魚籠、再生する資源を期限の直前に保存してから収穫する', () => {
+test('畑、魚籠、再生する資源を期限の直前に保存してから収穫する', () => {
   for (const [kind, hours, item, count] of [
     ['fish', 4, 'fish', 2],
     ['field', 48, 'grain', 4],
@@ -185,9 +185,9 @@ test('09A・24　畑、魚籠、再生する資源を期限の直前に保存し
   }
 })
 
-test('09A・24　食材も保存食も期限の刻に傷み、旧データの小数の端数を切り捨てない', () => {
+test('消費期限に達した tick で食材と保存食が傷み、旧セーブの期限の小数部を維持する', () => {
   const g = sample()
-  // 収穫の時刻をずらし、全ての品を同じ刻に失効させる。
+  // 収穫の時刻をずらし、全ての品を同じ tick に失効させる。
   g.player.items = [{ ...stack('sack', 'pack'), slot: 'bag' }]
   const due = 900002
   for (const [food, hours] of [
@@ -217,7 +217,7 @@ test('09A・24　食材も保存食も期限の刻に傷み、旧データの小
   })
 })
 
-test('24　松明と炉の火は期限で切れ、干し肉はその瞬間に一つだけ完成する', () => {
+test('松明と炉の火は期限で切れ、干し肉はその瞬間に一つだけ完成する', () => {
   const g = sample()
   const oven = structuredClone(land.props.find((b) => b.kind === 'hearth')!)
   g.props.push(oven)
@@ -244,7 +244,7 @@ test('24　松明と炉の火は期限で切れ、干し肉はその瞬間に一
   })
 })
 
-test('23　保存済みの捕獲や解体が1/5秒の格子から外れていれば本来の期限まで待つ', () => {
+test('保存済みの捕獲や解体が1/5秒の格子から外れていれば本来の期限まで待つ', () => {
   const id = land.actors.find((a) => a.name === '兎' && a.y < 1024)!.id
   const g = sample(id)
   const hare = actor(g, id)
@@ -260,7 +260,7 @@ test('23　保存済みの捕獲や解体が1/5秒の格子から外れていれ
   })
 })
 
-test('08I　期限の直前に食べ始めた食屍鬼は保存を挟んでも4秒の食事を終える', () => {
+test('期限の直前に食べ始めた食屍鬼は保存を挟んでも4秒の食事を終える', () => {
   const g = feeding(false, 1)
   wait(g)
   expect(actor(g, 'm1').combat?.feast).toBe(120)
@@ -276,7 +276,7 @@ test('08I　期限の直前に食べ始めた食屍鬼は保存を挟んでも4�
   })
 })
 
-test('23　古い死亡時刻の端数を餌にも包みにもそのまま使う', () => {
+test('古い死亡時刻の端数を餌にも包みにもそのまま使う', () => {
   const g = feeding(false, 0)
   const dead = actor(g, 'D-dead2')
   dead.diedAt = dead.diedAt! + 0.03

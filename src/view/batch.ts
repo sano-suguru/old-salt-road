@@ -8,7 +8,7 @@ import { H, W, present } from './pixels.ts'
 import { mat, palette, size } from './palette.ts'
 import { projection, sinB } from './projection.ts'
 
-// 19C。遠い辺で三角形を切り直すと、動かなかった屋根や雨樋にも一画素のずれが出る。
+// 遠い辺で三角形を切り直すと、動かなかった屋根や雨樋にも一画素のずれが出る。
 // 視錐台だけを二の累乗に広げ、実際の色面と深度は中央の640×360（背景は余白付き）のまま。
 const span = 1024
 const vertex = `#version 300 es

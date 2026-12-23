@@ -2,7 +2,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('03・11B・26B　工兵が石橋村南西の農家で薪を運び、炉を使う', async ({ page }, info) => {
+test('工兵が石橋村南西の農家で薪を運び、炉を使う', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const source = process.env.OSR_PILE_OLD
   const result = await page.evaluate(
@@ -69,9 +69,7 @@ test('03・11B・26B　工兵が石橋村南西の農家で薪を運び、炉を
   }
 })
 
-test('06A・23　薪を選び、本数を分けて預け、タイトルから同じ薪置きを開く', async ({
-  page,
-}, info) => {
+test('薪を選び、本数を分けて預け、タイトルから同じ薪置きを開く', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
   await page.goto('/')

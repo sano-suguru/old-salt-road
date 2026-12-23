@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('10B　隣の舟の荷物を見たまま自分の舟が離岸、再接岸する', async ({ page }, info) => {
+test('隣の舟の荷物を見たまま自分の舟が離岸、再接岸する', async ({ page }, info) => {
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   const click = (name: string) => button(name).first().click()
   await page.setViewportSize({ width: 1280, height: 720 })

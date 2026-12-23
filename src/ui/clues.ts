@@ -37,7 +37,7 @@ export function signPrompt(b: Prop) {
   return b.name === '桟橋' || b.id.startsWith('yard-') ? name : name + 'を' + signAction(b)
 }
 
-// 01B・03。先頭が脇道、その後は起点からの道標順。逆に辿っても単独で読める手掛かりにする。
+// 分岐路の情報を先頭に置き、残りは起点からの道標順に並べる。逆方向でも各案内を単独で読めるようにする。
 const roads: Record<string, string[]> = {
   DA: [
     '木屑に混じって毛が落ちている。轍はここまで届かない',

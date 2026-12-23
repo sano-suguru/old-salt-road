@@ -7,7 +7,7 @@ const hemp = 0xdcb573,
   red = 0xbc4227,
   brass = 0xf9c558
 
-// 西の戸枠の受け金具。視線のために板戸を低くしたときも床近くに綱口を残す。
+// 西の戸枠の受け金具。視線のために木製ドアを低くしたときも床近くに綱口を残す。
 export function hatchPin(p: Paint, b: Prop, low: boolean) {
   const x = b.x - b.w / 2 + 0.23,
     y = b.y - 0.32,

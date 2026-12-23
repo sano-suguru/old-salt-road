@@ -247,7 +247,7 @@ function cartStep(g: Game, y = 0) {
   step(g, { x: 0, y, run: false, aim: horse(g), attack: false, guard: false, push: false })
 }
 
-test('08F・10B　荷車を後ろに引いて近づくと水馬が噛む。手を放しても荷台は堤に残る', () => {
+test('荷車を後ろに引いて近づくと水馬が噛む。手を放しても荷台は堤に残る', () => {
   const g = night()
   Object.assign(g.player, at(2502, 1607.5))
   const cart = parkCart(g)
@@ -278,7 +278,7 @@ test('08F・10B　荷車を後ろに引いて近づくと水馬が噛む。手�
   }
 })
 
-test('08C・10B　堤で溺死者の構えを見てから荷車を握っても打撃は届く。陸では引き離されない', () => {
+test('堤で溺死者の構えを見てから荷車を握っても打撃は届く。陸では引き離されない', () => {
   const g = night()
   g.time = 50400
   const cart = parkCart(g)

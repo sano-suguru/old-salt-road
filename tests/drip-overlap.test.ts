@@ -19,7 +19,7 @@ function rain() {
 }
 const splashes = (g: Game) => g.noises.filter((n) => n.name === '落水')
 
-test('08J　自然落水と鎖の操作が重なる刻、保存復帰後も軍馬は新しい落下点へ向く', () => {
+test('落水と操作が同じ tick で起きた場合も、ロード後の軍馬は新しい音源へ向かう', () => {
   const g = rain()
   const b = g.props.find((o) => o.name === '町の雨樋')!
   Object.assign(g.player, { x: b.x, y: b.y + 0.6 })
@@ -43,7 +43,7 @@ test('08J　自然落水と鎖の操作が重なる刻、保存復帰後も軍�
   }
 })
 
-test('教会で同じ刻に樋を何度動かしても、格子を抜けた音は最後の向きと合う', () => {
+test('教会で同じ tick に樋を何度動かしても、格子を抜けた音は最後の向きと合う', () => {
   const g = rain()
   const b = g.props.find((o) => o.name === '教会の雨樋')!
   Object.assign(g.player, { x: b.x, y: b.y + 0.6 })

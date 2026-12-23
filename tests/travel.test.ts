@@ -32,7 +32,7 @@ it('地図には目視できた石橋と鐘楼を残し、屋内の階段や地�
   expect(parse(JSON.stringify(g)).discoveries).toEqual(g.discoveries)
 })
 
-it('06　石橋と町への街道で、ほかの建物越しに見えた尖塔を記入する', () => {
+it('石橋と町への街道で、ほかの建物越しに見えた尖塔を記入する', () => {
   const g = start(valley518(), 518, '従士')
   const church = g.houses.find((h) => h.name === '教会')!
   const initial = g.discoveries!.slice()
@@ -54,7 +54,7 @@ it('06　石橋と町への街道で、ほかの建物越しに見えた尖塔�
   expect(saved.discoveries).toEqual(g.discoveries)
 })
 
-it('06　詰所の壁・屋根の陰、遠方、夜、霧では尖塔を推測しない', () => {
+it('詰所の壁・屋根の陰、遠方、夜、霧では尖塔を推測しない', () => {
   const g = start(valley518(), 518, '従士')
   const church = g.houses.find((h) => h.name === '教会')!
   expect(inside(g, at(575, 1502))?.name).toBe('詰所')
@@ -78,7 +78,7 @@ it('06　詰所の壁・屋根の陰、遠方、夜、霧では尖塔を推測�
   expect(visit(575, 1508)).toBe(true)
 })
 
-it('06　教会と施療棟の路地から窓越しに両棟の設備を記さず、入った棟の設備だけ残す', () => {
+it('教会と施療棟の路地から窓越しに両棟の設備を記さず、入った棟の設備だけ残す', () => {
   const g = start(valley518(), 518, '従士')
   const church = ['D-tower', 'D-grille', 'D-bell']
   const ward = ['D-jug', 'D-basin']
@@ -99,7 +99,7 @@ it('06　教会と施療棟の路地から窓越しに両棟の設備を記さ�
   for (const id of [...church, ...ward]) expect(saved.discoveries).toContain(id)
 })
 
-it('06　酒場の階段と家の指定がない製材台も入室後に記す。屋外の織機と荷揚げ口は隠さない', () => {
+it('酒場の階段と家の指定がない製材台も入室後に記す。屋外の織機と荷揚げ口は隠さない', () => {
   const g = start(valley518(), 518, '従士')
   const mill = g.props.find((b) => b.name === '製材台')!
   for (const [outdoor, indoor, id] of [

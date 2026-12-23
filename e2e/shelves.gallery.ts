@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('06A・24・26B　鍵番の鍵を持ち出し、施療室で包帯と布を分ける', async ({ page }, info) => {
+test('鍵番の鍵を持ち出し、施療室で包帯と布を分ける', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const result = await page.evaluate(async () => {
     const { start } = await import('../src/game/simulation.ts')
@@ -98,7 +98,7 @@ test('06A・24・26B　鍵番の鍵を持ち出し、施療室で包帯と布を
   }
 })
 
-test('06A　鍵は隣の肩袋へ。薬棚に預けた包帯から一つだけ戻す', async ({ page }, info) => {
+test('鍵は隣の肩袋へ。薬棚に預けた包帯から一つだけ戻す', async ({ page }, info) => {
   test.slow()
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.addInitScript(() =>
@@ -161,9 +161,7 @@ test('06A　鍵は隣の肩袋へ。薬棚に預けた包帯から一つだけ�
   expect(left).toEqual([true, 1, 1])
 })
 
-test('24　鉄槌を教会の二本目にし、詰所の武器架から施療室の棚まで持ち運ぶ', async ({
-  page,
-}, info) => {
+test('鉄槌を教会の二本目にし、詰所の武器架から施療室の棚まで持ち運ぶ', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const pairs = await page.evaluate(async () => {
     const { start } = await import('../src/game/simulation.ts')

@@ -6,7 +6,7 @@ import { survey } from '../src/world/survey'
 import { addProp, blocked, gap } from '../src/world/space'
 import { at } from '../src/world/terrain'
 
-test('16　枝・石・果樹のいずれかを取り除いた世界を拒否する', () => {
+test('枝・石・果樹のいずれかを取り除いた世界を拒否する', () => {
   for (const kind of ['branch', 'rock', 'apple']) {
     const g = valley518()
     g.props = g.props.filter((b) => b.kind !== kind)
@@ -14,7 +14,7 @@ test('16　枝・石・果樹のいずれかを取り除いた世界を拒否す
   }
 })
 
-test('16　歩いて近づけても壁越しには拾えない。別の落ち枝を選び、成長待ちだけでは合格させない', () => {
+test('歩いて近づけても壁越しには拾えない。別の落ち枝を選び、成長待ちだけでは合格させない', () => {
   const g = valley518()
   const first = survey(g).harvest.branch
   const { x, y } = first.prop
@@ -47,7 +47,7 @@ test('16　歩いて近づけても壁越しには拾えない。別の落ち枝
   expect(g.props.find((p) => p.house === 'D-h0' && p.kind === 'door')?.open).toBe(false)
 })
 
-test('09A・21・24補　枝と石は12時間、リンゴは24時間で一つだけ戻り、長い留守でも蓄積しない', () => {
+test('枝と石は12時間、リンゴは24時間で一つだけ戻り、長い留守でも蓄積しない', () => {
   const land = valley518()
   const { harvest } = survey(land)
   for (const [kind, item, hours] of [

@@ -27,7 +27,7 @@ export type Flight = {
   awakeUntil?: number
 }
 
-// 北塔の南、厩の裏、中庭、門外、帰りの尾根。各区間の終点で次の針路を選ぶ。
+// 北塔から厩の裏、中庭、門外、尾根の順で巡回し、各区間の終点で次の進行方向を選ぶ。
 // 地形の再抽選をせず、既存の止まり場を基準に同じ航路を使う。
 const tower = [
   [0, 0],
@@ -84,7 +84,7 @@ function point(g: Game, a: Actor, index: number, turn: number) {
 export function inGate(guard: Pos, p: Pos) {
   return p.y < guard.y + 4 && distance(guard, p) <= 8
 }
-// 08G。門外の人を追う予告中や、屋根を避けて滑る先でも、退避中の門内には降りない。
+// 門外への攻撃予告中や屋根を回避する滑空中も、退避対象の門内には着地しない。
 function avoidsGate(g: Game, a: Actor, p: Pos) {
   return (
     a.name === 'ワイバーン' &&
@@ -182,7 +182,7 @@ type Strike = (target: Target, power: number, heavy: boolean) => void
 function track(g: Game, a: Actor, targets: Target[]) {
   const c = a.combat!
   if (!c.quarry || !a.target) return
-  // 予告した帯に庇や壁が割り込んだら、その場で針路を固定する。
+  // 予告した帯に庇や壁が割り込んだら、その場で急降下の方向を固定する。
   // 降下中の接触位置で初めて滑空に移る。読込時にも追尾を再開させない。
   if (Number.isFinite(obstruction(g, a, a.target, a.z!, 0, radius(a)))) {
     delete c.quarry
@@ -199,7 +199,7 @@ function track(g: Game, a: Actor, targets: Target[]) {
   a.target = end
 }
 
-// 21C。降下帯の直前から左右に開けた候補へ翼を広げて滑る。
+// 急降下の直前に左右の候補から障害物のない滑空先を選ぶ。
 // 攻撃IDは元のまま、回避区間では接触による損傷や摂食は一切生じない。
 const alternatives = [2, -2, 3, -3, 1, -1, 4]
 function divert(g: Game, a: Actor, f: Flight) {
@@ -281,7 +281,7 @@ function inPatrol(g: Game, a: Actor, b: Target) {
   return route.some(([u, v]) => (x - u) ** 2 + (y - v) ** 2 <= 32 ** 2)
 }
 
-// 08I。誰かに殴られた事実だけでは、無関係な人を狙わない。
+// 攻撃を受けた場合も、反撃対象は実際にダメージを与えた相手に限定する。
 // 加害者に降りられない間は地上と同じ捜索時間を使い、確定した降下の目標には触れない。
 function pursueAttacker(g: Game, a: Actor, targets: Target[]) {
   const c = a.combat!
@@ -422,7 +422,7 @@ function returnToPost(g: Game, a: Actor, f: Flight, reserve = false) {
   }
   if (posts.length) {
     // 回り込める柱は全て一度の探索で調べる。長い壁などで
-    // どの根元にも届かない時は爪を使う。探索枠を使い切った時は次の刻へ。
+    // どの根元にも届かない時は爪を使う。探索枠を使い切った時は次の tick へ。
     let goal: Prop | undefined
     const next = detour(g, a, posts[0]!, 0.3, false, (at) => {
       goal = posts.find((post) => reaches(at, post))

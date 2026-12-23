@@ -4,8 +4,8 @@ import { test } from './turn'
 import { projection } from '../src/view/projection'
 import { screen } from '../src/view/pixels'
 
-// 19A・20。丸木橋に階段、格子、煙、壁際の死者を寄せ、同じ箇所を四方から指す。
-test('19A　槍で階段と丸木橋に向き直り、建築の指定と確定を照合する', async ({ page }, info) => {
+// 丸木橋に階段、格子、煙、壁際の死者を寄せ、同じ箇所を四方から指す。
+test('槍で階段と丸木橋に向き直り、建築の指定と確定を照合する', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
   await page.goto('/')

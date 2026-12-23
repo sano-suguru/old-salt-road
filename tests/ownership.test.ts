@@ -25,7 +25,7 @@ function inventory(g: Game, done: boolean) {
 }
 
 for (const ticks of [0, 90, 178, 179, 180])
-  test('S01　矢の製作 ' + ticks + ' tickで保存。読込と死亡で材料・出力の所有先が一つ', () => {
+  test('矢の製作 ' + ticks + ' tickで保存。読込と死亡で材料・出力の所有先が一つ', () => {
     const g = savedVillage()
     expect(exchange(g, {}, { branch: 2, iron: 1, knife: 1 })).toBe(true)
     if (ticks) craft(g)
@@ -38,7 +38,7 @@ for (const ticks of [0, 90, 178, 179, 180])
     wait(replay, 181)
     inventory(parse(JSON.stringify(replay)), true)
     for (const state of [g, parse(saved)]) {
-      // 17節。作業の完了判定が出血より先のため残り1 tickのときだけ、死亡袋に矢が入る。
+      // 作業の完了判定が出血より先のため残り1 tickのときだけ、死亡袋に矢が入る。
       const done = ticks === 180 || (state === g && ticks === 179)
       Object.assign(state.player, { hp: 1, bleeding: true, bleedTicks: 89 })
       wait(state, 1)
@@ -57,7 +57,7 @@ for (const ticks of [0, 90, 178, 179, 180])
     }
   })
 
-test('10　179 tickで枝を地面に置いても同じ束を別の所有者から消費しない', () => {
+test('179 tickで枝を地面に置いても同じ束を別の所有者から消費しない', () => {
   const g = savedVillage()
   expect(exchange(g, {}, { branch: 2, iron: 1, knife: 1 })).toBe(true)
   craft(g)
@@ -75,7 +75,7 @@ test('10　179 tickで枝を地面に置いても同じ束を別の所有者か�
   inventory(g, true)
 })
 
-test('10　作業中に同じ材料を拾っても、先に予約した地面の束だけを使う', () => {
+test('作業中に同じ材料を拾っても、先に予約した地面の束だけを使う', () => {
   const g = savedVillage()
   expect(exchange(g, {}, { branch: 2, iron: 1, knife: 1 })).toBe(true)
   const twigs = g.player.items.find((s) => s.item === 'branch')!
@@ -94,7 +94,7 @@ test('10　作業中に同じ材料を拾っても、先に予約した地面の
   expect(g.props.flatMap((b) => b.items).some((s) => s.id === twigs.id)).toBe(false)
 })
 
-test('10　予約した矢の束を預けても、別の出力先を選び直さない', () => {
+test('予約した矢の束を預けても、別の出力先を選び直さない', () => {
   const g = savedVillage()
   expect(exchange(g, {}, { branch: 2, iron: 1, knife: 1, arrow: 5 })).toBe(true)
   const old = g.player.items.find((s) => s.item === 'arrow')!
@@ -107,7 +107,7 @@ test('10　予約した矢の束を預けても、別の出力先を選び直さ
 })
 
 for (const remaining of [0, 4])
-  test('24B 木の金槌を補修する金槌と、残り' + remaining + '回の補修対象を分ける', () => {
+  test('木の金槌を補修する金槌と、残り' + remaining + '回の補修対象を分ける', () => {
     const g = savedVillage()
     transfer(g, 'start-sword', null)
     transfer(g, 'start-shield', null)

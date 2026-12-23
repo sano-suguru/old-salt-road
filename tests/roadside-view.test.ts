@@ -11,7 +11,7 @@ import { at } from '../src/world/terrain'
 const g = start(valley518(), 518, '従士')
 const camera = { x: 0, y: 0, k: 16, angle: 30, alpha: 0, low: false }
 
-it('01B 七街道の痕跡と遮蔽物は向きを変えても各物件の位置に残る', () => {
+it('七街道の痕跡と遮蔽物は向きを変えても各物件の位置に残る', () => {
   const p = new Paint()
   const props = g.props.filter(
     (b) => b.id.startsWith('road-') && !['crate', 'hearth'].includes(b.kind),
@@ -55,7 +55,7 @@ it('01B 七街道の痕跡と遮蔽物は向きを変えても各物件の位置
   expect(traces.size).toBe(7)
 })
 
-it('16B 旧版には銅山の新しい浅瀬を描かず、軽量設定でも水際を動かさない', () => {
+it('旧版には銅山の新しい浅瀬を描かず、軽量設定でも水際を動かさない', () => {
   const p = new Paint(),
     waves = new Paint()
   const draw = (generatorVersion: number, low: boolean) => {
@@ -73,7 +73,7 @@ it('16B 旧版には銅山の新しい浅瀬を描かず、軽量設定でも水
   expect(waves.count * 28).toBe(water.length)
 })
 
-it('19 回転や再描画で道端の草や花を抽選し直さず、葦原にも異常な長さの茎を作らない', () => {
+it('回転や再描画で道端の草や花を抽選し直さず、葦原にも異常な長さの茎を作らない', () => {
   const p = new Paint(),
     waves = new Paint()
   const draw = (angle: number) => {
@@ -94,7 +94,7 @@ it('19 回転や再描画で道端の草や花を抽選し直さず、葦原に�
   expect(restored.every((v, i) => v === first[i])).toBe(true)
 })
 
-it('03 車道の曲がり角を両輪が曲がり、脇道では轍が途切れる', () => {
+it('車道の曲がり角を両輪が曲がり、脇道では轍が途切れる', () => {
   const p = new Paint()
   const points = [at(0, 0), at(20, 0), at(20, 20)]
   function grooves(i: number, cart: boolean) {
@@ -117,7 +117,7 @@ it('03 車道の曲がり角を両輪が曲がり、脇道では轍が途切れ�
   }
 })
 
-it('01B　矢や藁束を分けると箱の上も減り、別の品をしまっても復元しない', () => {
+it('矢や藁束を分けると箱の上も減り、別の品をしまっても復元しない', () => {
   const p = new Paint()
   const crates = g.props.filter((b) => b.id.startsWith('road-') && b.kind === 'crate')
   expect(crates).toHaveLength(14)

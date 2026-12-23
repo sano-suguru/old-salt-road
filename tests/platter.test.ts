@@ -16,7 +16,7 @@ function table() {
   g.props[0]!.items[0]!.expires = [t + 1]
   return g
 }
-test('09A　選んだ束が全て傷んでいたら、携行中の次のパンも棚のパンも残る', () => {
+test('選んだ束が全て傷んでいたら、携行中の次のパンも棚のパンも残る', () => {
   const g = table()
   const before = structuredClone(g)
   use(g, 'start-bread')
@@ -25,7 +25,7 @@ test('09A　選んだ束が全て傷んでいたら、携行中の次のパン�
   expect(g.notice).toContain('畑で捨てられる')
 })
 
-test('09A　混在した束の期限内の一食だけを使い、登録欄でも期限順に取り出す', () => {
+test('混在した束の期限内の一食だけを使い、登録欄でも期限順に取り出す', () => {
   const g = table()
   const t = g.time
   const dates = (id: string) => g.player.items.find((s) => s.id === id)?.expires
@@ -47,7 +47,7 @@ test('09A　混在した束の期限内の一食だけを使い、登録欄で�
   expect(after.player.items.find((s) => s.id === 'mixed')?.expires).toEqual([t - 1, t + 40])
 })
 
-test('09A　期限が同じなら選んだ方を使う。所持順では取り違えない', () => {
+test('期限が同じなら選んだ方を使う。所持順では取り違えない', () => {
   const g = table()
   const t = g.time
   g.player.items.find((s) => s.id === 'fresh')!.expires = [t + 10, t + 50]
@@ -56,7 +56,7 @@ test('09A　期限が同じなら選んだ方を使う。所持順では取り�
   expect(g.player.items.find((s) => s.id === 'mixed')!.count).toBe(2)
 })
 
-test('09A　表示後に一食が傷んでも、同じ束や別の束の次の一食には進めない', () => {
+test('表示後に一食が傷んでも、同じ束や別の束の次の一食には進めない', () => {
   for (const next of [15, 40]) {
     const g = table()
     const chosen = g.player.items.find((s) => s.id === 'fresh')!

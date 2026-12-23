@@ -37,7 +37,7 @@ function picture(g: Game, a: Actor, angle = 30, k = 24, t = 0) {
   }
 }
 
-test('04　納骨堂の四人は歩行、振りかぶり、死後の再訪でも右手首に三本の縫い目を残す', () => {
+test('納骨堂の四人は歩行、振りかぶり、死後の再訪でも右手首に三本の縫い目を残す', () => {
   const g = start(valley518(), 518, '弓兵')
   const ids = ['D-dead23', 'D-dead24', 'D-dead25', 'D-dead26']
   for (const id of ids) {
@@ -76,7 +76,7 @@ test('04　納骨堂の四人は歩行、振りかぶり、死後の再訪でも
     ).stitches,
   ).toHaveLength(0)
 })
-test('04・08A　巨人の籠を背負う間も倒れた後も番号布のそばに手が垂れる', () => {
+test('巨人の籠を背負う間も倒れた後も番号布のそばに手が垂れる', () => {
   const g = start(valley518(), 518, '従士')
   const giant = g.actors.find((a) => a.id === 'm3')!
   for (const dead of [false, true]) {

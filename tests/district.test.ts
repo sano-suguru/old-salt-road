@@ -38,7 +38,7 @@ function site() {
   return { g, stair, exit }
 }
 
-test('21A　地上6144区画と地下は別で、視界・活動圏・弾と突進の終端の先を一列用意してから離れた区画を解放する', () => {
+test('地上6144区画と地下は別で、視界・活動圏・弾と突進の終端の先を一列用意してから離れた区画を解放する', () => {
   const { g } = site()
   expect(district(at(0, 0))).toBe(0)
   expect(district(at(3071.99, 2047.99))).toBe(6143)
@@ -63,7 +63,7 @@ test('21A　地上6144区画と地下は別で、視界・活動圏・弾と突�
   expect(next.has(district(enemy))).toBe(false)
   expect(next.size).toBe(49)
 })
-test('21A　対の階段を8 mで先読みし、踊り場が塞がったら現在地を維持する', () => {
+test('対の階段を8 mで先読みし、踊り場が塞がったら現在地を維持する', () => {
   const { g, stair, exit } = site()
   Object.assign(g.player, at(stair.x - 8.01, stair.y))
   expect(prepare(g, g.player, 56).has(district(exit))).toBe(false)
@@ -89,7 +89,7 @@ test('21A　対の階段を8 mで先読みし、踊り場が塞がったら現�
   stairs(g, stair)
   expect(pos(g.player)).toEqual(pos(exit))
 })
-test('21　境界上の建物・街道は登録順で一度だけ。室内判定は詳細の有無に依存しない', () => {
+test('境界上の建物・街道は登録順で一度だけ。室内判定は詳細の有無に依存しない', () => {
   const { g } = site()
   const home = { ...at(512, 1504), id: 'home', w: 12, h: 10, name: '民家' }
   g.houses = [home, { ...home, id: 'overlap' }, { ...home, id: 'below', floor: -1 }]
@@ -104,7 +104,7 @@ test('21　境界上の建物・街道は登録順で一度だけ。室内判定
   expect(JSON.stringify(g)).toBe(frozen)
 })
 
-test('21B　境界上の戸の破壊で通過区画の経路と視線を破棄し、別階・遠方・予告済みの攻撃は保つ', () => {
+test('境界上の戸の破壊で通過区画の経路と視線を破棄し、別階・遠方・予告済みの攻撃は保つ', () => {
   const { g } = site()
   const gate: Prop = {
     ...at(512, 1510),

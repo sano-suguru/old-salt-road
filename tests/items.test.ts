@@ -391,7 +391,7 @@ it('登録食は束をまたぎ、傷んだものを残して期限の近いパ�
   expect(g.player.items.map((s) => s.id)).toEqual(['bad'])
 })
 
-it('10　炉で魚の期限が切れても同じ束の新しい魚を勝手に焼かない', () => {
+it('炉で魚の期限が切れても同じ束の新しい魚を勝手に焼かない', () => {
   const { g, h } = hearth()
   const catchOfDay = stack('catch', 'fish', 2, g.time)
   catchOfDay.expires = [g.time + 144, g.time + 3000]
@@ -408,7 +408,7 @@ it('10　炉で魚の期限が切れても同じ束の新しい魚を勝手に�
   expect(g.player.items.find((s) => s.id === 'catch')?.expires).toEqual([catchOfDay.expires[0]])
 })
 
-it('10　煮沸中に革袋を置いても別の汚水には火が通らない', () => {
+it('煮沸中に革袋を置いても別の汚水には火が通らない', () => {
   const { g, h } = hearth()
   const bottles = ['river', 'pond'].map((id) =>
     Object.assign(stack(id, 'flask'), { water: 2, dirty: true }),
@@ -423,7 +423,7 @@ it('10　煮沸中に革袋を置いても別の汚水には火が通らない',
   expect(g.props.at(-1)!.items[0]).toMatchObject({ id: 'river', dirty: true, water: 2 })
 })
 
-it('10　清潔な布に使う一口を飲み切っても次の革袋の水は減らない', () => {
+it('清潔な布に使う一口を飲み切っても次の革袋の水は減らない', () => {
   const { g, h } = hearth()
   g.player.water = 43
   const bottles = ['well', 'well2'].map((id) =>

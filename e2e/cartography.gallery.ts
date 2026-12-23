@@ -3,7 +3,7 @@ import { test } from './turn'
 import { expect } from '@playwright/test'
 
 // 配布版のフレーム計測とは別。遠征から帰った後の地図を描き、中央の一画素を読み戻す。
-test('06A　帰宅後の旅の地図を動かして測る', async ({ page }, info) => {
+test('帰宅後の旅の地図を動かして測る', async ({ page }, info) => {
   const filename = process.env.OSR_CHART
   test.skip(!filename, 'OSR_CHART に遠征の保存先を指定')
   await page.setViewportSize({ width: 1280, height: 720 })

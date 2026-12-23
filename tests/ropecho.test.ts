@@ -37,7 +37,7 @@ it.each([
   [1607, 17, '呻き声', 16],
   [1612, 24, '縄が張る', 10],
 ] as const)(
-  '08C 堤と浅瀬の溺死者（y=%i）を声・構え・被害で区別し、接触前後の読込で警告を重ねない',
+  '堤と浅瀬の溺死者（y=%i）を声・構え・被害で区別し、接触前後の読込で警告を重ねない',
   (y, duration, cue, damage) => {
     const g = scene('溺死者', y)
     expect(danger(g)).toBe('')
@@ -58,7 +58,7 @@ it.each([
     expect(restored(g)).toBe('')
   },
 )
-it('08C 旧版の溺死者の縄と、現行の別方向の警告を残す', () => {
+it('旧版の溺死者の縄と、現行の別方向の警告を残す', () => {
   const g = scene()
   g.generatorVersion = 3
   const a = g.actors[0]!
@@ -72,7 +72,7 @@ it('08C 旧版の溺死者の縄と、現行の別方向の警告を残す', () 
   expect(restored(now).split('　').toSorted()).toEqual(['右手前・鎖の音', '左・呻き声'].toSorted())
 })
 
-it.each([0, 12])('07 構え始めから鉄槌が当たるまで（初期硬直%i）と保存直後に残る声', (stun) => {
+it.each([0, 12])('構え始めから鉄槌が当たるまで（初期硬直%i）と保存直後に残る声', (stun) => {
   const g = scene('歩く死者')
   const a = g.actors[0]!
   g.player.job = '修道騎士'
@@ -92,7 +92,7 @@ it.each([0, 12])('07 構え始めから鉄槌が当たるまで（初期硬直%i
   expect(danger(g)).toBe('')
   expect(restored(g)).toBe('')
 })
-it('08A 倒した個体の予告は履歴に残っても再開しない', () => {
+it('倒した個体の予告は履歴に残っても再開しない', () => {
   const g = scene('食屍鬼')
   const a = prepare(g)
   expect(danger(g)).toBe('左・歯軋り')
@@ -102,7 +102,7 @@ it('08A 倒した個体の予告は履歴に残っても再開しない', () => 
   expect(restored(g)).toBe('')
 })
 
-it('07 初めて描画するまでに押し返された死者の声は、本人の空振りで終わる', () => {
+it('初めて描画するまでに押し返された死者の声は、本人の空振りで終わる', () => {
   const g = scene('歩く死者')
   const a = g.actors[0]!
   a.hit = 6
@@ -119,7 +119,7 @@ it('07 初めて描画するまでに押し返された死者の声は、本人�
   expect(restored(g)).toBe('')
 })
 
-it('08E 構えの終わったガーゴイルの滑空中に読み直しても翼を開く声を引き継がない', () => {
+it('構えの終わったガーゴイルの滑空中に読み直しても翼を開く声を引き継がない', () => {
   const g = scene('ガーゴイル')
   const a = g.actors[0]!
   a.windup = 27
@@ -132,7 +132,7 @@ it('08E 構えの終わったガーゴイルの滑空中に読み直しても翼
   expect(restored(g)).toBe('')
 })
 
-it('08 別階の構えは鐘楼の格子から一度だけ聞こえ、中断後は再開しない', () => {
+it('別階の構えは鐘楼の格子から一度だけ聞こえ、中断後は再開しない', () => {
   const g = scene('歩く死者')
   g.generatorVersion = 1
   const a = g.actors[0]!
@@ -161,7 +161,7 @@ it('08 別階の構えは鐘楼の格子から一度だけ聞こえ、中断後�
   expect(restored(g)).toBe('')
 })
 
-it('20 中断した声は減衰中も八音に含め、新しい効果音に枠を譲る', () => {
+it('中断した声は減衰中も八音に含め、新しい効果音に枠を譲る', () => {
   const voices = new Voices()
   const stopped: boolean[] = []
   voices.play(0, 2, 1, () => ({

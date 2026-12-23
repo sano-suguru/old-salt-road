@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { test } from './turn'
 import { expect } from '@playwright/test'
 
-// 06A・23・27。実際に六地域を歩いた保存を取り込む。試験用の座標書き換えはしない。
+// 実際に六地域を歩いた保存を取り込む。試験用の座標書き換えはしない。
 test('遠征の帰路を見渡し、ドラッグと現在地で地図を往復する', async ({ page }, info) => {
   test.skip(!process.env.OSR_CARGO, 'OSR_CHECKPOINTS=1 で遠征後に実行')
   const text = readFileSync('coverage/expedition/returned.json', 'utf8')

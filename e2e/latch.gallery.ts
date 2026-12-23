@@ -3,7 +3,7 @@ import { writeFile } from 'node:fs/promises'
 import { test } from './turn'
 
 for (const windowSide of [true, false]) {
-  test('08D 猟師宅で聞く掛け金　' + (windowSide ? '窓の外' : '戸の外'), async ({ page }, info) => {
+  test('猟師宅で聞く掛け金　' + (windowSide ? '窓の外' : '戸の外'), async ({ page }, info) => {
     await page.goto('/e2e/hazards.ts')
     const result = await page.evaluate(async (byWindow) => {
       const { valley518 } = await import('../tests/valleyFixture.ts')

@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('09A・26B　種518の工兵が穀物を取り出し、石垣の畑に播いて収穫する', async ({ page }, info) => {
+test('種518の工兵が穀物を取り出し、石垣の畑に播いて収穫する', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const result = await page.evaluate(async () => {
     const { start, step } = await import('../src/game/simulation.ts')

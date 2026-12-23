@@ -1,9 +1,7 @@
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('P01・P06　停止中に画面を縮小して戻しても、水面と雨は同じ一枚のまま', async ({
-  page,
-}, info) => {
+test('停止中に画面を縮小して戻しても、水面と雨は同じ一枚のまま', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
   await page.goto('/')

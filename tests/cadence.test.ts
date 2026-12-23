@@ -7,7 +7,7 @@ import { start, step } from '../src/game/simulation'
 import { pos, type Game } from '../src/game/model'
 import { valley518 } from './valleyFixture'
 
-test('18　200msのうち4回だけ進め、端数を残す。停止中の経過は復帰時に破棄', () => {
+test('200msのうち4回だけ進め、端数を残す。停止中の経過は復帰時に破棄', () => {
   const t = new FrameClock()
   t.reset(100)
   expect(t.advance(98)).toBe(0)
@@ -85,7 +85,7 @@ function replay(fps: number, low: boolean) {
   expect(cues.some((cue) => cue.startsWith('翼をたたむ/'))).toBe(true)
   return { poses, vertices, cues, save: crc32(JSON.stringify(g)) }
 }
-test('P06　砦の雨と降下。停止を挟む10秒で30、60、120fpsの状態と描画用データが揃う', () => {
+test('砦の雨と降下。停止を挟む10秒で30、60、120fpsの状態と描画用データが揃う', () => {
   const baseline = replay(30, false)
   for (const hz of [60, 120]) expect(replay(hz, false)).toEqual(baseline)
   const low = replay(120, true)

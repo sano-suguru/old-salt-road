@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 import { test } from './turn'
 import { writeFile } from 'node:fs/promises'
 
-test('25 分岐と合流の道標を四方から見る', async ({ page }, info) => {
+test('分岐と合流の道標を四方から見る', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const shots = await page.evaluate(async () => {
     const { generate } = await import('../src/world/land.ts')
@@ -57,7 +57,7 @@ test('25 分岐と合流の道標を四方から見る', async ({ page }, info) 
   )
   for (const { id, area } of shots) expect(area, id).toBeGreaterThan(100)
 })
-test('06　北へ分かれる獣道で石の道標を読み、画面を回す', async ({ page }, info) => {
+test('北へ分かれる獣道で石の道標を読み、画面を回す', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.addInitScript(() =>
     localStorage.setItem('road-settings', JSON.stringify({ scale: 125, low: true })),

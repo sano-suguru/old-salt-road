@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 import { readFile, writeFile } from 'node:fs/promises'
 import { test } from './turn'
 
-test('08C　砦の戦いを再生して、甲冑の崩れ方と長柄斧を四方から見る', async ({ page }, info) => {
+test('砦の戦いを再生して、甲冑の崩れ方と長柄斧を四方から見る', async ({ page }, info) => {
   const source = await readFile('coverage/expedition/knight.json', 'utf8')
   const animate = process.env.OSR_HELM === '1'
   await page.goto('/e2e/frames.ts')

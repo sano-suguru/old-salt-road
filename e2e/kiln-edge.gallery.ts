@@ -3,7 +3,7 @@ import { test } from './turn'
 
 for (const drying of [true, false])
   test(
-    drying ? '09A　肉が乾く直前に支柱を外す' : '10　焼き上がる直前に炉の屋根が崩れる',
+    drying ? '肉が乾く直前に支柱を外す' : '焼き上がる直前に炉の屋根が崩れる',
     async ({ page }, info) => {
       await page.setViewportSize({ width: 1280, height: 720 })
       await page.addInitScript(() =>

@@ -4,7 +4,7 @@ import { mat, palette, size } from '../src/view/palette'
 import { Paint } from '../src/view/paint'
 import { valley518 } from './valleyFixture'
 
-it('19 板は幅を違えて5色に収め、床に透明な抜けを作らない', () => {
+it('板は幅を違えて5色に収め、床に透明な抜けを作らない', () => {
   const atlas = palette()
   const tile = atlas.slice(4 * size * size * mat.boards, 4 * size * size * (mat.boards + 1))
   const colors = new Set<number>()
@@ -26,7 +26,7 @@ it('19 板は幅を違えて5色に収め、床に透明な抜けを作らない
   expect(new Set(widths)).toEqual(new Set([5, 6, 7, 8]))
 })
 
-it('03・20 木の床、石の地下、白い教会を区別し、屋根の切り取りと方位で床を変えない', () => {
+it('木の床、石の地下、白い教会を区別し、屋根の切り取りと方位で床を変えない', () => {
   const g = valley518()
   const home = g.houses.find((h) => h.id === 'D-h0')!
   const chapel = g.houses.find((h) => h.name === '教会')!

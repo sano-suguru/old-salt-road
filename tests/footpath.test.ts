@@ -6,7 +6,7 @@ import { at } from '../src/world/terrain'
 import { overview, traceStep, settlements } from '../src/world/footpath'
 import { input, room } from './ranks'
 
-test('06A　1刻で引き返しても消えず、直線、折り返しと待機で記録が増え続けない', () => {
+test('1 tickで引き返しても消えず、直線、折り返しと待機で記録が増え続けない', () => {
   const g = room()
   const move = (x: number, n: number) => {
     for (let t = 0; t < n; t++) step(g, { ...input, x })
@@ -27,7 +27,7 @@ test('06A　1刻で引き返しても消えず、直線、折り返しと待機�
   }
   expect(g.visited).toEqual(old)
 })
-test('06A・23　角の内側は塗りつぶさない。折れる前後で再開した記録も同じ', () => {
+test('角の内側は塗りつぶさない。折れる前後で再開した記録も同じ', () => {
   const g = room()
   for (let i = 0; i < 63; i++) step(g, { ...input, x: 1 })
   const a = parse(JSON.stringify(g))
@@ -44,7 +44,7 @@ test('06A・23　角の内側は塗りつぶさない。折れる前後で再開
   expect(a).toEqual(g)
   expect(parse(JSON.stringify(g))).toEqual(g)
 })
-test('06A・21A　階段を降りた直後の一刻以内に地図を開ける。再出発点との間はつなげない', () => {
+test('階段を降りた直後の1 tick以内に地図を開ける。再出発点との間はつなげない', () => {
   const g = room()
   const here = pos(g.spawn)
   const down = at(700, 1500, -1)
@@ -74,7 +74,7 @@ test('06A・21A　階段を降りた直後の一刻以内に地図を開ける�
   expect(g.visited).toEqual([here, down, g.spawn])
   expect(parse(JSON.stringify(g)).visited).toEqual(g.visited)
 })
-test('23　旧記録の点は結ばず、壊れた終点、別階と一つの区間で24 mを超える線を拒む', () => {
+test('旧記録の点は結ばず、壊れた終点、別階と一つの区間で24 mを超える線を拒む', () => {
   const g = room()
   const start = pos(g.player)
   g.visited = [start, at(450, 1400)]
@@ -86,7 +86,7 @@ test('23　旧記録の点は結ばず、壊れた終点、別階と一つの区
   g.visited = [{ ...start, end: at(534, 1510) }]
   expect(parse(JSON.stringify(g)).visited).toEqual(g.visited)
 })
-test('06A　押し戻し、急な進路変更。同じ直線の両側へ短く歩いた記録は区別する', () => {
+test('押し戻し、急な進路変更。同じ直線の両側へ短く歩いた記録は区別する', () => {
   const a = at(34, 32)
   const history: Track[] = [a]
   traceStep(history, at(41, 36), a)
@@ -101,7 +101,7 @@ const circle = (r: number) =>
   Array.from({ length: 8 }, (_, i) =>
     at(500 + r * Math.cos((i * Math.PI) / 4), 1500 + r * Math.sin((i * Math.PI) / 4)),
   )
-test('06A　以前歩いて囲んだ場所でも、端の未踏部分が少しでも延びる移動は残す', () => {
+test('以前歩いて囲んだ場所でも、端の未踏部分が少しでも延びる移動は残す', () => {
   const a = at(500, 1500)
   const history: Track[] = circle(4)
   traceStep(history, at(500.1, 1500), a)
@@ -117,7 +117,7 @@ test('06A　以前歩いて囲んだ場所でも、端の未踏部分が少し�
   expect(other[8]).toEqual(a)
 })
 
-test('06A　30度の扇形の途中、東西の軸でも、円周にわずかな隙間があれば足跡を残す', () => {
+test('30度の扇形の途中、東西の軸でも、円周にわずかな隙間があれば足跡を残す', () => {
   const here = at(500, 1500)
   const rim = (angle: number) => at(here.x + 20 * Math.cos(angle), here.y + 20 * Math.sin(angle))
   const half = Math.acos(20 / 48)
@@ -144,7 +144,7 @@ test('06A　30度の扇形の途中、東西の軸でも、円周にわずかな
   }
 })
 
-test('06A　一歩の両端に古い点があっても途中を確認する。真西をまたぐ円弧は連続して扱う', () => {
+test('一歩の両端に古い点があっても途中を確認する。真西をまたぐ円弧は連続して扱う', () => {
   const a = at(500, 1499.95)
   const b = at(500, 1500.05)
   // 中点の東西24 mは両端から24 mより遠い。
@@ -163,7 +163,7 @@ test('06A　一歩の両端に古い点があっても途中を確認する。�
   expect(west).toHaveLength(3)
 })
 
-test('06A・23　帰宅後、棚や寝具へ少しずつ経路をずらして歩いても同じ家の記録を重ね続けない', () => {
+test('帰宅後、棚や寝具へ少しずつ経路をずらして歩いても同じ家の記録を重ね続けない', () => {
   const g = room()
   let p = at(511, 1504)
   // 先に同じ32 m区画の屋外を歩いたときの記録。
@@ -194,7 +194,7 @@ test('06A・23　帰宅後、棚や寝具へ少しずつ経路をずらして歩
   expect(g.visited.length - old.length).toBeLessThan(70)
 })
 
-test('06A　広域の地名を歩いた線の上に記す。地域境と地下から町の位置を推測しない', () => {
+test('広域の地名を歩いた線の上に記す。地域境と地下から町の位置を推測しない', () => {
   const v: Track[] = [at(510, 1510), at(1030, 1510), at(1550, 1530, -1)]
   expect(settlements(v)).toEqual([{ ...v[0], name: '石橋村' }])
   v.push({ ...at(1540, 1525), end: at(1560, 1525) })
@@ -203,7 +203,7 @@ test('06A　広域の地名を歩いた線の上に記す。地域境と地下�
     { ...at(1550, 1525), name: '市壁の町' },
   ])
 })
-test('06A　谷の四隅を訪れた後でも遠景の紙面の内側に全ての足跡が収まる', () => {
+test('谷の四隅を訪れた後でも遠景の紙面の内側に全ての足跡が収まる', () => {
   const p = at(1500, 1590)
   const path: Track[] = [{ ...at(1300, 1400), end: at(1324, 1400) }, at(20, 20, -1)]
   expect(overview(path, p, 0)).toEqual({ x: 1400, y: 1495, scale: 0.5 })
@@ -219,7 +219,7 @@ test('06A　谷の四隅を訪れた後でも遠景の紙面の内側に全て�
   }
 })
 test.runIf(process.env.OSR_FOOTPATH)(
-  '06A　村の広場を異なる角度で斜めに横切る動きを計330周繰り返す',
+  '村の広場を異なる角度で斜めに横切る動きを計330周繰り返す',
   () => {
     const history: Track[] = []
     let p = at(500, 1500)

@@ -2,7 +2,7 @@ import { test } from './turn'
 import { writeFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
 
-test('P05 屋根を退けた室内・軒下・路地の雨樋と落水', async ({ page }, info) => {
+test('屋根を退けた室内・軒下・路地の雨樋と落水', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const captures = await page.evaluate(async () => {
     const { generate } = await import('../src/world/land.ts')

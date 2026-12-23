@@ -48,7 +48,7 @@ const meat = (id: string, ...expires: number[]) => ({
   expires,
 })
 
-test('09A・10　炉の足元の生肉があと150秒。180 tickで焼き上げ、袋の新しい分は残す', () => {
+test('炉の足元の生肉があと150秒。180 tickで焼き上げ、袋の新しい分は残す', () => {
   const { g, h, bag, p } = kitchen()
   const t = g.time
   p.items.push(meat('fresh', t + 3600))
@@ -71,7 +71,7 @@ test('09A・10　炉の足元の生肉があと150秒。180 tickで焼き上げ�
   expect(parse(JSON.stringify(g)).props[1]?.items).toEqual(bag.items)
 })
 
-test('09A　手元・二つの袋の混在から期限順、同じ期限は手元から。荷台や棚は開かない', () => {
+test('手元・二つの袋の混在から期限順、同じ期限は手元から。荷台や棚は開かない', () => {
   const { g, bag, p } = kitchen(),
     t = g.time
   p.items.push(meat('one', t + 50, t + 90))
@@ -98,7 +98,7 @@ test('09A　手元・二つの袋の混在から期限順、同じ期限は手�
   expect(g.props.find((b) => b.id === 'shelf')?.items[0]?.expires).toEqual([t + 10])
 })
 
-test('10　古い生肉が足元にあるうちは、満杯の袋の肉を勝手に入れ替えない', () => {
+test('古い生肉が足元にあるうちは、満杯の袋の肉を勝手に入れ替えない', () => {
   const { g, h, bag, p } = kitchen()
   p.items.push(meat('new', g.time + 3500), ...[0, 1, 2].map((i) => stack('spare' + i, 'rope')))
   bag.items.push(meat('old', g.time + 400))
@@ -109,7 +109,7 @@ test('10　古い生肉が足元にあるうちは、満杯の袋の肉を勝手
   expect(bag.items[0]?.id).toBe('old')
 })
 
-test('10　夕食を選んでいる間と作業中で期限の切れる時点を分ける', () => {
+test('夕食を選んでいる間と作業中で期限の切れる時点を分ける', () => {
   const { g, h, bag, p } = kitchen()
   p.items.push(meat('new', g.time + 500))
   bag.items.push(meat('early', g.time + 2, g.time + 5))
@@ -138,7 +138,7 @@ function rabbit(wear: number) {
   p.items.push({ ...stack('tool', 'knife'), wear })
   return { g, p, hare }
 }
-test('09A・10　肩袋の小刀でも残り5回と破損を知らせ、作業を一度だけ完了する', () => {
+test('肩袋の小刀でも残り5回と破損を知らせ、作業を一度だけ完了する', () => {
   for (const wear of [1, 6, 7]) {
     const { g, p, hare } = rabbit(wear)
     actions(g, hare)[0]!.start()
@@ -156,7 +156,7 @@ test('09A・10　肩袋の小刀でも残り5回と破損を知らせ、作業�
   }
 })
 
-test('10　壊れた刃では解体を始めず、途中で小刀を手放せば生肉は残らない', () => {
+test('壊れた刃では解体を始めず、途中で小刀を手放せば生肉は残らない', () => {
   const { g, p, hare } = rabbit(0)
   actions(g, hare)[0]!.start()
   expect(work(g)).toBeUndefined()
@@ -172,7 +172,7 @@ test('10　壊れた刃では解体を始めず、途中で小刀を手放せば
   expect(g.props[0]?.items[0]?.wear).toBe(1)
 })
 
-test('09A・16　解体途中で48時間になった兎は見えなくなり、肉も小刀の摩耗も残らない', () => {
+test('解体途中で48時間になった兎は見えなくなり、肉も小刀の摩耗も残らない', () => {
   const { g, p, hare } = rabbit(1)
   g.time += 48 * 3600 - 143
   const action = actions(g, hare)[0]!
@@ -187,7 +187,7 @@ test('09A・16　解体途中で48時間になった兎は見えなくなり、�
   expect(p.items.some((s) => s.item === 'raw')).toBe(false)
   expect(p.items.find((s) => s.id === 'tool')?.wear).toBe(1)
 })
-test('09A　同じ場所で薪を払って肉を干しても、手元の新しい分を後に残す', () => {
+test('同じ場所で薪を払って肉を干しても、手元の新しい分を後に残す', () => {
   const { g, h, bag, p } = kitchen()
   p.floor = bag.floor = h.floor = -1
   p.items.push(meat('fresh', g.time + 3600), stack('log', 'wood'))

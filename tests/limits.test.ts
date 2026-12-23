@@ -42,7 +42,7 @@ function circle(n: number) {
   })
 }
 
-test('21B　150体が同時に巡回先を調べても48本ずつ。待っていた個体から進み、保存後も同じ', () => {
+test('150体が同時に巡回先を調べても48本ずつ。待っていた個体から進み、保存後も同じ', () => {
   const g = field(circle(150))
   expect(tick(g)).toMatchObject({ sight: 48, sightDeferred: 102 })
   expect(g.actors.filter((a) => a.combat?.quarry)).toHaveLength(48)
@@ -58,7 +58,7 @@ test('21B　150体が同時に巡回先を調べても48本ずつ。待ってい
   }
   expect(saved).toEqual(g)
 })
-test('21B　食屍鬼は石壁で遮られた死体の続きを調べ、後ろの一体にも到達できる', () => {
+test('食屍鬼は石壁で遮られた死体の続きを調べ、後ろの一体にも到達できる', () => {
   const ghoul = enemy('ghoul-2', 530, 1510, '食屍鬼')
   const meals = Array.from({ length: 61 }, (_, i) => {
     const b = enemy('meal-' + i, i === 60 ? 526 : 534, 1509 + (i % 3))
@@ -78,7 +78,7 @@ test('21B　食屍鬼は石壁で遮られた死体の続きを調べ、後ろ�
   }
   expect(saved).toEqual(g)
 })
-test('21B　枠が尽きた後も接触、被弾、攻撃の最終遮蔽、硬直判定は同じtickに実行する', () => {
+test('枠が尽きた後も接触、被弾、攻撃の最終遮蔽、硬直判定は同じtickに実行する', () => {
   const contact = enemy('touch-2', 511)
   const hit = enemy('hit-1', 520)
   hit.hit = 6
@@ -97,7 +97,7 @@ test('21B　枠が尽きた後も接触、被弾、攻撃の最終遮蔽、硬�
   expect(gaze.combat?.stare).toBe(0)
 })
 
-test('22　長い壁の反対側へ14体。計1500ノードで止め、遠い要求から翌tickに再開', () => {
+test('長い壁の反対側へ14体。計1500ノードで止め、遠い要求から翌tickに再開', () => {
   const crowd = Array.from({ length: 14 }, (_, i) => {
     const y = 1510 + 13 - i
     const a = enemy('dead-' + i, 530, y)
@@ -126,7 +126,7 @@ test('22　長い壁の反対側へ14体。計1500ノードで止め、遠い要
   expect(saved).toEqual(g)
 })
 
-test('21B　72mの外で休止し、戻りの64mで同じ猟師が変身を予告。見えない間は動かない', () => {
+test('72mの外で休止し、戻りの64mで同じ猟師が変身を予告。見えない間は動かない', () => {
   const hunter = enemy('wolf-1', 590, 1510, '人狼')
   hunter.combat = { outside: 89 }
   hunter.home = at(592, 1510)

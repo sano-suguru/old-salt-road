@@ -8,7 +8,7 @@ import { start } from '../src/game/simulation'
 import { transport, drive } from '../src/game/transport'
 import { stack, mass } from '../src/game/catalog'
 
-test('11A 町の荷車を車大工の店から南の荷揚げ場へ運べるか', () => {
+test('町の荷車を車大工の店から南の荷揚げ場へ運べるか', () => {
   // 車と押し手が揃って通れる地形を確かめる。住民や死者との衝突は cart-contact で扱う。
   const g = start(valley518(), 518, '工兵')
   g.actors = []
@@ -50,7 +50,7 @@ test('11A 町の荷車を車大工の店から南の荷揚げ場へ運べるか'
   expect(mass(b.items)).toBe(60000)
 })
 
-test('10B　市場の南で徒歩だけ通れる幅に狭まった車道を検出する', () => {
+test('市場の南で徒歩だけ通れる幅に狭まった車道を検出する', () => {
   const land = valley518()
   checkTavern(land)
   const p = at(1550, 1572)

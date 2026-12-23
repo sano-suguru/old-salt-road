@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('01B・20C・26B　銅山から赤錆の浅瀬を渡り、四方から上流を見る', async ({ page }, info) => {
+test('銅山から赤錆の浅瀬を渡り、四方から上流を見る', async ({ page }, info) => {
   test.slow()
   await page.goto('/e2e/frames.ts')
   const result = await page.evaluate(async (movie) => {

@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('01B・09A　炭焼き林の曲がり角で、雨の中で濡れた服を乾かし肉を焼く', async ({ page }, info) => {
+test('炭焼き林の曲がり角で、雨の中で濡れた服を乾かし肉を焼く', async ({ page }, info) => {
   test.slow()
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()

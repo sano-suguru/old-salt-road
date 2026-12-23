@@ -5,7 +5,7 @@ import { altitude, scarp } from '../src/world/elevation'
 import { centre } from '../src/world/terrain'
 import { oldTrip, trips } from './oldtrips'
 
-test.each(trips)('23・25　生成版%iの実際の帰宅記録を平地のまま読み戻す', (version) => {
+test.each(trips)('生成版%iの実際の帰宅記録を平地のまま読み戻す', (version) => {
   const text = oldTrip(version)
   const g = parse(text)
   expect(JSON.stringify(g) === text).toBe(true)

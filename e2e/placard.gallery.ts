@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('03・20　浅瀬の札を四方で見つけ、足元で顔を隠さない', async ({ page }, info) => {
+test('浅瀬の札を四方で見つけ、足元で顔を隠さない', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const shots = await page.evaluate(async () => {
     const { valley518 } = await import('../tests/valleyFixture.ts')
@@ -73,7 +73,7 @@ test('03・20　浅瀬の札を四方で見つけ、足元で顔を隠さない'
   }
 })
 
-test('03・11A　戸の前で働く住民と札を同時に見つける', async ({ page }, info) => {
+test('戸の前で働く住民と札を同時に見つける', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const shots = await page.evaluate(async () => {
     const { valley518 } = await import('../tests/valleyFixture.ts')

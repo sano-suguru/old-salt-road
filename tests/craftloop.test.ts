@@ -30,7 +30,7 @@ function choose(g: Game, h: Prop, title: string) {
   option!.start()
 }
 
-test('09A・10　焼いている生肉を別の手仕事が使わず、焼き上がった時刻から期限を数える', () => {
+test('焼いている生肉を別の手仕事が使わず、焼き上がった時刻から期限を数える', () => {
   const { g, h } = kitchen()
   choose(g, h, '焼き肉')
   run(g, 90)
@@ -41,7 +41,7 @@ test('09A・10　焼いている生肉を別の手仕事が使わず、焼き上
   expect(g.player.items.find((s) => s.item === 'roast')?.expires).toEqual([g.time + 36 * 3600])
   expect(g.player.items.find((s) => s.item === 'wood')?.count).toBe(2)
 })
-test('09A・10　ちょうど焼き上がる時刻に期限切れになる生肉を消費しない', () => {
+test('ちょうど焼き上がる時刻に期限切れになる生肉を消費しない', () => {
   const { g, h } = kitchen()
   const raw = g.player.items.find((s) => s.item === 'raw')!
   raw.expires = [g.time + 144]
@@ -51,7 +51,7 @@ test('09A・10　ちょうど焼き上がる時刻に期限切れになる生肉
   expect(g.player.items).toContainEqual(raw)
   expect(g.player.items.some((s) => s.item === 'roast')).toBe(false)
 })
-test('08J・10　16時の停止直前と同時でふいごの加工を区別する', () => {
+test('16時の停止直前と同時でふいごの加工を区別する', () => {
   for (const extra of [1, 0]) {
     const { g, h } = kitchen()
     g.time = 16 * 3600 - 192 - extra * 0.8
@@ -73,7 +73,7 @@ test('08J・10　16時の停止直前と同時でふいごの加工を区別す�
     expect([count('iron'), count('nail')]).toEqual(extra ? [0, 12] : [1, 0])
   }
 })
-test('09A　薪を足しても読み直しても、乾燥開始からちょうど作中2時間で一つ取り出せる', () => {
+test('薪を足しても読み直しても、乾燥開始からちょうど作中2時間で一つ取り出せる', () => {
   const { g, h } = kitchen()
   choose(g, h, '肉を干す')
   run(g, 4380)
@@ -92,7 +92,7 @@ test('09A　薪を足しても読み直しても、乾燥開始からちょう�
   expect(oven.items).toHaveLength(0)
   expect(restored.player.items.filter((s) => s.item === 'meat')).toHaveLength(1)
 })
-test('10・18　火がちょうど尽きると焼き肉はできず、材料を減らさずに作業を終える', () => {
+test('火がちょうど尽きると焼き肉はできず、材料を減らさずに作業を終える', () => {
   const { g, h } = kitchen()
   h.fuel = g.time + 144
   choose(g, h, '焼き肉')
@@ -102,7 +102,7 @@ test('10・18　火がちょうど尽きると焼き肉はできず、材料を�
   expect(g.player.items.some((s) => s.item === 'raw')).toBe(true)
   expect(g.player.items.some((s) => s.item === 'roast')).toBe(false)
 })
-test('09A・18　雨で消えた間は肉の乾燥を止め、読み直してから薪を一つ使って再開する', () => {
+test('雨で消えた間は肉の乾燥を止め、読み直してから薪を一つ使って再開する', () => {
   const { g, h } = kitchen()
   choose(g, h, '肉を干す')
   run(g, 60)
@@ -128,7 +128,7 @@ test('09A・18　雨で消えた間は肉の乾燥を止め、読み直してか
   expect(oven.stage).toBeCloseTo(left - 8)
 })
 
-test('09A・18　焼き上がる直前と同時に出血で倒れたら死亡袋にはどちらか一方だけが残る', () => {
+test('焼き上がる直前と同時に出血で倒れたら死亡袋にはどちらか一方だけが残る', () => {
   for (const done of [false, true]) {
     const { g, h } = kitchen()
     choose(g, h, '焼き肉')
@@ -144,7 +144,7 @@ test('09A・18　焼き上がる直前と同時に出血で倒れたら死亡袋
   }
 })
 
-test('09・18　雨が降り始めた瞬間に雨ざらしの炉が消え、火のそばの休息が止まる', () => {
+test('雨が降り始めた瞬間に雨ざらしの炉が消え、火のそばの休息が止まる', () => {
   const { g, h } = kitchen()
   // 保存用の種518・生成版1では二日目22時に雨が降る。
   g.time = 46 * 3600 - 0.8
@@ -187,7 +187,7 @@ function partition(kind: 'door' | 'wall') {
   return { g, h, screen }
 }
 
-test('09・11B　閉めた戸で火が遮られれば、暖も料理も不可。開けると焼き上がり、10分で冷えが解ける', () => {
+test('閉めた戸で火が遮られれば、暖も料理も不可。開けると焼き上がり、10分で冷えが解ける', () => {
   const { g, h, screen } = partition('door')
   choose(g, h, '焼き肉')
   expect(work(g)).toBeUndefined()
@@ -215,7 +215,7 @@ test('09・11B　閉めた戸で火が遮られれば、暖も料理も不可。
 })
 
 test.each([false, true])(
-  '09　壁を壊して寝具に暖が届いた時だけ、消火で目が覚める（破損 %s）',
+  '壁を壊して寝具に暖が届いた時だけ、消火で目が覚める（破損 %s）',
   (broken) => {
     const { g, h, screen } = partition('wall')
     if (broken) screen.hp = 0
@@ -242,7 +242,7 @@ test.each([false, true])(
   },
 )
 
-test('11B　炉の縁から2 mなら暖を取れる。手の届く範囲は変えない', () => {
+test('炉の縁から2 mなら暖を取れる。手の届く範囲は変えない', () => {
   const { g, h } = kitchen()
   Object.assign(g.player, { wet: 95, cold: 20 })
   for (const b of g.props) b.x = g.player.x + 2 + b.w / 2
@@ -255,7 +255,7 @@ test('11B　炉の縁から2 mなら暖を取れる。手の届く範囲は変�
   expect(g.player.drying).toBe(0)
 })
 
-test('09・23　旧記録で壁越しの火を頼りにした休息は、炉を消さず一度だけ中断する', () => {
+test('旧記録で壁越しの火を頼りにした休息は、炉を消さず一度だけ中断する', () => {
   const { g, h } = partition('wall')
   g.props.push({ ...g.props[1]!, ...g.spawn, id: 'sleep-cover' })
   Object.assign(g.player, { rest: 90, restFire: true })

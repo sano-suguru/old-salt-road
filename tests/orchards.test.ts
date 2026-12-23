@@ -7,7 +7,7 @@ import { relocate } from '../src/world/space'
 import { valley518 } from './valleyFixture'
 import { checkOrchards } from './gather'
 
-test('03・12　六つの違う水場と果樹。木と剪定枝の抽選は互いの順序によらない', () => {
+test('六つの違う水場と果樹。木と剪定枝の抽選は互いの順序によらない', () => {
   const fruit = new Set<string>()
   const springs = new Set<string>()
   for (const area of 'ABCDEF') {
@@ -28,7 +28,7 @@ test('03・12　六つの違う水場と果樹。木と剪定枝の抽選は互�
   expect(fruit.size).toBe(6)
   expect(springs.size).toBe(6)
 })
-test('09A・16　交点から井戸・湧水と資材を回り、枝の重なりは戸でも石でも検出する', () => {
+test('交点から井戸・湧水と資材を回り、枝の重なりは戸でも石でも検出する', () => {
   const g = valley518()
   checkGatheringSites(g)
   checkOrchards(g, 518)
@@ -40,7 +40,7 @@ test('09A・16　交点から井戸・湧水と資材を回り、枝の重なり
   relocate(g, branch, stone)
   expect(() => checkGatheringSites(g)).toThrow(/重なり/)
 })
-test('16B　湧水で堤か桟橋から舟小屋までの道が塞がる案を拒否する', () => {
+test('湧水で堤か桟橋から舟小屋までの道が塞がる案を拒否する', () => {
   const g = valley518()
   const spring = g.props.find((b) => b.id === 'F-town-1')!
   const home = centre('F')
@@ -54,7 +54,7 @@ test('16B　湧水で堤か桟橋から舟小屋までの道が塞がる案を�
   }
 })
 
-test('01C　門の正面を空けても荷車を切り返せない門前の水場を拒否する', () => {
+test('門の正面を空けても荷車を切り返せない門前の水場を拒否する', () => {
   const g = valley518()
   const spring = g.props.find((b) => b.id === 'B-town-1')!
   const home = centre('B')

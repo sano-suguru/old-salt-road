@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 import { test } from './turn'
 import type { Proposal } from '../src/world/generation'
 
-test('21A　再試行で村へ着き、次の枠で二度失敗しても元の旅を続けられる', async ({ page }) => {
+test('再試行で村へ着き、次の枠で二度失敗しても元の旅を続けられる', async ({ page }) => {
   await page.goto('/')
   await page.evaluate(() => {
     const sent: Proposal[] = []

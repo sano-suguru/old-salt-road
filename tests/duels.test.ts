@@ -63,7 +63,7 @@ function wall(g: Game, kind: Prop['kind'], d = 1) {
   return b
 }
 
-test('05・C03　工兵の手斧だけが木戸と木壁に15。耐久は一撃で1', () => {
+test('工兵の手斧だけが木戸と木壁に15。耐久は一撃で1', () => {
   for (const job of ['従士', '工兵', '修道騎士', '弓兵'] as const)
     for (const id of ['axe', 'poleaxe'])
       for (const kind of ['door', 'wall', 'window', 'post', 'stone'] as const) {
@@ -86,7 +86,7 @@ test('05・C03　工兵の手斧だけが木戸と木壁に15。耐久は一撃�
       }
 })
 
-test('07　正面の細い支柱は手斧の有効角を跨ぐ。手前の石積みと射程外では当たらない', () => {
+test('正面の細い支柱は手斧の有効角を跨ぐ。手前の石積みと射程外では当たらない', () => {
   for (const d of [1, 1.43, 1.45]) {
     const g = field('axe')
     const post = wall(g, 'post', d)
@@ -107,7 +107,7 @@ for (const [id, damage] of [
   ['greatsword', 46],
   ['poleaxe', 56],
 ] as const)
-  test('24A　二体なら耐久2、刃の最後の一回は近い相手から　' + id, () => {
+  test('二体なら耐久2、刃の最後の一回は近い相手から　' + id, () => {
     for (const wear of [1, 2, 4])
       for (const tie of [true, false]) {
         const g = field(id)
@@ -122,7 +122,7 @@ for (const [id, damage] of [
       }
   })
 
-test('24A　旧記録で一体斬ってから次の有効tickに進む。使い切った刃は復活しない', () => {
+test('旧記録で一体斬ってから次の有効tickに進む。使い切った刃は復活しない', () => {
   for (const wear of [1, 2]) {
     const g = field('sword')
     const sword = g.player.items[1]!
@@ -141,7 +141,7 @@ test('24A　旧記録で一体斬ってから次の有効tickに進む。使い�
   }
 })
 
-test('07B　補強窓の矢と太矢。読み直し後に板を割って回収し、同じ射手から二重取得できない', () => {
+test('補強窓の矢と太矢。読み直し後に板を割って回収し、同じ射手から二重取得できない', () => {
   for (const item of ['bow', 'crossbow']) {
     const g = field(item)
     const ammo = item === 'bow' ? 'arrow' : 'bolt'
@@ -168,7 +168,7 @@ test('07B　補強窓の矢と太矢。読み直し後に板を割って回収�
   }
 })
 
-test('07B　窓の上端へ刺さった軸だけは補強を外しても残る', () => {
+test('窓の上端へ刺さった軸だけは補強を外しても残る', () => {
   const g = field('axe')
   wall(g, 'window')
   g.shots = [{ ...pos(g.player), item: 'bow', z: 2.21, dx: 1, dy: 0, dz: 0, range: 18 }]
@@ -180,7 +180,7 @@ test('07B　窓の上端へ刺さった軸だけは補強を外しても残る',
   expect(arrow.pin?.face).toBe('wood')
 })
 
-test('07B　交換前の弩の装填は破棄し、完了後の太矢は持ち替えと保存で減らない', () => {
+test('交換前の弩の装填は破棄し、完了後の太矢は持ち替えと保存で減らない', () => {
   const g = field('crossbow')
   g.player.items.push({ ...stack('backup', 'sword'), slot: 'back' }, stack('ammo', 'bolt'))
   const grams = mass(g.player.items)
@@ -202,7 +202,7 @@ test('07B　交換前の弩の装填は破棄し、完了後の太矢は持ち�
   expect(saved.player.items[1]!.wear).toBe(44)
 })
 
-test('07B・24A　投槍の最後の一投で倒した相手の遺品と足元の槍を別々に回収', () => {
+test('投槍の最後の一投で倒した相手の遺品と足元の槍を別々に回収', () => {
   const g = field('javelin')
   g.player.items[1]!.wear = 1
   const body = foe(g, 'runner', 1)
@@ -224,7 +224,7 @@ test('07B・24A　投槍の最後の一投で倒した相手の遺品と足元�
   expect(parse(JSON.stringify(saved))).toEqual(saved)
 })
 
-test('07・08A・10A　盾と武器受けは正面のみ。重撃の残りと防具の耐久、崩れを区別', () => {
+test('盾と武器受けは正面のみ。重撃の残りと防具の耐久、崩れを区別', () => {
   for (const [shield, arc, cost] of [
     ['shield', 60, 15],
     ['buckler', 40, 19],
@@ -261,7 +261,7 @@ test('07・08A・10A　盾と武器受けは正面のみ。重撃の残りと防
   expect(g.player).toMatchObject({ stamina: 19, stun: 15, guard: false, hp: 84, bleeding: true })
 })
 
-test('25　複数命中する三武器で16種を一体ずつ倒す手数と耐久', () => {
+test('複数命中する三武器で16種を一体ずつ倒す手数と耐久', () => {
   const foes = [
     { name: '歩く死者', hp: 60 },
     { name: '走る死者', hp: 44 },
@@ -293,7 +293,7 @@ test('25　複数命中する三武器で16種を一体ずつ倒す手数と耐�
     }
 })
 
-test('20C　手斧が角に当たったら、どの向きでも木片は同じ打撃につき一度', () => {
+test('手斧が角に当たったら、どの向きでも木片は同じ打撃につき一度', () => {
   let missing = 0
   for (let i = 0; i < 36; i++) {
     const g = field('axe'),

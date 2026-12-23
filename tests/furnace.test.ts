@@ -29,7 +29,7 @@ function advance(g: Game, ticks: number) {
   }
 }
 
-test('16B 両方の寝床で視線を遮り、炉の脇を抜けて斜坑へ戻れる', () => {
+test('両方の寝床で視線を遮り、炉の脇を抜けて斜坑へ戻れる', () => {
   const { g, b, snake } = village()
   checkFurnace(g)
   const stair = g.props.find((p) => p.name === '坑道・斜坑')!
@@ -76,7 +76,7 @@ test('寝床をふさいでも銅山の組だけを選び直す。再生成し�
   expect(other).toEqual(copy)
 })
 
-test('08J 白い予告30tickの後だけ幅1.2m・長さ3mに噴出し、毎周期の損傷は一度', () => {
+test('白い予告30tickの後だけ幅1.2m・長さ3mに噴出し、毎周期の損傷は一度', () => {
   const { g, b, intake } = village()
   g.player.food = 15
   g.time = 8 * 3600
@@ -110,7 +110,7 @@ test('08J 白い予告30tickの後だけ幅1.2m・長さ3mに噴出し、毎周�
   expect(tick(391)).toBe(0)
 })
 
-test('08F 夜の石床へ歩いて寄り、取水停止は保存を挟んでも30分後に坑口へ戻る', () => {
+test('夜の石床へ歩いて寄り、取水停止は保存を挟んでも30分後に坑口へ戻る', () => {
   const { g, snake, intake } = village()
   g.time = 21 * 3600
   Object.assign(g.player, at(2501, 535))
@@ -156,7 +156,7 @@ test('坑夫宅の屋根が退き、低負荷でも噴出口の両端は白い�
   }
 })
 
-test('08J 帯の脇から釘を打てる。加工の途中で終業したら鉄片を失わない', () => {
+test('帯の脇から釘を打てる。加工の途中で終業したら鉄片を失わない', () => {
   const { g, b } = village()
   Object.assign(g.player, at(b.x - 1.1, b.y + 0.13))
   expect(blocked(g, g.player)).toBe(false)

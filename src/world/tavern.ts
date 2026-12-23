@@ -5,7 +5,7 @@ import type { Site } from './corners'
 import { at, centre } from './terrain'
 import { cartRadius, nearby } from './space'
 
-// 01C。14店のうち1店を、西門へ続く市場裏の通りに確保する。
+// 14店のうち1店を、西門へ続く市場裏の通りに確保する。
 // 既存の敷地が当選していれば二軒だけ交換し、他の棟の抽選順や収納IDを保つ。
 const index = 30
 export const tavernId = 'E-h' + index
@@ -62,7 +62,7 @@ export function checkTavern(g: Land) {
     throw new InvalidLayout('酒場の階段が塞がっている')
   // 横木を抜く前にも地上の大道を通れる。外から入れる正面と中から出る裏口を別々に検査。
   path(g, '西門から市場', [at(1466, 1530), market])
-  // 10B・11A。車大工が教える南の道は轍を二本描き、車と押し手の通行幅を保つ。
+  // 車大工が教える南の道は轍を二本描き、車と押し手の通行幅を保つ。
   path(g, '市場から南の車道', [market, pier], cartRadius)
   const wasOpen = front.open,
     wasOpenRear = rear.open

@@ -2,7 +2,7 @@ import { test } from './turn'
 import { expect } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
 
-test('20C・22B　雨の教会前で踏み出した足を保存前後で比べる', async ({ page }, info) => {
+test('雨の教会前で踏み出した足を保存前後で比べる', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const result = await page.evaluate(async () => {
     const { valley518 } = await import('../tests/valleyFixture.ts')
@@ -90,7 +90,7 @@ test('20C・22B　雨の教会前で踏み出した足を保存前後で比べ�
   }
 })
 
-test('20D　蹴った瞬間の土、泥、回廊の敷石を聞き分ける', async ({ page }, info) => {
+test('蹴った瞬間の土、泥、回廊の敷石を聞き分ける', async ({ page }, info) => {
   await page.goto('/e2e/record.ts')
   const result = await page.evaluate(async () => {
     const { record, encode } = await import('./record.ts')

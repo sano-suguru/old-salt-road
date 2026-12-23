@@ -2,9 +2,7 @@ import { expect } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
 import { test } from './turn'
 
-test('01C　林の製材台と川の間。止め木、取水口、回転、板三枚、台と人の重なり', async ({
-  page,
-}, info) => {
+test('林の製材台と川の間。止め木、取水口、回転、板三枚、台と人の重なり', async ({ page }, info) => {
   await page.goto('/e2e/observe.ts')
   const result = await page.evaluate(async () => {
     const { canvas, draw, gl } = await import('./observe.ts')
@@ -79,7 +77,7 @@ test('01C　林の製材台と川の間。止め木、取水口、回転、板�
   }
 })
 
-test('01C・21　製材台の2秒。水輪、連接棒と鋸、既存の運転音を同時に残す', async ({ page }, info) => {
+test('製材台の2秒。水輪、連接棒と鋸、既存の運転音を同時に残す', async ({ page }, info) => {
   await page.goto('/e2e/observe.ts')
   const result = await page.evaluate(async () => {
     const { canvas, draw } = await import('./observe.ts')
@@ -135,9 +133,7 @@ test('01C・21　製材台の2秒。水輪、連接棒と鋸、既存の運転�
   expect(result.finished).toBe(true)
 })
 
-test('01C　戸口側から製材台を調べ、止め木とごみを外して板を二束で受け取る', async ({
-  page,
-}, info) => {
+test('戸口側から製材台を調べ、止め木とごみを外して板を二束で受け取る', async ({ page }, info) => {
   await page.clock.install()
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.goto('/')
@@ -200,7 +196,7 @@ test('01C　戸口側から製材台を調べ、止め木とごみを外して�
 
 for (const index of [0, 3] as const) {
   const name = index === 0 ? '製材台' : '水車'
-  test('01C　' + name + 'の25秒目に最後の1秒だけ鳴り、完成時に消える', async ({ page }) => {
+  test(name + 'の25秒目に最後の1秒だけ鳴り、完成時に消える', async ({ page }) => {
     await page.goto('/e2e/observe.ts')
     const audio = await page.evaluate(async (id) => {
       const { valley518 } = await import('../tests/valleyFixture.ts')

@@ -4,7 +4,7 @@ import type { Prop, Pos } from '../game/model'
 import { type Paint, beam, oak, wood, cream, iron, dark, rock, tau, tone } from './paint'
 import { mat, noise } from './palette'
 
-// 01A。踏み面は19Aの照準と共用。地面には擦れた跡、階段の縁には荷の扱い方を残す。
+// 表示と照準の位置を合わせるため、階段の上面には同じ形状を使う。
 const soot = 0x27252b,
   rust = 0xa35330,
   moss = 0x596339,
@@ -304,7 +304,7 @@ function shaft(p: Paint, x: number, y: number, wheel: boolean, low: boolean) {
 
 function sluice(p: Paint, x: number, y: number, downstream: boolean, low: boolean) {
   if (!downstream) {
-    // 跳ね上げた板戸。手前からも裏からも見える二本の鉄帯と菱形の白い印。
+    // 跳ね上げた木製ドア。手前からも裏からも見える二本の鉄帯と菱形の白い印。
     if (low) {
       for (const s of sides) p.box(x + s * 0.71, y, 0.624, 0.227, 1.364, 0.17, green)
       return

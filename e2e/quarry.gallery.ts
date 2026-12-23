@@ -2,9 +2,7 @@ import { expect } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
 import { test } from './turn'
 
-test('21B　日暮れ後、バジリスクの目の前で斜坑に逃げ、捜索の途中で読み直す', async ({
-  page,
-}, info) => {
+test('日暮れ後、バジリスクの目の前で斜坑に逃げ、捜索の途中で読み直す', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const result = await page.evaluate(async () => {
     const { start, step } = await import('../src/game/simulation.ts')

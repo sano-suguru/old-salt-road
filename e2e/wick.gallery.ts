@@ -3,9 +3,7 @@ import { expect } from '@playwright/test'
 import { projection } from '../src/view/projection'
 import { test } from './turn'
 
-test('20C・24補　雨の納屋で松明を左手に持ち、軒から灯だけを出し入れする', async ({
-  page,
-}, info) => {
+test('雨の納屋で松明を左手に持ち、軒から灯だけを出し入れする', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.addInitScript(() =>
     localStorage.setItem('road-settings', JSON.stringify({ effects: 0, ambient: 80 })),

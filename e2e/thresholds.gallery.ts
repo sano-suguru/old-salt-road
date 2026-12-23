@@ -9,10 +9,7 @@ declare global {
   }
 }
 
-test('01A・19A 貯炭庫、地下牢、坑道、水門への八つの入口を踏んで戻る', async ({
-  page,
-  turn,
-}, info) => {
+test('貯炭庫、地下牢、坑道、水門への八つの入口を踏んで戻る', async ({ page, turn }, info) => {
   await page.goto('/e2e/frames.ts')
   let count = 0
   const save = async (pairs: Pair[]) => {
@@ -110,9 +107,7 @@ test('01A・19A 貯炭庫、地下牢、坑道、水門への八つの入口を�
   expect(count).toBe(process.env.OSR_QUICK ? 32 : 128)
 })
 
-test('01A・06 門楼で短く戸を開閉し、排水路と堤の戸を一覧から選んで往復する', async ({
-  page,
-}, info) => {
+test('門楼で短く戸を開閉し、排水路と堤の戸を一覧から選んで往復する', async ({ page }, info) => {
   const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
   const frame = () => page.clock.fastForward(135)
   const shot = (name: string) => page.screenshot({ path: info.outputPath(name + '.png') })

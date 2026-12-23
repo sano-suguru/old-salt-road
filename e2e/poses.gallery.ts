@@ -8,7 +8,7 @@ declare global {
     capturePoses: ReturnType<typeof studio>
   }
 }
-test('25　四職と谷の生き物を姿勢別に描き、四方向からの内部画素とUI前の転送を照合', async ({
+test('四職と谷の生き物を姿勢別に描き、四方向からの内部画素とUI前の転送を照合', async ({
   page,
 }, info) => {
   await page.goto('/e2e/poses.ts')

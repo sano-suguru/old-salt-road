@@ -2,7 +2,7 @@ import type { Land, Pos, Prop } from '../game/model'
 import { water } from './terrain'
 export { inside } from './district'
 
-// 10B。幅1.4 mの荷車を押すには左右に各0.2 mの余裕が必要。
+// 幅1.4 mの荷車を押すには左右に各0.2 mの余裕が必要。
 export const cartRadius = 0.9
 
 // 地上と地下の4 m格子。広い部材も接する全セルに入れる。
@@ -118,7 +118,7 @@ export function nearby(g: Land, p: Pos, r: number) {
     }
   return out
 }
-// 10B。誰が戸を閉めても、押して退ける半径を残す。
+// 誰が戸を閉めても、押して退ける半径を残す。
 export function cartInWay(g: Land, b: Prop) {
   return nearby(g, b, Math.hypot(b.w, b.h) / 2 + cartRadius).some(
     (t) => t.kind === 'cart' && gap(t, b) < cartRadius,
@@ -217,7 +217,7 @@ export function move(g: Land, p: Pos, dx: number, dy: number, radius = 0.3, craw
     if (dy && !obstructed(g, p.x, p.y + sy, p.floor, radius, crawl)) p.y += sy
   }
 }
-// 01B・09A。曲がり角では炉の一角が風倒木の木口に掛かる。調理も暖も、
+// 曲がり角では炉の一角が風倒木の木口に掛かる。調理も暖も、
 // 中心が幹の中にある干し場だけ、炉の手前の縁までの遮蔽を改めて調べる。
 export function fireBarrier(g: Land, from: Pos, hearth: Prop) {
   const obstacle = barrier(g, from, hearth, 'sight')

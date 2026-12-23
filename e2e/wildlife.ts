@@ -10,7 +10,7 @@ import { addProp, barrier, blocked, gap, relocate } from '../src/world/space'
 import { at } from '../src/world/terrain'
 import { generate } from '../src/world/land'
 
-// 26A。生成した全域を残し、試験に必要な配置と操作だけを指定する。
+// 生成した全域を残し、試験に必要な配置と操作だけを指定する。
 // 読込前後の世界を同じ時刻で描画する。試験のためにカメラを主人公から離すことがある。
 type Frame = (g: Game, label: string, eye: Pos, angle: number) => void
 const actor = (g: Game, id: string) => g.actors.find((a) => a.id === id)!
@@ -416,7 +416,7 @@ function play(g: Game, scene: Scene, record: Frame) {
       see('moon')
       use(g, 'pine')
       see('lit')
-      // 鬼火だけを消して、絵の外側の水と岸に差が出ないことを確認する。
+      // 発光オブジェクトだけを消して、絵の外側の水と岸に差が出ないことを確認する。
       light.moving = false
       see('dark')
       light.moving = true

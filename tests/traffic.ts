@@ -205,7 +205,7 @@ export function haul(land: Land) {
   expect(cart.items).toEqual(cargo)
 }
 
-// 16A。車輪や庇の反対側へ寄る余地があるか、同じ40 mを往復して計る。
+// 車輪や庇の反対側へ寄る余地があるか、同じ40 mを往復して計る。
 // 始点だけを指定。攻撃・防御・障害物回避はせず、位置の補正もしない。
 export function passBy(land: Land) {
   const records: { aware: number; hurt: boolean }[][] = []

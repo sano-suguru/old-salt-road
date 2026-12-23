@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 import { test } from './turn'
 import { projection } from '../src/view/projection'
 
-test('04　弓で倒し、棺の横で足を止めて保存する', async ({ page, turn }, info) => {
+test('弓で倒し、棺の横で足を止めて保存する', async ({ page, turn }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
   await page.goto('/')

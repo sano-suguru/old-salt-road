@@ -213,7 +213,7 @@ function stay(g: Game, day: number) {
 }
 
 it.runIf(!!days)(
-  '25節　炭焼き林に泊まり、旅先で暮らす',
+  '炭焼き林に泊まり、旅先で暮らす',
   () => {
     const last = Number(days)
     if (!Number.isInteger(last) || last < 1 || last > 30)

@@ -35,7 +35,7 @@ function choose(g: Game, title: string) {
   expect(action, g.notice).toBeDefined()
   action!.start()
 }
-test('01B・09A　風倒木の端で雨宿りして炉を使い、肉を干す途中で読み直す', () => {
+test('風倒木の端で雨宿りして炉を使い、肉を干す途中で読み直す', () => {
   const g = camp(),
     p = g.player
   p.items.push(stack('dry', 'wood', 2), stack('hunt', 'raw', 2, g.time))
@@ -62,7 +62,7 @@ test('01B・09A　風倒木の端で雨宿りして炉を使い、肉を干す�
   expect(loaded.player.items.find((s) => s.item === 'meat')?.count).toBe(1)
   expect(rack(loaded).items).toEqual([])
 })
-test('06A　干し場の手前が見えるときだけ地図に記し、セーブにも残す', () => {
+test('干し場の手前が見えるときだけ地図に記し、セーブにも残す', () => {
   const g = camp(),
     b = rack(g)
   const look = (x: number, y: number) => {
@@ -78,7 +78,7 @@ test('06A　干し場の手前が見えるときだけ地図に記し、セー�
   const saved = parse(JSON.stringify(g))
   expect(saved.discoveries).toContain(b.id)
 })
-test('09　暖は炉の縁から2m。倒木の反対側や、手前に壁を建てた後は届かない', () => {
+test('暖は炉の縁から2m。倒木の反対側や、手前に壁を建てた後は届かない', () => {
   const g = camp(),
     b = rack(g),
     p = g.player
@@ -112,7 +112,7 @@ test('09　暖は炉の縁から2m。倒木の反対側や、手前に壁を建�
   check(0, -1.3, false, false)
 })
 
-test('01B　炉に掛けた肉が乾いたら色を変え、取り出した後は空の鉤に戻る', () => {
+test('炉に掛けた肉が乾いたら色を変え、取り出した後は空の鉤に戻る', () => {
   const g = camp(),
     b = rack(g),
     p = new Paint()

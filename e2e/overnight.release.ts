@@ -62,12 +62,7 @@ if (process.env.OSR_REVISIT) {
   if (days !== 2 && days !== 30) throw Error('OSR_REVISIT は予行の2か通しの30を指定')
   for (const { folder, house, name, place } of homes) {
     test(
-      '23・25・27節　' +
-        day +
-        '日経過後の' +
-        place +
-        'で家の印を' +
-        (tomorrow ? '外して歩く' : '付けて保存する'),
+      day + '日経過後の' + place + 'で家の印を' + (tomorrow ? '外して歩く' : '付けて保存する'),
       async ({ page }, info) => {
         test.slow()
         const root = 'coverage/' + folder + '/'

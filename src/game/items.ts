@@ -101,8 +101,8 @@ export function advanceFire(g: Game, end: number) {
   }
   for (const h of hearths(g)) {
     if (!h.fuel || h.hp <= 0) continue
-    // 雨の中で屋根が崩れた刻は、干し肉を直前の時刻までしか乾かせない。
-    // 作業の後で降り始めた雨は、既にこの刻の終わりまで進めてから再判定する。
+    // 雨の中で屋根が崩れた tick は、干し肉を直前の時刻までしか乾かせない。
+    // 作業の後で降り始めた雨は、既にこの tick の終わりまで進めてから再判定する。
     const wet = raining(g, h)
     if (h.stage && h.ready !== undefined) {
       const through = Math.min(wet ? g.time : end, h.fuel)

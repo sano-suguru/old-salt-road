@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('01C・03　石橋村の水車を修理し穀物二つを挽いて粉を持ち帰る', async ({ page }, info) => {
+test('石橋村の水車を修理し穀物二つを挽いて粉を持ち帰る', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const result = await page.evaluate(async () => {
     const { start } = await import('../src/game/simulation.ts')
@@ -68,7 +68,7 @@ test('01C・03　石橋村の水車を修理し穀物二つを挽いて粉を持
   for (const pixels of result.changed) expect(pixels).toBeGreaterThan(24)
   expect(result.count).toBe(2)
 })
-test('01C　西の板道から水車を直し、挽き上がった粉を取り出す', async ({ page }, info) => {
+test('西の板道から水車を直し、挽き上がった粉を取り出す', async ({ page }, info) => {
   await page.clock.install()
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.goto('/')

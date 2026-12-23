@@ -35,7 +35,7 @@ function setup() {
   return { g, p, a, door, camera, paint }
 }
 
-it('20C　固定した血痕は攻撃後に戸を開けると一緒に回り、破壊後や再読込で復活しない', () => {
+it('固定した血痕は攻撃後に戸を開けると一緒に回り、破壊後や再読込で復活しない', () => {
   const { g, p, a, door, camera, paint } = setup()
   wound(g, a, 15, p)
   const trace = contacts(g)[0]!
@@ -63,7 +63,7 @@ it('20C　固定した血痕は攻撃後に戸を開けると一緒に回り、�
   changed(g, door)
   expect(fragments(paint, g, camera)).toBe(0)
 })
-it('20C　床の跡は被弾者と離れて残り、設定で隠せる', () => {
+it('床の跡は被弾者と離れて残り、設定で隠せる', () => {
   const { g, p, a, door, paint, camera } = setup()
   door.open = true
   wound(g, a, 15, p)
@@ -97,7 +97,7 @@ for (const [name, material, sound] of [
     expect(g.noises[0]).toMatchObject({ name: sound, radius: 5 })
   })
 
-it('22B　画面外の破片を省き、粉塵は乾いた地面だけ。混雑時は軽量の上限で止まる', () => {
+it('画面外の破片を省き、粉塵は乾いた地面だけ。混雑時は軽量の上限で止まる', () => {
   const { g, p, paint, camera } = setup()
   camera.low = true
   const cap = limit.low
@@ -113,7 +113,7 @@ it('22B　画面外の破片を省き、粉塵は乾いた地面だけ。混雑�
 })
 
 for (const method of ['手で消火', '雨', '燃え尽き', '外す', '荷を置く', '死亡'] as const)
-  it('20C　' + method + 'の直後に松明が消え、世界に留まった煙だけが短く残る', () => {
+  it(method + 'の直後に松明が消え、世界に留まった煙だけが短く残る', () => {
     const { g, p, camera, paint } = setup()
     p.items = [stack('fire', 'torch'), { ...stack('bag', 'bag'), slot: 'bag' }]
     use(g, 'fire')
@@ -156,7 +156,7 @@ for (const method of ['手で消火', '雨', '燃え尽き', '外す', '荷を�
     expect(lamp).not.toHaveBeenCalled()
   })
 
-it('20C　炉が燃え尽きても干し肉を加工する時間や消火の煙が二重にならない', () => {
+it('炉が燃え尽きても干し肉を加工する時間や消火の煙が二重にならない', () => {
   const { g, door, camera, paint } = setup()
   door.kind = 'hearth'
   door.fuel = g.time + 1
@@ -171,7 +171,7 @@ it('20C　炉が燃え尽きても干し肉を加工する時間や消火の煙�
   expect(spray(paint, g, camera, 128)).toBe(1)
 })
 
-it('B01　落下の1 tick前から石庇が割れ、足元の石畳は残る。読込で破片が跳ね直さない', () => {
+it('落下の1 tick前から石庇が割れ、足元の石畳は残る。読込で破片が跳ね直さない', () => {
   const { g, door, paint, camera } = setup()
   Object.assign(door, {
     kind: 'roof',
@@ -205,7 +205,7 @@ it('B01　落下の1 tick前から石庇が割れ、足元の石畳は残る。�
   g.tick += 45
   expect(frame()).toHaveLength(0)
 })
-it('22B　多数の屋根が同時に落ちても、破片だけを軽量の上限で切る', () => {
+it('多数の屋根が同時に落ちても、破片だけを軽量の上限で切る', () => {
   const { g, door, paint, camera } = setup()
   const roofs = Array.from({ length: 16 }, (_, i) => ({
     ...door,
@@ -229,7 +229,7 @@ it('22B　多数の屋根が同時に落ちても、破片だけを軽量の上�
 })
 
 for (const shot of [false, true])
-  it('08C　黒騎士の致命打の音と火花は一度、' + (shot ? '短弓5m' : '剣9m') + 'を保つ', () => {
+  it('黒騎士の致命打の音と火花は一度、' + (shot ? '短弓5m' : '剣9m') + 'を保つ', () => {
     const { g, p, a } = setup()
     a.name = '黒騎士'
     a.hp = 1

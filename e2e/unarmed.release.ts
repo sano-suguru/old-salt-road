@@ -3,7 +3,7 @@ import { expect } from '@playwright/test'
 import type { Game } from '../src/game/model'
 import { test } from './turn'
 
-test('G03　空の手で井戸から農家へ歩き、袋を持たずに小刀を取る', async ({ page }, info) => {
+test('空の手で井戸から農家へ歩き、袋を持たずに小刀を取る', async ({ page }, info) => {
   test.slow()
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))

@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('06A　調べている間に水車が止まり、薪が燃え尽きる', async ({ page }, info) => {
+test('調べている間に水車が止まり、薪が燃え尽きる', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.addInitScript(() =>
     localStorage.setItem('road-settings', JSON.stringify({ scale: 125, low: true, toggle: true })),
@@ -64,7 +64,7 @@ test('06A　調べている間に水車が止まり、薪が燃え尽きる', as
   expect(
     await page.evaluate(() => window.road.props.at(-1)?.items.map((s) => [s.item, s.count])),
   ).toEqual([['flour', 2]])
-  // 農家の炉の火を使い切る直前に薪を持っている工兵。干し肉も同じ刻に仕上がる。
+  // 農家の炉の火を使い切る直前に薪を持っている工兵。干し肉も同じ tick に仕上がる。
   await page.evaluate(async () => {
     const { blocked } = await import('../src/world/space.ts')
     const { stack } = await import('../src/game/catalog.ts')
@@ -122,7 +122,7 @@ test('06A　調べている間に水車が止まり、薪が燃え尽きる', as
     await page.evaluate(() => window.road.player.items.find((t) => t.item === 'meat')?.count),
   ).toBe(1)
 
-  // 消えた最初の刻に確定する。表示の定期更新を待たず、古い操作を拒否する。
+  // 消えた最初の tick に確定する。表示の定期更新を待たず、古い操作を拒否する。
   await page.evaluate(async () => {
     const { step } = await import('../src/game/simulation.ts')
     const g = window.road

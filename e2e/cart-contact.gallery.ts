@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('10B　町で、車大工の手前で止まり、荷ごと引き返す', async ({ page }, info) => {
+test('町で、車大工の手前で止まり、荷ごと引き返す', async ({ page }, info) => {
   const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
   const frames = async (n: number) => {
     // oxlint-disable-next-line no-await-in-loop

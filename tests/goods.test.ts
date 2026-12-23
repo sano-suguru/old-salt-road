@@ -34,7 +34,7 @@ function frame(angle = 30) {
 }
 const image = (p: Paint) => p.data.slice(0, p.count * 28)
 
-it('24 全品の床置きはどの方角も有限で、同じ袋の形を使い回さない', () => {
+it('全品の床置きはどの方角も有限で、同じ袋の形を使い回さない', () => {
   const g = savedVillage()
   const p = frame()
   expect(new Set(samples).size).toBe(63)
@@ -61,7 +61,7 @@ const floorImage = (b: Prop) => {
   return image(p)
 }
 
-it('24 解体品と採集品を品目で描き、同種の束は合計で板を重ねる', () => {
+it('解体品と採集品を品目で描き、同種の束は合計で板を重ねる', () => {
   const one = bundle('plank')
   const two = bundle('plank', 'plank')
   expect(floorImage({ ...one, name: '板' })).toEqual(floorImage(one))
@@ -71,7 +71,7 @@ it('24 解体品と採集品を品目で描き、同種の束は合計で板を�
   expect(floorImage({ ...bundle('grain'), name: '穀物' })).toEqual(floorImage(bundle('grain')))
 })
 
-it('24 死亡袋・遺品・古い包みと混在する荷は袋のまま。空になると消える', () => {
+it('死亡袋・遺品・古い包みと混在する荷は袋のまま。空になると消える', () => {
   const g = savedVillage()
   const show = (b: Prop) => {
     const p = frame()
@@ -86,7 +86,7 @@ it('24 死亡袋・遺品・古い包みと混在する荷は袋のまま。空�
   expect(show(bundle('wheel'))).not.toEqual(mixed)
 })
 
-it('20C 刺さった弾は向きと高さを保ち、武器の床絵を重ねない', () => {
+it('刺さった弾は向きと高さを保ち、武器の床絵を重ねない', () => {
   const g = savedVillage()
   for (const item of ['arrow', 'bolt', 'javelin']) {
     const b = { ...bundle(item), angle: 1.3, shaft: 1.52 }
@@ -99,7 +99,7 @@ it('20C 刺さった弾は向きと高さを保ち、武器の床絵を重ねな
   }
 })
 
-it('24 板、戸板、丸太、車輪は拾うと両手へ戻り、手持ちの絵は金槌二種を含め別々', () => {
+it('板、戸板、丸太、車輪は拾うと両手へ戻り、手持ちの絵は金槌二種を含め別々', () => {
   const g = savedVillage()
   const hero = g.player
   const seen = new Set<string>()
@@ -126,7 +126,7 @@ it('24 板、戸板、丸太、車輪は拾うと両手へ戻り、手持ちの�
   }
 })
 
-it('06 同じ場所の荷を並べても、各束の位置と所有先は変えず一つずつ選べる', () => {
+it('同じ場所の荷を並べても、各束の位置と所有先は変えず一つずつ選べる', () => {
   const wood = bundle('panel'),
     apple = bundle('apple'),
     bread = bundle('bread', 'bread')

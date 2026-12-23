@@ -1,9 +1,7 @@
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('B01　荷揚げ場の軒柱を順に外し、予告を見て退避。再開後も軒は落ちたまま', async ({
-  page,
-}, info) => {
+test('荷揚げ場の軒柱を順に外し、予告を見て退避。再開後も軒は落ちたまま', async ({ page }, info) => {
   const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
   const photo = (name: string) => page.screenshot({ path: info.outputPath(name + '.png') })
   // 操作欄の文字に加え、影の中まで実際に橙の線が出たことを最終画面で調べる。

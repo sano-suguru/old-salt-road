@@ -1,7 +1,7 @@
 import { test } from './turn'
 import { expect } from '@playwright/test'
 
-test('09　搬入口の内角へ走り込み、止まっている間は走行分の渇きがない', async ({ page }, info) => {
+test('搬入口の内角へ走り込み、止まっている間は走行分の渇きがない', async ({ page }, info) => {
   await page.setViewportSize({ width: 960, height: 540 })
   await page.clock.install()
   await page.goto('/')
@@ -19,7 +19,7 @@ test('09　搬入口の内角へ走り込み、止まっている間は走行分
     Object.assign(g.player, { x: b.x, y: b.y, floor: b.floor })
   })
   const frames = async (n: number) => {
-    // 固定更新は1フレームあたり4刻まで。時計を順に進める。
+    // 固定更新は1フレームあたり4 tickまで。時計を順に進める。
     // oxlint-disable-next-line no-await-in-loop
     for (let i = 0; i < n; i++) await page.clock.fastForward(135)
   }

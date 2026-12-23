@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('08・20A　雨の浅瀬で足を止め、屋根の下で戸越しに鉄輪を聞く', async ({ page }, info) => {
+test('雨の浅瀬で足を止め、屋根の下で戸越しに鉄輪を聞く', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const report = await page.evaluate(async () => {
     const { listen, unlock } = await import('../src/view/audio.ts')
@@ -106,9 +106,7 @@ test('08・20A　雨の浅瀬で足を止め、屋根の下で戸越しに鉄輪
   expect(Math.abs(correlation(4 * 48000))).toBeLessThan(0.2)
 })
 
-test('02・21　近づく死者と巡回する軍馬の足運びを聞き、敵の聴覚には戻さない', async ({
-  page,
-}, info) => {
+test('近づく死者と巡回する軍馬の足運びを聞き、敵の聴覚には戻さない', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const result = await page.evaluate(async () => {
     const { listen, unlock } = await import('../src/view/audio.ts')

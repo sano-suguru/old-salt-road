@@ -1,4 +1,4 @@
-// 10B節。乗り手と車体に同じ補間位置を使う。保存する座標・向き、荷台の中身は変えない。
+// 乗り手と車体に同じ補間位置を使う。保存する座標・向き、荷台の中身は変えない。
 import type { Game, Prop } from '../game/model'
 import { type Paint, beam, dark, oak, wood, iron, cream, tau } from './paint'
 import { mat, noise } from './palette'

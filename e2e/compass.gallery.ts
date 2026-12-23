@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('06・19A　北を上に置いた地図に画面奥の移動を示す', async ({ page }, info) => {
+test('北を上に置いた地図に画面奥の移動を示す', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
   await page.goto('/')
@@ -69,7 +69,7 @@ test('06・19A　北を上に置いた地図に画面奥の移動を示す', asy
       return { x, y, tick: window.road.tick }
     })
     await page.keyboard.down('ArrowUp')
-    // 最初の1～2刻だけ。更新前後で向きが変わった場合は移動ベクトルが傾く。
+    // 最初の1～2 tickだけ。更新前後で向きが変わった場合は移動ベクトルが傾く。
     await page.clock.fastForward(45)
     await page.keyboard.up('ArrowUp')
     const data = await page.evaluate(() => {
@@ -123,7 +123,7 @@ test('06・19A　北を上に置いた地図に画面奥の移動を示す', asy
           canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: y, cancelable: true })),
         deltaY,
       )
-  // 地図を開く直前と開いたままの回転を、10刻待たず最初の画面から実歩行と照合する。
+  // 地図を開く直前と開いたままの回転を、10 tick待たず最初の画面から実歩行と照合する。
   let i = 0
   await zoom(100)
   // oxlint-disable no-await-in-loop

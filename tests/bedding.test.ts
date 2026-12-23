@@ -29,7 +29,7 @@ function room() {
   return { g, bed, idle }
 }
 
-it('09・11B・23 休息中の寝床を帰還先と分けて残す。起きる操作で位置と時刻を飛ばさない', () => {
+it('休息中の寝床を帰還先と分けて残す。起きる操作で位置と時刻を飛ばさない', () => {
   const { g, idle } = room()
   expect(g.player.rest).toBe(4500)
   expect(g.player.restBed).toBe('cot')
@@ -51,7 +51,7 @@ it('09・11B・23 休息中の寝床を帰還先と分けて残す。起きる�
   expect(parse(JSON.stringify(g)).player.rest).toBe(4500)
 })
 
-it('09・18 終了、渇き、死亡で寝具との対応を外す', () => {
+it('終了、渇き、死亡で寝具との対応を外す', () => {
   for (const cause of ['終了', '渇き', '死亡']) {
     const { g, idle } = room()
     if (cause === '終了') g.player.rest = 1
@@ -67,7 +67,7 @@ it('09・18 終了、渇き、死亡で寝具との対応を外す', () => {
   }
 })
 
-it('19・20 四職の寝姿は横向きの寝台と手製の1 m角に収まり、足元の灯りは期限に従う', () => {
+it('四職の寝姿は横向きの寝台と手製の1 m角に収まり、足元の灯りは期限に従う', () => {
   const { g, bed } = room()
   const p = new Paint()
   const models = new Set()
@@ -106,7 +106,7 @@ it('19・20 四職の寝姿は横向きの寝台と手製の1 m角に収まり�
       }
 })
 
-it('20 休息中の寝具だけ毛布越しの輪郭を消し、起きた時や届かない寝床では元へ戻す', () => {
+it('休息中の寝具だけ毛布越しの輪郭を消し、起きた時や届かない寝床では元へ戻す', () => {
   const { g, idle } = room()
   const camera = { ...g.spawn, angle: 30, k: 16, alpha: 0, low: false }
   const outlines: boolean[] = []

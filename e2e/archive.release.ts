@@ -21,10 +21,7 @@ async function write(page: Page, n: number) {
   return { text, path, g }
 }
 
-test('25節　製品版の3枠を使い、削除した旅を別ブラウザに取り込む', async ({
-  page,
-  baseURL,
-}, info) => {
+test('製品版の3枠を使い、削除した旅を別ブラウザに取り込む', async ({ page, baseURL }, info) => {
   test.slow()
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -158,9 +155,7 @@ async function damageNext(page: Page, source: string) {
   await page.reload()
 }
 
-test('06A・23　最新世代を読めない時、前の世代を書き出して枠の一覧へ戻る', async ({
-  page,
-}, info) => {
+test('最新世代を読めない時、前の世代を書き出して枠の一覧へ戻る', async ({ page }, info) => {
   const source = oldTrip(10)
   const menu = page.locator('#menu')
   const first = slot(page, 1)
@@ -210,7 +205,7 @@ test('06A・23　最新世代を読めない時、前の世代を書き出して
   await expect(page.getByRole('button', { name: '続きから' })).toBeEnabled()
 })
 
-test('06・23　村案や登録品、突進の破損を取込時に検出し、前の世代から革袋を使って保存する', async ({
+test('村案や登録品、突進の破損を取込時に検出し、前の世代から革袋を使って保存する', async ({
   page,
 }, info) => {
   const errors: string[] = []
@@ -265,7 +260,7 @@ test('06・23　村案や登録品、突進の破損を取込時に検出し、�
   expect(errors).toEqual([])
 })
 
-test('06・23　生成版1の空の一覧に革袋を登録し、4で使える', async ({ page }, info) => {
+test('生成版1の空の一覧に革袋を登録し、4で使える', async ({ page }, info) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto('/')
@@ -293,10 +288,7 @@ test('06・23　生成版1の空の一覧に革袋を登録し、4で使える',
   expect(errors).toEqual([])
 })
 
-test('06A・23　削除を確定した枠だけを空け、待機中は別の旅に移らない', async ({
-  page,
-  context,
-}, info) => {
+test('削除を確定した枠だけを空け、待機中は別の旅に移らない', async ({ page, context }, info) => {
   test.slow()
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))

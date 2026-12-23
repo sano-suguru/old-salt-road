@@ -13,7 +13,7 @@ test.each([
   ['ワイバーン', 6, 0.8],
   ['ガーゴイル', 0, 0.1],
   ['歩く死者', 0, 0.1],
-] as const)('07　押し返しの先に%s（高さ%sm）がいる', (name, z, pushed) => {
+] as const)('押し返しの先に%s（高さ%sm）がいる', (name, z, pushed) => {
   const a = foe('a1', '歩く死者', 1)
   const b = foe('b2', name, 1.7)
   b.z = z
@@ -23,7 +23,7 @@ test.each([
   expect(a.x - spawn.x).toBeCloseTo(1 + pushed)
 })
 
-test('07A　引く先に主人公がいれば止まり、主人公も地上の個体をすり抜けない', () => {
+test('引く先に主人公がいれば止まり、主人公も地上の個体をすり抜けない', () => {
   const a = foe('a1', '歩く死者', 1)
   const g = room(a)
   displace(g, a, Math.PI, 0.65)
@@ -36,7 +36,7 @@ test('07A　引く先に主人公がいれば止まり、主人公も地上の�
 test.each([
   ['mace', 4, 1.38],
   ['bill', 16, 0.73],
-] as const)('07・08　%s が命中しても走り出すまでの予告が続く', (item, hp, x) => {
+] as const)('%s が命中しても走り出すまでの予告が続く', (item, hp, x) => {
   const a = foe('a1', '走る死者', 1.38)
   a.hp = 44
   const g = room(a)
@@ -64,7 +64,7 @@ test.each([
   expect(copy.actors).toEqual(g.actors)
 })
 
-test.each(['mace', 'bill'])('07・08　走る死者が打撃を構えたら%sで止まる', (item) => {
+test.each(['mace', 'bill'])('走る死者が打撃を構えたら%sで止まる', (item) => {
   const a = foe('a1', '走る死者', 1)
   a.hp = 44
   a.combat = { waitUntil: 120 }

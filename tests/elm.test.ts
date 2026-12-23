@@ -7,7 +7,7 @@ import { compose } from '../src/view/scene'
 import { cosB, sinB } from '../src/view/projection'
 import { valley518 } from './valleyFixture'
 
-test('20　楡の脇で構える相手と自分を葉が横切らず、枝先が左右に残る', () => {
+test('楡の脇で構える相手と自分を葉が横切らず、枝先が左右に残る', () => {
   const g = start(valley518(), 518, '従士')
   const b = g.props.find((t) => t.kind === 'tree' && t.x === 517.5 && t.y === 1498)!
   const p = new Paint()
@@ -53,7 +53,7 @@ test('20　楡の脇で構える相手と自分を葉が横切らず、枝先が
   }
 })
 
-test('20・26B　同じ農家を背景にして横へ動いても楡の葉の切り口だけが追従する', () => {
+test('同じ農家を背景にして横へ動いても楡の葉の切り口だけが追従する', () => {
   const g = start(valley518(), 518, '従士')
   const c = { x: 511.52, y: 1500.31, k: 24, angle: 120, alpha: 0, low: false }
   const leaves: number[][] = []

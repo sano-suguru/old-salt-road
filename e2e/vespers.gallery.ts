@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
 import { test } from './turn'
 
-test('04・18 施療棟で休み、4回の更新が一画面に重なっても前庭と格子下の鐘を一打ずつ聞く', async ({
+test('施療棟で休み、4回の更新が一画面に重なっても前庭と格子下の鐘を一打ずつ聞く', async ({
   page,
 }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
@@ -29,7 +29,7 @@ test('04・18 施療棟で休み、4回の更新が一画面に重なっても�
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
   await click('石橋村へ')
   await expect(page.locator('#hud')).toBeVisible({ timeout: 60000 })
-  // 位置と時刻を合わせる。18時45分の一刻前から、巻き上げ、落下、小鐘まで進める。
+  // 位置と時刻を合わせる。18時45分の1 tick前から、巻き上げ、落下、小鐘まで進める。
   await page.evaluate(() => {
     const g = window.road
     Object.assign(g.player, { x: 602.2, y: 1501 })
@@ -38,7 +38,7 @@ test('04・18 施療棟で休み、4回の更新が一画面に重なっても�
   await frame()
   await page.keyboard.press('e')
   await click('1時間休む')
-  // 8倍速で240刻は1秒。実時間の待ちに依存しないよう、録音側の時計を別に進める。
+  // 8倍速で240 tickは1秒。実時間の待ちに依存しないよう、録音側の時計を別に進める。
   const recording = await audio.evaluateHandle(async ({ ctx }) => {
     const gate = ctx.suspend(0.16)
     const mix = ctx.startRendering()
@@ -63,7 +63,7 @@ test('04・18 施療棟で休み、4回の更新が一画面に重なっても�
       }
     })
   }
-  // 1124刻目が巻き上げ後、1126刻目が前庭の鐘。次の一画面は32刻後。
+  // 1124 tick目が巻き上げ後、1126 tick目が前庭の鐘。次の一画面は32 tick後。
   await advance(35)
   const wait = await shot('wait')
   await frame()

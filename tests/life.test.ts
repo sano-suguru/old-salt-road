@@ -218,7 +218,7 @@ test('朝の交換は一度だけ。足元の板と持ち板を合わせ、危�
   expect(actions(g, tr)[1]!.name).toContain('交換')
 })
 
-test('兎の解体と再生、鬼火は同じ霧夜に繰り返し現れない', () => {
+test('兎の解体と再生、発光オブジェクトは同じ霧夜に繰り返し現れない', () => {
   const g = village()
   const hare = actor(g, '兎')
   hare.hp = 0
@@ -320,7 +320,7 @@ for (const [name, item, price] of [
   ['渡守', 'bread', '1.70'],
   ['炭焼き', 'cooked', '1.20'],
 ] as const)
-  test('11A ' + name + '　食品が傷むと足元から払うため、同じ重量のまま確定しない', () => {
+  test(name + '　食品が傷むと足元から払うため、同じ重量のまま確定しない', () => {
     const g = village()
     const tr = actor(g, name)
     const food = stack('food', item)
@@ -350,7 +350,7 @@ for (const [name, item, price] of [
     expect((mass(restored.player.items) / 1000).toFixed(2) + ' kg').toBe(expected)
     expect(restored.player.items.find((i) => i.id === food.id)).toEqual(food)
   })
-test('11A　手近な木箱や荷台から勝手に払わず、袋の空きや所有者が変わったときに持ち直す', () => {
+test('手近な木箱や荷台から勝手に払わず、袋の空きや所有者が変わったときに持ち直す', () => {
   const g = village()
   const owner = actor(g, '渡守')
   const box = prop(g, 'crate', '木箱')
@@ -382,7 +382,7 @@ test('11A　手近な木箱や荷台から勝手に払わず、袋の空きや�
   expect(held(g, 'rope')).toBe(0)
 })
 
-test('01C　丸太8本を上下で往復し、釘1本の上限超過と読込前の箱を区別する', () => {
+test('丸太8本を上下で往復し、釘1本の上限超過と読込前の箱を区別する', () => {
   const g = village()
   const top = prop(g, 'facility', '巻き上げ場')
   top.stage = 1

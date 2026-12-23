@@ -51,7 +51,7 @@ function tick(g: Game, attack = false) {
   step(g, { aim: g.props[0]!, x: 0, y: 0, run: false, guard: false, push: false, attack })
 }
 
-test('C02　同じ庭で戸を閉めたまま・開け直した時・壊した時の鐘を、追跡者と未発見の死者で比べる', () => {
+test('同じ庭で戸を閉めたまま・開け直した時・壊した時の鐘を、追跡者と未発見の死者で比べる', () => {
   const base = yard()
   door(base, base.props[0]!)
   expect(base.noises.at(-1)).toMatchObject({ name: '戸を閉める', radius: 6 })

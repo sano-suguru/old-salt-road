@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('02・06A 一歩目と持ち物を順に覚え、同じ世界を読み直しても済んだ操作は勧めない', async ({
+test('一歩目と持ち物を順に覚え、同じ世界を読み直しても済んだ操作は勧めない', async ({
   page,
 }, info) => {
   test.slow()

@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('07・24A　補強板を射て手斧に持ち替え、支柱を正面から叩く', async ({ page }, info) => {
+test('補強板を射て手斧に持ち替え、支柱を正面から叩く', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
   await page.goto('/')

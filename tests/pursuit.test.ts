@@ -16,7 +16,7 @@ function tick(g: Game, n = 1) {
   for (let i = 0; i < n; i++)
     step(g, { aim: g.player, run: false, push: false, attack: false, guard: false, x: 0, y: 0 })
 }
-test('08D　夜明け、視線の通る袋小路から退いてから3秒で人に戻る。日中は寝床を守るためにも攻撃しない', () => {
+test('夜明け、視線の通る袋小路から退いてから3秒で人に戻る。日中は寝床を守るためにも攻撃しない', () => {
   const wolf = actor('人狼', 'wolf2', 459, 454)
   wolf.combat = { beast: true, quarry: 'player' }
   wolf.target = at(460, 454)
@@ -66,7 +66,7 @@ test('08D　夜明け、視線の通る袋小路から退いてから3秒で人�
   }
   expect(copy).toEqual(g)
 })
-test('08G　同じ獣道を歩く猟犬が、堰のトロールを見たときだけ丸木橋へ引き返す', () => {
+test('同じ獣道を歩く猟犬が、堰のトロールを見たときだけ丸木橋へ引き返す', () => {
   for (const alive of [true, false]) {
     const dog = actor('死んだ猟犬', 'dog2', 444.5, 460)
     dog.combat = { trail: 2 }
@@ -82,7 +82,7 @@ test('08G　同じ獣道を歩く猟犬が、堰のトロールを見たとき�
     expect(crossing).toBe(alive ? 'bridge' : 'ford')
   }
 })
-test('08D　負傷したトロールは餌場の中心から浅瀬へ退く', () => {
+test('負傷したトロールは餌場の中心から浅瀬へ退く', () => {
   const troll = actor('トロール', 'troll2', 444.45, 475.5)
   troll.hp = 45
   const g = field([troll], 445, 474)
@@ -91,7 +91,7 @@ test('08D　負傷したトロールは餌場の中心から浅瀬へ退く', ()
   expect(troll.windup).toBeFalsy()
   expect(g.player.hp).toBe(100)
 })
-test('08G　翼をたたむ間にも蹄を聞き、柱を選ぶ。着地の硬直を保ち、折れた柱に登らない', () => {
+test('翼をたたむ間にも蹄を聞き、柱を選ぶ。着地の硬直を保ち、折れた柱に登らない', () => {
   const statue = actor('ガーゴイル', 'statue2', 1466, 1531)
   statue.combat = { flight: { phase: 'land', route: 0, progress: 0 } }
   statue.cooldown = 54

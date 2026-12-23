@@ -3,8 +3,8 @@ import { expect } from '@playwright/test'
 import { test } from './turn'
 
 for (const [single, title] of [
-  [true, '06・20　実の付いた枝と採った後の木、東側に立った従士の頭を四方位で比べる'],
-  [false, '20・26B　六地域の果樹の間に立ち、四方から上半身の重なりを検査する'],
+  [true, '実の付いた枝と採った後の木、東側に立った従士の頭を四方位で比べる'],
+  [false, '六地域の果樹の間に立ち、四方から上半身の重なりを検査する'],
 ] as const)
   test(title, async ({ page }, info) => {
     await page.goto('/e2e/frames.ts')

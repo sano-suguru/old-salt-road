@@ -4,7 +4,8 @@ import { test } from './turn'
 
 for (const lightMode of [false, true])
   test(
-    '22 150体と落ちた矢、雨夜の教会 ' + (lightMode ? '軽量' : '通常'),
+    '雨天の教会で敵150体と着弾した矢の描画結果を比較し、再構築の回数を検証する　' +
+      (lightMode ? '軽量' : '通常'),
     async ({ page }, info) => {
       await page.goto('/e2e/frames.ts')
       const data = await page.evaluate(

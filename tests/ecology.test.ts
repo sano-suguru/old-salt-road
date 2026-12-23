@@ -102,7 +102,7 @@ test('視線による減速は18 tickで始まり、遮蔽が30 tick続くと解
   expect(gaze(0, 30, true, true)).toBe(false)
 })
 
-test('鬼火は霧の夜に指定の3地点でのみ発生する', () => {
+test('発光オブジェクトは霧の夜に指定の3地点でのみ発生する', () => {
   expect(ecology.ambient.find((a) => a.id === 'wisp')?.points).toBe(3)
   expect(wisp(true, true, 2)).toBe(true)
   expect(wisp(true, true, 3)).toBe(false)

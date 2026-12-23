@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('04　納骨堂の横木を抜き、搬入口を閉めて地下から確認する', async ({ page }, info) => {
+test('納骨堂の横木を抜き、搬入口を閉めて地下から確認する', async ({ page }, info) => {
   const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
   const key = (k: string) => page.keyboard.press(k)
   const frame = () => page.clock.fastForward(135)

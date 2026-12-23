@@ -12,9 +12,7 @@ async function fits(panel: Locator) {
   expect(Math.max(...excess)).toBe(0)
 }
 
-test('05　縮小した画面で戦闘職を比較し、矢印で選んだ職と支給品を引き継ぐ', async ({
-  page,
-}, info) => {
+test('縮小した画面で戦闘職を比較し、矢印で選んだ職と支給品を引き継ぐ', async ({ page }, info) => {
   const button = (name: string) => page.getByRole('button', { name, exact: true }).first()
   const group = page.getByRole('group', { name: '戦闘職' })
   const pack = page.locator('.outfit')

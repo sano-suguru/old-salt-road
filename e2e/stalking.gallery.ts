@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 import { test } from './turn'
 import { writeFile } from 'node:fs/promises'
 
-test('06・20　炭焼き林で左から追う具足の音を消音でも読み続ける', async ({ page }, info) => {
+test('炭焼き林で左から追う具足の音を消音でも読み続ける', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.addInitScript(() =>
     localStorage.setItem(

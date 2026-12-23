@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { Voices } from '../src/view/sound'
 
-it('20D 余韻込みの八音を守り、混戦で新しい警告音に発音枠を譲る', () => {
+it('余韻込みの八音を守り、混戦で新しい警告音に発音枠を譲る', () => {
   const voices = new Voices()
   const stopped: number[] = []
   const started: number[] = []
@@ -26,7 +26,7 @@ it('20D 余韻込みの八音を守り、混戦で新しい警告音に発音枠
   expect(stopped).toHaveLength(10)
 })
 
-it('20A　旋回しても余韻が終わった音や停止した音は動かさない', () => {
+it('旋回しても余韻が終わった音や停止した音は動かさない', () => {
   const voices = new Voices()
   const heard: number[] = []
   voices.play(0, 2, 1, () => ({ until: 1, stop: () => {}, turn: (angle) => heard.push(angle) }))

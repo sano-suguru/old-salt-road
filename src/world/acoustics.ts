@@ -3,7 +3,7 @@ import { intercept, isChannel, lowPass, nearby } from './space'
 
 const distance = (a: Pos, b: Pos) =>
   a.floor === b.floor ? Math.hypot(a.x - b.x, a.y - b.y) : Infinity
-// 08節。格子の棒は刃と矢を止めても音は遮らない。
+// 格子の棒は刃と矢を止めても音は遮らない。
 function direct(g: Land, a: Pos, b: Pos) {
   const d = distance(a, b)
   let attenuation = d

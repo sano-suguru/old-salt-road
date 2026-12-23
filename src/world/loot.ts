@@ -1,4 +1,4 @@
-// 仕様書15節。開けられる収納までの歩行距離は呼び出し側で求める。
+// 開けられる収納までの歩行距離は呼び出し側で求める。
 const weights = { ward: 8, guard: 4, house: 2, shed: 1 }
 
 export type StorageSlot = {

@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 import { pickSpareBandage, type StorageSlot } from '../src/world/loot.ts'
 import { unit } from '../src/world/random.ts'
 
-// 仕様書15節の比較用地図。距離は経路探索の結果ではなく固定の入力値。
+// 抽選方法の差だけを比較するため、収納までの歩行距離を固定する。
 function storages(raidedBank: 'W' | 'E'): StorageSlot[] {
   return [
     { id: 'W01', place: 'ward', metres: 180, open: true, raided: raidedBank === 'W' },
@@ -44,7 +44,7 @@ function record(counts: typeof emptyTotals, slot: StorageSlot) {
   if (slot.metres > 150) counts.far++
 }
 
-test('予備包帯の配置は候補順に依存せず、1万シードの集計が仕様書15節と一致する', () => {
+test('予備包帯の配置が候補順に依存しないことと、1万シードでの一様抽選と重み付き抽選の分布を確認する', () => {
   const banks = { W: storages('W'), E: storages('E') }
   // 比較群は各岸の01〜04の8か所をID順に並べ、同じ乱数で等確率に選ぶ。
   const baseline = ['E01', 'E02', 'E03', 'E04', 'W01', 'W02', 'W03', 'W04']

@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-// 03・09A。石橋村の初動を含め、井戸、湧水、果樹のある所から立ち位置を選ぶ。
+// 石橋村の初動を含め、井戸、湧水、果樹のある所から立ち位置を選ぶ。
 test('水辺と果樹', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const views = await page.evaluate(async () => {

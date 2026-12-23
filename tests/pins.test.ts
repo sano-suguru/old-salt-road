@@ -12,7 +12,7 @@ import { addProp, nearby } from '../src/world/space'
 import { generatorVersion } from '../src/world/version'
 import { savedVillage } from './saveFixture'
 
-it('20C　戸の両面に留まる矢と投槍は、読み込み後にも蝶番で回り、回収位置と一致する', () => {
+it('戸の両面に留まる矢と投槍は、読み込み後にも蝶番で回り、回収位置と一致する', () => {
   for (const vertical of [false, true])
     for (const side of [-1, 1])
       for (const item of ['crossbow', 'bow', 'javelin']) {
@@ -82,7 +82,7 @@ it('20C　戸の両面に留まる矢と投槍は、読み込み後にも蝶番�
       }
 })
 
-it('20C　木壁の破損で軸は足元へ落ち、同じ矢を一度だけ回収できる', () => {
+it('木壁の破損で軸は足元へ落ち、同じ矢を一度だけ回収できる', () => {
   const g = savedVillage()
   const wall: Prop = {
     ...pos(g.player),
@@ -106,7 +106,7 @@ it('20C　木壁の破損で軸は足元へ落ち、同じ矢を一度だけ回�
   expect(bag.items).toHaveLength(1)
 })
 
-it('20C・23　谷の北端と東端で戸の木口に射た矢は開いたまま保存でき、閉じれば元の位置に戻る', () => {
+it('谷の北端と東端で戸の木口に射た矢は開いたまま保存でき、閉じれば元の位置に戻る', () => {
   for (const east of [false, true]) {
     const g = savedVillage()
     g.generatorVersion = generatorVersion

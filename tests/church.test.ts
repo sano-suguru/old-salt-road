@@ -17,7 +17,7 @@ function world() {
   return { g, part }
 }
 
-test('G02　倒木と、予備庫の中に閉じ込めた唯一の鍵を検出し、同一IDのまま修復', () => {
+test('倒木と、予備庫の中に閉じ込めた唯一の鍵を検出し、同一IDのまま修復', () => {
   const { g, part } = world()
   const shelf = part('keeper'),
     gate = part('store')
@@ -112,7 +112,7 @@ test('納骨堂を戸口から逆に抜ける。鐘がなくても鉄格子の�
   expect(blocked(g, g.player)).toBe(false)
 })
 
-test('08A　前庭の綱が屋内に入るか、地下の小鐘に直結したら配置を棄却する', () => {
+test('前庭の綱が屋内に入るか、地下の小鐘に直結したら配置を棄却する', () => {
   const { g, part } = world()
   const cord = part('cord')
   cord.to = at(585, 1499, -1)

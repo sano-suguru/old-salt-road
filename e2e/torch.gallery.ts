@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 import { test } from './turn'
 import { writeFile } from 'node:fs/promises'
 
-test('20B　戸を閉じた夜の炉と左手の松明', async ({ page }, info) => {
+test('戸を閉じた夜の炉と左手の松明', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const scenes = await page.evaluate(async () => {
     const { valley518 } = await import('../tests/valleyFixture.ts')
@@ -71,9 +71,7 @@ test('20B　戸を閉じた夜の炉と左手の松明', async ({ page }, info) 
   expect(scenes[2]!.sparks).toBe(scenes[1]!.sparks + 1)
 })
 
-test('20D　揺れる灯の中心は固定、縁は隣の一段まで。床を横に送っても模様は同じ', async ({
-  page,
-}) => {
+test('揺れる灯の中心は固定、縁は隣の一段まで。床を横に送っても模様は同じ', async ({ page }) => {
   await page.goto('/e2e/frames.ts')
   const result = await page.evaluate(async () => {
     const { pipeline } = await import('../src/view/batch.ts')

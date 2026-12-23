@@ -7,7 +7,7 @@ import { bounces, breastplate } from '../src/view/clatter'
 import { grip, knightScale } from '../src/view/arms'
 import { Paint } from '../src/view/paint'
 
-it('08C　予備30刻で肩を引き100度で振り抜く。長柄斧の長さと両手の間隔を保つ', () => {
+it('予備動作の30 tickで肩を引き100度で振り抜く。長柄斧の長さと両手の間隔を保つ', () => {
   const a = savedVillage().actors[0]!
   a.name = '黒騎士'
   a.hp = 115
@@ -39,7 +39,7 @@ it('08C　予備30刻で肩を引き100度で振り抜く。長柄斧の長さ�
   expect(poses[22]!.z).toBeGreaterThan(poses[0]!.z + 0.81)
 })
 
-it('08C　胸甲の後、兜が床に当たり、二度跳ねて転がりきる', () => {
+it('胸甲の後、兜が床に当たり、二度跳ねて転がりきる', () => {
   const frames = Array.from({ length: 61 }, (_, i) => tumble(i / 30))
   expect(breastplate * 30).toBe(12)
   expect(bounces.map((time) => time * 30)).toEqual([17, 27, 32])
@@ -65,7 +65,7 @@ it('08C　胸甲の後、兜が床に当たり、二度跳ねて転がりきる'
   expect(frames[44]).toEqual(frames.at(-1))
 })
 
-it('08C　装具の角度は死亡時刻から復元し、斧を取ったら鎧だけを残す', () => {
+it('装具の角度は死亡時刻から復元し、斧を取ったら鎧だけを残す', () => {
   const g = savedVillage()
   const a = g.actors[0]!
   a.name = '黒騎士'

@@ -4,7 +4,7 @@ import { cistern, cutWell, jet } from '../src/view/cistern'
 import { mat } from '../src/view/palette'
 import { valley518 } from './valleyFixture'
 
-test('03・09A　六地域の滑車と縁、井戸の手前では屋根を外さない', () => {
+test('六地域の滑車と縁、井戸の手前では屋根を外さない', () => {
   const p = new Paint()
   const wells = valley518().props.filter((b) => b.kind === 'well' && b.name === '井戸')
   expect(wells).toHaveLength(6)
@@ -32,7 +32,7 @@ test('03・09A　六地域の滑車と縁、井戸の手前では屋根を外さ
   expect(finishes.size).toEqual(6)
 })
 
-test('20C・D　湧水の反射は8 Hz、四コマで巡り、低画質でも落下点は変わらない', () => {
+test('湧水の反射は8 Hz、四コマで巡り、低画質でも落下点は変わらない', () => {
   const p = new Paint()
   const pools = valley518().props.filter((b) => b.kind === 'well' && b.name === '湧水')
   expect(pools).toHaveLength(6)

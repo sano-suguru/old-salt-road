@@ -47,7 +47,7 @@ export function within(a: Pos, b: Pos, dir: number, arc: number) {
   return inArc(angle(a, b) - dir, arc)
 }
 export const human = (a: Actor) => ['歩く死者', '元衛兵', '走る死者', '這う死者'].includes(a.name)
-// 08I。死んだ時刻から期限を作る。時刻同士の引き算では2時間ちょうどで端数が残る。
+// 死んだ時刻から期限を作る。時刻同士の引き算では2時間ちょうどで端数が残る。
 export function carrion(a: Actor, time: number) {
   const c = a.combat
   return !a.hp && c?.death !== undefined && !c.eaten && time < c.death + 7200 && human(a)
@@ -96,7 +96,7 @@ export function breakPart(g: Game, d: Prop, damage: number, source: Pos = g.play
   if (d.kind === 'door' || d.kind === 'wall') salvage(g, d, 'plank')
   sound(g, d, '板が割れる', 22)
 }
-// 08I。食事中の目標は動かない死体の位置。接触が途切れたら4秒数え直す。
+// 食事中の目標は動かない死体の位置。接触が途切れたら4秒数え直す。
 // 捜索は残し、戻る前に死後2時間を過ぎたら再び食事を始めない。
 export function leaveCorpse(a: Actor) {
   if (a.combat?.feast && a.name === '食屍鬼' && a.target && distance(a, a.target) >= 1)
@@ -106,7 +106,7 @@ export function displace(g: Game, a: Player | Actor, dir: number, d: number) {
   const count = Math.ceil(d / 0.1)
   for (let i = 0; i < count; i++) {
     const next = forward(a, dir, d / count)
-    // 自分から離れる一歩は占有判定を通る。鬼火と上空の個体は徒歩と同様に通過できる。
+    // 自分から離れる一歩は占有判定を通る。発光オブジェクトと上空の個体は徒歩と同様に通過できる。
     const p = g.player
     if (
       occupied(g, next, a) ||
@@ -199,7 +199,7 @@ export function defend(g: Game, foe: Actor, damage: number, heavy = false) {
   sound(g, p, '負傷', 9)
   return defended
 }
-// 08A。跳ぶ向きを決めて背を縮めた後は、着地するまで杖でも押し返しでも逸らさない。
+// 跳ぶ向きを決めて背を縮めた後は、着地するまで杖でも押し返しでも逸らさない。
 export function canPush(a: Actor) {
   return human(a) || (a.name === '食屍鬼' && !a.combat?.special && !a.combat?.dash)
 }
@@ -225,7 +225,7 @@ function impact(g: Game, w: Weapon, a: Actor, source: Pos, scale: number, from =
     power *= 0.5
   wound(g, a, power * scale, source, w.kind === 'ranged')
   if (!a.hp) return
-  // 11A・18。時刻を進めたり、同じ刻の敵の一撃で加害者が替わったりする前に被害日を決める。
+  // 時刻を進めたり、同じ tick の敵の一撃で加害者が替わったりする前に被害日を決める。
   if (living(a)) {
     a.offended = Math.floor(g.time / 86400)
     return
@@ -352,7 +352,7 @@ function ranged(
       return
     }
     if ((c.aim ?? 0) >= ticks(w.reloadS!)) {
-      // 弾はこの刻の打撃・崩落まで受け終えてから袋から移す。
+      // 弾はこの tick の打撃・崩落まで受け終えてから袋から移す。
       const reload = () => {
         c.aim = 0
         if (p.hit || p.hp <= 0) {
@@ -604,7 +604,7 @@ function flight(g: Game, shot: Shot) {
         : {}),
     })
   }
-  // 07B。深い水に落ちた回収物だけを射線上の最後の足場に戻す。
+  // 深い水に落ちた回収物だけを射線上の最後の足場に戻す。
   // 発射後に動いた射手の位置を使わず、飛行中の保存にも残る射程と方向から逆算。
   function bank(point: Pos) {
     if (point.floor !== 0) return point
