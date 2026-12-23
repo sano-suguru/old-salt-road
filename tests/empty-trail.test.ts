@@ -211,7 +211,11 @@ test('21B　夜の温床は休止した位置と目的を保つ。巨人の鐘�
   ticks(crypt, 360)
   expect(giant.search).toBe(1)
   expect(distance(giant, crypt.spawn)).toBeLessThan(0.12)
-  ticks(crypt, 300)
+  const deadline = giant.combat?.returnUntil
+  ticks(crypt, 1)
+  expect(giant.search).toBe(0)
+  expect(giant.combat?.returnUntil).toBe(deadline)
+  ticks(crypt, 299)
   expect(distance(giant, giant.home)).toBeLessThan(0.12)
 })
 

@@ -1072,7 +1072,6 @@ export function fight(g: Game, input: CombatInput, terrainDamage?: Resolution) {
     )
       delete c.returnUntil
     // 階を移っても、既に見聞きした地点の捜索と帰路だけは済ませる。
-    // 鐘に引かれた巨人は元の期限を保つ。塞がれた帰路は歩行時間＋4秒で諦める。
     const remote = !behavior.newEncounter && pursuing(a)
     if (behavior.asleep && c.returnUntil === undefined && !remote) continue
     // 追いつく前に塀の外へ出たら、最後の姿を6秒追い続けない。跳躍は着地を待つ。
@@ -1086,9 +1085,12 @@ export function fight(g: Game, input: CombatInput, terrainDamage?: Resolution) {
     if (a.search && (escaped || !--a.search)) {
       a.search = 0
       if (a.name === '食屍鬼' && !c.feast) delete c.snack
-      if (human(a) || (remote && c.returnUntil === undefined)) {
-        const speed = pace(a, s)
-        c.returnUntil = g.tick + Math.ceil((30 * distance(a, a.home)) / speed) + 120
+      if (investigates(a) || remote) {
+        // 既に持ち場から離れていた巨人は、音を聞いたときの見込みだけでは戻り切れない。
+        // 鐘の帰還期限は縮めず、捜索を終えた地点からの歩行時間＋4秒を確保する。
+        const deadline = g.tick + Math.ceil((30 * distance(a, a.home)) / pace(a, s)) + 120
+        c.returnUntil =
+          a.name === '納骨堂の巨人' ? Math.max(c.returnUntil ?? 0, deadline) : deadline
       }
       if (remote && a.name === 'トロール') delete c.warned
       delete a.target
@@ -1116,10 +1118,8 @@ export function fight(g: Game, input: CombatInput, terrainDamage?: Resolution) {
         due,
         behavior.newEncounter,
         heard?.name,
-        (b, damage, heavy) =>
-          pending.push(() => {
-            if (a.hp > 0) hurt(g, a, b, damage, heavy)
-          }),
+        // 18節。降下中に確定した接触は、同じ刻の剣や矢で翼を倒しても取り消さない。
+        (b, damage, heavy) => pending.push(() => hurt(g, a, b, damage, heavy)),
       )
       if (order === 'stop') continue
       if (order === 'walk') {
