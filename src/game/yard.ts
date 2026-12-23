@@ -1,4 +1,5 @@
 import type { Game, Pos, Prop } from './model'
+import { waterways } from '../world/terrain'
 import { mapVersion } from '../world/district'
 import { nearby, propRevision, solid } from '../world/space'
 
@@ -43,7 +44,21 @@ function ranges(g: Game, placed?: Prop, removed?: Prop) {
         stack.push(b)
       }
     }
-    if (Math.max(right - left, bottom - top) >= 16) areas.push({ left, right, top, bottom })
+    if (Math.max(right - left, bottom - top) < 16) return
+    // 川が曲がると、両端の壁を結ぶ線より外側に歩ける岸が残る。
+    // 流れを横切る方向にだけ調査範囲を広げる。橋や浅瀬も実際の歩行判定で調べる。
+    for (const { west, east, north, south } of waterways) {
+      if (west > right + 0.3 || east < left - 0.3 || north > bottom + 0.3 || south < top - 0.3)
+        continue
+      if (east - west < south - north) {
+        left = Math.min(left, west)
+        right = Math.max(right, east)
+      } else {
+        top = Math.min(top, north)
+        bottom = Math.max(bottom, south)
+      }
+    }
+    areas.push({ left, right, top, bottom })
   }
   // 設置・移設で新たに閉じるのは仮置きの一部材に接する囲いだけ。
   // 寝具と復活の検査には既存の囲いを使い、地図や部材が変わるまで再利用する。
