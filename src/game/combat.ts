@@ -55,7 +55,7 @@ import {
   type CombatInput,
   type Resolution,
 } from './strikes'
-import { gaze, schedule, precedence } from './ecology'
+import { dashMetres, gaze, schedule, precedence, type specialMoves } from './ecology'
 import { fly, inGate, type Flight } from './flight'
 
 export type CombatState = {
@@ -75,17 +75,7 @@ export type CombatState = {
   routeSince?: number
   mount?: string
   snack?: string
-  special?:
-    | 'charge'
-    | 'leap'
-    | 'dive'
-    | 'gaze'
-    | 'climb'
-    | 'open'
-    | 'shift'
-    | 'bark'
-    | 'warn'
-    | 'sprint'
+  special?: (typeof specialMoves)[number]
   countered?: boolean
   barked?: boolean
   warned?: boolean
@@ -149,14 +139,14 @@ const species: Record<string, Attack> = {
   走る死者: blow(3.6, 14, 1.1, 0.55, 1.05, '荒い息', 120, 8),
   元衛兵: blow(1.45, 24, 1.1, 0.8, 0.8, '鎖の音', 120, 8),
   食屍鬼: blow(2.1, 14, 1.2, 0.5, 0.8, '歯軋り'),
-  首のない軍馬: blow(1.8, 30, 10, 1, 2, '蹄が地面を掻く', 120, 40, true),
+  首のない軍馬: blow(1.8, 30, dashMetres['首のない軍馬'], 1, 2, '蹄が地面を掻く', 120, 40, true),
   納骨堂の巨人: blow(1.2, 32, 2.8, 1.2, 1.6, '籠が軋む', 100, 48, true),
   溺死者: blow(1.5, 10, 1.4, 0.8, 1.4, '縄が張る'),
   死んだ猟犬: blow(3.1, 12, 1.2, 0.45, 1.1, '鉄輪が鳴る'),
   黒騎士: blow(1.35, 30, 2.3, 1, 1.1, '甲冑が軋む', 100, 0, true),
   人狼: blow(3.3, 22, 1.45, 0.57, 0.83, '唸り声'),
   トロール: blow(1.6, 28, 2.1, 1.1, 1.4, '棒を振り上げる', 105, 24, true),
-  ワイバーン: blow(8, 34, 14, 1.6, 3, '翼をたたむ', 120, 0, true),
+  ワイバーン: blow(8, 34, dashMetres['ワイバーン'], 1.6, 3, '翼をたたむ', 120, 0, true),
   ガーゴイル: blow(1.3, 10, 1, 0.6, 1, '石が擦れる'),
   バジリスク: blow(1.2, 14, 1.2, 0.5, 1, '牙を剥く'),
   水馬: blow(3.5, 16, 1.5, 1.1, 3, '水草が揺れる', 90),
@@ -463,7 +453,7 @@ function think(g: Game, a: Actor, s: Attack, heard: Heard | undefined, actors: A
       if (d >= 4 && d <= 12) {
         delete c.waypoint
         delete c.waitUntil
-        c.dash = 10
+        c.dash = dashMetres[name]
         prepare(g, a, 'charge', 30, s.voice, 12)
       } else c.waitUntil = g.tick + 12
     } else if (g.generatorVersion >= 4 && (!a.target || distance(a, a.target) < 0.14)) {
@@ -617,8 +607,8 @@ function think(g: Game, a: Actor, s: Attack, heard: Heard | undefined, actors: A
     prepare(g, a, 'sprint', 18, specialVoices.sprint!)
     return
   }
-  if (name === '食屍鬼' && d >= 2 && d <= 4) {
-    c.dash = 4
+  if (name === '食屍鬼' && d >= 2 && d <= dashMetres[name]) {
+    c.dash = dashMetres[name]
     prepare(g, a, 'leap', 21, specialVoices.leap!)
     return
   }

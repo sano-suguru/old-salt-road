@@ -210,7 +210,7 @@ test('06A・23　最新世代を読めない時、前の世代を書き出して
   await expect(page.getByRole('button', { name: '続きから' })).toBeEnabled()
 })
 
-test('06・23　村案や登録品の破損を取込時に検出し、前の世代から革袋を使って保存する', async ({
+test('06・23　村案や登録品、突進の破損を取込時に検出し、前の世代から革袋を使って保存する', async ({
   page,
 }, info) => {
   const errors: string[] = []
@@ -225,11 +225,16 @@ test('06・23　村案や登録品の破損を取込時に検出し、前の世�
     await importTrip(page, text)
     await expect(menu).toContainText('保存データの' + field + 'が不正です')
     await expect(page.getByRole('button', { name: /前の世代/ })).toHaveCount(0)
+    if (field === '戦闘記録') await page.screenshot({ path: info.outputPath('dash-rejected.png') })
     await click(page, '戻る')
     await expect(page.getByRole('button', { name: '続きから' })).toBeDisabled()
   }
   await reject(JSON.stringify({ ...old, template: 3 }), '村の地形')
   await reject(badQuick, '登録品')
+  const damaged: Game = JSON.parse(source)
+  const horse = damaged.actors.find((a) => a.name === '首のない軍馬')!
+  horse.combat = { ...horse.combat, dash: -2 }
+  await reject(JSON.stringify(damaged), '戦闘記録')
   await importTrip(page, source)
   await expect(page.getByRole('button', { name: '続きから' })).toBeEnabled({ timeout: 20000 })
   await damageNext(page, badQuick)

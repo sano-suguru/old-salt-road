@@ -1,3 +1,18 @@
+// 08A・08E。突進、跳躍、降下の開始と、保存した残り距離の検査で共用する。
+export const dashMetres = { 首のない軍馬: 10, 食屍鬼: 4, ワイバーン: 14, ガーゴイル: 8 } as const
+export const specialMoves = [
+  'charge',
+  'leap',
+  'dive',
+  'gaze',
+  'climb',
+  'open',
+  'shift',
+  'bark',
+  'warn',
+  'sprint',
+] as const
+
 // 製品仕様 08G〜I、21B の判定。移動・視線・聴覚・攻撃判定は呼び出し側の責任。
 export type Signal = { id: number; priority: number; distance2: number; eligible: boolean }
 

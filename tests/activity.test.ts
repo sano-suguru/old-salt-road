@@ -166,6 +166,24 @@ test('21A　全員が止まった後も同じ活動範囲で鐘に反応し、�
   expect(restored).toEqual(g)
 })
 
+test.each([
+  ['ワイバーン', 10],
+  ['ガーゴイル', 6],
+] as const)('21C・23　経路を持たない旧記録の%sは残り距離から降下を続ける', (name, speed) => {
+  const wing = actor('wing', 3, name)
+  const g = setup(wing)
+  g.generatorVersion = 1
+  wing.z = 1
+  wing.combat = { dash: 3 }
+  const loaded = parse(JSON.stringify(g))
+  tick(loaded)
+  const a = loaded.actors[0]!
+  expect(a.combat?.flight?.phase).toBe('dive')
+  expect(a.combat?.dash).toBeCloseTo(3 - speed / 30)
+  expect(a.x).toBeCloseTo(wing.x - speed / 30)
+  expect(parse(JSON.stringify(loaded))).toEqual(loaded)
+})
+
 test.each(['首のない軍馬', 'ワイバーン'])(
   '21B・C　%sは確定した進路の地上の相手に一度当たり、遠くで次の狩りを始めない',
   (name) => {
