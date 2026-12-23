@@ -122,5 +122,26 @@ for (const width of quick ? [1280] : [1280, 1920])
           expect(errors).toEqual([])
           result.recovered = true
           writeFileSync(info.outputPath('result.json'), JSON.stringify(result, null, 2))
+          // 通し試験は2時間を超える。後続の試行が中断されても同じビルドでの完了分を残す。
+          if (!quick)
+            console.log(
+              '計測完了',
+              JSON.stringify({
+                place,
+                width,
+                quality,
+                n,
+                build,
+                frames: data.frames,
+                elapsed: data.elapsed,
+                ticks: data.ticks,
+                levels: data.levels,
+                traffic: data.traffic,
+                shown: data.shown,
+                actions: data.actions,
+                fish: data.fish,
+                bytes: Buffer.byteLength(saved),
+              }),
+            )
         })
       }

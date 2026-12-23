@@ -381,3 +381,51 @@ test('11A　手近な木箱や荷台から勝手に払わず、袋の空きや�
   expect(ground.items).toHaveLength(1)
   expect(held(g, 'rope')).toBe(0)
 })
+
+test('01C　丸太8本を上下で往復し、釘1本の上限超過と読込前の箱を区別する', () => {
+  const g = village()
+  const top = prop(g, 'facility', '巻き上げ場')
+  top.stage = 1
+  // 同名の施設外の箱は相手にならない。建築物が増えたら設備を拾い直す。
+  prop(g, 'crate', top.name).floor = -1
+  expect(actions(g, top)[0]!.name).toBe('向こうの箱がない')
+  const lower = prop(g, 'facility', top.name)
+  lower.floor = -1
+  expect(actions(g, top)[0]!).toMatchObject({ disabled: true, detail: '箱が空だ' })
+  const logs = Array.from({ length: 8 }, (_, i) => stack('timber-' + i, 'log'))
+  top.items = [...logs]
+  const full = actions(g, top)[0]!
+  expect(full.name).toContain('40 / 40 kg')
+  top.items.push(stack('extra-nail', 'nail'))
+  const heavy = actions(g, top)[0]!
+  expect(heavy.disabled).toBe(true)
+  expect(heavy.detail).toContain('40.02 kg')
+  expect(heavy.detail).toContain('0.02 kg超える')
+  heavy.start()
+  full.start()
+  expect(top.ready).toBeUndefined()
+  transfer(g, 'extra-nail', top)
+  expect(mass(top.items)).toBe(40000)
+  act(g, top)
+  run(g, 374)
+  // 同じ個数の新しい配列でも古い設備に到着してはならない。
+  g.props = parse(JSON.stringify(g)).props
+  run(g, 1)
+  const up = g.props[0]!,
+    down = g.props[2]!
+  expect(up.items).toEqual([])
+  expect(down.items).toEqual(logs)
+  expect(lower.items).toEqual([])
+  expect(top.items).toEqual(logs)
+  g.player.floor = -1
+  act(g, down)
+  transfer(g, logs[0]!.id, down)
+  expect(down.items).toEqual(logs)
+  expect(actions(g, up)[0]!.name).toContain('運搬中')
+  run(g, 374)
+  expect(up.items).toEqual([])
+  run(g, 1)
+  expect(up.items).toEqual(logs)
+  expect(down.items).toEqual([])
+  expect(parse(JSON.stringify(g)).props).toEqual(g.props)
+})

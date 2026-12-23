@@ -14,6 +14,7 @@ import {
   type Stack,
 } from '../game/model'
 import { ticksPerHour } from '../game/sky'
+import { dashMetres, specialMoves } from '../game/ecology'
 import {
   cargoLimits,
   crateSlots,
@@ -79,6 +80,7 @@ const bounded = (n: number, min = 0, max = Number.MAX_SAFE_INTEGER) =>
 const natural = (n: number) => Number.isSafeInteger(n) && n >= 0
 // 毎tick 1ずつ引いてゼロで止める値は、端数や負数を受け入れると解除できない。
 const counter = (n?: number) => n === undefined || natural(n)
+const canDash = (name: string): name is keyof typeof dashMetres => Object.hasOwn(dashMetres, name)
 const optional = (n?: number) => n === undefined || Number.isFinite(n)
 const flag = (value?: boolean) => value === undefined || typeof value === 'boolean'
 const text = (s: string) => typeof s === 'string' && s.length <= 512 && !/[<>"'&]/.test(s)
@@ -152,13 +154,18 @@ export function checkWorld(g: Game) {
       )
     }
   }
-  function fighter(p: Fighter) {
+  function fighter(p: Fighter, name = '') {
     register(p.id)
     if (p.combat !== undefined) {
       const c = p.combat
+      // 飛行経路を保存する前の降下にも、突進や跳躍と同じく残り距離がある。
+      if (c.dash !== undefined)
+        requireField(
+          canDash(name) && bounded(c.dash, 0, dashMetres[name]),
+          c.flight ? '飛行経路' : '戦闘記録',
+        )
       const f = c.flight
       if (f !== undefined) {
-        const name = 'name' in p ? p.name : ''
         const active = f.phase === 'warn' || f.phase === 'dive' || f.phase === 'glide'
         requireField(
           (name === 'ワイバーン' || name === 'ガーゴイル') &&
@@ -181,7 +188,6 @@ export function checkWorld(g: Game) {
                 typeof p.z === 'number' &&
                 bounded(p.z, 0, 6) &&
                 c.dash !== undefined &&
-                bounded(c.dash, 0, name === 'ワイバーン' ? 14 : 8) &&
                 f.attack !== undefined &&
                 f.hits !== undefined &&
                 'target' in p &&
@@ -195,7 +201,8 @@ export function checkWorld(g: Game) {
       requireField(
         typeof c === 'object' &&
           !Array.isArray(c) &&
-          [c.draw, c.aggressor, c.quarry, c.victim, c.entry, c.mount, c.snack, c.special].every(
+          (c.special === undefined || specialMoves.includes(c.special)) &&
+          [c.draw, c.aggressor, c.quarry, c.victim, c.entry, c.mount, c.snack].every(
             (s) => s === undefined || text(s),
           ) &&
           (c.prone === undefined ||
@@ -203,17 +210,20 @@ export function checkWorld(g: Game) {
           (c.rising === undefined ||
             (c.prone === true && natural(c.rising) && c.rising >= 1 && c.rising <= 36)) &&
           (c.trail === undefined || (natural(c.trail) && c.trail < 8)) &&
-          [c.lookAfter, c.lookSince, c.routeSince, c.stare, c.feast].every(counter) &&
           (c.waypoint === undefined || location(c.waypoint)) &&
           [c.countered, c.barked, c.warned, c.beast, c.eaten].every(flag) &&
+          (c.death === undefined || bounded(c.death)) &&
           [
+            c.lookAfter,
+            c.lookSince,
+            c.routeSince,
+            c.stare,
+            c.feast,
             c.aim,
-            c.death,
             c.pullUntil,
             c.runUntil,
             c.waitUntil,
             c.outside,
-            c.dash,
             c.exposed,
             c.hidden,
             c.gazeUntil,
@@ -221,12 +231,15 @@ export function checkWorld(g: Game) {
             c.ignoreFood,
             c.replan,
             c.returnUntil,
-          ].every(optional) &&
+          ].every(counter) &&
           (swing === undefined ||
             (text(swing.id) &&
               natural(swing.elapsed) &&
               natural(swing.duration) &&
+              swing.duration > 0 &&
+              swing.elapsed <= swing.duration &&
               Array.isArray(swing.hits) &&
+              swing.hits.length <= 2 &&
               swing.hits.every(text))),
         '戦闘記録',
       )
@@ -364,7 +377,7 @@ export function checkWorld(g: Game) {
     '運搬具',
   )
   for (const a of g.actors) {
-    fighter(a)
+    fighter(a, a.name)
     requireField(
       text(a.name) &&
         location(a.home) &&
