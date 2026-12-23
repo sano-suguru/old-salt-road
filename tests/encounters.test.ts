@@ -12,6 +12,7 @@ import { listen, restoreAudio } from '../src/view/audio'
 import { mat } from '../src/view/palette'
 import { Paint } from '../src/view/paint'
 import { figure } from '../src/view/figures'
+import { projection } from '../src/view/projection'
 import { addProp, barrier, blocked, gap, relocate } from '../src/world/space'
 import { at } from '../src/world/terrain'
 import { valley518 } from './valleyFixture'
@@ -428,6 +429,58 @@ test('08A　食屍鬼は食事中でも正面の人と背後からの攻撃を�
     })
   }
 })
+
+test.each(['接触を保つ', '離れる', '離れて期限切れ'])(
+  '08I　食事中の食屍鬼を墓標の間で押し返す（%s）',
+  (result) => {
+    const g = scene('m1', 'D-dead2')
+    const ghoul = actor(g, 'm1')
+    const body = actor(g, 'D-dead2')
+    const away = result !== '接触を保つ'
+    Object.assign(g.player, at(586.2, 1487))
+    wound(g, body, body.hp)
+    // 押した刻の終わりに2時間経過。既に始めた食事は、届く間だけ続けられる。
+    if (result === '離れて期限切れ') g.time += 7200 - 41 * 0.8
+    until(g, () => !!ghoul.combat?.feast)
+    const began = g.tick
+    const aim = pos(ghoul)
+    const input = { run: true, aim, attack: false, guard: false, push: false }
+    // 背後からShift＋W、次にShift＋W＋A。切り替えを1刻ずらすと死体に届く。
+    const view = projection(30, 16)
+    const turn = away ? 10 : 11
+    for (let i = 0; i < 17; i++) step(g, { ...input, ...view.unproject(i < turn ? 0 : -1, -1, 0) })
+    step(g, { ...input, x: 0, y: 0, push: true })
+    expect(distance(ghoul, aim)).toBeCloseTo(0.8)
+    expect(distance(ghoul, body) >= 1).toBe(away)
+    // 18。押した刻の保存にも、中断済みの食事時間を残さない。
+    if (away) expect(ghoul.combat?.feast).toBeUndefined()
+    else expect(ghoul.combat?.feast).toBe(102)
+    // 旧版で食事が残ったままの保存も比較する。
+    if (result === '離れて期限切れ') ghoul.combat!.feast = 102
+    replay(g, (run) => {
+      const eater = actor(run, ghoul.id)
+      const corpse = actor(run, body.id)
+      ticks(run, 3)
+      expect(distance(eater, corpse)).toBeLessThan(1)
+      if (result === '離れて期限切れ') {
+        expect(eater.combat?.feast).toBeFalsy()
+        ticks(run, 120)
+        expect(corpse.combat?.eaten).toBeFalsy()
+      } else {
+        const left = away ? 120 : 120 - (run.tick - began)
+        expect(eater.combat?.feast).toBe(left)
+        expect(eater.combat?.snack).toBe(corpse.id)
+        ticks(run, left - 1)
+        expect(corpse.combat?.eaten).toBeFalsy()
+        ticks(run, 1)
+        expect(corpse.combat?.eaten).toBe(true)
+        expect(eater.combat?.snack).toBeUndefined()
+      }
+      expect(corpse.items).toEqual([stack('D-dead2-shroud', 'cloth')])
+    })
+  },
+)
+
 test('26A 墓地の食事中に荷を回収し小鐘を引く。食事と上下階の反応は一度ずつ', () => {
   const g = scene('m1', 'm3', 'D-dead1', 'D-dead2', 'D-dead23')
   const dead = actor(g, 'D-dead2'),

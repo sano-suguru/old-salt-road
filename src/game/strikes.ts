@@ -24,7 +24,7 @@ import {
   type Shot,
   type Stack,
 } from './model'
-import { stack } from './catalog'
+import { description, guardCost, stack } from './catalog'
 import { salvage } from './salvage'
 
 export type CombatInput = {
@@ -96,6 +96,12 @@ export function breakPart(g: Game, d: Prop, damage: number, source: Pos = g.play
   if (d.kind === 'door' || d.kind === 'wall') salvage(g, d, 'plank')
   sound(g, d, '板が割れる', 22)
 }
+// 08I。食事中の目標は動かない死体の位置。接触が途切れたら4秒数え直す。
+// 捜索は残し、戻る前に死後2時間を過ぎたら再び食事を始めない。
+export function leaveCorpse(a: Actor) {
+  if (a.combat?.feast && a.name === '食屍鬼' && a.target && distance(a, a.target) >= 1)
+    delete a.combat.feast
+}
 export function displace(g: Game, a: Player | Actor, dir: number, d: number) {
   const count = Math.ceil(d / 0.1)
   for (let i = 0; i < count; i++) {
@@ -109,6 +115,7 @@ export function displace(g: Game, a: Player | Actor, dir: number, d: number) {
       break
     move(g, a, next.x - a.x, next.y - a.y)
   }
+  if ('name' in a) leaveCorpse(a)
 }
 export function wound(g: Game, a: Actor, damage: number, source: Pos = g.player, shot = false) {
   if (a.hp <= 0) return
@@ -151,30 +158,25 @@ export function wound(g: Game, a: Actor, damage: number, source: Pos = g.player,
 export function defend(g: Game, foe: Actor, damage: number, heavy = false) {
   const p = g.player,
     weaponInHand = hand(p)
-  const shield = p.items.find(
-    (s) => s.slot === 'off' && s.wear !== 0 && (s.item === 'shield' || s.item === 'buckler'),
-  )
+  const off = p.items.find((s) => s.slot === 'off' && s.wear !== 0)
+  const guard = off && description(off.item).guard
   let defended = false
   if (
     p.guard &&
-    (shield ||
+    (guard ||
       (!heavy &&
         weaponInHand &&
         weaponInHand.wear !== 0 &&
         weapon(weaponInHand.item)?.kind === 'melee')) &&
-    within(p, foe, p.angle, shield?.item === 'shield' ? 120 : 80)
+    within(p, foe, p.angle, guard?.arc ?? 80)
   ) {
-    const cost = heavy
-      ? 40
-      : shield
-        ? (shield.item === 'shield' ? 20 : 24) - (p.job === '従士' ? 5 : 0)
-        : 20
+    const cost = heavy ? 40 : guard ? guardCost(guard, p.job) : 20
     if (spend(g, cost)) {
       defended = true
       contact(g, 'metal', forward(p, angle(p, foe), 0.38), 1.1, angle(p, foe))
       sound(g, p, '攻撃を受ける', 9)
-      if (shield) {
-        wear(shield)
+      if (guard && off) {
+        wear(off)
         if (!heavy) return true
       }
       damage /= 2
@@ -186,7 +188,7 @@ export function defend(g: Game, foe: Actor, damage: number, heavy = false) {
   }
   for (const s of p.items) {
     if (s.wear === 0 || !(s.slot === 'armor' || s.slot === 'head')) continue
-    damage -= ({ coat: 3, leather: 2, mail: 7, helmet: 2 } as Record<string, number>)[s.item] ?? 0
+    damage -= description(s.item).armor ?? 0
     wear(s)
   }
   damage = Math.max(1, Math.ceil(damage))
@@ -223,6 +225,11 @@ function impact(g: Game, w: Weapon, a: Actor, source: Pos, scale: number, from =
     power *= 0.5
   wound(g, a, power * scale, source, w.kind === 'ranged')
   if (!a.hp) return
+  // 11A・18。時刻を進めたり、同じ刻の敵の一撃で加害者が替わったりする前に被害日を決める。
+  if (living(a)) {
+    a.offended = Math.floor(g.time / 86400)
+    return
+  }
   const c = (a.combat ??= {})
   c.aggressor = p.id
   if (w.id === 'staff' && canPush(a)) displace(g, a, angle(p, a), 0.35)

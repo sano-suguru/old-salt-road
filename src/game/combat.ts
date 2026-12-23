@@ -46,6 +46,7 @@ import {
   forward,
   human,
   living,
+  leaveCorpse,
   projectiles,
   strike,
   ticks,
@@ -1030,6 +1031,8 @@ export function fight(g: Game, input: CombatInput, terrainDamage?: Resolution) {
       continue
     }
     stopped = false
+    // 旧版で押し返した直後に保存しても、中断前の食事を進めない。
+    if (c.feast) leaveCorpse(a)
     // 遠方や別階では食事だけを終える。近くの食屍鬼は通常の思考周期で周囲を見る。
     const watching = a.name === '食屍鬼' && c.feast && d <= ecology.timing.midM
     const committed = !!(
@@ -1062,7 +1065,6 @@ export function fight(g: Game, input: CombatInput, terrainDamage?: Resolution) {
     )
       delete c.returnUntil
     // 階を移っても、既に見聞きした地点の捜索と帰路だけは済ませる。
-    // 鐘に引かれた巨人は元の期限を保つ。塞がれた帰路は歩行時間＋4秒で諦める。
     const remote = !behavior.newEncounter && pursuing(a)
     if (behavior.asleep && c.returnUntil === undefined && !remote) continue
     // 追いつく前に塀の外へ出たら、最後の姿を6秒追い続けない。跳躍は着地を待つ。
@@ -1076,9 +1078,12 @@ export function fight(g: Game, input: CombatInput, terrainDamage?: Resolution) {
     if (a.search && (escaped || !--a.search)) {
       a.search = 0
       if (a.name === '食屍鬼' && !c.feast) delete c.snack
-      if (human(a) || (remote && c.returnUntil === undefined)) {
-        const speed = pace(a, s)
-        c.returnUntil = g.tick + Math.ceil((30 * distance(a, a.home)) / speed) + 120
+      if (investigates(a) || remote) {
+        // 既に持ち場から離れていた巨人は、音を聞いたときの見込みだけでは戻り切れない。
+        // 鐘の帰還期限は縮めず、捜索を終えた地点からの歩行時間＋4秒を確保する。
+        const deadline = g.tick + Math.ceil((30 * distance(a, a.home)) / pace(a, s)) + 120
+        c.returnUntil =
+          a.name === '納骨堂の巨人' ? Math.max(c.returnUntil ?? 0, deadline) : deadline
       }
       if (remote && a.name === 'トロール') delete c.warned
       delete a.target
