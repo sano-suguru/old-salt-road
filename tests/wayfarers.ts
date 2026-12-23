@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import design from '../data/design.json'
+import design from '../data/design.json' with { type: 'json' }
 import { label, validStack } from '../src/game/catalog'
 import { distance, region, type Land, type Pos, type Prop } from '../src/game/model'
 import { blocked, inside, fireBarrier, nearby, barrier } from '../src/world/space'

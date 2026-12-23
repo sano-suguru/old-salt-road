@@ -1,7 +1,7 @@
 import { reachMetres } from '../world/footpath'
 import { isPatch, patchStrength } from '../world/masonry'
 import { generatorVersion as latestGenerator } from '../world/version'
-import design from '../../data/design.json'
+import design from '../../data/design.json' with { type: 'json' }
 import {
   mapSymbols,
   distance,

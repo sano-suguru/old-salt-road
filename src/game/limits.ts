@@ -1,4 +1,4 @@
-import ecology from '../../data/ecology.json'
+import ecology from '../../data/ecology.json' with { type: 'json' }
 import { distance, type Game, type Actor } from './model'
 
 // 描画フレームに依存せず、tick ごとに処理量を制限する。計測値はゲーム状態やセーブに含めない。

@@ -1,4 +1,4 @@
-import design from '../../data/design.json'
+import design from '../../data/design.json' with { type: 'json' }
 import { stack } from '../game/catalog'
 import { distance, type Land, type Pos, type Prop } from '../game/model'
 import { biome } from './biome'

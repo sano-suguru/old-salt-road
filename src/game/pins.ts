@@ -1,4 +1,4 @@
-import design from '../../data/design.json'
+import design from '../../data/design.json' with { type: 'json' }
 import { nearby, relocate } from '../world/space'
 import type { Game, Pos, Prop } from './model'
 

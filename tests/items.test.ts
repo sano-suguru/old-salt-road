@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { savedVillage } from './saveFixture'
 import { nearby } from '../src/world/space'
-import design from '../data/design.json'
+import design from '../data/design.json' with { type: 'json' }
 import {
   advanceItems,
   begin,

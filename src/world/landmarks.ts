@@ -121,12 +121,6 @@ export function landmarks(g: Land, seed: number) {
     if (
       distance(p, g.spawn) < 8 ||
       (Math.abs(y - levee) < 8 && x > 2300) ||
-      roads.some(({ path, wide }, i) => {
-        const box = boxes[i]!
-        if (x < box[0] || y < box[1] || x > box[2] || y > box[3]) return false
-        return path.near(p, wide + half)
-      }) ||
-      people.some((a) => Math.abs(a.x - x) < half + 4.5 && Math.abs(a.y - y) < half + 4.5) ||
       g.houses.some(
         (d) => Math.abs(d.x - x) < d.w / 2 + 3 + half && Math.abs(d.y - y) < d.h / 2 + 3 + half,
       ) ||
@@ -136,7 +130,13 @@ export function landmarks(g: Land, seed: number) {
           distance(b, p) <
           half + (b.kind === 'tree' ? 1.3 : b.kind === 'alarm' || b.kind === 'sign' ? 2 : 5),
       ) ||
-      blocked(g, p, half + 0.5)
+      blocked(g, p, half + 0.5) ||
+      roads.some(({ path, wide }, i) => {
+        const box = boxes[i]!
+        if (x < box[0] || y < box[1] || x > box[2] || y > box[3]) return false
+        return path.near(p, wide + half)
+      }) ||
+      people.some((a) => Math.abs(a.x - x) < half + 4.5 && Math.abs(a.y - y) < half + 4.5)
     )
       continue
     const turned = draw('turn') < 0.5

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { expect, test } from 'vitest'
-import design from '../data/design.json'
-import ecology from '../data/ecology.json'
+import design from '../data/design.json' with { type: 'json' }
+import ecology from '../data/ecology.json' with { type: 'json' }
 import { choose, schedule, condition, wisp, gaze } from '../src/game/ecology.ts'
 
 const { species, actors, rules, timing } = ecology

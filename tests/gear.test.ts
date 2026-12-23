@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { expect, test } from 'vitest'
-import design from '../data/design.json'
+import design from '../data/design.json' with { type: 'json' }
 import { description, stack, mass } from '../src/game/catalog'
 import { equip, transfer, recipes, work } from '../src/game/items'
 import { defend, ticks } from '../src/game/strikes'

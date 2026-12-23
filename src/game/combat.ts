@@ -28,7 +28,7 @@ import { soundPath } from '../world/acoustics'
 export { audibility } from '../world/acoustics'
 import { detour } from '../world/detour'
 import { water, inChurchyard } from '../world/terrain'
-import ecology from '../../data/ecology.json'
+import ecology from '../../data/ecology.json' with { type: 'json' }
 import { barrier, blocked, gap, intercept, move, nearby, clearBag } from '../world/space'
 import {
   distance,

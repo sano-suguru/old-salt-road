@@ -1,6 +1,6 @@
 import { apart } from './frames'
 // 配置を変えずに姿勢を比較するため、同じ個体を繰り返し描画する。
-import ecology from '../data/ecology.json'
+import ecology from '../data/ecology.json' with { type: 'json' }
 import { generate } from '../src/world/land'
 import { start } from '../tests/journey'
 import { shallows } from '../src/game/shore'

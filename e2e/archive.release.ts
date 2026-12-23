@@ -241,12 +241,7 @@ test('村案や登録品、突進の破損を取込時に検出し、前の世�
   await page.keyboard.press('1')
   await expect(page.locator('#notice')).toHaveText('水を一口飲んだ')
   await page.keyboard.press('Tab')
-  await expect(page.locator('.bag-quick button small')).toHaveText([
-    '3口',
-    '未携行',
-    '未携行',
-    '未携行',
-  ])
+  await expect(page.locator('.bag-quick button small')).toHaveText(['3口', '1食', '1枚', '未携行'])
   await page.screenshot({ path: info.outputPath('quick-restored.png') })
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')

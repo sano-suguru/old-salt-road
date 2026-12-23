@@ -1,4 +1,4 @@
-import design from '../../data/design.json'
+import design from '../../data/design.json' with { type: 'json' }
 import { distance, region, type Land, type Pos } from '../game/model'
 import { InvalidLayout } from './alternative'
 import { path } from './approach'

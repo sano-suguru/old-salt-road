@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import ecology from '../data/ecology.json'
+import ecology from '../data/ecology.json' with { type: 'json' }
 import { stack, mass } from '../src/game/catalog'
 import { contacts } from '../src/game/contacts'
 import { accessible, swap, transfer } from '../src/game/inventory'

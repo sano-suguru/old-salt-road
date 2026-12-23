@@ -1,6 +1,6 @@
 import { height } from '../world/elevation'
 import { rigid } from './elevation'
-import design from '../../data/design.json'
+import design from '../../data/design.json' with { type: 'json' }
 import { distance, type Game, type Prop, type Shot } from '../game/model'
 import { pinned } from '../game/pins'
 import { cream, type Paint, type Camera } from './paint'

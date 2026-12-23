@@ -1,4 +1,4 @@
-import design from '../../data/design.json'
+import design from '../../data/design.json' with { type: 'json' }
 import { raycast } from '../game/airspace'
 import { steeple } from '../game/roofline'
 import { distance, pos, type Game, type House, type Pos, type Prop, type Mark } from '../game/model'

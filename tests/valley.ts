@@ -12,8 +12,8 @@ import assert from 'node:assert/strict'
 import { accessible, transfer } from '../src/game/inventory'
 import { start, targets } from './journey'
 import { validLoadout } from '../src/game/catalog'
-import design from '../data/design.json'
-import ecology from '../data/ecology.json'
+import design from '../data/design.json' with { type: 'json' }
+import ecology from '../data/ecology.json' with { type: 'json' }
 import { generateWithSurvey } from '../src/world/land'
 import { distance, region, type Land, type Pos, type Prop } from '../src/game/model'
 import { barrier, blocked, cartRadius, inside, nearby } from '../src/world/space'

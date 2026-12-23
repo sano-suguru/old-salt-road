@@ -1,4 +1,4 @@
-import design from '../../data/design.json'
+import design from '../../data/design.json' with { type: 'json' }
 import { colors, grain, tint } from './anatomy'
 import {
   ball,

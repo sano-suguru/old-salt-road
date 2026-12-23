@@ -1,6 +1,6 @@
 import { altitude, height, rise } from '../world/elevation'
 import { surface } from './surfaces'
-import design from '../../data/design.json'
+import design from '../../data/design.json' with { type: 'json' }
 import { type Game, type Pos, type Player, distance } from '../game/model'
 import { raycast } from '../game/airspace'
 import type { Paint } from './paint'

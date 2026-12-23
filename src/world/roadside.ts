@@ -1,4 +1,4 @@
-import design from '../../data/design.json'
+import design from '../../data/design.json' with { type: 'json' }
 import { wayfarers, shoulder, footpath, type Halt, type Fork } from './wayfarers'
 import { distance, type Land, type Pos, type Prop } from '../game/model'
 import { line } from './line'

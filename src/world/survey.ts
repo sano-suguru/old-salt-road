@@ -1,6 +1,6 @@
 import { checkShelters } from './shelter'
 import { InvalidLayout } from './alternative'
-import design from '../../data/design.json'
+import design from '../../data/design.json' with { type: 'json' }
 import { distance, region, type Land, type Pos, type Prop } from '../game/model'
 import { at } from './terrain'
 import { depthOf, fromLot, lotPoint } from './frontage'

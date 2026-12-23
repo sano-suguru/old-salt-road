@@ -1,5 +1,5 @@
 import type { Pos } from '../game/model'
-import design from '../../data/design.json'
+import design from '../../data/design.json' with { type: 'json' }
 
 // 左から水門、渡守小屋、魚籠の岸。深い航路の北縁だけを歩ける浅瀬にする。
 export const shoals = [

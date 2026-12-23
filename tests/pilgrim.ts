@@ -1,6 +1,6 @@
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { expect } from 'vitest'
-import design from '../data/design.json'
+import design from '../data/design.json' with { type: 'json' }
 import { raycast } from '../src/game/airspace'
 import { distance, pos, type Game, type Prop } from '../src/game/model'
 import { transfer } from '../src/game/items'

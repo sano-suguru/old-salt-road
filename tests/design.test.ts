@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { expect, test } from 'vitest'
-import design from '../data/design.json'
+import design from '../data/design.json' with { type: 'json' }
 
 const { regions, roads, weapons } = design
 const byId = new Map(regions.map((area) => [area.id, area]))

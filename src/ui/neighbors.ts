@@ -1,5 +1,5 @@
 // 通常の攻撃は止めず、巻き込む前に住人の名前を出す。
-import design from '../../data/design.json'
+import design from '../../data/design.json' with { type: 'json' }
 import { distance, type Actor, type Game, type Pos } from '../game/model'
 import { living, angle, within } from '../game/strikes'
 import { raycast } from '../game/airspace'

@@ -1,4 +1,4 @@
-import design from '../../data/design.json'
+import design from '../../data/design.json' with { type: 'json' }
 import { region, type Pos } from '../game/model'
 export function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', style = '') {
   const e = document.createElement(tag)

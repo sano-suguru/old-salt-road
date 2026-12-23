@@ -5,8 +5,8 @@ import { audibility, fight } from '../src/game/combat'
 import { stack } from '../src/game/catalog'
 import { kit } from './journey'
 import { distance, pos, sound, type Game, type Prop, type Actor } from '../src/game/model'
-import design from '../data/design.json'
-import ecology from '../data/ecology.json'
+import design from '../data/design.json' with { type: 'json' }
+import ecology from '../data/ecology.json' with { type: 'json' }
 const origin = { x: 510, y: 1510, floor: 0 }
 const aim = { ...origin, x: 530 }
 function game(name = '歩く死者', d = 1): Game {

@@ -1,7 +1,7 @@
 import { generatorVersion } from '../src/world/version'
 import { describe, expect, test } from 'vitest'
 import { actions } from '../src/game/life'
-import design from '../data/design.json'
+import design from '../data/design.json' with { type: 'json' }
 import { stack } from '../src/game/catalog'
 import { use, work } from '../src/game/items'
 import { chore, tolerance, toll } from '../src/game/habits'

@@ -1,8 +1,8 @@
-import { nearby } from '../world/space'
+import { barrier, nearby } from '../world/space'
 import { distance, sound, type Game, type Prop } from './model'
 
 const hours = 3600
-// 鳥は半日戻らず、割れた陶器は踏むたびに鳴る。犬は人が離れるまで吠え続ける。
+// 鳥は半日戻らず、割れた陶器は踏むたびに鳴る。犬は人が離れるか物陰に隠れるまで吠え続ける。
 export const flown = (g: Game, b: Prop) => (b.ready ?? 0) > g.time
 export const barking = (g: Game, b: Prop) =>
   b.name === 'つながれた犬' && b.hp > 0 && (b.fuel ?? 0) > g.time
@@ -30,7 +30,10 @@ export function advanceAlarms(g: Game) {
         break
       case 'つながれた犬': {
         const awake = barking(g, b)
-        if (d > (awake ? 7 : p.crouch ? 2.4 : 5)) break
+        // 壁の向こうの足音には半分の距離で気付く。物陰で動かずにいれば静まる。
+        const hidden = !!barrier(g, b, p, 'sight')
+        if (d > (awake ? 7 : p.crouch ? 2.4 : 5) / (hidden ? 2 : 1)) break
+        if (!p.moving && (hidden || !awake)) break
         b.fuel = g.time + 90
         b.angle = Math.atan2(p.y - b.y, p.x - b.x)
         if (!awake || g.tick % 75 === 0) sound(g, b, '鎖を引く吠え声', 24)

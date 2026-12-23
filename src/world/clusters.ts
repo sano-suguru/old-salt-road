@@ -1,5 +1,5 @@
 import { lodging } from './shelter'
-import design from '../../data/design.json'
+import design from '../../data/design.json' with { type: 'json' }
 import { type Actor, type House, type Land, type Pos, distance, pos } from '../game/model'
 import { InvalidLayout } from './alternative'
 import { barrier, blocked, cartRadius, inside, nearby } from './space'

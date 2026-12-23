@@ -1,4 +1,4 @@
-import design from '../../data/design.json'
+import design from '../../data/design.json' with { type: 'json' }
 import { monument } from '../world/monuments'
 import { mapVersion } from '../world/district'
 import { overview, reachMetres, settlements, widestScale } from '../world/footpath'

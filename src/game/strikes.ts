@@ -7,7 +7,7 @@ import { changed } from '../world/district'
 import { touchdown, traceShot } from './airspace'
 import { water } from '../world/terrain'
 import { floorMaterial } from '../world/surface'
-import design from '../../data/design.json'
+import design from '../../data/design.json' with { type: 'json' }
 import { addProp, barrier, blocked, intercept, move } from '../world/space'
 import {
   distance,

@@ -25,8 +25,8 @@ import { furnace, checkFurnace } from './furnace'
 import { roost, checkRoost, towerRemains } from './roost'
 import { hunt, checkHunt } from './hunt'
 import { InvalidLayout, recordMove, surveyLayout } from './alternative'
-import design from '../../data/design.json'
-import ecology from '../../data/ecology.json'
+import design from '../../data/design.json' with { type: 'json' }
+import ecology from '../../data/ecology.json' with { type: 'json' }
 import { stack } from '../game/catalog'
 import {
   distance,

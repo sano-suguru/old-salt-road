@@ -63,6 +63,10 @@ test('つながれた犬は人が離れるまで吠え続け、忍び足なら�
   const quiet = near('つながれた犬', 4, { crouch: true })
   advance(quiet.g, 200)
   expect(heard(quiet.g)).toEqual([])
+  // 眠っている人の気配では目を覚まさない。
+  const still = near('つながれた犬', 4, { moving: false })
+  advance(still.g, 200)
+  expect(heard(still.g)).toEqual([])
   const { g, b } = near('つながれた犬', 4, {})
   advance(g, 200)
   expect(heard(g).length).toBeGreaterThan(1)
@@ -75,6 +79,36 @@ test('つながれた犬は人が離れるまで吠え続け、忍び足なら�
   advance(g, 200)
   expect(heard(g)).toEqual([])
   expect(barking(g, b)).toBe(false)
+})
+
+test('吠えている犬は、物陰でじっとしていれば静まり、見えていれば吠え続ける', () => {
+  for (const hidden of [false, true]) {
+    const { g, b } = near('つながれた犬', 4, {})
+    advance(g, 100)
+    expect(barking(g, b)).toBe(true)
+    g.player.moving = false
+    if (hidden)
+      g.props = [
+        ...g.props,
+        {
+          ...at(b.x + 2, b.y),
+          id: 'screen',
+          name: '木壁',
+          kind: 'wall',
+          w: 0.2,
+          h: 4,
+          hp: 60,
+          items: [],
+        },
+      ]
+    g.time += 60
+    advance(g, 30)
+    g.time += 60
+    g.noises = []
+    advance(g, 200)
+    expect(barking(g, b), String(hidden)).toBe(!hidden)
+    expect(heard(g).length > 0).toBe(!hidden)
+  }
 })
 
 test('街道には音を立てる物、遺体、荷が続き、何もない区間が長く続かない', () => {

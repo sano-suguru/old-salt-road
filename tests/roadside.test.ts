@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import design from '../data/design.json'
+import design from '../data/design.json' with { type: 'json' }
 import { distance } from '../src/game/model'
 import { generate } from '../src/world/land'
 import { checkRoadside } from '../src/world/itinerary'

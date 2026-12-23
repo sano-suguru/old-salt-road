@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
-import { test } from './turn'
+import { swing, test } from './turn'
 import type { Game } from '../src/game/model'
 
 // 配布版の開始画面から生活を整える。地図や身体を直接書き換えない。
@@ -81,6 +81,7 @@ for (const { job, dawn } of trips) {
       await shot('well')
       await walk(['d'], 14)
       await page.keyboard.press(inspect)
+      await swing(page)
       await walk(['w', 'd'], 7)
       await page.keyboard.press(inspect)
       await walk(['w', 'd'], 7)
@@ -241,7 +242,7 @@ for (const { job, dawn } of trips) {
       expect(supply('cloth')).toBe(2)
       expect(supply('bandage')).toBe(job === '修道騎士' ? 2 : 0)
       expect(g.props.find((b) => b.id === 'D-h0-0')?.open).toBe(false)
-      expect(g.props.find((b) => b.id === 'D-h0-1')?.barred).toBe(true)
+      expect(g.props.find((b) => b.house === 'D-h0' && b.name === '裏木戸')?.barred).toBe(true)
       await page.reload()
       await click('続きから')
       await expect(page.locator('#world')).toHaveAttribute('aria-label', /農家/, { timeout: 30000 })

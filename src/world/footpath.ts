@@ -1,4 +1,4 @@
-import design from '../../data/design.json'
+import design from '../../data/design.json' with { type: 'json' }
 import { pos, type Pos, type Track } from '../game/model'
 import { district, districtColumns } from './district'
 

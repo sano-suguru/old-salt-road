@@ -815,12 +815,15 @@ function bend(lane: Lane, draw: Draw): Point[] {
 
 // 線分が矩形から limit 未満の距離を通るか。
 function crosses(a: Point, b: Point, box: Box, limit: number) {
-  const [x0, y0, x1, y1] = box
+  const x0 = box[0],
+    y0 = box[1],
+    x1 = box[2],
+    y1 = box[3]
   if (
-    Math.min(a[0], b[0]) >= x1 + limit ||
-    Math.max(a[0], b[0]) <= x0 - limit ||
-    Math.min(a[1], b[1]) >= y1 + limit ||
-    Math.max(a[1], b[1]) <= y0 - limit
+    (a[0] >= x1 + limit && b[0] >= x1 + limit) ||
+    (a[0] <= x0 - limit && b[0] <= x0 - limit) ||
+    (a[1] >= y1 + limit && b[1] >= y1 + limit) ||
+    (a[1] <= y0 - limit && b[1] <= y0 - limit)
   )
     return false
   const dx = b[0] - a[0],
@@ -908,14 +911,37 @@ export function settle(
       .map(([, points]) => ({ points: [[0, 0] as const, ...points], width: 3 })),
     ...keep.trails.map((points) => ({ points, width: 1.4 })),
   ]
+  // 宅地の候補ごとに全ての道を調べるので、離れた道は範囲だけで除く。
+  const strips = ways.map(({ points, width }) => {
+    const limit = width / 2 + 0.3
+    const xs = points.map(([x]) => x),
+      ys = points.map(([, y]) => y)
+    const range: Box = [
+      Math.min(...xs) - limit,
+      Math.min(...ys) - limit,
+      Math.max(...xs) + limit,
+      Math.max(...ys) + limit,
+    ]
+    return { points, limit, range }
+  })
+  const onWay = (box: Box) =>
+    strips.some(({ points, limit, range }) => {
+      if (apart(box, range) >= 0) return false
+      for (let i = 1; i < points.length; i++)
+        if (crosses(points[i - 1]!, points[i]!, box, limit)) return true
+      return false
+    })
   // 同じ通りの家並みは壁を寄せる。背中合わせの敷地には人が通れる幅を残す。
   const taken = lots.map((l) => behind(boxOf(l), l.face, plan.rear))
   const fits = (box: Box, clearance: number, burnt?: Box) => {
     const [x0, y0, x1, y1] = burnt ?? plan.bounds
     if (box[0] < x0 || box[1] < y0 || box[2] > x1 || box[3] > y1) return false
     if (!burnt && plan.open.some((b) => apart(box, b) < 0.6)) return false
-    if (keep.spots.some(([x, y]) => apart(box, [x, y, x, y]) < 2)) return false
-    if (taken.some((b) => apart(box, b) < clearance)) return false
+    // 直前に置いた宅地と重なることが多い。
+    if (taken.findLast((b) => apart(box, b) < clearance)) return false
+    const near = ([x, y]: Point) =>
+      x > box[0] - 2 && x < box[2] + 2 && y > box[1] - 2 && y < box[3] + 2
+    if (keep.spots.some(near)) return false
     const base = relief(town.x + box[0], town.y + box[1])
     for (const x of [box[0] - 0.5, (box[0] + box[2]) / 2, box[2] + 0.5])
       for (const y of [box[1] - 0.5, (box[1] + box[3]) / 2, box[3] + 0.5])
@@ -962,13 +988,7 @@ export function settle(
           const yard = behind(box, face, plan.rear)
           const row = found.at(-1)
           const joined = !!row?.row && row.lane === key.slice(0, key.lastIndexOf('-'))
-          if (
-            ways.some(({ points, width }) =>
-              points.some((b, i) => i > 0 && crosses(points[i - 1]!, b, box, width / 2 + 0.3)),
-            )
-          )
-            continue
-          if (!fits(yard, joined ? 0.1 : 1.45, lane.burnt)) continue
+          if (!fits(yard, joined ? 0.1 : 1.45, lane.burnt) || onWay(box)) continue
           // 戸口からまっすぐ出た先で、この通りの中心に着く距離。
           let reach = 0
           for (let d = deep / 2 + edge; d <= 12 && !reach; d += 0.25) {
