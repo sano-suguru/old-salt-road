@@ -40,26 +40,44 @@ export function alehouse(p: Paint, h: House) {
     for (const q of [-1, 1]) p.rod(x + q * 0.38, y + s * 1.64, 3.11, 0, 0, -0.47, 0.078, iron)
     plaque(p, x, y + s * 1.64, 1.89, 1.35, 0)
     if (s < 0) {
-      // 小さな天幕。真ん中を厚く縁取り、両脇に緑の枝を吊るす。
+      // 小さな天幕。染めの落ちた布は煤け、端から裂けて垂れている。両脇には枯れた枝が残る。
       for (let j = -3; j <= 3; j++) {
         const u = h.x + j * 0.43
+        const torn = noise(j, h.x)
+        if (torn < 0.16) continue
+        const reach = torn > 0.7 ? 0.74 : 1.18
+        const cloth = tone(j % 2 ? 0x4b3029 : 0x5c4a3b, 0.8 + torn * 0.35)
         p.quad(
           u - 0.214,
           y,
           3.11,
           0.43,
           0,
+          (torn - 0.5) * 0.09,
           0,
-          0,
-          -1.18,
-          -0.45,
-          j % 2 ? 0x913d27 : 0xb05032,
+          -reach,
+          -0.38 * reach,
+          cloth,
           mat.plaster,
           0.078,
           0.22,
         )
-        p.box(u, y - 1.18, 2.45, 0.427, 0.07, 0.21, j % 2 ? 0x893827 : 0xa5452b)
-        p.box(u, y - 1.18, 2.41, 0.41, 0.09, 0.066, cream)
+        const drop = 0.12 + noise(h.y, j) * 0.34
+        p.quad(
+          u - 0.2,
+          y - reach,
+          3.11 - 0.38 * reach,
+          0.4,
+          0,
+          0,
+          0.03,
+          -0.03,
+          -drop,
+          tone(cloth, 0.75),
+          mat.plaster,
+          0.07,
+          0.05,
+        )
       }
       for (const q of [-1, 1]) {
         const u = h.x + q * 1.33
@@ -71,7 +89,7 @@ export function alehouse(p: Paint, h: House) {
             1.89 + noise(q, j) * 0.43,
             0.28,
             0.31,
-            j % 2 ? 0x56513c : 0x676047,
+            j % 2 ? 0x3e3629 : 0x51452f,
             mat.leaf,
           )
         }

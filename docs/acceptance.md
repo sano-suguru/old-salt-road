@@ -39,6 +39,7 @@
 | 録音と環境音           | `pnpm test:e2e recordings.e2e.ts` で録音の取得に失敗した時の合成音と予告の音量を、`pnpm test:look soundscape.gallery.ts` で全効果音と6場面の音割れを確認します。聞こえ方は録音を人が聞いて判断します。                                                    |
 | 照準と建築             | `pnpm test:sight` で配布版から4方向×3倍率で射撃します。`pnpm test tests/build.test.ts` で支柱の破壊とロード後の崩落判定を確認します。                                                                                                                     |
 | 所有権と復旧           | `pnpm test tests/ownership.test.ts tests/save.test.ts` と `pnpm test:e2e save.e2e.ts resume.e2e.ts` で、アイテムの重複、容量不足、タブ切り替え、WebGLコンテキストの復旧を検証します。                                                                     |
+| 戻れる記録             | `pnpm test tests/folk.test.ts` で弔いの灯が燃えている部屋だけで書き留められることを、`pnpm test:e2e vigil.e2e.ts` で後の保存を越えてその時へ戻れることと、枠の削除で記録も消えることを確認します。                                                        |
 | 描画                   | `pnpm test:proof` で内部画像とUI合成前の出力を比較します。整数倍拡大、余白の入力、低速移動、カメラ回転、雨の遮蔽、エフェクト、GPU復旧を確認します。                                                                                                       |
 | 武器、防具、運搬       | `pnpm test tests/gear.test.ts tests/transport.test.ts` と `pnpm test:goods` を実行します。武器の変更時はクラス補正、重量、修理、入手方法、討伐までの攻撃回数を再検証します。                                                                              |
 | 道路と建物             | `pnpm test:forks` と `pnpm test:doors` で7ルートと地上144棟の入口を検証します。道路変更時は徒歩、荷車、敵AIの移動テストも実行します。                                                                                                                     |

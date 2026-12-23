@@ -1,7 +1,7 @@
 import { biome } from '../world/biome'
 import { inside, roads } from '../world/district'
 import { noise } from '../world/noise'
-import { sound, type Game, type Pos } from './model'
+import { sound, type Actor, type Game, type Pos } from './model'
 
 // 地形ごとの進み方。道の上では、どの地形でも普段どおりに歩ける。
 function onPath(g: Game, p: Pos, margin: number) {
@@ -66,6 +66,21 @@ export function tread(g: Game) {
 }
 // 燭の丘へは、死者が足を踏み入れない。
 export const hallowed = (p: Pos) => p.floor === 0 && biome(p.x, p.y) === 'candles'
-// 伸びた麦に伏せた相手。立ち止まって耳を澄ませば、床を引っ掻く音は聞こえる。
-export const concealed = (g: Game, p: Pos) =>
-  !p.floor && Math.hypot(p.x - g.player.x, p.y - g.player.y) > 3.2 && biome(p.x, p.y) === 'wheat'
+// 二人の間に伸びた麦が何 m 以上続くか。刈り分けた道の上は数えない。
+export function crops(g: Game, a: Pos, b: Pos, limit: number) {
+  if (a.floor || b.floor) return false
+  const d = Math.hypot(b.x - a.x, b.y - a.y)
+  const n = Math.floor(d)
+  let depth = 0
+  for (let i = 0; i < n && depth + n - i >= limit; i++) {
+    const t = (i + 0.5) / d
+    const at = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, floor: 0 }
+    if (biome(at.x, at.y) === 'wheat' && !onPath(g, at, 0) && ++depth >= limit) return true
+  }
+  return false
+}
+export const upright = 5
+export const stooped = 3
+// 麦に紛れた相手。立ち止まって耳を澄ませば、足音や床を引っ掻く音は聞こえる。
+export const concealed = (g: Game, a: Actor) =>
+  crops(g, g.player, a, a.name === '這う死者' ? stooped : upright)

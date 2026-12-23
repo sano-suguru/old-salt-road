@@ -92,7 +92,7 @@ test('枠が尽きた後も接触、被弾、攻撃の最終遮蔽、硬直判�
   const gaze = enemy('eye-1', 515, 1510, 'バジリスク')
   gaze.combat = { stare: 1 }
   const g = field([...circle(49), contact, hit, swing, gaze])
-  g.player.combat = { exposed: 17 }
+  Object.assign(g.player, { angle: 0, combat: { exposed: 17 } })
   expect(tick(g)).toMatchObject({ sight: 48, sightDeferred: 1 })
   expect(contact.windup).toBeGreaterThan(0)
   expect(hit.combat?.quarry).toBe(g.player.id)

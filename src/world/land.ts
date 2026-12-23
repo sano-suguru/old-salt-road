@@ -133,6 +133,33 @@ function wallRing(h: House, doorWidth: number, put: Put) {
   return front
 }
 
+// 地域の中心にある井戸と松明。土地ごとに広場の使い方が違う。
+const middle: Record<string, readonly [well: [number, number], torch: [number, number]]> = {
+  A: [
+    [4, 3.4],
+    [-2.6, -3],
+  ],
+  B: [
+    [-3, -5.6],
+    [3.6, 2.4],
+  ],
+  C: [
+    [3.2, -5.4],
+    [-3.6, 3],
+  ],
+  D: [
+    [-4, -2],
+    [-1, -3.5],
+  ],
+  E: [
+    [5.6, 3.5],
+    [-3.2, -3.4],
+  ],
+  F: [
+    [2.8, 4.1],
+    [-3.4, -2.9],
+  ],
+}
 const health: Partial<Record<Kind, number>> = { door: 40, window: 24, wall: 60, post: 60 }
 type Put = (
   kind: Kind,
@@ -332,9 +359,10 @@ function placeRegion(
   land.roads.push(...streetPlan)
   section = 'town'
   serial = 0
-  mark('well', '井戸', -4, -2, 1.5, 1.5)
+  const [wellAt, torchAt] = middle[area]!
+  mark('well', '井戸', ...wellAt, 1.5, 1.5)
   mark('well', '湧水', ...spring, 1.4, 1.4)
-  mark('torch', '松明', -1, -3.5, 0.28, 0.28)
+  mark('torch', '松明', ...torchAt, 0.28, 0.28)
   for (let i = 0; i < 8; i++) {
     const width = area === 'D' && i < 2 ? 0.6 : 0.7
     mark('apple', 'リンゴの木', ...spot('fruit', i), width, width)

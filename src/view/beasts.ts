@@ -1,6 +1,6 @@
 import type { Actor, Game } from '../game/model'
 import type { Flight } from '../game/flight'
-import { shallows } from '../game/shore'
+import { shallows, wading } from '../game/shore'
 import {
   drakeHead,
   drakeJaw,
@@ -35,6 +35,7 @@ import { likeness } from './likeness'
 import { mat } from './palette'
 import type { Paint } from './paint'
 import { assemble, gaze, groundAt, puppet, stand, stride, trait, type Puppet } from './people'
+import { joints } from './anatomy'
 import { at, bone, chain, frame, pointing, reach, type Frame, type Vec } from './rig'
 import type { Dress, Volume } from './volume'
 
@@ -723,15 +724,15 @@ function wings(
         root,
         dead
           ? [-0.3, 1.1 * j, 0.06]
-          : blend([-0.42, 0.5 * j, 1.35], [0.1 - beat * 0.05, 1.5 * j, 1.25 + beat * 0.55], open),
+          : blend([-0.5, 0.2 * j, 0.42], [0.1 - beat * 0.05, 1.5 * j, 1.25 + beat * 0.55], open),
       )
       p.volumes.put(
         wing('wax'),
         place(
           shoulder,
           tip,
-          turned(root, blend([0.3, j, 0.4], [1, 0, 0.15], open)),
-          0.7 + 0.5 * open,
+          turned(root, blend([-0.5, 0.6 * j, 0.3], [1, 0, 0.15], open)),
+          0.42 + 0.78 * open,
           1.25,
         ),
         dress,
@@ -833,7 +834,8 @@ export function winged(
     : tremble(p, s, 9, 8) * 0.03
   const ground = groundAt(p, x, y)
   if (!dead || z > 0) {
-    if (phase !== 'climb' && phase !== 'perch')
+    // 地に降りた後は、体が落とす影だけにする。
+    if (phase !== 'climb' && phase !== 'perch' && phase !== 'land')
       shadeWing(
         p.air ?? p,
         x,
@@ -1002,19 +1004,24 @@ function saint(
     pose.skirt = 0.9
   } else if (phase === 'perch' || phase === 'warn') {
     const lift = ease(progress)
-    pose.hips = [-0.12, 0, 0.42 + 0.22 * lift]
-    pose.hipTurn = [0.5, 0, 0]
-    pose.spine = [0.75 - lift * 0.5, 0, 0]
-    pose.neck = [-0.95 - lift * 0.3, Math.round(Math.sin(t * 0.31 + s.seed) * 2) * 0.12, watch]
+    pose.hips = [-0.12, 0, 0.44 + 0.2 * lift]
+    pose.hipTurn = [0.35, 0, 0]
+    pose.spine = [0.45 - lift * 0.3, 0, 0]
+    pose.neck = [-0.6 - lift * 0.3, Math.round(Math.sin(t * 0.31 + s.seed) * 2) * 0.12, watch]
     pose.feet = [
       [0.06, -0.17, 0.07],
       [0.06, 0.17, 0.07],
     ]
     pose.hands = [
-      blend([0.34, -0.13, 0.04], [0.1, -0.85, 1.35], lift),
-      blend([0.34, 0.13, 0.04], [0.1, 0.85, 1.35], lift),
+      // 掌を合わせたまま固められ、降りる前にだけ剥がれる。
+      blend([0.42, -0.025, 0.86], [0.1, -0.85, 1.35], lift),
+      blend([0.42, 0.025, 0.86], [0.1, 0.85, 1.35], lift),
     ]
-    pose.knees = [1, 0, 0.8]
+    pose.elbows = [
+      [0.2, -0.6, -1],
+      [0.2, 0.6, -1],
+    ]
+    pose.knees = [1, 0, 0.9]
   } else if (phase === 'climb') {
     const u = Math.sin(t * 7)
     pose.hips = [0.12, 0, 0.8]
@@ -1030,14 +1037,22 @@ function saint(
     ]
   } else if (phase === 'land') {
     const go = s.go
-    pose.hips = [0, 0, 0.72]
-    pose.spine = [0.55 - s.strike * 0.5, Math.sin(s.phase) * 0.14 * go, 0]
-    pose.neck = [-0.6, 0.12, watch]
+    // 四つん這いで進む。一歩ごとに体が沈んで止まり、次の手を伸ばしてから動く。
+    const hold = Math.sin(s.phase * 2) * 0.5 + 0.5
+    const rear = s.strike
+    pose.hips = [-0.3 + rear * 0.16, 0, 0.5 + rear * 0.2 + hold * 0.05 * go]
+    pose.hipTurn = [0.55 - rear * 0.4, Math.sin(s.phase) * 0.1 * go, Math.sin(s.phase) * 0.12 * go]
+    pose.spine = [0.72 - rear * 0.85, Math.sin(s.phase) * 0.16 * go, -Math.sin(s.phase) * 0.2 * go]
+    pose.neck = [-1.12 + rear * 0.6, 0.28 * (1 - rear) + tremble(p, s, 3, 9) * 0.05, watch]
+    pose.knees = [1, 0, 0.5]
     for (const i of [0, 1] as const) {
       const j = i ? 1 : -1
       const [fx, fz] = stride(s.phase + (i ? 0 : Math.PI), 0.55, 0.12, 0.6)
-      pose.feet[i] = [fx * go, 0.12 * j, 0.07 + fz * go]
-      pose.hands[i] = blend([0.4, 0.26 * j, 0.62], [0.2, 0.5 * j, 1.5], s.strike)
+      const [hx, hz] = stride(s.phase + (i ? Math.PI : 0) + 0.5, 0.6, 0.2, 0.55)
+      pose.feet[i] = [-0.28 + fx * go, 0.17 * j, 0.07 + fz * go]
+      pose.toes[i] = 0.5
+      pose.hands[i] = blend([0.5 + hx * go, 0.24 * j, 0.05 + hz * go], [0.3, 0.42 * j, 1.55], rear)
+      pose.elbows[i] = [-0.5, j, 0.35]
     }
   } else {
     const down = phase === 'dive'
@@ -1060,7 +1075,16 @@ function saint(
           [0.35, 0.42, 0.72 + beat * 0.1],
         ]
   }
-  const placed = assemble(p, look.build, dress, root, pose)
+  // 像の頭は、下から見上げて釣り合うように大きく作られている。
+  const torso = chain(
+    chain(root, frame(...pose.hips, pose.hipTurn[2], pose.hipTurn[0], pose.hipTurn[1])),
+    frame(0, 0, joints.waist, pose.spine[2], pose.spine[0], pose.spine[1]),
+  )
+  const helm = chain(
+    torso,
+    frame(0.01, 0, joints.neck, pose.neck[2], pose.neck[0], pose.neck[1], 1.22),
+  )
+  const placed = assemble(p, look.build, dress, root, pose, helm)
   look.extras?.(p, placed, dress, a, s)
   wings({ p, root, dress, size: look.size }, placed.torso, s, open, beat, false, dead)
 }
@@ -1068,7 +1092,7 @@ function saint(
 const surfaced = new WeakMap<Actor, number>()
 // 浅瀬の溺死者。待つ間は切れた綱と指だけを水面に出し、音に応じて手から浮かぶ。
 export function lurking(p: Paint, g: Game, a: Actor, x: number, y: number, fade: number) {
-  const ford = shallows(g, a)
+  const ford = wading(g, a)
   const awake = !ford || !!(a.windup || a.cooldown || a.hit || a.search)
   if (!awake) surfaced.set(a, g.tick)
   const ticks = g.tick - (surfaced.get(a) ?? -100)

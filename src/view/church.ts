@@ -335,7 +335,7 @@ export function cloister(p: Paint, b: Prop, cut: boolean) {
       0,
       s * (h * 0.5 + 0.24),
       -1.02,
-      0x984d33,
+      0x5f5048,
       mat.tile,
       w / 8,
       0.21,

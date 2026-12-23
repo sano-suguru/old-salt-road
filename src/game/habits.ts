@@ -68,7 +68,7 @@ export function tolerance(g: Game, a: Actor, b: Player | Actor) {
 }
 export function disturbed(g: Game, a: Actor, actors: Actor[]) {
   const near = (b: Player | Actor) =>
-    b.hp > 0 && distance(a, b) <= tolerance(g, a, b) && !barrier(g, a, b, 'sight')
+    b.hp > 0 && distance(a, b) <= tolerance(g, a, b) && !barrier(g, a, b, 'look')
   if (near(g.player)) return g.player
   // ティルの歩き方は、死者には見分けられない。
   return actors.find((b) => living(b) && b.name !== 'ティル' && near(b))

@@ -212,6 +212,16 @@ test('視線は18 tick続くと減速、遮蔽30 tickで解除', () => {
   advance(g, 1)
   expect(g.player.slow).toBe(false)
 })
+test('バジリスクに背を向けていれば、視線を浴びても足は鈍らない', () => {
+  const g = game('バジリスク', 4)
+  const away = { x: origin.x - 5, y: origin.y, floor: 0 }
+  for (let i = 0; i < 60; i++) {
+    g.tick++
+    fight(g, { aim: away, attack: false, guard: false, push: false })
+    g.player.hp = 100
+  }
+  expect(g.player.slow).toBe(false)
+})
 test('トロールが食べるのは地面の魚1尾だけ', () => {
   const g = game('トロール', 5)
   for (const kind of ['cart', 'bag'] as const)

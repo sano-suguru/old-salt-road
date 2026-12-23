@@ -55,7 +55,7 @@ export class Ranks {
 }
 
 const square = (a: Pos, b: Pos) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2
-// 主人公の歩行と同じ0.55mを保つ。旧記録で既に近ければ離れる一歩は許す。
+// 主人公の歩行と同じ0.55mを保つ。引かれて既に近ければ離れる一歩は許す。
 function leansOnPlayer(g: Game, before: Pos, next: Pos) {
   const p = g.player
   if (p.floor !== next.floor) return false
@@ -69,7 +69,7 @@ function crowded(near: Ranks, before: Pos, next: Pos) {
   for (let i = 0; i < near.count; i++) {
     const b = near.close[i]!
     const d = square(next, b)
-    // 重なったままの旧記録からは、今より離れる方向へ出られる。
+    // 押し合いで重なった後は、今より離れる方向へ出られる。
     if (d > gap || (d === gap && (!front || front.id < b.id)) || d >= square(before, b)) continue
     gap = d
     front = b
@@ -107,7 +107,7 @@ export function separate(g: Game, a: Actor, before: Pos, step: number, ranks: Ra
   const dx = Math.cos(a.angle),
     dy = Math.sin(a.angle)
   const cross = x * dy - y * dx
-  // 旧記録で既に重なった体は、狭い円を描いて前後が入れ替わらないよう
+  // 既に重なった体は、狭い円を描いて前後が入れ替わらないよう
   // 進路に直角に抜けてから、前列の輪郭に沿って回る。
   const u = gap < clearance ? dx : x / gap,
     v = gap < clearance ? dy : y / gap

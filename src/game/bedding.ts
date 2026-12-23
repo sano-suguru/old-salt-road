@@ -19,7 +19,7 @@ export function sleepingBed(g: Game) {
       if (p.restBed === b.id) return b
       continue
     }
-    // 寝具IDのない旧記録だけ、届く最寄りの寝具を補う。
+    // 寝具から眠り始めたのでなければ、届く最寄りの寝具で横になっている。
     if (
       (!nearest || gap(p, b) < gap(p, nearest)) &&
       !barrier(g, p, b, 'sight') &&

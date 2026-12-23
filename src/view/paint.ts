@@ -2,7 +2,7 @@ import { heldSource, score } from './lighting'
 import { limit } from './pixels'
 import type { Pos, Prop, Game } from '../game/model'
 import { Batch } from './batch'
-import { mat, size } from './palette'
+import { mat, noise, size } from './palette'
 
 export type Camera = {
   motion?: import('./motion').Motion
@@ -12,6 +12,8 @@ export type Camera = {
   angle: number
   k: number
   alpha: number
+  // 主人公が倒れて更新が止まった後の秒数。
+  after?: number
   low: boolean
   focus?: Prop
   aim?: Pos & { z?: number }
@@ -136,6 +138,8 @@ export class Paint extends Batch {
     if (s) super.quad(s.x + y - s.y, s.y - x + s.x, z, ay, -ax, az, by, -bx, bz, c, m, u, v)
     else super.quad(x, y, z, ax, ay, az, bx, by, bz, c, m, u, v)
   }
+  // 焼き付けた地面の蝋燭のうち、毎回炎を描き直す芯の位置。x、y、zの順に並ぶ。
+  readonly wicks: number[] = []
   start(camera: Camera, t: number, g?: Game) {
     this.cover = undefined
     this.world = g
@@ -144,6 +148,7 @@ export class Paint extends Batch {
     this.simple = sparse(camera)
     this.flash = camera.flash !== false
     this.count = 0
+    this.wicks.length = 0
     this.volumes.count = 0
     this.cos = Math.cos((camera.angle * Math.PI) / 180)
     this.sin = Math.sin((camera.angle * Math.PI) / 180)
@@ -336,4 +341,33 @@ export class Paint extends Batch {
       bz = (-dx * norm) / 0.819152
     this.quad(x - bx / 2, y - by / 2, z - bz / 2, u, v, rise, bx, by, bz, c, m)
   }
+}
+
+// 掘り出した石。向きの違う欠片を重ね、箱の角を残さない。
+export function chunk(p: Paint, x: number, y: number, z: number, r: number, c: number, seed = 0) {
+  const a = noise(x * 7.3 + seed, y * 5.1) * tau
+  const lean = 0.7 + noise(seed, x * 3.7) * 0.6
+  p.box(x, y, z, r * 1.5, r * 1.05, r * 0.62, tone(c, 0.8), mat.scree, a)
+  p.box(
+    x + Math.cos(a) * r * 0.22,
+    y + Math.sin(a) * r * 0.22,
+    z + r * 0.3,
+    r * 1.02,
+    r * 0.82,
+    r * 0.66 * lean,
+    c,
+    mat.scree,
+    a + 0.7,
+  )
+  p.box(
+    x - Math.cos(a + 0.5) * r * 0.42,
+    y - Math.sin(a + 0.5) * r * 0.42,
+    z,
+    r * 0.62,
+    r * 0.7,
+    r * 0.86,
+    tone(c, 0.9),
+    mat.scree,
+    a + 1.25,
+  )
 }

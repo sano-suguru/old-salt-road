@@ -21,7 +21,7 @@ function speech(text: string) {
 // 操作後に道標のそばを離れたり視点を変えたりしても、同じ案内文に方角を添える。
 export function inscription(g: Game, angle: number) {
   if (g.notice.includes('「')) return speech(g.notice)
-  if (!g.notice.includes('まで')) return false
+  if (!/へ(一息|半刻|一刻)/.test(g.notice)) return false
   const notice = document.getElementById('notice')!
   // 道標が画面内で移動しても同じ向きなら、再検索とDOMの再構築をしない。
   if (

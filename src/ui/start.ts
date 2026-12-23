@@ -95,7 +95,7 @@ export function chooseJob(d: HTMLElement, again: boolean) {
     buttons.append(choice)
   })
   const line = again
-    ? '次の弔い人は、粗衣と肩袋だけで村に着く。前の荷は、倒れた場所にある。'
+    ? '粗衣と肩袋だけで村に着く。前の荷は、倒れた場所にある。'
     : '共通の支給品　' +
       shared
         .filter((s) => s.item !== 'wax')
@@ -161,6 +161,29 @@ export function title(play: Launch, failure: () => string, prepare: () => Promis
           ),
         )
     }
+  }
+  // 戻った後に保存すると、いまの続きは上書きされる。選ぶ前に、失うものを示す。
+  function rekindle(head: (typeof saves)[number]) {
+    const { kept } = head
+    if (!kept) return
+    const d = panel('灯のもとへ戻りますか', worlds)
+    d.append(
+      element('p', kept.region + '　' + dayPart(kept.time) + 'に書き留めた記録。'),
+      element('p', 'その後に起きたことは、次に保存した時に消えます。'),
+      button(
+        '記録した時へ戻る',
+        () => {
+          busy('記録を読み込んでいます')
+          void Promise.all([store.recall(head), prepare()])
+            .then(([saved, ready]) => {
+              if (ready && !failure()) play(saved, head.slot)
+              else unavailable()
+            })
+            .catch((e) => problem(e, worlds))
+        },
+        'red',
+      ),
+    )
   }
   function create(n: number) {
     const d = panel('誰が行くか', worlds)
@@ -269,9 +292,11 @@ export function title(play: Launch, failure: () => string, prepare: () => Promis
                 summary(),
                 element(
                   'p',
-                  head.previous
-                    ? 'ひとつ前の保存分も消えます。元には戻せません。'
-                    : 'この操作は元に戻せません。',
+                  head.kept
+                    ? 'ひとつ前の保存分も、灯のもとの記録も消えます。元には戻せません。'
+                    : head.previous
+                      ? 'ひとつ前の保存分も消えます。元には戻せません。'
+                      : 'この操作は元に戻せません。',
                 ),
                 button(
                   '削除する',
@@ -293,6 +318,11 @@ export function title(play: Launch, failure: () => string, prepare: () => Promis
           const load = button('読み込む', () => void read(head))
           load.disabled = !!failure()
           entry.append(row(load, backup, erase))
+          if (head.kept) {
+            const back = button('灯のもとの記録に戻る', () => rekindle(head), 'minor')
+            back.disabled = !!failure()
+            entry.append(back)
+          }
         }
       }
       d.append(entry)

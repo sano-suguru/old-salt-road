@@ -1,6 +1,6 @@
 import { giantSweep } from '../game/ecology'
 import type { Actor, Game } from '../game/model'
-import { shallows } from '../game/shore'
+import { wading } from '../game/shore'
 import { barrier, intercept } from '../world/space'
 import { type Paint, cream } from './paint'
 import { mat } from './palette'
@@ -25,7 +25,7 @@ function sight(p: Paint, g: Game, a: Actor) {
     const dx = Math.cos(angle),
       dy = Math.sin(angle)
     const end = { x: a.x + dx * 7, y: a.y + dy * 7, floor: a.floor }
-    const cover = barrier(g, a, end, 'sight')
+    const cover = barrier(g, a, end, 'look')
     const d = cover ? Math.max(0, intercept(a, end, cover) * 7 - 0.05) : 7
     if (d < 0.15) continue
     if (Math.abs(j) === 10) {
@@ -59,7 +59,7 @@ export function telegraph(p: Paint, g: Game, a: Actor) {
   const { special, stare, dash } = a.combat ?? {}
   if (a.hp <= 0 || (!a.windup && !dash && !stare)) return
   // 姿を隠した相手の位置を、地面の輪や矢で明かさない。
-  if (a.floor !== g.player.floor || barrier(g, g.player, a, 'sight')) return
+  if (a.floor !== g.player.floor || barrier(g, g.player, a, 'look')) return
   if (stare || special === 'gaze') {
     sight(p, g, a)
     return
@@ -81,7 +81,7 @@ export function telegraph(p: Paint, g: Game, a: Actor) {
   if (special === 'warn' || special === 'sprint') return
   const dx = Math.cos(a.angle),
     dy = Math.sin(a.angle)
-  const walking = a.name === '溺死者' && !shallows(g, a)
+  const walking = a.name === '溺死者' && !wading(g, a)
   const reach = walking ? 1.1 : (dash ?? ranges[a.name] ?? 1.1)
   if (span) {
     // 俯角35度では細い点が消える。薙ぎ払いの端は足元の輪と同じく最小幅を保つ。
@@ -145,5 +145,36 @@ export function telegraph(p: Paint, g: Game, a: Actor) {
       y = a.y + dy * dash * 0.5 + dx * width * side
     p.ground(x, y, 0.12, dash, 0.21, 0x713724, 0, a.angle)
     p.ground(x, y, 0.136, dash, 0.103, amber, mat.warning, a.angle)
+  }
+}
+
+// 見えていない相手が触れるほど近い。姿も名も出さず、足元へ伸びる暗がりの揺れだけを返す。
+export function presence(
+  air: Paint,
+  from: { x: number; y: number },
+  at: { x: number; y: number },
+  strength: number,
+) {
+  const dx = at.x - from.x,
+    dy = at.y - from.y
+  const r = Math.max(0.01, Math.hypot(dx, dy)),
+    way = Math.atan2(dy, dx)
+  // 近いほど濃く、息のように速く寄せては引く。
+  const breath = 0.5 + 0.5 * Math.sin(air.seconds * (7.5 - r * 1.5))
+  const tip = Math.max(0.35, r - 1.5 - breath * 0.35)
+  for (let i = 0; i < 6; i++) {
+    const d = tip + i * 0.27
+    const side = Math.sin(air.seconds * 2.3 + i * 1.9) * 0.05 * i
+    const size = (0.34 + i * 0.13) * strength
+    air.ground(
+      from.x + Math.cos(way) * d - Math.sin(way) * side,
+      from.y + Math.sin(way) * d + Math.cos(way) * side,
+      0.1 + i * 0.002,
+      size * 1.5,
+      size,
+      0,
+      mat.smoke,
+      way,
+    )
   }
 }

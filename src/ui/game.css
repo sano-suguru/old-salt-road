@@ -51,6 +51,22 @@ canvas#world,
 #menu.title {
   background: linear-gradient(90deg, #0a0807c0, #0c0a0950 30%, transparent 55%);
 }
+#menu.death {
+  background: #050404;
+  animation: darken 4.6s ease-in both;
+}
+#menu.death:has(.defeat) {
+  animation: none;
+}
+@keyframes darken {
+  0%,
+  45% {
+    background: transparent;
+  }
+  100% {
+    background: #050404;
+  }
+}
 #menu.pause {
   background: #08060599;
 }

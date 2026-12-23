@@ -50,24 +50,24 @@ const figures: Record<Player['job'], Partial<Build>> = {
     head: 'hood',
     seed: 5,
   },
-  // 腕と脚に厚みがあり、髪を短く刈っている。
+  // 腕と脚に厚みがある。額に布を締め、束ねた髪を肩の前へ出す。
   工兵: {
-    shoulder: 0.91,
-    waist: 0.8,
-    hip: 1.08,
-    limb: 1.02,
-    bust: 1.02,
-    depth: 0.95,
-    head: 'bun',
+    shoulder: 0.87,
+    waist: 0.73,
+    hip: 1.09,
+    limb: 0.96,
+    bust: 1.1,
+    depth: 0.92,
+    head: 'kerchief',
     seed: 7,
   },
   // 修道女の頭布と、丈の長い衣。
   修道騎士: {
-    shoulder: 0.86,
-    waist: 0.75,
-    hip: 1.04,
-    limb: 0.92,
-    bust: 0.9,
+    shoulder: 0.84,
+    waist: 0.71,
+    hip: 1.05,
+    limb: 0.88,
+    bust: 1.02,
     depth: 0.9,
     head: 'veil',
     seed: 9,
@@ -96,7 +96,7 @@ export function heroine(a: Bearer): Look {
       head: gear.helmet
         ? 'kettle'
         : gear.rough && a.job === '修道騎士'
-          ? 'crop'
+          ? 'loose'
           : figures[a.job].head!,
       boots: gear.boots,
       gloves: !gear.rough,
@@ -238,6 +238,49 @@ function hamper() {
   ))
 }
 
+let load: Volume | undefined
+function charcoal() {
+  // 焼き上がった炭の束。縄で背の板に括ってある。
+  return (load ??= sculpt(
+    1 / 32,
+    [-0.24, -0.28, -0.06],
+    [0.05, 0.28, 0.62],
+    [
+      { field: slab(0, 0, 0.27, 0.025, 0.17, 0.3), ink: wood },
+      ...Array.from({ length: 11 }, (_, i) => {
+        const v = -0.17 + (i % 4) * 0.113 + (i % 3) * 0.012,
+          u = -0.055 - Math.floor(i / 4) * 0.062
+        const lift = ((i * 5) % 7) * 0.02
+        return {
+          field: limb(u, v, 0.03 + lift, u - 0.01, v * 0.94, 0.42 + lift, 0.036, 0.032),
+          ink: (x: number, y: number, z: number) =>
+            tint(0x26242a, 0.6 + mottle(x, y, z * 0.4, 30, i) * 0.8, 3),
+        }
+      }),
+      ...[0.13, 0.36].map((z) => ({
+        field: slab(-0.1, 0, z, 0.13, 0.23, 0.014),
+        ink: tint(0x6a5a40, 0.9),
+      })),
+    ],
+  ))
+}
+let pole: Volume | undefined
+function sounding() {
+  return (pole ??= sculpt(
+    1 / 32,
+    [-0.08, -0.08, 0],
+    [0.08, 0.08, 2.25],
+    [
+      { field: limb(0, 0, 0.03, 0.01, 0, 2.2, 0.024, 0.02), ink: wood },
+      // 数えた分だけ結んだ布が、竿の上に巻き付いている。
+      ...Array.from({ length: 6 }, (_, i) => ({
+        field: ball(0.008, 0, 1.55 + i * 0.09, 0.036, 0.036, 0.026),
+        ink: tint(i % 2 ? 0x8a8068 : 0x5c2b22, 0.9),
+      })),
+    ],
+  ))
+}
+
 const jobs = ['従士', '弓兵', '工兵', '修道騎士'] as const
 // 知った人の服のまま、血の気だけが失せている。
 function returned(name: string): Look | undefined {
@@ -281,7 +324,7 @@ function special(name: string): Look | undefined {
       return {
         build: build({
           garb: 'apron',
-          head: 'bun',
+          head: 'veil',
           shoulder: 0.84,
           waist: 0.76,
           hip: 1.02,
@@ -291,7 +334,7 @@ function special(name: string): Look | undefined {
           seed: 24,
         }),
         // 洗っても落ちない染みの残る、施療院の前掛け。
-        dress: { cloth: 0x4b4741, trim: 0x6a6353, skin: 0x9c8370, hair: 0x5a4a3a, gore: 0.1 },
+        dress: { cloth: 0x35373a, trim: 0x99907a, skin: 0x9c8370, hair: 0x5a4a3a, gore: 0.12 },
         size: 0.95,
         slump: 0.16,
       }
@@ -299,7 +342,7 @@ function special(name: string): Look | undefined {
       return {
         build: build({
           garb: 'shroud',
-          head: 'crop',
+          head: 'hood',
           boots: false,
           shoulder: 0.88,
           waist: 0.82,
@@ -309,7 +352,7 @@ function special(name: string): Look | undefined {
           seed: 26,
         }),
         // 灰と泥を塗り、死者の布をかぶっている。
-        dress: { cloth: 0x4f493c, trim: 0x3f392f, skin: 0x7d6e5c, hair: 0x33281f, gore: 0.05 },
+        dress: { cloth: 0x7d745f, trim: 0x877d67, skin: 0x7d6e5c, hair: 0x33281f, gore: 0.05 },
         size: 0.76,
         slump: 0.75,
       }
@@ -516,25 +559,39 @@ function special(name: string): Look | undefined {
       }
     case 'ヨースト':
       return {
-        build: build({ garb: 'tunic', head: 'hood', shoulder: 1.05, limb: 1.05, seed: 16 }),
-        dress: { cloth: 0x37352f, trim: 0x2a2723, skin: 0x8a6d58, hair: 0x26211d },
-        size: 1,
-        slump: 0.2,
+        build: build({
+          garb: 'tunic',
+          head: 'hood',
+          shoulder: 1.1,
+          limb: 1.1,
+          depth: 1.06,
+          hunch: 0.55,
+          seed: 16,
+        }),
+        // 煤は服にも肌にも染みている。背の炭は、炉へ納める分。
+        dress: { cloth: 0x2b2927, trim: 0x201e1d, skin: 0x5d4b40, hair: 0x1b1817 },
+        size: 1.02,
+        slump: 0.3,
+        extras: (p, placed, dress, a) => {
+          if (a.hp > 0) p.volumes.put(charcoal(), chain(placed.torso, frame(-0.15, 0, 0)), dress)
+        },
       }
     case 'ベルタ':
       return {
         build: build({
           garb: 'apron',
           head: 'cap',
-          shoulder: 0.94,
-          waist: 0.92,
-          hip: 1.1,
-          bust: 1,
-          limb: 1,
+          shoulder: 1.04,
+          waist: 0.98,
+          hip: 1.2,
+          bust: 1.15,
+          limb: 1.12,
+          depth: 1.06,
           seed: 18,
         }),
-        dress: { cloth: 0x6b5d49, trim: 0x7d7564, skin: 0xa88468, hair: 0x4a3324 },
-        size: 0.97,
+        // 赤茶の頭布と、腕の太い体つきで遠くからも分かる。
+        dress: { cloth: 0x75694f, trim: 0x6e3826, skin: 0xa88468, hair: 0x4a3324 },
+        size: 0.99,
         slump: 0,
       }
     case 'マティス':
@@ -543,13 +600,23 @@ function special(name: string): Look | undefined {
           garb: 'coat',
           head: 'straw',
           shoulder: 0.98,
-          limb: 0.92,
-          depth: 0.95,
+          limb: 0.86,
+          depth: 0.88,
           seed: 20,
         }),
-        dress: { cloth: 0x3f4744, trim: 0x55503f, skin: 0x99765e, hair: 0x6e675c },
-        size: 1.01,
-        slump: 0.3,
+        dress: { cloth: 0x33403f, trim: 0x4d4a3b, skin: 0x99765e, hair: 0x8a8274 },
+        size: 1.06,
+        slump: 0.4,
+        // 沼の底を探る竿を、岸でも手放さない。
+        extras: (p, placed, dress, a) => {
+          if (a.hp <= 0) return
+          const hand = placed.hands[1]
+          const upright = placed.root.slice()
+          upright[9] = hand[9]!
+          upright[10] = hand[10]!
+          upright[11] = placed.root[11]!
+          p.volumes.put(sounding(), upright, dress)
+        },
       }
   }
   return undefined

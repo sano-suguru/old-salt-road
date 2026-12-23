@@ -163,7 +163,7 @@ const voices: Record<string, Layer[]> = {
     use('breath', 0.6, { at: 0.85, only: 0, rate: 0.75 }),
   ],
   // 敵の動き
-  首が鳴る: [use('bone', 0.6, { only: 2 }), use('crack', 0.45, { at: 0.13, rate: 0.8 })],
+  首が鳴る: [use('bone', 0.6, { only: 2 }), use('bone', 0.4, { at: 0.13, rate: 0.8, only: 1 })],
   骨が鳴る: [
     use('bone', 0.75, { rate: 0.85 }),
     use('bone', 0.55, { at: 0.38 }),
@@ -195,7 +195,7 @@ const voices: Record<string, Layer[]> = {
     use('claw', 0.42, { at: 1.25, rate: 0.9 }),
   ],
   水しぶき: [use('plunge', 0.75), use('splash', 0.5, { at: 0.04 })],
-  着水音: [use('plunge', 0.95, { rate: 0.75 }), use('bodyfall', 0.5, { rate: 0.6, low: 900 })],
+  着水音: [use('plunge', 0.82, { rate: 0.75 }), use('bodyfall', 0.42, { rate: 0.6, low: 900 })],
   // 打撃と着弾
   振りかぶる: [use('swing', 0.5), use('cloth', 0.25, { rate: 1.1 })],
   押し返す: [use('punch', 0.7, { rate: 0.85 }), use('cloth', 0.4, { at: 0.03 })],
@@ -211,8 +211,8 @@ const voices: Record<string, Layer[]> = {
   甲冑が崩れる: [
     use('plate', 0.62, { only: 0 }),
     use('mail', 0.38, { at: 0.1, length: 0.7 }),
-    use('plate', 0.85, { at: breastplate, only: 2 }),
-    use('bodyfall', 0.47, { at: breastplate, only: 1, length: 0.45 }),
+    use('plate', 0.7, { at: breastplate, only: 2 }),
+    use('bodyfall', 0.4, { at: breastplate, only: 1, length: 0.45 }),
     use('plate', 0.57, { at: bounces[0], rate: 1.25, only: 3 }),
     use('plate', 0.38, { at: bounces[1], rate: 1.35, only: 4 }),
     use('plate', 0.27, { at: bounces[2], rate: 1.3, only: 2, length: 0.4 }),
@@ -221,7 +221,7 @@ const voices: Record<string, Layer[]> = {
     use('chip', 0.85, { high: 350 }),
     use('rubble', 0.55, { at: 0.06, only: 1, high: 400 }),
   ],
-  石に大槌が弾かれる: [use('iron', 0.75, { rate: 0.7 }), use('chip', 0.55, { rate: 0.85 })],
+  石に大槌が弾かれる: [use('iron', 0.68, { rate: 0.7 }), use('chip', 0.5, { rate: 0.85 })],
   石壁にひびが走る: [use('rock', 0.8), use('rubble', 0.6, { at: 0.2 })],
   石が崩れる: [use('rock', 0.75, { rate: 0.75 }), use('rubble', 0.7, { at: 0.12, only: 3 })],
   石が落ちる: [use('chip', 0.6, { rate: 0.8 }), use('rubble', 0.6, { at: 0.25, only: 1 })],
@@ -284,7 +284,7 @@ const voices: Record<string, Layer[]> = {
   前庭の鐘: [use('toll', 0.6, { rate: 0.66 })],
   頭上の鐘: [use('toll', 0.75, { rate: 0.66, low: 3000 })],
   格子の小鐘: [use('handbell', 0.9)],
-  格子下の小鐘: [use('handbell', 0.95, { low: 5200 })],
+  格子下の小鐘: [use('handbell', 0.88, { low: 5200 })],
   小鐘: [use('handbell', 0.9)],
   馬の鈴: [use('jingle', 0.5)],
   // 乗り物
@@ -307,11 +307,11 @@ const voices: Record<string, Layer[]> = {
     use('hide', 0.22, { rate: 1.5, high: 700 }),
   ],
   脂がはぜる: [use('ember', 0.7, { rate: 1.1 }), use('match', 0.4, { at: 0.2 })],
-  薪がはぜる: [use('ember', 0.55), use('crack', 0.3, { at: 0.3, only: 3, rate: 0.8 })],
+  薪がはぜる: [use('ember', 0.55), use('ember', 0.3, { at: 0.3, rate: 0.8 })],
   押し殺した悲鳴: [use('cloth', 0.35), use('sob', 0.65, { at: 0.05, low: 1500, only: 0 })],
   悲鳴: [use('sob', 0.95, { rate: 1.35, only: 2 }), use('hurt', 0.8, { at: 0.35, rate: 1.2 })],
   // 足元と道端の、触れると音を立てる物
-  枝が折れる: [use('splinter', 0.5, { rate: 1.6, length: 0.25 }), use('crack', 0.4, { rate: 0.9 })],
+  枝が折れる: [use('splinter', 0.62, { rate: 1.6, length: 0.25 })],
   カラスが飛び立つ: [
     use('wing', 0.6, { rate: 1.9, high: 500 }),
     use('bark', 0.45, { at: 0.12, rate: 1.7, high: 700, only: 2, length: 0.35 }),

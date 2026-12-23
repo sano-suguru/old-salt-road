@@ -138,9 +138,9 @@ void main(){
  if(tile.a==0.)discard;
  float gloss=.06;
  if(earth){
-  // 低い所ほど水を含んで暗く、艶が出る。
+  // 低い所ほど水を含んで暗い。艶は泥の水気だけに残し、乾いた土には灯りの照り返しを作らない。
   tile.rgb*=1.+patchy*vec3(.5,.42,.34);
-  gloss=clamp(.28-patchy*.7,.05,material==${mat.mud}.?.75:.4);
+  gloss=material==${mat.mud}.?clamp(.12-patchy*.6,.03,.55):.03;
   tile.a=1.;
  }
  vec3 c=tile.rgb*tint;
@@ -358,17 +358,25 @@ float wall(int row,vec2 d,out float axis){
  return texelFetch(reach,ivec2(face*${rays}+bin,row),0).r;
 }
 // 近くの足元は背後でも分かる。高い屋根は手前の壁に隠れない。
+// 視野の縁は土の粒で崩し、灯りを向けたような直線にしない。
 float seen(vec3 p){
  vec2 d=p.xy-eye.xy;
- float r=length(d);
- if(r<.7)return 1.;
- float cone=smoothstep(gaze.z-.05,gaze.z+.05,dot(d/r,gaze.xy));
- cone=max(cone,smoothstep(2.4,1.3,r)*.75);
+ float r=max(length(d),.001);
+ float rag=fract(sin(dot(floor(p.xy*5.),vec2(12.9898,78.233)))*43758.5453)-.5;
+ float cone=smoothstep(gaze.z-.2,gaze.z+.08,dot(d/r,gaze.xy)+rag*.07);
+ cone=max(cone,smoothstep(2.5,1.2,r)*mix(.72,1.,smoothstep(1.3,.2,r)));
  float axis;
  float stop=wall(${lampLimit},d,axis);
- float open=smoothstep(.42,.24,axis-stop);
+ float open=max(smoothstep(.42,.24,axis-stop),smoothstep(.95,.6,r));
  if(p.z>eye.z+2.35)open=max(open,eye.w);
  return cone*open*smoothstep(gaze.w,gaze.w*.82,r);
+}
+// 火は、向いていない側でも、視界の倍の先でも見える。壁の向こうの火は見えない。
+float shines(vec3 p){
+ vec2 d=p.xy-eye.xy;
+ float r=max(length(d),.001),axis;
+ float stop=wall(${lampLimit},d,axis);
+ return smoothstep(.42,.24,axis-stop)*smoothstep(gaze.w*2.4,gaze.w*1.4,r);
 }
 float known(vec2 p){return texture(memory,(p-chart.xy)/chart.z).r;}
 `
@@ -429,7 +437,7 @@ void main(){
  float day=max(0.,dot(n,sunDir))*(1.-max(shade,walk));
  if(clouds.y>0.){
   vec2 w=p.xy*vec2(.19,.13)-clouds.x*vec2(10.,4.);
-  day*=1.-.75*clouds.y*smoothstep(-.8,.84,sin(w.x+sin(w.y))+cos(w.y*1.7)+.32*cos(2.2*w.x-w.y));
+  day*=1.-.9*clouds.y*smoothstep(-.8,.84,sin(w.x+sin(w.y))+cos(w.y*1.7)+.32*cos(2.2*w.x-w.y));
  }
  float open=1.-cover;
  float dim=mix(night.w,1.,open*open);
@@ -443,6 +451,8 @@ void main(){
   float power=beam(i,-d);
   if(power<=0.)continue;
   vec3 dir=normalize(d+vec3(0.,0.,.35));
+  // 軒下の灯りは、その屋根の上へ抜けない。
+  power*=1.-smoothstep(.7,1.5,-d.z)*step(.3,n.z);
   lit+=hues[i].rgb*power*(.22+.95*max(0.,dot(n,dir)));
   spark+=hues[i].rgb*power*b.a*1.3*smoothstep(mix(.7,.93,b.a),1.,dot(n,normalize(dir+toEye)));
  }
@@ -451,7 +461,9 @@ void main(){
  c=mix(c,fogColor*mix(.25,1.,open),air);
  // 視界の外では、一度見た地形だけを冷たく暗い輪郭で残す。
  float grey=dot(tile.rgb,vec3(.35,.5,.15));
- vec3 past=grey*vec3(.36,.4,.46)*(.3+.7*max(n.z,.3+.35*max(0.,-n.x+n.y)))*(.08+.92*known(p.xy))*(.62+1.1*skyColor.g);
+ vec3 past=grey*mix(vec3(.36,.4,.46),vec3(.43,.42,.41),min(1.,skyColor.g*1.9))*(.3+.7*max(n.z,.3+.35*max(0.,-n.x+n.y)))*(.08+.92*known(p.xy))*(.58+2.1*skyColor.g);
+ // 昼の屋外では、まだ見ていない先も黒い穴にせず、煤の靄に沈める。
+ past+=eye.w*fogColor*(.16+.55*grey)*(1.-known(p.xy));
  outputColor=vec4(mix(past,c,view),1.);
 }
 `
@@ -474,7 +486,8 @@ void main(){
  vec3 c=tile.rgb*tint;
  float view=seen(world);
  if(material==${mat.beastShadow}.){outputColor=vec4(.01,.01,.015,.5)*tile.a*view;return;}
- if(material!=${mat.wick}.&&material!=${mat.flame}.&&material!=${mat.glow}.&&material!=${mat.ring}.&&material!=${mat.warning}.){
+ if(material==${mat.wick}.||material==${mat.flame}.)view=max(view,.8*shines(world));
+ else if(material!=${mat.glow}.&&material!=${mat.ring}.&&material!=${mat.warning}.){
   vec3 lit=skyColor*1.1+night*.8;
   for(int i=0;i<lampCount;i++)lit+=hues[i].rgb*beam(i,world-lamps[i].xyz)*.8;
   c*=lit;
@@ -512,7 +525,8 @@ void main(){
  float edge=smoothstep(.34,.78,length(from*vec2(1.,.92)));
  c*=1.-.58*edge;
  c=mix(c,vec3(.2,.012,.01),mood.z*smoothstep(.2,.72,length(from))*pulse.x);
- c=mix(c,vec3(.45,.5,.55)*(.3+grey),pulse.y*smoothstep(.3,.75,length(from)+.12*grain(floor(gl_FragCoord.xy/3.))));
+ // 冷えは縁から色と明るさを奪う。白い靄で夜の闇を薄めない。
+ c=mix(c,vec3(.5,.62,.8)*grey*.55,pulse.y*smoothstep(.22,.7,length(from)+.12*grain(floor(gl_FragCoord.xy/3.))));
  // 網点とざらつきは地面に留め、歩いても画面の上を流さない。
  ivec2 spot=(at+origin)&255;
  c+=(grain(vec2(spot)+floor(pulse.w*12.)*pulse.z)-.5)*.018;

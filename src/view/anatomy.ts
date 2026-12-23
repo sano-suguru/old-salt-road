@@ -52,6 +52,8 @@ export type Headgear =
   | 'great'
   | 'veil'
   | 'braid'
+  | 'loose'
+  | 'kerchief'
   | 'crop'
   | 'bun'
   | 'mitre'
@@ -195,8 +197,8 @@ export function torso(b: Build): Volume {
     body = join(
       0.045,
       body,
-      ball(0.068 * t, 0.062, 0.205, 0.05 * b.bust, 0.058, 0.056),
-      ball(0.068 * t, -0.062, 0.205, 0.05 * b.bust, 0.058, 0.056),
+      ball(0.07 * t, 0.06, 0.203, 0.056 * b.bust, 0.058, 0.055),
+      ball(0.07 * t, -0.06, 0.203, 0.056 * b.bust, 0.058, 0.055),
     )
   if (b.belly)
     body = join(0.08, body, ball(0.05, 0, 0.03, 0.1 + 0.1 * b.belly, 0.13 + 0.07 * b.belly, 0.14))
@@ -681,6 +683,46 @@ export function head(b: Build): Volume {
         ink: (_x, y, z) => hair(0.7 + (Math.sin(z * 110 + y * 60) > 0 ? 0.28 : 0)),
       })
       break
+    case 'loose':
+      // 結うのをやめた髪が、肩の前と背へ落ちる。
+      layers.push({ field: scalp, ink: strands })
+      layers.push({ field: locksField(-0.06), ink: strands })
+      layers.push({
+        field: join(
+          0.03,
+          limb(-0.06, 0, 0.2, -0.105, 0, 0.02, 0.075, 0.07),
+          limb(-0.105, 0.03, 0.02, -0.13, 0.05, -0.17, 0.06, 0.035),
+          limb(-0.105, -0.03, 0.02, -0.125, -0.06, -0.13, 0.055, 0.03),
+          limb(0.03, 0.076, 0.1, 0.085, 0.1, -0.15, 0.024, 0.015),
+          limb(0.03, -0.076, 0.1, 0.07, -0.105, -0.1, 0.024, 0.014),
+        ),
+        ink: (x, y, z) => hair(0.68 + mottle(x * 2, y * 2.5, z * 0.3, 40, 3) * 0.5),
+      })
+      break
+    case 'kerchief':
+      // 額で締めた布の下から、束ねた髪を片方の肩の前へ垂らす。
+      layers.push({ field: locksField(0.09), ink: strands })
+      layers.push({
+        field: join(
+          0.02,
+          limb(-0.07, 0, 0.14, -0.09, -0.04, 0.03, 0.045, 0.04),
+          limb(-0.09, -0.04, 0.03, 0.06, -0.115, -0.08, 0.035, 0.032),
+          limb(0.06, -0.115, -0.08, 0.115, -0.085, -0.25, 0.032, 0.014),
+        ),
+        ink: (x, y, z) => hair(0.7 + mottle(x, y * 3, z * 0.3, 44, 5) * 0.45),
+      })
+      layers.push({
+        field: within(swell(skull, 0.026), (x, _y, z) =>
+          Math.max(0.12 - z, (x - 0.03) * 0.9 - (z - 0.225) * 1.4),
+        ),
+        ink: (x, y, z) =>
+          tint(
+            colors.linen,
+            0.62 + mottle(x, y, z, 26, 3) * 0.3 + Math.sin(z * 90 + x * 30) * 0.05,
+          ),
+      })
+      layers.push({ field: limb(-0.09, 0, 0.15, -0.15, 0.03, 0.06, 0.026, 0.012), ink: rag })
+      break
     case 'coif':
       layers.push({
         field: opening(0.018),
@@ -819,6 +861,22 @@ export function head(b: Build): Volume {
       })
       break
     case 'mitre':
+      // 司教の冠を模した蝋。前後の山は欠け、縁から垂れて固まっている。
+      layers.push({
+        field: carved(
+          within(
+            limb(-0.012, 0, 0.23, -0.02, 0, 0.33, 0.092, 0.07),
+            (_x, y, z) => z - 0.352 + Math.abs(y) * (y > 0 ? 1.1 : 2.4),
+          ),
+          slab(-0.012, 0, 0.36, 0.022, 0.12, 0.05),
+        ),
+        ink: (x, y, z) =>
+          tint(
+            colors.wax,
+            (z < 0.255 || Math.abs(y) < 0.012 ? 0.62 : 0.95) + mottle(x, y, z, 26, 8) * 0.3,
+            6,
+          ),
+      })
       break
   }
   const bent = b.crick

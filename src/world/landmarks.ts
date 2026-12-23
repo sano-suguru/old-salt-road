@@ -1,11 +1,12 @@
 import { InvalidLayout } from './alternative'
 import { levee } from './inlets'
-import { distance, type Land, type Prop } from '../game/model'
+import { distance, type Land, type Pos, type Prop } from '../game/model'
 import { biome, type Biome } from './biome'
+import { fromLot } from './frontage'
 import { line } from './line'
 import { worldRoll } from './random'
 import { blocked, nearby } from './space'
-import { water } from './terrain'
+import { centre, water } from './terrain'
 import { alarmVersion } from './version'
 
 // 地形ごとの目印。名前、占める幅と奥行き、選ばれやすさ。
@@ -35,13 +36,16 @@ const marks: Partial<Record<Biome, readonly Mark[]>> = {
   ],
   candles: [
     ['大蝋燭', 0.9, 0.8, 6],
-    ['名を刻んだ石', 0.9, 0.4, 4],
+    ['名を刻んだ石', 0.9, 0.4, 6],
   ],
   battle: [
     ['折れた旗', 0.3, 0.3, 4],
     ['剣の墓標', 0.4, 0.3, 5],
     ['拒馬', 2.2, 0.7, 3],
     ['荷車の残骸', 1.9, 1.3, 2],
+    ['杭の列', 3.4, 0.5, 5],
+    ['投石機の残骸', 4.4, 2.2, 1.6],
+    ['破城槌の残骸', 3.8, 1.6, 1.4],
   ],
   bog: [
     ['沈んだ家', 4.6, 3.4, 2],
@@ -59,8 +63,8 @@ const marks: Partial<Record<Biome, readonly Mark[]>> = {
 }
 const spacing: Partial<Record<Biome, number>> = {
   stumps: 5.5,
-  candles: 6,
-  battle: 7.5,
+  candles: 3.2,
+  battle: 4.4,
   bog: 10,
   slag: 8,
   crag: 9,
@@ -70,6 +74,8 @@ const spacing: Partial<Record<Biome, number>> = {
 }
 
 // 街道から見える幅だけに置く。離れた空き地まで敷き詰めても、通る人はいない。
+// 墓の並ぶ丘と戦場は、一つの升に何度も置き場を試して詰める。
+const tries: Partial<Record<Biome, number>> = { candles: 4, battle: 3 }
 const reach = 26
 const cell = 5.5
 const key = (x: number, y: number) => Math.floor(y / 14) * 1000 + Math.floor(x / 14)
@@ -104,8 +110,8 @@ export function landmarks(g: Land, seed: number) {
           if (Math.hypot(b.x - x, b.y - y) < r) return true
     return false
   }
-  for (const id of [...cells].toSorted((a, b) => a - b)) {
-    const placeId = 'mark-' + id
+  function settle(id: number, attempt: number) {
+    const placeId = 'mark-' + id + (attempt ? '-' + attempt : '')
     const draw = (purpose: string) =>
       worldRoll(seed, { version: alarmVersion, regionId: 'valley', placeId, purpose, index: 0 })
     const x = ((id % 1000) + draw('x')) * cell,
@@ -113,7 +119,7 @@ export function landmarks(g: Land, seed: number) {
     const ground = biome(x, y),
       choices = marks[ground],
       gap = spacing[ground]
-    if (!choices || !gap || crowded(x, y, gap * (0.72 + draw('gap') * 0.7))) continue
+    if (!choices || !gap || crowded(x, y, gap * (0.72 + draw('gap') * 0.7))) return ground
     let left = draw('kind') * choices.reduce((n, m) => n + m[3], 0)
     const [name, w, h] = choices.find((m) => (left -= m[3]) < 0) ?? choices[0]!
     const p = { x, y, floor: 0 },
@@ -138,7 +144,7 @@ export function landmarks(g: Land, seed: number) {
       }) ||
       people.some((a) => Math.abs(a.x - x) < half + 4.5 && Math.abs(a.y - y) < half + 4.5)
     )
-      continue
+      return ground
     const turned = draw('turn') < 0.5
     const b: Prop = {
       ...p,
@@ -155,8 +161,13 @@ export function landmarks(g: Land, seed: number) {
     const near = placed.get(slot)
     if (near) near.push(b)
     else placed.set(slot, [b])
+    return ground
   }
-  added.push(flue(g))
+  for (const id of [...cells].toSorted((a, b) => a - b)) {
+    const ground = settle(id, 0)
+    for (let i = 1; i < (tries[ground] ?? 1); i++) settle(id, i)
+  }
+  added.push(flue(g), ...hearts(g, people))
   g.props.push(...added)
 }
 
@@ -174,4 +185,111 @@ function flue(g: Land): Prop {
     return { ...p, id: 'D-flue', kind: 'mark', name: '炉の煙突', w: 1.3, h: 1.3, hp: 1, items: [] }
   }
   throw new InvalidLayout('炉の煙突を立てられない')
+}
+
+// 地域の中心で、そこに何があったかを示す大きな跡。道と井戸を避けられる最初の位置に置く。
+const centrepieces: Record<
+  string,
+  readonly [name: string, w: number, h: number, spots: number[][]]
+> = {
+  A: [
+    '炭焼きの窯跡',
+    2.6,
+    2.4,
+    [
+      [-5, 5.5],
+      [-5, 8],
+      [-4.6, -4.6],
+      [6, 4.5],
+    ],
+  ],
+  B: [
+    '吊り籠',
+    0.8,
+    0.8,
+    [
+      [-4.8, -3],
+      [-2.6, -8.6],
+      [-4, -8],
+      [6, 2.6],
+    ],
+  ],
+  C: [
+    '割れた大釜',
+    2.3,
+    2.2,
+    [
+      [-4.6, -5],
+      [-4, -7],
+      [-5, 5],
+      [0, -6],
+    ],
+  ],
+  D: [
+    '積まれた棺',
+    2.3,
+    1.9,
+    [
+      [1, 5.4],
+      [0, 4.6],
+      [-12, 8],
+      [-13, 6],
+      [7, 10],
+    ],
+  ],
+  E: [
+    '顔のない像',
+    1.3,
+    1.3,
+    [
+      [-6, -3.8],
+      [-7, 3.4],
+      [-4, -6],
+    ],
+  ],
+  F: [
+    '棺にした舟',
+    2.8,
+    1.1,
+    [
+      [-7, -3],
+      [-9, -3],
+      [-12, -4],
+      [-9, 3],
+      [12, -2],
+      [-13, -3],
+      [13, -1],
+    ],
+  ],
+}
+const ring = Array.from({ length: 96 }, (_, i): [number, number] => {
+  const r = 5 + Math.floor(i / 16) * 2,
+    a = ((i % 16) * Math.PI) / 8
+  return [Math.round(Math.cos(a) * r * 2) / 2, Math.round(Math.sin(a) * r * 2) / 2]
+})
+function hearts(g: Land, people: readonly Pos[]): Prop[] {
+  return Object.entries(centrepieces).flatMap(([area, [name, w, h, spots]]) => {
+    const { x, y } = centre(area)
+    for (const [u, v] of [...spots, ...ring]) {
+      const p = { x: x + u!, y: y + v!, floor: 0 },
+        r = Math.max(w, h) / 2
+      if (
+        blocked(g, p, r + 0.4) ||
+        // 立つ場所と帰る場所に重ねると、死者がその中から動けない。
+        people.some((a) => distance(a, p) < r + 1.2) ||
+        nearby(g, p, r + 1).length > 0 ||
+        // 家の戸口から通りまでは空けておく。
+        g.houses.some((lot) => {
+          const { across, depth } = fromLot(lot, p)
+          return Math.abs(across) < r + 0.8 && depth > 0 && depth < (lot.reach ?? 8) + r + 0.5
+        }) ||
+        g.roads.some((road) => line(road.points).near(p, r + (road.cart ? 1.2 : 0.8)))
+      )
+        continue
+      return [
+        { ...p, id: area + '-heart-mark', kind: 'mark' as const, name, w, h, hp: 1, items: [] },
+      ]
+    }
+    return []
+  })
 }

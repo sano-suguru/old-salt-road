@@ -216,29 +216,6 @@
       "slot": 1
     }
   ],
-  "ambient": [
-    {
-      "id": "wisp",
-      "region": "F",
-      "condition": "nightAndFog",
-      "points": 3,
-      "limitPerNight": 1
-    }
-  ],
-  "rules": [
-    ["hound", "wolf", "night", "pursue"],
-    ["wolf", "hound", "barkWithin10m", "withdraw"],
-    ["troll", "hound", "inFeedingArea", "repel"],
-    ["hound", "troll", "visibleAtBank", "flank"],
-    ["troll", "undead", "inFeedingArea", "repel"],
-    ["armour", "wyvern", "landedInsideGate", "strike"],
-    ["wyvern", "armour", "hitAfterLanding", "withdraw"],
-    ["armour", "undead", "insideGate", "strike"],
-    ["charger", "gargoyle", "audibleLanding", "turn"],
-    ["gargoyle", "charger", "chargeWarning", "climb"],
-    ["drowned", "kelpie", "splashWithin8m", "surface"],
-    ["kelpie", "drowned", "handAtSurface", "withdraw"]
-  ],
   "timing": {
     "tickHz": 30,
     "nearM": 24,

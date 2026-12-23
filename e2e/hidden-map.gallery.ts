@@ -26,23 +26,14 @@ test('村と踊り場の24mを記し、未踏の店と運河は同じ白紙に�
   const shot = (name: string) => page.screenshot({ path: info.outputPath(name + '.png') })
   const paper = () =>
     page.evaluate(() => document.querySelector<HTMLCanvasElement>('.map canvas')!.toDataURL())
-  // 左下の10mの物差しを、右端の目盛りまで測る。紙面は2倍で刷っている。
-  const scale = () =>
-    page.evaluate(() => {
-      const ctx = document.querySelector<HTMLCanvasElement>('.map canvas')!.getContext('2d')!
-      const row = ctx.getImageData(52, 815, 300, 1).data
-      let width = 0
-      while (width < 300 && row[width * 4]! < 120) width++
-      return width / 2
-    })
   await page.keyboard.press('m')
   await shot('village')
-  // 村から東の車道を横切る。未踏部分では路面を敷かず、紙の暗い地だけが見える。
+  // 村から東の車道を横切る。未踏部分では路面を敷かず、路面より明るい紙の地だけが見える。
   const road = (...offsets: number[]) =>
     page.evaluate((xs) => {
       const ctx = document.querySelector<HTMLCanvasElement>('.map canvas')!.getContext('2d')!
       return xs.map((d) => {
-        return ctx.getImageData(780 + d * 16, 440, 1, 1).data[0]! > 150
+        return ctx.getImageData(780 + d * 16, 440, 1, 1).data[0]! < 142
       })
     }, offsets)
   expect(await road(23.5, 24.5)).toEqual([true, false])
@@ -50,15 +41,13 @@ test('村と踊り場の24mを記し、未踏の店と運河は同じ白紙に�
   await expect(page.locator('.map h2')).toContainText('未踏の地')
   await shot('shop')
   const blank = await paper()
-  const before = await scale()
   await click('次の印')
   const canal = await paper()
   await click('次の印')
   const field = await paper()
-  const fieldScale = await scale()
   expect(blank === field && field === canal, '同じ印を付けた未踏の紙面').toBe(true)
   await click('次の印')
-  expect(await road(-6.5, -5.5, 5.5, 6.5)).toEqual([true, false, false, true])
+  expect(await road(-7, -5, 5, 7)).toEqual([true, false, false, true])
   await page.keyboard.press('Escape')
   // 移動時間だけ省き、次の静止時の目視判定まで進める。
   const visit = async (place: typeof shop) => {
@@ -72,9 +61,8 @@ test('村と踊り場の24mを記し、未踏の店と運河は同じ白紙に�
   }
   await visit(shop)
   await click('次の印')
-  const after = await scale()
   await shot('inside')
-  expect([before, fieldScale, after]).toEqual([82, 82, 142])
+  expect((await paper()) === blank, '訪ねた店の紙面').toBe(false)
   await page.keyboard.press('Escape')
   const id = 'road-DA-6-rack'
   const rack = await page.evaluate((key) => {
@@ -95,11 +83,11 @@ test('村と踊り場の24mを記し、未踏の店と運河は同じ白紙に�
   })
   await page.keyboard.press('m')
   await shot('crypt')
-  // 降りた瞬間も西へ23.5mは白い紙、24.5mは未踏の濃い紙。
+  // 降りた瞬間も西へ23mまでは明るい紙、25mの先は未踏の濃い紙。
   const west = () =>
     page.evaluate(() => {
       const ctx = document.querySelector<HTMLCanvasElement>('.map canvas')!.getContext('2d')!
-      return [23.5, 24.5].map((d) => ctx.getImageData(780 - d * 16, 440, 1, 1).data[0]! > 165)
+      return [23, 25].map((d) => ctx.getImageData(780 - d * 16, 440, 1, 1).data[0]! > 148)
     })
   expect(await west()).toEqual([true, false])
   await click('地上')

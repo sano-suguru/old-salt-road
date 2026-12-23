@@ -1,5 +1,5 @@
 import type { Actor, Game, Pos, Prop } from '../game/model'
-import { inside, nearby, solid } from '../world/space'
+import { inside, nearby, screens, solid } from '../world/space'
 import { cast, sun } from './lighting'
 import { lampLimit, rays } from './shaders'
 
@@ -15,10 +15,6 @@ export type Sight = { arc: number; range: number }
 // 夜目の届く範囲と、灯りに照らされて見える範囲は別に扱う。
 export const darkRange = 6
 export const dayRange = 14.5
-
-function covers(b: Prop) {
-  return solid(b, 'sight')
-}
 
 type Glimpse = { value: number; time: number }
 export class Vision {
@@ -80,7 +76,7 @@ export class Vision {
     this.row.fill(99)
     for (const b of nearby(g, { ...at, floor: p.floor }, this.sight.range + 3)) {
       const gap = b.kind === 'door' && b.hp > 0 ? ajar(b) : 0
-      if (!gap && !covers(b)) continue
+      if (!gap && !solid(b, 'look')) continue
       let w = b.w,
         h = b.h,
         x = b.x,
@@ -90,6 +86,16 @@ export class Vision {
       if (b.kind === 'stone' && b.id.endsWith('-heart')) {
         w *= 0.35
         h *= 0.35
+      }
+      // 棚の正面と、すぐ後ろの壁は暗くしない。奥の縁に立てた薄い板で切る。
+      if (screens(b)) {
+        if (w >= h) {
+          y += Math.sign(y - at.y) * (h / 2 - 0.05)
+          h = 0.1
+        } else {
+          x += Math.sign(x - at.x) * (w / 2 - 0.05)
+          w = 0.1
+        }
       }
       if (gap > 0) {
         // 蝶番の側に残る戸板。隙間は戸先から広がる。
@@ -175,8 +181,8 @@ export class Vision {
     return old.value
   }
   // 視界の外でも、手の届くほど近い相手は気配だけを伝える。
-  presence(a: Pos) {
-    return a.floor === this.floor && Math.hypot(a.x - this.x, a.y - this.y) < 3
+  presence(a: { x: number; y: number }, floor: number) {
+    return floor === this.floor && Math.hypot(a.x - this.x, a.y - this.y) < 3
   }
   private chart(x: number, y: number, floor: number) {
     const key = x + ',' + y + ',' + floor

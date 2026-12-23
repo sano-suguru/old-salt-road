@@ -9,7 +9,7 @@ import { centre } from '../src/world/terrain'
 const yields = {
   branch: ['branch', '枝', 12],
   rock: ['stone', '石', 12],
-  apple: ['apple', 'リンゴ', 24],
+  apple: ['apple', 'リンゴ', 60],
 } as const
 
 type Crop = keyof typeof yields

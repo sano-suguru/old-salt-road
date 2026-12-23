@@ -51,7 +51,11 @@ export class Batch {
     }
     const a = this.data
     const i = this.count++ * quadStride
-    const top = m === mat.road ? 0.5 - v * 0.5 : 0
+    const slab = m === mat.plaster && !az && !bz
+    // 敷石ごとに模様の別の場所を使う。同じ染みを同じ位置に並べない。
+    const left = slab ? (Math.floor(x * 53 + y * 97) & 127) / 128 : 0
+    const top =
+      m === mat.road ? 0.5 - v * 0.5 : slab ? (Math.floor(y * 71 - x * 31) & 127) / 128 : 0
     // 4頂点の共通値を一度だけ決める。片側の辺が極端に短い面でも
     // 四隅の和の順序を揃え、隣接する面と同じ画素へ丸める。
     a[i] = x
@@ -68,8 +72,8 @@ export class Batch {
     a[i + 23] = z + az + bz
     a[i + 3] = a[i + 10] = a[i + 17] = a[i + 24] = m
     a[i + 4] = a[i + 11] = a[i + 18] = a[i + 25] = c
-    a[i + 5] = a[i + 19] = 0
-    a[i + 12] = a[i + 26] = u
+    a[i + 5] = a[i + 19] = left
+    a[i + 12] = a[i + 26] = left + u
     a[i + 6] = a[i + 13] = top
     a[i + 20] = a[i + 27] = v + top
   }

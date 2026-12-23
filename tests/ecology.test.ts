@@ -1,10 +1,9 @@
-import assert from 'node:assert/strict'
 import { expect, test } from 'vitest'
 import design from '../data/design.json' with { type: 'json' }
 import ecology from '../data/ecology.json' with { type: 'json' }
-import { choose, schedule, condition, wisp, gaze } from '../src/game/ecology.ts'
+import { precedence, schedule, wisp, gaze } from '../src/game/ecology.ts'
 
-const { species, actors, rules, timing } = ecology
+const { species, actors, timing } = ecology
 const names = new Set(species.map((monster) => monster.id))
 
 test('怪物12種16体の永続IDと地域別の数を照合する', () => {
@@ -20,41 +19,14 @@ test('怪物12種16体の永続IDと地域別の数を照合する', () => {
   }
 })
 
-test('12件の反応規則は方向と発生条件を持つ', () => {
-  const positive = {
-    distance: 5,
-    night: true,
-    visible: true,
-    heard: true,
-    grounded: true,
-    gate: true,
-    warning: true,
-    hit: true,
-    atBank: true,
-    surface: true,
-    feed: true,
-  }
-  expect(rules).toHaveLength(12)
-  for (const [from, to, key, response] of rules) {
-    assert.ok(from && to && key && response)
-    expect(names.has(from)).toBe(true)
-    expect(names.has(to) || to === 'undead').toBe(true)
-    expect(condition(key, positive)).toBe(true)
-    expect(condition(key, { distance: 35 })).toBe(false)
-  }
-  expect(condition('landedInsideGate', { ...positive, grounded: false })).toBe(false)
-  expect(condition('insideGate', { ...positive, gate: false })).toBe(false)
-  expect(condition('splashWithin8m', { distance: 8, heard: true })).toBe(true)
-  expect(condition('splashWithin8m', { distance: 8.01, heard: true })).toBe(false)
-})
-
 test('同順位なら現在の相手を優先し、距離とIDで順序を確定する', () => {
-  const same = [8, 4, 5].map((id) => ({ id, distance2: 9, eligible: true, priority: 2 }))
-  expect(choose(same)).toBe(4)
-  expect(choose(same.toReversed())).toBe(4)
-  expect(choose(same, 8)).toBe(8)
-  expect(choose([...same, { id: 10, distance2: 16, eligible: true, priority: 1 }], 8)).toBe(10)
-  expect(choose([{ id: 8, distance2: 9, priority: 2, eligible: false }])).toBeUndefined()
+  const same = ['8', '4', '5'].map((id) => ({ id, distance2: 9, priority: 2 }))
+  const first = (list: typeof same, current?: string) =>
+    list.toSorted((a, b) => precedence(a, b, current))[0]!.id
+  expect(first(same)).toBe('4')
+  expect(first(same.toReversed())).toBe('4')
+  expect(first(same, '8')).toBe('8')
+  expect(first([...same, { id: '10', distance2: 16, priority: 1 }], '8')).toBe('10')
 })
 
 const actor = {
@@ -103,7 +75,6 @@ test('視線による減速は18 tickで始まり、遮蔽が30 tick続くと解
 })
 
 test('発光オブジェクトは霧の夜に指定の3地点でのみ発生する', () => {
-  expect(ecology.ambient.find((a) => a.id === 'wisp')?.points).toBe(3)
   expect(wisp(true, true, 2)).toBe(true)
   expect(wisp(true, true, 3)).toBe(false)
   expect(wisp(false, true, 0)).toBe(false)

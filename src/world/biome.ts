@@ -43,7 +43,7 @@ const zones: readonly Zone[] = [
   ['crag', 1480, 360, 240, 150],
 ]
 
-function soft(x: number, y: number) {
+export function soft(x: number, y: number) {
   const i = Math.floor(x),
     j = Math.floor(y),
     a = x - i,

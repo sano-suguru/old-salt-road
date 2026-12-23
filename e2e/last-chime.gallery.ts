@@ -49,9 +49,12 @@ test('リスポーン時に死亡直前の鐘を再生せず、次の鐘だけ�
     return { ctx, mix }
   })
   await frame()
-  await expect(page.locator('#notice')).toHaveText('保存しました', { timeout: 30000 })
+  // 倒れた体を映す時間を過ぎると、次の弔い人を選ぶ画面になる。
+  await page.clock.fastForward(2500)
+  await page.clock.fastForward(2500)
+  await expect(page.locator('#menu h2')).toHaveText('次の弔い人')
   await click('工兵')
-  await click('同じ世界に戻る')
+  await click('村へ向かう')
   await frame()
   await photo('again')
   const previous = await caption.innerText()

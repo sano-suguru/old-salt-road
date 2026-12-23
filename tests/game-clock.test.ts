@@ -147,7 +147,7 @@ test('畑、魚籠、再生する資源を期限の直前に保存してから�
   for (const [kind, hours, item, count] of [
     ['fish', 4, 'fish', 2],
     ['field', 48, 'grain', 4],
-    ['apple', 24, 'apple', 1],
+    ['apple', 60, 'apple', 1],
     ['grain', 24, 'grain', 1],
     ['branch', 12, 'branch', 1],
     ['rock', 12, 'stone', 1],

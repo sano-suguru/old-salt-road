@@ -17,9 +17,13 @@ test('次に採れる頃合いを示す。日をまたいで一覧を押して�
   expect(harvestHint(g, tree)).toBeUndefined()
   actions(g, tree)[0]!.start()
   const note = actions(g, tree)[0]!
-  expect(note.name).toBe('リンゴの木　次に採れるのは明日')
+  expect(note.name).toBe('リンゴの木　次に採れるのは数日先')
   g.time += 61
   note.start()
+  expect(harvestHint(g, tree)).toBe('リンゴの木　次に採れるのは数日先')
+  g.time += 24 * 3600
+  expect(harvestHint(g, tree)).toBe('リンゴの木　次に採れるのは明日')
+  g.time += 24 * 3600
   expect(harvestHint(g, tree)).toBe('リンゴの木　次に採れるのは今日のうち')
   expect(g.player.items.find((s) => s.item === 'apple')?.count).toBe(1)
   g.time = tree.ready! - 0.01

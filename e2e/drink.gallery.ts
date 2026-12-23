@@ -20,8 +20,12 @@ test('死亡袋を開かず井戸に寄り、粗衣と肩袋で水を飲む', as
     Object.assign(window.road.player, { hp: 1, bleeding: true, bleedTicks: 89 }),
   )
   await page.clock.fastForward(135)
+  // 倒れた体を映す時間を過ぎると、次の弔い人を選ぶ画面になる。
+  await page.clock.fastForward(2500)
+  await page.clock.fastForward(2500)
+  await expect(page.locator('#menu h2')).toHaveText('次の弔い人')
   await click('工兵')
-  await click('同じ世界に戻る')
+  await click('村へ向かう')
   const read = async (name: string) => {
     await page.clock.fastForward(70)
     const result = await page.evaluate(() => {

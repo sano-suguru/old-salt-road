@@ -73,9 +73,11 @@ test('麦の中では見つかりにくく見通しも利かない。崖と丘�
   // 麦に伏せた者は、すぐ前まで寄らないと見えない。
   Object.assign(g.player, field(g, 'wheat', 8))
   const p = g.player
-  expect(concealed(g, at(p.x + 2, p.y))).toBe(false)
-  expect(concealed(g, at(p.x + 5, p.y))).toBe(true)
-  expect(concealed(g, at(p.x + 5, p.y, -1))).toBe(false)
+  const hides = (name: string, x: number, floor = 0) =>
+    concealed(g, { ...g.actors[0]!, name, ...at(p.x + x, p.y, floor) })
+  expect([2, 4, 7].map((x) => hides('這う死者', x))).toEqual([false, true, true])
+  expect([2, 4, 7].map((x) => hides('歩く死者', x))).toEqual([false, false, true])
+  expect(hides('這う死者', 5, -1)).toBe(false)
   p.floor = -1
   expect(exposure(g)).toBe(1)
 })

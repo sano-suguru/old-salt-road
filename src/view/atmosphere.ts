@@ -33,18 +33,18 @@ export function atmosphere(g: Game): Air {
   const veil = g.weather === '雨' ? 0.45 : g.weather === '霧' ? 0.32 : 1
   const light = mix(
     mix([0.05, 0.062, 0.088], [0.95, 0.5, 0.25], Math.min(1, day * 2.4)),
-    [1.45, 1.2, 0.88],
+    [1.36, 1.22, 1.0],
     day,
   )
-  const high = mix([0.05, 0.056, 0.074], [0.56, 0.535, 0.52], day)
+  const high = mix([0.05, 0.056, 0.074], [0.58, 0.575, 0.58], day)
   const fogged = g.weather === '霧'
   return {
     sun: times(light, veil * (1 - dusk * 0.12)),
     sky: times(high, g.weather === '雨' ? 0.86 : fogged ? 1.12 : 1),
     fogColor: fogged
       ? mix([0.035, 0.038, 0.045], [0.25, 0.24, 0.225], day)
-      : mix([0.012, 0.014, 0.02], [0.2, 0.172, 0.14], day),
-    fog: fogged ? 0.075 : 0.006 + (1 - day) * 0.008 + (g.weather === '雨' ? 0.01 : 0),
+      : mix([0.012, 0.014, 0.02], [0.215, 0.2, 0.18], day),
+    fog: fogged ? 0.075 : 0.014 + (g.weather === '雨' ? 0.01 : 0),
     night: [...times([0.64, 0.68, 0.8], 1 - day * 0.76), 0.4] as Air['night'],
   }
 }

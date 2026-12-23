@@ -15,12 +15,8 @@ export const specialMoves = [
   'sprint',
 ] as const
 
-// ターゲット候補の移動、視線、聴覚、攻撃可否は呼び出し側で判定する。
-export type Signal = { id: number; priority: number; distance2: number; eligible: boolean }
-
-// 静的な生態表では数値、実際の個体には保存上の文字列IDを使う。
-type Choice = { id: number | string; priority: number; distance2: number }
-export function precedence(a: Choice, b: Choice, current?: number | string) {
+type Choice = { id: string; priority: number; distance2: number }
+export function precedence(a: Choice, b: Choice, current?: string) {
   return (
     a.priority - b.priority ||
     Number(b.id === current) - Number(a.id === current) ||
@@ -28,15 +24,6 @@ export function precedence(a: Choice, b: Choice, current?: number | string) {
     (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
   )
 }
-export function choose(candidates: readonly Signal[], current?: number): number | undefined {
-  let best: Signal | undefined
-  for (const s of candidates) {
-    if (!s.eligible || !Number.isFinite(s.distance2) || s.distance2 < 0) continue
-    if (!best || precedence(s, best, current) < 0) best = s
-  }
-  return best?.id
-}
-
 export type Timing = {
   tickHz: number
   nearM: number
@@ -71,49 +58,6 @@ export function schedule(t: Timing, a: Actor, tick: number) {
     resolve: a.committed,
     newEncounter: !asleep && chain,
     think: !asleep && !a.committed && (a.heard || due),
-  }
-}
-
-export type Scene = {
-  night?: boolean
-  fog?: boolean
-  visible?: boolean
-  heard?: boolean
-  grounded?: boolean
-  gate?: boolean
-  warning?: boolean
-  hit?: boolean
-  atBank?: boolean
-  surface?: boolean
-  feed?: boolean
-  distance: number
-}
-
-export function condition(key: string, s: Scene): boolean {
-  switch (key) {
-    case 'night':
-      return !!s.night && !!s.visible
-    case 'barkWithin10m':
-      return !!s.heard && s.distance <= 10
-    case 'inFeedingArea':
-      return !!s.feed && !!s.visible && s.distance <= 6
-    case 'visibleAtBank':
-      return !!s.visible && !!s.atBank
-    case 'landedInsideGate':
-    case 'insideGate':
-      return !!s.visible && !!s.grounded && !!s.gate && s.distance <= 8
-    case 'hitAfterLanding':
-      return !!s.hit && !!s.grounded
-    case 'audibleLanding':
-      return !!s.heard && s.distance <= 12
-    case 'chargeWarning':
-      return !!s.warning && !!s.heard
-    case 'splashWithin8m':
-      return !!s.heard && s.distance <= 8
-    case 'handAtSurface':
-      return !!s.visible && !!s.surface
-    default:
-      throw Error('Unknown condition ' + key)
   }
 }
 

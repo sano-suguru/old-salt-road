@@ -1,7 +1,9 @@
 import { falling } from './falling'
 import { lowered } from './cut'
 import { clearAir } from './air'
-import type { Game, House, Prop } from '../game/model'
+import { ticksPerHour } from '../game/sky'
+import { nearby } from '../world/space'
+import type { Game, House, Prop, Stain } from '../game/model'
 import { contacts, type Contact } from '../game/contacts'
 import { onSurface } from '../game/pins'
 import { water } from '../world/terrain'
@@ -11,17 +13,38 @@ import { muddy } from '../world/rain'
 import { type Camera, type Paint } from './paint'
 import { limit } from './pixels'
 
+const faces = new WeakMap<Stain, Prop>()
+function surface(g: Game, s: Stain, id: string) {
+  const known = faces.get(s)
+  if (known) return known
+  const face = nearby(g, s, 3).find((b) => b.id === id)
+  if (face) faces.set(s, face)
+  return face
+}
+// 塗れた朱から、一時間ほどで錆色に、半日で黒ずんだ染みに変わる。
+export function dried(hours: number, fresh: number, stale: number) {
+  const t = Math.min(1, hours / 2) * 0.75 + Math.min(1, hours / 12) * 0.25
+  let out = 0
+  for (const shift of [16, 8, 0]) {
+    const a = (fresh >> shift) & 255,
+      b = (stale >> shift) & 255
+    out |= Math.round(a + (b - a) * t) << shift
+  }
+  return out
+}
 function stain(
   p: Paint,
   g: Game,
-  hit: Contact,
+  s: Stain,
   age: number,
   cut?: ReadonlySet<string>,
   homes?: House[],
 ) {
-  if (hit.stain) {
-    const { face, u, v, side } = hit.stain
-    if (!face.hp || age * 4 < hit.travel) return false
+  const hours = (age * 30) / ticksPerHour
+  if (s.wall) {
+    const { id, u, v, side, z: from, travel } = s.wall
+    const face = surface(g, s, id)
+    if (!face?.hp || age * 4 < travel) return false
     if (
       cut?.has(face.id) ||
       (cut?.has(face.house ?? face.id) &&
@@ -33,7 +56,7 @@ function stain(
         ))
     )
       return false
-    if (face.kind === 'stone' && !face.house && face.name !== '石壁' && hit.z > 0.65) return false
+    if (face.kind === 'stone' && !face.house && face.name !== '石壁' && from > 0.65) return false
     const at = onSurface(face, u, v)
     const a = at.turn + (face.w < face.h ? -Math.PI / 2 : 0)
     const dx = Math.cos(a),
@@ -41,10 +64,12 @@ function stain(
     // 戸の桟の手前で、血の筋を木目に沿わせる。視点が裏に回ると戸板に隠れる。
     const x = at.x - 0.04 * dy * side,
       y = at.y + 0.04 * dx * side
-    const z = hit.z - 0.14 * hit.travel
+    const z = from - 0.14 * travel
+    const rim = dried(hours, 0x451d1a, 0x241512),
+      core = dried(hours, 0x8e2c20, 0x3a201a)
     for (let i = -1; i <= 1; i++) {
-      const h = 0.09 + noise(hit.tick, 9 + i) * 0.24
-      p.box(x + dx * i * 0.076, y + dy * i * 0.076, z - h, 0.08, 0.009, h + 0.05, 0x451d1a, 0, a)
+      const h = 0.09 + noise(s.tick, 9 + i) * 0.24
+      p.box(x + dx * i * 0.076, y + dy * i * 0.076, z - h, 0.08, 0.009, h + 0.05, rim, 0, a)
       p.box(
         x + dx * i * 0.076 - 0.01 * dy * side,
         y + dy * i * 0.076 + 0.01 * dx * side,
@@ -52,22 +77,34 @@ function stain(
         0.067,
         0.009,
         h,
-        0x8e2c20,
+        core,
         0,
         a,
       )
     }
     return true
   }
-  if (hit.travel < 1 || age < 0.4 || hit.z > 2.4) return false
-  const dx = Math.cos(hit.angle),
-    dy = Math.sin(hit.angle)
-  const x = hit.x + 0.76 * dx,
-    y = hit.y + 0.76 * dy
-  if (!hit.floor && water(x, y, g.template)) return false
-  p.ground(x, y, 0.091, 0.52, 0.36, 0x471f1c, mat.leaf, hit.angle)
-  p.ground(x, y, 0.093, 0.38, 0.22, 0x842e23, mat.leaf, hit.angle)
-  p.ground(x + dx * 0.23 - dy * 0.13, y + dy * 0.23 + dx * 0.13, 0.091, 0.16, 0.13, 0x65201c)
+  const { x, y, angle } = s
+  const r = noise(s.tick, 5)
+  if (s.drop) {
+    const c = dried(hours, 0x7a2219, 0x35201b)
+    p.ground(x, y, 0.091, 0.13 + r * 0.09, 0.11 + r * 0.07, c, mat.leaf, angle)
+    p.ground(x + (r - 0.5) * 0.5, y + (noise(s.tick, 6) - 0.5) * 0.5, 0.091, 0.07, 0.06, c)
+    return true
+  }
+  if (age < 0.4) return false
+  const dx = Math.cos(angle),
+    dy = Math.sin(angle)
+  p.ground(x, y, 0.091, 0.52, 0.36, dried(hours, 0x471f1c, 0x261815), mat.leaf, angle)
+  p.ground(x, y, 0.093, 0.38, 0.22, dried(hours, 0x842e23, 0x3b221c), mat.leaf, angle)
+  p.ground(
+    x + dx * 0.23 - dy * 0.13,
+    y + dy * 0.23 + dx * 0.13,
+    0.091,
+    0.16,
+    0.13,
+    dried(hours, 0x65201c, 0x2f1c18),
+  )
   return true
 }
 
@@ -101,13 +138,18 @@ export function fragments(
         continue
       debris += falling(p, roof, (g.tick + c.alpha - roof.falls) / 30, budget.debris - debris)
     }
+  const blood = c.blood === false ? [] : (g.blood ?? [])
+  for (let i = blood.length - 1; i >= 0 && marks < budget.marks; i--) {
+    const s = blood[i]!
+    if (s.floor !== g.player.floor || !inFrame(p, c, s.x, s.y, s.wall?.z ?? 0)) continue
+    if (stain(p, g, s, (g.tick - s.tick + c.alpha) / 30, cut, homes)) marks++
+  }
   const hits = contacts(g)
   for (let i = hits.length - 1; i >= 0; i--) {
     const h = hits[i]!
     const age = (g.tick - h.tick + c.alpha) / 30
     if (age > 24) break
     if (!visible(p, g, c, h)) continue
-    if (h.material === 'blood' && marks < budget.marks && stain(p, g, h, age, cut, homes)) marks++
     if (h.roof) {
       debris += falling(p, h.roof, age, budget.debris - debris)
       continue
@@ -215,8 +257,18 @@ export function spray(p: Paint, g: Game, c: Camera, cap: number) {
           mat.flame,
         )
       } else {
-        const size = (1 + r * 2) / p.k
-        p.sprite(x, y, z, size, size * 1.25, j % 2 ? 0x691e19 : 0xae3221)
+        // 飛ぶ向きへ伸びた、暗い筋。明るさは周りの灯りだけで決まる。
+        const length = (0.07 + 0.13 * r) * (1 - age * 0.8)
+        p.rod(
+          x,
+          y,
+          z,
+          -dx * length,
+          -dy * length,
+          -(3.1 * r - 0.78 - phase * 16) * length * 0.22,
+          (r > 0.7 ? 1.7 : 1) / p.k,
+          j % 3 ? 0x3d1210 : 0x571a14,
+        )
       }
       count++
     }

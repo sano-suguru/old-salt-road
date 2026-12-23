@@ -1,6 +1,9 @@
 import { addProp, barrier, blocked, nearby } from '../world/space'
 import { depthOf, lotPoint } from '../world/frontage'
 import { changed, inside } from '../world/district'
+import { biome } from '../world/biome'
+import { footing } from './going'
+import { sunkId } from './shore'
 import { dark, nightOf } from './hours'
 import { worldRoll } from '../world/random'
 import {
@@ -81,7 +84,7 @@ function deadGone(g: Game) {
   const body = g.props.find((b) => b.id === `under-${area}-x0` && b.hp > 0)
   if (!body) return
   const d = distance(p, body)
-  if (d < 9 || d > 18 || !barrier(g, p, body, 'sight')) return
+  if (d < 9 || d > 18 || !barrier(g, p, body, 'look')) return
   record(g, id)
   body.hp = 0
   changed(g, body)
@@ -91,9 +94,38 @@ function deadGone(g: Game) {
   sound(g, a, '骨が鳴る', 14)
 }
 
+// 沈んだ家と杭のうち、いくつかの下には人がいる。近くを歩くと、泥から手が出る。
+const buried: Record<string, number> = { 沈んだ家: 0.4, 沈んだ杭: 0.12 }
+function grasp(g: Game) {
+  const p = g.player
+  if (p.floor || p.ride || !p.moving || footing(g) !== 'bog') return
+  for (const b of nearby(g, p, 4)) {
+    const odds = buried[b.name]
+    if (!odds || happened(g, b.id)) continue
+    record(g, b.id)
+    if (roll(g, b.id, 'mire') >= odds) continue
+    const toward = Math.atan2(p.y - b.y, p.x - b.x)
+    for (const turn of [0.5, -0.5, 1, -1, 1.6, -1.6]) {
+      const r = Math.max(b.w, b.h) / 2 + 0.6
+      const spot = {
+        x: b.x + Math.cos(toward + turn) * r,
+        y: b.y + Math.sin(toward + turn) * r,
+        floor: 0,
+      }
+      const d = distance(p, spot)
+      if (d < 1.3 || d > 4.5 || biome(spot.x, spot.y) !== 'bog' || blocked(g, spot, 0.35)) continue
+      const a = intruder(g, sunkId.slice(3) + b.id, '溺死者', spot)
+      a.combat = { quarry: p.id }
+      sound(g, a, '水しぶき', 8)
+      return
+    }
+  }
+}
+
 export function advanceHappenings(g: Game) {
   const p = g.player
   if (g.tick % 10) return
+  grasp(g)
   if (p.floor < 0) {
     if (g.tick % 30 === 0) deadGone(g)
     return

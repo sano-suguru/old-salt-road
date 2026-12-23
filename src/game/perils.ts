@@ -55,7 +55,7 @@ export function guarded(g: Game, except: string) {
 export const inhabited = (g: Game, house: string) =>
   residents(g).some((a) => houseOf(g, a)?.id === house)
 
-const unseen = (g: Game, p: Pos) => distance(g.player, p) > 20 || !!barrier(g, g.player, p, 'sight')
+const unseen = (g: Game, p: Pos) => distance(g.player, p) > 20 || !!barrier(g, g.player, p, 'look')
 function besiege(g: Game, a: Actor, h: House, night: number) {
   for (let i = 0, n = 0; i < 24 && n < 3; i++) {
     const dir = chance(g, h.id, 'siege-way', night * 24 + i) * Math.PI * 2
@@ -249,7 +249,7 @@ export function haunting(g: Game) {
     const to = { x: at.x + Math.cos(dir) * 17, y: at.y + Math.sin(dir) * 17, floor: 0 }
     if (blocked(g, to, 0.4) || inside(g, to) || hallowed(to) || water(to.x, to.y, g.template))
       continue
-    if (p.floor === 0 && !barrier(g, p, to, 'sight')) continue
+    if (p.floor === 0 && !barrier(g, p, to, 'look')) continue
     Object.assign(a, to, { home: to, angle: Math.atan2(at.y - to.y, at.x - to.x), habit: 'watch' })
     return
   }

@@ -62,9 +62,12 @@ test('寝具の頭上で屋根が落ち、死亡袋から手斧と資材を取�
     return state
   })
   await frame()
-  await expect(page.locator('#notice')).toHaveText('保存しました', { timeout: 30000 })
+  // 倒れた体を映す時間を過ぎると、次の弔い人を選ぶ画面になる。
+  await page.clock.fastForward(2500)
+  await page.clock.fastForward(2500)
+  await expect(page.locator('#menu h2')).toHaveText('次の弔い人')
   await act('従士')
-  await act('同じ世界に戻る')
+  await act('村へ向かう')
   await frame()
   await key('m')
   await photo('home')

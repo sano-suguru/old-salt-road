@@ -19,7 +19,11 @@ test('七街道の寄り道には徒歩なら通れる隙間か浅瀬があり�
     for (const end of [a!, b!]) {
       const post = nearby(g, end, 3).find((p) => p.id.startsWith(id) && p.id.endsWith('-sign'))!
       for (const key of ends)
-        expect(post.name).toContain(design.regions.find((r) => r.id === key)!.name + 'まで')
+        expect(post.name).toMatch(
+          new RegExp(design.regions.find((r) => r.id === key)!.name + 'へ(一息|半刻余り|一刻余り)'),
+        )
+      // 距離の数値は見せない。
+      expect(post.name).not.toMatch(/\d/)
       expect(post.name).toContain('徒歩')
     }
     const mid = at((a!.x + b!.x) / 2, (a!.y + b!.y) / 2)

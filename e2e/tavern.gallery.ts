@@ -161,18 +161,19 @@ test('車大工の案内で市場から南へ車を押し、道と地図を比�
   const ink = await page.locator('.map canvas').evaluate((c: HTMLCanvasElement) => {
     const ctx = c.getContext('2d')!
     const row = ctx.getImageData(755, 319, 50, 1).data
-    let brown = 0,
-      yellow = 0
-    for (let i = 0; i < row.length; i += 4) {
-      if (row[i] === 117 && row[i + 1] === 87 && row[i + 2] === 58) brown++
-      if (row[i] === 161 && row[i + 1] === 139 && row[i + 2] === 98) yellow++
+    const dark = Array.from({ length: 50 }, (_, i) => row[i * 4]! < 100)
+    return {
+      edge: dark.filter(Boolean).length,
+      bed: dark.lastIndexOf(true) - dark.indexOf(true),
+      light: Array.from({ length: 50 }, (_, i) => row[i * 4]!).filter((v) => v > 128 && v < 140)
+        .length,
     }
-    return { brown, yellow }
   })
-  // 街路を横切る一列。二本の縁と明るい地が、紙目を除いても見える。
+  // 街路を横切る一列。二本の濃い縁と、その間の明るい路面が紙目を除いても見える。
   console.log(before, stopped, ink)
-  expect(ink.brown).toBeGreaterThanOrEqual(4)
-  expect(ink.yellow).toBeGreaterThanOrEqual(12)
+  expect(ink.edge).toBeGreaterThanOrEqual(6)
+  expect(ink.bed).toBeGreaterThan(20)
+  expect(ink.light).toBeGreaterThanOrEqual(12)
   await page.keyboard.press('Escape')
   await go(1607, 'landing')
   const turn = async (angle: number) => {

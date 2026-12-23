@@ -160,7 +160,12 @@ const lowStones = new Set([
   '処刑台',
 ])
 export const waistHigh = (b: Prop) => b.kind === 'stone' && lowStones.has(b.name)
-type Mode = 'sight' | 'shot' | 'walk'
+// 目の高さまである家具と残骸。手や声は脇から届くが、向こう側の姿は隠れる。
+const tallMarks = new Set(['冷えた炉', '炉の煙突'])
+export const screens = (b: Prop) =>
+  b.kind === 'shelf' || b.kind === 'loom' || (b.kind === 'mark' && tallMarks.has(b.name))
+// sight は手や声の届く線、look は姿の見える線。
+type Mode = 'sight' | 'look' | 'shot' | 'walk'
 // 指定された開口の高さはcm単位。普通の石壁や低い窓に同じ扱いを広げない。
 export function lowPass(b: Prop) {
   return b.kind === 'stone' && b.name === '支柱の隙間' && (b.stage ?? 0) >= 45
@@ -184,12 +189,13 @@ export function solid(b: Prop, mode: Mode, crawl = false) {
     case 'facility':
       return mode === 'walk' && b.name === '水車' && b.w >= 1.25
     case 'shelf':
+    case 'loom':
+    case 'mark':
+      return mode === 'walk' || (mode === 'look' && screens(b))
     case 'crate':
     case 'well':
     case 'grave':
-    case 'loom':
     case 'hearth':
-    case 'mark':
       return mode === 'walk'
     default:
       return false
