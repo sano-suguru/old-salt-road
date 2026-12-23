@@ -107,8 +107,12 @@ export function subject(t: Prop | Actor) {
 
 // 一覧を開いている間も時刻は進む。燃焼中は予定時刻、止まった肉は残り時間を示す。
 function hearthStatus(g: Game, t: Prop) {
-  if (!t.fuel || t.fuel <= g.time)
-    return t.stage ? '　乾燥中断　火を起こしてあと' + Math.ceil(t.stage / 60) + '分' : ''
+  if (!t.fuel || t.fuel <= g.time) {
+    if (!t.stage) return ''
+    const seconds = Math.round(t.stage * 5) / 5
+    const left = seconds < 60 ? '1分未満' : Math.ceil(seconds / 60) + '分'
+    return '　乾燥中断　火を起こしてあと' + left
+  }
   const fire = '　火は' + clock(t.fuel) + 'まで'
   if (!t.stage || t.ready === undefined) return fire
   const ready = Math.round((t.ready + t.stage) * 5) / 5
