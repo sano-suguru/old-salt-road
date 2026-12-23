@@ -96,6 +96,12 @@ export function breakPart(g: Game, d: Prop, damage: number, source: Pos = g.play
   if (d.kind === 'door' || d.kind === 'wall') salvage(g, d, 'plank')
   sound(g, d, '板が割れる', 22)
 }
+// 08I。食事中の目標は動かない死体の位置。接触が途切れたら4秒数え直す。
+// 捜索は残し、戻る前に死後2時間を過ぎたら再び食事を始めない。
+export function leaveCorpse(a: Actor) {
+  if (a.combat?.feast && a.name === '食屍鬼' && a.target && distance(a, a.target) >= 1)
+    delete a.combat.feast
+}
 export function displace(g: Game, a: Player | Actor, dir: number, d: number) {
   const count = Math.ceil(d / 0.1)
   for (let i = 0; i < count; i++) {
@@ -109,6 +115,7 @@ export function displace(g: Game, a: Player | Actor, dir: number, d: number) {
       break
     move(g, a, next.x - a.x, next.y - a.y)
   }
+  if ('name' in a) leaveCorpse(a)
 }
 export function wound(g: Game, a: Actor, damage: number, source: Pos = g.player, shot = false) {
   if (a.hp <= 0) return

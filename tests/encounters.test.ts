@@ -452,6 +452,11 @@ test.each(['接触を保つ', '離れる', '離れて期限切れ'])(
     step(g, { ...input, x: 0, y: 0, push: true })
     expect(distance(ghoul, aim)).toBeCloseTo(0.8)
     expect(distance(ghoul, body) >= 1).toBe(away)
+    // 18。押した刻の保存にも、中断済みの食事時間を残さない。
+    if (away) expect(ghoul.combat?.feast).toBeUndefined()
+    else expect(ghoul.combat?.feast).toBe(102)
+    // 旧版で食事が残ったままの保存も比較する。
+    if (result === '離れて期限切れ') ghoul.combat!.feast = 102
     replay(g, (run) => {
       const eater = actor(run, ghoul.id)
       const corpse = actor(run, body.id)

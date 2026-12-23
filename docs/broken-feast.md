@@ -15,3 +15,13 @@
 
 - `docker-init -s -- pnpm queue --cpu test:quick tests/encounters.test.ts tests/game-clock.test.ts tests/crypt.test.ts tests/empty-trail.test.ts tests/bridgehead.test.ts tests/limits.test.ts`。墓地の当事者を抜き出した追加3件は変更前に2件失敗。変更後は既存分を含め63件を通過。
 - `docker-init -s -- pnpm queue --turns test:look feeding.gallery.ts`。全個体のいるChromiumでキーとマウスを操作。食事・押し返し・再開の3画面を撮影し、音が発生した刻と「左奥・骨を噛む」「足元・押し返す」「左手前・骨を噛む」の字幕を確認。食べ終わる刻と再開の一致はCPU試験で判定した。
+
+## 押した直後に保存する
+
+最初の修正では、次の思考より前に接触を検査していた。食べ終わる刻は合ったが、41刻に保存すると食事の残り102刻を一緒に書き出していた。18節で押し返しは個体移動の後に決まる。押し出す処理の終点でも接触を検査し、41刻の保存には食事の残り時間を含めないようにした。旧版でこの102刻を残した保存にも次の更新で同じ検査を行う。
+
+- [23刻、最初の食事](screenshots/grave-meal.webp)
+- [41刻、押し返して中断](screenshots/grave-push.webp)
+- [44刻、戻って食べ始める](screenshots/grave-again.webp)
+
+直後の保存条件を足すと再び2件失敗。修正後は9ファイル120件が成功。全個体を含めたブラウザで同じ3画面を再撮影し、41刻の食事時間が消え、44刻に120から始まることを検査した。

@@ -57,6 +57,7 @@ test('08I　石橋村の墓標の間で押し返し、食事を再開する音�
   await page.keyboard.press('Space')
   await frames(34)
   const push = await read('push')
+  expect(push.feast).toBeUndefined()
   expect(push.d).toBeGreaterThan(1)
   expect(push.caption).toBe('足元・押し返す')
   await frames(100)
