@@ -14,6 +14,7 @@ import {
   work,
   isBulky,
 } from '../game/items'
+import { liftGrams } from '../game/machinery'
 import { cargoError, outfit, transferPlan } from '../game/inventory'
 import { cargoLimits, crateSlots, defaultQuick, description, guardCost } from '../game/catalog'
 import { button, element, kg, panel, row } from './dom'
@@ -601,7 +602,9 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
             ? `${box.items.length} / ${limit.slots} 枠　${load} / ${kg(limit.grams)}`
             : box.kind === 'crate'
               ? `${box.items.length} / ${crateSlots} 枠　${load}`
-              : load,
+              : box.kind === 'facility' && box.name === '巻き上げ場'
+                ? `${load} / ${kg(liftGrams)}`
+                : load,
         )
         storage.list.append(...box.items.map(pack))
         if (!box.items.length) storage.list.append(element('p', '空'))

@@ -1,5 +1,13 @@
 import { description } from './catalog'
-import { motorPeriod, processTime, progressTicks } from './machinery'
+import {
+  facilities,
+  otherLanding,
+  liftSeconds,
+  liftGrams,
+  motorPeriod,
+  processTime,
+  progressTicks,
+} from './machinery'
 import { cordVersion, weatherVersion } from '../world/version'
 import { reserve, samePayment, type Cost, type Portion } from './inventory'
 import { clock, ticksPerHour, warningTicks, skyClock, interval } from './sky'
@@ -416,21 +424,22 @@ function machine(g: Game, p: Prop): Choice[] {
 }
 
 function hoist(g: Game, p: Prop): Choice[] {
-  const other = g.props.find(
-    (b) => b.kind === 'facility' && b.name === p.name && b.floor !== p.floor,
-  )
+  const other = otherLanding(g, p)
   if (!other) return [hint(g, '向こうの箱がない')]
   if (!p.stage && !other.stage)
     return [repair(g, p, '巻き上げ機を直す · 縄1 板2 釘4', 12, { rope: 1, plank: 2, nail: 4 })]
   if (p.ready || other.ready) return [hint(g, `運搬中 · ${duration(p.ready ?? other.ready!, g)}`)]
   const weight = mass(p.items)
+  const name = '向こうの箱に送る'
+  const reason = !weight
+    ? '箱が空だ'
+    : weight > liftGrams
+      ? `${weight / 1000} kg　上限を${(weight - liftGrams) / 1000} kg超える`
+      : ''
+  if (reason) return [{ name, reason, run: () => notify(g, reason) }]
   return [
-    choice(`向こうの箱に送る · ${(weight / 1000).toFixed(1)} / 40kg · 5分`, () => {
-      if (!weight || weight > 40000) {
-        notify(g, weight ? '40kgを超えている' : '箱が空だ')
-        return
-      }
-      p.ready = g.time + 300
+    choice(`${name} · ${weight / 1000} / ${liftGrams / 1000} kg · ${liftSeconds / 60}分`, () => {
+      p.ready = g.time + liftSeconds
       sound(g, p, '滑車', 8)
       notify(g, '箱が動き始めた')
     }),
@@ -722,17 +731,6 @@ export function actions(g: Game, p: Target): Option[] {
   )
 }
 
-// 常駐させる設備だけを拾い、毎tick全棟の壁を調べるのを避ける。
-const equipment = new WeakMap<Game, { length: number; facilities: Prop[] }>()
-function facilities(g: Game) {
-  let data = equipment.get(g)
-  if (!data || data.length !== g.props.length) {
-    data = { length: g.props.length, facilities: g.props.filter((b) => b.kind === 'facility') }
-    equipment.set(g, data)
-  }
-  return data.facilities
-}
-
 function forgeActive(g: Game, at = g.time) {
   const intake = facilities(g).find((b) => b.name === '取水板')
   return !!intake && blowing(intake, at)
@@ -782,7 +780,7 @@ function advanceMachines(g: Game) {
         break
       case '巻き上げ場':
         if (p.ready && g.time >= p.ready) {
-          const other = facilities(g).find((b) => b.name === p.name && b.floor !== p.floor)
+          const other = otherLanding(g, p)
           if (!other) break
           other.items.push(...p.items)
           p.items = []
