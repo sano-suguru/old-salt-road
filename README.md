@@ -1,6 +1,6 @@
 # 旧塩街道
 
-PCブラウザ向けのシングルプレイサバイバルゲームです。6地域を探索し、物資を集めて拠点を建築・修理できます。現在は開発版です。[検証状況とリリース条件](docs/acceptance.md)を確認できます。
+PCブラウザ向けのシングルプレイサバイバルゲームです。6地域を探索し、物資を集めて拠点を建築・修理できます。現在は開発版です。
 
 ![石橋村で給水する操作画面](docs/screenshots/well.png)
 
@@ -53,6 +53,5 @@ pnpm test:e2e
 
 `pnpm check` は型チェック、lint、フォーマット、Vitest を実行します。Playwright の初回実行前に `pnpm exec playwright install chromium` で Chromium をインストールしてください。既存の Chromium を使う場合は `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` を設定します。設定済みのクラウドでは追加のインストールは不要です。
 
-- [製品仕様](docs/spec.md)と[図版を含むPDF](docs/spec.pdf)で要件を確認できます。
-- [設定データと回帰テスト](docs/reference/README.md)で単位、乱数、AI、描画処理を確認できます。
+- [製品仕様](docs/spec.md)でゲームの設計意図、守るべき動作、設定データの単位を確認できます。
 - [テスト手順とリリース条件](docs/acceptance.md)で個別テスト、CI、負荷測定を再現できます。

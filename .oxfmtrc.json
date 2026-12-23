@@ -1,5 +1,5 @@
 {
   "semi": false,
   "singleQuote": true,
-  "ignorePatterns": ["docs/spec.md", "pnpm-lock.yaml"]
+  "ignorePatterns": ["pnpm-lock.yaml"]
 }
