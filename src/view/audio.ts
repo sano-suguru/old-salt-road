@@ -256,8 +256,8 @@ export function listen(
   return mixSound(g, angle, effects, ambient, warningsOnly ? 'danger' : 'all')
 }
 
-export function restoreAudio(g: Game, angle: number) {
-  mixSound(g, angle, 0, 0, 'restore')
+export function restoreAudio(g: Game, angle: number, mode: 'restore' | 'respawn' = 'restore') {
+  mixSound(g, angle, 0, 0, mode)
 }
 
 function mixSound(
@@ -265,13 +265,15 @@ function mixSound(
   angle: number,
   effects: number,
   ambient: number,
-  mode: 'all' | 'danger' | 'restore',
+  mode: 'all' | 'danger' | 'restore' | 'respawn',
 ): string {
-  const loading = world !== g
+  const loading = world !== g || mode === 'respawn'
   if (loading) {
     engine?.voices.clear()
     world = g
-    seen = new WeakSet()
+    // 再出発は同じ世界で聞き手が替わる。倒れた刻までの音を鳴らさず、
+    // 現在も続く構えだけを、新しい位置で聞こえるか調べ直す。
+    seen = mode === 'respawn' ? new WeakSet(g.noises) : new WeakSet()
     captions = []
   }
   silent = false

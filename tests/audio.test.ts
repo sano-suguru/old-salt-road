@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { footing, listen, silence } from '../src/view/audio'
+import { footing, listen, restoreAudio, silence } from '../src/view/audio'
 import { savedVillage } from './saveFixture'
 import { sound } from '../src/game/model'
 
@@ -26,6 +26,53 @@ it('20A 消音中も翼と蹄の方向を残す。雨、足音、死者の群れ
   expect(listen(g, 30, 0, 0)).toBe('左奥・翼をたたむ')
   g.tick = 49
   expect(listen(g, 30, 0, 0)).toBe('')
+})
+
+it('11・20A 再出発では死亡前の字幕と未再生の一打を持ち越さない。新しい音は同じ刻でも聞く', () => {
+  const g = savedVillage()
+  g.player.x += 45
+  sound(g, g.player, '屋根が落ちる', 22)
+  expect(listen(g, 30, 0, 0)).toContain('屋根が落ちる')
+  silence()
+  sound(g, { ...g.spawn, x: g.spawn.x + 2 }, '小鐘', 32)
+  const history = structuredClone(g.noises)
+  // 倒れた後にすぐ選び直す場合と、死亡時の自動保存を読み直した場合。
+  for (const copy of [g, structuredClone(g)]) {
+    if (copy !== g) restoreAudio(copy, 30)
+    copy.player = { ...copy.player, ...copy.spawn }
+    restoreAudio(copy, 30, 'respawn')
+    expect(listen(copy, 30, 0, 0)).toBe('')
+    expect(copy.noises).toEqual(history)
+    sound(copy, { ...copy.spawn, x: copy.spawn.x - 2 }, '小鐘', 32)
+    expect(listen(copy, 30, 0, 0)).toBe('左奥・小鐘')
+    silence()
+    expect(listen(copy, 30, 0, 0)).toBe('左奥・小鐘')
+  }
+})
+
+it('11・26A 帰還先で聞こえる降下予告だけを残し、敵が構えを解けば消す', () => {
+  const g = savedVillage()
+  g.player.x += 50
+  const wing = (x: number, id: string) => ({
+    ...g.actors[0]!,
+    x,
+    id,
+    hp: 200,
+    z: 6,
+    windup: 17,
+    name: 'ワイバーン',
+    combat: { flight: { phase: 'warn' as const, route: 2, progress: 0, attack: 0 } },
+  })
+  const near = wing(g.spawn.x - 14, 'near')
+  g.actors = [near, wing(g.player.x + 14, 'far')]
+  g.tick = 31
+  expect(listen(g, 30, 0, 0, true)).toBe('右手前・翼をたたむ')
+  g.player = { ...g.player, ...g.spawn }
+  restoreAudio(g, 30, 'respawn')
+  expect(listen(g, 30, 0, 0, true)).toBe('左奥・翼をたたむ')
+  near.windup = 0
+  expect(listen(g, 30, 0, 0)).toBe('')
+  expect(g.noises).toEqual([])
 })
 
 it('08E 石壁越しの羽音は地上だけに届き、真上からの予告を足元と取り違えない', () => {
