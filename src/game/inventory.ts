@@ -254,7 +254,13 @@ export function transfer(
       h: 0.35,
       items: storage,
     })
-  notify(g, label(original.item) + '×' + n + (depositing ? 'を置いた' : 'を取った'))
+  notify(
+    g,
+    label(original.item) +
+      '×' +
+      n +
+      (!depositing ? 'を取った' : container ? 'を預けた' : 'を置いた'),
+  )
 }
 
 export function outfit(g: Game, id: string, rotate = false) {

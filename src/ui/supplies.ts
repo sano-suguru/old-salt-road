@@ -6,7 +6,7 @@ import { usable } from '../game/inventory'
 export function supplyNote(g: Game, s?: Stack) {
   if (!s) return '未携行'
   if (s.water !== undefined) return !s.water ? '空' : s.dirty ? '汚水' : s.water + '口'
-  if (s.wear >= 0) return '残' + s.wear
+  if (s.wear >= 0) return s.wear ? '残' + s.wear : '破損'
   const food = description(s.item).food
   if (!food && s.item !== 'bandage' && s.item !== 'clean') return ''
   let count = 0

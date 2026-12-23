@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest'
 import { stack } from '../src/game/catalog'
 import { valley518 } from './valleyFixture'
-import { start, step } from '../src/game/simulation'
-import { distance, pos, type Game, type Prop } from '../src/game/model'
+import { start, step, type Controls } from '../src/game/simulation'
+import { distance, pos, type Game, type Job, type Prop } from '../src/game/model'
 import { parse } from '../src/save/check'
 import { wound, breakPart, projectiles } from '../src/game/strikes'
 import { openGround, raycast } from '../src/game/airspace'
@@ -10,14 +10,14 @@ import { at } from '../src/world/terrain'
 import { addProp } from '../src/world/space'
 
 const world = valley518()
-function setup(x = 1480, y = 380, hour = 15) {
-  const g = start(structuredClone(world), 518, '従士')
+function setup(x = 1480, y = 380, hour = 15, job: Job = '従士') {
+  const g = start(structuredClone(world), 518, job)
   Object.assign(g.player, { x, y })
   g.time = 3600 * hour
   return g
 }
 const actor = (g: Game, id = 'm12') => g.actors.find((a) => a.id === id)!
-function advance(g: Game, n: number) {
+function advance(g: Game, n: number, input?: Partial<Controls>) {
   for (let i = 0; i < n; i++) {
     step(g, {
       x: 0,
@@ -27,6 +27,7 @@ function advance(g: Game, n: number) {
       guard: false,
       push: false,
       run: false,
+      ...input,
     })
   }
 }
@@ -104,6 +105,66 @@ test('14mを42tickで降下。着地前の保存からも一撃で止まり90tic
     advance(run, 1)
     expect(w.z).toBeGreaterThan(0)
   }
+})
+test('18　接触より一刻早い撃墜なら無傷、同じ刻なら翼を仕留めても降下を受ける', () => {
+  const g = setup(1494, 373.8)
+  actor(g).hp = 32
+  advance(g, 99)
+  // 北から来る翼に片手剣の振り始めを当てる。
+  const swing = { attack: true, aim: at(1497, 369.8) }
+  const early = parse(JSON.stringify(g))
+  advance(early, 1, swing)
+  advance(early, 7)
+  expect(actor(early).hp).toBe(0)
+  advance(early, 4)
+  expect(early.player.hp).toBe(100)
+
+  advance(g, 1)
+  advance(g, 1, swing)
+  advance(g, 6)
+  expect(g.player.windup).toBe(1)
+  expect(actor(g).combat?.flight?.phase).toBe('dive')
+  expect(g.player.hp).toBe(100)
+  const saved = JSON.stringify(g)
+  for (const run of [g, parse(saved)]) {
+    advance(run, 1)
+    expect(actor(run).hp).toBe(0)
+    expect(run.player.hp).toBe(69)
+    advance(run, 4)
+    expect(run.noises.filter((n) => n.name === '負傷')).toHaveLength(1)
+  }
+  const fatal = parse(saved)
+  fatal.player.hp = 31
+  advance(fatal, 1)
+  expect([fatal.player.hp, actor(fatal).hp]).toEqual([0, 0])
+  const resumed = parse(JSON.stringify(fatal))
+  advance(resumed, 1)
+  expect(resumed.props.filter((b) => b.name === '死亡袋')).toHaveLength(1)
+})
+test('18　弓兵が降下と同時に放つ矢も相打ちになる', () => {
+  const g = setup(1494, 373.8, 15, '弓兵')
+  actor(g).hp = 1
+  const draw = { guard: true, aim: at(1494, 371) }
+  advance(g, 107, draw)
+  expect(g.player.hp).toBe(100)
+  advance(g, 1, { ...draw, attack: true })
+  expect(actor(g).hp).toBe(0)
+  expect(g.player.hp).toBe(66)
+})
+test('18　西門のガーゴイルも剣が当たった刻の滑空で一度だけ傷を負わせる', () => {
+  const g = setup(1466, 1531, 20)
+  const a = actor(g, 'm13')
+  a.hp = 1
+  advance(g, 36)
+  advance(g, 1, { attack: true, aim: at(1469, 1528) })
+  advance(g, 6)
+  expect(a.combat?.flight?.phase).toBe('dive')
+  expect(g.player.hp).toBe(100)
+  advance(g, 1)
+  expect(a.hp).toBe(0)
+  expect(g.player.hp).toBe(85)
+  advance(g, 4)
+  expect(g.noises.filter((n) => n.name === '負傷')).toHaveLength(1)
 })
 test('天候と時刻、巡航途中の雨、離れた区画の休止と復帰', () => {
   const g = setup(1480, 380, 14)

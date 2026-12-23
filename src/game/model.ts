@@ -215,12 +215,18 @@ export function notify(g: Game, message: string, ticks = 90) {
   g.until = g.tick + ticks
 }
 // 発声後、同じ固定更新の打撃で構えが消えたり位置が動いたりする。音の履歴には参照を保存しない。
+// 格子越しの音と読込前の履歴には、地面を打った瞬間の飛沫を付けない。
+const sources = new WeakSet<Noise>()
+export function directSound(n: Noise) {
+  return sources.has(n)
+}
 const callers = new WeakMap<Noise, Actor>()
 export function caller(n: Noise) {
   return callers.get(n)
 }
 export function sound(g: Game, p: Pos | Actor, name: string, radius: number) {
   const n = { ...pos(p), tick: g.tick, name, radius }
+  sources.add(n)
   g.noises.push(n)
   const other = throughGrate(g, n)
   if (other) g.noises.push(other)
@@ -228,6 +234,7 @@ export function sound(g: Game, p: Pos | Actor, name: string, radius: number) {
     callers.set(n, p)
     if (other) callers.set(other, p)
   }
+  return n
 }
 export function uid(g: Game) {
   return 'new-' + ++g.serial
