@@ -17,6 +17,8 @@ test('施療棟で休み、4回の更新が一画面に重なっても前庭と�
   await page.goto('/')
   const audio = await page.evaluateHandle(async () => {
     const { record, encode } = await import('../e2e/record.ts')
+    const { loadRecordings } = await import('../src/view/samples.ts')
+    if (!(await loadRecordings())) throw Error('録音を読めない')
     const rec = record(3.2)
     rec.ctx.resume = () => Promise.resolve()
     return { ...rec, encode }
@@ -86,7 +88,8 @@ test('施療棟で休み、4回の更新が一画面に重なっても前庭と�
   }, audio)
   const bytes = Buffer.from(pcm, 'base64')
   await writeFile(info.outputPath('vespers.pcm'), bytes)
-  // 二打目には一打目の低い余韻も重なる。主音を別々に拾い、同じ鐘が二度鳴っても見抜く。
+  // 二打目には一打目の低い余韻も重なる。二つの録音の強い部分音（293 Hz、3055 Hz）を別々に拾い、
+  // 同じ鐘が二度鳴っても見抜く。
   const samples = new Int16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 2)
   const level = (from: number, hz: number, channel: number) => {
     let x = 0,
@@ -101,8 +104,8 @@ test('施療棟で休み、4回の更新が一画面に重なっても前庭と�
     return Math.hypot(x, y) / 12000
   }
   for (const [from, base, other] of [
-    [0.2, 219, 522],
-    [1.2, 522, 219],
+    [0.2, 292.5, 3054.5],
+    [1.2, 3054.5, 292.5],
   ] as const) {
     const left = level(from, base, 0)
     const right = level(from, base, 1)

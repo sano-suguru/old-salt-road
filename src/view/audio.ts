@@ -9,9 +9,13 @@ import { caller, distance, type Actor, type Game, type Noise } from '../game/mod
 import { shallows } from '../game/shore'
 import { attackVoice } from '../game/combat'
 import { covered } from '../world/rain'
-import { nearby } from '../world/space'
+import { inside, nearby } from '../world/space'
+import { roads } from '../world/district'
 import { bearing } from './direction'
+import { ambience, distantObject, echo, hunted, place, scene } from './ambience'
+import { loadRecordings, recordings } from './samples'
 import { weatherBed, playEffect, Voices } from './sound'
+import type { Footing } from './voicing'
 
 function mixer() {
   const context = new AudioContext()
@@ -22,9 +26,46 @@ function mixer() {
   limiter.ratio.value = 8
   effects.connect(limiter)
   ambient.connect(limiter)
-  limiter.connect(context.destination)
+  // 圧縮が追いつかない打音の頭だけを丸め、出力が振り切れて割れるのを防ぐ。
+  const ceiling = context.createWaveShaper()
+  ceiling.curve = Float32Array.from({ length: 1025 }, (_, i) => {
+    const x = i / 512 - 1
+    const over = Math.abs(x) - 0.7
+    return over < 0 ? x : Math.sign(x) * (0.7 + 0.28 * Math.tanh(over / 0.28))
+  })
+  limiter.connect(ceiling).connect(context.destination)
   effects.gain.value = 0
   ambient.gain.value = 0
+  // 残響は効果音の音量より手前に置き、消音した時に余韻だけが残らないようにする。
+  const stage = context.createGain()
+  // 三体に襲われても圧縮で予告が潰れない余裕を残す。
+  stage.gain.value = 0.8
+  stage.connect(effects)
+  function reverberate(seconds: number, dark: number) {
+    const buffer = echo(context, seconds, dark)
+    const wet = context.createGain()
+    wet.gain.value = 0
+    wet.connect(effects)
+    let reverb: ConvolverNode | undefined
+    // 畳み込みは入力を止めても余韻を出し続ける。世界を読み直した時は作り直して消す。
+    function renew() {
+      if (reverb) {
+        stage.disconnect(reverb)
+        reverb.disconnect()
+      }
+      reverb = context.createConvolver()
+      reverb.buffer = buffer
+      stage.connect(reverb).connect(wet)
+    }
+    renew()
+    return { gain: wet.gain, renew }
+  }
+  const chamber = reverberate(0.55, 0.7)
+  const hall = reverberate(2.3, 0.4)
+  const beds = ambience(context, ambient)
+  const synthetic = context.createGain()
+  synthetic.gain.value = 0
+  synthetic.connect(ambient)
   const wind = weatherBed(context)
   const air = context.createBiquadFilter()
   air.type = 'lowpass'
@@ -36,10 +77,23 @@ function mixer() {
   gust.connect(drift).connect(air.frequency)
   gust.start()
   drift.connect(wind.detune)
-  wind.connect(air).connect(ambient)
+  wind.connect(air).connect(synthetic)
   wind.start()
-  const listener = { x: 0, y: 0, angle: 0, floor: 0, sheltered: false, inspectAt: 0 }
-  return { context, effects, ambient, air, listener, voices: new Voices() }
+  const listener = {
+    x: 0,
+    y: 0,
+    angle: 0,
+    floor: 0,
+    sheltered: false,
+    chased: false,
+    place: 'open' as ReturnType<typeof place>,
+    inspectAt: 0,
+  }
+  // prettier-ignore
+  return {
+    context, effects, stage, ambient, synthetic, beds, chamber, hall, air, listener,
+    voices: new Voices(),
+  }
 }
 let engine: ReturnType<typeof mixer> | undefined
 let world: Game | undefined
@@ -103,6 +157,7 @@ let silent = true
 export function unlock() {
   try {
     engine ??= mixer()
+    void loadRecordings()
     if (engine.context.state === 'suspended') void engine.context.resume().catch(() => {})
   } catch {
     // 音声出力が使えない機器でもシミュレーションと字幕を残す。
@@ -136,6 +191,31 @@ function adjust(param: AudioParam, target: number, at: number) {
 }
 
 export { footing }
+
+// 足音だけに使う細かい材質。道から外れた土は草地で、藁の荷のそばには藁が散る。
+function ground(g: Game, n: Noise): Footing {
+  const base = footing(g, n)
+  if (base !== 'earth' || inside(g, n)) return base
+  if (nearby(g, n, 1.3).some((b) => b.hp && /藁|干し草/.test(b.name))) return 'straw'
+  const trodden = roads(g, n.x, n.y, 3).some(({ points, i, cart }) => {
+    const a = points[i - 1]!,
+      b = points[i]!
+    const dx = b.x - a.x,
+      dy = b.y - a.y
+    const t = ((n.x - a.x) * dx + (n.y - a.y) * dy) / (dx * dx + dy * dy || 1)
+    const s = Math.max(0, Math.min(1, t))
+    return Math.hypot(n.x - a.x - dx * s, n.y - a.y - dy * s) < (cart ? 1.6 : 1.1)
+  })
+  return trodden || place(g) === 'town' ? 'earth' : 'grass'
+}
+
+// 個体ごとに声の高さを変え、同じ種別が並んでも別の口から聞こえるようにする。
+function timbre(a: Actor | undefined) {
+  if (!a) return 1
+  let n = 7
+  for (let i = 0; i < a.id.length; i++) n = (n * 31 + a.id.charCodeAt(i)) % 1009
+  return 0.94 + (n / 1009) * 0.12
+}
 
 function volumeAt(g: Game, n: Noise) {
   // 上空からの翼の音は低い地上の壁を越える。地下へは届かせない。
@@ -263,7 +343,11 @@ function mixSound(
 ): string {
   const loading = world !== g || mode === 'respawn'
   if (loading) {
-    engine?.voices.clear()
+    if (engine) {
+      engine.voices.clear()
+      engine.chamber.renew()
+      engine.hall.renew()
+    }
     world = g
     // 再出発は同じ世界で聞き手が替わる。続く構えは新しい位置で調べ直す。
     seen = new WeakSet()
@@ -342,6 +426,8 @@ function mixSound(
     // 自作の屋根や軒下も雨の遮蔽に含む。同じ場所で屋根が落ちたら再検査する。
     if (loading || moved || listener.inspectAt <= g.tick) {
       listener.sheltered = covered(g, g.player)
+      listener.place = place(g)
+      listener.chased = hunted(g)
       listener.inspectAt = g.tick + 3
     }
     if (listener.angle !== angle || moved) {
@@ -357,7 +443,18 @@ function mixSound(
     adjust(engine.effects.gain, effects, at)
     const roofRain = rain && sheltered && !g.player.floor
     const bed = roofRain ? 0.112 : sheltered ? 0.075 : rain ? 0.19 : 0.16
-    adjust(engine.ambient.gain, ambient * (bed + wind * 0.19) * (alert && effects ? 0.47 : 1), at)
+    adjust(engine.ambient.gain, ambient * (alert && effects ? 0.47 : 1), at)
+    const { place: here, chased } = listener
+    adjust(engine.chamber.gain, here === 'inside' ? 0.22 : here === 'under' ? 0.1 : 0, at)
+    // 屋外では反射を足さず、中断した攻撃の余韻を残さない。
+    adjust(engine.hall.gain, here === 'under' ? 0.34 : here === 'inside' ? 0.03 : 0, at)
+    const bank = recordings()
+    adjust(engine.synthetic.gain, bank ? 0 : bed + wind * 0.19, at)
+    if (bank && ambient > 0) {
+      engine.beds.blend(bank, scene(g, here, sheltered, chased), at)
+      const event = alert ? undefined : distantObject(g, here, chased, previousTick)
+      if (event && !loading) engine.beds.strike(bank, event)
+    }
     adjust(
       air.frequency,
       (roofRain ? 610 : sheltered ? 225 : rain ? 2900 : g.weather === '霧' ? 285 : 430) +
@@ -368,7 +465,7 @@ function mixSound(
   if (incoming.length) {
     // 大勢の死者が同時に動いても降下予告と蹄の音を先に鳴らす。
     if (engine && effects > 0) {
-      const { voices, context, effects: bus } = engine
+      const { voices, context, stage: bus } = engine
       let played = 0
       const crowd = crowded ? new Set<string>() : undefined
       for (const cue of incoming) {
@@ -378,7 +475,9 @@ function mixSound(
         const { pan, word } = direction(g, n, angle)
         if (crowd?.has(word)) continue
         crowd?.add(word)
-        const volume = alert && !cue.priority ? cue.level * 0.38 : cue.level
+        // 自分の足音は距離で弱まらない。忍び足、歩き、駆け足の違いを半径から取る。
+        const own = ownStep(n.name) ? Math.min(0.8, 0.28 + n.radius * 0.05) : 1
+        const volume = cue.level * own * (alert && !cue.priority ? 0.38 : 1)
         voices.play(context.currentTime, cue.walker ? -1 : cue.priority, volume, () => {
           const voice = playEffect(
             context,
@@ -386,9 +485,10 @@ function mixSound(
             n.name,
             pan,
             volume,
-            n.name === '足音' || cue.walker ? footing(g, n) : undefined,
+            n.name === '足音' || cue.walker ? ground(g, n) : undefined,
             ownStep(n.name) || cue.walker ? Math.sin(n.tick * 2.39) : 0,
             cue.muffled,
+            timbre(cue.actor ?? cue.walker),
           )
           // 正常に打ち終えた後の余韻は残し、予備中に倒れた個体の次の一打は止める。
           const actor = cue.actor

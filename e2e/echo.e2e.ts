@@ -49,6 +49,8 @@ test('砦で降下予告中に振り向くと羽音の左右が字幕ととも�
   await click('再開')
   const at = await page.evaluate(async () => {
     const { step } = await import('../src/game/simulation.ts')
+    const { loadRecordings } = await import('../src/view/samples.ts')
+    if (!(await loadRecordings())) throw Error('録音を読めない')
     const g = window.road
     Object.assign(g.player, { x: 1480, y: 380 })
     g.time = 15 * 3600
@@ -130,6 +132,8 @@ test('人型四種と怪物十二種の予告音を録音し、消音中の方�
   const results = await page.evaluate(async (names) => {
     const { attackVoice } = await import('../src/game/combat.ts')
     const { playEffect } = await import('../src/view/sound.ts')
+    const { loadRecordings } = await import('../src/view/samples.ts')
+    if (!(await loadRecordings())) throw Error('録音を読めない')
     const { listen } = await import('../src/view/audio.ts')
     const { savedVillage } = await import('../tests/saveFixture.ts')
     // 1回の合成で音ごとに別チャンネルへ送り、風音用のバッファも使い回す。
