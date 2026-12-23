@@ -21,10 +21,10 @@ test('再試行で村へ着き、次の枠で二度失敗しても元の旅を�
     await click('世界を選ぶ')
     await click('新しい世界を作る')
     await page.getByLabel('シード').fill(seed)
-    await click('石橋村へ')
+    await click('アルブルック村へ')
   }
   await create('518')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 25000 })
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 25000 })
   await page.keyboard.press('Escape')
   await click('保存してタイトルへ')
   await create('504')

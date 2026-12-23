@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 import { test } from './turn'
 import { writeFile } from 'node:fs/promises'
 
-test('石橋村と町の道端の人数、荷車の両脇を通る足音', async ({ page }, info) => {
+test('アルブルック村と町の道端の人数、荷車の両脇を通る足音', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const result = await page.evaluate(async () => {
     const { generate } = await import('../src/world/land.ts')
@@ -33,7 +33,7 @@ test('石橋村と町の道端の人数、荷車の両脇を通る足音', async
     Object.assign(g.player, { x: 310.14, y: 1508.83, angle: Math.PI })
     draw(g, { x: 304.14, y: 1508.83, k: 24, angle: 30, low: false, alpha: 0, reveal: true })
     photos.push({ name: 'west', image: canvas.toDataURL().split(',')[1]! })
-    // 市壁の町の西。荷車前の同じ40 mを、走る場合と反対の路肩で歩く場合で比べる。
+    // ローデンの町の西。荷車前の同じ40 mを、走る場合と反対の路肩で歩く場合で比べる。
     const mark = land.props.find((q) => q.id === 'road-DE-8-trace')!
     for (const run of [false, true]) {
       const world = start(structuredClone(land), 518, '従士')

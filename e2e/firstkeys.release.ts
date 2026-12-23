@@ -27,7 +27,7 @@ test('一歩目と持ち物を順に覚え、同じ世界を読み直しても�
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
-  await click('石橋村へ')
+  await click('アルブルック村へ')
   await expect(hud).toBeVisible({ timeout: 60000 })
   const start = await see('start')
   await page.keyboard.down('a')

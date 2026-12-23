@@ -99,7 +99,7 @@ function stock(g: Land, area: string, seed: number, box: Prop) {
   }
 }
 
-// 止血用の布は手前。作業の道具を一つだけ奥へ回し、銅山と水門の
+// 止血用の布は手前。作業の道具を一つだけ奥へ回し、クプファー鉱山と水門の
 // 修理に使う金槌と縄は今までの箱とIDを保つ。新しい一束は奥の積荷と重ねない。
 function kits(cache: Prop, store: Prop, spec: Store) {
   for (const [slot, item] of ['clean', 'mallet', 'rope'].entries()) {
@@ -193,7 +193,7 @@ export function cellars(land: Land, area: string, center: Pos, seed: number, cac
       cover('salt', '麻袋の山', -1, -1.98, 2.6, 1.03)
       cover('kegs', '荷樽の列', 0.78, 2.31, 3.1, 1.17)
       cover('pier', '麻袋の山', 9.2, 2.35, 3.1, 1.62)
-      trace('seal', '割れた封蝋に塩がこびりついている', -2.9, -1.25)
+      trace('seal', '割れた封蝋に、指の跡が残っている。蝋にしては柔らかい', -2.9, -1.25)
       trace('spill', '樽から漏れた酒の染みが黒ずんでいる', -8.4, -1.07)
       store('荷樽', 9, -4)
       break

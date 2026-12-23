@@ -17,8 +17,8 @@ test('施療棟の簡易寝台で眠り、横向きに移してもう一度休�
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('522')
   await click('修道騎士')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 60000 })
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
   const original = await page.evaluateHandle(() => {
     Object.assign(window.road.player, { x: 602.2, y: 1501 })

@@ -11,8 +11,8 @@ async function begin(page: Page) {
   await choice(page, '世界を選ぶ').click()
   await choice(page, '新しい世界を作る').click()
   await page.getByLabel('シード').fill('518')
-  await choice(page, '石橋村へ').click()
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 65000 })
+  await choice(page, 'アルブルック村へ').click()
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 65000 })
   await page.keyboard.press('Escape')
 }
 

@@ -21,7 +21,7 @@ function setup(name: string) {
 }
 
 test('同じ重量の足元のパンを別の袋で渡さない。選び直せば成立し、保存しても一度だけ', () => {
-  const { g, a, offer, drop } = setup('渡守')
+  const { g, a, offer, drop } = setup('マティス')
   const first = drop('left', 'bread')
   const shown = offer()
   // 足元の同じ一食を拾って置き直す。袋のIDだけが変わる。
@@ -44,7 +44,7 @@ test('同じ重量の足元のパンを別の袋で渡さない。選び直せ�
 })
 
 test('同じ袋と同じ期限でも、別の束を渡さない', () => {
-  const { g, a, offer, drop } = setup('渡守')
+  const { g, a, offer, drop } = setup('マティス')
   const bag = drop('first', 'bread')
   const shown = offer()
   bag.items = [stack('second', 'bread', 1, g.time)]
@@ -55,7 +55,7 @@ test('同じ袋と同じ期限でも、別の束を渡さない', () => {
 })
 
 test('板の受け渡しで同じ三枚でも各束の枚数が変わったら車輪を受け取らない', () => {
-  const { g, a, offer, drop } = setup('車大工')
+  const { g, a, offer, drop } = setup('ベルタ')
   const left = drop('left', 'plank', 2).items[0]!
   const right = drop('right', 'plank').items[0]!
   const shown = offer()
@@ -71,7 +71,7 @@ test('板の受け渡しで同じ三枚でも各束の枚数が変わったら�
 })
 
 test('焼き魚の同じ束で一尾が期限を迎えても、新しい一尾を勝手に渡さない', () => {
-  const { g, a, offer } = setup('炭焼き')
+  const { g, a, offer } = setup('ヨースト')
   const fish = { ...stack('fish', 'cooked', 2), expires: [g.time + 1, g.time + 30] }
   g.player.items.push(fish)
   const shown = offer()
@@ -86,7 +86,7 @@ test('焼き魚の同じ束で一尾が期限を迎えても、新しい一尾�
 })
 
 test('使わない予備が傷んでも渡すパンが変わらなければ交換できる', () => {
-  const { g, a, offer } = setup('渡守')
+  const { g, a, offer } = setup('マティス')
   const bread = stack('bread', 'bread')
   const roast = { ...stack('roast', 'roast'), expires: [g.time + 1] }
   g.player.items.push(bread, roast)
@@ -105,7 +105,7 @@ for (const [meal, item, ticks] of [
   ['パン', 'flour', 240],
 ] as const)
   test('「' + meal + '」を選ぶ間に足元の食材が傷んだら選び直す', () => {
-    const { g, drop } = setup('渡守')
+    const { g, drop } = setup('マティス')
     const h: Prop = {
       ...g.spawn,
       id: 'oven',

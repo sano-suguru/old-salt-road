@@ -142,7 +142,7 @@ test('正面から走り込む二人が同じtickで踏み込んでも重なら�
 
 test('異種と居合わせても、人型は手前の怪物を飛ばして住民を狙う', () => {
   const a = foe('a1', '元衛兵', 4)
-  const resident = foe('b', '炭焼き', 1)
+  const resident = foe('b', 'ヨースト', 1)
   const horse = foe('m2', '首のない軍馬', 2.5)
   const g = room(a, resident, horse)
   for (let i = 0; i < 6; i++) step(g, input)

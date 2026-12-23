@@ -29,7 +29,7 @@ test('剣と降下が重なる直前に保存しても双方が一度ずつ負�
   await page.getByLabel('シード').fill('518')
   await click('従士')
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
-  await click('石橋村へ')
+  await click('アルブルック村へ')
   await hud()
   const g = await save()
   expect(g.tick).toBe(0)

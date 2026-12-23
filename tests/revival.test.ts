@@ -9,7 +9,7 @@ import { parse } from '../src/save/check'
 import { reach } from '../src/ui/interact'
 import { addProp, blocked } from '../src/world/space'
 import { at } from '../src/world/terrain'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 function walk(g: Game, x = 0, y = 0) {
   step(g, { attack: false, run: false, guard: false, push: false, aim: g.spawn, x, y })
@@ -22,7 +22,7 @@ function bleed(g: Game) {
 const site = (x: number, y: number) => at(2494.5 + x, 516.5 + y)
 const bags = (g: Game) => g.props.filter((b) => b.name === '死亡袋' && b.hp > 0)
 
-test('銅山の支柱の隙間は、人が抜けられる退路に数えない', () => {
+test('クプファー鉱山の支柱の隙間は、人が抜けられる退路に数えない', () => {
   const g = start(valley518(), 518, '工兵')
   g.actors = []
   swap(g)

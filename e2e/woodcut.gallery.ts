@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('石橋村のタイトルを描いて、設定と世界の選択から戻る', async ({ page }, info) => {
+test('アルブルック村のタイトルを描いて、設定と世界の選択から戻る', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.addInitScript(() => {
     const fill: typeof CanvasRenderingContext2D.prototype.fillRect = Reflect.get(

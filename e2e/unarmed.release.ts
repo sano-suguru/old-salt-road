@@ -29,7 +29,7 @@ test('空の手で井戸から農家へ歩き、袋を持たずに小刀を取�
   await page.getByLabel('シード').fill('0')
   await click('弓兵')
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
-  await click('石橋村へ')
+  await click('アルブルック村へ')
   await expect(page.locator('#hud')).toBeVisible({ timeout: 60000 })
   // 支給の小刀と革袋を含めて、最初の一歩の前に持ち物から全部置く。
   await key('Tab')

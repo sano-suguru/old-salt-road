@@ -11,9 +11,9 @@ import { barrier, blocked, move, nearby, intercept } from '../src/world/space'
 import { pick } from '../src/view/aim'
 import { projection } from '../src/view/projection'
 import { screen } from '../src/view/pixels'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
-test('谷底から砦まで上り、銅山へ下る。橋と集落は水平で地下へ高度を持ち込まない', () => {
+test('谷底から砦まで上り、クプファー鉱山へ下る。橋と集落は水平で地下へ高度を持ち込まない', () => {
   const g = valley518()
   expect(['D', 'A', 'B', 'C', 'F', 'E'].map((id) => altitude(g, centre(id)))).toEqual([
     0, 7, 19.4, 10, 0, 0,

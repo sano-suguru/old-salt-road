@@ -71,7 +71,7 @@ export function month() {
   const weather = new Set<string>()
   let apples = 0
   for (let day = 1; day <= 30; day++) {
-    const traders = g.actors.filter((a) => ['渡守', '車大工', '炭焼き'].includes(a.name))
+    const traders = g.actors.filter((a) => ['マティス', 'ベルタ', 'ヨースト'].includes(a.name))
     if (day === 10) {
       expect(traders).toHaveLength(3)
       for (const a of traders) a.hp = 0

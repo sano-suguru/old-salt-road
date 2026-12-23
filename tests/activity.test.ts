@@ -50,7 +50,7 @@ test('退出90tick、半径72mと灯りを見る12mへの再進入は境界を�
 test('待機・住民の帰宅・別階の鐘と帰還・接近中の復帰は、毎tickの候補再構築と一致', () => {
   const local = actor('dead-1', 30),
     distant = actor('dead-2', 120, '元衛兵', -1)
-  const resident = actor('work', 110, '車大工')
+  const resident = actor('work', 110, 'ベルタ')
   const g = setup(local, distant, resident, actor('moving', 90, '兎'))
   const reference = structuredClone(g)
   for (let i = 0; i < 680; i++) {
@@ -127,7 +127,7 @@ test('別階では目撃地点への経路を塞いだ戸を壊さず、新た�
     items: [],
   }
   g.props.push(door)
-  const resident = actor('resident', 6, '炭焼き')
+  const resident = actor('resident', 6, 'ヨースト')
   g.actors.push(resident)
   for (let i = 0; i < 500; i++) tick(g)
   expect(dead.search).toBe(0)

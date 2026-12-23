@@ -114,7 +114,7 @@ test('鍵は隣の肩袋へ。薬棚に預けた包帯から一つだけ戻す',
   await page.getByLabel('シード').fill('518')
   await click('修道騎士')
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
-  await click('石橋村へ')
+  await click('アルブルック村へ')
   await expect(page.locator('#hud')).toBeVisible({ timeout: 60000 })
   const stand = async (row: number) => {
     await page.evaluate((y) => {

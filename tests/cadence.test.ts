@@ -6,7 +6,7 @@ import { frame } from '../src/view/pixels'
 import { start, step } from './journey'
 import { pos, type Game } from '../src/game/model'
 import { picture } from './parts'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 test('200msのうち4回だけ進め、端数を残す。停止中の経過は復帰時に破棄', () => {
   const t = new FrameClock()

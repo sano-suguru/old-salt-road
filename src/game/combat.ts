@@ -358,6 +358,12 @@ function prepare(
 function needsWarning(c: CombatState, b: Target) {
   return ('job' in b || living(b)) && (!c.warned || c.quarry !== b.id)
 }
+// 家に入った住民が襲われる晩は、灯の有無で決める。窓越しに見えただけでは押し入らない。
+// ティルの歩き方は、追っている最中の死者にも見分けられない。
+function sheltered(g: Game, b: Actor) {
+  if (b.doom !== undefined) return false
+  return b.name === 'ティル' || (distance(b, b.home) < 1 && !!inside(g, b))
+}
 function chooseTarget(g: Game, a: Actor, actors: Actor[], scan: Patrol, reach: number) {
   const c = state(a)
   if (human(a) && !night(g) && !roused(a)) {
@@ -375,7 +381,7 @@ function chooseTarget(g: Game, a: Actor, actors: Actor[], scan: Patrol, reach: n
     if (a === b || a.floor !== b.floor || (a.x - b.x) ** 2 + (a.y - b.y) ** 2 > 256 || !eligible(b))
       continue
     if (
-      living(b) ||
+      (living(b) && !(human(a) && sheltered(g, b))) ||
       (a.name === '死んだ猟犬' && (b.name === '兎' || (b.name === '人狼' && night(g)))) ||
       (a.name === '人狼' && b.name === '兎') ||
       (a.name === 'トロール' && (b.name === '死んだ猟犬' || human(b))) ||
@@ -990,6 +996,8 @@ function travel(g: Game, a: Actor, s: Attack, dest: Pos, ranks: Ranks) {
   }
   if (c.quarry === g.player.id && distance(a, g.player) < 0.62) return
   move(g, a, point.x - a.x, point.y - a.y, radius(a), a.name === '這う死者')
+  // 鎖の長さより先へは行けない。
+  if (a.bound && distance(a, a.home) > a.bound) Object.assign(a, prev)
   const waiting = separate(g, a, prev, step, ranks)
   if ((guard || (waiting && a.search)) && !inRange(g, a, a) && inRange(g, a, prev))
     Object.assign(a, prev)

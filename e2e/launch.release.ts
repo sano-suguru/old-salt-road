@@ -41,7 +41,7 @@ test('風景を受け取れない時は新規作成を止め、保存済みの�
   await click('戻る')
   await outfit(page)
   expect(shots).toHaveLength(0)
-  await click('石橋村へ')
+  await click('アルブルック村へ')
   await unavailable()
   expect(shots).toHaveLength(1)
   await page.screenshot({ path: info.outputPath('failed.png') })
@@ -52,8 +52,8 @@ test('風景を受け取れない時は新規作成を止め、保存済みの�
   await click('戻る')
   await outfit(page)
   expect(shots).toHaveLength(1)
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 60000 })
   expect(shots).toHaveLength(2)
   await page.keyboard.press('Escape')
   await click('保存してタイトルへ')
@@ -77,7 +77,7 @@ test('風景を受け取れない時は新規作成を止め、保存済みの�
   await page.unroute(scene)
   await click('描画を再試行')
   await click('続きから')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 60000 })
   expect(shots).toHaveLength(4)
   expect(errors).toEqual([])
 })
@@ -97,7 +97,7 @@ test('風景の読込を待つ間にGPUが戻っても別枠の操作を開か�
   await page.goto('/')
   await outfit(page)
   const request = page.waitForRequest(scene, { timeout: 30000 })
-  await button(page, '石橋村へ').click()
+  await button(page, 'アルブルック村へ').click()
   await request
   try {
     const restored = await page.evaluate(async () => {
@@ -127,15 +127,15 @@ test('風景の読込を待つ間にGPUが戻っても別枠の操作を開か�
   await expect(page.locator('#cover')).toBeHidden()
   await page.screenshot({ path: info.outputPath('restored.png') })
   await button(page, '再開').click()
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 30000 })
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 30000 })
 })
 
 test('WebGL 2 が無効な時も風景を読まず記録を取り出せる', async ({ page }, info) => {
   test.slow()
   await page.goto('/')
   await outfit(page)
-  await button(page, '石橋村へ').click()
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
+  await button(page, 'アルブルック村へ').click()
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 60000 })
   await page.keyboard.press('Escape')
   await button(page, '保存してタイトルへ').click()
   await button(page, '世界を選ぶ').click()
@@ -206,7 +206,7 @@ test('風景の応答が途絶えてから届いても、新しい旅を勝手�
     await route.continue()
   })
   const requested = page.waitForRequest(scene)
-  await button(page, '石橋村へ').click()
+  await button(page, 'アルブルック村へ').click()
   await requested
   const delivered = page.waitForEvent('requestfinished', (r) => scene.test(r.url()))
   try {

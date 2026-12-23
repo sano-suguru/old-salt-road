@@ -1,6 +1,6 @@
 import { test, expect } from 'vitest'
 import { marks, warning } from '../e2e/hazards'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 import { parse } from '../src/save/check'
 import { step } from '../src/game/simulation'
 import { pos, type Game } from '../src/game/model'

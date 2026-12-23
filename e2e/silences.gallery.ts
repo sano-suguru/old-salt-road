@@ -1,7 +1,9 @@
 import { expect } from '@playwright/test'
 import { withCaptions, test } from './turn'
 
-test('石橋村で死者の振りかぶりを見て保存し、読み直して一撃を受ける', async ({ page }, info) => {
+test('アルブルック村で死者の振りかぶりを見て保存し、読み直して一撃を受ける', async ({
+  page,
+}, info) => {
   const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
@@ -14,8 +16,8 @@ test('石橋村で死者の振りかぶりを見て保存し、読み直して�
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
   await click('従士')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 60000 })
   const now = await page.evaluate(() => Date.now())
   await page.clock.pauseAt(new Date(now + 60000))
   const read = () =>

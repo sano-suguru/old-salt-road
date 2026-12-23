@@ -4,7 +4,7 @@ import { distance, pos, type Game, type Actor } from '../src/game/model'
 import { parse } from '../src/save/check'
 import { at } from '../src/world/terrain'
 import { addProp } from '../src/world/space'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 function ticks(g: Game, count: number, x = 0, y = 0) {
   const idle = { x, y, aim: pos(g.player), attack: false, push: false, guard: false, run: false }
@@ -58,7 +58,7 @@ function actor(name: string, id: string, x: number): Actor {
 function sky(wyvern = false, x = 515) {
   const wing = actor(wyvern ? 'ワイバーン' : 'ガーゴイル', 'm2', 510)
   wing.z = wyvern ? 6 : 3.5
-  const passer = actor('車大工', 'E-resident', 512)
+  const passer = actor('ベルタ', 'E-resident', 512)
   const g = start(
     { spawn: at(x, 1510), houses: [], props: [], actors: [wing, passer], roads: [] },
     518,

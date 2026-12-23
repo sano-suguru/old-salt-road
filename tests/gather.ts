@@ -35,7 +35,7 @@ export function pick(g: Game, kind: Crop, source?: Prop) {
 export function checkOrchards(land: Land, seed: number) {
   const g = start(land, seed, '従士')
   const p = g.player
-  // 1,000シードでは井戸など156点と、林の倒木・銅山の廃材に実際に立てて、そこから対象を選択できるかも調べる。
+  // 1,000シードでは井戸など156点と、林の倒木・クプファー鉱山の廃材に実際に立てて、そこから対象を選択できるかも調べる。
   // 各集落での往復とは分け、ここではその場所までの歩行距離を主張しない。
   const steps = [
     [1.25, 0],

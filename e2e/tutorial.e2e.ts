@@ -24,8 +24,8 @@ test('割り当てできないキーを断り、済んだ操作の案内を消�
   await click('世界を選ぶ')
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 25000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 25000 })
   const start = await page.evaluate(() => {
     const { x, y } = window.road.player
     return { x, y }
@@ -89,7 +89,7 @@ test('640×360・150％と1280×720・125％で負傷、装備、警告、進捗
       document.documentElement.style.fontSize = percent + '%'
       document.getElementById('hud')!.hidden = false
       const content = {
-        place: '石橋村　／　農家',
+        place: 'アルブルック村　／　農家',
         state:
           '体力 35　持久 28\n◆出血 清潔な布で止血\n喉が渇いた\n空腹\n冷え\nしゃがみ\n片手剣　残り3回\n木盾　破損',
         prompt: 'E　板戸を開ける　長押しで手入れ',

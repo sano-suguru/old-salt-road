@@ -1,4 +1,4 @@
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 import { waysideTree } from '../src/view/woodland'
 import { mat } from '../src/view/palette'
 import { Motion, Budget } from '../src/view/motion'

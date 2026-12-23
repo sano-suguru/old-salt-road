@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 import { start, step } from './journey'
 import { recipes, advanceFire, stack, work } from '../src/game/items'
 import { accessible } from '../src/game/inventory'

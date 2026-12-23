@@ -14,7 +14,7 @@ import { monument, tallness } from '../src/world/monuments'
 import { plotAt } from '../src/world/ruins'
 import { blocked } from '../src/world/space'
 import { water } from '../src/world/terrain'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 const worlds = [518, 3, 41].map((seed) => (seed === 518 ? valley518() : generate(seed)))
 const plan = (g: Land) => g.houses.map((h) => [h.id, h.x, h.y, h.face, h.w, h.h, h.history])

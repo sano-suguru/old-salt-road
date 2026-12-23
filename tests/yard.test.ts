@@ -7,7 +7,7 @@ import { Paint } from '../src/view/paint'
 import { mat } from '../src/view/palette'
 import { pitch } from '../src/view/roofing'
 import { ruts } from '../src/view/yard'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 const world = valley518()
 const homes = world.houses.filter((h) => h.name === '農家')

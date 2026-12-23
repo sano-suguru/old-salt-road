@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 import { start } from './journey'
 import { building } from '../src/view/country'
 import { Paint } from '../src/view/paint'

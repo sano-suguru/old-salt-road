@@ -21,7 +21,7 @@ test('川岸に建てた寝床から外の死亡袋まで戻る', async ({ page 
   await page.getByLabel('シード').fill('518')
   await act('工兵')
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
-  await act('石橋村へ')
+  await act('アルブルック村へ')
   await expect(page.locator('#hud')).toBeVisible({ timeout: 60000 })
   const bank = await page.evaluateHandle(async () => {
     const { riverBank } = await import('../tests/riverBank.ts')

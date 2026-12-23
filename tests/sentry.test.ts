@@ -8,7 +8,7 @@ import { parse } from '../src/save/check'
 import { choices } from '../src/ui/interact'
 import { addProp, blocked } from '../src/world/space'
 import { at } from '../src/world/terrain'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 const land = valley518()
 const stone = at(1480, 396)

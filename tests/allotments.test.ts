@@ -4,7 +4,7 @@ import { parse } from '../src/save/check'
 import { allotments, distribute, furnish, type Interior } from '../src/world/interiors'
 import { at } from '../src/world/terrain'
 import { checkRations } from './rations'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 type Draw = (id: string, purpose: string) => number
 function room(name: string, i: number, raided: boolean, draw: Draw, area = 'D') {

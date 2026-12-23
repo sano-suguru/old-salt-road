@@ -13,8 +13,8 @@ test.beforeEach(async ({ page }) => {
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
   await click('従士')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 60000 })
   const now = await page.evaluate(() => Date.now())
   await page.clock.pauseAt(new Date(now + 60000))
   await seasoned(page)
@@ -26,7 +26,7 @@ test('期限切れのパンを残し、足元の一食で渡守から縄をも�
     const { stack } = await import('../src/game/catalog.ts')
     const { transfer } = await import('../src/game/inventory.ts')
     const g = window.road
-    const owner = g.actors.find((a) => a.name === '渡守')!
+    const owner = g.actors.find((a) => a.name === 'マティス')!
     const p = g.player
     Object.assign(p, { x: owner.x - 1, y: owner.y })
     p.items.find((i) => i.item === 'bread')!.expires = [g.time - 1]
@@ -56,7 +56,7 @@ test('渡守の前を横切っても別の荷のパンで支払わない', async
     const { stack } = await import('../src/game/catalog.ts')
     const { transfer } = await import('../src/game/inventory.ts')
     const g = window.road
-    const a = g.actors.find((b) => b.name === '渡守')!
+    const a = g.actors.find((b) => b.name === 'マティス')!
     const p = g.player
     Object.assign(p, { x: a.x + 1.23, y: a.y + 0.13 })
     p.items.push(stack('east', 'bread', 1, g.time))
@@ -78,7 +78,7 @@ test('渡守の前を横切っても別の荷のパンで支払わない', async
           .filter((b) => b.name === '置いた荷')
           .flatMap((b) => b.items.map((s) => s.id)),
         rope: g.player.items.find((s) => s.item === 'rope')?.count ?? 0,
-        traded: g.actors.find((a) => a.name === '渡守')!.traded ?? null,
+        traded: g.actors.find((a) => a.name === 'マティス')!.traded ?? null,
       }
     })
   await frame()
@@ -137,7 +137,7 @@ test('初めて会う炭焼きと車大工の話。交換後にも窓の外で�
     expect(await fits()).toBe(true)
     await page.screenshot({ path: info.outputPath(id + '.png') })
   }
-  await ask('A', '銅山の炉は、朝八時から夕方四時さ')
+  await ask('A', 'クプファー鉱山の炉は、朝八時から夕方四時さ')
   await ask('E', '市場から南へ、車道を行きゃ荷揚げ場だ')
   // 句読点と括弧を含めて39字。最小幅でも持ち物の見出しと重ならない。
   await page.setViewportSize({ width: 640, height: 360 })

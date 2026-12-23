@@ -17,7 +17,7 @@ function shore() {
   return structuredClone({
     ...full,
     props: full.props.filter((p) => p.floor === 0 && p.x >= 2487 && p.x < 2571 && p.y >= 1569),
-    actors: full.actors.filter((a) => ['水馬', '渡守の馬', '溺死者', '鬼火'].includes(a.name)),
+    actors: full.actors.filter((a) => ['水馬', 'マティスの馬', '溺死者', '鬼火'].includes(a.name)),
   })
 }
 function night() {

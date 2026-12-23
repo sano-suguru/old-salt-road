@@ -51,8 +51,8 @@ test('市の酒場で階段を往復し、追いつかれる前に表戸を抜�
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
   await click('工兵')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 60000 })
   await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 60000))
   // 町への移動だけを省く。土間の死者も地下の死者も残す。
   await page.evaluate(() => Object.assign(window.road.player, { x: 1536, y: 1570.5 }))
@@ -103,7 +103,7 @@ test('車大工の案内で市場から南へ車を押し、道と地図を比�
   await page.getByLabel('シード').fill('518')
   await click('工兵')
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
-  await click('石橋村へ')
+  await click('アルブルック村へ')
   await expect(page.locator('#hud')).toBeVisible({ timeout: 60000 })
   // 町までの遠征と荷車の補修を省く。車と押し手の移動、通りの幅と地図だけを比べる。
   const before = await page.evaluate(async () => {

@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { Paint } from '../src/view/paint'
 import { cistern, jet } from '../src/view/cistern'
 import { mat } from '../src/view/palette'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 test('六地域の滑車と縁、井戸の手前では屋根を外さない', () => {
   const p = new Paint()

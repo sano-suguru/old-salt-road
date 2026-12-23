@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
 import { test } from './turn'
 
-test('銅山の巻き上げ場を地上と坑道から見る', async ({ page }, info) => {
+test('クプファー鉱山の巻き上げ場を地上と坑道から見る', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const result = await page.evaluate(async () => {
     const { valley518 } = await import('../tests/valleyFixture.ts')
@@ -96,7 +96,7 @@ test('巻き上げ場から丸太八本を送り、釘一本の超過も区別�
   await page.getByLabel('シード').fill('518')
   await click('工兵')
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
-  await click('石橋村へ')
+  await click('アルブルック村へ')
   await expect(page.locator('#hud')).toBeVisible({ timeout: 60000 })
   await page.evaluate(async () => {
     const { stack } = await import('../src/game/catalog.ts')

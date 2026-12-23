@@ -15,8 +15,8 @@ test('渡守を剣先から外し、夕方に施錠した小屋の窓越しで�
   await click('世界を選ぶ')
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 25000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 25000 })
   const now = await page.evaluate(() => Date.now())
   await page.clock.pauseAt(new Date(now + 60000))
 
@@ -33,11 +33,11 @@ test('渡守を剣先から外し、夕方に施錠した小屋の窓越しで�
   const east = projection(30, 24).project(1, 0, 0)
   await page.mouse.move(640 + east.x * 2, 360 + east.y * 2)
   await page.clock.fastForward(135)
-  await expect(prompt).toContainText('渡守に当たる')
+  await expect(prompt).toContainText('マティスに当たる')
   await page.screenshot({ path: info.outputPath('shelter-warning.png') })
   await page.mouse.move(640 - east.x * 2, 360 - east.y * 2)
   await page.clock.fastForward(135)
-  await expect(prompt).toHaveText(/E\s+渡守/)
+  await expect(prompt).toHaveText(/E\s+マティス/)
   await page.keyboard.press('e')
   const barter = page.getByRole('button', { name: /交換後/ })
   await expect(barter).toBeVisible()
@@ -78,12 +78,12 @@ test('渡守を剣先から外し、夕方に施錠した小屋の窓越しで�
   // 窓のある壁を手前に向け、退路と会話相手を一緒に写す。
   if (shelter.side < 0) await page.keyboard.press('q')
   await page.clock.fastForward(135)
-  await expect(prompt).toHaveText(/E\s+渡守/)
+  await expect(prompt).toHaveText(/E\s+マティス/)
   await page.keyboard.press('e')
   await click('土地の話を聞く')
   await page.clock.fastForward(135)
   await expect(page.locator('#notice')).toHaveText(
-    '渡守「舟を出す前に、水を叩いてみな。浅瀬の縄が張ったら、岸へ戻れ」',
+    'マティス「舟を出す前に、水を叩いてみな。浅瀬の縄が張ったら、岸へ戻れ」',
   )
   await page.screenshot({ path: info.outputPath('shelter-window.png') })
   // 荷物を扱っている間にも攻撃予告はメニューの手前に出す。

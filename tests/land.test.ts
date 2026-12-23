@@ -4,7 +4,7 @@ import { fromLot } from '../src/world/frontage'
 import { generate } from '../src/world/land'
 import { survey } from '../src/world/survey'
 import { blocked, inside } from '../src/world/space'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 import { at, water } from '../src/world/terrain'
 import { checkKeys, parish } from './parish'
 

@@ -17,11 +17,11 @@ function animals(g: Land) {
     .toSorted((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
   function unique(name: string) {
     const matches = g.actors.filter((a) => a.name === name)
-    if (matches.length !== 1) throw new InvalidLayout('葦原の個体数が異なる ' + name)
+    if (matches.length !== 1) throw new InvalidLayout('リート沼の個体数が異なる ' + name)
     return matches[0]!
   }
   const kelpie = unique('水馬')
-  const horse = unique('渡守の馬')
+  const horse = unique('マティスの馬')
   const wisp = unique('鬼火')
   if (drowned.length !== 3) throw new InvalidLayout('溺死者の個体数が異なる')
   return { drowned, kelpie, horse, wisp }
@@ -144,7 +144,7 @@ export function checkInlets(g: Land) {
     surface(g, kelpie.home) !== 'ford' ||
     surface(g, horse)
   )
-    throw new InvalidLayout('水門の脇に水馬と渡守の馬を置けない')
+    throw new InvalidLayout('水門の脇に水馬とマティスの馬を置けない')
   const bell = { ...pos(horse), name: '馬の鈴', radius: 12, tick: 0 }
   for (const listener of [kelpie, at(gate.x, levee)])
     if (audibility(g, listener, bell) < 0) throw new InvalidLayout('堤から馬の鈴が聞こえない')

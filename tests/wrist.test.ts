@@ -7,7 +7,7 @@ import { limpArm, wristband } from '../src/view/arsenal'
 import { figure } from '../src/view/figures'
 import { Paint } from '../src/view/paint'
 import { origin, parts } from './parts'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 const paint = new Paint()
 function picture(g: Game, a: Actor, t = 0) {

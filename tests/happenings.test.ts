@@ -7,7 +7,7 @@ import { depthOf, lotPoint } from '../src/world/frontage'
 import { inside } from '../src/world/space'
 import { at } from '../src/world/terrain'
 import { start, step } from './journey'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 const world = (seed = 518) => start(valley518(), seed, '従士')
 const barred = (g: Game) => g.props.filter((b) => b.kind === 'window' && b.barred).map((b) => b.id)

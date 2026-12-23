@@ -6,7 +6,7 @@ import { mat, noise } from './palette'
 
 const moss = 0x514c3c
 
-// 片輪が空を向いたまま、道の外で荷台が横倒しになった。外れた方は塩袋のそば。
+// 片輪が空を向いたまま、道の外で荷台が横倒しになった。外れた方は荷袋のそば。
 function wheel(p: Paint, x: number, y: number, z: number, broken: boolean) {
   p.box(x, y, z - 0.13, 0.26, 0.26, 0.28, beam)
   p.box(x, y, z + 0.15, 0.18, 0.18, 0.07, iron)
@@ -61,7 +61,7 @@ function wreck(p: Paint, x: number, y: number, cut: boolean) {
   p.box(x + 0.36, y - 0.45, 0, 0.19, 0.19, h + 0.15, iron)
   if (!cut) wheel(p, x + 0.36, y - 0.44, h + 0.18, false)
   wheel(p, x - 1.6, y + 0.95, 0.1, true)
-  // 灰布の赤い縫い目と、口を割った袋からこぼれた塩。
+  // 灰布の赤い縫い目と、口を割った袋からこぼれた灰。
   for (const n of [0, 1, 2]) {
     const u = x + n * 0.53 - 0.55,
       v = y + 0.6 + n * 0.26

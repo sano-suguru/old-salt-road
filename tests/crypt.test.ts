@@ -1,6 +1,6 @@
 import { test, expect } from 'vitest'
 import { checkChurch } from '../src/world/church'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 import { blocked, barrier, gap } from '../src/world/space'
 import { start, step } from './journey'
 import { actions } from '../src/game/life'

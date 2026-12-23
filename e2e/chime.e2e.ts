@@ -11,8 +11,8 @@ test('納骨堂の小鐘を引き、巨人が格子に寄る途中から読み�
   await click('世界を選ぶ')
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 25000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 25000 })
   const now = await page.evaluate(() => Date.now())
   await page.clock.pauseAt(new Date(now + 60000))
   // 戦闘と操作に絞るため開始位置だけを鐘の前へ移す。鐘と死者は生成時のまま。

@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import { test, seasoned } from './turn'
 
-test('炭焼き林の曲がり角で、雨の中で濡れた服を乾かし肉を焼く', async ({ page }, info) => {
+test('ケーラーの森の曲がり角で、雨の中で濡れた服を乾かし肉を焼く', async ({ page }, info) => {
   test.slow()
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
@@ -12,7 +12,7 @@ test('炭焼き林の曲がり角で、雨の中で濡れた服を乾かし肉�
   await page.getByLabel('シード').fill('518')
   await click('工兵')
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
-  await click('石橋村へ')
+  await click('アルブルック村へ')
   await expect(page.locator('#hud')).toBeVisible({ timeout: 60000 })
   await seasoned(page)
   const shot = async (key: string) => {

@@ -84,7 +84,7 @@ test('修復した鍵番の棚から予備庫を開け、備蓄を持って裏�
   await press('e')
   await click('通り抜ける')
   await go('南', 8)
-  await expect(page.locator('#place')).toContainText('石橋村')
+  await expect(page.locator('#place')).toContainText('アルブルック村')
   await expect(page.locator('#notice')).toHaveText('裏庭の搬入口から地上へ出た')
   await photo('yard')
   await press('Escape')

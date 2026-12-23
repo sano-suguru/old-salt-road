@@ -97,7 +97,7 @@ const tremble = (p: Paint, s: Puppet, k: number, rate: number) => {
 const coats: Record<string, Dress> = {
   首のない軍馬: { skin: 0x3a322c, hair: 0x17130f, cloth: 0x2b2623, gore: 0.05 },
   水馬: { skin: 0x3b423a, hair: 0x273024, wet: 1, gore: 0.02 },
-  渡守の馬: { skin: 0x5d4633, hair: 0x2c2118 },
+  マティスの馬: { skin: 0x5d4633, hair: 0x2c2118 },
   死んだ猟犬: { skin: 0x5a4e40, hair: 0x2b241c, gore: 0.16 },
   人狼: { skin: 0xa08064, hair: 0x4b4238, cloth: 0x474235, gore: 0.12 },
   バジリスク: { skin: 0x585c42, hair: 0x33352a, gore: 0.03 },
@@ -590,7 +590,7 @@ export function beast(
         : a.name === '死んだ猟犬'
           ? 1.18
           : 1
-  const coat = coats[a.name] ?? coats.渡守の馬!
+  const coat = coats[a.name] ?? coats.マティスの馬!
   const dress: Dress = {
     ...coat,
     fade,
@@ -602,7 +602,7 @@ export function beast(
   const base = groundAt(p, x, y) + 0.02
   const day = g.time % 86400 >= 21600 && g.time % 86400 < 68400
   const c: Scene = { p, root: frame(x, y, base, s.angle, 0, 0, size), dress, size, a, g, s, dead }
-  if (a.name !== '渡守の馬' && a.name !== '兎' && !dead) gaze(s, a, g)
+  if (a.name !== 'マティスの馬' && a.name !== '兎' && !dead) gaze(s, a, g)
   if (dead) {
     // 横倒し。体の軸を寝かせ、脚は伸ばしたまま残す。
     const [half, tall] = a.name.includes('馬')

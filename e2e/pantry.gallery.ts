@@ -17,8 +17,8 @@ test('備蓄の期限と個別装備を調べ、登録した小刀と水を再�
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
   await click('従士')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 60000 })
   const now = await page.evaluate(() => Date.now())
   await page.clock.pauseAt(new Date(now + 60000))
   // 予備庫の前で、採集日と耐久の違う品を集め終えた状態から始める。

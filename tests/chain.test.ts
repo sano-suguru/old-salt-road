@@ -8,7 +8,7 @@ import { parse } from '../src/save/check'
 import { choices, reach } from '../src/ui/interact'
 import { inside } from '../src/world/space'
 import { at, water } from '../src/world/terrain'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 function walk(g: Game) {
   const p = g.player

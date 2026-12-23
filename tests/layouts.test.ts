@@ -5,7 +5,7 @@ import { actions } from '../src/game/life'
 import { layout } from '../src/world/layouts'
 import { depthOf, frontWidth, fromLot, lotPoint, sideways } from '../src/world/frontage'
 import { blocked, gap, move, inside } from '../src/world/space'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 import { checkArmory } from './armory'
 
 // 部屋を左右反転し、正面戸の向きを揃えて比較。同じ位置の棚と箱を区別しない。

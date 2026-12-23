@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('石橋村の水車を修理し穀物二つを挽いて粉を持ち帰る', async ({ page }, info) => {
+test('アルブルック村の水車を修理し穀物二つを挽いて粉を持ち帰る', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const result = await page.evaluate(async () => {
     const { start } = await import('../tests/journey.ts')
@@ -101,8 +101,8 @@ test('西の板道から水車を直し、挽き上がった粉を取り出す',
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
   await click('工兵')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 60000 })
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
   await page.evaluate(async () => {
     const { stack } = await import('../src/game/catalog.ts')

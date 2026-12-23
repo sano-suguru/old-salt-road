@@ -408,6 +408,12 @@ export function checkWorld(g: Game) {
           a.refugeUntil,
           a.vigil,
           a.pyre,
+          a.told,
+          a.tended,
+          a.strain,
+          a.counted,
+          a.doom,
+          a.bound,
         ].every(optional) &&
         flag(a.risen) &&
         (a.was === undefined || text(a.was)) &&

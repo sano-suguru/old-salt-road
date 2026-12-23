@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 import { pos, distance, type Actor, type Game } from '../src/game/model'
 import { step, start, respawn } from './journey'
 import { canTrade } from '../src/game/village'
@@ -14,11 +14,23 @@ import { breakPart } from '../src/game/strikes'
 
 const full = valley518()
 const clues = {
-  'A-resident': /山の火なら、朝に水車が回ると出るよ。銅山の炉.*朝八時.*夕方四時/,
-  'E-resident': /あの坂は、空の車でも二人で押した。市場.*南.*車道.*荷揚げ場/,
-  'F-resident': /舟を出す前に、水を叩いてみな。浅瀬の縄.*張ったら.*岸/,
+  'D-resident': /鐘が鳴る前に、弔いの灯を家に.*一晩に二軒まで/,
+  'A-resident': /山の火なら、朝に水車が回ると出るよ。鉱山の炉は、朝八時から夕方四時/,
+  'E-resident': /あの坂は、空の車でも二人で押した。市場から南へ、車道.*荷揚げ場/,
+  'F-resident': /舟を出す前に、水を叩いてみな。浅瀬の縄が張ったら、岸/,
+}
+// 初対面の挨拶に続けて、その土地で役に立つことを話す。
+function hear(g: Game, a: Actor) {
+  const heard: string[] = []
+  for (let i = 0; i < 3; i++) {
+    choices(g, a, () => {})[0]!.start()
+    heard.push(g.notice)
+  }
+  return heard.join()
 }
 
+// ベルタは内室を夫に譲り、手前の部屋で寝る。
+const tenants = lodging.filter(([id]) => id !== 'E-resident')
 function home(id: string, archer = false) {
   const house = lodging.find(([key]) => key === id)?.[1] ?? id
   const g = start(
@@ -44,7 +56,7 @@ function wait(g: Game, n: number) {
   }
   for (let i = 0; i < n; i++) step(g, idle)
 }
-for (const [id, house] of lodging)
+for (const [id, house] of tenants)
   test(house + ' 作業場、内室の施錠、窓越しの会話と朝の仕事', () => {
     const g = home(id)
     const person = g.actors[0]!
@@ -69,10 +81,9 @@ for (const [id, house] of lodging)
     expect(barrier(g, g.player, person)).toBe(window)
     expect(reach(g)[0]).toBe(person)
     expect(canTrade(g, person)).toBe(true)
-    choices(g, person, () => {})[0]!.start()
+    expect(hear(g, person)).toMatch(clues[id])
     expect(g.notice).toContain(person.name + '「')
-    expect(g.notice).toMatch(clues[id])
-    expect(g.until).toBe(g.tick + 180)
+    expect(g.until).toBeGreaterThanOrEqual(g.tick + 150)
     expect(person.traded).toBeUndefined()
     const ask = choices(g, person, () => {})[0]!
     window.barred = true
@@ -211,7 +222,31 @@ test('再出発用に6地域で各一つの炉に備え付け、町では舟着�
   ])
 })
 
-test('住民を失っても三つの作業場と水際で手掛かりが読める', () => {
+test('ベルタは手前の部屋で寝て、奥の戸を閉めたままにする。夫は鎖の長さから出ない', () => {
+  const g = start(
+    structuredClone({
+      ...full,
+      actors: full.actors.filter((a) => a.id.startsWith('E-resident') || a.id === 'E-husband'),
+      props: full.props.filter((b) => b.house === 'E-h0'),
+    }),
+    518,
+    '従士',
+  )
+  const owner = g.actors.find((a) => a.name === 'ベルタ')!
+  const kin = g.actors.find((a) => a.id === 'E-husband')!
+  const door = g.props.find((b) => b.id === 'E-resident-door')!
+  Object.assign(g.player, at(owner.x, owner.y + 6))
+  g.time = 18 * 3600
+  for (let i = 0; i < 9000; i++) {
+    wait(g, 1)
+    if (distance(kin, kin.home) > kin.bound! + 1e-9) throw Error('鎖の長さを超えた')
+  }
+  expect(distance(owner, owner.home)).toBeLessThan(0.1)
+  expect(Math.sign(door.x - owner.home.x)).toBe(Math.sign(kin.home.x - door.x))
+  expect(door).toMatchObject({ barred: true, open: false, hp: 40 })
+  expect(owner.hp).toBe(60)
+})
+test('住民を失っても四つの作業場と水際で手掛かりが読める', () => {
   const g = start(
     structuredClone({ ...full, actors: full.actors.filter((a) => a.id.endsWith('-resident')) }),
     518,
@@ -223,7 +258,7 @@ test('住民を失っても三つの作業場と水際で手掛かりが読め�
     resident.hp = 0
     ask.start()
     expect(g.notice).toContain('様子が変わった')
-    expect(choices(g, resident, () => {}).some((a) => a.name === '土地の話を聞く')).toBe(false)
+    expect(choices(g, resident, () => {}).some((a) => a.name === '話す')).toBe(false)
   }
   for (const id of [...lodging.map(([key]) => key + '-note'), 'F-water-note']) {
     const note = g.props.find((b) => b.id === id)!
@@ -268,7 +303,7 @@ function rebuild(id: string) {
   const world = parse(JSON.stringify(g))
   return { world, owner: world.actors[0]!, door: world.props.find((b) => b.id === door.id)!, side }
 }
-for (const [id, house] of lodging)
+for (const [id, house] of tenants)
   test(house + ' 新設した内室の戸も、夜に施錠し翌朝自分で開けて仕事に出る', () => {
     const { world: g, owner, door, side } = rebuild(id)
     const window = g.props.find(
@@ -431,12 +466,11 @@ test('渡守の前で剣を振ったら交換の確定を止め、空振りな�
       expect(canTrade(g, seller)).toBe(false)
       wait(g, 9)
       list()[1]!.start()
-      expect(g.notice).toContain('浅瀬の縄')
+      expect(g.notice).toContain('縄を受け取った')
       expect(g.until).toBe(g.tick + 150)
       const after = list()
-      expect(after.map((a) => a.name)).toEqual(['土地の話を聞く', '次は朝六時に来てくれ'])
-      after[0]!.start()
-      expect(g.notice).toMatch(clues['F-resident'])
+      expect(after.map((a) => a.name)).toEqual(['話す', '次は朝六時に来てくれ'])
+      expect(hear(g, seller)).toMatch(clues['F-resident'])
       expect(p.items.find((s) => s.item === 'rope')?.count).toBe(2)
     }
   }

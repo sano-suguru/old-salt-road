@@ -120,8 +120,8 @@ test('霧の堤で耳を伏せる水馬。消音と軽量で字幕を読み、�
   await click('世界を選ぶ')
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 60000 })
   await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 60000))
   await page.evaluate(async () => {
     const { step } = await import('../src/game/simulation.ts')

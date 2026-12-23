@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('葦原の食器棚で魚を一尾取り、干し肉と一緒に持ち帰る支度をする', async ({ page }, info) => {
+test('リート沼の食器棚で魚を一尾取り、干し肉と一緒に持ち帰る支度をする', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
   await page.goto('/')
@@ -33,8 +33,8 @@ test('葦原の食器棚で魚を一尾取り、干し肉と一緒に持ち帰�
   await click('世界を選ぶ')
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 60000 })
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
   const fish = await shelf('F-h7')
   await expect(fish).toContainText('魚')
@@ -56,7 +56,7 @@ test('葦原の食器棚で魚を一尾取り、干し肉と一緒に持ち帰�
   await expect(button('続きから')).toBeEnabled({ timeout: 30000 })
   await page.reload()
   await click('続きから')
-  await expect(page.locator('#world')).toHaveAttribute('aria-label', /葦原　漁師宅/, {
+  await expect(page.locator('#world')).toHaveAttribute('aria-label', /リート沼　漁師宅/, {
     timeout: 30000,
   })
   const stock = await page.evaluate(() => {

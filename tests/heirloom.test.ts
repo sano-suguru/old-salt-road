@@ -92,7 +92,7 @@ test('帰還時に住人が立っている寝具は避ける。空けば同じ�
   const helper = {
     ...pos(bed),
     id: uid(g),
-    name: '車大工',
+    name: 'ベルタ',
     hp: 60,
     items: [],
     angle: 0,

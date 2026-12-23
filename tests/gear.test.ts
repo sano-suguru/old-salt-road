@@ -7,7 +7,7 @@ import { defend, ticks } from '../src/game/strikes'
 import { start, step } from './journey'
 import type { Actor, Game, Prop } from '../src/game/model'
 import { parse } from '../src/save/check'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 import { checkArmory } from './armory'
 
 const valley = valley518()

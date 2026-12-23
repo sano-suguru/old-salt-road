@@ -190,7 +190,7 @@ export function title(play: Launch, failure: () => string, prepare: () => Promis
     const actions = row(
       caption,
       seed,
-      button('石橋村へ', () => void embark(), 'gold'),
+      button('アルブルック村へ', () => void embark(), 'gold'),
     )
     actions.classList.add('embark')
     d.append(actions, error)

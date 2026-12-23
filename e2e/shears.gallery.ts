@@ -17,8 +17,8 @@ test('主手の小刀で麻服を裂き、背の片手剣を使い切らない',
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
   await click('従士')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 60000 })
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
   // 支給の剣を使い込んでから予備の麻服と小刀を拾った段階。工具を使う作業の表示も比べる。
   await page.evaluate(async () => {

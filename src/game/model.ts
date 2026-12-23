@@ -117,6 +117,15 @@ export type Actor = Fighter & {
   offended?: number
   refugeUntil?: number
   work?: Pos
+  // 住民と話した回数と、最後に手当てを受けた日。
+  told?: number
+  tended?: number
+  // 灯のないまま越した晩の数、最後に数えた晩、襲われる晩。
+  strain?: number
+  counted?: number
+  doom?: number
+  // 鎖でつながれた者が動ける範囲。中心は home。
+  bound?: number
   // 生前の仕事。地図が決めない個体は、持ち場の近くの物から選ぶ。
   habit?: import('./habits').Habit
   // 起き上がる前の名前。住民と弔い人は、死んでも本人と分かる姿で歩く。

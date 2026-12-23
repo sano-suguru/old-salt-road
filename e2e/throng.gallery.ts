@@ -54,8 +54,8 @@ test('通りから群れへ寄り、盾を構えて身を引く', async ({ page 
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
   await click('従士')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 60000 })
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
   await seasoned(page, 22)
   // 集落の群れが見える通りの上までを省き、残る道は方向キーで進む。配置と敵はそのまま。

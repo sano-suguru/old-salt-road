@@ -4,7 +4,7 @@ import { start, step } from './journey'
 import { reach, choices } from '../src/ui/interact'
 import { parse } from '../src/save/check'
 import { at } from '../src/world/terrain'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 const idle = { x: 0, y: 0, attack: false, guard: false, run: false, push: false }
 function stand(g: Game) {
@@ -29,7 +29,7 @@ function walk(run: Game) {
     aim: at(526, 1510),
   })
 }
-test('石橋村の通りを往復。72m圏外の89tick目で読み直し、64m以内へ戻る', () => {
+test('アルブルック村の通りを往復。72m圏外の89tick目で読み直し、64m以内へ戻る', () => {
   const g = start(valley518(), 518, '従士')
   const gate = g.actors.find((a) => a.id === 'D-dead1')!
   for (let i = 0; i < 113; i++) walk(g)

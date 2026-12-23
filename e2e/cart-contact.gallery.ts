@@ -14,14 +14,14 @@ test('町で、車大工の手前で止まり、荷ごと引き返す', async ({
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
   await click('修道騎士')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 60000 })
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
   // 補修と町までの旅を省き、対面する二人だけを残す。荷車も車大工も元の位置。
   await page.evaluate(async () => {
     const { stack } = await import('../src/game/items.ts')
     const g = window.road
-    g.actors = g.actors.filter((a) => a.name === '車大工')
+    g.actors = g.actors.filter((a) => a.name === 'ベルタ')
     const cart = g.props.find((b) => b.kind === 'cart' && b.x > 1000)!
     Object.assign(cart, { hp: 60, stage: 1, items: [stack('cargo', 'grain', 4)] })
     Object.assign(g.player, { x: cart.x - 1.25, y: cart.y })

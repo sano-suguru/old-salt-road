@@ -11,14 +11,14 @@ test('補強板を射て手斧に持ち替え、支柱を正面から叩く', as
   await page.getByLabel('シード').fill('518')
   await click('工兵')
   await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 60000))
-  await click('石橋村へ')
+  await click('アルブルック村へ')
   await expect(page.locator('#hud')).toBeVisible({ timeout: 45000 })
   await page.evaluate(async () => {
     const { addProp } = await import('../src/world/space.ts')
     const { stack } = await import('../src/game/catalog.ts')
     const g = window.road
     const p = g.player
-    // 石橋村の道。東に窓板、北に建築用の18cm角の柱。金槌を袋へ移し、背に短弓を足す。
+    // アルブルック村の道。東に窓板、北に建築用の18cm角の柱。金槌を袋へ移し、背に短弓を足す。
     p.items = p.items.filter((s) => s.item !== 'rope' && s.item !== 'candle')
     for (const s of p.items) if (s.item === 'axe') s.wear = 50
     delete p.items.find((s) => s.item === 'mallet')!.slot

@@ -5,7 +5,7 @@
   "regions": [
     {
       "id": "A",
-      "name": "炭焼き林",
+      "name": "ケーラーの森",
       "centerM": [480, 490],
       "buildings": 18,
       "underground": "貯炭庫",
@@ -18,7 +18,7 @@
     },
     {
       "id": "B",
-      "name": "峠の砦",
+      "name": "ツォルベルク関",
       "centerM": [1480, 380],
       "buildings": 20,
       "underground": "地下牢",
@@ -30,7 +30,7 @@
     },
     {
       "id": "C",
-      "name": "銅山",
+      "name": "クプファー鉱山",
       "centerM": [2490, 530],
       "buildings": 16,
       "underground": "坑道",
@@ -41,7 +41,7 @@
     },
     {
       "id": "D",
-      "name": "石橋村",
+      "name": "アルブルック村",
       "centerM": [510, 1510],
       "buildings": 32,
       "underground": "納骨堂",
@@ -53,7 +53,7 @@
     },
     {
       "id": "E",
-      "name": "市壁の町",
+      "name": "ローデンの町",
       "centerM": [1550, 1530],
       "buildings": 42,
       "underground": "商人の地下倉",
@@ -65,7 +65,7 @@
     },
     {
       "id": "F",
-      "name": "葦原",
+      "name": "リート沼",
       "centerM": [2540, 1570],
       "buildings": 16,
       "underground": "水門の点検廊",

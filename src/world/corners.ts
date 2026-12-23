@@ -1,3 +1,4 @@
+import { dwelling } from '../game/folk'
 import { type House, type Land, type Pos, distance } from '../game/model'
 import { line } from './line'
 import { at, water } from './terrain'
@@ -19,8 +20,9 @@ export function neighborhood(
 ) {
   const candidates: number[] = []
   const canSpread = (i: number) => {
-    const { name } = houses[i]!
+    const { id, name } = houses[i]!
     return (
+      !dwelling(id) &&
       !(area === 'D' && i === 0) &&
       !(area === 'A' && i === 2) &&
       name !== '教会' &&

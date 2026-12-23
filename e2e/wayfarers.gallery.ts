@@ -72,8 +72,8 @@ test('往復の道標を読み、浅瀬の箱から釘を分けて持ち帰る',
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
   await click('従士')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 60000 })
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
   // 立ち位置だけを指定。道標の方角や荷物の中身、近くの死者には触れない。
   const read = async (name: string, label: string) => {
@@ -134,7 +134,9 @@ test('往復の道標を読み、浅瀬の箱から釘を分けて持ち帰る',
   await expect(button('続きから')).toBeEnabled({ timeout: 30000 })
   await page.reload()
   await click('続きから')
-  await expect(page.locator('#world')).toHaveAttribute('aria-label', /銅山/, { timeout: 30000 })
+  await expect(page.locator('#world')).toHaveAttribute('aria-label', /クプファー鉱山/, {
+    timeout: 30000,
+  })
   const counts = await page.evaluate((chest) => {
     const { player, props } = window.road
     return [player.items, props.find((b) => b.id === chest)!.items].map(

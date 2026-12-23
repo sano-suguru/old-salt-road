@@ -9,7 +9,7 @@ import { buildingPrompt, reach, subject } from '../src/ui/interact'
 import { Paint } from '../src/view/paint'
 import { prop } from '../src/view/props'
 import { headworks } from '../src/view/headworks'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 class Capture extends Paint {
   faces: Parameters<Paint['quad']>[] = []

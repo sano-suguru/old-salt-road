@@ -7,7 +7,7 @@ import { canLeave } from '../src/game/refuge'
 import { addProp, blocked, move } from '../src/world/space'
 import { parse } from '../src/save/check'
 import { at, water } from '../src/world/terrain'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 import { riverBank } from './riverBank'
 import { savedVillage } from './saveFixture'
 

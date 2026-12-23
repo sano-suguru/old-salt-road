@@ -42,8 +42,8 @@ test('荷揚げ場の軒柱を順に外し、予告を見て退避。再開後�
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
   await click('工兵')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 45000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 45000 })
   await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 60000))
   // 生成した町で開始位置だけを指定。軒・柱と上に休むガーゴイルはそのまま使う。
   const roofId = 'roost-E-wharf'

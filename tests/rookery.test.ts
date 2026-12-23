@@ -7,7 +7,7 @@ import { choices, reach } from '../src/ui/interact'
 import { checkRoost } from '../src/world/roost'
 import { addProp, barrier, blocked, gap, inside, move } from '../src/world/space'
 import { at } from '../src/world/terrain'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 function visit(x: number, y: number, hour = 14) {
   const g = start(valley518(), 518, '従士')

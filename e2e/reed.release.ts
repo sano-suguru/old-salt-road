@@ -7,7 +7,7 @@ for (const [moment, place] of [
   ['fire', '漁師宅'],
   ['light', '鬼火'],
 ] as const)
-  test('葦原での滞在　' + place, async ({ page }, info) => {
+  test('リート沼での滞在　' + place, async ({ page }, info) => {
     test.skip(!process.env.OSR_REEDS, '種518の巡礼で夜霧を待った後に実行')
     const errors: string[] = []
     page.on('pageerror', (error) => errors.push(error.message))
@@ -36,7 +36,7 @@ for (const [moment, place] of [
     await page.clock.fastForward(17)
     await expect(page.locator('#world')).toHaveAttribute(
       'aria-label',
-      RegExp(moment === 'fire' ? '漁師宅' : '葦原'),
+      RegExp(moment === 'fire' ? '漁師宅' : 'リート沼'),
     )
     await expect(page.locator('#clock')).toHaveText(day + '日目　' + time + '　' + source.weather)
     async function capture(heading: number) {

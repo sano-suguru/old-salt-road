@@ -68,7 +68,7 @@ test('縮小した画面で戦闘職を比較し、矢印で選んだ職と支�
   async function resize(width: number, height: number) {
     await page.setViewportSize({ width, height })
     await fits(pack)
-    await expect(button('石橋村へ')).toBeInViewport({ ratio: 1 })
+    await expect(button('アルブルック村へ')).toBeInViewport({ ratio: 1 })
   }
   await resize(854, 480)
   await resize(1280, 720)
@@ -81,7 +81,7 @@ test('縮小した画面で戦闘職を比較し、矢印で選んだ職と支�
   await seed.fill('518')
   await expect(pack.getByRole('alert')).toBeHidden()
   await seed.press('Enter')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 45000 })
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 45000 })
   const actual = await page.evaluate(() => {
     const { player } = window.road
     return [

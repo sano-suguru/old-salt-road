@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 import { test } from './turn'
 import { writeFile } from 'node:fs/promises'
 
-test('炭焼き林で追ってくる具足の音を消音でも読み続ける', async ({ page }, info) => {
+test('ケーラーの森で追ってくる具足の音を消音でも読み続ける', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.addInitScript(() =>
     localStorage.setItem(
@@ -17,8 +17,8 @@ test('炭焼き林で追ってくる具足の音を消音でも読み続ける',
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
   await click('従士')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 60000 })
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
   await page.keyboard.press('f')
   await page.mouse.move(442, 558)

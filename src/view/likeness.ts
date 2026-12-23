@@ -417,14 +417,14 @@ function special(name: string): Look | undefined {
         size: 1.03,
         slump: 0.1,
       }
-    case '炭焼き':
+    case 'ヨースト':
       return {
         build: build({ garb: 'tunic', head: 'hood', shoulder: 1.05, limb: 1.05, seed: 16 }),
         dress: { cloth: 0x37352f, trim: 0x2a2723, skin: 0x8a6d58, hair: 0x26211d },
         size: 1,
         slump: 0.2,
       }
-    case '車大工':
+    case 'ベルタ':
       return {
         build: build({
           garb: 'apron',
@@ -440,7 +440,7 @@ function special(name: string): Look | undefined {
         size: 0.97,
         slump: 0,
       }
-    case '渡守':
+    case 'マティス':
       return {
         build: build({
           garb: 'coat',

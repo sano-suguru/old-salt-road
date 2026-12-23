@@ -31,8 +31,8 @@ test('搬入口の戸板を外し、石壁の間にかけ直して帰る', async
   await click('世界を選ぶ')
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 60000 })
   await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 60000))
   await page.evaluate(() => {
     // 村から移動して地下の横木を抜くところまで省略。戸の形や石壁と敵はそのまま。
@@ -61,7 +61,7 @@ test('搬入口の戸板を外し、石壁の間にかけ直して帰る', async
   await expect(button('続きから')).toBeEnabled({ timeout: 30000 })
   await page.reload()
   await click('続きから')
-  await expect(page.locator('#place')).toContainText('石橋村', { timeout: 30000 })
+  await expect(page.locator('#place')).toContainText('アルブルック村', { timeout: 30000 })
   expect(await state()).toEqual(original)
   await page.keyboard.press('e')
   await expect.poll(state).toEqual({ ...original, open: true })

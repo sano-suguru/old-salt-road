@@ -9,7 +9,7 @@ import { parse } from '../src/save/check'
 import { buildingPrompt } from '../src/ui/interact'
 import { Paint } from '../src/view/paint'
 import { prop } from '../src/view/props'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 const beam = (g: Game) => g.props.find((b) => b.id === 'D-bar')!
 const gate = (g: Game) => g.props.find((b) => b.name === '搬入口の板戸')!

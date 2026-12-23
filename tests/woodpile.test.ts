@@ -11,7 +11,7 @@ import { Paint } from '../src/view/paint'
 import { addProp, blocked, inside, nearby } from '../src/world/space'
 import { fromLot, lotPoint } from '../src/world/frontage'
 import { at } from '../src/world/terrain'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 import { carryFuel, farm } from './woodpile'
 
 test('裏木戸脇で薪を取り、一本を預け直して再開、炉にくべる', () => {

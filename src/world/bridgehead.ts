@@ -63,7 +63,7 @@ export function bridgehead(g: Land, seed: number) {
   const dead = g.actors.filter((a) => a.id.startsWith('D-dead'))
   function settle(key: string, point: Pos, angle: number) {
     const a = g.actors.find((v) => v.id === key)
-    if (!a) throw new InvalidLayout('石橋村の個体不足 ' + key)
+    if (!a) throw new InvalidLayout('アルブルック村の個体不足 ' + key)
     Object.assign(a, pos(point), { home: pos(point), angle })
     return a
   }

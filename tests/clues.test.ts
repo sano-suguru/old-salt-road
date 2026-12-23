@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 import { start } from './journey'
 import { choices, subject } from '../src/ui/interact'
 import { signPrompt } from '../src/ui/clues'

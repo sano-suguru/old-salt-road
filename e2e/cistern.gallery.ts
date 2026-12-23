@@ -62,7 +62,7 @@ test('井戸の西に立ち、陰に入っても輪郭で位置が分かる', as
   }
 })
 
-test('初めての石橋村で井戸に歩いて寄り、反対側から革袋を満たす', async ({ page }, info) => {
+test('初めてのアルブルック村で井戸に歩いて寄り、反対側から革袋を満たす', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
   const shoot = (name: string) => page.screenshot({ path: info.outputPath(name + '.png') })
@@ -74,8 +74,8 @@ test('初めての石橋村で井戸に歩いて寄り、反対側から革袋�
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
   await click('従士')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 60000 })
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
   expect(await flask()).toBe(1)
   await shoot('start')

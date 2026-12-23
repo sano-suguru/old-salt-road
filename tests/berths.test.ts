@@ -16,7 +16,7 @@ import { choices, reach } from '../src/ui/interact'
 import { beside, plan } from './stroll'
 import { blocked } from '../src/world/space'
 import { at } from '../src/world/terrain'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 // 開始位置だけを現地の通路に指定し、支給品、住民、障害物、死者を変えずに試す。
 function tick(g: Game, n: number, x = 0, y = 0) {
@@ -107,7 +107,7 @@ function prepare(g: Game, site: string, b: Prop) {
     }
     act(g, owner, 'を交換')
   }
-  if (site === '石橋村') {
+  if (site === 'アルブルック村') {
     // 納屋の前で死者を迎え、車輪と板を分けて運ぶ。
     go(523, 1510)
     const walker = g.actors.find((a) => a.id === 'D-dead0')!
@@ -133,14 +133,24 @@ function prepare(g: Game, site: string, b: Prop) {
     }
     freeHands()
     go(524, 1513.5)
+    act(
+      g,
+      g.props.find((a) => a.id === 'D-h1-0')!,
+      '戸を開ける',
+    )
+    tick(g, 30)
+    walk(at(524, 1516))
     near(store('wheel', 0))
     take('wheel')
-    go(524, 1513.5)
+    go(524, 1516)
+    walk(at(524, 1513.5))
     transfer(g, p.items.find((s) => s.item === 'wheel')!.id, b)
+    walk(at(524, 1516))
     near(store('plank', 0))
     take('plank')
-    go(524, 1513.5)
-  } else if (site === '車大工') {
+    go(524, 1516)
+    walk(at(524, 1513.5))
+  } else if (site === 'ベルタ') {
     // 交換に必要な板は3枚、抱えられるのは2枚。先に車大工の足元に置く。
     go(1562.3, 1526.5)
     salvage()
@@ -149,7 +159,7 @@ function prepare(g: Game, site: string, b: Prop) {
     go(1560.8, 1526.5)
     salvage(1)
     go(1563.1, 1527.5)
-    resident('車大工')
+    resident('ベルタ')
     expect(
       p.items.some((s) => s.item === 'wheel'),
       g.notice,
@@ -174,7 +184,7 @@ function prepare(g: Game, site: string, b: Prop) {
     go(1554, 1613.5)
   } else {
     // 渡守から支給のパンと引き換えに縄を受け取る。
-    resident('渡守')
+    resident('マティス')
     go(2532, 1589.5)
     go(2531.6, 1597.5)
     salvage()
@@ -184,10 +194,10 @@ function prepare(g: Game, site: string, b: Prop) {
   }
 }
 for (const [site, area, kind, x, y] of [
-  ['石橋村', 'D', 'cart', 518, 1510],
-  ['車大工', 'E', 'cart', 1560, 1530],
+  ['アルブルック村', 'D', 'cart', 518, 1510],
+  ['ベルタ', 'E', 'cart', 1560, 1530],
   ['荷揚げ場', 'E', 'boat', 1556, 1552],
-  ['葦原', 'F', 'boat', 2531, 1589.5],
+  ['リート沼', 'F', 'boat', 2531, 1589.5],
 ] as const) {
   const boat = kind === 'boat'
   test(

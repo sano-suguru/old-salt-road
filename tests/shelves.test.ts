@@ -10,7 +10,7 @@ import { Paint } from '../src/view/paint'
 import { prop } from '../src/view/props'
 import type { Model } from '../src/view/sections'
 import { picture as image } from './parts'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 const brush = new Paint()
 function picture(g: Game, b: Prop) {

@@ -4,7 +4,7 @@ import { readings, solid, wing } from '../src/world/depths'
 import { generate } from '../src/world/land'
 import { blocked, invalidate } from '../src/world/space'
 import { at } from '../src/world/terrain'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 const areas = ['A', 'B', 'C', 'D', 'E', 'F']
 const part = (g: Land, id: string) => g.props.find((b) => b.id === id)!

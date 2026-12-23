@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { building } from '../src/view/country'
 import { mat, palette, size } from '../src/view/palette'
 import { Paint } from '../src/view/paint'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 it('板は幅を違えて5色に収め、床に透明な抜けを作らない', () => {
   const atlas = palette()

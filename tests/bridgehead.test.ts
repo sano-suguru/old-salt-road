@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 import { distance, pos } from '../src/game/model'
 import { start, step } from './journey'
 import { breakPart, wound } from '../src/game/strikes'

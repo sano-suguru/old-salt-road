@@ -1,4 +1,4 @@
-// 暮れかけた石橋村を街道の坂から見下ろす。タイトル専用の木版画。
+// 暮れかけたアルブルック村を街道の坂から見下ろす。タイトル専用の木版画。
 export function cover(canvas: HTMLCanvasElement) {
   const c = canvas.getContext('2d')!
   let seed = 9367

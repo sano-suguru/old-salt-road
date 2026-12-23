@@ -69,7 +69,7 @@ function valley(x: number, y: number) {
     (heights[k + span]! * (1 - u) + heights[k + span + 1]! * u) * v
   )
 }
-// 炭焼き林はy=608の測線まで7 mの平場。描画用の単精度頂点は
+// ケーラーの森はy=608の測線まで7 mの平場。描画用の単精度頂点は
 // そのまま同じ高さを使い、地形に接する判定は従来の倍精度内挿を保つ。
 export function vertexHeight(x: number, y: number) {
   return x <= 640 && y >= 304 && y <= 608 ? 7 + relief(x, y) : height(x, y)

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 import { start } from './journey'
 import { land } from '../src/view/ground'
 import { roadside } from '../src/view/roadside'
@@ -55,7 +55,7 @@ it('七街道の痕跡と遮蔽物は向きを変えても各物件の位置に�
   expect(traces.size).toBe(7)
 })
 
-it('回転や再描画で道端の草や花を抽選し直さず、葦原にも異常な長さの茎を作らない', () => {
+it('回転や再描画で道端の草や花を抽選し直さず、リート沼にも異常な長さの茎を作らない', () => {
   const p = new Paint(),
     waves = new Paint()
   const draw = (angle: number) => {

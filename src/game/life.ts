@@ -44,6 +44,7 @@ import { advanceAlarms } from './alarms'
 import { advanceHappenings, overnight } from './happenings'
 import { advanceMind, advanceWounds } from './wounds'
 import { daybreak } from './wake'
+import { advancePerils, guarded, haunting, inhabited, relocate, wards } from './perils'
 import { advanceVillage, isThreat, residentActions } from './village'
 
 const hour = 3600
@@ -632,9 +633,17 @@ function lastRites(g: Game, a: Actor): Choice[] {
 function lamps(g: Game, p: Prop): Choice[] {
   const room = inside(g, p)
   if (!room || inside(g, g.player)?.id !== room.id) return []
-  return (['candle', 'tallow'] as const).flatMap((item) => {
+  return (['candle', 'tallow'] as const).flatMap((item): Choice[] => {
     const s = g.player.items.find((i) => i.item === item && i.wear > 0 && !i.litUntil)
     if (!s) return []
+    if (item === 'candle' && inhabited(g, room.id) && guarded(g, room.id).size >= wards)
+      return [
+        {
+          name: '弔いの灯をここにともす',
+          reason: '今夜はもう二軒に置いた。三つ目は立たない',
+          run: () => {},
+        },
+      ]
     return [
       choice((item === 'candle' ? '弔いの灯' : '脂の蝋燭') + 'をここにともす', () => {
         if (!flame(g)) {
@@ -940,7 +949,10 @@ export function advanceLife(g: Game, running: boolean, interrupted: boolean) {
   if (!dark(g) && g.time % day < dawn + 1) {
     daybreak(g)
     overnight(g)
+    haunting(g)
   }
+  advancePerils(g)
+  relocate(g)
   advanceAlarms(g)
   advanceHappenings(g)
   advanceWounds(g)

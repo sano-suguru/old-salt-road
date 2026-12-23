@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 import { construct, preview } from '../src/game/build'
 import { transfer, use, work } from '../src/game/items'
 import { listen } from '../src/view/audio'

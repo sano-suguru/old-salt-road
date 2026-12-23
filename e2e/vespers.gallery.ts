@@ -28,7 +28,7 @@ test('施療棟で休み、4回の更新が一画面に重なっても前庭と�
   await page.getByLabel('シード').fill('522')
   await click('修道騎士')
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
-  await click('石橋村へ')
+  await click('アルブルック村へ')
   await expect(page.locator('#hud')).toBeVisible({ timeout: 60000 })
   // 位置と時刻を合わせる。18時45分の1 tick前から、巻き上げ、落下、小鐘まで進める。
   await page.evaluate(() => {

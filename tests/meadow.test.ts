@@ -15,7 +15,7 @@ import { at } from '../src/world/terrain'
 import { projection } from '../src/view/projection'
 import { meadow } from '../src/world/meadow'
 import { generate } from '../src/world/land'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 test('村の四つの巣で八方向から8 mに近づくと、幹を避け下草まで逃げる', () => {
   const g = start(valley518(), 518, '弓兵')

@@ -16,8 +16,8 @@ test('薪を足す前に炉を調べ、乾くまでの時間を確かめて夕�
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
   await click('従士')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 60000 })
   await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 60000))
   await seasoned(page)
   // 食事の前に薪と肉を拾い、村の炉の前に着いたところから。

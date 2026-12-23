@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 import { barrier, blocked } from '../src/world/space'
 import { mapVersion } from '../src/world/district'
 import { isPatch } from '../src/world/masonry'

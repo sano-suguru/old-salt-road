@@ -2,7 +2,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('工兵が石橋村南西の農家で薪を運び、炉を使う', async ({ page }, info) => {
+test('工兵がアルブルック村南西の農家で薪を運び、炉を使う', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const source = process.env.OSR_PILE_OLD
   const result = await page.evaluate(
@@ -84,7 +84,7 @@ test('薪を選び、本数を分けて預け、タイトルから同じ薪置�
   await page.getByLabel('シード').fill('518')
   await click('工兵')
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
-  await click('石橋村へ')
+  await click('アルブルック村へ')
   await expect(page.locator('#hud')).toBeVisible({ timeout: 60000 })
   await page.evaluate(async () => {
     const { visitYard } = await import('../tests/woodpile.ts')

@@ -4,7 +4,7 @@ import { checkInlets } from '../src/world/inlets'
 import { addProp } from '../src/world/space'
 import { Paint } from '../src/view/paint'
 import { prop } from '../src/view/props'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 import { visitLanding } from './marsh'
 
 test('街道から番小屋の裏木戸を抜け、舟小屋の群れを避けて縄を桟橋へ届ける', () => {

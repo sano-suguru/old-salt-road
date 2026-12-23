@@ -8,7 +8,7 @@ import { weather } from '../src/view/weather'
 import { height } from '../src/world/elevation'
 import { addProp } from '../src/world/space'
 import { water } from '../src/world/terrain'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 const g = start(valley518(), 518, '従士')
 const [up, down] = g.props

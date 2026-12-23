@@ -37,7 +37,7 @@ function wall(b: Prop) {
   return { ...b, kind: 'stone' as const, name: '補修壁', hp: 4 }
 }
 
-test('銅山の地下で上げた手斧を下ろす。読込や往復で戻り時間や消費を飛ばさない', () => {
+test('クプファー鉱山の地下で上げた手斧を下ろす。読込や往復で戻り時間や消費を飛ばさない', () => {
   const g = stairwell()
   tick(g, 1, { attack: true })
   const { cooldown, stamina } = g.player

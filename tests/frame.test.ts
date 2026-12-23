@@ -9,7 +9,7 @@ import { breakPart } from '../src/game/strikes'
 import { parse } from '../src/save/check'
 import { reach } from '../src/ui/interact'
 import { addProp, barrier, blocked, invalidate, nearby } from '../src/world/space'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 function engineer() {
   const g = start(valley518(), 518, '工兵')

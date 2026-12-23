@@ -12,7 +12,7 @@ test('弓で倒し、棺の横で足を止めて保存する', async ({ page, tu
   await page.getByLabel('シード').fill('518')
   await click('弓兵')
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
-  await click('石橋村へ')
+  await click('アルブルック村へ')
   await expect(page.locator('#hud')).toBeVisible({ timeout: 60000 })
   await page.evaluate(() => {
     Object.assign(window.road.player, { x: 591, y: 1493.25, floor: -1 })

@@ -1,7 +1,7 @@
 import { Paint } from '../src/view/paint'
 import { furniture } from '../src/view/furniture'
 import { expect, it } from 'vitest'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 import { distribute, furnish } from '../src/world/interiors'
 import { blocked, gap, barrier, nearby } from '../src/world/space'
 import { fromLot, lotPoint } from '../src/world/frontage'

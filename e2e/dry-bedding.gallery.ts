@@ -12,8 +12,8 @@ test('雨の夜、屋根の外から寝具を使い、荷車を放して休む',
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
   await click('工兵')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 60000 })
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
   // 建材と設置の手間を省き、屋根が1枚だけある寝床と、東側に荷車を用意する。
   await page.evaluate(async () => {

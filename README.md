@@ -2,9 +2,9 @@
 
 PCブラウザ向けのシングルプレイサバイバルゲームです。6地域を探索し、物資を集めて拠点を建築・修理できます。現在は開発版です。
 
-![石橋村で給水する操作画面](docs/screenshots/well.png)
+![アルブルック村で給水する操作画面](docs/screenshots/well.png)
 
-[給水・アイテム取得・戦闘・装備の動画](docs/screenshots/gameplay.mp4) ・ [炭焼き林](docs/screenshots/hunt.png) ・ [峠の砦](docs/screenshots/gate.png) ・ [銅山の坑道](docs/screenshots/mine.png) ・ [葦原の桟橋](docs/screenshots/wharf.png)
+[給水・アイテム取得・戦闘・装備の動画](docs/screenshots/gameplay.mp4) ・ [ケーラーの森](docs/screenshots/hunt.png) ・ [ツォルベルク関](docs/screenshots/gate.png) ・ [クプファー鉱山の坑道](docs/screenshots/mine.png) ・ [リート沼の桟橋](docs/screenshots/wharf.png)
 
 ## 起動
 
@@ -17,7 +17,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-「世界を選ぶ」→「新しい世界を作る」でクラスを選び、「石橋村へ」を押します。スクリーンショットと同じ初期配置を試すには、シードに `518` を入力し、「従士」を選択します。最初に井戸で給水して、[農家の収納](docs/screenshots/farm.png)から食料を入手できます。
+「世界を選ぶ」→「新しい世界を作る」でクラスを選び、「アルブルック村へ」を押します。スクリーンショットと同じ初期配置を試すには、シードに `518` を入力し、「従士」を選択します。最初に井戸で給水して、[農家の収納](docs/screenshots/farm.png)から食料を入手できます。
 
 ## 操作
 

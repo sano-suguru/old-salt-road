@@ -5,7 +5,7 @@ import { step } from '../src/game/simulation'
 import { transport } from '../src/game/transport'
 import { addProp } from '../src/world/space'
 
-// 種518・市壁の町。初期位置から東へ3 tick押して手を放し、すぐ脇に床を一枚敷く。
+// 種518・ローデンの町。初期位置から東へ3 tick押して手を放し、すぐ脇に床を一枚敷く。
 export function parkCart(g: Game) {
   const cart = g.props.find((b) => b.kind === 'cart' && b.x > 1000)!
   const { x, y } = cart

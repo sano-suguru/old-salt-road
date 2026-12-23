@@ -11,7 +11,7 @@ test('石塀の隙間を走って抜け、墓地の南を東へ歩く', async ({
   await page.getByLabel('シード').fill('518')
   await click('弓兵')
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
-  await click('石橋村へ')
+  await click('アルブルック村へ')
   await expect(page.locator('#hud')).toBeVisible({ timeout: 60000 })
   await page.evaluate(() => {
     Object.assign(window.road.player, { x: 586.5, y: 1487.25 })

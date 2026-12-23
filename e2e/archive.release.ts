@@ -37,7 +37,7 @@ test('製品版の3枠を使い、削除した旅を別ブラウザに取り込�
     await click(slot(page, n), '新しい世界を作る')
     await page.getByLabel('シード').fill(String(seed))
     await click(page, job)
-    await click(page, '石橋村へ')
+    await click(page, 'アルブルック村へ')
     await expect(page.locator('#hud')).toBeVisible({ timeout: 45000 })
     if (n === 2) {
       await page.keyboard.press('m')
@@ -69,7 +69,7 @@ test('製品版の3枠を使い、削除した旅を別ブラウザに取り込�
   expect([first.g.seed, second.g.seed, third.g.seed]).toEqual([0, 518, 4294967295])
   expect(second.g.marks).toEqual([expect.objectContaining({ kind: '危険' })])
   await click(slot(page, 2), '削除')
-  await expect(page.locator('#menu')).toContainText(/2\s+石橋村\s+1日目.*工兵/)
+  await expect(page.locator('#menu')).toContainText(/2\s+アルブルック村\s+1日目.*工兵/)
   await expect(page.locator('#menu')).toContainText('ひとつ前の保存分')
   await expect(page.locator('#menu')).toContainText('種 518')
   await page.screenshot({ path: info.outputPath('delete.png') })
@@ -269,7 +269,7 @@ test('削除を確定した枠だけを空け、待機中は別の旅に移ら�
   await click(page, '世界を選ぶ')
   const first = slot(page, 1)
   await click(first, '削除')
-  await expect(page.locator('#menu')).toContainText(/1\s+石橋村\s+2日目/)
+  await expect(page.locator('#menu')).toContainText(/1\s+アルブルック村\s+2日目/)
   // 確認画面を開いたまま別のタブで先に保存する。古い確認ではその記録を消せない。
   const other = await context.newPage()
   other.on('pageerror', (e) => errors.push(e.message))

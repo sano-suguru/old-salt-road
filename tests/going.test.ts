@@ -15,7 +15,7 @@ import { blocked, inside } from '../src/world/space'
 import { at } from '../src/world/terrain'
 import { line } from '../src/world/line'
 import { start, step } from './journey'
-import { valley518 } from './valleyFixture'
+import { valley518 } from './sharedValley'
 
 const idle = { x: 0, y: 0, run: false, attack: false, guard: false, push: false }
 const world = () => start(valley518(), 518, '従士')

@@ -37,8 +37,8 @@ test('納骨堂の横木を抜き、搬入口を閉めて地下から確認す�
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
   await click('工兵')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 60000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 60000 })
   await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 60000))
   // 正門から納骨堂を抜けるまで省き、横木と階段が両方届く位置から始める。
   const approach = () =>

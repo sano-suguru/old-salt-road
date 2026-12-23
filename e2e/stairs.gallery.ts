@@ -14,8 +14,8 @@ test('槍で階段と丸木橋に向き直り、建築の指定と確定を照�
   await click('新しい世界を作る')
   await page.getByLabel('シード').fill('518')
   await click('工兵')
-  await click('石橋村へ')
-  await expect(page.locator('#place')).toHaveText('石橋村', { timeout: 45000 })
+  await click('アルブルック村へ')
+  await expect(page.locator('#place')).toHaveText('アルブルック村', { timeout: 45000 })
   await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 60000))
   const eye = await page.evaluate(async () => {
     const { stack } = await import('../src/game/catalog.ts')
