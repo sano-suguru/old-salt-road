@@ -32,7 +32,8 @@ import { drive, wreck } from './transport'
 import { cartInWay, addProp, blocked, clearBag, gap, move, nearby } from '../world/space'
 import { water } from '../world/terrain'
 import { generatorVersion } from '../world/version'
-import { collapse } from './build'
+import { collapse, fallingOn } from './build'
+import { isThreat } from './village'
 
 function player(job: Job, at: Pos, again = false): Player {
   return {
@@ -114,17 +115,15 @@ function die(g: Game) {
 }
 export function respawn(g: Game, job: Job) {
   if (g.player.hp > 0) return
-  const bed = g.props.find((b) => b.id === g.player.bed && b.hp > 0 && b.kind === 'bed')
+  const bed = g.props.find((b) => b.id === g.player.bed && b.kind === 'bed')
   const safe = (p: Pos) =>
     !blocked(g, p) &&
-    !g.actors.some(
-      (a) =>
-        a.hp > 0 &&
-        distance(a, p) <= 12 &&
-        !['兎', '渡守', '車大工', '炭焼き', '渡守の馬', '鬼火'].includes(a.name),
-    ) &&
+    !occupied(g, p) &&
+    !fallingOn(g, p) &&
+    !g.actors.some((a) => isThreat(a) && distance(a, p) <= 12) &&
     canLeave(g, p)
-  let at: Pos | undefined = bed && safe(bed) ? bed : undefined
+  // 破損後も、新しい寝具を指定するまで帰還先の印を残す。
+  let at: Pos | undefined = bed && bed.hp > 0 && safe(bed) ? bed : undefined
   for (let r = 0; !at && r <= 120; r += 2)
     for (let i = 0; i < (r ? 16 : 1); i++) {
       const p = {
@@ -145,7 +144,10 @@ export function respawn(g: Game, job: Job) {
   traceStep(g.visited, at)
   if (bed) g.player.bed = bed.id
   for (const s of g.player.items) s.id = uid(g)
-  notify(g, '粗衣と空の肩袋で再出発')
+  notify(
+    g,
+    bed && !bed.hp ? '帰還先の寝具が壊れた。粗衣と空の肩袋で再出発' : '粗衣と空の肩袋で再出発',
+  )
 }
 
 export type Controls = {
