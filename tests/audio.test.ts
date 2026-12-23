@@ -2,6 +2,8 @@ import { expect, it } from 'vitest'
 import { footing, listen, restoreAudio, silence } from '../src/view/audio'
 import { savedVillage } from './saveFixture'
 import { sound } from '../src/game/model'
+import { respawn, step } from '../src/game/simulation'
+import { parse } from '../src/save/check'
 
 it('20A 消音中も翼と蹄の方向を残す。雨、足音、死者の群れに警告を流されない', () => {
   const g = savedVillage()
@@ -35,19 +37,56 @@ it('11・20A 再出発では死亡前の字幕と未再生の一打を持ち越�
   expect(listen(g, 30, 0, 0)).toContain('屋根が落ちる')
   silence()
   sound(g, { ...g.spawn, x: g.spawn.x + 2 }, '小鐘', 32)
-  const history = structuredClone(g.noises)
+  g.player.hp = 0
+  const history = g.noises.map((n) => ({ ...n, prior: true }))
   // 倒れた後にすぐ選び直す場合と、死亡時の自動保存を読み直した場合。
-  for (const copy of [g, structuredClone(g)]) {
+  g.props = []
+  for (const copy of [g, parse(JSON.stringify(g))]) {
     if (copy !== g) restoreAudio(copy, 30)
-    copy.player = { ...copy.player, ...copy.spawn }
+    respawn(copy, '工兵')
+    expect(copy.player.hp).toBe(100)
     restoreAudio(copy, 30, 'respawn')
     expect(listen(copy, 30, 0, 0)).toBe('')
     expect(copy.noises).toEqual(history)
-    sound(copy, { ...copy.spawn, x: copy.spawn.x - 2 }, '小鐘', 32)
-    expect(listen(copy, 30, 0, 0)).toBe('左奥・小鐘')
+    const loaded = parse(JSON.stringify(copy))
+    restoreAudio(loaded, 30)
+    expect(listen(loaded, 30, 0, 0)).toBe('')
+    sound(loaded, { ...loaded.spawn, x: loaded.spawn.x - 2 }, '小鐘', 32)
+    expect(listen(loaded, 30, 0, 0)).toBe('左奥・小鐘')
     silence()
-    expect(listen(copy, 30, 0, 0)).toBe('左奥・小鐘')
+    expect(listen(loaded, 30, 0, 0)).toBe('左奥・小鐘')
+    const again = parse(JSON.stringify(loaded))
+    restoreAudio(again, 30)
+    expect(listen(again, 30, 0, 0)).toBe('左奥・小鐘')
   }
+})
+
+it('08・11 再出発後も死亡時の鐘に死者が向かい、30刻を過ぎれば履歴から消える', () => {
+  const g = savedVillage()
+  g.props = []
+  g.player.hp = 0
+  g.player.x += 45
+  const walker = g.actors[0]!
+  Object.assign(walker, { x: g.spawn.x + 20, hp: 40 })
+  walker.home = { ...g.spawn, x: walker.x }
+  sound(g, { ...g.spawn, x: g.spawn.x + 22 }, '小鐘', 32)
+  respawn(g, '工兵')
+  expect(g.player.x).toBe(g.spawn.x)
+  const loaded = parse(JSON.stringify(g))
+  const idle = {
+    x: 0,
+    y: 0,
+    attack: false,
+    guard: false,
+    aim: loaded.spawn,
+    run: false,
+    push: false,
+  }
+  step(loaded, idle)
+  expect(loaded.actors[0]!.target).toMatchObject({ x: g.spawn.x + 22 })
+  expect(loaded.actors[0]!.search).toBeGreaterThan(350)
+  for (let i = 1; i <= 30; i++) step(loaded, idle)
+  expect(loaded.noises.filter((n) => n.prior)).toEqual([])
 })
 
 it('11・26A 帰還先で聞こえる降下予告だけを残し、敵が構えを解けば消す', () => {

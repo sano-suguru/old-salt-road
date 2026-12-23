@@ -61,6 +61,15 @@ test('11・20A・23　前の旅人が倒れた刻の鐘は聞き直さず、再�
     x: window.road.player.x,
     history: window.road.noises.map((n) => n.name),
   }))
+  // 30刻の履歴が残っている間に手動保存。読み直した時も前の一打を出さない。
+  await page.keyboard.press('Escape')
+  await click('保存してタイトルへ')
+  await expect(page.locator('#hud')).toBeHidden()
+  await click('続きから')
+  await expect(page.locator('#hud')).toBeVisible({ timeout: 60000 })
+  await frame()
+  const loaded = await caption.innerText()
+  await photo('restored')
   await recording.evaluate(async ({ ctx }) => {
     const gate = ctx.suspend(0.9)
     await OfflineAudioContext.prototype.resume.call(ctx)
@@ -92,11 +101,12 @@ test('11・20A・23　前の旅人が倒れた刻の鐘は聞き直さず、再�
   }
   const old = energy(0.48, 0.86)
   const next = energy(0.98, 1.52)
-  console.log({ previous, current, heard, voices, old, next })
+  console.log({ previous, loaded, current, heard, voices, old, next })
   expect(heard.history).toContain('小鐘')
   expect(heard.history).toContain('屋根が落ちる')
   expect(heard.x).toBe(510)
   expect(previous).toBe('')
+  expect(loaded).toBe('')
   expect(current).toBe('左奥・小鐘')
   expect(heard.voices).toBe(1)
   expect(voices).toBe(2)

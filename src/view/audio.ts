@@ -271,9 +271,8 @@ function mixSound(
   if (loading) {
     engine?.voices.clear()
     world = g
-    // 再出発は同じ世界で聞き手が替わる。倒れた刻までの音を鳴らさず、
-    // 現在も続く構えだけを、新しい位置で聞こえるか調べ直す。
-    seen = mode === 'respawn' ? new WeakSet(g.noises) : new WeakSet()
+    // 再出発は同じ世界で聞き手が替わる。続く構えは新しい位置で調べ直す。
+    seen = new WeakSet()
     captions = []
   }
   silent = false
@@ -283,7 +282,7 @@ function mixSound(
     const n = g.noises[i]!
     if (seen.has(n)) break
     seen.add(n)
-    if (n.radius > 0) fresh.push(n)
+    if (n.radius > 0 && !n.prior) fresh.push(n)
   }
   const actors =
     loading || fresh.some((n) => warning.has(n.name) || strike.has(n.name) || n.name === '鎖を引く')
