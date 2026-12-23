@@ -14,7 +14,7 @@ import { equip, recipes, transfer, use, work } from '../src/game/items'
 
 import { pilgrimage } from './pilgrim'
 
-// OSR_LOSS=1 または OSR_PILGRIM=1 を併用すると11A節と01節を別に検証。docs/pilgrim.md。
+// OSR_LOSS=1 で NPC の死亡後に遠征し、OSR_PILGRIM=1 で全武器の入手を検証する。
 // OSR_EXPEDITION=1 pnpm test tests/expedition.test.ts
 // OSR_CHECKPOINTS=1 で保存。OSR_FROM=CF OSR_THROUGH=CF なら鉱山の探索だけを再試験。
 // OSR_FROM=home は教会前から帰宅まで。途中からの再試験は通し検証に含めない。

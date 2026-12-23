@@ -1,5 +1,5 @@
 // 21〜22A節。変更前後のビルドで入力をそろえ、測定と状態照合を交互に行う。
-// 実行方法は docs/pursuit.md。描画や物理GPUの計測には test:measure を使う。
+// docs/acceptance.md の手順で CPU 時間を比較する。描画性能は test:measure で計測する。
 import { deepStrictEqual, ok } from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
 import { places, type Place } from '../e2e/places'
