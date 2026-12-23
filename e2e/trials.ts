@@ -1,4 +1,4 @@
-import { places } from './places.ts'
+import { known, places } from './places.ts'
 
 export type Trial = {
   place: string
@@ -25,11 +25,56 @@ export type Trial = {
   gpu?: { p95: number } | null
   crowd: number
   drawn: number
+  missing?: string[]
+  beasts?: string[]
+  actions?: { warn: number; dive: number; hunt: number; feast: number }
+  fish?: number
+  shown?: {
+    rain: number
+    leastRain: number
+    cart: number
+    fire: number
+    open: number
+    closed: number
+    switches: number
+    broken: number
+  }
   errors: string[]
 }
 
 const key = (v: Pick<Trial, 'place' | 'width' | 'height' | 'low' | 'n'>) =>
   [v.place, v.width + '×' + v.height, v.low ? '軽量' : '通常', v.n].join(' ')
+
+// 旧記録の一覧は残すが、計測中の同時表示が分からない試行は速度合格に使わない。
+function displayed(v: Trial) {
+  const s = v.shown
+  if (!s || v.missing?.length !== 0) return false
+  const n = v.frames.n
+  const a = v.actions
+  const beasts = new Set(v.beasts).size
+  switch (v.place) {
+    case 'woods':
+      return (
+        beasts === 3 &&
+        (v.quick || (a && a.hunt > 0 && a.feast > 0 && v.fish !== undefined && v.fish < 3))
+      )
+    case 'fort':
+      return (
+        beasts === 2 &&
+        s.closed + s.open === n &&
+        (v.quick ||
+          (s.switches >= 2 && s.open > 0 && s.closed > 0 && a && a.warn > 0 && a.dive > 0))
+      )
+    case 'town':
+      return beasts === 3 && s.rain === n && s.cart === n && s.leastRain > 0
+    case 'siege':
+      return s.fire === n && (v.quick || s.broken > 1)
+    case 'chapel':
+      return s.fire === n
+    default:
+      return true
+  }
+}
 
 export function assess(values: Trial[]) {
   const first = values[0]
@@ -78,7 +123,10 @@ export function assess(values: Trial[]) {
     if (
       v.recovered !== true ||
       v.errors.length ||
+      !known(v.place) ||
+      v.crowd !== places[v.place][2] ||
       v.drawn !== v.crowd ||
+      !displayed(v) ||
       v.warm !== (quick ? 1000 : 15000) ||
       v.duration !== (quick ? 4000 : 90000) ||
       !(v.elapsed >= v.duration) ||
@@ -94,6 +142,7 @@ export function assess(values: Trial[]) {
     }
   }
   if (remaining.size) reasons.push('未計測 ' + remaining.size + '件')
-  if (invalid.length) reasons.push('試料または保存・復帰の確認不足 ' + invalid.length + '件')
+  if (invalid.length)
+    reasons.push('試料、同時表示または保存・復帰の確認不足 ' + invalid.length + '件')
   return { total, reasons, invalid, speed: reasons.length ? undefined : { target, timed, over } }
 }
