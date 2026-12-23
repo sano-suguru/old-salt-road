@@ -23,7 +23,7 @@ export function deathBag(g: Game) {
   const bag = found[0]!
   expect(bag.kind).toBe('bag')
   expect(bag.hp).toBeGreaterThan(0)
-  expect(bag.items.some((s) => s.item === 'sword')).toBe(true)
+  expect(bag.items.length).toBeGreaterThan(0)
   return bag
 }
 

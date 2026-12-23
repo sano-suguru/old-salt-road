@@ -105,7 +105,6 @@ const validSerial = (id: string, serial: number) =>
   !/^new-\d+$/.test(id) || Number(id.slice(4)) <= serial
 
 function checkQuick({ quick, quickRefs, serial }: Game) {
-  // 品目だけを登録した欄もそのまま読む。
   requireField(
     Array.isArray(quick) &&
       quick.length === defaultQuick.length &&
@@ -162,7 +161,7 @@ export function checkWorld(g: Game) {
     register(p.id)
     if (p.combat !== undefined) {
       const c = p.combat
-      // 飛行経路を保存する前の降下にも、突進や跳躍と同じく残り距離がある。
+      // 降下にも、突進や跳躍と同じく残り距離がある。
       if (c.dash !== undefined)
         requireField(
           canDash(name) && bounded(c.dash, 0, dashMetres[name]),

@@ -23,7 +23,7 @@ test('黒騎士を倒した後の長柄斧の描画と回収後の所持数を�
           step(
             g,
             knight.hp
-              ? challenge(g.player, knight)
+              ? challenge(g, knight)
               : {
                   x: 0,
                   y: 0,

@@ -1,10 +1,10 @@
 # 旧塩街道
 
-PCブラウザ向けのシングルプレイサバイバルゲームです。6地域を探索し、物資を集めて拠点を建築・修理できます。現在は開発版です。
+PCブラウザ向けのシングルプレイのサバイバルホラーです。死者が起き上がるようになった中世ヨーロッパ風の土地で、昼に物資を集めて夜に備え、6地域を探索します。現在は開発版です。
 
-![アルブルック村で給水する操作画面](docs/screenshots/well.png)
+![松明を持って夜の教会に入った場面](docs/screenshots/church.png)
 
-[給水・アイテム取得・戦闘・装備の動画](docs/screenshots/gameplay.mp4) ・ [ケーラーの森](docs/screenshots/hunt.png) ・ [ツォルベルク関](docs/screenshots/gate.png) ・ [クプファー鉱山の坑道](docs/screenshots/mine.png) ・ [リート沼の桟橋](docs/screenshots/wharf.png)
+[給水・戦闘・納骨堂・黒騎士の動画（音声なし）](docs/screenshots/gameplay.mp4) ・ [夕方のアルブルック村](docs/screenshots/village.png) ・ [夜の教会前](docs/screenshots/church-night.png) ・ [ツォルベルク関の黒騎士](docs/screenshots/fort.png) ・ [クプファー鉱山の坑道](docs/screenshots/mine.png) ・ [霧のリート沼](docs/screenshots/marsh.png) ・ [ローデンの町の処刑台](docs/screenshots/town.png)
 
 ## 起動
 
@@ -17,7 +17,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-「世界を選ぶ」→「新しい世界を作る」でクラスを選び、「アルブルック村へ」を押します。スクリーンショットと同じ初期配置を試すには、シードに `518` を入力し、「従士」を選択します。最初に井戸で給水して、[農家の収納](docs/screenshots/farm.png)から食料を入手できます。
+「世界を選ぶ」→「新しい世界を作る」でクラスを選び、「アルブルック村へ」を押します。画像と同じ配置の世界を試すには、シードに `518` を入力し、「従士」を選択します。夕方に始まるので、鐘が鳴る前に井戸で水をくみ、農家で食料と灯りを探し、戸を塞いで朝を待ちます。
 
 ## 操作
 

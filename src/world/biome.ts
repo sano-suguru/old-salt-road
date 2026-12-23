@@ -61,7 +61,9 @@ export function biome(x: number, y: number): Biome {
     const u = (x - cx) / rx,
       v = (y - cy) / ry
     const d = u * u + v * v
+    // うねりは境を0.525までしか動かさない。離れた所では計算を省く。
     if (d > 1.6) continue
+    if (d < 0.47) return kind
     if (!ready) {
       edge = (soft(x / 23, y / 23) - 0.5) * 0.75 + (soft(x / 7, y / 7) - 0.5) * 0.3
       ready = true

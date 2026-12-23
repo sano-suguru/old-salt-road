@@ -20,7 +20,7 @@ import { cellars } from './cellars'
 import { deep, depths } from './depths'
 import { alarm, likely, lying, remnant } from './alarms'
 import { cloister, obscures, vault } from './church'
-import { building, land } from './country'
+import { building } from './country'
 import { jet } from './cistern'
 import { cutHut } from './cut'
 import { raiseFaces, raiseLand } from './elevation'
@@ -45,6 +45,7 @@ import { roost } from './roost'
 import { presence } from './threat'
 import { Vision, dayRange } from './vision'
 import { concealed, outlook } from '../game/going'
+import { Terrain } from './terrain'
 import { weather } from './weather'
 
 const staticPart = (b: Prop) =>
@@ -99,16 +100,9 @@ export function compose(draw: (frame: Frame) => void) {
   const vision = new Vision()
   const phantoms = new Phantoms()
   const bg = new Paint(),
-    casters = new Paint(),
-    waves = new Paint()
-  // 草地、街道、川面は1 mごとの同じ原点を使う。建具だけが変わったときは、
-  // 直前の地面を傾斜補正の済んだ状態で写す。
-  const soil = new Paint()
-  soil.waterFaces = waves
-  let groundKey = '',
-    river = 0
+    casters = new Paint()
+  const terrain = new Terrain()
   const water = new Paint()
-  bg.waterFaces = waves
   p.waterFaces = water
   let world: Game | undefined
   let key = ''
@@ -211,32 +205,11 @@ export function compose(draw: (frame: Frame) => void) {
         layer.datum = datum
         layer.hills = p.hills
       }
-      const ground = [
-        origin.x,
-        origin.y,
-        player.floor,
-        c.angle,
-        c.k,
-        sparse(c),
-        p.hills,
-        sceneryRevision(g),
-        ...homes.map((h) => h.id),
-      ].join('/')
-      if (world !== g || groundKey !== ground) {
-        groundKey = ground
-        world = g
-        soil.start(basis, t)
-        soil.hills = p.hills
-        waves.start(basis, t)
-        land(soil, g, basis, homes, waves)
-        if (p.hills) {
-          raiseLand(soil)
-          raiseLand(waves)
-        }
-        river = waves.count
-      }
+      world = g
+      const { soil, waves, river } = terrain.at(g, c, origin, p.hills, radius + 20)
       // 井戸や水車の水はこの後に足す。古い水面を重ねない。
       waves.count = river
+      bg.waterFaces = waves
       bg.append(soil)
       inlets(bg, g, basis)
       huntSigns(bg, visible)
@@ -250,6 +223,19 @@ export function compose(draw: (frame: Frame) => void) {
         if (cut.has(h.id)) building(casters, h, false, false)
       }
     }
+    const { soil, waves, river } = terrain.current
+    if (!rebuild)
+      terrain.prepare(
+        g,
+        c,
+        origin,
+        (x, y) =>
+          backgroundOrigin(
+            { ...c, x, y },
+            { ...player, x: player.x + x - c.x, y: player.y + y - c.y },
+          ),
+        radius + 20,
+      )
     foundry(p, g, visible, c.focus)
     const underground = player.floor < 0 && cellars(bg, p, visible, cut, rebuild)
     if (player.floor < 0) depths(bg, p, origin, visible, rebuild)

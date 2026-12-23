@@ -16,15 +16,26 @@ const steps: readonly Step[] = [
   // 林の伐採地は北へ一段上がる。
   { box: [488, 432, 552, 464], run: [8, 8, 8, 8], rise: 1.8 },
 ]
+// 段は互いに離れているので、64 mの区画ごとに一つだけを引けば足りる。
+const across = 48
+const local: (Step | undefined)[] = Array.from({ length: across * 32 })
+for (const step of steps) {
+  const { box, run } = step
+  for (let j = (box[1] - run[1]) >> 6; j <= (box[3] + run[3]) >> 6; j++)
+    for (let i = (box[0] - run[0]) >> 6; i <= (box[2] + run[2]) >> 6; i++) {
+      if (local[j * across + i]) throw Error('一つの区画に段差が重なる ' + i + ',' + j)
+      local[j * across + i] = step
+    }
+}
 export function relief(x: number, y: number) {
-  for (const { box, run, rise } of steps) {
-    const u = Math.min((x - box[0]) / run[0] + 1, (box[2] - x) / run[2] + 1)
-    if (u <= 0) continue
-    const v = Math.min((y - box[1]) / run[1] + 1, (box[3] - y) / run[3] + 1)
-    if (v <= 0) continue
-    return rise * Math.min(1, u) * Math.min(1, v)
-  }
-  return 0
+  if (x < 0 || x >= 3072) return 0
+  const step = local[(y >> 6) * across + (x >> 6)]
+  if (!step) return 0
+  const { box, run, rise } = step
+  const u = Math.min((x - box[0]) / run[0] + 1, (box[2] - x) / run[2] + 1)
+  if (u <= 0) return 0
+  const v = Math.min((y - box[1]) / run[1] + 1, (box[3] - y) / run[3] + 1)
+  return v <= 0 ? 0 : rise * Math.min(1, u) * Math.min(1, v)
 }
 // 一帯の範囲に段差が掛かるか。
 export function uneven(x: number, y: number, r: number) {

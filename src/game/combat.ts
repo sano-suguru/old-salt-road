@@ -186,7 +186,7 @@ export function attackVoice(name: string, special?: CombatState['special']) {
 const state = (a: Player | Actor): CombatState => (a.combat ??= {})
 const idSort = (a: Target, b: Target) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
 type Heard = Noise & { via?: Pos }
-// 村の古い記録には塀がない。塀のある墓地を住処にした個体だけを制限する。
+// 塀のある墓地を住処にした食屍鬼だけは、塀の外へ出ない。
 function guardsYard(g: Game, a: Actor) {
   return a.name === '食屍鬼' && inChurchyard(a.home)
 }
@@ -591,7 +591,7 @@ function think(g: Game, a: Actor, s: Attack, heard: Heard | undefined, actors: A
     }
     if (name === 'バジリスク') {
       const intake = nearby(g, a.home, 32).find((b) => b.name.includes('取水板'))
-      // 古い生成版では坑口の熱い床が未登録なので、従来どおり取水板を目標にする。
+      // 夜も取水板が温かい間は、坑口の熱い床で眠る。
       const rest = intake && night(g) && warm(intake, g.time) ? (a.work ?? intake) : a.home
       if (!a.target || distance(a.target, rest) > 0.01) mark(a, rest)
       return
@@ -1041,7 +1041,7 @@ export function fight(g: Game, input: CombatInput, terrainDamage?: Resolution) {
     return remote ? (outside ??= [p, ...g.actors]) : (targets ??= [p, ...actors])
   }
   // 4 mの区画ごとに同じ候補を共用。人型が狙うのは異種がいても住民と主人公に
-  // 限られる。16mの判定は従来どおり個体の現在位置から行う。
+  // 限られる。16mの判定は個体の現在位置から行う。
   let cells: Map<number, Actor[]> | undefined
   function neighborhood(a: Actor) {
     if (!mixed || human(a)) return residents
@@ -1146,7 +1146,7 @@ export function fight(g: Game, input: CombatInput, terrainDamage?: Resolution) {
       continue
     }
     stopped = false
-    // 旧版で押し返した直後に保存しても、中断前の食事を進めない。
+    // 押し返されて死体から離れた食屍鬼は、食事を中断する。
     if (c.feast) leaveCorpse(a)
     // 遠方や別階では食事だけを終える。近くの食屍鬼は通常の思考周期で周囲を見る。
     const watching = a.name === '食屍鬼' && c.feast && d <= ecology.timing.midM

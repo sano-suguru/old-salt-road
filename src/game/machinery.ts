@@ -20,7 +20,7 @@ export function facilities(g: Land) {
   return data.facilities
 }
 
-// 巻き上げ場は上下に一つずつ。旧版で相手の座標を持たない箱も含める。
+// 巻き上げ場は上下に一つずつ。相手は名前と階で探す。
 export const liftSeconds = 300
 export const liftGrams = 40000
 export function otherLanding(g: Land, box: Prop) {

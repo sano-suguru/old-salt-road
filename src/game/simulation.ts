@@ -13,7 +13,6 @@ import { defaultQuick } from './catalog'
 import { discover } from '../world/travel'
 import {
   distance,
-  partName,
   pos,
   sound,
   notify,
@@ -198,7 +197,7 @@ function walk(g: Game, input: Controls) {
     canMove &&
     input.run &&
     !input.attack &&
-    // 空の弩は右を押したまま走り出せる。装填済みの狙いと盾は従来通り構えを優先。
+    // 空の弩は右を押したまま走り出せる。装填済みの狙いと盾は構えを優先。
     (!input.guard ||
       p.items.some(
         (s) => s.slot === 'hand' && s.item === 'crossbow' && !s.loaded && s.wear !== 0,
@@ -324,7 +323,7 @@ export function door(g: Game, b: Prop) {
   if (b.hp <= 0 || gap(g.player, b) > 1.5) return
   if (b.keyId) {
     if (!hasKey(g, b.keyId)) {
-      notify(g, partName(b) + 'には合う鍵がいる')
+      notify(g, b.name + 'には合う鍵がいる')
       return
     }
     delete b.keyId

@@ -21,7 +21,7 @@ function retainsJourney(g: Game, source: Game) {
 }
 
 for (const [snapshot, place] of [
-  ['pilgrim/returned', '全武器の旅'],
+  ['expedition/returned', '全武器の旅'],
   ['loss/dinner', '住民を失った村'],
 ] as const) {
   test('帰宅後の保存と再開　' + place, async ({ page }, info) => {
@@ -56,7 +56,7 @@ for (const [snapshot, place] of [
     await click('再開')
     await page.keyboard.press('f')
     await page.clock.fastForward(120)
-    await expect(page.locator('#place')).toContainText(lost ? '農家' : 'アルブルック村')
+    if (!lost) await expect(page.locator('#place')).toContainText('アルブルック村')
     await page.screenshot({ path: info.outputPath('village.png') })
     await page.keyboard.press('Escape')
     const paused = await exportWorld()
@@ -68,8 +68,11 @@ for (const [snapshot, place] of [
     expect(saved.tick).toBeGreaterThan(source.tick)
     expect(saved.player.items).toEqual(source.player.items)
     const traders = saved.actors.filter((a) => a.id.endsWith('-resident'))
-    expect(traders).toHaveLength(3)
-    expect(traders.every((a) => (lost ? a.hp === 0 : a.hp > 0))).toBe(true)
+    expect(traders).toEqual(source.actors.filter((a) => a.id.endsWith('-resident')))
+    // 弔われなかった住民は、歩く死者として起き上がっている。
+    const living = traders.filter((a) => a.hp > 0 && a.name !== '歩く死者')
+    if (lost) expect(living).toHaveLength(0)
+    else expect(living.map((a) => a.id)).toEqual(['D-resident', 'E-resident'])
     expect(saved.props.find((b) => b.items.some((s) => s.id === 'start-flint'))?.kind).toBe('cart')
     expect(saved.props.some((b) => b.kind === 'boat' && b.stage)).toBe(true)
     retainsJourney(saved, source)
@@ -77,14 +80,16 @@ for (const [snapshot, place] of [
       expect(saved.player.food).toBeGreaterThan(60)
       expect(saved.player.items.some((s) => s.item === 'bread')).toBe(false)
     } else {
-      const lines = await readFile('coverage/pilgrim/journey.jsonl', 'utf8')
+      const lines = await readFile('coverage/expedition/journey.jsonl', 'utf8')
       const weapons = lines
         .trim()
         .split('\n')
         .map((s) => JSON.parse(s))
         .filter((q) => q.weapon)
       expect(new Set(weapons.map((q) => q.weapon)).size).toBe(16)
+      // 手元に残した武器には、戻した棚がない。
       for (const { from, id, weapon } of weapons) {
+        if (!from || saved.player.items.some((s) => s.id === id)) continue
         const onShelf = saved.props.find((b) => b.id === from)?.items.find((s) => s.id === id)
         expect(onShelf?.item, from).toBe(weapon)
       }
@@ -97,7 +102,7 @@ for (const [snapshot, place] of [
     expect((await exportWorld()) === written, '再読込直後').toBe(true)
     await click('再開')
     await page.clock.fastForward(120)
-    await expect(page.locator('#place')).toContainText(lost ? '農家' : 'アルブルック村')
+    if (!lost) await expect(page.locator('#place')).toContainText('アルブルック村')
     expect(errors).toEqual([])
   })
 }

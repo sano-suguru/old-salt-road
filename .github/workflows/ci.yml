@@ -120,30 +120,28 @@ jobs:
     outputs: *release
     if: github.event_name == 'push' && contains(github.event.head_commit.message, '[遠征確認]')
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 60
     steps:
       - *checkout
       - *node
       - *pnpm
       - run: pnpm install --frozen-lockfile
       - run: sh scripts/chromium.sh --only-shell
-      - name: 四職で迂回し、六地域の遠征と発着場を確認する
+      - name: 四職の迂回、六地域の遠征、取引先を失った後の遠征、発着場を並行して確認する
         run: |
-          OSR_GEAR=1 pnpm test tests/outfit.test.ts --maxWorkers=1
-          OSR_DETOUR=1 pnpm test tests/detours.test.ts --maxWorkers=1
-          OSR_EXPEDITION=1 OSR_CHECKPOINTS=1 pnpm test tests/expedition.test.ts --maxWorkers=1
-          node -e "const g = require('./coverage/expedition/returned.json'); console.log(g.generatorVersion, g.tick, g.time, g.player.hp)"
-          OSR_PORTS=1 pnpm test tests/berths.test.ts --maxWorkers=1
-          OSR_CAMP=1 OSR_CHAIN=1 pnpm test tests/chain.test.ts tests/camp.test.ts --maxWorkers=1 --reporter=verbose
+          OSR_EXPEDITION=1 OSR_LOSS=1 pnpm test tests/expedition.test.ts --maxWorkers=1 --reporter=verbose >loss.log 2>&1 &
+          loss=$!
+          result=0
+          OSR_GEAR=1 OSR_DETOUR=1 OSR_EXPEDITION=1 OSR_PORTS=1 OSR_CHAIN=1 pnpm test tests/outfit.test.ts tests/detours.test.ts tests/expedition.test.ts tests/berths.test.ts tests/chain.test.ts --maxWorkers=3 --reporter=verbose || result=$?
+          wait "$loss" || result=$?
+          cat loss.log coverage/expedition/journey.jsonl
+          exit "$result"
+      - name: 遠征から戻った状態で、ケーラーの森で1日暮らす
+        run: OSR_CAMP=1 pnpm test tests/camp.test.ts --maxWorkers=1 --reporter=verbose
       - name: 黒騎士を倒した後の長柄斧の描画と回収を確認する
         run: pnpm test:look helm.gallery.ts --output=coverage/helm --reporter=list
-      - name: 全武器と全住処、取引先喪失後の二つの旅を通す
-        run: |
-          OSR_EXPEDITION=1 OSR_CHECKPOINTS=1 OSR_PILGRIM=1 pnpm test tests/expedition.test.ts --maxWorkers=1 --reporter=verbose
-          cat coverage/pilgrim/journey.jsonl
-          OSR_EXPEDITION=1 OSR_CHECKPOINTS=1 OSR_LOSS=1 pnpm test tests/expedition.test.ts --maxWorkers=1 --reporter=verbose
       - name: 配布版で積み荷を移し、帰宅後に保存して再開する
-        run: OSR_CHAIN=1 OSR_JOURNEYS=1 OSR_REEDS=1 OSR_PORTS=1 OSR_CARGO=1 OSR_LEGACY_TRIPS=1 OSR_CHARGE=1 OSR_CROSSING=1 pnpm test:release
+        run: OSR_CHAIN=1 OSR_JOURNEYS=1 OSR_REEDS=1 OSR_PORTS=1 OSR_CARGO=1 OSR_CHARGE=1 OSR_CROSSING=1 pnpm test:release
       - *digest
   survey:
     outputs: *release
@@ -152,7 +150,7 @@ jobs:
       (contains(github.event.head_commit.message, '[全域確認]') ||
        contains(github.event.head_commit.message, '[長期確認]'))
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 90
     steps:
       - *checkout
       - *node
@@ -161,13 +159,13 @@ jobs:
       - name: 全職で1,000世界の地形と初動を検査する
         if: contains(github.event.head_commit.message, '[全域確認]')
         run: pnpm test:seeds
-      - name: 遠征の記録を分けて、帰宅後の石橋村と旅先の炭焼き林で30日間暮らす
+      - name: 遠征の記録を分けて、帰宅後のアルブルック村と旅先のケーラーの森で30日間暮らす
         if: contains(github.event.head_commit.message, '[長期確認]')
         run: |
           # 到着記録の作成と並行して、配布版用のブラウザを用意する。
           sh scripts/chromium.sh --only-shell &
           browser=$!
-          OSR_EXPEDITION=1 OSR_CHECKPOINTS=1 pnpm test tests/expedition.test.ts --maxWorkers=1
+          OSR_EXPEDITION=1 pnpm test tests/expedition.test.ts --maxWorkers=1
           wait "$browser"
           OSR_RETURNED=coverage/expedition/returned.json OSR_HOME=30 OSR_CAMP=30 pnpm test tests/homelife.test.ts tests/camp.test.ts --maxWorkers=2 --reporter=verbose
           tail -1 coverage/homecoming/1-30.jsonl

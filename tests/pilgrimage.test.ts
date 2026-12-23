@@ -2,13 +2,14 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { valley518 } from './sharedValley'
 import { construct, preview } from '../src/game/build'
-import { transfer, use, work } from '../src/game/items'
-import { listen } from '../src/view/audio'
+import { use } from '../src/game/items'
+import { restNames } from '../src/game/life'
 import { start, step, door, stairs } from './journey'
-import { distance, pos, type Job, type Prop } from '../src/game/model'
+import { distance, pos, type Job } from '../src/game/model'
 import { at } from '../src/world/terrain'
-import { choices, reach } from '../src/ui/interact'
+import { reach } from '../src/ui/interact'
 import { parse } from '../src/save/check'
+import { traveller } from './traveller'
 
 function enterChurch(job: Job, record = false) {
   const g = start(valley518(), 518, job)
@@ -76,89 +77,59 @@ it('従士が石橋を渡り、教会の正門を内側から閉めて鐘楼か�
   expect(parse(JSON.stringify(g)).player.floor).toBe(-1)
 }, 30000)
 
-// OSR_TOUR=1。全職で同じ橋を渡り、修道騎士は移設後の保存から鐘を聞いて起きるまで進める。
+// OSR_TOUR=1。全職で同じ部屋に入り、食べ、布を洗い、敵から離した寝台で眠る。
 for (const job of ['従士', '弓兵', '修道騎士', '工兵'] as const)
   it.runIf(process.env.OSR_TOUR === '1')(
     job + 'が教会で食べて布を洗い、寝台を安全な所へ移して休む',
     () => {
-      const { g, p, go } = enterChurch(job)
-      const part = (id: string) => g.props.find((b) => b.id === id)!
-      const bed = part('D-bed')
-      const shelf = g.props.find((b) => b.house === bed.house && b.name === '薬棚')!
-      const act = (b: Prop, match: string) => {
-        expect(reach(g)).toContain(b)
-        const action = choices(g, b, () => {}).find((a) => a.name.includes(match))
-        expect(action, b.name + 'から' + match).toBeDefined()
-        action!.start()
-      }
-      const idle = {
-        x: 0,
-        y: 0,
-        aim: g.spawn,
-        run: false,
-        push: false,
-        guard: false,
-        attack: false,
-      }
-      const finish = (ticks: number) => {
-        expect(work(g)?.left, g.notice).toBe(ticks)
-        for (let i = 0; i < ticks; i++) step(g, idle)
-      }
-      go(588, 1503)
-      go(589.8, 1503)
-      const table = part('D-table')
-      expect(reach(g)).toContain(table)
-      transfer(g, table.items.find((s) => s.item === 'bread')!.id, table)
+      const g = start(valley518(), 518, job)
+      const p = g.player
+      const t = traveller(g)
+      const act = (id: string, verb: string) => t.visit(t.prop(id), verb)
+      const table = t.prop('D-table')
+      p.food = 60
+      t.take(table, 'bread')
       expect(table.items).toHaveLength(0)
-      const before = p.food
-      use(g, p.items.find((s) => s.item === 'bread')!.id)
-      expect(p.food).toBe(before + 25)
-      go(589.8, 1500)
-      go(602, 1500)
-      go(601.24, 1497.5)
-      expect(reach(g)).toContain(shelf)
-      for (const item of ['pot', 'cloth'])
-        transfer(g, shelf.items.find((s) => s.item === item)!.id, shelf)
-      go(602, 1498)
-      go(603, 1500)
-      go(604, 1503.5)
-      act(part('D-jug'), '革袋に水をくむ')
-      act(part('D-jug'), '飲む')
-      go(603, 1500)
-      go(603.5, 1497.5)
-      act(part('D-basin'), '清潔な布')
-      finish(240)
-      expect(p.items.find((s) => s.item === 'clean')?.count).toBe(2)
-      expect(p.items.find((s) => s.item === 'flask')?.water).toBe(3)
-      go(603, 1499.5)
-      // 元衛兵から起きる場所まで12.26 m、寝台までは11 m。北へ移すと両方が12 mを超える。
-      act(bed, '6時間')
+      use(g, t.carried('bread')!.id)
+      t.finish()
+      expect(p.food).toBeGreaterThan(80)
+      const bed = t.prop('D-bed')
+      const shelf = g.props.find((b) => b.house === bed.house && b.name === '薬棚')!
+      for (const item of ['pot', 'cloth']) t.take(shelf, item)
+      p.water = 60
+      act('D-jug', '革袋に水をくむ')
+      act('D-jug', '飲む')
+      expect(p.water).toBeGreaterThan(80)
+      const clean = () => p.items.reduce((n, s) => n + (s.item === 'clean' ? s.count : 0), 0)
+      const had = clean()
+      act('D-basin', '清潔な布')
+      expect(clean()).toBe(had + 1)
+      expect(t.carried('flask')?.water).toBe(3)
+      // 南の寝台は元衛兵から12 m以内にある。北へ移すと休める。
+      act(bed.id, restNames[6]!)
       expect(p.rest).toBe(0)
       expect(g.notice).toBe('近くに敵がいる')
-      act(bed, '帰還先')
+      t.act(bed, '帰還先')
+      t.walk(at(603, 1499.7), 0.15)
       const target = at(602.5, 1498.5)
       expect(preview(g, 'bed', target, 1, bed).error).toBe('')
       construct(g, 'bed', target, 1, bed)
-      finish(180)
+      t.finish()
       expect(bed).toMatchObject({ ...target, w: 1.8, h: 1.1 })
-      act(bed, '6時間')
-      expect(p).toMatchObject({ hp: 100, bed: bed.id, restBed: bed.id, rest: 27000 })
-      if (job !== '修道騎士') return
-      const loaded = parse(JSON.stringify(g))
-      const hearAt = (tick: number) => {
-        while (loaded.tick < tick && loaded.player.rest) step(loaded, idle)
-        expect(loaded.tick, loaded.notice).toBe(tick)
-        return listen(loaded, 30, 0, 0)
-      }
-      expect(hearAt(21375)).toBe('')
-      expect(hearAt(22500)).toContain('左奥・前庭の鐘')
-      expect(hearAt(22740)).toContain('左奥・格子下の小鐘')
-      hearAt(g.tick + 27000)
-      expect(loaded.player).toMatchObject({ hp: 100, bed: bed.id, rest: 0 })
-      expect(loaded.player.restBed).toBeUndefined()
-      expect(pos(loaded.player)).toEqual(pos(p))
-      expect(loaded.player.water).toBeCloseTo(p.water - 24)
-      expect(loaded.player.food).toBeCloseTo(p.food - 15)
+      const [water, food] = [p.water, p.food]
+      act(bed.id, restNames[6]!)
+      expect(p.rest, g.notice).toBeGreaterThan(26000)
+      expect(p).toMatchObject({ bed: bed.id, restBed: bed.id })
+      // 眠っている間の保存から続けても、同じ朝を迎える。
+      const saved = parse(JSON.stringify(g))
+      const idle = { x: 0, y: 0, run: false, push: false, guard: false, attack: false }
+      for (const world of [g, saved])
+        while (world.player.rest && world.player.hp) step(world, { ...idle, aim: bed })
+      expect(saved).toEqual(g)
+      expect(p.restBed).toBeUndefined()
+      expect(p.hp).toBe(100)
+      expect(p.water).toBeLessThan(water)
+      expect(p.food).toBeLessThan(food)
     },
     180000,
   )

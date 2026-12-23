@@ -1,3 +1,4 @@
+import { quadStride } from './batch'
 import { boulder } from './bluffs'
 import { twig } from '../game/going'
 import { biome, soft, type Biome } from '../world/biome'
@@ -232,26 +233,48 @@ export function meadow(p: Paint, x0: number, y0: number, radius: number) {
   }
   for (let x = (x0 - radius) & ~15; x <= x0 + radius; x += 16)
     for (let y = (y0 - radius) & ~15; y <= y0 + radius; y += 16) {
-      const here = biome(x + 8, y + 8)
-      // 四隅と辺が同じ地形なら一枚で済ませる。
-      let even = !(p.hills && steep(x, y))
-      for (let i = 0; even && i <= 4; i++)
-        for (let j = 0; even && j <= 4; j++) even = biome(x + i * 4, y + j * 4) === here
-      if (even) {
-        lay(x, y, 16)
+      // 土の色分けは世界座標だけで決まる。歩いて戻る間は、描いた区画をそのまま写す。
+      const key = (x + 1024) * 32768 + (y + 1024) * 2 + Number(p.hills)
+      const old = patches.get(key)
+      if (old) {
+        p.append(old)
         continue
       }
-      for (let u = x; u < x + 16; u += 4)
-        for (let v = y; v < y + 16; v += 4) {
-          const local = biome(u + 2, v + 2)
-          const whole =
-            biome(u, v) === local &&
-            biome(u + 4, v) === local &&
-            biome(u, v + 4) === local &&
-            biome(u + 4, v + 4) === local
-          if (whole && !(p.hills && steep(u, v, 4))) lay(u, v, 4)
-          else for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) lay(u + a, v + b, 1)
-        }
+      const from = p.count
+      sow(p, x, y, lay)
+      if (patches.size >= 96) patches.delete(patches.keys().next().value!)
+      patches.set(key, {
+        data: p.data.slice(from * quadStride, p.count * quadStride),
+        count: p.count - from,
+      })
+    }
+}
+const patches = new Map<number, Pick<Paint, 'data' | 'count'>>()
+function sow(
+  p: Paint,
+  x: number,
+  y: number,
+  lay: (x: number, y: number, s: number, w?: number, h?: number) => void,
+) {
+  const here = biome(x + 8, y + 8)
+  // 四隅と辺が同じ地形なら一枚で済ませる。
+  let even = !(p.hills && steep(x, y))
+  for (let i = 0; even && i <= 4; i++)
+    for (let j = 0; even && j <= 4; j++) even = biome(x + i * 4, y + j * 4) === here
+  if (even) {
+    lay(x, y, 16)
+    return
+  }
+  for (let u = x; u < x + 16; u += 4)
+    for (let v = y; v < y + 16; v += 4) {
+      const local = biome(u + 2, v + 2)
+      const whole =
+        biome(u, v) === local &&
+        biome(u + 4, v) === local &&
+        biome(u, v + 4) === local &&
+        biome(u + 4, v + 4) === local
+      if (whole && !(p.hills && steep(u, v, 4))) lay(u, v, 4)
+      else for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) lay(u + a, v + b, 1)
     }
 }
 

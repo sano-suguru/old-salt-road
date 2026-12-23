@@ -35,7 +35,7 @@ test('空の手で井戸から農家へ歩き、袋を持たずに小刀を取�
   await key('Tab')
   const supplies = page.locator('.bag-lists button[data-id^="start-"]')
   const ids = await supplies.evaluateAll((nodes) => nodes.map((node) => node.dataset.id!))
-  expect(ids).toHaveLength(10)
+  expect(ids).toHaveLength(11)
   const drop = async (id: string) => {
     await page.locator('.bag-lists button[data-id="' + id + '"]').click()
     await click('置く')
@@ -88,7 +88,7 @@ test('空の手で井戸から農家へ歩き、袋を持たずに小刀を取�
   await key('e')
   await click('うたた寝する')
   await frame()
-  await expect(page.locator('#progress')).toContainText('休息中')
+  await expect(page.locator('#progress')).toContainText('眠っている')
   await photo('bed')
   await key('Escape')
   const download = page.waitForEvent('download')

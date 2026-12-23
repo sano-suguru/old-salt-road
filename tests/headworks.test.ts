@@ -54,11 +54,11 @@ it('地上の四地域で八つの仕事の跡を描き分け、既存の段と�
   expect(n.size).toBe(8)
 })
 
-it('砦の門楼を28 m西にある地下牢の番所と取り違えない。保存の戸名は残す', () => {
+it('砦の門楼を28 m西にある地下牢の番所と取り違えない', () => {
   const g = start(valley518(), 518, '工兵')
   const b = g.props.find((t) => t.id === 'B-h0-0')!
   const stairs = g.props.find((t) => t.id === 'B-cellar-4')!
-  expect(b.name).toBe('番所の戸')
+  expect(b.name).toBe('門楼の戸')
   expect(stairs.name).toBe('地下牢・番所')
   expect(distance(b, stairs)).toBeCloseTo(28.04, 2)
   Object.assign(g.player, { x: b.x, y: b.y - 0.89 })
@@ -70,7 +70,7 @@ it('砦の門楼を28 m西にある地下牢の番所と取り違えない。保
   expect(b.open).toBe(true)
   const r = parse(JSON.stringify(g))
   const open = r.props.find((t) => t.id === b.id)!
-  expect(open.name).toBe('番所の戸')
+  expect(open.name).toBe('門楼の戸')
   expect(buildingPrompt(r, open, true)).toBe('門楼の戸を閉める')
   door(r, open)
   expect(open.open).toBe(false)

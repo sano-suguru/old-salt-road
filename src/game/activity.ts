@@ -2,7 +2,7 @@ import ecology from '../../data/ecology.json' with { type: 'json' }
 import { pos, type Game, type Pos, type Player, type Actor, type Noise } from './model'
 import { human, living } from './strikes'
 
-// 固定ID末尾の思考位相のみ使い回す。末尾が数字でない旧個体の位相は
+// 固定ID末尾の思考位相のみ使い回す。住民など末尾が数字でない個体の位相は
 // 活動中の並びに依存するので各tickの添字を使う。
 const offsets = new WeakMap<Actor, number>()
 export function phase(a: Actor, index: number) {

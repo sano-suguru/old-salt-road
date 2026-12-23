@@ -430,7 +430,7 @@ export function strike(g: Game, input: CombatInput, pending?: Resolution[]): voi
     delete c.swing
     return
   }
-  // 旧記録に持ち替え前の振りかぶりが残っていても、戻り時間だけを残す。
+  // 振りかぶりの途中で持ち替えたら、戻り時間だけを残す。
   if (c.swing && (p.ride || c.swing.id !== item?.id)) delete c.swing
   if (!c.swing && p.windup) p.windup = 0
   if (p.cooldown) {

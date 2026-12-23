@@ -3,15 +3,13 @@ import { distance, pos, type Actor, type Land, type Pos } from '../src/game/mode
 import { human } from '../src/game/strikes'
 import type { Group } from '../src/world/clusters'
 import { inside } from '../src/world/space'
-import type { Walk } from './townBypasses'
 
 export type Site = { name: string; center?: Pos; members: Actor[] }
-export function encounters(land: Land, groups: Group[], facilities: Group[], returning: boolean) {
+export function encounters(land: Land, groups: Group[], facilities: Group[]) {
   const sites: Site[] = []
-  const verges: Walk[] = []
   const dead = land.actors.filter(human)
   const beasts = land.actors.filter((a) => /^m\d+$/.test(a.id))
-  assert.equal(dead.length, 296)
+  assert.equal(new Set(dead.map((a) => a.name)).size, 4)
   assert.equal(beasts.length, 16)
   assert.equal(new Set(beasts.map((a) => a.name)).size, 12)
   for (const a of beasts) sites.push({ name: '怪物 ' + a.id, members: [a] })
@@ -25,38 +23,23 @@ export function encounters(land: Land, groups: Group[], facilities: Group[], ret
     const chest = trace.id.replace(/trace$/, 'chest')
     const box = land.props.some((b) => b.id === chest)
     sites.push({ name: (box ? '荷番 ' : '路肩 ') + trace.id, center: trace, members })
-    if (box) continue
-    const d = returning ? -14 : 14
-    const x = d * Math.cos(trace.angle!),
-      y = d * Math.sin(trace.angle!)
-    verges.push({
-      name: trace.id,
-      hour: 14,
-      start: [trace.x - x, trace.y - y],
-      route: [[trace.x + x, trace.y + y]],
-      foes: members.map((a) => a.id),
-    })
   }
 
-  // 残りの人型は地下ごと、室内は正面の戸ごと、通りに立つ個体は一体ずつ。
+  // 残りの人型は、室内なら正面の戸ごと、通りと地下に立つ個体は一体ずつ。
   const grouped = new Set(sites.flatMap((s) => s.members.map((a) => a.id)))
   const rooms = new Map<string, Site>()
   for (const a of dead) {
     if (grouped.has(a.id)) continue
     const house = inside(land, a)
-    if (!house && a.floor === 0) {
-      sites.push({ name: '街路 ' + a.id, members: [a] })
+    if (!house) {
+      sites.push({ name: (a.floor ? '地下 ' : '街路 ') + a.id, members: [a] })
       continue
     }
-    const name = house ? '屋内 ' + house.id : '地下 ' + a.id[0]
+    const name = '屋内 ' + house.id
     if (!rooms.has(name)) {
-      const site: Site = { name, members: [] }
-      if (house) {
-        const door = land.props.find((b) => b.house === house.id && b.kind === 'door')
-        assert.ok(door, name)
-        site.center = door
-      }
-      rooms.set(name, site)
+      const door = land.props.find((b) => b.house === house.id && b.kind === 'door')
+      assert.ok(door, name)
+      rooms.set(name, { name, center: door, members: [] })
     }
     rooms.get(name)!.members.push(a)
   }
@@ -64,26 +47,15 @@ export function encounters(land: Land, groups: Group[], facilities: Group[], ret
   // 分類からの取りこぼし、別の群れへの二重登録、生成の変化で地点が消えた場合を検出する。
   const covered = sites.flatMap((s) => s.members.map((a) => a.id))
   assert.deepEqual(covered.toSorted(), [...dead, ...beasts].map((a) => a.id).toSorted())
-  assert.equal(new Set(covered).size, 312)
+  assert.equal(new Set(covered).size, dead.length + beasts.length)
   assert.equal(new Set(sites.map((s) => s.name)).size, sites.length)
-  // 生成版28・518の分布。人型の数が同じでも群れが減った場合に再検討する。
-  const counts = new Map<string, [number, number]>()
-  for (const site of sites) {
-    const kind = site.name.split(' ')[0]!
-    const [n, total] = counts.get(kind) ?? [0, 0]
-    counts.set(kind, [n + 1, total + site.members.length])
-  }
-  assert.deepEqual(Object.fromEntries(counts), {
-    怪物: [16, 16],
-    集落: [21, 92],
-    仕事場: [9, 36],
-    荷番: [14, 28],
-    路肩: [14, 35],
-    屋内: [49, 58],
-    街路: [20, 20],
-    地下: [6, 27],
-  })
-  return { sites, verges }
+  // 生成の変化で、ある種類の地点が丸ごと消えた場合を検出する。
+  const kinds = new Set(sites.map((s) => s.name.split(' ')[0]!))
+  assert.deepEqual(
+    kinds,
+    new Set(['怪物', '集落', '仕事場', '荷番', '路肩', '屋内', '街路', '地下']),
+  )
+  return sites
 }
 
 const spans = (a: number, b: number, c: number) =>

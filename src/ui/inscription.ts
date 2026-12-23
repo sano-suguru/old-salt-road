@@ -8,7 +8,7 @@ import { element } from './dom'
 function speech(text: string) {
   const trade = text.indexOf('」　交換後')
   const cut = trade < 0 ? text.indexOf('。') + 1 : trade + 2
-  // 旧版の一言だけの会話は通常の通知として読む。
+  // 一言だけの会話は通常の通知として読む。
   if (!cut) return false
   const notice = document.getElementById('notice')!
   if (notice.textContent === text) return true

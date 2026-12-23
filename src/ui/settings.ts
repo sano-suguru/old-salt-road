@@ -46,7 +46,6 @@ function bindable(code: string) {
 }
 try {
   const saved = JSON.parse(localStorage.getItem('road-settings') ?? '{}')
-  // 以前割り当てられた、ブラウザ操作と競合するキーは次の起動時に戻す。
   for (const key of [
     'low',
     'blood',

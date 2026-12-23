@@ -8,7 +8,7 @@ for (const [name, area, ride] of [
   ['cart', 'アルブルック村', '荷車'],
 ] as const) {
   test('遠征の続き　' + ride, async ({ page }, info) => {
-    test.skip(!process.env.OSR_CARGO, 'OSR_CHECKPOINTS=1 の遠征後に実行')
+    test.skip(!process.env.OSR_CARGO, '遠征の試験の後に実行')
     const input = 'coverage/expedition/' + name + '.json'
     const source = JSON.parse(readFileSync(input, 'utf8'))
     const vehicle = source.player.ride

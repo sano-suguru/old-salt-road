@@ -577,7 +577,17 @@ function facility(g: Game, p: Prop): Choice[] {
       return []
   }
 }
+// 住民の内室に居合わせたまま横木を掛けられても、中からは抜ける。
+function within(g: Game, door: Prop) {
+  const { player } = g
+  if (!door.barred || Math.abs(player.y - door.y) > 0.84 || player.floor !== door.floor)
+    return false
+  const side = nearby(g, door, 2).find((b) => b.name === '内室の仕切り' && b.house === door.house)
+  const depth = side ? (player.x - door.x) * Math.sign(side.x - door.x) : 0
+  return depth > 0 && depth < 1.9
+}
 export function rearLatch(g: Game, p: Prop) {
+  if (p.name === '内室の戸' && !p.open && !p.reinforced && !p.keyId) return within(g, p)
   return (
     p.name === '裏木戸' &&
     !p.open &&
@@ -779,7 +789,7 @@ function choices(g: Game, p: Target): Choice[] {
           p.barred = !p.barred
           changed(g, p)
           sound(g, p, '横木', 6)
-          notify(g, p.barred ? '横木を掛けた' : '裏口の横木を抜いた')
+          notify(g, p.barred ? '横木を掛けた' : '横木を抜いた')
         }),
       ]
     case 'well':

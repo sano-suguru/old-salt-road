@@ -48,6 +48,27 @@ test('裏木戸は内側から横木を抜いて開ける。表戸と違い、�
   expect(g.notice).toContain('様子が変わった')
 })
 
+test('住民の内室に残されたまま横木が掛かっても、中からは抜いて出られる', () => {
+  const { g, options, names } = site()
+  const doors = g.props.filter((b) => b.kind === 'door' && b.name === '内室の戸')
+  expect(doors.length).toBeGreaterThan(3)
+  for (const door of doors) {
+    door.barred = true
+    door.open = false
+    const wall = g.props.find((b) => b.name === '内室の仕切り' && b.house === door.house)!
+    const side = Math.sign(wall.x - door.x)
+    Object.assign(g.player, { ...pos(door), x: door.x - side * 0.7 })
+    expect(names(door), door.id).not.toContain('横木を抜く')
+    g.player.x = door.x + side * 0.7
+    expect(names(door)[0], door.id).toBe('横木を抜く')
+    options(door)[0]!.start()
+    expect(door.barred).toBe(false)
+    expect(g.notice).toBe('横木を抜いた')
+    // 主人公は内室に立てこもれない。
+    expect(names(door)).not.toContain('横木を掛ける')
+  }
+})
+
 test('鍵は持ち主の両手が剣と木盾でふさがっていても対応IDで照合する', () => {
   const { g, options } = site()
   const lock = g.props.find((p) => p.id === 'D-store')!

@@ -1,7 +1,7 @@
 import type { Game, Noise, Prop } from '../game/model'
 import { audibility } from './acoustics'
 
-// 格子は地上と地下を結ぶ唯一の音の通り道。生成版1では鐘の直下にあった。
+// 格子は地上と地下を結ぶ唯一の音の通り道。
 const openings = new WeakMap<Game, { count: number; entry: Prop | undefined }>()
 function opening(g: Game) {
   const existing = openings.get(g)
