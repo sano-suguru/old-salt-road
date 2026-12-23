@@ -1118,10 +1118,8 @@ export function fight(g: Game, input: CombatInput, terrainDamage?: Resolution) {
         due,
         behavior.newEncounter,
         heard?.name,
-        (b, damage, heavy) =>
-          pending.push(() => {
-            if (a.hp > 0) hurt(g, a, b, damage, heavy)
-          }),
+        // 18節。降下中に確定した接触は、同じ刻の剣や矢で翼を倒しても取り消さない。
+        (b, damage, heavy) => pending.push(() => hurt(g, a, b, damage, heavy)),
       )
       if (order === 'stop') continue
       if (order === 'walk') {
