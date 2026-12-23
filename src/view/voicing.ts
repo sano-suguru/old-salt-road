@@ -309,6 +309,33 @@ const voices: Record<string, Layer[]> = {
   脂がはぜる: [use('ember', 0.7, { rate: 1.1 }), use('match', 0.4, { at: 0.2 })],
   薪がはぜる: [use('ember', 0.55), use('crack', 0.3, { at: 0.3, only: 3, rate: 0.8 })],
   押し殺した悲鳴: [use('cloth', 0.35), use('sob', 0.65, { at: 0.05, low: 1500, only: 0 })],
+  悲鳴: [use('sob', 0.95, { rate: 1.35, only: 2 }), use('hurt', 0.8, { at: 0.35, rate: 1.2 })],
+  // 足元と道端の、触れると音を立てる物
+  枝が折れる: [use('splinter', 0.5, { rate: 1.6, length: 0.25 }), use('crack', 0.4, { rate: 0.9 })],
+  カラスが飛び立つ: [
+    use('wing', 0.6, { rate: 1.9, high: 500 }),
+    use('bark', 0.45, { at: 0.12, rate: 1.7, high: 700, only: 2, length: 0.35 }),
+    use('wing', 0.5, { at: 0.3, rate: 2.1, high: 600 }),
+    use('bark', 0.4, { at: 0.62, rate: 1.6, high: 700, only: 4, length: 0.35 }),
+    use('wing', 0.35, { at: 0.65, rate: 2.2, high: 700 }),
+  ],
+  陶器が割れる: [
+    use('chip', 0.6, { rate: 1.5, high: 700 }),
+    use('glass', 0.35, { at: 0.02, rate: 0.7, low: 3200 }),
+    use('rubble', 0.25, { at: 0.12, rate: 1.7, high: 900, length: 0.5 }),
+  ],
+  鎖を引く吠え声: [
+    use('chain', 0.6, { length: 0.8 }),
+    use('woof', 0.95, { at: 0.08, only: 1 }),
+    use('snarl', 0.5, { at: 0.35, length: 0.8 }),
+    use('chain', 0.4, { at: 0.75, rate: 1.1, length: 0.5 }),
+  ],
+  炉が沈む: [
+    use('flare', 0.6, { rate: 0.55 }),
+    use('collapse', 0.45, { at: 0.5, rate: 0.6, low: 900 }),
+    use('grind', 0.4, { at: 1.2, rate: 0.6, attack: 0.3 }),
+    use('ember', 0.5, { at: 1.6, rate: 0.7 }),
+  ],
   水を飲む: [use('drink', 0.55)],
   水を汲む: [use('splash', 0.5, { only: 2 }), use('gurgle', 0.45, { at: 0.2 })],
   落水: [use('plunge', 0.5, { rate: 0.9 }), use('drop', 0.3, { at: 0.5 })],
