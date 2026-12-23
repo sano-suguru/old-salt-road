@@ -18,27 +18,27 @@ test('谷と岸の標高、斜面と切通し', async ({ page }, info) => {
     const photos = []
     const angles = [30, 120, 210, 300]
     for (const [name, x, y, k, around] of [
-      ['woods', 420, 888, 12, [30]],
+      ['woods', 420, 888, 20, [30]],
       ['bark', 436, 468, 16, [30]],
-      ['pass', 1094, 585, 12, [30]],
-      ['gate', 1480, 504, 12, [300]],
+      ['pass', 1094, 585, 20, [30]],
+      ['gate', 1480, 504, 20, [300]],
       ['mine', 1852, 318, 16, [30, 210]],
-      ['cut', 2186, 405, 12, [120]],
+      ['cut', 2186, 405, 20, [120]],
       ['ore', 2499, 516, 16, [30]],
-      ['rust', 2376, 960, 12, [120]],
-      ['hill', 571, 1510, 12, [120]],
+      ['rust', 2376, 960, 20, [120]],
+      ['hill', 571, 1510, 20, [120]],
       ['tower', 589, 1491, 16, angles],
       ['crest', 581, 1499, 24, [30, 120]],
       ['face', 2499, 510.5, 24, [30, 210]],
       ['slope', 580, 1510, 24, [30, 210]],
-      ['high', 1372, 205, 12, [30]],
-      ['south', 1135, 1812, 12, [30]],
+      ['high', 1372, 205, 20, [30]],
+      ['south', 1135, 1812, 20, [30]],
       ['road', 966, 1400, 16, [30]],
-      ['canal', 2113, 1606, 12, [210]],
+      ['canal', 2113, 1606, 20, [210]],
     ] as const) {
       Object.assign(g.player, { x, y })
       for (const angle of around) {
-        draw(g, { x, y, k, angle, low: false, alpha: 0 })
+        draw(g, { x, y, k, angle, low: false, alpha: 0, reveal: true })
         const pixels = readPixels(gl, 640, 360)
         photos.push({
           name: name + '-' + angle,

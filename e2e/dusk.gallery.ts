@@ -8,19 +8,14 @@ test('夜の林、雨の町、霧の堤で手元と相手の姿を残す', async
     const { valley518 } = await import('../tests/valleyFixture.ts')
     const { start, step } = await import('../src/game/simulation.ts')
     const { compose } = await import('../src/view/scene.ts')
-    const { pipeline } = await import('../src/view/batch.ts')
+    const { pipeline } = await import('../src/view/pipeline.ts')
     const { crowd, advance } = await import('./crowds.ts')
     const { readPixels, luma } = await import('./frames.ts')
     const canvas = document.createElement('canvas')
     canvas.width = 640
     canvas.height = 360
     const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true })!
-    const paint = pipeline(gl)
-    let reference = false
-    const draw = compose((...args) => {
-      if (reference) args[16] = undefined
-      paint(...args)
-    })
+    const draw = compose(pipeline(gl))
     const images = []
     for (const place of ['woods', 'town', 'levee', 'village', 'road'] as const) {
       const g = start(valley518(), 518, '従士')
@@ -57,36 +52,25 @@ test('夜の林、雨の町、霧の堤で手元と相手の姿を残す', async
       const shots = place === 'woods' ? [30, 120, 210, 300] : [30]
       for (const angle of shots) {
         for (const low of [true, false]) {
-          const camera = { x, y, angle, k: 16, alpha: 0, low }
-          reference = true
-          draw(g, camera)
-          const previous = readPixels(gl, 640, 360)
-          const before = canvas.toDataURL().split(',')[1]!
-          reference = false
-          draw(g, camera)
+          draw(g, { x, y, angle, k: 24, alpha: 0, reveal: true, low })
           const rgba = readPixels(gl, 640, 360)
-          let changed = 0,
-            near = 0,
-            lift = 0,
-            gold = 0
+          // 主人公と手元の明るさ、灯りも視界も届かない画面の隅の明るさ。
+          let near = 0,
+            far = 0,
+            peak = 0
           for (let i = 0; i < rgba.length; i++) {
-            const a = previous[i]!,
-              b = rgba[i]!
-            if (a === b) continue
-            if (luma(a) > luma(b) + 0.01) throw Error('外光で暗くなった')
-            if ((a & 255) > 245 && ((a >>> 8) & 255) > 180 && ((a >>> 16) & 255) < 160) gold++
-            changed++
-            if (Math.abs((i % 640) - 320) < 48 && Math.abs(Math.floor(i / 640) - 192) < 28) {
-              near++
-              lift += luma(b) - luma(a)
-            }
+            const u = Math.abs((i % 640) - 320),
+              v = Math.abs(Math.floor(i / 640) - 200)
+            const light = luma(rgba[i]!)
+            if (u < 40 && v < 40) {
+              near += light / 6241
+              peak = Math.max(peak, light)
+            } else if (u > 280 && v > 120) far += light / (39 * 2 * 80)
           }
           images.push({
-            changed,
             near,
-            lift: Math.round((lift / Math.max(1, near)) * 10) / 10,
-            gold,
-            before,
+            far,
+            peak,
             id: place + '-' + angle + '-' + Number(low),
             colors: new Set(rgba).size,
             png: canvas.toDataURL().split(',')[1]!,
@@ -98,13 +82,12 @@ test('夜の林、雨の町、霧の堤で手元と相手の姿を残す', async
   })
   expect(photos).toHaveLength(16)
   await Promise.all(
-    photos.map(async ({ id, colors, png, before, changed, near, lift, gold }) => {
-      console.info(id, { changed, near, lift, gold })
-      expect(near).toBeGreaterThan(40)
-      expect(lift).toBeGreaterThan(2)
-      expect(changed).toBeLessThan(640 * 360 * 0.08)
-      expect(gold).toBe(0)
-      await writeFile(info.outputPath(id + '-old.png'), Buffer.from(before, 'base64'))
+    photos.map(async ({ id, colors, png, near, far, peak }) => {
+      console.info(id, { near, far, peak })
+      // 足元と体は読み取れ、離れた暗がりは見通せない。
+      expect(near, id).toBeGreaterThan(6)
+      expect(peak, id).toBeGreaterThan(30)
+      expect(far, id).toBeLessThan(near * 0.7)
       expect(colors).toBeGreaterThan(100)
       await writeFile(info.outputPath(id + '.png'), Buffer.from(png, 'base64'))
     }),

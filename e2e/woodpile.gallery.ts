@@ -29,19 +29,19 @@ test('工兵が石橋村南西の農家で薪を運び、炉を使う', async ({
           throw Error('短押しの対象 ' + selected?.id)
         const focus = selected && 'kind' in selected ? selected : undefined
         const capture = (name: string, angle = 30, k = 24, low = false) => {
-          draw(g, { x, y, k, angle, low, alpha: 0, ...(focus ? { focus } : {}) })
+          draw(g, { x, y, k, angle, low, alpha: 0, reveal: true, ...(focus ? { focus } : {}) })
           book.record(name, gl, out())
         }
         if (label === 'yard') {
           for (const angle of [30, 210]) {
-            draw(g, { x, y, k: 24, angle, low: false, alpha: 0 })
+            draw(g, { x, y, k: 24, angle, low: false, alpha: 0, reveal: true })
             book.record('still' + angle, gl, out())
           }
         }
         capture(label)
         if (label === 'yard') {
           for (const angle of [120, 210, 300]) capture(label + angle, angle)
-          capture('low', 30, 12, true)
+          capture('low', 30, 20, true)
         }
       })
       return {
@@ -107,7 +107,7 @@ test('薪を選び、本数を分けて預け、タイトルから同じ薪置�
   await expect(button('続きから')).toBeEnabled({ timeout: 30000 })
   await page.reload()
   await click('続きから')
-  await expect(page.locator('#place')).toBeVisible({ timeout: 30000 })
+  await expect(page.locator('#hud')).toBeVisible({ timeout: 30000 })
   await key('e')
   await expect(page.locator('.bags')).toContainText('薪置き')
   await expect(page.getByRole('button', { name: '薪', exact: true })).toHaveCount(2)

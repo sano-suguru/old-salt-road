@@ -26,12 +26,12 @@ test('石橋村と町の道端の人数、荷車の両脇を通る足音', async
         y = mark.y - Math.sin(angle) * 7
       Object.assign(g.player, { x, y, angle })
       if (blocked(g, g.player)) throw Error(mark.id)
-      draw(g, { x: mark.x, y: mark.y, k: 16, angle: 30, low: false, alpha: 0 })
+      draw(g, { x: mark.x, y: mark.y, k: 24, angle: 30, low: false, alpha: 0, reveal: true })
       photos.push({ name: key, image: canvas.toDataURL().split(',')[1]! })
     }
     // 以前は最寄りの道から約98 m離れた草原に、村の死者が一体いた。
     Object.assign(g.player, { x: 310.14, y: 1508.83, angle: Math.PI })
-    draw(g, { x: 304.14, y: 1508.83, k: 16, angle: 30, low: false, alpha: 0 })
+    draw(g, { x: 304.14, y: 1508.83, k: 24, angle: 30, low: false, alpha: 0, reveal: true })
     photos.push({ name: 'west', image: canvas.toDataURL().split(',')[1]! })
     // 市壁の町の西。荷車前の同じ40 mを、走る場合と反対の路肩で歩く場合で比べる。
     const mark = land.props.find((q) => q.id === 'road-DE-8-trace')!
@@ -50,7 +50,15 @@ test('石橋村と町の道端の人数、荷車の両脇を通る足音', async
         if (!atMark && p.x <= mark.x) {
           atMark = true
           for (const angle of [30, 120]) {
-            draw(world, { x: p.x, y: p.y, k: 16, angle, low: angle === 120, alpha: 0 })
+            draw(world, {
+              x: p.x,
+              y: p.y,
+              k: 24,
+              angle,
+              low: angle === 120,
+              alpha: 0,
+              reveal: true,
+            })
             photos.push({ name: path + angle, image: canvas.toDataURL().split(',')[1]! })
           }
         }

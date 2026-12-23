@@ -22,7 +22,7 @@ export function jetty(record: RecordPair) {
     Object.assign(g.player, { x: boat.x, y: boat.y - 1.5 })
     addProp(g, { ...fire, x: boat.x - 1.25, y: boat.y - 1.5, id: 'jetty-fire', floor: 0 })
     const clock = new FrameClock()
-    const c = { x: boat.x, y: boat.y, k: 24, angle: 30, alpha: 0, low: false }
+    const c = { x: boat.x, y: boat.y, k: 24, angle: 30, alpha: 0, reveal: true, low: false }
     let base = 0
     clock.reset(base)
     function sample(label: string, key = label) {

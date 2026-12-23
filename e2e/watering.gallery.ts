@@ -36,7 +36,7 @@ test('水辺と果樹', async ({ page }, info) => {
           .find((v) => !blocked(g, v))
         if (!spot) throw Error(id + label)
         Object.assign(g.player, spot)
-        draw(g, { ...spot, k, angle: 30, low: false, alpha: 0 })
+        draw(g, { ...spot, k, angle: 30, low: false, alpha: 0, reveal: true })
         const pixels = readPixels(gl, 640, 360)
         photos.push({
           name: id + '-' + label,

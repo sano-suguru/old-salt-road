@@ -26,7 +26,7 @@ test('村と林の湧き口、伏流。岸で水をくんで回り込む', async
       const p = g.player
       Object.assign(p, at(x - 8, y))
       const render = (name: string, angle: number, k = 16, low = false) => {
-        paint(g, { x: p.x, y: p.y, k, angle, low, alpha: 0 })
+        paint(g, { x: p.x, y: p.y, k, angle, low, alpha: 0, reveal: true })
         result.push({ name: site + '-' + name, png: c.toDataURL().split(',')[1]! })
       }
       render('bank', 30)
@@ -50,7 +50,7 @@ test('村と林の湧き口、伏流。岸で水をくんで回り込む', async
         })
       }
       if (p.x < x + 8 || p.y !== y || waterOption(g)) throw Error('回り込めない ' + site)
-      render('far', 120, 12, true)
+      render('far', 120, 20, true)
     }
     return result
   })

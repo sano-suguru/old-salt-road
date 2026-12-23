@@ -1,11 +1,12 @@
 import { expect } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
 import { projection } from '../src/view/projection'
-import { test } from './turn'
+import { withCaptions, test } from './turn'
 
 test('教会西の段丘から土へ矢を射て坂下で拾う', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
+  await withCaptions(page)
   await page.goto('/')
   const audio = await page.evaluateHandle(async () => {
     const { record, encode } = await import('../e2e/record.ts')

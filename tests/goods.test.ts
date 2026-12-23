@@ -9,6 +9,7 @@ import { recovered } from '../src/view/missiles'
 import { Paint } from '../src/view/paint'
 import { prop } from '../src/view/props'
 import { samples } from './goodsFixture'
+import { picture } from './parts'
 import { savedVillage } from './saveFixture'
 
 function bundle(...items: string[]): Prop {
@@ -26,13 +27,13 @@ function bundle(...items: string[]): Prop {
   }
 }
 
-const camera = { x: 0, y: 0, k: 16, angle: 30, alpha: 0, low: true }
+const camera = { x: 0, y: 0, k: 24, angle: 30, alpha: 0, low: true }
 function frame(angle = 30) {
   const p = new Paint()
   p.start({ ...camera, angle }, 0)
   return p
 }
-const image = (p: Paint) => p.data.slice(0, p.count * 28)
+const image = picture
 
 it('全品の床置きはどの方角も有限で、同じ袋の形を使い回さない', () => {
   const g = savedVillage()
@@ -46,8 +47,8 @@ it('全品の床置きはどの方角も有限で、同じ袋の形を使い回�
       const before = JSON.stringify(b)
       prop(p, g, b, undefined, false)
       expect(JSON.stringify(b)).toBe(before)
-      expect(p.count, id).toBeGreaterThan(0)
       const data = image(p)
+      expect(data.length, id).toBeGreaterThan(0)
       expect(data.every(Number.isFinite), id).toBe(true)
       expect(seen.has(data.join(',')), id).toBe(false)
       seen.add(data.join(','))

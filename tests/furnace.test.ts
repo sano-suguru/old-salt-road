@@ -1,6 +1,5 @@
 import { expect, test, vi } from 'vitest'
 import { Paint } from '../src/view/paint'
-import { exposeVent } from '../src/view/furnace'
 import { machine } from '../src/view/mill'
 import { advanceItems, stack } from '../src/game/items'
 import { fight } from '../src/game/combat'
@@ -136,14 +135,11 @@ test('夜の石床へ歩いて寄り、取水停止は保存を挟んでも30分
   expect(warm(gate, copy.time + 1800)).toBe(true)
 })
 
-test('坑夫宅の屋根が退き、低負荷でも噴出口の両端は白い予告中も噴出中も同じ', () => {
+test('低負荷でも噴出口の両端は白い予告中も噴出中も同じ', () => {
   const { g, b } = village()
   Object.assign(g.player, at(2509.5, 517.65))
   const p = new Paint()
   p.start({ x: g.player.x, y: g.player.y, k: 24, low: true, alpha: 0, angle: 30, flash: false }, 6)
-  const cut = new Set<string>()
-  exposeVent(p, g.player, g.props, cut)
-  expect(cut.has('C-h2')).toBe(true)
   const ground = vi.spyOn(p, 'ground')
   for (const stage of [1, 2]) {
     b.stage = stage

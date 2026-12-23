@@ -25,7 +25,7 @@ async function edges(page: Page) {
   const right = Math.ceil((v.x + v.w) * sx),
     bottom = Math.ceil((v.y + v.h) * sy)
   expect(Math.min(left, top, cssWidth - right, cssHeight - bottom)).toBeGreaterThan(3)
-  const pr = projection(30, 16)
+  const pr = projection(30, 24)
   async function strike(x: number, y: number, hit: boolean, z = 0) {
     const start = await page.evaluate(() => {
       const p = window.road.player

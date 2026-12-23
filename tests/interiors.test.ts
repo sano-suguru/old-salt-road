@@ -109,7 +109,7 @@ it('被害の痕跡と収納の現物を描き、持ち出した剣や積み直�
   const home = g.houses.find((h) => h.id === 'D-h5')!
   const b = g.props.find((t) => t.house === home.id && t.name === '武器架')!
   const draw = (prop: Prop, house: House, angle: number) => {
-    p.start({ x: house.x, y: house.y, k: 16, alpha: 0, angle, low: false }, 0)
+    p.start({ x: house.x, y: house.y, k: 24, alpha: 0, angle, low: false }, 0)
     furniture(p, prop, house)
     return p.data.slice(0, p.count * 28)
   }

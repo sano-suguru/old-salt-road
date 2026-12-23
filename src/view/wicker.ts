@@ -2,7 +2,10 @@ import type { Game, Prop } from '../game/model'
 import { nearby } from '../world/space'
 import { mat } from './palette'
 import { type Paint, beam, cream, dark, oak, tau, wood } from './paint'
-import { cosB } from './projection'
+import { grain, tint } from './anatomy'
+import { frame } from './rig'
+import { ball, mottle, sculpt, slab } from './sculpt'
+import type { Volume } from './volume'
 
 // 町と葦原の六つの杭は運河の北縁から1 m内側にある。
 // 操作は杭のまま。縄だけを南へ渡し、籠の縁まで水に入れる。
@@ -122,43 +125,24 @@ function wicker(p: Paint, x: number, y: number, z: number, empty: boolean) {
   }
 }
 
-// 尾びれ、銀の腹、背と目。遠景の一画素を割らず、二尾を反対向きにする。
-const scale = 0x86cfd2,
-  belly = 0xe6fffd,
-  back = 0x448895,
-  eye = 0x141e28
-function minnow(p: Paint, x: number, y: number, z: number, side: number) {
-  const h = 1 / (p.k * cosB)
-  const stripe = (left: number, up: number, w: number, height: number, colour: number) => {
-    const off = (side * (left + w / 2)) / p.k
-    p.sprite(x + off * p.cos, y - off * p.sin, z + up * h, w / p.k, height * h, colour)
-  }
-  if (p.k === 24) {
-    stripe(-8, 0, 1, 2, scale)
-    stripe(-8, 4, 1, 2, scale)
-    stripe(-7, 1, 1, 4, belly)
-    stripe(-6, 2, 2, 2, scale)
-    stripe(-4, 2, 1, 2, belly)
-    stripe(-3, 1, 9, 2, belly)
-    stripe(-3, 3, 8, 1, belly)
-    stripe(-3, 4, 7, 1, scale)
-    stripe(-1, 5, 6, 1, back)
-    stripe(-1, 0, 6, 1, scale)
-    stripe(4, 4, 2, 1, belly)
-    stripe(5, 3, 1, 1, eye)
-    stripe(6, 2, 1, 2, scale)
-    stripe(7, 2, 1, 1, belly)
-  } else {
-    const n = p.k === 16 ? 1 : 0
-    stripe(-5 - n, 0, 1, 3 + n, scale)
-    stripe(-4 - n, 1, 2 + n, 1, belly)
-    stripe(-2, 1, 6 + n, 1, belly)
-    stripe(-1, 0, 4 + n, 1, scale)
-    stripe(-1, 2, 3 + n, 1, scale)
-    stripe(2 + n, 2, 1, 1, eye)
-    stripe(3 + n, 2, 1, 1, belly)
-    if (n) stripe(0, 3, 4, 1, back)
-  }
+// 尾びれから鼻先まで30 cmほど。水から上がった腹だけが鈍く光る。
+let fish: Volume | undefined
+export function minnow() {
+  return (fish ??= sculpt(
+    grain,
+    [-0.2, -0.05, -0.08],
+    [0.18, 0.05, 0.08],
+    [
+      { field: slab(-0.16, 0, 0, 0.03, 0.012, 0.055, 0.01), ink: tint(0x4d5a55, 0.8, 3) },
+      {
+        field: ball(0, 0, 0, 0.15, 0.03, 0.05),
+        ink: (x, y, z) =>
+          x > 0.095 && Math.abs(z - 0.01) < 0.012
+            ? tint(0x141618, 1, 4)
+            : tint(z > 0.018 ? 0x3e4b48 : 0x9ea39a, 0.75 + mottle(x, y, z, 60, 4) * 0.4, 6),
+      },
+    ],
+  ))
 }
 
 export function creel(p: Paint, g: Game, b: Prop) {
@@ -173,14 +157,17 @@ export function creel(p: Paint, g: Game, b: Prop) {
   const wave = Math.sin(tick * 0.59 + x)
   if (b.ready && b.ready <= g.time) {
     for (const s of [-1, 1]) {
-      const along = s * (p.k === 12 ? 0.18 : 0.21)
-      const off = s * (0.026 + wave * 0.056)
-      minnow(
-        p,
-        x + p.sin * along + p.cos * off,
-        v + p.cos * along - p.sin * off,
-        z - 0.111 - s * 0.031,
-        s,
+      // 二尾を反対向きに重ね、横腹を上へ倒す。
+      p.volumes.put(
+        minnow(),
+        frame(
+          x + s * 0.06,
+          v + s * (0.16 + wave * 0.03),
+          z + 0.1,
+          s > 0 ? 0.5 : 3.4,
+          wave * 0.12,
+          1.1,
+        ),
       )
       if (z < 0) continue
       p.ground(x + s * 0.82, v + 0.17 * wave, 0.012, 0.15, 0.38, 0x8bbeb8)

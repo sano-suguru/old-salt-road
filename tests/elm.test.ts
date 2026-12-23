@@ -53,25 +53,23 @@ test('楡の脇で構える相手と自分を葉が横切らず、枝先が左�
   }
 })
 
-test('同じ農家を背景にして横へ動いても楡の葉の切り口だけが追従する', () => {
+test('家や主人公の向きが変わっても楡を描き直さず、枝葉の形を保つ', () => {
   const g = start(valley518(), 518, '従士')
   const c = { x: 511.52, y: 1500.31, k: 24, angle: 120, alpha: 0, low: false }
-  const leaves: number[][] = []
   let builds = 0
-  const draw = compose((p, _n, _c, _a, _f, _l, _t, bg) => {
-    if (bg) builds++
-    const row: number[] = []
-    for (let i = 0; i < p.count * 28; i += 28)
-      if (p.data[i + 3] === mat.fringe && Math.abs(p.data[i]! - 517.5) < 3)
-        row.push(p.data[i + 5]!, p.data[i + 12]!)
-    leaves.push(row)
+  let leaves: number[] = []
+  const draw = compose(({ background }) => {
+    if (!background) return
+    builds++
+    const { data, count } = background.batch
+    for (let i = 0; i < count * 28; i += 28)
+      if (data[i + 3] === mat.leaf || data[i + 3] === mat.fringe) leaves.push(data[i]!)
   })
   for (const dx of [0, 0.15, 0]) {
-    Object.assign(g.player, { x: c.x + dx, y: c.y })
+    Object.assign(g.player, { x: c.x + dx, y: c.y, angle: dx })
     draw(g, c)
   }
   expect(builds).toBe(1)
-  expect(leaves[0]!.length).toBeGreaterThan(2)
-  expect(leaves[1]).not.toEqual(leaves[0])
-  expect(leaves[2]).toEqual(leaves[0])
+  expect(leaves.filter((x) => Math.abs(x - 517.5) < 3).length).toBeGreaterThan(8)
+  leaves = []
 })

@@ -42,14 +42,14 @@ test('漁の小刀と縄、林の火打ち道具を取り、預け直す', async
         const angles = [30, 120, 210, 300]
         const views = [24, 16, 12].flatMap((k) => angles.map((angle) => ({ k, angle })))
         function shoot(label: string, angle = 30, k = 24) {
-          draw(g, { x, y, angle, k, alpha: 0, low: k === 12, focus: shelf })
+          draw(g, { x, y, angle, k, alpha: 0, reveal: true, low: k === 20, focus: shelf })
           const frame = out()
           if (label && (keep || ['30', '210', 'low', 'empty30', 'restored'].includes(label)))
             book.record(item + '-' + label, gl, frame)
           return frame
         }
         const full = views.map(({ k, angle }) =>
-          shoot(k === 24 ? String(angle) : k === 12 && angle === 30 ? 'low' : '', angle, k),
+          shoot(k === 32 ? String(angle) : k === 20 && angle === 30 ? 'low' : '', angle, k),
         )
         if (old) {
           if (shelf.name !== '武器架' || shelf.items.length) throw Error('旧版を変更 ' + shelf.id)
@@ -60,7 +60,7 @@ test('漁の小刀と縄、林の火打ち道具を取り、預け直す', async
         transfer(g, tool.id, shelf)
         if (shelf.items.length) throw Error('取り出せない ' + item)
         counts[item] = views.map(({ k, angle }, i) => {
-          const frame = shoot(k === 24 ? 'empty' + angle : '', angle, k)
+          const frame = shoot(k === 32 ? 'empty' + angle : '', angle, k)
           let changed = 0
           for (let j = 0; j < frame.length; j++) if (full[i]![j] !== frame[j]) changed++
           return changed
@@ -160,7 +160,9 @@ test('戸を開けて網の台から小刀を取り、帰って食器棚に魚�
   await expect(button('続きから')).toBeEnabled({ timeout: 30000 })
   await page.reload()
   await click('続きから')
-  await expect(page.locator('#place')).toHaveText('葦原　／　漁師宅', { timeout: 30000 })
+  await expect(page.locator('#world')).toHaveAttribute('aria-label', /葦原　漁師宅/, {
+    timeout: 30000,
+  })
   await key('e')
   await expect(page.locator('.bags')).toContainText('道具棚')
   const kept = await page.evaluate((id) => {

@@ -12,11 +12,11 @@ import { compose } from '../src/view/scene'
 import { Paint, type Camera } from '../src/view/paint'
 import { mat } from '../src/view/palette'
 import { limit } from '../src/view/pixels'
-import { cosB, projection, sinB } from '../src/view/projection'
+import { sinB } from '../src/view/projection'
 import { downpour, drops } from '../src/view/rainfall'
-import { cutGutter, gutter, weather } from '../src/view/weather'
+import { gutter, weather } from '../src/view/weather'
 import { valley518 } from './valleyFixture'
-import { covered, outlet, rainHeight, muddy } from '../src/world/rain'
+import { covered, rainHeight, muddy } from '../src/world/rain'
 import { addProp, nearby } from '../src/world/space'
 import { savedVillage } from './saveFixture'
 
@@ -171,33 +171,6 @@ test('軒を退けると留め金と引き輪を残し、離れた滴は同じ�
   }
 })
 
-test('柱から離れた樋の端も、首に重なる角度だけ退ける', () => {
-  const g = rain()
-  const p = new Paint()
-  const cut = new Set<string>()
-  const church = g.houses.find((h) => h.name === '教会')!
-  for (const b of g.props.filter((v) => v.name.endsWith('雨樋'))) {
-    const chapel = b.name === '教会の雨樋'
-    const front = { ...b, y: b.y + 1 }
-    p.start(camera(front), 0)
-    expect(cutGutter(p, b, front, g.houses, cut)).toBe(false)
-    expect(cutGutter(p, b, front, g.houses, new Set([church.id]))).toBe(chapel)
-    for (const k of [12, 16, 24])
-      for (const angle of [30, 120, 210, 300]) {
-        p.start({ ...camera(b), angle, k }, 0)
-        const tip = outlet(b)
-        const lens = projection(angle, k)
-        const neck = lens.unproject(0, -1.47 * k * cosB, tip.z + 0.23 + 0.36 * 0.8)
-        const under = {
-          floor: b.floor,
-          x: b.x + (chapel ? 3.84 : 6) * 0.8 - neck.x,
-          y: b.y - (chapel ? 0.28 : 1) * 0.8 - neck.y,
-        }
-        expect(cutGutter(p, b, under, g.houses, cut)).toBe(true)
-      }
-  }
-})
-
 test('雨の泥跡は前庭に残り、石敷きの玄関、荷車の通り道、屋根を失った回廊では途切れる', () => {
   const g = rain()
   expect(muddy(g, 588, 1510)).toBe(true)
@@ -263,7 +236,7 @@ test('飛沫と煙は同じ上限を守り、満灯の部屋でも手持ち灯�
     weather(p, g, c, [], other)
     expect(p.count).toBeLessThanOrEqual(cap.particles)
     expect(p.count).toBeGreaterThanOrEqual(cap.particles - 1)
-    for (let i = 0; i < 9; i++) p.lamp(32, i, 4)
+    for (let i = 0; i < 14; i++) p.lamp(32, i, 4)
     p.lamp(12, 2, 1, 1, true)
     expect(p.used).toBe(cap.lights)
     expect(p.lamps[(p.used - 1) * 4]).toBe(12)
@@ -316,9 +289,9 @@ test('稼働中の水車と落水の飛沫を火花と合算し、満杯でも�
   let sparks = 0,
     splashes = 0,
     rings = 0
-  const draw = compose((p, opaque) => {
+  const draw = compose(({ air: p }) => {
     sparks = splashes = rings = 0
-    for (let i = opaque * 28; i < p.count * 28; i += 28) {
+    for (let i = 0; i < p.count * 28; i += 28) {
       const color = p.data[i + 4],
         layer = p.data[i + 3]
       if (layer === mat.ring) rings++

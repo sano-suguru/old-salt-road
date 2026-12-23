@@ -20,7 +20,7 @@ test('全地域の収納候補を逆転し草を減らしても家、鍵、個�
     const second = start(generate(518), 518, '従士')
     expect(reversed.mock.calls.length).toBeGreaterThanOrEqual(144)
     function draw(g: typeof first, low: boolean) {
-      const c = { x: g.player.x, y: g.player.y, k: 16, angle: 30, alpha: 0, low }
+      const c = { x: g.player.x, y: g.player.y, k: 24, angle: 30, alpha: 0, low }
       const ground = new Paint(),
         waves = new Paint()
       ground.start(c, 0)

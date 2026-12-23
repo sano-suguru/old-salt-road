@@ -5,7 +5,7 @@ import { stack } from '../src/game/catalog'
 import { height } from '../src/world/elevation'
 import { generate } from '../src/world/land'
 import { compose } from '../src/view/scene'
-import { pipeline } from '../src/view/batch'
+import { pipeline } from '../src/view/pipeline'
 import { mat } from '../src/view/palette'
 import { addProp } from '../src/world/space'
 
@@ -27,7 +27,7 @@ export function pressure(record?: RecordPair) {
   g.weather = '雨'
   g.tick = 201
   const player = g.player
-  Object.assign(player, { x: 2509.5, y: 521.5 })
+  Object.assign(player, { x: 2509.5, y: 521.5, angle: Math.PI / 2 })
   player.items = [{ ...stack('held', 'torch'), slot: 'off', litUntil: g.time + 60 }]
   const a = g.actors.find((b) => b.name === 'ワイバーン')!
   Object.assign(a, {
@@ -55,22 +55,23 @@ export function pressure(record?: RecordPair) {
       8,
     ).tick -= i % 10
   const current = JSON.stringify(g)
-  const c = { ...pos(player), k: 16, alpha: 0, low: false, angle: 30 }
+  const c = { ...pos(player), k: 24, alpha: 0, low: false, angle: 30, warnings: true }
   // 危険帯と影は不透明部に残す。復旧後に同じ絵が返るだけでは、常時欠ける予告を検出できない。
   const rain: number[] = []
   function instrument() {
     const render = pipeline(gl)
-    return compose((...args) => {
-      const [batch, opaque] = args
+    return compose((frame) => {
+      const { batch, air } = frame
       let shadow = false,
         landing = false,
         paths = 0,
         strips = 0
-      for (let i = 0; i < opaque * 28; i += 28) {
+      for (let i = 0; i < air.count; i++)
+        if (air.data[i * 28 + 3] === mat.beastShadow) shadow = true
+      for (let i = 0; i < batch.count * 28; i += 28) {
         const data = batch.data,
           layer = data[i + 3],
           color = data[i + 4]
-        if (layer === mat.beastShadow) shadow = true
         if (color === 0xffdb75 && layer === mat.ring) landing = true
         if (layer !== mat.warning) continue
         // 鉱山の作業場は標高10 m。地面に沿った帯の四隅をそれぞれ直下の地表から測る。
@@ -86,12 +87,12 @@ export function pressure(record?: RecordPair) {
       if (!shadow || !landing || paths < 2 || strips < 2)
         throw Error('予告が欠けた ' + JSON.stringify({ shadow, landing, paths, strips }))
       let drops = 0
-      for (let j = opaque * 28; j < batch.count * 28; j += 28) {
-        const color = batch.data[j + 4]
+      for (let j = 0; j < air.count * 28; j += 28) {
+        const color = air.data[j + 4]
         if (color === 0x95aeb8 || color === 0xb4cbd1) drops++
       }
       rain.push(drops)
-      render(...args)
+      render(frame)
     })
   }
   let draw = instrument()

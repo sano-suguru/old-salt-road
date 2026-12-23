@@ -27,10 +27,15 @@ export const settings = {
   flash: true,
   shake: true,
   toggle: false,
-  captions: true,
+  captions: false,
+  // 攻撃の届く範囲を地面に描く。標準では体の動きと音だけで伝える。
+  ranges: false,
   hints: true,
   replay: false,
   seen: [] as string[],
+  // 視界の角度と暗部の明るさ。0が標準。
+  wider: 0,
+  bright: 0,
   effects: 65,
   ambient: 30,
   keys: {} as Record<string, string>,
@@ -48,6 +53,7 @@ try {
     'shake',
     'toggle',
     'captions',
+    'ranges',
     'hints',
     'replay',
   ] as const)
@@ -60,6 +66,10 @@ try {
       v <= (key === 'scale' ? 150 : 100)
     )
       settings[key] = v
+  }
+  for (const key of ['wider', 'bright'] as const) {
+    const v = saved?.[key]
+    if (Number.isInteger(v) && v >= 0 && v <= 3) settings[key] = v
   }
   if (Array.isArray(saved?.seen))
     settings.seen = saved.seen.filter((s: unknown) => typeof s === 'string')
@@ -112,6 +122,26 @@ export function options(back: () => void) {
     })
     d.append(row(element('label', title), slider, txt))
   }
+  for (const [k, title] of [
+    ['wider', '視界の広さ'],
+    ['bright', '暗い所の明るさ'],
+  ] as const) {
+    const names = ['標準', '一段広げる', '二段広げる', '最大']
+    if (k === 'bright') names.splice(1, 2, '一段上げる', '二段上げる')
+    const slider = element('input'),
+      txt = element('span', names[settings[k]])
+    slider.type = 'range'
+    slider.min = '0'
+    slider.max = '3'
+    slider.value = String(settings[k])
+    slider.ariaLabel = title
+    slider.addEventListener('input', () => {
+      settings[k] = Number(slider.value)
+      txt.textContent = names[settings[k]]!
+      persist()
+    })
+    d.append(row(element('label', title), slider, txt))
+  }
   const group = element('div', '', 'choices')
   for (const [k, title] of [
     ['low', '軽量描画'],
@@ -120,6 +150,7 @@ export function options(back: () => void) {
     ['blood', '血痕'],
     ['toggle', '長押しを切替に'],
     ['captions', '音の字幕'],
+    ['ranges', '攻撃の範囲'],
     ['hints', '操作案内'],
   ] as const) {
     const text = () => title + '　' + (settings[k] ? '入' : '切')

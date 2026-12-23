@@ -41,7 +41,7 @@ test('三案の湧き口と伏流の背の高い岩は通行不可の水面か�
   for (const [x, y] of mouths)
     for (const template of [0, 1, 2])
       for (const low of [false, true]) {
-        const c = { x, y, k: 16, low, alpha: 0, angle: 30 }
+        const c = { x, y, k: 24, low, alpha: 0, angle: 30 }
         p.start(c, 0)
         riverEnds(p, { template, generatorVersion: 2 }, x, y, 39, low)
         const old = p.data.slice(0, p.count * 28)

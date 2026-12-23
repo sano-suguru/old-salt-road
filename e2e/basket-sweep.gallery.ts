@@ -30,7 +30,7 @@ test('巨人の攻撃予告、命中、待機姿勢への復帰を検証する',
     const cues = new Set<string>()
     const angle = 210
     const capture = (name: string, facing = angle, k = 24) => {
-      draw(g, { x: p.x, y: p.y, k, angle: facing, alpha: 0, low: true, flash: false })
+      draw(g, { x: p.x, y: p.y, k, angle: facing, alpha: 0, reveal: true, low: true, flash: false })
       shots.push({ name, png: canvas.toDataURL().split(',')[1]! })
     }
     const { ctx, count } = record(3)

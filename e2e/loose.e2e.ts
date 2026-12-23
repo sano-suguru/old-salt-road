@@ -61,7 +61,7 @@ test('短弓を引いた直後の一射と、射程の外の軒', async ({ page 
     return { x: 18, y: 0, z: a.z! + 1 }
   })
   // 水平18m、射手の手から胴までの高低差3.5m。実距離は18mを超える。
-  const point = projection(30, 16).project(at.x, at.y, at.z)
+  const point = projection(30, 24).project(at.x, at.y, at.z)
   await page.mouse.move(640 + point.x * 1.2, 360 + point.y * 1.2)
   for (let i = 0; i < 8; i++) {
     // oxlint-disable-next-line no-await-in-loop

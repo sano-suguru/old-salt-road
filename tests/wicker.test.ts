@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { stack } from '../src/game/catalog'
 import { actions } from '../src/game/life'
 import type { Game, Prop } from '../src/game/model'
@@ -7,29 +7,24 @@ import { drive, transport } from '../src/game/transport'
 import { reach } from '../src/ui/interact'
 import { Paint } from '../src/view/paint'
 import { prop } from '../src/view/props'
+import { minnow } from '../src/view/wicker'
 import { water } from '../src/world/terrain'
+import { extent, origin, parts } from './parts'
 import { valley518 } from './valleyFixture'
 
-// 目は一尾に一枚、朱は浮きの天面に一枚。水面下や岸の面は数えない。
-function catchAt(p: Paint, g: Game, b: Prop, k = 16, angle = 30) {
+// 籠の上に出た小魚と、朱の浮きを数える。どの部品も岸の上へは出ない。
+function catchAt(p: Paint, g: Game, b: Prop, k = 24, angle = 30) {
   p.start({ ...b, angle, k, low: true, alpha: 0 }, g.tick / 30)
+  const blocks = vi.spyOn(p, 'box')
   prop(p, g, b, undefined, false)
-  let eyes = 0,
-    red = 0
-  for (let j = 0; j < p.count * 28; j += 28) {
-    const c = p.data[j + 4]!
-    if (c !== 0x141e28 && c !== 0xff4a1e) continue
-    for (let i = j; i < j + 28; i += 7) {
-      if (
-        p.data[i + 2]! <= 0 ||
-        water(p.data[i]!, p.data[i + 1]!, g.template, g.generatorVersion) !== 'canal'
-      )
-        throw Error('岸か水面下に出た ' + b.id)
-    }
-    if (c === 0x141e28) eyes++
-    else red++
+  const floats = blocks.mock.calls.filter((c) => c[6] === 0xf0421b)
+  blocks.mockRestore()
+  const fish = parts(p.volumes).filter((part) => part.model === minnow())
+  for (const at of [...fish.map(origin), ...floats]) {
+    if (water(at[0], at[1], g.template, g.generatorVersion) !== 'canal')
+      throw Error('岸に出た ' + b.id)
   }
-  return [eyes, red]
+  return [fish.filter((part) => extent(part).high[2] > 0).length, floats.length]
 }
 
 test('町と葦原の杭から仕掛け、4時間の境で朱の浮きが小魚二尾に替わる', () => {
@@ -47,7 +42,7 @@ test('町と葦原の杭から仕掛け、4時間の境で朱の浮きが小魚�
     expect(b.ready).toBe(g.time + 14400)
     g.time = b.ready! - 0.8
     for (const angle of [30, 120, 210, 300])
-      for (const k of [12, 16, 24]) {
+      for (const k of [20, 24, 32]) {
         expect(catchAt(p, g, b, k, angle)).toEqual([0, 1])
         g.time = b.ready!
         expect(catchAt(p, g, b, k, angle)).toEqual([2, 0])

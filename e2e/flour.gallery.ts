@@ -24,7 +24,7 @@ test('石橋村の水車を修理し穀物二つを挽いて粉を持ち帰る',
     const changed: number[] = []
 
     const capture = (label: string, angle = 30, k = 24, low = false) => {
-      draw(g, { x: p.x, y: p.y, angle, k, alpha: 0, low })
+      draw(g, { x: p.x, y: p.y, angle, k, alpha: 0, reveal: true, low })
       const pixels = out()
       book.record(label, gl, pixels)
       if (label === 'idle' || label === 'done') before.set(label, pixels)
@@ -47,7 +47,7 @@ test('石橋村の水車を修理し穀物二つを挽いて粉を持ち帰る',
       capture(name)
       if (name === 'done') {
         for (const a of [120, 210, 300]) capture(name + a, a)
-        capture('low', 30, 12, true)
+        capture('low', 30, 20, true)
       }
     })
     return {

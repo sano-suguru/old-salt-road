@@ -6,11 +6,12 @@ import { shallows } from '../src/game/shore'
 import { strike, wound } from '../src/game/strikes'
 import { kit, stack, validLoadout } from '../src/game/catalog'
 import type { Actor, Game, Job, Player } from '../src/game/model'
-import { pipeline } from '../src/view/batch'
+import { pipeline } from '../src/view/pipeline'
 import { Paint } from '../src/view/paint'
 import { figure } from '../src/view/figures'
 import { projection } from '../src/view/projection'
 import { W, H } from '../src/view/pixels'
+import { still } from './still'
 
 type Cell = { name: string; pose: string; subject: Player | Actor }
 type Sheet = { id: string; rows: Cell[][] }
@@ -215,10 +216,13 @@ export function studio(only?: string) {
   }
   const bg = new Paint(),
     p = new Paint()
+  const vacant = new Paint()
+  let floor = new Uint32Array(0)
   return (angle: number, k: number) => {
     const c = { x: 0, y: 0, k, angle, low: false, alpha: 0 }
     const lens = projection(angle, k)
     bg.start(c, g.tick / 30)
+    vacant.start(c, g.tick / 30)
     bg.ground(0, 0, -0.08, 180, 180, 0x847968)
     return list.map(({ id, rows }, i) => {
       p.start(c, g.tick / 30)
@@ -248,26 +252,17 @@ export function studio(only?: string) {
           return { name, pose, left, right, top, bottom }
         }),
       )
-      const player = id === 'jobs'
-      // 人物の断面は主人公の輪郭を描く前に転送される。住民だけの台紙では主人公を画面外へ置く。
-      const other = player ? 0 : p.count
-      if (!player) figure(p, g, { ...g.player, x: 150, y: 150 }, true)
-      source = null
-      render(
-        p,
-        p.count,
-        c,
-        [1, 1, 1],
-        0,
-        p.lamps,
-        p.seconds,
-        i === 0 ? bg : undefined,
-        other,
-        p.count,
-      )
-      if (!source) throw Error('内部画面の転送なし')
-      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, source)
-      const inner = capture(1)
+      const shoot = (paint: Paint, back?: Paint) => {
+        source = null
+        render(still(paint, c, back))
+        if (!source) throw Error('内部画面の転送なし')
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, source)
+        return capture(1)
+      }
+      // 画面には周辺の暗さとざらつきがある。誰もいない床との差を姿とみなす。
+      const none = i === 0 ? shoot(vacant, bg).pixels : floor
+      floor = none
+      const inner = shoot(p)
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null)
       const outer = capture(2)
       if (gl.getError() !== gl.NO_ERROR) throw Error('WebGLの描画に失敗 ' + id)
@@ -281,7 +276,7 @@ export function studio(only?: string) {
         for (let y = top; y < bottom; y++)
           for (let x = left; x < right; x++) {
             const pixel = inner.pixels[x + y * W]!
-            if (pixel !== inner.pixels[0]) {
+            if (pixel !== none[x + y * W]) {
               if (x === left || x === right - 1 || y === top || y === bottom - 1)
                 throw Error('枠外にはみ出し ' + [name, pose, k, angle, x, y])
               count++
@@ -299,9 +294,12 @@ export function studio(only?: string) {
               let different = 0
               const offset = b.left - a.left + (b.top - a.top) * W
               for (let y = a.top; y < a.bottom; y++)
-                for (let x = a.left; x < a.right; x++)
-                  if (inner.pixels[x + y * W] !== inner.pixels[x + y * W + offset]) different++
-              if (!different) throw Error('同じ絵 ' + [a.name, a.pose, b.name, b.pose, k, angle])
+                for (let x = a.left; x < a.right; x++) {
+                  const q = x + y * W
+                  const here = inner.pixels[q] !== none[q]
+                  if (here !== (inner.pixels[q + offset] !== none[q + offset])) different++
+                }
+              if (different < 6) throw Error('同じ絵 ' + [a.name, a.pose, b.name, b.pose, k, angle])
             }
         }
         distinct(inventory.filter((cell) => cell.pose === '死亡'))

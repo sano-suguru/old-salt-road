@@ -49,8 +49,9 @@ function rotate(g: Game, a: Actor) {
   const p = new Paint()
   for (const angle of [30, 120, 210, 300]) {
     p.start({ x: a.x, y: a.y, angle, k: 24, low: false, alpha: 0 }, g.tick / 30)
+    p.warnings = true
     figure(p, g, a, true)
-    expect(p.count + p.people.count).toBeGreaterThan(0)
+    expect(p.count + p.volumes.count).toBeGreaterThan(0)
     if (a.name === 'ワイバーン') {
       const tiles = Array.from({ length: p.count }, (_, i) => p.data[28 * i + 3])
       expect(tiles).toContain(mat.ring)
@@ -588,7 +589,7 @@ test('入り江　噛む一歩前に投石で縄を起こし、横にかわす�
     expect(light.moving).toBe(false)
     const paint = new Paint()
     figure(paint, run, light, true)
-    expect(paint.count + paint.people.count).toBe(0)
+    expect(paint.count + paint.volumes.count).toBe(0)
     expect(run.actors.map((a) => a.id)).toEqual(ids)
   })
 })

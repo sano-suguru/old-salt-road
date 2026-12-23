@@ -113,7 +113,10 @@ if (process.env.OSR_REVISIT) {
           await page.keyboard.up('a')
         } else await page.clock.fastForward(16)
         await expect(page.locator('#clock')).toHaveText(title + '　' + source.weather)
-        await expect(page.locator('#place')).toHaveText(place + '　／　' + name)
+        await expect(page.locator('#world')).toHaveAttribute(
+          'aria-label',
+          RegExp(place + '　' + name),
+        )
         await page.screenshot({ path: info.outputPath(folder + '.png') })
         await press('Escape')
         const paused = await exportWorld()

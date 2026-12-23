@@ -34,7 +34,7 @@ it('林床と葉を幹のそばに収め、軽量でも樹冠や根を動かさ�
         const x = 310 + t * 0.717,
           y = 678 + t * 0.31
         for (const low of [false, true]) {
-          p.start({ x: x - 24, y, angle, k: 12, low, alpha: 0 }, 0)
+          p.start({ x: x - 24, y, angle, k: 20, low, alpha: 0 }, 0)
           waysideTree(p, x, y, name, false)
           for (let n = 0; n < p.count * 28; n += 7) {
             if (p.data[n + 3] !== mat.grass) continue
@@ -105,7 +105,7 @@ it('樅の太い幹が足元より下でも細い先端だけ胸を横切らな�
   for (const angle of [30, 120, 210, 300]) {
     const lens = projection(angle, 1)
     for (let d = 4; d < 7; d += 0.25) {
-      p.start({ x, y, angle, k: 16, alpha: 0, low: false }, 0)
+      p.start({ x, y, angle, k: 24, alpha: 0, low: false }, 0)
       const focus = { x: x - d * p.sin, y: y - d * p.cos, floor: 0 }
       waysideTree(p, x, y, '樅', true, focus)
       for (let i = 0; i < p.count * 28; i += 7) {

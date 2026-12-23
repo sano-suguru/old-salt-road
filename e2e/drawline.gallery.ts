@@ -18,7 +18,7 @@ for (const lightMode of [false, true])
           const { pos, uid } = await import('../src/game/model.ts')
           const { Motion } = await import('../src/view/motion.ts')
           const { readPixels } = await import('./frames.ts')
-          const { pipeline } = await import('../src/view/batch.ts')
+          const { pipeline } = await import('../src/view/pipeline.ts')
           const { compose } = await import('../src/view/scene.ts')
           const path = '/coverage/line/scene.ts'
           const previous: typeof compose = prior
@@ -45,7 +45,7 @@ for (const lightMode of [false, true])
           for (let i = 0; i < 48; i++) next(false)
           const c = {
             ...pos(g.player),
-            k: low ? 12 : 16,
+            k: low ? 20 : 24,
             angle: low ? 210 : 30,
             alpha: 0.5,
             low,
@@ -65,15 +65,15 @@ for (const lightMode of [false, true])
               lights = 0,
               people = 0
             const view = () =>
-              make((...args) => {
-                const [batch, , , , , lamps, , bg] = args
-                if (bg) {
+              make((frame) => {
+                const { batch, background, lampCount } = frame
+                if (background) {
                   builds++
-                  faces += bg.count
+                  faces += background.batch.count
                 }
-                people = batch.people.count + batch.distant.count
-                lights = lamps.filter((v, i) => i % 4 === 3 && v !== 0).length
-                draw(...args)
+                people = batch.volumes.count
+                lights = lampCount
+                draw(frame)
               })
             const frame = view()
             return {

@@ -1,4 +1,4 @@
-import { hidesCrown, battlement } from '../src/view/battlement'
+import { battlement } from '../src/view/battlement'
 import { expect, test } from 'vitest'
 import { Paint, cream } from '../src/view/paint'
 import { hidesBoard, placard } from '../src/view/placard'
@@ -18,7 +18,7 @@ test('立て札には五種の印。手前に来た時だけ札を下げ、構�
   const marks = new Set<string>()
   for (const b of notes) {
     for (const angle of [30, 120, 210, 300]) {
-      const camera = { x: b.x - 2, y: b.y - 0.4, angle, k: 16, low: false, alpha: 0 }
+      const camera = { x: b.x - 2, y: b.y - 0.4, angle, k: 24, low: false, alpha: 0 }
       p.start(camera, 0)
       const far = { x: camera.x, y: camera.y, floor: 0 }
       const near = { x: b.x - p.sin, y: b.y - p.cos, floor: 0 }
@@ -58,12 +58,8 @@ test('門楼と見張り塔は重なる上層を外し、石床までを残す',
   expect(high).toHaveLength(8)
   for (const h of high) {
     for (const angle of [30, 120, 210, 300]) {
-      const camera = { x: h.x, y: h.y, angle, k: 16, low: false, alpha: 0 }
+      const camera = { x: h.x, y: h.y, angle, k: 24, low: false, alpha: 0 }
       p.start(camera, 0)
-      const side = (d: number) => ({ x: h.x + d * p.sin, y: h.y + d * p.cos, floor: h.floor })
-      expect(hidesCrown(p, side(-11), h)).toBe(true)
-      expect(hidesCrown(p, side(11), h)).toBe(false)
-      expect(hidesCrown(p, side(-27), h)).toBe(false)
       const top = () => {
         let z = 0
         for (let i = 2; i < p.count * 28; i += 7) z = Math.max(z, p.data[i]!)

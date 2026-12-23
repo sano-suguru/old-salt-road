@@ -78,7 +78,7 @@ test('夜道で松明を登録し、使った一本と予備を床で選び直�
     const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true })!
     const draw = createScene(gl)
     const take = (angle = 30) => {
-      draw(g, { x, y, k: 24, angle, alpha: 0, low: false })
+      draw(g, { x, y, k: 24, angle, alpha: 0, reveal: true, low: false })
       return canvas.toDataURL().split(',')[1]!
     }
     g.time = 14 * 3600

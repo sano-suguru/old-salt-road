@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { test } from './turn'
+import { withCaptions, test } from './turn'
 
 test('寝具の頭上で屋根が落ち、死亡袋から手斧と資材を取って同じ床で作り直す', async ({
   page,
@@ -9,6 +9,7 @@ test('寝具の頭上で屋根が落ち、死亡袋から手斧と資材を取�
     localStorage.setItem('road-settings', JSON.stringify({ scale: 125, low: true, toggle: true })),
   )
   await page.clock.install()
+  await withCaptions(page)
   await page.goto('/')
   const act = (name: string | RegExp) =>
     page.getByRole('button', { name, exact: true }).first().click()

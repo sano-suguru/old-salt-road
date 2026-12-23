@@ -314,13 +314,6 @@ export function obscures(p: Paint, player: Pos, h: House, distance: number, marg
   )
 }
 
-export function hidesChapel(p: Paint, player: Pos, h: House) {
-  return (
-    obscures(p, player, h, 11) ||
-    obscures(p, player, { ...h, x: h.x + steeple.x, y: h.y + steeple.y, w: 4, h: 4 }, 23)
-  )
-}
-
 export function cloister(p: Paint, b: Prop, cut: boolean) {
   const { x, y, w, h } = b
   p.ground(x, y, 0.04, w + 0.12, h + 0.14, 0x9d9681, mat.stone)

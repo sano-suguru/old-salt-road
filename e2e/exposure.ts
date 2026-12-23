@@ -11,6 +11,9 @@ import { createScene } from '../src/view/scene'
 import { projection } from '../src/view/projection'
 import { viewport, W, H } from '../src/view/pixels'
 
+const apart = (a: number, b: number) =>
+  Math.max(...[0, 8, 16].map((n) => Math.abs(((a >> n) & 255) - ((b >> n) & 255))))
+
 // 画素の読出しは試験ページだけで行う。最終転送の直前に内部描画先を記録する。
 export function exposure(record?: RecordPair) {
   const canvas = document.createElement('canvas')
@@ -21,7 +24,15 @@ export function exposure(record?: RecordPair) {
   const draw = createScene(gl)
   const g = start(generate(518), 518, '従士')
   const gate = g.props.find((p) => p.name === '鉄格子')!
-  const c = { x: gate.x - 1.3, y: gate.y + 1.4, k: 16, angle: 30, low: false, alpha: 0 }
+  const c = {
+    x: gate.x - 1.3,
+    y: gate.y + 1.4,
+    k: 24,
+    angle: 30,
+    low: false,
+    alpha: 0,
+    reveal: true,
+  }
   Object.assign(g.player, { x: c.x, y: c.y, floor: gate.floor, angle: 0.41 })
   g.player.items = [
     { ...stack('pike', 'spear'), slot: 'hand' },
@@ -51,7 +62,8 @@ export function exposure(record?: RecordPair) {
       const next = capture('P03-' + String(i).padStart(2, '0'))
       for (let y = 0; y < H - dy; y++)
         for (let x = 0; x < W - dx; x++)
-          if (first[(y + dy) * W + x + dx] !== next[y * W + x]) wrong++
+          // 周辺減光は画面に付くので、色の一段（255の40分の1）までの差は許す。
+          if (apart(first[(y + dy) * W + x + dx]!, next[y * W + x]!) > 7) wrong++
     }
     Object.assign(c, base)
     return { shifted, wrong }
@@ -59,7 +71,7 @@ export function exposure(record?: RecordPair) {
   function orbit() {
     let changed = 0
     const views = []
-    for (const k of [12, 16, 24]) {
+    for (const k of [20, 24, 32]) {
       c.k = k
       let first: Uint32Array | undefined
       for (const angle of [30, 120, 210, 300, 30]) {
@@ -130,6 +142,8 @@ export function exposure(record?: RecordPair) {
   g.noises = []
   Object.assign(g.player, { x: arcade.x - 1, y: arcade.y })
   g.tick = 7
+  // 施療棟の屋根に隠れない側から見る。
+  c.angle = 210
   if (!covered(g, arcade)) throw Error('屋根の切取で雨漏り')
   const intact = capture('P05-roof')
   arcade.hp = 0

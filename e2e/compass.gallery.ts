@@ -127,8 +127,8 @@ test('北を上に置いた地図に画面奥の移動を示す', async ({ page 
   let i = 0
   await zoom(100)
   // oxlint-disable no-await-in-loop
-  for (const k of [12, 16, 24]) {
-    if (k !== 12) await zoom(-100)
+  for (const k of [20, 24, 32]) {
+    if (k !== 20) await zoom(-100)
     for (const name of ['北北西', '西南西', '南南東', '東北東']) await check(i++, name, k)
   }
   // oxlint-enable no-await-in-loop

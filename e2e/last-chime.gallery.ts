@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
-import { test } from './turn'
+import { withCaptions, test } from './turn'
 
 test('リスポーン時に死亡直前の鐘を再生せず、次の鐘だけを西から再生する', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
@@ -11,6 +11,7 @@ test('リスポーン時に死亡直前の鐘を再生せず、次の鐘だけ�
     ),
   )
   await page.clock.install()
+  await withCaptions(page)
   await page.goto('/')
   const audio = await page.evaluateHandle(async () => {
     const { record, encode } = await import('../e2e/record.ts')

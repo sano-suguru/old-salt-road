@@ -96,21 +96,21 @@ it('四職の寝姿は横向きの寝台と手製の1 m角に収まり、足元�
   const torch = { ...stack('flame', 'torch'), slot: 'off' as const, litUntil: g.time + 1 }
   g.player.items = [torch]
   for (const angle of [30, 120, 210, 300])
-    for (const k of [12, 16, 24])
+    for (const k of [20, 24, 32])
       for (const t of [50400, 50401]) {
         g.time = t
         p.start({ ...g.spawn, angle, k, alpha: 0, low: false }, 0, g)
         asleep(p, g, bed)
-        expect(p.count).toBeGreaterThan(0)
+        expect(p.volumes.count).toBeGreaterThan(0)
         expect(p.used).toBe(t === 50400 ? 1 : 0)
       }
 })
 
 it('休息中の寝具だけ毛布越しの輪郭を消し、起きた時や届かない寝床では元へ戻す', () => {
   const { g, idle } = room()
-  const camera = { ...g.spawn, angle: 30, k: 16, alpha: 0, low: false }
+  const camera = { ...g.spawn, angle: 30, k: 24, alpha: 0, low: false }
   const outlines: boolean[] = []
-  const draw = compose((...args) => outlines.push(args[17] ?? true))
+  const draw = compose(({ outline }) => outlines.push(outline))
   draw(g, camera)
   delete g.player.restBed
   draw(g, camera)

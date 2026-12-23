@@ -3,7 +3,11 @@ import design from '../data/design.json'
 import { start } from '../src/game/simulation'
 import { stack } from '../src/game/catalog'
 import { strike, ticks } from '../src/game/strikes'
-import { carry, grip, elevate } from '../src/view/arms'
+import { grip, elevate } from '../src/view/arms'
+import { arrow, weapon } from '../src/view/arsenal'
+import { figure } from '../src/view/figures'
+import { Paint } from '../src/view/paint'
+import { origin, parts } from './parts'
 
 function archer() {
   const spawn = { x: 510, y: 1510, floor: 0 }
@@ -12,7 +16,7 @@ function archer() {
 
 test('十六武器の形が異なり、どの構えでも両手が身体から届く範囲にある', () => {
   const p = archer().player
-  const shapes = new Set<string>()
+  const shapes = new Set<ReturnType<typeof weapon>>()
   for (const { id, hands } of design.weapons) {
     for (const guard of [true, false]) {
       p.guard = guard
@@ -23,12 +27,7 @@ test('十六武器の形が異なり、どの構えでも両手が身体から�
         ...(pose.left ? [pose.left] : []),
       ])
         expect(Math.hypot(x, y, z - 1.21)).toBeLessThan(0.81)
-      const rods: number[][] = []
-      const add = (...args: number[]) => rods.push(args)
-      carry(pose, add, add, true, 2)
-      expect(rods.length).toBeGreaterThan(1)
-      expect(rods.flat().every(Number.isFinite)).toBe(true)
-      if (guard) shapes.add(JSON.stringify(rods))
+      shapes.add(weapon(id))
     }
   }
   expect(shapes.size).toBe(16)
@@ -73,17 +72,22 @@ test('上を向いた弓は右手を動かさず添え手と矢を同じ角度�
   const [x, , z] = pose.left!
   const [gx, gz] = tilt.at(x, z)
   expect(gz - pose.z).toBeCloseTo(gx - pose.x)
-  const lines: number[][] = []
-  carry(
-    pose,
-    tilt.rotate((...v) => lines.push(v)),
-    () => {},
-    false,
-    0,
-  )
-  const arrow = lines.at(-1)!
-  expect(arrow[5]).toBeCloseTo(arrow[3]!)
-  expect(arrow[5]).toBeGreaterThan(0.5)
+  // 描いた矢の軸も、右手と添え手を結ぶ向きにそろう。
+  const game = archer()
+  const hero = game.player
+  Object.assign(hero, { guard: true, combat: { aim: 17 }, angle: 0 })
+  const p2 = new Paint()
+  const axis = (rise: number) => {
+    p2.start({ x: 510, y: 1510, k: 24, angle: 30, alpha: 0, low: false }, 0, game)
+    figure(p2, game, hero, false, hero, rise)
+    const shaft = parts(p2.volumes).find((part) => part.model === arrow())!
+    const a = origin(shaft),
+      [px, py, pz] = shaft.model.pivot,
+      b = shaft.at(px + 10, py, pz)
+    return Math.atan2(b[2] - a[2], Math.hypot(b[0] - a[0], b[1] - a[1]))
+  }
+  expect(Math.abs(axis(0))).toBeLessThan(0.09)
+  expect(axis(pitch)).toBeGreaterThan(0.6)
 })
 
 test('弓の引きと大槌の振り上げを15コマに揃え、弓の安定時刻は維持', () => {

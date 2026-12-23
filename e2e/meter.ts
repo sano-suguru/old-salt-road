@@ -1,9 +1,9 @@
 import type { Prop } from '../src/game/model'
 import type { Paint } from '../src/view/paint'
 
-// 個体の不透明面、半透明面と、近景・遠景の人型のいずれかを実際に積んだか。
+// 個体の不透明面、半透明面と、立体の断面のいずれかを実際に積んだか。
 export function geometry(p: Paint) {
-  return p.count + (p.air?.count ?? 0) + p.people.count + p.distant.count + (p.planes?.count ?? 0)
+  return p.count + (p.air?.count ?? 0) + p.volumes.count
 }
 
 // 計測モードからのみ参照。実機測定時も個体の選択・攻撃・描画を通常版と共有する。

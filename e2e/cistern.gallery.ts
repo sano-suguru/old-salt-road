@@ -23,8 +23,8 @@ test('井戸の西で顔を隠さずに四方を見回せる', async ({ page }, 
     if (blocked(g, g.player)) throw Error('井戸に寄れない')
     const pictures = []
     for (const angle of [30, 120, 210, 300])
-      for (const k of [12, 16, 24]) {
-        const camera = { x, y, k, angle, alpha: 0, low: false }
+      for (const k of [20, 24, 32]) {
+        const camera = { x, y, k, angle, alpha: 0, reveal: true, low: false }
         const near = draw(g, camera)
         const png = canvas.toDataURL().split(',')[1]!
         const alone = draw(g, camera, true)

@@ -1,6 +1,6 @@
 import { writeFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
-import { test } from './turn'
+import { withCaptions, test } from './turn'
 
 test('浅瀬で月、松明、発光オブジェクトの反射と照明範囲を等倍で比較する', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
@@ -24,7 +24,16 @@ test('浅瀬で月、松明、発光オブジェクトの反射と照明範囲�
         scene,
         (g, label, eye, angle) => {
           const capture = (name: string, k = 24, low = true, heading = angle, save = true) => {
-            show(g, { x: eye.x, y: eye.y, k, angle: heading, low, alpha: 0, flash: false })
+            show(g, {
+              x: eye.x,
+              y: eye.y,
+              k,
+              angle: heading,
+              low,
+              alpha: 0,
+              reveal: true,
+              flash: false,
+            })
             const out = read()
             if (save) scenes.record(name, gl, out)
             return out
@@ -41,7 +50,7 @@ test('浅瀬で月、松明、発光オブジェクトの反射と照明範囲�
             wisp.x = wisp.home.x
             g.player.x = wisp.x - 0.25
             g.player.y = 1608.31
-            for (const k of [12, 16, 24])
+            for (const k of [20, 24, 32])
               for (const low of [true, false]) {
                 const key = (low ? 'light' : 'full') + k
                 const first = capture(key, k, low, 210)
@@ -87,7 +96,7 @@ test('浅瀬で月、松明、発光オブジェクトの反射と照明範囲�
     ]),
   )
   expect(report.pairs).toHaveLength(21)
-  for (const k of [12, 16, 24]) {
+  for (const k of [20, 24, 32]) {
     for (const mode of ['full', 'light']) {
       const { bright, w, h } = report.readings[mode + k]!
       // 霧の中でも芯が見え、月の映りや水岸へ明かりを足さない。
@@ -100,6 +109,7 @@ test('浅瀬で月、松明、発光オブジェクトの反射と照明範囲�
 test('霧の堤で耳を伏せる水馬。消音と軽量で字幕を読み、横へ退く', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
+  await withCaptions(page)
   await page.goto('/')
   const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
   await click('設定')

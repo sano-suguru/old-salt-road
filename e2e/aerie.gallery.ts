@@ -17,7 +17,7 @@ test('飛行中の戸締まり、庇の横への回避、壁の裏の柱', async
     )
     const shots: { name: string; png: string; state: string }[] = []
     function view(g: Ground, name: string, x = 510, y = 1510) {
-      draw(g, { x, y, angle: 30, k: 24, alpha: 0, low: false })
+      draw(g, { x, y, angle: 30, k: 24, alpha: 0, reveal: true, low: false })
       const a = g.actors[0]!
       shots.push({
         name,

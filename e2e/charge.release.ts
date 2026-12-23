@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
-import { test } from './turn'
+import { withCaptions, test } from './turn'
 import type { Game } from '../src/game/model'
 
 for (const push of [true, false])
@@ -13,6 +13,7 @@ for (const push of [true, false])
         page.getByRole('button', { name, exact: true }).first().click()
       const photo = (name: string) => page.screenshot({ path: info.outputPath(name + '.png') })
       await page.clock.install()
+      await withCaptions(page)
       await page.goto('/')
       await click('設定')
       await click('軽量描画　切')

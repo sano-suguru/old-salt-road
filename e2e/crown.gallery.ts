@@ -27,7 +27,7 @@ test('門楼と見張り塔の手前に立ち、上層の陰に隠れない', as
         Object.assign(g.player, { x, y })
         if (blocked(g, g.player)) continue
         const k = shop ? 24 : 16
-        const camera = { x, y, k, angle, alpha: 0, low: false }
+        const camera = { x, y, k, angle, alpha: 0, reveal: true, low: false }
         const frame = draw(g, camera)
         const png = canvas.toDataURL().split(',')[1]!
         const background = draw(g, camera, true)

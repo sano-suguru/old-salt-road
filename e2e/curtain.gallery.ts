@@ -8,7 +8,7 @@ test('軍馬のいる西門で石垣の切れ目を歩いて抜ける', async ({
     const { valley518 } = await import('../tests/valleyFixture.ts')
     const { start, step } = await import('../src/game/simulation.ts')
     const { compose } = await import('../src/view/scene.ts')
-    const { pipeline } = await import('../src/view/batch.ts')
+    const { pipeline } = await import('../src/view/pipeline.ts')
     const { monitor, album } = await import('./frames.ts')
     const canvas = document.createElement('canvas')
     canvas.width = 640
@@ -35,7 +35,7 @@ test('軍馬のいる西門で石垣の切れ目を歩いて抜ける', async ({
         })
         if (i === 20 || i === 45 || i === 60) {
           const angle = side < 0 ? 30 : 210
-          draw(g, { x: p.x, y: p.y, k: 24, angle, alpha: 0, low: side > 0 })
+          draw(g, { x: p.x, y: p.y, k: 24, angle, alpha: 0, reveal: true, low: side > 0 })
           shots.record((side < 0 ? 'north' : 'south') + i, gl, lens())
         }
       }
@@ -58,7 +58,7 @@ test('軍馬のいる西門で石垣の切れ目を歩いて抜ける', async ({
       })
     if (!horse.windup || horse.combat?.special !== 'charge') throw Error('軍馬が構えない')
     for (const angle of [30, 120, 210, 300]) {
-      draw(g, { x: p.x, y: p.y, k: 24, angle, alpha: 0, low: false })
+      draw(g, { x: p.x, y: p.y, k: 24, angle, alpha: 0, reveal: true, low: false })
       shots.record('charge' + angle, gl, lens())
     }
     return { pairs: shots.pairs, paths, warning: [g.tick, p.x, horse.x, horse.windup] }

@@ -23,7 +23,15 @@ for (const seed of [518, 4]) {
       for (const spot of id === 518 ? [0, 1, 2, 3] : [4]) {
         const hare = g.actors.find((v) => v.id === 'D-hare' + spot)
         const aim = hare?.home ?? at(553, 1498.36)
-        const camera = { x: aim.x - 1.5, y: aim.y + 0.5, k: 24, angle: 30, low: false, alpha: 0 }
+        const camera = {
+          x: aim.x - 1.5,
+          y: aim.y + 0.5,
+          k: 24,
+          angle: 30,
+          low: false,
+          alpha: 0,
+          reveal: true,
+        }
         Object.assign(g.player, at(aim.x - (hare ? 8.1 : 1.7), aim.y), { angle: 0 })
         if (blocked(g, g.player)) throw Error('足場' + spot)
         for (const tick of hare ? [0, 20, 70] : [0]) {

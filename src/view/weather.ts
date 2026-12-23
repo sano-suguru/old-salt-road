@@ -4,10 +4,8 @@ import { townLamp } from './lantern'
 import { clearAir } from './air'
 import { machinePhase } from './mill'
 import { spray } from './impacts'
-import { directSound, type Game, type House, type Pos, type Prop } from '../game/model'
+import { directSound, type Game, type House, type Prop } from '../game/model'
 import { footprint } from '../game/tread'
-import { sinB, cosB } from './projection'
-import { obscures } from './church'
 import { limit } from './pixels'
 import { inFrame, downpour, drops, impact, patch, wetFloor } from './rainfall'
 import { nearby } from '../world/space'
@@ -28,8 +26,8 @@ export function fire(p: Paint, x: number, y: number, z: number, held = false, id
   p.lamp(x, y, z, p.flash ? -(0.5 + noise(flame, 14)) : -1, held)
   // 芯、縁、火の粉を一面で転送する。奥行き順で背の高い縁が芯を覆わない。
   const frame = flame % 12
-  const w = Math.max(0.79, 12 / p.k)
-  air.flame(x, y, z - 0.022, w, 0.89, mat.wick, frame)
+  const w = Math.max(0.34, 9 / p.k)
+  air.flame(x, y, z - 0.03, w, w * 1.15, mat.wick, frame)
 }
 function smoke(p: Paint, g: Game, b: Prop, z: number, count: number) {
   const { x, y } = b
@@ -51,54 +49,6 @@ const bronze = 0x5f8c83,
   brass = 0xe9b659
 const chapel = { reach: 3.84, depth: -0.28 }
 const street = { reach: 6, depth: -1 }
-
-// 投影した溝と人物の矩形が、画面の水平・垂直と溝の法線のどれでも離れていないか。
-// 見下ろし分を高さに換算し、肩幅に樋の縁を加えておく。頭の上を通る溝は残す。
-function crosses(
-  p: Paint,
-  startX: number,
-  startY: number,
-  z: number,
-  dx: number,
-  dy: number,
-  dz: number,
-) {
-  const x = startX + dx * 0.5,
-    y = startY + dy * 0.5
-  const u = x * p.cos - y * p.sin,
-    du = (dx * p.cos - dy * p.sin) * 0.5
-  const h = z + dz * 0.5 - ((x * p.sin + y * p.cos) * sinB) / cosB - 1
-  const dh = (dz - ((dx * p.sin + dy * p.cos) * sinB) / cosB) * 0.5
-  const width = 0.65,
-    height = 1.27
-  return (
-    Math.abs(u) <= width + Math.abs(du) &&
-    Math.abs(h) <= height + Math.abs(dh) &&
-    Math.abs(u * dh - h * du) <= width * Math.abs(dh) + height * Math.abs(du)
-  )
-}
-
-export function cutGutter(
-  p: Paint,
-  b: Prop,
-  player: Pos,
-  homes: House[],
-  cut: ReadonlySet<string>,
-) {
-  // 教会の吊り金具には外壁が必要。町の二本は独立した軒柱で支える。
-  const church = b.name === '教会の雨樋'
-  if (church && homes.some((h) => h.name === '教会' && cut.has(h.id))) return true
-  const tip = outlet(b)
-  const x = b.x - player.x,
-    y = b.y - player.y
-  const { reach, depth } = church ? chapel : street
-  return (
-    obscures(p, player, b, (tip.z * cosB) / sinB + 0.4, 0.28) ||
-    crosses(p, x, y, tip.z + 0.23, reach, depth, 0.36) ||
-    (!church && crosses(p, x - 0.19, y - 0.15, tip.z - 0.62, 1.4, 0, 0.85)) ||
-    (!!b.open && crosses(p, x, y, tip.z + 0.16, tip.x - b.x, 0, -0.16))
-  )
-}
 
 function trough(p: Paint, b: Prop, tip: ReturnType<typeof outlet>) {
   const { x, y } = b

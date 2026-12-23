@@ -1,9 +1,10 @@
 import { expect } from '@playwright/test'
-import { test } from './turn'
+import { withCaptions, test } from './turn'
 
 test('峠の北塔に入る前に胸当ての傷を調べ、塔の下から退く', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
+  await withCaptions(page)
   await page.goto('/')
   const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
   await click('世界を選ぶ')

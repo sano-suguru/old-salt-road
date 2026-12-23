@@ -32,7 +32,7 @@ test('川岸と坑口で岩の切り口を四方から見て一画素分動く',
         [16, true],
         [24, false],
       ] as const) {
-        const c: Camera = { x, y, k, low, alpha: 0, angle }
+        const c: Camera = { x, y, k, low, alpha: 0, reveal: true, angle }
         const paint = () => {
           draw(g, c)
           return pixels()

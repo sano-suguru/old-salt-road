@@ -6,9 +6,9 @@ import { valley518 } from './valleyFixture'
 // 同じ地図を使い、切り取りが変わって背景を組み直した回数も比較できる。
 const g = start(valley518(), 518, '従士')
 const route = [
-  ['林', 423, 460, 12],
-  ['浅瀬', 444, 474, 12],
-  ['草地', 1319, 1391, 16],
+  ['林', 423, 460, 20],
+  ['浅瀬', 444, 474, 20],
+  ['草地', 1319, 1391, 24],
 ] as const
 const samples = 48
 const times = route.map(() => ({
@@ -20,11 +20,11 @@ const times = route.map(() => ({
 const routeTimes = []
 let builds = 0,
   faces = 0
-const draw = compose((batch, _o, _c, _l, _f, _m, _t, bg) => {
-  faces += batch.count
-  if (bg) {
+const draw = compose(({ batch, background }) => {
+  faces += batch.count + batch.volumes.count
+  if (background) {
     builds++
-    faces += bg.count
+    faces += background.batch.count + background.batch.volumes.count
   }
 })
 function cpu() {

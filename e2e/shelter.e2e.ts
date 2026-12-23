@@ -7,6 +7,9 @@ test('渡守を剣先から外し、夕方に施錠した小屋の窓越しで�
   page.on('pageerror', (e) => errors.push(e.message))
   const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
   await page.setViewportSize({ width: 1280, height: 720 })
+  await page.addInitScript(() =>
+    localStorage.setItem('road-settings', JSON.stringify({ captions: true })),
+  )
   await page.clock.install()
   await page.goto('/')
   await click('世界を選ぶ')
@@ -27,7 +30,7 @@ test('渡守を剣先から外し、夕方に施錠した小屋の窓越しで�
   })
   await page.clock.fastForward(135)
   const prompt = page.locator('#prompt')
-  const east = projection(30, 16).project(1, 0, 0)
+  const east = projection(30, 24).project(1, 0, 0)
   await page.mouse.move(640 + east.x * 2, 360 + east.y * 2)
   await page.clock.fastForward(135)
   await expect(prompt).toContainText('渡守に当たる')

@@ -23,7 +23,7 @@ test('entrances', async ({ page }, info) => {
       const { altitude } = await import('../src/world/elevation.ts')
       const { start } = await import('../src/game/simulation.ts')
       const { compose } = await import('../src/view/scene.ts')
-      const { pipeline } = await import('../src/view/batch.ts')
+      const { pipeline } = await import('../src/view/pipeline.ts')
       const { readPixels } = await import('./frames.ts')
       const g = start(valley518(), 518, '従士')
       const canvas = document.createElement('canvas')
@@ -32,9 +32,9 @@ test('entrances', async ({ page }, info) => {
       const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true })!
       const render = pipeline(gl)
       let background: Batch
-      const draw = compose((...args) => {
-        if (args[7]) background = args[7]
-        render(...args)
+      const draw = compose((frame) => {
+        if (frame.background) background = frame.background.batch
+        render(frame)
       })
       // 切取で残る止まり場の梁を除き、高さ3.5 m以上で棟を覆う幅の面を探す。
       function upper(h: House) {
@@ -57,7 +57,7 @@ test('entrances', async ({ page }, info) => {
       const results: { label: string; hidden: number; roof: boolean }[] = []
       function capture(label: string, angle: number, home?: House) {
         if (filter && !filter.test(label)) return
-        draw(g, { x: g.player.x, y: g.player.y, k: 16, angle, alpha: 0, low: true })
+        draw(g, { x: g.player.x, y: g.player.y, k: 24, angle, alpha: 0, reveal: true, low: true })
         const pixels = readPixels(gl, 640, 360)
         // WebGLの下原点で主人公の足元から頭上まで。遮蔽時の市松色 (1, .83, .52) を数える。
         let hidden = 0

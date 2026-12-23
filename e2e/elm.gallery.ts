@@ -35,7 +35,8 @@ test('農家の中までかかる楡の梢と、幹のそばから振り返る�
       Object.assign(g.player, { x, y })
       if (rest) actions(g, bed)[0]!.start()
       if (rest && g.player.restBed !== bed.id) throw Error('就寝 ' + g.notice)
-      const photo = (empty = false) => draw(g, { x, y, k, angle, alpha: 0, low }, empty)
+      const photo = (empty = false) =>
+        draw(g, { x, y, k, angle, alpha: 0, reveal: true, low }, empty)
       const near = photo()
       shots.push({ name: label, png: canvas.toDataURL().split(',')[1]! })
       const alone = photo(true)
@@ -56,7 +57,7 @@ test('農家の中までかかる楡の梢と、幹のそばから振り返る�
       tally.push({ label, ...count })
       if (gl.getError() !== gl.NO_ERROR) throw Error(label)
     }
-    for (const k of [12, 16, 24]) visit('room-' + k, 511.52, 1500.31, 120, k)
+    for (const k of [20, 24, 32]) visit('room-' + k, 511.52, 1500.31, 120, k)
     visit('low', 511.52, 1500.31, 120, 24, true)
     for (const angle of [30, 120, 210, 300]) {
       const a = (angle * Math.PI) / 180

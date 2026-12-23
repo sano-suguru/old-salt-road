@@ -55,7 +55,7 @@ export function waysideTree(
     willow = name === '柳',
     h = fir ? 4.45 + r * 1.55 : 3.35 + r * 1.09,
     bark = willow ? 0x685345 : beam,
-    far = !cut && p.simple && p.k <= 12,
+    far = !cut && p.simple && p.k <= 20,
     width = 0.27 + r * 0.17
   const trunk = h * (fir ? 0.68 : 0.65)
   const obstruction = gap?.before(x, y) ? gap : undefined
@@ -124,7 +124,7 @@ export function waysideTree(
     const bare = noise(seed, 81),
       cs = Math.cos(r),
       sn = Math.sin(r)
-    const leaf = r < 0.34 ? 0x507454 : r < 0.73 ? 0x56774c : 0x42675c
+    const leaf = r < 0.34 ? 0x46503f : r < 0.73 ? 0x4b5238 : 0x3c4840
     // 枝元を各段の幹へ、枝先を光の入る外へ向ける。
     for (let level = 0; level < 5; level++) {
       const span = (2.14 - level * 0.36) * (0.67 + shape * 0.46),
@@ -165,7 +165,7 @@ export function waysideTree(
     )
     return
   }
-  const leaf = willow ? 0x8d9f50 : r < 0.5 ? 0x759339 : 0x8c9d48
+  const leaf = willow ? 0x70704a : r < 0.5 ? 0x66643a : 0x74683c
   for (let i = 0; i < 18; i++) {
     // 外周の葉と柳の垂れ枝を残し、重なりの多い中心から間引く。
     if (far && (i < 7 ? i % 2 : i % 3 === 1)) continue

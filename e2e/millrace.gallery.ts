@@ -19,12 +19,12 @@ test('林の製材台と川の間。止め木、取水口、回転、板三枚�
       function take(label: string, dx: number, dy: number, angle = 30, k = 24, low = false) {
         Object.assign(p, { x: b.x + dx, y: b.y + dy, angle: Math.atan2(-dy, -dx) })
         if (blocked(g, p)) throw Error('足場 ' + [seed, dx, dy])
-        draw(g, { x: p.x, y: p.y, k, angle, alpha: 0, low })
+        draw(g, { x: p.x, y: p.y, k, angle, alpha: 0, reveal: true, low })
         shots.push({ label, png: canvas.toDataURL().split(',')[1]! })
         return readPixels(gl, 640, 360)
       }
       if (seed === 518) {
-        take('valley', -6, 3.75, 30, 12)
+        take('valley', -6, 3.75, 30, 20)
         take('bank', -8, 0, 300, 24)
         const early = take('stop', 0, 1.45)
         b.stage = 1
@@ -60,7 +60,7 @@ test('林の製材台と川の間。止め木、取水口、回転、板三枚�
         }
       }
       if (seed === 3) take('raid', 0, 1.55, 30)
-      if (seed === 71) take('moved', 0, 1.55, 120, 16, true)
+      if (seed === 71) take('moved', 0, 1.55, 120, 20, true)
       if (seed === 9) take('west', 0, 1.55, 210, 24)
     }
     return { shots, changes }
@@ -112,7 +112,7 @@ test('製材台の2秒。水輪、連接棒と鋸、既存の運転音を同時�
       const cue = listen(g, angle, 0.8, 0.15)
       if (count() !== before) notes.push(i + ' ' + cue)
       if (i % 2 === 0) {
-        draw(g, { x: g.player.x, y: g.player.y, angle, k: 24, alpha: 0, low: false })
+        draw(g, { x: g.player.x, y: g.player.y, angle, k: 24, alpha: 0, reveal: true, low: false })
         frames.push(canvas.toDataURL().split(',')[1]!)
       }
     }

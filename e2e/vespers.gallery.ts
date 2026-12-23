@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
-import { test } from './turn'
+import { withCaptions, test } from './turn'
 
 test('施療棟で休み、4回の更新が一画面に重なっても前庭と格子下の鐘を一打ずつ聞く', async ({
   page,
@@ -13,6 +13,7 @@ test('施療棟で休み、4回の更新が一画面に重なっても前庭と�
     ),
   )
   await page.clock.install()
+  await withCaptions(page)
   await page.goto('/')
   const audio = await page.evaluateHandle(async () => {
     const { record, encode } = await import('../e2e/record.ts')

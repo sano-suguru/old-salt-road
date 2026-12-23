@@ -51,7 +51,9 @@ test('葦原の食器棚で魚を一尾取り、干し肉と一緒に持ち帰�
   await expect(button('続きから')).toBeEnabled({ timeout: 30000 })
   await page.reload()
   await click('続きから')
-  await expect(page.locator('#place')).toHaveText('葦原　／　漁師宅', { timeout: 30000 })
+  await expect(page.locator('#world')).toHaveAttribute('aria-label', /葦原　漁師宅/, {
+    timeout: 30000,
+  })
   const stock = await page.evaluate(() => {
     const g = window.road
     return [

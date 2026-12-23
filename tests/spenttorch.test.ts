@@ -17,6 +17,7 @@ import { torchMinutes, torchState } from '../src/ui/torch'
 import { feet, figure } from '../src/view/figures'
 import { goods, Loads } from '../src/view/goods'
 import { Paint } from '../src/view/paint'
+import { picture } from './parts'
 import { savedVillage } from './saveFixture'
 
 function night() {
@@ -93,8 +94,8 @@ for (const how of ['雨', '外す', '消す', '収納', '死亡'])
 test('手に持った先端と床の二本。使った方の灰を区別し、点灯中の一本だけに光源を置く', () => {
   const g = night()
   const p = new Paint()
-  const start = () => p.start({ ...g.player, angle: 30, k: 16, low: false, alpha: 0 }, 0)
-  const image = () => p.data.slice(0, p.count * 28)
+  const start = () => p.start({ ...g.player, angle: 30, k: 24, low: false, alpha: 0 }, 0)
+  const image = () => picture(p)
   function hand() {
     start()
     figure(p, g, g.player, false)

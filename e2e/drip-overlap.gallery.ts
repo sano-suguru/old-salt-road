@@ -25,7 +25,7 @@ test('自然に水が落ちる瞬間に鎖を引き、軍馬が路地を向く',
     )
     const shots: { name: string; png: string }[] = []
     function photo(name: string, angle = 30) {
-      draw(g, { x: 1462, y: 1529, k: 32, angle, alpha: 0, low: false })
+      draw(g, { x: 1462, y: 1529, k: 32, angle, alpha: 0, reveal: true, low: false })
       shots.push({ name, png: canvas.toDataURL().split(',')[1]! })
     }
     const advance = () =>

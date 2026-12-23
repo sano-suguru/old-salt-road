@@ -21,7 +21,7 @@ test('薬棚へ進み、回転の前後と石壁沿いの一画素を比べる',
     const book = album(),
       out = monitor(gl),
       draw = createScene(gl)
-    const c = { x: 601.24, y: 1502, k: 24, angle: 30, low: false, alpha: 0 }
+    const c = { x: 601.24, y: 1502, k: 24, angle: 30, low: false, alpha: 0, reveal: true }
     const capture = (id?: string) => {
       draw(g, c)
       const image = out()
@@ -128,6 +128,7 @@ test('風雲の下で六地域の一画素、歩いてからの回転、木立�
         k,
         angle,
         alpha: 0,
+        reveal: true,
         low,
       }
       g.weather = '霧'
@@ -163,7 +164,7 @@ test('風雲の下で六地域の一画素、歩いてからの回転、木立�
     // 草木が軽量のときも、背景を作り直す境で葉の量が一斉に変わらない。
     const forest = []
     for (const x of [420, 444]) {
-      const c = { x, y: x === 420 ? 460 : 469, k: 12, angle: 30, alpha: 0, low: true }
+      const c = { x, y: x === 420 ? 460 : 469, k: 20, angle: 30, alpha: 0, reveal: true, low: true }
       p.y = c.y
       const read = (u: number) => {
         c.x = p.x = u

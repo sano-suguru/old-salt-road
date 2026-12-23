@@ -31,7 +31,7 @@ function setup(kind: 'boat' | 'cart') {
   if (kind === 'cart') game.player.x -= 1.25
   function frame(t: number) {
     const p = new Capture()
-    p.start({ ...game.player, angle: 30, k: 16, low: false, alpha: 0 }, t)
+    p.start({ ...game.player, angle: 30, k: 24, low: false, alpha: 0 }, t)
     const rider = freight(p, game, v, game.player)!
     return { p, rider }
   }

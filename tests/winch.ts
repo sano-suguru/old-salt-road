@@ -10,11 +10,11 @@ const time = () => {
 }
 let faces = 0,
   builds = 0
-const draw = compose((batch, _o, _c, _l, _f, _m, _t, bg) => {
-  faces += batch.count
-  if (bg) {
+const draw = compose(({ batch, background }) => {
+  faces += batch.count + batch.volumes.count
+  if (background) {
     builds++
-    faces += bg.count
+    faces += background.batch.count + background.batch.volumes.count
   }
 })
 export function lap(mine = true) {
@@ -25,7 +25,7 @@ export function lap(mine = true) {
   const x = mine ? 1 : 0,
     y = mine ? 0 : -1
   let elapsed = 0
-  draw(g, { x: p.x, y: p.y, k: 16, low: true, angle, alpha: 0 })
+  draw(g, { x: p.x, y: p.y, k: 24, low: true, angle, alpha: 0 })
   builds = faces = 0
   for (let tick = 0; tick < 120; tick++) {
     step(g, {
@@ -37,7 +37,7 @@ export function lap(mine = true) {
       push: false,
       guard: false,
     })
-    const camera = { x: p.x, y: p.y, k: 16, low: true, angle, alpha: 0 }
+    const camera = { x: p.x, y: p.y, k: 24, low: true, angle, alpha: 0 }
     const before = time()
     draw(g, camera)
     elapsed += time() - before

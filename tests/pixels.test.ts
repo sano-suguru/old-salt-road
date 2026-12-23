@@ -8,7 +8,6 @@ import {
   anchorDelta,
   screen,
   relative,
-  poseHz,
   frame,
   limit,
   present,
@@ -140,7 +139,7 @@ test('カメラの丸めは全レイヤーで共通にし、補正前の座標�
 })
 
 test('描画速度にかかわらず同じ時刻に同じコマを選ぶ', () => {
-  for (const hz of Object.values(poseHz))
+  for (const hz of [8, 10, 12, 15, 30])
     for (const fps of [30, 60, 120]) {
       for (let f = 0; f < 10 * fps; f++) {
         const ticks = (f * 30) / fps

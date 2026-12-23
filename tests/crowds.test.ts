@@ -96,7 +96,7 @@ function replay(initial: Scene, fps: number, low: boolean) {
       )
     }
     if ((i - 1) % (fps / 2) === 0)
-      draw(g, { ...pos(g.player), k: 16, angle: 30, alpha: clock.alpha, low })
+      draw(g, { ...pos(g.player), k: 24, angle: 30, alpha: clock.alpha, low })
   }
   expect(g.tick).toBe(initial.g.tick + seconds * 30)
   if (place === 'woods') {
@@ -163,7 +163,7 @@ test('画面に入っても断面のない個体と消えた炎は描画数に�
     const check = submissions(scene)
     const visit = () => {
       check.begin()
-      draw(scene.g, { ...pos(scene.g.player), k: 16, angle: 30, alpha: 0, low: true })
+      draw(scene.g, { ...pos(scene.g.player), k: 24, angle: 30, alpha: 0, low: true, reveal: true })
       check.record()
       return check.result()
     }
@@ -191,7 +191,14 @@ test('砦の背景を再利用する間も門の開閉を保ち、支えた一�
       scene.g.tick = tick
       advance(scene)
       check.begin()
-      draw(scene.g, { ...pos(scene.g.player), k: 16, angle: 30, alpha: 0, low: false })
+      draw(scene.g, {
+        ...pos(scene.g.player),
+        k: 24,
+        angle: 30,
+        alpha: 0,
+        low: false,
+        reveal: true,
+      })
       check.record()
     }
     expect(check.result()).toMatchObject({

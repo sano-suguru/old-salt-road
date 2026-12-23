@@ -10,7 +10,7 @@ import { valley518 } from './valleyFixture'
 function well() {
   const g = start(valley518(), 518, '従士')
   const b = g.props.find((v) => v.id === 'D-town-2')!
-  const c = { x: b.x - 2, y: b.y + 3, k: 16, angle: 30, alpha: 0, low: false }
+  const c = { x: b.x - 2, y: b.y + 3, k: 24, angle: 30, alpha: 0, low: false }
   Object.assign(g.player, { x: c.x, y: c.y })
   g.time = 23 * 3600
   return { g, b, c, p: new Paint() }
@@ -66,7 +66,8 @@ test('角板に透ける炎の縁だけ毎秒12コマ。点滅軽減で固定。
   weather(p, g, c, [], [open])
   expect(p.count).toBe(8)
   prop(p, g, open, undefined, false)
-  expect(p.lamps[3]).toBeLessThan(0)
+  // 屋外の篝火は、風で揺れても角灯より明るい。
+  expect(p.lamps[3]).toBeGreaterThan(0.54)
 })
 
 test('柱に重なる主人公と攻撃者を隠さない。柱脚まで切り取っても灯りは動かない', () => {

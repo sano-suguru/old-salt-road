@@ -67,7 +67,7 @@ test('従士が水をくみ、戸を内から閉め、食器棚の品を持っ�
   await expect(page.getByRole('button', { name: '続きから' })).toBeEnabled({ timeout: 15000 })
   await page.reload()
   await click('続きから')
-  await expect(page.locator('#place')).toContainText('農家', { timeout: 15000 })
+  await expect(page.locator('#world')).toHaveAttribute('aria-label', /農家/, { timeout: 15000 })
   expect(await read()).toEqual(saved)
   expect(errors).toEqual([])
 })

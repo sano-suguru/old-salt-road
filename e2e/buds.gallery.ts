@@ -45,7 +45,8 @@ for (const [single, title] of [
           : ([[16, false]] as const)
         for (const angle of [30, 120, 210, 300])
           for (const [k, low] of qualities) {
-            const render = (empty = false) => draw(game, { x, y, k, angle, alpha: 0, low }, empty)
+            const render = (empty = false) =>
+              draw(game, { x, y, k, angle, alpha: 0, reveal: true, low }, empty)
             const near = render()
             const png = canvas.toDataURL().split(',')[1]!
             const alone = render(true)

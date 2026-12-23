@@ -11,7 +11,7 @@ test('納屋で資材と昼食を床へ置いてから持ち直す', async ({ pa
     const { transfer } = await import('../src/game/inventory.ts')
     const { stack, description } = await import('../src/game/catalog.ts')
     const { compose } = await import('../src/view/scene.ts')
-    const { pipeline } = await import('../src/view/batch.ts')
+    const { pipeline } = await import('../src/view/pipeline.ts')
     const { monitor, album } = await import('./frames.ts')
     const g = start(valley518(), 518, '従士'),
       p = g.player
@@ -24,9 +24,9 @@ test('納屋で資材と昼食を床へ置いてから持ち直す', async ({ pa
       render = pipeline(gl),
       shots = album()
     let faces = 0
-    const draw = compose((...args) => {
-      faces = args[0].count
-      render(...args)
+    const draw = compose((frame) => {
+      faces = frame.batch.count + frame.batch.volumes.count
+      render(frame)
     })
     const base = p.items.filter((s) => s.slot === 'body' || s.slot === 'feet' || s.slot === 'bag')
     const goods = []
@@ -67,11 +67,11 @@ test('納屋で資材と昼食を床へ置いてから持ち直す', async ({ pa
             [24, 120],
             [24, 210],
             [24, 300],
-            [12, 30],
-            [16, 30],
+            [20, 30],
+            [32, 30],
           ]
         : [[24, 30]]) as [number, number][]) {
-        draw(g, { x: barn.x, y: barn.y, k, angle, alpha: 0, low: true })
+        draw(g, { x: barn.x, y: barn.y, k, angle, alpha: 0, reveal: true, low: true })
         shots.record(id + '-' + k + '-' + angle, gl, lens())
       }
       p.x = bag.x
@@ -95,13 +95,14 @@ test('収納と床にある63品を見比べる', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   await page.evaluate(async (ids) => {
     const { Paint } = await import('../src/view/paint.ts')
-    const { pipeline } = await import('../src/view/batch.ts')
+    const { pipeline } = await import('../src/view/pipeline.ts')
     const { projection } = await import('../src/view/projection.ts')
     const { goods } = await import('../src/view/goods.ts')
     const { stack, label } = await import('../src/game/catalog.ts')
     const { itemIcon } = await import('../src/ui/itemIcon.ts')
     const { monitor } = await import('./frames.ts')
-    const c = { x: 0, y: 0, k: 24, angle: 30, alpha: 0, low: true }
+    const { still } = await import('./still.ts')
+    const c = { x: 0, y: 0, k: 24, angle: 30, alpha: 0, reveal: true, low: true }
     const canvas = document.createElement('canvas')
     canvas.width = 1280
     canvas.height = 720
@@ -150,7 +151,7 @@ test('収納と床にある63品を見比べる', async ({ page }, info) => {
       document.body.append(card)
       return { x, y, id }
     })
-    render(p, p.count, c, [1, 1, 1], 0, p.lamps, 0, bg)
+    render(still(p, c, bg))
     const data = pixels()
     for (const { x, y, id } of points) {
       let changed = 0

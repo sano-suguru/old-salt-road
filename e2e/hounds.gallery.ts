@@ -55,7 +55,15 @@ test('両側から近づく猟犬。最初の吠え声、走る鉄輪、身を�
       if (played > before) notes.push(i + ' ' + cue)
       if (hear() !== cue || played !== count()) repeated++
       if (i === 48 || i === 95) {
-        draw(g, { x: g.player.x, y: g.player.y, k: 24, angle: 30, low: true, alpha: 0 })
+        draw(g, {
+          x: g.player.x,
+          y: g.player.y,
+          k: 24,
+          angle: 30,
+          low: true,
+          alpha: 0,
+          reveal: true,
+        })
         frames.push({ tick: i, image: canvas.toDataURL().split(',')[1]! })
       }
     }

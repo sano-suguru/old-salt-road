@@ -31,7 +31,7 @@ it('全144棟の屋根が四方位から描け、屋内から屋根が退く', (
   expect(houses).toHaveLength(144)
   const p = new Survey()
   for (const angle of [30, 120, 210, 300]) {
-    p.start({ x: 0, y: 0, angle, k: 16, alpha: 0, low: false }, 0)
+    p.start({ x: 0, y: 0, angle, k: 24, alpha: 0, low: false }, 0)
     for (const h of houses) {
       p.reset()
       building(p, h, false)
@@ -54,7 +54,7 @@ it('全144棟の屋根が四方位から描け、屋内から屋根が退く', (
 it('水車・製材台・織機の動力は加工中だけ回る', () => {
   const g = start(valley518(), 518, '従士')
   const p = new Paint()
-  const camera = { x: g.player.x, y: g.player.y, k: 16, angle: 30, alpha: 0, low: false }
+  const camera = { x: g.player.x, y: g.player.y, k: 24, angle: 30, alpha: 0, low: false }
   for (const name of ['水車', '製材台', '織機']) {
     const b = g.props.find((a) => a.name === name)!
     b.stage = 2

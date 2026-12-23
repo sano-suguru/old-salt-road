@@ -1,0 +1,463 @@
+import type { Actor, Player } from '../game/model'
+import { colors, person, signature, tint, type Build, type Garb, type Headgear } from './anatomy'
+import { limpArm, wristband } from './arsenal'
+import { outfit } from './costumes'
+import type { Paint } from './paint'
+import { seedOf, trait, type Placed, type Puppet } from './people'
+import { ball, join, limb, lathe, mottle, sculpt, slab, type Ink } from './sculpt'
+import { chain, frame } from './rig'
+import type { Dress, Volume } from './volume'
+
+// 誰の体か。体格、服、染料、倍率を、保存する状態から決める。
+export type Look = {
+  build: Build
+  dress: Dress
+  size: number
+  // 背の丸まりと頭の垂れ。
+  slump: number
+  // 倒れた体の下へ広がるもの。指定がなければ血。
+  spill?: number
+  extras?: (p: Paint, at: Placed, dress: Dress, a: Actor | Player, s: Puppet) => void
+}
+export const corpseLook: Dress = { flash: 0 }
+
+function build(part: Partial<Build>): Build {
+  const b = { ...person, ...part, key: '' }
+  b.key = signature(b)
+  return b
+}
+
+const figures: Record<Player['job'], Partial<Build>> = {
+  // 肩の張った長身。胴衣を締め、編んだ髪を背に垂らす。
+  従士: {
+    shoulder: 0.88,
+    waist: 0.76,
+    hip: 1.02,
+    limb: 0.94,
+    bust: 0.95,
+    depth: 0.9,
+    head: 'braid',
+    seed: 3,
+  },
+  // 細身。深い頭巾と肩布。
+  弓兵: {
+    shoulder: 0.83,
+    waist: 0.71,
+    hip: 0.98,
+    limb: 0.86,
+    bust: 0.85,
+    depth: 0.85,
+    head: 'hood',
+    seed: 5,
+  },
+  // 腕と脚に厚みがあり、髪を短く刈っている。
+  工兵: {
+    shoulder: 0.91,
+    waist: 0.8,
+    hip: 1.08,
+    limb: 1.02,
+    bust: 1.02,
+    depth: 0.95,
+    head: 'bun',
+    seed: 7,
+  },
+  // 修道女の頭布と、丈の長い衣。
+  修道騎士: {
+    shoulder: 0.86,
+    waist: 0.75,
+    hip: 1.04,
+    limb: 0.92,
+    bust: 0.9,
+    depth: 0.9,
+    head: 'veil',
+    seed: 9,
+  },
+}
+export function heroine(a: Player): Look {
+  const gear = outfit(a)
+  const garb: Garb = gear.rough
+    ? 'shroud'
+    : gear.armor === 'mail'
+      ? 'mail'
+      : gear.armor === 'leather'
+        ? 'leather'
+        : gear.armor === 'coat'
+          ? 'coat'
+          : a.job === '工兵'
+            ? 'apron'
+            : a.job === '修道騎士'
+              ? 'gown'
+              : 'tunic'
+  return {
+    build: build({
+      ...figures[a.job],
+      garb,
+      head: gear.helmet
+        ? 'kettle'
+        : gear.rough && a.job === '修道騎士'
+          ? 'crop'
+          : figures[a.job].head!,
+      boots: gear.boots,
+      gloves: !gear.rough,
+    }),
+    dress: {
+      cloth: gear.cloth,
+      trim: gear.trim,
+      skin: gear.skin,
+      hair: gear.hair,
+      gore: Math.max(0, Math.min(0.42, (70 - a.hp) / 130)) + (a.bleeding ? 0.12 : 0),
+    },
+    size: 0.965,
+    slump: 0,
+  }
+}
+
+const dull = [0x4a4438, 0x54483a, 0x3f4240, 0x5a4a3c, 0x46403c, 0x514a3a, 0x3c3a36, 0x5b5140]
+const pallor = [0x7a7362, 0x6d6a5a, 0x83775f, 0x6a6556, 0x7a6a5c, 0x757360]
+const locks = [0x2a221c, 0x3a3026, 0x4d463c, 0x1d1a18]
+
+// 痩せ、膨張、欠損、曲がった背、骨の出た体、大柄の6種。
+const frames: Partial<Build>[] = [
+  { shoulder: 0.92, waist: 0.8, limb: 0.72, depth: 0.8, bone: 0.5, hip: 0.86 },
+  { shoulder: 1.02, waist: 1.35, limb: 1.12, depth: 1.18, belly: 1, hip: 1.12, bone: 0.08 },
+  { shoulder: 0.98, waist: 0.92, limb: 0.86, bone: 0.35, lost: 1 },
+  { shoulder: 0.95, waist: 0.92, limb: 0.82, hunch: 1, bone: 0.22, crick: 0.16 },
+  { shoulder: 0.94, waist: 0.76, limb: 0.66, depth: 0.76, bone: 0.8, hip: 0.82, crick: -0.22 },
+  { shoulder: 1.1, waist: 1.08, limb: 1.05, depth: 1.08, hip: 1.02, bone: 0.15 },
+]
+const trades: readonly (readonly [Garb, Headgear, boolean])[] = [
+  ['tunic', 'none', false],
+  ['gown', 'veil', false],
+  ['apron', 'cap', true],
+  ['shroud', 'none', false],
+  ['tunic', 'hood', true],
+  ['gown', 'coif', false],
+  ['coat', 'none', true],
+  ['shroud', 'coif', false],
+]
+function walker(id: string, name: string): Look {
+  const seed = seedOf(id)
+  const guard = name === '元衛兵'
+  const kind = Math.floor(trait(seed, 20) * frames.length)
+  const body = frames[name === '走る死者' ? (kind % 2 ? 0 : 4) : kind]!
+  const [garb, head, boots] = trades[Math.floor(trait(seed, 21) * trades.length)]!
+  const lost =
+    name === '這う死者' || guard ? 0 : (body.lost ?? 0) * (trait(seed, 22) > 0.5 ? 1 : -1)
+  const pick = <T>(list: readonly T[], k: number) => list[Math.floor(trait(seed, k) * list.length)]!
+  return {
+    build: build({
+      ...body,
+      lost,
+      dead: true,
+      garb: guard ? 'gambeson' : garb,
+      head: guard ? (trait(seed, 23) > 0.25 ? 'kettle' : 'coif') : head,
+      boots: guard || boots,
+      // 体つきと汚れの組み合わせを抑え、彫る形の数に上限を置く。
+      seed: 1 + Math.floor(trait(seed, 24) * 3),
+    }),
+    dress: {
+      cloth: guard
+        ? pick([0x43413d, 0x4a3b35, 0x3b3f42], 25)
+        : garb === 'shroud'
+          ? pick([0x8b826c, 0x7a725f, 0x6f6a5c], 25)
+          : pick(dull, 25),
+      trim: guard ? 0x5b2f28 : pick(dull, 26),
+      skin: pick(pallor, 27),
+      hair: pick(locks, 28),
+      gore: 0.05 + trait(seed, 29) * 0.18,
+      seed: trait(seed, 30) * 10,
+    },
+    size: 0.94 + trait(seed, 31) * 0.1,
+    slump: trait(seed, 32) * 0.8 + (body.hunch ?? 0) * 0.4,
+  }
+}
+
+// 籠の縁から外へ垂れる腕の付け根。
+const rims = [
+  [-0.24, -0.29, 0.6],
+  [-0.12, 0.29, 0.58],
+  [-0.36, 0.17, 0.62],
+] as const
+const fixed = new Map<string, Look>()
+const looks = new Map<string, Look>()
+
+const wood: Ink = (x, y, z) => tint(0x4d3b29, 0.7 + mottle(x, y, z, 22, 3) * 0.6)
+let basket: Volume | undefined
+function hamper() {
+  // 編んだ籠に詰めた腕と足。
+  return (basket ??= sculpt(
+    1 / 32,
+    [-0.42, -0.36, -0.1],
+    [0.04, 0.36, 0.95],
+    [
+      {
+        field: lathe([
+          [-0.05, 0.13, 0.2, -0.2],
+          [0.3, 0.17, 0.26, -0.21],
+          [0.62, 0.19, 0.3, -0.22],
+        ]),
+        ink: (x, y, z) => {
+          const a = Math.floor(Math.atan2(y, x + 0.2) * 7),
+            r = Math.floor(z * 22)
+          return (a + r) % 2 ? tint(0x5a4830, 1) : tint(0x3a2c1d, 1)
+        },
+      },
+      ...Array.from({ length: 9 }, (_, i) => {
+        const a = i * 2.399
+        const u = -0.21 + Math.cos(a) * 0.1,
+          v = Math.sin(a) * 0.2
+        const top = 0.7 + ((i * 7) % 5) * 0.05
+        return {
+          field: join(
+            0.02,
+            limb(u, v, 0.5, u + Math.cos(a) * 0.05, v * 1.2, top, 0.05, 0.034),
+            i % 3 === 0
+              ? ball(u + Math.cos(a) * 0.05, v * 1.2, top + 0.03, 0.075, 0.07, 0.085)
+              : limb(
+                  u + Math.cos(a) * 0.05,
+                  v * 1.2,
+                  top,
+                  u + Math.cos(a) * 0.12,
+                  v * 1.55,
+                  top - 0.02 + (i % 2) * 0.12,
+                  0.03,
+                  0.018,
+                ),
+          ),
+          ink: (x: number, y: number, z: number) =>
+            tint(
+              mottle(x, y, z, 12, i) > 0.7 ? colors.gore : 0x7d735f,
+              0.75 + mottle(x, y, z, 24, i) * 0.4,
+              2,
+            ),
+        }
+      }),
+      { field: slab(-0.2, 0, 0.26, 0.2, 0.3, 0.014), ink: wood },
+    ],
+  ))
+}
+
+function special(a: Actor): Look | undefined {
+  switch (a.name) {
+    case '黒騎士':
+      return {
+        build: build({
+          dead: true,
+          garb: 'plate',
+          head: 'great',
+          shoulder: 1.16,
+          limb: 1.15,
+          depth: 1.12,
+          gloves: true,
+          seed: 4,
+        }),
+        dress: { cloth: 0x2a292b, trim: 0x2b2624, skin: 0x5f594b, gore: 0.02, seed: 1 },
+        size: 1.24,
+        slump: 0,
+        spill: 0x7d6d49,
+      }
+    case '納骨堂の巨人':
+      return {
+        build: build({
+          dead: true,
+          garb: 'shroud',
+          head: 'none',
+          boots: false,
+          shoulder: 1.28,
+          limb: 1.45,
+          depth: 1.25,
+          waist: 1.1,
+          belly: 0.5,
+          hunch: 1.2,
+          bone: 0.3,
+          seed: 6,
+        }),
+        dress: {
+          cloth: 0x6d6552,
+          trim: 0x4d4436,
+          skin: 0x766c5b,
+          hair: 0x2c2620,
+          gore: 0.09,
+          seed: 2,
+        },
+        size: 1.52,
+        slump: 0.5,
+        extras: (p, placed, dress, actor) => {
+          const back = chain(placed.torso, frame(-0.1, 0, -0.18, 0, 0.12))
+          p.volumes.put(hamper(), back, dress)
+          // 詰められた腕は、運び手が止まっていても掴むものを探す。
+          for (const [i, [u, v, z]] of rims.entries()) {
+            const t = p.seconds * (0.9 + i * 0.23) + i * 2
+            const grab = actor.hp > 0 ? Math.max(0, Math.sin(t)) ** 6 : 0
+            const caught = chain(
+              back,
+              frame(
+                u,
+                v,
+                z,
+                Math.sin(t * 1.3) * 0.2,
+                -0.3 - grab * 0.9,
+                -Math.sign(v) * (0.35 + grab * 0.5),
+                0.72,
+              ),
+            )
+            p.volumes.put(limpArm(), caught, dress)
+            if (i < 2)
+              p.volumes.put(wristband(), chain(caught, frame(0.02, 0, -0.45, 0, 0, 0, 0.8)), dress)
+          }
+        },
+      }
+    case 'ガーゴイル':
+      return {
+        build: build({
+          dead: true,
+          garb: 'gown',
+          head: 'mitre',
+          boots: false,
+          shoulder: 0.95,
+          limb: 0.82,
+          depth: 0.85,
+          waist: 0.8,
+          bone: 0,
+          seed: 22,
+        }),
+        // 蝋は服も肌も同じ色に塗り込め、濡れたように光る。
+        dress: {
+          cloth: 0xa89770,
+          trim: 0x8f7c55,
+          skin: 0xb5a37c,
+          hair: 0x9a8862,
+          gore: 0,
+          wet: 0.35,
+          seed: 6,
+        },
+        size: 0.98,
+        slump: 0.3,
+        spill: 0x7d6d49,
+      }
+    case 'トロール':
+      return {
+        build: build({
+          dead: true,
+          garb: 'bare',
+          head: 'none',
+          boots: false,
+          shoulder: 1.35,
+          limb: 1.6,
+          depth: 1.35,
+          waist: 1.3,
+          belly: 0.9,
+          hunch: 1,
+          bone: 0,
+          seed: 8,
+        }),
+        dress: { cloth: 0x4b4738, trim: 0x3f3a2e, skin: 0x5a5a50, hair: 0x2f2c24, seed: 3 },
+        size: 1.36,
+        slump: 0.55,
+      }
+    case '食屍鬼':
+      return {
+        build: build({
+          dead: true,
+          garb: 'bare',
+          head: 'none',
+          boots: false,
+          shoulder: 0.95,
+          limb: 0.74,
+          depth: 0.82,
+          waist: 0.76,
+          hunch: 1.3,
+          bone: 0.4,
+          seed: 10,
+        }),
+        dress: {
+          cloth: 0x3e352b,
+          trim: 0x3e352b,
+          skin: 0x8a7f6c,
+          hair: 0x3a3028,
+          gore: 0.3,
+          seed: 4,
+        },
+        size: 1.02,
+        slump: 1.25,
+      }
+    case '溺死者':
+      return {
+        build: build({
+          ...frames[1],
+          dead: true,
+          garb: 'tunic',
+          head: 'none',
+          boots: false,
+          bone: 0.12,
+          seed: 12,
+        }),
+        dress: { cloth: 0x3a4038, trim: 0x33372f, skin: 0xa79f8c, hair: 0x20221c, wet: 1, seed: 5 },
+        size: 1,
+        slump: 0.6,
+      }
+    case '人狼':
+      return {
+        build: build({ garb: 'leather', head: 'hood', shoulder: 1.08, limb: 1.04, seed: 14 }),
+        dress: { cloth: 0x474235, trim: 0x3b3a2c, skin: 0x9a7a62, hair: 0x33291f },
+        size: 1.03,
+        slump: 0.1,
+      }
+    case '炭焼き':
+      return {
+        build: build({ garb: 'tunic', head: 'hood', shoulder: 1.05, limb: 1.05, seed: 16 }),
+        dress: { cloth: 0x37352f, trim: 0x2a2723, skin: 0x8a6d58, hair: 0x26211d },
+        size: 1,
+        slump: 0.2,
+      }
+    case '車大工':
+      return {
+        build: build({
+          garb: 'apron',
+          head: 'cap',
+          shoulder: 0.94,
+          waist: 0.92,
+          hip: 1.1,
+          bust: 1,
+          limb: 1,
+          seed: 18,
+        }),
+        dress: { cloth: 0x6b5d49, trim: 0x7d7564, skin: 0xa88468, hair: 0x4a3324 },
+        size: 0.97,
+        slump: 0,
+      }
+    case '渡守':
+      return {
+        build: build({
+          garb: 'coat',
+          head: 'straw',
+          shoulder: 0.98,
+          limb: 0.92,
+          depth: 0.95,
+          seed: 20,
+        }),
+        dress: { cloth: 0x3f4744, trim: 0x55503f, skin: 0x99765e, hair: 0x6e675c },
+        size: 1.01,
+        slump: 0.3,
+      }
+  }
+  return undefined
+}
+
+export function likeness(a: Actor | Player): Look {
+  if ('job' in a) return heroine(a)
+  const known = fixed.get(a.name)
+  if (known) return known
+  const made = special(a)
+  if (made) {
+    fixed.set(a.name, made)
+    return made
+  }
+  const key = a.name + a.id
+  let look = looks.get(key)
+  if (!look) {
+    if (looks.size > 600) looks.clear()
+    looks.set(key, (look = walker(a.id, a.name)))
+  }
+  return look
+}

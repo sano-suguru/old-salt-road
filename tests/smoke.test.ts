@@ -14,7 +14,7 @@ const g = start(valley518(), 518, '従士')
 const [up, down] = g.props
   .filter((b) => b.id.startsWith('road-CF-2-cut-edge'))
   .toSorted((a, b) => a.y - b.y)
-const camera = { x: 2380.52, y: 940.13, k: 16, angle: 30, alpha: 0, low: false }
+const camera = { x: 2380.52, y: 940.13, k: 20, angle: 30, alpha: 0, low: false }
 
 test('赤錆の浅瀬　上流の岸にだけ煙があり、四方位とも同じ割れ目から昇る', () => {
   const p = new Paint()
@@ -63,7 +63,7 @@ test('煙は毎秒8コマ。雨では低く、風で流れ、枠外へ追従し�
   expect(plume(t)).toEqual(still)
   expect(plume(t, { ...camera, low: true })).toHaveLength(28 * 10)
   expect(plume(t, camera, 2)).toHaveLength(28 * 2)
-  expect(plume(t, { ...camera, y: camera.y + 34, k: 24 })).toHaveLength(0)
+  expect(plume(t, { ...camera, y: camera.y + 34, k: 32 })).toHaveLength(0)
   const wind = plume(t, camera, 128, 10 * 3600 - 150)
   expect(wind.at(-28)!).toBeGreaterThan(still.at(-28)!)
   expect(plume(t + 3 / 30, camera, 128, 10 * 3600 - 150 + 3 * 0.8)).toEqual(wind)

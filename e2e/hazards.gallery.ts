@@ -17,7 +17,16 @@ test('攻撃の向きと位置を消音・軽量・点滅なしで調べる', as
     const draw = createScene(gl)
     return marks.map((mark) => {
       const { a, g, angle, caption, windup } = warning(land, mark)
-      const cam = { x: g.player.x, y: g.player.y, k: 24, alpha: 0, angle, low: true, flash: false }
+      const cam = {
+        x: g.player.x,
+        y: g.player.y,
+        k: 24,
+        alpha: 0,
+        reveal: true,
+        angle,
+        low: true,
+        flash: false,
+      }
       if (mark[0] !== 12) g.weather = mark[0] % 2 ? '霧' : '雨'
       draw(g, cam)
       const pixels = readPixels(gl, 640, 360)

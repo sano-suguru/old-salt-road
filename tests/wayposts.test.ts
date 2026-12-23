@@ -49,7 +49,7 @@ test('道標の裏で体が隠れるときだけ上の木札を退ける。地�
   const trace = g.props.find((b) => b.id === 'road-DA-1-trace')!
   const p = new Paint()
   for (const angle of [30, 120, 210, 300]) {
-    const camera = { x: post.x, y: post.y, angle, k: 16, low: true, alpha: 0 }
+    const camera = { x: post.x, y: post.y, angle, k: 24, low: true, alpha: 0 }
     const draw = (target: typeof post, along: number) => {
       p.start(camera, 0)
       const player = at(post.x - along * p.sin, post.y - along * p.cos)

@@ -13,8 +13,8 @@ test('六地域48本。枝を透かしても左右に実が残り、熟す前後
   const p = new Paint()
   for (const b of apples) {
     for (const angle of [30, 120, 210, 300]) {
-      const view = { x: b.x, y: b.y, angle, k: 16, alpha: 0, low: false }
-      const show = (cut: boolean, low = false, range = 24, k = 16) => {
+      const view = { x: b.x, y: b.y, angle, k: 24, alpha: 0, low: false }
+      const show = (cut: boolean, low = false, range = 24, k = 24) => {
         p.start({ ...view, x: b.x - range, low, k }, 0)
         prop(p, g, b, undefined, cut)
         return p.data.slice(0, p.count * 28)
@@ -23,8 +23,8 @@ test('六地域48本。枝を透かしても左右に実が残り、熟す前後
       expect(p.count).toBeLessThanOrEqual(96)
       const far = show(false, true)
       expect(show(false, true, 3)).toEqual(far)
-      expect(show(false, true, 3, 12).length).toBeLessThan(show(false, false, 3, 12).length)
-      expect(show(false, true, 3, 24)).toEqual(show(false, false, 3, 24))
+      expect(show(false, true, 3, 20).length).toBeLessThan(show(false, false, 3, 20).length)
+      expect(show(false, true, 3, 32)).toEqual(show(false, false, 3, 32))
       expect(far.length).toBeLessThan(ripe.length)
       expect(far.slice(0, 10 * 28)).toEqual(ripe.slice(0, 10 * 28))
       const near = show(true)
@@ -59,7 +59,7 @@ test('実を採る人と向かいで構える相手に葉をかけず、見え�
     cut = 0,
     split = 0
   for (const angle of [30, 120, 210, 300]) {
-    const camera = { x: b.x, y: b.y, angle, k: 16, alpha: 0, low: false }
+    const camera = { x: b.x, y: b.y, angle, k: 24, alpha: 0, low: false }
     p.start(camera, 0)
     const at = (u: number, v: number) => ({
       x: b.x + p.cos * u - p.sin * v,

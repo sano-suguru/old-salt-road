@@ -19,7 +19,7 @@ test('雨の教会前で踏み出した足を保存前後で比べる', async ({
     const scene = createScene(gl),
       capture = monitor(gl),
       shots = album()
-    const camera = { x: 588, y: 1510, k: 24, angle: 30, low: false, alpha: 0 }
+    const camera = { x: 588, y: 1510, k: 24, angle: 30, low: false, alpha: 0, reveal: true }
     function shot(name: string, g: ReturnType<typeof start>) {
       scene(g, camera)
       const data = capture()

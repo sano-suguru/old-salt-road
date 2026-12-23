@@ -29,7 +29,15 @@ for (const seed of [518, 0])
         Object.assign(g.player, { x: x + 8, y, angle: Math.PI })
         if (blocked(g, g.player)) throw Error('通りの東から歩けない')
         for (const angle of [120, 210]) {
-          draw(g, { x: g.player.x, y: g.player.y, k: 16, angle, low: false, alpha: 0 })
+          draw(g, {
+            x: g.player.x,
+            y: g.player.y,
+            k: 24,
+            angle,
+            low: false,
+            alpha: 0,
+            reveal: true,
+          })
           frames.push({ name: world + '-' + angle, image: canvas.toDataURL().split(',')[1]! })
         }
         return frames

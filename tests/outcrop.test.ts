@@ -4,18 +4,7 @@ import { bluff } from '../src/view/bluffs'
 import { Paint } from '../src/view/paint'
 import { mat, palette, size } from '../src/view/palette'
 import { scarp } from '../src/world/elevation'
-import { compose } from '../src/view/scene'
-import { trim } from '../src/view/horizon'
 import { valley518 } from './valleyFixture'
-
-const spots = [
-  [1852, 318, 16],
-  [2499, 510.5, 24],
-  [1372, 205, 12],
-  [1135, 1812, 12],
-  [420, 888, 12],
-  [2376, 960, 12],
-] as const
 
 function points(p: Paint) {
   const result = []
@@ -82,7 +71,7 @@ test('露頭は向きを変えても根と影が動かず、省略した遠景�
   const b = g.props.find((p) => p.x === 1863.5 && p.y === 303.5)!
   const p = new Paint()
   const draw = (angle: number, low: boolean, cut = false) => {
-    p.start({ x: 0, y: 0, angle, k: 12, low, alpha: 0 }, 0, g)
+    p.start({ x: 0, y: 0, angle, k: 20, low, alpha: 0 }, 0, g)
     bluff(p, g, b, cut)
     return p.data.slice(0, p.count * 28)
   }
@@ -108,67 +97,3 @@ test('露頭は向きを変えても根と影が動かず、省略した遠景�
   }
   expect(shades.map((s) => s.size)).toEqual([5, 5])
 })
-
-const time = () => {
-  const t = process.threadCpuUsage()
-  return t.user + t.system
-}
-const summary = (samples: number[]) => {
-  const a = samples.toSorted((x, y) => x - y)
-  return [
-    a[Math.floor(a.length * 0.5)],
-    a[Math.floor(a.length * 0.95)],
-    Math.round(a.reduce((v, x) => v + x) / a.length),
-  ]
-}
-// 予熱後、毎回背景を組み直す。スレッドのCPU時間と発行面数は別に記録。
-test.runIf(process.env.OSR_OUTCROP)(
-  '崖を含む背景の描画準備にかかるCPU時間と描画対象の面数を計測する',
-  () => {
-    const g = start(valley518(), 518, '従士')
-    let first = 0,
-      cost = 0,
-      faces = 0
-    const draw = compose(
-      () => {},
-      (bg, x, y, pad) => {
-        trim(bg, x, y, pad)
-        cost = time() - first
-        faces = bg.count
-      },
-    )
-    const angle = [30, 120, 210, 300]
-    const durations: number[][] = spots.map(() => []),
-      counts: number[][] = spots.map(() => [])
-    for (let round = 0; round < 24; round++) {
-      for (const [i, [x, y, k]] of spots.entries()) {
-        Object.assign(g.player, { x, y })
-        const camera = { x, y, k, angle: angle[round % 4]!, low: false, alpha: 0 }
-        faces = 0
-        first = time()
-        draw(g, camera)
-        // 短い処理ではCPU時間の差が0になるため、背景の再生成は描画対象の面数で確認する。
-        expect(faces).toBeGreaterThan(0)
-        expect(cost).toBeGreaterThanOrEqual(0)
-        if (round >= 8) {
-          durations[i]!.push(cost)
-          counts[i]!.push(faces)
-        }
-      }
-    }
-    const samples = durations.flat()
-    expect(samples.some((v) => v > 0)).toBe(true)
-    console.log(
-      '背景のCPU時間（μs）と絞り込み後の面数、中央値・95パーセンタイル・平均',
-      JSON.stringify({
-        spots,
-        perSite: durations.map(summary),
-        all: summary(samples),
-        zeroSamples: samples.filter((v) => v === 0).length,
-        counts: counts.map(summary),
-        faces: summary(counts.flat()),
-      }),
-    )
-  },
-  120000,
-)

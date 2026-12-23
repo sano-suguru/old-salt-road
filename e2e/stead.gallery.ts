@@ -26,11 +26,11 @@ test('井戸から見える農家、運び出した轍、泥の裏庭', async ({
       ['ruts', 524.9, 1508, 24, [30]],
       ['barn', 523, 1511, 24, [210]],
       ['raid', 497.5, 1508, 24, [30]],
-      ['fields', 474, 1510, 12, [30, 210]],
+      ['fields', 474, 1510, 20, [30, 210]],
     ] as const) {
       Object.assign(g.player, { x, y })
       for (const angle of around) {
-        draw(g, { x, y, k, angle, low: false, alpha: 0 })
+        draw(g, { x, y, k, angle, low: false, alpha: 0, reveal: true })
         const pixels = readPixels(gl, 640, 360)
         photos.push({
           name: name + '-' + angle,

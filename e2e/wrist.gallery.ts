@@ -21,7 +21,7 @@ test('施療室にある番号を棺と死者の手に探す', async ({ page }, 
     const frames: Record<string, string> = {}
     const record = (name: string, angle = 30, k = 24, low = false) => {
       const { x, y } = g.player
-      draw(g, { x, y, k, angle, low, alpha: 0 })
+      draw(g, { x, y, k, angle, low, alpha: 0, reveal: true })
       frames[name] = canvas.toDataURL().split(',')[1]!
     }
     const visit = (x: number, y: number, floor = -1) => {

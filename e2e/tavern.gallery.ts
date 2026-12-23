@@ -19,7 +19,7 @@ test('酒場を市場裏と荷揚げ口から訪れる', async ({ page }, info) 
     const pics: { name: string; png: string }[] = []
     const show: Capture = (g, name, angle, k, low = false) => {
       const { x, y } = g.player
-      paint(g, { x, y, k, angle, low, alpha: 0 })
+      paint(g, { x, y, k, angle, low, alpha: 0, reveal: true })
       pics.push({ name, png: c.toDataURL().split(',')[1]! })
     }
     const saved = openTavern(start(valley518(), 518, '従士'), show)
@@ -59,7 +59,7 @@ test('市の酒場で階段を往復し、追いつかれる前に表戸を抜�
   const frame = () => page.clock.fastForward(135)
   const inspect = () => page.keyboard.press('e')
   await frame()
-  await expect(page.locator('#place')).toContainText('酒場')
+  await expect(page.locator('#world')).toHaveAttribute('aria-label', /酒場/)
   await page.screenshot({ path: info.outputPath('taproom.png') })
   await inspect()
   await page.screenshot({ path: info.outputPath('choices.png') })
@@ -70,7 +70,7 @@ test('市の酒場で階段を往復し、追いつかれる前に表戸を抜�
   await click('通り抜ける')
   await frame()
   expect(await page.evaluate(() => window.road.player.floor)).toBe(0)
-  await expect(page.locator('#place')).toContainText('酒場')
+  await expect(page.locator('#world')).toHaveAttribute('aria-label', /酒場/)
   const run = async (times: number) => {
     await page.keyboard.down('ShiftLeft')
     await page.keyboard.down('d')
@@ -88,7 +88,7 @@ test('市の酒場で階段を往復し、追いつかれる前に表戸を抜�
   await run(9)
   await page.screenshot({ path: info.outputPath('escape.png') })
   const player = await page.evaluate(() => window.road.player)
-  await expect(page.locator('#place')).not.toContainText('酒場')
+  await expect(page.locator('#world')).not.toHaveAttribute('aria-label', /酒場/)
   expect(player.y).toBeLessThan(1567)
   expect(player.hp).toBeGreaterThan(0)
 })

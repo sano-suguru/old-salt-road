@@ -1,18 +1,10 @@
-import type { Plane } from './planes'
-import { tone, type Paint } from './paint'
-import { size as tileSize } from './palette'
+import { vertexHeight } from '../world/elevation'
+import type { Paint } from './paint'
+import { mat } from './palette'
+import { bakeVolume, glossy, grade, textured, type Volume } from './volume'
 
 // 水平断面の単位は 1/16 m。外周に一画素残し、中央の床を全層共通の原点にする。
 type Point = [number, number, number]
-type Face = {
-  at: Point
-  along: Point
-  across: Point
-  color: number
-  material: number
-  u: number
-  v: number
-}
 type Ink = (x: number, y: number, z: number) => number
 export type Model = ReturnType<typeof carve>
 
@@ -52,85 +44,8 @@ export function carve(width: number, depth: number, height: number, ink: Ink) {
     h: (front - back) / 16,
     top: height / 16,
   }
-  // 向き別に露出した面だけを残す。隣り合う同色の断面は縦横につなげる。
-  // 上からしか見ないので、底面も描かない。
-  const stride: Point = [1, w, w * d]
-  const size: Point = [w, d, height]
-  function merge(normal: number, sign: number, shade: number) {
-    const a = (normal + 1) % 3,
-      b = (normal + 2) % 3
-    const sw = size[a]!,
-      sh = size[b]!,
-      n = size[normal]!
-    const mask = new Uint32Array(sw * sh)
-    const faces: Face[] = []
-    for (let i = 0; i < n; i++) {
-      for (let v = 0; v < sh; v++)
-        for (let u = 0; u < sw; u++) {
-          const j = i * stride[normal]! + u * stride[a]! + v * stride[b]!
-          const color = cells[j]!
-          if (color && !cells[j + sign * stride[normal]!]) mask[u + v * sw] = color
-        }
-      for (let v = 0; v < sh; v++)
-        for (let u = 0; u < sw; u++) {
-          const start = u + v * sw
-          const color = mask[start]!
-          if (!color) continue
-          let du = 1,
-            dv = 1
-          while (u + du < sw && mask[start + du] === color) du++
-          rows: while (v + dv < sh) {
-            for (let q = 0; q < du; q++) if (mask[start + dv * sw + q] !== color) break rows
-            dv++
-          }
-          for (let j = 0; j < dv; j++) mask.fill(0, start + j * sw, start + j * sw + du)
-          const at: Point = [0, 0, 0],
-            along: Point = [0, 0, 0],
-            across: Point = [0, 0, 0]
-          at[normal] = (i + (sign > 0 ? 1 : 0) - axis[normal]!) / 16
-          at[a] = (u - axis[a]!) / 16
-          at[b] = (v - axis[b]!) / 16
-          along[a] = du / 16
-          across[b] = dv / 16
-          faces.push({
-            at,
-            along,
-            across,
-            color: tone(color & 0xffffff, shade),
-            material: color >>> 24,
-            u: du / tileSize,
-            v: dv / tileSize,
-          })
-        }
-    }
-    return faces
-  }
-  const top = merge(2, 1, 1.13)
-  const planes: Plane[] = []
-  for (const f of top) {
-    const z = f.at[2]
-    if (planes.at(-1)?.z !== z) planes.push({ z, w: width, h: depth, parts: [] })
-    planes.at(-1)!.parts.push({
-      x: f.at[0] * 16 + width / 2,
-      y: f.at[1] * 16 + depth / 2,
-      w: f.along[0] * 16,
-      h: f.across[1] * 16,
-      color: f.color,
-      material: f.material,
-    })
-  }
-  const east = merge(0, 1, 0.61),
-    west = merge(0, -1, 0.78),
-    north = merge(1, -1, 0.71),
-    south = merge(1, 1, 0.9)
-  // 30, 120, 210, 300 度のそれぞれで、遠景絵と近景の深度を同じ面から出す。
-  const views = [
-    [...top, ...east, ...south],
-    [...top, ...east, ...north],
-    [...top, ...west, ...north],
-    [...top, ...west, ...south],
-  ]
   // 底の接地形状と、各列の最上面を別に残す。台座より広い墓標の横木も測れる。
+  let volume: Volume | undefined
   return {
     axis,
     w,
@@ -139,10 +54,29 @@ export function carve(width: number, depth: number, height: number, ink: Ink) {
     ground: layers[0]!,
     heights,
     bounds,
-    views,
-    planes,
-    tops: top.length,
+    // 使う場面で初めて焼く。品目の図鑑を開かない限り、使わない断面は送らない。
+    get volume() {
+      return (volume ??= harden(cells, w, d, height, axis))
+    },
   }
+}
+
+// 露出する向きに合わせて木目と石目を選び、素材ごとの艶を付ける。
+function harden(cells: Uint32Array, w: number, d: number, h: number, axis: Point) {
+  const ink = new Uint32Array(cells.length)
+  const row = w * d
+  for (let i = 0; i < cells.length; i++) {
+    const c = cells[i]!
+    if (!c) continue
+    const x = i % w,
+      y = Math.floor(i / w) % d,
+      z = Math.floor(i / row),
+      m = c >>> 24
+    const [u, v] = !cells[i + row] ? [x, y] : !cells[i + w] || !cells[i - w] ? [x, z] : [y, z]
+    const gloss = m === mat.stone || m === mat.tile ? 1 : m === mat.wood || m === mat.boards ? 0 : 1
+    ink[i] = glossy(grade(textured(c & 0xffffff, m, u, v)) || 1, gloss)
+  }
+  return bakeVolume(w, d, h, 1 / 16, axis, ink)
 }
 
 export function imprint(
@@ -154,52 +88,24 @@ export function imprint(
   angle = 0,
   fit?: { w: number; h: number; top: number },
 ) {
-  // 端数が残る支柱と木製ドアだけ、最外周を物理面に合わせる。中の層の間隔と軸は保つ。
   const { w, h, top } = model.bounds
-  const X = (v: number) => (fit && Math.abs(v) === w / 2 ? (Math.sign(v) * fit.w) / 2 : v)
-  const Y = (v: number) => (fit && Math.abs(v) === h / 2 ? (Math.sign(v) * fit.h) / 2 : v)
-  const Z = (v: number) => (fit && v === top ? fit.top : v)
+  const sx = fit ? fit.w / w : 1,
+    sy = fit ? fit.h / h : 1,
+    sz = fit ? fit.top / top : 1
   const a = Math.cos(angle),
     b = Math.sin(angle)
-  const east = p.sin * a + p.cos * b > 0
-  const south = p.cos * a - p.sin * b > 0
-  const faces = model.views[east ? (south ? 0 : 1) : south ? 3 : 2]!
-  if (p.planes) {
-    for (const image of model.planes)
-      p.planes.put(
-        image,
-        x,
-        y,
-        z + Z(image.z),
-        a,
-        b,
-        fit?.w ?? image.w / 16,
-        fit?.h ?? image.h / 16,
-      )
-  }
-  for (let i = p.planes ? model.tops : 0; i < faces.length; i++) {
-    const { at, along, across, color, material, u, v } = faces[i]!
-    const x0 = X(at[0]),
-      y0 = Y(at[1]),
-      z0 = Z(at[2])
-    const ax = X(at[0] + along[0]) - x0,
-      ay = Y(at[1] + along[1]) - y0
-    const bx = X(at[0] + across[0]) - x0,
-      by = Y(at[1] + across[1]) - y0
-    p.quad(
-      x + a * x0 - b * y0,
-      y + b * x0 + a * y0,
-      z + z0,
-      a * ax - b * ay,
-      b * ax + a * ay,
-      Z(at[2] + along[2]) - z0,
-      a * bx - b * by,
-      b * bx + a * by,
-      Z(at[2] + across[2]) - z0,
-      color,
-      material,
-      u,
-      v,
-    )
-  }
+  p.volumes.put(model.volume, [
+    a * sx,
+    b * sx,
+    0,
+    -b * sy,
+    a * sy,
+    0,
+    0,
+    0,
+    sz,
+    x,
+    y,
+    z + (p.hills ? vertexHeight(x, y) : 0),
+  ])
 }

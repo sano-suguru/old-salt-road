@@ -29,7 +29,7 @@ for (const place of scenes)
         (g, label, eye, angle) => {
           // テスト前に発生した血痕はロード後に復元されないため、門と鐘のテストでは非表示にする。
           const blood = scene !== 'gate' && scene !== 'bell'
-          draw(g, { blood, x: eye.x, y: eye.y, angle, k: 24, alpha: 0, low: true })
+          draw(g, { blood, x: eye.x, y: eye.y, angle, k: 24, alpha: 0, reveal: true, low: true })
           const pixels = readPixels(gl, 640, 360),
             png = canvas.toDataURL().split(',')[1]!
           if (!loaded) {

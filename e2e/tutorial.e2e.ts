@@ -90,7 +90,6 @@ test('640×360・150％と1280×720・125％で負傷、装備、警告、進捗
       document.getElementById('hud')!.hidden = false
       const content = {
         place: '石橋村　／　農家',
-        clock: '30日目　14:05　晴れ',
         state:
           '体力 35　持久 28\n◆出血 清潔な布で止血\n喉が渇いた\n空腹\n冷え\nしゃがみ\n片手剣　残り3回\n木盾　破損',
         prompt: 'E　板戸を開ける　長押しで手入れ',

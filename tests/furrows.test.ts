@@ -82,7 +82,7 @@ test('乾いた畝は何日経っても実らず、湿った時刻から48時間
   expect(ripe.gold).toBeGreaterThan(0)
   for (const angle of [30, 120, 210, 300])
     for (const k of [12, 16, 24]) {
-      const c = { ...camera, angle, k, low: k === 12 }
+      const c = { ...camera, angle, k, low: k === 20 }
       expect(picture(g, dry, c).gold).toBe(0)
       expect(picture(g, field, c).gold).toBeGreaterThan(0)
     }

@@ -93,7 +93,7 @@ test('猟師宅の鎖、足跡、炭窯、魚止め、茂み、丸木橋を四�
   const visible = g.props.filter((b) => b.id.startsWith('hunt-') && b.kind !== 'tree')
   expect(visible.length).toBeGreaterThan(8)
   for (const angle of [30, 120, 210, 300]) {
-    const camera = { x: 444, y: 468, k: 16, angle, alpha: 0, low: false }
+    const camera = { x: 444, y: 468, k: 24, angle, alpha: 0, low: false }
     for (const b of visible) {
       p.start(camera, 0)
       huntSigns(p, [b])
