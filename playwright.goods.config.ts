@@ -17,6 +17,7 @@ export default defineConfig({
     'wick.gallery.ts',
     'frame.gallery.ts',
     'laying.gallery.ts',
+    'sanctuary.gallery.ts',
     'bedside.gallery.ts',
     'dry-bedding.gallery.ts',
     'heirloom.gallery.ts',

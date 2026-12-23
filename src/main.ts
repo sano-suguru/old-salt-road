@@ -143,7 +143,16 @@ function resume() {
   if (savePending) savePending.stopped = false
   paused = false
 }
-const walkKeys = () => ['KeyW', 'KeyA', 'KeyS', 'KeyD'].map(keyName).join('')
+const arrows = new Map([
+  ['ArrowUp', '↑'],
+  ['ArrowLeft', '←'],
+  ['ArrowDown', '↓'],
+  ['ArrowRight', '→'],
+])
+function walkKeys() {
+  const names = ['KeyW', 'KeyA', 'KeyS', 'KeyD'].map(keyName).map((k) => arrows.get(k) ?? k)
+  return names.join(names.every((k) => k.length === 1) ? '' : '・')
+}
 // 書込先を失った世界でも、退避と取消を選べる。ほかのタブの枠には触れない。
 function leaveUnsaved(g: Game) {
   if (savePending) return
@@ -277,9 +286,10 @@ async function record(exit = false) {
   }
 }
 type Lesson = 'actions' | 'push' | 'build'
-let hintUntil = 0,
+let firstUntil = 0,
+  hintUntil = 0,
   teaching: Lesson | undefined
-function learned(id: Lesson) {
+function learned(id: Lesson | 'walk' | 'bags') {
   if (teaching === id) hintUntil = 0
   if (!settings.seen.includes(id)) {
     settings.seen.push(id)
@@ -298,6 +308,7 @@ function hint() {
   return keyName('KeyE') + (settings.toggle ? '　操作一覧' : '　長押しで操作一覧')
 }
 function enter(g: Game, n: number) {
+  firstUntil = 240
   hintUntil = 0
   game = g
   write('autosave', '')
@@ -605,8 +616,10 @@ window.addEventListener('keydown', (e) => {
     }
     // 移動は続けられるが、押したままのEや次の更新待ちの攻撃は窓の裏へ渡さない。
     cancelAction()
-    if (k === 'Tab') inventory()
-    else if (k === 'KeyB') {
+    if (k === 'Tab') {
+      learned('bags')
+      inventory()
+    } else if (k === 'KeyB') {
       learned('build')
       buildMenu()
     } else {
@@ -718,6 +731,14 @@ function tick(g: Game) {
     guard: attack?.guard ?? guard,
     aim: attack?.at ?? aim(g),
   })
+  // 押しただけで壁に止まった場合や、敵に押された場合には歩行済みにしない。
+  if (
+    (vector.x || vector.y) &&
+    g.player.moving &&
+    !g.player.ride &&
+    !settings.seen.includes('walk')
+  )
+    learned('walk')
   attack = undefined
   push = wake = false
   if (brake !== g.player.ride) brake = undefined
@@ -840,6 +861,13 @@ function draw(g: Game, alpha: number) {
       : text.join('\n'),
   )
   if (!pane && !building && settings.hints && !p.rest) {
+    // タイトルでの再表示も、実際に世界へ戻ったところから8秒を数える。
+    if (settings.replay) {
+      hintUntil = 0
+      firstUntil = g.tick + 240
+      settings.replay = false
+      persist()
+    }
     const pushing = teaching === 'push' && g.tick < hintUntil
     const pushable =
       !p.ride &&
@@ -848,7 +876,12 @@ function draw(g: Game, alpha: number) {
         (a) => a.hp > 0 && canPush(a) && distance(a, p) < 3.6 && !barrier(g, p, a, 'sight'),
       )
     // 初回案内の途中で相手が跳躍に入ったり、戸を閉めて離れたりする。
-    if (pushing && !pushable) hintUntil = 0
+    if (
+      (pushing && !pushable) ||
+      (teaching === 'actions' && !selected) ||
+      (teaching === 'build' && !room)
+    )
+      hintUntil = 0
     if (pushable && !pushing) {
       teach(g, 'push')
     } else if (g.tick >= hintUntil) {
@@ -889,8 +922,10 @@ function draw(g: Game, alpha: number) {
                     (target && !next && harvestLoad(target)) ||
                     selected.name)
     else if (waterEdge(g)) prompt = keyName('KeyE') + '　川の水'
-    else if (settings.hints && g.tick < 240 && g.tick >= hintUntil)
-      prompt = walkKeys() + '　歩く　　' + keyName('Tab') + '　持ち物'
+    else if (settings.hints && g.tick < firstUntil && g.tick >= hintUntil && !p.ride) {
+      if (!settings.seen.includes('walk')) prompt = walkKeys() + '　歩く'
+      else if (!settings.seen.includes('bags')) prompt = keyName('Tab') + '　持ち物'
+    }
   }
   write('hint', !p.rest && !pane && !building && settings.hints && g.tick < hintUntil ? hint() : '')
   if (!pane && !building && !p.rest) {
