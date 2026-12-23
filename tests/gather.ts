@@ -65,7 +65,8 @@ export function checkOrchards(land: Land, seed: number) {
     p.items = p.items.filter((s) => s.slot === 'bag')
     const visit = (b: Prop) => {
       for (const to of plan(g, p, beside(g, b, p))) {
-        move(g, p, to.x - p.x, to.y - p.y)
+        // 角では片方の軸だけが止まる。実際の操作と同じく、目標へ向け直して進む。
+        for (let i = 0; i < 4 && distance(p, to) > 0.001; i++) move(g, p, to.x - p.x, to.y - p.y)
         assert(distance(p, to) < 0.001, region + 'の採集路 ' + b.id + 'に着けない')
       }
     }

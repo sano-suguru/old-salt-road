@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test'
 import { test } from './turn'
+import { generatorVersion } from '../src/world/version'
 
 test('保存を直列化し、破損・書込中断を経ても正常な世代に戻れる', async ({ page }) => {
   await page.route('**/save-test.html', (route) =>
@@ -123,7 +124,7 @@ test('保存を直列化し、破損・書込中断を経ても正常な世代�
   })
 })
 
-test('生成版1を復元し、他タブで更新・削除・再作成した世界を保護する', async ({ page, context }) => {
+test('保存した世界を復元し、他タブで更新・削除・再作成した世界を保護する', async ({ page, context }) => {
   await context.route('**/save-test.html', (route) =>
     route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>世代の照合</title>' }),
   )
@@ -174,7 +175,7 @@ test('生成版1を復元し、他タブで更新・削除・再作成した世�
     const saved = await store.load(1)
     return [saved.generatorVersion, saved.tick, saved.props[0]!.x]
   })
-  expect(continued).toEqual([1, 60, 521.125])
+  expect(continued).toEqual([generatorVersion, 60, 521.125])
   await expect(stale.evaluate((t) => t.read())).rejects.toThrow('別の画面')
   await expect(stale.evaluate((t) => t.read(true))).rejects.toThrow('別の画面')
   await expect(stale.evaluate((t) => t.save())).rejects.toThrow('別の画面')

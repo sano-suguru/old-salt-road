@@ -111,7 +111,7 @@ test.describe('画面端と余白', () => {
       await page.locator('#world').evaluate((el: HTMLCanvasElement) => [el.width, el.height]),
     ).toEqual([2040, 1200])
     const pr = projection(30, 24)
-    async function strike(x: number, y: number, accepted: boolean, z = 0) {
+    async function strike(x: number, y: number, accepted: boolean) {
       const { x: cx, y: cy } = await page.evaluate(() => {
         const p = window.road.player
         p.cooldown = 0
@@ -135,7 +135,7 @@ test.describe('画面端と余白', () => {
       const v = pr.unproject(
         (x - 680) / 2 + Math.round(center.x) - center.x,
         (y - 400) / 2 + Math.round(center.y) - center.y,
-        z,
+        0,
       )
       expect(state.angle).toBeCloseTo(Math.atan2(v.y, v.x), 4)
     }
@@ -143,10 +143,9 @@ test.describe('画面端と余白', () => {
     await strike(680, 39, false)
     await strike(1320, 400, false)
     await strike(680, 760, false)
-    // 種518の右下は農家の床。ほかの三隅は地面。
     await strike(40, 40, true)
     await strike(1319, 40, true)
-    await strike(1319, 759, true, 0.075)
+    await strike(1319, 759, true)
     await strike(40, 759, true)
   })
 })

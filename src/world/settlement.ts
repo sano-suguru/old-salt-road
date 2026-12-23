@@ -62,6 +62,15 @@ type Plan = {
 const near = (x: number, y: number, u: number, v: number, r: number) =>
   Math.exp(-(((x - u) / r) ** 2 + ((y - v) / r) ** 2))
 
+const bank: Point[] = [
+  [6.5, 0],
+  [6.5, -17],
+  [26, -18],
+  [42.5, -17],
+  [43, -8],
+  [45, -3.5],
+  [45, -1],
+]
 const village: Plan = {
   marks: [
     ['農家', 1, -8],
@@ -304,8 +313,8 @@ const fortress: Plan = {
     {
       id: 'ward',
       points: [
-        [-9, 0],
-        [-8, -17],
+        [-8, 0],
+        [-6.5, -17],
         [14, -17],
         [30, -15],
         [44, -20],
@@ -319,7 +328,7 @@ const fortress: Plan = {
     {
       id: 'keep',
       points: [
-        [-8, -17],
+        [-6.5, -17],
         [-22, -20],
         [-26, -8],
         [-27, 0],
@@ -864,15 +873,6 @@ export function settle(
 ): Settlement {
   const plan = settlements[area]!
   const town = centre(area)
-  const lanes = plan.lanes.map((lane) => ({ ...lane, points: bend(lane, draw) }))
-  const ways = [
-    ...lanes.map(({ points, width }) => ({ points, width })),
-    // 宅地を並べない側の街道も、家で塞がない。
-    ...Object.entries(arms)
-      .filter(([id]) => id[0] === area && !plan.lanes.some((lane) => lane.arm === id))
-      .map(([, points]) => ({ points: [[0, 0] as const, ...points], width: 3 })),
-    ...keep.trails.map((points) => ({ points, width: 1.4 })),
-  ]
   // 畑道の案では、道の角に納屋を固めて置く。
   const barns: Plan['marks'] =
     area === 'D' && template === 1
@@ -888,6 +888,26 @@ export function settle(
     }
     return { name, x, y, w: size.w, h: size.h, face: y > 0 ? 3 : 1, reach: 8 }
   })
+  // 曲げた路地が先に決まった家へ掛かる時は、下書きの道筋のまま通す。
+  const lanes = plan.lanes.map((raw) => {
+    // 川が西へ寄る案では、河岸の道も水際から離す。
+    const shifted = area === 'D' && template === 2 && raw.id === 'bank'
+    const lane = shifted ? { ...raw, points: bank } : raw
+    const points = bend(lane, draw)
+    const clear = lots.every(
+      (l) =>
+        !points.some((b, i) => i > 0 && crosses(points[i - 1]!, b, boxOf(l), lane.width / 2 + 0.3)),
+    )
+    return { ...lane, points: clear ? points : bend({ ...lane, fixed: true }, draw) }
+  })
+  const ways = [
+    ...lanes.map(({ points, width }) => ({ points, width })),
+    // 宅地を並べない側の街道も、家で塞がない。
+    ...Object.entries(arms)
+      .filter(([id]) => id[0] === area && !plan.lanes.some((lane) => lane.arm === id))
+      .map(([, points]) => ({ points: [[0, 0] as const, ...points], width: 3 })),
+    ...keep.trails.map((points) => ({ points, width: 1.4 })),
+  ]
   // 同じ通りの家並みは壁を寄せる。背中合わせの敷地には人が通れる幅を残す。
   const taken = lots.map((l) => behind(boxOf(l), l.face, plan.rear))
   const fits = (box: Box, clearance: number, burnt?: Box) => {

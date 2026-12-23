@@ -329,7 +329,7 @@ function placeRegion(
   land.roads.push(...streetPlan)
   section = 'town'
   serial = 0
-  mark('well', '井戸', -4, area === 'D' ? -1 : -2, 1.5, 1.5)
+  mark('well', '井戸', -4, -2, 1.5, 1.5)
   mark('well', '湧水', ...spring, 1.4, 1.4)
   mark('torch', '松明', -1, -3.5, 0.28, 0.28)
   for (let i = 0; i < 8; i++) {

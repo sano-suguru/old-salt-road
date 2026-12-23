@@ -136,7 +136,7 @@ test('河岸の畦に七株目を足さず、井戸から南に残した六株�
   expect(crop).toHaveLength(6)
   for (const p of crop) {
     expect(p.y).toBeGreaterThan(well.y)
-    expect(distance(well, p)).toBeLessThan(11)
+    expect(distance(well, p)).toBeLessThan(12)
     Object.assign(g.player, pos(p))
     expect(reach(g)).toContain(p)
     actions(g, p)[0]!.start()

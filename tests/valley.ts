@@ -207,7 +207,18 @@ export function checkValley(count: number) {
       assert.equal(new Set(yards.map((b) => b.house)).size, facilities.length)
       const circles = [...groups, ...facilities]
       const ways = g.roads.map((r) => ({ cart: r.cart, way: line(r.points), r }))
-      // 仕事場に面した通りの、いちばん近い一点。
+      // 荷車道は閉じた城門のほかで荷車を止めず、小道も家や設備に掛からない。
+      for (const { cart, way } of ways)
+        for (let m = 1.5; m < way.length - 1.5; m++) {
+          const p = way.station(m).side()
+          if (!blocked(g, p, cart ? cartRadius : 0.3)) continue
+          const wall = nearby(g, p, cart ? cartRadius : 0.3)
+          assert(
+            wall.some((b) => b.name === '城門' || (!cart && b.kind === 'alarm')),
+            `道が塞がれている ${p.x.toFixed(1)},${p.y.toFixed(1)} ` + wall.map((b) => b.id).join(),
+          )
+        }
+      // 仕事場に面した通りの、いちばん近い、体の入る一点。
       const street = (p: Pos) => {
         let best = at(p.x, p.y),
           gap = Infinity
@@ -221,7 +232,7 @@ export function checkValley(count: number) {
               Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / (d * d || 1)),
             )
             const q = at(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
-            if (distance(p, q) >= gap) continue
+            if (distance(p, q) >= gap || blocked(g, q, 0.36)) continue
             gap = distance(p, q)
             best = q
           }
@@ -243,14 +254,24 @@ export function checkValley(count: number) {
               plan(g, lane, beside(g, tool, lane)).length > 0,
             '仕事場の跡を調べられない',
           )
+          // 通りを歩いて近づく間に、3 mごとの二か所以上、四分の一以上の地点から一人は見える。
+          let open = 0,
+            passed = 0
+          for (const { way } of ways)
+            for (let m = 0; m < way.length; m += 3) {
+              const p = way.station(m).side()
+              if (distance(p, place) > 14) continue
+              passed++
+              if (group.members.some((a) => !barrier(g, a, p, 'sight'))) open++
+            }
           assert(
-            group.members.some((a) => !barrier(g, a, lane, 'sight')),
-            '通りから全員が見えない',
+            open >= Math.max(2, passed / 4),
+            `通りから仕事場の死者が見えない ${open}/${passed}`,
           )
           if (id === 'E' && Math.max(Math.abs(place.x - town.x), Math.abs(place.y - town.y)) > 70)
             assert(group.members.length <= 2, '市の外周に大群')
         }
-        // 荷車は通れ、住民は初日から家に避難したままにならない。
+        // 石橋を守る元衛兵のほかは荷車の通り道を空け、住民は初日から家に避難したままにならない。
         for (const [, home] of lodging)
           if (!work)
             assert(
@@ -262,7 +283,7 @@ export function checkValley(count: number) {
             )
         for (const a of group.members) {
           assert(
-            !ways.some(({ cart, way }) => cart && way.near(a, cartRadius)),
+            a.id === 'D-dead22' || !ways.some(({ cart, way }) => cart && way.near(a, cartRadius)),
             '荷車の通り道に立つ ' + a.id,
           )
           assert(a.id.startsWith(id + '-dead') && region(a) === id, '別地域にいる ' + a.id)

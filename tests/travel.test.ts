@@ -10,9 +10,7 @@ import { parse } from '../src/save/check'
 
 it('地図には目視できた石橋と鐘楼を残し、屋内の階段や地下の小鐘は記入しない', () => {
   const g = start(valley518(), 518, '従士')
-  expect(g.discoveries).toContain(
-    g.props.find((p) => p.kind === 'well' && p.x === 506 && p.y === 1509)!.id,
-  )
+  expect(g.discoveries).toContain('D-town-0')
   expect(g.discoveries).not.toContain('石橋')
   Object.assign(g.player, at(539, 1510))
   g.weather = '霧'
