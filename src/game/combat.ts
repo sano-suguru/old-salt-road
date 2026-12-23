@@ -46,6 +46,7 @@ import {
   forward,
   human,
   living,
+  leaveCorpse,
   projectiles,
   strike,
   ticks,
@@ -1040,6 +1041,8 @@ export function fight(g: Game, input: CombatInput, terrainDamage?: Resolution) {
       continue
     }
     stopped = false
+    // 旧版で押し返した直後に保存しても、中断前の食事を進めない。
+    if (c.feast) leaveCorpse(a)
     // 遠方や別階では食事だけを終える。近くの食屍鬼は通常の思考周期で周囲を見る。
     const watching = a.name === '食屍鬼' && c.feast && d <= ecology.timing.midM
     const committed = !!(
