@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 import { readFile, writeFile } from 'node:fs/promises'
 import { test } from './turn'
 
-test('砦の戦いを再生して、甲冑の崩れ方と長柄斧を四方から見る', async ({ page }, info) => {
+test('黒騎士を倒した後の長柄斧の描画と回収後の所持数を確認する', async ({ page }, info) => {
   const source = await readFile('coverage/expedition/knight.json', 'utf8')
   const animate = process.env.OSR_HELM === '1'
   await page.goto('/e2e/frames.ts')
@@ -14,6 +14,8 @@ test('砦の戦いを再生して、甲冑の崩れ方と長柄斧を四方か�
       const { createScene } = await import('../src/view/scene.ts')
       const { listen, unlock } = await import('../src/view/audio.ts')
       const { record, encode } = await import('./record.ts')
+      const { choices, reach } = await import('../src/ui/interact.ts')
+      const { transfer } = await import('../src/game/inventory.ts')
       function battle() {
         const g = parse(saved)
         const knight = g.actors.find((a) => a.name === '黒騎士')!
@@ -45,10 +47,15 @@ test('砦の戦いを再生して、甲冑の崩れ方と長柄斧を四方か�
       const draw = createScene(
         canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true })!,
       )
+      const angles = [30, 120, 210, 300]
+      const zooms = [12, 16, 24]
       const shots: { name: string; png: string }[] = []
-      function snap(name: string, angle = 30, k = 24, low = false) {
-        draw(g, { x: g.player.x, y: g.player.y, k, angle, alpha: 0, low })
-        shots.push({ name, png: canvas.toDataURL().split(',')[1]! })
+      function frame(angle: number, k: number) {
+        draw(g, { x: g.player.x, y: g.player.y, k, angle, alpha: 0, low: k === 12 })
+        return canvas.toDataURL().split(',')[1]!
+      }
+      function snap(name: string, angle = 30, k = 24) {
+        shots.push({ name, png: frame(angle, k) })
       }
       let sampled = false
       while (g.tick < death - 30) {
@@ -93,9 +100,9 @@ test('砦の戦いを再生して、甲冑の崩れ方と長柄斧を四方か�
         const offset = g.tick - death
         if ([-1, 0, 4, 8, 13, 18, 22, 29, 35, 47, 59].includes(offset)) snap('pose-' + offset)
         if (offset === -1 || offset === 59)
-          for (const angle of [30, 120, 210, 300])
-            for (const k of [12, 16, 24])
-              snap((offset === -1 ? 'up' : 'down') + '-' + angle + '-' + k, angle, k, k === 12)
+          for (const angle of angles)
+            for (const k of zooms)
+              snap((offset === -1 ? 'up' : 'down') + '-' + angle + '-' + k, angle, k)
         for (const n of g.noises) if (n.tick === g.tick) events.push(offset + ' ' + n.name)
       }
       const axe = knight.items.find((s) => s.item === 'poleaxe')!
@@ -108,9 +115,23 @@ test('砦の戦いを再生して、甲冑の崩れ方と長柄斧を四方か�
         y: knight.y,
       }
       const pcm = encode(await mix)
-      knight.items = knight.items.filter((s) => s !== axe)
-      snap('taken')
-      return { shots, state, pcm, events, cues: [...cues], voices: count() }
+      // 回収時に装備やバッグも変わるため、まず同じ tick で斧だけを除いて表示を比較する。
+      const items = knight.items
+      knight.items = items.filter((s) => s !== axe)
+      const visible = zooms.map((k) =>
+        angles.filter((angle) => {
+          const before = shots.find((s) => s.name === 'down-' + angle + '-' + k)!
+          return before.png !== frame(angle, k)
+        }),
+      )
+      knight.items = items
+      if (!reach(g).includes(knight)) throw Error('黒騎士の持ち物に手が届きません')
+      choices(g, knight, (bag) => transfer(g, axe.id, bag))
+        .find((o) => o.name === '持ち物を調べる')!
+        .start()
+      const loaded = parse(JSON.stringify(g))
+      const pickup = loaded.player.items.find((s) => s.id === axe.id)
+      return { shots, state, pcm, events, cues: [...cues], voices: count(), visible, pickup }
     },
     { saved: source, movie: animate },
   )
@@ -126,8 +147,8 @@ test('砦の戦いを再生して、甲冑の崩れ方と長柄斧を四方か�
   expect(report.state.survived).toBeGreaterThan(0)
   expect(report.state.wear).toBeGreaterThan(0)
   expect(report.events.filter((name) => name.endsWith(' 甲冑が崩れる'))).toEqual(['0 甲冑が崩れる'])
-  const before = shots.find((shot) => shot.name === 'down-30-24')!
-  const after = shots.find((shot) => shot.name === 'taken')!
-  expect(before.png).not.toBe(after.png)
+  expect(report.pickup).toMatchObject({ item: 'poleaxe', count: 1, wear: report.state.wear })
+  // 城門が手前にある方向では、斧が完全に隠れることがある。
+  for (const directions of report.visible) expect(directions.length).toBeGreaterThanOrEqual(3)
   expect(report.voices).toBeGreaterThan(0)
 })
