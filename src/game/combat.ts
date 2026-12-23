@@ -935,7 +935,12 @@ export function fight(g: Game, input: CombatInput, terrainDamage?: Resolution) {
     if (living(a)) residents.push(a)
     else if (!human(a) && a.name !== '兎' && eligible(a)) mixed = true
   }
-  let targets: Target[] | undefined
+  // 64 m以内の一撃は8 mの退出猶予に収まる。階を離れた後や圏外へ
+  // 進んだ突進・降下だけ、休止した体も接触対象に戻す。索敵には加えない。
+  let targets: Target[] | undefined, outside: Target[] | undefined
+  function contactList(remote: boolean) {
+    return remote ? (outside ??= [p, ...g.actors]) : (targets ??= [p, ...actors])
+  }
   // 4 mの区画ごとに同じ候補を共用。人型が狙うのは異種がいても住民と主人公に
   // 限られる。16mの判定は従来どおり個体の現在位置から行う。
   let cells: Map<number, Actor[]> | undefined
@@ -1107,7 +1112,7 @@ export function fight(g: Game, input: CombatInput, terrainDamage?: Resolution) {
         g,
         a,
         () => neighborhood(a),
-        (targets ??= [p, ...actors]),
+        contactList(!behavior.newEncounter && c.dash !== undefined),
         due,
         behavior.newEncounter,
         heard?.name,
@@ -1123,11 +1128,11 @@ export function fight(g: Game, input: CombatInput, terrainDamage?: Resolution) {
       }
     }
     if (a.windup) {
-      if (!--a.windup) finish(g, a, s, (targets ??= [p, ...actors]), pending)
+      if (!--a.windup) finish(g, a, s, contactList(!behavior.newEncounter), pending)
       continue
     }
     if (c.dash !== undefined) {
-      dash(g, a, s, (targets ??= [p, ...actors]), pending)
+      dash(g, a, s, contactList(!behavior.newEncounter), pending)
       continue
     }
     if (c.stare) {

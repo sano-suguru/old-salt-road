@@ -8,7 +8,7 @@ import { stoneHint } from './game/masonry'
 import { atRisk } from './ui/neighbors'
 import { canTrade } from './game/village'
 import { meter } from '../e2e/meter'
-import { Motion, Budget, FrameClock } from './view/motion'
+import { Motion, Budget, FrameClock, restSpeed } from './view/motion'
 import { depthLimit } from './view/planes'
 import type { createScene } from './view/scene'
 import { pointer, viewport } from './view/pixels'
@@ -791,6 +791,9 @@ function defeat(g: Game, first = false) {
   )
   if (first) void record()
 }
+function hear(g: Game) {
+  return listen(g, angle, settings.effects / 100, settings.ambient / 100, !!pane)
+}
 function draw(g: Game, alpha: number) {
   const p = g.player
   const near = p.rest ? [] : reach(g),
@@ -818,7 +821,7 @@ function draw(g: Game, alpha: number) {
     ...(plan ? { preview: { ...plan.b, open: !plan.error } } : {}),
   })
   hasPicture = true
-  const subtitle = listen(g, angle, settings.effects / 100, settings.ambient / 100, !!pane)
+  const subtitle = hear(g)
   const room = inside(g, p)
   write('place', area(p) + (room ? '　／　' + (room.tavern ? '酒場' : room.name) : ''))
   write('clock', clock(g.time) + '　' + g.weather)
@@ -948,7 +951,7 @@ function frame(now: number) {
   last = Math.max(last, now)
   for (let steps = timebase.advance(now); steps > 0; steps--) {
     if (paused) break
-    const repeat = g.player.rest ? 8 : 1
+    const repeat = g.player.rest ? restSpeed : 1
     for (let n = 0; n < repeat; n++) {
       if (import.meta.env.MODE === 'measure') {
         meter.advance()
@@ -961,6 +964,9 @@ function frame(now: number) {
       }
       if (paused || !g.player.rest) break
     }
+    // 休息中は描画までに最大32刻進み、途中の鐘が30刻の履歴から消える。
+    // 早送りの一区切りごとに聞き、最後の分は通常どおり描画時に聞く。
+    if (!paused && steps > 1 && repeat > 1) hear(g)
   }
   if (!paused) {
     if (import.meta.env.MODE === 'measure') {

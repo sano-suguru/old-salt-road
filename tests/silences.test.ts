@@ -6,6 +6,9 @@ import { parse } from '../src/save/check'
 import { valley518 } from './valleyFixture'
 
 const idle = { x: 0, y: 0, attack: false, guard: false, run: false, push: false }
+function stand(g: Game) {
+  step(g, { ...idle, aim: g.spawn })
+}
 function descend(g: Game, stairs: Prop) {
   expect(reach(g)).toContain(stairs)
   choices(g, stairs, () => {})
@@ -100,6 +103,38 @@ test('21A・B　町の酒場から下り、地上に残った矢が一度だけ�
     expect(run.shots).toHaveLength(0)
     expect(run.actors.find((a) => a.id === enemy.id)!.hp).toBe(18)
     expect(run.player.hp).toBe(100)
+  }
+  expect(JSON.stringify(restored)).toBe(JSON.stringify(g))
+})
+
+test('21A・B　貯炭庫の階段で猟犬の噛みつきまで1刻。地下へ逃げても兎への一撃は残る', () => {
+  const g = start(valley518(), 518, '従士')
+  const stairs = g.props.find((b) => b.id === 'A-cellar-4')!
+  const dog = g.actors.find((a) => a.id === 'm7')!
+  Object.assign(g.player, pos(stairs))
+  // 階段の上で待つ。敵、兎、作業階段は種518の初期位置のまま。
+  for (let i = 0; i < 90 && dog.windup !== 1; i++) stand(g)
+  expect(dog.windup).toBe(1)
+  expect(dog.combat?.victim).toBe('A-hare1')
+  const stay = parse(JSON.stringify(g))
+  descend(g, stairs)
+  const restored = parse(JSON.stringify(g))
+  for (const run of [stay, g, restored]) {
+    const hare = run.actors.find((a) => a.id === 'A-hare1')!
+    expect(hare.hp).toBe(12)
+    stand(run)
+    expect(hare.hp, '階 ' + run.player.floor).toBe(0)
+    expect(run.actors.find((a) => a.id === dog.id)?.cooldown).toBe(33)
+    expect(run.noises.filter((n) => n.name === '倒れる' && distance(n, hare) === 0)).toHaveLength(1)
+    expect(run.player.hp).toBe(100)
+  }
+  // 地上に残ると二頭目は次の兎も狙う。地下にいる間は新たな狩りを始めない。
+  for (let i = 0; i < 90; i++) stand(stay)
+  expect(stay.actors.find((a) => a.id === 'A-hare0')?.hp).toBe(0)
+  for (const run of [g, restored]) {
+    for (let i = 0; i < 90; i++) stand(run)
+    expect(run.actors.find((a) => a.id === 'A-hare0')?.hp).toBe(12)
+    expect(run.actors.find((a) => a.id === dog.id)?.cooldown).toBe(0)
   }
   expect(JSON.stringify(restored)).toBe(JSON.stringify(g))
 })
