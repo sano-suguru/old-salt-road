@@ -1,8 +1,10 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { start } from '../src/game/simulation'
 import { valley518 } from './valleyFixture'
+import { asleep, bedding } from '../src/view/bedding'
+import { prop } from '../src/view/props'
 import { compose } from '../src/view/scene'
-import { Paint } from '../src/view/paint'
+import { Paint, tone, white } from '../src/view/paint'
 import { belfry, pullCord } from '../src/view/belfry'
 import { hidesChapel } from '../src/view/church'
 
@@ -68,4 +70,40 @@ it('08A　前庭の輪は本堂の鐘に合わせて動き、吊り木が折れ�
   expect(draw()).toEqual(still)
   bell.hp = 0
   expect(draw()).not.toEqual(still)
+})
+
+it('04・19 施療棟の簡易寝台を移しても、白い枕は頭の下、青緑の上掛けは足元に残る', () => {
+  const g = start(valley518(), 518, '修道騎士')
+  const bed = g.props.find((b) => b.id === 'D-bed')!
+  const home = g.houses.find((h) => h.id === bed.house)!
+  const paint = new Paint()
+  const boxes = vi.spyOn(paint, 'box')
+  const faces = vi.spyOn(paint, 'quad')
+  for (const [x, y, w, h] of [
+    [604, 1501, 1.1, 1.8],
+    [604, 1499, 1.1, 1.8],
+    [603.5, 1500.5, 1.8, 1.1],
+    [600.5, 1500.5, 1.8, 1.1],
+  ] as const) {
+    const b = { ...bed, x, y, w, h }
+    const frame = bedding(b, home)
+    boxes.mockClear()
+    paint.start({ x, y, k: 24, angle: 30, alpha: 0, low: false }, 0, g)
+    prop(paint, g, b, home, true)
+    const pillow = boxes.mock.calls.find((box) => box[6] === white)!
+    const cover = boxes.mock.calls.find((box) => box[6] === 0x548180)!
+    expect(pillow[8] ?? 0).toBe(frame.angle)
+    expect(cover[8] ?? 0).toBe(frame.angle)
+    const [footX, footY] = frame.point(0, 0.625)
+    expect(Math.hypot(cover[0] - footX, cover[1] - footY)).toBeLessThan(cover[4] / 2)
+
+    faces.mockClear()
+    asleep(paint, g, b, home)
+    // 上から見た鼻の中心と枕のずれは断面1画素以内。
+    const nose = faces.mock.calls.find((face) => face[9] === tone(0xffc589, 1.13))!
+    const headX = nose[0] + (nose[3] + nose[6]) / 2,
+      headY = nose[1] + (nose[4] + nose[7]) / 2
+    expect(Math.hypot(pillow[0] - headX, pillow[1] - headY)).toBeLessThan(1 / 16)
+    expect(faces.mock.calls.some((face) => face[9] === tone(cover[6], 1.13))).toBe(true)
+  }
 })
