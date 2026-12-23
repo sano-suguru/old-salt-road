@@ -601,6 +601,9 @@ function innerFace(g: Game, b: Prop) {
       return p.y < b.y
     case '酒場の戸':
       return p.x < b.x
+    case '仕切り戸':
+    case '炉の裏戸':
+      return p.x > b.x
     case '監房の戸': {
       // 地下牢は通路の両側に向かい合う。階段から遠い側が房内。
       const stairs = nearby(g, b, 5).find((t) => t.kind === 'stairs')

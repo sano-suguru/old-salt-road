@@ -265,14 +265,6 @@ export function checkRoost(g: Land) {
   }
   path(g, '地下牢の番所', [at(1480, 383), at(1466, 383)])
   path(g, '地下牢の排水路', [at(1473, 406), at(1480, 406)])
-  path(g, '地下牢', [
-    stairs(g, at(1466, 383)),
-    at(1460, 384.5, -1),
-    at(1465, 384.5, -1),
-    at(1467, 381.5, -1),
-    at(1474, 381.5, -1),
-    stairs(g, at(1473, 406)),
-  ])
   const horse = g.actors.find((a) => a.name === '首のない軍馬')!
   requireSpace(clear(g, at(1454.5, 1530), 14, 3), '軍馬の直線')
   for (const key of ['E-gate', 'E-wharf']) {

@@ -473,11 +473,12 @@ function facility(g: Game, p: Prop): Choice[] {
     case '巻き上げ場':
       return hoist(g, p)
     case '城門':
-    case '地下倉の横木': {
+    case '地下倉の横木':
+    case '通路の横木': {
       const gate = p.name === '城門'
-      const door = nearby(g, p, 3).find(
-        (b) => b.kind === 'door' && b.name === (gate ? '城門' : '酒場の戸'),
-      )
+      const door = p.to
+        ? nearby(g, p.to, 0).find((b) => b.kind === 'door')
+        : nearby(g, p, 3).find((b) => b.kind === 'door' && b.name === (gate ? '城門' : '酒場の戸'))
       if (!door || !door.hp) return [hint(g, '戸が壊れている')]
       if (door.reinforced) return [hint(g, '戸に補強板が打ち付けてある')]
       if (!door.barred) return [hint(g, '閂は外れている')]

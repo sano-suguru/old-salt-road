@@ -17,6 +17,7 @@ import { monuments } from './monuments'
 import { ruins } from './ruins'
 import { bridgehead, checkBridgehead, villageRole } from './bridgehead'
 import { cellars, checkCellars } from './cellars'
+import { depths, halls, haunt } from './depths'
 import { inlets, checkInlets } from './inlets'
 import { furnace, checkFurnace } from './furnace'
 import { roost, checkRoost, towerRemains } from './roost'
@@ -49,15 +50,14 @@ import { checkRoadside } from './itinerary'
 import { furnish, distribute, orderedContainers, type Interior } from './interiors'
 
 export { generatorVersion }
-type District = { entries: [string, string]; cellar: [number, number] }
-// 地下の入口の名前と、地上の入口の位置（集落の中心からの相対値）。
-const districts: Record<string, District> = {
-  A: { entries: ['作業階段', '搬出口'], cellar: [-28, -15] },
-  B: { entries: ['番所', '排水路'], cellar: [-14, 3] },
-  C: { entries: ['斜坑', '巻き上げ場の脇道'], cellar: [14, -15] },
-  D: { entries: ['鐘楼下の階段', '裏庭の搬入口'], cellar: [78, -15] },
-  E: { entries: ['酒場', '運河の荷揚げ口'], cellar: [0, 68] },
-  F: { entries: ['堤の扉', '下流の出口'], cellar: [-28, 34] },
+// 地下の入口と、別の出口の名前。
+const districts: Record<string, readonly [string, string]> = {
+  A: ['作業階段', '搬出口'],
+  B: ['番所', '排水路'],
+  C: ['斜坑', '巻き上げ場の脇道'],
+  D: ['鐘楼下の階段', '裏庭の搬入口'],
+  E: ['酒場', '運河の荷揚げ口'],
+  F: ['堤の扉', '下流の出口'],
 }
 
 type Draw = (placeId: string, purpose: string, index?: number) => number
@@ -155,7 +155,7 @@ function placeRegion(
   const furnishingDraw: Draw = (placeId, purpose, index = 0) =>
     worldRoll(seed, { version: furnitureVersion, regionId: area, placeId, purpose, index })
   const spec = design.regions.find((r) => r.id === area)!
-  const plan = districts[area]!
+  const entries = districts[area]!
   const { spring, spot } = orchard(area, seed)
   const grove = (['fruit', 'branch', 'rock'] as const).flatMap((kind) =>
     Array.from({ length: 8 }, (_, i) => spot(kind, i)),
@@ -428,7 +428,7 @@ function placeRegion(
   // 地下は地上と同じ座標系を用いるが外周を独立した石壁で囲う。
   section = 'cellar'
   serial = 0
-  const [sx, sy] = plan.cellar
+  const [sx, sy] = halls[area]!
   if (area !== 'D') {
     const room = (kind: Kind, name: string, x: number, y: number, w = 1, h = 1) =>
       mark(kind, name, sx + x, sy + y, w, h, -1)
@@ -448,14 +448,14 @@ function placeRegion(
     for (const end of [0, 1] as const) {
       const outside = mark(
         'stairs',
-        spec.underground + '・' + plan.entries[end],
+        spec.underground + '・' + entries[end],
         end ? tx : sx,
         end ? ty : sy,
         1.4,
         1.4,
       )
       if (area === 'E' && !end) Object.assign(outside, tavernSteps, { house: tavernId })
-      const below = room('stairs', plan.entries[end] + 'から地上へ', end ? 11 : -11, 0, 1.4, 1.4)
+      const below = room('stairs', entries[end] + 'から地上へ', end ? 11 : -11, 0, 1.4, 1.4)
       outside.to = pos(below)
       below.to = pos(outside)
     }
@@ -466,9 +466,22 @@ function placeRegion(
       for (const sign of [-1, 1]) room('stone', '石壁', 5, sign * 3.35, 0.35, 5.3)
       room('facility', '地下倉の横木', 3.2, 0)
     } else {
-      for (const sign of [-1, 1])
-        room('stone', '石壁', 4 * sign, (area === 'A' || area === 'F' ? 1 : sign) * 3, 0.6, 6)
+      room('stone', '石壁', -4, area === 'A' || area === 'F' ? 3 : -3, 0.6, 6)
+      // 広間の戸は出口側からだけ開く。奥を一巡した後の近道になる。
+      const pass = area === 'A' || area === 'F' ? -1.5 : -2
+      const gate = room('door', '仕切り戸', 4, pass, 0.3, 1.4)
+      gate.barred = true
+      for (const sign of [-1, 1]) {
+        const start = pass + sign * 0.7,
+          end = sign * 5.75
+        room('stone', '石壁', 4, (start + end) / 2, 0.4, Math.abs(end - start))
+      }
+      room('facility', '通路の横木', 5.6, pass).to = pos(gate)
     }
+    // 奥の区画へ抜ける二か所の口を、北の壁の両端に開ける。
+    const north = land.props.find((p) => p.id === area + '-cellar-0')!
+    north.w = 22
+    for (const sign of [-1, 1]) room('stone', '石壁', sign * 13.625, -6, 1.25, 0.5)
     if (area === 'C') {
       const lift = mark('facility', '巻き上げ場', 30, -15)
       const lower = room('facility', '巻き上げ場', 11, 3)
@@ -478,6 +491,7 @@ function placeRegion(
     if (area === 'F') room('facility', '点検廊の鎖', -5, 2)
     cellars(land, area, local(sx, sy, -1), seed, cache)
   }
+  depths(land, area, seed)
   const lairs: Record<string, Pos[]> = {
     ghoul: [local(79, -24)],
     giant: [at(593, 1499, -1)],
@@ -556,7 +570,10 @@ function placeRegion(
         ((Math.floor(i / 2) % 3) - 1) * 17 + draw(id, 'side') * 4 - 2,
       )
     else if (i < spec.undead * 0.58)
-      p = local(sx + draw(id, 'vault') * 14 - 7, sy + draw(id, 'aisle') * 6 - 3, -1)
+      p =
+        draw(id, 'deep') < 0.6
+          ? haunt(area, draw(id, 'vault'))
+          : local(sx + draw(id, 'vault') * 14 - 7, sy + draw(id, 'aisle') * 6 - 3, -1)
     else if (i < firstTraveller(spec.undead)) {
       room = candidates[Math.floor(draw(id, 'inside') * candidates.length)]!
       p = roomPoint(room)

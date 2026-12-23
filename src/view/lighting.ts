@@ -31,7 +31,12 @@ export function opaque(b: Prop) {
         (scarp(b) ||
           monument(b) ||
           /^(石壁|補修壁|坑道の岩盤|城壁|焼けた壁|焼け残った煙突|岩壁|棺の壁)$/.test(b.name) ||
-          (b.floor < 0 && b.w * b.h > 0.6 && !b.name.includes('格子') && b.name !== '点検水路'))) ||
+          (b.floor < 0 &&
+            b.w * b.h > 0.6 &&
+            !b.name.includes('格子') &&
+            // 奥の設備は形の全体を見せるため、視界を切るのは壁に任せる。
+            b.name !== '点検水路' &&
+            !b.id.startsWith('under-')))) ||
       (b.kind === 'window' && b.barred) ||
       (b.kind === 'door' && !b.open))
   )

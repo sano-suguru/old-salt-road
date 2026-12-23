@@ -14,6 +14,7 @@ import { atmosphere } from './atmosphere'
 import { backing } from './arch'
 import { asleep } from './bedding'
 import { cellars } from './cellars'
+import { deep, depths } from './depths'
 import { cloister, obscures, vault } from './church'
 import { building, land } from './country'
 import { jet } from './cistern'
@@ -242,9 +243,11 @@ export function compose(draw: (frame: Frame) => void) {
     }
     foundry(p, g, visible, c.focus)
     const underground = player.floor < 0 && cellars(bg, p, visible, cut, rebuild)
+    if (player.floor < 0) depths(bg, p, g, origin, visible, rebuild)
     for (const b of visible) {
       if (b === ride) continue
       if (underground && b.id.startsWith('cellar-') && b.kind !== 'door') continue
+      if (deep(b) && (b.kind === 'stone' || b.kind === 'sign')) continue
       if (b.name === '坑道の遮蔽板') continue
       if (b.id.startsWith('roost-')) {
         if (rebuild) roost(bg, b, !!b.falls)

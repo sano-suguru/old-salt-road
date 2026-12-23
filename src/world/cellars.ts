@@ -138,7 +138,7 @@ export function cellars(land: Land, area: string, center: Pos, seed: number, cac
   }
   // 最初の二枚の間仕切りを短くし、後ろの退路や看守の通路を作る。
   if (area !== 'E') {
-    for (const side of [-1, 1]) {
+    for (const side of [-1]) {
       const divider = land.props.findLast(
         (p) =>
           p.kind === 'stone' &&
@@ -300,48 +300,49 @@ function checkRoom(g: Land, area: string) {
       if (!gate?.barred || gate.open || distance(gate, lever) > 3)
         throw new InvalidLayout('酒場の横木がない')
       gate.open = true
+    } else {
+      const gate = doors.find((p) => p.name === '仕切り戸')
+      if (!gate?.barred || gate.open) throw new InvalidLayout(area + 'の仕切り戸がない')
+      // 横木には出口側から手が届く。外せば広間を通り抜けられる。
+      const pass = gate.y - cache.y - 4
+      use('通路の横木', right, [7, pass], [6.4, pass])
+      gate.open = true
     }
     if (area === 'A' || area === 'F') walk(left, [-6, -1.5], [8, -1.5], right)
     if (area === 'B' || area === 'C') walk(left, [-2, 2], [2, -2], [7, -2], right)
     switch (area) {
       case 'A':
-        walk(left, [-11, 4.55], [11, 4.55], right)
+        walk(left, [-11, 4.55], [3, 4.55])
+        walk(right, [11, 4.55], [5, 4.55])
         use('木箱', left, [-6, -1.5], [0, -1.5], [0, -2.9])
         inspect('saw', left)
         inspect('sled', right)
         use('炭箱', left, [-6, -1.5], [0, -1.5], [0, 0.65])
         break
-      case 'B':
-        if (doors.length !== 2) throw new InvalidLayout('監房の戸が不足')
-        for (const door of doors) {
+      case 'B': {
+        const cells = doors.filter((d) => d.name === '監房の戸')
+        if (cells.length !== 2) throw new InvalidLayout('監房の戸が不足')
+        for (const door of cells) {
           if (!door.hp || door.barred || door.keyId)
             throw new InvalidLayout('監房の戸を開けられない')
           door.open = true
         }
-        walk(
-          left,
-          [-7, -1],
-          [-7, -4.8],
-          [-2, -4.8],
-          [-2, -1.3],
-          [2, 1.3],
-          [2, 4.8],
-          [7, 4.8],
-          [7, 1],
-          right,
-        )
+        walk(left, [-7, -1], [-7, -4.8], [-2, -4.8], [-2, -1.3], [2, 1.3], [2, 4.8])
+        walk(right, [7, 1], [7, 4.8])
         use('木箱', right, [7, -2], [2, -2], [0, -2.9])
         inspect('cuffs', left, [-7, -1], [-7, -4.8])
         inspect('days', right, [7, 1], [7, 4.8])
         use('看守の長持', left, [-2, 2], [-2, 3.3])
         break
+      }
       case 'C':
-        walk(left, [-11, 4.85], [11, 4.85], right)
+        walk(left, [-11, 4.85], [3, 4.85])
+        walk(right, [11, 4.85], [5, 4.85])
         use('木箱', left, [-2, 2], [1, -3])
         walk([1, -3], [2, -2], [7, -2], right)
         inspect('pick', left)
         inspect('meal', left, [-2, 2], [1, -3], [-1.9, -3])
-        use('鉱石箱', right, [11, 4.85], [1.65, 4.85], [1.65, 4.15])
+        use('鉱石箱', left, [-11, 4.85], [1.65, 4.85], [1.65, 4.15])
         use('巻き上げ場', right, [11, 3])
         break
       case 'E':
@@ -355,8 +356,9 @@ function checkRoom(g: Land, area: string) {
         break
       case 'F':
         use('点検廊の鎖', left, [-5, 2])
-        walk([-5, 2], [-6, 0], [-6, -1.5], [0, -2.8], [7, -1.5], right)
-        walk(left, [-12, 0], [-12, 4.45], [12, 4.45], [12, 0], right)
+        walk([-5, 2], [-6, 0], [-6, -1.5], [0, -2.8], [2.6, -1.5], [7, -1.5], right)
+        walk(left, [-12, 0], [-12, 4.45], [3, 4.45])
+        walk(right, [12, 0], [12, 4.45], [5.3, 4.45])
         use('木箱', left, [-6, -1.5], [0, -2.8])
         inspect('boots', left, [-5, 2])
         inspect('level', left, [-6, -1.5], [0, -1.5])

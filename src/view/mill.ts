@@ -188,7 +188,8 @@ export function machine(p: Paint, g: Game, b: Prop) {
       sluice(p, b, b.open ? 1 : currentOrder(g, '堤のハンドルを回す'))
       return
     case '城門':
-    case '地下倉の横木': {
+    case '地下倉の横木':
+    case '通路の横木': {
       const q = b.open ? 1 : currentOrder(g, b.name === '城門' ? '門の閂を引く' : '横木を抜く')
       // 城門の閂は台ごと溝を滑る。開けたあとに荷車の真下に柱を残さない。
       const sliding = b.name === '城門'

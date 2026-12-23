@@ -313,6 +313,7 @@ export function latchHint(b: Prop) {
   if (b.name === '搬入口の板戸') return '地下に横木'
   if (b.name === '酒場の戸') return '酒場側に横木'
   if (b.name === '城門') return '内側に閂'
+  if (b.name === '仕切り戸' || b.name === '炉の裏戸') return '向こう側に横木'
   return '内側に横木'
 }
 export function door(g: Game, b: Prop) {
