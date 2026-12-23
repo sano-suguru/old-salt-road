@@ -12,6 +12,7 @@ export default defineConfig({
     'works.gallery.ts',
     'stairs.gallery.ts',
     'hut.gallery.ts',
+    'rivergate.gallery.ts',
     'drawbar.gallery.ts',
     'haul.gallery.ts',
     'cart-contact.gallery.ts',
