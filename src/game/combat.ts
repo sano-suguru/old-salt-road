@@ -170,6 +170,8 @@ const specialVoices: Partial<Record<NonNullable<CombatState['special']>, string>
   open: '掛け金が鳴る',
   climb: '爪が石を掻く',
 }
+// 振り上げと戻りの長さ。体の動きを攻撃判定の時刻に合わせる。
+export const tempo = (name: string) => species[name]
 export function attackVoice(name: string, special?: CombatState['special']) {
   return (special && specialVoices[special]) ?? species[name]?.voice
 }

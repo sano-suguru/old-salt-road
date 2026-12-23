@@ -56,7 +56,7 @@ for (const seed of [518, 4]) {
               draw({ ...g, actors: g.actors.filter((a) => a !== hare) }, { ...camera, angle })
               const empty = readPixels(gl, 640, 360)
               for (let n = 0; n < withHare.length; n++)
-                if (Math.abs((withHare[n]! & 255) - (empty[n]! & 255)) > 40) changed++
+                if (Math.abs((withHare[n]! & 255) - (empty[n]! & 255)) > 24) changed++
             }
             photos.push({
               changed,

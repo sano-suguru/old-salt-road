@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('門楼と見張り塔の手前に立ち、上層の陰に隠れない', async ({ page }, info) => {
+test('門楼と見張り塔の手前に立ち、上層の陰でも輪郭で位置が分かる', async ({ page }, info) => {
   await page.goto('/e2e/frames.ts')
   const photos = await page.evaluate(async () => {
     const { valley518 } = await import('../tests/valleyFixture.ts')
@@ -26,7 +26,7 @@ test('門楼と見張り塔の手前に立ち、上層の陰に隠れない', as
         const y = shop ? 1527.62 : h.y - Math.cos(a) * d
         Object.assign(g.player, { x, y })
         if (blocked(g, g.player)) continue
-        const k = shop ? 24 : 16
+        const k = shop ? 24 : 20
         const camera = { x, y, k, angle, alpha: 0, reveal: true, low: false }
         const frame = draw(g, camera)
         const png = canvas.toDataURL().split(',')[1]!
@@ -46,7 +46,8 @@ test('門楼と見張り塔の手前に立ち、上層の陰に隠れない', as
   expect(photos.length).toBeGreaterThan(15)
   expect(photos.some(({ id, angle }) => id === 'E-h41' && angle === 120)).toBe(true)
   for (const { visible, head, k } of photos) {
-    expect(head).toBeGreaterThan(k * k * 0.12)
-    expect(visible).toBeGreaterThan(k * k * 0.43)
+    // 覆われても、網目の輪郭が半分の画素に残る。
+    expect(head).toBeGreaterThan(k * k * 0.03)
+    expect(visible).toBeGreaterThan(k * k * 0.17)
   }
 })

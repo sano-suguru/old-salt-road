@@ -846,7 +846,7 @@ function draw(g: Game, alpha: number) {
   }
   write('place', g.tick < regionUntil ? here : '')
   // 画面には出さず、読み上げにはいつでも今の場所を渡す。
-  const where = room ? here + '　' + room.name : here
+  const where = room ? here + '　' + (room.tavern ? '酒場' : room.name) : here
   if (canvas.ariaLabel !== where) canvas.ariaLabel = where
   write('caption', !pane && settings.captions ? subtitle : '')
   write('danger', pane && settings.captions ? subtitle : '')

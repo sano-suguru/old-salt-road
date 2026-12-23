@@ -1,5 +1,6 @@
 import { poseTick } from './motion'
 import { lift, recovery as settle } from '../game/masonry'
+import { tempo } from '../game/combat'
 import design from '../../data/design.json'
 import type { Player, Actor } from '../game/model'
 
@@ -72,10 +73,27 @@ export function grip(a: Actor | Player, id: string) {
       x += (thrust ? -0.14 : 0.037) * t
       y += (thrust ? 0.14 : 0.066) * t
       z += ((thrust ? 1.14 : 1.674) - z) * t
-    } else {
-      x = -0.12
-      z = thrust ? 1.14 : 1.49
+    } else if ('name' in a) {
+      // 敵は構えの八割をかけて得物を引き上げ、残りは震えを止めて溜める。
+      const whole = tempo(a.name)?.windup ?? a.windup
+      const up = Math.min(1, poseTick(whole - a.windup) / (whole * 0.8))
+      const e = up * up * (3 - 2 * up)
+      az = 0.16 + ((thrust ? 0 : -arc / 2) - 0.16) * e
+      rise = 0.52 + ((thrust ? 0.18 : 0.83) - 0.52) * e
+      x = 0.21 - 0.33 * e
+      z = 0.96 + ((thrust ? 1.14 : 1.56) - 0.96) * e
     }
+  } else if ('name' in a && a.cooldown && spec) {
+    // 振り下ろした勢いで反対の腰まで流れ、重そうに戻る。
+    const since = poseTick((tempo(a.name)?.recovery ?? a.cooldown) - a.cooldown)
+    const fall = Math.min(1, (since + 1) / 5)
+    const back = Math.max(0, Math.min(1, (since - 9) / 18))
+    const swept = thrust ? 0 : arc * (fall - 0.5)
+    az = swept + (0.16 - swept) * back
+    x = 0.42 + (0.21 - 0.42) * back
+    y = (thrust ? 0.2 : 0.34 * Math.cos(swept) - 0.1) * (1 - back) + 0.34 * back
+    z = 1.02 - 0.14 * fall + 0.08 * back
+    rise = -0.25 + 0.77 * back
   } else if (active && spec?.phasesS) {
     const elapsed = active.elapsed
     const recovering = elapsed >= active.duration

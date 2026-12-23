@@ -24,6 +24,8 @@ export function still(
   return {
     camera,
     batch: p,
+    veiled: hero[1],
+    traced: [0, 0],
     wet: [p.count, p.count],
     hero,
     air: empty,

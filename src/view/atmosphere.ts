@@ -26,7 +26,7 @@ export function atmosphere(g: Game): Air {
       sky: [0.012, 0.013, 0.017],
       fogColor: [0.008, 0.008, 0.01],
       fog: 0.045,
-      night: [0.18, 0.184, 0.2, 1],
+      night: [0.52, 0.54, 0.6, 1],
     }
   const day = sun(g.time)
   const dusk = 4 * day * (1 - day)
@@ -45,6 +45,6 @@ export function atmosphere(g: Game): Air {
       ? mix([0.035, 0.038, 0.045], [0.25, 0.24, 0.225], day)
       : mix([0.012, 0.014, 0.02], [0.2, 0.172, 0.14], day),
     fog: fogged ? 0.075 : 0.006 + (1 - day) * 0.008 + (g.weather === '雨' ? 0.01 : 0),
-    night: [...times([0.2, 0.208, 0.235], 1 - day * 0.35), 0.4] as Air['night'],
+    night: [...times([0.64, 0.68, 0.8], 1 - day * 0.76), 0.4] as Air['night'],
   }
 }

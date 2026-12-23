@@ -1,3 +1,4 @@
+import { apart } from './frames'
 // 配置を変えずに姿勢を比較するため、同じ個体を繰り返し描画する。
 import ecology from '../data/ecology.json'
 import { generate } from '../src/world/land'
@@ -179,6 +180,10 @@ function sheets(g: Game) {
 }
 
 // 試験専用ページ。描画先を作るのは一度だけ。出力と内部画面を共に左上原点へ揃える。
+function darkened(pixel: number, floor: number) {
+  const parts = [0, 8, 16].map((n) => ((pixel >> n) & 255) / Math.max(1, (floor >> n) & 255))
+  return Math.max(...parts) < 1 && Math.max(...parts) - Math.min(...parts) < 0.16
+}
 export function studio(only?: string) {
   const g = start(generate(518), 518, '従士')
   g.tick = 21
@@ -238,7 +243,7 @@ export function studio(only?: string) {
           const center = lens.project(d / 2, 0, 0)
           const x = Math.round((left + right) / 2 - center.x),
             y = Math.round(
-              top + (bottom - top) * (d ? 0.59 : id === 'crypt' ? 0.61 : 0.66) - center.y,
+              top + (bottom - top) * (d ? 0.59 : id === 'crypt' ? 0.74 : 0.66) - center.y,
             )
           const at = lens.unproject(x - W / 2, y - H / 2, 0)
           // 撮影台で全員を同じ近距離・同じ方角にする。攻撃予告も足元に追従する。
@@ -254,7 +259,8 @@ export function studio(only?: string) {
       )
       const shoot = (paint: Paint, back?: Paint) => {
         source = null
-        render(still(paint, c, back))
+        // 松明の光は床の色も変える。姿の輪郭を比べるため、ここでは灯さない。
+        render({ ...still(paint, c, back), lampCount: 0 })
         if (!source) throw Error('内部画面の転送なし')
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, source)
         return capture(1)
@@ -276,9 +282,16 @@ export function studio(only?: string) {
         for (let y = top; y < bottom; y++)
           for (let x = left; x < right; x++) {
             const pixel = inner.pixels[x + y * W]!
-            if (pixel !== none[x + y * W]) {
-              if (x === left || x === right - 1 || y === top || y === bottom - 1)
-                throw Error('枠外にはみ出し ' + [name, pose, k, angle, x, y])
+            if (apart(pixel, none[x + y * W]!) > 7) {
+              // 落ちた影は隣の枠へ伸びてよい。床より明るいか、色の違う画素だけを体とみなす。
+              if (
+                (x === left || x === right - 1 || y === top || y === bottom - 1) &&
+                !darkened(pixel, none[x + y * W]!)
+              )
+                throw Error(
+                  '枠外にはみ出し ' +
+                    [name, pose, k, angle, x, y, pixel.toString(16), none[x + y * W]!.toString(16)],
+                )
               count++
               colors.add(pixel)
             }

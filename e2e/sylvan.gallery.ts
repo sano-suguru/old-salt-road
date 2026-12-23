@@ -33,13 +33,16 @@ test('林の木陰と空き地を歩き、軽量と通常の遠景を往復す�
         aa = 0,
         bb = 0,
         ab = 0
-      const width = 640 - 111,
+      const width = 640 - 114,
         height = 360 - 37,
         n = width * height
       for (let y = 37; y < 360; y++)
         for (let x = 0; x < width; x++) {
-          const u = luma(image[y * 640 + x]!),
-            v = luma(image[(y - 37) * 640 + x + 111]!)
+          // 視界の縁の暗がりは絵の繰り返しではない。隣との差だけを比べる。
+          const i = y * 640 + x,
+            j = i - 37 * 640 + 111
+          const u = luma(image[i]!) - luma(image[i + 3]!),
+            v = luma(image[j]!) - luma(image[j + 3]!)
           a += u
           b += v
           aa += u * u

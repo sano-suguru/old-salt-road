@@ -1,9 +1,31 @@
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
+declare global {
+  interface Window {
+    lens?: [number, number, number, number]
+  }
+}
+
 test('北を上に置いた地図に画面奥の移動を示す', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install()
+  // 描画に渡した向きと倍率を、最後の一枚から控える。
+  await page.addInitScript(() => {
+    const gl = WebGL2RenderingContext.prototype
+    const names = new WeakMap<WebGLUniformLocation, string>()
+    // oxlint-disable-next-line typescript/unbound-method
+    const { getUniformLocation: locate, uniform4f: send } = gl
+    gl.getUniformLocation = function (program, name) {
+      const at = locate.call(this, program, name)
+      if (at) names.set(at, name)
+      return at
+    }
+    gl.uniform4f = function (at, x, y, z, w) {
+      if (at && names.get(at) === 'projection') window.lens = [x, y, z, w]
+      send.call(this, at, x, y, z, w)
+    }
+  })
   await page.goto('/')
   const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
   await click('設定')
@@ -76,13 +98,10 @@ test('北を上に置いた地図に画面奥の移動を示す', async ({ page 
       const p = window.road.player
       const svg = document.querySelector<SVGSVGElement>('.map-heading svg')!
       const t = new DOMMatrix(getComputedStyle(svg).transform)
-      const gl = document.querySelector<HTMLCanvasElement>('#world')!.getContext('webgl2')!
-      const program: WebGLProgram | null = gl.getParameter(gl.CURRENT_PROGRAM)
-      if (!program) throw Error('転送後の投影がない')
-      const matrix: unknown = gl.getUniform(program, gl.getUniformLocation(program, 'projection')!)
-      if (!(matrix instanceof Float32Array)) throw Error('画面倍率を読み取れなかった')
-      const size = matrix[2]!
-      const view = (360 + Math.round((Math.atan2(-matrix[1]!, matrix[0]!) * 180) / Math.PI)) % 360
+      const lens = window.lens
+      if (!lens) throw Error('描画の投影がない')
+      const size = lens[2]
+      const view = (360 + Math.round((Math.atan2(-lens[1], lens[0]) * 180) / Math.PI)) % 360
       const ctx = document.querySelector<HTMLCanvasElement>('.map canvas')!.getContext('2d')!
       const pixels = ctx.getImageData(2 * (733 - 36), 2 * (67 - 36), 144, 144).data
       let dx = 0,

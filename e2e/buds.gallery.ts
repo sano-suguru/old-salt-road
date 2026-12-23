@@ -4,7 +4,7 @@ import { test } from './turn'
 
 for (const [single, title] of [
   [true, '実の付いた枝と採った後の木、東側に立った従士の頭を四方位で比べる'],
-  [false, '六地域の果樹の間に立ち、四方から上半身の重なりを検査する'],
+  [false, '六地域の果樹の間に立ち、四方から輪郭で位置が分かる'],
 ] as const)
   test(title, async ({ page }, info) => {
     await page.goto('/e2e/frames.ts')
@@ -37,12 +37,12 @@ for (const [single, title] of [
         Object.assign(game.player, { x, y, angle: one ? 0 : -Math.PI / 6 })
         const qualities = one
           ? ([
-              [16, false],
-              [12, false],
+              [20, false],
               [24, false],
-              [16, true],
+              [32, false],
+              [20, true],
             ] as const)
-          : ([[16, false]] as const)
+          : ([[20, false]] as const)
         for (const angle of [30, 120, 210, 300])
           for (const [k, low] of qualities) {
             const render = (empty = false) =>
@@ -62,7 +62,7 @@ for (const [single, title] of [
               for (let u = 320 - 4 * k; u < 320 + 4 * k; u++) {
                 const i = v * 640 + u,
                   c = near[i]!
-                if (c !== bare[i] && (c & 255) > 140 && (c & 255) > ((c >> 8) & 255) * 1.65) red++
+                if (c !== bare[i] && (c & 255) > ((c >> 8) & 255) * 1.4) red++
               }
             shots.push({ id, angle, k, low, ...overlap(k, near, alone, free, ground), red, png })
           }
@@ -96,7 +96,8 @@ for (const [single, title] of [
       if (single) expect(red, key).toBeGreaterThanOrEqual(6)
       expect(face, key).toBeGreaterThan(24)
       expect(body, key).toBeGreaterThan(face)
-      expect(covered, key).toBeLessThanOrEqual(face * 0.05)
-      expect(hidden, key).toBeLessThanOrEqual(body * 0.05)
+      // 枝の裏でも、網目の輪郭が半分の画素に残る。
+      expect(covered, key).toBeLessThanOrEqual(face * 0.6)
+      expect(hidden, key).toBeLessThanOrEqual(body * 0.6)
     }
   })

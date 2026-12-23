@@ -422,7 +422,9 @@ void main(){
  vec3 toEye=vec3(-projection.y*.819152,projection.x*.819152,.573576);
  float level=1.-(p.z-center.z+8.)/64.;
  vec2 spot=(p.xy-center.xy-slant.xy*(p.z-center.z))/${shadowMetres}.+.5;
- float walk=texture(moving,(spot-.5)*4.+.5).r+.2/64.<level?1.:0.;
+ vec2 near=(spot-.5)*4.+.5;
+ // 中央の外は描いていない。縁に掛かった影を外まで引き伸ばさない。
+ float walk=all(lessThan(abs(near-.5),vec2(.498)))&&texture(moving,near).r+.2/64.<level?1.:0.;
  vec3 sunDir=normalize(vec3(slant.xy,1.));
  float day=max(0.,dot(n,sunDir))*(1.-max(shade,walk));
  if(clouds.y>0.){
@@ -435,7 +437,7 @@ void main(){
  vec3 spark=sunColor*day*b.a*.5*step(.93,dot(n,normalize(sunDir+toEye)));
  float r=distance(p.xy,eye.xy);
  // 灯りのない夜は、慣れた目で足元の数mだけが分かる。
- lit+=night.rgb*smoothstep(7.,1.5,r)*(.7+.3*n.z);
+ lit+=night.rgb*smoothstep(8.,3.,r)*(.6+.4*n.z);
  for(int i=0;i<lampCount;i++){
   vec3 d=lamps[i].xyz-p;
   float power=beam(i,-d);

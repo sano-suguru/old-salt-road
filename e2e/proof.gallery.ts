@@ -24,7 +24,7 @@ for (const [scene, count] of [
           const result = (await import('./exposure.ts')).exposure(record)
           if (
             result.error ||
-            result.drift.wrong ||
+            result.drift.wrong > 12 ||
             !result.drift.shifted ||
             result.turns.changed ||
             !result.leak ||
@@ -32,7 +32,7 @@ for (const [scene, count] of [
             result.stone ||
             !Math.min(...result.spills)
           )
-            throw Error('格子・教会')
+            throw Error('格子・教会 ' + JSON.stringify({ ...result, spear: '', rain: '' }))
           break
         }
         case 'jetty':

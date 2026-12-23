@@ -11,7 +11,7 @@ test('浅瀬、炭窯、猟師宅で足元の輪を除いても攻撃の方向�
     const { projection } = await import('../src/view/projection.ts')
     const { createScene } = await import('../src/view/scene.ts')
     const { listen } = await import('../src/view/audio.ts')
-    const { readPixels } = await import('./frames.ts')
+    const { luma, readPixels } = await import('./frames.ts')
     const land = generate(518)
     const canvas = document.createElement('canvas')
     canvas.width = 640
@@ -26,7 +26,10 @@ test('浅瀬、炭窯、猟師宅で足元の輪を除いても攻撃の方向�
       const { x, y } = g.player
       for (const k of [20, 24, 32])
         for (const angle of [30, 120, 210, 300]) {
-          draw(g, { x, y, k, angle, alpha: 0, reveal: true, low: true, flash: false })
+          const cam = { x, y, k, angle, alpha: 0, reveal: true, low: true, flash: false }
+          draw(g, cam)
+          const plain = readPixels(gl, 640, 360)
+          draw(g, { ...cam, warnings: true })
           const pixels = readPixels(gl, 640, 360)
           const view = projection(angle, k)
           const center = view.project(x, y, altitude(g, g.player))
@@ -34,7 +37,7 @@ test('浅瀬、炭窯、猟師宅で足元の輪を除いても攻撃の方向�
           let total = 0,
             front = 0
           for (let i = 0; i < pixels.length; i++) {
-            if ((pixels[i]! & 0xffffff) !== 0x69d4ff) continue
+            if (luma(pixels[i]!) - luma(plain[i]!) <= 40) continue
             total++
             // 足元の輪は半径0.59 m。中心から振りの向きへ0.65 m以上の画素だけを数える。
             const d = view.unproject(

@@ -1,5 +1,5 @@
 import { height as ground } from '../src/world/elevation'
-import { type RecordPair, monitor, readPixels } from './frames'
+import { apart, type RecordPair, monitor, readPixels } from './frames'
 import { start } from '../src/game/simulation'
 import { sound } from '../src/game/model'
 import { tread } from '../src/game/tread'
@@ -10,9 +10,6 @@ import { generate } from '../src/world/land'
 import { createScene } from '../src/view/scene'
 import { projection } from '../src/view/projection'
 import { viewport, W, H } from '../src/view/pixels'
-
-const apart = (a: number, b: number) =>
-  Math.max(...[0, 8, 16].map((n) => Math.abs(((a >> n) & 255) - ((b >> n) & 255))))
 
 // 画素の読出しは試験ページだけで行う。最終転送の直前に内部描画先を記録する。
 export function exposure(record?: RecordPair) {

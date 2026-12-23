@@ -17,7 +17,7 @@ test('四職と谷の生き物を姿勢別に描き、四方向からの内部�
     window.capturePoses = studio(only)
   }, process.env.OSR_POSES)
   const inventory = []
-  for (const k of [24, 16, 12]) {
+  for (const k of [24, 20]) {
     let first: string[] = []
     for (const angle of [30, 120, 210, 300, 30]) {
       // oxlint-disable-next-line no-await-in-loop

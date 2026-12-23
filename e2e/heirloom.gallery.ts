@@ -144,7 +144,7 @@ test('寝具の頭上で屋根が落ち、死亡袋から手斧と資材を取�
   await expect(page.locator('#hud')).toBeVisible({ timeout: 60000 })
   expect(await setup.evaluate(({ g }) => g !== window.road)).toBe(true)
   await frame()
-  await expect(page.locator('#place')).toHaveText('石橋村')
+  await expect(page.locator('#world')).toHaveAttribute('aria-label', /^石橋村/)
   await key('m')
   await expect(page.locator('.map-home')).toHaveText('石橋村　地上')
   await photo('new-home')

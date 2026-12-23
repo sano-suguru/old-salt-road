@@ -9,7 +9,7 @@ test('石橋村の水車を修理し穀物二つを挽いて粉を持ち帰る',
     const { valley518 } = await import('../tests/valleyFixture.ts')
     const { grind } = await import('../tests/flour.ts')
     const { createScene } = await import('../src/view/scene.ts')
-    const { album, monitor } = await import('./frames.ts')
+    const { album, apart, monitor } = await import('./frames.ts')
     const canvas = document.createElement('canvas')
     canvas.width = 1280
     canvas.height = 720
@@ -19,34 +19,43 @@ test('石橋村の水車を修理し穀物二つを挽いて粉を持ち帰る',
       out = monitor(gl)
     const g = start(valley518(), 518, '工兵')
     const { player: p } = g
-    // 同じtickの組で比べる。穀物入れと受け皿を囲み、足元の荷や水飛沫は含めない。
-    const before = new Map<string, Uint32Array>()
+    // 同じtickの組で比べる。穀物入れと受け皿の周りだけを見る。
+    const before = new Map<string, Uint32Array[]>()
     const changed: number[] = []
 
     const capture = (label: string, angle = 30, k = 24, low = false) => {
       draw(g, { x: p.x, y: p.y, angle, k, alpha: 0, reveal: true, low })
       const pixels = out()
       book.record(label, gl, pixels)
-      if (label === 'idle' || label === 'done') before.set(label, pixels)
-      if (label === 'feed' || label === 'ground') {
-        const hopper = label === 'feed'
-        const prev = before.get(hopper ? 'idle' : 'done')!
-        const [l, t, r, b] = hopper
-          ? ([282, 109, 325, 143] as const)
-          : ([249, 150, 300, 194] as const)
-        let diff = 0
-        for (let y = t; y < b; y++)
-          for (let x = l; x < r; x++) {
-            const i = (359 - y) * 640 + x
-            if (prev[i] !== pixels[i]) diff++
-          }
-        changed.push(diff)
-      }
+    }
+    // 屋根や輪に隠れない向きが一つはある。四方のうち最も変わった向きで比べる。
+    const look = (label: string) => {
+      const views = [30, 120, 210, 300].map((angle) => {
+        draw(g, { x: p.x, y: p.y, angle, k: 24, alpha: 0, reveal: true, low: false })
+        return out()
+      })
+      if (label === 'idle' || label === 'done') before.set(label, views)
+      if (label !== 'feed' && label !== 'ground') return
+      const prev = before.get(label === 'feed' ? 'idle' : 'done')!
+      changed.push(
+        Math.max(
+          ...views.map((pixels, n) => {
+            let diff = 0
+            for (let y = 100; y < 220; y++)
+              for (let x = 240; x < 400; x++) {
+                const i = (359 - y) * 640 + x
+                if (apart(prev[n]![i]!, pixels[i]!) > 7) diff++
+              }
+            return diff
+          }),
+        ),
+      )
     }
     grind(g, (name) => {
-      capture(name)
+      capture(name, 210)
+      look(name)
       if (name === 'done') {
-        for (const a of [120, 210, 300]) capture(name + a, a)
+        for (const a of [30, 120, 300]) capture(name + a, a)
         capture('low', 30, 20, true)
       }
     })

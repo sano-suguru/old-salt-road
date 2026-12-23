@@ -66,3 +66,6 @@ export function album() {
 // RGBA8の明るさを0〜255で比較する。
 export const luma = (v: number) =>
   ((v & 255) * 54 + ((v >>> 8) & 255) * 183 + ((v >>> 16) & 255) * 19) / 256
+// 色ごとの差のうち最も大きいもの。
+export const apart = (a: number, b: number) =>
+  Math.max(...[0, 8, 16].map((n) => Math.abs(((a >> n) & 255) - ((b >> n) & 255))))

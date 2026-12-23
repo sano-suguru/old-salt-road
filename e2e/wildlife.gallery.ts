@@ -43,11 +43,12 @@ for (const place of scenes)
         }
       replay(scene, show(false), show(true))
       if (scene === 'moon') {
+        // 煤の空に月は出ない。灯りを持つまで、水面に見えるのは鬼火だけになる。
         const lit = frames.get('lit')!.pixels,
           night = frames.get('moon')!.pixels,
           dark = frames.get('dark')!.pixels
         let flame = 0,
-          moon = 0,
+          glare = 0,
           sprite = 0
         for (let i = 0; i < lit.length; i++) {
           const x = i % 640,
@@ -63,10 +64,9 @@ for (const place of scenes)
             blue = (px >> 16) & 255
           if (x > 310 && x < 350 && red > 155 && green > 75 && red > blue * 1.75 && px !== night[i])
             flame++
-          if (x > 168 && x < 226 && blue > 132 && red > 90 && blue > red && px === night[i]) moon++
+          if (x > 168 && x < 226 && blue > 90 && px === night[i]) glare++
         }
-        if (flame < 8 || moon < 60 || sprite < 24)
-          throw Error(JSON.stringify({ flame, moon, sprite }))
+        if (flame < 8 || glare || sprite < 24) throw Error(JSON.stringify({ flame, glare, sprite }))
       }
       return results
     }, place)

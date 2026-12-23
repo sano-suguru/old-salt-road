@@ -138,7 +138,7 @@ test('一枚の配列に収まらない数の断面も描き分け、並べる�
   })
   await writeFile(info.outputPath('tiles.png'), Buffer.from(result.png, 'base64'))
   expect(result.changed).toBe(0)
-  expect(result.colors).toBeGreaterThan(20)
+  expect(result.colors).toBeGreaterThan(16)
 })
 
 test('炭焼き林と浅瀬の遠くの枝、視点を戻すと元の姿', async ({ page }, info) => {

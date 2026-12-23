@@ -54,7 +54,6 @@ test('槍で階段と丸木橋に向き直り、建築の指定と確定を照�
     return { x: p.x, y: p.y }
   })
   await page.mouse.move(640, 360)
-  await page.mouse.wheel(0, -100)
   const update = () => page.clock.fastForward(80)
   await update()
   await update()

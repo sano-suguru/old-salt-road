@@ -6,7 +6,7 @@ test('林の製材台と川の間。止め木、取水口、回転、板三枚�
   await page.goto('/e2e/observe.ts')
   const result = await page.evaluate(async () => {
     const { canvas, draw, gl } = await import('./observe.ts')
-    const { readPixels } = await import('./frames.ts')
+    const { luma, readPixels } = await import('./frames.ts')
     const { generate } = await import('../src/world/land.ts')
     const { start } = await import('../src/game/simulation.ts')
     const { blocked } = await import('../src/world/space.ts')
@@ -54,7 +54,8 @@ test('林の製材台と川の間。止め木、取水口、回転、板三枚�
           for (let y = 130; y < 263; y++)
             for (let x = 215; x < 392; x++) {
               const i = y * 640 + x
-              if (a[i] !== z[i]) d++
+              // 運転中は水車の影で部屋全体がわずかに明滅する。動いた部品だけを数える。
+              if (Math.abs(luma(a[i]!) - luma(z[i]!)) > 8) d++
             }
           changes.push(d)
         }

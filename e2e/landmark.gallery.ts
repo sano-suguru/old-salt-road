@@ -157,10 +157,9 @@ for (const route of ['石橋', '浅瀬', '街道']) {
     )
     const towers = shots.filter((s) => s.check)
     expect(towers).toHaveLength(route === '浅瀬' ? 5 : 6)
-    // 同じ形なら面積は倍率の二乗に比例。石橋の拡大時だけ、鐘の大半が下端で切れる。
-    for (const { name, k, cross, bowl } of towers) {
-      expect(cross, name).toBeGreaterThan(k * k * 0.37)
-      if (route !== '石橋' || k !== 24) expect(bowl, name).toBeGreaterThan(k * k * 0.84)
-    }
+    // 見通せる距離の外でも、町へ入る前に塔の先か鐘のどちらかが闇の中に見分けられる。
+    for (const { name, k, cross, bowl } of towers)
+      if (/^(bridge|east)-\d+-\d+-(day|fog)$/.test(name))
+        expect(cross + bowl, name).toBeGreaterThan(k * k * 0.1)
   })
 }

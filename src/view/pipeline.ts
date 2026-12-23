@@ -14,6 +14,10 @@ export type Frame = {
   // 地面、人物、小物。水面と主人公の位置は、面と断面それぞれの番号で渡す。
   batch: Batch
   wet: readonly [number, number]
+  // 建物の陰に重なる相手の始まり。主人公の手前まで続く。
+  veiled: number
+  // 範囲の表示を選んだときの、陰でも見せる予告。
+  traced: readonly [from: number, to: number]
   hero: readonly [quads: number, volumes: number, end: number]
   air: Batch
   // 背景を組み直したときだけ渡す。casters は影だけを落とす屋根と壁。
@@ -463,23 +467,32 @@ export function pipeline(gl: WebGL2RenderingContext) {
     things.draw(heroEnd, batch.count)
     const body = programs.volume
     gl.enable(gl.CULL_FACE)
-    bodies(volumes, 0, heroBody, () => gl.useProgram(body.p))
-    if (f.outline && heroBody < volumes.count) {
-      // 壁や屋根の裏にいる主人公は、粗い網目の輪郭だけを重ねる。
+    bodies(volumes, 0, f.veiled, () => gl.useProgram(body.p))
+    // 壁や屋根の裏は、粗い網目の輪郭だけを重ねる。
+    const ghost = (from: number, to: number, r: number, g: number, b: number) => {
+      if (from >= to) return
       gl.depthFunc(gl.GREATER)
       gl.depthMask(false)
-      bodies(volumes, heroBody, volumes.count, () => {
+      bodies(volumes, from, to, () => {
         gl.useProgram(body.p)
         gl.uniform1i(body.at('silhouette'), 1)
-        gl.uniform3f(body.at('ghost'), 0.42, 0.4, 0.34)
+        gl.uniform3f(body.at('ghost'), r, g, b)
       })
       gl.uniform1i(body.at('silhouette'), 0)
       gl.depthMask(true)
       gl.depthFunc(gl.LEQUAL)
     }
+    ghost(f.veiled, heroBody, 0.34, 0.2, 0.15)
+    bodies(volumes, f.veiled, heroBody, () => gl.useProgram(body.p))
+    if (f.outline) ghost(heroBody, volumes.count, 0.42, 0.4, 0.34)
     bodies(volumes, heroBody, volumes.count, () => gl.useProgram(body.p))
     gl.disable(gl.CULL_FACE)
     gl.useProgram(programs.quad.p)
+    if (f.traced[1] > f.traced[0]) {
+      gl.depthFunc(gl.GREATER)
+      things.draw(...f.traced)
+      gl.depthFunc(gl.LEQUAL)
+    }
     things.draw(heroQuad, heroEnd)
 
     // 視界と灯り。動いた行だけを送る。
@@ -513,7 +526,8 @@ export function pipeline(gl: WebGL2RenderingContext) {
         entry.at('gaze'),
         Math.cos(vision.facing),
         Math.sin(vision.facing),
-        Math.cos((vision.sight.arc * Math.PI) / 360),
+        // 全周のときは、真後ろに縁のぼかしを残さない。
+        vision.sight.arc >= 360 ? -2 : Math.cos((vision.sight.arc * Math.PI) / 360),
         vision.sight.range,
       )
       gl.uniform4f(entry.at('chart'), vision.origin.x, vision.origin.y, chartMetres, 0)

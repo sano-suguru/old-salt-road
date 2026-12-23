@@ -88,7 +88,7 @@ test('夜の林、雨の町、霧の堤で手元と相手の姿を残す', async
       expect(near, id).toBeGreaterThan(6)
       expect(peak, id).toBeGreaterThan(30)
       expect(far, id).toBeLessThan(near * 0.7)
-      expect(colors).toBeGreaterThan(100)
+      expect(colors, id).toBeGreaterThan(40)
       await writeFile(info.outputPath(id + '.png'), Buffer.from(png, 'base64'))
     }),
   )

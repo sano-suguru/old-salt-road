@@ -24,7 +24,9 @@ export function encounter(id: number) {
     generate(518),
     marks.find(([n]) => n === id)!,
   )
-  if (id !== 12) g.weather = id % 2 ? '霧' : '雨'
+  // 夜の暗さや屋根の陰と切り離し、体の動きそのものを昼の光で比べる。
+  g.time = 13 * 3600
+  g.weather = '晴れ'
   const before = JSON.stringify(g)
   const elapsed = windup - a.windup!
   const canvas = document.createElement('canvas')

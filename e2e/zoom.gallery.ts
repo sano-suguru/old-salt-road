@@ -26,7 +26,7 @@ async function edges(page: Page) {
     bottom = Math.ceil((v.y + v.h) * sy)
   expect(Math.min(left, top, cssWidth - right, cssHeight - bottom)).toBeGreaterThan(3)
   const pr = projection(30, 24)
-  async function strike(x: number, y: number, hit: boolean, z = 0) {
+  async function strike(x: number, y: number, hit: boolean) {
     const start = await page.evaluate(() => {
       const p = window.road.player
       p.cooldown = 0
@@ -47,21 +47,25 @@ async function edges(page: Page) {
     }
     expect(stamina).toBeLessThan(100)
     const center = pr.project(start.x, start.y, 0)
-    const offset = pr.unproject(
-      (x / sx - v.x) / v.scale - 320 + Math.round(center.x) - center.x,
-      (y / sy - v.y) / v.scale - 180 + Math.round(center.y) - center.y,
-      z,
-    )
-    expect(angle).toBeCloseTo(Math.atan2(offset.y, offset.x), 4)
+    // 指した先が土か敷石かで、地面の高さが0.075 m違う。
+    const errors = [0, 0.075].map((z) => {
+      const offset = pr.unproject(
+        (x / sx - v.x) / v.scale - 320 + Math.round(center.x) - center.x,
+        (y / sy - v.y) / v.scale - 180 + Math.round(center.y) - center.y,
+        z,
+      )
+      return Math.abs(angle - Math.atan2(offset.y, offset.x))
+    })
+    expect(Math.min(...errors)).toBeLessThan(5e-5)
   }
   await strike(left - 2, top + 30, false)
   await strike(right + 1, top + 30, false)
   await strike(left + 30, top - 2, false)
   await strike(left + 30, bottom + 1, false)
-  await strike(left + 1, top + 1, true, 0.075)
+  await strike(left + 1, top + 1, true)
   await strike(right - 2, top + 1, true)
   await strike(left + 1, bottom - 2, true)
-  await strike(right - 2, bottom - 2, true, 0.075)
+  await strike(right - 2, bottom - 2, true)
   return { width, height, cssWidth, cssHeight, ratio }
 }
 

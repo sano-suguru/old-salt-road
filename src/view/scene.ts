@@ -120,9 +120,27 @@ export function compose(draw: (frame: Frame) => void) {
     const cut = new Set<string>()
     if (current) cut.add(current.id)
     else cutHut(g, p, cut)
+    // 手前の枝葉が部屋の中へ重なるときは、幹だけを残す。
+    if (current)
+      for (const b of visible)
+        if (
+          (b.kind === 'tree' || b.kind === 'apple') &&
+          obscures(p, player, { ...b, w: b.w + current.w, h: b.h + current.h }, 5)
+        )
+          cut.add(b.id)
+    if (current)
+      for (const b of visible)
+        if (
+          b.kind === 'facility' &&
+          b.name.endsWith('雨樋') &&
+          obscures(p, player, { ...b, w: b.w + 8, h: b.h + 1 }, 5)
+        )
+          cut.add(b.id)
     const arcade = visible.find((b) => b.name === '回廊の屋根')
     const grate = visible.find((b) => b.name === '鉄格子')
-    if (player.floor < 0 || grate)
+    // 石で囲まれた搬入口の階段も、中に立っている間だけ手前を低くする。
+    const pit = visible.find((b) => b.id === 'D-yard')
+    if (player.floor < 0 || grate || (pit && distance(player, pit) < 2))
       for (const b of visible)
         if (
           !b.house &&
@@ -281,6 +299,8 @@ export function compose(draw: (frame: Frame) => void) {
     vision.illuminate(p.lamps, p.hues, p.used)
     air.cover = { homes, visible, player, cut, over: air }
     const actorStart = p.count
+    // 見えている相手が建物の陰に重なるときは、最後にまとめて輪郭も描く。
+    const behind: (() => void)[] = []
     for (const a of g.actors) {
       // 画面外から始まる降下の影と終点も残す。
       const approach = a.combat?.dash ?? 0
@@ -295,12 +315,23 @@ export function compose(draw: (frame: Frame) => void) {
       const at = c.motion?.sample(a, c.alpha) ?? a
       const fade = c.reveal ? 1 : vision.fade(g, a, at)
       if (fade <= 0) continue
-      const before = import.meta.env.MODE === 'measure' ? geometry(p) : 0
-      const start = p.count
-      figure(p, g, a, c.blood !== false, at, 0, undefined, fade)
-      if (p.hills) raiseFaces(p, start)
-      if (import.meta.env.MODE === 'measure' && geometry(p) > before) meter.seen.add(a.id)
+      const paint = () => {
+        const before = import.meta.env.MODE === 'measure' ? geometry(p) : 0
+        const start = p.count
+        figure(p, g, a, c.blood !== false, at, 0, undefined, fade)
+        if (p.hills) raiseFaces(p, start)
+        if (import.meta.env.MODE === 'measure' && geometry(p) > before) meter.seen.add(a.id)
+      }
+      if (
+        a.hp > 0 &&
+        !a.floor &&
+        homes.some((h) => !cut.has(h.id) && obscures(p, { ...at, floor: a.floor }, h, 5))
+      )
+        behind.push(paint)
+      else paint()
     }
+    const veiled = p.volumes.count
+    for (const paint of behind) paint()
     const actorEnd = p.count
     const rider = ride ? freight(p, g, ride, feet(p, position.x, position.y)) : undefined
     if (p.hills && p.count > actorEnd) raiseFaces(p, actorEnd)
@@ -345,6 +376,8 @@ export function compose(draw: (frame: Frame) => void) {
       camera: c,
       batch: p,
       wet: [wetStart, wetEnd],
+      veiled,
+      traced: p.warnings ? [actorStart, wetStart] : [0, 0],
       hero: [heroStart, heroBody, heroEnd],
       air,
       background: rebuild ? { batch: bg, casters, anchor: origin } : undefined,

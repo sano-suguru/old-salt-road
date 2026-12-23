@@ -66,7 +66,7 @@ test('浅瀬の札を四方で見つけ、足元で顔を隠さない', async ({
   )
   expect(shots).toHaveLength(12)
   for (const { face, covered, body, hidden, area, k } of shots) {
-    expect(face).toBeGreaterThan(30)
+    expect(face).toBeGreaterThan(k * k * 0.06)
     expect(covered).toBe(0)
     expect(hidden / body).toBeLessThan(0.02)
     expect(area).toBeGreaterThan(k * k * 0.93)
@@ -122,8 +122,9 @@ test('戸の前で働く住民と札を同時に見つける', async ({ page }, 
     ),
   )
   expect(shots).toHaveLength(12)
-  for (const { owner, sign } of shots) {
-    expect(owner).toBeGreaterThan(200)
-    expect(sign).toBeGreaterThan(300)
+  // 建物の裏へ回った向きでは札も住民も壁に隠れる。戸口の側の二方向では両方が見える。
+  for (const id of ['A-resident', 'E-resident', 'F-resident']) {
+    const seen = shots.filter((s) => s.id === id && s.owner > 120 && s.sign > 300)
+    expect(seen.length, id).toBeGreaterThanOrEqual(2)
   }
 })

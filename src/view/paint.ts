@@ -94,7 +94,7 @@ export class Paint extends Batch {
     v = 1,
     held = false,
     hue: readonly [number, number, number] = tallow,
-    radius = 5 + Math.min(1.4, Math.abs(v)) * 4,
+    radius = 5 + Math.min(1.4, v < 0 ? 0.92 - v * 0.08 : v) * 4,
   ) {
     if (!this.lightLimit) return
     if (held && this.world) {
@@ -122,7 +122,7 @@ export class Paint extends Batch {
     this.lamps[i] = x
     this.lamps[i + 1] = y
     this.lamps[i + 2] = z
-    this.lamps[i + 3] = v < 0 ? 0.86 - v * 0.26 : v
+    this.lamps[i + 3] = v < 0 ? 0.98 - v * 0.14 : v
     this.hues[i] = hue[0]
     this.hues[i + 1] = hue[1]
     this.hues[i + 2] = hue[2]
