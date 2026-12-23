@@ -80,10 +80,10 @@ test('渡守を剣先から外し、夕方に施錠した小屋の窓越しで�
   await page.clock.fastForward(135)
   await expect(prompt).toHaveText(/E\s+マティス/)
   await page.keyboard.press('e')
-  await click('土地の話を聞く')
+  await click('話す')
   await page.clock.fastForward(135)
   await expect(page.locator('#notice')).toHaveText(
-    'マティス「舟を出す前に、水を叩いてみな。浅瀬の縄が張ったら、岸へ戻れ」',
+    'マティス「三百十二。……ああ、生きてる人か。今のは数に入れてないよ」',
   )
   await page.screenshot({ path: info.outputPath('shelter-window.png') })
   // 荷物を扱っている間にも攻撃予告はメニューの手前に出す。

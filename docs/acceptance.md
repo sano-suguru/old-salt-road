@@ -33,6 +33,7 @@
 | 攻撃、音、クラス補正   | `pnpm test tests/cadence.test.ts tests/bridgeCombat.test.ts tests/hearing.test.ts` で30・60・120 fpsの入力、命中 tick、聴覚判定を比較します。                                                                                                             |
 | 敵AI                   | `pnpm test tests/hazards.test.ts tests/encounters.test.ts` で接触前後のロードを検証します。`pnpm test:wildlife` と `pnpm test:proof hazards.gallery.ts nearview.gallery.ts` で動作、攻撃予告、字幕を確認します。                                          |
 | 昼と夜                 | `pnpm test tests/nightfall.test.ts` で昼の行動、鐘、侵入、起き上がり、弔い、流入、傷、ロード後の一致を検証します。`pnpm test:look nightfall.gallery.ts` で同じ村の昼の作業、籠城、覗き、見送り、幻の画像を確認します。                                    |
+| 住民と物語             | `pnpm test tests/folk.test.ts tests/ending.test.ts` で住民の会話、危険な晩と灯の結果、起き上がり、エルゼの書き置き、最後の蜜蝋の三つの使い道を検証します。`pnpm test:e2e ending.e2e.ts` で前文、結末の文章、同じ世界への復帰を確認します。                |
 | 飛行AI                 | [ワイバーンの急降下攻撃](../src/game/flight.ts)では、攻撃予告中に屋根や壁が進路を遮ると追尾を停止します。`pnpm test tests/roofline.test.ts tests/flight.test.ts` でガーゴイルの帰還時のパスファインディングと飛行高度に応じたドアの開閉判定を検証します。 |
 | 攻撃予告の字幕と効果音 | `pnpm test:look ropecho.gallery.ts` で、堤防でのロード後に敵の攻撃予告字幕が重複しないことと、攻撃のキャンセル後に予約済みの効果音が再生されないことを確認します。                                                                                        |
 | 照準と建築             | `pnpm test:sight` で配布版から4方向×3倍率で射撃します。`pnpm test tests/build.test.ts` で支柱の破壊とロード後の崩落判定を確認します。                                                                                                                     |

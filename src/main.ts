@@ -21,6 +21,7 @@ import { chooseJob, download, title } from './ui/start'
 import { area, button, clock, element, menu, panel } from './ui/dom'
 import { examine } from './ui/examine'
 import { bags } from './ui/bags'
+import { foreword, showEnding } from './ui/story'
 import { map } from './ui/map'
 import {
   cargoPrompt,
@@ -83,6 +84,7 @@ let pane = '',
   box: Prop | null = null,
   risk: Prop[] | undefined,
   refreshPanel: (() => void) | undefined
+let forewordUntil = 0
 let region = '',
   regionUntil = 0
 const motion = new Motion(),
@@ -147,6 +149,10 @@ function resume() {
     defeat(game)
     return
   }
+  if (game.ending && !game.ending.seen) {
+    conclude(game)
+    return
+  }
   unlock()
   reset()
   close()
@@ -193,7 +199,7 @@ function leaveUnsaved(g: Game) {
 }
 function pause() {
   // 終了時の記録を切り取った後、窓の縮小やGPU復旧で再開ボタンを戻さない。
-  if (!game || savePending?.exit) return
+  if (!game || savePending?.exit || (scene && menu.classList.contains('ending'))) return
   reset()
   close()
   paused = true
@@ -327,6 +333,8 @@ function enter(g: Game, n: number) {
   cx = g.player.x
   cy = g.player.y
   elapsed = 0
+  if (g.tick) forewordUntil = 0
+  else narrate(g)
   angle = 30
   zoom = 1
   shown = camera()
@@ -777,6 +785,7 @@ function tick(g: Game) {
   if (woke || g.tick % 10 === 0 || (freight && g.player.ride) || (turning && pane === 'map'))
     refreshPanel?.()
   if (g.player.hp <= 0) defeat(g, true)
+  else if (g.ending && !g.ending.seen) conclude(g)
   else if (woke) void record()
 }
 // 保存直後の死や最初の描画前の停止でも、手前の画面だけを出さない。
@@ -805,6 +814,7 @@ function defeat(g: Game, first = false) {
           cx = g.player.x
           cy = g.player.y
           restoreAudio(g, angle, 'respawn')
+          narrate(g)
           resume()
         }
       },
@@ -812,6 +822,24 @@ function defeat(g: Game, first = false) {
     ),
   )
   if (first) void record()
+}
+// 選んだ後の文章を読み終えると、同じ場所から生活を続ける。
+function conclude(g: Game) {
+  reset()
+  close()
+  silence()
+  paused = true
+  still(g)
+  hud.hidden = true
+  showEnding(g, () => {
+    resume()
+    void record()
+  })
+}
+function narrate(g: Game) {
+  const lines = foreword(g).map((text) => element('p', text))
+  document.querySelector<HTMLElement>('#foreword')!.replaceChildren(...lines)
+  forewordUntil = g.tick + 330
 }
 function hear(g: Game) {
   return listen(g, angle, settings.effects / 100, settings.ambient / 100, !!pane)
@@ -851,6 +879,8 @@ function draw(g: Game, alpha: number) {
     region = here
     regionUntil = g.tick + 135
   }
+  document.querySelector<HTMLElement>('#foreword')!.hidden =
+    g.tick >= forewordUntil || !!pane || !!building
   write('place', g.tick < regionUntil ? here : '')
   // 画面には出さず、読み上げにはいつでも今の場所を渡す。
   const where = room ? here + '　' + (room.tavern ? '酒場' : room.name) : here
