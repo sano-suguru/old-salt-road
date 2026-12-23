@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest'
-import { footing, listen, silence } from '../src/view/audio'
+import { footing, listen, restoreAudio, silence } from '../src/view/audio'
 import { savedVillage } from './saveFixture'
 import { sound } from '../src/game/model'
+import { respawn, step } from '../src/game/simulation'
+import { parse } from '../src/save/check'
 
 it('20A 消音中も翼と蹄の方向を残す。雨、足音、死者の群れに警告を流されない', () => {
   const g = savedVillage()
@@ -26,6 +28,90 @@ it('20A 消音中も翼と蹄の方向を残す。雨、足音、死者の群れ
   expect(listen(g, 30, 0, 0)).toBe('左奥・翼をたたむ')
   g.tick = 49
   expect(listen(g, 30, 0, 0)).toBe('')
+})
+
+it('11・20A 再出発では死亡前の字幕と未再生の一打を持ち越さない。新しい音は同じ刻でも聞く', () => {
+  const g = savedVillage()
+  g.player.x += 45
+  sound(g, g.player, '屋根が落ちる', 22)
+  expect(listen(g, 30, 0, 0)).toContain('屋根が落ちる')
+  silence()
+  sound(g, { ...g.spawn, x: g.spawn.x + 2 }, '小鐘', 32)
+  g.player.hp = 0
+  const history = g.noises.map((n) => ({ ...n, prior: true }))
+  // 倒れた後にすぐ選び直す場合と、死亡時の自動保存を読み直した場合。
+  g.props = []
+  for (const copy of [g, parse(JSON.stringify(g))]) {
+    if (copy !== g) restoreAudio(copy, 30)
+    respawn(copy, '工兵')
+    expect(copy.player.hp).toBe(100)
+    restoreAudio(copy, 30, 'respawn')
+    expect(listen(copy, 30, 0, 0)).toBe('')
+    expect(copy.noises).toEqual(history)
+    const loaded = parse(JSON.stringify(copy))
+    restoreAudio(loaded, 30)
+    expect(listen(loaded, 30, 0, 0)).toBe('')
+    sound(loaded, { ...loaded.spawn, x: loaded.spawn.x - 2 }, '小鐘', 32)
+    expect(listen(loaded, 30, 0, 0)).toBe('左奥・小鐘')
+    silence()
+    expect(listen(loaded, 30, 0, 0)).toBe('左奥・小鐘')
+    const again = parse(JSON.stringify(loaded))
+    restoreAudio(again, 30)
+    expect(listen(again, 30, 0, 0)).toBe('左奥・小鐘')
+  }
+})
+
+it('08・11 再出発後も死亡時の鐘に死者が向かい、30刻を過ぎれば履歴から消える', () => {
+  const g = savedVillage()
+  g.props = []
+  g.player.hp = 0
+  g.player.x += 45
+  const walker = g.actors[0]!
+  Object.assign(walker, { x: g.spawn.x + 20, hp: 40 })
+  walker.home = { ...g.spawn, x: walker.x }
+  sound(g, { ...g.spawn, x: g.spawn.x + 22 }, '小鐘', 32)
+  respawn(g, '工兵')
+  expect(g.player.x).toBe(g.spawn.x)
+  const loaded = parse(JSON.stringify(g))
+  const idle = {
+    x: 0,
+    y: 0,
+    attack: false,
+    guard: false,
+    aim: loaded.spawn,
+    run: false,
+    push: false,
+  }
+  step(loaded, idle)
+  expect(loaded.actors[0]!.target).toMatchObject({ x: g.spawn.x + 22 })
+  expect(loaded.actors[0]!.search).toBeGreaterThan(350)
+  for (let i = 1; i <= 30; i++) step(loaded, idle)
+  expect(loaded.noises.filter((n) => n.prior)).toEqual([])
+})
+
+it('11・26A 帰還先で聞こえる降下予告だけを残し、敵が構えを解けば消す', () => {
+  const g = savedVillage()
+  g.player.x += 50
+  const wing = (x: number, id: string) => ({
+    ...g.actors[0]!,
+    x,
+    id,
+    hp: 200,
+    z: 6,
+    windup: 17,
+    name: 'ワイバーン',
+    combat: { flight: { phase: 'warn' as const, route: 2, progress: 0, attack: 0 } },
+  })
+  const near = wing(g.spawn.x - 14, 'near')
+  g.actors = [near, wing(g.player.x + 14, 'far')]
+  g.tick = 31
+  expect(listen(g, 30, 0, 0, true)).toBe('右手前・翼をたたむ')
+  g.player = { ...g.player, ...g.spawn }
+  restoreAudio(g, 30, 'respawn')
+  expect(listen(g, 30, 0, 0, true)).toBe('左奥・翼をたたむ')
+  near.windup = 0
+  expect(listen(g, 30, 0, 0)).toBe('')
+  expect(g.noises).toEqual([])
 })
 
 it('08E 石壁越しの羽音は地上だけに届き、真上からの予告を足元と取り違えない', () => {

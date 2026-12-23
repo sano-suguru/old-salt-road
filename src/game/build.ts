@@ -54,6 +54,7 @@ export const plans = {
   bed: { name: '寝具', cost: { straw: 1, cloth: 2 }, hp: 20, seconds: 6 },
 } satisfies Record<string, Plan>
 export type Part = keyof typeof plans
+const seconds = (plan: Plan) => plan.seconds ?? 4
 export function costText(part: Part) {
   return Object.entries(plans[part].cost)
     .map(([id, n]) => label(id) + '×' + n)
@@ -269,13 +270,10 @@ export function preview(
     return ''
   }
   const error = reason()
-  const hint = moving
-    ? '移す　' + ('seconds' in plan ? plan.seconds : 4) + '秒'
-    : payment && !error
-      ? costText(part) + '　置いた束を使う'
-      : ''
+  const cost = moving ? '移す' : costText(part) + (payment && !error ? '　置いた束を使う' : '')
   const rain = part === 'hearth' ? (covered(g, b, close) ? '　屋根の下' : '　雨ざらし') : ''
-  return { b, error, hint: rain ? (hint || costText(part)) + rain : hint }
+  const support = b.supports ? '　支持点 ' + b.supports.length : ''
+  return { b, error, hint: cost + rain + '　' + seconds(plan) + '秒' + support }
 }
 function place(g: Game, item: Prop, to: Prop) {
   changed(g, item)
@@ -313,7 +311,7 @@ export function construct(g: Game, part: Part, at: Pos, turn: number, moving?: P
   const payment = moving ? undefined : reserve(g, plan.cost, {}, true, undefined, proposed)
   const commit = moving ? () => true : payment
   if (!commit) return
-  begin(g, moving ? moving.name + 'を移す' : plan.name + 'を作る', plan.seconds ?? 4, () => {
+  begin(g, moving ? moving.name + 'を移す' : plan.name + 'を作る', seconds(plan), () => {
     const b = check(payment?.inspect)
     if (!b || !finishWithTool(g, chosen, hammer(), commit)) return
     if (moving) place(g, moving, b)
@@ -381,60 +379,87 @@ function overlaps(a: Prop, b: Prop) {
     Math.abs(a.x - b.x) < (a.w + b.w) / 2 - 0.01 && Math.abs(a.y - b.y) < (a.h + b.h) / 2 - 0.01
   )
 }
+const fallDamage = 20
+const fallRadius = 0.3
+// 予告中に再出発する場合も、実際に落ちた時の当たり方で足場を選ぶ。
+export function fallingOn(g: Game, p: Pos) {
+  return nearby(g, p, fallRadius).some(
+    (b) => b.kind === 'roof' && b.hp > 0 && b.falls !== undefined && gap(p, b) < fallRadius,
+  )
+}
+
 // 退避先は斜めも含めて近い床から選ぶ。壁、足元、ほかの落下予定地や
 // 寝具からの退路を避ける。安全な床がなければ元の座標にIDと中身を残す。
-function rescue(g: Game, roof: Prop) {
-  for (const b of nearby(g, roof, Math.hypot(roof.w, roof.h) / 2)) {
+function rescue(g: Game, roof: Prop, b: Prop) {
+  const floors = nearby(g, b, 4)
+    .filter((p) => p.kind === 'floor' && p.hp > 0)
+    .map(pos)
+  if (inside(g, b)) {
+    for (let x = -4; x <= 4; x++)
+      for (let y = -4; y <= 4; y++) {
+        if (x * x + y * y > 16) continue
+        const p = { x: b.x + x, y: b.y + y, floor: b.floor }
+        if (inside(g, p)) floors.push(p)
+      }
+  }
+  floors.sort((a, c) => distance(a, b) - distance(c, b))
+  for (const to of floors) {
+    const moved = { ...b, ...to }
     if (
-      !b.hp ||
-      !(b.kind === 'crate' || (b.kind === 'bag' && b.items.length)) ||
-      !overlaps(b, roof)
+      overlaps(moved, roof) ||
+      // 格子の壁際は厚みを差し引いて歩行可否を調べ、下で家具の全幅を照合する。
+      blocked(
+        g,
+        to,
+        b.kind === 'crate' && b.w === 1 && b.h === 1 ? (1 - postWidth) / 2 : Math.max(b.w, b.h) / 2,
+      ) ||
+      barrier(g, b, to, 'sight')
     )
       continue
-    const floors = nearby(g, b, 4)
-      .filter((p) => p.kind === 'floor' && p.hp > 0)
-      .map(pos)
-    if (inside(g, b)) {
-      for (let x = -4; x <= 4; x++)
-        for (let y = -4; y <= 4; y++) {
-          if (x * x + y * y > 16) continue
-          const p = { x: b.x + x, y: b.y + y, floor: b.floor }
-          if (inside(g, p)) floors.push(p)
+    if (inWay(g, moved, 0.32)) continue
+    if (
+      nearby(g, to, 1.5).some(
+        (p) =>
+          p !== b &&
+          p.hp > 0 &&
+          p.kind !== 'floor' &&
+          (p.kind !== 'roof' || p.falls) &&
+          overlaps(p, moved) &&
+          !adjacent(p, moved),
+      )
+    )
+      continue
+    if (b.kind === 'crate' && cartInWay(g, moved)) continue
+    if (blocksExit(g, moved, b)) continue
+    place(g, b, moved)
+    break
+  }
+}
+
+function hitFloor(g: Game, roof: Prop) {
+  for (const b of nearby(g, roof, Math.hypot(roof.w, roof.h) / 2)) {
+    if (!b.hp || !overlaps(b, roof)) continue
+    if (b.kind === 'crate' || (b.kind === 'bag' && b.items.length)) {
+      rescue(g, roof, b)
+    } else if (b.kind === 'bed') {
+      b.hp = Math.max(0, b.hp - fallDamage)
+      changed(g, b)
+      // 寝具に荷のある記録でも、壊れた家具の中に品を残さない。
+      if (!b.hp && b.items.length) {
+        const bag: Prop = {
+          ...pos(b),
+          id: uid(g),
+          kind: 'bag',
+          name: '寝具の荷',
+          hp: 1,
+          w: 0.5,
+          h: 0.5,
+          items: b.items,
         }
-    }
-    floors.sort((a, c) => distance(a, b) - distance(c, b))
-    for (const to of floors) {
-      const moved = { ...b, ...to }
-      if (
-        overlaps(moved, roof) ||
-        // 格子の壁際は厚みを差し引いて歩行可否を調べ、下で家具の全幅を照合する。
-        blocked(
-          g,
-          to,
-          b.kind === 'crate' && b.w === 1 && b.h === 1
-            ? (1 - postWidth) / 2
-            : Math.max(b.w, b.h) / 2,
-        ) ||
-        barrier(g, b, to, 'sight')
-      )
-        continue
-      if (inWay(g, moved, 0.32)) continue
-      if (
-        nearby(g, to, 1.5).some(
-          (p) =>
-            p !== b &&
-            p.hp > 0 &&
-            p.kind !== 'floor' &&
-            (p.kind !== 'roof' || p.falls) &&
-            overlaps(p, moved) &&
-            !adjacent(p, moved),
-        )
-      )
-        continue
-      if (b.kind === 'crate' && cartInWay(g, moved)) continue
-      if (blocksExit(g, moved, b)) continue
-      place(g, b, moved)
-      break
+        b.items = []
+        addProp(g, bag)
+        rescue(g, roof, bag)
+      }
     }
   }
 }
@@ -454,16 +479,16 @@ export function collapse(g: Game) {
       b.hp = 0
       changed(g, b)
       for (const a of [g.player, ...g.actors])
-        if (a.hp > 0 && gap(a, b) < 0.3) {
+        if (a.hp > 0 && gap(a, b) < fallRadius) {
           if ('job' in a) {
-            a.hp = Math.max(0, a.hp - 20)
+            a.hp = Math.max(0, a.hp - fallDamage)
             a.hit = 6
-          } else if (!a.z) wound(g, a, 20)
+          } else if (!a.z) wound(g, a, fallDamage)
           else roofFall(g, a, b.id)
         }
       // 落下と同じtickで一度だけ。読込時に瓦をもう一度跳ね上げない。
       contact(g, b.id.startsWith('roost-') && b.name !== '厩' ? 'stone' : 'wood', b, 0.27, 0, b)
-      rescue(g, b)
+      hitFloor(g, b)
       sound(g, b, '屋根が落ちる', 22)
     }
   }

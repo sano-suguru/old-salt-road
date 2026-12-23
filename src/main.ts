@@ -757,7 +757,13 @@ function defeat(g: Game, first = false) {
       '同じ世界に戻る',
       () => {
         respawn(g, job())
-        if (g.player.hp > 0) resume()
+        if (g.player.hp > 0) {
+          hintUntil = 0
+          cx = g.player.x
+          cy = g.player.y
+          restoreAudio(g, angle, 'respawn')
+          resume()
+        }
       },
       'gold',
     ),
@@ -854,11 +860,7 @@ function draw(g: Game, alpha: number) {
   }
   let prompt = ''
   if (p.rest && !pane && !building) prompt = keyName('KeyE') + '　起きる'
-  else if (building && plan)
-    prompt =
-      plans[building].name +
-      '　' +
-      (plan.error || plan.hint || costText(building) + '　支持 ' + (plan.b.supports?.length ?? 0))
+  else if (building && plan) prompt = plans[building].name + '　' + (plan.error || plan.hint)
   else if (!pane) {
     const entry = target && buildingPrompt(g, target, settings.toggle)
     const next = target && harvestHint(g, target)

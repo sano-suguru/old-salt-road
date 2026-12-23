@@ -420,7 +420,7 @@ export function map(g: Game, close: () => void, angle: () => number) {
         if (visible(b) && known.has(b.name)) pins.push({ ...b, icon: '設備' })
       for (const h of g.houses) if (visible(h) && known.has(h.id)) pins.push({ ...h, icon: '設備' })
       for (const b of fixtures) {
-        if (b === bed || !known.has(b.id) || !visible(b)) continue
+        if (b === bed || (b.kind === 'bed' && !b.hp) || !known.has(b.id) || !visible(b)) continue
         const symbol =
           b.kind === 'hearth'
             ? '炉'
@@ -551,6 +551,7 @@ export function map(g: Game, close: () => void, angle: () => number) {
       p.floor,
       g.discoveries?.length,
       g.marks.length,
+      mapVersion(g),
       bed?.hp,
       bed?.x,
       bed?.y,

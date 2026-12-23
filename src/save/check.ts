@@ -416,7 +416,10 @@ export function checkWorld(g: Game) {
     if (s.cargo !== undefined) items([s.cargo])
   }
   for (const n of g.noises)
-    requireField(location(n) && natural(n.tick) && text(n.name) && bounded(n.radius), '音')
+    requireField(
+      location(n) && natural(n.tick) && text(n.name) && bounded(n.radius) && flag(n.prior),
+      '音',
+    )
 }
 
 // 読込・取込・書込の検査を共通にする。作業中の予約は持ち越さない。
