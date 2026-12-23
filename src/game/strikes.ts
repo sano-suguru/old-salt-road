@@ -24,7 +24,7 @@ import {
   type Shot,
   type Stack,
 } from './model'
-import { stack } from './catalog'
+import { description, guardCost, stack } from './catalog'
 import { salvage } from './salvage'
 
 export type CombatInput = {
@@ -151,30 +151,25 @@ export function wound(g: Game, a: Actor, damage: number, source: Pos = g.player,
 export function defend(g: Game, foe: Actor, damage: number, heavy = false) {
   const p = g.player,
     weaponInHand = hand(p)
-  const shield = p.items.find(
-    (s) => s.slot === 'off' && s.wear !== 0 && (s.item === 'shield' || s.item === 'buckler'),
-  )
+  const off = p.items.find((s) => s.slot === 'off' && s.wear !== 0)
+  const guard = off && description(off.item).guard
   let defended = false
   if (
     p.guard &&
-    (shield ||
+    (guard ||
       (!heavy &&
         weaponInHand &&
         weaponInHand.wear !== 0 &&
         weapon(weaponInHand.item)?.kind === 'melee')) &&
-    within(p, foe, p.angle, shield?.item === 'shield' ? 120 : 80)
+    within(p, foe, p.angle, guard?.arc ?? 80)
   ) {
-    const cost = heavy
-      ? 40
-      : shield
-        ? (shield.item === 'shield' ? 20 : 24) - (p.job === '従士' ? 5 : 0)
-        : 20
+    const cost = heavy ? 40 : guard ? guardCost(guard, p.job) : 20
     if (spend(g, cost)) {
       defended = true
       contact(g, 'metal', forward(p, angle(p, foe), 0.38), 1.1, angle(p, foe))
       sound(g, p, '攻撃を受ける', 9)
-      if (shield) {
-        wear(shield)
+      if (guard && off) {
+        wear(off)
         if (!heavy) return true
       }
       damage /= 2
@@ -186,7 +181,7 @@ export function defend(g: Game, foe: Actor, damage: number, heavy = false) {
   }
   for (const s of p.items) {
     if (s.wear === 0 || !(s.slot === 'armor' || s.slot === 'head')) continue
-    damage -= ({ coat: 3, leather: 2, mail: 7, helmet: 2 } as Record<string, number>)[s.item] ?? 0
+    damage -= description(s.item).armor ?? 0
     wear(s)
   }
   damage = Math.max(1, Math.ceil(damage))

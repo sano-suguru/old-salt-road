@@ -10,11 +10,14 @@ export const cargoLimits = {
   boat: { grams: 100000, slots: 24 },
 } as const
 
+type Guard = { arc: number; cost: number }
 type Item = {
   name: string
   grams: number
   limit: number
   wear: number
+  armor?: number
+  guard?: Guard
   slot?: Slot
   long?: boolean
   both?: boolean
@@ -36,14 +39,24 @@ for (const w of design.weapons) {
   })
 }
 Object.assign(catalog, {
-  shield: defineItem('木盾', 3200, 1, { slot: 'off', long: true, wear: 40 }),
-  buckler: defineItem('小盾', 1400, 1, { slot: 'off', long: true, wear: 28 }),
+  shield: defineItem('木盾', 3200, 1, {
+    slot: 'off',
+    long: true,
+    wear: 40,
+    guard: { arc: 120, cost: 20 },
+  }),
+  buckler: defineItem('小盾', 1400, 1, {
+    slot: 'off',
+    long: true,
+    wear: 28,
+    guard: { arc: 80, cost: 24 },
+  }),
   arrow: defineItem('矢', 40, 12),
   bolt: defineItem('太矢', 70, 8),
-  coat: defineItem('厚い上着', 3500, 1, { slot: 'armor' }),
-  leather: defineItem('革の胴着', 2300, 1, { slot: 'armor', wear: 40 }),
-  mail: defineItem('鎖帷子', 7000, 1, { slot: 'armor', wear: 70 }),
-  helmet: defineItem('鉄兜', 1600, 1, { slot: 'head', wear: 45 }),
+  coat: defineItem('厚い上着', 3500, 1, { slot: 'armor', armor: 3 }),
+  leather: defineItem('革の胴着', 2300, 1, { slot: 'armor', wear: 40, armor: 2 }),
+  mail: defineItem('鎖帷子', 7000, 1, { slot: 'armor', wear: 70, armor: 7 }),
+  helmet: defineItem('鉄兜', 1600, 1, { slot: 'head', wear: 45, armor: 2 }),
   cloth: defineItem('布', 100, 4),
   clean: defineItem('清潔な布', 100, 4),
   bandage: defineItem('包帯', 100, 4),
@@ -89,6 +102,10 @@ export function description(id: string): Item {
   const info = catalog[id]
   if (!info) throw new RangeError('未登録の品目 ' + id)
   return info
+}
+// 10A。通常の盾受けに限り従士の消費を軽くする。大技は全職共通。
+export function guardCost(guard: Guard, job: Job) {
+  return guard.cost - (job === '従士' ? 5 : 0)
 }
 export const defaultQuick = ['flask', 'bread', 'clean', 'bandage'] as const
 // 旧版では素材も品目で登録できた。現物を指定できるのは装備と革袋だけ。
@@ -168,9 +185,13 @@ export function loadError(items: Stack[]) {
   if (mass(items) > 26000) return '総重量が26 kgを超える'
   const equipped = items.filter((s) => s.slot)
   const used = new Set(equipped.map((s) => s.slot))
-  if (used.size !== equipped.length) return '装備欄が空いていない'
-  if (used.has('off') && items.some((s) => s.slot === 'hand' && description(s.item).both))
-    return '両手が必要だ。副手を空けてほしい'
+  if (used.size !== equipped.length) {
+    if (equipped.filter((s) => s.slot === 'back').length > 1) return '背がふさがっている'
+    if (equipped.filter((s) => s.slot === 'hand').length > 1) return '主手がふさがっている'
+    return '装備欄が空いていない'
+  }
+  const both = items.find((s) => s.slot === 'hand' && description(s.item).both)
+  if (both && used.has('off')) return label(both.item) + 'は両手が必要だ。副手と併用できない'
   if (used.has('armor') && !used.has('body')) return '防具の下に麻服か粗衣が要る'
   for (const s of items) {
     if (s.slot) continue

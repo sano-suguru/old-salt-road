@@ -198,6 +198,9 @@
 .bag-info p {
   margin: 0;
 }
+.bag-plan {
+  color: var(--slate);
+}
 .bag-controls {
   justify-content: end;
   flex-wrap: wrap;
@@ -345,6 +348,14 @@
   .bag-details {
     margin-top: 0.3em;
     height: 6.4em;
+  }
+  .bag-info {
+    gap: 0.12em;
+  }
+  .bag-info small,
+  .bag-controls small {
+    font-size: 0.93em;
+    line-height: 1.3;
   }
   .bag-quick {
     padding-top: 0.22em;

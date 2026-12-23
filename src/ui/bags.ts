@@ -15,7 +15,7 @@ import {
   isBulky,
 } from '../game/items'
 import { cargoError, outfit, transferPlan } from '../game/inventory'
-import { cargoLimits, crateSlots, defaultQuick, description } from '../game/catalog'
+import { cargoLimits, crateSlots, defaultQuick, description, guardCost } from '../game/catalog'
 import { button, element, kg, panel, row } from './dom'
 import { keyName } from './settings'
 import { supplyNote } from './supplies'
@@ -78,6 +78,41 @@ function facts(g: Game, s: Stack) {
   if (s.item === 'whetstone') lines.push('手仕事で刃物を研ぐ')
   if (s.item === 'linen') lines.push('着ていなければ布に裂ける')
   return lines.join('　')
+}
+function protection(g: Game, s: Stack) {
+  if (s.wear === 0) return '破損中　手仕事で補修できる'
+  const { armor, guard } = description(s.item)
+  if (guard)
+    return '正面' + guard.arc + '°　通常防御で持久力を' + guardCost(guard, g.player.job) + '消費'
+  if (!armor) return ''
+  const extra =
+    s.item === 'coat'
+      ? '冷えにくい'
+      : s.item === 'mail'
+        ? '足音が響く'
+        : s.item === 'leather'
+          ? '濡れにくい'
+          : ''
+  return '直撃を' + armor + '軽減' + (extra ? '　' + extra : '')
+}
+function destination(s: Stack) {
+  if (!s.slot) return '袋'
+  return s.slot === 'hand' && description(s.item).both ? '両手' : where[s.slot]
+}
+// 「装備」「外す」で動く品を試着結果から拾う。選んだ装備自身の重さは変わらない。
+function changes(g: Game, s: Stack, after: Stack[]) {
+  const target = after.find((i) => i.id === s.id)!
+  const moved = after.filter(
+    (i) => i !== target && i.slot !== g.player.items.find((old) => old.id === i.id)?.slot,
+  )
+  const note = [
+    s.slot === description(s.item).slot
+      ? '外すと' + destination(target) + 'へ'
+      : destination(target) + 'に装備',
+  ]
+  for (const i of moved)
+    note.push(i.litUntil ? '松明→袋（再点火不可）' : label(i.item) + '→' + destination(i))
+  return element('small', note.join('　'), moved.some((i) => i.litUntil) ? 'red' : 'bag-plan')
 }
 function burden(items: Stack[]) {
   const grams = mass(items)
@@ -157,9 +192,10 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
       if (node.dataset.id === s.id) node.classList.add('chosen')
     show()
   }
-  function move(s: Stack, to: Prop | null, count = s.count, slot?: Slot, fresh = false) {
+  function move(s: Stack, to: Prop | null, count?: number, slot?: Slot, fresh = false) {
     // Shift移動では装備を決めない。確認後に作業完了などで置き先が変わった場合も選び直す。
-    if (transferPlan(g, s.id, to, count, fresh).slot !== slot) {
+    const plan = transferPlan(g, s.id, to, count, fresh)
+    if ((count === undefined && plan.error) || plan.slot !== slot) {
       choose(s)
       return
     }
@@ -192,7 +228,8 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
     const b = button(
       title(s),
       (e) => {
-        if (e.shiftKey && box) move(s, box)
+        // 一度しまうと再点火できない松明は、預ける前に消灯の案内を出す。
+        if (e.shiftKey && box && !s.litUntil) move(s, box)
         else choose(s)
       },
       s.id === selected ? 'chosen' : '',
@@ -224,7 +261,7 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
         : s.water !== undefined
           ? (s.dirty ? '汚水' : '水') + s.water + '口'
           : s.wear >= 0
-            ? '残' + s.wear
+            ? supplyNote(g, s)
             : ''
     if (note) b.append(element('small', note, s.wear >= 0 && s.wear <= 5 ? 'red' : ''))
     if (s.wear >= 0) b.ariaDescription = '耐久' + s.wear
@@ -268,15 +305,36 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
         name.append(keep)
       }
       const descriptionLine = element('small', facts(g, s))
-      info.append(name, descriptionLine)
+      const data = description(s.item)
+      const benefit = protection(g, s)
+      info.append(name)
+      if (benefit) {
+        name.append(descriptionLine)
+        info.append(element('small', benefit, s.wear ? '' : 'red'))
+      } else info.append(descriptionLine)
       const flame = torchState(s, g.time)
       if (s.expires || flame === '点灯中')
         updateFacts = () => {
           descriptionLine.textContent = facts(g, s)
         }
-      const data = description(s.item)
       const plan = transferPlan(g, s.id, box, amount, freshOnly)
+      if (!carried && (data.armor || data.guard)) {
+        const old = p.items.find((i) => i.slot === data.slot)
+        if (old?.slot)
+          info.append(
+            element(
+              'small',
+              where[old.slot] +
+                '　' +
+                label(old.item) +
+                '　' +
+                (torchState(old, g.time) ?? protection(g, old)),
+              'bag-plan',
+            ),
+          )
+      }
       if (carried) {
+        const next = data.slot && data.slot !== 'bag' && !data.bulky ? outfit(g, s.id) : undefined
         const meal = mealPlan(g, s)
         let eat = meal ? '食べる' : '傷んでいる'
         if (meal && meal.source !== s) {
@@ -306,17 +364,19 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
             },
             box ? '' : 'gold',
           )
-          action.disabled = !!data.food && !meal
+          action.disabled =
+            (!!data.food && !meal) || (flame === '新品' && s.slot !== 'off' && !!next?.error)
           controls.append(action)
         }
-        if (data.slot && data.slot !== 'bag' && !data.bulky) {
-          const next = outfit(g, s.id)
+        if (next) {
           const action = button(data.slot === s.slot ? '外す' : '装備', () => {
             equip(g, s.id)
             refresh()
           })
           action.disabled = !!next.error
-          if (next.error) info.append(element('small', next.error, 'red'))
+          if (!next.error && next.items) info.append(changes(g, s, next.items))
+          else if (next.error && next.error !== plan.error)
+            info.append(element('small', next.error, 'red'))
           controls.append(action)
         }
       }
@@ -354,16 +414,29 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
       )
       action.disabled = !!plan.error
       controls.append(action)
-      if (box && carried) {
+      const ground = box && carried ? transferPlan(g, s.id, null, amount, freshOnly) : undefined
+      if (ground) {
         const drop = button('置く', () => move(s, null, amount, undefined, freshOnly))
-        drop.disabled = !!transferPlan(g, s.id, null, amount, freshOnly).error
+        drop.disabled = !!ground.error
         controls.append(drop)
       }
-      if (plan.error) controls.append(element('small', plan.error, 'red'))
-      else if (plan.carrying) {
+      if (plan.error) {
+        const grams = plan.carrying && mass(plan.carrying)
+        const after = grams && grams > 26000 ? '移動後 ' + kg(grams) + '　' : ''
+        const alternate =
+          ground && !ground.error && ground.carrying ? '　置くと ' + kg(mass(ground.carrying)) : ''
+        controls.append(element('small', after + plan.error + alternate, 'red'))
+      } else if (plan.carrying) {
         const newLoad = burden(plan.carrying)
+        const when = !carried
+          ? '移動後 '
+          : !ground
+            ? '置くと '
+            : ground.error
+              ? '預けると '
+              : '預ける・置くと '
         controls.append(
-          element('small', '移動後 ' + kg(mass(plan.carrying)) + (newLoad ? ' ・ ' + newLoad : '')),
+          element('small', when + kg(mass(plan.carrying)) + (newLoad ? ' ・ ' + newLoad : '')),
         )
       }
     }
@@ -413,7 +486,7 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
         const note = supplyNote(g, held)
         shortcut.classList.toggle(
           'empty',
-          !held || note === '傷み' || note === '汚水' || note === '空',
+          !held || note === '傷み' || note === '汚水' || note === '空' || note === '破損',
         )
         if (note) {
           shortcut.append(element('small', note))
