@@ -6,8 +6,8 @@ import { oldTrip, trips } from '../tests/oldtrips'
 
 const lives = (world: Game) => world.actors.map((a) => [a.id, a.hp, a.diedAt, a.items])
 
-function retainsJourney(g: Game, source: Game, version: number) {
-  expect(g.generatorVersion).toBe(version)
+function retainsJourney(g: Game, source: Game) {
+  expect(g.generatorVersion).toBe(source.generatorVersion)
   expect(g.schemaVersion).toBe(source.schemaVersion)
   expect(g.seed).toBe(source.seed)
   expect(g.template).toBe(source.template)
@@ -18,13 +18,17 @@ function retainsJourney(g: Game, source: Game, version: number) {
   for (const key of ['houses', 'props', 'roads', 'marks'] as const)
     expect(JSON.stringify(g[key]) === JSON.stringify(source[key]), key).toBe(true)
   expect(lives(g)).toEqual(lives(source))
+  expect(g.props.find((b) => b.kind === 'facility' && b.name === '城門')?.open).toBe(true)
+}
+
+function retainsLegacy(g: Game, version: number) {
+  expect(g.generatorVersion).toBe(version)
   expect(g.props.find((b) => b.name === '水車')).toMatchObject(
     version === 7 ? { w: 0.8, h: 0.8 } : { w: 1.25, h: 3.24 },
   )
   expect(g.props.filter((b) => b.id.startsWith('B-rampart-'))).toHaveLength(version < 9 ? 0 : 36)
   expect(g.props.some((b) => b.house === 'D-h0' && b.name === '裏木戸')).toBe(version >= 10)
   expect(g.props.some((b) => b.id.startsWith('bluff-'))).toBe(false)
-  expect(g.props.find((b) => b.kind === 'facility' && b.name === '城門')?.open).toBe(true)
   if (version === 10) {
     expect(g.props.filter((b) => b.name === '古い包み')).toHaveLength(5)
     expect(g.props.find((b) => b.id === 'D-h0-32')?.items.some((s) => s.item === 'knife')).toBe(
@@ -70,22 +74,20 @@ for (const [snapshot, place] of [
     await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60000)))
     await click('続きから')
     await expect(page.locator('#hud')).toBeVisible()
-    if (legacy) {
-      // 世界を開いた直後、最初の固定更新を進める前に取り込んだ記録全文を比較する。
-      await page.keyboard.press('Escape')
-      expect((await exportWorld()) === text, '取込直後').toBe(true)
-      await click('再開')
-    }
+    // 世界を開いた直後、最初の固定更新を進める前に取り込んだ記録全文を比較する。
+    await page.keyboard.press('Escape')
+    expect((await exportWorld()) === text, '取込直後').toBe(true)
+    await click('再開')
     await page.keyboard.press('f')
     await page.clock.fastForward(120)
     await expect(page.locator('#place')).toContainText(lost ? '農家' : '石橋村')
     await page.screenshot({ path: info.outputPath('village.png') })
     await page.keyboard.press('Escape')
-    const paused = legacy ? await exportWorld() : undefined
+    const paused = await exportWorld()
     await click('保存してタイトルへ')
     await click('世界を選ぶ')
     const written = await exportWorld()
-    if (legacy) expect(written === paused, '再保存した枠').toBe(true)
+    expect(written === paused, '再保存した枠').toBe(true)
     const saved: Game = JSON.parse(written)
     expect(saved.tick).toBeGreaterThan(source.tick)
     expect(saved.player.items).toEqual(source.player.items)
@@ -94,7 +96,8 @@ for (const [snapshot, place] of [
     expect(traders.every((a) => (lost ? a.hp === 0 : a.hp > 0))).toBe(true)
     expect(saved.props.find((b) => b.items.some((s) => s.id === 'start-flint'))?.kind).toBe('cart')
     expect(saved.props.some((b) => b.kind === 'boat' && b.stage)).toBe(true)
-    if (legacy) retainsJourney(saved, source, snapshot)
+    retainsJourney(saved, source)
+    if (legacy) retainsLegacy(saved, snapshot)
     if (lost) {
       expect(saved.player.food).toBeGreaterThan(60)
       expect(saved.player.items.some((s) => s.item === 'bread')).toBe(false)
@@ -111,17 +114,13 @@ for (const [snapshot, place] of [
         expect(onShelf?.item, from).toBe(weapon)
       }
     }
-    if (legacy) {
-      await page.reload()
-      await click('世界を選ぶ')
-    }
+    await page.reload()
+    await click('世界を選ぶ')
     await click('読み込む')
     await expect(page.locator('#hud')).toBeVisible()
-    if (legacy) {
-      await page.keyboard.press('Escape')
-      expect((await exportWorld()) === written, '再読込直後').toBe(true)
-      await click('再開')
-    }
+    await page.keyboard.press('Escape')
+    expect((await exportWorld()) === written, '再読込直後').toBe(true)
+    await click('再開')
     await page.clock.fastForward(120)
     await expect(page.locator('#place')).toContainText(lost ? '農家' : '石橋村')
     expect(errors).toEqual([])

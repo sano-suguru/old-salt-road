@@ -3,6 +3,7 @@ import { test } from './turn'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { platform, release, totalmem } from 'node:os'
 import { places } from './places'
+import { counted } from './trials'
 
 const quick = process.env.OSR_BRIEF === '1'
 const seconds = quick ? 4 : 90,
@@ -51,6 +52,8 @@ for (const width of quick ? [1280] : [1280, 1920])
             .locator('#world')
             .screenshot({ path: info.outputPath('scene.png'), style: '#menu {visibility:hidden}' })
           expect(errors).toEqual([])
+          expect(data.low).toBe(quality === '軽量')
+          expect(counted(data), '描画枚数と低減段階の内訳').toBe(true)
           expect(data.lost).toBe(false)
           expect(data.error).toBe(0)
           expect(data.traffic.maxNodes).toBeLessThanOrEqual(1500)

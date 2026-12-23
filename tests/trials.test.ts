@@ -33,6 +33,7 @@ function sample(machine = '内蔵') {
               p99: 49,
               slow: 1,
             },
+            levels: low ? [0, 0, 0, 2800] : [2800, 0, 0, 0],
             tick: { p95: 1 },
             prepare: { p95: 1 },
             fight: { p95: 1 },
@@ -153,4 +154,42 @@ it('22A　予熱後に魚を食べず、追跡や降下が起きなかった回�
   forest.fish = 2
   forest.beasts = ['m1', 'm1', 'm2']
   expect(assess(runs).speed).toBeUndefined()
+})
+
+it('22　手動軽量と通常選択後の自動低減を分けて、最終段が続いた回を数える', () => {
+  const values = sample('独立')
+  const normal = values.filter((v) => !v.low)
+  normal[0]!.levels = [0, 0, 0, 2800]
+  normal[1]!.levels = [200, 2000, 600, 0]
+  expect(assess(values)).toMatchObject({
+    speed: { timed: 30, over: [] },
+    normal: { trials: 36, reduced: 2, lastOnly: 1, frames: 100800, full: 95400 },
+  })
+  for (const v of normal) v.levels = [0, 0, 0, 2800]
+  expect(assess(values)).toMatchObject({
+    speed: undefined,
+    normal: { trials: 36, reduced: 36, lastOnly: 36, frames: 100800, full: 0 },
+  })
+  normal.find((v) => v.place === 'siege')!.levels = [2800, 0, 0, 0]
+  expect(assess(values).speed).toBeUndefined()
+  for (const v of values) v.machine = '内蔵'
+  expect(assess(values).speed).toEqual({ target: 35, timed: 30, over: [] })
+})
+
+it('22　記録なし、段階の数え違い、手動軽量への通常の混入を検出する', () => {
+  const runs = sample()
+  const trial = runs[0]!
+  delete trial.levels
+  const id = trial.place + ' 1280×720 軽量 1'
+  expect(assess(runs).invalid).toEqual([id])
+  for (const levels of [
+    [2800],
+    [0, 0, 0, 2799],
+    [1, 0, 0, 2799],
+    [0, -1, 1, 2800],
+    [-0.2, 0.2, 0, 2800],
+  ]) {
+    trial.levels = levels
+    expect(assess(runs).invalid).toEqual([id])
+  }
 })
