@@ -1,4 +1,5 @@
 import { floorMaterial } from '../world/surface'
+import { restSpeed } from './motion'
 import { footfalls, footfallCaption } from './footfalls'
 import { windPhase, gust as windStrength } from '../game/sky'
 import { throughGrate } from '../world/grate'
@@ -334,6 +335,7 @@ function mixSound(
     }
     if (loudest) incoming.push(loudest)
   }
+  const previousTick = heardThrough
   heardThrough = g.tick
   if (engine) {
     const { context, air, listener } = engine
@@ -424,6 +426,11 @@ function mixSound(
   const words: string[] = []
   const keep: Cue[] = []
   for (const cue of captions) {
+    // 休息中の単発音も46刻分の読む時間を保つ。攻撃の予告は本人の動きに従う。
+    if (!loading && g.player.rest && !cue.priority && !cue.walker) {
+      const elapsed = g.tick - Math.max(previousTick, cue.event.tick)
+      if (elapsed > 0 && elapsed <= restSpeed) cue.until += elapsed * (1 - 1 / restSpeed)
+    }
     if (!audible(cue, g)) continue
     if (keep.length && !cue.priority) break
     // 表示枠は二件。三件目以降の予告も構えが続く限り候補に残す。
