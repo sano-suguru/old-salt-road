@@ -14,6 +14,71 @@ test('戦闘中の残り時間と命中済みの相手、棚から移した一�
   expect(parse(JSON.stringify(g))).toEqual(g)
 })
 
+test.each([
+  ['首のない軍馬', 10],
+  ['食屍鬼', 4],
+  ['ワイバーン', 14],
+  ['ガーゴイル', 8],
+] as const)('23　%sの残り距離は初版の記録でも零から上限まで。後退や超過を拒む', (name, limit) => {
+  const g = savedVillage()
+  const a = g.actors[0]!
+  a.name = name
+  a.hp = 60
+  // 飛行経路を保存する前の版は、降下中にも残り距離だけがある。
+  for (const dash of [0, 7 / 30, limit, -2, limit + 0.001]) {
+    a.combat = { dash }
+    const read = () => parse(JSON.stringify(g))
+    if (dash >= 0 && dash <= limit) expect(read().actors[0]).toEqual(a)
+    else expect(read).toThrow('戦闘記録')
+  }
+})
+
+test('23　突進のない生物や主人公に突進距離を付けず、未知の予備動作も受け付けない', () => {
+  const g = savedVillage()
+  const a = g.actors[0]!
+  a.name = '黒騎士'
+  a.hp = 115
+  const read = () => parse(JSON.stringify(g))
+  a.combat = { dash: 0.3 }
+  expect(read).toThrow('戦闘記録')
+  delete a.combat
+  g.player.combat = { dash: 1 }
+  expect(read).toThrow('戦闘記録')
+  delete g.player.combat
+  Object.assign(a, { combat: { special: 'fly' } })
+  expect(read).toThrow('戦闘記録')
+})
+
+test('23　照準や凝視の刻と、端数のある死の時刻を区別する', () => {
+  const g = savedVillage()
+  const a = g.actors[0]!
+  a.combat = { death: g.time - 0.25 }
+  g.player.combat = { aim: 0, exposed: 1, hidden: 0, pullUntil: 60 }
+  const read = () => parse(JSON.stringify(g))
+  expect(read()).toEqual(g)
+  a.combat.death = -1
+  expect(read).toThrow('戦闘記録')
+  delete a.combat
+  for (const key of ['aim', 'exposed', 'hidden', 'pullUntil', 'runUntil', 'gazeUntil'] as const) {
+    for (const n of [-1, 0.5, Number.MAX_SAFE_INTEGER + 1]) {
+      g.player.combat = { [key]: n }
+      expect(read, key).toThrow('戦闘記録')
+    }
+  }
+})
+
+test('23　武器の有効時間の逆転と三件目の命中を拒み、長柄で壁を打った二件を保つ', () => {
+  const g = savedVillage()
+  const swing = { id: 'poleaxe', elapsed: 2, duration: 2, hits: ['wall', 'wall'] }
+  const read = () => parse(JSON.stringify(g))
+  g.player.combat = { swing }
+  expect(read()).toEqual(g)
+  for (const bad of [{ duration: 0, elapsed: 0 }, { elapsed: 3 }, { hits: ['a', 'b', 'c'] }]) {
+    g.player.combat = { swing: { ...swing, ...bad } }
+    expect(read).toThrow('戦闘記録')
+  }
+})
+
 const cases: [string, (g: Game) => void][] = [
   [
     '再出発より前か判別できない音',

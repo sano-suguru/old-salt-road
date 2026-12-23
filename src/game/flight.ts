@@ -1,5 +1,5 @@
 import { detour } from '../world/detour'
-import { precedence } from './ecology'
+import { dashMetres, precedence } from './ecology'
 import { standing } from './roofline'
 import { Patrol } from './limits'
 import { between, contact, entry, covered, obstruction, openGround, touchdown } from './airspace'
@@ -191,7 +191,7 @@ function track(g: Game, a: Actor, targets: Target[]) {
   const b = targets.find((v) => v.id === c.quarry)
   if (!b?.hp || b.floor !== a.floor || covered(g, b) || distance(a.target, b) < 1e-8) return
   const direction = angle(a, b)
-  const length = Math.min(14, distance(a, b))
+  const length = Math.min(dashMetres['ワイバーン'], distance(a, b))
   const end = forward(a, direction, length)
   if (!canLand(g, a, end) || Number.isFinite(obstruction(g, a, end, a.z!, 0, 1))) return
   a.angle = direction
@@ -297,7 +297,7 @@ function pursueAttacker(g: Game, a: Actor, targets: Target[]) {
 function pick(g: Game, a: Actor, actors: Actor[], f: Flight, active: boolean) {
   const c = a.combat!,
     wyvern = a.name === 'ワイバーン',
-    limit = wyvern ? 14 : 8
+    limit = wyvern ? dashMetres['ワイバーン'] : dashMetres['ガーゴイル']
   const scan = new Patrol(g, a)
   const targets: { target: Target; id: string; priority: number; distance2: number }[] = []
   function offer(target: Target, priority: number) {
