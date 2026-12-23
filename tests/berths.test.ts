@@ -133,23 +133,25 @@ function prepare(g: Game, site: string, b: Prop) {
     }
     freeHands()
     go(524, 1513.5)
-    act(
-      g,
-      g.props.find((a) => a.id === 'D-h1-0')!,
-      '戸を開ける',
-    )
-    tick(g, 30)
-    walk(at(524, 1516))
+    // ティルが戻ると戸を閉める。出入りのたびに開いているかを確かめる。
+    const pass = (y: number) => {
+      const gate = g.props.find((a) => a.id === 'D-h1-0')!
+      walk(at(524, y > 1514.5 ? 1513.5 : 1516))
+      if (!gate.open) act(g, gate, '戸を開ける')
+      tick(g, 30)
+      walk(at(524, y))
+    }
+    pass(1516)
     near(store('wheel', 0))
     take('wheel')
     go(524, 1516)
-    walk(at(524, 1513.5))
+    pass(1513.5)
     transfer(g, p.items.find((s) => s.item === 'wheel')!.id, b)
-    walk(at(524, 1516))
+    pass(1516)
     near(store('plank', 0))
     take('plank')
     go(524, 1516)
-    walk(at(524, 1513.5))
+    pass(1513.5)
   } else if (site === 'ベルタ') {
     // 交換に必要な板は3枚、抱えられるのは2枚。先に車大工の足元に置く。
     go(1562.3, 1526.5)

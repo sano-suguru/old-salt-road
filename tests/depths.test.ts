@@ -5,6 +5,7 @@ import { generate } from '../src/world/land'
 import { blocked, invalidate } from '../src/world/space'
 import { at } from '../src/world/terrain'
 import { valley518 } from './sharedValley'
+import * as stroll from './stroll'
 
 const areas = ['A', 'B', 'C', 'D', 'E', 'F']
 const part = (g: Land, id: string) => g.props.find((b) => b.id === id)!
@@ -157,4 +158,12 @@ test('鍵と奥の品は同じ種から同じ場所に置かれ、別の種で�
   expect(goods(other).map((row) => row.slice(0, 3))).toEqual(
     goods(generate(77)).map((row) => row.slice(0, 3)),
   )
+})
+
+test('地下と地上の札、痕跡、書き置きは、どれも手の届く所に立てる', () => {
+  for (const seed of [518, 7, 42]) {
+    const g = generate(seed)
+    const stuck = g.props.filter((b) => b.kind === 'sign' && !stroll.around(g, b, 0.9).length)
+    expect(stuck.map((b) => b.id)).toEqual([])
+  }
 })

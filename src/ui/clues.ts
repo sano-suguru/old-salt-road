@@ -3,6 +3,7 @@ import type { Land, Prop } from '../game/model'
 import { roadPost } from '../view/direction'
 import { inspectYard } from '../world/trades'
 import { readings } from '../world/depths'
+import { letters } from '../world/notes'
 
 // 近くでは見える物の名前だけを示す。調べて分かることは既存の保存にも残っている。
 const names = new Map([
@@ -129,7 +130,7 @@ export function inspect(g: Land, b: Prop) {
     for (const c of b.id) n = (n * 31 + c.charCodeAt(0)) % 9973
     return lines[n % lines.length]!
   }
-  const reading = readings[b.id]
+  const reading = readings[b.id] ?? letters[b.id]
   if (reading) return reading[1]
   if (b.name === '桟橋') return '舟の乗り降りと荷の積み降ろしは桟橋で'
   if (b.id.startsWith('yard-')) return inspectYard(g, b)

@@ -283,7 +283,7 @@ function nearest(p: Pos, from: Pos, to: Pos) {
   return { x: axis(p.x, from.x, to.x), y: axis(p.y, from.y, to.y), floor: from.floor }
 }
 // 歩いて通う距離。これより遠い持ち場へは、見られていない間に移る。
-const stride = 13
+const stride = 22
 const paths = new WeakMap<Actor, { revision: number; key: string; points?: Pos[] }>()
 function commute(g: Game, a: Actor, work: Pos, corner: Pos) {
   // 離れた所に移り住んだ者は、見られていない間に行き来する。
@@ -292,7 +292,9 @@ function commute(g: Game, a: Actor, work: Pos, corner: Pos) {
   const revision = mapVersion(g)
   const previous = paths.get(a)
   if (previous?.revision === revision && previous.key === key) return previous.points
-  const obstacles = nearby(g, corner, 10).filter((b) => solid(b, 'walk') && !canPass(a, b))
+  const obstacles = nearby(g, corner, Math.max(6, distance(work, corner) + 1)).filter(
+    (b) => solid(b, 'walk') && !canPass(a, b),
+  )
   // 玄関幅1.4 m、歩く半径0.3 m。中央が家具で塞がれば左右に0.35 m寄る。
   const lanes = [0, -0.35, 0.35]
   for (const dx of lanes)

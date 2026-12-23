@@ -234,6 +234,12 @@ function candles(p: Paint, x: number, y: number) {
 }
 
 function hearth(p: Paint, b: Prop) {
+  if (b.stage) {
+    // 最後の蜜蝋だけが、揺れずに燃え残っている。
+    p.lamp(b.x, b.y + 1.9, 0.5, 0.5, false, [1, 0.74, 0.38], 5)
+    fire(p, b.x, b.y + 1.28, 0.2, false, b.id)
+    return
+  }
   // 誰も薪を足していないように見えて、口の奥だけが赤い。
   const pulse = 0.5 + 0.5 * Math.sin(p.seconds * 1.3) * Math.sin(p.seconds * 0.47)
   p.lamp(b.x, b.y + 2.1, 0.9, 1.05 + pulse * 0.22, false, [1, 0.36, 0.13], 9)

@@ -44,6 +44,7 @@ import { advanceAlarms } from './alarms'
 import { advanceHappenings, overnight } from './happenings'
 import { advanceMind, advanceWounds } from './wounds'
 import { daybreak } from './wake'
+import { farewell, feedFurnace, lieDown, mournable, undecided } from './ending'
 import { advancePerils, guarded, haunting, inhabited, relocate, wards } from './perils'
 import { advanceVillage, isThreat, residentActions } from './village'
 
@@ -598,6 +599,34 @@ export function rearLatch(g: Game, p: Prop) {
 
 // 遺体のそばでは、見送るか、焼くか、置いていくかを選ぶ。
 function lastRites(g: Game, a: Actor): Choice[] {
+  const list = rites(g, a)
+  if (!mournable(g, a) || !remains(g, a)) return list
+  const name = '最後の蜜蝋で見送る'
+  if (!flame(g)) return [...list, { name, reason: '火がない', run: () => {} }]
+  return [
+    ...list,
+    timed(g, a, name, 8, () => {
+      if (mournable(g, a)) farewell(g, a)
+    }),
+  ]
+}
+// 炉の口と四十一番の寝台では、最後の蜜蝋を使う相手を選べる。
+function offering(g: Game, p: Prop): Choice[] {
+  const furnace = p.id === 'under-D-n0'
+  if ((!furnace && p.id !== 'under-D-n2') || !undecided(g)) return []
+  const name = furnace
+    ? '最後の蜜蝋を、炉の中の者たちにともす'
+    : 'この寝台で、最後の蜜蝋を自分にともす'
+  if (!flame(g)) return [{ name, reason: '火がない', run: () => {} }]
+  return [
+    timed(g, p, name, 8, () => {
+      if (!undecided(g)) return
+      if (furnace) feedFurnace(g)
+      else lieDown(g)
+    }),
+  ]
+}
+function rites(g: Game, a: Actor): Choice[] {
   if (a.vigil) return [hint(g, '灯が燃え尽きるのを待っている')]
   if (a.pyre) return [hint(g, '燃えている')]
   if (!restless(a) || !remains(g, a)) return []
@@ -726,8 +755,8 @@ function choices(g: Game, p: Target): Choice[] {
         ),
       ]
     }
-    const rites = lastRites(g, p)
-    return rites.length ? rites : residentActions(g, p)
+    const last = lastRites(g, p)
+    return last.length ? last : residentActions(g, p)
   }
   if (p.hp <= 0) return []
   const source = gather[p.kind]
@@ -743,6 +772,7 @@ function choices(g: Game, p: Target): Choice[] {
       }),
     ]
   }
+  if (p.kind === 'sign') return offering(g, p)
   switch (p.kind) {
     case 'door':
       if (!rearLatch(g, p)) return []

@@ -242,6 +242,18 @@ export function prune(p: Paint, focus: Pick<Prop, 'x' | 'y'>, b: Prop) {
 // 実りと若い葉を見分けられるよう、作物は石や木ほど黒ずませない。
 const crops = new Set(['field', 'grain'])
 const oriented = new Set(['shelf', 'bed', 'crate', 'hearth'])
+// 石で押さえた紙片。垂らした蜜蝋の封だけが、遠目にも黄色い。
+function letter(p: Paint, b: Prop) {
+  const { x, y } = b
+  const tag = b.name === '荷札'
+  p.box(x, y - 0.12, 0, 0.42, 0.3, 0.14, rock)
+  p.box(x + 0.02, y - 0.1, 0.14, 0.3, 0.2, 0.05, rock, 0, 0.3)
+  p.ground(x + 0.03, y + 0.13, 0.02, tag ? 0.2 : 0.34, 0.27, 0xb8a988, 0, 0.25)
+  p.ground(x + 0.03, y + 0.17, 0.028, tag ? 0.12 : 0.22, 0.02, 0x4a4032, 0, 0.25)
+  p.ground(x + 0.05, y + 0.11, 0.028, tag ? 0.1 : 0.2, 0.02, 0x4a4032, 0, 0.25)
+  p.box(x + 0.12, y + 0.05, 0.03, 0.07, 0.07, 0.03, 0xc9a24a)
+  if (tag) p.box(x - 0.12, y + 0.09, 0.02, 0.16, 0.025, 0.02, 0x7d3a2c, 0, 0.6)
+}
 export function prop(
   p: Paint,
   g: Game,
@@ -446,6 +458,10 @@ function piece(
         return
       }
       if (b.kind === 'sign' && b.name === '桟橋') break
+      if (b.id.startsWith('else-')) {
+        letter(p, b)
+        return
+      }
       const grave = b.kind === 'grave'
       p.box(x, y, 0, grave ? 0.45 : 0.17, 0.18, 1.44, grave ? rock : wood)
       p.box(x, y, 1, grave ? 0.87 : 1.37, 0.245, 0.26, grave ? rock : oak)

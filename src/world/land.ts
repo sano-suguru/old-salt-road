@@ -15,6 +15,7 @@ import { lanes, checkLanes } from './lanes'
 import { clusters, checkClusters, gather } from './clusters'
 import { masonry } from './masonry'
 import { ambush, ambushRole, checkAmbush, sleepers, hide } from './ambush'
+import { notes } from './notes'
 import { shelters } from './shelter'
 import { monuments } from './monuments'
 import { ruins } from './ruins'
@@ -758,6 +759,7 @@ export function create(seed: number) {
   scatter(g, seed)
   landmarks(g, seed)
   towerRemains(g)
+  notes(g)
   checkClusters([...groups, ...facilities])
   checkGatheringSites(g)
   checkAmbush(g)

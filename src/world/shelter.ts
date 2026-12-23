@@ -29,10 +29,14 @@ function villagers(g: Land) {
   const barn = g.houses.find((h) => h.id === 'D-h1')!
   const bed = clearing(g, barn.x, barn.y - 0.6)
   const straw = bed && clearing(g, barn.x, barn.y + 0.8, bed)
-  // 昼は、通りに立つ死者の後ろで過ごす。話しかけても気づかれない間合いを空ける。
-  const queue = [at(526.4, 1511), at(526.2, 1509.6), at(525.6, 1510.4)].find(
-    (p) => !blocked(g, p, 0.4),
-  )
+  // 昼は広場の端で、死者と同じように立っている。納屋までまっすぐ帰れる所を選ぶ。
+  const open = (p: Pos) =>
+    Array.from({ length: 42 }, (_, i) => at(p.x + ((barn.x - p.x) * i) / 41, p.y)).every(
+      (v) => !blocked(g, v, 0.36),
+    )
+  const queue = [1512.5, 1512, 1513, 1511.5]
+    .flatMap((y) => [505.5, 506.5, 504.5, 507.5, 513].map((x) => at(x, y)))
+    .find(open)
   if (!bed || !straw || !queue) throw new InvalidLayout('ティルの居場所がない')
   g.actors.push(
     {
