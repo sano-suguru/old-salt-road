@@ -12,6 +12,7 @@ const solid = new Uint8Array(span * span)
 const reached = new Uint32Array(span * span)
 const tested = new Uint32Array(span * span)
 let turn = 0
+const key = (u: number, v: number) => u + budget + 2 + (v + budget + 2) * span
 
 // 局所的な迂回路を0.5 m格子で探索し、最初の一歩だけ確定する。
 // 長距離を一度に引かず、音源が変われば次の分岐で選び直す。
@@ -34,7 +35,6 @@ export function detour(
   const from = distance(a, b)
   const queue: Node[] = [{ ...a, u: 0, v: 0, cost: 0, left: from }]
   const scores = [from]
-  const key = (u: number, v: number) => u + budget + 2 + (v + budget + 2) * span
   const clear = (x: number, y: number, id: number) => {
     if (tested[id] !== turn) {
       tested[id] = turn

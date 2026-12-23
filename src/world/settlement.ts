@@ -939,9 +939,9 @@ export function settle(
     if (!burnt && plan.open.some((b) => apart(box, b) < 0.6)) return false
     // 直前に置いた宅地と重なることが多い。
     if (taken.findLast((b) => apart(box, b) < clearance)) return false
-    const near = ([x, y]: Point) =>
+    const close = ([x, y]: Point) =>
       x > box[0] - 2 && x < box[2] + 2 && y > box[1] - 2 && y < box[3] + 2
-    if (keep.spots.some(near)) return false
+    if (keep.spots.some(close)) return false
     const base = relief(town.x + box[0], town.y + box[1])
     for (const x of [box[0] - 0.5, (box[0] + box[2]) / 2, box[2] + 0.5])
       for (const y of [box[1] - 0.5, (box[1] + box[3]) / 2, box[3] + 0.5])

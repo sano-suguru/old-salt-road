@@ -105,7 +105,6 @@ test('井戸から農家を経て納屋へ歩き、運んだ板を置いた格�
     const spot = { x: x + 2.6, y, floor: 0 }
     Object.assign(dead, spot, {
       home: spot,
-      roused: g.tick + 900,
       search: 900,
       target: { ...g.player },
     })
