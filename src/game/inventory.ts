@@ -1,6 +1,16 @@
 import { extinguish } from './contacts'
 import { landing } from './dock'
-import { cargoLimits, crateSlots, description, label, loadError, mass, stack } from './catalog'
+import {
+  capacity,
+  cargoLimits,
+  crateSlots,
+  description,
+  label,
+  loadError,
+  mass,
+  slots,
+  stack,
+} from './catalog'
 import { notify, pos, sound, uid, type Game, type Pos, type Prop, type Stack } from './model'
 import { addProp, barrier, clearBag, fireBarrier, gap, nearby } from '../world/space'
 
@@ -163,8 +173,11 @@ export function transferPlan(
   if (original.expires) moved.expires = original.expires.slice(offset, offset + n)
   if (split) moved.id = 'new-' + (g.serial + 1)
   remove(source, original, n, offset)
+  const info = description(moved.item)
+  if (depositing && original.slot === 'bag' && slots(carrying))
+    return { error: '中身を出してから袋を外す' }
   // 空の袋を選んだ時だけ背負い替え。元の袋は同じ収納に戻す。
-  if (!depositing && description(moved.item).slot === 'bag') {
+  if (!depositing && info.slot === 'bag') {
     const old = carrying.find((s) => s.slot === 'bag')
     if (old) {
       carrying.splice(carrying.indexOf(old), 1)
@@ -172,6 +185,19 @@ export function transferPlan(
       storage.push(old)
     }
     moved.slot = 'bag'
+  }
+  // 小刀などは袋を優先する。入らない時だけ、確認してから空いた主手に取る。
+  // 手仕事や交換の出力先は変えない。両手の空きと荷車は通常の装備検査を通す。
+  if (
+    !depositing &&
+    info.slot === 'hand' &&
+    !info.long &&
+    !info.bulky &&
+    slots(carrying) >= capacity(carrying)
+  ) {
+    if (carrying.some((s) => s.slot === 'hand'))
+      return { error: capacity(carrying) ? '主手と袋に空きがない' : '主手を空けるか肩袋を背負う' }
+    moved.slot = 'hand'
   }
   const slot = insert(target, moved, !depositing)
   const error = carryingError(g, carrying) || (container ? storageError(container, storage) : '')

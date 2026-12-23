@@ -6,7 +6,7 @@ import { pick, checkOrchards } from './gather'
 import { actions } from '../src/game/life'
 import { parish } from './parish'
 import assert from 'node:assert/strict'
-import { accessible } from '../src/game/inventory'
+import { accessible, transfer } from '../src/game/inventory'
 import { start, targets } from '../src/game/simulation'
 import { validLoadout } from '../src/game/catalog'
 import design from '../data/design.json'
@@ -307,7 +307,8 @@ export function checkValley(count: number) {
         assert.equal(player.items.find((s) => s.item === 'flask')?.water, 1)
         assert.deepEqual(Object.fromEntries(player.items.map((s) => [s.item, s.count])), expected)
         // 両手を空け、受け取り用の肩袋だけを残す。職ごとに同じ未収穫の地図で操作する。
-        player.items = player.items.filter((s) => s.slot === 'bag')
+        const bag = player.items.find((s) => s.slot === 'bag')!
+        player.items = [bag]
         for (const kind of ['branch', 'rock', 'apple'] as const) {
           const { prop, stand } = metrics.harvest[kind]
           Object.assign(player, stand)
@@ -326,6 +327,26 @@ export function checkValley(count: number) {
         assert(player.water > water)
         Object.assign(player, metrics.kitchen)
         assert(targets(game).includes(shelf) && accessible(game, shelf))
+        // 手ぶらでの小刀と、空の肩袋での持ち帰りを分ける。次の職のために棚を戻す。
+        const stock = shelf.items
+        const knife = stock.find((s) => s.item === 'knife')!
+        transfer(game, knife.id, shelf)
+        assert.deepEqual(player.items, [{ ...knife, slot: 'hand' }], job + ' ' + game.notice)
+        assert(!shelf.items.some((s) => s.id === knife.id))
+        shelf.items = stock
+        player.items = [bag]
+        for (const item of ['bread', 'clean', 'cloth', 'knife']) {
+          const source = stock.find((s) => s.item === item)!
+          transfer(game, source.id, shelf)
+          assert.deepEqual(
+            player.items.find((s) => s.id === source.id),
+            source,
+            game.notice,
+          )
+          assert(!shelf.items.some((s) => s.id === source.id))
+        }
+        shelf.items = stock
+        player.items = []
         Object.assign(player, metrics.bedside)
         assert(targets(game).includes(bed) && accessible(game, bed))
         const nap = actions(game, bed).find((o) => o.name.includes('1時間休む'))

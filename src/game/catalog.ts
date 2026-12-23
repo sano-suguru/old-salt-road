@@ -179,7 +179,8 @@ export function loadError(items: Stack[]) {
     if (info.long) return '手と背がふさがっている'
     if (info.slot === 'bag') return '袋は袋に入らない'
   }
-  return slots(items) > capacity(items) ? '袋に空きがない' : ''
+  if (slots(items) <= capacity(items)) return ''
+  return used.has('bag') ? '袋に空きがない' : '肩袋か丈夫な袋が要る'
 }
 export function validLoadout(items: Stack[]) {
   return !loadError(items)
