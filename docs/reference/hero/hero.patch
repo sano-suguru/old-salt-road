@@ -340,10 +340,10 @@ index fb95261..da92b0c 100644
      else if (id === 'bow' || id === 'longbow') {
 diff --git a/src/view/knight.ts b/src/view/knight.ts
 new file mode 100644
-index 0000000..183510f
+index 0000000..0424e80
 --- /dev/null
 +++ b/src/view/knight.ts
-@@ -0,0 +1,380 @@
+@@ -0,0 +1,379 @@
 +import { flesh, grain, hair, joints, tint, type Build } from './anatomy'
 +import {
 +  ball,
@@ -366,7 +366,7 @@ index 0000000..183510f
 +export const knightly = (b: Build) => b.seed >= 78 && b.seed <= 81
 +// 頭身を上げるため、膝から上と下を同じ割合で伸ばす。
 +export const stature = (b: Build) => (knightly(b) ? 1.08 : 1)
-+const wool = (v: number) => tint(0x26252b, v)
++const wool = (v: number) => tint(0x3a3d49, v)
 +const hide = (v: number) => tint(0x40251a, v, 2)
 +const red = (v: number) => tint(0x5e161c, v)
 +const brass = (v: number) => tint(0x7a5c2a, v, 5)
@@ -420,9 +420,8 @@ index 0000000..183510f
 +            ? flesh(b)(x, y, z, 0)
 +            : z < 0.065 && y > 0.045
 +              ? flesh(b)(x, y, z, 0)
-+              : x > 0.02 && Math.abs(y) < 0.05
-+                ? linen(0.9)
-+                : wool(0.95),
++              : // 黒い布は暗い地面に溶けて胴が細く見えるため、白い布で一周させる。
++                linen(z > 0.1 ? 0.9 : Math.sin(Math.atan2(y, x) * 9) > 0.6 ? 1.05 : 1.3),
 +      },
 +      {
 +        field: cuirass,
@@ -755,7 +754,7 @@ index 2358db6..528aa00 100644
      const shoulder = at(torso, [
 diff --git a/src/view/trial.ts b/src/view/trial.ts
 new file mode 100644
-index 0000000..d6c371f
+index 0000000..bdaddeb
 --- /dev/null
 +++ b/src/view/trial.ts
 @@ -0,0 +1,89 @@
@@ -833,7 +832,7 @@ index 0000000..d6c371f
 +    gloves: true,
 +    boots: true,
 +    shoulder: 0.84,
-+    waist: 0.88,
++    waist: 1,
 +    hip: 1.08,
 +    limb: 0.9,
 +    bust: 1,
