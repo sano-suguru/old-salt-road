@@ -9,12 +9,12 @@ M=dict(iron=mat('iron',(.09,.09,.1),(.2,.19,.18),(.32,.62),1,14,.35,60,edge=(.5,
  iris=flat('iris',(.25,.2,.1),.1),white=flat('white',(.42,.36,.32),.12),black=flat('black',(.004,.004,.004),.25))
 # ---- 武器を握る
 if K==0: hd=V((.18,.95,.34)).normalized()
-elif K==1: hd=V((-.13,.05,1)).normalized()
+elif K==1: hd=V((-.16,.02,1)).normalized()
 else: hd=V((.02,-.03,-1)).normalized()
 grip(a,'R',hd)
 if K==2:
     pr=palm(a,'R');reach(a,'wrist.L','upperarm01.L','lowerarm01.L',b['wrist.L'].head+(pr+V((0,0,.1))-palm(a,'L')),(1,.2,-.5));grip(a,'L',hd)
-if K==1: grip(a,'L',(-.35,-.8,.5))
+if K==1: grip(a,'L',(-.1,-1,.25))
 if K==0: grip(a,'L',(.3,-1,0))
 B=Body(o,a);H=B.R[:,2].max();R,P=B.R,B.P
 TB=('spine','breast','clavicle','shoulder','pelvis','root','upperleg','neck');torso=lambda i:B.dom[i].startswith(TB)
@@ -39,13 +39,13 @@ def body(fn,m):
     F=B.faces('body',fn);s=B.mesh('skin',F,0,m,2);s['ids']=sorted({i for f in F for i in f});paint(s,K);return s
 tone=[(.3,.17,.115),(.42,.29,.235),(.36,.25,.2)][K];SK=skin('skin',tone,None,None)
 arm=('upperarm','lowerarm','wrist','finger','meta','hand')
-if K==1: vis=lambda i:R[i][2]>.8*H
+if K==1: vis=lambda i:R[i][2]>.8*H and abs(R[i][0])<.07+max(0,R[i][2]-.86*H)*9
 else: vis=lambda i:B.dom[i].startswith(('wrist','finger','meta')) or R[i][2]>.8*H
 body(vis,SK)
 for s,x in (('l',1),('r',-1)):
     ey=B.mesh('eye',B.faces(f'helper-{s}-eye'),0,M['white'],2);r=np.empty(len(ey.data.vertices)*3,'f');ey.data.attributes['rest'].data.foreach_get('vector',r);r=r.reshape(-1,3);c=r.mean(0);ey.data.materials.append(M['iris']);ey.data.materials.append(M['black']);rr=np.hypot(r[:,0]-c[0],r[:,2]-c[2])*(1+9*(r[:,1]>c[1]))
     for p in ey.data.polygons: q=rr[list(p.vertices)].mean();p.material_index=2 if q<.003 else 1 if q<.0072 else 0
-    for n in (1,2): B.mesh('lash',B.faces(f'helper-{s}-eyelashes-{n}'),0,M['black'],1)
+    for n in (1,2) if K!=1 else (): B.mesh('lash',B.faces(f'helper-{s}-eyelashes-{n}'),0,M['black'],1)
 log('body')
 # ---- 共通の部品
 def boots(top,m):

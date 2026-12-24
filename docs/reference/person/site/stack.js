@@ -3,30 +3,30 @@
 const cv = document.getElementById('c'),
   gl = cv.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true })
 const RAMP = {
-  skin: '1a1020 45263a 8c5450 c98e78 eabf9f fde6c8'.split(' '),
-  white: '2a2230 5a4c58 9c9296 d6cfca f0ebe0 ffffff'.split(' '),
-  iris: '0b0c14 1c2b3c 3f6a80 7fb0b8 b8dcd8 e8fff8'.split(' '),
-  black: '050409 07060c 0b0911 120f18 1a1622 241e2c'.split(' '),
-  ink: '05060b 0b0e17 141a28 232d40 3d4c64 6d8098'.split(' '),
-  quilt: '06060b 0e0f18 191c2a 2b3144 48526a 7c8aa0'.split(' '),
-  madder: '0d0510 220a1a 451025 74182a a82f33 d2603f'.split(' '),
-  linen: '16131e 332f40 685f66 a5988a d8caab f8efd2'.split(' '),
-  boot: '08060b 140e16 261c22 41302f 6b5040 a07c5c'.split(' '),
-  glove: '08070d 13101a 251d28 40313a 66504c 967c66'.split(' '),
-  rope: '120d14 2b1c22 553a2c 8a6440 bd955c e6c78a'.split(' '),
-  brass2: '140b12 321a1c 6b401c ab7429 e2b252 fff0b4'.split(' '),
-  cord: '17050f 3a0a18 74101f b01f22 dc4530 f98c58'.split(' '),
-  nail: '080910 141826 2a3144 4c5668 8794a2 dce4e6'.split(' '),
-  hair: '11111c 262838 4c5064 868a98 c6c6c4 f8f4e4'.split(' '),
-  brow: '0f0d17 191621 262230 3a3442 544c58 746c74'.split(' '),
-  wood: '0c080f 1f1418 402719 6b452a 9a6e42 cfa468'.split(' '),
-  mark: '1e0a16 4a1a28 82303a b6564e d88468 f0b090'.split(' '),
+  skin: '2a1626 5e3548 a2686c dca18e f5d0b8 ffeddc'.split(' '),
+  white: '3a3044 7a6c7e c4bcc4 e6e2e2 f8f6f2 ffffff'.split(' '),
+  iris: '141c30 28425e 4a7c9a 7cb4c6 b4e0e4 ecffff'.split(' '),
+  black: '0a0610 0e0914 130c1a 1a1222 231a2c 2e2438'.split(' '),
+  ink: '05060c 0b0e19 151b2c 25304a 41516e 7387a4'.split(' '),
+  hide: '07060b 110f18 201d2a 383342 5e5768 9a92a2'.split(' '),
+  madder: '12050f 2a0a1a 540f24 8a1828 bc3032 e26a4a'.split(' '),
+  lining: '14121c 28242f 453f4a 6b626a 948a8c bcb4b0'.split(' '),
+  linen: '1c1826 403a4c 7c747e bab0a8 e8dece fffaec'.split(' '),
+  boot: '0a070c 191219 2e2229 4a3839 755a50 a98a72'.split(' '),
+  brass2: '160c12 38201c 70481e b0802c e6bc58 fff3bc'.split(' '),
+  cord: '1a050f 440b1a 84121f c02624 e8503a ff9a68'.split(' '),
+  nail: '090b14 171c2c 303a50 59677f 97a6b8 e8f0f6'.split(' '),
+  hair: '171a2b 353c58 66728f 9fabc2 d3dce8 fafdff'.split(' '),
+  cap: '12141f 262b40 4a5470 7885a0 aab6c8 dde5ee'.split(' '),
+  brow: '14121c 221f2c 343040 4b4658 6a6476 8e8898'.split(' '),
+  wood: '0c080f 21151a 412a20 6a472e 98704a c9a470'.split(' '),
+  mark: '240c18 541c2a 8a3a40 b45a54 d28274 ecb09c'.split(' '),
 }
 const vs = `#version 300 es
 in vec2 a;void main(){gl_Position=vec4(a,0,1);}`
 const fs = `#version 300 es
 precision highp float;precision highp int;precision highp sampler3D;precision highp usampler3D;
-uniform usampler3D V;uniform sampler2D ramp;uniform vec3 size,org;uniform vec2 res;uniform float vox,ppm,rot,flat_,t;uniform vec2 mid;out vec4 o;
+uniform usampler3D V;uniform sampler2D ramp;uniform vec3 size,org;uniform vec2 res;uniform float vox,ppm,rot,flat_,t;uniform vec2 mid;uniform ivec4 kind;out vec4 o;
 uvec4 at(ivec3 c){return any(lessThan(c,ivec3(0)))||any(greaterThanEqual(c,ivec3(size)))?uvec4(0):texelFetch(V,c,0);}
 vec3 oct(vec2 e){vec3 n=vec3(e,1.-abs(e.x)-abs(e.y));if(n.z<0.)n.xy=(1.-abs(n.yx))*vec2(n.x>=0.?1.:-1.,n.y>=0.?1.:-1.);return normalize(n);}
 float bay(ivec2 p){int x=p.x&3,y=p.y&3;int m[16]=int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5);return(float(m[y*4+x])+.5)/16.-.5;}
@@ -38,7 +38,7 @@ bool hit(ivec2 px,out ivec3 c){
   float z=org.z+(float(j)+.5)*vox/3.;vec2 v=vec2(s.x,(s.y-z*CE)/SE);v=vec2(ca*v.x+sa*v.y,-sa*v.x+ca*v.y);
   c=ivec3(ivec2(floor((v-org.xy)/vox)),k);if(at(c).r>0u)return true;}
  return false;}
-float shade(ivec3 c,vec3 L,vec3 N){float q=1./(vox*96.);vec3 p=vec3(c)+.5+N*(1.+2.2*q)+L*(1.+1.5*q);float s=1.;for(int i=0;i<44;i++){if(at(ivec3(floor(p))).r>0u){s=0.;break;}p+=L*1.35;}return s;}
+float shade(ivec3 c,vec3 L,vec3 N,bool skin){float q=1./(vox*96.);vec3 p=vec3(c)+.5+N*(1.2+3.*q)+L*(1.+1.5*q+(skin?.05/vox:0.));int h=0;for(int i=0;i<48;i++){if(at(ivec3(floor(p))).r>0u&&++h>(vox<.015?2:0))return 0.;p+=L*1.25;}return 1.;}
 void main(){ivec2 px=ivec2(gl_FragCoord.xy);ivec3 c;
  if(!hit(px,c)){ivec3 q;bool e=false;if(flat_<.5){vec2 s=(vec2(px)-mid)/ppm;vec2 g=s/vec2(1.,SE);float r=length(g)+max(0.,-g.y)*1.1;
    vec3 b=mix(vec3(.105,.075,.07),vec3(.035,.03,.04),clamp(r/1.25+bay(px)*.25,0.,1.));float ca=cos(rot),sa=sin(rot);vec2 v=vec2(ca*g.x+sa*g.y,-sa*g.x+ca*g.y);
@@ -48,21 +48,28 @@ void main(){ivec2 px=ivec2(gl_FragCoord.xy);ivec3 c;
  uvec4 d=at(c);vec4 e=vec4(d)/255.;float ao=float(texelFetch(V,c+ivec3(0,0,int(size.z)),0).r)/255.;
  vec3 n=oct((vec2(d.ba)-128.)/127.);float ca=cos(rot),sa=sin(rot);mat2 M=mat2(ca,-sa,sa,ca);mat2 I=mat2(ca,sa,-sa,ca);vec3 w=vec3(I*n.xy,n.z);
  vec3 view=normalize(vec3(0,-CE,SE));
- // 面の向きを粗くそろえ、光と影を面で切り替える
- w=normalize(mix(w,normalize(floor(w*2.6+.5)/2.6+1e-3),.55));
+ bool skin=int(d.r)>=kind.x&&int(d.r)<=kind.x+2,metal=int(d.r)==kind.y||int(d.r)==kind.z,hair=int(d.r)==kind.w;
+ // 薄い布は表裏が混ざるので、見えている側へ向きをそろえる
+ if(dot(w,view)<0.){w=-w;n=-n;}
+ // 面の向きを粗くそろえ、光と影を面で切り替える。肌は切り替えを1回だけにする
+ if(!skin)w=normalize(mix(w,normalize(floor(w*2.6+.5)/2.6+1e-3),.5));
  vec3 K=normalize(vec3(-.8,-.45,.62));
- float k=max(0.,dot(w,K))*shade(c,normalize(vec3(M*K.xy,K.z)),n);
- bool metal=d.r==12u||d.r==14u;float sp=metal?pow(max(0.,dot(w,normalize(K+view))),14.):0.;
- float tone=(float(d.g)-128.)/100.;
- float lit=smoothstep(.2,.42,k),hi=smoothstep(.66,.86,k);
- float l=.55+lit*1.9+hi*1.15+(ao-.5)*(.9+lit*.5)+tone*(.75+lit*.5)+sp*2.2;if(d.r==1u)l+=.55*(1.-lit);l=clamp(l+bay(px)*.08,0.,5.);
- vec3 col=texelFetch(ramp,ivec2(int(floor(l+.5)),int(d.r)-1),0).rgb;
- // 右奥からの冷たい光は縁だけに細く入れる
- ivec3 q;float dc=dot(vec3(c)*vec3(1),vec3(M*vec2(0,-CE),SE)),edge=0.;
- bool small=vox>.015;for(int i=0;i<(small?1:2);i++){ivec2 s=i==0?ivec2(1,0):ivec2(1,1);bool e=hit(px+s,q);if(!e||dc-dot(vec3(q),vec3(M*vec2(0,-CE),SE))>(d.r==1u?.2:.07)/vox)edge=1.;}
- if(edge>0.&&w.x>-.15)col=mix(col,vec3(.52,.68,.86),small?(lit>.5?0.:.5):lit>.5?.2:.72)*(d.r==1u?1.:.92);
- else if(hit(px+ivec2(0,1),q)&&dot(vec3(q),vec3(M*vec2(0,-CE),SE))-dc>.05/vox)col*=.55;
- o=vec4(col,1);}`
+ float k=max(0.,dot(w,K))*shade(c,normalize(vec3(M*K.xy,K.z)),n,skin),tone=(float(d.g)-128.)/100.,l;
+ float lit=smoothstep(.26,.36,k),hi=smoothstep(.7,.82,k);
+ if(skin)l=2.+lit*1.35+smoothstep(.8,.86,k)*.75+(ao-.7)*1.6+tone;
+ else{float sp=metal?pow(max(0.,dot(w,normalize(K+view))),14.):0.;l=.7+lit*1.85+hi*(metal?.5:1.1)+(ao-.5)*(.9+lit*.5)+tone*(.75+lit*.5)+sp*2.2;}
+ vec3 col=texelFetch(ramp,ivec2(int(floor(clamp(l,0.,5.)+.5)),int(d.r)-1),0).rgb;
+ // 背景へ抜ける右の縁だけに、弱い冷たい光を入れる
+ ivec3 q;float dc=dot(vec3(c),vec3(M*vec2(0,-CE),SE));bool small=vox>.015,rim=false;
+ if(!hit(px+ivec2(1,0),q)&&w.x>-.1&&!skin){rim=true;col=mix(col,vec3(.42,.54,.72),lit>.5?.12:small?.4:.5);}
+ else if(!skin&&hit(px+ivec2(0,1),q)&&dot(vec3(q),vec3(M*vec2(0,-CE),SE))-dc>.05/vox)col*=.6;
+ int r=int(d.r);o=vec4(col,rim||r>1&&r<5||r>15&&r!=17?.6:r>=kind.w-9&&r<kind.w-3?.75:.85);}`
+const fs2 = `#version 300 es
+precision highp float;uniform sampler2D im;out vec4 o;
+void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=texelFetch(im,p,0);
+ if(c.a>.7&&c.a<.9){vec4 n[8];int k=0,same=0;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++)if(x!=0||y!=0){n[k]=texelFetch(im,p+ivec2(x,y),0);if(distance(n[k].rgb,c.rgb)<.02)same++;k++;}
+  if(same<(c.a<.8?4:2)){int best=0;vec3 b=c.rgb;for(int i=0;i<8;i++){if(n[i].a>.9)continue;int m=0;for(int j=0;j<8;j++)if(distance(n[i].rgb,n[j].rgb)<.02)m++;if(m>best){best=m;b=n[i].rgb;}}if(best>2)c.rgb=b;}}
+ o=vec4(c.rgb,1);}`
 const mk = (t, s) => {
   const x = gl.createShader(t)
   gl.shaderSource(x, s)
@@ -73,11 +80,18 @@ const mk = (t, s) => {
 if (!gl)
   document.getElementById('msg').textContent =
     'この見本を動かすには、WebGL2に対応したブラウザが必要です。'
-const pg = gl.createProgram()
-gl.attachShader(pg, mk(gl.VERTEX_SHADER, vs))
-gl.attachShader(pg, mk(gl.FRAGMENT_SHADER, fs))
-gl.linkProgram(pg)
-gl.useProgram(pg)
+const link = (f) => {
+  const p = gl.createProgram()
+  gl.attachShader(p, mk(gl.VERTEX_SHADER, vs))
+  gl.attachShader(p, mk(gl.FRAGMENT_SHADER, f))
+  gl.bindAttribLocation(p, 0, 'a')
+  gl.linkProgram(p)
+  return p
+}
+const pg = link(fs),
+  clean = link(fs2),
+  mid = gl.createTexture(),
+  fb = gl.createFramebuffer()
 gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
 gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
 gl.enableVertexAttribArray(0)
@@ -147,6 +161,13 @@ function draw(w, h, ppm, rot, black = 0, cy = 0.5) {
   cv.width = w
   cv.height = h
   gl.viewport(0, 0, w, h)
+  gl.useProgram(pg)
+  gl.activeTexture(gl.TEXTURE2)
+  gl.bindTexture(gl.TEXTURE_2D, mid)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb)
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, mid, 0)
   gl.uniform1i(U('V'), 0)
   gl.uniform1i(U('ramp'), 1)
   gl.uniform3f(U('size'), J.w, J.h, J.z)
@@ -157,16 +178,21 @@ function draw(w, h, ppm, rot, black = 0, cy = 0.5) {
   gl.uniform1f(U('ppm'), ppm)
   gl.uniform1f(U('rot'), rot)
   gl.uniform1f(U('flat_'), black)
+  gl.uniform4i(U('kind'), ...['skin', 'brass2', 'nail', 'hair'].map((n) => J.ser.indexOf(n) + 1))
+  gl.drawArrays(gl.TRIANGLES, 0, 3)
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+  gl.useProgram(clean)
+  gl.uniform1i(gl.getUniformLocation(clean, 'im'), 2)
   gl.drawArrays(gl.TRIANGLES, 0, 3)
 }
 window.S = { load, draw }
 const q = (n) => document.getElementById(n)
-// 表示ごとの高さ、幅の上限、1mあたりの画素数、足元の位置
+// 表示ごとの高さ、幅の下限と上限、1mあたりの画素数、足元の位置
 const VIEW = {
-  big: [360, 420, 144, 0.19],
-  face: [250, 300, 300, -1.28],
-  game: [150, 260, 48, 0.2],
-  dark: [150, 260, 48, 0.2],
+  big: [380, 264, 440, 144, 0.155],
+  face: [268, 210, 300, 300, -1.24],
+  game: [160, 108, 260, 48, 0.19],
+  dark: [160, 108, 260, 48, 0.19],
 }
 async function boot() {
   if (!q('bar')) {
@@ -184,11 +210,14 @@ async function boot() {
   const paint = () => {
     const w = innerWidth,
       h = innerHeight,
-      [H, side, ppm, cy] = VIEW[mode],
-      z = Math.max(1, Math.floor((h * devicePixelRatio) / H)),
+      [H, least, side, ppm, cy] = VIEW[mode],
+      z = Math.max(
+        1,
+        Math.floor(Math.min((h * devicePixelRatio) / H, (w * devicePixelRatio) / least)),
+      ),
       W = Math.min(side, Math.ceil((w * devicePixelRatio) / z)),
       s = z / devicePixelRatio
-    draw(W, H, mode === 'big' ? Math.min(ppm, W * 0.62) : ppm, rot, mode === 'dark' ? 1 : 0, cy)
+    draw(W, H, ppm, rot, mode === 'dark' ? 1 : 0, cy)
     cv.style.width = W * s + 'px'
     cv.style.height = H * s + 'px'
     document.body.style.background = mode === 'dark' ? '#9e9485' : '#09080a'

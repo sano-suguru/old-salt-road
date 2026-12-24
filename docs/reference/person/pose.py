@@ -27,7 +27,7 @@ def foot(a,s,to): aim(a,'foot.'+s,'toe3-1.'+s,to)
 def person(kind):
     T={}
     if kind==0: o,a=human({'gender':1,'age':.62,'muscle':.8,'weight':.42,'proportions':.8,'height':.72},{'head-square':.45,'chin-jaw-drop-incr':.3,'chin-width-incr':.45,'forehead-nubian-incr':0,'nose-hump-incr':.5,'*cheek-bones-incr':.7,'*cheek-volume-decr':.7,'eyebrows-angle-down':.7,'eyebrows-trans-down':.6,'*eye-height2-decr':.5})
-    if kind==1: o,a=human({'gender':.0,'age':.45,'muscle':.6,'weight':.3,'proportions':1.0,'height':.66,'cupsize':.38,'firmness':.8,'race':{'asian':.5,'caucasian':.5,'african':0.0}},{'*eye-scale-incr':.65,'*cheek-volume-decr':.25,'*cheek-bones-incr':.25,'chin-width-decr':.9,'chin-height-decr':.15,'nose-width1-decr':.5,'nose-scale-horiz-decr':.5,'nose-hump-decr':.6,'nose-scale-vert-decr':.25,'mouth-scale-horiz-decr':.45,'head-scale-horiz-decr':.35,'neck-scale-vert-incr':.6,'neck-scale-horiz-decr':.3})
+    if kind==1: o,a=human({'gender':.0,'age':.44,'muscle':.6,'weight':.3,'proportions':1.0,'height':.68,'cupsize':.36,'firmness':.8,'race':{'asian':.5,'caucasian':.5,'african':0.0}},{'*cheek-bones-decr':.2,'chin-width-decr':.9,'nose-width1-decr':.6,'nose-scale-horiz-decr':.6,'nose-hump-decr':.6,'nose-scale-depth-decr':.35,'mouth-scale-horiz-decr':.5,'mouth-scale-depth-decr':.4,'head-scale-horiz-decr':.3,'neck-scale-vert-incr':.7,'neck-scale-horiz-decr':.45,'measure-waist-circ-decr':.35,'measure-shoulder-dist-incr':.3,'measure-lowerleg-height-incr':.35,'measure-upperleg-height-incr':.2,'measure-lowerarm-length-incr':.2})
     if kind==2: o,a=human({'gender':.5,'age':.5,'muscle':.55,'weight':.28,'proportions':.9,'height':.7,'cupsize':.05},{'*cheek-bones-incr':.8,'*cheek-volume-decr':.8,'eyebrows-angle-down':.3,'*eye-height2-decr':.3})
     b=a.pose.bones
     for x in b: x.rotation_mode='QUATERNION'
@@ -38,15 +38,16 @@ def person(kind):
         spine(a,9,-5,12);turn(a,'clavicle.R',(0,1,0),8);look(a,16,12,-4)
         sh=b['upperarm01.R'].head;reach(a,'wrist.R','upperarm01.R','lowerarm01.R',sh+V((-.10,-.30,-.06)),(-.6,.1,-1));sl=b['upperarm01.L'].head;reach(a,'wrist.L','upperarm01.L','lowerarm01.L',sl+V((.17,-.12,-.48)),(.7,.8,0))
     if kind==1:
-        turn(a,'root',(0,0,1),20);turn(a,'root',(0,1,0),-7)
-        reach(a,'foot.L','upperleg01.L','lowerleg01.L',(.23,-.2,G+.01),(.5,-1,0));reach(a,'foot.R','upperleg01.R','lowerleg01.R',(-.12,.13,G),(-.4,-1,0));foot(a,'L',(.5,-1,-.55));foot(a,'R',(-.55,-1,-.55))
-        spine(a,0,12,-14);turn(a,'clavicle.R',(0,1,0),5);look(a,-16,-9,5)
-        sh=b['upperarm01.R'].head;reach(a,'wrist.R','upperarm01.R','lowerarm01.R',sh+V((-.2,-.3,-.04)),(-1,.1,-.9));sl=b['upperarm01.L'].head;reach(a,'wrist.L','upperarm01.L','lowerarm01.L',sl+V((.2,-.16,-.4)),(1,.6,0.1))
+        # 右脚に体重を乗せ、腰と肩を逆へ傾ける
+        turn(a,'root',(0,0,1),16);turn(a,'root',(0,1,0),-8)
+        reach(a,'foot.L','upperleg01.L','lowerleg01.L',(.2,-.27,G+.01),(.35,-1,0));reach(a,'foot.R','upperleg01.R','lowerleg01.R',(-.13,.1,G),(-.35,-1,0));foot(a,'L',(.4,-1,-.55));foot(a,'R',(-.6,-1,-.55))
+        spine(a,-3,15,-12);turn(a,'clavicle.R',(0,1,0),6);look(a,-12,-12,4)
+        sh=b['upperarm01.R'].head;reach(a,'wrist.R','upperarm01.R','lowerarm01.R',sh+V((-.33,-.24,-.03)),(-.7,.3,-1));sl=b['upperarm01.L'].head;reach(a,'wrist.L','upperarm01.L','lowerarm01.L',sl+V((.25,-.17,-.4)),(.8,1,0))
     if kind==2:
         turn(a,'root',(0,0,1),-14);turn(a,'root',(0,1,0),4)
         reach(a,'foot.L','upperleg01.L','lowerleg01.L',(.13,-.1,G),(.3,-1,0));reach(a,'foot.R','upperleg01.R','lowerleg01.R',(-.13,.1,G),(-.6,-1,0));foot(a,'L',(.25,-1,-.55));foot(a,'R',(-.6,-.9,-.55))
         spine(a,7,-4,6);look(a,20,13,8)
         c=b['spine02'].head;reach(a,'wrist.R','upperarm01.R','lowerarm01.R',c+V((-.06,-.32,-.06)),(-1,.1,-.5));reach(a,'wrist.L','upperarm01.L','lowerarm01.L',c+V((.05,-.32,.0)),(1,.2,-.5))
     for s in 'LR': fist(a,s)
-    if kind==1: b['head'].scale=(.92,.92,.92);b['foot.L'].scale=b['foot.R'].scale=(.84,.84,.84);bpy.context.view_layer.update()
+    if kind==1: b['head'].scale=(.96,.96,.96);b['foot.L'].scale=b['foot.R'].scale=(.84,.84,.84);bpy.context.view_layer.update()
     return o,a

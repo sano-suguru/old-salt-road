@@ -24,6 +24,8 @@ def sample(VX,lo,tag,dens):
         r=me.attributes.get('rest');z=np.zeros((len(I),3))
         if r: q=np.empty(len(me.vertices)*3,'f');r.data.foreach_get('vector',q);z=ip(q.reshape(-1,3))
         RR.append(z);e.to_mesh_clear()
-    k=np.concatenate(PP)[:,2]>zk;c3=lambda x,t:np.concatenate(x)[k].astype(t)
-    np.savez(sys.argv[2]+f'/pt{K}{tag}.npz',p=c3(PP,'f'),n=c3(NN,'f'),m=c3(MM,'i'),r=c3(RR,'f'),names=np.array(names),E0=E0,H=H,hip=float(b['upperleg01.L'].head.z),neck=float(b['neck01'].head.z),lip=np.mean([R[i] for i in B.W['lips']],0));log('points',tag,int(k.sum()),names)
+    P_=np.concatenate(PP);k=P_[:,2]>zk
+    if tag: k&=np.hypot(P_[:,0]-b['neck01'].head.x,P_[:,1]-b['neck01'].head.y)<np.where(P_[:,2]>b['head'].head.z,.435,.31)  # 胸像では武器と前腕を外す
+    c3=lambda x,t:np.concatenate(x)[k].astype(t)
+    np.savez(sys.argv[2]+f'/pt{K}{tag}.npz',p=c3(PP,'f'),n=c3(NN,'f'),m=c3(MM,'i'),r=c3(RR,'f'),names=np.array(names),E0=E0,H=H,hip=float(b['upperleg01.L'].head.z),neck=float(b['neck01'].head.z),Q=np.array(Q.to_3x3()),lip=np.mean([R[i] for i in B.W['lips']],0));log('points',tag,int(k.sum()),names)
 sample(1/144,-1,'',10);sample(1/300,.74,'f',6)
