@@ -242,7 +242,7 @@ index 3e33151..01fdb8a 100644
        layers.push({ field: scalp, ink: strands })
        layers.push({ field: locksField(-0.06), ink: strands })
 diff --git a/src/view/figures.ts b/src/view/figures.ts
-index fb95261..da92b0c 100644
+index fb95261..67bfa6c 100644
 --- a/src/view/figures.ts
 +++ b/src/view/figures.ts
 @@ -1,3 +1,5 @@
@@ -278,7 +278,7 @@ index fb95261..da92b0c 100644
    const size = look.size
    const dress: Dress = {
      ...look.dress,
-@@ -884,6 +893,28 @@ export function figure(
+@@ -884,6 +893,31 @@ export function figure(
      pose.spine = [pose.spine[0] - 0.4 * s.hurt, pose.spine[1] + 0.2 * s.hurt, pose.spine[2]]
      pose.neck = [pose.neck[0] + 0.5 * s.hurt, pose.neck[1], pose.neck[2]]
    }
@@ -292,6 +292,9 @@ index fb95261..da92b0c 100644
 +      pose.elbows[1] = [0.05, 0.6, -0.8]
 +      pose.grip[1] = true
 +    }
++    // 左の肘を外と後ろへ引き、腕と胴の間を空ける。
++    pose.hands[0] = [pose.hands[0][0], pose.hands[0][1] - 0.05, pose.hands[0][2] + 0.03]
++    pose.elbows[0] = [-0.9, -1.2, -0.1]
 +    if (!a.moving && !a.crouch) {
 +      // 片脚に重みを乗せ、反対の脚を前へ流して立つ。
 +      pose.hips = [pose.hips[0], pose.hips[1] + 0.035, pose.hips[2] - 0.012]
@@ -307,7 +310,7 @@ index fb95261..da92b0c 100644
    const root = frame(x, y, base, heading, 0, 0, size)
    const placed = assemble(p, look.build, dress, root, pose)
    look.extras?.(p, placed, dress, a, s)
-@@ -925,7 +956,7 @@ export function figure(
+@@ -925,7 +959,7 @@ export function figure(
        else p.rod(hand[0], hand[1], z + 0.02, 0, 0, 0.05 + off.wear * 0.04, 0.045, 0xb9a878)
      } else if (off.item === 'shield' || off.item === 'buckler')
        p.volumes.put(
@@ -316,7 +319,7 @@ index fb95261..da92b0c 100644
          chain(frame(...hand, heading, 0, 0, size), frame(0, 0, 0, raised ? -0.1 : -1.0)),
        )
    }
-@@ -950,10 +981,11 @@ function between(a: Pose, b: Pose, t: number): Pose {
+@@ -950,10 +984,11 @@ function between(a: Pose, b: Pose, t: number): Pose {
    }
  }
  
@@ -329,7 +332,7 @@ index fb95261..da92b0c 100644
      p.volumes.put(
        packModel(big),
        chain(placed.torso, big ? frame(-0.1, 0, -0.03) : frame(-0.07, -0.13, -0.16)),
-@@ -964,7 +996,7 @@ function carryOnBack(p: Paint, a: Player, placed: Placed, nocked: boolean) {
+@@ -964,7 +999,7 @@ function carryOnBack(p: Paint, a: Player, placed: Placed, nocked: boolean) {
      const id = back.item
      if (id === 'shield' || id === 'buckler')
        p.volumes.put(
@@ -340,10 +343,10 @@ index fb95261..da92b0c 100644
      else if (id === 'bow' || id === 'longbow') {
 diff --git a/src/view/knight.ts b/src/view/knight.ts
 new file mode 100644
-index 0000000..0424e80
+index 0000000..762d9e6
 --- /dev/null
 +++ b/src/view/knight.ts
-@@ -0,0 +1,379 @@
+@@ -0,0 +1,417 @@
 +import { flesh, grain, hair, joints, tint, type Build } from './anatomy'
 +import {
 +  ball,
@@ -391,7 +394,14 @@ index 0000000..0424e80
 +    ],
 +    2.35,
 +  )
-+  const body = join(0.05, trunk, limb(0, -0.15 * w, 0.338, 0, 0.15 * w, 0.338, 0.05))
++  const body = join(
++    0.05,
++    trunk,
++    limb(0, -0.15 * w, 0.338, 0, 0.15 * w, 0.338, 0.05),
++    // 胸当ての内側の胸。えぐった縁で胸当てと段差ができないようにする。
++    ball(0.056, 0.056, 0.236, 0.066),
++    ball(0.056, -0.056, 0.236, 0.066),
++  )
 +  // 胸当ては左右の丸みを中央の稜でつなぎ、裾を腰へ絞る。
 +  const ribs = lathe([
 +    [0.08, 0.078 * t, 0.092 * w],
@@ -407,7 +417,16 @@ index 0000000..0424e80
 +    ball(0.06, -0.056, 0.236, 0.074, 0.074, 0.074),
 +  )
 +  const edge = (y: number) => 0.1 + Math.min(1, Math.abs(y) / 0.12) * 0.05
-+  const cuirass = within(shell, (_x, y, z) => Math.max(edge(y) - z, z - 0.385))
++  // 腕の付け根に沿って脇をえぐる。胸の前は覆ったまま、脇から後ろの肌を見せる。
++  const armhole = join(
++    0.02,
++    ball(-0.008, -0.18 * w, 0.275, 0.108, 0.088, 0.142),
++    ball(-0.008, 0.18 * w, 0.275, 0.108, 0.088, 0.142),
++  )
++  const cuirass = carved(
++    within(shell, (_x, y, z) => Math.max(edge(y) - z, z - 0.385)),
++    armhole,
++  )
 +  return sculpt(
 +    grain,
 +    [-0.27, -0.29, -0.13],
@@ -416,7 +435,7 @@ index 0000000..0424e80
 +      {
 +        field: body,
 +        ink: (x, y, z) =>
-+          z > 0.4
++          z > 0.4 || armhole(x, y, z) < 0.012
 +            ? flesh(b)(x, y, z, 0)
 +            : z < 0.065 && y > 0.045
 +              ? flesh(b)(x, y, z, 0)
@@ -426,14 +445,17 @@ index 0000000..0424e80
 +      {
 +        field: cuirass,
 +        ink: (x, y, z) =>
-+          z < edge(y) + 0.022
++          z < edge(y) + 0.022 || armhole(x, y, z) < 0.008
 +            ? brass(0.95)
 +            : x > 0 && Math.abs(y) < 0.011
 +              ? metal(b, 1.35)
 +              : worn(b)(x, y, z, 0),
 +      },
 +      {
-+        field: within(swell(body, 0.026), (_x, _y, z) => Math.max(0.375 - z, z - 0.43)),
++        // 首当ては首の根元だけに置き、肩当てとの間を空ける。
++        field: within(swell(body, 0.024), (_x, y, z) =>
++          Math.max(0.372 - z, z - 0.43, Math.abs(y) - 0.082),
++        ),
 +        ink: (_x, _y, z) => metal(b, z > 0.41 ? 1.2 : 0.75),
 +      },
 +    ],
@@ -526,43 +548,62 @@ index 0000000..0424e80
 +export function upperArm(b: Build, side: number): Volume {
 +  const n = joints.upper
 +  const arm = limb(0, 0, 0, 0, 0, -n, 0.046 * b.limb, 0.036 * b.limb)
-+  const lame = (z: number, r: number): Field =>
-+    carved(ball(0, 0.012 * side, z, r, r * 0.95, r * 0.82), slab(0, 0, z - 0.11, 0.2, 0.2, 0.09))
-+  // 肩当ての下から垂れる黒い革の舌。
++  // 肩当ては重ねた3枚の板。上の板の裾を下の板より張り出させ、段の下に影を作る。
++  const plate = (low: number, high: number, wide: number, narrow: number): Field => {
++    const cone = lathe([
++      [low, wide * 0.94, wide],
++      [high, narrow * 0.94, narrow],
++    ])
++    return within(
++      (x, y, z) => cone(x, y - 0.022 * side, z),
++      (_x, y) => -0.034 - y * side,
++    )
++  }
++  // 黒い革の舌は外側だけに短く残し、内側の二の腕と脇を見せる。
 +  const petals = within(
 +    lathe([
-+      [-0.2, 0.082, 0.082],
-+      [-0.02, 0.066, 0.066],
++      [-0.17, 0.078, 0.078],
++      [-0.03, 0.066, 0.066],
 +    ]),
-+    (_x, _y, z) => -0.2 - z,
++    (_x, y, z) => Math.max(-0.16 - z, z + 0.03, 0.022 - y * side),
 +  )
++  const rim = (low: number, high: number, base: number): Ink => {
++    const face = worn(b, base)
++    return (x, y, z) =>
++      z < low + 0.014
++        ? low < -0.1
++          ? brass(1)
++          : metal(b, 1.25)
++        : z > high - 0.036
++          ? metal(b, 0.4)
++          : face(x, y, z, 0)
++  }
 +  return sculpt(
 +    grain,
-+    [-0.12, -0.12, -n - 0.07],
-+    [0.12, 0.12, 0.1],
++    [-0.13, -0.15, -n - 0.07],
++    [0.13, 0.15, 0.12],
 +    [
 +      { field: arm, ink: flesh(b) },
-+      { field: swell(arm, 0.008), ink: (_x, _y, z) => (z < -0.17 ? wool(0.9) : 0) },
++      { field: swell(arm, 0.008), ink: (_x, _y, z) => (z < -0.165 ? wool(0.9) : 0) },
 +      {
 +        field: petals,
 +        ink: (x, y, z) => {
 +          const a = Math.atan2(y, x) * 1.6
 +          const u = a - Math.floor(a) - 0.5
-+          if (Math.abs(u) > 0.4 || z < -0.2 + u * u * 0.22) return 0
-+          return z < -0.165 && Math.abs(u) < 0.14
-+            ? brass(1.1)
-+            : wool(Math.abs(u) < 0.22 ? 1.35 : 0.85)
++          if (Math.abs(u) > 0.4 || z < -0.16 + u * u * 0.2) return 0
++          return wool(Math.abs(u) < 0.22 ? 1.35 : 0.85)
 +        },
 +      },
++      { field: plate(-0.118, -0.05, 0.088, 0.07), ink: rim(-0.118, -0.05, 0.86) },
++      { field: plate(-0.066, 0.004, 0.096, 0.072), ink: rim(-0.066, 0.004, 0.96) },
 +      {
-+        field: lame(-0.045, 0.092),
-+        ink: (x, y, z) => (z < -0.052 ? brass(0.85) : worn(b, 0.72)(x, y, z, 0)),
++        field: join(
++          0.02,
++          plate(-0.012, 0.03, 0.1, 0.07),
++          ball(0, 0.012 * side, 0.03, 0.062, 0.056, 0.036),
++        ),
++        ink: rim(-0.012, 1, 1.08),
 +      },
-+      {
-+        field: lame(-0.008, 0.09),
-+        ink: (x, y, z) => (z < -0.018 ? metal(b, 0.55) : worn(b, 0.95)(x, y, z, 0)),
-+      },
-+      { field: lame(0.018, 0.08), ink: worn(b, 1.12) },
 +    ],
 +  )
 +}
