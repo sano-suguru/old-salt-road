@@ -127,7 +127,7 @@ export function advanceDead(g: Game) {
     if (a.pyre && g.tick % 20 === 0) contact(g, 'smoke', a, 0.4, 0)
     if ((a.vigil ?? a.pyre)! > g.time) {
       // 歩いてきた死者が、体の上の灯を踏み消す。
-      if (a.vigil && g.tick % 15 === 0) {
+      if (a.vigil && !a.laid && g.tick % 15 === 0) {
         const wet = g.weather === '雨' && a.floor === 0 && !inside(g, a)
         if (wet || g.actors.some((b) => b.hp > 0 && human(b) && distance(a, b) < 0.8)) {
           delete a.vigil

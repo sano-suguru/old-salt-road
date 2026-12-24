@@ -449,8 +449,9 @@ void main(){
  vec3 lit=sunColor*day+skyColor*dim*(.62+.38*n.z)*(1.-.35*walk);
  vec3 spark=sunColor*day*b.a*.5*step(.93,dot(n,normalize(sunDir+toEye)));
  float r=distance(p.xy,eye.xy);
- // 灯りのない夜と昼の屋内は、慣れた目で足元の数mだけが分かる。
- lit+=mix(night.rgb,max(night.rgb,vec3(.64,.68,.8)),cover)*smoothstep(8.,3.,r)*(.6+.4*n.z);
+ // 灯りのない夜は、慣れた目で足元の数mだけが分かる。昼の屋内は窓の明かりで部屋の奥まで分かる。
+ float noon=min(1.,skyColor.g*1.9);
+ lit+=mix(night.rgb,max(night.rgb,vec3(.64,.68,.8)),cover)*smoothstep(8.+5.*noon,3.,r)*(.6+.4*n.z);
  for(int i=0;i<lampCount;i++){
   vec3 d=lamps[i].xyz-p;
   float power=beam(i,-d);
@@ -467,7 +468,7 @@ void main(){
  // 視界の外では、一度見た地形だけを冷たく暗い輪郭で残す。
  float grey=dot(tile.rgb,vec3(.35,.5,.15));
  float familiar=known(p,open);
- vec3 past=grey*mix(vec3(.36,.4,.46),vec3(.43,.42,.41),min(1.,skyColor.g*1.9))*(.3+.7*max(n.z,.3+.35*max(0.,-n.x+n.y)))*(.08+.92*familiar)*(.58+2.1*skyColor.g);
+ vec3 past=grey*mix(vec3(.36,.4,.46),vec3(.43,.42,.41),noon)*(.3+.7*max(n.z,.3+.35*max(0.,-n.x+n.y)))*(.08+.92*familiar)*(.58+2.1*skyColor.g*open);
  // 昼の屋外では、まだ見ていない先も黒い穴にせず、煤の靄に沈める。
  past+=eye.w*fogColor*(.36+.6*grey*open)*mix(.5,1.,open)*(1.-familiar);
  outputColor=vec4(mix(past,c,view),1.);

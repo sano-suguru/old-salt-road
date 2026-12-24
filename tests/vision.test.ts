@@ -127,6 +127,16 @@ it('隙間へ目を寄せると、戸から離れて立つ時より広く中を�
   expect(seen({ x: 100.9, y: 100.56, angle: 0 })).toBeGreaterThan(standing + 2)
 })
 
+const peering = (hour: number) => {
+  const { g, vision } = scene(hour)
+  g.houses = [{ id: 'hut', name: '農家', x: 105, y: 100, floor: 0, w: 8, h: 6 }]
+  return [5, 7, 8.5].map((d) => vision.sees(g, { x: at.x + d, y: at.y, floor: 0 }))
+}
+it('昼に外から覗くと部屋の奥の相手まで見え、夜は近くの相手しか見えない', () => {
+  expect(peering(12)).toEqual([true, true, true])
+  expect(peering(23)).toEqual([true, false, false])
+})
+
 it('通りから見ただけの家は、屋根だけを覚え、中の間取りを覚えない', () => {
   const g = start(
     {

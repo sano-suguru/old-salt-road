@@ -363,6 +363,41 @@ describe('戸と窓', () => {
       1,
     )
   })
+  test('破れた窓の両脇に二体が並んでも、一体ずつ中へ入る', () => {
+    const stuck: string[] = []
+    for (const [u, v] of [
+      [0.31, -0.49],
+      [0.4, -0.4],
+      [0.49, -0.31],
+      [0.45, -0.45],
+      [0.3, -0.3],
+    ] as const) {
+      const land = hut()
+      // 農家の窓と同じ、一人がやっと通る幅にする。
+      for (const p of land.props)
+        if (p.id === 'w1' || p.id === 'w2')
+          Object.assign(p, { w: 0.22, h: 2.5, y: p.y + (p.id === 'w1' ? 0.25 : -0.25) })
+      const pane = land.props.find((p) => p.id === 'window')!
+      Object.assign(pane, { h: 1, w: 0.22, hp: 0 })
+      const g = begin(22 * 3600, land)
+      const out = Math.sign(pane.x - field.x)
+      const at = (d: number, off: number) => ({ x: pane.x + out * d, y: pane.y + off, floor: 0 })
+      Object.assign(g.player, at(-3, 1))
+      g.actors.push(dead('s-1', at(0.42, u)), dead('s-2', at(0.43, v)), dead('s-3', at(1.3, 0)))
+      for (const a of g.actors) a.angle = Math.atan2(0, -out)
+      let entered = 0
+      for (let i = 0; i < 300; i++) {
+        g.player.hp = 100
+        step(g, idle(g))
+        entered = Math.max(
+          entered,
+          g.actors.filter((a) => a.hp > 0 && inside(g, a)?.id === 'hut').length,
+        )
+      }
+      if (entered < 2) stuck.push(u + ',' + v + ':' + entered)
+    }
+    expect(stuck).toEqual([])
+  })
 })
 
 describe('起き上がりと弔い', () => {

@@ -24,7 +24,7 @@ import { building } from './country'
 import { jet } from './cistern'
 import { cutHut, opening } from './cut'
 import { raiseFaces, raiseLand } from './elevation'
-import { feet, figure } from './figures'
+import { feet, figure, wakefire } from './figures'
 import { freight } from './freight'
 import { foundry } from './furnace'
 import { Loads } from './goods'
@@ -339,6 +339,14 @@ export function compose(draw: (frame: Frame) => void) {
       (b) => ajar(g, b),
       spy?.id === player.peek ? spy : undefined,
     )
+    // 遺体の炎も、近くの相手を照らす灯りとして数える。
+    for (const a of g.actors) {
+      if (a.hp > 0 || (!a.vigil && !a.pyre) || distance(a, eye) > radius) continue
+      if (!c.reveal && !vision.glows(a)) continue
+      const from = p.count
+      wakefire(p, g, a)
+      if (p.hills) raiseFaces(p, from)
+    }
     vision.illuminate(p.lamps, p.hues, p.used)
     air.cover = { homes, visible, player, cut, over: air }
     const actorStart = p.count

@@ -113,6 +113,24 @@ test('14mを42tickで降下。着地前の保存からも一撃で止まり90tic
     expect(w.z).toBeGreaterThan(0)
   }
 })
+test('真上にいる相手へも、途中の姿が見える速さで降りる', () => {
+  const g = setup(1480.5, 363.5)
+  const a = actor(g)
+  g.actors = [a]
+  until(g, () => !!a.windup)
+  Object.assign(g.player, pos(a))
+  a.target = pos(g.player)
+  a.combat!.dash = 0.2
+  advance(g, 48)
+  const heights = [a.z!]
+  while (a.z! > 0 && heights.length < 60) {
+    advance(g, 1)
+    heights.push(a.z!)
+  }
+  expect(heights.length).toBeGreaterThan(12)
+  expect(Math.max(...heights.slice(1).map((z, i) => heights[i]! - z))).toBeLessThanOrEqual(0.41)
+  expect(a.cooldown).toBe(90)
+})
 test('接触の1 tick前に飛行敵を倒すと急降下を回避でき、同一 tick では相打ちになる', () => {
   const g = setup(1480.5, 363.5)
   actor(g).hp = 32

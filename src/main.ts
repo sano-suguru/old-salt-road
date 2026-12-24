@@ -254,7 +254,7 @@ function pause() {
         keyName('KeyM') +
         ' 地図　' +
         keyName('KeyV') +
-        ' 戸や窓から覗く',
+        '\u00a0戸や窓から覗く',
     ),
     element(
       'p',

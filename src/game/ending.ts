@@ -26,7 +26,7 @@ export function feedFurnace(g: Game) {
 }
 export function farewell(g: Game, a: Actor) {
   a.laid = 'candle'
-  delete a.vigil
+  a.vigil = g.time + 3600
   delete a.pyre
   settle(g, { choice: 'person', name: a.was ?? a.name })
   sound(g, a, '灯がともる', 3)

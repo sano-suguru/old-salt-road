@@ -210,15 +210,25 @@ function divert(g: Game, a: Actor, f: Flight) {
   }
   return false
 }
+const plunge = 0.4
 function dive(g: Game, a: Actor, f: Flight, targets: Target[], hit: Strike) {
   const c = a.combat!,
     wyvern = a.name === 'ワイバーン'
   const remaining = c.dash!,
     r = radius(a)
-  const move = Math.min(remaining, (wyvern ? 10 : 6) / 30)
+  // 真上から降りる時も、羽ばたきで追える速さより速くは落ちない。
+  const drop = Math.min(1, plunge / a.z!)
+  const move = Math.min(remaining * drop, (wyvern ? 10 : 6) / 30)
   const end = forward(a, a.angle, move)
   const z = a.z!,
-    z1 = remaining <= move + 1e-8 ? 0 : z * (1 - move / remaining)
+    z1 =
+      remaining > 1e-8
+        ? remaining <= move + 1e-8
+          ? 0
+          : z * (1 - move / remaining)
+        : drop < 1
+          ? z - plunge
+          : 0
   const wall = obstruction(g, a, end, z, z1, r)
   let first = wall
   let victim: Target | undefined

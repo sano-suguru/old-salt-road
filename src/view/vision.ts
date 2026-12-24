@@ -16,6 +16,8 @@ export type Sight = { arc: number; range: number }
 // 夜目の届く範囲と、灯りに照らされて見える範囲は別に扱う。
 export const darkRange = 6
 export const dayRange = 14.5
+// 昼に外から覗く屋内は、窓の明かりで部屋の奥まで分かる。
+const roomRange = 10
 
 type Glimpse = { value: number; time: number }
 export class Vision {
@@ -173,8 +175,9 @@ export class Vision {
       !this.clear(dx - sx, dy - sy, 0.1)
     )
       return false
-    const dark = this.floor < 0 || sun(g.time) < 0.5 || (!!inside(g, p) && !inside(g, g.player))
-    return !dark || r < darkRange || this.lit(g, p)
+    const night = this.floor < 0 || sun(g.time) < 0.5
+    if (!night && (r < roomRange || !inside(g, p) || !!inside(g, g.player))) return true
+    return r < darkRange || this.lit(g, p)
   }
   // 自ら光る物は、間に遮る物がなければ、向いていない側でも遠くから見える。
   glows(p: Pos) {

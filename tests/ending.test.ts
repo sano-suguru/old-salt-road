@@ -86,6 +86,11 @@ test('名前の残る遺体を見送ると起き上がらず、自分にとも�
   wait(g, 241)
   expect(g.ending).toMatchObject({ choice: 'person', name: 'ティルの母' })
   expect(mother.laid).toBe('candle')
+  // 結末の文章のとおり、灯は揺れずに一時間ともる。
+  Object.assign(g.player, { x: mother.x + 0.4, y: mother.y })
+  g.weather = '雨'
+  wait(g, 60)
+  expect(mother.vigil).toBeGreaterThan(g.time)
 
   const other = reached().g
   const bed = visit(other, 'under-D-n2')
