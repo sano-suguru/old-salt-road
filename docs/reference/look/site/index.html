@@ -6,7 +6,7 @@
     <title>見た目の見本 肋骨の都</title>
     <meta
       name="claude:search"
-      content="廃墟になった中世風の街の路地を歩ける、ドット絵のダークファンタジーの見た目見本。昼・夕・夜、敵の数、家の1階と2階を切り替え、キーボードや指で主人公を動かし、槌を振る。暗い青と橙と青緑の光、巨大な肋骨、歩く鐘楼が出る見下ろし型のホラーゲーム画面。"
+      content="死んだ神の骨に貫かれた中世風の廃都を歩ける、ドット絵のダークファンタジーの見た目見本。血の儀式の円、獣の頭骨をかぶった信徒、吊られた遺体が出る残酷な表現のあるホラー。主人公の姿を男・女・中性の3つから選び、昼・夕・夜、敵の数、家の1階と2階を切り替えて歩く。"
     />
     <style>
       html,
@@ -53,14 +53,14 @@
       }
       .g {
         display: flex;
-        border: 1px solid #4a4660;
+        border: 1px solid #55403a;
         border-radius: 6px;
         overflow: hidden;
       }
       button {
         appearance: none;
         border: 0;
-        background: #14131dcc;
+        background: #140f10d9;
         color: #cfc8ba;
         font: inherit;
         padding: 7px 12px;
@@ -68,15 +68,84 @@
         cursor: pointer;
       }
       button + button {
-        border-left: 1px solid #4a4660;
+        border-left: 1px solid #55403a;
       }
       button[aria-pressed='true'] {
-        background: #c98a45;
-        color: #17121a;
+        background: #a5342a;
+        color: #fff0de;
       }
       button:focus-visible {
-        outline: 2px solid #6fe6d4;
+        outline: 2px solid #e8c890;
         outline-offset: -2px;
+      }
+      #pick {
+        position: fixed;
+        inset: 0;
+        overflow: auto;
+        display: grid;
+        align-content: center;
+        justify-items: center;
+        gap: 14px;
+        padding: 20px 12px;
+        box-sizing: border-box;
+        text-align: center;
+        background:
+          radial-gradient(60% 55% at 50% 62%, #5a1216cc, #0000 70%),
+          radial-gradient(90% 90% at 50% 40%, #1c1518, #070608 80%);
+      }
+      #pick[hidden] {
+        display: none;
+      }
+      #pick h1 {
+        margin: 0;
+        font:
+          600 clamp(24px, 4vw, 38px)/1.2 'Hiragino Mincho ProN',
+          'Yu Mincho',
+          'Noto Serif JP',
+          serif;
+        letter-spacing: 0.12em;
+        color: #e4d8c2;
+      }
+      #pick p {
+        margin: 0;
+        color: #b5a894;
+      }
+      #cards {
+        display: flex;
+        justify-content: center;
+        gap: 6px;
+        width: 100%;
+      }
+      #cards button {
+        flex: 0 1 320px;
+        min-width: 0;
+        padding: 0 0 12px;
+        border: 1px solid #0000;
+        background: none;
+        color: #cdbfa8;
+        font-size: 17px;
+      }
+      #cards img {
+        display: block;
+        max-width: 100%;
+        height: 66vh;
+        max-height: calc(32vw * 330 / 178);
+        margin: 0 auto;
+        aspect-ratio: 178 / 330;
+        object-fit: cover;
+        image-rendering: pixelated;
+        filter: brightness(0.86);
+      }
+      #cards button:hover img,
+      #cards button:focus-visible img {
+        filter: none;
+      }
+      #cards button:hover,
+      #cards button:focus-visible {
+        color: #fff1d8;
+        border-color: #7d2a24;
+        background: #2a0d1066;
+        outline: none;
       }
       #msg {
         position: fixed;
@@ -100,11 +169,27 @@
         <button data-m="0" aria-pressed="true">敵は少し</button><button data-m="1">群れ</button>
       </div>
       <div class="g" id="go">
-        <button data-g="0">通り</button><button data-g="1">家の1階</button
-        ><button data-g="2">家の2階</button>
+        <button data-g="0">通り</button><button data-g="3">儀式の場</button
+        ><button data-g="1">家の1階</button><button data-g="2">家の2階</button>
       </div>
+      <div class="g"><button id="who">姿を選ぶ</button></div>
       <div class="g"><button id="snd" aria-pressed="false">音</button></div>
       <span id="help">歩く：WASD・矢印・画面をなぞる　／　槌：スペース・クリック・軽く触れる</span>
+    </div>
+    <div id="pick">
+      <h1>楔打ち</h1>
+      <p>神の骸に楔を打ち直す者。どの姿を選んでも、強さと持ち物は同じです。</p>
+      <div id="cards">
+        <button data-w="0">
+          <img src="img/posea.webp" alt="毛皮の襟と黒革の外套を着た、髭の男" />男
+        </button>
+        <button data-w="1">
+          <img src="img/poseb.webp" alt="肩と腿を出した黒革の鎧を着た、白髪の女" />女
+        </button>
+        <button data-w="2">
+          <img src="img/posec.webp" alt="骨の半面と赤い片外套をつけた、黒髪の人物" />中性
+        </button>
+      </div>
     </div>
     <div id="msg">読み込んでいます</div>
     <script src="game.js"></script>

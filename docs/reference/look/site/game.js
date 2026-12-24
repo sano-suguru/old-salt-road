@@ -34,7 +34,10 @@ if (!gl) {
 const LAY = ['f0', 'l0', 'i0', 'j0'],
   CH = 'andefg'
 const SHEET = {
-  hero: [80, 88, 40, 74],
+  heroa: [80, 88, 40, 74],
+  herob: [80, 88, 40, 74],
+  heroc: [80, 88, 40, 74],
+  cult: [84, 104, 42, 90],
   dead: [72, 72, 36, 60],
   deadb: [72, 72, 36, 60],
   deadc: [72, 80, 36, 68],
@@ -134,12 +137,12 @@ float z=(zz.r*65280.+zz.g*255.)/65535.*32.-2.;float su=(H-float(w.y)-.5)/K+S0;ve
 float em=a.a>.5?(a.a*255.-128.)/80.:0.,wet=a.a>.5?0.:a.a*2.1;wet=min(1.,wet*(.7+.6*rain));
 vec3 C=ambC*(.55+.45*N.z)*pow(ao,1.3);vec3 V=vec3(0,-CE,SE);
 vec3 sd=normalize(vec3(-.62,-.30,.72));float sv=m1.x*(ch1?1.:body(P,sd,true));C+=max(dot(N,sd),0.)*sv*sunC;C+=pow(max(dot(N,normalize(sd+V)),0.),18.)*wet*sv*sunC*.5;
-if(ch1)C+=pow(1.-nz,2.5)*sunC*.34*max(0.,nv.y*.6+.6);
+if(ch1)C+=pow(1.-nz,2.5)*sunC*.5*max(0.,nv.y*.6+.6)+(ambC+sunC*.18)*.26*(distance(P.xy,hero.xy)<.75?1.:.35);
 for(int i=0;i<10;i++){vec3 D=LP[i]-P;float l=length(D);if(l>LR[i])continue;D/=l;float v=i==0?m1.y:i==1?m1.z:i==2?m1.w:i==3?m2.x:i==4?m2.y:i==5?m2.z:i==6?m2.w:1.;
  if(i==7){vec2 d=LP[7].xy-P.xy;float L=length(d);d/=max(L,1e-3);float t=.24;if(!ch1)t+=.12;float k=1.;for(int j=0;j<16;j++){if(t>L-.1)break;float q=blockd(P.xy+N.xy*.12+d*t);if(q<.02){k=0.;break;}k=min(k,6.*q/t+.25);t+=max(q,.10);}v=z>LP[7].z+1.2?mix(k,1.,.25):k;}
  if(v<.02)continue;if(!(ch1&&i==7))v*=ch1?1.:body(P,LP[i],false);float q=pow(1.-l/LR[i],1.6);if(ch1&&i>7&&P.z>4.)q*=.32;float df=max(dot(N,D),0.);if(ch1)df=df*.8+.2;C+=df*q*v*LC[i];C+=pow(max(dot(N,normalize(D+V)),0.),22.)*wet*q*v*LC[i]*1.3;}
 float I=max(C.r,max(C.g,C.b));float b=bay(w)-.5;float q=floor(sqrt(I)*9.+.5+b*.55)/9.;q*=q;vec3 c=a.rgb*C/max(I,1e-4)*q*expo;
-if(em>0.){bool bl=a.b>a.r*1.25&&!ch1;float wv=bl?.45+1.5*exp(-pow(fract(time*.19-length(P.xy-vec2(23.,24.))*.045)*7.-1.,2.)):1.;c+=a.rgb*em*1.55*wv;}
+if(em>0.){bool bl=a.r>a.g*3.2&&!ch1;float wv=bl?.5+3.*exp(-pow(fract(time*.19-length(P.xy-vec2(23.,24.))*.045)*7.-1.,2.)):1.;if(bl)wv*=mix(1.,.12,smoothstep(.55,.95,sunC.r));c+=a.rgb*em*1.55*wv;}
 {vec2 g=vec2(LP[1].x*K,H-(LP[1].y*SE+1.22*CE-S0)*K);vec2 r=vec2(w)-g;float up=-r.y;if(abs(r.x)<14.&&up>-3.&&up<34.){float nn=vn(vec2(r.x*.22+sin(time*3.+up*.2)*.7,-up*.17-0.+time*-0.)+vec2(0.,time*5.5))*.65+vn(vec2(r.x*.5,up*-.4+time*9.))*.35;float sh=nn*1.55-abs(r.x)*(.045+.0035*max(up,0.))-max(up,0.)*.034;if(sh>.30)c=mix(vec3(.95,.30,.10),mix(vec3(1.25,.62,.18),vec3(1.5,1.15,.55),step(.62,sh)),step(.44,sh));else if(up>8.&&hh(ivec2(int(r.x)+90,int(up+time*-26.)))>.985)c+=vec3(1.,.45,.12)*.8;}}
 // 地を這う霧と、灯りのにじみ
 float f1=vn(P.xy*.42+vec2(time*.10,time*.04))*.6+vn(P.xy*1.1-vec2(time*.13,0.))*.4;float mist=fog*smoothstep(.42,.85,f1)*smoothstep(2.4,0.,z)*.55;mist=floor(mist*8.+bay(w))/8.;c=mix(c,(ambC*1.5+sunC*.22)*.62+C*.10,mist);
@@ -224,7 +227,10 @@ const folk = [
   { n: 'deadc', p: st(9.0, -0.6), hp: 3 },
   { n: 'deadc', p: st(-14.6, 1.2), hp: 3 },
   { n: 'crawl', p: st(3.2, -2.4), hp: 2 },
-  { n: 'lank', p: st(14.5, 0.8), hp: 6 },
+  { n: 'lank', p: st(17.5, -0.6), hp: 6 },
+  { n: 'cult', p: st(8.6, 0.6), hp: 4 },
+  { n: 'cult', p: st(10.2, -1.4), hp: 4 },
+  { n: 'cult', p: st(-13, 0.4), hp: 4 },
   ...Array.from({ length: 26 }, (_, i) => ({
     n: ['dead', 'deadb', 'deadc'][(i * 7 + (i >> 2)) % 3],
     p: st(
@@ -254,6 +260,7 @@ const folk = [
 const tower = { n: 'tower', x: 0, y: 0, z: 0, t: 0, s: 0, foot: 0, d: 0 }
 const keys = new Set()
 let mob = 0,
+  who = 1,
   drag = null,
   tod = 2,
   time = 0,
@@ -418,7 +425,8 @@ function update(dt) {
     }
     let gx = f.gx ?? 0,
       gy = f.gy ?? 0
-    const near = D < (f.n === 'lank' ? 9 : 5.2) && !hero.fl && !within(hero.x, hero.y)
+    const near =
+      D < (f.n === 'lank' ? 9 : f.n === 'cult' ? 4 : 5.2) && !hero.fl && !within(hero.x, hero.y)
     if (near) {
       gx = dx / D
       gy = dy / D
@@ -450,7 +458,11 @@ function update(dt) {
       ? (u < 0.3 ? 1.5 : u < 0.45 ? 0.12 : 0.62) * (near ? 1.05 : 0.6)
       : f.n === 'crawl'
         ? (0.25 + 1.5 * Math.pow(Math.abs(Math.sin(f.t * Math.PI * 2)), 2)) * (near ? 1.2 : 0.5)
-        : 0.85 * (0.4 + Math.abs(Math.sin(f.t * 6.283)))
+        : f.n === 'cult'
+          ? near
+            ? 0.95
+            : 0.5
+          : 0.85 * (0.4 + Math.abs(Math.sin(f.t * 6.283)))
     f.d = dirOf(gx, gy)
     if (!step(f, gx * v * dt, gy * v * dt)) f.turn = 0
     f.t +=
@@ -523,8 +535,8 @@ function update(dt) {
 let zf
 const TOD = [
   {
-    sun: [1.12, 1.04, 0.9],
-    amb: [0.44, 0.49, 0.6],
+    sun: [0.98, 0.95, 0.83],
+    amb: [0.4, 0.44, 0.47],
     l: 0.55,
     fog: 0.5,
     rain: 0,
@@ -532,8 +544,8 @@ const TOD = [
     vig: 0.55,
   },
   {
-    sun: [1.35, 0.66, 0.36],
-    amb: [0.27, 0.22, 0.42],
+    sun: [1.3, 0.56, 0.3],
+    amb: [0.25, 0.2, 0.29],
     l: 0.9,
     fog: 0.75,
     rain: 0,
@@ -541,8 +553,8 @@ const TOD = [
     vig: 0.8,
   },
   {
-    sun: [0.44, 0.53, 0.84],
-    amb: [0.17, 0.19, 0.37],
+    sun: [0.5, 0.64, 0.79],
+    amb: [0.165, 0.2, 0.265],
     l: 1.12,
     fog: 0.8,
     rain: 1,
@@ -603,7 +615,7 @@ function draw(dt) {
   }
   const lv = view.to
   spr(
-    'hero',
+    'hero' + 'abc'[who],
     hero.x,
     hero.y,
     hero.z,
@@ -650,12 +662,12 @@ function draw(dt) {
     a = (hero.d * Math.PI) / 4
   const Ls = [
     [[...lamp], [1, 0.55, 0.2], 2.3 * fl(0), 7.5],
-    [st(12.4, 3.7, 1.6), [1, 0.48, 0.16], 2.6 * fl(1), 8],
-    [[...addv(st(4.2, 3.6, 1.0), sa * 0.9, -ca * 0.9)], [1, 0.62, 0.3], 1.1 * fl(2), 4.2],
+    [st(16, 3, 1.6), [1, 0.48, 0.16], 2.6 * fl(1), 8],
+    [[...addv(st(11.9, 4.9, 1.1), sa * 1.1, -ca * 1.1)], [1, 0.52, 0.2], 2.0 * fl(2), 6.2],
     [fromHouse(-1.3, -0.6, 1.45), [1, 0.6, 0.27], 1.7 * fl(3), 5.5],
     [fromHouse(-2.7, -2.2, 3.9), [1, 0.6, 0.27], 1.7 * fl(4), 5.5],
-    [st(5.4, -3.3, 1), [0.1, 0.95, 0.84], (1.5 + beat * 1.6) * (0.5 + cur.l * 0.5), 6.5],
-    [st(9, 7, 3.2), [0.35, 0.5, 1], 1.1 * cur.l, 6],
+    [st(5.4, -3.3, 1), [1, 0.16, 0.1], (0.7 + beat * 2.2) * (0.5 + cur.l * 0.5), 6.5],
+    [st(9, 7, 3.2), [1, 0.3, 0.16], 1.0 * cur.l, 6],
     [
       [
         hero.x + Math.cos(a) * 0.3 - Math.sin(a) * 0.2,
@@ -666,8 +678,8 @@ function draw(dt) {
       (hero.sw >= 0 ? 1.0 : 1.6) * fl(7),
       5.4,
     ],
-    [[tower.x, tower.y, 6.6], [0.1, 0.95, 0.84], (1.5 + beat * 1.6) * cur.l, 8.5],
-    [[tower.x, tower.y, 4.6], [0.12, 0.7, 0.8], 0.8 * cur.l, 7],
+    [[tower.x, tower.y, 6.6], [0.8, 0.86, 0.42], (1.5 + beat * 1.6) * cur.l, 8.5],
+    [[tower.x, tower.y, 4.6], [0.7, 0.72, 0.42], 0.6 * cur.l, 7],
   ]
   gl.uniform3fv(
     p.u.LP,
@@ -821,12 +833,18 @@ document.getElementById('tod').addEventListener('click', (e) => {
   if (startAudio.rain) startAudio.rain.gain.value = tod === 2 ? 0.1 : 0
 })
 const goto = (g) => {
-  const p = g === 0 ? st(-6.8, 0.8) : fromHouse(g === 1 ? 0.6 : 0.2, g === 1 ? -1.6 : -0.6)
+  const p =
+    g === 0
+      ? st(-6.8, 0.8)
+      : g === 3
+        ? st(12.1, -0.2)
+        : fromHouse(g === 1 ? 0.6 : 0.2, g === 1 ? -1.6 : -0.6)
   hero.x = p[0]
   hero.y = p[1]
   hero.on = false
   hero.fl = g === 2 ? 1 : 0
-  hero.z = g === 2 ? HH : g ? 0.12 : 0
+  if (g === 3) hero.d = 2
+  hero.z = g === 2 ? HH : g === 1 ? 0.12 : 0
   cam.on = false
   canvas.focus({ preventScroll: true })
 }
@@ -837,6 +855,25 @@ document.getElementById('mob').addEventListener('click', (e) => {
   for (const q of b.parentNode.children) q.setAttribute('aria-pressed', q === b)
   canvas.focus({ preventScroll: true })
 })
+const pick = document.getElementById('pick')
+const choose = (on) => {
+  pick.hidden = !on
+  if (on) pick.querySelector(`[data-w="${who}"]`).focus()
+  else canvas.focus({ preventScroll: true })
+}
+pick.addEventListener('click', (e) => {
+  const b = e.target.closest('button')
+  if (!b) return
+  who = +b.dataset.w
+  choose(false)
+})
+pick.addEventListener('keydown', (e) => {
+  e.stopPropagation()
+  if (e.key === 'Escape') choose(false)
+  const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? 2 : 0
+  if (d) pick.querySelector(`[data-w="${(+(e.target.dataset?.w ?? who) + d) % 3}"]`).focus()
+})
+document.getElementById('who').addEventListener('click', () => choose(true))
 document.getElementById('go').addEventListener('click', (e) => {
   const b = e.target.closest('button')
   if (b) goto(+b.dataset.g)
@@ -916,6 +953,7 @@ document.getElementById('snd').addEventListener('click', (e) => {
   resize()
   addEventListener('resize', resize)
   msg.remove()
+  choose(true)
   let last = performance.now()
   window.st0 = st
   window.look = {
@@ -928,6 +966,10 @@ document.getElementById('snd').addEventListener('click', (e) => {
     keys,
     free,
     stair,
+    who: (w) => {
+      who = w
+      choose(false)
+    },
     mob: (m) => {
       mob = m
     },
