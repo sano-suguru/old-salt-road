@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('死亡袋を開かず井戸に寄り、粗衣と肩袋で水を飲む', async ({ page }, info) => {
+test('遺された荷を開かず井戸に寄り、粗衣と肩袋で水を飲む', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.addInitScript(() =>
     localStorage.setItem('road-settings', JSON.stringify({ scale: 125 })),
@@ -36,7 +36,9 @@ test('死亡袋を開かず井戸に寄り、粗衣と肩袋で水を飲む', as
         x: g.player.x,
         y: g.player.y,
         items: g.player.items.map((s) => s.item),
-        bag: g.props.find((b) => b.name === '死亡袋')?.items.map((s) => [s.item, s.count, s.water]),
+        bag: g.props
+          .find((b) => b.name === '遺された荷')
+          ?.items.map((s) => [s.item, s.count, s.water]),
         water: g.player.water,
         notice: g.notice,
         prompt: el.textContent,

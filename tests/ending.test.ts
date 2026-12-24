@@ -50,7 +50,7 @@ test('最後の蜜蝋は最初の弔い人だけが持ち、袋の枠を使わ�
   g.player.items = g.player.items.filter((s) => s.item !== 'clean')
   wait(g, 200)
   expect(g.player.hp).toBe(0)
-  const bag = g.props.find((b) => b.name === '死亡袋')!
+  const bag = g.props.find((b) => b.name === '遺された荷')!
   expect(bag.items.some((s) => s.item === 'wax')).toBe(true)
   simulation.respawn(g, '弓兵')
   expect(g.player.items.some((s) => s.item === 'wax')).toBe(false)

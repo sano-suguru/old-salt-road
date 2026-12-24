@@ -25,7 +25,8 @@ export class Vision {
   y = 0
   floor = 0
   z = 0
-  readonly memory = new Uint8Array(cells * cells)
+  // 升目ごとに、足元の記憶と、軒より上の屋根や塔の記憶を並べる。
+  readonly memory = new Uint8Array(cells * cells * 2)
   origin = { x: 0, y: 0 }
   fresh = true
   private world: Game | undefined
@@ -37,14 +38,17 @@ export class Vision {
   private hues: Float32Array | undefined
   private glimpses = new WeakMap<Actor, Glimpse>()
   private row = new Float32Array(width)
+  // 隙間へ寄せた目の、体の中心からのずれ。
+  private lean = { x: 0, y: 0 }
 
   // 覗いている戸や開きかけの戸は、隙間の幅だけ視線を通す。
   update(
     g: Game,
-    at: { x: number; y: number },
+    body: { x: number; y: number },
     seconds: number,
     reach: Float32Array,
     ajar: (b: Prop) => number,
+    spy?: { x: number; y: number; angle: number },
   ) {
     const p = g.player
     const jump = this.world !== g || this.floor !== p.floor || seconds < this.last
@@ -53,11 +57,11 @@ export class Vision {
       this.world = g
       this.charts.clear()
       for (const t of g.visited) {
-        this.recall(t)
+        this.recall(g, t)
         if (!t.end) continue
         const n = Math.floor(Math.hypot(t.end.x - t.x, t.end.y - t.y) / 6)
         for (let i = 1; i <= n; i++)
-          this.recall({
+          this.recall(g, {
             x: t.x + ((t.end.x - t.x) * i) / n,
             y: t.y + ((t.end.y - t.y) * i) / n,
             floor: t.floor,
@@ -66,11 +70,16 @@ export class Vision {
       this.stamped = -1
     }
     this.last = seconds
+    const draw = jump ? 1 : Math.min(1, dt * 12)
+    this.lean.x += ((spy ? spy.x - body.x : 0) - this.lean.x) * draw
+    this.lean.y += ((spy ? spy.y - body.y : 0) - this.lean.y) * draw
+    const at = { x: body.x + this.lean.x, y: body.y + this.lean.y }
     this.x = at.x
     this.y = at.y
     this.floor = p.floor
     // 体の向きより少し遅れて視線が回る。
-    const turn = Math.atan2(Math.sin(p.angle - this.facing), Math.cos(p.angle - this.facing))
+    const aim = (spy?.angle ?? p.angle) - this.facing
+    const turn = Math.atan2(Math.sin(aim), Math.cos(aim))
     const limit = dt * 11
     this.facing += jump ? turn : Math.max(-limit, Math.min(limit, turn * Math.min(1, dt * 14)))
     const from = lampLimit * width
@@ -167,9 +176,17 @@ export class Vision {
     const dark = this.floor < 0 || sun(g.time) < 0.5 || (!!inside(g, p) && !inside(g, g.player))
     return !dark || r < darkRange || this.lit(g, p)
   }
+  // 自ら光る物は、間に遮る物がなければ、向いていない側でも遠くから見える。
+  glows(p: Pos) {
+    if (p.floor !== this.floor) return false
+    const dx = p.x - this.x,
+      dy = p.y - this.y
+    return Math.hypot(dx, dy) < this.sight.range * 2.4 && this.clear(dx, dy)
+  }
   // 姿を滑らかに出し入れする濃さ。0なら描かない。
   fade(g: Game, a: Actor, at: { x: number; y: number } = a) {
-    const visible = this.sees(g, { x: at.x, y: at.y, floor: a.floor }, a.z ?? 0)
+    const where = { x: at.x, y: at.y, floor: a.floor }
+    const visible = a.name === '鬼火' ? this.glows(where) : this.sees(g, where, a.z ?? 0)
     const old = this.glimpses.get(a)
     if (!old) {
       if (!visible) return 0
@@ -189,26 +206,40 @@ export class Vision {
     const key = x + ',' + y + ',' + floor
     let map = this.charts.get(key)
     if (!map) {
-      map = new Uint8Array(side * side)
+      map = new Uint8Array(side * side * 2)
       this.charts.set(key, map)
     }
     return map
   }
-  private note(i: number, j: number, floor: number, value: number) {
+  private note(i: number, j: number, floor: number, value: number, above = false) {
     const x = Math.floor(i / side),
       y = Math.floor(j / side)
     const map = this.chart(x, y, floor)
-    const k = i - x * side + (j - y * side) * side
+    const k = (i - x * side + (j - y * side) * side) * 2 + Number(above)
     if (map[k]! < value) map[k] = value
   }
-  private recall(p: Pos) {
+  // 通った道の周りは覚えている。入っていない家は屋根だけを覚え、中は外を通っただけでは分からない。
+  private recall(g: Game, p: Pos) {
     const r = p.floor ? 6 : 11
+    const shut = g.houses.filter(
+      (h) =>
+        h.floor === p.floor &&
+        Math.abs(h.x - p.x) < h.w / 2 + r &&
+        Math.abs(h.y - p.y) < h.h / 2 + r &&
+        !(Math.abs(h.x - p.x) < h.w / 2 && Math.abs(h.y - p.y) < h.h / 2),
+    )
     const i0 = Math.floor(p.x / cell),
       j0 = Math.floor(p.y / cell)
     for (let j = -r / cell; j <= r / cell; j++)
       for (let i = -r / cell; i <= r / cell; i++) {
         const d = Math.hypot(i, j) * cell
-        if (d < r) this.note(i0 + i, j0 + j, p.floor, d < r - 3 ? 230 : 120)
+        if (d >= r) continue
+        const x = (i0 + i + 0.5) * cell,
+          y = (j0 + j + 0.5) * cell
+        const value = d < r - 3 ? 230 : 120
+        this.note(i0 + i, j0 + j, p.floor, value, true)
+        if (shut.some((h) => Math.abs(h.x - x) < h.w / 2 && Math.abs(h.y - y) < h.h / 2)) continue
+        this.note(i0 + i, j0 + j, p.floor, value)
       }
   }
   private stamp(g: Game) {
@@ -222,8 +253,11 @@ export class Vision {
         const dx = (i0 + i + 0.5) * cell - this.x,
           dy = (j0 + j + 0.5) * cell - this.y
         const d = Math.hypot(dx, dy)
-        if (d > r || (d > 1.6 && !this.cone(dx, dy, d)) || !this.clear(dx, dy)) continue
-        this.note(i0 + i, j0 + j, this.floor, d < r * 0.85 ? 255 : 150)
+        if (d > r || (d > 1.6 && !this.cone(dx, dy, d))) continue
+        const value = d < r * 0.85 ? 255 : 150
+        // 屋根は塀や壁の向こうでも見える。
+        this.note(i0 + i, j0 + j, this.floor, value, true)
+        if (this.clear(dx, dy)) this.note(i0 + i, j0 + j, this.floor, value)
       }
   }
   private window() {
@@ -238,10 +272,10 @@ export class Vision {
         const left = Math.max(i0, x * side),
           right = Math.min(i0 + cells, (x + 1) * side)
         for (let j = Math.max(j0, y * side); j < Math.min(j0 + cells, (y + 1) * side); j++) {
-          const row = (j - y * side) * side
+          const row = (j - y * side) * side - x * side
           this.memory.set(
-            map.subarray(row + left - x * side, row + right - x * side),
-            (j - j0) * cells + left - i0,
+            map.subarray((row + left) * 2, (row + right) * 2),
+            ((j - j0) * cells + left - i0) * 2,
           )
         }
       }

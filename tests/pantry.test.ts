@@ -101,7 +101,7 @@ test('空き枠・重量の境界を1食で往復し、満杯なら整理した�
   expect(transferPlan(g, 'sharp', b).error).toContain('袋に空きがない')
   expect(read(g).props[0]!.items.some((s) => s.id === 'sharp')).toBe(true)
 })
-test('同じ道具の二本目を登録。保存と四度の死亡袋統合の後も別の一本を抜かない', () => {
+test('同じ道具の二本目を登録。保存と四度の遺された荷統合の後も別の一本を抜かない', () => {
   const g = provisions()
   const b = g.props[0]!
   for (const id of ['spent', 'sharp', 'stream', 'spring']) transfer(g, id, b)
@@ -121,7 +121,7 @@ test('同じ道具の二本目を登録。保存と四度の死亡袋統合の�
     expect(next.player.items.map((s) => s.item)).toEqual(['rough', 'bag'])
   }
   const replay = read(next)
-  const bags = replay.props.filter((p) => p.name === '死亡袋' && p.hp)
+  const bags = replay.props.filter((p) => p.name === '遺された荷' && p.hp)
   expect(bags).toHaveLength(3)
   const loot = bags.find((a) => a.items.some((s) => s.id === 'sharp'))!
   Object.assign(replay.player, { x: loot.x, y: loot.y })

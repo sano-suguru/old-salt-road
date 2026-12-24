@@ -146,7 +146,7 @@ test('接触の1 tick前に飛行敵を倒すと急降下を回避でき、同�
   expect([fatal.player.hp, actor(fatal).hp]).toEqual([0, 0])
   const resumed = parse(JSON.stringify(fatal))
   advance(resumed, 1)
-  expect(resumed.props.filter((b) => b.name === '死亡袋')).toHaveLength(1)
+  expect(resumed.props.filter((b) => b.name === '遺された荷')).toHaveLength(1)
 })
 test('弓兵が降下と同時に放つ矢も相打ちになる', () => {
   const g = setup(1480.5, 363.5, 15, '弓兵')

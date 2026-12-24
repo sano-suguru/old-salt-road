@@ -199,7 +199,7 @@ test('火打ち道具を途中で手放すと薪を消費せず中断。炉へ�
   respawn(g, '弓兵')
   const loaded = parse(JSON.stringify(g))
   expect(loaded.player.items.map((s) => s.item)).toEqual(['rough', 'bag'])
-  const bag = loaded.props.find((b) => b.name === '死亡袋')!
+  const bag = loaded.props.find((b) => b.name === '遺された荷')!
   Object.assign(loaded.player, pos(bag))
   transfer(loaded, 'fuel', bag)
   light(loaded)

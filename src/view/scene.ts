@@ -18,11 +18,11 @@ import { backing } from './arch'
 import { asleep } from './bedding'
 import { cellars } from './cellars'
 import { deep, depths } from './depths'
-import { alarm, likely, lying, remnant } from './alarms'
+import { alarm, floating, likely, lying, remnant } from './alarms'
 import { cloister, obscures, vault } from './church'
 import { building } from './country'
 import { jet } from './cistern'
-import { cutHut } from './cut'
+import { cutHut, opening } from './cut'
 import { raiseFaces, raiseLand } from './elevation'
 import { feet, figure } from './figures'
 import { freight } from './freight'
@@ -45,6 +45,7 @@ import { roost } from './roost'
 import { presence } from './threat'
 import { Vision, dayRange } from './vision'
 import { concealed, outlook } from '../game/going'
+import { sunken } from '../game/happenings'
 import { Terrain } from './terrain'
 import { weather } from './weather'
 
@@ -129,6 +130,9 @@ export function compose(draw: (frame: Frame) => void) {
     const cut = new Set<string>()
     if (current) cut.add(current.id)
     else cutHut(g, p, cut)
+    // 戸口や窓から覗く間は中も描く。目から見えない所は暗いままにする。
+    const spy = opening(g)
+    if (spy?.room) cut.add(spy.room.id)
     // 手前の枝葉が部屋の中へ重なるときは、幹だけを残す。
     if (current)
       for (const b of visible)
@@ -327,7 +331,14 @@ export function compose(draw: (frame: Frame) => void) {
     vision.z = p.hills ? height(position.x, position.y) : 0
     vision.sight.range = dayRange * outlook(g)
     vision.sight.arc = c.reveal ? 360 : 120 + (c.wider ?? 0) - narrowed(g.player)
-    vision.update(g, position, c.now ?? t, mask.reach, (b) => ajar(g, b))
+    vision.update(
+      g,
+      position,
+      c.now ?? t,
+      mask.reach,
+      (b) => ajar(g, b),
+      spy?.id === player.peek ? spy : undefined,
+    )
     vision.illuminate(p.lamps, p.hues, p.used)
     air.cover = { homes, visible, player, cut, over: air }
     const actorStart = p.count
@@ -370,6 +381,17 @@ export function compose(draw: (frame: Frame) => void) {
         const from = p.count
         if (b.name === '大蝋燭') vigil(p, b)
         else if (!knows(g, 'end-furnace')) plume(p, b)
+        if (p.hills) raiseFaces(p, from)
+      }
+      const drowned = sunken(g, b)
+      if (drowned && distance(drowned, eye) < radius) {
+        const body = floating(b, drowned)
+        const fade = c.reveal ? 1 : vision.fade(g, body)
+        const from = p.count
+        if (fade > 0) {
+          p.ground(drowned.x, drowned.y, 0.03, 2.3, 1.5, 0x15130f, mat.leaf, body.angle)
+          figure(p, g, body, false, body, 0, undefined, fade)
+        }
         if (p.hills) raiseFaces(p, from)
       }
       if (!remnant(b) || !b.hp || distance(b, eye) > radius) continue

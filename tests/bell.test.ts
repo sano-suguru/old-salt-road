@@ -29,7 +29,8 @@ function operate(g: Game, id: string, name: string) {
   const action = actions(g, place(g, id)).find((a) => a.name.includes(name))
   if (!action) throw new Error(id + 'で「' + name + '」を選べない')
   action.start()
-}
+} // 主人公は村外れにいる。離れた人に届く音は、錘と小鐘の順序とは別に扱う。
+const struck = (g: Game) => g.noises.filter((n) => n.name !== '遠い鐘')
 function runBell(g: Game, count: number) {
   for (let i = 0; i < count; i++) {
     g.tick++
@@ -49,14 +50,14 @@ test('鎖が三度鳴り、錘の落下中に保存しても格子下の小鐘�
   expect(g.noises.filter((n) => n.name === '鎖が軋む' && n.floor === 0)).toHaveLength(3)
   runBell(g, 1000)
   expect(g.time).toBe(19 * 3600)
-  expect(g.noises.at(-2)?.name).toBe('前庭の鐘')
+  expect(struck(g).at(-2)?.name).toBe('前庭の鐘')
   runBell(g, 120)
   expect(weightHeight(g, bell)).toBeCloseTo(0.5)
   const copy = parse(JSON.stringify(g))
   runBell(g, 121)
   runBell(copy, 121)
   expect(copy.noises).toEqual(g.noises)
-  const [front, top, underground, echo] = copy.noises.slice(-4)
+  const [front, top, underground, echo] = struck(copy).slice(-4)
   expect(front).toMatchObject({ name: '前庭の鐘', radius: 32, floor: 0 })
   expect(top).toMatchObject({ name: '頭上の鐘', radius: 28, floor: -1 })
   expect(underground).toMatchObject({ name: '格子の小鐘', floor: -1 })
@@ -86,6 +87,28 @@ test('留め具を抜いて巻き上げを止め、手動で鳴らす。二十�
   runBell(loaded, 1)
   operate(loaded, 'D-bell', '鳴らす')
   expect(loaded.noises.filter((n) => n.name === '前庭の鐘')).toHaveLength(2)
+})
+
+test('夕べの鐘は村外れの家まで届き、方向を字幕で示す。遠い鐘に死者は集まらない', () => {
+  const g = church()
+  expect(Math.hypot(g.spawn.x - 585, g.spawn.y - 1499)).toBeGreaterThan(60)
+  g.time = 18.75 * 3600 - 0.8
+  runBell(g, 1400)
+  const far = g.noises.filter((n) => n.name === '遠い鐘')
+  expect(far).toHaveLength(1)
+  expect(far[0]).toMatchObject({ floor: 0, faint: true })
+  expect(parse(JSON.stringify(g)).noises).toEqual(g.noises)
+  g.tick = far[0]!.tick + 1
+  expect(listen(g, 30, 0, 0)).toMatch(/・遠い鐘$/)
+  // 鐘のそばでは前庭の鐘だけが聞こえ、地下へは届かない。
+  for (const floor of [0, -1]) {
+    const near = church()
+    Object.assign(near.player, { x: 585, y: 1498, floor })
+    near.time = 18.75 * 3600 - 0.8
+    runBell(near, 1400)
+    expect(near.noises.some((n) => n.name === '前庭の鐘')).toBe(true)
+    expect(near.noises.some((n) => n.name === '遠い鐘')).toBe(false)
+  }
 })
 
 test('格子は音だけを一度通す。階を移ると前の階の字幕を消す', () => {

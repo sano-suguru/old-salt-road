@@ -72,7 +72,7 @@ it('解体品と採集品を品目で描き、同種の束は合計で板を重�
   expect(floorImage({ ...bundle('grain'), name: '穀物' })).toEqual(floorImage(bundle('grain')))
 })
 
-it('死亡袋・遺品・古い包みと混在する荷は袋のまま。空になると消える', () => {
+it('遺された荷・遺品・古い包みと混在する荷は袋のまま。空になると消える', () => {
   const g = savedVillage()
   const show = (b: Prop) => {
     const p = frame()
@@ -82,7 +82,7 @@ it('死亡袋・遺品・古い包みと混在する荷は袋のまま。空に�
   const mixed = show(bundle('apple', 'bread'))
   expect(mixed.length).toBeGreaterThan(0)
   expect(show(bundle())).toHaveLength(0)
-  for (const name of ['死亡袋', '古い包み', '遺品'])
+  for (const name of ['遺された荷', '古い包み', '遺品'])
     expect(show({ ...bundle('wheel'), name })).toEqual(mixed)
   expect(show(bundle('wheel'))).not.toEqual(mixed)
 })
@@ -142,7 +142,7 @@ it('同じ場所の荷を並べても、各束の位置と所有先は変えず�
   expect(pile(boxes)).toEqual([wood, apple, bread])
   expect(subject(bread)).toBe('パン×2')
   expect(subject(bundle('fish', 'bread'))).toBe('魚×1 ほか')
-  expect(subject({ ...wood, name: '死亡袋' })).toBe('死亡袋')
+  expect(subject({ ...wood, name: '遺された荷' })).toBe('遺された荷')
   const loads = new Loads()
   const capture = (order: Prop[]) => {
     const p = frame()

@@ -336,7 +336,7 @@ test('移動や作業を妨げる残り時間に負数や端数を取り込ま�
   }
 })
 
-test('木箱は12枠まで読み込み、死亡袋に木箱の上限を課さない', () => {
+test('木箱は12枠まで読み込み、遺された荷に木箱の上限を課さない', () => {
   const g = savedVillage()
   const box = g.props[0]!
   box.kind = 'crate'
@@ -345,7 +345,7 @@ test('木箱は12枠まで読み込み、死亡袋に木箱の上限を課さな
   box.items.push(stack('extra', 'mallet'))
   expect(() => parse(JSON.stringify(g))).toThrow('木箱')
   box.kind = 'bag'
-  box.name = '死亡袋'
+  box.name = '遺された荷'
   expect(parse(JSON.stringify(g)).props[0]!.items).toHaveLength(13)
 })
 

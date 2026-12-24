@@ -94,31 +94,42 @@ function deadGone(g: Game) {
   sound(g, a, '骨が鳴る', 14)
 }
 
-// 沈んだ家と杭のうち、いくつかの下には人がいる。近くを歩くと、泥から手が出る。
-const buried: Record<string, number> = { 沈んだ家: 0.4, 沈んだ杭: 0.12 }
+// 沈んだ家と杭のうち、いくつかのそばには遺体が沈んでいる。位置はシードだけで決まり、動く前から見える。
+const mired: Record<string, number> = { 沈んだ家: 0.85, 沈んだ杭: 0.3 }
+const waking = 0.6
+const graves = new WeakMap<Game, Map<string, Pos | undefined>>()
+function resting(g: Game, b: Prop): Pos | undefined {
+  if (roll(g, b.id, 'body') >= mired[b.name]!) return undefined
+  const from = roll(g, b.id, 'side') * Math.PI * 2
+  const r = Math.max(b.w, b.h) / 2 + 0.7
+  for (let i = 0; i < 8; i++) {
+    const turn = from + (i * Math.PI) / 4
+    const spot = { x: b.x + Math.cos(turn) * r, y: b.y + Math.sin(turn) * r, floor: 0 }
+    if (biome(spot.x, spot.y) === 'bog' && !blocked(g, spot, 0.35)) return spot
+  }
+  return undefined
+}
+// まだ水の中にある遺体。起き上がった後は、同じ場所に残らない。
+export function sunken(g: Game, b: Prop): Pos | undefined {
+  if (!(b.name in mired)) return undefined
+  let known = graves.get(g)
+  if (!known) graves.set(g, (known = new Map()))
+  if (!known.has(b.id)) known.set(b.id, resting(g, b))
+  return happened(g, b.id) && roll(g, b.id, 'mire') < waking ? undefined : known.get(b.id)
+}
 function grasp(g: Game) {
   const p = g.player
   if (p.floor || p.ride || !p.moving || footing(g) !== 'bog') return
-  for (const b of nearby(g, p, 4)) {
-    const odds = buried[b.name]
-    if (!odds || happened(g, b.id)) continue
+  for (const b of nearby(g, p, 5)) {
+    if (!(b.name in mired) || happened(g, b.id)) continue
+    const spot = sunken(g, b)
+    if (!spot || distance(p, spot) > 3.2 || distance(p, spot) < 1.1) continue
     record(g, b.id)
-    if (roll(g, b.id, 'mire') >= odds) continue
-    const toward = Math.atan2(p.y - b.y, p.x - b.x)
-    for (const turn of [0.5, -0.5, 1, -1, 1.6, -1.6]) {
-      const r = Math.max(b.w, b.h) / 2 + 0.6
-      const spot = {
-        x: b.x + Math.cos(toward + turn) * r,
-        y: b.y + Math.sin(toward + turn) * r,
-        floor: 0,
-      }
-      const d = distance(p, spot)
-      if (d < 1.3 || d > 4.5 || biome(spot.x, spot.y) !== 'bog' || blocked(g, spot, 0.35)) continue
-      const a = intruder(g, sunkId.slice(3) + b.id, '溺死者', spot)
-      a.combat = { quarry: p.id }
-      sound(g, a, '水しぶき', 8)
-      return
-    }
+    if (roll(g, b.id, 'mire') >= waking) continue
+    const a = intruder(g, sunkId.slice(3) + b.id, '溺死者', spot)
+    a.combat = { quarry: p.id }
+    sound(g, a, '水しぶき', 8)
+    return
   }
 }
 

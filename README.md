@@ -4,7 +4,7 @@ PCブラウザ向けのシングルプレイのサバイバルホラーです。
 
 ![松明を持って夜の教会に入った場面](docs/screenshots/church.png)
 
-[給水・戦闘・納骨堂・黒騎士の動画（音声なし）](docs/screenshots/gameplay.mp4) ・ [夕方のアルブルック村](docs/screenshots/village.png) ・ [夜の教会前](docs/screenshots/church-night.png) ・ [ツォルベルク関の黒騎士](docs/screenshots/fort.png) ・ [クプファー鉱山の坑道](docs/screenshots/mine.png) ・ [霧のリート沼](docs/screenshots/marsh.png) ・ [ローデンの町の処刑台](docs/screenshots/town.png)
+[給水・戦闘・納骨堂・黒騎士の動画（音声なし）](docs/screenshots/gameplay.mp4) ・ [夕方のアルブルック村](docs/screenshots/village.png) ・ [戸の隙間から覗いた農家](docs/screenshots/peek.png) ・ [夜の教会前](docs/screenshots/church-night.png) ・ [ツォルベルク関の黒騎士](docs/screenshots/fort.png) ・ [クプファー鉱山の坑道](docs/screenshots/mine.png) ・ [霧のリート沼](docs/screenshots/marsh.png) ・ [ローデンの町の処刑台](docs/screenshots/town.png)
 
 ## 起動
 
@@ -25,7 +25,7 @@ pnpm dev
 | ---------------------------------------- | ------------------------------ |
 | 移動、ダッシュ、しゃがみ                 | WASD、左 Shift、C              |
 | インタラクト、アクションの選択           | E、E 長押し                    |
-| 閉じた戸の隙間から中を覗く               | 戸の前で V を押し続ける        |
+| 戸の隙間、開いた戸口、窓から中を覗く     | 戸や窓の前で V を押し続ける    |
 | 攻撃、防御・照準、押し返し、武器切り替え | 左クリック、右ボタン、Space、R |
 | 弓の照準と発射                           | 右ボタンを押したまま左クリック |
 | 空中の敵と重なる床を狙う                 | 左 Alt を併用                  |

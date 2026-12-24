@@ -25,9 +25,11 @@ import type { Rider } from './freight'
 import { cargo } from './goods'
 import { mat } from './palette'
 import type { Paint } from './paint'
+import { deckAt } from './surfaces'
 import {
   assemble,
   gaze,
+  footing,
   groundAt,
   puppet,
   stand,
@@ -581,7 +583,7 @@ function fallenArm(p: Paint, a: Actor | Player, drop: number, size: number, dres
   const reach = 0.3 + 0.34 * drop
   const u = a.x + Math.cos(side) * reach - Math.cos(a.angle) * 0.5,
     v = a.y + Math.sin(side) * reach - Math.sin(a.angle) * 0.5
-  const floor = groundAt(p, u, v) + 0.045
+  const floor = footing(p, u, v) + 0.045
   const turn = a.angle + 0.35
   const lean = 1.1 * (1 - drop)
   p.volumes.put(
@@ -636,6 +638,7 @@ export function figure(
     return
   }
   if (!human && a.hp <= 0 && !remains(g, a)) return
+  p.deck = rider ? 0 : deckAt(g, { x: where.x, y: where.y, floor: a.floor })
   const form = human ? 'person' : formOf(a)
   if (!human && form === 'winged') {
     winged(p, g, a, x, y, blood, fade)
@@ -662,11 +665,20 @@ export function figure(
     flash: p.flash && (a.hit ?? 0) > 0 ? 0.6 : 0,
     gore: blood ? (look.dress.gore ?? 0) : 0,
   }
+  // 泥炭に漬かった体は、皮も布も茶色く染まる。
+  if (!human && a.hp <= 0 && (a.z ?? 0) < 0)
+    Object.assign(dress, {
+      skin: 0x3f2e20,
+      cloth: 0x4a3a2a,
+      trim: 0x3a2d21,
+      hair: 0x5a3018,
+      wet: 1,
+    })
   if (!human && a.hp <= 0 && a.laid === 'ash') {
     p.ground(x, y, 0.086, 1.9, 1.1, 0x1b1917, mat.ash, a.angle)
     return
   }
-  const base = groundAt(p, x, y) + (rider?.z ?? ('z' in a ? (a.z ?? 0) : 0)) + 0.02
+  const base = footing(p, x, y) + (rider?.z ?? ('z' in a ? (a.z ?? 0) : 0)) + 0.02
   if (a.hp <= 0) {
     const s = puppet(a, where, p.seconds, 1)
     // 膝から崩れ、床へ着いてからわずかに弾む。
@@ -674,7 +686,8 @@ export function figure(
       0,
       human
         ? p.seconds - s.fell
-        : a.diedAt === undefined
+        : // 着く前に亡くなった人は、二日目の夜に起き上がるよう時刻だけを後に置いてある。
+          a.diedAt === undefined || a.diedAt > g.time
           ? Infinity
           : (g.time - a.diedAt) / 24 + p.seconds - g.tick / 30,
     )
@@ -710,7 +723,7 @@ export function figure(
         frame(
           x - Math.cos(a.angle) * roll.back,
           y - Math.sin(a.angle) * roll.back,
-          groundAt(p, x, y) + roll.z,
+          footing(p, x, y) + roll.z,
           a.angle,
           roll.pitch,
           0,
@@ -843,7 +856,7 @@ export function figure(
       const tip: Vec = [
         x + torchGrip.u * c - torchGrip.v * d,
         y + torchGrip.u * d + torchGrip.v * c,
-        groundAt(p, x, y) + 0.075 + tall,
+        footing(p, x, y) + 0.075 + tall,
       ]
       m[9] = tip[0] - u
       m[10] = tip[1] - v

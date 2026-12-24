@@ -6,6 +6,7 @@ import { centre } from '../src/world/terrain'
 import { aftermath } from '../src/view/aftermath'
 import { Paint } from '../src/view/paint'
 import { figure } from '../src/view/figures'
+import { stride } from '../src/view/volume'
 import { start } from './journey'
 import { valley518 } from './sharedValley'
 
@@ -112,6 +113,38 @@ test('燭の丘の蝋燭と弔いの火は、傾斜の上でも地面から浮�
     return low
   }
   expect(Math.abs(flame(true) - flame(false))).toBeLessThan(0.35)
+})
+
+// 体の各部分の中心と、下端の高さ。
+const spans = (draw: (p: Paint) => void) => {
+  const p = new Paint()
+  p.start({ x: 520, y: 1510, k: 32, angle: 30, alpha: 0, low: false }, 0)
+  draw(p)
+  return Array.from({ length: p.volumes.count }, (_, i) => {
+    const a = p.volumes.data.subarray(i * stride)
+    const size = [a[16]!, a[17]!, a[18]!]
+    const middle = a[11]! + size.reduce((sum, n, j) => sum + (a[8 + j]! * n) / 2, 0)
+    const half = size.reduce((sum, n, j) => sum + Math.abs(a[8 + j]! * n) / 2, 0)
+    return { middle, low: middle - half }
+  })
+}
+test('着く前に亡くなったティルの母は、最初の夕方から床に横たわっている', () => {
+  const g = start(structuredClone(land), 518, '従士')
+  const mother = g.actors.find((a) => a.was === 'ティルの母')!
+  expect(mother.diedAt).toBeGreaterThan(g.time)
+  const body = spans((p) => figure(p, g, mother, true, mother))
+  expect(body.length).toBeGreaterThan(5)
+  expect(Math.max(...body.map((b) => b.middle))).toBeLessThan(0.6)
+})
+
+test('家の中では床板の上に立ち、足を板へ埋めない', () => {
+  const g = start(structuredClone(land), 518, '従士')
+  const room = g.houses.find((h) => h.id === 'D-h0')!
+  const lowest = (x: number, y: number) =>
+    Math.min(...spans((p) => figure(p, g, g.player, false, { x, y })).map((b) => b.low))
+  const inside = lowest(room.x, room.y),
+    outside = lowest(room.x, room.y + room.h / 2 + 4)
+  expect(inside - outside).toBeCloseTo(0.075, 2)
 })
 
 test('立てこもった家は窓を内側から塞ぎ、破られた戸口に板の残りを描く', () => {

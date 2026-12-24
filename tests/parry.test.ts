@@ -135,14 +135,14 @@ test('装填の途中で押し返すと構え直し、硬直の間は装填し�
   expect(tool.loaded).toBeFalsy()
   expect(p.combat?.aim).toBe(1)
 })
-test('装填完了の直前に倒れたら弩と未使用の太矢が別々に死亡袋へ残る', () => {
+test('装填完了の直前に倒れたら弩と未使用の太矢が別々に遺された荷へ残る', () => {
   const { g, p } = reload()
   p.hp = 1
   blow(g)
   draw(g, 1)
   const copy = parse(JSON.stringify(g))
   expect(copy.player.hp).toBe(0)
-  const bag = copy.props.find((b) => b.name === '死亡袋')!
+  const bag = copy.props.find((b) => b.name === '遺された荷')!
   expect(bag.items.find((s) => s.item === 'crossbow')?.loaded).toBeFalsy()
   expect(bag.items.find((s) => s.item === 'bolt')?.count).toBe(1)
 })

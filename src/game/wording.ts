@@ -47,7 +47,7 @@ export function space(items: Stack[]) {
   const all = capacity(items),
     used = slots(items)
   if (!all) return '袋がない'
-  return used >= all ? '袋はいっぱい' : used * 2 > all ? 'まだ少し入る' : '袋に余裕がある'
+  return used >= all ? '袋はいっぱい' : used * 2 > all ? '袋にもう少し入る' : '袋に余裕がある'
 }
 export function draught(water: number, dirty = false) {
   if (!water) return '空'

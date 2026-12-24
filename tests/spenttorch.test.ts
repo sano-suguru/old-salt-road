@@ -79,8 +79,8 @@ for (const how of ['雨', '外す', '消す', '収納', '死亡'])
     }
     const resumed = parse(JSON.stringify(g))
     if (how === '死亡') {
-      const bag = resumed.props.find((b) => b.name === '死亡袋')!
-      expect(subject(bag)).toBe('死亡袋')
+      const bag = resumed.props.find((b) => b.name === '遺された荷')!
+      expect(subject(bag)).toBe('遺された荷')
       respawn(resumed, '工兵')
       transfer(resumed, 'pine', bag)
       transfer(resumed, 'cedar', bag)

@@ -20,7 +20,7 @@ function bleed(g: Game) {
   expect(g.player.hp).toBe(0)
 }
 const site = (x: number, y: number) => at(2494.5 + x, 516.5 + y)
-const bags = (g: Game) => g.props.filter((b) => b.name === '死亡袋' && b.hp > 0)
+const bags = (g: Game) => g.props.filter((b) => b.name === '遺された荷' && b.hp > 0)
 
 test('クプファー鉱山の支柱の隙間は、人が抜けられる退路に数えない', () => {
   const g = start(valley518(), 518, '工兵')
@@ -92,7 +92,7 @@ test.each([
     other: 'E-cellar-6',
     otherBelow: true,
   },
-])('$direction。踊り場の死亡袋から剣を取り戻す', ({ origin, down, other, otherBelow }) => {
+])('$direction。踊り場の遺された荷から剣を取り戻す', ({ origin, down, other, otherBelow }) => {
   let g = start(valley518(), 518, '従士')
   const sword = g.player.items.find((s) => s.item === 'sword')!
   for (const [id, descend] of [
@@ -159,33 +159,36 @@ test('空荷で水上死した時も舟と積み荷を引き戻し、既存の�
   expect(g.props).not.toContain(empty)
 })
 
-test.each(['boat', 'cart'] as const)('%sの荷台と死亡袋から元の装備を別々に取り出せる', (kind) => {
-  const g = start(valley518(), 518, '従士')
-  const carrier = g.props.find((b) => b.kind === kind)!
-  const boat = kind === 'boat'
-  Object.assign(carrier, { stage: 1, hp: 60 })
-  const pickup = boat ? at(carrier.x, carrier.y - 1) : at(carrier.x - 1.25, carrier.y)
-  Object.assign(g.player, pickup)
-  const sword = g.player.items.find((s) => s.item === 'sword')!.id
-  const flint = g.player.items.find((s) => s.item === 'flint')!.id
-  for (const item of g.player.items)
-    if (item.slot === 'hand' || item.slot === 'off') transfer(g, item.id, carrier)
-  transport(g, carrier)
-    .find((a) => a.name.includes(boat ? '乗る' : '握る'))!
-    .start()
-  expect(g.player.ride).toBe(carrier.id)
-  for (let i = 0; i < 30; i++) walk(g, boat ? 0 : 1, boat ? 1 : 0)
-  const death = pos(g.player)
-  bleed(g)
-  expect(g.player.ride).toBeUndefined()
-  const bag = bags(g)[0]!
-  expect(pos(bag)).toEqual(boat ? pickup : death)
-  respawn(g, '工兵')
-  Object.assign(g.player, pos(bag))
-  expect(blocked(g, g.player)).toBe(false)
-  expect(reach(g)).toContain(bag)
-  expect(reach(g)).toContain(carrier)
-  transfer(g, flint, bag)
-  transfer(g, sword, carrier)
-  expect(g.player.items.map((s) => s.id)).toEqual(expect.arrayContaining([sword, flint]))
-})
+test.each(['boat', 'cart'] as const)(
+  '%sの荷台と遺された荷から元の装備を別々に取り出せる',
+  (kind) => {
+    const g = start(valley518(), 518, '従士')
+    const carrier = g.props.find((b) => b.kind === kind)!
+    const boat = kind === 'boat'
+    Object.assign(carrier, { stage: 1, hp: 60 })
+    const pickup = boat ? at(carrier.x, carrier.y - 1) : at(carrier.x - 1.25, carrier.y)
+    Object.assign(g.player, pickup)
+    const sword = g.player.items.find((s) => s.item === 'sword')!.id
+    const flint = g.player.items.find((s) => s.item === 'flint')!.id
+    for (const item of g.player.items)
+      if (item.slot === 'hand' || item.slot === 'off') transfer(g, item.id, carrier)
+    transport(g, carrier)
+      .find((a) => a.name.includes(boat ? '乗る' : '握る'))!
+      .start()
+    expect(g.player.ride).toBe(carrier.id)
+    for (let i = 0; i < 30; i++) walk(g, boat ? 0 : 1, boat ? 1 : 0)
+    const death = pos(g.player)
+    bleed(g)
+    expect(g.player.ride).toBeUndefined()
+    const bag = bags(g)[0]!
+    expect(pos(bag)).toEqual(boat ? pickup : death)
+    respawn(g, '工兵')
+    Object.assign(g.player, pos(bag))
+    expect(blocked(g, g.player)).toBe(false)
+    expect(reach(g)).toContain(bag)
+    expect(reach(g)).toContain(carrier)
+    transfer(g, flint, bag)
+    transfer(g, sword, carrier)
+    expect(g.player.items.map((s) => s.id)).toEqual(expect.arrayContaining([sword, flint]))
+  },
+)

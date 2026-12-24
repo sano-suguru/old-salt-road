@@ -155,7 +155,8 @@ void main(){
  }
  if(material==${mat.wick}.||material==${mat.flame}.||material==${mat.glow}.||material==${mat.ring}.||material==${mat.warning}.){
   surface=vec4(c,0.);
-  facing=vec4(.5,.5,1.,0.);
+  // 炎の面だけは、視界の外でも遠くから見える印を付ける。
+  facing=vec4(.5,.5,1.,material==${mat.ring}.||material==${mat.warning}.?0.:.25);
   return;
  }
  float grey=dot(c,vec3(.3,.5,.2));
@@ -378,7 +379,11 @@ float shines(vec3 p){
  float stop=wall(${lampLimit},d,axis);
  return smoothstep(.42,.24,axis-stop)*smoothstep(gaze.w*2.4,gaze.w*1.4,r);
 }
-float known(vec2 p){return texture(memory,(p-chart.xy)/chart.z).r;}
+// 室内を知らない家でも、外から見た屋根は覚えている。
+float known(vec3 p,float open){
+ vec2 m=texture(memory,(p.xy-chart.xy)/chart.z).rg;
+ return max(m.r,m.g*open*smoothstep(1.9,2.3,p.z-eye.z));
+}
 `
 const lamping = `
 uniform vec4 lamps[${lampLimit}];
@@ -421,7 +426,7 @@ void main(){
  vec4 b=texelFetch(bearing,at,0);
  int flags=int(tile.a*255.+.5);
  if(flags==0){
-  outputColor=vec4(tile.rgb*(b.a>.5?1.:seen(p)),1.);
+  outputColor=vec4(tile.rgb*(b.a>.5?1.:b.a>.1?max(seen(p),.8*shines(p)):seen(p)),1.);
   return;
  }
  float shade=float((flags-1)&1),cover=float((flags-1)>>1)/15.;
@@ -444,8 +449,8 @@ void main(){
  vec3 lit=sunColor*day+skyColor*dim*(.62+.38*n.z)*(1.-.35*walk);
  vec3 spark=sunColor*day*b.a*.5*step(.93,dot(n,normalize(sunDir+toEye)));
  float r=distance(p.xy,eye.xy);
- // 灯りのない夜は、慣れた目で足元の数mだけが分かる。
- lit+=night.rgb*smoothstep(8.,3.,r)*(.6+.4*n.z);
+ // 灯りのない夜と昼の屋内は、慣れた目で足元の数mだけが分かる。
+ lit+=mix(night.rgb,max(night.rgb,vec3(.64,.68,.8)),cover)*smoothstep(8.,3.,r)*(.6+.4*n.z);
  for(int i=0;i<lampCount;i++){
   vec3 d=lamps[i].xyz-p;
   float power=beam(i,-d);
@@ -461,9 +466,10 @@ void main(){
  c=mix(c,fogColor*mix(.25,1.,open),air);
  // 視界の外では、一度見た地形だけを冷たく暗い輪郭で残す。
  float grey=dot(tile.rgb,vec3(.35,.5,.15));
- vec3 past=grey*mix(vec3(.36,.4,.46),vec3(.43,.42,.41),min(1.,skyColor.g*1.9))*(.3+.7*max(n.z,.3+.35*max(0.,-n.x+n.y)))*(.08+.92*known(p.xy))*(.58+2.1*skyColor.g);
+ float familiar=known(p,open);
+ vec3 past=grey*mix(vec3(.36,.4,.46),vec3(.43,.42,.41),min(1.,skyColor.g*1.9))*(.3+.7*max(n.z,.3+.35*max(0.,-n.x+n.y)))*(.08+.92*familiar)*(.58+2.1*skyColor.g);
  // 昼の屋外では、まだ見ていない先も黒い穴にせず、煤の靄に沈める。
- past+=eye.w*fogColor*(.36+.6*grey)*(1.-known(p.xy));
+ past+=eye.w*fogColor*(.36+.6*grey*open)*mix(.5,1.,open)*(1.-familiar);
  outputColor=vec4(mix(past,c,view),1.);
 }
 `
@@ -486,8 +492,8 @@ void main(){
  vec3 c=tile.rgb*tint;
  float view=seen(world);
  if(material==${mat.beastShadow}.){outputColor=vec4(.01,.01,.015,.5)*tile.a*view;return;}
- if(material==${mat.wick}.||material==${mat.flame}.)view=max(view,.8*shines(world));
- else if(material!=${mat.glow}.&&material!=${mat.ring}.&&material!=${mat.warning}.){
+ if(material==${mat.wick}.||material==${mat.flame}.||material==${mat.glow}.)view=max(view,.8*shines(world));
+ else if(material!=${mat.ring}.&&material!=${mat.warning}.){
   vec3 lit=skyColor*1.1+night*.8;
   for(int i=0;i<lampCount;i++)lit+=hues[i].rgb*beam(i,world-lamps[i].xyz)*.8;
   c*=lit;

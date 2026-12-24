@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import { withCaptions, test, seasoned } from './turn'
 
-test('寝具の頭上で屋根が落ち、死亡袋から手斧と資材を取って同じ床で作り直す', async ({
+test('寝具の頭上で屋根が落ち、遺された荷から手斧と資材を取って同じ床で作り直す', async ({
   page,
 }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
@@ -78,7 +78,7 @@ test('寝具の頭上で屋根が落ち、死亡袋から手斧と資材を取�
     hp: g.player.hp,
     gear: g.player.items.map((s) => s.item),
     selected: g.player.bed,
-    bag: g.props.find((p) => p.name === '死亡袋')?.items.map((s) => s.item),
+    bag: g.props.find((p) => p.name === '遺された荷')?.items.map((s) => s.item),
   }))
   console.log({ before, home, state })
   expect(before.hp).toBe(100)
@@ -94,7 +94,7 @@ test('寝具の頭上で屋根が落ち、死亡袋から手斧と資材を取�
   })
   expect(state.bag).toContain('axe')
 
-  // 死亡袋から替えの資材と元の手斧を回収。床にかかる支柱の丸太も拾う。
+  // 遺された荷から替えの資材と元の手斧を回収。床にかかる支柱の丸太も拾う。
   await key('Escape')
   const open = async (name: RegExp) => {
     await key('e')
@@ -116,7 +116,7 @@ test('寝具の頭上で屋根が落ち、死亡袋から手斧と資材を取�
     await page.locator('.bag-list [data-id="' + id + '"]').click()
     await act(action)
   }
-  await open(/死亡袋/)
+  await open(/遺された荷/)
   await take('cloth', '取る')
   await take('straw', '取る')
   await take('axe', '背に掛ける')
@@ -164,7 +164,7 @@ test('寝具の頭上で屋根が落ち、死亡袋から手斧と資材を取�
       axe: g.player.items.find((s) => s.id === 'start-axe'),
       left: [
         ...g.player.items,
-        ...g.props.filter((p) => p.name === '死亡袋').flatMap((p) => p.items),
+        ...g.props.filter((p) => p.name === '遺された荷').flatMap((p) => p.items),
       ].map((s) => s.item),
     }
   })

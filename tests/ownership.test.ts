@@ -38,14 +38,14 @@ for (const ticks of [0, 90, 178, 179, 180])
     wait(replay, 181)
     inventory(parse(JSON.stringify(replay)), true)
     for (const state of [g, parse(saved)]) {
-      // 作業の完了判定が出血より先のため残り1 tickのときだけ、死亡袋に矢が入る。
+      // 作業の完了判定が出血より先のため残り1 tickのときだけ、遺された荷に矢が入る。
       const done = ticks === 180 || (state === g && ticks === 179)
       Object.assign(state.player, { hp: 1, bleeding: true, bleedTicks: 89 })
       wait(state, 1)
       expect(state.player.hp).toBe(0)
       expect(work(state)).toBeUndefined()
       expect(state.player.items).toHaveLength(0)
-      const bag = state.props.find((b) => b.name === '死亡袋')!
+      const bag = state.props.find((b) => b.name === '遺された荷')!
       expect(bag.items.some((s) => s.item === (done ? 'arrow' : 'branch'))).toBe(true)
       inventory(state, done)
       for (const next of [state, parse(JSON.stringify(state))]) {

@@ -241,6 +241,7 @@ export function puppet(
 }
 
 export const groundAt = (p: Paint, x: number, y: number) => (p.hills ? height(x, y) : 0)
+export const footing = (p: Paint, x: number, y: number) => groundAt(p, x, y) + p.deck
 
 // 相手の方へ首だけを向ける。体の向きより先に動き、個体ごとに遅れが違う。
 export function gaze(s: Puppet, a: Actor, g: Game) {

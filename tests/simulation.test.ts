@@ -54,7 +54,7 @@ test('アルブルック村の井戸から最初の家へ。閉めた戸は視�
   )
   expect(again.props.find((b) => b.id === front.id)?.open).toBe(false)
 })
-test('出血死しても支給品は一式だけ。四度目は既存の死亡袋へ統合', () => {
+test('出血死しても支給品は一式だけ。四度目は既存の遺された荷へ統合', () => {
   let g = start(generate(4), 4, '従士')
   for (let i = 0; i < 4; i++) {
     Object.assign(g.player, { hp: 1, bleeding: true, bleedTicks: 89 })
@@ -64,7 +64,7 @@ test('出血死しても支給品は一式だけ。四度目は既存の死亡�
     respawn(g, '弓兵')
     expect(g.player.items.map((s) => s.item)).toEqual(['rough', 'bag'])
   }
-  const bags = g.props.filter((b) => b.name === '死亡袋' && b.hp)
+  const bags = g.props.filter((b) => b.name === '遺された荷' && b.hp)
   expect(bags).toHaveLength(3)
   expect(bags.flatMap((b) => b.items).filter((s) => s.item === 'sword')).toHaveLength(1)
   expect(() => parse(JSON.stringify(g))).not.toThrow()

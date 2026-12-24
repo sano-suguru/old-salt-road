@@ -67,6 +67,16 @@ function handTool(g: Game, allowAxe = false) {
       s.wear !== 0,
   )
 }
+// 荷の中に工具があれば、探しに行かずに持ち替えるよう伝える。
+function wanting(g: Game, allowAxe: boolean) {
+  const carried = g.player.items.some(
+    (s) =>
+      (s.item === 'mallet' || s.item === 'crudeMallet' || (allowAxe && s.item === 'axe')) &&
+      s.wear !== 0,
+  )
+  const tool = allowAxe ? '金槌か手斧' : '金槌'
+  return carried ? '荷の' + tool + 'を手に持ち替える' : '手に' + tool + 'を持つ'
+}
 // まだ壊れている支点も含め、位置だけで候補を決める。同じ部材が別IDで復旧し得る。
 function touchesRoof(b: Prop, p: Prop) {
   if (b.id.startsWith('roost-')) return p.kind === 'post' && gap(p, b) === 0
@@ -261,7 +271,7 @@ export function preview(
       return p.name + 'に重なる'
     }
     if (solid(b, 'walk') && cartInWay(g, b)) return '荷車の退路を塞いでしまう'
-    if (needsTool(part, moving) && !handTool(g)) return '手に金槌を持つ'
+    if (needsTool(part, moving) && !handTool(g)) return wanting(g, false)
     if (obstructs(g, b, moving, commit))
       return part === 'bed' ? '寝具から外へ出られない' : '退路を塞いでしまう'
     return ''
@@ -631,7 +641,12 @@ export function maintenance(g: Game, b: Prop) {
   ) {
     const current = () => (tool ? handTool(g, tool === 'timber') : undefined)
     const chosen = current()
-    const title = chosen && chosen.wear > 0 ? name + '　' + toolLabel(g, chosen) : name
+    const title =
+      chosen && chosen.wear > 0
+        ? name + '　' + toolLabel(g, chosen)
+        : tool && !chosen
+          ? name + '　手に' + (tool === 'timber' ? '金槌か手斧' : '金槌') + 'が要る'
+          : name
     const valid = (inspect?: () => Payment) => {
       if (
         gap(g.player, b) > 1.5 ||
@@ -652,7 +667,7 @@ export function maintenance(g: Game, b: Prop) {
         return false
       }
       if (tool && !current()) {
-        notify(g, tool === 'timber' ? '手に金槌か手斧を持つ' : '手に金槌を持つ')
+        notify(g, wanting(g, tool === 'timber'))
         return false
       }
       if (destroyed && !vacant(g, b, cost, !tool, inspect)) {

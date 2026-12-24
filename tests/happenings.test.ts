@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
-import { advanceHappenings, overnight } from '../src/game/happenings'
-import { distance, type Game, pos } from '../src/game/model'
+import { advanceHappenings, overnight, sunken } from '../src/game/happenings'
+import { distance, type Game, type Pos, pos } from '../src/game/model'
 import { reach } from '../src/ui/interact'
 import { parse } from '../src/save/check'
 import { depthOf, lotPoint } from '../src/world/frontage'
@@ -59,17 +59,27 @@ test('一晩明けると離れた家の窓が塞がれ、火の付いた蝋燭�
   expect(g.happened).toEqual(['night-1', 'night-2'])
 })
 
-test('泥炭の沼では、沈んだ家や杭の下から手が出る。場所ごとに一度だけで、掴まれると足が止まる', () => {
+const near = (body: Pos | undefined, q: Pos) => !!body && distance(body, q) < 3.4
+test('泥炭の沼では、見えている遺体のいくつかが近くで水から出る。遺体ごとに一度だけで、掴まれると足が止まる', () => {
   const g = world()
   g.actors = []
   const p = g.player
   const grabbed: string[] = []
-  let quiet = 0
+  let quiet = 0,
+    lain = 0
   const marks = g.props.filter((b) => b.name === '沈んだ家' || b.name === '沈んだ杭')
   for (const b of marks) {
+    const body = sunken(g, b)
+    const middle = body ?? b
     const spot = [0, 1, 2, 3, 4, 5, 6, 7]
-      .map((i) => at(b.x + Math.cos(i) * 3.4, b.y + Math.sin(i) * 3.4))
-      .find((q) => biome(q.x, q.y) === 'bog' && !blocked(g, q))
+      .map((i) => at(middle.x + Math.cos(i) * 2.6, middle.y + Math.sin(i) * 2.6))
+      .find(
+        (q) =>
+          biome(q.x, q.y) === 'bog' &&
+          !blocked(g, q) &&
+          // 並んだ杭の別の遺体を起こさない場所から近づく。
+          marks.every((m) => m === b || !near(sunken(g, m), q)),
+      )
     if (!spot) continue
     Object.assign(p, spot, { moving: true })
     const before = g.actors.length
@@ -77,12 +87,24 @@ test('泥炭の沼では、沈んだ家や杭の下から手が出る。場所�
       g.tick = i * 10
       advanceHappenings(g)
     }
-    expect(g.actors.length - before).toBeLessThanOrEqual(3)
-    if (g.actors.length > before) grabbed.push(b.id)
-    else quiet++
+    expect(g.actors.length - before).toBeLessThanOrEqual(1)
+    if (g.actors.length > before) {
+      expect(body).toBeDefined()
+      expect(pos(g.actors.at(-1)!)).toEqual(body)
+      expect(sunken(g, b)).toBeUndefined()
+      grabbed.push(b.id)
+    } else {
+      if (body) lain++
+      expect(sunken(g, b)).toEqual(body)
+      quiet++
+    }
   }
   expect(grabbed.length).toBeGreaterThan(8)
+  // 動かないまま沈んでいる遺体もあり、見ただけでは区別できない。
+  expect(lain).toBeGreaterThan(5)
   expect(quiet).toBeGreaterThan(grabbed.length)
+  const saved = parse(JSON.stringify(g))
+  expect(marks.map((b) => sunken(saved, b))).toEqual(marks.map((b) => sunken(g, b)))
   expect(g.actors.every((a) => a.name === '溺死者' && wading(g, a))).toBe(true)
   // 手は泥の中から、脛の届く所まで寄って掴む。
   const a = g.actors[0]!

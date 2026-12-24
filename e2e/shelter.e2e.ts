@@ -33,7 +33,7 @@ test('渡守を剣先から外し、夕方に施錠した小屋の窓越しで�
   const east = projection(30, 24).project(1, 0, 0)
   await page.mouse.move(640 + east.x * 2, 360 + east.y * 2)
   await page.clock.fastForward(135)
-  await expect(prompt).toContainText('マティスに当たる')
+  await expect(prompt).toHaveText(/E\s+マティス.*攻撃すると当たる/)
   await page.screenshot({ path: info.outputPath('shelter-warning.png') })
   await page.mouse.move(640 - east.x * 2, 360 - east.y * 2)
   await page.clock.fastForward(135)

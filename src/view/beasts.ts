@@ -34,7 +34,17 @@ import { shadeWing } from './canopy'
 import { likeness } from './likeness'
 import { mat } from './palette'
 import type { Paint } from './paint'
-import { assemble, gaze, groundAt, puppet, stand, stride, trait, type Puppet } from './people'
+import {
+  assemble,
+  gaze,
+  footing,
+  groundAt,
+  puppet,
+  stand,
+  stride,
+  trait,
+  type Puppet,
+} from './people'
 import { joints } from './anatomy'
 import { at, bone, chain, frame, pointing, reach, type Frame, type Vec } from './rig'
 import type { Dress, Volume } from './volume'
@@ -600,7 +610,7 @@ export function beast(
     flash: p.flash && (a.hit ?? 0) > 0 ? 0.6 : 0,
     seed: trait(s.seed, 30) * 9,
   }
-  const base = groundAt(p, x, y) + 0.02
+  const base = footing(p, x, y) + 0.02
   const day = g.time % 86400 >= 21600 && g.time % 86400 < 68400
   const c: Scene = { p, root: frame(x, y, base, s.angle, 0, 0, size), dress, size, a, g, s, dead }
   if (a.name !== 'マティスの馬' && a.name !== '兎' && !dead) gaze(s, a, g)

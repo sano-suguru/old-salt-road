@@ -30,6 +30,14 @@ export const logs = Array.from({ length: 6 }, (_, n) => {
   return { bark: [x, y, 0.011, w, 0.307, 0.125], top: [x, y, 0.136, w, 0.204, 0.04] } as const
 })
 
+// 地面より高い踏み面。人物の足が床板へ埋まらないように、体をこの高さへ載せる。
+const boards = 0.075
+export function deckAt(g: Game, p: Pos) {
+  if (p.floor < 0) return 0
+  if (inside(g, p)) return boards
+  if (Math.abs(p.x - logBridge.x) < 4.2 && Math.abs(p.y - logBridge.y) < 1.05) return 0.17
+  return nearby(g, p, 0).some((b) => b.kind === 'floor' && b.hp > 0) ? 0.08 : 0
+}
 // 床に当たる点から視線を引き戻す。4方位ではX・Yとも方向成分は0にならず、
 // 同じ画素なら高い交点ほど手前。踏み面同士の隙間では、手前の段の蹴込みにも当たる。
 export function surface(g: Game, pr: ReturnType<typeof projection>, base: Pos): Pos {

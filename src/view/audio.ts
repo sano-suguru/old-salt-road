@@ -109,7 +109,7 @@ type Cue = {
 }
 let captions: Cue[] = []
 let heardThrough = 0
-const overhead = new Set(['大きな羽音', '翼をたたむ', '翼を広げる'])
+const overhead = new Set(['大きな羽音', '翼をたたむ', '翼を広げる', '遠い鐘'])
 export const strike = new Set([
   '呻き声',
   '肘が鳴る',
@@ -180,6 +180,8 @@ function direction(g: Game, n: Noise, angle: number) {
   if (ownStep(n.name)) return { pan: 0, word: '足元・' + n.name }
   const { heading: side, pan } = bearing(g.player, n, angle)
   const heading = side || (overhead.has(n.name) ? '頭上' : '')
+  // 傷を負った声は自分のもの。足元に別の誰かがいるように読ませない。
+  if (!heading && n.name === '負傷') return { pan, word: '自分・負傷' }
   const name = heading ? heading + '・' + n.name : /鐘/.test(n.name) ? n.name : '足元・' + n.name
   return { pan, word: name }
 }

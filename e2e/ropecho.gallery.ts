@@ -91,7 +91,7 @@ test('堤の溺死者が振りかぶったときに保存し、声と字幕を�
   expect(restored.played).toBe(live.played)
   expect(restored.text).toBe(live.text)
   expect(Math.floor(hit.hp)).toBe(87)
-  expect(hit.text).toBe('足元・負傷')
+  expect(hit.text).toBe('自分・負傷')
   expect(done.text).toBe(hit.text)
   expect(done.text).not.toContain('呻き声')
 })

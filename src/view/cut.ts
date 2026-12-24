@@ -1,8 +1,9 @@
 import type { Paint } from './paint'
 import { hut } from '../game/hut'
-import { mapVersion } from '../world/district'
-import { propRevision } from '../world/space'
-import type { Game, House, Prop } from '../game/model'
+import { ajar } from '../game/hinges'
+import { inside, mapVersion } from '../world/district'
+import { gap, nearby, propRevision } from '../world/space'
+import type { Game, House, Pos, Prop } from '../game/model'
 
 export function lowered(p: Paint, b: Prop, home: House | undefined, cut: boolean) {
   if (!cut) return false
@@ -54,3 +55,37 @@ export function cutHut(g: Game, p: Paint, cut: Set<string>) {
   }
   for (const roof of cache.room.roofs) cut.add(roof.id)
 }
+
+// 覗いている開口、または正面に立っている開いた戸口。中へ向かう向きと、目を寄せる位置を返す。
+export type Opening = Pos & { id: string; angle: number; room: House | undefined }
+export function opening(g: Game): Opening | undefined {
+  const p = g.player
+  if (p.hp <= 0) return undefined
+  for (const b of nearby(g, p, 1.2)) {
+    const peeking = p.peek === b.id
+    const passage = b.kind === 'door' && (b.hp <= 0 || ajar(g, b) > 0) && gap(p, b) < 0.9
+    if (!peeking && !passage) continue
+    const across = b.w >= b.h
+    const side = Math.sign(across ? p.y - b.y : p.x - b.x) || 1
+    const u = across ? 0 : -side,
+      v = across ? -side : 0
+    if (!peeking && Math.cos(p.angle) * u + Math.sin(p.angle) * v < 0.4) continue
+    const beyond = { x: b.x + u * 0.9, y: b.y + v * 0.9, floor: b.floor }
+    const room = inside(g, beyond)
+    // 戸板は蝶番の側に残る。目は戸先の隙間へ寄せる。
+    const slit = b.kind === 'door' && b.hp > 0 && !b.open ? (1 - ajar(g, b)) / 2 : 0
+    const back = Math.min(b.w, b.h) / 2
+    return {
+      id: b.id,
+      floor: b.floor,
+      x: b.x + (across ? b.w * slit : -u * back),
+      y: b.y + (across ? -v * back : b.h * slit),
+      angle: Math.atan2(v, u),
+      room: room && room.id !== inside(g, p)?.id ? room : undefined,
+    }
+  }
+  return undefined
+}
+// 屋内の距離まで寄る場所。通りすがりに切り替わらないよう、開いた戸口の前では寄らない。
+export const closeUp = (g: Game) =>
+  g.player.floor < 0 || !!inside(g, g.player) || (!!g.player.peek && !!opening(g)?.room)

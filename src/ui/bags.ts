@@ -568,7 +568,7 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
               : 0
         const storage = group(
           box.name,
-          full > 1 ? '重すぎる' : full >= 0.95 ? 'いっぱい' : full > 0.6 ? 'まだ少し入る' : '',
+          full > 1 ? '重すぎる' : full >= 0.95 ? 'いっぱい' : full > 0.6 ? 'もう少し入る' : '',
         )
         storage.list.append(...box.items.map(pack))
         if (!box.items.length) storage.list.append(element('p', '空'))

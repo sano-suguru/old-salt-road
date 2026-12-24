@@ -174,7 +174,7 @@ export function pipeline(gl: WebGL2RenderingContext) {
   const moveMap = target([], plane(unit.moving, gl.DEPTH_COMPONENT24, shadowSide, shadowSide))
   plane(unit.reach, gl.R32F, rays * 4, lampLimit + 1)
   texture(unit.memory, gl.TEXTURE_2D, gl.LINEAR)
-  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R8, 128, 128)
+  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG8, 128, 128)
   // 不動の面を余白付きで持つ画像と、今の画面。同じ番号を差し替えて読む。
   const far = [W + margin * 2, H + margin * 2] as const
   const still = {
@@ -511,7 +511,7 @@ export function pipeline(gl: WebGL2RenderingContext) {
       vision.fresh = false
       gl.activeTexture(gl.TEXTURE0 + unit.memory)
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1)
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 128, 128, gl.RED, gl.UNSIGNED_BYTE, vision.memory)
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 128, 128, gl.RG, gl.UNSIGNED_BYTE, vision.memory)
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4)
     }
     function observe(entry: Program) {

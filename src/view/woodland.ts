@@ -198,6 +198,7 @@ const stains: Record<Biome, number> = {
   street: 0x393027,
   yard: 0x3e3222,
 }
+const lap = 0.1
 export function meadow(p: Paint, x0: number, y0: number, radius: number) {
   const lay = (x: number, y: number, s: number, w = s, h = s) => {
     // 境では1 mごとに隣の土を拾い、混じり合った縁にする。
@@ -208,7 +209,8 @@ export function meadow(p: Paint, x0: number, y0: number, radius: number) {
     )
     const [m, color] = soils[kind]
     const tint = 0.93 + noise(x >> 3, y >> 3) * 0.14
-    p.ground(x + w / 2, y + h / 2, -0.08, w, h, tone(color, tint), m)
+    // 升目の大きさが違う所では辺の高さがわずかにずれる。重ねて、間から背景が覗かないようにする。
+    p.ground(x + w / 2, y + h / 2, -0.08, w + lap, h + lap, tone(color, tint), m)
     // 境の升目が見えないよう、隣の土を不揃いな染みで食い込ませる。
     if (s < 4)
       for (const [u, v] of [

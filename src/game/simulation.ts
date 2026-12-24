@@ -112,7 +112,7 @@ function die(g: Game) {
     kind: 'bag',
     id: uid(g),
     hp: 1,
-    name: '死亡袋',
+    name: '遺された荷',
     w: 0.5,
     h: 0.5,
     items: p.items,
@@ -123,7 +123,7 @@ function die(g: Game) {
   }
   p.items = []
   addProp(g, bag)
-  const bags = g.props.filter((b) => b.kind === 'bag' && b.name === '死亡袋' && b.hp > 0)
+  const bags = g.props.filter((b) => b.kind === 'bag' && b.name === '遺された荷' && b.hp > 0)
   for (const b of bags) if (!b.items.length) clearBag(g, b)
   const kept = bags.filter((b) => b.hp > 0)
   if (kept.length > 3) {

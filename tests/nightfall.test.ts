@@ -4,8 +4,9 @@ import { actions } from '../src/game/life'
 import design from '../data/design.json' with { type: 'json' }
 import { stack } from '../src/game/catalog'
 import { use, work } from '../src/game/items'
+import { maintenance } from '../src/game/build'
 import { chore, tolerance, toll } from '../src/game/habits'
-import { ajar, shoveTicks, swingTicks } from '../src/game/hinges'
+import { ajar, canPeek, shoveTicks, swingTicks } from '../src/game/hinges'
 import { day, dawn, dusk, hourOf, hush } from '../src/game/hours'
 import { leaks, lures, warded } from '../src/game/lures'
 import { murmurs } from '../src/game/murmur'
@@ -15,6 +16,7 @@ import { advanceDead, strangers } from '../src/game/wake'
 import { festerTicks, injure } from '../src/game/wounds'
 import { parse } from '../src/save/check'
 import { strike, warning } from '../src/view/audio'
+import { closeUp, opening } from '../src/view/cut'
 import { whisper } from '../src/view/whispers'
 import { inside } from '../src/world/space'
 import type { Land } from '../src/game/model'
@@ -273,6 +275,66 @@ describe('戸と窓', () => {
     expect(leaf.open).toBe(false)
     run(g, 2)
     expect(ajar(g, leaf)).toBe(0)
+  })
+  test('開いた戸口と板のない窓からも、音を立てずに覗ける。塞いだ窓からは覗けない', () => {
+    const g = begin(12 * 3600, hut())
+    const leaf = g.props.find((p) => p.id === 'door')!
+    const pane = g.props.find((p) => p.id === 'window')!
+    leaf.open = true
+    Object.assign(g.player, by(3.6), { angle: Math.PI })
+    const heard = g.noises.length
+    run(g, 2, { peek: true })
+    expect(g.player.peek).toBe('door')
+    Object.assign(g.player, by(-3.6), { angle: 0 })
+    run(g, 2, { peek: true })
+    expect(g.player.peek).toBe('window')
+    expect(g.noises.slice(heard).filter((n) => n.name === '戸が軋む')).toHaveLength(0)
+    pane.barred = true
+    run(g, 2, { peek: true })
+    expect(g.player.peek).toBeUndefined()
+  })
+  test('金槌を持たずに戸を塞ごうとすると、要る道具を先に示し、荷にあれば持ち替えを促す', () => {
+    const g = begin(12 * 3600, hut())
+    const leaf = g.props.find((p) => p.id === 'door')!
+    Object.assign(g.player, by(2.2), { angle: 0 })
+    g.player.items = g.player.items.filter((s) => s.item !== 'mallet')
+    const board = () => maintenance(g, leaf).find((o) => o.name.startsWith('塞ぐ'))!
+    expect(board().name).toContain('手に金槌が要る')
+    board().start()
+    expect(g.notice).toBe('手に金槌を持つ')
+    g.player.items.push(stack('spare', 'mallet'))
+    board().start()
+    expect(g.notice).toBe('荷の金槌を手に持ち替える')
+    for (const s of g.player.items) if (s.slot === 'hand') delete s.slot
+    g.player.items.at(-1)!.slot = 'hand'
+    expect(board().name).not.toContain('要る')
+  })
+  test('覗く間と、開いた戸口の正面に立つ間だけ、家の中を見せる', () => {
+    const g = begin(12 * 3600, hut())
+    const leaf = g.props.find((p) => p.id === 'door')!
+    Object.assign(g.player, by(3.6), { angle: Math.PI })
+    expect(opening(g)).toBeUndefined()
+    expect(closeUp(g)).toBe(false)
+    expect(canPeek(leaf)).toBe(true)
+    run(g, 2, { peek: true, aim: by(0) })
+    expect(closeUp(g)).toBe(true)
+    const slit = opening(g)!
+    expect(slit.room?.id).toBe('hut')
+    expect(Math.cos(slit.angle)).toBeCloseTo(-1)
+    // 目は蝶番と反対の、開いた側へ寄せる。
+    expect(slit.y).toBeGreaterThan(leaf.y + 0.4)
+    run(g, 2, { aim: by(0) })
+    expect(opening(g)).toBeUndefined()
+    expect(closeUp(g)).toBe(false)
+    leaf.open = true
+    expect(opening(g)?.room?.id).toBe('hut')
+    expect(closeUp(g)).toBe(false)
+    expect(canPeek(leaf)).toBe(false)
+    g.player.angle = 0
+    expect(opening(g)).toBeUndefined()
+    // 中から外を見る時は、外の家を切り開かない。
+    Object.assign(g.player, by(2.4), { angle: 0 })
+    expect(opening(g)?.room).toBeUndefined()
   })
   test('板のない窓から灯りが漏れ、夜の死者が戸か窓を破って入る。弔いの灯があれば踏み込まない', () => {
     expect(siege('hearth').lost).toBeGreaterThan(20)

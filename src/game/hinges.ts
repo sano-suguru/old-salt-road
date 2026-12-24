@@ -38,16 +38,19 @@ export function advanceHinges(g: Game) {
   if (left.length) g.hinges = left
   else delete g.hinges
 }
-// 閉じた戸の前で息を止め、指一本ぶんだけ開けて中を見る。
+// 中を覗ける開口。板で塞いだ窓と内側から固めた戸は覗けない。
+const spyhole = (b: Prop) =>
+  (b.kind === 'door' && !b.reinforced) || (b.kind === 'window' && !b.barred)
+// 閉じた戸の前でだけ、覗けることを案内する。開いた戸口は正面に立つだけで中が見える。
+export const canPeek = (b: Prop) => b.kind === 'door' && b.hp > 0 && !b.open && spyhole(b)
+// 戸口や窓に身を寄せ、閉じた戸なら指一本ぶんだけ開けて中を見る。
 export function peek(g: Game, wanted: boolean) {
   const p = g.player
   if (!wanted || p.hp <= 0 || p.ride || p.running || p.guard || p.rest) {
     delete p.peek
     return
   }
-  const near = nearby(g, p, 1.2).filter(
-    (b) => b.kind === 'door' && b.hp > 0 && !b.open && !b.reinforced,
-  )
+  const near = nearby(g, p, 1.2).filter(spyhole)
   const door = near.toSorted((a, b) => gap(p, a) - gap(p, b))[0]
   if (!door) {
     delete p.peek
@@ -55,5 +58,5 @@ export function peek(g: Game, wanted: boolean) {
   }
   if (p.peek === door.id) return
   p.peek = door.id
-  sound(g, door, '戸が軋む', 2)
+  if (door.kind === 'door' && door.hp > 0 && !door.open) sound(g, door, '戸が軋む', 2)
 }

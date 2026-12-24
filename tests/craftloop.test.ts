@@ -128,7 +128,7 @@ test('雨で消えた間は肉の乾燥を止め、読み直してから薪を�
   expect(oven.stage).toBeCloseTo(left - 8)
 })
 
-test('焼き上がる直前と同時に出血で倒れたら死亡袋にはどちらか一方だけが残る', () => {
+test('焼き上がる直前と同時に出血で倒れたら遺された荷にはどちらか一方だけが残る', () => {
   for (const done of [false, true]) {
     const { g, h } = kitchen()
     choose(g, h, '焼き肉')
@@ -137,7 +137,7 @@ test('焼き上がる直前と同時に出血で倒れたら死亡袋にはど�
     run(g, 1)
     expect(g.player.hp).toBe(0)
     expect(work(g)).toBeUndefined()
-    const bag = parse(JSON.stringify(g)).props.find((b) => b.name === '死亡袋')!
+    const bag = parse(JSON.stringify(g)).props.find((b) => b.name === '遺された荷')!
     expect(
       bag.items.filter((s) => s.item === 'raw' || s.item === 'roast').map((s) => s.item),
     ).toEqual([done ? 'roast' : 'raw'])
