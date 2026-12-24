@@ -1,0 +1,4 @@
+site/*.webp
+site/*.json
+out/
+__pycache__/
