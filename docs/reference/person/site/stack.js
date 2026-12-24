@@ -3,29 +3,24 @@
 const cv = document.getElementById('c'),
   gl = cv.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true })
 const RAMP = {
-  skin: ['1c1016', '3d2226', '6e4540', 'a3705c', 'cf9f82', 'ecd0b0'],
-  white: ['20181c', '4a3c3e', '8a7a74', 'b8aa9c', 'd8cebe', 'f0e8d8'],
-  iris: ['0c0c10', '1c2024', '3a4444', '64706a', '94a294', 'c8d2c0'],
-  black: ['050406', '08070a', '0c0a0e', '121014', '1a161a', '241e22'],
-  linen: ['15121a', '2f2a33', '544a4b', '837565', 'b3a285', 'd9cba8'],
-  rope: ['140e10', '2c1e1a', '4e3827', '76583a', 'a07f52', 'c8a874'],
-  chain: ['0b0b10', '1e1f27', '383a42', '5c5c60', '8d8980', 'c6bda8'],
-  iron: ['0a0a0f', '1b1b23', '32323b', '54525a', '847d7a', 'c4b8a6'],
-  cord: ['1c050a', '40080e', '720f12', 'a81c18', 'd13a26', 'ec6a42'],
-  wrap: ['16121a', '302830', '554846', '81705f', 'ab9778', 'd0be98'],
-  veil: ['14131b', '2b2a35', '4c4a52', '78736f', 'a7a08f', 'd2c9b0'],
-  hair: ['1a1820', '35323c', '5e5a60', '918b86', 'c2bba9', 'ebe4cf'],
-  brow: ['1a1418', '241c20', '382c2c', '54443e', '6e5c50', '8c7864'],
-  wood: ['0e0a0e', '1f1517', '38261f', '573d2b', '7c5b3d', 'a68357'],
-  leather: ['0b090d', '191418', '2c2221', '47352c', '69503d', '927255'],
-  bone: ['1a1518', '3a2f2d', '675643', '98835f', 'c4af85', 'e8d9b0'],
-  rag: ['131017', '29222a', '463b3c', '6b5b50', '937f68', 'b8a486'],
-  cloth: ['08080d', '14131b', '23212a', '37333c', '534c51', '776d6b'],
-  red: ['16060b', '300a10', '551015', '82191a', 'ab3022', 'd05a38'],
-  brass: ['140e0c', '2e2014', '573d1f', '8a642d', 'ba9044', 'e6c878'],
-  strap: ['100b0d', '241719', '422820', '683f2a', '8f5f3c', 'b98a5a'],
-  blood: ['14050a', '270810', '430c12', '641416', '862420', 'a84434'],
-  mark: ['1c0c12', '3c1218', '661e20', '8e3430', 'b2574a', 'd08a72'],
+  skin: '1a1020 45263a 8c5450 c98e78 eabf9f fde6c8'.split(' '),
+  white: '2a2230 5a4c58 9c9296 d6cfca f0ebe0 ffffff'.split(' '),
+  iris: '0b0c14 1c2b3c 3f6a80 7fb0b8 b8dcd8 e8fff8'.split(' '),
+  black: '050409 07060c 0b0911 120f18 1a1622 241e2c'.split(' '),
+  ink: '05060b 0b0e17 141a28 232d40 3d4c64 6d8098'.split(' '),
+  quilt: '06060b 0e0f18 191c2a 2b3144 48526a 7c8aa0'.split(' '),
+  madder: '0d0510 220a1a 451025 74182a a82f33 d2603f'.split(' '),
+  linen: '16131e 332f40 685f66 a5988a d8caab f8efd2'.split(' '),
+  boot: '08060b 140e16 261c22 41302f 6b5040 a07c5c'.split(' '),
+  glove: '08070d 13101a 251d28 40313a 66504c 967c66'.split(' '),
+  rope: '120d14 2b1c22 553a2c 8a6440 bd955c e6c78a'.split(' '),
+  brass2: '140b12 321a1c 6b401c ab7429 e2b252 fff0b4'.split(' '),
+  cord: '17050f 3a0a18 74101f b01f22 dc4530 f98c58'.split(' '),
+  nail: '080910 141826 2a3144 4c5668 8794a2 dce4e6'.split(' '),
+  hair: '11111c 262838 4c5064 868a98 c6c6c4 f8f4e4'.split(' '),
+  brow: '0f0d17 191621 262230 3a3442 544c58 746c74'.split(' '),
+  wood: '0c080f 1f1418 402719 6b452a 9a6e42 cfa468'.split(' '),
+  mark: '1e0a16 4a1a28 82303a b6564e d88468 f0b090'.split(' '),
 }
 const vs = `#version 300 es
 in vec2 a;void main(){gl_Position=vec4(a,0,1);}`
@@ -38,9 +33,9 @@ float bay(ivec2 p){int x=p.x&3,y=p.y&3;int m[16]=int[16](0,8,2,10,12,4,14,6,3,11
 const float SE=.6428,CE=.766;
 bool hit(ivec2 px,out ivec3 c){
  vec2 s=(vec2(px)+.5-mid)/ppm;float ca=cos(rot),sa=sin(rot);
- float rr=length(size.xy)*.5*vox+.02;vec2 mc=org.xy+size.xy*vox*.5;float y0=sa*mc.x+ca*mc.y;int a=min(int(size.z)*3-1,int(ceil((s.y-(y0-rr)*SE)/CE/vox*3.))),e=max(0,int(floor((s.y-(y0+rr)*SE)/CE/vox*3.)));if(abs(s.x-(ca*mc.x-sa*mc.y))>rr)return false;
+ float rr=length(size.xy)*.5*vox+.02;vec2 mc=org.xy+size.xy*vox*.5;float y0=sa*mc.x+ca*mc.y;int a=min(int(size.z)*3-1,int(ceil(((s.y-(y0-rr)*SE)/CE-org.z)/vox*3.))),e=max(0,int(floor(((s.y-(y0+rr)*SE)/CE-org.z)/vox*3.)));if(abs(s.x-(ca*mc.x-sa*mc.y))>rr)return false;
  for(int j=a;j>=e;j--){int k=j/3; // 上の断面から順に見る
-  float z=(float(j)+.5)*vox/3.;vec2 v=vec2(s.x,(s.y-z*CE)/SE);v=vec2(ca*v.x+sa*v.y,-sa*v.x+ca*v.y);
+  float z=org.z+(float(j)+.5)*vox/3.;vec2 v=vec2(s.x,(s.y-z*CE)/SE);v=vec2(ca*v.x+sa*v.y,-sa*v.x+ca*v.y);
   c=ivec3(ivec2(floor((v-org.xy)/vox)),k);if(at(c).r>0u)return true;}
  return false;}
 float shade(ivec3 c,vec3 L,vec3 N){float q=1./(vox*96.);vec3 p=vec3(c)+.5+N*(1.+2.2*q)+L*(1.+1.5*q);float s=1.;for(int i=0;i<44;i++){if(at(ivec3(floor(p))).r>0u){s=0.;break;}p+=L*1.35;}return s;}
@@ -53,16 +48,20 @@ void main(){ivec2 px=ivec2(gl_FragCoord.xy);ivec3 c;
  uvec4 d=at(c);vec4 e=vec4(d)/255.;float ao=float(texelFetch(V,c+ivec3(0,0,int(size.z)),0).r)/255.;
  vec3 n=oct((vec2(d.ba)-128.)/127.);float ca=cos(rot),sa=sin(rot);mat2 M=mat2(ca,-sa,sa,ca);mat2 I=mat2(ca,sa,-sa,ca);vec3 w=vec3(I*n.xy,n.z);
  vec3 view=normalize(vec3(0,-CE,SE));
- vec3 K=normalize(vec3(-.75,-.6,.62)),R=normalize(vec3(.8,.62,.3));
- float k=max(0.,dot(w,K))*shade(c,normalize(vec3(M*K.xy,K.z)),n),r=pow(max(0.,dot(w,R)),1.3)*shade(c,normalize(vec3(M*R.xy,R.z)),n);
- float met=(d.r==7u||d.r==8u)?1.:0.;vec3 hv=normalize(K+view);float sp=met*pow(max(0.,dot(w,hv)),18.)*.5;
+ // 面の向きを粗くそろえ、光と影を面で切り替える
+ w=normalize(mix(w,normalize(floor(w*2.6+.5)/2.6+1e-3),.55));
+ vec3 K=normalize(vec3(-.8,-.45,.62));
+ float k=max(0.,dot(w,K))*shade(c,normalize(vec3(M*K.xy,K.z)),n);
+ bool metal=d.r==12u||d.r==14u;float sp=metal?pow(max(0.,dot(w,normalize(K+view))),14.):0.;
  float tone=(float(d.g)-128.)/100.;
- float l=.95+k*2.9+ao*1.15+tone*1.15+sp*2.*step(.01,k)-1.*(1.-ao);l=clamp(l+bay(px)*.34,0.,5.);
+ float lit=smoothstep(.2,.42,k),hi=smoothstep(.66,.86,k);
+ float l=.55+lit*1.9+hi*1.15+(ao-.5)*(.9+lit*.5)+tone*(.75+lit*.5)+sp*2.2;if(d.r==1u)l+=.55*(1.-lit);l=clamp(l+bay(px)*.08,0.,5.);
  vec3 col=texelFetch(ramp,ivec2(int(floor(l+.5)),int(d.r)-1),0).rgb;
- col=mix(col,col*vec3(1.09,1.,.88),clamp(k,0.,1.));col=mix(col*vec3(.86,.93,1.12),col,clamp(k*1.6,0.,1.));
- float rm=step(.42+bay(px)*.2,r*ao*1.25);col=mix(col,texelFetch(ramp,ivec2(min(5,int(l)+1),int(d.r)-1),0).rgb*vec3(1.05,.42,.32)+vec3(.13,.012,.008),rm*.8);
- // 奥行きが切れる縁だけ締める
- ivec3 q;if(hit(px+ivec2(0,1),q)){if(dot(vec3(q-c),vec3(M*vec2(0,1),0))>9.)col*=.62;}
+ // 右奥からの冷たい光は縁だけに細く入れる
+ ivec3 q;float dc=dot(vec3(c)*vec3(1),vec3(M*vec2(0,-CE),SE)),edge=0.;
+ bool small=vox>.015;for(int i=0;i<(small?1:2);i++){ivec2 s=i==0?ivec2(1,0):ivec2(1,1);bool e=hit(px+s,q);if(!e||dc-dot(vec3(q),vec3(M*vec2(0,-CE),SE))>(d.r==1u?.2:.07)/vox)edge=1.;}
+ if(edge>0.&&w.x>-.15)col=mix(col,vec3(.52,.68,.86),small?(lit>.5?0.:.5):lit>.5?.2:.72)*(d.r==1u?1.:.92);
+ else if(hit(px+ivec2(0,1),q)&&dot(vec3(q),vec3(M*vec2(0,-CE),SE))-dc>.05/vox)col*=.55;
  o=vec4(col,1);}`
 const mk = (t, s) => {
   const x = gl.createShader(t)
@@ -151,7 +150,7 @@ function draw(w, h, ppm, rot, black = 0, cy = 0.5) {
   gl.uniform1i(U('V'), 0)
   gl.uniform1i(U('ramp'), 1)
   gl.uniform3f(U('size'), J.w, J.h, J.z)
-  gl.uniform3f(U('org'), J.x, J.y, 0)
+  gl.uniform3f(U('org'), J.x, J.y, J.z0)
   gl.uniform2f(U('res'), w, h)
   gl.uniform2f(U('mid'), (w / 2) | 0, (cy * h) | 0)
   gl.uniform1f(U('vox'), J.v)
@@ -162,6 +161,13 @@ function draw(w, h, ppm, rot, black = 0, cy = 0.5) {
 }
 window.S = { load, draw }
 const q = (n) => document.getElementById(n)
+// 表示ごとの高さ、幅の上限、1mあたりの画素数、足元の位置
+const VIEW = {
+  big: [360, 420, 144, 0.19],
+  face: [250, 300, 300, -1.28],
+  game: [150, 260, 48, 0.2],
+  dark: [150, 260, 48, 0.2],
+}
 async function boot() {
   if (!q('bar')) {
     await load(1)
@@ -178,12 +184,11 @@ async function boot() {
   const paint = () => {
     const w = innerWidth,
       h = innerHeight,
-      far = mode !== 'big',
-      H = far ? 150 : 360,
+      [H, side, ppm, cy] = VIEW[mode],
       z = Math.max(1, Math.floor((h * devicePixelRatio) / H)),
-      W = Math.min(far ? 260 : 420, Math.ceil((w * devicePixelRatio) / z)),
+      W = Math.min(side, Math.ceil((w * devicePixelRatio) / z)),
       s = z / devicePixelRatio
-    draw(W, H, far ? 48 : Math.min(144, W * 0.62), rot, mode === 'dark' ? 1 : 0, far ? 0.2 : 0.19)
+    draw(W, H, mode === 'big' ? Math.min(ppm, W * 0.62) : ppm, rot, mode === 'dark' ? 1 : 0, cy)
     cv.style.width = W * s + 'px'
     cv.style.height = H * s + 'px'
     document.body.style.background = mode === 'dark' ? '#9e9485' : '#09080a'
@@ -193,7 +198,7 @@ async function boot() {
     turn.setAttribute('aria-pressed', v)
   }
   const set = async (m) => {
-    const k = m === 'big' ? '1' : '1g'
+    const k = { big: '1', face: '1f' }[m] ?? '1g'
     if (cur !== k) {
       cur = k
       await load(k)

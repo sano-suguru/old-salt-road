@@ -99,7 +99,7 @@ def cloth(o,pin,frames=45,wind=(0,0,0),mass=.4,bend=.6,shrink=0,grav=1,qual=6,pr
     for i,w in pin.items(): g.add([i],w,'REPLACE')
     q=o.modifiers.new('cl','CLOTH');s=q.settings;s.vertex_group_mass='pin';s.quality=qual;s.mass=mass;s.bending_stiffness=bend;s.tension_stiffness=20;s.compression_stiffness=20;s.shear_stiffness=8;s.shrink_min=shrink;s.air_damping=2;s.effector_weights.gravity=grav
     if press: s.use_pressure=True;s.uniform_pressure_force=press
-    q.collision_settings.distance_min=.006;q.collision_settings.collision_quality=3;q.collision_settings.use_self_collision=False
+    q.collision_settings.distance_min=.006;q.collision_settings.collision_quality=2;q.collision_settings.use_self_collision=False
     q.point_cache.frame_start=1;q.point_cache.frame_end=frames;w=None
     if any(wind):
         bpy.ops.object.effector_add(type='WIND');w=bpy.context.object;w.field.strength=V(wind).length;w.field.noise=1.5;w.rotation_euler=V(wind).to_track_quat('Z','Y').to_euler()
@@ -163,7 +163,7 @@ def hammer(p,d,L0,L1,M,roll=0,size=1):
     for i in range(9): rod('w',p-d*(L0*.9-i*.022),p-d*(L0*.9-i*.022-.018),.0205,M['wrap'],12)
     for i in range(5): rod('w',h-d*(.1+i*.02),h-d*(.115+i*.02),.022,M['wrap'],12)
     rod('cap',p-d*(L0+.03),p-d*(L0-.02),.022,M['iron'],10);return h
-def strands(name,roots,dirs,mat,L=.4,steps=26,per=30,spread=.012,rad=.0011,grav=.09,noise=.35,bvh=None,wind=(0,0,0),curl=0,seed=1,clump=.75,taper=1,gap=.006):
+def strands(name,roots,dirs,mat,L=.4,steps=26,per=30,spread=.012,rad=.0011,grav=.09,noise=.35,bvh=None,wind=(0,0,0),curl=0,seed=1,clump=.75,taper=1,gap=.006,gate=None):
     rng=np.random.default_rng(seed);P=[];n=0
     for r,d in zip(roots,dirs):
         l=L*(rng.uniform(.65,1.1));p=np.array(r,float);v=np.array(d,float);v/=np.linalg.norm(v)+1e-9;st=l/steps;C=[p.copy()];ph=rng.uniform(0,6.28);sd=rng.uniform(0,99)
@@ -174,11 +174,13 @@ def strands(name,roots,dirs,mat,L=.4,steps=26,per=30,spread=.012,rad=.0011,grav=
                 if q is not None:
                     s=(V(p)-q).dot(nn)
                     if s<gap: p=np.array(q+nn*gap);w=v-np.array(nn)*min(0,v@np.array(nn));v=w/(np.linalg.norm(w)+1e-9)
+            if gate: p=gate(p)
             C.append(p.copy())
         C=np.array(C);T=np.linspace(0,1,steps+1)[:,None]
         for _ in range(per):
             o=rng.normal(0,1,3)*spread;e=rng.normal(0,1,3)*spread*.45;w=o*(1-T)**.6*(1-clump*T)+e*T;ln=rng.uniform(.72,1);wv=np.array([mnoise.noise_vector((sd+_*.13,t*5,0)) for t in T[:,0]])*spread*.5*T
             Q=C+w+wv
+            if gate: Q=np.array([gate(x) for x in Q])
             m=max(4,int((steps+1)*ln));P.append(Q[:m])
     cu=bpy.data.hair_curves.new(name);cu.add_curves([len(p) for p in P]);cu.attributes['position'].data.foreach_set('vector',np.concatenate(P).astype('f').ravel())
     ra=cu.attributes.get('radius') or cu.attributes.new('radius','FLOAT','POINT');ra.data.foreach_set('value',np.concatenate([rad*(1-taper*.8*np.linspace(0,1,len(p))**2) for p in P]).astype('f'));o=bpy.data.objects.new(name,cu);SC().collection.objects.link(o);cu.materials.append(mat);return o
