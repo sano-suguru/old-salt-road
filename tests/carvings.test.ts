@@ -38,6 +38,21 @@ it('先に彫っておけば、誰がどの姿勢で現れても描画中に断�
   expect([...late]).toEqual([])
 })
 
+it('主人公の断面を先に彫っておけば、職選びの立ち姿と歩き出しで彫り直さない', () => {
+  const p = new Paint()
+  for (const job of ['従士', '弓兵', '工兵', '修道騎士'] as const) {
+    const g = start(valley518(), 518, job)
+    const { x, y } = g.player
+    carve(structuredClone({ ...g, actors: [], props: [], houses: [] }))
+    p.start({ x, y, k: 32, angle: 30, alpha: 0, low: false }, 0)
+    const late = harvest(() => {
+      for (const pose of [{}, { moving: true }, { hp: 20, bleeding: true }, { hp: 0 }])
+        figure(p, g, { ...g.player, ...pose }, true)
+    })
+    expect(late.map(([key]) => key)).toEqual([])
+  }
+})
+
 it('遠い層を塊ごとに除いても、全画素を計算した時と同じ断面になる', () => {
   const unit = 1 / 48
   const layers: Layer[] = [

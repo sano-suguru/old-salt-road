@@ -22,7 +22,9 @@ async function stand(frames: HTMLElement[], again: boolean) {
     let cards = sketches.get(again)
     if (!cards) {
       const { lineup } = await import('../view/scene')
-      cards = lineup(again)
+      const draw = await lineup(again)
+      if (!frames[0]!.isConnected) return
+      cards = draw()
       sketches.set(again, cards)
     }
     cards.forEach((card, i) => {
