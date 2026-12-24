@@ -885,6 +885,8 @@ function draw(g: Game, alpha: number) {
     ...appearance(),
     alpha,
     aim: at,
+    // 負荷の測定では、暗がりや物陰の敵も描いて上限に近い条件にする。
+    ...(import.meta.env.MODE === 'measure' ? { reveal: true } : {}),
     ...(target && !pane ? { focus: target } : {}),
     ...(risk ? { risk } : {}),
     ...(plan ? { preview: { ...plan.b, open: !plan.error } } : {}),

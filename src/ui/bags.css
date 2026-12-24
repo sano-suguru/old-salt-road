@@ -251,7 +251,7 @@
   color: var(--ink);
 }
 .bag-quick kbd {
-  font-size: 1em;
+  font: inherit;
 }
 .bag-quick > small {
   width: 8.2em;
