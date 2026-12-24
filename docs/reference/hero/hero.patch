@@ -1089,10 +1089,10 @@ index fb95261..483d272 100644
      else if (id === 'bow' || id === 'longbow') {
 diff --git a/src/view/knight.ts b/src/view/knight.ts
 new file mode 100644
-index 0000000..c208da2
+index 0000000..e2de6ff
 --- /dev/null
 +++ b/src/view/knight.ts
-@@ -0,0 +1,577 @@
+@@ -0,0 +1,672 @@
 +import { flesh, grain, hair, joints, tint, type Build } from './anatomy'
 +import {
 +  ball,
@@ -1525,37 +1525,132 @@ index 0000000..c208da2
 +
 +const silver: Ink = (x, y, z) =>
 +  hair(Math.sin(Math.atan2(y, x + 0.02) * 13 + z * 9) > 0.35 ? 0.68 : z > 0.24 ? 1.1 : 0.92)
-+// 結った髪は、頭の動きに遅れて揺れるよう、頭と別の2つの部品にする。
-+const root: Vec = [-0.125, -0.02, 0.24],
-+  bend: Vec = [-0.215, -0.08, 0.1],
-+  end: Vec = [-0.23, -0.18, -0.4]
-+const lock = (lower: boolean) =>
-+  once('knight-lock' + lower, () =>
++// 結った髪は、頭の動きに遅れて揺れるよう、頭と別の部品にする。
++// 1本の束を細くすると牙に見えるため、途中から長さの違う毛束に分け、別々に揺らす。
++const root: Vec = [-0.12, -0.012, 0.243],
++  bend: Vec = [-0.212, -0.045, 0.12],
++  part: Vec = [-0.232, -0.075, -0.08]
++type Lock = {
++  from: Vec
++  to: Vec
++  wide: number
++  thin: number
++  shade: number
++  pull: number
++  drag: number
++}
++const locks: readonly Lock[] = [
++  {
++    from: [-0.246, -0.078, -0.07],
++    to: [-0.246, -0.1, -0.42],
++    wide: 0.045,
++    thin: 0.026,
++    shade: 1,
++    pull: 115,
++    drag: 7,
++  },
++  {
++    from: [-0.222, -0.126, -0.06],
++    to: [-0.196, -0.2, -0.32],
++    wide: 0.036,
++    thin: 0.021,
++    shade: 0.8,
++    pull: 165,
++    drag: 9,
++  },
++  {
++    from: [-0.232, -0.026, -0.05],
++    to: [-0.27, 0.012, -0.27],
++    wide: 0.035,
++    thin: 0.02,
++    shade: 0.88,
++    pull: 85,
++    drag: 5.5,
++  },
++]
++// 筋は束の中心線からの横のずれで決め、束に沿った線にする。
++const strand =
++  (shade: number, from: Vec, to: Vec, wide: number): Ink =>
++  (x, y, z) => {
++    const t = Math.max(0, Math.min(1, (z - from[2]) / (to[2] - from[2])))
++    const side = (y - from[1] - (to[1] - from[1]) * t) / wide
++    const back = (x - from[0] - (to[0] - from[0]) * t) / wide
++    const off = Math.abs(side) > Math.abs(back) ? back : side
++    return hair(
++      shade * (off > 0.5 ? 0.76 : off < -0.55 ? 0.84 : off > -0.12 && off < 0.3 ? 1.2 : 1),
++    )
++  }
++const knot = () =>
++  once('knight-knot', () =>
 +    sculpt(
 +      grain,
-+      [-0.33, -0.25, -0.44],
-+      [-0.05, 0.06, 0.32],
++      [-0.31, -0.16, -0.02],
++      [-0.06, 0.08, 0.33],
 +      [
 +        {
-+          field: lower
-+            ? join(
-+                0.02,
-+                limb(...bend, -0.25, -0.14, -0.13, 0.06, 0.046),
-+                limb(-0.25, -0.14, -0.13, ...end, 0.046, 0.012),
-+              )
-+            : limb(...root, ...bend, 0.05, 0.06),
-+          ink: silver,
++          field: join(
++            0.02,
++            limb(...root, -0.17, -0.024, 0.234, 0.034, 0.046),
++            limb(-0.17, -0.024, 0.234, -0.2, -0.036, 0.19, 0.046, 0.052),
++            limb(-0.2, -0.036, 0.19, ...bend, 0.052, 0.054),
++          ),
++          ink: strand(1, root, bend, 0.056),
 +        },
 +      ],
 +    ),
 +  )
++// 3本の束を浅くつなぎ、間に溝を残す。
++const bundle = () =>
++  once('knight-bundle', () =>
++    sculpt(
++      grain,
++      [-0.34, -0.22, -0.17],
++      [-0.12, 0.08, 0.2],
++      [
++        ...(
++          [
++            [[-0.212, -0.045, 0.125], [-0.246, -0.078, -0.12], 0.053, 0.046, 1],
++            [[-0.208, -0.062, 0.1], [-0.228, -0.13, -0.1], 0.042, 0.038, 0.82],
++            [[-0.21, -0.028, 0.1], [-0.236, -0.022, -0.09], 0.042, 0.037, 0.9],
++          ] as [Vec, Vec, number, number, number][]
++        ).map(([a, z, wide, thin, shade]) => ({
++          field: limb(...a, ...z, wide, thin),
++          ink: strand(shade, a, z, wide),
++        })),
++      ],
++    ),
++  )
++const wisp = (n: number) =>
++  once('knight-wisp' + n, () => {
++    const { from, to, wide, thin, shade } = locks[n]!
++    const low = to[2]
++    return sculpt(
++      grain,
++      [-0.36, -0.28, low - 0.05],
++      [-0.12, 0.1, from[2] + 0.06],
++      [
++        {
++          // 毛先は斜めと凹凸で切り、丸めも尖らせもしない。
++          field: within(
++            limb(...from, to[0], to[1], low - 0.04, wide, thin),
++            (x, y, z) => low + mottle(x, y, 0, 38, n + 4) * 0.07 + (y - to[1]) * 0.5 - z,
++          ),
++          ink: strand(shade, from, to, (wide + thin) / 2),
++        },
++      ],
++    )
++  })
 +export function tail(b: Build, head: Frame, bobs: Record<string, Bob>, dt: number) {
 +  if (!tied(b)) return []
 +  const upper = trail(bobs, 'upper', head, root, bend, dt, 420, 16, 0.6)
-+  const lower = trail(bobs, 'lower', upper, bend, end, dt, 130, 7, 1.25)
++  const middle = trail(bobs, 'middle', upper, bend, part, dt, 190, 9, 0.9)
 +  return [
-+    [lock(false), upper],
-+    [lock(true), lower],
++    [knot(), upper],
++    [bundle(), middle],
++    ...locks.map(
++      ({ from, to, pull, drag }, n) =>
++        [wisp(n), trail(bobs, 'lock' + n, middle, from, to, dt, pull, drag, 1.1)] as const,
++    ),
 +  ] as const
 +}
 +// 額の下から鼻までを覆う仮面。口元と顎の肌を見せ、眉と鼻筋の金を十字にする。
