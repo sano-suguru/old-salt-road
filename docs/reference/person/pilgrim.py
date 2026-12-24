@@ -108,7 +108,7 @@ for d in(-112,108): rod('hs',at_(d,.19),T(math.copysign(.07,d),HB[1]+.05,E0[2]+.
 # ---- 槌: 輪のある十字。片腕が打つ面、反対が楔
 g0=pr.z;L=g0/hd.z;hf=pr-hd*L;he=pr+hd*(H*1.1-g0);x=V((.96,.28,0));x=(x-hd*x.dot(hd)).normalized();y=hd.cross(x);rod('haft',hf,he,.0135,u['wood'],10)
 ring=lambda c,r:[c+(x*math.sin(i/28*6.2832)+hd*math.cos(i/28*6.2832))*r for i in range(29)];tube(ring(he,.098),.0115,u['brass2'],8)
-def wedge(p,d,L,w0,h0,w1,h1,m): 
+def wedge(p,d,L,w0,h0,w1,h1,m):
     s=y;v=d.cross(s);co=[p+d*k*L+s*a_*w+v*b_*h for k,w,h in((0,w0,h0),(1,w1,h1)) for a_,b_ in((-1,-1),(1,-1),(1,1),(-1,1))];make('we',co,[(0,1,2,3),(7,6,5,4),(0,4,5,1),(1,5,6,2),(2,6,7,3),(3,7,4,0)],m,False)
 wedge(he-x*.02,-x,.13,.024,.026,.03,.034,u['nail']);wedge(he-x*.15,-x,.06,.046,.055,.052,.062,u['nail']);wedge(he+x*.02,x,.26,.026,.032,.004,.003,u['nail']);wedge(he-hd*.03,hd,.3,.024,.028,.003,.003,u['nail']);wedge(he+hd*.02,-hd,.16,.026,.028,.019,.019,u['nail'])
 rod('bo',he-y*.036,he+y*.036,.03,u['brass2'],8);wedge(hf+hd*.12,-hd,.13,.018,.018,.003,.003,u['nail'])
