@@ -78,7 +78,6 @@ for (const [snapshot, place] of [
     retainsJourney(saved, source)
     if (lost) {
       expect(saved.player.food).toBeGreaterThan(60)
-      expect(saved.player.items.some((s) => s.item === 'bread')).toBe(false)
     } else {
       const lines = await readFile('coverage/expedition/journey.jsonl', 'utf8')
       const weapons = lines

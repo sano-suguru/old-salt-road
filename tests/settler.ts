@@ -1,7 +1,8 @@
 import { capacity, slots } from '../src/game/catalog'
 import { usable } from '../src/game/inventory'
 import { equip, recipes } from '../src/game/items'
-import { distance, pos, region, type Prop } from '../src/game/model'
+import { distance, pos, region, type Pos, type Prop } from '../src/game/model'
+import { human } from '../src/game/strikes'
 import { choices } from '../src/ui/interact'
 import { barrier, inside } from '../src/world/space'
 import { lodging, provision } from './lodging'
@@ -31,7 +32,7 @@ export function settler(t: Traveller, area: 'A' | 'D') {
     }
   }
   // bold なら、敵のそばの棚へも身を屈めて忍び寄る。
-  function search(item: string, want: number, bold = false) {
+  function search(item: string, want: number, bold = false, ready = () => {}) {
     const boxes = t.g.props
       .filter(
         (b) =>
@@ -49,6 +50,7 @@ export function settler(t: Traveller, area: 'A' | 'D') {
       if (bold) t.sneak(visit)
       else visit()
       if (!reached) continue
+      ready()
       for (const s of b.items.filter((i) => i.item === item))
         if (count(item) < want) t.pick(b, s.id)
     }
@@ -69,6 +71,11 @@ export function settler(t: Traveller, area: 'A' | 'D') {
   function weapon() {
     const sound = () => t.g.player.items.some((s) => t.melee.includes(s.item) && s.wear > 8)
     t.sharpen()
+    // 投石紐を背負っていると、手を空けないと棚の長物を取れない。
+    const free = () => {
+      const old = hand()
+      if (old && old.wear <= 8) t.drop(old.item)
+    }
     // 近くに敵のいない棚を近い順に探し、なければ忍び込んででも手に入れる。
     const kinds = new Set(['mace', 'hammer', 'sword', 'greatsword', 'axe', 'club', 'staff', 'bill'])
     for (const bold of [false, true]) {
@@ -77,7 +84,7 @@ export function settler(t: Traveller, area: 'A' | 'D') {
         .flatMap((b) => b.items.map((s) => ({ b, s })))
         .filter(({ s }) => kinds.has(s.item) && s.wear > 8)
         .toSorted((p, q) => near(p.b) - near(q.b))
-      for (const { s } of racks) if (!sound()) search(s.item, count(s.item) + 1, bold)
+      for (const { s } of racks) if (!sound()) search(s.item, count(s.item) + 1, bold, free)
     }
     for (const s of t.g.player.items.filter((i) => i.wear === 0)) t.drop(s.item)
     if (!sound()) {
@@ -236,6 +243,12 @@ export function settler(t: Traveller, area: 'A' | 'D') {
       t.finish()
     }
   }
+  // 這う死者には追い付かれない。備えがあれば、歩く死者や走る死者の二人までは迎え撃てる。
+  function risky(p: Pos) {
+    const around = t.foes(300).filter((a) => distance(a, p) < 14 && a.name !== '這う死者')
+    const ready = t.g.player.hp > 70 && (hand()?.wear ?? 0) > 8
+    return around.some((a) => !human(a)) || around.length > (ready ? 2 : 0)
+  }
   // 逃げ出さない距離から石か矢で仕留め、肉を持ち帰る。
   function hunt() {
     // 石はどこでも拾えるので、投石紐があれば矢を使わない。
@@ -265,7 +278,7 @@ export function settler(t: Traveller, area: 'A' | 'D') {
       (a, b) => distance(a, t.g.player) - distance(b, t.g.player),
     )) {
       if (late() || count('raw') >= (stock() < 60 ? 4 : 2)) break
-      if (t.foes(300).some((a) => distance(a, hare) < 14)) continue
+      if (risky(hare)) continue
       if (hare.hp) {
         if (!armed()) continue
         try {
