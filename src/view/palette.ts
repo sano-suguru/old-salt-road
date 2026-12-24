@@ -31,6 +31,8 @@ export const mat = {
   mud: 23,
   ash: 24,
   blood: 25,
+  // 同じ輪でも、皿や滑車や波紋は灯りを受ける。ring は自ら光る予告に使う。
+  hoop: 26,
 }
 function soft(x: number, y: number, s: number) {
   const i = Math.floor(x / s),
@@ -301,7 +303,7 @@ export function palette() {
       const across = (x + 0.5) / size,
         along = (y + 0.5) / size
       if (flightShadow(across, along)) put(mat.beastShadow, 0xffffff)
-      put(mat.ring, 0xffffff, 1, l > 0.81 && l < 0.99 ? 1 : 0)
+      for (const m of [mat.ring, mat.hoop]) put(m, 0xffffff, 1, l > 0.81 && l < 0.99 ? 1 : 0)
       // 粒の格子に定着した縁。大きく膨らむほど輪郭の欠けが見える。
       const veil = 1 - l + 0.81 * (g - 0.5) + 0.33 * (f - 0.5)
       put(mat.smoke, 0xffffff, 1, veil > 0.54 ? 0.67 : veil > 0.29 ? 0.48 : veil > 0.13 ? 0.25 : 0)

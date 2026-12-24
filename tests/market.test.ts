@@ -118,6 +118,20 @@ test('夜の脱穀場で灯りを持つと死者が追い、盾を構えて退�
       continue
     }
     // 夜は持ち場を離れて歩くので、追って来るのは莚の周りの者とは限らない。
+    // 先に来た者を盾で受けながら、ほかの者が灯りに気づくまで長くて15秒待つ。
+    for (let i = 0; i < 450 && chase.size < 2; i++) {
+      const foe = g.actors.find((a) => chase.has(a.id))
+      step(g, {
+        x: 0,
+        y: 0,
+        aim: foe ? pos(foe) : straw,
+        run: false,
+        push: false,
+        guard: true,
+        attack: false,
+      })
+      for (const a of g.actors) if (a.combat?.quarry === 'player') chase.add(a.id)
+    }
     expect(chase.size).toBeGreaterThanOrEqual(2)
     p.crouch = false
     const back = plan(g, p, g.spawn)
@@ -142,5 +156,24 @@ test('夜の脱穀場で灯りを持つと死者が追い、盾を構えて退�
     expect(distance(p, from)).toBeGreaterThan(1.5)
     expect(p.guard).toBe(true)
     expect(p.hp).toBeGreaterThan(0)
+  }
+})
+
+test('昼の井戸には死者が列を作り、井戸の方を向いて待つ', () => {
+  for (const seed of [518, 3, 10]) {
+    const land = seed === 518 ? valley518() : generate(seed)
+    const line = land.actors.filter((a) => a.habit === 'queue')
+    expect(line.length).toBeGreaterThanOrEqual(3)
+    for (const a of line) {
+      const well = land.props.find((b) => b.kind === 'well' && distance(a, b) < 7)!
+      const turn = Math.atan2(well.y - a.y, well.x - a.x) - a.angle
+      expect(Math.cos(turn)).toBeGreaterThan(0.99)
+      expect(blocked(land, a, 0.4)).toBe(false)
+      expect(inside(land, a)).toBeUndefined()
+      // 前後の者とは、体が触れ合わずに手が届く間を空ける。
+      const gaps = line.filter((b) => b !== a).map((b) => distance(a, b))
+      expect(Math.min(...gaps)).toBeGreaterThan(1.2)
+      expect(Math.min(...gaps)).toBeLessThan(1.8)
+    }
   }
 })

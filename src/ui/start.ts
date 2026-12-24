@@ -154,7 +154,7 @@ export function title(play: Launch, failure: () => string, prepare: () => Promis
         problem(e)
         return
       }
-      const d = problem(e, worlds, '保存枠 ' + n + '　種 ' + selected.seed)
+      const d = problem(e, worlds, '保存枠 ' + n + '　シード ' + selected.seed)
       if (!prior && selected.previous)
         d.append(
           button(
@@ -276,7 +276,7 @@ export function title(play: Launch, failure: () => string, prepare: () => Promis
         )
       } else {
         const name = n + '　' + head.region + '　' + dayPart(head.time) + '　' + head.job
-        const stamp = new Date(head.saved).toLocaleString('ja-JP') + '　種 ' + head.seed
+        const stamp = new Date(head.saved).toLocaleString('ja-JP') + '　シード ' + head.seed
         const summary = () => {
           const block = element('div')
           block.append(element('h3', name), element('p', stamp))

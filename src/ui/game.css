@@ -481,6 +481,9 @@ button:disabled:has(.water-note) {
   right: 1vw;
   color: #d9b98c;
 }
+.pause-sheet p {
+  word-break: keep-all;
+}
 @media (max-height: 500px) {
   #menu:not(.title) .panel:not(.bags, .map, .defeat) {
     padding: 0.65em 1em;

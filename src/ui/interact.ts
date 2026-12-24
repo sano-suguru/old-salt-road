@@ -3,7 +3,7 @@ import { sturdiness, until } from '../game/wording'
 import { torchState } from './torch'
 import { inspect, signAction, signName } from './clues'
 import { bearing } from '../view/direction'
-import { integrity, label } from '../game/catalog'
+import { bagPlace, integrity, label } from '../game/catalog'
 import { landing } from '../game/dock'
 import { raiseSledge } from '../game/masonry'
 import { isPatch } from '../world/masonry'
@@ -30,13 +30,14 @@ import { barrier, gap, addProp, focusPoint } from '../world/space'
 
 export function reach(g: Game) {
   const p = g.player
+  const sledge = p.items.some((s) => s.slot === 'hand' && s.item === 'sledge')
   let fixed = false
   const props = targets(g).filter((b) => {
     const wall = handBarrier(g, b)
     if (wall && wall !== b && !meetsPost(b, wall)) return false
-    // 同じ石積みの隣り合う区画には、最も近い一つで打音を試す。
+    // 石積みは、大槌を構えている時だけ打音を試せる。隣り合う区画からは最も近い一つを選ぶ。
     if (b.kind === 'stone' && !isPatch(b)) {
-      if (fixed) return false
+      if (fixed || !sledge) return false
       fixed = true
     }
     return true
@@ -216,7 +217,7 @@ function waterChoice(g: Game, well: Prop | undefined, discard?: string): Option 
   const { slot, error } = plan
   const name =
     discard !== undefined
-      ? '袋' + slot + '　濁り水を捨ててくむ'
+      ? (slot ? bagPlace(slot) + 'の' : '') + '濁り水を捨ててくむ'
       : dirty
         ? '川の水をくむ'
         : '革袋に水をくむ'
@@ -224,7 +225,7 @@ function waterChoice(g: Game, well: Prop | undefined, discard?: string): Option 
     name,
     detail: plan.replace
       ? '水を足せる袋がない'
-      : error || (discard === undefined ? '袋' + slot : ''),
+      : error || (slot && discard === undefined ? bagPlace(slot) : ''),
     disabled: !!error,
     start() {
       if (well ? !accessible(g, well) : !waterEdge(g)) notify(g, '手が届かない')

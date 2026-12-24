@@ -2,6 +2,7 @@ import design from '../../data/design.json' with { type: 'json' }
 import { wayfarers, shoulder, footpath, type Halt, type Fork } from './wayfarers'
 import { distance, type Land, type Pos, type Prop } from '../game/model'
 import { line } from './line'
+import { biome } from './biome'
 import type { Verge } from './verge'
 import { worldRoll } from './random'
 import { cartRadius } from './space'
@@ -301,13 +302,18 @@ export function roadside(g: Land, seed: number) {
         if (path.near(p, 3.5) || cut.near(p, 2.5) || water(p.x, p.y, g.template)) continue
         if (clearings.some((c) => (p.x - c.x) ** 2 + (p.y - c.y) ** 2 < 5.7 ** 2) || !free(p))
           continue
+        // 薪に伐られた土地では、木立の並びを切り株で残す。
+        const ground = biome(p.x, p.y)
+        const felled =
+          draw(k, 'felled', j) < (ground === 'stumps' ? 0.86 : ground === 'deadwood' ? 0.25 : 0)
+        const size = felled ? 0.75 : 0.45
         g.props.push({
           ...p,
           id: 'road-' + id + '-' + k + '-' + j,
-          kind: 'tree',
-          name: species,
-          w: 0.45,
-          h: 0.45,
+          kind: felled ? 'mark' : 'tree',
+          name: felled ? '切り株' : species,
+          w: size,
+          h: size,
           hp: 1,
           items: [],
         })

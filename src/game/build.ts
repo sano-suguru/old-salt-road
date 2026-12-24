@@ -777,7 +777,7 @@ export function maintenance(g: Game, b: Prop) {
         indoors,
       )
     else if (!b.open && !b.barred)
-      offer('板と釘2で塞ぐ', { plank: 1, nail: 2 }, () => {
+      offer('塞ぐ　板×1・釘×2', { plank: 1, nail: 2 }, () => {
         b.reinforced = true
         b.barred = true
         // 窓枠24は通行判定用に残す。打撃で剥がれるのは板24だけ。

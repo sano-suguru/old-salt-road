@@ -42,7 +42,7 @@ test('湧水の反射は8 Hz、四コマで巡り、低画質でも落下点は�
     for (let i = 0; i < 4; i++) {
       const frame = shown(i / 8)
       expect(p.count).toBe(5)
-      expect(frame).toContain(mat.ring)
+      expect(frame).toContain(mat.hoop)
       expect(shown(i / 8 + 0.124)).toEqual(frame)
       expect(shown(i / 8 + 0.5, true)).toEqual(frame)
       poses.add(frame[2 * 28 + 2]!)

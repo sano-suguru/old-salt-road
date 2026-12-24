@@ -184,9 +184,9 @@ const flesh =
     if (b.hide === 'soaked') {
       // ふやけた皮膚が剥け、縁だけ白く残る。
       const peel = mottle(x, y, z, 11, b.seed + 60)
-      if (peel > 0.68) return tint(0x5f4a40, 0.8 + mottle(x, y, z, 34, 2) * 0.4, 5)
-      if (peel > 0.62) return skin(1.12, 5)
-      return skin(0.88 + (mottle(x, y, z, 24, b.seed) - 0.5) * 0.24, 5)
+      if (peel > 0.62) return tint(0x4e3b33, 0.8 + mottle(x, y, z, 34, 2) * 0.4, 4)
+      if (peel > 0.55) return skin(1.14, 3)
+      return skin(0.88 + (mottle(x, y, z, 24, b.seed) - 0.5) * 0.3, 3)
     }
     const rot = mottle(x, y, z, 17, b.seed + 9),
       vein = mottle(x, y, z, 34, b.seed + 5)
@@ -882,7 +882,7 @@ export function head(b: Build): Volume {
         ),
         ink: (x, y) =>
           tint(
-            0x776341,
+            0x5f523b,
             0.7 +
               ((Math.floor(Math.hypot(x, y) * 48) + Math.floor(Math.atan2(y, x) * 12)) % 2
                 ? 0.35

@@ -43,7 +43,7 @@ test('小刀の補修先を見分け、木盾を背に回して短弓へ戻す',
     .soft(await choices.allTextContents())
     .toEqual([
       expect.stringContaining('右手　刃こぼれ'),
-      expect.stringContaining('袋6　壊れている'),
+      expect.stringContaining('袋の6番目　壊れている'),
     ])
   await page.setViewportSize({ width: 640, height: 360 })
   await shot('compact')

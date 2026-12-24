@@ -237,7 +237,7 @@ function pause() {
         keyName('KeyQ') +
         '・' +
         keyName('KeyF') +
-        ' 回転　ホイール 拡大縮小',
+        ' 回転　ホイール 倍率',
     ),
     element(
       'p',
@@ -912,12 +912,11 @@ function draw(g: Game, alpha: number) {
   write('caption', !pane && settings.captions ? subtitle : '')
   write('danger', pane && settings.captions ? subtitle : '')
   const manual = savePending && !savePending.automatic
-  if (manual || g.tick >= g.until || !inscription(g, angle))
-    write(
-      'notice',
-      manual ? '保存中…' : g.tick < g.until ? g.notice.replace('Space', keyName('Space')) : '',
-    )
   const action = work(g)
+  // 作業の名前は進み具合の欄だけに出す。
+  const noted = g.tick < g.until && g.notice !== action?.name
+  if (manual || g.tick >= g.until || !inscription(g, angle))
+    write('notice', manual ? '保存中…' : noted ? g.notice.replace('Space', keyName('Space')) : '')
   write('progress', action ? action.name : restTime(p.rest))
   const bar = document.getElementById('progress')!
   bar.classList.toggle('working', !!action)

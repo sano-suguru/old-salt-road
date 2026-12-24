@@ -40,7 +40,7 @@ function flagstones(p: Paint, h: House, front: number) {
           0.62,
           0.59,
           0x87653e,
-          mat.ring,
+          mat.hoop,
           0.21,
         )
     }

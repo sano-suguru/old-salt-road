@@ -2,33 +2,51 @@ import { height } from '../world/elevation'
 import { cosB, sinB } from './projection'
 import type { Pos, Prop } from '../game/model'
 import { mat, noise } from './palette'
+import { grain, tint } from './anatomy'
+import { once } from './carvings'
+import { frame } from './rig'
+import { ball, carved, limb, mottle, sculpt, type Layer } from './sculpt'
 import { type Paint, beam, dark, tau, tone } from './paint'
 
-// 実は倒木や地面に落ちた品から区別できるよう、小枝から下へ垂らす。
+// 枝先に寄ったしなびた実。葉と短い柄を付け、採れる木だと分かる大きさにする。
+export const cluster = (summer: boolean, kind: number) =>
+  once(['apples', summer, kind].join('/'), () => {
+    const layers: Layer[] = []
+    for (let i = 0; i < 5; i++) {
+      const a = i * 2.4 + kind,
+        r = i ? 0.12 + noise(kind, i) * 0.05 : 0
+      const x = r * Math.cos(a),
+        y = r * Math.sin(a),
+        z = -0.13 - noise(kind, i + 7) * 0.16
+      const size = 0.066 + noise(kind, i + 13) * 0.014
+      const rot = noise(kind, i + 31) > 0.68
+      layers.push(
+        { field: limb(x * 0.4, y * 0.4, 0.05, x, y, z + size, 0.012), ink: tint(0x2f261d, 1) },
+        {
+          field: carved(
+            ball(x, y, z, size, size, size * 0.92),
+            ball(x, y, z + size * 1.15, size * 0.4),
+          ),
+          ink: (u, v, w, depth) => {
+            const blush = mottle(u, v, w, 16, i + 7 * kind)
+            const c = rot ? 0x4b3524 : blush > 0.52 ? 0x8c3f2c : summer ? 0x9c8c4e : 0x93603a
+            return tint(c, (depth < 0.012 ? 0.9 : 0.7) + blush * 0.25, rot ? 1 : 2)
+          },
+        },
+        {
+          field: ball(x * 0.8 + 0.03, y * 0.8 - 0.03, z + size + 0.05, 0.07, 0.05, 0.016),
+          ink: tint(0x4d4731, 0.8 + noise(kind, i) * 0.4),
+        },
+      )
+    }
+    return sculpt(grain, [-0.27, -0.27, -0.38], [0.27, 0.27, 0.07], layers)
+  })
 function fruit(p: Paint, x: number, y: number, z: number, summer: boolean) {
-  // 枝の汚れを重ねず、採れる実だけは赤みを残す。
-  const wear = p.wear
-  p.wear = 0
-  p.rod(x, y, z + 0.21, 0, 0, -0.18, 0.065, 0x583225)
-  const size = p.k === 20 ? 0.245 : 0.218
-  p.sprite(x, y, z - 0.11, size + 0.027, size + 0.025, 0x4d1a17)
-  p.sprite(
-    x + p.sin * 0.013,
-    y + p.cos * 0.013,
-    z - 0.06,
-    size,
-    size * 0.82,
-    summer ? 0x8d3b21 : 0x8a231b,
+  const turn = noise(Math.floor(x * 32), Math.floor(y * 32))
+  p.volumes.put(
+    cluster(summer, Math.floor(turn * 3)),
+    frame(x, y, z + 0.16 + (p.hills ? height(x, y) : 0), turn * tau),
   )
-  p.sprite(
-    x - 0.046 * p.cos + 0.025 * p.sin,
-    y + 0.046 * p.sin + 0.025 * p.cos,
-    z + 0.032,
-    0.084,
-    0.083,
-    0xb0603a,
-  )
-  p.wear = wear
 }
 
 // 手前にある枝のうち、実際に人に重なる範囲だけを抜く。元の葉の模様と座標を残す。

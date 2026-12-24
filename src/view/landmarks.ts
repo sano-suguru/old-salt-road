@@ -1,12 +1,65 @@
 import type { Prop } from '../game/model'
+import { height } from '../world/elevation'
 import { boulder } from './bluffs'
 import { mat, noise } from './palette'
 import { type Paint, cream, iron, oak, tau, tone, wood } from './paint'
 import { taper } from './weather'
 import { snag } from './snag'
+import { tint } from './anatomy'
+import { once } from './carvings'
+import { frame } from './rig'
+import { join, limb, mottle, sculpt } from './sculpt'
 
 const wax = 0xd0bc92
 const rope = 0xd7b985
+
+// 斧で伐った切り株。受け口へ傾いた切り口に年輪が見え、折れ残った縁が立つ。
+const stump = (kind: number) =>
+  once('stump/' + kind, () => {
+    const h = 0.3 + noise(kind, 3) * 0.24,
+      r = 0.29 + noise(kind, 5) * 0.07
+    const roots = Array.from({ length: 6 }, (_, i) => {
+      const a = (i * tau) / 6 + noise(kind, i) * 0.6,
+        l = 0.46 + noise(kind, i + 9) * 0.2
+      return limb(
+        Math.cos(a) * r * 0.5,
+        Math.sin(a) * r * 0.5,
+        0.15,
+        Math.cos(a) * l,
+        Math.sin(a) * l,
+        -0.06,
+        0.1,
+        0.035,
+      )
+    })
+    const top = (x: number, y: number) =>
+      h +
+      0.22 * x +
+      0.03 * Math.sin(y * 21 + kind) +
+      (x < -r * 0.72 ? 0.1 + 0.05 * Math.sin(y * 40) : 0)
+    const bark = join(0.1, limb(0, 0, -0.1, 0, 0, 1, r * 1.12, r * 0.94), ...roots)
+    return sculpt(
+      1 / 32,
+      [-0.7, -0.7, -0.08],
+      [0.7, 0.7, 0.76],
+      [
+        {
+          field: (x, y, z) => Math.max(bark(x, y, z), (z - top(x, y)) * 0.7),
+          ink: (x, y, z, depth) => {
+            const ring = Math.hypot(x - 0.03, y + 0.02) * 46 + mottle(x, y, z, 9, kind) * 2.4
+            const core = Math.hypot(x, y) < r * 0.9 && z > top(x, y) - 0.05
+            if (core)
+              return tint(
+                0x5f564a,
+                (Math.sin(ring) > 0.35 ? 0.72 : 1) - mottle(x, y, 0, 5, 3) * 0.3,
+              )
+            const groove = Math.sin(Math.atan2(y, x) * 17 + mottle(x, y, z, 7, kind) * 5)
+            return tint(0x352e27, (groove > 0.4 ? 0.62 : 0.98) - (depth > 0.04 ? 0.2 : 0))
+          },
+        },
+      ],
+    )
+  })
 
 // 地形ごとの目印。どれも動かないので、周りの地面と一緒に焼き付ける。
 export function landmark(p: Paint, b: Prop, cut: boolean) {
@@ -21,30 +74,16 @@ export function landmark(p: Paint, b: Prop, cut: boolean) {
     v = Math.sin(turn)
   switch (b.name) {
     case '切り株': {
-      const h = 0.26 + r * 0.34,
-        w = 0.44 + s * 0.24,
-        c = tone(0x816e5b, 0.8 + r * 0.35)
-      p.ground(x, y, -0.05, 1.5, 1.3, 0x52463b, mat.leaf, r * tau)
-      p.rod(x, y, -0.06, 0, 0, h, w, c)
-      p.box(x, y, h - 0.07, w * 0.7, w * 0.7, 0.035, 0xd5b993, mat.wood, s * 1.5)
-      // 受け口を残して倒した側には、裂けた木の縁が立つ。
-      p.box(
-        x - w * 0.3,
-        y,
-        h - 0.06,
-        0.07,
-        w * 0.7,
-        0.1 + r * 0.16,
-        tone(c, 1.25),
-        mat.shake,
-        s * 1.5,
+      p.ground(x, y, -0.05, 1.7, 1.5, 0x52463b, mat.leaf, r * tau)
+      p.volumes.put(
+        stump(Math.floor(r * 4)),
+        frame(x, y, p.hills ? height(x, y) : 0, s * tau),
+        {},
+        0.92 + s * 0.22,
       )
-      for (let i = 0; i < 5; i++) {
-        const a = (i * tau) / 5 + r
-        p.rod(x, y, 0.13, Math.cos(a) * 0.62, Math.sin(a) * 0.62, -0.19, 0.13, c)
-      }
-      if (s > 0.86) p.rod(x + 0.1, y, h, -0.36, 0.1, 0.5, 0.06, oak)
-      if (s > 0.86) p.box(x + 0.09, y, h - 0.06, 0.24, 0.05, 0.13, iron)
+      // 伐った斧が、ところどころに刺さったまま残る。
+      if (s > 0.86) p.rod(x + 0.1, y, 0.4, -0.36, 0.1, 0.5, 0.06, oak)
+      if (s > 0.86) p.box(x + 0.09, y, 0.34, 0.24, 0.05, 0.13, iron)
       return
     }
     case '倒木': {

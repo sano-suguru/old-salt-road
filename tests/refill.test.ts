@@ -29,7 +29,7 @@ test('空の革袋を満たせない重さでも三口の袋なら26 kgに収ま
     expect(loadError(g.player.items)).toBeFalsy()
     expect(mass(g.player.items)).toBe(25750)
     const action = options()[0]!
-    expect(action.detail).toBe('袋' + (reverse ? 1 : 2))
+    expect(action.detail).toBe('袋の' + (reverse ? 1 : 2) + '番目')
     expect(action.disabled).toBe(false)
     action.start()
     expect(three.water).toBe(4)
@@ -53,8 +53,8 @@ test('井戸は短押しで汚水を捨てない。明示した革袋だけの�
   expect(g.noises).toHaveLength(0)
   const jobs = replace()
   expect(jobs.map((job) => job.name)).toEqual([
-    expect.stringMatching(/袋1.*濁り水を捨て/),
-    expect.stringMatching(/袋3.*濁り水を捨て/),
+    expect.stringMatching(/袋の1番目.*濁り水を捨て/),
+    expect.stringMatching(/袋の3番目.*濁り水を捨て/),
   ])
   jobs[1]!.start()
   expect(second).toEqual(flask('b', 4))

@@ -134,7 +134,7 @@ test('別世界を空き枠にせず、容量不足でも壊れた見出しを�
   await page.getByRole('button', { name: '世界を選ぶ' }).click()
   const cards = page.getByRole('article')
   await expect(cards).toHaveCount(2)
-  await expect(cards.first()).toContainText('種 518')
+  await expect(cards.first()).toContainText('シード 518')
   await expect(cards.last()).toContainText('別の世界')
   await expect(cards.last().getByRole('button')).toHaveCount(0)
   const wait = page.waitForEvent('download')

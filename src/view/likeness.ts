@@ -585,14 +585,14 @@ function special(name: string): Look | undefined {
         build: build({
           ...frames[1],
           dead: true,
-          garb: 'tunic',
+          garb: 'bare',
           head: 'none',
           boots: false,
           bone: 0.12,
           hide: 'soaked',
           seed: 12,
         }),
-        dress: { cloth: 0x3a4038, trim: 0x33372f, skin: 0xa79f8c, hair: 0x20221c, wet: 1, seed: 5 },
+        dress: { cloth: 0x3a4038, trim: 0x33372f, skin: 0x99927f, hair: 0x20221c, wet: 1, seed: 5 },
         size: 1,
         slump: 0.6,
       }
@@ -636,7 +636,7 @@ function special(name: string): Look | undefined {
           seed: 18,
         }),
         // 赤茶の頭布と、腕の太い体つきで遠くからも分かる。
-        dress: { cloth: 0x75694f, trim: 0x6e3826, skin: 0xa88468, hair: 0x4a3324 },
+        dress: { cloth: 0x75694f, trim: 0x573328, skin: 0xa88468, hair: 0x4a3324 },
         size: 0.99,
         slump: 0,
       }
@@ -650,7 +650,7 @@ function special(name: string): Look | undefined {
           depth: 0.88,
           seed: 20,
         }),
-        dress: { cloth: 0x33403f, trim: 0x4d4a3b, skin: 0x99765e, hair: 0x8a8274 },
+        dress: { cloth: 0x373a36, trim: 0x4d4a3b, skin: 0x99765e, hair: 0x8a8274 },
         size: 1.06,
         slump: 0.4,
         // 沼の底を探る竿を、岸でも手放さない。

@@ -463,7 +463,7 @@ void main(){
  float grey=dot(tile.rgb,vec3(.35,.5,.15));
  vec3 past=grey*mix(vec3(.36,.4,.46),vec3(.43,.42,.41),min(1.,skyColor.g*1.9))*(.3+.7*max(n.z,.3+.35*max(0.,-n.x+n.y)))*(.08+.92*known(p.xy))*(.58+2.1*skyColor.g);
  // 昼の屋外では、まだ見ていない先も黒い穴にせず、煤の靄に沈める。
- past+=eye.w*fogColor*(.16+.55*grey)*(1.-known(p.xy));
+ past+=eye.w*fogColor*(.36+.6*grey)*(1.-known(p.xy));
  outputColor=vec4(mix(past,c,view),1.);
 }
 `

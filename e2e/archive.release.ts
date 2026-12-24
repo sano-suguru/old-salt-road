@@ -71,7 +71,7 @@ test('製品版の3枠を使い、削除した旅を別ブラウザに取り込�
   await click(slot(page, 2), '削除')
   await expect(page.locator('#menu')).toContainText(/2\s+アルブルック村\s+一日目の夕方.*工兵/)
   await expect(page.locator('#menu')).toContainText('ひとつ前の保存分')
-  await expect(page.locator('#menu')).toContainText('種 518')
+  await expect(page.locator('#menu')).toContainText('シード 518')
   await page.screenshot({ path: info.outputPath('delete.png') })
   await click(page, '戻る')
   await click(slot(page, 2), '削除')

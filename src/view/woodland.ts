@@ -54,10 +54,11 @@ export function waysideTree(
   focus?: Pos,
   threats?: readonly Pos[],
 ) {
-  // 枯死林と伐採跡では、樅もほとんどが葉を落として立ち枯れている。
+  // 枯死林と伐採跡では、樅もすべて葉を落として立ち枯れている。
   const ground = name === '樅' ? biome(x, y) : undefined
   const dead =
-    (ground === 'deadwood' && noise(x * 7, y * 5) < 0.86) ||
+    ground === 'deadwood' ||
+    ground === 'stumps' ||
     (ground !== 'crag' && noise(x * 7, y * 5) < 0.45)
   if (name !== '樅' || dead) {
     snag(

@@ -109,7 +109,7 @@ it('固定石は金属が弾かれ、手斧や打撃を受けても補修部は�
   expect(g.player.windup).toBeUndefined()
   swap(g)
   b.name = '石壁'
-  expect(stoneHint(b)).toContain('壊せない')
+  expect(stoneHint(b)).toContain('確かめる')
   run(g, b, 31, true)
   const ring = g.noises.find((n) => n.name === '石に大槌が弾かれる')!
   expect(ring.y).toBeCloseTo(b.y - 0.125)

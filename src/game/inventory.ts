@@ -535,7 +535,9 @@ function planExchange(
   if (unavailable.length)
     return {
       missing,
-      error: unavailable.map((id) => label(id) + 'があと' + missing[id]).join('、') + '必要だ',
+      error:
+        unavailable.map((id) => label(id) + '（あと' + missing[id] + '）').join('、') +
+        'が足りない',
     }
   for (const [item, amount] of Object.entries(give)) {
     if (!Number.isSafeInteger(amount) || amount <= 0)

@@ -88,7 +88,7 @@ export function impact(
   if (frame < 0 || frame >= 4) return 0
   const r = 0.12 + frame * 0.122
   const color = frame < 2 ? 0xd0e6df : 0x92b4bb
-  if (!surface) p.ground(x, y, z, r * 2, r * 2, color, mat.ring)
+  if (!surface) p.ground(x, y, z, r * 2, r * 2, color, mat.hoop)
   else {
     // 最大径は1m未満。地表と同じ1m区画で岸を切り、右・下側は対称な輪郭を反転して使う。
     let wet = false
@@ -111,7 +111,7 @@ export function impact(
           h,
           0,
           color,
-          mat.ring,
+          mat.hoop,
           Math.abs(w) / (2 * r),
           Math.abs(h) / (2 * r),
         )

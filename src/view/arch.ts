@@ -4,13 +4,12 @@ import { type Paint, tone } from './paint'
 // 厚さ0.5 mの奥壁は、室内側0.3 mを壁龕のために空ける。
 // 収納や石壁の当たり判定に用いる値は元のまま。ここで返すのは描画専用の下地。
 export const recess = 0.3
+export const alcoved = (b: Prop) =>
+  b.name === '石壁' &&
+  b.h === 0.5 &&
+  (/-cellar-\d+$/.test(b.id) || b.id.startsWith('D-vault-side-'))
 export function backing(p: Paint, b: Prop) {
-  if (
-    b.name !== '石壁' ||
-    b.h !== 0.5 ||
-    !(/-cellar-\d+$/.test(b.id) || b.id.startsWith('D-vault-side-'))
-  )
-    return b
+  if (!alcoved(b)) return b
   return { ...b, y: b.y - (Math.sign(p.cos) * recess) / 2, h: b.h - recess }
 }
 

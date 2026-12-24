@@ -75,7 +75,7 @@ export function pullCord(p: Paint, g: Game, b: Prop, hidden?: ReadonlySet<string
     p.rod(x, y - 0.9, 3.11, 0, 0.87, -0.13, 0.12, linen)
     p.box(x, y, 2.62, 0.62, 0.3, 0.42, iron)
     p.box(x, y, 2.96, 0.79, 0.43, 0.09, 0x518784)
-    p.sprite(x, y + 0.21, 2.62, 0.45, 0.44, brass, mat.ring)
+    p.sprite(x, y + 0.21, 2.62, 0.45, 0.44, brass, mat.hoop)
     p.box(x, y, 2.73, 0.13, 0.48, 0.14, oak)
     p.box(x, y - 0.36, 1.65, 0.38, 0.25, 0.12, brass)
   }
@@ -121,7 +121,7 @@ export function belfry(p: Paint, g: Game, b: Prop, tower: boolean) {
     if (!b.barred) p.box(x - 0.68, y + 0.37, 1.31, 0.135, 0.24, 0.123, brass)
     // 歯車から滑車を介して錘まで太い綱を渡す。綱の端は前庭だけ。
     p.box(x + 0.49, y + 0.21, 1.96, 0.34, 0.26, 0.32, iron)
-    p.sprite(x + 0.49, y + 0.36, 1.92, 0.4, 0.4, brass, mat.ring)
+    p.sprite(x + 0.49, y + 0.36, 1.92, 0.4, 0.4, brass, mat.hoop)
     p.rod(x + 0.49, y + 0.29, 2.12, 0, 0.19, 0, 0.13, oak)
     const dx = 0.43 * Math.cos(swing),
       dz = -0.43 * Math.sin(swing)

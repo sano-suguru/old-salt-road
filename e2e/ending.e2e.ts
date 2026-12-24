@@ -32,7 +32,7 @@ test('前文は操作を止めず、最後の蜜蝋を使うと文章を挟ん�
   await expect(light).toBeVisible()
   await page.keyboard.up('e')
   await light.click()
-  await expect(page.locator('.epilogue')).toContainText('煙は途切れていた', { timeout: 30000 })
+  await expect(page.locator('.epilogue')).toContainText('煙が薄く見えた', { timeout: 30000 })
   const stopped = await page.evaluate(() => window.road.tick)
   await page.keyboard.press('w')
   expect(await page.evaluate(() => window.road.tick)).toBe(stopped)

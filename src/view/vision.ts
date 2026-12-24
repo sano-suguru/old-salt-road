@@ -1,5 +1,6 @@
 import type { Actor, Game, Pos, Prop } from '../game/model'
 import { inside, nearby, screens, solid } from '../world/space'
+import { alcoved } from './arch'
 import { cast, sun } from './lighting'
 import { lampLimit, rays } from './shaders'
 
@@ -87,8 +88,8 @@ export class Vision {
         w *= 0.35
         h *= 0.35
       }
-      // 棚の正面と、すぐ後ろの壁は暗くしない。奥の縁に立てた薄い板で切る。
-      if (screens(b)) {
+      // 棚の正面と、すぐ後ろの壁、壁龕の奥は暗くしない。奥の縁に立てた薄い板で切る。
+      if (screens(b) || alcoved(b)) {
         if (w >= h) {
           y += Math.sign(y - at.y) * (h / 2 - 0.05)
           h = 0.1

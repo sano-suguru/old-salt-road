@@ -135,8 +135,8 @@ export function gutter(p: Paint, g: Game, b: Prop, cut = false) {
   p.rod(x - 0.19, y - 0.15, 0.7, -0.16, 0.31, 0, 0.11, brass)
   const pull = b.open ? 0.19 : 0
   if (pull) p.rod(x - 0.35, y + 0.16, 0.7, 0, 0, -pull, 0.078, brass)
-  p.sprite(x - 0.35, y + 0.16, 0.31 - pull, 0.494, 0.49, 0x412819, mat.ring)
-  p.sprite(x - 0.35, y + 0.192, 0.346 - pull, 0.426, 0.425, 0xffcd73, mat.ring)
+  p.sprite(x - 0.35, y + 0.16, 0.31 - pull, 0.494, 0.49, 0x412819, mat.hoop)
+  p.sprite(x - 0.35, y + 0.192, 0.346 - pull, 0.426, 0.425, 0xffcd73, mat.hoop)
   if (g.weather === '雨' && !rainHeight(tip.x, tip.y, g.houses, nearby(g, tip, 0))) {
     patch(p, tip.x, y, 0.069, 0.886, 0.616, 0x4c666d)
     patch(p, tip.x + 0.21, y - 0.11, 0.072, 0.56, 0.39, 0x769e9f)

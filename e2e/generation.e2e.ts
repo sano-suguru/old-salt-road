@@ -36,7 +36,7 @@ test('再試行で村へ着き、次の枠で二度失敗しても元の旅を�
   await expect(page.getByText(/地形の検査に失敗/)).toBeVisible()
   await click('戻る')
   await expect(page.getByText('空き枠　2')).toBeVisible()
-  await expect(page.getByText(/種 518/)).toBeVisible()
+  await expect(page.getByText(/シード 518/)).toBeVisible()
   await click('読み込む')
   await expect(page.locator('#hud')).toBeVisible({ timeout: 20000 })
   expect(await page.evaluate(() => window.road.seed)).toBe(518)

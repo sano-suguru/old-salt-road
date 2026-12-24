@@ -13,7 +13,7 @@ const reach = 1.5
 export function stoneHint(wall: Prop) {
   if (scarp(wall)) return wall.name + '　登れない'
   return !isPatch(wall)
-    ? '石壁　壊せない'
+    ? '石壁　大槌で叩いて確かめる'
     : wall.hp
       ? 'ひびのある補修壁　' + (wall.hp > 1 ? '大槌なら崩せる' : '崩れかけ')
       : '石壁の開口　金槌で直す'
