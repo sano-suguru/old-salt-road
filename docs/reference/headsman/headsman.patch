@@ -1,0 +1,1302 @@
+diff --git a/src/game/strikes.ts b/src/game/strikes.ts
+index 90c321c..363a3d3 100644
+--- a/src/game/strikes.ts
++++ b/src/game/strikes.ts
+@@ -482,7 +482,15 @@ export function strike(g: Game, input: CombatInput, pending?: Resolution[]): voi
+       strikeStone(g)
+     }
+     if (s && p.windup === 0 && item && item.id === s.id && w && s.elapsed < s.duration) {
+-      swipe(g, w, item, s.elapsed++, s.duration, s.hits, w.id === 'sword' && !s.draw ? -1 : 1)
++      swipe(
++        g,
++        w,
++        item,
++        s.elapsed++,
++        s.duration,
++        s.hits,
++        w.id === 'poleaxe' || (w.id === 'sword' && !s.draw) ? -1 : 1,
++      )
+     }
+     if (p.cooldown) return
+     delete c.swing
+diff --git a/src/view/anatomy.ts b/src/view/anatomy.ts
+index 01fdb8a..953e48f 100644
+--- a/src/view/anatomy.ts
++++ b/src/view/anatomy.ts
+@@ -1,5 +1,4 @@
+-import * as knight from './knight'
+-import { knightly } from './knight'
++import { attire } from './knight'
+ import {
+   ball,
+   carved,
+@@ -214,7 +213,8 @@ function rent(b: Build, ink: Ink, amount: number): Ink {
+ }
+ 
+ export function torso(b: Build): Volume {
+-  if (knightly(b)) return knight.torso(b)
++  const own = attire(b)
++  if (own) return own.torso(b)
+   const w = b.shoulder,
+     t = b.depth
+   const back = -0.05 * b.hunch
+@@ -336,7 +336,8 @@ export function torso(b: Build): Volume {
+ 
+ // 腰と裾。歩幅に合わせて足が見えるよう、裾の前後を割る。
+ export function skirt(b: Build): Volume {
+-  if (knightly(b)) return knight.skirt(b)
++  const own = attire(b)
++  if (own) return own.skirt(b)
+   const long =
+     b.seed === 77
+       ? 0.36
+@@ -401,7 +402,8 @@ export function skirt(b: Build): Volume {
+ }
+ 
+ export function upperArm(b: Build, side: number): Volume {
+-  if (knightly(b)) return knight.upperArm(b, side)
++  const own = attire(b)
++  if (own) return own.upperArm(b, side)
+   const n = joints.upper,
+     r = b.limb
+   const field = join(
+@@ -544,12 +546,14 @@ export function forearm(b: Build, side: number, grip: boolean): Volume {
+           : []),
+       ),
+     )
+-  if (knightly(b)) layers.push(...knight.bracer(arm))
++  const own = attire(b)
++  if (own) layers.push(...own.bracer(arm, side))
+   return sculpt(grain, [-0.1, -0.1, -n - 0.2], [0.12, 0.1, 0.07], layers)
+ }
+ 
+ export function thigh(b: Build): Volume {
+-  if (knightly(b)) return knight.thigh(b)
++  const own = attire(b)
++  if (own) return own.thigh(b)
+   const n = joints.thigh,
+     r = 0.5 + 0.5 * b.limb
+   const field = limb(0, 0, 0, 0.004, 0, -n, 0.078 * r * (0.5 + 0.5 * b.hip), 0.047 * r)
+@@ -575,7 +579,8 @@ export function thigh(b: Build): Volume {
+ }
+ 
+ export function shin(b: Build): Volume {
+-  if (knightly(b)) return knight.shin(b)
++  const own = attire(b)
++  if (own) return own.shin(b)
+   const n = joints.shin,
+     r = 0.45 + 0.55 * b.limb
+   const field = join(
+@@ -605,7 +610,8 @@ export function shin(b: Build): Volume {
+ 
+ // 足首が原点。つま先は前。
+ export function foot(b: Build): Volume {
+-  if (knightly(b)) return knight.foot(b)
++  const own = attire(b)
++  if (own) return own.foot(b)
+   const field = join(
+     0.03,
+     limb(-0.045, 0, -0.035, 0.115, 0, -0.045, 0.034, 0.026),
+@@ -741,7 +747,7 @@ export function head(b: Build): Volume {
+         field: within(swell(skull, 0.002), ball(0.03, 0.08, 0.2, 0.075, 0.05, 0.07)),
+         ink: (x, y, z) => tint(colors.bone, 0.8 + mottle(x, y, z, 30, 4) * 0.35, 1),
+       })
+-  } else if (knightly(b) && b.seed !== 81) {
++  } else if (attire(b) && b.seed !== 81) {
+     // 目鼻は描かず、前髪が落とす影だけで表情を出す。
+     layers.push({ field: slab(0.092, 0, 0.19, 0.024, 0.052, 0.012), ink: skin(0.75) })
+   } else {
+@@ -801,8 +807,9 @@ export function head(b: Build): Volume {
+       })
+       break
+     case 'loose':
+-      if (knightly(b)) {
+-        layers.push(...knight.crown(b, skull))
++      const own = attire(b)
++      if (own) {
++        layers.push(...own.crown(b, skull))
+         break
+       }
+       if (b.seed === 77) {
+diff --git a/src/view/fencing.ts b/src/view/fencing.ts
+index 39f95b1..88b6e14 100644
+--- a/src/view/fencing.ts
++++ b/src/view/fencing.ts
+@@ -10,6 +10,10 @@ export type Stroke = {
+   hand: Vec
+   blade: Vec
+   sheathed: boolean
++  // 両手で持つ武器の刃の向き、左手の位置、左手が柄を握っている度合い。
++  edge?: Vec
++  left?: Vec
++  both?: number
+   // 振っている間の体。weight はふだんの姿勢と混ぜる度合い。
+   body?: {
+     weight: number
+diff --git a/src/view/figures.ts b/src/view/figures.ts
+index 842eedf..54f48b2 100644
+--- a/src/view/figures.ts
++++ b/src/view/figures.ts
+@@ -1,6 +1,8 @@
+ import { paceTicks } from '../game/pace'
+ import { stature } from './knight'
+-import { shield, staffed, sword, trial } from './trial'
++import { shield, staffed, sword, trial, headsman } from './trial'
++import { greataxe, ribbons } from './headsman'
++import { heave } from './hauling'
+ import { breathe, fence, scabbard, scabbardAt, type Stroke } from './fencing'
+ import { sheathing, stalled } from '../game/strikes'
+ import { chore, roused, type Habit } from '../game/habits'
+@@ -415,8 +417,8 @@ function crawling(p: Paint, a: Actor, s: Puppet, turn: number): Pose {
+   const pose = stand()
+   const t = p.seconds + trait(s.seed, 2) * 60
+   const still = 1 - s.strike
+-  const heave = Math.sin(s.phase * 2) * 0.03 * s.go + Math.sin(t * 1.3) * 0.008
+-  pose.hips = [-0.28, 0, 0.16 + heave]
++  const swell = Math.sin(s.phase * 2) * 0.03 * s.go + Math.sin(t * 1.3) * 0.008
++  pose.hips = [-0.28, 0, 0.16 + swell]
+   pose.hipTurn = [1.38, Math.sin(s.phase) * 0.12 * s.go, Math.sin(s.phase) * 0.1 * s.go]
+   pose.spine = [-0.22 - s.strike * 0.45, 0, Math.sin(s.phase + 1) * 0.16 * s.go]
+   pose.neck = [-0.95 + Math.sin(t * 11) * 0.03 * still, (trait(s.seed, 7) - 0.5) * 0.6, turn * 0.8]
+@@ -693,7 +695,7 @@ function fallenArm(
+     return
+   }
+   p.volumes.put(
+-    weapon(item.item),
++    knight && headsman() && item.item === 'poleaxe' ? greataxe(item.wear === 0) : weapon(item.item),
+     pointing(
+       // 倒れる間は石突を地面に着けておく。
+       [u, v, floor + Math.sin(lean) * 0.62 * size],
+@@ -975,7 +977,7 @@ export function figure(
+     pose.spine = [0.1 + 0.25 * arm.raised, 0, arm.twist * 0.6]
+     haul = blend(haul, [Math.cos(arm.yaw), Math.sin(arm.yaw), -0.16], arm.raised)
+   } else if (giant) pose.hands[1] = [-0.02, 0.36, 0.74]
+-  const free = pose.hands[1]
++  const [idle, free] = pose.hands
+   let blow: Stroke | undefined
+   const tool = rider ? undefined : held(p, g, a, pose, pitch)
+   const side = rider ? undefined : offhand(p, g, a, pose)
+@@ -1002,10 +1004,14 @@ export function figure(
+     for (const i of [0, 1] as const)
+       pose.hands[i] = [pose.hands[i][0], pose.hands[i][1], pose.hands[i][2] + lift]
+     vigour(a as Player, s)
+-    blow = stroke(p, g, a as Player, s, free, tool)
++    blow = stroke(p, g, a as Player, s, free, lightInHand(a) ? pose.hands[0] : idle, tool)
+     if (blow) {
+       const drop = a.crouch ? 0.22 : 0
+       pose.hands[1] = [blow.hand[0], blow.hand[1], blow.hand[2] - drop + lift]
++      if (blow.left) {
++        pose.hands[0] = [blow.left[0], blow.left[1], blow.left[2] - drop + lift]
++        pose.grip[0] = blow.both! > 0.5
++      }
+       pose.grip[1] = !blow.sheathed || s.bare > 0.3
+       pose.elbows[1] = [-0.5, 0.9, -0.7]
+       const { body } = blow
+@@ -1028,7 +1034,7 @@ export function figure(
+           high - low,
+         ])
+         pose.neck = add(pose.neck, [-lean * 0.7, -side * 0.6, -turn * 0.85])
+-        if (!lightInHand(a)) pose.hands[0] = add(pose.hands[0], body.shield)
++        if (!lightInHand(a) && !blow.left) pose.hands[0] = add(pose.hands[0], body.shield)
+         if (!a.moving && !a.crouch) {
+           const [z, w] = [pose.feet[0][2], pose.feet[1][2]]
+           pose.feet = [
+@@ -1050,7 +1056,8 @@ export function figure(
+         ),
+       )
+     // 左の肘を外と後ろへ引き、腕と胴の間を空ける。
+-    pose.hands[0] = [pose.hands[0][0], pose.hands[0][1] - 0.05, pose.hands[0][2] + 0.03]
++    if (!blow?.left)
++      pose.hands[0] = [pose.hands[0][0], pose.hands[0][1] - 0.05, pose.hands[0][2] + 0.03]
+     pose.elbows[0] = [-0.9, -1.2, -0.1]
+     const still = 1 - (blow?.body?.weight ?? 0)
+     if (still && !a.moving && !a.crouch) {
+@@ -1080,7 +1087,7 @@ export function figure(
+       pointing(at(placed.hands[1], [0.012, 0, -0.05]), lateral(root, haul), [0, 0, 1], size),
+       dress,
+     )
+-  if (blow) swordplay(p, placed, blow, size, dress, tool?.item?.wear === 0)
++  if (blow) swordplay(p, placed, blow, size, dress, tool?.item?.wear === 0, s)
+   else equip(p, g, a, placed, tool, size)
+   if (side) {
+     const { off, raised } = side
+@@ -1213,15 +1220,23 @@ function stroke(
+   a: Player,
+   s: Puppet,
+   free: Vec,
++  left: Vec,
+   tool: ReturnType<typeof held>,
+ ): Stroke | undefined {
+-  if (!tool || !('id' in tool) || tool.id !== 'sword' || 'load' in tool) return undefined
++  if (!tool || !('id' in tool) || 'load' in tool) return undefined
++  const alpha = stalled(a, g.tick + 1) ? 0 : clamp(p.seconds * 30 - g.tick)
++  if (headsman() && tool.id === 'poleaxe') {
++    // 立つ間は左手を腰に当て、歩く間は振る。灯りを持つ手はそのままにする。
++    const loose = blend([0.03, -0.27, 1], [left[0], left[1] - 0.05, left[2]], s.go)
++    return heave(a, lightInHand(a) ? left : loose, s.ward, alpha)
++  }
++  if (tool.id !== 'sword') return undefined
+   const bared = a.combat?.bared
+   const out = bared !== undefined && g.tick - bared < sheathing
+   if (a.combat?.swing) {
+     if (!a.windup) s.bare = 1
+   } else s.bare = clamp(s.bare + (out ? s.dt / 0.3 : -s.dt / 0.6))
+-  return fence(a, free, s.bare, s.ward, stalled(a, g.tick + 1) ? 0 : clamp(p.seconds * 30 - g.tick))
++  return fence(a, free, s.bare, s.ward, alpha)
+ }
+ const sheathed = ({ hips }: Placed, size: number) =>
+   pointing(at(hips, scabbardAt.at), lateral(hips, scabbardAt.blade), lateral(hips, [0, 1, 0]), size)
+@@ -1232,8 +1247,20 @@ function swordplay(
+   size: number,
+   dress: Dress,
+   broken: boolean,
++  s: Puppet,
+ ) {
+   const { root } = placed
++  if (blow.edge) {
++    const palm = at(placed.hands[1], [0.012, 0, -0.05])
++    const [x, y, z] = blow.blade,
++      [u, v, w] = blow.edge
++    const flat: Vec = [y * w - z * v, z * u - x * w, x * v - y * u]
++    const axe = pointing(palm, lateral(root, blow.blade), lateral(root, flat), size)
++    p.volumes.put(greataxe(broken), axe, dress)
++    for (const [strip, m] of ribbons(root, at(axe, [0.6, 0, 0]), s.bobs, s.dt))
++      p.volumes.put(strip, m, dress)
++    return
++  }
+   const sheath = sheathed(placed, size)
+   p.volumes.put(scabbard(), sheath, dress)
+   if (blow.sheathed) {
+diff --git a/src/view/hauling.ts b/src/view/hauling.ts
+new file mode 100644
+index 0000000..54541e0
+--- /dev/null
++++ b/src/view/hauling.ts
+@@ -0,0 +1,167 @@
++import type { Player } from '../game/model'
++import { curve, type Stroke } from './fencing'
++import type { Vec } from './rig'
++
++// 両手の大斧を担ぐ、構える、振り下ろす動き。座標は足元が原点で、前が x、右が y、上が z。
++type Row = readonly [t: number, ...values: number[]]
++const clamp = (v: number) => Math.max(0, Math.min(1, v))
++const blend = (a: Vec, b: Vec, t: number): Vec => [
++  a[0] + (b[0] - a[0]) * t,
++  a[1] + (b[1] - a[1]) * t,
++  a[2] + (b[2] - a[2]) * t,
++]
++const unit = (v: Vec): Vec => {
++  const n = Math.hypot(...v) || 1
++  return [v[0] / n, v[1] / n, v[2] / n]
++}
++const vec = (v: number[]): Vec => [v[0]!, v[1]!, v[2]!]
++const triple = (v: number[]) => [v[0]!, v[1]!, v[2]!] as const
++// 左手は、右手から石突の側へこの長さだけ離れた所を握る。
++const span = 0.36
++
++// 右の肩に柄を載せ、刃を頭の後ろに置く。
++const rest = {
++  hand: [0.27, 0.2, 1.17] as Vec,
++  dir: [-0.74, 0.07, 0.67] as Vec,
++  edge: [0.62, 0.3, 0.72] as Vec,
++}
++// 体の前に斜めに立て、柄で受ける。
++const ward = {
++  hand: [0.36, 0.1, 1.2] as Vec,
++  dir: [0.16, 0.38, 0.91] as Vec,
++  edge: [0.9, -0.3, 0] as Vec,
++}
++const a = (42 * Math.PI) / 180
++const reach = (az: number, z: number) => [0.44 * Math.cos(az), 0.44 * Math.sin(az), z] as const
++const point = (az: number, rise: number) => [Math.cos(az), Math.sin(az), rise] as const
++// 15から20 tickまでが攻撃判定の時間。右の後ろへ大きく担ぎ、左下へ振り抜く。
++const hand = (from: Vec, to: Vec): Row[] => [
++  [0, ...from],
++  [4, 0.3, 0.16, 1.2],
++  [8.5, 0.06, 0.36, 1.42],
++  [12.2, -0.08, 0.34, 1.52],
++  [13.4, -0.02, 0.36, 1.56],
++  [15, ...reach(a, 1.46)],
++  [17.5, ...reach(0, 1.16)],
++  [20, ...reach(-a, 0.86)],
++  [22.5, 0.2, -0.28, 0.76],
++  [28, 0.2, -0.24, 0.76],
++  [33, 0.32, 0.02, 0.98],
++  [39, ...to],
++]
++const dir = (from: Vec, to: Vec): Row[] => [
++  [0, ...from],
++  [4, -0.35, 0.3, 0.88],
++  [8.5, -0.72, 0.52, 0.45],
++  [12.2, -0.86, 0.42, 0.1],
++  [13.4, -0.5, 0.82, 0.32],
++  [15, ...point(a, 0.5)],
++  [17.5, ...point(0, 0.02)],
++  [20, ...point(-a, -0.5)],
++  [22.5, 0.2, -0.82, -0.52],
++  [28, 0.26, -0.8, -0.5],
++  [33, 0.5, -0.36, 0.66],
++  [39, ...to],
++]
++const edge = (from: Vec, to: Vec): Row[] => [
++  [0, ...from],
++  [4, 0.7, 0.4, 0.3],
++  [8.5, 0.3, 0.5, 0.8],
++  [12.2, 0.2, 0.3, 0.9],
++  [13.4, 0.6, 0.1, 0.7],
++  [15, 0.5, -0.7, -0.1],
++  [17.5, 0, -0.9, -0.45],
++  [20, -0.6, -0.55, -0.6],
++  [22.5, -0.85, -0.2, -0.4],
++  [28, -0.75, -0.3, -0.4],
++  [33, 0.3, -0.85, -0.2],
++  [36, 0.75, -0.2, 0.4],
++  [39, ...to],
++]
++// ひねり、前への傾き、横への傾き、腰の前後、腰の沈み。振り抜いた後は斧の重さで体が残る。
++const body: Row[] = [
++  [0, 0, 0, 0, 0, 0],
++  [4, 0.2, 0.05, 0, -0.02, 0.05],
++  [8.5, 0.85, -0.12, 0.1, -0.1, 0.07],
++  [12.2, 1.2, -0.24, 0.14, -0.16, 0.12],
++  [15, 0.45, 0.08, 0.04, 0.06, 0.12],
++  [17.5, -0.35, 0.42, -0.06, 0.24, 0.2],
++  [20, -0.95, 0.62, -0.12, 0.3, 0.26],
++  [22.5, -1.15, 0.66, -0.14, 0.31, 0.27],
++  [28, -1.05, 0.6, -0.12, 0.28, 0.24],
++  [33, -0.35, 0.26, -0.03, 0.14, 0.12],
++  [39, 0, 0, 0, 0, 0],
++]
++const left: Row[] = [
++  [0, 0.13, 0, 0],
++  [5, 0.02, 0.03, 0],
++  [8, 0.04, 0, 0],
++  [15, 0.02, 0, 0.1],
++  [18.5, -0.02, 0.05, 0.75],
++  [28, -0.02, 0.05, 0.7],
++  [34, 0.06, 0.04, 0.2],
++  [39, 0.13, 0, 0],
++]
++const right: Row[] = [
++  [0, -0.05, 0, 0],
++  [6, -0.22, 0, 0],
++  [12, -0.28, 0, 0.25],
++  [15, 0.18, 0.18, -0.1],
++  [17.3, 0.62, 0, 0],
++  [28, 0.62, 0, 0],
++  [34, 0.22, 0.08, 0.1],
++  [39, -0.05, 0, 0],
++]
++
++// hip は空いた左手の位置。担いでいる間は柄から離して腰に当て、構えると柄を握る。
++export function heave(p: Player, hip: Vec, deep: number, alpha: number): Stroke {
++  const from = {
++    hand: blend(rest.hand, ward.hand, deep),
++    dir: unit(blend(rest.dir, ward.dir, deep)),
++    edge: blend(rest.edge, ward.edge, deep),
++  }
++  const swing = p.combat?.swing
++  if (swing && (p.windup || p.cooldown)) {
++    const t = p.windup
++      ? 15 - p.windup + alpha
++      : (p.cooldown ?? 0) > 19
++        ? 14 + swing.elapsed + alpha
++        : 39 - (p.cooldown ?? 0) + alpha
++    const grip = vec(curve(hand(from.hand, from.hand), t)),
++      blade = unit(vec(curve(dir(from.dir, from.dir), t)))
++    const [turn, lean, side, ahead, dip] = curve(body, t)
++    const both = Math.max(deep, clamp(Math.min(t / 4, (38 - t) / 5)))
++    return {
++      hand: grip,
++      blade,
++      edge: vec(curve(edge(from.edge, from.edge), t)),
++      left: blend(hip, held(grip, blade), both),
++      both,
++      sheathed: false,
++      body: {
++        weight: clamp(Math.min(t / 4, (39 - t) / 6)),
++        turn: turn!,
++        lean: lean!,
++        side: side!,
++        ahead: ahead!,
++        dip: dip!,
++        left: triple(curve(left, t)),
++        right: triple(curve(right, t)),
++        shield: [0, 0, 0],
++      },
++    }
++  }
++  return {
++    hand: from.hand,
++    blade: from.dir,
++    edge: from.edge,
++    left: blend(hip, held(from.hand, from.dir), deep),
++    both: deep,
++    sheathed: false,
++  }
++}
++const held = (grip: Vec, blade: Vec): Vec => [
++  grip[0] - blade[0] * span,
++  grip[1] - blade[1] * span,
++  grip[2] - blade[2] * span,
++]
+diff --git a/src/view/headsman.ts b/src/view/headsman.ts
+new file mode 100644
+index 0000000..36b748d
+--- /dev/null
++++ b/src/view/headsman.ts
+@@ -0,0 +1,589 @@
++import { flesh, grain, joints, tint, type Build } from './anatomy'
++import { once } from './carvings'
++import { swung } from './knight'
++import { ball, carved, join, lathe, limb, mottle, sculpt, slab, swell, within } from './sculpt'
++import type { Field, Ink, Layer } from './sculpt'
++import { chain, frame, type Frame, type Vec } from './rig'
++import { trail, type Bob } from './sway'
++import type { Volume } from './volume'
++
++// 処刑人の試作。黒い革と鉄に、深紅の布、赤い髪、古びた金を重ね、白い聖堂騎士と見分ける。
++const red = (v: number, gloss = 1) => tint(0x501219, v, gloss)
++const hide = (v: number) => tint(0x2d2a2f, v, 1)
++const iron = (v: number) => tint(0x565a61, v, 3)
++const linen = (v: number) => tint(0x85796a, v)
++const gold = (v: number) => tint(0x67502b, v, 2)
++const rust = (v: number) => tint(0x401710, v, 2)
++// 革は大きな面のまま、擦れた所だけ明るくする。
++const leather =
++  (v: number, seed = 3): Ink =>
++  (x, y, z) =>
++    red(v * (0.9 + mottle(x, y, z, 10, seed) * 0.22))
++
++const figure = (b: Build) => {
++  const w = b.shoulder,
++    t = b.depth
++  return join(
++    0.05,
++    lathe(
++      [
++        [-0.08, 0.1 * t, 0.142 * b.hip],
++        [0.03, 0.084 * t * b.waist, 0.112 * b.waist],
++        [0.13, 0.1 * t, 0.13 * (0.55 * b.waist + 0.45 * w)],
++        [0.25, 0.112 * t, 0.156 * w],
++        [0.345, 0.082 * t, 0.15 * w],
++        [0.4, 0.05, 0.07],
++        [0.45, 0.042, 0.045],
++      ],
++      2.35,
++    ),
++    limb(0, -0.15 * w, 0.338, 0, 0.15 * w, 0.338, 0.052),
++    ball(0.06, 0.056, 0.236, 0.072),
++    ball(0.06, -0.056, 0.236, 0.072),
++  )
++}
++const neckline = (x: number, y: number) =>
++  x > 0 ? 0.31 - Math.max(0, 0.03 - Math.abs(y)) * 0.9 : 0.2 + Math.max(0, x + 0.1) * 0.8
++export function torso(b: Build): Volume {
++  const body = figure(b)
++  // 胸の前は覆い、肩と背の上は出す。
++  const bodice = within(swell(body, 0.013), (x, y, z) => Math.max(z - neckline(x, y), -0.09 - z))
++  return sculpt(
++    grain,
++    [-0.27, -0.29, -0.13],
++    [0.31, 0.29, 0.47],
++    [
++      { field: body, ink: flesh(b) },
++      {
++        field: bodice,
++        ink: (x, y, z) => {
++          if (z > neckline(x, y) - 0.021) return gold(1)
++          const a = Math.abs(y),
++            panel = 0.034 + Math.max(0, z) * 0.17
++          // 深紅の前身頃を黒い紐で編み上げ、両脇を金で縁取る。
++          if (x > 0 && a < panel) {
++            const v = ((z + 1) / 0.055) % 1
++            if (a < 0.03 && Math.abs(v - 0.5) * 0.055 < 0.011) return hide(0.5)
++            return red(1.35)
++          }
++          if (x > 0 && a < panel + 0.0185) return gold(0.9)
++          if (Math.abs(a - 0.105) < 0.008 && z < 0.18) return hide(0.65)
++          return hide((x > 0 ? 1.3 : 1.05) * (0.92 + mottle(x, y, z, 10, 3) * 0.18))
++        },
++      },
++      // 首の輪は、小さく映った時に顔と胸元を分ける。
++      {
++        field: limb(-0.008, 0, 0.424, 0.004, 0, 0.456, 0.064),
++        ink: (_x, _y, z) => (z > 0.445 ? gold(1.1) : hide(1)),
++      },
++      // 首の後ろへ回す肩紐。
++      {
++        field: join(
++          0,
++          ...[1, -1].map((s) => limb(0.085, 0.07 * s, 0.3, 0.02, 0.05 * s, 0.41, 0.0149)),
++        ),
++        ink: hide(1.5),
++      },
++    ],
++  )
++}
++
++const ring = (b: Build, grow: number) =>
++  lathe([
++    [-0.86, 0.23 + grow, 0.2 * b.hip + grow],
++    [-0.17, 0.12 + grow, 0.163 * b.hip + grow],
++    [-0.08, 0.116 + grow, 0.158 * b.hip + grow],
++    [0.03, 0.1 + grow, 0.132 * b.hip + grow],
++    [0.12, 0.09 * b.depth + grow, 0.114 * b.waist + grow],
++  ])
++const slung = (y: number) => 0.015 - y * 0.12
++export function skirt(b: Build): Volume {
++  const hips = within(
++    join(0.06, ring(b, -0.004), ball(-0.05, 0, -0.09, 0.092, 0.14 * b.hip, 0.09)),
++    (_x, _y, z) => Math.max(-0.17 - z, z - 0.12),
++  )
++  const belt = within(ring(b, 0.03), (_x, y, z) => Math.abs(z - slung(y)) - 0.036)
++  return sculpt(
++    grain,
++    [-0.26, -0.27, -0.24],
++    [0.24, 0.27, 0.13],
++    [
++      {
++        field: hips,
++        // 腰骨の下は肌を見せ、前後だけを黒い布で覆う。
++        ink: (x, y, z, d) =>
++          Math.abs(y) > 0.1 && x > -0.05 && z < -0.085 + Math.max(0, x) * 0.2
++            ? flesh(b)(x, y, z, d)
++            : hide(0.9),
++      },
++      {
++        field: belt,
++        ink: (_x, y, z) => {
++          if (z - slung(y) > 0.016) return gold(0.8)
++          return hide(1.2)
++        },
++      },
++      {
++        field: carved(
++          slab(0.14, 0.012, 0.015, 0.024, 0.052, 0.052, 0.014),
++          ball(0.17, 0.012, 0.015, 0.03, 0.022, 0.022),
++        ),
++        ink: gold(1.35),
++      },
++    ],
++  )
++}
++
++const panel = (z: number) => 0.085 + Math.max(0, -z) * 0.065
++// 前掛けの裾は中央を長く尖らせる。
++const hem = (y: number) => -0.72 + Math.abs(y) * 1.1 + mottle(y, 0, 0, 26, 5) * 0.03
++// 前掛けは膝下まで細長く、後ろは二つに割れた裾にする。どちらも脚の動きに合わせて持ち上げる。
++const apron = (b: Build) =>
++  once('headsman-apron', () => {
++    return sculpt(
++      grain,
++      [0.02, -0.18, -0.76],
++      [0.3, 0.18, 0.02],
++      [
++        {
++          field: within(carved(ring(b, 0.022), ring(b, -0.02)), (x, y, z) =>
++            Math.max(0.03 - x, Math.abs(y) - panel(z), z, hem(y) - z),
++          ),
++          ink: (x, y, z, d) => {
++            const a = Math.abs(y)
++            if (a > panel(z) - 0.021 || z < hem(y) + 0.03) return gold(0.85)
++            // 下を向いた剣の紋。
++            if ((a < 0.0105 && z < -0.2 && z > -0.5) || (a < 0.045 && Math.abs(z + 0.25) < 0.0105))
++              return gold(1.2)
++            if (z < -0.52 + mottle(y, 0, 0, 16, 9) * 0.1) return red(0.6, 2)
++            return leather(1.35, 6)(x, y, z, d)
++          },
++        },
++      ],
++    )
++  })
++// 左の腰に下げた鎖と枷。
++const shackle = () =>
++  once('headsman-shackle', () => {
++    return sculpt(
++      grain,
++      [-0.05, -0.11, -0.46],
++      [0.05, 0.11, 0.03],
++      [
++        {
++          field: limb(0, 0, 0.01, 0, 0, -0.26, 0.0155),
++          ink: (_x, _y, z) => iron(Math.floor((z + 1) / 0.03) % 2 ? 1.15 : 0.6),
++        },
++        {
++          field: (x, y, z) => Math.hypot(Math.hypot(y, z + 0.335) - 0.062, x) - 0.0165,
++          ink: iron(1.2),
++        },
++      ],
++    )
++  })
++const tails = (b: Build, side: number) =>
++  once('headsman-tail' + side, () =>
++    sculpt(
++      grain,
++      [-0.33, -0.27, -0.88],
++      [0.02, 0.27, 0.02],
++      [
++        {
++          field: within(carved(ring(b, 0.02), ring(b, -0.02)), (x, y, z) => {
++            const u = y * side
++            return Math.max(
++              x + 0.035,
++              0.008 + Math.max(0, -z) * 0.03 - u,
++              u - 0.125 - Math.max(0, -z) * 0.05,
++              z,
++              -0.84 + u * 0.9 + 0.05 * mottle(y, 0, 0, 22, 2) - z,
++            )
++          }),
++          ink: (_x, y, z) => {
++            const u = y * side
++            if (u > 0.112 - z * 0.05) return gold(0.55)
++            return red(Math.sin(y * 46) > 0.25 ? 0.7 : 1.25)
++          },
++        },
++      ],
++    ),
++  )
++const chained = (hips: Frame) => chain(hips, frame(0.075, -0.185, -0.03, 0.5))
++export function drapes(
++  b: Build,
++  hips: Frame,
++  legs: readonly (readonly [Vec, Vec])[],
++  sway: number,
++  bobs: Record<string, Bob>,
++  dt: number,
++) {
++  const { fore, back, hang } = swung(hips, legs, bobs, dt)
++  return [
++    [shackle(), trail(bobs, 'shackle', chained(hips), [0, 0, 0], [0, 0, -0.35], dt, 90, 4, 0.9)],
++    [
++      apron(b),
++      hang('apron', [0.14, 0, 0], [0.17, 0, -0.55], -Math.min(1.9, Math.max(...fore) - 0.1)),
++    ],
++    ...[-1, 1].map(
++      (s, i) =>
++        [
++          tails(b, s),
++          hang(
++            'tail' + i,
++            [-0.12, 0.06 * s, 0],
++            [-0.17, 0.09 * s, -0.6],
++            Math.min(1.5, back[i]! + sway),
++          ),
++        ] as const,
++    ),
++  ] as const
++}
++
++// 右の肩だけに、斧の柄を載せる革の当てを重ねる。左は素肌のままにする。
++export function upperArm(b: Build, side: number): Volume {
++  const n = joints.upper
++  const arm = join(
++    0.03,
++    limb(0, 0, 0, 0, 0, -n, 0.048 * b.limb, 0.038 * b.limb),
++    ball(0, 0.008 * side, -0.035, 0.05 * b.limb, 0.05 * b.limb, 0.06),
++    ball(0.012, 0, -0.15, 0.04 * b.limb, 0.04 * b.limb, 0.07),
++  )
++  const layers: Layer[] = [{ field: arm, ink: flesh(b) }]
++  const cap = (low: number, high: number, wide: number, narrow: number): Field => {
++    const cone = lathe([
++      [low, wide * 0.94, wide],
++      [high, narrow * 0.94, narrow],
++    ])
++    return within(
++      (x, y, z) => cone(x, y - 0.018 * side, z),
++      (_x, y) => -0.034 - y * side,
++    )
++  }
++  if (side > 0)
++    layers.push(
++      {
++        field: cap(-0.15, -0.05, 0.098, 0.076),
++        ink: (_x, _y, z) => (z < -0.13 ? gold(0.9) : iron(z < -0.075 ? 0.75 : 0.4)),
++      },
++      {
++        field: join(0.02, cap(-0.07, 0.03, 0.112, 0.08), ball(0, 0.014, 0.034, 0.08, 0.074, 0.042)),
++        ink: (x, y, z) =>
++          z < -0.05 ? gold(1.15) : iron((z < -0.028 ? 0.45 : 0.85) + mottle(x, y, z, 14, 6) * 0.2),
++      },
++      // 肩から外へ向く三本の棘。
++      {
++        field: join(
++          0,
++          limb(0, 0.05, 0.06, -0.005, 0.085, 0.165, 0.024, 0.004),
++          limb(0.055, 0.06, 0.03, 0.085, 0.11, 0.11, 0.021, 0.004),
++          limb(-0.055, 0.06, 0.03, -0.085, 0.11, 0.11, 0.021, 0.004),
++        ),
++        ink: (_x, _y, z) => iron(z > 0.09 ? 1.05 : 0.7),
++      },
++    )
++  else
++    layers.push({
++      field: within(swell(arm, 0.013), (_x, _y, z) => Math.abs(z + 0.13) - 0.013),
++      ink: hide(1.6),
++    })
++  return sculpt(grain, [-0.13, -0.16, -n - 0.07], [0.13, 0.16, 0.2], layers)
++}
++// 右は長い革の籠手、左は血の付いた布を巻く。
++export const bracer = (arm: Field, side: number): Layer[] =>
++  side > 0
++    ? [
++        {
++          field: within(swell(arm, 0.018), (_x, _y, z) => Math.max(z + 0.02, -0.215 - z)),
++          ink: (_x, _y, z) =>
++            z > -0.043 ? gold(1) : Math.abs(z + 0.13) < 0.011 ? gold(0.9) : hide(1),
++        },
++      ]
++    : [
++        {
++          field: within(swell(arm, 0.013), (_x, _y, z) => Math.max(z + 0.05, -0.23 - z)),
++          ink: (x, y, z) =>
++            Math.sin(z * 150 + y * 30) > 0.55
++              ? linen(0.62)
++              : mottle(x, y, z, 14, 5) > 0.68
++                ? tint(0x5a2a22, 0.95)
++                : linen(1.1),
++        },
++      ]
++
++export function thigh(b: Build): Volume {
++  const n = joints.thigh * 1.08
++  const leg = join(
++    0.04,
++    limb(0, 0, 0, 0.004, 0, -n, 0.088 * (0.5 + 0.5 * b.hip), 0.053),
++    ball(0.008, 0, -0.13, 0.092, 0.089, 0.15),
++  )
++  const top = -n * 0.52
++  return sculpt(
++    grain,
++    [-0.12, -0.12, -n - 0.06],
++    [0.12, 0.12, 0.1],
++    [
++      // 付け根は腰の革と同じ色にする。肌のままだと、脚を動かした時に帯の上へ出る。
++      { field: leg, ink: (x, y, z, d) => (z > 0 ? hide(0.8) : flesh(b)(x, y, z, d)) },
++      {
++        field: within(swell(leg, 0.011), (_x, _y, z) => z - top),
++        ink: (x, y, z) =>
++          z > top - 0.024
++            ? gold(0.95)
++            : Math.abs(z - top + 0.085) < 0.0105
++              ? hide(1.6)
++              : hide(0.95 + mottle(x, y, z, 11, 4) * 0.2),
++      },
++    ],
++  )
++}
++export function shin(b: Build): Volume {
++  const n = joints.shin * 1.08
++  const leg = join(
++    0.03,
++    limb(0.004, 0, 0, -0.012, 0, -n, 0.044 * b.limb, 0.027),
++    ball(-0.02, 0, -0.13, 0.039, 0.041, 0.11),
++  )
++  return sculpt(
++    grain,
++    [-0.11, -0.1, -n - 0.04],
++    [0.11, 0.1, 0.09],
++    [
++      {
++        field: swell(leg, 0.012),
++        ink: (x, y, z) =>
++          [0.1, 0.2, 0.3].some((h) => Math.abs(z + h) < 0.0105)
++            ? hide(1.6)
++            : hide(0.95 + mottle(x, y, z, 11, 4) * 0.2),
++      },
++      {
++        field: ball(0.026, 0, -0.005, 0.046, 0.046, 0.062),
++        ink: (_x, _y, z) => iron(z < -0.04 ? 0.55 : 0.8),
++      },
++    ],
++  )
++}
++export function foot(_b: Build): Volume {
++  const f = join(
++    0.03,
++    limb(-0.045, 0, -0.035, 0.115, 0, -0.045, 0.035, 0.027),
++    limb(0, 0, 0.03, 0, 0, -0.03, 0.037),
++    ball(0.075, 0, -0.045, 0.055, 0.035, 0.025),
++  )
++  return sculpt(
++    grain,
++    [-0.11, -0.08, -0.085],
++    [0.17, 0.08, 0.1],
++    [{ field: swell(f, 0.005), ink: (x) => (x > 0.095 ? iron(0.7) : hide(1.05)) }],
++  )
++}
++
++const brim = (y: number) => 0.142 + Math.max(0, Math.abs(y) - 0.012) * 0.5
++// 鼻まで下ろした首切り役人の頭巾。口元と顎だけを見せる。先を尖らせると小人の帽子に見える。
++export function crown(_b: Build, skull: Field): Layer[] {
++  const shell = join(
++    0.025,
++    swell(skull, 0.02),
++    // 頭頂から後ろへ縫い合わせた布の山と、背へ落ちる余り。
++    limb(0.03, 0, 0.285, -0.085, 0, 0.285, 0.022, 0.034),
++    limb(-0.085, 0, 0.275, -0.125, 0, 0.17, 0.042, 0.034),
++    limb(-0.06, 0, 0.16, -0.055, 0, 0.05, 0.062, 0.062),
++  )
++  // 縁は鼻先で低く、頬へ向けて上がる。
++  const hood = carved(shell, (x, y, z) => Math.max(0.03 - x, z - brim(y), Math.abs(y) - 0.09))
++  return [
++    {
++      field: hood,
++      ink: (x, y, z) => {
++        if (x > 0.03 && z < brim(y) + 0.02) return gold(1.15)
++        if (Math.abs(y) < 0.0105 && z > 0.17) return gold(0.9)
++        // 目の位置を覆う鉄の板。
++        if (x > 0.03 && z < brim(y) + 0.066) return iron(z > brim(y) + 0.05 ? 0.8 : 0.55)
++        return hide(x < -0.02 ? 0.95 : z > 0.22 ? 1.3 : 1)
++      },
++    },
++  ]
++}
++// 頭巾の下から腰まで広がる髪。後ろの大きな束に、揺れの速さが違う房を重ねる。
++type Lock = {
++  from: Vec
++  bend: Vec
++  to: Vec
++  wide: number
++  thin: number
++  pull: number
++}
++const locks: readonly Lock[] = [
++  {
++    from: [-0.07, 0, 0.1],
++    bend: [-0.15, 0, -0.08],
++    to: [-0.19, 0, -0.34],
++    wide: 0.088,
++    thin: 0.07,
++    pull: 120,
++  },
++  {
++    from: [-0.05, -0.06, 0.09],
++    bend: [-0.12, -0.115, -0.1],
++    to: [-0.17, -0.15, -0.44],
++    wide: 0.052,
++    thin: 0.028,
++    pull: 80,
++  },
++  {
++    from: [-0.05, 0.06, 0.09],
++    bend: [-0.12, 0.105, -0.1],
++    to: [-0.19, 0.12, -0.42],
++    wide: 0.052,
++    thin: 0.028,
++    pull: 95,
++  },
++  {
++    from: [-0.09, -0.02, 0.04],
++    bend: [-0.18, -0.035, -0.18],
++    to: [-0.22, -0.05, -0.55],
++    wide: 0.055,
++    thin: 0.026,
++    pull: 65,
++  },
++  {
++    from: [0.035, -0.074, 0.13],
++    bend: [0.075, -0.115, -0.04],
++    to: [0.12, -0.125, -0.3],
++    wide: 0.04,
++    thin: 0.022,
++    pull: 130,
++  },
++  {
++    from: [0.045, 0.076, 0.13],
++    bend: [0.07, 0.105, 0.02],
++    to: [0.1, 0.105, -0.14],
++    wide: 0.03,
++    thin: 0.02,
++    pull: 150,
++  },
++]
++const hank = (n: number) =>
++  once('headsman-hank' + n, () => {
++    const { from, bend, to, wide, thin } = locks[n]!
++    const reach = wide + 0.05
++    const low = (i: 0 | 1) => Math.min(from[i], bend[i], to[i]) - reach,
++      high = (i: 0 | 1) => Math.max(from[i], bend[i], to[i]) + reach
++    return sculpt(
++      grain,
++      [low(0), low(1), to[2] - 0.06],
++      [high(0), high(1), from[2] + reach],
++      [
++        {
++          field: within(
++            join(
++              0.03,
++              limb(...from, ...bend, wide * 0.75, wide),
++              limb(...bend, to[0], to[1], to[2] - 0.03, wide, thin),
++            ),
++            // 毛先は斜めと凹凸で切り、丸めも尖らせもしない。
++            (x, y, z) => to[2] + mottle(x, y, 0, 34, n + 4) * 0.09 - Math.abs(y - to[1]) * 0.6 - z,
++          ),
++          ink: (x, y, z) => {
++            const upper = z > bend[2]
++            const [a, b] = upper ? [from, bend] : [bend, to]
++            const t = Math.max(0, Math.min(1, (z - a[2]) / (b[2] - a[2])))
++            const side = (y - a[1] - (b[1] - a[1]) * t) / wide,
++              back = (x - a[0] - (b[0] - a[0]) * t) / wide
++            // 束に沿って波打つ筋。
++            const v = Math.sin((side + back * 0.6) * 5.2 + Math.sin(z * 17 + n) * 0.9)
++            return rust(v > 0.55 ? 1.8 : v < -0.45 ? 0.7 : 1.1)
++          },
++        },
++      ],
++    )
++  })
++export function tail(_b: Build, head: Frame, bobs: Record<string, Bob>, dt: number) {
++  return locks.map(
++    ({ from, to, pull }, n) =>
++      [hank(n), trail(bobs, 'hank' + n, head, from, to, dt, pull, 5.5, 0.9)] as const,
++  )
++}
++
++// 斧の柄に結んだ赤い布。体の向きに合わせて垂らし、斧の動きに遅れて流す。
++const ribbon = (n: number) =>
++  once('headsman-ribbon' + n, () => {
++    const end = n ? -0.3 : -0.42
++    return sculpt(
++      grain,
++      [-0.05, -0.06, end - 0.03],
++      [0.05, 0.06, 0.04],
++      [
++        {
++          field: (x, y, z) =>
++            Math.max(
++              Math.abs(x - Math.sin(z * 14 + n) * 0.012) - 0.0125,
++              Math.abs(y) - 0.017 - Math.max(0, -z) * 0.05,
++              z - 0.02,
++              end + Math.abs(y) * 1.6 - z,
++            ),
++          ink: (_x, y) => red(y > 0.008 ? 0.85 : 1.6),
++        },
++      ],
++    )
++  })
++export function ribbons(root: Frame, knot: Vec, bobs: Record<string, Bob>, dt: number) {
++  return [0, 1].map((n) => {
++    const hung = [...chain(root, frame(0, 0, 0, n ? 0.9 : -0.3)).slice(0, 9), ...knot]
++    const m = trail(bobs, 'ribbon' + n, hung, [0, 0, 0], [0, 0, -0.35], dt, n ? 110 : 70, 5, 2.6)
++    return [ribbon(n), m] as const
++  })
++}
++
++// 両手で振る斧。右手の握りが原点で、刃先は y の向き。
++export const greataxe = (broken = false) =>
++  once('headsman-axe' + broken, () => {
++    const at = 0.74,
++      deep = 0.35
++    // 上の角は短く、下の角は柄に沿って長く垂れる。
++    const bit: Field = (x, y, z) => {
++      const t = Math.max(0, y / deep)
++      return (
++        Math.max(
++          -y,
++          Math.hypot(x - at + 0.04, y - 0.02) - 0.335,
++          x - at - 0.05 - 0.17 * t * t,
++          at - 0.055 - 0.31 * t ** 1.3 - x,
++          Math.abs(z) - 0.022 + 0.012 * t,
++        ) * 0.85
++      )
++    }
++    const rim = (x: number, y: number) => Math.hypot(x - at + 0.04, y - 0.02) > 0.3
++    return sculpt(
++      grain,
++      [-0.57, -0.18, -0.05],
++      [1.04, 0.36, 0.05],
++      [
++        {
++          field: limb(-0.5, 0, 0, 0.81, 0, 0, 0.0195),
++          ink: (x) =>
++            x > -0.42 && x < 0.1
++              ? tint(0x40251a, Math.floor(x * 30) % 2 ? 1.35 : 0.85)
++              : tint(0x4a3a2c, 1.1),
++        },
++        { field: limb(-0.52, 0, 0, -0.47, 0, 0, 0.026), ink: iron(1.1) },
++        {
++          // 壊れた斧は、刃が根元の近くで斜めに折れている。
++          field: broken
++            ? within(bit, (x, y) => y - 0.09 - (x - 0.74) * 0.5 - Math.sin(x * 60) * 0.014)
++            : bit,
++          ink: (x, y, z) =>
++            rim(x, y)
++              ? tint(0x969ba3, 1.15, 6)
++              : // 刃に沿って彫った金の線。
++                Math.abs(Math.hypot(x - at + 0.04, y - 0.02) - 0.25) < 0.0115
++                ? gold(1.2)
++                : mottle(x, y, z, 12, 7) > 0.72
++                  ? tint(0x4d2a24, 1, 2)
++                  : iron(y < 0.05 ? 0.7 : 0.95),
++        },
++        { field: slab(at, 0, 0, 0.055, 0.036, 0.036, 0.012), ink: gold(1.1) },
++        { field: limb(at, -0.03, 0, at - 0.02, -0.15, 0, 0.032, 0.006), ink: iron(0.95) },
++      ],
++    )
++  })
+diff --git a/src/view/knight.ts b/src/view/knight.ts
+index e2de6ff..f0441f6 100644
+--- a/src/view/knight.ts
++++ b/src/view/knight.ts
+@@ -15,17 +15,20 @@ import {
+   type Layer,
+ } from './sculpt'
+ import { once } from './carvings'
++import * as headsman from './headsman'
++import * as knight from './knight'
+ import { at, chain, frame, type Frame, type Vec } from './rig'
+ import { trail, type Bob } from './sway'
+ import type { Volume } from './volume'
+ 
+ // 聖堂騎士の試作。78 短い髪、79 結い髪、80 兜、81 結い髪で目に点を置く。
+-export const knightly = (b: Build) => b.seed >= 78 && b.seed <= 83
++const knightly = (b: Build) => b.seed >= 78 && b.seed <= 83
++export const attire = (b: Build) => (knightly(b) ? knight : b.seed === 90 ? headsman : undefined)
+ // 82 は鋼の仮面、83 は白い仮面。
+ const masked = (b: Build) => b.seed >= 82
+ const tied = (b: Build) => b.seed === 79 || b.seed >= 81
+ // 頭身を上げるため、膝から上と下を同じ割合で伸ばす。
+-export const stature = (b: Build) => (knightly(b) ? 1.08 : 1)
++export const stature = (b: Build) => (attire(b) ? 1.08 : 1)
+ const linen = (v: number) => tint(0x85878a, v)
+ const wool = (v: number) => tint(0x3a3d49, v)
+ const hide = (v: number) => tint(0x40251a, v, 2)
+@@ -244,12 +247,10 @@ const train = (b: Build) =>
+       ],
+     ),
+   )
+-// 腰から見た脚の角度に布を沿わせる。前の布は腿、後ろの布は腿と脛の後ろに合わせる。
+-export function drapes(
+-  b: Build,
++// 腰から見た脚の角度。前の布は腿、後ろの布は腿と脛の後ろに合わせる。
++export function swung(
+   skirt: Frame,
+   legs: readonly (readonly [Vec, Vec])[],
+-  sway: number,
+   bobs: Record<string, Bob>,
+   dt: number,
+ ) {
+@@ -259,29 +260,42 @@ export function drapes(
+     const u = (c: number) => (d[0]! * skirt[c]! + d[1]! * skirt[c + 1]! + d[2]! * skirt[c + 2]!) / n
+     return Math.atan2(u(0), -u(6))
+   }
+-  let fore = 0,
+-    back = 0
+-  for (const [i, [knee, ankle]] of legs.entries()) {
+-    const calf: Vec = [
+-      knee[0] + (ankle[0] - knee[0]) * 0.4,
+-      knee[1] + (ankle[1] - knee[1]) * 0.4,
+-      knee[2] + (ankle[2] - knee[2]) * 0.4,
+-    ]
+-    // 右の腿は布の端にだけ掛かるので、遊びを大きく取る。
+-    fore = Math.max(fore, lean(knee) - (i ? 0.3 : 0.18))
+-    back = Math.max(back, -lean(knee) - 0.24, -lean(calf) - 0.2)
+-  }
++  const fore = legs.map(([knee]) => Math.max(0, lean(knee) - 0.18)),
++    back = legs.map(([knee, ankle]) => {
++      const calf: Vec = [
++        knee[0] + (ankle[0] - knee[0]) * 0.4,
++        knee[1] + (ankle[1] - knee[1]) * 0.4,
++        knee[2] + (ankle[2] - knee[2]) * 0.4,
++      ]
++      return Math.max(0, -lean(knee) - 0.24, -lean(calf) - 0.2)
++    })
+   // 遅れて揺れる布が脚の中へ入らないよう、揺れは脚で決まる角度より外側にだけ足す。
+   const hang = (key: string, from: Vec, to: Vec, pitch: number) => {
+     const out = chain(skirt, frame(0, 0, 0, 0, pitch))
+-    const swung = trail(bobs, key, out, from, to, dt, 150, 9, 0.75)
+-    const [tip, was] = [at(swung, to), at(out, to)]
++    const swayed = trail(bobs, key, out, from, to, dt, 150, 9, 0.75)
++    const [tip, was] = [at(swayed, to), at(out, to)]
+     const forward = (tip[0] - was[0]) * skirt[0]! + (tip[1] - was[1]) * skirt[1]!
+-    return forward * from[0] >= -0.012 ? swung : out
++    return forward * from[0] >= -0.012 ? swayed : out
+   }
++  return { fore, back, hang }
++}
++export function drapes(
++  b: Build,
++  skirt: Frame,
++  legs: readonly (readonly [Vec, Vec])[],
++  sway: number,
++  bobs: Record<string, Bob>,
++  dt: number,
++) {
++  const { fore, back, hang } = swung(skirt, legs, bobs, dt)
++  // 右の腿は布の端にだけ掛かるので、遊びを大きく取る。
++  const lift = Math.max(fore[0]!, fore[1]! - 0.12)
+   return [
+-    [apron(b), hang('apron', [0.14, -0.04, 0], [0.16, -0.04, -0.4], -Math.min(1.9, fore))],
+-    [train(b), hang('train', [-0.12, 0, 0], [-0.16, 0, -0.6], Math.min(1.5, back + sway))],
++    [apron(b), hang('apron', [0.14, -0.04, 0], [0.16, -0.04, -0.4], -Math.min(1.9, lift))],
++    [
++      train(b),
++      hang('train', [-0.12, 0, 0], [-0.16, 0, -0.6], Math.min(1.5, Math.max(...back) + sway)),
++    ],
+   ] as const
+ }
+ 
+@@ -347,7 +361,7 @@ export function upperArm(b: Build, side: number): Volume {
+     ],
+   )
+ }
+-export const bracer = (arm: Field): Layer[] => [
++export const bracer = (arm: Field, _side: number): Layer[] => [
+   {
+     field: within(swell(arm, 0.019), (_x, _y, z) => Math.max(z + 0.03, -0.2 - z)),
+     ink: (_x, _y, z) => (z > -0.055 || z < -0.18 ? brass(0.85) : tint(0x535862, 0.95, 3)),
+diff --git a/src/view/people.ts b/src/view/people.ts
+index 0cfc26e..790f0ea 100644
+--- a/src/view/people.ts
++++ b/src/view/people.ts
+@@ -1,4 +1,4 @@
+-import { drapes, knightly, stature, tail } from './knight'
++import { attire, stature } from './knight'
+ import type { Bob } from './sway'
+ import { height } from '../world/elevation'
+ import type { Actor, Game, Player } from '../game/model'
+@@ -109,13 +109,14 @@ export function assemble(
+   }
+   const skirt = chain(hips, frame(0, 0, 0, 0, pose.skirt - pose.hipTurn[0] * 0.6))
+   put(body.skirt, skirt)
+-  if (knightly(build))
+-    for (const [v, m] of drapes(build, skirt, legs, Math.min(0.12, pose.skirt * 3), bobs, dt))
++  const own = attire(build)
++  if (own)
++    for (const [v, m] of own.drapes(build, skirt, legs, Math.min(0.12, pose.skirt * 3), bobs, dt))
+       put(v, m)
+   put(body.torso, torso)
+-  const head = knightly(build) ? chain(out.head, frame(0, 0, 0, 0, 0, 0, 0.97)) : out.head
++  const head = own ? chain(out.head, frame(0, 0, 0, 0, 0, 0, 0.97)) : out.head
+   put(body.head, head)
+-  for (const [v, m] of tail(build, head, bobs, dt)) put(v, m)
++  if (own) for (const [v, m] of own.tail(build, head, bobs, dt)) put(v, m)
+   for (const side of [0, 1] as const) {
+     const s = side ? 1 : -1
+     const shoulder = at(torso, [
+diff --git a/src/view/trial.ts b/src/view/trial.ts
+index 2469bab..c85cf97 100644
+--- a/src/view/trial.ts
++++ b/src/view/trial.ts
+@@ -75,6 +75,7 @@ export const shield = (broken = false) =>
+ 
+ // 見本を撮るときだけ、画面の外から値を入れて有効にする。
+ export const staffed = () => ((globalThis as { newHero?: number }).newHero ?? 0) >= 78
++export const headsman = () => (globalThis as { newHero?: number }).newHero === 90
+ export function trial(look: Look): Look {
+   const build = {
+     ...look.build,
+@@ -90,11 +91,13 @@ export function trial(look: Look): Look {
+     bust: 1,
+     depth: 0.88,
+   }
++  if (headsman())
++    Object.assign(build, { shoulder: 0.92, hip: 1.07, limb: 1.04, depth: 0.9, garb: 'bare' })
+   build.key = ''
+   build.key = signature(build)
+   return {
+     ...look,
+-    size: look.size * 0.97,
++    size: look.size * (headsman() ? 0.99 : 0.97),
+     build,
+     dress: { ...look.dress, hair: 0x83808b, cloth: 0x2a2930, trim: 0x2a2930, skin: 0xb0866e },
+   }
+diff --git a/tests/hauling.test.ts b/tests/hauling.test.ts
+new file mode 100644
+index 0000000..37f0c1b
+--- /dev/null
++++ b/tests/hauling.test.ts
+@@ -0,0 +1,92 @@
++import { expect, test } from 'vitest'
++import design from '../data/design.json' with { type: 'json' }
++import { stack } from '../src/game/items'
++import { heave } from '../src/view/hauling'
++import { start, step } from './journey'
++import { valley518 } from './sharedValley'
++
++const axe = design.weapons.find((w) => w.id === 'poleaxe')!
++const hip = [0.03, -0.27, 1] as const
++
++function duel() {
++  const g = start(valley518(), 518, '従士')
++  g.actors = []
++  Object.assign(g.player, { x: 511, y: 1510.5, floor: 0, angle: 0 })
++  g.player.items = [{ ...stack('axe-1', 'poleaxe'), slot: 'hand' }]
++  const tick = (attack = false) => {
++    g.player.stamina = 100
++    const { x, y } = g.player
++    step(g, {
++      x: 0,
++      y: 0,
++      guard: false,
++      run: false,
++      push: false,
++      attack,
++      aim: { x: x + 4, y, floor: 0 },
++    })
++  }
++  return { g, tick }
++}
++const gap = (a: readonly number[], b: readonly number[]) =>
++  Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!)
++
++test('大斧の刃は、当たり判定と同じ角度を右から左へ通る', () => {
++  const { g, tick } = duel()
++  tick(true)
++  let checked = 0
++  while (g.player.cooldown) {
++    const s = g.player.combat?.swing
++    if (!g.player.windup && s && s.elapsed < s.duration) {
++      const { hand, blade } = heave(g.player, hip, 0, 1)
++      const seen = Math.atan2(hand[1] + blade[1] * 0.75, hand[0] + blade[0] * 0.75)
++      const hit = (0.5 - s.elapsed / s.duration) * ((axe.arcDeg! * Math.PI) / 180)
++      expect(Math.abs(seen - hit)).toBeLessThan(0.16)
++      checked++
++    }
++    tick()
++  }
++  expect(checked).toBeGreaterThan(3)
++})
++
++test('大斧は右の敵から当たる', () => {
++  const { g, tick } = duel()
++  for (const [id, side] of [
++    ['left', -0.5],
++    ['right', 0.5],
++  ] as const) {
++    const home = { x: 511 + Math.cos(side) * 1.4, y: 1510.5 + Math.sin(side) * 1.4, floor: 0 }
++    g.actors.push({
++      ...home,
++      home,
++      id,
++      angle: 0,
++      stun: 1000,
++      hp: 500,
++      name: '歩く死者',
++      items: [],
++    })
++  }
++  tick(true)
++  let hits: string[] = []
++  while (g.player.cooldown) {
++    hits = [...(g.player.combat?.swing?.hits ?? hits)]
++    tick()
++  }
++  expect(hits).toEqual(['right', 'left'])
++})
++
++test('振る間は両手が柄から離れず、斧は途中で飛ばない', () => {
++  const { g, tick } = duel()
++  let last = heave(g.player, hip, 0, 1)
++  tick(true)
++  for (let i = 0; i < 45; i++) {
++    const now = heave(g.player, hip, 0, 1)
++    expect(gap(now.hand, last.hand)).toBeLessThan(0.3)
++    if (now.both === 1) expect(gap(now.hand, now.left!)).toBeCloseTo(0.36, 3)
++    last = now
++    tick()
++  }
++  expect(last.both).toBe(0)
++  expect(last.left).toEqual(hip)
++})
