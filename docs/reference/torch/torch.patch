@@ -1,0 +1,283 @@
+diff --git a/src/view/arsenal.ts b/src/view/arsenal.ts
+index d94a82f..80165d3 100644
+--- a/src/view/arsenal.ts
++++ b/src/view/arsenal.ts
+@@ -285,14 +285,18 @@ export function torchModel(state: 'fresh' | 'lit' | 'spent') {
+       [-0.08, -0.08, -0.25],
+       [0.08, 0.08, 0.5],
+       [
+-        { field: limb(0, 0, -0.22, 0, 0, 0.32, 0.017, 0.021), ink: (x, y, z) => shaft(z, y, x, 0) },
+         {
+-          field: limb(0, 0, 0.27, 0, 0, 0.4, 0.043, 0.037),
++          field: limb(0, 0, -0.22, 0, 0, 0.32, 0.02, 0.026),
++          ink: (x, y, z) => tint(0x7a5636, 0.8 + mottle(x, y, z * 0.3, 30, 4) * 0.5),
++        },
++        { field: limb(0, 0, 0.235, 0, 0, 0.25, 0.05, 0.05), ink: tint(0x5c5a56, 1, 3) },
++        {
++          field: limb(0, 0, 0.25, 0, 0, 0.37, 0.04, 0.056),
+           ink: (x, y, z) =>
+             state === 'spent'
+               ? tint(mottle(x, y, z, 30, 2) > 0.5 ? 0x6b675f : 0x17130f, 1)
+               : state === 'lit'
+-                ? tint(mottle(x, y, z, 26, 2) > 0.52 ? 0x9a4418 : 0x1d1410, 1)
++                ? tint(mottle(x, y, z, 26, 2) > 0.45 ? 0xb04a16 : 0x3a1a10, 1)
+                 : tint(0x7c6c48, Math.floor(z * 60 + Math.atan2(y, x)) % 2 ? 1 : 0.65),
+         },
+       ],
+diff --git a/src/view/depths.ts b/src/view/depths.ts
+index 50014fc..8f8e065 100644
+--- a/src/view/depths.ts
++++ b/src/view/depths.ts
+@@ -2,7 +2,7 @@ import type { Pos, Prop } from '../game/model'
+ import { solid, stubs, wing } from '../world/depths'
+ import { mat, noise } from './palette'
+ import { type Paint, beam, dark, iron, oak, tau, tone, wood } from './paint'
+-import { fire } from './weather'
++import { fire, wisp } from './weather'
+ 
+ const copper = 0x4d6a5c,
+   wax = 0xa8986f,
+@@ -32,8 +32,7 @@ export function depths(bg: Paint, p: Paint, origin: Pos, visible: Prop[], rebuil
+     if (rebuild) candles(bg, stub.x, stub.y)
+     const flame = Math.floor(p.seconds * 9)
+     p.lamp(stub.x, stub.y, 0.32, 0.5 + noise(flame, stub.x) * 0.06, false, undefined, 4.6)
+-    const w = Math.max(0.15, 5 / p.k)
+-    ;(p.air ?? p).flame(stub.x + 0.04, stub.y, 0.27, w, w * 1.3, mat.wick, flame % 12)
++    wisp(p, stub.x + 0.04, stub.y, 0.27, flame)
+   }
+   for (const b of visible) {
+     if (!deep(b) || !b.hp) continue
+diff --git a/src/view/landmarks.ts b/src/view/landmarks.ts
+index aae2839..04c686c 100644
+--- a/src/view/landmarks.ts
++++ b/src/view/landmarks.ts
+@@ -3,7 +3,7 @@ import { height } from '../world/elevation'
+ import { boulder } from './bluffs'
+ import { mat, noise } from './palette'
+ import { type Paint, cream, iron, oak, tau, tone, wood } from './paint'
+-import { taper } from './weather'
++import { taper, wisp } from './weather'
+ import { snag } from './snag'
+ import { tint } from './anatomy'
+ import { once } from './carvings'
+@@ -850,16 +850,7 @@ export function vigil(p: Paint, b: Prop) {
+     const h = (0.95 + r * 0.7) * (1 - d * 0.95) * (0.65 + noise(i, b.x) * 0.5)
+     const x = b.x + Math.cos(a) * d,
+       y = b.y + Math.sin(a) * d * 0.85
+-    if (i)
+-      (p.air ?? p).flame(
+-        x,
+-        y,
+-        h - 0.02,
+-        0.2,
+-        0.26,
+-        mat.wick,
+-        Math.floor(p.seconds * 9 + i * 5) % 12,
+-      )
++    if (i) wisp(p, x, y, h - 0.02, Math.floor(p.seconds * 9 + i * 5))
+     else taper(p, x, y, h - 0.05, 0.2, b.id)
+   }
+ }
+diff --git a/src/view/paint.ts b/src/view/paint.ts
+index ca9d1e1..57ba374 100644
+--- a/src/view/paint.ts
++++ b/src/view/paint.ts
+@@ -314,7 +314,7 @@ export class Paint extends Batch {
+   }
+   // 炎も発光オブジェクトも16×16の枠を横に8枚並べる。一灯の芯と縁を同じ面に載せる。
+   flame(x: number, y: number, z: number, w: number, h: number, m: number, frame: number) {
+-    const lines = m === mat.wick ? 12 : 16
++    const lines = 16
+     const start = this.count
+     this.sprite(x, y, z, w, h, white, m)
+     for (let i = start * 28; i < this.count * 28; i += 7) {
+diff --git a/src/view/palette.ts b/src/view/palette.ts
+index 92ebc47..98fde1a 100644
+--- a/src/view/palette.ts
++++ b/src/view/palette.ts
+@@ -45,32 +45,45 @@ function soft(x: number, y: number, s: number) {
+     (noise(i, (j + 1) % n) * (1 - a) + noise((i + 1) % n, (j + 1) % n) * a) * b
+   )
+ }
+-// 松明の色見本と同じ5色で、切れた火の粉と左右へ揺れる先を12コマ用意。
+-// 根元は全てのコマで同じ幅と高さ。16×16の枠のうち上12行を使う。
+-const flameColors = [0x8b3c28, 0xcc5726, 0xf58636, 0xf9bf51, 0xffeaa1]
++// 16×16の枠を12コマ。布の束のあちこちで生まれた火が、昇りながら細り、冷えて、ちぎれる。
++const flameColors = [0x5e1a10, 0x9c3212, 0xd8601a, 0xf59a30, 0xffdc86]
+ const knots = [0, -1, -2, -1, 0, 1, 2, 1, 0, 1, 0, -1]
++const flames = [
++  '000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000',
++  '000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000',
++  '000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000',
++  '000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000',
++  '000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000',
++  '000000000010000000000000001000000000000000000000000000000000000000000000003000000000000001200000000000000000000000000000000000000000000000000000000000000100000000000000020000000000000000000000',
++  '000000000230000000000000021100000000000000220000000000000130000000000000034000000000000001100000000000000000000000000000000000000000000003000000000000000300000000000000032000000000000002300000',
++  '000000000320000000000000012300000000001000300000000000000240000000000000032000000000000000000000000000000000000000000000020000000000000003000000000000000320000000000000023000000000000003300000',
++  '000000200223000000000020013200000000010002400000000000000330000000000000001000000000001000000000000000000200000000000020030000000000000004100000000000000330000000000000133000000000000003300000',
++  '000000200133100000000020024000000000002003400000000000200320000000000030001000000000000001000000000000201300000000000000141000000000000014300000000000001330000000000000233000000000002003210000',
++  '000000300232000000000320134000000000003004200000000001320010000000000020000000000000002013000000000000212410000000000000243000000000000023300000000000012330000000000021133000000000003003230000',
++  '000003322340000000000130044000000000024212100000000003422010000000000121230000000000003234100000000000002430000000000001243000000000000233300000000000023430000000000242132300000000003212330000',
++  '000003322440000000000242142000000000144320200000000003323300000000000243341000000000002234300000000000023430000000000103344000000000000334410000000003432432000000000243233300000000033323410000',
++  '000002422430000000002454322000000000144333100000000003433420000000000243453000000000001335300000000012133441000000000023444100000000024334320000000003433433000000000343334200000000144334500000',
++  '000003543320000000000454422000000000034444100000000002444520000000000033453000000000012344300000000002344440000000000134443000000000035434310000000003443331000000000444444000000000034334400000',
++  '000000554200000000000044430000000000004444000000000000444400000000000024440000000000003444000000000000344400000000000044440000000000004443000000000000444400000000000044440000000000004444000000',
++]
++// 蝋燭の火。高さ5画素前後のまま、先だけが揺れる。
++function candle(pose: number, u: number, gap: number) {
++  const turn = (pose / 12) * Math.PI * 2
++  const tall = 5 + Math.round(Math.sin(turn * 2) * 0.7)
++  if (gap >= tall) return 0
++  // 胴は2画素。明るい芯を片側へ寄せ、反対側だけを橙にする。
++  const lean = Math.sin(turn) > 0 ? 1 : 0
++  if (gap === tall - 1) return u === lean ? 0xd8601a : 0
++  if (gap > 2) return u === lean ? 0xf59a30 : 0
++  if (gap === 0) return u === 0 ? 0xf59a30 : 0
++  return u === 0 ? 0xffdc86 : u === 1 ? 0xf0862a : 0
++}
+ function wick(x: number, y: number) {
+   const pose = (x >> 4) + 8 * (y >> 4)
+-  const row = y % 16
+-  if (pose >= 12 || row >= 12) return 0
+-  const gap = 11 - row
+-  const u = (x % 16) - 7.5
+-  const center = knots[pose]! * (gap / 10) ** 2
+-  const radius = Math.abs(u - center)
+-  if (row < 2) return (pose + row) % 3 === 0 && Math.abs(u - center - 2) < 0.6 ? 0xffbf53 : 0
+-  const flicker = noise(pose, row)
+-  if (
+-    row > 4 &&
+-    row < 10 &&
+-    Math.abs(u + center * 0.7) > 2.4 &&
+-    Math.abs(Math.abs(u + center * 0.7) - (gap * 0.65 + 1.7)) < 1.18 &&
+-    (row > 7 || flicker > 0.55)
+-  )
+-    return row > 7 ? 0xf58636 : 0xcc5726
+-  const width = gap <= 2 ? 2.56 : 3.36 - (gap - 2) * 0.42 + flicker * 0.58
+-  if (radius > width) return 0
+-  const heat = 4.85 - radius * 1.1 - Math.abs(1 - gap) * 0.5
+-  return flameColors[Math.max(0, Math.floor(heat))]!
++  if (pose >= 16 && pose < 28) return candle(pose - 16, (x % 16) - 8, 15 - (y % 16))
++  if (pose >= 12) return 0
++  const n = Number(flames[y % 16]![pose * 16 + (x % 16)])
++  return n && flameColors[n - 1]!
+ }
+ // 地上の部屋。板幅は5〜8画素。継ぎ目をそろえず、木口に打った栓と節の縁を一段沈める。
+ function floorboards(out: Uint8ClampedArray) {
+diff --git a/src/view/pipeline.ts b/src/view/pipeline.ts
+index e0c702d..1ace254 100644
+--- a/src/view/pipeline.ts
++++ b/src/view/pipeline.ts
+@@ -514,6 +514,11 @@ export function pipeline(gl: WebGL2RenderingContext) {
+       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 128, 128, gl.RG, gl.UNSIGNED_BYTE, vision.memory)
+       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4)
+     }
++    // 手に持つ灯りか、すぐ脇の火の届く距離。
++    let around = 0
++    for (let i = 0; i < f.lampCount; i++)
++      if (Math.hypot(f.lamps[i * 4]! - vision.x, f.lamps[i * 4 + 1]! - vision.y) < 1.2)
++        around = Math.max(around, f.hues[i * 4 + 3]!)
+     function observe(entry: Program) {
+       aim(entry, 0, -dx, -dy)
+       gl.uniform4f(entry.at('eye'), vision.x, vision.y, vision.z, f.indoors ? 0 : 1)
+@@ -525,7 +530,7 @@ export function pipeline(gl: WebGL2RenderingContext) {
+         vision.sight.arc >= 360 ? -2 : Math.cos((vision.sight.arc * Math.PI) / 360),
+         vision.sight.range,
+       )
+-      gl.uniform4f(entry.at('chart'), vision.origin.x, vision.origin.y, chartMetres, 0)
++      gl.uniform4f(entry.at('chart'), vision.origin.x, vision.origin.y, chartMetres, around)
+       gl.uniform4fv(entry.at('lamps'), f.lamps)
+       gl.uniform4fv(entry.at('hues'), f.hues)
+       gl.uniform1i(entry.at('lampCount'), f.lampCount)
+diff --git a/src/view/scene.ts b/src/view/scene.ts
+index d4d6a02..c13f94e 100644
+--- a/src/view/scene.ts
++++ b/src/view/scene.ts
+@@ -47,7 +47,7 @@ import { Vision, dayRange } from './vision'
+ import { concealed, outlook } from '../game/going'
+ import { sunken } from '../game/happenings'
+ import { Terrain } from './terrain'
+-import { weather } from './weather'
++import { weather, wisp } from './weather'
+ 
+ const staticPart = (b: Prop) =>
+   b.id.startsWith('cellar-') ||
+@@ -378,7 +378,7 @@ export function compose(draw: (frame: Frame) => void) {
+       const wx = soil.wicks[i]!,
+         wy = soil.wicks[i + 1]!,
+         wz = soil.wicks[i + 2]!
+-      air.flame(wx, wy, wz, 0.17, 0.23, mat.wick, Math.floor(t * 7 + i * 1.7) % 12)
++      wisp(p, wx, wy, wz, Math.floor(t * 7 + i * 1.7))
+       // 一本ずつの光は弱い。近くの塊だけが足元の蝋を照らす。
+       if (i % 4 === 0 && Math.abs(wx - eye.x) < 8 && Math.abs(wy - eye.y) < 8)
+         p.lamp(wx, wy, wz + 0.15, 0.34, false, undefined, 2.6)
+diff --git a/src/view/shaders.ts b/src/view/shaders.ts
+index 8ede0cf..db2274a 100644
+--- a/src/view/shaders.ts
++++ b/src/view/shaders.ts
+@@ -366,6 +366,8 @@ float seen(vec3 p){
+  float rag=fract(sin(dot(floor(p.xy*5.),vec2(12.9898,78.233)))*43758.5453)-.5;
+  float cone=smoothstep(gaze.z-.2,gaze.z+.08,dot(d/r,gaze.xy)+rag*.07);
+  cone=max(cone,smoothstep(2.5,1.2,r)*mix(.72,1.,smoothstep(1.3,.2,r)));
++ // 身近に灯りがあれば、その届く範囲は背後の地面も分かる。
++ if(chart.w>0.)cone=max(cone,smoothstep(chart.w*.8,chart.w*.4,r));
+  float axis;
+  float stop=wall(${lampLimit},d,axis);
+  float open=max(smoothstep(.42,.24,axis-stop),smoothstep(.95,.6,r));
+diff --git a/src/view/weather.ts b/src/view/weather.ts
+index 3141571..668ac35 100644
+--- a/src/view/weather.ts
++++ b/src/view/weather.ts
+@@ -26,8 +26,9 @@ export function fire(p: Paint, x: number, y: number, z: number, held = false, id
+   p.lamp(x, y, z, p.flash ? -(0.5 + noise(flame, 14)) : -1, held)
+   // 芯、縁、火の粉を一面で転送する。奥行き順で背の高い縁が芯を覆わない。
+   const frame = flame % 12
+-  const w = Math.max(0.34, 9 / p.k)
+-  air.flame(x, y, z - 0.03, w, w * 1.15, mat.wick, frame)
++  // 絵の1画素を画面の1画素に合わせる。縮めると行や列が抜けて輪郭が崩れる。
++  const w = 16 / p.k
++  air.flame(x + p.sin * 0.09, y + p.cos * 0.09, z - 0.02, w, w / 0.819152, mat.wick, frame)
+ }
+ // 細い蝋燭。減った分だけ短くなり、炎は小さく、まっすぐに立つ。
+ export function taper(p: Paint, x: number, y: number, z: number, left: number, id = '') {
+@@ -35,8 +36,20 @@ export function taper(p: Paint, x: number, y: number, z: number, left: number, i
+   p.rod(x, y, z, 0, 0, tall, 0.045, 0xb9a878)
+   const flame = Math.floor(p.seconds * 9) + phase(id)
+   p.lamp(x, y, z + tall + 0.05, 0.62 + (p.flash ? noise(flame, 14) * 0.05 : 0), false, undefined, 5)
+-  const w = Math.max(0.16, 5 / p.k)
+-  ;(p.air ?? p).flame(x, y, z + tall - 0.02, w, w * 1.3, mat.wick, flame % 12)
++  wisp(p, x, y, z + tall - 0.01, flame)
++}
++// 蝋燭の火も、絵の1画素を画面の1画素に合わせる。
++export function wisp(p: Paint, x: number, y: number, z: number, beat: number) {
++  const w = 16 / p.k
++  ;(p.air ?? p).flame(
++    x + p.sin * 0.03,
++    y + p.cos * 0.03,
++    z,
++    w,
++    w / 0.819152,
++    mat.wick,
++    16 + (beat % 12),
++  )
+ }
+ function smoke(p: Paint, g: Game, b: Prop, z: number, count: number) {
+   const { x, y } = b
+diff --git a/tests/air.test.ts b/tests/air.test.ts
+index d204a4e..185dff4 100644
+--- a/tests/air.test.ts
++++ b/tests/air.test.ts
+@@ -48,7 +48,12 @@ test('手の位置を動かしても松明は12コマ。芯の根元と光源は
+     expect(p.count).toBe(0)
+     expect(air.count).toBe(1)
+     expect(p.lamps[0]).toBeCloseTo(x)
+-    expect((air.data[14]! + air.data[21]!) / 2).toBeCloseTo(x, 5)
++    // 焼けた布に隠れないよう手前へ出す。画面での左右の位置は握りと揃う。
++    const u = (air.data[14]! + air.data[21]!) / 2 - x,
++      v = (air.data[15]! + air.data[22]!) / 2 - 4
++    expect(u * p.cos - v * p.sin).toBeCloseTo(0, 5)
++    expect(u * p.sin + v * p.cos).toBeGreaterThan(0)
++    expect(Math.hypot(u, v)).toBeLessThan(0.1)
+     // 芯の先にかぶさる。拡大しても根元の高さは変わらない。
+     expect(air.data[16]).toBeGreaterThan(1.26)
+     expect(air.data[16]).toBeLessThan(1.32)

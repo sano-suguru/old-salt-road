@@ -167,22 +167,25 @@ export class Racks {
     const height = Math.ceil(h / 4) * 4,
       depth = Math.ceil(d / 4) * 4
     if (w > atlas.w || depth > atlas.d || height > atlas.h) throw Error('断面の寸法が大きすぎます')
-    for (const slab of this.slabs) {
-      if (slab.h < h || slab.h > height + 8) continue
-      for (const row of slab.rows)
-        if (row.d >= d && row.d <= depth + 8 && row.x + w <= atlas.w) {
-          const x = row.x
-          row.x += w
-          return [x, row.y, slab.z] as const
+    const fresh = this.top + height <= atlas.h
+    // 新しい段を作れなくなったら、高さや奥行きの合わない段の空きも使う。空け直すと全部を送り直すため。
+    for (const slack of fresh ? [8] : [8, Infinity])
+      for (const slab of this.slabs) {
+        if (slab.h < h || slab.h > height + slack) continue
+        for (const row of slab.rows)
+          if (row.d >= d && row.d <= depth + slack && row.x + w <= atlas.w) {
+            const x = row.x
+            row.x += w
+            return [x, row.y, slab.z] as const
+          }
+        const last = slab.rows.at(-1)!
+        const y = last.y + last.d
+        if (y + depth <= atlas.d) {
+          slab.rows.push({ y, d: depth, x: w })
+          return [0, y, slab.z] as const
         }
-      const last = slab.rows.at(-1)!
-      const y = last.y + last.d
-      if (y + depth <= atlas.d) {
-        slab.rows.push({ y, d: depth, x: w })
-        return [0, y, slab.z] as const
       }
-    }
-    if (this.top + height > atlas.h) return undefined
+    if (!fresh) return undefined
     const z = this.top
     this.slabs.push({ z, h: height, rows: [{ y: 0, d: depth, x: w }] })
     this.top += height

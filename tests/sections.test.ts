@@ -209,3 +209,11 @@ it('露出した面だけに向きを付け、内側と空の画素には余分�
     expect(faces).toBeGreaterThan(0)
   }
 })
+
+it('段を積む高さが尽きても、空いている段へ小さい断面を置く', () => {
+  const racks = new Racks()
+  expect(racks.place(8, 22, 52)).toBeDefined()
+  expect(racks.place(12, 20, 28)).toEqual([0, 0, 52])
+  for (let i = 0; i < 40; i++) expect(racks.place(12, 14, 4)).toBeDefined()
+  expect(racks.place(8, 8, 60)).toBeUndefined()
+})
