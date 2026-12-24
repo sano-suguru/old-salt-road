@@ -1088,10 +1088,10 @@ index fb95261..26a2c8b 100644
      else if (id === 'bow' || id === 'longbow') {
 diff --git a/src/view/knight.ts b/src/view/knight.ts
 new file mode 100644
-index 0000000..b0e3dd0
+index 0000000..c208da2
 --- /dev/null
 +++ b/src/view/knight.ts
-@@ -0,0 +1,522 @@
+@@ -0,0 +1,577 @@
 +import { flesh, grain, hair, joints, tint, type Build } from './anatomy'
 +import {
 +  ball,
@@ -1114,7 +1114,10 @@ index 0000000..b0e3dd0
 +import type { Volume } from './volume'
 +
 +// 聖堂騎士の試作。78 短い髪、79 結い髪、80 兜、81 結い髪で目に点を置く。
-+export const knightly = (b: Build) => b.seed >= 78 && b.seed <= 81
++export const knightly = (b: Build) => b.seed >= 78 && b.seed <= 83
++// 82 は鋼の仮面、83 は白い仮面。
++const masked = (b: Build) => b.seed >= 82
++const tied = (b: Build) => b.seed === 79 || b.seed >= 81
 +// 頭身を上げるため、膝から上と下を同じ割合で伸ばす。
 +export const stature = (b: Build) => (knightly(b) ? 1.08 : 1)
 +const linen = (v: number) => tint(0x85878a, v)
@@ -1196,9 +1199,14 @@ index 0000000..b0e3dd0
 +        ink: (x, y, z) =>
 +          z < edge(y) + 0.022 || armhole(x, y, z) < 0.008
 +            ? brass(0.95)
-+            : x > 0 && Math.abs(y) < 0.011
-+              ? metal(b, 1.35)
-+              : worn(b)(x, y, z, 0),
++            : masked(b) &&
++                x > 0 &&
++                ((Math.abs(y) < 0.011 && z > 0.15) ||
++                  (Math.abs(z - 0.3) < 0.011 && Math.abs(y) < 0.05))
++              ? tint(0x7a5c2a, 0.95, 1)
++              : x > 0 && Math.abs(y) < 0.011
++                ? metal(b, 1.35)
++                : worn(b)(x, y, z, 0),
 +      },
 +      {
 +        // 首当ては首の根元だけに置き、肩当てとの間を空ける。
@@ -1271,7 +1279,7 @@ index 0000000..b0e3dd0
 +// 前後に垂れる布。腰と別の部品にし、脚の振りに合わせて腰の軸から持ち上げる。
 +// 右だけ腰まで深く開け、左は腰骨まで覆う。裾はスリット側を長く、左の腿へ向けて短く斜めに切る。
 +const apron = (b: Build) =>
-+  once('knight-apron', () => {
++  once('knight-apron' + masked(b), () => {
 +    const hem = within(carved(sheet(b, 0.012), sheet(b, -0.04)), (x, y, z) =>
 +      Math.max(
 +        0.01 - x,
@@ -1290,6 +1298,12 @@ index 0000000..b0e3dd0
 +          ink: (x, y, z, d) => {
 +            if (Math.abs(y + 0.04) < 0.019 && z < -0.12 && z > -0.36) return red(1.3)
 +            if (Math.abs(z + 0.2) < 0.026 && Math.abs(y + 0.04) < 0.055) return red(1.3)
++            // 裾とスリットの縁に金糸を1画素だけ入れる。
++            if (
++              masked(b) &&
++              (z < -0.386 + Math.max(0, -y) * 0.95 || y > 0.006 + Math.max(0, -z) * 0.05)
++            )
++              return brass(1.05)
 +            return cloth(x, y, z, d)
 +          },
 +        },
@@ -1535,13 +1549,50 @@ index 0000000..b0e3dd0
 +    ),
 +  )
 +export function tail(b: Build, head: Frame, bobs: Record<string, Bob>, dt: number) {
-+  if (b.seed !== 79 && b.seed !== 81) return []
++  if (!tied(b)) return []
 +  const upper = trail(bobs, 'upper', head, root, bend, dt, 420, 16, 0.6)
 +  const lower = trail(bobs, 'lower', upper, bend, end, dt, 130, 7, 1.25)
 +  return [
 +    [lock(false), upper],
 +    [lock(true), lower],
 +  ] as const
++}
++// 額の下から鼻までを覆う仮面。口元と顎の肌を見せ、眉と鼻筋の金を十字にする。
++// 白い面を顎まで続けたり覗き穴を太くしたりすると、小さく映ったときに骸骨の顔に見える。
++function mask(b: Build, skull: Field): Layer[] {
++  const white = b.seed === 83
++  const low = (y: number) => 0.166 - Math.abs(y) * 0.1
++  const high = (y: number) => 0.238 + Math.max(0, Math.abs(y) - 0.02) * 0.35
++  const plate = within(
++    join(
++      0.012,
++      swell(skull, 0.02),
++      limb(0.106, 0, 0.22, 0.12, 0, 0.16, 0.008, 0.012),
++      limb(0.084, -0.04, 0.182, 0.084, 0.04, 0.182, 0.028),
++    ),
++    (x, y, z) => Math.max(0.03 - x, low(y) - z, z - high(y)),
++  )
++  const pale = (v: number) => tint(white ? 0x8b8e96 : 0x6f757f, v, 3)
++  const gold = tint(0x7a5c2a, 1.1, 2)
++  const layers: Layer[] = [
++    {
++      field: plate,
++      ink: (x, y, z) => {
++        const a = Math.abs(y)
++        if (a < 0.0105 || z > high(y) - 0.019 || x < 0.05) return gold
++        if (a < 0.066 && Math.abs(z - 0.196) < 0.0104) return tint(0x3b3843, 1)
++        return pale(z < 0.186 ? 1.3 : 1.05)
++      },
++    },
++  ]
++  // 白い仮面は、上の角を舞踏会の仮面のように外へ跳ねさせる。長くすると角に見える。
++  if (white)
++    for (const s of [1, -1])
++      layers.push({
++        field: limb(0.045, 0.084 * s, 0.225, -0.005, 0.12 * s, 0.248, 0.017, 0.0149),
++        ink: gold,
++      })
++  return layers
 +}
 +export function crown(b: Build, skull: Field): Layer[] {
 +  const cap: Layer = {
@@ -1550,7 +1601,7 @@ index 0000000..b0e3dd0
 +    ),
 +    ink: silver,
 +  }
-+  if (b.seed === 79 || b.seed === 81)
++  if (tied(b))
 +    return [
 +      cap,
 +      {
@@ -1562,7 +1613,11 @@ index 0000000..b0e3dd0
 +        ),
 +        ink: silver,
 +      },
-+      { field: ball(-0.1, -0.01, 0.238, 0.026, 0.044, 0.042), ink: tint(0x5e161c, 1.2) },
++      {
++        field: ball(-0.1, -0.01, 0.238, 0.026, 0.044, 0.042),
++        ink: masked(b) ? brass(1.15) : tint(0x5e161c, 1.2),
++      },
++      ...(masked(b) ? mask(b, skull) : []),
 +    ]
 +  if (b.seed === 80) {
 +    // 口元だけを見せる兜。面の影で目を隠し、白い羽根を後ろへ流す。
