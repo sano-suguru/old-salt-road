@@ -197,7 +197,7 @@ test('最新世代を読めない時、前の世代を書き出して枠の一�
   // 書き出しても元の枠はそのまま残り、再開する場合だけ「開く」を提示する。
   await click(first, '読み込む')
   await expect(previous).toHaveText('前の世代を開く')
-  await expect(menu.getByRole('heading')).toContainText('保存枠 1　種')
+  await expect(menu.getByRole('heading')).toContainText('保存枠 1　シード')
   await page.keyboard.press('Escape')
   await expect(first).toBeVisible()
   await page.keyboard.press('Escape')
