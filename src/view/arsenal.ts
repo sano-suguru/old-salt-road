@@ -136,7 +136,7 @@ function forge(key: string): Volume {
           const r = y * c + z * s,
             q = Math.abs(-y * s + z * c)
           const t = Math.abs(x - n + 0.06) / 0.085
-          return Math.max(-r, r - 0.095 * (1.1 - t * 0.7), q - 0.011, t - 1)
+          return Math.max(-r, r - 0.095 * (1.1 - t * 0.7), q - 0.011, (t - 1) * 0.085)
         }, edge)
       }
       break

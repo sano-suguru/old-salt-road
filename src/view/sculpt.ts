@@ -8,13 +8,16 @@ export type Layer = { field: Field; ink: Ink | number }
 // 塗らずに形をえぐる印。
 export const hollow = -1
 
+// Math.hypot は桁あふれへの備えで遅く、数十万画素の計算では時間の大半を占める。
+const length = (x: number, y: number, z = 0) => Math.sqrt(x * x + y * y + z * z)
+
 export const ball =
   (cx: number, cy: number, cz: number, rx: number, ry = rx, rz = rx): Field =>
   (x, y, z) => {
     const a = (x - cx) / rx,
       b = (y - cy) / ry,
       c = (z - cz) / rz
-    return (Math.sqrt(a * a + b * b + c * c) - 1) * Math.min(rx, ry, rz)
+    return (length(a, b, c) - 1) * Math.min(rx, ry, rz)
   }
 export function limb(
   ax: number,
@@ -38,7 +41,7 @@ export function limb(
       py = y - ay,
       pz = z - az
     const t = Math.max(0, Math.min(1, (px * ux + py * uy + pz * uz) / n))
-    return Math.hypot(px - ux * t, py - uy * t, pz - uz * t) - (ra + (rb - ra) * t)
+    return length(px - ux * t, py - uy * t, pz - uz * t) - (ra + (rb - ra) * t)
   }
 }
 export const slab =
@@ -48,7 +51,7 @@ export const slab =
       b = Math.abs(y - cy) - hy + round,
       c = Math.abs(z - cz) - hz + round
     return (
-      Math.hypot(Math.max(a, 0), Math.max(b, 0), Math.max(c, 0)) +
+      length(Math.max(a, 0), Math.max(b, 0), Math.max(c, 0)) +
       Math.min(Math.max(a, b, c), 0) -
       round
     )
@@ -67,7 +70,7 @@ export function lathe(rings: readonly Ring[], square = 2): Field {
       ry = a[2] + (b[2] - a[2]) * t
     const u = Math.abs(x - (a[3] ?? 0) - ((b[3] ?? 0) - (a[3] ?? 0)) * t) / rx,
       v = Math.abs(y - (a[4] ?? 0) - ((b[4] ?? 0) - (a[4] ?? 0)) * t) / ry
-    const r = square === 2 ? Math.hypot(u, v) : (u ** square + v ** square) ** (1 / square)
+    const r = square === 2 ? length(u, v) : (u ** square + v ** square) ** (1 / square)
     const side = (r - 1) * Math.min(rx, ry)
     return Math.max(side, rings[0]![0] - z, z - rings.at(-1)![0])
   }
@@ -165,7 +168,7 @@ export function plates(x: number, y: number, z: number, scale: number, seed = 0)
     for (let j = Math.floor(y) - 1; j <= Math.floor(y) + 1; j++)
       for (let k = Math.floor(z) - 1; k <= Math.floor(z) + 1; k++) {
         const own = hash(i, j, k, seed)
-        const d = Math.hypot(
+        const d = length(
           i + own - x,
           j + hash(i, j, k, seed + 1) - y,
           k + hash(i, j, k, seed + 2) - z,
@@ -179,6 +182,7 @@ export function plates(x: number, y: number, z: number, scale: number, seed = 0)
   return [id, next - near] as const
 }
 
+const block = 4
 // 色と艶。染料を使わない固定色は 0xRRGGBB をそのまま渡す。
 export function sculpt(
   unit: number,
@@ -196,31 +200,45 @@ export function sculpt(
     y1 = 0,
     z0 = h,
     z1 = 0
-  for (let k = 0, at = 0; k < h; k++) {
-    const z = lo[2] + (k + 0.5) * unit
-    for (let j = 0; j < d; j++) {
-      const y = lo[1] + (j + 0.5) * unit
-      for (let i = 0; i < w; i++, at++) {
-        const x = lo[0] + (i + 0.5) * unit
-        for (let n = layers.length - 1; n >= 0; n--) {
-          const layer = layers[n]!
-          const depth = layer.field(x, y, z)
-          if (depth >= 0) continue
-          const c = typeof layer.ink === 'number' ? layer.ink : layer.ink(x, y, z, -depth)
-          if (c === hollow) break
-          if (!c) continue
-          cells[at] = c
-          if (i < x0) x0 = i
-          if (i >= x1) x1 = i + 1
-          if (j < y0) y0 = j
-          if (j >= y1) y1 = j + 1
-          if (k < z0) z0 = k
-          if (k >= z1) z1 = k + 1
-          break
+  // 塊の中心から遠い層は、その塊では計算しない。形の式は正確な距離ではないため、
+  // 塊の半径の倍と、肌の凹凸の分を余分に見る。
+  const reach = block * unit * Math.sqrt(3) + 0.05
+  const near: Layer[] = []
+  for (let kk = 0; kk < h; kk += block)
+    for (let jj = 0; jj < d; jj += block)
+      for (let ii = 0; ii < w; ii += block) {
+        const cx = lo[0] + (ii + block / 2) * unit,
+          cy = lo[1] + (jj + block / 2) * unit,
+          cz = lo[2] + (kk + block / 2) * unit
+        near.length = 0
+        for (let n = layers.length - 1; n >= 0; n--)
+          if (layers[n]!.field(cx, cy, cz) < reach) near.push(layers[n]!)
+        if (!near.length) continue
+        for (let k = kk; k < Math.min(h, kk + block); k++) {
+          const z = lo[2] + (k + 0.5) * unit
+          for (let j = jj; j < Math.min(d, jj + block); j++) {
+            const y = lo[1] + (j + 0.5) * unit
+            for (let i = ii; i < Math.min(w, ii + block); i++) {
+              const x = lo[0] + (i + 0.5) * unit
+              for (const layer of near) {
+                const depth = layer.field(x, y, z)
+                if (depth >= 0) continue
+                const c = typeof layer.ink === 'number' ? layer.ink : layer.ink(x, y, z, -depth)
+                if (c === hollow) break
+                if (!c) continue
+                cells[i + (j + k * d) * w] = c
+                if (i < x0) x0 = i
+                if (i >= x1) x1 = i + 1
+                if (j < y0) y0 = j
+                if (j >= y1) y1 = j + 1
+                if (k < z0) z0 = k
+                if (k >= z1) z1 = k + 1
+                break
+              }
+            }
+          }
         }
       }
-    }
-  }
   if (x1 <= x0) throw Error('断面が空です')
   const W = x1 - x0,
     D = y1 - y0,

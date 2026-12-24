@@ -46,6 +46,23 @@ test('四方位・三倍率・二品質を切替えながら60分間歩く', asy
   const g = parse(buffer.toString('utf8'))
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
+  // 製品に計測用の入口を設けず、地形の描画へ渡した投影の値を控える。
+  await page.addInitScript(() => {
+    const gl = WebGL2RenderingContext.prototype
+    const names = new WeakMap<WebGLUniformLocation, string>()
+    const find: typeof gl.getUniformLocation = Reflect.get(gl, 'getUniformLocation')
+    const send: typeof gl.uniform4f = Reflect.get(gl, 'uniform4f')
+    gl.getUniformLocation = function (program, name) {
+      const at = find.call(this, program, name)
+      if (at) names.set(at, name)
+      return at
+    }
+    gl.uniform4f = function (at, x, y, z, w) {
+      if (at && names.get(at) === 'projection')
+        document.documentElement.dataset.projection = JSON.stringify([x, y, z])
+      send.call(this, at, x, y, z, w)
+    }
+  })
   await page.goto('/')
   const click = (name: string) =>
     page.getByRole('button', { name, exact: true }).first().click({ timeout: 60000 })
@@ -75,11 +92,12 @@ test('四方位・三倍率・二品質を切替えながら60分間歩く', asy
     changes = 0
   let last = pos(g.player)
   const views = new Set<string>()
-  let previous = 24
+  // 農家の中の倍率。
+  let previous = 32
   async function walk() {
     // 一倍率で四方を見る。端の倍率からは折り返し、余分な入力を送らない。
     const angle = [300, 210, 120, 30][round % 4]!
-    const k = [32, 24, 20, 20, 24, 32][Math.floor(round / 4) % 6]!
+    const k = [40, 32, 24, 24, 32, 40][Math.floor(round / 4) % 6]!
     const low = Math.floor(round / 12) % 2 === 1
     await page.keyboard.press('q')
     if (k !== previous) {
@@ -87,19 +105,13 @@ test('四方位・三倍率・二品質を切替えながら60分間歩く', asy
       await page.mouse.wheel(0, k > previous ? -150 : 150)
       previous = k
     }
-    // 製品に計測用の入口を設けず、転送後に残った投影行列を読む。
     const view = await page.waitForFunction(
       (expected) => {
-        const gl = document.querySelector<HTMLCanvasElement>('#world')!.getContext('webgl2')!
-        const program: WebGLProgram | null = gl.getParameter(gl.CURRENT_PROGRAM)
-        if (!program) return null
-        const slot = gl.getUniformLocation(program, 'projection')
-        if (!slot) return null
-        const projection: unknown = gl.getUniform(program, slot)
-        if (!(projection instanceof Float32Array) || projection.length !== 4) return null
-        const x = projection[0]!,
-          y = projection[1]!,
-          size = projection[2]!
+        const projection: unknown = JSON.parse(
+          document.documentElement.dataset.projection ?? 'null',
+        )
+        if (!Array.isArray(projection)) return null
+        const [x, y, size] = projection.map(Number)
         const prefs: unknown = JSON.parse(localStorage.getItem('road-settings') ?? 'null')
         if (
           !prefs ||
@@ -108,7 +120,7 @@ test('四方位・三倍率・二品質を切替えながら60分間歩く', asy
           typeof prefs.low !== 'boolean'
         )
           throw Error('描画設定が不正')
-        const azimuth = (360 + Math.round((Math.atan2(-y, x) * 180) / Math.PI)) % 360
+        const azimuth = (360 + Math.round((Math.atan2(-y!, x!) * 180) / Math.PI)) % 360
         if (azimuth !== expected.angle || size !== expected.k) return null
         return {
           angle: azimuth,
