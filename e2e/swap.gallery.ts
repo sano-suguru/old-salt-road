@@ -67,7 +67,7 @@ test('小刀の補修先を見分け、木盾を背に回して短弓へ戻す',
     }),
   ).toEqual(['bow', undefined, 'shield'])
   await click('作る')
-  await page.getByRole('button', { name: /小刀を直す.*袋7.*壊れている/ }).click()
+  await page.getByRole('button', { name: /小刀を直す.*袋の7番目.*壊れている/ }).click()
   await expect(page.locator('.bags')).toHaveCount(0)
   await page.keyboard.down('d')
   await page.clock.fastForward(135)

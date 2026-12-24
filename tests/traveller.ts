@@ -304,7 +304,7 @@ export function traveller(world: Game, observe?: (g: Game) => void, peaceful = f
     const open = (foe.cooldown ?? 0) > 10
     const attack = !winded && d < range && !p.cooldown
     const close = d > (open || range < 1.2 ? range * 0.85 : range)
-    const back = !open && !p.windup && !attack && d < 1.3 ? dodge(near) : undefined
+    const back = !open && p.cooldown && !p.windup && d < 1.3 ? dodge(near) : undefined
     tick({
       ...(back ?? (close && !winded ? { x: foe.x - p.x, y: foe.y - p.y } : {})),
       attack,
@@ -529,6 +529,17 @@ export function traveller(world: Game, observe?: (g: Game) => void, peaceful = f
       tick({ aim: pos(g.player) })
     shaking = false
   }
+  // 戸口や路地を塞ぐ体は、押しても奥へ戻るだけなので打って退ける。
+  function unplug(to: Pos) {
+    const p = g.player
+    const plug = foes(1.3).find(
+      (a) => beaten(a) && (a.x - p.x) * (to.x - p.x) + (a.y - p.y) * (to.y - p.y) > 0 && visible(a),
+    )
+    if (peaceful || !plug || p.cooldown || !arm()) return
+    const hand = p.items.find((s) => s.slot === 'hand')?.item
+    if (p.stamina >= (design.weapons.find((w) => w.id === hand)?.stamina ?? 16))
+      tick({ attack: true, aim: pos(plug) })
+  }
   // 歩く間に戸へ横木を掛けられるなどして道が絶えたら、偽を返す。
   function go(to: Pos, near: number, hurry = false) {
     const p = g.player
@@ -600,6 +611,7 @@ export function traveller(world: Game, observe?: (g: Game) => void, peaceful = f
           if (!foes(16).some(hunting)) left--
           if (distance(p, before) < 0.01) {
             stalled++
+            if (stalled > 3) unplug(q)
             // 戸の前で追い付かれたら、開ける前に片を付ける。
             if (pressed().length) defend()
             openWay()
