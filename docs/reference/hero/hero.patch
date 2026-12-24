@@ -1,3 +1,74 @@
+diff --git a/src/game/combat.ts b/src/game/combat.ts
+index 8926c46..58213df 100644
+--- a/src/game/combat.ts
++++ b/src/game/combat.ts
+@@ -72,7 +72,9 @@ export type CombatState = {
+   flight?: Flight
+   draw?: string
+   aim?: number
+-  swing?: { id: string; elapsed: number; duration: number; hits: string[] }
++  swing?: { id: string; elapsed: number; duration: number; hits: string[]; draw?: boolean }
++  // 剣を最後に使った時刻。しばらく使わないと鞘に納める。
++  bared?: number
+   aggressor?: string
+   quarry?: string
+   victim?: string
+diff --git a/src/game/strikes.ts b/src/game/strikes.ts
+index 1df54d7..a70e669 100644
+--- a/src/game/strikes.ts
++++ b/src/game/strikes.ts
+@@ -275,12 +275,23 @@ function wetTarget(g: Game, p: Pos) {
+   const tile = water(p.x, p.y, g.template)
+   return tile === 'ford' || tile === 'canal' || tile === 'river'
+ }
+-function swipe(g: Game, w: Weapon, item: Stack, elapsed: number, duration: number, hits: string[]) {
++// 剣を使わないまま5秒たつと納める。
++export const sheathing = 150
++// 剣は右肩から左下へ斬る。鞘から抜く一撃だけは、ほかの武器と同じく左から右へ払う。
++function swipe(
++  g: Game,
++  w: Weapon,
++  item: Stack,
++  elapsed: number,
++  duration: number,
++  hits: string[],
++  turn: 1 | -1,
++) {
+   const p = g.player,
+     arc = w.arcDeg!,
+     limit = ['sword', 'poleaxe', 'greatsword'].includes(w.id) ? 2 : 1
+   if (item.wear === 0 || hits.length >= limit) return
+-  const sweep = p.angle + (((elapsed + 0.5) / duration - 0.5) * arc * Math.PI) / 180
++  const sweep = p.angle + (turn * (((elapsed + 0.5) / duration - 0.5) * arc * Math.PI)) / 180
+   const reach = w.rangeM
+   const wide = w.id === 'greatsword' || w.id === 'poleaxe'
+   const span = (arc * Math.PI) / (180 * duration),
+@@ -434,6 +445,8 @@ export function strike(g: Game, input: CombatInput, pending?: Resolution[]): voi
+   // 右と左を同じtickに押したときだけ、構え始めの揺れで撃つ。
+   const drawn = input.attack && p.guard && c.draw === item?.id && c.aim ? p.angle : undefined
+   p.guard = false
++  const bared = c.bared !== undefined && g.tick - c.bared < sheathing
++  if (item?.item === 'sword' && (input.guard || input.attack || c.swing)) c.bared = g.tick
+   if (p.snare) p.snare--
+   if (p.stun) {
+     p.stun--
+@@ -465,7 +478,7 @@ export function strike(g: Game, input: CombatInput, pending?: Resolution[]): voi
+       strikeStone(g)
+     }
+     if (s && p.windup === 0 && item && item.id === s.id && w && s.elapsed < s.duration) {
+-      swipe(g, w, item, s.elapsed++, s.duration, s.hits)
++      swipe(g, w, item, s.elapsed++, s.duration, s.hits, w.id === 'sword' && !s.draw ? -1 : 1)
+     }
+     if (p.cooldown) return
+     delete c.swing
+@@ -528,6 +541,7 @@ export function strike(g: Game, input: CombatInput, pending?: Resolution[]): voi
+   p.windup = phases[0]!
+   p.cooldown = p.windup + phases[1]! + phases[2]!
+   c.swing = { id: item.id, duration: phases[1]!, elapsed: 0, hits: [] }
++  if (item.item === 'sword' && !bared) c.swing.draw = true
+   sound(g, p, '振りかぶる', 9)
+ }
+ function flight(g: Game, shot: Shot) {
 diff --git a/src/game/torch.ts b/src/game/torch.ts
 index 34120bb..05fa514 100644
 --- a/src/game/torch.ts
@@ -11,6 +82,26 @@ index 34120bb..05fa514 100644
  
  export function torchPoint(g: Game) {
    const post = sleepingTorch(g)
+diff --git a/src/save/check.ts b/src/save/check.ts
+index 3801b46..7b849f4 100644
+--- a/src/save/check.ts
++++ b/src/save/check.ts
+@@ -236,6 +236,7 @@ export function checkWorld(g: Game) {
+             c.retreat,
+             c.ignoreFood,
+             c.replan,
++            c.bared,
+             c.returnUntil,
+           ].every(counter) &&
+           (swing === undefined ||
+@@ -246,6 +247,7 @@ export function checkWorld(g: Game) {
+               swing.elapsed <= swing.duration &&
+               Array.isArray(swing.hits) &&
+               swing.hits.length <= 2 &&
++              (swing.draw === undefined || flag(swing.draw)) &&
+               swing.hits.every(text))),
+         '戦闘記録',
+       )
 diff --git a/src/view/anatomy.ts b/src/view/anatomy.ts
 index 3e33151..01fdb8a 100644
 --- a/src/view/anatomy.ts
@@ -254,42 +345,192 @@ index 3e33151..01fdb8a 100644
        // 結うのをやめた髪が、肩の前と背へ落ちる。
        layers.push({ field: scalp, ink: strands })
        layers.push({ field: locksField(-0.06), ink: strands })
+diff --git a/src/view/fencing.ts b/src/view/fencing.ts
+new file mode 100644
+index 0000000..093a558
+--- /dev/null
++++ b/src/view/fencing.ts
+@@ -0,0 +1,150 @@
++import type { Player } from '../game/model'
++import { grain, tint } from './anatomy'
++import { once } from './carvings'
++import type { Vec } from './rig'
++import { limb, sculpt } from './sculpt'
++
++// 剣を納める、抜く、振る動き。座標は足元が原点で、前が x、右が y、上が z。
++type Key = readonly [t: number, hand: Vec, blade: Vec, turn: number, shift: number]
++export type Stroke = {
++  hand: Vec
++  blade: Vec
++  // 体のひねり（右が正）、重心の前後、足と体を動きに合わせる度合い。
++  turn: number
++  shift: number
++  weight: number
++  sheathed: boolean
++}
++const clamp = (v: number) => Math.max(0, Math.min(1, v))
++const mix = (a: number, b: number, t: number) => a + (b - a) * t
++const blend = (a: Vec, b: Vec, t: number): Vec => [
++  mix(a[0], b[0], t),
++  mix(a[1], b[1], t),
++  mix(a[2], b[2], t),
++]
++const unit = (v: Vec): Vec => {
++  const n = Math.hypot(...v) || 1
++  return [v[0] / n, v[1] / n, v[2] / n]
++}
++function along(keys: readonly Key[], t: number) {
++  const i = Math.max(1, keys.findIndex((k) => k[0] >= t) + 1 || keys.length) - 1
++  const b = keys[Math.max(1, i)]!,
++    a = keys[Math.max(1, i) - 1]!
++  const u = clamp((t - a[0]) / (b[0] - a[0]))
++  const e = u * u * (3 - 2 * u)
++  return {
++    hand: blend(a[1], b[1], e),
++    blade: unit(blend(unit(a[2]), unit(b[2]), e)),
++    turn: mix(a[3], b[3], e),
++    shift: mix(a[4], b[4], e),
++  }
++}
++
++// 鞘は左の腰に斜めに下げる。hips は腰の部品、その他は足元からの位置。
++export const scabbardAt = { at: [0.09, -0.2, 0.06] as Vec, blade: [-0.56, -0.16, -0.81] as Vec }
++const hilt: Vec = [0.09, -0.2, 0.985]
++const ready: Vec = [0.2, 0.3, 0.93]
++const low: Vec = [0.66, 0.1, -0.62]
++const guarded: Vec = [0.02, 0.34, 1.24]
++const high: Vec = [0.42, -0.22, 0.85]
++const a = (47 * Math.PI) / 180
++const side = (az: number, z: number, rise: number): [Vec, Vec] => [
++  [0.46 * Math.cos(az), 0.46 * Math.sin(az) + 0.06, z],
++  [Math.cos(az), Math.sin(az), rise],
++]
++const drawing = (free: Vec, to: Vec, dir: Vec): Key[] => [
++  [0, free, scabbardAt.blade, 0, 0],
++  [0.42, hilt, scabbardAt.blade, -0.12, 0],
++  [0.66, [0.3, -0.16, 1.2], [-0.25, -0.35, -0.8], -0.05, 0],
++  [0.84, [0.36, 0.1, 1.08], [0.45, -0.5, -0.5], 0.05, 0],
++  [1, to, dir, 0, 0],
++]
++// 納めた剣を抜きながら、左腰から右へ払う。
++const quick = (free: Vec): Key[] => [
++  [0, free, scabbardAt.blade, 0, 0],
++  [0.45, hilt, scabbardAt.blade, -0.45, -0.5],
++  [0.78, [0.2, -0.27, 1.1], [-0.3, -0.75, -0.5], -0.6, -0.7],
++  [1, ...side(-a, 1.08, -0.1), -0.55, -0.4],
++]
++const quickCut: Key[] = [
++  [0, ...side(-a, 1.08, -0.1), -0.55, -0.4],
++  [0.5, ...side(0, 1.16, 0.08), 0, 0.5],
++  [1, ...side(a, 1.26, 0.3), 0.45, 1],
++]
++const quickEnd: Key[] = [
++  [0, ...side(a, 1.26, 0.3), 0.45, 1],
++  [0.28, [0.06, 0.5, 1.36], [-0.15, 0.85, 0.5], 0.65, 1],
++  [0.5, [0.05, 0.5, 1.36], [-0.17, 0.85, 0.5], 0.62, 0.9],
++  [1, ready, low, 0, 0],
++]
++// 右肩の上へ振りかぶり、右足を踏み込んで左下へ斬る。
++const raise = (from: Vec, dir: Vec): Key[] => [
++  [0, from, dir, 0, 0],
++  [0.45, [0.1, 0.42, 1.36], [0.25, 0.3, 0.9], 0.35, -0.6],
++  [1, [-0.08, 0.3, 1.6], [-0.62, 0.12, 0.6], 0.6, -1],
++]
++const cut: Key[] = [
++  [0, [-0.08, 0.3, 1.6], [-0.62, 0.12, 0.6], 0.6, -1],
++  [0.22, [0.32, 0.36, 1.5], [0.62, 0.42, 0.62], 0.35, -0.1],
++  [0.6, ...side(-0.08, 1.2, -0.02), -0.12, 0.7],
++  [1, ...side(-a, 0.94, -0.42), -0.5, 1],
++]
++const cutEnd: Key[] = [
++  [0, ...side(-a, 0.94, -0.42), -0.5, 1],
++  [0.28, [0.14, -0.26, 0.86], [-0.1, -0.8, -0.5], -0.65, 1],
++  [0.5, [0.14, -0.26, 0.87], [-0.08, -0.8, -0.48], -0.62, 0.92],
++  [1, ready, low, 0, 0],
++]
++
++// drawn は抜いた度合い。0で鞘の中、1で手の中。
++export function fence(p: Player, free: Vec, drawn: number, alpha: number): Stroke {
++  const swing = p.combat?.swing
++  const base = { weight: 0, sheathed: false }
++  if (swing && (p.windup || swing.elapsed < swing.duration || p.cooldown)) {
++    const quickly = !!swing.draw
++    if (p.windup) {
++      const t = clamp((7 - p.windup + alpha) / 7)
++      return {
++        ...base,
++        ...along(quickly ? quick(free) : raise(ready, low), t),
++        weight: clamp(t * 2.5),
++        sheathed: quickly && t < 0.5,
++      }
++    }
++    const path = quickly ? quickCut : cut
++    const recovering = swing.elapsed >= swing.duration && (p.cooldown ?? 0) <= 10
++    if (!recovering) {
++      const t = clamp((swing.elapsed - 1 + alpha) / swing.duration)
++      return { ...base, ...along(path, t), weight: 1 }
++    }
++    const t = clamp((10 - (p.cooldown ?? 0) + alpha) / 10)
++    return {
++      ...base,
++      ...along(quickly ? quickEnd : cutEnd, t),
++      weight: 1 - clamp((t - 0.45) / 0.55),
++    }
++  }
++  const to = p.guard ? guarded : ready
++  const dir = p.guard ? high : low
++  if (drawn >= 1) return { ...base, hand: to, blade: dir, turn: 0, shift: 0 }
++  return { ...base, ...along(drawing(free, to, dir), drawn), sheathed: drawn < 0.45 }
++}
++export const scabbard = () =>
++  once('trial-scabbard', () =>
++    sculpt(
++      grain,
++      [0.02, -0.07, -0.05],
++      [1.02, 0.07, 0.05],
++      [
++        {
++          field: (x, y, z) => limb(0.08, 0, 0, 0.96, 0, 0, 0.041, 0.026)(x, y, z * 1.5),
++          ink: (x) =>
++            x < 0.14 || x > 0.9
++              ? tint(0x7a5c2a, 1.05, 5)
++              : Math.abs(x - 0.32) < 0.018
++                ? tint(0x7a5c2a, 0.9, 5)
++                : tint(0x4d1a1c, 1),
++        },
++      ],
++    ),
++  )
 diff --git a/src/view/figures.ts b/src/view/figures.ts
-index fb95261..a493389 100644
+index fb95261..80909c4 100644
 --- a/src/view/figures.ts
 +++ b/src/view/figures.ts
-@@ -1,3 +1,5 @@
+@@ -1,3 +1,7 @@
 +import { stature } from './knight'
 +import { shield, staffed, sword, trial } from './trial'
++import { fence, scabbard, scabbardAt, type Stroke } from './fencing'
++import { sheathing } from '../game/strikes'
  import { chore, roused, type Habit } from '../game/habits'
  import { hourOf } from '../game/hours'
  import type { Actor, Game, Player } from '../game/model'
-@@ -481,6 +483,7 @@ function equip(
-   placed: Placed,
-   tool: ReturnType<typeof held>,
-   size: number,
-+  carry: number,
- ) {
-   const { root } = placed
-   const inWorld = (v: Vec) => at(root, v)
-@@ -537,8 +540,14 @@ function equip(
-       )
-       return
-     }
--    const m = pointing(palm, lateral(root, tool.dir), up, size)
--    p.volumes.put(weapon(hold.key), m, dress)
-+    const staff = 'job' in a && staffed()
-+    const m = pointing(
-+      palm,
-+      lateral(root, staff ? blend(tool.dir, [-0.62, 0.1, 0.66], carry) : tool.dir),
-+      staff && carry > 0.5 ? lateral(root, [0.1, 1, 0]) : up,
-+      size,
-+    )
-+    p.volumes.put(staff ? sword() : weapon(hold.key), m, dress)
-     if (hold.key === 'crossbow') {
-       const nut = at(m, [tool.item?.loaded ? 0.08 : 0.37, 0, 0.03])
-       for (const s of [-1, 1]) cordage(p, nut, at(m, [0.37, 0.41 * s, 0.01]))
-@@ -589,6 +598,43 @@ function fallenArm(p: Paint, a: Actor | Player, drop: number, size: number, dres
+@@ -577,7 +581,15 @@ function offhand(p: Paint, g: Game, a: Actor | Player, pose: Pose) {
+ }
+ 
+ // 手から離れた得物を、倒れた体の横へ横たえる。取り去られた後は描かない。
+-function fallenArm(p: Paint, a: Actor | Player, drop: number, size: number, dress: Dress) {
++function fallenArm(
++  p: Paint,
++  a: Actor | Player,
++  drop: number,
++  size: number,
++  dress: Dress,
++  placed: Placed,
++  bare: number,
++) {
+   // 怪物の得物は枠を持たない。立っている間に構える品と揃える。
+   const own = named(a, '黒騎士') ? 'poleaxe' : named(a, 'トロール') ? 'club' : ''
+   const item = a.items.find((s) => s.slot === 'hand' || s.item === own)
+@@ -589,6 +601,47 @@ function fallenArm(p: Paint, a: Actor | Player, drop: number, size: number, dres
    const floor = footing(p, u, v) + 0.045
    const turn = a.angle + 0.35
    const lean = 1.1 * (1 - drop)
@@ -306,14 +547,18 @@ index fb95261..a493389 100644
 +        k = a.y + d[1] * size
 +      return [h, k, footing(p, h, k) + d[2] * size]
 +    }
++    const sheath = sheathed(placed, size)
++    p.volumes.put(scabbard(), sheath, dress)
 +    p.volumes.put(
-+      sword(),
-+      pointing(
-+        land([0.17, 0.25, 1.17], [-0.45, 0.72, 0.045]),
-+        local(blend([-0.62, 0.1, 0.66], [0.94, 0.34, 0], drop)),
-+        [0, 0, 1],
-+        size,
-+      ),
++      sword(bare >= 0.45),
++      bare < 0.45
++        ? sheath
++        : pointing(
++            land([0.2, 0.3, 0.93], [-0.45, 0.72, 0.045]),
++            local(blend([0.66, 0.1, -0.62], [0.94, 0.34, 0], drop)),
++            [0, 0, 1],
++            size,
++          ),
 +      dress,
 +    )
 +    if (a.items.some((s) => s.slot === 'off' && s.item === 'shield'))
@@ -333,7 +578,7 @@ index fb95261..a493389 100644
    p.volumes.put(
      weapon(item.item),
      pointing(
-@@ -727,7 +773,7 @@ export function figure(
+@@ -727,7 +780,7 @@ export function figure(
      }
    }
    const marked = !human && a.floor < 0 && /^D-dead2[3-6]$/.test(a.id)
@@ -342,7 +587,7 @@ index fb95261..a493389 100644
    const size = look.size
    const dress: Dress = {
      ...look.dress,
-@@ -806,6 +852,8 @@ export function figure(
+@@ -806,9 +859,11 @@ export function figure(
          frame(0, 0, -0.14),
        )
      }
@@ -350,8 +595,21 @@ index fb95261..a493389 100644
 +    if (human && staffed()) dress.gore = blood ? 0.05 + 0.17 * clamp((since - 0.6) / 4) : 0
      const placed = assemble(p, look.build, { ...dress, ...corpseLook }, root, pose, helm)
      if (marked) numberCloth(p, placed, dress)
-     fallenArm(p, a, Math.min(1, drop * drop), size, { ...dress, gore: 0.1 })
-@@ -884,6 +932,59 @@ export function figure(
+-    fallenArm(p, a, Math.min(1, drop * drop), size, { ...dress, gore: 0.1 })
++    fallenArm(p, a, Math.min(1, drop * drop), size, { ...dress, gore: 0.1 }, placed, s.bare)
+     look.extras?.(p, placed, dress, a, s)
+     return
+   }
+@@ -865,6 +920,8 @@ export function figure(
+     pose.spine = [0.1 + 0.25 * arm.raised, 0, arm.twist * 0.6]
+     haul = blend(haul, [Math.cos(arm.yaw), Math.sin(arm.yaw), -0.16], arm.raised)
+   } else if (giant) pose.hands[1] = [-0.02, 0.36, 0.74]
++  const free = pose.hands[1]
++  let blow: Stroke | undefined
+   const tool = rider ? undefined : held(p, g, a, pose, pitch)
+   const side = rider ? undefined : offhand(p, g, a, pose)
+   if (tool && !('load' in tool && tool.load) && !human && a.windup)
+@@ -884,6 +941,60 @@ export function figure(
      pose.spine = [pose.spine[0] - 0.4 * s.hurt, pose.spine[1] + 0.2 * s.hurt, pose.spine[2]]
      pose.neck = [pose.neck[0] + 0.5 * s.hurt, pose.neck[1], pose.neck[2]]
    }
@@ -360,20 +618,14 @@ index fb95261..a493389 100644
 +    pose.hips = [pose.hips[0], pose.hips[1], pose.hips[2] + lift]
 +    for (const i of [0, 1] as const)
 +      pose.hands[i] = [pose.hands[i][0], pose.hands[i][1], pose.hands[i][2] + lift]
-+    if (tool) {
-+      s.carry += ((shouldered(a as Player) ? 1 : 0) - s.carry) * (1 - Math.exp(-s.dt * 16))
-+      pose.hands[1] = blend(
-+        pose.hands[1],
-+        a.crouch ? [0.27, 0.27, 0.86 + lift] : [0.17, 0.25, 1.17 + lift],
-+        s.carry,
-+      )
-+      if (s.carry > 0.5) pose.elbows[1] = [0.05, 0.6, -0.8]
-+      pose.grip[1] = true
-+    }
-+    const blow = swinging(a as Player)
-+    if (blow && tool && 'dir' in tool) {
-+      // 腰、背の順に刃の向きへひねり、後ろの脚から前の脚へ体重を移す。手の位置は攻撃判定に合わせたまま。
-+      const turn = Math.atan2(tool.dir[1], tool.dir[0]) * blow.power
++    blow = stroke(p, g, a as Player, s, free, tool)
++    if (blow) {
++      const drop = a.crouch ? 0.22 : 0
++      pose.hands[1] = [blow.hand[0], blow.hand[1], blow.hand[2] - drop + lift]
++      pose.grip[1] = !blow.sheathed || s.bare > 0.3
++      pose.elbows[1] = [-0.5, 0.9, -0.7]
++      // 腰、背の順にひねり、後ろの脚から前の脚へ体重を移す。
++      const { turn, weight } = blow
 +      const { shift } = blow
 +      pose.hips = [pose.hips[0] + 0.1 * shift, pose.hips[1], pose.hips[2] - 0.045 * Math.abs(shift)]
 +      pose.hipTurn = [pose.hipTurn[0] + 0.07 * shift, pose.hipTurn[1], pose.hipTurn[2] + turn * 0.4]
@@ -384,43 +636,51 @@ index fb95261..a493389 100644
 +        pose.hands[0][1] - 0.05 * Math.abs(shift),
 +        pose.hands[0][2] + 0.05 * Math.abs(shift),
 +      ]
-+      if (!a.moving && !a.crouch) {
-+        const ahead = Math.max(0, shift)
++      if (!a.moving && !a.crouch && weight) {
++        // 左足を軸に残し、右足だけを後ろから前へ踏み込む。
++        const step = clamp((shift + 1) / 2)
 +        pose.feet = [
-+          [0.12 - 0.36 * ahead, -0.14, pose.feet[0][2] + 0.03 * ahead],
-+          [-0.16 + 0.42 * ahead, 0.12, pose.feet[1][2] + 0.05 * Math.sin(Math.PI * ahead)],
++          blend([0.13, -0.13, pose.feet[0][2]], [0.06, -0.13, pose.feet[0][2]], weight),
++          blend(
++            [-0.05, 0.09, pose.feet[1][2]],
++            [-0.2 + 0.52 * step, 0.12, pose.feet[1][2] + 0.09 * Math.sin(Math.PI * step)],
++            weight,
++          ),
 +        ]
-+        pose.toes = [0.35 * ahead, pose.toes[1]]
++        pose.toes = [0.4 * step * weight, pose.toes[1]]
 +      }
 +    }
 +    // 左の肘を外と後ろへ引き、腕と胴の間を空ける。
 +    pose.hands[0] = [pose.hands[0][0], pose.hands[0][1] - 0.05, pose.hands[0][2] + 0.03]
 +    pose.elbows[0] = [-0.9, -1.2, -0.1]
-+    if (!blow && !a.moving && !a.crouch) {
++    const still = 1 - (blow?.weight ?? 0)
++    if (still && !a.moving && !a.crouch) {
 +      // 片脚に重みを乗せ、反対の脚を前へ流して立つ。
-+      pose.hips = [pose.hips[0], pose.hips[1] + 0.035, pose.hips[2] - 0.012]
-+      pose.hipTurn = [pose.hipTurn[0], pose.hipTurn[1] + 0.12, pose.hipTurn[2] + 0.18]
-+      pose.spine = [pose.spine[0] - 0.05, pose.spine[1] - 0.17, pose.spine[2] - 0.32]
-+      pose.neck = [pose.neck[0], pose.neck[1] + 0.04, pose.neck[2] + 0.18]
-+      pose.feet = [
-+        [0.13, -0.13, pose.feet[0][2]],
-+        [-0.05, 0.09, pose.feet[1][2]],
-+      ]
++      pose.hips = [pose.hips[0], pose.hips[1] + 0.035 * still, pose.hips[2] - 0.012 * still]
++      pose.hipTurn = blend(pose.hipTurn, add(pose.hipTurn, [0, 0.12, 0.18]), still)
++      pose.spine = blend(pose.spine, add(pose.spine, [-0.05, -0.17, -0.32]), still)
++      pose.neck = blend(pose.neck, add(pose.neck, [0, 0.04, 0.18]), still)
++      if (still === 1)
++        pose.feet = [
++          [0.13, -0.13, pose.feet[0][2]],
++          [-0.05, 0.09, pose.feet[1][2]],
++        ]
 +    }
 +  }
    const root = frame(x, y, base, heading, 0, 0, size)
    const placed = assemble(p, look.build, dress, root, pose)
    look.extras?.(p, placed, dress, a, s)
-@@ -894,7 +995,7 @@ export function figure(
+@@ -894,7 +1005,8 @@ export function figure(
        pointing(at(placed.hands[1], [0.012, 0, -0.05]), lateral(root, haul), [0, 0, 1], size),
        dress,
      )
 -  equip(p, g, a, placed, tool, size)
-+  equip(p, g, a, placed, tool, size, s.carry)
++  if (blow) swordplay(p, placed, blow, size, dress)
++  else equip(p, g, a, placed, tool, size)
    if (side) {
      const { off, raised } = side
      const hand = at(placed.hands[0], [0.012, 0, -0.05])
-@@ -925,7 +1026,7 @@ export function figure(
+@@ -925,7 +1037,7 @@ export function figure(
        else p.rod(hand[0], hand[1], z + 0.02, 0, 0, 0.05 + off.wear * 0.04, 0.045, 0xb9a878)
      } else if (off.item === 'shield' || off.item === 'buckler')
        p.volumes.put(
@@ -429,21 +689,44 @@ index fb95261..a493389 100644
          chain(frame(...hand, heading, 0, 0, size), frame(0, 0, 0, raised ? -0.1 : -1.0)),
        )
    }
-@@ -950,10 +1051,21 @@ function between(a: Pose, b: Pose, t: number): Pose {
+@@ -950,10 +1062,44 @@ function between(a: Pose, b: Pose, t: number): Pose {
    }
  }
  
-+// 剣を振る間の重心。構えで後ろ(-1)、振り抜きで前(1)、戻りで0へ。
-+function swinging(a: Player) {
-+  const swing = a.combat?.swing
-+  if (a.windup) return { shift: -Math.min(1, (8 - a.windup) / 6), power: 1 }
-+  if (!swing) return undefined
-+  if (swing.elapsed < swing.duration)
-+    return { shift: Math.min(1, -1 + (2 * swing.elapsed) / (swing.duration - 1)), power: 1 }
-+  const left = Math.min(1, (a.cooldown ?? 0) / 10)
-+  return { shift: left, power: left }
++const add = (a: Vec, b: Vec): Vec => [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
++// 抜く時は0.3秒、納める時は0.6秒かける。攻撃中は攻撃の側の動きに任せる。
++function stroke(
++  p: Paint,
++  g: Game,
++  a: Player,
++  s: Puppet,
++  free: Vec,
++  tool: ReturnType<typeof held>,
++): Stroke | undefined {
++  if (!tool || !('id' in tool) || tool.id !== 'sword' || 'load' in tool) return undefined
++  const bared = a.combat?.bared
++  const out = bared !== undefined && g.tick - bared < sheathing
++  if (a.combat?.swing && !a.windup) s.bare = 1
++  else s.bare = clamp(s.bare + (out ? s.dt / 0.3 : -s.dt / 0.6))
++  return fence(a, free, s.bare, clamp(p.seconds * 30 - g.tick))
 +}
-+const shouldered = (a: Player) => !a.guard && !a.windup && !a.combat?.swing && !a.cooldown
++const sheathed = ({ hips }: Placed, size: number) =>
++  pointing(at(hips, scabbardAt.at), lateral(hips, scabbardAt.blade), lateral(hips, [0, 1, 0]), size)
++function swordplay(p: Paint, placed: Placed, blow: Stroke, size: number, dress: Dress) {
++  const { root } = placed
++  const sheath = sheathed(placed, size)
++  p.volumes.put(scabbard(), sheath, dress)
++  if (blow.sheathed) {
++    p.volumes.put(sword(false), sheath, dress)
++    return
++  }
++  const palm = at(placed.hands[1], [0.012, 0, -0.05])
++  p.volumes.put(
++    sword(),
++    pointing(palm, lateral(root, blow.blade), lateral(root, [0.1, 1, 0.1]), size),
++    dress,
++  )
++}
  function carryOnBack(p: Paint, a: Player, placed: Placed, nocked: boolean) {
    const bag = a.items.find((s) => s.slot === 'bag')
    const big = bag?.item === 'pack'
@@ -452,7 +735,7 @@ index fb95261..a493389 100644
      p.volumes.put(
        packModel(big),
        chain(placed.torso, big ? frame(-0.1, 0, -0.03) : frame(-0.07, -0.13, -0.16)),
-@@ -964,7 +1076,7 @@ function carryOnBack(p: Paint, a: Player, placed: Placed, nocked: boolean) {
+@@ -964,7 +1110,7 @@ function carryOnBack(p: Paint, a: Player, placed: Placed, nocked: boolean) {
      const id = back.item
      if (id === 'shield' || id === 'buckler')
        p.volumes.put(
@@ -949,7 +1232,7 @@ index 0000000..376ada9
 +  ]
 +}
 diff --git a/src/view/people.ts b/src/view/people.ts
-index 2358db6..1790a6f 100644
+index 2358db6..cae9d54 100644
 --- a/src/view/people.ts
 +++ b/src/view/people.ts
 @@ -1,3 +1,4 @@
@@ -957,7 +1240,23 @@ index 2358db6..1790a6f 100644
  import { height } from '../world/elevation'
  import type { Actor, Game, Player } from '../game/model'
  import { parts, joints, type Build } from './anatomy'
-@@ -80,16 +81,18 @@ export function assemble(
+@@ -44,6 +45,7 @@ export const stand = (): Pose => ({
+ 
+ export type Placed = {
+   root: Frame
++  hips: Frame
+   torso: Frame
+   hands: [Frame, Frame]
+   head: Frame
+@@ -70,6 +72,7 @@ export function assemble(
+   const ahead = dir([1, 0, 0])
+   const out: Placed = {
+     root,
++    hips,
+     torso,
+     hands: [root, root],
+     head:
+@@ -80,16 +83,18 @@ export function assemble(
        ),
    }
    const put = (v: Parameters<typeof p.volumes.put>[0], m: Frame) => p.volumes.put(v, m, dress)
@@ -978,7 +1277,7 @@ index 2358db6..1790a6f 100644
      put(body.thigh, bone(hip, knee, ahead, size))
      put(body.shin, bone(knee, ankle, ahead, size))
      const heel = chain(root, frame(0, 0, 0, 0.1 * s, pose.toes[side]))
-@@ -98,9 +101,12 @@ export function assemble(
+@@ -98,9 +103,12 @@ export function assemble(
      heel[11] = ankle[2]
      put(body.foot, heel)
    }
@@ -993,20 +1292,20 @@ index 2358db6..1790a6f 100644
    for (const side of [0, 1] as const) {
      const s = side ? 1 : -1
      const shoulder = at(torso, [
-@@ -178,6 +184,8 @@ export type Puppet = {
+@@ -178,6 +186,8 @@ export type Puppet = {
    look: number
    // 歩行中かどうかの滑らかな値と、攻撃姿勢への入り具合。
    go: number
-+  // 剣を肩へ担いでいる度合い。構えや振りへ途切れずに移るために使う。
-+  carry: number
++  // 剣を抜いた度合い。0で鞘の中、1で手の中。
++  bare: number
    strike: number
    hurt: number
    turn: number
-@@ -206,6 +214,7 @@ export function puppet(
+@@ -206,6 +216,7 @@ export function puppet(
        look: 0,
        go: a.moving ? 1 : 0,
        strike: 0,
-+      carry: 1,
++      bare: 0,
        hurt: 0,
        turn: 0,
        fell: a.hp > 0 ? NaN : -Infinity,
@@ -1031,10 +1330,10 @@ index db2274a..e9c50dc 100644
   float air=1.-exp(-r*fog);
 diff --git a/src/view/trial.ts b/src/view/trial.ts
 new file mode 100644
-index 0000000..bdaddeb
+index 0000000..2a68610
 --- /dev/null
 +++ b/src/view/trial.ts
-@@ -0,0 +1,89 @@
+@@ -0,0 +1,94 @@
 +import { colors, grain, signature, tint } from './anatomy'
 +import type { Look } from './likeness'
 +import { ball, limb, mottle, sculpt, slab, type Field } from './sculpt'
@@ -1044,8 +1343,9 @@ index 0000000..bdaddeb
 +const clamp = (v: number) => Math.max(0, Math.min(1, v))
 +
 +// 片手で振れる幅広の剣。握りが原点、切っ先がxの先。
-+export const sword = () =>
-+  once('trial-sword', () => {
++// 鞘に納めている間は柄だけを描く。刃は鞘より太く、はみ出して見えるため。
++export const sword = (bare = true) =>
++  once('trial-sword' + bare, () => {
 +    const steel = (v: number) => tint(0x83888f, v, 5)
 +    const blade =
 +      (half: number, thick: number): Field =>
@@ -1064,8 +1364,12 @@ index 0000000..bdaddeb
 +          ink: (x) => tint(0x4d1a1c, Math.floor(x * 45) % 2 ? 1.2 : 0.7),
 +        },
 +        { field: ball(-0.145, 0, 0, 0.032), ink: tint(0x7a5c2a, 1.2, 5) },
-+        { field: blade(0.034, 0.016), ink: steel(1) },
-+        { field: blade(0.012, 0.022), ink: steel(0.6) },
++        ...(bare
++          ? [
++              { field: blade(0.034, 0.016), ink: steel(1) },
++              { field: blade(0.012, 0.022), ink: steel(0.6) },
++            ]
++          : []),
 +        { field: limb(0.075, -0.13, 0, 0.075, 0.13, 0, 0.02), ink: tint(0x7a5c2a, 1.1, 5) },
 +      ],
 +    )
@@ -1174,3 +1478,78 @@ index a7edfbf..8a63597 100644
      expect(smoke?.z).toBeCloseTo(z)
      draw()
      expect(paint.used).toBe(0)
+diff --git a/tests/swordplay.test.ts b/tests/swordplay.test.ts
+new file mode 100644
+index 0000000..057989c
+--- /dev/null
++++ b/tests/swordplay.test.ts
+@@ -0,0 +1,69 @@
++import { expect, test } from 'vitest'
++import { sheathing } from '../src/game/strikes'
++import { fence, scabbardAt } from '../src/view/fencing'
++import { start, step } from './journey'
++import { valley518 } from './sharedValley'
++
++function duel() {
++  const g = start(valley518(), 518, '従士')
++  g.actors = []
++  Object.assign(g.player, { x: 511, y: 1510.5, floor: 0, angle: 0 })
++  const tick = (attack = false, guard = false) => {
++    g.player.stamina = 100
++    const { x, y } = g.player
++    step(g, { x: 0, y: 0, guard, run: false, push: false, attack, aim: { x: x + 4, y, floor: 0 } })
++  }
++  return { g, tick }
++}
++// 振っている間の、刃先の左右の位置。右が正。
++function sweep(tick: (attack?: boolean) => void, g: ReturnType<typeof duel>['g']) {
++  const tips: number[] = []
++  tick(true)
++  while (g.player.cooldown) {
++    const s = g.player.combat?.swing
++    if (!g.player.windup && s && tips.length < s.duration) {
++      const { hand, blade } = fence(g.player, [0, 0.3, 0.9], 1, 1)
++      tips.push(hand[1] + blade[1])
++    }
++    tick()
++  }
++  return tips
++}
++
++test('抜いた剣は右から左へ、鞘から抜く一撃は左から右へ振る', () => {
++  const { g, tick } = duel()
++  const first = sweep(tick, g),
++    second = sweep(tick, g)
++  expect(first[0]).toBeLessThan(0)
++  expect(first.at(-1)).toBeGreaterThan(0.8)
++  expect(second[0]).toBeGreaterThan(0)
++  expect(second.at(-1)).toBeLessThan(-0.7)
++})
++
++test('抜く一撃も構えの長さは変わらず、使わない剣は5秒後に納める', () => {
++  const { g, tick } = duel()
++  tick(true)
++  expect(g.player.combat?.swing?.draw).toBe(true)
++  const quick = [g.player.windup, g.player.cooldown]
++  while (g.player.cooldown) tick()
++  tick(true)
++  expect(g.player.combat?.swing?.draw).toBeUndefined()
++  expect([g.player.windup, g.player.cooldown]).toEqual(quick)
++  while (g.player.cooldown) tick()
++  for (let i = 0; i < sheathing; i++) tick()
++  tick(true)
++  expect(g.player.combat?.swing?.draw).toBe(true)
++})
++
++test('鞘に納めた剣は手元に出ず、構えている間は抜いたままにする', () => {
++  const { g, tick } = duel()
++  tick()
++  expect(fence(g.player, [0, 0.3, 0.9], 0, 0)).toMatchObject({
++    sheathed: true,
++    blade: expect.anything(),
++  })
++  for (let i = 0; i < sheathing + 20; i++) tick(false, true)
++  tick(true)
++  expect(g.player.combat?.swing?.draw).toBeUndefined()
++  expect(scabbardAt.at[1]).toBeLessThan(0)
++})
