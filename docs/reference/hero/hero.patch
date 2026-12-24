@@ -347,10 +347,10 @@ index 3e33151..01fdb8a 100644
        layers.push({ field: locksField(-0.06), ink: strands })
 diff --git a/src/view/fencing.ts b/src/view/fencing.ts
 new file mode 100644
-index 0000000..093a558
+index 0000000..c393eea
 --- /dev/null
 +++ b/src/view/fencing.ts
-@@ -0,0 +1,150 @@
+@@ -0,0 +1,252 @@
 +import type { Player } from '../game/model'
 +import { grain, tint } from './anatomy'
 +import { once } from './carvings'
@@ -358,40 +358,56 @@ index 0000000..093a558
 +import { limb, sculpt } from './sculpt'
 +
 +// 剣を納める、抜く、振る動き。座標は足元が原点で、前が x、右が y、上が z。
-+type Key = readonly [t: number, hand: Vec, blade: Vec, turn: number, shift: number]
++type Row = readonly [t: number, ...values: number[]]
 +export type Stroke = {
 +  hand: Vec
 +  blade: Vec
-+  // 体のひねり（右が正）、重心の前後、足と体を動きに合わせる度合い。
-+  turn: number
-+  shift: number
-+  weight: number
 +  sheathed: boolean
++  // 振っている間の体。weight はふだんの姿勢と混ぜる度合い。
++  body?: {
++    weight: number
++    turn: number
++    lean: number
++    side: number
++    ahead: number
++    dip: number
++    left: readonly [x: number, z: number, toe: number]
++    right: readonly [x: number, z: number, toe: number]
++    shield: Vec
++  }
 +}
 +const clamp = (v: number) => Math.max(0, Math.min(1, v))
-+const mix = (a: number, b: number, t: number) => a + (b - a) * t
-+const blend = (a: Vec, b: Vec, t: number): Vec => [
-+  mix(a[0], b[0], t),
-+  mix(a[1], b[1], t),
-+  mix(a[2], b[2], t),
-+]
 +const unit = (v: Vec): Vec => {
 +  const n = Math.hypot(...v) || 1
 +  return [v[0] / n, v[1] / n, v[2] / n]
 +}
-+function along(keys: readonly Key[], t: number) {
-+  const i = Math.max(1, keys.findIndex((k) => k[0] >= t) + 1 || keys.length) - 1
-+  const b = keys[Math.max(1, i)]!,
-+    a = keys[Math.max(1, i) - 1]!
-+  const u = clamp((t - a[0]) / (b[0] - a[0]))
-+  const e = u * u * (3 - 2 * u)
-+  return {
-+    hand: blend(a[1], b[1], e),
-+    blade: unit(blend(unit(a[2]), unit(b[2]), e)),
-+    turn: mix(a[3], b[3], e),
-+    shift: mix(a[4], b[4], e),
++// 姿勢の間で動きを止めずにつなぐ。行き過ぎて戻る余計な動きは出さない。
++export function curve(rows: readonly Row[], t: number): number[] {
++  let i = 0
++  while (i < rows.length - 2 && rows[i + 1]![0] < t) i++
++  const a = rows[i]!,
++    b = rows[i + 1]!
++  const h = b[0] - a[0],
++    u = clamp((t - a[0]) / h)
++  const slope = (n: number, k: number) => {
++    const p = rows[n - 1],
++      q = rows[n]!,
++      r = rows[n + 1]
++    if (!p || !r) return 0
++    const before = (q[k]! - p[k]!) / (q[0] - p[0]),
++      after = (r[k]! - q[k]!) / (r[0] - q[0])
++    return before * after > 0 ? (2 * before * after) / (before + after) : 0
 +  }
++  return a
++    .slice(1)
++    .map(
++      (v, k) =>
++        v * (1 + 2 * u) * (1 - u) ** 2 +
++        b[k + 1]! * u * u * (3 - 2 * u) +
++        h * u * (1 - u) * (slope(i, k + 1) * (1 - u) - slope(i + 1, k + 1) * u),
++    )
 +}
++const vec = (v: number[]): Vec => [v[0]!, v[1]!, v[2]!]
 +
 +// 鞘は左の腰に斜めに下げる。hips は腰の部品、その他は足元からの位置。
 +export const scabbardAt = { at: [0.09, -0.2, 0.06] as Vec, blade: [-0.56, -0.16, -0.81] as Vec }
@@ -401,87 +417,173 @@ index 0000000..093a558
 +const guarded: Vec = [0.02, 0.34, 1.24]
 +const high: Vec = [0.42, -0.22, 0.85]
 +const a = (47 * Math.PI) / 180
-+const side = (az: number, z: number, rise: number): [Vec, Vec] => [
-+  [0.46 * Math.cos(az), 0.46 * Math.sin(az) + 0.06, z],
-+  [Math.cos(az), Math.sin(az), rise],
-+]
-+const drawing = (free: Vec, to: Vec, dir: Vec): Key[] => [
-+  [0, free, scabbardAt.blade, 0, 0],
-+  [0.42, hilt, scabbardAt.blade, -0.12, 0],
-+  [0.66, [0.3, -0.16, 1.2], [-0.25, -0.35, -0.8], -0.05, 0],
-+  [0.84, [0.36, 0.1, 1.08], [0.45, -0.5, -0.5], 0.05, 0],
-+  [1, to, dir, 0, 0],
-+]
++const reach = (az: number, z: number) =>
++  [0.46 * Math.cos(az), 0.46 * Math.sin(az) + 0.06, z] as const
++const point = (az: number, rise: number) => [Math.cos(az), Math.sin(az), rise] as const
++// 時刻は攻撃の開始からのtick。7から11までが攻撃判定の時間で、刃の左右の角度を判定に合わせる。
 +// 納めた剣を抜きながら、左腰から右へ払う。
-+const quick = (free: Vec): Key[] => [
-+  [0, free, scabbardAt.blade, 0, 0],
-+  [0.45, hilt, scabbardAt.blade, -0.45, -0.5],
-+  [0.78, [0.2, -0.27, 1.1], [-0.3, -0.75, -0.5], -0.6, -0.7],
-+  [1, ...side(-a, 1.08, -0.1), -0.55, -0.4],
++const quick = {
++  hand: (free: Vec): Row[] => [
++    [0, ...free],
++    [2.8, ...hilt],
++    [3.4, 0.1, -0.21, 0.99],
++    [5.4, 0.16, -0.32, 1.1],
++    [7, ...reach(-a, 1.06)],
++    [9, ...reach(0, 1.18)],
++    [11, ...reach(a, 1.3)],
++    [12.8, -0.04, 0.55, 1.42],
++    [15, -0.07, 0.55, 1.41],
++    [21, ...ready],
++  ],
++  blade: [
++    [0, ...scabbardAt.blade],
++    [3.4, ...scabbardAt.blade],
++    [5.4, -0.45, -0.8, -0.35],
++    [7, ...point(-a, -0.12)],
++    [9, ...point(0, 0.08)],
++    [11, ...point(a, 0.32)],
++    [12.8, -0.45, 0.78, 0.42],
++    [15, -0.5, 0.76, 0.4],
++    [21, ...low],
++  ] as Row[],
++  // ひねり、前への傾き、横への傾き、腰の前後、腰の沈み。腕より先に腰から動き始める。
++  body: [
++    [0, 0, 0, 0, 0, 0],
++    [2.8, -0.6, 0.16, -0.06, -0.06, 0.08],
++    [5.6, -0.95, 0.24, -0.1, -0.08, 0.14],
++    [8.2, 0, 0.14, 0, 0.12, 0.14],
++    [10.4, 0.85, 0.02, 0.12, 0.2, 0.12],
++    [12, 1, -0.02, 0.14, 0.2, 0.12],
++    [15, 0.9, -0.02, 0.12, 0.17, 0.1],
++    [21, 0, 0, 0, 0, 0],
++  ] as Row[],
++  shield: [
++    [0, 0, 0, 0],
++    [5.6, 0.14, -0.06, 0.02],
++    [10, -0.2, -0.14, 0.12],
++    [15, -0.2, -0.13, 0.12],
++    [21, 0, 0, 0],
++  ] as Row[],
++}
++// 右肩の後ろまで振りかぶり、右足を踏み込んで左下へ斬る。
++const cut = {
++  hand: (): Row[] => [
++    [0, ...ready],
++    [2.4, 0.04, 0.45, 1.28],
++    [4.8, -0.14, 0.32, 1.6],
++    [6.4, -0.2, 0.28, 1.63],
++    [7.9, 0.32, 0.36, 1.5],
++    [9.4, ...reach(-0.08, 1.2)],
++    [11, ...reach(-a, 0.92)],
++    [12.8, 0.1, -0.33, 0.8],
++    [15, 0.07, -0.34, 0.82],
++    [21, ...ready],
++  ],
++  blade: [
++    [0, ...low],
++    [2.4, 0.4, 0.35, 0.7],
++    [4.8, -0.5, 0.14, 0.75],
++    [6.4, -0.85, 0.08, 0.2],
++    [7.9, 0.62, 0.42, 0.62],
++    [9.4, ...point(-0.08, -0.02)],
++    [11, ...point(-a, -0.42)],
++    [12.8, -0.35, -0.8, -0.42],
++    [15, -0.42, -0.78, -0.38],
++    [21, ...low],
++  ] as Row[],
++  body: [
++    [0, 0, 0, 0, 0, 0],
++    [2.6, 0.5, -0.06, 0.04, -0.06, 0.03],
++    [5.9, 0.95, -0.18, 0.1, -0.13, 0.08],
++    [8.1, 0.05, 0.16, 0, 0.12, 0.12],
++    [10, -0.8, 0.44, -0.1, 0.24, 0.19],
++    [11.6, -1, 0.5, -0.12, 0.25, 0.2],
++    [15, -0.9, 0.44, -0.1, 0.22, 0.17],
++    [21, 0, 0, 0, 0, 0],
++  ] as Row[],
++  shield: [
++    [0, 0, 0, 0],
++    [5.5, 0.26, 0.03, 0.22],
++    [10, -0.24, -0.16, 0.14],
++    [15, -0.24, -0.16, 0.14],
++    [21, 0, 0, 0],
++  ] as Row[],
++}
++// 左足で床を押し、右足を大きく踏み込む。足の前後、上げる高さ、つま先の角度。
++const left: Row[] = [
++  [0, 0.13, 0, 0],
++  [2.6, 0.02, 0.02, 0],
++  [4, -0.02, 0, 0],
++  [7, -0.02, 0, 0.1],
++  [10, -0.02, 0.05, 0.75],
++  [15, -0.02, 0.05, 0.7],
++  [18, 0.05, 0.03, 0.2],
++  [21, 0.13, 0, 0],
 +]
-+const quickCut: Key[] = [
-+  [0, ...side(-a, 1.08, -0.1), -0.55, -0.4],
-+  [0.5, ...side(0, 1.16, 0.08), 0, 0.5],
-+  [1, ...side(a, 1.26, 0.3), 0.45, 1],
++const right: Row[] = [
++  [0, -0.05, 0, 0],
++  [3, -0.2, 0, 0],
++  [5.6, -0.24, 0, 0.25],
++  [7.6, 0.14, 0.15, -0.1],
++  [9.3, 0.55, 0, 0],
++  [15, 0.55, 0, 0],
++  [18, 0.2, 0.07, 0.1],
++  [21, -0.05, 0, 0],
 +]
-+const quickEnd: Key[] = [
-+  [0, ...side(a, 1.26, 0.3), 0.45, 1],
-+  [0.28, [0.06, 0.5, 1.36], [-0.15, 0.85, 0.5], 0.65, 1],
-+  [0.5, [0.05, 0.5, 1.36], [-0.17, 0.85, 0.5], 0.62, 0.9],
-+  [1, ready, low, 0, 0],
-+]
-+// 右肩の上へ振りかぶり、右足を踏み込んで左下へ斬る。
-+const raise = (from: Vec, dir: Vec): Key[] => [
-+  [0, from, dir, 0, 0],
-+  [0.45, [0.1, 0.42, 1.36], [0.25, 0.3, 0.9], 0.35, -0.6],
-+  [1, [-0.08, 0.3, 1.6], [-0.62, 0.12, 0.6], 0.6, -1],
-+]
-+const cut: Key[] = [
-+  [0, [-0.08, 0.3, 1.6], [-0.62, 0.12, 0.6], 0.6, -1],
-+  [0.22, [0.32, 0.36, 1.5], [0.62, 0.42, 0.62], 0.35, -0.1],
-+  [0.6, ...side(-0.08, 1.2, -0.02), -0.12, 0.7],
-+  [1, ...side(-a, 0.94, -0.42), -0.5, 1],
-+]
-+const cutEnd: Key[] = [
-+  [0, ...side(-a, 0.94, -0.42), -0.5, 1],
-+  [0.28, [0.14, -0.26, 0.86], [-0.1, -0.8, -0.5], -0.65, 1],
-+  [0.5, [0.14, -0.26, 0.87], [-0.08, -0.8, -0.48], -0.62, 0.92],
-+  [1, ready, low, 0, 0],
-+]
++const triple = (v: number[]) => [v[0]!, v[1]!, v[2]!] as const
 +
 +// drawn は抜いた度合い。0で鞘の中、1で手の中。
 +export function fence(p: Player, free: Vec, drawn: number, alpha: number): Stroke {
 +  const swing = p.combat?.swing
-+  const base = { weight: 0, sheathed: false }
-+  if (swing && (p.windup || swing.elapsed < swing.duration || p.cooldown)) {
-+    const quickly = !!swing.draw
-+    if (p.windup) {
-+      const t = clamp((7 - p.windup + alpha) / 7)
-+      return {
-+        ...base,
-+        ...along(quickly ? quick(free) : raise(ready, low), t),
-+        weight: clamp(t * 2.5),
-+        sheathed: quickly && t < 0.5,
-+      }
-+    }
-+    const path = quickly ? quickCut : cut
-+    const recovering = swing.elapsed >= swing.duration && (p.cooldown ?? 0) <= 10
-+    if (!recovering) {
-+      const t = clamp((swing.elapsed - 1 + alpha) / swing.duration)
-+      return { ...base, ...along(path, t), weight: 1 }
-+    }
-+    const t = clamp((10 - (p.cooldown ?? 0) + alpha) / 10)
++  if (swing && (p.windup || p.cooldown)) {
++    const t = p.windup
++      ? 7 - p.windup + alpha
++      : (p.cooldown ?? 0) > 10
++        ? 6 + swing.elapsed + alpha
++        : 21 - (p.cooldown ?? 0) + alpha
++    const path = swing.draw ? quick : cut
++    const [turn, lean, side, ahead, dip] = curve(path.body, t)
 +    return {
-+      ...base,
-+      ...along(quickly ? quickEnd : cutEnd, t),
-+      weight: 1 - clamp((t - 0.45) / 0.55),
++      hand: vec(curve(path.hand(free), t)),
++      blade: unit(vec(curve(path.blade, t))),
++      sheathed: !!swing.draw && t < 3.4,
++      body: {
++        weight: clamp(Math.min(t / 2.5, (21 - t) / 4)),
++        turn: turn!,
++        lean: lean!,
++        side: side!,
++        ahead: ahead!,
++        dip: dip!,
++        left: triple(curve(left, t)),
++        right: triple(curve(right, t)),
++        shield: vec(curve(path.shield, t)),
++      },
 +    }
 +  }
 +  const to = p.guard ? guarded : ready
 +  const dir = p.guard ? high : low
-+  if (drawn >= 1) return { ...base, hand: to, blade: dir, turn: 0, shift: 0 }
-+  return { ...base, ...along(drawing(free, to, dir), drawn), sheathed: drawn < 0.45 }
++  if (drawn >= 1) return { hand: to, blade: dir, sheathed: false }
++  const hand: Row[] = [
++    [0, ...free],
++    [0.42, ...hilt],
++    [0.66, 0.3, -0.16, 1.2],
++    [0.84, 0.36, 0.1, 1.08],
++    [1, ...to],
++  ]
++  const blade: Row[] = [
++    [0, ...scabbardAt.blade],
++    [0.42, ...scabbardAt.blade],
++    [0.66, -0.25, -0.35, -0.8],
++    [0.84, 0.45, -0.5, -0.5],
++    [1, ...dir],
++  ]
++  return {
++    hand: vec(curve(hand, drawn)),
++    blade: unit(vec(curve(blade, drawn))),
++    sheathed: drawn < 0.45,
++  }
 +}
++
 +export const scabbard = () =>
 +  once('trial-scabbard', () =>
 +    sculpt(
@@ -502,7 +604,7 @@ index 0000000..093a558
 +    ),
 +  )
 diff --git a/src/view/figures.ts b/src/view/figures.ts
-index fb95261..80909c4 100644
+index fb95261..9f26ad7 100644
 --- a/src/view/figures.ts
 +++ b/src/view/figures.ts
 @@ -1,3 +1,7 @@
@@ -609,7 +711,7 @@ index fb95261..80909c4 100644
    const tool = rider ? undefined : held(p, g, a, pose, pitch)
    const side = rider ? undefined : offhand(p, g, a, pose)
    if (tool && !('load' in tool && tool.load) && !human && a.windup)
-@@ -884,6 +941,60 @@ export function figure(
+@@ -884,8 +941,67 @@ export function figure(
      pose.spine = [pose.spine[0] - 0.4 * s.hurt, pose.spine[1] + 0.2 * s.hurt, pose.spine[2]]
      pose.neck = [pose.neck[0] + 0.5 * s.hurt, pose.neck[1], pose.neck[2]]
    }
@@ -624,36 +726,41 @@ index fb95261..80909c4 100644
 +      pose.hands[1] = [blow.hand[0], blow.hand[1], blow.hand[2] - drop + lift]
 +      pose.grip[1] = !blow.sheathed || s.bare > 0.3
 +      pose.elbows[1] = [-0.5, 0.9, -0.7]
-+      // 腰、背の順にひねり、後ろの脚から前の脚へ体重を移す。
-+      const { turn, weight } = blow
-+      const { shift } = blow
-+      pose.hips = [pose.hips[0] + 0.1 * shift, pose.hips[1], pose.hips[2] - 0.045 * Math.abs(shift)]
-+      pose.hipTurn = [pose.hipTurn[0] + 0.07 * shift, pose.hipTurn[1], pose.hipTurn[2] + turn * 0.4]
-+      pose.spine = [pose.spine[0] + 0.17 * shift, pose.spine[1], pose.spine[2] + turn * 0.55]
-+      pose.neck = [pose.neck[0] - 0.12 * shift, 0, pose.neck[2] - turn * 0.8]
-+      pose.hands[0] = [
-+        pose.hands[0][0] - 0.1 * shift,
-+        pose.hands[0][1] - 0.05 * Math.abs(shift),
-+        pose.hands[0][2] + 0.05 * Math.abs(shift),
-+      ]
-+      if (!a.moving && !a.crouch && weight) {
-+        // 左足を軸に残し、右足だけを後ろから前へ踏み込む。
-+        const step = clamp((shift + 1) / 2)
-+        pose.feet = [
-+          blend([0.13, -0.13, pose.feet[0][2]], [0.06, -0.13, pose.feet[0][2]], weight),
-+          blend(
-+            [-0.05, 0.09, pose.feet[1][2]],
-+            [-0.2 + 0.52 * step, 0.12, pose.feet[1][2] + 0.09 * Math.sin(Math.PI * step)],
-+            weight,
-+          ),
-+        ]
-+        pose.toes = [0.4 * step * weight, pose.toes[1]]
++      const { body } = blow
++      if (body) {
++        // 腰、背の順にひねり、後ろの脚から前の脚へ体重を移す。顔は相手へ向けたままにする。
++        const { turn, side, ahead, weight } = body
++        const lean = body.lean * (a.crouch ? 0.5 : 1)
++        const dip = body.dip * (a.crouch ? 0.35 : a.moving ? 0.6 : 1)
++        pose.hips = add(pose.hips, [ahead, 0, -dip])
++        // 体をひねっても、傾きは相手の方向へ保つ。
++        const [low, high] = [turn * 0.45, turn * 1.05]
++        pose.hipTurn = add(pose.hipTurn, [
++          lean * 0.3 * Math.cos(low),
++          side * 0.4 - lean * 0.3 * Math.sin(low),
++          low,
++        ])
++        pose.spine = add(pose.spine, [
++          lean * 0.75 * Math.cos(high),
++          side * 0.7 - lean * 0.75 * Math.sin(high),
++          high - low,
++        ])
++        pose.neck = add(pose.neck, [-lean * 0.7, -side * 0.6, -turn * 0.85])
++        pose.hands[0] = add(pose.hands[0], body.shield)
++        if (!a.moving && !a.crouch) {
++          const [z, w] = [pose.feet[0][2], pose.feet[1][2]]
++          pose.feet = [
++            blend([0.13, -0.13, z], [body.left[0], -0.14, z + body.left[1]], weight),
++            blend([-0.05, 0.09, w], [body.right[0], 0.13, w + body.right[1]], weight),
++          ]
++          pose.toes = [body.left[2] * weight, body.right[2] * weight]
++        }
 +      }
 +    }
 +    // 左の肘を外と後ろへ引き、腕と胴の間を空ける。
 +    pose.hands[0] = [pose.hands[0][0], pose.hands[0][1] - 0.05, pose.hands[0][2] + 0.03]
 +    pose.elbows[0] = [-0.9, -1.2, -0.1]
-+    const still = 1 - (blow?.weight ?? 0)
++    const still = 1 - (blow?.body?.weight ?? 0)
 +    if (still && !a.moving && !a.crouch) {
 +      // 片脚に重みを乗せ、反対の脚を前へ流して立つ。
 +      pose.hips = [pose.hips[0], pose.hips[1] + 0.035 * still, pose.hips[2] - 0.012 * still]
@@ -668,9 +775,12 @@ index fb95261..80909c4 100644
 +    }
 +  }
    const root = frame(x, y, base, heading, 0, 0, size)
-   const placed = assemble(p, look.build, dress, root, pose)
+-  const placed = assemble(p, look.build, dress, root, pose)
++  const placed = assemble(p, look.build, dress, root, pose, undefined, s)
    look.extras?.(p, placed, dress, a, s)
-@@ -894,7 +1005,8 @@ export function figure(
+   if (marked) numberCloth(p, placed, dress)
+   if (giant)
+@@ -894,7 +1010,8 @@ export function figure(
        pointing(at(placed.hands[1], [0.012, 0, -0.05]), lateral(root, haul), [0, 0, 1], size),
        dress,
      )
@@ -680,7 +790,7 @@ index fb95261..80909c4 100644
    if (side) {
      const { off, raised } = side
      const hand = at(placed.hands[0], [0.012, 0, -0.05])
-@@ -925,7 +1037,7 @@ export function figure(
+@@ -925,7 +1042,7 @@ export function figure(
        else p.rod(hand[0], hand[1], z + 0.02, 0, 0, 0.05 + off.wear * 0.04, 0.045, 0xb9a878)
      } else if (off.item === 'shield' || off.item === 'buckler')
        p.volumes.put(
@@ -689,7 +799,7 @@ index fb95261..80909c4 100644
          chain(frame(...hand, heading, 0, 0, size), frame(0, 0, 0, raised ? -0.1 : -1.0)),
        )
    }
-@@ -950,10 +1062,44 @@ function between(a: Pose, b: Pose, t: number): Pose {
+@@ -950,10 +1067,44 @@ function between(a: Pose, b: Pose, t: number): Pose {
    }
  }
  
@@ -735,7 +845,7 @@ index fb95261..80909c4 100644
      p.volumes.put(
        packModel(big),
        chain(placed.torso, big ? frame(-0.1, 0, -0.03) : frame(-0.07, -0.13, -0.16)),
-@@ -964,7 +1110,7 @@ function carryOnBack(p: Paint, a: Player, placed: Placed, nocked: boolean) {
+@@ -964,7 +1115,7 @@ function carryOnBack(p: Paint, a: Player, placed: Placed, nocked: boolean) {
      const id = back.item
      if (id === 'shield' || id === 'buckler')
        p.volumes.put(
@@ -746,10 +856,10 @@ index fb95261..80909c4 100644
      else if (id === 'bow' || id === 'longbow') {
 diff --git a/src/view/knight.ts b/src/view/knight.ts
 new file mode 100644
-index 0000000..376ada9
+index 0000000..b0e3dd0
 --- /dev/null
 +++ b/src/view/knight.ts
-@@ -0,0 +1,481 @@
+@@ -0,0 +1,522 @@
 +import { flesh, grain, hair, joints, tint, type Build } from './anatomy'
 +import {
 +  ball,
@@ -767,7 +877,8 @@ index 0000000..376ada9
 +  type Layer,
 +} from './sculpt'
 +import { once } from './carvings'
-+import { chain, frame, type Frame, type Vec } from './rig'
++import { at, chain, frame, type Frame, type Vec } from './rig'
++import { trail, type Bob } from './sway'
 +import type { Volume } from './volume'
 +
 +// 聖堂騎士の試作。78 短い髪、79 結い髪、80 兜、81 結い髪で目に点を置く。
@@ -987,6 +1098,8 @@ index 0000000..376ada9
 +  skirt: Frame,
 +  legs: readonly (readonly [Vec, Vec])[],
 +  sway: number,
++  bobs: Record<string, Bob>,
++  dt: number,
 +) {
 +  const n = skirt[0]! ** 2 + skirt[1]! ** 2 + skirt[2]! ** 2
 +  const lean = (v: Vec) => {
@@ -1006,9 +1119,17 @@ index 0000000..376ada9
 +    fore = Math.max(fore, lean(knee) - (i ? 0.3 : 0.18))
 +    back = Math.max(back, -lean(knee) - 0.24, -lean(calf) - 0.2)
 +  }
++  // 遅れて揺れる布が脚の中へ入らないよう、揺れは脚で決まる角度より外側にだけ足す。
++  const hang = (key: string, from: Vec, to: Vec, pitch: number) => {
++    const out = chain(skirt, frame(0, 0, 0, 0, pitch))
++    const swung = trail(bobs, key, out, from, to, dt, 150, 9, 0.75)
++    const [tip, was] = [at(swung, to), at(out, to)]
++    const forward = (tip[0] - was[0]) * skirt[0]! + (tip[1] - was[1]) * skirt[1]!
++    return forward * from[0] >= -0.012 ? swung : out
++  }
 +  return [
-+    [apron(b), chain(skirt, frame(0, 0, 0, 0, -Math.min(1.9, fore)))],
-+    [train(b), chain(skirt, frame(0, 0, 0, 0, Math.min(1.5, back + sway)))],
++    [apron(b), hang('apron', [0.14, -0.04, 0], [0.16, -0.04, -0.4], -Math.min(1.9, fore))],
++    [train(b), hang('train', [-0.12, 0, 0], [-0.16, 0, -0.6], Math.min(1.5, back + sway))],
 +  ] as const
 +}
 +
@@ -1155,9 +1276,42 @@ index 0000000..376ada9
 +  )
 +}
 +
++const silver: Ink = (x, y, z) =>
++  hair(Math.sin(Math.atan2(y, x + 0.02) * 13 + z * 9) > 0.35 ? 0.68 : z > 0.24 ? 1.1 : 0.92)
++// 結った髪は、頭の動きに遅れて揺れるよう、頭と別の2つの部品にする。
++const root: Vec = [-0.125, -0.02, 0.24],
++  bend: Vec = [-0.215, -0.08, 0.1],
++  end: Vec = [-0.23, -0.18, -0.4]
++const lock = (lower: boolean) =>
++  once('knight-lock' + lower, () =>
++    sculpt(
++      grain,
++      [-0.33, -0.25, -0.44],
++      [-0.05, 0.06, 0.32],
++      [
++        {
++          field: lower
++            ? join(
++                0.02,
++                limb(...bend, -0.25, -0.14, -0.13, 0.06, 0.046),
++                limb(-0.25, -0.14, -0.13, ...end, 0.046, 0.012),
++              )
++            : limb(...root, ...bend, 0.05, 0.06),
++          ink: silver,
++        },
++      ],
++    ),
++  )
++export function tail(b: Build, head: Frame, bobs: Record<string, Bob>, dt: number) {
++  if (b.seed !== 79 && b.seed !== 81) return []
++  const upper = trail(bobs, 'upper', head, root, bend, dt, 420, 16, 0.6)
++  const lower = trail(bobs, 'lower', upper, bend, end, dt, 130, 7, 1.25)
++  return [
++    [lock(false), upper],
++    [lock(true), lower],
++  ] as const
++}
 +export function crown(b: Build, skull: Field): Layer[] {
-+  const silver: Ink = (x, y, z) =>
-+    hair(Math.sin(Math.atan2(y, x + 0.02) * 13 + z * 9) > 0.35 ? 0.68 : z > 0.24 ? 1.1 : 0.92)
 +  const cap: Layer = {
 +    field: within(swell(skull, 0.021), (x, _y, z) =>
 +      Math.max(0.1 - z, (x - 0.072) * 0.9 - (z - 0.243) * 1.6),
@@ -1171,9 +1325,6 @@ index 0000000..376ada9
 +        field: join(
 +          0.02,
 +          limb(-0.075, 0, 0.235, -0.125, -0.02, 0.24, 0.036, 0.042),
-+          limb(-0.125, -0.02, 0.24, -0.215, -0.08, 0.1, 0.05, 0.06),
-+          limb(-0.215, -0.08, 0.1, -0.25, -0.14, -0.13, 0.06, 0.046),
-+          limb(-0.25, -0.14, -0.13, -0.23, -0.18, -0.4, 0.046, 0.012),
 +          limb(0.066, 0.06, 0.25, 0.075, 0.078, 0.05, 0.02, 0.011),
 +          limb(0.066, -0.06, 0.25, 0.075, -0.078, 0.08, 0.02, 0.011),
 +        ),
@@ -1232,15 +1383,16 @@ index 0000000..376ada9
 +  ]
 +}
 diff --git a/src/view/people.ts b/src/view/people.ts
-index 2358db6..cae9d54 100644
+index 2358db6..4100646 100644
 --- a/src/view/people.ts
 +++ b/src/view/people.ts
-@@ -1,3 +1,4 @@
-+import { drapes, knightly, stature } from './knight'
+@@ -1,3 +1,5 @@
++import { drapes, knightly, stature, tail } from './knight'
++import type { Bob } from './sway'
  import { height } from '../world/elevation'
  import type { Actor, Game, Player } from '../game/model'
  import { parts, joints, type Build } from './anatomy'
-@@ -44,6 +45,7 @@ export const stand = (): Pose => ({
+@@ -44,6 +46,7 @@ export const stand = (): Pose => ({
  
  export type Placed = {
    root: Frame
@@ -1248,7 +1400,15 @@ index 2358db6..cae9d54 100644
    torso: Frame
    hands: [Frame, Frame]
    head: Frame
-@@ -70,6 +72,7 @@ export function assemble(
+@@ -57,6 +60,7 @@ export function assemble(
+   root: Frame,
+   pose: Pose,
+   helm?: Frame,
++  s?: Puppet,
+ ): Placed {
+   const body = parts(build)
+   const hips = chain(root, frame(...pose.hips, pose.hipTurn[2], pose.hipTurn[0], pose.hipTurn[1]))
+@@ -70,6 +74,7 @@ export function assemble(
    const ahead = dir([1, 0, 0])
    const out: Placed = {
      root,
@@ -1256,11 +1416,13 @@ index 2358db6..cae9d54 100644
      torso,
      hands: [root, root],
      head:
-@@ -80,16 +83,18 @@ export function assemble(
+@@ -80,16 +85,20 @@ export function assemble(
        ),
    }
    const put = (v: Parameters<typeof p.volumes.put>[0], m: Frame) => p.volumes.put(v, m, dress)
 +  const legs: [Vec, Vec][] = []
++  const bobs = s?.bobs ?? {},
++    dt = s?.dt ?? 0
    for (const side of [0, 1] as const) {
      const s = side ? 1 : -1
      const hip = at(hips, [0, 0.083 * s * build.hip, 0])
@@ -1277,7 +1439,7 @@ index 2358db6..cae9d54 100644
      put(body.thigh, bone(hip, knee, ahead, size))
      put(body.shin, bone(knee, ankle, ahead, size))
      const heel = chain(root, frame(0, 0, 0, 0.1 * s, pose.toes[side]))
-@@ -98,9 +103,12 @@ export function assemble(
+@@ -98,9 +107,15 @@ export function assemble(
      heel[11] = ankle[2]
      put(body.foot, heel)
    }
@@ -1285,27 +1447,33 @@ index 2358db6..cae9d54 100644
 +  const skirt = chain(hips, frame(0, 0, 0, 0, pose.skirt - pose.hipTurn[0] * 0.6))
 +  put(body.skirt, skirt)
 +  if (knightly(build))
-+    for (const [v, m] of drapes(build, skirt, legs, Math.min(0.12, pose.skirt * 3))) put(v, m)
++    for (const [v, m] of drapes(build, skirt, legs, Math.min(0.12, pose.skirt * 3), bobs, dt))
++      put(v, m)
    put(body.torso, torso)
 -  put(body.head, out.head)
-+  put(body.head, knightly(build) ? chain(out.head, frame(0, 0, 0, 0, 0, 0, 0.97)) : out.head)
++  const head = knightly(build) ? chain(out.head, frame(0, 0, 0, 0, 0, 0, 0.97)) : out.head
++  put(body.head, head)
++  for (const [v, m] of tail(build, head, bobs, dt)) put(v, m)
    for (const side of [0, 1] as const) {
      const s = side ? 1 : -1
      const shoulder = at(torso, [
-@@ -178,6 +186,8 @@ export type Puppet = {
+@@ -178,6 +193,10 @@ export type Puppet = {
    look: number
    // 歩行中かどうかの滑らかな値と、攻撃姿勢への入り具合。
    go: number
 +  // 剣を抜いた度合い。0で鞘の中、1で手の中。
 +  bare: number
++  // 遅れて揺れる髪と布の先。
++  bobs: Record<string, Bob>
    strike: number
    hurt: number
    turn: number
-@@ -206,6 +216,7 @@ export function puppet(
+@@ -206,6 +225,8 @@ export function puppet(
        look: 0,
        go: a.moving ? 1 : 0,
        strike: 0,
 +      bare: 0,
++      bobs: {},
        hurt: 0,
        turn: 0,
        fell: a.hp > 0 ? NaN : -Infinity,
@@ -1328,6 +1496,80 @@ index db2274a..e9c50dc 100644
   }
   vec3 c=tile.rgb*lit+spark;
   float air=1.-exp(-r*fog);
+diff --git a/src/view/sway.ts b/src/view/sway.ts
+new file mode 100644
+index 0000000..2b619e1
+--- /dev/null
++++ b/src/view/sway.ts
+@@ -0,0 +1,68 @@
++import { at, type Frame, type Vec } from './rig'
++
++// 髪や布の先を、付け根の動きに遅れて付いてくる重りとして動かす。表示だけに使う。
++export type Bob = { p: Vec; v: Vec }
++const sub = (a: Vec, b: Vec): Vec => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
++const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
++const cross = (a: Vec, b: Vec): Vec => [
++  a[1] * b[2] - a[2] * b[1],
++  a[2] * b[0] - a[0] * b[2],
++  a[0] * b[1] - a[1] * b[0],
++]
++
++// m の中の根元 from と先 to を結ぶ部品を、遅れの分だけ根元の周りに回した行列を返す。
++export function trail(
++  bobs: Record<string, Bob>,
++  key: string,
++  m: Frame,
++  from: Vec,
++  to: Vec,
++  dt: number,
++  pull: number,
++  drag: number,
++  most: number,
++): Frame {
++  const root = at(m, from),
++    rest = at(m, to)
++  const arm = sub(rest, root),
++    length = Math.hypot(...arm)
++  let b = bobs[key]
++  if (!b || Math.hypot(...sub(b.p, rest)) > 1.5) b = bobs[key] = { p: rest, v: [0, 0, 0] }
++  const n = Math.ceil(dt / 0.006)
++  for (let i = 0; i < n; i++) {
++    const h = dt / n
++    const v = b.v.map((w, j) => w + ((rest[j]! - b.p[j]!) * pull - w * drag) * h) as unknown as Vec
++    b.v = v
++    b.p = [b.p[0] + v[0] * h, b.p[1] + v[1] * h, b.p[2] + v[2] * h]
++  }
++  const u: Vec = [arm[0] / length, arm[1] / length, arm[2] / length]
++  let d = sub(b.p, root)
++  const far = Math.hypot(...d) || 1
++  d = [d[0] / far, d[1] / far, d[2] / far]
++  let axis = cross(u, d)
++  const sine = Math.hypot(...axis)
++  if (sine < 1e-5) return m
++  axis = [axis[0] / sine, axis[1] / sine, axis[2] / sine]
++  const angle = Math.min(most, Math.atan2(sine, dot(u, d)))
++  const c = Math.cos(angle),
++    s = Math.sin(angle)
++  const turn = (v: Vec): Vec => {
++    const w = cross(axis, v),
++      k = dot(axis, v) * (1 - c)
++    return [
++      v[0] * c + w[0] * s + axis[0] * k,
++      v[1] * c + w[1] * s + axis[1] * k,
++      v[2] * c + w[2] * s + axis[2] * k,
++    ]
++  }
++  const column = (i: number): Vec => [m[i]!, m[i + 1]!, m[i + 2]!]
++  const o = turn(sub(column(9), root))
++  return [
++    ...turn(column(0)),
++    ...turn(column(3)),
++    ...turn(column(6)),
++    root[0] + o[0],
++    root[1] + o[1],
++    root[2] + o[2],
++  ]
++}
 diff --git a/src/view/trial.ts b/src/view/trial.ts
 new file mode 100644
 index 0000000..2a68610
@@ -1478,9 +1720,42 @@ index a7edfbf..8a63597 100644
      expect(smoke?.z).toBeCloseTo(z)
      draw()
      expect(paint.used).toBe(0)
+diff --git a/tests/sway.test.ts b/tests/sway.test.ts
+new file mode 100644
+index 0000000..42f7476
+--- /dev/null
++++ b/tests/sway.test.ts
+@@ -0,0 +1,27 @@
++import { expect, test } from 'vitest'
++import { at, frame, type Vec } from '../src/view/rig'
++import { trail, type Bob } from '../src/view/sway'
++
++const from: Vec = [0, 0, 0],
++  to: Vec = [0, 0, -0.5]
++const swing = (bobs: Record<string, Bob>, x: number, dt: number) =>
++  at(trail(bobs, 'a', frame(x, 0, 1), from, to, dt, 130, 7, 1.2), to)
++
++test('髪や布の先は動き出しで遅れ、長さを保ち、止まれば元の位置へ戻る', () => {
++  const bobs = {}
++  expect(swing(bobs, 0, 0)).toEqual([0, 0, 0.5])
++  let x = 0
++  for (let i = 0; i < 10; i++) swing(bobs, (x += 0.05), 1 / 60)
++  const tip = swing(bobs, x, 0)
++  expect(tip[0]).toBeLessThan(x - 0.05)
++  expect(Math.hypot(tip[0] - x, tip[1], tip[2] - 1)).toBeCloseTo(0.5)
++  expect(swing(bobs, x, 0)).toEqual(tip)
++  for (let i = 0; i < 180; i++) swing(bobs, x, 1 / 60)
++  expect(swing(bobs, x, 0)[0]).toBeCloseTo(x, 2)
++})
++
++test('離れた場所へ移ったときは、髪や布を引きずらない', () => {
++  const bobs = {}
++  swing(bobs, 0, 1 / 60)
++  expect(swing(bobs, 40, 1 / 60)[0]).toBeCloseTo(40, 2)
++})
 diff --git a/tests/swordplay.test.ts b/tests/swordplay.test.ts
 new file mode 100644
-index 0000000..057989c
+index 0000000..195f406
 --- /dev/null
 +++ b/tests/swordplay.test.ts
 @@ -0,0 +1,69 @@
@@ -1508,7 +1783,7 @@ index 0000000..057989c
 +  while (g.player.cooldown) {
 +    const s = g.player.combat?.swing
 +    if (!g.player.windup && s && tips.length < s.duration) {
-+      const { hand, blade } = fence(g.player, [0, 0.3, 0.9], 1, 1)
++      const { hand, blade } = fence(g.player, [0, 0.3, 0.9], 1, 0.5)
 +      tips.push(hand[1] + blade[1])
 +    }
 +    tick()
