@@ -1,4 +1,4 @@
-import { label } from './catalog'
+import { bagPlace, label } from './catalog'
 import { condition } from './wording'
 import { notify, type Game, type Stack } from './model'
 
@@ -34,7 +34,7 @@ export function toolLabel(g: Game, tool: Stack) {
       ? '右手'
       : tool.slot === 'back'
         ? '背'
-        : '袋' + (g.player.items.filter((s) => !s.slot).findIndex((s) => s.id === tool.id) + 1)
+        : bagPlace(g.player.items.filter((s) => !s.slot).findIndex((s) => s.id === tool.id) + 1)
   const state = condition(tool)
   return label(tool.item) + '（' + place + (state && '・' + state) + '）'
 }

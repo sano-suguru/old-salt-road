@@ -81,7 +81,7 @@ test('木製ドアを先に壊してから別の戸に建て替える。補強�
   expect(read(g).name).toContain('閉まっている')
   expect(picture(g)).not.toEqual(broken)
   g.player.items.push(stack('other', 'plank'))
-  alter(g, b, '板と釘2で塞ぐ')
+  alter(g, b, '塞ぐ　板×1・釘×2')
   expect(read(g).name).toContain('補強板')
   read(g).start()
   expect(g.notice).toContain('補強板')

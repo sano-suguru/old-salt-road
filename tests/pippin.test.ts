@@ -4,10 +4,8 @@ import { cosB, sinB } from '../src/view/projection'
 import { start } from './journey'
 import { Paint } from '../src/view/paint'
 import { prop, prune } from '../src/view/props'
+import { stride } from '../src/view/volume'
 import { valley518 } from './sharedValley'
-
-// 実の色。夏の実とそれ以外。
-const red = new Set([0x8d3b21, 0x8a231b])
 
 test('六地域48本。枝を透かしても左右に実が残り、熟す前後で同じ木に戻る', () => {
   const g = start(valley518(), 518, '従士')
@@ -33,20 +31,25 @@ test('六地域48本。枝を透かしても左右に実が残り、熟す前後
       const near = show(true)
       expect(near.length).toBeLessThan(far.length)
       const sides = new Set<number>()
-      for (let i = 0; i < near.length; i += 28) {
-        if (!red.has(near[i + 4]!)) continue
-        const dx = (near[i]! + near[i + 7]!) / 2 - b.x
-        const dy = (near[i + 1]! + near[i + 8]!) / 2 - b.y
-        sides.add(Math.sign(dx * p.cos - dy * p.sin))
+      // 実は断面で置く。行列の後ろの列が原点を含むため、枢軸の分を戻して左右を見る。
+      for (let i = 0; i < p.volumes.count; i++) {
+        const [mx, my] = [0, 4].map((at) => {
+          const row = p.volumes.data.subarray(i * stride + at)
+          const pivot = p.volumes.models[i]!.pivot
+          return row[0]! * pivot[0] + row[1]! * pivot[1] + row[2]! * pivot[2] + row[3]!
+        })
+        sides.add(Math.sign((mx! - b.x) * p.cos - (my! - b.y) * p.sin))
       }
       expect(sides, b.id).toEqual(new Set([-1, 1]))
       b.ready = g.time + 1
       const empty = show(true)
-      expect(empty.some((v) => red.has(v))).toBe(false)
+      expect(p.volumes.count).toBe(0)
       expect(empty.slice(0, 10 * 28)).toEqual(near.slice(0, 10 * 28))
-      expect(show(false).length).toBeLessThan(ripe.length)
-      b.ready = g.time
       expect(show(false)).toEqual(ripe)
+      expect(p.volumes.count).toBe(0)
+      b.ready = g.time
+      show(false)
+      expect(p.volumes.count).toBeGreaterThan(4)
       delete b.ready
       expect(prune(p, { x: b.x + p.sin * 0.7, y: b.y + p.cos * 0.7 }, b)).toBe(true)
       expect(prune(p, { x: b.x + p.sin * 2, y: b.y + p.cos * 2 }, b)).toBe(false)

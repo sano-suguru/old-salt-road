@@ -232,7 +232,7 @@ test('起動時の容量不足でも前の記録を書き出せる', async ({ pa
   const available = page.getByRole('article')
   await expect(available).toHaveCount(1)
   await expect(available).toContainText(stamp)
-  await expect(available).toContainText('種 518')
+  await expect(available).toContainText('シード 518')
   await page.screenshot({ path: info.outputPath('readonly.png') })
   const output = page.waitForEvent('download')
   await page.getByRole('button', { name: '書き出す' }).click()

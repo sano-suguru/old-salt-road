@@ -343,7 +343,7 @@ it('移動、試着、手仕事の見積りで通番や通知を変更しない�
   materials.hp = 0
   craft.start()
   expect(work(g)).toBeUndefined()
-  expect(g.notice).toContain('枝があと1')
+  expect(g.notice).toContain('枝（あと1）が足りない')
 })
 
 it('500回荷を置いて拾い直しても空袋や格子の登録は増えず、消えた袋に預け直せない', () => {

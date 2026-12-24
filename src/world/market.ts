@@ -260,6 +260,74 @@ function restore(g: Land, a: Actor) {
   }
   throw new InvalidLayout('予備の道端がない ' + a.id)
 }
+// 集落の井戸に、水をくむ順番を待つ死者を並べる。道を歩くだけでは気づかれない所へ列を伸ばす。
+function queues(g: Land, seed: number, idle: Actor[], crowd: Actor[], facilities: Group[]) {
+  const placed: Actor[] = []
+  const roads = g.roads.filter((r) => r.cart).map((r) => line(r.points))
+  const settled = g.actors.filter((a) => !a.floor && !idle.includes(a) && a.name !== '兎')
+  for (const id of ['A', 'B', 'C', 'D', 'E', 'F']) {
+    const pool = idle.filter((a) => a.id.startsWith(id + '-') && !a.combat?.prone)
+    // 手の空いた死者で足りなければ、三人を残して作業場から移す。
+    const sites = facilities.filter((q) => q.members[0]!.id.startsWith(id + '-'))
+    const extra = sites.flatMap((q) => q.members.slice(3)).slice(0, Math.max(0, 4 - pool.length))
+    pool.push(...extra)
+    const busy = [...crowd, ...sites.flatMap((q) => q.members)].filter((a) => !pool.includes(a))
+    const wells = g.props.filter(
+      (b) => b.kind === 'well' && b.id.startsWith(id + '-') && distance(b, g.spawn) > 24,
+    )
+    for (const well of wells) {
+      if (pool.length < 3) break
+      const roll = (purpose: string, index = 0) =>
+        worldRoll(seed, {
+          version: yardVersion,
+          regionId: id,
+          placeId: well.id,
+          purpose,
+          index,
+        })
+      const first = Math.floor(roll('queue-way') * 16)
+      let best: Pos[] = []
+      for (let i = 0; i < 16 && best.length < 4; i++) {
+        const way = ((first + i) * Math.PI) / 8
+        const row: Pos[] = []
+        for (let j = 0; j < 4; j++) {
+          // 列は少しずつ曲がり、間も揃わない。
+          const bend = way + (roll('queue-bend') - 0.5) * 0.09 * j
+          const far = 1.75 + j * 1.45 + roll('queue-gap', j) * 0.2
+          const p = at(well.x + Math.cos(bend) * far, well.y + Math.sin(bend) * far)
+          if (
+            blocked(g, p, 0.45) ||
+            inside(g, p) ||
+            control(g, p) ||
+            barrier(g, p, well, 'look') ||
+            roads.some((r) => r.near(p, 4.5)) ||
+            busy.some((a) => distance(a, p) <= 18) ||
+            settled.some(
+              (a) => !pool.includes(a) && distance(a, p) < (a.id.includes('-dead') ? 1.4 : 14),
+            )
+          )
+            break
+          row.push(p)
+        }
+        if (row.length > best.length) best = row
+      }
+      if (best.length < 3) continue
+      for (const p of best.slice(0, pool.length)) {
+        const a = pool.reduce((near, v) => (distance(v, p) < distance(near, p) ? v : near))
+        pool.splice(pool.indexOf(a), 1)
+        Object.assign(a, p, {
+          home: pos(p),
+          angle: Math.atan2(well.y - p.y, well.x - p.x),
+          habit: 'queue',
+        })
+        placed.push(a)
+        for (const q of sites) q.members = q.members.filter((v) => v !== a)
+      }
+      break
+    }
+  }
+  return placed
+}
 export function yards(g: Land, seed: number, streets: Actor[], groups: Group[]) {
   const facilities: Group[] = []
   const assigned = new Set(groups.flatMap((q) => q.members))
@@ -332,7 +400,9 @@ export function yards(g: Land, seed: number, streets: Actor[], groups: Group[]) 
     }
     assign(g, choose(g, sites, pool.length), pool, facilities)
   }
-  const moved = new Set(facilities.flatMap((q) => q.members))
+  const working = new Set(facilities.flatMap((q) => q.members))
+  const idle = available.filter((a) => !working.has(a))
+  const moved = new Set([...working, ...queues(g, seed, idle, [...assigned], facilities)])
   for (const a of available) if (!moved.has(a) && (!a.combat?.prone || inside(g, a))) restore(g, a)
   return facilities
 }

@@ -317,6 +317,15 @@ function placeRegion(
       }),
     )
     rooms.push(room)
+    // 寝台のある襲われた家の半分は、家族が窓を内側から塞いで立てこもった。戸口は破られている。
+    if (
+      raid &&
+      draw(h.id, 'nailed') < 0.5 &&
+      land.props.some((b) => b.house === h.id && b.kind === 'bed')
+    )
+      for (const b of land.props)
+        if (b.house === h.id && b.kind === 'window')
+          Object.assign(b, { barred: true, reinforced: true, hp: 48 })
     if (area === 'D' && ['施療棟', '詰所', '農家', '納屋'].includes(name)) {
       const shelf =
         name === '施療棟'

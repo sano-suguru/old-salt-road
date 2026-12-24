@@ -118,3 +118,33 @@ it('松明の回転と移動で光は追従するが、地形を作り直さな�
 it('灯りと視線の行を分け、灯りの上限まで同じ配列に収める', () => {
   expect(new Occlusion().reach.length).toBe(rays * 4 * (lampLimit + 1))
 })
+
+it('地下室の壁龕は奥まで照らし、裏の縁で光を止める', () => {
+  const g = savedVillage()
+  const { x, y } = g.player
+  const wall = {
+    ...g.props[0]!,
+    id: 'x-cellar-1',
+    kind: 'stone' as const,
+    name: '石壁',
+    x,
+    y: y - 2,
+    w: 8,
+    h: 0.5,
+    hp: 1,
+  }
+  g.props = [wall]
+  const lights = new Float32Array([x, y, 1, 1]),
+    hues = new Float32Array([1, 1, 1, 7])
+  const mask = new Occlusion()
+  const reach = () => Math.min(...mask.reach.subarray(0, 4 * rays))
+  mask.update(g, lights, hues, 1, true)
+  expect(reach()).toBeCloseTo(2.15, 2)
+  // 壁の反対側からも、同じ厚みの奥で止める。
+  wall.y = y + 2
+  mask.update(g, lights, hues, 1, true)
+  expect(reach()).toBeCloseTo(2.15, 2)
+  wall.id = 'x-wall'
+  mask.update(g, lights, hues, 1, true)
+  expect(reach()).toBeCloseTo(1.75, 2)
+})

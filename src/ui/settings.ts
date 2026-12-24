@@ -150,7 +150,7 @@ export function options(back: () => void) {
     ['shake', '揺れ'],
     ['flash', '点滅'],
     ['blood', '血痕'],
-    ['toggle', '長押しを切替に'],
+    ['toggle', '長押しを使わない'],
     ['captions', '音の字幕'],
     ['ranges', '攻撃の範囲'],
     ['hints', '操作案内'],

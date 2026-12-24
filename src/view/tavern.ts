@@ -174,7 +174,7 @@ export function tap(p: Paint, x: number, y: number, condition: House['history'])
       )
   }
   const u = x + 0.36
-  p.ground(u, y, 0.941, 0.49, 0.51, dark, mat.ring)
+  p.ground(u, y, 0.941, 0.49, 0.51, dark, mat.hoop)
   if (condition !== 'intact') return
   p.box(u, y, 0.945, 0.67, 0.5, 0.094, beam)
   for (let j = -2; j <= 2; j++) {

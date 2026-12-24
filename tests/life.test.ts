@@ -352,7 +352,7 @@ test('手近な木箱や荷台から勝手に払わず、袋の空きや所有�
   cart.x--
   cart.items = [stack('cart-bread', 'bread')]
   const offer = () => actions(g, owner)[1]!
-  expect(offer().name).toContain('パンがあと1必要')
+  expect(offer().name).toContain('パン（あと1）が足りない')
   transfer(g, 'meal', box)
   const ready = offer()
   transfer(g, 'meal', null)

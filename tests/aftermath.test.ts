@@ -113,3 +113,20 @@ test('燭の丘の蝋燭と弔いの火は、傾斜の上でも地面から浮�
   }
   expect(Math.abs(flame(true) - flame(false))).toBeLessThan(0.35)
 })
+
+test('立てこもった家は窓を内側から塞ぎ、破られた戸口に板の残りを描く', () => {
+  const windows = (h: House) => land.props.filter((b) => b.house === h.id && b.kind === 'window')
+  const nailed = land.houses.filter((h) => windows(h).some((b) => b.reinforced))
+  expect(nailed.length).toBeGreaterThan(2)
+  for (const h of nailed) {
+    expect(h.history).toBe('raid')
+    expect(windows(h).every((b) => b.barred && b.reinforced && b.hp === 48)).toBe(true)
+    expect(land.props.some((b) => b.house === h.id && b.kind === 'bed')).toBe(true)
+    // 戸は破られているので、板を外さなくても中へ入れる。
+    const door = land.props.find((b) => b.house === h.id && b.kind === 'door')!
+    expect(door.hp).toBe(0)
+    const open = structuredClone(land.props.filter((b) => b.house === h.id))
+    for (const b of open) if (b.kind === 'window') b.reinforced = false
+    expect(traces(h).length).toBeGreaterThan(traces(h, open).length)
+  }
+})

@@ -96,7 +96,7 @@ function saint(face: Face, t: number, seed: number) {
   for (const u of [-0.1, 0.02, 0.12]) face(t + u, 0.8, 0.025, 0.6, tone(stone, 0.42))
   face(t, 1.38, 0.46, 0.24, tone(stone, 0.72))
   for (const s of sides) face(t + s * 0.1, 1.24, 0.09, 0.22, stone, 0, -s * 0.08)
-  face(t, 1.62, 0.42, 0.42, 0x6d5531, mat.ring)
+  face(t, 1.62, 0.42, 0.42, 0x6d5531, mat.hoop)
   face(t, 1.62, 0.2, 0.28, tone(stone, 1.12))
   for (let i = 0; i < 6; i++)
     face(
@@ -157,6 +157,46 @@ function tallies(face: Face, seed: number, count: number) {
       i % 3 ? 0x1d1916 : 0xa0947b,
       0,
       last ? 0.26 : 0.01,
+    )
+  }
+}
+
+// 窓を塞いだ板の余りを戸口にも打ち付けた跡。破られた板が枠に残り、床へ散る。
+function barricade(p: Paint, h: House, inside: readonly Prop[], seed: number) {
+  if (!inside.some((b) => b.kind === 'window' && b.reinforced)) return
+  const front = forward(h)
+  for (const b of inside) {
+    if (b.kind !== 'wall' || b.hp <= 0 || b.w < b.h) continue
+    const near = (b.y - h.y) * front > 0 && Math.abs(b.x - h.x) < 1.7
+    // 手前に低く切った壁では、切り口より下の一枚だけを見せる。
+    const low = (b.y - h.y) * p.cos >= 0
+    if (!near) continue
+    const face = facing(p, h, b)
+    const s = Math.sign(h.x - b.x)
+    for (let i = 0; i < (low ? 1 : 4); i++) {
+      const r = noise(seed + i, b.x)
+      const w = 0.5 + r * 0.34,
+        z = 0.2 + i * 0.47 + r * 0.1
+      const t = s * (b.w / 2 - w / 2 + 0.12 + noise(b.x, i) * 0.2)
+      face(t, z, w, 0.17, tone(oak, 0.8 + r * 0.5), mat.wood, (r - 0.5) * 0.12)
+      // 折れ口は白く、板の端に釘の頭が二つ並ぶ。
+      face(t + s * (w / 2), z + 0.03, 0.05, 0.11, 0x93805f, mat.wood)
+      for (const v of [0.035, 0.1]) face(t - s * (w / 2 - 0.09), z + v, 0.035, 0.035, iron)
+    }
+  }
+  for (let i = 0; i < 6; i++) {
+    const r = noise(i, seed + 5),
+      s = noise(seed + 5, i)
+    p.box(
+      h.x + (r - 0.5) * 1.7,
+      h.y + front * (h.h / 2 - 0.45 - s * 1.2),
+      0.08 + (i % 2) * 0.03,
+      0.4 + s * 0.5,
+      0.15,
+      0.04,
+      tone(oak, 0.75 + r * 0.45),
+      mat.wood,
+      (r - 0.5) * 2.6,
     )
   }
 }
@@ -282,6 +322,7 @@ export function aftermath(p: Paint, h: House, visible: readonly Prop[]) {
     return
   }
   if (h.history === 'raid') {
+    barricade(p, h, inside, seed)
     const [pool, ...rest] = spots(h, inside, 0.55, 5, seed)
     if (pool) {
       // 血溜まりから戸口へ、引きずった筋が続く。

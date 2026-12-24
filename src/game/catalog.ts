@@ -123,6 +123,8 @@ export function quickBinding(id: string) {
   if (!info) return undefined
   return id === 'flask' || info.slot ? 'id' : 'type'
 }
+// 持ち物一覧の上から数えた場所。
+export const bagPlace = (n: number) => '袋の' + n + '番目'
 export function label(id: string) {
   return id === 'water' ? '飲用水' : (catalog[id]?.name ?? id)
 }

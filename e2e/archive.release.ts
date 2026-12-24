@@ -71,7 +71,7 @@ test('製品版の3枠を使い、削除した旅を別ブラウザに取り込�
   await click(slot(page, 2), '削除')
   await expect(page.locator('#menu')).toContainText(/2\s+アルブルック村\s+一日目の夕方.*工兵/)
   await expect(page.locator('#menu')).toContainText('ひとつ前の保存分')
-  await expect(page.locator('#menu')).toContainText('種 518')
+  await expect(page.locator('#menu')).toContainText('シード 518')
   await page.screenshot({ path: info.outputPath('delete.png') })
   await click(page, '戻る')
   await click(slot(page, 2), '削除')
@@ -197,7 +197,7 @@ test('最新世代を読めない時、前の世代を書き出して枠の一�
   // 書き出しても元の枠はそのまま残り、再開する場合だけ「開く」を提示する。
   await click(first, '読み込む')
   await expect(previous).toHaveText('前の世代を開く')
-  await expect(menu.getByRole('heading')).toContainText('保存枠 1　種')
+  await expect(menu.getByRole('heading')).toContainText('保存枠 1　シード')
   await page.keyboard.press('Escape')
   await expect(first).toBeVisible()
   await page.keyboard.press('Escape')

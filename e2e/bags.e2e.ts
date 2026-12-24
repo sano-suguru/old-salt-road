@@ -74,6 +74,8 @@ test('表示125％で施療の備蓄を分けて取る。包帯を登録し、�
   await expect(panel).toHaveCount(0)
   await page.clock.fastForward(40)
   await expect(page.locator('#progress')).toContainText('布×3')
+  await expect(page.locator('#notice')).not.toContainText('布×3')
+  await page.screenshot({ path: info.outputPath('working.png') })
   expect(await page.evaluate(() => window.road.player.stamina)).toBe(100)
 })
 

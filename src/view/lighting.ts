@@ -2,6 +2,7 @@ import { monument } from '../world/monuments'
 import { scarp } from '../world/elevation'
 import type { Game, Prop } from '../game/model'
 import { inside, intercept, nearby } from '../world/space'
+import { alcoved } from './arch'
 import { lampLimit, rays } from './shaders'
 
 // 19時と6時を中心に、1時間かけて環境光と集落の灯りを切り替える。
@@ -96,15 +97,16 @@ export class Occlusion {
       this.dirty = true
       this.reach.fill(99, i * width, (i + 1) * width)
       for (const b of nearby(g, { x, y, floor: g.player.floor }, r))
-        if (opaque(b))
-          cast(
-            this.reach,
-            i,
-            b.x - x - b.w / 2,
-            b.x - x + b.w / 2,
-            b.y - y - b.h / 2,
-            b.y - y + b.h / 2,
-          )
+        if (opaque(b)) {
+          let near = b.y - y - b.h / 2,
+            far = b.y - y + b.h / 2
+          // 壁龕の奥まで照らすよう、壁の裏の縁で光を切る。
+          if (alcoved(b)) {
+            if (far < 0) far = near + 0.1
+            else near = far - 0.1
+          }
+          cast(this.reach, i, b.x - x - b.w / 2, b.x - x + b.w / 2, near, far)
+        }
     }
   }
 }

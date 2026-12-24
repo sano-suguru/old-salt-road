@@ -124,7 +124,7 @@ test.each(['教会の雨樋', '雨樋', '町の雨樋'])(
       })
       p.start(c, g.tick / 30)
       weather(p, g, c, g.houses, [b])
-      expect(floor.mock.calls.filter((a) => a[6] === mat.ring).map((a) => a.slice(0, 2))).toEqual([
+      expect(floor.mock.calls.filter((a) => a[6] === mat.hoop).map((a) => a.slice(0, 2))).toEqual([
         [x, b.y],
       ])
     }
@@ -152,7 +152,7 @@ test('軒を退けると留め金と引き輪を残し、離れた滴は同じ�
       rings.mockClear()
       rod.mockClear()
       gutter(p, g, b, true)
-      ring.push(rings.mock.calls.find((a) => a[6] === mat.ring)![2])
+      ring.push(rings.mock.calls.find((a) => a[6] === mat.hoop)![2])
       expect(rod.mock.calls.every((a) => Math.max(a[2], a[2] + a[5]) < 1)).toBe(true)
       p.start(c, 70 / 30)
       drops(p, c, g.houses, [], [b], 1, 1)
@@ -257,7 +257,7 @@ test('水馬の威嚇には水滴を出さず、着水音に合わせて同じ�
     g.noises = []
     sound(g, loc, name, 8).tick = 0
     weather(p, g, c, [], [])
-    return faces.mock.calls.filter((q) => q[10] === mat.ring)
+    return faces.mock.calls.filter((q) => q[10] === mat.hoop)
   }
   for (const name of ['水草が揺れる', '水門', '取水板', '水を飲む']) {
     draw(name)
@@ -293,7 +293,7 @@ test('稼働中の水車と落水の飛沫を火花と合算し、満杯でも�
     for (let i = 0; i < p.count * 28; i += 28) {
       const color = p.data[i + 4],
         layer = p.data[i + 3]
-      if (layer === mat.ring) rings++
+      if (layer === mat.hoop) rings++
       if (color === 0xffffff && layer === 0) splashes++
       if (color === 0xfff4b3 || color === 0xffae49) sparks++
     }

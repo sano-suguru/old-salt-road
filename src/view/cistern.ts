@@ -118,8 +118,8 @@ export function jet(p: Paint, b: Prop) {
   p.rod(x, y + 0.071, 0.65, 0, 0.061, -0.481, 0.088, 0x97c5b7)
   p.sprite(x, y + 0.097 + n * 0.014, 0.582 - 0.102 * n, 0.075, 0.144, 0xe4f0d3)
   const w = 0.223 + n * 0.131
-  p.ground(x, y + 0.14, 0.195, w, w, 0xbdd5bd, mat.ring)
-  p.ground(x, y + 0.14, 0.193, 0.172, 0.14, white, mat.ring)
+  p.ground(x, y + 0.14, 0.195, w, w, 0xbdd5bd, mat.hoop)
+  p.ground(x, y + 0.14, 0.193, 0.172, 0.14, white, mat.hoop)
 }
 
 function bucket(p: Paint, x: number, y: number) {

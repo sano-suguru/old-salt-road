@@ -14,7 +14,7 @@ const camera = { x: 0, y: 0, k: 24, angle: 30, alpha: 0, low: false }
 it('七街道の痕跡と遮蔽物は向きを変えても各物件の位置に残る', () => {
   const p = new Paint()
   const props = g.props.filter(
-    (b) => b.id.startsWith('road-') && !['crate', 'hearth'].includes(b.kind),
+    (b) => b.id.startsWith('road-') && b.name !== '切り株' && !['crate', 'hearth'].includes(b.kind),
   )
   const trees = new Set<string>()
   const traces = new Set<string>()

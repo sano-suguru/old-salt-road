@@ -1,4 +1,5 @@
 import type { Game, Prop } from '../game/model'
+import { height as altitude } from '../world/elevation'
 import { nearby } from '../world/space'
 import { mat } from './palette'
 import { type Paint, beam, cream, dark, oak, tau, wood } from './paint'
@@ -164,7 +165,7 @@ export function creel(p: Paint, g: Game, b: Prop) {
         frame(
           x + s * 0.06,
           v + s * (0.16 + wave * 0.03),
-          z + 0.1,
+          z + 0.1 + (p.hills ? altitude(x, v) : 0),
           s > 0 ? 0.5 : 3.4,
           wave * 0.12,
           1.1,

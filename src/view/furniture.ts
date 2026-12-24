@@ -115,7 +115,7 @@ function dish(p: Paint, x: number, y: number, z: number, stack: Stack) {
       break
     case 'rope':
     case 'sling':
-      for (let i = 0; i < 3; i++) p.ground(x, y, z + 0.059 * i, 0.36, 0.35, linen, mat.ring)
+      for (let i = 0; i < 3; i++) p.ground(x, y, z + 0.059 * i, 0.36, 0.35, linen, mat.hoop)
       break
     case 'helmet':
       p.box(x, y, z, 0.371, 0.38, 0.192, steel)
@@ -229,7 +229,7 @@ function tackle(p: Paint, b: Prop, front: number, items: Stack[], torn: boolean)
   }
   // 磨り減った板と丸い跡は道具を持ち出しても残る。
   p.ground(x, y + front * 0.045, 0.914, 1.19, 0.46, beam, mat.wood)
-  p.ground(x + 0.229, y + front * 0.045, 0.918, 0.432, 0.421, wood, mat.ring)
+  p.ground(x + 0.229, y + front * 0.045, 0.918, 0.432, 0.421, wood, mat.hoop)
   const coil = items.find((s) => s.item === 'rope')
   if (coil) {
     const u = x + (items.some((s) => s.item === 'knife') ? -0.348 : 0.229)
@@ -241,7 +241,7 @@ function tackle(p: Paint, b: Prop, front: number, items: Stack[], torn: boolean)
         0.556,
         0.524,
         i % 2 ? cream : bronze,
-        mat.ring,
+        mat.hoop,
       )
     p.rod(u - 0.196, y + front * 0.164, 1.107, -0.126, front * 0.122, -0.156, 0.068, cream)
     p.rod(u - 0.322, y + front * 0.286, 0.951, -0.051, front * 0.143, -0.32, 0.064, cream)
@@ -270,7 +270,7 @@ function tinder(p: Paint, b: Prop, items: Stack[], broken: boolean) {
   if (!stone) return items
   p.box(x - 0.369, y + 0.02, 1.758, 0.294, 0.197, 0.105, steel, 0, 0.19)
   p.box(x - 0.401, y + 0.039, 1.859, 0.211, 0.118, 0.051, cream, 0, 0.19)
-  p.ground(x - 0.023, y, 1.779, 0.263, 0.27, bronze, mat.ring)
+  p.ground(x - 0.023, y, 1.779, 0.263, 0.27, bronze, mat.hoop)
   return items.filter((s) => s !== stone)
 }
 
@@ -523,7 +523,7 @@ function bench(p: Paint, b: Prop, home: House) {
       )
   } else if (home.name === '舟小屋' || home.name === '倉庫') {
     for (let j = 0; j < 4; j++)
-      p.ground(x - 0.245, y, 0.94 + 0.057 * j, 0.48, 0.47, linen, mat.ring)
+      p.ground(x - 0.245, y, 0.94 + 0.057 * j, 0.48, 0.47, linen, mat.hoop)
     p.box(x + 0.28, y, 0.927, 0.18, 0.6, 0.129, wood, 0, 0.21)
   } else if (home.tavern) {
     tap(p, x, y, home.history)
@@ -562,10 +562,10 @@ function bench(p: Paint, b: Prop, home: House) {
     crock(p, x + 0.423, y - 0.08, 0.933, 0x974026)
     if (home.history === 'intact') {
       p.box(x - 0.196, y, 0.944, 0.419, 0.41, 0.071, cream)
-      p.ground(x - 0.196, y, 1.018, 0.344, 0.34, teal, mat.ring)
+      p.ground(x - 0.196, y, 1.018, 0.344, 0.34, teal, mat.hoop)
     }
   } else {
-    p.ground(x, y, 0.94, 0.408, 0.41, dark, mat.ring)
+    p.ground(x, y, 0.94, 0.408, 0.41, dark, mat.hoop)
     for (let j = 0; j < 4; j++)
       p.ground(
         x + 0.33 * (noise(x, j) - 0.5),

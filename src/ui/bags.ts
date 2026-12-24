@@ -15,7 +15,7 @@ import {
 } from '../game/items'
 import { liftGrams } from '../game/machinery'
 import { cargoError, outfit, transferPlan } from '../game/inventory'
-import { cargoLimits, crateSlots, defaultQuick, description } from '../game/catalog'
+import { bagPlace, cargoLimits, crateSlots, defaultQuick, description } from '../game/catalog'
 import { ailments, burden, condition, effort, freshness, heft, space } from '../game/wording'
 import { lore } from '../game/lore'
 import { knows } from '../game/folk'
@@ -284,7 +284,7 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
         const meal = mealPlan(g, s)
         let eat = meal ? '食べる' : '傷んでいる'
         if (meal && meal.source !== s) {
-          const place = '袋' + (p.items.filter((i) => !i.slot).indexOf(meal.source) + 1)
+          const place = bagPlace(p.items.filter((i) => !i.slot).indexOf(meal.source) + 1)
           eat = place + 'から食べる'
           for (const node of lists.querySelectorAll<HTMLButtonElement>('button'))
             if (node.dataset.id === meal.source.id)
@@ -460,7 +460,7 @@ export function bags(g: Game, box: Prop | null, close: () => void) {
         // 袋の通し番号は持ち物一覧の上から数える。補修は移し替えても同じ現物を追う。
         const place = target.slot
           ? where[target.slot]
-          : '袋' + (p.items.filter((s) => !s.slot).findIndex((s) => s.id === target.id) + 1)
+          : bagPlace(p.items.filter((s) => !s.slot).findIndex((s) => s.id === target.id) + 1)
         const note = place + (target.state && '　' + target.state)
         parts.append(element('small', note, target.state ? 'red' : ''))
         b.ariaLabel = task.name + '　' + note
