@@ -8,7 +8,7 @@ import { respawn, step, type Controls } from '../src/game/simulation'
 export function stored(g: Game) {
   const stock: string[] = []
   for (const b of g.props) {
-    if (b.name === '死亡袋') continue
+    if (b.name === '遺された荷') continue
     for (const s of b.items) stock.push(JSON.stringify([b.name === '古い包み' ? pos(b) : b.id, s]))
   }
   for (const a of g.actors)
@@ -18,7 +18,7 @@ export function stored(g: Game) {
 }
 
 export function deathBag(g: Game) {
-  const found = g.props.filter((p) => p.name === '死亡袋')
+  const found = g.props.filter((p) => p.name === '遺された荷')
   expect(found).toHaveLength(1)
   const bag = found[0]!
   expect(bag.kind).toBe('bag')
@@ -35,7 +35,7 @@ export function restart(g: Game, idle: Controls) {
     delete s.slot
     if (s.litUntil) s.litUntil = 0
   }
-  expect(g.props.some((p) => p.name === '死亡袋')).toBe(false)
+  expect(g.props.some((p) => p.name === '遺された荷')).toBe(false)
   Object.assign(g.player, { hp: 1, bleeding: true, bleedTicks: 89 })
   step(g, idle)
   expect(g.player.hp).toBe(0)

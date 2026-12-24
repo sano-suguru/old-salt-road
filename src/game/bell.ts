@@ -1,6 +1,7 @@
+import { audibility } from '../world/acoustics'
 import { nearby } from '../world/space'
 import { toll } from './habits'
-import { notify, sound, type Game, type Prop } from './model'
+import { notify, pos, sound, type Game, type Prop } from './model'
 
 const day = 108000
 const windAt = 18.75 * 4500
@@ -23,10 +24,13 @@ export function linkedBell(g: Game, cord: Prop) {
   return cord.to && nearby(g, cord.to, 0).find((b) => b.kind === 'bell' && b.floor === 0)
 }
 
+// 谷中の死者を止める鐘なので、村外れの主人公にも必ず聞こえる。死者は遠い音では集まらない。
+const near = 32
+const valley = 6000
 function strike(g: Game, p: Prop) {
   if (!p.hp || (p.ready ?? 0) > g.time) return false
   p.ready = g.time + 20 * 24
-  sound(g, p, p.name, 32)
+  sound(g, p, p.name, near)
   return true
 }
 export function ringBell(g: Game, p: Prop) {
@@ -60,7 +64,12 @@ export function advanceBell(g: Game) {
   if (wind === 90 && front.stage === 1) front.stage = 2
   if (t === ringAt && (front.stage === 2 || front.stage === undefined)) {
     front.stage = strike(g, front) ? 3 : 0
-    if (front.stage) toll(g)
+    if (front.stage) {
+      toll(g)
+      const struck = { ...pos(front), tick: g.tick, name: front.name, radius: near }
+      if (!g.player.floor && audibility(g, g.player, struck) < 0)
+        sound(g, front, '遠い鐘', valley, true)
+    }
   }
   if (t === ringAt + dropTime && front.stage === 3) {
     front.stage = 0

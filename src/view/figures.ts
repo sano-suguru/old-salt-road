@@ -25,11 +25,14 @@ import type { Rider } from './freight'
 import { cargo } from './goods'
 import { mat } from './palette'
 import type { Paint } from './paint'
+import { deckAt } from './surfaces'
 import {
   assemble,
   gaze,
+  footing,
   groundAt,
   puppet,
+  seedOf,
   stand,
   stride,
   trait,
@@ -44,6 +47,8 @@ import { corpseLook, likeness, type Look } from './likeness'
 import { telegraph } from './threat'
 import type { Dress } from './volume'
 import { fire, taper } from './weather'
+import { plume } from './landmarks'
+import { inside } from '../world/space'
 
 const named = (a: Actor | Player, name: string) => 'name' in a && a.name === name
 
@@ -581,7 +586,7 @@ function fallenArm(p: Paint, a: Actor | Player, drop: number, size: number, dres
   const reach = 0.3 + 0.34 * drop
   const u = a.x + Math.cos(side) * reach - Math.cos(a.angle) * 0.5,
     v = a.y + Math.sin(side) * reach - Math.sin(a.angle) * 0.5
-  const floor = groundAt(p, u, v) + 0.045
+  const floor = footing(p, u, v) + 0.045
   const turn = a.angle + 0.35
   const lean = 1.1 * (1 - drop)
   p.volumes.put(
@@ -612,6 +617,77 @@ export function formOf({ name, combat }: Actor) {
     ? 'beast'
     : 'person'
 }
+// 焦げた土に、灰と燃え残りの枝、骨が散る。
+function ashes(p: Paint, a: Actor, x: number, y: number) {
+  const seed = seedOf(a.id)
+  const c = Math.cos(a.angle),
+    s = Math.sin(a.angle)
+  const place = (u: number, v: number): [number, number] => [x + c * u - s * v, y + s * u + c * v]
+  p.ground(x, y, 0.082, 2.5, 1.7, 0x2b251e, mat.leaf, a.angle)
+  for (let i = 0; i < 3; i++) {
+    const [u, v] = place((i - 1) * 0.5, (trait(seed, i) - 0.5) * 0.3)
+    const size = 0.8 + trait(seed, i + 3) * 0.4
+    p.ground(
+      u,
+      v,
+      0.084 + i * 0.001,
+      size,
+      size * 0.8,
+      [0x3a3530, 0x4c463f, 0x413b35][i]!,
+      mat.leaf,
+      a.angle + i,
+    )
+  }
+  for (let i = 0; i < 9; i++) {
+    const [u, v] = place((trait(seed, i + 6) - 0.5) * 1.5, (trait(seed, i + 15) - 0.5) * 0.8)
+    const turn = trait(seed, i + 24) * Math.PI * 2
+    const long = 0.12 + trait(seed, i + 33) * 0.3
+    const bone = i % 4 === 1
+    p.rod(
+      u,
+      v,
+      0.11,
+      Math.cos(turn) * long,
+      Math.sin(turn) * long,
+      bone ? 0.01 : 0.05,
+      bone ? 0.05 : 0.08,
+      bone ? 0x9a917e : 0x15120f,
+    )
+  }
+}
+// 遺体を焼く火と、胸に立てた蝋燭。遺体が視界の外に出ても、光は残す。
+export function wakefire(p: Paint, g: Game, a: Actor) {
+  if (a.vigil) {
+    const look = likeness(a)
+    const pose = corpsePose(a.name === '黒騎士' ? 3 : seedOf(a.id))
+    const root = frame(a.x, a.y, footing(p, a.x, a.y) + 0.02, a.angle, 0, 0, look.size)
+    const hips = chain(root, frame(...pose.hips, pose.hipTurn[2], pose.hipTurn[0], pose.hipTurn[1]))
+    const torso = chain(
+      hips,
+      frame(0, 0, joints.waist, pose.spine[2], pose.spine[0], pose.spine[1]),
+    )
+    const [u, v, w] = formOf(a) === 'person' ? at(torso, [0.02, 0, 0.12]) : [a.x, a.y, 0.4]
+    taper(
+      p,
+      u,
+      v,
+      Math.max(w - groundAt(p, u, v), 0.18) + 0.06,
+      clamp((a.vigil - g.time) / 3600),
+      a.id,
+    )
+  }
+  if (!a.pyre) return
+  for (const d of [-0.45, 0, 0.45])
+    fire(
+      p,
+      a.x + Math.cos(a.angle) * d,
+      a.y + Math.sin(a.angle) * d,
+      0.3 + 0.12 * Math.sin(d * 9 + p.seconds * 3),
+      false,
+      a.id + d,
+    )
+  if (a.floor === 0 && !inside(g, a)) plume(p, { x: a.x, y: a.y }, 0.8, 0.55)
+}
 export function figure(
   p: Paint,
   g: Game,
@@ -636,6 +712,7 @@ export function figure(
     return
   }
   if (!human && a.hp <= 0 && !remains(g, a)) return
+  p.deck = rider ? 0 : deckAt(g, { x: where.x, y: where.y, floor: a.floor })
   const form = human ? 'person' : formOf(a)
   if (!human && form === 'winged') {
     winged(p, g, a, x, y, blood, fade)
@@ -662,11 +739,20 @@ export function figure(
     flash: p.flash && (a.hit ?? 0) > 0 ? 0.6 : 0,
     gore: blood ? (look.dress.gore ?? 0) : 0,
   }
+  // 泥炭に漬かった体は、皮も布も茶色く染まる。
+  if (!human && a.hp <= 0 && (a.z ?? 0) < 0)
+    Object.assign(dress, {
+      skin: 0x3f2e20,
+      cloth: 0x4a3a2a,
+      trim: 0x3a2d21,
+      hair: 0x5a3018,
+      wet: 1,
+    })
   if (!human && a.hp <= 0 && a.laid === 'ash') {
-    p.ground(x, y, 0.086, 1.9, 1.1, 0x1b1917, mat.ash, a.angle)
+    ashes(p, a, x, y)
     return
   }
-  const base = groundAt(p, x, y) + (rider?.z ?? ('z' in a ? (a.z ?? 0) : 0)) + 0.02
+  const base = footing(p, x, y) + (rider?.z ?? ('z' in a ? (a.z ?? 0) : 0)) + 0.02
   if (a.hp <= 0) {
     const s = puppet(a, where, p.seconds, 1)
     // 膝から崩れ、床へ着いてからわずかに弾む。
@@ -674,7 +760,8 @@ export function figure(
       0,
       human
         ? p.seconds - s.fell
-        : a.diedAt === undefined
+        : // 着く前に亡くなった人は、二日目の夜に起き上がるよう時刻だけを後に置いてある。
+          a.diedAt === undefined || a.diedAt > g.time
           ? Infinity
           : (g.time - a.diedAt) / 24 + p.seconds - g.tick / 30,
     )
@@ -710,7 +797,7 @@ export function figure(
         frame(
           x - Math.cos(a.angle) * roll.back,
           y - Math.sin(a.angle) * roll.back,
-          groundAt(p, x, y) + roll.z,
+          footing(p, x, y) + roll.z,
           a.angle,
           roll.pitch,
           0,
@@ -723,27 +810,6 @@ export function figure(
     if (marked) numberCloth(p, placed, dress)
     fallenArm(p, a, Math.min(1, drop * drop), size, { ...dress, gore: 0.1 })
     look.extras?.(p, placed, dress, a, s)
-    if (!human && a.vigil) {
-      const [u, v, w] = at(placed.torso, [0.02, 0, 0.12])
-      taper(
-        p,
-        u,
-        v,
-        Math.max(w - groundAt(p, u, v), 0.18) + 0.06,
-        clamp((a.vigil - g.time) / 3600),
-        a.id,
-      )
-    }
-    if (!human && a.pyre)
-      for (const d of [-0.45, 0, 0.45])
-        fire(
-          p,
-          x + Math.cos(a.angle) * d,
-          y + Math.sin(a.angle) * d,
-          0.3 + 0.12 * Math.sin(d * 9 + p.seconds * 3),
-          false,
-          a.id + d,
-        )
     return
   }
   const s = puppet(
@@ -843,7 +909,7 @@ export function figure(
       const tip: Vec = [
         x + torchGrip.u * c - torchGrip.v * d,
         y + torchGrip.u * d + torchGrip.v * c,
-        groundAt(p, x, y) + 0.075 + tall,
+        footing(p, x, y) + 0.075 + tall,
       ]
       m[9] = tip[0] - u
       m[10] = tip[1] - v

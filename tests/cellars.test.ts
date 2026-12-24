@@ -216,7 +216,7 @@ test('荷揚げ口から入った工兵が酒場の戸を破ると、音に集�
     step(g, { x: 0, y: 0, aim: gate, attack: false, guard: false, push: false, run: false })
   expect(p.hp).toBe(0)
   expect(dead.filter((a) => distance(a, p) < 5).length).toBeGreaterThan(1)
-  expect(g.props.filter((b) => b.name === '死亡袋')).toHaveLength(1)
+  expect(g.props.filter((b) => b.name === '遺された荷')).toHaveLength(1)
 })
 
 test('店14棟の内に酒場があり、裏木戸と土間の階段に荷を置ける隙間が要る', () => {

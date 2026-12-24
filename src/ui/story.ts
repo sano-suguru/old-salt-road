@@ -26,6 +26,7 @@ export function showEnding(g: Game, resume: () => void) {
     if (g.ending) g.ending.seen = true
     resume()
   })
+  next.style.animationDelay = epilogue(g.ending!).length * 1.6 + 0.4 + 's'
   page.append(next)
   menu.replaceChildren(page)
   menu.className = 'ending'

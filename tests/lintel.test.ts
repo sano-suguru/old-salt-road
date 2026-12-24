@@ -30,7 +30,7 @@ test('ドアの開閉と修理を区別し、修理量と取り外しの可否�
   expect(list()).toContain('板戸を外す')
   b.hp = 31
   expect(hint()).toContain('長押しで補修')
-  expect(list()).toContain('板1で補修　+9（上限超過 11）')
+  expect(list()).toContain('板1で補修　+9（上限超過 11）　手に金槌が要る')
   b.barred = true
   expect(hint()).toContain('内側に横木')
   expect(list()).not.toContain('板戸を外す')

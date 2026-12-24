@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import { test } from './turn'
 
-test('川岸に建てた寝床から外の死亡袋まで戻る', async ({ page }, info) => {
+test('川岸に建てた寝床から外の遺された荷まで戻る', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.addInitScript(() =>
     localStorage.setItem(
@@ -80,7 +80,7 @@ test('川岸に建てた寝床から外の死亡袋まで戻る', async ({ page 
   expect(route.end.x).toBeLessThan(433)
   await key('e')
   await page
-    .getByRole('group', { name: /死亡袋/ })
+    .getByRole('group', { name: /遺された荷/ })
     .getByRole('button', { name: '中身を見る' })
     .click()
   await page.locator('[data-id="start-axe"]').click()

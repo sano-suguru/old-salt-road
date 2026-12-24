@@ -185,14 +185,14 @@ test('満杯の肩袋を外せず、手に取る重さも26 kgまで', () => {
   expect(g.player.items.at(-1)?.slot).toBe('hand')
 })
 
-test('主手のまま倒れ、職を変えて肩袋を置いた後も元の一本を死亡袋から回収できる', () => {
+test('主手のまま倒れ、職を変えて肩袋を置いた後も元の一本を遺された荷から回収できる', () => {
   const { g, shelf } = stock('knife')
   shelf.items[0]!.wear = 17
   transfer(g, 'found', shelf)
   Object.assign(g.player, { hp: 1, bleeding: true, bleedTicks: 89 })
   walk(g, 0, 0, 1)
   const next = parse(JSON.stringify(g))
-  const death = next.props.find((b) => b.name === '死亡袋')!
+  const death = next.props.find((b) => b.name === '遺された荷')!
   const blade = { ...stack('found', 'knife'), wear: 17 }
   expect(death.items).toEqual([blade])
   respawn(next, '工兵')
@@ -202,5 +202,5 @@ test('主手のまま倒れ、職を変えて肩袋を置いた後も元の一�
   const after = parse(JSON.stringify(next))
   expect(after.player.items.filter((s) => s.item === 'knife')).toEqual([{ ...blade, slot: 'hand' }])
   expect(after.props.some((b) => b.items.some((s) => s.id === 'found'))).toBe(false)
-  expect(after.props.some((b) => b.name === '死亡袋' && b.hp)).toBe(false)
+  expect(after.props.some((b) => b.name === '遺された荷' && b.hp)).toBe(false)
 })

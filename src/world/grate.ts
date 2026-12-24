@@ -13,7 +13,8 @@ function opening(g: Game) {
 
 export function throughGrate(g: Game, n: Noise): Noise | undefined {
   // 階高3 mは経路に一度だけ加える。元の音源から格子までにも戸と壁の減衰を適用する。
-  if (n.radius <= 3) return undefined
+  // 谷中へ届く鐘の余韻は、教会の地下では頭上の鐘として別に鳴っている。
+  if (n.radius <= 3 || n.name === '遠い鐘') return undefined
   const top = opening(g)
   const bottom = top?.to
   if (!top || !bottom || bottom.floor === top.floor || (top.kind === 'facility' && top.hp <= 0))

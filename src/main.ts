@@ -34,6 +34,7 @@ import {
   subject,
   waterOption,
 } from './ui/interact'
+import { canPeek } from './game/hinges'
 import { step, respawn, waterEdge } from './game/simulation'
 import { costText, construct, plans, preview, type Part } from './game/build'
 import { type Game, type Prop, notify } from './game/model'
@@ -41,6 +42,7 @@ import { useQuick, work, swap } from './game/items'
 import { save } from './save/store'
 import { gap, inside } from './world/space'
 import { unlock, silence, listen, restoreAudio } from './view/audio'
+import { closeUp } from './view/cut'
 import { workshop } from './view/workshop'
 
 const canvas = document.querySelector<HTMLCanvasElement>('#world')!
@@ -250,7 +252,9 @@ function pause() {
         keyName('KeyB') +
         ' 建築　' +
         keyName('KeyM') +
-        ' 地図',
+        ' 地図　' +
+        keyName('KeyV') +
+        '\u00a0戸や窓から覗く',
     ),
     element(
       'p',
@@ -742,7 +746,7 @@ function tick(g: Game) {
   // 視点と入力を同じ固定更新で切り替える。描画だけのコマでは回さない。
   // 既に押した攻撃は、押した時に見ていた画面の照準を保持する。
   const turning = angle !== nextAngle
-  const sheltered = g.player.floor < 0 || !!inside(g, g.player)
+  const sheltered = closeUp(g)
   const far = framing.update(g).far && !sheltered
   if (turning || zoom !== nextZoom || sheltered !== indoors || far !== distant) {
     distant = far
@@ -972,14 +976,14 @@ function draw(g: Game, alpha: number) {
               ? '足元の荷を選ぶ'
               : subject(selected)
             : entry
-              ? entry
+              ? entry + (canPeek(target) ? '　' + keyName('KeyV') + ' 覗く' : '')
               : target?.kind === 'cart' || target?.kind === 'boat'
                 ? cargoPrompt(g, target)
                 : target?.kind === 'sign'
                   ? signPrompt(target)
                   : (!announced && next) ||
                     (target && !next && harvestLoad(target)) ||
-                    selected.name)
+                    ('kind' in selected ? selected.name : subject(selected)))
     else if (waterEdge(g)) prompt = keyName('KeyE') + '　川の水'
     else if (settings.hints && g.tick < firstUntil && g.tick >= hintUntil && !p.ride) {
       if (!settings.seen.includes('walk')) prompt = walkKeys() + '　歩く'
@@ -989,7 +993,8 @@ function draw(g: Game, alpha: number) {
   write('hint', !p.rest && !pane && !building && settings.hints && g.tick < hintUntil ? hint() : '')
   if (!pane && !building && !p.rest) {
     const resident = atRisk(g, at)
-    if (resident) prompt = resident.name + 'に当たる'
+    if (resident)
+      prompt = resident === selected ? prompt + '　攻撃すると当たる' : resident.name + 'に当たる'
   }
   write('prompt', prompt)
 }

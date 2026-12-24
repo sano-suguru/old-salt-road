@@ -81,6 +81,8 @@ export function grime(c: number, wear: number) {
 export class Paint extends Batch {
   air: Paint | undefined
   cover: import('./canopy').Cover | undefined
+  // 描いている人物の足の下にある床板の高さ。
+  deck = 0
   // 設定で選んだときだけ、攻撃の届く範囲を地面に描く。
   warnings = false
   hills = false

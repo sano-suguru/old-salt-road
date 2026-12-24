@@ -109,7 +109,7 @@ test('帰還時に住人が立っている寝具は避ける。空けば同じ�
   expect(pos(g.player)).toEqual(pos(bed))
 })
 
-test('鍵と食料を寝具から床へ。死亡袋と別に保存し、壊れた寝具の位置で一度だけ作り直す', () => {
+test('鍵と食料を寝具から床へ。遺された荷と別に保存し、壊れた寝具の位置で一度だけ作り直す', () => {
   const { g, bed, idle, at, from } = warning()
   // 旧記録で家具の中に品があった場合も、鍵と期限をそのまま救う。
   const key = stack(uid(g), 'key')
@@ -133,7 +133,7 @@ test('鍵と食料を寝具から床へ。死亡袋と別に保存し、壊れ�
   expect(goods.kind).toBe('bag')
   expect(goods.y).toBeGreaterThan(bed.y)
   expect(goods.items).toEqual([key, bread])
-  const lost = loaded.props.find((p) => p.name === '死亡袋')!
+  const lost = loaded.props.find((p) => p.name === '遺された荷')!
   expect(pos(lost)).toEqual(from)
   const axe = lost.items.find((s) => s.item === 'axe')!
   for (const item of ['cloth', 'straw', 'axe'])

@@ -91,6 +91,79 @@ it('壁と閉じた戸で遮り、開きかけの戸は隙間の側だけを通�
   expect([99.2, 100, 100.8].map(sees)).toEqual([true, true, true])
 })
 
+const lit = (props: Prop[], turned = 0) => {
+  const { g, a, vision, look } = scene(23, props)
+  Object.assign(a, { name: '鬼火', x: 112 })
+  g.player.angle = turned
+  for (let i = 0; i < 20; i++) {
+    look()
+    vision.fade(g, a)
+  }
+  return vision.fade(g, a)
+}
+it('鬼火は夜でも背後でも遠くから見え、壁の向こうでは見えない', () => {
+  expect(lit([])).toBeGreaterThan(0.9)
+  expect(lit([], Math.PI)).toBeGreaterThan(0.9)
+  expect(lit([wall()])).toBeLessThan(0.1)
+})
+
+it('隙間へ目を寄せると、戸から離れて立つ時より広く中を見る', () => {
+  const leaf = wall({ id: 'door', name: '木戸', kind: 'door', x: 101, h: 1.4 })
+  const { g, vision } = scene(13, [
+    leaf,
+    wall({ id: 'n', x: 101, y: 97, h: 4.6 }),
+    wall({ id: 's', x: 101, y: 103, h: 4.6 }),
+  ])
+  const reach = new Float32Array(rays * 4 * (lampLimit + 1))
+  const seen = (spy?: { x: number; y: number; angle: number }) => {
+    for (let i = 1; i <= 30; i++) vision.update(g, g.player, 100 + i / 10, reach, () => 0.2, spy)
+    return [-2, -1.5, -1, -0.5, 0, 0.5, 1, 1.5].filter((y) =>
+      vision.sees(g, { x: 104.2, y: at.y + y, floor: 0 }),
+    ).length
+  }
+  const standing = seen()
+  // 横を向いていても、目は中へ向ける。
+  g.player.angle = Math.PI / 2
+  expect(seen({ x: 100.9, y: 100.56, angle: 0 })).toBeGreaterThan(standing + 2)
+})
+
+const peering = (hour: number) => {
+  const { g, vision } = scene(hour)
+  g.houses = [{ id: 'hut', name: '農家', x: 105, y: 100, floor: 0, w: 8, h: 6 }]
+  return [5, 7, 8.5].map((d) => vision.sees(g, { x: at.x + d, y: at.y, floor: 0 }))
+}
+it('昼に外から覗くと部屋の奥の相手まで見え、夜は近くの相手しか見えない', () => {
+  expect(peering(12)).toEqual([true, true, true])
+  expect(peering(23)).toEqual([true, false, false])
+})
+
+it('通りから見ただけの家は、屋根だけを覚え、中の間取りを覚えない', () => {
+  const g = start(
+    {
+      spawn: at,
+      houses: [{ id: 'hut', name: '農家', x: 105, y: 100, floor: 0, w: 6, h: 6 }],
+      props: [],
+      roads: [],
+      actors: [],
+    },
+    1,
+    '従士',
+  )
+  g.time = 23 * 3600
+  g.player.angle = Math.PI
+  const known = (above = 0) => {
+    const vision = new Vision()
+    vision.update(g, g.player, 0.1, new Float32Array(rays * 4 * (lampLimit + 1)), () => 0)
+    const i = Math.floor((105 - vision.origin.x) * 2),
+      j = Math.floor((100 - vision.origin.y) * 2)
+    return vision.memory[(j * 128 + i) * 2 + above]!
+  }
+  expect(known()).toBe(0)
+  expect(known(1)).toBeGreaterThan(200)
+  g.visited.push({ x: 105, y: 101, floor: 0 })
+  expect(known()).toBeGreaterThan(200)
+})
+
 const across = (more: Partial<Prop>) => {
   const { g, vision } = scene(13, [wall({ w: 0.7, h: 1.5, ...more })])
   return [
@@ -130,15 +203,17 @@ it('相手は短い間に現れて消える。背後でも3 m以内なら気配�
   expect(vision.fade(g, a)).toBe(0)
 })
 
-it('見た場所を地形の記憶に残し、見ていない側と壁の裏は残さない', () => {
+it('見た場所を地形の記憶に残し、見ていない側と壁の裏は残さない。壁の裏でも、軒より上は覚える', () => {
   const { vision, g, look } = scene(13, [wall()])
-  const seen = (x: number, y: number) => {
+  const seen = (x: number, y: number, above = 0) => {
     const i = Math.floor((x - vision.origin.x) * 2),
       j = Math.floor((y - vision.origin.y) * 2)
-    return vision.memory[i + j * 128]!
+    return vision.memory[(i + j * 128) * 2 + above]!
   }
   expect(seen(101, 100)).toBeGreaterThan(200)
   expect(seen(113, 100)).toBe(0)
+  expect(seen(111, 100, 1)).toBeGreaterThan(100)
+  expect(seen(87, 100, 1)).toBe(0)
   // 初めに記録された足元の周囲より外。
   expect(seen(87, 100)).toBe(0)
   g.player.angle = Math.PI

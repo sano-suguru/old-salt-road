@@ -366,6 +366,14 @@ button:disabled:has(.water-note) {
   justify-self: center;
   margin-top: 1em;
   background: none;
+  animation: offer 1.2s both;
+}
+/* 読み終える前に閉じないよう、文章が出そろうまで押せなくする。 */
+@keyframes offer {
+  from {
+    opacity: 0;
+    visibility: hidden;
+  }
 }
 @keyframes arrive {
   from {

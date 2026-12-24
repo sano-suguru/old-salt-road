@@ -333,7 +333,7 @@ function groundModel(b: Prop) {
   if (
     !first ||
     b.shaft !== undefined ||
-    b.name === '死亡袋' ||
+    b.name === '遺された荷' ||
     b.name === '古い包み' ||
     b.name === '遺品'
   )

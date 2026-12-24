@@ -865,15 +865,15 @@ export function vigil(p: Paint, b: Prop) {
 }
 
 // 薪を足す者がいなくても、煙は昼も夜も止まらない。
-export function plume(p: Paint, b: Prop) {
+export function plume(p: Paint, b: { x: number; y: number }, from = 3.1, scale = 1) {
   const t = p.seconds * 0.16
   for (let i = 0; i < 14; i++) {
     const k = (t + i / 14) % 1,
-      size = 0.6 + k * 2.6
+      size = (0.6 + k * 2.6) * scale
     ;(p.air ?? p).sprite(
-      b.x + k * k * 4.6 + (noise(i, Math.floor(t + i / 14)) - 0.5) * k * 1.4,
-      b.y - k * 1.2,
-      3.1 + k * 4.6,
+      b.x + (k * k * 4.6 + (noise(i, Math.floor(t + i / 14)) - 0.5) * k * 1.4) * scale,
+      b.y - k * 1.2 * scale,
+      from + k * 4.6,
       size,
       size,
       tone(0x453d36, 1 - k * 0.35),

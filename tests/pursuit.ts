@@ -53,7 +53,7 @@ export function trial(land: Land, place: Trial) {
     },
     results() {
       if (shoot) ok(shots > 0, '飛翔する矢なし')
-      if (mortal) ok(deaths > 0 && g.props.some((p) => p.name === '死亡袋'), '死亡と再出発なし')
+      if (mortal) ok(deaths > 0 && g.props.some((p) => p.name === '遺された荷'), '死亡と再出発なし')
       ok(meter.fight.length === elapsed.length, '--mode measure を指定')
       return {
         cpu: distribution(cpu),

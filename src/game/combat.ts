@@ -255,7 +255,7 @@ function food(g: Game, a: Actor, actors: Actor[], scan: Patrol) {
   const c = state(a)
   if (a.name === 'トロール') {
     if ((c.ignoreFood ?? 0) > g.tick) return undefined
-    // 収納・死亡袋・古い包みを除外し、同じ束の中でも期限の切れた分を残す。
+    // 収納・遺された荷・古い包みを除外し、同じ束の中でも期限の切れた分を残す。
     const bags = nearby(g, a.home, 6)
       .filter(
         (p) =>
@@ -817,6 +817,15 @@ function roomOf(g: Game, at: Pos) {
   sought.set(g, { x: at.x, y: at.y, floor: at.floor, houses: g.houses, room })
   return room
 }
+const queue = 1.4
+function foremost(g: Game, a: Actor, gate: Prop) {
+  const own = distance(a, gate)
+  return !g.actors.some((o) => {
+    if (o === a || o.hp <= 0 || o.combat?.breach !== gate.id || o.floor !== a.floor) return false
+    const d = distance(o, gate)
+    return d < own || (d === own && o.id < a.id)
+  })
+}
 function approach(g: Game, a: Actor, goal: Pos): Pos {
   const c = state(a)
   const room = goal.floor === a.floor ? roomOf(g, goal) : undefined
@@ -853,6 +862,8 @@ function approach(g: Game, a: Actor, goal: Pos): Pos {
   const front = stand(0.7)
   const off = wide ? Math.abs(a.x - gate.x) : Math.abs(a.y - gate.y)
   const free = gate.hp <= 0 || (gate.kind === 'door' && !!gate.open)
+  // 狭い口の両脇で押し合うと誰も入れない。一番近い者を通し、ほかは一歩下がって待つ。
+  if (free && distance(a, gate) < queue && !foremost(g, a, gate)) return stand(1.7)
   return (free ? off < 0.75 && distance(a, front) < 1.1 : off < 0.3 && distance(a, front) < 0.75)
     ? stand(-0.8)
     : front

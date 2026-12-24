@@ -50,7 +50,7 @@ test('最後の蜜蝋は最初の弔い人だけが持ち、袋の枠を使わ�
   g.player.items = g.player.items.filter((s) => s.item !== 'clean')
   wait(g, 200)
   expect(g.player.hp).toBe(0)
-  const bag = g.props.find((b) => b.name === '死亡袋')!
+  const bag = g.props.find((b) => b.name === '遺された荷')!
   expect(bag.items.some((s) => s.item === 'wax')).toBe(true)
   simulation.respawn(g, '弓兵')
   expect(g.player.items.some((s) => s.item === 'wax')).toBe(false)
@@ -86,6 +86,11 @@ test('名前の残る遺体を見送ると起き上がらず、自分にとも�
   wait(g, 241)
   expect(g.ending).toMatchObject({ choice: 'person', name: 'ティルの母' })
   expect(mother.laid).toBe('candle')
+  // 結末の文章のとおり、灯は揺れずに一時間ともる。
+  Object.assign(g.player, { x: mother.x + 0.4, y: mother.y })
+  g.weather = '雨'
+  wait(g, 60)
+  expect(mother.vigil).toBeGreaterThan(g.time)
 
   const other = reached().g
   const bed = visit(other, 'under-D-n2')

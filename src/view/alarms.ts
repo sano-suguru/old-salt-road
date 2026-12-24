@@ -1,5 +1,5 @@
 import { barking, flown } from '../game/alarms'
-import type { Actor, Game, Prop } from '../game/model'
+import type { Actor, Game, Pos, Prop } from '../game/model'
 import { figure } from './figures'
 import { mat, noise } from './palette'
 import { type Paint, iron, tau, tone } from './paint'
@@ -34,6 +34,16 @@ export function likely(b: Prop) {
     items: [],
   }
   bodies.set(b, a)
+  return a
+}
+// 沼に沈んだ遺体。背と手だけが泥水の上に出る。
+const drowned = new WeakMap<Prop, Actor>()
+export function floating(b: Prop, at: Pos) {
+  let a = drowned.get(b)
+  if (!a) {
+    a = { ...likely(b), ...at, id: b.id + '-body', name: '溺死者', z: -0.17 }
+    drowned.set(b, a)
+  }
   return a
 }
 export function lying(p: Paint, g: Game, b: Prop, fade: number) {

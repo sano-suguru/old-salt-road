@@ -26,7 +26,7 @@ function check(g: Game, folder: string, first: Game) {
   const village = folder === 'homecoming'
   for (const a of g.actors.filter((b) => b.id.endsWith('-resident')))
     if (village && day >= 10) expect(a.diedAt).toBeDefined()
-  expect(g.props.filter((b) => b.name === '死亡袋')).toHaveLength(village && day >= 20 ? 1 : 0)
+  expect(g.props.filter((b) => b.name === '遺された荷')).toHaveLength(village && day >= 20 ? 1 : 0)
   if (village) {
     expect(g.props.find((b) => b.name === '城門' && b.kind === 'facility')?.open).toBe(true)
     expect(g.props.find((b) => b.items.some((s) => s.id === 'start-flint'))?.kind).toBe('cart')

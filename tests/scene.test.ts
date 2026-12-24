@@ -432,3 +432,38 @@ it('日暮れや天候の予兆は同じ背景に重ね、屋根が濡れると�
   expect(wind[2]).toBeGreaterThan(wind[1]!)
   expect(wind[3]).toBe(0)
 })
+
+it('遺体を焼く火と見送りの灯は、背を向けても周りを照らし、壁の向こうでは見えない', () => {
+  const g = start(valley518(), 518, '従士')
+  const seen = (light: 'pyre' | 'vigil', turn: number, x = 505, y = 1514) => {
+    g.time = 22 * 3600
+    Object.assign(g.player, { x, y, angle: turn })
+    const at = { x: 508, y: 1514, floor: 0 }
+    g.actors = [
+      {
+        id: 'lit',
+        name: '歩く死者',
+        hp: 0,
+        ...at,
+        home: at,
+        angle: 0,
+        items: [],
+        [light]: g.time + 900,
+      },
+    ]
+    let near = false
+    const draw = compose(({ lamps, lampCount }) => {
+      near = Array.from({ length: lampCount }, (_, i) =>
+        Math.hypot(lamps[i * 4]! - at.x, lamps[i * 4 + 1]! - at.y),
+      ).some((d) => d < 1.2)
+    })
+    const camera = { x, y, k: 32, angle: 30, low: false, alpha: 0 }
+    for (let i = 0; i < 3; i++) draw(g, camera)
+    return near
+  }
+  for (const light of ['pyre', 'vigil'] as const) {
+    expect(seen(light, 0)).toBe(true)
+    expect(seen(light, Math.PI)).toBe(true)
+  }
+  expect(seen('pyre', 0, 511, 1502.4)).toBe(false)
+})

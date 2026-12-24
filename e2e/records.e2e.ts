@@ -55,7 +55,7 @@ test('休息中の死亡で前世代を保ち、別画面の書き込み後に�
     return [current, prior].map((g) => [
       g.tick,
       g.player.hp,
-      g.props.filter((b) => b.name === '死亡袋').length,
+      g.props.filter((b) => b.name === '遺された荷').length,
     ])
   })
   expect(copies).toEqual([

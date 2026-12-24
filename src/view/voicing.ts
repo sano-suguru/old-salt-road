@@ -282,6 +282,7 @@ const voices: Record<string, Layer[]> = {
   水車: [use('millwheel', 0.55, { low: 2600 }), use('millgear', 0.4, { low: 1800 })],
   織機: [use('loom', 0.75, { high: 600 })],
   前庭の鐘: [use('toll', 0.6, { rate: 0.66 })],
+  遠い鐘: [use('toll', 0.34, { rate: 0.66, low: 900, attack: 0.08 })],
   頭上の鐘: [use('toll', 0.75, { rate: 0.66, low: 3000 })],
   格子の小鐘: [use('handbell', 0.9)],
   格子下の小鐘: [use('handbell', 0.88, { low: 5200 })],
