@@ -62,7 +62,7 @@ export function shoot(visit: Visit) {
     g.actors = g.actors.filter((a) => !a.id.startsWith('sketch-'))
     for (const [i, a] of visit.company.entries())
       g.actors.push({
-        id: 'sketch-' + a.name + i,
+        id: 'sketch-' + i,
         name: a.name,
         x: x + a.dx,
         y: y + a.dy,
@@ -83,7 +83,6 @@ export function shoot(visit: Visit) {
         // 視界の濃さと歩幅が落ち着くまで、同じ場面を続けて描く。
         const framing = new Framing()
         if (visit.frame) for (let i = 0; i < 120; i++, g.tick++) framing.update(g)
-        const distant = framing.far
         for (let i = 0; i < 12; i++) {
           g.tick += 3
           for (const a of g.actors)
@@ -91,7 +90,7 @@ export function shoot(visit: Visit) {
               a.x += Math.cos(a.angle) * 0.09
               a.y += Math.sin(a.angle) * 0.09
             }
-          draw(g, { x: x + framing.x, y: y + framing.y, angle, k, alpha: 0, low, reveal, distant })
+          draw(g, { x: x + framing.x, y: y + framing.y, angle, k, alpha: 0, low, reveal })
         }
         const png = canvas.toDataURL().split(',')[1]!
         if (!png || gl.isContextLost() || gl.getError()) throw Error('描画失敗 ' + id)

@@ -10,7 +10,7 @@ try {
     canvas.width = canvas.height = 36
     const pen = canvas.getContext('2d')!
     pen.font = '28px sans-serif'
-    const glyphs = Array.from('旧塩街道あきカナ ', (letter) => {
+    const glyphs = Array.from('弔いの灯あきカナ ', (letter) => {
       pen.clearRect(0, 0, 36, 36)
       pen.fillText(letter, 2, 29)
       return canvas.toDataURL()

@@ -4,9 +4,10 @@ import { limpArm, wristband } from './arsenal'
 import { outfit } from './costumes'
 import type { Paint } from './paint'
 import { seedOf, trait, type Placed, type Puppet } from './people'
-import { ball, join, limb, lathe, mottle, sculpt, slab, type Ink } from './sculpt'
+import { ball, carved, join, limb, lathe, mottle, sculpt, slab, type Ink } from './sculpt'
+import { once } from './carvings'
 import { chain, frame } from './rig'
-import type { Dress, Volume } from './volume'
+import type { Dress } from './volume'
 
 // 誰の体か。体格、服、染料、倍率を、保存する状態から決める。
 export type Look = {
@@ -183,102 +184,143 @@ const fixed = new Map<string, Look>()
 const looks = new Map<string, Look>()
 
 const wood: Ink = (x, y, z) => tint(0x4d3b29, 0.7 + mottle(x, y, z, 22, 3) * 0.6)
-let basket: Volume | undefined
 function hamper() {
   // 編んだ籠に詰めた腕と足。
-  return (basket ??= sculpt(
-    1 / 32,
-    [-0.42, -0.36, -0.1],
-    [0.04, 0.36, 0.95],
-    [
-      {
-        field: lathe([
-          [-0.05, 0.13, 0.2, -0.2],
-          [0.3, 0.17, 0.26, -0.21],
-          [0.62, 0.19, 0.3, -0.22],
-        ]),
-        ink: (x, y, z) => {
-          const a = Math.floor(Math.atan2(y, x + 0.2) * 7),
-            r = Math.floor(z * 22)
-          return (a + r) % 2 ? tint(0x5a4830, 1) : tint(0x3a2c1d, 1)
+  return once('basket', () =>
+    sculpt(
+      1 / 32,
+      [-0.42, -0.36, -0.1],
+      [0.04, 0.36, 0.95],
+      [
+        {
+          field: lathe([
+            [-0.05, 0.13, 0.2, -0.2],
+            [0.3, 0.17, 0.26, -0.21],
+            [0.62, 0.19, 0.3, -0.22],
+          ]),
+          ink: (x, y, z) => {
+            const a = Math.floor(Math.atan2(y, x + 0.2) * 7),
+              r = Math.floor(z * 22)
+            return (a + r) % 2 ? tint(0x5a4830, 1) : tint(0x3a2c1d, 1)
+          },
         },
-      },
-      ...Array.from({ length: 9 }, (_, i) => {
-        const a = i * 2.399
-        const u = -0.21 + Math.cos(a) * 0.1,
-          v = Math.sin(a) * 0.2
-        const top = 0.7 + ((i * 7) % 5) * 0.05
-        return {
-          field: join(
-            0.02,
-            limb(u, v, 0.5, u + Math.cos(a) * 0.05, v * 1.2, top, 0.05, 0.034),
-            i % 3 === 0
-              ? ball(u + Math.cos(a) * 0.05, v * 1.2, top + 0.03, 0.075, 0.07, 0.085)
-              : limb(
-                  u + Math.cos(a) * 0.05,
-                  v * 1.2,
-                  top,
-                  u + Math.cos(a) * 0.12,
-                  v * 1.55,
-                  top - 0.02 + (i % 2) * 0.12,
-                  0.03,
-                  0.018,
-                ),
-          ),
-          ink: (x: number, y: number, z: number) =>
-            tint(
-              mottle(x, y, z, 12, i) > 0.7 ? colors.gore : 0x7d735f,
-              0.75 + mottle(x, y, z, 24, i) * 0.4,
-              2,
+        ...Array.from({ length: 9 }, (_, i) => {
+          const a = i * 2.399
+          const u = -0.21 + Math.cos(a) * 0.1,
+            v = Math.sin(a) * 0.2
+          const top = 0.7 + ((i * 7) % 5) * 0.05
+          return {
+            field: join(
+              0.02,
+              limb(u, v, 0.5, u + Math.cos(a) * 0.05, v * 1.2, top, 0.05, 0.034),
+              i % 3 === 0
+                ? ball(u + Math.cos(a) * 0.05, v * 1.2, top + 0.03, 0.075, 0.07, 0.085)
+                : limb(
+                    u + Math.cos(a) * 0.05,
+                    v * 1.2,
+                    top,
+                    u + Math.cos(a) * 0.12,
+                    v * 1.55,
+                    top - 0.02 + (i % 2) * 0.12,
+                    0.03,
+                    0.018,
+                  ),
             ),
-        }
-      }),
-      { field: slab(-0.2, 0, 0.26, 0.2, 0.3, 0.014), ink: wood },
-    ],
-  ))
+            ink: (x: number, y: number, z: number) =>
+              tint(
+                mottle(x, y, z, 12, i) > 0.7 ? colors.gore : 0x7d735f,
+                0.75 + mottle(x, y, z, 24, i) * 0.4,
+                2,
+              ),
+          }
+        }),
+        { field: slab(-0.2, 0, 0.26, 0.2, 0.3, 0.014), ink: wood },
+      ],
+    ),
+  )
 }
 
-let load: Volume | undefined
+const rust: Ink = (x, y, z) => tint(0x382a22, 0.6 + mottle(x, y, z, 26, 4) * 0.6, 1)
+function keepsakes() {
+  // 肌が石になる前に押し込まれ、抜けなくなった通行人の持ち物。胴の座標で彫る。
+  const strap = tint(0x3a2618, 1.1, 2)
+  return once('spoils', () =>
+    sculpt(
+      1 / 32,
+      [-0.5, -0.42, -0.16],
+      [0.34, 0.42, 0.72],
+      [
+        // 右の肩から突き出た剣の柄。
+        { field: limb(-0.1, 0.17, 0.32, -0.21, 0.24, 0.6, 0.019, 0.019), ink: strap },
+        { field: limb(-0.16, 0.12, 0.44, -0.125, 0.3, 0.41, 0.018, 0.018), ink: rust },
+        { field: ball(-0.218, 0.245, 0.62, 0.032, 0.032, 0.032), ink: rust },
+        // 背に沈んだ荷車の輪木と輻。
+        { field: limb(-0.2, -0.26, 0.02, -0.27, -0.1, 0.36, 0.026, 0.026), ink: wood },
+        { field: limb(-0.27, -0.1, 0.36, -0.2, 0.08, 0.5, 0.026, 0.022), ink: wood },
+        { field: limb(-0.22, -0.16, 0.18, -0.16, 0.06, 0.12, 0.018, 0.016), ink: wood },
+        // 腹に半ば埋まった鍋と、胸を横切る革帯の留め金。
+        {
+          field: carved(
+            ball(0.2, -0.12, 0.06, 0.085, 0.09, 0.09),
+            ball(0.27, -0.12, 0.07, 0.07, 0.066, 0.066),
+          ),
+          ink: rust,
+        },
+        { field: limb(0.13, 0.2, 0.33, 0.21, -0.02, 0.17, 0.021, 0.021), ink: strap },
+        { field: slab(0.2, 0.05, 0.22, 0.02, 0.034, 0.03), ink: tint(0x8a7448, 0.9, 6) },
+        // 脇腹から出た靴の底。
+        {
+          field: limb(0.09, 0.22, 0.04, 0.15, 0.31, -0.01, 0.036, 0.028),
+          ink: tint(0x2a1d14, 1.2, 1),
+        },
+      ],
+    ),
+  )
+}
+
 function charcoal() {
   // 焼き上がった炭の束。縄で背の板に括ってある。
-  return (load ??= sculpt(
-    1 / 32,
-    [-0.24, -0.28, -0.06],
-    [0.05, 0.28, 0.62],
-    [
-      { field: slab(0, 0, 0.27, 0.025, 0.17, 0.3), ink: wood },
-      ...Array.from({ length: 11 }, (_, i) => {
-        const v = -0.17 + (i % 4) * 0.113 + (i % 3) * 0.012,
-          u = -0.055 - Math.floor(i / 4) * 0.062
-        const lift = ((i * 5) % 7) * 0.02
-        return {
-          field: limb(u, v, 0.03 + lift, u - 0.01, v * 0.94, 0.42 + lift, 0.036, 0.032),
-          ink: (x: number, y: number, z: number) =>
-            tint(0x26242a, 0.6 + mottle(x, y, z * 0.4, 30, i) * 0.8, 3),
-        }
-      }),
-      ...[0.13, 0.36].map((z) => ({
-        field: slab(-0.1, 0, z, 0.13, 0.23, 0.014),
-        ink: tint(0x6a5a40, 0.9),
-      })),
-    ],
-  ))
+  return once('load', () =>
+    sculpt(
+      1 / 32,
+      [-0.24, -0.28, -0.06],
+      [0.05, 0.28, 0.62],
+      [
+        { field: slab(0, 0, 0.27, 0.025, 0.17, 0.3), ink: wood },
+        ...Array.from({ length: 11 }, (_, i) => {
+          const v = -0.17 + (i % 4) * 0.113 + (i % 3) * 0.012,
+            u = -0.055 - Math.floor(i / 4) * 0.062
+          const lift = ((i * 5) % 7) * 0.02
+          return {
+            field: limb(u, v, 0.03 + lift, u - 0.01, v * 0.94, 0.42 + lift, 0.036, 0.032),
+            ink: (x: number, y: number, z: number) =>
+              tint(0x26242a, 0.6 + mottle(x, y, z * 0.4, 30, i) * 0.8, 3),
+          }
+        }),
+        ...[0.13, 0.36].map((z) => ({
+          field: slab(-0.1, 0, z, 0.13, 0.23, 0.014),
+          ink: tint(0x6a5a40, 0.9),
+        })),
+      ],
+    ),
+  )
 }
-let pole: Volume | undefined
 function sounding() {
-  return (pole ??= sculpt(
-    1 / 32,
-    [-0.08, -0.08, 0],
-    [0.08, 0.08, 2.25],
-    [
-      { field: limb(0, 0, 0.03, 0.01, 0, 2.2, 0.024, 0.02), ink: wood },
-      // 数えた分だけ結んだ布が、竿の上に巻き付いている。
-      ...Array.from({ length: 6 }, (_, i) => ({
-        field: ball(0.008, 0, 1.55 + i * 0.09, 0.036, 0.036, 0.026),
-        ink: tint(i % 2 ? 0x8a8068 : 0x5c2b22, 0.9),
-      })),
-    ],
-  ))
+  return once('pole', () =>
+    sculpt(
+      1 / 32,
+      [-0.08, -0.08, 0],
+      [0.08, 0.08, 2.25],
+      [
+        { field: limb(0, 0, 0.03, 0.01, 0, 2.2, 0.024, 0.02), ink: wood },
+        // 数えた分だけ結んだ布が、竿の上に巻き付いている。
+        ...Array.from({ length: 6 }, (_, i) => ({
+          field: ball(0.008, 0, 1.55 + i * 0.09, 0.036, 0.036, 0.026),
+          ink: tint(i % 2 ? 0x8a8068 : 0x5c2b22, 0.9),
+        })),
+      ],
+    ),
+  )
 }
 
 const jobs = ['従士', '弓兵', '工兵', '修道騎士'] as const
@@ -503,11 +545,13 @@ function special(name: string): Look | undefined {
           belly: 0.9,
           hunch: 1,
           bone: 0,
+          hide: 'stone',
           seed: 8,
         }),
-        dress: { cloth: 0x4b4738, trim: 0x3f3a2e, skin: 0x5a5a50, hair: 0x2f2c24, seed: 3 },
+        dress: { cloth: 0x4b4738, trim: 0x3f3a2e, skin: 0x4c4a43, hair: 0x2f2c24, seed: 3 },
         size: 1.36,
         slump: 0.55,
+        extras: (p, placed, dress) => p.volumes.put(keepsakes(), placed.torso, dress),
       }
     case '食屍鬼':
       return {
@@ -522,14 +566,15 @@ function special(name: string): Look | undefined {
           waist: 0.76,
           hunch: 1.3,
           bone: 0.4,
+          hide: 'tallow',
           seed: 10,
         }),
         dress: {
           cloth: 0x3e352b,
           trim: 0x3e352b,
-          skin: 0x8a7f6c,
+          skin: 0x585143,
           hair: 0x3a3028,
-          gore: 0.3,
+          gore: 0.14,
           seed: 4,
         },
         size: 1.02,
@@ -544,6 +589,7 @@ function special(name: string): Look | undefined {
           head: 'none',
           boots: false,
           bone: 0.12,
+          hide: 'soaked',
           seed: 12,
         }),
         dress: { cloth: 0x3a4038, trim: 0x33372f, skin: 0xa79f8c, hair: 0x20221c, wet: 1, seed: 5 },

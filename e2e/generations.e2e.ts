@@ -140,7 +140,7 @@ test('別世界を空き枠にせず、容量不足でも壊れた見出しを�
   const wait = page.waitForEvent('download')
   await page.getByRole('button', { name: '書き出す' }).click()
   const file = await wait
-  expect(file.suggestedFilename()).toMatch(/^旧塩街道-\d+-\d+\.json$/)
+  expect(file.suggestedFilename()).toMatch(/^弔いの灯-\d+-\d+\.json$/)
   expect(JSON.parse(await readFile(await file.path(), 'utf8'))).toEqual(original)
   await page.screenshot({ path: info.outputPath('slots.png') })
 })

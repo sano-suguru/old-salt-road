@@ -205,6 +205,18 @@ export function defend(g: Game, foe: Actor, damage: number, heavy = false) {
 export function canPush(a: Actor) {
   return human(a) || (a.name === '食屍鬼' && !a.combat?.special && !a.combat?.dash)
 }
+// 目の前に押し返せる相手がいるか。背後の相手は、案内で存在を知らせないよう数えない。
+export function confronted(g: Game) {
+  const p = g.player
+  return g.actors.some(
+    (a) =>
+      a.hp > 0 &&
+      canPush(a) &&
+      distance(a, p) < 3.6 &&
+      within(p, a, p.angle, 120) &&
+      !barrier(g, p, a, 'sight'),
+  )
+}
 
 function impact(g: Game, w: Weapon, a: Actor, source: Pos, scale: number, from = angle(a, source)) {
   const p = g.player,

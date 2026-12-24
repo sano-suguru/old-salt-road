@@ -5,7 +5,7 @@ import { type Paint, beam, cream, dark, oak, tau, wood } from './paint'
 import { grain, tint } from './anatomy'
 import { frame } from './rig'
 import { ball, mottle, sculpt, slab } from './sculpt'
-import type { Volume } from './volume'
+import { once } from './carvings'
 
 // 町とリート沼の六つの杭は運河の北縁から1 m内側にある。
 // 操作は杭のまま。縄だけを南へ渡し、籠の縁まで水に入れる。
@@ -126,23 +126,24 @@ function wicker(p: Paint, x: number, y: number, z: number, empty: boolean) {
 }
 
 // 尾びれから鼻先まで30 cmほど。水から上がった腹だけが鈍く光る。
-let fish: Volume | undefined
 export function minnow() {
-  return (fish ??= sculpt(
-    grain,
-    [-0.2, -0.05, -0.08],
-    [0.18, 0.05, 0.08],
-    [
-      { field: slab(-0.16, 0, 0, 0.03, 0.012, 0.055, 0.01), ink: tint(0x4d5a55, 0.8, 3) },
-      {
-        field: ball(0, 0, 0, 0.15, 0.03, 0.05),
-        ink: (x, y, z) =>
-          x > 0.095 && Math.abs(z - 0.01) < 0.012
-            ? tint(0x141618, 1, 4)
-            : tint(z > 0.018 ? 0x3e4b48 : 0x9ea39a, 0.75 + mottle(x, y, z, 60, 4) * 0.4, 6),
-      },
-    ],
-  ))
+  return once('fish', () =>
+    sculpt(
+      grain,
+      [-0.2, -0.05, -0.08],
+      [0.18, 0.05, 0.08],
+      [
+        { field: slab(-0.16, 0, 0, 0.03, 0.012, 0.055, 0.01), ink: tint(0x4d5a55, 0.8, 3) },
+        {
+          field: ball(0, 0, 0, 0.15, 0.03, 0.05),
+          ink: (x, y, z) =>
+            x > 0.095 && Math.abs(z - 0.01) < 0.012
+              ? tint(0x141618, 1, 4)
+              : tint(z > 0.018 ? 0x3e4b48 : 0x9ea39a, 0.75 + mottle(x, y, z, 60, 4) * 0.4, 6),
+        },
+      ],
+    ),
+  )
 }
 
 export function creel(p: Paint, g: Game, b: Prop) {

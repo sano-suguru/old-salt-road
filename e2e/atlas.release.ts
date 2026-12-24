@@ -30,7 +30,7 @@ test('遠征の帰路を見渡し、ドラッグと現在地で地図を往復�
     page.evaluate(() => document.querySelector<HTMLCanvasElement>('.map canvas')!.toDataURL())
   const close = await paper()
   await click('遠く')
-  await expect(page.locator('.map h2')).toHaveText('旅の地図　旧塩街道')
+  await expect(page.locator('.map h2')).toHaveText('旅の地図')
   const far = await paper()
   expect(close === far, '遠征の全景').toBe(false)
   await page.screenshot({ path: info.outputPath('atlas.png') })
@@ -54,7 +54,7 @@ test('遠征の帰路を見渡し、ドラッグと現在地で地図を往復�
     expect((await paper()) === far, '同じ全景に戻る').toBe(true)
   }
   await click('地下')
-  await expect(page.locator('.map h2')).not.toContainText('旧塩街道')
+  await expect(page.locator('.map h2')).toHaveText(/^旅の地図　.+/)
   expect((await paper()) === far, '隣の階を重ねない').toBe(false)
   await click('現在地')
   await expect(page.locator('.map h2')).toContainText('アルブルック村')

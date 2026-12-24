@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import subsetFont from 'subset-font'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
-const wordmark = '旧塩街道'
+const wordmark = '弔いの灯'
 function written() {
   const files = ['index.html', 'data/design.json']
   for (const f of readdirSync(join(root, 'src'), { recursive: true, encoding: 'utf8' }))

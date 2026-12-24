@@ -153,6 +153,32 @@ export function mottle(x: number, y: number, z: number, scale: number, seed = 0)
   return mix(mix(row(j, k), row(j + 1, k), b), mix(row(j, k + 1), row(j + 1, k + 1), b), c)
 }
 
+// 割れた板。板ごとの番号（0〜1）と、割れ目までの距離を返す。距離は scale を掛けた値。
+export function plates(x: number, y: number, z: number, scale: number, seed = 0) {
+  x = x * scale + 512
+  y = y * scale + 512
+  z = z * scale + 512
+  let near = Infinity,
+    next = Infinity,
+    id = 0
+  for (let i = Math.floor(x) - 1; i <= Math.floor(x) + 1; i++)
+    for (let j = Math.floor(y) - 1; j <= Math.floor(y) + 1; j++)
+      for (let k = Math.floor(z) - 1; k <= Math.floor(z) + 1; k++) {
+        const own = hash(i, j, k, seed)
+        const d = Math.hypot(
+          i + own - x,
+          j + hash(i, j, k, seed + 1) - y,
+          k + hash(i, j, k, seed + 2) - z,
+        )
+        if (d < near) {
+          next = near
+          near = d
+          id = own
+        } else if (d < next) next = d
+      }
+  return [id, next - near] as const
+}
+
 // 色と艶。染料を使わない固定色は 0xRRGGBB をそのまま渡す。
 export function sculpt(
   unit: number,

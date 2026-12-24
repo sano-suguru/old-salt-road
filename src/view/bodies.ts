@@ -13,15 +13,10 @@ import {
   type Ink,
   type Layer,
 } from './sculpt'
-import { dyed, glossy, slot, type Volume } from './volume'
+import { once } from './carvings'
+import { dyed, glossy, slot } from './volume'
 
 // 獣と有翼の怪物の部位。胴は x が頭の側、脚と首は原点から -z へ伸びる形に彫る。
-const cache = new Map<string, Volume>()
-export function once(key: string, make: () => Volume): Volume {
-  let v = cache.get(key)
-  if (!v) cache.set(key, (v = make()))
-  return v
-}
 const coarse = 1 / 32,
   fine = 1 / 48
 const hide = (v: number, gloss = 1) => glossy(dyed(slot.skin, v), gloss)
@@ -921,7 +916,7 @@ export const segment = (key: string, seed: number) =>
   // 長さ1の尾の一節。並べる側で太さと長さを決める。
   once('segment/' + key, () =>
     sculpt(
-      1 / 20,
+      1 / 32,
       [-0.65, -0.65, -1.25],
       [0.75, 0.65, 0.25],
       [
@@ -1013,7 +1008,7 @@ export const drakeTrunk = () =>
       ball(-0.25, -0.32, -0.1, 0.42, 0.16, 0.2),
     )
     return sculpt(
-      1 / 24,
+      1 / 32,
       [-1.1, -0.5, -0.55],
       [0.95, 0.5, 0.62],
       [
@@ -1124,7 +1119,7 @@ export const drakeJaw = () =>
 export const drakeNeck = () =>
   once('drake/neck', () =>
     sculpt(
-      1 / 24,
+      1 / 32,
       [-0.3, -0.26, -1.05],
       [0.3, 0.26, 0.2],
       [
@@ -1175,7 +1170,7 @@ export const drakeLeg = (low: boolean) =>
           ],
         )
       : sculpt(
-          1 / 24,
+          1 / 32,
           [-0.26, -0.24, -0.66],
           [0.26, 0.24, 0.2],
           [
@@ -1189,7 +1184,7 @@ export const drakeLeg = (low: boolean) =>
 // 翼は骨と膜を一枚で彫る。膜は x が後ろ、y が翼端の向き。穴と裂け目から向こうが見える。
 export function wing(part: 'arm' | 'hand' | 'wax') {
   return once('wing/' + part, () => {
-    const u = 1 / 24
+    const u = 1 / 32
     if (part === 'wax')
       // 固まった蝋の垂れ幕。縁が溶けたまま止まっている。
       return sculpt(

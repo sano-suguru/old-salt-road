@@ -236,5 +236,5 @@ test('起動時の容量不足でも前の記録を書き出せる', async ({ pa
   await page.screenshot({ path: info.outputPath('readonly.png') })
   const output = page.waitForEvent('download')
   await page.getByRole('button', { name: '書き出す' }).click()
-  expect((await output).suggestedFilename()).toMatch(/^旧塩街道-\d+-\d+\.json$/)
+  expect((await output).suggestedFilename()).toMatch(/^弔いの灯-\d+-\d+\.json$/)
 })

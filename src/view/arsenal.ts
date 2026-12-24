@@ -15,6 +15,7 @@ import {
   type Ink,
   type Layer,
 } from './sculpt'
+import { once } from './carvings'
 import type { Volume } from './volume'
 
 // 握りを原点、穂先を +x、刃の返りを +y、上を +z とした手持ちの道具。
@@ -212,19 +213,11 @@ function forge(key: string): Volume {
   }
   return sculpt(grain, lo, hi, layers)
 }
-const made = new Map<string, Volume>()
 export function weapon(id: string) {
   const key = id === 'crudeKnife' ? 'knife' : id === 'crudeStaff' ? 'staff' : id
-  let v = made.get(key)
-  if (!v) made.set(key, (v = forge(key)))
-  return v
+  return once('weapon/' + key, () => forge(key))
 }
 
-function once(key: string, make: () => Volume) {
-  let v = made.get(key)
-  if (!v) made.set(key, (v = make()))
-  return v
-}
 export const string = () =>
   once('string', () =>
     sculpt(

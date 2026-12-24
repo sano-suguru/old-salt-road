@@ -601,6 +601,17 @@ function fallenArm(p: Paint, a: Actor | Player, drop: number, size: number, dres
 const numberCloth = (p: Paint, placed: Placed, dress: Dress) =>
   p.volumes.put(wristband(), chain(placed.hands[1], frame(0, 0, 0.02)), dress)
 
+// 描き方の区分。先に断面を用意するときも同じ区分を使う。
+export function formOf({ name, combat }: Actor) {
+  if (name === 'ワイバーン' || name === 'ガーゴイル') return 'winged'
+  return name.includes('馬') ||
+    name === '兎' ||
+    (name === '人狼' && combat?.beast) ||
+    name === '死んだ猟犬' ||
+    name === 'バジリスク'
+    ? 'beast'
+    : 'person'
+}
 export function figure(
   p: Paint,
   g: Game,
@@ -625,20 +636,15 @@ export function figure(
     return
   }
   if (!human && a.hp <= 0 && !remains(g, a)) return
-  if (!human && (name === 'ワイバーン' || name === 'ガーゴイル')) {
+  const form = human ? 'person' : formOf(a)
+  if (!human && form === 'winged') {
     winged(p, g, a, x, y, blood, fade)
     return
   }
   if (!human) {
     if (a.hp > 0 && name === '溺死者' && lurking(p, g, a, x, y, fade)) return
     if (p.warnings) telegraph(p, g, a)
-    if (
-      name.includes('馬') ||
-      name === '兎' ||
-      (name === '人狼' && a.combat?.beast) ||
-      name === '死んだ猟犬' ||
-      name === 'バジリスク'
-    ) {
+    if (form === 'beast') {
       beast(p, g, a, x, y, blood, fade)
       return
     }

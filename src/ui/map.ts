@@ -636,13 +636,13 @@ export function map(g: Game, close: () => void, angle: () => number) {
       const seenFloor = seen(p) || g.visited.some((v) => seen(v) || (v.end && seen(v.end)))
       const place =
         !center.floor && k <= 1
-          ? '旧塩街道'
+          ? ''
           : seenFloor
             ? area(center)
             : center.floor
               ? '未踏の地下'
               : '未踏の地'
-      const heading = '旅の地図　' + place
+      const heading = place ? '旅の地図　' + place : '旅の地図'
       if (title.textContent !== heading) title.textContent = heading
       if (viewChanged) floors.forEach((b, i) => (b.ariaPressed = String(-i === center.floor)))
       const bedName = bed && (g.houses.find((h) => h.id === bed.house)?.name ?? area(bed))
