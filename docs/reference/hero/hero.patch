@@ -1,8 +1,8 @@
 diff --git a/src/game/combat.ts b/src/game/combat.ts
-index 8926c46..58213df 100644
+index 8926c46..584eb28 100644
 --- a/src/game/combat.ts
 +++ b/src/game/combat.ts
-@@ -72,7 +72,9 @@ export type CombatState = {
+@@ -72,7 +72,11 @@ export type CombatState = {
    flight?: Flight
    draw?: string
    aim?: number
@@ -10,6 +10,8 @@ index 8926c46..58213df 100644
 +  swing?: { id: string; elapsed: number; duration: number; hits: string[]; draw?: boolean }
 +  // 剣を最後に使った時刻。しばらく使わないと鞘に納める。
 +  bared?: number
++  // 剣を抜き始めた時刻。
++  drew?: number
    aggressor?: string
    quarry?: string
    victim?: string
@@ -23,7 +25,7 @@ index 0000000..4d31c02
 +export const paceTicks = (p: { crouch?: boolean; running?: boolean }) =>
 +  p.crouch ? 14 : p.running ? 8 : 10
 diff --git a/src/game/simulation.ts b/src/game/simulation.ts
-index 57d1689..4298c2c 100644
+index 57d1689..b2687ff 100644
 --- a/src/game/simulation.ts
 +++ b/src/game/simulation.ts
 @@ -1,3 +1,4 @@
@@ -31,17 +33,25 @@ index 57d1689..4298c2c 100644
  import { drag, tread as snap } from './going'
  import { traceStep } from '../world/footpath'
  import { inWay, inReach } from './clearance'
-@@ -226,7 +227,7 @@ function walk(g: Game, input: Controls) {
+@@ -226,12 +227,13 @@ function walk(g: Game, input: Controls) {
      p.regen = 21
    } else if (p.regen > 0) p.regen--
    else p.stamina = Math.min(100, p.stamina + (14 / 30) * (p.water <= 20 || p.cold > 0 ? 0.75 : 1))
 -  if (p.moving && !p.ride && g.tick % (p.crouch ? 17 : p.running ? 8 : 13) === 0) {
++  const wet = p.floor === 0 && water(p.x, p.y, g.template) === 'ford'
++  if (p.moving && !p.ride && wet && g.tick % (p.crouch ? 17 : p.running ? 8 : 13) === 0)
++    p.wet = Math.min(100, p.wet + 1)
 +  if (p.moving && !p.ride && g.tick % paceTicks(p) === 0) {
      const r =
        (p.crouch ? 1 : p.running ? 10 : 4) +
        (p.items.some((s) => s.item === 'mail' && s.slot === 'armor' && s.wear !== 0) ? 2 : 0)
+-    const wet = p.floor === 0 && water(p.x, p.y, g.template) === 'ford'
+-    if (wet) p.wet = Math.min(100, p.wet + 1)
+     const noise = sound(g, p, wet ? '水音' : '足音', r)
+     if (!wet) tread(g, noise, before)
+     if (!p.floor) snap(g)
 diff --git a/src/game/strikes.ts b/src/game/strikes.ts
-index 1df54d7..a70e669 100644
+index 1df54d7..90c321c 100644
 --- a/src/game/strikes.ts
 +++ b/src/game/strikes.ts
 @@ -275,12 +275,23 @@ function wetTarget(g: Game, p: Pos) {
@@ -70,16 +80,40 @@ index 1df54d7..a70e669 100644
    const reach = w.rangeM
    const wide = w.id === 'greatsword' || w.id === 'poleaxe'
    const span = (arc * Math.PI) / (180 * duration),
-@@ -434,6 +445,8 @@ export function strike(g: Game, input: CombatInput, pending?: Resolution[]): voi
+@@ -425,6 +436,9 @@ function ranged(
+   g.shots.push(shot)
+   sound(g, p, w.id === 'sling' ? '投石' : '放つ', w.noiseM![0]!)
+ }
++// 動きを鈍らされている間は、振る動きを進めないtickがある。
++export const stalled = (p: Player, tick: number) =>
++  !!p.slow && !!p.combat?.swing && Math.floor(tick * 0.65) === Math.floor((tick - 1) * 0.65)
+ export function strike(g: Game, input: CombatInput, pending?: Resolution[]): void {
+   const p = g.player,
+     c = (p.combat ??= {}),
+@@ -434,6 +448,11 @@ export function strike(g: Game, input: CombatInput, pending?: Resolution[]): voi
    // 右と左を同じtickに押したときだけ、構え始めの揺れで撃つ。
    const drawn = input.attack && p.guard && c.draw === item?.id && c.aim ? p.angle : undefined
    p.guard = false
-+  const bared = c.bared !== undefined && g.tick - c.bared < sheathing
-+  if (item?.item === 'sword' && (input.guard || input.attack || c.swing)) c.bared = g.tick
++  if (item?.item === 'sword' && (input.guard || input.attack || c.swing)) {
++    // 納め始めて10 tickまでは、刃がまだ鞘に入り切っていない。
++    if (c.bared === undefined || g.tick - c.bared >= sheathing + 10) c.drew = g.tick
++    c.bared = g.tick
++  }
    if (p.snare) p.snare--
    if (p.stun) {
      p.stun--
-@@ -465,7 +478,7 @@ export function strike(g: Game, input: CombatInput, pending?: Resolution[]): voi
+@@ -446,9 +465,7 @@ export function strike(g: Game, input: CombatInput, pending?: Resolution[]): voi
+   if (c.swing && (p.ride || c.swing.id !== item?.id)) delete c.swing
+   if (!c.swing && p.windup) p.windup = 0
+   if (p.cooldown) {
+-    const advance =
+-      !p.slow || !c.swing || Math.floor(g.tick * 0.65) !== Math.floor((g.tick - 1) * 0.65)
+-    if (!advance) return
++    if (stalled(p, g.tick)) return
+     p.cooldown--
+     if (p.windup) p.windup--
+     const s = c.swing
+@@ -465,7 +482,7 @@ export function strike(g: Game, input: CombatInput, pending?: Resolution[]): voi
        strikeStone(g)
      }
      if (s && p.windup === 0 && item && item.id === s.id && w && s.elapsed < s.duration) {
@@ -88,11 +122,11 @@ index 1df54d7..a70e669 100644
      }
      if (p.cooldown) return
      delete c.swing
-@@ -528,6 +541,7 @@ export function strike(g: Game, input: CombatInput, pending?: Resolution[]): voi
+@@ -528,6 +545,7 @@ export function strike(g: Game, input: CombatInput, pending?: Resolution[]): voi
    p.windup = phases[0]!
    p.cooldown = p.windup + phases[1]! + phases[2]!
    c.swing = { id: item.id, duration: phases[1]!, elapsed: 0, hits: [] }
-+  if (item.item === 'sword' && !bared) c.swing.draw = true
++  if (item.item === 'sword' && c.drew !== undefined && g.tick - c.drew < 5) c.swing.draw = true
    sound(g, p, '振りかぶる', 9)
  }
  function flight(g: Game, shot: Shot) {
@@ -110,18 +144,19 @@ index 34120bb..05fa514 100644
  export function torchPoint(g: Game) {
    const post = sleepingTorch(g)
 diff --git a/src/save/check.ts b/src/save/check.ts
-index 3801b46..7b849f4 100644
+index 3801b46..2584edf 100644
 --- a/src/save/check.ts
 +++ b/src/save/check.ts
-@@ -236,6 +236,7 @@ export function checkWorld(g: Game) {
+@@ -236,6 +236,8 @@ export function checkWorld(g: Game) {
              c.retreat,
              c.ignoreFood,
              c.replan,
 +            c.bared,
++            c.drew,
              c.returnUntil,
            ].every(counter) &&
            (swing === undefined ||
-@@ -246,6 +247,7 @@ export function checkWorld(g: Game) {
+@@ -246,6 +248,7 @@ export function checkWorld(g: Game) {
                swing.elapsed <= swing.duration &&
                Array.isArray(swing.hits) &&
                swing.hits.length <= 2 &&
@@ -374,10 +409,10 @@ index 3e33151..01fdb8a 100644
        layers.push({ field: locksField(-0.06), ink: strands })
 diff --git a/src/view/fencing.ts b/src/view/fencing.ts
 new file mode 100644
-index 0000000..1e45ece
+index 0000000..39f95b1
 --- /dev/null
 +++ b/src/view/fencing.ts
-@@ -0,0 +1,264 @@
+@@ -0,0 +1,277 @@
 +import type { Player } from '../game/model'
 +import { grain, tint } from './anatomy'
 +import { once } from './carvings'
@@ -568,6 +603,7 @@ index 0000000..1e45ece
 +export function fence(p: Player, free: Vec, drawn: number, ward: number, alpha: number): Stroke {
 +  const to = blend(ready, guarded, ward),
 +    dir = unit(blend(low, high, ward))
++  const from = drawing(free, to, dir, drawn)
 +  const swing = p.combat?.swing
 +  if (swing && (p.windup || p.cooldown)) {
 +    const t = p.windup
@@ -577,9 +613,18 @@ index 0000000..1e45ece
 +        : 21 - (p.cooldown ?? 0) + alpha
 +    const path = swing.draw ? quick : cut
 +    const [turn, lean, side, ahead, dip] = curve(path.body, t)
++    let hand = vec(curve(path.hand(swing.draw ? from.hand : to), t)),
++      blade = unit(vec(curve(path.blade(dir), t)))
++    if (!swing.draw && drawn < 1 && t < 3) {
++      // 抜く途中から斬るときは、抜き切りながら振りかぶる。向きを直接混ぜると刃が裏返る。
++      const rest = drawing(free, to, dir, drawn + ((1 - drawn) * t) / 2.5)
++      const w = clamp(t / 3) ** 2 * (3 - 2 * clamp(t / 3))
++      hand = blend(rest.hand, hand, w)
++      blade = unit(blend(rest.blade, blade, w))
++    }
 +    return {
-+      hand: vec(curve(path.hand(swing.draw ? free : to), t)),
-+      blade: unit(vec(curve(path.blade(dir), t))),
++      hand,
++      blade,
 +      sheathed: !!swing.draw && t < 3.4,
 +      body: {
 +        weight: clamp(Math.min(t / 2.5, (21 - t) / 4)),
@@ -594,7 +639,11 @@ index 0000000..1e45ece
 +      },
 +    }
 +  }
-+  if (drawn >= 1) return { hand: to, blade: dir, sheathed: false }
++  return { ...from, sheathed: drawn < 0.45 }
++}
++// 鞘に納めた姿から、抜いて待つ姿まで。
++function drawing(free: Vec, to: Vec, dir: Vec, drawn: number) {
++  if (drawn >= 1) return { hand: to, blade: dir }
 +  const hand: Row[] = [
 +    [0, ...free],
 +    [0.42, ...hilt],
@@ -612,7 +661,6 @@ index 0000000..1e45ece
 +  return {
 +    hand: vec(curve(hand, drawn)),
 +    blade: unit(vec(curve(blade, drawn))),
-+    sheathed: drawn < 0.45,
 +  }
 +}
 +
@@ -643,7 +691,7 @@ index 0000000..1e45ece
 +    ),
 +  )
 diff --git a/src/view/figures.ts b/src/view/figures.ts
-index fb95261..483d272 100644
+index fb95261..842eedf 100644
 --- a/src/view/figures.ts
 +++ b/src/view/figures.ts
 @@ -1,3 +1,8 @@
@@ -651,7 +699,7 @@ index fb95261..483d272 100644
 +import { stature } from './knight'
 +import { shield, staffed, sword, trial } from './trial'
 +import { breathe, fence, scabbard, scabbardAt, type Stroke } from './fencing'
-+import { sheathing } from '../game/strikes'
++import { sheathing, stalled } from '../game/strikes'
  import { chore, roused, type Habit } from '../game/habits'
  import { hourOf } from '../game/hours'
  import type { Actor, Game, Player } from '../game/model'
@@ -730,9 +778,16 @@ index fb95261..483d272 100644
  // 折れた脚は曲げずに引き、折れた腕は胸の前で抱える。膿んだ傷の熱で、背が丸まり震える。
  function ailing(pose: Pose, a: Player, s: Puppet, t: number) {
    if (a.leg) {
-@@ -577,7 +623,15 @@ function offhand(p: Paint, g: Game, a: Actor | Player, pose: Pose) {
+@@ -576,11 +622,51 @@ function offhand(p: Paint, g: Game, a: Actor | Player, pose: Pose) {
+   return { off, raised }
  }
  
++const isShield = (id: string) => id === 'shield' || id === 'buckler'
++const shieldOf = (knight: boolean, { item, wear }: { item: string; wear: number }) =>
++  knight && item === 'shield' ? shield(wear === 0) : shieldModel(item === 'shield', wear === 0)
++// 灯りの高さは消火の判定と共通なので、灯りを持つ手は攻撃や呼吸で動かさない。
++const lightInHand = (a: Actor | Player) =>
++  a.items.some((i) => i.slot === 'off' && ['torch', 'candle', 'tallow'].includes(i.item))
  // 手から離れた得物を、倒れた体の横へ横たえる。取り去られた後は描かない。
 -function fallenArm(p: Paint, a: Actor | Player, drop: number, size: number, dress: Dress) {
 +function fallenArm(
@@ -747,27 +802,44 @@ index fb95261..483d272 100644
    // 怪物の得物は枠を持たない。立っている間に構える品と揃える。
    const own = named(a, '黒騎士') ? 'poleaxe' : named(a, 'トロール') ? 'club' : ''
    const item = a.items.find((s) => s.slot === 'hand' || s.item === own)
-@@ -589,6 +643,47 @@ function fallenArm(p: Paint, a: Actor | Player, drop: number, size: number, dres
++  const knight = 'job' in a && staffed()
++  // 握っていた位置から床へ落とす。盾は裏を下にする。
++  const local = (v: Vec): Vec => {
++    const c = Math.cos(a.angle),
++      q = Math.sin(a.angle)
++    return [v[0] * c - v[1] * q, v[0] * q + v[1] * c, v[2]]
++  }
++  const land = (from: Vec, to: Vec): Vec => {
++    const d = local(blend(from, to, drop))
++    const h = a.x + d[0] * size,
++      k = a.y + d[1] * size
++    return [h, k, footing(p, h, k) + d[2] * size]
++  }
++  const off = knight && a.items.find((s) => s.slot === 'off' && isShield(s.item))
++  if (off)
++    p.volumes.put(
++      shieldOf(true, off),
++      frame(
++        ...land([0.14, -0.38, 1], [0.15, -0.78, 0.05]),
++        a.angle - 1 + 1.4 * drop,
++        (-Math.PI / 2) * drop,
++        0,
++        size,
++      ),
++      dress,
++    )
+   if (!item || cargo(item.item, item.count)) return
+   const side = a.angle + Math.PI / 2
+   const reach = 0.3 + 0.34 * drop
+@@ -589,6 +675,23 @@ function fallenArm(p: Paint, a: Actor | Player, drop: number, size: number, dres
    const floor = footing(p, u, v) + 0.045
    const turn = a.angle + 0.35
    const lean = 1.1 * (1 - drop)
-+  if ('job' in a && staffed()) {
-+    // 握っていた位置から床へ落とす。盾は裏を下にする。
-+    const local = (v: Vec): Vec => {
-+      const c = Math.cos(a.angle),
-+        q = Math.sin(a.angle)
-+      return [v[0] * c - v[1] * q, v[0] * q + v[1] * c, v[2]]
-+    }
-+    const land = (from: Vec, to: Vec): Vec => {
-+      const d = local(blend(from, to, drop))
-+      const h = a.x + d[0] * size,
-+        k = a.y + d[1] * size
-+      return [h, k, footing(p, h, k) + d[2] * size]
-+    }
++  if (knight && item.item === 'sword') {
 +    const sheath = sheathed(placed, size)
 +    p.volumes.put(scabbard(), sheath, dress)
 +    p.volumes.put(
-+      sword(bare >= 0.45),
++      sword(bare >= 0.45, item.wear === 0),
 +      bare < 0.45
 +        ? sheath
 +        : pointing(
@@ -778,24 +850,12 @@ index fb95261..483d272 100644
 +          ),
 +      dress,
 +    )
-+    if (a.items.some((s) => s.slot === 'off' && s.item === 'shield'))
-+      p.volumes.put(
-+        shield(),
-+        frame(
-+          ...land([0.14, -0.38, 1], [0.15, -0.78, 0.05]),
-+          a.angle - 1 + 1.4 * drop,
-+          (-Math.PI / 2) * drop,
-+          0,
-+          size,
-+        ),
-+        dress,
-+      )
 +    return
 +  }
    p.volumes.put(
      weapon(item.item),
      pointing(
-@@ -727,7 +822,7 @@ export function figure(
+@@ -727,7 +830,7 @@ export function figure(
      }
    }
    const marked = !human && a.floor < 0 && /^D-dead2[3-6]$/.test(a.id)
@@ -804,7 +864,7 @@ index fb95261..483d272 100644
    const size = look.size
    const dress: Dress = {
      ...look.dress,
-@@ -806,9 +901,11 @@ export function figure(
+@@ -806,9 +909,11 @@ export function figure(
          frame(0, 0, -0.14),
        )
      }
@@ -817,7 +877,7 @@ index fb95261..483d272 100644
      look.extras?.(p, placed, dress, a, s)
      return
    }
-@@ -821,10 +918,10 @@ export function figure(
+@@ -821,10 +926,10 @@ export function figure(
    const pace = human && !rider
    if (pace) {
      // 固定更新の足音に着地を合わせる。
@@ -830,7 +890,7 @@ index fb95261..483d272 100644
    }
    const heading = rider?.angle ?? s.angle
    let pose: Pose
-@@ -849,9 +946,14 @@ export function figure(
+@@ -849,9 +954,14 @@ export function figure(
      const e = t * t * (3 - 2 * t)
      pose = between(down, pose, e)
    }
@@ -848,7 +908,7 @@ index fb95261..483d272 100644
    }
    const giant = name === '納骨堂の巨人'
    // 歩く間は鉤を後ろへ引きずる。
-@@ -865,6 +967,8 @@ export function figure(
+@@ -865,6 +975,8 @@ export function figure(
      pose.spine = [0.1 + 0.25 * arm.raised, 0, arm.twist * 0.6]
      haul = blend(haul, [Math.cos(arm.yaw), Math.sin(arm.yaw), -0.16], arm.raised)
    } else if (giant) pose.hands[1] = [-0.02, 0.36, 0.74]
@@ -857,7 +917,7 @@ index fb95261..483d272 100644
    const tool = rider ? undefined : held(p, g, a, pose, pitch)
    const side = rider ? undefined : offhand(p, g, a, pose)
    if (tool && !('load' in tool && tool.load) && !human && a.windup)
-@@ -884,8 +988,81 @@ export function figure(
+@@ -884,8 +996,82 @@ export function figure(
      pose.spine = [pose.spine[0] - 0.4 * s.hurt, pose.spine[1] + 0.2 * s.hurt, pose.spine[2]]
      pose.neck = [pose.neck[0] + 0.5 * s.hurt, pose.neck[1], pose.neck[2]]
    }
@@ -893,7 +953,7 @@ index fb95261..483d272 100644
 +          high - low,
 +        ])
 +        pose.neck = add(pose.neck, [-lean * 0.7, -side * 0.6, -turn * 0.85])
-+        pose.hands[0] = add(pose.hands[0], body.shield)
++        if (!lightInHand(a)) pose.hands[0] = add(pose.hands[0], body.shield)
 +        if (!a.moving && !a.crouch) {
 +          const [z, w] = [pose.feet[0][2], pose.feet[1][2]]
 +          pose.feet = [
@@ -931,32 +991,33 @@ index fb95261..483d272 100644
 +        ]
 +    }
 +  }
-+  if (human && staffed() && !rider)
++  if (human && staffed() && !rider) {
 +    breathing(p, a as Player, s, pose, blow, 1 - (blow?.body?.weight ?? 0))
-+  settle(pose, look)
++    settle(pose, look)
++  }
    const root = frame(x, y, base, heading, 0, 0, size)
 -  const placed = assemble(p, look.build, dress, root, pose)
 +  const placed = assemble(p, look.build, dress, root, pose, undefined, s)
    look.extras?.(p, placed, dress, a, s)
    if (marked) numberCloth(p, placed, dress)
    if (giant)
-@@ -894,7 +1071,8 @@ export function figure(
+@@ -894,7 +1080,8 @@ export function figure(
        pointing(at(placed.hands[1], [0.012, 0, -0.05]), lateral(root, haul), [0, 0, 1], size),
        dress,
      )
 -  equip(p, g, a, placed, tool, size)
-+  if (blow) swordplay(p, placed, blow, size, dress)
++  if (blow) swordplay(p, placed, blow, size, dress, tool?.item?.wear === 0)
 +  else equip(p, g, a, placed, tool, size)
    if (side) {
      const { off, raised } = side
      const hand = at(placed.hands[0], [0.012, 0, -0.05])
-@@ -925,8 +1103,11 @@ export function figure(
+@@ -925,8 +1112,11 @@ export function figure(
        else p.rod(hand[0], hand[1], z + 0.02, 0, 0, 0.05 + off.wear * 0.04, 0.045, 0xb9a878)
      } else if (off.item === 'shield' || off.item === 'buckler')
        p.volumes.put(
 -        shieldModel(off.item === 'shield', off.wear === 0),
 -        chain(frame(...hand, heading, 0, 0, size), frame(0, 0, 0, raised ? -0.1 : -1.0)),
-+        human && staffed() ? shield() : shieldModel(off.item === 'shield', off.wear === 0),
++        shieldOf(human && staffed(), off),
 +        chain(
 +          frame(...hand, heading, 0, 0, size),
 +          frame(0, 0, 0, human && staffed() ? mix(-1, -0.1, s.ward) : raised ? -0.1 : -1),
@@ -964,7 +1025,7 @@ index fb95261..483d272 100644
        )
    }
    if (human) carryOnBack(p, a, placed, !!tool && !tool.load && tool.hold.nocked)
-@@ -950,10 +1131,112 @@ function between(a: Pose, b: Pose, t: number): Pose {
+@@ -950,10 +1140,117 @@ function between(a: Pose, b: Pose, t: number): Pose {
    }
  }
  
@@ -995,10 +1056,7 @@ index fb95261..483d272 100644
 +  pose.hips = add(pose.hips, [0, 0, 0.022 * chest])
 +  pose.spine = add(pose.spine, [-0.075 * chest, 0, 0])
 +  pose.neck = add(pose.neck, [0.04 * chest, 0, 0])
-+  const lit = a.items.some(
-+    (i) => i.slot === 'off' && ['torch', 'candle', 'tallow'].includes(i.item),
-+  )
-+  // 灯りの高さは消火の判定と共通なので、灯りを持つ手は動かさない。
++  const lit = lightInHand(a)
 +  if (!lit) pose.hands[0] = add(pose.hands[0], [0, -0.014 * arms, 0.042 * arms])
 +  pose.hands[1] = add(pose.hands[1], [0, 0.014 * arms, 0.042 * arms])
 +  if (blow && !blow.sheathed) blow.blade = add(blow.blade, [0, 0, 0.09 * tip])
@@ -1049,23 +1107,31 @@ index fb95261..483d272 100644
 +  if (!tool || !('id' in tool) || tool.id !== 'sword' || 'load' in tool) return undefined
 +  const bared = a.combat?.bared
 +  const out = bared !== undefined && g.tick - bared < sheathing
-+  if (a.combat?.swing && !a.windup) s.bare = 1
-+  else s.bare = clamp(s.bare + (out ? s.dt / 0.3 : -s.dt / 0.6))
-+  return fence(a, free, s.bare, s.ward, clamp(p.seconds * 30 - g.tick))
++  if (a.combat?.swing) {
++    if (!a.windup) s.bare = 1
++  } else s.bare = clamp(s.bare + (out ? s.dt / 0.3 : -s.dt / 0.6))
++  return fence(a, free, s.bare, s.ward, stalled(a, g.tick + 1) ? 0 : clamp(p.seconds * 30 - g.tick))
 +}
 +const sheathed = ({ hips }: Placed, size: number) =>
 +  pointing(at(hips, scabbardAt.at), lateral(hips, scabbardAt.blade), lateral(hips, [0, 1, 0]), size)
-+function swordplay(p: Paint, placed: Placed, blow: Stroke, size: number, dress: Dress) {
++function swordplay(
++  p: Paint,
++  placed: Placed,
++  blow: Stroke,
++  size: number,
++  dress: Dress,
++  broken: boolean,
++) {
 +  const { root } = placed
 +  const sheath = sheathed(placed, size)
 +  p.volumes.put(scabbard(), sheath, dress)
 +  if (blow.sheathed) {
-+    p.volumes.put(sword(false), sheath, dress)
++    p.volumes.put(sword(false, broken), sheath, dress)
 +    return
 +  }
 +  const palm = at(placed.hands[1], [0.012, 0, -0.05])
 +  p.volumes.put(
-+    sword(),
++    sword(true, broken),
 +    pointing(palm, lateral(root, blow.blade), lateral(root, [0.1, 1, 0.1]), size),
 +    dress,
 +  )
@@ -1078,15 +1144,18 @@ index fb95261..483d272 100644
      p.volumes.put(
        packModel(big),
        chain(placed.torso, big ? frame(-0.1, 0, -0.03) : frame(-0.07, -0.13, -0.16)),
-@@ -964,7 +1247,7 @@ function carryOnBack(p: Paint, a: Player, placed: Placed, nocked: boolean) {
+@@ -963,10 +1260,7 @@ function carryOnBack(p: Paint, a: Player, placed: Placed, nocked: boolean) {
+   if (back) {
      const id = back.item
      if (id === 'shield' || id === 'buckler')
-       p.volumes.put(
+-      p.volumes.put(
 -        shieldModel(id === 'shield', back.wear === 0),
-+        staffed() ? shield() : shieldModel(id === 'shield', back.wear === 0),
-         chain(placed.torso, frame(depth, 0, 0.18, Math.PI)),
-       )
+-        chain(placed.torso, frame(depth, 0, 0.18, Math.PI)),
+-      )
++      p.volumes.put(shieldOf(staffed(), back), chain(placed.torso, frame(depth, 0, 0.18, Math.PI)))
      else if (id === 'bow' || id === 'longbow') {
+       const m = chain(placed.torso, frame(depth, 0, 0.12, Math.PI, 0, 0.6))
+       p.volumes.put(weapon(id), m)
 diff --git a/src/view/knight.ts b/src/view/knight.ts
 new file mode 100644
 index 0000000..e2de6ff
@@ -2009,13 +2078,13 @@ index 0000000..2b619e1
 +}
 diff --git a/src/view/trial.ts b/src/view/trial.ts
 new file mode 100644
-index 0000000..2a68610
+index 0000000..2469bab
 --- /dev/null
 +++ b/src/view/trial.ts
-@@ -0,0 +1,94 @@
+@@ -0,0 +1,101 @@
 +import { colors, grain, signature, tint } from './anatomy'
 +import type { Look } from './likeness'
-+import { ball, limb, mottle, sculpt, slab, type Field } from './sculpt'
++import { ball, carved, limb, mottle, sculpt, type Field } from './sculpt'
 +import { once } from './carvings'
 +
 +const red = (v: number, gloss = 0) => tint(0x5e161c, v, gloss)
@@ -2023,15 +2092,22 @@ index 0000000..2a68610
 +
 +// 片手で振れる幅広の剣。握りが原点、切っ先がxの先。
 +// 鞘に納めている間は柄だけを描く。刃は鞘より太く、はみ出して見えるため。
-+export const sword = (bare = true) =>
-+  once('trial-sword' + bare, () => {
++export const sword = (bare = true, broken = false) =>
++  once('trial-sword' + bare + broken, () => {
 +    const steel = (v: number) => tint(0x83888f, v, 5)
 +    const blade =
 +      (half: number, thick: number): Field =>
 +      (x, y, z) => {
 +        const t = clamp((x - 0.08) / 0.84)
 +        const w = half * (1 - t * 0.28) * Math.min(1, (0.94 - x) / 0.14)
-+        return Math.max(0.08 - x, x - 0.94, Math.abs(y) - w, Math.abs(z) - thick) * 0.8
++        return (
++          Math.max(
++            0.08 - x,
++            x - (broken ? 0.46 + y * 3 : 0.94),
++            Math.abs(y) - w,
++            Math.abs(z) - thick,
++          ) * 0.8
++        )
 +      }
 +    return sculpt(
 +      grain,
@@ -2054,8 +2130,8 @@ index 0000000..2a68610
 +    )
 +  })
 +// 縦に長い楕円の盾。白地に赤い十字、鋼の縁と中央の鋲。
-+export const shield = () =>
-+  once('trial-shield', () => {
++export const shield = (broken = false) =>
++  once('trial-shield' + broken, () => {
 +    const at = (y: number, z: number) => Math.hypot(y / 0.235, z / 0.37)
 +    const dome: Field = (x, y, z) => {
 +      const q = at(y, z)
@@ -2067,7 +2143,7 @@ index 0000000..2a68610
 +      [0.17, 0.27, 0.4],
 +      [
 +        {
-+          field: dome,
++          field: broken ? carved(dome, limb(0, 0.05, 0.44, 0, 0.27, 0.04, 0.15)) : dome,
 +          ink: (x, y, z) => {
 +            if (x < 0.055 - at(y, z) ** 2 * 0.075) return tint(0x3a281c, 0.9)
 +            if (at(y, z) > 0.86) return tint(0x5a5f68, 1.05, 3)
@@ -2107,50 +2183,6 @@ index 0000000..2a68610
 +    dress: { ...look.dress, hair: 0x83808b, cloth: 0x2a2930, trim: 0x2a2930, skin: 0xb0866e },
 +  }
 +}
-diff --git a/src/view/volume.ts b/src/view/volume.ts
-index 4822f64..a504b82 100644
---- a/src/view/volume.ts
-+++ b/src/view/volume.ts
-@@ -167,22 +167,25 @@ export class Racks {
-     const height = Math.ceil(h / 4) * 4,
-       depth = Math.ceil(d / 4) * 4
-     if (w > atlas.w || depth > atlas.d || height > atlas.h) throw Error('断面の寸法が大きすぎます')
--    for (const slab of this.slabs) {
--      if (slab.h < h || slab.h > height + 8) continue
--      for (const row of slab.rows)
--        if (row.d >= d && row.d <= depth + 8 && row.x + w <= atlas.w) {
--          const x = row.x
--          row.x += w
--          return [x, row.y, slab.z] as const
-+    const fresh = this.top + height <= atlas.h
-+    // 新しい段を作れなくなったら、高さや奥行きの合わない段の空きも使う。空け直すと全部を送り直すため。
-+    for (const slack of fresh ? [8] : [8, Infinity])
-+      for (const slab of this.slabs) {
-+        if (slab.h < h || slab.h > height + slack) continue
-+        for (const row of slab.rows)
-+          if (row.d >= d && row.d <= depth + slack && row.x + w <= atlas.w) {
-+            const x = row.x
-+            row.x += w
-+            return [x, row.y, slab.z] as const
-+          }
-+        const last = slab.rows.at(-1)!
-+        const y = last.y + last.d
-+        if (y + depth <= atlas.d) {
-+          slab.rows.push({ y, d: depth, x: w })
-+          return [0, y, slab.z] as const
-         }
--      const last = slab.rows.at(-1)!
--      const y = last.y + last.d
--      if (y + depth <= atlas.d) {
--        slab.rows.push({ y, d: depth, x: w })
--        return [0, y, slab.z] as const
-       }
--    }
--    if (this.top + height > atlas.h) return undefined
-+    if (!fresh) return undefined
-     const z = this.top
-     this.slabs.push({ z, h: height, rows: [{ y: 0, d: depth, x: w }] })
-     this.top += height
 diff --git a/tests/chain.test.ts b/tests/chain.test.ts
 index 5ffb852..dbebdcd 100644
 --- a/tests/chain.test.ts
@@ -2212,6 +2244,197 @@ index 0000000..f011198
 +  expect(at(0.57)[2]).toBeGreaterThan(0.6)
 +  expect(at(0.75)[1]).toBeGreaterThan(0.1)
 +})
+diff --git a/tests/knight.test.ts b/tests/knight.test.ts
+new file mode 100644
+index 0000000..0b076c4
+--- /dev/null
++++ b/tests/knight.test.ts
+@@ -0,0 +1,185 @@
++import { afterAll, beforeAll, expect, test } from 'vitest'
++import { stack } from '../src/game/catalog'
++import { strike } from '../src/game/strikes'
++import { figure } from '../src/view/figures'
++import { likeness } from '../src/view/likeness'
++import { Paint } from '../src/view/paint'
++import { parts as body } from '../src/view/anatomy'
++import { scabbard } from '../src/view/fencing'
++import { shield, sword, trial } from '../src/view/trial'
++import { torchModel, weapon } from '../src/view/arsenal'
++import { start, step } from './journey'
++import { extent, origin, parts } from './parts'
++
++const flags = globalThis as { newHero?: number }
++beforeAll(() => {
++  flags.newHero = 83
++})
++afterAll(() => {
++  delete flags.newHero
++})
++type Controls = Parameters<typeof step>[1]
++const still: Controls = {
++  x: 0,
++  y: 0,
++  guard: false,
++  attack: false,
++  run: false,
++  push: false,
++  aim: { x: 0, y: 0, floor: 0 },
++}
++// 固定更新の間に4回描き、見える部品を調べる。
++function stage() {
++  const spawn = { x: 511, y: 1510.5, floor: 0 }
++  const g = start({ spawn, houses: [], props: [], actors: [], roads: [] }, 518, '従士')
++  const p = g.player
++  p.angle = 0
++  const paint = new Paint()
++  let last = { ...p }
++  function draw(alpha = 1) {
++    // 揺れや抜刀の状態は人物ごとに残るので、複製せず位置だけを動かす。
++    const { x, y } = p
++    p.x = last.x + (x - last.x) * alpha
++    p.y = last.y + (y - last.y) * alpha
++    paint.start({ ...spawn, k: 24, angle: 30, low: false, alpha }, (g.tick + alpha * 0.999) / 30, g)
++    figure(paint, g, p, true)
++    Object.assign(p, { x, y })
++    return parts(paint.volumes)
++  }
++  function tick(input: Partial<Controls> = {}, slow = false) {
++    last = { ...p }
++    p.stamina = 100
++    const order = { ...still, aim: { x: p.x + 4, y: p.y, floor: 0 }, ...input }
++    if (slow) {
++      g.tick++
++      p.slow = true
++      strike(g, order)
++    } else step(g, order)
++    return [0.25, 0.5, 0.75, 1].map((alpha) => draw(alpha))
++  }
++  return { g, p, draw, tick }
++}
++type Shown = ReturnType<ReturnType<typeof stage>['draw']>
++const has = (list: Shown, model: Shown[number]['model']) => list.some((v) => v.model === model)
++// 手の中と鞘の中のどちらでも、切っ先の位置を返す。
++function tip(list: Shown) {
++  const blade = list.find((v) => v.model === sword() || v.model === sword(false))!
++  const { w, d, h, unit, pivot } = blade.model
++  expect([d, h].every(Number.isFinite)).toBe(true)
++  return blade.at(pivot[0] + 0.94 / unit, pivot[1], Math.min(pivot[2], w))
++}
++const far = (a: readonly number[], b: readonly number[]) =>
++  Math.hypot(...a.map((v, i) => v - b[i]!))
++
++test.each([
++  ['納めた剣で攻撃する', 0, 0, false],
++  ['構えてすぐに攻撃する', 2, 0, false],
++  ['抜く途中で攻撃する', 6, 0, false],
++  ['抜いてから攻撃する', 20, 0, false],
++  ['納める途中で攻撃する', 20, 156, false],
++  ['動きを鈍らされて攻撃する', 20, 0, true],
++])('%s間も、切っ先が離れた場所へ飛ばない', (_name, guard, rest, slow) => {
++  const { p, tick } = stage()
++  let before: number[] | undefined,
++    leap = 0
++  const watch = (frames: Shown[]) => {
++    for (const list of frames) {
++      const now = tip(list)
++      if (before) leap = Math.max(leap, far(now, before))
++      before = now
++    }
++  }
++  watch(tick())
++  for (let i = 0; i < guard; i++) watch(tick({ guard: true }))
++  for (let i = 0; i < rest; i++) watch(tick())
++  watch(tick({ attack: true }, slow))
++  while (p.cooldown) watch(tick({}, slow))
++  // いちばん速い振り下ろしでも、4分の1 tickに0.7 mまで。
++  expect(leap).toBeLessThan(0.75)
++})
++
++test('動きを鈍らされている間、剣は同じ所を行き来しない', () => {
++  const path = (slow: boolean) => {
++    const { p, tick } = stage()
++    for (let i = 0; i < 20; i++) tick({ guard: true })
++    const points = tick({ attack: true }, slow).map(tip)
++    while (p.cooldown) points.push(...tick({}, slow).map(tip))
++    return points.reduce((sum, v, i) => sum + (i ? far(v, points[i - 1]!) : 0), 0)
++  }
++  expect(path(true)).toBeLessThan(path(false) * 1.1)
++})
++
++test.each([
++  ['歩く', { run: false }],
++  ['走る', { run: true }],
++])('%s間、地面に着いた足は滑らない', (_name, input) => {
++  const { tick } = stage()
++  for (let i = 0; i < 40; i++) tick({ x: 1, ...input })
++  const steps: number[] = []
++  const planted: (number[] | undefined)[] = [undefined, undefined]
++  let aloft = 0
++  for (let i = 0; i < 40; i++)
++    for (const list of tick({ x: 1, ...input })) {
++      if ([2, 5].every((n) => extent(list[n]!).low[2] > 0.05)) aloft++
++      for (const [n, at] of [2, 5].entries()) {
++        const foot = list[at]!
++        const [x, , z] = origin(foot),
++          low = extent(foot).low[2]
++        // 踵もつま先も上げていない間だけを比べる。
++        if (low > 0.03 || z > 0.115) {
++          const held = planted[n]
++          if (held && held.length > 2) steps.push(Math.max(...held) - Math.min(...held))
++          planted[n] = undefined
++        } else (planted[n] ??= []).push(x)
++      }
++    }
++  // 歩く間はどちらかの足が必ず着き、走る間は両足とも離れる時がある。
++  if (input.run) expect(aloft).toBeGreaterThan(10)
++  else expect(aloft).toBe(0)
++  expect(steps.length).toBeGreaterThan(3)
++  // 表示位置は1画素（約4 cm）に丸められる。
++  expect(Math.max(...steps)).toBeLessThan(0.1)
++})
++
++test('剣を振っても、松明を持つ手は柄から離れない', () => {
++  const { g, p, tick } = stage()
++  p.items = p.items.filter((s) => s.slot !== 'off')
++  p.items.push({ ...stack('lit', 'torch'), slot: 'off', litUntil: g.time + 3600 })
++  const { grip } = body(trial(likeness(p)).build)
++  const gap = (list: Shown) => {
++    const hand = extent(list.find((v) => v.model === grip[0])!),
++      stick = extent(list.find((v) => v.model === torchModel('lit'))!)
++    // 手首の側を除き、手先と柄の水平の隔たりを測る。
++    const mid = (j: 0 | 1) => (stick.low[j] + stick.high[j]) / 2
++    return Math.hypot(
++      Math.max(0, hand.low[0] - mid(0), mid(0) - hand.high[0]),
++      Math.max(0, hand.low[1] - mid(1), mid(1) - hand.high[1]),
++    )
++  }
++  const gaps: number[] = []
++  for (let i = 0; i < 2; i++) {
++    gaps.push(...tick({ attack: true }).map(gap))
++    while (p.cooldown) gaps.push(...tick().map(gap))
++  }
++  expect(Math.max(...gaps)).toBeLessThan(0.06)
++})
++
++test('倒れたときも、持っていた武器と壊れた盾を描く', () => {
++  const { g, p, draw } = stage()
++  const armed = (item: string, wear: number) => {
++    p.hp = 0
++    p.items = [
++      { ...stack('tool', item), slot: 'hand', wear },
++      { ...stack('guard', 'shield'), slot: 'off', wear },
++    ]
++    return draw()
++  }
++  const axe = armed('axe', 3)
++  expect(has(axe, weapon('axe'))).toBe(true)
++  expect(has(axe, scabbard())).toBe(false)
++  expect(has(axe, shield())).toBe(true)
++  const spent = armed('sword', 0)
++  expect(has(spent, scabbard())).toBe(true)
++  expect(has(spent, shield(true))).toBe(true)
++  expect(has(spent, shield())).toBe(false)
++})
 diff --git a/tests/rain.test.ts b/tests/rain.test.ts
 index 2f10d85..f0481b5 100644
 --- a/tests/rain.test.ts
@@ -2270,23 +2493,25 @@ index 2f10d85..f0481b5 100644
    expect(footprint(last)).toBeUndefined()
  })
  
-diff --git a/tests/sections.test.ts b/tests/sections.test.ts
-index ae56863..a595eab 100644
---- a/tests/sections.test.ts
-+++ b/tests/sections.test.ts
-@@ -209,3 +209,12 @@ it('露出した面だけに向きを付け、内側と空の画素には余分
-     expect(faces).toBeGreaterThan(0)
+diff --git a/tests/save.test.ts b/tests/save.test.ts
+index 6f15669..7a0b610 100644
+--- a/tests/save.test.ts
++++ b/tests/save.test.ts
+@@ -77,6 +77,14 @@ test('武器の有効時間の逆転と三件目の命中を拒み、長柄で
+     g.player.combat = { swing: { ...swing, ...bad } }
+     expect(read).toThrow('戦闘記録')
    }
++  g.player.combat = { swing: { ...swing, draw: true }, bared: 4, drew: 3 }
++  expect(read()).toEqual(g)
++  g.player.combat.bared = -1
++  expect(read).toThrow('戦闘記録')
++  g.player.combat = { drew: 0.5 }
++  expect(read).toThrow('戦闘記録')
++  g.player.combat = JSON.parse(JSON.stringify({ swing: { ...swing, draw: 'yes' } }))
++  expect(read).toThrow('戦闘記録')
  })
-+
-+it('段を積む高さが尽きても、空いている段へ小さい断面を置く', () => {
-+  const racks = new Racks()
-+  expect(racks.place(8, 22, 36)).toBeDefined()
-+  expect(racks.place(12, 20, 28)).toBeDefined()
-+  expect(racks.place(10, 10, 16)).toBeDefined()
-+  for (let i = 0; i < 40; i++) expect(racks.place(12, 14, 4)).toBeDefined()
-+  expect(racks.place(8, 8, 60)).toBeUndefined()
-+})
+ 
+ const cases: [string, (g: Game) => void][] = [
 diff --git a/tests/spenttorch.test.ts b/tests/spenttorch.test.ts
 index a7edfbf..8a63597 100644
 --- a/tests/spenttorch.test.ts
@@ -2354,10 +2579,10 @@ index 0000000..42f7476
 +})
 diff --git a/tests/swordplay.test.ts b/tests/swordplay.test.ts
 new file mode 100644
-index 0000000..19c41db
+index 0000000..2cc2a7c
 --- /dev/null
 +++ b/tests/swordplay.test.ts
-@@ -0,0 +1,69 @@
+@@ -0,0 +1,113 @@
 +import { expect, test } from 'vitest'
 +import { sheathing } from '../src/game/strikes'
 +import { fence, scabbardAt } from '../src/view/fencing'
@@ -2410,9 +2635,53 @@ index 0000000..19c41db
 +  expect(g.player.combat?.swing?.draw).toBeUndefined()
 +  expect([g.player.windup, g.player.cooldown]).toEqual(quick)
 +  while (g.player.cooldown) tick()
-+  for (let i = 0; i < sheathing; i++) tick()
++  // 納め終わるまで待つ。
++  for (let i = 0; i < sheathing + 10; i++) tick()
 +  tick(true)
 +  expect(g.player.combat?.swing?.draw).toBe(true)
++})
++
++test('刃は見えている向きの順に当たる。抜く一撃は左の敵から、次は右の敵から', () => {
++  const { g, tick } = duel()
++  for (const [id, side] of [
++    ['left', -0.6],
++    ['right', 0.6],
++  ] as const) {
++    const home = { x: 511 + Math.cos(side), y: 1510.5 + Math.sin(side), floor: 0 }
++    g.actors.push({
++      ...home,
++      home,
++      id,
++      angle: 0,
++      stun: 1000,
++      hp: 500,
++      name: '歩く死者',
++      items: [],
++    })
++  }
++  const order = () => {
++    tick(true)
++    let hits: string[] = []
++    while (g.player.cooldown) {
++      hits = [...(g.player.combat?.swing?.hits ?? hits)]
++      tick()
++    }
++    return hits
++  }
++  expect(order()).toEqual(['left', 'right'])
++  expect(order()).toEqual(['right', 'left'])
++})
++
++test('構えてすぐは抜きながら、刃が鞘から出た後は振りかぶって斬る', () => {
++  for (const [guard, draw] of [
++    [2, true],
++    [8, undefined],
++  ] as const) {
++    const { g, tick } = duel()
++    for (let i = 0; i < guard; i++) tick(false, true)
++    tick(true)
++    expect(g.player.combat?.swing?.draw).toBe(draw)
++  }
 +})
 +
 +test('鞘に納めた剣は手元に出ず、構えている間は抜いたままにする', () => {
