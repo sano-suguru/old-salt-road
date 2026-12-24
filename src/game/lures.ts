@@ -35,7 +35,8 @@ export function leaks(g: Game, h: House) {
 }
 // 弔いの灯がともる家には、その夜だけ死者が踏み込まない。
 export function warded(g: Game, h: House) {
-  return nearby(g, h, Math.max(h.w, h.h) / 2).some(
+  // 部屋の隅に置いた灯も数える。
+  return nearby(g, h, Math.hypot(h.w, h.h) / 2).some(
     (b) => b.kind === 'candle' && !!b.stage && (b.fuel ?? 0) > g.time && inside(g, b)?.id === h.id,
   )
 }

@@ -78,13 +78,13 @@ const lured = (lit: boolean) => {
   run(g, 420)
   return distance(a, g.player)
 }
-const siege = (kind: 'hearth' | 'candle', crowd?: number[]) => {
+const siege = (kind: 'hearth' | 'candle', crowd?: number[], at = by(0, 1.5)) => {
   const land = hut()
   land.props.push({
     id: 'light',
     kind,
     name: kind,
-    ...by(0, 1.5),
+    ...at,
     w: 0.4,
     h: 0.4,
     hp: 100,
@@ -341,6 +341,19 @@ describe('戸と窓', () => {
     const calm = siege('candle')
     expect(warded(calm.g, calm.g.houses[0]!)).toBe(true)
     expect(calm.lost).toBe(0)
+  })
+  test('弔いの灯は、部屋のどの隅に置いても死者を外に留める', () => {
+    const { w, h } = hut().houses[0]!
+    for (const [u, v] of [
+      [-1, -1],
+      [1, -1],
+      [-1, 1],
+      [1, 1],
+    ] as const) {
+      const calm = siege('candle', undefined, by(u * (w / 2 - 0.4), v * (h / 2 - 0.4)))
+      expect(warded(calm.g, calm.g.houses[0]!)).toBe(true)
+      expect(calm.lost).toBe(0)
+    }
   })
   test('四体が同時に戸口へ着いても押し合って止まらず、戸か窓を破って中まで入る', () => {
     const { g } = siege('hearth', [-1.5, -0.5, 0.5, 1.5])
