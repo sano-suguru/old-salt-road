@@ -68,7 +68,7 @@ const habits = new Set(['queue', 'till', 'pray', 'sweep', 'watch', 'haul', 'weav
 
 export class Unsupported extends Error {
   constructor() {
-    super('この版では読み込めない世界です。世界を作った時と同じ版の旧塩街道で開いてください。')
+    super('この版では読み込めない世界です。世界を作った時と同じ版の弔いの灯で開いてください。')
   }
 }
 // 地図は保存済みのものをそのまま使い、生成関数を再実行しない。

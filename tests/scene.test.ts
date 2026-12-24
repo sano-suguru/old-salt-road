@@ -6,6 +6,7 @@ import { expect, it } from 'vitest'
 import { start } from './journey'
 import { generate } from '../src/world/land'
 import { height } from '../src/world/elevation'
+import type { Prop } from '../src/game/model'
 import type { Batch } from '../src/view/batch'
 import { margin } from '../src/view/pipeline'
 import { backgroundOrigin, compose } from '../src/view/scene'
@@ -174,6 +175,59 @@ it('屋根と壁を外すのは中にいる間だけ。裏へ回っても外観�
     const [inside, caster] = look(home.x, home.y, angle)
     expect(inside).toBeLessThan(seen / 4)
     expect(caster).toBeGreaterThan(0)
+  }
+})
+
+it('大聖堂、主塔、焼け跡の高い壁は、囲いの中にいる間だけ低く切る', () => {
+  const g = start(valley518(), 518, '従士')
+  let wall: Prop, top: number
+  const draw = compose(({ background }) => {
+    if (!background) return
+    const { data, count } = background.batch
+    top = 0
+    // 隣の壁や控え壁と分けるため、面の中心で見る。0と21は向かい合う角。
+    for (let i = 0; i < count * 28; i += 28)
+      if (
+        Math.abs((data[i]! + data[i + 21]!) / 2 - wall.x) < 0.8 &&
+        Math.abs((data[i + 1]! + data[i + 22]!) / 2 - wall.y) < 0.15
+      )
+        top = Math.max(top, data[i + 2]!, data[i + 23]!)
+  })
+  // 画面の奥から、その壁越しに見る位置に立つ。
+  const seen = (b: Prop) => {
+    const x = b.x - 0.7,
+      y = b.y - b.h / 2 - 1
+    Object.assign(g.player, { x, y, floor: 0 })
+    wall = b
+    top = -1
+    draw(g, { x, y, k: 24, angle: 30, alpha: 0, low: false })
+    draw(g, { x, y, k: 20, angle: 30, alpha: 0, low: false })
+    // 標高の分を引いて、足元からの高さにする。
+    return top - height(b.x, b.y)
+  }
+  for (const [use, name] of [
+    ['nave', '聖堂の壁'],
+    ['keep', '主塔の壁'],
+    ['burnt', '焼けた壁'],
+  ] as const) {
+    let far = 0,
+      near = 0
+    for (const h of g.plots!.filter((p) => p.use === use))
+      for (const b of g.props) {
+        if (b.name !== name || b.w < b.h || Math.abs(b.x - h.x) > h.w / 2 - 1.5) continue
+        if (use === 'burnt' && !b.id.startsWith(h.id + '-')) continue
+        // 奥の壁の外と、手前の壁の内側。
+        const side = b.y - h.y
+        if (Math.abs(Math.abs(side) - h.h / 2) > 1.6 || (b.stage ?? 260) < 260) continue
+        if (side < 0) {
+          far++
+          expect(seen(b), b.id + ' 外').toBeGreaterThan(1)
+        } else {
+          near++
+          expect(seen(b), b.id + ' 中').toBeLessThan(1)
+        }
+      }
+    expect(Math.min(far, near), use).toBeGreaterThan(0)
   }
 })
 

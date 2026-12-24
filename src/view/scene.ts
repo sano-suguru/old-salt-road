@@ -30,7 +30,7 @@ import { foundry } from './furnace'
 import { Loads } from './goods'
 import { huntSigns } from './hunt'
 import { fragments } from './impacts'
-import { monument, tallness } from '../world/monuments'
+import { enclosed, monument, tallness } from '../world/monuments'
 import { plots } from './ruins'
 import { aftermath } from './aftermath'
 import { inlets } from './inlets'
@@ -157,16 +157,30 @@ export function compose(draw: (frame: Frame) => void) {
           obscures(p, player, b, 4)
         )
           cut.add(b.id)
+    // 屋根のない焼け跡と高い石造りも、囲いの中に立っている間だけ低く切る。
+    const lot = player.floor
+      ? undefined
+      : g.plots?.find(
+          (h) =>
+            h.use === 'burnt' &&
+            Math.abs(player.x - h.x) < h.w / 2 &&
+            Math.abs(player.y - h.y) < h.h / 2,
+        )
     for (const b of visible)
       if (
-        b.kind === 'stone' &&
-        !b.floor &&
+        lot &&
         (b.name === '焼けた壁' || b.name === '焼け残った煙突') &&
+        b.id.startsWith(lot.id + '-') &&
         obscures(p, player, b, 3)
       )
         cut.add(b.id)
-      // 高い石造りは、主人公の周りが見える幅だけ低く切る。
-      else if (monument(b) && obscures(p, player, b, tallness(b) * 1.05 + 1.5, 5)) cut.add(b.id)
+      // 主人公の周りが見える幅だけ低くする。
+      else if (
+        monument(b) &&
+        obscures(p, player, b, tallness(b) * 1.05 + 1.5, 5) &&
+        enclosed(b, player)
+      )
+        cut.add(b.id)
     for (const b of visible)
       if (scarp(b) && obscures(p, player, b, b.stage! * 0.015 + 0.8)) cut.add(b.id)
     const cot = sleepingBed(g)
@@ -311,7 +325,7 @@ export function compose(draw: (frame: Frame) => void) {
     }
     const position = c.motion?.sample(player, c.alpha) ?? player
     vision.z = p.hills ? height(position.x, position.y) : 0
-    vision.sight.range = dayRange * outlook(g) * (c.distant ? 1.35 : 1)
+    vision.sight.range = dayRange * outlook(g)
     vision.sight.arc = c.reveal ? 360 : 120 + (c.wider ?? 0) - narrowed(g.player)
     vision.update(g, position, c.now ?? t, mask.reach, (b) => ajar(g, b))
     vision.illuminate(p.lamps, p.hues, p.used)

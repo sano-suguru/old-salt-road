@@ -16,7 +16,7 @@ async function write(page: Page, n: number) {
   const path = await file.path()
   const text = await readFile(path, 'utf8')
   const g: Game = JSON.parse(text)
-  expect(file.suggestedFilename()).toBe(`旧塩街道-${g.seed}-${g.tick}.json`)
+  expect(file.suggestedFilename()).toBe(`弔いの灯-${g.seed}-${g.tick}.json`)
   return { text, path, g }
 }
 

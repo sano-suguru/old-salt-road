@@ -196,7 +196,7 @@ export function preview(
       if (error) return error
       if (distance(moving, b) < 0.001 && b.w === moving.w) return '移す場所を選ぶ'
     }
-    if (distance(g.player, b) > 1.5) return '1.5 m 以内に近づく'
+    if (distance(g.player, b) > 1.5) return 'もう少し近づく'
     if (
       b.x < 1 ||
       b.y < 1 ||

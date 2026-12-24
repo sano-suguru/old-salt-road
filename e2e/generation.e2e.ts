@@ -9,6 +9,11 @@ test('再試行で村へ着き、次の枠で二度失敗しても元の旅を�
     Object.assign(window, { sent })
     const send: typeof Worker.prototype.postMessage = Reflect.get(Worker.prototype, 'postMessage')
     Worker.prototype.postMessage = function (data: Proposal) {
+      // 人の断面を彫る依頼はそのまま通す。
+      if (!('request' in data)) {
+        send.call(this, data)
+        return
+      }
       sent.push(data)
       if (sent.length === 2) {
         this.dispatchEvent(new MessageEvent('message', { data: { ...sent[0], land: {} } }))

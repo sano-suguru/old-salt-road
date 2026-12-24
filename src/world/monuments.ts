@@ -100,6 +100,37 @@ const floors: Record<string, readonly Floor[]> = {
   ],
 }
 
+// 壁に囲まれた範囲。集落の中心からの相対値で、左、右、上、下の順。
+type Yard = readonly [number, number, number, number]
+const cathedral: readonly Yard[] = [[11, 54, -52, -30]]
+const keep: readonly Yard[] = [[-31, -9, -70, -50]]
+const yards: Record<string, readonly Yard[]> = {
+  B: [
+    [-62, 62, -50, 16],
+    [-66, 66, 16, 94],
+  ],
+  E: [
+    [-92, -80, -46, 78],
+    [-80, -34, -72, 78],
+    [-34, 72, -80, 78],
+    [72, 79, -24, 78],
+  ],
+}
+// この壁の内側に立っているか。外から裏へ回った時は、壁を低く切らない。
+export function enclosed(b: Pick<Prop, 'id' | 'name'>, p: Pos) {
+  const area = b.id[0]!
+  const town = centre(area)
+  const ground =
+    b.name === '主塔の壁'
+      ? keep
+      : b.name.startsWith('聖堂の') || b.name === '鐘塔の壁'
+        ? cathedral
+        : (yards[area] ?? [])
+  const x = p.x - town.x,
+    y = p.y - town.y
+  return ground.some(([l, r, t, d]) => x > l && x < r && y > t && y < d)
+}
+
 export function monuments(g: Land, seed: number) {
   g.plots ??= []
   for (const [area, walls] of Object.entries(runs)) {

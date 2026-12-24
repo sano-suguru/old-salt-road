@@ -6,6 +6,7 @@ import {
   lathe,
   limb,
   mottle,
+  plates,
   sculpt,
   slab,
   swell,
@@ -15,6 +16,7 @@ import {
   type Ink,
   type Layer,
 } from './sculpt'
+import { once } from './carvings'
 import { dyed, glossy, slot, type Volume } from './volume'
 
 // 人の部位を関節ごとに彫る。寸法は身長約1.76 mの体で、頭は身長の約1/7.4。
@@ -77,6 +79,8 @@ export type Build = {
   head: Headgear
   boots: boolean
   gloves: boolean
+  // 割れた石、溶けた脂、屍蝋のように、怪物ごとに変わり果てた肌。
+  hide: 'skin' | 'stone' | 'tallow' | 'soaked'
   seed: number
 }
 export const person: Build = {
@@ -97,6 +101,7 @@ export const person: Build = {
   head: 'crop',
   boots: true,
   gloves: false,
+  hide: 'skin',
   seed: 1,
 }
 
@@ -113,6 +118,7 @@ export const colors = {
   bone: 0xa89a7c,
   wax: 0xb7a47a,
   gore: 0x3a1713,
+  tallow: 0x8d7c50,
   leather: 0x3d2c20,
   iron: 0x4b4c4e,
   steel: 0x74767a,
@@ -148,10 +154,40 @@ const quilt =
       (seam || row ? 0.66 : 1) + (mottle(x, y, z, 22, b.seed) - 0.5) * 0.28 - (z < -0.1 ? 0.15 : 0),
     )
   }
+// 石になった肌は大きな板に割れ、縁が段になっている。
+const slabs = (b: Build, x: number, y: number, z: number) => plates(x, y, z * 0.8, 9, b.seed + 40)
+const crust = (b: Build, f: Field): Field =>
+  b.hide === 'stone'
+    ? (x, y, z) => {
+        const [id, gap] = slabs(b, x, y, z)
+        return f(x, y, z) + (gap < 0.16 ? 0.018 : 0) - id * 0.024
+      }
+    : f
+const grease: Ink = (x, y, z) => tint(colors.tallow, 0.72 + mottle(x, y, z, 20, 7) * 0.5, 6)
+// 体から離れて垂れた皮膚。裏は湿って暗い。
+const flap = (b: Build, ...strips: Field[]): Layer => ({
+  field: join(0.01, ...strips),
+  ink: (x, y, z) =>
+    mottle(x, y, z, 26, b.seed + 8) > 0.72
+      ? tint(0x4a3027, 1, 5)
+      : skin(b.hide === 'soaked' ? 1.12 : 0.9, 4),
+})
 const flesh =
   (b: Build): Ink =>
   (x, y, z) => {
     if (!b.dead) return skin(0.98 + (mottle(x, y, z, 20, b.seed) - 0.5) * 0.12)
+    if (b.hide === 'stone') {
+      const [id, gap] = slabs(b, x, y, z)
+      if (gap < 0.16) return tint(0x15110e, 1)
+      return skin(0.62 + id * 0.45 + (mottle(x, y, z, 44, b.seed) - 0.5) * 0.4, 0)
+    }
+    if (b.hide === 'soaked') {
+      // ふやけた皮膚が剥け、縁だけ白く残る。
+      const peel = mottle(x, y, z, 11, b.seed + 60)
+      if (peel > 0.68) return tint(0x5f4a40, 0.8 + mottle(x, y, z, 34, 2) * 0.4, 5)
+      if (peel > 0.62) return skin(1.12, 5)
+      return skin(0.88 + (mottle(x, y, z, 24, b.seed) - 0.5) * 0.24, 5)
+    }
     const rot = mottle(x, y, z, 17, b.seed + 9),
       vein = mottle(x, y, z, 34, b.seed + 5)
     // 鬱血と剥けた肌。骨が見える傷は量を個体ごとに変える。
@@ -203,6 +239,7 @@ export function torso(b: Build): Volume {
   if (b.belly)
     body = join(0.08, body, ball(0.05, 0, 0.03, 0.1 + 0.1 * b.belly, 0.13 + 0.07 * b.belly, 0.14))
   if (b.hunch) body = join(0.09, body, ball(-0.12, 0, 0.29, 0.07 + 0.05 * b.hunch, 0.12, 0.12))
+  body = crust(b, body)
   const layers: Layer[] = []
   const wear = (by: number, ink: Ink, from = -1, to = 0.41) =>
     layers.push({
@@ -434,9 +471,9 @@ export function forearm(b: Build, side: number, grip: boolean): Volume {
       ]
   const hand = join(0.012, palm, ...fingers)
   const layers: Layer[] = [
-    { field: arm, ink: flesh(b) },
+    { field: crust(b, arm), ink: flesh(b) },
     {
-      field: hand,
+      field: crust(b, hand),
       ink: b.gloves
         ? b.garb === 'plate'
           ? (x, y, z) => tint(colors.sable, 0.7 + mottle(x, y, z, 30, 2) * 0.4, 3)
@@ -471,6 +508,33 @@ export function forearm(b: Build, side: number, grip: boolean): Volume {
                 0.4,
               ),
     })
+  if (b.hide === 'tallow')
+    // 掬っては舐めた脂が固まり、指が一つに繋がっている。
+    layers.push({
+      field: join(
+        0.02,
+        slab(0.014, 0, -n - 0.07, 0.024, 0.036, 0.04, 0.02),
+        limb(0.02, 0.018, -n - 0.1, 0.03, 0.02, -n - 0.15, 0.019, 0.012),
+        limb(0.024, -0.02, -n - 0.1, 0.04, -0.022, -n - 0.14, 0.02, 0.012),
+        limb(0.034, -0.02, -n - 0.12, 0.036, -0.024, -n - 0.2, 0.012, 0.006),
+        limb(0.022, 0.026, -n - 0.12, 0.024, 0.03, -n - 0.165, 0.013, 0.007),
+        limb(0, 0.01, -n + 0.03, 0.012, 0, -n - 0.05, 0.034, 0.04),
+      ),
+      ink: grease,
+    })
+  else if (b.dead && !b.gloves && b.hide !== 'stone')
+    layers.push(
+      flap(
+        b,
+        limb(-0.034 * r, 0, -0.05, -0.052 * r, 0.008 * side, -0.15, 0.013, 0.006),
+        ...(b.hide === 'soaked'
+          ? [
+              limb(-0.02, 0.03 * side, -0.12, -0.03, 0.05 * side, -n - 0.03, 0.014, 0.006),
+              limb(0.02, -0.026 * side, -0.15, 0.03, -0.045 * side, -n - 0.06, 0.012, 0.006),
+            ]
+          : []),
+      ),
+    )
   return sculpt(grain, [-0.1, -0.1, -n - 0.2], [0.12, 0.1, 0.07], layers)
 }
 
@@ -483,7 +547,7 @@ export function thigh(b: Build): Volume {
       ? flesh(b)
       : (x, y, z) => trim(0.62 + (mottle(x, y, z, 18, b.seed) - 0.5) * 0.3)
   const layers: Layer[] = [
-    { field, ink: flesh(b) },
+    { field: crust(b, field), ink: flesh(b) },
     { field: swell(field, 0.006), ink: b.garb === 'bare' ? 0 : rent(b, hose, 0.35) },
   ]
   if (b.garb === 'plate')
@@ -502,7 +566,7 @@ export function shin(b: Build): Volume {
     limb(0.004, 0, 0, -0.012, 0, -n, 0.047 * r, 0.031 * r),
     ball(-0.02, 0, -0.12, 0.042 * r, 0.044 * r, 0.1),
   )
-  const layers: Layer[] = [{ field, ink: flesh(b) }]
+  const layers: Layer[] = [{ field: crust(b, field), ink: flesh(b) }]
   const hose: Ink = (x, y, z) => trim(0.55 + (mottle(x, y, z, 18, b.seed) - 0.5) * 0.3)
   if (b.garb !== 'bare' && !(b.dead && b.garb === 'shroud'))
     layers.push({ field: swell(field, 0.005), ink: rent(b, hose, 0.6) })
@@ -585,7 +649,7 @@ export function head(b: Build): Volume {
   )
   const layers: Layer[] = [
     { field: neck, ink: flesh(b) },
-    { field: b.dead ? carved(face, ...sockets) : face, ink: flesh(b) },
+    { field: b.dead ? carved(crust(b, face), ...sockets) : face, ink: flesh(b) },
   ]
   if (b.dead) {
     // 目と口の蝋。溶けて頬を伝い、口の封は横に割れかけている。
@@ -622,6 +686,30 @@ export function head(b: Build): Volume {
       field: limb(0.1, -0.012, 0.115, 0.086, -0.016, 0.055, 0.012, 0.006),
       ink: tint(colors.wax, 0.95, 6),
     })
+    if (b.hide === 'tallow')
+      // 口へ押し込んだ脂が顎から胸元まで垂れ、唇は塞がっている。
+      layers.push({
+        field: join(
+          0.018,
+          ball(0.098, 0, 0.116, 0.032, 0.046, 0.03),
+          limb(0.1, 0.022, 0.11, 0.092, 0.026, 0.02, 0.017, 0.008),
+          limb(0.104, -0.012, 0.11, 0.1, -0.014, -0.012, 0.019, 0.008),
+          limb(0.094, -0.036, 0.115, 0.08, -0.044, 0.045, 0.014, 0.007),
+        ),
+        ink: (x, y, z, d) =>
+          Math.abs(z - 0.12 - 0.008 * Math.sin(y * 120)) < 0.008 && x > 0.1
+            ? tint(0x160b08, 1, 5)
+            : grease(x, y, z, d),
+      })
+    else if (b.hide !== 'stone')
+      // 頬と顎の下で伸びた皮膚。
+      layers.push(
+        flap(
+          b,
+          limb(0.06, 0.05, 0.13, 0.056, 0.058, 0.06, 0.013, 0.006),
+          limb(0.075, -0.03, 0.1, 0.066, -0.034, 0.03, 0.012, 0.005),
+        ),
+      )
     if (b.bone > 0.4)
       layers.push({
         field: within(swell(skull, 0.002), ball(0.03, 0.08, 0.2, 0.075, 0.05, 0.07)),
@@ -910,44 +998,51 @@ export const signature = (b: Build) => Object.values(b).join('/')
 export function parts(b: Build): Parts {
   const old = made.get(b.key)
   if (old) return old
-  const once = {
-    torso: lazy(() => torso(b)),
-    skirt: lazy(() => skirt(b)),
-    head: lazy(() => head(b)),
-    upper: lazy(() => [upperArm(b, -1), upperArm(b, 1)] as const),
-    open: lazy(() => [forearm(b, -1, false), forearm(b, 1, false)] as const),
-    grip: lazy(() => [forearm(b, -1, true), forearm(b, 1, true)] as const),
-    thigh: lazy(() => thigh(b)),
-    shin: lazy(() => shin(b)),
-    foot: lazy(() => foot(b)),
+  const one = (name: string, make: (b: Build) => Volume) =>
+    lazy(() => once(b.key + '/' + name, () => make(b)))
+  const pair = (name: string, make: (b: Build, side: number) => Volume) => {
+    const left = one(name + '左', () => make(b, -1)),
+      right = one(name + '右', () => make(b, 1))
+    return lazy(() => [left(), right()] as const)
+  }
+  const get = {
+    torso: one('torso', torso),
+    skirt: one('skirt', skirt),
+    head: one('head', head),
+    upper: pair('upper', upperArm),
+    open: pair('open', (_, side) => forearm(b, side, false)),
+    grip: pair('grip', (_, side) => forearm(b, side, true)),
+    thigh: one('thigh', thigh),
+    shin: one('shin', shin),
+    foot: one('foot', foot),
   }
   const out: Parts = {
     get torso() {
-      return once.torso()
+      return get.torso()
     },
     get skirt() {
-      return once.skirt()
+      return get.skirt()
     },
     get head() {
-      return once.head()
+      return get.head()
     },
     get upper() {
-      return once.upper()
+      return get.upper()
     },
     get open() {
-      return once.open()
+      return get.open()
     },
     get grip() {
-      return once.grip()
+      return get.grip()
     },
     get thigh() {
-      return once.thigh()
+      return get.thigh()
     },
     get shin() {
-      return once.shin()
+      return get.shin()
     },
     get foot() {
-      return once.foot()
+      return get.foot()
     },
   }
   made.set(b.key, out)

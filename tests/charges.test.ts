@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { stack } from '../src/game/catalog'
 import { distance, pos } from '../src/game/model'
 import { step } from '../src/game/simulation'
-import { displace } from '../src/game/strikes'
+import { confronted, displace } from '../src/game/strikes'
 import { parse } from '../src/save/check'
 import { listen, restoreAudio } from '../src/view/audio'
 import { foe, input, room, spawn } from './ranks'
@@ -21,6 +21,31 @@ test.each([
   step(g, { ...input, push: true })
   expect(g.player.stamina).toBe(76)
   expect(a.x - spawn.x).toBeCloseTo(1 + pushed)
+})
+
+test('押し返しの案内は目の前の相手にだけ出し、背後や戸の向こうの相手を知らせない', () => {
+  const a = foe('a1', '歩く死者', 2)
+  const g = room(a)
+  g.player.angle = 0
+  expect(confronted(g)).toBe(true)
+  g.player.angle = Math.PI
+  expect(confronted(g)).toBe(false)
+  g.player.angle = 0
+  g.props.push({
+    ...spawn,
+    x: spawn.x + 1,
+    id: 'w1',
+    kind: 'wall',
+    name: '板壁',
+    w: 0.2,
+    h: 3,
+    hp: 100,
+    items: [],
+  })
+  expect(confronted(g)).toBe(false)
+  g.props = []
+  a.name = 'ガーゴイル'
+  expect(confronted(g)).toBe(false)
 })
 
 test('引く先に主人公がいれば止まり、主人公も地上の個体をすり抜けない', () => {

@@ -412,10 +412,10 @@ export async function wordmark() {
   canvas.height = 84
   canvas.setAttribute('aria-hidden', 'true')
   const c = canvas.getContext('2d', { willReadFrequently: true })!
-  await document.fonts.load('56px "Road Title"', '旧塩街道')
+  await document.fonts.load('56px "Road Title"', '弔いの灯')
   c.font = '56px "Road Title"'
   c.textBaseline = 'top'
-  c.fillText('旧塩街道', 4, 4)
+  c.fillText('弔いの灯', 4, 4)
   const image = c.getImageData(0, 0, canvas.width, canvas.height)
   const { data } = image
   const rand = random(918)

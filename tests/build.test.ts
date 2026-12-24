@@ -104,6 +104,7 @@ it('建設位置から1.5 mの資材を束から消費し、最後に工具と�
   material.items = [stack('planks', 'plank', 2), stack('further', 'plank')]
   prop(g, 'floor', 1.5, 0.5)
   expect(preview(g, 'wall', at, 0).error).toBe('')
+  expect(preview(g, 'wall', { ...at, x: at.x + 2 }, 0).error).toBe('もう少し近づく')
   construct(g, 'wall', at, 0)
   advance(g, 119)
   expect(material.items).toHaveLength(2)

@@ -6,7 +6,7 @@ import { ailments } from './game/wording'
 import { itemIcon } from './ui/itemIcon'
 import { inscription } from './ui/inscription'
 import { signPrompt } from './ui/clues'
-import { canPush } from './game/strikes'
+import { confronted } from './game/strikes'
 import { stoneHint } from './game/masonry'
 import { atRisk } from './ui/neighbors'
 import { canTrade } from './game/village'
@@ -36,11 +36,12 @@ import {
 } from './ui/interact'
 import { step, respawn, waterEdge } from './game/simulation'
 import { costText, construct, plans, preview, type Part } from './game/build'
-import { type Game, type Prop, distance, notify } from './game/model'
+import { type Game, type Prop, notify } from './game/model'
 import { useQuick, work, swap } from './game/items'
 import { save } from './save/store'
-import { barrier, gap, inside } from './world/space'
+import { gap, inside } from './world/space'
 import { unlock, silence, listen, restoreAudio } from './view/audio'
+import { workshop } from './view/workshop'
 
 const canvas = document.querySelector<HTMLCanvasElement>('#world')!
 const backdrop = document.querySelector<HTMLCanvasElement>('#cover')!
@@ -91,6 +92,7 @@ let region = '',
   regionUntil = 0
 const body = new Whisper()
 const motion = new Motion(),
+  sculptNear = workshop(),
   timebase = new FrameClock(),
   budget = new Budget()
 let savePending: { stopped: boolean; exit: boolean; automatic: boolean } | undefined,
@@ -328,6 +330,7 @@ function enter(g: Game, n: number) {
   firstUntil = 240
   hintUntil = 0
   game = g
+  sculptNear(g)
   body.reset(g)
   write('autosave', '')
   hasPicture = false
@@ -439,7 +442,6 @@ function appearance() {
     angle,
     k: scale(),
     low: settings.low,
-    distant,
     level: settings.low ? 3 : budget.level,
     blood: settings.blood,
     flash: settings.flash,
@@ -753,6 +755,7 @@ function tick(g: Game) {
   }
   const vector = shown.unproject(axis('KeyD', 'KeyA'), axis('KeyS', 'KeyW'), 0)
   motion.capture(g)
+  if (g.tick % 15 === 0) sculptNear(g)
   const resting = g.player.rest > 0
   step(g, {
     ...vector,
@@ -931,12 +934,7 @@ function draw(g: Game, alpha: number) {
       persist()
     }
     const pushing = teaching === 'push' && g.tick < hintUntil
-    const pushable =
-      !p.ride &&
-      (pushing || !settings.seen.includes('push')) &&
-      g.actors.some(
-        (a) => a.hp > 0 && canPush(a) && distance(a, p) < 3.6 && !barrier(g, p, a, 'sight'),
-      )
+    const pushable = !p.ride && (pushing || !settings.seen.includes('push')) && confronted(g)
     // 初回案内の途中で相手が跳躍に入ったり、戸を閉めて離れたりする。
     if (
       (pushing && !pushable) ||

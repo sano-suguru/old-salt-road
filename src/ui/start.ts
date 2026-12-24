@@ -22,7 +22,9 @@ async function stand(frames: HTMLElement[], again: boolean) {
     let cards = sketches.get(again)
     if (!cards) {
       const { lineup } = await import('../view/scene')
-      cards = lineup(again)
+      const draw = await lineup(again)
+      if (!frames[0]!.isConnected) return
+      cards = draw()
       sketches.set(again, cards)
     }
     cards.forEach((card, i) => {
@@ -37,7 +39,7 @@ type Launch = (g: Game, slot: number) => void
 export function download(g: Game) {
   const link = element('a')
   link.href = URL.createObjectURL(new Blob([JSON.stringify(g)], { type: 'application/json' }))
-  link.download = '旧塩街道-' + g.seed + '-' + g.tick + '.json'
+  link.download = '弔いの灯-' + g.seed + '-' + g.tick + '.json'
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 10000)
 }
@@ -336,9 +338,9 @@ export function title(play: Launch, failure: () => string, prepare: () => Promis
     d.scrollTop = listPosition
   }
   const intro = element('div', '', 'intro')
-  const name = element('h1', '旧塩街道')
+  const name = element('h1', '弔いの灯')
   void wordmark().then((mark) => {
-    name.ariaLabel = '旧塩街道'
+    name.ariaLabel = '弔いの灯'
     name.replaceChildren(mark)
   })
   const resume = button('続きから', () => void read(saves[0]!))
