@@ -34,7 +34,7 @@
   border: 1px solid #5b4d3f;
   border-radius: 0.18em;
   padding: 0.06em 0.45em;
-  font-size: 1em;
+  font: inherit;
   line-height: 1.38;
 }
 .map .map-heading svg {

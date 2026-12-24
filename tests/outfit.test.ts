@@ -11,7 +11,7 @@ import { blocked } from '../src/world/space'
 import { at } from '../src/world/terrain'
 import { generate } from '../src/world/land'
 import { checkArmory } from './armory'
-import { beside, plan } from './stroll'
+import { traveller } from './traveller'
 
 // 品ごとに同じ世界でやり直す。装備と材料の調達先、戦闘の開始地点を指定。
 // 街道の移動は expedition、耐久を使い切るまでの全打は gear で別に検査する。
@@ -61,10 +61,10 @@ function go(g: Game, dest: Pos) {
     })
   }
 }
-// 家具の配置に合わせ、手の届く所まで歩いて寄る。
+// 家具の配置に合わせ、戸を開けて手の届く所まで歩いて寄る。
 function visit(g: Game, id: string) {
-  const b = g.props.find((part) => part.id === id)!
-  for (const p of plan(g, g.player, beside(g, b, g.player))) go(g, p)
+  const t = traveller(g)
+  t.approach(t.prop(id))
   return near(g, id)
 }
 function wait(g: Game, n: number) {

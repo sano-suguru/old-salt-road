@@ -64,7 +64,7 @@ export function addProp(g: Land, p: Prop) {
   if (p.kind === 'bag') drops.set(g.props, (drops.get(g.props) ?? 0) + 1)
   g.props.push(p)
   // 落ちた矢や建材の追加で毎回全域を作り直さない。移動済みなら次の検索で
-  // 従来どおり登録順を戻し、同距離の遮蔽物の優先順位を保持する。
+  // 登録順を戻し、同距離の遮蔽物の優先順位を保持する。
   if (current && !current.moved && current.size + 1 === g.props.length) {
     delete current.view
     register(current.cells, p)
@@ -185,9 +185,8 @@ export function solid(b: Prop, mode: Mode, crawl = false) {
     case 'tree':
     case 'apple':
       return true
-    // 生成版7までの幅0.8 mの操作点には保存時の立ち位置を残す。
     case 'facility':
-      return mode === 'walk' && b.name === '水車' && b.w >= 1.25
+      return mode === 'walk' && b.name === '水車'
     case 'shelf':
     case 'loom':
     case 'mark':
@@ -331,7 +330,7 @@ export function propRevision(g: Land) {
 }
 
 // 命中した矢・壊れた壁から出た板・足元の荷は毎回描く。袋の追加だけなら
-// 建物と日陰を焼き直さない。直後の建築や配列への直接追加は従来どおり検出。
+// 建物と日陰を焼き直さない。直後の建築や配列への直接追加は件数で検出する。
 const drops = new WeakMap<Prop[], number>()
 export function sceneryRevision(g: Land) {
   return propRevision(g) - (drops.get(g.props) ?? 0)

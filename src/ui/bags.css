@@ -251,7 +251,7 @@
   color: var(--ink);
 }
 .bag-quick kbd {
-  font-size: 1em;
+  font: inherit;
 }
 .bag-quick > small {
   width: 8.2em;
@@ -362,7 +362,8 @@
     gap: 0.3em;
   }
   .bags .bag-quick button {
-    padding-inline: 0.35em;
+    gap: 0.25em;
+    padding-inline: 0.15em;
   }
 }
 

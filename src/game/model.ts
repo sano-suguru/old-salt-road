@@ -2,11 +2,11 @@ import type { Ending } from './ending'
 import { throughGrate } from '../world/grate'
 
 export type Pos = { x: number; y: number; floor: number }
-// 開始地点と旧版の足跡は点。直進した区間だけ終点も残す。
+// 開始地点と踊り場の足跡は点。直進した区間だけ終点も残す。
 export type Track = Pos & { end?: Pos }
 export const restHours = [1, 3, 6] as const
 export const mapSymbols = ['目印', '家', '倉', '炉', '危険'] as const
-// 初期版の種別なしの印は通常の×にする。
+// 種別のない印は通常の×にする。
 export type Mark = Pos & { kind?: (typeof mapSymbols)[number] }
 export type Job = '従士' | '弓兵' | '工兵' | '修道騎士'
 export type Slot = 'hand' | 'off' | 'back' | 'armor' | 'head' | 'feet' | 'body' | 'bag'
@@ -265,9 +265,6 @@ export type Game = Land & {
 export const distance = (a: Pos, b: Pos) =>
   a.floor === b.floor ? Math.hypot(a.x - b.x, a.y - b.y) : Infinity
 export const pos = (p: Pos): Pos => ({ x: p.x, y: p.y, floor: p.floor })
-// 初期の地図・保存には、地下牢の西の番所と別の門楼にも「番所の戸」とある。
-export const partName = (b: Prop) =>
-  b.id === 'B-h0-0' && b.name === '番所の戸' ? '門楼の戸' : b.name
 
 // 徒歩と荷車の押し手で同じ間合いを守る。既に踏み込まれたときは離れられる。
 export function occupied(g: Land, at: Pos, from?: Pos) {

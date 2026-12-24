@@ -37,6 +37,35 @@ it('地形の再描画は画角、縮尺、区画の変化時だけ。戸の開�
   draw(g, camera)
   expect(builds).toEqual([true, false, false, false, true, true, true])
 })
+it('歩く間に先に描いた地面は、着いてから描いた地面と同じになる', () => {
+  const g = start(valley518(), 518, '従士')
+  let ground: number[] = []
+  const keep = ({ background }: Parameters<Parameters<typeof compose>[0]>[0]) => {
+    if (!background) return
+    const { data, count } = background.batch
+    ground = [count, ...data.subarray(0, count * 28)]
+  }
+  const walking = compose(keep)
+  for (const [x, y, k, dx, dy] of [
+    [556, 1511, 24, 0.04, -0.01],
+    [423, 470, 20, 0.02, 0.035],
+    [1480, 415, 32, -0.04, 0],
+  ] as const) {
+    let built = 0
+    for (let i = 0; i < 260; i++) {
+      const c = { x: x + i * dx, y: y + i * dy, k, angle: 30, alpha: 0, low: false }
+      Object.assign(g.player, { x: c.x, y: c.y })
+      ground = []
+      walking(g, c)
+      const drawn = ground
+      if (!drawn.length) continue
+      built++
+      compose(keep)(g, c)
+      expect(drawn, [x, y, i].join()).toEqual(ground)
+    }
+    expect(built).toBeGreaterThan(1)
+  }
+})
 it('四方位・三倍率で足の基準点を一度だけ丸める', () => {
   const p = new Paint()
   for (const angle of [30, 120, 210, 300])

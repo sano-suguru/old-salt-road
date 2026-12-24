@@ -13,7 +13,6 @@ import { accessible, handBarrier, refill } from '../game/inventory'
 import { maintenance, meetsPost, plans } from '../game/build'
 import {
   distance,
-  partName,
   notify,
   pos,
   remains,
@@ -114,7 +113,7 @@ export function subject(t: Prop | Actor) {
   if (t.kind === 'boat' || t.kind === 'cart')
     return withState(t.name, t.stage ? sturdiness(t.hp, integrity) : '壊れている')
   return ['wall', 'door', 'window', 'post'].includes(t.kind)
-    ? withState(partName(t), sturdiness(t.hp, fullHealth(t)))
+    ? withState(t.name, sturdiness(t.hp, fullHealth(t)))
     : t.name
 }
 
@@ -158,7 +157,7 @@ export function cargoPrompt(g: Game, b: Prop) {
   return riding ? '荷車を放す・荷を見る' : '荷車を握る・荷を見る'
 }
 
-export function doorPrompt(g: Game, b: Prop, name = partName(b)) {
+export function doorPrompt(g: Game, b: Prop, name = b.name) {
   if (!b.hp) return name + 'の補修'
   if (b.open) return name + 'を閉める'
   if (b.keyId) return hasKey(g, b.keyId) ? name + 'を鍵で開ける' : name + 'を調べる　合う鍵が必要'

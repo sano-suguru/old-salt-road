@@ -287,7 +287,7 @@ function placeRegion(
     const isGate = area === 'B' && index === 0
     if (isGate) {
       // 門楼の横に荷車の通れる別の門を残す。
-      entrance.name = '番所の戸'
+      entrance.name = '門楼の戸'
     }
     const nearby = neighbors.has(index)
     const roll = draw(section, 'damage') * 8

@@ -53,15 +53,17 @@
 ```sh
 pnpm test:seeds
 OSR_DETOUR=1 pnpm test tests/detours.test.ts --maxWorkers=1
-OSR_EXPEDITION=1 OSR_CHECKPOINTS=1 pnpm test tests/expedition.test.ts --maxWorkers=1
+OSR_EXPEDITION=1 pnpm test tests/expedition.test.ts --maxWorkers=1
 OSR_RETURNED=coverage/expedition/returned.json OSR_HOME=30 OSR_CAMP=30 pnpm test tests/homelife.test.ts tests/camp.test.ts --maxWorkers=2
-OSR_CARGO=1 OSR_LEGACY_TRIPS=1 pnpm test:release
+OSR_CARGO=1 pnpm test:release
 pnpm test:soak
 ```
 
 - `pnpm test:seeds` は1,000シードを検証します。`OSR_SEEDS=8` は開発中に使う短縮設定です。
-- `OSR_DETOUR=1` は全クラスで敵を倒さずに通過できるかを確認します。`OSR_DETOUR=return` で道路の進行方向を反転できます。遠征テストでは全地域の地下と設備を経由し、荷車とボート間で積み荷を移動します。
-- 全武器と敵を確認するときは遠征のコマンドに `OSR_PILGRIM=1` を追加します。取引先を失った後の遠征には `OSR_LOSS=1` を使います。村の死亡前後だけを短時間で検証するには `OSR_HOME=practice` を使います。
+- 移動テストは座標を固定せず、画面と同じ入力と選択だけを使って、その場の壁、戸、敵から道を探します（`tests/traveller.ts`）。経路探索には地図の全体と敵の位置を使うため、人が初めて歩いた時の難しさは判断できません。
+- `OSR_DETOUR=1` は全クラスで敵を倒さずに通過できるかを確認します。`OSR_DETOUR=return` で進む向きを反転できます。
+- 遠征テストは実際の開始時の装備で村を出て、全武器、全種類の敵、全地域の地下と設備を確認し、荷車とボートの間で積み荷を移します。取引先を失った後の遠征には `OSR_LOSS=1` を使います。`OSR_FROM=CF` のように区間の名前を指定すると、前回の保存から途中だけを実行できます。
+- 長期テストは作物、狩り、水車、炉で暮らします。`OSR_HOME=practice` は取引の停止、死亡、立て直しを一日目に行う短縮設定です。
 - `pnpm test:release` は `dist/` をビルドし、セーブの移行、ロード失敗、複数タブでの競合も検証します。`pnpm test:soak` は実時間60分の操作を記録します。`OSR_SECONDS=24` は動作確認専用です。
 
 ## 性能測定
@@ -84,7 +86,7 @@ OSR_GPU=内蔵 OSR_POWER=AC接続 pnpm test:measure
 pnpm report:measure
 ```
 
-独立GPU機では `OSR_GPU=独立` を指定します。村、教会前、敵150体と連続破壊、森林、砦、町の6シーンを1280×720と1920×1080、通常と軽量で各3回測定します。各試行で15秒間ウォームアップし、90秒間計測します。`OSR_BRIEF=1 pnpm test:measure` は短縮テストです。
+独立GPU機では `OSR_GPU=独立` を指定します。村、教会前、敵150体と連続破壊、森林、砦、町の6シーンを1280×720と1920×1080、通常と軽量で各3回測定します。各試行で15秒間ウォームアップし、90秒間計測します。`OSR_BRIEF=1 pnpm test:measure` は短縮テストです。測定中は視界の外の敵も描くため、実際に遊ぶ時より重い条件です。
 
 OS、ブラウザのバージョン、GPU名、電源状態、画面サイズとともに、平均、p95、p99、50 ms超のフレーム数、CPU更新、描画準備、実際の画質段階、取得可能な場合はGPU時間を記録します。フレーム間隔の目標は内蔵GPUの軽量設定でp95が35 ms以内、独立GPUの通常設定で18 ms以内です。通常設定での目安はCPU更新4 ms（敵AIと相互作用はp95で1 ms）、描画準備4 ms、生成などの処理2 ms、GPU処理12 ms、GPUリソース128 MiBです。モンスターの追加描画は12回以内、専用リソースは全体のうち24 MiBを目安にします。ソフトウェアレンダリングや短縮テストの結果は実機の判定から除外します。敵150体の限界テストでは操作、敵の表示、セーブ、ロードの成功を判定します。
 

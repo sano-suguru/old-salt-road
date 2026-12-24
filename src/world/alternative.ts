@@ -33,7 +33,7 @@ export function chooseLayout<T>(seed: number, create: (candidate: number) => T) 
   return { result: create(reserve), candidate: reserve, rejected }
 }
 
-// 保存用の履歴は旧版と同じ文字列の配列。検査では棄却と採用を修復数に含めない。
+// 履歴は文字列の配列で保存する。検査では棄却と採用を修復数に含めない。
 export function surveyLayout<T extends { land: Land }>(
   seed: number,
   create: (candidate: number) => T,

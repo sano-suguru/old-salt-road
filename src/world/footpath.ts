@@ -2,7 +2,7 @@ import design from '../../data/design.json' with { type: 'json' }
 import { pos, type Pos, type Track } from '../game/model'
 import { district, districtColumns } from './district'
 
-// 地図は歩いた線を半径24 mでなぞる。記入済みの点を含む古い保存もそのまま読む。
+// 地図は歩いた線を半径24 mでなぞる。出発点と踊り場は点で持つ。
 export const reachMetres = 24
 const tracks = new WeakMap<Track[], { size: number; cells: Map<number, Track[]> }>()
 function index(history: Track[]) {

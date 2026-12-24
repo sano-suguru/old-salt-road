@@ -140,7 +140,7 @@ export function nearestDeathBag(g: Game, old: Prop, bags: Prop[]) {
         min = Math.min(min, start.length + distance(start.at, end.at) + end.length)
     return min
   }
-  // 同距離なら記録順。旧記録で階段がなく全て別階なら平面距離で比べる。
+  // 同距離なら記録順。階段が崩れて全て別階なら平面距離で比べる。
   const ranked = bags.map((b) => ({ b, m: metres(b) }))
   if (ranked.every((r) => !Number.isFinite(r.m)))
     for (const r of ranked) r.m = Math.hypot(old.x - r.b.x, old.y - r.b.y)

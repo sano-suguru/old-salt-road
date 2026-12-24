@@ -146,28 +146,34 @@ for (const { job, dawn } of trips) {
         await page.clock.fastForward(135)
         await expect(notice).toHaveText('帰還先に決めた')
         await shot('bed')
-        async function rest(hour: string) {
-          await press('e')
-          await click('眠る')
-          await page.clock.fastForward(135)
-          await expect(progress).toContainText('眠っている')
-          // 30 Hzで27,000 tick。1回の更新は最大4 × 8 tick、最後だけ24 tick。
+        // 眠っている間は1回の更新で最大4 × 8 tick、起きている間は4 tick進む。
+        let ticks = 0
+        async function pass(frames: number) {
           // 時計を止めたまま、順番を待っている別の撮影にも譲る。
-          for (let n = 1; n <= 13; n++) {
-            // oxlint-disable-next-line no-await-in-loop
-            await walk([], 64)
-            // oxlint-disable-next-line no-await-in-loop
-            await expect(progress).toContainText('眠っている')
-            // oxlint-disable-next-line no-await-in-loop
-            if (n === 7) await shot('sleep-' + hour)
-            // oxlint-disable-next-line no-await-in-loop
-            await turn()
+          await turn()
+          ticks += frames * ((await progress.textContent()) ? 32 : 4)
+          await walk([], frames)
+        }
+        // 夜は足音で起こされる。止んだら寝直し、朝の鐘を過ぎるまで家を出ない。
+        const woken: string[] = []
+        async function sleep(until: number) {
+          /* oxlint-disable no-await-in-loop */
+          while (ticks < until) {
+            await press('e')
+            await click('眠る')
+            await page.clock.fastForward(135)
+            const said = (await notice.textContent()) ?? ''
+            if (!(await progress.textContent())) {
+              woken.push(said)
+              await pass(60)
+              continue
+            }
+            while (await progress.textContent()) await pass(8)
+            woken.push((await notice.textContent()) ?? '')
+            await expect(page.locator('#autosave')).toHaveText('保存しました', { timeout: 30000 })
+            await shot('wake-' + woken.length)
           }
-          await walk([], 11)
-          await expect(progress).toBeEmpty()
-          await expect(notice).toHaveText('目が覚めた')
-          await expect(page.locator('#autosave')).toHaveText('保存しました', { timeout: 30000 })
-          await shot('wake-' + hour)
+          /* oxlint-enable no-await-in-loop */
         }
         async function meal() {
           await press('1')
@@ -177,11 +183,12 @@ for (const { job, dawn } of trips) {
           await page.clock.fastForward(135)
           await expect(notice).toHaveText('パンを食べた')
         }
-        await rest('20')
+        await sleep(27000)
         await meal()
-        await rest('02')
+        await sleep(54000)
         await meal()
-        await rest('08')
+        expect(woken).toContain('近くに足音がする')
+        expect(woken.at(-1)).toBe('目が覚めた')
         held[0] = '水'
         held[1] = 'なし'
       }
@@ -226,12 +233,12 @@ for (const { job, dawn } of trips) {
         )
         expect(g.player.bed).toBe('D-h0-33')
         expect(g.player.rest).toBe(0)
-        expect(Math.floor(g.time / 3600)).toBe(24 + 8)
+        // 起こされて寝直した分だけ遅れるが、昼までには起きる。
+        expect(g.time / 3600).toBeGreaterThan(24 + 6)
+        expect(g.time / 3600).toBeLessThan(24 + 12)
         expect(g.player.restBed).toBeUndefined()
         expect(g.player.hp).toBe(100)
         expect(g.player.wet).toBe(0)
-        expect(g.tick).toBeGreaterThan(81000)
-        expect(g.tick).toBeLessThan(82000)
         expect(g.player.water).toBeCloseTo(65 + 50 - (4 * g.tick) / 4500, 5)
         expect(g.player.food).toBeCloseTo(60 + 50 - (2.5 * g.tick) / 4500, 5)
       }

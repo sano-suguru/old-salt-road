@@ -117,7 +117,7 @@ export function guardCost(guard: Guard, job: Job) {
   return guard.cost - (job === '従士' ? 5 : 0)
 }
 export const defaultQuick = ['flask', 'bread', 'clean', 'bandage'] as const
-// 旧版では素材も品目で登録できた。現物を指定できるのは装備と革袋だけ。
+// 現物を指定できるのは装備と革袋だけ。ほかは品目で登録する。
 export function quickBinding(id: string) {
   const info = catalog[id]
   if (!info) return undefined

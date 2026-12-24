@@ -97,6 +97,30 @@ it('黒騎士は膝から崩れ、外れた兜が音と同じ時刻に床へ当�
   expect(tops.at(-1)).toBeLessThan(0.75)
 })
 
+it('倒れた黒騎士の長柄斧は地面に残り、取ると消える', () => {
+  const g = savedVillage()
+  const a = g.actors[0]!
+  a.name = '黒騎士'
+  a.hp = 1
+  wound(g, a, 1)
+  g.time += 60
+  g.tick += 75
+  const paint = new Paint()
+  const draw = () => {
+    paint.start({ x: a.x, y: a.y, k: 32, angle: 30, alpha: 0, low: false }, g.tick / 30, g)
+    figure(paint, g, a, true)
+    return parts(paint.volumes)
+  }
+  const armed = draw()
+  const axe = a.items.findIndex((s) => s.item === 'poleaxe')
+  expect(axe).toBeGreaterThanOrEqual(0)
+  a.items.splice(axe, 1)
+  const bare = draw()
+  expect(armed.length).toBe(bare.length + 1)
+  const lying = armed.map((part) => extent(part)).filter((e) => e.high[2] < 0.2)
+  expect(lying.some((e) => Math.hypot(e.high[0] - e.low[0], e.high[1] - e.low[1]) > 1.2)).toBe(true)
+})
+
 it('巨人の攻撃アニメーションを15 fpsで再生し、腕の長さを保って命中から48 tickで待機姿勢に戻る', () => {
   const frames = Array.from({ length: 85 }, (_, t) =>
     giantArm({

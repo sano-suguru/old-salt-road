@@ -64,13 +64,7 @@ export function floorMaterial(g: Land, p: Pos) {
   }
   if (inside(g, p)) return 'wood'
   for (const b of nearby(g, p, 3.6)) {
-    if (
-      b.name === '水車' &&
-      b.w >= 1.25 &&
-      p.x >= b.x - 1.95 &&
-      p.x < b.x - 0.625 &&
-      Math.abs(p.y - b.y) < 1.8
-    )
+    if (b.name === '水車' && p.x >= b.x - 1.95 && p.x < b.x - 0.625 && Math.abs(p.y - b.y) < 1.8)
       return 'wood'
     if (b.name === '桟橋' && Math.abs(p.x - b.x) <= 3.2 && Math.abs(p.y - b.y + 0.55) <= 1.05)
       return 'wood'

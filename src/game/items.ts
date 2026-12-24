@@ -174,15 +174,10 @@ function heal(g: Game, s: Stack): void {
   })
 }
 // 食品と手当ては品目で使う。耐久や中身の違う装備・革袋は選んだ現物を登録する。
-// 既存の登録欄と初期設定は従来の品目指定のまま読む。
+// 初期設定は品目で指定する。
 export function registerQuick(g: Game, index: number, id: string) {
   const s = g.player.items.find((row) => row.id === id)
   if (!s || !Number.isInteger(index) || index < 0 || index >= defaultQuick.length) return
-  // 初版の空の一覧は、実際に登録するまで保存内容を変えない。
-  if (g.quick.length === 0) {
-    g.quick = defaultQuick.map(() => '')
-    delete g.quickRefs
-  }
   g.quick[index] = s.item
   const refs = (g.quickRefs ??= g.quick.map(() => null))
   refs[index] = quickBinding(s.item) === 'id' ? s.id : null

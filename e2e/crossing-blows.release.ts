@@ -3,6 +3,7 @@ import { expect } from '@playwright/test'
 import { test } from './turn'
 import type { Game } from '../src/game/model'
 
+const at = (tick: number) => Math.ceil((tick * 1000) / 30)
 const wing = (g: Game) => g.actors.find((a) => a.name === 'ワイバーン')!
 
 test('剣と降下が重なる直前に保存しても双方が一度ずつ負傷する', async ({ page }, info) => {
@@ -53,17 +54,24 @@ test('剣と降下が重なる直前に保存しても双方が一度ずつ負�
   await click('世界を選ぶ')
   await page.getByRole('article').nth(1).getByRole('button', { name: '読み込む' }).click()
   await hud()
-  // 100 tickまで待ち、北から飛び込む翼へ片手剣の振り始めを合わせる。
-  // oxlint-disable-next-line no-await-in-loop
-  for (let i = 0; i < 25; i++) await page.clock.fastForward(134)
+  // 493 tickまで待ち、南西から飛び込む翼へ片手剣の振り始めを合わせる。
+  let ticks = 0
+  const until = async (tick: number) => {
+    while (ticks < tick) {
+      const next = Math.min(ticks + 4, tick)
+      // oxlint-disable-next-line no-await-in-loop
+      await page.clock.fastForward(at(next) - at(ticks))
+      ticks = next
+    }
+  }
+  await until(493)
   await photo('dive')
-  await page.mouse.click(787, 324)
-  await page.clock.fastForward(134)
-  await page.clock.fastForward(100)
+  await page.mouse.click(578, 381)
+  await until(502)
   await photo('swing')
   const before = await save()
-  expect(before.tick).toBe(107)
-  expect(before.player.windup).toBe(1)
+  expect(before.tick).toBe(502)
+  expect(before.player.windup).toBe(0)
   expect(before.player.hp).toBe(100)
   expect(wing(before).hp).toBe(32)
   expect(wing(before).combat?.flight?.phase).toBe('dive')
@@ -80,7 +88,7 @@ test('剣と降下が重なる直前に保存しても双方が一度ずつ負�
     wing(after).hp,
     after.noises.map((n) => n.name),
   )
-  expect(after.tick).toBe(108)
+  expect(after.tick).toBe(503)
   expect(wing(after).hp).toBe(0)
   expect(after.player.hp).toBe(69)
   expect(after.noises.filter((n) => n.name === '負傷')).toHaveLength(1)

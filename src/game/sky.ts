@@ -10,8 +10,3 @@ export function windPhase(time: number) {
 export function gust(phase: number) {
   return Math.sin(Math.PI * phase) ** 2 * (0.8 + 0.2 * Math.cos(phase * 10 * Math.PI))
 }
-
-const n = (t: number) => Math.floor(t).toString().padStart(2, '0')
-export function clock(time: number) {
-  return Math.floor(time / 86400) + 1 + '日目　' + n((time / 3600) % 24) + ':' + n((time / 60) % 60)
-}

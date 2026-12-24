@@ -571,6 +571,32 @@ function offhand(p: Paint, g: Game, a: Actor | Player, pose: Pose) {
   return { off, raised }
 }
 
+// 手から離れた得物を、倒れた体の横へ横たえる。取り去られた後は描かない。
+function fallenArm(p: Paint, a: Actor | Player, drop: number, size: number, dress: Dress) {
+  // 怪物の得物は枠を持たない。立っている間に構える品と揃える。
+  const own = named(a, '黒騎士') ? 'poleaxe' : named(a, 'トロール') ? 'club' : ''
+  const item = a.items.find((s) => s.slot === 'hand' || s.item === own)
+  if (!item || cargo(item.item, item.count)) return
+  const side = a.angle + Math.PI / 2
+  const reach = 0.3 + 0.34 * drop
+  const u = a.x + Math.cos(side) * reach - Math.cos(a.angle) * 0.5,
+    v = a.y + Math.sin(side) * reach - Math.sin(a.angle) * 0.5
+  const floor = groundAt(p, u, v) + 0.045
+  const turn = a.angle + 0.35
+  const lean = 1.1 * (1 - drop)
+  p.volumes.put(
+    weapon(item.item),
+    pointing(
+      // 倒れる間は石突を地面に着けておく。
+      [u, v, floor + Math.sin(lean) * 0.62 * size],
+      [Math.cos(turn) * Math.cos(lean), Math.sin(turn) * Math.cos(lean), Math.sin(lean)],
+      [0, 0, 1],
+      size,
+    ),
+    dress,
+  )
+}
+
 // 右の手首に巻く。肘の側へ少し寄せ、手の甲へ端を垂らす。
 const numberCloth = (p: Paint, placed: Placed, dress: Dress) =>
   p.volumes.put(wristband(), chain(placed.hands[1], frame(0, 0, 0.02)), dress)
@@ -689,6 +715,7 @@ export function figure(
     }
     const placed = assemble(p, look.build, { ...dress, ...corpseLook }, root, pose, helm)
     if (marked) numberCloth(p, placed, dress)
+    fallenArm(p, a, Math.min(1, drop * drop), size, { ...dress, gore: 0.1 })
     look.extras?.(p, placed, dress, a, s)
     if (!human && a.vigil) {
       const [u, v, w] = at(placed.torso, [0.02, 0, 0.12])

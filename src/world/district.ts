@@ -77,7 +77,7 @@ function atlas(g: Game) {
       )
     }
   }
-  // 保存世界の対向する踊り場を一度だけIDで結ぶ。生成し直さない。
+  // 対向する踊り場を一度だけIDで結ぶ。
   const entrances = g.props.filter((b) => b.kind === 'stairs')
   const exits = new Map<string, Prop>()
   for (const a of entrances) {

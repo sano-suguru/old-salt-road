@@ -424,7 +424,7 @@ export function map(g: Game, close: () => void, angle: () => number) {
     // 見た所の縁は、指で擦ったようにぼかす。
     brush.shadowColor = '#000'
     brush.shadowBlur = Math.min(26, r * 0.7)
-    // 長さ0の線はChromiumで消える。出発点・踊り場・旧記録は独立した円で抜く。
+    // 長さ0の線はChromiumで消える。出発点と踊り場は独立した円で抜く。
     let dots: Path2D | undefined
     function dot(v: Pos) {
       dots ??= new Path2D()
