@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>見た目の見本 肋骨の都</title>
+    <meta
+      name="claude:search"
+      content="廃墟になった中世風の街の路地を歩ける、ドット絵のダークファンタジーの見た目見本。昼・夕・夜、敵の数、家の1階と2階を切り替え、キーボードや指で主人公を動かし、槌を振る。暗い青と橙と青緑の光、巨大な肋骨、歩く鐘楼が出る見下ろし型のホラーゲーム画面。"
+    />
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #07070c;
+        overflow: hidden;
+        color: #ddd6c8;
+        font:
+          14px/1.5 system-ui,
+          'Hiragino Sans',
+          'Noto Sans JP',
+          sans-serif;
+      }
+      canvas {
+        position: fixed;
+        left: 0;
+        top: 0;
+        image-rendering: pixelated;
+        touch-action: none;
+        outline: none;
+      }
+      #bar {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        padding: 10px max(14px, env(safe-area-inset-left)) calc(10px + env(safe-area-inset-bottom));
+        display: flex;
+        gap: 8px 14px;
+        flex-wrap: wrap;
+        align-items: center;
+        background: linear-gradient(#0000, #07070ccc 45%);
+        pointer-events: none;
+      }
+      #bar > * {
+        pointer-events: auto;
+      }
+      #help {
+        pointer-events: none;
+        color: #c9c2b4;
+        text-shadow: 0 1px 3px #000;
+      }
+      .g {
+        display: flex;
+        border: 1px solid #4a4660;
+        border-radius: 6px;
+        overflow: hidden;
+      }
+      button {
+        appearance: none;
+        border: 0;
+        background: #14131dcc;
+        color: #cfc8ba;
+        font: inherit;
+        padding: 7px 12px;
+        min-height: 44px;
+        cursor: pointer;
+      }
+      button + button {
+        border-left: 1px solid #4a4660;
+      }
+      button[aria-pressed='true'] {
+        background: #c98a45;
+        color: #17121a;
+      }
+      button:focus-visible {
+        outline: 2px solid #6fe6d4;
+        outline-offset: -2px;
+      }
+      #msg {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        text-align: center;
+        padding: 24px;
+        background: #07070c;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="c" tabindex="0" aria-label="見本の画面"></canvas>
+    <div id="bar">
+      <div class="g" id="tod">
+        <button data-t="0">昼</button><button data-t="1">夕</button
+        ><button data-t="2" aria-pressed="true">夜</button>
+      </div>
+      <div class="g" id="mob">
+        <button data-m="0" aria-pressed="true">敵は少し</button><button data-m="1">群れ</button>
+      </div>
+      <div class="g" id="go">
+        <button data-g="0">通り</button><button data-g="1">家の1階</button
+        ><button data-g="2">家の2階</button>
+      </div>
+      <div class="g"><button id="snd" aria-pressed="false">音</button></div>
+      <span id="help">歩く：WASD・矢印・画面をなぞる　／　槌：スペース・クリック・軽く触れる</span>
+    </div>
+    <div id="msg">読み込んでいます</div>
+    <script src="game.js"></script>
+  </body>
+</html>
