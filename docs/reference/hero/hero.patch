@@ -1,10 +1,44 @@
 diff --git a/src/view/anatomy.ts b/src/view/anatomy.ts
-index 3e33151..3d42ddd 100644
+index 3e33151..5a63a82 100644
 --- a/src/view/anatomy.ts
 +++ b/src/view/anatomy.ts
-@@ -334,19 +334,21 @@ export function torso(b: Build): Volume {
+@@ -1,3 +1,5 @@
++import * as knight from './knight'
++import { knightly } from './knight'
+ import {
+   ball,
+   carved,
+@@ -108,7 +110,7 @@ export const person: Build = {
+ const cloth = (v: number, gloss = 0) => glossy(dyed(slot.cloth, v), gloss)
+ const trim = (v: number, gloss = 0) => glossy(dyed(slot.trim, v), gloss)
+ const skin = (v: number, gloss = 1) => glossy(dyed(slot.skin, v), gloss)
+-const hair = (v: number, gloss = 1) => glossy(dyed(slot.hair, v), gloss)
++export const hair = (v: number, gloss = 1) => glossy(dyed(slot.hair, v), gloss)
+ const scale = (c: number, v: number) =>
+   (Math.min(255, ((c >> 16) & 255) * v) << 16) |
+   (Math.min(255, ((c >> 8) & 255) * v) << 8) |
+@@ -172,7 +174,7 @@ const flap = (b: Build, ...strips: Field[]): Layer => ({
+       ? tint(0x4a3027, 1, 5)
+       : skin(b.hide === 'soaked' ? 1.12 : 0.9, 4),
+ })
+-const flesh =
++export const flesh =
+   (b: Build): Ink =>
+   (x, y, z) => {
+     if (!b.dead) return skin(0.98 + (mottle(x, y, z, 20, b.seed) - 0.5) * 0.12)
+@@ -212,6 +214,7 @@ function rent(b: Build, ink: Ink, amount: number): Ink {
+ }
+ 
+ export function torso(b: Build): Volume {
++  if (knightly(b)) return knight.torso(b)
+   const w = b.shoulder,
+     t = b.depth
+   const back = -0.05 * b.hunch
+@@ -333,20 +336,23 @@ export function torso(b: Build): Volume {
+ 
  // 腰と裾。歩幅に合わせて足が見えるよう、裾の前後を割る。
  export function skirt(b: Build): Volume {
++  if (knightly(b)) return knight.skirt(b)
    const long =
 -    b.garb === 'gown'
 -      ? 0.72
@@ -37,19 +71,26 @@ index 3e33151..3d42ddd 100644
    const h = b.hip
    const flare = b.garb === 'gown' ? 0.085 : b.garb === 'coat' ? 0.07 : 0.045
    const outer = lathe([
-@@ -371,7 +373,10 @@ export function skirt(b: Build): Volume {
+@@ -371,7 +377,9 @@ export function skirt(b: Build): Volume {
        {
          field: carved(outer, inside),
          ink: (x, y, z, d) => {
 -          if (slit(x, y, z)) return 0
 +          if (b.seed !== 77 && slit(x, y, z)) return 0
 +          if (b.seed === 77)
-+            return z < -0.175 ? 0
-+              : cloth(Math.sin(Math.atan2(y, x) * 8) > 0.3 ? 0.78 : 1)
++            return z < -0.175 ? 0 : cloth(Math.sin(Math.atan2(y, x) * 8) > 0.3 ? 0.78 : 1)
            // 引きずった裾はほつれて長さが揃わない。
            const ragged = b.dead ? 0.16 : 0.03
            if (z < -long + ragged * mottle(Math.atan2(y, x), 0, 0, 5, b.seed)) return 0
-@@ -401,7 +406,7 @@ export function upperArm(b: Build, side: number): Volume {
+@@ -393,6 +401,7 @@ export function skirt(b: Build): Volume {
+ }
+ 
+ export function upperArm(b: Build, side: number): Volume {
++  if (knightly(b)) return knight.upperArm(b, side)
+   const n = joints.upper,
+     r = b.limb
+   const field = join(
+@@ -401,7 +410,7 @@ export function upperArm(b: Build, side: number): Volume {
      ball(0, -0.004 * side, -0.01, 0.052 * r, 0.05 * r, 0.055 * r),
    )
    const layers: Layer[] = [{ field, ink: flesh(b) }]
@@ -58,7 +99,17 @@ index 3e33151..3d42ddd 100644
      const short = b.garb === 'shroud' && side > 0 ? 0.12 : 1
      const ink =
        b.garb === 'mail'
-@@ -543,13 +548,18 @@ export function thigh(b: Build): Volume {
+@@ -535,21 +544,28 @@ export function forearm(b: Build, side: number, grip: boolean): Volume {
+           : []),
+       ),
+     )
++  if (knightly(b)) layers.push(...knight.bracer(arm))
+   return sculpt(grain, [-0.1, -0.1, -n - 0.2], [0.12, 0.1, 0.07], layers)
+ }
+ 
+ export function thigh(b: Build): Volume {
++  if (knightly(b)) return knight.thigh(b)
+   const n = joints.thigh,
      r = 0.5 + 0.5 * b.limb
    const field = limb(0, 0, 0, 0.004, 0, -n, 0.078 * r * (0.5 + 0.5 * b.hip), 0.047 * r)
    const hose: Ink =
@@ -78,7 +129,15 @@ index 3e33151..3d42ddd 100644
    if (b.garb === 'plate')
      layers.push({
        field: within(swell(field, 0.022), (_x, _y, z) => Math.max(z + 0.06, -n + 0.02 - z)),
-@@ -572,11 +582,16 @@ export function shin(b: Build): Volume {
+@@ -559,6 +575,7 @@ export function thigh(b: Build): Volume {
+ }
+ 
+ export function shin(b: Build): Volume {
++  if (knightly(b)) return knight.shin(b)
+   const n = joints.shin,
+     r = 0.45 + 0.55 * b.limb
+   const field = join(
+@@ -572,17 +589,23 @@ export function shin(b: Build): Volume {
      layers.push({ field: swell(field, 0.005), ink: rent(b, hose, 0.6) })
    if (b.boots)
      layers.push({
@@ -99,7 +158,14 @@ index 3e33151..3d42ddd 100644
      })
    return sculpt(grain, [-0.11, -0.1, -n - 0.04], [0.1, 0.1, 0.07], layers)
  }
-@@ -595,15 +610,18 @@ export function foot(b: Build): Volume {
+ 
+ // 足首が原点。つま先は前。
+ export function foot(b: Build): Volume {
++  if (knightly(b)) return knight.foot(b)
+   const field = join(
+     0.03,
+     limb(-0.045, 0, -0.035, 0.115, 0, -0.045, 0.034, 0.026),
+@@ -595,15 +618,18 @@ export function foot(b: Build): Volume {
      [0.17, 0.07, 0.07],
      [
        {
@@ -127,10 +193,14 @@ index 3e33151..3d42ddd 100644
        },
      ],
    )
-@@ -772,6 +790,33 @@ export function head(b: Build): Volume {
+@@ -772,6 +798,37 @@ export function head(b: Build): Volume {
        })
        break
      case 'loose':
++      if (knightly(b)) {
++        layers.push(...knight.crown(b, skull))
++        break
++      }
 +      if (b.seed === 77) {
 +        const silver: Ink = (x, y, z) =>
 +          hair(
@@ -162,7 +232,7 @@ index 3e33151..3d42ddd 100644
        layers.push({ field: scalp, ink: strands })
        layers.push({ field: locksField(-0.06), ink: strands })
 diff --git a/src/view/figures.ts b/src/view/figures.ts
-index fb95261..b3e5e3b 100644
+index fb95261..e6b06bf 100644
 --- a/src/view/figures.ts
 +++ b/src/view/figures.ts
 @@ -1,3 +1,4 @@
@@ -170,22 +240,25 @@ index fb95261..b3e5e3b 100644
  import { chore, roused, type Habit } from '../game/habits'
  import { hourOf } from '../game/hours'
  import type { Actor, Game, Player } from '../game/model'
-@@ -537,8 +538,12 @@ function equip(
+@@ -537,8 +538,15 @@ function equip(
        )
        return
      }
 -    const m = pointing(palm, lateral(root, tool.dir), up, size)
 -    p.volumes.put(weapon(hold.key), m, dress)
 +    const staff = 'job' in a && staffed()
-+    const rest = staff && !a.guard && !a.windup && !a.combat?.swing && !a.cooldown
++    const rest = staff && shouldered(a)
 +    const m = rest
-+      ? pointing(palm, lateral(root, [0.08, 0.17, 1]), lateral(root, [0.75, 0.65, 0]), size)
++      ? chain(
++          pointing(palm, lateral(root, [-0.6, 0.3, 0.3]), lateral(root, [0.1, 1, 0]), size),
++          frame(0.06, 0, 0),
++        )
 +      : pointing(palm, lateral(root, tool.dir), up, size)
 +    p.volumes.put(staff ? wedge() : weapon(hold.key), m, dress)
      if (hold.key === 'crossbow') {
        const nut = at(m, [tool.item?.loaded ? 0.08 : 0.37, 0, 0.03])
        for (const s of [-1, 1]) cordage(p, nut, at(m, [0.37, 0.41 * s, 0.01]))
-@@ -727,7 +732,7 @@ export function figure(
+@@ -727,7 +735,7 @@ export function figure(
      }
    }
    const marked = !human && a.floor < 0 && /^D-dead2[3-6]$/.test(a.id)
@@ -194,7 +267,23 @@ index fb95261..b3e5e3b 100644
    const size = look.size
    const dress: Dress = {
      ...look.dress,
-@@ -953,7 +958,7 @@ function between(a: Pose, b: Pose, t: number): Pose {
+@@ -884,6 +892,11 @@ export function figure(
+     pose.spine = [pose.spine[0] - 0.4 * s.hurt, pose.spine[1] + 0.2 * s.hurt, pose.spine[2]]
+     pose.neck = [pose.neck[0] + 0.5 * s.hurt, pose.neck[1], pose.neck[2]]
+   }
++  if (human && staffed() && tool && shouldered(a as Player)) {
++    pose.hands[1] = [0.2, 0.2, 1.2]
++    pose.elbows[1] = [0.1, 0.5, -0.8]
++    pose.grip[1] = true
++  }
+   const root = frame(x, y, base, heading, 0, 0, size)
+   const placed = assemble(p, look.build, dress, root, pose)
+   look.extras?.(p, placed, dress, a, s)
+@@ -950,10 +963,11 @@ function between(a: Pose, b: Pose, t: number): Pose {
+   }
+ }
+ 
++const shouldered = (a: Player) => !a.guard && !a.windup && !a.combat?.swing && !a.cooldown
  function carryOnBack(p: Paint, a: Player, placed: Placed, nocked: boolean) {
    const bag = a.items.find((s) => s.slot === 'bag')
    const big = bag?.item === 'pack'
@@ -203,81 +292,345 @@ index fb95261..b3e5e3b 100644
      p.volumes.put(
        packModel(big),
        chain(placed.torso, big ? frame(-0.1, 0, -0.03) : frame(-0.07, -0.13, -0.16)),
+diff --git a/src/view/knight.ts b/src/view/knight.ts
+new file mode 100644
+index 0000000..bc01690
+--- /dev/null
++++ b/src/view/knight.ts
+@@ -0,0 +1,319 @@
++import { flesh, grain, hair, joints, tint, type Build } from './anatomy'
++import {
++  ball,
++  carved,
++  join,
++  lathe,
++  limb,
++  mottle,
++  sculpt,
++  slab,
++  swell,
++  within,
++  type Field,
++  type Ink,
++  type Layer,
++} from './sculpt'
++import type { Volume } from './volume'
++
++// 聖堂騎士の試作。78 短い髪、79 結い髪、80 兜、81 結い髪で真鍮の鎧。
++export const knightly = (b: Build) => b.seed >= 78 && b.seed <= 81
++const wool = (v: number) => tint(0x26252b, v)
++const hide = (v: number) => tint(0x40251a, v, 2)
++const brass = (v: number) => tint(0x7a5c2a, v, 5)
++const metal = (b: Build, v: number) => (b.seed === 81 ? tint(0x6b5732, v, 3) : tint(0x535862, v, 3))
++const worn =
++  (b: Build, base = 1): Ink =>
++  (x, y, z) =>
++    metal(b, base * (0.92 + mottle(x, y, z, 9, 5) * 0.16))
++
++export function torso(b: Build): Volume {
++  const w = b.shoulder,
++    t = b.depth
++  const trunk = lathe(
++    [
++      [-0.08, 0.1 * t, 0.142 * b.hip],
++      [0.03, 0.084 * t * b.waist, 0.11 * b.waist],
++      [0.13, 0.1 * t, 0.13 * (0.55 * b.waist + 0.45 * w)],
++      [0.25, 0.112 * t, 0.156 * w],
++      [0.345, 0.082 * t, 0.15 * w],
++      [0.4, 0.05, 0.07],
++      [0.45, 0.042, 0.045],
++    ],
++    2.35,
++  )
++  const body = join(0.05, trunk, limb(0, -0.15 * w, 0.338, 0, 0.15 * w, 0.338, 0.05))
++  // 胸当ては一枚の丸い面。中央を縦の稜にする。
++  const shell = join(
++    0.06,
++    swell(body, 0.02),
++    ball(0.058, 0.045, 0.23, 0.074, 0.085, 0.085),
++    ball(0.058, -0.045, 0.23, 0.074, 0.085, 0.085),
++  )
++  const edge = (y: number) => 0.122 + Math.min(1, Math.abs(y) / 0.12) * 0.03
++  const cuirass = within(shell, (_x, y, z) => Math.max(edge(y) - z, z - 0.385))
++  return sculpt(
++    grain,
++    [-0.27, -0.29, -0.13],
++    [0.31, 0.29, 0.47],
++    [
++      { field: body, ink: (x, y, z) => (z > 0.4 ? flesh(b)(x, y, z, 0) : wool(0.95)) },
++      {
++        field: cuirass,
++        ink: (x, y, z) =>
++          z < edge(y) + 0.022
++            ? brass(0.95)
++            : x > 0 && Math.abs(y) < 0.011
++              ? metal(b, 1.35)
++              : worn(b)(x, y, z, 0),
++      },
++      {
++        field: within(swell(body, 0.026), (_x, _y, z) => Math.max(0.375 - z, z - 0.43)),
++        ink: (_x, _y, z) => (z > 0.41 ? brass(1) : metal(b, 0.8)),
++      },
++      // 細い革帯。腰を一段低く斜めに巻く。
++      {
++        field: within(swell(body, 0.022), (_x, y, z) => Math.abs(z + 0.005 + y * 0.12) - 0.017),
++        ink: hide(1.15),
++      },
++    ],
++  )
++}
++
++export function skirt(b: Build): Volume {
++  const h = b.hip
++  const ring = (grow: number) =>
++    lathe([
++      [-0.5, 0.15 + grow, 0.185 * h + grow],
++      [-0.14, 0.115 + grow, 0.165 * h + grow],
++      [-0.02, 0.106 + grow, 0.155 * h + grow],
++      [0.09, 0.09 * b.depth + grow, 0.125 * b.waist + grow],
++    ])
++  const outer = ring(0.004)
++  const hips = within(outer, (_x, _y, z) => -0.13 - z)
++  // 後ろだけ膝裏まで届く黒い布。横は開けて脚を見せる。
++  const tail = within(carved(ring(0.012), ring(-0.03)), (x, y, z) =>
++    Math.max(
++      x + 0.045 - Math.min(0, z + 0.1) * -0.1,
++      Math.abs(y) - 0.13,
++      -0.47 + 0.05 * mottle(y, 0, 0, 20, 2) - z,
++    ),
++  )
++  const plates: Layer[] = [0, 1].map((i) => {
++    const top = -0.015 - i * 0.052
++    return {
++      field: within(ring(0.03 + i * 0.01), (x, y, z) =>
++        Math.max(z - top, top - 0.062 - z, 0.075 - Math.abs(y), Math.abs(x + 0.01) - 0.1),
++      ),
++      ink: (x: number, y: number, z: number) =>
++        z < top - 0.045 ? metal(b, 0.62) : worn(b, 1.05)(x, y, z, 0),
++    }
++  })
++  return sculpt(
++    grain,
++    [-0.3, -0.33, -0.5],
++    [0.3, 0.33, 0.13],
++    [
++      { field: hips, ink: wool(0.9) },
++      { field: tail, ink: (_x, y) => wool(Math.sin(y * 42) > 0.2 ? 0.75 : 1.15) },
++      ...plates,
++    ],
++  )
++}
++
++export function upperArm(b: Build, side: number): Volume {
++  const n = joints.upper
++  const arm = limb(0, 0, 0, 0, 0, -n, 0.046 * b.limb, 0.036 * b.limb)
++  const lame = (z: number, r: number): Field =>
++    carved(ball(0, 0.012 * side, z, r, r * 0.95, r * 0.82), slab(0, 0, z - 0.11, 0.2, 0.2, 0.09))
++  // 肩当ての下から垂れる黒い革の舌。
++  const petals = within(
++    lathe([
++      [-0.2, 0.082, 0.082],
++      [-0.02, 0.066, 0.066],
++    ]),
++    (_x, _y, z) => -0.2 - z,
++  )
++  return sculpt(
++    grain,
++    [-0.12, -0.12, -n - 0.07],
++    [0.12, 0.12, 0.1],
++    [
++      { field: arm, ink: flesh(b) },
++      { field: swell(arm, 0.008), ink: (_x, _y, z) => (z < -0.17 ? wool(0.9) : 0) },
++      {
++        field: petals,
++        ink: (x, y, z) => {
++          const a = Math.atan2(y, x) * 1.6
++          const u = a - Math.floor(a) - 0.5
++          if (Math.abs(u) > 0.4 || z < -0.2 + u * u * 0.22) return 0
++          return z < -0.165 && Math.abs(u) < 0.14
++            ? brass(1.1)
++            : wool(Math.abs(u) < 0.22 ? 1.35 : 0.85)
++        },
++      },
++      {
++        field: lame(-0.045, 0.092),
++        ink: (x, y, z) => (z < -0.052 ? brass(0.85) : worn(b, 0.72)(x, y, z, 0)),
++      },
++      {
++        field: lame(-0.008, 0.09),
++        ink: (x, y, z) => (z < -0.018 ? metal(b, 0.55) : worn(b, 0.95)(x, y, z, 0)),
++      },
++      { field: lame(0.018, 0.08), ink: worn(b, 1.12) },
++    ],
++  )
++}
++export const bracer = (arm: Field): Layer[] => [
++  {
++    field: within(swell(arm, 0.019), (_x, _y, z) => Math.max(z + 0.03, -0.2 - z)),
++    ink: (_x, _y, z) => (z > -0.055 || z < -0.18 ? brass(0.85) : tint(0x535862, 0.95, 3)),
++  },
++  { field: within(swell(arm, 0.017), (_x, _y, z) => z + 0.2), ink: hide(1.1) },
++]
++
++export function thigh(b: Build): Volume {
++  const n = joints.thigh
++  const leg = limb(0, 0, 0, 0.004, 0, -n, 0.08 * (0.5 + 0.5 * b.hip), 0.049)
++  const top = -n * 0.74
++  return sculpt(
++    grain,
++    [-0.12, -0.12, -n - 0.06],
++    [0.12, 0.12, 0.1],
++    [
++      { field: leg, ink: flesh(b) },
++      {
++        field: within(swell(leg, 0.013), (_x, _y, z) => z - top),
++        ink: (_x, _y, z) => hide(z > top - 0.03 ? 1.6 : 0.95),
++      },
++      {
++        field: within(swell(leg, 0.022), (x, _y, z) => Math.max(z - top + 0.05, 0.005 - x)),
++        ink: (_x, _y, z) => metal(b, 0.95),
++      },
++    ],
++  )
++}
++export function shin(b: Build): Volume {
++  const n = joints.shin
++  const leg = join(
++    0.03,
++    limb(0.004, 0, 0, -0.012, 0, -n, 0.047, 0.031),
++    ball(-0.02, 0, -0.12, 0.042, 0.044, 0.1),
++  )
++  return sculpt(
++    grain,
++    [-0.11, -0.1, -n - 0.04],
++    [0.11, 0.1, 0.09],
++    [
++      {
++        field: swell(leg, 0.011),
++        ink: (_x, _y, z) =>
++          hide(Math.abs(z + 0.15) < 0.012 || Math.abs(z + 0.28) < 0.012 ? 1.5 : 0.8),
++      },
++      {
++        field: within(swell(leg, 0.021), (x, _y, z) => Math.max(z + 0.07, -0.008 - x)),
++        ink: (x, y, z) => (Math.abs(y) < 0.011 ? metal(b, 1.3) : worn(b, 0.92)(x, y, z, 0)),
++      },
++      {
++        field: ball(0.032, 0, -0.005, 0.05, 0.052, 0.062),
++        ink: (_x, _y, z) => (z < -0.045 ? brass(0.9) : metal(b, 1.15)),
++      },
++    ],
++  )
++}
++export function foot(b: Build): Volume {
++  const f = join(
++    0.03,
++    limb(-0.045, 0, -0.035, 0.115, 0, -0.045, 0.034, 0.026),
++    limb(0, 0, 0.03, 0, 0, -0.03, 0.036),
++    ball(0.075, 0, -0.045, 0.055, 0.042, 0.026),
++  )
++  return sculpt(
++    grain,
++    [-0.11, -0.08, -0.085],
++    [0.17, 0.08, 0.1],
++    [
++      {
++        field: swell(f, 0.005),
++        ink: (x) => (x > 0.02 ? metal(b, x > 0.09 ? 0.95 : 0.7) : hide(0.8)),
++      },
++    ],
++  )
++}
++
++export function crown(b: Build, skull: Field): Layer[] {
++  const silver: Ink = (x, y, z) =>
++    hair(Math.sin(Math.atan2(y, x + 0.02) * 13 + z * 9) > 0.35 ? 0.68 : z > 0.24 ? 1.1 : 0.92)
++  const cap: Layer = {
++    field: within(swell(skull, 0.021), (x, _y, z) =>
++      Math.max(0.1 - z, (x - 0.072) * 0.9 - (z - 0.228) * 1.6),
++    ),
++    ink: silver,
++  }
++  if (b.seed === 79 || b.seed === 81)
++    return [
++      cap,
++      {
++        field: join(
++          0.02,
++          limb(-0.075, 0, 0.235, -0.125, 0.01, 0.24, 0.036, 0.042),
++          limb(-0.125, 0.01, 0.24, -0.185, 0.04, 0.08, 0.05, 0.052),
++          limb(-0.185, 0.04, 0.08, -0.2, 0.075, -0.15, 0.05, 0.036),
++          limb(-0.2, 0.075, -0.15, -0.215, 0.1, -0.36, 0.036, 0.012),
++          limb(0.066, 0.06, 0.25, 0.075, 0.078, 0.05, 0.02, 0.011),
++          limb(0.066, -0.06, 0.25, 0.075, -0.078, 0.08, 0.02, 0.011),
++        ),
++        ink: silver,
++      },
++      { field: ball(-0.1, 0.005, 0.238, 0.026, 0.044, 0.042), ink: tint(0x5e161c, 1.2) },
++    ]
++  if (b.seed === 80) {
++    // 口元だけを見せる兜。面の影で目を隠し、白い羽根を後ろへ流す。
++    const shell = swell(skull, 0.026)
++    return [
++      {
++        field: within(shell, (x, _y, z) => Math.max(0.05 - z, Math.min(x - 0.035, 0.15 - z))),
++        ink: worn(b, 0.95),
++      },
++      {
++        field: within(
++          join(0.03, swell(shell, 0.008), limb(0.06, 0, 0.18, 0.135, 0, 0.165, 0.055, 0.02)),
++          (x, _y, z) => Math.max(0.148 - z, z - 0.232, -0.005 - x),
++        ),
++        ink: (x, y, z) =>
++          Math.abs(z - 0.196) < 0.0115 && Math.abs(y) < 0.075 && x > 0.03
++            ? tint(0x0c0a0c, 1)
++            : z < 0.16
++              ? brass(1)
++              : metal(b, 1.15),
++      },
++      { field: limb(-0.08, 0, 0.29, 0.08, 0, 0.292, 0.016, 0.014), ink: brass(1.1) },
++      {
++        field: join(
++          0.02,
++          limb(-0.03, 0, 0.31, -0.11, 0, 0.375, 0.028, 0.05),
++          limb(-0.11, 0, 0.375, -0.2, 0.01, 0.27, 0.05, 0.056),
++          limb(-0.2, 0.01, 0.27, -0.235, 0.015, 0.04, 0.054, 0.038),
++          limb(-0.235, 0.015, 0.04, -0.23, 0.02, -0.12, 0.036, 0.013),
++        ),
++        ink: (x, y, z) =>
++          tint(0xa9a49a, Math.sin(z * 75 + x * 40 + Math.abs(y) * 60) > 0.35 ? 0.7 : 1.05, 1),
++      },
++    ]
++  }
++  // 顎の線で切り揃えた短い髪。
++  return [
++    cap,
++    {
++      field: join(
++        0.02,
++        ball(-0.035, 0, 0.175, 0.086, 0.1, 0.1),
++        limb(-0.05, 0.05, 0.17, -0.045, 0.062, 0.085, 0.05, 0.036),
++        limb(-0.05, -0.05, 0.17, -0.045, -0.062, 0.085, 0.05, 0.036),
++        limb(0.05, 0.066, 0.24, 0.062, 0.082, 0.1, 0.026, 0.014),
++        limb(0.05, -0.066, 0.24, 0.062, -0.082, 0.1, 0.026, 0.014),
++      ),
++      ink: silver,
++    },
++  ]
++}
 diff --git a/src/view/trial.ts b/src/view/trial.ts
 new file mode 100644
-index 0000000..34ef6d6
+index 0000000..03b189d
 --- /dev/null
 +++ b/src/view/trial.ts
-@@ -0,0 +1,177 @@
+@@ -0,0 +1,113 @@
 +import { colors, grain, signature, tint } from './anatomy'
 +import type { Look } from './likeness'
-+import { ball, join, limb, mottle, sculpt, slab, type Field } from './sculpt'
++import { limb, mottle, sculpt, slab, type Field } from './sculpt'
 +import { once } from './carvings'
 +
 +const red = (v: number, gloss = 0) => tint(0x5e161c, v, gloss)
 +const clamp = (v: number) => Math.max(0, Math.min(1, v))
 +
-+// 外套は背中まで中身を詰める。薄い板にすると面の向きが乱れ、斑点になる。
-+const cape = () =>
-+  once('trial-cape', () => {
-+    const f: Field = (x, y, z) => {
-+      const t = clamp((0.36 - z) / 1.1)
-+      const mid = -0.03 - 0.05 * t
-+      const half = 0.165 + t * 0.1
-+      const u = (y - mid) / half
-+      const fold = (Math.sin(y * 23 + 0.9) * 0.018 + Math.sin(y * 11) * 0.012) * t
-+      const back = -0.115 - t * 0.12 + u * u * 0.075 + fold
-+      const front = z > 0 ? -0.02 : -0.05 - t * 0.02
-+      const hem = -0.72 + 0.13 * clamp((y + 0.05) / 0.25) + 0.05 * mottle(y, 0, 0, 16, 4)
-+      return Math.max(back - x, x - front, Math.abs(y - mid) - half, z - 0.38, hem - z) * 0.75
-+    }
-+    // 左肩を覆って腕の外へ流れる一枚と、首に巻いた襟。
-+    const shoulder = join(
-+      0.04,
-+      ball(-0.03, -0.165, 0.33, 0.085, 0.075, 0.07),
-+      limb(-0.05, -0.19, 0.3, -0.08, -0.245, 0.02, 0.055, 0.05),
-+      limb(-0.08, -0.245, 0.02, -0.1, -0.26, -0.22, 0.05, 0.022),
-+    )
-+    const collar = join(
-+      0.03,
-+      limb(-0.09, -0.1, 0.38, -0.09, 0.1, 0.38, 0.045),
-+      limb(-0.09, -0.1, 0.38, 0.06, -0.07, 0.355, 0.045, 0.036),
-+      limb(-0.09, 0.1, 0.38, 0.05, 0.08, 0.36, 0.042, 0.03),
-+      limb(0.06, -0.07, 0.355, 0.075, 0.05, 0.345, 0.034, 0.028),
-+    )
-+    const drape = (_x: number, y: number, z: number) =>
-+      red((Math.sin(y * 23 + 0.9) < -0.35 ? 0.6 : 0.9) * (z < -0.58 ? 0.74 : 1))
-+    return sculpt(
-+      grain,
-+      [-0.34, -0.36, -0.74],
-+      [0.14, 0.26, 0.46],
-+      [
-+        { field: f, ink: drape },
-+        { field: shoulder, ink: (_x, _y, z) => red(z > 0.28 ? 1.18 : z < -0.12 ? 0.72 : 0.95) },
-+        { field: collar, ink: red(0.92) },
-+      ],
-+    )
-+  })
-+// 首に巻いた赤い布。短い端を左の背へ一本だけ垂らす。
-+const scarf = () =>
-+  once('trial-scarf', () => {
-+    const wrap = join(
-+      0.03,
-+      limb(-0.07, -0.075, 0.385, -0.07, 0.075, 0.385, 0.042),
-+      limb(-0.07, -0.075, 0.385, 0.055, -0.06, 0.36, 0.042, 0.036),
-+      limb(-0.07, 0.075, 0.385, 0.055, 0.06, 0.36, 0.042, 0.036),
-+      limb(0.055, -0.06, 0.36, 0.07, 0.045, 0.35, 0.036, 0.032),
-+    )
-+    const tail = join(
-+      0.02,
-+      limb(-0.09, -0.06, 0.37, -0.15, -0.085, 0.2, 0.036, 0.034),
-+      limb(-0.15, -0.085, 0.2, -0.165, -0.1, 0.03, 0.034, 0.026),
-+    )
-+    return sculpt(grain, [-0.24, -0.18, -0.04], [0.14, 0.15, 0.46], [
-+      { field: wrap, ink: (_x, _y, z) => red(z > 0.37 ? 1.15 : 0.85) },
-+      { field: tail, ink: (_x, _y, z) => red(z < 0.08 ? 0.7 : 1) },
-+    ])
-+  })
 +// 胸から膝へ下がる白い布と赤い十字、金具の付いた細い帯。
 +const tabard = () =>
 +  once('trial-tabard', () => {
@@ -288,7 +641,7 @@ index 0000000..34ef6d6
 +        Math.abs(x - front(z)) - 0.02,
 +        Math.abs(y - 0.012) - 0.062 - Math.max(0, -z) * 0.02,
 +        z - 0.0,
-+        -0.64 + 0.06 * mottle(y, 0, 0, 22, 1) - z,
++        -0.6 + 0.06 * mottle(y, 0, 0, 22, 1) - z,
 +      )
 +    return sculpt(
 +      grain,
@@ -343,12 +696,12 @@ index 0000000..34ef6d6
 +      [-0.95, -0.26, -0.08],
 +      [1.1, 0.18, 0.08],
 +      [
-+        { field: limb(-0.92, 0, 0, 0.98, 0, 0, 0.0185), ink: wood },
-+        { field: limb(-0.92, 0, 0, -0.84, 0, 0, 0.024), ink: iron },
++        { field: limb(-0.5, 0, 0, 0.98, 0, 0, 0.0185), ink: wood },
++        { field: limb(-0.52, 0, 0, -0.45, 0, 0, 0.026), ink: iron },
 +        { field: rag, ink: (x) => red(x < 0.66 ? 0.75 : 1.1) },
 +        { field: limb(0.84, 0, 0, 1.0, 0, 0, 0.03), ink: iron },
 +        { field: slab(0.93, 0.075, 0, 0.056, 0.062, 0.05, 0.01), ink: iron },
-+        { field: slab(0.93, 0.135, 0, 0.064, 0.014, 0.058, 0.008), ink: tint(0x8b8e92, 1, 7) },
++        { field: slab(0.93, 0.135, 0, 0.064, 0.014, 0.058, 0.008), ink: tint(0x74777b, 1, 5) },
 +        { field: point, ink: (_x, y) => tint(y < -0.15 ? 0x9a9da0 : 0x5d6066, 1, 6) },
 +        { field: limb(1.0, 0, 0, 1.08, 0, 0, 0.018, 0.005), ink: iron },
 +      ],
@@ -356,19 +709,19 @@ index 0000000..34ef6d6
 +  })
 +
 +// 見本を撮るときだけ、画面の外から値を入れて有効にする。
-+export const staffed = () => ((globalThis as { newHero?: number }).newHero ?? 0) >= 6
++export const staffed = () => ((globalThis as { newHero?: number }).newHero ?? 0) >= 78
 +export function trial(look: Look): Look {
 +  const build = {
 +    ...look.build,
 +    garb: 'tunic' as const,
 +    head: 'loose' as const,
-+    seed: 77,
++    seed: (globalThis as { newHero?: number }).newHero ?? 78,
 +    gloves: true,
 +    boots: true,
-+    shoulder: 0.86,
-+    waist: 0.68,
++    shoulder: 0.9,
++    waist: 0.64,
 +    hip: 1.05,
-+    limb: 0.92,
++    limb: 0.96,
 +    bust: 1,
 +    depth: 0.88,
 +  }
@@ -377,11 +730,8 @@ index 0000000..34ef6d6
 +  return {
 +    ...look,
 +    build,
-+    dress: { ...look.dress, hair: 0x8d8992, cloth: 0x2a2930, trim: 0x2a2930, skin: 0xc9a48c },
++    dress: { ...look.dress, hair: 0x9a97a0, cloth: 0x2a2930, trim: 0x2a2930, skin: 0xc9a48c },
 +    extras: (p, at, d) => {
-+      const kind = (globalThis as { newHero?: number }).newHero
-+      if (kind === 6) p.volumes.put(cape(), at.torso, d)
-+      if (kind === 8) p.volumes.put(scarf(), at.torso, d)
 +      p.volumes.put(tabard(), at.torso, d)
 +    },
 +  }
