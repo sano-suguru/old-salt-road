@@ -22,9 +22,9 @@ export function piers(s: Site, x: number, y: number, n: number, turn = 0) {
     })
   }
 }
-// 水が引ききった後と、水門を閉じている間。
+// 水が引ききった後と、水が満ちている間。
 export const low = 'marshDry'
-export const high = '!marshLow'
+export const high = '!marshEbb'
 
 // 沈んだ村。家の1階は水門を開けた時だけ歩け、屋根はいつでも渡れる。
 export function village(s: Site) {

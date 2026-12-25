@@ -2,7 +2,7 @@ import { furnish } from '../../lay/inside.ts'
 import { fence, grove, things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
 import { quay } from './land.ts'
-import { high, inside, low, quarter } from './village.ts'
+import { inside, low, quarter } from './village.ts'
 
 const wood = ['willow', 'alder', 'alder', 'oakDead', 'thornTree', 'birch']
 const brush = ['reeds', 'reedsB', 'cattail', 'tallGrass', 'tallGrassB', 'fern', 'bramble']
@@ -225,7 +225,7 @@ function graves(s: Site) {
 function sluice(s: Site) {
   // 水門。小屋の巻き上げ機で開け閉めする。
   const z = 4.9
-  s.put('sluice', 790.5, 566, { turn: -quarter, z, when: high })
+  s.put('sluice', 790.5, 566, { turn: -quarter, z, when: '!marshLow' })
   s.put('sluiceOpen', 790.5, 566, { turn: -quarter, z, when: 'marshLow' })
   things(s, [
     ['dyke', 790.4, 560.85, quarter, { z }],
@@ -247,7 +247,7 @@ function sluice(s: Site) {
   const room = hut.rooms[0]!
   const common = { time: 210, sound: 'winch', loud: 34, again: true } as const
   s.post('winch/open', 'act', '巻き上げ機', inside(room, 0, 0.2), {
-    when: high,
+    when: '!marshLow',
     reach: 2,
     data: {
       ...common,

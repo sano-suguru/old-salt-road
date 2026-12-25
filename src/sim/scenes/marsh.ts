@@ -7,10 +7,10 @@ import { spawn } from '../foes/spawn.ts'
 import type { Game } from '../game.ts'
 import { isNight, rate, type Foe } from '../state.ts'
 
-// 水門が開くと marshLow が立ち、水が引ききると marshDry が立つ。
+// 水門が開くと marshLow が立ち、水が引ききると marshDry が立つ。水が満ちていない間は marshEbb が立つ。
 // 閉じると marshDry がすぐ消え、底の道の物を片付けてから水が満ちる。
-const pace = 40,
-  rise = 0.31
+const pace = 50,
+  rise = 0.52
 const gate = { layer: 0, x: 791, y: 566, z: 4 }
 function tide(g: Game) {
   const { state } = g,
@@ -19,6 +19,7 @@ function tide(g: Game) {
     want = open ? flood.low : flood.high
   if (!open && g.flag('marshDry')) g.set('marshDry', 0)
   if (now === want) {
+    if (!open) g.set('marshEbb', 0)
     if (!open || g.flag('marshDry')) return
     g.flood(drain.name, drain.low)
     g.set('marshDry')
@@ -26,6 +27,7 @@ function tide(g: Game) {
     return
   }
   if (state.tick % pace) return
+  g.set('marshEbb')
   const to = open ? Math.max(want, now - rise) : Math.min(want, now + rise)
   // 抜けている間は、水路を深く速い水が流れる。
   if (open && now === flood.high) g.flood(drain.name, drain.high)

@@ -65,7 +65,7 @@ describe('水位', () => {
     site.survey.land.levels[flood.name] = flood.low
     site.survey.land.levels[drain.name] = drain.low
     site.survey.land.refill()
-    expect(unreached(site, ['marshLow', 'marshDry'], 'marsh')).toEqual([])
+    expect(unreached(site, ['marshLow', 'marshEbb', 'marshDry'], 'marsh')).toEqual([])
   })
   test('巻き上げ機で水が少しずつ引き、もう一度使うと元に戻る', () => {
     const g = marsh({ x: 801.6, y: 558.7, z: 8 })
