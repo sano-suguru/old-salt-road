@@ -346,6 +346,7 @@ uniform sampler2D previous;
 uniform vec4 mood;
 uniform vec4 pulse;
 uniform float blend;
+uniform float swarm;
 uniform ivec2 origin;
 out vec4 outputColor;
 ${bayer}
@@ -367,6 +368,22 @@ void main(){
  float edge=smoothstep(.34,.78,length(from*vec2(1.,.92)));
  c*=1.-.58*edge;
  c=mix(c,vec3(.2,.012,.01),mood.z*smoothstep(.2,.72,length(from))*pulse.x);
+ // 群がる虫。目の周りを回る小さな粒を縁ほど密にし、中央だけを残して塞ぐ。
+ if(swarm>.01){
+  vec2 d=gl_FragCoord.xy-vec2(${W}.,${H}.)*.5;
+  float r=length(d*vec2(.72,1.))/${H}.,veil=0.;
+  for(int i=0;i<5;i++){
+   float n=float(i),a=pulse.w*(i%2==0?.55:-.42)*(1.+.22*n)+n*1.3,q=cos(a),e=sin(a);
+   vec2 w=vec2(d.x*q-d.y*e,d.x*e+d.y*q)/(5.+mod(n,2.)),cell=floor(w);
+   // 粒は塊になって流れ、一匹ごとに細かく震える。
+   float crowd=.5+.5*sin(cell.x*.23+n*2.+1.7*sin(cell.y*.19+n+pulse.w*.8));
+   vec2 at=.5+.3*vec2(sin(pulse.w*9.+grain(cell)*40.),cos(pulse.w*11.+grain(cell+9.)*40.));
+   float many=swarm*smoothstep(.13,.6,r)*(.35+.9*crowd);
+   veil=max(veil,step(grain(cell+n*31.),many)*step(length(w-cell-at),.32));
+  }
+  c*=1.-swarm*.74*smoothstep(.17,.5,r);
+  c=mix(c,vec3(.005,.005,.007),veil*.95);
+ }
  // 冷えは縁から色と明るさを奪う。白い靄で夜の闇を薄めない。
  c=mix(c,vec3(.5,.62,.8)*grey*.55,pulse.y*smoothstep(.22,.7,length(from)+.12*grain(floor(gl_FragCoord.xy/3.))));
  // 網点とざらつきは地面に留め、歩いても画面の上を流さない。

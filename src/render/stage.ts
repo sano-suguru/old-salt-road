@@ -77,6 +77,8 @@ export type Shot = {
   // 残酷な表現を控えめにする時は0。
   gore: number
   mood: readonly [number, number, number, number]
+  // 虫の群れに包まれている度合い。
+  swarm?: number
   // 軽量設定。日差しの帯と、にじみを省く。
   plain?: boolean
   pulse: readonly [number, number, number, number]
@@ -635,6 +637,7 @@ export class Stage {
     gl.uniform4f(finish.at('mood'), ...s.mood)
     gl.uniform4f(finish.at('pulse'), ...s.pulse)
     gl.uniform1f(finish.at('blend'), this.blend)
+    gl.uniform1f(finish.at('swarm'), s.swarm ?? 0)
     gl.uniform2i(finish.at('origin'), at.x, -at.y)
     this.full()
     gl.enable(gl.DEPTH_TEST)

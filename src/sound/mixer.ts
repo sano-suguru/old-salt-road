@@ -1,3 +1,4 @@
+import { clamp } from '../core/math.ts'
 import type { Rng } from '../core/rng.ts'
 import type { Layer } from './layer.ts'
 import { rooms, type Room, type Spot } from './space.ts'
@@ -185,18 +186,22 @@ export class Channel {
 }
 
 type Fader = { node: GainNode; to: number }
-export type BusName = 'danger' | 'things' | 'heart' | 'self' | 'screen' | 'beds' | 'far'
+export type BusName = 'danger' | 'things' | 'heart' | 'self' | 'swarm' | 'screen' | 'beds' | 'far'
 // 標準の釣り合い。数メートル先の危険な音が、最も濃い環境音より先に耳に入る大きさにする。
 const fixed: Record<BusName, number> = {
   danger: 1.6,
   things: 1.25,
   heart: 1.3,
   self: 1,
+  swarm: 1.6,
   screen: 1.1,
   beds: 0.58,
   far: 0.75,
 }
 
+// 何も塞いでいない時の、低い音だけを通す境目（Hz）。
+const clear = 15500
+export const muffled = (amount: number) => clear * (420 / clear) ** clamp(amount)
 // 音の行き先と残響、最後の頭打ち。
 export class Mixer {
   readonly ctx: BaseAudioContext
@@ -208,6 +213,10 @@ export class Mixer {
   readonly #ducks = new Map<BusName, Fader>()
   readonly #master: GainNode
   readonly #effects: GainNode
+  // 耳元の虫と画面の音。こもらせずに通す。
+  readonly #plain: GainNode
+  readonly #veil: BiquadFilterNode
+  #muffled = 0
   readonly #ambience: GainNode
   readonly #rooms = new Map<Room, Fader>()
   #room: Room | undefined
@@ -216,8 +225,15 @@ export class Mixer {
     this.#master = ctx.createGain()
     this.#effects = ctx.createGain()
     this.#ambience = ctx.createGain()
-    this.#effects.connect(this.#master)
-    this.#ambience.connect(this.#master)
+    this.#plain = ctx.createGain()
+    this.#veil = ctx.createBiquadFilter()
+    this.#veil.type = 'lowpass'
+    this.#veil.Q.value = 0.3
+    this.#veil.frequency.value = clear
+    this.#effects.connect(this.#veil)
+    this.#ambience.connect(this.#veil)
+    this.#veil.connect(this.#master)
+    this.#plain.connect(this.#master)
     // 大きな音が重なった時だけ全体を押さえ、残った頂点を滑らかに丸める。
     const press = ctx.createDynamicsCompressor()
     press.threshold.value = -9
@@ -239,7 +255,13 @@ export class Mixer {
     this.buses = tableOf(keysOf(fixed), (name) => {
       const bus = ctx.createGain()
       bus.gain.value = fixed[name]
-      bus.connect(name === 'beds' || name === 'far' ? this.#ambience : this.#effects)
+      bus.connect(
+        name === 'beds' || name === 'far'
+          ? this.#ambience
+          : name === 'swarm' || name === 'screen'
+            ? this.#plain
+            : this.#effects,
+      )
       this.#ducks.set(name, { node: bus, to: fixed[name] })
       return bus
     })
@@ -248,11 +270,19 @@ export class Mixer {
     const now = this.ctx.currentTime
     this.#master.gain.setTargetAtTime(master, now, 0.03)
     this.#effects.gain.setTargetAtTime(effects, now, 0.03)
+    this.#plain.gain.setTargetAtTime(effects, now, 0.03)
     this.#ambience.gain.setTargetAtTime(ambience, now, 0.03)
     this.wet.gain.setTargetAtTime(effects * 1.3, now, 0.03)
     this.wetFar.gain.setTargetAtTime(ambience * 0.75, now, 0.03)
     this.#master.channelCount = mono ? 1 : 2
     this.#master.channelCountMode = mono ? 'explicit' : 'max'
+  }
+  // 耳を塞がれたように、虫と画面の音のほかをこもらせる。
+  muffle(amount: number) {
+    if (Math.abs(amount - this.#muffled) < 0.02 && (amount || !this.#muffled)) return
+    this.#muffled = amount
+    const now = this.ctx.currentTime
+    this.#veil.frequency.setTargetAtTime(muffled(amount), now, 0.08)
   }
   // ほかの音を引かせる。引く時は速く、戻す時はゆっくり。
   duck(name: BusName, amount: number) {
@@ -274,7 +304,7 @@ export class Mixer {
       convolver.buffer = buffer
       const node = this.ctx.createGain()
       node.gain.value = 0
-      this.#echo.connect(node).connect(convolver).connect(this.#master)
+      this.#echo.connect(node).connect(convolver).connect(this.#veil)
       this.#rooms.set(room, { node, to: 0 })
     }
     const first = this.#room === undefined

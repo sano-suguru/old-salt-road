@@ -26,6 +26,7 @@ import { marks } from './marks.ts'
 import { airs } from './airs.ts'
 import { between, folkSubject, foeSubject, heroSubject, type Was } from './poses.ts'
 import { ranges } from './ranges.ts'
+import { settle, swarmed, veiled } from './swarm.ts'
 
 // 世界の状態を一コマの絵に直す。状態は書き換えない。
 export type Look = {
@@ -64,6 +65,7 @@ export class Scene {
   private now = new Map<string, Was>()
   private blind = 1
   private wound = 0
+  private swarm = 0
   private flick = new Map<string, number>()
   private gone = 0
   private flags = ''
@@ -94,6 +96,7 @@ export class Scene {
     this.tick(g)
     this.tick(g)
     this.watch.reset()
+    this.swarm = 0
     this.eye.jump(g.state.hero)
   }
   private switches(g: Game) {
@@ -281,6 +284,8 @@ export class Scene {
     // 引いた昼の画面でも、見える範囲の縁を画面の中に出さない。
     if (!indoors && !under && this.camera.k < 24) range *= 1 + 0.45 * day
     range += stage * 0.7
+    this.swarm = settle(this.swarm, swarmed(g), dt)
+    range = veiled(range, this.swarm)
     if (state.weather.kind === 'fog' && !indoors && !under) range *= 0.8
     const storey = `${eye.layer}/${room ? `${room.house.id}/${room.z.toFixed(1)}` : ''}`
     this.sight.look(g.space, { ...eye, storey }, seconds, range)
@@ -436,6 +441,7 @@ export class Scene {
         clamp(this.wound + (hero.dead !== undefined ? 0.5 : 0)),
         (dread * 0.5 + Math.max(0, stage - 2) * 0.25) * o.shake,
       ],
+      swarm: this.swarm,
       pulse: [0.55 + 0.45 * beat * o.flash, cold, 1, seconds],
       seconds,
     }
@@ -545,6 +551,7 @@ export class Scene {
       wind: state.weather.wind,
       chased,
       vein: stageOf(h.vein),
+      swarm: this.swarm,
       health: h.hp / 100,
       near: clamp(1 - Math.hypot(h.x - places.city.x, h.y - places.city.y) / 700),
       stakes: state.stakes.length,

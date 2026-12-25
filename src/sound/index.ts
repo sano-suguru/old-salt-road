@@ -156,6 +156,7 @@ export class Sound {
     this.#carry(h, now, dt)
     this.#sweep(h, now)
     this.#balance(dt)
+    mixer.muffle(h.paused ? 0 : (h.swarm ?? 0))
     this.#surround(h, now, dt)
     this.#inside(h, now, dt)
     this.#afar(h, now, dt)
@@ -202,7 +203,7 @@ export class Sound {
   #begin(cue: Cue, made: Recipe, at: Spot): Voice | undefined {
     const key = cue.name + (cue.who ?? '')
     if (at.gain < faint || !this.#seat(key, rank(made.danger, at.gain))) return undefined
-    const bus = made.reach === 'screen' ? 'screen' : made.danger >= 0.4 ? 'danger' : 'things'
+    const bus = busOf(cue, made)
     const voice: Voice = { channel: this.#open(bus), cue, made, key, gain: at.gain, ends: Infinity }
     voice.channel.place(at, made.wet ?? 1)
     this.#voices.push(voice)
@@ -497,6 +498,14 @@ function helper() {
     return undefined
   }
 }
+export const busOf = (cue: Cue, made: Pick<Recipe, 'reach' | 'danger'>): BusName =>
+  made.reach === 'screen'
+    ? 'screen'
+    : cue.name === 'buzz'
+      ? 'swarm'
+      : made.danger >= 0.4
+        ? 'danger'
+        : 'things'
 // つまみの中ほどが、聞こえる大きさの中ほどになるようにする。
 const ear = (v: number) => clamp(v) ** 1.7
 const lowest = (list: Voice[]) =>

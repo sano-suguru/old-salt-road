@@ -97,7 +97,11 @@ export function flies(g: Game, f: Foe, d: FoeDef, v: View) {
       return
     }
   }
-  if (v.d < 11 && age(g, f) < 22 && h.dead === undefined)
+  // 腕で払うか転がって抜けると、しばらく寄ってこない。
+  if ((h.act?.name === 'shove' || h.act?.name === 'dodge') && v.d < 2 && h.layer === f.layer)
+    f.cool['swept'] = g.tick + 75
+  if (g.tick < (f.cool['swept'] ?? 0)) push(g, f, d, toward(h, f), { speed: d.walk })
+  else if (v.d < 11 && age(g, f) < 22 && h.dead === undefined)
     push(g, f, d, toward(f, h) + Math.sin(g.tick * 0.04) * 0.8, {
       speed: v.d > 0.6 ? d.fast * 0.7 : 0.4,
     })
