@@ -36,7 +36,7 @@ export type Want = {
   within?: number
 }
 // x と y は体を置ける位置。狭い戸口では、升の中央から少しずらす。
-type Cell = { free: 0 | 1 | 2; z: number; x: number; y: number; off: boolean }
+type Cell = { free: 0 | 1 | 2; z: number; x: number; y: number; off: boolean; water: number }
 const shifts = [
   [0.16, 0],
   [-0.16, 0],
@@ -47,11 +47,14 @@ const shifts = [
   [0.14, -0.14],
   [-0.14, -0.14],
 ] as const
-const id = (i: number, j: number, z: number) => `${i},${j},${Math.round(z / 0.4)}`
+// 升と高さを1つの数にまとめる。文字列より引くのが速い。
+const id = (i: number, j: number, z: number) => (i * 4096 + j) * 1024 + Math.round(z / 0.4) + 256
 export class Router {
   private space: Space
-  private cache = new Map<string, Cell>()
+  private cache = new Map<number, Cell>()
   private version = -1
+  // 調べた升の数。1 tick に求める経路の量を、呼ぶ側で限るのに使う。
+  spent = 0
   constructor(space: Space) {
     this.space = space
   }
@@ -65,14 +68,14 @@ export class Router {
     // 覚え書きが呼ぶ順番に左右されないように、高さを丸めてから調べる。
     const level = Math.round(from * 12),
       z = level / 12
-    const k = `${layer},${i},${j},${level},${w.r > 0.5 ? 2 : 1}`
+    const k = (((layer * 4096 + i) * 4096 + j) * 2048 + level + 512) * 2 + (w.r > 0.5 ? 1 : 0)
     let c = this.cache.get(k)
     if (c) return c
     const x = (i + 0.5) * unit,
       y = (j + 0.5) * unit
     const h = space.stand(layer, x, y, z)
     const r = w.r > 0.5 ? w.r * 0.8 : 0.22
-    c = { free: space.free(layer, x, y, h, r, w.tall) ? 1 : 0, z: h, x, y, off: false }
+    c = { free: space.free(layer, x, y, h, r, w.tall) ? 1 : 0, z: h, x, y, off: false, water: 0 }
     if (!c.free && space.passable(layer, x, y, h, r, w.tall)) c.free = 2
     else if (!c.free)
       for (const [dx, dy] of shifts) {
@@ -83,6 +86,7 @@ export class Router {
         Object.assign(c, { z: q, x: x + dx, y: y + dy, off: true })
         break
       }
+    c.water = space.water(layer, x, y)
     this.cache.set(k, c)
     return c
   }
@@ -104,7 +108,7 @@ export class Router {
       off: space.free(a.layer, a.x, a.y, a.z, w.r > 0.5 ? w.r * 0.8 : 0.22, w.tall),
       done: false,
     }
-    const seen = new Map<string, Node>(),
+    const seen = new Map<number, Node>(),
       heap: Node[] = [start]
     const left = (i: number, j: number, z: number) => {
       const dx = Math.abs((i + 0.5) * unit - b.x),
@@ -149,7 +153,7 @@ export class Router {
         let c = this.cell(a.layer, i, j, from, w),
           base = n.z
         // 急な階段では、途中の段を踏んでから次の升へ上がる。
-        if (!jump) {
+        if (!jump && !(c.free === 1 && Math.abs(c.z - n.z) < 0.08)) {
           const half = space.stand(a.layer, (n.x + c.x) / 2, (n.y + c.y) / 2, n.z)
           if (half > n.z + 0.08) {
             const up = this.cell(a.layer, i, j, half, w)
@@ -166,7 +170,7 @@ export class Router {
         if (!jump && (c.z - base > climbStep || rise < -(w.drop ?? 0.7))) return false
         const x = (i + 0.5) * unit,
           y = (j + 0.5) * unit
-        const deep = space.water(a.layer, x, y) - c.z
+        const deep = c.water - c.z
         if (deep > 1.1 && !w.swim) return false
         let g =
           n.g +
@@ -186,7 +190,8 @@ export class Router {
           z: c.z,
           off: c.off,
           g,
-          f: g + left(i, j, c.z),
+          // 目的地へ近い方を少し優先し、調べる升を減らす。
+          f: g + left(i, j, c.z) * 1.25,
           from: n,
           done: false,
         }
@@ -230,6 +235,7 @@ export class Router {
             visit(Math.floor(q.x / unit), Math.floor(q.y / unit), q.z + 0.2, v.cost(), true)
       }
     }
+    this.spent += count
     if (best === start) return undefined
     // 届かない時は、いちばん近づける所まで行く。
     const path: Path[] = []

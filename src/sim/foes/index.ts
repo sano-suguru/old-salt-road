@@ -79,7 +79,7 @@ export function gather(g: Game) {
 }
 export function think(g: Game) {
   const { state } = g
-  g.routed = 0
+  g.router.spent = 0
   g.shown = exposure(g)
   // 途中で敵が増減するので、写しを回す。
   for (const f of g.active.slice()) {

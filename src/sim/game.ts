@@ -45,8 +45,6 @@ export class Game {
   shown = 0
   readonly doorOf = new Map<string, Door>()
   readonly glowAt = new Map<number, number[]>()
-  // 経路を求めた回数。1 tick に多く求めすぎないように分ける。
-  routed = 0
   constructor(state: State, site: Site = build(state.seed)) {
     this.state = state
     this.site = site

@@ -22,15 +22,14 @@ export const wants = (d: FoeDef): Want => ({
   most: 2600,
   within: 0.7,
 })
-// 1 tick に求める経路の数を限り、残りは次の tick へ回す。
-const quota = 3
+// 1 tick に調べる升の数を限り、残りの敵は次の tick へ回す。
+const quota = 700
 export function route(g: Game, f: Foe, d: FoeDef, to: Pos) {
   if (f.layer !== to.layer) return false
   const moved = f.goal ? dist(f.goal, to) + Math.abs(f.goal.z - to.z) : 99
   if (f.path && moved < 1.2 && g.tick < f.plan) return true
   if (moved < 4 && g.tick < f.plan) return !!f.path
-  if (g.routed >= quota) return !!f.path
-  g.routed++
+  if (g.router.spent >= quota) return !!f.path
   f.goal = { layer: to.layer, x: to.x, y: to.y, z: to.z }
   f.plan = g.tick + 40 + (f.seed % 17)
   const path = g.router.find(f, to, wants(d))

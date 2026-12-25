@@ -818,6 +818,7 @@ export function deed(g: Game, p: Post) {
     g.state.levels[k] = v
     g.site.survey.land.levels[k] = v
     g.space.version++
+    g.space.version++
   }
   for (const s of d.gives ?? []) {
     const [id, n] = s.split('*')
