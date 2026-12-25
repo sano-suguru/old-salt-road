@@ -1,5 +1,5 @@
 diff --git a/src/view/pipeline.ts b/src/view/pipeline.ts
-index 1ace254..64e6b51 100644
+index 1ace254..21586fe 100644
 --- a/src/view/pipeline.ts
 +++ b/src/view/pipeline.ts
 @@ -4,6 +4,8 @@ import { H, W, present } from './pixels'
@@ -53,7 +53,7 @@ index 1ace254..64e6b51 100644
  } as const
  
  export function pipeline(gl: WebGL2RenderingContext) {
-@@ -101,9 +129,14 @@ export function pipeline(gl: WebGL2RenderingContext) {
+@@ -101,9 +129,15 @@ export function pipeline(gl: WebGL2RenderingContext) {
      water: program(shaders.quadVertex, shaders.quadColor(true)),
      volumeShadow: program(shaders.volumeVertex, shaders.volumeShadow),
      volume: program(shaders.volumeVertex, shaders.volumeColor),
@@ -65,10 +65,11 @@ index 1ace254..64e6b51 100644
 +    trim: program(shaders.screen, shaders.trim),
 +    gather: program(shaders.screen, shaders.gather),
 +    blur: program(shaders.screen, shaders.blur),
++    bloom: program(shaders.screen, shaders.bloom),
      finish: program(shaders.screen, shaders.finish),
    }
    for (const [name, entry] of Object.entries(programs)) {
-@@ -187,11 +220,22 @@ export function pipeline(gl: WebGL2RenderingContext) {
+@@ -187,11 +221,22 @@ export function pipeline(gl: WebGL2RenderingContext) {
      bearing: plane(unit.bearing, gl.RGBA8, W, H),
      depth: plane(unit.depth, gl.DEPTH_COMPONENT24, W, H),
    }
@@ -91,7 +92,7 @@ index 1ace254..64e6b51 100644
    const finished = [plane(unit.previous, gl.RGBA8, W, H), plane(unit.previous, gl.RGBA8, W, H)]
    const frames = finished.map((t) => target([t]))
    let current = 0,
-@@ -286,7 +330,8 @@ export function pipeline(gl: WebGL2RenderingContext) {
+@@ -286,7 +331,8 @@ export function pipeline(gl: WebGL2RenderingContext) {
    const boxes = gl.createVertexArray(),
      instances = gl.createBuffer()
    gl.bindVertexArray(boxes)
@@ -101,7 +102,7 @@ index 1ace254..64e6b51 100644
    gl.bufferData(
      gl.ARRAY_BUFFER,
      // 外向きが表になる12枚の三角形。
-@@ -338,18 +383,79 @@ export function pipeline(gl: WebGL2RenderingContext) {
+@@ -338,21 +384,101 @@ export function pipeline(gl: WebGL2RenderingContext) {
      }
    }
  
@@ -180,8 +181,31 @@ index 1ace254..64e6b51 100644
 +    low: Stack | undefined,
      groundCount = 0,
      casterCount = 0
-   const redisplay = () => present(gl, frames[current]!)
-@@ -380,6 +486,7 @@ export function pipeline(gl: WebGL2RenderingContext) {
+-  const redisplay = () => present(gl, frames[current]!)
++  let mood = 0
++  const redisplay = () => {
++    const v = present(gl, frames[current]!)
++    if (!v || !mood) return v
++    const { bloom } = programs
++    gl.viewport(v.x, v.glY, v.w, v.h)
++    gl.useProgram(bloom.p)
++    gl.uniform4f(bloom.at('view'), v.x, v.glY, v.w, v.h)
++    gl.uniform1f(bloom.at('mood'), mood)
++    gl.bindVertexArray(boxes)
++    gl.disable(gl.DEPTH_TEST)
++    gl.enable(gl.BLEND)
++    gl.blendFunc(gl.ONE_MINUS_DST_COLOR, gl.ONE)
++    gl.drawArrays(gl.TRIANGLES, 0, 3)
++    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
++    gl.disable(gl.BLEND)
++    gl.enable(gl.DEPTH_TEST)
++    gl.viewport(0, 0, v.width, v.height)
++    return v
++  }
+ 
+   function draw(f: Frame) {
+     const { x, y, k, angle } = f.camera
+@@ -380,6 +506,7 @@ export function pipeline(gl: WebGL2RenderingContext) {
        gl.clear(gl.DEPTH_BUFFER_BIT)
        aim(programs.volumeShadow, stage, 0, 0)
        aim(programs.quadShadow, stage, 0, 0)
@@ -189,7 +213,7 @@ index 1ace254..64e6b51 100644
        paint()
      }
      const { background } = f
-@@ -390,9 +497,14 @@ export function pipeline(gl: WebGL2RenderingContext) {
+@@ -390,9 +517,14 @@ export function pipeline(gl: WebGL2RenderingContext) {
        groundCount = background.batch.count
        casterCount = background.casters.count
        kept = background.batch.volumes
@@ -206,7 +230,7 @@ index 1ace254..64e6b51 100644
          Math.round(background.batch.datum),
        ]
        const at = p.project(anchor.x, anchor.y, background.batch.datum)
-@@ -404,30 +516,52 @@ export function pipeline(gl: WebGL2RenderingContext) {
+@@ -404,30 +536,52 @@ export function pipeline(gl: WebGL2RenderingContext) {
      if (background || moved !== lean) {
        lean = moved
        const cover = () => {
@@ -275,7 +299,7 @@ index 1ace254..64e6b51 100644
        }
      }
  
-@@ -448,6 +582,17 @@ export function pipeline(gl: WebGL2RenderingContext) {
+@@ -448,6 +602,17 @@ export function pipeline(gl: WebGL2RenderingContext) {
      select(still)
      gl.useProgram(programs.copy.p)
      gl.uniform2i(programs.copy.at('origin'), margin + dx - oldX, margin + oldY - dy)
@@ -293,7 +317,7 @@ index 1ace254..64e6b51 100644
      gl.depthFunc(gl.ALWAYS)
      gl.bindVertexArray(boxes)
      gl.drawArrays(gl.TRIANGLES, 0, 3)
-@@ -474,7 +619,8 @@ export function pipeline(gl: WebGL2RenderingContext) {
+@@ -474,7 +639,8 @@ export function pipeline(gl: WebGL2RenderingContext) {
        bodies(volumes, heroBody, volumes.count, () => {
          gl.useProgram(body.p)
          gl.uniform1i(body.at('silhouette'), 1)
@@ -303,7 +327,7 @@ index 1ace254..64e6b51 100644
        })
        gl.uniform1i(body.at('silhouette'), 0)
        gl.depthMask(true)
-@@ -527,8 +673,8 @@ export function pipeline(gl: WebGL2RenderingContext) {
+@@ -527,8 +693,8 @@ export function pipeline(gl: WebGL2RenderingContext) {
          Math.cos(vision.facing),
          Math.sin(vision.facing),
          // 全周のときは、真後ろに縁のぼかしを残さない。
@@ -314,18 +338,18 @@ index 1ace254..64e6b51 100644
        )
        gl.uniform4f(entry.at('chart'), vision.origin.x, vision.origin.y, chartMetres, around)
        gl.uniform4fv(entry.at('lamps'), f.lamps)
-@@ -546,7 +692,10 @@ export function pipeline(gl: WebGL2RenderingContext) {
+@@ -546,7 +712,10 @@ export function pipeline(gl: WebGL2RenderingContext) {
      gl.uniform3f(light.at('fogColor'), f.fogColor[0]!, f.fogColor[1]!, f.fogColor[2]!)
      gl.uniform4f(light.at('night'), ...f.night)
      gl.uniform1f(light.at('fog'), f.fog)
-+    gl.uniform3f(light.at('mist'), f.wide ? 0.62 : 0, f.beat ?? 0.33, f.pulse[3])
++    gl.uniform3f(light.at('mist'), f.wide ? 0.42 : 0, f.beat ?? 0.33, f.pulse[3])
      gl.uniform2f(light.at('clouds'), f.bank, Math.sin(f.bank * Math.PI) ** 2)
 +    gl.uniform1i(light.at('bodyCount'), f.bodyCount ?? 0)
 +    if (f.bodies) gl.uniform4fv(light.at('bodies'), f.bodies)
      gl.bindVertexArray(boxes)
      gl.drawArrays(gl.TRIANGLES, 0, 3)
  
-@@ -567,6 +716,32 @@ export function pipeline(gl: WebGL2RenderingContext) {
+@@ -567,6 +736,34 @@ export function pipeline(gl: WebGL2RenderingContext) {
      }
  
      gl.disable(gl.DEPTH_TEST)
@@ -335,6 +359,8 @@ index 1ace254..64e6b51 100644
 +      gl.viewport(0, 0, W, H)
 +      gl.bindFramebuffer(gl.FRAMEBUFFER, cleaned)
 +      gl.useProgram(trim.p)
++      select(near)
++      observe(trim)
 +      gl.drawArrays(gl.TRIANGLES, 0, 3)
 +      gl.viewport(0, 0, W / 4, H / 4)
 +      gl.bindFramebuffer(gl.FRAMEBUFFER, veil[0]!)
@@ -358,7 +384,7 @@ index 1ace254..64e6b51 100644
      // 倍率を変える間は、変える前の画面を残して溶かす。
      if (f.blend === 0 || !melting) current = 1 - current
      melting = f.blend > 0
-@@ -579,6 +754,7 @@ export function pipeline(gl: WebGL2RenderingContext) {
+@@ -579,10 +776,12 @@ export function pipeline(gl: WebGL2RenderingContext) {
      gl.uniform4f(finish.at('mood'), ...f.mood)
      gl.uniform4f(finish.at('pulse'), ...f.pulse)
      gl.uniform1f(finish.at('blend'), f.blend)
@@ -366,6 +392,11 @@ index 1ace254..64e6b51 100644
      gl.uniform2i(finish.at('origin'), dx, -dy)
      gl.bindVertexArray(boxes)
      gl.drawArrays(gl.TRIANGLES, 0, 3)
+     gl.enable(gl.DEPTH_TEST)
++    mood = f.haze ? f.mood[0] : 0
+     redisplay()
+   }
+   return Object.assign(draw, { redisplay })
 diff --git a/src/view/scene.ts b/src/view/scene.ts
 index c13f94e..d045e19 100644
 --- a/src/view/scene.ts
@@ -533,7 +564,7 @@ index c13f94e..d045e19 100644
        outline: !bed,
        time: t,
 diff --git a/src/view/shaders.ts b/src/view/shaders.ts
-index e9c50dc..16291e7 100644
+index e9c50dc..2445123 100644
 --- a/src/view/shaders.ts
 +++ b/src/view/shaders.ts
 @@ -8,6 +8,8 @@ export const span = 1024
@@ -810,7 +841,13 @@ index e9c50dc..16291e7 100644
   if(clouds.y>0.){
    vec2 w=p.xy*vec2(.19,.13)-clouds.x*vec2(10.,4.);
    day*=1.-.9*clouds.y*smoothstep(-.8,.84,sin(w.x+sin(w.y))+cos(w.y*1.7)+.32*cos(2.2*w.x-w.y));
-@@ -454,10 +607,43 @@ void main(){
+@@ -449,26 +602,95 @@ void main(){
+  float open=1.-cover;
+  float dim=mix(night.w,1.,open*open);
+  vec3 lit=sunColor*day+skyColor*dim*(.62+.38*n.z)*(1.-.35*walk);
+- vec3 spark=sunColor*day*b.a*.5*step(.93,dot(n,normalize(sunDir+toEye)));
++ vec3 spark=(abs(b.a*255.-150.)<2.?.12:1.)*sunColor*day*b.a*.5*step(.93,dot(n,normalize(sunDir+toEye)));
+  float r=distance(p.xy,eye.xy);
   // 灯りのない夜は、慣れた目で足元の数mだけが分かる。昼の屋内は窓の明かりで部屋の奥まで分かる。
   float noon=min(1.,skyColor.g*1.9);
   lit+=mix(night.rgb,max(night.rgb,vec3(.64,.68,.8)),cover)*smoothstep(8.+5.*noon,3.,r)*(.6+.4*n.z);
@@ -834,7 +871,18 @@ index e9c50dc..16291e7 100644
 +  }
 + }
 + // 主人公の体だけに弱い光を足し、暗い地面から輪郭を離す。
-+ if(mist.x>0.)lit+=vec3(.5,.52,.64)*(.5+.9*pow(1.-abs(dot(n,toEye)),1.5))*smoothstep(.06,.22,p.z-eye.z)*smoothstep(.95,.6,r)*(1.-.55*day);
++ if(mist.x>0.)lit+=vec3(.62,.62,.68)*mix(1.,2.6,smoothstep(.3,.8,skyColor.g))*(.5+.9*pow(1.-abs(dot(n,toEye)),1.5))*smoothstep(.06,.22,p.z-eye.z)*smoothstep(.95,.6,r)*(1.-.55*day);
++ // 角と上の縁に、当たっている光の色で1画素の照り返しを入れる。
++ float rim=0.;
++ if(mist.x>0.&&p.z>.14&&b.a>.1/255.){
++  float zu=(.5-texelFetch(depth,at+ivec2(0,1),0).r)*16384.,zd=(.5-texelFetch(depth,at-ivec2(0,1),0).r)*16384.;
++  float zl=(.5-texelFetch(depth,at-ivec2(1,0),0).r)*16384.,zr=(.5-texelFetch(depth,at+ivec2(1,0),0).r)*16384.;
++  float under=texelFetch(bearing,at-ivec2(0,1),0).z*2.-1.;
++  rim=.8*max(step(.14,z-zu),max(step(.2,z-zl),step(.2,z-zr)));
++  rim=max(rim,.8*step(.55,n.z)*step(under,.35)*step(abs(zd-z),.12));
++ }
++ // 人物には専用の縁取りがあるので重ねない。
++ for(int i=0;i<bodyCount;i++)if(distance(p.xy,bodies[i].xy)<.8&&p.z-bodies[i].z<bodies[i].w+.3)rim=0.;
   for(int i=0;i<lampCount;i++){
    vec3 d=lamps[i].xyz-p;
    float power=beam(i,-d);
@@ -852,19 +900,34 @@ index e9c50dc..16291e7 100644
 +   power*=1.-.9*smoothstep(.24+soft,.24-soft*.5,wide)*smoothstep(bodies[j].w,bodies[j].w-.3,high);
 +  }
    vec3 dir=normalize(d+vec3(0.,0.,.35));
++  // 炎に近い所は黄色く、遠ざかるほど赤く沈む。
++  float warm=clamp(length(d)/hues[i].w,0.,1.);
++  vec3 glowing=mist.x>0.?hues[i].rgb*mix(vec3(1.04,1.34,1.3),vec3(1.1,.95,.66),smoothstep(.12,.75,warm)):hues[i].rgb;
    // 軒下の灯りは、その屋根の上へ抜けない。
    power*=1.-smoothstep(.7,1.5,-d.z)*step(.3,n.z);
-@@ -465,10 +651,22 @@ void main(){
+   // 炎のすぐ近くは白く飛ばさず、色味も弱めて、肌と布と鋼の元の色を残す。
    float close=1.-smoothstep(.35,1.7,length(d));
    power*=1.-.45*close;
-   vec3 hue=mix(hues[i].rgb,vec3(dot(hues[i].rgb,vec3(.35,.5,.15))),.36*close);
+-  vec3 hue=mix(hues[i].rgb,vec3(dot(hues[i].rgb,vec3(.35,.5,.15))),.36*close);
++  vec3 hue=mix(glowing,vec3(dot(glowing,vec3(.35,.5,.15))),(mist.x>0.?.16:.36)*close);
 +  // 街では地面への灯りを弱め、その上に立つ物を浮かせる。
 +  if(mist.x>0.)power*=mix(1.,.8,step(p.z,.2)*step(.4,n.z));
    lit+=hue*power*(.22+.95*max(0.,dot(n,dir)));
    spark+=hue*power*b.a*1.3*smoothstep(mix(.7,.93,b.a),1.,dot(n,normalize(dir+toEye)));
   }
-  vec3 c=tile.rgb*lit+spark;
-+ c+=edge*(tile.rgb*.55+.1)*vec3(.6,.85,1.35);
+- vec3 c=tile.rgb*lit+spark;
++ // 人物のすぐ外側を1画素だけ沈め、明るい石畳の上でも形を読めるようにする。
++ float hem=0.;
++ if(mist.x>0.&&bodyCount>0)for(int i=0;i<4;i++){
++  ivec2 to=at+ivec2(i==0?1:i==1?-1:0,i==2?1:i==3?-1:0);
++  float gap=(.5-texelFetch(depth,to,0).r)*16384.-z;
++  if(gap<.12)continue;
++  vec3 w=p+toEye*gap;
++  for(int j=0;j<bodyCount;j++)if(distance(w.xy,bodies[j].xy)<.75&&w.z-bodies[j].z>.08&&w.z-bodies[j].z<bodies[j].w+.4)hem=1.;
++ }
++ lit*=1.-.62*hem;
++ vec3 c=(tile.rgb*(1.+.55*rim)+.035*rim)*lit+spark;
++ c+=edge*(tile.rgb*.55+.1)*mix(vec3(.6,.85,1.35),vec3(.42,.45,.5),smoothstep(.3,.8,skyColor.g));
 + if(mist.x>0.){
 +  // 足元を這う霧。灯りのそばでは、その色に染まる。
 +  vec2 w=p.xy*.17+vec2(mist.z*.05,-mist.z*.03);
@@ -877,7 +940,7 @@ index e9c50dc..16291e7 100644
   float air=1.-exp(-r*fog);
   c=mix(c,fogColor*mix(.25,1.,open),air);
   // 視界の外では、一度見た地形だけを冷たく暗い輪郭で残す。
-@@ -477,6 +675,9 @@ void main(){
+@@ -477,6 +699,9 @@ void main(){
   vec3 past=grey*mix(vec3(.36,.4,.46),vec3(.43,.42,.41),noon)*(.3+.7*max(n.z,.3+.35*max(0.,-n.x+n.y)))*(.08+.92*familiar)*(.58+2.1*skyColor.g*open);
   // 昼の屋外では、まだ見ていない先も黒い穴にせず、煤の靄に沈める。
   past+=eye.w*fogColor*(.36+.6*grey*open)*mix(.5,1.,open)*(1.-familiar);
@@ -887,27 +950,60 @@ index e9c50dc..16291e7 100644
   outputColor=vec4(mix(past,c,view),1.);
  }
  `
-@@ -508,11 +709,121 @@ void main(){
+@@ -508,11 +733,173 @@ void main(){
   outputColor=vec4(c,1.)*tile.a*view;
  }
  `
-+// 輪郭の段を中間の色でならす。面の中の模様は、差の小さい所を残す。
++// 物の輪郭と長い線だけを中間の色でならし、面の中の模様はくっきり残す。水たまりには周りを映す。
 +export const trim =
 +  version +
 +  `
-+uniform sampler2D picture;
++uniform sampler2D picture,depth,bearing,albedo;
++uniform vec4 projection;
 +out vec4 outputColor;
++float deep(ivec2 at){return (.5-texelFetch(depth,clamp(at,ivec2(0),ivec2(${W - 1},${H - 1})),0).r)*16384.;}
 +vec3 pick(ivec2 at){return texelFetch(picture,clamp(at,ivec2(0),ivec2(${W - 1},${H - 1})),0).rgb;}
 +float luma(vec3 c){return sqrt(dot(c,vec3(.3,.55,.15)));}
 +float at(ivec2 q){return luma(pick(q));}
 +void main(){
 + ivec2 q=ivec2(gl_FragCoord.xy);
 + vec3 own=pick(q);
++ vec4 face=texelFetch(bearing,q,0);
++ if(abs(face.a*255.-150.)<2.){
++  // 水面で跳ね返した視線を画面の上へたどり、先に当たった物の色を置く。
++  float z=deep(q);
++  vec3 seen=vec3(0.);float hit=0.;
++  for(int i=2;i<26;i++){
++   float t=float(i)*.17;
++   ivec2 to=q+ivec2(0,int(t*.9397*projection.z));
++   if(to.y>${H - 1})break;
++   float gap=deep(to)-(z-t*.342);
++   if(gap>.04){
++    // 粗い歩みの間を1画素ずつ戻り、映る像に縞を出さない。
++    for(int j=0;j<4;j++){
++     ivec2 back=to-ivec2(0,1);
++     float less=deep(back)-(z-float(back.y-q.y)/(.9397*projection.z)*.342);
++     if(less<=.04)break;
++     to=back;gap=less;
++    }
++    seen=pick(to);hit=step(gap,1.1);
++    if(hit>0.)break;
++   }
++  }
++  own=mix(own,seen*vec3(.8,.86,1.),.72*hit);
++  outputColor=vec4(own,1.);return;
++ }
 + float m=luma(own),n=at(q+ivec2(0,1)),s=at(q-ivec2(0,1)),e=at(q+ivec2(1,0)),w=at(q-ivec2(1,0));
 + float low=min(m,min(min(n,s),min(e,w))),high=max(m,max(max(n,s),max(e,w)));
 + float range=high-low;
 + if(range<max(.06,high*.17)){outputColor=vec4(own,1.);return;}
 + float ne=at(q+ivec2(1,1)),nw=at(q+ivec2(-1,1)),se=at(q+ivec2(1,-1)),sw=at(q+ivec2(-1,-1));
++ // 周りの8画素より飛び抜けて明るい点は、いちばん明るい隣にそろえる。光る物は残す。
++ float peak=max(max(max(n,s),max(e,w)),max(max(ne,nw),max(se,sw)));
++ if(m>peak*1.12&&texelFetch(albedo,q,0).a>0.){
++  ivec2 to=peak==n?ivec2(0,1):peak==s?ivec2(0,-1):peak==e?ivec2(1,0):peak==w?ivec2(-1,0):peak==ne?ivec2(1,1):peak==nw?ivec2(-1,1):peak==se?ivec2(1,-1):ivec2(-1,-1);
++  outputColor=vec4(pick(q+to),1.);return;
++ }
 + bool flat_=abs(nw+sw-2.*w)+2.*abs(n+s-2.*m)+abs(ne+se-2.*e)>=abs(nw+ne-2.*n)+2.*abs(w+e-2.*m)+abs(sw+se-2.*s);
 + float a=flat_?s:w,b=flat_?n:e;
 + bool down=abs(a-m)>=abs(b-m);
@@ -924,10 +1020,8 @@ index e9c50dc..16291e7 100644
 + }
 + float close=min(ahead,behind),end=ahead<behind?endA:endB;
 + float slide=(m<middle)!=(end<0.)?.5-close/(ahead+behind):0.;
-+ // 1画素だけ飛び出した点も、周りへ寄せる。
-+ float mean=(2.*(n+s+e+w)+ne+nw+se+sw)/12.;
-+ float lone=smoothstep(0.,1.,clamp(abs(mean-m)/range,0.,1.));
-+ slide=max(slide,lone*lone*.55);
++ bool rim=abs(deep(q)-deep(q+across))>.16;
++ if(!rim&&ahead+behind<7.)slide=0.;
 + outputColor=vec4(mix(own,pick(q+across),slide),1.);
 +}
 +`
@@ -998,33 +1092,53 @@ index e9c50dc..16291e7 100644
 + outputColor=vec4(sum/weight,1.);
 +}
 +`
++// 画素の絵を拡大した後に、にじみと光の帯だけを画面の解像度で滑らかに重ねる。
++export const bloom =
++  version +
++  `
++uniform sampler2D aura;
++uniform vec4 view;
++uniform float mood;
++out vec4 outputColor;
++float grain(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
++void main(){
++ vec2 uv=(gl_FragCoord.xy-view.xy)/view.zw,size=vec2(${W / 4}.,${H / 4}.);
++ vec2 p=uv*size-.5,f=fract(p),a=f*f,b=a*f;
++ p-=f;
++ vec2 w0=(1.-3.*f+3.*a-b)/6.,w1=(4.-6.*a+3.*b)/6.,w3=b/6.,w2=1.-w0-w1-w3;
++ vec2 g0=w0+w1,g1=w2+w3,h0=(p-.5+w1/g0)/size,h1=(p+1.5+w3/g1)/size;
++ vec3 c=(texture(aura,h0).rgb*g0.x+texture(aura,vec2(h1.x,h0.y)).rgb*g1.x)*g0.y
++  +(texture(aura,vec2(h0.x,h1.y)).rgb*g0.x+texture(aura,h1).rgb*g1.x)*g1.y;
++ vec2 from=uv-.5;
++ c*=mood*(1.-.58*smoothstep(.34,.78,length(from*vec2(1.,.92))));
++ outputColor=vec4(max(c+(grain(gl_FragCoord.xy)-.5)/255.,0.),1.);
++}
++`
  // 仕上げ。色数を落として隣の段と市松に混ぜ、体の傷みと幻を画面に重ねる。
  export const finish =
    version +
    `
  uniform sampler2D picture;
 +uniform sampler2D trimmed;
-+uniform sampler2D aura;
 +uniform float soft;
  uniform sampler2D previous;
  uniform vec4 mood;
  uniform vec4 pulse;
-@@ -531,7 +842,11 @@ void main(){
+@@ -531,7 +918,7 @@ void main(){
    float wave=sin(uv.y*31.+pulse.w*1.7)*sin(uv.y*7.-pulse.w);
    look.x=clamp(look.x+int(wave*mood.w*5.*smoothstep(.12,.5,length(from))),0,${W - 1});
   }
 - vec3 c=texelFetch(picture,look,0).rgb;
 + vec3 c=soft>0.?texelFetch(trimmed,look,0).rgb:texelFetch(picture,look,0).rgb;
-+ if(soft>0.){
-+  vec3 glow=texture(aura,(vec2(look)+.5)/vec2(${W}.,${H}.)).rgb;
-+  c+=glow*(1.-.55*clamp(c,0.,1.));
-+ }
   float grey=dot(c,vec3(.3,.55,.15));
   c=mix(vec3(grey),c,mood.y);
   c=pow(max(c,0.),vec3(1.04,1.05,1.02))*mood.x;
-@@ -544,7 +859,9 @@ void main(){
+@@ -542,9 +929,11 @@ void main(){
+  c=mix(c,vec3(.5,.62,.8)*grey*.55,pulse.y*smoothstep(.22,.7,length(from)+.12*grain(floor(gl_FragCoord.xy/3.))));
+  // 網点とざらつきは地面に留め、歩いても画面の上を流さない。
   ivec2 spot=(at+origin)&255;
-  c+=(grain(vec2(spot)+floor(pulse.w*12.)*pulse.z)-.5)*.018;
+- c+=(grain(vec2(spot)+floor(pulse.w*12.)*pulse.z)-.5)*.018;
++ c+=(grain(vec2(spot)+floor(pulse.w*12.)*pulse.z)-.5)*(soft>0.?.004:.018);
   ivec2 q=spot&3;
 - c=floor(max(c,0.)*40.+bayer[q.x+4*q.y]/16.)/40.;
 + // 暗い所の段を細かくし、闇に市松の粒を浮かせない。
@@ -1035,7 +1149,7 @@ index e9c50dc..16291e7 100644
   outputColor=vec4(c,1.);
 diff --git a/src/view/stack/alley.ts b/src/view/stack/alley.ts
 new file mode 100644
-index 0000000..147d46b
+index 0000000..17ce738
 --- /dev/null
 +++ b/src/view/stack/alley.ts
 @@ -0,0 +1,503 @@
@@ -1232,12 +1346,12 @@ index 0000000..147d46b
 +  { name: 'merchant', x: 21.4, y: -7.4, turn: 0.03, look: 1 },
 +  { name: 'fallen', x: 1.4, y: 7.4, turn: 0.05, look: 2 },
 +  { name: 'shed', x: -16.4, y: 7.6, turn: -0.04, look: 2 },
-+  { name: 'merchant', x: 15.2, y: 12.4, turn: Math.PI + 0.08, look: 1 },
++  { name: 'merchant', x: 21.5, y: 13.4, turn: Math.PI + 0.08, look: 1 },
 +  { name: 'physic', x: -8.4, y: -16, turn: 0.2, look: 2 },
 +  { name: 'marked', x: -18.4, y: -8, turn: 1.5, look: 0 },
 +  { name: 'merchant', x: 1.6, y: -17.5, turn: -0.12, look: 1 },
 +  { name: 'physic', x: 31, y: -8.4, turn: -0.25, look: 0 },
-+  { name: 'marked', x: 24.8, y: 9.4, turn: 2.9, look: 2 },
++  { name: 'marked', x: 32.5, y: 9.4, turn: 2.9, look: 2 },
 +  { name: 'shed', x: -4.6, y: 16.4, turn: 1.4, look: 0 },
 +  { name: 'marked', x: 19.6, y: -17.4, turn: 0.1, look: 2 },
 +  { name: 'fallen', x: -25.6, y: 4.6, turn: 1.6, look: 0 },
@@ -1544,10 +1658,10 @@ index 0000000..147d46b
 +export { steps }
 diff --git a/src/view/stack/bake.ts b/src/view/stack/bake.ts
 new file mode 100644
-index 0000000..620276e
+index 0000000..5147e61
 --- /dev/null
 +++ b/src/view/stack/bake.ts
-@@ -0,0 +1,381 @@
+@@ -0,0 +1,389 @@
 +import { chance, clamp, cloud, grain, step } from './grain.ts'
 +import { special, steps, tone } from './tones.ts'
 +
@@ -1735,7 +1849,8 @@ index 0000000..620276e
 +    k < 0 ? 1 : i < 0 || j < 0 || i >= w || j >= d || k >= h ? 0 : kind[i + j * w + k * layer]
 +  const { ivy = 0, moss = 0.5, grass = 0, seed = 0, shelter } = growth
 +  type Leaf = [number, number, number, number, number]
-+  const leaves: Leaf[] = []
++  const leaves: Leaf[] = [],
++    nests = new Set<number>()
 +  const band = (base: number, v: number) => base + clamp(Math.floor(v * steps), 0, steps - 1)
 +  for (let k = 0, at = 0; k < h; k++)
 +    for (let j = 0; j < d; j++)
@@ -1766,8 +1881,8 @@ index 0000000..620276e
 +          y = Y(j),
 +          z = Z(k)
 +        // 向きは刻んだ段からではなく、元の形の式から取る。瓦や石の1枚が1つの面に見える。
-+        // 瓦の隙間は1枚の幅で平均し、葺き面と同じ日差しを受けさせる。
-+        const e = own === tone.slate && shade[at]! < 80 ? 0.17 : cell * 0.6
++        // 瓦は1枚の幅で平均して屋根を1つの面として照らし、段は色で描く。
++        const e = own === tone.slate ? 0.17 : cell * 0.6
 +        form(x + e, y, z)
 +        let nx = hit.d
 +        form(x - e, y, z)
@@ -1801,10 +1916,11 @@ index 0000000..620276e
 +          // 上を向いた面には苔の塊、壁の低い所と軒下にはカビを付ける。
 +          const cover =
 +            cloud(x * 0.8 + 9, y * 0.8 + 1 + seed, z * 0.8) +
-+            (chance(i >> 1, j >> 1, k >> 1) - 0.5) * 0.12
++            (chance(i >> 1, j >> 1, k >> 1) - 0.5) * 0.05
 +          if (nz > 0.3 && cover + moss * 0.3 > 0.74) {
++            const gap = own === tone.slate && v < 0.2 ? 0.2 : 0
 +            base = tone.moss
-+            v = 0.26 + 0.2 * step(0.4, 0.6, chance(i >> 1, j >> 1, 77)) + 0.5 * (cover - 0.45)
++            v = 0.34 - gap + 0.1 * step(0.4, 0.6, chance(i >> 1, j >> 1, 77)) + 0.7 * (cover - 0.5)
 +          } else if (nz < 0.5 && cover + moss * 0.2 + damp * 0.16 > 0.78 && base === tone.plaster)
 +            base = tone.mould
 +        }
@@ -1813,9 +1929,14 @@ index 0000000..620276e
 +        if (soft && ivy > 0) {
 +          const dense2 =
 +            cloud(x * 0.75 + seed * 3, y * 0.75 + seed, z * 0.55) + ivy - 0.26 * step(0.5, 8.5, z)
-+          const odds = clamp((dense2 - 0.71) * 1.5, 0, 0.36)
-+          if (chance(i, j, k + seed * 977) < odds)
-+            leaves.push([i, j, k, at, clamp(veil, 0.45, 1) * (0.5 + odds)])
++          // 葉は3画素の升に1枚までとし、葉どうしの間に暗い隙間を残す。
++          const odds = clamp((dense2 - 0.71) * 6, 0, 0.92),
++            nest = Math.floor(i / 3) + Math.floor(j / 3) * 4096 + Math.floor(k / 3) * 16777216
++          if (!nests.has(nest) && chance(i, j, k + seed * 977) < 0.3) {
++            nests.add(nest)
++            if (chance(Math.floor(i / 3), Math.floor(j / 3), Math.floor(k / 3) + 77) < odds)
++              leaves.push([i, j, k, at, clamp(veil, 0.45, 1) * (0.62 + 0.3 * odds)])
++          }
 +        }
 +        if (
 +          grass > 0 &&
@@ -1863,8 +1984,9 @@ index 0000000..620276e
 +    const own = bearing(u * 0.8 + pick - 0.5, v * 0.8 + 0.25, Math.max(z, 0) + 0.35)
 +    for (const [e, f, g, tint] of [
 +      [0, 0, 0, 0],
-+      [Math.abs(u) > Math.abs(v) ? 0 : 1, Math.abs(u) > Math.abs(v) ? 1 : 0, 0, -0.06],
-+      [0, 0, 1, 0.1],
++      [Math.abs(u) > Math.abs(v) ? 0 : 1, Math.abs(u) > Math.abs(v) ? 1 : 0, 0, -0.04],
++      [0, 0, 1, 0.12],
++      [Math.abs(u) > Math.abs(v) ? 0 : 1, Math.abs(u) > Math.abs(v) ? 1 : 0, 1, 0.08],
 +    ] as const) {
 +      const p = a + e,
 +        q = b + f,
@@ -1972,10 +2094,10 @@ index 0000000..bad5d5a
 +export const step = (a: number, b: number, v: number) => ease(clamp((v - a) / (b - a)))
 diff --git a/src/view/stack/house.ts b/src/view/stack/house.ts
 new file mode 100644
-index 0000000..0599e23
+index 0000000..6bad1d5
 --- /dev/null
 +++ b/src/view/stack/house.ts
-@@ -0,0 +1,419 @@
+@@ -0,0 +1,429 @@
 +import type { Growth } from './bake.ts'
 +import { chance, clamp, cloud, fract } from './grain.ts'
 +import { box, course, masonry, put, stuff, tube } from './shapes.ts'
@@ -2216,23 +2338,33 @@ index 0000000..0599e23
 +    flip: number,
 +  ) => {
 +    // height は葺き面からの高さ、slope は棟からの距離。
-+    const lap = 0.36,
++    // 下端の丸い瓦を、段ごとに半枚ずらして葺く。
++    const lap = 0.34,
 +      row = Math.floor(slope / lap),
 +      f = fract(slope / lap)
-+    const k = along / 0.34 + row * 0.5 + chance(row, seed, 1) * 0.2,
++    const k = along / 0.38 + row * 0.5,
 +      c = Math.floor(k),
 +      e = fract(k)
-+    const id = chance(c, row * 2 + flip, seed * 3)
-+    const gone =
-+      (cloud(along * 0.55, slope * 0.55 + flip * 9, seed) > 0.61 && id > 0.25) || id > 0.968
++    const id = chance(c, row * 2 + flip, seed * 3),
++      hole = cloud(along * 0.5, slope * 0.5 + flip * 9, seed) + (id - 0.5) * 0.06
++    const gone = hole > 0.665,
++      tip = 0.84 - 0.4 * Math.abs(e * 2 - 1) ** 2.8
 +    const edge = Math.max(ends, eaves)
-+    const lift = gone ? -0.12 : 0.07 * f + (id - 0.5) * 0.03 - (e < 0.12 ? 0.03 : 0)
++    const lift = gone
++      ? -0.12
++      : f > tip
++        ? 0
++        : 0.02 + 0.03 * f + (hole > 0.63 ? (id - 0.3) * 0.08 : 0)
 +    put(
 +      keep(Math.max(height - lift - 0.04, -(height + 0.14), edge)),
 +      gone ? stuff.plank : stuff.slate,
-+      along,
-+      gone ? slope : f,
-+      gone ? chance(row, 4, seed) : e < 0.12 || f > 0.88 ? -1 : id,
++      gone ? along : e,
++      gone ? slope : f / tip,
++      gone
++        ? chance(row, 4, seed)
++        : f > tip
++          ? -1
++          : clamp(0.5 + (id - 0.5) * 0.5 + (cloud(along * 0.4, slope * 0.4, seed + 3) - 0.5) * 1.2),
 +    )
 +  }
 +  const eave = h.deep + over * 0.5 + 0.3
@@ -2397,10 +2529,10 @@ index 0000000..0599e23
 +}
 diff --git a/src/view/stack/scenery.ts b/src/view/stack/scenery.ts
 new file mode 100644
-index 0000000..4631aa9
+index 0000000..9ae8246
 --- /dev/null
 +++ b/src/view/stack/scenery.ts
-@@ -0,0 +1,874 @@
+@@ -0,0 +1,916 @@
 +import { bearing, hit } from './bake.ts'
 +import { chance, clamp, cloud, fract, grain, step } from './grain.ts'
 +import { box, course, egg, masonry, melt, put, rod, stuff, tube } from './shapes.ts'
@@ -2461,11 +2593,10 @@ index 0000000..4631aa9
 +      round = Math.atan2(nx, Math.hypot(ny, nz) * Math.sign(nz - ny || 1))
 +    d +=
 +      (cloud(long * 1.4, round * 2.2, seed) - 0.5) * 0.26 +
-+      0.045 * Math.sin(round * 9 + cloud(x * 0.8, y * 0.8, z * 0.8) * 5)
++      0.03 * Math.sin(round * 7 + cloud(x * 0.6, y * 0.6, z * 0.6) * 4)
 +    const crack = Math.abs(cloud(long * 0.75, round * 1.2, seed + 5) - 0.5)
-+    const split = crack < 0.013
-+    if (split) d += 0.11
-+    if (grain(x * 5, y * 5, z * 5) > 0.82) d += 0.06
++    const split = crack < 0.021
++    // ひびは彫らずに色で描く。1升の穴は影で黒い点の列に見える。
 +    let bleed = 9
 +    for (const [i, side] of spikes) {
 +      const p = path[i]!,
@@ -2485,7 +2616,7 @@ index 0000000..4631aa9
 +                drop * 0.02,
 +            )
 +    }
-+    const wet = split && z < 3.4 + 2 * Math.sin(seed)
++    const wet = crack < 0.036 && z < 3.4 + 2 * Math.sin(seed)
 +    put(d * 0.85, wet || bleed < 0.085 ? stuff.vein : stuff.bone, long, crack)
 +  }
 +  return { form, path, radius }
@@ -2767,28 +2898,42 @@ index 0000000..4631aa9
 +    if (z < 0.5) t -= 0.12 * (0.5 - z) * (1 + Math.sin(turn * 5 + seed))
 +    put((t + (cloud(x * 3, y * 3, z * 3) - 0.5) * 0.12) * 0.85, stuff.bark, z, turn)
 +  }
-+  // 葉は枝先の周りへ、日の当たる外側ほど明るく置く。
++  // 葉は枝先ごとの丸い塊に分け、塊の下を暗く、上を明るくして重ねる。
 +  const crown = (count: number, base: number) => (set: Paintbrush) => {
-+    const tips: P[] = [d, e, f, g, h, [0.2, 0.2, 4.4]]
-+    for (let i = 0; i < count; i++) {
++    const tips: P[] = [d, e, f, g, h, [0.2, 0.2, 4.4]],
++      tufts: { x: number; y: number; z: number; r: number }[] = []
++    for (let i = 0; i < 26; i++) {
 +      const p = tips[i % tips.length]!
-+      const u = chance(i, 1, seed) * 2 - 1,
-+        v = chance(i, 2, seed) * 2 - 1,
-+        w = chance(i, 3, seed) * 2 - 1,
-+        r = Math.hypot(u, v, w)
-+      if (r > 1) continue
-+      const x = p[0] + u * 1.15,
-+        y = p[1] + v * 1.15,
-+        z = p[2] + w * 0.72
-+      if (cloud(x * 1.5, y * 1.5, z * 1.7 + seed) < 0.47) continue
-+      const sun = clamp(0.5 + w * 0.42 - 0.12 * u),
-+        tint = chance(i, 5, seed)
-+      const ink = base + Math.floor(clamp(0.12 + sun * 0.5 + tint * 0.26) * (steps - 1))
-+      const way = bearing(u * 0.6 + tint - 0.5, v * 0.6, 0.45 + w * 0.6)
-+      set(x, y, z, ink, way)
-+      set(x + 0.042, y, z, Math.max(base, ink - 1), way)
-+      if (i & 1) set(x, y + 0.042, z, ink, way)
-+      if (i % 3 === 0) set(x, y, z + 0.042, Math.min(base + steps - 1, ink + 1), way)
++      tufts.push({
++        x: p[0] + (chance(i, 1, seed) - 0.5) * 2,
++        y: p[1] + (chance(i, 2, seed) - 0.5) * 2,
++        z: p[2] + (chance(i, 3, seed) - 0.4) * 1.1,
++        r: 0.38 + 0.3 * chance(i, 4, seed),
++      })
++    }
++    for (let i = 0; i < count; i++) {
++      const q = tufts[i % tufts.length]!
++      const turn = chance(i, 11, seed) * TAU,
++        rise = chance(i, 12, seed) * 1.5 - 0.5,
++        flat = Math.sqrt(Math.max(0, 1 - rise * rise))
++      const u = Math.cos(turn) * flat,
++        v = Math.sin(turn) * flat,
++        r = q.r * (0.82 + 0.25 * chance(i, 13, seed))
++      const x = q.x + u * r,
++        y = q.y + v * r,
++        z = q.z + rise * r * 0.75
++      const hue = chance(i, 14, seed)
++      const ink =
++        base + Math.floor(clamp(0.2 + 0.5 * step(-0.5, 0.9, rise) + 0.24 * hue) * (steps - 1))
++      const way = bearing(u * 0.6 + (hue - 0.5) * 0.5, v * 0.6, 0.5 + rise * 0.6)
++      for (const [a, b, c, k] of [
++        [0, 0, 0, 0],
++        [0.042, 0, 0, 0],
++        [0, 0.042, 0, 0],
++        [0.042, 0.042, 0, -1],
++        [0, 0, 0.042, 1],
++      ] as const)
++        set(x + a, y + b, z + c, clamp(ink + k, base, base + steps - 1), way)
 +    }
 +  }
 +  return { form, crown }
@@ -2861,10 +3006,15 @@ index 0000000..4631aa9
 +        s = 0.34 + (soil - 0.5) * 0.2
 +      }
 +      if (rim < 0 && !(patch > 0.62 && id > 0.3)) {
-+        const edge = second - first
-+        z = swell - 0.08 + 0.085 * step(0.02, 0.1, edge) + (id - 0.5) * 0.06
-+        t = id > 0.86 ? tone.sandstone : tone.cobble
-+        s = edge < 0.05 ? 0.2 : 0.36 + id * 0.12
++        // 人が通る所は目地が土で埋まり、石の並びがかすかに残る。
++        const edge = second - first,
++          worn = step(0.5, 0.72, cloud(x * 0.55, y * 0.8, 90))
++        z = swell - 0.06 + 0.045 * step(0.01, 0.08, edge) * (1 - worn * 0.8) + (id - 0.5) * 0.02
++        t = id > 0.9 ? tone.sandstone : id < 0.3 ? tone.stone : tone.cobble
++        s =
++          edge < 0.04 ? 0.24 + worn * 0.14 : 0.4 + (id - 0.5) * 0.1 - (t === tone.stone ? 0.07 : 0)
++        if (edge < 0.06 && cloud(x * 0.6 + 5, y * 0.6, 33) > 0.6) t = tone.moss
++        s += (chance(i, j, 41) - 0.5) * 0.07
 +        // 乾いた血の跡
 +        if (cloud(x * 0.5 + 3, y * 0.5, 61) + (id - 0.5) * 0.12 > 0.75) {
 +          t = tone.gore
@@ -2888,10 +3038,34 @@ index 0000000..4631aa9
 +          s = 0.2
 +        }
 +      }
++      // 低い所には雨水が平らに溜まり、石の頭だけが出る。
++      if (ditch > 0.5 && z < -0.092 + 0.02 * step(0.5, 0.7, wet) && near > 0.3) {
++        z = -0.085
++        t = 254
++      } else if (near > 0.1 && ditch > 0.3) {
++        // 風で吹き寄せられた落ち葉
++        const lu = Math.floor(x / 0.125),
++          lv = Math.floor(y / 0.125),
++          odds = chance(lu, lv, 300)
++        const drift = step(0.52, 0.74, cloud(x * 0.42 + 11, y * 0.42, 70))
++        if (
++          odds < 0.006 + 0.11 * drift &&
++          fract(x / 0.125) < 0.7 &&
++          fract(y / 0.125) < (odds * 97 - Math.floor(odds * 97) > 0.5 ? 0.7 : 0.4)
++        ) {
++          const hue = chance(lu, lv, 301)
++          t = hue < 0.45 ? tone.russet : hue < 0.8 ? tone.clay : tone.hay
++          s = 0.5 + 0.4 * chance(lu, lv, 302)
++          z += 0.03
++        }
++      }
 +      level[at] = z
 +      tint[at] = t
 +      shade[at] = s * dusk
-+      bare[at] = t === tone.gore || t === 255 ? 1 : 0
++      bare[at] =
++        t === tone.gore || t >= 254 || t === tone.russet || t === tone.clay || t === tone.hay
++          ? 1
++          : 0
 +    }
 +  const form = (x: number, y: number, z: number) => {
 +    const i = clamp(Math.floor((x - x0) / cell), 0, w - 1),
@@ -2912,7 +3086,7 @@ index 0000000..4631aa9
 +      hit.soft = 1
 +      return
 +    }
-+    hit.tone = tint[at]!
++    hit.tone = tint[at]! === 254 ? special.water : tint[at]!
 +    hit.shade = shade[at]!
 +    hit.soft = bare[at]!
 +  }
@@ -3277,10 +3451,10 @@ index 0000000..4631aa9
 +] as const
 diff --git a/src/view/stack/shapes.ts b/src/view/stack/shapes.ts
 new file mode 100644
-index 0000000..67d89af
+index 0000000..f0a0c0a
 --- /dev/null
 +++ b/src/view/stack/shapes.ts
-@@ -0,0 +1,201 @@
+@@ -0,0 +1,211 @@
 +import { hit } from './bake.ts'
 +import { chance, clamp, cloud, fract, grain, step } from './grain.ts'
 +import { special, tone } from './tones.ts'
@@ -3340,26 +3514,36 @@ index 0000000..67d89af
 +  }
 +  switch (kind) {
 +    case stuff.stone:
-+      if (s < 0) return set(tone.stone, 0.2)
-+      return set(tone.stone, 0.36 + s * 0.16)
++      if (s < 0) return set(tone.stone, 0.24)
++      return set(
++        s > 0.88 ? tone.sandstone : s < 0.14 ? tone.cobble : tone.stone,
++        0.42 + (s > 0.88 ? -0.08 : (s - 0.5) * 0.14) + (cloud(x * 3, y * 3, z * 3) - 0.5) * 0.14,
++      )
 +    case stuff.dressed:
-+      return set(tone.sandstone, s < 0 ? 0.1 : 0.44 + s * 0.2)
++      return set(
++        tone.sandstone,
++        s < 0 ? 0.2 : 0.48 + s * 0.14 + (cloud(x * 2.4, y * 2.4, z * 2.4) - 0.5) * 0.16,
++      )
 +    case stuff.plaster: {
 +      // 雨の筋と、縁からの汚れ。
 +      const run = cloud(u * 3.4, s * 9, v * 0.42),
 +        low = cloud(u * 1.1, v * 1.1, s * 5)
-+      return set(tone.plaster, 0.76 - 0.34 * step(0.5, 0.72, run) - 0.2 * step(0.52, 0.7, low))
++      return set(tone.plaster, 0.8 - 0.26 * step(0.48, 0.78, run) - 0.24 * step(0.45, 0.75, low))
 +    }
 +    case stuff.timber:
-+      return set(tone.timber, 0.3 + step(0.35, 0.65, grain(u * 1.1, v * 9, s * 9)) * 0.22)
++      return set(tone.timber, 0.36 + step(0.35, 0.65, grain(u * 1.1, v * 9, s * 9)) * 0.16)
 +    case stuff.bark:
 +      return set(tone.drift, 0.2 + step(0.35, 0.65, grain(u * 1.6, v * 5, 3)) * 0.3)
 +    case stuff.slate:
-+      if (s < 0) return set(tone.slate, 0.22)
-+      return set(s > 0.93 ? tone.clay : tone.slate, 0.36 + s * 0.13 + (v < 0.2 ? 0.08 : 0))
++      if (s < 0) return set(tone.slate, 0.13)
++      // 1枚ごとに上は暗く、下の縁は明るい。
++      return set(
++        tone.slate,
++        0.34 + s * 0.16 + 0.26 * step(0.5, 0.95, v) - (u < 0.1 ? 0.08 : 0) + (fine - 0.5) * 0.06,
++      )
 +    case stuff.bone: {
 +      const old = cloud(x * 1.3, y * 1.3, z * 0.7)
-+      return set(tone.bone, 0.42 + 0.4 * step(0.35, 0.65, old) - 0.36 * step(0.05, 0, v))
++      return set(tone.bone, 0.56 + 0.3 * step(0.3, 0.7, old) - 0.38 * step(0.022, 0.006, v))
 +    }
 +    case stuff.plank:
 +      return set(
@@ -3476,15 +3660,15 @@ index 0000000..67d89af
 +  const a = fract(k) * wide,
 +    b = (z / tall - row) * tall
 +  const edge = Math.min(a, wide - a, b, tall - b)
-+  if (edge < 0.034) {
++  if (edge < 0.03) {
 +    course.id = -1
-+    return 0.05
++    return 0.035
 +  }
-+  return (course.id - 0.5) * 0.05 + Math.max(0, 0.08 - edge) * 0.3
++  return (course.id - 0.5) * 0.035 + Math.max(0, 0.08 - edge) * 0.3
 +}
 diff --git a/src/view/stack/stage.ts b/src/view/stack/stage.ts
 new file mode 100644
-index 0000000..bbd6180
+index 0000000..18f0a3b
 --- /dev/null
 +++ b/src/view/stack/stage.ts
 @@ -0,0 +1,277 @@
@@ -3710,7 +3894,7 @@ index 0000000..bbd6180
 +  const flick = 0.92 + 0.08 * Math.sin(t * 11) * Math.sin(t * 7.3)
 +  at(flames.lantern.x, flames.lantern.y, flames.lantern.z, 1.15 * flick, [1.3, 0.72, 0.3], 8)
 +  for (const b of [flames.brazier, flames.second])
-+    at(b.x, b.y, b.z, 1.75 * flick, [1.35, 0.72, 0.27], 6)
++    at(b.x, b.y, b.z, 2.1 * flick, [1.35, 0.74, 0.27], 6)
 +  at(flames.portal.x, flames.portal.y, flames.portal.z, 0.95 * flick, [1.35, 0.78, 0.36], 4.6)
 +  at(flames.altar.x, flames.altar.y, flames.altar.z, 1 * flick, [1.3, 0.62, 0.24], 7)
 +  at(flames.saint.x, flames.saint.y, flames.saint.z, 0.5 * flick, [1.3, 0.75, 0.36], 3)
@@ -3749,7 +3933,7 @@ index 0000000..bbd6180
 +// 日差しの帯、明るい所のにじみ、灯りの周りの光。
 +export function haze(g: Game): readonly [number, number, number] {
 +  const day = sun(g.time)
-+  return [0.0085 * day + 0.004, 0.42 + 0.1 * (1 - day), 0.028 + 0.05 * (1 - day)]
++  return [0.0052 * day + 0.003, 0.2 + 0.34 * (1 - day), 0.013 + 0.065 * (1 - day)]
 +}
 +// 昼は霞んだ金色、夜は青紫の闇に火の橙を重ねる。
 +export function air(g: Game): Air {
@@ -3761,44 +3945,44 @@ index 0000000..bbd6180
 +    sun: [mix(0.3, 2.75, 0.3) * rain, mix(0.36, 2.3, -0.2) * rain, mix(0.68, 1.72, -0.3) * rain],
 +    sky: [mix(0.15, 0.42), mix(0.16, 0.56), mix(0.36, 0.92)],
 +    fogColor: [mix(0.022, 0.18, 0.05), mix(0.022, 0.23), mix(0.05, 0.3)],
-+    fog: g.weather === '霧' ? 0.05 : 0.016,
++    fog: g.weather === '霧' ? 0.05 : 0.011,
 +    night: [mix(0.13, 0.08), mix(0.13, 0.085), mix(0.25, 0.1), 0.6],
 +  }
 +}
 diff --git a/src/view/stack/tones.ts b/src/view/stack/tones.ts
 new file mode 100644
-index 0000000..c37ad52
+index 0000000..91b36fd
 --- /dev/null
 +++ b/src/view/stack/tones.ts
-@@ -0,0 +1,117 @@
+@@ -0,0 +1,119 @@
 +// 建物と地面の配色。暗い側は藍へ、明るい側は暖色へ色相をずらした10段の帯を並べる。
 +// 断面には色ではなく番号を持たせるので、同じ形を別の色の家として置ける。
 +export const steps = 10
 +const ramps = {
-+  cobble: [0x0b0d13, 0x2c3038, 0x7a7876],
-+  stone: [0x0f1217, 0x464b52, 0xa09c92],
-+  sandstone: [0x141317, 0x565048, 0xb09f82],
-+  plaster: [0x1a1719, 0x635a50, 0xb5a284],
++  cobble: [0x0d0f1a, 0x35373e, 0x8c8677],
++  stone: [0x10131f, 0x434a59, 0xa8a498],
++  sandstone: [0x17131c, 0x63564a, 0xc4ae85],
++  plaster: [0x1c1820, 0x6e6355, 0xcdb890],
 +  mould: [0x12161a, 0x42483f, 0x8a8a6c],
-+  timber: [0x0b090b, 0x2b211e, 0x6a4c38],
++  timber: [0x0d0a0e, 0x35261f, 0x7d5638],
 +  drift: [0x0f0e10, 0x3f3a37, 0x86796a],
-+  slate: [0x0b0e15, 0x2a3240, 0x6c7888],
-+  clay: [0x130b0d, 0x452a28, 0x7e5243],
++  slate: [0x0c101c, 0x2c394f, 0x6f8298],
++  clay: [0x180b0f, 0x5a2c24, 0xa8603c],
 +  bone: [0x1d191a, 0x766c5c, 0xd6c8a4],
-+  moss: [0x0d1012, 0x2f3224, 0x66633f],
-+  ivy: [0x080e10, 0x1c2f28, 0x4d6a48],
-+  russet: [0x13070b, 0x4a151a, 0x8e3227],
++  moss: [0x0b1214, 0x293424, 0x636940],
++  ivy: [0x071012, 0x17382f, 0x4f8050],
++  russet: [0x17070f, 0x6a1a1c, 0xc24a26],
 +  earth: [0x0c0a0c, 0x2a2321, 0x5c4f3e],
 +  mire: [0x0a0a0d, 0x221e20, 0x4c4340],
-+  hay: [0x151214, 0x554a3a, 0x9a8762],
++  hay: [0x17131a, 0x64533a, 0xb89a58],
 +  iron: [0x0d0d16, 0x343643, 0x8f8f98],
 +  rust: [0x170c13, 0x5a3024, 0xb06f41],
-+  cloth: [0x10060a, 0x54121a, 0x9c2f29],
++  cloth: [0x14060e, 0x6a121c, 0xb83428],
 +  linen: [0x1b1819, 0x6c635a, 0xc4b697],
 +  pallor: [0x17171a, 0x5f6062, 0xb4aea2],
 +  wax: [0x38252a, 0xa88352, 0xf3e1a6],
 +  gore: [0x0c0508, 0x2c0c12, 0x561a1a],
-+  verdigris: [0x090f12, 0x1b3032, 0x4a7268],
++  verdigris: [0x080f14, 0x1a3b3d, 0x4f8a78],
 +} as const
 +export type Tone = keyof typeof ramps
 +const names = Object.keys(ramps) as Tone[]
@@ -3821,6 +4005,7 @@ index 0000000..c37ad52
 +  azure: 251,
 +  ruby: 252,
 +  gold: 253,
++  water: 254,
 +} as const
 +const fixed: Record<number, readonly [color: number, gloss: number, lit: boolean]> = {
 +  241: [0xe08a3a, 60, true],
@@ -3836,10 +4021,11 @@ index 0000000..c37ad52
 +  251: [0x1d2a44, 200, false],
 +  252: [0x9c1f24, 200, true],
 +  253: [0xd08a36, 200, true],
++  254: [0x1a2434, 150, false],
 +}
 +const glossy: Partial<Record<Tone, number>> = {
 +  cobble: 90,
-+  slate: 90,
++  slate: 14,
 +  iron: 170,
 +  mire: 36,
 +  gore: 190,
@@ -3850,12 +4036,12 @@ index 0000000..c37ad52
 +const looks: Partial<Record<Tone, readonly [number, number, number]>>[] = [
 +  {},
 +  {
-+    slate: [0x100c0d, 0x3a2c2a, 0x7a6656],
-+    plaster: [0x16161a, 0x55524f, 0xa39a88],
++    slate: [0x180c12, 0x4c2825, 0x8a5138],
++    plaster: [0x18181f, 0x5c5a5a, 0xb5ab98],
 +  },
 +  {
-+    slate: [0x0b1013, 0x2a3633, 0x687a6e],
-+    plaster: [0x1b1615, 0x6a5442, 0xb8966a],
++    slate: [0x0b1118, 0x243a40, 0x5e8580],
++    plaster: [0x1d1618, 0x735843, 0xc99f68],
 +  },
 +]
 +export const rows = looks.length * 2
