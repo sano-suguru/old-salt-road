@@ -28,7 +28,8 @@ const lob = (kind: 'rock' | 'body', harm: number) => (g: Game, f: Foe) => {
   g.sound('heave', f, 14, { who: f.kind, by: f.id })
 }
 deeds['throw'] = lob('rock', 34)
-deeds['hurl'] = lob('body', 24)
+// 遺体を持たない盲目の巨人は、足元の岩を投げる。
+deeds['hurl'] = (g, f) => (f.kind === 'blind' ? lob('rock', 30) : lob('body', 24))(g, f)
 const steps = (g: Game, f: Foe, long: number, loud: number) => {
   const s = Math.hypot(f.vx, f.vy)
   const v = (f.form['stride'] = (f.form['stride'] ?? 0) + s / rate)

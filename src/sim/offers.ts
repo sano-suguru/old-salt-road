@@ -350,8 +350,8 @@ function glowOffers(g: Game, out: Offer[]) {
 }
 function waterOffers(g: Game, out: Offer[]) {
   const h = g.state.hero
-  // 心臓への道を流れるのは、水ではない。
-  if (g.site.cave(h.layer)?.plan.region === 'heart') return
+  // 心臓への道と鉱山の中を流れるのは、水ではない。
+  if (['heart', 'mine'].includes(g.site.cave(h.layer)?.plan.region ?? '')) return
   for (const d of [0.2, 0.9, 1.4]) {
     const x = h.x + Math.cos(h.facing) * d,
       y = h.y + Math.sin(h.facing) * d,

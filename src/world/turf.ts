@@ -332,9 +332,11 @@ function dress(kind: number, i: number, j: number, x: number, y: number, second:
         out.s = 0.32 + (fine - 0.5) * 0.24
         out.z = swell - 0.08
       }
-      // 小石と、まばらな草。
-      const c = chance(i >> 1, j >> 1, 19)
-      if (c < 0.014) set(tone.cobble, 0.36 + c * 14, swell + 0.02)
+      // 小石は寄り集まる。一様に撒くと、広い土の面が平らな砂粒に見える。
+      const c = chance(i >> 1, j >> 1, 19),
+        heap = step(0.52, 0.76, cloud(x * 0.5 + 31, y * 0.5, 26))
+      if (c < 0.0012 + 0.03 * heap)
+        set(tone.cobble, 0.28 + chance(i >> 1, j >> 1, 20) * 0.2, swell + 0.02)
       else blade(i, j, x, y, 0.02, 0.14, 1)
       leaf(x, y, 0.004 + 0.05 * step(0.6, 0.8, cloud(x * 0.42 + 11, y * 0.42, 70)))
     }

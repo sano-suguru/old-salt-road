@@ -187,7 +187,13 @@ export class Ground {
     this.span[at * 2] = lo
     this.span[at * 2 + 1] = hi + p.tall
     this.seats[at] = k
-    this.onplot(i * plot, j * plot, lo, hi + p.tall)
+    // 描く網はいちばん高い壁に合わせて持ち上がる。後から届いた区画も、その高さまで描き直す。
+    this.onplot(
+      i * plot,
+      j * plot,
+      lo,
+      hi + this.seats.reduce((m, o, n) => (o ? Math.max(m, this.tall[n]!) : m), 0),
+    )
   }
   private each(f: (x: number, y: number, at: number) => void) {
     this.seats.forEach((k, at) => {
@@ -225,21 +231,26 @@ export class Ground {
       w = (plot / 2) * (Math.abs(ca) + Math.abs(sa))
     const list: [number, number][] = []
     let tall = 0
-    this.each((x, y, at) => {
+    const within = (x: number, y: number, z0: number, z1: number) => {
       const cx = x + plot / 2,
         cy = y + plot / 2,
         u = cx * ca - cy * sa,
-        q = cx * sa + cy * ca,
-        z0 = this.span[at * 2]!,
-        z1 = this.span[at * 2 + 1]!
-      if ((u + w) * v.k < area.x0 || (u - w) * v.k > area.x1) return
-      if (
-        ((q + w) * sinB - z0 * cosB) * v.k < area.y0 ||
-        ((q - w) * sinB - z1 * cosB) * v.k > area.y1
+        q = cx * sa + cy * ca
+      return (
+        (u + w) * v.k >= area.x0 &&
+        (u - w) * v.k <= area.x1 &&
+        ((q + w) * sinB - z0 * cosB) * v.k >= area.y0 &&
+        ((q - w) * sinB - z1 * cosB) * v.k <= area.y1
       )
-        return
-      list.push([x, y])
-      tall = Math.max(tall, this.tall[at]!)
+    }
+    this.each((x, y, at) => {
+      if (within(x, y, this.span[at * 2]!, this.span[at * 2 + 1]!))
+        tall = Math.max(tall, this.tall[at]!)
+    })
+    // 網はどの区画もいちばん高い壁に合わせて持ち上げるので、間引く時も同じ高さで調べる。
+    this.each((x, y, at) => {
+      if (within(x, y, this.span[at * 2]!, this.span[at * 2 + 1]! - this.tall[at]! + tall))
+        list.push([x, y])
     })
     gl.bindVertexArray(this.vao)
     gl.uniform1i(p.at('limit'), Math.ceil((tall / 0.7) * 24 * 1.5) + 30)
