@@ -173,6 +173,8 @@ void main(){
  vec2 slope=vec2(corners.y+corners.w-corners.x-corners.z,corners.z+corners.w-corners.x-corners.y)*.5;
  if(side<0||kind==0)n=normalize(vec3(n.xy-slope*n.z,n.z));
  vec4 c=texelFetch(swatch,ivec2(ink,row),0);
+ // 雨水の溜まりも、深い水と同じ濁りに寄せる。
+ if(ink==${special.water})c.rgb=mix(c.rgb,vec3(.062,.074,.08),.75);
  if(wet>=0.){
   vec3 over=world+v*wet;
   float deep=max(0.,got?(over.z-hit.z):2.);

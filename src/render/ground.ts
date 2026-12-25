@@ -46,15 +46,15 @@ export class Ground {
   }
   world(survey: Survey) {
     this.survey = survey
+    this.seats.fill('')
     this.refresh()
   }
-  // 水位や地形が変わった時に、すべて計算し直す。
+  // 水位や地形が変わった時に、すべて計算し直す。新しい区画が着くまでは、前の区画を描き続ける。
   refresh() {
     this.epoch++
     this.cache.clear()
     this.asked.clear()
     this.queue.length = 0
-    this.seats.fill('')
   }
   private name(layer: number, i: number, j: number) {
     return `${this.epoch}/${layer}/${i}/${j}`
@@ -158,7 +158,7 @@ export class Ground {
     // 隣の区画と共有する端も書く。環の反対側にある遠い区画の値は上書きしない。
     const free = (a: number, b: number) => {
       const old = this.seats[((i + a) & (across - 1)) + ((j + b) & (across - 1)) * across]!
-      return !old || old === this.name(layer, i + a, j + b)
+      return !old || old.slice(old.indexOf('/')) === `/${layer}/${i + a}/${j + b}`
     }
     const edge = [true, free(1, 0), free(0, 1), free(1, 1)]
     for (let b = 0; b <= plot; b++)

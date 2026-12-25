@@ -144,8 +144,9 @@ export class Scene {
         this.stage.flood()
       }
     }
+    // 水位が続けて変わる間は、前の計算が終わってから最新の水位でやり直す。
     const levels = JSON.stringify(state.levels)
-    if (levels !== this.levels) {
+    if (levels !== this.levels && !this.stage.detail.plots) {
       this.levels = levels
       this.stage.quarry.state(state.levels, flags.split(','))
       this.stage.flood()

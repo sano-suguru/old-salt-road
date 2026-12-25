@@ -1,4 +1,5 @@
 import type { Pos } from './site.ts'
+import { dry } from './land.ts'
 import { climbStep, type Path, type Space } from './space.ts'
 
 // 0.5 m の升の経路。戸と壊せる物は通れる代わりに遠回りより高い値を付ける。
@@ -23,6 +24,8 @@ export type Want = {
   // 梯子を登れるか、深い水へ入れるか、落ちられる高さ。
   climb?: boolean
   swim?: boolean
+  // 深い水では、水面からこの深さに浮いて進む。
+  float?: number
   drop?: number
   // 窓を越えられるか。
   vault?: boolean
@@ -73,25 +76,29 @@ export class Router {
     // 覚え書きが呼ぶ順番に左右されないように、高さを丸めてから調べる。
     const level = Math.round(from * 12),
       z = level / 12
-    const k = (((layer * 4096 + i) * 4096 + j) * 2048 + level + 512) * 2 + (w.r > 0.5 ? 1 : 0)
+    const k =
+      (((layer * 4096 + i) * 4096 + j) * 2048 + level + 512) * 16 +
+      Math.round((w.float ?? 0) * 3) * 2 +
+      (w.r > 0.5 ? 1 : 0)
     let c = this.cache.get(k)
     if (c) return c
     const x = (i + 0.5) * unit,
       y = (j + 0.5) * unit
-    const h = space.stand(layer, x, y, z)
+    const water = space.water(layer, x, y)
+    const surface = w.float === undefined || water === dry ? dry : water - w.float,
+      h = Math.max(surface, space.stand(layer, x, y, z))
     const r = w.r > 0.5 ? w.r * 0.8 : 0.22
-    c = { free: space.free(layer, x, y, h, r, w.tall) ? 1 : 0, z: h, x, y, off: false, water: 0 }
+    c = { free: space.free(layer, x, y, h, r, w.tall) ? 1 : 0, z: h, x, y, off: false, water }
     if (!c.free && space.passable(layer, x, y, h, r, w.tall)) c.free = 2
     else if (!c.free)
       for (const [dx, dy] of shifts) {
-        const q = space.stand(layer, x + dx, y + dy, z)
+        const q = Math.max(surface, space.stand(layer, x + dx, y + dy, z))
         if (space.free(layer, x + dx, y + dy, q, r, w.tall)) c.free = 1
         else if (space.passable(layer, x + dx, y + dy, q, r, w.tall)) c.free = 2
         else continue
         Object.assign(c, { z: q, x: x + dx, y: y + dy, off: true })
         break
       }
-    c.water = space.water(layer, x, y)
     this.cache.set(k, c)
     return c
   }
@@ -99,11 +106,12 @@ export class Router {
     if (a.layer !== b.layer) return undefined
     const { space } = this,
       most = w.most ?? 5000,
-      within = w.within ?? 0.6
+      within = w.within ?? 0.6,
+      surface = w.float === undefined ? dry : space.water(a.layer, a.x, a.y)
     const start: Node = {
       i: Math.floor(a.x / unit),
       j: Math.floor(a.y / unit),
-      z: a.z,
+      z: surface === dry ? a.z : Math.max(a.z, surface - w.float!),
       g: 0,
       f: 0,
       from: undefined,
@@ -150,7 +158,10 @@ export class Router {
         bestLeft = l
         best = n
       }
-      if (l <= within + Math.abs(n.z - b.z) * 0.9 && Math.abs(n.z - b.z) < 1) {
+      if (
+        l <= within + Math.abs(n.z - b.z) * 0.9 &&
+        Math.abs(n.z - b.z) < (w.float === undefined ? 1 : 2.6)
+      ) {
         best = n
         break
       }
