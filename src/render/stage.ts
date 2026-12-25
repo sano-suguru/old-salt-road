@@ -76,6 +76,14 @@ export type Shot = {
 }
 export const fits = (gl: WebGL2RenderingContext) => supported(gl)
 
+// 部品の座標で見た位置。
+const local = (it: Item, x: number, y: number) => {
+  const c = Math.cos(it.turn),
+    q = Math.sin(it.turn),
+    dx = x - it.x,
+    dy = y - it.y
+  return [(dx * c + dy * q) / it.size, (dy * c - dx * q) / it.size] as const
+}
 export class Stage {
   readonly canvas: HTMLCanvasElement
   private kit!: Kit
@@ -390,13 +398,6 @@ export class Stage {
   }
   // 隠している物と、その中の家具を抜く。主人公を載せている物は残し、手前だけを切る。
   private omit(list: readonly Item[], hero: Shot['hero']) {
-    const local = (it: Item, x: number, y: number) => {
-      const c = Math.cos(it.turn),
-        q = Math.sin(it.turn),
-        dx = x - it.x,
-        dy = y - it.y
-      return [(dx * c + dy * q) / it.size, (dy * c - dx * q) / it.size] as const
-    }
     const gone = list.filter((it) => {
       const [x, y] = local(it, hero.x, hero.y),
         z = (hero.z - it.z) / it.size
