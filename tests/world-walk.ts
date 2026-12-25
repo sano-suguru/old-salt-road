@@ -28,11 +28,12 @@ export function unreached(site: Site, flags: readonly string[], region?: string)
       (a) =>
         !a.id.includes('/afloat/') && site.shown(a) && (!region || a.id.split('/')[1] === region),
     )
-  const from = (a: Aim): Pos | undefined => {
-    if (a.layer) {
-      const ends = site.passages.flatMap((p) => (site.shown(p) ? [p.a, p.b] : []))
-      return ends.find((e) => e.layer === a.layer)
-    }
+  // 歩いて着けた所。次の行き先は、道かこの中の近い所から探す。
+  const been: Pos[] = site.passages
+    .flatMap((p) => (site.shown(p) ? [p.a, p.b] : []))
+    .filter((e) => e.layer)
+  const far = (p: Pos, a: Aim) => Math.hypot(p.x - a.x, p.y - a.y, (p.z - a.z) * 4)
+  const road = (a: Aim): Pos => {
     let best = 1e9,
       pick = { x: 0, y: 0 }
     for (const line of lines)
@@ -49,25 +50,35 @@ export function unreached(site: Site, flags: readonly string[], region?: string)
       }
     return { ...pick, layer: 0, z: space.ground(0, pick.x, pick.y) }
   }
-  const lost: string[] = []
-  for (const a of aims) {
-    const start = from(a)
-    if (start && Math.hypot(start.x - a.x, start.y - a.y) < 1.5) continue
-    const path =
-      start &&
-      router.find(start, a, {
+  // 着けなかった時の残りの距離。着けたら undefined。
+  const left = (start: Pos, a: Aim, most: number) => {
+    if (far(start, a) < 1.5 && space.touch(start, a)) return
+    const end = router
+      .find(start, a, {
         r: 0.28,
         tall: 1.7,
         climb: true,
         vault: true,
         break: 2,
         drop: 1.5,
-        most: 60000,
+        most,
         within: 0.8,
       })
-    const end = path?.at(-1)
+      ?.at(-1)
     const d = end ? Math.hypot(end.x - a.x, end.y - a.y) : 99
-    if (d > Math.max(1.5, a.near ?? 0) || Math.abs(end!.z - a.z) > 1.4)
+    if (d > Math.max(1.5, a.near ?? 0) || Math.abs(end!.z - a.z) > 1.4) return d
+    been.push({ layer: a.layer, x: end!.x, y: end!.y, z: end!.z })
+    return
+  }
+  const lost: string[] = []
+  for (const a of aims) {
+    const near = been
+        .filter((p) => p.layer === a.layer && far(p, a) < 30)
+        .sort((p, q) => far(p, a) - far(q, a))[0],
+      first = a.layer ? been.find((p) => p.layer === a.layer) : road(a)
+    if (near && left(near, a, 6000) === undefined) continue
+    const d = first ? left(first, a, 60000) : 99
+    if (d !== undefined)
       lost.push(`${a.id} (${a.x.toFixed(1)}, ${a.y.toFixed(1)}) 残り ${d.toFixed(1)}`)
   }
   return [...lost, ...sealed(site, space, region)]
