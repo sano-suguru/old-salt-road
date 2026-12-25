@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { dist } from '../src/core/math.ts'
 import { furl } from '../src/sim/bosses/bannerman.ts'
+import { isItem } from '../src/sim/data/items.ts'
 import { foeOf } from '../src/sim/data/foes.ts'
 import type { Game } from '../src/sim/game.ts'
 import { offers } from '../src/sim/offers.ts'
@@ -31,6 +32,16 @@ function field(x: number, y: number, o: { seats?: boolean; time?: number } = {})
 const boss = (g: Game, x: number, y: number, o: Partial<Foe> = {}) =>
   put(g, 'bannerman', x - g.state.hero.x, y - g.state.hero.y, o)
 const layerOf = (g: Game, id: string) => g.site.survey.caves.findIndex((c) => c.plan.id === id) + 1
+
+// 納骨所の中から始める。
+const inside = (x: number, y: number) => {
+  const g = field(545, 771, { seats: true })
+  const layer = layerOf(g, 'field-ossuary')
+  Object.assign(g.state.hero, { layer, x, y, z: g.space.ground(layer, x, y) })
+  run(g, 20, { crouch: true })
+  return g
+}
+const file = (g: Game) => g.state.foes.filter((f) => /\/(file|rear)\d/.test(f.seat ?? ''))
 
 describe('旗持ち', () => {
   it('旗を振ると倒れた兵が起きる。釘を打たれた者と焼かれた者は起きない', () => {
@@ -192,6 +203,16 @@ describe('旗持ちを倒さずに楔を打つ', () => {
     expect(alive(f)).toBe(true)
     expect(h.dead).toBeUndefined()
   })
+  it('昼なら、見張りやワイバーンが寄ってくるまでに三度は打てる。打った回数は残る', () => {
+    const g = field(583, 802.6, { seats: true })
+    run(g, 30, { crouch: true })
+    for (let i = 0; i < 3; i++) use(g, 'drive', 'stake/field/hill')
+    expect(g.state.hero.hp).toBe(100)
+    expect(g.flag('stroke/field')).toBe(3)
+    expect(reload(g).flag('stroke/field')).toBe(3)
+    // 音に気づいた者が、近づいてきている。
+    expect(g.active.some((f) => alive(f) && f.kind === 'armored' && f.mind !== 'work')).toBe(true)
+  })
   it('楔を打つ音で、紛れていた死者が丘へ集まる', () => {
     const g = field(583, 802.6)
     const far = put(g, 'walker', -20, -40, {
@@ -208,6 +229,21 @@ describe('旗持ちを倒さずに楔を打つ', () => {
 })
 
 describe('古戦場の出来事', () => {
+  it('将の長持ちの鍵で、関所の箱が開く', () => {
+    const g = village(),
+      box = g.site.stores.find((s) => s.lock === 'tollKey')!,
+      chest = g.site.stores.find((s) => s.fixed?.includes('tollKey'))!
+    expect(box.name).toBe('通行料の箱')
+    expect(chest.name).toBe('将の長持ち')
+    expect(isItem('tollKey')).toBe(true)
+  })
+  it('心臓を止めた後は、点呼の角笛も鳴らない', () => {
+    const g = field(506, 704)
+    delete g.state.flags['scene/muster']
+    g.state.ending = 'stop'
+    const log = run(g, 300)
+    expect(log.cues.some((c) => c.name === 'horn')).toBe(false)
+  })
   it('蝿のたかる遺体は起きず、紛れた者は近づくと息が聞こえる', () => {
     const g = field(531.8, 712.6, { seats: true })
     run(g, 40)
@@ -242,14 +278,6 @@ describe('古戦場の出来事', () => {
     expect(g.state.hero.hp).toBe(100)
     expect(men().some(alive)).toBe(false)
   })
-  const inside = (x: number, y: number) => {
-    const g = field(545, 771, { seats: true })
-    const layer = layerOf(g, 'field-ossuary')
-    Object.assign(g.state.hero, { layer, x, y, z: g.space.ground(layer, x, y) })
-    run(g, 20, { crouch: true })
-    return g
-  }
-  const file = (g: Game) => g.state.foes.filter((f) => /\/(file|rear)\d/.test(f.seat ?? ''))
   it('納骨所の隊は、灰の上をしゃがんで通れば起きず、走れば起きる', () => {
     const quiet = inside(548.6, 796.4)
     expect(file(quiet)).toHaveLength(8)

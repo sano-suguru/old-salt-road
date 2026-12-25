@@ -72,10 +72,11 @@ export function hill(s: Site) {
     reach: 1.8,
   })
   s.store('heap', '楔を守った兵', s.at(576, 799.4), { fixed: ['whiteStone', 'helm'], reach: 2.6 })
-  s.seat('guard1', 'armored', { ...s.at(573.4, 797), turn: -2.2 }, { routine: 'stand' })
-  s.seat('guard2', 'armored', { ...s.at(578, 807.6), turn: 2.6 }, { routine: 'stand' })
-  s.seat('kneeler', 'walker', { ...s.at(581, 797.4), turn: 0.4 }, { routine: 'pray' })
-  s.seat('wyvern', 'wyvern', { ...s.at(612, 796), turn: 2 })
+  // 見張りは楔から離す。打つ音で寄ってくるまでに、続けるか退くかを選べる。
+  s.seat('guard1', 'armored', { ...s.at(564.6, 786), turn: -2.2 }, { routine: 'stand' })
+  s.seat('guard2', 'armored', { ...s.at(597, 818), turn: 0.6 }, { routine: 'stand' })
+  s.seat('kneeler', 'walker', { ...s.at(589.6, 793.6), turn: 2.4 }, { routine: 'pray' })
+  s.seat('wyvern', 'wyvern', { ...s.at(634, 778), turn: 2 })
   s.seat('flies9', 'flies', s.at(576, 799.4))
   s.seat('hand6', 'hand', s.at(571, 784.6))
   grove(s, 'foot', 560, 786, 15, ['rockA', 'rockB', 'rockC', 'thistle', 'scree', 'bramble'], {

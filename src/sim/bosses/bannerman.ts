@@ -137,7 +137,7 @@ const fallen = (g: Game, f: Foe) =>
         g.tick - o.dead > 50 &&
         dist(o, f) < range,
     )
-    .sort((a, b) => dist(a, g.state.hero) - dist(b, g.state.hero) || (a.id < b.id ? -1 : 1))
+    .toSorted((a, b) => dist(a, g.state.hero) - dist(b, g.state.hero) || (a.id < b.id ? -1 : 1))
 function raise(g: Game, f: Foe, n: number, limit: number) {
   const room = limit - led(g).length
   for (const o of fallen(g, f).slice(0, Math.max(0, Math.min(n, room)))) {

@@ -161,7 +161,11 @@ export function below(s: Site) {
     'crypt',
     '納骨所へ下りる',
     // 入口の奥ではなく、敷居の所で下りられるようにする。
-    { ...s.at(crypt.x + 0.5, crypt.y), z: s.ground(crypt.x + 0.5, crypt.y, 0) + 0.08, turn: Math.PI },
+    {
+      ...s.at(crypt.x + 0.5, crypt.y),
+      z: s.ground(crypt.x + 0.5, crypt.y, 0) + 0.08,
+      turn: Math.PI,
+    },
     under(534.6, 771.8, Math.PI),
   )
   s.pass(

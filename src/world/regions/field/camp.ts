@@ -1,6 +1,9 @@
+import { key } from '../../../sim/data/items.ts'
 import { furnish } from '../../lay/inside.ts'
 import { fence, grove, things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
+
+key('tollKey', '関所の真鍮の鍵', '将の長持ちに入っていた鍵。関所の紋が打ってある。', 'keyBrass')
 
 const quarter = Math.PI / 2
 // 関所と野営地。戦が終わったのに帰してもらえなかった兵が、そのまま暮らしを続けている。
@@ -19,7 +22,7 @@ function toll(s: Site) {
   furnish(s, 'toll', h, {
     通行料の間: [
       ['desk', { called: '通行料の机', note: 'order', top: ['candle', 'coins'], lit: true }],
-      ['chest', { called: '通行料の箱', fixed: ['coin*18', 'ring'], lock: 'keyBrass' }],
+      ['chest', { called: '通行料の箱', fixed: ['coin*18', 'ring'], lock: 'tollKey' }],
       ['stool', {}],
       ['shelf', { called: '帳面の棚' }],
       ['sconce', { lit: true }],
@@ -94,7 +97,7 @@ function tents(s: Site) {
     ],
     将の寝所: [
       ['cot', {}],
-      ['chest', { called: '将の長持ち', fixed: ['firepot', 'coin*12', 'keyBrass'] }],
+      ['chest', { called: '将の長持ち', fixed: ['firepot', 'coin*12', 'tollKey'] }],
       ['rug', {}],
     ],
   })

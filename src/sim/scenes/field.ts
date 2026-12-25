@@ -87,7 +87,7 @@ function ring(g: Game) {
   const n = g.flag('stroke/field')
   if (g.flag('ringField') === n) return
   g.set('ringField', n)
-  if (!n) return
+  if (!n || g.state.ending) return
   const h = g.state.hero,
     at = { layer: 0, x: stake.x, y: stake.y, z: g.space.ground(0, stake.x, stake.y) },
     boss = bearer(g)
@@ -102,7 +102,7 @@ function ring(g: Game) {
   g.sound('moan', at, 0, { who: 'walker', far: 60 })
   const near = g.active
     .filter((f) => f.dead !== undefined && !f.still && !f.burning && own(f, 'sham'))
-    .sort((a, b) => dist(a, h) - dist(b, h))
+    .toSorted((a, b) => dist(a, h) - dist(b, h))
   for (const f of near.slice(0, 3)) {
     arise(g, f, { hp: 0.8 })
     f.seen = { ...at, t: g.tick }
@@ -177,7 +177,11 @@ scene({
   if: (g) => {
     const f = bearer(g)
     return (
-      !g.flag('flagLost') && !g.flag('stake/field') && f?.mind !== 'chase' && f?.dead === undefined
+      !g.state.ending &&
+      !g.flag('flagLost') &&
+      !g.flag('stake/field') &&
+      f?.mind !== 'chase' &&
+      f?.dead === undefined
     )
   },
   beats: [
