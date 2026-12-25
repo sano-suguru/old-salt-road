@@ -1,0 +1,189 @@
+import { chase, clamp, toward, wrap, type Spot } from '../core/math.ts'
+import type { Sight } from '../render/sight.ts'
+import { foeOf } from '../sim/data/foes.ts'
+import type { Game } from '../sim/game.ts'
+import { rate, type Foe } from '../sim/state.ts'
+import { partOf, type Item, type Site } from '../world/site.ts'
+import { dir8, steps } from './camera.ts'
+
+// 画面の引きと寄せ、遠くの大きな物へのずらし。何が見えているかだけで決め、遊びの側へは戻さない。
+export type Around = {
+  indoors: boolean
+  under: boolean
+  fight: boolean
+  // 引いて見せると決めた場所。
+  vast: boolean
+  // 巨大な敵か、大きな建物の前。
+  grand: boolean
+  narrow: boolean
+}
+// 部屋の出入りと追跡はすぐに、眺めの良し悪しは続いた時だけ切り替える。
+const patience = { grand: 0.5, back: 1.6, narrow: 0.8, fight: 0.2 } as const
+export class Framing {
+  private mood = 0
+  private held = 0
+  step(a: Around, dt: number) {
+    const base = a.indoors || (a.under && !a.fight && !a.vast) ? steps.indoors : steps.open
+    const want = a.fight ? 0 : a.grand || (a.vast && !a.indoors) ? -1 : a.narrow ? 1 : 0
+    if (want === this.mood) this.held = 0
+    else {
+      this.held += dt
+      const wait = a.fight
+        ? patience.fight
+        : want < 0
+          ? patience.grand
+          : want > 0
+            ? patience.narrow
+            : patience.back
+      if (this.held > wait) {
+        this.mood = want
+        this.held = 0
+      }
+    }
+    // 広間へ寄せる、廊下で引くといった、場所に合わない組み合わせは作らない。
+    const mood = this.mood > 0 && base !== steps.indoors ? 0 : this.mood
+    return base + mood
+  }
+  reset() {
+    this.mood = 0
+    this.held = 0
+  }
+}
+
+// 遠くからでも形の分かる建物と、そこから引き始める距離。0は向きだけに使う。
+const sights: Readonly<Record<string, number>> = {
+  cathedralHallA: 27,
+  cathedralHallB: 27,
+  cathedralHallC: 27,
+  gatehouse: 30,
+  keepA: 24,
+  keepC: 24,
+  stakeLoose: 0,
+  stakeDriven: 0,
+  greatTrunk: 0,
+  chapelSunken: 0,
+  headframe: 0,
+  watchtower: 0,
+}
+const lists = new WeakMap<Site, readonly Item[]>()
+const landmarks = (site: Site) => {
+  let list = lists.get(site)
+  if (!list) lists.set(site, (list = site.items.filter((it) => it.part in sights && !it.layer)))
+  return list
+}
+// 画面からはみ出すほど大きい敵か。
+export const giant = (kind: string) => {
+  const d = foeOf(kind)
+  return kind === 'wyvern' || ((d.size === 'large' || d.size === 'boss') && d.tall > 2.5)
+}
+type Eyes = { layer: number; x: number; y: number; z: number }
+// 建物の手前まで、目を遮る物がないか。
+function open(g: Game, eye: Eyes, it: Item) {
+  const p = partOf(it.part),
+    r = (Math.max(p.hi[0] - p.lo[0], p.hi[1] - p.lo[1]) / 2) * it.size + 1.5,
+    d = Math.hypot(it.x - eye.x, it.y - eye.y)
+  if (d < r) return true
+  const t = g.space.ray(eye.layer, { ...eye, z: eye.z + 2.6 }, { x: it.x, y: it.y, z: it.z + 4 })
+  return d * (1 - t) < r
+}
+// 今いる所の幅。壁までの距離は、視界を求めた時の値を使う。
+export function narrow(sight: Pick<Sight, 'free'>, was = false) {
+  let least = 99,
+    long = 0
+  for (const a of dir8) {
+    const w = sight.free(a) + sight.free(a + Math.PI)
+    if (w >= least) continue
+    least = w
+    long = sight.free(a + Math.PI / 2) + sight.free(a - Math.PI / 2)
+  }
+  return least < (was ? 3.6 : 2.9) && long > 5
+}
+const slowly = 0.25
+export class Watch {
+  private framing = new Framing()
+  private next = 0
+  private seen = -9
+  private grand = false
+  private tight = false
+  private pull: Spot = { x: 0, y: 0 }
+  private lean: Spot = { x: 0, y: 0 }
+  reset() {
+    this.framing.reset()
+    this.next = 0
+    this.seen = -9
+    this.grand = this.tight = false
+    this.pull = this.lean = { x: 0, y: 0 }
+  }
+  // 大きさの段と、画面の画素で測ったずれを返す。
+  look(
+    g: Game,
+    eye: Eyes,
+    sight: Sight,
+    shown: (f: Foe) => boolean,
+    where: { indoors: boolean; under: boolean },
+    seconds: number,
+    dt: number,
+  ) {
+    const { hero } = g.state,
+      fight =
+        g.active.some((f) => f.mind === 'chase' && f.dead === undefined) ||
+        g.tick - hero.hurt < 3 * rate
+    if (seconds >= this.next || seconds < this.next - 1) {
+      this.next = seconds + slowly
+      this.survey(g, eye, sight, shown, where.indoors, seconds)
+    }
+    const vast = g.site.zones.some(
+      (z) =>
+        z.wide &&
+        z.layer === eye.layer &&
+        g.site.shown(z) &&
+        Math.hypot(z.x - eye.x, z.y - eye.y) < z.r,
+    )
+    const step = this.framing.step(
+      { ...where, fight, vast, grand: this.grand, narrow: this.tight },
+      dt,
+    )
+    const to = fight || hero.dead !== undefined ? { x: 0, y: 0 } : this.pull
+    this.lean = { x: chase(this.lean.x, to.x, 1.3, dt), y: chase(this.lean.y, to.y, 1.3, dt) }
+    return { step, lean: this.lean }
+  }
+  private survey(
+    g: Game,
+    eye: Eyes,
+    sight: Sight,
+    shown: (f: Foe) => boolean,
+    indoors: boolean,
+    seconds: number,
+  ) {
+    let best = 0
+    const pull = { x: 0, y: 0 }
+    const attract = (p: Spot, weight: number) => {
+      const d = Math.hypot(p.x - eye.x, p.y - eye.y),
+        // すぐそばの物は、もう画面に入っている。
+        w = weight * clamp((d - 5) / 8) * clamp((52 - d) / 16)
+      if (w <= best) return
+      best = w
+      const a = toward(eye, p)
+      pull.x = Math.cos(a) * w
+      pull.y = Math.sin(a) * w
+    }
+    for (const f of g.active) {
+      if (f.dead !== undefined || !giant(f.kind) || !shown(f)) continue
+      this.seen = seconds
+      attract(f, 46)
+    }
+    let front = false
+    if (!indoors && !eye.layer)
+      for (const it of landmarks(g.site)) {
+        const d = Math.hypot(it.x - eye.x, it.y - eye.y)
+        if (d > 52 || !g.site.shown(it) || !open(g, eye, it)) continue
+        // 背を向けている建物へは寄せない。
+        if (Math.abs(wrap(toward(eye, it) - g.state.hero.facing)) < 1.9) attract(it, 34)
+        front ||= d < sights[it.part]!
+      }
+    this.pull = pull
+    // 向きを変えて見失っても、すぐには戻さない。
+    this.grand = front || seconds - this.seen < 3
+    this.tight = (indoors || eye.layer > 0) && narrow(sight, this.tight)
+  }
+}

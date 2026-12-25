@@ -19,6 +19,7 @@ import type { Pos } from '../world/site.ts'
 import { Eye, leanOf } from './camera.ts'
 import { Carver } from './carver.ts'
 import { Effects } from './effects.ts'
+import { Watch } from './framing.ts'
 import { Figments } from './figments.ts'
 import { builtThings, objects } from './objects.ts'
 import { marks } from './marks.ts'
@@ -58,6 +59,7 @@ export class Scene {
   private scuffs = new Scuffs()
   private effects = new Effects()
   private figments = new Figments()
+  private watch = new Watch()
   private was = new Map<string, Was>()
   private now = new Map<string, Was>()
   private blind = 1
@@ -91,6 +93,7 @@ export class Scene {
     this.cast = new Cast()
     this.tick(g)
     this.tick(g)
+    this.watch.reset()
     this.eye.jump(g.state.hero)
   }
   private switches(g: Game) {
@@ -273,6 +276,8 @@ export class Scene {
     let range = indoors
       ? 11
       : dark + (18 - dark) * Math.max(day * (under ? 0 : 1), mine ? 0.55 : lit * 0.3)
+    // 引いた昼の画面でも、見える範囲の縁を画面の中に出さない。
+    if (!indoors && !under && this.camera.k < 24) range *= 1 + 0.45 * day
     range += stage * 0.7
     if (state.weather.kind === 'fog' && !indoors && !under) range *= 0.8
     const storey = `${eye.layer}/${room ? `${room.house.id}/${room.z.toFixed(1)}` : ''}`
@@ -354,19 +359,23 @@ export class Scene {
     this.effects.draw(this.air, sees)
     if (o.ranges) ranges(this.air, g, (id) => !!this.shown.get(id))
 
-    // 画面の中心。
-    const chased = g.active.some((f) => f.mind === 'chase' && f.dead === undefined)
-    const vast = site.zones.some(
-      (z) => z.wide && z.layer === eye.layer && Math.hypot(z.x - h.x, z.y - h.y) < z.r,
-    )
-    // 地下の広間では、天井の高い物が入るように引く。
-    const scale = this.eye.scale(
-      indoors || (under && !chased && !vast),
-      vast && !chased && !indoors,
-    )
+    // 画面の中心と大きさ。
+    const { step, lean } = this.watch.look(
+        g,
+        eye,
+        this.sight,
+        (f) => !!this.shown.get(f.id),
+        { indoors, under },
+        seconds,
+        dt,
+      ),
+      scale = this.eye.scale(step),
+      ahead = leanOf(h.facing, hero.running ? 1 : 0.7, scale)
     this.eye.follow(
       h,
-      hero.dead !== undefined ? { x: 0, y: 0 } : leanOf(h.facing, hero.running ? 1 : 0.7, scale),
+      hero.dead !== undefined
+        ? { x: 0, y: 0 }
+        : { x: ahead.x + lean.x / scale, y: ahead.y + lean.y / scale },
       dt,
     )
     const camera = (this.camera = this.eye.camera(scale, dt, o.shake))

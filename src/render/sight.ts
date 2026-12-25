@@ -259,13 +259,24 @@ export class Sight {
       this.window()
     }
   }
-  private clear(dx: number, dy: number, slack = 0.3) {
+  private stop(dx: number, dy: number) {
     const alongX = Math.abs(dx) >= Math.abs(dy),
       axis = alongX ? dx : dy,
       slope = (alongX ? dy : dx) / Math.max(1e-4, Math.abs(axis)),
       face = (alongX ? 0 : 2) + (axis < 0 ? 1 : 0),
       bin = clamp(Math.floor(((slope + 1) * rays) / 2), 0, rays - 1)
-    return Math.abs(axis) <= this.reach[lampLimit * row + face * rays + bin]! + slack
+    return this.reach[lampLimit * row + face * rays + bin]!
+  }
+  private clear(dx: number, dy: number, slack = 0.3) {
+    return Math.max(Math.abs(dx), Math.abs(dy)) <= this.stop(dx, dy) + slack
+  }
+  // その向きの壁までの距離。
+  free(angle: number) {
+    const dx = Math.cos(angle),
+      dy = Math.sin(angle),
+      alongX = Math.abs(dx) >= Math.abs(dy),
+      axis = alongX ? dx : dy
+    return this.stop(dx, dy) / Math.abs(axis)
   }
   // 火に照らされた所か。範囲の外でも、照らされた者は見える。
   private lit(p: Pos) {
