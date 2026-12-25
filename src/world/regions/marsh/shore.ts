@@ -76,6 +76,8 @@ function ferryman(s: Site) {
   s.post('hut/sign', 'sign', '道しるべ', s.at(731.4, 580.4), {
     text: '「東　鉱山」。その下に、炭で「渡し　休み」と書き足してある。',
   })
+  // 岸まで引いてきた荷を、舟へ積み替えられる。
+  s.post('cart', 'vehicle', '荷車', s.at(735.4, 579.2), { turn: 0.6, data: { kind: 'cart' } })
   s.post(
     'boat',
     'vehicle',
@@ -278,7 +280,6 @@ function sluice(s: Site) {
     ['sewerMouth', 801.2, 575, Math.PI + 0.75, { z: 1.55 }],
     ['lamppost', 795.4, 556.2, 0, { lit: true }],
     ['crate', 797.4, 553.8, 0.3],
-    ['handcart', 806.6, 553.4, 2.8],
     ['barrel', 805.8, 561.6, 0],
     ['woodpile', 807, 557, quarter],
     ['mineCartTipped', 812.6, 551.4, 0.6],
@@ -287,6 +288,7 @@ function sluice(s: Site) {
     ['willow', 807.6, 574.6, 1.4],
     ['gibbet', 806.4, 547.4, 0.3],
   ])
+  s.post('handcart1', 'vehicle', '荷車', s.at(806.6, 553.4), { turn: 2.8, data: { kind: 'cart' } })
   s.zone('marsh/sluice', 799, 562, 13, { name: '東の水門' })
 }
 function dyke(s: Site) {
@@ -308,8 +310,6 @@ function dyke(s: Site) {
     ['trenchPlank', 768.6, 503.4, 0.2],
     ['spade', 760.2, 515.4, 0.3],
     ['pickaxe', 760.8, 514.4, 1.3],
-    ['handcart', 758.4, 511.6, 0.7],
-    ['handcart', 773.6, 513.4, 2.5],
     ['sacks', 757.6, 516, 0.2],
     ['tentA', 778.6, 507.6, 0.5],
     ['tentB', 752, 506.4, -0.4],
@@ -325,6 +325,8 @@ function dyke(s: Site) {
     ['bloodCrystal', 767, 496.6, 0.3],
     ['bloodSpring', 772.4, 488.8, 0.4],
   ])
+  s.post('handcart3', 'vehicle', '荷車', s.at(773.6, 513.4), { turn: 2.5, data: { kind: 'cart' } })
+  s.post('handcart2', 'vehicle', '荷車', s.at(758.4, 511.6), { turn: 0.7, data: { kind: 'cart' } })
   s.store('dyke/crate', '都の荷箱', s.at(775.6, 512.2), {
     fixed: ['pickaxe', 'bloodVial', 'bread'],
     reach: 1.7,

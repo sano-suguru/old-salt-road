@@ -156,7 +156,6 @@ export function yard(s: Site) {
     ['basket', 454.8, 247.4, 0],
     ['hayStack', 454.6, 259.8, 0.3],
     ['hayBale', 439.4, 257.8, 0.4],
-    ['handcart', 437.6, 266.8, 2.2],
     ['scarecrow', 404.2, 258.2, 0.5],
     ['scarecrow', 431.6, 269.6, -0.4],
     // 西の井戸。死者が椀を持つ手で並ぶ。
@@ -209,6 +208,8 @@ export function yard(s: Site) {
   )
   row(424.5, 214.5, -0.05, 4, 2, 2.1, 2.1, ['turnipPatch', 'bareCrop'], 'physic')
   row(430, 270, 0.1, 5, 3, 2.2, 2.2, ['wheat', 'wheat', 'wheatDead'], 'south')
+  // 荷車。遠征で集めた物を、背負うより多く運べる。
+  s.post('cart', 'vehicle', '荷車', s.at(437.6, 266.8), { turn: 2.2, data: { kind: 'cart' } })
   s.post('west1', 'plot', '畝', s.at(400, 256.6), { data: { crop: 'cabbage', grown: 1 } })
   s.post('west2', 'plot', '畝', s.at(405.5, 262.6), { data: { crop: 'turnip', grown: 1 } })
   s.post('physic1', 'plot', '畝', s.at(422, 214.6), { data: { crop: 'turnip', grown: 0.7 } })

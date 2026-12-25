@@ -182,7 +182,6 @@ function yard(s: Site) {
     ['bannerRed', 466.4, 624.6, -0.3],
     ['bannerRed', 466.8, 630.4, -0.2],
     ['brazier', 467.6, 628, 0, { lit: true }],
-    ['handcart', 474.4, 642.4, 0.6],
     ['archeryButt', 455.6, 644.6, -1.1],
     ['archeryButt', 453.4, 640.8, -1.3],
     ['spearRow', 459.6, 637.4, 0.2],
@@ -211,6 +210,7 @@ function yard(s: Site) {
     ['palisadeStakes', 469.8, 670.6, 0.3],
     ['palisadeStakes', 500, 672.6, -0.2],
   ])
+  s.post('handcart1', 'vehicle', '荷車', s.at(474.4, 642.4), { turn: 0.6, data: { kind: 'cart' } })
   s.store('pyre', '埋めきれなかった遺体', s.at(465.4, 655.4), { table: 'soldier', reach: 2.6 })
   s.store('block', '薪割り台', s.at(471.8, 636.6), { fixed: ['hatchet', 'wood*3'], reach: 1.8 })
   s.store('pot', '煮立った釜', s.at(477.4, 632.8), { fixed: ['stew*2', 'grain*2'], reach: 2.2 })

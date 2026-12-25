@@ -53,7 +53,7 @@ const usual: Readonly<Record<string, readonly Fits[]>> = {
   ],
   土間: [
     [['tableLong', { middle: true, called: '', top: ['pots'] }], ['crate', {}], 'bench'],
-    ['handcart', ['barrel', {}], 'stool'],
+    ['crate', ['barrel', {}], 'stool'],
   ],
   物置: [
     [['crate', {}], ['barrel', {}], 'broom'],
@@ -394,7 +394,11 @@ function west(s: Site) {
       ['sacks', { called: '小麦粉の袋', fixed: ['grain*4'] }],
       ['table', { middle: true, called: '', top: ['bread'] }],
     ],
-    土間: [['sacks', {}], ['sack', {}], 'handcart'],
+    土間: [
+      ['sacks', {}],
+      ['sack', {}],
+      ['crate', {}],
+    ],
     廊下: ['painting'],
     寝室: ['bed', 'cot', ['wardrobe', {}], 'rug'],
   })

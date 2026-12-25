@@ -173,7 +173,7 @@ export function homes(s: Site) {
   furnish(s, 'barn', barn, {
     納屋: ['cart', 'hayBale', ['sacks', {}], 'trough', ['barrel', {}], 'ropeCoil'],
     農具置き場: [
-      ['workbench', { fixed: ['saw', 'rope'] }],
+      ['workbench', { fixed: ['fork', 'saw', 'rope'] }],
       ['crate', { table: 'tools' }],
       ['grindstone', { called: '' }],
       'ladder',
