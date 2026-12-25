@@ -285,19 +285,11 @@ function dress(kind: number, i: number, j: number, x: number, y: number, second:
   }
 }
 function ooze(x: number, y: number, z: number) {
-  const flow = grain(x * 5, y * 5, 7)
-  set(
-    flow > 0.86
-      ? special.spark
-      : flow > 0.68
-        ? special.blaze
-        : flow > 0.36
-          ? special.vein
-          : special.ember,
-    0,
-    z,
-    true,
-  )
+  // 暗い血の面に、光る筋だけを細く走らせる。広く光らせると溶岩に見える。
+  const thread = Math.abs(cloud(x * 1.2, y * 1.2, 7) - 0.5)
+  if (thread > 0.055) set(tone.gore, 0.42 + grain(x * 4, y * 4, 9) * 0.36, z)
+  else
+    set(thread < 0.01 ? special.blaze : thread < 0.026 ? special.vein : special.ember, 0, z, true)
 }
 // 低い所には雨水が平らに溜まり、石の頭だけが出る。
 function puddle(x: number, y: number, swell: number, dry: number) {

@@ -293,8 +293,8 @@ export const furniture: Parts = {
     ...one(0.2, 0.2, 1.6, { stuff: 'metal', look: false, open: true }),
     glows: cluster(
       fit.branches.map(([x, y, z]) => [x + 0.03, y, z + 0.17] as const).toReversed(),
-      1,
-      6,
+      1.7,
+      8,
     ),
   }),
   candle: thing(0.42, 0.25, 0.25, fit.candle, { glows: [flame(0, 0, 0.23)] }),

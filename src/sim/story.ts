@@ -12,6 +12,7 @@ import {
   begunNight,
   dayOf,
   folkIds,
+  hourOf,
   isFolk,
   isNight,
   newHero,
@@ -316,7 +317,8 @@ export function tell(g: Game, who: FolkId, id: string): readonly string[] {
       f.met = true
       apply(g, who, t)
     }
-    return t.lines
+    const hour = hourOf(state)
+    return t.day && hour > 5.6 && hour < 15 ? [t.day, ...t.lines.slice(1)] : t.lines
   }
   const t = topicsFor(g, who).find((o) => o.id === id)
   if (!t) return []

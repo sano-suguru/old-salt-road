@@ -908,7 +908,13 @@ div.classes {
   flex-direction: column;
   justify-content: space-between;
   padding: 4vh 6vw 5vh;
-  background: linear-gradient(#060509d0, transparent 22%, transparent 62%, #060509f0);
+  background: linear-gradient(
+    #060509d0,
+    transparent 22%,
+    transparent 52%,
+    #060509e6 74%,
+    #060509f8
+  );
 }
 .classes header {
   display: flex;
@@ -921,7 +927,7 @@ div.classes {
 }
 .classes nav button {
   text-align: center;
-  color: #a2967f;
+  color: #c9bda2;
 }
 .classes nav button.on {
   color: #fff4d8;

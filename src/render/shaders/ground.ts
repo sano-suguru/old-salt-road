@@ -30,6 +30,7 @@ uniform sampler2D turf;
 uniform sampler2D base;
 uniform sampler2D swatch;
 uniform int limit;
+uniform vec3 plot;
 in vec3 world;
 layout(location=0) out vec4 surface;
 layout(location=1) out vec4 facing;
@@ -102,7 +103,7 @@ void main(){
  vec4 found=vec4(0.);
  bool got=false;
  float top=0.;
- for(int i=0;i<limit;i++){
+ for(int i=0;i<900;i++){
   vec4 q=texelFetch(turf,wrap(cell),0);
   int kind=int(q.a*255.+.5)&7;
   float rise=q.b*${(255 * bump).toFixed(5)};
@@ -116,6 +117,8 @@ void main(){
   float h=under((vec2(cell)+.5)/24.);
   top=h+rise-${sunk};
   float z=world.z+v.z*t,out_=min(next.x,next.y),end=world.z+v.z*out_;
+  // 視線と平行に近い斜面では層を抜けるまで長い。層にいる間は続ける。
+  if(i>limit&&z>h+plot.z)break;
   if(wet<0.){
    float level=max(max(levels4.x,levels4.y),max(levels4.z,levels4.w));
    if(level>-90.&&z>level&&end<=level&&top<level)wet=(world.z-level)/-v.z;

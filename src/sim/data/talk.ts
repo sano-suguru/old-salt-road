@@ -20,6 +20,8 @@ export type Topic = {
   heal?: boolean
   mimic?: boolean
   first?: boolean
+  // 朝と昼に会った時の、最初の一行。
+  day?: string
 }
 const t = (
   who: FolkId,
@@ -40,7 +42,12 @@ export const topics: readonly Topic[] = [
       '地鳴りが聞こえたら、灯りを小さくして、夜明けまで外へ出ないで。死んだ人が起きるの。',
       '泊まるなら、広場の向かいの二階家を使って。鍵はないし、パンと水くらいは残ってる。',
     ],
-    { first: true, sets: ['met/liese'], gives: ['bandage*2'] },
+    {
+      first: true,
+      day: '戸を閉めて。明るいうちは、まだいいけど。',
+      sets: ['met/liese'],
+      gives: ['bandage*2'],
+    },
   ),
   t(
     'liese',

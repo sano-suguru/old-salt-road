@@ -36,7 +36,7 @@ float seen(vec3 p){
  float stop=wall(${lampLimit},d,axis);
  float open=max(smoothstep(.42,.24,axis-stop),smoothstep(.95,.6,r));
  if(p.z>eye.z+2.35)open=max(open,eye.w);
- return open*smoothstep(gaze.w,gaze.w*.82,r);
+ return open*smoothstep(gaze.w,gaze.w*.6,r);
 }
 // 火は、視界の倍の先でも見える。壁の向こうの火は見えない。
 float shines(vec3 p){
@@ -196,10 +196,12 @@ void main(){
   rim=.8*max(step(.14,z-zu),max(step(.2,z-zl),step(.2,z-zr)));
   rim=max(rim,.8*step(.55,n.z)*step(under,.35)*step(abs(zd-z),.12));
  }
+ float fire=0.;
  for(int i=0;i<lampCount;i++){
   vec3 d=lamps[i].xyz-p;
   float power=beam(i,-d,p.z);
   if(power<=0.)continue;
+  fire+=power;
   // 人物は灯りを遮り、その向こうへ長い影を落とす。
   for(int j=0;j<bodyCount;j++){
    vec2 a=bodies[j].xy-lamps[i].xy,w=-d.xy;
@@ -227,6 +229,8 @@ void main(){
   lit+=hue*power*(.22+.95*max(0.,dot(n,dir)));
   spark+=hue*power*b.a*1.3*smoothstep(mix(.7,.93,b.a),1.,dot(n,normalize(dir+toEye)));
  }
+ // 火に照らされた所は、目の届く範囲の外でも見える。
+ if(fire>.05)view=max(view,shines(p)*smoothstep(.05,.45,fire));
  // 人物のすぐ外側を1画素だけ沈め、明るい石畳の上でも形を読めるようにする。
  float hem=0.;
  for(int i=0;i<4&&bodyCount>0;i++){

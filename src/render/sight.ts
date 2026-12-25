@@ -232,7 +232,14 @@ export class Sight {
     const turn = wrap(eye.facing - this.facing),
       limit = dt * 11
     this.facing += jump ? turn : clamp(turn * Math.min(1, dt * 14), -limit, limit)
-    this.cast(space, lampLimit * row, eye, this.range + 3, eye.z + (eye.crouch ? 1.15 : 1.5), true)
+    this.cast(
+      space,
+      lampLimit * row,
+      eye,
+      Math.max(this.range + 3, 22),
+      eye.z + (eye.crouch ? 1.15 : 1.5),
+      true,
+    )
     this.changed.add(lampLimit)
     const beat = Math.floor(seconds * 8)
     if (beat !== this.stamped || jump) {
@@ -249,6 +256,16 @@ export class Sight {
       bin = clamp(Math.floor(((slope + 1) * rays) / 2), 0, rays - 1)
     return Math.abs(axis) <= this.reach[lampLimit * row + face * rays + bin]! + slack
   }
+  // 火に照らされた所か。範囲の外でも、照らされた者は見える。
+  private lit(p: Pos) {
+    for (let i = 0; i < this.count; i++) {
+      const at = i * 4,
+        r = this.hues[at + 3]!,
+        k = 1 - ((p.x - this.lamps[at]!) ** 2 + (p.y - this.lamps[at + 1]!) ** 2) / (r * r)
+      if (k > 0 && k * k * this.lamps[at + 3]! > 0.25) return true
+    }
+    return false
+  }
   // 体のどこかが見えるか。向いていない側の近くも、気配として見せる。
   sees(p: Pos, r = 0.25) {
     if (p.layer !== this.layer || Math.abs(p.z - this.z) > 9) return false
@@ -256,7 +273,7 @@ export class Sight {
       dy = p.y - this.y,
       d = Math.hypot(dx, dy)
     if (d < 0.8) return true
-    if (d > this.range + 1) return false
+    if (d > this.range + 1 && !(d < this.range * 1.9 && this.lit(p))) return false
     const sx = (-dy / d) * r,
       sy = (dx / d) * r
     return (
