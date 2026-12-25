@@ -192,7 +192,7 @@ export class Stage {
       gl.UNSIGNED_BYTE,
       sprites(),
     )
-    kit.plane('reach', gl.R32F, rays * 4, lampLimit + 1)
+    kit.plane('reach', gl.R32F, rays * 4, lampLimit + 2)
     kit.plane('memory', gl.RG8, chartCells, chartCells, true)
     this.atlas = new Atlas(kit, this.quarry, cube)
     this.ground = new Ground(kit, this.quarry)

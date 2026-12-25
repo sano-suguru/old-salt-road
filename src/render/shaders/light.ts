@@ -36,6 +36,9 @@ float seen(vec3 p){
  float stop=wall(${lampLimit},d,axis);
  float open=max(smoothstep(.42,.24,axis-stop),smoothstep(.95,.6,r));
  if(p.z>eye.z+2.35)open=max(open,eye.w);
+ // 葦の向こうは、目より低い所だけがぼんやり沈む。
+ float grass=wall(${lampLimit + 1},d,axis);
+ open*=1.-.62*smoothstep(-.4,2.6,axis-grass)*smoothstep(eye.z+3.,eye.z+1.6,p.z);
  return open*smoothstep(gaze.w,gaze.w*gaze.z,r);
 }
 // 火は、視界の倍の先でも見える。壁の向こうの火は見えない。

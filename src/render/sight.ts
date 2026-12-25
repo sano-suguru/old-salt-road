@@ -3,6 +3,7 @@ import type { Cave } from '../world/cave.ts'
 import type { Box, Pos } from '../world/site.ts'
 import type { Space } from '../world/space.ts'
 import { lampLimit, rays } from './shaders/common.ts'
+import { Thicket } from './thicket.ts'
 
 // 主人公に見える範囲と、灯りの届く範囲。表示だけに使い、敵の判定へは戻さない。
 const row = rays * 4
@@ -119,7 +120,7 @@ const sector = 32,
   side = sector / cell
 
 export class Sight {
-  readonly reach = new Float32Array(row * (lampLimit + 1)).fill(99)
+  readonly reach = new Float32Array(row * (lampLimit + 2)).fill(99)
   readonly lamps = new Float32Array(lampLimit * 4)
   readonly hues = new Float32Array(lampLimit * 4)
   readonly storeys = new Float32Array(lampLimit * 2)
@@ -132,6 +133,7 @@ export class Sight {
   x = 0
   y = 0
   z = 0
+  private level = 0
   facing = 0
   range = 14.5
   layer = 0
@@ -142,6 +144,7 @@ export class Sight {
   private place = ''
   private last = -1
   private stamped = -1
+  private thicket = new Thicket()
   private glimpses = new Map<number, { value: number; time: number }>()
 
   private cast(space: Space, at: number, p: Pos, r: number, height: number, eye: boolean) {
@@ -252,6 +255,10 @@ export class Sight {
       true,
     )
     this.changed.add(lampLimit)
+    this.level = eye.z + (eye.crouch ? 1.15 : 1.5)
+    const at = (lampLimit + 1) * row
+    this.thicket.sweep(space, { ...eye, z: this.level }, this.range, this.reach, at)
+    this.changed.add(lampLimit + 1)
     const beat = Math.floor(seconds * 8)
     if (beat !== this.stamped || jump) {
       this.stamped = beat
@@ -303,6 +310,10 @@ export class Sight {
       this.clear(dx + sx, dy + sy, 0.1) ||
       this.clear(dx - sx, dy - sy, 0.1)
     )
+  }
+  // 背の高い草に隠れているか。z は相手の頭の高さ。
+  screened(space: Space, p: Pos) {
+    return this.thicket.hides(space, { layer: this.layer, x: this.x, y: this.y, z: this.level }, p)
   }
   fade(id: number, visible: boolean, seconds: number) {
     const old = this.glimpses.get(id)
