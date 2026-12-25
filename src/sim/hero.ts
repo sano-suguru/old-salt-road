@@ -86,7 +86,9 @@ export function moveHero(g: Game, i: Input) {
             : 0.5
   if (h.stagger > 0) pace *= 0.25
   if (h.task) pace = 0
+  const swims = deep > swim.from
   pace *= burden * vigor(h) * foot.going * (deep > 0.25 ? clamp(1 - (deep - 0.25) * 0.75, 0.34) : 1)
+  if (swims) pace *= swim.pace
   const n = wants > 1 ? 1 / wants : 1
   const gx = i.mx * n * pace,
     gy = i.my * n * pace
@@ -110,7 +112,10 @@ export function moveHero(g: Game, i: Input) {
   const moved = Math.hypot(h.x - before.x, h.y - before.y)
   h.speed += (moved * rate - h.speed) * 0.5
   // 息。
-  if (h.running)
+  if (swims) {
+    h.breath = Math.max(0, h.breath - swim.cost * (0.7 + bulk) * dt)
+    if (!h.breath && g.tick % 24 === 0) harmHero(g, { harm: 6, how: 'drown', by: 'water' })
+  } else if (h.running)
     h.breath = Math.max(0, h.breath - (6.6 + bulk * 3) * dt * (h.cls === 'hunter' ? 0.85 : 1))
   else if (!h.act)
     h.breath = clamp(
@@ -392,6 +397,8 @@ function bump(g: Game, h: Hero) {
   }
   return hit
 }
+// 足のつかない水に落ちた時は浮き、息の続く間に岸か桟橋へ這い上がる。自分からは入れない。
+const swim = { float: 1.3, from: 1.2, reach: 0.55, pace: 1.6, cost: 5.5 } as const
 // 壁に沿って動かし、足場の高さへ合わせる。段差が大きければ落ちる。
 export function slide(g: Game, h: Hero) {
   const { space } = g
@@ -404,13 +411,14 @@ export function slide(g: Game, h: Hero) {
     if (bump(g, h)) space.push(h, heroR, h.crouch ? 1.1 : 1.7)
     space.push(h, heroR, h.crouch ? 1.1 : 1.7)
     // 深すぎる水と、海へは進めない。
-    const was = space.depth({ ...h, ...old })
+    const was = space.depth({ ...h, ...old }),
+      afloat = was > swim.from
     const deep = (x: number, y: number) => {
       const water = space.water(h.layer, x, y),
         d = water - space.stand(h.layer, x, y, h.z)
       return water !== dry && d > 1.45 && d > was
     }
-    if (deep(h.x, h.y)) {
+    if (!afloat && deep(h.x, h.y)) {
       // 桟橋や岸の縁に沿って滑らせる。
       if (!deep(h.x, old.y)) h.y = old.y
       else if (!deep(old.x, h.y)) h.x = old.x
@@ -423,7 +431,19 @@ export function slide(g: Game, h: Hero) {
       if (was > 0.4) g.hint('deep')
     }
   }
-  const floor = space.stand(h.layer, h.x, h.y, h.z, climbStep)
+  const water = space.water(h.layer, h.x, h.y),
+    wading = h.vz === 0 && water - h.z > 0.1 && space.depth(h) > swim.from * 0.4,
+    bed = space.stand(h.layer, h.x, h.y, h.z, climbStep)
+  let floor = bed
+  if (water !== dry && water - bed > 1.45) {
+    // 縁に手が届けば、体を引き上げる。
+    const edge = wading ? space.stand(h.layer, h.x, h.y, water + swim.reach, 0) : bed
+    floor = edge > bed && edge > water - 0.2 ? edge : water - swim.float
+    if (wading && floor > h.z) {
+      h.z += Math.min(floor - h.z, 0.07)
+      return
+    }
+  }
   if (h.vz === 0 && floor > h.z - 0.62) {
     h.z += clamp(floor - h.z, -0.22, 0.26)
     return
@@ -431,7 +451,10 @@ export function slide(g: Game, h: Hero) {
   // 落下。
   h.vz -= 9.8 * dt
   h.z += h.vz * dt
-  const land = space.stand(h.layer, h.x, h.y, h.z - h.vz * dt, 0.1)
+  const land = Math.max(
+    space.stand(h.layer, h.x, h.y, h.z - h.vz * dt, 0.1),
+    water !== dry && water - bed > 1.45 ? water - swim.float : -99,
+  )
   if (h.z <= land) {
     const drop = (h.vz * h.vz) / 19.6
     h.z = land

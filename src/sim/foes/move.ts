@@ -11,12 +11,18 @@ import { rate, type Foe } from '../state.ts'
 
 // 敵の足。経路をたどり、戸を破り、窓と梯子を越える。
 const dt = 1 / rate
-export const wants = (d: FoeDef): Want => ({
+// 泳ぐ者は、追う時だけ水面へ浮かび上がる。
+export const buoy = (f: Foe, d: FoeDef) =>
+  d.float !== undefined && f.dead === undefined && (d.size === 'boss' || f.mind === 'chase')
+    ? d.float
+    : undefined
+export const wants = (d: FoeDef, float?: number): Want => ({
   r: d.r,
   tall: Math.min(d.tall, 2),
   climb: !!d.climb,
   vault: d.size === 'human' || d.size === 'beast',
   swim: !!d.swim,
+  ...(float === undefined ? {} : { float }),
   drop: d.drop ?? 1.2,
   ...(d.break ? { break: 60 / d.break } : {}),
   most: 2600,
@@ -32,7 +38,7 @@ export function route(g: Game, f: Foe, d: FoeDef, to: Pos) {
   if (g.router.spent >= quota) return !!f.path
   f.goal = { layer: to.layer, x: to.x, y: to.y, z: to.z }
   f.plan = g.tick + 40 + (f.seed % 17)
-  const path = g.router.find(f, to, wants(d))
+  const path = g.router.find(f, to, wants(d, buoy(f, d)))
   if (path) f.path = path
   else {
     delete f.path
@@ -59,19 +65,21 @@ export function lurch(g: Game, f: Foe, speed: number) {
 export type Go = { speed: number; run?: boolean; face?: number; direct?: boolean; stop?: number }
 // 目的地へ向かう。着いたら true。
 export function go(g: Game, f: Foe, d: FoeDef, to: Pos, o: Go): boolean {
-  const stop = o.stop ?? 0.4
-  if (f.layer === to.layer && dist(f, to) < stop && Math.abs(f.z - to.z) < 1.3) {
+  const stop = o.stop ?? 0.4,
+    float = buoy(f, d),
+    swims = float !== undefined && g.space.depth(f) > 0.8
+  if (f.layer === to.layer && dist(f, to) < stop && Math.abs(f.z - to.z) < (swims ? 2.6 : 1.3)) {
     halt(f)
     return true
   }
   let next: { x: number; y: number; z: number } = to
   const straight =
     f.layer === to.layer &&
-    Math.abs(f.z - to.z) < 0.9 &&
+    Math.abs(f.z - to.z) < (swims ? 2.6 : 0.9) &&
     dist(f, to) < 22 &&
     (o.direct ||
       ((g.tick + f.seed) % 6 !== 0 && f.form['clear'] === 1) ||
-      g.router.clear(f.layer, f, to, wants(d)))
+      g.router.clear(f.layer, f, to, wants(d, float)))
   if (straight) f.form['clear'] = 1
   else delete f.form['clear']
   if (!straight) {
@@ -226,7 +234,15 @@ export function settle(g: Game, f: Foe, d: FoeDef) {
       }
     }
   }
-  const floor = space.stand(f.layer, f.x, f.y, f.z)
+  let floor = space.stand(f.layer, f.x, f.y, f.z)
+  const water = d.float === undefined ? dry : space.water(f.layer, f.x, f.y)
+  if (water !== dry && water - floor > 0.8 && f.vz === 0) {
+    // 水の中では、ゆっくり浮き沈みする。
+    const float = buoy(f, d)
+    if (float !== undefined) floor = Math.max(floor, water - float)
+    f.z += clamp(floor - f.z, -0.04, 0.05)
+    return bumped
+  }
   if (f.vz === 0 && floor > f.z - 0.62) f.z += clamp(floor - f.z, -0.2, 0.26)
   else {
     f.vz -= 9.8 * dt

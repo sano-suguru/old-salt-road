@@ -11,6 +11,8 @@ const half = Math.PI / 2
 
 // 土手と水門の上の道は z=1.2、幅 1.5 m（y=±0.75）。端 x=±2.5 でつなぐ。
 const bank = 1.2
+// 水門の柱と扉が下りる深さ。
+const root = -2.5
 export function dyke(): Part {
   const block = solid(0.52, 0.4, 0.34, 4)
   const form: Shape = (x, y, z) => {
@@ -117,7 +119,7 @@ export function dykeStep(): Part {
   )
 }
 function gatework(open: boolean): Part {
-  const lift = open ? 1.95 : 0,
+  const lift = open ? 2.2 : 0,
     d = {
       x0: -1.35,
       x1: 1.35,
@@ -132,7 +134,7 @@ function gatework(open: boolean): Part {
   const face = -0.42
   const leaf: Shape = (x, y, z0) => {
     const zz = z0 - lift,
-      flat = box(x, y - face, zz + 0.05, 1.22, 0.07, 1.15)
+      flat = box(x, y - face, zz + 0.62, 1.22, 0.07, 1.82)
     if (flat > 0.5) {
       put(flat - 0.1, stuff.plank)
       return
@@ -147,8 +149,8 @@ function gatework(open: boolean): Part {
       0.15 + 0.5 * chance(n, 4, 4),
     )
     for (const q of [-0.85, 0.85])
-      put(box(x - q, y - face, zz + 0.05, 0.09, 0.12, 1.2), stuff.timber, zz, x, 0.5)
-    for (const q of [-0.6, 0.55])
+      put(box(x - q, y - face, zz + 0.62, 0.09, 0.12, 1.87), stuff.timber, zz, x, 0.5)
+    for (const q of [-1.9, -0.7, 0.55])
       put(box(x, y - face, zz - q, 1.2, 0.1, 0.05), stuff.iron, 0, 0, 0.5)
   }
   const chainAt = (x: number): Shape => {
@@ -208,7 +210,7 @@ function gatework(open: boolean): Part {
       Math.max(s * 1.3, s * 2.5),
       -1.05,
       0.95,
-      -1.2,
+      root,
       bank - 0.02,
       8 + s,
       0.38,
@@ -217,25 +219,25 @@ function gatework(open: boolean): Part {
     ),
     floors: [{ x: s * 1.9, y: 0.05, w: 1.2, d: 1.9, z: bank, stuff: 'stone' }],
     solids: [
-      { x: s * 1.9, y: -0.05, w: 1.2, d: 2, z0: -1.2, z1: bank, stuff: 'stone', look: false },
+      { x: s * 1.9, y: -0.05, w: 1.2, d: 2, z0: root, z1: bank, stuff: 'stone', look: false },
     ],
   })
   return build(
-    [-2.65, -1.4, -1.2],
+    [-2.65, -1.4, root],
     [2.65, 1.3, 4.35],
     [
       cheek(1),
       cheek(-1),
       {
         form: join(
-          within([-1.4, -0.7, lift - 1.3], [1.4, -0.1, lift + 1.3], leaf),
+          within([-1.4, -0.7, lift - 2.6], [1.4, -0.1, lift + 1.3], leaf),
           deck(d),
           chainAt(-0.85),
           chainAt(0.85),
           within([-2, -1.3, 2.7], [2, 0.5, 4.3], drum),
           poles([
-            { a: [-1.36, face, -1.2], b: [-1.38, face, 3.95], r: 0.15, t: 0.14 },
-            { a: [1.36, face, -1.2], b: [1.36, face, 3.9], r: 0.15, t: 0.14 },
+            { a: [-1.36, face, root], b: [-1.38, face, 3.95], r: 0.15, t: 0.14 },
+            { a: [1.36, face, root], b: [1.36, face, 3.9], r: 0.15, t: 0.14 },
             { a: [-1.75, face, 3.82], b: [1.7, face, 3.8], r: 0.13 },
             { a: [-1.4, 0.75, bank], b: [-1.38, face + 0.1, 3.1], r: 0.085 },
             { a: [1.42, 0.75, bank], b: [1.38, face + 0.1, 3.1], r: 0.085 },
@@ -247,19 +249,19 @@ function gatework(open: boolean): Part {
             { p: [1.36, face, 3.62], r: 0.16, h: 0.2 },
           ]),
           weeds([
-            [-0.4, face + 0.12, lift - 0.5, 0.6],
-            [0.3, face - 0.12, lift - 0.6, 0.55],
+            [-0.4, face + 0.12, lift - 1.7, 0.6],
+            [0.3, face - 0.12, lift - 1.8, 0.55],
           ]),
         ),
         floors: [floorOf(d)],
         solids: [
-          { x: 0, y: face, w: 2.5, d: 0.2, z0: lift - 1.2, z1: lift + 1.1, stuff: 'wood' },
+          { x: 0, y: face, w: 2.5, d: 0.2, z0: lift + root, z1: lift + 1.1, stuff: 'wood' },
           ...[-1.37, 1.37].map((x): Solid => ({
             x,
             y: face,
             w: 0.3,
             d: 0.3,
-            z0: -1.2,
+            z0: root,
             z1: 3.9,
             stuff: 'wood',
             look: false,

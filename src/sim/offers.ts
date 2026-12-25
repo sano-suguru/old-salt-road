@@ -814,12 +814,7 @@ export function deed(g: Game, p: Post) {
   for (const [id, n] of d.need ?? []) if (!take(state.hero.bag, id, n)) return
   state.flags[`used/${p.id}`] = 1
   for (const [k, v] of Object.entries(d.sets ?? {})) g.set(k, v)
-  for (const [k, v] of Object.entries(d.level ?? {})) {
-    g.state.levels[k] = v
-    g.site.survey.land.levels[k] = v
-    g.space.version++
-    g.space.version++
-  }
+  for (const [k, v] of Object.entries(d.level ?? {})) g.flood(k, v)
   for (const s of d.gives ?? []) {
     const [id, n] = s.split('*')
     give(state.hero.bag, stackOf(id!, Number(n ?? 1), state.time))

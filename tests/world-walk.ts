@@ -6,7 +6,7 @@ import { Space } from '../src/world/space.ts'
 
 // 飛ぶ敵と水の中の敵は、歩いて行けない所にいてよい。
 const aloft = new Set(['harpy', 'wyvern', 'gargoyle', 'crow', 'flies'])
-const wet = new Set(['drowned', 'kelpie', 'leech'])
+const wet = new Set(['drowned', 'sunken', 'kelpie', 'leech'])
 const lines = roads.map((r) => curved(r.path, 4))
 type Aim = Pos & { id: string; near?: number }
 // 置き場、使う所、出入口、敵のうち、歩いて行けない物の名を集める。
@@ -22,7 +22,12 @@ export function unreached(site: Site, flags: readonly string[], region?: string)
       { ...p.a, id: `${p.id}/a`, when: p.when },
       { ...p.b, id: `${p.id}/b`, when: p.when },
     ]),
-  ].filter((a) => site.shown(a) && (!region || a.id.split('/')[1] === region))
+  ]
+    // 舟だけで寄れる置き場は、地域の試験で別に確かめる。
+    .filter(
+      (a) =>
+        !a.id.includes('/afloat/') && site.shown(a) && (!region || a.id.split('/')[1] === region),
+    )
   const from = (a: Aim): Pos | undefined => {
     if (a.layer) {
       const ends = site.passages.flatMap((p) => (site.shown(p) ? [p.a, p.b] : []))
@@ -33,7 +38,11 @@ export function unreached(site: Site, flags: readonly string[], region?: string)
     for (const line of lines)
       for (const p of line) {
         const d = Math.hypot(p.x - a.x, p.y - a.y)
-        if (d < best && space.stand(0, p.x, p.y, 99) < space.ground(0, p.x, p.y) + 0.3) {
+        if (
+          d < best &&
+          site.survey.land.depth(p.x, p.y) < 0.5 &&
+          space.stand(0, p.x, p.y, 99) < space.ground(0, p.x, p.y) + 0.3
+        ) {
           best = d
           pick = p
         }

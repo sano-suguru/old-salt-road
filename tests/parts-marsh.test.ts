@@ -26,9 +26,9 @@ describe('沼の建物', () => {
   })
   test('水から出た屋根は、軒の台から棟の両端まで歩ける', () => {
     for (const [name, x, y, long] of [
-      ['roofSunkenA', -1.9, 3.5, 3.3],
-      ['roofSunkenB', 0.9, 3.4, 2.5],
-      ['roofSunkenC', -1.6, -3.4, 3.1],
+      ['drownedA', -1.9, 3.5, 3.3],
+      ['drownedB', 0.9, 3.4, 2.5],
+      ['drownedC', -1.6, -3.4, 3.1],
     ] as const) {
       const floors = marsh[name]!.floors!,
         ledge = floors.find((f) => Math.hypot(f.x - x, f.y - y) < 0.4)!,
@@ -38,6 +38,19 @@ describe('沼の建物', () => {
       expect(near(spots, end(1), 0.4), `${name} 右`).toBe(true)
       expect(near(spots, end(-1), 0.4), `${name} 左`).toBe(true)
       expect(ridge.z).toBeGreaterThan(2.5)
+    }
+  })
+  test('沈んだ家は、水が引くと戸口から部屋の中まで歩ける', () => {
+    for (const name of ['drownedA', 'drownedB', 'drownedC']) {
+      const part = marsh[name]!,
+        doors = part.gaps!.filter((g) => g.kind === 'door' && g.fit !== 'inner' && g.z < 1)
+      expect(doors.length, name).toBeGreaterThan(0)
+      for (const d of doors) {
+        const from = { x: d.x + Math.cos(d.turn) * 1.2, y: d.y + Math.sin(d.turn) * 1.2, z: 0 },
+          spots = reach(stage(name), from)
+        for (const r of part.rooms!)
+          expect(near(spots, { x: r.x, y: r.y, z: r.z }, 0.6), `${name} ${r.name}`).toBe(true)
+      }
     }
   })
   test('桟橋、土手、水門は端から端まで通れ、壊れた桟橋は通れない', () => {

@@ -339,7 +339,8 @@ export class Furnisher {
       if (!apart(way, b, 0)) return false
     }
     for (const f of part.floors ?? []) {
-      if (!f.rise) continue
+      // 傾いた床は階段と分け、家具を置けるようにする。
+      if (!f.rise || Math.abs(f.rise) < 1) continue
       const low = f.z - Math.abs(f.rise) / 2,
         high = f.z + Math.abs(f.rise) / 2
       if (base < low - 0.7 || base > high + 0.7) continue

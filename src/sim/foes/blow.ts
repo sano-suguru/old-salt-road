@@ -56,7 +56,10 @@ export function tryBlow(g: Game, f: Foe, d: FoeDef, v: View, names?: readonly st
     if (d.size === 'human' && others.length >= crowd) return false
   }
   const s = Math.max(0, dist(f, t) - t.r)
-  if (Math.abs(t.z - f.z) > (d.size === 'large' || d.size === 'boss' ? 2.6 : 1.1)) return false
+  // 水面まで浮いた者は、桟橋の上の足首にも手が届く。
+  const high =
+    d.size === 'large' || d.size === 'boss' ? 2.6 : d.float && g.space.depth(f) > 0.8 ? 1.9 : 1.1
+  if (Math.abs(t.z - f.z) > high) return false
   const off = Math.abs(wrap(toward(f, t) - f.facing))
   const list = d.blows.filter(
     (b) =>

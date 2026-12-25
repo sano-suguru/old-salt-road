@@ -31,6 +31,7 @@ export const plain = (o: Ground = {}) =>
   new Site(1, {
     land: {
       levels: {},
+      refill: () => {},
       height: o.height ?? (() => 0),
       water: (x: number, y: number) => o.water?.(x, y) ?? dry,
       soil: () => soil[o.soil ?? 'earth'],
