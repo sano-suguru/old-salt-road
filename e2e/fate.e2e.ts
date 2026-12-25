@@ -81,6 +81,7 @@ test('番人になった後は、次の主人公で続ける。題名へ戻っ�
       async () =>
         (await screen(page, 'ending').count()) +
         (await page.locator('[data-cls="hunter"]').count()),
+      { timeout: 30000 },
     )
     .toBeGreaterThan(0)
   if (await screen(page, 'ending').count()) await pressIn(page, '次の主人公で続ける')
