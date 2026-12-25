@@ -40,7 +40,15 @@ export type CavePlan = {
   galleries: readonly Gallery[]
   // 床に重ねる材。
   patches?: readonly { x: number; y: number; r: number; what: Soil }[]
-  water?: readonly { x: number; y: number; r: number; level: number; name?: string }[]
+  // deep を付けると、水面は床に沿って傾き、その深さで流れる。
+  water?: readonly {
+    x: number
+    y: number
+    r: number
+    level: number
+    deep?: number
+    name?: string
+  }[]
 }
 type Leg = Gallery & { points: Spot[]; along: number[]; long: number }
 export class Cave implements Hole {
@@ -147,25 +155,22 @@ export class Cave implements Hole {
     return f
   }
   private deep(x: number, y: number) {
-    let near = 1e9,
+    // 近い空洞ほど強く寄せて、なだらかにつなぐ。段があると、岩の中に切り口の筋が見える。
+    let sum = 0,
       z = 0
-    for (const c of this.plan.chambers) {
-      const d = Math.hypot(x - c.x, y - c.y) - Math.max(c.w, c.d) / 2
-      if (d < near) {
-        near = d
-        z = c.z
-      }
+    const add = (d: number, height: number) => {
+      const w = Math.max(d, 0.3) ** -4
+      sum += w
+      z += height * w
     }
+    for (const c of this.plan.chambers)
+      add(Math.hypot(x - c.x, y - c.y) - Math.max(c.w, c.d) / 2, c.z)
     for (const l of this.legs)
       for (let i = 0; i < l.points.length; i += 2) {
-        const p = l.points[i]!,
-          d = Math.hypot(x - p.x, y - p.y)
-        if (d < near) {
-          near = d
-          z = mix(l.z0, l.z1, l.along[i]! / l.long)
-        }
+        const p = l.points[i]!
+        add(Math.hypot(x - p.x, y - p.y) - l.wide / 2, mix(l.z0, l.z1, l.along[i]! / l.long))
       }
-    return z
+    return z / sum
   }
   open = (x: number, y: number) => this.probe(x, y).d
   height = (x: number, y: number) => this.probe(x, y).z
@@ -179,7 +184,9 @@ export class Cave implements Hole {
   water(x: number, y: number, levels: Readonly<Record<string, number>>) {
     for (const p of this.plan.water ?? [])
       if (Math.hypot(x - p.x, y - p.y) < p.r)
-        return (p.name ? levels[p.name] : undefined) ?? p.level
+        return p.deep
+          ? this.height(x, y) + p.deep
+          : ((p.name ? levels[p.name] : undefined) ?? p.level)
     return -99
   }
   paint = (x: number, y: number, w: Float32Array) => {

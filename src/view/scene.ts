@@ -336,14 +336,14 @@ export class Scene {
 
     // 画面の中心。
     const chased = g.active.some((f) => f.mind === 'chase' && f.dead === undefined)
-    const wide =
-      !chased &&
-      !indoors &&
-      !under &&
-      site.zones.some(
-        (z) => z.wide && z.layer === eye.layer && Math.hypot(z.x - h.x, z.y - h.y) < z.r,
-      )
-    const scale = this.eye.scale(indoors || (under && !chased), wide)
+    const vast = site.zones.some(
+      (z) => z.wide && z.layer === eye.layer && Math.hypot(z.x - h.x, z.y - h.y) < z.r,
+    )
+    // 地下の広間では、天井の高い物が入るように引く。
+    const scale = this.eye.scale(
+      indoors || (under && !chased && !vast),
+      vast && !chased && !indoors,
+    )
     this.eye.follow(
       h,
       hero.dead !== undefined ? { x: 0, y: 0 } : leanOf(h.facing, hero.running ? 1 : 0.7, scale),
@@ -395,6 +395,7 @@ export class Scene {
       sight: this.sight,
       air: this.air,
       beat,
+      ripple: this.effects.ripple,
       gore: o.gore,
       plain: o.light,
       mood: [
