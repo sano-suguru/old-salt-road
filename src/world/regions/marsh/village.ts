@@ -38,9 +38,9 @@ function roofs(s: Site) {
   const west = s.house('drownedB', '網元の家', 745.9, 576, { z: bed }),
     middle = s.house('drownedA', '樽屋の家', 762.35, 569, { z: bed, turn: quarter }),
     slate = s.house('drownedC', '石積みの家', 762.35, 556.5, { z: bed + 0.15, turn: -quarter }),
-    east = s.house('drownedB', '東の家', 773.2, 545, { z: bed + 0.2 }),
-    alone = s.house('drownedA', '離れた家', 774.2, 571.8, { z: bed, turn: 0.12 }),
-    north = s.house('drownedB', '北の家', 745, 553.8, { z: bed, turn: 0.3 })
+    east = s.house('drownedE', '東の家', 773.2, 545, { z: bed + 0.2 }),
+    alone = s.house('drownedD', '離れた家', 774.2, 571.8, { z: bed, turn: 0.12 }),
+    north = s.house('drownedF', '北の家', 745, 553.8, { z: bed, turn: 0.3 })
   piers(s, 737, 580.7, 6)
   things(s, [
     ['pierCorner', 756.5, 580.7, 0, { z: quay }],

@@ -116,14 +116,17 @@ describe('都の建物', () => {
 
 // 離れた床へ、part の外から歩いて届くか。
 const climbs: readonly (readonly [string, readonly (readonly [number, number, number])[]])[] = [
-  [
-    'cityF',
-    [
-      [0, 1.6, 5.64],
-      [4.6, 0.6, 5.64],
-      [-4.6, 1.4, 5.64],
-    ],
-  ],
+  ...['cityF', 'cityK', 'cityL'].map(
+    (name) =>
+      [
+        name,
+        [
+          [0, 1.6, 5.64],
+          [4.6, 0.6, 5.64],
+          [-4.6, 1.4, 5.64],
+        ],
+      ] as const,
+  ),
   [
     'cityI',
     [

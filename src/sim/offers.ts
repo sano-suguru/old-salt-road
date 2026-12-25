@@ -378,7 +378,7 @@ const plotOf = (g: Game, p: Post) =>
     grown: Number(p.data?.['grown'] ?? 0),
     water: 0.5,
   }
-const tilled = (g: Game, p: Post) => (g.state.plots[p.id] = plotOf(g, p))
+export const tilled = (g: Game, p: Post) => (g.state.plots[p.id] = plotOf(g, p))
 function postOffers(g: Game, p: Post, out: Offer[]) {
   const { state } = g,
     h = state.hero,
@@ -788,7 +788,7 @@ function usePost(g: Game, act: string, target: string, data?: string) {
       if (!v.crop) return
       const [id, n] = cropYield[v.crop]
       give(h.bag, stackOf(id, n, state.time))
-      give(h.bag, stackOf('seeds'))
+      give(h.bag, stackOf('seeds', 1 + g.random('crop').int(2)))
       v.crop = ''
       v.grown = 0
       g.sound('dig', h, 4, { by: 'hero' })
@@ -798,7 +798,10 @@ function usePost(g: Game, act: string, target: string, data?: string) {
       const gives = p.data?.['gives'],
         ids = isTexts(gives) ? gives : ['herb']
       const r = g.random('gather')
-      for (const id of ids) give(h.bag, stackOf(id, 1 + r.int(2), state.time))
+      for (const s of ids) {
+        const [id, n] = s.split('*')
+        give(h.bag, stackOf(id!, n ? Number(n) : 1 + r.int(2), state.time))
+      }
       state.flags[`used/${p.id}`] = state.time + Number(p.data?.['back'] ?? 60)
       g.sound('cloth', h, 2, { by: 'hero' })
       return

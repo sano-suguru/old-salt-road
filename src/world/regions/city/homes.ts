@@ -203,7 +203,7 @@ function north(s: Site) {
       ['crate', {}],
     ],
   })
-  const draper = lot(s, 'cityF', '織物問屋', 961, 347.6, 90, { look: 'fortress' })
+  const draper = lot(s, 'cityK', '織物問屋', 961, 347.6, 90, { look: 'fortress' })
   dwell(s, 'draper', draper, {
     厨房: ['hearth', ['cupboard', {}]],
     客間: [
@@ -214,7 +214,7 @@ function north(s: Site) {
     ],
     織物の部屋: ['loom', ['shelf', { fixed: ['cloth*3', 'needle'] }]],
   })
-  const priest = lot(s, 'cityF', '司祭の家', 975.4, 346.8, 90, { look: 'plain' })
+  const priest = lot(s, 'cityL', '司祭の家', 975.4, 346.8, 90, { look: 'plain' })
   dwell(s, 'priest', priest, {
     厨房: ['stove', ['cupboard', { fixed: ['bread', 'cheese', 'waterskin'] }]],
     客間: [

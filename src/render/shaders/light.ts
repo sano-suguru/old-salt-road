@@ -299,14 +299,14 @@ void main(){
  vec3 past=dull*mix(dim,vec3(.43,.42,.41),day)*(.3+.7*max(n.z,.3+.35*max(0.,-n.x+n.y)))*mix(1.,familiar,mix(.52,.88,day*eye.w))*mix(2.8-1.05*eye.w,mix(4.2,3.,eye.w),day);
  // 昼の屋外では、まだ見ていない先も黒い穴にせず、煤の靄に沈める。
  past+=eye.w*fogColor*mix(.75,1.,day)*(.2+mix(1.4,.3,day)*grey*open)*(1.-familiar);
- // 見えない所を、見えている時より明るくしない。
- float most=mix(.7,.85,day*eye.w)*dot(c,vec3(.35,.5,.15))+.012,mine=dot(past,vec3(.35,.5,.15));
- past*=mix(1.,min(1.,most/max(mine,.001)),day*eye.w);
- // 地下の高い所は、天井の闇に溶かす。灯りの届く所は残す。
- if(cave==1){float up=1.-.94*smoothstep(5.,8.4,tall)*smoothstep(.5,.06,fire);c*=up;past*=up;}
  // 明るい面は色を残したまま頭を抑え、白い布や骨の凹凸を飛ばさない。
  float top=max(c.r,max(c.g,c.b));
  if(top>.62)c*=(.62+.38*(1.-exp(-(top-.62)/.5)))/top;
+ // 見えない所を、見えている時より明るくしない。
+ float most=mix(.7,.85,day*eye.w)*dot(c,vec3(.35,.5,.15))+.012,mine=dot(past,vec3(.35,.5,.15));
+ past*=mix(1.,min(1.,most/max(mine,.001)),day*max(eye.w,open));
+ // 地下の高い所は、天井の闇に溶かす。灯りの届く所は残す。
+ if(cave==1){float up=1.-.94*smoothstep(5.,8.4,tall)*smoothstep(.5,.06,fire);c*=up;past*=up;}
  // 靄の濃さは画面上の遠さで決め、手前の高い屋根だけが霞まないようにする。
  float far=min(r,distance(p.xy-toEye.xy*(max(tall,0.)/toEye.z),eye.xy));
  outputColor=vec4(mix(mix(past,c,view),beyond,eye.w*smoothstep(22.,31.,far)),1.);

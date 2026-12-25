@@ -264,7 +264,7 @@ export function settle(g: Game, f: Foe, d: FoeDef) {
   }
   return bumped
 }
-// 重なった敵どうしを離す。
+// 重なった敵どうしを離す。触れる手前からも緩く間を空け、群れの中の一人ずつを見分けられるようにする。
 export function part(g: Game) {
   const list = g.active
   for (let i = 0; i < list.length; i++) {
@@ -276,11 +276,12 @@ export function part(g: Game) {
       if (b.dead !== undefined || b.aloft || b.layer !== a.layer || b.hidden) continue
       const dx = b.x - a.x,
         dy = b.y - a.y,
-        r = (ra + foeOf(b.kind).r) * 0.92
-      if (Math.abs(dx) > r || Math.abs(dy) > r || Math.abs(a.z - b.z) > 1) continue
+        r = (ra + foeOf(b.kind).r) * 0.92,
+        wide = r * 1.7
+      if (Math.abs(dx) > wide || Math.abs(dy) > wide || Math.abs(a.z - b.z) > 1) continue
       const d = Math.hypot(dx, dy)
-      if (d >= r) continue
-      const k = ((r - d) * 0.3) / (d || 1),
+      if (d >= wide) continue
+      const k = (Math.max(0, r - d) * 0.3 + (wide - d) * 0.05) / (d || 1),
         light = foeOf(b.kind).r / (ra + foeOf(b.kind).r)
       a.x -= dx * k * light
       a.y -= dy * k * light

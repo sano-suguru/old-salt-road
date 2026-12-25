@@ -422,7 +422,7 @@ export const tables: Record<string, Loot> = {
   },
 }
 export const cropYield = {
-  turnip: ['turnip', 4],
-  cabbage: ['cabbage', 2],
+  turnip: ['turnip', 5],
+  cabbage: ['cabbage', 4],
   wheat: ['grain', 5],
 } as const

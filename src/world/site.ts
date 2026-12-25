@@ -607,3 +607,8 @@ export const inBox = (
 }
 export const deckHeight = (d: Deck, x: number, y: number) =>
   d.rise ? d.z + d.rise * clamp(((x - d.x) * d.c + (y - d.y) * d.s) / (2 * d.hw), -0.5, 0.5) : d.z
+// 主人公が現れる所。
+export const landing = (site: Site, use = 'start'): Pos & { turn: number } => {
+  const p = site.posts.find((v) => v.use === use)!
+  return { layer: p.layer, x: p.x, y: p.y, z: p.z, turn: p.turn ?? 0 }
+}
