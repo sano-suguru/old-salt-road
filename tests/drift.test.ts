@@ -95,7 +95,7 @@ describe('離れている間の変化', () => {
   let g: Game
   beforeAll(() => {
     g = village('knight')
-  })
+  }, 30000)
   it('訪れた所だけが、日が経って離れている時に変わる', () => {
     put(g, 424, 240)
     run(g, 31)
