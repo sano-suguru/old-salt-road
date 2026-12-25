@@ -192,7 +192,7 @@ export class Ground {
       i * plot,
       j * plot,
       lo,
-      hi + this.seats.reduce((m, s, n) => (s ? Math.max(m, this.tall[n]!) : m), 0),
+      hi + this.seats.reduce((m, o, n) => (o ? Math.max(m, this.tall[n]!) : m), 0),
     )
   }
   private each(f: (x: number, y: number, at: number) => void) {

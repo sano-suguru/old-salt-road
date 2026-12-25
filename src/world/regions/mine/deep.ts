@@ -120,7 +120,7 @@ export const deep: CavePlan = {
         { x: 1088, y: 488 },
         { x: 1091.6, y: 501 },
       ],
-      wide: 1.5,
+      wide: 1.9,
       z0: -19,
       z1: -9,
       wall: 'rock',
@@ -421,6 +421,8 @@ function spike(s: Site) {
     ['fleshMound', 1070.8, 472.8, 0.4],
     ['corpseHeap', 1061, 479, 0.9],
     ['candles', 1069.8, 483.8, 0],
+    // 古い坑道の口。壁の切れ目だけでは出口に見えない。
+    ['candles', 1076.4, 478.7, 0, { lit: true }],
     ['corpseCloth', 1090.4, 503.6, quarter],
     ['lanternHook', 1092.4, 500.7, 0, { lit: true }],
     ['ladder', 1093.6, 502.2, 0.5],

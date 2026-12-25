@@ -177,6 +177,11 @@ function works(s: Site) {
 }
 function camp(s: Site) {
   things(s, [
+    // 道の曲がりで倒れた荷。庭の南を空けすぎない。
+    ['mineCartTipped', 1005.4, 521.8, 2.4],
+    ['scree', 1003.4, 523, 0.7],
+    ['whetstone', 1008.4, 521, 0.4],
+    ['barrel', 1002, 524.4, 0.2],
     // 札掛けの前。名を呼ばれるのを待つ列ができる。
     ['tagBoard', 994.4, 508.6, 0.1],
     ['bench', 990.4, 511, 0.2],
