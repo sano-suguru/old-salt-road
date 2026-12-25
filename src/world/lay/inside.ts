@@ -99,8 +99,8 @@ export class Furnisher {
     if (!spec) throw Error(`部屋がありません: ${this.id} ${room}`)
     // 並べ方を何度か試し、いちばん多く置けたものを使う。
     const was = this.taken
-    let best: { spots: Spot[]; left: string[]; taken: typeof was } | undefined
-    for (let k = 0; k < 30 && best?.left.length !== 0; k++) {
+    let best: { spots: Spot[]; left: string[]; taken: typeof was; bad: number } | undefined
+    for (let k = 0; k < 60 && best?.bad !== 0; k++) {
       this.taken = [...was]
       const spots: Spot[] = [],
         left: string[] = []
@@ -110,7 +110,9 @@ export class Furnisher {
         if (spot) spots.push(spot)
         else left.push(`${this.id}/${room}/${name}`)
       }
-      if (!best || left.length < best.left.length) best = { spots, left, taken: this.taken }
+      // 戸口と階段と家具の前を行き来できない並べ方は、置けない物があるのと同じに扱う。
+      const bad = left.length + this.cramped(spec, was.length) * 3
+      if (!best || bad < best.bad) best = { spots, left, taken: this.taken, bad }
     }
     this.taken = best!.taken
     this.s.unfit.push(...best!.left)
@@ -263,6 +265,56 @@ export class Furnisher {
     }
     // 角に残る小さな隙間は数えない。
     return total - reached < 8
+  }
+  // 部屋でいちばん広い空きから、届かない戸口、階段、家具の数。
+  private cramped(room: House['rooms'][number], from: number) {
+    const unit = 0.12,
+      base = room.z - this.house.item.z,
+      part = partOf(this.house.item.part),
+      w = Math.floor(room.w / unit),
+      d = Math.floor(room.d / unit),
+      shut: Rect[] = [
+        ...this.taken.filter((t) => Math.abs(t.z - base) < 1),
+        ...(part.solids ?? []).filter((v) => v.z0 < base + 1.2 && v.z1 > base + 0.3 && !v.turn),
+      ]
+    const at = (k: number) => ({
+      x: room.x - room.w / 2 + ((k % w) + 0.5) * unit,
+      y: room.y - room.d / 2 + (Math.floor(k / w) + 0.5) * unit,
+    })
+    const mark = Array.from({ length: w * d }, (_, k): number =>
+      shut.every((t) => apart(t, { ...at(k), w: 0.58, d: 0.58 }, 0)) ? 0 : -1,
+    )
+    let main: number[] = []
+    for (let k = 0; k < mark.length; k++) {
+      if (mark[k]) continue
+      const area = [k]
+      mark[k] = 1
+      for (const n of area)
+        for (const [to, ok] of [
+          [n + 1, n % w < w - 1],
+          [n - 1, n % w > 0],
+          [n + w, true],
+          [n - w, true],
+        ] as const)
+          if (ok && mark[to] === 0) {
+            mark[to] = 1
+            area.push(to)
+          }
+      if (area.length > main.length) main = area
+    }
+    const spots = main.map(at),
+      near = (b: Rect, gap: number) => spots.some((p) => !apart(b, { ...p, w: 0, d: 0 }, gap))
+    const inner = (x: number, y: number) =>
+      Math.abs(x - room.x) < room.w / 2 + 0.3 && Math.abs(y - room.y) < room.d / 2 + 0.3
+    let bad = 0
+    for (const g of part.gaps ?? [])
+      if (g.kind !== 'window' && Math.abs(g.z - base) < 0.6 && inner(g.x, g.y))
+        if (!near({ x: g.x, y: g.y, w: 0.3, d: 0.3 }, 0.5)) bad++
+    for (const c of part.climbs ?? [])
+      if (inner(c.x, c.y) && (Math.abs(c.z0 - base) < 0.6 || Math.abs(c.z1 - base) < 0.6))
+        if (!near({ x: c.x, y: c.y, w: 0.3, d: 0.3 }, 0.7)) bad++
+    for (const t of this.taken.slice(from)) if (!near(t, 0.55)) bad++
+    return bad
   }
   // 建物から見た向き。
   private quarter = (n: Nook) => n.turn - this.house.item.turn
