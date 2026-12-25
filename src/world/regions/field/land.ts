@@ -98,10 +98,12 @@ export const land: Op[] = [
   ...craters.map(([x, y, r]) => ground.patch(x, y, r * 0.9, 'mud', 2.6, 1.6)),
   ...Object.values(trenches).map((t) => ground.strip(t, 1.3, 'mud', 2.6, 0.7)),
   // 白い岩の丘。裾は岩、頂は磨いた骨のように白い。
-  ground.patch(578, 797, 40, 'rock', 1.3, 9, 0.8),
-  ground.patch(584, 804, 17, 'bone', 1.5, 9),
-  ground.patch(566, 815, 7, 'bone', 1.7, 5),
-  ground.patch(590, 826, 9, 'bone', 1.7, 6, 0.6),
-  ground.patch(577, 803, 5, 'ash', 1.7, 4),
-  ground.patch(585, 800, 4, 'gore', 2.3, 2.4),
+  // 材の重みが近いと細かいまだらになるので、面ごとに差をつける。
+  ground.patch(578, 797, 40, 'rock', 2.2, 9, 0.8),
+  ground.patch(585, 804, 10, 'bone', 5, 5, 0.8),
+  ground.patch(566, 815, 5, 'bone', 4.6, 3, 0.6),
+  ground.patch(591, 825, 6, 'bone', 4.6, 3.4, 0.55),
+  ground.patch(576, 800, 4, 'ash', 4.4, 3),
+  ground.patch(585, 800.6, 3.6, 'gore', 9, 2.4, 0.8),
+  ground.strip(p([585, 802], [583, 806], [578, 810], [574, 815]), 0.7, 'gore', 9, 0.7),
 ]
