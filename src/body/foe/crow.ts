@@ -6,12 +6,12 @@ import { ball, carved, join, limb, mottle, within, type Ink } from '../core/scul
 import type { Volumes } from '../core/volume.ts'
 import type { Drawn } from '../motion/human.ts'
 import type { Subject } from '../subject.ts'
-import { living, standing, type Nature } from './beast-life.ts'
-import { drift, every, nudge, posed, type Stance } from './beast-pose.ts'
-import { homes, pinned, spots, type Parts, type Rig } from './beast-rig.ts'
-import { hull, legParts, part } from './beast-shape.ts'
-import { birdWing, fanned, furled, plume, wingbeat } from './wing-bird.ts'
-import { feathered, laid, unfold, wide } from './wing-rig.ts'
+import { living, standing, type Nature } from './beast/life.ts'
+import { drift, every, nudge, posed, type Stance } from './beast/pose.ts'
+import { homes, pinned, spots, type Parts, type Rig } from './beast/rig.ts'
+import { hull, legParts, part } from './beast/shape.ts'
+import { birdWing, fanned, furled, plume, wingbeat } from './wing/bird.ts'
+import { feathered, laid, unfold, wide } from './wing/rig.ts'
 
 // 烏。寸法は倍で彫る。
 const unit = 1 / 36

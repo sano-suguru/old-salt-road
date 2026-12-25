@@ -5,12 +5,12 @@ import type { Vec } from '../core/rig.ts'
 import type { Dress, Volumes } from '../core/volume.ts'
 import type { Drawn } from '../motion/human.ts'
 import type { Subject } from '../subject.ts'
-import { living, standing, type Mood, type Nature } from './beast-life.ts'
-import { drift, every, nudge, posed, struck, type Stance } from './beast-pose.ts'
-import { dangle, pinned, spots } from './beast-rig.ts'
-import { wingbeat } from './wing-bird.ts'
-import { feathered, laid, unfold, wide } from './wing-rig.ts'
-import { folded, parts, rig, strands, wing } from './beast-harpy.ts'
+import { living, standing, type Mood, type Nature } from './beast/life.ts'
+import { drift, every, nudge, posed, struck, type Stance } from './beast/pose.ts'
+import { dangle, pinned, spots } from './beast/rig.ts'
+import { wingbeat } from './wing/bird.ts'
+import { feathered, laid, unfold, wide } from './wing/rig.ts'
+import { folded, parts, rig, strands, wing } from './beast/harpy.ts'
 
 const stand = standing(rig, [-0.72, 0, 0], [-0.5, 0, 0], [0.12, 0, 0], [0.62, 0, 0], {
   turn: [-0.62, 0, 0],

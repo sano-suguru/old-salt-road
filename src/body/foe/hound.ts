@@ -4,10 +4,10 @@ import type { Puppet } from '../core/puppet.ts'
 import type { Dress, Volumes } from '../core/volume.ts'
 import type { Drawn } from '../motion/human.ts'
 import type { Subject } from '../subject.ts'
-import { living, standing, type Mood, type Nature } from './beast-life.ts'
-import { every, nudge, posed, struck, type Stance } from './beast-pose.ts'
-import { cord, dangle, spots } from './beast-rig.ts'
-import { coats, end, flap, houndRig, kitOf, rope } from './beast-hound.ts'
+import { living, standing, type Mood, type Nature } from './beast/life.ts'
+import { every, nudge, posed, struck, type Stance } from './beast/pose.ts'
+import { cord, dangle, spots } from './beast/rig.ts'
+import { coats, end, flap, houndRig, kitOf, rope } from './beast/hound.ts'
 
 const stand = standing(houndRig, [-0.42, 0, 0], [-0.3, 0, 0], [0.32, 0, 0], [0.75, 0, -0.12], {
   turn: [0.06, 0, 0],

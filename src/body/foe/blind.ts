@@ -8,9 +8,9 @@ import { base, shiver, tread, twitch, type Drive } from '../dead/gait.ts'
 import { husk, type Posed } from '../dead/risen.ts'
 import type { Drawn } from '../motion/human.ts'
 import type { Act, Subject } from '../subject.ts'
-import { chainLinks } from './people-arms.ts'
-import { held, phases, strike } from './people-move.ts'
-import { scale, build, dress, rock, beam } from './people-blind-carve.ts'
+import { chainLinks } from './people/arms.ts'
+import { held, phases, strike } from './people/move.ts'
+import { scale, build, dress, rock, beam } from './people/blind-carve.ts'
 
 // 倒れた支柱と岩の下で、頭と腕だけがもがく。
 function pinnedPose(d: Drive): Posed {

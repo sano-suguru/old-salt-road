@@ -11,7 +11,7 @@ import { bone as ivory, dull, hot, rag, skin, tint, trim, warm } from '../dead/r
 import type { Drawn } from '../motion/human.ts'
 import { stride } from '../motion/step.ts'
 import type { Subject } from '../subject.ts'
-import { phases } from './people-move.ts'
+import { phases } from './people/move.ts'
 
 // 這う手。前腕の途中で断たれた手が、指を脚にして走る。
 // 小さく映っても指の並びが読めるよう、実際の手より大きくする。

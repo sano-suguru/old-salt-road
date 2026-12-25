@@ -12,11 +12,11 @@ import { bone, cloth, dull, pale, pit, rag, tint, trim } from '../dead/rot.ts'
 import { hung, strip } from '../dead/strips.ts'
 import type { Drawn } from '../motion/human.ts'
 import type { Subject } from '../subject.ts'
-import { bodied, framed, mitt, shaft, soleOf } from './people-body.ts'
-import { skullPiece } from './people-head.ts'
-import { phases } from './people-move.ts'
-import { walk, acts } from './people-headless-move.ts'
-import { unit, hank, type Mood, face, severedHead } from './people-headless-head.ts'
+import { bodied, framed, mitt, shaft, soleOf } from './people/body.ts'
+import { skullPiece } from './people/head.ts'
+import { phases } from './people/move.ts'
+import { walk, acts } from './people/headless-move.ts'
+import { unit, hank, type Mood, face, severedHead } from './people/headless-head.ts'
 
 const body = join(
   0.045,

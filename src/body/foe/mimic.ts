@@ -20,10 +20,10 @@ import type { Body } from '../index.ts'
 import type { Row } from '../motion/curve.ts'
 import type { Drawn } from '../motion/human.ts'
 import type { Subject } from '../subject.ts'
-import { dressed, pulsing, struck } from './giant-brute.ts'
-import { chin, lips, tress } from './giant-mimic.ts'
-import { phased, rung } from './giant-pose.ts'
-import { both, memory, planted, tread, type Foot } from './giant-step.ts'
+import { dressed, pulsing, struck } from './giant/brute.ts'
+import { chin, lips, tress } from './giant/mimic.ts'
+import { phased, rung } from './giant/pose.ts'
+import { both, memory, planted, tread, type Foot } from './giant/step.ts'
 
 // 声を真似るもの。髪の束を柱のように突いて立ち、冠から多くの口を吊る。
 // 髪を切られるほど（form.hair が減るほど）低く下がり、奥の喉が見える。

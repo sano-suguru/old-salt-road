@@ -7,11 +7,11 @@ import { ball, carved, join, limb, mottle, swell, within, type Ink } from '../co
 import type { Volumes } from '../core/volume.ts'
 import type { Drawn } from '../motion/human.ts'
 import type { Subject } from '../subject.ts'
-import { living, standing, type Mood, type Nature } from './beast-life.ts'
-import { drift, nudge, posed, struck, type Stance } from './beast-pose.ts'
-import { dangle, homes, spots, type Parts, type Rig } from './beast-rig.ts'
-import { both, coat, hull, part } from './beast-shape.ts'
-import { houndLegs, houndRig, houndTrunk, rope } from './beast-hound.ts'
+import { living, standing, type Mood, type Nature } from './beast/life.ts'
+import { drift, nudge, posed, struck, type Stance } from './beast/pose.ts'
+import { dangle, homes, spots, type Parts, type Rig } from './beast/rig.ts'
+import { both, coat, hull, part } from './beast/shape.ts'
+import { houndLegs, houndRig, houndTrunk, rope } from './beast/hound.ts'
 import { houndMoves } from './hound.ts'
 
 // 村に残された、生きた番犬。白い胸と脚、立った耳、巻いた尾で、痩せた猟犬と分ける。

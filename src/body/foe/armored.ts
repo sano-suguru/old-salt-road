@@ -21,10 +21,10 @@ import { cloth, dull, hot, pale, pit, rag, skin, tint, warm } from '../dead/rot.
 import { hung, strip } from '../dead/strips.ts'
 import type { Drawn } from '../motion/human.ts'
 import type { Subject } from '../subject.ts'
-import { pavise, pike } from './people-arms.ts'
-import { bodied, framed, mitt, shaft } from './people-body.ts'
-import { above, gripped, letGo } from './people-move.ts'
-import { march, acts } from './people-armored-move.ts'
+import { pavise, pike } from './people/arms.ts'
+import { bodied, framed, mitt, shaft } from './people/body.ts'
+import { above, gripped, letGo } from './people/move.ts'
+import { march, acts } from './people/armored-move.ts'
 
 // 鎧の死者。正面は錆びた板金と大盾で隙がなく、背中と膝だけは白い肌がむき出しになる。
 const unit = 1 / 48

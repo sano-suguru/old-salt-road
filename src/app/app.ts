@@ -414,6 +414,8 @@ export class App {
     this.screens.push(s)
   }
 
+  // 最後の記録が壊れていて、一つ前から始めたか。
+  private older = false
   // 世界へ入る。
   private async open(slot: number, kind: Kind) {
     if (!(await this.shelf.claim(slot))) {
@@ -424,8 +426,8 @@ export class App {
     try {
       const { state, older } = await this.shelf.read(slot, kind)
       if (kind === 'mark') await this.shelf.write(slot, 'now', state)
+      this.older = older
       await this.enter(state, false)
-      if (older) this.hud.say('新しい記録が壊れていたので、一つ前から始めた', this.last / 1000)
     } catch (e) {
       this.shelf.release()
       this.tell('開けない', this.why(e))
@@ -478,7 +480,13 @@ export class App {
     this.screens.onchange()
     void this.save()
     if (state.hero.dead !== undefined) this.next()
-    else if (state.ending && state.ending !== 'stop' && !state.flags['endingSeen']) this.ending()
+    else if (
+      state.ending === 'wake' ||
+      (state.ending === 'guard' && state.flags['ending/guard'] === state.hero.nth)
+    )
+      this.ending()
+    if (this.older) this.hud.say('新しい記録が壊れていたので、一つ前から始めた', this.last / 1000)
+    this.older = false
   }
 
   // 保存。書き終えてから知らせる。続けて頼まれた時は、前の書き込みを待つ。
@@ -849,7 +857,6 @@ export class App {
     this.mode = 'ending'
     this.veil.className = `veil on slow ${e}`
     setTimeout(() => {
-      game.state.flags['endingSeen'] = 1
       void this.save()
       const home: Choice = { text: 'タイトルへ戻る', run: () => void this.leave() }
       const choices: Choice[] =

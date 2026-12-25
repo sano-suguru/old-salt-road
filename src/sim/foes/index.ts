@@ -121,8 +121,7 @@ export function think(g: Game) {
     } else if (f.act && !f.form['swoop']) {
       if (d.size === 'air') air.stoop(f)
       swing(g, f, d, v)
-    }
-    else if (f.form['fixed'] && f.aware < 1 && f.mind !== 'chase') halt(f)
+    } else if (f.form['fixed'] && f.aware < 1 && f.mind !== 'chase') halt(f)
     else if (d.brain === 'boss') bossBrains[f.kind]?.(g, f, d, v)
     else brains[d.brain](g, f, d, v)
     if (d.size === 'air' && (f.aloft ?? 0) > 0) {

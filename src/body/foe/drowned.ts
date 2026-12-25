@@ -23,9 +23,9 @@ import { cloth, hair, rag, skin, tint, trim } from '../dead/rot.ts'
 import { hung, strip, type Cloth } from '../dead/strips.ts'
 import type { Drawn } from '../motion/human.ts'
 import type { Subject } from '../subject.ts'
-import { bodied, framed, mitt, shaft, soleOf } from './people-body.ts'
-import { jawed, skullPiece, type Face } from './people-head.ts'
-import { wade, acts } from './people-drowned-move.ts'
+import { bodied, framed, mitt, shaft, soleOf } from './people/body.ts'
+import { jawed, skullPiece, type Face } from './people/head.ts'
+import { wade, acts } from './people/drowned-move.ts'
 
 // 溺死者。ふやけた白い体に、濡れて張り付いた服と水草と長い髪が絡む。
 // 影絵では、頭から足元まで垂れる髪と水草の束で見分ける。

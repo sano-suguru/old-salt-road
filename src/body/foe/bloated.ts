@@ -23,9 +23,9 @@ import { cloth, dull, hot, pit, rag, skin, tint, trim, warm } from '../dead/rot.
 import { hung, strip } from '../dead/strips.ts'
 import type { Drawn } from '../motion/human.ts'
 import type { Act, Subject } from '../subject.ts'
-import { bodied, framed, mitt, shaft, soleOf } from './people-body.ts'
-import { jawed, skullPiece, type Face } from './people-head.ts'
-import { held, phases, strike } from './people-move.ts'
+import { bodied, framed, mitt, shaft, soleOf } from './people/body.ts'
+import { jawed, skullPiece, type Face } from './people/head.ts'
+import { held, phases, strike } from './people/move.ts'
 
 // 膨れた死者。痩せた手足に、神の血の溜まった腹だけが垂れ下がる。
 // 腹は別の部品にし、膨らみに合わせて大きさと光を変える。

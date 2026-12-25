@@ -9,9 +9,9 @@ import type { Body } from '../index.ts'
 import type { Drawn } from '../motion/human.ts'
 import { stride } from '../motion/step.ts'
 import type { Subject } from '../subject.ts'
-import { brute, lamps, type Shown } from './giant-brute.ts'
-import { mirrored, type Key } from './giant-pose.ts'
-import { snapped, trollBuild, trophy, type Trophy } from './giant-troll.ts'
+import { brute, lamps, type Shown } from './giant/brute.ts'
+import { mirrored, type Key } from './giant/pose.ts'
+import { snapped, trollBuild, trophy, type Trophy } from './giant/troll.ts'
 
 // トロール。右腕の岩塊の重さで傾き、一歩ごとに肩から落ちるように歩く。
 // throw は form.toX, form.toY（世界座標）へ瓦礫を投げる。

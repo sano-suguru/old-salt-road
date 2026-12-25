@@ -71,7 +71,10 @@ export function settleSeat(g: Game, s: Seat) {
 }
 // 心臓が止まった後は、死者も神の血の生き物も動かない。
 export function calmed(g: Game, f: Foe) {
-  if (f.dead !== undefined || ['dog', 'hen', 'hare', 'crow', 'rat', 'wolf', 'stag', 'hound'].includes(f.kind))
+  if (
+    f.dead !== undefined ||
+    ['dog', 'hen', 'hare', 'crow', 'rat', 'wolf', 'stag', 'hound'].includes(f.kind)
+  )
     return
   f.dead = g.tick - 9999
   f.still = 'eaten'

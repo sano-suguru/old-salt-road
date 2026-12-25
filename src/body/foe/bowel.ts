@@ -7,10 +7,10 @@ import type { Body } from '../index.ts'
 import type { Row } from '../motion/curve.ts'
 import type { Drawn } from '../motion/human.ts'
 import type { Subject } from '../subject.ts'
-import { gut, pitch } from './giant-bowel.ts'
-import { dressed, pulsing, struck } from './giant-brute.ts'
-import { phased, rung } from './giant-pose.ts'
-import { memory } from './giant-step.ts'
+import { gut, pitch } from './giant/bowel.ts'
+import { dressed, pulsing, struck } from './giant/brute.ts'
+import { phased, rung } from './giant/pose.ts'
+import { memory } from './giant/step.ts'
 
 // 腸の蛇。胴は頭が通った跡を覚えてたどり、節ごとに太りながら進む。
 // 潜る深さも頭から尾へ遅れて伝わるので、同じ穴へ順に吸い込まれて見える。

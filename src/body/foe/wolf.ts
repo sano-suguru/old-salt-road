@@ -7,11 +7,11 @@ import { ball, carved, mottle, type Field } from '../core/sculpt.ts'
 import type { Dress, Volumes } from '../core/volume.ts'
 import type { Drawn } from '../motion/human.ts'
 import type { Subject } from '../subject.ts'
-import { living, standing, type Mood, type Nature } from './beast-life.ts'
-import { drift, every, memoOf, mixed, nudge, posed, struck, type Stance } from './beast-pose.ts'
-import { dangle, spots } from './beast-rig.ts'
-import { both, lock, part } from './beast-shape.ts'
-import { key, parts, rigOf, unit } from './beast-wolf.ts'
+import { living, standing, type Mood, type Nature } from './beast/life.ts'
+import { drift, every, memoOf, mixed, nudge, posed, struck, type Stance } from './beast/pose.ts'
+import { dangle, spots } from './beast/rig.ts'
+import { both, lock, part } from './beast/shape.ts'
+import { key, parts, rigOf, unit } from './beast/wolf.ts'
 
 const ear = both(
   `${key}/ear`,

@@ -8,5 +8,5 @@
 | 題名 | Zen Antique | npm の `@fontsource/zen-antique`（5.x） | `src/ui/fonts/title.woff2` |
 
 - 本文は16画素の格子に合わせた書体です。表示倍率100％では1字が16画素になり、輪郭がぼけません。
-- 題名は書体をそのまま使わず、起動時に縁を欠けさせ、蝋の滴を足した画像にします（`src/ui/cover.ts` の `wordmark`）。
+- 題名は「HERZGRAB」の字だけを切り出します。
 - 文章を変えたら `pnpm fonts` で切り出し直します。`tests/fonts.test.ts` は、使う字の不足と、切り出し直しの忘れを検出します。

@@ -21,11 +21,11 @@ import type { Body } from '../index.ts'
 import type { Row } from '../motion/curve.ts'
 import type { Drawn } from '../motion/human.ts'
 import type { Subject } from '../subject.ts'
-import { dressed, pulsing, struck } from './giant-brute.ts'
-import { face, limbOf } from './giant-crowd.ts'
-import { phased, rung } from './giant-pose.ts'
-import { both, memory, planted, tread, type Foot } from './giant-step.ts'
-import { arms, wreck } from './giant-sunken.ts'
+import { dressed, pulsing, struck } from './giant/brute.ts'
+import { face, limbOf } from './giant/crowd.ts'
+import { phased, rung } from './giant/pose.ts'
+import { both, memory, planted, tread, type Foot } from './giant/step.ts'
+import { arms, wreck } from './giant/sunken.ts'
 
 // 沈んだ村。二本の腕を杖のように突いて、人の山の腰を引きずる。
 // form.water が下がるほど体が乾いて縮み、腕が上がらず、裾の手も動かなくなる。

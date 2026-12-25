@@ -7,8 +7,8 @@ import { ball, join, limb, mottle, type Ink } from '../core/sculpt.ts'
 import type { Volumes } from '../core/volume.ts'
 import type { Drawn } from '../motion/human.ts'
 import type { Subject } from '../subject.ts'
-import { swing, worn } from './beast-pose.ts'
-import { part } from './beast-shape.ts'
+import { swing, worn } from './beast/pose.ts'
+import { part } from './beast/shape.ts'
 
 // 血吸い虫の群れ。三節の体で尺取りに進み、吸った血が琥珀色の皮の下に透ける。
 const unit = 1 / 48

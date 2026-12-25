@@ -5,10 +5,10 @@ import type { Vec } from '../core/rig.ts'
 import type { Dress, Volumes } from '../core/volume.ts'
 import type { Drawn } from '../motion/human.ts'
 import type { Subject } from '../subject.ts'
-import { living, standing, type Nature } from './beast-life.ts'
-import { nudge, posed, struck, type Stance } from './beast-pose.ts'
-import { dangle, spots } from './beast-rig.ts'
-import { antlers, ear, moss, parts, rig } from './beast-stag.ts'
+import { living, standing, type Nature } from './beast/life.ts'
+import { nudge, posed, struck, type Stance } from './beast/pose.ts'
+import { dangle, spots } from './beast/rig.ts'
+import { antlers, ear, moss, parts, rig } from './beast/stag.ts'
 
 const stand = standing(rig, [-0.98, 0, 0], [-0.86, 0, 0], [0.24, 0, 0], [1.25, 0, 0])
 const graze = (p: Stance, bite: number): Stance => ({

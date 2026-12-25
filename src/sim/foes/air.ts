@@ -116,7 +116,8 @@ export function wyvern(g: Game, f: Foe, d: FoeDef, v: View) {
       f.vx = Math.cos(way) * d.fast
       f.vy = Math.sin(way) * d.fast
       f.facing = way
-      f.aloft = k < 1 ? high * (1 - ease(k)) * 0.72 + 1.1 : Math.min(high, 1.1 + ((s - span) / 46) * 14)
+      f.aloft =
+        k < 1 ? high * (1 - ease(k)) * 0.72 + 1.1 : Math.min(high, 1.1 + ((s - span) / 46) * 14)
       if (s === 1) {
         g.sound('shriek', f, 0, { who: f.kind, far: 46 })
         f.act = { name: 'dive', t: 0, beat: [Math.round(span * 0.9), 14, 10], struck: [], aim: way }
@@ -131,7 +132,12 @@ export function wyvern(g: Game, f: Foe, d: FoeDef, v: View) {
         h.dead === undefined
       ) {
         f.form['hit'] = 1
-        strikeHero(g, f, d, d.blows.find((o) => o.name === 'snatch')!)
+        strikeHero(
+          g,
+          f,
+          d,
+          d.blows.find((o) => o.name === 'snatch')!,
+        )
         // 掴んで放り投げる。
         h.vz = 3.4
         h.z += 0.1

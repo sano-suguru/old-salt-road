@@ -5,7 +5,14 @@ import { stackOf } from '../src/sim/bag.ts'
 import { spawn } from '../src/sim/foes/spawn.ts'
 import { Game, type News } from '../src/sim/game.ts'
 import { still, type Command, type Input } from '../src/sim/input.ts'
-import { newState, nightOf, type ClassId, type Foe, type Stack, type State } from '../src/sim/state.ts'
+import {
+  newState,
+  nightOf,
+  type ClassId,
+  type Foe,
+  type Stack,
+  type State,
+} from '../src/sim/state.ts'
 import { begin, step } from '../src/sim/step.ts'
 import { build } from '../src/world/build.ts'
 import { dry, type Land } from '../src/world/land.ts'

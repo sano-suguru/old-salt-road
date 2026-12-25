@@ -5,9 +5,9 @@ import { along, at, blend, type Vec } from '../core/rig.ts'
 import type { Volumes } from '../core/volume.ts'
 import type { Drawn } from '../motion/human.ts'
 import type { Subject } from '../subject.ts'
-import { living, standing, type Mood, type Nature } from './beast-life.ts'
-import { drift, every, nudge, posed, struck, type Stance } from './beast-pose.ts'
-import { spots } from './beast-rig.ts'
+import { living, standing, type Mood, type Nature } from './beast/life.ts'
+import { drift, every, nudge, posed, struck, type Stance } from './beast/pose.ts'
+import { spots } from './beast/rig.ts'
 import {
   beating,
   between,
@@ -18,9 +18,9 @@ import {
   spread,
   wide,
   type Spread,
-} from './wing-rig.ts'
-import { parts, rig } from './beast-wyvern.ts'
-import { knuckle, tight, wing } from './wing-wyvern.ts'
+} from './wing/rig.ts'
+import { parts, rig } from './beast/wyvern.ts'
+import { knuckle, tight, wing } from './wing/wyvern.ts'
 
 // 首は S 字に立てる。
 const stand = standing(rig, [-1.15, 0, 0], [-0.2, 0, 0], [0.32, 0, 0], [0.42, 0, -0.12], {

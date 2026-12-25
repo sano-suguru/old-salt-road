@@ -18,11 +18,11 @@ import type { Body } from '../index.ts'
 import type { Drawn } from '../motion/human.ts'
 import type { Row } from '../motion/curve.ts'
 import type { Subject } from '../subject.ts'
-import { leg, throat, wyrm } from './giant-basilisk.ts'
-import { dressed, pulsing, struck } from './giant-brute.ts'
-import { follow, type Link } from './giant-chain.ts'
-import { phased, rung } from './giant-pose.ts'
-import { memory, planted, tread, type Foot } from './giant-step.ts'
+import { leg, throat, wyrm } from './giant/basilisk.ts'
+import { dressed, pulsing, struck } from './giant/brute.ts'
+import { follow, type Link } from './giant/chain.ts'
+import { phased, rung } from './giant/pose.ts'
+import { memory, planted, tread, type Foot } from './giant/step.ts'
 
 // バジリスク。六本の脚で這い、背骨と尾は胸の跡をたどって曲がる。喉の袋の明るさで息の前触れを見せる。
 // 節の長さは、胸、腹、尾の順。

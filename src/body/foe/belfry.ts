@@ -6,12 +6,12 @@ import type { Body } from '../index.ts'
 import type { Row } from '../motion/curve.ts'
 import type { Drawn } from '../motion/human.ts'
 import type { Subject } from '../subject.ts'
-import { dressed, struck } from './giant-brute.ts'
-import { pillar, span } from './giant-pier.ts'
-import { line, phased, rung } from './giant-pose.ts'
-import { both, memory, planted, tread, type Foot } from './giant-step.ts'
-import { floor, rake, tower } from './giant-tower.ts'
-import { half, tall } from './giant-wall.ts'
+import { dressed, struck } from './giant/brute.ts'
+import { pillar, span } from './giant/pier.ts'
+import { line, phased, rung } from './giant/pose.ts'
+import { both, memory, planted, tread, type Foot } from './giant/step.ts'
+import { floor, rake, tower } from './giant/tower.ts'
+import { half, tall } from './giant/wall.ts'
 
 // 歩く鐘楼。眠っている間（form.awake=0）は、腕が控え壁として壁に付き、脚は基礎として地下にある。
 // 目を覚ますと腕で地面を押して立ち、脚を土から引き抜く。form.bell=0 で鐘が落ち、膝を突いて止まる。

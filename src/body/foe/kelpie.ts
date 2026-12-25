@@ -5,10 +5,10 @@ import type { Vec } from '../core/rig.ts'
 import type { Dress, Volumes } from '../core/volume.ts'
 import type { Drawn } from '../motion/human.ts'
 import type { Subject } from '../subject.ts'
-import { living, standing, type Mood, type Nature } from './beast-life.ts'
-import { every, mixed, nudge, posed, struck, type Stance } from './beast-pose.ts'
-import { dangle, spots } from './beast-rig.ts'
-import { torn, ear, manes, rig, whole } from './beast-kelpie.ts'
+import { living, standing, type Mood, type Nature } from './beast/life.ts'
+import { every, mixed, nudge, posed, struck, type Stance } from './beast/pose.ts'
+import { dangle, spots } from './beast/rig.ts'
+import { torn, ear, manes, rig, whole } from './beast/kelpie.ts'
 
 const stand = standing(rig, [-0.84, 0, 0], [-0.62, 0, 0], [0.5, 0, 0], [1.2, 0, 0.12])
 // 片膝を突いて背を差し出す。首は相手の方へ穏やかに曲げる。

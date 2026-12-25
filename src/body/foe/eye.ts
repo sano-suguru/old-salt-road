@@ -7,10 +7,10 @@ import type { Body } from '../index.ts'
 import type { Row } from '../motion/curve.ts'
 import type { Drawn } from '../motion/human.ts'
 import type { Subject } from '../subject.ts'
-import { dressed, pulsing, struck } from './giant-brute.ts'
-import { lens, orb, radius } from './giant-eye.ts'
-import { phased, rung } from './giant-pose.ts'
-import { memory } from './giant-step.ts'
+import { dressed, pulsing, struck } from './giant/brute.ts'
+import { lens, orb, radius } from './giant/eye.ts'
+import { phased, rung } from './giant/pose.ts'
+import { memory } from './giant/step.ts'
 
 // 城塞の眼。眼窩の床から動かず、眼だけが相手を追う。form.lid はまぶたの開き。
 // 眼は滑らかに追わず、止まっては跳ぶ。跳ぶ前に瞳が細くなる。

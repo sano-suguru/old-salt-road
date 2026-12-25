@@ -5,10 +5,10 @@ import { ball, carved, join, limb, swell, within, type Ink } from '../core/sculp
 import type { Volumes } from '../core/volume.ts'
 import type { Drawn } from '../motion/human.ts'
 import type { Subject } from '../subject.ts'
-import { living, standing, type Nature } from './beast-life.ts'
-import { drift, nudge, posed, type Stance } from './beast-pose.ts'
-import { dangle, homes, spots, type Parts, type Rig } from './beast-rig.ts'
-import { both, coat, hull, legParts, part } from './beast-shape.ts'
+import { living, standing, type Nature } from './beast/life.ts'
+import { drift, nudge, posed, type Stance } from './beast/pose.ts'
+import { dangle, homes, spots, type Parts, type Rig } from './beast/rig.ts'
+import { both, coat, hull, legParts, part } from './beast/shape.ts'
 
 // 野兎。痩せて脚と耳が長く、普段は地面に伏せて動かない。寸法は倍で彫る。
 const unit = 1 / 36

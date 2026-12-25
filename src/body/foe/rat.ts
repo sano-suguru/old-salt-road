@@ -5,10 +5,10 @@ import { ball, carved, join, limb, mottle, swell, within, type Layer } from '../
 import type { Volumes } from '../core/volume.ts'
 import type { Drawn } from '../motion/human.ts'
 import type { Subject } from '../subject.ts'
-import { living, standing, type Nature } from './beast-life.ts'
-import { nudge, posed, struck, type Stance } from './beast-pose.ts'
-import { homes, spots, type Parts, type Rig } from './beast-rig.ts'
-import { coat, hull, legParts, part, paw } from './beast-shape.ts'
+import { living, standing, type Nature } from './beast/life.ts'
+import { nudge, posed, struck, type Stance } from './beast/pose.ts'
+import { homes, spots, type Parts, type Rig } from './beast/rig.ts'
+import { coat, hull, legParts, part, paw } from './beast/shape.ts'
 
 // 骨ネズミ。背骨と片方の肋、頭骨の半分が外に出た大きな鼠。寸法は実物の倍で彫り、半分に縮めて描く。
 const unit = 1 / 36

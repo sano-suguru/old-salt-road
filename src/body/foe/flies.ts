@@ -7,8 +7,8 @@ import { mottle, type Field } from '../core/sculpt.ts'
 import type { Volumes } from '../core/volume.ts'
 import type { Drawn } from '../motion/human.ts'
 import type { Subject } from '../subject.ts'
-import { drift, memoOf, worn } from './beast-pose.ts'
-import { part } from './beast-shape.ts'
+import { drift, memoOf, worn } from './beast/pose.ts'
+import { part } from './beast/shape.ts'
 
 // 肉蝿の群れ。一匹を一画素ほどの粒にし、粒の塊を違う速さで回して渦に見せる。
 const unit = 1 / 28

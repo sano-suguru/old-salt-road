@@ -5,12 +5,12 @@ import type { Vec } from '../core/rig.ts'
 import { stride, type Volumes } from '../core/volume.ts'
 import type { Drawn } from '../motion/human.ts'
 import type { Subject } from '../subject.ts'
-import { living, standing, type Mood, type Nature } from './beast-life.ts'
-import { drift, every, four, nudge, posed, struck, type Stance } from './beast-pose.ts'
-import { pinned, spots } from './beast-rig.ts'
-import { between, flap, shut, unfold, wide, type Spread } from './wing-rig.ts'
-import { asleep, awakened, rig } from './beast-gargoyle.ts'
-import { folded, wing } from './wing-gargoyle.ts'
+import { living, standing, type Mood, type Nature } from './beast/life.ts'
+import { drift, every, four, nudge, posed, struck, type Stance } from './beast/pose.ts'
+import { pinned, spots } from './beast/rig.ts'
+import { between, flap, shut, unfold, wide, type Spread } from './wing/rig.ts'
+import { asleep, awakened, rig } from './beast/gargoyle.ts'
+import { folded, wing } from './wing/gargoyle.ts'
 
 const stand = standing(rig, [-0.35, 0, 0], [0, 0, 0], [0.18, 0, 0], [0.9, 0, -0.25], {
   turn: [-0.3, 0, 0],

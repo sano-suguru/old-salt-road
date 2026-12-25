@@ -6,11 +6,11 @@ import type { Volumes } from '../core/volume.ts'
 import type { Body } from '../index.ts'
 import type { Drawn } from '../motion/human.ts'
 import type { Subject } from '../subject.ts'
-import { brute, lamps, pulsing, struck, type Shown } from './giant-brute.ts'
-import { line, phased } from './giant-pose.ts'
-import { memory } from './giant-step.ts'
-import { acts, cycle, fall, reeling, stance, turned } from './giant-warden-acts.ts'
-import { hinge, organ, wardenBuild } from './giant-warden.ts'
+import { brute, lamps, pulsing, struck, type Shown } from './giant/brute.ts'
+import { line, phased } from './giant/pose.ts'
+import { memory } from './giant/step.ts'
+import { acts, cycle, fall, reeling, stance, turned } from './giant/warden-acts.ts'
+import { hinge, organ, wardenBuild } from './giant/warden.ts'
 
 // 心臓を守るもの。段階（form.phase）が進むと、直立した像の姿勢が崩れ、
 // 血管の光輪が開き、三段階目では肋骨の脇から二本目の腕が出る。

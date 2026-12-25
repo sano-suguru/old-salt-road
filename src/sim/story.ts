@@ -386,6 +386,9 @@ export function trade(
   const h = g.state.hero,
     shop = stock(g, who),
     f = g.state.folk[who]
+  // 同じ物を二重に数えない。
+  if (new Set(giving.map(([i]) => i)).size < giving.length) return false
+  if (new Set(getting.map(([id]) => id)).size < getting.length) return false
   let mine = 0,
     theirs = 0
   for (const [i, n] of giving) {
@@ -414,7 +417,8 @@ export function finish(g: Game, e: Ending) {
   const { state } = g
   if (state.ending || !g.flag('wardenDown')) return
   state.ending = e
-  g.set(`ending/${e}`, 1)
+  // 選んだ主人公が何人目か。
+  g.set(`ending/${e}`, state.hero.nth)
   state.night.waves = []
   if (e === 'stop') {
     state.after = true

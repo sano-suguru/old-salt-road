@@ -108,7 +108,13 @@ export function stalk(g: Game, hours: number) {
   if (f.layer === hero.layer && dist(f, hero) < 62) return
   if (hero.layer) return
   const step = 400 * hours,
-    trail = way(f, hero)
+    all = way(f, hero)
+  // 道の途中から続ける。いちばん近い点より手前へは戻らない。
+  const far = all.map((p) => Math.hypot(p.x - f.x, p.y - f.y)),
+    at = far.indexOf(Math.min(...far))
+  const [p0, p1] = [all[at]!, all[at + 1]],
+    ahead = p1 && (p1.x - p0.x) * (f.x - p0.x) + (p1.y - p0.y) * (f.y - p0.y) > -0.01,
+    trail = all.slice(ahead ? at + 1 : at)
   let left = step
   for (const p of trail) {
     const s = Math.hypot(p.x - f.x, p.y - f.y)

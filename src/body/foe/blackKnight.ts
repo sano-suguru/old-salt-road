@@ -19,11 +19,11 @@ import { husk } from '../dead/risen.ts'
 import { bone, hot, pit, tint, warm } from '../dead/rot.ts'
 import type { Drawn } from '../motion/human.ts'
 import type { Subject } from '../subject.ts'
-import { greatsword } from './people-arms.ts'
-import { bodied } from './people-body.ts'
-import { above, gripped, letGo } from './people-move.ts'
-import { drape, harness } from './people-plate.ts'
-import { stalk, acts } from './people-knight-move.ts'
+import { greatsword } from './people/arms.ts'
+import { bodied } from './people/body.ts'
+import { above, gripped, letGo } from './people/move.ts'
+import { drape, harness } from './people/plate.ts'
+import { stalk, acts } from './people/knight-move.ts'
 
 // 黒騎士。煤けた黒い鎧の継ぎ目から神の血が光り、胸には楔を抜いた形の穴が空く。
 // 血が抜けるほど光が消え、鎧だけの重い体になる。

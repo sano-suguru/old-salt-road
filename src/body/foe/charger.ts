@@ -8,12 +8,12 @@ import type { Dress, Volumes } from '../core/volume.ts'
 import { shiver } from '../dead/gait.ts'
 import type { Drawn } from '../motion/human.ts'
 import type { Subject } from '../subject.ts'
-import { unit } from './beast-horse.ts'
-import { living, standing, type Nature } from './beast-life.ts'
-import { nudge, posed, struck, type Stance } from './beast-pose.ts'
-import { cord, dangle, spots } from './beast-rig.ts'
-import { lock, part } from './beast-shape.ts'
-import { key, parts, rein, rig, seat, shin, thigh, trunk } from './beast-charger.ts'
+import { unit } from './beast/horse.ts'
+import { living, standing, type Nature } from './beast/life.ts'
+import { nudge, posed, struck, type Stance } from './beast/pose.ts'
+import { cord, dangle, spots } from './beast/rig.ts'
+import { lock, part } from './beast/shape.ts'
+import { key, parts, rein, rig, seat, shin, thigh, trunk } from './beast/charger.ts'
 
 // 破れた馬衣。縁に紋の帯が残る。
 const drape = (i: number, wide: number, long: number) =>

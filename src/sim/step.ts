@@ -1,8 +1,10 @@
+import { has } from '../core/keys.ts'
 import { clamp, dist } from '../core/math.ts'
 import type { CueName } from '../sound/cue.ts'
 import { drop, give, takeAt } from './bag.ts'
 import { consume, tend, treat, treated } from './body.ts'
 import { advance } from './clock.ts'
+import { stalk } from './bosses/knight.ts'
 import { itemOf } from './data/items.ts'
 import { hang, swing } from './doors.ts'
 import { runEvents } from './events.ts'
@@ -36,7 +38,7 @@ import { isNight } from './state.ts'
 import { open } from './stores.ts'
 import { closing, finish, tell, trade } from './story.ts'
 import { ignite } from './strike.ts'
-import { build, park, raise, runWorks } from './works.ts'
+import { build, park, plans, raise, runWorks, startBuild } from './works.ts'
 
 // 1 tick。操作、時計、主人公、灯り、敵、飛ぶ物、住民、世界の順に進める。
 export function begin(g: Game, fresh: boolean) {
@@ -209,7 +211,7 @@ function command(g: Game, c: Command, i: Input) {
       hookCast(g, i)
       return
     case 'build':
-      build(g, c.kind, c.x, c.y, c.turn)
+      startBuild(g, c.kind, c.x, c.y, c.turn)
       return
     case 'mimic':
       if (!g.flag('mimic')) return
@@ -277,6 +279,7 @@ const workSounds: Record<string, CueName> = {
   unboard: 'creak',
   make: 'cloth',
   fix: 'grind',
+  build: 'nail',
 }
 // 時間のかかる行動。終わるまでに対象から離れると、何も起きない。
 function task(g: Game, i: Input) {
@@ -293,9 +296,18 @@ function task(g: Game, i: Input) {
   }
   t.t++
   const loud =
-    { board: 21, chop: 19, pry: 14, drive: 0, sow: 5, nail: 0, unboard: 8, make: 3, fix: 8 }[
-      t.act
-    ] ?? 0
+    {
+      board: 21,
+      chop: 19,
+      pry: 14,
+      drive: 0,
+      sow: 5,
+      nail: 0,
+      unboard: 8,
+      make: 3,
+      fix: 8,
+      build: 17,
+    }[t.act] ?? 0
   if (loud && t.t % 24 === 12)
     g.sound(workSounds[t.act] ?? 'cloth', h, loud, { by: 'hero', stuff: 'wood' })
   if (t.t < t.need) return
@@ -312,11 +324,17 @@ function task(g: Game, i: Input) {
     fixed(g, t.target, t.data === 'smith')
     return
   }
+  if (t.act === 'build' && has(plans, t.target)) {
+    const [x, y, turn] = t.data!.split(' ').map(Number)
+    build(g, t.target, x!, y!, turn!)
+    return
+  }
   const o = offers(g).find((v) => v.act === t.act && v.target === t.target && !v.why)
   if (o) perform(g, t.act, t.target, t.data)
 }
 // 毎 tick 見なくてよい物。
 function slow(g: Game, hours: number) {
+  stalk(g, hours)
   const { state } = g
   for (let i = state.blazes.length - 1; i >= 0; i--) {
     const b = state.blazes[i]!

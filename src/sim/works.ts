@@ -206,6 +206,20 @@ export function canBuild(g: Game, kind: Built['kind'], x: number, y: number): st
     return '金槌がない'
   return undefined
 }
+// 建てるには時間がかかる。終わった時に、もう一度確かめてから材料を使う。
+export function startBuild(g: Game, kind: Built['kind'], x: number, y: number, turn: number) {
+  if (canBuild(g, kind, x, y)) return
+  const h = g.state.hero
+  h.facing = Math.atan2(y - h.y, x - h.x)
+  h.task = {
+    act: 'build',
+    target: kind,
+    name: `${plans[kind].name}を組んでいる`,
+    t: 0,
+    need: plans[kind].time,
+    data: [x, y, turn].join(' '),
+  }
+}
 export function build(g: Game, kind: Built['kind'], x: number, y: number, turn: number) {
   const h = g.state.hero
   if (canBuild(g, kind, x, y)) return

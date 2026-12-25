@@ -20,9 +20,9 @@ import { bone, dull, gore, rag, skin, tint, trim } from '../dead/rot.ts'
 import { hung, strip } from '../dead/strips.ts'
 import type { Drawn } from '../motion/human.ts'
 import type { Act, Subject } from '../subject.ts'
-import { bodied, framed, mitt, shaft, soleOf } from './people-body.ts'
-import { jawed, skullPiece, type Face } from './people-head.ts'
-import { held, phases, strike } from './people-move.ts'
+import { bodied, framed, mitt, shaft, soleOf } from './people/body.ts'
+import { jawed, skullPiece, type Face } from './people/head.ts'
+import { held, phases, strike } from './people/move.ts'
 
 // 食屍鬼。背骨が弓なりに浮き、耳まで裂けた顎が体の幅ほど開く。腕は膝より長い。
 const unit = 1 / 48

@@ -22,11 +22,11 @@ import { husk } from '../dead/risen.ts'
 import { bone, grain, hot, pit, tint, warm } from '../dead/rot.ts'
 import type { Drawn } from '../motion/human.ts'
 import type { Subject } from '../subject.ts'
-import { crossbar, staff } from './people-arms.ts'
-import { bodied } from './people-body.ts'
-import { above, gripped, letGo } from './people-move.ts'
-import { drape, harness } from './people-plate.ts'
-import { march, acts } from './people-banner-move.ts'
+import { crossbar, staff } from './people/arms.ts'
+import { bodied } from './people/body.ts'
+import { above, gripped, letGo } from './people/move.ts'
+import { drape, harness } from './people/plate.ts'
+import { march, acts } from './people/banner-move.ts'
 
 // 旗持ち。破れた赤い軍旗が鎧に食い込み、顔も布に巻かれている。
 // 影絵では、体の倍の高さに掲げた旗で見分ける。体は身長1.85 mとして彫り、1.4倍で置く。
