@@ -14,7 +14,7 @@ export function halls(s: Site) {
   cathedral(s)
 }
 function tavern(s: Site) {
-  const h = lot(s, 'tavern', '酒場「肋骨亭」', 951, 361, 90, { lit: true })
+  const h = lot(s, 'tavern', '酒場「白柱亭」', 951, 361, 90, { lit: true })
   dwell(s, 'tavern', h, {
     広間: [
       [

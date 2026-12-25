@@ -54,7 +54,7 @@ function fist(s: Site) {
     gap: 0.4,
     road: 1.4,
   })
-  s.zone('flower', 1131, 813, 11, { name: '岩の拳の祈り場' })
+  s.zone('flower', 1131, 813, 11, { name: '岩の隙間の祈り場' })
   // 裏へ抜ける裂け目。岩の間に、巡礼の布だけが見える。
   things(s, [
     ['rockBigB', gap.x - 2.6, gap.y - 1.6, 0.4],

@@ -91,6 +91,6 @@ export function hall(s: Site) {
     data: { id: 'fortress' },
     reach: 2.4,
   })
-  s.zone('hall', socket.x, socket.y, 11, { name: '眼窩の広間', wide: true })
+  s.zone('hall', socket.x, socket.y, 11, { name: '丸い広間', wide: true })
   return door
 }
