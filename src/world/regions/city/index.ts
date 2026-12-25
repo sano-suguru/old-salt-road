@@ -6,6 +6,7 @@ import { homes } from './homes.ts'
 import { sewer, sewers } from './sewer.ts'
 import { square } from './square.ts'
 import { walls } from './walls.ts'
+import { later } from './later.ts'
 
 // ローデンの都。白い柱の下に、石と木の高い家が重なる。
 export const city: Region = {
@@ -22,5 +23,6 @@ export const city: Region = {
     sewers(s)
     belfry(s)
     crushed(s)
+    later(s)
   },
 }

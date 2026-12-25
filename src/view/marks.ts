@@ -1,0 +1,87 @@
+import { chance } from '../art/grain.ts'
+import { clamp, mix } from '../core/math.ts'
+import { blotFrame, footFrame, type Scuffs, type Tint } from '../render/scuffs.ts'
+import type { Game } from '../sim/game.ts'
+import type { Mark, Print } from '../sim/state.ts'
+import { ways, type Soil } from '../world/soil.ts'
+
+// 足跡と血痕の色を、古さと地面の材から決める。
+const blend = (a: Tint, b: Tint, t: number): Tint => [
+  mix(a[0], b[0], t),
+  mix(a[1], b[1], t),
+  mix(a[2], b[2], t),
+]
+// 鮮やかな赤から、半時間で濁り、半日で褐色の染みになる。
+const fresh: Tint = [0.27, 0.01, 0.014],
+  clotted: Tint = [0.115, 0.014, 0.016],
+  dried: Tint = [0.06, 0.036, 0.026]
+const live: Tint = [0.9, 0.24, 0.04],
+  soot: Tint = [0.03, 0.026, 0.03]
+export function stain(kind: Mark['kind'], hours: number): { tint: Tint; alpha: number } {
+  const set = clamp(hours / 0.7),
+    old = clamp((hours - 0.7) / 11)
+  if (kind === 'ember')
+    return { tint: blend(live, soot, clamp(hours * 3)), alpha: 0.85 - 0.3 * old }
+  return { tint: blend(blend(fresh, clotted, set), dried, old), alpha: 0.95 - 0.33 * old }
+}
+// 窪みの色。湿った地面ほど暗く、縁が盛り上がる。
+const hollow: Partial<Record<Soil, { tint: Tint; rim: number }>> = {
+  mud: { tint: [0.022, 0.022, 0.032], rim: 0.1 },
+  ash: { tint: [0.028, 0.028, 0.038], rim: 0.1 },
+  sand: { tint: [0.13, 0.095, 0.07], rim: 0.05 },
+  earth: { tint: [0.03, 0.022, 0.024], rim: 0.03 },
+  gore: { tint: [0.1, 0.02, 0.02], rim: 0.03 },
+  flesh: { tint: [0.12, 0.012, 0.02], rim: 0 },
+}
+const plain = { tint: [0.06, 0.05, 0.04] as Tint, rim: 0 }
+// 足跡を読める濃さ。狩人は、消えかけた跡まで見分ける。
+export function legible(p: Pick<Print, 'soil' | 't'>, time: number, hunter: boolean) {
+  const { mark, keep } = ways[p.soil],
+    left = 1 - (time - p.t) / (keep * (hunter ? 1 : 0.55))
+  if (left <= 0) return 0
+  return clamp(left * 2.4) * mix(hunter ? 0.72 : 0.5, hunter ? 0.98 : 0.86, mark)
+}
+export const range = { hunter: 26, other: 11 } as const
+export function marks(g: Game, out: Scuffs, gore: number) {
+  out.clear()
+  const { state } = g,
+    h = state.hero,
+    hunter = h.cls === 'hunter',
+    far = hunter ? range.hunter : range.other
+  const close = (p: { layer: number; x: number; y: number; z: number }, r: number) =>
+    p.layer === h.layer &&
+    Math.abs(p.x - h.x) < r &&
+    Math.abs(p.y - h.y) < r &&
+    Math.abs(p.z - h.z) < 8
+  for (const p of state.prints) {
+    if (!close(p, far)) continue
+    const alpha = legible(p, state.time, hunter)
+    if (alpha < 0.04) continue
+    const { tint, rim } = hollow[p.soil] ?? plain
+    out.put(footFrame(p.foot), p, {
+      size: p.size,
+      flip: p.left,
+      tint,
+      alpha,
+      rim: rim * alpha,
+      far,
+    })
+  }
+  if (gore <= 0) return
+  const sight = hunter ? range.hunter : 16
+  for (const m of state.marks) {
+    if (!close(m, sight)) continue
+    const r = (m.r + 0.05) * (gore < 1 ? 0.6 : 1),
+      { tint, alpha } = stain(m.kind, state.time - m.t),
+      // 位置から決め、古い跡が消えて並びがずれても形を変えない。
+      vary = chance(Math.round(m.x * 24), Math.round(m.y * 24), 5)
+    out.put(blotFrame(r < 0.13 ? 0 : r < 0.2 ? 1 : r < 0.32 ? 2 : 3, vary > 0.5 ? 1 : 0), m, {
+      size: 0.8 + ((vary * 2) % 1) * 0.5,
+      flip: false,
+      tint,
+      alpha,
+      rim: 0,
+      far: sight,
+    })
+  }
+}

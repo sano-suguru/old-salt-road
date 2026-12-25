@@ -63,12 +63,28 @@ export function lurch(g: Game, f: Foe, speed: number) {
   return speed * (0.4 + 1.55 * s) * (0.82 + trait(f.seed, 8) * 0.4) * pulse(g, f) * halt
 }
 export type Go = { speed: number; run?: boolean; face?: number; direct?: boolean; stop?: number }
+// 主人公に手を出せるのは近い二人まで。後から着いた者は、空きが出るまで周りを囲んで待つ。
+const ring = 1.65
+function waiting(g: Game, f: Foe, d: FoeDef) {
+  const h = g.state.hero
+  if (f.mind !== 'chase' || f.target !== 'hero' || d.size !== 'human' || h.layer !== f.layer)
+    return 0
+  const s = dist(f, h)
+  if (s > 3.2) return 0
+  let ahead = 0
+  for (const o of g.active)
+    if (o !== f && o.dead === undefined && o.layer === f.layer && o.mind === 'chase') {
+      const away = dist(o, h)
+      if (away < s && foeOf(o.kind).size === 'human' && ++ahead > 1) return ring
+    }
+  return 0
+}
 // 目的地へ向かう。着いたら true。
 export function go(g: Game, f: Foe, d: FoeDef, to: Pos, o: Go): boolean {
   const float = buoy(f, d),
     swims = float !== undefined && g.space.depth(f) > 0.8,
     // 桟橋の上の相手には、板の下へ潜らず縁から手を伸ばす。
-    stop = Math.max(o.stop ?? 0.4, swims && to.z - f.z > 1.2 ? 1.15 : 0)
+    stop = Math.max(o.stop ?? 0.4, swims && to.z - f.z > 1.2 ? 1.15 : 0, waiting(g, f, d))
   if (f.layer === to.layer && dist(f, to) < stop && Math.abs(f.z - to.z) < (swims ? 2.6 : 1.3)) {
     halt(f)
     return true
@@ -264,6 +280,22 @@ export function settle(g: Game, f: Foe, d: FoeDef) {
   }
   return bumped
 }
+// 掴むか打つ間のほかは、主人公の体に重ならない所まで下がる。列を組んで道を塞ぐ者は退かない。
+function roomy(g: Game, f: Foe, r: number) {
+  const h = g.state.hero
+  if (f.act || h.held?.by === f.id || h.dead !== undefined || h.layer !== f.layer) return
+  if (Math.abs(h.z - f.z) > 1 || foeOf(f.kind).size !== 'human') return
+  if (foeOf(f.kind).brain === 'rank') return
+  const dx = f.x - h.x,
+    dy = f.y - h.y,
+    d = Math.hypot(dx, dy),
+    room = r + 0.42
+  if (d >= room || d < 1e-6) return
+  const k = ((room - d) * 0.2) / d
+  f.x += dx * k
+  f.y += dy * k
+  g.space.push(f, r, 1.2)
+}
 // 重なった敵どうしを離す。触れる手前からも緩く間を空け、群れの中の一人ずつを見分けられるようにする。
 export function part(g: Game) {
   const list = g.active
@@ -271,17 +303,18 @@ export function part(g: Game) {
     const a = list[i]!
     if (a.dead !== undefined || a.aloft || a.hidden) continue
     const ra = foeOf(a.kind).r
+    roomy(g, a, ra)
     for (let j = i + 1; j < list.length; j++) {
       const b = list[j]!
       if (b.dead !== undefined || b.aloft || b.layer !== a.layer || b.hidden) continue
       const dx = b.x - a.x,
         dy = b.y - a.y,
         r = (ra + foeOf(b.kind).r) * 0.92,
-        wide = r * 1.7
+        wide = r * (a.mind === 'chase' && b.mind === 'chase' && !a.act && !b.act ? 2.3 : 1.7)
       if (Math.abs(dx) > wide || Math.abs(dy) > wide || Math.abs(a.z - b.z) > 1) continue
       const d = Math.hypot(dx, dy)
       if (d >= wide) continue
-      const k = (Math.max(0, r - d) * 0.3 + (wide - d) * 0.05) / (d || 1),
+      const k = (Math.max(0, r - d) * 0.3 + (wide - d) * 0.06) / (d || 1),
         light = foeOf(b.kind).r / (ra + foeOf(b.kind).r)
       a.x -= dx * k * light
       a.y -= dy * k * light

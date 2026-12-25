@@ -1,3 +1,4 @@
+import { wreck } from '../frail.ts'
 import { clamp, dist, least, toward, wrap } from '../../core/math.ts'
 import type { FoeDef } from '../data/foes.ts'
 import type { Game } from '../game.ts'
@@ -197,6 +198,7 @@ export function bowel(g: Game, f: Foe, d: FoeDef, v: View) {
         f.since = g.tick
         start(g, f, { ...d.blows[0]!, beat: [5, 6, 34] })
         g.sound('crash', f, 26, { by: f.id, stuff: 'stone' })
+        wreck(g, f, 1.6, 60)
       }
       return
     }

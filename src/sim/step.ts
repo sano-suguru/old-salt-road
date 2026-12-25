@@ -7,12 +7,15 @@ import { advance } from './clock.ts'
 import { stalk } from './bosses/knight.ts'
 import { itemOf } from './data/items.ts'
 import { hang, swing } from './doors.ts'
+import { drift } from './drift.ts'
 import { runEvents } from './events.ts'
 import './scenes/index.ts'
 import * as foes from './foes/index.ts'
+import { runFrail } from './frail.ts'
 import { closeUp, runFolk, settleFolk } from './folk.ts'
 import type { Game } from './game.ts'
 import {
+  coat,
   equip,
   fix,
   fixed,
@@ -31,7 +34,10 @@ import { harmHero } from './hurt.ts'
 import { still, type Command, type Input } from './input.ts'
 import { gather } from './lamps.ts'
 import { remember } from './map.ts'
+import { shade } from './shade.ts'
+import { watch } from './watch.ts'
 import { dawn, guardMost, omens, waves } from './night.ts'
+import { forebode } from './omen.ts'
 import { danger, follow, offers, perform, tilled } from './offers.ts'
 import { fly } from './shots.ts'
 import { arise, spawn } from './foes/spawn.ts'
@@ -39,6 +45,7 @@ import { isNight } from './state.ts'
 import { open } from './stores.ts'
 import { closing, finish, tell, trade } from './story.ts'
 import { ignite } from './strike.ts'
+import * as tracks from './tracks.ts'
 import { build, park, plans, raise, runWorks, startBuild } from './works.ts'
 
 // 1 tick。操作、時計、主人公、灯り、敵、飛ぶ物、住民、世界の順に進める。
@@ -86,6 +93,7 @@ export function step(g: Game, i: Input) {
   foes.gather(g)
   follow(g)
   foes.think(g)
+  runFrail(g)
   // この後に出た音は、次の tick に敵へ届く。
   state.noises = []
   fly(g, (s) => {
@@ -106,11 +114,15 @@ export function step(g: Game, i: Input) {
       )
   })
   runFolk(g)
+  watch(g)
   closeUp(g)
   swing(g)
   waves(g)
   dawn(g)
+  drift(g)
+  forebode(g)
   omens(g)
+  shade(g)
   closing(g)
   runEvents(g)
   slow(g, hours)
@@ -176,6 +188,9 @@ function command(g: Game, c: Command, i: Input) {
       return
     case 'swap':
       swap(g)
+      return
+    case 'coat':
+      coat(g, c.index)
       return
     case 'consume':
       if (!h.act && !h.held) consume(g, c.index)
@@ -374,7 +389,8 @@ function slow(g: Game, hours: number) {
     d.stack.wear = (d.stack.wear ?? 1) - grow / l.hours
     if (d.stack.wear <= 0) state.drops.splice(i, 1)
   }
-  state.marks = state.marks.filter((m) => state.time - m.t < (m.kind === 'step' ? 5 : 40))
+  state.marks = state.marks.filter((m) => state.time - m.t < 40)
+  tracks.fade(g, grow)
 }
 const burnHero = (g: Game) => harmHero(g, { harm: 4, how: 'burn', by: 'fire' })
 function sleep(g: Game) {

@@ -1,6 +1,7 @@
 import type { Region } from '../../region.ts'
 import { deep, deepLay } from './deep.ts'
 import { homes } from './homes.ts'
+import { later } from './later.ts'
 import { upper, upperLay } from './upper.ts'
 import { ways } from './ways.ts'
 import { land, yard } from './yard.ts'
@@ -18,5 +19,6 @@ export const mine: Region = {
     upperLay(s)
     deepLay(s)
     ways(s)
+    later(s)
   },
 }

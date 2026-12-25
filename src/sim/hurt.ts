@@ -131,7 +131,6 @@ export function die(g: Game, b: { from?: number; by: string }) {
     delete h[slot]
   }
   g.state.used.deaths++
-  g.set('deathBy', 1)
   g.sound('die', h, 9, { by: 'hero', who: h.cls })
 }
 const shineable = (id: string) => itemOf(id).light

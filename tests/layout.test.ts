@@ -7,7 +7,6 @@ import { landing, type Pos } from '../src/world/site.ts'
 import { Space } from '../src/world/space.ts'
 
 const site = build(5)
-site.on = (w) => w.startsWith('!')
 const space = new Space(site),
   router = new Router(space)
 // 出発点から歩いて行く道のり。着けなければ undefined。

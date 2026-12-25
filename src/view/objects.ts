@@ -3,17 +3,19 @@ import { chance } from '../art/grain.ts'
 import type { Thing } from '../render/stage.ts'
 import { itemOf } from '../sim/data/items.ts'
 import { foeOf } from '../sim/data/foes.ts'
-import { doorState, opened, swingMost } from '../sim/doors.ts'
+import { doorState, middle, opened, swingMost } from '../sim/doors.ts'
 import type { Game } from '../sim/game.ts'
+import { across, shadeDoor } from '../sim/shade.ts'
 import { plans } from '../sim/works.ts'
 import { isDead } from '../sim/data/foes.ts'
 import type { Built } from '../sim/state.ts'
+import { wheel } from '../world/regions/village/mill.ts'
 import type { Pos } from '../world/site.ts'
 
-// 戸、荷車、落とした物、作物、血の跡など、焼き付けずに毎コマ置く部品を並べる。
+// 戸、荷車、落とした物、作物、焼き付けずに毎コマ置く部品を並べる。
 export type Sees = (p: Pos) => boolean
 const far = 21
-export function objects(g: Game, out: Thing[], sees: Sees, gore: number, k: number) {
+export function objects(g: Game, out: Thing[], sees: Sees, k: number) {
   const { state, site, space } = g,
     h = state.hero
   out.length = 0
@@ -22,6 +24,22 @@ export function objects(g: Game, out: Thing[], sees: Sees, gore: number, k: numb
     if (!close(d) || !site.shown(d)) continue
     const s = doorState(g, d),
       a = opened(g, d) * swingMost
+    const passer = state.shade
+    if (passer && passer.kind !== 'stand' && d === shadeDoor(g)) {
+      // 閉じた窓の内側に灯りが点き、その前を影が通る。
+      const m = middle(d),
+        at = across(passer, g.tick + k)
+      out.push({
+        part: Math.abs(at) > 1 ? 'windowPane' : `windowShade${Math.round((at + 1) * 3)}`,
+        x: m.x,
+        y: m.y,
+        z: d.z,
+        turn: d.turn,
+        size: d.h,
+        lit: true,
+      })
+      continue
+    }
     if (s.hp > 0) {
       // 傷んだ戸は、叩かれるたびに揺れる。
       const worn = 1 - s.hp / d.hard
@@ -64,6 +82,13 @@ export function objects(g: Game, out: Thing[], sees: Sees, gore: number, k: numb
       lit: !!d.lit,
     })
   }
+  if (g.flag('millOn') && !h.layer && Math.hypot(wheel.x - h.x, wheel.y - h.y) < 34)
+    out.push({
+      part: 'millWheel',
+      ...wheel,
+      turn: 0,
+      tilt: (g.tick + k) * (g.flag('millBlood') ? 0.045 : 0.022),
+    })
   for (const v of state.vehicles)
     if (close(v, 26))
       out.push({
@@ -120,17 +145,6 @@ export function objects(g: Game, out: Thing[], sees: Sees, gore: number, k: numb
       roll: part === 'arrow' ? 0 : spin * 0.6,
       size: s.kind === 'rock' ? 0.7 : s.kind === 'bolt' ? 0.7 : 1,
     })
-  }
-  if (gore > 0) {
-    let n = 0
-    for (let i = state.marks.length - 1; i >= 0 && n < 46; i--) {
-      const m = state.marks[i]!
-      if (m.kind === 'step' || !close(m, 15) || !sees(m)) continue
-      n++
-      const r = (m.r + 0.05) * (gore < 1 ? 0.6 : 1)
-      const part = r < 0.13 ? 'stainA' : r < 0.2 ? 'stainB' : r < 0.32 ? 'stainC' : 'stainD'
-      out.push({ part, x: m.x, y: m.y, z: m.z, turn: m.turn, size: 0.8 + chance(i, 5, 1) * 0.5 })
-    }
   }
   // 倒れた者の胸に打った釘。
   for (const f of g.active)

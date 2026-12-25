@@ -107,6 +107,13 @@ export const furniture: Parts = {
   }),
   windowPane: pane(fit.windowPane),
   windowBroken: pane(fit.windowBroken),
+  windowShade0: pane(fit.windowShade(-1.0)),
+  windowShade1: pane(fit.windowShade(-0.67)),
+  windowShade2: pane(fit.windowShade(-0.33)),
+  windowShade3: pane(fit.windowShade(0.0)),
+  windowShade4: pane(fit.windowShade(0.33)),
+  windowShade5: pane(fit.windowShade(0.67)),
+  windowShade6: pane(fit.windowShade(1.0)),
   curtain: thing(1.5, 0.33, 2.17, fit.curtain, one(1.1, 0.1, 2, { stuff: 'soft', open: true })),
 
   bed: thing(1.25, 2.17, 1.1, home.bed, one(1.05, 2, 0.5, { look: false })),

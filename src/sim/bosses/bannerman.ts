@@ -222,7 +222,6 @@ export function smoulder(g: Game, f: Foe) {
     if (f.form['flag'] !== 0) {
       f.form['flag'] = 0
       release(g)
-      g.set('bannermanDead', 1)
     }
     return
   }

@@ -45,6 +45,7 @@ export const goods: Parts = {
   egg: item(0.25, 0.17, form.egg3),
   cheese: item(0.25, 0.17, form.cheese),
   grain: item(0.29, 0.29, form.grain),
+  flour: item(0.29, 0.25, form.flour),
   seeds: item(0.21, 0.17, form.seeds),
   herb: item(0.33, 0.21, form.herb),
   bandage: item(0.29, 0.17, form.bandage),

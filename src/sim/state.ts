@@ -1,10 +1,13 @@
 import { oneOf } from '../core/keys.ts'
 import { dice, type Dice } from '../core/rng.ts'
 import type { Pos } from '../world/site.ts'
+import type { Soil } from '../world/soil.ts'
+import type { Foot } from './tracks.ts'
+import type { Shade } from './shade.ts'
 
 // 保存する世界の状態。配置から作り直せる物は入れない。JSON にそのまま書ける形だけを使う。
 // 生成の結果が変わる変更をした時は edition を上げる。古い保存は読み込まない。
-export const edition = 1
+export const edition = 2
 export const rate = 30
 // 1ゲーム時間にかける tick。
 export const hourTicks = 80 * rate
@@ -20,6 +23,8 @@ export type Stack = {
   loaded?: boolean
   // 神の血で燃える灯り。
   blood?: boolean
+  // 刃に塗った神の血が残る、当たりの数。
+  coat?: number
 }
 export type Act = {
   name: string
@@ -174,6 +179,8 @@ export type Foe = Pos & {
   band?: string
   // 最後に足音を立てた所。
   trod?: { x: number; y: number }
+  // 最後に足跡を残した所と、その足。
+  trail?: { x: number; y: number; left: boolean }
   // 昼の仕事で回る所。順に歩き、最後まで行くと初めへ戻る。
   rounds?: { x: number; y: number }[]
   // 夜が明けると去る。
@@ -203,10 +210,18 @@ export type DoorState = {
 }
 export type Blaze = Pos & { id: number; r: number; until: number }
 export type Mark = Pos & {
-  kind: 'blood' | 'foe' | 'ember' | 'step'
+  kind: 'blood' | 'foe' | 'ember'
   r: number
   t: number
   turn: number
+}
+export type Print = Pos & {
+  foot: Foot
+  soil: Soil
+  turn: number
+  left: boolean
+  size: number
+  t: number
 }
 export type FolkId = 'liese' | 'till' | 'jost' | 'berta' | 'mathis'
 export const folkIds: readonly FolkId[] = ['liese', 'till', 'jost', 'berta', 'mathis']
@@ -282,6 +297,7 @@ export type State = {
   shots: Shot[]
   blazes: Blaze[]
   marks: Mark[]
+  prints: Print[]
   doors: Record<string, DoorState>
   stores: Record<string, Stack[]>
   // 灯りの、消えるまでの時刻。0は消えている。
@@ -316,6 +332,8 @@ export type State = {
   ending?: 'stop' | 'wake' | 'guard'
   after?: boolean
   used: { blood: number; kills: number; deaths: number }
+  // 今見えている影。
+  shade?: Shade
   // 戸口を通って追ってくる途中の敵。
   followers: { foe: string; pass: string; side: 'a' | 'b'; at: number }[]
 }
@@ -471,6 +489,7 @@ export function newState(seed: number, cls: ClassId, start: Pos & { turn: number
     shots: [],
     blazes: [],
     marks: [],
+    prints: [],
     doors: {},
     stores: {},
     fires: {},

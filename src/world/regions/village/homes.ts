@@ -32,6 +32,26 @@ export function homes(s: Site) {
     ],
   })
   const [shop, kitchen, room, attic] = physic.rooms
+  // 奥の寝台。リーゼから話を聞くまでは、中を見せない。
+  const cot = s.items.findLast((i) => i.part === 'cot')!,
+    child = { layer: 0, x: cot.x, y: cot.y, z: attic!.z }
+  s.post('cot', 'sign', '奥の寝台', child, {
+    when: '!lieseTold&!childGone',
+    text: '厚い毛布が、仕切りの向こうに下げてある。端から、赤い光が細く漏れている。',
+    reach: 1.9,
+  })
+  s.post('cot/told', 'sign', '奥の寝台', child, {
+    when: 'lieseTold&!childGone',
+    text: '毛布が、静かに上下している。枕元の瓶は、どれも空になっている。',
+    reach: 1.9,
+  })
+  s.during('childGone', () => {
+    s.put('candles', child.x + 0.2, child.y, { z: cot.z + 0.5, lit: true })
+    s.post('cot/gone', 'sign', '奥の寝台', child, {
+      text: '毛布はきちんと畳んである。もう、赤い光はない。',
+      reach: 1.9,
+    })
+  })
   const folk = (
     id: string,
     who: string,
@@ -66,7 +86,7 @@ export function homes(s: Site) {
     ],
     土間: [
       ['table', { middle: true, called: '', top: ['candle', 'pots'], note: 'elsa1' }],
-      ['chest', { called: '長持ち', fixed: ['cloth*3', 'candle*2', 'flint'] }],
+      ['chest', { called: '衣装箱', fixed: ['cloth*3', 'candle*2', 'flint'] }],
       'chair',
     ],
     廊下: ['painting'],
@@ -173,7 +193,7 @@ export function homes(s: Site) {
   furnish(s, 'barn', barn, {
     納屋: ['cart', 'hayBale', ['sacks', {}], 'trough', ['barrel', {}], 'ropeCoil'],
     農具置き場: [
-      ['workbench', { fixed: ['saw', 'rope'] }],
+      ['workbench', { fixed: ['fork', 'saw', 'rope'] }],
       ['crate', { table: 'tools' }],
       ['grindstone', { called: '' }],
       'ladder',
@@ -209,6 +229,24 @@ export function homes(s: Site) {
     { ...seat(chapel.rooms[0]!, 0.2, 0.3), turn: 0 },
     { routine: 'pray' },
   )
+  // 招いた住民の寝床と持ち場。
+  const yard = (x: number, y: number) => ({ cx: x, cy: y, z: s.ground(x, y) })
+  folk('forge', 'berta', smithy.rooms[0]!, 0.7, 1, -quarter, { routine: 'tend' })
+  folk('yard', 'berta', yard(436.8, 232.2), 0, 0, quarter)
+  folk('night', 'berta', smithy.rooms[1]!, 0, 0.2, Math.PI, { night: true })
+  folk('gate', 'jost', yard(472.4, 236.6), 0, 0, 0)
+  folk('barn', 'jost', barn.rooms[0]!, -1.6, 0.4, Math.PI, { routine: 'hoe' })
+  folk('night', 'jost', barn.rooms[1]!, 0.4, -1.2, -quarter, { night: true })
+  folk('bank', 'mathis', yard(405.2, 299), 0, 0, quarter)
+  folk('door', 'mathis', yard(402.2, 217.4), 0, 0, 0.6)
+  folk('night', 'mathis', old.rooms[1]!, 0.4, 0, 0.6, { night: true })
+  // 見張り台の上。暮らす人が増えると、交代で夜の番に立つ。
+  const top = s.ground(437, 204.5) + 5.55
+  for (const who of ['jost', 'berta', 'mathis'])
+    folk('watch', who, { cx: 437, cy: 204.5, z: top }, 0.84, 1.08, quarter, { watch: true })
+  s.during('watchLit', () => {
+    s.put('candelabra', 436.2, 203.9, { z: top, lit: true })
+  })
   // 焼けた家と崩れた家。
   const burnt = s.house('houseBurnt', '焼けた家', 462, 254, { turn: 2.9 })
   furnish(s, 'burnt', burnt, {

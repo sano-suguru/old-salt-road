@@ -2,7 +2,7 @@ import { clamp, least, wrap, turnTo } from '../core/math.ts'
 import { dry } from '../world/land.ts'
 import { climbStep } from '../world/space.ts'
 import { count, load, take } from './bag.ts'
-import { mark, vigor } from './body.ts'
+import { vigor } from './body.ts'
 import { itemOf } from './data/items.ts'
 import { foeOf } from './data/foes.ts'
 import type { Game } from './game.ts'
@@ -10,6 +10,7 @@ import { harmHero } from './hurt.ts'
 import type { Input } from './input.ts'
 import { armOf, begin, follow, hurtFoe, shoot, shove } from './strike.ts'
 import { rate, stageOf, type Hero } from './state.ts'
+import { print } from './tracks.ts'
 
 // 主人公の動き。歩き、しゃがみ、走り、梯子、落下、攻撃、組み付かれた時の振りほどき。
 const dt = 1 / rate
@@ -20,6 +21,7 @@ export const deedTicks = {
   dodge: [2, 8, 7],
   throw: [9, 2, 9],
   cast: [10, 5, 15],
+  coat: [16, 6, 12],
 } as const
 export function act(
   h: Hero,
@@ -409,12 +411,14 @@ export function slide(g: Game, h: Hero) {
   const { space } = g
   if (h.boat) return
   const parts = Math.max(1, Math.ceil((Math.hypot(h.vx, h.vy) * dt) / 0.2))
+  // 坂や段で頭がつかえた時は、身をかがめて抜け出せる。
+  const tall = h.crouch || !space.free(h.layer, h.x, h.y, h.z, heroR - 0.02, 1.7) ? 1.1 : 1.7
   for (let k = 0; k < parts; k++) {
     const old = { x: h.x, y: h.y }
     h.x += (h.vx * dt) / parts
     h.y += (h.vy * dt) / parts
-    if (bump(g, h)) space.push(h, heroR, h.crouch ? 1.1 : 1.7)
-    space.push(h, heroR, h.crouch ? 1.1 : 1.7)
+    if (bump(g, h)) space.push(h, heroR, tall)
+    space.push(h, heroR, tall)
     // 深すぎる水と、海へは進めない。
     const was = space.depth({ ...h, ...old }),
       afloat = was > swim.from
@@ -476,6 +480,17 @@ export function slide(g: Game, h: Hero) {
     }
   }
 }
+const shards = (g: Game, h: Hero) => {
+  for (const it of g.site.itemsNear(h.layer, h.x - 1, h.y - 1, h.x + 1, h.y + 1, new Set()))
+    if (
+      it.part === 'potShards' &&
+      g.space.alive({ item: it.id, when: it.when }) &&
+      Math.hypot(it.x - h.x, it.y - h.y) < 0.7 &&
+      Math.abs(it.z - h.z) < 0.5
+    )
+      return true
+  return false
+}
 function steps(
   g: Game,
   h: Hero,
@@ -501,7 +516,20 @@ function steps(
     (deep > 0.15 ? 1.5 : 1) *
     (load(h) > 0.8 ? 1.2 : 1)
   g.sound(deep > 0.15 ? 'splash' : 'step', h, loud, { by: 'hero', stuff: foot.stuff, who: h.cls })
+  // 割れた陶器は、急いで踏むと響く。
+  if (!h.crouch && shards(g, h)) g.sound('pot', h, h.running ? 17 : 9, { by: 'hero' })
   if (worn > 1.2) g.sound('mail', h, 0, { by: 'hero' })
-  if (foot.mark > 0.5 && s.print++ % 2) mark(g, 'step', { ...h, z: h.z }, 0.12)
+  // 足は進む向きへ向ける。後ずさりの時だけ、体の向きに残す。
+  const way = Math.atan2(h.vy, h.vx),
+    turn = Math.abs(wrap(way - h.facing)) < 1.9 ? way : wrap(way + Math.PI),
+    left = s.print++ % 2 > 0,
+    side = left ? -0.11 : 0.11
+  print(
+    g,
+    { ...h, x: h.x - Math.sin(turn) * side, y: h.y + Math.cos(turn) * side },
+    'boot',
+    turn,
+    left,
+  )
 }
 export { stageOf, wrap }

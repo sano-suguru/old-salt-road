@@ -98,7 +98,7 @@ canvas.world {
 .veil.on {
   opacity: 1;
 }
-.veil.quick {
+.veil.brisk {
   transition-duration: 0.22s;
 }
 .veil.instant {
@@ -321,8 +321,8 @@ input[type='range']:focus-visible {
 .hint.on {
   opacity: 1;
 }
-/* 画面を開いている間は、背後の案内を隠す。 */
-:has(> .screens:not(:empty)) .hint {
+/* 画面を開いている間は世界が止まるので、背後の案内と音の字幕を隠す。 */
+:has(> .screens:not(:empty)) :is(.hint, .captions) {
   opacity: 0;
 }
 .place {
@@ -395,8 +395,14 @@ input[type='range']:focus-visible {
   position: absolute;
   right: 3vw;
   bottom: 14vh;
-  text-align: right;
+  display: grid;
+  justify-items: end;
+  gap: calc(2 * var(--px));
   color: #cfc7b4;
+}
+.captions p {
+  padding: 0 calc(6 * var(--px));
+  background: #0b0a0c9c;
 }
 .captions i {
   display: inline-block;
@@ -799,6 +805,7 @@ button.off .icon {
   padding: calc(1 * var(--px)) calc(6 * var(--px));
   background: rgb(14 12 16 / 0.72);
   color: #f0e4c4;
+  white-space: nowrap;
   transform: translate(-50%, calc(5 * var(--px)));
 }
 .outlook footer {

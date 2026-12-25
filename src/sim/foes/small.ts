@@ -1,7 +1,8 @@
 import { clamp, dist, toward, turnTo, wrap } from '../../core/math.ts'
 import { trait } from '../../core/rng.ts'
 import { itemOf } from '../data/items.ts'
-import type { FoeDef } from '../data/foes.ts'
+import { foeOf, type FoeDef } from '../data/foes.ts'
+import { fromWhere, omenOf } from '../omen.ts'
 import type { Game } from '../game.ts'
 import { bleeding, harmHero } from '../hurt.ts'
 import { stageOf, type Foe } from '../state.ts'
@@ -97,7 +98,11 @@ export function flies(g: Game, f: Foe, d: FoeDef, v: View) {
       return
     }
   }
-  if (v.d < 11 && age(g, f) < 22 && h.dead === undefined)
+  // 腕で払うか転がって抜けると、しばらく寄ってこない。
+  if ((h.act?.name === 'shove' || h.act?.name === 'dodge') && v.d < 2 && h.layer === f.layer)
+    f.cool['swept'] = g.tick + 75
+  if (g.tick < (f.cool['swept'] ?? 0)) push(g, f, d, toward(h, f), { speed: d.walk })
+  else if (v.d < 11 && age(g, f) < 22 && h.dead === undefined)
     push(g, f, d, toward(f, h) + Math.sin(g.tick * 0.04) * 0.8, {
       speed: v.d > 0.6 ? d.fast * 0.7 : 0.4,
     })
@@ -209,10 +214,45 @@ export function prey(g: Game, f: Foe, d: FoeDef, v: View) {
   }
   scurry(g, f, { ...d, walk: d.slow })
 }
+// 食べ物をもらった犬は、近づいてくる者の方を向いて吠える。
+function warn(g: Game, f: Foe) {
+  const o = g.active.find(
+    (v) =>
+      v.dead === undefined &&
+      !v.hidden &&
+      v.layer === f.layer &&
+      ['chase', 'wary', 'wander'].includes(v.mind) &&
+      foeOf(v.kind).size !== 'small' &&
+      dist(v, f) < 26,
+  )
+  if (!o) return false
+  f.facing = turnTo(f.facing, toward(f, o), 0.2)
+  if (g.tick > (f.cool['bark'] ?? 0)) {
+    f.cool['bark'] = g.tick + 50 + g.random('dog').int(40)
+    f.act = { name: 'bark', t: 0, beat: [3, 5, 6], struck: [] }
+    g.sound('bark', f, 0, { who: 'dog', far: 50 })
+  }
+  return true
+}
 // つながれた犬。綱の届く所までしか動けない。
 export function dog(g: Game, f: Foe, d: FoeDef, v: View) {
   const h = g.state.hero,
-    near = h.layer === f.layer && v.d < (h.crouch ? 5 : 10)
+    near = h.layer === f.layer && v.d < (h.crouch ? 5 : 10),
+    eve = omenOf(g.state),
+    from = fromWhere(g)
+  // 夕方から、夜に来る者へ向かって唸る。大勢が来る日は、来る方から離れて鳴く。
+  if (eve && eve !== 'quiet' && from !== undefined && v.d > 3) {
+    const flees = eve === 'horde',
+      way = flees ? from + Math.PI : from
+    f.facing = turnTo(f.facing, way, 0.1)
+    if (dist(f, f.home) < 1.4) push(g, f, d, way, { speed: d.slow })
+    else halt(f)
+    if (g.tick > (f.cool['uneasy'] ?? 0)) {
+      f.cool['uneasy'] = g.tick + 110 + g.random('dog').int(120)
+      g.sound(flees ? 'howl' : 'growl', f, 0, { who: 'dog', far: flees ? 46 : 26 })
+    }
+    return
+  }
   if (near && !g.flag(`fed/${f.id}`)) {
     f.facing = turnTo(f.facing, toward(f, h), 0.2)
     if (g.tick > (f.cool['bark'] ?? 0)) {
@@ -221,8 +261,12 @@ export function dog(g: Game, f: Foe, d: FoeDef, v: View) {
       g.sound('bark', f, 32, { who: 'dog', by: '' })
     }
     const out = dist(f, f.home) > 1.6 && Math.abs(wrap(toward(f, h) - toward(f.home, f))) < 1.5
-    if (out) halt(f)
+    if (out || v.d < 1.1) halt(f)
     else push(g, f, d, toward(f, h), { speed: d.fast * 0.6 })
+    return
+  }
+  if (g.flag(`fed/${f.id}`) && warn(g, f)) {
+    halt(f)
     return
   }
   if (dist(f, f.home) > 0.5) push(g, f, d, toward(f, f.home), { speed: d.slow })

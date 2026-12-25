@@ -35,6 +35,20 @@ test('持ち物を開いて装備を替え、開いた時と同じキーで閉�
   await expect.poll(async () => (await hero(page)).left).toBe('torch')
   expect((await hero(page)).bag).toContain('shield*1')
 })
+test('看板を調べると、書いてある文が読める', async () => {
+  const text = await page.evaluate(() => {
+    const { game } = window.app.play!,
+      p = game.site.posts.find((v) => v.use === 'sign' && !v.layer && v.text)!
+    Object.assign(game.state.hero, { x: p.x, y: p.y + 0.9, z: p.z })
+    return typeof p.text === 'string' ? p.text : ''
+  })
+  expect(text.length).toBeGreaterThan(3)
+  await expect(page.locator('.prompt')).toContainText('を見る')
+  await page.keyboard.press('KeyE')
+  await expect(screen(page, 'sign')).toContainText(text)
+  await page.keyboard.press('Escape')
+  await expect(screen(page, 'sign')).toHaveCount(0)
+})
 test('材料から包帯を作り、地図を開いて閉じる。キーボードだけで行える', async () => {
   await page.evaluate(() => {
     window.app.play!.game.state.hero.bag = [{ id: 'cloth', n: 2 }]

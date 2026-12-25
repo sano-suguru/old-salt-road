@@ -1,7 +1,7 @@
 import { roads } from '../src/world/chart.ts'
 import { curved } from '../src/world/land.ts'
 import { Router } from '../src/world/route.ts'
-import type { Pos, Site } from '../src/world/site.ts'
+import { meets, type Pos, type Site } from '../src/world/site.ts'
 import { Space } from '../src/world/space.ts'
 
 // 飛ぶ敵と水の中の敵は、歩いて行けない所にいてよい。
@@ -11,7 +11,7 @@ const lines = roads.map((r) => curved(r.path, 4))
 type Aim = Pos & { id: string; near?: number }
 // 置き場、使う所、出入口、敵のうち、歩いて行けない物の名を集める。
 export function unreached(site: Site, flags: readonly string[], region?: string) {
-  site.on = (w) => (w.startsWith('!') ? !flags.includes(w.slice(1)) : flags.includes(w))
+  site.on = (w) => meets(w, (k) => flags.includes(k))
   const space = new Space(site),
     router = new Router(space)
   const aims: Aim[] = [
@@ -42,7 +42,8 @@ export function unreached(site: Site, flags: readonly string[], region?: string)
         if (
           d < best &&
           site.survey.land.depth(p.x, p.y) < 0.5 &&
-          space.stand(0, p.x, p.y, 99) < space.ground(0, p.x, p.y) + 0.3
+          space.stand(0, p.x, p.y, 99) < space.ground(0, p.x, p.y) + 0.3 &&
+          space.free(0, p.x, p.y, space.ground(0, p.x, p.y), 0.3)
         ) {
           best = d
           pick = p
@@ -74,9 +75,10 @@ export function unreached(site: Site, flags: readonly string[], region?: string)
   for (const a of aims) {
     const near = been
         .filter((p) => p.layer === a.layer && far(p, a) < 30)
-        .toSorted((p, q) => far(p, a) - far(q, a))[0],
+        // 近くても城壁の内と外に分かれていることがあるので、近い順に試す。
+        .toSorted((p, q) => far(p, a) - far(q, a)),
       first = a.layer ? been.find((p) => p.layer === a.layer) : road(a)
-    if (near && !left(near, a, 6000)) continue
+    if (near.some((p) => !left(p, a, 6000))) continue
     const d = first ? left(first, a, 60000) : 99
     if (d) lost.push(`${a.id} (${a.x.toFixed(1)}, ${a.y.toFixed(1)}) 残り ${d.toFixed(1)}`)
   }

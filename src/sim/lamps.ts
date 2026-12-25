@@ -59,6 +59,19 @@ export function gather(g: Game) {
       flame: 0,
       by: 'hero',
     })
+  // 神の血を塗った刃も、弱く光る。
+  if (hero.right?.coat && hero.dead === undefined)
+    out.push({
+      layer: hero.layer,
+      x: hero.x + Math.cos(hero.facing + 0.9) * 0.45,
+      y: hero.y + Math.sin(hero.facing + 0.9) * 0.45,
+      z: hero.z + 0.9,
+      kind: 'blood',
+      power: 0.42,
+      reach: 3.2,
+      flame: 0,
+      by: 'coat',
+    })
   for (const d of g.state.drops) {
     if (!d.lit || d.layer !== hero.layer) continue
     const l = shine(d.stack)

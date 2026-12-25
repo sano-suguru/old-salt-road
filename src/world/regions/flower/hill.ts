@@ -54,7 +54,7 @@ function fist(s: Site) {
     gap: 0.4,
     road: 1.4,
   })
-  s.zone('flower', 1131, 813, 11, { name: '岩の拳の祈り場' })
+  s.zone('flower', 1131, 813, 11, { name: '岩の隙間の祈り場' })
   // 裏へ抜ける裂け目。岩の間に、巡礼の布だけが見える。
   things(s, [
     ['rockBigB', gap.x - 2.6, gap.y - 1.6, 0.4],
@@ -127,10 +127,6 @@ function hut(s: Site) {
   s.store('honey', '蜂の巣箱', s.at(1170.2, 807.2), { fixed: ['tallow*2', 'salve'], reach: 1.9 })
   s.store('garden', '庵の畑', s.at(1172.4, 812), { fixed: ['cabbage*2', 'turnip*2'], reach: 2 })
   s.store('tree', '林檎の木', s.at(1154, 812.6), { fixed: ['apple*3'], reach: 2 })
-  s.post('graves', 'sign', '花の中の塚', s.at(1181.8, 829.2), {
-    text: '掘り返された跡がない。ここでは、埋められた人が、埋められたままでいる。',
-    reach: 2.4,
-  })
   s.zone('hut', 1163, 814, 9, { name: '庵' })
 }
 // 花と木。中央は低い花だけにして開け、縁へ行くほど背の高い物を増やす。

@@ -25,7 +25,7 @@ export const deep: CavePlan = {
     { x: 1021.2, y: 517.6, w: 2.8, d: 9, z: -14.8, turn: 0.2, floor: 'rock' },
     { x: 1034.4, y: 514.4, w: 2.8, d: 6, z: -15.6, floor: 'rock' },
     { x: 1045.6, y: 519.8, w: 2.8, d: 7.6, z: -16.3, turn: -0.1, floor: 'rock' },
-    { name: '大切羽', x: 1067, y: 504, w: 31, d: 21, z: -17, round: true },
+    { name: '大きな掘り場', x: 1067, y: 504, w: 31, d: 21, z: -17, round: true },
     { x: 1057.6, y: 499, w: 15, d: 13, z: -17, round: true, floor: 'rock' },
     { x: 1077.6, y: 509, w: 14, d: 13, z: -17, round: true, wall: 'rock', floor: 'rock' },
     { name: '楔の間', x: 1067, y: 479.6, w: 15.6, d: 14, z: -19, round: true, floor: 'gore' },
@@ -145,7 +145,7 @@ export const props = [
   { id: 'mineProp3', x: 1075.6, y: 501, rope: [1081.4, 504.4] },
 ] as const
 export const cage = { x: 1021, y: 492.4 } as const
-// 巨人が一人で歩く道筋。大切羽から暗い坑道を通り、昇降機の底まで来る。
+// 巨人が一人で歩く道筋。大きな掘り場から暗い坑道を通り、昇降機の底まで来る。
 const beat = [
   { x: 1066, y: 502 },
   { x: 1054.6, y: 507.6 },
@@ -247,6 +247,7 @@ function store(s: Site) {
   )
   s.post('pump', 'act', '汲み上げ機', s.at(1037.4, 479), {
     reach: 2,
+    when: '!minePump',
     data: {
       verb: '壊れた汲み上げ機を直す',
       time: 150,
@@ -260,6 +261,21 @@ function store(s: Site) {
       sound: 'winch',
       loud: 24,
       say: '汲み上げ機が動き出した。音が、坑道の奥まで響いている',
+    },
+  })
+  s.post('pumpBlood', 'act', '汲み上げ機の血の管', s.at(1037.4, 479), {
+    reach: 2,
+    when: '!minePump',
+    data: {
+      verb: '汲み上げ機に神の血を注ぐ',
+      time: 40,
+      need: [['bloodVial', 2]],
+      sets: { minePump: 1, mineRev: 1, mineRoar: 1 },
+      level: { mineSump: sump.dry },
+      vein: 8,
+      sound: 'winch',
+      loud: 64,
+      say: '管が脈を打ち、汲み上げ機が勝手に回り出した。奥の足音が、こちらへ向きを変えた',
     },
   })
   s.during('minePump', () => {
@@ -400,7 +416,7 @@ function face(s: Site) {
     reach: 2.2,
   })
   s.seat('marz', 'blind', { ...s.at(1066, 502), turn: 2.4 }, { rounds: beat })
-  s.zone('face', 1067, 503, 15, { name: '大切羽', wide: true })
+  s.zone('face', 1067, 503, 15, { name: '大きな掘り場', wide: true })
 }
 function spike(s: Site) {
   s.put('stakeLoose', 1067, 477.6, { when: '!stake/mine' })

@@ -108,6 +108,7 @@ export function yard(s: Site) {
   door('west', 391.4, 250.6, 0.5 + quarter - 0.35)
   door('south', 415.8, 284.7, 0.12)
   door('east', 476, 235, quarter)
+  s.span('ford', 412.6, 301.5, { turn: 1.72, z: 5 })
   things(s, [
     ['signpost', 397.5, 250.4, 0.4],
     ['wellRoof', 431, 238.4, 0.1],
@@ -156,15 +157,11 @@ export function yard(s: Site) {
     ['basket', 454.8, 247.4, 0],
     ['hayStack', 454.6, 259.8, 0.3],
     ['hayBale', 439.4, 257.8, 0.4],
-    ['handcart', 437.6, 266.8, 2.2],
-    ['scarecrow', 404.2, 258.2, 0.5],
     ['scarecrow', 431.6, 269.6, -0.4],
     // 西の井戸。死者が椀を持つ手で並ぶ。
     ['wellhead', 397.6, 246, 0],
     ['bucket', 398.8, 246.6, 0],
     // 川べり。
-    ['millWheel', 394.7, 306.65, 0, { z: 6.6 }],
-    ['bridgeWood', 412.6, 301.5, 1.72, { z: 5 }],
     ['sacks', 400.6, 299.6, 0.6],
     ['handcart', 402.8, 297.6, 0.4],
     ['willow', 386.8, 305.4, 0],
@@ -209,6 +206,8 @@ export function yard(s: Site) {
   )
   row(424.5, 214.5, -0.05, 4, 2, 2.1, 2.1, ['turnipPatch', 'bareCrop'], 'physic')
   row(430, 270, 0.1, 5, 3, 2.2, 2.2, ['wheat', 'wheat', 'wheatDead'], 'south')
+  // 荷車。遠征で集めた物を、背負うより多く運べる。
+  s.post('cart', 'vehicle', '荷車', s.at(437.6, 266.8), { turn: 2.2, data: { kind: 'cart' } })
   s.post('west1', 'plot', '畝', s.at(400, 256.6), { data: { crop: 'cabbage', grown: 1 } })
   s.post('west2', 'plot', '畝', s.at(405.5, 262.6), { data: { crop: 'turnip', grown: 1 } })
   s.post('physic1', 'plot', '畝', s.at(422, 214.6), { data: { crop: 'turnip', grown: 0.7 } })
@@ -352,6 +351,8 @@ export function yard(s: Site) {
   s.seat('crow1', 'crow', s.at(403.2, 257.4))
   s.seat('crow2', 'crow', s.at(407.4, 261.8))
   s.seat('crow3', 'crow', s.at(471, 219))
+  // 川下に、誰の物でもない馬が立っている。
+  s.seat('kelpie', 'kelpie', { ...s.at(382, 311.8), turn: -0.8 })
   s.seat('dog', 'dog', { ...s.at(405.9, 234.3), turn: 1.2 }, { mood: 'fixed' })
   s.seat('hen1', 'hen', s.at(413.4, 235))
   s.seat('hen2', 'hen', s.at(415.6, 235.4))

@@ -3,6 +3,7 @@ import type { Cave } from '../world/cave.ts'
 import type { Box, Pos } from '../world/site.ts'
 import type { Space } from '../world/space.ts'
 import { lampLimit, rays } from './shaders/common.ts'
+import { Thicket } from './thicket.ts'
 
 // 主人公に見える範囲と、灯りの届く範囲。表示だけに使い、敵の判定へは戻さない。
 const row = rays * 4
@@ -100,6 +101,11 @@ function outline(cave: Cave) {
   }
   return map
 }
+// 立木の幹や柱。首を振れば向こうが見える太さなので、主人公の目は遮らない。家の壁は、窓の脇の細い所も残す。
+const slender = (space: Space, b: Box) =>
+  Math.max(b.hw, b.hd) < 0.45 &&
+  Math.min(b.hw, b.hd) > Math.max(b.hw, b.hd) * 0.8 &&
+  !space.site.items[b.item]?.house
 export type Lamp = Pos & {
   hue: readonly [number, number, number]
   power: number
@@ -109,6 +115,8 @@ export type Lamp = Pos & {
   high?: number
   // 遮る物の表を使い回す目印。動く灯りは省く。
   key?: string
+  // 一方だけを照らす灯り。向きと、光の半分の角度。遮りは level の高さで調べる。
+  cone?: { turn: number; half: number; level: number }
 }
 export const chartCells = 128
 const cell = 0.5
@@ -117,10 +125,11 @@ const sector = 32,
   side = sector / cell
 
 export class Sight {
-  readonly reach = new Float32Array(row * (lampLimit + 1)).fill(99)
+  readonly reach = new Float32Array(row * (lampLimit + 2)).fill(99)
   readonly lamps = new Float32Array(lampLimit * 4)
   readonly hues = new Float32Array(lampLimit * 4)
   readonly storeys = new Float32Array(lampLimit * 2)
+  readonly cones = new Float32Array(lampLimit * 4)
   count = 0
   private keys: string[] = []
   // 書き換えた行。次に送る分だけを持つ。
@@ -129,6 +138,7 @@ export class Sight {
   x = 0
   y = 0
   z = 0
+  private level = 0
   facing = 0
   range = 14.5
   layer = 0
@@ -139,6 +149,7 @@ export class Sight {
   private place = ''
   private last = -1
   private stamped = -1
+  private thicket = new Thicket()
   private glimpses = new Map<number, { value: number; time: number }>()
 
   private cast(space: Space, at: number, p: Pos, r: number, height: number, eye: boolean) {
@@ -146,6 +157,7 @@ export class Sight {
     space.within(p.layer, p.x, p.y, r, this.boxes)
     for (const b of this.boxes) {
       if (b.open || (eye && !b.look) || b.z0 > height || b.z1 < height) continue
+      if (eye && slender(space, b)) continue
       const ax = b.c * b.hw,
         ay = b.s * b.hw,
         bx = -b.s * b.hd,
@@ -176,7 +188,10 @@ export class Sight {
   // 近い灯りから上限まで選ぶ。
   illuminate(space: Space, list: readonly Lamp[], c: { x: number; y: number }) {
     const near = list
-      .map((l) => ({ l, d: Math.hypot(l.x - c.x, l.y - c.y) - l.reach * 0.6 - l.power * 1.2 }))
+      .map((l) => ({
+        l,
+        d: Math.hypot(l.x - c.x, l.y - c.y) - l.reach * (l.cone ? 1.2 : 0.6) - l.power * 1.2,
+      }))
       .filter((v) => v.d < 17 && v.l.power > 0.01)
       .toSorted((a, b) => a.d - b.d)
       .slice(0, lampLimit)
@@ -197,7 +212,7 @@ export class Sight {
       const i = free.shift()!
       placed.set(i, l)
       this.keys[i] = l.key ? `${l.key}/${space.version}` : ''
-      this.cast(space, i * row, l, l.reach, l.z, false)
+      this.cast(space, i * row, l, l.reach, l.cone?.level ?? l.z, false)
       this.changed.add(i)
     }
     this.count = placed.size ? Math.max(...placed.keys()) + 1 : 0
@@ -212,6 +227,11 @@ export class Sight {
       this.lamps.set([l.x, l.y, l.z, l.power], i * 4)
       this.hues.set([...l.hue, l.reach], i * 4)
       this.storeys.set([l.low ?? -999, l.high ?? 999], i * 2)
+      const { cone } = l
+      this.cones.set(
+        cone ? [Math.cos(cone.turn), Math.sin(cone.turn), Math.cos(cone.half), 1] : [0, 0, 0, 0],
+        i * 4,
+      )
     }
   }
   look(
@@ -241,6 +261,10 @@ export class Sight {
       true,
     )
     this.changed.add(lampLimit)
+    this.level = eye.z + (eye.crouch ? 1.15 : 1.5)
+    const at = (lampLimit + 1) * row
+    this.thicket.sweep(space, { ...eye, z: this.level }, this.range, this.reach, at)
+    this.changed.add(lampLimit + 1)
     const beat = Math.floor(seconds * 8)
     if (beat !== this.stamped || jump) {
       this.stamped = beat
@@ -248,13 +272,24 @@ export class Sight {
       this.window()
     }
   }
-  private clear(dx: number, dy: number, slack = 0.3) {
+  private stop(dx: number, dy: number) {
     const alongX = Math.abs(dx) >= Math.abs(dy),
       axis = alongX ? dx : dy,
       slope = (alongX ? dy : dx) / Math.max(1e-4, Math.abs(axis)),
       face = (alongX ? 0 : 2) + (axis < 0 ? 1 : 0),
       bin = clamp(Math.floor(((slope + 1) * rays) / 2), 0, rays - 1)
-    return Math.abs(axis) <= this.reach[lampLimit * row + face * rays + bin]! + slack
+    return this.reach[lampLimit * row + face * rays + bin]!
+  }
+  private clear(dx: number, dy: number, slack = 0.3) {
+    return Math.max(Math.abs(dx), Math.abs(dy)) <= this.stop(dx, dy) + slack
+  }
+  // その向きの壁までの距離。
+  free(angle: number) {
+    const dx = Math.cos(angle),
+      dy = Math.sin(angle),
+      alongX = Math.abs(dx) >= Math.abs(dy),
+      axis = alongX ? dx : dy
+    return this.stop(dx, dy) / Math.abs(axis)
   }
   // 火に照らされた所か。範囲の外でも、照らされた者は見える。
   private lit(p: Pos) {
@@ -281,6 +316,10 @@ export class Sight {
       this.clear(dx + sx, dy + sy, 0.1) ||
       this.clear(dx - sx, dy - sy, 0.1)
     )
+  }
+  // 背の高い草に隠れているか。z は相手の頭の高さ。
+  screened(space: Space, p: Pos) {
+    return this.thicket.hides(space, { layer: this.layer, x: this.x, y: this.y, z: this.level }, p)
   }
   fade(id: number, visible: boolean, seconds: number) {
     const old = this.glimpses.get(id)

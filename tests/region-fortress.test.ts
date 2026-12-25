@@ -1,0 +1,289 @@
+import { expect, test } from 'vitest'
+import { beam, dazzled, lights, shining, sweep, watcher } from '../src/sim/bosses/eye.ts'
+import { doorState } from '../src/sim/doors.ts'
+import type { Game } from '../src/sim/game.ts'
+import { offers } from '../src/sim/offers.ts'
+import { rate, type Foe } from '../src/sim/state.ts'
+import { strokes } from '../src/sim/story.ts'
+import { around, eyeGate } from '../src/world/regions/fortress/socket.ts'
+import { floor, seat, socket } from '../src/world/regions/fortress/land.ts'
+import { glasses, toEye } from '../src/world/regions/fortress/ward.ts'
+import { carry, reload, run, use, village } from './sim-arena.ts'
+import { unreached } from './world-walk.ts'
+
+const move = (g: Game, x: number, y: number, layer = 0, up = 0) => {
+  Object.assign(g.state.hero, {
+    layer,
+    x,
+    y,
+    z: g.space.ground(layer, x, y) + up,
+    vx: 0,
+    vy: 0,
+  })
+  g.active = []
+}
+const heal = (g: Game) => {
+  g.state.hero.hp = 100
+  g.state.hero.wounds = []
+  delete g.state.hero.dead
+}
+// 眼のほかの敵を除いた城。others を渡すと、その席だけを残す。
+function castle(x: number, y: number, others: readonly string[] = []) {
+  const g = village()
+  carry(g)
+  for (const s of g.site.seats)
+    if (s.kind !== 'eye' && !others.some((o) => s.id.endsWith(`fortress/${o}`)))
+      g.state.spent[s.id] = 1
+  move(g, x, y)
+  run(g, 2)
+  g.state.foes = g.state.foes.filter((f) => f.seat && !g.state.spent[`${f.seat}/none`])
+  return g
+}
+const eyeOf = (g: Game): Foe => watcher(g)!
+const id = (g: Game, name: string) =>
+  g.site.posts.find((p) => p.id.endsWith(`fortress/${name}`))!.id
+const layer = (g: Game) => g.site.survey.caves.findIndex((c) => c.plan.id === 'fortress-below') + 1
+// 石畳の、遮る物のない所。
+const bare = { x: 1204, y: 182 }
+const yawTo = (f: Foe, p: { x: number; y: number }) => Math.atan2(p.y - f.y, p.x - f.x) - f.facing
+const until = (g: Game, seconds: number, done: () => boolean) =>
+  run(g, seconds * rate, () => (heal(g), {}), done)
+function drive(g: Game, n = strokes + 2) {
+  for (let i = 0; i < n && !g.flag('stake/fortress'); i++) {
+    heal(g)
+    use(g, 'drive', id(g, 'stake'))
+  }
+}
+
+test('城の内外と地下のすべての物へ、橋の前でも後でも歩いて行ける', () => {
+  const g = village()
+  try {
+    expect(g.site.unfit.filter((v) => /garrison|keep|tower/.test(v))).toEqual([])
+    expect(unreached(g.site, [], 'fortress')).toEqual([])
+    const flags = glasses.flatMap((p) => [`fortressGlass${p.id}`, `fortressCrack${p.id}`])
+    expect(unreached(g.site, ['fortressBridge', 'stake/fortress', ...flags], 'fortress')).toEqual(
+      [],
+    )
+  } finally {
+    g.site.on = () => false
+  }
+}, 240000)
+
+test('光の向きは時刻だけで決まり、保存して読み直しても続きから掃く', () => {
+  const g = castle(1169, 172)
+  const f = eyeOf(g)
+  run(g, 5 * rate)
+  expect(f.form['yaw']).toBeCloseTo(sweep(g.tick, false), 1)
+  const back = reload(g)
+  expect(eyeOf(back).form['yaw']).toBe(f.form['yaw'])
+  run(g, 60)
+  run(back, 60)
+  expect(eyeOf(back).form['yaw']).toBeCloseTo(f.form['yaw']!, 6)
+  // 端では止まるので、次の物陰へ走る間がある。
+  const ends = Array.from({ length: 28 * rate }, (_, t) => sweep(t, false))
+  expect(ends.filter((v) => v === beam.most).length).toBeGreaterThan(5 * rate)
+  expect(ends.filter((v) => v === -beam.most).length).toBeGreaterThan(5 * rate)
+}, 60000)
+
+test('光に入ると捕まり、眠っている列まで集まる。陰へ入れば数秒で外れる', () => {
+  const g = castle(bare.x, bare.y, ['patrol1', 'water', 'gate0', 'gate1', 'bunk0', 'bunk1'])
+  const f = eyeOf(g)
+  const sleepers = () => g.state.foes.filter((o) => o.form['doze']).length
+  expect(sleepers()).toBe(2)
+  f.form['yaw'] = yawTo(f, bare)
+  const log = until(g, 40, () => f.form['held'] !== undefined)
+  expect(log.said.join()).toContain('光')
+  until(g, 4, () => false)
+  expect(f.form['held']).toBeDefined()
+  expect(eyeOf(reload(g)).form['held']).toBe(f.form['held'])
+  const kin = g.active.filter((o) => o.kind !== 'eye' && o.dead === undefined)
+  expect(kin.filter((o) => o.aware > 0.5).length).toBeGreaterThanOrEqual(kin.length - 2)
+  expect(sleepers()).toBe(0)
+  // 礼拝堂の裏は、眼から見えない。
+  move(g, 1212.6, 193.2)
+  until(g, 6, () => f.form['held'] === undefined)
+  expect(f.form['held']).toBeUndefined()
+}, 60000)
+
+test('衝立の裏、城壁の上、楔の前には光が届かない', () => {
+  const g = castle(1169, 172)
+  const f = eyeOf(g)
+  const lit = (x: number, y: number, up = 0) => {
+    f.form['yaw'] = Math.max(-beam.most, Math.min(beam.most, yawTo(f, { x, y })))
+    return lights(g, f, { layer: 0, x, y, z: floor + up }, 1.6)
+  }
+  expect(lit(bare.x, bare.y)).toBe(true)
+  expect(lit(bare.x, bare.y, 6)).toBe(false)
+  const behind = (x: number, y: number) => {
+    const a = Math.atan2(y - f.y, x - f.x)
+    return lit(x + Math.cos(a) * 1.1, y + Math.sin(a) * 1.1)
+  }
+  for (const it of g.site.items)
+    if (it.part === 'mantlet' && it.y < 205 && it.y > 165 && Math.abs(it.x - 1190) < 34)
+      expect(behind(it.x, it.y), `${it.x}`).toBe(false)
+  const post = g.site.posts.find((p) => p.id.endsWith('fortress/stake'))!
+  for (let a = 0; a < 6.3; a += 0.4)
+    expect(lit(post.x + Math.cos(a) * 1.4, post.y + Math.sin(a) * 1.4)).toBe(false)
+}, 60000)
+
+test('鏡は光を返して眼を閉じ、三枚目で眼が開かなくなる', () => {
+  const g = castle(1169, 172)
+  const f = eyeOf(g)
+  let { hp } = f
+  for (const [i, p] of glasses.entries()) {
+    const back = toEye(p) + Math.PI
+    move(g, p.x + Math.cos(back) * 1.5, p.y + Math.sin(back) * 1.5)
+    use(g, 'deed', id(g, `glass${p.id}`))
+    expect(g.flag(`fortressGlass${p.id}`)).toBe(1)
+    until(g, 60, () => !!g.flag(`fortressCrack${p.id}`))
+    expect(g.flag(`fortressCrack${p.id}`), `鏡${p.id}`).toBe(1)
+    expect(shining(g, f)).toBe(false)
+    if (i === 2) break
+    expect(dazzled(g, f)).toBe(true)
+    expect(f.form['open'] ?? 0).toBeLessThanOrEqual(1)
+    expect(f.hp).toBeLessThan(hp)
+    ;({ hp } = f)
+    // 閉じている間は、開けた所を歩いても見つからない。
+    move(g, bare.x, bare.y)
+    until(g, 3, () => false)
+    expect(f.form['held']).toBeUndefined()
+    expect(dazzled(reload(g), eyeOf(reload(g)))).toBe(true)
+    until(g, 40, () => shining(g, f))
+    expect(shining(g, f)).toBe(true)
+  }
+  expect(g.flag('fortressShut')).toBe(1)
+  move(g, socket.x, socket.y)
+  until(g, 20, () => false)
+  expect(f.form['held']).toBeUndefined()
+  expect(g.state.hero.hp).toBeGreaterThan(95)
+  expect(watcher(reload(g))!.form['lid']).toBe(0)
+}, 120000)
+
+test('地下から入れば、眼を閉じずに楔を打て、打ち終えると眼は閉じる', () => {
+  const g = castle(1169, 172)
+  const way = g.site.passages.find((p) => p.id.endsWith('fortress/nerve'))!
+  move(g, way.b.x, way.b.y, layer(g))
+  use(g, 'pass', way.id)
+  run(g, 2 * rate)
+  expect(g.state.hero.layer).toBe(0)
+  const post = g.site.posts.find((p) => p.id.endsWith('fortress/stake'))!
+  move(g, post.x, post.y)
+  drive(g)
+  expect(g.flag('stake/fortress')).toBe(1)
+  const f = eyeOf(g)
+  expect(f.form['held']).toBeUndefined()
+  expect(f.hp).toBeGreaterThan(890)
+  run(g, 5)
+  expect(shining(g, f)).toBe(false)
+  move(g, bare.x, bare.y)
+  until(g, 20, () => false)
+  expect(f.form['held']).toBeUndefined()
+}, 60000)
+
+test('骨の門は外から開かず、中で閂を外せて、また下ろせる', () => {
+  const g = castle(1169, 172)
+  const door = g.site.doors.find(
+    (d) => d.kind === 'gate' && Math.hypot(d.x - eyeGate.x, d.y - eyeGate.y) < 2,
+  )!
+  const out = around(Math.PI / 2, 13.4),
+    inside = around(Math.PI / 2, 10)
+  move(g, out.x, out.y)
+  expect(offers(g).some((o) => o.act === 'unbar' && o.target === door.id)).toBe(false)
+  move(g, inside.x, inside.y)
+  use(g, 'unbar', door.id)
+  expect(doorState(g, door).locked).toBeFalsy()
+  use(g, 'deed', id(g, 'bolt'))
+  run(g, 2)
+  expect(doorState(g, door).locked).toBe(true)
+  expect(doorState(g, door).open).toBe(false)
+}, 60000)
+
+// にらまれた時に失う体力。
+const hurt = (dodge: boolean) => {
+  const p = around(0.02, 1)
+  const g = castle(p.x, p.y)
+  const f = eyeOf(g)
+  until(g, 12, () => f.act?.name === 'glare')
+  expect(f.act?.name).toBe('glare')
+  if (dodge) {
+    run(g, f.act!.beat[0] - 6, {})
+    const q = around(1.75, 7.8)
+    move(g, q.x, q.y)
+    g.active = [f]
+  }
+  const { hp } = g.state.hero
+  run(g, 60)
+  return hp - g.state.hero.hp
+}
+test('広間でにらまれると傷つき、柱の陰か横へ避ければ当たらない', () => {
+  expect(hurt(false)).toBeGreaterThan(10)
+  expect(hurt(true)).toBeLessThan(5)
+}, 60000)
+
+test('近くで打ち続けると血管が破れる。離れれば当たらず、破れた後は深く入る', () => {
+  const g = castle(seat.x + 2.7, seat.y + 1.2)
+  const f = eyeOf(g)
+  until(g, 1, () => false)
+  f.hp -= 90
+  until(g, 14, () => f.act?.name === 'burst')
+  expect(f.act?.name).toBe('burst')
+  run(g, 10)
+  const off = around(0.72, 7.4)
+  move(g, off.x, off.y)
+  g.active = [f]
+  g.state.hero.hp = 100
+  run(g, 50)
+  expect(g.state.hero.hp).toBeGreaterThan(95)
+  expect(f.act?.name).toBe('burst')
+  expect(f.form['open']).toBe(1)
+  until(g, 5, () => !f.act)
+  run(g, 2)
+  expect(f.form['open']).toBe(0)
+}, 60000)
+
+test('跳ね橋を下ろすと、門が荷車の通れる近道になる', () => {
+  const g = castle(1190, 200)
+  // 橋の上だけを通った時の、いちばん低かった高さも返す。
+  const cross = () => {
+    move(g, 1192.4, 221)
+    let low = 99
+    const north = () => (heal(g), (low = Math.min(low, g.state.hero.z)), { my: -1 })
+    run(g, 12 * rate, north, () => g.state.hero.y < 203)
+    return { y: g.state.hero.y, low }
+  }
+  expect(cross().y).toBeGreaterThan(209)
+  const post = g.site.posts.find((p) => p.id.endsWith('fortress/winch'))!
+  Object.assign(g.state.hero, { layer: 0, x: post.x, y: post.y, z: post.z })
+  use(g, 'deed', post.id)
+  expect(g.flag('fortressBridge')).toBe(1)
+  const { y, low } = cross()
+  expect(y).toBeLessThan(204)
+  expect(low).toBeGreaterThan(floor - 0.4)
+}, 60000)
+
+test('夜の角笛で、眠っていた番が中庭へ出てくる', () => {
+  const ids = ['bunk0', 'bunk1', 'bunk2', 'bunk3', 'bunk4']
+  const g = castle(1169, 172, ids)
+  g.state.time = Math.floor(g.state.time / 24) * 24 + 23
+  const { said } = until(g, 30, () => false)
+  expect(said.join()).toContain('角笛')
+  const up = g.state.foes.filter((f) => f.band === 'bunk')
+  expect(up).toHaveLength(5)
+  expect(up.every((f) => !f.form['doze'])).toBe(true)
+  expect(up.filter((f) => Math.hypot(f.x - 1172, f.y - 198) > 6).length).toBeGreaterThan(2)
+}, 60000)
+
+test('城に出る敵は、仕様にある全種類が複数いる', () => {
+  const g = village()
+  const n = (kind: string) =>
+    g.site.seats.filter((s) => s.id.includes('/fortress/') && s.kind === kind).length
+  for (const [kind, least] of [
+    ['armored', 16],
+    ['headless', 4],
+    ['harpy', 4],
+    ['wyvern', 2],
+    ['basilisk', 2],
+    ['walker', 12],
+  ] as const)
+    expect(n(kind), kind).toBeGreaterThanOrEqual(least)
+})

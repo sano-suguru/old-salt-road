@@ -1,10 +1,11 @@
-// タイトルの夜景と、村の見張り台からの眺めを、実際の地形から描く。
+// タイトルの夜景と、高い所からの眺めを、実際の地形から描く。
 // 使い方: node tools/vista.ts → public/packs の vista.png（光る前の絵）と vista.bin（光る所）、
-// 見張り台の昼と夜の絵 outlookDay.png・outlookNight.png、楔の立つ位置 outlook.json
+// 場所ごとの昼と夜の眺め outlook-場所-Day.png・outlook-場所-Night.png、楔の立つ位置 outlook.json
 import fs from 'node:fs'
 import path from 'node:path'
 import { clamp, mix, smooth } from '../src/core/math.ts'
 import { coast, places, size, veins } from '../src/world/chart.ts'
+import { marksOf, outlooks } from '../src/world/outlooks.ts'
 import { survey } from '../src/world/survey.ts'
 import { rise } from './colossus.ts'
 import { png } from './png.ts'
@@ -18,13 +19,13 @@ const job = stale(
     'src/world/chart.ts',
     'src/world/land.ts',
     'src/world/survey.ts',
+    'src/world/outlooks.ts',
     'src/world/regions',
   ],
   [
     'vista.png',
     'vista.bin',
-    'outlookDay.png',
-    'outlookNight.png',
+    ...Object.keys(outlooks).flatMap((id) => [`outlook-${id}-Day.png`, `outlook-${id}-Night.png`]),
     'outlook.json',
     'endStop.png',
     'endWake.png',
@@ -177,9 +178,10 @@ type Sight = {
   horizon: number
   // 地面を描き始める距離。
   first: number
+  moon?: { x: number; y: number }
   t: Tone
 }
-function paint({ eye, turn, focal, horizon, first, t }: Sight) {
+function paint({ eye, turn, focal, horizon, first, moon = { x: 470, y: 34 }, t }: Sight) {
   const base = new Float32Array(W * H * 3)
   const glows: Light[] = [],
     lamps: Light[] = [],
@@ -192,7 +194,6 @@ function paint({ eye, turn, focal, horizon, first, t }: Sight) {
     base.set([r, g, b], (y * W + x) * 3)
   }
   // 空。雲の裏の月明かりが、地平の近くと雲の縁に残る。
-  const moon = { x: 470, y: 34 }
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
       const u = clamp(y / horizon)
@@ -436,29 +437,18 @@ const tint = (list: Light[], page: Float32Array, c: Rgb, k: number) => {
   rise({ base: wake.base, w: W, h: H, soft, noise }, 262)
   save('endWake', wake.base)
 }
-// 村の見張り台。古戦場から城塞まで、四つの楔が一枚に収まる向きと広さで見る。
-const tower = { eye: { x: 436, y: 210, z: 58 }, turn: 0.67, focal: 262, horizon: 150, first: 22 }
 const views = { Day: day, Night: night }
-for (const [name, t] of Object.entries(views)) save(`outlook${name}`, paint({ ...tower, t }).base)
-{
-  const c = Math.cos(tower.turn),
-    s = Math.sin(tower.turn)
-  const marks = (['field', 'marsh', 'mine', 'fortress', 'city'] as const).map((id) => {
-    const p = places[id === 'field' ? 'hill' : id],
-      dx = p.x - tower.eye.x,
-      dy = p.y - tower.eye.y,
-      d = dx * c + dy * s
-    return {
-      id,
-      x: Math.round(W / 2 + ((-dx * s + dy * c) / d) * tower.focal),
-      y: Math.round(
-        tower.horizon + ((tower.eye.z - land.height(p.x, p.y) * 1.5) / d) * tower.focal,
-      ),
-      k: tower.focal / d,
-    }
-  })
-  fs.writeFileSync(path.join(out, 'outlook.json'), JSON.stringify(marks))
-}
+for (const [id, v] of Object.entries(outlooks))
+  for (const [name, t] of Object.entries(views))
+    save(`outlook-${id}-${name}`, paint({ ...v, t }).base)
+fs.writeFileSync(
+  path.join(out, 'outlook.json'),
+  JSON.stringify(
+    Object.fromEntries(
+      Object.entries(outlooks).map(([id, v]) => [id, marksOf(v, (x, y) => land.height(x, y))]),
+    ),
+  ),
+)
 // 位置3バイト、心臓からの遠さと強さを1バイトずつ。先頭に光の数を置く。
 const bin = Buffer.alloc(8 + (glows.length + lamps.length) * 5)
 bin.writeUInt32LE(glows.length, 0)

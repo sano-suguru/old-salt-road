@@ -1,3 +1,4 @@
+import { known } from './regions/known.ts'
 import { regions } from './regions/index.ts'
 import { deckHeight, inBox, Site } from './site.ts'
 import { survey } from './survey.ts'
@@ -9,10 +10,24 @@ export function build(seed: number, closed: readonly string[] = []): Site {
     site.region = r.id
     site.look = r.look
     r.lay(site)
+    known(site)
   }
   site.region = ''
   site.look = undefined
   return site
+}
+// 新しい世界を作る。家具が収まらないか、途中で失敗した種は使わず、歩いて確かめてある種に替える。
+export const proven = [1, 2, 3, 7]
+export function found(seed: number, make: (seed: number) => Site = build): Site {
+  let fault: unknown
+  for (const s of [seed, ...proven])
+    try {
+      const site = make(s)
+      if (!site.unfit.length) return site
+    } catch (e) {
+      fault = e
+    }
+  throw fault ?? new Error('世界を作れない')
 }
 // 地面のすぐ上に床があるか。床板の間から草を出さないために使う。
 export function floored(site: Site, layer: number) {

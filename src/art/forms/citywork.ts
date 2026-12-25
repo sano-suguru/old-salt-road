@@ -37,7 +37,7 @@ const store: House = {
   roof: 'shingle',
   plan: [{ cut: 'x', at: -2.6, door: 1.6, a: '帳場', b: '荷揚げ場' }, '荷の棚'],
   flights: [{ floor: 0, x: -2.0, y: -2.55, turn: 0, run: 3.1, wide: 1.1 }],
-  weak: [{ floor: 1, x: -2.6, y: 1.4, w: 1.6, d: 1.6 }],
+  weak: [{ floor: 1, x: -2.6, y: 0.1, w: 1.6, d: 1.6 }],
   openings: [
     { side: 3, u: 0.55, z: 0.08, w: 2.4, h: 2.6, fit: 'open' },
     entry(0, -3.9, 1),

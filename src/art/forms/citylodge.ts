@@ -481,7 +481,7 @@ const planJ: House = {
     { floor: 0, x: 0.35, y: -1.5, turn: 2, run: 2.65 },
     { floor: 1, x: 0.35, y: -1.5, turn: 2, run: 2.65 },
   ],
-  weak: [{ floor: 2, x: 2.3, y: 1.6, w: 1.4, d: 1.4 }],
+  weak: [{ floor: 2, x: 2.2, y: 0, w: 1.4, d: 1.4 }],
   openings: [
     entry(0, -1.5),
     window(0, 0.2, 1, 0.9, 0.9),

@@ -190,6 +190,18 @@ export function windowPane(x: number, y: number, z: number) {
   else dye(p, cloud(x * 3, 1, z * 3) > 0.56 ? special.glare : special.pane, 0)
   sash(x, y, z)
 }
+// 灯りの点いた窓の内側を、人の影が横切る途中。at は窓の中の左右の位置（-1〜1）。
+export const windowShade = (at: number) => (x: number, y: number, z: number) => {
+  const u = x - at * 0.5,
+    body = Math.min(
+      Math.hypot(u * 1.1, z - 0.66) - 0.13,
+      Math.abs(u) - 0.05 - 0.2 * Math.min(1, Math.max(0, (0.55 - z) / 0.16)),
+    ),
+    p = box(x, y, z - 0.5, 0.45, 0.042, 0.45)
+  if (body < 0 && z < 0.8) dye(p, special.cut, 0)
+  else windowPane(x, y, z)
+  sash(x, y, z)
+}
 const sash = (x: number, y: number, z: number) => {
   put(
     Math.max(box(x, y, z - 0.5, 0.5, 0.04, 0.5), 0.43 - Math.max(Math.abs(x), Math.abs(z - 0.5))),

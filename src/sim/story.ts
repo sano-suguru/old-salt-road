@@ -8,6 +8,7 @@ import { topics, wares, type Topic } from './data/talk.ts'
 import { itemOf } from './data/items.ts'
 import type { Game } from './game.ts'
 import type { Offer } from './offers.ts'
+import { dusk, omenOf } from './omen.ts'
 import {
   begunNight,
   dayOf,
@@ -144,10 +145,11 @@ export function save(g: Game, id: FolkId) {
 }
 
 // 条件の読み取り。旗の名のほかに、数の比較と品物を扱う。
-export function holds(g: Game, who: FolkId, list: readonly string[] | undefined) {
+export function holds(g: Game, who: FolkId, list: readonly string[] | undefined): boolean {
   const { state } = g,
     h = state.hero
   return (list ?? []).every((c) => {
+    if (c[0] === '!') return !holds(g, who, [c.slice(1)])
     if (c === 'hurt') return h.hp < most(h) - 4 || h.wounds.length > 0
     if (c === 'night') return isNight(state)
     if (c.startsWith('note:')) return state.notes.includes(c.slice(5))
@@ -167,7 +169,7 @@ export function holds(g: Game, who: FolkId, list: readonly string[] | undefined)
         }[m[1]!] ?? 0
       return m[2] === '<' ? v < Number(m[3]) : v >= Number(m[3])
     }
-    return c[0] === '!' ? !state.flags[c.slice(1)] : !!state.flags[c]
+    return !!state.flags[c]
   })
 }
 export function topicsFor(g: Game, who: FolkId): Topic[] {
@@ -187,6 +189,34 @@ export const greeting = (g: Game, who: FolkId): readonly string[] => {
   const f = g.state.folk[who]
   if (!f.met) return topics.find((t) => t.who === who && t.first)!.lines
   return [hello(g, who)]
+}
+// 3日ごろから、2日に一つずつ加わる言葉。
+const worn: Record<FolkId, readonly string[]> = {
+  liese: [
+    'いま何日目か、薬の減り方で分かるの。',
+    'あなたの寝台、敷布を替えておいた。最後の一枚よ。',
+    '昨日、患者が来ない夢を見た。うれしくて、泣いたわ。',
+  ],
+  till: [
+    '靴がきつい。……父ちゃんの、まだでかいんだけど。',
+    '真似しないで歩いてみた。変な感じだった。',
+    'もう、夜の音で誰だか分かる。名前は言わない。',
+  ],
+  jost: [
+    '板はまだある。使う家のほうが、先に減った。',
+    '爪が割れて、釘がつまみにくい。それだけだ。',
+    '静かな夜は、掘る音が聞こえる。俺のじゃない。',
+  ],
+  berta: [
+    '炭が減るのが早い。寒くなってきたのね。',
+    '今朝、鼻歌を歌ってた。自分で驚いたわ。',
+    '刃を研いで、誰の髭もない事に気づくの。',
+  ],
+  mathis: [
+    '昨日と同じ数だった。落ち着かん。',
+    '舟底に苔が付いた。乗る者がいないと、早い。',
+    '名前のほうを覚えるようにした。数は、忘れてもいい気がする。',
+  ],
 }
 // 会った後のひと言。住民、クラス、失った人、夜の様子で変わる。
 function hello(g: Game, who: FolkId): string {
@@ -221,6 +251,11 @@ function hello(g: Game, who: FolkId): string {
       berta: `${name}の声がするの。戸の外で。開けないでね。`,
       mathis: `一人減った。${name}だ。`,
     }[who]
+  }
+  const eve = omenOf(state)
+  if (eve && !isNight(state) && state.flags[`dusk/${who}`] !== nightOf(state) + 1) {
+    state.flags[`dusk/${who}`] = nightOf(state) + 1
+    return dusk[who][eve]
   }
   if (isNight(state))
     return {
@@ -301,32 +336,48 @@ function hello(g: Game, who: FolkId): string {
     ],
     mathis: ['川の音が、低くなった。', '今朝は、207だった。', '網に、髪ばかり掛かる。'],
   }
-  if (!state.flags[`cls/${who}/${h.cls}`]) {
-    state.flags[`cls/${who}/${h.cls}`] = 1
-    return cls[h.cls][who]
-  }
-  return idle[who][(dayOf(state) + n + who.length) % 3]!
+  if (!state.flags[`cls/${who}/${h.cls}`]) return cls[h.cls][who]
+  // 日がたつほど、前とは違う言葉が混ざる。
+  const days = dayOf(state),
+    list = [...idle[who], ...worn[who].slice(0, Math.max(0, Math.floor((days - 2) / 2)))]
+  return list[(days + n + who.length) % list.length]!
 }
-export function tell(g: Game, who: FolkId, id: string): readonly string[] {
-  const { state } = g,
-    f = state.folk[who],
-    h = state.hero
+// 話す言葉。まだ何も変えない。
+export function words(g: Game, who: FolkId, id: string): readonly string[] {
+  const { state } = g
+  if (id === 'greet') return greeting(g, who)
   if (id === 'first') {
-    const t = topics.find((o) => o.who === who && o.first)!
-    if (!f.met) {
-      f.met = true
-      apply(g, who, t)
-    }
-    const hour = hourOf(state)
+    const t = topics.find((o) => o.who === who && o.first)!,
+      hour = hourOf(state)
     return t.day && hour > 5.6 && hour < 15 ? [t.day, ...t.lines.slice(1)] : t.lines
   }
   const t = topicsFor(g, who).find((o) => o.id === id)
-  if (!t) return []
-  for (const [item, n] of t.needs ?? [])
-    if (count(h.bag, item) < n) return [`（${itemOf(item).name}が足りない）`]
+  const short = t?.needs?.find(([item, n]) => count(state.hero.bag, item) < n)
+  return short ? [`（${itemOf(short[0]).name}が足りない）`] : (t?.lines ?? [])
+}
+// 話した事で変わる物を、確定させる。
+export function tell(g: Game, who: FolkId, id: string) {
+  const { state } = g,
+    f = state.folk[who],
+    h = state.hero
+  if (id === 'greet') {
+    state.flags[`cls/${who}/${h.cls}`] = 1
+    return
+  }
+  if (id === 'first') {
+    if (f.met) return
+    f.met = true
+    apply(
+      g,
+      who,
+      topics.find((o) => o.who === who && o.first)!,
+    )
+    return
+  }
+  const t = topicsFor(g, who).find((o) => o.id === id)
+  if (!t || t.needs?.some(([item, n]) => count(h.bag, item) < n)) return
   for (const [item, n] of t.needs ?? []) take(h.bag, item, n)
   apply(g, who, t)
-  return t.lines
 }
 function apply(g: Game, who: FolkId, t: Topic) {
   const { state } = g,

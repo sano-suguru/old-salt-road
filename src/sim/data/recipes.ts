@@ -150,7 +150,7 @@ export const recipes: readonly Recipe[] = [
       ['waterskin', 1],
     ],
     200,
-    { at: 'hearth', with: '茸' },
+    { at: 'hearth', with: 'キノコ' },
   ),
   r(
     'bread',
@@ -162,6 +162,17 @@ export const recipes: readonly Recipe[] = [
     ],
     260,
     { at: 'hearth' },
+  ),
+  r(
+    'breadFlour',
+    '食べ物',
+    ['bread', 3],
+    [
+      ['flour', 2],
+      ['waterskin', 1],
+    ],
+    200,
+    { at: 'hearth', with: '粉' },
   ),
   r(
     'meatDried',
@@ -184,7 +195,7 @@ export const recipes: readonly Recipe[] = [
       ['scrap', 1],
     ],
     160,
-    { tools: ['knife', 'hatchet'], with: '鉄屑' },
+    { tools: ['knife', 'hatchet'], with: '鉄くず' },
   ),
   r(
     'arrowBone',
@@ -196,7 +207,7 @@ export const recipes: readonly Recipe[] = [
       ['whiteStone', 1],
     ],
     160,
-    { tools: ['knife', 'hatchet'], with: '白石' },
+    { tools: ['knife', 'hatchet'], with: '白い石' },
   ),
   r(
     'bolt',

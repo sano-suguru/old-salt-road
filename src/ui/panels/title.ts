@@ -80,9 +80,9 @@ export function worldsPanel(slots: readonly Slot[], a: WorldActs, note = '') {
         )
       }
       if (s.mark) {
-        box.append(el('p', 'mark', `書き留めた時　${briefWords(s.mark)}`))
+        box.append(el('p', 'mark', `記録した時　${briefWords(s.mark)}`))
         acts.append(
-          button('書き留めた時へ戻る', () => a.open(s.id, 'mark'), '', s.why ? '開けない' : false),
+          button('記録した時へ戻る', () => a.open(s.id, 'mark'), '', s.why ? '開けない' : false),
         )
       }
       acts.append(

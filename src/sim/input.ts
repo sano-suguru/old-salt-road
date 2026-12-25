@@ -10,6 +10,7 @@ export type Command =
   | { do: 'unequip'; slot: 'right' | 'left' | 'back' | 'body' | 'head' | 'feet' | 'cloak' }
   | { do: 'swap' }
   | { do: 'consume'; index: number }
+  | { do: 'coat'; index: number }
   | { do: 'treat'; index: number; wound: number }
   | { do: 'drop'; index: number; n: number }
   | { do: 'quick'; slot: number }

@@ -55,7 +55,6 @@ export function yard(
         z: f.z,
         rise: f.rise ?? 0,
         stuff: 'stone',
-        weak: 0,
         item: 0,
         when: undefined,
       })

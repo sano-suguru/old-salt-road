@@ -154,11 +154,12 @@ export function sewers(s: Site) {
       [4, 980.4, 355.6],
     ] as const)
       s.seat(`sewer/rat${i}`, 'rat', s.at(x, y))
+    s.seat('sewer/bowel', 'bowel', s.at(947, 355))
     s.seat('sewer/leech1', 'leech', s.at(971, 366.6))
     s.seat('sewer/leech2', 'leech', s.at(954.4, 362))
     s.seat('sewer/hand1', 'hand', s.at(986.4, 350.6))
     s.seat('sewer/hand2', 'hand', s.at(989.4, 335))
-    s.seat('sewer/crawl', 'crawler', { ...s.at(948.6, 357), turn: 0 }, { mood: 'hidden' })
+    s.seat('sewer/crawl', 'crawler', { ...s.at(948.6, 357), turn: 0 }, { mood: 'ceiling' })
     s.seat('sewer/bloated', 'bloated', { ...s.at(1008, 326.6), turn: 2 }, { routine: 'carry' })
     s.seat('sewer/guard', 'headless', { ...s.at(990.6, 341), turn: quarter }, { routine: 'stand' })
   })

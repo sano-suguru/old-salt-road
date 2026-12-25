@@ -1,7 +1,7 @@
 import { itemOf } from '../../sim/data/items.ts'
 import type { Game } from '../../sim/game.ts'
 import type { FolkId } from '../../sim/state.ts'
-import { greeting, stock, tell, topicsFor, worth } from '../../sim/story.ts'
+import { stock, topicsFor, words, worth } from '../../sim/story.ts'
 import { button, el } from '../dom.ts'
 import { icon } from '../icons.ts'
 import { folkNames, folkRoles, stackWords } from '../words.ts'
@@ -13,11 +13,6 @@ export type TalkView = {
   lines: string[]
   at: number
   trade?: { give: Map<number, number>; get: Map<string, number> }
-}
-export function begin(g: Game, who: FolkId): TalkView {
-  const f = g.state.folk[who]
-  const lines = f.met ? [...greeting(g, who)] : [...tell(g, who, 'first')]
-  return { who, lines, at: 0 }
 }
 // key は、押し続けて先へ進めるキーの名。
 export function talkPanel(
@@ -68,8 +63,8 @@ export function talkPanel(
     for (const t of topicsFor(g, who))
       asks.append(
         button(t.ask, () => {
-          const out = tell(g, who, t.id)
-          v.lines = [...out]
+          v.lines = [...words(g, who, t.id)]
+          send({ do: 'talk', who, topic: t.id })
           v.at = 0
           redraw()
         }),

@@ -3,6 +3,7 @@ import type { Pos } from '../../world/site.ts'
 import { cage, props } from '../../world/regions/mine/deep.ts'
 import { lull, marz, pin } from '../bosses/blind.ts'
 import { runner } from '../events.ts'
+import { mood } from '../foes/dead.ts'
 import type { Game } from '../game.ts'
 import { harmHero } from '../hurt.ts'
 import { rate } from '../state.ts'
@@ -28,6 +29,7 @@ runner((g) => {
   } else if (h.layer === deep) {
     falls(g, deep)
     pump(g, deep)
+    roar(g)
     song(g, deep)
     hush(g, deep)
     after(g)
@@ -47,18 +49,30 @@ const span = { x: 1019.1, y: 461 } as const
 function rotten(g: Game, layer: number) {
   const h = g.state.hero
   if (g.flag('mineFall')) return
-  const on = Math.abs(h.x - span.x) < 2.3 && Math.abs(h.y - span.y) < 1.4 && h.z > -1
-  if (!on) {
+  const over = (p: { x: number; y: number; z: number }) =>
+    Math.abs(p.x - span.x) < 2.3 && Math.abs(p.y - span.y) < 1.4 && p.z > -1
+  if (!over(h)) {
     if (Math.abs(h.x - span.x) > 6) g.set('mineCreak', 0)
     return
   }
-  if (h.crouch || h.speed < 0.3) return
-  const n = g.flag('mineCreak') + (h.running ? 2 : 1)
+  // 追って来る者の重さも、同じ板に掛かる。
+  let by = h.crouch || h.speed < 0.3 ? 0 : h.running ? 2 : 1
+  for (const f of g.active)
+    if (
+      f.layer === layer &&
+      f.dead === undefined &&
+      !f.aloft &&
+      over(f) &&
+      Math.hypot(f.vx, f.vy) > 0.4
+    )
+      by++
+  if (!by) return
+  const n = g.flag('mineCreak') + by
   g.state.flags['mineCreak'] = n
-  if (n <= 2) {
+  if (n <= by) {
     g.sound('creak', h, 6, { by: 'hero', stuff: 'wood' })
     g.say('橋板が沈む。急ぐと割れる')
-  } else if (n % 9 === 0) g.sound('crack', h, 7, { by: 'hero', stuff: 'wood' })
+  } else if (n % 9 < by) g.sound('crack', h, 7, { by: 'hero', stuff: 'wood' })
   if (n < 34) return
   g.set('mineFall', 1)
   // 音は橋の下で鳴る。眠っていた交代の者は、落ちた所へ集まる。
@@ -94,7 +108,7 @@ function crush(g: Game, p: Pos, r: number, long: number, harm: number) {
     if (hurtFoe(g, f, { harm, how: 'crush', weight: 0, from, by: '' })) continue
     pin(g, f, long * again)
     g.sound('roar', f, 0, { who: f.kind, far: 60 })
-    g.say('巨人が瓦礫の下敷きになった。長くは持たない')
+    g.say('巨人が瓦礫の下敷きになった。すぐに起き上がる')
   }
   if (h.layer === p.layer && dist(h, p) < 1.9)
     harmHero(g, {
@@ -117,6 +131,18 @@ function pump(g: Game, layer: number) {
     return
   }
   if (t % 24 === 0) g.sound('winch', at(g, layer, 1037.4, 479), 42, { stuff: 'wood' })
+}
+// 血で機械を動かした時の音は、坑道の底で寝ていた巨人まで届く。下りると、向かってくる所に出会う。
+function roar(g: Game) {
+  const giant = marz(g)
+  if (!g.flag('mineRoar') || !giant) return
+  g.set('mineRoar', 0)
+  if (g.flag('stake/mine') || giant.form['pinned'] || giant.mind === 'chase') return
+  const { layer, x, y, z } = g.state.hero
+  giant.seen = { layer, x, y, z, t: g.tick }
+  delete giant.path
+  mood(g, giant, 'wary')
+  g.sound('roar', giant, 0, { who: giant.kind, far: 80 })
 }
 function song(g: Game, layer: number) {
   if (!g.flag('mineSing')) return

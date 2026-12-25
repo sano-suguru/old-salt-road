@@ -3,7 +3,7 @@ import { furnish } from '../../lay/inside.ts'
 import { fence, grove, things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
 
-key('tollKey', '関所の真鍮の鍵', '将の長持ちに入っていた鍵。関所の紋が打ってある。', 'keyBrass')
+key('tollKey', '関所の真鍮の鍵', '将の衣装箱に入っていた鍵。関所の紋が打ってある。', 'keyBrass')
 
 const quarter = Math.PI / 2
 // 関所と野営地。戦が終わったのに帰してもらえなかった兵が、そのまま暮らしを続けている。
@@ -97,7 +97,7 @@ function tents(s: Site) {
     ],
     将の寝所: [
       ['cot', {}],
-      ['chest', { called: '将の長持ち', fixed: ['firepot', 'coin*12', 'tollKey'] }],
+      ['chest', { called: '将の衣装箱', fixed: ['firepot', 'coin*12', 'tollKey'] }],
       ['rug', {}],
     ],
   })
@@ -137,7 +137,7 @@ function tents(s: Site) {
     兵の天幕: [
       ['cot', {}],
       ['straw', {}],
-      ['chest', { called: '兵の長持ち', table: 'soldier' }],
+      ['chest', { called: '兵の衣装箱', table: 'soldier' }],
     ],
   })
   // 詰所。戸口の先が、そのまま連絡壕になる。
@@ -166,7 +166,6 @@ function yard(s: Site) {
     ['kettle', 480.6, 635.6, 0, { lit: true }],
     ['bench', 478.4, 637.6, 0.2],
     ['logFallen', 484.6, 637, 1.5],
-    ['stool', 482.4, 633.4, 0.4],
     ['barrel', 474.2, 629.6, 0],
     ['barrel', 473.3, 630.4, 0],
     ['sacks', 473.6, 632.6, 0.4],
@@ -182,14 +181,9 @@ function yard(s: Site) {
     ['bannerRed', 466.4, 624.6, -0.3],
     ['bannerRed', 466.8, 630.4, -0.2],
     ['brazier', 467.6, 628, 0, { lit: true }],
-    ['handcart', 474.4, 642.4, 0.6],
     ['archeryButt', 455.6, 644.6, -1.1],
     ['archeryButt', 453.4, 640.8, -1.3],
     ['spearRow', 459.6, 637.4, 0.2],
-    // 並べて布を掛けた遺体。軍医の天幕の裏手にあたる。
-    ['corpseCloth', 477.6, 614.6, 1.5],
-    ['corpseCloth', 479.4, 614.2, 1.62],
-    ['corpseCloth', 478.4, 617.8, 1.55],
     ['cartOverturned', 496, 640.6, 0.8],
     ['oakDead', 456.6, 633.6, 0.7],
     // 兵の墓地。土が足りなくなって、途中で終わっている。
@@ -211,6 +205,7 @@ function yard(s: Site) {
     ['palisadeStakes', 469.8, 670.6, 0.3],
     ['palisadeStakes', 500, 672.6, -0.2],
   ])
+  s.post('handcart1', 'vehicle', '荷車', s.at(474.4, 642.4), { turn: 0.6, data: { kind: 'cart' } })
   s.store('pyre', '埋めきれなかった遺体', s.at(465.4, 655.4), { table: 'soldier', reach: 2.6 })
   s.store('block', '薪割り台', s.at(471.8, 636.6), { fixed: ['hatchet', 'wood*3'], reach: 1.8 })
   s.store('pot', '煮立った釜', s.at(477.4, 632.8), { fixed: ['stew*2', 'grain*2'], reach: 2.2 })

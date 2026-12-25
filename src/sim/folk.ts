@@ -4,6 +4,7 @@ import { barrier, doorState, setDoor } from './doors.ts'
 import type { Game } from './game.ts'
 import { folkIds, hourOf, isNight, rate, type Folk } from './state.ts'
 import { save } from './story.ts'
+import { scale, watching, watchPost } from './watch.ts'
 
 // 住民の暮らし。昼は持ち場を回り、夜は家に入る。敵が近いと隠れる。
 const want = {
@@ -102,7 +103,7 @@ export function runFolk(g: Game) {
     const p = post(g, f, hour)
     if (!p) continue
     const near = dist(f, h) < 2.4 && Math.abs(f.z - h.z) < 1
-    if (near) apart(g, f)
+    if (near && !p.data?.['watch']) apart(g, f)
     // 近くに来た主人公には、しばらく足を止めて向き合う。
     if (dist(f, h) > 4) f.heed = 0
     else if (near && f.path && f.heed < 7 * rate) {
@@ -117,10 +118,13 @@ export function runFolk(g: Game) {
       const r = textOf(p, 'routine')
       if (r) f.routine = r
       else delete f.routine
-      f.facing = turnTo(f.facing, near && !r ? toward(f, h) : (p.turn ?? 0), 0.09)
+      // 見張りは、左右をゆっくり見渡す。鐘を鳴らす間は、来る者から目を離さない。
+      const look = p.data?.['watch'] ? Math.sin(g.tick / 200) * 1.4 : 0
+      if (f.act?.name !== 'work')
+        f.facing = turnTo(f.facing, near && !r ? toward(f, h) : (p.turn ?? 0) + look, 0.09)
     } else {
       delete f.routine
-      walk(g, f, p, 1.25)
+      if (!scale(g, f, p, walk)) walk(g, f, p, 1.25)
     }
   }
 }
@@ -136,7 +140,11 @@ function apart(g: Game, f: Folk) {
   g.space.push(f, 0.26, 1.6)
 }
 const post = (g: Game, f: Folk, hour: number) => {
-  const list = spotsOf(g, f.id, f.place)
+  if (watching(g, f.id)) return watchPost(g, f.id)
+  // 条件の付いた居場所は、満たす間だけ使う。
+  const list = spotsOf(g, f.id, f.place).filter(
+    (p) => !p.data?.['watch'] && (!p.when || g.space.on(p.when)),
+  )
   if (!list.length) return undefined
   const night = hour >= 18.4 || hour < 6.2
   const fit = list.filter((p) => !!p.data?.['night'] === night)

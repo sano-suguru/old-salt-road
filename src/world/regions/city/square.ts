@@ -63,7 +63,7 @@ function ribs(s: Site) {
     ['rib0', 923.6, 377.6, 0.16, { size: 1.1 }],
   ])
   s.post('rib', 'sign', '白い柱', s.at(977.6, 372), {
-    text: '石ではない。目が一方向に走り、欠けた所に細かい穴がある。根元に「削る者は手首を落とす」と彫ってある。',
+    text: '石ではない。筋が一方向に走り、欠けた所に細かい穴がある。根元に「削った者は、手首を切り落とす」と彫ってある。',
     reach: 2,
   })
 }
@@ -78,13 +78,13 @@ function street(s: Site) {
     ['barrel', 927.4, 331.6, 0],
     ['bench', 929.4, 341.8, 2],
     ['basket', 930.6, 342, 0.4],
-    ['handcart', 934.4, 354.8, 1.9],
     ['heap', 940.8, 355.4, 0.4],
     ['barrel', 926.2, 346.4, 0],
     ['clothLine', 924, 345.4, 0.9],
     ['leafPile', 928.4, 339.6, 0.4],
     ['puddleRug', 932, 344.2, 0.6],
   ])
+  s.post('handcart1', 'vehicle', '荷車', s.at(934.4, 354.8), { turn: 1.9, data: { kind: 'cart' } })
   s.post('gate', 'sign', '西の門の札', s.at(913.8, 308), {
     text: '「ローデンの都」。その下の紙には「日没の後、大通りに立つな」とある。紙には、馬車ほどの幅の泥の跡が付いている。',
     reach: 2,
@@ -123,7 +123,6 @@ function market(s: Site) {
     ['basket', 971.6, 376.2, 0.4],
     ['potShards', 962.4, 375.4, 0.5],
     ['cage', 975, 376.8, 0.3],
-    ['handcart', 966.6, 362.8, 2.8],
     ['leafPile', 964.8, 374.2, 0.2],
     ['leafPile', 949.4, 379.6, 1.1],
     ['leafPile', 971.2, 369, 0.8],
@@ -132,6 +131,7 @@ function market(s: Site) {
     ['bench', 962.4, 362.6, 0],
     ['bookPile', 973.8, 361.6, 0.3],
   ])
+  s.post('handcart2', 'vehicle', '荷車', s.at(966.6, 362.8), { turn: 2.8, data: { kind: 'cart' } })
   s.store('stall', '屋台の台', s.at(946, 366.4), { table: 'kitchen', reach: 2 })
   s.store('stall2', '鳥籠の並ぶ屋台', s.at(973, 378), { fixed: ['feather*4', 'arrow*5'], reach: 2 })
   s.store('meat', '肉切り台', s.at(956.4, 379.8), { fixed: ['meatDried*2', 'knife'], reach: 1.8 })
@@ -196,7 +196,7 @@ function gallows(s: Site) {
     reach: 1.9,
   })
   s.store('headsman', '首切り役人の籠', s.at(980.4, 374.4), {
-    fixed: ['whetstone', 'cloth*2', 'coin*4'],
+    fixed: ['greataxe', 'whetstone', 'cloth*2', 'coin*4'],
     reach: 1.6,
   })
   s.put('basket', 980.4, 374.4, { turn: 0.2 })
@@ -334,10 +334,10 @@ function grave(s: Site) {
     ['wallA', 962.6, 323.8, 0.1],
     ['wallA', 938.4, 324.4, quarter],
     ['scarecrow', 945, 312.8, 0.3],
-    ['handcart', 953, 314.6, 0.6],
     ['bushRed', 957.4, 317.4, 0],
     ['bush', 943.8, 316, 0],
   ])
+  s.post('handcart3', 'vehicle', '荷車', s.at(953, 314.6), { turn: 0.6, data: { kind: 'cart' } })
   for (const [i, x, y] of [
     [0, 948.6, 312.4],
     [1, 951, 313.4],
@@ -398,7 +398,6 @@ function slum(s: Site) {
     ['maple', 927, 371.6, 0.2],
     ['oak', 907.6, 389.6, 0.5],
     ['maple', 906, 401.6, 1.2],
-    ['handcart', 917.4, 370.6, 2.2],
     ['crate', 914.6, 345.6, 0.4],
     ['crate', 913.6, 346.2, 0.1],
     ['barrel', 912.8, 344.8, 0],
@@ -418,6 +417,7 @@ function slum(s: Site) {
     ['puddleRug', 917, 366.6, 0.4],
     ['signpost', 928.8, 344.2, 2.4],
   ])
+  s.post('handcart4', 'vehicle', '荷車', s.at(917.4, 370.6), { turn: 2.2, data: { kind: 'cart' } })
   s.post('slumwell', 'well', '長屋の井戸', s.at(922.4, 370.4), { reach: 1.9 })
   s.post('marks', 'sign', '戸口の印', s.at(914.4, 361), {
     text: '戸ごとに、白い手形が一つずつ押してある。手形の数だけ、家の中の寝台が空いている。',
@@ -429,6 +429,7 @@ function slum(s: Site) {
   s.seat('slum/crawl', 'crawler', { ...s.at(908.6, 344.8), turn: 0.4 }, { mood: 'hidden' })
   s.seat('slum/well', 'walker', { ...s.at(924.2, 371.4), turn: 3 }, { routine: 'well' })
   s.seat('slum/well2', 'walker', { ...s.at(925.4, 372.8), turn: 3.4 }, { routine: 'queue' })
+  s.seat('canal/kelpie', 'kelpie', { ...s.at(945, 393.8), turn: 1.2 })
   s.seat('slum/dog', 'dog', { ...s.at(924.6, 375.4), turn: 2 }, {})
   s.seat('slum/flies', 'flies', s.at(924.8, 366.8))
   s.seat('slum/rat1', 'rat', s.at(911, 386.4))
@@ -485,7 +486,7 @@ function wharf(s: Site) {
     text: '「鐘　釣鐘　半鐘　鋳ます」。下に新しい字で「静かに叩いてください」とある。',
     reach: 1.8,
   })
-  s.store('boat', '繋がれた舟', s.at(943.4, 391.2), {
+  s.store('boat', 'つながれた舟', s.at(943.4, 391.2), {
     fixed: ['rope', 'fishingRod', 'waterskin'],
     reach: 2.4,
   })

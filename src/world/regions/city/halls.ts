@@ -14,7 +14,7 @@ export function halls(s: Site) {
   cathedral(s)
 }
 function tavern(s: Site) {
-  const h = lot(s, 'tavern', '酒場「肋骨亭」', 951, 361, 90, { lit: true })
+  const h = lot(s, 'tavern', '酒場「白柱亭」', 951, 361, 90, { lit: true })
   dwell(s, 'tavern', h, {
     広間: [
       [
@@ -156,7 +156,7 @@ function jail(s: Site) {
     '牢#2': ['bucket', ['sack', { called: '囚人の持ち物', fixed: ['coin*5', 'cloth'] }]],
     '牢#3': [['bones', { called: '' }]],
   })
-  s.seat('jail/cell', 'crawler', { ...inside(h.rooms[1]!, 0, 0.5), turn: 1 }, {})
+  s.seat('jail/cell', 'crawler', { ...inside(h.rooms[1]!, 0, 0.5), turn: 1 }, { mood: 'ceiling' })
   s.seat('jail/hand', 'hand', inside(h.rooms[3]!, 0, 0.4))
   s.seat(
     'jail/keeper',

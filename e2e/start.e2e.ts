@@ -69,6 +69,9 @@ test('マウスで指しただけではクラスが変わらず、光る項目�
   const knight = page.locator('[data-cls="knight"]'),
     hunter = page.locator('[data-cls="hunter"]')
   await expect(knight).toHaveClass(/on/, { timeout: 60000 })
+  // 用意ができるまでの覆いは、画面の端まで届く。
+  const veil = await page.locator('.veil').boundingBox()
+  expect(veil).toEqual({ x: 0, y: 0, ...page.viewportSize()! })
   await hunter.hover()
   await expect(knight).toHaveClass(/on/)
   const glow = () =>

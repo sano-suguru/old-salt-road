@@ -1,5 +1,14 @@
 import { H, W } from '../screen.ts'
-import { bodyLimit, lampLimit, mapScale, mapSide, rays, tallest, version } from './common.ts'
+import {
+  bodyLimit,
+  lampLimit,
+  leakLimit,
+  mapScale,
+  mapSide,
+  rays,
+  tallest,
+  version,
+} from './common.ts'
 
 // 画素の位置と奥行きから、世界での位置を解く。
 export const locate = `
@@ -36,6 +45,9 @@ float seen(vec3 p){
  float stop=wall(${lampLimit},d,axis);
  float open=max(smoothstep(.42,.24,axis-stop),smoothstep(.95,.6,r));
  if(p.z>eye.z+2.35)open=max(open,eye.w);
+ // 葦の向こうは、目より低い所だけがぼんやり沈む。
+ float grass=wall(${lampLimit + 1},d,axis);
+ open*=1.-.62*smoothstep(-.4,2.6,axis-grass)*smoothstep(eye.z+3.,eye.z+1.6,p.z);
  return open*smoothstep(gaze.w,gaze.w*gaze.z,r);
 }
 // 火は、視界の倍の先でも見える。壁の向こうの火は見えない。
@@ -54,8 +66,19 @@ export const lamping = `
 uniform vec4 lamps[${lampLimit}];
 uniform vec4 hues[${lampLimit}];
 uniform vec2 storeys[${lampLimit}];
+uniform vec4 cones[${lampLimit}];
 uniform int lampCount;
+// 一方だけを照らす光。遠くまで弱まらず、縁と上の端だけがぼける。
+float shaft(int i,vec2 d,float z){
+ float r=hues[i].w,far=length(d);
+ if(far>r||z<storeys[i].x||z>storeys[i].y)return 0.;
+ float edge=dot(d,cones[i].xy)/max(far,.01),soft=(1.-cones[i].z)*.4;
+ if(edge<cones[i].z)return 0.;
+ float axis,stop=wall(i,d,axis);
+ return smoothstep(cones[i].z,cones[i].z+soft,edge)*smoothstep(storeys[i].y,storeys[i].y-1.4,z)*smoothstep(r,r*.8,far)*mix(1.,.6,far/r)*smoothstep(.12,.02,axis-stop);
+}
 float beam(int i,vec3 d,float z){
+ if(cones[i].w>0.)return lamps[i].w*shaft(i,d.xy,z);
  float r=hues[i].w;
  float fall=1.-dot(d,d)/(r*r);
  if(fall<=0.||z<storeys[i].x||z>storeys[i].y)return 0.;
@@ -83,6 +106,11 @@ uniform float blood;
 uniform int cave;
 uniform vec4 ripple;
 uniform float rippling;
+uniform ivec2 leaking;
+uniform vec4 boards;
+uniform vec2 boardsAt;
+uniform vec4 leaks[${leakLimit}];
+uniform vec2 shades[${leakLimit}];
 uniform float fog;
 uniform vec2 clouds;
 uniform vec3 mist;
@@ -147,8 +175,8 @@ void main(){
   tile.rgb=mix(tile.rgb,ichor,blood);
  }
  float view=seen(p);
- // 海の上には隠れる物がないので、向きや見た事の有無で暗くしない。
- if(water)view=max(view,.9*eye.w*smoothstep(.3,.05,abs(p.z)));
+ // 屋外の水面は地形を隠さないので、家の陰でも色を変えない。明るい扇形が水の上に出るのを防ぐ。
+ if(water)view=max(view,.92*eye.w*(1.-cover));
  // 低く切った手前の壁は、戸口や窓の筋を付けず、一様に沈める。
  if(cutting==1){
   float before=min(dot(nearA.xy,p.xy)-nearA.z,dot(nearB.xy,p.xy)-nearB.z);
@@ -206,12 +234,13 @@ void main(){
   rim=.8*max(step(.14,z-zu),max(step(.2,z-zl),step(.2,z-zr)));
   rim=max(rim,.8*step(.55,n.z)*step(under,.35)*step(abs(zd-z),.12));
  }
- float fire=0.;
+ float fire=0.,search=0.;
  for(int i=0;i<lampCount;i++){
   vec3 d=lamps[i].xyz-p;
   float power=beam(i,-d,p.z);
   if(power<=0.)continue;
-  fire+=power;
+  if(cones[i].w>0.)search+=power;
+  else fire+=power;
   // 人物は灯りを遮り、その向こうへ長い影を落とす。
   for(int j=0;j<bodyCount;j++){
    vec2 a=bodies[j].xy-lamps[i].xy,w=-d.xy;
@@ -228,6 +257,11 @@ void main(){
   // 炎に近い所は黄色く、遠ざかるほど赤く沈む。
   float warm=clamp(length(d)/hues[i].w,0.,1.);
   vec3 glowing=hues[i].rgb*mix(vec3(1.04,1.34,1.3),vec3(1.1,.95,.66),smoothstep(.12,.75,warm));
+  if(cones[i].w>0.){
+   // 床すれすれを進む光なので、床にも斜めに当たるものとして扱う。
+   dir=normalize(vec3(d.xy/max(length(d.xy),.01),.7));
+   glowing=hues[i].rgb;
+  }
   // 軒下の灯りは、その屋根の上へ抜けない。
   power*=1.-smoothstep(.7,1.5,-d.z)*step(.3,n.z);
   // 炎のすぐ近くは白く飛ばさず、色味も弱めて、肌と布と鋼の元の色を残す。
@@ -241,6 +275,8 @@ void main(){
  }
  // 火に照らされた所は、目の届く範囲の外でも見える。
  if(fire>.05)view=max(view,shines(p)*smoothstep(.05,.45,fire));
+ // 一方を照らす光は、物陰に隠れたままでも床のどこを通るか分かるようにする。
+ view=max(view,eye.w*smoothstep(.05,.6,search));
  // 人物のすぐ外側を1画素だけ沈め、明るい石畳の上でも形を読めるようにする。
  float hem=0.;
  for(int i=0;i<4&&bodyCount>0;i++){
@@ -258,6 +294,18 @@ void main(){
   vec2 q=floor(p.xy*24.)/24.;
   float vein=1.-smoothstep(0.,.12,abs(roll(q*1.3+3.)-.5)),fine=1.-smoothstep(0.,.1,abs(roll(q*3.1+9.)-.5));
   c+=rippling*(rim*(.35+.65*max(vein,fine))*vec3(1.1,.5,.1)+wake*(vein+.5*fine)*vec3(.75,.16,.03));
+ }
+ // 床板の継ぎ目から、下の階の灯りが筋になって漏れる。
+ if(leaking.x>0&&p.z<boards.w-.012&&p.z>boards.w-.1){
+  float across=-dot(p.xy-boardsAt,boards.xy)/boards.z/.28,plank=floor(across);
+  if(fract(across)<.14){
+   float from=0.,along=dot(p.xy-boardsAt,vec2(boards.y,-boards.x));
+   for(int i=0;i<leaking.x;i++){vec2 d=p.xy-leaks[i].xy;from+=leaks[i].z*(.93+.07*sin(mist.z*9.+float(i)*2.))/(1.+dot(d,d)/(1.+leaks[i].w*.5));}
+   for(int i=0;i<leaking.y;i++)from*=smoothstep(.2,.75,distance(p.xy,shades[i]));
+   // 板の反りで、隙間の広さが所々で変わる。
+   float open=smoothstep(.3,.62,roll(vec2(along*.9,plank*3.7)));
+   c+=vec3(1.25,.56,.17)*min(from,1.3)*open*view;
+  }
  }
  c+=edge*(tile.rgb*.55+.1)*mix(vec3(.6,.85,1.35),vec3(.42,.45,.5),day);
  if(mist.x>0.){
@@ -286,6 +334,8 @@ void main(){
  // 見えない所を、見えている時より明るくしない。
  float most=mix(.7,.85,day*eye.w)*dot(c,vec3(.35,.5,.15))+.012,mine=dot(past,vec3(.35,.5,.15));
  past*=mix(1.,min(1.,most/max(mine,.001)),day*max(eye.w,open));
+ // 昼の屋外では、見えない所も今の光の色のまま、少し沈めるだけにする。
+ past=mix(past,c*.8,.8*eye.w*smoothstep(0.,.3,day));
  // 地下の高い所は、天井の闇に溶かす。灯りの届く所は残す。
  if(cave==1){float up=1.-.94*smoothstep(5.,8.4,tall)*smoothstep(.5,.06,fire);c*=up;past*=up;}
  // 靄の濃さは画面上の遠さで決め、手前の高い屋根だけが霞まないようにする。

@@ -2,6 +2,7 @@ import type { Region } from '../../region.ts'
 import { below, cleft } from './below.ts'
 import { hill } from './hill.ts'
 import { land } from './land.ts'
+import { later } from './later.ts'
 
 export const flower: Region = {
   id: 'flower',
@@ -13,5 +14,6 @@ export const flower: Region = {
   lay(s) {
     hill(s)
     below(s)
+    later(s)
   },
 }

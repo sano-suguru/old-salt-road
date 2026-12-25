@@ -4,7 +4,7 @@ import { roll, type Rng } from '../core/rng.ts'
 import type { Cue, CueName } from '../sound/cue.ts'
 import { build } from '../world/build.ts'
 import { Router } from '../world/route.ts'
-import type { Door, Item, Pos, Site } from '../world/site.ts'
+import { meets, type Door, type Item, type Pos, type Site } from '../world/site.ts'
 import { Space } from '../world/space.ts'
 import { diceOf, type Foe, type State } from './state.ts'
 
@@ -50,7 +50,7 @@ export class Game {
     this.site = site
     this.space = new Space(site)
     this.router = new Router(this.space)
-    site.on = (w) => (w[0] === '!' ? !state.flags[w.slice(1)] : !!state.flags[w])
+    site.on = (w) => meets(w, (k) => !!state.flags[k])
     for (const id of state.gone) this.space.gone.add(id)
     site.survey.land.levels = { ...state.levels }
     site.survey.land.refill()

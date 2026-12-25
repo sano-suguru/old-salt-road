@@ -3,7 +3,11 @@ import type { Camera } from '../render/screen.ts'
 
 // 主人公を追う中心。向いた方へ少しずらし、部屋の出入りと拡大で大きさを切り替える。
 export const turns = Math.PI / 6
-export const zooms = [0.75, 1, 1.34] as const
+// 1 mの画素数。絵の段を保つため、この段の間だけを移り、間の大きさでは描かない。
+export const ladder = [14, 18, 24, 32, 43, 57] as const
+export const steps = { open: 2, indoors: 3 } as const
+// 廊下の幅を測る向き。
+export const dir8 = Array.from({ length: 8 }, (_, i) => (i * Math.PI) / 8)
 export class Eye {
   dir = 0
   zoom = 1
@@ -35,10 +39,8 @@ export class Eye {
     this.y = p.y
     this.z = chase(this.z, p.z, 9, dt)
   }
-  // 大きさは整数の画素に揃える。
-  scale(indoors: boolean, wide: boolean) {
-    const base = indoors ? 32 : wide ? 18 : 24
-    return Math.round(base * zooms[this.zoom]!)
+  scale(step: number) {
+    return ladder[clamp(step + this.zoom - 1, 0, ladder.length - 1)]!
   }
   camera(k: number, dt: number, still: number): Camera {
     this.phase += dt

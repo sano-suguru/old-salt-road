@@ -5,6 +5,7 @@ import { foeOf } from './data/foes.ts'
 import { doorState, middle } from './doors.ts'
 import { spawn } from './foes/spawn.ts'
 import type { Game } from './game.ts'
+import { onWatch } from './watch.ts'
 import { folkIds, hourOf, isNight, nightOf, rate, type FolkId } from './state.ts'
 
 // 夜に別の土地から流れてくる者と、住民の夜の結果。
@@ -91,6 +92,7 @@ export function dawn(g: Game) {
   }
   const r = g.random('folk'),
     risk = { quiet: 0.02, few: 0.12, horde: 0.3 }[state.night.kind] + stakesOf(g) * 0.04
+  const guard = onWatch(g)
   let lost = 0
   for (const id of folkIds) {
     const f = state.folk[id]
@@ -99,7 +101,8 @@ export function dawn(g: Game) {
     if (state.night.guard.includes(id)) v *= 0.08
     v *= 1 - Math.min(0.6, boardsOf(g, id) * 0.12)
     if (id === 'till') v *= 0.5
-    if (state.folk.jost.invited && state.folk.jost.alive && id !== 'jost') v *= 0.8
+    // 見張りが先に気づけば、戸を押さえる間がある。
+    if (guard && guard.id !== id) v *= guard.through ? 0.7 : 0.85
     if (r() >= v || lost) continue
     lost++
     lose(g, id)
@@ -118,8 +121,13 @@ export function boardsOf(g: Game, id: FolkId) {
       )
     : 0
 }
-export const homeOf = (g: Game, id: FolkId) =>
-  g.site.posts.find((p) => p.use === 'place' && p.data?.['who'] === id && p.data['in'] === 'home')
+// 住んでいる家。夜に寝る所で決める。
+export const homeOf = (g: Game, id: FolkId) => {
+  const list = g.site.posts.filter(
+    (p) => p.use === 'place' && p.data?.['who'] === id && p.data['in'] === 'home',
+  )
+  return list.find((p) => p.data?.['night']) ?? list[0]
+}
 export function lose(g: Game, id: FolkId) {
   const f = g.state.folk[id]
   f.alive = false

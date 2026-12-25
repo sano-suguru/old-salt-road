@@ -3,7 +3,7 @@ import { topics, wares } from '../src/sim/data/talk.ts'
 import type { Game } from '../src/sim/game.ts'
 import { offers } from '../src/sim/offers.ts'
 import { classes, folkIds, type FolkId } from '../src/sim/state.ts'
-import { greeting, stock, tell, topicsFor, worth } from '../src/sim/story.ts'
+import { stock, tell, topicsFor, words, worth } from '../src/sim/story.ts'
 import { rng } from '../src/core/rng.ts'
 import { at, carry, hunting, order, put, reload, run, village } from './sim-arena.ts'
 
@@ -38,7 +38,7 @@ describe('住民の会話', () => {
   it('初対面の話は一度だけで、渡される物も一度しか受け取れない', () => {
     for (const id of folkIds) {
       const g = visit(id)
-      expect(greeting(g, id).length, id).toBeGreaterThan(0)
+      expect(words(g, id, 'greet').length, id).toBeGreaterThan(0)
       talk(g, id, 'first')
       expect(g.state.folk[id].met, id).toBe(true)
       const had = total(g)
@@ -57,7 +57,8 @@ describe('住民の会話', () => {
     for (const t of topics) {
       if (t.first || topicsFor(g, t.who).includes(t)) continue
       const old = JSON.stringify([g.state.flags, g.state.hero.bag, g.state.folk])
-      expect(tell(g, t.who, t.id), t.id).toEqual([])
+      expect(words(g, t.who, t.id), t.id).toEqual([])
+      tell(g, t.who, t.id)
       expect(JSON.stringify([g.state.flags, g.state.hero.bag, g.state.folk]), t.id).toBe(old)
     }
   })
@@ -80,7 +81,7 @@ describe('住民の会話', () => {
         g.state.folk[id].met = true
         // 夜は誰にでも同じ言葉をかけるので、昼に比べる。
         g.state.time = 36
-        return greeting(g, id).join()
+        return words(g, id, 'greet').join()
       })
       expect(new Set(said).size, id).toBe(classes.length)
     }
@@ -110,7 +111,8 @@ describe('住民の会話', () => {
     // 教わった後は、同じ操作で真似ができる。
     for (const c of t.if ?? []) if (/^\w[\w/]*$/.test(c)) g.state.flags[c] = 1
     g.state.folk[t.who].trust = 9
-    expect(tell(g, t.who, t.id).length).toBeGreaterThan(0)
+    expect(words(g, t.who, t.id).length).toBeGreaterThan(0)
+    tell(g, t.who, t.id)
     order(g, { do: 'mimic' })
     expect(g.state.hero.mimic).toBe(true)
   })
@@ -155,7 +157,7 @@ describe('招き', () => {
 })
 
 describe('交易', () => {
-  it('どの住民も、値打ちの足りない交換を断り、足りれば受ける', () => {
+  it('どの住民も、値打ちの足りない交換を断り、足りれば攻撃を防ぐ', () => {
     for (const who of folkIds) {
       const g = visit(who),
         shop = stock(g, who)
