@@ -40,6 +40,25 @@ const act = (g: Game, name: string) => {
 }
 const text = (g: Game) => offers(g).map((v) => v.text)
 
+const boss = (g: Game) => g.state.foes.find((f) => f.kind === 'sunken')!
+const meet = (o: Partial<Start> = {}) => {
+  const g = marsh({ x: 749.5, y: 567.6, z: 5.5, ...o })
+  g.state.spent = Object.fromEntries(
+    Object.entries(g.state.spent).filter(([k]) => k !== 'foe/marsh/sunken'),
+  )
+  run(g, 16)
+  return g
+}
+const angry = (g: Game) => {
+  const h = g.state.hero
+  Object.assign(boss(g), {
+    mind: 'chase',
+    aware: 1,
+    target: 'hero',
+    seen: { layer: 0, x: h.x, y: h.y, z: h.z, t: g.tick },
+  })
+}
+
 describe('水位', () => {
   test('水を抜いた後も、底の道、家の中、暗渠まで行き止まりがない', () => {
     const site = build(1)
@@ -90,24 +109,6 @@ describe('水位', () => {
   })
 })
 describe('沈んだ村', () => {
-  const boss = (g: Game) => g.state.foes.find((f) => f.kind === 'sunken')!
-  const meet = (o: Partial<Start> = {}) => {
-    const g = marsh({ x: 749.5, y: 567.6, z: 5.5, ...o })
-    g.state.spent = Object.fromEntries(
-      Object.entries(g.state.spent).filter(([k]) => k !== 'foe/marsh/sunken'),
-    )
-    run(g, 16)
-    return g
-  }
-  const angry = (g: Game) => {
-    const h = g.state.hero
-    Object.assign(boss(g), {
-      mind: 'chase',
-      aware: 1,
-      target: 'hero',
-      seen: { layer: 0, x: h.x, y: h.y, z: h.z, t: g.tick },
-    })
-  }
   test('桟橋の上の相手へ寄って打ち、水から上がらない', () => {
     const g = meet()
     angry(g)

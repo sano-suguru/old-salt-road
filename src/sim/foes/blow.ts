@@ -269,9 +269,9 @@ function hold(g: Game, f: Foe, d: FoeDef): boolean {
   }
   // 桟橋の上の相手は、縁から水へ引きずり落とす。
   if (d.float !== undefined && h.z - f.z > 1) {
-    const a = toward(h, f)
-    h.x += Math.cos(a) * 0.012
-    h.y += Math.sin(a) * 0.012
+    const way = toward(h, f)
+    h.x += Math.cos(way) * 0.012
+    h.y += Math.sin(way) * 0.012
     if (g.space.stand(h.layer, h.x, h.y, h.z) < h.z - 1) {
       delete h.held
       h.stagger = 14

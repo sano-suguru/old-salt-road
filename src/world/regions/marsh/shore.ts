@@ -134,7 +134,7 @@ function hamlet(s: Site) {
   furnish(s, 'lean', lean, {
     居間: [
       ['tableRound', { at: [-1.9, -0.9], called: '' }],
-      ['shelf', { table: 'fisher' }],
+      ['shelf', { at: [-2.2, 1.5], turn: Math.PI, table: 'fisher' }],
     ],
     傾いた寝室: [
       ['bed', { at: [2.7, -0.4] }],

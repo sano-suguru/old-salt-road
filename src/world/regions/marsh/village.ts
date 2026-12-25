@@ -1,7 +1,7 @@
 import { furnish } from '../../lay/inside.ts'
 import { things } from '../../lay/outside.ts'
 import type { House, Site } from '../../site.ts'
-import { bed, chapelBed, quay } from './land.ts'
+import { bed, chapelBed, flood, quay } from './land.ts'
 
 export const quarter = Math.PI / 2
 type At = { cx: number; cy: number; z: number }
@@ -298,21 +298,65 @@ function streets(s: Site) {
     ['rootTangle', 752.4, 575.4, 0],
     ['stakeRow', 743.6, 563.8, 2.4],
   ])
-  // 水草は、水面に浮く物と、泥に伏せた物を入れ替える。
-  const r = s.random('weed')
-  for (let i = 0; i < 64; i++) {
-    const x = 733 + r() * 56,
-      y = 520 + r() * 66,
-      deep = s.survey.land.depth(x, y),
-      part = r.pick(['lily', 'lily', 'waterWeed', 'waterWeed', 'reeds']),
-      turn = r() * 6.28
-    if (deep < 0.9 || s.decksAt(0, x, y).some((d) => Math.hypot(d.x - x, d.y - y) < 2.4)) continue
-    if (part !== 'reeds')
-      s.put(part, x, y, { z: s.survey.land.water(x, y) - 0.02, turn, when: high })
-    s.put(part === 'lily' ? 'mossMound' : 'waterWeed', x, y, {
-      turn,
-      when: low,
-      size: 0.7 + r() * 0.5,
-    })
-  }
+  // 水面に浮く物。流れの止まる家と岸の陰に固まる。
+  s.during(high, () => {
+    for (const [part, x, y, turn] of [
+      ['barrel', 748.8, 579, 0.4],
+      ['crate', 750, 578.4, 1],
+      ['logHollow', 757.6, 573.4, 0.7],
+      ['corpseCloth', 757.8, 562.6, 1.9],
+      ['corpseCloth', 767.4, 556, 0.6],
+      ['corpseCloth', 768.6, 557.2, 2.4],
+      ['logFallen', 779.6, 543.6, 0.5],
+      ['barrel', 777.4, 547.4, 1.2],
+      ['basket', 758.4, 552.8, 0.2],
+      ['logFallen', 742.6, 548.4, 2.2],
+      ['corpseCloth', 752, 547.6, 1.1],
+      ['crate', 786.4, 560.4, 0.4],
+      ['logFallen', 786.8, 568.4, 1.3],
+      ['barrel', 785.8, 563.8, 0.4],
+      ['corpseCloth', 780.6, 566.8, 0.3],
+    ] as const)
+      s.put(part, x, y, { turn, z: flood.high - (part === 'corpseCloth' ? 0.12 : 0.34) })
+  })
+  // 水草は、水面に浮く物と、泥に伏せた物を入れ替える。岸と家の周りへ寄せる。
+  const r = s.random('weed'),
+    { land } = s.survey
+  for (const [x, y, wide, n] of [
+    [742, 583.6, 3.4, 12],
+    [750.4, 570.6, 3.6, 12],
+    [757.6, 575.6, 3, 8],
+    [741, 558, 3.6, 12],
+    [752.4, 549.4, 3.2, 9],
+    [748.4, 532.6, 5, 16],
+    [766, 529.4, 4, 10],
+    [778, 536, 4.6, 14],
+    [786, 557.4, 3, 9],
+    [769.8, 551.4, 2.4, 6],
+    [768.8, 563.6, 2.6, 7],
+    [782.4, 574.8, 4.4, 14],
+    [768, 584, 4, 12],
+    [762.6, 581.8, 2.6, 6],
+    [732, 545, 3, 8],
+    [723.4, 548.4, 3.4, 9],
+  ] as const)
+    for (let i = 0; i < n; i++) {
+      const a = r() * 6.28,
+        o = wide * r() ** 0.7,
+        px = x + Math.cos(a) * o,
+        py = y + Math.sin(a) * o,
+        deep = land.depth(px, py)
+      if (deep < 0.3 || s.decksAt(0, px, py).some((d) => Math.hypot(d.x - px, d.y - py) < 2))
+        continue
+      const part = r() < 0.45 ? 'lily' : 'waterWeed',
+        turn = r() * 6.28
+      s.put(part, px, py, {
+        z: flood.high - 0.02,
+        turn,
+        when: high,
+        size: 0.7 + r() * 0.6,
+      })
+      if (deep > 1.4 && r() < 0.5)
+        s.put('waterWeed', px, py, { turn, when: low, size: 0.6 + r() * 0.5 })
+    }
 }
