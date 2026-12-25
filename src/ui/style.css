@@ -778,6 +778,31 @@ button.off .icon {
 .chart header {
   align-self: stretch;
 }
+.panel.outlook {
+  width: min(94vw, calc(80vh * 1.6), calc(1152 * var(--px)));
+}
+.outlook .far {
+  position: relative;
+  overflow: hidden;
+}
+.outlook canvas {
+  display: block;
+  width: 100%;
+  image-rendering: pixelated;
+}
+.outlook .far span {
+  position: absolute;
+  padding: calc(1 * var(--px)) calc(6 * var(--px));
+  background: rgb(14 12 16 / 0.72);
+  color: #f0e4c4;
+  transform: translate(-50%, calc(5 * var(--px)));
+}
+.outlook footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(16 * var(--px));
+}
 canvas.map {
   width: min(88vw, calc(76vh * 1.5), calc(1152 * var(--px)));
   image-rendering: auto;

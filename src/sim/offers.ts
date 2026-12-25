@@ -418,6 +418,9 @@ function postOffers(g: Game, p: Post, out: Offer[]) {
     case 'note':
       add('read', `${p.name}を読む`, { rank: 1.5 })
       break
+    case 'view':
+      add('gaze', p.name, { rank: 1.2 })
+      break
     case 'sign':
       add('look', `${p.name}を見る`, { rank: 0.5 })
       break
@@ -722,6 +725,9 @@ function usePost(g: Game, act: string, target: string, data?: string) {
       return
     case 'rest':
       g.news.push({ kind: 'panel', panel: 'sleep', target })
+      return
+    case 'gaze':
+      g.news.push({ kind: 'panel', panel: 'outlook', target })
       return
     case 'hide':
       h.hidden = p.id

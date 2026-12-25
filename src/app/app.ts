@@ -17,6 +17,7 @@ import { buildPanel, makePanel } from '../ui/panels/make.ts'
 import { mapPanel } from '../ui/panels/map.ts'
 import { optionsPanel, type OptionsView } from '../ui/panels/options.ts'
 import { endingPanel, plainPanel, type Choice } from '../ui/panels/plain.ts'
+import { outlookPanel } from '../ui/panels/outlook.ts'
 import { restPanel } from '../ui/panels/rest.ts'
 import { storePanel } from '../ui/panels/store.ts'
 import { begin as greet, talkPanel } from '../ui/panels/talk.ts'
@@ -37,8 +38,8 @@ import { credits } from './credits.ts'
 // タイトルから結末までの流れをつなぐ。
 type Mode = 'title' | 'classes' | 'loading' | 'play' | 'dead' | 'ending'
 const autosave = 40
-export const landing = (site: Site): Pos & { turn: number } => {
-  const p = site.posts.find((v) => v.use === 'start') ?? { layer: 0, x: 433, y: 236, z: 0, turn: 0 }
+export const landing = (site: Site, use = 'start'): Pos & { turn: number } => {
+  const p = site.posts.find((v) => v.use === use)!
   return { layer: p.layer, x: p.x, y: p.y, z: p.z, turn: p.turn ?? 0 }
 }
 export class App {
@@ -375,7 +376,7 @@ export class App {
       return
     }
     this.slot = slot
-    const p = landing(this.site)
+    const p = landing(this.site, 'parade')
     this.stage.world(this.site, this.space)
     this.stage.quarry.world(this.site.seed, [])
     this.stage.prepare(p.x, p.y, p.layer)
@@ -573,7 +574,9 @@ export class App {
           button('閉じる', () => this.screens.pop(), 'main'),
         ),
       )
-    } else if (panel === 'choose') this.decide()
+    } else if (panel === 'outlook')
+      this.panel('outlook', () => outlookPanel(game, this.settings.flash, () => this.screens.pop()))
+    else if (panel === 'choose') this.decide()
   }
   // 閉じるキーと書き直しを備えた画面を開く。
   private panel(name: string, draw: (redraw: () => void) => HTMLElement, key?: string) {
@@ -591,7 +594,7 @@ export class App {
           this.screens.pop()
           return true
         }
-        if (e.code === keys.use && (name === 'note' || name === 'sign')) {
+        if (e.code === keys.use && ['note', 'sign', 'outlook'].includes(name)) {
           this.screens.pop()
           return true
         }
@@ -890,7 +893,7 @@ export class App {
     }
     if (stage.lost) return
     if (this.mode === 'classes') {
-      const at = play ? landing(play.game.site) : landing(this.site)
+      const at = landing(play?.game.site ?? this.site, 'parade')
       const site = play?.game.site ?? this.site,
         space = play?.game.space ?? this.space
       at.z = space.stand(at.layer, at.x, at.y, at.z)

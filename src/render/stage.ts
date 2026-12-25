@@ -243,6 +243,7 @@ export class Stage {
     for (const it of this.paint.items())
       if (
         Math.hypot(it.x - x, it.y - y) < 30 &&
+        this.paint.alive(it) &&
         this.quarry.has(it.part) &&
         this.atlas.waiting(it.part)
       )
@@ -253,7 +254,7 @@ export class Stage {
     let all = 0,
       left = 0
     for (const it of this.paint.items()) {
-      if (Math.hypot(it.x - x, it.y - y) > 30) continue
+      if (Math.hypot(it.x - x, it.y - y) > 30 || !this.paint.alive(it)) continue
       all++
       if (this.atlas.waiting(it.part)) left++
     }
@@ -336,7 +337,7 @@ export class Stage {
   // 主人公が建物や木の裏にいるか。目へ向かう線が、手前の物の箱を通るかで調べる。
   private hidden(s: Shot) {
     const { hero, camera } = s
-    if (s.cut) return false
+    if (s.cut || !hero.tall) return false
     const sa = Math.sin(camera.angle),
       ca = Math.cos(camera.angle)
     const eye = [sa * cosB, ca * cosB, sinB] as const

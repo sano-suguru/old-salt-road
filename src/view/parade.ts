@@ -131,7 +131,8 @@ export class Parade {
       cut: undefined,
       lit: true,
       sky: skyOf({ hour: 19.1, weather: 'cloud', strength: 0.6, layer: at.layer, seconds }),
-      hero: { ...eye, z: at.z, tall: 1.8 },
+      // 高さ0は、手前の物を抜いて見せる相手がいない印。
+      hero: { ...eye, z: at.z, tall: 0 },
       indoors: false,
       things: site.doors
         .filter((d) => d.layer === at.layer && Math.hypot(d.x - at.x, d.y - at.y) < 24)

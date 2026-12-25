@@ -382,14 +382,23 @@ export function slide(g: Game, h: Hero) {
     h.y += (h.vy * dt) / parts
     space.push(h, heroR, h.crouch ? 1.1 : 1.7)
     // 深すぎる水と、海へは進めない。
-    const water = space.water(h.layer, h.x, h.y),
-      floor = space.stand(h.layer, h.x, h.y, h.z)
-    if (water !== dry && water - floor > 1.45 && water - floor > space.depth({ ...h, ...old })) {
-      h.x = old.x
-      h.y = old.y
-      h.vx *= 0.3
-      h.vy *= 0.3
-      if (Math.hypot(h.vx, h.vy) > 0.05) g.hint('deep')
+    const was = space.depth({ ...h, ...old })
+    const deep = (x: number, y: number) => {
+      const water = space.water(h.layer, x, y),
+        d = water - space.stand(h.layer, x, y, h.z)
+      return water !== dry && d > 1.45 && d > was
+    }
+    if (deep(h.x, h.y)) {
+      // 桟橋や岸の縁に沿って滑らせる。
+      if (!deep(h.x, old.y)) h.y = old.y
+      else if (!deep(old.x, h.y)) h.x = old.x
+      else {
+        h.x = old.x
+        h.y = old.y
+        h.vx *= 0.3
+        h.vy *= 0.3
+      }
+      if (was > 0.4) g.hint('deep')
     }
   }
   const floor = space.stand(h.layer, h.x, h.y, h.z, climbStep)

@@ -61,6 +61,8 @@ export class Chart {
   private making:
     | { at: { x: number; y: number }; slant: [number, number]; left: Rect[] }
     | undefined
+  // 描き直す範囲。歩いて図がずれても使えるよう、世界の側の画素で持つ。
+  private dirty: Rect[] = []
   readonly slot: 'sunDepth' | 'skyDepth'
   constructor(kit: Kit, slot: 'sunDepth' | 'skyDepth') {
     this.kit = kit
@@ -89,6 +91,38 @@ export class Chart {
     slant: readonly [number, number],
     paint: Paint,
     budget: number,
+    settle: boolean,
+  ): boolean {
+    const moved = this.move(c, slant, paint, budget)
+    return (settle && this.repair(paint)) || moved
+  }
+  private repair(paint: Paint) {
+    if (!this.dirty.length || !this.ready) return false
+    const list = merge(this.dirty)
+    this.dirty = []
+    let left = mapSide * mapSide * 0.5
+    for (const b of list) {
+      if (left <= 0) {
+        this.dirty.push(b)
+        continue
+      }
+      const r = {
+        x0: Math.max(0, b.x0 - this.at.x + mapSide / 2),
+        y0: Math.max(0, b.y0 - this.at.y + mapSide / 2),
+        x1: Math.min(mapSide, b.x1 - this.at.x + mapSide / 2),
+        y1: Math.min(mapSide, b.y1 - this.at.y + mapSide / 2),
+      }
+      if (r.x1 <= r.x0 || r.y1 <= r.y0) continue
+      left -= (r.x1 - r.x0) * (r.y1 - r.y0)
+      this.fill(this.maps[this.now]!.f, this.at, this.slant, r, paint)
+    }
+    return true
+  }
+  private move(
+    c: { x: number; y: number; z: number },
+    slant: readonly [number, number],
+    paint: Paint,
+    budget: number,
   ): boolean {
     const turned = Math.abs(slant[0] - this.slant[0]) + Math.abs(slant[1] - this.slant[1]) > 1e-4
     const to = Chart.origin(c, slant)
@@ -99,6 +133,7 @@ export class Chart {
       this.fill(this.maps[this.now]!.f, this.at, this.slant, whole, paint)
       this.ready = true
       this.making = undefined
+      this.dirty.length = 0
       return true
     }
     if (this.making) {
@@ -129,7 +164,7 @@ export class Chart {
     if (Math.max(Math.abs(mx), Math.abs(my)) < 6 * mapScale) return false
     if (Math.max(Math.abs(mx), Math.abs(my)) > mapSide * 0.6) {
       this.ready = false
-      return this.update(c, slant, paint, budget)
+      return this.move(c, slant, paint, budget)
     }
     const { gl } = this.kit,
       from = this.maps[this.now]!,
@@ -162,22 +197,32 @@ export class Chart {
     paint.shadows(at, slant, r)
     gl.disable(gl.SCISSOR_TEST)
   }
+  // 後から着いた地面の影を入れる。
+  relay(x: number, y: number, side: number, z0: number, z1: number) {
+    if (!this.ready) return
+    const range = (from: number, way: number) =>
+      [
+        Math.floor((from - Math.max(way * z0, way * z1)) * mapScale),
+        Math.ceil((from + side - Math.min(way * z0, way * z1)) * mapScale),
+      ] as const
+    const [x0, x1] = range(x, this.slant[0]),
+      [y0, y1] = range(y, this.slant[1])
+    this.dirty.push({ x0, y0, x1, y1 })
+  }
   // 物が増えたり消えたりした所だけを描き直す。
-  mend(item: Item, model: Model, paint: Paint) {
+  mend(item: Item, model: Model) {
     if (!this.ready) return
     if (this.making) {
       // 作りかけの図は、初めからやり直す。
       this.making = undefined
     }
     const b = shadowBounds(item, model.lo, model.hi, this.slant)
-    const r = {
-      x0: Math.max(0, Math.floor(b.x0 - this.at.x + mapSide / 2) - 1),
-      y0: Math.max(0, Math.floor(b.y0 - this.at.y + mapSide / 2) - 1),
-      x1: Math.min(mapSide, Math.ceil(b.x1 - this.at.x + mapSide / 2) + 1),
-      y1: Math.min(mapSide, Math.ceil(b.y1 - this.at.y + mapSide / 2) + 1),
-    }
-    if (r.x1 <= r.x0 || r.y1 <= r.y0) return
-    this.fill(this.maps[this.now]!.f, this.at, this.slant, r, paint)
+    this.dirty.push({
+      x0: Math.floor(b.x0) - 1,
+      y0: Math.floor(b.y0) - 1,
+      x1: Math.ceil(b.x1) + 1,
+      y1: Math.ceil(b.y1) + 1,
+    })
   }
 }
 // ずらした後に空く帯。x0 からの向きは描画先と同じ。
@@ -283,6 +328,9 @@ export class Paint {
       const far = (it: Item) => (it.x - x) ** 2 + (it.y - y) ** 2
       // 近い物から頼む。
       this.around = new Set(found.toSorted((a, b) => far(a) - far(b)))
+      const near = new Map<string, number>()
+      for (const it of this.around) if (!near.has(it.part)) near.set(it.part, Math.sqrt(far(it)))
+      this.atlas.survey(near)
     }
     for (const it of this.around) if (this.alive(it)) this.atlas.want(it.part)
   }
@@ -352,7 +400,7 @@ export class Paint {
       gl.uniform3f(q.at('mapping'), at.x, at.y, mapScale)
     }
     aim(this.programs.groundShadow)
-    this.ground.cast(this.programs.groundShadow)
+    this.ground.cast(this.programs.groundShadow, slant, area)
     aim(p)
     gl.uniform1i(p.at('cutting'), 0)
     gl.enable(gl.CULL_FACE)
@@ -425,6 +473,7 @@ export class Backdrop {
   // 日影の図が変わった。余裕のあるコマでまとめて塗り直す。
   stale = false
   private rested = 0
+  private mended = 0
   readonly sun: Chart
   readonly sky: Chart
   private bare: {
@@ -460,7 +509,7 @@ export class Backdrop {
     this.bare = { albedo, bearing, depth, frame: kit.target([albedo, bearing], depth) }
   }
   get busy() {
-    return !!this.making || !this.view
+    return !!this.making || !this.view || this.dirty.length > 0
   }
   static origin(c: Camera) {
     const ca = Math.cos(c.angle),
@@ -525,9 +574,8 @@ export class Backdrop {
     const m = this.paint.atlas.models.get(it.part)
     if (!m) return
     if (!it.layer) {
-      this.sun.mend(it, m, this.paint)
-      this.sky.mend(it, m, this.paint)
-      this.stale = true
+      this.sun.mend(it, m)
+      this.sky.mend(it, m)
     }
     if (this.view) this.touch(viewBounds(it, m.lo, m.hi, this.view))
     if (this.making) this.making.left = tiles()
@@ -536,6 +584,7 @@ export class Backdrop {
   // 地面の一区画を描き直す。
   relay(x: number, y: number, side: number, z0: number, z1: number) {
     if (!this.view) return
+    if (!this.view.layer) this.sun.relay(x, y, side, z0, z1)
     const { k, angle } = this.view,
       ca = Math.cos(angle),
       sa = Math.sin(angle),
@@ -576,9 +625,12 @@ export class Backdrop {
     const { paint, kit } = this,
       { gl } = kit
     const cast = want.layer === 0
+    // 部品は続けて届くので、描き直しは間を置いてまとめる。
+    const settle = clock - this.mended > 0.15
+    if (settle) this.mended = clock
     if (cast) {
-      if (this.sun.update(camera, slant, paint, 2)) this.stale = true
-      if (this.sky.update(camera, [0, 0], paint, 2)) this.stale = true
+      if (this.sun.update(camera, slant, paint, 2, settle)) this.stale = true
+      if (this.sky.update(camera, [0, 0], paint, 2, settle)) this.stale = true
     }
     const to = Backdrop.origin({ ...camera, k: want.k, angle: want.angle })
     const whole = { x0: 0, y0: 0, x1: sheetW, y1: sheetH }
@@ -646,7 +698,7 @@ export class Backdrop {
       }
       for (const r of strips(mx, my, sheetW, sheetH)) this.fill(into, v, here, r)
     }
-    if (this.dirty.length) {
+    if (this.dirty.length && settle) {
       const list = merge(this.dirty)
       this.dirty = []
       // 一度に描く量を限り、残りは次のコマへ回す。

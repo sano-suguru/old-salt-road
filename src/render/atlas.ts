@@ -3,7 +3,7 @@ import type { Kit } from './gl.ts'
 import type { PartData, Quarry } from './quarry.ts'
 
 // 部品の断面の置き場。3次元テクスチャを16画素の升に分け、使わなくなった部品から空ける。
-const room = { w: 512, d: 512, h: 224 } as const
+const room = { w: 512, d: 512, h: 320 } as const
 const page = 16
 const columns = room.w / page,
   lines = room.d / page
@@ -39,6 +39,9 @@ export class Atlas {
   readonly models = new Map<string, Model>()
   private loading: Loading[] = []
   private asked = new Set<string>()
+  // 主人公から、その部品を使ういちばん近い物までの距離。入りきらない時は遠い物を諦める。
+  private near = new Map<string, number>()
+  private skipped = new Set<string>()
   private cube: WebGLBuffer
   clock = 0
   // 置き終えた部品の名前。背景の描き直しに使う。
@@ -108,6 +111,11 @@ export class Atlas {
       Math.floor(p / (columns * lines)) * page + (seat & 4 ? 8 : 0),
     ]
   }
+  // 周りの物を選び直した時に、部品ごとの近さを受け取る。
+  survey(near: Map<string, number>) {
+    this.near = near
+    this.skipped.clear()
+  }
   // 使う部品を頼む。置き終えていれば返す。
   want(name: string): Model | undefined {
     const m = this.models.get(name)
@@ -115,7 +123,7 @@ export class Atlas {
       m.used = this.clock
       return m
     }
-    if (!this.asked.has(name))
+    if (!this.asked.has(name) && !this.skipped.has(name))
       if (
         this.quarry.part(name, (d) => {
           const n = d.table.length / 6
@@ -149,7 +157,7 @@ export class Atlas {
     return undefined
   }
   waiting(name: string) {
-    return !this.models.has(name)
+    return !this.models.has(name) && !this.skipped.has(name)
   }
   get busy() {
     return this.asked.size
@@ -168,12 +176,13 @@ export class Atlas {
         d = table[i * 6 + 4]!,
         h = table[i * 6 + 5]!
       let seat = this.seat(w, d, h)
-      while (seat === undefined) {
-        if (!this.evict()) {
-          gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4)
-          return
-        }
-        seat = this.seat(w, d, h)
+      while (seat === undefined && this.evict(job.d.name)) seat = this.seat(w, d, h)
+      if (seat === undefined) {
+        this.loading.shift()
+        for (const s of job.seats) this.leave(s)
+        this.asked.delete(job.d.name)
+        this.skipped.add(job.d.name)
+        continue
       }
       gl.texSubImage3D(
         gl.TEXTURE_3D,
@@ -196,12 +205,21 @@ export class Atlas {
     }
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4)
   }
-  private evict() {
-    let old: Model | undefined
-    for (const m of this.models.values())
-      if (m.used < this.clock - 90 && (!old || m.used < old.used)) old = m
+  // 今は使わない物を先に、次に頼まれた物より遠い物を空ける。
+  private evict(by: string) {
+    let old: Model | undefined,
+      worst = (this.near.get(by) ?? 1e6) + 4
+    for (const m of this.models.values()) {
+      const far =
+        m.used < this.clock - 90 ? 1e6 + this.clock - m.used : (this.near.get(m.name) ?? 0)
+      if (far > worst) {
+        worst = far
+        old = m
+      }
+    }
     if (!old) return false
     this.drop(old)
+    if (worst < 1e6) this.skipped.add(old.name)
     return true
   }
   private drop(m: Model) {

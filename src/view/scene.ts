@@ -21,6 +21,7 @@ import { Figments } from './figments.ts'
 import { builtThings, objects } from './objects.ts'
 import { airs } from './airs.ts'
 import { between, folkSubject, foeSubject, heroSubject, type Was } from './poses.ts'
+import { ranges } from './ranges.ts'
 
 // 世界の状態を一コマの絵に直す。状態は書き換えない。
 export type Look = {
@@ -252,7 +253,7 @@ export class Scene {
       stage = stageOf(hero.vein)
     let range = indoors
       ? 11
-      : dark + (14.5 - dark) * Math.max(day * (under ? 0 : 1), mine ? 0.55 : lit * 0.3)
+      : dark + (18 - dark) * Math.max(day * (under ? 0 : 1), mine ? 0.55 : lit * 0.3)
     range += stage * 0.7
     if (state.weather.kind === 'fog' && !indoors && !under) range *= 0.8
     const storey = `${eye.layer}/${room ? `${room.house.id}/${room.z.toFixed(1)}` : ''}`
@@ -331,6 +332,7 @@ export class Scene {
     this.effects.weather(g, dt, !indoors && !under, o.light ? '' : indoors ? '' : local.falling)
     this.effects.step(dt, eye.layer)
     this.effects.draw(this.air, sees)
+    if (o.ranges) ranges(this.air, g, (id) => !!this.shown.get(id))
 
     // 画面の中心。
     const chased = g.active.some((f) => f.mind === 'chase' && f.dead === undefined)

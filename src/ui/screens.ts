@@ -43,9 +43,11 @@ export class Screens {
     this.onchange()
   }
   private focus(s: Screen) {
-    const e = s.first
-      ? s.root.querySelector<HTMLElement>(s.first)
-      : s.root.querySelector<HTMLElement>('button:not([aria-disabled]), input')
+    // 見出しの「閉じる」や「戻る」は、ほかに選べる物がない時だけ初めに選ぶ。
+    const e =
+      (s.first && s.root.querySelector<HTMLElement>(s.first)) ||
+      s.root.querySelector<HTMLElement>(':is(button:not([aria-disabled]), input):not(header *)') ||
+      s.root.querySelector<HTMLElement>('button:not([aria-disabled])')
     e?.focus({ preventScroll: true })
   }
   // 選んでいた位置を保ったまま、中身を入れ替える。

@@ -20,9 +20,11 @@ export function floored(site: Site, layer: number) {
     const list = site.decksAt(layer, x, y)
     if (!list.length) return false
     const h = site.ground(x, y, layer)
-    return list.some(
-      (d) =>
-        site.shown(d) && !d.rise && inBox(d, x, y, 0.2) && Math.abs(deckHeight(d, x, y) - h) < 0.45,
-    )
+    return list.some((d) => {
+      if (!site.shown(d) || d.rise || !inBox(d, x, y, 0.2)) return false
+      // 土に埋まった床は数えない。
+      const up = deckHeight(d, x, y) - h
+      return up > -0.12 && up < 0.45
+    })
   }
 }

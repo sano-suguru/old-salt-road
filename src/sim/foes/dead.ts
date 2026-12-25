@@ -19,7 +19,9 @@ export const age = (g: Game, f: Foe) => (g.tick - f.since) / rate
 // 気づくまでと、見失ってからの流れ。どの死者も同じ順を通る。
 export function rouse(g: Game, f: Foe, v: View, o: { pause: number; lose: number }): boolean {
   if (f.mind === 'chase') {
-    if (!v.target && (!f.seen || g.tick - f.seen.t > o.lose * rate)) {
+    // 見えないまま最後の場所へ着いたか、長く見ていなければ、辺りを探す。
+    const old = f.seen ? g.tick - f.seen.t : Infinity
+    if (!v.target && (old > o.lose * rate || (!v.sees && dist(f, f.seen!) < 1.3))) {
       mood(g, f, 'wary')
       f.aware = 0.4
     }
@@ -52,11 +54,23 @@ export function search(g: Game, f: Foe, d: FoeDef, speed: number) {
   if (go(g, f, d, f.seen, { speed, stop: 0.9 })) {
     // 着いた所で辺りを見回す。
     f.facing += Math.sin(g.tick * 0.06 + f.seed) * 0.05
-    if (age(g, f) > 7 + trait(f.seed, 11) * 6) f.seen.t = -9999
-    if (f.seen.t < 0) {
-      delete f.seen
-      f.aware = 0.1
+    const look = (2.2 + trait(f.seed, 11) * 2) * rate
+    f.form['seek'] = (f.form['seek'] ?? 0) + 1
+    if (f.form['seek'] < look) return
+    f.form['seek'] = 0
+    // 近くの別の所も2、3か所見て回る。
+    const n = (f.form['tried'] = (f.form['tried'] ?? 0) + 1)
+    if (n <= 1 + (f.seed % 3)) {
+      const a = f.facing + (g.random('search')() - 0.5) * 3,
+        s = 2.5 + g.random('search')() * 3.5,
+        x = f.seen.x + Math.cos(a) * s,
+        y = f.seen.y + Math.sin(a) * s
+      f.seen = { ...f.seen, x, y, z: g.space.stand(f.layer, x, y, f.z, 1) }
+      return
     }
+    delete f.seen
+    delete f.form['tried']
+    f.aware = 0.1
   }
 }
 export function daily(g: Game, f: Foe, d: FoeDef) {

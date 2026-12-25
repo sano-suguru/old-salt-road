@@ -12,6 +12,8 @@ type Node = {
   from: Node | undefined
   x: number
   y: number
+  // 升の中央からずれているか。
+  off: boolean
   done: boolean
 }
 export type Want = {
@@ -98,6 +100,8 @@ export class Router {
       from: undefined,
       x: a.x,
       y: a.y,
+      // 物に触れている時は、離れる向きを選べるように確かめない。
+      off: space.free(a.layer, a.x, a.y, a.z, w.r > 0.5 ? w.r * 0.8 : 0.22, w.tall),
       done: false,
     }
     const seen = new Map<string, Node>(),
@@ -157,6 +161,7 @@ export class Router {
         }
         if (!c.free) return false
         if (c.free === 2 && w.break === undefined) return false
+        if (!jump && (n.off || c.off) && !this.between(a.layer, n, c, w)) return false
         const rise = c.z - n.z
         if (!jump && (c.z - base > climbStep || rise < -(w.drop ?? 0.7))) return false
         const x = (i + 0.5) * unit,
@@ -179,6 +184,7 @@ export class Router {
           x: c.x,
           y: c.y,
           z: c.z,
+          off: c.off,
           g,
           f: g + left(i, j, c.z),
           from: n,
@@ -231,6 +237,23 @@ export class Router {
     path.reverse()
     return this.straighten(a, path, w)
   }
+  // 中央からずらした点どうしは離れるので、間の薄い柵を越えないかを確かめる。
+  private between(layer: number, a: Path, b: Path, w: Want) {
+    const { space } = this,
+      r = w.r > 0.5 ? w.r * 0.8 : 0.22,
+      n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 0.2)
+    for (let i = 1; i < n; i++) {
+      const x = a.x + ((b.x - a.x) * i) / n,
+        y = a.y + ((b.y - a.y) * i) / n,
+        z = space.stand(layer, x, y, Math.max(a.z, b.z))
+      if (
+        !space.free(layer, x, y, z, r, w.tall) &&
+        !(w.break !== undefined && space.passable(layer, x, y, z, r, w.tall))
+      )
+        return false
+    }
+    return true
+  }
   // 見通せる区間の角を省く。
   private straighten(a: Pos, path: Path[], w: Want) {
     const out: Path[] = []
@@ -246,14 +269,27 @@ export class Router {
   }
   clear(layer: number, a: Path, b: Path, w: Want) {
     const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 0.3)
-    let { z } = a
-    for (let i = 1; i <= n; i++) {
-      const x = a.x + ((b.x - a.x) * i) / n,
-        y = a.y + ((b.y - a.y) * i) / n
-      const c = this.cell(layer, Math.floor(x / unit), Math.floor(y / unit), z, w)
-      if (c.free !== 1 || c.off || c.z < z - (w.drop ?? 0.7) || c.z > z + climbStep) return false
+    let { z } = a,
+      i0 = Math.floor(a.x / unit),
+      j0 = Math.floor(a.y / unit)
+    const drop = w.drop ?? 0.7
+    const open = (i: number, j: number) => {
+      const c = this.cell(layer, i, j, z, w)
+      return c.free === 1 && !c.off && c.z >= z - drop && c.z <= z + climbStep ? c : undefined
+    }
+    for (let k = 1; k <= n; k++) {
+      const x = a.x + ((b.x - a.x) * k) / n,
+        y = a.y + ((b.y - a.y) * k) / n,
+        i = Math.floor(x / unit),
+        j = Math.floor(y / unit)
+      const c = open(i, j)
+      if (!c) return false
+      // 斜めに隣の升へ移る時は、角の両側も空いていることを確かめる。
+      if (i !== i0 && j !== j0 && !(open(i, j0) && open(i0, j))) return false
       if (w.cost && w.cost(x, y, c.z) > 0.2) return false
       ;({ z } = c)
+      i0 = i
+      j0 = j
     }
     return Math.abs(z - b.z) < 0.6
   }

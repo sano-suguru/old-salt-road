@@ -3,7 +3,7 @@ import { cells, plot, sunk } from '../world/turf.ts'
 import type { Kit, Program } from './gl.ts'
 import type { Quarry } from './quarry.ts'
 import { cosB, sinB } from './screen.ts'
-import { ringMetres } from './shaders/common.ts'
+import { mapScale, ringMetres } from './shaders/common.ts'
 
 // 主人公の周り64 mの地面。8 mの区画ごとに計算を頼み、着いた区画から描き直す。
 type Plot = { data: Uint8Array; tall: number }
@@ -191,10 +191,20 @@ export class Ground {
       if (l === this.layer) f(i! * plot, j! * plot, at)
     })
   }
-  cast(p: Program) {
+  cast(
+    p: Program,
+    slant: readonly [number, number],
+    area: { x0: number; y0: number; x1: number; y1: number },
+  ) {
     const { gl } = this.kit
     gl.bindVertexArray(this.vao)
-    this.each((x, y) => {
+    this.each((x, y, at) => {
+      const low = this.span[at * 2]!,
+        high = this.span[at * 2 + 1]!
+      const out = (from: number, way: number, a: number, b: number) =>
+        (from + plot - Math.min(way * low, way * high)) * mapScale < a ||
+        (from - Math.max(way * low, way * high)) * mapScale > b
+      if (out(x, slant[0], area.x0, area.x1) || out(y, slant[1], area.y0, area.y1)) return
       gl.uniform3f(p.at('plot'), x, y, 0)
       gl.drawArrays(gl.TRIANGLES, 0, this.count)
     })

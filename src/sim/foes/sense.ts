@@ -4,7 +4,7 @@ import { bleeding } from '../hurt.ts'
 import { foeOf, isAnimal, isDead, type FoeDef } from '../data/foes.ts'
 import type { Game } from '../game.ts'
 import { lightAt } from '../lamps.ts'
-import { isNight, stageOf, type Foe } from '../state.ts'
+import { isNight, rate, stageOf, type Foe } from '../state.ts'
 
 // 目、耳、鼻、神の血への反応。何を知っているかだけを決め、どう動くかは決めない。
 export type View = {
@@ -133,7 +133,7 @@ export function sense(g: Game, f: Foe, d: FoeDef): View {
       view.heard = true
     }
   // 狙う相手。近くの争う相手がいれば、そちらへ向くこともある。
-  if (h.dead === undefined && f.target === 'hero' && f.seen)
+  if (h.dead === undefined && f.target === 'hero' && f.seen && g.tick - f.seen.t < 2 * rate)
     view.target = { ...(view.sees ? h : f.seen), id: 'hero', r: 0.3, tall: 1.7 }
   if (rivals[f.kind]) {
     let best = view.sees ? away * 0.55 : 9

@@ -159,9 +159,9 @@ void main(){
   vec3 murk=mix(vec3(.075,.105,.13),texelFetch(swatch,ivec2(${tone.moss}+3,row),0).rgb*.6,.35);
   c.rgb=mix(c.rgb*.62,murk,clamp(1.-exp(-deep*3.4),.12,.97));
   deepen(over);
-  // 浅い縁だけに細い明るい線を残す。
   surface=vec4(c.rgb,1.);
-  facing=vec4(.5,.5,1.,150./255.);
+  // 向きの代わりに深さを渡し、波を岸に寄せるのに使う。
+  facing=vec4(min(1.,deep*.25),.5,1.,150./255.);
   return;
  }
  deepen(hit);

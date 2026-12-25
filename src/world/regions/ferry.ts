@@ -87,6 +87,7 @@ export const ferry: Region = {
       clump: 0.6,
     })
     s.post('start', 'start', '', { ...s.at(94.9, 318.4), z: 0.85 }, { turn: 0 })
+    s.post('parade', 'parade', '', s.at(110, 320.6))
     s.post('sign', 'sign', '道しるべ', s.at(141.6, 314.4), { text: '東　五つ岩の村' })
     s.post('dead', 'sign', '布を掛けた遺体', s.at(133.2, 322.6), {
       text: '布は8枚ある。その下にあるのは、7つだけだ。',

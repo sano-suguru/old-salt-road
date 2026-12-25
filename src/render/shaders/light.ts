@@ -85,6 +85,19 @@ uniform int bodyCount;
 uniform vec3 nearA,nearB;
 uniform int cutting;
 out vec4 outputColor;
+float dust(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+float roll(vec2 p){
+ vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);
+ return mix(mix(dust(i),dust(i+vec2(1,0)),f.x),mix(dust(i+vec2(0,1)),dust(i+1.),f.x),f.y);
+}
+// 水面の高さ。風に直角な長いうねりに、細かいさざ波を重ねる。rough は海が1、沼や川が小さい。
+float swell(vec2 p,float t,float rough){
+ vec2 q=vec2(dot(p,vec2(.86,.51)),dot(p,vec2(-.51,.86)));
+ q.x+=1.6*roll(p*.21+7.);
+ float big=roll(vec2(q.x*.62-t*.42,q.y*.17+t*.03)),mid=roll(vec2(q.x*1.7-t*.66,q.y*.5-t*.08)+11.);
+ float fine=roll(vec2(q.x*4.6-t*.9,q.y*1.5+t*.2)+23.);
+ return mix(mid*.45+fine*.55,big*.5+mid*.32+fine*.18,rough);
+}
 void main(){
  ivec2 at=ivec2(gl_FragCoord.xy);
  vec4 tile=texelFetch(albedo,at,0);
@@ -92,7 +105,9 @@ void main(){
  vec3 p=locate(gl_FragCoord.xy,z);
  vec4 b=texelFetch(bearing,at,0);
  int flags=int(tile.a*255.+.5);
- if(z<-8000.){outputColor=vec4(fogColor*.4,1.);return;}
+ // 地面を描く範囲の外は、遠くの靄に溶かす。
+ vec3 beyond=fogColor*vec3(1.25,1.06,.84)*mix(.4,1.3,eye.w*smoothstep(.1,.5,skyColor.g));
+ if(z<-8000.){outputColor=vec4(beyond,1.);return;}
  if(flags==0){
   // 地面の下の鼓動に合わせて、血だけが明滅する。
   if(b.a>.3&&b.a<.4)tile.rgb*=mix(.62,1.75,mist.y);
@@ -102,13 +117,28 @@ void main(){
  }
  float shade=float((flags-1)&7)/7.,cover=float((flags-1)>>3)/15.;
  vec3 n=normalize(b.xyz*2.-1.);
+ float crest=0.;
  bool water=abs(b.a*255.-150.)<2.;
  if(water){
-  float t=mist.z;
-  vec2 w=p.xy*vec2(2.1,2.7);
-  n=normalize(vec3(.07*sin(w.x*1.7+w.y+t*1.3)+.05*sin(w.y*2.3-t*1.9),.07*sin(w.y*1.9-w.x+t)+.05*sin(w.x*2.9+t*1.6),1.));
+  float t=mist.z,deep=b.x*4.,rough=smoothstep(.3,.05,abs(p.z));
+  vec2 w=floor(p.xy*24.)/24.;
+  float h=swell(w,t,rough),u=h-swell(w+vec2(.12,0.),t,rough),v=h-swell(w+vec2(0.,.12),t,rough);
+  n=normalize(vec3(u*1.5,v*1.5,1.));
+  // うねりの高さを数段の色に分け、いちばん高い所だけに細い波頭を引く。
+  float band=floor(h*6.+(dust(w*24.)-.5)*.3)/6.;
+  crest=step(.42,roll(w*2.7+t*.15)*.6+roll(w*7.)*.4)*step(.0,h-mix(.75,.71,rough))*step(.012,abs(u)+abs(v))*mix(.4,1.,rough);
+  tile.rgb*=.62+band*.95;
+  tile.rgb+=skyColor*(.05+.13*band*band)*vec3(.8,.95,1.1);
+  // 岸へ寄せて砕ける波。
+  float tide=deep*2.6+t*.16+1.3*roll(w*.7)+.5*roll(w*2.6);
+  float reachIn=rough*smoothstep(1.5,.0,deep);
+  float foam=reachIn*smoothstep(.2*reachIn,.0,fract(tide))*step(.34,roll(w*5.+t*.1));
+  foam=max(foam,smoothstep(.09,.0,deep)*mix(.35,.8,rough)*step(.3,roll(w*7.+t*.25)));
+  tile.rgb=mix(tile.rgb,vec3(.62,.66,.64),clamp(foam+crest*.3,0.,.9));
  }
  float view=seen(p);
+ // 海の上には隠れる物がないので、向きや見た事の有無で暗くしない。
+ if(water)view=max(view,.9*eye.w*smoothstep(.3,.05,abs(p.z)));
  // 低く切った手前の壁は、戸口や窓の筋を付けず、一様に沈める。
  if(cutting==1){
   float before=min(dot(nearA.xy,p.xy)-nearA.z,dot(nearB.xy,p.xy)-nearB.z);
@@ -130,7 +160,8 @@ void main(){
  float open=1.-cover;
  float dim=mix(night.w,1.,open*open);
  vec3 lit=sunColor*day+skyColor*dim*(.62+.38*n.z)*(1.-.35*walk);
- vec3 spark=(water?.12:1.)*sunColor*day*b.a*.5*step(.93,dot(n,normalize(sunDir+toEye)));
+ float shine=dot(n,normalize(sunDir+toEye));
+ vec3 spark=water?sunColor*day*(crest*.22+.5*step(.985,shine)*step(.55,dust(floor(p.xy*24.)+floor(mist.z*3.)))):sunColor*day*b.a*.5*step(.93,shine);
  float r=distance(p.xy,eye.xy);
  // 灯りのない夜は、慣れた目で周りだけが分かる。昼の屋内は窓の明かりで部屋の奥まで分かる。
  float noon=min(1.,skyColor.g*1.9);
@@ -225,12 +256,15 @@ void main(){
  // 昼の外では、見えない面にも色を少し残し、手前の屋根や梢を黒い塊にしない。
  vec3 dull=mix(vec3(grey),tile.rgb,mix(.3,.5*eye.w,noon))*(1.+2.*noon*eye.w);
  vec3 past=dull*mix(vec3(.17,.22,.38),vec3(.43,.42,.41),noon)*(.3+.7*max(n.z,.3+.35*max(0.,-n.x+n.y)))*(.12+.88*familiar)*(.8+2.1*skyColor.g);
+ // 見えない所を、見えている時より明るくしない。
+ float most=.7*dot(c,vec3(.35,.5,.15))+.012,mine=dot(past,vec3(.35,.5,.15));
+ past*=mix(1.,min(1.,most/max(mine,.001)),noon*eye.w);
  // 昼の屋外では、まだ見ていない先も黒い穴にせず、煤の靄に沈める。
  past+=eye.w*fogColor*(.36+.6*grey*open)*mix(.5,1.,open)*(1.-familiar);
  // 明るい面は色を残したまま頭を抑え、白い布や骨の凹凸を飛ばさない。
  float top=max(c.r,max(c.g,c.b));
  if(top>.62)c*=(.62+.38*(1.-exp(-(top-.62)/.5)))/top;
- outputColor=vec4(mix(past,c,view),1.);
+ outputColor=vec4(mix(mix(past,c,view),beyond,eye.w*smoothstep(22.,31.,r)),1.);
 }
 `
 // 不動の面の日影を、日差しが動いた時や背景がずれた時に求め直す。
