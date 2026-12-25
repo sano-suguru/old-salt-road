@@ -56,6 +56,8 @@ export function homes(s: Site) {
 
   // 向かいの二階家。主人公が最初の夜を越す家で、必要な物が鍵なしで揃う。
   const inn = s.house('houseB', '向かいの二階家', 449, 245.6, { turn: Math.PI })
+  // 暗い広場からも戸口が分かるように、灯りを提げておく。
+  s.put('lamppost', 452.6, 241.2, { turn: 0.2, lit: true })
   furnish(s, 'inn', inn, {
     台所: [
       'hearth',

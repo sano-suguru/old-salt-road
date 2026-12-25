@@ -97,7 +97,7 @@ test('住民に話しかけて話を聞き、物を交換し、立ち去れる',
   await halted(page)
   const more = talk.getByRole('button', { name: '続きを聞く' })
   await expect(async () => {
-    if (await more.count()) await more.click()
+    if (await more.count()) await page.keyboard.press('KeyE')
     await expect(more).toHaveCount(0, { timeout: 1000 })
   }).toPass({ timeout: 40000 })
   await pressIn(page, '物を交換する')

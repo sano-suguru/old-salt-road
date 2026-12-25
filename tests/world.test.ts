@@ -7,7 +7,8 @@ const inside = (v: { layer: number; x: number; y: number }) =>
   !v.layer && Math.hypot(v.x - 431, v.y - 235) < 30
 describe('世界の配置', () => {
   it.each([1, 7])('種 %i で、置き場と出入口と敵の所へ歩いて行ける', (seed) => {
-    expect(unreached(build(seed), [])).toEqual([])
+    // 心臓への口は、4本の楔を打つまで閉じている。
+    expect(unreached(build(seed), ['heartOpen'])).toEqual([])
   })
   it.each([1, 2, 3, 7])('種 %i で、設計した家具がすべて部屋に収まる', (seed) => {
     expect(build(seed).unfit).toEqual([])

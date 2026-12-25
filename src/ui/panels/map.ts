@@ -4,7 +4,6 @@ import { cell, seen } from '../../sim/map.ts'
 import type { Game } from '../../sim/game.ts'
 import { stakeOrder } from '../../sim/story.ts'
 import { button, el } from '../dom.ts'
-import { regionNames } from '../words.ts'
 
 // 地図。歩いた所だけを紙に描き足す。部位の名と、4本目より前の心臓の場所は出さない。
 const S = 0.5
@@ -165,7 +164,7 @@ function draw(g: Game, c: HTMLCanvasElement) {
       !z.name ||
       z.layer ||
       !state.places.includes(z.id) ||
-      Object.values(regionNames).includes(z.name)
+      Object.values<string>(names).includes(z.name)
     )
       continue
     p.fillStyle = 'rgba(80,50,28,.8)'

@@ -137,14 +137,14 @@ button {
   color: inherit;
   background: none;
   border: 0;
+  outline: 0;
   padding: calc(4 * var(--px)) calc(10 * var(--px));
   text-align: left;
   cursor: pointer;
   position: relative;
 }
-button:focus-visible,
-button:hover:not([aria-disabled]) {
-  outline: 0;
+:where([data-by='keys']) button:focus,
+:where([data-by='mouse']) button:hover:not([aria-disabled]) {
   color: #fff4d8;
   background: #3a221c;
   box-shadow: inset calc(2 * var(--px)) 0 0 var(--blood);
@@ -263,13 +263,13 @@ input[type='range']:focus-visible {
 }
 .prompt p {
   position: relative;
-  left: calc(-120 * var(--px));
-  width: calc(240 * var(--px));
-  text-align: center;
+  width: max-content;
+  transform: translateX(-50%);
+  padding: calc(1 * var(--px)) calc(5 * var(--px));
   color: #a89d86;
+  background: #0b0a0c9c;
   white-space: nowrap;
   display: flex;
-  justify-content: center;
 }
 .prompt p.on {
   color: #fff4d8;
@@ -558,8 +558,8 @@ input[type='range']:focus-visible {
   bottom: 0;
 }
 .cell.on,
-.cell:focus-visible,
-.cell:hover {
+:where([data-by='keys']) .cell:focus,
+:where([data-by='mouse']) .cell:hover {
   box-shadow: inset 0 0 0 calc(1 * var(--px)) var(--ember) !important;
   background: #2b1d1a;
 }
@@ -627,10 +627,10 @@ input[type='range']:focus-visible {
 .panel nav button {
   background: #1d171b;
 }
-.acts button:focus-visible,
-.acts button:hover,
-.panel nav button:focus-visible,
-.panel nav button:hover:not([aria-disabled]) {
+:where([data-by='keys']) .acts button:focus,
+:where([data-by='mouse']) .acts button:hover,
+:where([data-by='keys']) .panel nav button:focus,
+:where([data-by='mouse']) .panel nav button:hover:not([aria-disabled]) {
   background: #3a221c;
 }
 .quicks {

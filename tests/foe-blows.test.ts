@@ -5,11 +5,13 @@ import { bossBrains } from '../src/sim/bosses/index.ts'
 import { start } from '../src/sim/foes/blow.ts'
 import type { Game } from '../src/sim/game.ts'
 import type { Foe } from '../src/sim/state.ts'
+import { fell } from '../src/sim/strike.ts'
 import type { Cue } from '../src/sound/cue.ts'
 import {
   arena,
   dummy,
   floor,
+  go,
   hunting,
   mid,
   put,
@@ -175,6 +177,21 @@ describe('敵の攻撃', () => {
       )
       expect(hero.held, cls).toBeUndefined()
       expect(hero.dead, cls).toBeUndefined()
+    }
+  })
+  it('掴んだ死者が倒れるかよろめけば、すぐに歩き出せる', () => {
+    for (const end of ['倒れる', 'よろめく']) {
+      const g = arena(),
+        { hero } = g.state
+      const f = put(g, 'walker', 0.8, 0, hunting(g))
+      run(g, 200, {}, () => !!hero.held)
+      run(g, 3)
+      expect(hero.act?.name, end).toBe('caught')
+      if (end === '倒れる') fell(g, f, 0, 'fire')
+      else f.stagger = 60
+      const from = hero.x
+      run(g, 30, go(Math.PI))
+      expect(from - hero.x, end).toBeGreaterThan(0.8)
     }
   })
   it('押し返すと、死者は離れてよろめき、掴みかける動きが止まる', () => {

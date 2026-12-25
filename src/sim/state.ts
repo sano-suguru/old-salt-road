@@ -174,6 +174,8 @@ export type Foe = Pos & {
   band?: string
   // 最後に足音を立てた所。
   trod?: { x: number; y: number }
+  // 昼の仕事で回る所。順に歩き、最後まで行くと初めへ戻る。
+  rounds?: { x: number; y: number }[]
   // 夜が明けると去る。
   passing?: boolean
 }

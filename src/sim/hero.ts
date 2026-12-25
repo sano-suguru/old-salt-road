@@ -32,6 +32,9 @@ export function moveHero(g: Game, i: Input) {
   const { state, space } = g,
     h = state.hero
   if (h.dead !== undefined) {
+    // 突き飛ばされた勢いは、倒れた地面で止まる。
+    h.vx *= 0.82
+    h.vy *= 0.82
     slide(g, h)
     return
   }
@@ -45,6 +48,8 @@ export function moveHero(g: Game, i: Input) {
     struggle(g, h, i)
     return
   }
+  // 掴んだ相手が倒れるかよろめけば、もがく動作も終わる。
+  if (h.act?.name === 'caught') delete h.act
   if (h.climbing) {
     rung(g, h, i)
     return
