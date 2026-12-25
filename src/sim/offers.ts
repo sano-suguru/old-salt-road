@@ -1,6 +1,8 @@
+import { isTexts, oneOf } from '../core/keys.ts'
 import { dist, toward, wrap } from '../core/math.ts'
 import { dry } from '../world/land.ts'
-import type { Door, Passage, Pos, Post } from '../world/site.ts'
+import type { CueName } from '../sound/cue.ts'
+import { textOf, type Door, type Passage, type Pos, type Post } from '../world/site.ts'
 import { count, give, has, stackOf, take } from './bag.ts'
 import { drain, drainable } from './bosses/knight.ts'
 import { cropYield } from './data/tables.ts'
@@ -19,9 +21,9 @@ import {
 } from './doors.ts'
 import type { Game } from './game.ts'
 import { burns } from './lamps.ts'
-import { folkIds, isNight, type ClassId, type Foe } from './state.ts'
+import { crops, folkIds, isNight, type ClassId, type Foe } from './state.ts'
 import { storeOf } from './stores.ts'
-import { pourStake, stakeOffers, stakeUse } from './story.ts'
+import { stakeOffers, stakeUse } from './story.ts'
 import { worksOffers, worksUse } from './works.ts'
 
 // 手の届く所でできる行動の一覧と、その実行。できない時は理由を付ける。
@@ -52,7 +54,7 @@ export type Deed = {
   // 水位を変える。
   level?: Readonly<Record<string, number>>
   gives?: readonly string[]
-  sound?: string
+  sound?: CueName
   loud?: number
   say?: string
   again?: boolean
@@ -60,6 +62,8 @@ export type Deed = {
   done?: string
   scene?: string
 }
+const isDeed = (v: Post['data']): v is Deed => typeof v?.['verb'] === 'string'
+const deedOf = (p: Post) => (isDeed(p.data) ? p.data : undefined)
 export const reachMost = 1.55
 const hand = (id: string) => itemOf(id).name
 export function offers(g: Game): Offer[] {
@@ -85,7 +89,8 @@ export function offers(g: Game): Offer[] {
       })
   for (const s of g.site.stores) {
     if (!close(s, s.reach ?? 1.5)) continue
-    if (s.item && !g.space.alive({ item: s.item.id, when: s.item.when })) continue
+    if (!g.site.shown(s) || (s.item && !g.space.alive({ item: s.item.id, when: s.item.when })))
+      continue
     const seen = state.stores[s.id]
     if (seen && !seen.length)
       out.push({ act: 'store', target: s.id, text: `${s.name}（空）を開ける`, p: s, rank: -1 })
@@ -153,10 +158,15 @@ export function offers(g: Game): Offer[] {
     Math.cos(wrap(toward(h, o.p) - h.facing)) * (dist(o.p, h) > 0.3 ? 1.1 : 0.4) -
     dist(o.p, h) * 0.8 -
     (o.why ? 0.6 : 0)
-  return out
-    .map((o) => ({ o, s: score(o) }))
-    .sort((a, b) => b.s - a.s)
-    .map(({ o }) => o)
+  const ranked = out.map((o) => ({ o, s: score(o) }))
+  ranked.sort((a, b) => b.s - a.s)
+  // 同じ言葉の候補は、いちばん合う一つだけを出す。
+  const said = new Set<string>()
+  return ranked.flatMap(({ o }) => {
+    if (said.has(o.text)) return []
+    said.add(o.text)
+    return [o]
+  })
 }
 export const names: Record<(typeof folkIds)[number], string> = {
   liese: 'リーゼ',
@@ -344,11 +354,15 @@ function waterOffers(g: Game, out: Offer[]) {
     return
   }
 }
+const cropOf = (p: Post) => {
+  const v = p.data?.['crop']
+  return oneOf(crops, v) ? v : ''
+}
 const plotOf = (g: Game, p: Post) =>
   (g.state.plots[p.id] ??= {
     x: p.x,
     y: p.y,
-    crop: (p.data?.['crop'] as 'turnip') ?? '',
+    crop: cropOf(p),
     grown: Number(p.data?.['grown'] ?? 0),
     water: 0.5,
   })
@@ -437,7 +451,8 @@ function postOffers(g: Game, p: Post, out: Offer[]) {
       stakeOffers(g, p, out)
       break
     case 'act': {
-      const d = p.data as unknown as Deed
+      const d = deedOf(p)
+      if (!d) break
       if (used && !d.again) {
         if (d.done) add('done', p.name, { rank: -0.5 })
         break
@@ -682,7 +697,7 @@ export function perform(g: Game, act: string, target: string, data?: string): vo
     }
     case 'done': {
       const p = postOf(g, target)
-      if (p) g.say((p.data as unknown as Deed).done ?? '')
+      if (p) g.say(deedOf(p)?.done ?? '')
       return
     }
     default:
@@ -717,7 +732,7 @@ function usePost(g: Game, act: string, target: string, data?: string) {
       g.sound('cloth', h, 3, { by: 'hero' })
       return
     case 'read': {
-      const id = String(p.data?.['note'] ?? p.id)
+      const id = textOf(p, 'note') ?? p.id
       if (!state.notes.includes(id)) state.notes.push(id)
       g.news.push({ kind: 'note', id })
       g.sound('paper', h, 1, { by: 'hero' })
@@ -754,7 +769,8 @@ function usePost(g: Game, act: string, target: string, data?: string) {
       return
     }
     case 'gather': {
-      const ids = (p.data?.['gives'] as readonly string[]) ?? ['herb']
+      const gives = p.data?.['gives'],
+        ids = isTexts(gives) ? gives : ['herb']
       const r = g.random('gather')
       for (const id of ids) give(h.bag, stackOf(id, 1 + r.int(2), state.time))
       state.flags[`used/${p.id}`] = state.time + Number(p.data?.['back'] ?? 60)
@@ -774,14 +790,12 @@ function usePost(g: Game, act: string, target: string, data?: string) {
       g.sound('pound', p, 12, { by: 'hero', stuff: 'wood' })
       if (p.text) g.say(p.text)
       return
-    case 'pour':
-      pourStake(g, p)
   }
 }
 export function deed(g: Game, p: Post) {
-  const d = p.data as unknown as Deed,
+  const d = deedOf(p),
     { state } = g
-  if (blocked(g, d)) return
+  if (!d || blocked(g, d)) return
   for (const [id, n] of d.need ?? []) if (!take(state.hero.bag, id, n)) return
   state.flags[`used/${p.id}`] = 1
   for (const [k, v] of Object.entries(d.sets ?? {})) g.set(k, v)
@@ -790,7 +804,7 @@ export function deed(g: Game, p: Post) {
     const [id, n] = s.split('*')
     give(state.hero.bag, stackOf(id!, Number(n ?? 1), state.time))
   }
-  if (d.sound) g.sound(d.sound as 'winch', p, d.loud ?? 8, { by: 'hero' })
+  if (d.sound) g.sound(d.sound, p, d.loud ?? 8, { by: 'hero' })
   if (d.say) g.say(d.say)
   if (d.scene) g.news.push({ kind: 'scene', id: d.scene })
 }

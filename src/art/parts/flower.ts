@@ -4,9 +4,9 @@ import {
   petalStone,
   prayerSeat,
   ribbonPole,
-  rockShrine,
   stoneSteps,
 } from '../forms/flower.ts'
+import { rockShrine } from '../forms/flower-rock.ts'
 import type { Parts } from '../part.ts'
 
 export const flower: Parts = {

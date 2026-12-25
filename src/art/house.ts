@@ -216,7 +216,7 @@ export function house(h: House) {
       return
     }
     const wide = cover === 'shingle' ? 0.26 : 0.38
-    const lap = covers[cover as 'slate'],
+    const lap = covers[cover === 'shingle' ? 'shingle' : 'slate'],
       row = Math.floor(slope / lap),
       f = fract(slope / lap)
     const k = along / wide + row * 0.5,
@@ -667,8 +667,8 @@ export function house(h: House) {
         const s = h.hearth?.side === 1 ? -1 : 1
         const qx = x - (h.hearth ? s * (long - 0.55) : long * 0.55),
           qy = cy - (h.hearth ? -h.hearth.u : 0.9),
-          crest = zr - Math.abs(h.hearth ? h.hearth.u : 0.9) * Math.tan(pitch) * 0.5
-        const c = box(qx, qy, z - crest, 0.38, 0.38, 1.3)
+          stackTop = zr - Math.abs(h.hearth ? h.hearth.u : 0.9) * Math.tan(pitch) * 0.5
+        const c = box(qx, qy, z - stackTop, 0.38, 0.38, 1.3)
         if (c < 0.5) {
           put(
             keep(c + masonry(Math.abs(qx) > Math.abs(qy) ? qy : qx, z, 0.2, 0.34, seed)),
@@ -680,8 +680,8 @@ export function house(h: House) {
           put(
             keep(
               Math.max(
-                box(qx, qy, z - crest - 1.3, 0.46, 0.46, 0.09),
-                -box(qx, qy, z - crest - 1.4, 0.2, 0.2, 0.4),
+                box(qx, qy, z - stackTop - 1.3, 0.46, 0.46, 0.09),
+                -box(qx, qy, z - stackTop - 1.4, 0.2, 0.2, 0.4),
               ),
             ),
             stuff.stone,

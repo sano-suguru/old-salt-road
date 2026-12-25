@@ -1,3 +1,4 @@
+import { entriesOf } from '../core/keys.ts'
 import { still, type Command, type Input } from '../sim/input.ts'
 import type { Action, Settings } from './settings.ts'
 
@@ -66,8 +67,7 @@ export class Controls {
     )
   }
   private actionOf(code: string): Action | undefined {
-    for (const [a, c] of Object.entries(this.settings.keys) as [Action, string][])
-      if (c === code) return a
+    for (const [a, c] of entriesOf(this.settings.keys)) if (c === code) return a
     return undefined
   }
   held(a: Action) {

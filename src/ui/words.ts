@@ -128,6 +128,6 @@ export function bodyWords(h: Hero): { text: string; bad: 0 | 1 | 2 }[] {
       stage > 2 ? 2 : 1,
     )
   if (!out.length) add('体に悪い所はない', 0)
-  return out.sort((a, b) => b.bad - a.bad)
+  return out.toSorted((a, b) => b.bad - a.bad)
 }
 export const burden = (h: Hero) => loadWord(load(h))

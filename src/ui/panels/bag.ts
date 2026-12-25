@@ -1,3 +1,4 @@
+import { oneOf } from '../../core/keys.ts'
 import { itemOf } from '../../sim/data/items.ts'
 import { canThrow, type Slot } from '../../sim/gear.ts'
 import { notes } from '../../sim/data/notes.ts'
@@ -79,9 +80,10 @@ export function bagPanel(
   const list = el('div', 'grid scroll', ...h.bag.map((s, i) => cell(s, `bag:${i}`)))
   if (!h.bag.length) list.append(el('p', 'dim', '何も持っていない'))
   const about = el('div', 'about')
-  const [where, key] = view.at.split(':') as [string, string],
-    index = Number(key)
-  const s = where === 'slot' ? worn(key as Slot) : h.bag[index]
+  const [where, key] = view.at.split(':'),
+    index = Number(key),
+    slot = where === 'slot' && oneOf(slots, key) ? key : undefined
+  const s = slot ? worn(slot) : h.bag[index]
   if (s) {
     const d = itemOf(s.id),
       act = el('div', 'acts')
@@ -92,10 +94,16 @@ export function bagPanel(
         if (shut) close()
         else redraw()
       }
-    if (where === 'slot') {
-      act.append(button('外す', go({ do: 'unequip', slot: key as Slot })))
-      if (key !== 'head' && key !== 'cloak' && key !== 'feet' && !d.light && (s.wear ?? 1) < 0.92)
-        act.append(button('手入れする', go({ do: 'fix', slot: key as 'right' }, true)))
+    if (slot) {
+      act.append(button('外す', go({ do: 'unequip', slot })))
+      if (
+        slot !== 'head' &&
+        slot !== 'cloak' &&
+        slot !== 'feet' &&
+        !d.light &&
+        (s.wear ?? 1) < 0.92
+      )
+        act.append(button('手入れする', go({ do: 'fix', slot }, true)))
     } else {
       if (d.weapon) {
         act.append(button('右手に持つ', go({ do: 'equip', index, hand: 'right' })))

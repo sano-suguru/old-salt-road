@@ -3,8 +3,6 @@ import { chapelVillage, ferryHouse, mill, millWheel, watchtower } from '../forms
 import { barn, houseBurnt, houseRuin, smithy } from '../forms/village-works.ts'
 import {
   archeryButt,
-  bridgeStone,
-  bridgeWood,
   cellarDoor,
   milestone,
   palisadeGate,
@@ -25,6 +23,7 @@ import {
   palisade,
   palisadeBroken,
 } from '../forms/village-yard.ts'
+import { bridgeStone, bridgeWood } from '../forms/village-bridge.ts'
 import type { Parts } from '../part.ts'
 
 export const village: Parts = {

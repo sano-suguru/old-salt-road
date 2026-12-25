@@ -223,8 +223,8 @@ void main(){
  float grey=dot(tile.rgb,vec3(.35,.5,.15));
  float familiar=known(p,open);
  // 昼の外では、見えない面にも色を少し残し、手前の屋根や梢を黒い塊にしない。
- vec3 dull=mix(vec3(grey),tile.rgb,.5*noon*eye.w)*(1.+2.*noon*eye.w);
- vec3 past=dull*mix(vec3(.36,.4,.46),vec3(.43,.42,.41),noon)*(.3+.7*max(n.z,.3+.35*max(0.,-n.x+n.y)))*(.08+.92*familiar)*(.58+2.1*skyColor.g*open);
+ vec3 dull=mix(vec3(grey),tile.rgb,mix(.3,.5*eye.w,noon))*(1.+2.*noon*eye.w);
+ vec3 past=dull*mix(vec3(.17,.22,.38),vec3(.43,.42,.41),noon)*(.3+.7*max(n.z,.3+.35*max(0.,-n.x+n.y)))*(.12+.88*familiar)*(.8+2.1*skyColor.g);
  // 昼の屋外では、まだ見ていない先も黒い穴にせず、煤の靄に沈める。
  past+=eye.w*fogColor*(.36+.6*grey*open)*mix(.5,1.,open)*(1.-familiar);
  // 明るい面は色を残したまま頭を抑え、白い布や骨の凹凸を飛ばさない。

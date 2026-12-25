@@ -152,8 +152,8 @@ export class Ground {
     gl.activeTexture(gl.TEXTURE0 + 2)
     // 隣の区画と共有する端も書く。環の反対側にある遠い区画の値は上書きしない。
     const free = (a: number, b: number) => {
-      const k = this.seats[((i + a) & (across - 1)) + ((j + b) & (across - 1)) * across]!
-      return !k || k === this.name(layer, i + a, j + b)
+      const old = this.seats[((i + a) & (across - 1)) + ((j + b) & (across - 1)) * across]!
+      return !old || old === this.name(layer, i + a, j + b)
     }
     const edge = [true, free(1, 0), free(0, 1), free(1, 1)]
     for (let b = 0; b <= plot; b++)

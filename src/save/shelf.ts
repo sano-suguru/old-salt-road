@@ -1,10 +1,11 @@
-import type { State } from '../sim/state.ts'
+import { isRecord } from '../core/keys.ts'
+import type { ClassId, State } from '../sim/state.ts'
 import { Broken, check, Old } from './check.ts'
 
 // 保存の棚。枠ごとに、続き（now）と書き留めた記録（mark）を持ち、どちらも一つ前の世代を残す。
 export type Kind = 'now' | 'mark'
 export type Brief = {
-  cls: string
+  cls: ClassId
   nth: number
   day: number
   hour: number
@@ -33,6 +34,10 @@ const done = (t: IDBTransaction) =>
     t.oncomplete = () => ok()
     t.onerror = t.onabort = () => no(t.error ?? Error('保存'))
   })
+const parse = (text: string, mark: unknown) => {
+  if (sum(text) !== mark) throw new Broken('内容が書き換わっている')
+  return check(JSON.parse(text))
+}
 export const briefOf = (s: State): Brief => ({
   cls: s.hero.cls,
   nth: s.hero.nth,
@@ -70,7 +75,7 @@ export class Shelf {
       void navigator.locks.request(`herzgrab/${slot}`, { ifAvailable: true }, (l) => {
         if (!l) {
           ok(false)
-          return
+          return undefined
         }
         this.held = slot
         ok(true)
@@ -102,19 +107,19 @@ export class Shelf {
   async read(slot: number, kind: Kind): Promise<{ state: State; older: boolean }> {
     const db = await this.open(),
       s = db.transaction(store).objectStore(store)
-    let last: unknown = new Broken('保存がない')
-    for (const key of [`${slot}/${kind}`, `${slot}/${kind}/old`]) {
-      const row = await wait<Row | undefined>(s.get(key))
-      if (!row) continue
+    const key = `${slot}/${kind}`
+    let why: unknown = new Broken('保存がない')
+    const row = await wait<Row | undefined>(s.get(key))
+    if (row)
       try {
-        if (sum(row.text) !== row.sum) throw new Broken('内容が書き換わっている')
-        return { state: check(JSON.parse(row.text)), older: key.endsWith('old') }
+        return { state: parse(row.text, row.sum), older: false }
       } catch (e) {
         if (e instanceof Old) throw e
-        last = e
+        why = e
       }
-    }
-    throw last
+    const old = await wait<Row | undefined>(s.get(`${key}/old`))
+    if (!old) throw why
+    return { state: parse(old.text, old.sum), older: true }
   }
   async list(): Promise<Slot[]> {
     const db = await this.open(),
@@ -128,8 +133,7 @@ export class Shelf {
         if (!row) continue
         out[kind] = row.brief
         try {
-          const { edition } = JSON.parse(row.text) as { edition: number }
-          check({ ...JSON.parse(row.text), edition })
+          check(JSON.parse(row.text))
         } catch (e) {
           if (e instanceof Old) out.why = `${e.message}の記録なので開けません`
         }
@@ -155,16 +159,22 @@ export const pack = (s: State) => {
   const text = JSON.stringify(s)
   return JSON.stringify({ herzgrab: 1, sum: sum(text), text })
 }
+type Packed = { herzgrab: number; text: string; sum?: unknown }
+const isPacked = (v: unknown): v is Packed =>
+  isRecord(v) &&
+  typeof v['herzgrab'] === 'number' &&
+  v['herzgrab'] !== 0 &&
+  typeof v['text'] === 'string' &&
+  v['text'] !== ''
 export function unpack(file: string): State {
-  let v: { herzgrab?: number; sum?: string; text?: string }
+  let v: unknown
   try {
-    v = JSON.parse(file) as typeof v
+    v = JSON.parse(file)
   } catch {
     throw new Broken('ファイルの形が違う')
   }
-  if (!v.herzgrab || !v.text) throw new Broken('ファイルの形が違う')
+  if (!isPacked(v)) throw new Broken('ファイルの形が違う')
   if (v.herzgrab > 1) throw new Old('新しい版')
-  if (sum(v.text) !== v.sum) throw new Broken('内容が書き換わっている')
-  return check(JSON.parse(v.text))
+  return parse(v.text, v.sum)
 }
 export { Broken, Old }

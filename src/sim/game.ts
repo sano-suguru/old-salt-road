@@ -1,4 +1,5 @@
 import { dist, type Spot } from '../core/math.ts'
+import { rehang } from './doors.ts'
 import { roll, type Rng } from '../core/rng.ts'
 import type { Cue, CueName } from '../sound/cue.ts'
 import { build } from '../world/build.ts'
@@ -53,7 +54,7 @@ export class Game {
     this.site = site
     this.space = new Space(site)
     this.router = new Router(this.space)
-    this.space.on = (w) => (w[0] === '!' ? !state.flags[w.slice(1)] : !!state.flags[w])
+    site.on = (w) => (w[0] === '!' ? !state.flags[w.slice(1)] : !!state.flags[w])
     for (const id of state.gone) this.space.gone.add(id)
     Object.assign(site.survey.land.levels, state.levels)
     for (const d of site.doors) this.doorOf.set(d.id, d)
@@ -116,6 +117,7 @@ export class Game {
     if ((this.state.flags[name] ?? 0) === v) return
     if (v) this.state.flags[name] = v
     else delete this.state.flags[name]
+    rehang(this, name)
     this.space.version++
   }
   // 一度だけ起こす。
@@ -139,7 +141,7 @@ export class Game {
 }
 export const near = (a: Pos, b: Pos, r: number, up = 1.6) =>
   a.layer === b.layer && Math.abs(a.z - b.z) < up && Math.hypot(a.x - b.x, a.y - b.y) < r
-export const ahead = <T extends Spot>(p: T, angle: number, d: number) => ({
+export const ahead = (p: Spot, angle: number, d: number) => ({
   x: p.x + Math.cos(angle) * d,
   y: p.y + Math.sin(angle) * d,
 })

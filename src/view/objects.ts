@@ -19,7 +19,7 @@ export function objects(g: Game, out: Thing[], sees: Sees, gore: number, k: numb
   out.length = 0
   const close = (p: Pos, r = far) => p.layer === h.layer && Math.hypot(p.x - h.x, p.y - h.y) < r
   for (const d of site.doors) {
-    if (!close(d)) continue
+    if (!close(d) || !site.shown(d)) continue
     const s = doorState(g, d),
       a = opened(g, d) * swingMost
     if (s.hp > 0) {

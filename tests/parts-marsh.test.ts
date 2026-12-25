@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { marsh } from '../src/art/parts/marsh.ts'
-import { lost, near, reach, stage, unrouted, type Spot } from './parts-reach.ts'
+import { across, lost, near, reach, stage, unrouted, type Spot } from './parts-reach.ts'
 
 const ground = (x: number, y: number): Spot => ({ x, y, z: 0 })
 // 階段の下り口など、外から歩き始める所。
@@ -12,7 +12,7 @@ const homes: Record<string, Spot> = {
   stiltE: ground(-1.1, 6.6),
   ferrymanHut: ground(-6.2, 0.3),
   sluiceHouse: ground(-5.7, -0.9),
-  chapelSunken: ground(-2.8, 5),
+  chapelSunken: ground(-2, 5),
 }
 describe('沼の建物', () => {
   test.each(Object.entries(homes))('%s はどの部屋と戸口へも歩いて届く', (name, from) => {
@@ -28,7 +28,7 @@ describe('沼の建物', () => {
     for (const [name, x, y, long] of [
       ['roofSunkenA', -1.9, 3.5, 3.3],
       ['roofSunkenB', 0.9, 3.4, 2.5],
-      ['roofSunkenC', -1.6, -3.4, 3.8],
+      ['roofSunkenC', -1.6, -3.4, 3.1],
     ] as const) {
       const floors = marsh[name]!.floors!,
         ledge = floors.find((f) => Math.hypot(f.x - x, f.y - y) < 0.4)!,
@@ -41,7 +41,6 @@ describe('沼の建物', () => {
     }
   })
   test('桟橋、土手、水門は端から端まで通れ、壊れた桟橋は通れない', () => {
-    const across = (name: string, a: Spot, b: Spot) => near(reach(stage(name, -2), a), b, 0.4)
     expect(across('pier', { x: -1.3, y: 0, z: 0.9 }, { x: 1.3, y: 0, z: 0.9 })).toBe(true)
     expect(across('pierCorner', { x: -1.3, y: 0, z: 0.9 }, { x: 0, y: 1.3, z: 0.9 })).toBe(true)
     expect(across('pierBroken', { x: -1.3, y: 0, z: 0.9 }, { x: 1.3, y: 0, z: 0.9 })).toBe(false)

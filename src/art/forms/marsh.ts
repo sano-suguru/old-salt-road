@@ -1,7 +1,7 @@
 import { build, dwelling, join, move, type Bit, type Shape } from '../bits.ts'
-import { chance, cloud, fract } from '../grain.ts'
+import { chance } from '../grain.ts'
 import type { Part } from '../part.ts'
-import { dye, egg, hull as solid, put, rod, stuff } from '../shapes.ts'
+import { dye, egg, put, rod, stuff } from '../shapes.ts'
 import { tone } from '../tones.ts'
 import {
   beam,
@@ -18,11 +18,10 @@ import {
   type Pole,
 } from './timberwork.ts'
 
-// ---- 杭の上の家 ----
-// 床下の杭は泥の中 z=-1.6 まで作る。戸の外の台と階段も床と同じ寸法から決める。
+// 床下の杭は泥の中 z=-1.1 まで作る。戸の外の台と階段も床と同じ寸法から決める。
 const half = Math.PI / 2
-const post = (x: number, y: number, z1: number, r = 0.11, lean = 0.05): Pole => ({
-  a: [x, y, -1.6],
+export const post = (x: number, y: number, z1: number, r = 0.11, lean = 0.05): Pole => ({
+  a: [x, y, -1.1],
   b: [x + lean, y - lean * 0.6, z1],
   r,
   t: r * 0.88,
@@ -60,7 +59,7 @@ const gablet = (
   }
 }
 // 干した魚。頭を下に、尾で吊る。
-const fish =
+export const fish =
   (list: readonly (readonly [number, number, number])[]): Shape =>
   (x, y, z) => {
     for (const [a, b, c] of list) {
@@ -83,7 +82,7 @@ export function stiltA(): Part {
     deep: 2.05,
     floors: 1,
     tall: 2.5,
-    pitch: 0.98,
+    pitch: 0.79,
     sag: 0.3,
     lean: 0.03,
     seed: 4,
@@ -197,7 +196,7 @@ export function stiltA(): Part {
     -half,
   )
   return build(
-    [-4.3, -2.75, -1.6],
+    [-4.3, -2.75, -1.1],
     [4.75, 4, 7.7],
     [
       main,
@@ -216,7 +215,7 @@ export function stiltA(): Part {
         gone: [4],
       }),
     ],
-    { moss: 0.62, ivy: 0.05, seed: 3 },
+    { moss: 0.5, ivy: 0.05, seed: 3 },
   )
 }
 
@@ -231,7 +230,7 @@ export function stiltB(): Part {
     floors: 2,
     tall: 2.45,
     jetty: 0.35,
-    pitch: 1.12,
+    pitch: 0.88,
     sag: 0.18,
     lean: -0.055,
     seed: 11,
@@ -336,7 +335,7 @@ export function stiltB(): Part {
     -half,
   )
   return build(
-    [-3.2, -2.9, -1.6],
+    [-3.2, -2.9, -1.1],
     [4.1, 4.75, 12.2],
     [
       main,
@@ -363,7 +362,7 @@ export function stiltC(): Part {
   const lift = 1.95,
     top = lift + 0.08,
     back = -1.75
-  const pitch = 0.88,
+  const pitch = 0.7,
     deep = 1.95,
     tall = 2.5
   const main = dwelling({
@@ -392,8 +391,8 @@ export function stiltC(): Part {
     long: 1.75,
     deep: 1.6,
     floors: 1,
-    tall: 2.3,
-    pitch: 0.92,
+    tall: 2.5,
+    pitch: 0.73,
     sag: 0.14,
     seed: 33,
     base: 'plank',
@@ -418,8 +417,8 @@ export function stiltC(): Part {
       y0: back + 0.4,
       y1: back + deep + 0.3,
       half: 1.9,
-      ridge: lift + 2.3 + 1.6 * Math.tan(0.92) + 0.02,
-      eave: lift + 1.95,
+      ridge: lift + 2.5 + 1.6 * Math.tan(0.73) + 0.02,
+      eave: lift + 2.15,
       seed: 6,
     },
     slope,
@@ -444,7 +443,7 @@ export function stiltC(): Part {
     seed: 14,
   } as const
   return build(
-    [-4.2, -5.4, -1.6],
+    [-4.2, -5.4, -1.1],
     [4.2, 5, 8.4],
     [
       move(main, 0, back),
@@ -543,7 +542,7 @@ export function stiltD(): Part {
   const shared = {
     floors: 1,
     tall: 2.45,
-    pitch: 0.94,
+    pitch: 0.77,
     base: 'plank',
     upper: 'plank',
     roof: 'thatch',
@@ -583,7 +582,7 @@ export function stiltD(): Part {
   })
   const porch = { x0: -4.6, x1: -3.55, y0: -0.7, y1: 1.7, z: top, along: 'y', seed: 5 } as const
   return build(
-    [-5.2, -3, -1.6],
+    [-5.2, -3, -1.1],
     [4.6, 4, 7.4],
     [
       move(sound, -1.75, 0),
@@ -599,8 +598,8 @@ export function stiltD(): Part {
             // 沈む側を支えようとして立てた突っ張りと、折れた杭。
             { a: [2.4, 3.3, -1.2], b: [2.05, 2.1, 2.9], r: 0.11, bow: 0.08 },
             { a: [3.3, 3.1, -1.2], b: [2.95, 2.05, 2.45], r: 0.1, bow: -0.06 },
-            { a: [4.2, 1.7, -1.6], b: [4.32, 1.6, 0.55], r: 0.13 },
-            { a: [0.1, 2.35, -1.6], b: [0.14, 2.3, 4], r: 0.12 },
+            { a: [4.2, 1.7, -1.1], b: [4.32, 1.6, 0.55], r: 0.13 },
+            { a: [0.1, 2.35, -1.1], b: [0.14, 2.3, 4], r: 0.12 },
           ]),
           wraps([
             { p: [2.1, 2.24, 2.4], u: [0.35, 1.2, -4.1], r: 0.13, h: 0.24 },
@@ -625,336 +624,6 @@ export function stiltD(): Part {
         gone: [2],
       }),
     ],
-    { moss: 0.7, ivy: 0.14, seed: 41 },
+    { moss: 0.55, ivy: 0.09, seed: 41 },
   )
-}
-
-// 屋根の板を押さえる丸石。
-const pebble = solid(0.24, 0.2, 0.15, 5)
-const rock = (x: number, y: number, z: number, a: number, b: number, c: number) => {
-  if (Math.hypot(x - a, y - b, z - c) < 0.7)
-    put(pebble(x - a, y - b, z - c), stuff.crag, 1, fract(a * 3.7))
-}
-// 網小屋。舟を引き上げる斜めの板から、そのまま広い口へ入る。
-export function stiltE(): Part {
-  const lift = 1.35,
-    top = lift + 0.08
-  const main = dwelling({
-    long: 3.1,
-    deep: 2,
-    floors: 1,
-    tall: 2.6,
-    pitch: 0.66,
-    sag: 0.4,
-    lean: 0.02,
-    seed: 57,
-    base: 'plank',
-    upper: 'plank',
-    roof: 'shingle',
-    lift,
-    plan: [{ cut: 'x', at: 1.05, door: -0.6, wide: 1.15, a: '網小屋', b: '樽の部屋' }],
-    openings: [
-      { side: 0, u: -1.1, z: 0.1, w: 2.4, h: 2.25, fit: 'open' },
-      { side: 3, u: 0.3, z: 1, w: 0.8, h: 0.8, fit: 'open' },
-      { side: 1, u: -0.4, z: 1, w: 1.1, h: 0.8, fit: 'open' },
-      { side: 2, u: 1.9, z: 0.1, w: 1.15, h: 2.05, fit: 'open' },
-    ],
-  })
-  const quay = {
-    x0: -3.2,
-    x1: 3.2,
-    y0: 1.9,
-    y1: 3.2,
-    z: top,
-    along: 'x',
-    seed: 6,
-    short: [17, 18],
-    gone: [19],
-  } as const
-  const back = { x0: 1.1, x1: 3.3, y0: -3, y1: -1.95, z: top, along: 'x', seed: 7 } as const
-  const slip = steps({
-    x: -1.1,
-    y: 6.05,
-    turn: -half,
-    run: 2.85,
-    z0: -0.35,
-    z1: top - 0.04,
-    wide: 1.9,
-    seed: 5,
-    pace: 0.09,
-  })
-  return build(
-    [-4, -3.6, -1.6],
-    [4.3, 6.3, 6.6],
-    [
-      main,
-      {
-        form: join(
-          deck(quay),
-          deck(back),
-          poles([
-            post(-3.05, 3.05, 4.1, 0.13),
-            post(-0.02, 3.05, top + 0.45, 0.13),
-            post(3.05, 3.05, 3.95, 0.12),
-            { a: [-3.3, 3.03, top - 0.18], b: [3.4, 3.03, top - 0.18], r: 0.09 },
-            { a: [-3.35, 3, 3.98], b: [3.5, 2.98, 3.78], r: 0.075, bow: 0.06 },
-            { a: [0.2, 3.02, 3.02], b: [3.2, 3.02, 2.98], r: 0.05 },
-            // 屋根から水の上へ伸ばした、網を干す竿。
-            { a: [3, 1.8, 3.95], b: [3.9, 5, 4.25], r: 0.06 },
-            { a: [0.9, 1.8, 3.95], b: [0.85, 5.1, 4.2], r: 0.06 },
-            { a: [0.6, 4.95, 4.2], b: [4.1, 4.9, 4.24], r: 0.055, bow: 0.06 },
-            post(1.2, -2.85, top),
-            post(3.15, -2.85, top + 1, 0.1),
-          ]),
-          wraps([
-            { p: [-3, 3.02, 3.95], r: 0.14, h: 0.22 },
-            { p: [3.1, 3, 3.82], r: 0.13, h: 0.22 },
-            { p: [-0.02, 3.05, top + 0.25], r: 0.14, h: 0.3 },
-            { p: [0.86, 4.92, 4.2], r: 0.08, h: 0.18 },
-            { p: [3.88, 4.92, 4.24], r: 0.08, h: 0.18 },
-          ]),
-          net({
-            a: [0.95, 4.94, 4.18],
-            b: [3.8, 4.9, 4.2],
-            drop: 2.7,
-            sag: 0.32,
-            seed: 3,
-            mesh: 0.27,
-          }),
-          net({ a: [0.9, 3.02, 3], b: [2.9, 3.02, 2.96], drop: 1.35, sag: 0.16, seed: 9 }),
-          fish([
-            [-2.7, 3, 3.9],
-            [-2.35, 3, 3.88],
-            [-2.05, 3, 3.86],
-            [-1.45, 3, 3.84],
-          ]),
-          // 棟から外れた板の上に、重しの石を並べる。
-          (x, y, z) => {
-            for (const [a, b, c] of [
-              [-1.6, 1, 4.72],
-              [-0.5, 1.15, 4.6],
-              [1.9, 0.9, 4.78],
-              [2.6, 1.2, 4.55],
-            ] as const)
-              rock(x, y, z, a, b, c)
-          },
-        ),
-        floors: [floorOf(quay), floorOf(back)],
-        climbs: [{ x: 2.2, y: -3.12, z0: 0, z1: top, turn: half }],
-      },
-      {
-        form: poles([
-          { a: [1.95, -3.35, -0.8], b: [1.95, -3.05, top + 0.7], r: 0.05 },
-          { a: [2.45, -3.35, -0.8], b: [2.45, -3.05, top + 0.75], r: 0.05 },
-          ...Array.from({ length: 7 }, (_, i): Pole => {
-            const t = (i + 1.4) / 10
-            return {
-              a: [1.88, -3.37 + 0.3 * t, -0.8 + (top + 1.5) * t],
-              b: [2.52, -3.37 + 0.3 * t, -0.78 + (top + 1.5) * t],
-              r: 0.042,
-            }
-          }),
-        ]),
-      },
-      slip,
-    ],
-    { moss: 0.5, seed: 57 },
-  )
-}
-
-// 数を刻む板の壁。5つずつまとめ、終わりへ行くほど乱れる。
-const tally = (
-  x: number,
-  y: number,
-  z: number,
-  face: number,
-  y0: number,
-  w: number,
-  rows: number,
-  seed: number,
-) => {
-  const d = (y - y0) * face
-  if (Math.abs(d) > 0.3 || Math.abs(x) > w + 0.2) return
-  const row = Math.floor(z / 0.46)
-  if (row < 0 || row >= rows) return
-  const g = Math.floor((x + w) / 0.86),
-    p = x + w - g * 0.86 - 0.43 + 0.05 * (chance(g, row, seed) - 0.5),
-    q = z - (row + 0.5) * 0.46 + 0.05 * (chance(g, row, seed + 1) - 0.5)
-  if (chance(g, row, seed + 2) > 0.92 - 0.08 * row || (g + 1) * 0.86 > w * 2 + 0.1) return
-  // 縦に4本、斜めに1本。
-  const n = Math.round(p / 0.14 - 0.5)
-  const stem = Math.max(
-      Math.abs(p - (n + 0.5) * 0.14 - q * 0.08) - 0.03,
-      Math.abs(q) - 0.15,
-      Math.abs(n + 0.5) - 1.6,
-    ),
-    slash = Math.max(Math.abs(q - p * 0.42) - 0.03, Math.abs(p) - 0.34)
-  dye(Math.max(Math.min(stem, slash), Math.abs(d) - 0.035), tone.hay, 0.62, 0.1)
-}
-export function ferrymanHut(): Part {
-  const lift = 0.92,
-    top = lift + 0.08
-  const main = dwelling({
-    long: 2.35,
-    deep: 1.95,
-    floors: 1,
-    tall: 2.5,
-    pitch: 0.8,
-    sag: 0.22,
-    lean: -0.035,
-    seed: 63,
-    base: 'plank',
-    upper: 'plank',
-    roof: 'turf',
-    lift,
-    chimney: true,
-    hearth: { side: 3, u: -0.3 },
-    plan: ['マティスの部屋'],
-    openings: [
-      { side: 1, u: 0.45, z: 0.1, w: 1.15, h: 2.05, fit: 'open' },
-      { side: 2, u: -0.6, z: 1, w: 0.9, h: 0.85, fit: 'open' },
-      { side: 0, u: 1.55, z: 1.05, w: 0.7, h: 0.7, fit: 'lit' },
-    ],
-  })
-  const porch = {
-    x0: -4.1,
-    x1: -2.3,
-    y0: -1.2,
-    y1: 1.75,
-    z: top,
-    along: 'y',
-    seed: 5,
-    short: [0],
-  } as const
-  return build(
-    [-6.2, -2.7, -1.6],
-    [3.2, 2.9, 7.2],
-    [
-      main,
-      {
-        form: join(
-          (x, y, z) => {
-            // 外の壁と、寝床の上の壁。
-            tally(x + 0.55, y, z - lift - 0.55, 1, 1.99, 1.4, 3, 3)
-            tally(x - 1, y, z - lift - 0.5, 1, -1.69, 0.88, 4, 7)
-          },
-          deck(porch),
-          poles([
-            post(-3.95, 1.6, 3.35, 0.12, -0.05),
-            post(-3.95, -1.05, 3.3, 0.12, -0.05),
-            { a: [-3.98, -1.25, 3.2], b: [-3.98, 1.85, 3.25], r: 0.07 },
-            { a: [-3.95, -1.3, top - 0.17], b: [-3.95, 1.9, top - 0.17], r: 0.085 },
-          ]),
-          wraps([
-            { p: [-3.98, 1.63, 3.2], r: 0.13, h: 0.22 },
-            { p: [-3.98, -1.02, 3.2], r: 0.13, h: 0.22 },
-          ]),
-        ),
-        floors: [floorOf(porch)],
-        glows: [{ x: 1.55, y: 2.3, z: 2.3, kind: 'window', power: 0.5, reach: 3 }],
-      },
-      // 伏せた舟を、入口の屋根に使っている。
-      {
-        form: hull({
-          x: -3.2,
-          y: 0.25,
-          z: 3.32,
-          long: 2.05,
-          half: 0.98,
-          deep: 0.62,
-          turn: half,
-          flip: true,
-          seed: 4,
-        }),
-      },
-      steps({ x: -5.65, y: 0.3, turn: 0, run: 1.6, z0: 0, z1: top - 0.05, wide: 1.1, seed: 12 }),
-    ],
-    { moss: 0.66, grass: 0.2, ivy: 0.06, seed: 63 },
-  )
-}
-
-// 舟の殻。flip は伏せた姿、gone は船腹の破れの多さ。
-export type Hull = {
-  x: number
-  y: number
-  z: number
-  long: number
-  half: number
-  deep: number
-  turn?: number
-  flip?: boolean
-  roll?: number
-  gone?: number
-  seed: number
-}
-export function hull(o: Hull): Shape {
-  const c = Math.cos(o.turn ?? 0),
-    s = Math.sin(o.turn ?? 0),
-    cr = Math.cos(o.roll ?? 0),
-    sr = Math.sin(o.roll ?? 0)
-  return (wx, wy, wz) => {
-    const dx = wx - o.x,
-      dy = wy - o.y,
-      x = dx * c + dy * s,
-      y0 = dy * c - dx * s,
-      z0 = o.flip ? o.z - wz : wz - o.z
-    const far = Math.max(Math.abs(x) - o.long, Math.hypot(y0, z0) - o.half * 1.3)
-    if (far > 0.6) {
-      put(far - 0.2, stuff.plank)
-      return
-    }
-    const y = y0 * cr + z0 * sr,
-      z = z0 * cr - y0 * sr
-    // z=0 が舷。下へ深さ deep の船底がある。
-    const t = x / o.long,
-      wide = o.half * Math.sqrt(Math.max(0.0001, 1 - t * t * t * t)) * (1 - 0.16 * t * t),
-      low = o.deep * Math.sqrt(Math.max(0.0001, 1 - Math.abs(t) ** 3.2)),
-      rim = 0.26 * t * t
-    const a = Math.atan2(Math.max(0, rim - z) / low, Math.abs(y) / wide)
-    const l = Math.hypot(y / wide, Math.min(0, z - rim) / low),
-      d = (l - 1) * Math.min(wide, low) * 0.9
-    const row = Math.floor(a / 0.26),
-      f = fract(a / 0.26)
-    let open = 1e9
-    if (o.gone) {
-      const m = cloud(x * 0.9 + o.seed, a * 1.1 * Math.sign(y || 1) + 3, o.seed)
-      open = (o.gone - m) * 1.4 + 0.1 * (chance(row, y > 0 ? 1 : 2, o.seed) - 0.5)
-    }
-    const shell = Math.max(d - 0.03 * (1 - f), -d - 0.075, z - rim, Math.abs(t) - 0.995)
-    put(
-      o.gone ? Math.max(shell, -(-open + 0.05) - 0.05 > 0 ? -1 : 0.08) : shell,
-      stuff.plank,
-      x,
-      a,
-      f < 0.16 ? 0 : 0.35 + 0.5 * chance(row, y > 0 ? 1 : 2, o.seed),
-    )
-    // 肋材と舷の縁、竜骨。
-    const rib = Math.abs(fract(x / 0.52 + 0.5) - 0.5) * 0.52 - 0.05
-    put(
-      Math.max(
-        rib,
-        d + 0.06,
-        -d - 0.16,
-        z - rim + 0.02 - 0.12 * chance(Math.floor(x / 0.52 + 0.5), 1, o.seed),
-      ),
-      stuff.timber,
-      a,
-      x,
-      0.6,
-    )
-    put(
-      Math.max(Math.abs(d) - 0.055, Math.abs(z - rim) - 0.05, Math.abs(t) - 0.99),
-      stuff.timber,
-      x,
-      y,
-      1,
-    )
-    put(
-      Math.max(Math.abs(y) - 0.05, d - 0.09, -d - 0.02, z - rim, Math.abs(t) - 1.02),
-      stuff.timber,
-      x,
-      z,
-      0.8,
-    )
-  }
 }

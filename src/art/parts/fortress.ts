@@ -1,3 +1,18 @@
+import { gatehouse, keepHall, keepLord, keepOld } from '../forms/fortress-keep.ts'
+import { boneChapel, fortStable, garrison } from '../forms/fortress-quarters.ts'
+import { eyeDoor, socketLedge, socketStair, socketWall } from '../forms/fortress-sockets.ts'
+import {
+  ballista,
+  boneArch,
+  bonePillar,
+  boneWell,
+  bridgeDown,
+  bridgeUp,
+  cresset,
+  mirror,
+  portcullis,
+  shaft,
+} from '../forms/fortress-works.ts'
 import {
   battlement,
   breach,
@@ -7,31 +22,6 @@ import {
   squareTower,
   wallStair,
 } from '../forms/fortress.ts'
-import {
-  boneChapel,
-  fortStable,
-  garrison,
-  gatehouse,
-  keepHall,
-  keepLord,
-  keepOld,
-} from '../forms/fortress-keep.ts'
-import {
-  ballista,
-  boneArch,
-  bonePillar,
-  boneWell,
-  bridgeDown,
-  bridgeUp,
-  cresset,
-  eyeDoor,
-  mirror,
-  portcullis,
-  shaft,
-  socketLedge,
-  socketStair,
-  socketWall,
-} from '../forms/fortress-works.ts'
 import type { Parts } from '../part.ts'
 
 export const fortress: Parts = {

@@ -1,4 +1,4 @@
-import { dist, toward } from '../../core/math.ts'
+import { dist, least, toward } from '../../core/math.ts'
 import { trait } from '../../core/rng.ts'
 import type { Pos } from '../../world/site.ts'
 import type { FoeDef } from '../data/foes.ts'
@@ -26,7 +26,7 @@ export function rouse(g: Game, f: Foe, v: View, o: { pause: number; lose: number
     return f.mind === 'chase'
   }
   if (f.mind === 'notice') {
-    if (f.seen) face(f, { turn: 5 } as FoeDef, f.seen)
+    if (f.seen) face(f, { turn: 5 }, f.seen)
     halt(f)
     if (age(g, f) <= o.pause) return false
     mood(g, f, 'chase')
@@ -138,7 +138,10 @@ export function walker(g: Game, f: Foe, d: FoeDef, v: View) {
     return
   }
   if (f.mind === 'notice') return
-  if (f.mind === 'wary') return search(g, f, d, lurch(g, f, d.walk))
+  if (f.mind === 'wary') {
+    search(g, f, d, lurch(g, f, d.walk))
+    return
+  }
   idle(g, f, d)
 }
 // 止まって首だけを向け、一拍おいてから全速で走る。避けられると行き過ぎる。
@@ -171,7 +174,10 @@ export function runner(g: Game, f: Foe, d: FoeDef, v: View) {
     if (age(g, f) < 0.05) g.sound('sniff', f, 0, { who: f.kind, far: 14 })
     return
   }
-  if (f.mind === 'wary') return search(g, f, d, d.walk * 1.3)
+  if (f.mind === 'wary') {
+    search(g, f, d, d.walk * 1.3)
+    return
+  }
   idle(g, f, d)
 }
 export function crash(g: Game, f: Foe, d: FoeDef) {
@@ -207,7 +213,10 @@ export function crawler(g: Game, f: Foe, d: FoeDef, v: View) {
     return
   }
   if (f.mind === 'notice') return
-  if (f.mind === 'wary') return search(g, f, d, d.walk)
+  if (f.mind === 'wary') {
+    search(g, f, d, d.walk)
+    return
+  }
   if (dist(f, f.home) < 0.7) {
     if (f.form['lurk']) f.form['hide'] = 1
     halt(f)
@@ -244,7 +253,10 @@ export function rank(g: Game, f: Foe, d: FoeDef, v: View) {
   f.guard = false
   f.form['wall'] = 0
   if (f.mind === 'notice') return
-  if (f.mind === 'wary') return search(g, f, d, lurch(g, f, d.walk))
+  if (f.mind === 'wary') {
+    search(g, f, d, lurch(g, f, d.walk))
+    return
+  }
   idle(g, f, d)
 }
 deeds['toss'] = (g, f) => {
@@ -299,7 +311,10 @@ export function headless(g: Game, f: Foe, d: FoeDef, v: View) {
   }
   if (f.mind === 'notice' && age(g, f) > 0.8) mood(g, f, 'chase')
   if (f.mind === 'chase' && f.seen) {
-    if (g.tick - f.seen.t > 260) return mood(g, f, 'wary')
+    if (g.tick - f.seen.t > 260) {
+      mood(g, f, 'wary')
+      return
+    }
     const view: View = {
       ...v,
       sees: sees || v.d < 1.4,
@@ -328,7 +343,10 @@ export function headless(g: Game, f: Foe, d: FoeDef, v: View) {
     }
     return
   }
-  if (f.mind === 'wary') return search(g, f, d, d.walk)
+  if (f.mind === 'wary') {
+    search(g, f, d, d.walk)
+    return
+  }
   if (!f.act) idle(g, f, d)
 }
 // 遺体を食べて回復し、傷を負うと逃げて仲間を呼ぶ。
@@ -365,22 +383,28 @@ export function ghoul(g: Game, f: Foe, d: FoeDef, v: View) {
     f.form['fled'] = 1
     f.poise = 0
     g.sound('shriek', f, 18, { who: f.kind, by: f.id })
-    return mood(g, f, 'flee')
+    mood(g, f, 'flee')
+    return
   }
   if (rouse(g, f, v, { pause: 0.55, lose: 10 })) {
     if (tryBlow(g, f, d, v)) return
     const t = v.target ?? f.seen
     if (!t) return
     const hot = heat(g, f, 2.4)
-    if (hot > 0.6) return push(g, f, d, toward(t, f), { speed: d.walk, face: toward(f, t) })
+    if (hot > 0.6) {
+      push(g, f, d, toward(t, f), { speed: d.walk, face: toward(f, t) })
+      return
+    }
     go(g, f, d, t, { speed: v.d > 5 ? d.fast : d.walk * 1.5, run: v.d > 5, stop: 0.7 })
     return
   }
   if (f.mind === 'notice') return
-  if (f.mind === 'wary') return search(g, f, d, d.walk)
+  if (f.mind === 'wary') {
+    search(g, f, d, d.walk)
+    return
+  }
   // 近くの遺体へ向かう。
-  const meal = g.active
-    .filter(
+  const food = g.active.filter(
       (o) =>
         o.dead !== undefined &&
         !o.still &&
@@ -389,8 +413,8 @@ export function ghoul(g: Game, f: Foe, d: FoeDef, v: View) {
         o.kind !== 'ghoul' &&
         dist(o, f) < 24 &&
         Math.abs(o.z - f.z) < 2,
-    )
-    .sort((a, b) => dist(a, f) - dist(b, f))[0]
+    ),
+    meal = least(food, (o) => dist(o, f))
   if (meal) {
     if (go(g, f, d, meal, { speed: d.walk, stop: 0.9 })) {
       mood(g, f, 'eat')
@@ -415,7 +439,10 @@ export function drowned(g: Game, f: Foe, d: FoeDef, v: View) {
     const t = v.target ?? f.seen
     if (!t) return
     // 陸へは深追いしない。
-    if (depth < 0.05 && dist(f, f.home) > 14) return mood(g, f, 'wander')
+    if (depth < 0.05 && dist(f, f.home) > 14) {
+      mood(g, f, 'wander')
+      return
+    }
     go(g, f, d, t, { speed: lurch(g, f, depth > 0.3 ? d.fast * 2 : d.fast), stop: 0.7 })
     return
   }
@@ -425,7 +452,10 @@ export function drowned(g: Game, f: Foe, d: FoeDef, v: View) {
   }
   if (under && v.d < 9 && (g.tick + f.seed) % 110 === 0)
     g.sound('bubble', f, 0, { who: f.kind, far: 11 })
-  if (f.mind === 'wary') return search(g, f, d, d.walk * (depth > 0.3 ? 2 : 1))
+  if (f.mind === 'wary') {
+    search(g, f, d, d.walk * (depth > 0.3 ? 2 : 1))
+    return
+  }
   idle(g, f, d)
 }
 // 斬られると、二人に分かれる。

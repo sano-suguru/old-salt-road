@@ -1,3 +1,4 @@
+import { keysOf } from '../core/keys.ts'
 import { clamp, dist, toward, wrap } from '../core/math.ts'
 import { dry } from '../world/land.ts'
 import type { Box, Deck, Pos } from '../world/site.ts'
@@ -131,7 +132,7 @@ export const plans: Record<Built['kind'], Plan> = {
     text: '暖まり、煮炊きができる。',
   },
 }
-export const kinds = Object.keys(plans) as Built['kind'][]
+export const kinds = keysOf(plans)
 const idOf = (b: Built) => `built/${b.id}`
 const roofZ = 2.35
 export function raise(g: Game, b: Built) {
@@ -529,7 +530,8 @@ export function runWorks(g: Game, i: Input, hours: number) {
     }
   }
   if (state.tick % 60 === 0) snares(g, hours * 60)
-  for (const b of [...state.built]) {
+  // 壊れた物を途中で除くので、写しを回す。
+  for (const b of state.built.slice()) {
     if (b.kind === 'spikes')
       for (const f of g.active)
         if (

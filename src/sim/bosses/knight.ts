@@ -1,4 +1,5 @@
-import { clamp, dist, toward, wrap } from '../../core/math.ts'
+import { keysOf } from '../../core/keys.ts'
+import { clamp, dist, toward, wrap, type Spot } from '../../core/math.ts'
 import { places, roads, type Place } from '../../world/chart.ts'
 import type { FoeDef } from '../data/foes.ts'
 import { deeds, tryBlow } from '../foes/blow.ts'
@@ -15,7 +16,9 @@ export function blackKnight(g: Game, f: Foe, d: FoeDef, v: View) {
   const h = g.state.hero
   if (f.form['drain']! >= 1) {
     f.act ??= { name: 'kneel', t: 0, beat: [20, 9999, 1], struck: [] }
-    return halt(f)
+
+    halt(f)
+    return
   }
   const phase = (f.form['phase'] = f.hp < d.hp * 0.5 ? 2 : 1)
   if (
@@ -79,7 +82,9 @@ export function blackKnight(g: Game, f: Foe, d: FoeDef, v: View) {
   }
   if (f.mind === 'wary' || (v.heard && f.seen)) {
     if (f.mind !== 'wary') mood(g, f, 'wary')
-    return search(g, f, d, d.walk)
+
+    search(g, f, d, d.walk)
+    return
   }
   // 主人公のいた辺りを歩いて探す。
   if (!f.goal || dist(f, f.goal) < 1.5 || g.tick > f.plan) {
@@ -121,14 +126,14 @@ export function stalk(g: Game, hours: number) {
   delete f.goal
   delete f.path
 }
-function way(a: { x: number; y: number }, b: { x: number; y: number }) {
-  const nearest = (p: { x: number; y: number }) =>
-    (Object.keys(places) as Place[]).reduce((m, k) =>
-      Math.hypot(places[k].x - p.x, places[k].y - p.y) <
-      Math.hypot(places[m].x - p.x, places[m].y - p.y)
-        ? k
-        : m,
-    )
+const nearest = (p: Spot) =>
+  keysOf(places).reduce((m, k) =>
+    Math.hypot(places[k].x - p.x, places[k].y - p.y) <
+    Math.hypot(places[m].x - p.x, places[m].y - p.y)
+      ? k
+      : m,
+  )
+function way(a: Spot, b: Spot) {
   const from = nearest(a),
     to = nearest(b)
   if (from === to) return [b]
@@ -140,7 +145,7 @@ function way(a: { x: number; y: number }, b: { x: number; y: number }) {
     for (const r of roads) {
       const next = r.from === at ? r.to : r.to === at ? r.from : undefined
       if (!next || seen.has(next)) continue
-      seen.set(next, [...seen.get(at)!, ...(r.from === at ? r.path : [...r.path].reverse())])
+      seen.set(next, [...seen.get(at)!, ...(r.from === at ? r.path : r.path.toReversed())])
       queue.push(next)
     }
   }

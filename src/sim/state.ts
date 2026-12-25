@@ -1,3 +1,4 @@
+import { oneOf } from '../core/keys.ts'
 import { dice, type Dice } from '../core/rng.ts'
 import type { Pos } from '../world/site.ts'
 
@@ -201,6 +202,7 @@ export type Mark = Pos & {
 }
 export type FolkId = 'liese' | 'till' | 'jost' | 'berta' | 'mathis'
 export const folkIds: readonly FolkId[] = ['liese', 'till', 'jost', 'berta', 'mathis']
+export const isFolk = (v: string) => oneOf(folkIds, v)
 export type Folk = Pos & {
   id: FolkId
   facing: number
@@ -239,10 +241,11 @@ export type Built = Pos & {
   falling?: number
   open?: boolean
 }
+export const crops = ['turnip', 'cabbage', 'wheat'] as const
 export type Plot = {
   x: number
   y: number
-  crop: '' | 'turnip' | 'cabbage' | 'wheat'
+  crop: '' | (typeof crops)[number]
   grown: number
   water: number
 }

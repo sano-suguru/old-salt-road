@@ -1,7 +1,7 @@
 import type { Form } from '../bake.ts'
 import { chance, cloud, fract } from '../grain.ts'
 import type { Cover } from '../house.ts'
-import { wrap, type Part } from '../part.ts'
+import { wrap, type Part, type Solid } from '../part.ts'
 import { box, course, dye, masonry, put, stuff } from '../shapes.ts'
 import { tone } from '../tones.ts'
 import { bars, join, type Bar } from './relics.ts'
@@ -54,6 +54,20 @@ const lancet = (x0: number, side: 1 | -1, at: number): Form =>
     put(Math.max(q, Math.abs(o + 0.06) - 0.045, 1.22 - z), stuff.lead, x - x0, z)
   })
 
+// 礼拝堂の片側の、内陣の壁と控え壁の当たり判定。
+const flank = (s: number): Solid[] => [
+  { x: -4.95, y: s * 1.4, w: 0.3, d: 1.2, z0: 0, z1: 2.9, turn: s * 0.95 },
+  { x: -4.15, y: s * 1.8, w: 1.1, d: 0.3, z0: 0, z1: 2.9, turn: s * 0.25 },
+  ...[-2.95, -0.9, 1.05, 3].map((x) => ({
+    x,
+    y: s * 2.65,
+    w: 0.48,
+    d: 0.75,
+    z0: 0,
+    z1: 2.1,
+    look: false,
+  })),
+]
 // 小さな礼拝堂。入口は右の妻で、左の端に半円の内陣が付く。小塔に鐘はない。
 export const chapelVillage: Part = (() => {
   const apse: Form = near([-5.8, -2.1, -0.7], [-3.4, 2.1, 5], (x, y, z) => {
@@ -215,22 +229,7 @@ export const chapelVillage: Part = (() => {
           { x: -4.5, y: 0, w: 2, d: 2.8, z: 0.14, stuff: 'stone' },
           { x: 0.1, y: 0, w: 7.1, d: 4.2, z: 0.12, stuff: 'stone' },
         ],
-        solids: [
-          { x: -5.5, y: 0, w: 0.3, d: 2, z0: 0, z1: 2.9 },
-          ...[1, -1].flatMap((s) => [
-            { x: -4.95, y: s * 1.4, w: 0.3, d: 1.2, z0: 0, z1: 2.9, turn: s * 0.95 },
-            { x: -4.15, y: s * 1.8, w: 1.1, d: 0.3, z0: 0, z1: 2.9, turn: s * 0.25 },
-            ...[-2.95, -0.9, 1.05, 3].map((x) => ({
-              x,
-              y: s * 2.65,
-              w: 0.48,
-              d: 0.75,
-              z0: 0,
-              z1: 2.1,
-              look: false,
-            })),
-          ]),
-        ],
+        solids: [{ x: -5.5, y: 0, w: 0.3, d: 2, z0: 0, z1: 2.9 }, ...flank(1), ...flank(-1)],
         // 祭壇を置く所。
         nooks: [{ x: -4.7, y: 0, z: 0.14, turn: 0, room: '内陣', use: 'altar' }],
       },
@@ -485,7 +484,10 @@ export const millWheel: Part = {
       k = (a / TAU) * n,
       i = Math.floor(k),
       u = (fract(k) - 0.5) * (TAU / n) * l
-    if (l > 2.2 || Math.abs(y) > 1) return put(Math.max(l - 1.8, Math.abs(y) - 0.5), stuff.timber)
+    if (l > 2.2 || Math.abs(y) > 1) {
+      put(Math.max(l - 1.8, Math.abs(y) - 0.5), stuff.timber)
+      return
+    }
     const rim = Math.max(Math.abs(l - 1.5) - 0.09, Math.abs(Math.abs(y) - 0.34) - 0.05)
     put(rim, stuff.timber, a * 1.5, l, 0.3 + (i % 3) * 0.2)
     // 水を受ける羽根。3枚は割れて短い。

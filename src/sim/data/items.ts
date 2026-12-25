@@ -83,7 +83,13 @@ export type ItemDef = {
   stack?: number
   weapon?: Weapon
   shield?: { held: string; ward: number; wear: number }
-  light?: { held: string; hours: number; power: number; reach: number; blood?: boolean }
+  light?: {
+    held: 'torch' | 'lantern' | 'candle'
+    hours: number
+    power: number
+    reach: number
+    blood?: boolean
+  }
   food?: Food
   wear?: Wear
   medicine?: 'bandage' | 'splint' | 'salve' | 'blood' | 'tonic' | 'herb'

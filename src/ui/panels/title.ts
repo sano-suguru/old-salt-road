@@ -1,3 +1,4 @@
+import { keysOf } from '../../core/keys.ts'
 import type { Brief, Slot } from '../../save/shelf.ts'
 import type { ClassId } from '../../sim/state.ts'
 import { button, el } from '../dom.ts'
@@ -31,7 +32,7 @@ export function titlePanel(a: TitleActs) {
   )
 }
 export const briefWords = (b: Brief) =>
-  `${classNames[b.cls as ClassId] ?? ''}・${kanji(b.nth)}人目　${b.day}日目の${partOfDay(b.hour)}　${regionNames[b.region] ?? '街道'}　楔 ${b.stakes} / 4`
+  `${classNames[b.cls] ?? ''}・${kanji(b.nth)}人目　${b.day}日目の${partOfDay(b.hour)}　${regionNames[b.region] ?? '街道'}　楔 ${b.stakes} / 4`
 export type WorldActs = {
   start: (slot: number) => void
   open: (slot: number, kind: 'now' | 'mark') => void
@@ -138,7 +139,7 @@ export function classPanel(
     el(
       'nav',
       '',
-      ...(Object.keys(classTexts) as ClassId[]).map((c) => {
+      ...keysOf(classTexts).map((c) => {
         const b = button(classNames[c], () => (c === now ? go() : pick(c)), c === now ? 'on' : '')
         b.dataset['cls'] = c
         b.addEventListener('focus', () => c !== now && pick(c))

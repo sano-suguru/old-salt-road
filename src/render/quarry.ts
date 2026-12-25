@@ -50,8 +50,8 @@ export class Quarry {
     this.turfs.clear()
     for (const h of this.hands) h.postMessage(this.seed)
   }
-  levels(levels: Record<string, number>) {
-    for (const h of this.hands) h.postMessage({ kind: 'levels', levels } satisfies Ask)
+  state(levels: Record<string, number>, flags: readonly string[]) {
+    for (const h of this.hands) h.postMessage({ kind: 'state', levels, flags } satisfies Ask)
   }
   // 部品の束は、先頭の一つのスレッドだけが持つ。失敗した時はもう一度頼める。
   pack(name: string) {
@@ -64,7 +64,7 @@ export class Quarry {
       url: `${this.base}packs/${name}.bin`,
     } satisfies Ask)
   }
-  state(name: string) {
+  packed(name: string) {
     return this.packs.get(name)
   }
   has(part: string) {

@@ -73,7 +73,10 @@ export class Air {
     const list = frames[name],
       f = list[((Math.floor(pose) % list.length) + list.length) % list.length]!
     const glow = { near: 0.2, ...p, glow: p.glow ?? 1 } as Puff
-    if (Math.abs(lean) < 0.5) return this.row(x, y, z, [f.x, f.y, f.w, f.h], f.ox, f.oy, glow)
+    if (Math.abs(lean) < 0.5) {
+      this.row(x, y, z, [f.x, f.y, f.w, f.h], f.ox, f.oy, glow)
+      return
+    }
     const slice = 2
     for (let i = 0; i < f.h; i += slice) {
       const up = (f.h - i) / f.h

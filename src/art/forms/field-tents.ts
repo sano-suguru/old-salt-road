@@ -55,8 +55,10 @@ export const pavilion = (o: Tent): Form => {
   return (x, y, z) => {
     const ax = Math.abs(x),
       ay = Math.abs(y)
-    if (ax > hx + 1 || ay > hy + 1 || z > ridge + 1)
-      return put(Math.max(ax - hx - 0.4, ay - hy - 0.4, z - ridge - 0.2), stuff.linen)
+    if (ax > hx + 1 || ay > hy + 1 || z > ridge + 1) {
+      put(Math.max(ax - hx - 0.4, ay - hy - 0.4, z - ridge - 0.2), stuff.linen)
+      return
+    }
     // 破れは布の筋に沿って縦に裂ける。
     let hole = 1e9
     for (const [tx, ty, tz, r] of o.tears ?? [])
@@ -246,8 +248,10 @@ export const tentB: Part = (() => {
       l = Math.hypot(px, y),
       a = Math.atan2(y, px),
       sink = 1 - 0.42 * step(0.75, 0.05, Math.abs(a - 0.1) / 1.6) * step(0.4, 1.4, l)
-    if (l > r0 + 1.2 || z > top + 0.8)
-      return put(Math.max(l - r0 - 0.3, z - top - 0.1), stuff.linen)
+    if (l > r0 + 1.2 || z > top + 0.8) {
+      put(Math.max(l - r0 - 0.3, z - top - 0.1), stuff.linen)
+      return
+    }
     const n = 12,
       k = (a / TAU) * n,
       rib = Math.abs(fract(k) - 0.5) * 2,

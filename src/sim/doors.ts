@@ -53,11 +53,12 @@ function lay(g: Game, d: Door) {
     when: undefined,
     ...o,
   })
-  if (s.hp > 0) {
+  const there = g.site.shown(d)
+  if (there && s.hp > 0) {
     if (k < 0.35) boxes.push(box(d.turn, {}))
     if (k > 0 && k < 1) boxes.push(box(d.turn - k * swingMost, { ghost: true, open: true }))
   }
-  if (s.boards > 0) {
+  if (there && s.boards > 0) {
     const tall = d.h * (0.3 + 0.7 * (s.boards / boardsMost))
     boxes.push(box(d.turn, { hd: 0.08, look: s.boards > 2, open: false, z1: d.z + tall }))
   }
@@ -91,6 +92,10 @@ export function hang(g: Game) {
     })
   }
   g.space.version++
+}
+// 旗で建物が入れ替わった後に、戸の当たり判定を合わせる。
+export function rehang(g: Game, flag: string) {
+  for (const d of g.site.doors) if (d.when?.replace(/^!/, '') === flag) lay(g, d)
 }
 export function setDoor(g: Game, d: Door, open: boolean, quiet = 1, by = 'hero') {
   const s = touchDoor(g, d)
@@ -174,7 +179,7 @@ export const barrier = (g: Game, b: Box): Door | undefined =>
   b.item < -1 ? g.site.doors[-2 - b.item] : undefined
 export const doorsNear = (g: Game, p: Pos, r: number) =>
   g.site.doors.filter((d) => {
-    if (d.layer !== p.layer || Math.abs(d.z - p.z) > 1.7) return false
+    if (d.layer !== p.layer || Math.abs(d.z - p.z) > 1.7 || !g.site.shown(d)) return false
     const m = middle(d)
     return Math.hypot(m.x - p.x, m.y - p.y) < r
   })

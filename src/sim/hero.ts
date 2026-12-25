@@ -1,4 +1,4 @@
-import { clamp, wrap, turnTo } from '../core/math.ts'
+import { clamp, least, wrap, turnTo } from '../core/math.ts'
 import { dry } from '../world/land.ts'
 import { climbStep } from '../world/space.ts'
 import { count, load, take } from './bag.ts'
@@ -328,7 +328,7 @@ function haul(g: Game, h: Hero) {
       ? d
       : 99
   }
-  const f = g.active
+  const foes = g.active
     .filter(
       (o) =>
         o.dead === undefined &&
@@ -337,11 +337,11 @@ function haul(g: Game, h: Hero) {
         !o.form['hidden'],
     )
     .map((o) => ({ o, d: line(o, foeOf(o.kind).r + 0.15) }))
-    .sort((p, q) => p.d - q.d)[0]
-  const it = g.state.drops
+  const drops = g.state.drops
     .filter((o) => o.layer === h.layer && Math.abs(o.z - h.z) < 2.5)
     .map((o) => ({ o, d: line(o, 0.35) }))
-    .sort((p, q) => p.d - q.d)[0]
+  const f = least(foes, (p) => p.d),
+    it = least(drops, (p) => p.d)
   a.form = { line: Math.min(f?.d ?? 99, it?.d ?? 99, far) }
   if (f && f.d <= far && f.d <= (it?.d ?? 99)) {
     if (

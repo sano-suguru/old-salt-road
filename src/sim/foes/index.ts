@@ -67,7 +67,7 @@ export function gather(g: Game) {
   const list = state.foes
     .filter((f) => !f.hidden && f.layer === hero.layer && dist(f, hero) < reach.wake)
     .map((f) => ({ f, d: dist(f, hero) - (isBoss(f.kind) ? 99 : 0) }))
-    .sort((a, b) => a.d - b.d || (a.f.id < b.f.id ? -1 : 1))
+  list.sort((a, b) => a.d - b.d || (a.f.id < b.f.id ? -1 : 1))
   // 動く敵の数に上限を置く。遺体は動かないので数えない。
   let n = 0
   g.active = []
@@ -80,7 +80,8 @@ export function think(g: Game) {
   const { state } = g
   g.routed = 0
   g.shown = exposure(g)
-  for (const f of [...g.active]) {
+  // 途中で敵が増減するので、写しを回す。
+  for (const f of g.active.slice()) {
     const d = foeOf(f.kind)
     if (f.burning) burn(g, f, d)
     if (f.dead !== undefined) {

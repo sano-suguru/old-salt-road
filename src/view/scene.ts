@@ -66,7 +66,6 @@ export class Scene {
   // 置く所を決めている間の、建てる物の姿。
   ghost: Built | undefined
   private shown = new Map<string, boolean>()
-  private bloom = 1
   // 最後に描いた時のカメラ。画面の上の位置を求めるのに使う。
   camera: Camera = { x: 0, y: 0, z: 0, k: 24, angle: 0 }
   constructor(stage: Stage, carver: Carver) {
@@ -76,9 +75,9 @@ export class Scene {
   enter(g: Game) {
     this.stage.world(g.site, g.space)
     this.stage.quarry.world(g.site.seed, [])
-    this.stage.quarry.levels(g.state.levels)
     this.gone = g.state.gone.length
     this.flags = this.switches(g)
+    this.stage.quarry.state(g.state.levels, this.flags.split(','))
     this.levels = JSON.stringify(g.state.levels)
     this.sight.forget()
     this.effects.clear()
@@ -92,7 +91,7 @@ export class Scene {
   private switches(g: Game) {
     return Object.keys(g.state.flags)
       .filter((k) => !/[/#]/.test(k))
-      .sort()
+      .toSorted()
       .join()
   }
   // 1 tick ごとに、前の位置を覚える。
@@ -132,13 +131,22 @@ export class Scene {
       const turned = new Set(
         [...old].filter((k) => !next.has(k)).concat([...next].filter((k) => !old.has(k))),
       )
+      let floors = false
       for (const it of site.items)
-        if (it.when && turned.has(it.when.replace(/^!/, ''))) this.stage.mend(it)
+        if (it.when && turned.has(it.when.replace(/^!/, ''))) {
+          this.stage.mend(it)
+          floors ||= !!it.house
+        }
+      // 家が消えた跡の地面は、床の下として塗られているので計算し直す。
+      if (floors) {
+        this.stage.quarry.state(state.levels, flags.split(','))
+        this.stage.flood()
+      }
     }
     const levels = JSON.stringify(state.levels)
     if (levels !== this.levels) {
       this.levels = levels
-      this.stage.quarry.levels(state.levels)
+      this.stage.quarry.state(state.levels, flags.split(','))
       this.stage.flood()
     }
   }
@@ -190,7 +198,7 @@ export class Scene {
       { hero } = state
     const h = this.place('hero', hero, k),
       eye = this.eyeOf(g, h)
-    const hour = hourOf(state) + (k / rate) * 0,
+    const hour = hourOf(state),
       day = daylight(hour)
     const sinceBeat = (g.tick - state.beat.last + k) / rate
     const thump =
@@ -347,7 +355,6 @@ export class Scene {
       dread = clamp((hero.dread - 60) / 40)
     const target = hero.dead !== undefined ? 0.75 : 1
     this.blind += (target - this.blind) * Math.min(1, dt)
-    this.bloom = o.bright
     const { weather } = state
     const since = clamp((state.time - weather.since) * 3)
     const kind = weather.kind === 'storm' ? 'rain' : weather.kind

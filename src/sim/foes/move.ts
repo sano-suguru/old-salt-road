@@ -86,7 +86,7 @@ export function go(g: Game, f: Foe, d: FoeDef, to: Pos, o: Go): boolean {
       Math.abs(f.path[0]!.z - f.z) < 0.9
     )
       f.path.shift()
-    ;[next] = f.path as [Path]
+    next = f.path[0]!
     if (f.path.length === 1 && dist(f, next) < 0.4) {
       f.path.length = 0
       f.plan = g.tick
@@ -121,7 +121,7 @@ export const halt = (f: Foe) => {
   f.vy *= 0.7
   f.running = false
 }
-export const face = (f: Foe, d: FoeDef, p: { x: number; y: number }, k = 1) => {
+export const face = (f: Foe, d: Pick<FoeDef, 'turn'>, p: { x: number; y: number }, k = 1) => {
   f.facing = turnTo(f.facing, toward(f, p), d.turn * dt * k)
   return Math.abs(wrap(toward(f, p) - f.facing))
 }

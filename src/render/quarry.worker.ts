@@ -1,4 +1,5 @@
 import { clearance } from '../art/bake.ts'
+import { isRecord } from '../core/keys.ts'
 import { build, floored } from '../world/build.ts'
 import type { Site } from '../world/site.ts'
 import { turf } from '../world/turf.ts'
@@ -6,7 +7,8 @@ import { turf } from '../world/turf.ts'
 // 断面の展開と地面の計算を、画面と別のスレッドで行う。
 export type Ask =
   | { kind: 'world'; seed: number; closed: readonly string[] }
-  | { kind: 'levels'; levels: Record<string, number> }
+  // 水位と、立っている旗。
+  | { kind: 'state'; levels: Record<string, number>; flags: readonly string[] }
   | { kind: 'pack'; pack: string; url: string }
   | { kind: 'part'; pack: string; name: string }
   | { kind: 'turf'; key: string; layer: number; x: number; y: number }
@@ -30,15 +32,24 @@ export type Answer =
       tall: number
     }
 
-type Pack = { heads: Record<string, [[number, number, number], number, number]>; body: Uint8Array }
+type Pack = {
+  heads: Record<string, [[number, number, number], number, number]>
+  body: Uint8Array<ArrayBuffer>
+}
+const isHeads = (v: unknown): v is Pack['heads'] =>
+  isRecord(v) &&
+  Object.values(v).every(
+    (h) =>
+      Array.isArray(h) &&
+      Array.isArray(h[0]) &&
+      h[0].length === 3 &&
+      [...h[0], h[1], h[2]].every((n) => typeof n === 'number'),
+  )
 const packs = new Map<string, Promise<Pack>>()
 let world: Site | undefined
-const post = (a: Answer, move: Transferable[] = []) =>
-  (self as unknown as { postMessage: (a: Answer, t: Transferable[]) => void }).postMessage(a, move)
-async function inflate(body: Uint8Array) {
-  const stream = new Blob([body as BlobPart])
-    .stream()
-    .pipeThrough(new DecompressionStream('deflate-raw'))
+const post = (a: Answer, move: Transferable[] = []) => self.postMessage(a, { transfer: move })
+async function inflate(body: Uint8Array<ArrayBuffer>) {
+  const stream = new Blob([body]).stream().pipeThrough(new DecompressionStream('deflate-raw'))
   return new Uint8Array(await new Response(stream).arrayBuffer())
 }
 async function open(url: string): Promise<Pack> {
@@ -46,15 +57,16 @@ async function open(url: string): Promise<Pack> {
   if (!r.ok) throw Error(url)
   const all = await r.arrayBuffer(),
     size = new DataView(all).getUint32(0, true)
-  return {
-    heads: JSON.parse(new TextDecoder().decode(new Uint8Array(all, 4, size))) as Pack['heads'],
-    body: new Uint8Array(all, 4 + size),
-  }
+  const heads: unknown = JSON.parse(new TextDecoder().decode(new Uint8Array(all, 4, size)))
+  if (!isHeads(heads)) throw Error(url)
+  return { heads, body: new Uint8Array(all, 4 + size) }
 }
 self.onmessage = async ({ data: ask }: MessageEvent<Ask>) => {
   if (ask.kind === 'world') world = build(ask.seed, ask.closed)
-  else if (ask.kind === 'levels') {
+  else if (ask.kind === 'state') {
     if (!world) return
+    const flags = new Set(ask.flags)
+    world.on = (w) => (w.startsWith('!') ? !flags.has(w.slice(1)) : flags.has(w))
     world.survey.land.levels = ask.levels
     world.survey.land.refill()
   } else if (ask.kind === 'pack') {

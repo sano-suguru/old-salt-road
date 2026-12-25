@@ -39,7 +39,8 @@ export function take(list: Stack[], id: string, n = 1): Stack | undefined {
   if (count(list, id) < n) return undefined
   let left = n
   let out: Stack | undefined
-  const order = list.filter((s) => s.id === id).sort((a, b) => (a.made ?? 0) - (b.made ?? 0))
+  const order = list.filter((s) => s.id === id)
+  order.sort((a, b) => (a.made ?? 0) - (b.made ?? 0))
   for (const s of order) {
     const k = Math.min(left, s.n)
     s.n -= k

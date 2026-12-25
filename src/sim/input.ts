@@ -1,3 +1,5 @@
+import type { Built, FolkId, State } from './state.ts'
+
 // 1 tick 分の操作。画面側は、この形に直して渡すだけにする。
 export type Command =
   | { do: 'use'; act: string; target: string; data?: string }
@@ -17,13 +19,13 @@ export type Command =
   | { do: 'light' }
   | { do: 'ground' }
   | { do: 'throw'; index: number }
-  | { do: 'build'; kind: string; x: number; y: number; turn: number }
+  | { do: 'build'; kind: Built['kind']; x: number; y: number; turn: number }
   | { do: 'mimic' }
-  | { do: 'talk'; who: string; topic: string }
-  | { do: 'trade'; who: string; give: [number, number][]; get: [string, number][] }
-  | { do: 'guard'; who: string }
+  | { do: 'talk'; who: FolkId; topic: string }
+  | { do: 'trade'; who: FolkId; give: [number, number][]; get: [string, number][] }
+  | { do: 'guard'; who: FolkId }
   | { do: 'sleep'; hours: number }
-  | { do: 'choose'; id: string }
+  | { do: 'choose'; id: NonNullable<State['ending']> }
   | { do: 'cast' }
 export type Input = {
   // 世界の向きで表した歩く向き。長さは最大1。

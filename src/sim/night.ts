@@ -119,7 +119,7 @@ export function boardsOf(g: Game, id: FolkId) {
     : 0
 }
 export const homeOf = (g: Game, id: FolkId) =>
-  g.site.posts.find((p) => p.use === 'place' && p.data?.['who'] === id && p.data['at'] === 'home')
+  g.site.posts.find((p) => p.use === 'place' && p.data?.['who'] === id && p.data['in'] === 'home')
 export function lose(g: Game, id: FolkId) {
   const f = g.state.folk[id]
   f.alive = false

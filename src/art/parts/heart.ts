@@ -1,14 +1,12 @@
 import { cage, greatVein, heartMass } from '../forms/heart-core.ts'
+import { boneDoor, membrane, valve } from '../forms/heart-doors.ts'
 import {
   arcade,
-  boneDoor,
   boneStairs,
   boneWall,
   camp,
-  membrane,
   ribBridge,
   stakeRoot,
-  valve,
   veinArch,
   wardenSeat,
 } from '../forms/heart.ts'

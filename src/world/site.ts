@@ -2,6 +2,7 @@ import type { Pack } from '../art/parts/index.ts'
 import { packs } from '../art/parts/index.ts'
 import type { Climb, Floor, Gap, Glow, Nook, Part, Room, Solid } from '../art/part.ts'
 import { look, type Look } from '../art/tones.ts'
+import { keysOf } from '../core/keys.ts'
 import { clamp } from '../core/math.ts'
 import { rng, type Rng } from '../core/rng.ts'
 import type { Cave } from './cave.ts'
@@ -80,6 +81,7 @@ export type Door = Pos & {
   bar?: 1 | -1
   hard: number
   house?: House
+  when?: string
 }
 export type Store = Pos & {
   id: string
@@ -90,6 +92,7 @@ export type Store = Pos & {
   lock?: string
   item?: Item
   reach?: number
+  when?: string
 }
 export type Seat = Pos & {
   id: string
@@ -114,6 +117,10 @@ export type Post = Pos & {
   text?: string
   data?: Readonly<Record<string, unknown>>
   when?: string
+}
+export const textOf = (p: Post, key: string) => {
+  const v = p.data?.[key]
+  return typeof v === 'string' ? v : undefined
 }
 // 層か高さを移る口。短い暗転を挟む。
 export type Passage = {
@@ -149,8 +156,8 @@ export type Lay = Partial<{
   when: string
 }>
 const index = new Map<string, { part: Part; pack: Pack }>()
-for (const [pack, parts] of Object.entries(packs))
-  for (const [name, part] of Object.entries(parts)) index.set(name, { part, pack: pack as Pack })
+for (const pack of keysOf(packs))
+  for (const [name, part] of Object.entries(packs[pack])) index.set(name, { part, pack })
 export const partOf = (name: string): Part => {
   const p = index.get(name)
   if (!p) throw Error(`部品がありません: ${name}`)
@@ -200,6 +207,10 @@ export class Site {
   region = ''
   look: Look | undefined
   layer = 0
+  // 配置の途中で、置く物すべてに付ける条件。
+  private when: string | undefined
+  // 旗の状態。遊びの側が差し替える。
+  on: (when: string) => boolean = (w) => w.startsWith('!')
   constructor(seed: number, survey: Survey) {
     this.seed = seed
     this.survey = survey
@@ -219,6 +230,19 @@ export class Site {
     lay()
     this.layer = layer
   }
+  // 旗が立っている間だけある物を置く。
+  during(when: string, lay: () => void) {
+    const { when: old } = this
+    this.when = when
+    lay()
+    this.when = old
+  }
+  private get only() {
+    return this.when ? { when: this.when } : {}
+  }
+  shown(v: { when?: string | undefined }) {
+    return !v.when || this.on(v.when)
+  }
   ground(x: number, y: number, layer = this.layer) {
     return layer ? this.survey.caves[layer - 1]!.height(x, y) : this.survey.land.height(x, y)
   }
@@ -229,7 +253,8 @@ export class Site {
     const part = partOf(name),
       layer = o.layer ?? this.layer,
       turn = o.turn ?? 0,
-      size = o.size ?? 1
+      size = o.size ?? 1,
+      when = o.when ?? this.when
     const z = o.z ?? this.ground(x, y, layer) + (o.up ?? 0)
     const item: Item = {
       id: this.items.length,
@@ -242,7 +267,7 @@ export class Site {
       size,
       look: o.look ? look[o.look] : this.look ? look[this.look] : this.survey.lookAt(x, y),
       lit: o.lit ?? false,
-      ...(o.when ? { when: o.when } : {}),
+      ...(when ? { when } : {}),
     }
     this.items.push(item)
     const c = Math.cos(turn),
@@ -261,7 +286,7 @@ export class Site {
         z: z + g.z * size,
         layer,
         item: item.id,
-        when: o.when,
+        when,
       })
     for (const g of part.climbs ?? none)
       this.climbs.push({
@@ -271,7 +296,7 @@ export class Site {
         z1: z + g.z1 * size,
         turn: g.turn + turn,
         layer,
-        when: o.when,
+        when,
       })
     return item
   }
@@ -410,6 +435,7 @@ export class Site {
             : (o.leaf ?? 'door'),
       open: false,
       hard: g.kind === 'window' ? 30 : g.kind === 'gate' ? 160 : 60,
+      ...(item.when ? { when: item.when } : {}),
     }
     this.doors.push(d)
     return d
@@ -424,6 +450,7 @@ export class Site {
       part: 'door',
       open: false,
       hard: 60,
+      ...this.only,
       ...this.at(x, y),
       ...o,
       id: `door/${this.region}/${id}`,
@@ -449,6 +476,7 @@ export class Site {
     const s: Store = {
       id: `store/${this.region}/${id}`,
       name,
+      ...this.only,
       layer: p.layer,
       x: p.x,
       y: p.y,
@@ -461,6 +489,7 @@ export class Site {
   seat(id: string, kind: string, p: Pos & { turn?: number }, o: Partial<Seat> = {}): Seat {
     const s: Seat = {
       kind,
+      ...this.only,
       layer: p.layer,
       x: p.x,
       y: p.y,
@@ -474,6 +503,7 @@ export class Site {
   }
   post(id: string, use: string, name: string, p: Pos, o: Partial<Post> = {}): Post {
     const s: Post = {
+      ...this.only,
       layer: p.layer,
       x: p.x,
       y: p.y,
@@ -494,6 +524,7 @@ export class Site {
     o: Partial<Passage> = {},
   ) {
     const p: Passage = {
+      ...this.only,
       ...o,
       id: `pass/${this.region}/${id}`,
       name,
@@ -504,7 +535,7 @@ export class Site {
     return p
   }
   zone(id: string, x: number, y: number, r: number, o: Partial<Zone> = {}) {
-    const z: Zone = { layer: this.layer, x, y, r, ...o, id }
+    const z: Zone = { ...this.only, layer: this.layer, x, y, r, ...o, id }
     this.zones.push(z)
     return z
   }
@@ -526,6 +557,7 @@ export class Site {
     for (const r of this.roomCell.get(
       key(p.layer, Math.floor(p.x / step), Math.floor(p.y / step)),
     ) ?? none) {
+      if (!this.shown(r.house.item)) continue
       if (p.z < r.z - 0.6 || p.z > r.z + r.tall - 0.25) continue
       const { turn } = r.house.item,
         c = Math.cos(turn),

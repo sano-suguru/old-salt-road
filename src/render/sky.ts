@@ -39,7 +39,7 @@ export function skyOf(c: Climate): Sky {
       sky: [0.02, 0.02, 0.03],
       fogColor: c.cast?.fog ?? [0.01, 0.009, 0.012],
       fog: 0.03,
-      night: [0.2, 0.19, 0.27, 1],
+      night: [0.3, 0.29, 0.38, 1],
       slant: [0, 0],
       clouds: [0, 0],
       haze: [0, 0.5, 0.075],
@@ -58,13 +58,20 @@ export function skyOf(c: Climate): Sky {
   const mix = (a: number, b: number, d = 0) => a + (b - a) * day + d * dusk
   const tint = c.cast?.sky ?? [1, 1, 1]
   const fog = c.cast?.fog
-  const haze: Colour = [mix(0.022, 0.18, 0.05), mix(0.022, 0.23), mix(0.05, 0.3)]
+  const haze: Colour = [mix(0.032, 0.18, 0.05), mix(0.034, 0.23), mix(0.072, 0.3)]
+  const thin = 0.12 + 0.4 * day
   return {
-    sun: [mix(0.3, 2.75, 0.3) * veil, mix(0.36, 2.3, -0.2) * veil, mix(0.68, 1.72, -0.3) * veil],
-    sky: [mix(0.15, 0.42) * tint[0], mix(0.16, 0.56) * tint[1], mix(0.36, 0.92) * tint[2]],
-    fogColor: fog ? (haze.map((v, i) => v * 0.6 + fog[i]! * (0.12 + 0.4 * day)) as Colour) : haze,
+    sun: [mix(0.52, 2.75, 0.3) * veil, mix(0.62, 2.3, -0.2) * veil, mix(0.92, 1.72, -0.3) * veil],
+    sky: [mix(0.27, 0.42) * tint[0], mix(0.3, 0.56) * tint[1], mix(0.48, 0.92) * tint[2]],
+    fogColor: fog
+      ? [
+          haze[0] * 0.6 + fog[0] * thin,
+          haze[1] * 0.6 + fog[1] * thin,
+          haze[2] * 0.6 + fog[2] * thin,
+        ]
+      : haze,
     fog: 0.011 + (c.weather === 'fog' ? 0.039 * s : c.weather === 'rain' ? 0.008 * s : 0),
-    night: [mix(0.13, 0.08), mix(0.13, 0.085), mix(0.25, 0.1), 0.6],
+    night: [mix(0.26, 0.08), mix(0.27, 0.085), mix(0.36, 0.1), 0.7],
     slant: sunward(c.hour),
     clouds: [
       c.seconds * 0.02,

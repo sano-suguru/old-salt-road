@@ -169,7 +169,10 @@ export class Atlas {
         h = table[i * 6 + 5]!
       let seat = this.seat(w, d, h)
       while (seat === undefined) {
-        if (!this.evict()) return gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4)
+        if (!this.evict()) {
+          gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4)
+          return
+        }
         seat = this.seat(w, d, h)
       }
       gl.texSubImage3D(

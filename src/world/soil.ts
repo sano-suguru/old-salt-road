@@ -1,3 +1,5 @@
+import { tableOf } from '../core/keys.ts'
+
 // 地面の材。番号は塗りの重みの並びに使う。足音、速さ、隠れやすさ、足跡も材で変える。
 export const soils = [
   'earth',
@@ -18,7 +20,7 @@ export const soils = [
   'gore',
 ] as const
 export type Soil = (typeof soils)[number]
-export const soil = Object.fromEntries(soils.map((s, i) => [s, i])) as Record<Soil, number>
+export const soil = tableOf(soils, (_, i) => i)
 export const kinds = soils.length
 // going は歩く速さの倍率、noise は足音の届く倍率、cover はしゃがんだ時の隠れやすさ、mark は足跡の濃さ。
 export const ways: Record<

@@ -19,6 +19,7 @@ import * as post from './shaders/post.ts'
 import { chartCells, chartMetres, type Sight } from './sight.ts'
 import { sheetSide, sprites } from './sprites.ts'
 
+const two = <T>(make: () => T): [T, T] => [make(), make()]
 type Triple = readonly [number, number, number]
 export type Sky = {
   sun: Triple
@@ -185,14 +186,8 @@ export class Stage {
     const surface = kit.target([this.near.albedo, this.near.bearing], this.near.depth)
     const lit = kit.plane('picture', gl.RGB10_A2, W, H),
       trimmed = kit.plane('picture', gl.RGB10_A2, W, H)
-    const done = [0, 1].map(() => kit.plane('previous', gl.RGBA8, W, H)) as [
-      WebGLTexture,
-      WebGLTexture,
-    ]
-    const veil = [0, 1].map(() => kit.plane('aura', gl.RGB10_A2, W / 4, H / 4, true)) as [
-      WebGLTexture,
-      WebGLTexture,
-    ]
+    const done = two(() => kit.plane('previous', gl.RGBA8, W, H))
+    const veil = two(() => kit.plane('aura', gl.RGB10_A2, W / 4, H / 4, true))
     this.pictures = { lit, trimmed, done, veil }
     this.frames = {
       moving,
@@ -202,7 +197,7 @@ export class Stage {
       trimmed: kit.target([trimmed]),
       aura: kit.target([veil[0]]),
       spare: kit.target([veil[1]]),
-      done: done.map((t) => kit.target([t])) as [WebGLFramebuffer, WebGLFramebuffer],
+      done: [kit.target([done[0]]), kit.target([done[1]])],
     }
     this.blank = gl.createVertexArray()
     this.airVao = gl.createVertexArray()
@@ -359,8 +354,8 @@ export class Stage {
       let t0 = 0.4,
         t1 = 60
       for (let i = 0; i < 3 && t0 < t1; i++) {
-        const lo = m.lo[i as 0] * it.size,
-          hi = m.hi[i as 0] * it.size
+        const lo = m.lo[i]! * it.size,
+          hi = m.hi[i]! * it.size
         if (Math.abs(d[i]!) < 1e-6) {
           if (o[i]! < lo || o[i]! > hi) t1 = -1
           continue
@@ -383,7 +378,8 @@ export class Stage {
     this.last = s.seconds
     this.atlas.clock++
     paint.gather(s.camera.x, s.camera.y, s.layer)
-    this.atlas.feed(120)
+    // 1コマに送る量は経った時間に合わせる。
+    this.atlas.feed(Math.max(60, dt * 9000))
     this.ground.update(s.layer, s.camera.x, s.camera.y)
     if (this.atlas.fresh.length) {
       const names = new Set(this.atlas.fresh)

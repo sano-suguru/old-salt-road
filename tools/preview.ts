@@ -6,7 +6,8 @@ import path from 'node:path'
 import { bake, cell } from '../src/art/bake.ts'
 import type { Part, Parts } from '../src/art/part.ts'
 import { packs } from '../src/art/parts/index.ts'
-import { look, rows, tones, type Look } from '../src/art/tones.ts'
+import { look, tones } from '../src/art/tones.ts'
+import { has } from '../src/core/keys.ts'
 import { png } from './png.ts'
 
 // m は列ベクトル3本と原点。1画素の長さを掛けた行列で、断面の角 (0,0,0) が原点になる。
@@ -20,18 +21,9 @@ export type Shape = {
 }
 const sinB = Math.sin((35 * Math.PI) / 180),
   cosB = Math.cos((35 * Math.PI) / 180)
+const three = (f: (j: number) => number): [number, number, number] => [f(0), f(1), f(2)]
 function invert(m: readonly number[]) {
-  const [a, b, c, d, e, f, g, h, i] = m as [
-    number,
-    number,
-    number,
-    number,
-    number,
-    number,
-    number,
-    number,
-    number,
-  ]
+  const [a = 0, b = 0, c = 0, d = 0, e = 0, f = 0, g = 0, h = 0, i = 0] = m
   const A = e * i - f * h,
     B = f * g - d * i,
     C = d * h - e * g,
@@ -89,9 +81,7 @@ export function render(
         const a = q & 1 ? s.w : 0,
           b = q & 2 ? s.d : 0,
           c = q & 4 ? s.h : 0
-        const p = [0, 1, 2].map(
-          (j) => s.m[j]! * a + s.m[j + 3]! * b + s.m[j + 6]! * c + s.m[j + 9]!,
-        ) as [number, number, number]
+        const p = three((j) => s.m[j]! * a + s.m[j + 3]! * b + s.m[j + 6]! * c + s.m[j + 9]!)
         const u = (p[0] * right[0] + p[1] * right[1] + p[2] * right[2]) * scale + ox,
           v = (p[0] * down[0] + p[1] * down[1] + p[2] * down[2]) * scale + oy
         x0 = Math.min(x0, u)
@@ -99,11 +89,6 @@ export function render(
         y0 = Math.min(y0, v)
         y1 = Math.max(y1, v)
       }
-      const local = (v: readonly number[]) => [
-        n[0]! * v[0]! + n[3]! * v[1]! + n[6]! * v[2]!,
-        n[1]! * v[0]! + n[4]! * v[1]! + n[7]! * v[2]!,
-        n[2]! * v[0]! + n[5]! * v[1]! + n[8]! * v[2]!,
-      ]
       // invert は行と列が入れ替わった並びで返すので、読み方を合わせる。
       const L = (v: readonly number[]) => {
         const r = [
@@ -113,7 +98,6 @@ export function render(
         ]
         return r
       }
-      local
       const D = L(dir)
       for (let j = 0; j < 3; j++) if (Math.abs(D[j]!) < 1e-7) D[j] = 1e-7
       for (let py = Math.max(0, Math.floor(y0)); py < Math.min(H, Math.ceil(y1)); py++)
@@ -139,10 +123,10 @@ export function render(
             t1 = Math.min(t1, Math.max(a, b))
           }
           if (t0 >= t1) continue
-          const c = [0, 1, 2].map((j) =>
+          const c = three((j) =>
             Math.max(0, Math.min(size[j]! - 1, Math.floor(O[j]! + D[j]! * (t0 + 1e-5)))),
           )
-          let [i, jj, kk] = c as [number, number, number],
+          let [i, jj, kk] = c,
             t = t0
           const go = D.map(Math.sign)
           const next = [0, 1, 2].map((j) => (c[j]! + (go[j]! > 0 ? 1 : 0) - O[j]!) / D[j]!),
@@ -176,8 +160,6 @@ export function render(
         }
     }
   }
-  const view = [-sinA * -cosB * -1, 0, 0] as number[]
-  view
   // 奥へ向かう視線、画面の右、画面の下。
   const dir = [-sinA * cosB, -cosA * cosB, -sinB] as const,
     right = [cosA, -sinA, 0] as const,
@@ -212,10 +194,8 @@ export function render(
         const at = px + py * w,
           v = (py + 0.5 - cy) / k
         // 地面 z=0 との交点までの距離。
-        const t = (v * cosB) / sinB + 60 - v * 0 // down·z から求める
         const z0 = down[2] * v + sinB * 60,
           hit = z0 / sinB
-        t
         if (-hit <= depth[at]!) continue
         depth[at] = -hit
         const g = night ? 30 : 74
@@ -226,7 +206,7 @@ export function render(
   // 日影
   const sun = [-0.62, 0.5, 0.95],
     l = Math.hypot(...sun),
-    S = sun.map((q) => q / l) as [number, number, number]
+    S = three((j) => sun[j]! / l)
   const side = Math.hypot(S[0], S[1]),
     sr = [-S[1] / side, S[0] / side, 0] as const,
     sd = [
@@ -256,11 +236,7 @@ export function render(
       const u = (px + 0.5 - cx) / k,
         v = (py + 0.5 - cy) / k,
         t = -depth[at]!
-      const p = [0, 1, 2].map((j) => right[j]! * u + down[j]! * v + dir[j]! * (t - 60)) as [
-        number,
-        number,
-        number,
-      ]
+      const p = three((j) => right[j]! * u + down[j]! * v + dir[j]! * (t - 60))
       const N = normal.subarray(at * 3, at * 3 + 3)
       const a = Math.floor((p[0] * sr[0] + p[1] * sr[1] + p[2] * sr[2]) * ms + M / 2),
         b = Math.floor((p[0] * sd[0] + p[1] * sd[1] + p[2] * sd[2]) * ms + M / 2)
@@ -365,7 +341,9 @@ if (import.meta.main) {
     k = Number(option('k', '48')),
     dirs = Number(option('dirs', '2')),
     cut = Number(option('cut', 'Infinity')),
-    row = look[option('look', 'plain') as Look] * 2 + (night ? 1 : 0)
+    tint = option('look', 'plain')
+  if (!has(look, tint)) throw Error('色違いがない ' + tint)
+  const row = look[tint] * 2 + (night ? 1 : 0)
   const all: Record<string, Part> = Object.assign(
     {},
     ...Object.values(packs as Record<string, Parts>),

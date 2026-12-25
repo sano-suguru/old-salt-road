@@ -50,7 +50,7 @@ export function regionAt(g: Game) {
     near = Infinity
   for (const r of regions) {
     if (r.id === 'road' || r.id === 'heart') continue
-    const p = places[r.id as 'village'],
+    const p = places[r.id],
       d = Math.hypot(p.x - h.x, p.y - h.y)
     // 出入りの境で、何度も切り替わらないようにする。
     const edge = r.reach + (g.state.region === r.id ? 12 : 0)

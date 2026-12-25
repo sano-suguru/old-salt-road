@@ -1,9 +1,11 @@
 import { fits, Stage } from '../render/stage.ts'
 import { viewport, W, H } from '../render/screen.ts'
 import { packNames } from '../art/parts/index.ts'
+import { isTexts } from '../core/keys.ts'
+import { least } from '../core/math.ts'
 import { Broken, Old, pack, Shelf, unpack, type Kind, type Slot } from '../save/shelf.ts'
 import { Game, type News } from '../sim/game.ts'
-import { newState, type ClassId, type FolkId, type State } from '../sim/state.ts'
+import { isFolk, newState, type ClassId, type State } from '../sim/state.ts'
 import { begin } from '../sim/step.ts'
 import { endingText, succeed, type Ending } from '../sim/story.ts'
 import type { Cue } from '../sound/cue.ts'
@@ -25,7 +27,7 @@ import { Parade } from '../view/parade.ts'
 import { Scene } from '../view/scene.ts'
 import { Vista } from '../view/vista.ts'
 import { build } from '../world/build.ts'
-import type { Pos, Site } from '../world/site.ts'
+import { textOf, type Pos, type Site } from '../world/site.ts'
 import { Space } from '../world/space.ts'
 import { Controls } from './controls.ts'
 import { Play } from './play.ts'
@@ -70,7 +72,8 @@ export class App {
   private made = { at: '' }
   private options: OptionsView = { tab: 'screen' }
   private started = 0
-  private bar = el('div', 'loading', el('i'))
+  private fill = el('i')
+  private bar = el('div', 'loading', this.fill)
   constructor(root: HTMLElement) {
     this.stage = new Stage(this.canvas, import.meta.env.BASE_URL)
     this.scene = new Scene(this.stage, this.carver)
@@ -232,9 +235,10 @@ export class App {
     this.cover.className = 'cover on'
     this.veil.className = 'veil'
     this.hud.root.style.display = 'none'
-    const newest = this.slots
-      .filter((s) => s.now && !s.why)
-      .sort((a, b) => b.now!.saved - a.now!.saved)[0]
+    const newest = least(
+      this.slots.filter((s) => s.now && !s.why),
+      (s) => -s.now!.saved,
+    )
     this.screens.push({
       name: 'title',
       root: titlePanel({
@@ -366,8 +370,10 @@ export class App {
 
   // クラスを選ぶ。初めての時と、次の主人公が着く時に使う。
   private async choose(slot: number) {
-    if (!(await this.shelf.claim(slot)))
-      return this.tell('開けない', 'この世界は、別のタブで開いている')
+    if (!(await this.shelf.claim(slot))) {
+      this.tell('開けない', 'この世界は、別のタブで開いている')
+      return
+    }
     this.slot = slot
     const p = landing(this.site)
     this.stage.world(this.site, this.space)
@@ -409,8 +415,10 @@ export class App {
 
   // 世界へ入る。
   private async open(slot: number, kind: Kind) {
-    if (!(await this.shelf.claim(slot)))
-      return this.tell('開けない', 'この世界は、別のタブで開いている')
+    if (!(await this.shelf.claim(slot))) {
+      this.tell('開けない', 'この世界は、別のタブで開いている')
+      return
+    }
     this.slot = slot
     try {
       const { state, older } = await this.shelf.read(slot, kind)
@@ -457,7 +465,7 @@ export class App {
   // 今いる地域を描くのに要る束が届いたか。残りは、遊んでいる間に後ろで受け取る。
   private packed(region: string) {
     return packNames.every(
-      (p, i) => (i > 5 && p !== region) || this.stage.quarry.state(p) === 'ready',
+      (p, i) => (i > 5 && p !== region) || this.stage.quarry.packed(p) === 'ready',
     )
   }
   private ready() {
@@ -478,7 +486,7 @@ export class App {
     if (!play || !slot || this.shelf.held !== slot) return Promise.resolve(false)
     this.due = autosave
     const { state } = play.game
-    return (this.writing = this.writing.then(async () => {
+    const job = this.writing.then(async () => {
       try {
         await this.shelf.write(slot, kind, state)
         this.full = false
@@ -488,7 +496,9 @@ export class App {
         this.full = true
         return false
       }
-    })) as Promise<boolean>
+    })
+    this.writing = job
+    return job
   }
 
   // 世界からの知らせ。
@@ -526,7 +536,8 @@ export class App {
         ),
       )
     else if (panel === 'talk') {
-      const v = greet(game, target as FolkId)
+      if (!isFolk(target)) return
+      const v = greet(game, target)
       this.panel('talk', (redraw) =>
         talkPanel(
           game,
@@ -553,7 +564,7 @@ export class App {
     else if (panel === 'sign') {
       const p = game.site.posts.find((v) => v.id === target)
       const text = p?.data?.['text']
-      const lines = Array.isArray(text) ? (text as string[]) : [String(text ?? '')]
+      const lines = isTexts(text) ? text : [(p && textOf(p, 'text')) ?? '']
       this.panel('sign', () =>
         el(
           'div',
@@ -830,7 +841,8 @@ export class App {
     const { play } = this
     if (!play) return
     const { game } = play,
-      e = game.state.ending as Ending
+      e = game.state.ending
+    if (!e) return
     this.mode = 'ending'
     this.veil.className = `veil on slow ${e}`
     setTimeout(() => {
@@ -900,12 +912,11 @@ export class App {
       const { hero } = play.game.state
       const { left, all } = stage.progress(hero.x, hero.y)
       this.bar.className = `loading${this.wait > 0.7 ? ' on' : ''}`
-      ;(this.bar.firstElementChild as HTMLElement).style.width =
-        `${Math.round((1 - left / Math.max(1, all)) * 100)}%`
+      this.fill.style.width = `${Math.round((1 - left / Math.max(1, all)) * 100)}%`
       if (this.scene.carve(play.game) && stage.ready(hero.x, hero.y) && this.wait > 0.4)
         this.ready()
       else if (
-        packNames.some((p) => stage.quarry.state(p) === 'failed') &&
+        packNames.some((p) => stage.quarry.packed(p) === 'failed') &&
         !this.screens.has('tell')
       ) {
         this.screens.push({

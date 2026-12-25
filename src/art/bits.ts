@@ -64,7 +64,7 @@ function pack(h: House): Shape {
       -0.18 - Math.abs(y - over / 2) * sa - (r - crest) * ca,
     )
     for (const [a, b, c, q] of h.ruin ?? [])
-      e = Math.min(e, Math.hypot(x - a, y - b, r - c) - q - 1.3)
+      e = Math.min(e, Math.hypot(x - a, y - b, r - c) - q - 0.6)
     if (e > 0) put(-e, stuff.dark)
   }
 }
@@ -99,43 +99,46 @@ export function move(b: Bit, x: number, y: number, z = 0, turn = 0, tilt = 0): B
       const p = (wx - x) * c + (wy - y) * s
       return f(p, (wy - y) * c - (wx - x) * s, wz - z - p * tilt)
     }
-  return {
-    form: local(b.form),
-    solids: (b.solids ?? []).map((q) => ({
-      ...q,
-      ...at(q),
-      z0: q.z0 + up(q),
-      z1: q.z1 + up(q),
-      turn: (q.turn ?? 0) + turn,
-    })),
-    floors: (b.floors ?? []).map((q) => {
-      const own = q.turn ?? 0,
-        slope = (q.rise ?? 0) + tilt * q.w * Math.cos(own)
-      return {
-        ...q,
-        ...at(q),
-        z: q.z + up(q),
-        turn: own + turn,
-        ...(slope ? { rise: slope } : {}),
-      }
-    }),
-    climbs: (b.climbs ?? []).map((q) => ({
-      ...q,
-      ...at(q),
-      z0: q.z0 + up(q),
-      z1: q.z1 + up(q),
-      turn: q.turn + turn,
-    })),
-    glows: (b.glows ?? []).map((q) => ({ ...q, ...at(q), z: q.z + up(q) })),
-    rooms: (b.rooms ?? []).map((q) => ({
+  const span = (q: { x: number; z0: number; z1: number }) => ({
+    z0: q.z0 + up(q),
+    z1: q.z1 + up(q),
+  })
+  const lay = <T extends { x: number; y: number; z: number; turn: number }>(q: T): T => ({
+    ...q,
+    ...at(q),
+    z: q.z + up(q),
+    turn: q.turn + turn,
+  })
+  const block = (q: Solid): Solid => ({ ...q, ...at(q), ...span(q), turn: (q.turn ?? 0) + turn })
+  const floor = (q: Floor): Floor => {
+    const own = q.turn ?? 0,
+      slope = (q.rise ?? 0) + tilt * q.w * Math.cos(own)
+    return {
       ...q,
       ...at(q),
       z: q.z + up(q),
-      w: swap ? q.d : q.w,
-      d: swap ? q.w : q.d,
-    })),
-    gaps: (b.gaps ?? []).map((q) => ({ ...q, ...at(q), z: q.z + up(q), turn: q.turn + turn })),
-    nooks: (b.nooks ?? []).map((q) => ({ ...q, ...at(q), z: q.z + up(q), turn: q.turn + turn })),
+      turn: own + turn,
+      ...(slope ? { rise: slope } : {}),
+    }
+  }
+  const climb = (q: Climb): Climb => ({ ...q, ...at(q), ...span(q), turn: q.turn + turn })
+  const glow = (q: Glow): Glow => ({ ...q, ...at(q), z: q.z + up(q) })
+  const room = (q: Room): Room => ({
+    ...q,
+    ...at(q),
+    z: q.z + up(q),
+    w: swap ? q.d : q.w,
+    d: swap ? q.w : q.d,
+  })
+  return {
+    form: local(b.form),
+    solids: (b.solids ?? []).map(block),
+    floors: (b.floors ?? []).map(floor),
+    climbs: (b.climbs ?? []).map(climb),
+    glows: (b.glows ?? []).map(glow),
+    rooms: (b.rooms ?? []).map(room),
+    gaps: (b.gaps ?? []).map((q) => lay(q)),
+    nooks: (b.nooks ?? []).map((q) => lay(q)),
     shelter: b.shelter && local(b.shelter),
   }
 }
@@ -146,13 +149,11 @@ export function build(
   growth: Growth = {},
   slack?: number,
 ): Part {
-  const all = <K extends 'solids' | 'floors' | 'climbs' | 'glows' | 'rooms' | 'gaps' | 'nooks'>(
-    k: K,
-  ) => bits.flatMap((b) => (b[k] ?? []) as NonNullable<Part[K]>[number][])
+  const all = <T>(list: (b: Bit) => readonly T[] | undefined) => bits.flatMap((b) => list(b) ?? [])
   const inner = bits.flatMap((b) => (b.shelter ? [b.shelter] : []))
   // 戸口、階段、置いた物に重なる置き場は使わない。
-  const gaps = all('gaps') as Gap[],
-    solids = all('solids') as Solid[]
+  const gaps = all((b) => b.gaps),
+    solids = all((b) => b.solids)
   const clear = (n: Nook) =>
     n.use === 'hearth' ||
     (!gaps.some(
@@ -177,12 +178,12 @@ export function build(
     form: wrap(join(...bits.map((b) => b.form))),
     ...(slack === undefined ? {} : { slack }),
     solids,
-    floors: all('floors'),
-    climbs: all('climbs'),
-    glows: all('glows'),
-    rooms: all('rooms'),
+    floors: all((b) => b.floors),
+    climbs: all((b) => b.climbs),
+    glows: all((b) => b.glows),
+    rooms: all((b) => b.rooms),
     gaps,
-    nooks: (all('nooks') as Nook[]).filter(clear),
+    nooks: all((b) => b.nooks).filter(clear),
     growth: {
       moss: 0.3,
       ...growth,

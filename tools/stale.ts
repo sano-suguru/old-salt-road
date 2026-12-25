@@ -9,7 +9,7 @@ export function stale(name: string, sources: readonly string[], outputs: readonl
   const walk = (f: string): void => {
     const at = path.join(root, f)
     if (fs.statSync(at).isDirectory())
-      for (const v of fs.readdirSync(at).sort()) walk(path.join(f, v))
+      for (const v of fs.readdirSync(at).toSorted()) walk(path.join(f, v))
     else h.update(f).update(fs.readFileSync(at))
   }
   for (const s of sources) walk(s)

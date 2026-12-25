@@ -1,7 +1,7 @@
 import { build, join, within, type Shape } from '../bits.ts'
 import { chance, cloud, fract } from '../grain.ts'
 import type { Part, Solid } from '../part.ts'
-import { box, put, rod, stuff } from '../shapes.ts'
+import { put, rod, stuff } from '../shapes.ts'
 import { ladder, lamp } from './fittings.ts'
 import { gutter, ore, pile } from './mine.ts'
 import { links, wheelAt } from './relics.ts'
@@ -28,6 +28,12 @@ const block = (
   ...more,
 })
 
+const drum: Shape = (x, y, z) => {
+  const l = Math.hypot(y + 3.7, z - 1.05)
+  put(Math.max(l - 0.34 - 0.03 * Math.abs(Math.sin(x * 34)), Math.abs(x) - 0.72), stuff.rope, x, l)
+  put(Math.max(l - 0.52, Math.abs(Math.abs(x) - 0.76) - 0.05), stuff.plank, y, z, 0.5)
+  put(Math.max(l - 0.09, Math.abs(x) - 1.35), stuff.iron, 0, 0, 0.5)
+}
 // 竪坑の櫓。中央の 2.3×2.3 m が竪穴で、+y の側からかごへ乗る。柱は z=8 まで通る。
 // 後ろの巻き胴 (0, -3.7) から縄が上の車を通り、かごの上へ下りる。
 export function headframe(): Part {
@@ -62,19 +68,8 @@ export function headframe(): Part {
     rag: 0.3,
     gone: [2],
   } as const
-  const drum: Shape = (x, y, z) => {
-    const l = Math.hypot(y + 3.7, z - 1.05)
-    put(
-      Math.max(l - 0.34 - 0.03 * Math.abs(Math.sin(x * 34)), Math.abs(x) - 0.72),
-      stuff.rope,
-      x,
-      l,
-    )
-    put(Math.max(l - 0.52, Math.abs(Math.abs(x) - 0.76) - 0.05), stuff.plank, y, z, 0.5)
-    put(Math.max(l - 0.09, Math.abs(x) - 1.35), stuff.iron, 0, 0, 0.5)
-  }
   return build(
-    [-2.6, -5.2, -0.6],
+    [-2.7, -5.2, -0.6],
     [2.6, 3, 10],
     [
       {
@@ -428,18 +423,18 @@ export function bloodTank(): Part {
   )
 }
 
+const wound: Shape = (x, y, z) => {
+  const l = Math.hypot(x * 0.85, y),
+    a = Math.atan2(y, x),
+    lip = 0.72 + 0.09 * Math.sin(a * 5 + 1)
+  if (l > 1.4 || z > 0.6) return
+  const h = 0.26 * Math.exp(-(((l - lip) / 0.2) ** 2)) + 0.03
+  const d = Math.max(z - h - (cloud(x * 3, y * 3, 2) - 0.5) * 0.1, l - 1.12, -0.2 - z) * 0.7
+  if (l < lip - 0.18) put(Math.max(z - 0.05, l - lip, -0.2 - z), stuff.vein)
+  else put(d, stuff.flesh, l * 2, a * 1.2, 0.5)
+}
 // 手押しの汲み上げ機。傷口に管を刺し、柄を押すと右の口から血が出る。使う者は +y の側に立つ。
 export function bloodPump(): Part {
-  const wound: Shape = (x, y, z) => {
-    const l = Math.hypot(x * 0.85, y),
-      a = Math.atan2(y, x),
-      lip = 0.72 + 0.09 * Math.sin(a * 5 + 1)
-    if (l > 1.4 || z > 0.6) return
-    const h = 0.26 * Math.exp(-(((l - lip) / 0.2) ** 2)) + 0.03
-    const d = Math.max(z - h - (cloud(x * 3, y * 3, 2) - 0.5) * 0.1, l - 1.12, -0.2 - z) * 0.7
-    if (l < lip - 0.18) put(Math.max(z - 0.05, l - lip, -0.2 - z), stuff.vein)
-    else put(d, stuff.flesh, l * 2, a * 1.2, 0.5)
-  }
   return build(
     [-1.75, -1.35, -0.4],
     [2, 1.4, 2.6],

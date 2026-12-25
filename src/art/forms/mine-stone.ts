@@ -169,10 +169,16 @@ export function minePortal(): Part {
     { x: -2.7, y: -0.9, z: 0.9, a: 1.9, b: 1.9, c: 2.5, seed: 4 },
     { x: 2.75, y: -1, z: 0.7, a: 1.8, b: 1.8, c: 2.3, seed: 7 },
     { x: 0.35, y: -1.5, z: 3.5, a: 2.9, b: 1.7, c: 1.5, seed: 9 },
-    { x: -1.3, y: -2, z: 4.1, a: 1.7, b: 1.4, c: 1.35, seed: 12 },
+    { x: -1.3, y: -2, z: 4.1, a: 1.7, b: 1.4, c: 1.35, seed: 14 },
     { x: 3.9, y: 0.2, z: 0, a: 1, b: 0.9, c: 0.8, seed: 15 },
     { x: -3.9, y: 0.5, z: 0, a: 0.8, b: 0.9, c: 0.75, seed: 19 },
-  ].map((q) => ({ ...q, form: hull(q.a, q.b, q.c, q.seed, 14), far: Math.max(q.a, q.b, q.c) }))
+  ].map(({ x, y, z, a, b, c, seed }) => ({
+    x,
+    y,
+    z,
+    form: hull(a, b, c, seed, 14),
+    far: Math.max(a, b, c),
+  }))
   const rock: Shape = (x, y, z) => {
     let d = 1e9
     for (const q of lumps) {

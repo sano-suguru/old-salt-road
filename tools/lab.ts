@@ -1,3 +1,4 @@
+import { oneOf } from '../src/core/keys.ts'
 import { cutaway } from '../src/render/cut.ts'
 import { Volumes } from '../src/body/core/volume.ts'
 import { Air } from '../src/render/air.ts'
@@ -11,6 +12,8 @@ import { Space } from '../src/world/space.ts'
 // 描画だけを確かめる画面。ゲームの本体には含めない。
 const q = new URLSearchParams(location.search),
   num = (k: string, d: number) => Number(q.get(k) ?? d)
+const weathers = ['clear', 'cloud', 'rain', 'fog', 'ash'] as const,
+  sky = q.get('weather')
 const canvas = document.querySelector('canvas')!
 const stage = new Stage(canvas, '/')
 const site = build(1)
@@ -39,23 +42,27 @@ const frame = (now: number) => {
   )
   const lamps: Lamp[] = site.glows
     .filter((g) => g.layer === hero.layer && Math.hypot(g.x - hero.x, g.y - hero.y) < 30)
-    .map((g) => ({
-      layer: g.layer,
-      x: g.x,
-      y: g.y,
-      z: g.z,
-      hue: [1.32, 0.73, 0.28],
-      power:
-        g.power *
-        (hour > 6 && hour < 19 ? 0.5 : 1) *
-        (0.92 + 0.08 * Math.sin(t * 11) * Math.sin(t * 7.3)),
-      reach: g.reach,
-      key: `${g.item}`,
-      ...(() => {
-        const r = site.room(g)
-        return r ? { low: r.z - 0.3, high: r.z + r.tall } : {}
-      })(),
-    }))
+    .map((g) => {
+      const r = site.room(g)
+      const lamp: Lamp = {
+        layer: g.layer,
+        x: g.x,
+        y: g.y,
+        z: g.z,
+        hue: [1.32, 0.73, 0.28],
+        power:
+          g.power *
+          (hour > 6 && hour < 19 ? 0.5 : 1) *
+          (0.92 + 0.08 * Math.sin(t * 11) * Math.sin(t * 7.3)),
+        reach: g.reach,
+        key: `${g.item}`,
+      }
+      if (r) {
+        lamp.low = r.z - 0.3
+        lamp.high = r.z + r.tall
+      }
+      return lamp
+    })
   sight.illuminate(space, lamps, hero)
   sight.look(space, { ...hero, facing: 0, storey: `${hero.layer}`, crouch: false }, t, 14.5)
   air.clear()
@@ -78,7 +85,7 @@ const frame = (now: number) => {
     lit: hour > 19 || hour < 6,
     sky: skyOf({
       hour,
-      weather: (q.get('weather') as 'clear') ?? 'clear',
+      weather: oneOf(weathers, sky) ? sky : 'clear',
       strength: 1,
       layer: hero.layer,
       seconds: t,

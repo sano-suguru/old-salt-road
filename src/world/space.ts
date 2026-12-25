@@ -20,8 +20,7 @@ export type Hit = { d: number; x: number; y: number; z: number; box?: Box; groun
 
 export class Space {
   readonly site: Site
-  // 切り替わる物の状態と、壊されてなくなった物。
-  on: (when: string) => boolean = () => false
+  // 壊されてなくなった物。
   readonly gone = new Set<number>()
   private moving = new Map<string, Moving>()
   // 1 m の升から、動く物の当たり判定を引く。
@@ -33,6 +32,9 @@ export class Space {
   readonly vaults: Vault[] = []
   constructor(site: Site) {
     this.site = site
+  }
+  on(when: string) {
+    return this.site.on(when)
   }
   alive(b: { item: number; when: string | undefined }) {
     return !this.gone.has(b.item) && (!b.when || this.on(b.when))

@@ -16,7 +16,7 @@ const job = stale(
 )
 if (job.same) process.exit()
 
-const index = Object.assign({}, ...Object.values(packs)) as Parts
+const index: Parts = Object.assign({}, ...Object.values(packs))
 const ids = Object.keys(items),
   w = iconsWide * iconSide,
   h = Math.ceil(ids.length / iconsWide) * iconSide

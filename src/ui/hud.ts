@@ -1,4 +1,5 @@
-import { keyName, type Action, type Settings } from '../app/settings.ts'
+import { actions, keyName, type Action, type Settings } from '../app/settings.ts'
+import { has } from '../core/keys.ts'
 import { itemOf } from '../sim/data/items.ts'
 import { wearWord } from '../sim/data/words.ts'
 import type { Game } from '../sim/game.ts'
@@ -10,6 +11,7 @@ import { icon } from './icons.ts'
 import { bodyWords } from './words.ts'
 
 // 遊んでいる間の表示。普段は何も出さず、必要になった時だけ短く出す。
+const quicks = ['quick1', 'quick2', 'quick3', 'quick4'] as const
 type Say = { e: HTMLElement; until: number }
 export class Hud {
   readonly root = el('div', 'hud')
@@ -19,7 +21,8 @@ export class Hud {
   private placeBox = el('div', 'place')
   private quick = el('div', 'quick')
   private caps = el('div', 'captions')
-  private bar = el('div', 'doing', el('i'))
+  private fill = el('i')
+  private bar = el('div', 'doing', this.fill)
   readonly reticle = el('div', 'reticle', el('i'), el('i'), el('i'), el('i'), el('b'))
   private tag = el('em')
   private list: Say[] = []
@@ -72,7 +75,8 @@ export class Hud {
   place(name: string, now: number) {
     this.placeBox.textContent = name
     this.placeBox.className = 'place'
-    this.placeBox.offsetWidth
+    // 配置を計算させ、動きを初めから流し直す。
+    this.placeBox.getBoundingClientRect()
     this.placeBox.className = 'place on'
     this.placeUntil = now + 5
   }
@@ -94,8 +98,8 @@ export class Hud {
   private write(text: string) {
     const out = el('span')
     for (const part of text.split(/(\{\w+\})/)) {
-      const key = /^\{(\w+)\}$/.exec(part)?.[1] as Action | undefined
-      if (key) out.append(el('kbd', '', keyName(this.settings.keys[key])))
+      const key = /^\{(\w+)\}$/.exec(part)?.[1]
+      if (key && has(actions, key)) out.append(el('kbd', '', keyName(this.settings.keys[key])))
       else out.append(part)
     }
     return out
@@ -151,8 +155,7 @@ export class Hud {
       endless = !task || !Number.isFinite(task.need) || task.need > 6000
     this.bar.style.display = task && !endless && task.need > 8 ? '' : 'none'
     if (task && !endless) {
-      ;(this.bar.firstElementChild as HTMLElement).style.width =
-        `${Math.min(100, (task.t / task.need) * 100)}%`
+      this.fill.style.width = `${Math.min(100, (task.t / task.need) * 100)}%`
       if (at || task) {
         const p = at ?? { x: innerWidth / 2, y: innerHeight / 2 }
         this.bar.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y - 14)}px)`
@@ -194,7 +197,7 @@ export class Hud {
           return el(
             'span',
             id && n ? '' : 'none',
-            el('small', '', keyName(this.settings.keys[`quick${i + 1}` as 'quick1'])),
+            el('small', '', keyName(this.settings.keys[quicks[i]!])),
             id ? icon(id) : undefined,
             id ? el('b', '', String(n)) : undefined,
           )

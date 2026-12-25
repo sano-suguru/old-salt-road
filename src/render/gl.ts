@@ -1,3 +1,5 @@
+import { tableOf } from '../core/keys.ts'
+
 // WebGL2の細かな手続きをまとめる。
 export type Program = {
   p: WebGLProgram
@@ -28,7 +30,7 @@ export const units = [
   'aura',
 ] as const
 export type Unit = (typeof units)[number]
-export const unit = Object.fromEntries(units.map((n, i) => [n, i])) as Record<Unit, number>
+export const unit = tableOf(units, (_, i) => i)
 
 export class Kit {
   readonly gl: WebGL2RenderingContext
@@ -38,12 +40,13 @@ export class Kit {
   program(name: string, vertex: string, fragment: string): Program {
     const { gl } = this,
       p = gl.createProgram()
-    const made = [
+    const parts = [
       [gl.VERTEX_SHADER, vertex],
       [gl.FRAGMENT_SHADER, fragment],
-    ].map(([type, source]) => {
-      const s = gl.createShader(type as number)!
-      gl.shaderSource(s, source as string)
+    ] as const
+    const made = parts.map(([type, source]) => {
+      const s = gl.createShader(type)!
+      gl.shaderSource(s, source)
       gl.compileShader(s)
       gl.attachShader(p, s)
       return s

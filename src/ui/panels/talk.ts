@@ -77,6 +77,30 @@ export function talkPanel(g: Game, v: TalkView, send: Send, redraw: () => void, 
   root.append(asks)
   return root
 }
+const row = (id: string, text: string, chosen: number, most: number, set: (n: number) => void) => {
+  const b = button(
+    el(
+      'span',
+      'row',
+      icon(id),
+      el(
+        'span',
+        '',
+        itemOf(id).name,
+        el('b', 'n', most > 1 ? ` ×${most}` : ''),
+        el('small', '', text),
+      ),
+      chosen > 0 && el('em', '', most > 1 ? `${chosen}つ` : '選択中'),
+    ),
+    () => set(chosen >= most ? 0 : chosen + 1),
+    chosen ? 'on' : '',
+  )
+  b.addEventListener('contextmenu', (e) => {
+    e.preventDefault()
+    set(chosen ? 0 : most)
+  })
+  return b
+}
 function tradeView(g: Game, v: TalkView, send: Send, redraw: () => void) {
   const { who, trade } = v,
     { give, get } = trade!,
@@ -89,36 +113,6 @@ function tradeView(g: Game, v: TalkView, send: Send, redraw: () => void) {
   for (const [id, n] of get) theirs += worth({ id, n })
   const need = theirs * (1.1 - Math.min(0.35, f.trust * 0.05))
   const fair = theirs > 0 && mine >= need
-  const row = (
-    id: string,
-    text: string,
-    chosen: number,
-    most: number,
-    set: (n: number) => void,
-  ) => {
-    const b = button(
-      el(
-        'span',
-        'row',
-        icon(id),
-        el(
-          'span',
-          '',
-          itemOf(id).name,
-          el('b', 'n', most > 1 ? ` ×${most}` : ''),
-          el('small', '', text),
-        ),
-        chosen > 0 && el('em', '', most > 1 ? `${chosen}つ` : '選択中'),
-      ),
-      () => set(chosen >= most ? 0 : chosen + 1),
-      chosen ? 'on' : '',
-    )
-    b.addEventListener('contextmenu', (e) => {
-      e.preventDefault()
-      set(chosen ? 0 : most)
-    })
-    return b
-  }
   const left = el('div', 'list scroll')
   h.bag.forEach((s, i) => {
     if (itemOf(s.id).kind === 'key' || itemOf(s.id).kind === 'note') return

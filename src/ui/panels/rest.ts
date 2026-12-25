@@ -1,7 +1,7 @@
 import { boardsOf, guardMost } from '../../sim/night.ts'
 import type { Game } from '../../sim/game.ts'
 import { sleepHours } from '../../sim/body.ts'
-import { folkIds, hourOf, isNight, type FolkId } from '../../sim/state.ts'
+import { folkIds, hourOf, isNight } from '../../sim/state.ts'
 import { button, el } from '../dom.ts'
 import { folkNames, partOfDay } from '../words.ts'
 import type { Send } from './bag.ts'

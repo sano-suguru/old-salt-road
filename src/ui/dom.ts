@@ -26,9 +26,9 @@ export function button(text: Kid, run: () => void, cls = '', off?: string | fals
 export function roam(root: HTMLElement, dx: number, dy: number) {
   const all = [
     ...root.querySelectorAll<HTMLElement>('button, input, select, [tabindex="0"]'),
-  ].filter((e) => e.offsetParent !== null && !(e as HTMLButtonElement).disabled)
-  const now = document.activeElement as HTMLElement | null
-  if (!now || !all.includes(now)) {
+  ].filter((e) => e.offsetParent !== null && !('disabled' in e && e.disabled))
+  const now = document.activeElement
+  if (!(now instanceof HTMLElement) || !all.includes(now)) {
     all[0]?.focus()
     return
   }

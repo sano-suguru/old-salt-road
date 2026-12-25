@@ -1,3 +1,4 @@
+// oxlint-disable no-unsafe-type-assertion -- 使う機能だけを持つ代役を、地図の型として渡す。
 import type { Part } from '../src/art/part.ts'
 import { dry } from '../src/world/land.ts'
 import { deckHeight, inBox, type Box, type Deck, type Site } from '../src/world/site.ts'
@@ -13,6 +14,10 @@ const flat = {
   climbs: [],
   survey: { land: { water: () => dry, height: () => 0 } },
 } as unknown as Site
+
+const unit = 0.25
+const key = (x: number, y: number, z: number) =>
+  `${Math.round(x / unit)},${Math.round(y / unit)},${Math.round(z * 2)}`
 
 export function yard(
   ...parts: readonly (readonly [part: Part, x?: number, y?: number, turn?: number])[]
@@ -56,8 +61,7 @@ export function yard(
       })
   }
   space.set('parts', { boxes, decks })
-  const unit = 0.25,
-    r = 0.28
+  const r = 0.28
   return {
     space,
     decks,
@@ -68,8 +72,6 @@ export function yard(
       const seen = new Set<string>(),
         spots: Spot[] = [],
         list: Spot[] = [from]
-      const key = (x: number, y: number, z: number) =>
-        `${Math.round(x / unit)},${Math.round(y / unit)},${Math.round(z * 2)}`
       seen.add(key(...from))
       while (list.length) {
         const [x, y, z] = list.pop()!

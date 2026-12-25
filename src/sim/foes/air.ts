@@ -62,9 +62,11 @@ export function harpy(g: Game, f: Foe, d: FoeDef, v: View) {
         tryBlow(g, f, d, { ...v, target: { ...h, z: f.z, id: 'hero', r: 0.3, tall: 1.7 } })
       )
         return
-      return wing(f, d, toward(f, h), d.walk, 2.6)
+      wing(f, d, toward(f, h), d.walk, 2.6)
+      return
     }
-    return wing(f, d, toward(f, to), d.fast * 0.8, 4.2)
+    wing(f, d, toward(f, to), d.fast * 0.8, 4.2)
+    return
   }
   if (f.aware >= 1 && v.target) {
     mood(g, f, 'chase')
@@ -173,7 +175,8 @@ export function wyvern(g: Game, f: Foe, d: FoeDef, v: View) {
     }
     const a = toward(h, f) + 0.75,
       to = { x: h.x + Math.cos(a) * 22, y: h.y + Math.sin(a) * 22 }
-    return wing(f, d, toward(f, to), d.walk, high)
+    wing(f, d, toward(f, to), d.walk, high)
+    return
   }
   if (f.mind === 'chase') {
     if (age(g, f) > 6) {
@@ -205,7 +208,10 @@ export function gargoyle(g: Game, f: Foe, d: FoeDef, v: View) {
   const h = g.state.hero
   if (f.mind === 'chase') {
     f.form['stone'] = Math.max(0, (f.form['stone'] ?? 0) - 0.05)
-    if (f.form['stone'] > 0.1) return halt(f)
+    if (f.form['stone'] > 0.1) {
+      halt(f)
+      return
+    }
     if (tryBlow(g, f, d, v, ['claw'])) return
     if (v.d > 24 || (!v.sees && age(g, f) > 14)) {
       mood(g, f, 'idle')

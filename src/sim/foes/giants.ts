@@ -1,4 +1,4 @@
-import { clamp, dist, toward, wrap } from '../../core/math.ts'
+import { clamp, dist, least, toward, wrap } from '../../core/math.ts'
 import type { FoeDef } from '../data/foes.ts'
 import type { Game } from '../game.ts'
 import { isNight, rate, type Foe } from '../state.ts'
@@ -50,7 +50,10 @@ export function troll(g: Game, f: Foe, d: FoeDef, v: View) {
     return
   }
   if (f.mind === 'notice') return
-  if (f.mind === 'wary') return search(g, f, d, d.walk * (lame ? 0.4 : 1))
+  if (f.mind === 'wary') {
+    search(g, f, d, d.walk * (lame ? 0.4 : 1))
+    return
+  }
   if (g.random('troll')() < 0.002) g.sound('growl', f, 0, { who: f.kind, far: 30 })
   idle(g, f, d)
 }
@@ -69,9 +72,11 @@ export function bearer(g: Game, f: Foe, d: FoeDef, v: View) {
     return
   }
   if (f.mind === 'notice') return
-  if (f.mind === 'wary') return search(g, f, d, d.walk)
-  const body = g.active
-    .filter(
+  if (f.mind === 'wary') {
+    search(g, f, d, d.walk)
+    return
+  }
+  const dead = g.active.filter(
       (o) =>
         o.dead !== undefined &&
         g.tick - o.dead > 90 &&
@@ -80,8 +85,8 @@ export function bearer(g: Game, f: Foe, d: FoeDef, v: View) {
         !o.form['sham'] &&
         o.layer === f.layer &&
         dist(o, f) < 30,
-    )
-    .sort((a, b) => dist(a, f) - dist(b, f))[0]
+    ),
+    body = least(dead, (o) => dist(o, f))
   if (body && f.form['load'] < 6) {
     if (go(g, f, d, body, { speed: d.walk, stop: 1.5 })) {
       f.act = { name: 'gather', t: 0, beat: [24, 10, 24], struck: [] }
@@ -127,7 +132,10 @@ export function basilisk(g: Game, f: Foe, d: FoeDef, v: View) {
     return
   }
   if (f.mind === 'notice') return
-  if (f.mind === 'wary') return search(g, f, d, d.walk)
+  if (f.mind === 'wary') {
+    search(g, f, d, d.walk)
+    return
+  }
   idle(g, f, d)
 }
 during['cry'] = (g, f) => {
@@ -161,7 +169,8 @@ export function bowel(g: Game, f: Foe, d: FoeDef, v: View) {
     const t = v.target ?? f.seen
     if (!t || (f.seen && g.tick - f.seen.t > 9 * rate)) {
       f.aware = 0.2
-      return mood(g, f, 'wary')
+      mood(g, f, 'wary')
+      return
     }
     if (!under) {
       if (f.act) return
@@ -196,7 +205,10 @@ export function bowel(g: Game, f: Foe, d: FoeDef, v: View) {
   }
   if (!under) dig(1)
   if (v.heard && f.seen) mood(g, f, 'wary')
-  if (f.mind === 'wary') return search(g, f, d, d.walk)
+  if (f.mind === 'wary') {
+    search(g, f, d, d.walk)
+    return
+  }
   if (isNight(g.state) || f.layer) idle(g, f, d)
   else halt(f)
 }

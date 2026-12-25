@@ -1,79 +1,11 @@
 import { chance, clamp, cloud, fract, grain, step } from '../grain.ts'
 import type { Part } from '../part.ts'
-import { box, egg, face, facet, put, rod, slab, stuff, tube } from '../shapes.ts'
+import { box, egg, face, facet, rod, slab, stuff, tube } from '../shapes.ts'
 import { tone } from '../tones.ts'
-import { lay, Mason, mix, TAU, type P } from './fortress-kit.ts'
+import { Mason } from './fortress-kit.ts'
+import { lay, mix, type P, TAU } from './fortress-skin.ts'
+import { gold, pipe, sinew, tubeAt } from './heart-flesh.ts'
 import { crust } from './rocks.ts'
-
-const bump = (v: number) => Math.sqrt(Math.max(0, 1 - 3.8 * v * v))
-// 筋の束。along は筋の向き、across は束の並ぶ向き。脂の膜と黒ずみは大きな塊で付ける。
-export function sinew(d: number, along: number, across: number, seed: number, wide = 0.42) {
-  if (d > 0.35) {
-    put(d, stuff.flesh)
-    return
-  }
-  const n = Math.floor(across / wide),
-    f = across / wide - n - 0.5,
-    id = chance(n, seed, 5),
-    film = cloud(along * 0.34 + seed, across * 0.4, seed),
-    line = grain(along * 1.1, across * 9, id * 9)
-  const t = film > 0.63 ? tone.bone : film < 0.36 ? tone.gore : tone.flesh
-  crust(
-    (d - wide * 0.2 * bump(f)) * 0.85,
-    stuff.tint,
-    t,
-    (film > 0.63 ? 0.3 : film < 0.36 ? 0.5 : 0.24) +
-      0.3 * step(0.25, 0.75, line) +
-      (id - 0.5) * 0.12 -
-      (Math.abs(f) > 0.44 ? 0.14 : 0),
-    1,
-  )
-}
-// 金色の血の通う細い管。near は管の中心からの距離、中央ほど明るい。
-export const gold = (d: number, near = 0, wide = 0.1) =>
-  put(d, stuff.amber, 0, 0, 0.95 - clamp(near / wide) * 0.6)
-// 曲がった管。通る点の間を滑らかにつないだ物を渡す。
-export function pipe(x: number, y: number, z: number, path: readonly P[], r: number, end = r) {
-  let d = 1e9,
-    run = 0
-  const n = path.length - 1
-  for (let i = 0; i < n; i++) {
-    const e = rod(x, y, z, path[i]!, path[i + 1]!, mix(r, end, i / n), mix(r, end, (i + 1) / n))
-    if (e < d) {
-      d = e
-      run = i
-    }
-  }
-  return [d, run / n] as const
-}
-const tubeAt = (
-  m: Mason,
-  path: readonly P[],
-  r: number,
-  end: number,
-  kind: 'vein' | 'gold',
-  seed: number,
-) => {
-  const e = Math.max(r, end) + 0.1,
-    at = (q: 0 | 1 | 2) => path.map((p) => p[q])
-  return m.add(
-    [Math.min(...at(0)) - e, Math.min(...at(1)) - e, Math.min(...at(2)) - e],
-    [Math.max(...at(0)) + e, Math.max(...at(1)) + e, Math.max(...at(2)) + e],
-    (x, y, z) => {
-      const [d, k] = pipe(x, y, z, path, r, end)
-      if (d > 0.6) return
-      if (kind === 'gold') gold(d, 0.4 * grain(x * 3, y * 3, z * 3), 0.5)
-      else
-        sinew(
-          d + 0.05,
-          k * 6 + z * 0.6 + x * 0.3,
-          Math.atan2(y - path[0]![1], x - path[0]![0]) * r * 1.4 + z * 0.2,
-          seed,
-          Math.max(0.16, r * 0.6),
-        )
-    },
-  )
-}
 
 // 血管の道の枠。内側は幅3 m、高さ3.4 m。y の向きに2.4 mごとに連ねると、壁と金の管がつながる。
 export function veinArch(): Part {
@@ -194,38 +126,45 @@ export function arcade(): Part {
   })
   return m.part({ moss: 0 })
 }
+const rise = (y: number) => 0.1 + 0.45 * (1 - (y / 3) ** 2)
+
 // 肋骨の橋。長さ6 m（y の向き）、幅2.2 m。両端の歩ける面は z=0.1、中央は0.55。下から見える。
 export function ribBridge(): Part {
   const m = new Mason(211)
   m.deep = -1.7
-  const rise = (y: number) => 0.1 + 0.45 * (1 - (y / 3) ** 2)
   m.add([-1.75, -3.05, -1.7], [1.75, 3.05, 1.75], (x, y, z) => {
     const a = Math.abs(x),
       top = rise(clamp(y, -3, 3)),
-      n = clamp(Math.floor(y / 0.4), -8, 7),
+      // 肋骨は背骨から斜めに出る。
+      slant = y - 0.3 * a,
+      n = clamp(Math.floor(slant / 0.4), -9, 7),
       id = chance(n, 3, 2),
-      u = y - (n + 0.5) * 0.4
-    const h = z - rise((n + 0.5) * 0.4)
-    // 足元の肋骨。端は上へ反って手すりになる。
-    const curl = a < 1.05 ? 0 : (a - 1.05) ** 2 * 1.6,
-      gone = n === 3 && x > 0.45 ? 0.3 : 0
+      u = slant - (n + 0.5) * 0.4
+    const h = z - rise(clamp((n + 0.5) * 0.4 + 0.3 * a, -3, 3))
+    // 足元の肋骨。先ほど細く、端は上へ反る。
+    const curl = a < 1 ? 0 : (a - 1) ** 2 * 1.5,
+      gone = n === 3 && x > 0 ? 0.45 : 0,
+      half = 0.185 - 0.035 * clamp(a - 0.3)
     lay(
-      Math.max(slab(u, 0, h + 0.09 - curl, 0.175, 1, 0.09, 0.07), a - 1.18 - 0.1 * id + gone),
+      Math.max(
+        slab(u, 0, h + 0.09 - curl, half, 1, 0.09, 0.085),
+        a - 1.1 - 0.35 * id + gone,
+        Math.abs(y) - 3.02,
+      ),
       stuff.bone,
       x,
-      1,
+      Math.abs(a - 0.35 - id * 0.6) < 0.012 && id > 0.5 ? 0 : 1,
     )
+    // 歩く面の中央に並ぶ背骨の頭。
+    const m1 = Math.round(y / 0.4),
+      bead = egg(x, y - m1 * 0.4, z - top + 0.09, 0.2, 0.17, 0.13)
+    lay(Math.max(bead, Math.abs(y) - 3), stuff.bone, y, 1)
     if (n & 1) {
       const s = Math.sign(x) || 1,
         tall = 0.95 + 0.3 * id
+      lay(rod(x, u, h, [s * 1.12, 0, 0], [s * 1.5, 0.03, tall * 0.5], 0.1, 0.08), stuff.bone, z, 1)
       lay(
-        rod(x, u, h, [s * 1.12, 0, 0], [s * 1.46, 0.03, tall * 0.5], 0.09, 0.075),
-        stuff.bone,
-        z,
-        1,
-      )
-      lay(
-        rod(x, u, h, [s * 1.46, 0.03, tall * 0.5], [s * 1.3, 0, tall], 0.075, 0.035),
+        rod(x, u, h, [s * 1.5, 0.03, tall * 0.5], [s * 1.3, 0, tall], 0.08, 0.035),
         stuff.bone,
         z,
         1,
@@ -288,14 +227,14 @@ export function boneStairs(): Part {
       h = z - up,
       a = Math.abs(x)
     // 踏み面は長い骨を二本ずつ束ね、端の節を外に見せる。
-    const half = 1 + 0.12 * id,
-      knob = step(half - 0.26, half - 0.05, a) * 0.045
-    lay(
-      Math.max(slab(x, u, h + 0.09, half, 0.15 + knob, 0.09 + knob * 0.5, 0.075), h),
-      stuff.bone,
-      x,
-      1,
-    )
+    const half = 0.98 + 0.16 * id,
+      skew = u + (id - 0.5) * 0.06 * x,
+      r = 0.075 + 0.015 * Math.cos(x * 2.4)
+    for (const v of [-0.075, 0.06]) {
+      const e = Math.hypot(Math.max(0, a - half + 0.08) * 0.9, skew - v, h + r)
+      lay(Math.max(e - r - 0.045 * step(half - 0.24, half - 0.08, a), h - 0.02), stuff.bone, x, 1)
+    }
+    lay(Math.max(slab(x, u, h + 0.1, half - 0.12, 0.15, 0.06, 0.03)), stuff.tint, tone.gore, 0.3, 1)
     // 段の下は、肉に埋まった骨の壁。
     const side = Math.max(a - 0.92, -k * run, (k - 1) * run, h + 0.12)
     sinew(side, z + x * 0.3, y * 0.8 + z * 0.5, 6, 0.36)
@@ -308,187 +247,6 @@ export function boneStairs(): Part {
   return m.part({ moss: 0 })
 }
 
-// 扉と膜と弁に共通の、道を縁取る筋の輪。内側は幅3 m、高さ3.4 m。y が道の向き。
-const rim = (m: Mason, seed: number, deep = 0.42) => {
-  m.add([-2.3, -deep - 0.1, -0.6], [2.3, deep + 0.1, 4.2], (x, y, z) => {
-    const e = mouth(x, z),
-      a = Math.atan2(z - 1.4, x)
-    const d = Math.max(
-      Math.abs(e - 0.3) - 0.32 - 0.05 * Math.sin(a * 7 + seed),
-      Math.abs(y) - deep + 0.35 * Math.abs(e - 0.3) ** 2,
-    )
-    sinew(d, y * 1.4 + e, a * 1.9 + y * 0.4, seed, 0.34)
-    const g = Math.hypot(e + 0.01, Math.abs(y) - deep * 0.55)
-    gold(g - 0.055, g, 0.08)
-  })
-  for (const s of [-1, 1])
-    m.block(s * 1.82, 0, 0.64, deep * 2, -0.6, 3.4, { stuff: 'flesh', look: true })
-}
-// 道の口までの距離。負が内側。
-const mouth = (x: number, z: number) =>
-  z > 1.2
-    ? (Math.hypot(x / 1.5, (z - 1.2) / 2.2) - 1) * mix(1.5, 2.1, clamp((z - 1.2) / 2.3))
-    : Math.abs(x) - 1.5
-
-// 骨の扉。指のような肋骨が左右から噛み合う。open は両側へ開いて折り畳んだ姿。
-export function boneDoor(open: boolean): Part {
-  const m = new Mason(223)
-  rim(m, 3)
-  for (const s of [-1, 1])
-    for (let i = 0; i < 7; i++) {
-      const z = 0.28 + i * 0.44,
-        r = 0.15 - i * 0.004,
-        reach = Math.sqrt(Math.max(0.05, 1 - (Math.max(0, z - 1.2) / 2.3) ** 2)) * 1.5,
-        off = s > 0 ? 0.1 : -0.12
-      const path: P[] = open
-        ? [
-            [s * (reach + 0.12), 0, z + off],
-            [s * (reach - 0.12), 0.55, z + off + 0.05],
-            [s * (reach - 0.02), 1.15, z + off - 0.04],
-            [s * (reach + 0.16), 1.6, z + off - 0.16],
-          ]
-        : [
-            [s * (reach + 0.1), 0, z + off],
-            [s * reach * 0.55, 0.26, z + off + 0.08],
-            [s * reach * 0.05, 0.3, z + off + 0.02],
-            [-s * reach * 0.42, 0.16, z + off - 0.08],
-          ]
-      m.bone(path, r, r * 0.42, { seed: i + s * 3 })
-    }
-  if (open) {
-    for (const s of [-1, 1]) m.block(s * 1.62, 0.8, 0.4, 1.7, -0.2, 3, { look: false, open: true })
-  } else {
-    m.add([-1.6, -0.3, 0], [1.6, 0.1, 3.5], (x, y, z) =>
-      film(
-        Math.max(mouth(x, z) - 0.02, Math.abs(y + 0.1 + 0.08 * Math.sin(x * 2 + z)) - 0.05),
-        x,
-        z,
-        4,
-      ),
-    )
-    m.block(0, 0.05, 3.1, 0.5, -0.6, 3.4, { look: true })
-  }
-  m.glows.push({ x: 0, y: open ? 0 : -0.3, z: 2.2, kind: 'blood', power: 0.45, reach: 4, flame: 0 })
-  return m.part({ moss: 0 })
-}
-// 薄い膜。奥の金の血が透け、枝分かれした管が走る。
-function film(d: number, u: number, v: number, seed: number) {
-  if (d > 0.4) {
-    put(d, stuff.skin)
-    return
-  }
-  const net = Math.abs(cloud(u * 0.62 + seed, v * 0.62, seed) - 0.5),
-    thin = cloud(u * 0.45 + 3, v * 0.45, seed + 4),
-    fine = grain(u * 3.2, v * 0.9, seed)
-  if (net < 0.016) gold(d - 0.035, net * 5, 0.09)
-  else
-    put(
-      d,
-      stuff.tint,
-      thin > 0.58 ? tone.bone : tone.flesh,
-      (thin > 0.58 ? 0.44 : 0.5) + 0.2 * step(0.3, 0.7, fine) - 0.26 * step(0.05, 0.018, net),
-      1,
-    )
-}
-export function membrane(torn: boolean): Part {
-  const m = new Mason(229)
-  rim(m, torn ? 6 : 5, 0.34)
-  // 膜を引く筋。
-  const pulls = Array.from({ length: 11 }, (_, i) => (i / 10) * Math.PI)
-  m.add([-1.65, -0.45, 0], [1.65, 0.6, 3.5], (x, y, z) => {
-    const e = mouth(x, z),
-      a = Math.atan2(z - 1.3, x),
-      r = Math.hypot(x, z - 1.3)
-    if (!torn) {
-      const sag = 0.24 * clamp(-e) * (1 + 0.3 * Math.sin(x * 3 + z * 2))
-      film(Math.max(e - 0.02, Math.abs(y - sag) - 0.05), x, z, 9)
-    } else {
-      // 裂けた縁は手前へ垂れ、中央を通れる。
-      const lip = -e - 0.24 - 0.34 * cloud(a * 1.7, 4, 2) - 0.25 * Math.max(0, z - 1.8),
-        fold = 0.5 * clamp(-e) ** 1.4
-      film(Math.max(e - 0.02, lip, Math.abs(y - fold) - 0.045), x, z, 9)
-      for (const [px, long] of [
-        [-0.75, 1.1],
-        [0.2, 0.7],
-        [0.85, 1.3],
-      ] as const) {
-        const t = 3.05 - Math.abs(px) * 0.4 - z
-        film(
-          Math.max(
-            Math.abs(x - px - 0.08 * Math.sin(z * 4 + px)) - 0.17 * (1 - t / long),
-            -t,
-            t - long,
-            Math.abs(y - 0.24 - 0.05 * Math.sin(z * 5)) - 0.035,
-          ),
-          x,
-          z,
-          7,
-        )
-      }
-    }
-    for (const p of pulls) {
-      const du = Math.abs(Math.sin(a - p)) * r
-      if (Math.cos(a - p) > 0 && du < 0.4)
-        sinew(
-          Math.max(Math.hypot(du, y - 0.03) - 0.02 - 0.09 * clamp(1 + e * 1.6), e, -e - 0.5),
-          r,
-          du,
-          3,
-          0.1,
-        )
-    }
-  })
-  if (!torn) m.block(0, 0, 3.1, 0.16, -0.6, 3.3, { stuff: 'soft', look: true })
-  m.glows.push({
-    x: 0,
-    y: 0.3,
-    z: 1.8,
-    kind: 'blood',
-    power: torn ? 0.35 : 0.6,
-    reach: 4,
-    flame: 0,
-  })
-  return m.part({ moss: 0 })
-}
-// 肉の弁。三枚の厚いひだが道を塞ぐ。open はひだが縁へ縮んだ姿。
-export function valve(open: boolean): Part {
-  const m = new Mason(233)
-  rim(m, 8, 0.6)
-  m.add([-1.7, -0.5, -0.1], [1.7, 1.05, 3.6], (x, y, z) => {
-    const e = mouth(x, z)
-    if (e > 0.4) return
-    const h = z - 1.75,
-      a = Math.atan2(h, x) + 0.52,
-      r = Math.hypot(x, h),
-      k = Math.floor((a / TAU) * 3 + 3) % 3,
-      f = fract((a / TAU) * 3 + 3) - 0.5,
-      seam = (0.5 - Math.abs(f)) * r * 2.1
-    if (open) {
-      // 縁に寄った三つの厚い塊。
-      const tuck = 0.24 + 0.3 * Math.cos(f * Math.PI) ** 2
-      sinew(
-        Math.max(e - 0.1, -e - tuck, Math.abs(y - 0.12) - 0.46 + 0.5 * clamp(-e)),
-        r * 1.2,
-        a * 1.6 + y,
-        k + 2,
-        0.24,
-      )
-      return
-    }
-    const dome = 0.1 + 0.5 * step(0, 0.7, seam) * clamp(1.2 - r * 0.42) + 0.12 * clamp(1 - r)
-    const d = Math.max(
-      e - 0.05,
-      Math.abs(y - dome * 0.5) - 0.16 - dome * 0.42 - 0.06 * Math.sin(r * 7),
-      0.03 - seam,
-    )
-    sinew(d * 0.8, f * r * 3, r * 1.1 + k * 3, k + 2, 0.27)
-    // 合わせ目から金の血が漏れる。
-    gold(Math.max(e, Math.abs(y - 0.1) - 0.14, seam - 0.05), seam, 0.08)
-  })
-  if (!open) m.block(0, 0.1, 3.1, 0.9, -0.6, 3.4, { stuff: 'flesh', look: true })
-  m.glows.push({ x: 0, y: 0.7, z: 1.8, kind: 'blood', power: 0.5, reach: 4, flame: 0 })
-  return m.part({ moss: 0 })
-}
 // 番人の座。+y を向く。背もたれは肋骨の広がった背骨で、金の管が座へ集まる。
 export function wardenSeat(): Part {
   const m = new Mason(239)
@@ -780,6 +538,8 @@ export function stakeRoot(): Part {
   m.glows.push({ x: 0, y: 0, z: 1.8, kind: 'blood', power: 1.2, reach: 7, flame: 0 })
   return m.part({ moss: 0 })
 }
+const wrap4 = (n: number, c: number) => ((n % c) + c) % c
+
 // 骨を積んだ壁。x の向きに長さ4 m。両端の並びが合うので、続けて置ける。
 export function boneWall(): Part {
   const m = new Mason(257)
@@ -794,7 +554,6 @@ export function boneWall(): Part {
     const skulls = [0.42, 1.36, 2.3]
     const body = Math.max(f - 0.36, z - top, end)
     crust(body, stuff.tint, tone.gore, 0.3)
-    const wrap4 = (n: number, c: number) => ((n % c) + c) % c
     for (const [k, h] of skulls.entries()) {
       const v = z - h - 0.03 * Math.sin(w * 2 + k)
       if (Math.abs(v) > 0.4) continue

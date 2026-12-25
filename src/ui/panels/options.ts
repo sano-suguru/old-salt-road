@@ -1,10 +1,12 @@
 import { actions, keyName, type Action, type Settings } from '../../app/settings.ts'
+import { entriesOf, keysOf } from '../../core/keys.ts'
 import { button, el } from '../dom.ts'
 
 // 設定。変えた値はすぐに効き、端末に覚える。
 type Num = { [K in keyof Settings]: Settings[K] extends number ? K : never }[keyof Settings]
 type Bool = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings]
 export type OptionsView = { tab: 'screen' | 'sound' | 'keys'; wait?: Action }
+const percent = (v: number) => (v === 0 ? 'なし' : `${Math.round(v * 100)}`)
 export function optionsPanel(
   s: Settings,
   view: OptionsView,
@@ -48,7 +50,6 @@ export function optionsPanel(
     b.setAttribute('aria-label', `${name}　${text[Number(s[k])]}`)
     return el('div', 'option', el('span', '', name, note && el('small', '', note)), b)
   }
-  const percent = (v: number) => (v === 0 ? 'なし' : `${Math.round(v * 100)}`)
   const body = el('div', 'options scroll')
   if (view.tab === 'screen')
     body.append(
@@ -77,10 +78,8 @@ export function optionsPanel(
     )
   if (view.tab === 'keys') {
     body.append(flip('hold', 'しゃがみ方', ['押している間', '押すたびに切り替え']))
-    for (const [a, [name]] of Object.entries(actions) as [Action, readonly [string, string]][]) {
-      const same = (Object.keys(actions) as Action[]).some(
-        (b) => b !== a && s.keys[b] === s.keys[a],
-      )
+    for (const [a, [name]] of entriesOf(actions)) {
+      const same = keysOf(actions).some((b) => b !== a && s.keys[b] === s.keys[a])
       const b = button(
         view.wait === a ? 'キーを押す' : keyName(s.keys[a]),
         () => {
@@ -101,7 +100,7 @@ export function optionsPanel(
     }
     body.append(
       button('キーを初めの設定に戻す', () => {
-        for (const [a, v] of Object.entries(actions)) s.keys[a as Action] = v[1]
+        for (const [a, v] of entriesOf(actions)) s.keys[a] = v[1]
         changed()
         redraw()
       }),

@@ -8,13 +8,25 @@ import { Worker, isMainThread, parentPort } from 'node:worker_threads'
 import zlib from 'node:zlib'
 import { bake, hit } from '../src/art/bake.ts'
 import type { Part, Parts } from '../src/art/part.ts'
+import { isRecord } from '../src/core/keys.ts'
 import { packs } from '../src/art/parts/index.ts'
 
-type Head = { origin: readonly number[]; raw: number }
+type Head = { mark: string; origin: readonly number[]; raw: number }
+const isHead = (v: unknown): v is Head =>
+  isRecord(v) &&
+  typeof v['mark'] === 'string' &&
+  Array.isArray(v['origin']) &&
+  typeof v['raw'] === 'number'
 const root = path.resolve(import.meta.dirname, '..')
 const out = path.join(root, 'public/packs'),
   cache = path.join(root, 'node_modules/.cache/parts')
 const partOf = (pack: string, name: string) => (packs as Record<string, Parts>)[pack]![name]!
+
+function headOf(file: string) {
+  if (!fs.existsSync(file + '.json')) return undefined
+  const v: unknown = JSON.parse(fs.readFileSync(file + '.json', 'utf8'))
+  return isHead(v) ? v : undefined
+}
 
 // 書き出す形を変えたら進める。
 const format = '2'
@@ -28,7 +40,7 @@ function print(p: Part) {
   for (const s of source) h.update(s)
   h.update(JSON.stringify([p.lo, p.hi, p.growth, p.slack]))
   const n = 26,
-    out = new Float32Array(n ** 3 * 3)
+    seen = new Float32Array(n ** 3 * 3)
   let q = 0,
     seed = 1
   const rand = () => ((seed = (seed * 48271) % 2147483647) / 2147483647) * 0.98 + 0.01
@@ -37,11 +49,11 @@ function print(p: Part) {
       (c, k) => p.lo[k]! + ((c + rand()) / n) * (p.hi[k]! - p.lo[k]!),
     )
     p.form(at[0]!, at[1]!, at[2]!)
-    out[q++] = hit.d > 0.3 ? 9 : hit.d
-    out[q++] = hit.d < 0 ? hit.tone : 0
-    out[q++] = hit.d < 0 ? hit.shade : 0
+    seen[q++] = hit.d > 0.3 ? 9 : hit.d
+    seen[q++] = hit.d < 0 ? hit.tone : 0
+    seen[q++] = hit.d < 0 ? hit.shade : 0
   }
-  h.update(out)
+  h.update(seen)
   if (p.detail) {
     const marks: number[] = []
     p.detail((x, y, z, ink, way) => marks.push(x, y, z, ink, way))
@@ -99,25 +111,25 @@ if (isMainThread) {
       whole = true
     for (const name of Object.keys(parts)) {
       const file = path.join(cache, `${pack}-${name}`)
-      if (!fs.existsSync(file + '.json')) {
+      const head = headOf(file)
+      if (!head) {
         whole = false
         break
       }
-      const { origin, raw: size } = JSON.parse(fs.readFileSync(file + '.json', 'utf8')) as Head
       const body = fs.readFileSync(file + '.bin')
-      heads[name] = [origin, at, body.length]
+      heads[name] = [head.origin, at, body.length]
       data.push(body)
       at += body.length
-      raw += size
+      raw += head.raw
     }
     if (!whole) {
       console.log(pack, '焼いていない部品があるのでまとめない')
       continue
     }
     const json = Buffer.from(JSON.stringify(heads)),
-      size = Buffer.alloc(4)
-    size.writeUInt32LE(json.length)
-    const all = Buffer.concat([size, json, ...data]),
+      long = Buffer.alloc(4)
+    long.writeUInt32LE(json.length)
+    const all = Buffer.concat([long, json, ...data]),
       file = path.join(out, `${pack}.bin`)
     if (!fs.existsSync(file) || !fs.readFileSync(file).equals(all)) fs.writeFileSync(file, all)
     packed += all.length
@@ -132,11 +144,7 @@ if (isMainThread) {
       const p = partOf(pack, name),
         file = path.join(cache, `${pack}-${name}`),
         mark = print(p)
-      if (
-        !force &&
-        fs.existsSync(file + '.json') &&
-        (JSON.parse(fs.readFileSync(file + '.json', 'utf8')) as { mark: string }).mark === mark
-      ) {
+      if (!force && headOf(file)?.mark === mark) {
         parentPort!.postMessage({ name, ms: 0 })
         return
       }

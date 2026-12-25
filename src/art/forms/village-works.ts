@@ -1,6 +1,6 @@
-import { chance, cloud, fract } from '../grain.ts'
+import { cloud } from '../grain.ts'
 import type { Part } from '../part.ts'
-import { box, course, egg, masonry, put, stuff } from '../shapes.ts'
+import { course, egg, masonry, put, stuff } from '../shapes.ts'
 import { bars } from './relics.ts'
 import { bank, flags, near, poles, rubble, shed, spill, stead, steppers } from './village-kit.ts'
 

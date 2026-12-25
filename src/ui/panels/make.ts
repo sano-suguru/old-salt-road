@@ -1,3 +1,4 @@
+import { has } from '../../core/keys.ts'
 import { count } from '../../sim/bag.ts'
 import { itemOf } from '../../sim/data/items.ts'
 import { recipes } from '../../sim/data/recipes.ts'
@@ -26,7 +27,7 @@ export function makePanel(
     r,
     why: r.at && r.at !== at ? `${places[r.at]}が要る` : lacking(g, r),
   }))
-  for (const { r, why } of rows.sort((a, b) => Number(!!a.why) - Number(!!b.why))) {
+  for (const { r, why } of rows.toSorted((a, b) => Number(!!a.why) - Number(!!b.why))) {
     let box = groups.get(r.group)
     if (!box) groups.set(r.group, (box = el('div', 'rows')))
     const b = button(
@@ -94,7 +95,7 @@ export function makePanel(
     el(
       'header',
       '',
-      el('h2', '', at ? `作る　${places[at as 'hearth']}` : '作る'),
+      el('h2', '', has(places, at) ? `作る　${places[at]}` : '作る'),
       el('span', 'grow'),
       button('閉じる', close, 'plain'),
     ),

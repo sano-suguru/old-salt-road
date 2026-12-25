@@ -1,9 +1,10 @@
 import { cloud } from '../grain.ts'
 import type { Part } from '../part.ts'
 import { put, stuff } from '../shapes.ts'
-import { lay, Mason, type P } from './fortress-kit.ts'
+import { Mason } from './fortress-kit.ts'
+import { lay, type P } from './fortress-skin.ts'
 import { links } from './relics.ts'
-import { stones, type Stone } from './rocks.ts'
+import { type Stone, stones } from './rocks.ts'
 
 export const D = Math.PI / 180
 // 高さで骨の石の割合を変える。根元は石、上ほど骨になる。

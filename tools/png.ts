@@ -10,16 +10,16 @@ function crc(b: Uint8Array) {
   for (const v of b) c = table[(c ^ v) & 255]! ^ (c >>> 8)
   return (c ^ 0xffffffff) >>> 0
 }
+const chunk = (type: string, body: Buffer) => {
+  const head = Buffer.alloc(4),
+    tail = Buffer.alloc(4),
+    data = Buffer.concat([Buffer.from(type), body])
+  head.writeUInt32BE(body.length)
+  tail.writeUInt32BE(crc(data))
+  return Buffer.concat([head, data, tail])
+}
 // 8ビットの画像を書き出す。many は1画素の値の数で、3は RGB、4は透明度付き。
 export function png(w: number, h: number, rgb: Uint8Array, many: 3 | 4 = 3) {
-  const chunk = (type: string, body: Buffer) => {
-    const head = Buffer.alloc(4),
-      tail = Buffer.alloc(4),
-      data = Buffer.concat([Buffer.from(type), body])
-    head.writeUInt32BE(body.length)
-    tail.writeUInt32BE(crc(data))
-    return Buffer.concat([head, data, tail])
-  }
   const size = Buffer.alloc(13)
   size.writeUInt32BE(w)
   size.writeUInt32BE(h, 4)

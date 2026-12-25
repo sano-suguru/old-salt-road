@@ -1,5 +1,5 @@
 import { dist } from '../core/math.ts'
-import type { Pos, Post } from '../world/site.ts'
+import { textOf, type Pos, type Post } from '../world/site.ts'
 import { count, give, has, stackOf, take, takeAt } from './bag.ts'
 import { most } from './body.ts'
 import { call } from './bosses/knight.ts'
@@ -10,6 +10,7 @@ import type { Offer } from './offers.ts'
 import {
   dayOf,
   folkIds,
+  isFolk,
   isNight,
   newHero,
   nightOf,
@@ -28,10 +29,8 @@ export function stakeOffers(g: Game, p: Post, out: Offer[]) {
   const id = String(p.data?.['id'])
   if (driven(g, id)) return
   const n = g.flag(`stroke/${id}`),
-    why =
-      p.data?.['if'] && !g.space.on(String(p.data['if']))
-        ? String(p.data['deny'] ?? '近づけない')
-        : undefined
+    need = textOf(p, 'if'),
+    why = need && !g.space.on(need) ? (textOf(p, 'deny') ?? '近づけない') : undefined
   out.push({
     act: 'drive',
     target: p.id,
@@ -57,7 +56,6 @@ export function stakeUse(g: Game, act: string, target: string, _data?: string) {
   if (n >= strokes) drivenDown(g, id)
   return true
 }
-export const pourStake = (_g: Game, _p: Post) => {}
 function drivenDown(g: Game, id: string) {
   const { state } = g
   state.stakes.push(id)
@@ -76,26 +74,37 @@ function drivenDown(g: Game, id: string) {
   if (n === 1) call(g)
   if (n === 4) {
     g.set('closing', 1)
+    g.set('gripping', 1)
     g.set('heartOpen', 1)
     state.flags['closeAt'] = state.time + 9
     g.sound('fingers', state.hero, 0, { far: 90 })
   }
 }
-// 4本目の後、村の岩が閉じるまでの経過。
+// 4本目の後、村の岩が閉じるまでの経過。岩は1時間ごとに身じろぎし、最後に握り込む。
+const palm = { x: 431, y: 235, r: 34 }
 export function closing(g: Game) {
-  const { state } = g
-  if (
-    !state.flags['closing'] ||
-    state.flags['closed'] ||
-    state.time < (state.flags['closeAt'] ?? 0)
-  )
+  const { state } = g,
+    { hero } = state,
+    at = state.flags['closeAt'] ?? 0
+  if (!state.flags['closing'] || state.flags['closed']) return
+  const near = !hero.layer && dist(hero, palm) < 90,
+    left = at - state.time
+  if (left > 0) {
+    const step = Math.ceil(left < 1 ? left * 6 : left + 5)
+    if (g.flag('gripStep') === step) return
+    state.flags['gripStep'] = step
+    if (!near) return
+    g.sound('fingers', { ...hero, ...palm }, 0, { far: 90, vary: 1 - left / 9 })
+    g.news.push({ kind: 'shake', force: 0.3 + 0.5 * (1 - left / 9), long: 40 })
+    if (left < 1 && dist(hero, palm) < palm.r + 14) g.say('岩が、すぐそこまで来ている')
     return
+  }
+  g.set('gripping', 0)
   g.set('closed', 1)
   const r = g.random('closing')
   for (const id of folkIds) {
     const f = state.folk[id]
-    if (!f.alive || f.place !== 'home' || state.flags[`saved/${id}`]) continue
-    if (!f.invited) continue
+    if (!f.alive || !f.invited || f.place !== 'home' || state.flags[`saved/${id}`]) continue
     // 主人公が連れ出さなかった住民は、自力で逃げられるとは限らない。
     if (r() < (id === 'till' ? 0.7 : 0.4)) save(g, id)
     else {
@@ -104,9 +113,25 @@ export function closing(g: Game) {
       g.set(`lost/${id}`, 1)
     }
   }
-  const h = state.hero
-  if (!h.layer && Math.hypot(h.x - 431, h.y - 233) < 55)
+  // 岩の内側にいた者は、もう起き上がらない。
+  for (const f of state.foes)
+    if (!f.layer && Math.hypot(f.x - palm.x, f.y - palm.y) < palm.r + 8) {
+      f.dead ??= g.tick
+      f.hidden = true
+      f.still = 'eaten'
+    }
+  if (near) {
+    g.sound('quake', hero, 0, { far: 90 })
     g.news.push({ kind: 'shake', force: 1, long: 60 })
+  }
+  if (!hero.layer && dist(hero, palm) < palm.r + 12) {
+    // 逃げ遅れても命は残る。東の隙間から這い出す。
+    Object.assign(hero, { x: 489, y: 235, vx: 0, vy: 0 })
+    hero.z = g.space.ground(0, hero.x, hero.y)
+    hero.hp = Math.max(12, hero.hp - 45)
+    g.news.push({ kind: 'cut', long: 30 })
+    g.say('岩の隙間から這い出した。荷も家も、内側に残った')
+  }
 }
 export function save(g: Game, id: FolkId) {
   const f = g.state.folk[id]
@@ -124,7 +149,10 @@ export function holds(g: Game, who: FolkId, list: readonly string[] | undefined)
     if (c === 'night') return isNight(state)
     if (c.startsWith('note:')) return state.notes.includes(c.slice(5))
     if (c.startsWith('cls:')) return h.cls === c.slice(4)
-    if (c.startsWith('invited/')) return state.folk[c.slice(8) as FolkId].invited
+    if (c.startsWith('invited/')) {
+      const id = c.slice(8)
+      return isFolk(id) && state.folk[id].invited
+    }
     const m = /^(\w+)(>=|<)(\d+)$/.exec(c)
     if (m) {
       const v =
@@ -325,9 +353,11 @@ function apply(g: Game, who: FolkId, t: Topic) {
 function heal(g: Game) {
   const h = g.state.hero
   g.state.time += 0.6
-  h.wounds = h.wounds
-    .filter((w) => w.kind === 'break')
-    .map((w) => ({ ...w, dressed: true, rot: 0 }))
+  h.wounds = h.wounds.filter((w) => w.kind === 'break')
+  for (const w of h.wounds) {
+    w.dressed = true
+    w.rot = 0
+  }
   h.hp = Math.max(h.hp, 82)
   h.vein = Math.max(h.scar, h.vein - 22)
 }
@@ -367,7 +397,7 @@ export function trade(
   }
   // 信頼されるほど、少し負けてくれる。
   if (mine < theirs * (1.1 - Math.min(0.35, f.trust * 0.05))) return false
-  for (const [i, n] of [...giving].sort((a, b) => b[0] - a[0])) {
+  for (const [i, n] of giving.toSorted((a, b) => b[0] - a[0])) {
     const s = takeAt(h.bag, i, n)!
     give(shop, s)
   }

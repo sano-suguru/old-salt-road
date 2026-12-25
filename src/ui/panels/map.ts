@@ -1,3 +1,4 @@
+import { entriesOf, has } from '../../core/keys.ts'
 import { coast, places, roads, size, veins, type Place } from '../../world/chart.ts'
 import { cell, seen } from '../../sim/map.ts'
 import type { Game } from '../../sim/game.ts'
@@ -9,7 +10,7 @@ import { regionNames } from '../words.ts'
 const S = 0.5
 const W = size.w * S,
   H = size.h * S
-const names: Partial<Record<Place, string>> = {
+const names = {
   ferry: '渡し場',
   village: '五つ岩の村',
   field: '赤旗の古戦場',
@@ -19,7 +20,7 @@ const names: Partial<Record<Place, string>> = {
   forest: '呼び声の森',
   fortress: '見張りの城塞',
   flower: '花の丘',
-}
+} satisfies Partial<Record<Place, string>>
 const spots: Record<(typeof stakeOrder)[number], Place> = {
   field: 'hill',
   marsh: 'marsh',
@@ -156,7 +157,7 @@ function draw(g: Game, c: HTMLCanvasElement) {
     p.strokeText(text, x * S, y * S + 12)
     p.fillText(text, x * S, y * S + 12)
   }
-  for (const [id, name] of Object.entries(names) as [Place, string][])
+  for (const [id, name] of entriesOf(names))
     if (known(places[id].x, places[id].y)) mark(places[id].x, places[id].y, name)
   p.font = '11px "Text"'
   for (const z of site.zones) {
@@ -213,7 +214,7 @@ function draw(g: Game, c: HTMLCanvasElement) {
   }
   // 今いる所と向き。
   const h = state.hero
-  const at = h.layer ? (places[state.region as 'mine'] ?? h) : h
+  const at = h.layer && has(places, state.region) ? places[state.region] : h
   p.save()
   p.translate(at.x * S, at.y * S)
   p.rotate(h.facing)

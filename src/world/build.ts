@@ -21,7 +21,8 @@ export function floored(site: Site, layer: number) {
     if (!list.length) return false
     const h = site.ground(x, y, layer)
     return list.some(
-      (d) => !d.rise && inBox(d, x, y, 0.2) && Math.abs(deckHeight(d, x, y) - h) < 0.45,
+      (d) =>
+        site.shown(d) && !d.rise && inBox(d, x, y, 0.2) && Math.abs(deckHeight(d, x, y) - h) < 0.45,
     )
   }
 }

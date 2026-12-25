@@ -121,11 +121,10 @@ export function sprites() {
     ['x.....x'],
   ]
   drops.forEach((lines, p) =>
-    lines.forEach((l, j) =>
-      [...l].forEach((c, i) => {
-        if (c === 'x') set(72 + p * 7 + i, 96 + 4 - lines.length + j, 0xffffff, 200 - p * 30)
-      }),
-    ),
+    lines.forEach((l, j) => {
+      for (let i = 0; i < l.length; i++)
+        if (l[i] === 'x') set(72 + p * 7 + i, 96 + 4 - lines.length + j, 0xffffff, 200 - p * 30)
+    }),
   )
   for (let p = 0; p < 5; p++)
     for (let y = 0; y < 14; y++)
@@ -145,11 +144,10 @@ export function sprites() {
     ['....', 'xxxx'],
   ]
   leaves.forEach((lines, p) =>
-    lines.forEach((l, j) =>
-      [...l].forEach((c, i) => {
-        if (c === 'x') set(16 + p * 4 + i, 112 + j, j ? 0xdddddd : 0xffffff)
-      }),
-    ),
+    lines.forEach((l, j) => {
+      for (let i = 0; i < l.length; i++)
+        if (l[i] === 'x') set(16 + p * 4 + i, 112 + j, j ? 0xdddddd : 0xffffff)
+    }),
   )
   set(48, 112, 0xffffff)
   for (const [x, y] of [
@@ -180,11 +178,9 @@ export function sprites() {
     ['....', '..xx', 'xxx.'],
   ]
   feathers.forEach((lines, p) =>
-    lines.forEach((l, j) =>
-      [...l].forEach((c, i) => {
-        if (c === 'x') set(80 + p * 4 + i, 112 + j, 0xffffff)
-      }),
-    ),
+    lines.forEach((l, j) => {
+      for (let i = 0; i < l.length; i++) if (l[i] === 'x') set(80 + p * 4 + i, 112 + j, 0xffffff)
+    }),
   )
   for (const [x, y] of [
     [100, 112],

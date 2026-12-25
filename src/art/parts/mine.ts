@@ -4,19 +4,21 @@ import { bloodPump, bloodTank, bloodTrough, headframe, liftCage } from '../forms
 import { minePortal, powderHouse } from '../forms/mine-stone.ts'
 import {
   chuteWood,
-  ladderShaft,
   mineCart,
   mineCartTipped,
+  rail,
+  railBend,
+  tagBoard,
+} from '../forms/mine-carts.ts'
+import {
+  ladderShaft,
   propFallen,
   propFrame,
   propFrameWide,
   propPost,
-  rail,
-  railBend,
   scaffoldA,
   scaffoldB,
   scaffoldBridge,
-  tagBoard,
 } from '../forms/mine-works.ts'
 
 export const mine: Parts = {

@@ -1,8 +1,11 @@
-import { chance, clamp, cloud, fract, step } from '../grain.ts'
-import { wrap, type Part, type Solid } from '../part.ts'
+import { chance, cloud, fract, step } from '../grain.ts'
+import { type Part, type Solid, wrap } from '../part.ts'
 import { egg, melt, put, rod, stuff } from '../shapes.ts'
-import { Mason, TAU, type P } from './fortress-kit.ts'
-import { gold, pipe, sinew } from './heart.ts'
+import { tone } from '../tones.ts'
+import { Mason } from './fortress-kit.ts'
+import { type P, TAU } from './fortress-skin.ts'
+import { D } from './fortress.ts'
+import { gold, pipe, sinew } from './heart-flesh.ts'
 
 // 心臓。高さ約11 m。広間の中央に立ち、根のような血管で床をつかむ。
 const trunk: P[] = [
@@ -23,17 +26,20 @@ const vena: P[] = [
   [2.5, -1.4, 9.2],
   [2.3, -1.3, 10.7],
 ]
-const roots: P[][] = Array.from({ length: 9 }, (_, i) => {
-  const a = (i / 9) * TAU + chance(i, 1, 4) * 0.4,
+const roots = Array.from({ length: 13 }, (_, i) => {
+  const a = (i / 13) * TAU + chance(i, 1, 4) * 0.35,
     c = Math.cos(a),
     s = Math.sin(a),
-    r = 4.3 + 0.7 * chance(i, 2, 4)
-  return [
-    [c * 1.7 - 0.5, s * 1.7 + 0.4, 1.9 + 0.5 * chance(i, 3, 4)],
-    [c * 2.6 - 0.3, s * 2.6 + 0.2, 0.75],
-    [c * 3.5 + s * 0.3, s * 3.5 - c * 0.3, 0.3],
-    [c * r, s * r, -0.25],
+    big = 0.3 + 0.42 * chance(i, 5, 4),
+    r = 3.7 + 1.3 * chance(i, 2, 4),
+    bend = (chance(i, 6, 4) - 0.5) * 1.6
+  const path: P[] = [
+    [c * 1.5 - 0.6, s * 1.5 + 0.4, 2.7 + 0.8 * chance(i, 3, 4)],
+    [c * 2.2 - 0.5, s * 2.2 + 0.3, 1.25],
+    [c * 2.9 - 0.2, s * 2.9 + 0.1, 0.42],
+    [c * r - s * bend, s * r + c * bend, -0.2],
   ]
+  return { path, big }
 })
 // 楔が抜けた四つの傷。
 const wounds = [
@@ -42,48 +48,169 @@ const wounds = [
   [2.9, 3.6, 0.5],
   [-2, 6, 0.46],
 ] as const
-function heartForm(x: number, y: number, z: number) {
-  if (z > 11.2 || Math.abs(x) > 6 || Math.abs(y) > 6) return
-  // 胴は尖った先を左下へ向けて傾く。
+// 胴の形だけの距離。尖った先を左下へ向けて傾く。
+function hull(x: number, y: number, z: number) {
   const h = z - 5,
     p = x + h * -0.2,
     q = y + h * 0.1
-  let d = egg(p + 0.25, q, h - 0.2, 3.25, 3.05, 4.5)
-  d = melt(d, egg(p - 1.55, q - 0.75, h - 0.9, 2.5, 2.5, 3.3), 0.9)
+  let d = egg(p + 0.25, q, h - 0.2, 3.2, 3, 4.5)
+  d = melt(d, egg(p - 1.6, q - 0.8, h - 0.9, 2.4, 2.4, 3.3), 0.8)
   const ear = Math.min(
     egg(x + 2.3, y + 0.4, z - 8, 1.75, 1.6, 1.35),
     egg(x - 2.55, y - 0.3, z - 8.1, 1.6, 1.8, 1.25),
   )
-  d = melt(d, ear, 0.7)
-  const a = Math.atan2(q, p),
-    r = Math.hypot(p, q)
-  if (d < 0.8) {
-    // 左右の室を分ける溝。脂に埋まり、太い金の管が通る。
-    const line = a - 0.95 - 0.35 * Math.sin(h * 0.55),
-      back = a + 2 - 0.3 * Math.sin(h * 0.6 + 1)
-    const wrapA = (v: number) => (v - Math.round(v / TAU) * TAU) * Math.max(r, 0.6)
-    const groove = Math.min(
-      Math.abs(wrapA(line)),
-      Math.abs(wrapA(back)),
-      h > 1.5 ? Math.abs(z - 7.1 - 0.3 * Math.sin(a * 2)) : 9,
+  return melt(d, ear, 0.5)
+}
+// 中心軸から見た向き a と高さ z にある、胴の表面の点。out は浮かせる量。
+function skinAt(a: number, z: number, out = 0): P {
+  const cx = (z - 5) * 0.2,
+    cy = (5 - z) * 0.1,
+    c = Math.cos(a),
+    s = Math.sin(a)
+  let r = 6
+  for (let i = 0; i < 40; i++) {
+    const d = hull(cx + c * r, cy + s * r, z)
+    if (d < 0.01) break
+    r -= d * 0.7
+  }
+  return [cx + c * (r + out), cy + s * (r + out), z]
+}
+type Tube = { path: P[]; r: number; end: number; at: P; far: number }
+const tubeOf = (path: P[], r: number, end: number): Tube => {
+  const at = path[path.length >> 1]!
+  return {
+    path,
+    r,
+    end,
+    at,
+    far: Math.max(...path.map((p) => Math.hypot(p[0] - at[0], p[1] - at[1], p[2] - at[2]))),
+  }
+}
+// 胴を這う金の管。幹から左右へ枝を出し、先ほど細くする。
+const coronary: Tube[] = []
+for (const [i, [a, top, bottom, lean]] of (
+  [
+    [0.95, 8.3, 1.4, -0.5],
+    [2.35, 8.2, 2, 0.45],
+    [3.5, 8.6, 2.2, 0.3],
+    [4.6, 8.4, 1.8, 0.5],
+    [5.95, 8.6, 2, -0.4],
+  ] as const
+).entries()) {
+  const at = (k: number): readonly [number, number] => [
+    a + lean * k + 0.13 * Math.sin(k * 7 + i * 2),
+    top + (bottom - top) * k,
+  ]
+  coronary.push(
+    tubeOf(
+      Array.from({ length: 12 }, (_, n) => skinAt(...at(n / 11), 0.03)),
+      0.15,
+      0.05,
+    ),
+  )
+  for (let b = 0; b < 8; b++) {
+    const k = 0.06 + b * 0.115 + 0.05 * chance(b, i, 3),
+      [a0, z0] = at(k),
+      side = b & 1 ? 1 : -1,
+      long = 0.5 + 0.34 * chance(b, i, 5) - k * 0.15
+    coronary.push(
+      tubeOf(
+        Array.from({ length: 6 }, (_, n) => {
+          const t = n / 5
+          return skinAt(
+            a0 + side * long * t,
+            z0 - 1.3 * t ** 1.3 + 0.12 * Math.sin(t * 9 + b),
+            0.01,
+          )
+        }),
+        0.08 - k * 0.02,
+        0.02,
+      ),
     )
-    const net = Math.abs(cloud(a * 1.5 + 4, h * 0.42, 6) - 0.5) + 0.004 * clamp(groove - 1.4, 0, 9),
-      near = Math.min(groove * 0.42, net * 5.6)
-    const body = d + 0.22 * step(0.75, 0.1, groove) + (cloud(p * 0.7, q * 0.7, h * 0.7) - 0.5) * 0.4
+  }
+}
+// 胴に食い込んだ、古い籠の骨。背中から脇を抱え、先は肉に沈む。
+const grip = [3.3, 4.5, 5.7].map((z, i) =>
+  tubeOf(
+    Array.from({ length: 8 }, (_, n) => {
+      const t = n / 7
+      return skinAt(
+        -2.4 - i * 0.12 - t * (2 - i * 0.22),
+        z + 1.1 * Math.sin(t * 2.4),
+        0.16 - 0.34 * t ** 3,
+      )
+    }),
+    0.25,
+    0.09,
+  ),
+)
+const reach = (list: readonly Tube[], x: number, y: number, z: number) => {
+  let d = 1e9
+  for (const t of list) {
+    const far = Math.hypot(x - t.at[0], y - t.at[1], z - t.at[2]) - t.far - 0.2
+    if (far > 0.4 || far > d) continue
+    d = Math.min(d, pipe(x, y, z, t.path, t.r, t.end)[0])
+  }
+  return d
+}
+function heartForm(x: number, y: number, z: number) {
+  if (z > 11.2 || Math.abs(x) > 6 || Math.abs(y) > 6) return
+  let d = hull(x, y, z)
+  // 床をつかむ根は、胴となめらかにつながる。
+  let foot = 1e9,
+    way = 0
+  if (z < 4)
+    for (const [i, { path, big }] of roots.entries()) {
+      const c = path[1]!
+      if (Math.hypot(x - c[0], y - c[1], z - c[2]) > 4) continue
+      const [e, k] = pipe(x, y, z, path, big, big * 0.3)
+      if (e < foot) {
+        foot = e
+        way = k * 5 + i
+      }
+    }
+  const body = d
+  d = melt(d, foot, 0.9)
+  if (d < 0.7) {
+    const h = z - 5,
+      a = Math.atan2(y - (5 - z) * 0.1, x - (z - 5) * 0.2),
+      r = Math.hypot(x, y)
+    const near = body < 0.5 ? reach(coronary, x, y, z) : 9
+    d += (cloud(x * 0.7, y * 0.7, z * 0.7) - 0.5) * 0.36
     let pit = 9
     for (const [t, high, size] of wounds) {
-      const u = wrapA(a - t),
+      const u = (a - t - Math.round((a - t) / TAU) * TAU) * r,
         v = z - high
       pit = Math.min(
         pit,
         Math.max(Math.abs(u), Math.abs(v) * 0.8, (Math.abs(u) + Math.abs(v)) * 0.68) - size,
       )
     }
-    if (pit < 0.06) gold(body + 0.5 * step(0.06, -0.25, pit), -pit < 0.12 ? 0.06 : 0, 0.1)
-    else if (near < 0.075)
-      gold((body - 0.12 * Math.sqrt(Math.max(0, 1 - (near / 0.075) ** 2))) * 0.8, near, 0.09)
-    else if (near < 0.13) put(body * 0.8, stuff.vein)
-    else sinew(body - 0.16 * step(0.4, 0.08, pit), h * 0.8 + a * 1.3, a * 2.1 - h * 0.55, 7, 0.46)
+    if (pit < 0.05) gold(d + 0.5 * step(0.05, -0.25, pit), -pit < 0.12 ? 0.06 : 0, 0.1)
+    else {
+      const deep = d - 0.16 * step(0.4, 0.08, pit),
+        fat =
+          near +
+          0.9 * (0.62 - cloud(x * 0.6 + 2, y * 0.6, z * 0.6)) +
+          0.16 * cloud(x * 2, y * 2, z * 2)
+      if (near < 0.03) put(deep * 0.9, stuff.vein)
+      // 管の両脇にだけ付く、淡い脂。
+      else if (fat < 0.3)
+        put(
+          (deep - 0.06) * 0.9,
+          stuff.tint,
+          tone.bone,
+          0.78 - near * 0.8 + 0.1 * cloud(x * 3, y * 3, z * 3),
+          1,
+        )
+      else if (foot < body) sinew(deep, way, a * 3 + way * 0.2, 7, 0.3, false)
+      else sinew(deep, h * 0.8 + a * 1.3, a * 2.1 - h * 0.55, 7, 0.46, false)
+    }
+    if (near < 0.3 && pit > 0.05) gold(near * 0.9, 0.35 * cloud(x * 2, y * 2, z * 2), 0.6)
+  }
+  if (body < 0.9) {
+    const e = reach(grip, x, y, z)
+    if (e < 0.5) put(e * 0.9, stuff.bone, z, 1)
   }
   // 太い血管。口は天井へ向けて開いている。
   for (const [i, path, big, end] of [
@@ -104,28 +231,7 @@ function heartForm(x: number, y: number, z: number) {
     )
   }
   const cap = Math.hypot(x - 2.3, y + 1.3)
-  if (z > 10 && cap < 1) {
-    put(Math.max(cap - 0.42, Math.abs(z - 10.95) - 0.2), stuff.vein)
-  }
-  // 床をつかむ根。
-  if (z < 3.4)
-    for (const [i, path] of roots.entries()) {
-      const c = path[1]!
-      if (Math.hypot(x - c[0], y - c[1], z - c[2]) > 3.4) continue
-      const [e, k] = pipe(x, y, z, path, 0.52, 0.16)
-      if (e > 0.7) continue
-      sinew(
-        e + (cloud(x * 1.6, y * 1.6, z * 1.6) - 0.5) * 0.12,
-        k * 7 + z,
-        Math.atan2(z - 0.4, x * c[1] - y * c[0]) * 0.6 + k,
-        i,
-        0.22,
-      )
-      if (i % 3 === 0) {
-        const [g] = pipe(x, y, z - 0.4 + k * 0.32, path, 0.07, 0.04)
-        gold(g, 0.03)
-      }
-    }
+  if (z > 10 && cap < 1) put(Math.max(cap - 0.42, Math.abs(z - 10.95) - 0.2), stuff.vein)
 }
 // 心臓の四分の一。四つとも原点は心臓の中央の床で、同じ場所に同じ向きで重ねて置く。
 // A が -x -y、B が +x -y、C が -x +y、D が +x +y。
@@ -149,12 +255,10 @@ export function heartMass(sx: -1 | 1, sy: -1 | 1): Part {
   }
 }
 
-export const cageR = 9
 // 心臓を囲む骨の籠の1/8。原点は心臓の中央の床で、turn を45°ずつ変えて並べる。
 // open は骨が外へ反って開いた姿。骨の間 (幅約1.5 m) を通れる。
 export function cage(open: boolean): Part {
-  const m = new Mason(open ? 271 : 269),
-    D = Math.PI / 180
+  const m = new Mason(open ? 271 : 269)
   const ribs = [-15, 0, 15]
   for (const [i, t] of ribs.entries()) {
     const c = Math.cos(t * D),
@@ -307,9 +411,9 @@ export function greatVein(): Part {
           return Math.abs(e - Math.round(e / TAU) * TAU) * wide
         }),
       )
-    if (vein < 0.085)
-      gold(Math.max(d - 0.09 * Math.sqrt(1 - (vein / 0.085) ** 2), z - 10), vein, 0.1)
-    else if (vein < 0.13) put(Math.max(d, z - 10), stuff.vein)
+    const thin = 0.018 + 0.06 * step(0.34, 0.66, cloud(z * 0.7, a, 4))
+    if (vein < thin) gold(Math.max(d - 0.07 * Math.sqrt(1 - (vein / thin) ** 2), z - 10), vein, 0.1)
+    else if (vein < thin + 0.04) put(Math.max(d, z - 10), stuff.vein)
     else sinew(Math.max(d, z - 10), z * 0.8 + a, a * 0.8 - z * 0.24, 6, 0.3)
     // 細い血管が巻き付く。
     const w = z * 1.15 + 1 - a,

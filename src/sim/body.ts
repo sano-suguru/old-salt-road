@@ -122,6 +122,7 @@ export function tend(g: Game, hours: number) {
   }
 }
 export const most = (h: Hero) => 100 - Math.max(0, ...h.wounds.map((w) => w.rot)) * 40
+const step = (v: number, ...at: number[]) => at.filter((a) => v < a).length
 // 具合が変わった時だけ、短い言葉で知らせる。
 function tell(g: Game, h: Hero, o: { bleed: number; rot: number }) {
   const f = g.state.flags
@@ -131,7 +132,6 @@ function tell(g: Game, h: Hero, o: { bleed: number; rot: number }) {
     if (v) f[`tell/${name}`] = v
     else delete f[`tell/${name}`]
   }
-  const step = (v: number, ...at: number[]) => at.filter((a) => v < a).length
   level('food', step(h.food, 32, 14, 6), [
     '腹が減ってきた',
     '空腹で手に力が入らない',

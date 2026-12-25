@@ -59,7 +59,10 @@ export function hound(g: Game, f: Foe, d: FoeDef, v: View) {
       f.since = g.tick
     }
   }
-  if (f.mind === 'wary') return search(g, f, d, d.walk * 1.2)
+  if (f.mind === 'wary') {
+    search(g, f, d, d.walk * 1.2)
+    return
+  }
   idle(g, f, d)
 }
 export function wolf(g: Game, f: Foe, d: FoeDef, v: View) {
@@ -84,7 +87,10 @@ export function wolf(g: Game, f: Foe, d: FoeDef, v: View) {
       age(g, f) % 9 > 7.4
     if (hot < 0.35 && open && tryBlow(g, f, d, v)) return
     if (v.d < 1.7 && tryBlow(g, f, d, v, ['slash'])) return
-    if (v.d > 9) return void go(g, f, d, t, { speed: d.fast, run: true, stop: 1 })
+    if (v.d > 9) {
+      go(g, f, d, t, { speed: d.fast, run: true, stop: 1 })
+      return
+    }
     // 円を描いて回る。
     const side = Math.floor(age(g, f) / 4 + f.seed) % 2 ? 1 : -1,
       want = 4 + hot * 3
@@ -97,7 +103,10 @@ export function wolf(g: Game, f: Foe, d: FoeDef, v: View) {
     if (age(g, f) < 0.05) g.sound('howl', f, 40, { who: f.kind, by: f.id })
     return
   }
-  if (f.mind === 'wary') return search(g, f, d, d.walk)
+  if (f.mind === 'wary') {
+    search(g, f, d, d.walk)
+    return
+  }
   idle(g, f, d)
 }
 // 音のした方へ直線に突き進み、壁に当たると止まる。
@@ -120,7 +129,10 @@ export function charger(g: Game, f: Foe, d: FoeDef, v: View) {
   if (rouse(g, f, v, { pause: 0.5, lose: 9 }) && f.seen) {
     if (v.d < 1.9 && g.tick > (f.cool['kick'] ?? 0)) {
       const b = d.blows[0]!
-      if (Math.abs(wrap(toward(f, g.state.hero) - f.facing)) < 0.8) return start(g, f, b)
+      if (Math.abs(wrap(toward(f, g.state.hero) - f.facing)) < 0.8) {
+        start(g, f, b)
+        return
+      }
     }
     const off = face(f, d, f.seen)
     halt(f)
@@ -140,7 +152,10 @@ export function charger(g: Game, f: Foe, d: FoeDef, v: View) {
     return
   }
   if (f.mind === 'notice') return
-  if (f.mind === 'wary') return search(g, f, d, d.walk)
+  if (f.mind === 'wary') {
+    search(g, f, d, d.walk)
+    return
+  }
   idle(g, f, d)
 }
 function trample(g: Game, f: Foe, d: FoeDef) {
@@ -166,7 +181,8 @@ export function stag(g: Game, f: Foe, d: FoeDef, v: View) {
     const t = v.target ?? f.seen
     if (!t || dist(f, f.home) > 42) {
       f.form['anger'] = 0
-      return mood(g, f, 'wander')
+      mood(g, f, 'wander')
+      return
     }
     go(g, f, d, t, { speed: d.fast, run: true, stop: 1 })
     if (age(g, f) > 22) {
@@ -198,7 +214,10 @@ export function stag(g: Game, f: Foe, d: FoeDef, v: View) {
     return
   }
   f.form['anger'] = Math.max(0, anger - 0.5)
-  if (f.hp < d.hp * 0.98 && f.aware >= 1) return mood(g, f, 'chase')
+  if (f.hp < d.hp * 0.98 && f.aware >= 1) {
+    mood(g, f, 'chase')
+    return
+  }
   mood(g, f, 'idle')
   graze(g, f, d)
 }
@@ -213,7 +232,8 @@ function graze(g: Game, f: Foe, d: FoeDef) {
       f.goal = { layer: f.layer, x, y, z: g.space.ground(f.layer, x, y) }
       f.plan = g.tick + 600
     }
-    return halt(f)
+    halt(f)
+    return
   }
   push(g, f, d, toward(f, f.goal), { speed: d.slow })
 }
@@ -238,11 +258,16 @@ export function kelpie(g: Game, f: Foe, d: FoeDef, v: View) {
     return
   }
   f.form['reveal'] = Math.min(1, (f.form['reveal'] ?? 0) + 0.04)
-  if (f.form['reveal'] < 0.8) return halt(f)
+  if (f.form['reveal'] < 0.8) {
+    halt(f)
+    return
+  }
   if (tryBlow(g, f, d, v)) return
   const t = v.target ?? f.seen
-  if (t && (g.space.depth(f) > 0.05 || dist(f, f.home) < 11))
-    return void go(g, f, d, t, { speed: d.fast, run: v.d > 4, stop: 0.9 })
+  if (t && (g.space.depth(f) > 0.05 || dist(f, f.home) < 11)) {
+    go(g, f, d, t, { speed: d.fast, run: v.d > 4, stop: 0.9 })
+    return
+  }
   // 水へ戻り、しばらくして初めの姿に返る。
   if (go(g, f, d, f.home, { speed: d.walk, stop: 0.8 }) && v.d > 18) {
     f.form['lure'] = 1

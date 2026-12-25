@@ -1,3 +1,4 @@
+import { oneOf } from '../core/keys.ts'
 import { count, defOf, drop, give, has, stackOf, take, takeAt, twoHands } from './bag.ts'
 import { consume, refuse, treat } from './body.ts'
 import { itemOf } from './data/items.ts'
@@ -12,7 +13,8 @@ import type { Hero, Stack } from './state.ts'
 // 装備の持ち替え、作る、直す、投げる。
 export type Slot = 'right' | 'left' | 'back' | 'body' | 'head' | 'feet' | 'cloak'
 const wears = ['body', 'head', 'feet', 'cloak'] as const
-const isWear = (s: string): s is (typeof wears)[number] => (wears as readonly string[]).includes(s)
+const isWear = (s: string) => oneOf(wears, s)
+const isHeld = (s: string) => oneOf(['right', 'left', 'back'] as const, s)
 const stow = (h: Hero, s: Stack | undefined) => {
   if (!s) return
   if (itemOf(s.id).light) s.loaded = false
@@ -108,7 +110,10 @@ export function light(g: Game) {
   const held = h.left && itemOf(h.left.id).light
   if (held) {
     if (h.left!.loaded === false) {
-      if (!fires(g)) return void refuse(g, '火種がない')
+      if (!fires(g)) {
+        refuse(g, '火種がない')
+        return
+      }
       h.left!.loaded = true
       g.sound('ignite', h, 4, { by: 'hero' })
     } else {
@@ -123,9 +128,18 @@ export function light(g: Game) {
   const i = ['lantern', 'torch', 'candle']
     .map((id) => h.bag.findIndex((s) => s.id === id && (s.wear ?? 1) > 0))
     .find((n) => n >= 0)
-  if (i === undefined) return void refuse(g, '灯りがない')
-  if (twoHands(h.right)) return void refuse(g, '両手がふさがっている。火をつけて地面に置ける')
-  if (!fires(g)) return void refuse(g, '火種がない')
+  if (i === undefined) {
+    refuse(g, '灯りがない')
+    return
+  }
+  if (twoHands(h.right)) {
+    refuse(g, '両手がふさがっている。火をつけて地面に置ける')
+    return
+  }
+  if (!fires(g)) {
+    refuse(g, '火種がない')
+    return
+  }
   stow(h, h.left)
   h.left = takeAt(h.bag, i)!
   h.left.loaded = true
@@ -137,27 +151,39 @@ export function ground(g: Game) {
   if (h.act || h.held) return
   let s = h.left && itemOf(h.left.id).light ? h.left : undefined
   if (s) {
-    if (s.loaded === false && !fires(g)) return void refuse(g, '火種がない')
+    if (s.loaded === false && !fires(g)) {
+      refuse(g, '火種がない')
+      return
+    }
     delete h.left
   } else {
     const i = ['torch', 'lantern', 'candle']
       .map((id) => h.bag.findIndex((o) => o.id === id && (o.wear ?? 1) > 0))
       .find((n) => n >= 0)
-    if (i === undefined) return void refuse(g, '灯りがない')
-    if (!fires(g)) return void refuse(g, '火種がない')
+    if (i === undefined) {
+      refuse(g, '灯りがない')
+      return
+    }
+    if (!fires(g)) {
+      refuse(g, '火種がない')
+      return
+    }
     s = takeAt(h.bag, i)!
   }
   s.loaded = true
   drop(g, s, { ...h, x: h.x + Math.cos(h.facing) * 0.5, y: h.y + Math.sin(h.facing) * 0.5 }, true)
   g.sound('ignite', h, 5, { by: '' })
 }
-export const canThrow = (id: string) => ['stone', 'pot', 'firepot', 'lure', 'torch'].includes(id)
+const thrown = ['stone', 'pot', 'firepot', 'lure'] as const
+export const canThrow = (id: string) => id === 'torch' || oneOf(thrown, id)
 export function toss(g: Game, i: number, input: Input) {
   const h = g.state.hero,
     s = h.bag[i]
-  if (!s || h.act || h.held || !canThrow(s.id)) return
-  if (s.id === 'firepot' && !fires(g)) return void refuse(g, '火種がない')
-  if (s.id === 'torch') return
+  if (!s || h.act || h.held || !oneOf(thrown, s.id)) return
+  if (s.id === 'firepot' && !fires(g)) {
+    refuse(g, '火種がない')
+    return
+  }
   takeAt(h.bag, i)
   const aim = input.aimed ? input.aim : h.facing
   h.facing = aim
@@ -171,7 +197,7 @@ export function toss(g: Game, i: number, input: Input) {
       z: h.z + (h.crouch ? 1 : 1.5),
     },
     aim,
-    s.id as 'stone',
+    s.id,
     {
       speed: 11.5,
       harm: s.id === 'stone' ? 7 : 5,
@@ -196,12 +222,27 @@ export function quick(g: Game, slot: number, input: Input) {
     id = h.quick[slot]
   if (!id) return
   const d = itemOf(id)
-  if (d.light) return light(g)
+  if (d.light) {
+    light(g)
+    return
+  }
   const i = h.bag.findIndex((s) => s.id === id)
-  if (i < 0) return void refuse(g, `${d.name}がない`)
-  if (canThrow(id)) return toss(g, i, input)
-  if (id === 'snare') return setSnare(g)
-  if (d.weapon || d.shield || d.wear) return equip(g, i)
+  if (i < 0) {
+    refuse(g, `${d.name}がない`)
+    return
+  }
+  if (canThrow(id)) {
+    toss(g, i, input)
+    return
+  }
+  if (id === 'snare') {
+    setSnare(g)
+    return
+  }
+  if (d.weapon || d.shield || d.wear) {
+    equip(g, i)
+    return
+  }
   if (h.act) return
   consume(g, i)
 }
@@ -216,7 +257,10 @@ export function make(g: Game, id: string, at: string) {
   const r = recipeOf(id)
   if (!r || (r.at && r.at !== at)) return
   const why = lacking(g, r)
-  if (why) return void refuse(g, why)
+  if (why) {
+    refuse(g, why)
+    return
+  }
   g.state.hero.task = {
     act: 'make',
     target: id,
@@ -252,7 +296,10 @@ export function fix(g: Game, slot: 'right' | 'left' | 'back' | 'body') {
   const h = g.state.hero,
     s = slot === 'body' ? h.wear.body : h[slot]
   if (!s || itemOf(s.id).light) return
-  if ((s.wear ?? 1) > 0.92) return void refuse(g, '傷みはない')
+  if ((s.wear ?? 1) > 0.92) {
+    refuse(g, '傷みはない')
+    return
+  }
   const { folk } = g.state
   const smith = (['berta', 'jost'] as const).some(
     (i) =>
@@ -264,8 +311,10 @@ export function fix(g: Game, slot: 'right' | 'left' | 'back' | 'body') {
   const need = mendWith(s)
   if (!smith) {
     const lack = need.filter(([id, n]) => count(h.bag, id) < n)
-    if (lack.length)
-      return void refuse(g, `${lack.map(([id]) => itemOf(id).name).join('と')}が要る`)
+    if (lack.length) {
+      refuse(g, `${lack.map(([id]) => itemOf(id).name).join('と')}が要る`)
+      return
+    }
     for (const [id, n] of need) take(h.bag, id, n)
   }
   h.task = {
@@ -279,7 +328,7 @@ export function fix(g: Game, slot: 'right' | 'left' | 'back' | 'body') {
 }
 export function fixed(g: Game, slot: string, smith: boolean) {
   const h = g.state.hero,
-    s = slot === 'body' ? h.wear.body : h[slot as 'right']
+    s = slot === 'body' ? h.wear.body : isHeld(slot) ? h[slot] : undefined
   if (!s) return
   s.wear = Math.min(smith ? 1 : 0.85, (s.wear ?? 1) + (smith ? 0.8 : 0.35))
   g.sound('grind', h, 10, { by: 'hero', stuff: 'metal' })

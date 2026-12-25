@@ -19,7 +19,7 @@ export class Screens {
     this.layer = layer
     addEventListener('keydown', (e) => this.key(e))
     layer.addEventListener('click', (e) => {
-      const b = (e.target as HTMLElement).closest('button')
+      const b = e.target instanceof Element && e.target.closest('button')
       if (b && !b.hasAttribute('aria-disabled')) this.onsound('choose')
     })
   }
@@ -53,7 +53,7 @@ export class Screens {
     const s = this.stack.find((v) => v.name === name)
     if (!s) return
     const all = [...s.root.querySelectorAll<HTMLElement>('button, input')],
-      at = all.indexOf(document.activeElement as HTMLElement)
+      at = all.findIndex((e) => e === document.activeElement)
     const scrolls = [...s.root.querySelectorAll('.scroll')].map((e) => e.scrollTop)
     s.root.replaceWith(root)
     s.root = root

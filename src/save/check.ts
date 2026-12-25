@@ -1,7 +1,8 @@
+import { isRecord } from '../core/keys.ts'
 import { itemOf } from '../sim/data/items.ts'
 import { foes } from '../sim/data/foes.ts'
 import { size } from '../world/chart.ts'
-import { classes, edition, folkIds, type Stack, type State } from '../sim/state.ts'
+import { classes, edition, folkIds, type State } from '../sim/state.ts'
 
 // 読み込む前に、版、座標、番号、持ち主、数を確かめる。壊れた保存で世界を始めない。
 export class Broken extends Error {}
@@ -10,23 +11,24 @@ const num = (v: unknown, lo: number, hi: number, what: string) => {
   if (typeof v !== 'number' || !Number.isFinite(v) || v < lo || v > hi) throw new Broken(what)
 }
 const obj = (v: unknown, what: string): Record<string, unknown> => {
-  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Broken(what)
-  return v as Record<string, unknown>
+  if (!isRecord(v)) throw new Broken(what)
+  return v
 }
 const list = (v: unknown, most: number, what: string): unknown[] => {
   if (!Array.isArray(v) || v.length > most) throw new Broken(what)
   return v
 }
 function stack(v: unknown) {
-  const s = obj(v, '品物') as unknown as Stack
+  const s = obj(v, '品物'),
+    id = String(s['id'])
   try {
-    itemOf(s.id)
+    itemOf(id)
   } catch {
-    throw new Broken(`品物 ${String(s.id)}`)
+    throw new Broken(`品物 ${id}`)
   }
-  num(s.n, 1, 9999, '品物の数')
-  if (!Number.isInteger(s.n)) throw new Broken('品物の数')
-  if (s.wear !== undefined) num(s.wear, -1, 1.001, '品物の傷み')
+  num(s['n'], 1, 9999, '品物の数')
+  if (!Number.isInteger(s['n'])) throw new Broken('品物の数')
+  if (s['wear'] !== undefined) num(s['wear'], -1, 1.001, '品物の傷み')
 }
 const place = (v: unknown, what: string) => {
   const p = obj(v, what)
@@ -36,7 +38,7 @@ const place = (v: unknown, what: string) => {
   num(p['layer'], 0, 40, what)
   return p
 }
-export function check(v: unknown): State {
+function verify(v: unknown): asserts v is State {
   const s = obj(v, '形')
   if (typeof s['edition'] !== 'number') throw new Broken('版')
   if (s['edition'] !== edition) throw new Old(s['edition'] > edition ? '新しい版' : '以前の版')
@@ -73,8 +75,10 @@ export function check(v: unknown): State {
     carts.add(String(o['id']))
     list(o['load'], 600, '荷').forEach(stack)
   }
-  for (const k of ['cart', 'boat'])
-    if (h[k] !== undefined && !carts.has(String(h[k]))) throw new Broken('荷車の持ち主')
+  for (const k of ['cart', 'boat']) {
+    const id = String(h[k])
+    if (h[k] !== undefined && !carts.has(id)) throw new Broken('荷車の持ち主')
+  }
   const folk = obj(s['folk'], '住民')
   for (const id of folkIds) place(folk[id], '住民')
   for (const k of [
@@ -106,7 +110,10 @@ export function check(v: unknown): State {
     'followers',
   ])
     list(s[k], 20000, k)
-  const stakes = s['stakes'] as unknown[]
+  const stakes = list(s['stakes'], 20000, 'stakes')
   if (new Set(stakes).size !== stakes.length || stakes.length > 4) throw new Broken('楔')
-  return s as unknown as State
+}
+export function check(v: unknown): State {
+  verify(v)
+  return v
 }

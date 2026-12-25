@@ -12,11 +12,16 @@ import {
   saint,
   wheel,
 } from '../forms/town.ts'
+import { vaults } from '../forms/citycrypt.ts'
 import { halls } from '../forms/cityhall.ts'
 import { homes } from '../forms/cityhouse.ts'
+import { lodges } from '../forms/citylodge.ts'
 import { sanctum } from '../forms/citynave.ts'
+import { square } from '../forms/citysquare.ts'
+import { stairs } from '../forms/citystep.ts'
 import { street } from '../forms/citystreet.ts'
 import { walls } from '../forms/citywall.ts'
+import { works } from '../forms/citywork.ts'
 import { home } from '../house.ts'
 import { small, wrap, type Parts } from '../part.ts'
 
@@ -35,7 +40,7 @@ export const city: Parts = {
     hearth: { side: 3, u: -0.4 },
     plan: [
       { cut: 'x', at: -0.6, door: 1, a: '店', b: '台所' },
-      { cut: 'x', at: 0.4, door: 0.8, a: '寝室', b: '薬の部屋' },
+      { cut: 'x', at: -0.9, door: 0.8, a: '寝室', b: '薬の部屋' },
     ],
     flights: [{ floor: 0, x: 2.4, y: -2.15, turn: 2, run: 2.4 }],
     openings: [
@@ -105,8 +110,13 @@ export const city: Parts = {
     slack: 0.08,
   },
   ...homes,
+  ...lodges,
   ...halls,
+  ...works,
   ...walls,
+  ...stairs,
   ...street,
+  ...square,
   ...sanctum,
+  ...vaults,
 }

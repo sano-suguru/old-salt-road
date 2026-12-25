@@ -73,6 +73,7 @@ export function clearance(data: Uint8Array, w: number, d: number, h: number) {
   for (let i = 0; i < gap.length; i++) if (gap[i]) data[i * 2 + 1] = gap[i]!
 }
 
+const band = (base: number, v: number) => base + clamp(Math.floor(v * steps), 0, steps - 1)
 export function bake(
   lo: readonly [number, number, number],
   hi: readonly [number, number, number],
@@ -188,7 +189,6 @@ export function bake(
   type Leaf = [number, number, number, number, number]
   const leaves: Leaf[] = [],
     nests = new Set<number>()
-  const band = (base: number, v: number) => base + clamp(Math.floor(v * steps), 0, steps - 1)
   for (let k = 0, at = 0; k < h; k++)
     for (let j = 0; j < d; j++)
       for (let i = 0; i < w; i++, at++) {
@@ -292,10 +292,10 @@ export function bake(
             const lean = chance(i, j, 9002) * 2 - 1,
               lie = chance(i, j, 9003) * 2 - 1
             for (let q = 1; q <= tall; q++) {
-              const e = i + Math.round((lean * q * q) / tall / 3),
+              const g = i + Math.round((lean * q * q) / tall / 3),
                 f = j + Math.round((lie * q * q) / tall / 3)
-              if (e < 0 || f < 0 || e >= w || f >= d || k + q >= h) break
-              const to = e + f * w + (k + q) * layer
+              if (g < 0 || f < 0 || g >= w || f >= d || k + q >= h) break
+              const to = g + f * w + (k + q) * layer
               if (ink[to]) continue
               ink[to] = band(
                 dry ? tone.hay : tone.moss,

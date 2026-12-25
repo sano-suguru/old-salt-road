@@ -1,16 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { city } from '../src/art/parts/city.ts'
-import { dry } from '../src/world/land.ts'
+import { Land, dry } from '../src/world/land.ts'
 import { Site, type Pos } from '../src/world/site.ts'
 import { Space } from '../src/world/space.ts'
 import type { Survey } from '../src/world/survey.ts'
 
 // 平らな地面に部品を一つだけ置き、体が通れるかを確かめる。
-const flat = {
-  land: { height: () => 0, water: () => dry, soil: () => 0 },
-  caves: [],
-  lookAt: () => 0,
-} as unknown as Survey
+const land = new Land([], [])
+land.height = () => 0
+land.water = () => dry
+const flat: Survey = { land, caves: [], lookAt: () => 0 }
 const r = 0.28,
   tall = 1.7,
   unit = 0.25

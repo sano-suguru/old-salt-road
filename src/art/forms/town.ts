@@ -51,14 +51,16 @@ export function ribcage(length: number, tall: number, thick: number, thin: numbe
         nz = ez
       }
     }
-    if (d > 1) return put(d, stuff.bone)
+    if (d > 1) {
+      put(d, stuff.bone)
+      return
+    }
     const long = at * 1.1,
       round = Math.atan2(nx, Math.hypot(ny, nz) * Math.sign(nz - ny || 1))
     d +=
       (cloud(long * 1.4, round * 2.2, seed) - 0.5) * 0.26 +
       0.03 * Math.sin(round * 7 + cloud(x * 0.6, y * 0.6, z * 0.6) * 4)
     const crack = Math.abs(cloud(long * 0.75, round * 1.2, seed + 5) - 0.5)
-    const split = crack < 0.021
     // ひびは彫らずに色で描く。1升の穴は影で黒い点の列に見える。
     let bleed = 9
     for (const [i, side] of spikes) {

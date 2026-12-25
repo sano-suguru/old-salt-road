@@ -58,6 +58,8 @@ export const pile = (
   tall: number,
   n: number,
   seed: number,
+  // 底の高さ、石の大きさの倍率、光る石の番号。
+  more: { z?: number; size?: number; lit?: readonly number[] } = {},
 ): Lump[] =>
   Array.from({ length: n }, (_, i) => {
     const q = (k: number) => chance(i, k, seed),
@@ -67,10 +69,10 @@ export const pile = (
     return {
       x: cx + Math.cos(a) * l * wide,
       y: cy + Math.sin(a) * l * deep,
-      z: tall * (1 - l) ** 0.8 + r * 0.25,
-      r,
+      z: (more.z ?? 0) + tall * (1 - l) ** 0.8 + r * 0.25,
+      r: r * (more.size ?? 1),
       seed: seed * 17 + i,
-      lit: q(4) > 0.9 && l < 0.8,
+      lit: more.lit ? more.lit.includes(i) : q(4) > 0.9 && l < 0.8,
     }
   })
 
@@ -312,7 +314,7 @@ export const pipe = (path: readonly P[], r: number): Shape =>
       put(
         Math.max(
           l - r * 1.9 + Math.max(0, z - t[2] - 0.14) * 1.4,
-          t[2] + 0.12 - z,
+          t[2] - 0.05 - z,
           z - t[2] - 0.34,
         ),
         stuff.iron,
@@ -336,7 +338,6 @@ export function barracks(): Part {
     base: 'log',
     upper: 'plank',
     roof: 'shingle',
-    dormer: 2.3,
     plan: [
       {
         cut: 'x',

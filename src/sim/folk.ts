@@ -1,5 +1,5 @@
 import { clamp, dist, toward, turnTo } from '../core/math.ts'
-import type { Pos, Post } from '../world/site.ts'
+import { textOf, type Pos, type Post } from '../world/site.ts'
 import { barrier, doorState, setDoor } from './doors.ts'
 import type { Game } from './game.ts'
 import { folkIds, hourOf, isNight, rate, type Folk } from './state.ts'
@@ -105,8 +105,8 @@ export function runFolk(g: Game) {
     if (Math.hypot(f.x - p.x, f.y - p.y) < 0.45 && Math.abs(f.z - p.z) < 1) {
       f.vx = f.vy = 0
       delete f.goal
-      const r = p.data?.['routine']
-      if (r) f.routine = String(r)
+      const r = textOf(p, 'routine')
+      if (r) f.routine = r
       else delete f.routine
       f.facing = turnTo(f.facing, near && !r ? toward(f, h) : (p.turn ?? 0), 0.09)
     } else {
@@ -139,7 +139,8 @@ function trail(g: Game, f: Folk) {
   // 主人公が離れすぎると、最後に見た所で待つ。
   if (f.layer !== h.layer) {
     if (dist(f, h) < 14) Object.assign(f, { layer: h.layer, x: h.x, y: h.y, z: h.z })
-    return stay(g, f)
+    stay(g, f)
+    return
   }
   const d = dist(f, h)
   if (d > 2.2 && d < 40) walk(g, f, h, d > 5 ? 4.1 : 2.3)
@@ -162,7 +163,10 @@ export function walk(g: Game, f: Folk, to: Pos, speed: number) {
     else delete f.path
   }
   const next = f.path?.[0]
-  if (!next) return stay(g, f)
+  if (!next) {
+    stay(g, f)
+    return
+  }
   if (Math.hypot(next.x - f.x, next.y - f.y) < 0.3) {
     f.path!.shift()
     if (!f.path!.length) delete f.path

@@ -1,3 +1,5 @@
+import { has, isRecord, keysOf, tableOf } from '../core/keys.ts'
+
 // 設定。端末ごとに覚える。読めない値は初めの値へ戻す。
 export const actions = {
   up: ['上へ歩く', 'KeyW'],
@@ -47,10 +49,7 @@ export type Settings = {
   hold: boolean
 }
 const plain = (): Settings => ({
-  keys: Object.fromEntries(Object.entries(actions).map(([k, v]) => [k, v[1]])) as Record<
-    Action,
-    string
-  >,
+  keys: tableOf(keysOf(actions), (k) => actions[k][1]),
   ui: 1,
   bright: 1,
   master: 0.8,
@@ -80,15 +79,21 @@ const limits: Partial<Record<keyof Settings, readonly [number, number]>> = {
 export function loadSettings(): Settings {
   const out = plain()
   try {
-    const old = JSON.parse(localStorage.getItem(key) ?? '{}') as Partial<Settings>
-    for (const [k, v] of Object.entries(old) as [keyof Settings, unknown][]) {
+    const old: unknown = JSON.parse(localStorage.getItem(key) ?? '{}')
+    if (!isRecord(old)) return out
+    for (const [k, v] of Object.entries(old)) {
+      if (!has(out, k)) continue
       const limit = limits[k]
       if (limit && typeof v === 'number')
         Object.assign(out, { [k]: Math.min(limit[1], Math.max(limit[0], v)) })
       else if (typeof v === 'boolean' && typeof out[k] === 'boolean') Object.assign(out, { [k]: v })
     }
-    for (const k of Object.keys(actions) as Action[])
-      if (typeof old.keys?.[k] === 'string') out.keys[k] = old.keys[k]
+    const codes = old['keys']
+    if (!isRecord(codes)) return out
+    for (const k of keysOf(actions)) {
+      const code = codes[k]
+      if (typeof code === 'string') out.keys[k] = code
+    }
   } catch {
     // 読めない設定は使わない。
   }

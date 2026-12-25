@@ -1,3 +1,4 @@
+import { keysOf } from '../../core/keys.ts'
 import type { Parts } from '../part.ts'
 import { city } from './city.ts'
 import { common } from './common.ts'
@@ -32,4 +33,4 @@ export const packs = {
   heart,
 } satisfies Record<string, Parts>
 export type Pack = keyof typeof packs
-export const packNames = Object.keys(packs) as Pack[]
+export const packNames = keysOf(packs)

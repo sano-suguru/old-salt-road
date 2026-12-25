@@ -1,3 +1,4 @@
+// oxlint-disable no-unsafe-type-assertion -- 使う機能だけを持つ代役を、地図の型として渡す。
 import type { Part } from '../src/art/part.ts'
 import { Site, partOf } from '../src/world/site.ts'
 import { Space, climbStep } from '../src/world/space.ts'

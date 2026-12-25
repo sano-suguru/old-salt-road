@@ -12,7 +12,7 @@ const homes = Object.keys(field).filter((n) => field[n]!.rooms?.length)
 
 describe('戦場の建物', () => {
   it.each(homes)('%s の部屋と戸口と置き場所へ歩いて行ける', (name) => {
-    for (const turn of [0, 0.55, 1.9]) 
+    for (const turn of [0, 0.55, 1.9])
       expect(tour(name, turn, flaps[name] && [flaps[name]])).toEqual([])
   })
 })

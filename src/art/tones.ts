@@ -1,3 +1,4 @@
+import { keysOf, tableOf } from '../core/keys.ts'
 // 建物と地面の配色。暗い側は藍へ、明るい側は暖色へ色相をずらした10段の帯を並べる。
 // 断面には色ではなく番号を持たせるので、同じ形を別の色の家として置ける。
 export const steps = 10
@@ -28,11 +29,8 @@ const ramps = {
   verdigris: [0x080f14, 0x1a3b3d, 0x4f8a78],
 } as const
 export type Tone = keyof typeof ramps
-const names = Object.keys(ramps) as Tone[]
-export const tone = Object.fromEntries(names.map((n, i) => [n, 1 + i * steps])) as Record<
-  Tone,
-  number
->
+const names = keysOf(ramps)
+export const tone = tableOf(names, (_, i) => 1 + i * steps)
 // 帯に載らない色。光る物、硝子、切り口。
 export const special = {
   pane: 241,
@@ -161,8 +159,7 @@ const palettes = {
   },
 } satisfies Record<string, Partial<Record<Tone, readonly [number, number, number]>>>
 export type Look = keyof typeof palettes
-const lookNames = Object.keys(palettes) as Look[]
-export const look = Object.fromEntries(lookNames.map((n, i) => [n, i])) as Record<Look, number>
+export const look = tableOf(keysOf(palettes), (_, i) => i)
 const looks: Partial<Record<Tone, readonly [number, number, number]>>[] = Object.values(palettes)
 export const rows = looks.length * 2
 const mix = (a: number, b: number, t: number) => {

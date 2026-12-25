@@ -236,7 +236,10 @@ export const spill = (
     const p = x - x0,
       q = y - y0,
       heap = egg(p, q, z, a, b, h) + (cloud(p * 1.3 + seed, q * 1.3, z) - 0.5) * 0.5
-    if (heap > 0.6) return put(heap, stuff.stone)
+    if (heap > 0.6) {
+      put(heap, stuff.stone)
+      return
+    }
     const lump = facet(p + seed * 3, q, z, 0.42, seed)
     const gap = face.edge < 0.05
     put(
@@ -594,23 +597,17 @@ export function joined(list: readonly Placed[], add: readonly Form[] = []): Part
           return l.part.growth?.shelter?.(p * c + q * s, q * c - p * s, z) ?? false
         }),
     },
-    solids: all(({ part }, at) =>
-      (part.solids ?? []).map((v) => ({ ...v, ...at(v.x, v.y), ...at.size(v.w, v.d) })),
-    ),
+    solids: all(({ part }, at) => (part.solids ?? []).map((v) => sized(v, at))),
     floors: all(({ part, turn }, at) =>
       (part.floors ?? []).map((v) =>
-        v.rise
-          ? { ...v, ...at(v.x, v.y), turn: (v.turn ?? 0) + (turn * Math.PI) / 2 }
-          : { ...v, ...at(v.x, v.y), ...at.size(v.w, v.d) },
+        v.rise ? spun({ ...v, turn: v.turn ?? 0 }, at, turn) : sized(v, at),
       ),
     ),
-    rooms: all(({ part }, at) =>
-      (part.rooms ?? []).map((v) => ({ ...v, ...at(v.x, v.y), ...at.size(v.w, v.d) })),
-    ),
+    rooms: all(({ part }, at) => (part.rooms ?? []).map((v) => sized(v, at))),
     gaps: all(({ part, turn }, at) => (part.gaps ?? []).map((v) => spun(v, at, turn))),
     nooks: all(({ part, turn }, at) => (part.nooks ?? []).map((v) => spun(v, at, turn))),
     climbs: all(({ part, turn }, at) => (part.climbs ?? []).map((v) => spun(v, at, turn))),
-    glows: all(({ part }, at) => (part.glows ?? []).map((v) => ({ ...v, ...at(v.x, v.y) }))),
+    glows: all(({ part }, at) => (part.glows ?? []).map((v) => Object.assign({}, v, at(v.x, v.y)))),
   }
 }
 type At = ((x: number, y: number) => { x: number; y: number }) & {
@@ -623,6 +620,11 @@ const place = ({ x, y, turn }: Placed): At => {
     size: (w: number, d: number) => (turn % 2 ? { w: d, d: w } : { w, d }),
   })
 }
+const sized = <T extends { x: number; y: number; w: number; d: number }>(v: T, at: At): T => ({
+  ...v,
+  ...at(v.x, v.y),
+  ...at.size(v.w, v.d),
+})
 const spun = <T extends { x: number; y: number; turn: number }>(v: T, at: At, turn: Turn): T => ({
   ...v,
   ...at(v.x, v.y),

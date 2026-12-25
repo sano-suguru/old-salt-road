@@ -278,9 +278,11 @@ export class Paint {
     if (Math.hypot(x - this.where.x, y - this.where.y) > 6 || layer !== this.where.layer) {
       this.where = { x, y, layer }
       this.layer = layer
-      this.around.clear()
-      const r = mapMetres / 2 + 12
-      this.site.itemsNear(layer, x - r, y - r, x + r, y + r, this.around)
+      const r = mapMetres / 2 + 12,
+        found = [...this.site.itemsNear(layer, x - r, y - r, x + r, y + r, new Set())]
+      const far = (it: Item) => (it.x - x) ** 2 + (it.y - y) ** 2
+      // 近い物から頼む。
+      this.around = new Set(found.toSorted((a, b) => far(a) - far(b)))
     }
     for (const it of this.around) if (this.alive(it)) this.atlas.want(it.part)
   }

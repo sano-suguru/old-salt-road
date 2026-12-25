@@ -1,6 +1,7 @@
 import { look } from '../art/tones.ts'
 import { cloud } from '../art/grain.ts'
-import { places, type Place } from './chart.ts'
+import { has } from '../core/keys.ts'
+import { places } from './chart.ts'
 import { Cave } from './cave.ts'
 import { Land, type Op } from './land.ts'
 import { regions } from './regions/index.ts'
@@ -16,9 +17,11 @@ export function survey(seed: number, closed: readonly string[] = []): Survey {
   }
   return { land: new Land(ops, closed), caves, lookAt }
 }
-const seats = regions
-  .filter((r) => r.look)
-  .map((r) => ({ ...places[r.id as Place], look: look[r.look!], reach: r.reach }))
+const seats = regions.flatMap((r) => {
+  if (!r.look || !has(places, r.id)) return []
+  const { x, y } = places[r.id]
+  return [{ x, y, look: look[r.look], reach: r.reach }]
+})
 // いちばん近い地域の色。地域から離れた道は、色違いのない色にする。
 export function lookAt(x: number, y: number) {
   let best = 1.12 + (cloud(x * 0.05, y * 0.05, 71) - 0.5) * 0.4,

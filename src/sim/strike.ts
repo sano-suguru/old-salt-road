@@ -118,7 +118,7 @@ export function follow(g: Game, h: Hero, a: Act) {
         wide = Math.atan2(foeOf(f.kind).r, Math.max(0.3, d + foeOf(f.kind).r))
       return off > Math.min(lo, hi) - wide && off < Math.max(lo, hi) + wide
     })
-    .sort((p, q) => p.d - q.d)
+  foes.sort((p, q) => p.d - q.d)
   for (const { f } of foes) {
     if (a.struck.filter((s) => s[0] !== '#').length >= through) break
     const eye = { x: h.x, y: h.y, z: h.z + 1.1 },

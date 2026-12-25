@@ -1,3 +1,4 @@
+// oxlint-disable no-unsafe-type-assertion -- 使う機能だけを持つ代役を、地図の型として渡す。
 import type { Part } from '../src/art/part.ts'
 import { partOf, Site } from '../src/world/site.ts'
 import { Space } from '../src/world/space.ts'
@@ -10,24 +11,20 @@ const unit = 0.12,
   radius = 0.28,
   rise = 0.5,
   tall = 1.7
-const flat = {
-  land: { height: () => 0, water: () => -99, levels: {} },
-  caves: [],
-  lookAt: () => 0,
-} as unknown as Survey
 
 export function stage(name: string, ground = 0, turn = 0) {
   const site = new Site(1, {
-    ...flat,
     land: { height: () => ground, water: () => -99, levels: {} },
+    caves: [],
+    lookAt: () => 0,
   } as unknown as Survey)
   site.house(name, name, 0, 0, { z: 0, turn })
   return new Space(site)
 }
+const key = (i: number, j: number, z: number) => `${i},${j},${Math.round(z * 4)}`
 // from から歩いて届く点をすべて返す。段差は 0.5 m まで、落ちるのは drop まで。
 export function reach(space: Space, from: Spot, wide = 12, drop = 0.5) {
   const seen = new Map<string, Spot>()
-  const key = (i: number, j: number, z: number) => `${i},${j},${Math.round(z * 4)}`
   const list: { i: number; j: number; z: number }[] = []
   const add = (i: number, j: number, z: number, jump = false) => {
     const x = i * unit,
@@ -70,11 +67,12 @@ export const near = (spots: readonly Spot[], p: Spot, within: number) =>
   spots.some((s) => Math.hypot(s.x - p.x, s.y - p.y) < within && Math.abs(s.z - p.z) < 0.6)
 
 // 地面の一点から、すべての部屋の中央と戸口の内外へ届くかを調べ、届かない所を名前で返す。
-export function lost(name: string, from: Spot, skip: readonly string[] = []) {
+export function lost(name: string, from: Spot, skip: readonly string[] = [], ground = 0) {
   const p: Part = partOf(name),
-    space = stage(name),
+    space = stage(name, ground),
     spots = reach(space, from)
   const out: string[] = []
+  for (const r of p.rooms ?? []) if (r.tall < 2.45) out.push(`${r.name} の天井が低い`)
   for (const r of p.rooms ?? [])
     if (!skip.includes(r.name) && !near(spots, r, 0.9)) out.push(`部屋 ${r.name}`)
   ;(p.gaps ?? []).forEach((g, i) => {
@@ -94,16 +92,18 @@ export function lost(name: string, from: Spot, skip: readonly string[] = []) {
       out.push(`置き場 ${n.room} ${n.x.toFixed(1)},${n.y.toFixed(1)}`)
   return out
 }
+// 台や橋の端から端まで歩けるか。
+export const across = (name: string, a: Spot, b: Spot, ground = -4) =>
+  near(reach(stage(name, ground), a), b, 0.4)
 // ゲーム中の経路探しでも、向きを変えて置いた家の各部屋へ行けるか。
-export function unrouted(name: string, from: Spot, turn = 0.35, skip: readonly string[] = []) {
-  const space = stage(name, 0, turn),
+export function unrouted(name: string, from: Spot, turn = 0.35, ground = 0) {
+  const space = stage(name, ground, turn),
     router = new Router(space),
     c = Math.cos(turn),
     s = Math.sin(turn)
   const at = (p: Spot) => ({ layer: 0, x: p.x * c - p.y * s, y: p.x * s + p.y * c, z: p.z })
   const out: string[] = []
   for (const r of partOf(name).rooms ?? []) {
-    if (skip.includes(r.name)) continue
     const to = at(r),
       path = router.find(at(from), to, { r: 0.28, tall: 1.7, climb: true, most: 20000 }),
       end = path?.at(-1)

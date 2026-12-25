@@ -1,4 +1,5 @@
 import { clamp, dist } from '../core/math.ts'
+import type { CueName } from '../sound/cue.ts'
 import { drop, give, takeAt } from './bag.ts'
 import { consume, tend, treat, treated } from './body.ts'
 import { advance } from './clock.ts'
@@ -31,7 +32,7 @@ import { dawn, guardMost, omens, waves } from './night.ts'
 import { danger, follow, offers, perform } from './offers.ts'
 import { fly } from './shots.ts'
 import { arise, spawn } from './foes/spawn.ts'
-import { isNight, type FolkId } from './state.ts'
+import { isNight } from './state.ts'
 import { open } from './stores.ts'
 import { closing, finish, tell, trade } from './story.ts'
 import { ignite } from './strike.ts'
@@ -128,7 +129,8 @@ function command(g: Game, c: Command, i: Input) {
       if (!o) return
       if (o.why) {
         g.sound('deny', h, 0)
-        return g.say(o.why)
+        g.say(o.why)
+        return
       }
       if (h.act && h.act.name !== 'shove') return
       if (o.time)
@@ -158,11 +160,14 @@ function command(g: Game, c: Command, i: Input) {
       return
     }
     case 'equip':
-      return equip(g, c.index, c.hand)
+      equip(g, c.index, c.hand)
+      return
     case 'unequip':
-      return unequip(g, c.slot)
+      unequip(g, c.slot)
+      return
     case 'swap':
-      return swap(g)
+      swap(g)
+      return
     case 'consume':
       if (!h.act && !h.held) consume(g, c.index)
       return
@@ -176,54 +181,66 @@ function command(g: Game, c: Command, i: Input) {
       return
     }
     case 'quick':
-      return quick(g, c.slot, i)
+      quick(g, c.slot, i)
+      return
     case 'assign':
       if (c.slot >= 0 && c.slot < 4) h.quick[c.slot] = c.id
       return
     case 'make':
-      return make(g, c.recipe, stationNear(g))
+      make(g, c.recipe, stationNear(g))
+      return
     case 'fix':
-      return fix(g, c.slot)
+      fix(g, c.slot)
+      return
     case 'light':
-      return light(g)
+      light(g)
+      return
     case 'ground':
-      return ground(g)
+      ground(g)
+      return
     case 'throw':
-      return toss(g, c.index, i)
+      toss(g, c.index, i)
+      return
     case 'cast':
-      return hookCast(g, i)
+      hookCast(g, i)
+      return
     case 'build':
-      return build(g, c.kind as 'wall', c.x, c.y, c.turn)
+      build(g, c.kind, c.x, c.y, c.turn)
+      return
     case 'mimic':
       if (!g.flag('mimic')) return
       h.mimic = !h.mimic
       return
     case 'talk': {
-      const f = state.folk[c.who as FolkId]
-      if (f?.alive && dist(f, h) < 3.4) tell(g, c.who as FolkId, c.topic)
+      const f = state.folk[c.who]
+      if (f?.alive && dist(f, h) < 3.4) tell(g, c.who, c.topic)
       return
     }
     case 'trade': {
-      const f = state.folk[c.who as FolkId]
-      if (f?.alive && dist(f, h) < 3.4 && !trade(g, c.who as FolkId, c.give, c.get))
+      const f = state.folk[c.who]
+      if (f?.alive && dist(f, h) < 3.4 && !trade(g, c.who, c.give, c.get))
         g.say('相手は首を横に振った')
       return
     }
     case 'guard': {
-      const id = c.who as FolkId,
+      const id = c.who,
         { guard } = state.night
       if (guard.includes(id)) guard.splice(guard.indexOf(id), 1)
       else if (guard.length < guardMost && state.folk[id]?.alive) guard.push(id)
       return
     }
     case 'sleep':
-      if (danger(g)) return g.say('近くに何かいる。眠れない')
+      if (danger(g)) {
+        g.say('近くに何かいる。眠れない')
+        return
+      }
       h.asleep = { until: state.time + clamp(c.hours, 1, 12), bed: 0, place: '' }
       h.crouch = false
       delete h.task
       return
     case 'choose':
-      return finish(g, c.id as 'stop')
+      finish(g, c.id)
+      return
   }
 }
 // 作業に使える設備。台ごとに作れる物が違う。
@@ -248,6 +265,15 @@ export function within(g: Game, id: string) {
   const s = g.site.stores.find((o) => o.id === id)
   return !!s && s.layer === h.layer && dist(s, h) < (s.reach ?? 1.5) + 0.8
 }
+const workSounds: Record<string, CueName> = {
+  board: 'nail',
+  chop: 'chop',
+  pry: 'splinter',
+  sow: 'dig',
+  unboard: 'creak',
+  make: 'cloth',
+  fix: 'grind',
+}
 // 時間のかかる行動。終わるまでに対象から離れると、何も起きない。
 function task(g: Game, i: Input) {
   const h = g.state.hero,
@@ -267,27 +293,21 @@ function task(g: Game, i: Input) {
       t.act
     ] ?? 0
   if (loud && t.t % 24 === 12)
-    g.sound(
-      (
-        {
-          board: 'nail',
-          chop: 'chop',
-          pry: 'splinter',
-          sow: 'dig',
-          unboard: 'creak',
-          make: 'cloth',
-          fix: 'grind',
-        } as const
-      )[t.act as 'board'] ?? 'cloth',
-      h,
-      loud,
-      { by: 'hero', stuff: 'wood' },
-    )
+    g.sound(workSounds[t.act] ?? 'cloth', h, loud, { by: 'hero', stuff: 'wood' })
   if (t.t < t.need) return
   delete h.task
-  if (t.act === 'treat') return treated(g, Number(t.target), t.data!)
-  if (t.act === 'make') return made(g, t.target)
-  if (t.act === 'fix') return fixed(g, t.target, t.data === 'smith')
+  if (t.act === 'treat') {
+    treated(g, Number(t.target), t.data!)
+    return
+  }
+  if (t.act === 'make') {
+    made(g, t.target)
+    return
+  }
+  if (t.act === 'fix') {
+    fixed(g, t.target, t.data === 'smith')
+    return
+  }
   const o = offers(g).find((v) => v.act === t.act && v.target === t.target && !v.why)
   if (o) perform(g, t.act, t.target, t.data)
 }

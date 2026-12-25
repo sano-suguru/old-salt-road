@@ -140,7 +140,8 @@ export function wall(o: Wall): Bit {
         id = 0.12
       } else id = Math.min(id, 0.1)
     }
-    if (kind === stuff.dye) put(d - 0.03, kind, tone.moss, 0.2 + 0.2 * cloud(u * 5, z * 1.4, 3), id)
+    if (kind === stuff.dye)
+      put(d - 0.03, kind, tone.moss, 0.2 + 0.2 * cloud(u * 2.4, z * 0.8, 3), id)
     else put(d, kind, u, z, id)
   }
   const pad = half + 0.1

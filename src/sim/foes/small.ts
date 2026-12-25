@@ -49,8 +49,10 @@ export function swarm(g: Game, f: Foe, d: FoeDef, v: View) {
         ['fire', 'torch', 'blaze'].includes(l.kind) &&
         l.layer === f.layer &&
         Math.hypot(l.x - f.x, l.y - f.y) < 3
-      )
-        return push(g, f, d, toward(l, f), { speed: d.fast })
+      ) {
+        push(g, f, d, toward(l, f), { speed: d.fast })
+        return
+      }
   }
   const scent =
     4 +
@@ -90,7 +92,10 @@ export function flies(g: Game, f: Foe, d: FoeDef, v: View) {
   if (g.tick % 8 === 0) g.sound('buzz', f, 0, { far: 14, id: `flies/${f.id}` })
   if (heat(g, f, 2) > 0.45) {
     f.hp -= 0.4
-    if (f.hp <= 0) return fell(g, f, 0, 'hero')
+    if (f.hp <= 0) {
+      fell(g, f, 0, 'hero')
+      return
+    }
   }
   if (v.d < 11 && age(g, f) < 22 && h.dead === undefined)
     push(g, f, d, toward(f, h) + Math.sin(g.tick * 0.04) * 0.8, {
@@ -162,10 +167,16 @@ export function hand(g: Game, f: Foe, d: FoeDef, v: View) {
       mood(g, f, 'chase')
       g.sound('grind', f, 0, { who: f.kind, far: 9, stuff: 'stone' })
     }
-    if (h.held && h.held.by !== f.id) return halt(f)
+    if (h.held && h.held.by !== f.id) {
+      halt(f)
+      return
+    }
     if (tryBlow(g, f, d, { ...v, sees: true, target: { ...h, id: 'hero', r: 0.3, tall: 0.5 } }))
       return
-    if (v.d > 11) return mood(g, f, 'idle')
+    if (v.d > 11) {
+      mood(g, f, 'idle')
+      return
+    }
     // 走っては止まる。
     if ((g.tick + f.seed) % 50 < 34) go(g, f, d, h, { speed: d.fast, stop: 0.3 })
     else halt(f)

@@ -1,0 +1,131 @@
+import { cloud } from '../../art/grain.ts'
+import { TAU, type Spot } from '../../core/math.ts'
+import { rng } from '../../core/rng.ts'
+import { roads } from '../chart.ts'
+import { beside, curved, trail } from '../land.ts'
+import { inBox, partOf, type Item, type Lay, type Site } from '../site.ts'
+
+// 屋外の並びとまとまり。柵、林、瓦礫、道端の物を、理由のある所へ集めて置く。
+const ways = roads.map((r) => ({ wide: r.wide, t: trail(curved(r.path), 9) }))
+// 道の縁からの距離。道の上は負。
+export function roadside(x: number, y: number) {
+  let best = 99
+  for (const w of ways) {
+    const { box } = w.t
+    if (x < box[0] || y < box[1] || x > box[2] || y > box[3]) continue
+    best = Math.min(best, beside(w.t, x, y).d - w.wide / 2)
+  }
+  return best
+}
+const reached = new Set<Item>()
+// ほかの物、道、水、床から pad 以上離れているか。
+export function vacant(s: Site, x: number, y: number, pad: number, road = 0.4) {
+  if (s.layer) {
+    if (s.cave()!.open(x, y) > -pad) return false
+  } else {
+    if (roadside(x, y) < road) return false
+    if (s.survey.land.peek(x, y).deep > 0.05) return false
+  }
+  reached.clear()
+  s.itemsNear(s.layer, x - pad - 1, y - pad - 1, x + pad + 1, y + pad + 1, reached)
+  for (const it of reached) {
+    const part = partOf(it.part)
+    if (part.hi[2] < 0.12) continue
+    // 梢の下は空いているので、幹だけを避ける。
+    const slim = part.solids?.length === 1 && part.solids[0]!.w < 1.6 ? part.solids[0]! : undefined
+    const c = Math.cos(it.turn),
+      n = Math.sin(it.turn),
+      ox = slim ? slim.x : (part.lo[0] + part.hi[0]) / 2,
+      oy = slim ? slim.y : (part.lo[1] + part.hi[1]) / 2
+    if (
+      inBox(
+        {
+          x: it.x + (ox * c - oy * n) * it.size,
+          y: it.y + (ox * n + oy * c) * it.size,
+          c,
+          s: n,
+          hw: ((slim ? slim.w : part.hi[0] - part.lo[0]) / 2) * it.size,
+          hd: ((slim ? slim.d : part.hi[1] - part.lo[1]) / 2) * it.size,
+        },
+        x,
+        y,
+        pad,
+      )
+    )
+      return false
+  }
+  return true
+}
+// 折れ線に沿って、同じ長さの部品をつなぐ。gap は門などのために空ける所（x, y, 半径）。
+export function fence(
+  s: Site,
+  id: string,
+  parts: readonly string[],
+  long: number,
+  path: readonly Spot[],
+  o: Lay & { gaps?: readonly (readonly [number, number, number])[]; loss?: number } = {},
+) {
+  const r = rng(s.seed, `${s.region}/fence/${id}`)
+  const { gaps, loss = 0, ...lay } = o
+  for (let i = 0; i < path.length - 1; i++) {
+    const a = path[i]!,
+      b = path[i + 1]!,
+      far = Math.hypot(b.x - a.x, b.y - a.y),
+      n = Math.max(1, Math.round(far / long)),
+      turn = Math.atan2(b.y - a.y, b.x - a.x)
+    for (let k = 0; k < n; k++) {
+      const u = (k + 0.5) / n,
+        x = a.x + (b.x - a.x) * u,
+        y = a.y + (b.y - a.y) * u,
+        pick = r(),
+        kind = r.pick(parts)
+      if (pick < loss || gaps?.some((g) => Math.hypot(g[0] - x, g[1] - y) < g[2])) continue
+      s.put(kind, x, y, { ...lay, turn: turn + (r() - 0.5) * 0.06 })
+    }
+  }
+}
+// 円い範囲へ、間を空けて散らす。濃い所と薄い所を作り、道と建物を避ける。
+export function grove(
+  s: Site,
+  id: string,
+  x: number,
+  y: number,
+  r: number,
+  parts: readonly string[],
+  o: {
+    n: number
+    gap?: number
+    road?: number
+    // 0なら一様、1なら強く偏る。
+    clump?: number
+    size?: readonly [number, number]
+    inner?: number
+    lay?: Lay
+  },
+) {
+  const rand = rng(s.seed, `${s.region}/grove/${id}`),
+    out: Item[] = []
+  for (let i = 0; i < o.n * 4 && out.length < o.n; i++) {
+    const a = rand() * TAU,
+      d = Math.sqrt(rand()) * r,
+      px = x + Math.cos(a) * d,
+      py = y + Math.sin(a) * d,
+      kind = rand.pick(parts),
+      turn = rand() * TAU,
+      size = o.size ? rand.range(o.size[0], o.size[1]) : 1,
+      odds = rand()
+    if (d < (o.inner ?? 0)) continue
+    if (o.clump && cloud(px * 0.16, py * 0.16, 77) + (odds - 0.5) * 0.4 < 0.32 + o.clump * 0.24)
+      continue
+    if (!vacant(s, px, py, o.gap ?? 1.2, o.road ?? 1)) continue
+    out.push(s.put(kind, px, py, { turn, size, ...o.lay }))
+  }
+  return out
+}
+// 決めた所へ、少しずつ向きを変えて置く。
+export function things(
+  s: Site,
+  list: readonly (readonly [name: string, x: number, y: number, turn?: number, lay?: Lay])[],
+) {
+  return list.map(([name, x, y, turn, lay]) => s.put(name, x, y, { turn: turn ?? 0, ...lay }))
+}

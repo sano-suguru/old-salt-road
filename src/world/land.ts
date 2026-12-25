@@ -14,20 +14,37 @@ export type Op = {
   // 水面の高さ。水がなければ undefined。name は水門で動く水域の名。
   water?: (x: number, y: number) => number | undefined
   name?: string
+  // 道をならした後に削る。橋の下を流れる川に使う。
+  cut?: boolean
 }
 export const dry = -99
 
 // 折れ線までの距離と、その点の始点からの長さ。
-export type Trail = { path: readonly Spot[]; along: number[]; box: Box; long: number }
+export type Trail = {
+  path: readonly Spot[]
+  along: number[]
+  box: Box
+  long: number
+  // 線分を8本ずつ囲む箱。遠い束を調べずに済ませる。
+  packs: Float64Array
+}
+const bundle = 8
 export function trail(path: readonly Spot[], pad: number): Trail {
   const along = [0]
   for (let i = 1; i < path.length; i++)
     along.push(along[i - 1]! + Math.hypot(path[i]!.x - path[i - 1]!.x, path[i]!.y - path[i - 1]!.y))
   const xs = path.map((p) => p.x),
     ys = path.map((p) => p.y)
+  const packs = new Float64Array(Math.ceil((path.length - 1) / bundle) * 4)
+  for (let i = 0, k = 0; i < path.length - 1; i += bundle, k += 4) {
+    const px = xs.slice(i, i + bundle + 1),
+      py = ys.slice(i, i + bundle + 1)
+    packs.set([Math.min(...px), Math.min(...py), Math.max(...px), Math.max(...py)], k)
+  }
   return {
     path,
     along,
+    packs,
     long: along.at(-1)!,
     box: [
       Math.min(...xs) - pad,
@@ -40,21 +57,27 @@ export function trail(path: readonly Spot[], pad: number): Trail {
 export const near = { d: 0, s: 0, side: 0 }
 export function beside(t: Trail, x: number, y: number) {
   let best = 1e18
-  const { path, along } = t
-  for (let i = 0; i < path.length - 1; i++) {
-    const a = path[i]!,
-      b = path[i + 1]!,
-      ux = b.x - a.x,
-      uy = b.y - a.y,
-      n = ux * ux + uy * uy
-    const k = n ? clamp(((x - a.x) * ux + (y - a.y) * uy) / n) : 0
-    const dx = x - a.x - ux * k,
-      dy = y - a.y - uy * k,
-      d = dx * dx + dy * dy
-    if (d < best) {
-      best = d
-      near.s = along[i]! + (along[i + 1]! - along[i]!) * k
-      near.side = Math.sign(ux * dy - uy * dx)
+  const { path, along, packs } = t
+  for (let from = 0, k = 0; from < path.length - 1; from += bundle, k += 4) {
+    const ox = Math.max(packs[k]! - x, 0, x - packs[k + 2]!),
+      oy = Math.max(packs[k + 1]! - y, 0, y - packs[k + 3]!)
+    if (ox * ox + oy * oy >= best) continue
+    const end = Math.min(path.length - 1, from + bundle)
+    for (let i = from; i < end; i++) {
+      const a = path[i]!,
+        b = path[i + 1]!,
+        ux = b.x - a.x,
+        uy = b.y - a.y,
+        n = ux * ux + uy * uy
+      const f = n ? clamp(((x - a.x) * ux + (y - a.y) * uy) / n) : 0
+      const dx = x - a.x - ux * f,
+        dy = y - a.y - uy * f,
+        d = dx * dx + dy * dy
+      if (d < best) {
+        best = d
+        near.s = along[i]! + (along[i + 1]! - along[i]!) * f
+        near.side = Math.sign(ux * dy - uy * dx)
+      }
     }
   }
   near.d = Math.sqrt(best)
@@ -151,6 +174,43 @@ export const ground = {
       ...(name ? { name } : {}),
     }
   },
+  // 川。水面を z0 から z1 へ下げながら、道の下も切り通す。
+  stream(
+    path: readonly Spot[],
+    wide: number,
+    z0: number,
+    z1: number,
+    deep = 0.7,
+    bank = 2.2,
+  ): Op[] {
+    const t = trail(curved(path, 4), wide / 2 + bank + 1),
+      level = (s: number) => mix(z0, z1, s / t.long)
+    return [
+      {
+        box: t.box,
+        cut: true,
+        height: (px, py, h) => {
+          const q = beside(t, px, py),
+            d = q.d + (cloud(px * 0.3, py * 0.3, 3) - 0.5) * 0.8,
+            bed =
+              level(q.s) -
+              deep * (1 - smooth(0, wide / 2 + 0.3, d)) +
+              0.25 * smooth(wide / 2, wide / 2 + 1, d)
+          return mix(Math.min(h, bed), h, smooth(wide / 2, wide / 2 + bank, d))
+        },
+        water: (px, py) => {
+          const q = beside(t, px, py)
+          return q.d < wide / 2 + 0.9 ? level(q.s) : undefined
+        },
+        paint: (px, py, w) => {
+          const f = 1 - smooth(wide / 2 - 0.2, wide / 2 + 0.8, beside(t, px, py).d)
+          for (let k = 0; k < kinds; k++) w[k]! *= 1 - f
+          w[soil.sand]! += 0.6 * f
+          w[soil.rock]! += 0.5 * f
+        },
+      },
+    ]
+  },
   // 水面だけを置く。底は別に掘る。
   pool(x: number, y: number, r: number, level: number, name?: string, squash = 1): Op {
     return {
@@ -219,15 +279,42 @@ function inland(x: number, y: number) {
   }
   return odd
 }
+// 海岸からの距離は滑らかなので、粗い升で求めて間を補う。陸が正。
+const coarse = 6,
+  wideCells = Math.ceil(size.w / coarse) + 14,
+  deepCells = Math.ceil(size.h / coarse) + 14
+let shoreMap: Float32Array | undefined
+function offshore(x: number, y: number) {
+  if (!shoreMap) {
+    shoreMap = new Float32Array(wideCells * deepCells)
+    for (let j = 0, k = 0; j < deepCells; j++)
+      for (let i = 0; i < wideCells; i++, k++) {
+        const px = (i - 6) * coarse,
+          py = (j - 6) * coarse
+        shoreMap[k] = beside(shore, px, py).d * (inland(px, py) ? 1 : -1)
+      }
+  }
+  const u = clamp(x / coarse + 6, 0, wideCells - 1.001),
+    v = clamp(y / coarse + 6, 0, deepCells - 1.001),
+    i = Math.floor(u),
+    j = Math.floor(v),
+    k = i + j * wideCells,
+    p = u - i,
+    q = v - j
+  const top = shoreMap[k]! * (1 - p) + shoreMap[k + 1]! * p,
+    low = shoreMap[k + wideCells]! * (1 - p) + shoreMap[k + wideCells + 1]! * p
+  return top * (1 - q) + low * q
+}
 const spines = ridges.map((r) => ({
-  ...r,
+  r0: r.r0,
+  r1: r.r1,
+  tall: r.tall,
   t: trail(curved(r.path, 10), Math.max(r.r0, r.r1) + 26),
 }))
 const inside = (b: Box, x: number, y: number) => x >= b[0] && y >= b[1] && x <= b[2] && y <= b[3]
 // 海の底から丘まで。道と地域の手を加える前の高さ。
 function wild(x: number, y: number) {
-  const off =
-    beside(shore, x, y).d * (inland(x, y) ? 1 : -1) + (cloud(x * 0.05, y * 0.05, 2) - 0.5) * 14
+  const off = offshore(x, y) + (cloud(x * 0.05, y * 0.05, 2) - 0.5) * 14
   let h =
     off < 0
       ? Math.max(-4, -0.6 + off * 0.35)
@@ -253,8 +340,8 @@ export type Tile = {
   // 1 m ごとの高さと水面。端は隣の升と共有する。
   h: Float32Array
   w: Float32Array
-  // 0.5 m ごとの材の重み。
-  paint: Float32Array
+  // 0.5 m ごとの材の重み。初めて読まれた時に塗る。
+  paint: Float32Array | undefined
 }
 export const tileSide = 32
 const nodes = tileSide + 1,
@@ -264,6 +351,7 @@ export class Land {
   private ops: Op[]
   private ways: Way[]
   private tiles = new Map<number, Tile>()
+  private wet: Tile[] = []
   // 水門で動く水位。名のある水域だけを変える。
   levels: Record<string, number> = {}
   constructor(ops: readonly Op[], closed: readonly string[] = []) {
@@ -285,7 +373,7 @@ export class Land {
   }
   private shaped(x: number, y: number) {
     let h = wild(x, y)
-    for (const o of this.ops) if (o.height && inside(o.box, x, y)) h = o.height(x, y, h)
+    for (const o of this.ops) if (o.height && !o.cut && inside(o.box, x, y)) h = o.height(x, y, h)
     return h
   }
   private rough(x: number, y: number) {
@@ -299,6 +387,7 @@ export class Land {
         z = mix(w.z[i]!, w.z[i + 1] ?? w.z[i]!, f - i)
       h = mix(z, h, smooth(w.wide / 2 + 0.4, w.wide / 2 + 6.5, q.d))
     }
+    for (const o of this.ops) if (o.cut && o.height && inside(o.box, x, y)) h = o.height(x, y, h)
     return h
   }
   private flood(x: number, y: number, h: number) {
@@ -351,14 +440,24 @@ export class Land {
     t = {
       h: new Float32Array(nodes * nodes),
       w: new Float32Array(nodes * nodes),
-      paint: new Float32Array(marks * marks * kinds),
+      paint: undefined,
     }
     for (let b = 0, at = 0; b < nodes; b++)
       for (let a = 0; a < nodes; a++, at++) {
         t.h[at] = this.rough(x0 + a, y0 + b)
         t.w[at] = this.flood(x0 + a, y0 + b, t.h[at]!)
       }
-    const w = new Float32Array(kinds)
+    if (this.tiles.size > 1600) this.tiles.delete(this.tiles.keys().next().value!)
+    this.tiles.set(key, t)
+    return t
+  }
+  private painted(i: number, j: number) {
+    const t = this.tile(i, j)
+    if (t.paint) return t.paint
+    const paint = (t.paint = new Float32Array(marks * marks * kinds)),
+      x0 = i * tileSide,
+      y0 = j * tileSide,
+      w = new Float32Array(kinds)
     for (let b = 0, at = 0; b < marks; b++)
       for (let a = 0; a < marks; a++, at += kinds) {
         const u = Math.min(nodes - 1, a >> 1),
@@ -367,11 +466,12 @@ export class Land {
           t.h[clamp(p, 0, nodes - 1) + clamp(q, 0, nodes - 1) * nodes]!
         const slope = Math.hypot(n(u + 1, v) - n(u - 1, v), n(u, v + 1) - n(u, v - 1)) / 2
         this.brush(x0 + a / 2, y0 + b / 2, w, n(u, v), slope)
-        t.paint.set(w, at)
+        paint.set(w, at)
       }
-    if (this.tiles.size > 420) this.tiles.delete(this.tiles.keys().next().value!)
-    this.tiles.set(key, t)
-    return t
+    // 塗りは重いので、古い物から捨てる。
+    this.wet.push(t)
+    if (this.wet.length > 300) this.wet.shift()!.paint = undefined
+    return paint
   }
   // 水位を変えた後に、水面の値だけを作り直す。
   refill() {
@@ -381,6 +481,13 @@ export class Land {
       for (let b = 0, at = 0; b < nodes; b++)
         for (let a = 0; a < nodes; a++, at++) t.w[at] = this.flood(x0 + a, y0 + b, t.h[at]!)
     }
+  }
+  // 升を作らずに一点だけの高さと水の深さを求める。広い範囲へまばらに置く時に使う。
+  peek(x: number, y: number) {
+    if (this.tiles.has(Math.floor(x / tileSide) * 4096 + Math.floor(y / tileSide)))
+      return { h: this.height(x, y), deep: this.depth(x, y) }
+    const h = this.rough(x, y)
+    return { h, deep: Math.max(0, this.flood(x, y, h) - h) }
   }
   height(x: number, y: number) {
     const i = Math.floor(x / tileSide),
@@ -410,7 +517,7 @@ export class Land {
   weigh(x: number, y: number, out: Weights) {
     const i = Math.floor(x / tileSide),
       j = Math.floor(y / tileSide)
-    const { paint } = this.tile(i, j)
+    const paint = this.painted(i, j)
     const u = (x - i * tileSide) * 2,
       v = (y - j * tileSide) * 2,
       a = Math.floor(u),
@@ -429,7 +536,7 @@ export class Land {
   soil(x: number, y: number): number {
     const i = Math.floor(x / tileSide),
       j = Math.floor(y / tileSide)
-    const { paint } = this.tile(i, j)
+    const paint = this.painted(i, j)
     const at =
       (Math.round((x - i * tileSide) * 2) + Math.round((y - j * tileSide) * 2) * marks) * kinds
     let best = 0
