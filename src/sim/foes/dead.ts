@@ -74,6 +74,15 @@ export function search(g: Game, f: Foe, d: FoeDef, speed: number) {
   }
 }
 export function daily(g: Game, f: Foe, d: FoeDef) {
+  // 決まった道のりを、仕事の姿勢のまま回る。
+  if (f.rounds) {
+    const p = f.rounds[0]!,
+      z = g.space.ground(f.layer, p.x, p.y)
+    mood(g, f, 'work')
+    if (go(g, f, d, { layer: f.layer, ...p, z }, { speed: lurch(g, f, d.walk * 0.8), stop: 0.8 }))
+      f.rounds.push(f.rounds.shift()!)
+    return
+  }
   // 持ち場へ戻り、暮らしの続きをする。
   if (dist(f, f.home) > 0.6) {
     mood(g, f, 'wander')

@@ -275,3 +275,13 @@ describe('暮らしの具合', () => {
     expect(hours).toBeLessThan(400)
   })
 })
+describe('死んだ体', () => {
+  it('突き飛ばされても、倒れた所のそばで止まる', () => {
+    const g = arena(),
+      { hero } = g.state
+    Object.assign(hero, { hp: 0, dead: g.tick, vx: 6, vy: 0 })
+    run(g, 90)
+    expect(hero.x - mid.x).toBeLessThan(1.5)
+    expect(Math.abs(hero.vx)).toBeLessThan(0.01)
+  })
+})

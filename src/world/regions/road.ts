@@ -21,7 +21,31 @@ export const road: Region = {
   },
 }
 function toVillage(s: Site) {
-  let v = verge(s, 'ferry-village', 0.24)
+  let v = verge(s, 'ferry-village', 0.13)
+  // 道を外れないように、灯りを次の灯りが見える間隔で続ける。
+  for (const [u, side] of [
+    [0.1, 2.6],
+    [0.2, -2.6],
+    [0.3, 2.4],
+    [0.38, -2.6],
+    [0.5, 2.6],
+    [0.6, -2.6],
+    [0.7, 2.6],
+    [0.79, -2.6],
+    [0.88, 2.8],
+  ] as const)
+    verge(s, 'ferry-village', u).put('lamppost', 0, side, side > 0 ? -q : q, { lit: true })
+  v.put('fenceBroken', 0, 3.4)
+  v.put('fenceRail', 3, 3.6, 0.1)
+  v.put('gibbet', -3, -4.8, q)
+  v.put('signpost', 3.6, -2.4, 0.2)
+  s.seat('perch', 'crow', v.at(-2.4, -3.2))
+  s.post('oil', 'sign', '吊られた男', v.at(-3, -3.4), {
+    text: '首の札に「灯りの油を盗んだ者」とある。道の灯りには、今朝の油が入っている。',
+    reach: 2,
+  })
+  v = verge(s, 'ferry-village', 0.24)
+  s.seat('pinned', 'crawler', { ...v.at(2.6, 2.9), turn: v.turn + 2 }, { mood: 'corpse' })
   v.put('cartOverturned', 1, 4, 0.5)
   v.put('crate', -2.2, 3.4, 0.4)
   v.put('potShards', -1.6, 4.6)
@@ -46,6 +70,22 @@ function toVillage(s: Site) {
   s.post('springSign', 'sign', '獣の骨', v.at(-2, 3.2), {
     text: '兎の骨だ。肉はないのに、光る水に触れている足だけが、まだ走ろうとしている。',
   })
+  v = verge(s, 'ferry-village', 0.5)
+  v.put('horseSkeleton', -2, -4.4, 0.4)
+  v.put('wagonWreck', 3.4, -5.4, 0.2)
+  v.put('fenceRail', 7, -3.2)
+  s.store('wagon', '壊れた荷馬車', v.at(3.4, -4), { fixed: ['nails*6', 'tallow'], reach: 2.2 })
+  s.seat('gnaw1', 'rat', v.at(-2, -3.6))
+  s.seat('gnaw2', 'rat', v.at(-1, -4))
+  v = verge(s, 'ferry-village', 0.66)
+  // 避難の列が襲われた跡。遺体の一つは、近づくと起きる。
+  v.put('barricade', -1.4, -1.8, q + 0.2)
+  v.put('barricade', 0.4, 3.2, q - 0.3)
+  v.put('corpseCloth', 2.2, -3, 0.5)
+  v.put('sacks', 3.4, 3.4, 0.4)
+  v.put('basket', 2.6, 2.4)
+  s.seat('fled', 'runner', { ...v.at(4.6, 1.5), turn: 1.1 }, { mood: 'corpse' })
+  s.store('fled', '落ちた荷', v.at(3.4, 3), { table: 'barrel', reach: 2 })
   v = verge(s, 'ferry-village', 0.72)
   v.put('fenceRail', -3, -3.2)
   v.put('fenceBroken', 0, -3.4)

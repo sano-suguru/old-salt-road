@@ -30,7 +30,7 @@ export function runEvents(g: Game) {
     if (t === undefined) {
       if (s.layer !== h.layer || Math.hypot(s.x - h.x, s.y - h.y) > s.r || (s.if && !s.if(g)))
         continue
-      state.flags[key] = 1
+      state.flags[key] = 0
       continue
     }
     if (t < 0) continue

@@ -125,6 +125,7 @@ export class Hud {
     offers: readonly Offer[],
     pick: number,
     at: { x: number; y: number } | undefined,
+    own: { x: number; y: number; foot: number },
     lines: readonly Line[],
     calm: boolean,
   ) {
@@ -149,7 +150,14 @@ export class Hud {
       this.prompt.classList.toggle('many', offers.length > 1)
     }
     this.prompt.style.display = offers.length && at ? '' : 'none'
-    if (at) this.prompt.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px)`
+    if (at) {
+      // 主人公に重なる時は、頭の上へ逃がす。
+      const { offsetHeight: tall } = this.prompt,
+        wide = (own.foot - own.y) * 0.9 + 60,
+        over = Math.abs(at.x - own.x) < wide && at.y < own.foot && at.y + tall > own.y
+      const y = over ? Math.max(8, own.y - tall - 6) : at.y
+      this.prompt.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(y)}px)`
+    }
     // 時間のかかる行動。
     const { task } = hero,
       endless = !task || !Number.isFinite(task.need) || task.need > 6000

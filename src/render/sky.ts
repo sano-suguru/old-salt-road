@@ -28,8 +28,9 @@ export type Climate = {
   layer: number
   seconds: number
   // 地域ごとの空気。
-  cast?: { sky?: Colour; fog?: Colour; mist?: number; glow?: number }
+  cast?: { sky?: Colour; fog?: Colour; mist?: number; dim?: Colour; blood?: number }
 }
+const cold: Colour = [0.44, 0.51, 0.78]
 // 昼は霞んだ金色、夜は青紫の闇に火の橙を重ねる。
 export function skyOf(c: Climate): Sky {
   const { strength: s } = c
@@ -40,7 +41,12 @@ export function skyOf(c: Climate): Sky {
       sky: [0.02, 0.02, 0.03],
       fogColor: c.cast?.fog ?? [0.01, 0.009, 0.012],
       fog: 0.03,
-      night: [0.3, 0.29, 0.38, 1],
+      dim: c.cast?.dim ?? cold,
+      blood: c.cast?.blood ?? 0,
+      // 目が慣れた足元にも、その土地の暗がりの色を乗せる。
+      night: c.cast?.dim
+        ? [0.12 + c.cast.dim[0] * 0.36, 0.12 + c.cast.dim[1] * 0.32, 0.14 + c.cast.dim[2] * 0.3, 1]
+        : [0.3, 0.29, 0.38, 1],
       slant: [0, 0],
       clouds: [0, 0],
       haze: [0, 0.5, 0.075],
@@ -65,6 +71,8 @@ export function skyOf(c: Climate): Sky {
   const thin = 0.12 + 0.4 * day
   return {
     day,
+    dim: c.cast?.dim ?? cold,
+    blood: 0,
     sun: [mix(0.52, 2.75, 0.3) * veil, mix(0.62, 2.3, -0.2) * veil, mix(0.92, 1.72, -0.3) * veil],
     sky: [
       mix(0.58, 0.44) * spread * tint[0],

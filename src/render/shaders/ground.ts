@@ -137,7 +137,9 @@ void main(){
  vec3 n;
  if(side>=0){
   n=side==0?vec3(-float(go.x),0.,0.):vec3(0.,-float(go.y),0.);
-  if(kind>0){
+  // 岩の中の切り口は、傾いた所の段も側面を描かない。
+  if(kind>0&&ink==${special.cut})n=vec3(0.,0.,1.);
+  else if(kind>0){
    float push;
    ink=wall(kind,side==0?hit.y:hit.x,hit.z-top+3.,push);
    n=normalize(n+vec3(0.,0.,push*.8));
