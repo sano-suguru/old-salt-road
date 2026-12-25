@@ -62,7 +62,10 @@ export function settleSeat(g: Game, s: Seat) {
     f.form['lurk'] = 1
     f.form['hide'] = 1
   }
-  if (s.mood === 'asleep') f.mind = 'rest'
+  if (s.mood === 'asleep') {
+    f.mind = 'rest'
+    f.form['doze'] = 1
+  }
   if (s.mood === 'fixed') f.form['fixed'] = 1
   if (s.kind === 'gargoyle') f.form['stone'] = 1
   if (s.kind === 'leech') f.form['count'] = 6 + (f.seed % 5)

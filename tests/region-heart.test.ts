@@ -26,9 +26,9 @@ const beat = (g: ReturnType<typeof land>['g']) => {
 }
 describe('心臓への道', () => {
   it('4本の楔を打つまで入口はなく、打てば二つの口からどこへでも歩いて行ける', () => {
-    const { g } = land()
-    const doors = () =>
-      g.site.passages.filter((p) => p.id.startsWith('pass/heart/') && g.site.shown(p))
+    const { g } = land(),
+      { gate } = mouths(g.site)
+    const doors = () => g.site.passages.filter((p) => p.b.layer === gate.layer && g.site.shown(p))
     expect(doors()).toHaveLength(0)
     g.set('heartOpen')
     expect(doors()).toHaveLength(2)

@@ -86,7 +86,7 @@ export function daily(g: Game, f: Foe, d: FoeDef) {
   // 持ち場へ戻り、暮らしの続きをする。
   if (dist(f, f.home) > 0.6) {
     mood(g, f, 'wander')
-    go(g, f, d, f.home, { speed: lurch(g, f, d.walk * 0.8), stop: 0.45 })
+    go(g, f, d, f.home, { speed: lurch(g, f, d.walk * (f.form['pace'] ?? 0.8)), stop: 0.45 })
     return
   }
   mood(g, f, 'work')
@@ -122,7 +122,7 @@ export function prowl(g: Game, f: Foe, d: FoeDef) {
     f.form['roam'] = g.tick + 24 * rate
   }
   const goal = f.goal
-  go(g, f, d, { ...goal }, { speed: lurch(g, f, d.walk), stop: 1 })
+  go(g, f, d, { ...goal }, { speed: lurch(g, f, d.walk * (f.form['pace'] ?? 1)), stop: 1 })
 }
 export const idle = (g: Game, f: Foe, d: FoeDef) =>
   isNight(g.state) || f.passing ? prowl(g, f, d) : daily(g, f, d)

@@ -56,6 +56,21 @@ describe('ローデンの都の道', () => {
     expect(open()).toHaveLength(2)
   })
 })
+// 踏み下ろす直前に横へ離れた時の、残りの体力。
+const strike = (away: number) => {
+  const { g, at } = town(44)
+  at(995, 366)
+  run(g, 40)
+  const f = bell(g)
+  Object.assign(f, { x: 992, y: 366, facing: 0, mind: 'chase', aware: 1, target: 'hero' })
+  f.form['awake'] = 1
+  f.act = { name: 'stomp', t: 0, beat: [30, 5, 34], struck: [], aim: 0 }
+  run(g, 25)
+  at(995, 366 + away)
+  g.state.hero.hp = 100
+  run(g, 12)
+  return g.state.hero.hp
+}
 describe('歩く鐘楼', () => {
   it('昼は広場に座り、日が落ちると数秒かけて立ち上がって道を歩き出す', () => {
     const { g, at } = town(42.6)
@@ -75,7 +90,7 @@ describe('歩く鐘楼', () => {
   it('夜の間に道の端まで歩き、一晩に一軒だけを踏み抜いて、朝には広場へ戻って座る', () => {
     const { g, at } = town(43.1)
     // 道から離れた北の壁ぎわで見ている。
-    const stay = () => at(976, 322)
+    const stay = () => at(966, 334)
     stay()
     run(g, 40)
     const f = bell(g),
@@ -129,26 +144,13 @@ describe('歩く鐘楼', () => {
     g.state.hero.crouch = true
     watch(g, 12, () => {
       at(c.x + 1, c.y - 6)
+      f.form['errand'] ??= 1
       return !!f.form['spared']
     })
     expect(f.form['spared']).toBeDefined()
     expect(g.flag(c.flag)).toBe(0)
   })
   it('近づくと足で踏まれるが、横へ離れれば当たらない', () => {
-    const strike = (away: number) => {
-      const { g, at } = town(44)
-      at(995, 366)
-      run(g, 40)
-      const f = bell(g)
-      Object.assign(f, { x: 992, y: 366, facing: 0, mind: 'chase', aware: 1, target: 'hero' })
-      f.form['awake'] = 1
-      f.act = { name: 'stomp', t: 0, beat: [30, 5, 34], struck: [], aim: 0 }
-      run(g, 25)
-      at(995, 366 + away)
-      g.state.hero.hp = 100
-      run(g, 12)
-      return g.state.hero.hp
-    }
     expect(strike(0)).toBeLessThan(60)
     expect(strike(6)).toBe(100)
   })

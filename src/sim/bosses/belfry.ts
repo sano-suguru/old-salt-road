@@ -1,6 +1,7 @@
-import { clamp, dist, toward, turnTo, type Spot } from '../../core/math.ts'
+import { clamp, dist, toward, turnTo, wrap, type Spot } from '../../core/math.ts'
 import { crushes, inner, roost, round } from '../../world/regions/city/belfry.ts'
 import type { FoeDef } from '../data/foes.ts'
+import { rouse } from '../foes/doze.ts'
 import { arise } from '../foes/spawn.ts'
 import { deeds, tryBlow } from '../foes/blow.ts'
 import { mood } from '../foes/dead.ts'
@@ -58,7 +59,7 @@ export function belfry(g: Game, f: Foe, d: FoeDef, v: View) {
     f.y = roost.y
     f.vx = f.vy = 0
     f.facing = turnTo(f.facing, roost.turn, 1.2 / rate)
-    if (Math.abs(f.facing - roost.turn) < 0.05)
+    if (Math.abs(wrap(f.facing - roost.turn)) < 0.05)
       form['awake'] = Math.max(0, form['awake'] - 1 / (waking * rate))
     if (form['awake'] <= 0) mood(g, f, 'idle')
     return
@@ -83,13 +84,20 @@ export function belfry(g: Game, f: Foe, d: FoeDef, v: View) {
     toll(g, f)
     return
   }
-  // 近くの相手には向き直るが、道からは離れない。
+  const target = night ? crushes[crushOf(g)] : undefined
+  // 家の中や軒下に人がいる夜は、足を下ろさずに離れる。
+  if (form['errand'] && target && !h.layer && dist(h, target) < 9) {
+    form['spared'] = nightOf(state)
+    delete form['errand']
+    return
+  }
+  // 近くの相手には一歩だけ踏み出すが、道からは離れない。
   if (v.sees && v.d < 8.5) {
-    halt(f)
+    if (v.d > 4.4 && dist(f, f.home) < 3.6) push(g, f, d, toward(f, h), { speed: d.walk })
+    else halt(f)
     f.facing = turnTo(f.facing, toward(f, h), d.turn / rate)
     return
   }
-  const target = night ? crushes[crushOf(g)] : undefined
   if (form['errand'] && !target) delete form['errand']
   if (form['errand'] && target) {
     if (dist(f, target.foot) > 0.6) {
@@ -99,11 +107,6 @@ export function belfry(g: Game, f: Foe, d: FoeDef, v: View) {
     halt(f)
     f.facing = turnTo(f.facing, toward(f, target), d.turn / rate)
     if (Math.abs(Math.sin(toward(f, target) - f.facing)) > 0.08) return
-    // 家の中や軒下に人がいる間は、足を下ろさない。
-    if (!h.layer && dist(h, target) < 9) {
-      form['spared'] = nightOf(state)
-      return
-    }
     f.act = {
       name: 'stomp',
       t: 0,
@@ -135,6 +138,7 @@ export function belfry(g: Game, f: Foe, d: FoeDef, v: View) {
 }
 function tread(g: Game, f: Foe, d: FoeDef, to: Spot) {
   push(g, f, d, toward(f, to), { speed: d.walk })
+  Object.assign(f.home, { x: f.x, y: f.y, z: f.z })
   if (g.tick % 26 !== 0 || Math.hypot(f.vx, f.vy) < 0.3) return
   sound(g, f, 'quake', 70)
   const far = dist(f, g.state.hero)
@@ -158,7 +162,9 @@ deeds['toll'] = (g, f) => {
   for (const o of g.active) {
     if (o === f || o.layer !== f.layer || dist(o, f) > 42) continue
     if (o.form['sham']) arise(g, o)
-    else if (o.dead === undefined && (o.mind === 'rest' || o.form['lurk'])) {
+    else if (o.dead !== undefined) continue
+    else if (o.form['doze']) rouse(g, o)
+    else if (o.form['lurk']) {
       delete o.form['lurk']
       delete o.form['hide']
       mood(g, o, 'wander')
