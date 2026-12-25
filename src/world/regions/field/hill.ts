@@ -67,6 +67,11 @@ export function hill(s: Site) {
     text: '継ぎ目のない岩が、同じ間隔で盛り上がっている。雨の跡は、どれも同じ方へ流れている。',
     reach: 2.2,
   })
+  s.post('gate', 'sign', '納骨所の口の札', s.at(539.4, 770.2), {
+    text: '「旗の下を行くな。ここから下り、東へ抜ければ、丘を貫いた鉄杭の真下に出る。梯子を上がれば頂の裏だ」',
+    reach: 1.9,
+  })
+  s.put('signpost', 539.4, 770.2, { turn: -quarter })
   s.store('pack', '置き去りの荷', s.at(568, 823.4), {
     fixed: ['firepot', 'tonic', 'arrow*6'],
     reach: 1.8,

@@ -22,6 +22,8 @@ export type Stack = {
   loaded?: boolean
   // 神の血で燃える灯り。
   blood?: boolean
+  // 刃に塗った神の血が残る、当たりの数。
+  coat?: number
 }
 export type Act = {
   name: string

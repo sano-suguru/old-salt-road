@@ -104,6 +104,30 @@ const fires = (g: Game) => {
   )
 }
 // 灯りを手にする。持っていれば消してしまう。
+// 刃に神の血を塗る。深く斬れるが、塗った刃は光り、匂いが死者を呼ぶ。
+export const coated = 14
+export const coatable = (s: Stack | undefined) => {
+  const w = s && itemOf(s.id).weapon
+  return !!w && !w.shot
+}
+export function coat(g: Game, i: number) {
+  const h = g.state.hero
+  if (h.act || h.held || h.bag[i]?.id !== 'bloodVial') return
+  if (!coatable(h.right)) {
+    refuse(g, '右手に、塗れる武器がない')
+    return
+  }
+  if ((h.right!.coat ?? 0) >= coated) {
+    refuse(g, 'もう塗ってある')
+    return
+  }
+  takeAt(h.bag, i)
+  h.right!.coat = coated
+  g.state.used.blood++
+  act(h, 'coat', {})
+  g.sound('sizzle', h, 6, { by: 'hero' })
+  g.say(`${itemOf(h.right!.id).name}に神の血を塗った。刃が熱を持つ`)
+}
 export function light(g: Game) {
   const h = g.state.hero
   if (h.act || h.held) return

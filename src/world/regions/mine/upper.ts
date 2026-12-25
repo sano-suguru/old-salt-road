@@ -15,7 +15,7 @@ export const upper: CavePlan = {
   tall: 2.8,
   chambers: [
     { name: '坑口', x: 998, y: 476, w: 6, d: 6, z: 2.2, wall: 'timber', floor: 'earth' },
-    { name: '車の溜まり', x: 986, y: 461, w: 13, d: 8.6, z: 0.4, turn: 0.14, floor: 'earth' },
+    { name: '鉱車の置き場', x: 986, y: 461, w: 13, d: 8.6, z: 0.4, turn: 0.14, floor: 'earth' },
     { x: 990, y: 457.4, w: 7, d: 5, z: 0.4, round: true, floor: 'mud' },
     { name: '休み場', x: 968, y: 457, w: 7.6, d: 5.4, z: 0.4, wall: 'timber', floor: 'earth' },
     { name: '血の出た坑道', x: 966, y: 473.5, w: 9, d: 8, z: -1.4, round: true, floor: 'mud' },
@@ -147,7 +147,7 @@ export const upper: CavePlan = {
   ],
 }
 const spanZ = -2.4
-// 坑口から車の溜まりまで続く軌条。
+// 坑口から鉱車の置き場まで続く軌条。
 const track = [
   { x: 998, y: 478.6 },
   { x: 998, y: 472.6 },
@@ -193,7 +193,7 @@ function entry(s: Site) {
     ['brazier', 995.9, 478.1, 0, { lit: true }],
     ['corpseCloth', 1000, 477.4, 0.3],
     ['stainC', 997.2, 471, 0],
-    // 車の溜まり。死者がまだ同じ鉱車を押している。
+    // 鉱車の置き場。死者がまだ同じ鉱車を押している。
     ['mineCart', 984.6, 461.1, 1.87],
     ['mineCart', 981.8, 460.4, 1.82],
     ['mineCartTipped', 990.6, 458, 0.4],
@@ -221,7 +221,7 @@ function entry(s: Site) {
     '二',
     983.2,
     464.6,
-    '「二番　車の溜まり」。矢印が三つ。西は休み場、南は血が出て行き止まり、東の三番が奥へ続く。',
+    '「二番　鉱車の置き場」。矢印が三つ。西は休み場、南は血が出て行き止まり、東の三番が奥へ続く。',
   )
   s.store('stable', '倒れた鉱車', s.at(990.6, 458), { table: 'mine', reach: 1.9 })
   s.store('tools', '坑道の道具箱', s.at(981.4, 463.8), {

@@ -67,7 +67,7 @@ function tend(g: Game) {
       if (offers(g).some((o) => o.act === act && o.target === p.id && !o.why)) use(g, act, p.id)
   }
 }
-// 麦を挽いてパンにし、茸と薬草を摘む。
+// 麦を挽いてパンにし、キノコと薬草を摘む。
 function cook(g: Game) {
   for (const p of g.site.posts)
     if (p.use === 'gather' && /\/(village|road)\//.test(p.id) && !p.layer)

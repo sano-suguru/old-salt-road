@@ -10,9 +10,11 @@ import { hang, swing } from './doors.ts'
 import { runEvents } from './events.ts'
 import './scenes/index.ts'
 import * as foes from './foes/index.ts'
+import { runFrail } from './frail.ts'
 import { closeUp, runFolk, settleFolk } from './folk.ts'
 import type { Game } from './game.ts'
 import {
+  coat,
   equip,
   fix,
   fixed,
@@ -87,6 +89,7 @@ export function step(g: Game, i: Input) {
   foes.gather(g)
   follow(g)
   foes.think(g)
+  runFrail(g)
   // この後に出た音は、次の tick に敵へ届く。
   state.noises = []
   fly(g, (s) => {
@@ -177,6 +180,9 @@ function command(g: Game, c: Command, i: Input) {
       return
     case 'swap':
       swap(g)
+      return
+    case 'coat':
+      coat(g, c.index)
       return
     case 'consume':
       if (!h.act && !h.held) consume(g, c.index)

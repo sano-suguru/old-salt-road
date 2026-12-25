@@ -52,6 +52,8 @@ export type Box = {
   // 目は遮るが、体は通す。開きかけの戸に使う。
   ghost?: boolean
 }
+// 重さで抜ける床と橋。split があれば、上の板を外すとひびが見える。
+export type Frail = Pos & { id: string; turn: number; r: number; whole: Item; split?: Item }
 export type Deck = {
   layer: number
   x: number
@@ -63,7 +65,6 @@ export type Deck = {
   z: number
   rise: number
   stuff: string
-  weak: number
   item: number
   when: string | undefined
 }
@@ -104,7 +105,7 @@ export type Seat = Pos & {
   when?: string
   drops?: readonly string[]
   // 眠る、潜む、死体に紛れるなどの初めの様子。
-  mood?: 'asleep' | 'hidden' | 'corpse' | 'fixed'
+  mood?: 'asleep' | 'hidden' | 'corpse' | 'fixed' | 'ceiling'
   // 同じ名の者が列を組む。
   band?: string
   look?: string
@@ -196,6 +197,7 @@ export class Site {
   readonly houses: House[] = []
   // 場所が足りず、部屋に置けなかった家具。
   readonly unfit: string[] = []
+  readonly frail: Frail[] = []
   readonly doors: Door[] = []
   readonly stores: Store[] = []
   readonly seats: Seat[] = []
@@ -281,7 +283,9 @@ export class Site {
     const box = around(ax, ay, bx, by, x, y, c * size, s * size)
     into(this.byCell, layer, ...box, item)
     for (const b of part.solids ?? none) this.solid(b, item, size)
-    for (const f of part.floors ?? none) this.deck(f, item, size)
+    for (const f of part.floors ?? none)
+      if (f.weak) this.rot(f, item)
+      else this.deck(f, item, size)
     for (const g of part.glows ?? none)
       this.glows.push({
         ...g,
@@ -303,6 +307,32 @@ export class Site {
         when,
       })
     return item
+  }
+  // 家の床の穴へ、傷んだ板をはめる。割れた板を下に重ね、上を外すとひびが現れる。
+  private rot(f: Floor, item: Item) {
+    const c = Math.cos(item.turn),
+      s = Math.sin(item.turn),
+      p = { x: item.x + f.x * c - f.y * s, y: item.y + f.x * s + f.y * c, z: item.z + f.z },
+      o = { layer: item.layer, turn: item.turn, size: f.w / 1.6 }
+    const whole = this.put('boardsRotten', p.x, p.y, { ...o, z: p.z }),
+      split = this.put('boardsSplit', p.x, p.y, { ...o, z: p.z - 0.05 })
+    this.frail.push({ id: `rot/${item.id}/${f.weak}`, ...p, ...o, r: f.w / 2, whole, split })
+  }
+  // 重い物に耐えられない橋。落ちた後の姿を同じ所に置く。
+  span(id: string, x: number, y: number, o: Lay = {}) {
+    const flag = `span/${this.region}/${id}`,
+      whole = this.put('bridgeWood', x, y, { ...o, when: `!${flag}` })
+    this.put('bridgeFallen', x, y, { ...o, when: flag })
+    this.frail.push({
+      id: flag,
+      layer: whole.layer,
+      x,
+      y,
+      z: whole.z + 0.4,
+      turn: whole.turn,
+      r: 3.4,
+      whole,
+    })
   }
   private solid(b: Solid, item: Item, size = 1) {
     const c = Math.cos(item.turn),
@@ -348,7 +378,6 @@ export class Site {
       z: item.z + f.z * size,
       rise: (f.rise ?? 0) * size,
       stuff: f.stuff ?? 'wood',
-      weak: f.weak ?? 0,
       item: item.id,
       when: item.when,
     }

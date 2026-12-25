@@ -12,7 +12,7 @@ export const tear = {
   y: socket.y + Math.sin(socket.face + tearAt) * 9.3,
 }
 export const cliff = { x: 1183.6, y: 141 } as const
-// 城の下。水落としから地下牢と地下倉を抜けて、奥は岩ではなく骨と神経の道になる。
+// 城の下。排水口から地下牢と地下倉を抜けて、奥は岩ではなく骨と神経の道になる。
 export const below: CavePlan = {
   id: 'fortress-below',
   name: '城塞の地下',
@@ -22,7 +22,7 @@ export const below: CavePlan = {
   floor: 'tile',
   tall: 3,
   chambers: [
-    { name: '水落とし', x: 1180.6, y: 207, w: 5, d: 4.4, z: 17.6, floor: 'cobble' },
+    { name: '排水口', x: 1180.6, y: 207, w: 5, d: 4.4, z: 17.6, floor: 'cobble' },
     { name: '地下牢', x: 1166, y: 192, w: 15, d: 8.4, z: 15 },
     { name: '牢番の部屋', x: 1179, y: 188.4, w: 5.4, d: 4.6, z: 15 },
     { name: '地下倉', x: 1163.6, y: 161, w: 10, d: 8, z: 15, floor: 'earth' },
@@ -39,7 +39,7 @@ export const below: CavePlan = {
     },
     { name: '骨の割れ目', x: 1190, y: 146, w: 6, d: 5, z: 13.4, round: true, wall: 'bone' },
     {
-      name: '神経の間',
+      name: '脈打つ管の間',
       x: 1210,
       y: 157,
       w: 9,
@@ -107,7 +107,7 @@ export function belowLay(s: Site) {
     entry = keep.rooms[0]!
   s.pass(
     'drain',
-    '水落としの口',
+    '排水口',
     { ...s.at(drain.x, drain.y + 1.1), turn: quarter },
     under(1180.6, 208.2, -quarter),
   )
@@ -125,7 +125,7 @@ export function belowLay(s: Site) {
   )
   s.pass(
     'nerve',
-    '神経の道の裂け目',
+    '管の道の裂け目',
     { ...s.at(tear.x, tear.y), turn: socket.face + Math.PI + tearAt },
     under(1212.4, 158.8, Math.PI),
   )

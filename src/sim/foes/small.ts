@@ -1,7 +1,7 @@
 import { clamp, dist, toward, turnTo, wrap } from '../../core/math.ts'
 import { trait } from '../../core/rng.ts'
 import { itemOf } from '../data/items.ts'
-import type { FoeDef } from '../data/foes.ts'
+import { isAnimal, type FoeDef } from '../data/foes.ts'
 import type { Game } from '../game.ts'
 import { bleeding, harmHero } from '../hurt.ts'
 import { stageOf, type Foe } from '../state.ts'
@@ -217,7 +217,22 @@ export function prey(g: Game, f: Foe, d: FoeDef, v: View) {
 export function dog(g: Game, f: Foe, d: FoeDef, v: View) {
   const h = g.state.hero,
     near = h.layer === f.layer && v.d < (h.crouch ? 5 : 10)
-  if (near && !g.flag(`fed/${f.id}`)) {
+  // 餌をくれた人には吠えず、死者が近づくと吠えて知らせる。
+  if (g.flag(`fed/${f.id}`)) {
+    const o = g.active.find(
+      (p) => p.dead === undefined && !isAnimal(p.kind) && p.layer === f.layer && dist(p, f) < 13,
+    )
+    if (o) {
+      f.facing = turnTo(f.facing, toward(f, o), 0.2)
+      if (g.tick > (f.cool['bark'] ?? 0)) {
+        f.cool['bark'] = g.tick + 40 + g.random('dog').int(40)
+        f.act = { name: 'bark', t: 0, beat: [3, 5, 6], struck: [] }
+        g.sound('bark', f, 26, { who: 'dog', by: '' })
+      }
+      halt(f)
+      return
+    }
+  } else if (near) {
     f.facing = turnTo(f.facing, toward(f, h), 0.2)
     if (g.tick > (f.cool['bark'] ?? 0)) {
       f.cool['bark'] = g.tick + 24 + g.random('dog').int(30)

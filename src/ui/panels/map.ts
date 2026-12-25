@@ -148,13 +148,27 @@ function draw(g: Game, c: HTMLCanvasElement) {
   p.font = '13px "Text"'
   p.textAlign = 'center'
   p.textBaseline = 'middle'
+  const stakeAt = (id: (typeof stakeOrder)[number]) => {
+    const at =
+      site.posts.find((v) => v.use === 'stake' && v.data?.['id'] === id) ?? places[spots[id]]
+    return { x: at.x * S, y: at.y * S }
+  }
+  const stakes = state.flags['stakesKnown'] || state.stakes.length ? stakeOrder : []
+  // 名が重なる時は、先に書いた広い所の名を残す。
+  const taken = stakes.map((id) => ({ x: stakeAt(id).x, y: stakeAt(id).y - 6, w: 11 }))
+  const label = (text: string, x: number, y: number, always = false) => {
+    const w = p.measureText(text).width / 2 + 3
+    if (!always && taken.some((o) => Math.abs(o.x - x) < o.w + w && Math.abs(o.y - y) < 14)) return
+    taken.push({ x, y, w })
+    p.lineWidth = 3
+    p.strokeStyle = 'rgba(214,194,150,.85)'
+    p.strokeText(text, x, y)
+    p.fillText(text, x, y)
+  }
   const mark = (x: number, y: number, text: string, strong = true) => {
     p.fillStyle = 'rgba(60,34,18,.95)'
     if (strong) p.fillRect(x * S - 2, y * S - 2, 5, 5)
-    p.lineWidth = 3
-    p.strokeStyle = 'rgba(214,194,150,.8)'
-    p.strokeText(text, x * S, y * S + 12)
-    p.fillText(text, x * S, y * S + 12)
+    label(text, x * S, y * S + 12, true)
   }
   for (const [id, name] of entriesOf(names))
     if (known(places[id].x, places[id].y)) mark(places[id].x, places[id].y, name)
@@ -172,32 +186,28 @@ function draw(g: Game, c: HTMLCanvasElement) {
     p.arc(z.x * S, z.y * S, 1.6, 0, 6.3)
     p.fill()
     p.fillStyle = 'rgba(70,42,22,.85)'
-    p.fillText(z.name, z.x * S, z.y * S - 8)
+    label(z.name, z.x * S, z.y * S - 8)
   }
   // 楔。方角は、村で聞いた時から分かっている。
-  if (state.flags['stakesKnown'] || state.stakes.length)
-    for (const id of stakeOrder) {
-      const at =
-          site.posts.find((v) => v.use === 'stake' && v.data?.['id'] === id) ?? places[spots[id]],
-        x = at.x * S,
-        y = at.y * S,
-        down = state.stakes.includes(id)
-      p.strokeStyle = down ? 'rgba(40,30,26,.9)' : '#b3401c'
-      p.fillStyle = down ? 'rgba(40,30,26,.9)' : '#d8622a'
-      p.lineWidth = 2
+  for (const id of stakes) {
+    const { x, y } = stakeAt(id),
+      down = state.stakes.includes(id)
+    p.strokeStyle = down ? 'rgba(40,30,26,.9)' : '#b3401c'
+    p.fillStyle = down ? 'rgba(40,30,26,.9)' : '#d8622a'
+    p.lineWidth = 2
+    p.beginPath()
+    p.moveTo(x - 4, y - 13)
+    p.lineTo(x + 4, y - 13)
+    p.lineTo(x, y + 2)
+    p.closePath()
+    if (down) p.fill()
+    else {
+      p.fill()
       p.beginPath()
-      p.moveTo(x - 4, y - 13)
-      p.lineTo(x + 4, y - 13)
-      p.lineTo(x, y + 2)
-      p.closePath()
-      if (down) p.fill()
-      else {
-        p.fill()
-        p.beginPath()
-        p.arc(x, y - 7, 11, 0, 6.3)
-        p.stroke()
-      }
+      p.arc(x, y - 7, 11, 0, 6.3)
+      p.stroke()
     }
+  }
   if (state.flags['heartOpen']) {
     const { x, y } = places.city
     p.strokeStyle = '#a01818'

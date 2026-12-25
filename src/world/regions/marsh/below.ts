@@ -7,18 +7,18 @@ import { inside, low, quarter } from './village.ts'
 // 礼拝堂の祭壇の裏から、東の水路と西の網小屋へ抜ける暗渠。水門を閉じている間は水で塞がる。
 export const culvert: CavePlan = {
   id: 'marsh-culvert',
-  name: '礼拝堂の下の暗渠',
+  name: '礼拝堂の下の水路',
   region: 'marsh',
   look: 'marsh',
   wall: 'block',
   floor: 'mud',
   chambers: [
     { name: '祭壇の下', x: 753, y: 545, w: 5, d: 4, z: 2.05, floor: 'cobble' },
-    { name: '名を納める室', x: 752, y: 535, w: 7.4, d: 5.4, z: 2.1, floor: 'tile' },
-    { name: '水溜めの室', x: 771, y: 553, w: 9, d: 8, z: 1.25, round: true },
+    { name: '名札の部屋', x: 752, y: 535, w: 7.4, d: 5.4, z: 2.1, floor: 'tile' },
+    { name: '水のたまる部屋', x: 771, y: 553, w: 9, d: 8, z: 1.25, round: true },
     { name: '東の口', x: 795.5, y: 568, w: 4.4, d: 3.6, z: 1.75, floor: 'cobble' },
     {
-      name: '根の室',
+      name: '根の部屋',
       x: 734,
       y: 553.5,
       w: 6.4,
@@ -110,7 +110,7 @@ export function below(s: Site) {
       ['shelf', 751.2, 543.6, 0],
       ['candles', 754.7, 543.6, 0, { lit: true }],
       ['ladder', 755, 546.4, Math.PI],
-      // 名を納める室。村の者の名札が、壁いっぱいに並ぶ。
+      // 名札の部屋。村の者の名札が、壁いっぱいに並ぶ。
       ['ossuaryWall', 752, 532.7, 0],
       ['coffin', 749.6, 536, quarter],
       ['coffinOpen', 754.4, 536, quarter],
@@ -151,7 +151,7 @@ export function below(s: Site) {
         reach: 1.8,
       })
       s.post('names', 'sign', '名札の壁', s.at(752, 533.8), {
-        text: '札は205枚。上の段だけ、9枚分が空いている。外した跡は、水より後だ。',
+        text: '札は205枚。上の段だけ、9枚分が空いている。外されたのは、村が沈んだ後だ。',
         reach: 2,
       })
       s.post('basket', 'act', '籠の中', s.at(732.2, 555.2), {
@@ -162,7 +162,7 @@ export function below(s: Site) {
       s.seat('vault/leech2', 'leech', s.at(773.6, 554.4))
       s.seat('vault/leech3', 'leech', s.at(785, 561.8))
       s.seat('vault/bowel', 'bowel', s.at(766, 566.6))
-      s.seat('crawler', 'crawler', s.at(778, 557.6), { mood: 'hidden' })
+      s.seat('crawler', 'crawler', s.at(778, 557.6), { mood: 'ceiling' })
       s.seat('ghost', 'drowned', { ...s.at(752.4, 536.4), turn: -quarter }, { routine: 'pray' })
       s.seat('rat1', 'rat', s.at(722, 562.6))
       s.seat('rat2', 'rat', s.at(719.4, 562.8))
@@ -176,15 +176,20 @@ export function below(s: Site) {
     net = s.houses.find((h) => h.item.part === 'stiltE')!.rooms[1]!
   s.during(low, () => {
     s.pass('chapel', '祭壇の裏の石段', inside(chapel, -2.2, 2, Math.PI), under(754.4, 545.6, 0))
-    s.pass('drain', '暗渠の口', { ...s.at(800.2, 571.4), turn: -1 }, under(796.4, 567.4, Math.PI))
-    s.pass('net', '床の下げ戸', inside(net, 0, -0.9, quarter), under(720.6, 563, quarter))
+    s.pass(
+      'drain',
+      '地下水路の口',
+      { ...s.at(800.2, 571.4), turn: -1 },
+      under(796.4, 567.4, Math.PI),
+    )
+    s.pass('net', '床の落とし戸', inside(net, 0, -0.9, quarter), under(720.6, 563, quarter))
   })
   s.during('!marshDry', () => {
-    s.post('drain/shut', 'sign', '暗渠の口', s.at(800.2, 571.4), {
+    s.post('drain/shut', 'sign', '地下水路の口', s.at(800.2, 571.4), {
       text: '鉄の蓋の向こうで、水が鳴っている。沼の水が引くまで、開かない。',
       reach: 2,
     })
-    s.post('net/shut', 'sign', '床の下げ戸', inside(net, 0, -0.9), {
+    s.post('net/shut', 'sign', '床の落とし戸', inside(net, 0, -0.9), {
       text: '梯子の3段目から下が、水に沈んでいる。',
       reach: 1.8,
     })

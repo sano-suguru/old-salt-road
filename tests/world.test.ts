@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { build } from '../src/world/build.ts'
+import { build, found, proven } from '../src/world/build.ts'
+import { run, village } from './sim-arena.ts'
 import { unreached } from './world-walk.ts'
 
 // 岩が握り込む範囲の中か。
@@ -12,6 +13,44 @@ describe('世界の配置', () => {
   })
   it.each([1, 2, 3, 7])('種 %i で、設計した家具がすべて部屋に収まる', (seed) => {
     expect(build(seed).unfit).toEqual([])
+  })
+  it('作れない種は、確かめてある種に替える', () => {
+    const tried: number[] = []
+    const site = found(9999, (seed) => {
+      tried.push(seed)
+      if (seed === 9999) throw new Error('失敗')
+      const s = build(seed)
+      if (seed === proven[0]) s.unfit.push('机')
+      return s
+    })
+    expect(tried).toEqual([9999, ...proven.slice(0, 2)])
+    expect(site.seed).toBe(proven[1])
+    expect(() =>
+      found(5, () => {
+        throw new Error('失敗')
+      }),
+    ).toThrow('失敗')
+  })
+  it('どの出入口に着いても、そこから歩き出せる', () => {
+    const g = village(),
+      { hero } = g.state,
+      stuck: string[] = []
+    for (const v of g.site.seats) g.state.spent[v.id] = 1
+    for (const p of g.site.passages)
+      for (const e of [p.a, p.b]) {
+        if (!g.site.shown(p)) continue
+        let far = 0
+        for (let k = 0; k < 8 && far < 1.2; k++) {
+          const { x, y, z, layer } = e
+          Object.assign(hero, { x, y, z, layer, vx: 0, vy: 0, vz: 0, hp: 100, stagger: 0 })
+          delete hero.act
+          const a = (k * Math.PI) / 4
+          run(g, 45, { mx: Math.cos(a), my: Math.sin(a) })
+          far = Math.max(far, Math.hypot(hero.x - x, hero.y - y))
+        }
+        if (far < 1.2) stuck.push(`${p.id} ${e === p.a ? 'a' : 'b'} ${far.toFixed(2)}`)
+      }
+    expect(stuck).toEqual([])
   })
   it('岩が寄っている間も、村の中を歩ける', () => {
     expect(unreached(build(1), ['closing', 'gripping'], 'village')).toEqual([])

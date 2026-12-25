@@ -95,6 +95,9 @@ export class Volumes {
   models: Volume[] = []
   data = new Float32Array(64 * stride)
   count = 0
+  // 主人公の体の終わりと、そばに詰め寄る者の体の終わり。
+  front = 0
+  close = 0
   // 列ベクトル三本と原点。向きだけを渡し、画素の寸法はここで掛ける。
   put(model: Volume, m: ArrayLike<number>, dress: Dress = plain, size = 1) {
     if ((this.count + 1) * stride > this.data.length) {

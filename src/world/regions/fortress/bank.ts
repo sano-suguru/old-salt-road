@@ -54,7 +54,7 @@ export function bank(s: Site) {
     ['sewerMouth', drain.x, drain.y, 0],
   ])
   s.post('bridge', 'sign', '上がったままの跳ね橋', s.at(1192.4, 218.4), {
-    text: '橋は内側から上げてある。鎖に新しい油が差してある。堀の底、西の方に、水落としの灯りが見える。',
+    text: '橋は内側から上げてある。鎖に新しい油が差してある。堀の底、西の方に、排水口の灯りが見える。',
     reach: 2.4,
     when: '!fortressBridge',
   })

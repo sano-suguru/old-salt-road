@@ -214,9 +214,9 @@ export class Stage {
     this.near = {
       albedo: kit.plane('albedo', gl.RGBA8, W, H),
       bearing: kit.plane('bearing', gl.RGBA8, W, H),
-      depth: kit.plane('depth', gl.DEPTH_COMPONENT24, W, H),
+      depth: kit.plane('depth', gl.DEPTH24_STENCIL8, W, H),
     }
-    const surface = kit.target([this.near.albedo, this.near.bearing], this.near.depth)
+    const surface = kit.target([this.near.albedo, this.near.bearing], this.near.depth, true)
     const lit = kit.plane('picture', gl.RGB10_A2, W, H),
       trimmed = kit.plane('picture', gl.RGB10_A2, W, H)
     const done = two(() => kit.plane('previous', gl.RGBA8, W, H))
@@ -551,7 +551,19 @@ export class Stage {
     paint.cut(figure, v.cut)
     backdrop.light(figure, s.layer)
     gl.uniform1f(figure.at('mild'), s.gore)
-    this.crowd.draw(s.bodies)
+    // 主人公に詰め寄る者は、手前に立っても主人公の姿を隠さない。
+    const { front, close, count } = s.bodies
+    gl.enable(gl.STENCIL_TEST)
+    gl.clearStencil(0)
+    gl.clear(gl.STENCIL_BUFFER_BIT)
+    gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE)
+    gl.stencilFunc(gl.ALWAYS, 1, 1)
+    this.crowd.draw(s.bodies, 0, front)
+    gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP)
+    gl.stencilFunc(gl.NOTEQUAL, 1, 1)
+    this.crowd.draw(s.bodies, front, close)
+    gl.disable(gl.STENCIL_TEST)
+    this.crowd.draw(s.bodies, close, count)
 
     gl.disable(gl.DEPTH_TEST)
     gl.viewport(0, 0, W, H)

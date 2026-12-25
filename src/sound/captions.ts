@@ -96,7 +96,7 @@ export const sounds: Record<CueName, string> = {
   collapse: '崩れる音',
   fingers: '岩の動く音',
   gaze: '光の唸り',
-  awaken: '大地の声',
+  awaken: '地を震わせる声',
   thunder: '雷鳴',
   open: '',
   close: '',
@@ -183,7 +183,7 @@ export const voiced: Record<string, Said> = {
   basilisk: {
     step: '鱗を引きずる足音',
     growl: '息を吸う鋭い音',
-    roar: '固まる息の音',
+    roar: '石に変える息の音',
     slither: '鱗の擦れる音',
     grind: '石に変わる音',
   },
@@ -224,8 +224,8 @@ export const voiced: Record<string, Said> = {
   belfry: {
     step: '石畳を砕く歩み',
     toll: '歩く鐘の音',
-    moan: '梁の軋む巨大な音',
-    roar: '鐘と梁の叫び',
+    moan: '梁が大きく軋む音',
+    roar: '鐘と梁のけたたましい音',
   },
   mimic: {
     call: '息継ぎのない呼び声',
@@ -248,8 +248,8 @@ export const voiced: Record<string, Said> = {
   warden: {
     step: '骨と肉の足音',
     moan: '一つに重なる低い歌声',
-    roar: '大勢の歌声の叫び',
-    growl: '大勢の歌声の叫び',
+    roar: '歌いながら叫ぶ大勢の声',
+    growl: '歌いながら叫ぶ大勢の声',
   },
   // 住民は、誰の声かまで聞き分けられる。
   liese: { call: 'リーゼの呼び声', shriek: 'リーゼの叫び声', sob: 'リーゼの泣く声' },
@@ -287,6 +287,7 @@ const own = new Set<CueName>([
 const struck: Record<string, Partial<Record<CueName, string>>> = {
   glass: { pound: '窓を叩く音', crash: '窓の破れる音' },
   metal: { pound: '鉄の戸を叩く音' },
+  ceiling: { crawl: '天井を引っ掻く音' },
   stone: { crack: '石にひびの走る音', pound: '石壁を打つ音' },
 }
 
@@ -300,7 +301,9 @@ export function describe(cue: Cue, floor = 0): string | undefined {
   const text =
     cue.stuff === 'mimic'
       ? voiced.mimic![name]
-      : ((who ? voiced[who]?.[name] : undefined) ?? struck[cue.stuff ?? '']?.[name])
+      : cue.stuff === 'ceiling'
+        ? struck['ceiling']![name]
+        : ((who ? voiced[who]?.[name] : undefined) ?? struck[cue.stuff ?? '']?.[name])
   const said = text ?? sounds[name]
   if (!said) return undefined
   if (floor > 0) return '上の階の' + said

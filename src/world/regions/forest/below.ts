@@ -141,7 +141,7 @@ export function below(s: Site) {
       reach: 1.8,
     })
     s.post('crevice', 'hide', '根の隙間', s.at(1316, 366.6), { reach: 1.7 })
-    s.post('caps', 'gather', '茸', s.at(1291.4, 405.2), {
+    s.post('caps', 'gather', 'キノコ', s.at(1291.4, 405.2), {
       reach: 1.7,
       data: { gives: ['mushroom'], back: 48 },
     })
@@ -149,7 +149,7 @@ export function below(s: Site) {
     s.seat('hung0', 'walker', at(1291.6, 400.8, 1), { mood: 'corpse' })
     s.seat('hung1', 'walker', at(1296.6, 404.2, 2.4), { mood: 'corpse' })
     s.seat('nest', 'paired', at(1304.6, 343.8, 0.6), { routine: 'sleep' })
-    s.seat('crawl', 'crawler', at(1300.6, 391, 1.4))
+    s.seat('crawl', 'crawler', at(1300.6, 391, 1.4), { mood: 'ceiling' })
     s.seat('rat0', 'rat', s.at(1290, 414))
     s.seat('rat1', 'rat', s.at(1297.4, 366.8))
     s.seat('rat2', 'rat', s.at(1312, 351.6))

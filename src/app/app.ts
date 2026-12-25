@@ -1,7 +1,6 @@
 import { fits, Stage } from '../render/stage.ts'
 import { viewport, W, H } from '../render/screen.ts'
 import { packNames } from '../art/parts/index.ts'
-import { isTexts } from '../core/keys.ts'
 import { least } from '../core/math.ts'
 import { Broken, Old, pack, Shelf, unpack, type Kind, type Slot } from '../save/shelf.ts'
 import { Game, type News } from '../sim/game.ts'
@@ -27,8 +26,8 @@ import { Carver } from '../view/carver.ts'
 import { Parade } from '../view/parade.ts'
 import { Scene } from '../view/scene.ts'
 import { Vista } from '../view/vista.ts'
-import { build } from '../world/build.ts'
-import { landing, textOf, type Site } from '../world/site.ts'
+import { build, found } from '../world/build.ts'
+import { landing, type Site } from '../world/site.ts'
 import { Space } from '../world/space.ts'
 import { Controls } from './controls.ts'
 import { Play } from './play.ts'
@@ -282,7 +281,7 @@ export class App {
           drop: (slot) =>
             this.ask(
               '世界を消す',
-              ['この世界の続きと、書き留めた記録を消す。元には戻せない'],
+              ['この世界の続きと、記録を消す。元には戻せない'],
               '消す',
               async () => {
                 await this.shelf.remove(slot)
@@ -437,7 +436,18 @@ export class App {
     this.wait = 0
     // 暗くなってから、世界を組み立てる。
     await new Promise((ok) => setTimeout(ok, 260))
-    const site = fresh || state.seed !== this.site.seed ? build(state.seed) : this.site
+    let site: Site
+    try {
+      if (fresh) {
+        site = found(state.seed)
+        state.seed = site.seed
+      } else site = state.seed === this.site.seed ? this.site : build(state.seed)
+    } catch (e) {
+      // 記録には触れず、題名へ戻る。
+      this.title()
+      this.tell('世界を作れない', this.why(e))
+      return
+    }
     const start = landing(site)
     if (fresh)
       Object.assign(state.hero, {
@@ -571,16 +581,14 @@ export class App {
         ),
       )
     } else if (panel === 'record')
-      void this.save('mark').then((ok) => ok && this.hud.say('ここまでを書き留めた', play.seconds))
+      void this.save('mark').then((ok) => ok && this.hud.say('ここまでを記録した', play.seconds))
     else if (panel === 'sign') {
       const p = game.site.posts.find((v) => v.id === target)
-      const text = p?.data?.['text']
-      const lines = isTexts(text) ? text : [(p && textOf(p, 'text')) ?? '']
       this.panel('sign', () =>
         el(
           'div',
           'panel letter',
-          el('article', 'paper', el('h3', '', p?.name ?? ''), ...lines.map((t) => el('p', '', t))),
+          el('article', 'paper', el('h3', '', p?.name ?? ''), el('p', '', p?.text ?? '')),
           button('閉じる', () => this.screens.pop(), 'main'),
         ),
       )
@@ -766,7 +774,7 @@ export class App {
       [k('dodge'), '避ける'],
       [k('shove'), '押し返す、振りほどく'],
       [k('use'), '調べる、使う'],
-      ['ホイール', '行動を選ぶ、画面の寄り引き'],
+      ['ホイール', '行動を選ぶ、画面を寄せる・引く'],
       [k('swap'), '武器を持ち替える'],
       [`${k('light')} ${k('ground')}`, '灯りをつける、地面に置く'],
       [`${k('quick1')}〜${k('quick4')}`, 'ショートカット'],
@@ -827,7 +835,10 @@ export class App {
     if (!play) return
     const pick = (e: Ending) => async () => {
       if (!(await this.save('mark')))
-        return this.tell('選べない', '選ぶ前の世界を書き留められない。保存する場所を空ける')
+        return this.tell(
+          '選べない',
+          '選ぶ前の状態を記録できない。保存する場所を空けてから、もう一度選ぶ',
+        )
       this.screens.clear()
       play.send({ do: 'choose', id: e })
       return undefined

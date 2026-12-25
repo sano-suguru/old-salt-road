@@ -3,6 +3,7 @@ import type { Pos, Seat } from '../../world/site.ts'
 import { foeOf } from '../data/foes.ts'
 import type { Game } from '../game.ts'
 import type { Foe } from '../state.ts'
+import { hang } from './ceiling.ts'
 
 // 敵を世界に加える。
 export function spawn(
@@ -62,6 +63,10 @@ export function settleSeat(g: Game, s: Seat) {
   if (s.mood === 'hidden') {
     f.form['lurk'] = 1
     f.form['hide'] = 1
+  }
+  if (s.mood === 'ceiling') {
+    f.form['up'] = 1
+    hang(g, f)
   }
   if (s.mood === 'asleep') {
     f.mind = 'rest'

@@ -1,6 +1,6 @@
 import { oneOf } from '../../core/keys.ts'
 import { itemOf } from '../../sim/data/items.ts'
-import { canThrow, type Slot } from '../../sim/gear.ts'
+import { canThrow, coatable, type Slot } from '../../sim/gear.ts'
 import { notes } from '../../sim/data/notes.ts'
 import type { Game } from '../../sim/game.ts'
 import type { Command } from '../../sim/input.ts'
@@ -133,6 +133,8 @@ export function bagPanel(
       }
       if (s.id === 'bloodVial' || s.id === 'tonic')
         act.append(button('飲む', go({ do: 'consume', index }, true)))
+      if (s.id === 'bloodVial' && coatable(h.right))
+        act.append(button('右手の武器に塗る', go({ do: 'coat', index }, true)))
       if (
         canThrow(s.id) ||
         s.id === 'snare' ||

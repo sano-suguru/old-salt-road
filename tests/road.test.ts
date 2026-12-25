@@ -1,32 +1,30 @@
-import { describe, expect, it } from 'vitest'
-import { along } from '../src/world/lay/wayside.ts'
-import { arena, run } from './sim-arena.ts'
+import { expect, it } from 'vitest'
+import { build } from '../src/world/build.ts'
+import { roads } from '../src/world/chart.ts'
+import { curved } from '../src/world/land.ts'
 
-const at = (u: number, nth = 1) => {
-  const g = arena({ time: 17 })
-  Object.assign(g.state.hero, along('ferry-village', u), { z: 0, nth })
-  run(g, 2)
-  return g
-}
-describe('渡し場から村への道', () => {
-  it('葬列が道の向こう側まで横切り、近づかなければ襲わない', () => {
-    const g = at(0.3)
-    const row = g.state.foes.filter((f) => f.band === 'mourners')
-    expect(row).toHaveLength(5)
-    const cross = along('ferry-village', 0.345)
-    const over = () =>
-      row.filter(
-        (f) => (f.x - cross.x) * -Math.sin(cross.turn) + (f.y - cross.y) * Math.cos(cross.turn) > 3,
-      ).length
-    expect(over()).toBe(0)
-    run(g, 30 * 45, { crouch: true })
-    expect(over()).toBeGreaterThan(2)
-    expect(row.every((f) => f.mind === 'work')).toBe(true)
-  })
-  it('二人目からは、渡し場の側から猟犬が追ってくる', () => {
-    expect(at(0.16).state.foes.some((f) => f.kind === 'hound')).toBe(false)
-    const g = at(0.16, 2)
-    run(g, 120)
-    expect(g.state.foes.filter((f) => f.kind === 'hound')).toHaveLength(2)
-  })
+// 標準の歩く速さは秒速 2.35 m。30秒で歩ける距離の内に、読む物、拾う物、出会う者のどれかがある。
+it.each([1, 7])('種 %i で、どの道も30秒歩くうちに何かがある', (seed) => {
+  const s = build(seed),
+    dull: string[] = []
+  s.on = (w) => w.startsWith('!')
+  const finds = [
+    ...s.stores,
+    ...s.posts.filter((p) => ['sign', 'note', 'view', 'gather', 'well'].includes(p.use)),
+    ...s.seats,
+  ].filter((p) => !p.layer && s.shown(p))
+  for (const road of roads) {
+    let gap = 0,
+      last = road.path[0]!
+    for (const p of curved(road.path, 2)) {
+      if (finds.some((f) => Math.hypot(f.x - p.x, f.y - p.y) < 13)) gap = 0
+      else gap += Math.hypot(p.x - last.x, p.y - last.y)
+      last = p
+      if (gap > 2.35 * 30) {
+        dull.push(`${road.id} (${p.x.toFixed(0)}, ${p.y.toFixed(0)})`)
+        gap = 0
+      }
+    }
+  }
+  expect(dull).toEqual([])
 })

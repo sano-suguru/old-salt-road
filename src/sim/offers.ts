@@ -3,7 +3,7 @@ import { dist, toward, wrap } from '../core/math.ts'
 import { dry } from '../world/land.ts'
 import type { CueName } from '../sound/cue.ts'
 import { textOf, type Door, type Passage, type Pos, type Post } from '../world/site.ts'
-import { count, give, has, stackOf, take } from './bag.ts'
+import { count, drop, give, has, stackOf, take } from './bag.ts'
 import { drain, drainable } from './bosses/knight.ts'
 import { cropYield } from './data/tables.ts'
 import { foeOf } from './data/foes.ts'
@@ -14,15 +14,17 @@ import {
   boardsMost,
   doorState,
   doorsNear,
+  mend,
   middle,
   outward,
   setDoor,
   touchDoor,
   unboard,
 } from './doors.ts'
+import { arise, spawn } from './foes/spawn.ts'
 import type { Game } from './game.ts'
 import { burns } from './lamps.ts'
-import { crops, folkIds, isNight, type ClassId, type Foe } from './state.ts'
+import { crops, folkIds, isNight, type ClassId, type Foe, type Hero } from './state.ts'
 import { storeOf } from './stores.ts'
 import { stakeOffers, stakeUse } from './story.ts'
 import { worksOffers, worksUse } from './works.ts'
@@ -117,10 +119,10 @@ export function offers(g: Game): Offer[] {
           act: 'pass',
           target: p.id,
           data: side,
-          text: p.name,
+          text: wayOut(g, p[side === 'a' ? 'b' : 'a']) ?? p.name,
           p: p[side],
           time: 10,
-          rank: 3,
+          rank: 4,
         })
     }
   }
@@ -156,6 +158,7 @@ export function offers(g: Game): Offer[] {
         rank: 4,
       })
   }
+  graveOffers(g, out)
   glowOffers(g, out)
   waterOffers(g, out)
   worksOffers(g, out)
@@ -182,6 +185,13 @@ export const names: Record<(typeof folkIds)[number], string> = {
   berta: 'ベルタ',
   mathis: 'マティス',
 }
+// 地下から地上へ戻る口には、入った時の名ではなく、出る先を書く。
+const wayOut = (g: Game, to: Pos) =>
+  to.layer || !g.state.hero.layer
+    ? undefined
+    : g.site.room(to)
+      ? `${g.site.room(to)!.house.name}へ上がる`
+      : '外へ出る'
 const kindName = { door: '戸', gate: '門', window: '窓', hatch: '落とし戸' } as const
 const pries = (g: Game) => {
   const h = g.state.hero
@@ -209,6 +219,63 @@ function lockOffers(g: Game, id: string, lock: string, name: string, p: Pos, out
       rank: 1,
     })
   else out.push({ act: 'none', target: id, text: name, p, why: '鍵が掛かっている' })
+}
+// 大工仕事に足りない物。
+function lacks(h: Hero, planks: number) {
+  const need: string[] = []
+  if (count(h.bag, 'plank') < planks) need.push('板')
+  if (count(h.bag, 'nails') < 3) need.push('釘')
+  if (!has(h, 'hammer') && h.right?.id !== 'mace') need.push('金槌')
+  return need
+}
+// 墓を掘り返す。音が響き、起き上がる者もいる。
+const graves = new Set(['graveMound', 'gravestoneA', 'gravestoneB'])
+function graveOffers(g: Game, out: Offer[]) {
+  const h = g.state.hero
+  if (!has(h, 'spade')) return
+  for (const it of g.site.itemsNear(h.layer, h.x - 2, h.y - 2, h.x + 2, h.y + 2, new Set())) {
+    if (
+      !graves.has(it.part) ||
+      g.flag(`dug/${it.id}`) ||
+      Math.hypot(it.x - h.x, it.y - h.y) > 1.7 ||
+      Math.abs(it.z - h.z) > 1.4
+    )
+      continue
+    out.push({
+      act: 'dig',
+      target: String(it.id),
+      text: '墓を掘り返す',
+      p: { layer: it.layer, x: it.x, y: it.y, z: h.z },
+      time: 260,
+      rank: -0.8,
+    })
+  }
+}
+function dig(g: Game, id: string) {
+  const it = g.item(Number(id))
+  if (!it || !g.once(`dug/${id}`)) return
+  const r = g.random('grave'),
+    p = { layer: it.layer, x: it.x, y: it.y, z: it.z }
+  g.sound('dig', p, 20, { by: 'hero' })
+  // 半分ほどは、供えた物ごと眠っている。
+  const roll = r()
+  if (roll < 0.34) {
+    const f = spawn(g, 'crawler', { ...p, turn: toward(p, g.state.hero) }, { risen: 1 })
+    arise(g, f, { hp: 0.7 })
+    g.active.push(f)
+    g.say('土の中の手が、鋤の刃を掴んだ')
+    return
+  }
+  const [what, n] =
+    roll < 0.5
+      ? (['ring', 1] as const)
+      : roll < 0.72
+        ? (['coin', 3 + r.int(7)] as const)
+        : roll < 0.82
+          ? (['whiteStone', 1] as const)
+          : (['cloth', 1 + r.int(2)] as const)
+  drop(g, stackOf(what, n, g.state.time), { ...p, z: g.space.stand(p.layer, p.x, p.y, p.z + 0.4) })
+  g.say(roll < 0.82 ? '棺の蓋の下に、供えた物が残っていた' : '布に包まれた骨だけがあった')
 }
 function doorOffers(g: Game, d: Door, out: Offer[]) {
   const h = g.state.hero,
@@ -240,11 +307,21 @@ function doorOffers(g: Game, d: Door, out: Offer[]) {
   }
   if (d.kind === 'window' && !s.boards && (s.open || s.hp <= 0))
     out.push({ act: 'vault', target: d.id, text: '窓を乗り越える', p, rank: 0.6 })
+  if (!s.boards && s.hp < d.hard * 0.6 && d.kind !== 'gate') {
+    const need = lacks(h, 2)
+    if (need.length < 3)
+      out.push({
+        act: 'mend',
+        target: d.id,
+        text: `${name}を直す`,
+        p,
+        time: 160,
+        rank: -0.5,
+        ...(need.length ? { why: `${need.join('と')}が足りない` } : {}),
+      })
+  }
   if (s.boards < boardsMost && d.kind !== 'gate') {
-    const need: string[] = []
-    if (count(h.bag, 'plank') < 1) need.push('板')
-    if (count(h.bag, 'nails') < 3) need.push('釘')
-    if (!has(h, 'hammer') && h.right?.id !== 'mace') need.push('金槌')
+    const need = lacks(h, 1)
     // 何も持たない時は、選べる行動として並べない。
     if (need.length < 3)
       out.push({
@@ -258,10 +335,13 @@ function doorOffers(g: Game, d: Door, out: Offer[]) {
       })
   }
 }
+const feeds = ['meatRaw', 'meatCooked', 'meatDried', 'fish'] as const
 function bodyOffers(g: Game, f: Foe, out: Offer[]) {
   const h = g.state.hero,
     d = foeOf(f.kind)
   if (f.dead === undefined) {
+    if (f.kind === 'dog' && !g.flag(`fed/${f.id}`) && feeds.some((id) => has(h, id)))
+      out.push({ act: 'treat', target: f.id, text: '犬に肉をやる', p: f, time: 24, rank: 2 })
     if (drainable(g, f))
       out.push({
         act: 'drain',
@@ -330,7 +410,7 @@ function glowOffers(g: Game, out: Offer[]) {
     near.add(l.item)
     const on = burns(g, l.item, l.kind),
       p = { layer: l.layer, x: l.x, y: l.y, z: h.z }
-    if (on) out.push({ act: 'douse', target: String(l.item), text: '火を消す', p, rank: -0.9 })
+    if (on) out.push({ act: 'douse', target: String(l.item), text: '火を消す', p, rank: -2.2 })
     else
       out.push({
         act: 'kindle',
@@ -339,7 +419,7 @@ function glowOffers(g: Game, out: Offer[]) {
         text: l.kind === 'fire' ? '薪をくべて火をつける' : '灯りをつける',
         p,
         time: 30,
-        rank: 0.2,
+        rank: -0.6,
         ...(canLight(g)
           ? l.kind === 'fire' && !count(h.bag, 'wood') && !count(h.bag, 'charcoal')
             ? { why: '薪がない' }
@@ -394,10 +474,10 @@ function postOffers(g: Game, p: Post, out: Offer[]) {
       if (lit) {
         add('craft', '火を使って作る', { data: 'hearth', rank: 1.4 })
         if (g.site.room({ ...p, z: p.z + 0.4 }) || p.layer)
-          add('record', '書き留める', {
+          add('record', 'ここまでを記録する', {
             rank: 1.2,
             time: 40,
-            ...(danger(g) ? { why: '落ち着いて書けない' } : {}),
+            ...(danger(g) ? { why: '敵が近くにいて記録できない' } : {}),
           })
         if (count(h.bag, 'wood') || count(h.bag, 'charcoal'))
           add('feed', '薪をくべる', { rank: 0.3 })
@@ -440,7 +520,10 @@ function postOffers(g: Game, p: Post, out: Offer[]) {
     case 'plot': {
       const v = plotOf(g, p)
       if (!v.crop)
-        add('sow', '種をまく', { time: 80, ...(count(h.bag, 'seeds') ? {} : { why: '種がない' }) })
+        add('sow', '種をまく', {
+          time: has(h, 'spade') ? 36 : 80,
+          ...(count(h.bag, 'seeds') ? {} : { why: '種がない' }),
+        })
       else if (v.grown >= 1)
         add('reap', `${{ turnip: '蕪', cabbage: 'キャベツ', wheat: '麦' }[v.crop]}を収穫する`, {
           time: 60,
@@ -576,6 +659,26 @@ export function perform(g: Game, act: string, target: string, data?: string): vo
       board(g, door)
       g.sound('nail', middle(door), 21, { by: 'hero', stuff: 'wood' })
       return
+    case 'mend':
+      if (!door || lacks(h, 2).length) return
+      take(h.bag, 'plank', 2)
+      take(h.bag, 'nails', 3)
+      mend(g, door)
+      g.sound('nail', middle(door), 21, { by: 'hero', stuff: 'wood' })
+      return
+    case 'dig':
+      dig(g, target)
+      return
+    case 'treat': {
+      const f = g.foe(target),
+        id = feeds.find((o) => take(h.bag, o))
+      if (!f || !id) return
+      g.set(`fed/${f.id}`)
+      face(f)
+      g.sound('chew', f, 5, { who: 'dog', by: '' })
+      g.say('犬は吠えるのをやめ、手の匂いを確かめた')
+      return
+    }
     case 'unboard':
       if (!door) return
       unboard(g, door)

@@ -55,7 +55,7 @@ export function warden(g: Game, f: Foe, d: FoeDef, v: View) {
       if (f.mind !== 'notice') {
         mood(g, f, 'notice')
         g.sound('awaken', f, 0, { who: f.kind, far: 60, vary: 0.3 })
-        if (kin) g.say('守るものは、血の匂いを嗅いで、動かない')
+        if (kin) g.say('心臓を守るものは、血の匂いを嗅いで、動かない')
       }
     }
     const angry = f.hp < d.hp || (!kin && f.mind === 'notice' && g.tick - f.since > 1.6 * rate)

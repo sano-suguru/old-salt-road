@@ -23,7 +23,13 @@ import {
   palisade,
   palisadeBroken,
 } from '../forms/village-yard.ts'
-import { bridgeStone, bridgeWood } from '../forms/village-bridge.ts'
+import {
+  boardsRotten,
+  boardsSplit,
+  bridgeFallen,
+  bridgeStone,
+  bridgeWood,
+} from '../forms/village-bridge.ts'
 import type { Parts } from '../part.ts'
 
 export const village: Parts = {
@@ -53,6 +59,9 @@ export const village: Parts = {
   palisade,
   palisadeBroken,
   archeryButt,
+  boardsRotten,
+  boardsSplit,
+  bridgeFallen,
   bridgeStone,
   bridgeWood,
   cellarDoor,

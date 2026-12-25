@@ -218,3 +218,90 @@ export const bridgeStone: Part = (() => {
     ],
   }
 })()
+
+// 傷んだ床板。家の床に開けた穴へはめる。1.6 m 四方で、上の面が z=0。
+const rotten = (split: boolean): Part => {
+  const half = 0.8
+  return {
+    lo: [-half, -half, -0.3],
+    hi: [half, half, 0.12],
+    form: wrap((x, y, z) => {
+      const k = Math.floor((y + half) / 0.23),
+        id = chance(k, 3, 71),
+        v = y + half - (k + 0.5) * 0.23
+      // 板は1枚ずつ、違う深さでたわむ。割れた後は、真ん中が折れて下がる。
+      const sag = (0.025 + 0.05 * id) * (1 - (x / half) ** 2),
+        broken = split && id > 0.3,
+        at = (chance(k, 5, 71) - 0.5) * 0.9,
+        gap = 0.02 + 0.05 * cloud(y * 9, k, 3),
+        top = -sag - (broken ? 0.16 * Math.max(0, 1 - Math.abs(x - at) / 0.5) : 0),
+        end = Math.abs(x) - half + 0.02 + (id > 0.8 ? 0.22 : 0)
+      put(
+        Math.max(
+          Math.abs(z - top + 0.022) - 0.022,
+          Math.abs(v) - 0.1,
+          end,
+          broken ? gap - Math.abs(x - at - v * 0.5) : -1,
+        ),
+        stuff.plank,
+        x,
+        y,
+        Math.abs(v) > 0.085 ? -1 : id * 0.5 + (broken && Math.abs(x - at) < 0.16 ? 0.5 : 0),
+      )
+      for (const u of [-0.5, 0.42])
+        put(
+          Math.max(Math.abs(x - u) - 0.05, Math.abs(z + 0.17) - 0.05, Math.abs(y) - half),
+          stuff.timber,
+          y,
+          z,
+          0.3,
+        )
+    }),
+    growth: { moss: 0.3, seed: 19 },
+    floors: [{ x: 0, y: 0, w: 1.6, d: 1.6, z: 0, stuff: 'wood' }],
+  }
+}
+export const boardsRotten = rotten(false)
+export const boardsSplit = rotten(true)
+// 落ちた木の橋。両岸に短い端が残り、折れた桁が水へ垂れる。
+export const bridgeFallen: Part = (() => {
+  const ends = [
+    walkway({ x0: -3.5, x1: -2.5, half: 1.28, top: 0, seed: 23 }),
+    walkway({ x0: 2.7, x1: 3.5, half: 1.28, top: 0, seed: 23 }),
+  ]
+  return {
+    lo: [-3.7, -1.9, -1.9],
+    hi: [3.7, 1.9, 1.4],
+    form: wrap(
+      join(
+        (x, y, z) => {
+          for (const f of ends) f(x, y, z - arch(x))
+        },
+        bars([
+          { a: [-2.6, -0.95, 0.2], b: [-0.7, -0.7, -1.3], w: 0.09, h: 0.09 },
+          { a: [-2.6, 0.9, 0.2], b: [-1.3, 1.2, -1.1], w: 0.09, h: 0.09 },
+          { a: [2.8, 0.95, 0.2], b: [0.9, 0.5, -1.4], w: 0.09, h: 0.09 },
+          { a: [0.4, -1.4, -0.9], b: [2.1, 0.7, -1.05], w: 0.13, h: 0.03 },
+          { a: [-1.5, 1.1, -1], b: [0.3, -0.4, -0.95], w: 0.13, h: 0.03 },
+          { a: [-3.1, -1.32, -0.2], b: [-3.1, -1.34, 1.05], w: 0.075, h: 0.075 },
+          { a: [3.1, 1.32, -0.2], b: [3.2, 1.4, 0.95], w: 0.075, h: 0.075 },
+          { a: [-3.1, -1.33, 0.9], b: [-1.7, -1.6, -0.1], w: 0.05, h: 0.055 },
+        ]),
+        poles([
+          [[-1.7, -1.35, -1.9], [-1.62, -1.2, -0.5], 0.14],
+          [[-1.7, 1.35, -1.9], [-1.4, 1.5, -0.7], 0.14],
+          [[1.7, -1.35, -1.9], [1.9, -1.1, -0.35], 0.14],
+          [[1.7, 1.35, -1.9], [1.7, 1.1, 0.1], 0.14],
+        ]),
+        rubble(-3.45, 0, -0.5, 0.26, 1.4, 0.52, 5),
+        rubble(3.45, 0, -0.5, 0.26, 1.4, 0.52, 8),
+      ),
+    ),
+    slack: 0.12,
+    growth: { moss: 0.46, ivy: 0.05, seed: 15 },
+    floors: [
+      { x: -3, y: 0, w: 1, d: 2.5, z: arch(3), stuff: 'wood' },
+      { x: 3.1, y: 0, w: 0.8, d: 2.5, z: arch(3.1), stuff: 'wood' },
+    ],
+  }
+})()

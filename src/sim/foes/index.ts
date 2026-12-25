@@ -9,6 +9,8 @@ import { bossBrains } from '../bosses/index.ts'
 import { hourOf, isNight, nightOf, rate, type Foe } from '../state.ts'
 import { follow } from '../tracks.ts'
 import { fell, hurtFoe, ignite } from '../strike.ts'
+import { ceiling } from './ceiling.ts'
+import { lured } from './lure.ts'
 import * as air from './air.ts'
 import * as beasts from './beasts.ts'
 import { swing } from './blow.ts'
@@ -124,6 +126,8 @@ export function think(g: Game) {
       if (d.size === 'air') air.stoop(f)
       swing(g, f, d, v)
     } else if (f.form['doze']) doze(g, f)
+    else if (ceiling(g, f, d, v)) continue
+    else if (lured(g, f, d, v)) delete f.goal
     else if (f.form['fixed'] && f.aware < 1 && f.mind !== 'chase') halt(f)
     else if (d.brain === 'boss') bossBrains[f.kind]?.(g, f, d, v)
     else brains[d.brain](g, f, d, v)

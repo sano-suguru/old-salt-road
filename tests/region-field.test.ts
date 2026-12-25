@@ -229,12 +229,12 @@ describe('旗持ちを倒さずに楔を打つ', () => {
 })
 
 describe('古戦場の出来事', () => {
-  it('将の長持ちの鍵で、関所の箱が開く', () => {
+  it('将の衣装箱の鍵で、関所の箱が開く', () => {
     const g = village(),
       box = g.site.stores.find((s) => s.lock === 'tollKey')!,
       chest = g.site.stores.find((s) => s.fixed?.includes('tollKey'))!
     expect(box.name).toBe('通行料の箱')
-    expect(chest.name).toBe('将の長持ち')
+    expect(chest.name).toBe('将の衣装箱')
     expect(isItem('tollKey')).toBe(true)
   })
   it('心臓を止めた後は、点呼の角笛も鳴らない', () => {

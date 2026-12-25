@@ -124,10 +124,11 @@ export function follow(g: Game, h: Hero, a: Act) {
       mid = { x: f.x, y: f.y, z: f.z + (f.aloft ?? 0) + Math.min(1.1, foeOf(f.kind).tall * 0.6) }
     if (g.space.ray(h.layer, eye, mid, 'fly') < 1) continue
     a.struck.push(f.id)
+    const bloody = !!a.item && !!h.right?.coat
     const fresh = f.aware < 0.5 && f.mind !== 'chase'
     const power = (h.cls === 'headsman' && w.hands === 2 ? 1.12 : 1) * strength
     hurtFoe(g, f, {
-      harm: m.harm * keen * power * (fresh ? 1.8 : 1),
+      harm: m.harm * keen * power * (fresh ? 1.8 : 1) * (bloody ? 1.45 : 1),
       how: m.how,
       weight: m.weight * power * (fresh ? 1.4 : 1),
       from: aim,
@@ -135,6 +136,13 @@ export function follow(g: Game, h: Hero, a: Act) {
       zone: zoneOf(a.pitch ?? 0, f),
     })
     if (h.left?.id === 'torch' && !a.item) ignite(g, f, 90)
+    if (bloody) {
+      g.sound('sizzle', f, 6, { by: 'hero' })
+      if (!--h.right!.coat!) {
+        delete h.right!.coat
+        g.say('刃の神の血が乾いた')
+      }
+    }
     a.stay = m.weight > 60 ? 4 : m.weight > 30 ? 3 : 2
     if (h.right && a.item)
       wear(g, h, w.wear * (a.name === 'heavy' ? 1.6 : 1) * (h.cls === 'headsman' ? 0.8 : 1))
