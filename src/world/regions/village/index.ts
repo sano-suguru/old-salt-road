@@ -3,6 +3,7 @@ import { below, cellar } from './below.ts'
 import { fist } from './fist.ts'
 import { homes } from './homes.ts'
 import { later } from './later.ts'
+import { millworks } from './mill.ts'
 import { land, yard } from './yard.ts'
 
 export const village: Region = {
@@ -16,6 +17,7 @@ export const village: Region = {
     s.during('!closed', () => {
       homes(s)
       yard(s)
+      millworks(s)
       later(s)
     })
     below(s)

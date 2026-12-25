@@ -161,7 +161,6 @@ export function yard(s: Site) {
     ['wellhead', 397.6, 246, 0],
     ['bucket', 398.8, 246.6, 0],
     // 川べり。
-    ['millWheel', 394.7, 306.65, 0, { z: 6.6 }],
     ['bridgeWood', 412.6, 301.5, 1.72, { z: 5 }],
     ['sacks', 400.6, 299.6, 0.6],
     ['handcart', 402.8, 297.6, 0.4],

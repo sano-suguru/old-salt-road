@@ -247,6 +247,7 @@ function store(s: Site) {
   )
   s.post('pump', 'act', '汲み上げ機', s.at(1037.4, 479), {
     reach: 2,
+    when: '!minePump',
     data: {
       verb: '壊れた汲み上げ機を直す',
       time: 150,
@@ -260,6 +261,21 @@ function store(s: Site) {
       sound: 'winch',
       loud: 24,
       say: '汲み上げ機が動き出した。音が、坑道の奥まで響いている',
+    },
+  })
+  s.post('pumpBlood', 'act', '汲み上げ機の血の管', s.at(1037.4, 479), {
+    reach: 2,
+    when: '!minePump',
+    data: {
+      verb: '汲み上げ機に神の血を注ぐ',
+      time: 40,
+      need: [['bloodVial', 2]],
+      sets: { minePump: 1, mineRev: 1, mineRoar: 1 },
+      level: { mineSump: sump.dry },
+      vein: 8,
+      sound: 'winch',
+      loud: 64,
+      say: '管が脈を打ち、汲み上げ機が勝手に回り出した。奥の足音が、こちらへ向きを変えた',
     },
   })
   s.during('minePump', () => {

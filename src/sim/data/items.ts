@@ -848,6 +848,15 @@ const defs = {
     stack: 12,
     worth: 2,
   },
+  flour: {
+    name: '粉',
+    kind: 'material',
+    weight: 0.3,
+    part: 'flour',
+    text: '水車で挽いた麦の粉。麦のまま焼くより、多くのパンになる。',
+    stack: 12,
+    worth: 3,
+  },
   seeds: {
     name: '種',
     kind: 'material',

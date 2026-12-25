@@ -62,6 +62,8 @@ export type Deed = {
   // 済んだ後に調べると出る言葉。
   done?: string
   scene?: string
+  // 神の血に触れて、体の変化が進む分。
+  vein?: number
 }
 const isDeed = (v: Post['data']): v is Deed => typeof v?.['verb'] === 'string'
 const deedOf = (p: Post) => (isDeed(p.data) ? p.data : undefined)
@@ -831,6 +833,10 @@ export function deed(g: Game, p: Post) {
   for (const s of d.gives ?? []) {
     const [id, n] = s.split('*')
     give(state.hero.bag, stackOf(id!, Number(n ?? 1), state.time))
+  }
+  if (d.vein) {
+    state.hero.vein = Math.min(100, state.hero.vein + d.vein)
+    g.hint('vein')
   }
   if (d.sound) g.sound(d.sound, p, d.loud ?? 8, { by: 'hero' })
   if (d.say) g.say(d.say)

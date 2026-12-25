@@ -8,6 +8,7 @@ import type { Game } from '../sim/game.ts'
 import { plans } from '../sim/works.ts'
 import { isDead } from '../sim/data/foes.ts'
 import type { Built } from '../sim/state.ts'
+import { wheel } from '../world/regions/village/mill.ts'
 import type { Pos } from '../world/site.ts'
 
 // 戸、荷車、落とした物、作物、血の跡など、焼き付けずに毎コマ置く部品を並べる。
@@ -64,6 +65,13 @@ export function objects(g: Game, out: Thing[], sees: Sees, gore: number, k: numb
       lit: !!d.lit,
     })
   }
+  if (g.flag('millOn') && !h.layer && Math.hypot(wheel.x - h.x, wheel.y - h.y) < 34)
+    out.push({
+      part: 'millWheel',
+      ...wheel,
+      turn: 0,
+      tilt: (g.tick + k) * (g.flag('millBlood') ? 0.045 : 0.022),
+    })
   for (const v of state.vehicles)
     if (close(v, 26))
       out.push({
