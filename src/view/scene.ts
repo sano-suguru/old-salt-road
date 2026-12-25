@@ -14,7 +14,7 @@ import { hourOf, rate, stageOf, type Built, type Foe } from '../sim/state.ts'
 import type { Cue, Hearing } from '../sound/cue.ts'
 import { places } from '../world/chart.ts'
 import { dry } from '../world/land.ts'
-import type { Pos } from '../world/site.ts'
+import { namesIn, type Pos } from '../world/site.ts'
 import { Eye, leanOf } from './camera.ts'
 import { Carver } from './carver.ts'
 import { Effects } from './effects.ts'
@@ -62,6 +62,8 @@ export class Scene {
   private flick = new Map<string, number>()
   private gone = 0
   private flags = ''
+  // 置いた物の有無を決める旗の名。
+  private named = new Set<string>()
   private levels = ''
   // 音の側へ渡す、画面だけの音。
   extra: Cue[] = []
@@ -78,6 +80,7 @@ export class Scene {
     this.stage.world(g.site, g.space)
     this.stage.quarry.world(g.site.seed, [])
     this.gone = g.state.gone.length
+    this.named = new Set(g.site.items.flatMap((i) => (i.when ? namesIn(i.when) : [])))
     this.flags = this.switches(g)
     this.stage.quarry.state(g.state.levels, this.flags.split(','))
     this.levels = JSON.stringify(g.state.levels)
@@ -92,7 +95,7 @@ export class Scene {
   }
   private switches(g: Game) {
     return Object.keys(g.state.flags)
-      .filter((k) => !/[/#]/.test(k))
+      .filter((k) => this.named.has(k))
       .toSorted()
       .join()
   }
@@ -135,7 +138,7 @@ export class Scene {
       )
       let floors = false
       for (const it of site.items)
-        if (it.when && turned.has(it.when.replace(/^!/, ''))) {
+        if (it.when && namesIn(it.when).some((k) => turned.has(k))) {
           this.stage.mend(it)
           floors ||= !!it.house
         }

@@ -45,7 +45,6 @@ export const topics: readonly Topic[] = [
     {
       first: true,
       day: '戸を閉めて。明るいうちは、まだいいけど。',
-      sets: ['met/liese'],
       gives: ['bandage*2'],
     },
   ),
@@ -192,7 +191,6 @@ export const topics: readonly Topic[] = [
       needs: [['herb', 3]],
       gives: ['salve*3'],
       trust: 2,
-      sets: ['lieseHerbDone'],
     },
   ),
   // ティル
@@ -201,7 +199,7 @@ export const topics: readonly Topic[] = [
     'meet',
     '',
     ['しっ。……そのまま。ゆっくり。', 'おまえ、足音がでかい。あいつら、もう気づいてるぞ。'],
-    { first: true, sets: ['met/till'] },
+    { first: true },
   ),
   t(
     'till',
@@ -250,7 +248,7 @@ export const topics: readonly Topic[] = [
       '夜になると、あったかいんだ。触ってみなよ。',
       'それに、前より近い。気のせいだって、みんな言うけど。',
     ],
-    { if: ['stakes>=2'], sets: ['rocksWarm'] },
+    { if: ['stakes>=2'] },
   ),
   t(
     'till',
@@ -300,7 +298,7 @@ export const topics: readonly Topic[] = [
       'ここの奴らは、息をしない。見分けるのはそこだけだ。',
       '俺はヨースト。ここで掘ってた。掘るのも、抜くのも、同じ給金だった。',
     ],
-    { first: true, sets: ['met/jost'] },
+    { first: true },
   ),
   t(
     'jost',
@@ -322,7 +320,7 @@ export const topics: readonly Topic[] = [
       '目は、俺たちが縫った。見られるのが、こわくて。',
       '音しか追えない。物を投げろ。それから、太い支柱の下へ立たせるんだ。支柱には綱を掛けてある。',
     ],
-    { trust: 1, sets: ['jostGiant'] },
+    { trust: 1 },
   ),
   t(
     'jost',
@@ -332,7 +330,7 @@ export const topics: readonly Topic[] = [
       '選鉱小屋の裏に、古い換気の穴がある。内側から閂が掛かってる。',
       '札を持っていけ。迷ったら、札の番号の順に進めばいい。',
     ],
-    { gives: ['minersTag'], sets: ['jostShort'] },
+    { gives: ['minersTag'] },
   ),
   t(
     'jost',
@@ -399,7 +397,7 @@ export const topics: readonly Topic[] = [
     'meet',
     '',
     ['声が大きい。奥で寝てる人がいるの。', 'ベルタよ。鐘を作ってた。あの塔が歩き出すまではね。'],
-    { first: true, sets: ['met/berta'] },
+    { first: true },
   ),
   t(
     'berta',
@@ -428,7 +426,7 @@ export const topics: readonly Topic[] = [
       '鐘は一本の太い綱で吊ってある。上まで登って、綱を切れば落ちる。声をなくせば、ただの塔に戻る。',
       '昼は東の広場で座ってる。登るなら、立ち上がる前に。',
     ],
-    { sets: ['bertaTower'], trust: 1 },
+    { trust: 1 },
   ),
   t(
     'berta',
@@ -503,7 +501,7 @@ export const topics: readonly Topic[] = [
       'ああ、すまない。数えていた。あんたで206だ。いや、あんたは数えない方だな。',
       '渡守のマティス。渡す人も、渡す岸も、なくなったがね。',
     ],
-    { first: true, sets: ['met/mathis'] },
+    { first: true },
   ),
   t(
     'mathis',
@@ -536,7 +534,7 @@ export const topics: readonly Topic[] = [
       'それで207か。土手を切って、自分も流された。毎晩、うちの連中と並んで上がってきていたんだな。',
       '数には入れん。だが、穴は掘ってやる。',
     ],
-    { if: ['marshTwo', 'met/mathis'], trust: 1 },
+    { if: ['marshTwo'], trust: 1 },
   ),
   t(
     'mathis',
@@ -548,7 +546,7 @@ export const topics: readonly Topic[] = [
       '足跡は、西へ。……上がってこないわけだ。沈んでいないんだから。',
       '205。それで、全部だ。合っていた。ずっと、合っていたんだ。',
     ],
-    { if: ['marshNine', 'met/mathis'], sets: ['mathisNine'], gives: ['whiteStone'], trust: 3 },
+    { if: ['marshNine'], gives: ['whiteStone'], trust: 3 },
   ),
   t(
     'mathis',
@@ -558,7 +556,7 @@ export const topics: readonly Topic[] = [
       '聞こえた。ここまで。',
       '全員、返事をしたよ。水の中でな。……俺の代わりに呼んでくれて、すまん。',
     ],
-    { if: ['marshNamed', 'met/mathis'], trust: 2 },
+    { if: ['marshNamed'], trust: 2 },
   ),
   t(
     'mathis',

@@ -7,6 +7,7 @@ import { advance } from './clock.ts'
 import { stalk } from './bosses/knight.ts'
 import { itemOf } from './data/items.ts'
 import { hang, swing } from './doors.ts'
+import { drift } from './drift.ts'
 import { runEvents } from './events.ts'
 import './scenes/index.ts'
 import * as foes from './foes/index.ts'
@@ -110,6 +111,7 @@ export function step(g: Game, i: Input) {
   swing(g)
   waves(g)
   dawn(g)
+  drift(g)
   omens(g)
   closing(g)
   runEvents(g)

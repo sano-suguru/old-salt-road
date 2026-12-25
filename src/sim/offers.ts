@@ -551,7 +551,6 @@ export function perform(g: Game, act: string, target: string, data?: string): vo
       if (!door) return
       face(middle(door))
       touchDoor(g, door).peek = true
-      state.flags['peeking'] = g.tick
       h.task = { act: 'peeking', target, name: '覗いている', t: 0, need: 9e8 }
       return
     case 'unlock':

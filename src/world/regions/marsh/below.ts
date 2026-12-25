@@ -155,8 +155,14 @@ export function below(s: Site) {
         reach: 2,
       })
       s.post('basket', 'act', '籠の中', s.at(732.2, 555.2), {
-        text: '乾いた毛布と、名札が9枚。小さな足跡は、西の梯子へ向かい、戻っていない。',
         reach: 1.8,
+        data: {
+          verb: '籠の中を調べる',
+          time: 40,
+          sets: { marshNine: 1 },
+          say: '乾いた毛布と、名札が9枚。小さな足跡は、西の梯子へ向かい、戻っていない',
+          done: '名札は9枚。どれも、水に濡れた跡がない。',
+        },
       })
       s.seat('vault/leech1', 'leech', s.at(769, 551.6))
       s.seat('vault/leech2', 'leech', s.at(773.6, 554.4))

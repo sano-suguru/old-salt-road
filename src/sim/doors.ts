@@ -1,5 +1,5 @@
 import { clamp } from '../core/math.ts'
-import type { Box, Door, Pos } from '../world/site.ts'
+import { namesIn, type Box, type Door, type Pos } from '../world/site.ts'
 import type { Game } from './game.ts'
 import type { DoorState } from './state.ts'
 
@@ -89,7 +89,7 @@ export function hang(g: Game) {
 }
 // 旗で建物が入れ替わった後に、戸の当たり判定を合わせる。
 export function rehang(g: Game, flag: string) {
-  for (const d of g.site.doors) if (d.when?.replace(/^!/, '') === flag) lay(g, d)
+  for (const d of g.site.doors) if (d.when && namesIn(d.when).includes(flag)) lay(g, d)
 }
 export function setDoor(g: Game, d: Door, open: boolean, quiet = 1, by = 'hero') {
   const s = touchDoor(g, d)

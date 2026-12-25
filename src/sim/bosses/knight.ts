@@ -186,7 +186,6 @@ export function drain(g: Game, f: Foe) {
   if (f.form['drain'] >= 1) {
     f.home.turn = f.facing
     delete f.act
-    g.set('knightDrained', 1)
     g.sound('sob', f, 0, { who: f.kind, far: 20 })
     g.say('鎧の中が空になった。膝をついたまま、もう追ってこない')
   } else {

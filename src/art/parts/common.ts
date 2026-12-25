@@ -1,5 +1,5 @@
 import { barrel, boulder, brazier, cart, crate, joist, lamppost, tomb } from '../forms/town.ts'
-import { stain } from '../forms/stains.ts'
+import { stain, wallPrint } from '../forms/stains.ts'
 import { tree } from '../forms/trees.ts'
 import { small, wrap, type Parts } from '../part.ts'
 import { tone } from '../tones.ts'
@@ -23,6 +23,13 @@ export const common: Parts = {
   stainB: blot(2, 0.26),
   stainC: blot(3, 0.42),
   stainD: blot(4, 0.66),
+  // 原点は掌の中央。+y が壁の外を向く。
+  wallPrint: {
+    lo: [-0.72, -0.06, -0.86],
+    hi: [0.72, 0.08, 0.82],
+    form: wrap(wallPrint),
+    growth: { moss: 0 },
+  },
   barrel: small(0.45, 1.1, barrel, { solids: round(0.34, 1) }),
   crate: small(0.5, 0.85, crate, { solids: round(0.42, 0.76) }),
   cart: {

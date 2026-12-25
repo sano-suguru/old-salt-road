@@ -1,7 +1,7 @@
 import { roads } from '../src/world/chart.ts'
 import { curved } from '../src/world/land.ts'
 import { Router } from '../src/world/route.ts'
-import type { Pos, Site } from '../src/world/site.ts'
+import { meets, type Pos, type Site } from '../src/world/site.ts'
 import { Space } from '../src/world/space.ts'
 
 // 飛ぶ敵と水の中の敵は、歩いて行けない所にいてよい。
@@ -11,7 +11,7 @@ const lines = roads.map((r) => curved(r.path, 4))
 type Aim = Pos & { id: string; near?: number }
 // 置き場、使う所、出入口、敵のうち、歩いて行けない物の名を集める。
 export function unreached(site: Site, flags: readonly string[], region?: string) {
-  site.on = (w) => (w.startsWith('!') ? !flags.includes(w.slice(1)) : flags.includes(w))
+  site.on = (w) => meets(w, (k) => flags.includes(k))
   const space = new Space(site),
     router = new Router(space)
   const aims: Aim[] = [
