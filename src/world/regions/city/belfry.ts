@@ -99,7 +99,7 @@ export function belfry(s: Site) {
       text: '「上の留め金の綱だけは切るな。鐘が落ちれば、下の者が死ぬ」。下の者、の字だけ新しい。',
       reach: 1.8,
     })
-    s.post('ringer', 'sign', '寝床の壁', s.at(1011, 371.8), {
+    s.post('nights', 'sign', '寝床の壁', s.at(1011, 371.8), {
       text: '「昨夜も、床が傾いた。階段を下りて戸を開けると、外が市場だった」。',
       reach: 1.6,
     })

@@ -14,6 +14,7 @@ export type Bit = {
   glows?: readonly Glow[]
   rooms?: readonly Room[]
   gaps?: readonly Gap[]
+  ways?: readonly Gap[]
   nooks?: readonly Nook[]
   shelter?: ((x: number, y: number, z: number) => boolean) | undefined
 }
@@ -69,7 +70,7 @@ function pack(h: House): Shape {
   }
 }
 export const dwelling = (h: House): Bit => {
-  const { lo, hi, solids, floors, climbs, glows, rooms, gaps, nooks, growth } = home(h)
+  const { lo, hi, solids, floors, climbs, glows, rooms, gaps, ways, nooks, growth } = home(h)
   return {
     form: within(lo, hi, pack(h)),
     solids: solids!,
@@ -78,6 +79,7 @@ export const dwelling = (h: House): Bit => {
     glows: glows!,
     rooms: rooms!,
     gaps: gaps!,
+    ways: ways!,
     nooks: nooks!,
     shelter: growth?.shelter,
   }
@@ -138,6 +140,7 @@ export function move(b: Bit, x: number, y: number, z = 0, turn = 0, tilt = 0): B
     glows: (b.glows ?? []).map(glow),
     rooms: (b.rooms ?? []).map(room),
     gaps: (b.gaps ?? []).map((q) => lay(q)),
+    ways: (b.ways ?? []).map((q) => lay(q)),
     nooks: (b.nooks ?? []).map((q) => lay(q)),
     shelter: b.shelter && local(b.shelter),
   }
@@ -153,10 +156,11 @@ export function build(
   const inner = bits.flatMap((b) => (b.shelter ? [b.shelter] : []))
   // 戸口、階段、置いた物に重なる置き場は使わない。
   const gaps = all((b) => b.gaps),
+    ways = all((b) => b.ways),
     solids = all((b) => b.solids)
   const clear = (n: Nook) =>
     n.use === 'hearth' ||
-    (!gaps.some(
+    (![...gaps, ...ways].some(
       (g) =>
         g.kind !== 'window' && Math.abs(g.z - n.z) < 0.5 && Math.hypot(g.x - n.x, g.y - n.y) < 1.3,
     ) &&
@@ -183,6 +187,7 @@ export function build(
     glows: all((b) => b.glows),
     rooms: all((b) => b.rooms),
     gaps,
+    ways,
     nooks: all((b) => b.nooks).filter(clear),
     growth: {
       moss: 0.3,

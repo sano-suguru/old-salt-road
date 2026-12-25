@@ -50,7 +50,8 @@ describe('ローデンの都の道', () => {
   )
   it('大聖堂の床の裂け目と採取局の縦穴は、4本の楔を打った後にだけ通れる', () => {
     const { g } = town(36)
-    const open = () => g.site.passages.filter((p) => /(gate|shaft)$/.test(p.id) && g.site.shown(p))
+    const open = () =>
+      g.site.passages.filter((p) => /city\/(gate|shaft)$/.test(p.id) && g.site.shown(p))
     expect(open()).toHaveLength(0)
     g.set('heartOpen')
     expect(open()).toHaveLength(2)

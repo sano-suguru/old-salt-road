@@ -454,6 +454,21 @@ export function ghoul(g: Game, f: Foe, d: FoeDef, v: View) {
   }
   idle(g, f, d)
 }
+// 手の届かない高さにいる相手は、足の下で重ならず、輪になって見上げる。上へ通じる道があれば登る。
+function encircle(g: Game, f: Foe, d: FoeDef, t: Pos) {
+  const away = dist(f, t),
+    own = 1.8 + trait(f.seed, 16) * 2.6,
+    end = f.path?.at(-1)
+  if (t.z - f.z < 1.9 || g.space.depth(f) > 0.8 || away > own + 0.4) return false
+  if (end && Math.abs(end.z - t.z) < 1.3) return false
+  if (away > own - 0.3) halt(f)
+  else {
+    const way = away > 0.4 ? toward(t, f) : trait(f.seed, 17) * 6.283
+    push(g, f, d, way, { speed: lurch(g, f, d.walk), face: toward(f, t) })
+  }
+  face(f, d, t)
+  return true
+}
 // 水の中に沈んで待ち、足音の近くへ浮かび上がる。
 export function drowned(g: Game, f: Foe, d: FoeDef, v: View) {
   const depth = g.space.depth(f)
@@ -464,6 +479,7 @@ export function drowned(g: Game, f: Foe, d: FoeDef, v: View) {
     if (tryBlow(g, f, d, v)) return
     const t = v.target ?? f.seen
     if (!t) return
+    if (encircle(g, f, d, t)) return
     // 陸へは深追いしない。
     if (depth < 0.05 && dist(f, f.home) > 14) {
       mood(g, f, 'wander')
@@ -479,6 +495,7 @@ export function drowned(g: Game, f: Foe, d: FoeDef, v: View) {
   if (under && v.d < 9 && (g.tick + f.seed) % 110 === 0)
     g.sound('bubble', f, 0, { who: f.kind, far: 11 })
   if (f.mind === 'wary') {
+    if (f.seen && age(g, f) < 20 && encircle(g, f, d, f.seen)) return
     search(g, f, d, d.walk * (depth > 0.3 ? 2 : 1))
     return
   }

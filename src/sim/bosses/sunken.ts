@@ -1,0 +1,217 @@
+import { clamp, dist, toward, type Spot } from '../../core/math.ts'
+import { flood } from '../../world/regions/marsh/land.ts'
+import type { FoeDef } from '../data/foes.ts'
+import { deeds, tryBlow } from '../foes/blow.ts'
+import { mood, rouse } from '../foes/dead.ts'
+import { face, go, halt } from '../foes/move.ts'
+import type { View } from '../foes/sense.ts'
+import { spawn } from '../foes/spawn.ts'
+import type { Game } from '../game.ts'
+import { harmHero } from '../hurt.ts'
+import { rate, type Foe } from '../state.ts'
+
+// 沈んだ村。水の中だけを動き、桟橋と軒の台には届くが、棟の上には届かない。
+// 水が引くと立っていられず、残った体力の分だけ溺死者に分かれる。
+const shallow = 1.1
+const crowd = 12
+export const village = (g: Game) =>
+  g.state.foes.find((f) => f.kind === 'sunken' && f.dead === undefined)
+const parts = (g: Game, f: Foe) =>
+  g.state.foes.filter((o) => o.kind === 'drowned' && o.form['part'] && o.band === f.id)
+export function sunken(g: Game, f: Foe, d: FoeDef, v: View) {
+  const depth = g.space.depth({ ...f, z: g.space.ground(f.layer, f.x, f.y) })
+  f.form['water'] = clamp((depth - 0.4) / 2.2)
+  f.form['phase'] = f.hp < d.hp * 0.5 ? 2 : 1
+  if (depth < shallow) {
+    f.act = { name: 'split', t: 0, beat: [34, 26, 1], struck: [] }
+    g.sound('shriek', f, 40, { who: f.kind, by: f.id })
+    return
+  }
+  // 名を呼ばれた者たちは、底に座って動かない。
+  if (g.flag('marshNamed')) {
+    if (f.mind !== 'idle') mood(g, f, 'idle')
+    f.aware = 0
+    if (dist(f, f.home) > 1.5) go(g, f, d, f.home, { speed: d.walk, stop: 1.4 })
+    else halt(f)
+    return
+  }
+  if (rouse(g, f, v, { pause: 1.3, lose: 10 })) {
+    const t = v.target ?? f.seen
+    if (!t) return
+    if (f.form['phase'] === 2 && !f.form['torn']) {
+      f.form['torn'] = 1
+      wail(g, f)
+      return
+    }
+    if (tip(g, f, d)) return
+    if (tryBlow(g, f, d, v)) return
+    // 届かない所へ上がった相手には、沈んでいる者を呼ぶ。
+    const beyond = v.d > 5.5 || Math.abs(t.z - f.z) > 2.6
+    if (beyond && g.tick > (f.cool['wail'] ?? 0)) {
+      wail(g, f)
+      return
+    }
+    const p = beside(g, f, t)
+    if (
+      !p ||
+      go(g, f, d, p, { speed: f.form['phase'] === 2 ? d.fast * 1.25 : d.fast, stop: 0.8 })
+    ) {
+      halt(f)
+      face(f, d, t)
+    }
+    return
+  }
+  if (f.mind === 'notice') return
+  if (f.mind === 'wary') {
+    const p = f.seen && beside(g, f, f.seen)
+    if (g.tick - f.since > 14 * rate || !p) mood(g, f, 'idle')
+    else go(g, f, d, p, { speed: d.walk, stop: 1 })
+    return
+  }
+  if (dist(f, f.home) > 1.5) go(g, f, d, f.home, { speed: d.walk, stop: 1.2 })
+  else halt(f)
+  if ((g.tick + f.seed) % 190 === 0) g.sound('bubble', f, 0, { who: f.kind, far: 26 })
+}
+// 相手に手の届く、いちばん近い深みを選ぶ。
+function beside(g: Game, f: Foe, t: Spot) {
+  let best: Spot | undefined,
+    least = 1e9
+  for (const r of [0, 2.4, 3.6, 5])
+    for (let k = 0; k < (r ? 12 : 1); k++) {
+      const x = t.x + Math.cos((k * Math.PI) / 6) * r,
+        y = t.y + Math.sin((k * Math.PI) / 6) * r,
+        z = g.space.water(f.layer, x, y) - 2.2
+      if (z - g.space.ground(f.layer, x, y) < -0.6 || !g.space.free(f.layer, x, y, z, 1.3, 2))
+        continue
+      const s = r * 1.5 + Math.hypot(x - f.x, y - f.y)
+      if (s < least) {
+        least = s
+        best = { x, y }
+      }
+    }
+  return best && { layer: f.layer, ...best, z: g.space.water(f.layer, best.x, best.y) - 2.2 }
+}
+// 舟の下から起き上がり、ひっくり返す。
+function tip(g: Game, f: Foe, d: FoeDef) {
+  const h = g.state.hero
+  if (!h.boat || dist(f, h) > 3.4 || g.tick < (f.cool['tip'] ?? 0)) return false
+  f.cool['tip'] = g.tick + 12 * rate
+  f.act = { name: 'slam', t: 0, beat: [30, 6, 34], struck: [], aim: toward(f, h) }
+  face(f, d, h)
+  g.sound('roar', f, 0, { who: f.kind, far: 40 })
+  return true
+}
+deeds['slam'] = (g, f) => {
+  const h = g.state.hero
+  if (f.kind !== 'sunken' || !h.boat || dist(f, h) > 4.4) return
+  delete h.boat
+  g.sound('splash', h, 20, { by: f.id })
+  g.news.push({ kind: 'shake', force: 0.8, long: 14 })
+  harmHero(g, { harm: 8, how: 'crush', by: f.kind, from: toward(f, h) })
+  g.say('舟がひっくり返った')
+}
+function wail(g: Game, f: Foe) {
+  f.cool['wail'] = g.tick + (f.form['phase'] === 2 ? 15 : 22) * rate
+  f.act = { name: 'wail', t: 0, beat: [28, 40, 22], struck: [] }
+}
+deeds['wail'] = (g, f) => {
+  const h = g.state.hero
+  g.sound('shriek', f, 46, { who: f.kind, by: f.id })
+  if (dist(f, h) < 26) g.news.push({ kind: 'shake', force: 0.45, long: 40 })
+  const near = g.active.filter(
+    (o) => o.kind === 'drowned' && o.dead === undefined && dist(o, f) < 34,
+  )
+  for (const o of near.slice(0, f.form['phase'] === 2 ? 7 : 4)) {
+    o.seen = { layer: h.layer, x: h.x, y: h.y, z: h.z, t: g.tick }
+    o.target = 'hero'
+    o.aware = 1
+    mood(g, o, 'chase')
+  }
+  // 体から剥がれた者が、先に泳いでくる。数だけ体力が減る。
+  if (f.form['phase'] === 2 && near.length < 7) {
+    shed(g, f, 2)
+    f.hp = Math.max(60, f.hp - 60)
+  }
+}
+function shed(g: Game, f: Foe, n: number, part = 0) {
+  const r = g.random('sunken'),
+    { hero: h } = g.state
+  for (let i = 0; i < n; i++) {
+    let p = { x: f.x, y: f.y }
+    for (let k = 0; k < 14; k++) {
+      const a = (i / n) * 6.283 + r() * 0.9,
+        s = 1.1 + r() * 2.6 + k * 0.1,
+        q = { x: f.x + Math.cos(a) * s, y: f.y + Math.sin(a) * s },
+        z = g.space.stand(f.layer, q.x, q.y, f.z + 0.4)
+      if (!g.space.free(f.layer, q.x, q.y, z, 0.35, 1.6) || Math.abs(z - f.z) > 2.4) continue
+      p = q
+      break
+    }
+    const o = spawn(
+      g,
+      'drowned',
+      {
+        layer: f.layer,
+        ...p,
+        z: g.space.stand(f.layer, p.x, p.y, f.z + 0.4),
+        turn: toward(f, p),
+      },
+      {
+        band: f.id,
+        form: part ? { part: 1 } : {},
+        mind: 'chase',
+        aware: 1,
+        target: 'hero',
+        seen: { layer: h.layer, x: h.x, y: h.y, z: h.z, t: g.tick },
+        stagger: part ? 20 + r.int(50) : 0,
+      },
+    )
+    g.active.push(o)
+  }
+}
+deeds['split'] = (g, f) => {
+  if (f.kind !== 'sunken') return
+  const n = Math.max(4, Math.round((crowd * f.hp) / 900))
+  g.sound('collapse', f, 34, { by: f.id })
+  g.news.push({ kind: 'shake', force: 0.9, long: 26 })
+  shed(g, f, n, 1)
+  f.form['split'] = n
+  f.hidden = true
+  delete f.act
+  f.vx = f.vy = 0
+  if (dist(f, g.state.hero) < 40) g.say('支える水をなくして、村が一人ずつに分かれた')
+}
+// 分かれている間の始末。全員を倒せば終わり、水が戻れば残りの者で集まり直す。
+export function regather(g: Game) {
+  const f = village(g)
+  if (!f?.hidden || !f.form['split']) return
+  const left = parts(g, f).filter((o) => o.dead === undefined || (!o.still && o.form['sham']))
+  if (!left.length) {
+    f.hp = 0
+    f.dead = g.tick
+    f.fell = 0
+    f.still = 'eaten'
+    fallen(g)
+    return
+  }
+  if ((g.state.levels[flood.name] ?? flood.high) < flood.high - 0.1) return
+  f.hp = Math.max(60, (f.hp * left.length) / f.form['split'])
+  for (const o of left) {
+    if (g.state.hero.held?.by === o.id) delete g.state.hero.held
+    g.state.foes.splice(g.state.foes.indexOf(o), 1)
+  }
+  g.active = g.active.filter((o) => !left.includes(o))
+  delete f.form['split']
+  delete f.hidden
+  Object.assign(f, { x: f.home.x, y: f.home.y, z: f.home.z, aware: 0, stagger: 0 })
+  delete f.path
+  delete f.goal
+  delete f.seen
+  mood(g, f, 'idle')
+  g.sound('gurgle', f, 0, { who: f.kind, far: 50 })
+}
+export function fallen(g: Game) {
+  if (g.flag('sunkenDown')) return
+  g.set('sunkenDown')
+  g.say('水の中の影が、ひとつ残らず静かになった')
+}

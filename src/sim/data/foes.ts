@@ -44,6 +44,8 @@ export type FoeDef = {
   blows: readonly Blow[]
   climb?: boolean
   swim?: boolean
+  // 深い水で追う時に、水面からどれだけ沈んで進むか。省くと底を歩く。
+  float?: number
   drop?: number
   // 戸や板を1秒に壊す力。
   break?: number
@@ -379,6 +381,7 @@ export const foes = {
     smell: 8,
     blows: [grab(12, { name: 'grab', reach: 1.15, beat: [15, 4, 22] })],
     swim: true,
+    float: 1.2,
     break: 6,
     brain: 'drowned',
     rises: true,
@@ -1132,6 +1135,7 @@ export const foes = {
       },
     ],
     swim: true,
+    float: 2.2,
     break: 90,
     brain: 'boss',
     heavy: true,

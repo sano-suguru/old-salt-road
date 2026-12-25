@@ -718,9 +718,10 @@ export function house(h: House) {
 }
 
 // 壁を、開口を避けた箱に分ける。
-function shell(h: House): { solids: Solid[]; gaps: Gap[] } {
+function shell(h: House): { solids: Solid[]; gaps: Gap[]; ways: Gap[] } {
   const solids: Solid[] = [],
-    gaps: Gap[] = []
+    gaps: Gap[] = [],
+    ways: Gap[] = []
   const lift = h.lift ?? 0
   const broken = (x: number, y: number, z: number) =>
     h.ruin?.some(([a, b, c, r]) => Math.hypot(x - a, y - b, z - c) < r) ?? false
@@ -797,9 +798,13 @@ function shell(h: House): { solids: Solid[]; gaps: Gap[] } {
         skin !== 'stone' && skin !== 'bone',
       )
       for (const o of mine)
-        if (o.fit === 'open' && !broken(flat ? o.u : cx, flat ? cy : cy + o.u, o.z + 1)) {
+        if (
+          (o.fit === 'open' || o.fit === 'passage') &&
+          !broken(flat ? o.u : cx, flat ? cy : cy + o.u, o.z + 1)
+        ) {
           const door = o.z - z0 < 0.3
-          gaps.push({
+          if (o.fit === 'passage' && !door) continue
+          ;(o.fit === 'open' ? gaps : ways).push({
             kind: door ? (o.w > 1.5 ? 'gate' : 'door') : 'window',
             x: flat ? o.u : cx,
             y: flat ? cy : cy + o.u,
@@ -831,7 +836,7 @@ function shell(h: House): { solids: Solid[]; gaps: Gap[] } {
         })
     }
   }
-  return { solids, gaps }
+  return { solids, gaps, ways }
 }
 
 // 当たり判定、床、部屋、戸口を含む部品にする。
@@ -839,7 +844,7 @@ export function home(h: House, extra: Partial<Part> = {}): Part {
   const lift = h.lift ?? 0,
     over = (h.jetty ?? 0) * (h.floors - 1),
     lean = Math.abs(h.lean ?? 0) * peak(h)
-  const { solids, gaps } = shell(h)
+  const { solids, gaps, ways } = shell(h)
   const rooms: Room[] = [],
     floors: Floor[] = [],
     nooks: Nook[] = [],
@@ -857,7 +862,7 @@ export function home(h: House, extra: Partial<Part> = {}): Part {
       rooms.push({ name: r.name, x, y, w, d, z: i * h.tall + lift, tall: h.tall })
       // 壁際に置き場を並べる。戸口と階段の前は空ける。
       const blocked = (px: number, py: number) =>
-        gaps.some(
+        [...gaps, ...ways].some(
           (g) =>
             g.kind !== 'window' &&
             Math.abs(g.z - i * h.tall - lift) < 0.3 &&
@@ -1013,6 +1018,7 @@ export function home(h: House, extra: Partial<Part> = {}): Part {
     solids: [...solids, ...(extra.solids ?? [])],
     floors: [...floors, ...(extra.floors ?? [])],
     gaps: [...gaps, ...(extra.gaps ?? [])],
+    ways: [...ways, ...(extra.ways ?? [])],
     rooms: [...rooms, ...(extra.rooms ?? [])],
     nooks: [...nooks, ...(extra.nooks ?? [])],
     glows: [...glows, ...(extra.glows ?? [])],

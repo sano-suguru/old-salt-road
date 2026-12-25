@@ -309,7 +309,7 @@ export class Furnisher {
     const inner = (x: number, y: number) =>
       Math.abs(x - room.x) < room.w / 2 + 0.3 && Math.abs(y - room.y) < room.d / 2 + 0.3
     let bad = 0
-    for (const g of part.gaps ?? [])
+    for (const g of [...(part.gaps ?? []), ...(part.ways ?? [])])
       if (g.kind !== 'window' && Math.abs(g.z - base) < 0.6 && inner(g.x, g.y))
         if (!near({ x: g.x, y: g.y, w: 0.3, d: 0.3 }, 0.5)) bad++
     for (const c of part.climbs ?? [])
@@ -329,7 +329,7 @@ export class Furnisher {
       return false
     for (const t of this.taken) if (Math.abs(t.z - base) < 1 && !apart(t, b, gap)) return false
     const part = partOf(this.house.item.part)
-    for (const g of part.gaps ?? []) {
+    for (const g of [...(part.gaps ?? []), ...(part.ways ?? [])]) {
       if (g.kind === 'window' || Math.abs(g.z - base) > 0.6) continue
       const along = Math.abs(Math.sin(g.turn)) > 0.5
       const way = {
@@ -341,7 +341,8 @@ export class Furnisher {
       if (!apart(way, b, 0)) return false
     }
     for (const f of part.floors ?? []) {
-      if (!f.rise) continue
+      // 傾いた床は階段と分け、家具を置けるようにする。
+      if (!f.rise || Math.abs(f.rise) < 1) continue
       const low = f.z - Math.abs(f.rise) / 2,
         high = f.z + Math.abs(f.rise) / 2
       if (base < low - 0.7 || base > high + 0.7) continue

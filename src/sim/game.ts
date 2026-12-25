@@ -52,7 +52,8 @@ export class Game {
     this.router = new Router(this.space)
     site.on = (w) => (w[0] === '!' ? !state.flags[w.slice(1)] : !!state.flags[w])
     for (const id of state.gone) this.space.gone.add(id)
-    Object.assign(site.survey.land.levels, state.levels)
+    site.survey.land.levels = { ...state.levels }
+    site.survey.land.refill()
     for (const d of site.doors) this.doorOf.set(d.id, d)
     site.glows.forEach((g, i) => {
       const k = this.glowKey(g.layer, g.x, g.y),
@@ -114,6 +115,16 @@ export class Game {
     if (v) this.state.flags[name] = v
     else delete this.state.flags[name]
     rehang(this, name)
+    this.space.version++
+  }
+  // 名のある水域の水位を変える。浮かべてある舟も一緒に上下する。
+  flood(name: string, level: number) {
+    const { land } = this.site.survey
+    this.state.levels[name] = land.levels[name] = level
+    land.refill()
+    for (const v of this.state.vehicles)
+      if (v.kind === 'boat')
+        v.z = Math.max(this.space.ground(v.layer, v.x, v.y), this.space.water(v.layer, v.x, v.y))
     this.space.version++
   }
   // 一度だけ起こす。

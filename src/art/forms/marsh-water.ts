@@ -5,8 +5,10 @@ import { put, stuff } from '../shapes.ts'
 import { tone } from '../tones.ts'
 import { beam, deck, floorOf, poles, ropes, steps, wraps, type P, type Pole } from './timberwork.ts'
 
+// 水を抜いた時に、杭が底まで届いて見える深さ。
+const root = -2.5
 export const pile = (x: number, y: number, z1: number, r = 0.12, lean = 0.04): Pole => ({
-  a: [x, y, -1.6],
+  a: [x, y, root],
   b: [x + lean, y - lean, z1],
   r,
   t: r * 0.9,
@@ -91,7 +93,7 @@ export function pier(): Part {
     short: [3],
   } as const
   return build(
-    [-1.65, -1.2, -1.6],
+    [-1.65, -1.2, root],
     [1.65, 1.2, 1.7],
     [
       {
@@ -136,7 +138,7 @@ export function pierCorner(): Part {
       seed: 16,
     } as const
   return build(
-    [-1.65, -1.2, -1.6],
+    [-1.65, -1.2, root],
     [1.2, 1.65, 2],
     [
       {
@@ -181,7 +183,7 @@ export function pierBroken(): Part {
     short: [4, 8],
   } as const
   return build(
-    [-1.75, -1.3, -1.6],
+    [-1.75, -1.3, root],
     [1.75, 1.6, 1.7],
     [
       {
@@ -194,7 +196,7 @@ export function pierBroken(): Part {
             { a: [-1.55, 0.5, z - 0.1], b: [0.5, 0.62, z - 0.62], r: 0.06 },
             { a: [0.45, -0.5, z - 0.12], b: [1.55, -0.52, z - 0.1], r: 0.06 },
             { a: [0.7, 0.5, z - 0.1], b: [1.55, 0.5, z - 0.1], r: 0.06 },
-            { a: [0.02, -0.66, -1.6], b: [0.3, -1.05, 0.55], r: 0.13 },
+            { a: [0.02, -0.66, root], b: [0.3, -1.05, 0.55], r: 0.13 },
           ]),
           wraps([...ties(-1.05, -0.68, 0.66), ...ties(1.1, -0.66, 0.68)]),
           // 水へ落ちた板。
@@ -228,7 +230,7 @@ export function pierBroken(): Part {
 export function pierStair(): Part {
   const d = { x0: -1.5, x1: -0.35, y0: -0.8, y1: 0.8, z, along: 'x', wide: 0.24, seed: 31 } as const
   return build(
-    [-1.65, -1.2, -1.6],
+    [-1.65, -1.2, root],
     [1.75, 1.2, 2.1],
     [
       steps({

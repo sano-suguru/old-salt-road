@@ -78,6 +78,8 @@ export type Part = {
   glows?: readonly Glow[]
   rooms?: readonly Room[]
   gaps?: readonly Gap[]
+  // 戸のない通り口。家具で塞がない。
+  ways?: readonly Gap[]
   nooks?: readonly Nook[]
 }
 export type Parts = Readonly<Record<string, Part>>

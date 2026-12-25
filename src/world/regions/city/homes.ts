@@ -448,6 +448,7 @@ function south(s: Site) {
       ['shelf', { fixed: ['rope*2'] }],
     ],
     台所: ['hearth', ['basket', {}]],
+    居間: [['tableRound', { middle: true, called: '' }], 'stool', 'painting'],
     寝室: ['bed', ['chest', { fixed: ['tallow*2', 'cloth*2'] }]],
   })
   s.post(
@@ -548,7 +549,11 @@ function south(s: Site) {
       台所: ['hearth', ['cauldron', { called: '' }], ['cupboard', { table: 'larder' }]],
       土間: ['bench', ['barrel', {}]],
       廊下: ['painting'],
-      寝室: ['cot', 'cot', 'cot', ['chest', { fixed: ['bandage*2', 'whiteStone'] }]],
+      寝室: [
+        'cot',
+        'cot',
+        ['chest', { at: [3.6, 0.95], turn: Math.PI / 2, fixed: ['bandage*2', 'whiteStone'] }],
+      ],
     })
     s.seat(
       'hostel/pray',

@@ -473,11 +473,19 @@ export class Land {
     if (this.wet.length > 300) this.wet.shift()!.paint = undefined
     return paint
   }
-  // 水位を変えた後に、水面の値だけを作り直す。
+  // 水位を変えた後に、名のある水域に掛かる升の水面だけを作り直す。
   refill() {
+    const moving = this.ops.filter((o) => o.name)
     for (const [key, t] of this.tiles) {
       const x0 = Math.floor(key / 4096) * tileSide,
         y0 = (key % 4096) * tileSide
+      if (
+        !moving.some(
+          ({ box }) =>
+            box[0] <= x0 + tileSide && box[2] >= x0 && box[1] <= y0 + tileSide && box[3] >= y0,
+        )
+      )
+        continue
       for (let b = 0, at = 0; b < nodes; b++)
         for (let a = 0; a < nodes; a++, at++) t.w[at] = this.flood(x0 + a, y0 + b, t.h[at]!)
     }

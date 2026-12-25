@@ -30,7 +30,7 @@ export const airs: Record<string, AirOf> = {
   },
   marsh: {
     cast: { sky: [1.05, 0.96, 1.16], fog: [0.2, 0.2, 0.26], mist: 0.55 },
-    under: cave([0.012, 0.016, 0.02], 0.35),
+    under: cave([0.014, 0.013, 0.024], 0.35, [0.74, 0.62, 0.98]),
     falling: '',
   },
   mine: {
