@@ -12,6 +12,7 @@ import {
   saint,
   wheel,
 } from '../forms/town.ts'
+import { bells } from '../forms/citybell.ts'
 import { vaults } from '../forms/citycrypt.ts'
 import { halls } from '../forms/cityhall.ts'
 import { homes } from '../forms/cityhouse.ts'
@@ -25,6 +26,8 @@ import { works } from '../forms/citywork.ts'
 import { home } from '../house.ts'
 import { small, wrap, type Parts } from '../part.ts'
 
+const post = (w: number, tall: number) =>
+  [{ x: 0, y: 0, w, d: w, z0: 0, z1: tall, look: false, stuff: 'wood' }] as const
 export const city: Parts = {
   physic: home({
     long: 3.8,
@@ -71,36 +74,55 @@ export const city: Parts = {
     form: wrap(ribcage(20.1, 12.5, 1.1, 0.42, 1).form),
     growth: { ivy: 0.11, moss: 0.35, seed: 6 },
     slack: 0.3,
+    // 根元だけが地面に触れ、その先は通りの上へ反る。
+    solids: [{ x: 0.3, y: 0, w: 2.1, d: 2.2, z0: 0, z1: 5 }],
   },
   chainA: {
     lo: [-3.9, -2.6, -0.2],
     hi: [0.5, 0.5, 5.6],
     form: wrap(chain([-3.4, -2.2, 5.2], 0.7)),
     slack: 0.12,
+    solids: [{ x: 0, y: 0, w: 0.4, d: 0.4, z0: 0, z1: 1.2, look: false, stuff: 'metal' }],
   },
-  wheel: small(1.3, 3.6, wheel, { growth: { moss: 0.1 } }),
-  pikes: small(1.5, 3.2, pikes, { growth: { moss: 0.1 } }),
+  wheel: small(1.3, 3.6, wheel, { growth: { moss: 0.1 }, solids: post(0.36, 3.2) }),
+  pikes: small(1.5, 3.2, pikes, {
+    growth: { moss: 0.1 },
+    solids: [
+      { x: 0, y: 0, w: 2.2, d: 0.4, z0: 0, z1: 1.8, look: false, open: true, stuff: 'wood' },
+    ],
+  }),
   railing: {
     lo: [-2.6, -0.3, -0.1],
     hi: [2.6, 0.3, 2.2],
     form: wrap(railing),
     growth: { ivy: 0.12, moss: 0.4 },
     slack: 0.1,
+    solids: [
+      { x: 0, y: 0, w: 5.1, d: 0.16, z0: 0, z1: 1.7, look: false, open: true, stuff: 'metal' },
+    ],
   },
-  heap: small(1.5, 1.3, heap, { growth: { moss: 0 } }),
+  heap: small(1.5, 1.3, heap, {
+    growth: { moss: 0 },
+    solids: [{ x: 0, y: 0, w: 1.9, d: 2, z0: 0, z1: 0.9, look: false, stuff: 'flesh' }],
+  }),
   wallA: {
     lo: [-2.6, -0.6, -0.1],
     hi: [2.6, 0.6, 2.9],
     form: wrap(rampart(2.4, 1)),
     growth: { ivy: 0.21, moss: 0.6, seed: 9 },
+    solids: [{ x: 0, y: 0, w: 5, d: 0.6, z0: 0, z1: 2.4 }],
   },
-  saint: small(1, 3.3, saint, { growth: { ivy: 0.07, moss: 0.4 } }),
+  saint: small(1, 3.3, saint, {
+    growth: { ivy: 0.07, moss: 0.4 },
+    solids: [{ x: 0, y: 0, w: 1.4, d: 1.4, z0: 0, z1: 2.6 }],
+  }),
   gibbet: {
     lo: [-0.5, -2, -0.1],
     hi: [0.5, 0.8, 5.2],
     form: wrap(gibbet),
     growth: { moss: 0.3 },
     slack: 0.08,
+    solids: post(0.3, 4.6),
   },
   pennant: {
     lo: [-0.7, -0.4, -3],
@@ -119,4 +141,5 @@ export const city: Parts = {
   ...square,
   ...sanctum,
   ...vaults,
+  ...bells,
 }

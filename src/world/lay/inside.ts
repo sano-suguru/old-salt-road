@@ -95,7 +95,9 @@ export class Furnisher {
     return this
   }
   fill(room: string, fits: Fits) {
-    const spec = this.house.rooms.find((v) => v.name === room)
+    // 同じ名の部屋は「客室#2」のように順番で指す。
+    const [kind, nth] = room.split('#'),
+      spec = this.house.rooms.filter((v) => v.name === kind)[+(nth ?? 1) - 1]
     if (!spec) throw Error(`部屋がありません: ${this.id} ${room}`)
     // 並べ方を何度か試し、いちばん多く置けたものを使う。
     const was = this.taken

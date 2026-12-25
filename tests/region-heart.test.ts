@@ -64,7 +64,7 @@ describe('心臓への道', () => {
   })
   it('血の流れに浸かると、神の血の影響が進む', () => {
     const { g, at } = land()
-    at(972.6, 404)
+    at(1011.6, 286)
     expect(g.space.depth(g.state.hero)).toBeGreaterThan(0.2)
     run(g, 5 * rate)
     expect(g.state.hero.vein).toBeGreaterThan(5)
