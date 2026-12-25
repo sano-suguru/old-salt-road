@@ -38,6 +38,29 @@ const hides = (x: number, y: number, up: number, r: number) => {
     open.some((o) => Math.hypot(o[0] - q.x, o[1] - q.y) < o[2] + r - 1)
   )
 }
+// 若木と針葉樹の一群。庭や戦う場所を隠す位置には植えない。
+function copse(
+  s: Site,
+  id: string,
+  x: number,
+  y: number,
+  n: number,
+  parts: readonly string[],
+  size: readonly [number, number],
+) {
+  const r = rng(s.seed, `forest/copse/${id}`)
+  for (let i = 0, k = 0; i < n * 4 && k < n; i++) {
+    const a = r() * TAU,
+      l = Math.sqrt(r()) * 21,
+      px = x + Math.cos(a) * l,
+      py = y + Math.sin(a) * l,
+      lay = { turn: r() * TAU, size: r.range(size[0], size[1]) }
+    if (cloud(px * 0.16, py * 0.16, 77) + (r() - 0.5) * 0.4 < 0.45) continue
+    if (hides(px, py, 3, 2) || hides(px, py, 0.5, 1.6) || !vacant(s, px, py, 1.6, 2.4)) continue
+    s.put(r.pick(parts), px, py, lay)
+    k++
+  }
+}
 export function woods(s: Site) {
   const r = rng(s.seed, 'forest/crown')
   const stand = (x: number, y: number, size: number, small: boolean) => {
@@ -48,10 +71,14 @@ export function woods(s: Site) {
       size: 0.95 + 0.2 * r(),
     })
   }
-  // 窪地の、紛れるための幹。
+  // 窪地の、紛れるための幹。戦いを隠さないよう、枯れかけた木として葉を小さくする。
   for (const [i, q] of perches.entries()) {
     s.put(trunks[i % 3]!, q.x, q.y, { turn: i * 1.7, size: 0.95 + 0.04 * i })
-    s.put('crownS', q.x, q.y, { up: 11.1, turn: i * 2.3, size: 1.1 })
+    s.put('crownS', q.x, q.y, {
+      up: 11.8 * (0.95 + 0.04 * i),
+      turn: i * 2.3,
+      size: 0.86,
+    })
   }
   // 髪の幹。広い樹冠は、覆っても困らない所だけに付ける。
   const near = rng(s.seed, 'forest/trunk')
@@ -69,19 +96,14 @@ export function woods(s: Site) {
     stand(x, y, size, wide)
     n++
   }
-  // 外側の林。
+  // 外側の針葉樹と、髪の幹に混じる若木。
   const outer = ['pine', 'pineB', 'pine', 'pineDead', 'oakB'] as const
   for (let i = 0; i < 18; i++) {
     const a = (i / 18) * TAU + 0.3 * r(),
       l = 76 + 14 * r()
-    grove(s, `outer${i}`, 1306 + Math.cos(a) * l, 372 + Math.sin(a) * l, 21, outer, {
-      n: 16,
-      gap: 1.5,
-      road: 3,
-      clump: 0.5,
-      size: [0.8, 1.12],
-    })
+    copse(s, `outer${i}`, 1306 + Math.cos(a) * l, 372 + Math.sin(a) * l, 16, outer, [0.8, 1.12])
   }
+  const young = ['maple', 'sapling', 'birchB', 'thornTree', 'pineB'] as const
   for (const [i, [x, y, n]] of (
     [
       [1286, 360, 7],
@@ -94,13 +116,7 @@ export function woods(s: Site) {
       [1292, 300, 9],
     ] as const
   ).entries())
-    grove(s, `young${i}`, x, y, 21, ['maple', 'sapling', 'birchB', 'thornTree', 'pineB'], {
-      n,
-      gap: 1.6,
-      road: 2,
-      clump: 0.6,
-      size: [0.72, 1],
-    })
+    copse(s, `young${i}`, x, y, n, young, [0.72, 1])
   // 足元の下草。幹の根元と縁へ寄せて、道と広場の中央は空ける。
   grove(
     s,

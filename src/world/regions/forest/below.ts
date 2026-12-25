@@ -93,6 +93,8 @@ export function below(s: Site) {
       ['bucket', 1310.6, 365.4, 0],
       ['chair', 1308.4, 371.6, 2.5],
       ['candles', 1307.8, 373.2, 0, { lit: true }],
+      ['candles', 1313.6, 366.2, 0.5, { lit: true }],
+      ['candles', 1318.4, 372.6, 0.2, { lit: true }],
       ['bookPile', 1308, 370.4, 0.4],
       ['rug', 1309.4, 371.8, 0.3],
       ['barrel', 1294.6, 364.8, 0],

@@ -374,6 +374,10 @@ function throat(s: Site) {
     ['skulls', hammer.x - 2, hammer.y + 2.4, 0.3],
     ['hammerGreat', hammer.x, hammer.y, 0.7, { size: 1.15, when: '!hammerTaken' }],
     ['stump', hammer.x, hammer.y - 0.7, 0.4],
+    // 帰らない者を迎えに来た人たちが、置いていった灯り。
+    ['lanternHook', hammer.x - 2.2, hammer.y - 0.6, 0, { lit: true }],
+    ['candles', x + 1.2, y + 5.4, 0.3, { lit: true }],
+    ['lanternHook', x - 12.6, y + 1.4, 0, { lit: true }],
     ['corpseCloth', x - 3, y - 2, 0.3],
     ['corpseCloth', x + 5, y + 3, 1.9],
     ['stainD', x, y, 0],
