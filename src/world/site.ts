@@ -1,3 +1,4 @@
+import type { ClassId } from '../sim/state.ts'
 import type { Pack } from '../art/parts/index.ts'
 import { packs } from '../art/parts/index.ts'
 import type { Climb, Floor, Gap, Glow, Nook, Part, Room, Solid } from '../art/part.ts'
@@ -158,6 +159,9 @@ export type Passage = {
   lock?: string
   when?: string
   oneWay?: boolean
+  // このクラスだけが使い方を知っている。ほかのクラスには why を見せる。
+  cls?: ClassId
+  why?: string
 }
 export type Zone = {
   id: string

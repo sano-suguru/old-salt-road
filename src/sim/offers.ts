@@ -122,7 +122,9 @@ export function offers(g: Game): Offer[] {
           text: p.name,
           p: p[side],
           time: 10,
-          rank: 3,
+          ...(p.cls && p.cls !== h.cls
+            ? { why: p.why ?? '使い方が分からない', rank: 0 }
+            : { rank: 3 }),
         })
     }
   }
