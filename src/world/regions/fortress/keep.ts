@@ -37,7 +37,7 @@ export function keep(s: Site) {
       ['candelabra', { at: [-2.4, -4.6], lit: true }],
       [
         'chest',
-        { at: [3.7, 4.5], turn: Math.PI, called: '騎士の長持ち', fixed: ['mail', 'coin*10'] },
+        { at: [3.7, 4.5], turn: Math.PI, called: '騎士の衣装箱', fixed: ['mail', 'coin*10'] },
       ],
     ],
   })
@@ -72,7 +72,7 @@ export function keep(s: Site) {
       ['bedRich', {}],
       ['desk', { called: '城主の机', note: 'castellan', top: ['candle', 'book'], lit: true }],
       ['wardrobe', { called: '城主の衣装棚', fixed: ['cloak', 'gambeson'] }],
-      ['chest', { called: '城主の長持ち', fixed: ['coin*22', 'ring', 'tonic'], lock: '-' }],
+      ['chest', { called: '城主の衣装箱', fixed: ['coin*22', 'ring', 'tonic'], lock: '-' }],
       'rug',
     ],
   })

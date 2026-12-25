@@ -201,13 +201,13 @@ function barracks(s: Site) {
       'cot',
       'cot',
       'cot',
-      ['chest', { called: '兵の長持ち', fixed: ['cloth*2', 'coin*6', 'candle'] }],
+      ['chest', { called: '兵の衣装箱', fixed: ['cloth*2', 'coin*6', 'candle'] }],
       ['weaponRack', { called: '枕元の武器掛け', table: 'armoury' }],
     ],
     隊長の部屋: [
       ['desk', { called: '隊長の机', note: 'watch', top: ['candle'], lit: true }],
       ['bed', {}],
-      ['chest', { called: '隊長の長持ち', fixed: ['arrow*10', 'whetstone', 'tonic'] }],
+      ['chest', { called: '隊長の衣装箱', fixed: ['arrow*10', 'whetstone', 'tonic'] }],
     ],
   })
   const [mess, bunks, chief] = h.rooms
@@ -232,7 +232,7 @@ function barracks(s: Site) {
   )
 }
 function stable(s: Site) {
-  const h = s.house('stableFort', '厩', 1212.6, 198, {})
+  const h = s.house('stableFort', '馬屋', 1212.6, 198, {})
   furnish(s, 'stable', h, {
     馬屋: [
       ['trough', { called: '' }],
@@ -273,7 +273,7 @@ function chapel(s: Site) {
       ['candles', { at: [-2.4, 3.2], lit: true }],
       ['candles', { at: [2.4, 3.2], lit: true }],
     ],
-    香部屋: [['chest', { called: '香部屋の箱', fixed: ['salve', 'herb*2', 'bandage'] }]],
+    香部屋: [['chest', { called: '控え室の箱', fixed: ['salve', 'herb*2', 'bandage'] }]],
   })
   const [nave] = h.rooms
   for (const [i, dx, dy] of [
@@ -306,7 +306,7 @@ function posts(s: Site, t: Towers) {
       ['ropeCoil', {}],
       ['bench', {}],
       ['candles', { lit: true }],
-      ['weaponRack', { called: '弩の掛け台', fixed: ['bolt*10'] }],
+      ['weaponRack', { called: '石弓の掛け台', fixed: ['bolt*10'] }],
     ],
   })
   const loft = t('gate').rooms[3]!
@@ -337,16 +337,16 @@ function posts(s: Site, t: Towers) {
   fit('west3', {
     番兵の溜まり場: [['barrel', { called: '塩漬けの樽', fixed: ['meatDried*2'] }]],
     矢の置き場: [['shelf', { called: '矢羽の棚', fixed: ['feather*4', 'wood*2'] }]],
-    見張りの間: [['chest', { called: '見張りの長持ち', fixed: ['cloak', 'waterskin'] }]],
+    見張りの間: [['chest', { called: '見張りの衣装箱', fixed: ['cloak', 'waterskin'] }]],
   })
   fit('north3', {
     番兵の溜まり場: [['straw', { called: '' }]],
-    矢の置き場: [['crate', { called: '火壺の箱', fixed: ['firepot*2'] }]],
+    矢の置き場: [['crate', { called: '火の壺の箱', fixed: ['firepot*2'] }]],
     見張りの間: [['desk', { called: '見張りの机', note: 'lookout', top: ['candle'], lit: true }]],
   })
   fit('east2', {
     番兵の溜まり場: [['barrel', { middle: true, called: '武具を差した樽', table: 'armoury' }]],
-    矢の置き場: [['crate', { called: '弩の矢の箱', fixed: ['bolt*12'] }]],
+    矢の置き場: [['crate', { called: '太矢の箱', fixed: ['bolt*12'] }]],
     見張りの間: [['chest', { called: '見張りの荷', fixed: ['bread', 'tonic'] }]],
   })
   fit('west5', {
@@ -354,7 +354,7 @@ function posts(s: Site, t: Towers) {
       ['grindstone', { called: '' }],
       ['shelf', { called: '手入れ道具の棚', fixed: ['whetstone*2', 'leather'] }],
     ],
-    弓兵の寝床: ['cot', ['chest', { called: '弓兵の長持ち', fixed: ['bow', 'arrow*8'] }]],
+    弓兵の寝床: ['cot', ['chest', { called: '弓兵の衣装箱', fixed: ['bow', 'arrow*8'] }]],
   })
   fit('east5', {
     武具の手入れ場: [
@@ -407,7 +407,7 @@ function posts(s: Site, t: Towers) {
   s.put('ballista', 1200.4, 207.2, { up: 6, turn: quarter })
   s.put('brazierIron', 1161, 149, { up: 6, lit: true, size: 0.8 })
   s.put('brazierIron', 1215, 149, { up: 6, lit: true, size: 0.8 })
-  s.store('ballista', '据え付けの弩の箱', s.at(1202.6, 206.6, 6), {
+  s.store('ballista', '据え付けの石弓の箱', s.at(1202.6, 206.6, 6), {
     fixed: ['bolt*8'],
     reach: 1.8,
   })

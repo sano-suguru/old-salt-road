@@ -88,7 +88,7 @@ function roofs(s: Site) {
   things(s, [['chest', 772.1, 575.05, 0.12, { z: bed + 3.05 }]])
   s.store(
     'afloat/chest',
-    '軒に引き上げた長持ち',
+    '軒に引き上げた衣装箱',
     { layer: 0, x: 772.1, y: 575.05, z: bed + 3.05 },
     {
       fixed: ['coin*18', 'bloodVial', 'salve', 'fishingRod'],
@@ -170,12 +170,12 @@ function roofs(s: Site) {
     notch('alone', alone, '刻み目はない。一人で暮らしていたらしい。')
     notch('north', north, '刻み目が9人分。上から順に、同じ手で線が引いてある。')
   })
-  // 名主の家。水が来ても2階が残り、西の桟橋から入れる。
-  const manor = s.house('houseSunken', '名主の家', 755.5, 589.25, { turn: Math.PI, z: quay })
+  // 村長の家。水が来ても2階が残り、西の桟橋から入れる。
+  const manor = s.house('houseSunken', '村長の家', 755.5, 589.25, { turn: Math.PI, z: quay })
   furnish(s, 'manor', manor, {
     寝室: [
       ['bed', {}],
-      ['desk', { called: '名主の机', fixed: ['coin*5'], note: 'marshDyke', top: ['candle'] }],
+      ['desk', { called: '村長の机', fixed: ['coin*5'], note: 'marshDyke', top: ['candle'] }],
       ['stool', {}],
     ],
     物置: [

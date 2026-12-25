@@ -66,7 +66,7 @@ export function homes(s: Site) {
     ],
     土間: [
       ['table', { middle: true, called: '', top: ['candle', 'pots'], note: 'elsa1' }],
-      ['chest', { called: '長持ち', fixed: ['cloth*3', 'candle*2', 'flint'] }],
+      ['chest', { called: '衣装箱', fixed: ['cloth*3', 'candle*2', 'flint'] }],
       'chair',
     ],
     廊下: ['painting'],

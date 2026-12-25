@@ -1,6 +1,7 @@
 import { dist, toward, turnTo, wrap } from '../../core/math.ts'
 import { trait } from '../../core/rng.ts'
 import { mark } from '../body.ts'
+import { wreck } from '../frail.ts'
 import { foeOf, type Blow, type FoeDef } from '../data/foes.ts'
 import type { Game } from '../game.ts'
 import { guardOf, harmHero } from '../hurt.ts'
@@ -125,16 +126,14 @@ export function swing(g: Game, f: Foe, d: FoeDef, v: View): boolean {
   f.vx *= 0.86
   f.vy *= 0.86
   if (a.t === wind + hit && b.how === 'crush') {
-    g.sound(
-      'crash',
-      {
-        ...f,
-        x: f.x + Math.cos(a.aim!) * b.reach * 0.7,
-        y: f.y + Math.sin(a.aim!) * b.reach * 0.7,
-      },
-      24,
-      { by: f.id, stuff: 'stone' },
-    )
+    const p = {
+      layer: f.layer,
+      x: f.x + Math.cos(a.aim!) * b.reach * 0.7,
+      y: f.y + Math.sin(a.aim!) * b.reach * 0.7,
+      z: f.z,
+    }
+    g.sound('crash', p, 24, { by: f.id, stuff: 'stone' })
+    wreck(g, p, 1.2, 26)
     if (dist(f, h) < 14) g.news.push({ kind: 'shake', force: 0.7, long: 10 })
   }
   // 飛びかかりを外すと、倒れ込んでから起き上がる。

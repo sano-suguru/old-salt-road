@@ -28,7 +28,7 @@ export type Rooms = Readonly<Record<string, Fits>>
 
 // 中を調べられる家具の、名と引く表。
 const holds: Readonly<Record<string, readonly [string, string]>> = {
-  chest: ['長持ち', 'chest'],
+  chest: ['衣装箱', 'chest'],
   wardrobe: ['衣装棚', 'chest'],
   cupboard: ['食器棚', 'kitchen'],
   cupboardOpen: ['食器棚', 'kitchen'],
@@ -75,6 +75,9 @@ export class Furnisher {
     this.id = id
     this.house = house
     this.r = rng(s.seed, `${s.region}/inside/${id}`)
+    // 傷んだ床には何も載せない。
+    for (const f of partOf(house.item.part).floors ?? [])
+      if (f.weak) this.taken.push({ x: f.x, y: f.y, w: f.w, d: f.d, z: f.z })
   }
   private world(x: number, y: number) {
     const { item } = this.house,

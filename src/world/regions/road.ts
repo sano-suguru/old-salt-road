@@ -97,8 +97,8 @@ function toCity(s: Site) {
   v.put('milestone', 0, -3)
   v.put('gibbet', 4, -4.6, q)
   v.put('hangedCage', -4.2, -4.8, 0.2)
-  s.post('mile', 'sign', '道標', v.at(0, -2.6), {
-    text: 'ローデンまで一里。下に、釘で引っかいた字がある。「戻れ」',
+  s.post('mile', 'sign', '道しるべ', v.at(0, -2.6), {
+    text: 'ローデンは、この先。下に、釘で引っかいた字がある。「戻れ」',
   })
   s.seat('cage', 'crow', v.at(-3, -3))
   v = verge(s, 'village-city', 0.27)
@@ -211,7 +211,7 @@ function toMine(s: Site) {
   v.put('graveMound', 5.4, -5.2, -0.1)
   v.put('graveCross', 5.4, -6.4)
   s.post('tags', 'sign', '坑夫の札掛け', v.at(0, -3.4), {
-    text: '掛かっている札は7枚分の釘だけ。釘は、毎日磨かれている。',
+    text: '札はなく、7枚分の釘だけが残っている。釘は、毎日磨かれている。',
     reach: 2.2,
   })
 }
@@ -228,7 +228,7 @@ function toForest(s: Site) {
   v.put('effigy', -3, 4.6, 0.4)
   v.put('hairStrand', 0, -4)
   s.post('dolls', 'sign', '藁と髪の人形', v.at(0, 3), {
-    text: '人形は五つの村人だ。一つだけ、まだ顔が編まれていない。',
+    text: '人形は五つ。どれも村人の姿だ。一つだけ、まだ顔が編まれていない。',
     reach: 2.2,
   })
   s.seat('hound1', 'hound', v.at(9, 9))
@@ -293,8 +293,8 @@ function toFlower(s: Site) {
   v.put('prayerSeat', 0, -3.8, 0, { lit: true })
   v.put('stoneSteps', -4, -6, 0)
   v.put('cairn', 3.4, -4)
-  s.post('seat', 'sign', '路傍の座', v.at(0, -3), {
-    text: '膝の形に、石がへこんでいる。向きは、花の丘だ。',
+  s.post('seat', 'sign', '道端の祈りの場', v.at(0, -3), {
+    text: '膝の形に、石がへこんでいる。へこみは、花の丘の方を向いている。',
     reach: 2,
   })
   v = verge(s, 'field-flower', 0.6)

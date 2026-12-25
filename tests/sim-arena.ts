@@ -96,7 +96,6 @@ export const floor = (x: number, y: number, z: number, half = 3): Deck => ({
   z,
   rise: 0,
   stuff: 'wood',
-  weak: 0,
   item: -1,
   when: undefined,
 })

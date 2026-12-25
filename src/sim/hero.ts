@@ -409,12 +409,14 @@ export function slide(g: Game, h: Hero) {
   const { space } = g
   if (h.boat) return
   const parts = Math.max(1, Math.ceil((Math.hypot(h.vx, h.vy) * dt) / 0.2))
+  // 坂や段で頭がつかえた時は、身をかがめて抜け出せる。
+  const tall = h.crouch || !space.free(h.layer, h.x, h.y, h.z, heroR - 0.02, 1.7) ? 1.1 : 1.7
   for (let k = 0; k < parts; k++) {
     const old = { x: h.x, y: h.y }
     h.x += (h.vx * dt) / parts
     h.y += (h.vy * dt) / parts
-    if (bump(g, h)) space.push(h, heroR, h.crouch ? 1.1 : 1.7)
-    space.push(h, heroR, h.crouch ? 1.1 : 1.7)
+    if (bump(g, h)) space.push(h, heroR, tall)
+    space.push(h, heroR, tall)
     // 深すぎる水と、海へは進めない。
     const was = space.depth({ ...h, ...old }),
       afloat = was > swim.from

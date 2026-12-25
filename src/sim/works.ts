@@ -166,7 +166,6 @@ export function raise(g: Game, b: Built) {
     z: b.z + z,
     rise: 0,
     stuff: 'wood',
-    weak: 0,
     item: -1,
     when: undefined,
   })
@@ -259,7 +258,6 @@ export function boatDeck(v: Vehicle, z: number): Deck {
     z: z + 0.25,
     rise: 0,
     stuff: 'wood',
-    weak: 0,
     item: -1,
     when: undefined,
   }

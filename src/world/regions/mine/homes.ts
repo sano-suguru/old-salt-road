@@ -11,14 +11,14 @@ export function homes(s: Site) {
     見張りの部屋: [
       ['stove', { lit: true }],
       ['table', { middle: true, called: '', top: ['candle', 'bread'], lit: true }],
-      ['chest', { called: 'ヨーストの長持ち', fixed: ['nails*6', 'plank*2'] }],
+      ['chest', { called: 'ヨーストの衣装箱', fixed: ['nails*6', 'plank*2'] }],
       'stool',
     ],
     大部屋の寝床: [
       // 二つの寝台をつないだ、特別に大きい寝床。
       ['cot', {}],
       ['cot', {}],
-      ['chest', { called: '双子の長持ち', fixed: ['ring', 'cloth*2'] }],
+      ['chest', { called: '双子の衣装箱', fixed: ['ring', 'cloth*2'] }],
       ['candles', {}],
     ],
     洗い場: [
@@ -89,7 +89,7 @@ export function homes(s: Site) {
         { called: '監督の机', fixed: ['coin*18', 'powderKey'], note: 'overseer', top: ['candle'] },
       ],
       ['bed', {}],
-      ['chest', { called: '鍵の掛かった長持ち', lock: '-', fixed: ['greatHammer', 'coin*26'] }],
+      ['chest', { called: '鍵の掛かった衣装箱', lock: '-', fixed: ['greatHammer', 'coin*26'] }],
       'rug',
     ],
   })

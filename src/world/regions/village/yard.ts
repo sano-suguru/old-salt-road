@@ -108,6 +108,7 @@ export function yard(s: Site) {
   door('west', 391.4, 250.6, 0.5 + quarter - 0.35)
   door('south', 415.8, 284.7, 0.12)
   door('east', 476, 235, quarter)
+  s.span('ford', 412.6, 301.5, { turn: 1.72, z: 5 })
   things(s, [
     ['signpost', 397.5, 250.4, 0.4],
     ['wellRoof', 431, 238.4, 0.1],
@@ -163,7 +164,6 @@ export function yard(s: Site) {
     ['bucket', 398.8, 246.6, 0],
     // 川べり。
     ['millWheel', 394.7, 306.65, 0, { z: 6.6 }],
-    ['bridgeWood', 412.6, 301.5, 1.72, { z: 5 }],
     ['sacks', 400.6, 299.6, 0.6],
     ['handcart', 402.8, 297.6, 0.4],
     ['willow', 386.8, 305.4, 0],

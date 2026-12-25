@@ -14,8 +14,8 @@ export const ossuary: CavePlan = {
   floor: 'tile',
   tall: 3.2,
   chambers: [
-    { name: '納めの間', x: 533, y: 771.6, w: 6, d: 4.6, z: 3.2, wall: 'block' },
-    { name: '骨棚の廊', x: 536, y: 785, w: 5.4, d: 13, z: 2.4 },
+    { name: '遺骨を納める部屋', x: 533, y: 771.6, w: 6, d: 4.6, z: 3.2, wall: 'block' },
+    { name: '骨の棚の廊下', x: 536, y: 785, w: 5.4, d: 13, z: 2.4 },
     { name: '整列の間', x: 556, y: 796, w: 17, d: 11, z: 2, wall: 'block' },
     { name: '番人の部屋', x: 547, y: 780.5, w: 5, d: 4, z: 2.4, wall: 'block', floor: 'earth' },
     {

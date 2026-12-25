@@ -104,7 +104,7 @@ function homes(s: Site) {
     寝床と見張り窓: [
       ['cot', {}],
       ['desk', { called: '見張り窓の机', note: 'gatelog', top: ['candle'], lit: true }],
-      ['chest', { called: '門番の長持ち', fixed: ['arrow*8', 'cloth*2'] }],
+      ['chest', { called: '門番の衣装箱', fixed: ['arrow*8', 'cloth*2'] }],
     ],
   })
   const [kitchen] = watch.rooms
@@ -158,7 +158,7 @@ function homes(s: Site) {
         {
           at: [1.6, 1.5],
           turn: Math.PI,
-          called: '女の長持ち',
+          called: '女の衣装箱',
           fixed: ['bandage*2', 'cloth', 'herb*2'],
         },
       ],
@@ -168,10 +168,10 @@ function homes(s: Site) {
   s.post(
     'cradle',
     'sign',
-    '揺り籠',
+    '揺りかご',
     { layer: 0, x: parlour!.cx - 0.4, y: parlour!.cy + 0.6, z: parlour!.z },
     {
-      text: '揺り籠は空だ。預かった子は、道が塞がる前に親元へ帰した、と縁に日付が書いてある。',
+      text: '揺りかごは空だ。預かった子は、道が塞がる前に親元へ帰した、と縁に日付が書いてある。',
       reach: 1.6,
     },
   )
@@ -183,7 +183,7 @@ function homes(s: Site) {
   furnish(s, 'left', left, {
     捨てられた部屋: [
       // 床が傾いているので、場所を決めて置く。
-      ['chest', { at: [0, -1.4], called: '開いたままの長持ち', fixed: ['coat', 'cloth'] }],
+      ['chest', { at: [0, -1.4], called: '開いたままの衣装箱', fixed: ['coat', 'cloth'] }],
       ['stainD', {}],
     ],
   })

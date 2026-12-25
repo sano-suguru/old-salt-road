@@ -10,6 +10,7 @@ import { hang, swing } from './doors.ts'
 import { runEvents } from './events.ts'
 import './scenes/index.ts'
 import * as foes from './foes/index.ts'
+import { runFrail } from './frail.ts'
 import { closeUp, runFolk, settleFolk } from './folk.ts'
 import type { Game } from './game.ts'
 import {
@@ -86,6 +87,7 @@ export function step(g: Game, i: Input) {
   foes.gather(g)
   follow(g)
   foes.think(g)
+  runFrail(g)
   // この後に出た音は、次の tick に敵へ届く。
   state.noises = []
   fly(g, (s) => {

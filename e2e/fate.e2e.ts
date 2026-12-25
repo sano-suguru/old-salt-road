@@ -56,7 +56,7 @@ test('心臓を止めた後は同じ世界を歩け、選ぶ前の記録へも�
   await playing(page)
   await leave(page)
   await pressIn(page, '世界を選ぶ')
-  await pressIn(page, '書き留めた時へ戻る')
+  await pressIn(page, '記録した時へ戻る')
   await playing(page)
   expect(await page.evaluate(() => window.app.play!.game.state.ending)).toBeUndefined()
   expect(bad).toEqual([])
@@ -103,6 +103,6 @@ test('神が目を覚ました後の世界は、続きから歩けない。選�
     await title(page)
   }
   await pressIn(page, '世界を選ぶ')
-  await pressIn(page, '書き留めた時へ戻る')
+  await pressIn(page, '記録した時へ戻る')
   await playing(page)
 })

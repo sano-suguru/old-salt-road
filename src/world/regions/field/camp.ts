@@ -3,7 +3,7 @@ import { furnish } from '../../lay/inside.ts'
 import { fence, grove, things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
 
-key('tollKey', '関所の真鍮の鍵', '将の長持ちに入っていた鍵。関所の紋が打ってある。', 'keyBrass')
+key('tollKey', '関所の真鍮の鍵', '将の衣装箱に入っていた鍵。関所の紋が打ってある。', 'keyBrass')
 
 const quarter = Math.PI / 2
 // 関所と野営地。戦が終わったのに帰してもらえなかった兵が、そのまま暮らしを続けている。
@@ -97,7 +97,7 @@ function tents(s: Site) {
     ],
     将の寝所: [
       ['cot', {}],
-      ['chest', { called: '将の長持ち', fixed: ['firepot', 'coin*12', 'tollKey'] }],
+      ['chest', { called: '将の衣装箱', fixed: ['firepot', 'coin*12', 'tollKey'] }],
       ['rug', {}],
     ],
   })
@@ -137,7 +137,7 @@ function tents(s: Site) {
     兵の天幕: [
       ['cot', {}],
       ['straw', {}],
-      ['chest', { called: '兵の長持ち', table: 'soldier' }],
+      ['chest', { called: '兵の衣装箱', table: 'soldier' }],
     ],
   })
   // 詰所。戸口の先が、そのまま連絡壕になる。

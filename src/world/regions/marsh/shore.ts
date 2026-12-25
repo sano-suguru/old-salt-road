@@ -29,7 +29,7 @@ function ferryman(s: Site) {
       [
         'chest',
         {
-          called: '渡守の箱',
+          called: '渡し守の箱',
           fixed: ['rope', 'cloth*2'],
         },
       ],
@@ -89,7 +89,7 @@ function ferryman(s: Site) {
     },
   )
   s.zone('marsh/ferry', 733, 584, 12, { name: 'マティスの渡し' })
-  // 網小屋。床の下げ戸から、礼拝堂の下の水路へ下りられる。
+  // 網小屋。床の落とし戸から、礼拝堂の下の水路へ下りられる。
   const net = s.house('stiltE', '網小屋', 717.5, 566.6, { turn: -0.12 })
   furnish(s, 'net', net, {
     網小屋: [
@@ -110,8 +110,8 @@ function ferryman(s: Site) {
 function hamlet(s: Site) {
   // 浅瀬の杭の家。水が引いても、床下は泥のまま残る。
   const z = 4.5
-  const tall = s.house('stiltB', '二階の杭の家', 722.5, 539.6, { z, lit: true }),
-    wide = s.house('stiltC', '編み手の家', 732.5, 534.5, { z, turn: quarter }),
+  const tall = s.house('stiltB', '杭の上の二階家', 722.5, 539.6, { z, lit: true }),
+    wide = s.house('stiltC', '網を編む人の家', 732.5, 534.5, { z, turn: quarter }),
     lean = s.house('stiltD', '傾いた家', 727.6, 553.6, { z, turn: Math.PI }),
     old = s.house('stiltA', '葦刈りの家', 713.4, 549.4, { z: 4.7, turn: -quarter })
   furnish(s, 'tall', tall, {
@@ -276,6 +276,7 @@ function sluice(s: Site) {
     text: '「村の者、皆で築く」。その上から、都の採取局の焼き印が押してある。',
     reach: 1.8,
   })
+  s.span('east', 813.6, 591, { turn: -0.25, z: 5.35 })
   things(s, [
     ['sewerMouth', 801.2, 575, Math.PI + 0.75, { z: 1.55 }],
     ['lamppost', 795.4, 556.2, 0, { lit: true }],
@@ -283,7 +284,6 @@ function sluice(s: Site) {
     ['barrel', 805.8, 561.6, 0],
     ['woodpile', 807, 557, quarter],
     ['mineCartTipped', 812.6, 551.4, 0.6],
-    ['bridgeWood', 813.6, 591, -0.25, { z: 5.35 }],
     ['alder', 797.2, 577, 0.4],
     ['willow', 807.6, 574.6, 1.4],
     ['gibbet', 806.4, 547.4, 0.3],
@@ -294,6 +294,7 @@ function sluice(s: Site) {
 function dyke(s: Site) {
   // 都の兵が切った土手。血の溝が、切れ目から沼へ落ちている。
   const z = 5
+  s.span('north', 766.4, 512.4, { turn: 0.12, z: 5.3 })
   things(s, [
     ['dyke', 737.4, 524.4, -0.35, { z }],
     ['dyke', 742.2, 522.4, -0.4, { z }],
@@ -306,7 +307,6 @@ function dyke(s: Site) {
     ['dyke', 785.7, 524.8, 0.6, { z }],
     ['dykeStep', 747.4, 518.8, Math.PI - 0.25, { z }],
     ['dykeStep', 777, 519.2, Math.PI + 0.18, { z }],
-    ['bridgeWood', 766.4, 512.4, 0.12, { z: 5.3 }],
     ['trenchPlank', 768.6, 503.4, 0.2],
     ['spade', 760.2, 515.4, 0.3],
     ['pickaxe', 760.8, 514.4, 1.3],

@@ -157,7 +157,7 @@ describe('招き', () => {
 })
 
 describe('交易', () => {
-  it('どの住民も、値打ちの足りない交換を断り、足りれば受ける', () => {
+  it('どの住民も、値打ちの足りない交換を断り、足りれば攻撃を防ぐ', () => {
     for (const who of folkIds) {
       const g = visit(who),
         shop = stock(g, who)

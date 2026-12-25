@@ -37,7 +37,7 @@ function lodge(s: Site) {
       ['stool', {}],
       ['weaponRack', { called: '猟師の弓掛け', fixed: ['arrow*12', 'bolt*4'] }],
       ['cot', {}],
-      ['chest', { called: '猟師の長持ち', fixed: ['firepot', 'tallow*2', 'bandage'] }],
+      ['chest', { called: '猟師の衣装箱', fixed: ['firepot', 'tallow*2', 'bandage'] }],
     ],
     毛皮の部屋: [
       ['crate', { called: '皮を詰めた箱', fixed: ['leather*3', 'knife'] }],
@@ -208,11 +208,11 @@ function walls(s: Site) {
     ['effigy', 1312.4, 328.8, 0.5],
     ['corpseCloth', 1312.6, 330.6, 0.3],
   ])
-  s.post('south', 'sign', '分かれ道の道標', s.at(1304.4, 415), {
+  s.post('south', 'sign', '分かれ道の道しるべ', s.at(1304.4, 415), {
     text: '「門が閉じている時は、西の根元の穴か、東の吊り階段へ」。その下に、新しい刃の跡で「呼ばれても、返事をするな」。',
     reach: 2,
   })
-  s.post('north', 'sign', '北の道標', s.at(1305, 327.2), {
+  s.post('north', 'sign', '北の道しるべ', s.at(1305, 327.2), {
     text: '「門が閉じている時は、西の根元の穴か、東の吊り階段へ」',
     reach: 2,
   })
@@ -345,7 +345,7 @@ function wolves(s: Site) {
     fixed: ['charcoal*3', 'firepot', 'torch'],
     reach: 2,
   })
-  s.post('claw', 'sign', '筒の入口の爪痕', s.at(1273.6, 373.8), {
+  s.post('claw', 'sign', '髪の道の入口の爪痕', s.at(1273.6, 373.8), {
     text: '髪の束に、人の手の幅の爪痕。焦げた所にだけ、傷がない。',
     reach: 2,
   })
@@ -400,7 +400,7 @@ function throat(s: Site) {
     reach: 2,
   })
   s.post('hammer', 'sign', '大槌の柄', s.at(hammer.x, hammer.y - 0.9), {
-    text: '柄に「エルザ」と焼き印がある。楔を打つ時に使う、頭の重い槌だ。',
+    text: '柄に「エルゼ」と焼き印がある。楔を打つ時に使う、頭の重い槌だ。',
     reach: 1.8,
   })
   s.post('hollowlog2', 'hide', 'うろのある倒木', s.at(x - 9.6, y + 12.6), { reach: 2 })
@@ -467,7 +467,7 @@ function road(s: Site) {
     ['bones', m.x + 2, m.y + 3, 0.5],
     ['boneSpur', m.x + 9, m.y + 4, 1],
   ])
-  s.post('mouth', 'sign', '森の入口の道標', s.at(1281.6, 469.6), {
+  s.post('mouth', 'sign', '森の入口の道しるべ', s.at(1281.6, 469.6), {
     text: '「北、見張りの城塞。南、血の鉱山」。板の裏に「日が落ちたら、北の道も南の道も朝まで閉じる」。',
     reach: 2,
   })

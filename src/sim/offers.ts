@@ -117,10 +117,10 @@ export function offers(g: Game): Offer[] {
           act: 'pass',
           target: p.id,
           data: side,
-          text: p.name,
+          text: wayOut(g, p[side === 'a' ? 'b' : 'a']) ?? p.name,
           p: p[side],
           time: 10,
-          rank: 3,
+          rank: 4,
         })
     }
   }
@@ -182,6 +182,13 @@ export const names: Record<(typeof folkIds)[number], string> = {
   berta: 'ベルタ',
   mathis: 'マティス',
 }
+// 地下から地上へ戻る口には、入った時の名ではなく、出る先を書く。
+const wayOut = (g: Game, to: Pos) =>
+  to.layer || !g.state.hero.layer
+    ? undefined
+    : g.site.room(to)
+      ? `${g.site.room(to)!.house.name}へ上がる`
+      : '外へ出る'
 const kindName = { door: '戸', gate: '門', window: '窓', hatch: '落とし戸' } as const
 const pries = (g: Game) => {
   const h = g.state.hero
@@ -330,7 +337,7 @@ function glowOffers(g: Game, out: Offer[]) {
     near.add(l.item)
     const on = burns(g, l.item, l.kind),
       p = { layer: l.layer, x: l.x, y: l.y, z: h.z }
-    if (on) out.push({ act: 'douse', target: String(l.item), text: '火を消す', p, rank: -0.9 })
+    if (on) out.push({ act: 'douse', target: String(l.item), text: '火を消す', p, rank: -2.2 })
     else
       out.push({
         act: 'kindle',
@@ -339,7 +346,7 @@ function glowOffers(g: Game, out: Offer[]) {
         text: l.kind === 'fire' ? '薪をくべて火をつける' : '灯りをつける',
         p,
         time: 30,
-        rank: 0.2,
+        rank: -0.6,
         ...(canLight(g)
           ? l.kind === 'fire' && !count(h.bag, 'wood') && !count(h.bag, 'charcoal')
             ? { why: '薪がない' }
@@ -394,10 +401,10 @@ function postOffers(g: Game, p: Post, out: Offer[]) {
       if (lit) {
         add('craft', '火を使って作る', { data: 'hearth', rank: 1.4 })
         if (g.site.room({ ...p, z: p.z + 0.4 }) || p.layer)
-          add('record', '書き留める', {
+          add('record', 'ここまでを記録する', {
             rank: 1.2,
             time: 40,
-            ...(danger(g) ? { why: '落ち着いて書けない' } : {}),
+            ...(danger(g) ? { why: '敵が近くにいて記録できない' } : {}),
           })
         if (count(h.bag, 'wood') || count(h.bag, 'charcoal'))
           add('feed', '薪をくべる', { rank: 0.3 })

@@ -24,7 +24,7 @@ export const folkRoles: Record<FolkId, string> = {
   till: '少年',
   jost: '坑夫',
   berta: '鐘を作る人',
-  mathis: '渡守',
+  mathis: '渡し守',
 }
 export const regionNames: Record<string, string> = {
   road: '街道',

@@ -141,7 +141,7 @@ export function below(s: Site) {
       reach: 1.8,
     })
     s.post('crevice', 'hide', '根の隙間', s.at(1316, 366.6), { reach: 1.7 })
-    s.post('caps', 'gather', '茸', s.at(1291.4, 405.2), {
+    s.post('caps', 'gather', 'キノコ', s.at(1291.4, 405.2), {
       reach: 1.7,
       data: { gives: ['mushroom'], back: 48 },
     })
