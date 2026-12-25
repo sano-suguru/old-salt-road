@@ -116,7 +116,7 @@ const route = [
   { x: 518, y: 711 },
   { x: 510, y: 690 },
   { x: 506, y: 668 },
-  { x: 502, y: 645 },
+  { x: 502, y: 648 },
 ]
 function march(g: Game, f: Foe) {
   if (f.mind === 'chase' || f.mind === 'notice') {
