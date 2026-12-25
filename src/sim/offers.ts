@@ -127,6 +127,9 @@ export function offers(g: Game): Offer[] {
   for (const c of g.site.climbs) {
     if (c.layer !== h.layer || (c.when && !g.space.on(c.when))) continue
     if (Math.hypot(c.x - h.x, c.y - h.y) > 1.1) continue
+    // 出入口に添えた梯子は、登っても行き先がない。出入口の方だけを出す。
+    const exit = (p: Pos) => p.layer === c.layer && Math.hypot(p.x - c.x, p.y - c.y) < 1.4
+    if (g.site.passages.some((p) => exit(p.a) || exit(p.b))) continue
     const up = Math.abs(h.z - c.z0) < 0.7,
       down = Math.abs(h.z - c.z1) < 0.7
     if (up || down)

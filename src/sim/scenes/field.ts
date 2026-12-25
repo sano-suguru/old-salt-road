@@ -112,10 +112,12 @@ function ring(g: Game) {
 }
 // 点呼。角笛が鳴ると、丘の麓から隊が道を通って野営地へ帰る。溝に伏せれば、目の前を通り過ぎる。
 const route = [
-  { x: 527, y: 731 },
-  { x: 518, y: 711 },
-  { x: 510, y: 690 },
-  { x: 506, y: 668 },
+  { x: 526, y: 730 },
+  { x: 511.6, y: 719 },
+  { x: 506.6, y: 709 },
+  { x: 506.4, y: 699 },
+  { x: 506.6, y: 683 },
+  { x: 503, y: 666 },
   { x: 502, y: 648 },
 ]
 function march(g: Game, f: Foe) {
@@ -158,6 +160,12 @@ function march(g: Game, f: Foe) {
     f.form['roam'] = g.tick + 60 * rate
   }
   if (every(g, f, 60)) g.sound('mail', f, 0, { who: f.kind, far: 24 })
+  // 溝の中からは列が見えない。頭の上を通る重さだけが伝わる。
+  if (dist(f, g.state.hero) < 11 && every(g, f, 90)) {
+    g.news.push({ kind: 'shake', force: 0.12, long: 14 })
+    if (g.state.hero.crouch && g.once('underMarch'))
+      g.say('頭の上を、揃った足音が通っていく。土がこぼれ落ちる')
+  }
 }
 const hillside = { layer: 0, x: 533, y: 741, z: 6 }
 scene({
@@ -165,7 +173,7 @@ scene({
   layer: 0,
   x: 506,
   y: 704,
-  r: 15,
+  r: 19,
   if: (g) => {
     const f = bearer(g)
     return (

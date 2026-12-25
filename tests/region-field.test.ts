@@ -3,6 +3,7 @@ import { dist } from '../src/core/math.ts'
 import { furl } from '../src/sim/bosses/bannerman.ts'
 import { foeOf } from '../src/sim/data/foes.ts'
 import type { Game } from '../src/sim/game.ts'
+import { offers } from '../src/sim/offers.ts'
 import type { Foe } from '../src/sim/state.ts'
 import { ignite } from '../src/sim/strike.ts'
 import { mast, stake, trenches } from '../src/world/regions/field/land.ts'
@@ -180,6 +181,7 @@ describe('旗持ちを倒さずに楔を打つ', () => {
     run(g, 60)
     expect(h.layer).toBe(layerOf(g, 'field-ossuary'))
     Object.assign(h, { x: 575, y: 815, z: g.space.ground(h.layer, 575, 815) })
+    expect(offers(g).map((o) => o.act)).not.toContain('climb')
     use(g, 'pass', 'pass/field/back', 'b')
     run(g, 60)
     expect(h.layer).toBe(0)

@@ -24,7 +24,7 @@ export const airs: Record<string, AirOf> = {
   },
   field: {
     cast: { sky: [1.16, 0.96, 0.9], fog: [0.3, 0.16, 0.12], mist: 0.22 },
-    under: cave([0.02, 0.01, 0.008]),
+    under: cave([0.026, 0.011, 0.008], 0.18, [0.92, 0.64, 0.5]),
     falling: 'ash',
     ash: true,
   },
@@ -55,7 +55,7 @@ export const airs: Record<string, AirOf> = {
   },
   flower: {
     cast: { sky: [1.12, 0.96, 1.05], fog: [0.36, 0.28, 0.32], mist: 0.16 },
-    under: cave([0.016, 0.01, 0.014]),
+    under: cave([0.018, 0.011, 0.018], 0.18, [0.84, 0.66, 0.86]),
     falling: 'petal',
   },
   heart: {
