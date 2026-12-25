@@ -346,7 +346,7 @@ function posts(s: Site, t: Towers) {
     見張りの間: [['desk', { called: '見張りの机', note: 'lookout', top: ['candle'], lit: true }]],
   })
   fit('east5', {
-    番兵の溜まり場: [['weaponRack', { called: '予備の武器掛け', table: 'armoury' }]],
+    番兵の溜まり場: [['barrel', { middle: true, called: '武具を差した樽', table: 'armoury' }]],
     矢の置き場: [['crate', { called: '弩の矢の箱', fixed: ['bolt*12'] }]],
     見張りの間: [['chest', { called: '見張りの荷', fixed: ['bread', 'tonic'] }]],
   })

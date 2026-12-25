@@ -1,9 +1,11 @@
 import { things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
-import { quarter, seat, socket, spike } from './land.ts'
+import { quarter, seat, socket, spike, strike } from './land.ts'
 
 // 眼窩の広間。南の口は低い歯の列だけで塞がれ、眼の光が城内へ出ていく。人が入る戸は西にある。
 const step = Math.PI / 6
+// 神経の道が壁を破って出てくる向き。
+export const tearAt = -2.42
 export const around = (a: number, r: number) => ({
   x: socket.x + Math.cos(socket.face + a) * r,
   y: socket.y + Math.sin(socket.face + a) * r,
@@ -22,14 +24,15 @@ export function hall(s: Site) {
   ] as const)
     seg(name, k)
   seg('socketStair', 4)
-  for (const k of [5, 6, 7]) seg('socketLedge', k)
+  for (const k of [5, 6]) seg('socketLedge', k)
   const door = s.house('eyeDoor', '骨の門', eyeGate.x, eyeGate.y, {
     turn: eyeGate.turn,
     doors: { 0: { bar: -1, hard: 420 } },
   })
   const bolt = around(step * 3 + 0.17, 10.1)
   s.post('bolt', 'act', '骨の門の閂', s.at(bolt.x, bolt.y), {
-    reach: 1.7,
+    reach: 2.2,
+    when: 'fortressUnbarred',
     data: { verb: '骨の閂を下ろす', time: 30, again: true, sets: { fortressBolt: 1 } },
   })
   // 口の縁。歯の列は腰の高さで、光は通すが、歩いては越えられない。
@@ -60,32 +63,31 @@ export function hall(s: Site) {
     ['bones', at(-0.2, 8.4).x, at(-0.2, 8.4).y, 0.4],
     ['corpseCloth', at(0.05, 3.6).x, at(0.05, 3.6).y, 1.2],
     ['bones', at(1.1, 4.2).x, at(1.1, 4.2).y, 2],
-    ['bloodPool', at(-1.9, 4.4).x, at(-1.9, 4.4).y, 0.4],
+    ['bloodPool', at(-1.5, 6.4).x, at(-1.5, 6.4).y, 0.4],
     ['chainPost', at(-1.15, 8.4).x, at(-1.15, 8.4).y, 0.3],
     ['ropeCoil', at(-1.3, 9.4).x, at(-1.3, 9.4).y, 0],
   ])
   // 神経の道の口。壁の裂け目から、管の間を抜けて広間へ出る。
-  const tear = at(-1.98, 10.3)
-  s.put('membraneTorn', tear.x, tear.y, { turn: socket.face - 1.98 + quarter, size: 0.8 })
+  const tear = at(tearAt, 10.4)
+  s.put('membraneTorn', tear.x, tear.y, { turn: socket.face + tearAt + quarter, size: 0.8 })
   s.post('tear', 'sign', '柱に刻んだ字', s.at(at(1.75, 5.9).x, at(1.75, 5.9).y), {
     text: '「眼は、横の楔を見られない。首がないからだ。正面を渡るな。後ろの管の下をくぐれ」',
     reach: 1.9,
   })
   // 棚の上。ここから天井の丸みが見える。
-  const shelf = at(step * 6.4, 10)
-  s.put('candles', at(step * 6.9, 10.4).x, at(step * 6.9, 10.4).y, { up: 3, lit: true })
+  const shelf = at(step * 5.6, 10)
+  s.put('candles', at(step * 5.75, 10.7).x, at(step * 5.75, 10.7).y, { up: 3, lit: true })
   s.post('elsa5', 'note', 'エルゼの書き置き', s.at(shelf.x, shelf.y, 3), {
     data: { note: 'elsa5' },
-    reach: 1.8,
+    reach: 2.2,
   })
-  const pack = at(step * 7.2, 10)
+  const pack = at(step * 6.25, 10.2)
   s.put('crate', pack.x, pack.y, { up: 3, turn: 0.4, size: 0.8 })
   s.store('shelf', '棚の上の荷', s.at(pack.x, pack.y, 3), {
     fixed: ['tonic', 'bandage*2', 'rope'],
     reach: 1.8,
   })
-  const foot = spike
-  s.post('stake', 'stake', '楔', s.at(foot.x - 1.9, foot.y + 1.9), {
+  s.post('stake', 'stake', '楔', s.at(strike.x, strike.y), {
     data: { id: 'fortress' },
     reach: 2.4,
   })

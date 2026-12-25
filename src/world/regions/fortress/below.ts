@@ -2,13 +2,14 @@ import type { CavePlan } from '../../cave.ts'
 import { things } from '../../lay/outside.ts'
 import type { House, Site } from '../../site.ts'
 import { quarter, socket } from './land.ts'
+import { tearAt } from './socket.ts'
 
 const line = (...p: readonly (readonly [number, number])[]) => p.map(([x, y]) => ({ x, y }))
 export const drain = { x: 1180.6, y: 211.4 } as const
 // 神経の道の出口。広間の東の裂け目に出る。
 export const tear = {
-  x: socket.x + Math.cos(socket.face - 1.98) * 9.2,
-  y: socket.y + Math.sin(socket.face - 1.98) * 9.2,
+  x: socket.x + Math.cos(socket.face + tearAt) * 9.3,
+  y: socket.y + Math.sin(socket.face + tearAt) * 9.3,
 }
 export const cliff = { x: 1183.6, y: 141 } as const
 // 城の下。水落としから地下牢と地下倉を抜けて、奥は岩ではなく骨と神経の道になる。
@@ -125,7 +126,7 @@ export function belowLay(s: Site) {
   s.pass(
     'nerve',
     '神経の道の裂け目',
-    { ...s.at(tear.x, tear.y), turn: socket.face + Math.PI - 1.98 },
+    { ...s.at(tear.x, tear.y), turn: socket.face + Math.PI + tearAt },
     under(1212.4, 158.8, Math.PI),
   )
   s.pass(
@@ -249,13 +250,11 @@ function nest(s: Site) {
 }
 function nerves(s: Site) {
   things(s, [
-    ['tendon', 1197.4, 154, 0.4],
-    ['tendon', 1203.4, 153.4, 1.8],
     ['bloodVein', 1199.8, 153.4, 0.2],
     ['fleshMound', 1213, 155, 0.4],
     ['bloodSpring', 1207.4, 160, 0.8],
     ['bloodCrystal', 1206.8, 154.2, 0.4],
-    ['tendon', 1210.6, 154.4, 0.9],
+    ['tendon', 1206.6, 157.6, 1.6, { size: 0.6 }],
     ['skinDrape', 1210, 153.4, 0],
     ['bloodVein', 1212.6, 160, 1.2],
   ])

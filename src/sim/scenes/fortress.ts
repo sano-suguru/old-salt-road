@@ -2,7 +2,7 @@ import { clamp, dist, toward, turnTo, wrap } from '../../core/math.ts'
 import { eyeGate } from '../../world/regions/fortress/socket.ts'
 import { seat } from '../../world/regions/fortress/land.ts'
 import { beam, shining, watcher } from '../bosses/eye.ts'
-import { middle, setDoor, touchDoor } from '../doors.ts'
+import { doorState, middle, setDoor, touchDoor } from '../doors.ts'
 import { runner, scene } from '../events.ts'
 import { mood } from '../foes/dead.ts'
 import { rouse } from '../foes/doze.ts'
@@ -12,7 +12,7 @@ import { isNight, rate } from '../state.ts'
 // 見張りの城塞の出来事と仕掛け。
 runner((g) => {
   follow(g)
-  if (g.flag('fortressBolt')) bolt(g)
+  bolt(g)
   if (g.state.region !== 'fortress') return
   shift(g)
   after(g)
@@ -27,19 +27,19 @@ function follow(g: Game) {
   const want = clamp(wrap(toward(f, g.state.hero) - f.facing), -beam.most, beam.most)
   f.form['yaw'] = turnTo(yaw, want, 1.7 / rate)
 }
-// 骨の門の閂。広間の内側から下ろすと、楔の音で集まる敵をしばらく止める。
-function bolt(g: Game) {
-  g.set('fortressBolt', 0)
-  const d = g.site.doors.find(
+const gateOf = (g: Game) =>
+  g.site.doors.find(
     (o) => o.kind === 'gate' && dist(middle(o), { ...middle(o), x: eyeGate.x, y: eyeGate.y }) < 1,
   )
+// 骨の門の閂。外してある間だけ、広間の内側から下ろせる。楔の音で集まる敵をしばらく止める。
+function bolt(g: Game) {
+  const d = gateOf(g)
   if (!d) return
+  const now = doorState(g, d)
+  g.set('fortressUnbarred', !now.locked && now.hp > 0 ? 1 : 0)
+  if (!g.flag('fortressBolt')) return
+  g.set('fortressBolt', 0)
   const s = touchDoor(g, d)
-  if (s.locked) return
-  if (s.hp <= 0) {
-    g.say('門は割れていて、閂を受ける所がない')
-    return
-  }
   setDoor(g, d, false)
   s.locked = true
   g.sound('latch', middle(d), 9, { by: 'hero', stuff: 'wood' })

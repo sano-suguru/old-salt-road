@@ -27,8 +27,7 @@ export const watcher = (g: Game) =>
   g.state.foes.find((f) => f.kind === 'eye' && f.dead === undefined && !f.hidden)
 export const shut = (g: Game) => !!g.flag('fortressShut') || !!g.flag('stake/fortress')
 export const dazzled = (g: Game, f: Foe) => g.tick < (f.form['dark'] ?? 0)
-export const shining = (g: Game, f: Foe) =>
-  !shut(g) && !dazzled(g, f) && (f.form['lid'] ?? 1) > 0.5
+export const shining = (g: Game, f: Foe) => !shut(g) && !dazzled(g, f) && (f.form['lid'] ?? 1) > 0.5
 // 誰も捕らえていない間の向き。東と西の端で一度ずつ止まる。傷つくと速く、途中で向きを返す。
 export function sweep(tick: number, wild: boolean) {
   const t = tick / rate
@@ -186,7 +185,7 @@ function call(g: Game, f: Foe, long: number) {
     if (!isDead(o.kind) && o.kind !== 'harpy' && o.kind !== 'wyvern') continue
     if (dist(o, h) > within || o.form['fixed']) continue
     if (o.form['doze']) {
-      if (dist(o, h) < within * 0.5) rouse(g, o)
+      if (dist(o, h) < within * 0.7) rouse(g, o)
       continue
     }
     if (o.mind === 'chase') {
@@ -209,7 +208,7 @@ function close(g: Game, f: Foe, d: FoeDef, share: number) {
   // 近くで打たれ続けると、血管が膨れて破れる。
   const sore = (f.form['sore'] ?? d.hp) - f.hp
   f.form['sore'] ??= f.hp
-  if (g.tick >= (f.cool['burst'] ?? 0) && s < 5.4 && (sore > 60 || share < 0.32)) {
+  if (g.tick >= (f.cool['burst'] ?? 0) && s < spray && (sore > 60 || share < 0.32)) {
     f.form['sore'] = f.hp
     f.cool['burst'] = g.tick + 9 * rate
     f.act = { name: 'burst', t: 0, beat: [36, 6, 78], struck: [], aim: f.facing }
@@ -235,7 +234,7 @@ during['glare'] = (g, f) => {
   harmHero(g, { harm: 30, how: 'burn', from: toward(f, h), by: f.kind, heavy: true, push: 2.4 })
 }
 export const spray = 5.2
-during['burst'] = (g, f, d) => {
+during['burst'] = (g, f) => {
   const a = f.act!,
     h = g.state.hero
   if (f.kind !== 'eye') return
@@ -244,7 +243,7 @@ during['burst'] = (g, f, d) => {
     g.news.push({ kind: 'shake', force: 0.7, long: 14 })
   }
   if (a.struck.length || h.dead !== undefined || h.layer !== f.layer) return
-  if (h.act?.name === 'dodge' || dist(f, h) > spray + d.r * 0 || h.z - f.z > beam.high) return
+  if (h.act?.name === 'dodge' || dist(f, h) > spray || h.z - f.z > beam.high) return
   a.struck.push('hero')
   h.vein = Math.min(100, h.vein + 2)
   harmHero(g, { harm: 26, how: 'crush', from: toward(f, h), by: f.kind, heavy: true, push: 4.5 })

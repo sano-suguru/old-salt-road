@@ -12,7 +12,9 @@ const ahead = (far: number, side = 0) => ({
 })
 export const seat = ahead(-5)
 // 楔は眼の横にあり、眼を向けられる範囲の外になる。
-export const spike = ahead(-1.4, -6.6)
+export const spike = ahead(-3.1, -5.5)
+// 楔を打つ者の立つ所。
+export const strike = ahead(-4.7, -4.7)
 export const gate = { x: 1192.4, y: 207 } as const
 // 城壁の角。
 export const ring = { west: 1155.2, east: 1223.3, north: 148.9, south: 207 } as const
@@ -43,14 +45,40 @@ export const land: Op[] = [
   // 水落としの前。城壁の足元を切り込んで、堀の底と同じ高さにする。
   ground.shelf(1180.6, 212.6, 5.4, 3, floor - 3, 0.8),
   ground.patch(1189, 178, 46, 'rock', 1.5, 10, 0.9),
+  // 外の斜面は、土が流れて白い岩が覗く。
+  ...(
+    [
+      [1146, 201, 6],
+      [1140, 188, 7],
+      [1149, 174, 5],
+      [1147, 158, 7],
+      [1168, 142, 6],
+      [1190, 139, 8],
+      [1214, 141, 6],
+      [1236, 160, 7],
+      [1234, 178, 6],
+      [1238, 196, 6],
+      [1165, 222, 6],
+      [1216, 221, 5],
+      [1180, 219, 3],
+    ] as const
+  ).map(([x, y, r]) => ground.patch(x, y, r, 'bone', 3.4, 4, 0.7)),
   ground.strip(moat, 3.6, 'rock', 2.6, 1.2),
   ground.strip(moat, 1.8, 'mud', 4.2, 1.2),
   ground.patch(1192.4, 221, 9, 'cobble', 2.6, 4, 0.6),
-  // 踏まれた中庭は土と砂利、壁際は草、敷石は通り道だけに残る。
-  ground.field(1189.2, 178, 66, 56, 'earth', 2.2, 0, 3),
-  ground.patch(1184, 190, 13, 'cobble', 2.4, 6, 0.7),
-  ground.patch(1175, 170, 12, 'cobble', 2.6, 4, 0.5),
-  ground.strip(walks.main, 4.4, 'cobble', 2.4, 1.4),
+  // 中庭は、白い岩へ敷いた古い石畳。土が覗くのは、敷石の剥がれた所と厩の前だけにする。
+  ground.field(1189.2, 178, 66, 56, 'cobble', 2.6, 0, 3),
+  ground.patch(1165, 200, 7, 'earth', 3.4, 5, 0.6),
+  ground.patch(1213, 202, 8, 'earth', 3.6, 4, 0.5),
+  ground.patch(1190, 183, 6, 'earth', 3.2, 5, 0.8),
+  ground.patch(1166, 182, 6, 'earth', 3.4, 4),
+  ground.patch(1183, 197, 4, 'earth', 3.2, 3),
+  ground.patch(1202, 190, 5, 'rock', 4, 4, 0.7),
+  ground.patch(1178, 180, 5, 'rock', 4, 4, 0.8),
+  ground.patch(1197, 178, 5, 'bone', 3.6, 4, 0.7),
+  ground.patch(1186, 189, 2.4, 'bone', 3.6, 2),
+  ground.patch(1161, 192, 3, 'rock', 4, 3),
+  ground.strip(walks.main, 4, 'cobble', 3, 1.4),
   ground.strip(walks.west, 2.4, 'cobble', 1.9, 1.4),
   ground.strip(walks.east, 2.4, 'cobble', 1.9, 1.4),
   ground.strip(walks.breach, 2, 'earth', 3, 1.4),

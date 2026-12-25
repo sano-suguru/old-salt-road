@@ -220,9 +220,7 @@ export class Sight {
       this.storeys.set([l.low ?? -999, l.high ?? 999], i * 2)
       const { cone } = l
       this.cones.set(
-        cone
-          ? [Math.cos(cone.turn), Math.sin(cone.turn), Math.cos(cone.half), 1]
-          : [0, 0, 0, 0],
+        cone ? [Math.cos(cone.turn), Math.sin(cone.turn), Math.cos(cone.half), 1] : [0, 0, 0, 0],
         i * 4,
       )
     }
