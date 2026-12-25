@@ -7,6 +7,7 @@ import { Game } from '../src/sim/game.ts'
 import { harmHero } from '../src/sim/hurt.ts'
 import { offers } from '../src/sim/offers.ts'
 import { open } from '../src/sim/stores.ts'
+import { folkIds } from '../src/sim/state.ts'
 import { succeed } from '../src/sim/story.ts'
 import { begin } from '../src/sim/step.ts'
 import { landing, type Pos } from '../src/world/site.ts'
@@ -107,6 +108,26 @@ function search(g: Game, want: (id: string) => boolean, most: number) {
 }
 const isFood = (id: string) => !!itemOf(id).food || id === 'seeds' || id === 'wood'
 
+// 舟を漕いでいる途中でやめて、読み込んだ所から岸へ戻る。
+function aboard(g: Game) {
+  const boat = g.state.vehicles.find((v) => v.kind === 'boat')!
+  Object.assign(g.state.hero, { layer: 0, x: boat.x, y: boat.y, z: boat.z })
+  peace(g)
+  run(g, 2)
+  use(g, 'aboard', boat.id)
+  expect(g.state.hero.boat).toBe(boat.id)
+  run(g, 60, { mx: 1 }, () => (peace(g), false))
+  const next = new Game(check(JSON.parse(JSON.stringify(g.state))), g.site)
+  begin(next, false)
+  expect(next.state.hero.boat).toBe(boat.id)
+  for (let i = 0; i < 40 && next.state.hero.boat; i++) {
+    run(next, 20, { mx: -1 }, () => (peace(next), false))
+    if (offers(next).some((o) => o.act === 'land' && !o.why)) use(next, 'land', boat.id)
+  }
+  expect(next.state.hero.boat).toBeUndefined()
+  return next
+}
+
 describe('長い暮らし', () => {
   it('摘める物は、どの地域でも、摘むと持ち物に入る', () => {
     const g = village()
@@ -132,6 +153,9 @@ describe('長い暮らし', () => {
     let low = 100
     search(g, isFood, 14)
     for (let d = 0; d < 30; d++) {
+      // 10日目からは、誰とも取引できない。
+      if (d === 10) for (const id of folkIds) g.state.folk[id].alive = false
+      if (d === 12) g = aboard(g)
       if (d === 20) {
         // 倒れて、何も持たない主人公に替わる。
         const kept = g.state.hero.bag.reduce((n, s) => n + s.n, 0)
