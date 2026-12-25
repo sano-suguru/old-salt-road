@@ -42,7 +42,8 @@ export function unreached(site: Site, flags: readonly string[], region?: string)
         if (
           d < best &&
           site.survey.land.depth(p.x, p.y) < 0.5 &&
-          space.stand(0, p.x, p.y, 99) < space.ground(0, p.x, p.y) + 0.3
+          space.stand(0, p.x, p.y, 99) < space.ground(0, p.x, p.y) + 0.3 &&
+          space.free(0, p.x, p.y, space.ground(0, p.x, p.y), 0.3)
         ) {
           best = d
           pick = p

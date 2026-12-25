@@ -280,11 +280,12 @@ export function settle(g: Game, f: Foe, d: FoeDef) {
   }
   return bumped
 }
-// 掴むか打つ間のほかは、主人公の体に重ならない所まで下がる。
+// 掴むか打つ間のほかは、主人公の体に重ならない所まで下がる。列を組んで道を塞ぐ者は退かない。
 function roomy(g: Game, f: Foe, r: number) {
   const h = g.state.hero
   if (f.act || h.held?.by === f.id || h.dead !== undefined || h.layer !== f.layer) return
   if (Math.abs(h.z - f.z) > 1 || foeOf(f.kind).size !== 'human') return
+  if (foeOf(f.kind).brain === 'rank') return
   const dx = f.x - h.x,
     dy = f.y - h.y,
     d = Math.hypot(dx, dy),
