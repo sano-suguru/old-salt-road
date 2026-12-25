@@ -36,7 +36,10 @@ for (const v of site.shifts) {
   if (v.boards) reads.set(v.id, v.id)
 }
 // 抜け落ちる床と橋は、id と同じ名の旗を立てる。
-for (const f of site.frail) writes.set(f.id, f.id)
+for (const f of site.frail) {
+  writes.set(f.id, f.id)
+  reads.set(f.id, f.id)
+}
 for (const p of site.posts) {
   const need = p.data?.['if'],
     sets = p.data?.['sets']
