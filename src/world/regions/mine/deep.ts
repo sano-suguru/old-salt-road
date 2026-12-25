@@ -135,7 +135,7 @@ export const deep: CavePlan = {
   ],
   water: [
     { x: 1050, y: 486, r: 7, level: sump.full, name: 'mineSump' },
-    { x: 1067, y: 479.6, r: 9, level: -18.82 },
+    { x: 1067, y: 479.6, r: 9, level: -18.93 },
   ],
 }
 // 綱で倒せる太い支柱。x と y は瓦礫の落ちる所、rope は綱を引く所。

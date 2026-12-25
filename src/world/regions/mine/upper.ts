@@ -1,4 +1,5 @@
 import type { CavePlan } from '../../cave.ts'
+import { curved } from '../../land.ts'
 import { grove, things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
 
@@ -146,6 +147,32 @@ export const upper: CavePlan = {
   ],
 }
 const spanZ = -2.4
+// 坑口から車の溜まりまで続く軌条。
+const track = [
+  { x: 998, y: 478.6 },
+  { x: 998, y: 472.6 },
+  { x: 996.6, y: 468 },
+  { x: 991.4, y: 463.6 },
+  { x: 985, y: 461.2 },
+  { x: 980.4, y: 460 },
+]
+// 線に沿って等間隔に、位置と向きを返す。
+function along(path: readonly { x: number; y: number }[], step: number) {
+  const p = curved(path, 0.2),
+    out: [number, number, number][] = []
+  let left = step / 2
+  for (let i = 1; i < p.length; i++) {
+    const a = p[i - 1]!,
+      b = p[i]!
+    left -= Math.hypot(b.x - a.x, b.y - a.y)
+    if (left > 0) continue
+    left += step
+    const c = p[Math.min(p.length - 1, i + 6)]!,
+      e = p[Math.max(0, i - 6)]!
+    out.push([b.x, b.y, Math.atan2(e.x - c.x, c.y - e.y)])
+  }
+  return out
+}
 export function upperLay(s: Site) {
   s.under('mine-upper', () => {
     entry(s)
@@ -157,23 +184,18 @@ export function upperLay(s: Site) {
 const plate = (s: Site, id: string, n: string, x: number, y: number, text: string) =>
   s.post(`plate${id}`, 'sign', `${n}番の札`, s.at(x, y), { text, reach: 1.8 })
 function entry(s: Site) {
+  for (const [x, y, turn] of along(track, 2.9)) s.put('rail', x, y, { turn })
   things(s, [
     ['propFrameWide', 998, 473, 0],
-    ['propFrameWide', 997.4, 469.4, 0.25],
-    ['propFrameWide', 994, 465.6, 0.95],
-    ['rail', 998, 475.4, 0],
-    ['rail', 997.8, 472.4, 0.06],
-    ['rail', 996.8, 469.5, 0.4],
-    ['rail', 994.8, 466.6, 0.85],
-    ['rail', 992.3, 464.6, 1.05],
-    ['rail', 989.6, 463, 1.05],
-    ['rail', 986.8, 461.8, 1.25],
+    ['propFrameWide', 997.2, 469.2, -0.3],
+    ['propFrameWide', 994, 465.6, -0.9],
     ['lanternHook', 995.5, 476, -quarter, { lit: true }],
+    ['brazier', 995.9, 478.1, 0, { lit: true }],
     ['corpseCloth', 1000, 477.4, 0.3],
     ['stainC', 997.2, 471, 0],
     // 車の溜まり。死者がまだ同じ鉱車を押している。
-    ['mineCart', 984.2, 460.8, 1.35],
-    ['mineCart', 981.6, 460.2, 1.35],
+    ['mineCart', 984.6, 461.1, 1.87],
+    ['mineCart', 981.8, 460.4, 1.82],
     ['mineCartTipped', 990.6, 458, 0.4],
     ['horseSkeleton', 989.6, 455.8, 0.2],
     ['trough', 987.4, 457.4, 0.14],
@@ -352,6 +374,10 @@ function incline(s: Site) {
     ['fleshMound', 1032.6, 478.6, 0.8],
     ['tendon', 1025.4, 483.6, 2.6],
     ['skinDrape', 1020.4, 482.6, 0.2],
+    // 倒れた者のそばだけ、まだ蝋燭が残っている。
+    ['candles', 1039.2, 473.4, 0.3, { lit: true }],
+    ['candles', 1027.2, 480.8, 0.3, { lit: true }],
+    ['candles', 1013.6, 484.7, 0.3, { lit: true }],
     ['corpseCloth', 1012.4, 485.4, 1.1],
     ['spade', 1011.4, 487, 0.4],
     // 竪坑の口。
