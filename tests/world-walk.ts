@@ -74,9 +74,10 @@ export function unreached(site: Site, flags: readonly string[], region?: string)
   for (const a of aims) {
     const near = been
         .filter((p) => p.layer === a.layer && far(p, a) < 30)
-        .toSorted((p, q) => far(p, a) - far(q, a))[0],
+        // 近くても城壁の内と外に分かれていることがあるので、近い順に試す。
+        .toSorted((p, q) => far(p, a) - far(q, a)),
       first = a.layer ? been.find((p) => p.layer === a.layer) : road(a)
-    if (near && !left(near, a, 6000)) continue
+    if (near.some((p) => !left(p, a, 6000))) continue
     const d = first ? left(first, a, 60000) : 99
     if (d) lost.push(`${a.id} (${a.x.toFixed(1)}, ${a.y.toFixed(1)}) 残り ${d.toFixed(1)}`)
   }

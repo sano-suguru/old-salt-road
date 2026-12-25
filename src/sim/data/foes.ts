@@ -1279,6 +1279,7 @@ export const foes = {
     sight: 60,
     hear: 0.6,
     armour: { slash: 0.6, blunt: 0.6, pierce: 1 },
+    weak: { open: 2.2 },
     blows: [],
     brain: 'boss',
     heavy: true,

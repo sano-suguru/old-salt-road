@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { keysOf } from '../src/core/keys.ts'
 import { check } from '../src/save/check.ts'
 import { count } from '../src/sim/bag.ts'
+import { call } from '../src/sim/bosses/knight.ts'
 import { foeOf, foes } from '../src/sim/data/foes.ts'
 import { items, itemOf } from '../src/sim/data/items.ts'
 import { recipes } from '../src/sim/data/recipes.ts'
@@ -36,6 +37,9 @@ describe('全地域への遠征', () => {
       for (const v of [p.data?.['gives']].flat())
         if (typeof v === 'string') found.add(v.split('*')[0]!)
     for (const s of g.site.seats) met.add(s.kind)
+    // 黒騎士は、楔を1本打つと現れて歩き始める。
+    call(g)
+    for (const f of g.state.foes) met.add(f.kind)
     for (const kind of met) {
       const { arms: held } = foeOf(kind)
       if (held) found.add(held)

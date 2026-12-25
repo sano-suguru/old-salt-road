@@ -1,5 +1,5 @@
 import { H, W } from '../screen.ts'
-import { bayer, lampLimit, mapScale, mapSide, tallest, version } from './common.ts'
+import { bayer, mapScale, mapSide, tallest, version } from './common.ts'
 import { lamping, locate, seeing } from './light.ts'
 
 // 不動の面を余白付きの画像から写す。主人公を隠す物は、体の周りだけ抜く。
@@ -186,15 +186,13 @@ void main(){
 export const gather =
   version +
   locate +
+  seeing +
+  lamping +
   `
 uniform sampler2D picture,depth,sunDepth;
 uniform vec4 sunAt;
 uniform vec3 sunColor;
 uniform vec3 haze;
-uniform vec4 eye;
-uniform vec4 lamps[${lampLimit}];
-uniform vec4 hues[${lampLimit}];
-uniform int lampCount;
 out vec4 outputColor;
 ${bayer}
 void main(){
@@ -226,6 +224,14 @@ void main(){
   vec3 near=d-up*t;
   float far=dot(near,near);
   sum+=hues[i].rgb*lamps[i].w*haze.z*(.75/(1.+far*7.)+.25/(1.+far*.9))*smoothstep(26.,4.,far);
+  if(cones[i].w==0.)continue;
+  // 一方を照らす光は、塵の中に筋として見える。
+  float dust=0.;
+  for(int j=0;j<12;j++){
+   vec3 w=p+up*7.4*(float(j)+start)/12.;
+   dust+=shaft(i,w.xy-lamps[i].xy,w.z);
+  }
+  sum+=hues[i].rgb*lamps[i].w*dust*.012;
  }
  outputColor=vec4(sum,1.);
 }

@@ -2,6 +2,7 @@ import { bannerman } from './bannerman.ts'
 import { blind } from './blind.ts'
 import type { BossBrain } from './brain.ts'
 import { belfry } from './belfry.ts'
+import { eye } from './eye.ts'
 import { blackKnight } from './knight.ts'
 import { sunken } from './sunken.ts'
 import { mimic } from './mimic.ts'
@@ -12,6 +13,7 @@ export const bossBrains: Record<string, BossBrain> = {
   bannerman,
   belfry,
   blind,
+  eye,
   blackKnight,
   sunken,
   mimic,

@@ -50,6 +50,7 @@ export function settleSeat(g: Game, s: Seat) {
     seat: s.id,
     ...(s.routine ? { routine: s.routine } : {}),
     ...(s.rounds ? { rounds: [...s.rounds] } : {}),
+    ...(s.band ? { band: s.band } : {}),
     ...(s.look ? { who: s.look } : {}),
   })
   if (s.mood === 'corpse') {

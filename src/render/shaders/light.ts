@@ -54,8 +54,19 @@ export const lamping = `
 uniform vec4 lamps[${lampLimit}];
 uniform vec4 hues[${lampLimit}];
 uniform vec2 storeys[${lampLimit}];
+uniform vec4 cones[${lampLimit}];
 uniform int lampCount;
+// 一方だけを照らす光。遠くまで弱まらず、縁と上の端だけがぼける。
+float shaft(int i,vec2 d,float z){
+ float r=hues[i].w,far=length(d);
+ if(far>r||z<storeys[i].x||z>storeys[i].y)return 0.;
+ float edge=dot(d,cones[i].xy)/max(far,.01),soft=(1.-cones[i].z)*.4;
+ if(edge<cones[i].z)return 0.;
+ float axis,stop=wall(i,d,axis);
+ return smoothstep(cones[i].z,cones[i].z+soft,edge)*smoothstep(storeys[i].y,storeys[i].y-1.4,z)*smoothstep(r,r*.8,far)*mix(1.,.6,far/r)*smoothstep(.12,.02,axis-stop);
+}
 float beam(int i,vec3 d,float z){
+ if(cones[i].w>0.)return lamps[i].w*shaft(i,d.xy,z);
  float r=hues[i].w;
  float fall=1.-dot(d,d)/(r*r);
  if(fall<=0.||z<storeys[i].x||z>storeys[i].y)return 0.;
@@ -206,12 +217,13 @@ void main(){
   rim=.8*max(step(.14,z-zu),max(step(.2,z-zl),step(.2,z-zr)));
   rim=max(rim,.8*step(.55,n.z)*step(under,.35)*step(abs(zd-z),.12));
  }
- float fire=0.;
+ float fire=0.,search=0.;
  for(int i=0;i<lampCount;i++){
   vec3 d=lamps[i].xyz-p;
   float power=beam(i,-d,p.z);
   if(power<=0.)continue;
-  fire+=power;
+  if(cones[i].w>0.)search+=power;
+  else fire+=power;
   // 人物は灯りを遮り、その向こうへ長い影を落とす。
   for(int j=0;j<bodyCount;j++){
    vec2 a=bodies[j].xy-lamps[i].xy,w=-d.xy;
@@ -228,6 +240,11 @@ void main(){
   // 炎に近い所は黄色く、遠ざかるほど赤く沈む。
   float warm=clamp(length(d)/hues[i].w,0.,1.);
   vec3 glowing=hues[i].rgb*mix(vec3(1.04,1.34,1.3),vec3(1.1,.95,.66),smoothstep(.12,.75,warm));
+  if(cones[i].w>0.){
+   // 床すれすれを進む光なので、床にも斜めに当たるものとして扱う。
+   dir=normalize(vec3(d.xy/max(length(d.xy),.01),.7));
+   glowing=hues[i].rgb;
+  }
   // 軒下の灯りは、その屋根の上へ抜けない。
   power*=1.-smoothstep(.7,1.5,-d.z)*step(.3,n.z);
   // 炎のすぐ近くは白く飛ばさず、色味も弱めて、肌と布と鋼の元の色を残す。
@@ -241,6 +258,8 @@ void main(){
  }
  // 火に照らされた所は、目の届く範囲の外でも見える。
  if(fire>.05)view=max(view,shines(p)*smoothstep(.05,.45,fire));
+ // 一方を照らす光は、物陰に隠れたままでも床のどこを通るか分かるようにする。
+ view=max(view,eye.w*smoothstep(.05,.6,search));
  // 人物のすぐ外側を1画素だけ沈め、明るい石畳の上でも形を読めるようにする。
  float hem=0.;
  for(int i=0;i<4&&bodyCount>0;i++){
