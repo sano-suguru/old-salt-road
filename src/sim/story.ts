@@ -8,6 +8,7 @@ import { topics, wares, type Topic } from './data/talk.ts'
 import { itemOf } from './data/items.ts'
 import type { Game } from './game.ts'
 import type { Offer } from './offers.ts'
+import { dusk, omenOf } from './omen.ts'
 import {
   begunNight,
   dayOf,
@@ -221,6 +222,11 @@ function hello(g: Game, who: FolkId): string {
       berta: `${name}の声がするの。戸の外で。開けないでね。`,
       mathis: `一人減った。${name}だ。`,
     }[who]
+  }
+  const eve = omenOf(state)
+  if (eve && !isNight(state) && state.flags[`dusk/${who}`] !== nightOf(state) + 1) {
+    state.flags[`dusk/${who}`] = nightOf(state) + 1
+    return dusk[who][eve]
   }
   if (isNight(state))
     return {

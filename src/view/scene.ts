@@ -20,7 +20,7 @@ import { Carver } from './carver.ts'
 import { Effects } from './effects.ts'
 import { Figments } from './figments.ts'
 import { builtThings, objects } from './objects.ts'
-import { airs } from './airs.ts'
+import { airs, evening } from './airs.ts'
 import { between, folkSubject, foeSubject, heroSubject, type Was } from './poses.ts'
 import { ranges } from './ranges.ts'
 
@@ -387,7 +387,7 @@ export class Scene {
       strength: local.ash && kind === 'clear' ? 0.5 : strength,
       layer: eye.layer,
       seconds,
-      cast: under ? { ...local.under } : local.cast,
+      cast: under ? { ...local.under } : evening(state, local.cast),
     })
     if (flash) {
       sky.sun = [sky.sun[0] + flash * 1.6, sky.sun[1] + flash * 1.8, sky.sun[2] + flash * 2.4]

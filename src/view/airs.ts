@@ -1,4 +1,6 @@
 import type { Climate } from '../render/sky.ts'
+import { omenOf, tinge } from '../sim/omen.ts'
+import { hourOf, type NightKind, type State } from '../sim/state.ts'
 
 // 地域ごとの空気。影の色、霧の色、漂う物。
 type Cast = NonNullable<Climate['cast']>
@@ -9,6 +11,28 @@ export type AirOf = {
   ash?: boolean
 }
 type Hue = [number, number, number]
+// 夕方の空は、その夜の種類で色が変わる。明るさの和は、どの色でもほぼ同じにする。
+const dusks: Record<NightKind, { sun: Hue; sky: Hue; fog: Hue }> = {
+  quiet: { sun: [0.94, 1, 1.16], sky: [0.96, 1.02, 1.14], fog: [0.9, 1, 1.15] },
+  few: { sun: [1.04, 1.05, 0.68], sky: [1, 1.1, 0.76], fog: [1.02, 1.1, 0.76] },
+  horde: { sun: [1.26, 0.84, 0.66], sky: [1.24, 0.88, 0.88], fog: [1.3, 0.8, 0.78] },
+}
+export function evening(s: State, cast: Cast): Cast {
+  const kind = omenOf(s)
+  if (!kind) return cast
+  const k = tinge(hourOf(s)),
+    to = dusks[kind],
+    mix = (a: Hue | undefined, b: Hue): Hue => {
+      const v = a ?? [1, 1, 1]
+      return [v[0] * (1 + (b[0] - 1) * k), v[1] * (1 + (b[1] - 1) * k), v[2] * (1 + (b[2] - 1) * k)]
+    }
+  return {
+    ...cast,
+    sun: mix(cast.sun, to.sun),
+    sky: mix(cast.sky, to.sky),
+    ...(cast.fog ? { fog: mix(cast.fog, to.fog) } : {}),
+  }
+}
 // 影の色は地域ごとに変え、暗い所でもどこにいるかを分からせる。
 const cave = (fog: Hue, mist = 0.15, dim?: Hue): Cast => ({
   fog,

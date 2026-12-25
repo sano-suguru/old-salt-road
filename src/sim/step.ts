@@ -33,6 +33,7 @@ import { still, type Command, type Input } from './input.ts'
 import { gather } from './lamps.ts'
 import { remember } from './map.ts'
 import { dawn, guardMost, omens, waves } from './night.ts'
+import { forebode } from './omen.ts'
 import { danger, follow, offers, perform, tilled } from './offers.ts'
 import { fly } from './shots.ts'
 import { arise, spawn } from './foes/spawn.ts'
@@ -112,6 +113,7 @@ export function step(g: Game, i: Input) {
   waves(g)
   dawn(g)
   drift(g)
+  forebode(g)
   omens(g)
   closing(g)
   runEvents(g)
