@@ -222,6 +222,8 @@ export type Folk = Pos & {
   vy: number
   follow?: boolean
   scared: number
+  // 主人公に気づいて足を止めている長さ。
+  heed: number
   died?: number
 }
 export type Vehicle = Pos & {
@@ -436,6 +438,7 @@ const soul = (id: FolkId): Folk => ({
   vx: 0,
   vy: 0,
   scared: 0,
+  heed: 0,
 })
 export function newState(seed: number, cls: ClassId, start: Pos & { turn: number }): State {
   const time = 17

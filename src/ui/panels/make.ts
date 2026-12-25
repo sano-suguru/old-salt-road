@@ -36,6 +36,7 @@ export function makePanel(
         'row',
         icon(r.gives[0]),
         el('span', '', itemOf(r.gives[0]).name, r.gives[1] > 1 && el('b', 'n', ` ×${r.gives[1]}`)),
+        r.with && el('small', '', `${r.with}で`),
       ),
       () => {
         view.at = r.id

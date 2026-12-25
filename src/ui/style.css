@@ -321,6 +321,10 @@ input[type='range']:focus-visible {
 .hint.on {
   opacity: 1;
 }
+/* 画面を開いている間は、背後の案内を隠す。 */
+:has(> .screens:not(:empty)) .hint {
+  opacity: 0;
+}
 .place {
   position: absolute;
   left: 0;

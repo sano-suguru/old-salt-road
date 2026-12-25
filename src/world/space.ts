@@ -332,6 +332,20 @@ export class Space {
     }
     return best
   }
+  // 手が届くか。壁や閉じた窓の向こうにある物には届かない。物そのものの囲みは数えない。
+  touch(a: Pos, b: Pos) {
+    if (Math.hypot(a.x - b.x, a.y - b.y) < 0.5) return true
+    const found: { box?: Box } = {},
+      to = { x: b.x, y: b.y, z: Math.max(b.z, a.z) + 1.1 }
+    if (this.ray(a.layer, { x: a.x, y: a.y, z: a.z + 1.3 }, to, 'fly', found) >= 0.97) return true
+    const o = found.box
+    if (!o) return true
+    const dx = b.x - o.x,
+      dy = b.y - o.y
+    return (
+      Math.abs(dx * o.c + dy * o.s) < o.hw + 0.02 && Math.abs(dy * o.c - dx * o.s) < o.hd + 0.02
+    )
+  }
   // 円に掛かる当たり判定を集める。
   within(layer: number, x: number, y: number, r: number, out: Box[]) {
     out.length = 0

@@ -79,7 +79,7 @@ export function offers(g: Game): Offer[] {
     p.layer === h.layer && Math.abs(p.z - h.z) < up && dist(p, h) < r
   for (const d of doorsNear(g, h, 1.7)) doorOffers(g, d, out)
   for (const d of state.drops)
-    if (close(d, 1.35))
+    if (close(d, 1.35) && g.space.touch(h, d))
       out.push({
         act: 'pick',
         target: String(d.id),
@@ -91,6 +91,7 @@ export function offers(g: Game): Offer[] {
     if (!close(s, s.reach ?? 1.5)) continue
     if (!g.site.shown(s) || (s.item && !g.space.alive({ item: s.item.id, when: s.item.when })))
       continue
+    if (!g.space.touch(h, s)) continue
     const seen = state.stores[s.id]
     if (seen && !seen.length)
       out.push({ act: 'store', target: s.id, text: `${s.name}（空）を開ける`, p: s, rank: -1 })
@@ -101,6 +102,7 @@ export function offers(g: Game): Offer[] {
   for (const p of g.site.posts) {
     if (!close(p, p.reach ?? 1.6, 1.8)) continue
     if (p.when && !g.space.on(p.when)) continue
+    if (!g.space.touch(h, p)) continue
     postOffers(g, p, out)
   }
   for (const p of g.site.passages) {
@@ -137,10 +139,11 @@ export function offers(g: Game): Offer[] {
       })
   }
   for (const f of g.active)
-    if (f.layer === h.layer && dist(f, h) < 1.7 && Math.abs(f.z - h.z) < 1.2) bodyOffers(g, f, out)
+    if (f.layer === h.layer && dist(f, h) < 1.7 && Math.abs(f.z - h.z) < 1.2 && g.space.touch(h, f))
+      bodyOffers(g, f, out)
   for (const id of folkIds) {
     const f = state.folk[id]
-    if (f.alive && f.place !== 'away' && close(f, 1.9))
+    if (f.alive && f.place !== 'away' && close(f, 1.9) && g.space.touch(h, f))
       out.push({
         act: 'talk',
         target: id,
@@ -313,8 +316,11 @@ function glowOffers(g: Game, out: Offer[]) {
     if (
       !g.space.alive(l) ||
       Math.hypot(l.x - h.x, l.y - h.y) > 1.5 ||
-      Math.abs(l.z - h.z) > 2.4 ||
-      l.layer !== h.layer
+      l.z - h.z > 2.4 ||
+      // 下の階の灯りに、床越しに触れない。
+      l.z - h.z < -0.6 ||
+      l.layer !== h.layer ||
+      !g.space.touch(h, { layer: l.layer, x: l.x, y: l.y, z: h.z })
     )
       continue
     near.add(l.item)

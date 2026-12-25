@@ -60,15 +60,15 @@ export function homes(s: Site) {
     台所: [
       'hearth',
       ['cupboard', { called: '食器棚', fixed: ['bread*2', 'waterskin*2', 'cheese'] }],
-      ['woodpile', { called: '薪の束', fixed: ['wood*6'] }],
+      ['crate', { called: '薪の箱', fixed: ['wood*6'] }],
     ],
     土間: [
       ['table', { middle: true, called: '', top: ['candle', 'pots'], note: 'elsa1' }],
       ['chest', { called: '長持ち', fixed: ['cloth*3', 'candle*2', 'flint'] }],
       'chair',
     ],
-    廊下: ['shelf', 'painting'],
-    寝室: ['bed', ['wardrobe', { fixed: ['cloak'] }], 'rug', ['chest', { table: 'chest' }]],
+    廊下: ['painting'],
+    寝室: ['bed', ['wardrobe', { fixed: ['cloak'] }], ['candles', {}], 'rug'],
     子供部屋: ['cot', ['basket', { called: '' }], ['stool', {}]],
   })
   // 農家。台所に家族の伝言が残り、床下から村の外へ抜けられる。
@@ -80,13 +80,10 @@ export function homes(s: Site) {
       'cupboard',
       ['chairBroken', {}],
     ],
-    食料庫: [
-      ['sacks', { called: '袋の山' }],
-      ['barrel', {}],
-    ],
+    食料庫: [['barrel', {}]],
     土間: [
       ['crate', { table: 'tools' }],
-      ['loom', {}],
+      ['stool', {}],
     ],
     廊下: ['chest', 'spinningWheel'],
     寝室: ['bed', 'cot', 'wardrobe', 'cradle'],
@@ -107,7 +104,7 @@ export function homes(s: Site) {
       ['basket', { fixed: ['apple*2'] }],
       'stool',
     ],
-    寝間: ['cot', 'straw', ['chest', { fixed: ['cloth*2', 'coin*3'] }]],
+    寝間: ['cot', 'stool', ['chest', { fixed: ['cloth*2', 'coin*3'] }]],
   })
   folk('gate', 'till', { cx: 393.5, cy: 243.2, z: s.ground(393.5, 243.2) }, 0, 0, 0.6)
   folk('field', 'till', { cx: 404.5, cy: 250.8, z: s.ground(404.5, 250.8) }, 0, 0, quarter)
@@ -115,9 +112,9 @@ export function homes(s: Site) {
   // 機織りの家。窓を内側から塞いだまま、住人は中で倒れた。
   const weaver = s.house('houseC', '機織りの家', 439, 252.5, { turn: quarter })
   furnish(s, 'weaver', weaver, {
-    寝間: ['bed', ['chest', { fixed: ['cloth*4', 'needle'] }]],
+    寝間: ['cot', ['chest', { fixed: ['cloth*4', 'needle'] }]],
     土間: ['hearth', ['table', { middle: true, called: '' }], 'cupboard', 'spinningWheel'],
-    仕事場: ['loom', ['shelf', { fixed: ['cloth*2'] }], 'clothLine'],
+    仕事場: ['loom', ['shelf', { fixed: ['cloth*2'] }]],
   })
   s.seat(
     'weaver/lying',
@@ -134,7 +131,7 @@ export function homes(s: Site) {
     土間: [
       ['table', { middle: true, called: '', top: ['pots', 'candle'] }],
       ['chest', { fixed: ['coin*9', 'ring'] }],
-      'bench',
+      'stool',
     ],
     台所: ['hearth', ['cupboard', { table: 'larder' }], 'barrel'],
     屋根裏: [
@@ -152,7 +149,7 @@ export function homes(s: Site) {
   // 半分埋まった古い家。きのこを育てていた。
   const old = s.house('houseE', '土の家', 397, 214.5, { turn: 0.2 })
   furnish(s, 'old', old, {
-    石室: [['shelf', { table: 'physic' }], ['mushroomBig', { called: '' }], 'barrel'],
+    石室: [['shelf', { table: 'physic' }], 'barrel'],
     土間: ['hearth', 'cot', ['chest', {}], ['basket', { fixed: ['mushroom*3'] }]],
   })
   s.seat('old/rat', 'rat', seat(old.rooms[0]!))
@@ -166,16 +163,13 @@ export function homes(s: Site) {
       ['workbench', { called: '作業台', fixed: ['hammer', 'nails*18'] }],
       ['weaponRack', { table: 'soldier' }],
     ],
-    寝間: ['cot', ['chest', {}]],
-    炭置き場: [
-      ['crate', { called: '炭の箱', table: 'forge' }],
-      ['woodpile', { called: '板の山', fixed: ['plank*6'] }],
-    ],
+    寝間: ['cot', ['basket', { table: 'chest' }]],
+    炭置き場: [['crate', { called: '炭と板の箱', table: 'forge', fixed: ['plank*6'] }]],
   })
   // 納屋。2階から村の外が見える。
   const barn = s.house('barn', '納屋', 446, 262.5, { turn: Math.PI + 0.1 })
   furnish(s, 'barn', barn, {
-    納屋: ['hayBale', 'hayBale', 'cart', ['sacks', {}], 'trough', ['barrel', {}], 'ropeCoil'],
+    納屋: ['cart', 'hayBale', ['sacks', {}], 'trough', ['barrel', {}], 'ropeCoil'],
     農具置き場: [
       ['workbench', { fixed: ['saw', 'rope'] }],
       ['crate', { table: 'tools' }],

@@ -9,6 +9,9 @@ describe('世界の配置', () => {
   it.each([1, 7])('種 %i で、置き場と出入口と敵の所へ歩いて行ける', (seed) => {
     expect(unreached(build(seed), [])).toEqual([])
   })
+  it.each([1, 2, 3, 7])('種 %i で、設計した家具がすべて部屋に収まる', (seed) => {
+    expect(build(seed).unfit).toEqual([])
+  })
   it('岩が寄っている間も、村の中を歩ける', () => {
     expect(unreached(build(1), ['closing', 'gripping'], 'village')).toEqual([])
   })

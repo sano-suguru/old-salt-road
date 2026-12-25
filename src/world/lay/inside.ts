@@ -57,6 +57,7 @@ const posts: Readonly<Record<string, readonly [string, string]>> = {
   forge: ['forge', '炉'],
   wardrobe: ['hide', '衣装棚'],
 }
+type Spot = { name: string; o: Fit; x: number; y: number; turn: number }
 type Rect = { x: number; y: number; w: number; d: number }
 const apart = (a: Rect, b: Rect, gap: number) =>
   Math.abs(a.x - b.x) > (a.w + b.w) / 2 + gap || Math.abs(a.y - b.y) > (a.d + b.d) / 2 + gap
@@ -96,22 +97,36 @@ export class Furnisher {
   fill(room: string, fits: Fits) {
     const spec = this.house.rooms.find((v) => v.name === room)
     if (!spec) throw Error(`部屋がありません: ${this.id} ${room}`)
-    for (const f of fits) {
-      const [name, o] = typeof f === 'string' ? ([f, {}] as const) : f
-      this.fit(spec, name, o)
+    // 並べ方を何度か試し、いちばん多く置けたものを使う。
+    const was = this.taken
+    let best: { spots: Spot[]; left: string[]; taken: typeof was } | undefined
+    for (let k = 0; k < 30 && best?.left.length !== 0; k++) {
+      this.taken = [...was]
+      const spots: Spot[] = [],
+        left: string[] = []
+      for (const f of fits) {
+        const [name, o] = typeof f === 'string' ? ([f, {}] as const) : f
+        const spot = this.fit(spec, name, o)
+        if (spot) spots.push(spot)
+        else left.push(`${this.id}/${room}/${name}`)
+      }
+      if (!best || left.length < best.left.length) best = { spots, left, taken: this.taken }
+    }
+    this.taken = best!.taken
+    this.s.unfit.push(...best!.left)
+    for (const p of best!.spots) {
+      const w = this.world(p.x, p.y)
+      this.set(spec, p.name, p.o, w.x, w.y, p.turn)
     }
     return this
   }
-  private fit(room: House['rooms'][number], name: string, o: Fit) {
+  private fit(room: House['rooms'][number], name: string, o: Fit): Spot | undefined {
     const part = partOf(name),
       wide = part.hi[0] - part.lo[0],
       deep = part.hi[1] - part.lo[1],
       back = part.lo[1],
       base = room.z - this.house.item.z
-    const lay = (x: number, y: number, turn: number) => {
-      const spot = this.world(x, y)
-      return this.set(room, name, o, spot.x, spot.y, turn)
-    }
+    const lay = (x: number, y: number, turn: number): Spot => ({ name, o, x, y, turn })
     if (o.at) return lay(o.at[0], o.at[1], o.turn ?? 0)
     if (o.middle || flat.has(name)) {
       const x = room.x + (o.middle ? 0 : (this.r() - 0.5) * room.w * 0.4),
@@ -134,7 +149,7 @@ export class Furnisher {
         this.taken.push({ ...box, z: base })
         return lay(box.x, box.y, (o.turn ?? 0) + (turned ? Math.PI / 2 : 0))
       }
-      return undefined
+      return this.along(room, name, base, lay)
     }
     if (name === 'hearth') {
       const n = this.house.nooks.find((v) => v.use === 'hearth' && Math.abs(v.z - room.z) < 0.5)
@@ -163,7 +178,91 @@ export class Furnisher {
         if (!high) this.taken.push({ ...box, z: base })
         return lay(p.x + Math.cos(face) * reach, p.y + Math.sin(face) * reach, turn)
       }
+    return this.along(room, name, base, lay)
+  }
+  // 決まった置き場が埋まっている時は、壁沿いの空きを探す。
+  private along(
+    room: House['rooms'][number],
+    name: string,
+    base: number,
+    lay: (x: number, y: number, turn: number) => Spot,
+  ) {
+    if (hung.has(name)) return undefined
+    const part = partOf(name),
+      wide = part.hi[0] - part.lo[0],
+      deep = part.hi[1] - part.lo[1],
+      mid = (part.hi[1] + part.lo[1]) / 2
+    const spots: { x: number; y: number; face: number }[] = []
+    // face は部屋の中への向き。
+    for (const inset of [0.03, 0.2])
+      for (const face of this.r.shuffle([0, 1, 2, 3].map((k) => (k * Math.PI) / 2))) {
+        const c = Math.round(Math.cos(face)),
+          n = Math.round(Math.sin(face)),
+          long = (c ? room.d : room.w) - wide,
+          off = (c ? room.w : room.d) / 2 - deep / 2 - inset
+        for (let k = 0; k <= Math.floor(long / 0.15); k++) {
+          const t = -long / 2 + k * 0.15
+          spots.push({
+            x: room.x - c * off + (c ? 0 : t),
+            y: room.y - n * off + (c ? t : 0),
+            face,
+          })
+        }
+      }
+    for (const p of spots) {
+      const across = Math.abs(Math.sin(p.face)) > 0.5
+      const box = {
+        x: p.x,
+        y: p.y,
+        w: (across ? wide : deep) - 0.06,
+        d: (across ? deep : wide) - 0.06,
+      }
+      if (!this.clear(room, box, base, 0.03) || !this.roomy(room, box, base)) continue
+      this.taken.push({ ...box, z: base })
+      return lay(p.x - Math.cos(p.face) * mid, p.y - Math.sin(p.face) * mid, p.face - Math.PI / 2)
+    }
     return undefined
+  }
+  // 置いた後も、部屋の戸口と家具の前を行き来できるか。
+  private roomy(room: House['rooms'][number], b: Rect, base: number) {
+    const unit = 0.15,
+      w = Math.floor(room.w / unit),
+      d = Math.floor(room.d / unit),
+      open: boolean[] = [],
+      shut = [...this.taken.filter((t) => Math.abs(t.z - base) < 1), { ...b, z: base }]
+    for (let j = 0; j < d; j++)
+      for (let i = 0; i < w; i++) {
+        const x = room.x - room.w / 2 + (i + 0.5) * unit,
+          y = room.y - room.d / 2 + (j + 0.5) * unit
+        open.push(
+          Math.abs(x - room.x) < room.w / 2 - 0.25 &&
+            Math.abs(y - room.y) < room.d / 2 - 0.25 &&
+            shut.every((t) => apart(t, { x, y, w: 0.6, d: 0.6 }, 0)),
+        )
+      }
+    const total = open.filter(Boolean).length,
+      start = open.indexOf(true)
+    if (start < 0 || total * unit * unit < 0.35) return false
+    let reached = 0
+    const todo = [start]
+    open[start] = false
+    while (todo.length) {
+      const k = todo.pop()!,
+        i = k % w
+      reached++
+      for (const [to, ok] of [
+        [k + 1, i < w - 1],
+        [k - 1, i > 0],
+        [k + w, true],
+        [k - w, true],
+      ] as const)
+        if (ok && open[to]) {
+          open[to] = false
+          todo.push(to)
+        }
+    }
+    // 角に残る小さな隙間は数えない。
+    return total - reached < 8
   }
   // 建物から見た向き。
   private quarter = (n: Nook) => n.turn - this.house.item.turn
@@ -258,7 +357,12 @@ export class Furnisher {
         item,
       })
     const use = posts[name]
-    if (use) s.post(key, use[0], use[1], p, { turn: item.turn, ...when })
+    if (use)
+      s.post(key, use[0], use[1], p, {
+        turn: item.turn,
+        ...(use[0] === 'bed' ? { reach: 1.9 } : {}),
+        ...when,
+      })
     const tops = partOf(name).nooks?.filter((v) => v.use === 'top') ?? []
     const c = Math.cos(item.turn),
       q = Math.sin(item.turn)

@@ -208,12 +208,15 @@ void main(){
  ivec2 at=q*4+2;
  vec3 p=locate(vec2(at)+.5,front(depth,at));
  vec3 up=vec3(-projection.y*.819152,projection.x*.819152,.573576);
+ // 地面を描く範囲の外にも、同じ高さの地面が続くとみなして霞を掛ける。
+ if(front(depth,at)<-8000.)p+=up*((eye.z-6.-p.z)/up.z);
  float reach=clamp((10.-(p.z-eye.z))/.573576,0.,18.);
  float start=bayer[(q.x&3)+4*(q.y&3)]/16.,total=0.;
  if(haze.x>0.)for(int i=0;i<12;i++){
   vec3 w=p+up*reach*(float(i)+start)/12.;
   vec2 spot=((w.xy-sunAt.zw*w.z)*${mapScale}-sunAt.xy)/${mapSide}.+.5;
-  total+=(texture(sunDepth,spot).r+.3/${tallest}.<.5-w.z/${tallest}.?0.:1.)*exp(-max(w.z-eye.z,0.)*.16);
+  bool shaded=all(lessThan(abs(spot-.5),vec2(.498)))&&texture(sunDepth,spot).r+.3/${tallest}.<.5-w.z/${tallest}.;
+  total+=(shaded?0.:1.)*exp(-max(w.z-eye.z,0.)*.16);
  }
  sum+=sunColor*total*reach/12.*haze.x;
  for(int i=0;i<lampCount;i++){

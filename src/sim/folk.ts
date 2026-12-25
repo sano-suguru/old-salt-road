@@ -102,6 +102,15 @@ export function runFolk(g: Game) {
     const p = post(g, f, hour)
     if (!p) continue
     const near = dist(f, h) < 2.4 && Math.abs(f.z - h.z) < 1
+    if (near) apart(g, f)
+    // 近くに来た主人公には、しばらく足を止めて向き合う。
+    if (dist(f, h) > 4) f.heed = 0
+    else if (near && f.path && f.heed < 7 * rate) {
+      f.heed++
+      f.vx = f.vy = 0
+      f.facing = turnTo(f.facing, toward(f, h), 0.12)
+      continue
+    }
     if (Math.hypot(f.x - p.x, f.y - p.y) < 0.45 && Math.abs(f.z - p.z) < 1) {
       f.vx = f.vy = 0
       delete f.goal
@@ -114,6 +123,17 @@ export function runFolk(g: Game) {
       walk(g, f, p, 1.25)
     }
   }
+}
+// 主人公と重ならないように、住民の側が退く。
+function apart(g: Game, f: Folk) {
+  const h = g.state.hero,
+    d = dist(f, h),
+    gap = 0.85 - d
+  if (gap <= 0) return
+  const a = d > 0.01 ? toward(h, f) : f.facing
+  f.x += Math.cos(a) * gap * 0.25
+  f.y += Math.sin(a) * gap * 0.25
+  g.space.push(f, 0.26, 1.6)
 }
 const post = (g: Game, f: Folk, hour: number) => {
   const list = spotsOf(g, f.id, f.place)

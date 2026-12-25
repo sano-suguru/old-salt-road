@@ -192,6 +192,8 @@ export class Site {
   readonly survey: Survey
   readonly items: Item[] = []
   readonly houses: House[] = []
+  // 場所が足りず、部屋に置けなかった家具。
+  readonly unfit: string[] = []
   readonly doors: Door[] = []
   readonly stores: Store[] = []
   readonly seats: Seat[] = []

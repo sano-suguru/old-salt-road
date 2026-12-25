@@ -61,5 +61,29 @@ export function unreached(site: Site, flags: readonly string[], region?: string)
     if (d > Math.max(1.5, a.near ?? 0) || Math.abs(end!.z - a.z) > 1.4)
       lost.push(`${a.id} (${a.x.toFixed(1)}, ${a.y.toFixed(1)}) 残り ${d.toFixed(1)}`)
   }
-  return lost
+  return [...lost, ...sealed(site, space, region)]
+}
+
+// 周りの立てる所のどこからも、壁に遮られて手が届かない置き場と使う所を集める。
+function sealed(site: Site, space: Space, region?: string) {
+  const out: string[] = []
+  for (const a of [
+    ...site.stores.map((s) => ({ ...s, near: s.reach ?? 1.5 })),
+    ...site.posts.map((p) => ({ ...p, near: p.reach ?? 1.6 })),
+  ]) {
+    if (!site.shown(a) || (region && a.id.split('/')[1] !== region)) continue
+    let ok = false
+    for (let r = 0; r < a.near && !ok; r += 0.12)
+      for (let k = 0; k < 24 && !ok; k++) {
+        const x = a.x + Math.cos((k * Math.PI) / 12) * r,
+          y = a.y + Math.sin((k * Math.PI) / 12) * r,
+          z = space.stand(a.layer, x, y, a.z + 0.3)
+        ok =
+          Math.abs(z - a.z) < 1.5 &&
+          space.free(a.layer, x, y, z, 0.3) &&
+          space.touch({ layer: a.layer, x, y, z }, a)
+      }
+    if (!ok) out.push(`${a.id} 手が届かない`)
+  }
+  return out
 }

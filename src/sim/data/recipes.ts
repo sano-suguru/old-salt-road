@@ -10,6 +10,8 @@ export type Recipe = {
   loud?: number
   group: '手当て' | '灯り' | '食べ物' | '武器と防具' | '道具'
   how?: string
+  // 同じ物の別の作り方を見分ける添え書き。
+  with?: string
 }
 const r = (
   id: string,
@@ -30,6 +32,7 @@ export const recipes: readonly Recipe[] = [
       ['cloth', 1],
     ],
     80,
+    { with: '板' },
   ),
   r(
     'splintWood',
@@ -40,7 +43,7 @@ export const recipes: readonly Recipe[] = [
       ['cloth', 1],
     ],
     80,
-    { tools: ['knife', 'hatchet'] },
+    { tools: ['knife', 'hatchet'], with: '薪' },
   ),
   r(
     'salve',
@@ -75,6 +78,7 @@ export const recipes: readonly Recipe[] = [
       ['tallow', 1],
     ],
     70,
+    { with: '獣脂' },
   ),
   r(
     'torchBlood',
@@ -86,7 +90,7 @@ export const recipes: readonly Recipe[] = [
       ['bloodVial', 1],
     ],
     90,
-    { how: '神の血を染み込ませる' },
+    { how: '神の血を染み込ませる', with: '神の血' },
   ),
   r(
     'candle',
@@ -123,7 +127,7 @@ export const recipes: readonly Recipe[] = [
       ['waterskin', 1],
     ],
     220,
-    { at: 'hearth' },
+    { at: 'hearth', with: '肉と蕪' },
   ),
   r(
     'stewGreen',
@@ -135,7 +139,7 @@ export const recipes: readonly Recipe[] = [
       ['waterskin', 1],
     ],
     200,
-    { at: 'hearth' },
+    { at: 'hearth', with: 'キャベツ' },
   ),
   r(
     'stewMushroom',
@@ -146,7 +150,7 @@ export const recipes: readonly Recipe[] = [
       ['waterskin', 1],
     ],
     200,
-    { at: 'hearth' },
+    { at: 'hearth', with: '茸' },
   ),
   r(
     'bread',
@@ -180,7 +184,7 @@ export const recipes: readonly Recipe[] = [
       ['scrap', 1],
     ],
     160,
-    { tools: ['knife', 'hatchet'] },
+    { tools: ['knife', 'hatchet'], with: '鉄屑' },
   ),
   r(
     'arrowBone',
@@ -192,7 +196,7 @@ export const recipes: readonly Recipe[] = [
       ['whiteStone', 1],
     ],
     160,
-    { tools: ['knife', 'hatchet'] },
+    { tools: ['knife', 'hatchet'], with: '白石' },
   ),
   r(
     'bolt',
@@ -302,6 +306,7 @@ export const recipes: readonly Recipe[] = [
       ['meatRaw', 1],
     ],
     60,
+    { with: '肉' },
   ),
   r(
     'lureBlood',
@@ -312,6 +317,7 @@ export const recipes: readonly Recipe[] = [
       ['bloodVial', 1],
     ],
     60,
+    { with: '神の血' },
   ),
 ]
 export const recipeOf = (id: string) => recipes.find((v) => v.id === id)

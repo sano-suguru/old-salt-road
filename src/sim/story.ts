@@ -511,6 +511,27 @@ export function endingText(g: Game): string[] {
     out.push(`ここまでに、${state.hero.nth - 1}人が渡し場から来て、帰らなかった。`)
   return out
 }
+// 次の舟が着くまでに、桟橋にいた者は散っている。着いてすぐ襲われないようにする。
+function disperse(g: Game, at: Pos) {
+  const r = g.random('disperse')
+  for (const f of g.state.foes) {
+    if (f.dead !== undefined || f.layer !== at.layer || dist(f, at) > 40) continue
+    f.mind = 'idle'
+    f.aware = 0
+    for (const k of ['seen', 'target', 'goal', 'path', 'act'] as const) delete f[k]
+    if (dist(f.home, at) < 9)
+      for (let i = 0; i < 40; i++) {
+        const a = (r() - 0.5) * 2.2,
+          x = at.x + Math.cos(a) * (18 + r() * 14),
+          y = at.y + Math.sin(a) * (18 + r() * 14),
+          z = g.space.ground(at.layer, x, y)
+        if (g.space.water(at.layer, x, y) > z || !g.space.free(at.layer, x, y, z, 0.4)) continue
+        f.home = { layer: at.layer, x, y, z, turn: a }
+        break
+      }
+    Object.assign(f, { x: f.home.x, y: f.home.y, z: f.home.z, vx: 0, vy: 0 })
+  }
+}
 // 次の主人公。前の主人公の体と持ち物は、倒れた所に残る。
 export function succeed(g: Game, cls: ClassId, at: Pos & { turn: number }) {
   const { state } = g,
@@ -571,6 +592,7 @@ export function succeed(g: Game, cls: ClassId, at: Pos & { turn: number }) {
   state.hero = newHero(cls, at, old.nth + 1, state.time)
   state.shots = []
   state.followers = []
+  disperse(g, at)
   g.active = []
   state.beat.next = Math.max(state.beat.next, state.time)
   g.news.push({ kind: 'cut', long: 30 })
