@@ -61,5 +61,5 @@ export function foes(s: Site) {
       mood: 'fixed',
     })
   s.seat('float1', 'bloated', at(787.4, 548.4, 1, 4), { when: high })
-  s.seat('sunken', 'sunken', at(751, 561.4, 0.4), { when: high })
+  s.seat('sunken', 'sunken', at(755.2, 562.7, 2.4), { when: high })
 }

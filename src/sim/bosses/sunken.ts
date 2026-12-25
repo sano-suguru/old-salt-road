@@ -179,7 +179,7 @@ deeds['split'] = (g, f) => {
   f.hidden = true
   delete f.act
   f.vx = f.vy = 0
-  g.say('支える水をなくして、村が一人ずつに分かれた')
+  if (dist(f, g.state.hero) < 40) g.say('支える水をなくして、村が一人ずつに分かれた')
 }
 // 分かれている間の始末。全員を倒せば終わり、水が戻れば残りの者で集まり直す。
 export function regather(g: Game) {
