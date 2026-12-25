@@ -23,6 +23,7 @@ export function pin(g: Game, f: Foe, long: number) {
   f.form['free'] = g.tick + long * rate
   f.form['phase'] = 2
   delete f.form['charge']
+  delete f.form['ram']
   delete f.act
   delete f.path
   f.stagger = 0
@@ -39,6 +40,7 @@ export function lull(g: Game, f: Foe, long: number) {
   delete f.target
   delete f.path
   delete f.form['charge']
+  delete f.form['ram']
   mood(g, f, 'idle')
 }
 function stride(g: Game, f: Foe) {
@@ -76,7 +78,7 @@ export function blind(g: Game, f: Foe, d: FoeDef, v: View) {
     return
   }
   delete f.form['lull']
-  if (f.form['charge']) {
+  if (f.form['ram']) {
     ram(g, f, d)
     return
   }
@@ -152,7 +154,7 @@ function hunt(g: Game, f: Foe, d: FoeDef, v: View) {
     halt(f)
     if (face(f, d, to, 1.6) > 0.3) return
     f.cool['ram'] = g.tick + (second ? 5.5 : 8) * rate
-    f.form['charge'] = g.tick + 34 + Math.round((near / d.fast + 0.7) * rate)
+    f.form['ram'] = g.tick + 34 + Math.round((near / d.fast + 0.7) * rate)
     f.form['struck'] = 0
     f.act = { name: 'charge', t: 0, beat: [30, 3, 1], struck: [] }
     g.sound('roar', f, 0, { who: f.kind, far: 60 })
@@ -172,9 +174,17 @@ function hunt(g: Game, f: Foe, d: FoeDef, v: View) {
 function ram(g: Game, f: Foe, d: FoeDef) {
   const h = g.state.hero,
     to = f.seen ?? h
-  if (g.tick > f.form['charge']!) {
+  if (g.tick > f.form['ram']!) {
+    delete f.form['ram']
     delete f.form['charge']
     halt(f)
+    return
+  }
+  // 勢いが付いてから壁に当たると、しばらく動けない。
+  if (Math.hypot(f.vx, f.vy) > 2.8) f.form['charge'] = 1
+  else if (f.form['charge']) {
+    delete f.form['charge']
+    delete f.form['ram']
     return
   }
   const passed = Math.abs(wrap(toward(f, to) - f.facing)) > 1.1
