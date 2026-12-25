@@ -187,7 +187,13 @@ export class Ground {
     this.span[at * 2] = lo
     this.span[at * 2 + 1] = hi + p.tall
     this.seats[at] = k
-    this.onplot(i * plot, j * plot, lo, hi + p.tall)
+    // 描く網はいちばん高い壁に合わせて持ち上がる。後から届いた区画も、その高さまで描き直す。
+    this.onplot(
+      i * plot,
+      j * plot,
+      lo,
+      hi + this.seats.reduce((m, s, n) => (s ? Math.max(m, this.tall[n]!) : m), 0),
+    )
   }
   private each(f: (x: number, y: number, at: number) => void) {
     this.seats.forEach((k, at) => {

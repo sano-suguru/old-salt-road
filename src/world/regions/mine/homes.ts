@@ -1,7 +1,9 @@
+import { key } from '../../../sim/data/items.ts'
 import { furnish } from '../../lay/inside.ts'
 import type { Site } from '../../site.ts'
 
 const quarter = Math.PI / 2
+key('powderKey', '火薬庫の鍵', '監督の机に入っていた鍵。油と煤が、溝に詰まっている。')
 // 坑夫の寝棟、監督の小屋、炊事の小屋、選鉱小屋、火薬庫。
 export function homes(s: Site) {
   const barracks = s.house('barracks', '坑夫の寝棟', 976, 499, { lit: true })
@@ -82,7 +84,10 @@ export function homes(s: Site) {
       ['sacks', { called: '' }],
     ],
     寝室: [
-      ['desk', { called: '監督の机', fixed: ['coin*18'], note: 'overseer', top: ['candle'] }],
+      [
+        'desk',
+        { called: '監督の机', fixed: ['coin*18', 'powderKey'], note: 'overseer', top: ['candle'] },
+      ],
       ['bed', {}],
       ['chest', { called: '鍵の掛かった長持ち', lock: '-', fixed: ['greatHammer', 'coin*26'] }],
       'rug',
@@ -100,7 +105,7 @@ export function homes(s: Site) {
   const cook = s.house('shedA', '炊事の小屋', 981, 527, { turn: Math.PI })
   furnish(s, 'cook', cook, {
     土間: [
-      'hearth',
+      ['hearth', { lit: true }],
       ['cupboard', { fixed: ['bread', 'cheese', 'meatDried'] }],
       ['table', { called: '', top: ['stew', 'pots'] }],
       ['barrel', { called: '塩漬けの樽', table: 'larder' }],
@@ -119,6 +124,7 @@ export function homes(s: Site) {
   furnish(s, 'sort', sort, {
     選り分けた石の置き場: [
       ['crate', { called: '白い石の箱', fixed: ['whiteStone*2', 'stone*3'] }],
+      ['candles', { lit: true }],
       ['crate', { called: '赤い石の箱', fixed: ['bloodVial', 'stone*2'] }],
       ['sacks', { called: '' }],
     ],
@@ -154,7 +160,7 @@ export function homes(s: Site) {
   // 火薬庫。作業場から離し、戸を北へ向ける。
   const powder = s.house('powderHouse', '火薬庫', 1006, 537, {
     turn: -quarter,
-    doors: { 0: { lock: '-' } },
+    doors: { 0: { lock: 'powderKey' } },
   })
   furnish(s, 'powder', powder, {
     火薬倉: [
@@ -163,7 +169,7 @@ export function homes(s: Site) {
     ],
   })
   s.post('powder', 'sign', '火薬庫の戸', s.at(1006, 534.2), {
-    text: '「坑内で火を使うな。壁が縮む」と赤く書いてある。',
+    text: '「坑内で火を使うな。壁が縮む」と赤く書いてある。下に小さく「鍵は監督」とある。',
     reach: 1.8,
   })
 }
