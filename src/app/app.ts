@@ -388,7 +388,7 @@ export class App {
     this.screens.clear()
     this.mode = 'classes'
     this.cover.className = 'cover'
-    this.veil.className = 'veil on quick'
+    this.veil.className = 'veil on brisk'
     this.started = 0
     this.hud.root.style.display = 'none'
     const draw = () =>
@@ -431,7 +431,7 @@ export class App {
   private async enter(state: State, fresh: boolean) {
     this.screens.clear()
     this.mode = 'loading'
-    this.veil.className = 'veil on quick'
+    this.veil.className = 'veil on brisk'
     this.cover.className = 'cover'
     this.wait = 0
     // 暗くなってから、世界を組み立てる。
