@@ -67,11 +67,18 @@ export async function halted(page: Page) {
   await page.waitForTimeout(400)
   expect((await hero(page)).tick).toBe(old)
 }
+// 描画が遅い端末では世界も遅く進むので、待つ長さは tick で数える。
+export async function pass(page: Page, ticks: number) {
+  const { tick } = await hero(page)
+  await page.waitForFunction((t) => window.app.play!.game.state.tick >= t, tick + ticks, {
+    timeout: 60000,
+  })
+}
 // 決めたキーを押し続けて、歩いた距離を返す。
-export async function walk(page: Page, key: string, ms = 900) {
+export async function walk(page: Page, key: string, ticks = 27) {
   const old = await hero(page)
   await page.keyboard.down(key)
-  await page.waitForTimeout(ms)
+  await pass(page, ticks)
   await page.keyboard.up(key)
   const now = await hero(page)
   return Math.hypot(now.x - old.x, now.y - old.y)
