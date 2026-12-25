@@ -243,22 +243,22 @@ test('近くで打ち続けると血管が破れる。離れれば当たらず�
 
 test('跳ね橋を下ろすと、門が荷車の通れる近道になる', () => {
   const g = castle(1190, 200)
+  // 橋の上だけを通った時の、いちばん低かった高さも返す。
   const cross = () => {
     move(g, 1192.4, 221)
-    run(
-      g,
-      12 * rate,
-      () => (heal(g), { my: -1 }),
-      () => g.state.hero.y < 203,
-    )
-    return g.state.hero.y
+    let low = 99
+    const north = () => (heal(g), (low = Math.min(low, g.state.hero.z)), { my: -1 })
+    run(g, 12 * rate, north, () => g.state.hero.y < 203)
+    return { y: g.state.hero.y, low }
   }
-  expect(cross()).toBeGreaterThan(209)
+  expect(cross().y).toBeGreaterThan(209)
   const post = g.site.posts.find((p) => p.id.endsWith('fortress/winch'))!
   Object.assign(g.state.hero, { layer: 0, x: post.x, y: post.y, z: post.z })
   use(g, 'deed', post.id)
   expect(g.flag('fortressBridge')).toBe(1)
-  expect(cross()).toBeLessThan(204)
+  const { y, low } = cross()
+  expect(y).toBeLessThan(204)
+  expect(low).toBeGreaterThan(floor - 0.4)
 }, 60000)
 
 test('夜の角笛で、眠っていた番が中庭へ出てくる', () => {

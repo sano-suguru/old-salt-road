@@ -1,12 +1,14 @@
 import { grove, things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
 import { drain } from './below.ts'
-import { gate, quarter } from './land.ts'
+import { floor, gate, quarter } from './land.ts'
 
 // 城の外。堀の岸、跳ね橋、崩れた西の壁へ上る踏み跡。
 export function bank(s: Site) {
-  s.put('drawbridgeUp', gate.x, gate.y + 6.2, { when: '!fortressBridge' })
-  s.put('drawbridge', gate.x, gate.y + 6.2, { when: 'fortressBridge' })
+  // 堀の上に渡すので、底からではなく門の床の高さに合わせる。
+  const up = floor - 0.1 - s.ground(gate.x, gate.y + 6.2, 0)
+  s.put('drawbridgeUp', gate.x, gate.y + 6.2, { up, when: '!fortressBridge' })
+  s.put('drawbridge', gate.x, gate.y + 6.2, { up, when: 'fortressBridge' })
   s.put('portcullis', gate.x, gate.y + 1.9, { when: '!fortressBridge' })
   things(s, [
     ['boneArch', 1192.4, 223.4, 0, { lit: true }],

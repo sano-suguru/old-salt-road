@@ -254,7 +254,7 @@ export class Scene {
         y,
         z: z + 3.2,
         hue: [0.82 + red * 0.5, 0.98 - red * 0.42, 1.2 - red * 0.75],
-        power: power * (2.3 + 0.5 * day),
+        power: power * (2.3 - 0.4 * day),
         reach: beam.far,
         low: z - 3.4,
         high: z + 4.4,
