@@ -39,7 +39,7 @@ function bell(g: Game) {
   g.set('mineBell', 0)
   const p = g.site.posts.find((o) => o.id.endsWith('mine/bell'))
   if (!p) return
-  g.sound('bell', p, 34, { stuff: 'metal' })
+  g.sound('bell', p, 90, { stuff: 'metal' })
   if (g.once('mineBellSaid')) g.say('作業場の死者が、交代の鐘へ顔を向けた')
 }
 // 三枚目の橋板。急いで渡ると割れ、しゃがんで渡れば持つ。

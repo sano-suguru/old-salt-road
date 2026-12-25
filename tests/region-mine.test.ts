@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { marz, pin } from '../src/sim/bosses/blind.ts'
 import type { Game } from '../src/sim/game.ts'
+import { offers } from '../src/sim/offers.ts'
 import { rate } from '../src/sim/state.ts'
 import { strokes } from '../src/sim/story.ts'
 import { props } from '../src/world/regions/mine/deep.ts'
@@ -123,7 +124,12 @@ test('暗い坑道で走れば、巨人に見つかる', () => {
 const cross = (crouch: boolean) => {
   const g = mine('mine-upper', 1015, 461)
   move(g, 'mine-upper', 1004, 461.1)
-  run(g, 24 * rate, () => (heal(g), { mx: 1, crouch, run: !crouch }), () => g.state.hero.x > 1023.4 || !!g.flag('mineFall'))
+  run(
+    g,
+    24 * rate,
+    () => (heal(g), { mx: 1, crouch, run: !crouch }),
+    () => g.state.hero.x > 1023.4 || !!g.flag('mineFall'),
+  )
   return g
 }
 test('三枚目の橋は、急いで渡ると落ち、しゃがんで渡れば持つ', () => {
@@ -236,3 +242,40 @@ test('坑夫の札は、昇降機も汲み上げ機も直さずに四枚集ま�
   )
   expect(tags.length).toBeGreaterThanOrEqual(4)
 })
+
+test('交代の鐘を鳴らすと、作業場の死者が鐘へ集まる', () => {
+  const g = village()
+  Object.assign(g.state.hero, { ...g.site.at(1008.8, 504.4) })
+  g.active = []
+  run(g, 2)
+  const bell = g.site.posts.find((p) => p.id.endsWith('mine/bell'))!
+  const near = () =>
+    g.state.foes.filter((f) => !f.layer && Math.hypot(f.x - bell.x, f.y - bell.y) < 9).length
+  const before = near()
+  use(g, 'deed', bell.id)
+  Object.assign(g.state.hero, { ...g.site.at(1022, 524) })
+  run(g, 20 * rate, () => (heal(g), { crouch: true }))
+  expect(near()).toBeGreaterThan(before + 3)
+}, 60000)
+
+test('監督の机の鍵で火薬庫が開き、巻き上げ機を直すと昇降機で底へ下りられる', () => {
+  const g = village()
+  const door = g.site.doors.find((d) => d.lock === 'powderKey')!
+  Object.assign(g.state.hero, { ...g.site.at(door.x, door.y - 0.8) })
+  g.active = []
+  carry(g)
+  expect(offers(g).some((o) => o.act === 'unlock' && o.target === door.id)).toBe(false)
+  const desk = g.site.stores.find((s) => s.name === '監督の机')!
+  expect(desk.fixed).toContain('powderKey')
+  carry(g, 'powderKey')
+  use(g, 'unlock', door.id)
+  expect(offers(g).some((o) => o.act === 'door' && o.target === door.id)).toBe(true)
+  const lift = g.site.passages.find((p) => p.id.endsWith('mine/lift'))!
+  Object.assign(g.state.hero, { ...g.site.at(1021, 499.4) })
+  expect(offers(g).some((o) => o.act === 'pass' && o.target === lift.id)).toBe(false)
+  carry(g, 'hammer', 'rope*2', 'scrap')
+  use(g, 'deed', id(g, 'lift'))
+  use(g, 'pass', lift.id)
+  run(g, 3 * rate)
+  expect(g.state.hero.layer).toBe(layer(g, 'mine-deep'))
+}, 60000)

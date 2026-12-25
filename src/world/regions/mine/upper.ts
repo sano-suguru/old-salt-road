@@ -370,8 +370,8 @@ function incline(s: Site) {
     ['propFrame', 1029.6, 481.2, quarter + 0.4],
     ['propFrame', 1016, 485.2, quarter + 0.2],
     ['bloodVein', 1037.6, 475.4, 2.2],
-    ['bloodSpring', 1034.8, 480.4, 0.8],
-    ['fleshMound', 1032.6, 478.6, 0.8],
+    ['bloodSpring', 1035.4, 481, 0.8],
+    ['fleshMound', 1032, 478.5, 0.8],
     ['tendon', 1025.4, 483.6, 2.6],
     ['skinDrape', 1020.4, 482.6, 0.2],
     // 倒れた者のそばだけ、まだ蝋燭が残っている。
