@@ -98,7 +98,7 @@ function homes(s: Site) {
     煮炊きの部屋: [
       ['stove', {}],
       ['cupboard', { called: '門番の食器棚' }],
-      ['sacks', { called: '干し物の袋', fixed: ['meatDried*2', 'mushroom*2'] }],
+      ['basket', { called: '干し物の籠', fixed: ['meatDried*2', 'mushroom*2'] }],
       ['stainC', {}],
     ],
     寝床と見張り窓: [
@@ -118,7 +118,8 @@ function homes(s: Site) {
   const cord = s.house('hangC', '木こりの家', 1320 + half + 4.35, 386, { z: low, lit: true })
   furnish(s, 'cord', cord, {
     縄を綯う部屋: [
-      ['workbench', { called: '縄綯いの台', fixed: ['rope*2', 'knife'] }],
+      ['chest', { called: '縄綯いの道具箱', fixed: ['rope*2', 'knife'] }],
+      ['straw', { at: [-1.85, 0.4] }],
       ['ropeCoil', {}],
       ['lanternHook', { lit: true }],
     ],
@@ -135,7 +136,6 @@ function homes(s: Site) {
       ],
       ['chair', {}],
       ['chair', {}],
-      ['bed', {}],
       ['shelf', { called: '木こりの棚', fixed: ['saw', 'nails*6'] }],
     ],
   })
@@ -149,12 +149,19 @@ function homes(s: Site) {
       ['cradle', {}],
       ['desk', { called: '子守の机', note: 'voice', top: ['candle', 'cloth'], lit: true }],
       ['chair', {}],
-      ['cupboard', { called: '食器棚' }],
+      ['basket', { called: '繕い物の籠', fixed: ['cloth*2', 'leather'] }],
     ],
     二人の寝床: [
-      ['bed', {}],
-      ['chest', { called: '女の長持ち', fixed: ['bandage*2', 'cloth', 'herb*2'] }],
-      ['mirror', {}],
+      ['straw', { at: [1.62, -0.62] }],
+      [
+        'chest',
+        {
+          at: [1.6, 1.5],
+          turn: Math.PI,
+          called: '女の長持ち',
+          fixed: ['bandage*2', 'cloth', 'herb*2'],
+        },
+      ],
     ],
   })
   const [parlour] = nurse.rooms
@@ -175,8 +182,8 @@ function homes(s: Site) {
   })
   furnish(s, 'left', left, {
     捨てられた部屋: [
-      ['wardrobe', { called: '傾いた衣装棚', fixed: ['coat', 'cloth'] }],
-      ['chairBroken', {}],
+      // 床が傾いているので、場所を決めて置く。
+      ['chest', { at: [0, -1.4], called: '開いたままの長持ち', fixed: ['coat', 'cloth'] }],
       ['stainD', {}],
     ],
   })

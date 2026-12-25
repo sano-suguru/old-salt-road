@@ -40,7 +40,7 @@ function lodge(s: Site) {
       ['chest', { called: '猟師の長持ち', fixed: ['firepot', 'tallow*2', 'bandage'] }],
     ],
     毛皮の部屋: [
-      ['workbench', { called: '皮なめしの台', fixed: ['leather*3', 'knife'] }],
+      ['crate', { called: '皮を詰めた箱', fixed: ['leather*3', 'knife'] }],
       ['shelf', { called: '罠の棚', fixed: ['snare*2', 'lure*2'] }],
       ['barrel', { called: '塩漬けの樽', fixed: ['meatDried*3'] }],
     ],

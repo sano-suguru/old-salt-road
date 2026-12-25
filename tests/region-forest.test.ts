@@ -341,7 +341,7 @@ describe('配置', () => {
       )
       expect(lost, flags.join()).toEqual([])
     }
-    expect(g.site.unfit.filter((s) => s.includes('forest'))).toEqual([])
+    expect(g.site.unfit).toEqual([])
   })
   it('仕様表の敵が揃い、書き置きの本文がある', () => {
     const g = forest(1306, 380)
