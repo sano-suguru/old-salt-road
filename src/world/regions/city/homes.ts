@@ -448,6 +448,7 @@ function south(s: Site) {
       ['shelf', { fixed: ['rope*2'] }],
     ],
     台所: ['hearth', ['basket', {}]],
+    居間: [['tableRound', { middle: true, called: '' }], 'stool', 'painting'],
     寝室: ['bed', ['chest', { fixed: ['tallow*2', 'cloth*2'] }]],
   })
   s.post(
