@@ -105,7 +105,7 @@ export type Seat = Pos & {
   when?: string
   drops?: readonly string[]
   // 眠る、潜む、死体に紛れるなどの初めの様子。
-  mood?: 'asleep' | 'hidden' | 'corpse' | 'fixed'
+  mood?: 'asleep' | 'hidden' | 'corpse' | 'fixed' | 'ceiling'
   // 同じ名の者が列を組む。
   band?: string
   look?: string

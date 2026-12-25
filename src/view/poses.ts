@@ -38,6 +38,7 @@ const held = (s: Stack | undefined, o: Partial<Held> = {}): Held | undefined => 
   return { item, ...(d.light ? { lit: s.loaded !== false && (s.wear ?? 1) > 0 } : {}), ...o }
 }
 // 時間のかかる行動の姿。終わりの決まらない動きとして渡す。
+// 手元の作業と同じ姿で見せる動作。
 const tasks: Record<string, [string, number?]> = {
   drive: ['drive'],
   drink: ['drink'],

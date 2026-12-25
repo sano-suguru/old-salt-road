@@ -141,6 +141,23 @@ export class Effects {
         },
       )
   }
+  crumbs(p: { layer: number; x: number; y: number; z: number }, n: number) {
+    for (let i = 0; i < n; i++)
+      this.add(
+        i % 3 ? 'dot' : 'dust',
+        { ...p, x: p.x + this.spread(0.4), y: p.y + this.spread(0.4) },
+        {
+          vx: this.spread(0.1),
+          vy: this.spread(0.1),
+          vz: -this.r() * 0.4,
+          fall: i % 3 ? 5 : 0.8,
+          life: 0.9 + this.r() * 0.5,
+          floor: p.z - 3,
+          tint: [0.62, 0.54, 0.42],
+          alpha: 0.7,
+        },
+      )
+  }
   splash(p: { layer: number; x: number; y: number; z: number }, n: number) {
     this.add('ring', p, { life: 0.7, alpha: 0.5, tint: [0.6, 0.7, 0.8] })
     for (let i = 0; i < n; i++)
@@ -188,6 +205,11 @@ export class Effects {
           else if (heavy) this.dust(p, 5, 0.4)
           break
         }
+        case 'crawl':
+        case 'hush':
+          // 天井を這う者は、梁の埃をこぼす。
+          if (c.stuff === 'ceiling') this.crumbs(p, c.name === 'hush' ? 16 : 6)
+          break
         case 'splash':
           this.splash(p, 9)
           break

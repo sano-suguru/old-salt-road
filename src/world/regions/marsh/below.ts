@@ -162,7 +162,7 @@ export function below(s: Site) {
       s.seat('vault/leech2', 'leech', s.at(773.6, 554.4))
       s.seat('vault/leech3', 'leech', s.at(785, 561.8))
       s.seat('vault/bowel', 'bowel', s.at(766, 566.6))
-      s.seat('crawler', 'crawler', s.at(778, 557.6), { mood: 'hidden' })
+      s.seat('crawler', 'crawler', s.at(778, 557.6), { mood: 'ceiling' })
       s.seat('ghost', 'drowned', { ...s.at(752.4, 536.4), turn: -quarter }, { routine: 'pray' })
       s.seat('rat1', 'rat', s.at(722, 562.6))
       s.seat('rat2', 'rat', s.at(719.4, 562.8))

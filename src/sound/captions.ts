@@ -287,6 +287,7 @@ const own = new Set<CueName>([
 const struck: Record<string, Partial<Record<CueName, string>>> = {
   glass: { pound: '窓を叩く音', crash: '窓の破れる音' },
   metal: { pound: '鉄の戸を叩く音' },
+  ceiling: { crawl: '天井を引っ掻く音' },
   stone: { crack: '石にひびの走る音', pound: '石壁を打つ音' },
 }
 
@@ -300,7 +301,9 @@ export function describe(cue: Cue, floor = 0): string | undefined {
   const text =
     cue.stuff === 'mimic'
       ? voiced.mimic![name]
-      : ((who ? voiced[who]?.[name] : undefined) ?? struck[cue.stuff ?? '']?.[name])
+      : cue.stuff === 'ceiling'
+        ? struck['ceiling']![name]
+        : ((who ? voiced[who]?.[name] : undefined) ?? struck[cue.stuff ?? '']?.[name])
   const said = text ?? sounds[name]
   if (!said) return undefined
   if (floor > 0) return '上の階の' + said

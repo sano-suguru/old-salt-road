@@ -156,7 +156,7 @@ function jail(s: Site) {
     '牢#2': ['bucket', ['sack', { called: '囚人の持ち物', fixed: ['coin*5', 'cloth'] }]],
     '牢#3': [['bones', { called: '' }]],
   })
-  s.seat('jail/cell', 'crawler', { ...inside(h.rooms[1]!, 0, 0.5), turn: 1 }, {})
+  s.seat('jail/cell', 'crawler', { ...inside(h.rooms[1]!, 0, 0.5), turn: 1 }, { mood: 'ceiling' })
   s.seat('jail/hand', 'hand', inside(h.rooms[3]!, 0, 0.4))
   s.seat(
     'jail/keeper',

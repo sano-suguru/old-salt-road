@@ -56,7 +56,10 @@ export function crawler(out: Volumes, s: Subject, seconds: number, m: Puppet): D
     pose = ease(m, pose)
   }
   const dress = worn(garb.hues[variant]!, s)
-  const root = frame(s.x, s.y, s.z, m.angle, 0, 0, size)
+  // 天井に張り付く間は上下が逆で、落ちる間に体を返す。
+  const up = dead ? 0 : (s.aloft ?? 0),
+    over = !up ? 0 : s.form?.['up'] === 1 ? 1 : smooth(clamp(up / 1.4))
+  const root = frame(s.x, s.y, s.z + up, m.angle, 0, over * Math.PI, size)
   const lost = [...legless, ...(s.lost ?? [])]
   const p = assemble(out, fleshed(body, trade, variant), dress, root, pose, m.bobs, m.dt, lost)
   cutOff(out, p, dress)

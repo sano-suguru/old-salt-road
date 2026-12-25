@@ -55,7 +55,7 @@ export function locate(h: Hearing, cue: Cue, reach: Reach = 'world'): Spot {
   // すぐ足元の音は、向きを付けずに中央で鳴らす。
   const spread = flat / (flat + 1.1)
   const covered = h.indoors || h.under || (cue.muffle ?? 0) > 0.25
-  const floor = covered && Math.abs(dz) > storey ? Math.sign(dz) : 0
+  const floor = covered && cue.stuff !== 'ceiling' && Math.abs(dz) > storey ? Math.sign(dz) : 0
   const muffle = clamp((cue.muffle ?? 0) + (floor ? 0.35 : 0))
   // 遠いほど高い音から失われる。壁は低い音だけを通す。
   const airy = 17000 / (1 + far / 26)

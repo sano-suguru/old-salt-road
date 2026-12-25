@@ -2,6 +2,7 @@ import { dist, least, toward } from '../../core/math.ts'
 import { trait } from '../../core/rng.ts'
 import type { Pos } from '../../world/site.ts'
 import type { FoeDef } from '../data/foes.ts'
+import { itemOf } from '../data/items.ts'
 import type { Game } from '../game.ts'
 import { isNight, rate, type Foe, type Mind } from '../state.ts'
 import { deeds, start, tryBlow } from './blow.ts'
@@ -93,6 +94,16 @@ export function daily(g: Game, f: Foe, d: FoeDef) {
   halt(f)
   face(f, d, { x: f.x + Math.cos(f.home.turn), y: f.y + Math.sin(f.home.turn) }, 0.5)
 }
+// 地面に置かれた火は、集まった者に踏み消されることがある。
+function stamp(g: Game, f: Foe) {
+  const o = g.state.drops.find(
+    (p) => p.lit && !!itemOf(p.stack.id).light && p.layer === f.layer && dist(p, f) < 1.1,
+  )
+  if (!o || g.random('stamp')() > 0.22) return
+  o.lit = false
+  f.act = { name: 'push', t: 0, beat: [8, 3, 10], struck: ['#door'] }
+  g.sound('douse', o, 9, { by: f.id })
+}
 // 夜は、灯りと音のある所へ少しずつ寄っていく。
 export function prowl(g: Game, f: Foe, d: FoeDef) {
   mood(g, f, 'wander')
@@ -121,6 +132,7 @@ export function prowl(g: Game, f: Foe, d: FoeDef) {
     f.plan = 0
     f.form['roam'] = g.tick + 24 * rate
   }
+  if ((g.tick + f.seed) % 20 === 0) stamp(g, f)
   const goal = f.goal
   go(g, f, d, { ...goal }, { speed: lurch(g, f, d.walk * (f.form['pace'] ?? 1)), stop: 1 })
 }

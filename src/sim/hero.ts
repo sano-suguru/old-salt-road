@@ -20,6 +20,7 @@ export const deedTicks = {
   dodge: [2, 8, 7],
   throw: [9, 2, 9],
   cast: [10, 5, 15],
+  coat: [16, 6, 12],
 } as const
 export function act(
   h: Hero,
@@ -478,6 +479,17 @@ export function slide(g: Game, h: Hero) {
     }
   }
 }
+const shards = (g: Game, h: Hero) => {
+  for (const it of g.site.itemsNear(h.layer, h.x - 1, h.y - 1, h.x + 1, h.y + 1, new Set()))
+    if (
+      it.part === 'potShards' &&
+      g.space.alive({ item: it.id, when: it.when }) &&
+      Math.hypot(it.x - h.x, it.y - h.y) < 0.7 &&
+      Math.abs(it.z - h.z) < 0.5
+    )
+      return true
+  return false
+}
 function steps(
   g: Game,
   h: Hero,
@@ -503,6 +515,8 @@ function steps(
     (deep > 0.15 ? 1.5 : 1) *
     (load(h) > 0.8 ? 1.2 : 1)
   g.sound(deep > 0.15 ? 'splash' : 'step', h, loud, { by: 'hero', stuff: foot.stuff, who: h.cls })
+  // 割れた陶器は、急いで踏むと響く。
+  if (!h.crouch && shards(g, h)) g.sound('pot', h, h.running ? 17 : 9, { by: 'hero' })
   if (worn > 1.2) g.sound('mail', h, 0, { by: 'hero' })
   if (foot.mark > 0.5 && s.print++ % 2) mark(g, 'step', { ...h, z: h.z }, 0.12)
 }

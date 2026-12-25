@@ -26,7 +26,7 @@ import { Carver } from '../view/carver.ts'
 import { Parade } from '../view/parade.ts'
 import { Scene } from '../view/scene.ts'
 import { Vista } from '../view/vista.ts'
-import { build } from '../world/build.ts'
+import { build, found } from '../world/build.ts'
 import { landing, type Site } from '../world/site.ts'
 import { Space } from '../world/space.ts'
 import { Controls } from './controls.ts'
@@ -436,7 +436,18 @@ export class App {
     this.wait = 0
     // 暗くなってから、世界を組み立てる。
     await new Promise((ok) => setTimeout(ok, 260))
-    const site = fresh || state.seed !== this.site.seed ? build(state.seed) : this.site
+    let site: Site
+    try {
+      if (fresh) {
+        site = found(state.seed)
+        state.seed = site.seed
+      } else site = state.seed === this.site.seed ? this.site : build(state.seed)
+    } catch (e) {
+      // 記録には触れず、題名へ戻る。
+      this.title()
+      this.tell('世界を作れない', this.why(e))
+      return
+    }
     const start = landing(site)
     if (fresh)
       Object.assign(state.hero, {

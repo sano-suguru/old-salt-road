@@ -28,6 +28,7 @@ export function exposure(g: Game) {
   if (h.speed < 0.2) v *= 0.85
   else if (h.running) v *= 1.2
   if (h.cls === 'hunter' && h.crouch) v *= 0.85
+  if (h.right?.coat) v = Math.max(v, 0.5)
   if (h.hidden) v *= 0.05
   const { weather } = g.state
   if (!h.layer && weather.kind === 'fog') v *= 0.6
@@ -69,6 +70,10 @@ export function sense(g: Game, f: Foe, d: FoeDef): View {
       body = { x: h.x, y: h.y, z: h.z + (h.crouch ? 0.75 : 1.35) }
     const chasing = f.mind === 'chase'
     let range = d.sight * g.shown * (chasing ? 1.5 : 1)
+    // 塀や屋根の上に立つ姿は、空を背にして目に付く。
+    const above = h.z - f.z - 1.6
+    if (above > 0 && !h.crouch && !h.layer && !g.site.room(h))
+      range *= 1 + Math.min(0.5, above * 0.12)
     if (dull) range = Math.min(range, 2.6)
     if (blended(g) && isDead(f.kind) && !chasing) range *= 0.12
     // 神の血の匂いは、死者を振り向かせる。
@@ -77,6 +82,7 @@ export function sense(g: Game, f: Foe, d: FoeDef): View {
       (stage * 0.16 +
         (h.cls === 'robber' ? 0.14 : 0) +
         Math.min(0.5, bleeding(h) * 0.5) +
+        (h.right?.coat ? 0.4 : 0) +
         (h.soaked > g.state.time ? 1.6 : 0)) *
       (dull ? 0.35 : 1)
     // 空から見下ろす者は、輪を描いていても獲物から目を離さない。

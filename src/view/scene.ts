@@ -162,10 +162,11 @@ export class Scene {
     const d = foeOf(f.kind)
     if (f.hidden) return false
     const away = Math.hypot(p.x - eye.x, p.y - eye.y)
-    const up = p.z + p.aloft
     // 違う階にいる者は見せない。
     const here = g.site.room({ ...eye, z: eye.z + 0.2 }),
       there = g.site.room({ layer: p.layer, x: p.x, y: p.y, z: p.z + 0.2 })
+    // 天井に張り付いた者は、同じ部屋の床と一緒に見える。
+    const up = p.z + (there ? 0 : p.aloft)
     if (here && there && here.house === there.house && Math.abs(here.z - there.z) > 1.2)
       return false
     if (!here && there && there.z > eye.z + 1.6) return false

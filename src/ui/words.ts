@@ -71,6 +71,7 @@ export function stackWords(s: Stack, time: number): string[] {
   if ((d.weapon || d.shield || d.wear || d.light) && s.wear !== undefined)
     out.push(wearWord(s.id, s.wear))
   if (s.blood) out.push('神の血で燃える')
+  if (s.coat) out.push(s.coat > 5 ? '刃に神の血を塗ってある' : '刃の神の血が乾きかけている')
   if (d.weapon?.shot?.reload) out.push(s.loaded ? 'つがえてある' : '')
   out.push(weightWord(d.weight * s.n))
   return out.filter(Boolean)

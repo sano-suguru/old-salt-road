@@ -2,7 +2,7 @@ import { keysOf } from '../core/keys.ts'
 import { clamp, dist, toward, wrap } from '../core/math.ts'
 import { dry } from '../world/land.ts'
 import type { Box, Deck, Pos } from '../world/site.ts'
-import { count, give, has, stackOf, take } from './bag.ts'
+import { count, drop, give, has, stackOf, take } from './bag.ts'
 import type { Game } from './game.ts'
 import { ahead } from './game.ts'
 import type { Input } from './input.ts'
@@ -542,6 +542,7 @@ export function runWorks(g: Game, i: Input, hours: number) {
     }
   }
   if (state.tick % 60 === 0) snares(g, hours * 60)
+  trip(g)
   // 壊れた物を途中で除くので、写しを回す。
   for (const b of state.built.slice()) {
     if (b.kind === 'spikes')
@@ -581,6 +582,36 @@ export function runWorks(g: Game, i: Input, hours: number) {
           hurtFoe(g, f, { harm: 40, how: 'crush', weight: 90, from: 0, by: '' })
       harmBuilt(g, b, 9999)
     }
+  }
+}
+// 輪に足を入れた死者は倒れる。罠は外れて、その場に残る。
+function trip(g: Game) {
+  const { snares: set } = g.state
+  for (let i = set.length - 1; i >= 0; i--) {
+    const s = set[i]!
+    if (s.caught) continue
+    const f = g.active.find(
+      (o) =>
+        o.dead === undefined &&
+        o.layer === s.layer &&
+        foeOf(o.kind).size === 'human' &&
+        !o.aloft &&
+        !o.form['hidden'] &&
+        o.stagger <= 0 &&
+        Math.abs(o.z - s.z) < 0.8 &&
+        Math.hypot(o.vx, o.vy) > 0.3 &&
+        dist(o, s) < 0.5,
+    )
+    if (!f) continue
+    set.splice(i, 1)
+    drop(g, stackOf('snare'), s)
+    f.stagger = 110
+    f.vx = f.vy = 0
+    f.running = false
+    f.form['fallen'] = 1
+    delete f.act
+    g.sound('latch', s, 9, { by: '' })
+    g.sound('fall', f, 13, { by: f.id, stuff: 'flesh' })
   }
 }
 function snares(g: Game, hours: number) {

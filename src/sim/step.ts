@@ -14,6 +14,7 @@ import { runFrail } from './frail.ts'
 import { closeUp, runFolk, settleFolk } from './folk.ts'
 import type { Game } from './game.ts'
 import {
+  coat,
   equip,
   fix,
   fixed,
@@ -178,6 +179,9 @@ function command(g: Game, c: Command, i: Input) {
       return
     case 'swap':
       swap(g)
+      return
+    case 'coat':
+      coat(g, c.index)
       return
     case 'consume':
       if (!h.act && !h.held) consume(g, c.index)
