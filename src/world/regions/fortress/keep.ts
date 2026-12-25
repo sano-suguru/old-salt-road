@@ -31,10 +31,14 @@ export function keep(s: Site) {
     '2階の回廊': [
       ['painting', {}],
       ['painting', {}],
-      ['bench', {}],
-      ['shelfBooks', { called: '' }],
-      ['candelabra', { lit: true }],
-      ['chest', { called: '騎士の長持ち', fixed: ['mail', 'coin*10'] }],
+      // 狭い回廊なので、家具は行き止まりの南の端へ寄せる。
+      ['bench', { at: [-3.7, 4.5], turn: Math.PI }],
+      ['shelfBooks', { at: [-4.1, 2.4], turn: -quarter, called: '' }],
+      ['candelabra', { at: [-2.4, -4.6], lit: true }],
+      [
+        'chest',
+        { at: [3.7, 4.5], turn: Math.PI, called: '騎士の長持ち', fixed: ['mail', 'coin*10'] },
+      ],
     ],
   })
   furnish(s, 'keepB', b, {
@@ -58,10 +62,11 @@ export function keep(s: Site) {
       ['sconce', { lit: true }],
     ],
     控えの間: [
-      ['bench', {}],
-      ['wardrobe', { called: '従者の衣装棚' }],
-      ['candelabra', { lit: true }],
-      ['mirror', {}],
+      // 西の壁は、大広間の回廊から来る戸口を空けておく。
+      ['bench', { at: [-3.3, 3.5], turn: Math.PI }],
+      ['wardrobe', { at: [-4.5, 1.3], turn: -quarter, called: '従者の衣装棚' }],
+      ['candelabra', { at: [-2.3, -3.4], lit: true }],
+      ['mirror', { at: [-2.2, 2.2], turn: quarter }],
     ],
     城主の部屋: [
       ['bedRich', {}],
