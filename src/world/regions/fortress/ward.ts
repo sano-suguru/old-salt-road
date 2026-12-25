@@ -344,7 +344,7 @@ function posts(s: Site, t: Towers) {
     矢の置き場: [['crate', { called: '火壺の箱', fixed: ['firepot*2'] }]],
     見張りの間: [['desk', { called: '見張りの机', note: 'lookout', top: ['candle'], lit: true }]],
   })
-  fit('east5', {
+  fit('east2', {
     番兵の溜まり場: [['barrel', { middle: true, called: '武具を差した樽', table: 'armoury' }]],
     矢の置き場: [['crate', { called: '弩の矢の箱', fixed: ['bolt*12'] }]],
     見張りの間: [['chest', { called: '見張りの荷', fixed: ['bread', 'tonic'] }]],
@@ -356,7 +356,7 @@ function posts(s: Site, t: Towers) {
     ],
     弓兵の寝床: ['cot', ['chest', { called: '弓兵の長持ち', fixed: ['bow', 'arrow*8'] }]],
   })
-  fit('east2', {
+  fit('east5', {
     武具の手入れ場: [
       ['workbench', { called: '武具の作業台', fixed: ['scrap*3', 'hammer'] }],
       ['armorStand', { called: '' }],

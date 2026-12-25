@@ -17,8 +17,8 @@ const names = {
   west3: '西の塔',
   west5: '弓兵の塔',
   north3: '海の見張り塔',
-  east2: '武具の塔',
-  east5: '東の塔',
+  east2: '東の塔',
+  east5: '武具の塔',
 } as const
 export type Tower = keyof typeof names
 export type Towers = (name: Tower | 'gate') => House
@@ -83,7 +83,7 @@ export function walls(s: Site): Towers {
     'east',
     [east, north],
     [east, south],
-    ['wall', 'wall', 'square', 'stair', 'wall', 'round', 'wall'],
+    ['wall', 'wall', 'round', 'stair', 'wall', 'square', 'wall'],
   )
   houses.set(
     'gate',
