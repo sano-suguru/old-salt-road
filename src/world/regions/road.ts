@@ -160,7 +160,7 @@ function toCity(s: Site) {
     text: '皿が六枚並んでいる。どれも空なのに、匙だけが、休みなく動かされた跡でつやを帯びている。',
     reach: 2.4,
   })
-  v = verge(s, 'village-city', 0.86)
+  v = verge(s, 'village-city', 0.82)
   v.put('stump', 0, -3.4)
   v.put('coffin', 2.6, -4.2, 0.3)
   v.put('coffinOpen', 4.6, -4.8, -0.2)
@@ -390,7 +390,7 @@ function toFlower(s: Site) {
   v.put('vertebra', -6, -7, 0.5)
   v.put('tallGrass', 3, -5)
   s.post('ribs', 'sign', '並んだ岩', v.at(1, -4.6), {
-    text: '曲がった岩が、同じ間隔で丘から突き出している。手を置いて待つと、岩の間の土が、ゆっくり上がって、下がった。',
+    text: '折れた白い岩の柱が、同じ間隔で丘から突き出している。手を置いて待つと、岩の間の土が、ゆっくり上がって、下がった。',
     reach: 2.6,
   })
   v = verge(s, 'field-flower', 0.32)
