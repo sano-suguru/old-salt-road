@@ -1,0 +1,76 @@
+import { clamp, ease } from '../core/math.ts'
+import type { Sky } from './stage.ts'
+
+export type Weather = 'clear' | 'cloud' | 'rain' | 'fog' | 'ash'
+type Colour = [number, number, number]
+// 6時と19時の前後1時間で、昼と夜を移す。
+export const daylight = (hour: number) => {
+  const h = ((hour % 24) + 24) % 24
+  return ease(clamp(Math.min(h - 5, 20 - h) / 2))
+}
+// 低い日差しは街路を斜めに横切り、夜は月明かりが屋根の縁だけに残る。
+export function sunward(hour: number): [number, number] {
+  const day = daylight(hour) > 0.02,
+    drift = Math.floor((((hour % 24) + 24) % 24) * 5) / 5,
+    turn = day ? 1.98 + (drift - 14) * 0.035 : 2.75
+  return [Math.cos(turn) * 1.1, Math.sin(turn) * 1.1]
+}
+// 二拍で打つ遅い鼓動。0〜1。
+export const heartbeat = (t: number) =>
+  Math.min(1, Math.max(0, Math.sin(t * 2.1)) ** 6 + 0.6 * Math.max(0, Math.sin(t * 2.1 - 0.7)) ** 6)
+
+export type Climate = {
+  hour: number
+  weather: Weather
+  // 天気の移り変わりの割合。
+  strength: number
+  // 1は屋外、0は屋内や地下。
+  layer: number
+  seconds: number
+  // 地域ごとの空気。
+  cast?: { sky?: Colour; fog?: Colour; mist?: number; glow?: number }
+}
+// 昼は霞んだ金色、夜は青紫の闇に火の橙を重ねる。
+export function skyOf(c: Climate): Sky {
+  const { strength: s } = c
+  if (c.layer)
+    return {
+      sun: [0, 0, 0],
+      sky: [0.02, 0.02, 0.03],
+      fogColor: c.cast?.fog ?? [0.01, 0.009, 0.012],
+      fog: 0.03,
+      night: [0.2, 0.19, 0.27, 1],
+      slant: [0, 0],
+      clouds: [0, 0],
+      haze: [0, 0.5, 0.075],
+      mist: c.cast?.mist ?? 0,
+    }
+  const day = daylight(c.hour),
+    dusk = 4 * day * (1 - day)
+  const veil =
+    c.weather === 'rain'
+      ? 1 - 0.5 * s
+      : c.weather === 'fog'
+        ? 1 - 0.6 * s
+        : c.weather === 'ash'
+          ? 1 - 0.4 * s
+          : 1
+  const mix = (a: number, b: number, d = 0) => a + (b - a) * day + d * dusk
+  const tint = c.cast?.sky ?? [1, 1, 1]
+  const fog = c.cast?.fog
+  const haze: Colour = [mix(0.022, 0.18, 0.05), mix(0.022, 0.23), mix(0.05, 0.3)]
+  return {
+    sun: [mix(0.3, 2.75, 0.3) * veil, mix(0.36, 2.3, -0.2) * veil, mix(0.68, 1.72, -0.3) * veil],
+    sky: [mix(0.15, 0.42) * tint[0], mix(0.16, 0.56) * tint[1], mix(0.36, 0.92) * tint[2]],
+    fogColor: fog ? (haze.map((v, i) => v * 0.6 + fog[i]! * (0.12 + 0.4 * day)) as Colour) : haze,
+    fog: 0.011 + (c.weather === 'fog' ? 0.039 * s : c.weather === 'rain' ? 0.008 * s : 0),
+    night: [mix(0.13, 0.08), mix(0.13, 0.085), mix(0.25, 0.1), 0.6],
+    slant: sunward(c.hour),
+    clouds: [
+      c.seconds * 0.02,
+      day * (c.weather === 'cloud' ? 0.7 * s : c.weather === 'clear' ? 0.25 : 0),
+    ],
+    haze: [0.0052 * day + 0.003, 0.2 + 0.34 * (1 - day), 0.013 + 0.065 * (1 - day)],
+    mist: Math.max(c.cast?.mist ?? 0, c.weather === 'fog' ? 0.75 * s : 0),
+  }
+}

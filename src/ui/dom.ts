@@ -1,36 +1,56 @@
-import design from '../../data/design.json' with { type: 'json' }
-import { region, type Pos } from '../game/model'
-export function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', style = '') {
+// 画面の部品を作る小さな道具。
+export type Kid = Node | string | undefined | false | null
+export function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  cls = '',
+  ...kids: Kid[]
+): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag)
-  e.textContent = text
-  e.className = style
+  if (cls) e.className = cls
+  for (const k of kids) if (k) e.append(k)
   return e
 }
-export const row = (...children: HTMLElement[]) => {
-  const d = element('div', '', 'row')
-  d.append(...children)
-  return d
-}
-export function button(name: string, fn: (e: MouseEvent) => void, style = '') {
-  const b = element('button', name, style)
-  b.ariaLabel = name
-  b.addEventListener('click', (e) => {
-    b.blur()
-    fn(e)
+export function button(text: Kid, run: () => void, cls = '', off?: string | false) {
+  const b = el('button', cls, text)
+  b.type = 'button'
+  if (off) {
+    b.setAttribute('aria-disabled', 'true')
+    b.append(el('small', 'why', off))
+  }
+  b.addEventListener('click', () => {
+    if (!off) run()
   })
   return b
 }
-export function area(p: Pos) {
-  const r = design.regions.find((s) => s.id === region(p))!
-  return p.floor < 0 ? r.underground : r.name
-}
-export const menu = document.querySelector<HTMLElement>('#menu')!
-export function panel(name: string, back?: () => void, style = '') {
-  const d = element('div', '', 'panel ' + style)
-  const head = row(element('h2', name))
-  if (back) head.append(button('戻る', back, 'minor'))
-  head.classList.add('top')
-  d.append(head)
-  menu.replaceChildren(d)
-  return d
+// 矢印と WASD で、いちばん近い項目へ移る。
+export function roam(root: HTMLElement, dx: number, dy: number) {
+  const all = [
+    ...root.querySelectorAll<HTMLElement>('button, input, select, [tabindex="0"]'),
+  ].filter((e) => e.offsetParent !== null && !(e as HTMLButtonElement).disabled)
+  const now = document.activeElement as HTMLElement | null
+  if (!now || !all.includes(now)) {
+    all[0]?.focus()
+    return
+  }
+  const a = now.getBoundingClientRect(),
+    ax = a.left + a.width / 2,
+    ay = a.top + a.height / 2
+  let best: HTMLElement | undefined,
+    score = Infinity
+  for (const e of all) {
+    if (e === now) continue
+    const b = e.getBoundingClientRect(),
+      x = b.left + b.width / 2 - ax,
+      y = b.top + b.height / 2 - ay
+    const along = x * dx + y * dy,
+      across = Math.abs(x * dy) + Math.abs(y * dx)
+    if (along < 4) continue
+    const s = along + across * 2.4
+    if (s < score) {
+      score = s
+      best = e
+    }
+  }
+  best?.focus()
+  best?.scrollIntoView({ block: 'nearest' })
 }

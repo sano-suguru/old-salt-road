@@ -1,0 +1,253 @@
+import { H, W } from '../screen.ts'
+import { bodyLimit, lampLimit, mapScale, mapSide, rays, tallest, version } from './common.ts'
+
+// 画素の位置と奥行きから、世界での位置を解く。
+export const locate = `
+uniform vec4 projection;
+uniform vec2 offset;
+uniform vec2 extent;
+float front(sampler2D from,ivec2 at){return (.5-texelFetch(from,at,0).r)*16384.;}
+vec3 locate(vec2 frag,float z){
+ vec2 q=(frag*vec2(1.,-1.)+vec2(-extent.x,extent.y)*.5-offset)/projection.z;
+ float v=q.y*.573576+z*.819152,h=z*.573576-q.y*.819152;
+ return vec3(projection.x*q.x-projection.y*v,projection.y*q.x+projection.x*v,h);
+}
+`
+// 視界と灯り。表示だけに使い、敵の判定へは戻さない。
+export const seeing = `
+uniform sampler2D reach;
+uniform sampler2D memory;
+uniform vec4 eye;
+uniform vec4 gaze;
+uniform vec4 chart;
+float wall(int row,vec2 d,out float axis){
+ bool alongX=abs(d.x)>=abs(d.y);
+ axis=alongX?d.x:d.y;
+ float slope=(alongX?d.y:d.x)/max(.0001,abs(axis));
+ int face=(alongX?0:2)+(axis<0.?1:0);
+ int bin=clamp(int((slope+1.)*${rays / 2}.),0,${rays - 1});
+ axis=abs(axis);
+ return texelFetch(reach,ivec2(face*${rays}+bin,row),0).r;
+}
+// 近くの足元は背後でも分かる。高い屋根は手前の壁に隠れない。
+float seen(vec3 p){
+ vec2 d=p.xy-eye.xy;
+ float r=max(length(d),.001),axis;
+ float stop=wall(${lampLimit},d,axis);
+ float open=max(smoothstep(.42,.24,axis-stop),smoothstep(.95,.6,r));
+ if(p.z>eye.z+2.35)open=max(open,eye.w);
+ return open*smoothstep(gaze.w,gaze.w*.82,r);
+}
+// 火は、視界の倍の先でも見える。壁の向こうの火は見えない。
+float shines(vec3 p){
+ vec2 d=p.xy-eye.xy;
+ float r=max(length(d),.001),axis;
+ float stop=wall(${lampLimit},d,axis);
+ return max(smoothstep(.42,.24,axis-stop),eye.w*step(eye.z+2.35,p.z))*smoothstep(gaze.w*2.4,gaze.w*1.4,r);
+}
+float known(vec3 p,float open){
+ vec2 m=texture(memory,(p.xy-chart.xy)/chart.z).rg;
+ return max(m.r,m.g*open*smoothstep(1.9,2.3,p.z-eye.z));
+}
+`
+export const lamping = `
+uniform vec4 lamps[${lampLimit}];
+uniform vec4 hues[${lampLimit}];
+uniform vec2 storeys[${lampLimit}];
+uniform int lampCount;
+float beam(int i,vec3 d,float z){
+ float r=hues[i].w;
+ float fall=1.-dot(d,d)/(r*r);
+ if(fall<=0.||z<storeys[i].x||z>storeys[i].y)return 0.;
+ float axis;
+ float stop=wall(i,d.xy,axis);
+ return fall*fall*lamps[i].w*smoothstep(.12,.02,axis-stop);
+}
+`
+export const light =
+  version +
+  locate +
+  seeing +
+  lamping +
+  `
+uniform sampler2D albedo,bearing,depth,moving;
+uniform vec2 slant;
+uniform vec3 moveAt;
+uniform vec3 sunColor;
+uniform vec3 skyColor;
+uniform vec3 fogColor;
+uniform vec4 night;
+uniform float fog;
+uniform vec2 clouds;
+uniform vec3 mist;
+uniform vec4 bodies[${bodyLimit}];
+uniform int bodyCount;
+uniform vec3 nearA,nearB;
+uniform int cutting;
+out vec4 outputColor;
+void main(){
+ ivec2 at=ivec2(gl_FragCoord.xy);
+ vec4 tile=texelFetch(albedo,at,0);
+ float z=front(depth,at);
+ vec3 p=locate(gl_FragCoord.xy,z);
+ vec4 b=texelFetch(bearing,at,0);
+ int flags=int(tile.a*255.+.5);
+ if(z<-8000.){outputColor=vec4(fogColor*.4,1.);return;}
+ if(flags==0){
+  // 地面の下の鼓動に合わせて、血だけが明滅する。
+  if(b.a>.3&&b.a<.4)tile.rgb*=mix(.62,1.75,mist.y);
+  float past=known(p,1.);
+  outputColor=vec4(tile.rgb*max(max(seen(p),b.a>.1?.8*shines(p):0.),.1*past),1.);
+  return;
+ }
+ float shade=float((flags-1)&7)/7.,cover=float((flags-1)>>3)/15.;
+ vec3 n=normalize(b.xyz*2.-1.);
+ bool water=abs(b.a*255.-150.)<2.;
+ if(water){
+  float t=mist.z;
+  vec2 w=p.xy*vec2(2.1,2.7);
+  n=normalize(vec3(.07*sin(w.x*1.7+w.y+t*1.3)+.05*sin(w.y*2.3-t*1.9),.07*sin(w.y*1.9-w.x+t)+.05*sin(w.x*2.9+t*1.6),1.));
+ }
+ float view=seen(p);
+ // 低く切った手前の壁は、戸口や窓の筋を付けず、一様に沈める。
+ if(cutting==1){
+  float before=min(dot(nearA.xy,p.xy)-nearA.z,dot(nearB.xy,p.xy)-nearB.z);
+  if(before<.02&&before>-.75)view=mix(view,.34,smoothstep(.02,-.04,before)*smoothstep(-.75,-.5,before));
+ }
+ float tall=p.z-eye.z;
+ vec3 toEye=vec3(-projection.y*.819152,projection.x*.819152,.573576);
+ vec2 spot=((p.xy-slant*p.z)*moveAt.z-moveAt.xy)/${mapSide}.+.5;
+ // 中央の外は描いていない。縁に掛かった影を外まで引き伸ばさない。
+ float walk=all(lessThan(abs(spot-.5),vec2(.498)))&&texture(moving,spot).r+.2/${tallest}.<.5-p.z/${tallest}.?1.:0.;
+ vec3 sunDir=normalize(vec3(slant,1.));
+ // 光と平行に近い屋根は、瓦1枚ごとの向きで明暗を割らず、なだらかに暗くする。
+ float facing=dot(n,sunDir);
+ float day=max(0.,facing-.12)*1.12*(1.-max(shade,walk));
+ if(clouds.y>0.){
+  vec2 w=p.xy*vec2(.19,.13)-clouds.x*vec2(10.,4.);
+  day*=1.-.9*clouds.y*smoothstep(-.8,.84,sin(w.x+sin(w.y))+cos(w.y*1.7)+.32*cos(2.2*w.x-w.y));
+ }
+ float open=1.-cover;
+ float dim=mix(night.w,1.,open*open);
+ vec3 lit=sunColor*day+skyColor*dim*(.62+.38*n.z)*(1.-.35*walk);
+ vec3 spark=(water?.12:1.)*sunColor*day*b.a*.5*step(.93,dot(n,normalize(sunDir+toEye)));
+ float r=distance(p.xy,eye.xy);
+ // 灯りのない夜は、慣れた目で周りだけが分かる。昼の屋内は窓の明かりで部屋の奥まで分かる。
+ float noon=min(1.,skyColor.g*1.9);
+ lit+=mix(night.rgb,max(night.rgb,vec3(.64,.68,.8)*noon),cover)*smoothstep(9.5+4.*noon,3.,r)*(.6+.4*n.z);
+ float bright=smoothstep(.3,.8,skyColor.g);
+ float ahead=dot(p.xy-eye.xy,vec2(-projection.y,projection.x));
+ if(eye.w>0.){
+  // 遠い所ほど空の光を落とし、手前の高い屋根は影絵に沈める。
+  lit*=mix(1.,mix(.34,.8,bright),smoothstep(5.,16.,r));
+  lit*=mix(1.,mix(.42,.8,bright),smoothstep(1.5,6.,ahead)*smoothstep(1.2,3.6,tall));
+ }
+ // 人物の足元は暗く、輪郭の片側だけに青白い光を乗せる。
+ float edge=0.,near=0.;
+ for(int i=0;i<bodyCount;i++){
+  vec3 q=p-bodies[i].xyz;
+  float far=length(q.xy),wide=max(.8,bodies[i].w*.46);
+  if(far>wide+.3)continue;
+  if(q.z<.1&&q.z>-.3)lit*=mix(.42,1.,smoothstep(.12,.5,far));
+  else if(far<wide&&q.z>0.&&q.z<bodies[i].w+.3){
+   near=1.;
+   if(i>0)lit+=vec3(.3,.46,.5)*mix(1.,1.3,bright)*(.35+1.1*pow(1.-abs(dot(n,toEye)),1.4))*smoothstep(.06,.3,q.z)*smoothstep(wide,wide*.7,far)*(1.-.5*day);
+   edge=max(edge,max(step(.5,z-front(depth,at+ivec2(-1,0))),step(.5,z-front(depth,at+ivec2(0,1))))*(i==0?1.:.8));
+  }
+ }
+ // 主人公の体だけに弱い光を足し、暗い地面から輪郭を離す。
+ lit+=vec3(.62,.62,.68)*mix(1.,2.6,bright)*(.5+.9*pow(1.-abs(dot(n,toEye)),1.5))*smoothstep(.06,.22,tall)*smoothstep(2.3,2.,tall)*smoothstep(.95,.6,r)*(1.-.55*day);
+ // 角と上の縁に、当たっている光の色で1画素の照り返しを入れる。人物には専用の縁取りがある。
+ float rim=0.;
+ if(near==0.&&b.a>.1/255.&&!water){
+  float zu=front(depth,at+ivec2(0,1)),zd=front(depth,at-ivec2(0,1)),zl=front(depth,at-ivec2(1,0)),zr=front(depth,at+ivec2(1,0));
+  float under=texelFetch(bearing,at-ivec2(0,1),0).z*2.-1.;
+  rim=.8*max(step(.14,z-zu),max(step(.2,z-zl),step(.2,z-zr)));
+  rim=max(rim,.8*step(.55,n.z)*step(under,.35)*step(abs(zd-z),.12));
+ }
+ for(int i=0;i<lampCount;i++){
+  vec3 d=lamps[i].xyz-p;
+  float power=beam(i,-d,p.z);
+  if(power<=0.)continue;
+  // 人物は灯りを遮り、その向こうへ長い影を落とす。
+  for(int j=0;j<bodyCount;j++){
+   vec2 a=bodies[j].xy-lamps[i].xy,w=-d.xy;
+   float len=dot(w,w);
+   if(dot(a,a)<.7||len<.01)continue;
+   float t=dot(a,w)/len;
+   if(t<=0.||t>=.985)continue;
+   float high=mix(lamps[i].z,p.z,t)-bodies[j].z;
+   if(high>bodies[j].w||high<0.)continue;
+   float wide=length(a-w*t),soft=.05+.12*(1.-t);
+   power*=1.-.9*smoothstep(.24+soft,.24-soft*.5,wide)*smoothstep(bodies[j].w,bodies[j].w-.3,high);
+  }
+  vec3 dir=normalize(d+vec3(0.,0.,.35));
+  // 炎に近い所は黄色く、遠ざかるほど赤く沈む。
+  float warm=clamp(length(d)/hues[i].w,0.,1.);
+  vec3 glowing=hues[i].rgb*mix(vec3(1.04,1.34,1.3),vec3(1.1,.95,.66),smoothstep(.12,.75,warm));
+  // 軒下の灯りは、その屋根の上へ抜けない。
+  power*=1.-smoothstep(.7,1.5,-d.z)*step(.3,n.z);
+  // 炎のすぐ近くは白く飛ばさず、色味も弱めて、肌と布と鋼の元の色を残す。
+  float close=1.-smoothstep(.35,1.7,length(d));
+  power*=1.-.45*close;
+  vec3 hue=mix(glowing,vec3(dot(glowing,vec3(.35,.5,.15))),.16*close);
+  // 地面への灯りを弱め、その上に立つ物を浮かせる。
+  power*=mix(1.,.8,step(tall,.2)*step(.4,n.z));
+  lit+=hue*power*(.22+.95*max(0.,dot(n,dir)));
+  spark+=hue*power*b.a*1.3*smoothstep(mix(.7,.93,b.a),1.,dot(n,normalize(dir+toEye)));
+ }
+ // 人物のすぐ外側を1画素だけ沈め、明るい石畳の上でも形を読めるようにする。
+ float hem=0.;
+ for(int i=0;i<4&&bodyCount>0;i++){
+  ivec2 to=at+ivec2(i==0?1:i==1?-1:0,i==2?1:i==3?-1:0);
+  float gap=front(depth,to)-z;
+  if(gap<.12)continue;
+  vec3 w=p+toEye*gap;
+  for(int j=0;j<bodyCount;j++)if(distance(w.xy,bodies[j].xy)<max(.75,bodies[j].w*.44)&&w.z-bodies[j].z>.08&&w.z-bodies[j].z<bodies[j].w+.4)hem=1.;
+ }
+ lit*=1.-.62*hem;
+ vec3 c=(tile.rgb*(1.+.55*rim)+.035*rim)*lit+spark;
+ c+=edge*(tile.rgb*.55+.1)*mix(vec3(.6,.85,1.35),vec3(.42,.45,.5),bright);
+ if(mist.x>0.){
+  // 足元を這う霧。灯りのそばでは、その色に染まる。
+  vec2 w=p.xy*.17+vec2(mist.z*.05,-mist.z*.03);
+  float bank=sin(w.x*1.3+sin(w.y*1.7+mist.z*.04))+sin(w.y*2.1+1.7*sin(w.x*.9))+.5*sin(w.x*3.7+w.y*2.9+mist.z*.09);
+  float veil=mist.x*smoothstep(-.4,2.1,bank)*exp(-max(tall,0.)*.75)*smoothstep(2.5,9.,r);
+  vec3 tint=fogColor*2.1+night.rgb*.12;
+  for(int i=0;i<lampCount;i++)tint+=hues[i].rgb*beam(i,p-lamps[i].xyz,p.z)*.16;
+  c=mix(c,tint,min(veil,.9));
+ }
+ float air=1.-exp(-r*fog);
+ c=mix(c,fogColor*mix(.25,1.,open),air);
+ // 見えない所では、一度見た地形だけを冷たく暗い輪郭で残す。
+ float grey=dot(tile.rgb,vec3(.35,.5,.15));
+ float familiar=known(p,open);
+ // 昼の外では、見えない面にも色を少し残し、手前の屋根や梢を黒い塊にしない。
+ vec3 dull=mix(vec3(grey),tile.rgb,.5*noon*eye.w)*(1.+2.*noon*eye.w);
+ vec3 past=dull*mix(vec3(.36,.4,.46),vec3(.43,.42,.41),noon)*(.3+.7*max(n.z,.3+.35*max(0.,-n.x+n.y)))*(.08+.92*familiar)*(.58+2.1*skyColor.g*open);
+ // 昼の屋外では、まだ見ていない先も黒い穴にせず、煤の靄に沈める。
+ past+=eye.w*fogColor*(.36+.6*grey*open)*mix(.5,1.,open)*(1.-familiar);
+ // 明るい面は色を残したまま頭を抑え、白い布や骨の凹凸を飛ばさない。
+ float top=max(c.r,max(c.g,c.b));
+ if(top>.62)c*=(.62+.38*(1.-exp(-(top-.62)/.5)))/top;
+ outputColor=vec4(mix(past,c,view),1.);
+}
+`
+// 不動の面の日影を、日差しが動いた時や背景がずれた時に求め直す。
+export const shade = (shading: string) =>
+  version +
+  locate +
+  shading +
+  `
+uniform sampler2D albedo,bearing,depth;
+out vec4 outputColor;
+void main(){
+ ivec2 at=ivec2(gl_FragCoord.xy);
+ if(texelFetch(albedo,at,0).a==0.){outputColor=vec4(0.);return;}
+ vec3 p=locate(gl_FragCoord.xy,front(depth,at));
+ vec3 n=normalize(texelFetch(bearing,at,0).xyz*2.-1.);
+ outputColor=vec4(layers(p+n*.32,n,.7+1.1*step(.2,n.z)*step(n.z,.78)));
+}
+`
+export { mapScale }
+export const frameSize = [W, H] as const

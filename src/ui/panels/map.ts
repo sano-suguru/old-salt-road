@@ -1,0 +1,232 @@
+import { coast, places, roads, size, veins, type Place } from '../../world/chart.ts'
+import { cell, seen } from '../../sim/map.ts'
+import type { Game } from '../../sim/game.ts'
+import { stakeOrder } from '../../sim/story.ts'
+import { button, el } from '../dom.ts'
+import { regionNames } from '../words.ts'
+
+// 地図。歩いた所だけを紙に描き足す。部位の名と、4本目より前の心臓の場所は出さない。
+const S = 0.5
+const W = size.w * S,
+  H = size.h * S
+const names: Partial<Record<Place, string>> = {
+  ferry: '渡し場',
+  village: '五つ岩の村',
+  field: '赤旗の古戦場',
+  marsh: '沈み村の沼',
+  mine: '血の鉱山',
+  city: 'ローデンの都',
+  forest: '呼び声の森',
+  fortress: '見張りの城塞',
+  flower: '花の丘',
+}
+const spots: Record<(typeof stakeOrder)[number], Place> = {
+  field: 'hill',
+  marsh: 'marsh',
+  mine: 'mine',
+  fortress: 'fortress',
+}
+export function mapPanel(g: Game, close: () => void) {
+  const c = el('canvas', 'map')
+  c.width = W
+  c.height = H
+  draw(g, c)
+  const { state } = g
+  const n = state.stakes.length,
+    left = 4 - n
+  const aim = state.ending
+    ? ''
+    : state.flags['heartOpen']
+      ? '4本の楔を打っても、鼓動は止まらない。都の大聖堂の地下が開いた。その奥へ下りる'
+      : state.flags['stakesKnown']
+        ? `楔を打ち直す。残り${['なし', '1本', '2本', '3本', '4本'][left]}。どれから行ってもいい`
+        : '最初の夜を、五つ岩の村で越す'
+  return el(
+    'div',
+    'panel wide chart',
+    el('header', '', el('h2', '', '地図'), el('span', 'grow'), button('閉じる', close, 'plain')),
+    c,
+    aim && el('p', 'aim', aim),
+  )
+}
+const grain = (i: number, j: number) => {
+  const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453
+  return v - Math.floor(v)
+}
+function draw(g: Game, c: HTMLCanvasElement) {
+  const p = c.getContext('2d')!,
+    { state, site } = g
+  p.fillStyle = '#c9b48a'
+  p.fillRect(0, 0, W, H)
+  for (let i = 0; i < W; i += 3)
+    for (let j = 0; j < H; j += 3) {
+      const v = grain(i, j)
+      p.fillStyle = v > 0.5 ? 'rgba(90,62,30,.05)' : 'rgba(255,240,200,.05)'
+      p.fillRect(i, j, 3, 3)
+    }
+  const line = (pts: readonly { x: number; y: number }[], close = false) => {
+    p.beginPath()
+    pts.forEach((v, i) => (i ? p.lineTo(v.x * S, v.y * S) : p.moveTo(v.x * S, v.y * S)))
+    if (close) p.closePath()
+  }
+  // 歩いた所だけを切り抜いて、陸の絵を重ねる。
+  const land = document.createElement('canvas')
+  land.width = W
+  land.height = H
+  const q = land.getContext('2d')!
+  const img = q.createImageData(W, H)
+  const { land: ground } = site.survey
+  for (let j = 0; j < H; j += 2)
+    for (let i = 0; i < W; i += 2) {
+      if (!seen(state.map, Math.floor(i / S / cell), Math.floor(j / S / cell))) continue
+      const x = i / S,
+        y = j / S
+      const h = ground.height(x, y),
+        e = ground.height(x + 5, y + 5) - h,
+        w = ground.water(x, y)
+      let r = 150,
+        gg = 128,
+        b = 84
+      if (w > h) [r, gg, b] = [104, 118, 122]
+      else {
+        const s = Math.max(-1, Math.min(1, e * 0.32)),
+          up = Math.min(1, Math.max(0, h) / 26)
+        const k = 1 - s * 0.42 + up * 0.18
+        r = Math.min(230, 158 * k)
+        gg = Math.min(214, 138 * k)
+        b = Math.min(170, 98 * k)
+        // 等高線。
+        if (Math.floor(h / 3) !== Math.floor((h + e) / 3))
+          [r, gg, b] = [r * 0.7, gg * 0.68, b * 0.66]
+      }
+      for (let a = 0; a < 4; a++) {
+        const t = ((j + (a >> 1)) * W + i + (a & 1)) * 4
+        img.data.set([r, gg, b, 235], t)
+      }
+    }
+  q.putImageData(img, 0, 0)
+  p.save()
+  p.filter = 'blur(1.1px)'
+  p.drawImage(land, 0, 0)
+  p.restore()
+  const known = (x: number, y: number) =>
+    seen(state.map, Math.floor(x / cell), Math.floor(y / cell))
+  // 全体の輪郭は、昔の測量で描かれている。
+  line(coast, true)
+  p.strokeStyle = 'rgba(70,46,24,.75)'
+  p.lineWidth = 1.5
+  p.stroke()
+  const partly = (
+    pts: readonly { x: number; y: number }[],
+    style: string,
+    wide: number,
+    dash: number[],
+  ) => {
+    p.strokeStyle = style
+    p.lineWidth = wide
+    p.setLineDash(dash)
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const a = pts[i]!,
+        b = pts[i + 1]!,
+        n = Math.ceil(Math.hypot(a.x - b.x, a.y - b.y) / 9)
+      for (let k = 0; k < n; k++) {
+        const u = k / n,
+          v = (k + 1) / n,
+          x = a.x + (b.x - a.x) * u,
+          y = a.y + (b.y - a.y) * u
+        if (!known(x, y)) continue
+        p.beginPath()
+        p.moveTo(x * S, y * S)
+        p.lineTo((a.x + (b.x - a.x) * v) * S, (a.y + (b.y - a.y) * v) * S)
+        p.stroke()
+      }
+    }
+    p.setLineDash([])
+  }
+  for (const v of veins) partly(v, 'rgba(190,82,30,.55)', 1.4, [])
+  for (const r of roads) partly(r.path, 'rgba(74,48,26,.85)', 1.6, [])
+  p.font = '13px "Text"'
+  p.textAlign = 'center'
+  p.textBaseline = 'middle'
+  const mark = (x: number, y: number, text: string, strong = true) => {
+    p.fillStyle = 'rgba(60,34,18,.95)'
+    if (strong) p.fillRect(x * S - 2, y * S - 2, 5, 5)
+    p.lineWidth = 3
+    p.strokeStyle = 'rgba(214,194,150,.8)'
+    p.strokeText(text, x * S, y * S + 12)
+    p.fillText(text, x * S, y * S + 12)
+  }
+  for (const [id, name] of Object.entries(names) as [Place, string][])
+    if (known(places[id].x, places[id].y)) mark(places[id].x, places[id].y, name)
+  p.font = '11px "Text"'
+  for (const z of site.zones) {
+    if (
+      !z.name ||
+      z.layer ||
+      !state.places.includes(z.id) ||
+      Object.values(regionNames).includes(z.name)
+    )
+      continue
+    p.fillStyle = 'rgba(80,50,28,.8)'
+    p.beginPath()
+    p.arc(z.x * S, z.y * S, 1.6, 0, 6.3)
+    p.fill()
+    p.fillStyle = 'rgba(70,42,22,.85)'
+    p.fillText(z.name, z.x * S, z.y * S - 8)
+  }
+  // 楔。方角は、村で聞いた時から分かっている。
+  if (state.flags['stakesKnown'] || state.stakes.length)
+    for (const id of stakeOrder) {
+      const at =
+          site.posts.find((v) => v.use === 'stake' && v.data?.['id'] === id) ?? places[spots[id]],
+        x = at.x * S,
+        y = at.y * S,
+        down = state.stakes.includes(id)
+      p.strokeStyle = down ? 'rgba(40,30,26,.9)' : '#b3401c'
+      p.fillStyle = down ? 'rgba(40,30,26,.9)' : '#d8622a'
+      p.lineWidth = 2
+      p.beginPath()
+      p.moveTo(x - 4, y - 13)
+      p.lineTo(x + 4, y - 13)
+      p.lineTo(x, y + 2)
+      p.closePath()
+      if (down) p.fill()
+      else {
+        p.fill()
+        p.beginPath()
+        p.arc(x, y - 7, 11, 0, 6.3)
+        p.stroke()
+      }
+    }
+  if (state.flags['heartOpen']) {
+    const { x, y } = places.city
+    p.strokeStyle = '#a01818'
+    p.lineWidth = 2
+    for (const r of [7, 12, 17]) {
+      p.beginPath()
+      p.arc(x * S, y * S, r, 0, 6.3)
+      p.stroke()
+    }
+    p.fillStyle = '#801010'
+    p.font = '13px "Text"'
+    p.fillText('心臓', x * S, y * S - 26)
+  }
+  // 今いる所と向き。
+  const h = state.hero
+  const at = h.layer ? (places[state.region as 'mine'] ?? h) : h
+  p.save()
+  p.translate(at.x * S, at.y * S)
+  p.rotate(h.facing)
+  p.fillStyle = '#1c1412'
+  p.strokeStyle = '#efe2bd'
+  p.lineWidth = 1.5
+  p.beginPath()
+  p.moveTo(8, 0)
+  p.lineTo(-5, 5)
+  p.lineTo(-2, 0)
+  p.lineTo(-5, -5)
+  p.closePath()
+  p.stroke()
+  p.fill()
+  p.restore()
+}

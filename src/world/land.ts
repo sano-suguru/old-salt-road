@@ -1,814 +1,449 @@
-import { dwelling, isFolk } from '../game/folk'
-import { landmarks } from './landmarks'
-import { scatter } from './alarms'
-import { landingPaths, towShed, trails, watchHut } from './marsh'
-import { tavernId, tavernSteps } from './tavern'
-import { depthOf, frontWidth, lotPoint, sideways } from './frontage'
-import { settle } from './settlement'
-import { meadow } from './meadow'
-import { connected, neighborhood } from './corners'
-import { yards } from './market'
-import { orchard, checkGatheringSites } from './orchards'
-import { bluffs } from './bluffs'
-import { rampart, checkRampart } from './rampart'
-import { lanes, checkLanes } from './lanes'
-import { clusters, checkClusters, gather } from './clusters'
-import { masonry } from './masonry'
-import { ambush, ambushRole, checkAmbush, sleepers, hide } from './ambush'
-import { notes } from './notes'
-import { shelters } from './shelter'
-import { monuments } from './monuments'
-import { ruins } from './ruins'
-import { bridgehead, checkBridgehead, villageRole } from './bridgehead'
-import { cellars, checkCellars } from './cellars'
-import { depths, halls, haunt } from './depths'
-import { inlets, checkInlets } from './inlets'
-import { furnace, checkFurnace } from './furnace'
-import { roost, checkRoost, towerRemains } from './roost'
-import { hunt, checkHunt } from './hunt'
-import { InvalidLayout, recordMove, surveyLayout } from './alternative'
-import design from '../../data/design.json' with { type: 'json' }
-import ecology from '../../data/ecology.json' with { type: 'json' }
-import { stack } from '../game/catalog'
-import {
-  distance,
-  pos,
-  type Actor,
-  type House,
-  type Kind,
-  type Land,
-  type Pos,
-  type Prop,
-} from '../game/model'
-import { pickSpareBandage, type StorageSlot } from './loot'
-import { worldRoll } from './random'
-import { at, centre, routes } from './terrain'
-import { survey, checkPassages } from './survey'
-import { secureApproach } from './approach'
-import { blocked, inside } from './space'
-import { checkChurch, chapel, ward, church, cryptPositions } from './church'
-import { furnitureVersion, generatorVersion, layoutVersion, settlementVersion } from './version'
-import { firstTraveller, populate } from './verge'
-import { roadside } from './roadside'
-import { checkRoadside } from './itinerary'
-import { furnish, distribute, orderedContainers, type Interior } from './interiors'
+import { cloud, grain } from '../art/grain.ts'
+import { clamp, mix, smooth, type Spot } from '../core/math.ts'
+import { coast, ridges, roads, size, veins } from './chart.ts'
+import { kinds, soil, type Soil } from './soil.ts'
 
-export { generatorVersion }
-// 地下の入口と、別の出口の名前。
-const districts: Record<string, readonly [string, string]> = {
-  A: ['作業階段', '搬出口'],
-  B: ['番所', '排水路'],
-  C: ['斜坑', '巻き上げ場の脇道'],
-  D: ['鐘楼下の階段', '裏庭の搬入口'],
-  E: ['酒場', '運河の荷揚げ口'],
-  F: ['堤の扉', '下流の出口'],
+// 地形。高さ、材の重み、水面を、位置だけから決める。升ごとに一度計算して使い回す。
+export type Box = readonly [x0: number, y0: number, x1: number, y1: number]
+export type Weights = Float32Array
+export type Op = {
+  box: Box
+  // 今の高さを受け取り、変えた高さを返す。
+  height?: (x: number, y: number, h: number) => number
+  paint?: (x: number, y: number, w: Weights, h: number) => void
+  // 水面の高さ。水がなければ undefined。name は水門で動く水域の名。
+  water?: (x: number, y: number) => number | undefined
+  name?: string
 }
+export const dry = -99
 
-type Draw = (placeId: string, purpose: string, index?: number) => number
-function addItem(p: Prop | Actor, item: string, count = 1) {
-  p.items.push(stack(p.id + '-i' + p.items.length, item, count))
-}
-
-function wallRing(h: House, doorWidth: number, put: Put) {
-  // 外壁を一メートル単位に割る。戸口と窓枠には別の当たり判定を持たせる。
-  // 間口の方向と奥行きの方向で組み、家の向きに合わせて置く。
-  const width = frontWidth(h),
-    depth = depthOf(h)
-  function part(across: number, along: number, w: number, d: number, kind: Kind = 'wall') {
-    const p = lotPoint(h, across, along)
-    const turned = sideways(h)
-    const b = put(
-      kind,
-      kind === 'door' ? '板戸' : kind === 'window' ? '窓' : '木壁',
-      p.x,
-      p.y,
-      turned ? d : w,
-      turned ? w : d,
-    )
-    b.house = h.id
-    return b
-  }
-  const halfGap = doorWidth / 2
-  const front = part(0, depth / 2, doorWidth, 0.22, 'door')
-  front.open = false
-  for (const side of [1, -1]) {
-    const line = (side * depth) / 2
-    if (side < 0) {
-      if (
-        h.tavern ||
-        h.id === watchHut ||
-        h.id === towShed ||
-        ['農家', '猟師宅', '粉屋', '施療棟'].includes(h.name)
-      ) {
-        const back = part(0, line, doorWidth, 0.22, 'door')
-        back.name = '裏木戸'
-        back.barred = true
-      } else part(0, line, doorWidth, 0.22)
-    }
-    for (const end of [-1, 1]) {
-      for (let k = halfGap, n = 0; k < width / 2; k++, n++) {
-        const size = Math.min(1, width / 2 - k)
-        // 続き屋は両脇が塞がるため、窓を表と裏に開ける。
-        const pane = !!h.row && n === 1 && end === side
-        part(end * (k + size / 2), line, size, 0.22, pane ? 'window' : 'wall')
-      }
-    }
-    for (let j = 0; j < depth; j++) {
-      // 身廊と施療室から同じ屋根の下へ抜ける。回廊側の二面は中央が開いている。
-      if (
-        ((h.name === '教会' && side === 1) || (h.name === '施療棟' && side === -1)) &&
-        j >= depth / 2 - 1 &&
-        j < depth / 2 + 1
-      )
-        continue
-      part(
-        (side * width) / 2,
-        -depth / 2 + j + 0.5,
-        0.22,
-        1,
-        !h.row && j === Math.floor(depth / 2) ? 'window' : 'wall',
-      )
-    }
-  }
-  return front
-}
-
-// 地域の中心にある井戸と松明。土地ごとに広場の使い方が違う。
-const middle: Record<string, readonly [well: [number, number], torch: [number, number]]> = {
-  A: [
-    [4, 3.4],
-    [-2.6, -3],
-  ],
-  B: [
-    [-3, -5.6],
-    [3.6, 2.4],
-  ],
-  C: [
-    [3.2, -5.4],
-    [-3.6, 3],
-  ],
-  D: [
-    [-4, -2],
-    [-1, -3.5],
-  ],
-  E: [
-    [5.6, 3.5],
-    [-3.2, -3.4],
-  ],
-  F: [
-    [2.8, 4.1],
-    [-3.4, -2.9],
-  ],
-}
-const health: Partial<Record<Kind, number>> = { door: 40, window: 24, wall: 60, post: 60 }
-type Put = (
-  kind: Kind,
-  name: string,
-  x: number,
-  y: number,
-  w?: number,
-  h?: number,
-  floor?: number,
-) => Prop
-function placeRegion(
-  land: Land,
-  area: string,
-  seed: number,
-  template: number,
-  streets: Actor[],
-  map?: Land,
-) {
-  const { x: cx, y: cy } = centre(area)
-  const local = (x: number, y: number, floor = 0) => at(cx + x, cy + y, floor)
-  const draw: Draw = (placeId, purpose, index = 0) =>
-    worldRoll(seed, { version: settlementVersion, regionId: area, placeId, purpose, index })
-  const rooms: Interior[] = []
-  const furnishingDraw: Draw = (placeId, purpose, index = 0) =>
-    worldRoll(seed, { version: furnitureVersion, regionId: area, placeId, purpose, index })
-  const spec = design.regions.find((r) => r.id === area)!
-  const entries = districts[area]!
-  const { spring, spot } = orchard(area, seed)
-  const grove = (['fruit', 'branch', 'rock'] as const).flatMap((kind) =>
-    Array.from({ length: 8 }, (_, i) => spot(kind, i)),
-  )
-  const {
-    lots,
-    vacant,
-    roads: streetPlan,
-  } = settle(
-    area,
-    draw,
-    template,
-    { 教会: chapel, 施療棟: ward },
-    {
-      trails:
-        area === 'F'
-          ? trails().map((t) => t.map((p) => [p.x - cx, p.y - cy] as const))
-          : area === 'D'
-            ? [
-                [
-                  [28, 0],
-                  [31, 3],
-                  [42, 3],
-                  [47, 1],
-                ],
-                [
-                  [42, 3],
-                  [43, 6],
-                  [43, 30],
-                ],
-              ]
-            : [],
-      spots: [spring, ...grove],
-    },
-  )
-  let section = 'town',
-    serial = 0
-  const put: Put = (kind, name, x, y, w = 0.8, h = 0.8, floor = 0) => {
-    const p: Prop = {
-      id: area + '-' + section + '-' + serial++,
-      kind,
-      name,
-      x,
-      y,
-      w,
-      h,
-      floor,
-      hp: health[kind] ?? 1,
-      items: [],
-    }
-    land.props.push(p)
-    return p
-  }
-  const mark: Put = (kind, name, x, y, w, h, floor) => put(kind, name, cx + x, cy + y, w, h, floor)
-  const actors: Actor[] = []
-  function inhabit(id: string, name: string, hp: number, start: Pos, angle = 0) {
-    const a: Actor = { id, name, hp, ...pos(start), angle, home: pos(start), items: [] }
-    actors.push(a)
-    return a
-  }
-  const houses: House[] = [],
-    bandages: StorageSlot[] = []
-  const seen = new Set<string>()
-  // 猟師宅は戸口を閉めて裏口の横木に回れる家を一軒確保する。
-  const protectedDoor = (index: number) => area === 'A' && index === 2
-  for (const [index, lot] of lots.entries()) {
-    const h: House = {
-      id: area + '-h' + index,
-      name: lot.name,
-      ...local(lot.x, lot.y),
-      w: lot.w,
-      h: lot.h,
-      face: lot.face,
-      reach: lot.reach,
-    }
-    if (lot.row) h.row = true
-    if (h.id === tavernId) h.tavern = true
-    houses.push(h)
-  }
-  const { index: centreIndex, neighbors } = neighborhood(
-    seed,
-    area,
-    houses,
-    draw('houses', 'raid'),
-    map,
-  )
-  for (const [index, h] of houses.entries()) {
-    const { name } = h
-    section = 'h' + index
-    serial = 0
-    const first = !seen.has(name)
-    seen.add(name)
-    const start = area === 'D' && index === 0
-    const publicHouse = name === '教会' || name === '施療棟'
-    land.houses.push(h)
-    const entrance = wallRing(h, publicHouse ? 2 : 1.4, put)
-    if (name === '教会') entrance.name = '教会の正門'
-    const isGate = area === 'B' && index === 0
-    if (isGate) {
-      // 門楼の横に荷車の通れる別の門を残す。
-      entrance.name = '門楼の戸'
-    }
-    const nearby = neighbors.has(index)
-    const roll = draw(section, 'damage') * 8
-    const raid =
-      !publicHouse &&
-      !start &&
-      !dwelling(h.id) &&
-      !protectedDoor(index) &&
-      (index === centreIndex || roll >= (nearby ? 3 : 7))
-    const moved = !start && !dwelling(h.id) && !raid && roll >= (nearby ? 1 : 5)
-    if (raid) {
-      entrance.hp = 0
-      entrance.open = true
-    }
-    const room = furnish(
-      h,
-      first,
-      raid ? 'raid' : moved && !publicHouse ? 'moved' : 'intact',
-      put,
-      furnishingDraw,
-      worldRoll(seed, {
-        version: layoutVersion,
-        regionId: area,
-        placeId: h.id,
-        purpose: 'layout',
-        index: 0,
-      }),
-    )
-    rooms.push(room)
-    // 寝台のある襲われた家の半分は、家族が窓を内側から塞いで立てこもった。戸口は破られている。
-    if (
-      raid &&
-      draw(h.id, 'nailed') < 0.5 &&
-      land.props.some((b) => b.house === h.id && b.kind === 'bed')
-    )
-      for (const b of land.props)
-        if (b.house === h.id && b.kind === 'window')
-          Object.assign(b, { barred: true, reinforced: true, hp: 48 })
-    if (area === 'D' && ['施療棟', '詰所', '農家', '納屋'].includes(name)) {
-      const shelf =
-        name === '施療棟'
-          ? room.shelf
-          : name === '納屋'
-            ? orderedContainers(room)[1]!
-            : orderedContainers(room).at(-1)!
-      bandages.push({
-        id: shelf.id,
-        open: true,
-        metres: distance(land.spawn, shelf),
-        raided: raid,
-        place:
-          name === '施療棟'
-            ? 'ward'
-            : name === '詰所'
-              ? 'guard'
-              : name === '農家'
-                ? 'house'
-                : 'shed',
-      })
-    }
-    if (name === '農家') {
-      // 屋内の収納と予備包帯の候補が決まってから、裏木戸の脇に屋外の木箱を置く。
-      // 食器棚と同じ家の予算で配るが、屋根や地図の入室判定には含めない。
-      const heap = lotPoint(h, -2, -depthOf(h) / 2 - 0.5)
-      const turned = sideways(h)
-      const pile = put('crate', '薪置き', heap.x, heap.y, turned ? 0.56 : 1.4, turned ? 1.4 : 0.56)
-      pile.id = h.id + '-fuel'
-      room.containers.push(pile)
-    }
-  }
-  distribute(rooms, furnishingDraw)
-  const winner = pickSpareBandage(bandages, draw('clinic', 'spareBandage'))
-  if (winner)
-    addItem(
-      land.props.find((p) => p.id === winner.id)!,
-      'bandage',
-    )
-  land.roads.push(...streetPlan)
-  section = 'town'
-  serial = 0
-  const [wellAt, torchAt] = middle[area]!
-  mark('well', '井戸', ...wellAt, 1.5, 1.5)
-  mark('well', '湧水', ...spring, 1.4, 1.4)
-  mark('torch', '松明', ...torchAt, 0.28, 0.28)
-  for (let i = 0; i < 8; i++) {
-    const width = area === 'D' && i < 2 ? 0.6 : 0.7
-    mark('apple', 'リンゴの木', ...spot('fruit', i), width, width)
-    mark('branch', '落ち枝', ...spot('branch', i))
-    mark('rock', '石', ...spot('rock', i))
-  }
-  for (let n = 0; n < 6; n++) {
-    const x = -12 + n * 3
-    if (area === 'D' || area === 'F') mark('straw', '藁束', x, 68)
-    if (area === 'D') {
-      // 農家から見える畦に次の播種用の穂を残す。
-      mark('grain', '穀物の穂', -3 + (n % 3), 8 + Math.floor(n / 3))
-      mark('field', '畑', -3 + (n % 3), 10 + Math.floor(n / 3), 1, 1)
-    }
-  }
-  if (area === 'D' || area === 'A') {
-    mark('loom', '織機', -11, 3, 1.4, 1)
-    for (let n = 0; n < 4; n++)
-      inhabit(area + '-hare' + n, '兎', 12, local(n % 2 ? 22 : -22, n < 2 ? 72 : -72))
-  }
-  if (area === 'A') {
-    mark('log', '倒木', -31, -15)
-    mark('facility', '製材台', -28, -8)
-  }
-  if (area === 'B') {
-    const gate = mark('door', '城門', 0, 20, 2.6, 0.3)
-    gate.barred = true
-    mark('facility', '城門', 0, 18.2)
-    for (const side of [-1, 1]) mark('stone', '石壁', side * 4.3, 20, 6, 0.4)
-  }
-  if (area === 'C') {
-    mark('scrap', '廃材', 22, -14)
-    Object.assign(mark('facility', '取水板', 11, -16), { open: true, ready: 0 })
-    mark('facility', 'ふいご', 22, -9)
-    for (const x of [12, 19, 25]) mark('post', '坑口の支柱', x, -14, 0.55, 0.55)
-  }
-  if (area === 'D') {
-    mark('stone', '低い石垣', -10, -3, 4, 0.5)
-    mark('stone', '低い石垣', -4, -3, 2, 0.5)
-    mark('stone', '畑の石垣', -2, 12, 4.8, 0.45)
-    mark('stone', '畑の石垣', -4.2, 11, 0.45, 1.6)
-    mark('tree', '楡', 7.5, -12, 0.4, 0.4)
-    mark('tree', '楡', -20, 6, 0.4, 0.4)
-    mark('facility', '水車', 59, 7, 1.25, 3.24)
-    church(
-      land,
-      houses.find((h) => h.name === '教会')!,
-      houses.find((h) => h.name === '施療棟')!,
-    )
-    for (let index = 0; index < 12; index++)
-      mark('grave', '墓標', 72 + (index % 4) * 3, -22 - Math.floor(index / 4) * 3, 0.65, 0.45)
-    land.roads.push({
-      cart: false,
-      points: [local(43, 0), local(43, 30), local(58, 30), local(58, template === 2 ? 17 : 0)],
-    })
-  }
-  if (area === 'E') {
-    mark('facility', '雨樋', 6, 82)
-    for (const [x, y] of [
-      [-84, -3],
-      [14, 81],
-    ] as const)
-      for (const side of [-1, 1]) mark('post', '軒柱', x + side * 2, y, 0.4, 0.4)
-  }
-  if (area === 'F') {
-    landingPaths(land)
-    mark('facility', '堤ハンドル', -35.5, 42)
-    inhabit('F-horse', 'マティスの馬', 70, local(-32, 40))
-    inhabit('F-light', '鬼火', 1, local(18, 47))
-  }
-  for (const [key, job, index] of [
-    ['D', 'リーゼ', 2],
-    ['A', 'ヨースト', 1],
-    ['E', 'ベルタ', 0],
-    ['F', 'マティス', 0],
-  ] as const) {
-    if (area === key) {
-      const house = houses[index]!
-      const resident = inhabit(area + '-resident', job, 60, lotPoint(house, 0, 5.5))
-      resident.home = pos(house)
-    }
-  }
-  if (area === 'E' || area === 'F') {
-    const dock = area === 'E' ? 1554 : 2540
-    put('sign', '桟橋', dock, 1613.5)
-    const boat = put('boat', '川舟', dock, 1614.5, 2.4, 0.9)
-    boat.open = false
-    boat.stage = 0
-    for (let i = 0; i < (area === 'E' ? 2 : 4); i++) put('fish', '魚籠', dock + 5 + 4 * i, 1613)
-    if (area === 'E') for (const x of [1850, 2100, 2400]) put('log', '流木', x, 1618, 1.5, 0.7)
-  }
-  if (area === 'D' || area === 'E') {
-    const cart = mark('cart', '荷車', 14, 2.5, 1.4, 1.8)
-    cart.open = false
-    cart.stage = 0
-  }
-  // 地下は地上と同じ座標系を用いるが外周を独立した石壁で囲う。
-  section = 'cellar'
-  serial = 0
-  const [sx, sy] = halls[area]!
-  if (area !== 'D') {
-    const room = (kind: Kind, name: string, x: number, y: number, w = 1, h = 1) =>
-      mark(kind, name, sx + x, sy + y, w, h, -1)
-    for (const sign of [-1, 1]) {
-      room('stone', '石壁', 0, sign * 6, 28, 0.5)
-      room('stone', '石壁', sign * 14, 0, 0.5, 12)
-    }
-    const poses: Record<string, [number, number]> = {
-      A: [-7, -15],
-      B: [-7, 26],
-      C: [34, -15],
-
-      E: [0, 81],
-      F: [-7, 35],
-    }
-    const [tx, ty] = poses[area]!
-    for (const end of [0, 1] as const) {
-      const outside = mark(
-        'stairs',
-        spec.underground + '・' + entries[end],
-        end ? tx : sx,
-        end ? ty : sy,
-        1.4,
-        1.4,
-      )
-      if (area === 'E' && !end) Object.assign(outside, tavernSteps, { house: tavernId })
-      const below = room('stairs', entries[end] + 'から地上へ', end ? 11 : -11, 0, 1.4, 1.4)
-      outside.to = pos(below)
-      below.to = pos(outside)
-    }
-    const cache = room('crate', '木箱', 0, -4)
-    if (area === 'E') {
-      const door = room('door', '酒場の戸', 5, 0, 0.3, 1.4)
-      door.barred = true
-      for (const sign of [-1, 1]) room('stone', '石壁', 5, sign * 3.35, 0.35, 5.3)
-      room('facility', '地下倉の横木', 3.2, 0)
-    } else {
-      room('stone', '石壁', -4, area === 'A' || area === 'F' ? 3 : -3, 0.6, 6)
-      // 広間の戸は出口側からだけ開く。奥を一巡した後の近道になる。
-      const pass = area === 'A' || area === 'F' ? -1.5 : -2
-      const gate = room('door', '仕切り戸', 4, pass, 0.3, 1.4)
-      gate.barred = true
-      for (const sign of [-1, 1]) {
-        const start = pass + sign * 0.7,
-          end = sign * 5.75
-        room('stone', '石壁', 4, (start + end) / 2, 0.4, Math.abs(end - start))
-      }
-      room('facility', '通路の横木', 5.6, pass).to = pos(gate)
-    }
-    // 奥の区画へ抜ける二か所の口を、北の壁の両端に開ける。
-    const north = land.props.find((p) => p.id === area + '-cellar-0')!
-    north.w = 22
-    for (const sign of [-1, 1]) room('stone', '石壁', sign * 13.625, -6, 1.25, 0.5)
-    if (area === 'C') {
-      const lift = mark('facility', '巻き上げ場', 30, -15)
-      const lower = room('facility', '巻き上げ場', 11, 3)
-      lift.to = pos(lower)
-      lower.to = pos(lift)
-    }
-    if (area === 'F') room('facility', '点検廊の鎖', -5, 2)
-    cellars(land, area, local(sx, sy, -1), seed, cache)
-  }
-  depths(land, area, seed)
-  const lairs: Record<string, Pos[]> = {
-    ghoul: [local(79, -24)],
-    giant: [at(593, 1499, -1)],
-    charger: [local(-92, 0)],
-    drowned: [local(-40, 43), local(-20, 43), local(10, 43)],
-    hound: [local(-18, -31), local(-20, -28)],
-    armour: [local(0, 16)],
-    wolf: [local(-14, -25)],
-    troll: [local(-37, -13)],
-    wyvern: [local(14, -25)],
-    gargoyle: [local(-84, -3), local(14, 81)],
-    basilisk: [local(15, -14)],
-    kelpie: [local(-35, 43)],
-  }
-  for (const monster of ecology.actors) {
-    const species = ecology.species.find((s) => s.id === monster.type)!
-    if (species.homeArea !== area) continue
-    const a = inhabit(
-      'm' + monster.id,
-      species.name,
-      species.hp,
-      lairs[monster.type]![monster.slot - 1]!,
-      draw('m' + monster.id, 'direction') * Math.PI * 2,
-    )
-    if (monster.type === 'wyvern') a.z = 6
-    if (monster.type === 'gargoyle') a.z = 3.5
-    if (monster.type === 'armour') {
-      addItem(a, 'poleaxe')
-      a.items[0]!.wear = 19
-    }
-  }
-  // 個々の居所を先に決め、全区画の配置後に群れの分を襲撃跡へ回す。
-  const choices = [
-    ['歩く死者', 60],
-    ['這う死者', 32],
-    ['走る死者', 44],
-    ['元衛兵', 80],
-  ] as const
-  const candidates = houses.filter(
-    (h) =>
-      !dwelling(h.id) && distance(h, land.spawn) > 24 && h.name !== '教会' && h.name !== '施療棟',
-  )
-  // 全員の元の抽選先を先に確保し、平時の家に二体目を入れない。
-  // 余った個体だけ同じ地域の近い空室へ。別の家の当選者や荷物は抽選し直さない。
-  const den = houses.find((_, i) => protectedDoor(i))
-  const occupied = new Set<House>()
-  if (den) occupied.add(den)
-  const overflow: { actor: Actor; home: House }[] = []
-  for (let i = 0; i < spec.undead; i++) {
-    const id = area + '-dead' + i
-    const type = draw(id, 'type')
-    const fixed = i === 0 ? 0 : area === 'D' ? villageRole(i) : ambushRole(id)
-    const [name, hp] =
-      choices[
-        fixed ??
-          (type < (area === 'B' ? 0.5 : 0.12)
-            ? 3
-            : type < 0.63
-              ? 0
-              : type < (area === 'C' ? 0.95 : 0.8)
-                ? 1
-                : 2)
-      ]
-    const angle = draw(id, 'facing') * 2 * Math.PI
-    let p: Pos, room: House | undefined
-    if (i === 0 && area === 'D') p = local(20.5, 0)
-    else if (area === 'D' && i === 1) p = at(585, 1513)
-    else if (area === 'D' && cryptPositions[i - 23]) p = cryptPositions[i - 23]!
-    else if (i < spec.undead / 2)
-      p = local(
-        (i % 2 ? 1 : -1) * (30 + draw(id, 'market') * 64),
-        ((Math.floor(i / 2) % 3) - 1) * 17 + draw(id, 'side') * 4 - 2,
-      )
-    else if (i < spec.undead * 0.58)
-      p =
-        draw(id, 'deep') < 0.6
-          ? haunt(area, draw(id, 'vault'))
-          : local(sx + draw(id, 'vault') * 14 - 7, sy + draw(id, 'aisle') * 6 - 3, -1)
-    else if (i < firstTraveller(spec.undead)) {
-      room = candidates[Math.floor(draw(id, 'inside') * candidates.length)]!
-      p = roomPoint(room)
-    } else p = local(0, 0) // 荷と道の脇の地形が決まってから割り当てる。
-    const actor = inhabit(id, name, hp, p, i === 0 ? Math.PI : angle)
-    if (
-      i < spec.undead / 2 &&
-      !(area === 'A' && i < 5) &&
-      !(area === 'B' && i === 21) &&
-      !(area === 'C' && i === 20) &&
-      !(area === 'D' && i < 4)
-    )
-      streets.push(actor)
-    if (room) {
-      if (room === den || (room.history === 'intact' && occupied.has(room)))
-        overflow.push({ actor, home: room })
-      occupied.add(room)
-    }
-    if (name === '元衛兵') addItem(actor, 'bolt', 2)
-    else if (draw(id, 'pocket') < 0.28) addItem(actor, 'cloth', 1)
-  }
-  for (const { actor, home } of overflow) {
-    const spare = candidates
-      .filter((h) => !occupied.has(h))
-      .toSorted(
-        (a, b) =>
-          Number(b.history === 'intact') - Number(a.history === 'intact') ||
-          distance(home, a) - distance(home, b) ||
-          (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
-      )[0]
-    if (!spare) throw new InvalidLayout('人型のための空室がない ' + actor.id)
-    land.repairs?.push(`予備室へ移動 ${actor.id} ${home.id}から${spare.id}`)
-    occupied.add(spare)
-    const point = roomPoint(spare)
-    Object.assign(actor, point, { home: pos(point) })
-  }
-  land.actors.push(...actors)
+// 折れ線までの距離と、その点の始点からの長さ。
+export type Trail = { path: readonly Spot[]; along: number[]; box: Box; long: number }
+export function trail(path: readonly Spot[], pad: number): Trail {
+  const along = [0]
+  for (let i = 1; i < path.length; i++)
+    along.push(along[i - 1]! + Math.hypot(path[i]!.x - path[i - 1]!.x, path[i]!.y - path[i - 1]!.y))
+  const xs = path.map((p) => p.x),
+    ys = path.map((p) => p.y)
   return {
-    center: houses[centreIndex]!,
-    neighbors: [...neighbors].map((i) => houses[i]!),
-    vacant: vacant.map(({ x, y, w, h, face, reach }) =>
-      Object.assign(local(x, y), { w, h, face, reach }),
-    ),
+    path,
+    along,
+    long: along.at(-1)!,
+    box: [
+      Math.min(...xs) - pad,
+      Math.min(...ys) - pad,
+      Math.max(...xs) + pad,
+      Math.max(...ys) + pad,
+    ],
   }
 }
-
-const roomPoint = (h: House) => (h.history === 'intact' ? lotPoint(h, 0, -1.5) : pos(h))
-
-// 住民と家族は決めた場所から動かさず、ほかの個体がよける。
-const kept = (a: Actor) => isFolk(a.name) || !!a.was
-function settleActors(g: Land, reserved: Set<Actor>) {
-  const placed: Actor[] = []
-  const order = [
-    ...g.actors.filter(kept),
-    ...[...reserved, ...g.actors.filter((a) => !reserved.has(a))].filter((a) => !kept(a)),
-  ]
-  for (const actor of order) {
-    if (!kept(actor) && actor.name !== '鬼火' && !actor.z) {
-      const safe = (p: Pos) =>
-        distance(p, g.spawn) >= 20 &&
-        !blocked(g, p) &&
-        !placed.some(
-          (a) => a.floor === p.floor && Math.abs(p.x - a.x) < 0.7 && Math.abs(p.y - a.y) < 0.7,
-        )
-      if (!safe(actor)) {
-        let found = false
-        for (let i = 1; i <= 240 && !found; i++) {
-          const r = Math.sqrt(i) * 0.55
-          const spot = at(
-            actor.x + Math.cos(i * 2.4) * r,
-            actor.y + Math.sin(i * 2.4) * r,
-            actor.floor,
-          )
-          // 家具や他の身体を避ける補正でも、平時の家へ外から押し込まない。
-          if (!safe(spot)) continue
-          if (actor.id.includes('-dead') && !actor.floor) {
-            const h = inside(g, spot)
-            if (h?.history === 'intact' || h?.id === 'A-h2') continue
-          }
-          recordMove(g, '足場', actor, spot)
-          Object.assign(actor, spot)
-          actor.home = pos(actor)
-          found = true
-        }
-        if (!found) throw new InvalidLayout('個体を置けない ' + actor.id)
-      }
+export const near = { d: 0, s: 0, side: 0 }
+export function beside(t: Trail, x: number, y: number) {
+  let best = 1e18
+  const { path, along } = t
+  for (let i = 0; i < path.length - 1; i++) {
+    const a = path[i]!,
+      b = path[i + 1]!,
+      ux = b.x - a.x,
+      uy = b.y - a.y,
+      n = ux * ux + uy * uy
+    const k = n ? clamp(((x - a.x) * ux + (y - a.y) * uy) / n) : 0
+    const dx = x - a.x - ux * k,
+      dy = y - a.y - uy * k,
+      d = dx * dx + dy * dy
+    if (d < best) {
+      best = d
+      near.s = along[i]! + (along[i + 1]! - along[i]!) * k
+      near.side = Math.sign(ux * dy - uy * dx)
     }
-    placed.push(actor)
   }
+  near.d = Math.sqrt(best)
+  return near
 }
-
-export function generate(seed: number): Land {
-  return generateWithSurvey(seed).land
-}
-
-export function generateWithSurvey(seed: number) {
-  return surveyLayout(seed, create)
-}
-function assemble(seed: number, map?: Land, affected?: Set<string>) {
-  const template = Math.floor(
-    worldRoll(seed, {
-      version: settlementVersion,
-      regionId: 'D',
-      placeId: 'river',
-      purpose: 'layout',
-      index: 0,
-    }) * 3,
-  )
-  const g: Land = {
-    generatorVersion,
-    template,
-    repairs: [],
-    houses: [],
-    roads: routes(),
-    spawn: centre('D'),
-    actors: [],
-    props: [],
+// 角を丸めた細かい折れ線にする。
+export function curved(path: readonly Spot[], step = 6): Spot[] {
+  const out: Spot[] = []
+  for (let i = 0; i < path.length - 1; i++) {
+    const p = path[Math.max(0, i - 1)]!,
+      a = path[i]!,
+      b = path[i + 1]!,
+      q = path[Math.min(path.length - 1, i + 2)]!
+    const n = Math.max(1, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / step))
+    for (let j = 0; j < n; j++) {
+      const t = j / n,
+        f = (c: 'x' | 'y') =>
+          0.5 *
+          (2 * a[c] +
+            (b[c] - p[c]) * t +
+            (2 * p[c] - 5 * a[c] + 4 * b[c] - q[c]) * t * t +
+            (3 * a[c] - p[c] - 3 * b[c] + q[c]) * t ** 3)
+      out.push({ x: f('x'), y: f('y') })
+    }
   }
-  const streets: Actor[] = []
-  const raids = design.regions.map(({ id }) =>
-    placeRegion(g, id, seed, template, streets, affected?.has(id) ? map : undefined),
-  )
-  monuments(g, seed)
-  masonry(g)
-  shelters(g)
-  lanes(g)
-  bridgehead(g, seed)
-  hunt(g, seed)
-  roost(g, seed)
-  furnace(g, seed)
-  inlets(g, seed)
-  ambush(g)
-  const roads = roadside(g, seed)
-  rampart(g, seed)
-  secureApproach(g)
-  return { g, streets, raids, roads, vacant: raids.map((r) => r.vacant) }
+  out.push(path.at(-1)!)
+  return out
 }
 
-export function create(seed: number) {
-  let draft = assemble(seed)
-  // 石垣、柱、橋詰の置き場所は家の状態にも依存する。遮断された組だけを再判定する。
-  const affected = new Set<string>()
-  const streetsRepaired: string[] = []
-  for (let attempt = 0; ; attempt++) {
-    const before = streetsRepaired.length
-    for (const { center, neighbors } of draft.raids)
-      for (const h of neighbors) {
-        if (connected(draft.g, center, h)) continue
-        const pair = center.id + '・' + h.id
-        if (attempt === 3) throw new InvalidLayout('通りの被害を修復できない ' + pair)
-        affected.add(center.id[0]!)
-        streetsRepaired.push(`被害が広がる通りを補正 ${pair} ${attempt + 1}巡目`)
+// 地形を変える部品。地域の設計から呼ぶ。
+export const ground = {
+  // 平らにする。r の内側は完全に平らで、fall m かけて元の高さへ戻す。
+  level(x: number, y: number, r: number, z: number, fall = 8, squash = 1): Op {
+    const pad = r + fall
+    return {
+      box: [x - pad, y - pad, x + pad, y + pad],
+      height: (px, py, h) =>
+        mix(
+          z,
+          h,
+          smooth(
+            r,
+            r + fall,
+            Math.hypot(px - x, (py - y) / squash) +
+              (cloud(px * 0.12, py * 0.12, 5) - 0.5) * fall * 0.5,
+          ),
+        ),
+    }
+  },
+  // 四角く平らにする。建物や広場の下に使う。
+  shelf(x: number, y: number, w: number, d: number, z: number, fall = 3, turn = 0): Op {
+    const pad = Math.hypot(w, d) / 2 + fall,
+      c = Math.cos(turn),
+      s = Math.sin(turn)
+    return {
+      box: [x - pad, y - pad, x + pad, y + pad],
+      height: (px, py, h) => {
+        const u = Math.abs((px - x) * c + (py - y) * s) - w / 2,
+          v = Math.abs(-(px - x) * s + (py - y) * c) - d / 2
+        return mix(z, h, smooth(0, fall, Math.hypot(Math.max(u, 0), Math.max(v, 0))))
+      },
+    }
+  },
+  // 盛り上げる（tall が負なら窪ませる）。steep が大きいほど縁が切り立つ。
+  mound(x: number, y: number, r: number, tall: number, steep = 1, squash = 1): Op {
+    return {
+      box: [x - r, y - r, x + r, y + r],
+      height: (px, py, h) => {
+        const d =
+          Math.hypot(px - x, (py - y) / squash) / r + (cloud(px * 0.1, py * 0.1, 7) - 0.5) * 0.25
+        return h + tall * clamp((1 - smooth(0, 1, d)) * steep)
+      },
+    }
+  },
+  // 溝や川。水面は level を指定した時だけ張る。
+  ditch(
+    path: readonly Spot[],
+    wide: number,
+    deep: number,
+    bank = 1.5,
+    water?: number,
+    name?: string,
+  ): Op {
+    const t = trail(curved(path, 4), wide / 2 + bank + 1)
+    return {
+      box: t.box,
+      height: (px, py, h) => {
+        const d = beside(t, px, py).d + (cloud(px * 0.3, py * 0.3, 3) - 0.5) * 0.7
+        return h - deep * (1 - smooth(wide / 2 - 0.3, wide / 2 + bank, d))
+      },
+      ...(water === undefined
+        ? {}
+        : { water: (px, py) => (beside(t, px, py).d < wide / 2 + bank ? water : undefined) }),
+      ...(name ? { name } : {}),
+    }
+  },
+  // 水面だけを置く。底は別に掘る。
+  pool(x: number, y: number, r: number, level: number, name?: string, squash = 1): Op {
+    return {
+      box: [x - r, y - r, x + r, y + r],
+      water: (px, py) => (Math.hypot(px - x, (py - y) / squash) < r ? level : undefined),
+      ...(name ? { name } : {}),
+    }
+  },
+  // 円い範囲を材で塗る。edge は縁の崩れの幅。
+  patch(x: number, y: number, r: number, what: Soil, weight = 1, edge = 4, squash = 1): Op {
+    const pad = r + edge
+    return {
+      box: [x - pad, y - pad, x + pad, y + pad],
+      paint: (px, py, w) => {
+        const d =
+          Math.hypot(px - x, (py - y) / squash) + (cloud(px * 0.25, py * 0.25, 11) - 0.5) * edge * 2
+        w[soil[what]]! += weight * (1 - smooth(r - edge, r + edge * 0.5, d))
+      },
+    }
+  },
+  // 四角い範囲を塗る。畑や床に使う。
+  field(
+    x: number,
+    y: number,
+    w: number,
+    d: number,
+    what: Soil,
+    weight = 1,
+    turn = 0,
+    edge = 0.6,
+  ): Op {
+    const pad = Math.hypot(w, d) / 2 + edge,
+      c = Math.cos(turn),
+      s = Math.sin(turn)
+    return {
+      box: [x - pad, y - pad, x + pad, y + pad],
+      paint: (px, py, out) => {
+        const u = Math.abs((px - x) * c + (py - y) * s) - w / 2,
+          v = Math.abs(-(px - x) * s + (py - y) * c) - d / 2
+        out[soil[what]]! +=
+          weight *
+          (1 - smooth(-edge, edge, Math.max(u, v) + (cloud(px * 0.8, py * 0.8, 4) - 0.5) * edge))
+      },
+    }
+  },
+  // 折れ線に沿って塗る。
+  strip(path: readonly Spot[], wide: number, what: Soil, weight = 1, edge = 1): Op {
+    const t = trail(curved(path, 4), wide / 2 + edge + 1)
+    return {
+      box: t.box,
+      paint: (px, py, w) => {
+        const d = beside(t, px, py).d + (cloud(px * 0.5, py * 0.5, 9) - 0.5) * edge * 1.5
+        w[soil[what]]! += weight * (1 - smooth(wide / 2 - edge * 0.5, wide / 2 + edge, d))
+      },
+    }
+  },
+}
+
+const shore = trail([...coast, coast[0]!], 40)
+function inland(x: number, y: number) {
+  let odd = false
+  for (let i = 0, j = coast.length - 1; i < coast.length; j = i++) {
+    const a = coast[i]!,
+      b = coast[j]!
+    if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) odd = !odd
+  }
+  return odd
+}
+const spines = ridges.map((r) => ({
+  ...r,
+  t: trail(curved(r.path, 10), Math.max(r.r0, r.r1) + 26),
+}))
+const inside = (b: Box, x: number, y: number) => x >= b[0] && y >= b[1] && x <= b[2] && y <= b[3]
+// 海の底から丘まで。道と地域の手を加える前の高さ。
+function wild(x: number, y: number) {
+  const off =
+    beside(shore, x, y).d * (inland(x, y) ? 1 : -1) + (cloud(x * 0.05, y * 0.05, 2) - 0.5) * 14
+  let h =
+    off < 0
+      ? Math.max(-4, -0.6 + off * 0.35)
+      : 3.6 * smooth(0, 26, off) - 0.6 * (1 - smooth(0, 6, off))
+  if (off > 6)
+    h +=
+      ((cloud(x * 0.021, y * 0.021, 1) - 0.5) * 5 + (cloud(x * 0.09, y * 0.09, 3) - 0.5) * 1.1) *
+      smooth(6, 40, off)
+  for (const s of spines) {
+    if (!inside(s.t.box, x, y)) continue
+    const q = beside(s.t, x, y),
+      r = mix(s.r0, s.r1, q.s / s.t.long)
+    const d = (q.d + (cloud(x * 0.06, y * 0.06, 8) - 0.5) * r * 0.35) / r
+    const rise = s.tall * (1 - smooth(0.35, 1.12, d))
+    if (rise > 0) h = Math.max(h, 3 + rise)
+  }
+  return h
+}
+export const sea = 0
+
+type Way = { t: Trail; z: number[]; step: number; wide: number }
+export type Tile = {
+  // 1 m ごとの高さと水面。端は隣の升と共有する。
+  h: Float32Array
+  w: Float32Array
+  // 0.5 m ごとの材の重み。
+  paint: Float32Array
+}
+export const tileSide = 32
+const nodes = tileSide + 1,
+  marks = tileSide * 2 + 1
+
+export class Land {
+  private ops: Op[]
+  private ways: Way[]
+  private tiles = new Map<number, Tile>()
+  // 水門で動く水位。名のある水域だけを変える。
+  levels: Record<string, number> = {}
+  constructor(ops: readonly Op[], closed: readonly string[] = []) {
+    this.ops = [...ops]
+    this.ways = []
+    // 道は緩やかな勾配にならし、周りの斜面をなじませる。
+    for (const r of roads) {
+      const t = trail(curved(r.path), r.wide / 2 + 8),
+        step = 3,
+        z: number[] = []
+      for (let s = 0; s <= t.long; s += step) {
+        const p = pointOn(t, s)
+        z.push(this.shaped(p.x, p.y))
       }
-    if (before === streetsRepaired.length) break
-    draft = assemble(seed, draft.g, affected)
+      for (let pass = 0; pass < 14; pass++)
+        for (let i = 1; i < z.length - 1; i++) z[i] = (z[i - 1]! + z[i]! * 2 + z[i + 1]!) / 4
+      if (!closed.includes(r.id)) this.ways.push({ t, z, step, wide: r.wide })
+    }
   }
-  const { g, streets } = draft
-  if (streetsRepaired.length) g.repairs?.unshift(...streetsRepaired)
-  const raids = draft.raids.map((v) => v.center)
-  const reserved = new Set(
-    g.actors.filter((a) => !a.id.includes('-dead') || ambushRole(a.id) === 1),
-  )
-  const groups = clusters(g, seed, [...reserved])
-  for (const group of groups) for (const a of group.members) reserved.add(a)
-  // ここで道端の死者のために崖を切ると、所持品や地形の抽選が同じでも道幅が変わる。
-  const settled = { ...g, actors: g.actors.filter((a) => !draft.roads.travellers.has(a)) }
-  settleActors(settled, reserved)
-  checkClusters(groups)
-  sleepers(g, seed)
-  bluffs(settled)
-  populate(g, seed, draft.roads)
-  gather(g, seed, groups)
-  const facilities = yards(g, seed, streets, groups)
-  meadow(g, seed)
-  ruins(
-    g,
-    seed,
-    draft.vacant.map((vacant, i) => ({ area: design.regions[i]!.id, vacant })),
-  )
-  hide(g, seed)
-  scatter(g, seed)
-  landmarks(g, seed)
-  towerRemains(g)
-  notes(g)
-  checkClusters([...groups, ...facilities])
-  checkGatheringSites(g)
-  checkAmbush(g)
-  checkLanes(g)
-  checkBridgehead(g)
-  checkCellars(g)
-  checkHunt(g)
-  checkChurch(g)
-  checkRoost(g)
-  checkFurnace(g)
-  checkInlets(g)
-  checkRoadside(g)
-  checkRampart(g)
-  return { land: g, raids, groups, facilities, metrics: survey(g), lengths: checkPassages(g) }
+  private shaped(x: number, y: number) {
+    let h = wild(x, y)
+    for (const o of this.ops) if (o.height && inside(o.box, x, y)) h = o.height(x, y, h)
+    return h
+  }
+  private rough(x: number, y: number) {
+    let h = this.shaped(x, y)
+    for (const w of this.ways) {
+      if (!inside(w.t.box, x, y)) continue
+      const q = beside(w.t, x, y)
+      if (q.d > w.wide / 2 + 7) continue
+      const f = Math.min(w.z.length - 1.001, q.s / w.step),
+        i = Math.floor(f),
+        z = mix(w.z[i]!, w.z[i + 1] ?? w.z[i]!, f - i)
+      h = mix(z, h, smooth(w.wide / 2 + 0.4, w.wide / 2 + 6.5, q.d))
+    }
+    return h
+  }
+  private flood(x: number, y: number, h: number) {
+    let level: number = h < sea ? sea : dry
+    for (const o of this.ops)
+      if (o.water && inside(o.box, x, y)) {
+        const v = o.water(x, y)
+        if (v !== undefined) level = (o.name ? this.levels[o.name] : undefined) ?? v
+      }
+    return level
+  }
+  private brush(x: number, y: number, w: Weights, h: number, slope: number) {
+    w.fill(0)
+    w[soil.earth] = 0.42
+    const lush = cloud(x * 0.045, y * 0.045, 21)
+    w[soil.grass] = 0.25 + lush * 0.75
+    w[soil.wild] = clamp((lush - 0.56) * 4) * 0.9
+    w[soil.leaves] = clamp((cloud(x * 0.07, y * 0.07, 33) - 0.6) * 5) * 0.7
+    if (h < 1.1) {
+      const f = 1 - smooth(0.3, 1.1, h)
+      w[soil.sand]! += 2 * f
+      w[soil.grass]! *= 1 - f
+      w[soil.wild]! *= 1 - f
+    }
+    // 急な斜面は岩肌が出る。
+    w[soil.rock]! += clamp((slope - 0.42) * 4) * 1.6
+    for (const v of blood) {
+      if (!inside(v.box, x, y)) continue
+      const d = beside(v, x, y).d + (grain(x * 0.7, y * 0.7, 3) - 0.5) * 0.8
+      w[soil.gore]! += 1.4 * (1 - smooth(0.25, 0.8, d))
+    }
+    for (const r of this.ways) {
+      if (!inside(r.t.box, x, y)) continue
+      const d = beside(r.t, x, y).d + (cloud(x * 0.4, y * 0.4, 6) - 0.5) * 1.4,
+        f = 1 - smooth(r.wide / 2 - 0.5, r.wide / 2 + 0.9, d)
+      w[soil.earth]! += 1.3 * f
+      w[soil.wild]! *= 1 - f
+      w[soil.gore]! *= 1 - f
+      // 車輪の跡に水が残る。
+      w[soil.mud]! += f * clamp((cloud(x * 0.13, y * 0.13, 44) - 0.52) * 6)
+    }
+    for (const o of this.ops) if (o.paint && inside(o.box, x, y)) o.paint(x, y, w, h)
+  }
+  tile(i: number, j: number): Tile {
+    const key = i * 4096 + j
+    let t = this.tiles.get(key)
+    if (t) return t
+    const x0 = i * tileSide,
+      y0 = j * tileSide
+    t = {
+      h: new Float32Array(nodes * nodes),
+      w: new Float32Array(nodes * nodes),
+      paint: new Float32Array(marks * marks * kinds),
+    }
+    for (let b = 0, at = 0; b < nodes; b++)
+      for (let a = 0; a < nodes; a++, at++) {
+        t.h[at] = this.rough(x0 + a, y0 + b)
+        t.w[at] = this.flood(x0 + a, y0 + b, t.h[at]!)
+      }
+    const w = new Float32Array(kinds)
+    for (let b = 0, at = 0; b < marks; b++)
+      for (let a = 0; a < marks; a++, at += kinds) {
+        const u = Math.min(nodes - 1, a >> 1),
+          v = Math.min(nodes - 1, b >> 1)
+        const n = (p: number, q: number) =>
+          t.h[clamp(p, 0, nodes - 1) + clamp(q, 0, nodes - 1) * nodes]!
+        const slope = Math.hypot(n(u + 1, v) - n(u - 1, v), n(u, v + 1) - n(u, v - 1)) / 2
+        this.brush(x0 + a / 2, y0 + b / 2, w, n(u, v), slope)
+        t.paint.set(w, at)
+      }
+    if (this.tiles.size > 420) this.tiles.delete(this.tiles.keys().next().value!)
+    this.tiles.set(key, t)
+    return t
+  }
+  // 水位を変えた後に、水面の値だけを作り直す。
+  refill() {
+    for (const [key, t] of this.tiles) {
+      const x0 = Math.floor(key / 4096) * tileSide,
+        y0 = (key % 4096) * tileSide
+      for (let b = 0, at = 0; b < nodes; b++)
+        for (let a = 0; a < nodes; a++, at++) t.w[at] = this.flood(x0 + a, y0 + b, t.h[at]!)
+    }
+  }
+  height(x: number, y: number) {
+    const i = Math.floor(x / tileSide),
+      j = Math.floor(y / tileSide)
+    const { h } = this.tile(i, j)
+    const u = x - i * tileSide,
+      v = y - j * tileSide,
+      a = Math.floor(u),
+      b = Math.floor(v),
+      p = u - a,
+      q = v - b,
+      at = a + b * nodes
+    const top = h[at]! + (h[at + 1]! - h[at]!) * p,
+      low = h[at + nodes]! + (h[at + nodes + 1]! - h[at + nodes]!) * p
+    return top + (low - top) * q
+  }
+  // 水面の高さ。水がなければ dry。
+  water(x: number, y: number) {
+    const i = Math.floor(x / tileSide),
+      j = Math.floor(y / tileSide)
+    return this.tile(i, j).w[Math.round(x - i * tileSide) + Math.round(y - j * tileSide) * nodes]!
+  }
+  depth(x: number, y: number) {
+    return Math.max(0, this.water(x, y) - this.height(x, y))
+  }
+  // 材の重みを半メートルの升から補間する。
+  weigh(x: number, y: number, out: Weights) {
+    const i = Math.floor(x / tileSide),
+      j = Math.floor(y / tileSide)
+    const { paint } = this.tile(i, j)
+    const u = (x - i * tileSide) * 2,
+      v = (y - j * tileSide) * 2,
+      a = Math.floor(u),
+      b = Math.floor(v),
+      p = u - a,
+      q = v - b,
+      at = (a + b * marks) * kinds,
+      low = at + marks * kinds
+    for (let k = 0; k < kinds; k++) {
+      const top = paint[at + k]! * (1 - p) + paint[at + kinds + k]! * p,
+        end = paint[low + k]! * (1 - p) + paint[low + kinds + k]! * p
+      out[k] = top * (1 - q) + end * q
+    }
+  }
+  // その位置でいちばん重い材。
+  soil(x: number, y: number): number {
+    const i = Math.floor(x / tileSide),
+      j = Math.floor(y / tileSide)
+    const { paint } = this.tile(i, j)
+    const at =
+      (Math.round((x - i * tileSide) * 2) + Math.round((y - j * tileSide) * 2) * marks) * kinds
+    let best = 0
+    for (let k = 1; k < kinds; k++) if (paint[at + k]! > paint[at + best]!) best = k
+    return best
+  }
 }
+export function pointOn(t: Trail, s: number) {
+  let i = 0
+  while (i < t.path.length - 2 && t.along[i + 1]! < s) i++
+  const a = t.path[i]!,
+    b = t.path[i + 1]!,
+    k = clamp((s - t.along[i]!) / Math.max(1e-6, t.along[i + 1]! - t.along[i]!))
+  return { x: mix(a.x, b.x, k), y: mix(a.y, b.y, k), turn: Math.atan2(b.y - a.y, b.x - a.x) }
+}
+const blood = veins.map((v) => trail(curved(v), 3))
+export { size }

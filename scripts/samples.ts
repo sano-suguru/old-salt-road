@@ -1,4 +1,4 @@
-// 録音の断片を切り出し、src/view/samples/ の配布ファイルと位置の表を作り直す。
+// 録音の断片を切り出し、src/sound/samples/ の配布ファイルと位置の表を作り直す。
 // 使い方: node scripts/samples.ts <原音の保存先>。ffmpeg、curl、unzip が必要。
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -8,7 +8,7 @@ import { beds, clips, type Clips } from './cuts.ts'
 import sources from './sources.json' with { type: 'json' }
 
 const rate = 32000
-const output = 'src/view/samples'
+const output = 'src/sound/samples'
 const cache = process.argv[2]
 if (!cache) throw Error('原音の保存先を指定する')
 mkdirSync(cache, { recursive: true })

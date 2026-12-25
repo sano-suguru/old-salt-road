@@ -1,0 +1,959 @@
+import { fits, Stage } from '../render/stage.ts'
+import { viewport, W, H } from '../render/screen.ts'
+import { packNames } from '../art/parts/index.ts'
+import { Broken, Old, pack, Shelf, unpack, type Kind, type Slot } from '../save/shelf.ts'
+import { Game, type News } from '../sim/game.ts'
+import { newState, type ClassId, type FolkId, type State } from '../sim/state.ts'
+import { begin } from '../sim/step.ts'
+import { endingText, succeed, type Ending } from '../sim/story.ts'
+import type { Cue } from '../sound/cue.ts'
+import { Sound } from '../sound/index.ts'
+import { button, el } from '../ui/dom.ts'
+import { Hud } from '../ui/hud.ts'
+import { bagPanel, paper, type BagView } from '../ui/panels/bag.ts'
+import { buildPanel, makePanel } from '../ui/panels/make.ts'
+import { mapPanel } from '../ui/panels/map.ts'
+import { optionsPanel, type OptionsView } from '../ui/panels/options.ts'
+import { endingPanel, plainPanel, type Choice } from '../ui/panels/plain.ts'
+import { restPanel } from '../ui/panels/rest.ts'
+import { storePanel } from '../ui/panels/store.ts'
+import { begin as greet, talkPanel } from '../ui/panels/talk.ts'
+import { classPanel, titlePanel, worldsPanel } from '../ui/panels/title.ts'
+import { Screens, type Screen } from '../ui/screens.ts'
+import { Carver } from '../view/carver.ts'
+import { Parade } from '../view/parade.ts'
+import { Scene } from '../view/scene.ts'
+import { Vista } from '../view/vista.ts'
+import { build } from '../world/build.ts'
+import type { Pos, Site } from '../world/site.ts'
+import { Space } from '../world/space.ts'
+import { Controls } from './controls.ts'
+import { Play } from './play.ts'
+import { keyName, loadSettings, saveSettings } from './settings.ts'
+import { credits } from './credits.ts'
+
+// タイトルから結末までの流れをつなぐ。
+type Mode = 'title' | 'classes' | 'loading' | 'play' | 'dead' | 'ending'
+const autosave = 40
+export const landing = (site: Site): Pos & { turn: number } => {
+  const p = site.posts.find((v) => v.use === 'start') ?? { layer: 0, x: 433, y: 236, z: 0, turn: 0 }
+  return { layer: p.layer, x: p.x, y: p.y, z: p.z, turn: p.turn ?? 0 }
+}
+export class App {
+  readonly settings = loadSettings()
+  readonly canvas = el('canvas', 'world')
+  readonly cover = el('div', 'cover')
+  readonly veil = el('div', 'veil')
+  readonly stage: Stage
+  readonly carver = new Carver()
+  readonly scene: Scene
+  readonly hud = new Hud(this.settings)
+  readonly screens: Screens
+  readonly controls: Controls
+  readonly sound = new Sound()
+  readonly shelf = new Shelf()
+  readonly vista = new Vista()
+  private parade: Parade
+  private site: Site
+  private space: Space
+  mode: Mode = 'title'
+  play: Play | undefined
+  private last = 0
+  private slot = 0
+  private slots: Slot[] = []
+  private chosen: ClassId = 'knight'
+  private wait = 0
+  private due = autosave
+  private writing: Promise<unknown> = Promise.resolve()
+  private full = false
+  private bag: BagView = { tab: 'bag', at: 'slot:right' }
+  private made = { at: '' }
+  private options: OptionsView = { tab: 'screen' }
+  private started = 0
+  private bar = el('div', 'loading', el('i'))
+  constructor(root: HTMLElement) {
+    this.stage = new Stage(this.canvas, import.meta.env.BASE_URL)
+    this.scene = new Scene(this.stage, this.carver)
+    this.parade = new Parade(this.carver)
+    const layer = el('div', 'screens')
+    this.cover.append(this.vista.canvas)
+    root.append(this.canvas, this.cover, this.hud.root, this.veil, this.bar, layer)
+    this.screens = new Screens(layer)
+    this.controls = new Controls(this.canvas, this.settings)
+    this.site = build(1)
+    this.space = new Space(this.site)
+    // 夜景を受け取れなくても、題名と項目は使える。
+    void this.vista.load(import.meta.env.BASE_URL).catch(() => undefined)
+    // 近くの地域から順に、部品を後ろで読み込んでおく。
+    for (const p of packNames) this.stage.quarry.pack(p)
+    this.style()
+    this.bind()
+    this.fit()
+    void this.refresh().then(() => this.title())
+    requestAnimationFrame((t) => this.frame(t))
+  }
+  private bind() {
+    addEventListener('resize', () => this.fit())
+    const { controls, screens } = this
+    screens.onchange = () => {
+      const live = this.mode === 'play' && !screens.open
+      controls.clear()
+      controls.live = live
+      if (this.play) this.play.paused = !live
+      document.body.classList.toggle('playing', live)
+    }
+    screens.onsound = (name) =>
+      this.sound.frame(this.quiet(), [{ name, x: 0, y: 0, z: 0, loud: 1 }], 0)
+    for (const e of ['pointerdown', 'keydown'] as const)
+      addEventListener(e, () => {
+        this.sound.start()
+        this.sound.settings(this.settings)
+      })
+    addEventListener('visibilitychange', () => {
+      if (document.hidden) this.interrupt()
+    })
+    addEventListener('blur', () => this.interrupt())
+    addEventListener('pagehide', () => void this.save())
+    this.canvas.addEventListener('webglcontextlost', () =>
+      this.interrupt('画面の描画が止まりました。戻るまで待ってください'),
+    )
+    this.stage.onrestore = () => {
+      if (screens.top?.name === 'pause') this.pause()
+    }
+    controls.onescape = () => {
+      if (this.play?.placing) this.play.placing = undefined
+      else this.pause()
+    }
+    controls.onclick = (b) => {
+      const { play } = this
+      if (!play?.placing) return false
+      if (b === 0) play.raise()
+      else if (b === 2) play.placing.turn += Math.PI / 8
+      return true
+    }
+    controls.onwheel = (by) => {
+      if (this.play?.choose(by)) return
+      this.zoom(-by)
+    }
+    controls.ontap = (a) => {
+      const { play } = this
+      if (!play) return
+      const { game } = play
+      this.hud.did(game, a)
+      if (a === 'use') play.use()
+      else if (a === 'swap') play.send({ do: 'swap' })
+      else if (a === 'light') play.send({ do: 'light' })
+      else if (a === 'ground') play.send({ do: 'ground' })
+      else if (a === 'hook') play.send({ do: 'cast' })
+      else if (a === 'mimic') play.send({ do: 'mimic' })
+      else if (a.startsWith('quick')) {
+        play.send({ do: 'quick', slot: Number(a.slice(5)) - 1 })
+        this.hud.showQuick(play.seconds)
+      } else if (a === 'bag') this.openBag()
+      else if (a === 'make') this.openMake()
+      else if (a === 'build') this.openBuild()
+      else if (a === 'map') this.openMap()
+      else if (a === 'turnLeft') this.turn(-1)
+      else if (a === 'turnRight') this.turn(1)
+      else if (a === 'zoomIn') this.zoom(1)
+      else if (a === 'zoomOut') this.zoom(-1)
+    }
+  }
+  private turn(by: number) {
+    const { eye } = this.scene
+    eye.dir = (eye.dir + by + 4) % 4
+  }
+  private zoom(by: number) {
+    const { eye } = this.scene
+    eye.zoom = Math.max(0, Math.min(2, eye.zoom + by))
+  }
+  // 端末の画素に合わせ、内部の画素を整数倍で映す。
+  private fit() {
+    const k = devicePixelRatio || 1,
+      w = Math.max(W, Math.floor(innerWidth * k)),
+      h = Math.max(H, Math.floor(innerHeight * k))
+    this.canvas.width = w
+    this.canvas.height = h
+    const v = viewport(w, h)!,
+      css = innerWidth / w
+    this.vista.canvas.style.cssText = `left:${v.x * css}px;top:${v.y * css}px;width:${v.w * css}px;height:${v.h * css}px`
+    this.style()
+  }
+  // 文字は、書体の画素が崩れない16の倍数に揃える。
+  private style() {
+    const k = devicePixelRatio || 1,
+      size = Math.max(
+        1,
+        Math.round(Math.min(innerWidth / 1280, innerHeight / 720) ** 0.6 * this.settings.ui * k),
+      )
+    document.documentElement.style.setProperty('--px', `${size / k}px`)
+  }
+  private changed = () => {
+    saveSettings(this.settings)
+    this.sound.settings(this.settings)
+    this.style()
+  }
+  private quiet() {
+    return {
+      x: 0,
+      y: 0,
+      z: 0,
+      right: 0,
+      region: 'road' as const,
+      indoors: false,
+      under: false,
+      day: 0,
+      weather: 'cloud' as const,
+      wind: 0.35,
+      chased: 0,
+      vein: 0,
+      health: 1,
+      near: 0.4,
+      stakes: 0,
+      around: { water: 0.3, fire: 0, trees: 0.2, blood: 0, crowd: 0 },
+      paused: false,
+    }
+  }
+
+  // タイトル。
+  private async refresh() {
+    try {
+      this.slots = await this.shelf.list()
+    } catch {
+      this.slots = [1, 2, 3].map((id) => ({ id }))
+      this.full = true
+    }
+  }
+  title() {
+    this.mode = 'title'
+    this.play = undefined
+    this.shelf.release()
+    this.screens.clear()
+    this.cover.className = 'cover on'
+    this.veil.className = 'veil'
+    this.hud.root.style.display = 'none'
+    const newest = this.slots
+      .filter((s) => s.now && !s.why)
+      .sort((a, b) => b.now!.saved - a.now!.saved)[0]
+    this.screens.push({
+      name: 'title',
+      root: titlePanel({
+        ...(newest?.now
+          ? { resume: { brief: newest.now, run: () => void this.open(newest.id, 'now') } }
+          : {}),
+        worlds: () => this.worlds(),
+        settings: () => this.openOptions(),
+        about: () => this.about(),
+      }),
+    })
+  }
+  private about() {
+    this.panel('about', () =>
+      el(
+        'div',
+        'panel',
+        el(
+          'header',
+          '',
+          el('h2', '', '素材と権利'),
+          el('span', 'grow'),
+          button('閉じる', () => this.screens.pop(), 'plain'),
+        ),
+        el(
+          'div',
+          'scroll',
+          ...credits.map(([t, b]) =>
+            el('section', '', el('h3', '', t), ...b.map((v) => el('p', '', v))),
+          ),
+        ),
+      ),
+    )
+  }
+  private worlds(note = '') {
+    const draw = (text = note) =>
+      worldsPanel(
+        this.slots,
+        {
+          start: (slot) => void this.choose(slot),
+          open: (slot, kind) => void this.open(slot, kind),
+          out: (slot) => void this.write(slot),
+          load: (slot) => this.load(slot),
+          drop: (slot) =>
+            this.ask(
+              '世界を消す',
+              ['この世界の続きと、書き留めた記録を消す。元には戻せない'],
+              '消す',
+              async () => {
+                await this.shelf.remove(slot)
+                await this.refresh()
+                this.screens.swap('worlds', draw(''))
+              },
+            ),
+          back: () => this.screens.pop(),
+        },
+        text,
+      )
+    if (this.screens.has('worlds')) this.screens.swap('worlds', draw())
+    else this.screens.push({ name: 'worlds', root: draw(), back: () => this.screens.pop() })
+  }
+  private ask(title: string, lines: string[], yes: string, run: () => void | Promise<void>) {
+    this.screens.push({
+      name: 'ask',
+      back: () => this.screens.pop(),
+      root: plainPanel(title, lines, [
+        { text: 'やめる', run: () => this.screens.pop() },
+        {
+          text: yes,
+          run: () => {
+            this.screens.pop()
+            void run()
+          },
+        },
+      ]),
+    })
+  }
+  private async write(slot: number) {
+    try {
+      const now =
+        this.play && this.slot === slot
+          ? this.play.game.state
+          : (await this.shelf.read(slot, 'now')).state
+      const a = el('a')
+      a.href = URL.createObjectURL(new Blob([pack(now)], { type: 'application/json' }))
+      a.download = `herzgrab-${slot}.json`
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000)
+    } catch (e) {
+      this.tell('書き出せない', this.why(e))
+    }
+  }
+  private load(slot: number) {
+    const f = el('input')
+    f.type = 'file'
+    f.accept = '.json,application/json'
+    f.addEventListener('change', async () => {
+      const file = f.files?.[0]
+      if (!file) return
+      try {
+        await this.shelf.write(slot, 'now', unpack(await file.text()))
+        await this.refresh()
+        this.worlds('読み込んだ')
+      } catch (e) {
+        this.tell('読み込めない', this.why(e))
+      }
+    })
+    f.click()
+  }
+  private why(e: unknown) {
+    if (e instanceof Old)
+      return `${e.message}の記録なので、この版では開けない。記録はそのまま残してある`
+    if (e instanceof Broken) return `記録が壊れている（${e.message}）`
+    if (e instanceof DOMException && e.name === 'QuotaExceededError')
+      return '保存する場所が足りない'
+    return e instanceof Error && e.message ? e.message : '保存先を使えない'
+  }
+  private tell(title: string, text: string) {
+    this.screens.push({
+      name: 'tell',
+      back: () => this.screens.pop(),
+      root: plainPanel(
+        title,
+        [text],
+        [{ text: '閉じる', run: () => this.screens.pop(), main: true }],
+      ),
+    })
+  }
+
+  // クラスを選ぶ。初めての時と、次の主人公が着く時に使う。
+  private async choose(slot: number) {
+    if (!(await this.shelf.claim(slot)))
+      return this.tell('開けない', 'この世界は、別のタブで開いている')
+    this.slot = slot
+    const p = landing(this.site)
+    this.stage.world(this.site, this.space)
+    this.stage.quarry.world(this.site.seed, [])
+    this.stage.prepare(p.x, p.y, p.layer)
+    this.pickClass(
+      1,
+      (cls) => {
+        const seed = Math.floor(Math.random() * 2 ** 31)
+        void this.enter(newState(seed, cls, landing(this.site)), true)
+      },
+      () => this.title(),
+    )
+  }
+  private pickClass(nth: number, go: (c: ClassId) => void, back?: () => void) {
+    this.screens.clear()
+    this.mode = 'classes'
+    this.cover.className = 'cover'
+    this.veil.className = 'veil on quick'
+    this.started = 0
+    this.hud.root.style.display = 'none'
+    const draw = () =>
+      classPanel(
+        this.chosen,
+        nth,
+        (c) => {
+          if (c === this.chosen) return
+          this.chosen = c
+          this.parade.choose(c, performance.now() / 1000)
+          this.screens.swap('classes', draw())
+        },
+        () => go(this.chosen),
+        back,
+      )
+    const s: Screen = { name: 'classes', root: draw(), first: `[data-cls="${this.chosen}"]` }
+    if (back) s.back = back
+    this.screens.push(s)
+  }
+
+  // 世界へ入る。
+  private async open(slot: number, kind: Kind) {
+    if (!(await this.shelf.claim(slot)))
+      return this.tell('開けない', 'この世界は、別のタブで開いている')
+    this.slot = slot
+    try {
+      const { state, older } = await this.shelf.read(slot, kind)
+      if (kind === 'mark') await this.shelf.write(slot, 'now', state)
+      await this.enter(state, false)
+      if (older) this.hud.say('新しい記録が壊れていたので、一つ前から始めた', this.last / 1000)
+    } catch (e) {
+      this.shelf.release()
+      this.tell('開けない', this.why(e))
+    }
+  }
+  private async enter(state: State, fresh: boolean) {
+    this.screens.clear()
+    this.mode = 'loading'
+    this.veil.className = 'veil on quick'
+    this.cover.className = 'cover'
+    this.wait = 0
+    // 暗くなってから、世界を組み立てる。
+    await new Promise((ok) => setTimeout(ok, 260))
+    const site = fresh || state.seed !== this.site.seed ? build(state.seed) : this.site
+    const start = landing(site)
+    if (fresh)
+      Object.assign(state.hero, {
+        layer: start.layer,
+        x: start.x,
+        y: start.y,
+        z: start.z,
+        facing: start.turn,
+      })
+    const game = new Game(state, site)
+    if (fresh) state.hero.z = game.space.stand(start.layer, start.x, start.y, start.z)
+    begin(game, fresh)
+    this.arrive(game)
+  }
+  private arrive(game: Game) {
+    this.mode = 'loading'
+    this.wait = 0
+    this.controls.stand()
+    this.scene.eye.zoom = 1
+    this.play = new Play(game, this.scene, this.hud, this.controls, this.sound, this.settings)
+    this.play.onnews = (n) => this.news(n)
+    this.hud.root.style.display = ''
+  }
+  // 今いる地域を描くのに要る束が届いたか。残りは、遊んでいる間に後ろで受け取る。
+  private packed(region: string) {
+    return packNames.every(
+      (p, i) => (i > 5 && p !== region) || this.stage.quarry.state(p) === 'ready',
+    )
+  }
+  private ready() {
+    const { state } = this.play!.game
+    this.mode = 'play'
+    this.due = autosave
+    this.veil.className = 'veil'
+    this.bar.className = 'loading'
+    this.screens.onchange()
+    void this.save()
+    if (state.hero.dead !== undefined) this.next()
+    else if (state.ending && state.ending !== 'stop' && !state.flags['endingSeen']) this.ending()
+  }
+
+  // 保存。書き終えてから知らせる。続けて頼まれた時は、前の書き込みを待つ。
+  save(kind: Kind = 'now') {
+    const { play, slot } = this
+    if (!play || !slot || this.shelf.held !== slot) return Promise.resolve(false)
+    this.due = autosave
+    const { state } = play.game
+    return (this.writing = this.writing.then(async () => {
+      try {
+        await this.shelf.write(slot, kind, state)
+        this.full = false
+        return true
+      } catch (e) {
+        if (!this.full) this.hud.say(`保存できない。${this.why(e)}`, this.last / 1000)
+        this.full = true
+        return false
+      }
+    })) as Promise<boolean>
+  }
+
+  // 世界からの知らせ。
+  private news(n: News) {
+    const { play } = this
+    if (!play) return
+    if (n.kind === 'place') this.hud.place(n.name, play.seconds)
+    else if (n.kind === 'note') {
+      this.panel('note', () =>
+        el(
+          'div',
+          'panel letter',
+          paper(n.id),
+          button('閉じる', () => this.screens.pop(), 'main'),
+        ),
+      )
+    } else if (n.kind === 'cut') {
+      this.veil.className = 'veil on instant'
+      this.started = -Math.max(0.25, n.long / 30)
+    } else if (n.kind === 'panel') this.show(n.panel, n.target)
+    else if (n.kind === 'scene' && n.id.startsWith('ending/')) this.ending()
+  }
+  private show(panel: string, target: string) {
+    const { play } = this
+    if (!play) return
+    const { game } = play
+    if (panel === 'store')
+      this.panel('store', (redraw) =>
+        storePanel(
+          game,
+          target,
+          (c) => play.send(c),
+          redraw,
+          () => this.screens.pop(),
+        ),
+      )
+    else if (panel === 'talk') {
+      const v = greet(game, target as FolkId)
+      this.panel('talk', (redraw) =>
+        talkPanel(
+          game,
+          v,
+          (c) => play.send(c),
+          redraw,
+          () => this.screens.pop(),
+        ),
+      )
+    } else if (panel === 'craft') this.openMake()
+    else if (panel === 'sleep') {
+      const v = { hours: 0 }
+      this.panel('rest', (redraw) =>
+        restPanel(
+          game,
+          v,
+          (c) => play.send(c),
+          redraw,
+          () => this.screens.pop(),
+        ),
+      )
+    } else if (panel === 'record')
+      void this.save('mark').then((ok) => ok && this.hud.say('ここまでを書き留めた', play.seconds))
+    else if (panel === 'sign') {
+      const p = game.site.posts.find((v) => v.id === target)
+      const text = p?.data?.['text']
+      const lines = Array.isArray(text) ? (text as string[]) : [String(text ?? '')]
+      this.panel('sign', () =>
+        el(
+          'div',
+          'panel letter',
+          el('article', 'paper', el('h3', '', p?.name ?? ''), ...lines.map((t) => el('p', '', t))),
+          button('閉じる', () => this.screens.pop(), 'main'),
+        ),
+      )
+    } else if (panel === 'choose') this.decide()
+  }
+  // 閉じるキーと書き直しを備えた画面を開く。
+  private panel(name: string, draw: (redraw: () => void) => HTMLElement, key?: string) {
+    if (this.screens.has(name)) return
+    const redraw = () => this.screens.swap(name, draw(redraw))
+    this.screens.push({
+      name,
+      root: draw(redraw),
+      back: () => this.screens.pop(),
+      key: (e) => {
+        const { keys } = this.settings
+        if (e.repeat || e.target instanceof HTMLInputElement) return false
+        // 開いた時と同じキーと、調べるキーで閉じられる。
+        if (key && e.code === key) {
+          this.screens.pop()
+          return true
+        }
+        if (e.code === keys.use && (name === 'note' || name === 'sign')) {
+          this.screens.pop()
+          return true
+        }
+        return false
+      },
+    })
+  }
+  private openBag() {
+    const { play } = this
+    if (!play) return
+    this.panel(
+      'bag',
+      (redraw) =>
+        bagPanel(
+          play.game,
+          this.bag,
+          (c) => play.send(c),
+          redraw,
+          () => this.screens.pop(),
+        ),
+      this.settings.keys.bag,
+    )
+  }
+  private openMake() {
+    const { play } = this
+    if (!play) return
+    this.panel(
+      'make',
+      (redraw) =>
+        makePanel(
+          play.game,
+          this.made,
+          (c) => play.send(c),
+          redraw,
+          () => this.screens.pop(),
+        ),
+      this.settings.keys.make,
+    )
+  }
+  private openBuild() {
+    const { play } = this
+    if (!play) return
+    this.panel(
+      'build',
+      () =>
+        buildPanel(
+          play.game,
+          (kind) => {
+            this.screens.pop()
+            play.placing = {
+              kind,
+              turn: Math.round((play.game.state.hero.facing / Math.PI) * 4) * (Math.PI / 4),
+            }
+          },
+          () => this.screens.pop(),
+        ),
+      this.settings.keys.build,
+    )
+  }
+  private openMap() {
+    const { play } = this
+    if (play)
+      this.panel('map', () => mapPanel(play.game, () => this.screens.pop()), this.settings.keys.map)
+  }
+  private openOptions() {
+    const draw = () =>
+      optionsPanel(this.settings, this.options, this.changed, redraw, () => this.screens.pop())
+    const redraw = () => this.screens.swap('options', draw())
+    this.screens.push({
+      name: 'options',
+      root: draw(),
+      back: () => this.screens.pop(),
+      key: (e) => {
+        const { wait } = this.options
+        if (!wait) return false
+        if (e.code !== 'Escape') this.settings.keys[wait] = e.code
+        delete this.options.wait
+        this.changed()
+        redraw()
+        return true
+      },
+    })
+  }
+
+  // 止める。
+  private interrupt(why = '') {
+    if (this.mode === 'play' && !this.screens.open) this.pause(why)
+    else if (this.play) void this.save()
+    this.controls.clear()
+    this.sound.pause()
+  }
+  pause(why = '') {
+    if (!this.play || this.mode !== 'play') return
+    void this.save()
+    const lost = this.stage.lost
+    const draw = () =>
+      plainPanel(
+        '一時停止',
+        [
+          lost
+            ? why || '画面の描画が止まりました'
+            : this.full
+              ? '保存できていない。ファイルへ書き出しておくと、ここから続けられる'
+              : '',
+        ].filter(Boolean),
+        [
+          {
+            text: '続ける',
+            run: () => this.screens.pop(),
+            main: true,
+            off: lost && '画面の復帰を待っている',
+          },
+          { text: '設定', run: () => this.openOptions() },
+          { text: '操作の一覧', run: () => this.keys() },
+          { text: 'ファイルへ書き出す', run: () => void this.write(this.slot) },
+          {
+            text: '保存してタイトルへ戻る',
+            run: () => void this.leave(),
+          },
+        ],
+        'pause',
+      )
+    if (this.screens.has('pause')) this.screens.swap('pause', draw())
+    else
+      this.screens.push({
+        name: 'pause',
+        root: draw(),
+        back: () => {
+          if (!this.stage.lost) this.screens.pop()
+        },
+      })
+  }
+  private async leave() {
+    const ok = await this.save()
+    const go = async () => {
+      await this.refresh()
+      this.title()
+    }
+    if (ok) await go()
+    else this.ask('保存できていない', ['このまま戻ると、最後に保存した所からになる'], '戻る', go)
+  }
+  private keys() {
+    const { keys } = this.settings,
+      k = (a: keyof typeof keys) => keyName(keys[a])
+    const rows: [string, string][] = [
+      [`${k('up')} ${k('left')} ${k('down')} ${k('right')}`, '歩く'],
+      ['マウス', '向く、狙う'],
+      ['左クリック', '攻撃。長く押すと重い一撃。弓は押して引き、離して放つ'],
+      ['右クリック', '受ける'],
+      [k('run'), '走る'],
+      [k('crouch'), 'しゃがむ'],
+      [k('dodge'), '避ける'],
+      [k('shove'), '押し返す、振りほどく'],
+      [k('use'), '調べる、使う'],
+      ['ホイール', '行動を選ぶ、画面の寄り引き'],
+      [k('swap'), '武器を持ち替える'],
+      [`${k('light')} ${k('ground')}`, '灯りをつける、地面に置く'],
+      [`${k('quick1')}〜${k('quick4')}`, 'ショートカット'],
+      [k('bag'), '持ち物'],
+      [k('make'), '作る'],
+      [k('build'), '建てる'],
+      [k('map'), '地図'],
+      [`${k('turnLeft')} ${k('turnRight')}`, '画面を回す'],
+      ...(this.play?.game.state.hero.cls === 'robber'
+        ? ([[k('hook'), '鉤を投げる']] as [string, string][])
+        : []),
+      ...(this.play?.game.flag('mimic')
+        ? ([[k('mimic'), '死者の真似をする']] as [string, string][])
+        : []),
+    ]
+    this.panel('keys', () =>
+      el(
+        'div',
+        'panel',
+        el(
+          'header',
+          '',
+          el('h2', '', '操作'),
+          el('span', 'grow'),
+          button('閉じる', () => this.screens.pop(), 'plain'),
+        ),
+        el(
+          'div',
+          'keys scroll',
+          ...rows.flatMap(([a, b]) => [el('kbd', '', a), el('span', '', b)]),
+        ),
+      ),
+    )
+  }
+
+  // 倒れた後。体を数秒映してから暗くし、次の主人公のクラスを選ぶ。
+  private next() {
+    const { play } = this
+    if (!play) return
+    this.mode = 'dead'
+    const { game } = play
+    this.pickClass(game.state.hero.nth + 1, (cls) => {
+      this.screens.clear()
+      succeed(game, cls, landing(game.site))
+      game.state.hero.z = game.space.stand(
+        game.state.hero.layer,
+        game.state.hero.x,
+        game.state.hero.y,
+        game.state.hero.z,
+      )
+      this.veil.className = 'veil on instant'
+      this.arrive(game)
+    })
+  }
+  // 結末を選ぶ。選ぶ前の世界を、先に書き留めておく。
+  private decide() {
+    const { play } = this
+    if (!play) return
+    const pick = (e: Ending) => async () => {
+      if (!(await this.save('mark')))
+        return this.tell('選べない', '選ぶ前の世界を書き留められない。保存する場所を空ける')
+      this.screens.clear()
+      play.send({ do: 'choose', id: e })
+      return undefined
+    }
+    const { flags } = play.game.state
+    const choices: Choice[] = [
+      { text: '心臓に、残った楔を打つ', run: pick('stop') },
+      { text: '4本の楔を、すべて抜く', run: pick('wake') },
+      { text: '両手を当てて、ここに残る', run: pick('guard') },
+      { text: 'まだ決めない', run: () => this.screens.pop() },
+    ]
+    this.screens.push({
+      name: 'choose',
+      back: () => this.screens.pop(),
+      root: plainPanel(
+        '',
+        [
+          '広間いっぱいの心臓が、目の前で打っている。',
+          flags['lieseTold']
+            ? '止めれば、死者は眠る。血で命をつないでいる人も、一緒に眠る。'
+            : '止めれば、死者は眠る。神の血の灯りも、薬も消える。',
+          '楔を抜けば、眠っていたものが起きる。',
+          'ここに残って手を当て続ければ、鼓動は弱いまま保てる。',
+        ],
+        choices,
+        'choose',
+      ),
+    })
+  }
+  private ending() {
+    const { play } = this
+    if (!play) return
+    const { game } = play,
+      e = game.state.ending as Ending
+    this.mode = 'ending'
+    this.veil.className = `veil on slow ${e}`
+    setTimeout(() => {
+      game.state.flags['endingSeen'] = 1
+      void this.save()
+      const home: Choice = { text: 'タイトルへ戻る', run: () => void this.leave() }
+      const choices: Choice[] =
+        e === 'stop'
+          ? [
+              {
+                text: '静かになった世界を歩く',
+                main: true,
+                run: () => {
+                  this.veil.className = 'veil'
+                  this.mode = 'play'
+                  this.screens.clear()
+                },
+              },
+              home,
+            ]
+          : e === 'guard'
+            ? [{ text: '次の主人公で続ける', main: true, run: () => this.next() }, home]
+            : [home]
+      this.screens.push({ name: 'ending', root: endingPanel(endingText(game), choices) })
+    }, 3600)
+  }
+
+  // 1コマ。
+  private frame(ms: number) {
+    requestAnimationFrame((t) => this.frame(t))
+    const dt = Math.min(0.1, Math.max(0, (ms - this.last) / 1000)),
+      now = ms / 1000
+    this.last = ms
+    if (document.hidden) return
+    const { play, stage } = this
+    if (this.mode === 'title') {
+      if (this.vista.ready) {
+        const beat = now % 5.2
+        this.vista.draw(now, beat, this.settings.flash)
+        this.vista.canvas.classList.add('on')
+        const cues: Cue[] = beat < dt ? [{ name: 'heartbeat', x: 0, y: 0, z: 0, loud: 30 }] : []
+        this.sound.frame(this.quiet(), cues, dt)
+      }
+      return
+    }
+    if (stage.lost) return
+    if (this.mode === 'classes') {
+      const at = play ? landing(play.game.site) : landing(this.site)
+      const site = play?.game.site ?? this.site,
+        space = play?.game.space ?? this.space
+      at.z = space.stand(at.layer, at.x, at.y, at.z)
+      stage.draw(
+        this.parade.frame(site, space, at, now, dt, this.settings.bright, this.settings.flash),
+      )
+      if (!this.started && this.packed('') && stage.ready(at.x, at.y) && !this.carver.busy) {
+        this.started = now
+        this.veil.className = 'veil'
+        this.parade.choose(this.chosen, now)
+      }
+      this.sound.frame(this.quiet(), [], dt)
+      return
+    }
+    if (!play) return
+    if (this.mode === 'loading') {
+      play.draw(dt, now)
+      this.wait += dt
+      const { hero } = play.game.state
+      const { left, all } = stage.progress(hero.x, hero.y)
+      this.bar.className = `loading${this.wait > 0.7 ? ' on' : ''}`
+      ;(this.bar.firstElementChild as HTMLElement).style.width =
+        `${Math.round((1 - left / Math.max(1, all)) * 100)}%`
+      if (this.scene.carve(play.game) && stage.ready(hero.x, hero.y) && this.wait > 0.4)
+        this.ready()
+      else if (
+        packNames.some((p) => stage.quarry.state(p) === 'failed') &&
+        !this.screens.has('tell')
+      ) {
+        this.screens.push({
+          name: 'tell',
+          root: plainPanel(
+            '読み込めない',
+            ['通信が途切れて、世界の一部を受け取れなかった'],
+            [
+              {
+                text: 'もう一度読み込む',
+                main: true,
+                run: () => {
+                  for (const p of packNames) stage.quarry.pack(p)
+                  this.screens.pop()
+                },
+              },
+            ],
+          ),
+        })
+      }
+      return
+    }
+    if (this.mode === 'play' || this.mode === 'dead') {
+      if (this.started < 0) {
+        this.started += dt
+        if (this.started >= 0) {
+          const { hero } = play.game.state
+          if (stage.ready(hero.x, hero.y)) this.veil.className = 'veil'
+          else this.started = -0.05
+        }
+      } else play.advance(dt)
+      this.due -= dt
+      if (this.due < 0 && this.mode === 'play' && !play.paused) void this.save()
+      const { hero } = play.game.state
+      if (hero.dead !== undefined && this.mode === 'play' && !this.screens.has('classes')) {
+        const since = (play.game.tick - hero.dead) / 30
+        if (since > 3.6) this.veil.className = 'veil on slow'
+        if (since > 5.6) {
+          void this.save()
+          this.next()
+          return
+        }
+      }
+    }
+    play.draw(dt, now)
+  }
+}
+export const supported = () => {
+  const gl = document.createElement('canvas').getContext('webgl2')
+  return !!gl && fits(gl)
+}

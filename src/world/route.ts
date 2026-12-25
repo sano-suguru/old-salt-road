@@ -1,0 +1,240 @@
+import type { Pos } from './site.ts'
+import { climbStep, type Path, type Space } from './space.ts'
+
+// 0.5 m の升の経路。戸と壊せる物は通れる代わりに遠回りより高い値を付ける。
+export const unit = 0.5
+type Node = {
+  i: number
+  j: number
+  z: number
+  g: number
+  f: number
+  from: Node | undefined
+  done: boolean
+}
+export type Want = {
+  // 体の太さと背の高さ。
+  r: number
+  tall: number
+  // 梯子を登れるか、深い水へ入れるか、落ちられる高さ。
+  climb?: boolean
+  swim?: boolean
+  drop?: number
+  // 窓を越えられるか。
+  vault?: boolean
+  // 戸や板を壊して進む時の値。省くと通れない。
+  break?: number
+  // 避けたい所。灯りの中や、危ない床。
+  cost?: (x: number, y: number, z: number) => number
+  // 探す広さ（升の数）。
+  most?: number
+  // この距離まで近づけばよい。
+  within?: number
+}
+type Cell = { free: 0 | 1 | 2; z: number }
+export class Router {
+  private space: Space
+  private cache = new Map<string, Cell>()
+  private version = -1
+  constructor(space: Space) {
+    this.space = space
+  }
+  // 升の足場と、体が入るか。2は壊せば通れる所。
+  private cell(layer: number, i: number, j: number, z: number, w: Want): Cell {
+    const { space } = this
+    if (space.version !== this.version || this.cache.size > 60000) {
+      this.version = space.version
+      this.cache.clear()
+    }
+    const k = `${layer},${i},${j},${Math.round(z * 2)},${w.r > 0.5 ? 2 : 1}`
+    let c = this.cache.get(k)
+    if (c) return c
+    const x = (i + 0.5) * unit,
+      y = (j + 0.5) * unit
+    const h = space.stand(layer, x, y, z)
+    const r = w.r > 0.5 ? w.r * 0.8 : 0.22
+    c = { free: space.free(layer, x, y, h, r, w.tall) ? 1 : 0, z: h }
+    if (!c.free && space.passable(layer, x, y, h, r, w.tall)) c.free = 2
+    this.cache.set(k, c)
+    return c
+  }
+  find(a: Pos, b: Pos, w: Want): Path[] | undefined {
+    if (a.layer !== b.layer) return undefined
+    const { space } = this,
+      most = w.most ?? 5000,
+      within = w.within ?? 0.6
+    const start: Node = {
+      i: Math.floor(a.x / unit),
+      j: Math.floor(a.y / unit),
+      z: a.z,
+      g: 0,
+      f: 0,
+      from: undefined,
+      done: false,
+    }
+    const seen = new Map<string, Node>(),
+      heap: Node[] = [start]
+    const id = (i: number, j: number, z: number) => `${i},${j},${Math.round(z / 1.2)}`
+    const left = (i: number, j: number, z: number) => {
+      const dx = Math.abs((i + 0.5) * unit - b.x),
+        dy = Math.abs((j + 0.5) * unit - b.y)
+      return Math.max(dx, dy) + 0.41 * Math.min(dx, dy) + Math.abs(z - b.z) * 0.9
+    }
+    start.f = left(start.i, start.j, start.z)
+    seen.set(id(start.i, start.j, start.z), start)
+    let best = start,
+      bestLeft = start.f,
+      count = 0
+    const climbs = w.climb
+      ? space.site.climbs.filter(
+          (c) =>
+            c.layer === a.layer &&
+            Math.abs(c.x - (a.x + b.x) / 2) < 30 + Math.abs(a.x - b.x) / 2 &&
+            Math.abs(c.y - (a.y + b.y) / 2) < 30 + Math.abs(a.y - b.y) / 2,
+        )
+      : []
+    const vaults = w.vault
+      ? space.vaults.filter(
+          (v) =>
+            v.layer === a.layer &&
+            Math.hypot(v.a.x - b.x, v.a.y - b.y) < 24 &&
+            (w.break !== undefined || v.cost() < 6),
+        )
+      : []
+    while (heap.length && count++ < most) {
+      const n = pop(heap)
+      if (n.done) continue
+      n.done = true
+      const l = left(n.i, n.j, n.z)
+      if (l < bestLeft) {
+        bestLeft = l
+        best = n
+      }
+      if (l <= within + Math.abs(n.z - b.z) * 0.9 && Math.abs(n.z - b.z) < 1) {
+        best = n
+        break
+      }
+      const visit = (i: number, j: number, from: number, cost: number, jump = false) => {
+        const c = this.cell(a.layer, i, j, from, w)
+        if (!c.free) return false
+        if (c.free === 2 && w.break === undefined) return false
+        const rise = c.z - n.z
+        if (!jump && (rise > climbStep || rise < -(w.drop ?? 0.7))) return false
+        const x = (i + 0.5) * unit,
+          y = (j + 0.5) * unit
+        const deep = space.water(a.layer, x, y) - c.z
+        if (deep > 1.1 && !w.swim) return false
+        let g =
+          n.g +
+          cost +
+          (c.free === 2 ? w.break! : 0) +
+          Math.max(0, deep) * 0.7 +
+          Math.max(0, -rise - 0.7) * 2
+        if (w.cost) g += w.cost(x, y, c.z)
+        const k = id(i, j, c.z)
+        const old = seen.get(k)
+        if (old && old.g <= g) return true
+        const node: Node = { i, j, z: c.z, g, f: g + left(i, j, c.z), from: n, done: false }
+        seen.set(k, node)
+        add(heap, node)
+        return true
+      }
+      const e = visit(n.i + 1, n.j, n.z, unit),
+        o = visit(n.i - 1, n.j, n.z, unit),
+        s = visit(n.i, n.j + 1, n.z, unit),
+        u = visit(n.i, n.j - 1, n.z, unit)
+      if (e && s) visit(n.i + 1, n.j + 1, n.z, unit * 1.414)
+      if (e && u) visit(n.i + 1, n.j - 1, n.z, unit * 1.414)
+      if (o && s) visit(n.i - 1, n.j + 1, n.z, unit * 1.414)
+      if (o && u) visit(n.i - 1, n.j - 1, n.z, unit * 1.414)
+      for (const c of climbs) {
+        const x = (n.i + 0.5) * unit,
+          y = (n.j + 0.5) * unit
+        if (Math.hypot(c.x - x, c.y - y) > 1.1) continue
+        const up = Math.abs(n.z - c.z0) < 0.8,
+          down = Math.abs(n.z - c.z1) < 0.8
+        if (!up && !down) continue
+        const to = up ? 0.75 : -0.7,
+          tz = up ? c.z1 : c.z0
+        visit(
+          Math.floor((c.x + Math.cos(c.turn) * to) / unit),
+          Math.floor((c.y + Math.sin(c.turn) * to) / unit),
+          tz + 0.1,
+          4,
+          true,
+        )
+      }
+      for (const v of vaults) {
+        const x = (n.i + 0.5) * unit,
+          y = (n.j + 0.5) * unit
+        for (const [p, q] of [
+          [v.a, v.b],
+          [v.b, v.a],
+        ] as const)
+          if (Math.hypot(p.x - x, p.y - y) < 0.6 && Math.abs(p.z - n.z) < 0.8)
+            visit(Math.floor(q.x / unit), Math.floor(q.y / unit), q.z + 0.2, v.cost(), true)
+      }
+    }
+    if (best === start) return undefined
+    // 届かない時は、いちばん近づける所まで行く。
+    const path: Path[] = []
+    for (let n: Node | undefined = best; n?.from; n = n.from)
+      path.push({ x: (n.i + 0.5) * unit, y: (n.j + 0.5) * unit, z: n.z })
+    path.reverse()
+    return this.straighten(a, path, w)
+  }
+  // 見通せる区間の角を省く。
+  private straighten(a: Pos, path: Path[], w: Want) {
+    const out: Path[] = []
+    let from: Path = a
+    for (let i = 0; i < path.length;) {
+      let k = Math.min(path.length - 1, i + 14)
+      while (k > i && !this.clear(a.layer, from, path[k]!, w)) k--
+      out.push(path[k]!)
+      from = path[k]!
+      i = k + 1
+    }
+    return out
+  }
+  clear(layer: number, a: Path, b: Path, w: Want) {
+    const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 0.3)
+    let { z } = a
+    for (let i = 1; i <= n; i++) {
+      const x = a.x + ((b.x - a.x) * i) / n,
+        y = a.y + ((b.y - a.y) * i) / n
+      const c = this.cell(layer, Math.floor(x / unit), Math.floor(y / unit), z, w)
+      if (c.free !== 1 || c.z < z - (w.drop ?? 0.7) || c.z > z + climbStep) return false
+      if (w.cost && w.cost(x, y, c.z) > 0.2) return false
+      ;({ z } = c)
+    }
+    return Math.abs(z - b.z) < 0.6
+  }
+}
+function add(h: Node[], n: Node) {
+  let i = h.length
+  h.push(n)
+  while (i) {
+    const p = (i - 1) >> 1
+    if (h[p]!.f <= n.f) break
+    h[i] = h[p]!
+    i = p
+  }
+  h[i] = n
+}
+function pop(h: Node[]) {
+  const top = h[0]!,
+    last = h.pop()!
+  if (h.length) {
+    let i = 0
+    for (;;) {
+      let c = 2 * i + 1
+      if (c >= h.length) break
+      if (c + 1 < h.length && h[c + 1]!.f < h[c]!.f) c++
+      if (h[c]!.f >= last.f) break
+      h[i] = h[c]!
+      i = c
+    }
+    h[i] = last
+  }
+  return top
+}

@@ -1,0 +1,275 @@
+import { clamp } from '../core/math.ts'
+import { project, unproject, viewport, type View } from '../render/screen.ts'
+import { foeOf } from '../sim/data/foes.ts'
+import { itemOf } from '../sim/data/items.ts'
+import type { Game } from '../sim/game.ts'
+import type { Command } from '../sim/input.ts'
+import { offers, type Offer } from '../sim/offers.ts'
+import { rate, type Built } from '../sim/state.ts'
+import { apply, step } from '../sim/step.ts'
+import { canBuild, plans } from '../sim/works.ts'
+import type { Sound } from '../sound/index.ts'
+import type { Hud } from '../ui/hud.ts'
+import type { Look, Scene } from '../view/scene.ts'
+import type { Aim, Controls } from './controls.ts'
+import type { Settings } from './settings.ts'
+
+// 一つの世界を進め、映す。1コマの間に進めるのは3 tick までとし、遅れをまとめて取り戻さない。
+const most = 3
+export class Play {
+  readonly game: Game
+  private scene: Scene
+  private hud: Hud
+  private controls: Controls
+  private sound: Sound
+  private settings: Settings
+  private late = 0
+  private freeze = 0
+  private list: Offer[] = []
+  private pick = 0
+  private pinned = ''
+  // 建てる物を選んで、置く所を決めている間。
+  placing: { kind: Built['kind']; turn: number } | undefined
+  seconds = 0
+  paused = true
+  // 直前の数秒に、敵に追われていたか。案内を控える。
+  private alarm = 0
+  onnews: (n: Game['news'][number]) => void = () => {}
+  constructor(
+    game: Game,
+    scene: Scene,
+    hud: Hud,
+    controls: Controls,
+    sound: Sound,
+    settings: Settings,
+  ) {
+    this.game = game
+    this.scene = scene
+    this.hud = hud
+    this.controls = controls
+    this.sound = sound
+    this.settings = settings
+    scene.enter(game)
+    hud.reset(game)
+  }
+  view(): View {
+    const c = this.scene.stage.canvas
+    return viewport(c.width, c.height)!
+  }
+  // 世界の点を、ページの上の位置へ直す。
+  page(x: number, y: number, z: number) {
+    const p = project(this.scene.camera, x, y, z),
+      v = this.view(),
+      k = this.scene.stage.canvas.clientWidth / this.scene.stage.canvas.width
+    return { x: (v.x + v.w / 2 + p.x * v.scale) * k, y: (v.y + v.h / 2 + p.y * v.scale) * k }
+  }
+  private cursor() {
+    const { canvas } = this.scene.stage,
+      v = this.view(),
+      k = canvas.width / canvas.clientWidth,
+      { mouse } = this.controls
+    return {
+      x: (mouse.x * k - v.x - v.w / 2) / v.scale,
+      y: (mouse.y * k - v.y - v.h / 2) / v.scale,
+    }
+  }
+  spot() {
+    const c = this.cursor()
+    return unproject(this.scene.camera, c.x, c.y, this.game.state.hero.z)
+  }
+  // カーソルの下に見えている敵がいれば、体の高さで狙う所を決める。
+  target: 'head' | 'body' | 'leg' | undefined
+  private aim(): Aim {
+    const { hero } = this.game.state,
+      c = this.cursor(),
+      { camera } = this.scene
+    this.target = undefined
+    let best = Infinity,
+      out: Aim | undefined
+    for (const f of this.game.active) {
+      if (f.dead !== undefined || !this.scene.seen(f.id)) continue
+      const d = foeOf(f.kind),
+        low = project(camera, f.x, f.y, f.z + (f.aloft ?? 0)),
+        high = project(camera, f.x, f.y, f.z + (f.aloft ?? 0) + d.tall)
+      const wide = Math.max(d.r * camera.k, 7) + 3
+      const u = Math.abs(c.x - (low.x + high.x) / 2),
+        v = (low.y - c.y) / Math.max(6, low.y - high.y)
+      if (u > wide || v < -0.25 || v > 1.25) continue
+      const s = Math.hypot(f.x - hero.x, f.y - hero.y)
+      if (s > best) continue
+      best = s
+      const height = v > 0.76 ? 1 : v < 0.34 ? -1 : 0
+      this.target = height > 0 ? 'head' : height < 0 ? 'leg' : 'body'
+      out = { angle: Math.atan2(f.y - hero.y, f.x - hero.x), far: s, height }
+    }
+    if (out) return out
+    const p = this.spot()
+    return {
+      angle: Math.atan2(p.y - hero.y, p.x - hero.x),
+      far: Math.hypot(p.x - hero.x, p.y - hero.y),
+      height: 0,
+    }
+  }
+  send(c: Command) {
+    // 画面を開いて止めている間も、選んだ操作はすぐに効かせる。
+    if (this.paused) {
+      apply(this.game, c)
+      this.after()
+    } else this.controls.send(c)
+  }
+  private after() {
+    const { game } = this
+    this.scene.tick(game)
+    this.cues.push(...game.cues)
+    for (const n of game.news) {
+      if (n.kind === 'say') this.hud.say(n.text, this.seconds)
+      else if (n.kind === 'hint') this.hud.ask(game, n.id)
+      else if (n.kind === 'freeze') this.freeze = Math.max(this.freeze, n.ticks)
+      this.onnews(n)
+    }
+  }
+  private cues: Game['cues'] = []
+  private ranged() {
+    const { right } = this.game.state.hero
+    return !!right && !!itemOf(right.id).weapon?.shot
+  }
+  use() {
+    const o = this.list[this.pick]
+    const { task } = this.game.state.hero
+    // 作業の間にもう一度押すと、手を止める。
+    if (task) this.controls.send({ do: 'stop' })
+    else if (o)
+      this.controls.send({
+        do: 'use',
+        act: o.act,
+        target: o.target,
+        ...(o.data === undefined ? {} : { data: o.data }),
+      })
+  }
+  // ホイールで行動を選ぶ。選べる物が一つ以下なら false。
+  choose(by: number) {
+    if (this.list.length < 2) return false
+    this.pick = (this.pick + by + this.list.length) % this.list.length
+    this.pinned = this.keyOf(this.list[this.pick]!)
+    return true
+  }
+  private keyOf(o: Offer) {
+    return `${o.act}/${o.target}/${o.data ?? ''}`
+  }
+  advance(dt: number) {
+    const { game, controls } = this
+    if (this.paused) {
+      controls.take(0, { angle: 0, far: 1, height: 0 }, false)
+      return
+    }
+    this.late = Math.min(this.late + dt * rate, most)
+    while (this.late >= 1) {
+      this.late--
+      if (this.freeze > 0) {
+        this.freeze--
+        continue
+      }
+      const input = controls.take(this.scene.eye.angle, this.aim(), this.ranged())
+      if (this.placing) {
+        input.attack = input.heavy = input.guard = input.draw = false
+      }
+      if (input.mx || input.my) this.hud.did(game, 'move')
+      if (input.attack || input.heavy || input.draw) this.hud.did(game, 'attack')
+      if (input.guard) this.hud.did(game, 'guard')
+      step(game, input)
+      this.after()
+      if (game.active.some((f) => f.dead === undefined && f.mind === 'chase'))
+        this.alarm = this.seconds + 5
+      // 行動の一覧は、選んでいた物を保つ。
+      const { hero } = game.state
+      this.list = hero.dead === undefined && !this.placing ? offers(game) : []
+      const at = this.list.findIndex((o) => this.keyOf(o) === this.pinned)
+      this.pick = Math.max(0, at)
+      if (at < 0) this.pinned = ''
+      if (this.paused) break
+    }
+  }
+  draw(dt: number, now: number) {
+    this.seconds = now
+    const { game, scene, settings, hud } = this,
+      { hero } = game.state
+    const look: Look = {
+      bright: settings.bright,
+      shake: settings.shake,
+      flash: settings.flash,
+      gore: settings.gore ? 1 : 0.35,
+      wide: (settings.wide * Math.PI) / 180,
+      ranges: settings.ranges,
+      light: settings.light,
+    }
+    const k = this.paused || this.freeze ? 1 : clamp(this.late)
+    let why: string | undefined
+    if (this.placing) {
+      const { kind, turn } = this.placing,
+        p = this.spot(),
+        far = Math.hypot(p.x - hero.x, p.y - hero.y),
+        n = Math.min(1, 2.6 / Math.max(0.1, far))
+      const x = hero.x + (p.x - hero.x) * n,
+        y = hero.y + (p.y - hero.y) * n
+      scene.ghost = {
+        id: 0,
+        kind,
+        layer: hero.layer,
+        x,
+        y,
+        z: game.space.stand(hero.layer, x, y, hero.z),
+        turn,
+        hp: 1,
+      }
+      why = canBuild(game, kind, x, y)
+    } else scene.ghost = undefined
+    const shot = scene.frame(game, k, now, dt, look)
+    scene.stage.draw(shot)
+    this.sound.frame(scene.hearing(game, this.paused), [...this.cues, ...scene.extra.splice(0)], dt)
+    this.cues = []
+    const o = this.list[this.pick]
+    const at = o
+      ? this.page(o.p.x, o.p.y, (o.p.layer === hero.layer ? o.p.z : hero.z) + 1.15)
+      : undefined
+    const own = this.page(hero.x, hero.y, hero.z + 2)
+    const where =
+      hero.task && !o
+        ? own
+        : at && { x: clamp(at.x, 90, innerWidth - 90), y: clamp(at.y, 40, innerHeight - 80) }
+    hud.note(this.placing ? (why ?? plans[this.placing.kind].name) : '', !!why)
+    hud.frame(
+      game,
+      now,
+      this.paused ? [] : this.list,
+      this.pick,
+      where,
+      this.sound.captions(),
+      now > this.alarm,
+    )
+    this.reticle()
+  }
+  // 決めた所に建てる。続けて置けるように、選んだ物は残す。
+  raise() {
+    const { ghost } = this.scene
+    if (!ghost) return
+    const why = canBuild(this.game, ghost.kind, ghost.x, ghost.y)
+    if (why) this.hud.say(why, this.seconds)
+    else this.send({ do: 'build', kind: ghost.kind, x: ghost.x, y: ghost.y, turn: ghost.turn })
+  }
+  private reticle() {
+    const { reticle } = this.hud,
+      { mouse } = this.controls,
+      { act } = this.game.state.hero
+    const show = !this.paused && mouse.used
+    reticle.style.display = show ? '' : 'none'
+    if (!show) return
+    const pull = act?.name === 'draw' ? 1 - clamp(act.power ?? 0) : 0.45
+    reticle.style.transform = `translate(${mouse.x}px, ${mouse.y}px)`
+    reticle.style.setProperty('--gap', `${4 + pull * 9}px`)
+    const { target } = this
+    reticle.dataset['on'] = target ?? ''
+    const b = reticle.querySelector('b')!
+    const text = target === 'head' ? '頭' : target === 'leg' ? '脚' : ''
+    if (b.textContent !== text) b.textContent = text
+  }
+}

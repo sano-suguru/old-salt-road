@@ -1,0 +1,176 @@
+import { special, tone } from '../../art/tones.ts'
+import { bump, sunk, walls } from '../../world/turf.ts'
+import { deepen, placing, ringMetres, travelling, version } from './common.ts'
+
+const ring = ringMetres * 24
+// 地面。粗い網で上側を覆い、画素ごとに1/24 mの升を進んで起伏に当てる。
+export const groundVertex =
+  version +
+  `
+layout(location=0) in vec2 node;
+uniform sampler2D base;
+uniform vec3 plot;
+${placing}
+out vec3 world;
+void main(){
+ ivec2 n=ivec2(plot.xy+node);
+ vec2 b=texelFetch(base,n&${ringMetres - 1},0).rg;
+ world=vec3(plot.xy+node,stage>0?b.r:max(b.r+plot.z-${sunk}+.06,b.g+.03));
+ gl_Position=place(world);
+}
+`
+export const groundShadow = version + placing + deepen + `in vec3 world;void main(){deepen(world);}`
+export const groundColor =
+  version +
+  placing +
+  travelling +
+  deepen +
+  `
+uniform sampler2D turf;
+uniform sampler2D base;
+uniform sampler2D swatch;
+uniform int limit;
+in vec3 world;
+layout(location=0) out vec4 surface;
+layout(location=1) out vec4 facing;
+vec4 corners;
+vec4 levels4;
+ivec2 tile=ivec2(-99999);
+// 環の一辺は2の累乗ではないので、余りで折り返す。
+ivec2 wrap(ivec2 c){return ((c%${ring})+${ring})%${ring};}
+float under(vec2 p){
+ ivec2 n=ivec2(floor(p));
+ if(n!=tile){
+  tile=n;
+  vec2 a=texelFetch(base,n&${ringMetres - 1},0).rg,b=texelFetch(base,(n+ivec2(1,0))&${ringMetres - 1},0).rg;
+  vec2 c=texelFetch(base,(n+ivec2(0,1))&${ringMetres - 1},0).rg,d=texelFetch(base,(n+1)&${ringMetres - 1},0).rg;
+  corners=vec4(a.r,b.r,c.r,d.r);levels4=vec4(a.g,b.g,c.g,d.g);
+ }
+ vec2 f=p-vec2(n);
+ return mix(mix(corners.x,corners.y,f.x),mix(corners.z,corners.w,f.x),f.y);
+}
+float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+float value(vec2 p){
+ vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);
+ return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
+}
+// 岩壁の面。u は壁に沿う向き、z は高さ。
+int wall(int kind,float u,float z,out float push){
+ push=0.;
+ vec2 c=floor(vec2(u,z)*24.)/24.;
+ float n=value(c*vec2(2.1,3.)),m=value(c*9.);
+ if(kind==${walls.block}){
+  float row=floor(c.y/.31),k=c.x/.58+mod(row,2.)*.5+hash(vec2(row,3.))*.3,col=floor(k);
+  vec2 e=vec2(fract(k)*.58,c.y-row*.31);
+  float id=hash(vec2(col,row));
+  float edge=min(min(e.x,.58-e.x),min(e.y,.31-e.y));
+  if(edge<.035)return ${tone.stone}+1;
+  if(e.y>.24)push=.3;
+  return (id>.88?${tone.sandstone}:id<.16?${tone.cobble}:${tone.stone})+int(clamp(2.6+id*1.6+(n-.5)*3.+push*3.,0.,9.));
+ }
+ if(kind==${walls.timber}){
+  float col=floor(c.x/.27),e=fract(c.x/.27)*.27,id=hash(vec2(col,7.));
+  if(e<.03)return ${tone.timber};
+  if(abs(c.y-1.9)<.09||abs(c.y-.25)<.07)return ${tone.timber}+5;
+  return ${tone.drift}+int(clamp(1.8+id*2.6+(value(vec2(c.x*16.,c.y*1.4))-.5)*3.,0.,9.));
+ }
+ if(kind==${walls.flesh}){
+  float fold=value(vec2(c.x*1.3+n,c.y*2.4)),line=value(vec2(c.x*9.+fold*6.,c.y*1.6));
+  if(line>.8&&fold>.62)return ${special.ember}+int(m*3.9);
+  return (line>.74?${tone.pallor}:${tone.flesh})+int(clamp(1.+fold*4.+line*2.,0.,9.));
+ }
+ if(kind==${walls.bone}){
+  float crack=abs(value(c*vec2(1.4,.8))-.5);
+  return ${tone.bone}+int(clamp(3.4+n*3.-(crack<.02?3.:0.),0.,9.));
+ }
+ if(kind==${walls.dirt})return (n>.7?${tone.stone}:${tone.earth})+int(clamp(1.8+n*3.+(m-.5)*3.,0.,9.));
+ // 岩は段になった大きな面と、細い割れ目で見せる。
+ float shelf=floor(c.y/.42+n*1.8),face=hash(vec2(floor(c.x/.9+hash(vec2(shelf,1.))*3.),shelf));
+ float seam=fract(c.y/.42+n*1.8);
+ return (value(c*1.3+9.)>.76?${tone.moss}:${tone.stone})+int(clamp(1.4+face*2.6+(seam>.86?1.6:seam<.1?-1.2:0.)+(m-.5)*1.6,0.,9.));
+}
+void main(){
+ vec3 v=heading();
+ vec2 dir=v.xy*24.;
+ vec2 at=world.xy*24.;
+ ivec2 cell=ivec2(floor(at)),go=ivec2(sign(dir));
+ vec2 inv=1./dir;
+ vec2 next=(vec2(cell+max(go,ivec2(0)))-at)*inv,leap=abs(inv);
+ vec2 away=normalize(v.xy);
+ float t=0.,wet=-1.,sink=0.;
+ int side=-1;
+ vec4 found=vec4(0.);
+ bool got=false;
+ float top=0.;
+ for(int i=0;i<limit;i++){
+  vec4 q=texelFetch(turf,wrap(cell),0);
+  int kind=int(q.a*255.+.5)&7;
+  float rise=q.b*${(255 * bump).toFixed(5)};
+  if(kind>0){
+   // 手前の壁は、奥の床を隠さない高さまで切る。
+   for(int j=1;j<5;j++){
+    ivec2 to=cell+ivec2(away*float(j)*${(24 * 0.85).toFixed(2)});
+    if((int(texelFetch(turf,wrap(to),0).a*255.+.5)&7)==0){rise=min(rise,.42+.1*hash(vec2(cell/7)));break;}
+   }
+  }
+  float h=under((vec2(cell)+.5)/24.);
+  top=h+rise-${sunk};
+  float z=world.z+v.z*t,out_=min(next.x,next.y),end=world.z+v.z*out_;
+  if(wet<0.){
+   float level=max(max(levels4.x,levels4.y),max(levels4.z,levels4.w));
+   if(level>-90.&&z>level&&end<=level&&top<level)wet=(world.z-level)/-v.z;
+   else if(level>-90.&&z<=level&&i==0&&top<level)wet=0.;
+  }
+  if(z<=top&&i>0){got=true;found=q;break;}
+  if(end<top){t=max(t,(world.z-top)/-v.z);side=-1;got=true;found=q;break;}
+  t=out_;
+  if(next.x<next.y){next.x+=leap.x;cell.x+=go.x;side=0;}
+  else{next.y+=leap.y;cell.y+=go.y;side=1;}
+ }
+ if(!got&&wet<0.)discard;
+ vec3 hit=world+v*t;
+ int code=int(found.a*255.+.5),kind=code&7,row=(code>>3)*2;
+ int ink=int(found.r*255.+.5);
+ vec3 n;
+ if(side>=0){
+  n=side==0?vec3(-float(go.x),0.,0.):vec3(0.,-float(go.y),0.);
+  if(kind>0){
+   float push;
+   ink=wall(kind,side==0?hit.y:hit.x,hit.z-top+3.,push);
+   n=normalize(n+vec3(0.,0.,push*.8));
+  }else n=normalize(n*.4+vec3(0.,0.,1.));
+ }else if(kind>0){
+  // 低く切った壁の上は、切り口として暗く塗る。
+  n=vec3(0.,0.,1.);
+  if(top<under((vec2(cell)+.5)/24.)+1.5)ink=${special.cut};
+ }else{
+  int way=int(found.g*255.+.5);
+  vec2 q=vec2(way&15,way>>4)/7.5-1.;
+  n=normalize(vec3(q,1.-abs(q.x)-abs(q.y)));
+ }
+ vec2 p=(vec2(cell)+.5)/24.;
+ // 地形の傾きを向きに足す。
+ vec2 slope=vec2(corners.y+corners.w-corners.x-corners.z,corners.z+corners.w-corners.x-corners.y)*.5;
+ if(side<0||kind==0)n=normalize(vec3(n.xy-slope*n.z,n.z));
+ vec4 c=texelFetch(swatch,ivec2(ink,row),0);
+ if(wet>=0.){
+  vec3 over=world+v*wet;
+  float deep=max(0.,got?(over.z-hit.z):2.);
+  vec3 murk=mix(vec3(.075,.105,.13),texelFetch(swatch,ivec2(${tone.moss}+3,row),0).rgb*.6,.35);
+  c.rgb=mix(c.rgb*.62,murk,clamp(1.-exp(-deep*3.4),.12,.97));
+  deepen(over);
+  // 浅い縁だけに細い明るい線を残す。
+  surface=vec4(c.rgb,1.);
+  facing=vec4(.5,.5,1.,150./255.);
+  return;
+ }
+ deepen(hit);
+ if(c.a>.99){
+  surface=vec4(c.rgb,0.);
+  facing=vec4(.5,.5,1.,ink>=${special.ember}&&ink<=${special.spark}?.35:.25);
+  return;
+ }
+ surface=vec4(c.rgb,1.);
+ facing=vec4(n*.5+.5,c.a);
+}
+`

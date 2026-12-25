@@ -1,0 +1,208 @@
+import { itemOf } from '../../sim/data/items.ts'
+import { canThrow, type Slot } from '../../sim/gear.ts'
+import { notes } from '../../sim/data/notes.ts'
+import type { Game } from '../../sim/game.ts'
+import type { Command } from '../../sim/input.ts'
+import type { Stack } from '../../sim/state.ts'
+import { button, el } from '../dom.ts'
+import { icon } from '../icons.ts'
+import { bodyWords, burden, slotNames, stackWords, woundWord } from '../words.ts'
+
+// 持ち物。左に装備と体、右に袋の中身、下に選んだ物の説明と使い道を出す。
+export type Send = (c: Command) => void
+const usable = (id: string) => {
+  const d = itemOf(id)
+  return !!d.food
+}
+export type BagView = { tab: 'bag' | 'notes'; at: string }
+export function bagPanel(
+  g: Game,
+  view: BagView,
+  send: Send,
+  redraw: () => void,
+  close: () => void,
+) {
+  const h = g.state.hero,
+    { time } = g.state
+  const root = el('div', 'panel wide')
+  const tab = (id: BagView['tab'], name: string) => {
+    const b = button(
+      name,
+      () => {
+        view.tab = id
+        redraw()
+      },
+      view.tab === id ? 'tab on' : 'tab',
+    )
+    return b
+  }
+  root.append(
+    el(
+      'header',
+      '',
+      tab('bag', '持ち物'),
+      tab('notes', '書き置き'),
+      el('span', 'grow'),
+      button('閉じる', close, 'plain'),
+    ),
+  )
+  if (view.tab === 'notes') {
+    root.append(notesView(g, view, redraw))
+    return root
+  }
+  const pick = (at: string) => () => {
+    view.at = at
+    redraw()
+  }
+  const cell = (s: Stack | undefined, at: string, name?: string) => {
+    const b = button(s ? icon(s.id) : undefined, pick(at), `cell${view.at === at ? ' on' : ''}`)
+    if (s && s.n > 1) b.append(el('b', 'n', String(s.n)))
+    if (s && s.wear !== undefined && s.wear < 0.45) b.classList.add('worn')
+    if (name) b.append(el('small', '', name))
+    b.title = s ? itemOf(s.id).name : (name ?? '')
+    b.setAttribute('aria-label', `${name ? `${name}　` : ''}${s ? itemOf(s.id).name : '空き'}`)
+    if (s) b.addEventListener('focus', () => view.at !== at && pick(at)())
+    return b
+  }
+  const slots = ['right', 'left', 'back', 'head', 'body', 'cloak', 'feet'] as const
+  const worn = (k: Slot) => (k === 'right' || k === 'left' || k === 'back' ? h[k] : h.wear[k])
+  const gear = el('div', 'gear', ...slots.map((k) => cell(worn(k), `slot:${k}`, slotNames[k])))
+  const body = el(
+    'ul',
+    'body',
+    ...bodyWords(h).map((w) => el('li', ['ok', 'warn', 'bad'][w.bad], w.text)),
+  )
+  for (const w of h.wounds) {
+    const { title, text } = woundWord(w)
+    body.append(el('li', w.dressed ? 'warn' : 'bad', `${title}　`, el('small', '', text)))
+  }
+  const list = el('div', 'grid scroll', ...h.bag.map((s, i) => cell(s, `bag:${i}`)))
+  if (!h.bag.length) list.append(el('p', 'dim', '何も持っていない'))
+  const about = el('div', 'about')
+  const [where, key] = view.at.split(':') as [string, string],
+    index = Number(key)
+  const s = where === 'slot' ? worn(key as Slot) : h.bag[index]
+  if (s) {
+    const d = itemOf(s.id),
+      act = el('div', 'acts')
+    const go =
+      (c: Command, shut = false) =>
+      () => {
+        send(c)
+        if (shut) close()
+        else redraw()
+      }
+    if (where === 'slot') {
+      act.append(button('外す', go({ do: 'unequip', slot: key as Slot })))
+      if (key !== 'head' && key !== 'cloak' && key !== 'feet' && !d.light && (s.wear ?? 1) < 0.92)
+        act.append(button('手入れする', go({ do: 'fix', slot: key as 'right' }, true)))
+    } else {
+      if (d.weapon) {
+        act.append(button('右手に持つ', go({ do: 'equip', index, hand: 'right' })))
+        act.append(button('背負う', go({ do: 'equip', index, hand: 'back' })))
+      } else if (d.shield || d.light || s.id === 'hook')
+        act.append(button('左手に持つ', go({ do: 'equip', index, hand: 'left' })))
+      else if (d.wear) act.append(button('着る', go({ do: 'equip', index })))
+      if (usable(s.id))
+        act.append(
+          button(
+            d.food && !d.food.fill && d.food.drink ? '飲む' : '食べる',
+            go({ do: 'consume', index }, true),
+          ),
+        )
+      const how = d.medicine
+      if (how === 'bandage' || how === 'splint' || how === 'salve') {
+        h.wounds.forEach((w, n) => {
+          const fit =
+            how === 'splint'
+              ? w.kind === 'break' && !w.dressed
+              : w.kind !== 'break' && (how === 'salve' ? w.rot > 0.05 : !w.dressed)
+          if (fit)
+            act.append(
+              button(`${woundWord(w).title}に使う`, go({ do: 'treat', index, wound: n }, true)),
+            )
+        })
+      }
+      if (s.id === 'bloodVial' || s.id === 'tonic')
+        act.append(button('飲む', go({ do: 'consume', index }, true)))
+      if (
+        canThrow(s.id) ||
+        s.id === 'snare' ||
+        d.food ||
+        how ||
+        d.weapon ||
+        d.light ||
+        d.kind === 'medicine'
+      ) {
+        const q = el('span', 'quicks', el('small', '', 'ショートカット'))
+        for (let n = 0; n < 4; n++)
+          q.append(
+            button(
+              String(n + 1),
+              go({ do: 'assign', slot: n, id: h.quick[n] === s.id ? null : s.id }),
+              h.quick[n] === s.id ? 'on' : '',
+            ),
+          )
+        act.append(q)
+      }
+      act.append(button(s.n > 1 ? '1つ置く' : '置く', go({ do: 'drop', index, n: 1 })))
+      if (s.n > 1) act.append(button('全部置く', go({ do: 'drop', index, n: s.n })))
+    }
+    about.append(
+      el(
+        'div',
+        'what',
+        icon(s.id, 'big'),
+        el(
+          'div',
+          '',
+          el('h3', '', d.name),
+          el('p', 'state', stackWords(s, time).join('・')),
+          el('p', '', d.text),
+        ),
+      ),
+      act,
+    )
+  } else about.append(el('p', 'dim', '品物を選ぶと、説明と使い道が出る'))
+  root.append(
+    el(
+      'div',
+      'cols',
+      el('div', 'left', gear, body),
+      el('div', 'right', el('p', 'load', `荷　${burden(h)}`), list),
+    ),
+    about,
+  )
+  return root
+}
+function notesView(g: Game, view: BagView, redraw: () => void) {
+  const ids = g.state.notes.filter((id) => notes[id])
+  const now = ids.includes(view.at) ? view.at : ids.at(-1)
+  const list = el(
+    'div',
+    'list scroll',
+    ...ids.map((id) => {
+      const b = button(
+        notes[id]!.title,
+        () => {
+          view.at = id
+          redraw()
+        },
+        id === now ? 'on' : '',
+      )
+      return b
+    }),
+  )
+  if (!ids.length) return el('div', 'cols', el('p', 'dim', '読んだ書き置きは、ここで読み返せる'))
+  return el('div', 'cols', list, paper(now!))
+}
+export function paper(id: string) {
+  const n = notes[id]!
+  return el(
+    'article',
+    'paper scroll',
+    el('h3', '', n.title),
+    ...n.text.map((t) => el('p', '', t)),
+    n.by && !n.title.startsWith(n.by) && el('p', 'by', n.by),
+  )
+}

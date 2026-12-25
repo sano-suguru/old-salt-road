@@ -1,0 +1,56 @@
+import type { Climate } from '../render/sky.ts'
+
+// 地域ごとの空気。影の色、霧の色、漂う物。
+type Cast = NonNullable<Climate['cast']>
+export type AirOf = {
+  cast: Cast
+  under: Cast
+  falling: 'leaf' | 'petal' | 'ash' | 'spore' | ''
+  ash?: boolean
+}
+const cave = (fog: [number, number, number], mist = 0.15): Cast => ({ fog, mist })
+export const airs: Record<string, AirOf> = {
+  road: { cast: {}, under: cave([0.012, 0.01, 0.014]), falling: '' },
+  village: {
+    cast: { sky: [0.92, 0.98, 1.14] },
+    under: cave([0.012, 0.01, 0.016]),
+    falling: 'leaf',
+  },
+  field: {
+    cast: { sky: [1.16, 0.96, 0.9], fog: [0.3, 0.16, 0.12], mist: 0.22 },
+    under: cave([0.02, 0.01, 0.008]),
+    falling: 'ash',
+    ash: true,
+  },
+  marsh: {
+    cast: { sky: [1.05, 0.96, 1.16], fog: [0.2, 0.2, 0.26], mist: 0.55 },
+    under: cave([0.012, 0.016, 0.02], 0.35),
+    falling: '',
+  },
+  mine: {
+    cast: { sky: [1.1, 0.95, 0.88], fog: [0.22, 0.14, 0.1], mist: 0.12 },
+    under: cave([0.03, 0.01, 0.006], 0.2),
+    falling: 'ash',
+  },
+  city: {
+    cast: { sky: [1.02, 0.94, 1.2], fog: [0.15, 0.13, 0.24], mist: 0.14 },
+    under: cave([0.014, 0.01, 0.02], 0.2),
+    falling: 'leaf',
+  },
+  forest: {
+    cast: { sky: [0.86, 1.06, 0.98], fog: [0.1, 0.18, 0.16], mist: 0.3 },
+    under: cave([0.01, 0.014, 0.012], 0.25),
+    falling: 'leaf',
+  },
+  fortress: {
+    cast: { sky: [0.92, 1, 1.12], fog: [0.2, 0.24, 0.3], mist: 0.18 },
+    under: cave([0.012, 0.014, 0.018]),
+    falling: '',
+  },
+  flower: {
+    cast: { sky: [1.12, 0.96, 1.05], fog: [0.36, 0.28, 0.32], mist: 0.16 },
+    under: cave([0.016, 0.01, 0.014]),
+    falling: 'petal',
+  },
+  heart: { cast: {}, under: cave([0.05, 0.008, 0.006], 0.3), falling: 'spore' },
+}

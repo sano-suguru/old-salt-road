@@ -1,0 +1,311 @@
+import { H, W } from '../screen.ts'
+import { bayer, lampLimit, mapScale, mapSide, tallest, version } from './common.ts'
+import { lamping, locate, seeing } from './light.ts'
+
+// 不動の面を余白付きの画像から写す。主人公を隠す物は、体の周りだけ抜く。
+export const copy =
+  version +
+  `
+uniform sampler2D albedo,bearing,depth,shade;
+uniform sampler2D bareAlbedo,bareBearing,bareDepth;
+uniform ivec2 origin;
+uniform ivec2 bareFrom;
+uniform vec3 hole;
+layout(location=0) out vec4 surface;
+layout(location=1) out vec4 facing;
+${bayer}
+void main(){
+ ivec2 at=ivec2(gl_FragCoord.xy)+origin;
+ if(hole.z>0.){
+  vec2 d=(gl_FragCoord.xy-hole.xy)*vec2(1.,.86);
+  ivec2 q=at&3;
+  if(length(d)+(bayer[q.x+4*q.y]/16.-.5)*hole.z*.4<hole.z){
+   ivec2 to=ivec2(gl_FragCoord.xy)-bareFrom;
+   surface=texelFetch(bareAlbedo,to,0);
+   facing=texelFetch(bareBearing,to,0);
+   gl_FragDepth=texelFetch(bareDepth,to,0).r;
+   return;
+  }
+ }
+ surface=vec4(texelFetch(albedo,at,0).rgb,texelFetch(shade,at,0).r);
+ facing=texelFetch(bearing,at,0);
+ gl_FragDepth=texelFetch(depth,at,0).r;
+}
+`
+// 前の画像をずらして写す。
+export const shift =
+  version +
+  `
+uniform sampler2D albedo,bearing,depth;
+uniform ivec2 origin;
+layout(location=0) out vec4 surface;
+layout(location=1) out vec4 facing;
+void main(){
+ ivec2 at=ivec2(gl_FragCoord.xy)+origin;
+ surface=texelFetch(albedo,at,0);
+ facing=texelFetch(bearing,at,0);
+ gl_FragDepth=texelFetch(depth,at,0).r;
+}
+`
+export const shiftOne =
+  version +
+  `
+uniform sampler2D shade;
+uniform ivec2 origin;
+out vec4 outputColor;
+void main(){outputColor=texelFetch(shade,ivec2(gl_FragCoord.xy)+origin,0);}
+`
+export const shiftDepth =
+  version +
+  `
+uniform sampler2D depth;
+uniform ivec2 origin;
+void main(){gl_FragDepth=texelFetch(depth,ivec2(gl_FragCoord.xy)+origin,0).r;}
+`
+// 炎、煙、雨、灰。1画素を画面の1画素に合わせた絵を置く。
+export const spriteVertex =
+  version +
+  `
+layout(location=0) in vec2 corner;
+layout(location=1) in vec4 anchor;
+layout(location=2) in vec4 frame;
+layout(location=3) in vec4 tint;
+layout(location=4) in vec4 more;
+uniform vec4 projection;
+uniform vec2 offset;
+out vec2 spot;
+flat out vec4 colour;
+flat out vec4 kind;
+flat out vec3 world;
+flat out float nearness;
+void main(){
+ vec2 turned=vec2(dot(anchor.xy,projection.xy),dot(anchor.xy,vec2(-projection.y,projection.x)));
+ vec2 xy=floor(vec2(turned.x*projection.z,turned.y*projection.w-anchor.z*projection.z*.819152)+offset+more.xy+.5);
+ xy+=vec2(corner.x*frame.z,corner.y*frame.w);
+ spot=frame.xy+corner*frame.zw;
+ colour=tint;kind=more;world=anchor.xyz;
+ nearness=turned.y*.819152+anchor.z*.573576+anchor.w;
+ gl_Position=vec4(xy/vec2(${W / 2}.,-${H / 2}.),0.,1.);
+}
+`
+export const spriteColor =
+  version +
+  locate +
+  seeing +
+  lamping +
+  `
+uniform sampler2D sprites;
+uniform sampler2D depth;
+uniform vec3 skyColor;
+uniform vec3 night;
+uniform float beat;
+in vec2 spot;
+flat in vec4 colour;
+flat in vec4 kind;
+flat in vec3 world;
+flat in float nearness;
+out vec4 outputColor;
+void main(){
+ vec4 tile=texelFetch(sprites,ivec2(spot),0);
+ if(tile.a==0.||front(depth,ivec2(gl_FragCoord.xy))>nearness)discard;
+ vec3 c=tile.rgb*colour.rgb;
+ float view=kind.z>1.5?1.:kind.z>.5?max(seen(world),.8*shines(world)):seen(world);
+ if(kind.z<.5){
+  vec3 lit=skyColor*1.1+night*.8;
+  for(int i=0;i<lampCount;i++)lit+=hues[i].rgb*beam(i,world-lamps[i].xyz,world.z)*.8;
+  c*=lit;
+ }
+ if(kind.w>0.)c*=mix(.6,1.6,beat);
+ float a=tile.a*colour.a*view;
+ outputColor=vec4(c*a,kind.z>.5&&kind.z<1.5?a*.9:a);
+}
+`
+// 物の輪郭と長い線だけを中間の色でならし、面の中の模様はくっきり残す。水面には周りを映す。
+export const trim =
+  version +
+  `
+uniform sampler2D picture,depth,bearing,albedo;
+uniform vec4 projection;
+out vec4 outputColor;
+float deep(ivec2 at){return (.5-texelFetch(depth,clamp(at,ivec2(0),ivec2(${W - 1},${H - 1})),0).r)*16384.;}
+vec3 pick(ivec2 at){return texelFetch(picture,clamp(at,ivec2(0),ivec2(${W - 1},${H - 1})),0).rgb;}
+float luma(vec3 c){return sqrt(dot(c,vec3(.3,.55,.15)));}
+float at(ivec2 q){return luma(pick(q));}
+void main(){
+ ivec2 q=ivec2(gl_FragCoord.xy);
+ vec3 own=pick(q);
+ vec4 face=texelFetch(bearing,q,0);
+ if(abs(face.a*255.-150.)<2.){
+  // 水面から測った高さの2倍だけ上にある画素を探し、上下を返した像にする。重なれば手前の物を映す。
+  float z=deep(q),near=-1e6,was=0.,past=z;
+  vec3 seen=vec3(0.);float hit=0.;
+  for(int i=2;i<112;i++){
+   ivec2 to=q+ivec2(0,i);
+   if(to.y>${H - 1})break;
+   float front=deep(to),tall=(front-z)*.573576*projection.z+float(i)*.819152;
+   float miss=float(i)-tall*1.638304;
+   if((abs(miss)<1.6||miss*was<0.&&abs(front-past)<.35)&&front>near+.02){near=front;seen=pick(to);hit=1.;}
+   was=miss;past=front;
+  }
+  own=mix(own,seen*vec3(.8,.86,1.),.72*hit);
+  outputColor=vec4(own,1.);return;
+ }
+ float m=luma(own),n=at(q+ivec2(0,1)),s=at(q-ivec2(0,1)),e=at(q+ivec2(1,0)),w=at(q-ivec2(1,0));
+ float low=min(m,min(min(n,s),min(e,w))),high=max(m,max(max(n,s),max(e,w)));
+ float range=high-low;
+ if(range<max(.06,high*.17)){outputColor=vec4(own,1.);return;}
+ float ne=at(q+ivec2(1,1)),nw=at(q+ivec2(-1,1)),se=at(q+ivec2(1,-1)),sw=at(q+ivec2(-1,-1));
+ // 周りの8画素より飛び抜けて明るい点は、いちばん明るい隣にそろえる。光る物は残す。
+ float peak=max(max(max(n,s),max(e,w)),max(max(ne,nw),max(se,sw)));
+ if(m>peak*1.12&&texelFetch(albedo,q,0).a>0.){
+  ivec2 to=peak==n?ivec2(0,1):peak==s?ivec2(0,-1):peak==e?ivec2(1,0):peak==w?ivec2(-1,0):peak==ne?ivec2(1,1):peak==nw?ivec2(-1,1):peak==se?ivec2(1,-1):ivec2(-1,-1);
+  outputColor=vec4(pick(q+to),1.);return;
+ }
+ bool flat_=abs(nw+sw-2.*w)+2.*abs(n+s-2.*m)+abs(ne+se-2.*e)>=abs(nw+ne-2.*n)+2.*abs(w+e-2.*m)+abs(sw+se-2.*s);
+ float a=flat_?s:w,b=flat_?n:e;
+ bool down=abs(a-m)>=abs(b-m);
+ ivec2 across=(flat_?ivec2(0,1):ivec2(1,0))*(down?-1:1),along=flat_?ivec2(1,0):ivec2(0,1);
+ float other=down?a:b,middle=.5*(m+other),steep=.25*abs(other-m);
+ float ahead=6.,behind=6.,endA=0.,endB=0.;
+ for(int i=1;i<6;i++){
+  float v=.5*(at(q+along*i)+at(q+along*i+across))-middle;
+  if(abs(v)>=steep){ahead=float(i);endA=v;break;}
+ }
+ for(int i=1;i<6;i++){
+  float v=.5*(at(q-along*i)+at(q-along*i+across))-middle;
+  if(abs(v)>=steep){behind=float(i);endB=v;break;}
+ }
+ float close=min(ahead,behind),end=ahead<behind?endA:endB;
+ float slide=(m<middle)!=(end<0.)?.5-close/(ahead+behind):0.;
+ bool rim=abs(deep(q)-deep(q+across))>.16;
+ if(!rim&&ahead+behind<7.)slide=0.;
+ outputColor=vec4(mix(own,pick(q+across),slide),1.);
+}
+`
+// 4分の1の大きさで、明るい所のにじみ、霞を通る日差しの帯、灯りの周りの光を集める。
+export const gather =
+  version +
+  locate +
+  `
+uniform sampler2D picture,depth,sunDepth;
+uniform vec4 sunAt;
+uniform vec3 sunColor;
+uniform vec3 haze;
+uniform vec4 eye;
+uniform vec4 lamps[${lampLimit}];
+uniform vec4 hues[${lampLimit}];
+uniform int lampCount;
+out vec4 outputColor;
+${bayer}
+void main(){
+ ivec2 q=ivec2(gl_FragCoord.xy);
+ vec3 sum=vec3(0.);
+ for(int j=0;j<4;j++)for(int i=0;i<4;i++){
+  vec3 c=texelFetch(picture,q*4+ivec2(i,j),0).rgb;
+  sum+=c*smoothstep(.5,.95,max(c.r,c.g));
+ }
+ sum*=haze.y/16.;
+ ivec2 at=q*4+2;
+ vec3 p=locate(vec2(at)+.5,front(depth,at));
+ vec3 up=vec3(-projection.y*.819152,projection.x*.819152,.573576);
+ float reach=clamp((10.-(p.z-eye.z))/.573576,0.,18.);
+ float start=bayer[(q.x&3)+4*(q.y&3)]/16.,total=0.;
+ if(haze.x>0.)for(int i=0;i<12;i++){
+  vec3 w=p+up*reach*(float(i)+start)/12.;
+  vec2 spot=((w.xy-sunAt.zw*w.z)*${mapScale}-sunAt.xy)/${mapSide}.+.5;
+  total+=(texture(sunDepth,spot).r+.3/${tallest}.<.5-w.z/${tallest}.?0.:1.)*exp(-max(w.z-eye.z,0.)*.16);
+ }
+ sum+=sunColor*total*reach/12.*haze.x;
+ for(int i=0;i<lampCount;i++){
+  vec3 d=lamps[i].xyz-p;
+  float t=max(0.,dot(d,up));
+  if(dot(d,up)<-.6)continue;
+  vec3 near=d-up*t;
+  float far=dot(near,near);
+  sum+=hues[i].rgb*lamps[i].w*haze.z*(.75/(1.+far*7.)+.25/(1.+far*.9))*smoothstep(26.,4.,far);
+ }
+ outputColor=vec4(sum,1.);
+}
+`
+export const blur =
+  version +
+  `
+uniform sampler2D aura;
+uniform ivec2 way;
+out vec4 outputColor;
+void main(){
+ ivec2 q=ivec2(gl_FragCoord.xy),end=ivec2(${W / 4 - 1},${H / 4 - 1});
+ vec3 sum=vec3(0.);float weight=0.;
+ for(int i=-5;i<6;i++){
+  float w=exp(-float(i*i)/9.);
+  ivec2 to=clamp(q+way*i,ivec2(0),end);
+  sum+=texelFetch(aura,to,0).rgb*w;weight+=w;
+ }
+ outputColor=vec4(sum/weight,1.);
+}
+`
+// 画素の絵を拡大した後に、にじみと光の帯だけを画面の解像度で滑らかに重ねる。
+export const bloom =
+  version +
+  `
+uniform sampler2D aura;
+uniform vec4 view;
+uniform float mood;
+out vec4 outputColor;
+float grain(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+void main(){
+ vec2 uv=(gl_FragCoord.xy-view.xy)/view.zw,size=vec2(${W / 4}.,${H / 4}.);
+ vec2 p=uv*size-.5,f=fract(p),a=f*f,b=a*f;
+ p-=f;
+ vec2 w0=(1.-3.*f+3.*a-b)/6.,w1=(4.-6.*a+3.*b)/6.,w3=b/6.,w2=1.-w0-w1-w3;
+ vec2 g0=w0+w1,g1=w2+w3,h0=(p-.5+w1/g0)/size,h1=(p+1.5+w3/g1)/size;
+ vec3 c=(texture(aura,h0).rgb*g0.x+texture(aura,vec2(h1.x,h0.y)).rgb*g1.x)*g0.y
+  +(texture(aura,vec2(h0.x,h1.y)).rgb*g0.x+texture(aura,h1).rgb*g1.x)*g1.y;
+ vec2 from=uv-.5;
+ c*=mood*(1.-.58*smoothstep(.34,.78,length(from*vec2(1.,.92))));
+ outputColor=vec4(max(c+(grain(gl_FragCoord.xy)-.5)/255.,0.),1.);
+}
+`
+// 仕上げ。色数を落として隣の段と市松に混ぜ、体の傷みと幻を画面に重ねる。
+export const finish =
+  version +
+  `
+uniform sampler2D picture;
+uniform sampler2D previous;
+uniform vec4 mood;
+uniform vec4 pulse;
+uniform float blend;
+uniform ivec2 origin;
+out vec4 outputColor;
+${bayer}
+float grain(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+void main(){
+ ivec2 at=ivec2(gl_FragCoord.xy);
+ vec2 uv=gl_FragCoord.xy/vec2(${W}.,${H}.);
+ vec2 from=uv-.5;
+ ivec2 look=at;
+ // 疲れと暗闇が続くと、画面の端から像がゆがむ。
+ if(mood.w>0.){
+  float wave=sin(uv.y*31.+pulse.w*1.7)*sin(uv.y*7.-pulse.w);
+  look.x=clamp(look.x+int(wave*mood.w*5.*smoothstep(.12,.5,length(from))),0,${W - 1});
+ }
+ vec3 c=texelFetch(picture,look,0).rgb;
+ float grey=dot(c,vec3(.3,.55,.15));
+ c=mix(vec3(grey),c,mood.y);
+ c=pow(max(c,0.),vec3(1.04,1.05,1.02))*mood.x;
+ float edge=smoothstep(.34,.78,length(from*vec2(1.,.92)));
+ c*=1.-.58*edge;
+ c=mix(c,vec3(.2,.012,.01),mood.z*smoothstep(.2,.72,length(from))*pulse.x);
+ // 冷えは縁から色と明るさを奪う。白い靄で夜の闇を薄めない。
+ c=mix(c,vec3(.5,.62,.8)*grey*.55,pulse.y*smoothstep(.22,.7,length(from)+.12*grain(floor(gl_FragCoord.xy/3.))));
+ // 網点とざらつきは地面に留め、歩いても画面の上を流さない。
+ ivec2 spot=(at+origin)&255;
+ c+=(grain(vec2(spot)+floor(pulse.w*12.)*pulse.z)-.5)*.004;
+ ivec2 q=spot&3;
+ // 暗い所の段を細かくし、闇に市松の粒を浮かせない。
+ c=floor(sqrt(max(c,0.))*60.+bayer[q.x+4*q.y]/16.)/60.;c*=c;
+ // 表示の範囲を変える間だけ、前の画面を市松に溶かす。
+ if(blend>0.&&bayer[q.x+4*q.y]/16.<blend)c=texelFetch(previous,at,0).rgb;
+ outputColor=vec4(c,1.);
+}
+`

@@ -1,0 +1,146 @@
+import { dist, type Spot } from '../core/math.ts'
+import { roll, type Rng } from '../core/rng.ts'
+import type { Cue, CueName } from '../sound/cue.ts'
+import { build } from '../world/build.ts'
+import { Router } from '../world/route.ts'
+import type { Door, Item, Pos, Site } from '../world/site.ts'
+import { Space } from '../world/space.ts'
+import { diceOf, type Foe, type State } from './state.ts'
+
+// 30 Hz で進む世界。描画と音は、確定した state と、その tick に出た cues・news を読むだけにする。
+export type Noise = Pos & { loud: number; by: string }
+export type News =
+  | { kind: 'say'; text: string }
+  | { kind: 'hint'; id: string }
+  | { kind: 'place'; name: string }
+  | { kind: 'note'; id: string }
+  | { kind: 'panel'; panel: string; target: string }
+  | { kind: 'shake'; force: number; long: number }
+  | { kind: 'cut'; long: number }
+  | { kind: 'scene'; id: string }
+  | { kind: 'freeze'; ticks: number }
+  | { kind: 'saved' }
+export type Lamp = Pos & {
+  kind: 'fire' | 'candle' | 'blood' | 'window' | 'torch' | 'lantern' | 'blaze'
+  power: number
+  reach: number
+  flame: number
+  item?: number
+  // 持ち主。主人公の灯りなら hero。
+  by?: string
+}
+const cell = 16
+export class Game {
+  readonly state: State
+  readonly site: Site
+  readonly space: Space
+  readonly router: Router
+  cues: Cue[] = []
+  noises: Noise[] = []
+  news: News[] = []
+  // 主人公の近くで動かしている敵。
+  active: Foe[] = []
+  // 今灯っている灯り。毎 tick、近くの物だけを集め直す。
+  lamps: Lamp[] = []
+  // 主人公の見つかりやすさ（0〜1）。
+  shown = 0
+  readonly doorOf = new Map<string, Door>()
+  readonly glowAt = new Map<number, number[]>()
+  // 経路を求めた回数。1 tick に多く求めすぎないように分ける。
+  routed = 0
+  constructor(state: State, site: Site = build(state.seed)) {
+    this.state = state
+    this.site = site
+    this.space = new Space(site)
+    this.router = new Router(this.space)
+    this.space.on = (w) => (w[0] === '!' ? !state.flags[w.slice(1)] : !!state.flags[w])
+    for (const id of state.gone) this.space.gone.add(id)
+    Object.assign(site.survey.land.levels, state.levels)
+    for (const d of site.doors) this.doorOf.set(d.id, d)
+    site.glows.forEach((g, i) => {
+      const k = this.glowKey(g.layer, g.x, g.y),
+        l = this.glowAt.get(k)
+      if (l) l.push(i)
+      else this.glowAt.set(k, [i])
+    })
+  }
+  private glowKey(layer: number, x: number, y: number) {
+    return (layer * 256 + Math.floor(x / cell)) * 256 + Math.floor(y / cell)
+  }
+  glowsNear(p: Pos, r: number) {
+    const out: number[] = []
+    for (let i = Math.floor((p.x - r) / cell); i <= Math.floor((p.x + r) / cell); i++)
+      for (let j = Math.floor((p.y - r) / cell); j <= Math.floor((p.y + r) / cell); j++)
+        out.push(...(this.glowAt.get((p.layer * 256 + i) * 256 + j) ?? []))
+    return out
+  }
+  random(purpose: string): Rng {
+    return roll(diceOf(this.state, purpose))
+  }
+  nextId() {
+    return this.state.next++
+  }
+  get tick() {
+    return this.state.tick
+  }
+  // 音を出す。loud は敵にも聞こえる距離で、0 なら主人公にだけ聞こえる。
+  sound(
+    name: CueName,
+    p: Pos,
+    loud: number,
+    o: Partial<Omit<Cue, 'name' | 'x' | 'y' | 'z' | 'loud'>> & {
+      by?: string
+      hush?: boolean
+      far?: number
+    } = {},
+  ) {
+    const { by, hush, far, ...rest } = o
+    if (loud && !hush)
+      this.noises.push({ layer: p.layer, x: p.x, y: p.y, z: p.z, loud, by: by ?? '' })
+    const { hero } = this.state
+    if (p.layer !== hero.layer || dist(p, hero) > Math.max(46, loud * 1.6, far ?? 0)) return
+    this.cues.push({ ...rest, name, x: p.x, y: p.y, z: p.z, loud: Math.max(loud, far ?? 0) || 8 })
+  }
+  say(text: string) {
+    this.news.push({ kind: 'say', text })
+  }
+  hint(id: string) {
+    if (this.state.hints.includes(id)) return
+    this.news.push({ kind: 'hint', id })
+  }
+  flag(name: string) {
+    return this.state.flags[name] ?? 0
+  }
+  // 値が変わると、置いてある物の有無も変わる。
+  set(name: string, v = 1) {
+    if ((this.state.flags[name] ?? 0) === v) return
+    if (v) this.state.flags[name] = v
+    else delete this.state.flags[name]
+    this.space.version++
+  }
+  // 一度だけ起こす。
+  once(name: string) {
+    if (this.state.flags[name]) return false
+    this.state.flags[name] = 1
+    return true
+  }
+  item(id: number): Item | undefined {
+    return this.site.items[id]
+  }
+  remove(item: number) {
+    if (this.space.gone.has(item)) return
+    this.space.gone.add(item)
+    this.state.gone.push(item)
+    this.space.version++
+  }
+  foe(id: string | undefined): Foe | undefined {
+    return id ? this.state.foes.find((f) => f.id === id) : undefined
+  }
+}
+export const near = (a: Pos, b: Pos, r: number, up = 1.6) =>
+  a.layer === b.layer && Math.abs(a.z - b.z) < up && Math.hypot(a.x - b.x, a.y - b.y) < r
+export const ahead = <T extends Spot>(p: T, angle: number, d: number) => ({
+  x: p.x + Math.cos(angle) * d,
+  y: p.y + Math.sin(angle) * d,
+})
+export const at = (p: Pos): Pos => ({ layer: p.layer, x: p.x, y: p.y, z: p.z })

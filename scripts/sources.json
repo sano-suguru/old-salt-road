@@ -1,11 +1,4 @@
 {
-  "R01-18": {
-    "page": "https://archive.org/details/Red_Library_Water_1",
-    "url": "https://archive.org/download/Red_Library_Water_1/R01-18-Animal%20Drinks%20Dripping%20Water%20Close%20Up.flac",
-    "author": "USC Sound Effect Archive",
-    "license": "CC0 1.0",
-    "sha256": "dd4d64f9cb19c88142d3bc26601a4b4b443e9979432f319576c2444358d88121"
-  },
   "R04-51": {
     "page": "https://archive.org/details/Red_Library_Creaks",
     "url": "https://archive.org/download/Red_Library_Creaks/R04-51-Creaky%20Wood.flac",
@@ -320,13 +313,6 @@
     "author": "USC Sound Effect Archive",
     "license": "CC0 1.0",
     "sha256": "399c3da80097f69d0e65bc34b370ac1a2d22e0eb750b3a6d0d90d15f1dcf7fb9"
-  },
-  "R18-21": {
-    "page": "https://archive.org/details/Red_Library_Machines_2",
-    "url": "https://archive.org/download/Red_Library_Machines_2/R18-21-Rhythmic%20Wooden%20Machine%20Clicks%20and%20Slides.flac",
-    "author": "USC Sound Effect Archive",
-    "license": "CC0 1.0",
-    "sha256": "f6c76ba19c9d6f5a4f06da0610a130e5d856dd41164e03b414a7f4fab1329ffe"
   },
   "R18-34": {
     "page": "https://archive.org/details/Red_Library_Foley_Props_2",
@@ -663,13 +649,6 @@
     "author": "USC Sound Effect Archive",
     "license": "CC0 1.0",
     "sha256": "dd47b8b555036389a255a1845f0e365f6d7442d8fcbe66f03d0c41e163fc4560"
-  },
-  "anvil": {
-    "page": "https://archive.org/details/SSE_Library_METAL",
-    "url": "https://archive.org/download/SSE_Library_METAL/IMPACT/METLImpt_Blacksmith%20hitting%20anvil%20with%20hammer%3B%20two_CS_USC.flac",
-    "author": "USC Sound Effect Archive",
-    "license": "CC0 1.0",
-    "sha256": "1dd17371fe2f47d145c7a9210021f10ac56498edc10adfe18a7dc0f6433658a8"
   },
   "arrow": {
     "page": "https://archive.org/details/SSE_Library_WEAPONS",
@@ -1133,5 +1112,341 @@
     "author": "artisticdude",
     "license": "CC0 1.0",
     "sha256": "8096ceeb4dac35d9eef9bfe0cc6649778d1eebf141b208d394ac338b9e5be314"
+  },
+  "rolling": {
+    "page": "https://archive.org/details/SSE_Library_WEATHER",
+    "url": "https://archive.org/download/SSE_Library_WEATHER/THUNDER/THUN_Rolling%20thunder%20rumble_CS_USC.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "c7061df0a0bcca332d4bafce357858b308ec7bb1c57263b5bed922fc3118fd0e"
+  },
+  "thunderfar": {
+    "page": "https://archive.org/details/SSE_Library_WEATHER",
+    "url": "https://archive.org/download/SSE_Library_WEATHER/THUNDER/THUN_Thunder%3B%20long%20distant%20rolling%20sound_CS_USC.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "4e7035f07247a7dfab4773f3aa41ba2d1a721828d72159c7899ace570837a2a4"
+  },
+  "thunderclap": {
+    "page": "https://archive.org/details/SSE_Library_WEATHER",
+    "url": "https://archive.org/download/SSE_Library_WEATHER/THUNDER/THUN_Thunderclap%3B%20strong%20but%20dull%3B%20could%20be%20explo_CS_USC.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "87c112fa96ca3ed3fc20ef5a60ef3facde6cf8a3cba27e58ca53693ff4e8ffb5"
+  },
+  "raven": {
+    "page": "https://archive.org/details/SSE_Library_BIRDS",
+    "url": "https://archive.org/download/SSE_Library_BIRDS/MISC/BIRDMisc_Raven%20scolding_CS_USC.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "055985814205fba7dee9d0143db2e59863ffa60c90523fad2e3a5ea8911cd7c7"
+  },
+  "eagle": {
+    "page": "https://archive.org/details/SSE_Library_BIRDS",
+    "url": "https://archive.org/download/SSE_Library_BIRDS/BIRD%20OF%20PREY/BIRDPrey_Eagle%20squawks%20%26%20calls_CS_USC.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "813ee2424ef6747c8965e3bc951b8a36dba07f0635bfe418026563812e30300a"
+  },
+  "birdscream": {
+    "page": "https://archive.org/details/SSE_Library_CREATURES",
+    "url": "https://archive.org/download/SSE_Library_CREATURES/AVIAN/CREAAvian_Creature%20scream%20(parrot_)_CS_USC.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "f310b26e8bd4bd9e5ef5a41067a2afc5028a53b158cd241fb950402e10c28140"
+  },
+  "bees": {
+    "page": "https://archive.org/details/SSE_Library_ANIMALS",
+    "url": "https://archive.org/download/SSE_Library_ANIMALS/INSECT/ANMLInsc_Bees%20swarming_CS_USC.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "438bab35cbad452a2ba6c8f3886b60e0d56aa25d60e394b4f15582823d3a588c"
+  },
+  "neigh": {
+    "page": "https://archive.org/details/SSE_Library_ANIMALS",
+    "url": "https://archive.org/download/SSE_Library_ANIMALS/HORSE/ANMLHors_Excited%20horse%20whinny%3B%20strange%20squealing%3B_CS_USC.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "ef7ba49f5928b4dc5197b3492aac87d01f751a308f084659bc990b7db560ec25"
+  },
+  "R13-02": {
+    "page": "https://archive.org/details/Red_Library_Animals_Horses_1",
+    "url": "https://archive.org/download/Red_Library_Animals_Horses_1/R13-02-Scared%20Neighs.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "3514ba3a48404276ccc57f7c929f676914abdd1f086b5937772de8c14194ce2d"
+  },
+  "pottery": {
+    "page": "https://archive.org/details/SSE_Library_CERAMICS",
+    "url": "https://archive.org/download/SSE_Library_CERAMICS/CRASH%20%26%20DEBRIS/CERMCrsh_Pottery%20fall%20and%20breaks%3B%20several%20takes_CS_USC.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "ea420f9e69e910037df0a17da1d2229bc16127809ac2179e1b1a7dd7fe3447fa"
+  },
+  "R27-31": {
+    "page": "https://archive.org/details/Red_Library_Foley_Props_5",
+    "url": "https://archive.org/download/Red_Library_Foley_Props_5/R27-31-Bag%20of%20Treasure%20Moves%20or%20Spills.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "2d02810914198af24aa4ea0a595f8da4b124e4688d00e64a370aecc4b290d6fd"
+  },
+  "R15-81": {
+    "page": "https://archive.org/details/Red_Library_Foley_Props_1",
+    "url": "https://archive.org/download/Red_Library_Foley_Props_1/R15-81-Metal%20Clanking%20Coins.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "4668100b9fc10a01316456b808554283df11390282a51796928f21e23a7cab6f"
+  },
+  "R17-42": {
+    "page": "https://archive.org/details/Red_Library_Foley_Props_2",
+    "url": "https://archive.org/download/Red_Library_Foley_Props_2/R17-42-Paper%20Rattling.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "36932153d5f07bed8302f23137bc055ee89c6c87fa4903f51c1c755fd3b64d69"
+  },
+  "R18-58": {
+    "page": "https://archive.org/details/Red_Library_Foley_Props_2",
+    "url": "https://archive.org/download/Red_Library_Foley_Props_2/R18-58-Crumple%20Heavy%20Paper.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "2bd46410c72266e52048b446eaa74a74a2942ccc536ec45156eed2292ba00624"
+  },
+  "R08-57": {
+    "page": "https://archive.org/details/Red_Library_Tools",
+    "url": "https://archive.org/download/Red_Library_Tools/R08-57-Digging%20with%20Shovel.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "af78311f2498386e68265a33e1e32a8c6a9227ac9e90db6be5446ec42eb17b51"
+  },
+  "R28-57": {
+    "page": "https://archive.org/details/Red_Library_Tools",
+    "url": "https://archive.org/download/Red_Library_Tools/R28-57-Dig%20Tunnel%20with%20Pick%20and%20Shovel.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "b679a86b3aa2328377bf43d87906c8f7866c310e478f67da59feb1c99ac1eb58"
+  },
+  "R28-41": {
+    "page": "https://archive.org/details/Red_Library_Tools",
+    "url": "https://archive.org/download/Red_Library_Tools/R28-41-Hammer%20Metal%20Stakes%20or%20Nails.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "24f73a863ca855e8e5eb60bd4d0cc8d09808470debaa28f4cff264308362e2d7"
+  },
+  "R30-23": {
+    "page": "https://archive.org/details/Red_Library_Foley_Props_5",
+    "url": "https://archive.org/download/Red_Library_Foley_Props_5/R30-23-Pour%20Liquid%20from%20Bottle%20to%20Glass.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "e083c0658dd7634f09fa9d551451bfc6d986b11b4c263bf490322189fcd6bc30"
+  },
+  "R15-32": {
+    "page": "https://archive.org/details/Red_Library_Voices_Men_1",
+    "url": "https://archive.org/download/Red_Library_Voices_Men_1/R15-32-Man%20Laughing%20Heartily.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "219a4db1b71b98305e836fdd1b1b5b431c6b9e0ddde0c197d924080c62147d43"
+  },
+  "R16-06": {
+    "page": "https://archive.org/details/Red_Library_Voices_Women",
+    "url": "https://archive.org/download/Red_Library_Voices_Women/R16-06-Woman%20Laughing.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "4cfed21dc475be65072b466e1557fd340d2e3d751c9ce7778544456bac710a03"
+  },
+  "R15-58": {
+    "page": "https://archive.org/details/Red_Library_Voices_Mixed",
+    "url": "https://archive.org/download/Red_Library_Voices_Mixed/R15-58-Zombies%20Moaning.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "aacc5813cd1d2e93ebb8e3214eebe4040286be01ca133fafef82b2731962834d"
+  },
+  "R15-49": {
+    "page": "https://archive.org/details/Red_Library_Voices_Men_1",
+    "url": "https://archive.org/download/Red_Library_Voices_Men_1/R15-49-Man%20Hyperventilating%20and%20Screaming.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "a3b957b101229e1dd917fd90f78f24a6ee1490dc9f715b030e20488ac8313931"
+  },
+  "R15-30": {
+    "page": "https://archive.org/details/Red_Library_Voices_Men_1",
+    "url": "https://archive.org/download/Red_Library_Voices_Men_1/R15-30-Man%20Breathing%20Heavily.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "0ec0ab236c7536e885ce45e41763562cdd20f2c77702135b240fb2735a619947"
+  },
+  "R21-33": {
+    "page": "https://archive.org/details/Red_Library_Voices_Men_1",
+    "url": "https://archive.org/download/Red_Library_Voices_Men_1/R21-33-Man%20Sobs.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "1108f49758aca85ae3572df7159dddb2112a7eefb92ecde467c23c6033239b11"
+  },
+  "R21-31": {
+    "page": "https://archive.org/details/Red_Library_Voices_Women",
+    "url": "https://archive.org/download/Red_Library_Voices_Women/R21-31-Woman%20Moans.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "1d18028d647434f5d5d48e76e50ef12073a6bc346df9feef95b24d3fbf682fd4"
+  },
+  "R21-09": {
+    "page": "https://archive.org/details/Red_Library_Voices_Men_1",
+    "url": "https://archive.org/download/Red_Library_Voices_Men_1/R21-09-Man%20Screams.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "1e0c5c54bd35b01a21344bc6576a7748049105629c34cbb95bf3fb1aebcdf07d"
+  },
+  "R28-33": {
+    "page": "https://archive.org/details/Red_Library_Voices_Men_2",
+    "url": "https://archive.org/download/Red_Library_Voices_Men_2/R28-33-Man%20Long%20and%20Short%20Yells.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "54b69cf514c32a98cbfe5ed52af1058aa6a97382c67d34d857e490690e589beb"
+  },
+  "womanscream": {
+    "page": "https://archive.org/details/SSE_Library_VOICES",
+    "url": "https://archive.org/download/SSE_Library_VOICES/SCREAM/VOXScrm_Woman%20screams_CS_USC.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "220e309176d152255f5e9695bde67e0e84f82f319aed70edd49b47b53133a9c7"
+  },
+  "beastlow": {
+    "page": "https://archive.org/details/SSE_Library_CREATURES",
+    "url": "https://archive.org/download/SSE_Library_CREATURES/BEAST/CREABeast_Mythical%20beast%20groans%20and%20screams%3B%20lower_CS_USC.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "ae03c441a267ba1758b38367b225bd33b73201833a16d7df64fedbd92b893108"
+  },
+  "treegroan": {
+    "page": "https://archive.org/details/SSE_Library_CREATURES",
+    "url": "https://archive.org/download/SSE_Library_CREATURES/MISC/CREAMisc-TREE_Giant%20tree%20groans_CS_USC.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "d08918f0909a186e655f9737a58ac2909973cb088ec2eb403565e96ea7a60edc"
+  },
+  "panther": {
+    "page": "https://archive.org/details/SSE_Library_CREATURES",
+    "url": "https://archive.org/download/SSE_Library_CREATURES/MONSTER/CREAMnstr_Panther%20growl%20slowed%20down%20to%20create%20a%20monster_CS_USC.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "24cae2b569ab675d6165b33ffe77e7357a5a6a75b8dad4c0f64d5d1127c1088f"
+  },
+  "roars": {
+    "page": "https://archive.org/details/SSE_Library_CREATURES",
+    "url": "https://archive.org/download/SSE_Library_CREATURES/MONSTER/CREAMnstr_Monster%20Growls%20and%20roars%3B%20slowed%20animal%20growl_CS_USC.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "85ffae6c0d86cc995bb1f726b656c03e74ef90e516630480b83172cd020789a7"
+  },
+  "mastodon": {
+    "page": "https://archive.org/details/SSE_Library_CREATURES",
+    "url": "https://archive.org/download/SSE_Library_CREATURES/DINOSAUR/CREADino_Mastodon%20growls%3B%20dinosaur_CS_USC.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "bacde9c5c6bf794b42961f0a54b20336d493eb301f92f0b5be247ad7c345cdad"
+  },
+  "mutant": {
+    "page": "https://archive.org/details/SSE_Library_CREATURES",
+    "url": "https://archive.org/download/SSE_Library_CREATURES/HUMANOID/CREAHmn_Mutant%20whispering%3B%20deep%20%26%20growling_CS_USC.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "19bccf675461301ba8e230da57b0c8566edea22f992cf4d5a2335fa9eb21e7e8"
+  },
+  "bats": {
+    "page": "https://archive.org/details/SSE_Library_CREATURES",
+    "url": "https://archive.org/download/SSE_Library_CREATURES/MONSTER/CREAMnstr_Small%20monster%20or%20bats%20screaming%20(from%20gulls_)_CS_USC.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "649da1d003db164d69cef2845568f648069c37ae37a9bbc72ab6195a7ac02cb5"
+  },
+  "panting": {
+    "page": "https://archive.org/details/SSE_Library_CREATURES",
+    "url": "https://archive.org/download/SSE_Library_CREATURES/HUMANOID/CREAHmn-WEREWOLF_Tired%20painful%20panting%20of%20a%20werewolf_CS_USC.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "a1c8ea02d410c3e8584e038f6401405b6b0b542484d495d9f13ad7837a5f6f3e"
+  },
+  "quills": {
+    "page": "https://archive.org/details/SSE_Library_ANIMALS",
+    "url": "https://archive.org/download/SSE_Library_ANIMALS/WILD/ANMLWild_Porcupine%20puffing%20grunting%20%26%20rattling%20quills_CS_USC.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "28cba580667f260e52e9e3e16e5b842b1d2a28b60cb80913e8fa3fda3f36171b"
+  },
+  "camel": {
+    "page": "https://archive.org/details/SSE_Library_ANIMALS",
+    "url": "https://archive.org/download/SSE_Library_ANIMALS/WILD/ANMLWild_Camel%20moaning%20in%20distance_CS_USC.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "a238489b3ada5698ce913994604e1674cc227b25442742b6a128f3610c66e4e2"
+  },
+  "donkey": {
+    "page": "https://archive.org/details/SSE_Library_ANIMALS",
+    "url": "https://archive.org/download/SSE_Library_ANIMALS/FARM/ANMLFarm_Donkey%20braying_CS_USC.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "fa70b26d3e4d3e19b51ee1e13df9020cacda3ee92e22e02bdaede80bb9c469da"
+  },
+  "murmur": {
+    "page": "https://archive.org/details/SSE_Library_CROWDS",
+    "url": "https://archive.org/download/SSE_Library_CROWDS/MISC/CRWDMisc-MURMERING_Filtered%20auditorium%20crowd%20atmosphere%3B%20strange%3B_CS_USC.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "12d4dbcbc334a7d61528fd0d33833e4ef766ee23623dcb4fa8b1fcd690fae867"
+  },
+  "menmurmur": {
+    "page": "https://archive.org/details/SSE_Library_CROWDS",
+    "url": "https://archive.org/download/SSE_Library_CROWDS/WALLA/CRWDWalla_Group%20of%20men%20murmur%20in%20indoor%20space%3B%20dice_CS_USC.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "c004bcaf5d91d65a7d112f146721f6a7c70a5dd22221963e4680a57a0d4e6e06"
+  },
+  "undermetal": {
+    "page": "https://archive.org/details/SSE_Library_AMBIENCE",
+    "url": "https://archive.org/download/SSE_Library_AMBIENCE/UNDERWATER/AMBUndwtr_Underwater%20metal%20clanking_CS_USC.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "13155ef14aa8f48f659ff6ebea13c4dd3c87952a0af4aaa77ed076a402b835d1"
+  },
+  "lava": {
+    "page": "https://archive.org/details/SSE_Library_GEOTHERMAL",
+    "url": "https://archive.org/download/SSE_Library_GEOTHERMAL/LAVA/GEOLava_Scifi%20lava%20bubbling_CS_USC.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "894a72614c28369e64f16c3de6d226d6672a3f8a2223fb37b0c734ca67350735"
+  },
+  "landslide": {
+    "page": "https://archive.org/details/SSE_Library_NATURAL_DISASTER",
+    "url": "https://archive.org/download/SSE_Library_NATURAL_DISASTER/AVALANCHE/NATDAval_Landslide_CS_USC.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "e094c3fa6c619ace45bce6ca87a6305aafe047a2169214a7f01f94b830678c76"
+  },
+  "boulders": {
+    "page": "https://archive.org/details/SSE_Library_NATURAL_DISASTER",
+    "url": "https://archive.org/download/SSE_Library_NATURAL_DISASTER/AVALANCHE/NATDAval_Rocks%20falling_CS_USC.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "2772b392f58945387a53549d86114370ca532407ce3d645531a69fb9c0bb6194"
+  },
+  "foghorn": {
+    "page": "https://archive.org/details/SSE_Library_HORNS",
+    "url": "https://archive.org/download/SSE_Library_HORNS/AIR%20POWERED/HORNAir_Fog%20horn%20with%20echo_CS_USC.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "1bcacc3cb680243429c689f270c17b478bfe3d3f35a0101fc039ceaff5e7a716"
+  },
+  "R22-45": {
+    "page": "https://archive.org/details/Red_Library_Foley_Props_3",
+    "url": "https://archive.org/download/Red_Library_Foley_Props_3/R22-45-Big%20Wood%20Creaks.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "15098caee216ff3dc936c398765dec432df74a3351135ed78bef3c6dd6b1cfb0"
+  },
+  "R21-15": {
+    "page": "https://archive.org/details/Red_Library_Voices_Women",
+    "url": "https://archive.org/download/Red_Library_Voices_Women/R21-15-Female%20Fighting%20Grunts.flac",
+    "author": "USC Sound Effect Archive",
+    "license": "CC0 1.0",
+    "sha256": "7d8bfe314faf8a579ac3f3ed00d15839cc5666379f53717a432956e8f6af3059"
   }
 }

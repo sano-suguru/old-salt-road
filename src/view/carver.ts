@@ -1,27 +1,42 @@
-import type { Game } from '../game/model'
-import { parts } from './anatomy'
-import { harvest, type Goods } from './carvings'
-import { figure, formOf } from './figures'
-import { heroine, likeness } from './likeness'
-import { Paint } from './paint'
+import { bodies, stock, type Subject } from '../body/index.ts'
+import type { Carved, Order } from './carver.worker.ts'
 
-const paint = new Paint()
-// 視界に入る前に、一人が使う断面をすべて彫る。握り替える手と、獣に変わった姿も含める。
-// ほかに誰もいない世界を渡すと、主人公の体と装備を彫る。
-export function carve(g: Game): Goods {
-  const a = g.actors[0]
-  const { x, y } = a ?? g.player
-  return harvest(() => {
-    paint.start({ x, y, k: 32, angle: 30, alpha: 0, low: false }, 0)
-    if (!a) {
-      figure(paint, g, g.player, false)
-      Object.values(parts(heroine(g.player).build))
-      return
+// 体の断面を先に頼んでおく窓口。揃うまで、その体は描かない。
+export class Carver {
+  private hand = new Worker(new URL('./carver.worker.ts', import.meta.url), { type: 'module' })
+  private next = 1
+  private state = new Map<string, 'wait' | 'ready'>()
+  private keys = new Map<number, string>()
+  constructor() {
+    this.hand.onmessage = (e: MessageEvent<Carved>) => {
+      stock(e.data.goods)
+      const key = this.keys.get(e.data.id)
+      if (key) this.state.set(key, 'ready')
+      this.keys.delete(e.data.id)
     }
-    for (const beast of a.name === '人狼' ? [false, true] : [!!a.combat?.beast]) {
-      const shown = { ...a, hp: Math.max(1, a.hp), combat: { ...a.combat, beast } }
-      figure(paint, g, shown, true)
-      if (formOf(shown) === 'person' && a.name !== '鬼火') Object.values(parts(likeness(a).build))
-    }
-  })
+  }
+  // 種類と個体ごとに一度だけ頼む。断面が手元にあれば true。
+  ready(s: Subject) {
+    if (!bodies[s.kind]) return false
+    const key = `${s.kind}/${s.seed}/${s.right?.item ?? ''}/${s.left?.item ?? ''}/${s.back?.item ?? ''}/${s.vein ?? ''}/${s.form?.['risen'] ?? ''}`
+    const old = this.state.get(key)
+    if (old) return old === 'ready'
+    this.state.set(key, 'wait')
+    const id = this.next++
+    this.keys.set(id, key)
+    const { kind, seed, right, left, back, vein, bag, size, lost, form } = s
+    const state = Object.fromEntries(
+      Object.entries({ right, left, back, vein, bag, size, lost, form }).filter(
+        ([, v]) => v !== undefined,
+      ),
+    )
+    this.hand.postMessage({ id, kind, seed, state } satisfies Order)
+    return false
+  }
+  get busy() {
+    return this.keys.size
+  }
+  close() {
+    this.hand.terminate()
+  }
 }

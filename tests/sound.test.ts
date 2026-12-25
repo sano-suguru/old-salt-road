@@ -1,39 +1,394 @@
-import { expect, it } from 'vitest'
-import { Voices } from '../src/view/sound'
+// oxlint-disable no-unsafe-type-assertion -- 使う機能だけを持つ代役を、ブラウザの型として渡す。
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { beds as bedCuts, clips as clipCuts } from '../scripts/cuts.ts'
+import sources from '../scripts/sources.json' with { type: 'json' }
+import { distant, objects, scene, tones } from '../src/sound/ambience.ts'
+import { describe as caption, Log, sounds } from '../src/sound/captions.ts'
+import { creatures } from '../src/sound/creatures.ts'
+import type { Cue, CueName, Hearing } from '../src/sound/cue.ts'
+import { pulse } from '../src/sound/heart.ts'
+import { most, Sound } from '../src/sound/index.ts'
+import type { Layer } from '../src/sound/layer.ts'
+import { isOwn, patch, patchNames } from '../src/sound/patches.ts'
+import { cueNames, danger, recipe } from '../src/sound/recipes.ts'
+import { bedNames, clipNames, type Bank } from '../src/sound/samples.ts'
+import { fall, locate, room } from '../src/sound/space.ts'
+import { tableOf } from '../src/sound/table.ts'
 
-it('余韻込みの八音を守り、混戦で新しい警告音に発音枠を譲る', () => {
-  const voices = new Voices()
-  const stopped: number[] = []
-  const started: number[] = []
-  function play(index: number, now: number, priority: number, level: number) {
-    voices.play(now, priority, level, () => {
-      started.push(index)
-      return { until: now + 1, stop: () => stopped.push(index) }
-    })
-  }
-  for (let i = 0; i < 8; i++) play(i, i / 30, i === 0 ? 2 : 0, i / 10)
-  play(8, 0.28, 0, 0.1)
-  expect(started).toHaveLength(8)
-  play(9, 0.29, 2, 0.08)
-  expect(stopped).toEqual([1])
-  play(10, 0.3, 1, 0.08)
-  expect(stopped).toEqual([1, 2])
-  play(11, 1.01, 0, 0.02)
-  expect(started).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11])
-  voices.clear()
-  expect(stopped).toEqual([1, 2, 3, 4, 5, 6, 7, 9, 10, 11])
-  voices.clear()
-  expect(stopped).toHaveLength(10)
+const here: Hearing = {
+  x: 0,
+  y: 0,
+  z: 0,
+  right: 0,
+  region: 'road',
+  indoors: false,
+  under: false,
+  day: 0.3,
+  weather: 'clear',
+  wind: 0.4,
+  chased: 0,
+  vein: 0,
+  health: 1,
+  near: 0,
+  stakes: 0,
+  around: { water: 0, fire: 0, trees: 0, blood: 0, crowd: 0 },
+  paused: false,
+}
+const cue = (name: CueName, more: Partial<Cue> = {}): Cue => ({
+  name,
+  x: 3,
+  y: 0,
+  z: 0,
+  loud: 20,
+  ...more,
+})
+const sum = (x: Record<string, number>) => Object.values(x).reduce((a, b) => a + b, 0)
+const people = ['liese', 'till', 'jost', 'berta', 'mathis']
+const heroes = ['knight', 'headsman', 'hunter', 'robber']
+const stuffs = 'wood stone metal flesh soft water mud grass leaves bone snow glass earth'.split(' ')
+const regions =
+  'ferry village field marsh mine city forest fortress flower heart road title endStop endWake endGuard'.split(
+    ' ',
+  )
+
+describe('音の組み立て', () => {
+  it('全ての音が、どの持ち主でも、どの材でも鳴る', () => {
+    const silent = [undefined, 'unknown', ...Object.keys(creatures), ...people, ...heroes].flatMap(
+      (who) =>
+        cueNames
+          .filter((name) => !recipe(cue(name, who ? { who } : {})).layers.length)
+          .map((name) => name + ':' + who),
+    )
+    expect(silent).toEqual([])
+    for (const name of cueNames)
+      for (const stuff of [...stuffs, 'unknown'])
+        expect(recipe(cue(name, { stuff })).layers.length, name + stuff).toBeGreaterThan(0)
+    expect(cueNames.toSorted()).toEqual(Object.keys(sounds).toSorted())
+  })
+  it('敵の種類ごとに、うめきと唸りの組み立てが違う', () => {
+    for (const name of ['moan', 'growl'] as const) {
+      const made = Object.keys(creatures).map((who) =>
+        JSON.stringify(recipe(cue(name, { who })).layers),
+      )
+      expect(new Set(made).size).toBe(made.length)
+    }
+  })
+  it('敵の唸り声は住民の声や足音より危険とみなす', () => {
+    const growl = danger(cue('growl', { who: 'wolf' }))
+    expect(growl).toBeGreaterThan(danger(cue('step', { who: 'wolf' })))
+    expect(danger(cue('step', { who: 'wolf' }))).toBeGreaterThan(danger(cue('step')))
+    expect(growl).toBeGreaterThan(danger(cue('call', { who: 'liese' })))
+  })
+  it('合成した波形は、音があり、割れず、数でない値を含まない', () => {
+    for (const name of patchNames) {
+      const x = patch(name, 0)
+      const top = x.reduce((m, v) => Math.max(m, Math.abs(v)), 0)
+      expect(top, name).toBeGreaterThan(0.05)
+      expect(top, name).toBeLessThanOrEqual(1)
+    }
+    for (const name of clipNames) {
+      const x = patch(name, 0)
+      const power = x.reduce((s, v) => s + v * v, 0)
+      expect(power, name).toBeGreaterThan(0)
+      expect(Number.isFinite(power), name).toBe(true)
+    }
+  })
+  it('楔の本数ごとに鼓動の波形が違う', () => {
+    const all = [0, 1, 2, 3, 4].map((n) => pulse(n))
+    for (let i = 1; i < all.length; i++) {
+      const a = all[i - 1]!.iron
+      const b = all[i]!.iron
+      expect(a.length === b.length && a.every((v, k) => v === b[k])).toBe(false)
+    }
+  })
 })
 
-it('旋回しても余韻が終わった音や停止した音は動かさない', () => {
-  const voices = new Voices()
-  const heard: number[] = []
-  voices.play(0, 2, 1, () => ({ until: 1, stop: () => {}, turn: (angle) => heard.push(angle) }))
-  voices.turn(0.45, 210)
-  voices.turn(1, 30)
-  voices.play(1, 1, 0.5, () => ({ until: 2, stop: () => {}, turn: (angle) => heard.push(angle) }))
-  voices.clear()
-  voices.turn(1.1, 120)
-  expect(heard).toEqual([210])
+describe('距離と向き', () => {
+  it('遠いほど小さくこもり、届く距離の外では消える', () => {
+    const at = [1, 4, 9, 16].map((x) => locate(here, cue('growl', { x })))
+    for (let i = 1; i < at.length; i++) {
+      expect(at[i]!.gain).toBeLessThan(at[i - 1]!.gain)
+      expect(at[i]!.low).toBeLessThan(at[i - 1]!.low)
+    }
+    expect(fall(28, 20)).toBe(0)
+    expect(fall(5, 40)).toBeGreaterThan(fall(5, 10))
+  })
+  it('左右と手前は、画面の向きに合わせる', () => {
+    expect(locate(here, cue('moan')).pan).toBeGreaterThan(0.5)
+    expect(locate(here, cue('moan', { x: -3 })).pan).toBeLessThan(-0.5)
+    expect(locate(here, cue('moan', { x: 0, y: 3 })).behind).toBeGreaterThan(0.5)
+    expect(locate(here, cue('moan', { x: 0, y: -3 })).behind).toBe(0)
+    // 画面が右へ90度回れば、東の音は画面の奥から聞こえる。
+    const turned = locate({ ...here, right: Math.PI / 2 }, cue('moan'))
+    expect(Math.abs(turned.pan)).toBeLessThan(0.01)
+    expect(turned.turn).toBeCloseTo(-Math.PI / 2)
+  })
+  it('壁と床を隔てた音は、小さくこもる', () => {
+    const open = locate(here, cue('moan'))
+    const wall = locate(here, cue('moan', { muffle: 0.8 }))
+    expect(wall.gain).toBeLessThan(open.gain)
+    expect(wall.low).toBeLessThan(1500)
+    const inside = { ...here, indoors: true }
+    expect(locate(inside, cue('moan', { z: 3 })).floor).toBe(1)
+    expect(locate(inside, cue('moan', { z: -3 })).floor).toBe(-1)
+    expect(locate(here, cue('caw', { z: 6 })).floor).toBe(0)
+  })
+  it('場所ごとに響きを変える', () => {
+    const kinds = [
+      room(here),
+      room({ region: 'village', indoors: true, under: false }),
+      room({ region: 'fortress', indoors: true, under: false }),
+      room({ region: 'mine', indoors: false, under: true }),
+      room({ region: 'heart', indoors: false, under: true }),
+    ]
+    expect(new Set(kinds).size).toBe(kinds.length)
+  })
+})
+
+describe('環境音', () => {
+  it('地域と結末ごとに違う持続音を持ち、追われると追跡の音を加える', () => {
+    const first = regions.map((region) => {
+      const all = Array.from({ length: 60 }, (_, i) => tones({ ...here, region }, i * 5, 0))
+      return all.find((l) => l.length)?.[0]?.name
+    })
+    expect(new Set(first).size).toBe(regions.length)
+    const chase = tones({ ...here, chased: 1 }, 0, 0).find((t) => t.name === 'chase')
+    expect(chase?.gain).toBeGreaterThan(0)
+  })
+  it('雨と火と水は、場所と天気に従う', () => {
+    const rain = scene({ ...here, weather: 'rain' }, 0)
+    const dry = scene(here, 0)
+    expect(Object.keys(dry).toSorted()).toEqual(bedNames.toSorted())
+    expect(sum(rain)).toBeGreaterThan(sum(dry))
+    const fire = scene({ ...here, around: { ...here.around, fire: 1 } }, 0)
+    expect(sum(fire)).toBeGreaterThan(sum(dry))
+  })
+  it('遠くの物音は、地域と屋内と地下で変わる', () => {
+    const outside = distant({ ...here, region: 'village' })
+    expect(outside).not.toBe(distant({ ...here, region: 'marsh' }))
+    expect(outside).not.toBe(distant({ ...here, region: 'village', indoors: true }))
+    expect(outside).not.toBe(distant({ ...here, region: 'village', under: true }))
+  })
+})
+
+describe('字幕', () => {
+  it('聞こえた音の種類、階、壁を示し、自分の音は出さない', () => {
+    expect(caption(cue('pound'))).toBe('戸を叩く音')
+    expect(caption(cue('growl'))).toBe('低い唸り声')
+    expect(caption(cue('step', { who: 'walker' }), 1)).toBe('上の階の引きずる足音')
+    expect(caption(cue('pound', { muffle: 0.8 }))).toBe('壁の向こうの戸を叩く音')
+    expect(caption(cue('step', { who: 'knight' }))).toBeUndefined()
+    expect(caption(cue('choose'))).toBeUndefined()
+    // 真似た声は、本人の声と文字でも違う。
+    const real = caption(cue('call', { who: 'liese' }))
+    expect(caption(cue('call', { who: 'liese', stuff: 'mimic' }))).not.toBe(real)
+  })
+  it('危険な音を先に示し、しばらくすると消す', () => {
+    const log = new Log()
+    const at = { turn: 0, near: 0.9, floor: 0, gain: 0.8 }
+    log.hear(cue('fire'), at)
+    log.hear(cue('door'), at)
+    log.hear(cue('growl', { who: 'wolf' }), { ...at, near: 0.2, turn: Math.PI })
+    log.hear(cue('growl', { who: 'wolf' }), { ...at, near: 0.3, turn: Math.PI })
+    expect(log.read().map((l) => l.text)).toEqual(['獣の低い唸り声', '戸の開く音', '火の燃える音'])
+    log.tick(4)
+    expect(log.read()).toEqual([])
+  })
+})
+
+// 波形を計算せず、つなぎ方と鳴らした数だけを数える代役。
+class Knob {
+  value = 0
+  setTargetAtTime() {}
+  setValueAtTime() {}
+  linearRampToValueAtTime() {}
+  exponentialRampToValueAtTime() {}
+  cancelScheduledValues() {}
+}
+class Node {
+  gain = new Knob()
+  frequency = new Knob()
+  Q = new Knob()
+  pan = new Knob()
+  delayTime = new Knob()
+  playbackRate = new Knob()
+  threshold = new Knob()
+  knee = new Knob()
+  ratio = new Knob()
+  attack = new Knob()
+  release = new Knob()
+  started = false
+  until = Infinity
+  #ended: (() => void)[] = []
+  connect(to: unknown) {
+    return to
+  }
+  disconnect() {}
+  start() {
+    this.started = true
+  }
+  stop(at = 0) {
+    this.until = at
+  }
+  addEventListener(_: string, act: () => void) {
+    this.#ended.push(act)
+  }
+  end() {
+    for (const act of this.#ended) act()
+  }
+}
+class Buffer {
+  duration: number
+  length: number
+  sampleRate: number
+  numberOfChannels: number
+  constructor(channels: number, length: number, rate: number) {
+    this.numberOfChannels = channels
+    this.length = length
+    this.sampleRate = rate
+    this.duration = length / rate
+  }
+  copyToChannel() {}
+  getChannelData() {
+    return new Float32Array(this.length)
+  }
+}
+class Deck {
+  currentTime = 0
+  sampleRate = 32000
+  destination = new Node()
+  sources: Node[] = []
+  #source() {
+    const node = new Node()
+    this.sources.push(node)
+    return node
+  }
+  createGain = () => new Node()
+  createBiquadFilter = () => new Node()
+  createDelay = () => new Node()
+  createChannelMerger = () => new Node()
+  createConvolver = () => new Node()
+  createDynamicsCompressor = () => new Node()
+  createWaveShaper = () => new Node()
+  createStereoPanner = () => new Node()
+  createOscillator = () => this.#source()
+  createBufferSource = () => this.#source()
+  createBuffer = (channels: number, length: number, rate: number) =>
+    new Buffer(channels, length, rate)
+  // 鳴り終わった波形に終わりを知らせ、残りの数を返す。
+  pass(dt: number) {
+    this.currentTime += dt
+    this.sources = this.sources.filter((s) => {
+      if (s.until > this.currentTime) return true
+      s.end()
+      return false
+    })
+    return this.sources.filter((s) => s.started).length
+  }
+}
+function desk() {
+  const deck = new Deck()
+  const short = new Buffer(1, 16000, 32000) as unknown as AudioBuffer
+  const long = new Buffer(1, 320000, 32000) as unknown as AudioBuffer
+  const bank: Bank = {
+    clips: tableOf(clipNames, () => [short, short]),
+    beds: tableOf(bedNames, () => long),
+  }
+  const sound = new Sound(deck as unknown as BaseAudioContext, bank)
+  sound.start()
+  const run = (seconds: number, cues: (i: number) => Cue[], h = here) => {
+    let count = 0
+    for (let i = 0; i < seconds * 30; i++) {
+      count = deck.pass(1 / 30)
+      sound.frame(h, cues(i), 1 / 30)
+    }
+    return count
+  }
+  return { sound, run }
+}
+
+describe('鳴らす仕組み', () => {
+  it('同時に鳴る数を抑え、混み合っても危険な音を残す', () => {
+    const { sound, run } = desk()
+    const kinds = Object.keys(creatures)
+    run(3, (i) => [
+      cue('step', { who: kinds[i % kinds.length]! }),
+      cue('hit', { stuff: stuffs[i % stuffs.length]! }),
+      cue('drip', { x: i % 5 }),
+      ...(i > 60 ? [cue('growl', { who: 'wolf', x: 9 })] : []),
+    ])
+    expect(sound.playing).toBeLessThanOrEqual(most)
+    expect(sound.captions()[0]?.text).toBe('獣の低い唸り声')
+    run(12, () => [])
+    expect(sound.playing).toBe(0)
+  })
+  it('鳴り続ける音は、出すのをやめると止まる', () => {
+    const { sound, run } = desk()
+    run(6, () => [cue('fire', { id: 'hearth' })])
+    expect(sound.playing).toBe(1)
+    run(1, () => [])
+    expect(sound.playing).toBe(0)
+  })
+  it('長く続けても、鳴り終わった音を溜めない', () => {
+    const { run } = desk()
+    const early = run(20, (i) => (i % 15 ? [] : [cue('step', { who: 'walker' })]))
+    const late = run(60, (i) => (i % 15 ? [] : [cue('step', { who: 'walker' })]))
+    expect(late).toBeLessThan(early + 20)
+  })
+  it('止めている間は、画面の音だけを鳴らす', () => {
+    const { sound, run } = desk()
+    const still = { ...here, paused: true }
+    run(0.1, () => [cue('growl', { who: 'wolf' })], still)
+    expect(sound.playing).toBe(0)
+    run(0.1, () => [cue('open')], still)
+    expect(sound.playing).toBeGreaterThan(0)
+  })
+  it('音声を開く前でも、字幕は読める', () => {
+    const sound = new Sound()
+    sound.frame(here, [cue('pound')], 1 / 30)
+    expect(sound.captions()[0]?.text).toBe('戸を叩く音')
+  })
+})
+
+describe('素材の記録', () => {
+  const cited = new Set(
+    [...Object.values(clipCuts), ...Object.values(bedCuts)].flatMap((c) =>
+      c.cuts.map(([source]) => source),
+    ),
+  )
+  it('切り出した録音の出典が、過不足なく CC0 として記録されている', () => {
+    expect([...cited].toSorted()).toEqual(Object.keys(sources).toSorted())
+    const doc = readFileSync('docs/audio-sources.md', 'utf8')
+    for (const [key, s] of Object.entries(sources)) {
+      expect(s.license, key).toBe('CC0 1.0')
+      expect(doc, key).toContain(s.page)
+      const file =
+        'member' in s ? s.member : decodeURIComponent(s.url.slice(s.url.lastIndexOf('/') + 1))
+      expect(doc, key).toContain(file)
+    }
+  })
+  it('切り出した断片は、配布ファイルに入っていて、どこかで鳴る', () => {
+    expect(clipNames.toSorted()).toEqual(Object.keys(clipCuts).toSorted())
+    expect(bedNames.toSorted()).toEqual(Object.keys(bedCuts).toSorted())
+    const used = new Set<string>()
+    const add = (layers: readonly Layer[] = []) => layers.forEach((l) => used.add(l.clip))
+    for (const name of cueNames)
+      for (const who of ['', ...Object.keys(creatures), ...people, ...heroes])
+        for (const stuff of ['', 'mimic', ...stuffs])
+          for (const id of ['', 'x']) {
+            const made = recipe(
+              cue(name, { ...(who && { who }), ...(stuff && { stuff }), ...(id && { id }) }),
+            )
+            add(made.layers)
+            add(made.under)
+          }
+    for (const list of Object.values(objects)) list.forEach((l) => add(l))
+    const spare = clipNames.filter((name) => !used.has(name) && !isOwn(name))
+    // 鼓動に添える音と水辺の音は、組み立て表の外で鳴らす。
+    const code = ['index', 'ambience']
+      .map((f) => readFileSync(`src/sound/${f}.ts`, 'utf8'))
+      .join('')
+    expect(spare.filter((name) => !code.includes(`'${name}'`))).toEqual([])
+  })
 })

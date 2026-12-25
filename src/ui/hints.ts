@@ -1,0 +1,122 @@
+import type { Action } from '../app/settings.ts'
+import type { Game } from '../sim/game.ts'
+import { itemOf } from '../sim/data/items.ts'
+import { count } from '../sim/bag.ts'
+import { isNight } from '../sim/state.ts'
+
+// 初めての時だけ出す案内。一度に1件とし、済んだ操作は二度と出さない。
+// {run} のように書いた所は、今のキーの名に置き換える。
+export type Hint = {
+  id: string
+  text: string
+  // 出す場面。省くと、計算側が知らせた時だけ出す。
+  when?: (g: Game) => boolean
+  // 済んだと見なす操作。
+  by?: readonly (Action | 'attack' | 'guard' | 'move' | 'aim')[]
+  long?: number
+}
+const foeNear = (g: Game, r: number) =>
+  g.active.some(
+    (f) =>
+      f.dead === undefined &&
+      !f.hidden &&
+      (f.mind === 'chase' || f.mind === 'notice') &&
+      Math.hypot(f.x - g.state.hero.x, f.y - g.state.hero.y) < r,
+  )
+const right = (g: Game) => g.state.hero.right && itemOf(g.state.hero.right.id).weapon
+export const hints: readonly Hint[] = [
+  { id: 'held', text: '掴まれた。{shove} を連打して振りほどく', by: ['shove'], long: 5 },
+  { id: 'bleed', text: '血が出ている。{bag} で持ち物を開き、布を巻く', by: ['bag'], long: 8 },
+  { id: 'break', text: '骨が折れた。枝と布で添え木を作って当てる', by: ['bag', 'make'], long: 8 },
+  { id: 'vein', text: '神の血は傷をすぐに塞ぐ。飲むほど、体が大地のものに近づく', long: 8 },
+  {
+    id: 'mimic',
+    text: '{mimic} で死者の歩き方を真似る。走ったり戦ったりすると気づかれる',
+    by: ['mimic'],
+    long: 9,
+  },
+  { id: 'deep', text: '深い所では、重い物を持っていると沈む', long: 6 },
+  {
+    id: 'move',
+    text: '{up} {left} {down} {right} で歩く。マウスの方を向く',
+    when: (g) => g.tick > 60,
+    by: ['move'],
+    long: 12,
+  },
+  {
+    id: 'attack',
+    text: '左クリックで攻撃。長く押すと、重い一撃になる',
+    when: (g) => foeNear(g, 9) && !right(g)?.shot,
+    by: ['attack'],
+    long: 9,
+  },
+  {
+    id: 'shoot',
+    text: '左ボタンを押している間、弓を引く。離すと放つ',
+    when: (g) => foeNear(g, 14) && !!right(g)?.shot,
+    by: ['attack'],
+    long: 9,
+  },
+  {
+    id: 'aim',
+    text: '狙う所で効き方が変わる。頭は重く、腕を落とすと掴めず、脚を落とすと這う',
+    when: (g) => g.state.used.kills > 0 && foeNear(g, 10),
+    long: 9,
+  },
+  {
+    id: 'guard',
+    text: '右クリックで受ける。{dodge} で避け、{shove} で押し返す',
+    when: (g) => g.state.used.kills > 0 && foeNear(g, 8) && !right(g)?.shot,
+    by: ['guard', 'dodge', 'shove'],
+    long: 9,
+  },
+  {
+    id: 'light',
+    text: '{light} で灯りをつける。よく見えるが、遠くの敵にも見つかる',
+    when: (g) => isNight(g.state) && !g.state.hero.left && count(g.state.hero.bag, 'torch') > 0,
+    by: ['light'],
+    long: 9,
+  },
+  {
+    id: 'crouch',
+    text: '{crouch} でしゃがむ。足音が小さくなり、草に隠れられる',
+    when: (g) => g.state.hero.layer === 0 && g.tick > 1500 && !foeNear(g, 20),
+    by: ['crouch'],
+    long: 8,
+  },
+  {
+    id: 'run',
+    text: '{run} を押している間は走る。足音が響く',
+    when: (g) => g.tick > 700 && !foeNear(g, 20),
+    by: ['run'],
+    long: 7,
+  },
+  {
+    id: 'map',
+    text: '{map} で地図を開く。歩いた所が描き足される',
+    when: (g) => g.tick > 2600 && !foeNear(g, 20),
+    by: ['map'],
+    long: 7,
+  },
+  {
+    id: 'bag',
+    text: '{bag} で持ち物。体の具合もここで分かる',
+    when: (g) => g.tick > 3400 && !foeNear(g, 20),
+    by: ['bag'],
+    long: 7,
+  },
+  {
+    id: 'turn',
+    text: '{turnLeft} {turnRight} で画面を回す',
+    when: (g) => g.tick > 4400 && !foeNear(g, 20),
+    by: ['turnLeft', 'turnRight'],
+    long: 7,
+  },
+  {
+    id: 'build',
+    text: '{build} で壁や戸を建てる。板と釘があれば、戸や窓を塞げる',
+    when: (g) => count(g.state.hero.bag, 'plank') > 3 && !foeNear(g, 20),
+    by: ['build'],
+    long: 8,
+  },
+]

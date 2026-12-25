@@ -1,0 +1,138 @@
+import { describe, expect, test } from 'vitest'
+import { bodies, Cast, Volumes, type Subject } from '../src/body/index.ts'
+
+const TAU = Math.PI * 2
+const kinds = ['knight', 'headsman', 'hunter', 'robber', 'liese', 'till', 'jost', 'berta', 'mathis']
+const foes = ['walker', 'runner', 'crawler', 'paired', 'bearer']
+const strikes = ['slash', 'heavy', 'thrust', 'stab', 'blunt']
+const deeds =
+  'draw loose reload shove dodge throw cast drive work drink eat climb pull row sit sleep peek caught push talk cower'.split(
+    ' ',
+  )
+const seizes = ['grab', 'maul', 'rouse', 'leap', 'hurl']
+const rights = 'sword greataxe bow knife pickaxe mace hatchet spear crossbow fork'.split(' ')
+const lefts = ['torch', 'shield', 'buckler', 'lantern', 'candle', 'hook']
+
+const subject = (kind: string, more: Partial<Subject> = {}): Subject => ({
+  id: 'a',
+  kind,
+  seed: 7,
+  x: 0,
+  y: 0,
+  z: 0,
+  facing: 0,
+  ...more,
+})
+const sound = (out: Volumes) => {
+  expect(out.count).toBeGreaterThan(3)
+  // 1体1部位28値。数でない値が一つでもあると、描画器では部位が消える。
+  for (let i = 0; i < out.data.length; i++)
+    if (!Number.isFinite(out.data[i]!)) throw new Error(`${i % 28}番目の値が数でない`)
+}
+// 動作の初め、予備、命中、硬直、終わりを描く。
+function play(s: Subject, name: string) {
+  const cast = new Cast()
+  const [wind, hit, rest] = [0.3, 0.1, 0.4]
+  for (const t of [-0.1, 0, 0.15, 0.35, 0.6, 0.8]) {
+    const out = new Volumes()
+    cast.draw(out, { ...s, ...(t >= 0 && { act: { name, t, wind, hit, rest, power: t } }) }, t + 5)
+    sound(out)
+  }
+}
+const facings = [0, 1, 2, 3].map((i) => (i * TAU) / 4)
+
+describe('体の姿', () => {
+  test.each([...kinds, ...foes])('%s は、どの動作と向きでも行列が有限になる', (kind) => {
+    const names = foes.includes(kind) ? seizes : [...deeds, ...strikes]
+    for (const name of names)
+      for (const facing of facings) play(subject(kind, { facing, right: { item: 'sword' } }), name)
+  })
+  test('主人公は、どの武器と灯りでも攻撃できる', () => {
+    rights.forEach((item, i) => {
+      for (const name of [...strikes, 'reload', 'draw'])
+        play(
+          subject(kinds[i % 4]!, {
+            right: { item, nocked: true },
+            left: { item: lefts[i % lefts.length]!, lit: true },
+            guard: i % 2 === 0,
+          }),
+          name,
+        )
+    })
+  })
+  test.each([...kinds, ...foes])('%s は、倒れる間と起き上がる間も崩れない', (kind) => {
+    const cast = new Cast()
+    for (let i = 0; i < 40; i++) {
+      const out = new Volumes()
+      const state = i < 5 ? {} : i < 25 ? { dead: (i - 5) / 15 } : { rise: (i - 25) / 15 }
+      cast.draw(out, subject(kind, { fell: 1, form: { risen: 1 }, ...state }), i / 15)
+      sound(out)
+    }
+  })
+  test('知らない種類は、名前を挙げて知らせる', () => {
+    expect(() => new Cast().draw(new Volumes(), subject('nobody'), 0)).toThrow('nobody')
+    expect(Object.keys(bodies)).toEqual(expect.arrayContaining([...kinds, ...foes]))
+  })
+  test('住民は、死後の姿も先に彫る', () => {
+    const keys = Cast.models('berta', 3).map(([key]) => key)
+    // 前の試験で彫り終えていれば、新しく彫る断面はない。
+    expect(keys.length === 0 || keys.some((k) => k.includes('risen'))).toBe(true)
+  })
+})
+
+type Step = [x: number, z: number]
+// 等速で進ませ、左右の足の位置を集める。
+function tread(kind: string, speed: number, more: Partial<Subject> = {}) {
+  const cast = new Cast()
+  const feet: [Step[], Step[]] = [[], []]
+  for (let i = 0; i < 150; i++) {
+    const d = cast.draw(new Volumes(), subject(kind, { ...more, x: (i * speed) / 30 }), i / 30)
+    if (i < 50) continue
+    for (const k of [0, 1] as const) feet[k].push([d.feet[k][0], d.feet[k][2]])
+  }
+  return feet
+}
+const apart = (p: number[], q: number[]) =>
+  p.reduce((sum, z, i) => sum + Math.abs(z - q[i]!), 0) / p.length
+describe('歩み', () => {
+  test.each<[string, number, Partial<Subject>]>([
+    ['knight', 1.5, {}],
+    ['headsman', 3.4, { running: true }],
+    ['robber', 0.8, { crouch: true }],
+    ['liese', 1.2, {}],
+    ['till', 1.1, {}],
+    ['mathis', 1, {}],
+    ['berta', 0.7, { form: { risen: 1 } }],
+    ['walker', 0.7, {}],
+    ['bearer', 0.7, {}],
+  ])('%s が %f m/s で進むとき、接地した足は滑らない', (kind, speed, more) => {
+    for (const foot of tread(kind, speed, more)) {
+      const floor = Math.min(...foot.map(([, z]) => z)) + 0.006
+      const slips = foot
+        .slice(1)
+        .map(([x, z], i) => [Math.abs(x - foot[i]![0]) * 30, Math.max(z, foot[i]![1])] as const)
+        .filter(([, z]) => z < floor)
+        .map(([slip]) => slip)
+        .toSorted((a, b) => a - b)
+      expect(slips.length).toBeGreaterThan(5)
+      // 踵と爪先を転がす瞬間を除き、進む速さの3%も動かない。
+      expect(slips[Math.floor(slips.length / 2)]!).toBeLessThan(speed * 0.03)
+    }
+  })
+  test('同じ種類の死者の歩調は揃わない', () => {
+    const [a, b, c] = [1, 2, 3].map((seed) =>
+      tread('walker', 0.7, { seed, form: { way: 0 } })[0].map(([, z]) => z),
+    )
+    expect(apart(a!, b!)).toBeGreaterThan(0.004)
+    expect(apart(b!, c!)).toBeGreaterThan(0.004)
+  })
+  test('同じ時刻を描き直しても、動きは進まない', () => {
+    const cast = new Cast()
+    const s = subject('knight', { right: { item: 'sword' } })
+    cast.draw(new Volumes(), s, 1)
+    const [one, two] = [new Volumes(), new Volumes()]
+    cast.draw(one, s, 1.03)
+    cast.draw(two, s, 1.03)
+    expect([...two.data]).toEqual([...one.data])
+  })
+})

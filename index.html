@@ -1,34 +1,13 @@
 <!doctype html>
 <html lang="ja">
   <head>
-    <meta charset="UTF-8" />
+    <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>弔いの灯</title>
-    <link
-      rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23d09d60' d='M7 16V7H1L0 5l1-2h6V1h2v2h6v4H9v9z'/%3E%3C/svg%3E"
-    />
-    <link rel="stylesheet" href="/src/ui/game.css" />
+    <meta name="theme-color" content="#0a0a10" />
+    <title>HERZGRAB</title>
   </head>
   <body>
-    <canvas id="world" aria-label="谷の風景"></canvas>
-    <canvas id="cover" width="640" height="360" aria-hidden="true"></canvas>
-    <aside id="hud" hidden>
-      <div id="place"></div>
-      <section id="foreword" hidden></section>
-      <div id="autosave" role="status"></div>
-      <div id="state"></div>
-      <div id="prompt"></div>
-      <div id="caption"></div>
-      <div id="progress"></div>
-    </aside>
-    <section id="menu"></section>
-    <div id="danger" role="alert"></div>
-    <div id="messages">
-      <div id="notice" role="status"></div>
-      <div id="hint"></div>
-    </div>
-    <div id="warning"></div>
+    <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

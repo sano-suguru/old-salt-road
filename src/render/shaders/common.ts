@@ -1,0 +1,91 @@
+import { special } from '../../art/tones.ts'
+
+export const span = 1024
+// 日影の図は72 m四方。1画素の長さは、ずらして使い回せるよう固定する。
+export const mapSide = 768
+export const mapMetres = 72
+export const mapScale = mapSide / mapMetres
+export const tallest = 256
+export const lampLimit = 12
+export const bodyLimit = 8
+export const rays = 256
+export const ringMetres = 64
+
+export const version = `#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler3D;
+precision highp sampler2D;
+`
+// 画面と日影の投影を同じ式で書く。stage は0が画面、1が日影や天井の図。
+export const placing = `
+uniform vec4 projection;
+uniform vec2 offset;
+uniform vec2 slant;
+uniform vec3 mapping;
+uniform int stage;
+vec4 place(vec3 world){
+ if(stage>0)return vec4(((world.xy-slant*world.z)*mapping.z-mapping.xy)/${mapSide / 2}.,-world.z/${tallest / 2}.,1.);
+ vec2 turned=vec2(dot(world.xy,projection.xy),dot(world.xy,vec2(-projection.y,projection.x)));
+ vec2 xy=vec2(turned.x*projection.z,turned.y*projection.w-world.z*projection.z*.819152)+offset;
+ return vec4(xy/vec2(${span}.,-${span}.),-(turned.y*.819152+world.z*.573576)/8192.,1.);
+}
+`
+// 光の来る向き。画面を描く時は奥へ向かう視線。
+export const travelling = `
+vec3 heading(){
+ if(stage>0)return -vec3(slant,1.);
+ return -vec3(-projection.y*.819152,projection.x*.819152,.573576);
+}
+`
+// 光線の当たった深さを書き込む。
+export const deepen = `
+void deepen(vec3 world){
+ if(stage>0)gl_FragDepth=.5-world.z/${tallest}.;
+ else gl_FragDepth=.5-(dot(world.xy,vec2(-projection.y,projection.x))*.819152+world.z*.573576)/16384.;
+}
+`
+// 部屋の手前の壁と天井、主人公を隠す物を切る。光線がどこから中身を見せるかを距離で返す。
+export const opening = `
+uniform int cutting;
+uniform vec3 nearA,nearB,farA,farB;
+uniform vec3 levels;
+float cross_(vec3 plane,vec3 p,vec3 v){
+ float d=dot(plane.xy,v.xy),e=plane.z-dot(plane.xy,p.xy);
+ if(abs(d)<1e-3)return e>=0.?-1e6:1e6;
+ return e/d;
+}
+float opening(vec3 p,vec3 v){
+ if(cutting==0||stage>0)return -1e6;
+ float low=(p.z-levels.x)/.573576;
+ if(cutting==2)return min(cross_(nearA,p,v),low);
+ float room=max(max(cross_(nearA,p,v),cross_(nearB,p,v)),(p.z-levels.y)/.573576);
+ return min(room,min(low,min(cross_(farA,p,v),cross_(farB,p,v))));
+}
+`
+// 日影と天井。周囲8点の平均で縁を柔らかくし、戸口や窓のそばから奥へ少しずつ暗くする。
+export const shading = `
+uniform sampler2D sunDepth;
+uniform sampler2D skyDepth;
+uniform vec4 sunAt;
+uniform vec2 skyAt;
+uniform int under;
+const vec2 ring[8]=vec2[8](vec2(.35,.1),vec2(-.2,.45),vec2(-.7,-.2),vec2(.15,-.8),vec2(1.05,.55),vec2(-.6,1.1),vec2(-1.35,-.55),vec2(.75,-1.3));
+float layers(vec3 world,vec3 normal,float bias){
+ if(under>0)return 128./255.;
+ vec3 p=world+normal*.06;
+ float level=.5-p.z/${tallest}.;
+ vec2 at=((p.xy-sunAt.zw*p.z)*${mapScale}-sunAt.xy)/${mapSide}.+.5;
+ float shade=0.;
+ for(int i=0;i<8;i++)shade+=texture(sunDepth,at+ring[i]*.2/${mapMetres}.).r+bias/${tallest}.<level?1.:0.;
+ vec2 up=(p.xy*${mapScale}-skyAt)/${mapSide}.+.5;
+ float cover=0.;
+ for(int i=0;i<8;i++)cover+=texture(skyDepth,up+ring[i]*1.25/${mapMetres}.).r+.55/${tallest}.<level?1.:0.;
+ return (1.+floor(shade*7./8.+.5)+8.*floor(cover*15./8.+.5))/255.;
+}
+`
+export const screen =
+  version + `void main(){gl_Position=vec4(vec2(gl_VertexID%2,gl_VertexID/2)*4.-1.,0.,1.);}`
+export const bayer = `const float bayer[16]=float[16](.5,8.5,2.5,10.5,12.5,4.5,14.5,6.5,3.5,11.5,1.5,9.5,15.5,7.5,13.5,5.5);
+`
+export const lit = { first: special.pane, vein: [special.ember, special.spark] } as const

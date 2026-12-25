@@ -1,0 +1,140 @@
+import { clamp } from '../core/math.ts'
+import type { Pos } from '../world/site.ts'
+import { itemOf } from './data/items.ts'
+import type { Game, Lamp } from './game.ts'
+import { hourOf, type Stack } from './state.ts'
+
+// 灯っている灯り。視界、見つかりやすさ、敵の好き嫌い、画面の光が同じ並びを使う。
+const far = 34
+// 置いてある灯りに火があるか。fires は手で点けたか消した結果で、消える時刻を持つ。
+export function burns(g: Game, item: number, kind: string) {
+  const until = g.state.fires[item]
+  if (until !== undefined) return until > g.state.time
+  return kind === 'blood' || !!g.item(item)?.lit
+}
+export const daylight = (hour: number) => {
+  const h = ((hour % 24) + 24) % 24,
+    t = clamp(Math.min(h - 5, 20 - h) / 2)
+  return t * t * (3 - 2 * t)
+}
+// 手に持つ灯りの、火の種類と強さ。燃え尽きる前は小さくなる。
+export function shine(s: Stack | undefined) {
+  if (!s) return undefined
+  const l = itemOf(s.id).light
+  if (!l || (s.wear ?? 1) <= 0) return undefined
+  const low = clamp((s.wear ?? 1) * 8, 0.45)
+  return { ...l, power: l.power * low, blood: !!s.blood }
+}
+export function gather(g: Game) {
+  const { hero } = g.state,
+    out: Lamp[] = []
+  for (const i of g.glowsNear(hero, far)) {
+    const s = g.site.glows[i]!
+    if (!s.power && !s.flame) continue
+    if (!g.space.alive(s) || !burns(g, s.item, s.kind)) continue
+    if (Math.hypot(s.x - hero.x, s.y - hero.y) > far) continue
+    out.push({
+      layer: s.layer,
+      x: s.x,
+      y: s.y,
+      z: s.z,
+      kind: s.kind,
+      power: s.power,
+      reach: s.reach,
+      flame: s.flame ?? 0,
+      item: s.item,
+    })
+  }
+  const mine = shine(hero.left)
+  if (mine && hero.left?.loaded !== false && hero.dead === undefined)
+    out.unshift({
+      layer: hero.layer,
+      x: hero.x + Math.cos(hero.facing - 1.2) * 0.35,
+      y: hero.y + Math.sin(hero.facing - 1.2) * 0.35,
+      z: hero.z + (hero.crouch ? 0.95 : 1.45),
+      kind: mine.blood ? 'blood' : (mine.held as 'torch'),
+      power: mine.power,
+      reach: mine.reach,
+      flame: 0,
+      by: 'hero',
+    })
+  for (const d of g.state.drops) {
+    if (!d.lit || d.layer !== hero.layer) continue
+    const l = shine(d.stack)
+    if (l)
+      out.push({
+        layer: d.layer,
+        x: d.x,
+        y: d.y,
+        z: d.z + 0.35,
+        kind: l.blood ? 'blood' : (l.held as 'torch'),
+        power: l.power,
+        reach: l.reach,
+        flame: 0.3,
+        by: `drop${d.id}`,
+      })
+  }
+  for (const b of g.state.blazes)
+    if (b.layer === hero.layer)
+      out.push({
+        layer: b.layer,
+        x: b.x,
+        y: b.y,
+        z: b.z + 0.4,
+        kind: 'blaze',
+        power: 1.7,
+        reach: 5 + b.r * 3,
+        flame: b.r,
+      })
+  for (const b of g.state.built)
+    if (
+      b.kind === 'fire' &&
+      b.layer === hero.layer &&
+      (g.state.fires[`b${b.id}`] ?? 0) > g.state.time
+    )
+      out.push({
+        layer: b.layer,
+        x: b.x,
+        y: b.y,
+        z: b.z + 0.7,
+        kind: 'fire',
+        power: 1.9,
+        reach: 7,
+        flame: 0.5,
+        by: `built${b.id}`,
+      })
+  for (const f of g.active)
+    if (f.burning)
+      out.push({
+        layer: f.layer,
+        x: f.x,
+        y: f.y,
+        z: f.z + 1,
+        kind: 'blaze',
+        power: 1.3,
+        reach: 6,
+        flame: 0.5,
+        by: f.id,
+      })
+  g.lamps = out
+}
+// その場所の明るさ（0〜1）。壁を隔てた灯りは数えない。
+export function lightAt(g: Game, p: Pos) {
+  const room = g.site.room({ ...p, z: p.z + 0.2 })
+  let v = p.layer ? 0.02 : 0.1 + 0.9 * daylight(hourOf(g.state)) * (room ? 0.35 : 1)
+  for (const l of g.lamps) {
+    if (l.layer !== p.layer) continue
+    const d = Math.hypot(l.x - p.x, l.y - p.y)
+    if (d > l.reach || Math.abs(l.z - p.z) > 4) continue
+    const s = l.power * (1 - d / l.reach) ** 1.4
+    if (s < 0.04) continue
+    if (
+      l.by !== 'hero' &&
+      d > 0.6 &&
+      g.space.ray(p.layer, l, { x: p.x, y: p.y, z: p.z + 1.2 }) < 0.93
+    )
+      continue
+    v += s * 0.6
+  }
+  return Math.min(1, v)
+}

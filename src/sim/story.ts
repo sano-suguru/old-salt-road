@@ -1,0 +1,547 @@
+import { dist } from '../core/math.ts'
+import type { Pos, Post } from '../world/site.ts'
+import { count, give, has, stackOf, take, takeAt } from './bag.ts'
+import { most } from './body.ts'
+import { call } from './bosses/knight.ts'
+import { topics, wares, type Topic } from './data/talk.ts'
+import { itemOf } from './data/items.ts'
+import type { Game } from './game.ts'
+import type { Offer } from './offers.ts'
+import {
+  dayOf,
+  folkIds,
+  isNight,
+  newHero,
+  nightOf,
+  stageOf,
+  type ClassId,
+  type FolkId,
+  type Stack,
+} from './state.ts'
+
+// 楔、住民の会話と交易、結末。
+export const stakeOrder = ['field', 'marsh', 'mine', 'fortress'] as const
+export type StakeId = (typeof stakeOrder)[number]
+export const strokes = 5
+export const driven = (g: Game, id: string) => g.state.stakes.includes(id)
+export function stakeOffers(g: Game, p: Post, out: Offer[]) {
+  const id = String(p.data?.['id'])
+  if (driven(g, id)) return
+  const n = g.flag(`stroke/${id}`),
+    why =
+      p.data?.['if'] && !g.space.on(String(p.data['if']))
+        ? String(p.data['deny'] ?? '近づけない')
+        : undefined
+  out.push({
+    act: 'drive',
+    target: p.id,
+    text: n ? `大槌を振り下ろす（あと${strokes - n}回）` : '大槌を取り、楔を打つ',
+    p,
+    // 自分の大槌があれば、少し早い。
+    time: has(g.state.hero, 'greatHammer') ? 62 : 84,
+    rank: 6,
+    ...(why ? { why } : {}),
+  })
+}
+export function stakeUse(g: Game, act: string, target: string, _data?: string) {
+  if (act !== 'drive') return false
+  const p = g.site.posts.find((o) => o.id === target)
+  if (!p) return true
+  const id = String(p.data?.['id'])
+  if (driven(g, id)) return true
+  const n = g.flag(`stroke/${id}`) + 1
+  g.set(`stroke/${id}`, n)
+  // 地の底まで響き、辺りの者を呼び寄せる。
+  g.sound('stake', p, 72, { by: 'hero', vary: n / strokes })
+  g.news.push({ kind: 'shake', force: 0.5 + n * 0.1, long: 22 })
+  if (n >= strokes) drivenDown(g, id)
+  return true
+}
+export const pourStake = (_g: Game, _p: Post) => {}
+function drivenDown(g: Game, id: string) {
+  const { state } = g
+  state.stakes.push(id)
+  g.set(`stake/${id}`, 1)
+  g.set(`stroke/${id}`, 0)
+  const n = state.stakes.length
+  g.sound('quake', state.hero, 60, { by: '' })
+  g.news.push({ kind: 'shake', force: 1, long: 90 })
+  g.news.push({ kind: 'scene', id: `stake${n}` })
+  // 大きな場面の後は、しばらく流れ込みを止める。
+  state.flags['calm'] = state.time + 2.5
+  // 打った衝撃で、近くの死者は倒れる。
+  for (const f of g.active)
+    if (f.dead === undefined && dist(f, state.hero) < 26 && !['blackKnight'].includes(f.kind))
+      f.stagger = Math.max(f.stagger, 110)
+  if (n === 1) call(g)
+  if (n === 4) {
+    g.set('closing', 1)
+    g.set('heartOpen', 1)
+    state.flags['closeAt'] = state.time + 9
+    g.sound('fingers', state.hero, 0, { far: 90 })
+  }
+}
+// 4本目の後、村の岩が閉じるまでの経過。
+export function closing(g: Game) {
+  const { state } = g
+  if (
+    !state.flags['closing'] ||
+    state.flags['closed'] ||
+    state.time < (state.flags['closeAt'] ?? 0)
+  )
+    return
+  g.set('closed', 1)
+  const r = g.random('closing')
+  for (const id of folkIds) {
+    const f = state.folk[id]
+    if (!f.alive || f.place !== 'home' || state.flags[`saved/${id}`]) continue
+    if (!f.invited) continue
+    // 主人公が連れ出さなかった住民は、自力で逃げられるとは限らない。
+    if (r() < (id === 'till' ? 0.7 : 0.4)) save(g, id)
+    else {
+      f.alive = false
+      f.died = state.time
+      g.set(`lost/${id}`, 1)
+    }
+  }
+  const h = state.hero
+  if (!h.layer && Math.hypot(h.x - 431, h.y - 233) < 55)
+    g.news.push({ kind: 'shake', force: 1, long: 60 })
+}
+export function save(g: Game, id: FolkId) {
+  const f = g.state.folk[id]
+  g.set(`saved/${id}`, 1)
+  f.place = 'refuge'
+  delete f.follow
+}
+
+// 条件の読み取り。旗の名のほかに、数の比較と品物を扱う。
+export function holds(g: Game, who: FolkId, list: readonly string[] | undefined) {
+  const { state } = g,
+    h = state.hero
+  return (list ?? []).every((c) => {
+    if (c === 'hurt') return h.hp < most(h) - 4 || h.wounds.length > 0
+    if (c === 'night') return isNight(state)
+    if (c.startsWith('note:')) return state.notes.includes(c.slice(5))
+    if (c.startsWith('cls:')) return h.cls === c.slice(4)
+    if (c.startsWith('invited/')) return state.folk[c.slice(8) as FolkId].invited
+    const m = /^(\w+)(>=|<)(\d+)$/.exec(c)
+    if (m) {
+      const v =
+        {
+          stakes: state.stakes.length,
+          vein: stageOf(h.vein),
+          trust: state.folk[who].trust,
+          day: dayOf(state),
+        }[m[1]!] ?? 0
+      return m[2] === '<' ? v < Number(m[3]) : v >= Number(m[3])
+    }
+    return c[0] === '!' ? !state.flags[c.slice(1)] : !!state.flags[c]
+  })
+}
+export function topicsFor(g: Game, who: FolkId): Topic[] {
+  const f = g.state.folk[who]
+  return topics.filter(
+    (t) =>
+      t.who === who &&
+      !t.first &&
+      (t.again || !f.heard.includes(t.id)) &&
+      !(t.invite && f.invited) &&
+      !(t.follow && (f.follow || f.place !== 'home')) &&
+      !(t.mimic && g.flag('mimic')) &&
+      holds(g, who, t.if),
+  )
+}
+export const greeting = (g: Game, who: FolkId): readonly string[] => {
+  const f = g.state.folk[who]
+  if (!f.met) return topics.find((t) => t.who === who && t.first)!.lines
+  return [hello(g, who)]
+}
+// 会った後のひと言。住民、クラス、失った人、夜の様子で変わる。
+function hello(g: Game, who: FolkId): string {
+  const { state } = g,
+    h = state.hero,
+    lost = folkIds.filter((i) => i !== who && state.flags[`lost/${i}`]),
+    n = state.stakes.length
+  const gone = lost[lost.length - 1]
+  if (state.after)
+    return {
+      liese: '灯りが、ただの火になった。それでいいのよね。',
+      till: '誰も歩いてない。……静かだ。',
+      jost: '壁が固くなったよ。ただの岩だ。',
+      berta: '鐘が、ひとつの音に聞こえる。',
+      mathis: '昨夜は、数えなかった。',
+    }[who]
+  if (state.flags['closing'] && !state.flags['closed'] && state.folk[who].place === 'home')
+    return '岩が……動いてる。'
+  if (gone && !state.flags[`mourn/${who}/${gone}`]) {
+    state.flags[`mourn/${who}/${gone}`] = 1
+    const name = {
+      liese: 'リーゼ',
+      till: 'ティル',
+      jost: 'ヨースト',
+      berta: 'ベルタ',
+      mathis: 'マティス',
+    }[gone]
+    return {
+      liese: `${name}が、朝になっても起きてこなかった。……夜には、起きたの。`,
+      till: `${name}、もう真似しなくてよくなったんだな。`,
+      jost: `${name}の寝床は、俺が片付けた。`,
+      berta: `${name}の声がするの。戸の外で。開けないでね。`,
+      mathis: `一人減った。${name}だ。`,
+    }[who]
+  }
+  if (isNight(state))
+    return {
+      liese: '静かに。灯りを下げて。',
+      till: '……しっ。',
+      jost: '戸は見た。朝までもつ。',
+      berta: '今夜は、塔が鳴ってる。',
+      mathis: '今、いくつまで数えたかな。',
+    }[who]
+  if (h.nth > 1 && !state.flags[`nth/${who}/${h.nth}`]) {
+    state.flags[`nth/${who}/${h.nth}`] = 1
+    return {
+      liese: 'また、舟が着いたのね。前の人の話を、していい？',
+      till: 'おまえ、前のやつと似てない。でも、足音は同じくらいでかい。',
+      jost: '前に来た奴は、いい奴だった。',
+      berta: '前の人に貸した物は、返さなくていいわ。',
+      mathis: `渡ってきたのは、あんたで${h.nth}人目だ。`,
+    }[who]
+  }
+  if (stageOf(h.vein) >= 3)
+    return {
+      liese: '……その手。袖で隠して。',
+      till: 'おまえ、あいつらと同じ匂いがする。',
+      jost: '目の色が、マルツと同じだ。',
+      berta: '光ってる。喉のところ。',
+      mathis: 'あんたを、どちらに数えたものか。',
+    }[who]
+  const cls: Record<ClassId, Record<FolkId, string>> = {
+    knight: {
+      liese: '鎧の音で、あなただと分かる。',
+      till: '騎士って、もっと偉そうだと思ってた。',
+      jost: '……騎士団の紋か。抜いたのは俺たちだ。隠さんよ。',
+      berta: 'その剣、研ぎ癖がある。左利きに教わったでしょう。',
+      mathis: '騎士団は、前に4人渡した。帰りは誰も乗らなかった。',
+    },
+    headsman: {
+      liese: '怪我人が怯えるから、斧は戸口に置いて。',
+      till: 'それ、重くないの？',
+      jost: '首を落とす仕事と、楔を抜く仕事。どっちも命令だ。',
+      berta: 'あなた、都の役人ね。……夫のことは、届けないで。',
+      mathis: 'あんたも数える仕事か。気が合うな。',
+    },
+    hunter: {
+      liese: '獣の匂い。無事でよかった。',
+      till: 'おまえの足音だけ、聞こえなかった。',
+      jost: '坑道じゃ、弓は引けんぞ。天井が低い。',
+      berta: '矢じりなら、打ってあげる。',
+      mathis: '水鳥が一羽もいない。気づいてたか。',
+    },
+    robber: {
+      liese: '背中の瓶、ちゃんと栓をして。外の人たちが嗅ぎつける。',
+      till: 'なあ、それ盗んだやつ？',
+      jost: '白い石を掘って売ってた奴か。いや、いい。',
+      berta: '鍵は見えない所に置くことにしてるの。気を悪くしないで。',
+      mathis: '舟賃を払わなかった顔だな。',
+    },
+  }
+  const idle: Record<FolkId, readonly string[]> = {
+    liese: [
+      '座って。立ってると、傷が開く。',
+      '今夜は、誰の家を守る？',
+      '地鳴りの間、薬瓶が鳴るの。うちの棚だけ。',
+    ],
+    till: [
+      '父ちゃん、今日は左から耕してた。',
+      '烏が増えた。',
+      'さっき、五つ数える間、息を止められた。',
+    ],
+    jost: [
+      '釘が足りん。釘さえあれば、朝は来る。',
+      '手が覚えてるんだ。抜く時の重さを。',
+      '戸の下に灰を撒いといた。足跡が残る。',
+    ],
+    berta: [
+      '鉄はいいわ。叩けば、叩いた形になる。',
+      '髭を剃る刃を、研いでたところ。',
+      '鐘の音で時を知ってたの。今は、いつも夜の気がする。',
+    ],
+    mathis: ['川の音が、低くなった。', '今朝は、213だった。', '網に、髪ばかり掛かる。'],
+  }
+  if (!state.flags[`cls/${who}/${h.cls}`]) {
+    state.flags[`cls/${who}/${h.cls}`] = 1
+    return cls[h.cls][who]
+  }
+  return idle[who][(dayOf(state) + n + who.length) % 3]!
+}
+export function tell(g: Game, who: FolkId, id: string): readonly string[] {
+  const { state } = g,
+    f = state.folk[who],
+    h = state.hero
+  if (id === 'first') {
+    const t = topics.find((o) => o.who === who && o.first)!
+    if (!f.met) {
+      f.met = true
+      apply(g, who, t)
+    }
+    return t.lines
+  }
+  const t = topicsFor(g, who).find((o) => o.id === id)
+  if (!t) return []
+  for (const [item, n] of t.needs ?? [])
+    if (count(h.bag, item) < n) return [`（${itemOf(item).name}が足りない）`]
+  for (const [item, n] of t.needs ?? []) take(h.bag, item, n)
+  apply(g, who, t)
+  return t.lines
+}
+function apply(g: Game, who: FolkId, t: Topic) {
+  const { state } = g,
+    f = state.folk[who],
+    h = state.hero
+  if (!f.heard.includes(t.id)) {
+    f.heard.push(t.id)
+    f.trust += t.trust ?? 0
+  }
+  for (const s of t.sets ?? []) g.set(s, 1)
+  for (const s of t.gives ?? []) {
+    const [id, n] = s.split('*')
+    give(h.bag, stackOf(id!, Number(n ?? 1), state.time))
+  }
+  if (t.mimic) {
+    g.set('mimic', 1)
+    g.hint('mimic')
+  }
+  if (t.invite) {
+    f.invited = true
+    f.place = 'moving'
+    f.scared = 0
+  }
+  if (t.follow) f.follow = true
+  if (t.heal) heal(g)
+}
+// 治療には時間がかかり、その間にも夜は近づく。
+function heal(g: Game) {
+  const h = g.state.hero
+  g.state.time += 0.6
+  h.wounds = h.wounds
+    .filter((w) => w.kind === 'break')
+    .map((w) => ({ ...w, dressed: true, rot: 0 }))
+  h.hp = Math.max(h.hp, 82)
+  h.vein = Math.max(h.scar, h.vein - 22)
+}
+// 交易。どちらも値打ちで比べ、足りなければ受けない。
+export const worth = (s: Stack) =>
+  Math.max(0.2, itemOf(s.id).worth ?? 1) * (0.35 + 0.65 * (s.wear ?? 1)) * s.n
+export function stock(g: Game, who: FolkId): Stack[] {
+  const key = `folk/${who}`,
+    day = nightOf(g.state)
+  if (g.state.flags[`ware/${who}`] !== day + 2) {
+    g.state.flags[`ware/${who}`] = day + 2
+    g.state.stores[key] = wares[who].map(([id, n]) =>
+      stackOf(id, n, g.state.time, itemOf(id).weapon ? 0.85 : undefined),
+    )
+  }
+  return (g.state.stores[key] ??= [])
+}
+export function trade(
+  g: Game,
+  who: FolkId,
+  giving: readonly [number, number][],
+  getting: readonly [string, number][],
+) {
+  const h = g.state.hero,
+    shop = stock(g, who),
+    f = g.state.folk[who]
+  let mine = 0,
+    theirs = 0
+  for (const [i, n] of giving) {
+    const s = h.bag[i]
+    if (!s || n < 1 || s.n < n) return false
+    mine += worth({ ...s, n })
+  }
+  for (const [id, n] of getting) {
+    if (n < 1 || count(shop, id) < n) return false
+    theirs += worth({ id, n })
+  }
+  // 信頼されるほど、少し負けてくれる。
+  if (mine < theirs * (1.1 - Math.min(0.35, f.trust * 0.05))) return false
+  for (const [i, n] of [...giving].sort((a, b) => b[0] - a[0])) {
+    const s = takeAt(h.bag, i, n)!
+    give(shop, s)
+  }
+  for (const [id, n] of getting) give(h.bag, take(shop, id, n)!)
+  g.sound('coins', h, 2, { by: 'hero' })
+  return true
+}
+
+// 結末。選ぶ前の状態は、画面側が記録として残してから呼ぶ。
+export type Ending = 'stop' | 'wake' | 'guard'
+export function finish(g: Game, e: Ending) {
+  const { state } = g
+  if (state.ending || !g.flag('wardenDown')) return
+  state.ending = e
+  g.set(`ending/${e}`, 1)
+  state.night.waves = []
+  if (e === 'stop') {
+    state.after = true
+    // 死者は動かなくなり、神の血の灯りも消える。
+    for (const f of state.foes)
+      if (
+        f.dead === undefined &&
+        !['dog', 'hen', 'hare', 'crow', 'rat', 'wolf', 'stag', 'hound'].includes(f.kind)
+      ) {
+        f.dead = g.tick
+        f.still = 'eaten'
+        f.fell = f.facing
+      }
+    state.hero.vein = 0
+    state.beat.next = state.time + 1e6
+    if (state.flags['lieseTold']) g.set('childGone', 1)
+  }
+  if (e === 'guard') state.after = true
+  g.news.push({ kind: 'scene', id: `ending/${e}` })
+}
+export function endingText(g: Game): string[] {
+  const { state } = g,
+    e = state.ending,
+    out: string[] = []
+  const name = {
+    liese: 'リーゼ',
+    till: 'ティル',
+    jost: 'ヨースト',
+    berta: 'ベルタ',
+    mathis: 'マティス',
+  }
+  if (e === 'stop')
+    out.push(
+      '最後の鼓動は、思ったより小さな音だった。',
+      '歩いていた者は、歩いていた所で膝をつき、並んで眠った。都の灯りは一つずつ消え、朝まで、本物の暗闇が続いた。',
+    )
+  if (e === 'wake')
+    out.push(
+      '4本の楔は、抜くと軽かった。',
+      '大地が息を吸った。川が傾き、都の柱が持ち上がる。死者はみな顔を上げ、親を見つけた子のように、その影へ歩いていった。',
+      '空から落ちた者は、立ち上がり、何かを大切に握ったまま、空を見た。',
+    )
+  if (e === 'guard')
+    out.push(
+      '両手を当てると、鼓動は少しだけゆっくりになった。',
+      '離せば、また速くなる。だから離さない。',
+      '地上の夜は静かになった。死者はまだ立っているが、もう戸を叩かない。',
+    )
+  const alive = folkIds.filter(
+      (i) => state.folk[i].alive && (state.folk[i].invited || state.folk[i].met),
+    ),
+    lost = folkIds.filter((i) => state.flags[`lost/${i}`])
+  const say: Record<FolkId, Record<Ending, string>> = {
+    liese: {
+      stop: state.flags['lieseTold']
+        ? 'リーゼは、軽くなった寝台を一晩見ていた。朝になると窓を開け、次の怪我人を呼んだ。'
+        : 'リーゼは、効かなくなった瓶を捨てずに棚へ戻した。',
+      wake: 'リーゼは子の手を引いて、丘の上から見ていた。子の手は、もう光っていなかった。',
+      guard: 'リーゼの子は、今も奥の部屋にいる。母を分かっている。',
+    },
+    till: {
+      stop: 'ティルは、畑の二人の横に座り、日が暮れるまで真似をしなかった。',
+      wake: 'ティルは、巨きな背中に手を振った。',
+      guard: 'ティルは時々、床に耳を当てて、地下の誰かに話しかける。',
+    },
+    jost: {
+      stop: 'ヨーストは、抜いた楔の頭に、名前を7つ彫った。',
+      wake: 'ヨーストは笑った。抜いた時より、ずっと重い物が動いた、と。',
+      guard: 'ヨーストは大聖堂の床に戸を付け、内側から開くようにした。',
+    },
+    berta: {
+      stop: 'ベルタは新しい鐘を鋳た。どの音に合わせたのか、誰も尋ねなかった。',
+      wake: 'ベルタは、最後の鐘を鳴らした。遠くで、同じ音が返った。',
+      guard: 'ベルタは夕方ごとに鐘を鳴らす。下にいる人が、時を忘れないように。',
+    },
+    mathis: {
+      stop: 'マティスは214まで数え、舟を岸に上げた。',
+      wake: 'マティスの舟には、8人が乗っていた。',
+      guard: 'マティスは、地下の一人を、生きている方に数えている。',
+    },
+  }
+  if (e) for (const i of alive) out.push(say[i][e])
+  if (lost.length) out.push(`${lost.map((i) => name[i]).join('、')}は、朝に間に合わなかった。`)
+  if (!alive.length) out.push('結末を見届けた人は、ほかに誰もいなかった。')
+  const b = state.used.blood
+  out.push(
+    b === 0
+      ? '神の血は、一度も飲まなかった。傷は、傷のまま残っている。'
+      : b < 5
+        ? '袖の下に、薄い琥珀色の筋が残った。'
+        : stageOf(state.hero.vein) >= 4 || state.hero.scar
+          ? '飲んだ血は、もう自分の血と見分けがつかない。'
+          : '飲んだ瓶の数を、途中から数えなくなった。',
+  )
+  if (state.hero.nth > 1)
+    out.push(`ここまでに、${state.hero.nth - 1}人が渡し場から来て、帰らなかった。`)
+  return out
+}
+// 次の主人公。前の主人公の体と持ち物は、倒れた所に残る。
+export function succeed(g: Game, cls: ClassId, at: Pos & { turn: number }) {
+  const { state } = g,
+    old = state.hero
+  if (old.dead !== undefined || state.ending === 'guard') {
+    const kept = [
+      ...old.bag,
+      ...[old.right, old.left, old.back].filter((s): s is Stack => !!s),
+      ...Object.values(old.wear),
+    ]
+    state.foes.push({
+      id: `f${g.nextId()}`,
+      kind: 'walker',
+      seed: old.nth * 7919,
+      layer: old.layer,
+      x: old.x,
+      y: old.y,
+      z: old.z,
+      facing: old.facing,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      hp: 110,
+      mind: 'idle',
+      since: g.tick,
+      home: {
+        layer: old.layer,
+        x: old.x,
+        y: old.y,
+        z: old.z,
+        turn: old.facing,
+      },
+      aware: 0,
+      plan: 0,
+      cool: {},
+      poise: 0,
+      stagger: 0,
+      hurt: -999,
+      lost: [],
+      risen: 0,
+      form: { nights: nightOf(state) },
+      dead: g.tick - 200,
+      fell: old.fell ?? old.facing,
+      who: old.cls,
+      stock: kept,
+      searched: true,
+      ...(state.ending === 'guard'
+        ? {
+            hidden: true,
+            still: 'eaten' as const,
+          }
+        : {}),
+    })
+  }
+  // 舟が着くのは夕方。
+  const day = Math.floor((state.time + 7) / 24)
+  state.time = Math.max(state.time, day * 24 + 17)
+  state.hero = newHero(cls, at, old.nth + 1, state.time)
+  state.shots = []
+  state.followers = []
+  g.active = []
+  state.beat.next = Math.max(state.beat.next, state.time)
+  g.news.push({ kind: 'cut', long: 30 })
+}
