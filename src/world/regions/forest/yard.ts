@@ -264,7 +264,7 @@ function square(s: Site) {
     ['wagonWreck', 1299.4, 360.4, 0.9],
   ])
   s.post('well', 'well', '吊り村の井戸', s.at(1299.6, 375.8), { reach: 2 })
-  s.post('fire', 'hearth', '広場の火', s.at(1303, 394.4), { reach: 1.8 })
+  s.post('squarefire', 'hearth', '広場の火', s.at(1303, 394.4), { reach: 1.8 })
   s.post('great', 'sign', '大樹に供えた灯り', s.at(1313, 366.6), {
     text: '幹に耳を当てると、遠くで大勢が息を吸う音がする。吐く音は、しない。',
     reach: 2.2,

@@ -6,7 +6,7 @@ import type { FoeDef } from '../data/foes.ts'
 import { tryBlow } from '../foes/blow.ts'
 import { mood } from '../foes/dead.ts'
 import { face, go, halt } from '../foes/move.ts'
-import { heat, type View } from '../foes/sense.ts'
+import type { View } from '../foes/sense.ts'
 import { spawn } from '../foes/spawn.ts'
 import type { Game } from '../game.ts'
 import { isNight, rate, type Foe, type FolkId } from '../state.ts'
@@ -26,6 +26,7 @@ export const perchAt = (g: Game, i: number): Pos => {
     y = q.y + Math.sin(a) * 2.5
   return { layer: 0, x, y, z: g.space.ground(0, x, y) }
 }
+const scorches = (kind: string) => kind === 'torch' || kind === 'blaze' || kind === 'fire'
 const nearest = (g: Game, p: { x: number; y: number }) => {
   let best = 0,
     far = Infinity
@@ -38,12 +39,6 @@ const nearest = (g: Game, p: { x: number; y: number }) => {
   }
   return best
 }
-const middle = (g: Game): Pos => ({
-  layer: 0,
-  x: hollow.x,
-  y: hollow.y,
-  z: g.space.ground(0, hollow.x, hollow.y),
-})
 
 export function mimic(g: Game, f: Foe, d: FoeDef, v: View) {
   f.form['hair'] ??= 1
@@ -84,8 +79,12 @@ function lurk(g: Game, f: Foe, d: FoeDef, v: View) {
     }
   }
   if (h.layer || h.dead !== undefined || Math.abs(h.z - f.z) > 5) return
-  // 火を近づけると、幹のふりを続けられない。
-  if (heat(g, f, 3.4) > 0) {
+  // 持ち込んだ火を近づけると、幹のふりを続けられない。掛けてある灯りには慣れている。
+  if (
+    g.lamps.some(
+      (l) => scorches(l.kind) && l.item === undefined && l.layer === f.layer && dist(l, f) < 3.4,
+    )
+  ) {
     unfold(g, f, 40)
     f.act = { name: 'recoil', t: 0, beat: [8, 16, 22], struck: [] }
     g.sound('shriek', f, 18, { who: 'mimic', by: f.id })
@@ -132,8 +131,8 @@ function fight(g: Game, f: Foe, d: FoeDef, v: View) {
     stage = f.form['stage']!
   f.form['hidden'] = 0
   const lost = !t || t.layer !== f.layer || g.tick - (f.seen?.t ?? 0) > 8 * rate
-  if (lost || dist(t, hollow) > leash) {
-    // 窪地から離れた者は追わず、また声で呼ぶ。
+  if (lost || dist(t, f.home) > leash) {
+    // 棲む窪地から離れた者は追わず、また声で呼ぶ。
     f.form['perch'] = nearest(g, f)
     f.aware = 0
     f.form['next'] = g.tick + 5 * rate
@@ -146,7 +145,7 @@ function fight(g: Game, f: Foe, d: FoeDef, v: View) {
     return
   }
   if (tryBlow(g, f, d, v, v.d < 3 ? ['snatch', 'lash'] : ['lash'])) return
-  const to = dist(f, hollow) > leash - 5 ? middle(g) : t
+  const to = dist(f, f.home) > leash - 4 ? f.home : t
   // 低く下がるほど速く寄り、髪を失うと這うだけになる。
   const speed = [d.walk, d.walk * 1.35, d.fast * 0.9, 1.15][stage]!
   go(g, f, d, { ...to, layer: 0 }, { speed, stop: stage === 3 ? 1.4 : 2.1 })

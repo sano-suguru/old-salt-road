@@ -28,8 +28,10 @@ function forest(x: number, y: number, o: { seats?: boolean; time?: number; z?: n
   return g
 }
 const beast = (g: Game, i: number, o: Partial<Foe> = {}) => {
-  const p = perchAt(g, i)
-  return put(g, 'mimic', p.x - g.state.hero.x, p.y - g.state.hero.y, o)
+  const p = perchAt(g, i),
+    f = put(g, 'mimic', p.x - g.state.hero.x, p.y - g.state.hero.y, o)
+  Object.assign(f.home, perchAt(g, 0))
+  return f
 }
 const safe = (g: Game) => {
   Object.assign(g.state.hero, { hp: 100, breath: 100 })
@@ -155,7 +157,7 @@ describe('真似る声', () => {
     expect(f.mind).toBe('chase')
     // 開いてから襲うまでに、逃げる間がある。
     expect(f.act).toBeUndefined()
-    pose(g, hollow.x - 36, hollow.y)
+    pose(g, hollow.x - 40, hollow.y)
     // 見失ってから、しばらくは辺りを探す。
     run(g, 330, {}, safe)
     expect(f.mind).toBe('idle')
