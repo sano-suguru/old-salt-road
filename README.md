@@ -2,6 +2,8 @@
 
 PCブラウザ向けのシングルプレイのサバイバルホラーです。死者が起き上がるようになった中世ヨーロッパ風の土地で、昼に物資を集めて夜に備え、6地域を探索します。開発中の名前は「旧塩街道」です。公開前で、人による試遊と実機での性能測定が残っています。
 
+この版は以前の設計で動いています。今後は「HERZGRAB」として、[新しい仕様書](docs/spec.md)と[見本](docs/reference/)に合わせて全面的に作り直します。
+
 ![松明を持って夜の教会に入った場面](docs/screenshots/church.png)
 
 [給水・戦闘・納骨堂・黒騎士の動画（音声なし）](docs/screenshots/gameplay.mp4) ・ [夕方のアルブルック村](docs/screenshots/village.png) ・ [戸の隙間から覗いた農家](docs/screenshots/peek.png) ・ [夜の教会前](docs/screenshots/church-night.png) ・ [ツォルベルク関の黒騎士](docs/screenshots/fort.png) ・ [クプファー鉱山の坑道](docs/screenshots/mine.png) ・ [霧のリート沼](docs/screenshots/marsh.png) ・ [ローデンの町の処刑台](docs/screenshots/town.png)
