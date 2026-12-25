@@ -32,6 +32,7 @@ import { harmHero } from './hurt.ts'
 import { still, type Command, type Input } from './input.ts'
 import { gather } from './lamps.ts'
 import { remember } from './map.ts'
+import { watch } from './watch.ts'
 import { dawn, guardMost, omens, waves } from './night.ts'
 import { forebode } from './omen.ts'
 import { danger, follow, offers, perform, tilled } from './offers.ts'
@@ -108,6 +109,7 @@ export function step(g: Game, i: Input) {
       )
   })
   runFolk(g)
+  watch(g)
   closeUp(g)
   swing(g)
   waves(g)

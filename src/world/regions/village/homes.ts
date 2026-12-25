@@ -240,6 +240,13 @@ export function homes(s: Site) {
   folk('bank', 'mathis', yard(405.2, 299), 0, 0, quarter)
   folk('door', 'mathis', yard(402.2, 217.4), 0, 0, 0.6)
   folk('night', 'mathis', old.rooms[1]!, 0.4, 0, 0.6, { night: true })
+  // 見張り台の上。暮らす人が増えると、交代で夜の番に立つ。
+  const top = s.ground(437, 204.5) + 5.55
+  for (const who of ['jost', 'berta', 'mathis'])
+    folk('watch', who, { cx: 437, cy: 204.5, z: top }, 0.84, 1.08, quarter, { watch: true })
+  s.during('watchLit', () => {
+    s.put('candelabra', 436.2, 203.9, { z: top, lit: true })
+  })
   // 焼けた家と崩れた家。
   const burnt = s.house('houseBurnt', '焼けた家', 462, 254, { turn: 2.9 })
   furnish(s, 'burnt', burnt, {

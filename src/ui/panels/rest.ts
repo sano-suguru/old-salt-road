@@ -1,4 +1,5 @@
 import { boardsOf, guardMost } from '../../sim/night.ts'
+import { onWatch, watchFrom } from '../../sim/watch.ts'
 import type { Game } from '../../sim/game.ts'
 import { sleepHours } from '../../sim/body.ts'
 import { folkIds, hourOf, isNight } from '../../sim/state.ts'
@@ -55,10 +56,18 @@ export function guardView(g: Game, send: Send, redraw: () => void) {
     (id) => state.folk[id].alive && state.folk[id].place === 'home' && state.folk[id].met,
   )
   if (!home.length || state.region !== 'village' || state.after) return el('div')
+  const watch = onWatch(g)
   const box = el(
     'section',
     'guard',
     el('h3', '', '今夜、守りを固める家'),
+    el(
+      'p',
+      'dim',
+      watch
+        ? `見張り台には${folkNames[watch.id]}が立つ。${watch.through ? '朝まで' : '夜半過ぎまで'}`
+        : `見張り台に立つ人がいない。${watchFrom}人が暮らせば、交代で番ができる`,
+    ),
     el('p', 'dim', `見回りの手が足りるのは${guardMost}軒まで。板を打った家は、破られにくい`),
   )
   for (const id of home) {
