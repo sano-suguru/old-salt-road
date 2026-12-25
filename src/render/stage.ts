@@ -14,6 +14,7 @@ import { cosB, H, sinB, viewport, W, type Camera } from './screen.ts'
 import * as body from './shaders/body.ts'
 import * as brick from './shaders/brick.ts'
 import { bodyLimit, lampLimit, mapSide, rays, screen, shading, span } from './shaders/common.ts'
+import { scuffStride, type Scuffs } from './scuffs.ts'
 import * as terrain from './shaders/ground.ts'
 import * as lighting from './shaders/light.ts'
 import * as post from './shaders/post.ts'
@@ -55,6 +56,15 @@ export type Thing = {
   look?: number
   lit?: boolean
 }
+// 床板の隙間へ、下の階から漏れる光。床の部品の位置と向きと大きさ、灯りの x、y、強さ、床までの高さ、光をさえぎる者。
+export type Leaks = {
+  floor: readonly [number, number, number, number]
+  z: number
+  lamps: readonly (readonly [number, number, number, number])[]
+  shades: readonly (readonly [number, number])[]
+}
+// 鼓動でうねる床と壁。中心と、1 mごとの持ち上がり（画素）。
+export type Throb = { x: number; y: number; z: number; rings: Float32Array }
 export type Shot = {
   camera: Camera
   layer: number
@@ -64,6 +74,7 @@ export type Shot = {
   hero: { x: number; y: number; z: number; tall: number }
   indoors: boolean
   things: readonly Thing[]
+  scuffs?: Scuffs
   bodies: Volumes
   // 影と縁取りを付ける体。先頭が主人公。
   figures: readonly { x: number; y: number; z: number; tall: number }[]
@@ -72,9 +83,13 @@ export type Shot = {
   beat: number
   // 床を伝わる打撃の輪。中心、今の半径、明るさ。
   ripple?: readonly [number, number, number, number, number] | undefined
+  leaks?: Leaks | undefined
+  throb?: Throb | undefined
   // 残酷な表現を控えめにする時は0。
   gore: number
   mood: readonly [number, number, number, number]
+  // 虫の群れに包まれている度合い。
+  swarm?: number
   // 軽量設定。日差しの帯と、にじみを省く。
   plain?: boolean
   pulse: readonly [number, number, number, number]
@@ -103,6 +118,7 @@ export class Stage {
   private frames!: {
     moving: WebGLFramebuffer
     surface: WebGLFramebuffer
+    scuffed: WebGLFramebuffer
     lit: WebGLFramebuffer
     floating: WebGLFramebuffer
     trimmed: WebGLFramebuffer
@@ -189,7 +205,7 @@ export class Stage {
       gl.UNSIGNED_BYTE,
       sprites(),
     )
-    kit.plane('reach', gl.R32F, rays * 4, lampLimit + 1)
+    kit.plane('reach', gl.R32F, rays * 4, lampLimit + 2)
     kit.plane('memory', gl.RG8, chartCells, chartCells, true)
     this.atlas = new Atlas(kit, this.quarry, cube)
     this.ground = new Ground(kit, this.quarry)
@@ -212,6 +228,7 @@ export class Stage {
     this.frames = {
       moving,
       surface,
+      scuffed: kit.target([this.near.albedo]),
       lit: kit.target([lit]),
       floating: kit.target([lit]),
       trimmed: kit.target([trimmed]),
@@ -517,6 +534,16 @@ export class Stage {
     const cx = hx - at.x + W / 2,
       cy = H / 2 - (hy - at.y)
     gl.uniform3f(copy.at('hole'), cx, cy, this.hole > 0.03 ? this.hole * 1.5 * v.k : 0)
+    if (s.throb) {
+      const { x, y, z, rings } = s.throb
+      gl.uniform3f(
+        copy.at('pit'),
+        (x * ca - y * sa) * v.k - at.x + W / 2,
+        H / 2 - (((x * sa + y * ca) * sinB - z * cosB) * v.k - at.y),
+        v.k,
+      )
+      gl.uniform1fv(copy.at('rings'), rings)
+    } else gl.uniform3f(copy.at('pit'), 0, 0, 0)
     const bare = backdrop.bareAt
     if (bare)
       gl.uniform2i(
@@ -525,6 +552,7 @@ export class Stage {
         H / 2 - (bare.y - at.y) - bareSide / 2,
       )
     paint.screen()
+    this.scuff(s, v, ox, oy)
     gl.viewport(W / 2 - span, H / 2 - span, 2 * span, 2 * span)
     const figure = programs.body,
       thing = programs.thing
@@ -550,7 +578,6 @@ export class Stage {
     gl.disable(gl.STENCIL_TEST)
     this.crowd.draw(s.bodies, close, count)
 
-    this.send(s.sight)
     gl.disable(gl.DEPTH_TEST)
     gl.viewport(0, 0, W, H)
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.lit)
@@ -576,6 +603,15 @@ export class Stage {
     const [wx, wy, wz, wr, wide] = s.ripple ?? [0, 0, 0, 0, 0]
     gl.uniform4f(light.at('ripple'), wx, wy, wz, wr)
     gl.uniform1f(light.at('rippling'), wide)
+    const { leaks } = s
+    gl.uniform2i(light.at('leaking'), leaks?.lamps.length ?? 0, leaks?.shades.length ?? 0)
+    if (leaks) {
+      const [x, y, turn, size] = leaks.floor
+      gl.uniform4f(light.at('boards'), -Math.sin(turn), Math.cos(turn), size, leaks.z)
+      gl.uniform2f(light.at('boardsAt'), x, y)
+      gl.uniform4fv(light.at('leaks'), leaks.lamps.flat())
+      if (leaks.shades.length) gl.uniform2fv(light.at('shades'), leaks.shades.flat())
+    }
     const n = Math.min(bodyLimit, s.figures.length),
       figures = new Float32Array(bodyLimit * 4)
     for (let i = 0; i < n; i++) {
@@ -643,11 +679,37 @@ export class Stage {
     gl.uniform4f(finish.at('mood'), ...s.mood)
     gl.uniform4f(finish.at('pulse'), ...s.pulse)
     gl.uniform1f(finish.at('blend'), this.blend)
+    gl.uniform1f(finish.at('swarm'), s.swarm ?? 0)
     gl.uniform2i(finish.at('origin'), at.x, -at.y)
     this.full()
     gl.enable(gl.DEPTH_TEST)
     this.bloom = s.plain ? 0 : s.mood[0]
     this.present()
+  }
+  // 地面の画素だけに重ねるので、物と体を描く前に塗る。
+  private scuff(s: Shot, v: View, ox: number, oy: number) {
+    const { gl } = this.kit,
+      { scuffs } = s,
+      p = this.programs.scuff
+    this.send(s.sight)
+    if (!scuffs?.count) return
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.scuffed)
+    this.bindNear()
+    this.paint.aim(p, v, ox, oy)
+    gl.uniform2f(p.at('extent'), W, H)
+    this.observe(p, s)
+    gl.disable(gl.DEPTH_TEST)
+    gl.enable(gl.BLEND)
+    // 日影の度合いは透明度に入っているので残す。
+    gl.colorMask(true, true, true, false)
+    gl.bindVertexArray(this.airVao)
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.airBuffer)
+    gl.bufferData(gl.ARRAY_BUFFER, scuffs.data, gl.STREAM_DRAW, 0, scuffs.count * scuffStride)
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, scuffs.count)
+    gl.colorMask(true, true, true, true)
+    gl.disable(gl.BLEND)
+    gl.enable(gl.DEPTH_TEST)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.surface)
   }
   private send(sight: Sight) {
     const { gl } = this.kit
@@ -687,9 +749,18 @@ export class Stage {
     const { gl } = this.kit,
       { sight } = s
     gl.uniform4f(p.at('eye'), sight.x, sight.y, sight.z, s.indoors ? 0 : 1)
-    // 遠くまで見える昼は縁だけを、暗い夜は中ほどからなだらかに落とす。
-    const edge = 0.6 + 0.22 * clamp((sight.range - 9) / 7)
-    gl.uniform4f(p.at('gaze'), Math.cos(sight.facing), Math.sin(sight.facing), edge, sight.range)
+    // 暗い夜は中ほどからなだらかに落とす。
+    const edge = 0.6 + 0.22 * clamp((sight.range - 9) / 7),
+      // 昼の屋外は境を広く取り、遠くまで少しずつ薄れさせる。
+      sunny = s.indoors || s.layer ? 0 : clamp(s.sky.day * 3),
+      far = sight.range * (1 + 0.5 * sunny)
+    gl.uniform4f(
+      p.at('gaze'),
+      Math.cos(sight.facing),
+      Math.sin(sight.facing),
+      edge + (0.4 - edge) * sunny,
+      far,
+    )
     gl.uniform4f(p.at('chart'), sight.origin.x, sight.origin.y, chartMetres, 0)
     gl.uniform4fv(p.at('lamps'), sight.lamps)
     gl.uniform4fv(p.at('hues'), sight.hues)
@@ -757,6 +828,7 @@ function compile(kit: Kit) {
     copy: make('copy', screen, post.copy),
     light: make('light', screen, lighting.light),
     air: make('air', post.spriteVertex, post.spriteColor),
+    scuff: make('scuff', post.scuffVertex, post.scuffColor),
     trim: make('trim', screen, post.trim),
     gather: make('gather', screen, post.gather),
     blur: make('blur', screen, post.blur),

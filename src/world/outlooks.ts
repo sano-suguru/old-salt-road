@@ -1,0 +1,76 @@
+import { places } from './chart.ts'
+
+// 高い所からの眺め。場所ごとに、楔が重ならず一枚に収まる向きと画角を選ぶ。
+export type View = {
+  eye: { x: number; y: number; z: number }
+  turn: number
+  focal: number
+  horizon: number
+  // 地面を描き始める距離。
+  first: number
+  // 空の明るい所。向きに合わせて場所を変える。
+  moon: { x: number; y: number }
+}
+export const outlooks = {
+  // 村の見張り台。古戦場から城塞まで、東をひと目に見る。
+  village: {
+    eye: { x: 436, y: 210, z: 58 },
+    turn: 0.67,
+    focal: 262,
+    horizon: 150,
+    first: 22,
+    moon: { x: 470, y: 34 },
+  },
+  // 古戦場の丘。すぐ脇に楔が立ち、北東の低い土地を見渡す。
+  field: {
+    eye: { x: 576.4, y: 813.6, z: 50 },
+    turn: -0.79,
+    focal: 440,
+    horizon: 128,
+    first: 26,
+    moon: { x: 560, y: 60 },
+  },
+  // 花の丘。南東の端から、通ってきた島を西へ振り返る。
+  flower: {
+    eye: { x: 1172.8, y: 846.6, z: 66 },
+    turn: -2.33,
+    focal: 236,
+    horizon: 164,
+    first: 34,
+    moon: { x: 150, y: 96 },
+  },
+} as const satisfies Record<string, View>
+export type OutlookId = keyof typeof outlooks
+export const outlookOf = (post: string): OutlookId => {
+  const id = post.split('/')[1] ?? ''
+  return id === 'field' || id === 'flower' ? id : 'village'
+}
+export const pictureSize = { w: 640, h: 360 }
+const targets = {
+  field: 'hill',
+  marsh: 'marsh',
+  mine: 'mine',
+  fortress: 'fortress',
+  city: 'city',
+} as const
+// 楔と都が絵の中で立つ位置。高さは起伏が見えるように強める。足元の楔は、別に大きく描く。
+export function marksOf(v: View, height: (x: number, y: number) => number) {
+  const c = Math.cos(v.turn),
+    s = Math.sin(v.turn)
+  return (['field', 'marsh', 'mine', 'fortress', 'city'] as const).map((id) => {
+    const p = places[targets[id]],
+      dx = p.x - v.eye.x,
+      dy = p.y - v.eye.y,
+      d = dx * c + dy * s,
+      near = Math.hypot(dx, dy) < 60
+    return {
+      id,
+      x: Math.round(pictureSize.w / 2 + ((-dx * s + dy * c) / d) * v.focal),
+      y: near
+        ? pictureSize.h
+        : Math.round(v.horizon + ((v.eye.z - height(p.x, p.y) * 1.5) / d) * v.focal),
+      k: v.focal / d,
+      near,
+    }
+  })
+}

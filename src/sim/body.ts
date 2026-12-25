@@ -167,7 +167,7 @@ function tell(g: Game, h: Hero, o: { bleed: number; rot: number }) {
 }
 export function mark(
   g: Game,
-  kind: 'blood' | 'foe' | 'ember' | 'step',
+  kind: 'blood' | 'foe' | 'ember',
   p: { layer: number; x: number; y: number; z: number },
   r: number,
 ) {

@@ -5,6 +5,7 @@ import { cutaway } from '../render/cut.ts'
 import { Sight, type Lamp } from '../render/sight.ts'
 import { type Camera } from '../render/screen.ts'
 import { daylight, heartbeat, skyOf } from '../render/sky.ts'
+import { Scuffs } from '../render/scuffs.ts'
 import { type Shot, type Stage, type Thing } from '../render/stage.ts'
 import { beam, rays } from '../sim/bosses/eye.ts'
 import { middle } from '../sim/doors.ts'
@@ -18,11 +19,16 @@ import type { Pos } from '../world/site.ts'
 import { Eye, leanOf } from './camera.ts'
 import { Carver } from './carver.ts'
 import { Effects } from './effects.ts'
+import { Watch } from './framing.ts'
+import { leaks } from './below.ts'
 import { Figments } from './figments.ts'
 import { builtThings, objects } from './objects.ts'
+import { marks } from './marks.ts'
 import { airs } from './airs.ts'
 import { between, folkSubject, foeSubject, heroSubject, type Was } from './poses.ts'
 import { ranges } from './ranges.ts'
+import { settle, swarmed, veiled } from './swarm.ts'
+import { throb } from './throb.ts'
 
 // 世界の状態を一コマの絵に直す。状態は書き換えない。
 export type Look = {
@@ -53,12 +59,15 @@ export class Scene {
   private bodies = new Volumes()
   private air = new Air()
   private things: Thing[] = []
+  private scuffs = new Scuffs()
   private effects = new Effects()
   private figments = new Figments()
+  private watch = new Watch()
   private was = new Map<string, Was>()
   private now = new Map<string, Was>()
   private blind = 1
   private wound = 0
+  private swarm = 0
   private flick = new Map<string, number>()
   private gone = 0
   private flags = ''
@@ -88,6 +97,8 @@ export class Scene {
     this.cast = new Cast()
     this.tick(g)
     this.tick(g)
+    this.watch.reset()
+    this.swarm = 0
     this.eye.jump(g.state.hero)
   }
   private switches(g: Game) {
@@ -174,6 +185,8 @@ export class Scene {
       // 塔や壁より高い者は、頭が見える。
       if (!(d.tall > 4 && away < 46 && !here)) return false
     }
+    const top = f.dead === undefined ? d.tall * 0.85 : 0.3
+    if (away > d.r + 1.1 && this.sight.screened(g.space, { ...p, z: up + top })) return false
     if (f.dead !== undefined || away < d.r + 1.1 || d.size === 'boss') return true
     const off = Math.abs(wrap(Math.atan2(p.y - eye.y, p.x - eye.x) - eye.facing))
     return off < wide / 2 + Math.atan2(d.r, away)
@@ -272,7 +285,11 @@ export class Scene {
     let range = indoors
       ? 11
       : dark + (18 - dark) * Math.max(day * (under ? 0 : 1), mine ? 0.55 : lit * 0.3)
+    // 引いた昼の画面でも、見える範囲の縁を画面の中に出さない。
+    if (!indoors && !under && this.camera.k < 24) range *= 1 + 0.45 * day
     range += stage * 0.7
+    this.swarm = settle(this.swarm, swarmed(g), dt)
+    range = veiled(range, this.swarm)
     if (state.weather.kind === 'fog' && !indoors && !under) range *= 0.8
     const storey = `${eye.layer}/${room ? `${room.house.id}/${room.z.toFixed(1)}` : ''}`
     this.sight.look(g.space, { ...eye, storey }, seconds, range)
@@ -348,7 +365,8 @@ export class Scene {
     if (phantom) this.person(phantom, seconds)
 
     // 物と粒。
-    objects(g, this.things, (p) => this.sight.sees(p), o.gore, k)
+    objects(g, this.things, (p) => this.sight.sees(p), k)
+    marks(g, this.scuffs, o.gore)
     if (this.ghost) builtThings(this.ghost, this.things)
     this.effects.fires(g, dt, sees)
     const local = airs[state.region] ?? airs['road']!
@@ -357,19 +375,23 @@ export class Scene {
     this.effects.draw(this.air, sees)
     if (o.ranges) ranges(this.air, g, (id) => !!this.shown.get(id))
 
-    // 画面の中心。
-    const chased = g.active.some((f) => f.mind === 'chase' && f.dead === undefined)
-    const vast = site.zones.some(
-      (z) => z.wide && z.layer === eye.layer && Math.hypot(z.x - h.x, z.y - h.y) < z.r,
-    )
-    // 地下の広間では、天井の高い物が入るように引く。
-    const scale = this.eye.scale(
-      indoors || (under && !chased && !vast),
-      vast && !chased && !indoors,
-    )
+    // 画面の中心と大きさ。
+    const { step, lean } = this.watch.look(
+        g,
+        eye,
+        this.sight,
+        (f) => !!this.shown.get(f.id),
+        { indoors, under },
+        seconds,
+        dt,
+      ),
+      scale = this.eye.scale(step),
+      ahead = leanOf(h.facing, hero.running ? 1 : 0.7, scale)
     this.eye.follow(
       h,
-      hero.dead !== undefined ? { x: 0, y: 0 } : leanOf(h.facing, hero.running ? 1 : 0.7, scale),
+      hero.dead !== undefined
+        ? { x: 0, y: 0 }
+        : { x: ahead.x + lean.x / scale, y: ahead.y + lean.y / scale },
       dt,
     )
     const camera = (this.camera = this.eye.camera(scale, dt, o.shake))
@@ -413,12 +435,15 @@ export class Scene {
       hero: { x: h.x, y: h.y, z: h.z, tall: 1.75 },
       indoors,
       things: this.things,
+      scuffs: this.scuffs,
       bodies,
       figures,
       sight: this.sight,
       air: this.air,
       beat,
       ripple: this.effects.ripple,
+      leaks: room && leaks(g, room),
+      throb: throb(g, k, o.shake),
       gore: o.gore,
       plain: o.light,
       mood: [
@@ -427,6 +452,7 @@ export class Scene {
         clamp(this.wound + (hero.dead !== undefined ? 0.5 : 0)),
         (dread * 0.5 + Math.max(0, stage - 2) * 0.25) * o.shake,
       ],
+      swarm: this.swarm,
       pulse: [0.55 + 0.45 * beat * o.flash, cold, 1, seconds],
       seconds,
     }
@@ -536,6 +562,7 @@ export class Scene {
       wind: state.weather.wind,
       chased,
       vein: stageOf(h.vein),
+      swarm: this.swarm,
       health: h.hp / 100,
       near: clamp(1 - Math.hypot(h.x - places.city.x, h.y - places.city.y) / 700),
       stakes: state.stakes.length,

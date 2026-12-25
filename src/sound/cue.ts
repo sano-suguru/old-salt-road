@@ -147,6 +147,8 @@ export type Hearing = {
   // 追われている度合い、神の血の影響の段階、体力の割合。
   chased: number
   vein: number
+  // 虫の群れに包まれている度合い（0〜1）。ほかの音をこもらせる。
+  swarm?: number
   health: number
   // 心臓までの近さ（0〜1）と、打った楔の本数。
   near: number

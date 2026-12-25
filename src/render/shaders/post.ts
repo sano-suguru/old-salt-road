@@ -1,5 +1,5 @@
 import { H, W } from '../screen.ts'
-import { bayer, mapScale, mapSide, tallest, version } from './common.ts'
+import { bayer, lampLimit, mapScale, mapSide, ringLimit, tallest, version } from './common.ts'
 import { lamping, locate, seeing } from './light.ts'
 
 // 不動の面を余白付きの画像から写す。主人公を隠す物は、体の周りだけ抜く。
@@ -10,26 +10,40 @@ uniform sampler2D albedo,bearing,depth,shade;
 uniform sampler2D bareAlbedo,bareBearing,bareDepth,bareShade;
 uniform ivec2 origin;
 uniform ivec2 bareFrom;
+// 鼓動でうねる中心と縮尺、1 mごとの持ち上がり（画素）。
+uniform vec3 pit;
+uniform float rings[${ringLimit}];
 uniform vec3 hole;
 layout(location=0) out vec4 surface;
 layout(location=1) out vec4 facing;
 ${bayer}
 void main(){
+ ivec2 lift=ivec2(0);
+ if(pit.z>0.){
+  vec2 d=(gl_FragCoord.xy-pit.xy)*vec2(1.,1./.573576);
+  float far=max(length(d),1.),r=min(far/pit.z,${ringLimit - 1}.);
+  int i=int(r);
+  float up=mix(rings[i],rings[min(i+1,${ringLimit - 1})],fract(r));
+  lift=ivec2(floor(vec2(d.x/far*.6,1.)*up+.5));
+ }
+ // 写す元をずらすと床の奥行きも一緒にずれ、立っている者の足が隠れる。床の傾きの分を戻す。
+ float back=pit.z>0.?float(lift.y)/pit.z*1.428148/16384.:0.;
  ivec2 at=ivec2(gl_FragCoord.xy)+origin;
  if(hole.z>0.){
   vec2 d=(gl_FragCoord.xy-hole.xy)*vec2(1.,.86);
   ivec2 q=at&3;
   if(length(d)+(bayer[q.x+4*q.y]/16.-.5)*hole.z*.4<hole.z){
-   ivec2 to=ivec2(gl_FragCoord.xy)-bareFrom;
+   ivec2 to=ivec2(gl_FragCoord.xy)-bareFrom-lift;
    surface=vec4(texelFetch(bareAlbedo,to,0).rgb,texelFetch(bareShade,to,0).r);
    facing=texelFetch(bareBearing,to,0);
-   gl_FragDepth=texelFetch(bareDepth,to,0).r;
+   gl_FragDepth=texelFetch(bareDepth,to,0).r-back;
    return;
   }
  }
+ at-=lift;
  surface=vec4(texelFetch(albedo,at,0).rgb,texelFetch(shade,at,0).r);
  facing=texelFetch(bearing,at,0);
- gl_FragDepth=texelFetch(depth,at,0).r;
+ gl_FragDepth=texelFetch(depth,at,0).r-back;
 }
 `
 // 前の画像をずらして写す。
@@ -118,6 +132,68 @@ void main(){
  if(kind.w>0.)c*=mix(.6,1.6,beat);
  float a=tile.a*colour.a*view;
  outputColor=vec4(c*a,kind.z>.5&&kind.z<1.5?a*.9:a);
+}
+`
+// 足跡と血痕。画素ごとに地面の位置を解き、起伏に沿って地面の色だけを変える。
+export const scuffVertex =
+  version +
+  `
+layout(location=0) in vec2 corner;
+layout(location=1) in vec4 anchor;
+layout(location=2) in vec4 frame;
+layout(location=3) in vec4 tint;
+layout(location=4) in vec4 more;
+uniform vec4 projection;
+uniform vec2 offset;
+flat out vec4 seat;
+flat out vec4 tile;
+flat out vec4 colour;
+flat out vec4 kind;
+void main(){
+ vec2 turned=vec2(dot(anchor.xy,projection.xy),dot(anchor.xy,vec2(-projection.y,projection.x)));
+ float half_=length(frame.zw)/48.*more.x+.08;
+ vec2 xy=vec2(turned.x*projection.z,turned.y*projection.w-anchor.z*projection.z*.819152)+offset;
+ xy+=(corner*2.-1.)*vec2(half_,half_*.573576+.2)*projection.z;
+ seat=anchor;tile=frame;colour=tint;kind=more;
+ gl_Position=vec4(xy/vec2(${W / 2}.,-${H / 2}.),0.,1.);
+}
+`
+export const scuffColor =
+  version +
+  locate +
+  seeing +
+  `
+uniform sampler2D sprites;
+uniform sampler2D depth;
+uniform sampler2D bearing;
+flat in vec4 seat;
+flat in vec4 tile;
+flat in vec4 colour;
+flat in vec4 kind;
+out vec4 outputColor;
+float ink(vec2 d){
+ vec2 way=vec2(cos(seat.w),sin(seat.w));
+ vec2 q=vec2(dot(d,way),dot(d,vec2(-way.y,way.x))*kind.y)/kind.x*24.+tile.zw*.5;
+ if(any(lessThan(q,vec2(0.)))||any(greaterThanEqual(q,tile.zw)))return 0.;
+ return texelFetch(sprites,ivec2(tile.xy+q),0).a;
+}
+void main(){
+ ivec2 at=ivec2(gl_FragCoord.xy);
+ vec3 p=locate(gl_FragCoord.xy,front(depth,at));
+ if(abs(p.z-seat.z)>.22)discard;
+ vec4 face=texelFetch(bearing,at,0);
+ // 水面と、立った面には付けない。
+ if(abs(face.a*255.-150.)<2.||face.z<.62)discard;
+ vec2 d=p.xy-eye.xy;
+ float r=max(length(d),.001),axis,stop=wall(${lampLimit},d,axis);
+ float view=max(smoothstep(.42,.24,axis-stop),smoothstep(.95,.6,r))*smoothstep(kind.w,kind.w*.7,r);
+ if(view<=0.)discard;
+ vec2 off=p.xy-seat.xy;
+ float a=ink(off)*colour.a*view;
+ // 押し出された泥の縁が、手前側だけ光を拾う。
+ float lip=a>0.||kind.z<=0.?0.:ink(off-vec2(-projection.y,projection.x)*1.5/24.)*kind.z*view;
+ if(a+lip<=0.)discard;
+ outputColor=vec4(colour.rgb*a+vec3(lip),a);
 }
 `
 // 物の輪郭と長い線だけを中間の色でならし、面の中の模様はくっきり残す。水面には周りを映す。
@@ -284,6 +360,7 @@ uniform sampler2D previous;
 uniform vec4 mood;
 uniform vec4 pulse;
 uniform float blend;
+uniform float swarm;
 uniform ivec2 origin;
 out vec4 outputColor;
 ${bayer}
@@ -305,6 +382,22 @@ void main(){
  float edge=smoothstep(.34,.78,length(from*vec2(1.,.92)));
  c*=1.-.58*edge;
  c=mix(c,vec3(.2,.012,.01),mood.z*smoothstep(.2,.72,length(from))*pulse.x);
+ // 群がる虫。目の周りを回る小さな粒を縁ほど密にし、中央だけを残して塞ぐ。
+ if(swarm>.01){
+  vec2 d=gl_FragCoord.xy-vec2(${W}.,${H}.)*.5;
+  float r=length(d*vec2(.72,1.))/${H}.,veil=0.;
+  for(int i=0;i<5;i++){
+   float n=float(i),a=pulse.w*(i%2==0?.55:-.42)*(1.+.22*n)+n*1.3,q=cos(a),e=sin(a);
+   vec2 w=vec2(d.x*q-d.y*e,d.x*e+d.y*q)/(5.+mod(n,2.)),cell=floor(w);
+   // 粒は塊になって流れ、一匹ごとに細かく震える。
+   float crowd=.5+.5*sin(cell.x*.23+n*2.+1.7*sin(cell.y*.19+n+pulse.w*.8));
+   vec2 at=.5+.3*vec2(sin(pulse.w*9.+grain(cell)*40.),cos(pulse.w*11.+grain(cell+9.)*40.));
+   float many=swarm*smoothstep(.13,.6,r)*(.35+.9*crowd);
+   veil=max(veil,step(grain(cell+n*31.),many)*step(length(w-cell-at),.32));
+  }
+  c*=1.-swarm*.74*smoothstep(.17,.5,r);
+  c=mix(c,vec3(.005,.005,.007),veil*.95);
+ }
  // 冷えは縁から色と明るさを奪う。白い靄で夜の闇を薄めない。
  c=mix(c,vec3(.5,.62,.8)*grey*.55,pulse.y*smoothstep(.22,.7,length(from)+.12*grain(floor(gl_FragCoord.xy/3.))));
  // 網点とざらつきは地面に留め、歩いても画面の上を流さない。
@@ -313,8 +406,8 @@ void main(){
  ivec2 q=spot&3;
  // 暗い所の段を細かくし、闇に市松の粒を浮かせない。
  c=floor(sqrt(max(c,0.))*60.+bayer[q.x+4*q.y]/16.)/60.;c*=c;
- // 表示の範囲を変える間だけ、前の画面を市松に溶かす。
- if(blend>0.&&bayer[q.x+4*q.y]/16.<blend)c=texelFetch(previous,at,0).rgb;
+ // 表示の範囲を変える間だけ、前の画面を重ねて薄める。
+ if(blend>0.)c=mix(c,texelFetch(previous,at,0).rgb,smoothstep(0.,1.,blend));
  outputColor=vec4(c,1.);
 }
 `

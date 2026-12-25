@@ -1,14 +1,35 @@
+import { keysOf, tableOf } from '../../core/keys.ts'
 import type { Game } from '../../sim/game.ts'
 import { daylight, heartbeat } from '../../render/sky.ts'
 import { hourOf } from '../../sim/state.ts'
 import { Outlook } from '../../view/vista.ts'
+import { outlookOf, outlooks } from '../../world/outlooks.ts'
 import { button, el } from '../dom.ts'
 import { regionNames } from '../words.ts'
 
-// 見張り台からの眺め。楔の方角と、打ち直した本数を景色で確かめる。
-const picture = new Outlook()
-export function outlookPanel(g: Game, flash: number, close: () => void) {
-  const { state } = g,
+// 高い所からの眺め。楔の方角と、打ち直した本数を景色で確かめる。
+const pictures = tableOf(keysOf(outlooks), (id) => new Outlook(id))
+const words = {
+  village: {
+    fresh: '地平に、塔より高い杭が4本立っている。どれも赤く光り、同じ間隔で明滅する。',
+    known: '抜けかけた4本の楔が、地平で赤く光っている。どこから行ってもいい。',
+    leave: '下りる',
+  },
+  field: {
+    fresh: 'すぐ脇の杭が赤く明滅している。北と東の地平でも、3つの光が同じ間隔で明滅する。',
+    known: 'すぐ脇の楔が抜けかけている。北と東にも、同じ赤い光が3つ見える。',
+    leave: '戻る',
+  },
+  flower: {
+    fresh: '西の地平に、塔より高い杭が4本立っている。どれも赤く光り、同じ間隔で明滅する。',
+    known: '島を西へ振り返ると、抜けかけた4本の楔が赤く光っている。',
+    leave: '戻る',
+  },
+} as const
+export function outlookPanel(g: Game, target: string, flash: number, close: () => void) {
+  const id = outlookOf(target),
+    picture = pictures[id],
+    { state } = g,
     known = !!state.flags['stakesKnown'],
     open = !!state.flags['heartOpen'],
     n = state.stakes.length
@@ -21,7 +42,7 @@ export function outlookPanel(g: Game, flash: number, close: () => void) {
           if (m.id === 'city' && !open) continue
           const tag = el('span', '', regionNames[m.id] ?? '')
           tag.style.left = `${(m.x / 640) * 100}%`
-          tag.style.top = `${(m.y / 360) * 100}%`
+          tag.style.top = `${((m.near ? 264 : m.y) / 360) * 100}%`
           frame.append(tag)
         }
       const paint = (t: number) => {
@@ -40,12 +61,12 @@ export function outlookPanel(g: Game, flash: number, close: () => void) {
     : n
       ? `赤い光は、残り${['', '三つ', '二つ', '一つ'][n]}。打ち直した楔は、暗く立っている。`
       : known
-        ? '抜けかけた4本の楔が、地平で赤く光っている。どこから行ってもいい。'
-        : '地平に、塔より高い杭が4本立っている。どれも赤く光り、同じ間隔で明滅する。'
+        ? words[id].known
+        : words[id].fresh
   return el(
     'div',
     'panel outlook',
     frame,
-    el('footer', '', el('p', '', text), button('下りる', close, 'main')),
+    el('footer', '', el('p', '', text), button(words[id].leave, close, 'main')),
   )
 }
