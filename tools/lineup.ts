@@ -13,6 +13,20 @@ const grain = (x: number, y: number, z: number) => {
   const v = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453
   return v - Math.floor(v)
 }
+const ease = (f: number) => f * f * (3 - 2 * f)
+const smear = (x: number, y: number, z: number) => {
+  const i = [Math.floor(x), Math.floor(y), Math.floor(z)] as const,
+    u = ease(x - i[0]),
+    v = ease(y - i[1]),
+    w = ease(z - i[2])
+  let sum = 0
+  for (const a of [0, 1])
+    for (const b of [0, 1])
+      for (const c of [0, 1])
+        sum +=
+          grain(i[0] + a, i[1] + b, i[2] + c) * (a ? u : 1 - u) * (b ? v : 1 - v) * (c ? w : 1 - w)
+  return sum
+}
 // 1体1部位28値を、確認用の描画器の形へ直す。染料と返り血はシェーダと同じ式で混ぜる。
 // x0, y0 は、画面の中央に置く地面の位置。
 export function shapes(v: Volumes, x0 = 0, y0 = 0): Shape[] {
@@ -56,18 +70,16 @@ export function shapes(v: Volumes, x0 = 0, y0 = 0): Shape[] {
           const x = i % w,
             y = Math.floor(i / w) % d,
             z = Math.floor(i / (w * d))
-          const rough =
-            grain(
-              Math.floor(x * 0.34) + seed,
-              Math.floor(y * 0.34) + seed,
-              Math.floor(z * 0.34) + seed,
-            ) *
-              0.65 +
-            grain(x + seed, y + seed, z + seed) * 0.35
-          const blood = [48, 6, 5],
+          const o = seed * 17,
+            pool = smear((x + o) * 0.13, (y + o) * 0.13, (z + o) * 0.1),
+            drip = smear((x + o) * 0.42, (y + o) * 0.42, (z + o) * 0.045),
+            dry = 0.2 + 0.42 * Math.min(1, gore * 1.7) - (pool * 0.72 + drip * 0.28),
+            t = Math.min(1, dry / 0.12),
+            k = ease(t),
+            blood = [51 - 20.4 * k, 7.65 - 4.1 * k, 6.4 - 2.8 * k],
             hit = [204, 184, 153]
           for (let j = 0; j < 3; j++) {
-            if (rough < gore) rgb[j]! += (blood[j]! - rgb[j]!) * 0.86
+            if (gore > 0 && dry > 0) rgb[j]! += (blood[j]! - rgb[j]!) * 0.86
             rgb[j]! *= 1 - 0.38 * wet
             rgb[j]! += (hit[j]! - rgb[j]!) * 0.4 * flash
           }
