@@ -117,7 +117,9 @@ describe('夜ごとに塞がる道', () => {
   })
   it('洞窟には、門の南と北と広場の三つの出入口がある', () => {
     const g = forest(1308, 422)
-    const ends = g.site.passages.filter((p) => p.id.startsWith('pass/forest/')).map((p) => p.a)
+    const ends = g.site.passages
+      .filter((p) => p.id.startsWith('pass/forest/') && !p.cls)
+      .map((p) => p.a)
     expect(ends).toHaveLength(3)
     expect(ends.some((p) => p.y > gates.S.y)).toBe(true)
     expect(ends.some((p) => p.y < gates.N.y)).toBe(true)
