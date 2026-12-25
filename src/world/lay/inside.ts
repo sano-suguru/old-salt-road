@@ -332,6 +332,7 @@ export class Furnisher {
       return false
     for (const t of this.taken) if (Math.abs(t.z - base) < 1 && !apart(t, b, gap)) return false
     const part = partOf(this.house.item.part)
+    if (!this.floored(b, base)) return false
     for (const g of [...(part.gaps ?? []), ...(part.ways ?? [])]) {
       if (g.kind === 'window' || Math.abs(g.z - base) > 0.6) continue
       const along = Math.abs(Math.sin(g.turn)) > 0.5
@@ -375,6 +376,30 @@ export class Furnisher {
       )
         return false
     return true
+  }
+  // 崩れて床のない所に掛からないか。四隅と中央の下を調べる。
+  private floored(b: Rect, base: number) {
+    const level = (partOf(this.house.item.part).floors ?? []).filter(
+      (f) => !f.rise && Math.abs(f.z - base) < 0.3,
+    )
+    if (!level.length) return true
+    return [
+      [0, 0],
+      [-0.4, -0.4],
+      [0.4, -0.4],
+      [-0.4, 0.4],
+      [0.4, 0.4],
+    ].every(([u, v]) =>
+      level.some((f) => {
+        const c = Math.cos(f.turn ?? 0),
+          n = Math.sin(f.turn ?? 0),
+          dx = b.x + b.w * u! - f.x,
+          dy = b.y + b.d * v! - f.y
+        return (
+          Math.abs(dx * c + dy * n) <= f.w / 2 + 0.05 && Math.abs(dy * c - dx * n) <= f.d / 2 + 0.05
+        )
+      }),
+    )
   }
   private set(
     room: House['rooms'][number],
