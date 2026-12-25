@@ -73,12 +73,37 @@ function blade(
   hue: 0 | 1 | 2,
 ) {
   const clump = cloud(x * 0.9, y * 0.9, 12) * 0.7 + cloud(x * 3.1, y * 3.1, 17) * 0.45
-  const odds = clamp((clump + thick - 0.95) * 1.5, 0, 0.62)
+  // 株の中心ほど高く密に生え、縁は低くまばらになる。
+  const u = Math.floor(x / 0.34),
+    v = Math.floor(y / 0.34)
+  let near = 9,
+    tuft = 0
+  for (let q = -1; q < 2; q++)
+    for (let p = -1; p < 2; p++) {
+      const a = u + p,
+        b = v + q
+      const d = Math.hypot(
+        (a + 0.2 + 0.6 * chance(a, b, 9010)) * 0.34 - x,
+        (b + 0.2 + 0.6 * chance(a, b, 9011)) * 0.34 - y,
+      )
+      if (d < near) {
+        near = d
+        tuft = chance(a, b, 9012)
+      }
+    }
+  const core = clamp(1 - near / (0.13 + 0.11 * tuft))
+  const odds = clamp((clump + thick - 0.95) * 1.7, 0, 0.85) * (0.16 + 0.84 * core)
   if (chance(i, j, 9000) > odds) return false
-  const h = 0.05 + tall * (0.25 + 0.75 * chance(i, j, 9001)) * clamp(clump + thick * 0.5, 0.2, 1)
-  const dry = hue === 1 || (hue === 0 && grain(x * 0.8, y * 0.8, 31) > 0.62)
-  const lit = 0.3 + 0.5 * clamp(h / Math.max(0.1, tall)) + (chance(i, j, 77) - 0.5) * 0.12
-  set(dry ? tone.hay : hue === 2 ? tone.ivy : tone.moss, lit * (dry ? 0.85 : 1), out.z + h, true)
+  const h =
+    0.03 +
+    tall *
+      (0.2 + 0.8 * core) *
+      (0.35 + 0.65 * chance(i, j, 9001)) *
+      (0.55 + 0.6 * tuft) *
+      clamp(clump + thick * 0.5, 0.2, 1)
+  const dry = hue === 1 || (hue === 0 && grain(x * 0.8, y * 0.8, 31) + (tuft - 0.5) * 0.3 > 0.66)
+  const lit = 0.24 + 0.42 * clamp(h / Math.max(0.1, tall)) + (chance(i, j, 77) - 0.5) * 0.14
+  set(dry ? tone.hay : hue === 2 ? tone.ivy : tone.moss, lit * (dry ? 0.82 : 1), out.z + h, true)
   return true
 }
 const leaf = (x: number, y: number, thick: number) => {
@@ -165,14 +190,38 @@ function dress(kind: number, i: number, j: number, x: number, y: number, second:
       return
     }
     case soil.rock: {
-      pave(x + 3 * broad, y, 1.5, 1.1, 0.8)
+      // 大きな岩の面が、不ぞろいな段と割れ目で細かく分かれる。
+      pave(x + 2.2 * broad + 0.5 * fine, y + 0.7 * fine, 1.9, 1.3, 0.9)
+      const slab = stone.id,
+        gap = stone.edge
+      pave(x * 1.1 + slab * 7 + 0.3 * fine, y + 0.9 * broad, 0.62, 0.4, 0.95)
       const { edge, id } = stone
-      const lichen = cloud(x * 1.1, y * 1.1, 73)
+      const split = slab > 0.4 && edge < 0.03,
+        joint = gap < 0.045
+      const shelf = Math.floor(cloud(x * 0.9 + slab * 5, y * 0.9, 44) * 5) / 5
       set(
-        lichen > 0.66 ? tone.moss : id > 0.8 ? tone.sandstone : tone.stone,
-        (edge < 0.05 ? 0.16 : 0.36 + (id - 0.5) * 0.16) + (fine - 0.5) * 0.22,
-        swell + (id - 0.5) * 0.09 + 0.06 * step(0, 0.2, edge) + (fine - 0.5) * 0.06,
+        slab > 0.95 ? tone.cobble : tone.stone,
+        (joint ? 0.16 : split ? 0.24 : 0.33 + (slab - 0.5) * 0.08 + (id - 0.5) * 0.13) +
+          (shelf - 0.5) * 0.12 +
+          (fine - 0.5) * 0.18 +
+          (chance(i, j, 41) - 0.5) * 0.06,
+        swell +
+          (slab - 0.5) * 0.08 +
+          (shelf - 0.5) * 0.07 +
+          0.05 * step(0, 0.16, gap) +
+          0.018 * step(0, 0.08, edge) +
+          (fine - 0.5) * 0.05,
       )
+      // 苔は割れ目から広がり、厚みを持って石にかぶさる。
+      const lichen =
+        cloud(x * 0.8, y * 0.8, 73) * 0.72 + fine * 0.3 + (joint ? 0.16 : split ? 0.07 : 0)
+      if (lichen > 0.63)
+        set(
+          tone.moss,
+          0.14 + 0.24 * fine + 0.32 * clamp((lichen - 0.63) * 2) + (chance(i, j, 42) - 0.5) * 0.12,
+          out.z + 0.015 + 0.16 * clamp((lichen - 0.63) * 2.4) + chance(i >> 1, j >> 1, 43) * 0.012,
+        )
+      if (joint || lichen > 0.7) blade(i, j, x, y, 0.2, 0.18, 0)
       return
     }
     case soil.sand:
@@ -263,9 +312,16 @@ function dress(kind: number, i: number, j: number, x: number, y: number, second:
     }
     case soil.grass: {
       const bald = cloud(x * 0.55, y * 0.55, 62)
-      if (bald > 0.6) set(tone.earth, 0.3 + fine * 0.24, swell - 0.02 + (fine - 0.5) * 0.1)
-      else set(tone.moss, 0.24 + fine * 0.26 + (broad - 0.5) * 0.18, swell + (fine - 0.5) * 0.06)
-      blade(i, j, x, y, bald > 0.6 ? 0.1 : 0.36, 0.2, 0)
+      // 芝は土の上に薄くかぶさり、縁がほつれる。
+      const mat = 0.6 - bald + (fine - 0.5) * 0.22 + (chance(i, j, 44) - 0.5) * 0.06
+      if (mat < 0) set(tone.earth, 0.3 + fine * 0.24, swell - 0.03 + (fine - 0.5) * 0.1)
+      else
+        set(
+          tone.moss,
+          0.2 + fine * 0.3 + (broad - 0.5) * 0.2 + (chance(i, j, 45) - 0.5) * 0.1,
+          swell + 0.03 * clamp(mat * 8) + (fine - 0.5) * 0.07 + chance(i >> 1, j >> 1, 46) * 0.012,
+        )
+      blade(i, j, x, y, bald > 0.6 ? 0.12 : 0.38, 0.2 + 0.26 * step(0.52, 0.72, broad), 0)
       leaf(x, y, 0.012 * step(0.5, 0.7, broad))
       return
     }

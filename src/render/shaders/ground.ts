@@ -1,4 +1,4 @@
-import { special, tone } from '../../art/tones.ts'
+import { special, steps, tone } from '../../art/tones.ts'
 import { bump, sunk, walls } from '../../world/turf.ts'
 import { deepen, placing, ringMetres, travelling, version } from './common.ts'
 
@@ -141,7 +141,11 @@ void main(){
    float push;
    ink=wall(kind,side==0?hit.y:hit.x,hit.z-top+3.,push);
    n=normalize(n+vec3(0.,0.,push*.8));
-  }else n=normalize(n*.4+vec3(0.,0.,1.));
+  }else{
+   n=normalize(n*.4+vec3(0.,0.,1.));
+   // 草や石の側面は、根元ほど暗い。
+   if(ink<240)ink-=min(ink%${steps},int((top-hit.z)*(ink/${steps}==${tone.hay}/${steps}||ink/${steps}==${tone.moss}/${steps}||ink/${steps}==${tone.ivy}/${steps}?13.:7.)));
+  }
  }else if(kind>0){
   // 低く切った壁の上は、切り口として暗く塗る。
   n=vec3(0.,0.,1.);

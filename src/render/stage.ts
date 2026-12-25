@@ -23,6 +23,8 @@ import { sheetSide, sprites } from './sprites.ts'
 const two = <T>(make: () => T): [T, T] => [make(), make()]
 type Triple = readonly [number, number, number]
 export type Sky = {
+  // 昼の割合。
+  day: number
   sun: Triple
   sky: Triple
   fogColor: Triple
@@ -543,6 +545,7 @@ export class Stage {
     gl.uniform3f(light.at('moveAt'), mx, my, scale)
     gl.uniform3f(light.at('sunColor'), ...s.sky.sun)
     gl.uniform3f(light.at('skyColor'), ...s.sky.sky)
+    gl.uniform1f(light.at('day'), s.sky.day)
     gl.uniform3f(light.at('fogColor'), ...s.sky.fogColor)
     gl.uniform4f(light.at('night'), ...s.sky.night)
     gl.uniform1f(light.at('fog'), s.sky.fog)

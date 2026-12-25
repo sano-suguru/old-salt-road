@@ -35,6 +35,7 @@ export function skyOf(c: Climate): Sky {
   const { strength: s } = c
   if (c.layer)
     return {
+      day: 0,
       sun: [0, 0, 0],
       sky: [0.02, 0.02, 0.03],
       fogColor: c.cast?.fog ?? [0.01, 0.009, 0.012],
@@ -55,14 +56,21 @@ export function skyOf(c: Climate): Sky {
         : c.weather === 'ash'
           ? 1 - 0.4 * s
           : 1
+  // 日差しが弱い天気では、空全体からの光で補い、昼らしい明るさを保つ。
+  const spread = 1 + day * (c.weather === 'clear' ? 0.06 : c.weather === 'cloud' ? 0.12 : 0.62 * s)
   const mix = (a: number, b: number, d = 0) => a + (b - a) * day + d * dusk
   const tint = c.cast?.sky ?? [1, 1, 1]
   const fog = c.cast?.fog
   const haze: Colour = [mix(0.032, 0.18, 0.05), mix(0.034, 0.23), mix(0.072, 0.3)]
   const thin = 0.12 + 0.4 * day
   return {
+    day,
     sun: [mix(0.52, 2.75, 0.3) * veil, mix(0.62, 2.3, -0.2) * veil, mix(0.92, 1.72, -0.3) * veil],
-    sky: [mix(0.27, 0.42) * tint[0], mix(0.3, 0.56) * tint[1], mix(0.48, 0.92) * tint[2]],
+    sky: [
+      mix(0.58, 0.44) * spread * tint[0],
+      mix(0.63, 0.57) * spread * tint[1],
+      mix(0.9, 0.9) * spread * tint[2],
+    ],
     fogColor: fog
       ? [
           haze[0] * 0.6 + fog[0] * thin,
@@ -71,7 +79,7 @@ export function skyOf(c: Climate): Sky {
         ]
       : haze,
     fog: 0.011 + (c.weather === 'fog' ? 0.039 * s : c.weather === 'rain' ? 0.008 * s : 0),
-    night: [mix(0.26, 0.08), mix(0.27, 0.085), mix(0.36, 0.1), 0.7],
+    night: [mix(0.4, 0.08), mix(0.41, 0.085), mix(0.51, 0.1), 0.7],
     slant: sunward(c.hour),
     clouds: [
       c.seconds * 0.02,
