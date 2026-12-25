@@ -45,7 +45,7 @@ for (const [id, n] of Object.entries(notes))
   for (const k of n.sets ?? []) writes.set(k, `note:${id}`)
 const special = /^(hurt|night|note:.*|cls:.*|invited\/.*|\w+(>=|<)\d+)$/
 for (const t of topics) {
-  for (const k of t.if ?? []) if (!special.test(k)) read(k, t.id)
+  for (const k of t.if ?? []) if (!special.test(k.replace('!', ''))) read(k, t.id)
   for (const k of t.sets ?? []) writes.set(k, t.id)
 }
 for (const f of files('src')) {

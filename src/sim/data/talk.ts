@@ -159,6 +159,36 @@ export const topics: readonly Topic[] = [
   ),
   t(
     'liese',
+    'days',
+    '眠れている？',
+    [
+      '地鳴りより先に、目が覚めるようになった。体が数えてるみたい。',
+      '薬瓶は、棚から下ろして床に並べたの。もう、鳴らない。',
+    ],
+    { if: ['day>=3', '!closing'], trust: 1 },
+  ),
+  t(
+    'liese',
+    'garden',
+    '裏の畑に、何を植えた？',
+    [
+      '薬草よ。麦は、もう実らないから。',
+      '一株だけ、神の血で育ててみた。三日で膝の高さになった。……あの株には、触らないで。',
+    ],
+    { if: ['shift/village/liese/garden', '!closing'], gives: ['herb*2'] },
+  ),
+  t(
+    'liese',
+    'cloth',
+    '包帯は足りている？',
+    [
+      '敷布は、もう全部裂いた。次は窓の覆い。',
+      '最後の一枚は、花嫁衣装。いい布なのよ、あれ。取っておく理由も、もうないし。',
+    ],
+    { if: ['shift/village/liese/cloth', '!closing'], gives: ['bandage*4'], trust: 1 },
+  ),
+  t(
+    'liese',
     'run',
     '岩が動いている。逃げよう',
     ['……指よ。あれは、指だったのね。', '行きましょう。この子も連れていく。手を貸して。'],
@@ -270,6 +300,33 @@ export const topics: readonly Topic[] = [
   ),
   t(
     'till',
+    'days',
+    '門の前に石を積んだ？',
+    [
+      '朝、起きられた日の分。一つずつ。',
+      'おまえの分も積んでる。帰ってこない朝は、パンの皮にしてる。すぐ鳥が食うから、なかった事になる。',
+    ],
+    { if: ['shift/village/till/stones', '!closing'], trust: 1 },
+  ),
+  t(
+    'till',
+    'near',
+    '畑の二人が、道に出ている',
+    ['耕す所が、毎日ずれてる。うちのほうへ。', '戸は閉めてない。……鍵、持ってないだろ、二人とも。'],
+    { if: ['shift/village/parents', '!closing'] },
+  ),
+  t(
+    'till',
+    'dog',
+    '犬の世話をしている？',
+    [
+      '飯を半分やってる。',
+      'こいつ、おれが真似して歩いても吠えない。どっちだか、ちゃんと分かってるんだ。',
+    ],
+    { if: ['day>=6', 'shift/village/till/dog', '!closing'], trust: 1 },
+  ),
+  t(
+    'till',
     'run',
     '岩が動いている。逃げよう',
     [
@@ -362,6 +419,16 @@ export const topics: readonly Topic[] = [
   ),
   t(
     'jost',
+    'days',
+    'ずっとここに？',
+    [
+      '毎朝、板の札掛けを磨いてる。7枚分の釘をな。',
+      '昨日、磨く前から光ってる釘があった。一本だけ。……誰が磨いた。',
+    ],
+    { if: ['day>=4', '!invited/jost', '!closing'] },
+  ),
+  t(
+    'jost',
     'come',
     '五つ岩の村へ来ないか',
     ['俺が行っていい村じゃない。', '……釘は打てる。戸も直せる。黙って働く。それでいいなら、行く。'],
@@ -373,6 +440,26 @@ export const topics: readonly Topic[] = [
     '村の暮らしは？',
     ['静かだ。静かすぎて、手が動く。', '戸の具合を見て回ってる。持ってる物が傷んだら、貸せ。'],
     { if: ['invited/jost'] },
+  ),
+  t(
+    'jost',
+    'watch',
+    '夜の見張りはどうだ？',
+    [
+      '高い所は性に合わん。だが、下にいるよりは、音が聞こえなくていい。',
+      '来る方だけ見てろ。数は、朝になってから数える。',
+    ],
+    { if: ['watched/jost', '!closing'], trust: 1 },
+  ),
+  t(
+    'jost',
+    'doors',
+    '戸の直し具合は？',
+    [
+      '全部見た。直した戸に、朝になると傷が付いてる。',
+      '外側なら分かる。内側なんだ。誰も住んでない家のな。',
+    ],
+    { if: ['day>=5', 'shift/village/jost/bench', '!closing'], gives: ['nails*12'] },
   ),
   t(
     'jost',
@@ -448,6 +535,16 @@ export const topics: readonly Topic[] = [
   ),
   t(
     'berta',
+    'days',
+    '外には出ないのか？',
+    [
+      '火を落とすと、この人が寒がるの。',
+      '……寒がらないのよ。分かってる。薪が減るのが、いちばん早い時計なの。',
+    ],
+    { if: ['day>=4', '!invited/berta', '!closing'], trust: 1 },
+  ),
+  t(
+    'berta',
     'come',
     '五つ岩の村へ来ないか',
     [
@@ -473,6 +570,26 @@ export const topics: readonly Topic[] = [
     'ご主人を眠らせた',
     ['そう。', '……ありがとう。言えてよかった。あなたを恨む日も、来ると思うけど。'],
     { if: ['husbandRest'], trust: 1 },
+  ),
+  t(
+    'berta',
+    'armor',
+    '誰の鎧を直している？',
+    [
+      '次に着る人の。首の留め金は、自分で外せるようにしたわ。',
+      '前の持ち主は、外せなかったの。中から、ずいぶん引っかいてた。',
+    ],
+    { if: ['shift/village/berta/armor', '!closing'], gives: ['whetstone'] },
+  ),
+  t(
+    'berta',
+    'bell',
+    '鐘を鋳たのか？',
+    [
+      '三つ割って、四つ目。やっと、あれと違う音になった。',
+      '同じ音で鳴らすと、あの塔が返事をするのよ。だから、違う音にするの。',
+    ],
+    { if: ['day>=6', 'shift/village/berta/bell', '!closing'], trust: 1 },
   ),
   t(
     'berta',
@@ -593,6 +710,16 @@ export const topics: readonly Topic[] = [
   ),
   t(
     'mathis',
+    'days',
+    '数は合ったか？',
+    [
+      '204の夜があった。減ったのは、初めてだ。',
+      '翌朝、沖の舟が一艘、裏返っていた。乗って、どこへ行く気だったんだろうな。',
+    ],
+    { if: ['day>=3', '!invited/mathis', '!closing'], trust: 1 },
+  ),
+  t(
+    'mathis',
     'come',
     '五つ岩の村へ来ないか',
     [
@@ -607,6 +734,16 @@ export const topics: readonly Topic[] = [
     '村の暮らしは？',
     ['この村は何人だ。……すぐ数え終わるな。', '川魚なら分けてやる。舟は渡し場につないである。'],
     { if: ['invited/mathis'] },
+  ),
+  t(
+    'mathis',
+    'tally',
+    '今は何を数えている？',
+    [
+      '窓だよ。夜に、人影の映る窓を数える。',
+      'この村で暮らす者より、いつも一つ多い。どの家かは、毎晩違う。',
+    ],
+    { if: ['day>=5', 'shift/village/mathis/tally', '!closing'], trust: 1 },
   ),
   t(
     'mathis',

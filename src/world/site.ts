@@ -1,4 +1,4 @@
-import type { ClassId } from '../sim/state.ts'
+import type { ClassId, FolkId } from '../sim/state.ts'
 import type { Pack } from '../art/parts/index.ts'
 import { packs } from '../art/parts/index.ts'
 import type { Climb, Floor, Gap, Glow, Nook, Part, Room, Solid } from '../art/part.ts'
@@ -127,8 +127,9 @@ export type Shift = Pos & {
   id: string
   region: string
   r: number
-  // 地域を初めて訪れてからの日数。
+  // 地域を初めて訪れてからの日数。who があれば、その住民が村で暮らした日数。
   days?: number
+  who?: FolkId
   // 打った楔の本数。
   stakes?: number
   // 内側から板を打たれる窓と戸。
@@ -277,7 +278,7 @@ export class Site {
     id: string,
     x: number,
     y: number,
-    o: Partial<Pick<Shift, 'days' | 'stakes' | 'boards' | 'r'>>,
+    o: Partial<Pick<Shift, 'days' | 'stakes' | 'boards' | 'r' | 'who'>>,
     lay?: () => void,
   ): string {
     const flag = `shift/${this.region}/${id}`

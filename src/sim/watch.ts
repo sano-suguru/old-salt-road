@@ -46,6 +46,7 @@ export function watch(g: Game) {
     p = f && watchPost(g, f.id),
     up = !!f && !!p && dist(f, p) < 1.2 && Math.abs(f.z - p.z) < 0.6
   if (!!g.flag('watchLit') !== up) g.set('watchLit', up ? 1 : 0)
+  if (up) state.flags[`watched/${f.id}`] ??= 1
   if (!f || !p || !up || f.scared > 0) return
   if (f.act?.name === 'work') {
     ring(g, f)

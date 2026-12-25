@@ -1,5 +1,6 @@
 import { bodies, print, worse } from '../../lay/change.ts'
 import { things } from '../../lay/outside.ts'
+import { lives } from './lives.ts'
 import type { Site } from '../../site.ts'
 
 const quarter = Math.PI / 2
@@ -7,6 +8,7 @@ const quarter = Math.PI / 2
 export function later(s: Site) {
   const home = (part: string) => s.houses.find((h) => h.item.part === part)!
   mornings(s, home)
+  lives(s)
   // 楔を打つたびに、村を囲む柵と墓地が荒れる。
   worse(
     s,

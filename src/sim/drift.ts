@@ -3,8 +3,9 @@ import type { Seat } from '../world/site.ts'
 import { board, touchDoor } from './doors.ts'
 import { foeOf } from './data/foes.ts'
 import type { Game } from './game.ts'
-import { dayOf, rate } from './state.ts'
+import { dayOf, folkIds, rate, type FolkId, type State } from './state.ts'
 
+const lives = (s: State, id: FolkId) => s.folk[id].alive && s.folk[id].place === 'home'
 // 訪れた所と、楔を打った後の土地を、主人公が離れている間に変える。
 export function drift(g: Game) {
   const { state } = g,
@@ -12,10 +13,12 @@ export function drift(g: Game) {
   if (state.tick % rate) return
   if (region) state.flags[`been/${region}`] ??= dayOf(state) + 1
   if (state.after) return
+  for (const id of folkIds) if (lives(state, id)) state.flags[`lived/${id}`] ??= dayOf(state) + 1
   for (const v of g.site.shifts) {
     if (state.flags[v.id] || (v.when && !g.space.on(v.when))) continue
     if (v.stakes && state.stakes.length < v.stakes) continue
-    const been = g.flag(`been/${v.region}`)
+    if (v.who && !lives(state, v.who)) continue
+    const been = g.flag(v.who ? `lived/${v.who}` : `been/${v.region}`)
     if (v.days && (!been || dayOf(state) + 1 - been < v.days)) continue
     if (v.layer === hero.layer && dist(v, hero) < v.r) continue
     g.set(v.id)
