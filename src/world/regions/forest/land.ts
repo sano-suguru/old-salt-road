@@ -78,7 +78,7 @@ export const land: Op[] = [
   ground.patch(hollow.x, hollow.y, 20, 'mud', 2.2, 7),
   ground.patch(hollow.x - 4, hollow.y - 4, 7, 'leaves', 3.4, 4),
   ground.patch(hollow.x + 6, hollow.y + 7, 6, 'leaves', 3.4, 4),
-  ground.patch(hammer.x, hammer.y, 4, 'bone', 3.6, 2.4),
+  ground.patch(hammer.x, hammer.y, 4, 'leaves', 3.6, 2.4),
   ground.patch(den.x, den.y, 13, 'earth', 2.2, 5),
   ground.patch(den.x + 7, den.y + 5, 6, 'leaves', 3, 4),
   ground.patch(1278, 445, 13, 'earth', 1.7, 5, 0.8),

@@ -79,7 +79,7 @@ export function below(s: Site) {
       ['corpseHeap', 1275, 395.8, 0.8, { size: 0.8 }],
       ['candles', 1279.4, 396, 0, { lit: true }],
       ['candles', 1275, 398, 0, { lit: true }],
-      ['hairCurtain', 1280.8, 398, quarter, { size: 0.84 }],
+      ['hairCurtain', 1280.6, 396.6, quarter, { size: 0.84 }],
       ['mushroomBig', 1310.6, 374.6, 0.2],
       ['mushroomRing', 1317.6, 373.4, 1],
       // 大樹の下。上の幹と同じ太さの根が、天井から床へ抜ける。
@@ -113,7 +113,7 @@ export function below(s: Site) {
     const knot = s.at(1276.6, 397.6)
     s.put('hairKnot', knot.x, knot.y, { size: 1.3, turn: 0.8, when: '!knotHunter' })
     s.post('knotHunter', 'act', '髪の結び目', knot, {
-      reach: 2.2,
+      reach: 3,
       when: '!knotHunter',
       data: {
         verb: '結び目をほどく',

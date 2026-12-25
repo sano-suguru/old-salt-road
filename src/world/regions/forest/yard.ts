@@ -157,6 +157,8 @@ function walls(s: Site) {
         sound: 'chop',
         loud: 15,
         again: true,
+        if: `!fire${id}`,
+        deny: 'もう火が回っている',
       },
     })
     s.post(`burn${id}`, 'act', '道をふさぐ髪', p, {
@@ -170,6 +172,8 @@ function walls(s: Site) {
         sound: 'ignite',
         loud: 8,
         again: true,
+        if: `!fire${id}`,
+        deny: 'もう火が回っている',
       },
     })
     // 道具が一つもなくても、時間をかければ通れる。
@@ -183,6 +187,8 @@ function walls(s: Site) {
         sound: 'cloth',
         loud: 5,
         again: true,
+        if: `!fire${id}`,
+        deny: 'もう火が回っている',
       },
     })
   }
@@ -331,7 +337,7 @@ function wolves(s: Site) {
   const knot = s.at(x - 1, y + 1)
   s.put('hairKnot', knot.x, knot.y, { size: 1.35, turn: 2.2, when: '!knotBurner' })
   s.post('knotBurner', 'act', '髪の結び目', knot, {
-    reach: 2.2,
+    reach: 2.8,
     when: '!knotBurner',
     data: { verb: '結び目をほどく', time: 120, sets: { knotBurner: 1 }, sound: 'cloth', loud: 4 },
   })
@@ -372,10 +378,10 @@ function throat(s: Site) {
     ['corpseHeap', hammer.x + 1.4, hammer.y - 3, 0.6],
     ['boneHeap', hammer.x + 2.6, hammer.y + 2, 1.7],
     ['skulls', hammer.x - 2, hammer.y + 2.4, 0.3],
-    ['hammerGreat', hammer.x, hammer.y, 0.7, { size: 1.15, when: '!hammerTaken' }],
-    ['stump', hammer.x, hammer.y - 0.7, 0.4],
+    ['stump', hammer.x, hammer.y, 0.4, { size: 1.15 }],
+    ['hammerGreat', hammer.x + 0.1, hammer.y, 0.7, { up: 0.52, size: 1.7, when: '!hammerTaken' }],
     // 帰らない者を迎えに来た人たちが、置いていった灯り。
-    ['lanternHook', hammer.x - 2.2, hammer.y - 0.6, 0, { lit: true }],
+    ['lanternHook', hammer.x - 1.5, hammer.y - 1.2, 0, { lit: true }],
     ['candles', x + 1.2, y + 5.4, 0.3, { lit: true }],
     ['lanternHook', x - 12.6, y + 1.4, 0, { lit: true }],
     ['corpseCloth', x - 3, y - 2, 0.3],
@@ -389,11 +395,11 @@ function throat(s: Site) {
     ['hairRoot', x + 2, y - 9.6, 1],
     ['logHollow', x - 9.6, y + 12.6, 0.5],
   ])
-  s.store('hammer', '切り株に立てた大槌', s.at(hammer.x, hammer.y), {
+  s.store('hammer', '切り株の大槌', s.at(hammer.x, hammer.y), {
     fixed: ['greatHammer', 'whiteStone'],
     reach: 2,
   })
-  s.post('hammer', 'sign', '大槌の柄', s.at(hammer.x, hammer.y + 0.6), {
+  s.post('hammer', 'sign', '大槌の柄', s.at(hammer.x, hammer.y - 0.9), {
     text: '柄に「エルザ」と焼き印がある。楔を打つ時に使う、頭の重い槌だ。',
     reach: 1.8,
   })

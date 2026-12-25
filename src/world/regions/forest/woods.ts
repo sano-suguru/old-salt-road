@@ -16,7 +16,7 @@ const open = [
   [1322, 366, 9],
   [1300, 374, 9],
   [hollow.x, hollow.y, 17],
-  [hammer.x, hammer.y, 5],
+  [hammer.x, hammer.y, 8],
   [den.x, den.y, 12],
   [1338, 374, 8],
   [yard.x - 6, yard.y - 1, 13],
