@@ -41,7 +41,7 @@ describe('沼の建物', () => {
     }
   })
   test('沈んだ家は、水が引くと戸口から部屋の中まで歩ける', () => {
-    for (const name of ['drownedA', 'drownedB', 'drownedC']) {
+    for (const name of ['drownedA', 'drownedB', 'drownedC', 'drownedD', 'drownedE', 'drownedF']) {
       const part = marsh[name]!,
         doors = part.gaps!.filter((g) => g.kind === 'door' && g.fit !== 'inner' && g.z < 1)
       expect(doors.length, name).toBeGreaterThan(0)

@@ -197,7 +197,9 @@ const hole = (side: 0 | 1 | 2 | 3, u: number) =>
   ({ side, u, z: 0.02, w: 1.2, h: 2.1, fit: 'open' }) as const
 const pane = (side: 0 | 1 | 2 | 3, u: number, fit: 'open' | 'dim' | 'boarded' = 'open') =>
   ({ side, u, z: 1.05, w: 0.95, h: 1, fit }) as const
-export const drownedA = (): Part =>
+// 間取りと歩み板は同じにし、屋根と壁を変えて、並んでも同じ家に見えないようにする。
+type Coat = Partial<Pick<Drowned, 'roof' | 'seed' | 'base' | 'ruin' | 'dormer' | 'openings'>>
+const wideHouse = (moss: number, coat: Coat = {}): Part =>
   drowned(
     {
       long: 3.3,
@@ -219,12 +221,13 @@ export const drownedA = (): Part =>
         pane(3, 0.3),
         pane(2, 1.6, 'boarded'),
       ],
+      ...coat,
     },
     [-4.1, -3.4, -0.6],
     [4.1, 4.3, 3.9],
-    0.6,
+    moss,
   )
-export const drownedB = (): Part =>
+const smallHouse = (moss: number, coat: Coat = {}): Part =>
   drowned(
     {
       long: 2.5,
@@ -242,11 +245,36 @@ export const drownedB = (): Part =>
       base: 'plank',
       plan: ['土間'],
       openings: [hole(0, -1), hole(2, 1.1), pane(1, 0, 'boarded'), pane(3, -0.2)],
+      ...coat,
     },
     [-3.4, -4.1, -0.6],
     [3.4, 4.1, 4],
-    0.75,
+    moss,
   )
+export const drownedA = (): Part => wideHouse(0.6)
+export const drownedB = (): Part => smallHouse(0.75)
+export const drownedD = (): Part =>
+  wideHouse(0.85, {
+    roof: 'turf',
+    base: 'log',
+    seed: 113,
+    ruin: [
+      [-2.6, -1.2, 1.7, 0.8],
+      [2.9, 0.2, 2.2, 0.7],
+    ],
+  })
+export const drownedE = (): Part =>
+  smallHouse(0.5, { roof: 'slate', base: 'stone', seed: 127, ruin: [[1.9, -1.2, 1.7, 0.75]] })
+export const drownedF = (): Part =>
+  smallHouse(0.6, {
+    roof: 'shingle',
+    base: 'plaster',
+    seed: 139,
+    ruin: [
+      [-2.2, -0.9, 1.9, 0.7],
+      [2.4, 1.2, 1.4, 0.6],
+    ],
+  })
 // 棟が傾いて片側が深く沈んだ瓦屋根。煙突だけがまっすぐ残る。
 export const drownedC = (): Part =>
   drowned(
