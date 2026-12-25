@@ -260,7 +260,7 @@ function breach(g: Game, f: Foe, d: FoeDef) {
 }
 // 暗い坑道を通って昇降機の底まで行き、また戻る。端では長く聞き耳を立てる。
 function patrol(g: Game, f: Foe, d: FoeDef) {
-  const beat = g.site.seats.find((s) => s.id === f.seat)?.path
+  const beat = g.site.seats.find((s) => s.id === f.seat)?.rounds
   if (!beat?.length) {
     halt(f)
     return

@@ -17,11 +17,13 @@ export const upper: CavePlan = {
     { name: '車の溜まり', x: 986, y: 461, w: 13, d: 8.6, z: 0.4, turn: 0.14, floor: 'earth' },
     { x: 990, y: 457.4, w: 7, d: 5, z: 0.4, round: true, floor: 'mud' },
     { name: '休み場', x: 968, y: 457, w: 7.6, d: 5.4, z: 0.4, wall: 'timber', floor: 'earth' },
-    { name: '水の出た坑道', x: 966, y: 473.5, w: 9, d: 8, z: -1.4, round: true, floor: 'mud' },
+    { name: '血の出た坑道', x: 966, y: 473.5, w: 9, d: 8, z: -1.4, round: true, floor: 'mud' },
     { name: '西の棚', x: 1003.2, y: 461, w: 6.4, d: 7, z: 0, floor: 'earth' },
     { name: '大空洞', x: 1019, y: 461, w: 23, d: 14, z: -2.4, turn: 0.08, floor: 'rock' },
     { x: 1013, y: 454.6, w: 14, d: 9, z: -2.4, round: true, wall: 'flesh', floor: 'mud' },
     { x: 1026, y: 468, w: 13, d: 9, z: -2.4, round: true, wall: 'flesh', floor: 'flesh' },
+    // 橋の下の血溜まり。落ちた者も、下を回る者も、浅い所を選ばないと足音が響く。
+    { x: 1024, y: 467, w: 8, d: 5, z: -2.9, round: true, wall: 'flesh', floor: 'mud' },
     { name: '灯具置き場', x: 1021, y: 446, w: 6, d: 5, z: -2.4, wall: 'timber', floor: 'earth' },
     { name: '東の棚', x: 1035.2, y: 461, w: 6.6, d: 7, z: 0, floor: 'earth' },
     { name: '換気の穴', x: 1047, y: 477, w: 3.8, d: 4, z: 3, round: true, floor: 'earth' },
@@ -138,6 +140,10 @@ export const upper: CavePlan = {
     { x: 986, y: 462, r: 2.2, what: 'mud' },
     { x: 966, y: 474, r: 2.6, what: 'bone' },
   ],
+  water: [
+    { x: 966, y: 473.5, r: 7, level: -1.12 },
+    { x: 1024, y: 467, r: 6, level: -2.56 },
+  ],
 }
 const spanZ = -2.4
 export function upperLay(s: Site) {
@@ -193,7 +199,7 @@ function entry(s: Site) {
     '二',
     983.2,
     464.6,
-    '「二番　車の溜まり」。矢印が三つ。西は休み場、南は水が出て行き止まり、東の三番が奥へ続く。',
+    '「二番　車の溜まり」。矢印が三つ。西は休み場、南は血が出て行き止まり、東の三番が奥へ続く。',
   )
   s.store('stable', '倒れた鉱車', s.at(990.6, 458), { table: 'mine', reach: 1.9 })
   s.store('tools', '坑道の道具箱', s.at(981.4, 463.8), {
@@ -215,7 +221,7 @@ function rest(s: Site) {
     ['straw', 965.6, 458.8, quarter],
     ['crate', 971, 455, 0.1],
     ['potShards', 970.4, 458.8, 0.4],
-    // 水の出た坑道。石になった者が、逃げる向きのまま立つ。
+    // 血の出た坑道。石になった者が、逃げる向きのまま立つ。
     ['propFrame', 975.6, 469.6, 0.9],
     ['bloodSpring', 963.6, 471.6, 0.4],
     ['fleshMound', 966, 470.4, 0.3],

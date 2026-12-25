@@ -19,7 +19,7 @@ export const deep: CavePlan = {
     { name: '昇降機の底', x: 1021, y: 494, w: 10, d: 8, z: -13.5, wall: 'timber', floor: 'earth' },
     { name: '血の貯蔵庫', x: 1037, y: 477, w: 16, d: 11, z: -14.5, wall: 'rock', floor: 'cobble' },
     { x: 1043, y: 471.6, w: 9, d: 7, z: -14.5, round: true, floor: 'gore' },
-    { name: '水溜まり', x: 1050, y: 486, w: 9, d: 7.6, z: -17.3, round: true, floor: 'mud' },
+    { name: '血溜まり', x: 1050, y: 486, w: 9, d: 7.6, z: -17.3, round: true, floor: 'mud' },
     // 暗い坑道の、横へ掘りかけた穴。
     { x: 1014.2, y: 506.4, w: 7.4, d: 2.6, z: -14.1, turn: 0.1, floor: 'rock' },
     { x: 1021.2, y: 517.6, w: 2.8, d: 9, z: -14.8, turn: 0.2, floor: 'rock' },
@@ -133,7 +133,10 @@ export const deep: CavePlan = {
     { x: 1076, y: 510, r: 2.4, what: 'mud' },
     { x: 1037, y: 477, r: 3.4, what: 'gore' },
   ],
-  water: [{ x: 1050, y: 486, r: 7, level: sump.full, name: 'mineSump' }],
+  water: [
+    { x: 1050, y: 486, r: 7, level: sump.full, name: 'mineSump' },
+    { x: 1067, y: 479.6, r: 9, level: -18.82 },
+  ],
 }
 // 綱で倒せる太い支柱。x と y は瓦礫の落ちる所、rope は綱を引く所。
 export const props = [
@@ -240,7 +243,7 @@ function store(s: Site) {
     '六',
     1031.2,
     481.6,
-    '「六番　血の貯蔵庫」。「水が上がったら汲み上げ機を回せ。回せば、水の下の近道を通れる」',
+    '「六番　血の貯蔵庫」。「血が上がったら汲み上げ機を回せ。回せば、血の下の近道を通れる」',
   )
   s.post('pump', 'act', '汲み上げ機', s.at(1037.4, 479), {
     reach: 2,
@@ -276,8 +279,8 @@ function store(s: Site) {
       reach: 2,
     })
   })
-  s.post('sump', 'sign', '水の溜まった坑道', s.at(1046, 483), {
-    text: '下り坂の先が、天井近くまで水に沈んでいる。水の向こうで、赤い光が揺れている。',
+  s.post('sump', 'sign', '血の溜まった坑道', s.at(1046, 483), {
+    text: '下り坂の先が、天井近くまで血に沈んでいる。血の向こうで、重い物を引きずる音がする。',
     reach: 1.9,
     when: '!minePump',
   })
@@ -359,23 +362,21 @@ function face(s: Site) {
     ['bloodCrystal', 1070.8, 496, 2.2],
     ['bloodSpring', 1072.4, 505.6, 2.6],
     ['bloodCrystal', 1062.4, 512.6, 0.9],
-    ['fleshWall', 1056.6, 493, 0.1],
+    ['fleshWall', 1061.4, 492.6, 0.1],
     ['fleshWall', 1075.4, 494.8, 0.3],
     ['fleshMound', 1070.6, 512.4, 0.2],
     ['fleshMound', 1057.6, 507.6, 1.1],
     ['tendon', 1064, 498, 0.4],
-    ['tendon', 1080.4, 508.4, 1.6],
+    ['tendon', 1083.6, 507, 1.9],
     ['ribBroken', 1074.8, 505.6, 0.6],
     ['mineCartTipped', 1061.4, 510.6, 0.4],
     ['corpseHeap', 1071.4, 504, 0.4],
     ['corpseHeap', 1052.4, 503.2, 1.6],
     ['rockC', 1059.4, 513, 0.4],
-    ['rockA', 1082, 505.8, 1.2],
-    ['rockB', 1062.4, 494.4, 2],
     ['bones', 1066, 500.4, 0.3],
     ['bones', 1073.6, 509, 1.4],
     ['scaffoldB', 1073, 514, 0.2],
-    ['crate', 1080, 511, 0.4],
+    ['crate', 1084.2, 511.2, 0.4],
     ['lanternHook', 1078, 503.1, 0.4, { lit: true }],
   ])
   grove(s, 'faceStones', 1067, 504, 14, ['boulder0', 'boulder1', 'boulder2'], {
@@ -391,14 +392,14 @@ function face(s: Site) {
     512.8,
     '「七番　入るな」。板に爪で書き足してある。「叩くと縮む。歌うと緩む」',
   )
-  s.store('face', '掘り手の道具箱', s.at(1080, 511), {
+  s.store('face', '掘り手の道具箱', s.at(1084.2, 511.2), {
     fixed: ['pot*2', 'stone*4', 'bloodVial'],
   })
   s.post('sewn', 'sign', '大きなつるはし', s.at(1071.4, 504), {
     text: '柄の太さが、腕ほどある。刃に「マルツ」と彫ってある。最後の一振りは、壁ではなく床に刺さっている。',
     reach: 2.2,
   })
-  s.seat('marz', 'blind', { ...s.at(1066, 502), turn: 2.4 }, { path: beat })
+  s.seat('marz', 'blind', { ...s.at(1066, 502), turn: 2.4 }, { rounds: beat })
   s.zone('face', 1067, 503, 15, { name: '大切羽', wide: true })
 }
 function spike(s: Site) {
