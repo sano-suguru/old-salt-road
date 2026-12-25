@@ -122,6 +122,8 @@ function reflect(g: Game, f: Foe) {
       }
     if (!clearTo(g, f, to, beam.level)) continue
     g.set(`fortressCrack${p.id}`, 1)
+    f.form['flash'] = g.tick + flash
+    f.form['glass'] = p.id
     g.sound('break', { ...to, z: to.z + 1.5 }, 22, { stuff: 'glass' })
     g.sound('roar', f, 0, { who: f.kind, far: 90 })
     g.news.push({ kind: 'shake', force: 0.8, long: 20 })
@@ -221,6 +223,20 @@ function close(g: Game, f: Foe, d: FoeDef, share: number) {
   f.act = { name: 'glare', t: 0, beat: [38, 14, 34], struck: [], aim: toward(f, h) }
   g.sound('gaze', f, 0, { who: f.kind, far: 60 })
 }
+// 攻撃の間も続く動き。にらむ前の溜めは相手を追い、最後の一息だけ止まるので、横へ避けられる。
+// 血を噴いた後は、しぼんだ所へ深く打ち込める。
+export function strain(g: Game) {
+  const f = watcher(g),
+    a = f?.act
+  if (!f || !a) return
+  if (a.name === 'burst') f.form['open'] = a.t > a.beat[0] + a.beat[1] ? 1 : 0
+  if (a.name !== 'glare') return
+  const yaw = f.form['yaw'] ?? 0
+  f.form['was'] = yaw
+  if (a.t > a.beat[0] * 0.74) return
+  const want = clamp(wrap(toward(f, g.state.hero) - f.facing), -beam.most, beam.most)
+  f.form['yaw'] = turnTo(yaw, want, 1.7 / rate)
+}
 // 溜めの間は光が細く絞られ、最後の一息だけ向きが止まる。
 export const glareHalf = 0.24
 during['glare'] = (g, f) => {
@@ -248,23 +264,42 @@ during['burst'] = (g, f) => {
   h.vein = Math.min(100, h.vein + 2)
   harmHero(g, { harm: 26, how: 'crush', from: toward(f, h), by: f.kind, heavy: true, push: 4.5 })
 }
-// 画面へ渡す光。溜めの間は細く、にらむ瞬間は広く強い。
-export function ray(g: Game, k: number) {
+// 画面へ渡す光。溜めの間は細く、にらむ瞬間は広く強い。鏡が割れる時は、返った光も一瞬だけ見せる。
+export const flash = 26
+export function rays(g: Game, k: number) {
   const f = watcher(g)
-  if (!f || !shining(g, f) || f.layer !== g.state.hero.layer) return undefined
+  if (!f || f.layer !== g.state.hero.layer) return []
   const yaw = f.form['yaw'] ?? 0,
     was = f.form['was'] ?? yaw,
-    a = f.act?.name === 'glare' ? f.act : undefined,
+    left = ((f.form['flash'] ?? 0) - g.tick - k) / flash,
+    red = ((f.form['phase'] ?? 1) - 1) / 2
+  const own = { layer: f.layer, x: f.x, y: f.y, z: f.z, red, key: 'glare' }
+  if (left > 0) {
+    const p = glasses.find((o) => o.id === f.form['glass'])!,
+      back = toward(p, f)
+    return [
+      { ...own, turn: f.facing + yaw, half: beam.half, power: 1.4 * left },
+      {
+        ...own,
+        x: p.x + Math.cos(back),
+        y: p.y + Math.sin(back),
+        turn: back,
+        half: 0.09,
+        power: 3.4 * left,
+        key: `glass${p.id}`,
+      },
+    ]
+  }
+  if (!shining(g, f)) return []
+  const a = f.act?.name === 'glare' ? f.act : undefined,
     wind = a ? clamp(a.t / a.beat[0]) : 0,
     fired = a ? a.t >= a.beat[0] && a.t < a.beat[0] + a.beat[1] : false
-  return {
-    layer: f.layer,
-    x: f.x,
-    y: f.y,
-    z: f.z,
-    turn: f.facing + was + (yaw - was) * k,
-    half: fired ? glareHalf : beam.half * (1 - 0.6 * wind),
-    power: (fired ? 3.4 : 1 + wind * 0.5) * (f.form['held'] === undefined ? 1 : 1.25),
-    red: ((f.form['phase'] ?? 1) - 1) / 2,
-  }
+  return [
+    {
+      ...own,
+      turn: f.facing + was + (yaw - was) * k,
+      half: fired ? glareHalf : beam.half * (1 - 0.6 * wind),
+      power: (fired ? 3.4 : 1 + wind * 0.5) * (f.form['held'] === undefined ? 1 : 1.25),
+    },
+  ]
 }

@@ -1,7 +1,7 @@
-import { clamp, dist, toward, turnTo, wrap } from '../../core/math.ts'
+import { dist } from '../../core/math.ts'
 import { eyeGate } from '../../world/regions/fortress/socket.ts'
 import { seat } from '../../world/regions/fortress/land.ts'
-import { beam, shining, watcher } from '../bosses/eye.ts'
+import { shining, strain, watcher } from '../bosses/eye.ts'
 import { doorState, middle, setDoor, touchDoor } from '../doors.ts'
 import { runner, scene } from '../events.ts'
 import { mood } from '../foes/dead.ts'
@@ -11,22 +11,12 @@ import { isNight, rate } from '../state.ts'
 
 // 見張りの城塞の出来事と仕掛け。
 runner((g) => {
-  follow(g)
+  strain(g)
   bolt(g)
   if (g.state.region !== 'fortress') return
   shift(g)
   after(g)
 })
-// にらむ前の溜めの間も、眼は相手を追う。最後の一息だけ止まるので、横へ避けられる。
-function follow(g: Game) {
-  const f = watcher(g)
-  if (f?.act?.name !== 'glare') return
-  const yaw = f.form['yaw'] ?? 0
-  f.form['was'] = yaw
-  if (f.act.t > f.act.beat[0] * 0.74) return
-  const want = clamp(wrap(toward(f, g.state.hero) - f.facing), -beam.most, beam.most)
-  f.form['yaw'] = turnTo(yaw, want, 1.7 / rate)
-}
 const gateOf = (g: Game) =>
   g.site.doors.find(
     (o) => o.kind === 'gate' && dist(middle(o), { ...middle(o), x: eyeGate.x, y: eyeGate.y }) < 1,
@@ -72,7 +62,7 @@ function shift(g: Game) {
 }
 function after(g: Game) {
   if (g.flag('stake/fortress') && g.once('fortressStill')) {
-    g.say('まぶたが下りた。頭の下で、石のきしむ音が、一度だけ止まった')
+    g.say('眼のまぶたが下りた。城の下で続いていた石のきしみが止まった')
     for (const o of g.active)
       if (o.dead === undefined && o.band === 'gate' && o.mind === 'wary') mood(g, o, 'idle')
   } else if (!g.flag('stake/fortress') && g.state.foes.some((o) => o.kind === 'eye' && o.dead))

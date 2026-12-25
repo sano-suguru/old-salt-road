@@ -234,6 +234,11 @@ test('近くで打ち続けると血管が破れる。離れれば当たらず�
   g.state.hero.hp = 100
   run(g, 50)
   expect(g.state.hero.hp).toBeGreaterThan(95)
+  expect(f.act?.name).toBe('burst')
+  expect(f.form['open']).toBe(1)
+  until(g, 5, () => !f.act)
+  run(g, 2)
+  expect(f.form['open']).toBe(0)
 }, 60000)
 
 test('跳ね橋を下ろすと、門が荷車の通れる近道になる', () => {

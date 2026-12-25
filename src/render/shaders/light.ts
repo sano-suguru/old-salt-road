@@ -217,12 +217,13 @@ void main(){
   rim=.8*max(step(.14,z-zu),max(step(.2,z-zl),step(.2,z-zr)));
   rim=max(rim,.8*step(.55,n.z)*step(under,.35)*step(abs(zd-z),.12));
  }
- float fire=0.;
+ float fire=0.,search=0.;
  for(int i=0;i<lampCount;i++){
   vec3 d=lamps[i].xyz-p;
   float power=beam(i,-d,p.z);
   if(power<=0.)continue;
-  fire+=power;
+  if(cones[i].w>0.)search+=power;
+  else fire+=power;
   // 人物は灯りを遮り、その向こうへ長い影を落とす。
   for(int j=0;j<bodyCount;j++){
    vec2 a=bodies[j].xy-lamps[i].xy,w=-d.xy;
@@ -257,6 +258,8 @@ void main(){
  }
  // 火に照らされた所は、目の届く範囲の外でも見える。
  if(fire>.05)view=max(view,shines(p)*smoothstep(.05,.45,fire));
+ // 一方を照らす光は、物陰に隠れたままでも床のどこを通るか分かるようにする。
+ view=max(view,eye.w*smoothstep(.05,.6,search));
  // 人物のすぐ外側を1画素だけ沈め、明るい石畳の上でも形を読めるようにする。
  float hem=0.;
  for(int i=0;i<4&&bodyCount>0;i++){

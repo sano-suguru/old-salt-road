@@ -6,7 +6,7 @@ import { Sight, type Lamp } from '../render/sight.ts'
 import { type Camera } from '../render/screen.ts'
 import { daylight, heartbeat, skyOf } from '../render/sky.ts'
 import { type Shot, type Stage, type Thing } from '../render/stage.ts'
-import { beam, ray } from '../sim/bosses/eye.ts'
+import { beam, rays } from '../sim/bosses/eye.ts'
 import { middle } from '../sim/doors.ts'
 import { foeOf } from '../sim/data/foes.ts'
 import type { Game } from '../sim/game.ts'
@@ -247,23 +247,20 @@ export class Scene {
       })
       this.flames(g, l, seconds, at || undefined, h)
     }
-    const glare = ray(g, k)
-    if (glare) {
-      const { layer, x, y, z, red } = glare
+    for (const { layer, x, y, z, red, power, turn, half, key } of rays(g, k))
       lamps.push({
         layer,
         x,
         y,
         z: z + 3.2,
-        hue: [0.72 + red * 0.62, 1 - red * 0.42, 1.2 - red * 0.75],
-        power: glare.power * (1.15 + 1.1 * day),
+        hue: [0.82 + red * 0.5, 0.98 - red * 0.42, 1.2 - red * 0.75],
+        power: power * (2.3 + 0.5 * day),
         reach: beam.far,
         low: z - 3.4,
         high: z + 4.4,
-        key: 'glare',
-        cone: { turn: glare.turn, half: glare.half, level: z + beam.level },
+        key,
+        cone: { turn, half, level: z + beam.level },
       })
-    }
     this.sight.illuminate(g.space, lamps, h)
     const mine = g.lamps.some((l) => l.by === 'hero'),
       lit = clamp(g.shown * 1.2)
