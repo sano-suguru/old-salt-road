@@ -36,7 +36,7 @@ float seen(vec3 p){
  float stop=wall(${lampLimit},d,axis);
  float open=max(smoothstep(.42,.24,axis-stop),smoothstep(.95,.6,r));
  if(p.z>eye.z+2.35)open=max(open,eye.w);
- return open*smoothstep(gaze.w,gaze.w*.6,r);
+ return open*smoothstep(gaze.w,gaze.w*gaze.z,r);
 }
 // 火は、視界の倍の先でも見える。壁の向こうの火は見えない。
 float shines(vec3 p){
@@ -171,7 +171,9 @@ void main(){
  if(eye.w>0.){
   // 遠い所ほど空の光を落とし、手前の高い屋根は影絵に沈める。
   lit*=mix(1.,mix(.34,.8,bright),smoothstep(5.,16.,r));
-  lit*=mix(1.,mix(.42,.8,bright),smoothstep(1.5,6.,ahead)*smoothstep(1.2,3.6,tall));
+  lit*=mix(1.,mix(.42,.95,noon),smoothstep(1.5,6.,ahead)*smoothstep(1.2,3.6,tall));
+  // 昼は地面からの照り返しで、日陰の壁と屋根の裏にも色を残す。
+  lit+=noon*vec3(.4,.39,.42)*(.72+.28*dot(n.xy,vec2(.8,.6)))*smoothstep(.2,2.4,tall);
  }
  // 人物の足元は暗く、輪郭の片側だけに青白い光を乗せる。
  float edge=0.,near=0.;
@@ -257,14 +259,14 @@ void main(){
  // 見えない所では、一度見た地形だけを冷たく暗い輪郭で残す。
  float grey=dot(tile.rgb,vec3(.35,.5,.15));
  // 高い屋根は、まだ近づいていなくても瓦の模様まで見せる。
- float familiar=max(known(p,open),.6*eye.w*open*step(eye.z+2.35,p.z));
+ float familiar=max(known(p,open),mix(.6*open,.85,noon)*eye.w*step(eye.z+mix(2.35,.5,noon),p.z));
  // 昼の外では、見えない面にも色を少し残し、手前の屋根や梢を黒い塊にしない。
  vec3 dull=mix(vec3(grey),tile.rgb,mix(.3,.5*eye.w,noon))*(1.+2.*noon*eye.w);
- vec3 past=dull*mix(vec3(.17,.22,.38),vec3(.43,.42,.41),noon)*(.3+.7*max(n.z,.3+.35*max(0.,-n.x+n.y)))*(.12+.88*familiar)*(.8+2.1*skyColor.g);
+ vec3 past=dull*mix(vec3(.17,.22,.38),vec3(.43,.42,.41),noon)*(.3+.7*max(n.z,.3+.35*max(0.,-n.x+n.y)))*(.12+.88*familiar)*(.8+2.1*skyColor.g)*(1.+.5*noon*eye.w);
  // 昼の屋外では、まだ見ていない先も黒い穴にせず、煤の靄に沈める。
  past+=eye.w*fogColor*(.2+.3*grey*open)*(1.-familiar);
  // 見えない所を、見えている時より明るくしない。
- float most=.7*dot(c,vec3(.35,.5,.15))+.012,mine=dot(past,vec3(.35,.5,.15));
+ float most=mix(.7,.85,noon*eye.w)*dot(c,vec3(.35,.5,.15))+.012,mine=dot(past,vec3(.35,.5,.15));
  past*=mix(1.,min(1.,most/max(mine,.001)),noon*eye.w);
  // 明るい面は色を残したまま頭を抑え、白い布や骨の凹凸を飛ばさない。
  float top=max(c.r,max(c.g,c.b));

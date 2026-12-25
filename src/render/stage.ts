@@ -1,3 +1,4 @@
+import { clamp } from '../core/math.ts'
 import { Volumes } from '../body/core/volume.ts'
 import { rows, tones } from '../art/tones.ts'
 import type { Item, Site } from '../world/site.ts'
@@ -616,7 +617,9 @@ export class Stage {
     const { gl } = this.kit,
       { sight } = s
     gl.uniform4f(p.at('eye'), sight.x, sight.y, sight.z, s.indoors ? 0 : 1)
-    gl.uniform4f(p.at('gaze'), Math.cos(sight.facing), Math.sin(sight.facing), 0, sight.range)
+    // 遠くまで見える昼は縁だけを、暗い夜は中ほどからなだらかに落とす。
+    const edge = 0.6 + 0.22 * clamp((sight.range - 9) / 7)
+    gl.uniform4f(p.at('gaze'), Math.cos(sight.facing), Math.sin(sight.facing), edge, sight.range)
     gl.uniform4f(p.at('chart'), sight.origin.x, sight.origin.y, chartMetres, 0)
     gl.uniform4fv(p.at('lamps'), sight.lamps)
     gl.uniform4fv(p.at('hues'), sight.hues)
