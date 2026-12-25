@@ -27,8 +27,8 @@ export type Climate = {
   // 1は屋外、0は屋内や地下。
   layer: number
   seconds: number
-  // 地域ごとの空気。
-  cast?: { sky?: Colour; fog?: Colour; mist?: number; dim?: Colour; blood?: number }
+  // 地域ごとの空気。sun は、白い岩や花で照り返しの強い土地の日差しを抑える。
+  cast?: { sun?: number; sky?: Colour; fog?: Colour; mist?: number; dim?: Colour; blood?: number }
 }
 const cold: Colour = [0.44, 0.51, 0.78]
 // 昼は霞んだ金色、夜は青紫の闇に火の橙を重ねる。
@@ -55,13 +55,14 @@ export function skyOf(c: Climate): Sky {
   const day = daylight(c.hour),
     dusk = 4 * day * (1 - day)
   const veil =
-    c.weather === 'rain'
+    (c.cast?.sun ?? 1) *
+    (c.weather === 'rain'
       ? 1 - 0.5 * s
       : c.weather === 'fog'
         ? 1 - 0.6 * s
         : c.weather === 'ash'
           ? 1 - 0.4 * s
-          : 1
+          : 1)
   // 日差しが弱い天気では、空全体からの光で補い、昼らしい明るさを保つ。
   const spread = 1 + day * (c.weather === 'clear' ? 0.06 : c.weather === 'cloud' ? 0.12 : 0.62 * s)
   const mix = (a: number, b: number, d = 0) => a + (b - a) * day + d * dusk

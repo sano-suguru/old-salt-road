@@ -92,14 +92,21 @@ export class Kit {
     this.gl.activeTexture(this.gl.TEXTURE0 + unit[slot])
     this.gl.bindTexture(kind, t)
   }
-  target(colors: readonly WebGLTexture[], depth?: WebGLTexture) {
+  target(colors: readonly WebGLTexture[], depth?: WebGLTexture, stencil = false) {
     const { gl } = this,
       f = gl.createFramebuffer()
     gl.bindFramebuffer(gl.FRAMEBUFFER, f)
     colors.forEach((t, i) =>
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0),
     )
-    if (depth) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth, 0)
+    if (depth)
+      gl.framebufferTexture2D(
+        gl.FRAMEBUFFER,
+        stencil ? gl.DEPTH_STENCIL_ATTACHMENT : gl.DEPTH_ATTACHMENT,
+        gl.TEXTURE_2D,
+        depth,
+        0,
+      )
     gl.drawBuffers(colors.length ? colors.map((_, i) => gl.COLOR_ATTACHMENT0 + i) : [gl.NONE])
     if (!colors.length) gl.readBuffer(gl.NONE)
     if (

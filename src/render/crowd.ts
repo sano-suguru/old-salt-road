@@ -86,13 +86,13 @@ export class Crowd {
     this.seats.set(model, { epoch: this.epoch, at })
     return at
   }
-  draw(list: Volumes) {
+  draw(list: Volumes, start = 0, stop = list.count) {
     const { gl } = this.kit
-    let from = 0
+    let from = start
     gl.enable(gl.CULL_FACE)
-    while (from < list.count) {
+    while (from < stop) {
       let end = from
-      for (; end < list.count; end++) {
+      for (; end < stop; end++) {
         const at = this.seat(list.models[end]!)
         if (!at) break
         list.data.set(at, end * stride + 12)
@@ -109,7 +109,7 @@ export class Crowd {
         )
         gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, end - from)
       }
-      if (end < list.count) {
+      if (end < stop) {
         this.racks = new Racks()
         this.epoch++
       }

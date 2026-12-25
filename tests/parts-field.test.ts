@@ -22,7 +22,7 @@ const ways: [string, Spot, Spot[]][] = [
   ['watchPost', { x: 0, y: -3.9, z: 0 }, [{ x: 0, y: 0, z: 1.9 }]],
   ['trenchPlank', { x: -1.8, y: 0, z: 0 }, [{ x: 1.3, y: 0, z: 0.05 }]],
   ['tollGate', { x: 0, y: 1.2, z: 0 }, [{ x: 0, y: -1.2, z: 0 }]],
-  ['ossuary', { x: 0, y: 2, z: 0 }, [{ x: 0, y: -0.9, z: 0.08 }]],
+  ['ossuary', { x: 0, y: 2, z: 0 }, [{ x: 0, y: 0.5, z: 0.08 }]],
 ]
 describe('戦場の門と台', () => {
   it.each(ways)('%s を歩いて通れる', (name, from, to) => {

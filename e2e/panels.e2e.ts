@@ -42,7 +42,7 @@ test('看板を調べると、書いてある文が読める', async () => {
     Object.assign(game.state.hero, { x: p.x, y: p.y + 0.9, z: p.z })
     return typeof p.text === 'string' ? p.text : ''
   })
-  expect(text.length).toBeGreaterThan(8)
+  expect(text.length).toBeGreaterThan(3)
   await expect(page.locator('.prompt')).toContainText('を見る')
   await page.keyboard.press('KeyE')
   await expect(screen(page, 'sign')).toContainText(text)

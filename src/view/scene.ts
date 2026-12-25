@@ -222,6 +222,7 @@ export class Scene {
     this.air.clear()
     const heroBody = heroSubject(g, h, k, beat)
     const flameAt = this.person(heroBody, seconds)
+    bodies.front = bodies.close = bodies.count
     for (const l of g.lamps) {
       const key = l.by ?? `${l.item ?? 0}/${l.x.toFixed(2)}/${l.y.toFixed(2)}`
       const old = this.flick.get(key) ?? l.z * 7
@@ -282,7 +283,11 @@ export class Scene {
       { x: h.x, y: h.y, z: h.z, tall: hero.dead !== undefined ? 0.5 : hero.crouch ? 1.2 : 1.75 },
     ]
     this.shown.clear()
-    for (const f of g.active) {
+    const press = (f: Foe) =>
+      f.dead === undefined &&
+      foeOf(f.kind).size !== 'boss' &&
+      Math.hypot(f.x - h.x, f.y - h.y) < 1.7
+    for (const f of [...g.active].toSorted((a, b) => Number(press(b)) - Number(press(a)))) {
       const p = this.place(f.id, f, k),
         vis = this.visible(g, f, p, eye, o.wide)
       this.shown.set(f.id, vis)
@@ -304,6 +309,7 @@ export class Scene {
       }
       if (f.form['hidden'] && !(f.form['hidden'] < 1)) continue
       this.person(foeSubject(g, f, p, k, beat, fade), seconds)
+      if (press(f)) bodies.close = bodies.count
       if (figures.length < 24 && (f.aloft ?? 0) < 0.5)
         figures.push({ x: p.x, y: p.y, z: p.z, tall: f.dead === undefined ? d.tall : 0.4 })
     }

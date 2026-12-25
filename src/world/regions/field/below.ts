@@ -112,6 +112,10 @@ export function below(s: Site) {
       // 楔の先。岩の天井を破って、広間の中央まで届いている。
       ['stakeRoot', 582, 800, 0.3, { up: 0.6 }],
       ['bloodPool', 582, 800, 0.4],
+      ['candelabra', 578.6, 798.2, 0, { lit: true }],
+      ['candelabra', 585.2, 802.4, 0, { lit: true }],
+      ['candles', 583.6, 796.8, 0, { lit: true }],
+      ['candelabra', 571.4, 797.6, 0, { lit: true }],
       ['bloodCrystal', 578.4, 803.4, 0.6],
       ['bloodCrystal', 586.4, 797, 1.4],
       ['boneSpur', 587, 803, 0.8],
@@ -135,7 +139,7 @@ export function below(s: Site) {
       reach: 1.8,
     })
     s.post('tip', 'sign', '楔の先', s.at(582, 802.2), {
-      text: '天井を抜けた楔の先が、宙で止まっている。先から落ちる雫が、床に着く前に燃える。',
+      text: '天井を抜けた楔の先が、宙で止まっている。先から落ちる雫が、床に着く前に燃える。頭は真上の頂に出ている。梯子は、その裏へ続く。',
       reach: 2.4,
     })
     s.post('crack', 'hide', '骨棚の隙間', s.at(537.4, 780.6), { reach: 1.6 })
