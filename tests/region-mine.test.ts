@@ -1,0 +1,238 @@
+import { expect, test } from 'vitest'
+import { marz, pin } from '../src/sim/bosses/blind.ts'
+import type { Game } from '../src/sim/game.ts'
+import { rate } from '../src/sim/state.ts'
+import { strokes } from '../src/sim/story.ts'
+import { props } from '../src/world/regions/mine/deep.ts'
+import { carry, reload, run, use, village } from './sim-arena.ts'
+import { unreached } from './world-walk.ts'
+
+type Cave = 'mine-upper' | 'mine-deep'
+const layer = (g: Game, id: Cave) => g.site.survey.caves.findIndex((c) => c.plan.id === id) + 1
+function mine(id: Cave, x: number, y: number) {
+  const g = village()
+  carry(g)
+  move(g, id, x, y)
+  run(g, 2)
+  return g
+}
+function move(g: Game, id: Cave, x: number, y: number, up = 0) {
+  const l = layer(g, id)
+  Object.assign(g.state.hero, { layer: l, x, y, z: g.space.ground(l, x, y) + up, vx: 0, vy: 0 })
+  g.active = []
+}
+// 主人公を傷つけずに、巨人の動きだけを見る。
+const heal = (g: Game) => {
+  g.state.hero.hp = 100
+  g.state.hero.wounds = []
+  delete g.state.hero.dead
+}
+const id = (g: Game, name: string) => g.site.posts.find((p) => p.id.endsWith(`mine/${name}`))!.id
+const stone = (g: Game, x: number, y: number) =>
+  g.sound('hit', { layer: g.state.hero.layer, x, y, z: -17 }, 13, { by: '' })
+const [prop] = props
+
+test('地上と地下のすべての物へ、仕掛けの前でも後でも歩いて行ける', () => {
+  const g = village()
+  const flags = ['mineFall', 'mineCage', 'mineProp1', 'mineProp2', 'mineProp3', 'mineBreach']
+  try {
+    expect(unreached(g.site, [], 'mine')).toEqual([])
+    expect(
+      unreached(g.site, [...flags, 'minePump', 'mineLift', 'mineSong', 'stake/mine'], 'mine'),
+    ).toEqual([])
+  } finally {
+    g.site.on = () => false
+  }
+}, 60000)
+
+test('巨人は投げた石の音へ歩き、綱を引いた支柱の下敷きになる', () => {
+  const g = mine('mine-deep', prop.rope[0], prop.rope[1])
+  const f = marz(g)!
+  Object.assign(f, { x: prop.x + 4, y: prop.y + 1.5 })
+  run(g, 5, { crouch: true })
+  stone(g, prop.x, prop.y + 0.6)
+  run(g, 12 * rate, { crouch: true }, () => Math.hypot(f.x - prop.x, f.y - prop.y) < 2.2)
+  expect(Math.hypot(f.x - prop.x, f.y - prop.y)).toBeLessThan(2.3)
+  expect(f.mind).not.toBe('chase')
+  const { hp } = f
+  use(g, 'deed', id(g, prop.id))
+  run(g, 3, { crouch: true })
+  expect(f.form['pinned']).toBe(1)
+  expect(f.hp).toBeLessThan(hp - 100)
+  // 保存して読み直しても、挟まったまま。
+  const back = marz(reload(g))!
+  expect(back.form['pinned']).toBe(1)
+  run(g, 50 * rate, { crouch: true }, () => !f.form['pinned'])
+  expect(f.form['pinned']).toBeUndefined()
+  expect(f.form['open']).toBe(0)
+}, 60000)
+
+test('巨人の突進を支柱へ誘っても、下敷きにできる', () => {
+  const g = mine('mine-deep', prop.x + 5.5, prop.y)
+  const f = marz(g)!
+  Object.assign(f, { x: prop.x - 0.2 - 4.4, y: prop.y, facing: 0, mind: 'chase', aware: 1 })
+  Object.assign(f, { target: 'hero' })
+  const log = run(
+    g,
+    14 * rate,
+    () => {
+      heal(g)
+      // 支柱の向こうで音を立て続ける。
+      if (g.tick % 12 === 0)
+        g.sound('step', { ...g.state.hero, x: prop.x + 5.5 }, 14, { by: 'hero' })
+      return { crouch: true }
+    },
+    () => !!f.form['pinned'],
+  )
+  expect(f.form['pinned'], log.said.join()).toBe(1)
+}, 60000)
+
+test('暗い坑道で横穴に入って動かなければ、巨人は前を通り過ぎる', () => {
+  const g = mine('mine-deep', 1021, 499)
+  move(g, 'mine-deep', 1031, 517.6)
+  const { said } = run(g, 3)
+  expect(said.join()).toContain('横穴')
+  move(g, 'mine-deep', 1034.4, 513)
+  const f = marz(g)!
+  let near = 99
+  run(g, 60 * rate, () => {
+    near = Math.min(near, Math.hypot(f.x - 1034.4, f.y - 513))
+    return { crouch: true }
+  })
+  expect(near).toBeLessThan(6)
+  expect(f.mind).toBe('idle')
+  expect(g.state.hero.hp).toBeGreaterThan(95)
+}, 60000)
+
+test('暗い坑道で走れば、巨人に見つかる', () => {
+  const g = mine('mine-deep', 1040, 517)
+  const f = marz(g)!
+  Object.assign(f, { x: 1050, y: 511.6, z: g.space.ground(f.layer, 1050, 511.6) })
+  run(
+    g,
+    8 * rate,
+    (t) => {
+      heal(g)
+      return { mx: Math.floor(t / 20) % 2 ? 1 : -1, run: true }
+    },
+    () => f.mind === 'chase',
+  )
+  expect(f.mind).toBe('chase')
+}, 60000)
+
+const cross = (crouch: boolean) => {
+  const g = mine('mine-upper', 1015, 461)
+  move(g, 'mine-upper', 1015, 461, 2.6)
+  run(g, 5 * rate, { mx: 1, crouch }, () => g.state.hero.x > 1023.4 || !!g.flag('mineFall'))
+  return g
+}
+test('三枚目の橋は、急いで渡ると落ち、しゃがんで渡れば持つ', () => {
+  const slow = cross(true)
+  run(slow, 6 * rate, { mx: 1, crouch: true }, () => slow.state.hero.x > 1023.4)
+  expect(slow.flag('mineFall')).toBe(0)
+  expect(slow.state.hero.x).toBeGreaterThan(1022)
+  const fast = cross(false)
+  expect(fast.flag('mineFall')).toBe(1)
+  run(fast, 2 * rate)
+  expect(fast.state.hero.z).toBeLessThan(-1.8)
+  expect(fast.active.filter((f) => f.aware > 0.1).length).toBeGreaterThan(6)
+}, 60000)
+
+test('汲み上げ機を直すと水が引き、音が巨人を貯蔵庫へ呼ぶ', () => {
+  const g = mine('mine-deep', 1037.4, 479.8)
+  const l = g.state.hero.layer,
+    f = marz(g)!
+  carry(g, 'hammer', 'scrap*2', 'rope')
+  expect(g.space.depth({ layer: l, x: 1050, y: 486, z: -17.3 })).toBeGreaterThan(1.5)
+  g.state.foes = g.state.foes.filter((o) => o.kind === 'blind')
+  use(g, 'deed', id(g, 'pump'))
+  expect(g.space.depth({ layer: l, x: 1050, y: 486, z: -17.3 })).toBe(0)
+  move(g, 'mine-deep', 1007, 487)
+  run(g, 45 * rate, () => {
+    heal(g)
+    return { crouch: true }
+  })
+  expect(Math.hypot(f.x - 1037.4, f.y - 479)).toBeLessThan(9)
+  run(g, 70 * rate, () => (heal(g), { crouch: true }))
+  expect(g.flag('mineRev')).toBe(0)
+}, 60000)
+
+function drive(g: Game) {
+  for (let i = 0; i < strokes + 2 && !g.flag('stake/mine'); i++) {
+    heal(g)
+    use(g, 'drive', id(g, 'stake'))
+  }
+}
+test('歌で巨人を壁へ呼べば、倒さずに楔を打てる', () => {
+  const g = mine('mine-deep', 1083, 514.6)
+  const f = marz(g)!
+  use(g, 'deed', id(g, 'wall'))
+  run(g, 2)
+  expect(f.form['lull']).toBeGreaterThan(g.tick)
+  move(g, 'mine-deep', 1070, 496)
+  run(g, 20 * rate, { crouch: true })
+  expect(Math.hypot(f.x - 1081.6, f.y - 513.4)).toBeLessThan(2.5)
+  move(g, 'mine-deep', 1067, 482.4)
+  g.state.foes = g.state.foes.filter((o) => o.kind !== 'leech')
+  drive(g)
+  expect(g.flag('stake/mine')).toBe(1)
+  expect(g.flag('mineBreach')).toBe(0)
+  expect(f.dead).toBeUndefined()
+  // 打ち終えると、巨人は追うのをやめる。
+  run(g, 30 * rate)
+  expect(f.mind).toBe('idle')
+  expect(marz(reload(g))!.form['wrath']).toBeUndefined()
+}, 60000)
+
+test('巨人を放っておくと、楔の音を聞いて瓦礫を崩しに来る', () => {
+  const g = mine('mine-deep', 1067, 482.4)
+  const f = marz(g)!
+  g.state.foes = g.state.foes.filter((o) => o.kind !== 'leech')
+  let said = ''
+  for (let i = 0; i < 3; i++) said += use(g, 'drive', id(g, 'stake')).said.join()
+  said += run(
+    g,
+    40 * rate,
+    () => {
+      heal(g)
+      if (g.tick % 60 === 0) g.sound('step', g.state.hero, 12, { by: 'hero' })
+      return { crouch: true }
+    },
+    () => !!g.flag('mineBreach') && f.y < 487,
+  ).said.join()
+  expect(said).toContain('瓦礫')
+  expect(g.flag('mineBreach')).toBe(1)
+  expect(f.y).toBeLessThan(489)
+}, 60000)
+
+test('下敷きの巨人は、楔を打ち終えるまで動けない', () => {
+  const g = mine('mine-deep', 1067, 482.4)
+  const f = marz(g)!
+  g.state.foes = g.state.foes.filter((o) => o.kind !== 'leech')
+  pin(g, f, 46)
+  drive(g)
+  expect(g.flag('stake/mine')).toBe(1)
+  expect(g.flag('mineBreach')).toBe(0)
+}, 60000)
+
+test('打ち終えた後に殴れば、巨人はまた襲ってくる', () => {
+  const g = mine('mine-deep', 1064, 502)
+  const f = marz(g)!
+  g.set('stake/mine', 1)
+  run(g, 10 * rate, () => (heal(g), {}))
+  expect(f.mind).toBe('idle')
+  Object.assign(f, { hurt: g.tick, aware: 1, mind: 'notice', target: 'hero' })
+  f.form['last'] = 1
+  Object.assign(f, { seen: { ...g.state.hero, t: g.tick } })
+  run(g, 5)
+  expect(f.form['wrath']).toBe(1)
+  expect(f.mind).toBe('chase')
+}, 60000)
+
+test('坑夫の札は、昇降機も汲み上げ機も直さずに四枚集まる', () => {
+  const g = village()
+  const tags = g.site.stores.filter(
+    (s) => s.id.includes('/mine/') && s.fixed?.some((v) => v.startsWith('minersTag')),
+  )
+  expect(tags.length).toBeGreaterThanOrEqual(4)
+})

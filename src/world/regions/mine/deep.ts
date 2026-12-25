@@ -12,7 +12,8 @@ export const deep: CavePlan = {
   look: 'mine',
   wall: 'flesh',
   floor: 'flesh',
-  tall: 3.4,
+  // 巨人が背を伸ばせる高さ。
+  tall: 4.4,
   chambers: [
     { name: '梯子の下', x: 1006, y: 486, w: 6, d: 5, z: -12, wall: 'rock', floor: 'rock' },
     { name: '昇降機の底', x: 1021, y: 494, w: 10, d: 8, z: -13.5, wall: 'timber', floor: 'earth' },
@@ -50,7 +51,7 @@ export const deep: CavePlan = {
         { x: 1028.6, y: 485.6 },
         { x: 1033, y: 480 },
       ],
-      wide: 2.8,
+      wide: 3.6,
       z0: -13.5,
       z1: -14.5,
       floor: 'rock',
@@ -60,7 +61,7 @@ export const deep: CavePlan = {
         { x: 1042.6, y: 480.6 },
         { x: 1048, y: 484.6 },
       ],
-      wide: 3.2,
+      wide: 3.7,
       z0: -14.5,
       z1: -17.3,
       floor: 'mud',
@@ -70,7 +71,7 @@ export const deep: CavePlan = {
         { x: 1051.6, y: 487.6 },
         { x: 1057, y: 494 },
       ],
-      wide: 3.4,
+      wide: 3.7,
       z0: -17.3,
       z1: -17,
       floor: 'mud',
@@ -85,7 +86,7 @@ export const deep: CavePlan = {
         { x: 1044.6, y: 516 },
         { x: 1054, y: 508 },
       ],
-      wide: 3.1,
+      wide: 3.7,
       z0: -13.5,
       z1: -17,
       wall: 'flesh',
@@ -150,6 +151,7 @@ const beat = [
   { x: 1022.8, y: 514 },
   { x: 1018.8, y: 505.4 },
   { x: 1021.4, y: 497.6 },
+  { x: 1021.2, y: 493.8 },
 ]
 export function deepLay(s: Site) {
   s.under('mine-deep', () => {
@@ -173,11 +175,13 @@ function landing(s: Site) {
     ['lanternHook', 1007.6, 483.7, 0, { lit: true }],
     ['scree', 1003.6, 487.6, 0.6],
     ['bones', 1008, 487.8, 0.8],
-    ['propFrameWide', 1021, 497.6, 0],
+    ['joist', 1019.2, 498.4, 1.3],
+    ['joist', 1022.6, 497.8, 1.9],
+    ['plank', 1019.6, 499.6, 0.6],
     ['lamppost', 1016.8, 492, -0.4, { lit: true }],
     ['crate', 1017, 496.8, 0.1],
     ['crate', 1018.1, 497.1, 0.5],
-    ['barrel', 1025.2, 491, 0],
+    ['barrel', 1025.4, 497.3, 0],
     ['mineCart', 1024.6, 496.2, 0.5],
     ['cot', 1016.9, 494.6, 0],
     ['brazier', 1018.6, 491.2, 0],
@@ -214,19 +218,20 @@ function store(s: Site) {
   things(s, [
     ['bloodTank', 1033, 474.6, 0.2],
     ['bloodTank', 1041.4, 473.6, 2.6],
-    ['bloodPump', 1037.4, 480.2, 0.1],
-    ['bloodTrough', 1033.6, 480.4, 0.1],
-    ['bloodPool', 1037.4, 476.6, 0.4],
-    ['bloodPool', 1044.4, 477, 1],
-    ['barrel', 1030.2, 478, 0],
-    ['barrel', 1030.1, 479.1, 0],
-    ['barrel', 1031.1, 479.6, 0],
-    ['crate', 1043.8, 480.4, 0.3],
+    ['bloodPump', 1037.4, 477.8, 0.1],
+    ['bloodTrough', 1034, 477.6, 0.1],
+    ['bloodPool', 1037.4, 475.4, 0.4],
+    ['bloodPool', 1043.6, 473.6, 1],
+    ['barrel', 1029.8, 475.6, 0],
+    ['barrel', 1029.8, 476.7, 0],
+    ['barrel', 1029.9, 472.6, 0],
+    ['crate', 1043.8, 476.2, 0.3],
     ['skinDrape', 1037.2, 471.9, 0],
     ['bloodCrystal', 1045.4, 470.6, 0.3],
     ['fleshMound', 1042.4, 469.8, 0.8],
     ['corpseCloth', 1039.6, 478.8, 0.9],
-    ['propFrameWide', 1027.6, 487, 0.65],
+    ['joist', 1027, 485.4, 2.2],
+    ['joist', 1029.4, 487, 2],
     ['stakeRow', 1046.4, 485.8, 0.9],
   ])
   plate(
@@ -237,7 +242,7 @@ function store(s: Site) {
     481.6,
     '「六番　血の貯蔵庫」。「水が上がったら汲み上げ機を回せ。回せば、水の下の近道を通れる」',
   )
-  s.post('pump', 'act', '汲み上げ機', s.at(1037.4, 481.2), {
+  s.post('pump', 'act', '汲み上げ機', s.at(1037.4, 479), {
     reach: 2,
     data: {
       verb: '壊れた汲み上げ機を直す',
@@ -255,7 +260,7 @@ function store(s: Site) {
     },
   })
   s.during('minePump', () => {
-    s.post('rev', 'act', '汲み上げ機', s.at(1038.4, 481.2), {
+    s.post('rev', 'act', '汲み上げ機', s.at(1038.4, 479), {
       reach: 2,
       data: {
         verb: '汲み上げ機を空回しする',
@@ -266,7 +271,7 @@ function store(s: Site) {
         loud: 18,
       },
     })
-    s.post('tap', 'gather', '樋に溜まった血', s.at(1033.6, 481.2), {
+    s.post('tap', 'gather', '樋に溜まった血', s.at(1034, 478.4), {
       data: { gives: ['bloodVial*2'], back: 30 },
       reach: 2,
     })
@@ -276,21 +281,26 @@ function store(s: Site) {
     reach: 1.9,
     when: '!minePump',
   })
-  s.store('store', '量り役の箱', s.at(1043.8, 480.4), {
+  s.store('store', '量り役の箱', s.at(1043.8, 476.2), {
     fixed: ['bloodVial*2', 'tonic', 'coin*7'],
   })
   s.seat('storeLeech1', 'leech', s.at(1037, 476))
   s.seat('storeLeech2', 'leech', s.at(1044.6, 472.6))
   s.seat('storeBloated1', 'bloated', { ...s.at(1035.8, 471.4), turn: 1.4 }, { routine: 'stand' })
   s.seat('storeBloated2', 'bloated', { ...s.at(1041, 477.4), turn: 3 }, { routine: 'carry' })
-  s.seat('weigher', 'walker', { ...s.at(1034.2, 478.6), turn: quarter }, { routine: 'tend' })
+  s.seat('weigher', 'walker', { ...s.at(1032.2, 479), turn: quarter }, { routine: 'tend' })
 }
 function dark(s: Site) {
   things(s, [
-    ['propFrameWide', 1018.6, 503.6, 0.1],
-    ['propFrameWide', 1027.4, 516.8, quarter - 0.35],
-    ['propFrameWide', 1039.4, 517.6, quarter + 0.2],
-    ['propFallen', 1051.8, 512.6, 0.9, { size: 0.7 }],
+    // 坑木の枠は、巨人が通るたびに肩で割られ、壁際に倒れている。
+    ['joist', 1017.4, 503, 1.8],
+    ['joist', 1017.6, 503.8, 1.5],
+    ['plank', 1018, 505, 0.4],
+    ['joist', 1026.2, 515, 0.5],
+    ['plank', 1027.2, 515.4, 0.9],
+    ['joist', 1038.6, 519.2, -0.2],
+    ['joist', 1040, 518.8, -0.35],
+    ['scree', 1051.2, 512.6, 0.9, { size: 0.6 }],
     ['corpseCloth', 1012.4, 506.2, 0.1],
     ['candles', 1012, 507.1, 0],
     // ペーターは支柱を抱えたまま死んでいる。
@@ -427,8 +437,9 @@ function seventh(s: Site) {
     data: {
       verb: '壁に向かって坑夫の歌を歌う',
       time: 170,
-      sets: { mineSong: 1 },
+      sets: { mineSong: 1, mineSing: 1 },
       say: '壁が息を吐くように緩み、奥から同じ歌が返ってきた',
+      done: '壁は緩んでいる。',
     },
   })
   things(s, [
@@ -440,6 +451,10 @@ function seventh(s: Site) {
     ['corpseCloth', 1081.9, 528.2, 0.3],
   ])
   s.during('mineSong', () => {
+    s.post('sing', 'act', '緩んだ壁', s.at(1081.6, 515.4), {
+      reach: 1.9,
+      data: { verb: '坑夫の歌を歌う', time: 170, again: true, sets: { mineSing: 1 } },
+    })
     s.store('twinA', '手をつないだ坑夫', s.at(1081.4, 526.8), {
       fixed: ['minersTag', 'ring'],
       reach: 1.7,
