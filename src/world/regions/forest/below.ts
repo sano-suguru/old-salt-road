@@ -133,7 +133,7 @@ export function below(s: Site) {
       fixed: ['candle*2', 'whiteStone'],
       reach: 1.8,
     })
-    s.post('drip', 'water', '根のしずくを受ける桶', s.at(1309.4, 366.8), { reach: 1.8 })
+    s.post('drip', 'well', '根のしずくを受ける桶', s.at(1309.4, 366.8), { reach: 1.8 })
     s.post('listener', 'note', '走り書きの束', s.at(1308.4, 372.2), {
       data: { note: 'knots' },
       reach: 1.8,

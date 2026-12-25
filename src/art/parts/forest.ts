@@ -9,19 +9,44 @@ import {
 } from '../forms/forest-hair.ts'
 import { hangA, hangB, hangC, hangD } from '../forms/forest-hang.ts'
 import { hangBridge, hangLift, hangPlatform, hangStair } from '../forms/forest-links.ts'
-import { greatTrunk, hairCrown, hairThicket } from '../forms/forest-crown.ts'
+import { greatTrunk, hairCrown, hairThicket, leafy } from '../forms/forest-crown.ts'
 import { chapelTree, kiln, lodge, rootStair } from '../forms/forest-wild.ts'
 import { tone } from '../tones.ts'
 
 export const forest: Parts = {
-  hangA: hangA(),
-  hangB: hangB(),
-  hangC: hangC(),
-  hangD: hangD(),
+  hangA: leafy(
+    hangA(),
+    [
+      [-3.3, 0, 8.4],
+      [3.3, 0, 8.4],
+    ],
+    2,
+  ),
+  hangB: leafy(
+    hangB(),
+    [
+      [-2.5, -2.68, 9.2],
+      [2.5, -2.68, 9.2],
+      [-2.5, 2.68, 9.2],
+      [2.5, 2.68, 9.2],
+    ],
+    4,
+  ),
+  hangC: leafy(hangC(), [[0.7, -2.75, 8.7]], 6),
+  hangD: leafy(
+    hangD(),
+    [
+      [-2.2, 1.65, 8.1],
+      [-2.2, -1.5, 8.1],
+      [2, 1.7, 8.1],
+      [2.3, -2.1, 8.1],
+    ],
+    9,
+  ),
   hangBridge: hangBridge(),
   hangStair: hangStair(),
-  hangPlatform: hangPlatform(),
-  hangLift: hangLift(),
+  hangPlatform: leafy(hangPlatform(), [[0, 0, 7]], 11),
+  hangLift: leafy(hangLift(), [[0, 0, 5]], 13),
   lodge: lodge(),
   kiln: kiln(),
   hairGate: hairGate(),
@@ -34,14 +59,16 @@ export const forest: Parts = {
   chapelTree: chapelTree(),
   greatTrunk: greatTrunk(),
   // 深い緑を主にし、紅葉は一部の木だけに寄せる。
-  crownA: hairCrown({ seed: 3, reach: 3.3, tones: [tone.ivy, tone.ivy, tone.moss], hung: 8 }),
-  crownB: hairCrown({ seed: 8, reach: 2.7, tones: [tone.ivy, tone.moss, tone.ivy], hung: 6 }),
+  crownA: hairCrown({
+    seed: 3,
+    reach: 3.3,
+    tones: [tone.ivy, tone.ivy, tone.ivy, tone.moss],
+    hung: 8,
+  }),
+  crownB: hairCrown({ seed: 8, reach: 2.7, tones: [tone.ivy, tone.ivy, tone.moss], hung: 6 }),
   hairThicketA: hairThicket(5, [tone.ivy, tone.ivy, tone.moss]),
   hairThicketB: hairThicket(12, [tone.ivy, tone.russet, tone.ivy]),
-  crownRed: hairCrown({
-    seed: 14,
-    reach: 3,
-    tones: [tone.russet, tone.russet, tone.clay],
-    hung: 7,
-  }),
+  crownRed: hairCrown({ seed: 14, reach: 2.8, tones: [tone.russet], hung: 7 }),
+  // 下の広場を隠さない、小さな樹冠。
+  crownS: hairCrown({ seed: 21, reach: 0.95, tones: [tone.ivy, tone.ivy, tone.moss], hung: 5 }),
 }

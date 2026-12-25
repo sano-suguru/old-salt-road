@@ -74,7 +74,8 @@ export function hairCrown(o: Crown): Part {
     form: wrap(join(cords(boughs, 0.06), ...hung)),
     growth: { moss: 0.1, seed: o.seed },
     slack: 0.2,
-    detail: foliage(leaves, o.seed, { thick: 0.62, under: tone.ivy }),
+    // 日の届かない森なので、葉の面を一段暗くする。
+    detail: foliage(leaves, o.seed, { thick: 0.62, under: tone.ivy, light: -0.13 }),
   }
 }
 // 森の真ん中の主役。家がまるごと入る太さの束が根のように分かれて地面へ入る。
@@ -153,7 +154,48 @@ export function hairThicket(seed: number, tones: readonly number[]): Part {
     form: wrap(cords(stems, 0.05)),
     growth: { moss: 0.3, seed },
     slack: 0.15,
-    detail: foliage(leaves, seed, { thick: 0.55, under: tone.ivy }),
+    detail: foliage(leaves, seed, { thick: 0.55, under: tone.ivy, light: -0.1 }),
     solids: [{ x: 0, y: 0, w: 4, d: 0.9, z0: -0.6, z1: 3.2, stuff: 'soft', look: true }],
+  }
+}
+// 吊り縄の束の先へ葉を足し、切り口が空へ向いて見えないようにする。
+export function leafy(part: Part, tops: readonly P[], seed: number): Part {
+  const leaves = tops.flatMap(([x, y, z], i) =>
+    Array.from({ length: 9 }, (_, j): Tuft => {
+      const q = (k: number) => chance(i * 11 + j, k, seed),
+        // 片側へ伸びた枝と、縁から垂れる小さな房で、丸く揃えた形を崩す。
+        lean = chance(i, 9, seed) * 6.28,
+        a = lean + (j - 4) * 0.62 + q(1) * 0.7,
+        side = 1 - Math.abs(j - 4) / 5,
+        off = j ? 0.35 + side * 0.95 * (0.5 + 0.5 * q(2)) : 0,
+        r = j ? 0.3 + 0.34 * q(3) : 0.62
+      return {
+        x: x + Math.cos(a) * off,
+        y: y + Math.sin(a) * off,
+        z: z + (j ? 0.75 * (q(4) - 0.62) : 0.25),
+        r,
+        h: r * (0.5 + 0.35 * q(6)),
+        tone: q(5) > 0.93 ? tone.russet : q(5) < 0.2 ? tone.moss : tone.ivy,
+      }
+    }),
+  )
+  const wide = (k: 0 | 1, f: typeof Math.min, by: number) => f(...tops.map((t) => t[k])) + by
+  const paint = foliage(leaves, seed, { thick: 0.6, under: tone.ivy, light: -0.12 })
+  return {
+    ...part,
+    lo: [
+      Math.min(part.lo[0], wide(0, Math.min, -2.1)),
+      Math.min(part.lo[1], wide(1, Math.min, -2.1)),
+      part.lo[2],
+    ],
+    hi: [
+      Math.max(part.hi[0], wide(0, Math.max, 2.1)),
+      Math.max(part.hi[1], wide(1, Math.max, 2.1)),
+      Math.max(part.hi[2], ...tops.map((t) => t[2] + 1.4)),
+    ],
+    detail: (set) => {
+      part.detail?.(set)
+      paint(set)
+    },
   }
 }

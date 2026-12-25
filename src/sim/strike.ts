@@ -202,6 +202,8 @@ export function hurtFoe(g: Game, f: Foe, c: Cut): boolean {
   else if (c.zone === 'head' && weak?.head) harm *= weak.head
   if (weak?.open && ((f.form['open'] ?? 0) > 0.5 || (d.size === 'large' && f.stagger > 0)))
     harm *= weak.open
+  // 髪などを切り落とせる相手のために、軽減する前の刃の深さを残す。
+  if (c.how === 'slash' && f.form['hair']) f.form['cut'] = (f.form['cut'] ?? 0) + harm
   if (f.form['proof']) harm *= 1 - f.form['proof']
   f.hp -= harm
   f.hurt = g.tick

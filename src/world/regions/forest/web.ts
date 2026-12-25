@@ -19,8 +19,7 @@ function span(s: Site, a: readonly [number, number], b: readonly [number, number
     size: Math.hypot(dx, dy) / 6,
   })
 }
-const crown = (s: Site, kind: string, x: number, y: number, z: number, turn = 0, size = 1) =>
-  s.put(kind, x, y, { z, turn, size })
+const on = (x: number, y: number, z: number) => ({ layer: 0, x, y, z, turn: 0 })
 export function web(s: Site) {
   decks(s)
   homes(s)
@@ -59,21 +58,6 @@ function decks(s: Site) {
   span(s, [1319, 337.3 - half], [1318.6, 330.4 + half], low)
   flat(1318.6, 330.4, low)
   s.put('hangStair', 1318.6, 326.9, { z: base, turn: quarter })
-  // 台を吊る束の先を、樹冠へ差し込む。
-  for (const [kind, x, y, z, turn] of [
-    ['crownA', 1323, 414.6, low, 0.4],
-    ['crownB', 1319.4, 405.6, low, 1.9],
-    ['crownRed', 1320.6, 396.4, low, 2.6],
-    ['crownA', 1311, 387, low, 0.9],
-    ['crownB', 1300.4, 386.2, low, 3.3],
-    ['crownA', 1320, 380.4, high, 5.1],
-    ['crownB', 1322.8, 361.8, high, 0.7],
-    ['crownRed', 1321.6, 352.6, high, 4.2],
-    ['crownA', 1320, 345.6, low, 2.2],
-    ['crownB', 1318, 336.4, low, 5.5],
-    ['crownA', 1319.4, 329.8, low, 3.9],
-  ] as const)
-    crown(s, kind, x, y, z + 7.2, turn, kind === 'crownB' ? 1 : 0.92)
   things(s, [
     ['lanternHook', 1323, 414.6, 0, { z: low, lit: true }],
     ['ropeCoil', 1321, 414.8, 0.4, { z: low }],
@@ -91,7 +75,6 @@ function decks(s: Site) {
     ['lanternHook', 1320, 336.4, 0, { z: low, lit: true }],
     ['sacks', 1317.6, 329.6, 0.3, { z: low }],
   ])
-  const on = (x: number, y: number, z: number) => ({ layer: 0, x, y, z, turn: 0 })
   s.post('plank', 'sign', '台の縁の刻み', on(1321, 415.8, low), {
     text: '「門が閉じたら、上を通れ。橋は一人ずつ。下から名前を呼ばれても、のぞき込むな」',
     reach: 1.7,
@@ -212,17 +195,6 @@ function homes(s: Site) {
       loud: 4,
     },
   })
-  for (const [kind, x, y, z, turn] of [
-    ['crownB', 1311.6, 395.4, low, 0.3],
-    ['crownA', 1316, 399, low, 2],
-    ['crownA', 1326.6, 384.4, low, 4.4],
-    ['crownRed', 1329.8, 388.4, low, 1.2],
-    ['crownA', 1299.4, 381, low, 5.2],
-    ['crownB', 1305.8, 380, low, 2.8],
-    ['crownA', 1328.8, 369.8, high, 0.1],
-    ['crownB', 1324.6, 374, high, 3.6],
-  ] as const)
-    crown(s, kind, x, y, z + 6.6, turn)
 }
 // 吊られた家の下。床下から伸びた束と、落ちてきた暮らしの物。
 function under(s: Site) {

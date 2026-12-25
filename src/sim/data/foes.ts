@@ -1257,6 +1257,7 @@ export const foes = {
       },
     ],
     brain: 'boss',
+    weak: { open: 1.7 },
     loot: 'mimic',
     heavy: true,
   },
