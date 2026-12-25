@@ -1,0 +1,4164 @@
+diff --git a/src/view/pipeline.ts b/src/view/pipeline.ts
+index 1ace254..21586fe 100644
+--- a/src/view/pipeline.ts
++++ b/src/view/pipeline.ts
+@@ -4,6 +4,8 @@ import { H, W, present } from './pixels'
+ import { projection, sinB } from './projection'
+ import * as shaders from './shaders'
+ import { chartMetres, type Vision } from './vision'
++import { rows, tones } from './stack/tones'
++import { span as brickSpan, stage, type Chunk, type Stack } from './stack/stage'
+ import { atlas, Racks, stride, type Volume, type Volumes } from './volume'
+ 
+ export const margin = 72
+@@ -19,7 +21,25 @@ export type Frame = {
+   hero: readonly [quads: number, volumes: number, end: number]
+   air: Batch
+   // 背景を組み直したときだけ渡す。casters は影だけを落とす屋根と壁。
+-  background?: { batch: Batch; casters: Batch; anchor: { x: number; y: number } } | undefined
++  background?:
++    | {
++        batch: Batch
++        casters: Batch
++        anchor: { x: number; y: number }
++        stack?: Stack | undefined
++        casting?: Stack | undefined
++        low?: Stack | undefined
++      }
++    | undefined
++  // 屋外の地形を、向きに関係なく見せる。
++  wide?: boolean
++  // 神の鼓動の強さ。
++  beat?: number
++  // 灯りを遮る人物の位置と背丈。
++  bodies?: Float32Array
++  bodyCount?: number
++  // 日差しの帯、明るい所のにじみ、灯りの周りの光の強さ。
++  haze?: readonly [number, number, number]
+   slant: readonly [number, number]
+   sun: readonly number[]
+   sky: readonly number[]
+@@ -67,6 +87,14 @@ const unit = {
+   moving: 10,
+   picture: 11,
+   previous: 12,
++  bricks: 13,
++  swatch: 14,
++  barePaint: 15,
++  bareBearing: 16,
++  bareDepth: 17,
++  trimmed: 18,
++  aura: 19,
++  spare: 20,
+ } as const
+ 
+ export function pipeline(gl: WebGL2RenderingContext) {
+@@ -101,9 +129,15 @@ export function pipeline(gl: WebGL2RenderingContext) {
+     water: program(shaders.quadVertex, shaders.quadColor(true)),
+     volumeShadow: program(shaders.volumeVertex, shaders.volumeShadow),
+     volume: program(shaders.volumeVertex, shaders.volumeColor),
++    brickShadow: program(shaders.brickVertex, shaders.brickShadow),
++    brick: program(shaders.brickVertex, shaders.brickColor),
+     copy: program(shaders.screen, shaders.copy),
+     light: program(shaders.screen, shaders.light),
+     air: program(shaders.quadVertex, shaders.airColor),
++    trim: program(shaders.screen, shaders.trim),
++    gather: program(shaders.screen, shaders.gather),
++    blur: program(shaders.screen, shaders.blur),
++    bloom: program(shaders.screen, shaders.bloom),
+     finish: program(shaders.screen, shaders.finish),
+   }
+   for (const [name, entry] of Object.entries(programs)) {
+@@ -187,11 +221,22 @@ export function pipeline(gl: WebGL2RenderingContext) {
+     bearing: plane(unit.bearing, gl.RGBA8, W, H),
+     depth: plane(unit.depth, gl.DEPTH_COMPONENT24, W, H),
+   }
++  // 頭上の骨や柱を除いた背景。主人公が隠れる所だけ、こちらを写す。
++  const bare = target(
++    [plane(unit.barePaint, gl.RGBA8, ...far), plane(unit.bareBearing, gl.RGBA8, ...far)],
++    plane(unit.bareDepth, gl.DEPTH_COMPONENT24, ...far),
++  )
+   const scenery = target([still.albedo, still.bearing], still.depth)
+   const surface = target([near.albedo, near.bearing], near.depth)
+   const lit = plane(unit.picture, gl.RGB10_A2, W, H)
+   const lighting = target([lit])
+   const floating = target([lit], near.depth)
++  const cleaned = target([plane(unit.trimmed, gl.RGB10_A2, W, H)])
++  const veil = [unit.aura, unit.spare].map((slot) => {
++    texture(slot, gl.TEXTURE_2D, gl.LINEAR)
++    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGB10_A2, W / 4, H / 4)
++    return target([gl.getParameter(gl.TEXTURE_BINDING_2D) as WebGLTexture])
++  })
+   const finished = [plane(unit.previous, gl.RGBA8, W, H), plane(unit.previous, gl.RGBA8, W, H)]
+   const frames = finished.map((t) => target([t]))
+   let current = 0,
+@@ -286,7 +331,8 @@ export function pipeline(gl: WebGL2RenderingContext) {
+   const boxes = gl.createVertexArray(),
+     instances = gl.createBuffer()
+   gl.bindVertexArray(boxes)
+-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
++  const cube = gl.createBuffer()
++  gl.bindBuffer(gl.ARRAY_BUFFER, cube)
+   gl.bufferData(
+     gl.ARRAY_BUFFER,
+     // 外向きが表になる12枚の三角形。
+@@ -338,21 +384,101 @@ export function pipeline(gl: WebGL2RenderingContext) {
+     }
+   }
+ 
++  // 建物の断面は起動時に一度だけ送り、以後は並べる位置だけを替える。
++  const seated = new Map<Chunk, readonly [number, number, number]>()
++  const blocks = gl.createVertexArray(),
++    placed = gl.createBuffer()
++  function quarry() {
++    const all = stage.data
++    if (!all || seated.size) return
++    texture(unit.swatch, gl.TEXTURE_2D)
++    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, tones())
++    texture(unit.bricks, gl.TEXTURE_3D)
++    const room = { w: 512, d: 512, h: 320 }
++    gl.texStorage3D(gl.TEXTURE_3D, 1, gl.RG8, room.w, room.d, room.h)
++    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1)
++    const shelf = new Racks(room)
++    for (const chunk of stage.chunks.flat().toSorted((a, b) => b.h - a.h || b.d - a.d)) {
++      const at = shelf.place(chunk.w, chunk.d, chunk.h)
++      if (!at) throw Error('建物の断面が置き場に収まりません')
++      gl.texSubImage3D(
++        gl.TEXTURE_3D,
++        0,
++        ...at,
++        chunk.w,
++        chunk.d,
++        chunk.h,
++        gl.RG,
++        gl.UNSIGNED_BYTE,
++        all,
++        chunk.from,
++      )
++      seated.set(chunk, at)
++    }
++    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4)
++    gl.bindVertexArray(blocks)
++    gl.bindBuffer(gl.ARRAY_BUFFER, cube)
++    gl.enableVertexAttribArray(0)
++    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0)
++    gl.bindBuffer(gl.ARRAY_BUFFER, placed)
++    for (let i = 0; i < 5; i++) {
++      gl.enableVertexAttribArray(i + 1)
++      gl.vertexAttribPointer(i + 1, 4, gl.FLOAT, false, brickSpan * 4, i * 16)
++      gl.vertexAttribDivisor(i + 1, 1)
++    }
++  }
++  function lay(stack: Stack | undefined, entry: Program) {
++    if (!stack?.count) return
++    quarry()
++    for (let i = 0; i < stack.count; i++)
++      stack.data.set(seated.get(stack.chunks[i]!)!, i * brickSpan + 12)
++    gl.useProgram(entry.p)
++    gl.bindVertexArray(blocks)
++    gl.bindBuffer(gl.ARRAY_BUFFER, placed)
++    gl.bufferData(gl.ARRAY_BUFFER, stack.data, gl.STREAM_DRAW, 0, stack.count * brickSpan)
++    gl.enable(gl.CULL_FACE)
++    gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, stack.count)
++    gl.disable(gl.CULL_FACE)
++  }
++
+   gl.disable(gl.DITHER)
+   gl.enable(gl.DEPTH_TEST)
+   gl.depthFunc(gl.LEQUAL)
+   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+   gl.frontFace(gl.CCW)
+ 
++  let shaded = ''
+   let anchor = { x: 0, y: 0 },
+     centre: [number, number, number] = [0, 0, 0],
+     oldX = 0,
+     oldY = 0,
+     lean = NaN,
+     kept: Volumes | undefined,
++    standing: Stack | undefined,
++    casting: Stack | undefined,
++    low: Stack | undefined,
+     groundCount = 0,
+     casterCount = 0
+-  const redisplay = () => present(gl, frames[current]!)
++  let mood = 0
++  const redisplay = () => {
++    const v = present(gl, frames[current]!)
++    if (!v || !mood) return v
++    const { bloom } = programs
++    gl.viewport(v.x, v.glY, v.w, v.h)
++    gl.useProgram(bloom.p)
++    gl.uniform4f(bloom.at('view'), v.x, v.glY, v.w, v.h)
++    gl.uniform1f(bloom.at('mood'), mood)
++    gl.bindVertexArray(boxes)
++    gl.disable(gl.DEPTH_TEST)
++    gl.enable(gl.BLEND)
++    gl.blendFunc(gl.ONE_MINUS_DST_COLOR, gl.ONE)
++    gl.drawArrays(gl.TRIANGLES, 0, 3)
++    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
++    gl.disable(gl.BLEND)
++    gl.enable(gl.DEPTH_TEST)
++    gl.viewport(0, 0, v.width, v.height)
++    return v
++  }
+ 
+   function draw(f: Frame) {
+     const { x, y, k, angle } = f.camera
+@@ -380,6 +506,7 @@ export function pipeline(gl: WebGL2RenderingContext) {
+       gl.clear(gl.DEPTH_BUFFER_BIT)
+       aim(programs.volumeShadow, stage, 0, 0)
+       aim(programs.quadShadow, stage, 0, 0)
++      if (standing) aim(programs.brickShadow, stage, 0, 0)
+       paint()
+     }
+     const { background } = f
+@@ -390,9 +517,14 @@ export function pipeline(gl: WebGL2RenderingContext) {
+       groundCount = background.batch.count
+       casterCount = background.casters.count
+       kept = background.batch.volumes
++      standing = background.stack
++      casting = background.casting
++      low = background.low
++      // 建物の断面の影は描き直しが重いので、中央を動かす間隔を広げて使い回す。
++      const grid = standing ? 6 : 3
+       centre = [
+-        Math.round(anchor.x / 3) * 3,
+-        Math.round(anchor.y / 3) * 3,
++        Math.round(anchor.x / grid) * grid,
++        Math.round(anchor.y / grid) * grid,
+         Math.round(background.batch.datum),
+       ]
+       const at = p.project(anchor.x, anchor.y, background.batch.datum)
+@@ -404,30 +536,52 @@ export function pipeline(gl: WebGL2RenderingContext) {
+     if (background || moved !== lean) {
+       lean = moved
+       const cover = () => {
++        gl.useProgram(programs.quadShadow.p)
+         ground.draw(0, groundCount)
+         casters.draw(0, casterCount)
++        lay(casting ?? standing, programs.brickShadow)
++        gl.useProgram(programs.quadShadow.p)
+         if (kept) {
+           gl.enable(gl.CULL_FACE)
+           bodies(kept, 0, kept.count, () => gl.useProgram(programs.volumeShadow.p))
+           gl.disable(gl.CULL_FACE)
+         }
+       }
+-      shade(sunMap, 1, 1, cover)
+-      if (background) shade(skyMap, 2, 1, cover)
+-      gl.bindFramebuffer(gl.FRAMEBUFFER, scenery)
+-      gl.viewport(W / 2 + margin - span, H / 2 + margin - span, 2 * span, 2 * span)
+-      // 画面への転送が消去色を不透明な黒に変える。面のない画素は透明な黒で見分ける。
+-      gl.clearColor(0, 0, 0, 0)
+-      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
+-      aim(programs.volume, 0, -oldX, -oldY)
+-      aim(programs.quad, 0, -oldX, -oldY)
+-      ground.draw(0, groundCount)
+-      if (kept) {
+-        gl.enable(gl.CULL_FACE)
+-        gl.useProgram(programs.volume.p)
+-        gl.uniform1i(programs.volume.at('silhouette'), 0)
+-        bodies(kept, 0, kept.count, () => gl.useProgram(programs.volume.p))
+-        gl.disable(gl.CULL_FACE)
++      const cast = standing ? [...centre, moved, standing.name].join('/') : ''
++      if (!cast || cast !== shaded) {
++        shaded = cast
++        shade(sunMap, 1, 1, cover)
++        if (background) shade(skyMap, 2, 1, cover)
++      }
++      const settle = (frame: WebGLFramebuffer, bricks: Stack | undefined) => {
++        gl.bindFramebuffer(gl.FRAMEBUFFER, frame)
++        gl.viewport(W / 2 + margin - span, H / 2 + margin - span, 2 * span, 2 * span)
++        // 画面への転送が消去色を不透明な黒に変える。面のない画素は透明な黒で見分ける。
++        gl.clearColor(0, 0, 0, 0)
++        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
++        aim(programs.volume, 0, -oldX, -oldY)
++        aim(programs.quad, 0, -oldX, -oldY)
++        ground.draw(0, groundCount)
++        if (bricks) {
++          aim(programs.brick, 0, -oldX, -oldY)
++          lay(bricks, programs.brick)
++        }
++        if (kept) {
++          gl.enable(gl.CULL_FACE)
++          gl.useProgram(programs.volume.p)
++          gl.uniform1i(programs.volume.at('silhouette'), 0)
++          bodies(kept, 0, kept.count, () => gl.useProgram(programs.volume.p))
++          gl.disable(gl.CULL_FACE)
++        }
++      }
++      settle(scenery, standing)
++      if (low) {
++        // 抜けて見えるのは体の周りだけなので、次の描き直しまでに動く範囲に絞る。
++        const wide = Math.ceil(5.5 * k)
++        gl.enable(gl.SCISSOR_TEST)
++        gl.scissor(far[0] / 2 - wide, far[1] / 2 - wide, 2 * wide, 2 * wide)
++        settle(bare, low)
++        gl.disable(gl.SCISSOR_TEST)
+       }
+     }
+ 
+@@ -448,6 +602,17 @@ export function pipeline(gl: WebGL2RenderingContext) {
+     select(still)
+     gl.useProgram(programs.copy.p)
+     gl.uniform2i(programs.copy.at('origin'), margin + dx - oldX, margin + oldY - dy)
++    if (low) {
++      const at = p.project(f.vision.x, f.vision.y, f.vision.z + 0.95)
++      gl.uniform3f(programs.copy.at('hole'), at.x - dx + W / 2, H / 2 - at.y + dy, 1.35 * k)
++      gl.uniform4f(
++        programs.copy.at('ahead'),
++        -dy,
++        k,
++        f.vision.y * turn[0] - f.vision.x * turn[1] + 0.3,
++        0.55 * k,
++      )
++    } else gl.uniform3f(programs.copy.at('hole'), 0, 0, 0)
+     gl.depthFunc(gl.ALWAYS)
+     gl.bindVertexArray(boxes)
+     gl.drawArrays(gl.TRIANGLES, 0, 3)
+@@ -474,7 +639,8 @@ export function pipeline(gl: WebGL2RenderingContext) {
+       bodies(volumes, heroBody, volumes.count, () => {
+         gl.useProgram(body.p)
+         gl.uniform1i(body.at('silhouette'), 1)
+-        gl.uniform3f(body.at('ghost'), 0.42, 0.4, 0.34)
++        const v = 0.42 + 0.55 * Math.min(1, f.sky[1]!)
++        gl.uniform3f(body.at('ghost'), v * 1.05, v, v * 1.05)
+       })
+       gl.uniform1i(body.at('silhouette'), 0)
+       gl.depthMask(true)
+@@ -527,8 +693,8 @@ export function pipeline(gl: WebGL2RenderingContext) {
+         Math.cos(vision.facing),
+         Math.sin(vision.facing),
+         // 全周のときは、真後ろに縁のぼかしを残さない。
+-        vision.sight.arc >= 360 ? -2 : Math.cos((vision.sight.arc * Math.PI) / 360),
+-        vision.sight.range,
++        f.wide || vision.sight.arc >= 360 ? -2 : Math.cos((vision.sight.arc * Math.PI) / 360),
++        f.wide ? 90 : vision.sight.range,
+       )
+       gl.uniform4f(entry.at('chart'), vision.origin.x, vision.origin.y, chartMetres, around)
+       gl.uniform4fv(entry.at('lamps'), f.lamps)
+@@ -546,7 +712,10 @@ export function pipeline(gl: WebGL2RenderingContext) {
+     gl.uniform3f(light.at('fogColor'), f.fogColor[0]!, f.fogColor[1]!, f.fogColor[2]!)
+     gl.uniform4f(light.at('night'), ...f.night)
+     gl.uniform1f(light.at('fog'), f.fog)
++    gl.uniform3f(light.at('mist'), f.wide ? 0.42 : 0, f.beat ?? 0.33, f.pulse[3])
+     gl.uniform2f(light.at('clouds'), f.bank, Math.sin(f.bank * Math.PI) ** 2)
++    gl.uniform1i(light.at('bodyCount'), f.bodyCount ?? 0)
++    if (f.bodies) gl.uniform4fv(light.at('bodies'), f.bodies)
+     gl.bindVertexArray(boxes)
+     gl.drawArrays(gl.TRIANGLES, 0, 3)
+ 
+@@ -567,6 +736,34 @@ export function pipeline(gl: WebGL2RenderingContext) {
+     }
+ 
+     gl.disable(gl.DEPTH_TEST)
++    if (f.haze) {
++      const { trim, gather, blur } = programs
++      gl.bindVertexArray(boxes)
++      gl.viewport(0, 0, W, H)
++      gl.bindFramebuffer(gl.FRAMEBUFFER, cleaned)
++      gl.useProgram(trim.p)
++      select(near)
++      observe(trim)
++      gl.drawArrays(gl.TRIANGLES, 0, 3)
++      gl.viewport(0, 0, W / 4, H / 4)
++      gl.bindFramebuffer(gl.FRAMEBUFFER, veil[0]!)
++      select(near)
++      observe(gather)
++      gl.uniform3f(gather.at('sunColor'), f.sun[0]!, f.sun[1]!, f.sun[2]!)
++      gl.uniform3f(gather.at('haze'), ...f.haze)
++      gl.drawArrays(gl.TRIANGLES, 0, 3)
++      gl.useProgram(blur.p)
++      for (const [to, from, x, y] of [
++        [1, unit.aura, 1, 0],
++        [0, unit.spare, 0, 1],
++      ] as const) {
++        gl.bindFramebuffer(gl.FRAMEBUFFER, veil[to]!)
++        gl.uniform1i(blur.at('source'), from)
++        gl.uniform2i(blur.at('way'), x, y)
++        gl.drawArrays(gl.TRIANGLES, 0, 3)
++      }
++      select(still)
++    }
+     // 倍率を変える間は、変える前の画面を残して溶かす。
+     if (f.blend === 0 || !melting) current = 1 - current
+     melting = f.blend > 0
+@@ -579,10 +776,12 @@ export function pipeline(gl: WebGL2RenderingContext) {
+     gl.uniform4f(finish.at('mood'), ...f.mood)
+     gl.uniform4f(finish.at('pulse'), ...f.pulse)
+     gl.uniform1f(finish.at('blend'), f.blend)
++    gl.uniform1f(finish.at('soft'), f.haze ? 1 : 0)
+     gl.uniform2i(finish.at('origin'), dx, -dy)
+     gl.bindVertexArray(boxes)
+     gl.drawArrays(gl.TRIANGLES, 0, 3)
+     gl.enable(gl.DEPTH_TEST)
++    mood = f.haze ? f.mood[0] : 0
+     redisplay()
+   }
+   return Object.assign(draw, { redisplay })
+diff --git a/src/view/scene.ts b/src/view/scene.ts
+index c13f94e..d045e19 100644
+--- a/src/view/scene.ts
++++ b/src/view/scene.ts
+@@ -39,6 +39,7 @@ import { missiles } from './missiles'
+ import { mat } from './palette'
+ import { Paint, type Camera, sparse } from './paint'
+ import { Phantoms } from './phantom'
++import { bodyLimit, lampLimit, rays } from './shaders'
+ import { pipeline, type Frame } from './pipeline'
+ import { fallWarning, prop } from './props'
+ import { roost } from './roost'
+@@ -46,9 +47,26 @@ import { presence } from './threat'
+ import { Vision, dayRange } from './vision'
+ import { concealed, outlook } from '../game/going'
+ import { sunken } from '../game/happenings'
++import {
++  air as air2,
++  haze,
++  sunward,
++  heartbeat,
++  Stack,
++  erect,
++  glow,
++  hidden,
++  present,
++  stage,
++} from './stack/stage'
+ import { Terrain } from './terrain'
+ import { weather, wisp } from './weather'
+ 
++// 日が落ちると窓に灯をともす。
++const lit = (time: number) => {
++  const hour = (time / 3600) % 24
++  return hour < 6.2 || hour > 17.6
++}
+ const staticPart = (b: Prop) =>
+   b.id.startsWith('cellar-') ||
+   b.id.startsWith('roost-') ||
+@@ -103,6 +121,11 @@ export function compose(draw: (frame: Frame) => void) {
+   const bg = new Paint(),
+     casters = new Paint()
+   const terrain = new Terrain()
++  const veiled = { key: '', since: -9 }
++  const stack = new Stack(),
++    casting = new Stack(),
++    low = new Stack(),
++    bodies = new Float32Array(bodyLimit * 4)
+   const water = new Paint()
+   p.waterFaces = water
+   let world: Game | undefined
+@@ -192,9 +215,14 @@ export function compose(draw: (frame: Frame) => void) {
+       cot && visible.includes(cot) && (!cot.house || cot.floor || cut.has(cot.house))
+         ? cot
+         : undefined
++    const built = present(origin) && !player.floor
++    const veils = built ? hidden(p, player) : []
++    stage.lit = lit(g.time)
++    // 家を切る瞬間は、前の画面から市松に溶かす。
++    if (veiled.key !== veils.join()) Object.assign(veiled, { key: veils.join(), since: p.seconds })
+     const wind = player.floor ? 0 : windPhase(g.time)
+     const bank = Math.floor(wind * 50) / 50
+-    const lean = slant(g.time)
++    const lean = built ? sunward(g.time) : slant(g.time)
+     let state = [
+       origin.x,
+       origin.y,
+@@ -206,6 +234,7 @@ export function compose(draw: (frame: Frame) => void) {
+       g.weather === '雨',
+       sceneryRevision(g),
+       ...cut,
++      ...(built ? ['alley', stage.lit, ...veils] : []),
+     ].join('/')
+     for (const b of visible) {
+       if (b.hp && b.falls) state += '!' + b.id
+@@ -228,7 +257,13 @@ export function compose(draw: (frame: Frame) => void) {
+       // 井戸や水車の水はこの後に足す。古い水面を重ねない。
+       waves.count = river
+       bg.waterFaces = waves
+-      bg.append(soil)
++      if (!built) bg.append(soil)
++      else {
++        erect(stack, veils, origin, radius)
++        erect(low, veils, origin, radius, true)
++        // 切った家も、影と上からの暗がりには残す。
++        if (veils.length) erect(casting, [], origin, radius)
++      }
+       inlets(bg, g, basis)
+       huntSigns(bg, visible)
+       if (grate) vault(bg, grate, visible, cut)
+@@ -258,7 +293,7 @@ export function compose(draw: (frame: Frame) => void) {
+     const underground = player.floor < 0 && cellars(bg, p, visible, cut, rebuild)
+     if (player.floor < 0) depths(bg, p, origin, visible, rebuild)
+     for (const b of visible) {
+-      if (b === ride) continue
++      if (b === ride || b.id.startsWith('alley-')) continue
+       if (underground && b.id.startsWith('cellar-') && b.kind !== 'door') continue
+       if (remnant(b)) continue
+       if (deep(b) && (b.kind === 'stone' || b.kind === 'sign')) continue
+@@ -347,9 +382,19 @@ export function compose(draw: (frame: Frame) => void) {
+       wakefire(p, g, a)
+       if (p.hills) raiseFaces(p, from)
+     }
++    if (built) {
++      glow(p)
++      // 建物の陰も地形は見せ、相手が見えるかどうかだけを視線で決める。
++      mask.reach.fill(99, lampLimit * rays * 4)
++    }
+     vision.illuminate(p.lamps, p.hues, p.used)
+     air.cover = { homes, visible, player, cut, over: air }
+     const actorStart = p.count
++    let shades = 0
++    const shadeBody = (at: { x: number; y: number; z?: number }, tall: number) => {
++      if (shades < bodyLimit) bodies.set([at.x, at.y, at.z ?? 0, tall], shades++ * 4)
++    }
++    if (built) shadeBody(position, 1.75)
+     for (const a of g.actors) {
+       // 画面外から始まる降下の影と終点も残す。
+       const approach = a.combat?.dash ?? 0
+@@ -368,6 +413,7 @@ export function compose(draw: (frame: Frame) => void) {
+       if (!c.reveal && fade < 1 && isThreat(a) && vision.presence(at, a.floor))
+         presence(air, vision, at, 1 - fade)
+       if (fade <= 0) continue
++      if (built && a.hp > 0) shadeBody(at, 1.8)
+       const before = import.meta.env.MODE === 'measure' ? geometry(p) : 0
+       const start = p.count
+       figure(p, g, a, c.blood !== false, at, 0, undefined, fade)
+@@ -451,7 +497,7 @@ export function compose(draw: (frame: Frame) => void) {
+       raiseLand(air)
+     }
+     order.arrange(air)
+-    const light = atmosphere(g)
++    const light = built ? air2(g) : atmosphere(g)
+     mask.update(g, p.lamps, p.hues, p.used, rebuild)
+     if (import.meta.env.MODE === 'measure') meter.prepare.push(performance.now() - meter.start)
+     const hurt = Math.max(0, Math.min(1, (45 - player.hp) / 45))
+@@ -463,7 +509,19 @@ export function compose(draw: (frame: Frame) => void) {
+       traced: p.warnings ? [actorStart, wetStart] : [0, 0],
+       hero: [heroStart, heroBody, heroEnd],
+       air,
+-      background: rebuild ? { batch: bg, casters, anchor: origin } : undefined,
++      background: rebuild
++        ? {
++            batch: bg,
++            casters,
++            anchor: origin,
++            stack: built ? stack : undefined,
++            low: built ? low : undefined,
++            casting: built && veils.length ? casting : undefined,
++          }
++        : undefined,
++      wide: built,
++      beat: built ? heartbeat(p.seconds) : 0.33,
++      ...(built ? { bodies, bodyCount: shades, haze: haze(g) } : {}),
+       slant: lean,
+       sun: light.sun,
+       sky: light.sky,
+@@ -491,7 +549,7 @@ export function compose(draw: (frame: Frame) => void) {
+         c.flash === false ? 0 : 1,
+         t,
+       ],
+-      blend: c.blend ?? 0,
++      blend: Math.max(c.blend ?? 0, 0.7 - (t - veiled.since) * 5),
+       // 寝具は上掛けや枕と重なる。隠れた体を示す格子まで毛布の上には出さない。
+       outline: !bed,
+       time: t,
+diff --git a/src/view/shaders.ts b/src/view/shaders.ts
+index e9c50dc..2445123 100644
+--- a/src/view/shaders.ts
++++ b/src/view/shaders.ts
+@@ -8,6 +8,8 @@ export const span = 1024
+ export const shadowSide = 1024
+ export const shadowMetres = 96
+ export const lampLimit = 12
++// 灯りを遮る人物の数。先頭は主人公。
++export const bodyLimit = 6
+ export const rays = 256
+ 
+ const version = `#version 300 es
+@@ -90,11 +92,13 @@ float layers(vec3 world,vec3 normal,float bias){
+  float z=p.z-center.z;
+  float level=1.-(z+8.)/64.;
+  vec2 at=(p.xy-center.xy-slant.xy*z)/${shadowMetres}.+.5;
+- float shade=texture(sunDepth,at).r+bias/64.<level?1.:0.;
++ // 影の縁を周りの8点の平均で柔らかくする。
++ float shade=0.;
++ for(int i=0;i<8;i++)shade+=texture(sunDepth,at+ring[i]*.2/${shadowMetres}.).r+bias/64.<level?1.:0.;
+  vec2 up=(p.xy-center.xy)/${shadowMetres}.+.5;
+  float cover=0.;
+  for(int i=0;i<8;i++)cover+=texture(skyDepth,up+ring[i]*1.25/${shadowMetres}.).r+.55/64.<level?1.:0.;
+- return (1.+shade+2.*floor(cover*15./8.+.5))/255.;
++ return (1.+floor(shade*7./8.+.5)+8.*floor(cover*15./8.+.5))/255.;
+ }
+ `
+ 
+@@ -226,8 +230,8 @@ void main(){
+ }
+ `
+ // 断面を一画素ずつ進む。最初に当たった画素の位置から、深度と影を求める。
+-const march = `
+-uniform sampler3D colors;
++const marching = (atlas: string, solid: string) => `
++uniform sampler3D ${atlas};
+ in vec3 local;
+ flat in vec3 ray;
+ flat in mat3 axes;
+@@ -251,8 +255,8 @@ bool march(out ivec3 cell,out vec3 hit,out vec3 entered,out vec4 ink){
+  ivec3 go=ivec3(sign(dir));
+  vec3 next=(vec3(cell+max(go,ivec3(0)))-local)*inv,leap=abs(inv);
+  for(int i=0;i<160;i++){
+-  ink=texelFetch(colors,from+cell,0);
+-  if(ink.a>0.){hit=local+dir*t;return true;}
++  ink=texelFetch(${atlas},from+cell,0);
++  if(ink.${solid}>0.){hit=local+dir*t;return true;}
+   if(next.x<next.y&&next.x<next.z){t=next.x;next.x+=leap.x;cell.x+=go.x;entered=vec3(1.,0.,0.);if(cell.x<0||cell.x>=dims.x)return false;}
+   else if(next.y<next.z){t=next.y;next.y+=leap.y;cell.y+=go.y;entered=vec3(0.,1.,0.);if(cell.y<0||cell.y>=dims.y)return false;}
+   else{t=next.z;next.z+=leap.z;cell.z+=go.z;entered=vec3(0.,0.,1.);if(cell.z<0||cell.z>=dims.z)return false;}
+@@ -264,6 +268,7 @@ bool faded(){
+  return fade<1.&&fade*16.<bayer[q.x+4*q.y];
+ }
+ `
++const march = marching('colors', 'a')
+ export const volumeShadow =
+   version +
+   march +
+@@ -293,12 +298,6 @@ void main(){
+  if(!march(cell,hit,entered,ink))discard;
+  vec3 world=axes*hit+root;
+  gl_FragDepth=.5-(dot(world.xy,vec2(-projection.y,projection.x))*.819152+world.z*.573576)/16384.;
+- if(silhouette){
+-  if(mod(gl_FragCoord.x+gl_FragCoord.y,2.)<1.)discard;
+-  surface=vec4(ghost,0.);
+-  facing=vec4(.5,.5,1.,1.);
+-  return;
+- }
+  vec4 bake=texelFetch(normals,from+cell,0);
+  vec3 face=-entered*sign(ray);
+  vec3 soft=bake.xyz*2.-1.;
+@@ -317,11 +316,139 @@ void main(){
+  c*=1.-.38*condition.y;
+  gloss=max(gloss,.5*condition.y);
+  c=mix(c,vec3(.8,.72,.6),condition.z*.4);
++ if(silhouette){
++  // 物の陰でも本人の色で見せ、4画素に1つだけ手前の物を残す。
++  if(mod(gl_FragCoord.x,2.)<1.&&mod(gl_FragCoord.y,2.)<1.)discard;
++  surface=vec4(c*ghost*(.55+.45*max(0.,n.z)+.35*max(0.,-n.x)),0.);
++  facing=vec4(.5,.5,1.,1.);
++  return;
++ }
+  surface=vec4(c,layers(world,n,.35));
+  facing=vec4(n*.5+.5,gloss);
+ }
+ `
+ 
++// 建物と地面の断面。画素には色と向きの番号だけを持ち、色は行を替えて選ぶ。
++export const brickVertex =
++  version +
++  `
++layout(location=0) in vec3 corner;
++layout(location=1) in vec4 mx;
++layout(location=2) in vec4 my;
++layout(location=3) in vec4 mz;
++layout(location=4) in vec4 seat;
++layout(location=5) in vec4 extent;
++${placing}
++${travelling}
++out vec3 local;
++flat out vec3 ray;
++flat out mat3 axes;
++flat out vec3 root;
++flat out ivec3 from;
++flat out ivec3 dims;
++flat out vec4 paint;
++flat out vec4 condition;
++flat out float fade;
++flat out int row;
++void main(){
++ axes=mat3(mx.xyz,my.xyz,mz.xyz);
++ root=vec3(mx.w,my.w,mz.w);
++ local=corner*extent.xyz;
++ ray=inverse(axes)*heading();
++ from=ivec3(seat.xyz);
++ dims=ivec3(extent.xyz);
++ row=int(seat.w);
++ paint=condition=vec4(0.);
++ fade=1.;
++ gl_Position=place(axes*local+root);
++}
++`
++// 空の升に入れた距離の分だけ、升の境へ一度に進む。
++const marchBrick = `
++uniform sampler3D bricks;
++in vec3 local;
++flat in vec3 ray;
++flat in mat3 axes;
++flat in vec3 root;
++flat in ivec3 from;
++flat in ivec3 dims;
++flat in vec4 paint;
++flat in vec4 condition;
++flat in float fade;
++bool march(out ivec3 cell,out vec3 hit,out vec3 entered,out vec4 ink){
++ vec3 size=vec3(dims);
++ vec3 dir=mix(ray,vec3(1e-6),lessThan(abs(ray),vec3(1e-6)));
++ vec3 inv=1./dir;
++ vec3 lo=min(-local*inv,(size-local)*inv);
++ float t=max(max(lo.x,lo.y),lo.z);
++ entered=vec3(lo.x==t,lo.y==t,lo.z==t);
++ cell=clamp(ivec3(floor(local+dir*(t+1e-5))),ivec3(0),dims-1);
++ bvec3 up=greaterThan(dir,vec3(0.));
++ for(int i=0;i<96;i++){
++  ink=texelFetch(bricks,from+cell,0);
++  if(ink.r>0.){hit=local+dir*t;return true;}
++  int reach=int(ink.g*255.+.5);
++  ivec3 first=cell-reach+1,last=cell+reach-1;
++  vec3 edge=(mix(vec3(first),vec3(last+1),up)-local)*inv;
++  t=min(min(edge.x,edge.y),edge.z);
++  cell=clamp(ivec3(floor(local+dir*t)),first,last);
++  if(edge.x==t){cell.x=up.x?last.x+1:first.x-1;entered=vec3(1.,0.,0.);}
++  else if(edge.y==t){cell.y=up.y?last.y+1:first.y-1;entered=vec3(0.,1.,0.);}
++  else{cell.z=up.z?last.z+1:first.z-1;entered=vec3(0.,0.,1.);}
++  if(any(lessThan(cell,ivec3(0)))||any(greaterThanEqual(cell,dims)))return false;
++ }
++ return false;
++}
++`
++export const brickShadow =
++  version +
++  marchBrick +
++  `
++uniform vec3 center;
++void main(){
++ ivec3 cell;vec3 hit,entered;vec4 ink;
++ if(!march(cell,hit,entered,ink))discard;
++ gl_FragDepth=1.-((axes*hit+root).z-center.z+8.)/64.;
++}
++`
++export const brickColor =
++  version +
++  marchBrick +
++  shading +
++  `
++uniform sampler2D swatch;
++uniform vec4 projection;
++flat in int row;
++layout(location=0) out vec4 surface;
++layout(location=1) out vec4 facing;
++void main(){
++ ivec3 cell;vec3 hit,entered;vec4 ink;
++ if(!march(cell,hit,entered,ink))discard;
++ vec3 world=axes*hit+root;
++ gl_FragDepth=.5-(dot(world.xy,vec2(-projection.y,projection.x))*.819152+world.z*.573576)/16384.;
++ vec4 c=texelFetch(swatch,ivec2(int(ink.r*255.+.5),row),0);
++ if(c.a>.99){
++  surface=vec4(c.rgb,0.);
++  int kind=int(ink.r*255.+.5);
++  facing=vec4(.5,.5,1.,kind>244&&kind<249?.35:.25);
++  return;
++ }
++ vec3 face=-entered*sign(ray);
++ int way=int(ink.g*255.+.5);
++ vec3 n=face;
++ if(way>0){
++  vec2 q=vec2(way&15,way>>4)/7.5-1.;
++  vec3 v=vec3(q,1.-abs(q.x)-abs(q.y));
++  if(v.z<0.)v.xy=(1.-abs(v.yx))*vec2(v.x<0.?-1.:1.,v.y<0.?-1.:1.);
++  n=normalize(v)+face*.12;
++ }
++ n=normalize(axes*n);
++ // 瓦の段どうしが細かな影を落とし合い、屋根がまだらになるのを防ぐ。
++ surface=vec4(c.rgb,layers(world+n*.32,n,.7+1.1*step(.2,n.z)*step(n.z,.78)));
++ facing=vec4(n*.5+.5,c.a);
++}
++`
++
+ export const screen =
+   version + `void main(){gl_Position=vec4(vec2(gl_VertexID%2,gl_VertexID/2)*4.-1.,0.,1.);}`
+ 
+@@ -330,11 +457,30 @@ export const copy =
+   version +
+   `
+ uniform sampler2D albedo,bearing,depth;
++uniform sampler2D barePaint,bareBearing,bareDepth;
+ uniform ivec2 origin;
++uniform vec3 hole;
++uniform vec4 ahead;
+ layout(location=0) out vec4 surface;
+ layout(location=1) out vec4 facing;
++const float bayer[16]=float[16](.5,8.5,2.5,10.5,12.5,4.5,14.5,6.5,3.5,11.5,1.5,9.5,15.5,7.5,13.5,5.5);
+ void main(){
+  ivec2 at=ivec2(gl_FragCoord.xy)+origin;
++ if(hole.z>0.){
++  // 主人公より手前にある柱や骨だけを、体の周りで丸く抜く。縁は市松にほどく。
++  vec2 d=(gl_FragCoord.xy-hole.xy)*vec2(1.,.82);
++  ivec2 q=at&3;
++  if(length(d)+(bayer[q.x+4*q.y]/16.-.5)*ahead.w<hole.z){
++   float z=(.5-texelFetch(depth,at,0).r)*16384.;
++   float v=(${H / 2}.-gl_FragCoord.y-ahead.x)/ahead.y*.573576+z*.819152;
++   if(v>ahead.z){
++    surface=texelFetch(barePaint,at,0);
++    facing=texelFetch(bareBearing,at,0);
++    gl_FragDepth=texelFetch(bareDepth,at,0).r;
++    return;
++   }
++  }
++ }
+  surface=texelFetch(albedo,at,0);
+  facing=texelFetch(bearing,at,0);
+  gl_FragDepth=texelFetch(depth,at,0).r;
+@@ -414,6 +560,9 @@ uniform vec3 fogColor;
+ uniform vec4 night;
+ uniform float fog;
+ uniform vec2 clouds;
++uniform vec3 mist;
++uniform vec4 bodies[${bodyLimit}];
++uniform int bodyCount;
+ ${seeing}
+ ${lamping}
+ out vec4 outputColor;
+@@ -428,10 +577,12 @@ void main(){
+  vec4 b=texelFetch(bearing,at,0);
+  int flags=int(tile.a*255.+.5);
+  if(flags==0){
++  // 地面の下の鼓動に合わせて、血だけが明滅する。
++  if(b.a>.3&&b.a<.4)tile.rgb*=mix(.62,1.75,mist.y);
+   outputColor=vec4(tile.rgb*(b.a>.5?1.:b.a>.1?max(seen(p),.8*shines(p)):seen(p)),1.);
+   return;
+  }
+- float shade=float((flags-1)&1),cover=float((flags-1)>>1)/15.;
++ float shade=float((flags-1)&7)/7.,cover=float((flags-1)>>3)/15.;
+  vec3 n=normalize(b.xyz*2.-1.);
+  float view=seen(p);
+  vec3 toEye=vec3(-projection.y*.819152,projection.x*.819152,.573576);
+@@ -441,7 +592,9 @@ void main(){
+  // 中央の外は描いていない。縁に掛かった影を外まで引き伸ばさない。
+  float walk=all(lessThan(abs(near-.5),vec2(.498)))&&texture(moving,near).r+.2/64.<level?1.:0.;
+  vec3 sunDir=normalize(vec3(slant.xy,1.));
+- float day=max(0.,dot(n,sunDir))*(1.-max(shade,walk));
++ // 光と平行に近い屋根は、瓦1枚ごとの向きで明暗を割らず、なだらかに暗くする。
++ float facing=dot(n,sunDir);
++ float day=(mist.x>0.?max(0.,facing-.12)*1.12:max(0.,facing))*(1.-max(shade,walk));
+  if(clouds.y>0.){
+   vec2 w=p.xy*vec2(.19,.13)-clouds.x*vec2(10.,4.);
+   day*=1.-.9*clouds.y*smoothstep(-.8,.84,sin(w.x+sin(w.y))+cos(w.y*1.7)+.32*cos(2.2*w.x-w.y));
+@@ -449,26 +602,95 @@ void main(){
+  float open=1.-cover;
+  float dim=mix(night.w,1.,open*open);
+  vec3 lit=sunColor*day+skyColor*dim*(.62+.38*n.z)*(1.-.35*walk);
+- vec3 spark=sunColor*day*b.a*.5*step(.93,dot(n,normalize(sunDir+toEye)));
++ vec3 spark=(abs(b.a*255.-150.)<2.?.12:1.)*sunColor*day*b.a*.5*step(.93,dot(n,normalize(sunDir+toEye)));
+  float r=distance(p.xy,eye.xy);
+  // 灯りのない夜は、慣れた目で足元の数mだけが分かる。昼の屋内は窓の明かりで部屋の奥まで分かる。
+  float noon=min(1.,skyColor.g*1.9);
+  lit+=mix(night.rgb,max(night.rgb,vec3(.64,.68,.8)),cover)*smoothstep(8.+5.*noon,3.,r)*(.6+.4*n.z);
++ // 遠い所ほど空の光を落とし、灯りのある所だけを闇に浮かべる。手前の高い屋根は影絵に沈める。
++ float edge=0.;
++ if(mist.x>0.){
++  float bright=smoothstep(.3,.8,skyColor.g);
++  float front=dot(p.xy-eye.xy,vec2(-projection.y,projection.x));
++  lit*=mix(1.,mix(.2,.72,bright),smoothstep(4.,14.,r));
++  lit*=mix(1.,.36,smoothstep(1.5,6.,front)*smoothstep(1.2,3.6,p.z-eye.z));
++  // 人物の足元は暗く、輪郭の片側だけに青白い光を乗せる。
++  for(int i=0;i<bodyCount;i++){
++   vec3 q=p-bodies[i].xyz;
++   float near=length(q.xy);
++   if(near>1.1)continue;
++   if(q.z<.1)lit*=mix(.42,1.,smoothstep(.12,.5,near));
++   else if(near<.8&&q.z<bodies[i].w){
++    float back=(.5-texelFetch(depth,at+ivec2(-1,0),0).r)*16384.,over=(.5-texelFetch(depth,at+ivec2(0,1),0).r)*16384.;
++    edge=max(edge,max(step(.5,z-back),step(.5,z-over))*(i==0?1.:.55));
++   }
++  }
++ }
++ // 主人公の体だけに弱い光を足し、暗い地面から輪郭を離す。
++ if(mist.x>0.)lit+=vec3(.62,.62,.68)*mix(1.,2.6,smoothstep(.3,.8,skyColor.g))*(.5+.9*pow(1.-abs(dot(n,toEye)),1.5))*smoothstep(.06,.22,p.z-eye.z)*smoothstep(.95,.6,r)*(1.-.55*day);
++ // 角と上の縁に、当たっている光の色で1画素の照り返しを入れる。
++ float rim=0.;
++ if(mist.x>0.&&p.z>.14&&b.a>.1/255.){
++  float zu=(.5-texelFetch(depth,at+ivec2(0,1),0).r)*16384.,zd=(.5-texelFetch(depth,at-ivec2(0,1),0).r)*16384.;
++  float zl=(.5-texelFetch(depth,at-ivec2(1,0),0).r)*16384.,zr=(.5-texelFetch(depth,at+ivec2(1,0),0).r)*16384.;
++  float under=texelFetch(bearing,at-ivec2(0,1),0).z*2.-1.;
++  rim=.8*max(step(.14,z-zu),max(step(.2,z-zl),step(.2,z-zr)));
++  rim=max(rim,.8*step(.55,n.z)*step(under,.35)*step(abs(zd-z),.12));
++ }
++ // 人物には専用の縁取りがあるので重ねない。
++ for(int i=0;i<bodyCount;i++)if(distance(p.xy,bodies[i].xy)<.8&&p.z-bodies[i].z<bodies[i].w+.3)rim=0.;
+  for(int i=0;i<lampCount;i++){
+   vec3 d=lamps[i].xyz-p;
+   float power=beam(i,-d);
+   if(power<=0.)continue;
++  // 人物は灯りを遮り、その向こうへ長い影を落とす。
++  if(mist.x>0.)for(int j=0;j<bodyCount;j++){
++   vec2 a=bodies[j].xy-lamps[i].xy,w=-d.xy;
++   float len=dot(w,w);
++   if(dot(a,a)<.7||len<.01)continue;
++   float t=dot(a,w)/len;
++   if(t<=0.||t>=.985)continue;
++   float high=mix(lamps[i].z,p.z,t)-bodies[j].z;
++   if(high>bodies[j].w)continue;
++   float wide=length(a-w*t),soft=.05+.12*(1.-t);
++   power*=1.-.9*smoothstep(.24+soft,.24-soft*.5,wide)*smoothstep(bodies[j].w,bodies[j].w-.3,high);
++  }
+   vec3 dir=normalize(d+vec3(0.,0.,.35));
++  // 炎に近い所は黄色く、遠ざかるほど赤く沈む。
++  float warm=clamp(length(d)/hues[i].w,0.,1.);
++  vec3 glowing=mist.x>0.?hues[i].rgb*mix(vec3(1.04,1.34,1.3),vec3(1.1,.95,.66),smoothstep(.12,.75,warm)):hues[i].rgb;
+   // 軒下の灯りは、その屋根の上へ抜けない。
+   power*=1.-smoothstep(.7,1.5,-d.z)*step(.3,n.z);
+   // 炎のすぐ近くは白く飛ばさず、色味も弱めて、肌と布と鋼の元の色を残す。
+   float close=1.-smoothstep(.35,1.7,length(d));
+   power*=1.-.45*close;
+-  vec3 hue=mix(hues[i].rgb,vec3(dot(hues[i].rgb,vec3(.35,.5,.15))),.36*close);
++  vec3 hue=mix(glowing,vec3(dot(glowing,vec3(.35,.5,.15))),(mist.x>0.?.16:.36)*close);
++  // 街では地面への灯りを弱め、その上に立つ物を浮かせる。
++  if(mist.x>0.)power*=mix(1.,.8,step(p.z,.2)*step(.4,n.z));
+   lit+=hue*power*(.22+.95*max(0.,dot(n,dir)));
+   spark+=hue*power*b.a*1.3*smoothstep(mix(.7,.93,b.a),1.,dot(n,normalize(dir+toEye)));
+  }
+- vec3 c=tile.rgb*lit+spark;
++ // 人物のすぐ外側を1画素だけ沈め、明るい石畳の上でも形を読めるようにする。
++ float hem=0.;
++ if(mist.x>0.&&bodyCount>0)for(int i=0;i<4;i++){
++  ivec2 to=at+ivec2(i==0?1:i==1?-1:0,i==2?1:i==3?-1:0);
++  float gap=(.5-texelFetch(depth,to,0).r)*16384.-z;
++  if(gap<.12)continue;
++  vec3 w=p+toEye*gap;
++  for(int j=0;j<bodyCount;j++)if(distance(w.xy,bodies[j].xy)<.75&&w.z-bodies[j].z>.08&&w.z-bodies[j].z<bodies[j].w+.4)hem=1.;
++ }
++ lit*=1.-.62*hem;
++ vec3 c=(tile.rgb*(1.+.55*rim)+.035*rim)*lit+spark;
++ c+=edge*(tile.rgb*.55+.1)*mix(vec3(.6,.85,1.35),vec3(.42,.45,.5),smoothstep(.3,.8,skyColor.g));
++ if(mist.x>0.){
++  // 足元を這う霧。灯りのそばでは、その色に染まる。
++  vec2 w=p.xy*.17+vec2(mist.z*.05,-mist.z*.03);
++  float bank=sin(w.x*1.3+sin(w.y*1.7+mist.z*.04))+sin(w.y*2.1+1.7*sin(w.x*.9))+.5*sin(w.x*3.7+w.y*2.9+mist.z*.09);
++  float veil=mist.x*smoothstep(-.4,2.1,bank)*exp(-max(p.z,0.)*.75)*smoothstep(2.5,9.,r);
++  vec3 tint=fogColor*2.1+night.rgb*.12;
++  for(int i=0;i<lampCount;i++)tint+=hues[i].rgb*beam(i,p-lamps[i].xyz)*.16;
++  c=mix(c,tint,veil);
++ }
+  float air=1.-exp(-r*fog);
+  c=mix(c,fogColor*mix(.25,1.,open),air);
+  // 視界の外では、一度見た地形だけを冷たく暗い輪郭で残す。
+@@ -477,6 +699,9 @@ void main(){
+  vec3 past=grey*mix(vec3(.36,.4,.46),vec3(.43,.42,.41),noon)*(.3+.7*max(n.z,.3+.35*max(0.,-n.x+n.y)))*(.08+.92*familiar)*(.58+2.1*skyColor.g*open);
+  // 昼の屋外では、まだ見ていない先も黒い穴にせず、煤の靄に沈める。
+  past+=eye.w*fogColor*(.36+.6*grey*open)*mix(.5,1.,open)*(1.-familiar);
++ // 明るい面は色を残したまま頭を抑え、白い布や骨の凹凸を飛ばさない。
++ float top=max(c.r,max(c.g,c.b));
++ if(top>.62)c*=(.62+.38*(1.-exp(-(top-.62)/.5)))/top;
+  outputColor=vec4(mix(past,c,view),1.);
+ }
+ `
+@@ -508,11 +733,173 @@ void main(){
+  outputColor=vec4(c,1.)*tile.a*view;
+ }
+ `
++// 物の輪郭と長い線だけを中間の色でならし、面の中の模様はくっきり残す。水たまりには周りを映す。
++export const trim =
++  version +
++  `
++uniform sampler2D picture,depth,bearing,albedo;
++uniform vec4 projection;
++out vec4 outputColor;
++float deep(ivec2 at){return (.5-texelFetch(depth,clamp(at,ivec2(0),ivec2(${W - 1},${H - 1})),0).r)*16384.;}
++vec3 pick(ivec2 at){return texelFetch(picture,clamp(at,ivec2(0),ivec2(${W - 1},${H - 1})),0).rgb;}
++float luma(vec3 c){return sqrt(dot(c,vec3(.3,.55,.15)));}
++float at(ivec2 q){return luma(pick(q));}
++void main(){
++ ivec2 q=ivec2(gl_FragCoord.xy);
++ vec3 own=pick(q);
++ vec4 face=texelFetch(bearing,q,0);
++ if(abs(face.a*255.-150.)<2.){
++  // 水面で跳ね返した視線を画面の上へたどり、先に当たった物の色を置く。
++  float z=deep(q);
++  vec3 seen=vec3(0.);float hit=0.;
++  for(int i=2;i<26;i++){
++   float t=float(i)*.17;
++   ivec2 to=q+ivec2(0,int(t*.9397*projection.z));
++   if(to.y>${H - 1})break;
++   float gap=deep(to)-(z-t*.342);
++   if(gap>.04){
++    // 粗い歩みの間を1画素ずつ戻り、映る像に縞を出さない。
++    for(int j=0;j<4;j++){
++     ivec2 back=to-ivec2(0,1);
++     float less=deep(back)-(z-float(back.y-q.y)/(.9397*projection.z)*.342);
++     if(less<=.04)break;
++     to=back;gap=less;
++    }
++    seen=pick(to);hit=step(gap,1.1);
++    if(hit>0.)break;
++   }
++  }
++  own=mix(own,seen*vec3(.8,.86,1.),.72*hit);
++  outputColor=vec4(own,1.);return;
++ }
++ float m=luma(own),n=at(q+ivec2(0,1)),s=at(q-ivec2(0,1)),e=at(q+ivec2(1,0)),w=at(q-ivec2(1,0));
++ float low=min(m,min(min(n,s),min(e,w))),high=max(m,max(max(n,s),max(e,w)));
++ float range=high-low;
++ if(range<max(.06,high*.17)){outputColor=vec4(own,1.);return;}
++ float ne=at(q+ivec2(1,1)),nw=at(q+ivec2(-1,1)),se=at(q+ivec2(1,-1)),sw=at(q+ivec2(-1,-1));
++ // 周りの8画素より飛び抜けて明るい点は、いちばん明るい隣にそろえる。光る物は残す。
++ float peak=max(max(max(n,s),max(e,w)),max(max(ne,nw),max(se,sw)));
++ if(m>peak*1.12&&texelFetch(albedo,q,0).a>0.){
++  ivec2 to=peak==n?ivec2(0,1):peak==s?ivec2(0,-1):peak==e?ivec2(1,0):peak==w?ivec2(-1,0):peak==ne?ivec2(1,1):peak==nw?ivec2(-1,1):peak==se?ivec2(1,-1):ivec2(-1,-1);
++  outputColor=vec4(pick(q+to),1.);return;
++ }
++ bool flat_=abs(nw+sw-2.*w)+2.*abs(n+s-2.*m)+abs(ne+se-2.*e)>=abs(nw+ne-2.*n)+2.*abs(w+e-2.*m)+abs(sw+se-2.*s);
++ float a=flat_?s:w,b=flat_?n:e;
++ bool down=abs(a-m)>=abs(b-m);
++ ivec2 across=(flat_?ivec2(0,1):ivec2(1,0))*(down?-1:1),along=flat_?ivec2(1,0):ivec2(0,1);
++ float other=down?a:b,middle=.5*(m+other),steep=.25*abs(other-m);
++ float ahead=6.,behind=6.,endA=0.,endB=0.;
++ for(int i=1;i<6;i++){
++  float v=.5*(at(q+along*i)+at(q+along*i+across))-middle;
++  if(abs(v)>=steep){ahead=float(i);endA=v;break;}
++ }
++ for(int i=1;i<6;i++){
++  float v=.5*(at(q-along*i)+at(q-along*i+across))-middle;
++  if(abs(v)>=steep){behind=float(i);endB=v;break;}
++ }
++ float close=min(ahead,behind),end=ahead<behind?endA:endB;
++ float slide=(m<middle)!=(end<0.)?.5-close/(ahead+behind):0.;
++ bool rim=abs(deep(q)-deep(q+across))>.16;
++ if(!rim&&ahead+behind<7.)slide=0.;
++ outputColor=vec4(mix(own,pick(q+across),slide),1.);
++}
++`
++// 4分の1の大きさで、明るい所のにじみ、霞を通る日差しの帯、灯りの周りの光を集める。
++export const gather =
++  version +
++  `
++uniform sampler2D picture,depth,sunDepth;
++uniform vec2 offset;
++uniform vec4 projection;
++uniform vec3 slant;
++uniform vec3 center;
++uniform vec3 sunColor;
++uniform vec3 haze;
++uniform vec4 eye;
++uniform vec4 lamps[${lampLimit}];
++uniform vec4 hues[${lampLimit}];
++uniform int lampCount;
++out vec4 outputColor;
++const float bayer[16]=float[16](.5,8.5,2.5,10.5,12.5,4.5,14.5,6.5,3.5,11.5,1.5,9.5,15.5,7.5,13.5,5.5);
++void main(){
++ ivec2 q=ivec2(gl_FragCoord.xy);
++ vec3 sum=vec3(0.);
++ for(int j=0;j<4;j++)for(int i=0;i<4;i++){
++  vec3 c=texelFetch(picture,q*4+ivec2(i,j),0).rgb;
++  sum+=c*smoothstep(.5,.95,max(c.r,c.g));
++ }
++ sum*=haze.y/16.;
++ ivec2 at=q*4+2;
++ float z=(.5-texelFetch(depth,at,0).r)*16384.;
++ vec2 s=((vec2(at)+.5)*vec2(1.,-1.)+vec2(-${W / 2}.,${H / 2}.)-offset)/projection.z;
++ float v=s.y*.573576+z*.819152,h=z*.573576-s.y*.819152;
++ vec3 p=vec3(projection.x*s.x-projection.y*v,projection.y*s.x+projection.x*v,h);
++ vec3 up=vec3(-projection.y*.819152,projection.x*.819152,.573576);
++ float reach=clamp((10.-(p.z-center.z))/.573576,0.,18.);
++ float start=bayer[(q.x&3)+4*(q.y&3)]/16.,total=0.;
++ if(haze.x>0.)for(int i=0;i<14;i++){
++  vec3 w=p+up*reach*(float(i)+start)/14.;
++  float level=1.-(w.z-center.z+8.)/64.;
++  vec2 spot=(w.xy-center.xy-slant.xy*(w.z-center.z))/${shadowMetres}.+.5;
++  total+=(texture(sunDepth,spot).r+.3/64.<level?0.:1.)*exp(-max(w.z-center.z,0.)*.16);
++ }
++ sum+=sunColor*total*reach/14.*haze.x;
++ for(int i=0;i<lampCount;i++){
++  vec3 d=lamps[i].xyz-p;
++  float t=max(0.,dot(d,up));
++  if(dot(d,up)<-.6)continue;
++  vec3 near=d-up*t;
++  float far=dot(near,near);
++  sum+=hues[i].rgb*lamps[i].w*haze.z*(.75/(1.+far*7.)+.25/(1.+far*.9))*smoothstep(26.,4.,far);
++ }
++ outputColor=vec4(sum,1.);
++}
++`
++export const blur =
++  version +
++  `
++uniform sampler2D source;
++uniform ivec2 way;
++out vec4 outputColor;
++void main(){
++ ivec2 q=ivec2(gl_FragCoord.xy),end=ivec2(${W / 4 - 1},${H / 4 - 1});
++ vec3 sum=vec3(0.);float weight=0.;
++ for(int i=-5;i<6;i++){
++  float w=exp(-float(i*i)/9.);
++  sum+=texelFetch(source,clamp(q+way*i,ivec2(0),end),0).rgb*w;weight+=w;
++ }
++ outputColor=vec4(sum/weight,1.);
++}
++`
++// 画素の絵を拡大した後に、にじみと光の帯だけを画面の解像度で滑らかに重ねる。
++export const bloom =
++  version +
++  `
++uniform sampler2D aura;
++uniform vec4 view;
++uniform float mood;
++out vec4 outputColor;
++float grain(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
++void main(){
++ vec2 uv=(gl_FragCoord.xy-view.xy)/view.zw,size=vec2(${W / 4}.,${H / 4}.);
++ vec2 p=uv*size-.5,f=fract(p),a=f*f,b=a*f;
++ p-=f;
++ vec2 w0=(1.-3.*f+3.*a-b)/6.,w1=(4.-6.*a+3.*b)/6.,w3=b/6.,w2=1.-w0-w1-w3;
++ vec2 g0=w0+w1,g1=w2+w3,h0=(p-.5+w1/g0)/size,h1=(p+1.5+w3/g1)/size;
++ vec3 c=(texture(aura,h0).rgb*g0.x+texture(aura,vec2(h1.x,h0.y)).rgb*g1.x)*g0.y
++  +(texture(aura,vec2(h0.x,h1.y)).rgb*g0.x+texture(aura,h1).rgb*g1.x)*g1.y;
++ vec2 from=uv-.5;
++ c*=mood*(1.-.58*smoothstep(.34,.78,length(from*vec2(1.,.92))));
++ outputColor=vec4(max(c+(grain(gl_FragCoord.xy)-.5)/255.,0.),1.);
++}
++`
+ // 仕上げ。色数を落として隣の段と市松に混ぜ、体の傷みと幻を画面に重ねる。
+ export const finish =
+   version +
+   `
+ uniform sampler2D picture;
++uniform sampler2D trimmed;
++uniform float soft;
+ uniform sampler2D previous;
+ uniform vec4 mood;
+ uniform vec4 pulse;
+@@ -531,7 +918,7 @@ void main(){
+   float wave=sin(uv.y*31.+pulse.w*1.7)*sin(uv.y*7.-pulse.w);
+   look.x=clamp(look.x+int(wave*mood.w*5.*smoothstep(.12,.5,length(from))),0,${W - 1});
+  }
+- vec3 c=texelFetch(picture,look,0).rgb;
++ vec3 c=soft>0.?texelFetch(trimmed,look,0).rgb:texelFetch(picture,look,0).rgb;
+  float grey=dot(c,vec3(.3,.55,.15));
+  c=mix(vec3(grey),c,mood.y);
+  c=pow(max(c,0.),vec3(1.04,1.05,1.02))*mood.x;
+@@ -542,9 +929,11 @@ void main(){
+  c=mix(c,vec3(.5,.62,.8)*grey*.55,pulse.y*smoothstep(.22,.7,length(from)+.12*grain(floor(gl_FragCoord.xy/3.))));
+  // 網点とざらつきは地面に留め、歩いても画面の上を流さない。
+  ivec2 spot=(at+origin)&255;
+- c+=(grain(vec2(spot)+floor(pulse.w*12.)*pulse.z)-.5)*.018;
++ c+=(grain(vec2(spot)+floor(pulse.w*12.)*pulse.z)-.5)*(soft>0.?.004:.018);
+  ivec2 q=spot&3;
+- c=floor(max(c,0.)*40.+bayer[q.x+4*q.y]/16.)/40.;
++ // 暗い所の段を細かくし、闇に市松の粒を浮かせない。
++ if(soft>0.){c=floor(sqrt(max(c,0.))*60.+bayer[q.x+4*q.y]/16.)/60.;c*=c;}
++ else c=floor(max(c,0.)*40.+bayer[q.x+4*q.y]/16.)/40.;
+  // 倍率を変える間だけ、前の画面を市松に溶かす。
+  if(blend>0.&&bayer[q.x+4*q.y]/16.<blend)c=texelFetch(previous,at,0).rgb;
+  outputColor=vec4(c,1.);
+diff --git a/src/view/stack/alley.ts b/src/view/stack/alley.ts
+new file mode 100644
+index 0000000..17ce738
+--- /dev/null
++++ b/src/view/stack/alley.ts
+@@ -0,0 +1,503 @@
++import { bake, cell, type Block, type Form, type Growth } from './bake.ts'
++import { chance } from './grain.ts'
++import { house, peak, type House } from './house.ts'
++import {
++  barrel,
++  boulder,
++  brazier,
++  cart,
++  crate,
++  gibbet,
++  joist,
++  lamppost,
++  cathedral,
++  nave,
++  chain,
++  heap,
++  pikes,
++  railing,
++  wheel,
++  paving,
++  pennant,
++  rampart,
++  ribcage,
++  saint,
++  tomb,
++  tree,
++  type Lot,
++} from './scenery.ts'
++import { begin, finish } from './shapes.ts'
++import { steps, tone } from './tones.ts'
++
++// ローデンの都の路地。x は通りの向き、y は手前。中央を原点に置く。
++type Spot = readonly [x: number, y: number, turn?: number, look?: number, size?: number, z?: number]
++type Piece = { name: string; make: () => Block; spots: Spot[] }
++
++const wrap =
++  (shape: (x: number, y: number, z: number) => void): Form =>
++  (x, y, z) => {
++    begin()
++    shape(x, y, z)
++    finish(x, y, z)
++  }
++const home = (h: House) => {
++  const w = h.long + 0.6,
++    d = h.deep + 0.6,
++    out = h.jetty * (h.floors - 1),
++    lean = Math.abs(h.lean ?? 0) * peak(h)
++  return bake(
++    [-w - lean, -d, -0.1],
++    [w + lean, d + out, peak(h) + (h.chimney ? 1.6 : 0.5)],
++    wrap((x, y, z) => house(h, x, y, z)),
++    {
++      ...h.growth,
++      shelter: (x, y, z) =>
++        z < h.floors * h.tall &&
++        Math.abs(x + (h.lean ?? 0) * z) < h.long - 0.16 &&
++        y > 0.16 - h.deep &&
++        y < h.deep - 0.16 + h.jetty * Math.floor(Math.max(0, z) / h.tall) &&
++        !h.ruin?.some(([a, b, c, r]) => Math.hypot(x - a, y - b, z - c) < r + 1.2),
++    },
++  )
++}
++export const homes = {
++  // 灯りの残る薬屋
++  physic: {
++    long: 3.8,
++    deep: 2.9,
++    floors: 2,
++    tall: 2.75,
++    jetty: 0.45,
++    pitch: 1.06,
++    sag: 0.35,
++    seed: 1.3,
++    chimney: true,
++    dormer: -1.2,
++    openings: [
++      { side: 0, u: 0.6, z: 0.1, w: 1.05, h: 2.05, fit: 'door' },
++      { side: 0, u: -1.9, z: 1, w: 1.1, h: 0.95, fit: 'lit' },
++      { side: 0, u: -2.1, z: 3.65, w: 0.95, h: 1.1, fit: 'lit' },
++      { side: 0, u: 1.6, z: 3.65, w: 0.95, h: 1.1, fit: 'dim' },
++      { side: 1, u: 0, z: 3.6, w: 0.9, h: 1.1, fit: 'dim' },
++      { side: 1, u: -0.9, z: 1, w: 0.8, h: 0.9, fit: 'dim' },
++      { side: 3, u: 0, z: 3.6, w: 0.9, h: 1.1, fit: 'lit' },
++      { side: 2, u: 0.5, z: 0.1, w: 1, h: 2, fit: 'door' },
++      { side: 2, u: -1.6, z: 3.6, w: 0.9, h: 1.1, fit: 'dim' },
++    ],
++    growth: { ivy: 0.17, moss: 0.5, seed: 1 },
++  },
++  // 傾いた三階建て。戸に赤い印がある
++  marked: {
++    long: 2.5,
++    deep: 3.1,
++    floors: 3,
++    tall: 2.6,
++    jetty: 0.5,
++    pitch: 1.17,
++    sag: 0.15,
++    lean: 0.035,
++    seed: 4.7,
++    chimney: true,
++    openings: [
++      { side: 0, u: -0.9, z: 0.1, w: 1, h: 2, fit: 'marked' },
++      { side: 0, u: 1.1, z: 0.95, w: 0.9, h: 0.9, fit: 'boarded' },
++      { side: 0, u: -0.75, z: 3.45, w: 0.85, h: 1.05, fit: 'boarded' },
++      { side: 0, u: 1.05, z: 3.45, w: 0.85, h: 1.05, fit: 'dim' },
++      { side: 0, u: 0.1, z: 6.05, w: 0.85, h: 1.05, fit: 'boarded' },
++      { side: 1, u: 0.2, z: 3.45, w: 0.9, h: 1.1, fit: 'boarded' },
++      { side: 1, u: -0.4, z: 6, w: 0.8, h: 1, fit: 'dim' },
++      { side: 2, u: 0, z: 3.4, w: 0.9, h: 1.1, fit: 'boarded' },
++    ],
++    ruin: [[2, 1.2, 9.6, 2]],
++    growth: { ivy: 0.11, moss: 0.35, seed: 2 },
++  },
++  // 通りに長く面した商家
++  merchant: {
++    long: 4.2,
++    deep: 3,
++    floors: 2,
++    tall: 2.9,
++    jetty: 0.4,
++    pitch: 1.09,
++    sag: 0.5,
++    seed: 9.1,
++    dormer: 1.6,
++    openings: [
++      { side: 0, u: -2.3, z: 0.95, w: 1, h: 1, fit: 'boarded' },
++      { side: 0, u: -0.3, z: 0.1, w: 1.1, h: 2, fit: 'door' },
++      { side: 0, u: 2.2, z: 0.95, w: 1.2, h: 1, fit: 'lit' },
++      { side: 0, u: -2.2, z: 3.7, w: 0.9, h: 1.1, fit: 'dim' },
++      { side: 0, u: 0.4, z: 3.7, w: 0.9, h: 1.1, fit: 'boarded' },
++      { side: 0, u: 2.8, z: 3.7, w: 0.9, h: 1.1, fit: 'lit' },
++      { side: 1, u: 0, z: 3.7, w: 0.9, h: 1.1, fit: 'dim' },
++      { side: 3, u: 0.4, z: 3.7, w: 0.9, h: 1.1, fit: 'dim' },
++      { side: 2, u: 0, z: 3.7, w: 0.9, h: 1.1, fit: 'dim' },
++    ],
++    growth: { ivy: 0.15, moss: 0.55, russet: true, seed: 3 },
++  },
++  // 通りの手前で崩れた家
++  fallen: {
++    long: 4.1,
++    deep: 3.2,
++    floors: 2,
++    tall: 2.7,
++    jetty: 0,
++    pitch: 0.99,
++    sag: 0.2,
++    seed: 6.2,
++    openings: [
++      { side: 2, u: 0.8, z: 0.1, w: 1.1, h: 2, fit: 'passage' },
++      { side: 1, u: -0.8, z: 0.9, w: 0.9, h: 1, fit: 'boarded' },
++      { side: 0, u: -1.6, z: 0.9, w: 0.9, h: 1, fit: 'dim' },
++      { side: 3, u: 0.6, z: 0.9, w: 0.9, h: 1, fit: 'dim' },
++    ],
++    ruin: [
++      [-1.2, -1.4, 5.6, 4.3],
++      [3, 1.5, 5.8, 3.7],
++      [-4, -2.6, 2.6, 1.8],
++    ],
++    growth: { ivy: 0.25, moss: 0.7, seed: 4 },
++  },
++  shed: {
++    long: 3.2,
++    deep: 2.4,
++    floors: 1,
++    tall: 2.5,
++    jetty: 0,
++    pitch: 0.99,
++    sag: 0.5,
++    seed: 13,
++    openings: [
++      { side: 1, u: 0, z: 0.9, w: 0.8, h: 0.9, fit: 'dim' },
++      { side: 2, u: 0.6, z: 0.1, w: 1, h: 1.9, fit: 'door' },
++      { side: 0, u: -1, z: 0.9, w: 0.9, h: 0.9, fit: 'boarded' },
++    ],
++    ruin: [[2.4, 1.6, 4, 1.4]],
++    growth: { ivy: 0.22, moss: 0.75, seed: 5 },
++  },
++} satisfies Record<string, House>
++
++// 建物の位置と、当たり判定に使う外形。cut は手前にあるとき低く切る高さ。
++export type Site = Lot & { tall: number }
++export const places: {
++  name: keyof typeof homes
++  x: number
++  y: number
++  turn: number
++  look: number
++}[] = [
++  { name: 'physic', x: -8.6, y: -6.4, turn: 0, look: 0 },
++  { name: 'marked', x: 0.9, y: -7.1, turn: -0.05, look: 1 },
++  { name: 'merchant', x: 21.4, y: -7.4, turn: 0.03, look: 1 },
++  { name: 'fallen', x: 1.4, y: 7.4, turn: 0.05, look: 2 },
++  { name: 'shed', x: -16.4, y: 7.6, turn: -0.04, look: 2 },
++  { name: 'merchant', x: 21.5, y: 13.4, turn: Math.PI + 0.08, look: 1 },
++  { name: 'physic', x: -8.4, y: -16, turn: 0.2, look: 2 },
++  { name: 'marked', x: -18.4, y: -8, turn: 1.5, look: 0 },
++  { name: 'merchant', x: 1.6, y: -17.5, turn: -0.12, look: 1 },
++  { name: 'physic', x: 31, y: -8.4, turn: -0.25, look: 0 },
++  { name: 'marked', x: 32.5, y: 9.4, turn: 2.9, look: 2 },
++  { name: 'shed', x: -4.6, y: 16.4, turn: 1.4, look: 0 },
++  { name: 'marked', x: 19.6, y: -17.4, turn: 0.1, look: 2 },
++  { name: 'fallen', x: -25.6, y: 4.6, turn: 1.6, look: 0 },
++]
++export const sites: Site[] = places.map((p) => {
++  const h: House = homes[p.name]
++  const c = Math.abs(Math.cos(p.turn)),
++    s = Math.abs(Math.sin(p.turn))
++  return {
++    x: p.x,
++    y: p.y,
++    w: 2 * (h.long * c + h.deep * s),
++    h: 2 * (h.deep * c + h.long * s),
++    tall: peak(h),
++  }
++})
++// 主人公を隠すと低く切る物。家と聖堂。
++export const masses: Site[] = [...sites, { x: 9.8, y: -5.5, w: 11.4, h: 17, tall: 9 }]
++const spine = [ribcage(20.1, 12.5, 1.1, 0.42, 1), ribcage(21.1, 12.8, 1.2, 0.45, 2.6)] as const
++export const pillars: Spot[] = [
++  [5.6, 4.6],
++  [-4.9, 6.4],
++  [22.6, 5.4],
++]
++const area = { x: -34, y: -25, w: 68, h: 46 } as const
++export const lots: Lot[] = [
++  ...sites,
++  ...pillars.map(([x, y]) => ({ x: x + 0.3, y, w: 2.1, h: 2.4 })),
++  { x: 9.8, y: -6.2, w: 11.4, h: 1.6 },
++  { x: 4.8, y: -10.7, w: 1, h: 8 },
++  { x: 14.8, y: -10.7, w: 1, h: 8 },
++  { x: 4.65, y: -5, w: 1.1, h: 1.8 },
++  { x: 14.95, y: -5, w: 1.1, h: 1.8 },
++]
++// 小物の当たり判定
++export const lumps: Lot[] = [
++  { x: 3, y: -3.4, w: 1.6, h: 1.6 },
++  { x: -6.1, y: -2.95, w: 0.3, h: 0.3 },
++  { x: 6.2, y: -3.2, w: 0.9, h: 0.9 },
++  { x: 13.4, y: -3.2, w: 0.9, h: 0.9 },
++  { x: -1.7, y: 3.1, w: 0.35, h: 0.35 },
++  { x: -8.6, y: 3.3, w: 2.6, h: 1.7 },
++  { x: 16.6, y: -2.8, w: 2, h: 2.2 },
++  { x: 15.2, y: 2.9, w: 0.4, h: 0.4 },
++  { x: 9, y: 3.4, w: 0.5, h: 0.5 },
++  { x: 2, y: 3.2, w: 0.5, h: 0.5 },
++  { x: -14.4, y: 2.6, w: 2, h: 0.5 },
++  { x: -12.4, y: -2.9, w: 2, h: 1 },
++  { x: 6.6, y: 9.6, w: 5, h: 0.4 },
++]
++export const flames = {
++  lantern: { x: -6.1, y: -2.05, z: 2.55 },
++  saint: { x: 3, y: -2.6, z: 1.1 },
++  portal: { x: 9.8, y: -3.9, z: 1.3 },
++  altar: { x: 9.8, y: -12.4, z: 1.5 },
++  brazier: { x: 13.4, y: -3.2, z: 1.6 },
++  second: { x: 6.2, y: -3.2, z: 1.6 },
++} as const
++
++const small =
++  (
++    r: number,
++    h: number,
++    form: (x: number, y: number, z: number) => void,
++    growth: Growth = {},
++    z = -0.1,
++  ) =>
++  () =>
++    bake([-r, -r, z], [r, r, h], wrap(form), { moss: 0.2, ...growth }, 0.08)
++const oak = tree(1),
++  maple = tree(4)
++const rubble: Spot[] = Array.from({ length: 34 }, (_, i) => {
++  const far = i > 25
++  return [
++    far ? 0.4 + chance(i, 3, 1) * 5 : 1.5 + (chance(i, 1, 1) - 0.5) * 11,
++    far ? -3.4 - chance(i, 4, 1) * 0.8 : 4.2 - (chance(i, 2, 1) - 0.6) * 4.4,
++    chance(i, 5, 1) * 6,
++    0,
++    0.5 + 0.9 * chance(i, 6, 1),
++  ]
++})
++export const pieces: Piece[] = [
++  ...(Object.keys(homes) as (keyof typeof homes)[]).map((name) => ({
++    name,
++    make: () => home(homes[name]),
++    spots: places.filter((p) => p.name === name).map((p): Spot => [p.x, p.y, p.turn, p.look]),
++  })),
++  ...spine.map((rib, i) => ({
++    name: 'rib' + i,
++    make: () =>
++      bake(
++        [-1.8, i ? -23.6 : -22.4, -0.2],
++        [3.2, 1.6, 14.2],
++        wrap(rib.form),
++        { ivy: 0.11, moss: 0.35, seed: 6 + i },
++        0.3,
++      ),
++    spots: i ? [pillars[1]!, pillars[2]!] : [pillars[0]!],
++  })),
++  {
++    name: 'cathedral',
++    make: () =>
++      bake([-6, -1.4, -0.1], [6, 2.4, 11.2], wrap(cathedral), { ivy: 0.1, moss: 0.34, seed: 8 }),
++    spots: [[9.8, -5.5]],
++  },
++  {
++    name: 'nave',
++    make: () =>
++      bake([-5.6, -9.4, -0.1], [5.6, -1.1, 8.2], wrap(nave), { ivy: 0.2, moss: 0.42, seed: 12 }),
++    spots: [[9.8, -5.5]],
++  },
++  {
++    name: 'chainA',
++    make: () =>
++      bake([-3.9, -2.6, -0.2], [0.5, 0.5, 5.6], wrap(chain([-3.4, -2.2, 5.2], 0.7)), {}, 0.12),
++    spots: [[9, 3.4]],
++  },
++  {
++    name: 'chainB',
++    make: () =>
++      bake([-0.5, -2.9, -0.2], [3.9, 0.5, 5.4], wrap(chain([3.4, -2.4, 5], 0.6)), {}, 0.12),
++    spots: [[2, 3.2]],
++  },
++  { name: 'wheel', make: small(1.3, 3.6, wheel, { moss: 0.1 }), spots: [[15.2, 2.9]] },
++  { name: 'pikes', make: small(1.5, 3.2, pikes, { moss: 0.1 }), spots: [[-14.4, 2.6, 0.1]] },
++  {
++    name: 'railing',
++    make: () =>
++      bake([-2.6, -0.3, -0.1], [2.6, 0.3, 2.2], wrap(railing), { ivy: 0.12, moss: 0.4 }, 0.1),
++    spots: [
++      [6.6, 9.6],
++      [11.8, 9.8, 0.05],
++    ],
++  },
++  { name: 'heap', make: small(1.5, 1.3, heap, { moss: 0 }), spots: [[16.6, -2.8, 0.2]] },
++  {
++    name: 'paving',
++    make: () => {
++      const w = Math.round(area.w / cell),
++        d = Math.round(area.h / cell)
++      const { form } = paving(area.x, area.y, w, d, cell, lots)
++      return bake([area.x, area.y, -0.34], [area.x + area.w, area.y + area.h, 0.5], form, {
++        moss: 0.42,
++        grass: 0.32,
++        seed: 0,
++      })
++    },
++    spots: [[0, 0]],
++  },
++  {
++    name: 'wallA',
++    make: () =>
++      bake([-2.6, -0.6, -0.1], [2.6, 0.6, 2.9], wrap(rampart(2.4, 1)), {
++        ivy: 0.21,
++        moss: 0.6,
++        seed: 9,
++      }),
++    spots: [
++      [-9.6, 9.8, 0.1],
++      [-20.6, 9, -0.1],
++    ],
++  },
++  {
++    name: 'wallB',
++    make: () =>
++      bake([-3, -0.6, -0.1], [3, 0.6, 2.9], wrap(rampart(2.8, 3)), {
++        ivy: 0.24,
++        moss: 0.6,
++        russet: true,
++        seed: 10,
++      }),
++    spots: [
++      [8, 13.6, 0.1],
++      [-13.8, -8.4, 1.4],
++      [-2, 12.6, -0.05],
++    ],
++  },
++  ...[0, 1, 2].map((style) => ({
++    name: 'tomb' + style,
++    make: small(1.6, 1.3, tomb(style), { moss: 0.5, grass: 0.3, seed: style }, -0.2),
++    spots: Array.from({ length: 15 }, (_, i): Spot => [
++      3.4 + (i % 5) * 1.3 + chance(i, 2, 9) * 0.5,
++      11.6 + Math.floor(i / 5) * 1.6 + chance(i, 3, 9) * 0.4,
++      (chance(i, 4, 9) - 0.5) * 0.5,
++    ]).filter((_, i) => i % 3 === style),
++  })),
++  { name: 'saint', make: small(1, 3.3, saint, { ivy: 0.07, moss: 0.4 }), spots: [[3, -3.4]] },
++  {
++    name: 'lamppost',
++    make: () => bake([-0.3, -0.2, -0.1], [0.4, 1.2, 3.3], wrap(lamppost), {}, 0.08),
++    spots: [[-6.1, -2.95]],
++  },
++  {
++    name: 'brazier',
++    make: small(0.6, 1.5, brazier),
++    spots: [
++      [13.4, -3.2],
++      [6.2, -3.2],
++    ],
++  },
++  {
++    name: 'gibbet',
++    make: () => bake([-0.5, -2, -0.1], [0.5, 0.8, 5.2], wrap(gibbet), { moss: 0.3 }, 0.08),
++    spots: [[-1.7, 3.1]],
++  },
++  {
++    name: 'cart',
++    make: () => bake([-2.5, -1.2, -0.1], [1.5, 1.2, 1.7], wrap(cart), { moss: 0.1 }, 0.08),
++    spots: [[-8.6, 3.3, 0.35]],
++  },
++  {
++    name: 'barrel',
++    make: small(0.45, 1.1, barrel),
++    spots: [
++      [-12.7, -3.2],
++      [-11.95, -2.9, 1],
++      [4, 3.9, 2],
++      [14.5, -4, 1],
++      [21.4, -3.6, 0.6],
++    ],
++  },
++  {
++    name: 'crate',
++    make: small(0.5, 0.85, crate),
++    spots: [
++      [-13.1, -2.3, 0.3],
++      [-11.6, -2.1, 1, 0, 0.8],
++      [15.1, -3.2, 0.5],
++      [20.7, -3.2, 0.2],
++    ],
++  },
++  {
++    name: 'pennant',
++    make: () => bake([-0.7, -0.4, -3], [0.7, 0.4, 0.2], wrap(pennant), { moss: 0 }, 0.08),
++    spots: [
++      [1.4, -2.9, 0, 0, 1, 7.1],
++      [4.65, -3.75, 0, 0, 1.2, 6.2],
++      [14.95, -3.75, 0, 0, 1.2, 6.2],
++    ],
++  },
++  {
++    name: 'boulder0',
++    make: small(0.4, 0.5, boulder(0.24, 1)),
++    spots: rubble.filter((_, i) => i % 3 === 0),
++  },
++  {
++    name: 'boulder1',
++    make: small(0.4, 0.5, boulder(0.2, 5)),
++    spots: rubble.filter((_, i) => i % 3 === 1),
++  },
++  {
++    name: 'boulder2',
++    make: small(0.3, 0.4, boulder(0.15, 8)),
++    spots: rubble.filter((_, i) => i % 3 === 2),
++  },
++  {
++    name: 'joist',
++    make: () => bake([-0.2, -0.2, -0.1], [2.2, 0.2, 0.3], wrap(joist(2)), { moss: 0.5 }, 0.08),
++    spots: [
++      [-2.6, 5.2, 0.4],
++      [-1.2, 4.4, -0.3, 0, 1.1],
++      [3.4, 4.6, 2.4],
++      [4.4, 6.2, 1.2, 0, 0.9],
++      [-3.2, 7, -0.9],
++    ],
++  },
++  {
++    name: 'oak',
++    make: () =>
++      bake(
++        [-3, -2.6, -0.2],
++        [3.4, 2.6, 6.4],
++        wrap(oak.form),
++        { ivy: 0.06, moss: 0.4 },
++        0.1,
++        oak.crown(1400, tone.russet),
++      ),
++    spots: [
++      [-15.4, -13.4, 0],
++      [17.4, -13, 2],
++      [18.6, 15, 1],
++      [-21, 13.4, 3.4],
++    ],
++  },
++  {
++    name: 'maple',
++    make: () =>
++      bake(
++        [-3, -2.6, -0.2],
++        [3.4, 2.6, 6.4],
++        wrap(maple.form),
++        { moss: 0.3 },
++        0.1,
++        maple.crown(5200, tone.russet),
++      ),
++    spots: [
++      [-9.4, 7.6, 0.6, 0, 0.92],
++      [9.8, 12.2, 2.6],
++      [23.4, -4.6, 4.2, 0, 0.85],
++      [-22.8, -3.4, 1.4],
++    ],
++  },
++]
++export { steps }
+diff --git a/src/view/stack/bake.ts b/src/view/stack/bake.ts
+new file mode 100644
+index 0000000..5147e61
+--- /dev/null
++++ b/src/view/stack/bake.ts
+@@ -0,0 +1,389 @@
++import { chance, clamp, cloud, grain, step } from './grain.ts'
++import { special, steps, tone } from './tones.ts'
++
++// 建物、地面、木を 1/24 m の断面へ刻み、空でない所だけを小さな塊に分ける。
++export const cell = 1 / 24
++export const side = 32
++export type Brick = {
++  // 模型の中での位置と大きさ（画素）。
++  x: number
++  y: number
++  z: number
++  w: number
++  d: number
++  h: number
++  // 画素ごとに、色の番号と向きの番号を並べる。
++  data: Uint8Array
++}
++export type Block = { bricks: Brick[]; origin: readonly [number, number, number] }
++
++// 形の式の答え。毎回オブジェクトを作らないよう、最も近い面をここへ書く。
++export const hit = { d: 0, tone: 0, shade: 0, soft: 0 }
++// 苔とツタを付けない材。
++export const bare = 1
++export type Form = (x: number, y: number, z: number) => void
++
++export type Growth = {
++  // ツタの多さ（0〜1）、苔の多さ、紅葉させるか、地面の草。
++  ivy?: number
++  moss?: number
++  russet?: boolean
++  grass?: number
++  seed?: number
++  // 部屋の中など、何も生やさない所。
++  shelter?: (x: number, y: number, z: number) => boolean
++}
++// 向きを16×16通りの番号にする。0は「面の向きを使う」。
++export function bearing(x: number, y: number, z: number) {
++  const n = Math.abs(x) + Math.abs(y) + Math.abs(z)
++  if (n < 1e-6) return 0
++  let u = x / n,
++    v = y / n
++  if (z < 0) [u, v] = [(1 - Math.abs(v)) * (u < 0 ? -1 : 1), (1 - Math.abs(u)) * (v < 0 ? -1 : 1)]
++  return Math.max(1, Math.round((u * 0.5 + 0.5) * 15) + 16 * Math.round((v * 0.5 + 0.5) * 15))
++}
++// 空の画素には、いちばん近い中身までの升の数を入れる。光線はその分をまとめて進む。
++function clearance(data: Uint8Array, w: number, d: number, h: number) {
++  const gap = new Uint8Array(w * d * h)
++  for (let i = 0; i < gap.length; i++) gap[i] = data[i * 2] ? 0 : 64
++  const pass = (back: boolean) => {
++    const way = back ? -1 : 1
++    for (let k = back ? h - 1 : 0; back ? k >= 0 : k < h; k += way)
++      for (let j = back ? d - 1 : 0; back ? j >= 0 : j < d; j += way)
++        for (let i = back ? w - 1 : 0; back ? i >= 0 : i < w; i += way) {
++          const at = i + (j + k * d) * w
++          let best = gap[at]!
++          if (!best) continue
++          for (let c = -1; c <= 0; c++)
++            for (let b = -1; b <= (c ? 1 : 0); b++)
++              for (let a = -1; a <= (c || b ? 1 : -1); a++) {
++                const x = i + a * way,
++                  y = j + b * way,
++                  z = k + c * way
++                if (x < 0 || y < 0 || z < 0 || x >= w || y >= d || z >= h) continue
++                const near = gap[x + (y + z * d) * w]! + 1
++                if (near < best) best = near
++              }
++          gap[at] = best
++        }
++  }
++  pass(false)
++  pass(true)
++  for (let i = 0; i < gap.length; i++) if (gap[i]) data[i * 2 + 1] = gap[i]!
++}
++
++export function bake(
++  lo: readonly [number, number, number],
++  hi: readonly [number, number, number],
++  form: Form,
++  growth: Growth = {},
++  // 粗い塊を飛ばすときに見込む、形の式の誤差（m）。
++  slack = 0.14,
++  detail?: (set: (x: number, y: number, z: number, ink: number, way: number) => void) => void,
++): Block {
++  const w = Math.ceil((hi[0] - lo[0]) / cell),
++    d = Math.ceil((hi[1] - lo[1]) / cell),
++    h = Math.ceil((hi[2] - lo[2]) / cell)
++  const layer = w * d,
++    n = layer * h
++  // 0は空。形を刻む間は、色の帯と明るさを別に持つ。
++  const kind = new Uint8Array(n),
++    shade = new Uint8Array(n),
++    plain = new Uint8Array(n)
++  const block = 4,
++    reach = block * cell * 0.87 + slack
++  const X = (i: number) => lo[0] + (i + 0.5) * cell,
++    Y = (j: number) => lo[1] + (j + 0.5) * cell,
++    Z = (k: number) => lo[2] + (k + 0.5) * cell
++  const coarse = 16
++  for (let k1 = 0; k1 < h; k1 += coarse)
++    for (let j1 = 0; j1 < d; j1 += coarse)
++      for (let i1 = 0; i1 < w; i1 += coarse) {
++        form(X(i1 + 7.5), Y(j1 + 7.5), Z(k1 + 7.5))
++        if (hit.d > coarse * cell * 0.87 + slack * 2) continue
++        for (let kk = k1; kk < Math.min(h, k1 + coarse); kk += block)
++          for (let jj = j1; jj < Math.min(d, j1 + coarse); jj += block)
++            for (let ii = i1; ii < Math.min(w, i1 + coarse); ii += block) {
++              form(X(ii + 1.5), Y(jj + 1.5), Z(kk + 1.5))
++              if (hit.d > reach) continue
++              const deep = hit.d < -reach
++              for (let k = kk; k < Math.min(h, kk + block); k++)
++                for (let j = jj; j < Math.min(d, jj + block); j++)
++                  for (let i = ii; i < Math.min(w, ii + block); i++) {
++                    const at = i + j * w + k * layer
++                    if (deep) {
++                      kind[at] = special.cut
++                      continue
++                    }
++                    form(X(i), Y(j), Z(k))
++                    if (hit.d >= 0) continue
++                    kind[at] = hit.d < -0.13 ? special.cut : hit.tone || special.cut
++                    shade[at] = Math.round(clamp(hit.shade) * 255)
++                    plain[at] = hit.soft
++                  }
++            }
++      }
++
++  // 0.17 m の粗い升に埋まり具合をまとめ、広い範囲の暗がりを求める。
++  const cw = Math.ceil(w / block) + 2,
++    cd = Math.ceil(d / block) + 2,
++    ch = Math.ceil(h / block) + 2
++  let fill = new Float32Array(cw * cd * ch)
++  for (let k = 0, i0 = 0; k < h; k++)
++    for (let j = 0; j < d; j++)
++      for (let i = 0; i < w; i++, i0++)
++        if (kind[i0]) fill[1 + (i >> 2) + (1 + (j >> 2)) * cw + (1 + (k >> 2)) * cw * cd]! += 1 / 64
++  // 地面の下は埋まっているとみなす。
++  for (let k = 0; k < ch; k++)
++    if (lo[2] + (k - 0.5) * block * cell < -0.05) fill.fill(1, k * cw * cd, (k + 1) * cw * cd)
++  const spread = (r: number) => {
++    let from = fill
++    for (const [stride, count] of [
++      [1, cw],
++      [cw, cd],
++      [cw * cd, ch],
++    ] as const) {
++      const to = new Float32Array(from.length)
++      for (let i = 0; i < from.length; i++) {
++        const p = Math.floor(i / stride) % count
++        let sum = 0
++        for (let q = -r; q <= r; q++)
++          sum += from[i + clamp(p + q, 0, count - 1) * stride - p * stride]!
++        to[i] = sum / (2 * r + 1)
++      }
++      from = to
++    }
++    return from
++  }
++  const small = spread(1),
++    large = spread(4)
++  const dense = (map: Float32Array, i: number, j: number, k: number) => {
++    // 粗い升の間を滑らかにつなぐ。
++    const x = clamp(i / block + 0.5, 0, cw - 1.001),
++      y = clamp(j / block + 0.5, 0, cd - 1.001),
++      z = clamp(k / block + 0.5, 0, ch - 1.001)
++    const a = Math.floor(x),
++      b = Math.floor(y),
++      c = Math.floor(z)
++    let sum = 0
++    for (let q = 0; q < 8; q++) {
++      const u = q & 1,
++        v = (q >> 1) & 1,
++        t = q >> 2
++      sum +=
++        map[a + u + (b + v) * cw + (c + t) * cw * cd]! *
++        (u ? x - a : 1 - x + a) *
++        (v ? y - b : 1 - y + b) *
++        (t ? z - c : 1 - z + c)
++    }
++    return sum
++  }
++
++  const ink = new Uint8Array(n),
++    way = new Uint8Array(n)
++  const full = (i: number, j: number, k: number) =>
++    k < 0 ? 1 : i < 0 || j < 0 || i >= w || j >= d || k >= h ? 0 : kind[i + j * w + k * layer]
++  const { ivy = 0, moss = 0.5, grass = 0, seed = 0, shelter } = growth
++  type Leaf = [number, number, number, number, number]
++  const leaves: Leaf[] = [],
++    nests = new Set<number>()
++  const band = (base: number, v: number) => base + clamp(Math.floor(v * steps), 0, steps - 1)
++  for (let k = 0, at = 0; k < h; k++)
++    for (let j = 0; j < d; j++)
++      for (let i = 0; i < w; i++, at++) {
++        const own = kind[at]!
++        if (!own) continue
++        ink[at] = own > 240 ? own : own + 1
++        if (
++          full(i - 1, j, k) &&
++          full(i + 1, j, k) &&
++          full(i, j - 1, k) &&
++          full(i, j + 1, k) &&
++          full(i, j, k - 1) &&
++          full(i, j, k + 1) &&
++          full(i - 1, j - 1, k) &&
++          full(i + 1, j - 1, k) &&
++          full(i - 1, j + 1, k) &&
++          full(i + 1, j + 1, k) &&
++          full(i - 1, j, k + 1) &&
++          full(i + 1, j, k + 1) &&
++          full(i, j - 1, k + 1) &&
++          full(i, j + 1, k + 1)
++        ) {
++          ink[at] = special.cut
++          continue
++        }
++        const x = X(i),
++          y = Y(j),
++          z = Z(k)
++        // 向きは刻んだ段からではなく、元の形の式から取る。瓦や石の1枚が1つの面に見える。
++        // 瓦は1枚の幅で平均して屋根を1つの面として照らし、段は色で描く。
++        const e = own === tone.slate ? 0.17 : cell * 0.6
++        form(x + e, y, z)
++        let nx = hit.d
++        form(x - e, y, z)
++        nx -= hit.d
++        form(x, y + e, z)
++        let ny = hit.d
++        form(x, y - e, z)
++        ny -= hit.d
++        form(x, y, z + e)
++        let nz = hit.d
++        form(x, y, z - e)
++        nz -= hit.d
++        const l = Math.hypot(nx, ny, nz)
++        if (l > 1e-5) {
++          nx /= l
++          ny /= l
++          nz /= l
++          way[at] = bearing(nx, ny, nz)
++        }
++        if (own > 240) continue
++        const veil =
++          1 -
++          0.75 * dense(small, i + nx * 5, j + ny * 5, k + nz * 5) -
++          0.85 * dense(large, i + nx * 11, j + ny * 11, k + nz * 11 + 2)
++        let base = own,
++          v = shade[at]! / 255
++        const damp = step(1.5, 0, z + (cloud(x * 1.6, y * 1.6, seed) - 0.5) * 1.8)
++        const soft = !plain[at] && !shelter?.(x, y, z)
++        if (soft) {
++          v -= 0.13 * damp * (nz < 0.6 ? 1 : 0)
++          // 上を向いた面には苔の塊、壁の低い所と軒下にはカビを付ける。
++          const cover =
++            cloud(x * 0.8 + 9, y * 0.8 + 1 + seed, z * 0.8) +
++            (chance(i >> 1, j >> 1, k >> 1) - 0.5) * 0.05
++          if (nz > 0.3 && cover + moss * 0.3 > 0.74) {
++            const gap = own === tone.slate && v < 0.2 ? 0.2 : 0
++            base = tone.moss
++            v = 0.34 - gap + 0.1 * step(0.4, 0.6, chance(i >> 1, j >> 1, 77)) + 0.7 * (cover - 0.5)
++          } else if (nz < 0.5 && cover + moss * 0.2 + damp * 0.16 > 0.78 && base === tone.plaster)
++            base = tone.mould
++        }
++        v *= clamp(veil + 0.3, 0.35, 1)
++        ink[at] = band(base, v)
++        if (soft && ivy > 0) {
++          const dense2 =
++            cloud(x * 0.75 + seed * 3, y * 0.75 + seed, z * 0.55) + ivy - 0.26 * step(0.5, 8.5, z)
++          // 葉は3画素の升に1枚までとし、葉どうしの間に暗い隙間を残す。
++          const odds = clamp((dense2 - 0.71) * 6, 0, 0.92),
++            nest = Math.floor(i / 3) + Math.floor(j / 3) * 4096 + Math.floor(k / 3) * 16777216
++          if (!nests.has(nest) && chance(i, j, k + seed * 977) < 0.3) {
++            nests.add(nest)
++            if (chance(Math.floor(i / 3), Math.floor(j / 3), Math.floor(k / 3) + 77) < odds)
++              leaves.push([i, j, k, at, clamp(veil, 0.45, 1) * (0.62 + 0.3 * odds)])
++          }
++        }
++        if (
++          grass > 0 &&
++          nz > 0.7 &&
++          (own === tone.earth || own === tone.mire || base === tone.moss)
++        ) {
++          const thick = cloud(x * 0.55, y * 0.55, 12 + seed) + grass
++          if (
++            thick > 0.8 &&
++            chance(i, j, 9000 + seed) < (thick - 0.77) * (own === tone.earth ? 0.5 : 0.16)
++          ) {
++            const tall = 2 + Math.floor(chance(i, j, 9001) * 9 * clamp(thick - 0.35)),
++              dry = grain(x * 0.8, y * 0.8, 31) > 0.42
++            const lean = chance(i, j, 9002) * 2 - 1,
++              lie = chance(i, j, 9003) * 2 - 1
++            for (let q = 1; q <= tall; q++) {
++              const e = i + Math.round((lean * q * q) / tall / 3),
++                f = j + Math.round((lie * q * q) / tall / 3)
++              if (e < 0 || f < 0 || e >= w || f >= d || k + q >= h) break
++              const to = e + f * w + (k + q) * layer
++              if (ink[to]) continue
++              ink[to] = band(
++                dry ? tone.hay : tone.moss,
++                (0.16 + (0.5 * q) / tall) * clamp(veil + 0.1, 0.4, 1),
++              )
++              way[to] = bearing(lean * 0.4, 0.3 + lie * 0.3, 0.9)
++            }
++          }
++        }
++      }
++  // 葉は面から1〜2画素浮かせた小さな束で置く。
++  for (const [i, j, k, at, light] of leaves) {
++    const code = way[at]! || 136
++    let u = ((code & 15) / 15) * 2 - 1,
++      v = ((code >> 4) / 15) * 2 - 1
++    const z = 1 - Math.abs(u) - Math.abs(v)
++    if (z < 0) [u, v] = [(1 - Math.abs(v)) * (u < 0 ? -1 : 1), (1 - Math.abs(u)) * (v < 0 ? -1 : 1)]
++    const out = 1 + (chance(i, k, j) < 0.45 ? 1 : 0)
++    const a = i + Math.round(u * 1.6 * out),
++      b = j + Math.round(v * 1.6 * out),
++      c = k + Math.round(Math.max(z, 0) * 1.2 * out)
++    const pick = chance(j, k, i + 5),
++      red = growth.russet && cloud(i * 0.02, j * 0.02, k * 0.02) > 0.5
++    const hue = red ? tone.russet : pick > 0.86 ? tone.moss : tone.ivy
++    const own = bearing(u * 0.8 + pick - 0.5, v * 0.8 + 0.25, Math.max(z, 0) + 0.35)
++    for (const [e, f, g, tint] of [
++      [0, 0, 0, 0],
++      [Math.abs(u) > Math.abs(v) ? 0 : 1, Math.abs(u) > Math.abs(v) ? 1 : 0, 0, -0.04],
++      [0, 0, 1, 0.12],
++      [Math.abs(u) > Math.abs(v) ? 0 : 1, Math.abs(u) > Math.abs(v) ? 1 : 0, 1, 0.08],
++    ] as const) {
++      const p = a + e,
++        q = b + f,
++        r = c + g
++      if (p < 0 || q < 0 || r < 0 || p >= w || q >= d || r >= h) continue
++      const to = p + q * w + r * layer
++      if (kind[to]) continue
++      ink[to] = band(hue, clamp(light * (0.32 + pick * 0.62) + tint))
++      way[to] = own
++    }
++  }
++
++  detail?.((x, y, z, c, turn) => {
++    const i = Math.floor((x - lo[0]) / cell),
++      j = Math.floor((y - lo[1]) / cell),
++      k = Math.floor((z - lo[2]) / cell)
++    if (i < 0 || j < 0 || k < 0 || i >= w || j >= d || k >= h) return
++    const at = i + j * w + k * layer
++    if (kind[at]) return
++    ink[at] = c
++    way[at] = turn
++  })
++
++  const bricks: Brick[] = []
++  for (let k0 = 0; k0 < h; k0 += side)
++    for (let j0 = 0; j0 < d; j0 += side)
++      for (let i0 = 0; i0 < w; i0 += side) {
++        let a0 = w,
++          a1 = -1,
++          b0 = d,
++          b1 = -1,
++          c0 = h,
++          c1 = -1,
++          skin = false
++        for (let k = k0; k < Math.min(h, k0 + side); k++)
++          for (let j = j0; j < Math.min(d, j0 + side); j++)
++            for (let i = i0; i < Math.min(w, i0 + side); i++) {
++              const c = ink[i + j * w + k * layer]!
++              if (!c) continue
++              if (c !== special.cut) skin = true
++              if (i < a0) a0 = i
++              if (i > a1) a1 = i
++              if (j < b0) b0 = j
++              if (j > b1) b1 = j
++              if (k < c0) c0 = k
++              if (k > c1) c1 = k
++            }
++        if (!skin) continue
++        const W = a1 - a0 + 1,
++          D = b1 - b0 + 1,
++          H = c1 - c0 + 1
++        const data = new Uint8Array(W * D * H * 2)
++        for (let k = 0, o = 0; k < H; k++)
++          for (let j = 0; j < D; j++)
++            for (let i = 0; i < W; i++) {
++              const at = a0 + i + (b0 + j) * w + (c0 + k) * layer
++              data[o++] = ink[at]!
++              data[o++] = way[at]!
++            }
++        clearance(data, W, D, H)
++        bricks.push({ x: a0, y: b0, z: c0, w: W, d: D, h: H, data })
++      }
++  return { bricks, origin: lo }
++}
+diff --git a/src/view/stack/grain.ts b/src/view/stack/grain.ts
+new file mode 100644
+index 0000000..bad5d5a
+--- /dev/null
++++ b/src/view/stack/grain.ts
+@@ -0,0 +1,35 @@
++// 建物を彫るときの乱数とむら。同じ位置では必ず同じ値になる。
++export function chance(a: number, b: number, c: number) {
++  let h = Math.imul(a, 73856093) ^ Math.imul(b, 19349663) ^ Math.imul(c, 83492791)
++  h = Math.imul(h ^ (h >>> 13), 1274126177)
++  h = Math.imul(h ^ (h >>> 16), -2048144777)
++  return ((h ^ (h >>> 13)) & 0xffffff) / 16777216
++}
++const ease = (t: number) => t * t * (3 - 2 * t)
++export function grain(x: number, y: number, z: number) {
++  const i = Math.floor(x),
++    j = Math.floor(y),
++    k = Math.floor(z)
++  const a = ease(x - i),
++    b = ease(y - j),
++    c = ease(z - k)
++  const p = chance(i, j, k),
++    q = chance(i + 1, j, k),
++    r = chance(i, j + 1, k),
++    s = chance(i + 1, j + 1, k)
++  const t = chance(i, j, k + 1),
++    u = chance(i + 1, j, k + 1),
++    v = chance(i, j + 1, k + 1),
++    w = chance(i + 1, j + 1, k + 1)
++  const low = p + (q - p) * a + (r - p + (p - q - r + s) * a) * b
++  const top = t + (u - t) * a + (v - t + (t - u - v + w) * a) * b
++  return low + (top - low) * c
++}
++// 大小のむらを重ねる。平均は0.5。
++export const cloud = (x: number, y: number, z: number) =>
++  grain(x, y, z) * 0.6 +
++  grain(x * 2.03 + 7, y * 2.03 + 3, z * 2.03 + 1) * 0.27 +
++  grain(x * 4.1 + 1, y * 4.1 + 9, z * 4.1 + 4) * 0.13
++export const fract = (v: number) => v - Math.floor(v)
++export const clamp = (v: number, a = 0, b = 1) => (v < a ? a : v > b ? b : v)
++export const step = (a: number, b: number, v: number) => ease(clamp((v - a) / (b - a)))
+diff --git a/src/view/stack/house.ts b/src/view/stack/house.ts
+new file mode 100644
+index 0000000..6bad1d5
+--- /dev/null
++++ b/src/view/stack/house.ts
+@@ -0,0 +1,429 @@
++import type { Growth } from './bake.ts'
++import { chance, clamp, cloud, fract } from './grain.ts'
++import { box, course, masonry, put, stuff, tube } from './shapes.ts'
++
++// 開口。side は 0が正面、1が左、2が裏、3が右。
++export type Opening = {
++  side: 0 | 1 | 2 | 3
++  u: number
++  z: number
++  w: number
++  h: number
++  fit: 'passage' | 'lit' | 'dim' | 'boarded' | 'door' | 'marked'
++}
++export type House = {
++  // 棟は x の向き。正面は手前（y の大きい側）。長さはどれも m。
++  long: number
++  deep: number
++  floors: number
++  tall: number
++  // 階ごとの張り出し、屋根の勾配（ラジアン）、棟のたわみ、傾き。
++  jetty: number
++  pitch: number
++  sag: number
++  lean?: number
++  seed: number
++  chimney?: boolean
++  dormer?: number
++  openings: Opening[]
++  // 崩れた所の中心と半径。
++  ruin?: readonly (readonly [number, number, number, number])[]
++  growth: Growth
++}
++export const peak = (h: House) =>
++  h.floors * h.tall + (h.deep + (h.jetty * (h.floors - 1)) / 2) * Math.tan(h.pitch)
++
++// 木組みと漆喰の家。1階は石積み、上の階は張り出し、屋根は一枚ずつ葺く。
++export function house(h: House, wx: number, wy: number, z: number) {
++  const x = wx + (h.lean ?? 0) * z + 0.05 * Math.sin(z * 0.8 + h.seed),
++    y = -wy + 0.04 * Math.sin(z * 0.9 + h.seed * 2)
++  const top = h.floors * h.tall,
++    over = h.jetty * (h.floors - 1)
++  let lost = 1e9
++  if (h.ruin?.length) {
++    const rough = (cloud(x * 1.7 + h.seed, y * 1.7, z * 1.7) - 0.5) * 1.5
++    for (const [a, b, c, r] of h.ruin)
++      lost = Math.min(lost, Math.hypot(x - a, y + b, z - c) - r - rough)
++  }
++  const keep = (d: number) => Math.max(d, -lost)
++  const sa = Math.sin(h.pitch),
++    ca = Math.cos(h.pitch)
++  const dip = h.sag * (1 - clamp(Math.abs(x) / h.long) ** 2)
++  for (let i = 0; i < h.floors; i++) {
++    const out = h.jetty * i,
++      z0 = i * h.tall
++    const cx = x,
++      cy = y + out * 0.5,
++      cz = z - z0 - h.tall * 0.5
++    const bx = h.long,
++      by = h.deep + out * 0.5,
++      bz = h.tall * 0.5
++    const o = box(cx, cy, cz, bx, by, bz)
++    if (o > 0.6) continue
++    const inside = box(cx, cy, cz, bx - 0.24, by - 0.24, bz + 0.2)
++    const across = Math.abs(cx) - bx > Math.abs(cy) - by
++    const side = across ? (cx < 0 ? 1 : 3) : cy < 0 ? 0 : 2,
++      u = across ? cy : cx,
++      half = across ? by : bx
++    let hole = 1e9
++    for (const w of h.openings) {
++      if (w.side !== side || w.z < z0 - 0.01 || w.z >= z0 + h.tall) continue
++      const du = u - w.u,
++        dz = z - w.z - w.h * 0.5
++      const q = Math.max(Math.abs(du) - w.w * 0.5, Math.abs(dz) - w.h * 0.5)
++      hole = Math.min(hole, q)
++      if (q > 0.3) continue
++      const upright = Math.abs(du) > w.w * 0.5 - 0.02
++      put(
++        keep(Math.max(Math.abs(q) - 0.075, o - 0.09, -o - 0.2)),
++        stuff.timber,
++        upright ? dz : du,
++        upright ? du : dz,
++        h.seed,
++      )
++      if (w.fit === 'lit' || w.fit === 'dim')
++        put(
++          keep(Math.max(q, Math.abs(o + 0.12) - 0.04)),
++          w.fit === 'lit' ? stuff.pane : stuff.glass,
++          du,
++          dz,
++          w.u,
++        )
++      else if (w.fit === 'boarded') {
++        put(Math.max(q, Math.abs(o + 0.16) - 0.04), stuff.dark)
++        const r = du * 0.24 + dz,
++          n = Math.floor(r / 0.3)
++        put(
++          keep(
++            Math.max(
++              Math.abs(du) - w.w * 0.62,
++              Math.abs(dz) - w.h * 0.5,
++              Math.abs(fract(r / 0.3) - 0.5) * 0.3 - 0.115,
++              Math.abs(o - 0.11) - 0.035,
++            ),
++          ),
++          stuff.plank,
++          du,
++          r,
++          chance(n, h.seed, 8),
++        )
++      } else if (w.fit !== 'passage') {
++        const n = Math.floor(du / 0.21)
++        put(
++          keep(Math.max(q, Math.abs(o + 0.1) - 0.05) + (fract(du / 0.21) < 0.13 ? 0.03 : 0)),
++          stuff.door,
++          dz,
++          du,
++          chance(n, h.seed, 5),
++        )
++        put(
++          keep(
++            Math.max(
++              q + 0.05,
++              Math.abs(o + 0.04) - 0.025,
++              Math.min(Math.abs(dz - 0.6), Math.abs(dz + 0.6)) - 0.05,
++            ),
++          ),
++          stuff.iron,
++        )
++        // 疫病の家に塗る赤い印。
++        if (w.fit === 'marked')
++          put(
++            keep(
++              Math.max(
++                Math.abs(o + 0.045) - 0.03,
++                Math.abs(dz - 0.15) - 0.44,
++                Math.abs(Math.abs(du) - Math.abs(dz - 0.15) * 0.8) - 0.055,
++              ),
++            ),
++            stuff.gore,
++          )
++      }
++    }
++    const rise = z - z0
++    const stone = i === 0
++    let wall = Math.max(o, -inside),
++      mat: number = stuff.plaster,
++      p = u,
++      q = z,
++      id = h.seed + side
++    if (stone) {
++      wall += masonry(u + side * 3.3, z, 0.36, 0.62, h.seed + side)
++      mat = stuff.stone
++      id = course.id
++    } else {
++      wall += (cloud(x * 3, y * 3, z * 3) - 0.5) * 0.04
++      // 漆喰が落ちて、下地の土と小枝が見える。
++      if (o < 0.05 && cloud(u * 0.9, rise * 0.9, h.seed * 3 + side) > 0.63) {
++        wall += 0.06
++        mat = stuff.rubble
++        id = fract(rise / 0.13) < 0.35 ? 0.9 : 0.1
++      }
++    }
++    put(keep(Math.max(wall, -hole)), mat, p, q, id)
++    if (!stone) {
++      // 木組み。柱、横木、筋交い。
++      const span = 1.3,
++        c = Math.floor((u + half) / span),
++        w = fract((u + half) / span) * span
++      const post = Math.min(
++        Math.min(w, span - w) - 0.085,
++        Math.abs(Math.abs(u) - half + 0.09) - 0.1,
++      )
++      const rail = Math.min(
++        Math.abs(rise - 0.12) - 0.13,
++        Math.abs(rise - h.tall + 0.1) - 0.11,
++        Math.abs(rise - 1.05) - 0.065,
++      )
++      const k = c & 1 ? w : span - w
++      let brace = 1e9
++      if (chance(c, i, h.seed * 9 + side) > 0.35 && rise > 1.05)
++        brace = Math.abs(k * 0.78 - (rise - 1.05) * 0.62) - 0.065
++      if (chance(c, i, h.seed * 5 + side) > 0.55 && rise < 1.05)
++        brace = Math.min(brace, Math.abs(k * 0.65 - (rise - 0.2) * 0.76) - 0.06)
++      const frame = Math.min(post, rail, brace)
++      put(
++        keep(Math.max(o - 0.08, frame, -(o + 0.2), -hole, -inside)),
++        stuff.timber,
++        frame === rail ? u : rise,
++        frame === rail ? rise : u,
++        h.seed + c * 0.3,
++      )
++      // 張り出しを受ける梁の端。
++      if (side === 0 && h.jetty > 0 && rise < 0.3)
++        put(
++          keep(
++            Math.max(
++              Math.abs(fract(u / 0.65) - 0.5) * 0.65 - 0.09,
++              Math.abs(rise + 0.02) - 0.1,
++              Math.abs(o - 0.05) - 0.12,
++            ),
++          ),
++          stuff.timber,
++          o,
++          u,
++          2,
++        )
++    }
++  }
++  // 床板
++  for (let i = 0; i < h.floors; i++) {
++    const out = h.jetty * i,
++      d = box(
++        x,
++        y + out * 0.5,
++        z - i * h.tall - (i ? -0.06 : 0.03),
++        h.long - 0.1,
++        h.deep + out * 0.5 - 0.1,
++        0.1,
++      )
++    if (d < 0.3)
++      put(
++        keep(d + (fract(y / 0.28) < 0.14 ? 0.03 : 0)),
++        stuff.plank,
++        x,
++        y,
++        chance(Math.floor(y / 0.28), i, 9),
++      )
++  }
++  // 屋根
++  const cy = y + over * 0.5
++  const roof = (
++    along: number,
++    slope: number,
++    height: number,
++    ends: number,
++    eaves: number,
++    seed: number,
++    flip: number,
++  ) => {
++    // height は葺き面からの高さ、slope は棟からの距離。
++    // 下端の丸い瓦を、段ごとに半枚ずらして葺く。
++    const lap = 0.34,
++      row = Math.floor(slope / lap),
++      f = fract(slope / lap)
++    const k = along / 0.38 + row * 0.5,
++      c = Math.floor(k),
++      e = fract(k)
++    const id = chance(c, row * 2 + flip, seed * 3),
++      hole = cloud(along * 0.5, slope * 0.5 + flip * 9, seed) + (id - 0.5) * 0.06
++    const gone = hole > 0.665,
++      tip = 0.84 - 0.4 * Math.abs(e * 2 - 1) ** 2.8
++    const edge = Math.max(ends, eaves)
++    const lift = gone
++      ? -0.12
++      : f > tip
++        ? 0
++        : 0.02 + 0.03 * f + (hole > 0.63 ? (id - 0.3) * 0.08 : 0)
++    put(
++      keep(Math.max(height - lift - 0.04, -(height + 0.14), edge)),
++      gone ? stuff.plank : stuff.slate,
++      gone ? along : e,
++      gone ? slope : f / tip,
++      gone
++        ? chance(row, 4, seed)
++        : f > tip
++          ? -1
++          : clamp(0.5 + (id - 0.5) * 0.5 + (cloud(along * 0.4, slope * 0.4, seed + 3) - 0.5) * 1.2),
++    )
++  }
++  const eave = h.deep + over * 0.5 + 0.3
++  const zr = top + (eave - 0.3) * Math.tan(h.pitch) - dip
++  const ay = Math.abs(cy),
++    height = ay * sa + (z - zr) * ca,
++    slope = ay * ca - (z - zr) * sa
++  const ends = Math.abs(x) - (h.long + 0.34)
++  if (height < 1.2 && z > top - 1.4) {
++    roof(x, slope, height, ends, ay - eave, h.seed, cy < 0 ? 1 : 0)
++    // 妻の壁と木組み
++    const gable = Math.max(
++      Math.abs(x) - h.long,
++      height + 0.12,
++      top - 0.02 - z,
++      h.long - 0.22 - Math.abs(x),
++    )
++    const beam = Math.min(
++      Math.abs(fract(cy / 1.1 + 0.5) - 0.5) * 1.1 - 0.085,
++      Math.abs(z - top - 1.15) - 0.08,
++      Math.abs(height + 0.24) - 0.12,
++    )
++    put(keep(gable), stuff.plaster, cy, z, h.seed + 6)
++    if (beam < 0) put(keep(gable - 0.08), stuff.timber, z, cy, h.seed)
++    // 垂木は崩れた縁より少し先まで残す。
++    const n = Math.floor(x / 0.75)
++    let rafter = Math.max(
++      Math.abs(fract(x / 0.75) - 0.5) * 0.75 - 0.07,
++      Math.abs(height + 0.26) - 0.1,
++      Math.abs(x) - h.long,
++      ay - eave + 0.1,
++    )
++    if (lost < 1e8) rafter = Math.max(rafter, -(lost + 0.9 + chance(n, 1, h.seed) * 1.5))
++    put(rafter, stuff.timber, slope, x, n)
++    put(
++      keep(Math.max(Math.abs(height + 0.01) - 0.11, Math.abs(ends + 0.06) - 0.07, ay - eave)),
++      stuff.timber,
++      slope,
++      x,
++      7,
++    )
++    put(
++      keep(
++        Math.max(Math.hypot(cy, z - zr - 0.03) - 0.13 + (fract(x / 0.4) < 0.14 ? 0.04 : 0), ends),
++      ),
++      stuff.slate,
++      x,
++      0.9,
++      chance(Math.floor(x / 0.4), h.seed, 2),
++    )
++  }
++  if (h.dormer !== undefined) {
++    // 屋根窓。正面の屋根から小さな切妻を出す。
++    const dx = x - h.dormer,
++      front = -(eave - 1.0),
++      base = top + 0.75
++    const w = 0.68,
++      tall = 1.0
++    const o = box(dx, cy - front - 1.2, z - base - tall / 2, w, 1.2, tall / 2)
++    if (o < 0.8) {
++      put(keep(o), stuff.plaster, dx, z, h.seed + 3)
++      const face = cy - front
++      const pane = Math.max(Math.abs(dx) - 0.33, Math.abs(z - base - 0.52) - 0.36)
++      if (Math.abs(face) < 0.2) {
++        put(keep(Math.max(Math.abs(face + 0.02) - 0.05, pane)), stuff.glass, dx, z - base, 2)
++        put(
++          keep(Math.max(Math.abs(face + 0.02) - 0.09, Math.abs(pane) - 0.07)),
++          stuff.timber,
++          z,
++          dx,
++          1,
++        )
++        put(
++          keep(Math.max(Math.abs(face) - 0.08, Math.abs(Math.abs(dx) - w) - 0.08, z - base - tall)),
++          stuff.timber,
++          z,
++          dx,
++          4,
++        )
++      }
++    }
++    const rz = base + tall + 0.62,
++      a = Math.abs(dx)
++    const hh = a * 0.68 + (z - rz) * 0.73
++    if (Math.abs(hh) < 0.5 && cy > front - 0.5)
++      roof(
++        cy,
++        a * 0.73 - (z - rz) * 0.68,
++        hh,
++        front - 0.22 - cy,
++        Math.max(a - 0.92, cy - front - 2.6),
++        h.seed + 5,
++        dx < 0 ? 1 : 0,
++      )
++  }
++  // 1階の家財。手前の家を低く切ったときに見える。
++  if (h.floors > 1 && z < h.tall - 0.3) {
++    const tx = x + 1,
++      ty = y - 0.3
++    put(keep(box(tx, ty, z - 0.74, 0.9, 0.48, 0.05)), stuff.plank, x, y, 0.5)
++    put(
++      keep(
++        Math.max(
++          Math.abs(Math.abs(tx) - 0.75) - 0.06,
++          Math.abs(Math.abs(ty) - 0.36) - 0.06,
++          Math.abs(z - 0.38) - 0.36,
++        ),
++      ),
++      stuff.timber,
++      z,
++      x,
++      1,
++    )
++    put(keep(box(tx, ty + 0.95, z - 0.45, 0.8, 0.16, 0.05)), stuff.plank, x, y, 0.3)
++    put(keep(tube(tx - 0.3, ty, z - 0.86, 0.06, 0.12)), stuff.wax)
++    const bx = x - h.long + 0.95,
++      by = y - h.deep + 1.3
++    put(keep(box(bx, by, z - 0.35, 0.55, 0.95, 0.2)), stuff.timber, y, x, 2)
++    put(
++      keep(box(bx, by - 0.1, z - 0.58, 0.5, 0.82, 0.1) + (cloud(x * 4, y * 4, z * 4) - 0.5) * 0.1),
++      stuff.linen,
++    )
++    put(keep(box(bx, by + 0.9, z - 0.6, 0.56, 0.06, 0.6)), stuff.plank, z, x, 0.6)
++    const fx = x + h.long - 0.62
++    const hearth = Math.max(
++      box(fx, y - 0.7, z - 1.2, 0.5, 0.85, 1.2),
++      -box(fx - 0.35, y - 0.7, z - 0.55, 0.6, 0.5, 0.5),
++    )
++    if (hearth < 0.4) put(keep(hearth + masonry(y, z, 0.24, 0.4, 3)), stuff.stone, y, z, course.id)
++    put(
++      keep(box(x - 0.6, y - h.deep + 0.45, z - 0.9, 0.8, 0.2, 0.9)),
++      stuff.plank,
++      z,
++      x,
++      chance(Math.floor(z / 0.3), 3, 3),
++    )
++  }
++  if (h.chimney) {
++    const qx = x - h.long * 0.55,
++      qy = cy - 0.9,
++      qz = z - zr - 0.1
++    const c = box(qx, qy, qz, 0.38, 0.38, 1.1)
++    if (c < 0.5) {
++      put(
++        keep(c + masonry(Math.abs(qx) > Math.abs(qy) ? qy : qx, z, 0.2, 0.34, h.seed)),
++        stuff.stone,
++        qx,
++        z,
++        course.id,
++      )
++      put(
++        keep(
++          Math.max(box(qx, qy, qz - 1.1, 0.46, 0.46, 0.09), -box(qx, qy, qz - 1.2, 0.2, 0.2, 0.4)),
++        ),
++        stuff.stone,
++        0,
++        0,
++        0.7,
++      )
++    }
++  }
++}
+diff --git a/src/view/stack/scenery.ts b/src/view/stack/scenery.ts
+new file mode 100644
+index 0000000..9ae8246
+--- /dev/null
++++ b/src/view/stack/scenery.ts
+@@ -0,0 +1,916 @@
++import { bearing, hit } from './bake.ts'
++import { chance, clamp, cloud, fract, grain, step } from './grain.ts'
++import { box, course, egg, masonry, melt, put, rod, stuff, tube } from './shapes.ts'
++import { special, steps, tone } from './tones.ts'
++
++type P = readonly [number, number, number]
++const mix = (a: number, b: number, t: number) => a + (b - a) * t
++const TAU = Math.PI * 2
++
++// 街を覆う巨大な白い柱。手前の地面から通りの上を越えて、奥へ弧を描く。
++export function ribcage(length: number, tall: number, thick: number, thin: number, seed: number) {
++  const n = 26,
++    path: P[] = [],
++    radius: number[] = []
++  for (let i = 0; i <= n; i++) {
++    const t = i / n
++    path.push([
++      Math.sin(t * Math.PI) * 1.5 + 0.5 * Math.sin(t * 5 + seed),
++      -length * (t + 0.1 * Math.sin(t * Math.PI)),
++      -1.2 + (tall + 1.2) * Math.sin(Math.PI * Math.min(1, t * 0.86 + 0.02)) ** 0.72,
++    ])
++    radius.push(mix(thick, thin, t) * (1 + 0.12 * Math.sin(t * 19 + seed)))
++  }
++  const spikes = [
++    [6, 1],
++    [9, -1],
++  ] as const
++  const form = (x: number, y: number, z: number) => {
++    let d = 1e9,
++      at = 0,
++      nx = 0,
++      ny = 0,
++      nz = 0
++    for (let i = 0; i < n; i++) {
++      const a = path[i]!,
++        b = path[i + 1]!
++      const ux = b[0] - a[0],
++        uy = b[1] - a[1],
++        uz = b[2] - a[2],
++        px = x - a[0],
++        py = y - a[1],
++        pz = z - a[2]
++      const h = clamp((px * ux + py * uy + pz * uz) / (ux * ux + uy * uy + uz * uz))
++      const ex = px - ux * h,
++        ey = py - uy * h,
++        ez = pz - uz * h
++      const e = Math.hypot(ex, ey, ez) - mix(radius[i]!, radius[i + 1]!, h)
++      if (e < d) {
++        d = e
++        at = i + h
++        nx = ex
++        ny = ey
++        nz = ez
++      }
++    }
++    if (d > 1) return put(d, stuff.bone)
++    const long = at * 1.1,
++      round = Math.atan2(nx, Math.hypot(ny, nz) * Math.sign(nz - ny || 1))
++    d +=
++      (cloud(long * 1.4, round * 2.2, seed) - 0.5) * 0.26 +
++      0.03 * Math.sin(round * 7 + cloud(x * 0.6, y * 0.6, z * 0.6) * 4)
++    const crack = Math.abs(cloud(long * 0.75, round * 1.2, seed + 5) - 0.5)
++    const split = crack < 0.021
++    // ひびは彫らずに色で描く。1升の穴は影で黒い点の列に見える。
++    let bleed = 9
++    for (const [i, side] of spikes) {
++      const p = path[i]!,
++        r = radius[i]!
++      const tip: P = [p[0] + side * (r + 0.9), p[1] + 0.5, p[2] + r * 0.7 + 0.5],
++        neck: P = [p[0] + side * (r + 0.7), p[1] + 0.4, p[2] + r * 0.7 + 0.38]
++      put(rod(x, y, z, p, tip, 0.1, 0.17), stuff.iron, 0, 0, 0.3)
++      put(rod(x, y, z, neck, tip, 0.34, 0.34), stuff.iron, 0, 0, 0.9)
++      // 傷から下へ血が細く垂れる。
++      const drop = p[2] + r * 0.6 - z
++      if (drop > -0.2 && drop < 2.6 && Math.abs(y - p[1] - drop * 0.5) < r * 1.3)
++        for (const shift of [-0.24, 0.05, 0.3])
++          if (drop < 2.6 - Math.abs(shift) * 5)
++            bleed = Math.min(
++              bleed,
++              Math.abs(x - p[0] - side * r * 0.75 - shift - 0.07 * Math.sin(z * 4 + shift * 20)) +
++                drop * 0.02,
++            )
++    }
++    const wet = crack < 0.036 && z < 3.4 + 2 * Math.sin(seed)
++    put(d * 0.85, wet || bleed < 0.085 ? stuff.vein : stuff.bone, long, crack)
++  }
++  return { form, path, radius }
++}
++
++// 低い石塀。上端は崩れて波打つ。
++export const rampart = (half: number, seed: number) => (x: number, y: number, z: number) => {
++  const top = 1.4 + (cloud(x * 0.7, seed * 4, 0) - 0.5) * 2.4
++  const d = Math.max(box(x, y, z - 0.8, half, 0.24, 1.2), (z - top) * 0.7)
++  if (d < 0.5)
++    put(
++      d + masonry(Math.abs(y) > 0.2 ? x : y, z, 0.25, 0.46, seed + 50),
++      stuff.stone,
++      x,
++      z,
++      course.id,
++    )
++  else put(d, stuff.stone)
++}
++
++export const tomb = (style: number) => (x: number, y: number, z: number) => {
++  const lx = x * 0.98 + z * 0.12 * (style - 1)
++  if (style === 0) {
++    put(rod(lx, y, z, [0, 0, 0], [0, 0, 1], 0.05), stuff.timber, z, x, 1)
++    put(rod(lx, y, z, [-0.3, 0, 0.68], [0.3, 0, 0.75], 0.05), stuff.timber, x, z, 2)
++  } else {
++    const slab =
++      style === 1
++        ? Math.max(
++            box(lx, y, z - 0.45, 0.28, 0.08, 0.6),
++            Math.hypot(lx, Math.max(0, z - 0.68)) - 0.29,
++          )
++        : Math.min(box(lx, y, z - 0.5, 0.08, 0.08, 0.66), box(lx, y, z - 0.78, 0.29, 0.07, 0.08))
++    put(slab + (cloud(x * 4, y * 4, z * 4) - 0.5) * 0.05, stuff.stone, x, z, 0.5)
++  }
++  put(
++    egg(x, y - 0.8, z + 0.05, 0.44, 0.7, 0.22) + (cloud(x * 4, y * 4, z * 4) - 0.5) * 0.09,
++    stuff.earth,
++  )
++}
++
++// 顔を削られた聖人の像。台座に蝋燭を供える。
++export function saint(x: number, y: number, z: number) {
++  const base = Math.min(box(x, y, z - 0.35, 0.82, 0.82, 0.35), box(x, y, z - 0.85, 0.56, 0.56, 0.2))
++  put(base + (cloud(x * 4, y * 4, z * 4) - 0.5) * 0.07, stuff.dressed, x, z, 0.5)
++  const q = z - 1
++  let d =
++    rod(x, y, q, [0, 0, 0.1], [0, -0.02, 1.35], 0.42, 0.24) + 0.035 * Math.sin(Math.atan2(y, x) * 9)
++  d = melt(d, egg(x, y, q - 1.78, 0.17, 0.19, 0.24), 0.1)
++  d = Math.max(d, -egg(x, y - 0.2, q - 1.76, 0.12, 0.12, 0.17))
++  d = melt(d, rod(x, y, q, [-0.25, 0, 1.35], [-0.12, 0.38, 1.05], 0.09), 0.08)
++  d = Math.min(d, rod(x, y, q, [0.25, 0, 1.35], [0.33, 0.25, 1.1], 0.09))
++  put(d, stuff.pallor)
++  for (let i = 0; i < 11; i++) {
++    const a = chance(i, 3, 1) * Math.PI,
++      r = 0.62 + 0.25 * chance(i, 7, 1)
++    const cx = Math.cos(a) * r,
++      cy = Math.sin(a) * r,
++      cz = r > 0.8 ? 0.08 : 0.72,
++      h = 0.06 + 0.1 * chance(i, 5, 1)
++    put(tube(x - cx, y - cy, z - cz - h, 0.055, h), stuff.wax)
++    if (i % 3) put(egg(x - cx, y - cy, z - cz - h * 2 - 0.06, 0.04, 0.04, 0.08), stuff.fire)
++  }
++}
++
++export function lamppost(x: number, y: number, z: number) {
++  put(rod(x, y, z, [0, 0, 0], [0.05, 0, 3.1], 0.09), stuff.timber, z, x, 1)
++  put(rod(x, y, z, [0, -0.05, 3], [0, 0.95, 3.05], 0.065), stuff.timber, y, z, 1)
++  put(rod(x, y, z, [0, 0, 2.4], [0, 0.55, 3], 0.05), stuff.timber, y, z, 1)
++  lantern(x, y - 0.9, z - 2.55)
++}
++export function lantern(x: number, y: number, z: number) {
++  put(tube(x, y, z - 0.22, 0.17, 0.035), stuff.iron)
++  put(tube(x, y, z + 0.2, 0.15, 0.035), stuff.iron)
++  for (let i = 0; i < 4; i++) {
++    const a = i * 1.57 + 0.7,
++      p = Math.cos(a) * 0.14,
++      q = Math.sin(a) * 0.14
++    put(rod(x, y, z, [p, q, -0.2], [p, q, 0.2], 0.028), stuff.iron)
++  }
++  put(tube(x, y, z, 0.1, 0.15), stuff.fire)
++  put(rod(x, y, z, [0, 0, 0.25], [0, 0, 0.42], 0.03), stuff.iron)
++}
++export function brazier(x: number, y: number, z: number) {
++  for (let i = 0; i < 3; i++) {
++    const a = i * 2.09 + 0.4
++    put(
++      rod(
++        x,
++        y,
++        z,
++        [Math.cos(a) * 0.5, Math.sin(a) * 0.5, 0],
++        [Math.cos(a) * 0.12, Math.sin(a) * 0.12, 1],
++        0.04,
++      ),
++      stuff.iron,
++    )
++  }
++  put(
++    Math.max(Math.hypot(x, y, z - 1.2) - 0.38, z - 1.24, 0.3 - Math.hypot(x, y, z - 1.28)),
++    stuff.iron,
++  )
++  put(egg(x, y, z - 1.16, 0.3, 0.3, 0.13) + (grain(x * 9, y * 9, z * 9) - 0.5) * 0.12, stuff.fire)
++}
++
++const bones = (x: number, y: number, z: number) => {
++  put(
++    rod(x, y, z, [0.05, 0, -0.4], [0, 0, 0.1], 0.1, 0.14) + (fract(z / 0.1) < 0.4 ? 0.035 : 0),
++    stuff.bone,
++    z,
++    1,
++  )
++  put(egg(x + 0.08, y - 0.05, z - 0.34, 0.12, 0.13, 0.15), stuff.bone, z, 1)
++  put(rod(x, y, z, [0.05, 0, -0.4], [0.2, 0.2, -0.85], 0.05), stuff.bone, z, 1)
++  put(rod(x, y, z, [0, 0, -0.4], [-0.16, 0.24, -0.9], 0.05), stuff.bone, z, 1)
++  put(rod(x, y, z, [0.1, 0, 0.1], [0.36, 0.1, -0.5], 0.042), stuff.bone, z, 1)
++}
++// 吊り籠を下げた柱と、布を巻かれて吊られた者。
++export function gibbet(x: number, y: number, z: number) {
++  put(rod(x, y, z, [0, 0, 0], [0, 0, 5], 0.13, 0.11), stuff.timber, z, x, 1)
++  put(rod(x, y, z, [0, 0.6, 4.75], [0, -1.7, 4.95], 0.085), stuff.timber, y, z, 1)
++  put(rod(x, y, z, [0, 0, 4.1], [0, -0.8, 4.85], 0.06), stuff.timber, y, z, 1)
++  const cy = y + 1.45,
++    cz = z - 3.1
++  put(rod(x, cy, cz, [0, 0, 0.95], [0, 0, 1.8], 0.03), stuff.iron)
++  const r = Math.hypot(x, cy),
++    a = Math.atan2(cy, x),
++    skin = 0.36 - (cz > 0.5 ? (cz - 0.5) * 0.55 : 0)
++  put(
++    Math.max(
++      Math.abs(r - skin) - 0.032,
++      Math.abs(fract((a * 8) / TAU) - 0.5) * r * 0.785 - 0.032,
++      Math.abs(cz) - 1,
++    ),
++    stuff.iron,
++  )
++  for (const q of [-0.95, -0.2, 0.5])
++    put(Math.max(Math.abs(r - skin) - 0.045, Math.abs(cz - q) - 0.04), stuff.iron)
++  bones(x, cy, cz)
++}
++
++// 包んだ遺体を積んだ荷車。
++export function cart(x: number, y: number, z: number) {
++  const c = Math.cos(0.24),
++    s = Math.sin(0.24),
++    p = x * c + (z - 0.75) * s,
++    q = -x * s + (z - 0.75) * c
++  const bed = Math.max(box(p, y, q, 1.3, 0.66, 0.3), -box(p, y, q - 0.1, 1.2, 0.56, 0.32))
++  const n = Math.floor(p / 0.24)
++  put(bed + (fract(p / 0.24) < 0.14 ? 0.03 : 0), stuff.plank, y, p, chance(n, 2, 2))
++  for (const t of [-1, 1]) {
++    put(rod(p, y, q, [-1.2, 0.45 * t, -0.2], [-2.3, 0.4 * t, -0.25], 0.055), stuff.timber, p, y, 1)
++    const wx = x - 0.25,
++      wy = y - t * 0.82,
++      wz = z - 0.55,
++      r = Math.hypot(wx, wz),
++      a = Math.atan2(wz, wx)
++    put(Math.max(Math.abs(r - 0.5) - 0.06, Math.abs(wy) - 0.055), stuff.timber, a, r, 2)
++    put(
++      Math.max(
++        Math.abs(fract((a * 8) / TAU) - 0.5) * r * 0.785 - 0.036,
++        r - 0.5,
++        Math.abs(wy) - 0.036,
++      ),
++      stuff.timber,
++      r,
++      a,
++      2,
++    )
++    put(Math.max(r - 0.1, Math.abs(wy) - 0.1), stuff.iron)
++  }
++  for (let i = 0; i < 4; i++) {
++    const cx = p + 0.08 * i,
++      cy = y - (i === 3 ? 0.05 : -0.36 + 0.35 * i),
++      cz = q - 0.14 - (i === 3 ? 0.27 : i === 1 ? 0.05 : 0),
++      head = i % 2 ? 0.86 : -0.86
++    let d = egg(cx, cy, cz, 0.95, 0.2, 0.18)
++    d = melt(d, egg(cx - head, cy, cz - 0.03, 0.17, 0.14, 0.15), 0.1)
++    put(d + (Math.abs(fract(cx / 0.3) - 0.5) > 0.4 ? 0.035 : 0), stuff.linen)
++  }
++  // 荷台から垂れた腕
++  put(rod(p, y, q, [0.5, 0.6, 0.25], [0.62, 0.86, -0.1], 0.05), stuff.pallor)
++  put(rod(p, y, q, [0.62, 0.86, -0.1], [0.6, 0.88, -0.42], 0.045), stuff.pallor)
++}
++export function barrel(x: number, y: number, z: number) {
++  const r = 0.32 + 0.07 * Math.cos((z - 0.5) * 2.8),
++    a = Math.atan2(y, x),
++    l = Math.hypot(x, y)
++  const d = Math.max(l - r, Math.abs(z - 0.5) - 0.5, -Math.max(l - 0.26, 0.86 - z))
++  put(
++    d + (fract(a * 2.2) < 0.1 ? 0.03 : 0),
++    stuff.plank,
++    z,
++    a * 0.35,
++    chance(Math.floor(a * 2.2), 1, 1),
++  )
++  for (const q of [0.14, 0.4, 0.66, 0.9])
++    put(
++      Math.max(
++        Math.abs(l - 0.33 - 0.07 * Math.cos((q - 0.5) * 2.8)) - 0.035,
++        Math.abs(z - q) - 0.035,
++      ),
++      stuff.iron,
++    )
++}
++export function crate(x: number, y: number, z: number) {
++  const s = 0.38,
++    q = z - s
++  const n = Math.floor(z / 0.2)
++  put(
++    box(x, y, q, s * 0.9, s * 0.9, s * 0.9) + (fract(z / 0.2) < 0.13 ? 0.02 : 0),
++    stuff.plank,
++    x + y,
++    z,
++    chance(n, 1, 1),
++  )
++  const a = Math.abs(x),
++    b = Math.abs(y),
++    c = Math.abs(q)
++  put(
++    Math.max(
++      box(x, y, q, s, s, s),
++      s * 0.78 - Math.max(Math.min(a, b), Math.min(b, c), Math.min(a, c)),
++    ),
++    stuff.timber,
++    x + y,
++    z,
++    1,
++  )
++}
++export function pennant(x: number, y: number, z: number) {
++  const q = y + 0.1 * Math.sin(z * 2.4 + x * 1.5)
++  const tear = z < -1.7 && cloud(x * 3, z * 2, 2) > 0.52
++  const d = Math.max(box(x, q, z + 1.4, 0.44, 0.04, 1.4), tear ? 0.06 : -1)
++  const ring = Math.hypot(x, z + 1)
++  const mark = (ring < 0.25 && ring > 0.15) || (Math.abs(x) < 0.05 && z < -0.6 && z > -2)
++  put(d * 0.8, mark ? stuff.linen : stuff.cloth, x, z, 0.4)
++  put(rod(x, y, z, [-0.55, 0, 0.02], [0.55, 0, 0.02], 0.045), stuff.timber, x, z, 1)
++}
++export const boulder = (size: number, seed: number) => (x: number, y: number, z: number) => {
++  const a = seed * 1.3,
++    p = x * Math.cos(a) - y * Math.sin(a),
++    q = x * Math.sin(a) + y * Math.cos(a)
++  put(
++    box(p, q, z - size * 0.45, size, size * 0.75, size * 0.55) -
++      0.02 +
++      (cloud(x * 5, y * 5, z * 5 + seed) - 0.5) * 0.09,
++    stuff.stone,
++    p,
++    z,
++    chance(seed, 1, 1),
++  )
++}
++export const joist = (length: number) => (x: number, y: number, z: number) =>
++  put(rod(x, y, z, [0, 0, 0.1], [length, 0, 0.1], 0.1), stuff.timber, x, y, 1)
++
++export function tree(seed: number) {
++  const a: P = [0, 0, -0.2],
++    b: P = [0.4, -0.2, 1.6],
++    c: P = [-0.1, -0.3, 3],
++    d: P = [0.9, -0.1, 4.3],
++    e: P = [-1.4, -0.4, 4.1],
++    f: P = [1.9, 0.2, 3.4],
++    g: P = [0.4, -0.5, 5.3],
++    h: P = [-0.9, 0.9, 3.8]
++  const form = (x: number, y: number, z: number) => {
++    let t = rod(x, y, z, a, b, 0.32, 0.22)
++    for (const [p, q, r, s] of [
++      [b, c, 0.22, 0.17],
++      [c, d, 0.15, 0.05],
++      [c, e, 0.13, 0.05],
++      [b, f, 0.12, 0.05],
++      [c, g, 0.1, 0.03],
++      [b, h, 0.11, 0.04],
++    ] as const)
++      t = melt(t, rod(x, y, z, p, q, r, s), 0.13)
++    // 根の張り
++    const turn = Math.atan2(y, x)
++    if (z < 0.5) t -= 0.12 * (0.5 - z) * (1 + Math.sin(turn * 5 + seed))
++    put((t + (cloud(x * 3, y * 3, z * 3) - 0.5) * 0.12) * 0.85, stuff.bark, z, turn)
++  }
++  // 葉は枝先ごとの丸い塊に分け、塊の下を暗く、上を明るくして重ねる。
++  const crown = (count: number, base: number) => (set: Paintbrush) => {
++    const tips: P[] = [d, e, f, g, h, [0.2, 0.2, 4.4]],
++      tufts: { x: number; y: number; z: number; r: number }[] = []
++    for (let i = 0; i < 26; i++) {
++      const p = tips[i % tips.length]!
++      tufts.push({
++        x: p[0] + (chance(i, 1, seed) - 0.5) * 2,
++        y: p[1] + (chance(i, 2, seed) - 0.5) * 2,
++        z: p[2] + (chance(i, 3, seed) - 0.4) * 1.1,
++        r: 0.38 + 0.3 * chance(i, 4, seed),
++      })
++    }
++    for (let i = 0; i < count; i++) {
++      const q = tufts[i % tufts.length]!
++      const turn = chance(i, 11, seed) * TAU,
++        rise = chance(i, 12, seed) * 1.5 - 0.5,
++        flat = Math.sqrt(Math.max(0, 1 - rise * rise))
++      const u = Math.cos(turn) * flat,
++        v = Math.sin(turn) * flat,
++        r = q.r * (0.82 + 0.25 * chance(i, 13, seed))
++      const x = q.x + u * r,
++        y = q.y + v * r,
++        z = q.z + rise * r * 0.75
++      const hue = chance(i, 14, seed)
++      const ink =
++        base + Math.floor(clamp(0.2 + 0.5 * step(-0.5, 0.9, rise) + 0.24 * hue) * (steps - 1))
++      const way = bearing(u * 0.6 + (hue - 0.5) * 0.5, v * 0.6, 0.5 + rise * 0.6)
++      for (const [a, b, c, k] of [
++        [0, 0, 0, 0],
++        [0.042, 0, 0, 0],
++        [0, 0.042, 0, 0],
++        [0.042, 0.042, 0, -1],
++        [0, 0, 0.042, 1],
++      ] as const)
++        set(x + a, y + b, z + c, clamp(ink + k, base, base + steps - 1), way)
++    }
++  }
++  return { form, crown }
++}
++export type Paintbrush = (x: number, y: number, z: number, ink: number, way: number) => void
++
++// 石畳と土。中央の溝を神の血が細く流れる。
++export type Lot = { x: number; y: number; w: number; h: number }
++export function paving(
++  x0: number,
++  y0: number,
++  w: number,
++  h: number,
++  cell: number,
++  lots: readonly Lot[],
++) {
++  const level = new Float32Array(w * h),
++    tint = new Uint8Array(w * h),
++    shade = new Float32Array(w * h),
++    bare = new Uint8Array(w * h)
++  for (let j = 0, at = 0; j < h; j++)
++    for (let i = 0; i < w; i++, at++) {
++      const x = x0 + (i + 0.5) * cell,
++        y = y0 + (j + 0.5) * cell
++      const swell = (cloud(x * 0.35, y * 0.35, 0) - 0.5) * 0.1
++      const plaza = step(2, 4.5, x) * step(12.5, 9.5, x)
++      const half = 2.75 + 0.5 * Math.sin(x * 0.45) + plaza * (y < 0 ? 1.8 : 0.2)
++      const rim = Math.abs(y) - half + (cloud(x * 0.9, y * 0.9, 4) - 0.5) * 1.5
++      const wave = y - 0.35 * Math.sin(x * 0.7) + 0.5,
++        ditch = Math.abs(wave)
++      let near = 9
++      for (const r of lots) {
++        const p = Math.max(Math.abs(x - r.x) - r.w / 2, 0),
++          q = Math.max(Math.abs(y - r.y) - r.h / 2, 0)
++        near = Math.min(near, Math.hypot(p, q))
++      }
++      const dusk = 0.5 + 0.5 * step(-0.1, 1.1, near)
++      const cu = Math.floor(x / 0.46),
++        cv = Math.floor(y / 0.36)
++      let first = 9,
++        second = 9,
++        a = 0,
++        b = 0
++      if (rim < 0.05)
++        for (let q = -1; q < 2; q++)
++          for (let p = -1; p < 2; p++) {
++            const u = cu + p,
++              v = cv + q
++            const e = (u + 0.5 + (chance(u, v, 1) - 0.5) * 0.6) * 0.46 - x,
++              f = (v + 0.5 + (chance(u, v, 2) - 0.5) * 0.5) * 0.36 - y
++            const d = Math.hypot(e, f * 1.15)
++            if (d < first) {
++              second = first
++              first = d
++              a = u
++              b = v
++            } else if (d < second) second = d
++          }
++      const id = chance(a, b, 5),
++        patch = cloud(x * 0.7, y * 0.7, 8)
++      const soil = cloud(x * 3, y * 3, 1)
++      let z = swell - 0.05 + (soil - 0.5) * 0.12,
++        t: number = tone.earth,
++        s = 0.3 + soil * 0.22 + (cloud(x * 0.7, y * 0.7, 21) - 0.5) * 0.24
++      const wet = cloud(x * 0.42, y * 0.42, 40)
++      if (wet > 0.6) {
++        // 低い所に黒い水気が残る。
++        t = tone.mire
++        z = swell - 0.1
++        s = 0.34 + (soil - 0.5) * 0.2
++      }
++      if (rim < 0 && !(patch > 0.62 && id > 0.3)) {
++        // 人が通る所は目地が土で埋まり、石の並びがかすかに残る。
++        const edge = second - first,
++          worn = step(0.5, 0.72, cloud(x * 0.55, y * 0.8, 90))
++        z = swell - 0.06 + 0.045 * step(0.01, 0.08, edge) * (1 - worn * 0.8) + (id - 0.5) * 0.02
++        t = id > 0.9 ? tone.sandstone : id < 0.3 ? tone.stone : tone.cobble
++        s =
++          edge < 0.04 ? 0.24 + worn * 0.14 : 0.4 + (id - 0.5) * 0.1 - (t === tone.stone ? 0.07 : 0)
++        if (edge < 0.06 && cloud(x * 0.6 + 5, y * 0.6, 33) > 0.6) t = tone.moss
++        s += (chance(i, j, 41) - 0.5) * 0.07
++        // 乾いた血の跡
++        if (cloud(x * 0.5 + 3, y * 0.5, 61) + (id - 0.5) * 0.12 > 0.75) {
++          t = tone.gore
++          s = 0.2 + id * 0.3
++        }
++      }
++      if (ditch < 0.42 && rim < 0.6) {
++        z = swell - 0.13 + 0.09 * step(0.2, 0.42, ditch)
++        t = tone.stone
++        s =
++          0.32 +
++          chance(Math.floor(x / 0.5), wave > 0 ? 1 : 0, 3) * 0.2 -
++          (fract(x / 0.5) < 0.07 ? 0.2 : 0)
++        const flow =
++          0.15 * step(0.42, 0.66, cloud(x * 0.4, 0, 3)) + 0.05 * grain(x * 3, 0, 0) - 0.02
++        if (ditch < flow) {
++          z = swell - 0.11
++          t = 255
++        } else if (ditch < flow + 0.09) {
++          t = tone.gore
++          s = 0.2
++        }
++      }
++      // 低い所には雨水が平らに溜まり、石の頭だけが出る。
++      if (ditch > 0.5 && z < -0.092 + 0.02 * step(0.5, 0.7, wet) && near > 0.3) {
++        z = -0.085
++        t = 254
++      } else if (near > 0.1 && ditch > 0.3) {
++        // 風で吹き寄せられた落ち葉
++        const lu = Math.floor(x / 0.125),
++          lv = Math.floor(y / 0.125),
++          odds = chance(lu, lv, 300)
++        const drift = step(0.52, 0.74, cloud(x * 0.42 + 11, y * 0.42, 70))
++        if (
++          odds < 0.006 + 0.11 * drift &&
++          fract(x / 0.125) < 0.7 &&
++          fract(y / 0.125) < (odds * 97 - Math.floor(odds * 97) > 0.5 ? 0.7 : 0.4)
++        ) {
++          const hue = chance(lu, lv, 301)
++          t = hue < 0.45 ? tone.russet : hue < 0.8 ? tone.clay : tone.hay
++          s = 0.5 + 0.4 * chance(lu, lv, 302)
++          z += 0.03
++        }
++      }
++      level[at] = z
++      tint[at] = t
++      shade[at] = s * dusk
++      bare[at] =
++        t === tone.gore || t >= 254 || t === tone.russet || t === tone.clay || t === tone.hay
++          ? 1
++          : 0
++    }
++  const form = (x: number, y: number, z: number) => {
++    const i = clamp(Math.floor((x - x0) / cell), 0, w - 1),
++      j = clamp(Math.floor((y - y0) / cell), 0, h - 1),
++      at = i + j * w
++    hit.d = Math.max(z - level[at]!, -0.3 - z)
++    if (hit.d >= 0) return
++    if (tint[at] === 255) {
++      const flow = grain(x * 5, y * 5, 7)
++      hit.tone =
++        flow > 0.86
++          ? special.spark
++          : flow > 0.68
++            ? special.blaze
++            : flow > 0.36
++              ? special.vein
++              : special.ember
++      hit.soft = 1
++      return
++    }
++    hit.tone = tint[at]! === 254 ? special.water : tint[at]!
++    hit.shade = shade[at]!
++    hit.soft = bare[at]!
++  }
++  return { form, level }
++}
++
++// 尖った弓形の外側までの距離。
++const ogive = (x: number, z: number, half: number, spring: number) =>
++  z > spring ? Math.hypot(Math.abs(x) + half * 0.7, z - spring) - half * 1.7 : Math.abs(x) - half
++const votive = Array.from({ length: 34 }, (_, i) => {
++  const row = i % 4,
++    x = (chance(i, 1, 4) - 0.5) * 5
++  return {
++    x: Math.abs(x) < 0.75 ? x + Math.sign(x) * 0.9 : x,
++    f: 0.75 + row * 0.36,
++    z: 0.6 - row * 0.15,
++    h: 0.06 + 0.1 * chance(i, 2, 4),
++  }
++})
++// 街の聖堂。正面は f の大きい側。戸の隙間から灯りが漏れる。
++export function cathedral(x: number, f: number, z: number) {
++  const crown = z - 9.6 + (cloud(x * 0.7, 3, 1) - 0.5) * 5 + Math.abs(x) * 0.12
++  const gate = ogive(x, z, 1.15, 2.3)
++  const sx = Math.abs(x) - 3.35
++  const lancet = Math.max(ogive(sx, z - 4.7, 0.42, 2.1), 4.9 - z)
++  const o = box(x, f + 0.6, z - 5.5, 5.6, 0.6, 5.5)
++  if (o < 0.6) {
++    put(
++      Math.max(
++        o + masonry(x, z, 0.42, 0.8, 21),
++        -Math.max(gate, f - 0.5, -f - 1.4),
++        -Math.max(lancet, -f - 1.4),
++        crown,
++      ),
++      stuff.stone,
++      x,
++      z,
++      course.id,
++    )
++    // 戸と、そこから漏れる灯り
++    const leaf = Math.max(gate, Math.abs(f + 0.75) - 0.07)
++    const n = Math.floor(x / 0.3)
++    put(
++      leaf,
++      Math.abs(x) < 0.07 && z < 3.6 ? stuff.fire : stuff.plank,
++      z,
++      x,
++      fract(x / 0.3) < 0.2 ? -1 : chance(n, 3, 3) * 0.4,
++    )
++    for (const q of [0.7, 1.7, 2.7])
++      put(
++        Math.max(gate, Math.abs(f + 0.66) - 0.05, Math.abs(z - q) - 0.07, 0.1 - Math.abs(x)),
++        stuff.iron,
++        x,
++        z,
++        0.2,
++      )
++    put(Math.max(lancet, Math.abs(f + 0.55) - 0.05, crown), stuff.lead, sx, z)
++    put(
++      Math.max(Math.abs(lancet) - 0.13, Math.abs(f - 0.02) - 0.12, crown),
++      stuff.dressed,
++      x,
++      z,
++      0.3,
++    )
++  }
++  // 奥へ重なる弓形の縁。石ごとに区切る。
++  for (let i = 0; i < 4; i++) {
++    const a = Math.max(ogive(x, z, 1.15 + 0.27 * (i + 1), 2.3), -ogive(x, z, 1.15 + 0.27 * i, 2.3))
++    const along = z > 2.3 ? Math.atan2(z - 2.3, Math.abs(x) + 0.8) * 4 : z / 0.4
++    put(
++      Math.max(a + 0.02, f - 0.12 - i * 0.2, -f - 0.4),
++      stuff.dressed,
++      x,
++      z,
++      fract(along) < 0.14 ? -1 : (i & 1) * 0.5 + chance(Math.floor(along), i, 2) * 0.4,
++    )
++  }
++  // 破風と、その縁の葉飾り
++  const slope = (z - 7) * 0.55 + Math.abs(x) * 0.835
++  put(Math.max(slope, -ogive(x, z, 2.2, 2.3), f - 0.66, -f, 2.3 - z), stuff.stone, x, z, 0.45)
++  put(Math.max(Math.abs(slope) - 0.12, f - 0.86, -f, 2.4 - z), stuff.dressed, x, z, 0.7)
++  const step2 = Math.floor((Math.abs(x) + 0.35) / 0.7) * 0.7
++  put(
++    egg(Math.abs(x) - step2, f - 0.7, z - 7.2 + step2 * 1.518, 0.17, 0.17, 0.24),
++    stuff.dressed,
++    x,
++    z,
++    0.8,
++  )
++  // 首を落とされた聖人像
++  const d0 = box(sx, f - 0.45, z - 0.6, 0.5, 0.45, 0.6)
++  put(d0, stuff.dressed, x, z, 0.3)
++  put(box(sx, f - 0.45, z - 1.24, 0.6, 0.55, 0.07), stuff.dressed, x, z, 0.8)
++  let robe =
++    rod(sx, f - 0.5, z - 1.3, [0, 0, 0.1], [0, 0, 1.45], 0.37, 0.24) +
++    0.05 * Math.sin(Math.atan2(f - 0.5, sx) * 8)
++  robe = Math.max(
++    melt(robe, rod(sx, f - 0.5, z - 1.3, [-0.28, 0, 1.3], [0.1, 0.32, 0.85], 0.1), 0.08),
++    z - 2.85 - sx * 0.3,
++  )
++  put(robe, stuff.pallor)
++  put(
++    Math.max(
++      box(
++        sx,
++        f - 0.45,
++        z - 3.75,
++        0.62 - Math.max(0, z - 3.9) * 0.7,
++        0.55 - Math.max(0, z - 3.9) * 0.6,
++        0.6,
++      ),
++      3.45 - z,
++    ),
++    stuff.dressed,
++    x,
++    z,
++    0.5,
++  )
++  // 控え壁と小尖塔
++  const bx = Math.abs(x) - 5.15,
++    deep = z < 3.4 ? 1.5 : z < 6.4 ? 1.05 : 0.7
++  const b = box(bx, f - deep / 2 + 0.2, z - 4, 0.55, deep / 2 + 0.2, 4)
++  if (b < 0.4)
++    put(b + masonry(Math.abs(bx) > 0.5 ? f : bx, z, 0.42, 0.72, 5), stuff.stone, x, z, course.id)
++  for (const q of [3.4, 6.4, 8])
++    put(
++      box(
++        bx,
++        f - (q < 4 ? 0.55 : q < 7 ? 0.35 : 0.2),
++        z - q,
++        0.64,
++        q < 4 ? 0.95 : q < 7 ? 0.72 : 0.5,
++        0.09,
++      ),
++      stuff.dressed,
++      x,
++      z,
++      0.8,
++    )
++  put(
++    Math.max(Math.abs(bx) + Math.abs(f - 0.15) - 0.5 + Math.max(0, z - 8) * 0.24, 8 - z, z - 10) *
++      0.7,
++    stuff.dressed,
++    x,
++    z,
++    fract(z / 0.4) < 0.15 ? -1 : 0.4,
++  )
++  // 石段と、並んだ蝋燭
++  const tread = Math.max(0, Math.min(3, Math.floor((f - 0.55) / 0.36)))
++  put(
++    Math.max(Math.abs(x) - 2.9 + tread * -0.0, z - 0.6 + tread * 0.15, f - 2.0, -f - 0.2),
++    stuff.dressed,
++    x,
++    z,
++    fract(x / 0.9 + tread * 0.5) < 0.06 || fract((f - 0.55) / 0.36) > 0.88
++      ? -1
++      : 0.15 + chance(Math.floor(x / 0.9 + tread * 0.5), tread, 6) * 0.5,
++  )
++  if (z < 1.2 && f > 0.4 && f < 2.4)
++    for (const c of votive) {
++      const cx = x - c.x,
++        cy = f - c.f
++      if (cx * cx + cy * cy > 0.09) continue
++      put(tube(cx, cy, z - c.z - c.h, 0.055, c.h), stuff.wax)
++      put(egg(cx, cy, z - c.z - c.h * 2 - 0.06, 0.045, 0.045, 0.09), stuff.fire)
++    }
++}
++// 骨を大地に縛る太い鎖。環を互い違いに並べる。
++export function chain(to: P, sag: number) {
++  const long = Math.hypot(to[0], to[1], to[2]) * 1.03,
++    flat = Math.hypot(to[0], to[1])
++  const link = 0.56
++  return (x: number, y: number, z: number) => {
++    const t = clamp((x * to[0] + y * to[1]) / (flat * flat))
++    const side = (x * to[1] - y * to[0]) / flat,
++      rise = (z - to[2] * t + sag * 4 * t * (1 - t)) * (flat / long)
++    const n = (t * long) / link,
++      odd = Math.floor(n) & 1,
++      along = (fract(n) - 0.5) * link
++    const a = odd ? side : rise,
++      b = odd ? rise : side
++    const ring = Math.hypot(Math.max(Math.abs(along) - 0.15, 0), a) - 0.17
++    put(Math.max(Math.abs(ring) - 0.065, Math.abs(b) - 0.065), stuff.iron, 0, 0, odd)
++    put(rod(x, y, z, [0, 0, -0.2], [-0.12, 0, 0.75], 0.13, 0.17), stuff.iron, 0, 0, 0.1)
++    put(tube(x + 0.12, y, z - 0.75, 0.27, 0.07), stuff.iron, 0, 0, 0.8)
++  }
++}
++export function crow(x: number, y: number, z: number) {
++  put(rod(x, y, z, [-0.12, 0, 0.13], [0.08, 0, 0.2], 0.05, 0.085), stuff.hide)
++  put(egg(x - 0.14, y, z - 0.29, 0.065, 0.055, 0.06), stuff.hide)
++  put(rod(x, y, z, [0.18, 0, 0.29], [0.28, 0, 0.26], 0.028, 0.012), stuff.iron, 0, 0, 0.6)
++  put(rod(x, y, z, [-0.12, 0, 0.13], [-0.32, 0, 0.07], 0.05, 0.03), stuff.hide)
++}
++// 車輪刑の柱。骸を載せたまま立つ。
++export function wheel(x: number, y: number, z: number) {
++  put(rod(x, y, z, [0, 0, -0.2], [0.1, 0.05, 2.75], 0.12, 0.09), stuff.timber, z, x, 1)
++  const px = x - 0.1,
++    py = y - 0.05,
++    q = z - 2.8 - px * 0.24 + py * 0.12
++  const r = Math.hypot(px, py),
++    a = Math.atan2(py, px)
++  put(Math.max(Math.abs(r - 0.92) - 0.075, Math.abs(q) - 0.06), stuff.timber, a, r, 1)
++  put(
++    Math.max(
++      Math.abs(fract((a * 8) / TAU) - 0.5) * r * 0.785 - 0.05,
++      r - 0.92,
++      Math.abs(q) - 0.045,
++    ),
++    stuff.timber,
++    r,
++    a,
++    2,
++  )
++  put(egg(px, py - 0.05, q - 0.16, 0.42, 0.2, 0.14), stuff.linen)
++  put(egg(px - 0.5, py - 0.05, q - 0.17, 0.13, 0.12, 0.13), stuff.bone, 0, 1)
++  for (const [u, v] of [
++    [-0.8, 0.5],
++    [-0.75, -0.55],
++    [0.35, 0.85],
++    [0.3, -0.85],
++  ] as const) {
++    put(rod(px, py, q, [u * 0.4, v * 0.2, 0.14], [u, v, 0.12], 0.055, 0.04), stuff.bone, 0, 1)
++    put(rod(px, py, q, [u, v, 0.12], [u * 1.12, v * 1.15, -0.5], 0.045, 0.03), stuff.bone, 0, 1)
++  }
++  crow(-(x - 0.6), y + 0.55, z - 2.95)
++}
++// 晒した首と、槍の列
++export function pikes(x: number, y: number, z: number) {
++  for (const [px, py, lean, tall] of [
++    [-0.8, 0.1, -0.1, 2.3],
++    [0, -0.15, 0.05, 2.7],
++    [0.75, 0.15, 0.16, 2.1],
++  ] as const) {
++    const tx = px + lean * tall
++    put(rod(x, y, z, [px, py, -0.1], [tx, py, tall], 0.055, 0.045), stuff.timber, z, x, 1)
++    put(
++      rod(x, y, z, [tx, py, tall], [tx + lean * 0.3, py, tall + 0.36], 0.05, 0.015),
++      stuff.iron,
++      0,
++      0,
++      0.8,
++    )
++    const skull = egg(x - tx, y - py - 0.02, z - tall + 0.08, 0.15, 0.17, 0.18)
++    const eye = Math.hypot(Math.abs(x - tx) - 0.06, y - py - 0.18, z - tall + 0.08) - 0.05
++    put(Math.max(skull, -eye), stuff.bone, 0, 1)
++    put(Math.max(tube(x - tx, y - py, z - tall + 0.32, 0.08, 0.12), -1), stuff.gore)
++  }
++}
++export function railing(x: number, y: number, z: number) {
++  const n = Math.floor(x / 0.3),
++    p = (fract(x / 0.3) - 0.5) * 0.3,
++    gone = chance(n, 4, 4) > 0.86
++  if (gone || Math.abs(x) > 2.4) put(1, stuff.iron)
++  else {
++    const tall = 1.55 + (n % 4 === 0 ? 0.25 : 0)
++    put(Math.max(Math.hypot(p, y) - 0.035, z - tall), stuff.iron, 0, 0, 0.2)
++    put(
++      Math.max(
++        Math.hypot(p, y) - 0.075 + Math.max(0, z - tall) * 0.33,
++        tall - 0.02 - z,
++        z - tall - 0.24,
++      ),
++      stuff.iron,
++      0,
++      0,
++      0.8,
++    )
++  }
++  for (const q of [0.3, 1.25]) put(box(x, y, z - q, 2.4, 0.04, 0.045), stuff.iron, 0, 0, 0.4)
++  put(box(x, y, z - 0.1, 2.5, 0.16, 0.16), stuff.stone, x, z, fract(x / 0.8) < 0.08 ? -1 : 0.4)
++}
++// 布で巻いて積んだ遺体
++export function heap(x: number, y: number, z: number) {
++  for (let i = 0; i < 8; i++) {
++    const low = i < 5,
++      turn = (chance(i, 1, 9) - 0.5) * 0.5
++    const px = x - (chance(i, 2, 9) - 0.5) * 0.4,
++      py = y - (low ? (i - 2) * 0.42 : (i - 6) * 0.44)
++    const u = px * Math.cos(turn) + py * Math.sin(turn),
++      v = -px * Math.sin(turn) + py * Math.cos(turn),
++      w = z - (low ? 0.2 : 0.52),
++      head = i & 1 ? 0.8 : -0.8
++    let d = egg(u, v, w, 0.92, 0.22, 0.2)
++    d = melt(d, egg(u - head, v, w - 0.02, 0.17, 0.15, 0.16), 0.1)
++    put(d + (Math.abs(fract(u / 0.34) - 0.5) > 0.4 ? 0.04 : 0), stuff.linen)
++  }
++  crow(x - 0.5, y + 0.3, z - 0.72)
++}
++// 聖堂の奥。屋根と壁の上半分は崩れ、祭壇にだけ蝋燭が残る。
++export function nave(x: number, f: number, z: number) {
++  const g = -f - 1.2,
++    ax = Math.abs(x)
++  const crown = z - 7.6 + g * 0.62 + (cloud(x * 0.8, f * 0.8, 6) - 0.5) * 4.5 - (x < 0 ? 0.8 : 0)
++  const wall = box(ax - 5, g - 4, z - 4, 0.42, 4, 4)
++  if (wall < 0.5) {
++    const bay = (fract(g / 2.6) - 0.5) * 2.6
++    const pane = Math.max(ogive(bay, z - 1.9, 0.5, 2.2), 1.9 - z)
++    put(
++      Math.max(wall + masonry(f + 40, z, 0.42, 0.8, x < 0 ? 31 : 32), -pane, crown),
++      stuff.stone,
++      f,
++      z,
++      course.id,
++    )
++    put(Math.max(Math.abs(pane) - 0.12, Math.abs(ax - 5) - 0.5, crown), stuff.dressed, f, z, 0.35)
++    put(Math.max(pane, Math.abs(ax - 5) - 0.05, crown, cloud(f, z, 3) - 0.5), stuff.lead, f, z)
++  }
++  for (const [px, pf, tall] of pillarsIn) {
++    const r = Math.hypot(x - px, f - pf)
++    if (r > 0.9) continue
++    const flute = 0.03 * Math.cos(Math.atan2(f - pf, x - px) * 8)
++    const top = z - tall + (cloud(x * 2, f * 2, tall) - 0.5) * 1.2
++    put(
++      Math.max(r - 0.36 - flute, top, -z),
++      stuff.dressed,
++      x,
++      z,
++      fract(z / 0.55) < 0.09 ? -1 : 0.2 + chance(Math.floor(z / 0.55), px | 0, 4) * 0.4,
++    )
++    put(Math.max(r - 0.56 + z * 0.2, z - 0.42), stuff.dressed, x, z, 0.2)
++  }
++  const slab = Math.max(ax - 5, -g, g - 8)
++  const u = x / 0.9,
++    v = f / 0.9
++  const seam = fract(u) < 0.06 || fract(v) < 0.06
++  put(
++    Math.max(slab, z - 0.09 - chance(Math.floor(u), Math.floor(v), 12) * 0.05),
++    stuff.stone,
++    x,
++    f,
++    seam ? -1 : 0.1 + chance(Math.floor(u), Math.floor(v), 5) * 0.6,
++  )
++  // 祭壇
++  put(box(x, g - 6.7, z - 0.2, 1.7, 0.95, 0.2), stuff.dressed, x, z, 0.3)
++  put(box(x, g - 6.8, z - 0.8, 1, 0.42, 0.42), stuff.stone, x, z, 0.4)
++  put(box(x, g - 6.8, z - 1.26, 1.15, 0.52, 0.06), stuff.dressed, x, z, 0.8)
++  put(
++    Math.max(
++      box(x - 0.2, g - 6.8, z - 1.05, 0.5, 0.55, 0.3),
++      -box(x - 0.2, g - 6.8, z - 1, 0.55, 0.49, 0.32),
++    ),
++    stuff.cloth,
++    0,
++    0,
++    0.6,
++  )
++  for (let i = 0; i < 12; i++) {
++    const cx = x - (chance(i, 5, 5) - 0.5) * 2.8,
++      cy = g - 6 - chance(i, 6, 5) * 0.35,
++      h = 0.07 + 0.12 * chance(i, 7, 5)
++    if (cx * cx + cy * cy > 0.09) continue
++    put(tube(cx, cy, z - 0.4 - h, 0.055, h), stuff.wax)
++    put(egg(cx, cy, z - 0.46 - h * 2, 0.045, 0.045, 0.09), stuff.fire)
++  }
++}
++const pillarsIn = [
++  [-2.7, -3.4, 4.6],
++  [2.7, -3.4, 6.2],
++  [-2.7, -6, 1.4],
++  [2.7, -6, 3.6],
++] as const
+diff --git a/src/view/stack/shapes.ts b/src/view/stack/shapes.ts
+new file mode 100644
+index 0000000..f0a0c0a
+--- /dev/null
++++ b/src/view/stack/shapes.ts
+@@ -0,0 +1,211 @@
++import { hit } from './bake.ts'
++import { chance, clamp, cloud, fract, grain, step } from './grain.ts'
++import { special, tone } from './tones.ts'
++
++// 材ごとの色の付け方。u は長い向き、v は幅の向き、s は石や板ごとの番号（0〜1）。
++export const stuff = {
++  stone: 0,
++  dressed: 1,
++  plaster: 2,
++  timber: 3,
++  slate: 4,
++  bone: 5,
++  plank: 6,
++  iron: 7,
++  cloth: 8,
++  pane: 9,
++  glass: 10,
++  wax: 11,
++  fire: 12,
++  linen: 13,
++  rubble: 14,
++  lead: 15,
++  pallor: 16,
++  vein: 17,
++  earth: 18,
++  gore: 19,
++  door: 20,
++  bark: 21,
++  hide: 22,
++  dark: 23,
++} as const
++let kind = 0,
++  u = 0,
++  v = 0,
++  s = 0
++export function begin() {
++  hit.d = 1e9
++}
++export function put(d: number, stuffKind: number, a = 0, b = 0, c = 0) {
++  if (d >= hit.d) return
++  hit.d = d
++  kind = stuffKind
++  u = a
++  v = b
++  s = c
++}
++export const nearest = () => kind
++// 形が決まった後に一度だけ呼び、材の色を決める。
++export function finish(x: number, y: number, z: number) {
++  hit.soft = 0
++  if (hit.d >= 0 || hit.d < -0.2) return
++  const fine = grain(x * 9, y * 9, z * 9)
++  const set = (t: number, shade: number, bare = 0) => {
++    hit.tone = t
++    hit.shade = shade
++    hit.soft = bare
++  }
++  switch (kind) {
++    case stuff.stone:
++      if (s < 0) return set(tone.stone, 0.24)
++      return set(
++        s > 0.88 ? tone.sandstone : s < 0.14 ? tone.cobble : tone.stone,
++        0.42 + (s > 0.88 ? -0.08 : (s - 0.5) * 0.14) + (cloud(x * 3, y * 3, z * 3) - 0.5) * 0.14,
++      )
++    case stuff.dressed:
++      return set(
++        tone.sandstone,
++        s < 0 ? 0.2 : 0.48 + s * 0.14 + (cloud(x * 2.4, y * 2.4, z * 2.4) - 0.5) * 0.16,
++      )
++    case stuff.plaster: {
++      // 雨の筋と、縁からの汚れ。
++      const run = cloud(u * 3.4, s * 9, v * 0.42),
++        low = cloud(u * 1.1, v * 1.1, s * 5)
++      return set(tone.plaster, 0.8 - 0.26 * step(0.48, 0.78, run) - 0.24 * step(0.45, 0.75, low))
++    }
++    case stuff.timber:
++      return set(tone.timber, 0.36 + step(0.35, 0.65, grain(u * 1.1, v * 9, s * 9)) * 0.16)
++    case stuff.bark:
++      return set(tone.drift, 0.2 + step(0.35, 0.65, grain(u * 1.6, v * 5, 3)) * 0.3)
++    case stuff.slate:
++      if (s < 0) return set(tone.slate, 0.13)
++      // 1枚ごとに上は暗く、下の縁は明るい。
++      return set(
++        tone.slate,
++        0.34 + s * 0.16 + 0.26 * step(0.5, 0.95, v) - (u < 0.1 ? 0.08 : 0) + (fine - 0.5) * 0.06,
++      )
++    case stuff.bone: {
++      const old = cloud(x * 1.3, y * 1.3, z * 0.7)
++      return set(tone.bone, 0.56 + 0.3 * step(0.3, 0.7, old) - 0.38 * step(0.022, 0.006, v))
++    }
++    case stuff.plank:
++      return set(
++        tone.drift,
++        s < 0 ? 0.06 : 0.28 + s * 0.26 + step(0.4, 0.6, grain(u * 1.2, v * 8, s * 9)) * 0.12,
++      )
++    case stuff.door:
++      return set(tone.verdigris, s < 0 ? 0.05 : 0.26 + s * 0.2, 1)
++    case stuff.iron:
++      return set(cloud(x * 2.4, y * 2.4, z * 2.4) > 0.6 ? tone.rust : tone.iron, 0.3 + s * 0.2, 1)
++    case stuff.cloth:
++      return set(tone.cloth, 0.3 + s * 0.2 + cloud(x * 3, y * 3, z * 1.2) * 0.4, 1)
++    case stuff.linen: {
++      const wet = cloud(x * 2.6 + 4, y * 2.6, z * 2.6)
++      if (wet > 0.62) return set(tone.gore, 0.34 + wet * 0.3, 1)
++      return set(tone.linen, 0.42 + cloud(x * 4, y * 4, z * 4) * 0.36, 1)
++    }
++    case stuff.pane:
++    case stuff.glass: {
++      const bar = Math.min(
++        Math.abs(fract(u * 4.2 + 0.5) - 0.5),
++        Math.abs(fract(v * 4.2 + 0.5) - 0.5),
++      )
++      if (bar < 0.1) return set(tone.iron, 0.3, 1)
++      const broken = chance(Math.floor(u * 4.2 + 0.5), Math.floor(v * 4.2 + 0.5), s * 70) > 0.68
++      if (kind === stuff.glass) return set(broken ? special.cut : special.glass, 0, 1)
++      return set(fine > 0.62 ? special.glare : special.pane, 0, 1)
++    }
++    case stuff.lead: {
++      const j = Math.floor(v / 0.3),
++        p = u / 0.24 + (j & 1) * 0.5
++      if (fract(p) < 0.18 || fract(v / 0.3) < 0.15) return set(tone.iron, 0.25, 1)
++      const q = chance(Math.floor(p), j, 4)
++      return set(
++        q < 0.3 ? special.gold : q < 0.62 ? special.ruby : q < 0.86 ? special.azure : special.cut,
++        0,
++        1,
++      )
++    }
++    case stuff.wax:
++      return set(tone.wax, 0.62 + fine * 0.25, 1)
++    case stuff.fire:
++      return set(fine < 0.4 ? special.flare : special.fire, 0, 1)
++    case stuff.rubble:
++      return set(tone.mire, 0.4 + s * 0.2 + fine * 0.16)
++    case stuff.pallor:
++      return set(tone.pallor, 0.42 + fine * 0.2)
++    case stuff.earth:
++      return set(tone.earth, 0.34 + cloud(x * 3, y * 3, z * 3) * 0.3)
++    case stuff.gore:
++      return set(tone.gore, 0.36 + fine * 0.4, 1)
++    case stuff.vein: {
++      const flow = grain(x * 5, y * 5, z * 5)
++      return set(
++        flow > 0.9
++          ? special.spark
++          : flow > 0.74
++            ? special.blaze
++            : flow > 0.45
++              ? special.vein
++              : special.ember,
++        0,
++        1,
++      )
++    }
++    case stuff.hide:
++      return set(tone.iron, 0.1 + fine * 0.16, 1)
++    default:
++      return set(special.cut, 0, 1)
++  }
++}
++
++export const box = (x: number, y: number, z: number, a: number, b: number, c: number) => {
++  const p = Math.abs(x) - a,
++    q = Math.abs(y) - b,
++    r = Math.abs(z) - c
++  const e = Math.max(p, 0),
++    f = Math.max(q, 0),
++    g = Math.max(r, 0)
++  return Math.sqrt(e * e + f * f + g * g) + Math.min(Math.max(p, q, r), 0)
++}
++export const tube = (x: number, y: number, z: number, r: number, h: number) => {
++  const p = Math.sqrt(x * x + y * y) - r,
++    q = Math.abs(z) - h
++  const e = Math.max(p, 0),
++    f = Math.max(q, 0)
++  return Math.sqrt(e * e + f * f) + Math.min(Math.max(p, q), 0)
++}
++type P = readonly [number, number, number]
++export function rod(x: number, y: number, z: number, a: P, b: P, r: number, t = r) {
++  const ux = b[0] - a[0],
++    uy = b[1] - a[1],
++    uz = b[2] - a[2],
++    px = x - a[0],
++    py = y - a[1],
++    pz = z - a[2]
++  const h = clamp((px * ux + py * uy + pz * uz) / Math.max(ux * ux + uy * uy + uz * uz, 1e-8))
++  return Math.hypot(px - ux * h, py - uy * h, pz - uz * h) - (r + (t - r) * h)
++}
++export const egg = (x: number, y: number, z: number, a: number, b: number, c: number) =>
++  (Math.sqrt((x / a) ** 2 + (y / b) ** 2 + (z / c) ** 2) - 1) * Math.min(a, b, c)
++export const melt = (a: number, b: number, k: number) => {
++  const h = Math.max(k - Math.abs(a - b), 0) / k
++  return Math.min(a, b) - h * h * k * 0.25
++}
++
++// 積んだ石。目地のへこみを返し、石ごとの番号を course へ書く。
++export const course = { id: 0 }
++export function masonry(along: number, z: number, tall: number, wide: number, seed: number) {
++  const row = Math.floor(z / tall),
++    k = along / wide + fract(row * 0.5 + chance(row, seed, 3) * 0.3),
++    c = Math.floor(k)
++  course.id = chance(c, row, seed * 7)
++  const a = fract(k) * wide,
++    b = (z / tall - row) * tall
++  const edge = Math.min(a, wide - a, b, tall - b)
++  if (edge < 0.03) {
++    course.id = -1
++    return 0.035
++  }
++  return (course.id - 0.5) * 0.035 + Math.max(0, 0.08 - edge) * 0.3
++}
+diff --git a/src/view/stack/stage.ts b/src/view/stack/stage.ts
+new file mode 100644
+index 0000000..18f0a3b
+--- /dev/null
++++ b/src/view/stack/stage.ts
+@@ -0,0 +1,277 @@
++import { invalidate } from '../../world/space'
++import type { Game, Prop } from '../../game/model'
++import type { Paint } from '../paint'
++import { mat } from '../palette'
++import { sun } from '../lighting'
++import type { Air } from '../atmosphere'
++import { cell } from './bake'
++import { flames, lots, lumps, masses } from './alley'
++
++// 見本の路地。本体の世界生成には加えず、平地を空けて置く。
++export const ground = { x: 2200, y: 1500 } as const
++type Entry = {
++  name: string
++  at: number
++  origin: [number, number, number]
++  bricks: [x: number, y: number, z: number, w: number, d: number, h: number][]
++  spots: [x: number, y: number, turn?: number, look?: number, size?: number, z?: number][]
++}
++export type Chunk = { w: number; d: number; h: number; from: number }
++export const stage: {
++  entries: Entry[]
++  data: Uint8Array | undefined
++  chunks: Chunk[][]
++  lit: boolean
++} = {
++  entries: [],
++  data: undefined,
++  chunks: [],
++  lit: false,
++}
++export async function load(url: string) {
++  const all = await (await fetch(url)).arrayBuffer()
++  const size = new DataView(all).getUint32(0, true)
++  stage.entries = JSON.parse(new TextDecoder().decode(new Uint8Array(all, 4, size)))
++  stage.data = new Uint8Array(all, 4 + size)
++  stage.chunks = stage.entries.map((e) => {
++    let from = e.at
++    return e.bricks.map(([, , , w, d, h]) => {
++      const chunk = { w, d, h, from }
++      from += w * d * h * 2
++      return chunk
++    })
++  })
++}
++export const present = (p: { x: number; y: number }) =>
++  !!stage.data && Math.abs(p.x - ground.x) < 60 && Math.abs(p.y - ground.y) < 60
++
++export function furnish(g: Game) {
++  const far = (b: { x: number; y: number }) => Math.hypot(b.x - ground.x, b.y - ground.y) > 75
++  g.props = g.props.filter(far)
++  g.houses = g.houses.filter(far)
++  g.plots = g.plots?.filter(far) ?? []
++  g.actors = g.actors.filter(far)
++  const solid = (
++    r: { x: number; y: number; w: number; h: number },
++    i: number,
++    name: string,
++  ): Prop => ({
++    id: `alley-${name}-${i}`,
++    kind: 'stone',
++    name,
++    x: ground.x + r.x,
++    y: ground.y + r.y,
++    w: r.w,
++    h: r.h,
++    floor: 0,
++    hp: 100,
++    items: [],
++  })
++  g.props.push(
++    ...lots.map((r, i) => solid(r, i, '石壁')),
++    // 柱や像は灯りを遮り、影を引く。
++    ...lumps.map((r, i) => solid(r, i, Math.max(r.w, r.h) < 0.6 || r.w === 1.6 ? '石壁' : '瓦礫')),
++  )
++  invalidate(g)
++}
++
++export const span = 20
++// 描く塊の並び。行列、置き場所、大きさ、色違いの行を1個につき20値で持つ。
++export class Stack {
++  data = new Float32Array(4096 * span)
++  chunks: Chunk[] = []
++  count = 0
++  // 影を落とす物の並びが変わったことを見分ける名前。
++  name = ''
++  clear() {
++    this.count = 0
++    this.chunks.length = 0
++  }
++  // cut より上は描かない。切り口には中の詰まった色が出る。
++  put(
++    entry: number,
++    x: number,
++    y: number,
++    z: number,
++    turn: number,
++    size: number,
++    row: number,
++    cut = Infinity,
++  ) {
++    const e = stage.entries[entry]!,
++      c = Math.cos(turn) * cell * size,
++      s = Math.sin(turn) * cell * size,
++      v = cell * size
++    const ox = e.origin[0] / cell,
++      oy = e.origin[1] / cell,
++      oz = e.origin[2] / cell
++    for (let i = 0; i < e.bricks.length; i++) {
++      const [bx, by, bz, w, d, h] = e.bricks[i]!
++      const u = ox + bx,
++        q = oy + by,
++        low = z + (oz + bz) * v
++      const tall = Math.min(h, Math.floor((cut - low) / v))
++      if (tall <= 0) continue
++      if ((this.count + 1) * span > this.data.length) {
++        const next = new Float32Array(this.data.length * 2)
++        next.set(this.data)
++        this.data = next
++      }
++      this.data.set(
++        [
++          c,
++          s,
++          0,
++          x + u * c - q * s,
++          -s,
++          c,
++          0,
++          y + u * s + q * c,
++          0,
++          0,
++          v,
++          low,
++          0,
++          0,
++          0,
++          row,
++          w,
++          d,
++          tall,
++          0,
++        ],
++        this.count * span,
++      )
++      this.chunks[this.count++] = stage.chunks[entry]![i]!
++    }
++  }
++}
++// 主人公を隠す家だけ、窓の下で水平に切る。
++export function hidden(p: Paint, player: { x: number; y: number }) {
++  const out: number[] = []
++  masses.forEach((h, i) => {
++    const dx = ground.x + h.x - player.x,
++      dy = ground.y + h.y - player.y
++    const across = dx * p.cos - dy * p.sin,
++      ahead = dx * p.sin + dy * p.cos
++    const w = (h.w * Math.abs(p.cos) + h.h * Math.abs(p.sin)) / 2,
++      d = (h.w * Math.abs(p.sin) + h.h * Math.abs(p.cos)) / 2
++    if (Math.abs(across) < w + 1.2 && ahead > 0 && ahead - d < h.tall * 1.43 + 0.5) out.push(i)
++  })
++  return out
++}
++// 主人公の手前に来ると視界を塞ぐ細長い物。
++const slender = /^(rib|oak|maple|gibbet|lamppost|pennant|chain|wheel|pikes)/
++export function erect(
++  to: Stack,
++  cuts: readonly number[],
++  from: { x: number; y: number },
++  reach: number,
++  low = false,
++) {
++  to.clear()
++  let site = 0
++  stage.entries.forEach((e, n) => {
++    for (const [x, y, turn = 0, look = 0, size = 1, z = 0] of e.spots) {
++      if (
++        e.name === 'pennant' &&
++        cuts.some((c) => {
++          const m = masses[c]!
++          return Math.abs(x - m.x) < m.w / 2 + 0.6 && Math.abs(y - m.y) < m.h / 2 + 1.2
++        })
++      )
++        continue
++      const home = masses.findIndex((s) => s.x === x && s.y === y)
++      if (
++        e.name !== 'paving' &&
++        Math.hypot(ground.x + x - from.x, ground.y + y - from.y) > reach + 12
++      )
++        continue
++      if (home >= 0) site++
++      to.put(
++        n,
++        ground.x + x,
++        ground.y + y,
++        z,
++        turn,
++        size,
++        look * 2 + (stage.lit ? 1 : 0),
++        cuts.includes(home) || (low && slender.test(e.name)) ? 0.88 : Infinity,
++      )
++    }
++  })
++  return site
++}
++// 二拍で打つ遅い鼓動。0〜1。
++export const heartbeat = (t: number) =>
++  Math.min(1, Math.max(0, Math.sin(t * 2.1)) ** 6 + 0.6 * Math.max(0, Math.sin(t * 2.1 - 0.7)) ** 6)
++// 揺れる火と、地面の溝を流れる神の血の光。
++export function glow(p: Paint) {
++  const t = p.seconds
++  const beat = heartbeat(t)
++  const at = (
++    x: number,
++    y: number,
++    z: number,
++    v: number,
++    hue: readonly [number, number, number],
++    r: number,
++  ) => p.lamp(ground.x + x, ground.y + y, z, stage.lit ? v : v * 0.5, false, hue, r)
++  const flick = 0.92 + 0.08 * Math.sin(t * 11) * Math.sin(t * 7.3)
++  at(flames.lantern.x, flames.lantern.y, flames.lantern.z, 1.15 * flick, [1.3, 0.72, 0.3], 8)
++  for (const b of [flames.brazier, flames.second])
++    at(b.x, b.y, b.z, 2.1 * flick, [1.35, 0.74, 0.27], 6)
++  at(flames.portal.x, flames.portal.y, flames.portal.z, 0.95 * flick, [1.35, 0.78, 0.36], 4.6)
++  at(flames.altar.x, flames.altar.y, flames.altar.z, 1 * flick, [1.3, 0.62, 0.24], 7)
++  at(flames.saint.x, flames.saint.y, flames.saint.z, 0.5 * flick, [1.3, 0.75, 0.36], 3)
++  for (const [x, y] of [
++    [-10.5, 0.1],
++    [-3, -0.4],
++    [5.4, 1.2],
++    [9, -0.4],
++    [17.5, -0.4],
++  ] as const)
++    at(x, y, 0.35, 0.34 + 0.3 * beat, [1.25, 0.32, 0.1], 4.2)
++  // 火籠の炎は、松明の炎を位相をずらして寄せる。
++  for (const b of [flames.brazier, flames.second])
++    for (let i = 0; i < 4; i++) {
++      const a = i * 1.7 + 0.4,
++        w = 16 / p.k
++      p.air?.flame(
++        ground.x + b.x + Math.cos(a) * 0.17,
++        ground.y + b.y + Math.sin(a) * 0.17,
++        1.12 + (i & 1) * 0.12,
++        w,
++        w / 0.819152,
++        mat.wick,
++        (Math.floor(t * 12) + i * 5 + (b === flames.second ? 3 : 0)) % 12,
++      )
++    }
++}
++
++// 低い日差しは街路を斜めに横切り、夜は月明かりが屋根の縁だけに残る。
++export function sunward(time: number): [number, number] {
++  const day = sun(time) > 0
++  const drift = Math.floor(((time / 3600) % 24) * 5) / 5
++  const turn = day ? 1.98 + (drift - 14) * 0.035 : 2.75
++  return [Math.cos(turn) * 1.1, Math.sin(turn) * 1.1]
++}
++// 日差しの帯、明るい所のにじみ、灯りの周りの光。
++export function haze(g: Game): readonly [number, number, number] {
++  const day = sun(g.time)
++  return [0.0052 * day + 0.003, 0.2 + 0.34 * (1 - day), 0.013 + 0.065 * (1 - day)]
++}
++// 昼は霞んだ金色、夜は青紫の闇に火の橙を重ねる。
++export function air(g: Game): Air {
++  const day = sun(g.time),
++    rain = g.weather === '雨' ? 0.5 : g.weather === '霧' ? 0.4 : 1
++  const dusk = 4 * day * (1 - day)
++  const mix = (a: number, b: number, c = 0) => a + (b - a) * day + c * dusk
++  return {
++    sun: [mix(0.3, 2.75, 0.3) * rain, mix(0.36, 2.3, -0.2) * rain, mix(0.68, 1.72, -0.3) * rain],
++    sky: [mix(0.15, 0.42), mix(0.16, 0.56), mix(0.36, 0.92)],
++    fogColor: [mix(0.022, 0.18, 0.05), mix(0.022, 0.23), mix(0.05, 0.3)],
++    fog: g.weather === '霧' ? 0.05 : 0.011,
++    night: [mix(0.13, 0.08), mix(0.13, 0.085), mix(0.25, 0.1), 0.6],
++  }
++}
+diff --git a/src/view/stack/tones.ts b/src/view/stack/tones.ts
+new file mode 100644
+index 0000000..91b36fd
+--- /dev/null
++++ b/src/view/stack/tones.ts
+@@ -0,0 +1,119 @@
++// 建物と地面の配色。暗い側は藍へ、明るい側は暖色へ色相をずらした10段の帯を並べる。
++// 断面には色ではなく番号を持たせるので、同じ形を別の色の家として置ける。
++export const steps = 10
++const ramps = {
++  cobble: [0x0d0f1a, 0x35373e, 0x8c8677],
++  stone: [0x10131f, 0x434a59, 0xa8a498],
++  sandstone: [0x17131c, 0x63564a, 0xc4ae85],
++  plaster: [0x1c1820, 0x6e6355, 0xcdb890],
++  mould: [0x12161a, 0x42483f, 0x8a8a6c],
++  timber: [0x0d0a0e, 0x35261f, 0x7d5638],
++  drift: [0x0f0e10, 0x3f3a37, 0x86796a],
++  slate: [0x0c101c, 0x2c394f, 0x6f8298],
++  clay: [0x180b0f, 0x5a2c24, 0xa8603c],
++  bone: [0x1d191a, 0x766c5c, 0xd6c8a4],
++  moss: [0x0b1214, 0x293424, 0x636940],
++  ivy: [0x071012, 0x17382f, 0x4f8050],
++  russet: [0x17070f, 0x6a1a1c, 0xc24a26],
++  earth: [0x0c0a0c, 0x2a2321, 0x5c4f3e],
++  mire: [0x0a0a0d, 0x221e20, 0x4c4340],
++  hay: [0x17131a, 0x64533a, 0xb89a58],
++  iron: [0x0d0d16, 0x343643, 0x8f8f98],
++  rust: [0x170c13, 0x5a3024, 0xb06f41],
++  cloth: [0x14060e, 0x6a121c, 0xb83428],
++  linen: [0x1b1819, 0x6c635a, 0xc4b697],
++  pallor: [0x17171a, 0x5f6062, 0xb4aea2],
++  wax: [0x38252a, 0xa88352, 0xf3e1a6],
++  gore: [0x0c0508, 0x2c0c12, 0x561a1a],
++  verdigris: [0x080f14, 0x1a3b3d, 0x4f8a78],
++} as const
++export type Tone = keyof typeof ramps
++const names = Object.keys(ramps) as Tone[]
++export const tone = Object.fromEntries(names.map((n, i) => [n, 1 + i * steps])) as Record<
++  Tone,
++  number
++>
++// 帯に載らない色。光る物、硝子、切り口。
++export const special = {
++  pane: 241,
++  glare: 242,
++  flare: 243,
++  glass: 244,
++  ember: 245,
++  vein: 246,
++  blaze: 247,
++  spark: 248,
++  fire: 249,
++  cut: 250,
++  azure: 251,
++  ruby: 252,
++  gold: 253,
++  water: 254,
++} as const
++const fixed: Record<number, readonly [color: number, gloss: number, lit: boolean]> = {
++  241: [0xe08a3a, 60, true],
++  242: [0xffd27c, 60, true],
++  243: [0xf08c34, 60, true],
++  244: [0x27304c, 220, false],
++  245: [0x4a0c0c, 60, true],
++  246: [0x86180e, 60, true],
++  247: [0xcf4a18, 60, true],
++  248: [0xffa94e, 60, true],
++  249: [0xffc265, 60, true],
++  250: [0x0d0b13, 0, false],
++  251: [0x1d2a44, 200, false],
++  252: [0x9c1f24, 200, true],
++  253: [0xd08a36, 200, true],
++  254: [0x1a2434, 150, false],
++}
++const glossy: Partial<Record<Tone, number>> = {
++  cobble: 90,
++  slate: 14,
++  iron: 170,
++  mire: 36,
++  gore: 190,
++  verdigris: 110,
++  wax: 60,
++}
++// 家ごとの色違い。屋根、漆喰、木材だけを替える。
++const looks: Partial<Record<Tone, readonly [number, number, number]>>[] = [
++  {},
++  {
++    slate: [0x180c12, 0x4c2825, 0x8a5138],
++    plaster: [0x18181f, 0x5c5a5a, 0xb5ab98],
++  },
++  {
++    slate: [0x0b1118, 0x243a40, 0x5e8580],
++    plaster: [0x1d1618, 0x735843, 0xc99f68],
++  },
++]
++export const rows = looks.length * 2
++const mix = (a: number, b: number, t: number) => {
++  const f = (s: number) => Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t) << s
++  return f(16) | f(8) | f(0)
++}
++// 横256色、縦は色違い×消灯・点灯。α は艶、255 は自ら光る色。
++export function tones() {
++  const out = new Uint8Array(256 * rows * 4)
++  for (let row = 0; row < rows; row++) {
++    const put = (i: number, c: number, a: number) =>
++      out.set([(c >> 16) & 255, (c >> 8) & 255, c & 255, a], (row * 256 + i) * 4)
++    for (const name of names) {
++      const [dark, mid, light] = looks[row >> 1]![name] ?? ramps[name]
++      for (let i = 0; i < steps; i++) {
++        const t = i / (steps - 1)
++        put(
++          tone[name] + i,
++          t < 0.5 ? mix(dark, mid, t * 2) : mix(mid, light, t * 2 - 1),
++          glossy[name] ?? 10,
++        )
++      }
++    }
++    for (const [i, [c, gloss, lit]] of Object.entries(fixed)) {
++      const window = +i === special.pane || +i === special.glare
++      const off = window && !(row & 1)
++      put(+i, off ? (+i === special.pane ? 0x232b45 : 0x3a4767) : c, lit && !off ? 255 : gloss)
++    }
++  }
++  return out
++}
+diff --git a/src/view/volume.ts b/src/view/volume.ts
+index a504b82..4f5a720 100644
+--- a/src/view/volume.ts
++++ b/src/view/volume.ts
+@@ -163,24 +163,32 @@ export const atlas = { w: 256, d: 256, h: 80 } as const
+ export class Racks {
+   private slabs: { z: number; h: number; rows: { y: number; d: number; x: number }[] }[] = []
+   private top = 0
++  private room: { w: number; d: number; h: number }
++  constructor(room: { w: number; d: number; h: number } = atlas) {
++    this.room = room
++  }
++  get height() {
++    return this.top
++  }
+   place(w: number, d: number, h: number) {
+     const height = Math.ceil(h / 4) * 4,
+       depth = Math.ceil(d / 4) * 4
+-    if (w > atlas.w || depth > atlas.d || height > atlas.h) throw Error('断面の寸法が大きすぎます')
+-    const fresh = this.top + height <= atlas.h
++    if (w > this.room.w || depth > this.room.d || height > this.room.h)
++      throw Error('断面の寸法が大きすぎます')
++    const fresh = this.top + height <= this.room.h
+     // 新しい段を作れなくなったら、高さや奥行きの合わない段の空きも使う。空け直すと全部を送り直すため。
+     for (const slack of fresh ? [8] : [8, Infinity])
+       for (const slab of this.slabs) {
+         if (slab.h < h || slab.h > height + slack) continue
+         for (const row of slab.rows)
+-          if (row.d >= d && row.d <= depth + slack && row.x + w <= atlas.w) {
++          if (row.d >= d && row.d <= depth + slack && row.x + w <= this.room.w) {
+             const x = row.x
+             row.x += w
+             return [x, row.y, slab.z] as const
+           }
+         const last = slab.rows.at(-1)!
+         const y = last.y + last.d
+-        if (y + depth <= atlas.d) {
++        if (y + depth <= this.room.d) {
+           slab.rows.push({ y, d: depth, x: w })
+           return [0, y, slab.z] as const
+         }
+diff --git a/tools/alley.mjs b/tools/alley.mjs
+new file mode 100644
+index 0000000..f6e3840
+--- /dev/null
++++ b/tools/alley.mjs
+@@ -0,0 +1,41 @@
++// 路地の断面を焼いて1つのファイルにまとめる。名前を渡すとその部品だけを確かめる。
++import { Worker, isMainThread, parentPort, workerData } from 'worker_threads'
++import fs from 'fs'
++import zlib from 'zlib'
++const G = new URL('../src/view/stack/alley.ts', import.meta.url).href
++const OUT = new URL('../public/alley.bin', import.meta.url).pathname
++const { pieces } = await import(G)
++if (isMainThread) {
++  const only = process.argv.slice(2)
++  const names = pieces.map((p) => p.name).sort((a, b) => (b === 'paving') - (a === 'paving') || b.startsWith('rib') - a.startsWith('rib'))
++  const cache = new URL('../node_modules/.cache/alley', import.meta.url).pathname
++  fs.mkdirSync(cache, { recursive: true })
++  const queue = names.filter((n) => !only.length || only.some((o) => n.startsWith(o)) || !fs.existsSync(`${cache}/${n}.bin`))
++  await Promise.all(
++    Array.from({ length: 4 }, () => new Promise((ok, bad) => {
++      const w = new Worker(new URL(import.meta.url), { workerData: 1 })
++      const next = () => { const n = queue.shift(); if (n) w.postMessage(n); else { w.terminate(); ok() } }
++      w.on('message', (r) => { fs.writeFileSync(`${cache}/${r.name}.bin`, r.data); fs.writeFileSync(`${cache}/${r.name}.json`, JSON.stringify(r.head)); console.log(r.name, r.ms + 'ms', r.head.bricks.length + '塊', (r.data.length / 2e6).toFixed(2) + 'M'); next() })
++      w.on('error', bad)
++      next()
++    })),
++  )
++  const head = [], parts = []
++  let at = 0
++  for (const p of pieces) {
++    const h = JSON.parse(fs.readFileSync(`${cache}/${p.name}.json`)), d = fs.readFileSync(`${cache}/${p.name}.bin`)
++    head.push({ ...h, name: p.name, at, spots: p.spots }); parts.push(d); at += d.length
++  }
++  const json = Buffer.from(JSON.stringify(head)); const size = Buffer.alloc(4); size.writeUInt32LE(json.length)
++  const all = Buffer.concat([size, json, ...parts])
++  fs.mkdirSync(OUT.replace(/\/[^/]*$/, ''), { recursive: true })
++  fs.writeFileSync(OUT, all)
++  console.log('計', (at / 2e6).toFixed(1) + 'M画素', (all.length / 1e6).toFixed(1) + 'MB', head.reduce((n, h) => n + h.bricks.length, 0) + '塊', head.reduce((n, h) => n + h.bricks.length * h.spots.length, 0) + '個')
++  if (process.env.ZIP) console.log('br', (zlib.brotliCompressSync(all, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5, [zlib.constants.BROTLI_PARAM_LGWIN]: 24 } }).length / 1e6).toFixed(1) + 'MB')
++} else
++  parentPort.on('message', (name) => {
++    const t = performance.now()
++    const b = pieces.find((p) => p.name === name).make()
++    const data = Buffer.concat(b.bricks.map((q) => q.data))
++    parentPort.postMessage({ name, ms: Math.round(performance.now() - t), data, head: { origin: b.origin, bricks: b.bricks.map((q) => [q.x, q.y, q.z, q.w, q.d, q.h]) } })
++  })
