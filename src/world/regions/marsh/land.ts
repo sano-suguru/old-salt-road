@@ -6,7 +6,7 @@ const pts = (...v: number[]): Spot[] =>
 // 水門で動く水位。高い時は屋根と舟、低い時は底の道を使う。
 export const flood = { name: 'marsh', high: 5.1, low: 2 } as const
 // 水門の外の水路。水を抜いている間だけ流れる。
-export const drain = { name: 'marshDrain', high: dry, low: 2.1 } as const
+export const drain = { name: 'marshDrain', dry, high: 2.9, low: 2.1 } as const
 // 沈んだ村の通りの高さと、桟橋の根元の高さ。
 export const bed = 2.45
 export const quay = 4.55

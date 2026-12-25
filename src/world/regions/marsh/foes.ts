@@ -2,9 +2,10 @@ import type { Site } from '../../site.ts'
 import { bed, chapelBed } from './land.ts'
 import { high, low } from './village.ts'
 
+const at = (x: number, y: number, turn = 0, z = bed) => ({ layer: 0, x, y, z, turn })
+const lying = { walker: 'corpse', bloated: 'corpse', crawler: 'hidden' } as const
 // 沈んだ村の敵。水がある間は水の中に潜み、引くと同じ者が通りに立つ。
 export function foes(s: Site) {
-  const at = (x: number, y: number, turn = 0, z = bed) => ({ layer: 0, x, y, z, turn })
   // 水の中。桟橋と屋根の下り口のそばで待つ。
   for (const [i, [x, y, routine]] of (
     [
@@ -42,9 +43,8 @@ export function foes(s: Site) {
   ).entries())
     s.seat(`mud${i}`, kind, at(x, y, i * 2.1), {
       when: low,
-      mood:
-        kind === 'walker' || kind === 'bloated' ? 'corpse' : kind === 'crawler' ? 'hidden' : 'idle',
-    } as never)
+      ...(kind === 'leech' ? {} : { mood: lying[kind] }),
+    })
   // 身廊。水が引いても、楔へ向かって祈り続ける。大きな音がするまで振り向かない。
   for (const [i, [x, y]] of (
     [

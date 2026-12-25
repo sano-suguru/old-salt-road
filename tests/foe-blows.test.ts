@@ -106,7 +106,16 @@ describe('敵の攻撃', () => {
   it.each(fighters)('立ち尽くしていれば、%sの攻撃はいつか届く', (kind) => {
     // 近づき方の違いに合わせて、最初の距離だけを変える。
     const from: Partial<Record<FoeKind, number>> = { kelpie: 1.2, gargoyle: -2, hand: 4, leech: 3 }
-    const g = arena({ time: 47 }),
+    // 沈んだ村は、水の中でしか立っていられない。
+    const g = arena({
+        time: 47,
+        ...(kind === 'sunken'
+          ? {
+              water: (x: number) => (x > mid.x + 2 ? 2.6 : undefined),
+              height: (x: number) => (x > mid.x + 2 ? -0.6 : 0),
+            }
+          : {}),
+      }),
       { hero } = g.state,
       air: Partial<Record<FoeKind, number>> = { harpy: 4, wyvern: 14 }
     if (kind === 'rat') hero.hp = 30

@@ -432,7 +432,7 @@ export function slide(g: Game, h: Hero) {
     }
   }
   const water = space.water(h.layer, h.x, h.y),
-    wading = h.vz === 0 && water - h.z > 0.1 && space.depth(h) > swim.from * 0.4,
+    wading = h.vz === 0 && water - h.z > 0.1,
     bed = space.stand(h.layer, h.x, h.y, h.z, climbStep)
   let floor = bed
   if (water !== dry && water - bed > 1.45) {

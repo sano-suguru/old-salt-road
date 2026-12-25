@@ -22,7 +22,8 @@ export function piers(s: Site, x: number, y: number, n: number, turn = 0) {
     })
   }
 }
-export const low = 'marshLow'
+// 水が引ききった後と、水門を閉じている間。
+export const low = 'marshDry'
 export const high = '!marshLow'
 
 // 沈んだ村。家の1階は水門を開けた時だけ歩け、屋根はいつでも渡れる。
@@ -196,7 +197,7 @@ function nave(s: Site) {
     doors: { 0: { open: true }, 1: false, 2: false, 3: false },
     leaf: 'doorOld',
   })
-  const [hall, stair, belfry] = chapel.rooms
+  const [hall, , belfry] = chapel.rooms
   furnish(s, 'belfry', chapel, {
     鐘のあった部屋: [
       ['desk', { at: [5.35, -1.2], turn: Math.PI, called: '', note: 'chapel' }],
@@ -212,7 +213,7 @@ function nave(s: Site) {
   s.post('read', 'act', '塔の窓', inside(belfry!, 0.2, 1.3), {
     reach: 1.8,
     data: {
-      verb: '214人の名を読み上げる',
+      verb: '205人の名を読み上げる',
       time: 780,
       if: 'marshRoll',
       deny: '読む名を知らない',

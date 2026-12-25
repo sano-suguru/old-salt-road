@@ -65,9 +65,10 @@ export function lurch(g: Game, f: Foe, speed: number) {
 export type Go = { speed: number; run?: boolean; face?: number; direct?: boolean; stop?: number }
 // 目的地へ向かう。着いたら true。
 export function go(g: Game, f: Foe, d: FoeDef, to: Pos, o: Go): boolean {
-  const stop = o.stop ?? 0.4,
-    float = buoy(f, d),
-    swims = float !== undefined && g.space.depth(f) > 0.8
+  const float = buoy(f, d),
+    swims = float !== undefined && g.space.depth(f) > 0.8,
+    // 桟橋の上の相手には、板の下へ潜らず縁から手を伸ばす。
+    stop = Math.max(o.stop ?? 0.4, swims && to.z - f.z > 1.2 ? 1.15 : 0)
   if (f.layer === to.layer && dist(f, to) < stop && Math.abs(f.z - to.z) < (swims ? 2.6 : 1.3)) {
     halt(f)
     return true

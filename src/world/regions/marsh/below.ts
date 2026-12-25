@@ -147,14 +147,14 @@ export function below(s: Site) {
         text: '札は205枚。上の段だけ、9枚分が空いている。外した跡は、水より後だ。',
         reach: 2,
       })
-      s.post('basket', 'sign', '籠の中', s.at(732.2, 555.2), {
+      s.post('basket', 'act', '籠の中', s.at(732.2, 555.2), {
         text: '乾いた毛布と、名札が9枚。小さな足跡は、西の梯子へ向かい、戻っていない。',
         reach: 1.8,
       })
-      s.seat('leech1', 'leech', s.at(769, 551.6))
-      s.seat('leech2', 'leech', s.at(773.6, 554.4))
-      s.seat('leech3', 'leech', s.at(785, 561.8))
-      s.seat('bowel', 'bowel', s.at(766, 566.6))
+      s.seat('vault/leech1', 'leech', s.at(769, 551.6))
+      s.seat('vault/leech2', 'leech', s.at(773.6, 554.4))
+      s.seat('vault/leech3', 'leech', s.at(785, 561.8))
+      s.seat('vault/bowel', 'bowel', s.at(766, 566.6))
       s.seat('crawler', 'crawler', s.at(778, 557.6), { mood: 'hidden' })
       s.seat('ghost', 'drowned', { ...s.at(752.4, 536.4), turn: -quarter }, { routine: 'pray' })
       s.seat('rat1', 'rat', s.at(722, 562.6))
@@ -172,7 +172,7 @@ export function below(s: Site) {
     s.pass('drain', '暗渠の口', { ...s.at(800.2, 571.4), turn: -1 }, under(796.4, 567.4, Math.PI))
     s.pass('net', '床の下げ戸', inside(net, 0, -0.9, quarter), under(720.6, 563, quarter))
   })
-  s.during('!marshLow', () => {
+  s.during('!marshDry', () => {
     s.post('drain/shut', 'sign', '暗渠の口', s.at(800.2, 571.4), {
       text: '鉄の蓋の向こうで、水が鳴っている。沼の水が引くまで、開かない。',
       reach: 2,

@@ -1,0 +1,211 @@
+import { describe, expect, test } from 'vitest'
+import { Game } from '../src/sim/game.ts'
+import { offers } from '../src/sim/offers.ts'
+import { newState } from '../src/sim/state.ts'
+import { begin } from '../src/sim/step.ts'
+import { build } from '../src/world/build.ts'
+import { drain, flood } from '../src/world/regions/marsh/land.ts'
+import { order, put, run, use } from './sim-arena.ts'
+import { unreached } from './world-walk.ts'
+
+type Start = { x: number; y: number; z?: number; time?: number; wild?: boolean }
+function marsh(o: Start) {
+  const site = build(1),
+    state = newState(1, 'knight', { layer: 0, x: o.x, y: o.y, z: o.z ?? 0, turn: 0 })
+  state.time = o.time ?? 36
+  state.night.day = 1
+  state.beat.next = 1e6
+  state.weather = { kind: 'clear', until: 1e6, last: 'clear', since: 0, wind: 0.2 }
+  // 仕掛けだけを確かめる時は、配置した敵を出さない。
+  if (!o.wild) for (const s of site.seats) state.spent[s.id] = 1
+  const g = new Game(state, site)
+  begin(g, true)
+  g.state.hero.z = g.space.stand(0, o.x, o.y, o.z ?? 99, 0.4)
+  return g
+}
+const level = (g: Game) => g.state.levels[flood.name] ?? flood.high
+const empty = (g: Game) => {
+  g.set('marshLow')
+  run(g, 900, {}, () => g.flag('marshDry') > 0)
+}
+const fill = (g: Game) => {
+  g.set('marshLow', 0)
+  run(g, 900, {}, () => level(g) === flood.high)
+}
+// 表示されている行動を、文で選んで終わりまで行う。
+const act = (g: Game, name: string) => {
+  const o = offers(g).find((v) => v.text === name)
+  expect(o, name).toBeDefined()
+  use(g, o!.act, o!.target, o!.data)
+}
+const text = (g: Game) => offers(g).map((v) => v.text)
+
+describe('水位', () => {
+  test('水を抜いた後も、底の道、家の中、暗渠まで行き止まりがない', () => {
+    const site = build(1)
+    site.survey.land.levels[flood.name] = flood.low
+    site.survey.land.levels[drain.name] = drain.low
+    site.survey.land.refill()
+    expect(unreached(site, ['marshLow', 'marshDry'], 'marsh')).toEqual([])
+  })
+  test('巻き上げ機で水が少しずつ引き、もう一度使うと元に戻る', () => {
+    const g = marsh({ x: 801.6, y: 558.7, z: 8 })
+    act(g, '巻き上げ機を回して、水を抜く')
+    expect(g.flag('marshLow')).toBe(1)
+    run(g, 150)
+    expect(level(g)).toBeLessThan(flood.high)
+    expect(level(g)).toBeGreaterThan(flood.low)
+    expect(g.flag('marshDry')).toBe(0)
+    run(g, 600)
+    expect(level(g)).toBe(flood.low)
+    expect(g.flag('marshDry')).toBe(1)
+    expect(g.space.depth({ layer: 0, x: 762, y: 562.4, z: 2.5 })).toBe(0)
+    expect(g.state.foes.length).toBeGreaterThan(5)
+    g.state.foes = []
+    act(g, '歯止めを外して、水門を閉じる')
+    expect(g.flag('marshDry')).toBe(0)
+    run(g, 800)
+    expect(level(g)).toBe(flood.high)
+    expect(g.space.water(0, 804, 573)).toBeLessThan(0)
+  })
+  test('途中で保存して読み込んでも、水面と舟の高さが続く', () => {
+    const g = marsh({ x: 801.6, y: 558.7, z: 8 })
+    g.set('marshLow')
+    run(g, 200)
+    const saved = structuredClone(g.state),
+      again = new Game(saved, build(1))
+    expect(again.space.water(0, 770, 575)).toBeCloseTo(level(g), 5)
+    run(again, 600)
+    const boat = again.state.vehicles.find((v) => v.kind === 'boat' && v.x > 700)!
+    expect(boat.z).toBeLessThan(4)
+    expect(level(again)).toBe(flood.low)
+  })
+  test('楔は、水を抜いた後の身廊で打てる', () => {
+    const g = marsh({ x: 756.4, y: 547.2, z: 1.7 })
+    expect(text(g).some((t) => t.includes('大槌'))).toBe(false)
+    empty(g)
+    g.state.hero.hp = 100
+    Object.assign(g.state.hero, { x: 756.4, y: 547.2, z: 1.7 })
+    expect(text(g).some((t) => t.includes('大槌'))).toBe(true)
+  })
+})
+describe('沈んだ村', () => {
+  const boss = (g: Game) => g.state.foes.find((f) => f.kind === 'sunken')!
+  const meet = (o: Partial<Start> = {}) => {
+    const g = marsh({ x: 749.5, y: 567.6, z: 5.5, ...o })
+    g.state.spent = Object.fromEntries(
+      Object.entries(g.state.spent).filter(([k]) => k !== 'foe/marsh/sunken'),
+    )
+    run(g, 16)
+    return g
+  }
+  const angry = (g: Game) => {
+    const h = g.state.hero
+    Object.assign(boss(g), {
+      mind: 'chase',
+      aware: 1,
+      target: 'hero',
+      seen: { layer: 0, x: h.x, y: h.y, z: h.z, t: g.tick },
+    })
+  }
+  test('桟橋の上の相手へ寄って打ち、水から上がらない', () => {
+    const g = meet()
+    angry(g)
+    const log = run(
+      g,
+      900,
+      () => ((g.state.hero.breath = 100), {}),
+      () => g.state.hero.hp < 90,
+    )
+    expect(log.cues.some((c) => c.name === 'heave')).toBe(true)
+    expect(g.state.hero.hp).toBeLessThan(90)
+    expect(g.space.water(0, boss(g).x, boss(g).y)).toBeCloseTo(flood.high, 3)
+  })
+  test('棟の上には届かず、代わりに溺死者を呼ぶ', () => {
+    const g = meet({ x: 762.35, y: 569, z: 8.2 })
+    angry(g)
+    const log = run(g, 500)
+    expect(g.state.hero.hp).toBeGreaterThan(95)
+    expect(log.cues.some((c) => c.name === 'shriek')).toBe(true)
+  })
+  test('水が引くと、残りの体力に応じた数へ分かれ、全員倒すと終わる', () => {
+    const g = meet({ x: 801.6, y: 558.7, z: 8 }),
+      b = boss(g)
+    b.hp = 450
+    empty(g)
+    run(g, 90)
+    expect(b.hidden).toBe(true)
+    const parts = g.state.foes.filter((f) => f.form['part'])
+    expect(parts).toHaveLength(6)
+    for (const f of parts) Object.assign(f, { hp: 0, dead: g.tick })
+    run(g, 2)
+    expect(g.flag('sunkenDown')).toBe(1)
+  })
+  test('分かれた者を残して水を戻すと、残りの数だけの体力で集まり直す', () => {
+    const g = meet({ x: 801.6, y: 558.7, z: 8 }),
+      b = boss(g)
+    empty(g)
+    run(g, 90)
+    const parts = g.state.foes.filter((f) => f.form['part'])
+    expect(parts).toHaveLength(12)
+    for (const f of parts.slice(0, 8)) Object.assign(f, { hp: 0, dead: g.tick })
+    fill(g)
+    run(g, 2)
+    expect(b.hidden).toBeUndefined()
+    expect(b.hp).toBeCloseTo(300, 0)
+    expect(g.state.foes.some((f) => f.form['part'] && f.dead === undefined)).toBe(false)
+  })
+  test('名簿の名を読み上げると、戦わずに静まる', () => {
+    const g = marsh({ x: 762.6, y: 546.1, z: 8.4 })
+    expect(offers(g).find((o) => o.text.includes('名を読み上げる'))?.why).toBeTruthy()
+    order(g, { do: 'use', act: 'read', target: 'note/marsh/roll' })
+    expect(g.flag('marshRoll')).toBe(1)
+    act(g, '205人の名を読み上げる')
+    expect(g.flag('marshNamed')).toBe(1)
+    Object.assign(g.state.hero, { x: 749.5, y: 567.6, z: 5.45 })
+    const f = put(g, 'sunken', 2, -4, { z: 2.5 })
+    Object.assign(f, { mind: 'chase', aware: 1, target: 'hero' })
+    const d = put(g, 'drowned', 3, 2)
+    Object.assign(d, { mind: 'chase', aware: 1, target: 'hero' })
+    run(g, 400)
+    expect(g.state.hero.hp).toBeGreaterThan(95)
+    expect(f.mind).toBe('idle')
+  })
+  test('舟に乗っていると、下から返されて水へ落ちる', () => {
+    const g = meet({ x: 749, y: 564, z: 5.1 }),
+      v = g.state.vehicles.find((o) => o.kind === 'boat' && o.x > 700)!
+    Object.assign(v, { x: 749, y: 564, z: 5.1 })
+    g.state.hero.boat = v.id
+    angry(g)
+    const log = run(g, 600, {}, () => !g.state.hero.boat)
+    expect(g.state.hero.boat).toBeUndefined()
+    expect(log.said).toContain('舟がひっくり返った')
+  })
+})
+describe('深い水', () => {
+  test('落ちても溺れきる前に桟橋へ上がれ、息が尽きるまで浮いていると傷つく', () => {
+    const g = marsh({ x: 751, y: 583, z: 5.5 })
+    Object.assign(g.state.hero, { x: 751, y: 582.6, z: 4 })
+    run(g, 200, { mx: 0, my: -1 }, () => g.state.hero.z > 5.3)
+    expect(g.state.hero.z).toBeGreaterThan(5.3)
+    Object.assign(g.state.hero, { x: 768, y: 575, z: 4, hp: 100, breath: 100 })
+    run(g, 1200, {}, () => g.state.hero.hp < 90)
+    expect(g.state.hero.hp).toBeLessThan(90)
+  })
+  test('追う溺死者は水面まで浮き、桟橋の上の足首を掴む', () => {
+    const g = marsh({ x: 751, y: 580.7, z: 5.5 })
+    const f = put(g, 'drowned', 0, 4, { z: 2.5 })
+    Object.assign(f, {
+      mind: 'chase',
+      aware: 1,
+      target: 'hero',
+      seen: { layer: 0, x: 751, y: 580.7, z: 5.45, t: g.tick },
+    })
+    run(g, 900, {}, () => !!g.state.hero.held || g.state.hero.hp < 95)
+    expect(f.z).toBeGreaterThan(3.4)
+    expect(!!g.state.hero.held).toBe(true)
+    // 振りほどかなければ、水の中へ引きずり落とされる。
+    run(g, 200, {}, () => g.state.hero.z < 5)
+    expect(g.state.hero.z).toBeLessThan(5)
+  })
+})

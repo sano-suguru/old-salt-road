@@ -155,6 +155,8 @@ function land(g: Game, f: Foe, d: FoeDef, b: Blow) {
   const a = f.act!,
     h = g.state.hero,
     aim = a.aim!
+  // 水に浮く者は、腕を上へ伸ばして打つ。
+  const afloat = d.float !== undefined && d.size === 'human' && g.space.depth(f) > 0.8
   const touches = (
     p: { layer: number; x: number; y: number; z: number },
     r: number,
@@ -173,7 +175,7 @@ function land(g: Game, f: Foe, d: FoeDef, b: Blow) {
     return (
       g.space.ray(
         f.layer,
-        { x: f.x, y: f.y, z: low + Math.min(1.2, d.tall * 0.6) },
+        { x: f.x, y: f.y, z: low + (afloat ? d.tall : Math.min(1.2, d.tall * 0.6)) },
         { x: p.x, y: p.y, z: p.z + tall * 0.55 },
         'fly',
       ) > 0.97
@@ -265,8 +267,18 @@ function hold(g: Game, f: Foe, d: FoeDef): boolean {
     harmHero(g, { harm: b.harm * strengthOf(f), how: 'bite', by: f.kind, from: f.facing })
     g.sound('chew', f, 7, { by: f.id, who: f.kind })
   }
-  // 水の中の者は、深い方へ引く。
-  if (d.swim && g.space.depth(f) > 0.3) {
+  // 桟橋の上の相手は、縁から水へ引きずり落とす。
+  if (d.float !== undefined && h.z - f.z > 1) {
+    const a = toward(h, f)
+    h.x += Math.cos(a) * 0.012
+    h.y += Math.sin(a) * 0.012
+    if (g.space.stand(h.layer, h.x, h.y, h.z) < h.z - 1) {
+      delete h.held
+      h.stagger = 14
+      g.sound('splash', h, 14, { by: f.id })
+    }
+  } else if (d.swim && g.space.depth(f) > 0.3) {
+    // 水の中の者は、深い方へ引く。
     const e = 0.7,
       gx = g.space.depth({ ...f, x: f.x + e }) - g.space.depth({ ...f, x: f.x - e }),
       gy = g.space.depth({ ...f, y: f.y + e }) - g.space.depth({ ...f, y: f.y - e }),

@@ -39,7 +39,7 @@ function ferryman(s: Site) {
   })
   const room = hut.rooms[0]!
   s.post('hut/wall', 'sign', '数を刻んだ壁', inside(room, 1.3, -1.6), {
-    text: '縦の線が、5本ずつ束ねてある。214で一度途切れ、また一から始まる。毎晩、繰り返している。',
+    text: '縦の線が、5本ずつ束ねてある。205で途切れ、そこから先に、短い線が9本だけ離して刻んである。',
     reach: 1.9,
   })
   const folk = (
@@ -121,20 +121,25 @@ function hamlet(s: Site) {
     寝室: ['bed', ['chest', { fixed: ['bolt*6', 'bandage*2'] }], ['candles', { lit: true }]],
   })
   furnish(s, 'wide', wide, {
-    居間: ['hearth', 'cupboard'],
-    寝室: ['cot', ['chest', {}]],
+    居間: ['hearth', ['cupboard', { at: [-2.4, -0.5], turn: Math.PI }]],
+    寝室: [
+      ['cot', { at: [2.4, -1.3] }],
+      ['chest', { at: [0.9, -0.5] }],
+    ],
     網を編む部屋: [
-      ['spinningWheel', { called: '' }],
-      ['basket', { fixed: ['needle', 'cloth*3'] }],
+      ['spinningWheel', { at: [-0.2, 1.7], turn: quarter, called: '' }],
+      ['basket', { at: [-2, 1.05], fixed: ['needle', 'cloth*3'] }],
     ],
   })
   furnish(s, 'lean', lean, {
     居間: [
-      ['tableRound', { called: '' }],
-      ['chairBroken', {}],
+      ['tableRound', { at: [-1.9, -0.9], called: '' }],
       ['shelf', { table: 'fisher' }],
     ],
-    傾いた寝室: ['bed', ['crate', { fixed: ['firepot', 'charcoal*2'] }]],
+    傾いた寝室: [
+      ['bed', { at: [2.7, -0.4] }],
+      ['crate', { at: [0.9, -1.3], fixed: ['firepot', 'charcoal*2'] }],
+    ],
   })
   furnish(s, 'old', old, {
     居間: ['hearth', ['chest', { fixed: ['spear', 'herb*2'] }], ['stool', {}]],
@@ -144,7 +149,7 @@ function hamlet(s: Site) {
   s.seat('wide/weave', 'walker', inside(wide.rooms[2]!, 0.4, 0.2, 1), { routine: 'weave' })
   s.seat('wide/bed', 'crawler', inside(wide.rooms[1]!, 0.2, 0.2), { mood: 'hidden' })
   s.seat('old/sit', 'walker', inside(old.rooms[0]!, 0.3, 0.8, 2), { routine: 'sit' })
-  s.seat('lean/bloated', 'bloated', inside(lean.rooms[1]!, 0.1, 0.4, 0.5), { mood: 'corpse' })
+  s.seat('lean/bloated', 'bloated', inside(lean.rooms[1]!, 0.7, -0.9, 0.5), { mood: 'corpse' })
   for (const [x, y, turn] of [
     [717.6, 557.6, -0.95],
     [719.4, 555.1, -0.95],
@@ -173,7 +178,7 @@ function hamlet(s: Site) {
   s.zone('marsh/hamlet', 725, 545, 15, { name: '杭の家' })
 }
 function graves(s: Site) {
-  // マティスが立てた、212本の杭。並びの端に、名のない2本分の場所が空いている。
+  // マティスが立てた杭。並びの端に、9人分の場所が空いている。
   const r = s.random('graves')
   let n = 0
   for (let j = 0; j < 9; j++)
@@ -188,23 +193,30 @@ function graves(s: Site) {
       n++
     }
   things(s, [
-    ['graveOpen', 704.6, 557.4, 0.2],
-    ['graveOpen', 706.6, 554, 0.1],
-    ['spade', 703, 556, 0.6],
+    ['graveOpen', 703.4, 549.6, -0.1],
+    ['graveOpen', 706.3, 549.9, 0.2],
+    ['graveOpen', 709.2, 549.6, 0.1],
+    ['graveOpen', 704.0, 553.0, 0.0],
+    ['graveOpen', 706.9, 552.7, -0.1],
+    ['graveOpen', 709.8, 553.0, 0.2],
+    ['graveOpen', 704.6, 555.8, 0.1],
+    ['graveOpen', 707.5, 556.1, 0.0],
+    ['graveOpen', 710.4, 555.8, -0.1],
+    ['spade', 702, 558.4, 0.6],
     ['willow', 684.2, 543.6, 0.4],
     ['oakDead', 698.6, 540, 2.6],
     ['shrineRoad', 697.6, 565.6, 0.2],
     ['candles', 698.8, 566.6, 0, { lit: true }],
     ['bench', 700.6, 565.4, 0.3],
     ['lamppost', 704.4, 567.6, 0, { lit: true }],
-    ['bier', 708.4, 558.8, 1.1],
+    ['bier', 709.8, 561.4, 1.1],
   ])
   s.post('graves', 'sign', '並んだ杭', s.at(701.6, 560.6), {
-    text: '1本ずつ名を彫った杭が、212本。端の2つの穴には、まだ何も立っていない。',
+    text: '1本ずつ名を彫った杭が、205本。端の9つの穴には、まだ何も立っていない。',
     reach: 2.4,
   })
-  s.store('bier', '棺台の包み', s.at(708.4, 558.8), { fixed: ['cloth*2', 'candle*2'], reach: 1.9 })
-  s.seat('graves/walker', 'walker', { ...s.at(703.6, 555.8), turn: 2.2 }, { routine: 'hoe' })
+  s.store('bier', '棺台の包み', s.at(709.8, 561.4), { fixed: ['cloth*2', 'candle*2'], reach: 1.9 })
+  s.seat('graves/walker', 'walker', { ...s.at(702.4, 554.2), turn: 2.2 }, { routine: 'hoe' })
   s.seat('graves/crow', 'crow', s.at(692, 552))
   s.seat('graves/crow2', 'crow', s.at(695, 549))
   s.zone('marsh/graves', 694, 553, 14, { name: '名の丘' })
@@ -214,7 +226,7 @@ function sluice(s: Site) {
   // 水門。小屋の巻き上げ機で開け閉めする。
   const z = 4.9
   s.put('sluice', 790.5, 566, { turn: -quarter, z, when: high })
-  s.put('sluiceOpen', 790.5, 566, { turn: -quarter, z, when: low })
+  s.put('sluiceOpen', 790.5, 566, { turn: -quarter, z, when: 'marshLow' })
   things(s, [
     ['dyke', 790.4, 560.85, quarter, { z }],
     ['dyke', 790.4, 571.15, quarter, { z }],
@@ -245,7 +257,7 @@ function sluice(s: Site) {
     },
   })
   s.post('winch/shut', 'act', '巻き上げ機', inside(room, 0, 0.2), {
-    when: low,
+    when: 'marshLow',
     reach: 2,
     data: {
       ...common,
@@ -315,7 +327,7 @@ function dyke(s: Site) {
   })
   s.store('dyke/tent', '天幕の荷', s.at(778.4, 507.8), { table: 'soldier', reach: 2.2 })
   s.store('dyke/bed', '天幕の寝袋', s.at(752, 506.2), { fixed: ['gambeson', 'coin*4'], reach: 2.2 })
-  // 水が引くと、切れ目の底に2人いる。216の夜の、余りの2人。
+  // 水が引くと、切れ目の底に2人いる。207の夜の、余りの2人。
   s.during(low, () => {
     things(s, [
       ['corpseCloth', 764.6, 523.4, 0.6],
