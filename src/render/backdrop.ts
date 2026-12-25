@@ -432,7 +432,7 @@ export class Paint {
     gl.uniform3f(q.at('levels'), cut.low, cut.ceil, 0)
   }
   // area は画面の画素（下向き）で、描く範囲の外の物を省く。
-  surfaces(v: View, ox: number, oy: number, area: Rect, cut = v.cut) {
+  surfaces(v: View, ox: number, oy: number, area: Rect, cut = v.cut, skip?: (it: Item) => boolean) {
     const { gl } = this.kit,
       p = this.programs.brick
     this.aim(this.programs.ground, v, ox, oy)
@@ -446,7 +446,7 @@ export class Paint {
     gl.enable(gl.CULL_FACE)
     const list: [number, Item, Model][] = []
     for (const it of this.around) {
-      if (!this.alive(it)) continue
+      if (!this.alive(it) || skip?.(it)) continue
       const m = this.atlas.models.get(it.part)
       if (!m || !meets(viewBounds(it, m.lo, m.hi, v), area)) continue
       list.push([it.x * sa + it.y * ca + it.z * 0.7, it, m])
@@ -481,6 +481,7 @@ export class Backdrop {
     bearing: WebGLTexture
     depth: WebGLTexture
     frame: WebGLFramebuffer
+    shading: WebGLFramebuffer
   }
   bareAt: { x: number; y: number; key: string } | undefined
   constructor(kit: Kit, paint: Paint) {
@@ -505,8 +506,15 @@ export class Backdrop {
     })
     const albedo = kit.plane('bareAlbedo', gl.RGBA8, bareSide, bareSide),
       bearing = kit.plane('bareBearing', gl.RGBA8, bareSide, bareSide),
-      depth = kit.plane('bareDepth', gl.DEPTH_COMPONENT24, bareSide, bareSide)
-    this.bare = { albedo, bearing, depth, frame: kit.target([albedo, bearing], depth) }
+      depth = kit.plane('bareDepth', gl.DEPTH_COMPONENT24, bareSide, bareSide),
+      shade = kit.plane('bareShade', gl.R8, bareSide, bareSide)
+    this.bare = {
+      albedo,
+      bearing,
+      depth,
+      frame: kit.target([albedo, bearing], depth),
+      shading: kit.target([shade]),
+    }
   }
   get busy() {
     return !!this.making || !this.view || this.dirty.length > 0
@@ -726,7 +734,7 @@ export class Backdrop {
     return swapped
   }
   // 主人公を隠す物を除いた画像。体の周りの狭い範囲だけを描く。
-  uncover(x: number, y: number, cut: Cut, key: string) {
+  uncover(x: number, y: number, cut: Cut, key: string, skip: (it: Item) => boolean) {
     const { gl } = this.kit,
       v = this.view!
     const old = this.bareAt
@@ -738,7 +746,19 @@ export class Backdrop {
     gl.clearColor(0, 0, 0, 0)
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
     const h = bareSide / 2
-    this.paint.surfaces(v, -x, -y, { x0: x - h, y0: y - h, x1: x + h, y1: y + h }, cut)
+    this.paint.surfaces(v, -x, -y, { x0: x - h, y0: y - h, x1: x + h, y1: y + h }, cut, skip)
+    // 抜いた所にも、周りと同じ日向と日陰を付ける。
+    const { albedo, bearing, depth, shading } = this.bare,
+      p = this.paint.programs.shade
+    this.kit.bind('albedo', albedo)
+    this.kit.bind('bearing', bearing)
+    this.kit.bind('depth', depth)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, shading)
+    gl.viewport(0, 0, bareSide, bareSide)
+    this.paint.aim(p, v, -x, -y)
+    gl.uniform2f(p.at('extent'), bareSide, bareSide)
+    this.light(p, v.layer)
+    this.paint.screen()
   }
 }
 export const bareSide = 160

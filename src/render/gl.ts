@@ -26,6 +26,7 @@ export const units = [
   'bareAlbedo',
   'bareBearing',
   'bareDepth',
+  'bareShade',
   'previous',
   'aura',
 ] as const

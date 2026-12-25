@@ -1,7 +1,7 @@
 import { clamp } from '../core/math.ts'
 import { Volumes } from '../body/core/volume.ts'
 import { rows, tones } from '../art/tones.ts'
-import type { Item, Site } from '../world/site.ts'
+import { partOf, type Item, type Site } from '../world/site.ts'
 import type { Space } from '../world/space.ts'
 import { Air, airStride } from './air.ts'
 import { Atlas } from './atlas.ts'
@@ -111,6 +111,7 @@ export class Stage {
   private melting = false
   private last = 0
   private hole = 0
+  private hiding: readonly Item[] = []
   private bloom = 0
   lost = false
   onrestore: () => void = () => {}
@@ -337,41 +338,80 @@ export class Stage {
     }
     gl.disable(gl.CULL_FACE)
   }
-  // 主人公が建物や木の裏にいるか。目へ向かう線が、手前の物の箱を通るかで調べる。
-  private hidden(s: Shot) {
-    const { hero, camera } = s
-    if (s.cut || !hero.tall) return false
+  // 主人公を隠している物。目へ向かう線が、手前の物の塊を通るかで調べる。
+  private hiders(s: Shot) {
+    const { hero, camera } = s,
+      out: Item[] = []
+    if (s.cut || !hero.tall) return out
     const sa = Math.sin(camera.angle),
       ca = Math.cos(camera.angle)
-    const eye = [sa * cosB, ca * cosB, sinB] as const
     for (const it of this.paint.items()) {
       if (!this.paint.alive(it)) continue
       const m = this.atlas.models.get(it.part)
       if (!m || m.hi[2] * it.size < 1.3) continue
       const c = Math.cos(it.turn),
-        q = Math.sin(it.turn)
-      const px = hero.x - it.x,
+        q = Math.sin(it.turn),
+        px = hero.x - it.x,
         py = hero.y - it.y,
-        pz = hero.z + hero.tall * 0.55 - it.z
-      const o = [px * c + py * q, py * c - px * q, pz],
-        d = [eye[0] * c + eye[1] * q, eye[1] * c - eye[0] * q, eye[2]]
-      let t0 = 0.4,
-        t1 = 60
-      for (let i = 0; i < 3 && t0 < t1; i++) {
-        const lo = m.lo[i]! * it.size,
-          hi = m.hi[i]! * it.size
-        if (Math.abs(d[i]!) < 1e-6) {
-          if (o[i]! < lo || o[i]! > hi) t1 = -1
-          continue
+        x = px * c + py * q,
+        y = py * c - px * q,
+        z = hero.z - it.z
+      const d = [cosB * (sa * c + ca * q), cosB * (ca * c - sa * q), sinB]
+      const pierced = (rise: number, lo: ArrayLike<number>, hi: ArrayLike<number>, i: number) => {
+        let t0 = 0.4,
+          t1 = 60
+        const o = [x, y, z + rise]
+        for (let k = 0; k < 3 && t0 < t1; k++) {
+          const a = lo[i + k]! * it.size,
+            b = hi[i + k]! * it.size
+          if (Math.abs(d[k]!) < 1e-6) {
+            if (o[k]! < a || o[k]! > b) return false
+            continue
+          }
+          const u = (a - o[k]!) / d[k]!,
+            v = (b - o[k]!) / d[k]!
+          t0 = Math.max(t0, Math.min(u, v))
+          t1 = Math.min(t1, Math.max(u, v))
         }
-        const a = (lo - o[i]!) / d[i]!,
-          b = (hi - o[i]!) / d[i]!
-        t0 = Math.max(t0, Math.min(a, b))
-        t1 = Math.min(t1, Math.max(a, b))
+        return t0 < t1
       }
-      if (t0 < t1) return true
+      const { bounds } = m,
+        ends = bounds.subarray(3)
+      const covers = (rise: number) => {
+        if (!pierced(rise, m.lo, m.hi, 0)) return false
+        for (let i = 0; i < bounds.length; i += 6) if (pierced(rise, bounds, ends, i)) return true
+        return false
+      }
+      if (covers(hero.tall * 0.25) || covers(hero.tall * 0.8)) out.push(it)
     }
-    return false
+    return out
+  }
+  // 隠している物と、その中の家具を抜く。主人公を載せている物は残し、手前だけを切る。
+  private omit(list: readonly Item[], hero: Shot['hero']) {
+    const local = (it: Item, x: number, y: number) => {
+      const c = Math.cos(it.turn),
+        q = Math.sin(it.turn),
+        dx = x - it.x,
+        dy = y - it.y
+      return [(dx * c + dy * q) / it.size, (dy * c - dx * q) / it.size] as const
+    }
+    const gone = list.filter((it) => {
+      const [x, y] = local(it, hero.x, hero.y),
+        z = (hero.z - it.z) / it.size
+      return !partOf(it.part).floors?.some(
+        (f) =>
+          Math.abs(f.z - z) < Math.abs(f.rise ?? 0) / 2 + 0.3 &&
+          Math.hypot(f.x - x, f.y - y) < Math.hypot(f.w, f.d) / 2,
+      )
+    })
+    return (it: Item) =>
+      gone.some((g) => {
+        if (g === it) return true
+        const m = this.atlas.models.get(g.part)
+        if (!m || it.z < g.z - 0.5) return false
+        const [x, y] = local(g, it.x, it.y)
+        return x > m.lo[0] + 0.3 && x < m.hi[0] - 0.3 && y > m.lo[1] + 0.3 && y < m.hi[1] - 0.3
+      })
   }
 
   draw(s: Shot) {
@@ -411,8 +451,9 @@ export class Stage {
 
     // 隠れている間だけ、体の周りの手前の物を抜く。
     const { hero } = s
-    const covered = this.hidden({ ...s, camera })
-    this.hole += ((covered ? 1 : 0) - this.hole) * (1 - Math.exp(-dt * 9))
+    const hiders = this.hiders({ ...s, camera })
+    if (hiders.length) this.hiding = hiders
+    this.hole += ((hiders.length ? 1 : 0) - this.hole) * (1 - Math.exp(-dt * 9))
     const hx = Math.round((hero.x * ca - hero.y * sa) * v.k),
       hy = Math.round(
         ((hero.x * sa + hero.y * ca) * sinB - (hero.z + hero.tall * 0.5) * cosB) * v.k,
@@ -432,7 +473,8 @@ export class Stage {
           low: hero.z + 0.7,
           ceil: 0,
         },
-        hero.z.toFixed(1),
+        `${hero.z.toFixed(1)}/${this.hiding.map((it) => it.id).join()}`,
+        this.omit(this.hiding, hero),
       )
     }
 

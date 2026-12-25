@@ -7,7 +7,7 @@ export const copy =
   version +
   `
 uniform sampler2D albedo,bearing,depth,shade;
-uniform sampler2D bareAlbedo,bareBearing,bareDepth;
+uniform sampler2D bareAlbedo,bareBearing,bareDepth,bareShade;
 uniform ivec2 origin;
 uniform ivec2 bareFrom;
 uniform vec3 hole;
@@ -21,7 +21,7 @@ void main(){
   ivec2 q=at&3;
   if(length(d)+(bayer[q.x+4*q.y]/16.-.5)*hole.z*.4<hole.z){
    ivec2 to=ivec2(gl_FragCoord.xy)-bareFrom;
-   surface=texelFetch(bareAlbedo,to,0);
+   surface=vec4(texelFetch(bareAlbedo,to,0).rgb,texelFetch(bareShade,to,0).r);
    facing=texelFetch(bareBearing,to,0);
    gl_FragDepth=texelFetch(bareDepth,to,0).r;
    return;

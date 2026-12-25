@@ -111,6 +111,15 @@ export class Ground {
     }
     const r = ringMetres / 2 - plot / 2
     this.ask(layer, x, y, r)
+    // 環から外れた区画を外す。残すと、隣の新しい区画が端の高さを書けない。
+    const far = (i: number, j: number) =>
+      Math.abs((i + 0.5) * plot - x) > ringMetres / 2 ||
+      Math.abs((j + 0.5) * plot - y) > ringMetres / 2
+    this.seats.forEach((k, at) => {
+      if (!k) return
+      const [, l, i, j] = k.split('/').map(Number)
+      if (l !== layer || far(i!, j!)) this.seats[at] = ''
+    })
     for (let n = 0; n < budget && this.queue.length; n++) {
       const k = this.queue.shift()!,
         [, l, a, b] = k.split('/').map(Number),
@@ -119,11 +128,7 @@ export class Ground {
       const i = a!,
         j = b!
       // 環から外れた区画は、置く前に捨てる。
-      if (
-        Math.abs((i + 0.5) * plot - x) > ringMetres / 2 ||
-        Math.abs((j + 0.5) * plot - y) > ringMetres / 2
-      )
-        continue
+      if (far(i, j)) continue
       this.place(k, layer, i, j, p)
     }
   }
