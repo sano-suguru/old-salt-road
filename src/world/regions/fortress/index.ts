@@ -6,6 +6,7 @@ import { land } from './land.ts'
 import { hall } from './socket.ts'
 import { walls } from './walls.ts'
 import { ward } from './ward.ts'
+import { later } from './later.ts'
 
 export const fortress: Region = {
   id: 'fortress',
@@ -21,5 +22,6 @@ export const fortress: Region = {
     ward(s, towers)
     bank(s)
     belowLay(s)
+    later(s)
   },
 }

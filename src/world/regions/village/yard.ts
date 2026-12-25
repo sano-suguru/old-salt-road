@@ -156,7 +156,6 @@ export function yard(s: Site) {
     ['basket', 454.8, 247.4, 0],
     ['hayStack', 454.6, 259.8, 0.3],
     ['hayBale', 439.4, 257.8, 0.4],
-    ['scarecrow', 404.2, 258.2, 0.5],
     ['scarecrow', 431.6, 269.6, -0.4],
     // 西の井戸。死者が椀を持つ手で並ぶ。
     ['wellhead', 397.6, 246, 0],

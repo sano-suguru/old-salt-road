@@ -252,8 +252,6 @@ function square(s: Site) {
     ['brazier', 1303, 393.6, 0, { lit: true }],
     ['logFallen', 1299.6, 395.4, 0.5],
     ['stool', 1304.8, 395, 0],
-    ['corpseCloth', 1290.6, 372.4, 0.4],
-    ['corpseCloth', 1290, 374, 0.5],
     ['mushroomBig', 1286, 366.4, 0.5],
     ['logHollow', 1288.6, 355.4, 0.7],
     ['rockBig', 1284.4, 349.6, 1.2],

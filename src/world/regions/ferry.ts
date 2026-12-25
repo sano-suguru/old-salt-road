@@ -1,4 +1,5 @@
 import { ground } from '../land.ts'
+import { bodies, print, worse } from '../lay/change.ts'
 import { furnish } from '../lay/inside.ts'
 import { fence, grove, things } from '../lay/outside.ts'
 import type { Region } from '../region.ts'
@@ -47,10 +48,7 @@ export const ferry: Region = {
       ['crate', 129.4, 312.6, 0.3],
       ['crate', 130.4, 313.4, 0.9],
       ['barrel', 131.2, 312.4, 0],
-      ['bier', 128.4, 321.4, 0.4],
-      ['corpseCloth', 131, 322, 0.5],
-      ['corpseCloth', 133.2, 322.6, 0.3],
-      ['corpseCloth', 135.2, 322.2, 0.7],
+      ['bier', 134.6, 319.8, 0.4],
       ['cart', 144, 319.6, 0.5],
       ['wellhead', 125.2, 313.2, 0.1],
       ['chopBlock', 139.6, 313.8, 0.5],
@@ -92,16 +90,63 @@ export const ferry: Region = {
     s.post('start', 'start', '', { ...s.at(94.9, 318.4), z: 0.85 }, { turn: 0 })
     s.post('parade', 'parade', '', s.at(110, 320.6))
     s.post('sign', 'sign', '道しるべ', s.at(141.6, 314.4), { text: '東　五つ岩の村' })
-    s.post('dead', 'sign', '布を掛けた遺体', s.at(133.2, 322.6), {
-      text: '布は8枚ある。その下にあるのは、7つだけだ。',
-      reach: 2,
+    bodies(
+      s,
+      'shore',
+      [
+        [136.8, 319.6, 0.5],
+        [138.8, 320.2, 0.3],
+        [140.8, 319.8, 0.7],
+      ],
+      [1, 3],
+      [
+        '布は8枚ある。その下にあるのは、7つだけだ。',
+        '布は8枚とも残っている。1枚は畳んで、砂の上に置いてある。',
+        '畳んだ布が、2枚になった。足跡は、番小屋の壁の前で終わっている。',
+      ],
+      { x: 138.8, y: 321.4, name: '布を掛けた遺体' },
+    )
+    s.shift('print', 135.5, 311, { days: 2 }, () => {
+      print(s, hut.doors[0]!, 1.2, 1.3)
+      print(s, hut.doors[1]!, 1.05, 1.2)
     })
+    worse(
+      s,
+      'shore',
+      1,
+      { x: 124, y: 328 },
+      [
+        ['bloodVein', 0, 0, 0.4],
+        ['stainC', 2, 1.4],
+        ['bones', -2, 1, 0.6],
+      ],
+      [
+        ['walker', 2.4, -1.4],
+        ['crawler', -2.4, -1],
+      ],
+    )
+    worse(
+      s,
+      'road',
+      3,
+      { x: 146, y: 324 },
+      [
+        ['bloodVein', 0, 0, -0.5],
+        ['corpseHeap', 3, 2, 0.4],
+        ['stainD', 1, 2.4],
+      ],
+      [
+        ['runner', 2, -1],
+        ['hound', 3.6, -0.4],
+        ['hound', 0.6, 3.6],
+      ],
+    )
     s.store('crate', '積み荷', s.at(130, 313), { table: 'crate' })
     s.store('cart', '荷車', s.at(144, 319.6), { fixed: ['torch', 'cloth'], reach: 2 })
     s.store('chop', '薪割り台', s.at(139.6, 313.8), { fixed: ['hatchet'], reach: 1.8 })
     s.post('well', 'well', '渡し場の井戸', s.at(125.2, 313.2), { reach: 1.9 })
     s.zone('ferry', 133, 316, 14, { name: '渡し場' })
     s.seat('fisher', 'walker', { ...s.at(115.8, 327.2), turn: Math.PI }, { routine: 'well' })
-    s.seat('crow', 'crow', s.at(134.4, 321.4))
+    s.seat('crow', 'crow', s.at(138, 321.6))
   },
 }

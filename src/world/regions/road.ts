@@ -1,6 +1,7 @@
 import type { Region } from '../region.ts'
 import type { Site } from '../site.ts'
 import { verge } from '../lay/wayside.ts'
+import { wear } from './wear.ts'
 
 const q = Math.PI / 2
 // 地域の間の道端。30秒歩くうちに、必ず一つは目を引く物に出会う。
@@ -18,6 +19,7 @@ export const road: Region = {
     toForest(s)
     toFortress(s)
     toFlower(s)
+    wear(s)
   },
 }
 function toVillage(s: Site) {

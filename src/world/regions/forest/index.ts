@@ -4,6 +4,7 @@ import { land } from './land.ts'
 import { web } from './web.ts'
 import { woods } from './woods.ts'
 import { grounds } from './yard.ts'
+import { later } from './later.ts'
 
 export const forest: Region = {
   id: 'forest',
@@ -17,5 +18,6 @@ export const forest: Region = {
     grounds(s)
     below(s)
     woods(s)
+    later(s)
   },
 }
