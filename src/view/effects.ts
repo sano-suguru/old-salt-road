@@ -7,6 +7,7 @@ import { spray } from '../sim/bosses/eye.ts'
 import { crossing, ring } from '../sim/bosses/warden.ts'
 import type { Cue } from '../sound/cue.ts'
 import { dry } from '../world/land.ts'
+import { shaken } from './below.ts'
 
 // 火の粉、煙、血、水しぶき、雨、葉。見た目だけの粒で、状態には戻さない。
 type Rgb = readonly [number, number, number]
@@ -141,6 +142,35 @@ export class Effects {
         },
       )
   }
+  // 天井の板から筋になって落ちる埃。
+  private sift(p: NonNullable<ReturnType<typeof shaken>>, layer: number, floor: number) {
+    const spots = Math.ceil(p.force * (p.wide > 0.5 ? 5 : 2))
+    for (let i = 0; i < spots; i++) {
+      const x = p.x + this.spread(p.wide),
+        y = p.y + this.spread(p.wide)
+      for (let n = 0; n < 3; n++)
+        this.add(
+          'dust',
+          { layer, x: x + this.spread(0.1), y: y + this.spread(0.1), z: p.z - n * 0.35 },
+          { vz: -0.3, life: 1.2 + n * 0.5, tint: dim, alpha: 0.3 + 0.3 * p.force, floor },
+        )
+      // 粒ごとに落ち始めと速さを変え、細い筋を長く引かせる。
+      for (let n = 14 + Math.round(p.force * 14); n > 0; n--)
+        this.add(
+          this.r() < 0.12 ? 'speck' : 'dot',
+          { layer, x: x + this.spread(0.12), y: y + this.spread(0.12), z: p.z - this.r() * 0.3 },
+          {
+            vz: -this.r() * 0.5,
+            fall: 0.5 + this.r() * 2,
+            life: 1.8 + this.r() * 1.4,
+            sway: 0.1,
+            floor,
+            tint: [0.62, 0.55, 0.46],
+            alpha: 0.8,
+          },
+        )
+    }
+  }
   splash(p: { layer: number; x: number; y: number; z: number }, n: number) {
     this.add('ring', p, { life: 0.7, alpha: 0.5, tint: [0.6, 0.7, 0.8] })
     for (let i = 0; i < n; i++)
@@ -166,7 +196,9 @@ export class Effects {
   }
   // その tick に起きたことから粒を出す。
   react(g: Game, cues: readonly Cue[]) {
-    const { layer } = g.state.hero
+    const { hero } = g.state,
+      { layer } = hero,
+      room = g.site.room({ ...hero, z: hero.z + 0.2 })
     for (const c of cues) {
       const p = { layer, x: c.x, y: c.y, z: c.z }
       const near = Math.hypot(c.x - g.state.hero.x, c.y - g.state.hero.y) < 24
@@ -183,6 +215,8 @@ export class Effects {
           break
         case 'step':
         case 'land': {
+          const over = shaken(room, hero, c)
+          if (over) this.sift(over, layer, room!.z)
           const heavy = c.loud > 14 || c.name === 'land'
           if (c.stuff === 'water') this.splash(p, heavy ? 8 : 2)
           else if (heavy) this.dust(p, 5, 0.4)

@@ -7,6 +7,8 @@ export const mapMetres = 72
 export const mapScale = mapSide / mapMetres
 export const tallest = 256
 export const lampLimit = 12
+// 床板の隙間から光を漏らす灯りの数。
+export const leakLimit = 4
 export const bodyLimit = 8
 export const rays = 256
 export const ringMetres = 64

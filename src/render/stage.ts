@@ -56,6 +56,13 @@ export type Thing = {
   look?: number
   lit?: boolean
 }
+// 床板の隙間へ、下の階から漏れる光。床の部品の位置と向きと大きさ、灯りの x、y、強さ、床までの高さ、光をさえぎる者。
+export type Leaks = {
+  floor: readonly [number, number, number, number]
+  z: number
+  lamps: readonly (readonly [number, number, number, number])[]
+  shades: readonly (readonly [number, number])[]
+}
 export type Shot = {
   camera: Camera
   layer: number
@@ -74,6 +81,7 @@ export type Shot = {
   beat: number
   // 床を伝わる打撃の輪。中心、今の半径、明るさ。
   ripple?: readonly [number, number, number, number, number] | undefined
+  leaks?: Leaks | undefined
   // 残酷な表現を控えめにする時は0。
   gore: number
   mood: readonly [number, number, number, number]
@@ -570,6 +578,15 @@ export class Stage {
     const [wx, wy, wz, wr, wide] = s.ripple ?? [0, 0, 0, 0, 0]
     gl.uniform4f(light.at('ripple'), wx, wy, wz, wr)
     gl.uniform1f(light.at('rippling'), wide)
+    const { leaks } = s
+    gl.uniform2i(light.at('leaking'), leaks?.lamps.length ?? 0, leaks?.shades.length ?? 0)
+    if (leaks) {
+      const [x, y, turn, size] = leaks.floor
+      gl.uniform4f(light.at('boards'), -Math.sin(turn), Math.cos(turn), size, leaks.z)
+      gl.uniform2f(light.at('boardsAt'), x, y)
+      gl.uniform4fv(light.at('leaks'), leaks.lamps.flat())
+      if (leaks.shades.length) gl.uniform2fv(light.at('shades'), leaks.shades.flat())
+    }
     const n = Math.min(bodyLimit, s.figures.length),
       figures = new Float32Array(bodyLimit * 4)
     for (let i = 0; i < n; i++) {

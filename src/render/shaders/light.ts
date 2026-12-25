@@ -1,5 +1,14 @@
 import { H, W } from '../screen.ts'
-import { bodyLimit, lampLimit, mapScale, mapSide, rays, tallest, version } from './common.ts'
+import {
+  bodyLimit,
+  lampLimit,
+  leakLimit,
+  mapScale,
+  mapSide,
+  rays,
+  tallest,
+  version,
+} from './common.ts'
 
 // 画素の位置と奥行きから、世界での位置を解く。
 export const locate = `
@@ -97,6 +106,11 @@ uniform float blood;
 uniform int cave;
 uniform vec4 ripple;
 uniform float rippling;
+uniform ivec2 leaking;
+uniform vec4 boards;
+uniform vec2 boardsAt;
+uniform vec4 leaks[${leakLimit}];
+uniform vec2 shades[${leakLimit}];
 uniform float fog;
 uniform vec2 clouds;
 uniform vec3 mist;
@@ -280,6 +294,18 @@ void main(){
   vec2 q=floor(p.xy*24.)/24.;
   float vein=1.-smoothstep(0.,.12,abs(roll(q*1.3+3.)-.5)),fine=1.-smoothstep(0.,.1,abs(roll(q*3.1+9.)-.5));
   c+=rippling*(rim*(.35+.65*max(vein,fine))*vec3(1.1,.5,.1)+wake*(vein+.5*fine)*vec3(.75,.16,.03));
+ }
+ // 床板の継ぎ目から、下の階の灯りが筋になって漏れる。
+ if(leaking.x>0&&p.z<boards.w-.012&&p.z>boards.w-.1){
+  float across=-dot(p.xy-boardsAt,boards.xy)/boards.z/.28,plank=floor(across);
+  if(fract(across)<.14){
+   float from=0.,along=dot(p.xy-boardsAt,vec2(boards.y,-boards.x));
+   for(int i=0;i<leaking.x;i++){vec2 d=p.xy-leaks[i].xy;from+=leaks[i].z*(.93+.07*sin(mist.z*9.+float(i)*2.))/(1.+dot(d,d)/(1.+leaks[i].w*.5));}
+   for(int i=0;i<leaking.y;i++)from*=smoothstep(.2,.75,distance(p.xy,shades[i]));
+   // 板の反りで、隙間の広さが所々で変わる。
+   float open=smoothstep(.3,.62,roll(vec2(along*.9,plank*3.7)));
+   c+=vec3(1.25,.56,.17)*min(from,1.3)*open*view;
+  }
  }
  c+=edge*(tile.rgb*.55+.1)*mix(vec3(.6,.85,1.35),vec3(.42,.45,.5),day);
  if(mist.x>0.){

@@ -20,6 +20,7 @@ import { Eye, leanOf } from './camera.ts'
 import { Carver } from './carver.ts'
 import { Effects } from './effects.ts'
 import { Watch } from './framing.ts'
+import { leaks } from './below.ts'
 import { Figments } from './figments.ts'
 import { builtThings, objects } from './objects.ts'
 import { marks } from './marks.ts'
@@ -433,6 +434,7 @@ export class Scene {
       air: this.air,
       beat,
       ripple: this.effects.ripple,
+      leaks: room && leaks(g, room),
       gore: o.gore,
       plain: o.light,
       mood: [

@@ -96,7 +96,7 @@ export function narrow(sight: Pick<Sight, 'free'>, was = false) {
     least = w
     long = sight.free(a + Math.PI / 2) + sight.free(a - Math.PI / 2)
   }
-  return least < (was ? 3.6 : 2.9) && long > 5
+  return least < (was ? 3.6 : 2.9) && long > Math.max(5, least * 2.2)
 }
 const slowly = 0.25
 export class Watch {
