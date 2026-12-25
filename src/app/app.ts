@@ -593,7 +593,9 @@ export class App {
         ),
       )
     } else if (panel === 'outlook')
-      this.panel('outlook', () => outlookPanel(game, this.settings.flash, () => this.screens.pop()))
+      this.panel('outlook', () =>
+        outlookPanel(game, target, this.settings.flash, () => this.screens.pop()),
+      )
     else if (panel === 'choose') this.decide()
   }
   // 閉じるキーと書き直しを備えた画面を開く。
