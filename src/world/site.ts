@@ -586,7 +586,9 @@ export class Site {
   decksAt(layer: number, x: number, y: number): readonly Deck[] {
     return this.decks.get(key(layer, Math.floor(x / step), Math.floor(y / step))) ?? none
   }
+  // 階段の上の方では上下の部屋の両方に入るので、頭の出ている上の階を選ぶ。
   room(p: Pos, pad = 0): Chamber | undefined {
+    let best: Chamber | undefined
     for (const r of this.roomCell.get(
       key(p.layer, Math.floor(p.x / step), Math.floor(p.y / step)),
     ) ?? none) {
@@ -598,9 +600,9 @@ export class Site {
         dx = p.x - r.cx,
         dy = p.y - r.cy
       if (Math.abs(dx * c + dy * s) < r.w / 2 + pad && Math.abs(dy * c - dx * s) < r.d / 2 + pad)
-        return r
+        if (!best || r.z > best.z) best = r
     }
-    return undefined
+    return best
   }
 }
 // 回した矩形を囲む範囲。
