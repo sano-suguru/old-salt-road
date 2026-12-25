@@ -1,2 +1,190 @@
-// 赤旗の古戦場の出来事と仕掛け。events.ts の scene と runner で登録する。
-import '../events.ts'
+import { dist } from '../../core/math.ts'
+import { mast, stake } from '../../world/regions/field/land.ts'
+import { bearer, smoulder, topple } from '../bosses/bannerman.ts'
+import { runner, scene } from '../events.ts'
+import { arise, spawn } from '../foes/spawn.ts'
+import type { Game } from '../game.ts'
+import { isNight, rate, type Foe } from '../state.ts'
+
+// 赤旗の古戦場の出来事。遺体の見分け、点呼の行軍、眠る隊、楔を打つ時の増援。
+const own = (f: Foe, name: string) => f.seat?.startsWith(`foe/field/${name}`) ?? false
+const every = (g: Game, f: Foe, n: number) => (g.tick + f.seed) % n === 0
+runner((g) => {
+  if (g.state.region !== 'field') return
+  const h = g.state.hero
+  const boss = bearer(g)
+  if (boss) {
+    smoulder(g, boss)
+    const a = boss.act
+    // 旗が立っている間に根元を切れば、その場で折れる。
+    if (g.flag('mastNotch') && a?.name === 'plant' && a.t >= a.beat[0]) topple(g)
+  }
+  for (const f of g.active) {
+    if (f.form['sham']) sham(g, f)
+    else if (f.dead !== undefined) continue
+    else if (f.form['march']) march(g, f)
+    else if (own(f, 'clerk') && f.mind === 'work' && every(g, f, 110))
+      // 上の階の役人は、まだ硬貨を数えている。戸口からでも居ると分かる。
+      g.sound('coins', f, 0, { far: 14, vary: 0.3 })
+    else if (f.kind === 'charger' && f.mind !== 'chase' && every(g, f, 420) && dist(f, h) < 50)
+      g.sound('whinny', f, 0, { who: f.kind, far: 46 })
+  }
+  file(g)
+  ring(g)
+})
+// 本物の遺体は動かない。紛れた者は、耳を澄ますと息が聞こえ、時々わずかに身じろぎする。
+function sham(g: Game, f: Foe) {
+  if (own(f, 'dead')) {
+    delete f.form['sham']
+    return
+  }
+  const d = dist(f, g.state.hero)
+  if (f.still || d > 7) return
+  if (every(g, f, 84)) g.sound('breath', f, 0, { who: f.kind, far: 6.5 })
+  const t = (g.tick + f.seed) % 168
+  if (t < 12) f.facing += t % 2 ? 0.035 : -0.035
+}
+// 納骨所の隊。一人が気づくと、少し遅れて隊の全員が目を覚ます。
+function file(g: Game) {
+  if (!g.state.hero.layer || g.tick % 10) return
+  const all = g.active.filter((f) => (own(f, 'file') || own(f, 'rear')) && f.dead === undefined),
+    up = all.find((f) => f.mind === 'chase' && f.seen)
+  if (!up) return
+  if (g.once('fileUp')) for (const f of all) g.sound('mail', f, 0, { who: f.kind, far: 20 })
+  for (const f of all)
+    if (f.mind === 'rest' && every(g, f, 3) && dist(f, up) < 9) {
+      f.mind = 'wary'
+      f.aware = 0.7
+      f.seen = { ...up.seen! }
+    }
+}
+// 楔を打つ音は、丘の下で倒れている兵にも届く。
+function ring(g: Game) {
+  const n = g.flag('stroke/field')
+  if (g.flag('ringField') === n) return
+  g.set('ringField', n)
+  if (!n) return
+  const h = g.state.hero,
+    at = { layer: 0, x: stake.x, y: stake.y, z: g.space.ground(0, stake.x, stake.y) },
+    boss = bearer(g)
+  if (boss && boss.dead === undefined && boss.act?.name !== 'plant' && boss.mind !== 'chase') {
+    boss.seen = { ...at, t: g.tick }
+    boss.mind = 'wary'
+    boss.since = g.tick
+    delete boss.goal
+    delete boss.path
+  }
+  if (n !== 2 && n !== 4) return
+  g.sound('moan', at, 0, { who: 'walker', far: 60 })
+  const near = g.active
+    .filter((f) => f.dead !== undefined && !f.still && !f.burning && own(f, 'sham'))
+    .sort((a, b) => dist(a, h) - dist(b, h))
+  for (const f of near.slice(0, 3)) {
+    arise(g, f, { hp: 0.8 })
+    f.seen = { ...at, t: g.tick }
+    f.aware = 0.7
+    f.mind = 'wary'
+  }
+}
+// 点呼。角笛が鳴ると、丘の麓から隊が道を通って野営地へ帰る。溝に伏せれば、目の前を通り過ぎる。
+const route = [
+  { x: 527, y: 731 },
+  { x: 518, y: 711 },
+  { x: 510, y: 690 },
+  { x: 506, y: 668 },
+  { x: 502, y: 647 },
+]
+function march(g: Game, f: Foe) {
+  if (f.mind === 'chase' || f.mind === 'notice') {
+    delete f.form['march']
+    return
+  }
+  if (f.mind === 'wary') return
+  const leg = f.form['leg'] ?? 0,
+    side = ((f.form['march']! % 2) - 0.5) * 2.2,
+    p = route[leg]
+  if (!p) {
+    // 着いた者から、その場に倒れる。明日もまた同じことをする。
+    delete f.form['march']
+    f.dead = g.tick
+    f.fell = f.facing
+    f.hp = 0
+    g.sound('fall', f, 0, { by: '', stuff: 'flesh', far: 20 })
+    return
+  }
+  const to = { layer: 0, x: p.x + side, y: p.y, z: g.space.ground(0, p.x + side, p.y) }
+  if (dist(f, to) < 2.4) {
+    f.form['leg'] = leg + 1
+    return
+  }
+  f.home = { ...to, turn: -1.6 }
+  // 夜の徘徊でも、寄り道をさせない。
+  if (isNight(g.state) && (!f.goal || dist(f.goal, to) > 0.5)) {
+    f.goal = to
+    delete f.path
+    f.form['roam'] = g.tick + 60 * rate
+  }
+  if (every(g, f, 60)) g.sound('mail', f, 0, { who: f.kind, far: 24 })
+}
+const hillside = { layer: 0, x: 533, y: 741, z: 6 }
+scene({
+  id: 'muster',
+  layer: 0,
+  x: 506,
+  y: 704,
+  r: 15,
+  if: (g) => {
+    const f = bearer(g)
+    return (
+      !g.flag('flagLost') && !g.flag('stake/field') && f?.mind !== 'chase' && f?.dead === undefined
+    )
+  },
+  beats: [
+    { at: 0.2, run: (g) => g.sound('horn', hillside, 0, { far: 130, vary: 0.2 }) },
+    { at: 2.4, run: (g) => g.say('丘の方で角笛が鳴った。大勢の足音が、道を上ってくる') },
+    {
+      at: 3.4,
+      run: (g) => {
+        g.news.push({ kind: 'shake', force: 0.25, long: 40 })
+        // 二列縦隊。先頭と最後尾だけが鎧を着ている。
+        for (let i = 0; i < 12; i++) {
+          const x = 531 + (i % 2) * 2.2 + Math.floor(i / 2) * 0.7,
+            y = 737 + Math.floor(i / 2) * 1.8
+          spawn(
+            g,
+            i < 2 || i > 9 ? 'armored' : 'walker',
+            { layer: 0, x, y, z: g.space.ground(0, x, y), turn: -1.8 },
+            { mind: 'wander', form: { march: i + 1 } },
+          )
+        }
+      },
+    },
+    { at: 9, run: (g) => g.sound('horn', hillside, 0, { far: 110, vary: 0.5 }) },
+  ],
+})
+// 丘の上で最初に見るのは、地面を横切る影。
+scene({
+  id: 'shadow',
+  layer: 0,
+  x: stake.x,
+  y: stake.y,
+  r: 24,
+  if: (g) => g.active.some((f) => f.kind === 'wyvern' && f.dead === undefined),
+  beats: [
+    { at: 0.2, run: (g, p) => g.sound('wing', p, 0, { who: 'wyvern', far: 60 }) },
+    { at: 1.2, run: (g, p) => g.sound('shriek', p, 0, { who: 'wyvern', far: 90 }) },
+  ],
+})
+// 杭の前。旗持ちが留守の時に着くと、使い方が見て取れる。
+scene({
+  id: 'mast',
+  layer: 0,
+  x: mast.x,
+  y: mast.y,
+  r: 5,
+  if: (g) => !g.flag('mastDown'),
+  beats: [
+    { at: 0.2, run: (g, p) => g.sound('creak', p, 0, { stuff: 'wood', far: 16 }) },
+    { at: 0.6, run: (g) => g.say('太い杭に、旗竿を受ける輪が付いている。根元が腐り、風で揺れる') },
+  ],
+})
