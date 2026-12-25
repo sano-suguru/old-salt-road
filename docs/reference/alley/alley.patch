@@ -1,5 +1,5 @@
 diff --git a/src/view/pipeline.ts b/src/view/pipeline.ts
-index 1ace254..534b064 100644
+index 1ace254..64e6b51 100644
 --- a/src/view/pipeline.ts
 +++ b/src/view/pipeline.ts
 @@ -4,6 +4,8 @@ import { H, W, present } from './pixels'
@@ -11,7 +11,7 @@ index 1ace254..534b064 100644
  import { atlas, Racks, stride, type Volume, type Volumes } from './volume'
  
  export const margin = 72
-@@ -19,7 +21,20 @@ export type Frame = {
+@@ -19,7 +21,25 @@ export type Frame = {
    hero: readonly [quads: number, volumes: number, end: number]
    air: Batch
    // 背景を組み直したときだけ渡す。casters は影だけを落とす屋根と壁。
@@ -30,10 +30,15 @@ index 1ace254..534b064 100644
 +  wide?: boolean
 +  // 神の鼓動の強さ。
 +  beat?: number
++  // 灯りを遮る人物の位置と背丈。
++  bodies?: Float32Array
++  bodyCount?: number
++  // 日差しの帯、明るい所のにじみ、灯りの周りの光の強さ。
++  haze?: readonly [number, number, number]
    slant: readonly [number, number]
    sun: readonly number[]
    sky: readonly number[]
-@@ -67,6 +82,11 @@ const unit = {
+@@ -67,6 +87,14 @@ const unit = {
    moving: 10,
    picture: 11,
    previous: 12,
@@ -42,10 +47,13 @@ index 1ace254..534b064 100644
 +  barePaint: 15,
 +  bareBearing: 16,
 +  bareDepth: 17,
++  trimmed: 18,
++  aura: 19,
++  spare: 20,
  } as const
  
  export function pipeline(gl: WebGL2RenderingContext) {
-@@ -101,6 +121,8 @@ export function pipeline(gl: WebGL2RenderingContext) {
+@@ -101,9 +129,14 @@ export function pipeline(gl: WebGL2RenderingContext) {
      water: program(shaders.quadVertex, shaders.quadColor(true)),
      volumeShadow: program(shaders.volumeVertex, shaders.volumeShadow),
      volume: program(shaders.volumeVertex, shaders.volumeColor),
@@ -54,7 +62,13 @@ index 1ace254..534b064 100644
      copy: program(shaders.screen, shaders.copy),
      light: program(shaders.screen, shaders.light),
      air: program(shaders.quadVertex, shaders.airColor),
-@@ -187,6 +209,11 @@ export function pipeline(gl: WebGL2RenderingContext) {
++    trim: program(shaders.screen, shaders.trim),
++    gather: program(shaders.screen, shaders.gather),
++    blur: program(shaders.screen, shaders.blur),
+     finish: program(shaders.screen, shaders.finish),
+   }
+   for (const [name, entry] of Object.entries(programs)) {
+@@ -187,11 +220,22 @@ export function pipeline(gl: WebGL2RenderingContext) {
      bearing: plane(unit.bearing, gl.RGBA8, W, H),
      depth: plane(unit.depth, gl.DEPTH_COMPONENT24, W, H),
    }
@@ -66,7 +80,18 @@ index 1ace254..534b064 100644
    const scenery = target([still.albedo, still.bearing], still.depth)
    const surface = target([near.albedo, near.bearing], near.depth)
    const lit = plane(unit.picture, gl.RGB10_A2, W, H)
-@@ -286,7 +313,8 @@ export function pipeline(gl: WebGL2RenderingContext) {
+   const lighting = target([lit])
+   const floating = target([lit], near.depth)
++  const cleaned = target([plane(unit.trimmed, gl.RGB10_A2, W, H)])
++  const veil = [unit.aura, unit.spare].map((slot) => {
++    texture(slot, gl.TEXTURE_2D, gl.LINEAR)
++    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGB10_A2, W / 4, H / 4)
++    return target([gl.getParameter(gl.TEXTURE_BINDING_2D) as WebGLTexture])
++  })
+   const finished = [plane(unit.previous, gl.RGBA8, W, H), plane(unit.previous, gl.RGBA8, W, H)]
+   const frames = finished.map((t) => target([t]))
+   let current = 0,
+@@ -286,7 +330,8 @@ export function pipeline(gl: WebGL2RenderingContext) {
    const boxes = gl.createVertexArray(),
      instances = gl.createBuffer()
    gl.bindVertexArray(boxes)
@@ -76,7 +101,7 @@ index 1ace254..534b064 100644
    gl.bufferData(
      gl.ARRAY_BUFFER,
      // 外向きが表になる12枚の三角形。
-@@ -338,18 +366,79 @@ export function pipeline(gl: WebGL2RenderingContext) {
+@@ -338,18 +383,79 @@ export function pipeline(gl: WebGL2RenderingContext) {
      }
    }
  
@@ -156,7 +181,7 @@ index 1ace254..534b064 100644
      groundCount = 0,
      casterCount = 0
    const redisplay = () => present(gl, frames[current]!)
-@@ -380,6 +469,7 @@ export function pipeline(gl: WebGL2RenderingContext) {
+@@ -380,6 +486,7 @@ export function pipeline(gl: WebGL2RenderingContext) {
        gl.clear(gl.DEPTH_BUFFER_BIT)
        aim(programs.volumeShadow, stage, 0, 0)
        aim(programs.quadShadow, stage, 0, 0)
@@ -164,7 +189,7 @@ index 1ace254..534b064 100644
        paint()
      }
      const { background } = f
-@@ -390,9 +480,14 @@ export function pipeline(gl: WebGL2RenderingContext) {
+@@ -390,9 +497,14 @@ export function pipeline(gl: WebGL2RenderingContext) {
        groundCount = background.batch.count
        casterCount = background.casters.count
        kept = background.batch.volumes
@@ -181,7 +206,7 @@ index 1ace254..534b064 100644
          Math.round(background.batch.datum),
        ]
        const at = p.project(anchor.x, anchor.y, background.batch.datum)
-@@ -404,30 +499,52 @@ export function pipeline(gl: WebGL2RenderingContext) {
+@@ -404,30 +516,52 @@ export function pipeline(gl: WebGL2RenderingContext) {
      if (background || moved !== lean) {
        lean = moved
        const cover = () => {
@@ -250,7 +275,7 @@ index 1ace254..534b064 100644
        }
      }
  
-@@ -448,6 +565,17 @@ export function pipeline(gl: WebGL2RenderingContext) {
+@@ -448,6 +582,17 @@ export function pipeline(gl: WebGL2RenderingContext) {
      select(still)
      gl.useProgram(programs.copy.p)
      gl.uniform2i(programs.copy.at('origin'), margin + dx - oldX, margin + oldY - dy)
@@ -268,7 +293,7 @@ index 1ace254..534b064 100644
      gl.depthFunc(gl.ALWAYS)
      gl.bindVertexArray(boxes)
      gl.drawArrays(gl.TRIANGLES, 0, 3)
-@@ -474,7 +602,8 @@ export function pipeline(gl: WebGL2RenderingContext) {
+@@ -474,7 +619,8 @@ export function pipeline(gl: WebGL2RenderingContext) {
        bodies(volumes, heroBody, volumes.count, () => {
          gl.useProgram(body.p)
          gl.uniform1i(body.at('silhouette'), 1)
@@ -278,7 +303,7 @@ index 1ace254..534b064 100644
        })
        gl.uniform1i(body.at('silhouette'), 0)
        gl.depthMask(true)
-@@ -527,8 +656,8 @@ export function pipeline(gl: WebGL2RenderingContext) {
+@@ -527,8 +673,8 @@ export function pipeline(gl: WebGL2RenderingContext) {
          Math.cos(vision.facing),
          Math.sin(vision.facing),
          // 全周のときは、真後ろに縁のぼかしを残さない。
@@ -289,31 +314,86 @@ index 1ace254..534b064 100644
        )
        gl.uniform4f(entry.at('chart'), vision.origin.x, vision.origin.y, chartMetres, around)
        gl.uniform4fv(entry.at('lamps'), f.lamps)
-@@ -546,6 +675,7 @@ export function pipeline(gl: WebGL2RenderingContext) {
+@@ -546,7 +692,10 @@ export function pipeline(gl: WebGL2RenderingContext) {
      gl.uniform3f(light.at('fogColor'), f.fogColor[0]!, f.fogColor[1]!, f.fogColor[2]!)
      gl.uniform4f(light.at('night'), ...f.night)
      gl.uniform1f(light.at('fog'), f.fog)
 +    gl.uniform3f(light.at('mist'), f.wide ? 0.62 : 0, f.beat ?? 0.33, f.pulse[3])
      gl.uniform2f(light.at('clouds'), f.bank, Math.sin(f.bank * Math.PI) ** 2)
++    gl.uniform1i(light.at('bodyCount'), f.bodyCount ?? 0)
++    if (f.bodies) gl.uniform4fv(light.at('bodies'), f.bodies)
+     gl.bindVertexArray(boxes)
+     gl.drawArrays(gl.TRIANGLES, 0, 3)
+ 
+@@ -567,6 +716,32 @@ export function pipeline(gl: WebGL2RenderingContext) {
+     }
+ 
+     gl.disable(gl.DEPTH_TEST)
++    if (f.haze) {
++      const { trim, gather, blur } = programs
++      gl.bindVertexArray(boxes)
++      gl.viewport(0, 0, W, H)
++      gl.bindFramebuffer(gl.FRAMEBUFFER, cleaned)
++      gl.useProgram(trim.p)
++      gl.drawArrays(gl.TRIANGLES, 0, 3)
++      gl.viewport(0, 0, W / 4, H / 4)
++      gl.bindFramebuffer(gl.FRAMEBUFFER, veil[0]!)
++      select(near)
++      observe(gather)
++      gl.uniform3f(gather.at('sunColor'), f.sun[0]!, f.sun[1]!, f.sun[2]!)
++      gl.uniform3f(gather.at('haze'), ...f.haze)
++      gl.drawArrays(gl.TRIANGLES, 0, 3)
++      gl.useProgram(blur.p)
++      for (const [to, from, x, y] of [
++        [1, unit.aura, 1, 0],
++        [0, unit.spare, 0, 1],
++      ] as const) {
++        gl.bindFramebuffer(gl.FRAMEBUFFER, veil[to]!)
++        gl.uniform1i(blur.at('source'), from)
++        gl.uniform2i(blur.at('way'), x, y)
++        gl.drawArrays(gl.TRIANGLES, 0, 3)
++      }
++      select(still)
++    }
+     // 倍率を変える間は、変える前の画面を残して溶かす。
+     if (f.blend === 0 || !melting) current = 1 - current
+     melting = f.blend > 0
+@@ -579,6 +754,7 @@ export function pipeline(gl: WebGL2RenderingContext) {
+     gl.uniform4f(finish.at('mood'), ...f.mood)
+     gl.uniform4f(finish.at('pulse'), ...f.pulse)
+     gl.uniform1f(finish.at('blend'), f.blend)
++    gl.uniform1f(finish.at('soft'), f.haze ? 1 : 0)
+     gl.uniform2i(finish.at('origin'), dx, -dy)
      gl.bindVertexArray(boxes)
      gl.drawArrays(gl.TRIANGLES, 0, 3)
 diff --git a/src/view/scene.ts b/src/view/scene.ts
-index c13f94e..8f3fbcc 100644
+index c13f94e..d045e19 100644
 --- a/src/view/scene.ts
 +++ b/src/view/scene.ts
 @@ -39,6 +39,7 @@ import { missiles } from './missiles'
  import { mat } from './palette'
  import { Paint, type Camera, sparse } from './paint'
  import { Phantoms } from './phantom'
-+import { lampLimit, rays } from './shaders'
++import { bodyLimit, lampLimit, rays } from './shaders'
  import { pipeline, type Frame } from './pipeline'
  import { fallWarning, prop } from './props'
  import { roost } from './roost'
-@@ -46,9 +47,15 @@ import { presence } from './threat'
+@@ -46,9 +47,26 @@ import { presence } from './threat'
  import { Vision, dayRange } from './vision'
  import { concealed, outlook } from '../game/going'
  import { sunken } from '../game/happenings'
-+import { air as air2, heartbeat, Stack, erect, glow, hidden, present, stage } from './stack/stage'
++import {
++  air as air2,
++  haze,
++  sunward,
++  heartbeat,
++  Stack,
++  erect,
++  glow,
++  hidden,
++  present,
++  stage,
++} from './stack/stage'
  import { Terrain } from './terrain'
  import { weather, wisp } from './weather'
  
@@ -325,18 +405,19 @@ index c13f94e..8f3fbcc 100644
  const staticPart = (b: Prop) =>
    b.id.startsWith('cellar-') ||
    b.id.startsWith('roost-') ||
-@@ -103,6 +110,10 @@ export function compose(draw: (frame: Frame) => void) {
+@@ -103,6 +121,11 @@ export function compose(draw: (frame: Frame) => void) {
    const bg = new Paint(),
      casters = new Paint()
    const terrain = new Terrain()
 +  const veiled = { key: '', since: -9 }
 +  const stack = new Stack(),
 +    casting = new Stack(),
-+    low = new Stack()
++    low = new Stack(),
++    bodies = new Float32Array(bodyLimit * 4)
    const water = new Paint()
    p.waterFaces = water
    let world: Game | undefined
-@@ -192,6 +203,11 @@ export function compose(draw: (frame: Frame) => void) {
+@@ -192,9 +215,14 @@ export function compose(draw: (frame: Frame) => void) {
        cot && visible.includes(cot) && (!cot.house || cot.floor || cut.has(cot.house))
          ? cot
          : undefined
@@ -347,8 +428,12 @@ index c13f94e..8f3fbcc 100644
 +    if (veiled.key !== veils.join()) Object.assign(veiled, { key: veils.join(), since: p.seconds })
      const wind = player.floor ? 0 : windPhase(g.time)
      const bank = Math.floor(wind * 50) / 50
-     const lean = slant(g.time)
-@@ -206,6 +222,7 @@ export function compose(draw: (frame: Frame) => void) {
+-    const lean = slant(g.time)
++    const lean = built ? sunward(g.time) : slant(g.time)
+     let state = [
+       origin.x,
+       origin.y,
+@@ -206,6 +234,7 @@ export function compose(draw: (frame: Frame) => void) {
        g.weather === '雨',
        sceneryRevision(g),
        ...cut,
@@ -356,7 +441,7 @@ index c13f94e..8f3fbcc 100644
      ].join('/')
      for (const b of visible) {
        if (b.hp && b.falls) state += '!' + b.id
-@@ -228,7 +245,13 @@ export function compose(draw: (frame: Frame) => void) {
+@@ -228,7 +257,13 @@ export function compose(draw: (frame: Frame) => void) {
        // 井戸や水車の水はこの後に足す。古い水面を重ねない。
        waves.count = river
        bg.waterFaces = waves
@@ -371,7 +456,7 @@ index c13f94e..8f3fbcc 100644
        inlets(bg, g, basis)
        huntSigns(bg, visible)
        if (grate) vault(bg, grate, visible, cut)
-@@ -258,7 +281,7 @@ export function compose(draw: (frame: Frame) => void) {
+@@ -258,7 +293,7 @@ export function compose(draw: (frame: Frame) => void) {
      const underground = player.floor < 0 && cellars(bg, p, visible, cut, rebuild)
      if (player.floor < 0) depths(bg, p, origin, visible, rebuild)
      for (const b of visible) {
@@ -380,7 +465,7 @@ index c13f94e..8f3fbcc 100644
        if (underground && b.id.startsWith('cellar-') && b.kind !== 'door') continue
        if (remnant(b)) continue
        if (deep(b) && (b.kind === 'stone' || b.kind === 'sign')) continue
-@@ -347,6 +370,11 @@ export function compose(draw: (frame: Frame) => void) {
+@@ -347,9 +382,19 @@ export function compose(draw: (frame: Frame) => void) {
        wakefire(p, g, a)
        if (p.hills) raiseFaces(p, from)
      }
@@ -392,7 +477,23 @@ index c13f94e..8f3fbcc 100644
      vision.illuminate(p.lamps, p.hues, p.used)
      air.cover = { homes, visible, player, cut, over: air }
      const actorStart = p.count
-@@ -451,7 +479,7 @@ export function compose(draw: (frame: Frame) => void) {
++    let shades = 0
++    const shadeBody = (at: { x: number; y: number; z?: number }, tall: number) => {
++      if (shades < bodyLimit) bodies.set([at.x, at.y, at.z ?? 0, tall], shades++ * 4)
++    }
++    if (built) shadeBody(position, 1.75)
+     for (const a of g.actors) {
+       // 画面外から始まる降下の影と終点も残す。
+       const approach = a.combat?.dash ?? 0
+@@ -368,6 +413,7 @@ export function compose(draw: (frame: Frame) => void) {
+       if (!c.reveal && fade < 1 && isThreat(a) && vision.presence(at, a.floor))
+         presence(air, vision, at, 1 - fade)
+       if (fade <= 0) continue
++      if (built && a.hp > 0) shadeBody(at, 1.8)
+       const before = import.meta.env.MODE === 'measure' ? geometry(p) : 0
+       const start = p.count
+       figure(p, g, a, c.blood !== false, at, 0, undefined, fade)
+@@ -451,7 +497,7 @@ export function compose(draw: (frame: Frame) => void) {
        raiseLand(air)
      }
      order.arrange(air)
@@ -401,7 +502,7 @@ index c13f94e..8f3fbcc 100644
      mask.update(g, p.lamps, p.hues, p.used, rebuild)
      if (import.meta.env.MODE === 'measure') meter.prepare.push(performance.now() - meter.start)
      const hurt = Math.max(0, Math.min(1, (45 - player.hp) / 45))
-@@ -463,7 +491,18 @@ export function compose(draw: (frame: Frame) => void) {
+@@ -463,7 +509,19 @@ export function compose(draw: (frame: Frame) => void) {
        traced: p.warnings ? [actorStart, wetStart] : [0, 0],
        hero: [heroStart, heroBody, heroEnd],
        air,
@@ -418,10 +519,11 @@ index c13f94e..8f3fbcc 100644
 +        : undefined,
 +      wide: built,
 +      beat: built ? heartbeat(p.seconds) : 0.33,
++      ...(built ? { bodies, bodyCount: shades, haze: haze(g) } : {}),
        slant: lean,
        sun: light.sun,
        sky: light.sky,
-@@ -491,7 +530,7 @@ export function compose(draw: (frame: Frame) => void) {
+@@ -491,7 +549,7 @@ export function compose(draw: (frame: Frame) => void) {
          c.flash === false ? 0 : 1,
          t,
        ],
@@ -431,10 +533,35 @@ index c13f94e..8f3fbcc 100644
        outline: !bed,
        time: t,
 diff --git a/src/view/shaders.ts b/src/view/shaders.ts
-index e9c50dc..a91c15f 100644
+index e9c50dc..16291e7 100644
 --- a/src/view/shaders.ts
 +++ b/src/view/shaders.ts
-@@ -226,8 +226,8 @@ void main(){
+@@ -8,6 +8,8 @@ export const span = 1024
+ export const shadowSide = 1024
+ export const shadowMetres = 96
+ export const lampLimit = 12
++// 灯りを遮る人物の数。先頭は主人公。
++export const bodyLimit = 6
+ export const rays = 256
+ 
+ const version = `#version 300 es
+@@ -90,11 +92,13 @@ float layers(vec3 world,vec3 normal,float bias){
+  float z=p.z-center.z;
+  float level=1.-(z+8.)/64.;
+  vec2 at=(p.xy-center.xy-slant.xy*z)/${shadowMetres}.+.5;
+- float shade=texture(sunDepth,at).r+bias/64.<level?1.:0.;
++ // 影の縁を周りの8点の平均で柔らかくする。
++ float shade=0.;
++ for(int i=0;i<8;i++)shade+=texture(sunDepth,at+ring[i]*.2/${shadowMetres}.).r+bias/64.<level?1.:0.;
+  vec2 up=(p.xy-center.xy)/${shadowMetres}.+.5;
+  float cover=0.;
+  for(int i=0;i<8;i++)cover+=texture(skyDepth,up+ring[i]*1.25/${shadowMetres}.).r+.55/64.<level?1.:0.;
+- return (1.+shade+2.*floor(cover*15./8.+.5))/255.;
++ return (1.+floor(shade*7./8.+.5)+8.*floor(cover*15./8.+.5))/255.;
+ }
+ `
+ 
+@@ -226,8 +230,8 @@ void main(){
  }
  `
  // 断面を一画素ずつ進む。最初に当たった画素の位置から、深度と影を求める。
@@ -445,7 +572,7 @@ index e9c50dc..a91c15f 100644
  in vec3 local;
  flat in vec3 ray;
  flat in mat3 axes;
-@@ -251,8 +251,8 @@ bool march(out ivec3 cell,out vec3 hit,out vec3 entered,out vec4 ink){
+@@ -251,8 +255,8 @@ bool march(out ivec3 cell,out vec3 hit,out vec3 entered,out vec4 ink){
   ivec3 go=ivec3(sign(dir));
   vec3 next=(vec3(cell+max(go,ivec3(0)))-local)*inv,leap=abs(inv);
   for(int i=0;i<160;i++){
@@ -456,7 +583,7 @@ index e9c50dc..a91c15f 100644
    if(next.x<next.y&&next.x<next.z){t=next.x;next.x+=leap.x;cell.x+=go.x;entered=vec3(1.,0.,0.);if(cell.x<0||cell.x>=dims.x)return false;}
    else if(next.y<next.z){t=next.y;next.y+=leap.y;cell.y+=go.y;entered=vec3(0.,1.,0.);if(cell.y<0||cell.y>=dims.y)return false;}
    else{t=next.z;next.z+=leap.z;cell.z+=go.z;entered=vec3(0.,0.,1.);if(cell.z<0||cell.z>=dims.z)return false;}
-@@ -264,6 +264,7 @@ bool faded(){
+@@ -264,6 +268,7 @@ bool faded(){
   return fade<1.&&fade*16.<bayer[q.x+4*q.y];
  }
  `
@@ -464,7 +591,7 @@ index e9c50dc..a91c15f 100644
  export const volumeShadow =
    version +
    march +
-@@ -293,12 +294,6 @@ void main(){
+@@ -293,12 +298,6 @@ void main(){
   if(!march(cell,hit,entered,ink))discard;
   vec3 world=axes*hit+root;
   gl_FragDepth=.5-(dot(world.xy,vec2(-projection.y,projection.x))*.819152+world.z*.573576)/16384.;
@@ -477,7 +604,7 @@ index e9c50dc..a91c15f 100644
   vec4 bake=texelFetch(normals,from+cell,0);
   vec3 face=-entered*sign(ray);
   vec3 soft=bake.xyz*2.-1.;
-@@ -317,11 +312,138 @@ void main(){
+@@ -317,11 +316,139 @@ void main(){
   c*=1.-.38*condition.y;
   gloss=max(gloss,.5*condition.y);
   c=mix(c,vec3(.8,.72,.6),condition.z*.4);
@@ -608,7 +735,8 @@ index e9c50dc..a91c15f 100644
 +  n=normalize(v)+face*.12;
 + }
 + n=normalize(axes*n);
-+ surface=vec4(c.rgb,layers(world,n,.35));
++ // 瓦の段どうしが細かな影を落とし合い、屋根がまだらになるのを防ぐ。
++ surface=vec4(c.rgb,layers(world+n*.32,n,.7+1.1*step(.2,n.z)*step(n.z,.78)));
 + facing=vec4(n*.5+.5,c.a);
 +}
 +`
@@ -616,7 +744,7 @@ index e9c50dc..a91c15f 100644
  export const screen =
    version + `void main(){gl_Position=vec4(vec2(gl_VertexID%2,gl_VertexID/2)*4.-1.,0.,1.);}`
  
-@@ -330,11 +452,30 @@ export const copy =
+@@ -330,11 +457,30 @@ export const copy =
    version +
    `
  uniform sampler2D albedo,bearing,depth;
@@ -647,15 +775,17 @@ index e9c50dc..a91c15f 100644
   surface=texelFetch(albedo,at,0);
   facing=texelFetch(bearing,at,0);
   gl_FragDepth=texelFetch(depth,at,0).r;
-@@ -414,6 +555,7 @@ uniform vec3 fogColor;
+@@ -414,6 +560,9 @@ uniform vec3 fogColor;
  uniform vec4 night;
  uniform float fog;
  uniform vec2 clouds;
 +uniform vec3 mist;
++uniform vec4 bodies[${bodyLimit}];
++uniform int bodyCount;
  ${seeing}
  ${lamping}
  out vec4 outputColor;
-@@ -428,6 +570,8 @@ void main(){
+@@ -428,10 +577,12 @@ void main(){
   vec4 b=texelFetch(bearing,at,0);
   int flags=int(tile.a*255.+.5);
   if(flags==0){
@@ -664,27 +794,77 @@ index e9c50dc..a91c15f 100644
    outputColor=vec4(tile.rgb*(b.a>.5?1.:b.a>.1?max(seen(p),.8*shines(p)):seen(p)),1.);
    return;
   }
-@@ -454,6 +598,10 @@ void main(){
+- float shade=float((flags-1)&1),cover=float((flags-1)>>1)/15.;
++ float shade=float((flags-1)&7)/7.,cover=float((flags-1)>>3)/15.;
+  vec3 n=normalize(b.xyz*2.-1.);
+  float view=seen(p);
+  vec3 toEye=vec3(-projection.y*.819152,projection.x*.819152,.573576);
+@@ -441,7 +592,9 @@ void main(){
+  // 中央の外は描いていない。縁に掛かった影を外まで引き伸ばさない。
+  float walk=all(lessThan(abs(near-.5),vec2(.498)))&&texture(moving,near).r+.2/64.<level?1.:0.;
+  vec3 sunDir=normalize(vec3(slant.xy,1.));
+- float day=max(0.,dot(n,sunDir))*(1.-max(shade,walk));
++ // 光と平行に近い屋根は、瓦1枚ごとの向きで明暗を割らず、なだらかに暗くする。
++ float facing=dot(n,sunDir);
++ float day=(mist.x>0.?max(0.,facing-.12)*1.12:max(0.,facing))*(1.-max(shade,walk));
+  if(clouds.y>0.){
+   vec2 w=p.xy*vec2(.19,.13)-clouds.x*vec2(10.,4.);
+   day*=1.-.9*clouds.y*smoothstep(-.8,.84,sin(w.x+sin(w.y))+cos(w.y*1.7)+.32*cos(2.2*w.x-w.y));
+@@ -454,10 +607,43 @@ void main(){
   // 灯りのない夜は、慣れた目で足元の数mだけが分かる。昼の屋内は窓の明かりで部屋の奥まで分かる。
   float noon=min(1.,skyColor.g*1.9);
   lit+=mix(night.rgb,max(night.rgb,vec3(.64,.68,.8)),cover)*smoothstep(8.+5.*noon,3.,r)*(.6+.4*n.z);
-+ // 遠い所ほど空の光を落とし、灯りのある所だけを闇に浮かべる。
-+ if(mist.x>0.)lit*=mix(1.,mix(.42,.6,smoothstep(.3,.8,skyColor.g)),smoothstep(5.,16.,r));
++ // 遠い所ほど空の光を落とし、灯りのある所だけを闇に浮かべる。手前の高い屋根は影絵に沈める。
++ float edge=0.;
++ if(mist.x>0.){
++  float bright=smoothstep(.3,.8,skyColor.g);
++  float front=dot(p.xy-eye.xy,vec2(-projection.y,projection.x));
++  lit*=mix(1.,mix(.2,.72,bright),smoothstep(4.,14.,r));
++  lit*=mix(1.,.36,smoothstep(1.5,6.,front)*smoothstep(1.2,3.6,p.z-eye.z));
++  // 人物の足元は暗く、輪郭の片側だけに青白い光を乗せる。
++  for(int i=0;i<bodyCount;i++){
++   vec3 q=p-bodies[i].xyz;
++   float near=length(q.xy);
++   if(near>1.1)continue;
++   if(q.z<.1)lit*=mix(.42,1.,smoothstep(.12,.5,near));
++   else if(near<.8&&q.z<bodies[i].w){
++    float back=(.5-texelFetch(depth,at+ivec2(-1,0),0).r)*16384.,over=(.5-texelFetch(depth,at+ivec2(0,1),0).r)*16384.;
++    edge=max(edge,max(step(.5,z-back),step(.5,z-over))*(i==0?1.:.55));
++   }
++  }
++ }
 + // 主人公の体だけに弱い光を足し、暗い地面から輪郭を離す。
-+ if(mist.x>0.)lit+=vec3(.62,.62,.7)*(.5+.9*pow(1.-abs(dot(n,toEye)),1.5))*smoothstep(.06,.22,p.z-eye.z)*smoothstep(.95,.6,r)*(1.-.55*day);
++ if(mist.x>0.)lit+=vec3(.5,.52,.64)*(.5+.9*pow(1.-abs(dot(n,toEye)),1.5))*smoothstep(.06,.22,p.z-eye.z)*smoothstep(.95,.6,r)*(1.-.55*day);
   for(int i=0;i<lampCount;i++){
    vec3 d=lamps[i].xyz-p;
    float power=beam(i,-d);
-@@ -465,10 +613,21 @@ void main(){
+   if(power<=0.)continue;
++  // 人物は灯りを遮り、その向こうへ長い影を落とす。
++  if(mist.x>0.)for(int j=0;j<bodyCount;j++){
++   vec2 a=bodies[j].xy-lamps[i].xy,w=-d.xy;
++   float len=dot(w,w);
++   if(dot(a,a)<.7||len<.01)continue;
++   float t=dot(a,w)/len;
++   if(t<=0.||t>=.985)continue;
++   float high=mix(lamps[i].z,p.z,t)-bodies[j].z;
++   if(high>bodies[j].w)continue;
++   float wide=length(a-w*t),soft=.05+.12*(1.-t);
++   power*=1.-.9*smoothstep(.24+soft,.24-soft*.5,wide)*smoothstep(bodies[j].w,bodies[j].w-.3,high);
++  }
+   vec3 dir=normalize(d+vec3(0.,0.,.35));
+   // 軒下の灯りは、その屋根の上へ抜けない。
+   power*=1.-smoothstep(.7,1.5,-d.z)*step(.3,n.z);
+@@ -465,10 +651,22 @@ void main(){
    float close=1.-smoothstep(.35,1.7,length(d));
    power*=1.-.45*close;
    vec3 hue=mix(hues[i].rgb,vec3(dot(hues[i].rgb,vec3(.35,.5,.15))),.36*close);
 +  // 街では地面への灯りを弱め、その上に立つ物を浮かせる。
-+  if(mist.x>0.)power*=mix(1.,.72,step(p.z,.2)*step(.4,n.z));
++  if(mist.x>0.)power*=mix(1.,.8,step(p.z,.2)*step(.4,n.z));
    lit+=hue*power*(.22+.95*max(0.,dot(n,dir)));
    spark+=hue*power*b.a*1.3*smoothstep(mix(.7,.93,b.a),1.,dot(n,normalize(dir+toEye)));
   }
   vec3 c=tile.rgb*lit+spark;
++ c+=edge*(tile.rgb*.55+.1)*vec3(.6,.85,1.35);
 + if(mist.x>0.){
 +  // 足元を這う霧。灯りのそばでは、その色に染まる。
 +  vec2 w=p.xy*.17+vec2(mist.z*.05,-mist.z*.03);
@@ -697,7 +877,7 @@ index e9c50dc..a91c15f 100644
   float air=1.-exp(-r*fog);
   c=mix(c,fogColor*mix(.25,1.,open),air);
   // 視界の外では、一度見た地形だけを冷たく暗い輪郭で残す。
-@@ -477,6 +636,9 @@ void main(){
+@@ -477,6 +675,9 @@ void main(){
   vec3 past=grey*mix(vec3(.36,.4,.46),vec3(.43,.42,.41),noon)*(.3+.7*max(n.z,.3+.35*max(0.,-n.x+n.y)))*(.08+.92*familiar)*(.58+2.1*skyColor.g*open);
   // 昼の屋外では、まだ見ていない先も黒い穴にせず、煤の靄に沈める。
   past+=eye.w*fogColor*(.36+.6*grey*open)*mix(.5,1.,open)*(1.-familiar);
@@ -707,6 +887,152 @@ index e9c50dc..a91c15f 100644
   outputColor=vec4(mix(past,c,view),1.);
  }
  `
+@@ -508,11 +709,121 @@ void main(){
+  outputColor=vec4(c,1.)*tile.a*view;
+ }
+ `
++// 輪郭の段を中間の色でならす。面の中の模様は、差の小さい所を残す。
++export const trim =
++  version +
++  `
++uniform sampler2D picture;
++out vec4 outputColor;
++vec3 pick(ivec2 at){return texelFetch(picture,clamp(at,ivec2(0),ivec2(${W - 1},${H - 1})),0).rgb;}
++float luma(vec3 c){return sqrt(dot(c,vec3(.3,.55,.15)));}
++float at(ivec2 q){return luma(pick(q));}
++void main(){
++ ivec2 q=ivec2(gl_FragCoord.xy);
++ vec3 own=pick(q);
++ float m=luma(own),n=at(q+ivec2(0,1)),s=at(q-ivec2(0,1)),e=at(q+ivec2(1,0)),w=at(q-ivec2(1,0));
++ float low=min(m,min(min(n,s),min(e,w))),high=max(m,max(max(n,s),max(e,w)));
++ float range=high-low;
++ if(range<max(.06,high*.17)){outputColor=vec4(own,1.);return;}
++ float ne=at(q+ivec2(1,1)),nw=at(q+ivec2(-1,1)),se=at(q+ivec2(1,-1)),sw=at(q+ivec2(-1,-1));
++ bool flat_=abs(nw+sw-2.*w)+2.*abs(n+s-2.*m)+abs(ne+se-2.*e)>=abs(nw+ne-2.*n)+2.*abs(w+e-2.*m)+abs(sw+se-2.*s);
++ float a=flat_?s:w,b=flat_?n:e;
++ bool down=abs(a-m)>=abs(b-m);
++ ivec2 across=(flat_?ivec2(0,1):ivec2(1,0))*(down?-1:1),along=flat_?ivec2(1,0):ivec2(0,1);
++ float other=down?a:b,middle=.5*(m+other),steep=.25*abs(other-m);
++ float ahead=6.,behind=6.,endA=0.,endB=0.;
++ for(int i=1;i<6;i++){
++  float v=.5*(at(q+along*i)+at(q+along*i+across))-middle;
++  if(abs(v)>=steep){ahead=float(i);endA=v;break;}
++ }
++ for(int i=1;i<6;i++){
++  float v=.5*(at(q-along*i)+at(q-along*i+across))-middle;
++  if(abs(v)>=steep){behind=float(i);endB=v;break;}
++ }
++ float close=min(ahead,behind),end=ahead<behind?endA:endB;
++ float slide=(m<middle)!=(end<0.)?.5-close/(ahead+behind):0.;
++ // 1画素だけ飛び出した点も、周りへ寄せる。
++ float mean=(2.*(n+s+e+w)+ne+nw+se+sw)/12.;
++ float lone=smoothstep(0.,1.,clamp(abs(mean-m)/range,0.,1.));
++ slide=max(slide,lone*lone*.55);
++ outputColor=vec4(mix(own,pick(q+across),slide),1.);
++}
++`
++// 4分の1の大きさで、明るい所のにじみ、霞を通る日差しの帯、灯りの周りの光を集める。
++export const gather =
++  version +
++  `
++uniform sampler2D picture,depth,sunDepth;
++uniform vec2 offset;
++uniform vec4 projection;
++uniform vec3 slant;
++uniform vec3 center;
++uniform vec3 sunColor;
++uniform vec3 haze;
++uniform vec4 eye;
++uniform vec4 lamps[${lampLimit}];
++uniform vec4 hues[${lampLimit}];
++uniform int lampCount;
++out vec4 outputColor;
++const float bayer[16]=float[16](.5,8.5,2.5,10.5,12.5,4.5,14.5,6.5,3.5,11.5,1.5,9.5,15.5,7.5,13.5,5.5);
++void main(){
++ ivec2 q=ivec2(gl_FragCoord.xy);
++ vec3 sum=vec3(0.);
++ for(int j=0;j<4;j++)for(int i=0;i<4;i++){
++  vec3 c=texelFetch(picture,q*4+ivec2(i,j),0).rgb;
++  sum+=c*smoothstep(.5,.95,max(c.r,c.g));
++ }
++ sum*=haze.y/16.;
++ ivec2 at=q*4+2;
++ float z=(.5-texelFetch(depth,at,0).r)*16384.;
++ vec2 s=((vec2(at)+.5)*vec2(1.,-1.)+vec2(-${W / 2}.,${H / 2}.)-offset)/projection.z;
++ float v=s.y*.573576+z*.819152,h=z*.573576-s.y*.819152;
++ vec3 p=vec3(projection.x*s.x-projection.y*v,projection.y*s.x+projection.x*v,h);
++ vec3 up=vec3(-projection.y*.819152,projection.x*.819152,.573576);
++ float reach=clamp((10.-(p.z-center.z))/.573576,0.,18.);
++ float start=bayer[(q.x&3)+4*(q.y&3)]/16.,total=0.;
++ if(haze.x>0.)for(int i=0;i<14;i++){
++  vec3 w=p+up*reach*(float(i)+start)/14.;
++  float level=1.-(w.z-center.z+8.)/64.;
++  vec2 spot=(w.xy-center.xy-slant.xy*(w.z-center.z))/${shadowMetres}.+.5;
++  total+=(texture(sunDepth,spot).r+.3/64.<level?0.:1.)*exp(-max(w.z-center.z,0.)*.16);
++ }
++ sum+=sunColor*total*reach/14.*haze.x;
++ for(int i=0;i<lampCount;i++){
++  vec3 d=lamps[i].xyz-p;
++  float t=max(0.,dot(d,up));
++  if(dot(d,up)<-.6)continue;
++  vec3 near=d-up*t;
++  float far=dot(near,near);
++  sum+=hues[i].rgb*lamps[i].w*haze.z*(.75/(1.+far*7.)+.25/(1.+far*.9))*smoothstep(26.,4.,far);
++ }
++ outputColor=vec4(sum,1.);
++}
++`
++export const blur =
++  version +
++  `
++uniform sampler2D source;
++uniform ivec2 way;
++out vec4 outputColor;
++void main(){
++ ivec2 q=ivec2(gl_FragCoord.xy),end=ivec2(${W / 4 - 1},${H / 4 - 1});
++ vec3 sum=vec3(0.);float weight=0.;
++ for(int i=-5;i<6;i++){
++  float w=exp(-float(i*i)/9.);
++  sum+=texelFetch(source,clamp(q+way*i,ivec2(0),end),0).rgb*w;weight+=w;
++ }
++ outputColor=vec4(sum/weight,1.);
++}
++`
+ // 仕上げ。色数を落として隣の段と市松に混ぜ、体の傷みと幻を画面に重ねる。
+ export const finish =
+   version +
+   `
+ uniform sampler2D picture;
++uniform sampler2D trimmed;
++uniform sampler2D aura;
++uniform float soft;
+ uniform sampler2D previous;
+ uniform vec4 mood;
+ uniform vec4 pulse;
+@@ -531,7 +842,11 @@ void main(){
+   float wave=sin(uv.y*31.+pulse.w*1.7)*sin(uv.y*7.-pulse.w);
+   look.x=clamp(look.x+int(wave*mood.w*5.*smoothstep(.12,.5,length(from))),0,${W - 1});
+  }
+- vec3 c=texelFetch(picture,look,0).rgb;
++ vec3 c=soft>0.?texelFetch(trimmed,look,0).rgb:texelFetch(picture,look,0).rgb;
++ if(soft>0.){
++  vec3 glow=texture(aura,(vec2(look)+.5)/vec2(${W}.,${H}.)).rgb;
++  c+=glow*(1.-.55*clamp(c,0.,1.));
++ }
+  float grey=dot(c,vec3(.3,.55,.15));
+  c=mix(vec3(grey),c,mood.y);
+  c=pow(max(c,0.),vec3(1.04,1.05,1.02))*mood.x;
+@@ -544,7 +859,9 @@ void main(){
+  ivec2 spot=(at+origin)&255;
+  c+=(grain(vec2(spot)+floor(pulse.w*12.)*pulse.z)-.5)*.018;
+  ivec2 q=spot&3;
+- c=floor(max(c,0.)*40.+bayer[q.x+4*q.y]/16.)/40.;
++ // 暗い所の段を細かくし、闇に市松の粒を浮かせない。
++ if(soft>0.){c=floor(sqrt(max(c,0.))*60.+bayer[q.x+4*q.y]/16.)/60.;c*=c;}
++ else c=floor(max(c,0.)*40.+bayer[q.x+4*q.y]/16.)/40.;
+  // 倍率を変える間だけ、前の画面を市松に溶かす。
+  if(blend>0.&&bayer[q.x+4*q.y]/16.<blend)c=texelFetch(previous,at,0).rgb;
+  outputColor=vec4(c,1.);
 diff --git a/src/view/stack/alley.ts b/src/view/stack/alley.ts
 new file mode 100644
 index 0000000..147d46b
@@ -1218,10 +1544,10 @@ index 0000000..147d46b
 +export { steps }
 diff --git a/src/view/stack/bake.ts b/src/view/stack/bake.ts
 new file mode 100644
-index 0000000..2d58ab6
+index 0000000..620276e
 --- /dev/null
 +++ b/src/view/stack/bake.ts
-@@ -0,0 +1,380 @@
+@@ -0,0 +1,381 @@
 +import { chance, clamp, cloud, grain, step } from './grain.ts'
 +import { special, steps, tone } from './tones.ts'
 +
@@ -1403,7 +1729,6 @@ index 0000000..2d58ab6
 +    return sum
 +  }
 +
-+  const e = cell * 0.6
 +  const ink = new Uint8Array(n),
 +    way = new Uint8Array(n)
 +  const full = (i: number, j: number, k: number) =>
@@ -1441,6 +1766,8 @@ index 0000000..2d58ab6
 +          y = Y(j),
 +          z = Z(k)
 +        // 向きは刻んだ段からではなく、元の形の式から取る。瓦や石の1枚が1つの面に見える。
++        // 瓦の隙間は1枚の幅で平均し、葺き面と同じ日差しを受けさせる。
++        const e = own === tone.slate && shade[at]! < 80 ? 0.17 : cell * 0.6
 +        form(x + e, y, z)
 +        let nx = hit.d
 +        form(x - e, y, z)
@@ -1645,7 +1972,7 @@ index 0000000..bad5d5a
 +export const step = (a: number, b: number, v: number) => ease(clamp((v - a) / (b - a)))
 diff --git a/src/view/stack/house.ts b/src/view/stack/house.ts
 new file mode 100644
-index 0000000..0459f5e
+index 0000000..0599e23
 --- /dev/null
 +++ b/src/view/stack/house.ts
 @@ -0,0 +1,419 @@
@@ -1899,13 +2226,13 @@ index 0000000..0459f5e
 +    const gone =
 +      (cloud(along * 0.55, slope * 0.55 + flip * 9, seed) > 0.61 && id > 0.25) || id > 0.968
 +    const edge = Math.max(ends, eaves)
-+    const lift = gone ? -0.12 : 0.1 * f + (id - 0.5) * 0.05 - (e < 0.16 ? 0.06 : 0)
++    const lift = gone ? -0.12 : 0.07 * f + (id - 0.5) * 0.03 - (e < 0.12 ? 0.03 : 0)
 +    put(
 +      keep(Math.max(height - lift - 0.04, -(height + 0.14), edge)),
 +      gone ? stuff.plank : stuff.slate,
 +      along,
 +      gone ? slope : f,
-+      gone ? chance(row, 4, seed) : e < 0.16 || f > 0.84 ? -1 : id,
++      gone ? chance(row, 4, seed) : e < 0.12 || f > 0.88 ? -1 : id,
 +    )
 +  }
 +  const eave = h.deep + over * 0.5 + 0.3
@@ -2070,7 +2397,7 @@ index 0000000..0459f5e
 +}
 diff --git a/src/view/stack/scenery.ts b/src/view/stack/scenery.ts
 new file mode 100644
-index 0000000..053e0fa
+index 0000000..4631aa9
 --- /dev/null
 +++ b/src/view/stack/scenery.ts
 @@ -0,0 +1,874 @@
@@ -2537,7 +2864,7 @@ index 0000000..053e0fa
 +        const edge = second - first
 +        z = swell - 0.08 + 0.085 * step(0.02, 0.1, edge) + (id - 0.5) * 0.06
 +        t = id > 0.86 ? tone.sandstone : tone.cobble
-+        s = edge < 0.055 ? 0.04 : 0.28 + id * 0.24
++        s = edge < 0.05 ? 0.2 : 0.36 + id * 0.12
 +        // 乾いた血の跡
 +        if (cloud(x * 0.5 + 3, y * 0.5, 61) + (id - 0.5) * 0.12 > 0.75) {
 +          t = tone.gore
@@ -2950,7 +3277,7 @@ index 0000000..053e0fa
 +] as const
 diff --git a/src/view/stack/shapes.ts b/src/view/stack/shapes.ts
 new file mode 100644
-index 0000000..c08bf14
+index 0000000..67d89af
 --- /dev/null
 +++ b/src/view/stack/shapes.ts
 @@ -0,0 +1,201 @@
@@ -3013,8 +3340,8 @@ index 0000000..c08bf14
 +  }
 +  switch (kind) {
 +    case stuff.stone:
-+      if (s < 0) return set(tone.stone, 0.08)
-+      return set(tone.stone, 0.34 + s * 0.3)
++      if (s < 0) return set(tone.stone, 0.2)
++      return set(tone.stone, 0.36 + s * 0.16)
 +    case stuff.dressed:
 +      return set(tone.sandstone, s < 0 ? 0.1 : 0.44 + s * 0.2)
 +    case stuff.plaster: {
@@ -3028,8 +3355,8 @@ index 0000000..c08bf14
 +    case stuff.bark:
 +      return set(tone.drift, 0.2 + step(0.35, 0.65, grain(u * 1.6, v * 5, 3)) * 0.3)
 +    case stuff.slate:
-+      if (s < 0) return set(tone.slate, 0.03)
-+      return set(s > 0.9 ? tone.clay : tone.slate, 0.34 + s * 0.3 + (v < 0.2 ? 0.14 : 0))
++      if (s < 0) return set(tone.slate, 0.22)
++      return set(s > 0.93 ? tone.clay : tone.slate, 0.36 + s * 0.13 + (v < 0.2 ? 0.08 : 0))
 +    case stuff.bone: {
 +      const old = cloud(x * 1.3, y * 1.3, z * 0.7)
 +      return set(tone.bone, 0.42 + 0.4 * step(0.35, 0.65, old) - 0.36 * step(0.05, 0, v))
@@ -3157,10 +3484,10 @@ index 0000000..c08bf14
 +}
 diff --git a/src/view/stack/stage.ts b/src/view/stack/stage.ts
 new file mode 100644
-index 0000000..98e5d89
+index 0000000..bbd6180
 --- /dev/null
 +++ b/src/view/stack/stage.ts
-@@ -0,0 +1,264 @@
+@@ -0,0 +1,277 @@
 +import { invalidate } from '../../world/space'
 +import type { Game, Prop } from '../../game/model'
 +import type { Paint } from '../paint'
@@ -3232,7 +3559,8 @@ index 0000000..98e5d89
 +  })
 +  g.props.push(
 +    ...lots.map((r, i) => solid(r, i, '石壁')),
-+    ...lumps.map((r, i) => solid(r, i, '瓦礫')),
++    // 柱や像は灯りを遮り、影を引く。
++    ...lumps.map((r, i) => solid(r, i, Math.max(r.w, r.h) < 0.6 || r.w === 1.6 ? '石壁' : '瓦礫')),
 +  )
 +  invalidate(g)
 +}
@@ -3382,10 +3710,10 @@ index 0000000..98e5d89
 +  const flick = 0.92 + 0.08 * Math.sin(t * 11) * Math.sin(t * 7.3)
 +  at(flames.lantern.x, flames.lantern.y, flames.lantern.z, 1.15 * flick, [1.3, 0.72, 0.3], 8)
 +  for (const b of [flames.brazier, flames.second])
-+    at(b.x, b.y, b.z, 1.3 * flick, [1.2, 0.72, 0.38], 6.5)
-+  at(flames.portal.x, flames.portal.y, flames.portal.z, 0.85 * flick, [1.2, 0.76, 0.42], 5.5)
++    at(b.x, b.y, b.z, 1.75 * flick, [1.35, 0.72, 0.27], 6)
++  at(flames.portal.x, flames.portal.y, flames.portal.z, 0.95 * flick, [1.35, 0.78, 0.36], 4.6)
 +  at(flames.altar.x, flames.altar.y, flames.altar.z, 1 * flick, [1.3, 0.62, 0.24], 7)
-+  at(flames.saint.x, flames.saint.y, flames.saint.z, 0.6 * flick, [1.15, 0.74, 0.42], 4)
++  at(flames.saint.x, flames.saint.y, flames.saint.z, 0.5 * flick, [1.3, 0.75, 0.36], 3)
 +  for (const [x, y] of [
 +    [-10.5, 0.1],
 +    [-3, -0.4],
@@ -3411,18 +3739,30 @@ index 0000000..98e5d89
 +    }
 +}
 +
-+// 曇りの昼は藍色の影と低い日差し、夜は月明かりに火の橙を重ねる。
++// 低い日差しは街路を斜めに横切り、夜は月明かりが屋根の縁だけに残る。
++export function sunward(time: number): [number, number] {
++  const day = sun(time) > 0
++  const drift = Math.floor(((time / 3600) % 24) * 5) / 5
++  const turn = day ? 1.98 + (drift - 14) * 0.035 : 2.75
++  return [Math.cos(turn) * 1.1, Math.sin(turn) * 1.1]
++}
++// 日差しの帯、明るい所のにじみ、灯りの周りの光。
++export function haze(g: Game): readonly [number, number, number] {
++  const day = sun(g.time)
++  return [0.0085 * day + 0.004, 0.42 + 0.1 * (1 - day), 0.028 + 0.05 * (1 - day)]
++}
++// 昼は霞んだ金色、夜は青紫の闇に火の橙を重ねる。
 +export function air(g: Game): Air {
 +  const day = sun(g.time),
 +    rain = g.weather === '雨' ? 0.5 : g.weather === '霧' ? 0.4 : 1
 +  const dusk = 4 * day * (1 - day)
 +  const mix = (a: number, b: number, c = 0) => a + (b - a) * day + c * dusk
 +  return {
-+    sun: [mix(0.44, 1.62, 0.3) * rain, mix(0.54, 1.46, -0.1) * rain, mix(0.72, 1.18, -0.3) * rain],
-+    sky: [mix(0.23, 0.74), mix(0.27, 0.79), mix(0.38, 0.88)],
-+    fogColor: [mix(0.035, 0.21, 0.05), mix(0.042, 0.22), mix(0.062, 0.235)],
-+    fog: g.weather === '霧' ? 0.05 : 0.014,
-+    night: [mix(0.2, 0.1), mix(0.22, 0.11), mix(0.3, 0.13), 0.75],
++    sun: [mix(0.3, 2.75, 0.3) * rain, mix(0.36, 2.3, -0.2) * rain, mix(0.68, 1.72, -0.3) * rain],
++    sky: [mix(0.15, 0.42), mix(0.16, 0.56), mix(0.36, 0.92)],
++    fogColor: [mix(0.022, 0.18, 0.05), mix(0.022, 0.23), mix(0.05, 0.3)],
++    fog: g.weather === '霧' ? 0.05 : 0.016,
++    night: [mix(0.13, 0.08), mix(0.13, 0.085), mix(0.25, 0.1), 0.6],
 +  }
 +}
 diff --git a/src/view/stack/tones.ts b/src/view/stack/tones.ts
