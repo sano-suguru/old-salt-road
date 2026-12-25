@@ -122,8 +122,8 @@ test('暗い坑道で走れば、巨人に見つかる', () => {
 
 const cross = (crouch: boolean) => {
   const g = mine('mine-upper', 1015, 461)
-  move(g, 'mine-upper', 1015, 461, 2.6)
-  run(g, 5 * rate, { mx: 1, crouch }, () => g.state.hero.x > 1023.4 || !!g.flag('mineFall'))
+  move(g, 'mine-upper', 1004, 461.1)
+  run(g, 24 * rate, () => (heal(g), { mx: 1, crouch, run: !crouch }), () => g.state.hero.x > 1023.4 || !!g.flag('mineFall'))
   return g
 }
 test('三枚目の橋は、急いで渡ると落ち、しゃがんで渡れば持つ', () => {
