@@ -108,6 +108,23 @@ describe('水位', () => {
     expect(text(g).some((t) => t.includes('大槌'))).toBe(true)
   })
 })
+describe('楔の後', () => {
+  const home = (named: boolean) => {
+    const g = marsh({ x: 756.4, y: 547.2, z: 1.7 })
+    empty(g)
+    Object.assign(g.state.hero, { x: 756.4, y: 547.2, z: 1.7, hp: 100 })
+    if (named) g.set('marshNamed')
+    g.state.stakes.push('marsh')
+    run(g, 180, () => ((g.state.hero.hp = 100), {}))
+    return g.state.foes.filter((f) => f.passing).length
+  }
+  test('打ち終えると、沈んだ者たちが礼拝堂へ帰ってくる', () => {
+    expect(home(false)).toBeGreaterThanOrEqual(12)
+  })
+  test('名を読み上げた後なら、誰も帰ってこない', () => {
+    expect(home(true)).toBe(0)
+  })
+})
 describe('沈んだ村', () => {
   test('桟橋の上の相手へ寄って打ち、水から上がらない', () => {
     const g = meet()
@@ -141,6 +158,19 @@ describe('沈んだ村', () => {
     for (const f of parts) Object.assign(f, { hp: 0, dead: g.tick })
     run(g, 2)
     expect(g.flag('sunkenDown')).toBe(1)
+  })
+  test('分かれた者は、桟橋の上の相手を足の下で重ならずに取り囲む', () => {
+    const g = meet({ x: 757, y: 567.6, z: 5.6 }),
+      h = g.state.hero
+    angry(g)
+    g.set('marshLow')
+    run(g, 780, () => ((h.hp = 100), delete h.held, {}))
+    const near = g.state.foes.filter(
+      (f) => f.form['part'] && Math.hypot(f.x - h.x, f.y - h.y) < 6 && f.z < h.z - 2,
+    )
+    expect(near.length).toBeGreaterThan(8)
+    const under = near.filter((f) => Math.hypot(f.x - h.x, f.y - h.y) < 1.2)
+    expect(under.length).toBeLessThan(3)
   })
   test('分かれた者を残して水を戻すと、残りの数だけの体力で集まり直す', () => {
     const g = meet({ x: 801.6, y: 558.7, z: 8 }),

@@ -186,6 +186,7 @@ function graves(s: Site) {
       const x = 683 + i * 2.7 + Math.sin(j * 1.3) * 0.5 + (r() - 0.5) * 0.7,
         y = 541 + j * 2.5 + Math.sin(i * 0.9) * 0.6 + (r() - 0.5) * 0.6
       if (Math.hypot((x - 694) / 1.15, y - 551.5) > 11 || r() < 0.1) continue
+      if (x > 699.4 && y > 546.6) continue
       s.put(r.pick(['graveCross', 'graveCross', 'stakeRow', 'gravestoneB', 'graveMound']), x, y, {
         turn: (r() - 0.5) * 0.5 + (r() < 0.2 ? 0.8 : 0),
         size: 0.85 + r() * 0.25,
@@ -193,16 +194,19 @@ function graves(s: Site) {
       n++
     }
   things(s, [
-    ['graveOpen', 703.4, 549.6, -0.1],
-    ['graveOpen', 706.3, 549.9, 0.2],
-    ['graveOpen', 709.2, 549.6, 0.1],
-    ['graveOpen', 704.0, 553.0, 0.0],
-    ['graveOpen', 706.9, 552.7, -0.1],
-    ['graveOpen', 709.8, 553.0, 0.2],
-    ['graveOpen', 704.6, 555.8, 0.1],
-    ['graveOpen', 707.5, 556.1, 0.0],
-    ['graveOpen', 710.4, 555.8, -0.1],
-    ['spade', 702, 558.4, 0.6],
+    ['graveOpen', 702.1, 549.0, -0.15],
+    ['graveOpen', 705.1, 550.3, 0.35],
+    ['graveOpen', 708.5, 549.2, -0.05],
+    ['graveOpen', 702.8, 552.6, 0.3],
+    ['graveOpen', 706.3, 553.5, 0.1],
+    ['graveOpen', 709.9, 552.4, 0.5],
+    ['graveOpen', 701.8, 556.0, -0.2],
+    ['graveOpen', 704.9, 557.1, 0.25],
+    ['graveOpen', 709.5, 556.2, -0.3],
+    ['spade', 707.9, 558.6, 0.6],
+    ['tallGrass', 705, 551.4, 0.4],
+    ['tallGrass', 709, 551.2, 2],
+    ['tallGrass', 708.8, 555, 1.1],
     ['willow', 684.2, 543.6, 0.4],
     ['oakDead', 698.6, 540, 2.6],
     ['shrineRoad', 697.6, 565.6, 0.2],
