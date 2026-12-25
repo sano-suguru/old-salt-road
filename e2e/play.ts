@@ -1,0 +1,91 @@
+import { expect, type Page } from '@playwright/test'
+import type { App } from '../src/app/app.ts'
+import type { ClassId } from '../src/sim/state.ts'
+
+// 遊び始めるまでの操作と、世界の値の読み取り。操作は、できるだけ本物のキーと画面で行う。
+declare global {
+  interface Window {
+    app: App
+  }
+}
+// コンソールの誤りと、捕まえられなかった例外を集める。
+// タブの印の画像は start.e2e.ts の1件だけで調べる。
+export function watch(page: Page, all = false) {
+  const bad: string[] = []
+  page.on('pageerror', (e) => bad.push(`例外 ${e.message}`))
+  page.on('console', (m) => {
+    if (m.type() !== 'error' || (!all && m.location().url.endsWith('/favicon.ico'))) return
+    bad.push(`コンソール ${m.text()} ${m.location().url}`)
+  })
+  return bad
+}
+export const pressIn = (page: Page, name: string) =>
+  page.locator('.screen:not([inert])').getByRole('button', { name, exact: true }).first().click()
+export const screen = (page: Page, name: string) => page.locator(`[data-screen="${name}"]`)
+export const playing = (page: Page) =>
+  page.waitForFunction(() => window.app?.mode === 'play' && !window.app.play!.paused, undefined, {
+    timeout: 60000,
+  })
+export async function title(page: Page) {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'HERZGRAB' })).toBeVisible({ timeout: 60000 })
+}
+// 選んであるクラスをもう一度押すとそのまま始まるので、選び直す時だけ押す。
+export async function pickClass(page: Page, cls: ClassId) {
+  const b = page.locator(`[data-cls="${cls}"]`)
+  await expect(b).toBeVisible({ timeout: 60000 })
+  if (!(await b.getAttribute('class'))?.includes('on')) await b.click()
+  await expect(b).toHaveClass(/on/)
+  await pressIn(page, 'このクラスで始める')
+}
+// 題名から世界とクラスを選び、操作できるまで進む。
+export async function start(page: Page, cls: ClassId = 'knight', world = 0) {
+  await title(page)
+  await pressIn(page, '世界を選ぶ')
+  await screen(page, 'worlds').getByRole('button', { name: 'ここで始める' }).nth(world).click()
+  await pickClass(page, cls)
+  await playing(page)
+}
+export const hero = (page: Page) =>
+  page.evaluate(() => {
+    const { hero: h, tick } = window.app.play!.game.state
+    return {
+      x: h.x,
+      y: h.y,
+      cls: h.cls,
+      nth: h.nth,
+      bag: h.bag.map((s) => `${s.id}*${s.n}`),
+      right: h.right?.id,
+      left: h.left?.id,
+      act: h.act?.name,
+      tick,
+    }
+  })
+// 開いている間は、世界が止まる。
+export async function halted(page: Page) {
+  const old = (await hero(page)).tick
+  await page.waitForTimeout(400)
+  expect((await hero(page)).tick).toBe(old)
+}
+// 決めたキーを押し続けて、歩いた距離を返す。
+export async function walk(page: Page, key: string, ms = 900) {
+  const old = await hero(page)
+  await page.keyboard.down(key)
+  await page.waitForTimeout(ms)
+  await page.keyboard.up(key)
+  const now = await hero(page)
+  return Math.hypot(now.x - old.x, now.y - old.y)
+}
+// 一時停止から題名へ戻る。続きは保存される。
+export async function leave(page: Page) {
+  await page.keyboard.press('Escape')
+  await pressIn(page, '保存してタイトルへ戻る')
+  await expect(page.getByRole('heading', { name: 'HERZGRAB' })).toBeVisible({ timeout: 20000 })
+}
+export async function resume(page: Page) {
+  await page
+    .getByRole('button', { name: /^続きから/ })
+    .first()
+    .click()
+  await playing(page)
+}

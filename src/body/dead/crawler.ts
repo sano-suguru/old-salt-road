@@ -28,7 +28,7 @@ export function crawler(out: Volumes, s: Subject, seconds: number, m: Puppet): D
   const dead = s.dead !== undefined
   m.hunt = approach(m.hunt, hunting(s) && !dead ? 1 : 0, 3, m.dt)
   const [wind, fall] = lunging(s.act)
-  let pose = crawl(s, m, gaze(m, s), wind, s.act?.name === 'maul' ? 1 : fall)
+  let pose = crawl(s, m, gaze(m, s), wind, s.act?.name === 'hold' ? 1 : fall)
   if (dead) {
     if (m.mode !== 'dead') {
       m.from = m.last

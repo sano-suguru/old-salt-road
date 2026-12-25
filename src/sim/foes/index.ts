@@ -15,7 +15,7 @@ import * as dead from './dead.ts'
 import * as giants from './giants.ts'
 import { face, halt, part, settle } from './move.ts'
 import * as small from './small.ts'
-import { arise, settleSeat, spawn } from './spawn.ts'
+import { arise, calmed, settleSeat, spawn } from './spawn.ts'
 
 // 敵全体の進行。主人公の近くだけを毎 tick 動かし、遠くは止めておく。
 export const reach = { wake: 62, seat: 74, most: 42 } as const
@@ -62,7 +62,8 @@ export function gather(g: Game) {
     if (state.spent[s.id] || s.layer !== hero.layer) continue
     if (Math.hypot(s.x - hero.x, s.y - hero.y) > reach.seat) continue
     if (s.when && !g.space.on(s.when)) continue
-    settleSeat(g, s)
+    const f = settleSeat(g, s)
+    if (state.ending === 'stop') calmed(g, f)
   }
   const list = state.foes
     .filter((f) => !f.hidden && f.layer === hero.layer && dist(f, hero) < reach.wake)
@@ -85,6 +86,9 @@ export function think(g: Game) {
     const d = foeOf(f.kind)
     if (f.burning) burn(g, f, d)
     if (f.dead !== undefined) {
+      // 倒れる瞬間に届いていた攻撃は、相打ちになる。
+      if (f.act && f.dead === g.tick) swing(g, f, d, sense(g, f, d))
+      delete f.act
       corpse(g, f, d)
       continue
     }
@@ -114,7 +118,10 @@ export function think(g: Game) {
       delete f.act
       f.form['heed'] = 1
       face(f, d, places.city, 0.7)
-    } else if (f.act) swing(g, f, d, v)
+    } else if (f.act && !f.form['swoop']) {
+      if (d.size === 'air') air.stoop(f)
+      swing(g, f, d, v)
+    }
     else if (f.form['fixed'] && f.aware < 1 && f.mind !== 'chase') halt(f)
     else if (d.brain === 'boss') bossBrains[f.kind]?.(g, f, d, v)
     else brains[d.brain](g, f, d, v)
@@ -146,13 +153,8 @@ function bang(g: Game, f: Foe, d: FoeDef) {
   }
   dead.crash(g, f, d)
 }
-const treads = new WeakMap<Foe, { x: number; y: number }>()
 function tread(g: Game, f: Foe) {
-  const last = treads.get(f)
-  if (!last) {
-    treads.set(f, { x: f.x, y: f.y })
-    return
-  }
+  const last = (f.trod ??= { x: f.x, y: f.y })
   if (Math.hypot(f.x - last.x, f.y - last.y) < (f.running ? 1.3 : 0.62)) return
   last.x = f.x
   last.y = f.y

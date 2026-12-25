@@ -8,6 +8,7 @@ import { hourOf, type Stack } from './state.ts'
 const far = 34
 // 置いてある灯りに火があるか。fires は手で点けたか消した結果で、消える時刻を持つ。
 export function burns(g: Game, item: number, kind: string) {
+  if (kind === 'blood' && g.state.ending === 'stop') return false
   const until = g.state.fires[item]
   if (until !== undefined) return until > g.state.time
   return kind === 'blood' || !!g.item(item)?.lit

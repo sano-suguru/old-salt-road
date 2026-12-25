@@ -52,6 +52,8 @@ export type FoeDef = {
   rises?: boolean
   blood?: boolean
   loot?: string
+  // 倒れた時に手から落ちる武器。
+  arms?: string
   // 大きいほど、死んだ後に残る。
   heavy?: boolean
 }
@@ -252,6 +254,7 @@ export const foes = {
     brain: 'rank',
     rises: true,
     loot: 'soldier',
+    arms: 'spear',
   },
   paired: {
     name: 'つながった死者',

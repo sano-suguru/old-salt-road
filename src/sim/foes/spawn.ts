@@ -69,6 +69,14 @@ export function settleSeat(g: Game, s: Seat) {
   if (s.drops) f.stock = s.drops.map((id) => ({ id, n: 1 }))
   return f
 }
+// 心臓が止まった後は、死者も神の血の生き物も動かない。
+export function calmed(g: Game, f: Foe) {
+  if (f.dead !== undefined || ['dog', 'hen', 'hare', 'crow', 'rat', 'wolf', 'stag', 'hound'].includes(f.kind))
+    return
+  f.dead = g.tick - 9999
+  f.still = 'eaten'
+  f.fell = f.facing
+}
 // 倒れていた者が起き上がる。
 export function arise(g: Game, f: Foe, o: { hp?: number } = {}) {
   const d = foeOf(f.kind)

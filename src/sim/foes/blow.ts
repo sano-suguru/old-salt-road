@@ -75,7 +75,7 @@ export function tryBlow(g: Game, f: Foe, d: FoeDef, v: View, names?: readonly st
 export function swing(g: Game, f: Foe, d: FoeDef, v: View): boolean {
   const a = f.act!
   const h = g.state.hero
-  if (a.name === 'maul') return hold(g, f, d)
+  if (a.name === 'hold') return hold(g, f, d)
   const b = d.blows.find((o) => o.name === a.name)
   const [wind, hit, rest] = a.beat
   if (a.stay) a.stay--
@@ -224,7 +224,7 @@ export function strikeHero(g: Game, f: Foe, d: FoeDef, b: Blow) {
     delete h.task
     delete h.act
     delete h.climbing
-    f.act = { name: 'maul', t: 0, beat: [8, 9999, 10], struck: [], aim: f.facing }
+    f.act = { name: 'hold', t: 0, beat: [8, 9999, 10], struck: [], aim: f.facing }
     g.sound('gasp', h, 9, { by: 'hero', who: h.cls })
     if (small) g.say('足首を掴まれた')
     g.hint('held')

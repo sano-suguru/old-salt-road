@@ -61,6 +61,8 @@ export function fly(g: Game, spawn: (s: Shot) => void) {
     s.y = a.y + (b.y - a.y) * t
     s.z = Math.max(a.z + (b.z - a.z) * t, ground ? floor : -99)
     if (t >= 1 && s.t < 240) continue
+    // 天井に当たった物は、その下に落ちる。
+    if (!hit && b.z > a.z && (!found.box || found.box.z0 >= a.z)) s.z -= 0.65
     state.shots.splice(i, 1)
     end(g, s, hit, found.box, spawn)
   }

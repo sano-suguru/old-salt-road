@@ -62,12 +62,14 @@ export function begin(g: Game, fresh: boolean) {
     settleFolk(g)
   }
   gather(g)
+  // 保存した時に動いていた敵を、同じ順に並べ直す。
+  const byId = new Map(g.state.foes.map((f) => [f.id, f]))
+  g.active = g.state.active.flatMap((id) => byId.get(id) ?? [])
   foes.gather(g)
 }
 export function step(g: Game, i: Input) {
   const { state } = g
   g.cues = []
-  g.noises = []
   g.news = []
   state.tick++
   for (const c of i.commands) command(g, c, i)
@@ -76,10 +78,11 @@ export function step(g: Game, i: Input) {
   runWorks(g, i, hours)
   task(g, i)
   tend(g, hours)
-  if (state.tick % 2 === 0) gather(g)
   foes.gather(g)
   follow(g)
   foes.think(g)
+  // この後に出た音は、次の tick に敵へ届く。
+  state.noises = []
   fly(g, (s) => {
     if (s.kind === 'body') {
       const f = spawn(
@@ -108,11 +111,12 @@ export function step(g: Game, i: Input) {
   slow(g, hours)
   remember(g)
   sleep(g)
+  gather(g)
+  state.active = g.active.map((f) => f.id)
 }
 // 世界を止めたまま、画面で選んだ操作だけを効かせる。
 export function apply(g: Game, c: Command) {
   g.cues = []
-  g.noises = []
   g.news = []
   command(g, c, still())
 }

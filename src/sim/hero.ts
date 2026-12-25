@@ -356,6 +356,7 @@ function haul(g: Game, h: Hero) {
       f.o.vx = -Math.cos(aim) * k
       f.o.vy = -Math.sin(aim) * k
       f.o.stagger = Math.max(f.o.stagger, 24)
+      delete f.o.act
       if ((f.o.aloft ?? 0) > 0) f.o.aloft = Math.max(0, f.o.aloft! - 3)
     }
   } else if (it && it.d <= far) {
@@ -371,6 +372,26 @@ function haul(g: Game, h: Hero) {
       { by: 'hero', stuff: 'metal' },
     )
 }
+// 立っている敵の体は押しのけにくい。盾を構えた者の間は通れない。
+function bump(g: Game, h: Hero) {
+  if (h.held || h.dead !== undefined) return false
+  let hit = false
+  for (const f of g.active) {
+    if (f.dead !== undefined || f.aloft || f.layer !== h.layer || Math.abs(f.z - h.z) > 1) continue
+    const d = foeOf(f.kind)
+    if (d.size === 'small' || f.form['hidden']) continue
+    const dx = h.x - f.x,
+      dy = h.y - f.y,
+      r = d.r + heroR * 0.8,
+      s = Math.hypot(dx, dy)
+    if (s >= r || s < 1e-6) continue
+    const k = ((r - s) * (f.guard ? 1 : 0.4)) / s
+    h.x += dx * k
+    h.y += dy * k
+    hit = true
+  }
+  return hit
+}
 // 壁に沿って動かし、足場の高さへ合わせる。段差が大きければ落ちる。
 export function slide(g: Game, h: Hero) {
   const { space } = g
@@ -380,6 +401,7 @@ export function slide(g: Game, h: Hero) {
     const old = { x: h.x, y: h.y }
     h.x += (h.vx * dt) / parts
     h.y += (h.vy * dt) / parts
+    if (bump(g, h)) space.push(h, heroR, h.crouch ? 1.1 : 1.7)
     space.push(h, heroR, h.crouch ? 1.1 : 1.7)
     // 深すぎる水と、海へは進めない。
     const was = space.depth({ ...h, ...old })
@@ -426,7 +448,6 @@ export function slide(g: Game, h: Hero) {
     }
   }
 }
-const strides = new WeakMap<Game, { d: number; print: number }>()
 function steps(
   g: Game,
   h: Hero,
@@ -434,8 +455,7 @@ function steps(
   foot: ReturnType<Game['space']['footing']>,
   deep: number,
 ) {
-  let s = strides.get(g)
-  if (!s) strides.set(g, (s = { d: 0, print: 0 }))
+  const s = h.stride
   s.d += moved
   const long = h.crouch ? 0.52 : h.running ? 1.16 : 0.74
   if (s.d < long || moved < 0.001) return

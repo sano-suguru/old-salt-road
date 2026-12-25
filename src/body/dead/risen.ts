@@ -199,7 +199,7 @@ function pick(s: Subject, m: Puppet, d: Drive, look: Husk, sprinting: boolean): 
     change(m, 'leap', 0.1)
     return ease(m, pounce(d))
   }
-  if (act?.name === 'maul') {
+  if (act?.name === 'hold') {
     change(m, 'maul', 0.15)
     return ease(m, mauling(walk(still), d))
   }

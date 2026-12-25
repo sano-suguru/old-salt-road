@@ -107,6 +107,8 @@ export type Hero = Pos & {
   back?: Stack
   wear: Partial<Record<'body' | 'head' | 'feet' | 'cloak', Stack>>
   quick: (string | null)[]
+  // 次の足音までに進んだ距離と、足跡の左右。
+  stride: { d: number; print: number }
   // 引いている荷車、乗っているボート。
   cart?: string
   boat?: string
@@ -170,6 +172,8 @@ export type Foe = Pos & {
   form: Record<string, number>
   // 群れや出来事の名。
   band?: string
+  // 最後に足音を立てた所。
+  trod?: { x: number; y: number }
   // 夜が明けると去る。
   passing?: boolean
 }
@@ -192,6 +196,8 @@ export type DoorState = {
   boards: number
   locked?: boolean
   peek?: boolean
+  // 開け閉めの途中の割合。
+  swing?: number
 }
 export type Blaze = Pos & { id: number; r: number; until: number }
 export type Mark = Pos & {
@@ -254,6 +260,7 @@ export type Plot = {
 export type Snare = Pos & { id: number; caught?: string; since: number }
 export type NightKind = 'quiet' | 'few' | 'horde'
 export type Weather = 'clear' | 'cloud' | 'rain' | 'fog' | 'storm'
+export type Noise = Pos & { loud: number; by: string }
 export type State = {
   edition: number
   seed: number
@@ -264,6 +271,9 @@ export type State = {
   dice: Record<string, Dice>
   hero: Hero
   foes: Foe[]
+  // 動かしている敵の番号と、まだ敵の耳に届いていない音。
+  active: string[]
+  noises: Noise[]
   // もう現れた、または倒した配置。
   spent: Record<string, 1>
   drops: Drop[]
@@ -410,6 +420,7 @@ export function newHero(
     stagger: 0,
     hurt: -999,
     stone: 0,
+    stride: { d: 0, print: 0 },
     // 初めの武器は使い古してある。
     right: stack(g.right, 1, 0.58),
     ...(g.left ? { left: stack(g.left, 1, 0.6) } : {}),
@@ -451,6 +462,8 @@ export function newState(seed: number, cls: ClassId, start: Pos & { turn: number
     dice: {},
     hero: newHero(cls, start, 1, time),
     foes: [],
+    active: [],
+    noises: [],
     spent: {},
     drops: [],
     shots: [],
@@ -494,6 +507,8 @@ export const isNight = (s: State) => {
   const h = hourOf(s)
   return h >= 19 || h < 5.6
 }
+// これまでに始まった夜の番号。昼の間は、前の夜を指す。
+export const begunNight = (s: State) => Math.floor((s.time - 19) / 24)
 // 夜の番号。夕方と明け方を同じ夜として数える。
 export const nightOf = (s: State) => Math.floor((s.time - 12) / 24)
 export const stageOf = (vein: number) =>

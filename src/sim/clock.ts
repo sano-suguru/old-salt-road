@@ -10,11 +10,11 @@ export const gapOf = (g: Game) => ([46, 41, 36, 30, 24][stakesOf(g)] ?? 24) / 80
 export function advance(g: Game) {
   const { state } = g
   const hours = (state.hero.asleep ? sleepRate : 1) / hourTicks
-  const before = state.time
   state.time += hours
   beat(g)
   sky(g)
-  if (Math.floor(before) !== Math.floor(state.time)) hourly(g, Math.floor(hourOf(state)))
+  // 夕方に主人公が着いた日も、日が暮れる前に夜の予定を立てる。
+  if (hourOf(state) >= 15) plan(g)
   return hours
 }
 const hearts = (g: Game) => {
@@ -113,9 +113,6 @@ const few: Record<string, readonly string[]> = {
   forest: ['wolf', 'hound'],
   fortress: ['ghoul', 'wyvern', 'armored'],
   road: ['troll', 'wolf', 'charger'],
-}
-function hourly(g: Game, hour: number) {
-  if (hour === 15) plan(g)
 }
 export function plan(g: Game) {
   const { state } = g,

@@ -1,0 +1,106 @@
+import { expect, test, type Page } from '@playwright/test'
+import { hero, leave, pickClass, playing, pressIn, screen, start, title, watch } from './play.ts'
+
+// 最後の番人を倒した所まで進んだ事にして、心臓の前の選択を開く。
+async function choose(page: Page, text: string) {
+  await page.evaluate(() => {
+    const { play } = window.app,
+      { game } = play!
+    game.state.stakes = ['field', 'marsh', 'mine', 'fortress']
+    game.set('heartOpen', 1)
+    game.set('wardenDown', 1)
+    play!.onnews({ kind: 'panel', panel: 'choose', target: '' })
+  })
+  await pressIn(page, text)
+  await expect(screen(page, 'ending')).toBeVisible({ timeout: 30000 })
+  // 押すと、文章が終わりまで出る。
+  await screen(page, 'ending').locator('.verse').click()
+}
+
+test('倒れると次のクラスを選び、前の主人公の遺体が残った同じ世界で続けられる', async ({ page }) => {
+  const bad = watch(page)
+  await start(page)
+  const old = await hero(page)
+  await page.evaluate(() => {
+    window.app.play!.game.state.hero.wounds.push({
+      kind: 'cut',
+      part: 'body',
+      grade: 1.5,
+      since: 0,
+      rot: 0,
+    })
+    window.app.play!.game.state.hero.hp = 0.01
+  })
+  await pickClass(page, 'headsman')
+  await playing(page)
+  const now = await hero(page)
+  expect([now.cls, now.nth]).toEqual(['headsman', 2])
+  const body = await page.evaluate(() => {
+    const f = window.app.play!.game.state.foes.find((v) => v.who === 'knight')
+    return f && { x: f.x, y: f.y, dead: f.dead !== undefined, stock: f.stock?.length }
+  })
+  expect(body?.dead).toBe(true)
+  expect(body?.stock).toBeGreaterThan(0)
+  expect(Math.hypot(body!.x - old.x, body!.y - old.y)).toBeLessThan(3)
+  // 保存した記録も、次の主人公になっている。
+  await expect
+    .poll(() => page.evaluate(async () => (await window.app.shelf.read(1, 'now')).state.hero.nth))
+    .toBe(2)
+  expect(bad).toEqual([])
+})
+test('心臓を止めた後は同じ世界を歩け、選ぶ前の記録へも戻れる', async ({ page }) => {
+  const bad = watch(page)
+  await start(page)
+  await choose(page, '心臓に、残った楔を打つ')
+  await pressIn(page, '静かになった世界を歩く')
+  await playing(page)
+  await leave(page)
+  await pressIn(page, '世界を選ぶ')
+  await pressIn(page, '書き留めた時へ戻る')
+  await playing(page)
+  expect(await page.evaluate(() => window.app.play!.game.state.ending)).toBeUndefined()
+  expect(bad).toEqual([])
+})
+test('番人になった後は、次の主人公で続ける。題名へ戻ってから開いても同じになる', async ({
+  page,
+}) => {
+  const bad = watch(page)
+  await start(page)
+  await choose(page, '両手を当てて、ここに残る')
+  await pressIn(page, 'タイトルへ戻る')
+  await page
+    .getByRole('button', { name: /^続きから/ })
+    .first()
+    .click()
+  // 地下に残った主人公を、そのまま動かす事はできない。結末の画面からでも、次のクラスへ進めばよい。
+  await expect
+    .poll(
+      async () =>
+        (await screen(page, 'ending').count()) +
+        (await page.locator('[data-cls="hunter"]').count()),
+      { timeout: 12000 },
+    )
+    .toBeGreaterThan(0)
+  if (await screen(page, 'ending').count()) await pressIn(page, '次の主人公で続ける')
+  await pickClass(page, 'hunter')
+  await playing(page)
+  expect((await hero(page)).nth).toBe(2)
+  expect(bad).toEqual([])
+})
+test('神が目を覚ました後の世界は、続きから歩けない。選ぶ前へは戻れる', async ({ page }) => {
+  await start(page)
+  await choose(page, '4本の楔を、すべて抜く')
+  await pressIn(page, 'タイトルへ戻る')
+  await expect(page.getByRole('button', { name: '世界を選ぶ' })).toBeVisible({ timeout: 20000 })
+  const go = page.getByRole('button', { name: /^続きから/ }).first()
+  if (await go.count()) {
+    await go.click()
+    await page.waitForFunction(() => window.app.mode !== 'title', undefined, { timeout: 20000 })
+    await page.waitForFunction(() => window.app.mode !== 'loading', undefined, { timeout: 40000 })
+    expect(await page.evaluate(() => window.app.mode)).not.toBe('play')
+    await title(page)
+  }
+  await pressIn(page, '世界を選ぶ')
+  await pressIn(page, '書き留めた時へ戻る')
+  await playing(page)
+})

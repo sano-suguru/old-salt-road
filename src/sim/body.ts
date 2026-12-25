@@ -233,7 +233,8 @@ export function consume(g: Game, i: number): boolean {
     const risk =
       Math.max(d.food.risk ?? 0, age > 1 ? 0.75 : 0) + (d.food.fill && stage > 2 ? 0.25 : 0)
     if (r() < risk) {
-      h.hp -= 7
+      // 腹を壊しただけでは死なない。
+      h.hp = Math.max(1, h.hp - 7)
       h.food = clamp(h.food - 16, 0, 100)
       h.drink = clamp(h.drink - 18, 0, 100)
       h.stagger = 24
@@ -271,6 +272,10 @@ function drinkBlood(g: Game, i: number) {
   const h = g.state.hero
   takeAt(h.bag, i)
   h.act = { name: 'drink', t: 0, beat: [10, 16, 10], struck: [] }
+  if (g.state.ending === 'stop') {
+    g.say('冷たく、鉄の味しかしない。もう何も起きない')
+    return
+  }
   h.hp = Math.min(100, h.hp + 58)
   for (const w of h.wounds) {
     if (w.kind === 'break') w.grade -= 0.45

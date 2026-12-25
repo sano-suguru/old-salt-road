@@ -7,6 +7,7 @@ import { count, give, has, stackOf, take } from './bag.ts'
 import { drain, drainable } from './bosses/knight.ts'
 import { cropYield } from './data/tables.ts'
 import { foeOf } from './data/foes.ts'
+import { notes } from './data/notes.ts'
 import { itemOf } from './data/items.ts'
 import {
   board,
@@ -365,13 +366,14 @@ const cropOf = (p: Post) => {
   return oneOf(crops, v) ? v : ''
 }
 const plotOf = (g: Game, p: Post) =>
-  (g.state.plots[p.id] ??= {
+  g.state.plots[p.id] ?? {
     x: p.x,
     y: p.y,
     crop: cropOf(p),
     grown: Number(p.data?.['grown'] ?? 0),
     water: 0.5,
-  })
+  }
+const tilled = (g: Game, p: Post) => (g.state.plots[p.id] = plotOf(g, p))
 function postOffers(g: Game, p: Post, out: Offer[]) {
   const { state } = g,
     h = state.hero,
@@ -746,6 +748,7 @@ function usePost(g: Game, act: string, target: string, data?: string) {
     case 'read': {
       const id = textOf(p, 'note') ?? p.id
       if (!state.notes.includes(id)) state.notes.push(id)
+      for (const k of notes[id]?.sets ?? []) g.set(k, 1)
       g.news.push({ kind: 'note', id })
       g.sound('paper', h, 1, { by: 'hero' })
       return
@@ -755,7 +758,7 @@ function usePost(g: Game, act: string, target: string, data?: string) {
       return
     case 'sow': {
       if (!take(h.bag, 'seeds')) return
-      const v = plotOf(g, p),
+      const v = tilled(g, p),
         r = g.random('crop')()
       v.crop = r < 0.5 ? 'turnip' : r < 0.8 ? 'cabbage' : 'wheat'
       v.grown = 0
@@ -765,12 +768,12 @@ function usePost(g: Game, act: string, target: string, data?: string) {
     }
     case 'water': {
       if (!take(h.bag, 'rawWater') && !take(h.bag, 'waterskin')) return
-      plotOf(g, p).water = 1
+      tilled(g, p).water = 1
       g.sound('pour', h, 3, { by: 'hero' })
       return
     }
     case 'reap': {
-      const v = plotOf(g, p)
+      const v = tilled(g, p)
       if (!v.crop) return
       const [id, n] = cropYield[v.crop]
       give(h.bag, stackOf(id, n, state.time))
@@ -811,7 +814,11 @@ export function deed(g: Game, p: Post) {
   for (const [id, n] of d.need ?? []) if (!take(state.hero.bag, id, n)) return
   state.flags[`used/${p.id}`] = 1
   for (const [k, v] of Object.entries(d.sets ?? {})) g.set(k, v)
-  for (const [k, v] of Object.entries(d.level ?? {})) state.flags[`level/${k}`] = v
+  for (const [k, v] of Object.entries(d.level ?? {})) {
+    g.state.levels[k] = v
+    g.site.survey.land.levels[k] = v
+    g.space.version++
+  }
   for (const s of d.gives ?? []) {
     const [id, n] = s.split('*')
     give(state.hero.bag, stackOf(id!, Number(n ?? 1), state.time))

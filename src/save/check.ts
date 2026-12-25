@@ -2,7 +2,7 @@ import { isRecord } from '../core/keys.ts'
 import { itemOf } from '../sim/data/items.ts'
 import { foes } from '../sim/data/foes.ts'
 import { size } from '../world/chart.ts'
-import { classes, edition, folkIds, type State } from '../sim/state.ts'
+import { classes, edition, folkIds, newState, type State } from '../sim/state.ts'
 
 // 読み込む前に、版、座標、番号、持ち主、数を確かめる。壊れた保存で世界を始めない。
 export class Broken extends Error {}
@@ -38,15 +38,59 @@ const place = (v: unknown, what: string) => {
   num(p['layer'], 0, 40, what)
   return p
 }
+// 新しい世界と同じ項目が、同じ形で揃っているか。
+const like = (v: unknown, model: object, what: string) => {
+  const o = obj(v, what)
+  for (const [k, m] of Object.entries(model)) {
+    const n: unknown = o[k]
+    if (Array.isArray(m) ? !Array.isArray(n) : isRecord(m) ? !isRecord(n) : typeof n !== typeof m)
+      throw new Broken(`${what}の${k}`)
+    if (typeof n === 'number' && !Number.isFinite(n)) throw new Broken(`${what}の${k}`)
+  }
+  return o
+}
+const body = {
+  id: '',
+  kind: '',
+  seed: 0,
+  facing: 0,
+  vx: 0,
+  vy: 0,
+  vz: 0,
+  hp: 0,
+  mind: '',
+  since: 0,
+  home: {},
+  aware: 0,
+  plan: 0,
+  cool: {},
+  poise: 0,
+  stagger: 0,
+  hurt: 0,
+  lost: [],
+  risen: 0,
+  form: {},
+}
 function verify(v: unknown): asserts v is State {
   const s = obj(v, '形')
   if (typeof s['edition'] !== 'number') throw new Broken('版')
   if (s['edition'] !== edition) throw new Old(s['edition'] > edition ? '新しい版' : '以前の版')
+  const model = newState(1, 'knight', { layer: 0, x: 0, y: 0, z: 0, turn: 0 })
+  // 手に持つ物は、空のことがある。
+  delete model.hero.right
+  delete model.hero.left
+  delete model.hero.back
+  like(s, model, '世界')
+  like(s['night'], model.night, '夜')
+  like(s['beat'], model.beat, '鼓動')
+  like(s['weather'], model.weather, '天気')
+  like(s['used'], model.used, '記録')
   num(s['seed'], 0, 2 ** 32, '種')
   num(s['tick'], 0, 1e10, '時刻')
   num(s['time'], 0, 1e7, '時刻')
   num(s['next'], 0, 1e9, '番号')
-  const h = place(s['hero'], '主人公')
+  const h = like(place(s['hero'], '主人公'), model.hero, '主人公')
+  like(h['stride'], model.hero.stride, '歩幅')
   if (!(classes as readonly unknown[]).includes(h['cls'])) throw new Broken('クラス')
   num(h['hp'], 0, 100, '体力')
   list(h['bag'], 400, '持ち物').forEach(stack)
@@ -54,7 +98,7 @@ function verify(v: unknown): asserts v is State {
   Object.values(obj(h['wear'], '防具')).forEach((w) => w !== undefined && stack(w))
   const ids = new Set<string>()
   for (const f of list(s['foes'], 6000, '敵')) {
-    const o = place(f, '敵')
+    const o = like(place(f, '敵'), body, '敵')
     if (!(String(o['kind']) in foes)) throw new Broken(`敵 ${String(o['kind'])}`)
     const id = String(o['id'])
     if (ids.has(id)) throw new Broken('敵の番号の重なり')
@@ -80,21 +124,7 @@ function verify(v: unknown): asserts v is State {
     if (h[k] !== undefined && !carts.has(id)) throw new Broken('荷車の持ち主')
   }
   const folk = obj(s['folk'], '住民')
-  for (const id of folkIds) place(folk[id], '住民')
-  for (const k of [
-    'flags',
-    'levels',
-    'doors',
-    'fires',
-    'spent',
-    'dice',
-    'plots',
-    'beat',
-    'night',
-    'weather',
-    'used',
-  ])
-    obj(s[k], k)
+  for (const id of folkIds) like(place(folk[id], '住民'), model.folk[id], '住民')
   for (const k of [
     'shots',
     'blazes',
@@ -108,6 +138,8 @@ function verify(v: unknown): asserts v is State {
     'hints',
     'gone',
     'followers',
+    'active',
+    'noises',
   ])
     list(s[k], 20000, k)
   const stakes = list(s['stakes'], 20000, 'stakes')

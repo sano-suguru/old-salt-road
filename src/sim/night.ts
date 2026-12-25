@@ -83,7 +83,7 @@ export const guardMost = 2
 export function dawn(g: Game) {
   const { state } = g,
     night = nightOf(state)
-  if (hourOf(state) < 5.6 || isNight(state) || g.flag('dawn') === night + 1) return
+  if (hourOf(state) < 5.6 || hourOf(state) >= 11 || g.flag('dawn') === night + 1) return
   g.set('dawn', night + 1)
   if (night < 1 || state.after) {
     state.night.guard = []

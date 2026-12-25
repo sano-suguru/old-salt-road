@@ -6,12 +6,6 @@ import type { DoorState } from './state.ts'
 // 戸と窓。開き具合を少しずつ変え、隙間の分だけ向こうを見せる。
 export const boardsMost = 4
 const boardHard = 45
-const swings = new WeakMap<Game, Map<string, number>>()
-const swingOf = (g: Game) => {
-  let m = swings.get(g)
-  if (!m) swings.set(g, (m = new Map()))
-  return m
-}
 export const doorState = (g: Game, d: Door): DoorState =>
   g.state.doors[d.id] ?? {
     open: d.open,
@@ -21,7 +15,7 @@ export const doorState = (g: Game, d: Door): DoorState =>
   }
 export const touchDoor = (g: Game, d: Door): DoorState => (g.state.doors[d.id] ??= doorState(g, d))
 // 開いた割合。
-export const opened = (g: Game, d: Door) => swingOf(g).get(d.id) ?? (doorState(g, d).open ? 1 : 0)
+export const opened = (g: Game, d: Door) => doorState(g, d).swing ?? (doorState(g, d).open ? 1 : 0)
 export const middle = (d: Door): Pos => ({
   layer: d.layer,
   x: d.x + Math.cos(d.turn) * (d.w / 2),
@@ -100,8 +94,7 @@ export function rehang(g: Game, flag: string) {
 export function setDoor(g: Game, d: Door, open: boolean, quiet = 1, by = 'hero') {
   const s = touchDoor(g, d)
   if (s.open === open || s.hp <= 0) return
-  const m = swingOf(g)
-  if (!m.has(d.id)) m.set(d.id, s.open ? 1 : 0)
+  s.swing ??= s.open ? 1 : 0
   s.open = open
   const old = d.part === 'doorOld' ? 1.3 : 1
   g.sound(open ? 'door' : 'doorShut', middle(d), (open ? 6 : 7) * quiet * old, {
@@ -110,17 +103,18 @@ export function setDoor(g: Game, d: Door, open: boolean, quiet = 1, by = 'hero')
   })
 }
 export function swing(g: Game) {
-  const m = swingOf(g)
-  for (const [id, k] of m) {
+  for (const id in g.state.doors) {
+    const s = g.state.doors[id]!,
+      k = s.swing
+    if (k === undefined) continue
     const d = g.doorOf.get(id)!,
-      s = doorState(g, d),
       to = s.open ? 1 : 0
     if (k === to) {
-      m.delete(id)
+      delete s.swing
       continue
     }
     const next = clamp(k + Math.sign(to - k) / (s.open ? 20 : 11))
-    m.set(id, next)
+    s.swing = next
     lay(g, d)
     if (k < 0.35 !== next < 0.35) g.space.version++
   }

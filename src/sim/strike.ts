@@ -8,7 +8,7 @@ import { itemOf, type Move, type Weapon } from './data/items.ts'
 import { barrier, batter } from './doors.ts'
 import { ahead, type Game } from './game.ts'
 import { broken } from './hurt.ts'
-import { nightOf, type Act, type Foe, type Hero, type Shot } from './state.ts'
+import { begunNight, type Act, type Foe, type Hero, type Shot } from './state.ts'
 
 // 主人公の攻撃と、敵が受ける傷。刃が通った範囲だけに当てる。
 export type Cut = {
@@ -93,10 +93,9 @@ export function follow(g: Game, h: Hero, a: Act) {
     aim = a.aim ?? h.facing
   if (a.t < wind || a.t >= wind + hit) return
   const k0 = (a.t - wind) / hit,
-    k1 = (a.t + 1 - wind) / hit,
-    side = a.struck.length % 2 ? -1 : 1
-  const lo = m.arc < 0.8 ? -m.arc / 2 : side * m.arc * (0.5 - k1) - 0.28,
-    hi = m.arc < 0.8 ? m.arc / 2 : side * m.arc * (0.5 - k0) + 0.28
+    k1 = (a.t + 1 - wind) / hit
+  const lo = m.arc < 0.8 ? -m.arc / 2 : m.arc * (0.5 - k1) - 0.28,
+    hi = m.arc < 0.8 ? m.arc / 2 : m.arc * (0.5 - k0) + 0.28
   const w = armOf(h),
     strength = grip(h),
     keen = 0.55 + 0.45 * Math.min(1, (h.right?.wear ?? 1) * 1.6)
@@ -275,18 +274,27 @@ export function fell(g: Game, f: Foe, from: number, by: string) {
   f.dead = g.tick
   f.fell = from
   f.stagger = 0
-  delete f.act
+  // 当たる瞬間まで来ていた攻撃は、同じ tick のうちに相手へ届く。
+  const a = f.act,
+    b = a && foeOf(f.kind).blows.find((o) => o.name === a.name)
+  if (!a || !b || b.grip || a.t + 1 < a.beat[0] || a.t + 1 >= a.beat[0] + a.beat[1]) delete f.act
   delete f.path
   delete f.goal
   f.running = false
   f.guard = false
   f.mind = 'idle'
-  f.form['nights'] = nightOf(g.state)
+  f.form['nights'] = begunNight(g.state)
   if (hero.held?.by === f.id) delete hero.held
   if (f.aloft) f.vz = -1
   g.sound('die', f, 11, { who: f.kind, by: f.id, vary: trait(f.seed, 3) })
   if (by === 'hero' && !isAnimal(f.kind)) g.state.used.kills++
   if (f.kind === 'bloated') f.form['swell'] = 1
+  // 持っていた武器は、手を離れて地面に残る。
+  const { arms } = foeOf(f.kind)
+  if (arms && !f.form['disarmed']) {
+    f.form['disarmed'] = 1
+    drop(g, { id: arms, n: 1, wear: 0.12 + trait(f.seed, 17) * 0.25 }, f)
+  }
   if (f.seat) g.state.spent[f.seat] = 1
 }
 export function ignite(g: Game, f: Foe, ticks: number) {

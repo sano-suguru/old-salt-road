@@ -9,7 +9,6 @@ import { Space } from '../world/space.ts'
 import { diceOf, type Foe, type State } from './state.ts'
 
 // 30 Hz で進む世界。描画と音は、確定した state と、その tick に出た cues・news を読むだけにする。
-export type Noise = Pos & { loud: number; by: string }
 export type News =
   | { kind: 'say'; text: string }
   | { kind: 'hint'; id: string }
@@ -37,7 +36,6 @@ export class Game {
   readonly space: Space
   readonly router: Router
   cues: Cue[] = []
-  noises: Noise[] = []
   news: News[] = []
   // 主人公の近くで動かしている敵。
   active: Foe[] = []
@@ -97,7 +95,7 @@ export class Game {
   ) {
     const { by, hush, far, ...rest } = o
     if (loud && !hush)
-      this.noises.push({ layer: p.layer, x: p.x, y: p.y, z: p.z, loud, by: by ?? '' })
+      this.state.noises.push({ layer: p.layer, x: p.x, y: p.y, z: p.z, loud, by: by ?? '' })
     const { hero } = this.state
     if (p.layer !== hero.layer || dist(p, hero) > Math.max(46, loud * 1.6, far ?? 0)) return
     this.cues.push({ ...rest, name, x: p.x, y: p.y, z: p.z, loud: Math.max(loud, far ?? 0) || 8 })

@@ -1,0 +1,385 @@
+import { describe, expect, it } from 'vitest'
+import { sleepRate } from '../src/sim/clock.ts'
+import { foeOf } from '../src/sim/data/foes.ts'
+import type { Game } from '../src/sim/game.ts'
+import { die } from '../src/sim/hurt.ts'
+import { through } from '../src/sim/offers.ts'
+import { folkIds, hourTicks, isNight, type Foe, type FolkId } from '../src/sim/state.ts'
+import { succeed } from '../src/sim/story.ts'
+import { fell } from '../src/sim/strike.ts'
+import { arena, at, calm, carry, dummy, mid, order, put, reload, run, use } from './sim-arena.ts'
+
+// 昼と夜の移り変わり、鼓動、起き上がり、流入。
+// 眠っている時と同じ速さで時間だけを進める。眠らないので、途中で起こされない。
+const quick = (sleepRate - 1) / hourTicks
+function wait(g: Game, to: number, each: () => void = () => {}) {
+  while (g.state.time < to) {
+    run(g, 1)
+    g.state.time += quick
+    calm(g)
+    if (g.state.hero.dead === undefined) g.state.hero.hp = 100
+    each()
+  }
+}
+// 夕方の少し前から始まる、何もない土地。
+const dusk = (time = 18.9) => arena({ time, sky: true })
+const corpse = (g: Game, x: number, o: Partial<Foe> = {}) => {
+  const f = put(g, 'walker', x, 0, dummy(o))
+  fell(g, f, 0, 'hero')
+  return f
+}
+
+const walked = (time: number) => {
+  const g = arena({ time }),
+    f = put(g, 'walker', 25, 0)
+  let far = 0
+  run(g, 1200, {}, () => {
+    far = Math.max(far, Math.hypot(f.x - f.home.x, f.y - f.home.y))
+    return false
+  })
+  return far
+}
+
+describe('鼓動', () => {
+  it('夕方の最初の鼓動は一晩に一度だけ鳴り、夜の間は鼓動が続き、昼は止む', () => {
+    const g = dusk()
+    const first: number[] = [],
+      beats: number[] = []
+    wait(g, 24 + 24 + 21, () => {
+      for (const c of g.cues)
+        if (c.name === 'heartbeat') {
+          const h = g.state.time % 24
+          beats.push(h)
+          if (c.stuff === 'first') first.push(g.state.time)
+        }
+    })
+    expect(first.map((t) => Math.floor(t))).toEqual([19, 24 + 19, 48 + 19])
+    expect(beats.filter((h) => h > 5.7 && h < 18.9)).toEqual([])
+    expect(beats.length).toBeGreaterThan(20)
+  })
+  it('夕方の鼓動をまたいで保存しても、最初の鼓動は二度鳴らない', () => {
+    let g = dusk()
+    let n = 0
+    const listen = () => {
+      n += g.cues.filter((c) => c.name === 'heartbeat' && c.stuff === 'first').length
+    }
+    wait(g, 19.02, listen)
+    g = reload(g)
+    wait(g, 21, listen)
+    expect(n).toBe(1)
+  })
+  it('最初の鼓動で、死者は手を止めて都の方角を向く', () => {
+    const g = dusk(18.99)
+    const list = [0, 1, 2].map((i) => put(g, 'walker', 12 + i * 2, i * 3, { facing: i * 2 }))
+    run(g, 110)
+    expect(Math.max(...list.map((f) => Math.hypot(f.vx, f.vy)))).toBeLessThan(0.1)
+    for (const f of list)
+      expect(Math.cos(f.facing - list[0]!.facing), `${f.id}の向き`).toBeGreaterThan(0.95)
+  })
+  it('夜になると、持ち場の死者が歩き出す', () => {
+    expect(walked(36)).toBeLessThan(0.7)
+    expect(walked(46)).toBeGreaterThan(4)
+  })
+})
+
+const near = (fire: boolean) => {
+  const g = arena({ time: 46, sky: false }),
+    f = corpse(g, -20)
+  if (fire) f.burning = 1e6
+  const list = [0, 1, 2, 3, 4].map((i) => put(g, 'walker', -20, 16 + i * 1.5))
+  let least = 99
+  run(g, 1800, {}, () => {
+    for (const o of list) least = Math.min(least, Math.hypot(o.x - f.x, o.y - f.y))
+    return false
+  })
+  return least
+}
+
+// 次の夜の終わりまで待ち、起き上がった回数を数える。
+const rises = (g: Game, f: Foe, to: number) => {
+  let n = 0,
+    down = true
+  wait(g, to, () => {
+    if (down && f.dead === undefined) {
+      n++
+      down = false
+      fell(g, f, 0, 'hero')
+      down = true
+    }
+  })
+  return n
+}
+
+describe('起き上がり', () => {
+  it('朝に倒した死者は、次の夜に一度だけ起き上がり、その後は起き上がらない', () => {
+    const g = dusk(8)
+    const f = corpse(g, 5)
+    expect(rises(g, f, 18.9)).toBe(0)
+    expect(rises(g, f, 30)).toBe(1)
+    expect(rises(g, f, 54)).toBe(0)
+  })
+  it('午後に倒した死者も、その日の夜に起き上がる', () => {
+    const g = dusk(14)
+    const f = corpse(g, 5)
+    expect(rises(g, f, 30)).toBe(1)
+  })
+  it('夜に倒した死者は、同じ夜には起き上がらず、次の夜に起き上がる', () => {
+    const g = dusk(22)
+    const f = corpse(g, 5)
+    expect(rises(g, f, 29.7)).toBe(0)
+    expect(rises(g, f, 54)).toBe(1)
+  })
+  it('胸に釘を打つか焼いた死者は、起き上がらない', () => {
+    for (const act of ['nail', 'burnBody']) {
+      const g = dusk(9),
+        f = corpse(g, 1)
+      carry(g, 'hammer', 'nails*3', 'flint', 'wood')
+      use(g, act, f.id)
+      const left = g.state.hero.bag.map((s) => s.id)
+      expect(left).not.toContain(act === 'nail' ? 'nails' : 'wood')
+      expect(rises(g, f, 30), act).toBe(0)
+    }
+  })
+  it('遺体を焼く光に、夜の死者が寄ってくる', () => {
+    expect(near(true)).toBeLessThan(near(false))
+  })
+  it('獣は起き上がらない', () => {
+    const g = dusk(9),
+      f = put(g, 'hound', 5, 0, dummy())
+    fell(g, f, 0, 'hero')
+    expect(rises(g, f, 30)).toBe(0)
+  })
+  it('前の主人公の遺体は次の夜に起き上がり、倒すと持ち物を取り戻せる', () => {
+    const g = dusk(9),
+      { hero } = g.state
+    const had = [hero.right!.id, ...hero.bag.map((s) => s.id)]
+    die(g, { by: 'walker' })
+    run(g, 200)
+    succeed(g, 'hunter', { ...at(g), x: mid.x + 8, turn: 0 })
+    const f = g.state.foes.find((o) => o.who === 'knight')!
+    expect(f, '前の主人公の遺体').toBeDefined()
+    wait(g, 30, () => {
+      if (f.dead === undefined) f.form['fixed'] = 1
+    })
+    expect(f.risen, '起き上がった').toBeGreaterThan(0)
+    if (f.dead === undefined) fell(g, f, 0, 'hero')
+    const left = [...(f.stock ?? []), ...g.state.drops.map((d) => d.stack)].map((s) => s.id)
+    for (const id of had) expect(left).toContain(id)
+  })
+})
+
+const comers = (g: Game) => g.state.foes.filter((f) => f.passing).length
+
+// 夜の種類をそろえて、同じ夜に来る数を比べる。
+const raid = (go: (g: Game, t: number) => void) => {
+  const g = arena({ time: 45, sky: true })
+  g.state.night = {
+    day: 1,
+    kind: 'horde',
+    waves: [
+      { at: 45.02, kind: 'horde', n: 6, from: 1 },
+      { at: 45.2, kind: 'few', n: 2, from: 3 },
+    ],
+    guard: [],
+  }
+  let t = 0,
+    most = 0
+  const seen = new Set<string>()
+  while (g.state.time < 45.4) {
+    go(g, t++)
+    run(g, 1)
+    calm(g)
+    g.state.hero.hp = 100
+    delete g.state.hero.held
+    for (const f of g.state.foes) if (f.passing) seen.add(f.id)
+    most = Math.max(most, comers(g))
+  }
+  return seen.size
+}
+
+describe('流入', () => {
+  it('短い移動を往復しても、夜に流れてくる数は増えない', () => {
+    const still = raid(() => {})
+    expect(still).toBe(8)
+    expect(
+      raid((g, t) => {
+        g.state.hero.x = mid.x + (Math.floor(t / 60) % 2 ? 40 : 0)
+      }),
+    ).toBeLessThanOrEqual(still)
+  })
+  it('保存と読み込みを繰り返しても、夜に流れてくる数は増えない', () => {
+    let g = arena({ time: 45, sky: true })
+    g.state.night = {
+      day: 1,
+      kind: 'horde',
+      waves: [{ at: 45.02, kind: 'horde', n: 6, from: 1 }],
+      guard: [],
+    }
+    for (let i = 0; i < 12; i++) {
+      run(g, 30)
+      g.state.hero.hp = 100
+      g = reload(g)
+    }
+    expect(comers(g)).toBe(6)
+  })
+  it('流れてくる者は、目の前ではなく遠くに現れる', () => {
+    const g = arena({ time: 45, sky: true })
+    g.state.night.day = 1
+    g.state.night.waves = [{ at: 45.01, kind: 'horde', n: 8, from: 2 }]
+    run(g, 60, {}, () => comers(g) > 0)
+    const list = g.state.foes.filter((f) => f.passing)
+    expect(list.length).toBeGreaterThan(0)
+    for (const f of list) expect(Math.hypot(f.x - mid.x, f.y - mid.y)).toBeGreaterThan(30)
+  })
+  it('始めたその日の夜にも、敵が来る夜の予定が立つ', () => {
+    // どの主人公も17時に始まる。
+    const g = dusk(17)
+    wait(g, 20)
+    expect(g.state.night.day).toBe(0)
+    expect(g.state.night.waves.length).toBeGreaterThan(0)
+  })
+  it('夕方に次の主人公へ替わっても、その夜の予定が立つ', () => {
+    const g = dusk(38)
+    die(g, { by: 'walker' })
+    run(g, 200)
+    succeed(g, 'hunter', { ...at(g), turn: 0 })
+    const { time } = g.state
+    wait(g, Math.floor(time / 24) * 24 + 20)
+    expect(isNight(g.state)).toBe(true)
+    expect(g.state.night.day).toBe(Math.floor((g.state.time - 12) / 24))
+  })
+  it('10夜の間に、静かな夜、少数の夜、大群の夜が、続かずに混ざる', () => {
+    const g = dusk(14.99),
+      kinds: string[] = []
+    for (let d = 0; d < 10; d++) {
+      g.state.time = d * 24 + 14.99
+      run(g, 60)
+      g.state.night.waves = []
+      kinds.push(g.state.night.kind)
+    }
+    expect(new Set(kinds)).toEqual(new Set(['quiet', 'few', 'horde']))
+    // 最初の夜は少数にする決まりがあるので、2夜目から比べる。
+    for (let i = 1; i < kinds.length; i++) expect(kinds[i], kinds.join()).not.toBe(kinds[i - 1])
+  })
+  it('一度に動く敵の数には上限があり、保存した直後も変わらない', () => {
+    const g = arena({ time: 36 })
+    for (let i = 0; i < 70; i++) put(g, 'walker', 20 + (i % 10) * 1.5, Math.floor(i / 10) * 1.5)
+    run(g, 30)
+    const n = g.active.filter((f) => f.dead === undefined).length
+    expect(n).toBeLessThan(70)
+    expect(n).toBeGreaterThan(20)
+    expect(reload(g).active.length).toBe(n)
+  })
+  it('朝になると、夜に流れてきた者は遠くから順に去り、増え続けない', () => {
+    const g = arena({ time: 45, sky: true })
+    g.state.night.day = 1
+    g.state.night.waves = [{ at: 45.01, kind: 'horde', n: 8, from: 2 }]
+    run(g, 60)
+    expect(comers(g)).toBeGreaterThan(0)
+    g.state.hero.x = mid.x - 90
+    g.state.time = 55
+    run(g, 200)
+    expect(comers(g)).toBe(0)
+  })
+})
+
+const deaths = (guard: boolean) => {
+  let n = 0
+  for (let seed = 1; seed < 80; seed++) {
+    const g = morning(seed, guard ? ['berta'] : [])
+    wait(g, 53.65)
+    if (lost(g).includes('berta')) n++
+  }
+  return n
+}
+
+const lost = (g: Game) => folkIds.filter((id) => !g.state.folk[id].alive)
+
+// 補強も守りもない家に4人を置き、大群の夜を過ごす。
+function morning(seed: number, guard: FolkId[] = []) {
+  const g = arena({ time: 53, sky: true })
+  g.state.seed = seed
+  for (const id of folkIds) Object.assign(g.state.folk[id], { invited: true, place: 'home' })
+  g.set('dawn', 1)
+  g.state.night = { day: 1, kind: 'horde', waves: [], guard }
+  return g
+}
+
+describe('住民の夜', () => {
+  it('一晩に失う住民は多くても一人で、朝のうちに決まる', () => {
+    let some = 0
+    for (let seed = 1; seed < 25; seed++) {
+      const g = morning(seed)
+      wait(g, 53.7)
+      const early = lost(g)
+      expect(early.length).toBeLessThanOrEqual(1)
+      some += early.length
+      // 昼に、もう一度抽選しない。
+      g.state.time = 59.98
+      wait(g, 60.05)
+      expect(lost(g), `種${seed}`).toEqual(early)
+    }
+    expect(some).toBeGreaterThan(0)
+  })
+  it('朝に決めた今夜の守りが、夜まで残る', () => {
+    const g = morning(3)
+    wait(g, 54)
+    const id = folkIds.find((i) => g.state.folk[i].alive)!
+    order(g, { do: 'guard', who: id })
+    expect(g.state.night.guard).toEqual([id])
+    g.state.time = 59.98
+    wait(g, 60.05)
+    g.state.time = 68
+    wait(g, 68.05)
+    expect(g.state.night.guard).toEqual([id])
+  })
+  it('守りに付けた住民は、付けない時より失いにくい', () => {
+    expect(deaths(true)).toBeLessThan(deaths(false))
+  })
+  it('守りに付けられるのは2人までで、死んだ者は付けられない', () => {
+    const g = morning(1)
+    g.state.folk.liese.alive = false
+    for (const who of folkIds) order(g, { do: 'guard', who })
+    expect(g.state.night.guard).toHaveLength(2)
+    expect(g.state.night.guard).not.toContain('liese')
+  })
+  it('失った住民は本人と分かる死者になる。ただしティルは敵にならない', () => {
+    let till = false,
+      other = false
+    for (let seed = 1; seed < 400 && !(till && other); seed++) {
+      const g = morning(seed)
+      wait(g, 53.65)
+      const [id] = lost(g)
+      if (!id) continue
+      const f = g.state.foes.find((o) => o.who === id)
+      if (id === 'till') {
+        till = true
+        expect(f).toBeUndefined()
+        expect(g.state.foes).toEqual([])
+      } else {
+        other = true
+        expect(f?.dead).toBeUndefined()
+        expect(foeOf(f!.kind).size).toBe('human')
+      }
+    }
+    expect([till, other]).toEqual([true, true])
+  })
+})
+
+describe('追跡と移動', () => {
+  it('戸口を抜けても、追っていた死者は少し遅れてついて来て、増えも減りもしない', () => {
+    const g = arena({
+      time: 46,
+      lay: (s) => {
+        s.pass('gate', '門', { layer: 0, x: 201, y: 900, z: 0 }, { layer: 0, x: 300, y: 900, z: 0 })
+      },
+    })
+    const f = put(g, 'walker', 3, 0, { mind: 'chase', aware: 1, target: 'hero' })
+    f.seen = { ...at(g), t: g.tick }
+    through(g, g.site.passages[0]!.id, 'a')
+    expect(g.state.hero.x).toBe(300)
+    run(g, 300, {}, () => f.x > 290)
+    expect(f.x).toBeGreaterThan(290)
+    expect(g.state.foes).toHaveLength(1)
+  })
+})

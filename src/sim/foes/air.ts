@@ -22,6 +22,14 @@ const covered = (g: Game) =>
 function flap(g: Game, f: Foe, every: number, loud = 0) {
   if ((g.tick + f.seed) % every === 0) g.sound('wing', f, loud, { who: f.kind, far: 20, by: f.id })
 }
+// 爪で払う間は、主人公の高さまで降りてから上がる。
+export function stoop(f: Foe) {
+  const a = f.act!
+  if (a.name !== 'dive' || !f.aloft) return
+  const [wind, hit] = a.beat,
+    to = a.t < wind + hit ? 0.7 : 2.6
+  f.aloft += (to - f.aloft) * 0.16
+}
 deeds['shriek'] = (g, f) => {
   g.sound('shriek', { ...f, z: f.z + (f.aloft ?? 0) }, 44, { who: f.kind, by: f.id })
   const h = g.state.hero
@@ -100,36 +108,37 @@ export function wyvern(g: Game, f: Foe, d: FoeDef, v: View) {
     if (s) {
       // 急降下。羽音が近づき、口笛のような音の後に来る。
       f.form['swoop'] = s + 1
-      const way = f.form['way']!,
-        k = s / 46
+      const span = f.form['span']!,
+        k = s / span
+      // 前半は狙いを合わせ続ける。後半は向きを変えないので、横へ避ければ外れる。
+      if (k < 0.55) f.form['way'] = turnTo(f.form['way']!, toward(f, h), 0.03)
+      const way = f.form['way']!
       f.vx = Math.cos(way) * d.fast
       f.vy = Math.sin(way) * d.fast
       f.facing = way
-      f.aloft = k < 1 ? high * (1 - ease(k)) * 0.72 + 1.1 : Math.min(high, 1.1 + (k - 1) * 14)
+      f.aloft = k < 1 ? high * (1 - ease(k)) * 0.72 + 1.1 : Math.min(high, 1.1 + ((s - span) / 46) * 14)
       if (s === 1) {
         g.sound('shriek', f, 0, { who: f.kind, far: 46 })
-        f.act = { name: 'dive', t: 0, beat: [40, 14, 10], struck: [], aim: way }
+        f.act = { name: 'dive', t: 0, beat: [Math.round(span * 0.9), 14, 10], struck: [], aim: way }
       }
       if (f.act) f.act.t++
       if (
         k > 0.8 &&
-        k < 1.3 &&
+        s < span + 14 &&
         !f.form['hit'] &&
         dist(f, h) < 1.9 &&
         (f.aloft ?? 9) < 2.6 &&
         h.dead === undefined
       ) {
         f.form['hit'] = 1
-        const b = d.blows.find((o) => o.name === 'snatch')!
-        f.act = { name: 'snatch', t: b.beat[0], beat: [...b.beat], struck: ['hero'], aim: way }
-        strikeHero(g, f, d, b)
+        strikeHero(g, f, d, d.blows.find((o) => o.name === 'snatch')!)
         // 掴んで放り投げる。
         h.vz = 3.4
         h.z += 0.1
         h.vx += Math.cos(way) * 7
         h.vy += Math.sin(way) * 7
       }
-      if (s > 78) {
+      if (s > span + 32) {
         delete f.form['swoop']
         delete f.form['hit']
         delete f.act
@@ -165,16 +174,20 @@ export function wyvern(g: Game, f: Foe, d: FoeDef, v: View) {
     if (
       g.tick > (f.cool['swoop'] ?? 0) &&
       v.sees &&
-      v.d > 9 &&
-      v.d < 34 &&
+      v.d > 12 &&
+      v.d < 30 &&
       (f.aloft ?? 0) > high * 0.6
     ) {
       f.form['swoop'] = 1
+      // 距離に合わせて、主人公の所でいちばん低くなるように降りる。
+      f.form['span'] = Math.round((v.d / d.fast) * rate)
       f.form['way'] = toward(f, { x: h.x + h.vx * 0.6, y: h.y + h.vy * 0.6 })
       return
     }
+    // 見失ったまま時間がたてば、元の空へ帰る。
+    if (f.aware <= 0) mood(g, f, 'wander')
     const a = toward(h, f) + 0.75,
-      to = { x: h.x + Math.cos(a) * 22, y: h.y + Math.sin(a) * 22 }
+      to = { x: h.x + Math.cos(a) * 17, y: h.y + Math.sin(a) * 17 }
     wing(f, d, toward(f, to), d.walk, high)
     return
   }
@@ -233,7 +246,7 @@ export function gargoyle(g: Game, f: Foe, d: FoeDef, v: View) {
   if (up > 1.6 && v.d < 1.9 && g.tick > (f.cool['fall'] ?? 0)) {
     f.cool['fall'] = g.tick + 400
     g.sound('crack', f, 12, { who: f.kind, by: f.id, stuff: 'stone' })
-    f.act = { name: 'drop', t: 0, beat: [16, 1, 1], struck: [], form: { x: h.x, y: h.y } }
+    f.act = { name: 'plunge', t: 0, beat: [16, 1, 1], struck: [], form: { x: h.x, y: h.y } }
     return
   }
   if (up < 1.6 && v.d < 3 && v.d > 0) {
@@ -263,7 +276,7 @@ export function gargoyle(g: Game, f: Foe, d: FoeDef, v: View) {
     return
   }
 }
-deeds['drop'] = (g, f, d) => {
+deeds['plunge'] = (g, f, d) => {
   const h = g.state.hero,
     to = f.act!.form!
   f.x = to['x']!

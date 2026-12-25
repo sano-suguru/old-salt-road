@@ -315,7 +315,6 @@ export function fix(g: Game, slot: 'right' | 'left' | 'back' | 'body') {
       refuse(g, `${lack.map(([id]) => itemOf(id).name).join('と')}が要る`)
       return
     }
-    for (const [id, n] of need) take(h.bag, id, n)
   }
   h.task = {
     act: 'fix',
@@ -330,6 +329,11 @@ export function fixed(g: Game, slot: string, smith: boolean) {
   const h = g.state.hero,
     s = slot === 'body' ? h.wear.body : isHeld(slot) ? h[slot] : undefined
   if (!s) return
+  if (!smith) {
+    const need = mendWith(s)
+    if (need.some(([id, n]) => count(h.bag, id) < n)) return
+    for (const [id, n] of need) take(h.bag, id, n)
+  }
   s.wear = Math.min(smith ? 1 : 0.85, (s.wear ?? 1) + (smith ? 0.8 : 0.35))
   g.sound('grind', h, 10, { by: 'hero', stuff: 'metal' })
 }

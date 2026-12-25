@@ -351,6 +351,47 @@ export const tables: Record<string, Loot> = {
       ['stone', 3, 2, 4],
     ],
   },
+  bannerman: {
+    rolls: [2, 3],
+    none: 0,
+    list: [
+      ['cloth', 4, 3, 5],
+      ['coin', 3, 6, 14],
+      ['spear', 1.4, 1, 1],
+      ['whiteStone', 2, 1, 2],
+      ['mail', 0.8, 1, 1],
+    ],
+  },
+  blind: {
+    rolls: [3, 3],
+    none: 0,
+    list: [
+      ['scrap', 4, 3, 6],
+      ['leather', 3, 2, 4],
+      ['bloodVial', 2, 1, 2],
+      ['whiteStone', 2, 1, 2],
+    ],
+  },
+  mimic: {
+    rolls: [1, 2],
+    none: 0,
+    list: [
+      ['cloth', 3, 1, 2],
+      ['ring', 2, 1, 1],
+      ['bloodVial', 2, 1, 1],
+      ['feather', 1, 2, 4],
+    ],
+  },
+  blackKnight: {
+    rolls: [2, 2],
+    none: 0,
+    list: [
+      ['mail', 2, 1, 1],
+      ['helm', 2, 1, 1],
+      ['sword', 2, 1, 1],
+      ['whiteStone', 1.5, 1, 2],
+    ],
+  },
   basilisk: {
     rolls: [2, 3],
     none: 0,

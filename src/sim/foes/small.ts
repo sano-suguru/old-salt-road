@@ -107,7 +107,7 @@ export function flies(g: Game, f: Foe, d: FoeDef, v: View) {
 export function rat(g: Game, f: Foe, d: FoeDef, v: View) {
   const h = g.state.hero
   // 大きな音で散る。
-  for (const n of g.noises)
+  for (const n of g.state.noises)
     if (n.loud > 12 && n.layer === f.layer && Math.hypot(n.x - f.x, n.y - f.y) < n.loud * 0.7) {
       mood(g, f, 'flee')
       f.form['way'] = Math.atan2(f.y - n.y, f.x - n.x) + (trait(f.seed, 4) - 0.5)

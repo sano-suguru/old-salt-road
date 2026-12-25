@@ -314,21 +314,27 @@ export class Space {
         return t
       }
     }
-    if (Math.abs(dz) > 1.2) {
-      for (let i = 1; i <= Math.ceil(Math.abs(dz) / 0.4); i++) {
-        const t = i / Math.ceil(Math.abs(dz) / 0.4)
-        if (t > best) break
-        const x = a.x + dx * t,
-          y = a.y + dy * t,
-          z = a.z + dz * t,
-          before = z - (dz * 1) / Math.ceil(Math.abs(dz) / 0.4)
-        for (const d of this.site.decksAt(layer, x, y)) {
-          if (d.rise || !inBox(d, x, y) || (d.z - z) * (d.z - before) > 0 || !this.alive(d))
-            continue
-          if (found) delete found.box
-          return Math.min(best, t)
-        }
-      }
+    // 床板の面をまたぐ所で止める。
+    const cross = (d: Deck) => {
+      const k = d.rise / (2 * d.hw),
+        over = (x: number, y: number, z: number) =>
+          z - d.z - k * ((x - d.x) * d.c + (y - d.y) * d.s),
+        p = over(a.x, a.y, a.z),
+        q = over(b.x, b.y, b.z)
+      if (p * q >= 0 || Math.abs(p) < 0.005) return
+      const t = p / (p - q)
+      if (t >= best || !inBox(d, a.x + dx * t, a.y + dy * t) || !this.alive(d)) return
+      best = t
+      if (found) delete found.box
+    }
+    for (let i = 0, last = '', to = best; i <= n && i / n <= to + 1 / n; i++) {
+      const x = a.x + (dx * i) / n,
+        y = a.y + (dy * i) / n,
+        key = `${Math.floor(x / 2)},${Math.floor(y / 2)}`
+      if (key === last) continue
+      last = key
+      for (const d of this.site.decksAt(layer, x, y)) cross(d)
+      for (const d of this.near(layer, x, y)?.decks ?? []) cross(d)
     }
     return best
   }

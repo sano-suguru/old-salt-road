@@ -1,5 +1,11 @@
 // 書き置き。拾うと、持ち物の画面からいつでも読み返せる。
-export type Note = { title: string; by: string; text: readonly string[] }
+export type Note = {
+  title: string
+  by: string
+  text: readonly string[]
+  // 読むと立つ旗。
+  sets?: readonly string[]
+}
 export const notes: Record<string, Note> = {
   elsa1: {
     title: 'エルゼの書き置き　一',
@@ -10,6 +16,7 @@ export const notes: Record<string, Note> = {
       '五つ岩の村の薬師が、部屋を貸してくれた。',
       '後から来る人へ。夜は火を絶やさず、火から離れて眠ること。',
     ],
+    sets: ['stakesKnown'],
   },
   elsa2: {
     title: 'エルゼの書き置き　二',

@@ -4,7 +4,7 @@ import type { Pos } from '../../world/site.ts'
 import type { FoeDef } from '../data/foes.ts'
 import type { Game } from '../game.ts'
 import { isNight, rate, type Foe, type Mind } from '../state.ts'
-import { deeds, tryBlow } from './blow.ts'
+import { deeds, start, tryBlow } from './blow.ts'
 import { face, go, halt, lurch, push } from './move.ts'
 import { launch } from '../strike.ts'
 import { blended, heat, type View } from './sense.ts'
@@ -87,7 +87,8 @@ export function daily(g: Game, f: Foe, d: FoeDef) {
 // 夜は、灯りと音のある所へ少しずつ寄っていく。
 export function prowl(g: Game, f: Foe, d: FoeDef) {
   mood(g, f, 'wander')
-  if (!f.goal || (!f.path && g.tick > f.plan) || dist(f, f.goal) < 1.2 || age(g, f) % 24 < 0.04) {
+  const lost = !f.path && !f.form['clear'] && g.tick > (f.form['roam'] ?? 0) - 20 * rate
+  if (!f.goal || lost || dist(f, f.goal) < 1.2 || g.tick > (f.form['roam'] ?? 0)) {
     const r = g.random('prowl')
     let best: Pos | undefined,
       score = 0
@@ -109,6 +110,7 @@ export function prowl(g: Game, f: Foe, d: FoeDef) {
     f.goal = { layer: f.layer, x, y, z: g.space.ground(f.layer, x, y) }
     delete f.path
     f.plan = 0
+    f.form['roam'] = g.tick + 24 * rate
   }
   const goal = f.goal
   go(g, f, d, { ...goal }, { speed: lurch(g, f, d.walk), stop: 1 })
@@ -292,8 +294,8 @@ export function headless(g: Game, f: Foe, d: FoeDef, v: View) {
     // 首を失うと、闇雲に腕を振るだけになる。
     if (!f.act && g.tick % 50 === f.seed % 50) {
       const b = d.blows[1]!
-      f.act = { name: b.name, t: 0, beat: [...b.beat], struck: [], aim: f.facing }
       f.facing += 1.3
+      start(g, f, b)
     }
     halt(f)
     if ((f.form['lost'] = (f.form['lost'] ?? 0) + 1) > 900) f.hp = Math.min(f.hp, 1)
@@ -341,6 +343,7 @@ export function headless(g: Game, f: Foe, d: FoeDef, v: View) {
     if (!alone && !f.act && s > 6 && g.tick > (f.cool['toss'] ?? 0)) {
       f.cool['toss'] = g.tick + 700
       f.act = { name: 'toss', t: 0, beat: [18, 3, 16], struck: [], aim: toward(f, f.seen) }
+      g.sound('heave', f, 0, { who: f.kind, by: f.id, far: 16 })
       return
     }
     go(g, f, d, f.seen, { speed: lurch(g, f, d.fast), stop: 0.7 })

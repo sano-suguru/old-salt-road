@@ -2,12 +2,14 @@ import { dist } from '../core/math.ts'
 import { textOf, type Pos, type Post } from '../world/site.ts'
 import { count, give, has, stackOf, take, takeAt } from './bag.ts'
 import { most } from './body.ts'
+import { calmed } from './foes/spawn.ts'
 import { call } from './bosses/knight.ts'
 import { topics, wares, type Topic } from './data/talk.ts'
 import { itemOf } from './data/items.ts'
 import type { Game } from './game.ts'
 import type { Offer } from './offers.ts'
 import {
+  begunNight,
   dayOf,
   folkIds,
   isFolk,
@@ -417,16 +419,15 @@ export function finish(g: Game, e: Ending) {
   if (e === 'stop') {
     state.after = true
     // 死者は動かなくなり、神の血の灯りも消える。
-    for (const f of state.foes)
-      if (
-        f.dead === undefined &&
-        !['dog', 'hen', 'hare', 'crow', 'rat', 'wolf', 'stag', 'hound'].includes(f.kind)
-      ) {
-        f.dead = g.tick
-        f.still = 'eaten'
-        f.fell = f.facing
+    for (const f of state.foes) calmed(g, f)
+    state.hero.vein = state.hero.scar = 0
+    // 神の血を付けた松明は消え、普通の松明に戻る。
+    const { right, left, back, bag } = state.hero
+    for (const s of [right, left, back, ...bag, ...state.drops.map((d) => d.stack)])
+      if (s?.blood) {
+        delete s.blood
+        s.loaded = false
       }
-    state.hero.vein = 0
     state.beat.next = state.time + 1e6
     if (state.flags['lieseTold']) g.set('childGone', 1)
   }
@@ -572,7 +573,7 @@ export function succeed(g: Game, cls: ClassId, at: Pos & { turn: number }) {
       hurt: -999,
       lost: [],
       risen: 0,
-      form: { nights: nightOf(state) },
+      form: { nights: begunNight(state) },
       dead: g.tick - 200,
       fell: old.fell ?? old.facing,
       who: old.cls,

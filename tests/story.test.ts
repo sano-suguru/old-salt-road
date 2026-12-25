@@ -1,0 +1,235 @@
+import { describe, expect, it } from 'vitest'
+import { gapOf } from '../src/sim/clock.ts'
+import { topics } from '../src/sim/data/talk.ts'
+import type { Game } from '../src/sim/game.ts'
+import { die } from '../src/sim/hurt.ts'
+import { offers, perform } from '../src/sim/offers.ts'
+import { classes, folkIds } from '../src/sim/state.ts'
+import { stakeOrder, strokes, succeed } from '../src/sim/story.ts'
+import type { Site } from '../src/world/site.ts'
+import { arena, at, calm, mid, order, put, reload, run, use, village } from './sim-arena.ts'
+
+// 楔を打ち、都の地下が開くまで。楔のある地域が無くても、楔だけを平地に並べて確かめる。
+const spots = { field: [12, 0], marsh: [-12, 0], mine: [0, 12], fortress: [0, -12] } as const
+const lay = (s: Site) => {
+  for (const id of stakeOrder) {
+    const [x, y] = spots[id]
+    s.post(id, 'stake', '楔', { layer: 0, x: mid.x + x, y: mid.y + y, z: 0 }, { data: { id } })
+  }
+}
+const land = (cls: (typeof classes)[number] = 'knight') => arena({ cls, lay })
+const postOf = (g: Game, id: string) =>
+  g.site.posts.find((p) => p.use === 'stake' && p.data?.['id'] === id)!
+const walkTo = (g: Game, id: string) => {
+  const p = postOf(g, id)
+  Object.assign(g.state.hero, { x: p.x - 0.8, y: p.y, z: 0 })
+  return p.id
+}
+// 楔を最後まで打つ。道具も鍵も使わない。
+function drive(g: Game, id: string) {
+  const target = walkTo(g, id)
+  for (let i = 0; i < strokes + 2 && !g.state.stakes.includes(id); i++) {
+    calm(g)
+    use(g, 'drive', target)
+  }
+}
+const orders = stakeOrder.flatMap((a) =>
+  stakeOrder.flatMap((b) =>
+    stakeOrder.flatMap((c) =>
+      stakeOrder.filter((d) => new Set([a, b, c, d]).size === 4).map((d) => [a, b, c, d]),
+    ),
+  ),
+)
+
+describe('楔', () => {
+  it('24通りのどの順で打っても、4本目で都の地下が開く', () => {
+    expect(orders).toHaveLength(24)
+    for (const list of orders) {
+      const g = land()
+      list.forEach((id, i) => {
+        expect(g.flag('heartOpen'), list.join()).toBe(0)
+        drive(g, id)
+        expect(g.state.stakes, list.join()).toHaveLength(i + 1)
+      })
+      expect(g.flag('heartOpen'), list.join()).toBe(1)
+    }
+  })
+  it('どのクラスでも、大槌を持っていなくても打てる', () => {
+    for (const cls of classes) {
+      const g = land(cls)
+      g.state.hero.bag = []
+      drive(g, 'marsh')
+      expect(g.state.stakes, cls).toEqual(['marsh'])
+    }
+  })
+  it('途中で離れても、打った回数は残る。保存して読み込んでも残る', () => {
+    let g = land()
+    const target = walkTo(g, 'mine')
+    use(g, 'drive', target)
+    use(g, 'drive', target)
+    g.state.hero.x -= 5
+    run(g, 60)
+    g = reload(g)
+    walkTo(g, 'mine')
+    let n = 0
+    while (!g.state.stakes.length && n < 9) {
+      use(g, 'drive', target)
+      n++
+    }
+    expect(n).toBe(strokes - 2)
+  })
+  it('打ち終えた楔は、もう打てない', () => {
+    const g = land()
+    drive(g, 'field')
+    expect(offers(g).some((o) => o.act === 'drive')).toBe(false)
+    perform(g, 'drive', postOf(g, 'field').id)
+    expect(g.state.stakes).toEqual(['field'])
+  })
+  it('打つ音は遠くの敵を呼び寄せる', () => {
+    const g = land(),
+      target = walkTo(g, 'field'),
+      f = put(g, 'walker', 20, 0)
+    use(g, 'drive', target)
+    run(g, 30)
+    expect(f.aware).toBeGreaterThan(0)
+    expect(f.seen).toBeDefined()
+  })
+  it('打っている途中で殴られると手が止まり、その1回は数えない', () => {
+    const g = land(),
+      target = walkTo(g, 'field')
+    order(g, { do: 'use', act: 'drive', target }, 30)
+    g.state.hero.stagger = 12
+    run(g, 200)
+    expect(g.flag('stroke/field')).toBe(0)
+  })
+  it('1本打つごとに、鼓動の間隔が短くなる', () => {
+    const g = land(),
+      gaps = [gapOf(g)]
+    for (const id of stakeOrder) {
+      drive(g, id)
+      gaps.push(gapOf(g))
+    }
+    for (let i = 1; i < gaps.length; i++) expect(gaps[i]).toBeLessThan(gaps[i - 1]!)
+  })
+  it('4本目を打っても鼓動は止まらない', () => {
+    const g = arena({ lay, sky: true, time: 40 })
+    for (const id of stakeOrder) drive(g, id)
+    g.state.time = 42.99
+    const log = run(g, 400)
+    expect(log.cues.some((c) => c.name === 'heartbeat')).toBe(true)
+  })
+  it('楔を打つ途中で主人公が替わっても、打った楔は残り、残りを打てる', () => {
+    const g = land()
+    drive(g, 'field')
+    drive(g, 'mine')
+    g.set('stakesKnown', 1)
+    die(g, { by: 'walker' })
+    run(g, 200)
+    succeed(g, 'robber', { ...at(g), x: mid.x, y: mid.y, turn: 0 })
+    expect(g.state.stakes).toEqual(['field', 'mine'])
+    expect(g.flag('stakesKnown')).toBe(1)
+    drive(g, 'marsh')
+    drive(g, 'fortress')
+    expect(g.flag('heartOpen')).toBe(1)
+  })
+})
+
+// 全員が、何も話さないうちに死んだ世界。
+const alone = () => {
+  const g = village()
+  for (const id of folkIds) {
+    g.state.folk[id].alive = false
+    g.set(`lost/${id}`, 1)
+  }
+  return g
+}
+
+describe('住民を失った後', () => {
+  it('誰からも聞けなくても、村と渡し場に残る物を調べれば、楔を打つ目的と場所が地図に出る', () => {
+    const g = alone()
+    g.state.time = 53.7
+    run(g, 200)
+    // 手の届く所にある、読む物と見晴らしを全部調べる。
+    for (const p of g.site.posts)
+      if (['note', 'view', 'sign'].includes(p.use)) {
+        const act = { note: 'read', view: 'gaze', sign: 'look' }[p.use]!
+        perform(g, act, p.id)
+        run(g, 1)
+      }
+    run(g, 120)
+    expect(g.flag('stakesKnown')).toBe(1)
+  })
+  it('誰もいなくても、4本を打って都の地下を開ける', () => {
+    const g = land()
+    for (const id of folkIds) g.state.folk[id].alive = false
+    for (const id of stakeOrder) drive(g, id)
+    expect(g.flag('heartOpen')).toBe(1)
+    g.state.time += 12
+    run(g, 60)
+    expect(g.state.hero.dead).toBeUndefined()
+  })
+  it('楔を打つ事も、地下が開く事も、住民の頼み事を条件にしない', () => {
+    // 楔の話の先は、時間と楔の本数だけで進む。
+    const known = topics.find((t) => t.sets?.includes('stakesKnown'))!
+    for (const c of known.if ?? []) expect(c).toMatch(/^(dawn|day>=\d|stakes>=\d|met\/\w+)$/)
+  })
+})
+
+const shut = (set: (g: Game) => void) => {
+  const g = village()
+  calm(g)
+  g.state.stakes = [...stakeOrder]
+  g.set('closing', 1)
+  g.set('heartOpen', 1)
+  g.state.flags['closeAt'] = g.state.time + 0.05
+  for (const id of folkIds) Object.assign(g.state.folk[id], { invited: true, place: 'home' })
+  set(g)
+  run(g, 200)
+  expect(g.flag('closed')).toBe(1)
+  return g
+}
+
+describe('五つの岩が閉じる時', () => {
+  const palm = { x: 431, y: 235 }
+  it('閉じるまでに半日近い間があり、その間に知らせがある', () => {
+    const g = arena({ lay })
+    for (const id of stakeOrder) drive(g, id)
+    expect(g.state.flags['closeAt']! - g.state.time).toBeGreaterThan(6)
+    expect(g.flag('closed')).toBe(0)
+  })
+  it('連れ出した住民は必ず助かり、残した住民は助からない事もある', () => {
+    let left = 0
+    for (let seed = 1; seed < 6; seed++) {
+      const g = shut((v) => {
+        v.state.seed = seed
+        v.state.folk.liese.place = 'refuge'
+        v.set('saved/liese', 1)
+      })
+      expect(g.state.folk.liese.alive).toBe(true)
+      left += folkIds.filter((id) => !g.state.folk[id].alive).length
+      for (const id of folkIds) expect(g.state.folk[id].alive, id).toBe(!!g.flag(`saved/${id}`))
+    }
+    expect(left).toBeGreaterThan(0)
+  })
+  it('ついて来る住民と村の外へ出ると、その住民は助かる', () => {
+    const g = village()
+    const { hero } = g.state,
+      f = g.state.folk.liese
+    Object.assign(f, { invited: true, follow: true })
+    g.set('closing', 1)
+    g.state.flags['closeAt'] = g.state.time + 5
+    Object.assign(hero, { x: 397, y: 320, layer: 0 })
+    hero.z = g.space.ground(0, hero.x, hero.y)
+    Object.assign(f, { layer: 0, x: hero.x + 1, y: hero.y, z: hero.z })
+    run(g, 30)
+    expect(g.flag('saved/liese')).toBe(1)
+    expect(f.alive).toBe(true)
+  })
+  it('岩の中に残っていた主人公も死なずに外へ出る', () => {
+    const g = shut((v) =>
+      Object.assign(v.state.hero, { layer: 0, ...palm, z: v.space.ground(0, palm.x, palm.y) }),
+    )
+    expect(g.state.hero.dead).toBeUndefined()
+    expect(Math.hypot(g.state.hero.x - palm.x, g.state.hero.y - palm.y)).toBeGreaterThan(40)
+  })
+})

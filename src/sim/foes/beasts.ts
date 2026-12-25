@@ -74,18 +74,28 @@ export function wolf(g: Game, f: Foe, d: FoeDef, v: View) {
     }
     const hot = Math.max(
       heat(g, f, 4.2),
-      g.state.hero.left?.id === 'torch' && v.d < 4 && t.id === 'hero' ? 0.5 : 0,
+      g.state.hero.left?.id === 'torch' && v.d < 7 && t.id === 'hero' ? 0.5 : 0,
     )
     f.form['low'] = v.d > 6 || f.running ? 1 : 0
     // 背を向けた時、息を切らした時、打った直後に飛びかかる。
     const h = g.state.hero
+    const behind = Math.abs(wrap(toward(h, f) - h.facing)) > 1.5,
+      bored = age(g, f) % 9 > 7.4
+    // 火を持つ相手には、息を切らすか背を向けるまで近づかない。
+    if (hot > 0.3 && h.breath >= 24 && v.d < 3.6 && !(behind && bored)) {
+      push(g, f, d, toward(t, f) + (f.seed % 2 ? 0.7 : -0.7), {
+        speed: d.walk * 1.7,
+        face: toward(f, t),
+      })
+      if ((g.tick + f.seed) % 70 === 0) g.sound('growl', f, 0, { who: f.kind, far: 18 })
+      return
+    }
     const open =
       t.id !== 'hero' ||
-      Math.abs(wrap(toward(h, f) - h.facing)) > 1.5 ||
+      (hot < 0.3 ? behind || bored : behind && bored) ||
       h.breath < 24 ||
-      (h.act && h.act.t > h.act.beat[0]) ||
-      age(g, f) % 9 > 7.4
-    if (hot < 0.35 && open && tryBlow(g, f, d, v)) return
+      (hot < 0.3 && h.act && h.act.t > h.act.beat[0])
+    if (open && tryBlow(g, f, d, v)) return
     if (v.d < 1.7 && tryBlow(g, f, d, v, ['slash'])) return
     if (v.d > 9) {
       go(g, f, d, t, { speed: d.fast, run: true, stop: 1 })
