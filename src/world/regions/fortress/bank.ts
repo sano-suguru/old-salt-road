@@ -66,7 +66,7 @@ export function bank(s: Site) {
   s.seat('moat1', 'ghoul', { ...s.at(1187, 214.2), turn: 1 }, { routine: 'eat' })
   s.seat('moat2', 'ghoul', { ...s.at(1204, 214.4), turn: 3 }, { routine: 'eat' })
   s.seat('breach1', 'ghoul', { ...s.at(1147.6, 194), turn: 1 }, { mood: 'asleep' })
-  s.seat('outWyvern', 'wyvern', { ...s.at(1146, 176), turn: 0 })
+  s.seat('outWyvern', 'wyvern', { ...s.at(1212, 139.6), turn: -1.6 })
   s.seat('bank1', 'walker', { ...s.at(1181, 223.6), turn: -1 }, { routine: 'carry' })
   s.seat('bank2', 'walker', { ...s.at(1203, 225.4), turn: -2.2 }, { routine: 'stand' })
   for (const [id, x, y, r, n] of [

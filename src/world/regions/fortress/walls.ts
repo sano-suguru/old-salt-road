@@ -21,9 +21,10 @@ const names = {
   east5: '東の塔',
 } as const
 export type Tower = keyof typeof names
-export type Towers = Record<Tower | 'gate', House>
+export type Towers = (name: Tower | 'gate') => House
+const isTower = (v: string): v is Tower => v in names
 export function walls(s: Site): Towers {
-  const houses: Partial<Towers> = {}
+  const houses = new Map<string, House>()
   const { west, east, north, south } = ring
   const side = (
     id: string,
@@ -49,12 +50,11 @@ export function walls(s: Site): Towers {
       if (k === 'stair') s.put('curtainStair', x, y, { turn })
       if (k === 'broken') s.put('curtainWallBroken', x, y, { turn })
       if (k !== 'round' && k !== 'square') return
-      const name = `${id}${i}` as Tower
+      const name = `${id}${i}`
+      if (!isTower(name)) throw new Error(`名のない塔: ${name}`)
       // 丸い塔は左右が同じなので、地面の戸が城内へ開くように向きを返す。
-      houses[name] =
-        k === 'round'
-          ? s.house('towerRound', names[name], x, y, { turn: way, ...o[i] })
-          : s.house('towerSquare', names[name], x, y, { turn, ...o[i] })
+      const [part, facing] = k === 'round' ? ['towerRound', way] : ['towerSquare', turn]
+      houses.set(name, s.house(part, names[name], x, y, { turn: facing, ...o[i] }))
     })
     // 角は、外の二面が +x と +y になる。
     s.put('curtainCorner', to[0], to[1], { turn: turn + quarter })
@@ -85,9 +85,13 @@ export function walls(s: Site): Towers {
     [east, south],
     ['wall', 'wall', 'square', 'stair', 'wall', 'round', 'wall'],
   )
-  houses.gate = s.house('gatehouse', '城門', gate.x, gate.y, {
-    lit: true,
-    doors: { 0: { open: true } },
-  })
-  return houses as Towers
+  houses.set(
+    'gate',
+    s.house('gatehouse', '城門', gate.x, gate.y, { lit: true, doors: { 0: { open: true } } }),
+  )
+  return (name) => {
+    const h = houses.get(name)
+    if (!h) throw new Error(`城壁にない塔: ${name}`)
+    return h
+  }
 }

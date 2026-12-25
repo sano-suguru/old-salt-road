@@ -108,7 +108,7 @@ export function belowLay(s: Site) {
   s.pass(
     'drain',
     '水落としの口',
-    { ...s.at(drain.x, drain.y + 0.4), turn: quarter },
+    { ...s.at(drain.x, drain.y + 1.1), turn: quarter },
     under(1180.6, 208.2, -quarter),
   )
   s.pass(
@@ -158,10 +158,12 @@ function prison(s: Site) {
     ['chainPost', 1165.8, 195.4, 0],
     ['bonePillar', 1166.6, 192.2, 0.3, { size: 0.8 }],
     ['candles', 1172.8, 189, 0, { lit: true }],
+    ['brazier', 1164.4, 193.8, 0, { lit: true }],
     ['corpseCloth', 1161.6, 192.6, 0.6],
     ['stainD', 1169, 192.6, 0.4],
     ['desk', 1179.4, 186.8, 0],
-    ['candles', 1181, 187.2, 0, { lit: true }],
+    ['candles', 1179.7, 186.8, 0, { up: 0.78, lit: true }],
+    ['lanternHook', 1181.2, 187.4, 0, { lit: true }],
     ['stool', 1179.2, 188.2, 0],
     ['cot', 1180.8, 189.4, 0],
   ])
@@ -190,6 +192,8 @@ function cellar(s: Site) {
     ['barrel', 1167.2, 158.1, 0],
     ['sacks', 1159.6, 163.8, 0.3],
     ['crate', 1167.4, 163.8, 0.2],
+    ['candles', 1166.1, 157.9, 0, { up: 0.9, lit: true }],
+    ['candles', 1167.4, 163.8, 0.2, { up: 0.75, lit: true }],
     ['shelf', 1163, 157.4, 0],
     ['lanternHook', 1162.2, 164.2, 0, { lit: true }],
     ['bones', 1168.6, 161.8, 0.7],
@@ -230,6 +234,8 @@ function nest(s: Site) {
     ['bones', 1181.8, 157.6, 1.9],
     ['boneSpur', 1191.6, 144.4, 0.7],
     ['candles', 1191.6, 147.2, 0, { lit: true }],
+    ['candles', 1182.2, 160.2, 0.4, { lit: true }],
+    ['candles', 1186.2, 155.4, 1.2, { lit: true }],
     ['corpseCloth', 1189.6, 146.6, 0.6],
   ])
   s.post('stone', 'sign', '石の番兵', s.at(1181.2, 162), {

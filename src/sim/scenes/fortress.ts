@@ -71,12 +71,11 @@ function shift(g: Game) {
   }
 }
 function after(g: Game) {
-  const f = watcher(g)
   if (g.flag('stake/fortress') && g.once('fortressStill')) {
     g.say('まぶたが下りた。頭の下で、石のきしむ音が、一度だけ止まった')
     for (const o of g.active)
       if (o.dead === undefined && o.band === 'gate' && o.mind === 'wary') mood(g, o, 'idle')
-  } else if (!f && !g.flag('stake/fortress') && g.state.spent['foe/fortress/eye'])
+  } else if (!g.flag('stake/fortress') && g.state.foes.some((o) => o.kind === 'eye' && o.dead))
     if (g.once('fortressFell')) g.say('眼が床へ垂れた。城内から、光が消えた')
 }
 // 城へ着く前に、壁の内側を横切る光で眼のいることを知らせる。

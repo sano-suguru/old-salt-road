@@ -2,7 +2,7 @@ import { furnish } from '../../lay/inside.ts'
 import { grove, things } from '../../lay/outside.ts'
 import type { House, Pos, Site } from '../../site.ts'
 import { quarter, seat } from './land.ts'
-import type { Towers } from './walls.ts'
+import type { Tower, Towers } from './walls.ts'
 
 type Room = House['rooms'][number]
 export const inside = (r: Room, dx = 0, dy = 0): Pos => ({
@@ -62,7 +62,7 @@ function yard(s: Site) {
     })
     s.post(`glassed${g.id}`, 'sign', '光を返す鏡', back, {
       reach: 1.9,
-      when: `${gone}`,
+      when: gone,
       text: '鏡は放射状に割れている。もう光を返さない。',
     })
   }
@@ -295,7 +295,7 @@ function chapel(s: Site) {
 }
 // 門楼と塔の中。
 function posts(s: Site, t: Towers) {
-  furnish(s, 'gatehouse', t.gate, {
+  furnish(s, 'gatehouse', t('gate'), {
     門番の部屋: [['chest', { called: '門番の箱', fixed: ['bolt*8', 'bandage', 'coin*5'] }]],
     松明の置き場: [
       ['crate', { called: '松明の箱', fixed: ['torch*4', 'tallow*2'] }],
@@ -309,7 +309,7 @@ function posts(s: Site, t: Towers) {
       ['weaponRack', { called: '弩の掛け台', fixed: ['bolt*10'] }],
     ],
   })
-  const loft = t.gate.rooms[3]!
+  const loft = t('gate').rooms[3]!
   s.post('winch', 'act', '跳ね橋の巻き上げ機', inside(loft, 0, 1.1), {
     reach: 2,
     data: {
@@ -328,8 +328,7 @@ function posts(s: Site, t: Towers) {
     { ...inside(loft, -2.6, 0.4), turn: 0 },
     { mood: 'asleep', drops: ['bandage'] },
   )
-  const fit = (id: keyof Towers, rooms: Parameters<typeof furnish>[3]) =>
-    furnish(s, id, t[id], rooms)
+  const fit = (id: Tower, rooms: Parameters<typeof furnish>[3]) => furnish(s, id, t(id), rooms)
   fit('south1', {
     番兵の溜まり場: [['tableRound', { middle: true, called: '', top: ['candle'], lit: true }]],
     矢の置き場: [['crate', { called: '矢の箱', fixed: ['arrow*12'] }]],
@@ -375,8 +374,8 @@ function posts(s: Site, t: Towers) {
       ['mirror', {}],
     ],
   })
-  const cell = t.south5.rooms[0]!,
-    door = t.south5.doors[0]!
+  const cell = t('south5').rooms[0]!,
+    door = t('south5').doors[0]!
   s.post(
     'novice',
     'knock',

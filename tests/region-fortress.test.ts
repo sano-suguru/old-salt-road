@@ -198,23 +198,24 @@ test('骨の門は外から開かず、中で閂を外せて、また下ろせ�
   expect(doorState(g, door).open).toBe(false)
 }, 60000)
 
-test('広間でにらまれると傷つき、柱の陰か横へ避ければ当たらない', () => {
-  const hurt = (dodge: boolean) => {
-    const p = around(0.02, 1)
-    const g = castle(p.x, p.y)
-    const f = eyeOf(g)
-    until(g, 12, () => f.act?.name === 'glare')
-    expect(f.act?.name).toBe('glare')
-    if (dodge) {
-      run(g, f.act!.beat[0] - 6, {})
-      const q = around(1.75, 7.8)
-      move(g, q.x, q.y)
-      g.active = [f]
-    }
-    const { hp } = g.state.hero
-    run(g, 60)
-    return hp - g.state.hero.hp
+// にらまれた時に失う体力。
+const hurt = (dodge: boolean) => {
+  const p = around(0.02, 1)
+  const g = castle(p.x, p.y)
+  const f = eyeOf(g)
+  until(g, 12, () => f.act?.name === 'glare')
+  expect(f.act?.name).toBe('glare')
+  if (dodge) {
+    run(g, f.act!.beat[0] - 6, {})
+    const q = around(1.75, 7.8)
+    move(g, q.x, q.y)
+    g.active = [f]
   }
+  const { hp } = g.state.hero
+  run(g, 60)
+  return hp - g.state.hero.hp
+}
+test('広間でにらまれると傷つき、柱の陰か横へ避ければ当たらない', () => {
   expect(hurt(false)).toBeGreaterThan(10)
   expect(hurt(true)).toBeLessThan(5)
 }, 60000)
