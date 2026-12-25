@@ -3,6 +3,8 @@ import { things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
 
 export function later(s: Site) {
+  s.put('kennel', 732, 597, { turn: 0.3 })
+  s.seat('hut/dog', 'dog', { ...s.at(732.6, 598.3), turn: 1.6 }, { mood: 'fixed' })
   // 空けてある9つの場所へ、杭が一本ずつ増える。
   const first = s.shift('stake1', 706, 554, { days: 1 }),
     more = s.shift('stake2', 706, 554, { days: 3 })

@@ -262,6 +262,8 @@ function doorOffers(g: Game, d: Door, out: Offer[]) {
       })
   }
 }
+// 犬が食べる物。惜しくない物から渡す。
+const scraps = ['meatRaw', 'fish', 'bread', 'meatDried', 'meatCooked', 'fishCooked']
 function bodyOffers(g: Game, f: Foe, out: Offer[]) {
   const h = g.state.hero,
     d = foeOf(f.kind)
@@ -275,6 +277,18 @@ function bodyOffers(g: Game, f: Foe, out: Offer[]) {
         time: 70,
         rank: 5,
       })
+    if (f.kind === 'dog' && !g.flag(`fed/${f.id}`)) {
+      const food = scraps.find((id) => count(h.bag, id))
+      out.push({
+        act: 'feedDog',
+        target: f.id,
+        text: '犬に食べ物をやる',
+        p: f,
+        time: 20,
+        rank: 3,
+        ...(food ? { data: food } : { why: '肉も魚もパンもない' }),
+      })
+    }
     return
   }
   if (f.hidden || (d.size === 'small' && !d.loot)) return
@@ -675,6 +689,15 @@ export function perform(g: Game, act: string, target: string, data?: string): vo
       }
       state.fires[target] = state.time + (data === 'fire' ? 4 : 10)
       g.sound('ignite', h, 5, { by: '' })
+      return
+    }
+    case 'feedDog': {
+      const f = g.foe(target)
+      if (!f || !data || !take(h.bag, data)) return
+      g.set(`fed/${f.id}`, 1)
+      delete f.act
+      g.sound('chew', f, 3, { who: 'dog', by: 'hero' })
+      g.say('犬は食べ終えると、吠えるのをやめ、あなたの後ろを見た')
       return
     }
     case 'feed': {

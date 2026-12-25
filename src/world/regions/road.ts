@@ -175,6 +175,8 @@ function toField(s: Site) {
     text: '城門を壊すための槌が、村へ向けて捨てられている。',
     reach: 2.6,
   })
+  v = verge(s, 'village-field', 0.88)
+  s.seat('charger3', 'charger', v.at(0, -14))
   v = verge(s, 'field-hill', 0.45)
   v.put('bannerTorn', 0, -3.4)
   v.put('mantlet', 2.4, 3.8, 0.3)
@@ -207,6 +209,9 @@ function toMine(s: Site) {
   s.store('cart', '倒れた鉱車', v.at(0, 3.4), { fixed: ['bloodVial', 'charcoal*3'], reach: 2.2 })
   s.seat('leech1', 'leech', v.at(1.8, 4.6))
   s.seat('leech2', 'leech', v.at(2.6, 5))
+  v = verge(s, 'marsh-mine', 0.9)
+  v.put('boulder2', -3, -9)
+  s.seat('troll3', 'troll', { ...v.at(0, -13), turn: v.turn })
   v = verge(s, 'marsh-mine', 0.62)
   v.put('tagBoard', 0, -4.4)
   v.put('graveMound', 3.4, -5, 0.1)
@@ -257,6 +262,13 @@ function toFortress(s: Site) {
   s.store('post', '見張り小屋の箱', v.at(0, 7), { table: 'soldier', reach: 3 })
   s.seat('guard1', 'armored', { ...v.at(2, 0), turn: v.turn + Math.PI })
   s.seat('guard2', 'armored', { ...v.at(2, 1.3), turn: v.turn + Math.PI })
+  // 乗り手を失った軍馬が、城塞の前の草地を回り続けている。
+  v = verge(s, 'city-fortress', 0.84)
+  s.seat('charger2', 'charger', v.at(0, 13))
+  v = verge(s, 'fortress-forest', 0.2)
+  v.put('boulder1', 3, 8)
+  v.put('corpseHeap', -2, 9, 0.4)
+  s.seat('troll2', 'troll', { ...v.at(0, 12), turn: v.turn })
   v = verge(s, 'fortress-forest', 0.5)
   v.put('cage', 0, 4, 0.2)
   v.put('chainPost', 2.4, 4)

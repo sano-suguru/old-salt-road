@@ -3,6 +3,10 @@ import { things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
 
 export function later(s: Site) {
+  // 兵が連れてきた犬。飼い主が鍋の横にいる間は、綱を外してもらえない。
+  s.put('kennel', 481.2, 626, { turn: 0.3 })
+  s.seat('camp/dog', 'dog', { ...s.at(481.8, 627.3), turn: 1.4 }, { mood: 'fixed' })
+  s.seat('graves/bearer', 'bearer', { ...s.at(463.4, 650.6), turn: 2.4 })
   bodies(
     s,
     'camp',

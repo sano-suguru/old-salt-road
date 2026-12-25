@@ -154,6 +154,7 @@ export function sewers(s: Site) {
       [4, 980.4, 355.6],
     ] as const)
       s.seat(`sewer/rat${i}`, 'rat', s.at(x, y))
+    s.seat('sewer/bowel', 'bowel', s.at(947, 355))
     s.seat('sewer/leech1', 'leech', s.at(971, 366.6))
     s.seat('sewer/leech2', 'leech', s.at(954.4, 362))
     s.seat('sewer/hand1', 'hand', s.at(986.4, 350.6))

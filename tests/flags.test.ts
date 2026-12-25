@@ -73,7 +73,10 @@ const shape = (k: string) =>
   )
 const plain = (k: string) => k.replace(/\$\{.*?\}/g, '#')
 const missing = (from: Map<string, string>, to: Map<string, string>) => {
-  const all = [...to.keys()].map((k) => [plain(k), shape(k)] as const)
+  // 名のすべてが変わる物は、どれとも合ってしまうので手掛かりにしない。
+  const all = [...to.keys()]
+    .filter((k) => !k.startsWith('${'))
+    .map((k) => [plain(k), shape(k)] as const)
   return [...from]
     .filter(([k]) => !all.some(([p, r]) => r.test(plain(k)) || shape(k).test(p)))
     .map(([k, by]) => `${k} (${by})`)
