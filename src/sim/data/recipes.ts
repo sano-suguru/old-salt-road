@@ -164,6 +164,17 @@ export const recipes: readonly Recipe[] = [
     { at: 'hearth' },
   ),
   r(
+    'breadFlour',
+    '食べ物',
+    ['bread', 3],
+    [
+      ['flour', 2],
+      ['waterskin', 1],
+    ],
+    200,
+    { at: 'hearth', with: '粉' },
+  ),
+  r(
     'meatDried',
     '食べ物',
     ['meatDried', 2],

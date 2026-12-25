@@ -3,6 +3,7 @@ import type { Pos } from '../../world/site.ts'
 import { cage, props } from '../../world/regions/mine/deep.ts'
 import { lull, marz, pin } from '../bosses/blind.ts'
 import { runner } from '../events.ts'
+import { mood } from '../foes/dead.ts'
 import type { Game } from '../game.ts'
 import { harmHero } from '../hurt.ts'
 import { rate } from '../state.ts'
@@ -28,6 +29,7 @@ runner((g) => {
   } else if (h.layer === deep) {
     falls(g, deep)
     pump(g, deep)
+    roar(g)
     song(g, deep)
     hush(g, deep)
     after(g)
@@ -129,6 +131,18 @@ function pump(g: Game, layer: number) {
     return
   }
   if (t % 24 === 0) g.sound('winch', at(g, layer, 1037.4, 479), 42, { stuff: 'wood' })
+}
+// 血で機械を動かした時の音は、坑道の底で寝ていた巨人まで届く。下りると、向かってくる所に出会う。
+function roar(g: Game) {
+  const giant = marz(g)
+  if (!g.flag('mineRoar') || !giant) return
+  g.set('mineRoar', 0)
+  if (g.flag('stake/mine') || giant.form['pinned'] || giant.mind === 'chase') return
+  const { layer, x, y, z } = g.state.hero
+  giant.seen = { layer, x, y, z, t: g.tick }
+  delete giant.path
+  mood(g, giant, 'wary')
+  g.sound('roar', giant, 0, { who: giant.kind, far: 80 })
 }
 function song(g: Game, layer: number) {
   if (!g.flag('mineSing')) return

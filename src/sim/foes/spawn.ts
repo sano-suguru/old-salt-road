@@ -5,6 +5,7 @@ import type { Game } from '../game.ts'
 import type { Foe } from '../state.ts'
 import { hang } from './ceiling.ts'
 
+const seedOf = (g: Game, id: string | number) => hash(`${g.state.seed}/foe/${id}`)
 // 敵を世界に加える。
 export function spawn(
   g: Game,
@@ -18,7 +19,7 @@ export function spawn(
   const f: Foe = {
     id: `f${n}`,
     kind,
-    seed: hash(`${g.state.seed}/foe/${o.seat ?? n}`),
+    seed: seedOf(g, o.seat ?? n),
     layer: p.layer,
     x: p.x,
     y: p.y,
@@ -49,6 +50,7 @@ export function settleSeat(g: Game, s: Seat) {
   g.state.spent[s.id] = 1
   const f = spawn(g, s.kind, s, {
     seat: s.id,
+    ...(s.same ? { seed: seedOf(g, s.same) } : {}),
     ...(s.routine ? { routine: s.routine } : {}),
     ...(s.rounds ? { rounds: [...s.rounds] } : {}),
     ...(s.band ? { band: s.band } : {}),

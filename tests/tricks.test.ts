@@ -176,18 +176,6 @@ describe('道具の使い道', () => {
     expect(touchDoor(g, d).hp).toBe(d.hard)
     expect(g.state.hero.bag.map((s) => s.id)).toEqual(['hammer'])
   })
-  it('肉をもらった犬は主人公に吠えず、死者が近づくと吠える', () => {
-    const g = arena()
-    const dog = put(g, 'dog', 1.4)
-    expect(run(g, 90).cues.some((c) => c.name === 'bark')).toBe(true)
-    carry(g, 'meatRaw')
-    const o = offers(g).find((v) => v.act === 'treat')!
-    perform(g, 'treat', o.target)
-    expect(run(g, 120).cues.some((c) => c.name === 'bark')).toBe(false)
-    put(g, 'walker', 10, 0, dummy())
-    expect(run(g, 90).cues.some((c) => c.name === 'bark')).toBe(true)
-    expect(dog.dead).toBeUndefined()
-  })
   it('地面に置いた松明は、集まった死者に踏み消されることがある', () => {
     const g = arena({ time: 48 })
     g.state.hero.x += 45

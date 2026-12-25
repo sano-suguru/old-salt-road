@@ -23,7 +23,8 @@ export function runEvents(g: Game) {
   const { state } = g,
     h = state.hero
   for (const f of runners) f(g)
-  if (h.dead !== undefined || h.asleep) return
+  // 心臓が止まった後は、死者の出来事を起こさない。
+  if (h.dead !== undefined || h.asleep || state.ending === 'stop') return
   for (const s of scenes.values()) {
     const key = `scene/${s.id}`,
       t = state.flags[key]

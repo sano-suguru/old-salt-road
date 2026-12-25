@@ -1,3 +1,4 @@
+import type { ClassId, FolkId } from '../sim/state.ts'
 import type { Pack } from '../art/parts/index.ts'
 import { packs } from '../art/parts/index.ts'
 import type { Climb, Floor, Gap, Glow, Nook, Part, Room, Solid } from '../art/part.ts'
@@ -11,6 +12,15 @@ import type { Survey } from './survey.ts'
 // 種から作る不動の配置。保存せず、毎回同じ物を作り直す。
 // 位置は層（0は地上、1からは地下の空洞）と x、y、z で表す。階は同じ層の z で区別する。
 export type Pos = { layer: number; x: number; y: number; z: number }
+// 条件は旗の名で書く。前に ! を付けると否定、& でつなぐと全部を満たす時になる。
+export const namesIn = (when: string) => when.split('&').map((w) => w.replace('!', ''))
+export const meets = (when: string, has: (name: string) => boolean): boolean =>
+  when.includes('&')
+    ? when.split('&').every((w) => meets(w, has))
+    : when[0] === '!'
+      ? !has(when.slice(1))
+      : has(when)
+const both = (a?: string, b?: string) => (a && b && a !== b ? `${a}&${b}` : (a ?? b))
 export type Item = Pos & {
   id: number
   part: string
@@ -109,6 +119,23 @@ export type Seat = Pos & {
   // 同じ名の者が列を組む。
   band?: string
   look?: string
+  // 前に別の席で見た死者。同じ姿で、その席からここへ移る。
+  same?: string
+}
+// 主人公が離れている間に変わる所。r より近くにいる間は変えない。
+export type Shift = Pos & {
+  // 変わった後に立つ旗。
+  id: string
+  region: string
+  r: number
+  // 地域を初めて訪れてからの日数。who があれば、その住民が村で暮らした日数。
+  days?: number
+  who?: FolkId
+  // 打った楔の本数。
+  stakes?: number
+  // 内側から板を打たれる窓と戸。
+  boards?: readonly string[]
+  when?: string
 }
 // 向いて使う物。炉、井戸、看板、楔など。
 export type Post = Pos & {
@@ -134,6 +161,9 @@ export type Passage = {
   lock?: string
   when?: string
   oneWay?: boolean
+  // このクラスだけが使い方を知っている。ほかのクラスには why を見せる。
+  cls?: ClassId
+  why?: string
 }
 export type Zone = {
   id: string
@@ -204,6 +234,7 @@ export class Site {
   readonly posts: Post[] = []
   readonly passages: Passage[] = []
   readonly zones: Zone[] = []
+  readonly shifts: Shift[] = []
   readonly glows: (Glow & { layer: number; item: number; when: string | undefined })[] = []
   readonly climbs: (Climb & { layer: number; when: string | undefined })[] = []
   readonly boxes = new Map<number, Box[]>()
@@ -216,7 +247,7 @@ export class Site {
   // 配置の途中で、置く物すべてに付ける条件。
   private when: string | undefined
   // 旗の状態。遊びの側が差し替える。
-  on: (when: string) => boolean = (w) => w.startsWith('!')
+  on: (when: string) => boolean = (w) => meets(w, () => false)
   constructor(seed: number, survey: Survey) {
     this.seed = seed
     this.survey = survey
@@ -239,12 +270,34 @@ export class Site {
   // 旗が立っている間だけある物を置く。
   during(when: string, lay: () => void) {
     const { when: old } = this
-    this.when = when
+    this.when = both(old, when)
     lay()
     this.when = old
   }
-  private get only() {
-    return this.when ? { when: this.when } : {}
+  // 離れている間に変わる所を決め、変わった後にある物を lay で置く。
+  // 変わる前だけある物には、返した旗に ! を付けて使う。
+  shift(
+    id: string,
+    x: number,
+    y: number,
+    o: Partial<Pick<Shift, 'days' | 'stakes' | 'boards' | 'r' | 'who'>>,
+    lay?: () => void,
+  ): string {
+    const flag = `shift/${this.region}/${id}`
+    this.shifts.push({
+      ...this.at(x, y),
+      r: 56,
+      ...o,
+      ...this.only(),
+      id: flag,
+      region: this.region,
+    })
+    if (lay) this.during(flag, lay)
+    return flag
+  }
+  private only(own?: string) {
+    const when = both(this.when, own)
+    return when ? { when } : {}
   }
   shown(v: { when?: string | undefined }) {
     return !v.when || this.on(v.when)
@@ -260,7 +313,7 @@ export class Site {
       layer = o.layer ?? this.layer,
       turn = o.turn ?? 0,
       size = o.size ?? 1,
-      when = o.when ?? this.when
+      when = both(this.when, o.when)
     const z = o.z ?? this.ground(x, y, layer) + (o.up ?? 0)
     const item: Item = {
       id: this.items.length,
@@ -483,9 +536,9 @@ export class Site {
       part: 'door',
       open: false,
       hard: 60,
-      ...this.only,
       ...this.at(x, y),
       ...o,
+      ...this.only(o.when),
       id: `door/${this.region}/${id}`,
       w,
       x: x - Math.cos(along) * (w / 2),
@@ -509,12 +562,12 @@ export class Site {
     const s: Store = {
       id: `store/${this.region}/${id}`,
       name,
-      ...this.only,
       layer: p.layer,
       x: p.x,
       y: p.y,
       z: p.z,
       ...o,
+      ...this.only(o.when),
     }
     this.stores.push(s)
     return s
@@ -522,13 +575,13 @@ export class Site {
   seat(id: string, kind: string, p: Pos & { turn?: number }, o: Partial<Seat> = {}): Seat {
     const s: Seat = {
       kind,
-      ...this.only,
       layer: p.layer,
       x: p.x,
       y: p.y,
       z: p.z,
       turn: p.turn ?? 0,
       ...o,
+      ...this.only(o.when),
       id: `foe/${this.region}/${id}`,
     }
     this.seats.push(s)
@@ -536,12 +589,12 @@ export class Site {
   }
   post(id: string, use: string, name: string, p: Pos, o: Partial<Post> = {}): Post {
     const s: Post = {
-      ...this.only,
       layer: p.layer,
       x: p.x,
       y: p.y,
       z: p.z,
       ...o,
+      ...this.only(o.when),
       id: `${use}/${this.region}/${id}`,
       use,
       name,
@@ -557,8 +610,8 @@ export class Site {
     o: Partial<Passage> = {},
   ) {
     const p: Passage = {
-      ...this.only,
       ...o,
+      ...this.only(o.when),
       id: `pass/${this.region}/${id}`,
       name,
       a: { layer: a.layer, x: a.x, y: a.y, z: a.z, turn: a.turn ?? 0 },
@@ -568,7 +621,7 @@ export class Site {
     return p
   }
   zone(id: string, x: number, y: number, r: number, o: Partial<Zone> = {}) {
-    const z: Zone = { ...this.only, layer: this.layer, x, y, r, ...o, id }
+    const z: Zone = { layer: this.layer, x, y, r, ...o, ...this.only(o.when), id }
     this.zones.push(z)
     return z
   }

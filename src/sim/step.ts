@@ -7,6 +7,7 @@ import { advance } from './clock.ts'
 import { stalk } from './bosses/knight.ts'
 import { itemOf } from './data/items.ts'
 import { hang, swing } from './doors.ts'
+import { drift } from './drift.ts'
 import { runEvents } from './events.ts'
 import './scenes/index.ts'
 import * as foes from './foes/index.ts'
@@ -33,7 +34,10 @@ import { harmHero } from './hurt.ts'
 import { still, type Command, type Input } from './input.ts'
 import { gather } from './lamps.ts'
 import { remember } from './map.ts'
+import { shade } from './shade.ts'
+import { watch } from './watch.ts'
 import { dawn, guardMost, omens, waves } from './night.ts'
+import { forebode } from './omen.ts'
 import { danger, follow, offers, perform, tilled } from './offers.ts'
 import { fly } from './shots.ts'
 import { arise, spawn } from './foes/spawn.ts'
@@ -110,11 +114,15 @@ export function step(g: Game, i: Input) {
       )
   })
   runFolk(g)
+  watch(g)
   closeUp(g)
   swing(g)
   waves(g)
   dawn(g)
+  drift(g)
+  forebode(g)
   omens(g)
+  shade(g)
   closing(g)
   runEvents(g)
   slow(g, hours)

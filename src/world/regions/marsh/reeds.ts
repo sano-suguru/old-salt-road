@@ -74,6 +74,8 @@ export function reeds(s: Site) {
   })
   // 馬に見えるもの。
   s.seat('kelpie', 'kelpie', { ...s.at(754, 615.4), turn: -1.2 })
+  s.seat('kelpie2', 'kelpie', { ...s.at(722, 543), turn: 0.6 })
+  s.seat('kelpie3', 'kelpie', { ...s.at(752, 592), turn: 2.4 })
   s.seat('bowel', 'bowel', s.at(774.6, 607))
   s.seat('crawl1', 'crawler', s.at(745.6, 607.6), { mood: 'hidden' })
   s.seat('crawl2', 'crawler', s.at(760.6, 609), { mood: 'hidden' })

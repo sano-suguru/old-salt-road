@@ -144,6 +144,7 @@ export const voiced: Record<string, Said> = {
     shriek: '甲高い笑い声',
   },
   drowned: { step: '濡れた足音', moan: '水の混じるうめき声', growl: '水を吐く唸り声' },
+  dog: { growl: '犬の唸り声', howl: '犬の遠吠え', bark: '犬の吠える声' },
   hound: { step: '獣の駆ける足音', growl: '犬の唸り声', moan: '犬の荒い息', breath: '犬の荒い息' },
   wolf: { step: '重い獣の足音', growl: '獣の低い唸り声', moan: '獣の喉の音', breath: '獣の息' },
   charger: {

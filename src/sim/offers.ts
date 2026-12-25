@@ -64,6 +64,8 @@ export type Deed = {
   // 済んだ後に調べると出る言葉。
   done?: string
   scene?: string
+  // 神の血に触れて、体の変化が進む分。
+  vein?: number
 }
 const isDeed = (v: Post['data']): v is Deed => typeof v?.['verb'] === 'string'
 const deedOf = (p: Post) => (isDeed(p.data) ? p.data : undefined)
@@ -122,7 +124,9 @@ export function offers(g: Game): Offer[] {
           text: wayOut(g, p[side === 'a' ? 'b' : 'a']) ?? p.name,
           p: p[side],
           time: 10,
-          rank: 4,
+          ...(p.cls && p.cls !== h.cls
+            ? { why: p.why ?? '使い方が分からない', rank: 0 }
+            : { rank: 4 }),
         })
     }
   }
@@ -335,13 +339,12 @@ function doorOffers(g: Game, d: Door, out: Offer[]) {
       })
   }
 }
-const feeds = ['meatRaw', 'meatCooked', 'meatDried', 'fish'] as const
+// 犬が食べる物。惜しくない物から渡す。
+const scraps = ['meatRaw', 'fish', 'bread', 'meatDried', 'meatCooked', 'fishCooked']
 function bodyOffers(g: Game, f: Foe, out: Offer[]) {
   const h = g.state.hero,
     d = foeOf(f.kind)
   if (f.dead === undefined) {
-    if (f.kind === 'dog' && !g.flag(`fed/${f.id}`) && feeds.some((id) => has(h, id)))
-      out.push({ act: 'treat', target: f.id, text: '犬に肉をやる', p: f, time: 24, rank: 2 })
     if (drainable(g, f))
       out.push({
         act: 'drain',
@@ -351,6 +354,18 @@ function bodyOffers(g: Game, f: Foe, out: Offer[]) {
         time: 70,
         rank: 5,
       })
+    if (f.kind === 'dog' && !g.flag(`fed/${f.id}`)) {
+      const food = scraps.find((id) => count(h.bag, id))
+      out.push({
+        act: 'feedDog',
+        target: f.id,
+        text: '犬に食べ物をやる',
+        p: f,
+        time: 20,
+        rank: 3,
+        ...(food ? { data: food } : { why: '肉も魚もパンもない' }),
+      })
+    }
     return
   }
   if (f.hidden || (d.size === 'small' && !d.loot)) return
@@ -634,7 +649,6 @@ export function perform(g: Game, act: string, target: string, data?: string): vo
       if (!door) return
       face(middle(door))
       touchDoor(g, door).peek = true
-      state.flags['peeking'] = g.tick
       h.task = { act: 'peeking', target, name: '覗いている', t: 0, need: 9e8 }
       return
     case 'unlock':
@@ -669,16 +683,6 @@ export function perform(g: Game, act: string, target: string, data?: string): vo
     case 'dig':
       dig(g, target)
       return
-    case 'treat': {
-      const f = g.foe(target),
-        id = feeds.find((o) => take(h.bag, o))
-      if (!f || !id) return
-      g.set(`fed/${f.id}`)
-      face(f)
-      g.sound('chew', f, 5, { who: 'dog', by: '' })
-      g.say('犬は吠えるのをやめ、手の匂いを確かめた')
-      return
-    }
     case 'unboard':
       if (!door) return
       unboard(g, door)
@@ -775,6 +779,15 @@ export function perform(g: Game, act: string, target: string, data?: string): vo
       }
       state.fires[target] = state.time + (data === 'fire' ? 4 : 10)
       g.sound('ignite', h, 5, { by: '' })
+      return
+    }
+    case 'feedDog': {
+      const f = g.foe(target)
+      if (!f || !data || !take(h.bag, data)) return
+      g.set(`fed/${f.id}`, 1)
+      delete f.act
+      g.sound('chew', f, 3, { who: 'dog', by: 'hero' })
+      g.say('犬は食べ終えると、吠えるのをやめ、あなたの後ろを見た')
       return
     }
     case 'feed': {
@@ -935,6 +948,10 @@ export function deed(g: Game, p: Post) {
   for (const s of d.gives ?? []) {
     const [id, n] = s.split('*')
     give(state.hero.bag, stackOf(id!, Number(n ?? 1), state.time))
+  }
+  if (d.vein) {
+    state.hero.vein = Math.min(100, state.hero.vein + d.vein)
+    g.hint('vein')
   }
   if (d.sound) g.sound(d.sound, p, d.loud ?? 8, { by: 'hero' })
   if (d.say) g.say(d.say)

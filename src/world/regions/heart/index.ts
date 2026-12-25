@@ -220,8 +220,18 @@ function bones(s: Site) {
   )
 }
 function camp(s: Site) {
+  // 広間へ行っている間に、灯りが消える。
+  const cold = s.shift('camp', 1035, 313.5, { days: 1, r: 14 })
   s.put('elseCamp', 1035.4, 313.4, { turn: 0.2, lit: true })
-  s.put('candles', 1033.4, 314.6, { lit: true })
+  s.put('candles', 1033.4, 314.6, { lit: true, when: `!${cold}` })
+  s.during(cold, () => {
+    s.put('candles', 1033.4, 314.6, {})
+    s.put('stainA', 1036.6, 315, {})
+    s.post('cold', 'sign', '消えた灯り', s.at(1033.6, 314), {
+      text: '蝋燭は、半分残して消してある。毛布は、あなたが来た時より丁寧に畳んである。',
+      reach: 1.5,
+    })
+  })
   s.post('elsa8', 'note', 'エルゼの書き置き', s.at(1034, 314.4), {
     data: { note: 'elsa8' },
     reach: 1.7,

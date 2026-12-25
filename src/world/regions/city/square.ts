@@ -429,6 +429,7 @@ function slum(s: Site) {
   s.seat('slum/crawl', 'crawler', { ...s.at(908.6, 344.8), turn: 0.4 }, { mood: 'hidden' })
   s.seat('slum/well', 'walker', { ...s.at(924.2, 371.4), turn: 3 }, { routine: 'well' })
   s.seat('slum/well2', 'walker', { ...s.at(925.4, 372.8), turn: 3.4 }, { routine: 'queue' })
+  s.seat('canal/kelpie', 'kelpie', { ...s.at(945, 393.8), turn: 1.2 })
   s.seat('slum/dog', 'dog', { ...s.at(924.6, 375.4), turn: 2 }, {})
   s.seat('slum/flies', 'flies', s.at(924.8, 366.8))
   s.seat('slum/rat1', 'rat', s.at(911, 386.4))

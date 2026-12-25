@@ -297,6 +297,10 @@ export function grain(x: number, y: number, z: number) {
   pouch(x, y, z, 0.15, 0.19, tone.linen, 0.5, tone.hay, 0.9, 0.07)
   dye(Math.max(egg(x - 0.17, y - 0.08, z, 0.1, 0.07, 0.035), -z), tone.hay, 0.9, 0.4)
 }
+export function flour(x: number, y: number, z: number) {
+  pouch(x, y, z, 0.15, 0.17, tone.linen, 0.72, tone.bone, 0.96, 0.05)
+  dye(Math.max(egg(x - 0.17, y - 0.06, z, 0.1, 0.08, 0.03), -z), tone.bone, 0.96, 0.2)
+}
 export function seeds(x: number, y: number, z: number) {
   pouch(x, y, z, 0.1, 0.12, tone.verdigris, 0.6, tone.timber, 0.86)
   put(

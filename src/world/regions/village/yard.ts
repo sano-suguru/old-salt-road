@@ -157,13 +157,11 @@ export function yard(s: Site) {
     ['basket', 454.8, 247.4, 0],
     ['hayStack', 454.6, 259.8, 0.3],
     ['hayBale', 439.4, 257.8, 0.4],
-    ['scarecrow', 404.2, 258.2, 0.5],
     ['scarecrow', 431.6, 269.6, -0.4],
     // 西の井戸。死者が椀を持つ手で並ぶ。
     ['wellhead', 397.6, 246, 0],
     ['bucket', 398.8, 246.6, 0],
     // 川べり。
-    ['millWheel', 394.7, 306.65, 0, { z: 6.6 }],
     ['sacks', 400.6, 299.6, 0.6],
     ['handcart', 402.8, 297.6, 0.4],
     ['willow', 386.8, 305.4, 0],
@@ -353,6 +351,8 @@ export function yard(s: Site) {
   s.seat('crow1', 'crow', s.at(403.2, 257.4))
   s.seat('crow2', 'crow', s.at(407.4, 261.8))
   s.seat('crow3', 'crow', s.at(471, 219))
+  // 川下に、誰の物でもない馬が立っている。
+  s.seat('kelpie', 'kelpie', { ...s.at(382, 311.8), turn: -0.8 })
   s.seat('dog', 'dog', { ...s.at(405.9, 234.3), turn: 1.2 }, { mood: 'fixed' })
   s.seat('hen1', 'hen', s.at(413.4, 235))
   s.seat('hen2', 'hen', s.at(415.6, 235.4))

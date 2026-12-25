@@ -41,6 +41,7 @@ export function ways(s: Site) {
   )
   s.post('lift', 'act', '巻き上げ機', s.at(1020.6, 498.8), {
     reach: 2,
+    when: '!mineLift',
     data: {
       verb: '巻き上げ機の綱を掛け直す',
       time: 170,
@@ -53,7 +54,21 @@ export function ways(s: Site) {
       sound: 'lift',
       loud: 26,
       say: '昇降機が上がってきた。坑道の底と行き来できる',
-      done: '綱はしっかり掛かっている。',
+    },
+  })
+  // 血で動かすと、材料も道具もいらない。音が坑道の底まで届き、体の変化が進む。
+  s.post('liftBlood', 'act', '巻き上げ機の血の管', s.at(1020.6, 498.8), {
+    reach: 2,
+    when: '!mineLift',
+    data: {
+      verb: '巻き上げ機に神の血を注ぐ',
+      time: 40,
+      need: [['bloodVial', 2]],
+      sets: { mineLift: 1, mineRoar: 1 },
+      vein: 8,
+      sound: 'lift',
+      loud: 64,
+      say: '軸が赤く光り、昇降機が跳ねるように上がってきた。坑口の奥で、何かが目を覚ました',
     },
   })
 }

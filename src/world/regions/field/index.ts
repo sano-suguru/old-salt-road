@@ -4,6 +4,7 @@ import { camp } from './camp.ts'
 import { hill } from './hill.ts'
 import { land } from './land.ts'
 import { belt } from './trench.ts'
+import { later } from './later.ts'
 
 export const field: Region = {
   id: 'field',
@@ -18,5 +19,6 @@ export const field: Region = {
     belt(s)
     hill(s)
     below(s)
+    later(s)
   },
 }

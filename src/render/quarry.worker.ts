@@ -1,7 +1,7 @@
 import { clearance } from '../art/bake.ts'
 import { isRecord } from '../core/keys.ts'
 import { build, floored } from '../world/build.ts'
-import type { Site } from '../world/site.ts'
+import { meets, type Site } from '../world/site.ts'
 import { turf } from '../world/turf.ts'
 
 // 断面の展開と地面の計算を、画面と別のスレッドで行う。
@@ -66,7 +66,7 @@ self.onmessage = async ({ data: ask }: MessageEvent<Ask>) => {
   else if (ask.kind === 'state') {
     if (!world) return
     const flags = new Set(ask.flags)
-    world.on = (w) => (w.startsWith('!') ? !flags.has(w.slice(1)) : flags.has(w))
+    world.on = (w) => meets(w, (k) => flags.has(k))
     world.survey.land.levels = ask.levels
     world.survey.land.refill()
   } else if (ask.kind === 'pack') {

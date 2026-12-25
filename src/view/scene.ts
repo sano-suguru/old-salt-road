@@ -7,6 +7,7 @@ import { type Camera } from '../render/screen.ts'
 import { daylight, heartbeat, skyOf } from '../render/sky.ts'
 import { Scuffs } from '../render/scuffs.ts'
 import { type Shot, type Stage, type Thing } from '../render/stage.ts'
+import { lasts, where } from '../sim/shade.ts'
 import { beam, rays } from '../sim/bosses/eye.ts'
 import { middle } from '../sim/doors.ts'
 import { foeOf } from '../sim/data/foes.ts'
@@ -15,7 +16,7 @@ import { hourOf, rate, stageOf, type Built, type Foe } from '../sim/state.ts'
 import type { Cue, Hearing } from '../sound/cue.ts'
 import { places } from '../world/chart.ts'
 import { dry } from '../world/land.ts'
-import type { Pos } from '../world/site.ts'
+import { namesIn, type Pos } from '../world/site.ts'
 import { Eye, leanOf } from './camera.ts'
 import { Carver } from './carver.ts'
 import { Effects } from './effects.ts'
@@ -24,7 +25,7 @@ import { leaks } from './below.ts'
 import { Figments } from './figments.ts'
 import { builtThings, objects } from './objects.ts'
 import { marks } from './marks.ts'
-import { airs } from './airs.ts'
+import { airs, evening } from './airs.ts'
 import { between, folkSubject, foeSubject, heroSubject, type Was } from './poses.ts'
 import { ranges } from './ranges.ts'
 import { settle, swarmed, veiled } from './swarm.ts'
@@ -71,6 +72,8 @@ export class Scene {
   private flick = new Map<string, number>()
   private gone = 0
   private flags = ''
+  // 置いた物の有無を決める旗の名。
+  private named = new Set<string>()
   private levels = ''
   // 音の側へ渡す、画面だけの音。
   extra: Cue[] = []
@@ -87,6 +90,7 @@ export class Scene {
     this.stage.world(g.site, g.space)
     this.stage.quarry.world(g.site.seed, [])
     this.gone = g.state.gone.length
+    this.named = new Set(g.site.items.flatMap((i) => (i.when ? namesIn(i.when) : [])))
     this.flags = this.switches(g)
     this.stage.quarry.state(g.state.levels, this.flags.split(','))
     this.levels = JSON.stringify(g.state.levels)
@@ -103,7 +107,7 @@ export class Scene {
   }
   private switches(g: Game) {
     return Object.keys(g.state.flags)
-      .filter((k) => !/[/#]/.test(k))
+      .filter((k) => this.named.has(k))
       .toSorted()
       .join()
   }
@@ -146,7 +150,7 @@ export class Scene {
       )
       let floors = false
       for (const it of site.items)
-        if (it.when && turned.has(it.when.replace(/^!/, ''))) {
+        if (it.when && namesIn(it.when).some((k) => turned.has(k))) {
           this.stage.mend(it)
           floors ||= !!it.house
         }
@@ -363,6 +367,23 @@ export class Scene {
     }
     const phantom = this.figments.draw(g, k)
     if (phantom) this.person(phantom, seconds)
+    const stander = state.shade?.kind === 'stand' ? where(g, state.shade) : undefined
+    const stood = g.tick + k - (state.shade?.since ?? 0)
+    if (stander && this.sight.sees(stander))
+      this.person(
+        {
+          id: `shade/${state.shade!.id}`,
+          kind: 'walker',
+          seed: Math.round(stander.x) % 40,
+          x: stander.x,
+          y: stander.y,
+          z: stander.z,
+          facing: Math.atan2(stander.y - h.y, stander.x - h.x),
+          mind: 'idle',
+          fade: Math.min(0.9, stood / 40, (lasts.stand - stood) / 40),
+        },
+        seconds,
+      )
 
     // 物と粒。
     objects(g, this.things, (p) => this.sight.sees(p), k)
@@ -413,7 +434,7 @@ export class Scene {
       strength: local.ash && kind === 'clear' ? 0.5 : strength,
       layer: eye.layer,
       seconds,
-      cast: under ? { ...local.under } : local.cast,
+      cast: under ? { ...local.under } : evening(state, local.cast),
     })
     if (flash) {
       sky.sun = [sky.sun[0] + flash * 1.6, sky.sun[1] + flash * 1.8, sky.sun[2] + flash * 2.4]

@@ -1,3 +1,4 @@
+import { known } from './regions/known.ts'
 import { regions } from './regions/index.ts'
 import { deckHeight, inBox, Site } from './site.ts'
 import { survey } from './survey.ts'
@@ -9,6 +10,7 @@ export function build(seed: number, closed: readonly string[] = []): Site {
     site.region = r.id
     site.look = r.look
     r.lay(site)
+    known(site)
   }
   site.region = ''
   site.look = undefined

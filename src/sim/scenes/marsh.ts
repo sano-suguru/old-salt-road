@@ -207,7 +207,7 @@ scene({
     isNight(g.state) &&
     !g.flag('marshLow') &&
     g.state.folk.mathis.place === 'marsh' &&
-    g.flag('met/mathis') > 0,
+    g.state.folk.mathis.met,
   beats: [
     { at: 0.5, run: (g) => g.say('「……203。204。……205」') },
     {

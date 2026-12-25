@@ -1,5 +1,6 @@
 import { risers } from './foes/index.ts'
 import type { Game } from './game.ts'
+import { firstShake, omenOf } from './omen.ts'
 import { hourOf, hourTicks, isNight, nightOf, rate, type NightKind, type Weather } from './state.ts'
 
 // 時計、鼓動、天気、夜の種類。眠っている間は時間だけを速く進める。
@@ -49,7 +50,7 @@ function beat(g: Game) {
   if (first) {
     state.beat.first = state.tick
     state.flags['beatNight'] = nightOf(state) + 1
-    g.news.push({ kind: 'shake', force: 0.8, long: 45 })
+    g.news.push({ kind: 'shake', force: firstShake[omenOf(state) ?? 'few'], long: 45 })
   } else g.news.push({ kind: 'shake', force: down ? 0.35 : 0.12, long: 14 })
   g.sound('heartbeat', state.hero, 0, {
     vary: first ? 1 : 0.4,
