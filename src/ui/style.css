@@ -142,8 +142,7 @@ button {
   cursor: pointer;
   position: relative;
 }
-button:focus-visible,
-button:hover:not([aria-disabled]) {
+button:focus {
   outline: 0;
   color: #fff4d8;
   background: #3a221c;
@@ -263,13 +262,13 @@ input[type='range']:focus-visible {
 }
 .prompt p {
   position: relative;
-  left: calc(-120 * var(--px));
-  width: calc(240 * var(--px));
-  text-align: center;
+  width: max-content;
+  transform: translateX(-50%);
+  padding: calc(1 * var(--px)) calc(5 * var(--px));
   color: #a89d86;
+  background: #0b0a0c9c;
   white-space: nowrap;
   display: flex;
-  justify-content: center;
 }
 .prompt p.on {
   color: #fff4d8;
@@ -558,8 +557,7 @@ input[type='range']:focus-visible {
   bottom: 0;
 }
 .cell.on,
-.cell:focus-visible,
-.cell:hover {
+.cell:focus {
   box-shadow: inset 0 0 0 calc(1 * var(--px)) var(--ember) !important;
   background: #2b1d1a;
 }
@@ -627,10 +625,8 @@ input[type='range']:focus-visible {
 .panel nav button {
   background: #1d171b;
 }
-.acts button:focus-visible,
-.acts button:hover,
-.panel nav button:focus-visible,
-.panel nav button:hover:not([aria-disabled]) {
+.acts button:focus,
+.panel nav button:focus {
   background: #3a221c;
 }
 .quicks {

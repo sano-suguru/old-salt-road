@@ -100,7 +100,7 @@ export type Seat = Pos & {
   turn: number
   // 昼の暮らし。
   routine?: string
-  path?: readonly { x: number; y: number }[]
+  rounds?: readonly { x: number; y: number }[]
   when?: string
   drops?: readonly string[]
   // 眠る、潜む、死体に紛れるなどの初めの様子。

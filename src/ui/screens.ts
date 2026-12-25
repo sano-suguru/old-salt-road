@@ -18,6 +18,11 @@ export class Screens {
   constructor(layer: HTMLElement) {
     this.layer = layer
     addEventListener('keydown', (e) => this.key(e))
+    // 指した項目を選ぶ。キーで選んだ所とマウスの下が、同時に光らないようにする。
+    layer.addEventListener('pointermove', (e) => {
+      const b = e.target instanceof Element && e.target.closest('button')
+      if (b && b !== document.activeElement) b.focus({ preventScroll: true })
+    })
     layer.addEventListener('click', (e) => {
       const b = e.target instanceof Element && e.target.closest('button')
       if (b && !b.hasAttribute('aria-disabled')) this.onsound('choose')

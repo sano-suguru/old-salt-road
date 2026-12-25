@@ -551,6 +551,7 @@ export class App {
         talkPanel(
           game,
           v,
+          keyName(this.settings.keys.use),
           (c) => play.send(c),
           redraw,
           () => this.screens.pop(),
@@ -604,6 +605,12 @@ export class App {
         }
         if (e.code === keys.use && ['note', 'sign', 'outlook'].includes(name)) {
           this.screens.pop()
+          return true
+        }
+        // 話しかけたキーで、そのまま選んで聞き進める。
+        const now = document.activeElement
+        if (e.code === keys.use && name === 'talk' && now instanceof HTMLButtonElement) {
+          now.click()
           return true
         }
         return false

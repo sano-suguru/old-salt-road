@@ -281,7 +281,7 @@ export function yard(s: Site) {
     gap: 1.1,
     clump: 0.4,
   })
-  grove(s, 'west', 386, 226, 8, ['alder', 'bush', 'ferns', 'nettle', 'tallGrass'], {
+  grove(s, 'west', 386, 226, 8, ['bush', 'ferns', 'nettle', 'tallGrass'], {
     n: 16,
     gap: 0.9,
     clump: 0.4,
@@ -314,6 +314,9 @@ export function yard(s: Site) {
     gap: 0.4,
     clump: 0.7,
   })
+  // 岩の口の前に、誰かが置いた灯り。藪の奥でも入口に気づけるようにする。
+  s.put('candles', 382.4, 220.4, { lit: true })
+  s.put('flowersWhite', 379, 220.6, {})
   s.post('herb1', 'gather', '薬草', s.at(389.5, 224), { data: { gives: ['herb'] } })
   s.post('herb2', 'gather', '薬草', s.at(388, 308.6), { data: { gives: ['herb'] } })
   s.post('well', 'well', '井戸', s.at(431, 238.4), { reach: 2.2 })

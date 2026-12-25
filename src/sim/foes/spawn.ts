@@ -49,6 +49,7 @@ export function settleSeat(g: Game, s: Seat) {
   const f = spawn(g, s.kind, s, {
     seat: s.id,
     ...(s.routine ? { routine: s.routine } : {}),
+    ...(s.rounds ? { rounds: [...s.rounds] } : {}),
     ...(s.look ? { who: s.look } : {}),
   })
   if (s.mood === 'corpse') {
