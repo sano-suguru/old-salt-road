@@ -7,7 +7,7 @@ import { Broken, Old, pack, Shelf, unpack, type Kind, type Slot } from '../save/
 import { Game, type News } from '../sim/game.ts'
 import { isFolk, newState, type ClassId, type State } from '../sim/state.ts'
 import { begin } from '../sim/step.ts'
-import { endingText, succeed, type Ending } from '../sim/story.ts'
+import { endingText, succeed, words, type Ending } from '../sim/story.ts'
 import type { Cue } from '../sound/cue.ts'
 import { Sound } from '../sound/index.ts'
 import { button, el } from '../ui/dom.ts'
@@ -20,7 +20,7 @@ import { endingPanel, plainPanel, type Choice } from '../ui/panels/plain.ts'
 import { outlookPanel } from '../ui/panels/outlook.ts'
 import { restPanel } from '../ui/panels/rest.ts'
 import { storePanel } from '../ui/panels/store.ts'
-import { begin as greet, talkPanel } from '../ui/panels/talk.ts'
+import { talkPanel, type TalkView } from '../ui/panels/talk.ts'
 import { classPanel, titlePanel, worldsPanel } from '../ui/panels/title.ts'
 import { Screens, type Screen } from '../ui/screens.ts'
 import { Carver } from '../view/carver.ts'
@@ -542,8 +542,8 @@ export class App {
       )
     else if (panel === 'talk') {
       if (!isFolk(target)) return
-      const v = greet(game, target)
-      this.panel('talk', (redraw) =>
+      const v: TalkView = { who: target, lines: [], at: 0 }
+      const say = this.panel('talk', (redraw) =>
         talkPanel(
           game,
           v,
@@ -553,6 +553,11 @@ export class App {
           () => this.screens.pop(),
         ),
       )
+      // 世界を止めてから声をかけ、言葉を出す。
+      const topic = game.state.folk[target].met ? 'greet' : 'first'
+      v.lines = [...words(game, target, topic)]
+      play.send({ do: 'talk', who: target, topic })
+      say?.()
     } else if (panel === 'craft') this.openMake()
     else if (panel === 'sleep') {
       const v = { hours: 0 }
@@ -585,7 +590,7 @@ export class App {
   }
   // 閉じるキーと書き直しを備えた画面を開く。
   private panel(name: string, draw: (redraw: () => void) => HTMLElement, key?: string) {
-    if (this.screens.has(name)) return
+    if (this.screens.has(name)) return undefined
     const redraw = () => this.screens.swap(name, draw(redraw))
     this.screens.push({
       name,
@@ -612,6 +617,7 @@ export class App {
         return false
       },
     })
+    return redraw
   }
   private openBag() {
     const { play } = this

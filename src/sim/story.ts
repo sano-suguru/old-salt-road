@@ -301,32 +301,45 @@ function hello(g: Game, who: FolkId): string {
     ],
     mathis: ['川の音が、低くなった。', '今朝は、207だった。', '網に、髪ばかり掛かる。'],
   }
-  if (!state.flags[`cls/${who}/${h.cls}`]) {
-    state.flags[`cls/${who}/${h.cls}`] = 1
-    return cls[h.cls][who]
-  }
+  if (!state.flags[`cls/${who}/${h.cls}`]) return cls[h.cls][who]
   return idle[who][(dayOf(state) + n + who.length) % 3]!
 }
-export function tell(g: Game, who: FolkId, id: string): readonly string[] {
-  const { state } = g,
-    f = state.folk[who],
-    h = state.hero
+// 話す言葉。まだ何も変えない。
+export function words(g: Game, who: FolkId, id: string): readonly string[] {
+  const { state } = g
+  if (id === 'greet') return greeting(g, who)
   if (id === 'first') {
-    const t = topics.find((o) => o.who === who && o.first)!
-    if (!f.met) {
-      f.met = true
-      apply(g, who, t)
-    }
-    const hour = hourOf(state)
+    const t = topics.find((o) => o.who === who && o.first)!,
+      hour = hourOf(state)
     return t.day && hour > 5.6 && hour < 15 ? [t.day, ...t.lines.slice(1)] : t.lines
   }
   const t = topicsFor(g, who).find((o) => o.id === id)
-  if (!t) return []
-  for (const [item, n] of t.needs ?? [])
-    if (count(h.bag, item) < n) return [`（${itemOf(item).name}が足りない）`]
+  const short = t?.needs?.find(([item, n]) => count(state.hero.bag, item) < n)
+  return short ? [`（${itemOf(short[0]).name}が足りない）`] : (t?.lines ?? [])
+}
+// 話した事で変わる物を、確定させる。
+export function tell(g: Game, who: FolkId, id: string) {
+  const { state } = g,
+    f = state.folk[who],
+    h = state.hero
+  if (id === 'greet') {
+    state.flags[`cls/${who}/${h.cls}`] = 1
+    return
+  }
+  if (id === 'first') {
+    if (f.met) return
+    f.met = true
+    apply(
+      g,
+      who,
+      topics.find((o) => o.who === who && o.first)!,
+    )
+    return
+  }
+  const t = topicsFor(g, who).find((o) => o.id === id)
+  if (!t || t.needs?.some(([item, n]) => count(h.bag, item) < n)) return
   for (const [item, n] of t.needs ?? []) take(h.bag, item, n)
   apply(g, who, t)
-  return t.lines
 }
 function apply(g: Game, who: FolkId, t: Topic) {
   const { state } = g,
