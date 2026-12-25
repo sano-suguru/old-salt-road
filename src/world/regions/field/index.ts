@@ -9,7 +9,8 @@ export const field: Region = {
   id: 'field',
   name: '赤旗の古戦場',
   look: 'field',
-  reach: 95,
+  // 野営地から丘の裏の出口までを、一つの地域とみなす。
+  reach: 188,
   ground: () => land,
   caves: () => [ossuary],
   lay(s) {

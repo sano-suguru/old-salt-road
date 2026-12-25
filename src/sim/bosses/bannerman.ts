@@ -162,7 +162,9 @@ deeds['plant'] = (g, f) => {
   if (g.flag('mastNotch')) topple(g)
 }
 during['plant'] = (g, f) => {
-  const a = f.act!
+  // 杭が折れた時は、同じ tick のうちに動作が消えている。
+  const a = f.act
+  if (!a) return
   if (f.form['calm']) {
     // 休んでいる間に気づくと、旗を抜いて向き直る。
     if (f.aware >= 1) a.t = a.beat[0] + a.beat[1]

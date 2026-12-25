@@ -142,9 +142,9 @@ export function below(s: Site) {
     const at = (x: number, y: number, turn: number) => ({ ...s.at(x, y), turn })
     // 前の列は鎧、後ろの列は鎧のない兵。間に、人ひとり分の通りがある。
     for (const [i, x] of [551.6, 554.4, 557.6, 560.6].entries()) {
-      s.seat(`file${i}`, 'armored', at(x, 794, -quarter), { mood: 'asleep' })
+      s.seat(`file${i}`, 'armored', at(x, 794, -quarter), { mood: 'fixed' })
       s.seat(`rear${i}`, i === 2 ? 'runner' : 'walker', at(x + 0.4, 798.8, -quarter), {
-        mood: 'asleep',
+        mood: 'fixed',
       })
     }
     s.seat('gnaw', 'walker', at(536.6, 788.6, 1), { routine: 'eat' })

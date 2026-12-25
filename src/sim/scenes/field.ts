@@ -22,7 +22,10 @@ runner((g) => {
   for (const f of g.active) {
     if (f.form['sham']) sham(g, f)
     else if (f.dead !== undefined) continue
-    else if (f.form['march']) march(g, f)
+    else if (rests(f)) {
+      f.form['doze'] ??= 1
+      doze(g, f)
+    } else if (f.form['march']) march(g, f)
     else if (own(f, 'clerk') && f.mind === 'work' && every(g, f, 110))
       // 上の階の役人は、まだ硬貨を数えている。戸口からでも居ると分かる。
       g.sound('coins', f, 0, { far: 14, vary: 0.3 })
@@ -44,19 +47,40 @@ function sham(g: Game, f: Foe) {
   const t = (g.tick + f.seed) % 168
   if (t < 12) f.facing += t % 2 ? 0.035 : -0.035
 }
-// 納骨所の隊。一人が気づくと、少し遅れて隊の全員が目を覚ます。
+// 眠っている兵。姿では気づかず、足音だけを聞いている。起きる前に、一度鎧が鳴る。
+function doze(g: Game, f: Foe) {
+  const deep = f.form['doze']!
+  f.mind = 'rest'
+  // 音に気づいた分だけ、眠りが浅くなる。
+  const stir = Math.max(0, deep - 1 + Math.max(0, f.aware - 0.12) - 0.003)
+  const hit = f.hurt >= g.tick - 1 || f.stagger > 0
+  if (stir > 0.12 && deep - 1 <= 0.12) g.sound('mail', f, 0, { who: f.kind, far: 14 })
+  if (stir < 0.42 && !hit) {
+    f.form['doze'] = 1 + stir
+    f.aware = 0
+    return
+  }
+  rouse(g, f)
+}
+function rouse(g: Game, f: Foe) {
+  const { layer, x, y, z } = g.state.hero
+  delete f.form['doze']
+  delete f.form['fixed']
+  f.seen = { layer, x, y, z, t: g.tick }
+  f.aware = 0.7
+  f.mind = 'wary'
+  f.since = g.tick
+  g.sound('moan', f, 9, { who: f.kind, by: f.id })
+}
+const rests = (f: Foe) => f.form['fixed'] && (own(f, 'file') || own(f, 'rear') || own(f, 'sleeper'))
+// 納骨所の隊。一人が主人公を見つけると、少し遅れて全員が目を覚ます。
 function file(g: Game) {
   if (!g.state.hero.layer || g.tick % 10) return
-  const all = g.active.filter((f) => (own(f, 'file') || own(f, 'rear')) && f.dead === undefined),
-    up = all.find((f) => f.mind === 'chase' && f.seen)
-  if (!up) return
+  const all = g.active.filter((f) => (own(f, 'file') || own(f, 'rear')) && f.dead === undefined)
+  if (!all.some((f) => f.mind === 'chase')) return
   if (g.once('fileUp')) for (const f of all) g.sound('mail', f, 0, { who: f.kind, far: 20 })
-  for (const f of all)
-    if (f.mind === 'rest' && every(g, f, 3) && dist(f, up) < 9) {
-      f.mind = 'wary'
-      f.aware = 0.7
-      f.seen = { ...up.seen! }
-    }
+  const next = all.find((f) => f.form['doze'])
+  if (next) rouse(g, next)
 }
 // 楔を打つ音は、丘の下で倒れている兵にも届く。
 function ring(g: Game) {
@@ -92,11 +116,12 @@ const route = [
   { x: 518, y: 711 },
   { x: 510, y: 690 },
   { x: 506, y: 668 },
-  { x: 502, y: 647 },
+  { x: 502, y: 645 },
 ]
 function march(g: Game, f: Foe) {
   if (f.mind === 'chase' || f.mind === 'notice') {
     delete f.form['march']
+    delete f.form['pace']
     return
   }
   if (f.mind === 'wary') return
@@ -106,13 +131,21 @@ function march(g: Game, f: Foe) {
   if (!p) {
     // 着いた者から、その場に倒れる。明日もまた同じことをする。
     delete f.form['march']
+    delete f.form['pace']
     f.dead = g.tick
     f.fell = f.facing
     f.hp = 0
     g.sound('fall', f, 0, { by: '', stuff: 'flesh', far: 20 })
     return
   }
-  const to = { layer: 0, x: p.x + side, y: p.y, z: g.space.ground(0, p.x + side, p.y) }
+  // 最後は列を保って止まる。
+  const back = leg === route.length - 1 ? Math.floor((f.form['march']! - 1) / 2) * 1.9 : 0
+  const to = {
+    layer: 0,
+    x: p.x + side,
+    y: p.y + back,
+    z: g.space.ground(0, p.x + side, p.y + back),
+  }
   if (dist(f, to) < 2.4) {
     f.form['leg'] = leg + 1
     return
@@ -154,7 +187,7 @@ scene({
             g,
             i < 2 || i > 9 ? 'armored' : 'walker',
             { layer: 0, x, y, z: g.space.ground(0, x, y), turn: -1.8 },
-            { mind: 'wander', form: { march: i + 1 } },
+            { mind: 'wander', form: { march: i + 1, pace: 1.7 } },
           )
         }
       },

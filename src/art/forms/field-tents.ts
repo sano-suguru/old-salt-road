@@ -228,7 +228,7 @@ export const tentA: Part = {
     wood(-1.72, 1.75, 1.2, 0.14, 1.6),
     wood(1.22, 1.75, 2.18, 0.14, 1.6),
   ],
-  rooms: [{ name: '兵の天幕', x: 0, y: 0, w: 4.5, d: 3.4, z: 0, tall: 2.6 }],
+  rooms: [{ name: '兵の天幕', x: 0, y: 0, w: 4.5, d: 3.4, z: 0, tall: 1.95 }],
   gaps: [],
   nooks: [
     { x: -1.6, y: -1.1, z: 0, turn: 0, room: '兵の天幕' },
@@ -335,7 +335,7 @@ export const tentB: Part = (() => {
           stuff: 'soft' as const,
         })),
     ],
-    rooms: [{ name: '傾いた天幕', x: 0, y: 0, w: 3.6, d: 3.6, z: 0, tall: 2.9 }],
+    rooms: [{ name: '傾いた天幕', x: 0, y: 0, w: 3.6, d: 3.6, z: 0, tall: 1.95 }],
     nooks: [
       { x: -1.4, y: -0.6, z: 0, turn: 0.4, room: '傾いた天幕' },
       { x: 0.2, y: -1.5, z: 0, turn: Math.PI / 2, room: '傾いた天幕' },
@@ -450,8 +450,8 @@ export const tentCommander: Part = {
     { x: 1.7, y: 0, w: 0.18, d: 0.18, z0: 0, z1: 4, stuff: 'wood', look: false },
   ],
   rooms: [
-    { name: '軍議の間', x: -1.35, y: 0, w: 4.5, d: 4.7, z: 0, tall: 3 },
-    { name: '将の寝所', x: 2.3, y: 0, w: 2.6, d: 4.7, z: 0, tall: 3 },
+    { name: '軍議の間', x: -1.35, y: 0, w: 4.5, d: 4.7, z: 0, tall: 2.3 },
+    { name: '将の寝所', x: 2.3, y: 0, w: 2.6, d: 4.7, z: 0, tall: 2.3 },
   ],
   nooks: [
     { x: -2.7, y: 0.4, z: 0, turn: 0, room: '軍議の間', use: 'middle' },

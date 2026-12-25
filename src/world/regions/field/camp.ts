@@ -22,6 +22,7 @@ function toll(s: Site) {
       ['chest', { called: '通行料の箱', fixed: ['coin*18', 'ring'], lock: 'keyBrass' }],
       ['stool', {}],
       ['shelf', { called: '帳面の棚' }],
+      ['sconce', { lit: true }],
     ],
     留置き部屋: ['stool', ['stainB', {}]],
     控えの間: [['weaponRack', { called: '門番の武器掛け', fixed: ['bolt*6'] }]],
@@ -30,6 +31,7 @@ function toll(s: Site) {
       ['wardrobe', { called: '役人の衣装棚', fixed: ['cloth*2', 'bandage'] }],
       ['table', { middle: true, called: '食べかけの卓', top: ['candle', 'cheese'] }],
       ['stainD', {}],
+      ['sconce', { lit: true }],
     ],
   })
   const [cell, , , upper] = h.rooms
@@ -136,7 +138,7 @@ function tents(s: Site) {
     ],
   })
   // 詰所。戸口の先が、そのまま連絡壕になる。
-  const post = s.house('dugout', '詰所', 484.6, 662.4, { turn: 0, up: -0.25, lit: true })
+  const post = s.house('dugout', '詰所', 484.6, 662.4, { turn: 0, lit: true })
   furnish(s, 'dugout', post, {
     詰所: [
       ['stove', {}],
@@ -145,6 +147,7 @@ function tents(s: Site) {
         { middle: true, called: '兵の卓', top: ['candle', 'breadMoldy', 'pots'], lit: true },
       ],
       ['stool', {}],
+      ['lanternHook', { lit: true }],
     ],
     弾薬置き場: [
       ['crate', { called: '火の壺の箱', fixed: ['firepot*2', 'cloth'] }],
@@ -259,7 +262,7 @@ function folk(s: Site) {
   s.seat('mourner', 'walker', at(456, 656.8, -quarter), { routine: 'pray' })
   s.seat('gate1', 'armored', at(492.6, 610.2, -1.6), { routine: 'stand' })
   s.seat('guard', 'armored', at(466, 627.4, 0), { routine: 'stand' })
-  s.seat('sleeper', 'runner', at(485, 619.4, 1), { mood: 'asleep' })
+  s.seat('sleeper', 'runner', at(485, 619.4, 1), { mood: 'fixed' })
   s.seat('flies1', 'flies', s.at(465.4, 655.4))
   s.seat('crow1', 'crow', s.at(463, 657))
   s.seat('crow2', 'crow', s.at(453, 650.6))

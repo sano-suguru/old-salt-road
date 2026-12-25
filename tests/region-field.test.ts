@@ -1,0 +1,312 @@
+import { beforeAll, describe, expect, it } from 'vitest'
+import { dist } from '../src/core/math.ts'
+import { furl } from '../src/sim/bosses/bannerman.ts'
+import { foeOf } from '../src/sim/data/foes.ts'
+import type { Game } from '../src/sim/game.ts'
+import type { Foe } from '../src/sim/state.ts'
+import { ignite } from '../src/sim/strike.ts'
+import { mast, stake, trenches } from '../src/world/regions/field/land.ts'
+import { arena, carry, hunting, put, reload, run, use, village } from './sim-arena.ts'
+import { unreached } from './world-walk.ts'
+
+// 赤旗の古戦場と花の丘。旗持ちの対処法、倒さずに楔を打つ道、静かな場所の約束を確かめる。
+const alive = (f: Foe) => f.dead === undefined
+const led = (g: Game) => g.state.foes.filter((f) => f.form['led'] && alive(f))
+const body = (g: Game, x: number, y: number, o: Partial<Foe> = {}) =>
+  put(g, 'walker', x, y, { dead: g.tick - 900, hp: 0, ...o })
+// 楔や杭のある、本物の古戦場。ほかの敵は、必要な時だけ置く。
+function field(x: number, y: number, o: { seats?: boolean; time?: number } = {}) {
+  const g = village()
+  for (const s of g.site.seats) if (!o.seats) g.state.spent[s.id] = 1
+  Object.assign(g.state.hero, { layer: 0, x, y, z: g.space.ground(0, x, y) })
+  g.state.time = o.time ?? 36
+  g.state.night.day = 99
+  g.state.beat.next = 1e6
+  g.state.region = 'field'
+  // 点呼の行軍は、専用の試験で確かめる。
+  g.state.flags['scene/muster'] = -1
+  return g
+}
+const boss = (g: Game, x: number, y: number, o: Partial<Foe> = {}) =>
+  put(g, 'bannerman', x - g.state.hero.x, y - g.state.hero.y, o)
+const layerOf = (g: Game, id: string) => g.site.survey.caves.findIndex((c) => c.plan.id === id) + 1
+
+describe('旗持ち', () => {
+  it('旗を振ると倒れた兵が起きる。釘を打たれた者と焼かれた者は起きない', () => {
+    const g = arena()
+    const free = [body(g, 5, 4), body(g, 6, -4)],
+      held = [body(g, 7, 3, { still: 'nailed' }), body(g, 7, -3, { still: 'burnt' })]
+    put(g, 'bannerman', 9, 0, hunting(g))
+    run(g, 200, {}, () => free.every(alive))
+    expect(free.every(alive)).toBe(true)
+    expect(held.some(alive)).toBe(false)
+  })
+  it('率いる数には上限があり、旗を振り続けても増え続けない', () => {
+    const g = arena()
+    for (let i = 0; i < 16; i++) body(g, 6 + (i % 4), i - 8)
+    put(g, 'bannerman', 14, 0, hunting(g))
+    let most = 0
+    run(g, 1500, {}, () => {
+      g.state.hero.hp = 100
+      g.state.hero.wounds = []
+      most = Math.max(most, led(g).length)
+      return false
+    })
+    expect(most).toBeGreaterThan(2)
+    expect(most).toBeLessThanOrEqual(5)
+  })
+  it('旗が燃え尽きると、起きた兵がまとめて倒れ、二度と起こせない', () => {
+    const g = field(541, 660)
+    const men = [body(g, 6, 3), body(g, 6, -3)]
+    const f = boss(g, 551, 660, hunting(g))
+    run(g, 240, {}, () => men.every((m) => alive(m) && m.rise === undefined))
+    expect(led(g)).toHaveLength(2)
+    // 一度の火では、旗を振って消される。
+    ignite(g, f, 900)
+    run(g, 160, {}, () => !f.burning)
+    expect(f.form['flag']).toBe(1)
+    expect(f.form['burn']).toBeGreaterThan(0.3)
+    for (let i = 0; i < 4 && f.form['flag']; i++) {
+      ignite(g, f, 900)
+      run(g, 200, {}, () => !f.burning || !f.form['flag'])
+    }
+    expect(f.form['flag']).toBe(0)
+    expect(f.form['phase']).toBe(2)
+    expect(alive(f)).toBe(true)
+    expect(led(g)).toEqual([])
+    run(g, 900, {}, () => {
+      g.state.hero.hp = 100
+      return false
+    })
+    expect(men.some(alive)).toBe(false)
+  })
+  it('誰にも気づいていない間は、杭まで歩いて旗を立て、しばらく休む', () => {
+    const g = field(537, 766)
+    const f = boss(g, 549, 738)
+    f.form['round'] = 5
+    run(g, 1500, { crouch: true }, () => f.act?.name === 'plant')
+    expect(f.act?.name).toBe('plant')
+    expect(dist(f, mast)).toBeLessThan(3.5)
+    run(g, 1400, { crouch: true }, () => !f.act)
+    expect(f.act).toBeUndefined()
+    expect(f.form['flag']).toBe(1)
+  })
+  it('杭に切り込みを入れておくと、旗を立てた時に折れて旗を失う', () => {
+    const g = field(mast.x - 0.6, mast.y + 1.4)
+    carry(g, 'hatchet')
+    use(g, 'deed', 'act/field/mast')
+    expect(g.flag('mastNotch')).toBe(1)
+    expect(g.flag('mastDown')).toBe(0)
+    Object.assign(g.state.hero, { x: 549, y: 762, z: g.space.ground(0, 549, 762) })
+    const f = boss(g, 545, 748, hunting(g))
+    f.hp = foeOf('bannerman').hp * 0.5
+    const log = run(g, 1500, {}, () => {
+      g.state.hero.hp = 100
+      g.state.hero.wounds = []
+      return g.flag('mastDown') > 0
+    })
+    expect(g.flag('mastDown')).toBe(1)
+    expect(f.form['flag']).toBe(0)
+    expect(f.stagger).toBeGreaterThan(60)
+    expect(log.said.join()).toContain('旗')
+  })
+  it('倒すと、起きていた兵も倒れる', () => {
+    const g = field(541, 660)
+    const m = body(g, 6, 3)
+    const f = boss(g, 551, 660, hunting(g))
+    run(g, 240, {}, () => alive(m) && m.rise === undefined)
+    f.hp = 0
+    f.dead = g.tick
+    run(g, 5)
+    expect(led(g)).toEqual([])
+    expect(alive(m)).toBe(false)
+  })
+  it('戦いの途中で保存しても、旗と杭と率いる兵がそのまま戻る', () => {
+    const g = field(541, 660)
+    body(g, 6, 3)
+    const f = boss(g, 551, 660, hunting(g))
+    run(g, 240, {}, () => led(g).length > 0)
+    f.form['burn'] = 0.4
+    g.set('mastNotch', 1)
+    const next = reload(g),
+      old = next.state.foes.find((o) => o.id === f.id)!
+    expect(old.form).toEqual(f.form)
+    expect(led(next)).toHaveLength(1)
+    expect(next.flag('mastNotch')).toBe(1)
+    furl(next, old, '')
+    expect(led(next)).toEqual([])
+  })
+})
+
+describe('旗持ちを倒さずに楔を打つ', () => {
+  it('溝に伏せていれば、巡回する旗持ちからほとんど見えない', () => {
+    const g = village()
+    const eyes = [
+      [541, 744],
+      [531, 733],
+      [524, 712],
+      [549, 735],
+    ].map(([x, y]) => ({ x: x!, y: y!, z: g.space.ground(0, x!, y!) + 2.3 }))
+    let seen = 0,
+      all = 0
+    for (const path of [trenches.camp, trenches.middle, trenches.hill])
+      for (let i = 0; i < path.length - 1; i++)
+        for (let k = 0; k < 4; k++) {
+          const a = path[i]!,
+            b = path[i + 1]!,
+            x = a.x + ((b.x - a.x) * k) / 4,
+            y = a.y + ((b.y - a.y) * k) / 4,
+            z = g.space.ground(0, x, y) + 0.7
+          all++
+          // 近くまで来れば、溝の中も覗ける。
+          if (
+            eyes.some(
+              (e) => Math.hypot(e.x - x, e.y - y) > 7 && g.space.ray(0, e, { x, y, z }) > 0.96,
+            )
+          )
+            seen++
+        }
+    expect(seen / all).toBeLessThan(0.25)
+  })
+  it('納骨所を抜けると、丘の裏へ出て楔に届く。旗持ちが生きていても打ち込める', () => {
+    const g = field(537, 766)
+    const f = boss(g, 549, 740)
+    f.form['round'] = 5
+    run(g, 1200, { crouch: true }, () => f.act?.name === 'plant')
+    expect(f.act?.name).toBe('plant')
+    const h = g.state.hero
+    Object.assign(h, { x: 535.6, y: 771, z: g.space.stand(0, 535.6, 771, 9) })
+    use(g, 'pass', 'pass/field/crypt', 'a')
+    run(g, 60)
+    expect(h.layer).toBe(layerOf(g, 'field-ossuary'))
+    Object.assign(h, { x: 575, y: 815, z: g.space.ground(h.layer, 575, 815) })
+    use(g, 'pass', 'pass/field/back', 'b')
+    run(g, 60)
+    expect(h.layer).toBe(0)
+    expect(dist(h, stake)).toBeLessThan(26)
+    Object.assign(h, { x: 583, y: 802.6, z: g.space.ground(0, 583, 802.6) })
+    for (let i = 0; i < 5; i++) use(g, 'drive', 'stake/field/hill')
+    expect(g.state.stakes).toContain('field')
+    expect(alive(f)).toBe(true)
+    expect(h.dead).toBeUndefined()
+  })
+  it('楔を打つ音で、紛れていた死者が丘へ集まる', () => {
+    const g = field(583, 802.6)
+    const far = put(g, 'walker', -20, -40, {
+      dead: g.tick - 9999,
+      form: { sham: 1 },
+      seat: 'foe/field/sham7',
+    })
+    use(g, 'drive', 'stake/field/hill')
+    expect(alive(far)).toBe(false)
+    use(g, 'drive', 'stake/field/hill')
+    run(g, 5)
+    expect(alive(far)).toBe(true)
+  })
+})
+
+describe('古戦場の出来事', () => {
+  it('蝿のたかる遺体は起きず、紛れた者は近づくと息が聞こえる', () => {
+    const g = field(531.8, 712.6, { seats: true })
+    run(g, 40)
+    const real = g.state.foes.find((f) => f.seat === 'foe/field/dead3')!,
+      sham = g.state.foes.find((f) => f.seat === 'foe/field/sham2')!
+    expect(real.form['sham']).toBeUndefined()
+    expect(sham.form['sham']).toBeGreaterThan(0)
+    // 本物の遺体のそばには、必ず蝿がいる。紛れた者からは離れている。
+    const near = (id: string) => {
+      const p = g.site.seats.find((s) => s.id === id)!
+      return Math.min(
+        ...g.site.seats
+          .filter((s) => s.kind === 'flies')
+          .map((s) => Math.hypot(s.x - p.x, s.y - p.y)),
+      )
+    }
+    expect(near('foe/field/dead3')).toBeLessThan(2)
+    expect(near('foe/field/sham2')).toBeGreaterThan(2)
+    const log = run(g, 90, { crouch: true })
+    expect(log.cues.some((c) => c.name === 'breath' && c.who === 'walker')).toBe(true)
+  })
+  it('点呼の行軍は、溝に伏せていれば通り過ぎ、野営地で倒れる', () => {
+    const g = field(498, 710)
+    delete g.state.flags['scene/muster']
+    const men = () => g.state.foes.filter((f) => f.form['march'] || f.form['leg'] !== undefined)
+    let most = 0
+    run(g, 30 * 240, { crouch: true }, () => {
+      most = Math.max(most, men().filter(alive).length)
+      return most > 0 && men().length === 12 && !men().some((f) => f.form['march'])
+    })
+    expect(most).toBe(12)
+    expect(g.state.hero.hp).toBe(100)
+    expect(men().some(alive)).toBe(false)
+  })
+  const inside = (x: number, y: number) => {
+    const g = field(545, 771, { seats: true })
+    const layer = layerOf(g, 'field-ossuary')
+    Object.assign(g.state.hero, { layer, x, y, z: g.space.ground(layer, x, y) })
+    run(g, 20, { crouch: true })
+    return g
+  }
+  const file = (g: Game) => g.state.foes.filter((f) => /\/(file|rear)\d/.test(f.seat ?? ''))
+  it('納骨所の隊は、灰の上をしゃがんで通れば起きず、走れば起きる', () => {
+    const quiet = inside(548.6, 796.4)
+    expect(file(quiet)).toHaveLength(8)
+    run(quiet, 600, { crouch: true, mx: 1 }, (g) => g.state.hero.x > 563)
+    expect(quiet.state.hero.x).toBeGreaterThan(563)
+    expect(file(quiet).every((f) => f.mind === 'rest')).toBe(true)
+    const loud = inside(548.6, 796.4)
+    run(loud, 60, { run: true, mx: 1 })
+    expect(file(loud).some((f) => f.mind !== 'rest')).toBe(true)
+  })
+  it('納骨所の隊は、一人が気づくと残りも目を覚ます', () => {
+    const g = inside(548.6, 796.4)
+    run(g, 20, { crouch: true })
+    expect(file(g).every((f) => f.mind === 'rest')).toBe(true)
+    Object.assign(file(g)[0]!, { ...hunting(g), form: {} })
+    run(g, 200, {}, () => file(g).every((f) => f.mind !== 'rest'))
+    expect(file(g).some((f) => f.mind === 'rest')).toBe(false)
+  })
+})
+
+describe('歩いて行ける所', () => {
+  let g: Game
+  beforeAll(() => {
+    g = village()
+  })
+  it('楔を打ち、杭を倒した後も、すべての場所へ行ける', () => {
+    expect(unreached(g.site, ['stake/field', 'mastDown'], 'field')).toEqual([])
+  })
+  it('花の丘には、襲ってくる者を置かない', () => {
+    const calm = new Set(['stag', 'hare', 'hen'])
+    const here = g.site.seats.filter(
+      (s) => s.id.startsWith('foe/flower/') || (s.x > 1105 && s.x < 1190 && s.y > 785 && s.y < 860),
+    )
+    expect(here.length).toBeGreaterThan(4)
+    expect(here.filter((s) => !calm.has(s.kind))).toEqual([])
+    expect(here.some((s) => s.layer > 0)).toBe(false)
+  })
+})
+
+describe('花の丘', () => {
+  it('隙間の奥では、音と揺れだけが起き、傷つかずに裏へ抜けられる', () => {
+    const g = field(1130, 812)
+    g.state.region = 'flower'
+    const h = g.state.hero
+    Object.assign(h, { x: 1130, y: 807.4, z: g.space.stand(0, 1130, 807.4, 15) })
+    use(g, 'pass', 'pass/flower/cleft', 'a')
+    run(g, 60)
+    const layer = layerOf(g, 'flower-cleft')
+    expect(h.layer).toBe(layer)
+    Object.assign(h, { x: 1112, y: 787.4, z: g.space.ground(layer, 1112, 787.4) })
+    const log = run(g, 330)
+    expect(log.cues.some((c) => c.name === 'fingers')).toBe(true)
+    expect(log.news.some((n) => n.kind === 'shake')).toBe(true)
+    expect(log.said.join()).toContain('握り直した')
+    expect(h.hp).toBe(100)
+    expect(g.active.filter((f) => f.layer === layer)).toEqual([])
+    Object.assign(h, { x: 1104.4, y: 801.2, z: g.space.ground(layer, 1104.4, 801.2) })
+    use(g, 'pass', 'pass/flower/gap', 'b')
+    run(g, 60)
+    expect(h.layer).toBe(0)
+  })
+})
