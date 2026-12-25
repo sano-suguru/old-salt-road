@@ -309,7 +309,7 @@ export class Furnisher {
     const inner = (x: number, y: number) =>
       Math.abs(x - room.x) < room.w / 2 + 0.3 && Math.abs(y - room.y) < room.d / 2 + 0.3
     let bad = 0
-    for (const g of part.gaps ?? [])
+    for (const g of [...(part.gaps ?? []), ...(part.ways ?? [])])
       if (g.kind !== 'window' && Math.abs(g.z - base) < 0.6 && inner(g.x, g.y))
         if (!near({ x: g.x, y: g.y, w: 0.3, d: 0.3 }, 0.5)) bad++
     for (const c of part.climbs ?? [])
@@ -329,7 +329,7 @@ export class Furnisher {
       return false
     for (const t of this.taken) if (Math.abs(t.z - base) < 1 && !apart(t, b, gap)) return false
     const part = partOf(this.house.item.part)
-    for (const g of part.gaps ?? []) {
+    for (const g of [...(part.gaps ?? []), ...(part.ways ?? [])]) {
       if (g.kind === 'window' || Math.abs(g.z - base) > 0.6) continue
       const along = Math.abs(Math.sin(g.turn)) > 0.5
       const way = {

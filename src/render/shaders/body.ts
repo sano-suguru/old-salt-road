@@ -101,6 +101,15 @@ uniform float mild;
 layout(location=0) out vec4 surface;
 layout(location=1) out vec4 facing;
 float grain(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}
+float smear(vec3 p){
+ vec3 i=floor(p),f=p-i;
+ f=f*f*(3.-2.*f);
+ vec4 a=vec4(grain(i),grain(i+vec3(1,0,0)),grain(i+vec3(0,1,0)),grain(i+vec3(1,1,0)));
+ vec4 b=vec4(grain(i+vec3(0,0,1)),grain(i+vec3(1,0,1)),grain(i+vec3(0,1,1)),grain(i+vec3(1,1,1)));
+ vec4 c=mix(a,b,f.z);
+ vec2 d=mix(c.xz,c.yw,f.x);
+ return mix(d.x,d.y,f.y);
+}
 void main(){
  if(faded())discard;
  ivec3 cell;vec3 hit,entered;vec4 ink;
@@ -120,10 +129,16 @@ void main(){
   c*=1.6*vec3(dye>>16,(dye>>8)&255u,dye&255u)/255.;
  }
  float gloss=bake.a;
- // 返り血は塊で付き、足元の泥は低いほど厚い。
- vec3 grid=floor(vec3(cell)*.34)+condition.w;
- float stain=grain(grid)*.65+grain(vec3(cell)+condition.w)*.35;
- if(stain<condition.x*mild){c=mix(c,vec3(.19,.025,.02),.86);gloss=max(gloss,.75);}
+ // 返り血は大きな塊で付き、縁から下へ細く垂れる。1点ずつ散らすと、服と肌の形が読めなくなる。
+ if(condition.x*mild>0.){
+  vec3 at=vec3(cell)+condition.w*17.;
+  float pool=smear(at*vec3(.13,.13,.1)),drip=smear(at*vec3(.42,.42,.045));
+  float dry=mix(.2,.62,min(1.,condition.x*mild*1.7))-(pool*.72+drip*.28);
+  if(dry>0.){
+   c=mix(c,mix(vec3(.2,.03,.025),vec3(.12,.014,.014),smoothstep(0.,.12,dry)),.86);
+   gloss=max(gloss,.75);
+  }
+ }
  c*=1.-.38*condition.y;
  gloss=max(gloss,.5*condition.y);
  c=mix(c,vec3(.8,.72,.6),condition.z*.4);

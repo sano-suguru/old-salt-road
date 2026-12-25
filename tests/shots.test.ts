@@ -151,7 +151,7 @@ describe('飛び道具', () => {
         let pot
         for (let i = 0; i < 90 && !pot; i++) pot = run(g, 1).cues.find((c) => c.name === 'pot')
         expect(pot, String(house.id)).toBeDefined()
-        expect(pot!.z, `${house.name}の${low.name}`).toBeLessThan(up.z)
+        expect(pot?.z, `${house.name}の${low.name}`).toBeLessThan(up.z)
       }
     expect(tried).toBeGreaterThan(0)
   })

@@ -605,6 +605,7 @@ export function joined(list: readonly Placed[], add: readonly Form[] = []): Part
     ),
     rooms: all(({ part }, at) => (part.rooms ?? []).map((v) => sized(v, at))),
     gaps: all(({ part, turn }, at) => (part.gaps ?? []).map((v) => spun(v, at, turn))),
+    ways: all(({ part, turn }, at) => (part.ways ?? []).map((v) => spun(v, at, turn))),
     nooks: all(({ part, turn }, at) => (part.nooks ?? []).map((v) => spun(v, at, turn))),
     climbs: all(({ part, turn }, at) => (part.climbs ?? []).map((v) => spun(v, at, turn))),
     glows: all(({ part }, at) => (part.glows ?? []).map((v) => Object.assign({}, v, at(v.x, v.y)))),

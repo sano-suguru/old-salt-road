@@ -50,9 +50,9 @@ export function unreached(site: Site, flags: readonly string[], region?: string)
       }
     return { ...pick, layer: 0, z: space.ground(0, pick.x, pick.y) }
   }
-  // 着けなかった時の残りの距離。着けたら undefined。
+  // 着けなかった時の残りの距離。着けたら 0。
   const left = (start: Pos, a: Aim, most: number) => {
-    if (far(start, a) < 1.5 && space.touch(start, a)) return
+    if (far(start, a) < 1.5 && space.touch(start, a)) return 0
     const end = router
       .find(start, a, {
         r: 0.28,
@@ -66,20 +66,19 @@ export function unreached(site: Site, flags: readonly string[], region?: string)
       })
       ?.at(-1)
     const d = end ? Math.hypot(end.x - a.x, end.y - a.y) : 99
-    if (d > Math.max(1.5, a.near ?? 0) || Math.abs(end!.z - a.z) > 1.4) return d
+    if (d > Math.max(1.5, a.near ?? 0) || Math.abs(end!.z - a.z) > 1.4) return Math.max(d, 0.1)
     been.push({ layer: a.layer, x: end!.x, y: end!.y, z: end!.z })
-    return
+    return 0
   }
   const lost: string[] = []
   for (const a of aims) {
     const near = been
         .filter((p) => p.layer === a.layer && far(p, a) < 30)
-        .sort((p, q) => far(p, a) - far(q, a))[0],
+        .toSorted((p, q) => far(p, a) - far(q, a))[0],
       first = a.layer ? been.find((p) => p.layer === a.layer) : road(a)
-    if (near && left(near, a, 6000) === undefined) continue
+    if (near && !left(near, a, 6000)) continue
     const d = first ? left(first, a, 60000) : 99
-    if (d !== undefined)
-      lost.push(`${a.id} (${a.x.toFixed(1)}, ${a.y.toFixed(1)}) 残り ${d.toFixed(1)}`)
+    if (d) lost.push(`${a.id} (${a.x.toFixed(1)}, ${a.y.toFixed(1)}) 残り ${d.toFixed(1)}`)
   }
   return [...lost, ...sealed(site, space, region)]
 }
