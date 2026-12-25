@@ -2,7 +2,7 @@ import { clamp, least, wrap, turnTo } from '../core/math.ts'
 import { dry } from '../world/land.ts'
 import { climbStep } from '../world/space.ts'
 import { count, load, take } from './bag.ts'
-import { mark, vigor } from './body.ts'
+import { vigor } from './body.ts'
 import { itemOf } from './data/items.ts'
 import { foeOf } from './data/foes.ts'
 import type { Game } from './game.ts'
@@ -10,6 +10,7 @@ import { harmHero } from './hurt.ts'
 import type { Input } from './input.ts'
 import { armOf, begin, follow, hurtFoe, shoot, shove } from './strike.ts'
 import { rate, stageOf, type Hero } from './state.ts'
+import { print } from './tracks.ts'
 
 // 主人公の動き。歩き、しゃがみ、走り、梯子、落下、攻撃、組み付かれた時の振りほどき。
 const dt = 1 / rate
@@ -502,6 +503,17 @@ function steps(
     (load(h) > 0.8 ? 1.2 : 1)
   g.sound(deep > 0.15 ? 'splash' : 'step', h, loud, { by: 'hero', stuff: foot.stuff, who: h.cls })
   if (worn > 1.2) g.sound('mail', h, 0, { by: 'hero' })
-  if (foot.mark > 0.5 && s.print++ % 2) mark(g, 'step', { ...h, z: h.z }, 0.12)
+  // 足は進む向きへ向ける。後ずさりの時だけ、体の向きに残す。
+  const way = Math.atan2(h.vy, h.vx),
+    turn = Math.abs(wrap(way - h.facing)) < 1.9 ? way : wrap(way + Math.PI),
+    left = s.print++ % 2 > 0,
+    side = left ? -0.11 : 0.11
+  print(
+    g,
+    { ...h, x: h.x - Math.sin(turn) * side, y: h.y + Math.cos(turn) * side },
+    'boot',
+    turn,
+    left,
+  )
 }
 export { stageOf, wrap }

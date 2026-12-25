@@ -1,4 +1,5 @@
 import { cloud, grain } from '../art/grain.ts'
+import { scuffs } from './scuffs.ts'
 
 // 炎、煙、雨など、画面の1画素に合わせて描く小さな絵。
 export const sheetSide = 256
@@ -191,5 +192,6 @@ export function sprites() {
     [105, 113],
   ] as const)
     set(x, y, 0xffffff)
+  scuffs(set)
   return out
 }

@@ -14,6 +14,7 @@ import { cosB, H, sinB, viewport, W, type Camera } from './screen.ts'
 import * as body from './shaders/body.ts'
 import * as brick from './shaders/brick.ts'
 import { bodyLimit, lampLimit, mapSide, rays, screen, shading, span } from './shaders/common.ts'
+import { scuffStride, type Scuffs } from './scuffs.ts'
 import * as terrain from './shaders/ground.ts'
 import * as lighting from './shaders/light.ts'
 import * as post from './shaders/post.ts'
@@ -64,6 +65,7 @@ export type Shot = {
   hero: { x: number; y: number; z: number; tall: number }
   indoors: boolean
   things: readonly Thing[]
+  scuffs?: Scuffs
   bodies: Volumes
   // 影と縁取りを付ける体。先頭が主人公。
   figures: readonly { x: number; y: number; z: number; tall: number }[]
@@ -103,6 +105,7 @@ export class Stage {
   private frames!: {
     moving: WebGLFramebuffer
     surface: WebGLFramebuffer
+    scuffed: WebGLFramebuffer
     lit: WebGLFramebuffer
     floating: WebGLFramebuffer
     trimmed: WebGLFramebuffer
@@ -212,6 +215,7 @@ export class Stage {
     this.frames = {
       moving,
       surface,
+      scuffed: kit.target([this.near.albedo]),
       lit: kit.target([lit]),
       floating: kit.target([lit]),
       trimmed: kit.target([trimmed]),
@@ -525,6 +529,7 @@ export class Stage {
         H / 2 - (bare.y - at.y) - bareSide / 2,
       )
     paint.screen()
+    this.scuff(s, v, ox, oy)
     gl.viewport(W / 2 - span, H / 2 - span, 2 * span, 2 * span)
     const figure = programs.body,
       thing = programs.thing
@@ -538,7 +543,6 @@ export class Stage {
     gl.uniform1f(figure.at('mild'), s.gore)
     this.crowd.draw(s.bodies)
 
-    this.send(s.sight)
     gl.disable(gl.DEPTH_TEST)
     gl.viewport(0, 0, W, H)
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.lit)
@@ -636,6 +640,31 @@ export class Stage {
     gl.enable(gl.DEPTH_TEST)
     this.bloom = s.plain ? 0 : s.mood[0]
     this.present()
+  }
+  // 地面の画素だけに重ねるので、物と体を描く前に塗る。
+  private scuff(s: Shot, v: View, ox: number, oy: number) {
+    const { gl } = this.kit,
+      { scuffs } = s,
+      p = this.programs.scuff
+    this.send(s.sight)
+    if (!scuffs?.count) return
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.scuffed)
+    this.bindNear()
+    this.paint.aim(p, v, ox, oy)
+    gl.uniform2f(p.at('extent'), W, H)
+    this.observe(p, s)
+    gl.disable(gl.DEPTH_TEST)
+    gl.enable(gl.BLEND)
+    // 日影の度合いは透明度に入っているので残す。
+    gl.colorMask(true, true, true, false)
+    gl.bindVertexArray(this.airVao)
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.airBuffer)
+    gl.bufferData(gl.ARRAY_BUFFER, scuffs.data, gl.STREAM_DRAW, 0, scuffs.count * scuffStride)
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, scuffs.count)
+    gl.colorMask(true, true, true, true)
+    gl.disable(gl.BLEND)
+    gl.enable(gl.DEPTH_TEST)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.surface)
   }
   private send(sight: Sight) {
     const { gl } = this.kit
@@ -745,6 +774,7 @@ function compile(kit: Kit) {
     copy: make('copy', screen, post.copy),
     light: make('light', screen, lighting.light),
     air: make('air', post.spriteVertex, post.spriteColor),
+    scuff: make('scuff', post.scuffVertex, post.scuffColor),
     trim: make('trim', screen, post.trim),
     gather: make('gather', screen, post.gather),
     blur: make('blur', screen, post.blur),

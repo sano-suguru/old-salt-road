@@ -39,6 +39,7 @@ import { isNight } from './state.ts'
 import { open } from './stores.ts'
 import { closing, finish, tell, trade } from './story.ts'
 import { ignite } from './strike.ts'
+import * as tracks from './tracks.ts'
 import { build, park, plans, raise, runWorks, startBuild } from './works.ts'
 
 // 1 tick。操作、時計、主人公、灯り、敵、飛ぶ物、住民、世界の順に進める。
@@ -374,7 +375,8 @@ function slow(g: Game, hours: number) {
     d.stack.wear = (d.stack.wear ?? 1) - grow / l.hours
     if (d.stack.wear <= 0) state.drops.splice(i, 1)
   }
-  state.marks = state.marks.filter((m) => state.time - m.t < (m.kind === 'step' ? 5 : 40))
+  state.marks = state.marks.filter((m) => state.time - m.t < 40)
+  tracks.fade(g, grow)
 }
 const burnHero = (g: Game) => harmHero(g, { harm: 4, how: 'burn', by: 'fire' })
 function sleep(g: Game) {

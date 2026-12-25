@@ -1,5 +1,5 @@
 import { H, W } from '../screen.ts'
-import { bayer, mapScale, mapSide, tallest, version } from './common.ts'
+import { bayer, lampLimit, mapScale, mapSide, tallest, version } from './common.ts'
 import { lamping, locate, seeing } from './light.ts'
 
 // 不動の面を余白付きの画像から写す。主人公を隠す物は、体の周りだけ抜く。
@@ -118,6 +118,68 @@ void main(){
  if(kind.w>0.)c*=mix(.6,1.6,beat);
  float a=tile.a*colour.a*view;
  outputColor=vec4(c*a,kind.z>.5&&kind.z<1.5?a*.9:a);
+}
+`
+// 足跡と血痕。画素ごとに地面の位置を解き、起伏に沿って地面の色だけを変える。
+export const scuffVertex =
+  version +
+  `
+layout(location=0) in vec2 corner;
+layout(location=1) in vec4 anchor;
+layout(location=2) in vec4 frame;
+layout(location=3) in vec4 tint;
+layout(location=4) in vec4 more;
+uniform vec4 projection;
+uniform vec2 offset;
+flat out vec4 seat;
+flat out vec4 tile;
+flat out vec4 colour;
+flat out vec4 kind;
+void main(){
+ vec2 turned=vec2(dot(anchor.xy,projection.xy),dot(anchor.xy,vec2(-projection.y,projection.x)));
+ float half_=length(frame.zw)/48.*more.x+.08;
+ vec2 xy=vec2(turned.x*projection.z,turned.y*projection.w-anchor.z*projection.z*.819152)+offset;
+ xy+=(corner*2.-1.)*vec2(half_,half_*.573576+.2)*projection.z;
+ seat=anchor;tile=frame;colour=tint;kind=more;
+ gl_Position=vec4(xy/vec2(${W / 2}.,-${H / 2}.),0.,1.);
+}
+`
+export const scuffColor =
+  version +
+  locate +
+  seeing +
+  `
+uniform sampler2D sprites;
+uniform sampler2D depth;
+uniform sampler2D bearing;
+flat in vec4 seat;
+flat in vec4 tile;
+flat in vec4 colour;
+flat in vec4 kind;
+out vec4 outputColor;
+float ink(vec2 d){
+ vec2 way=vec2(cos(seat.w),sin(seat.w));
+ vec2 q=vec2(dot(d,way),dot(d,vec2(-way.y,way.x))*kind.y)/kind.x*24.+tile.zw*.5;
+ if(any(lessThan(q,vec2(0.)))||any(greaterThanEqual(q,tile.zw)))return 0.;
+ return texelFetch(sprites,ivec2(tile.xy+q),0).a;
+}
+void main(){
+ ivec2 at=ivec2(gl_FragCoord.xy);
+ vec3 p=locate(gl_FragCoord.xy,front(depth,at));
+ if(abs(p.z-seat.z)>.22)discard;
+ vec4 face=texelFetch(bearing,at,0);
+ // 水面と、立った面には付けない。
+ if(abs(face.a*255.-150.)<2.||face.z<.62)discard;
+ vec2 d=p.xy-eye.xy;
+ float r=max(length(d),.001),axis,stop=wall(${lampLimit},d,axis);
+ float view=max(smoothstep(.42,.24,axis-stop),smoothstep(.95,.6,r))*smoothstep(kind.w,kind.w*.7,r);
+ if(view<=0.)discard;
+ vec2 off=p.xy-seat.xy;
+ float a=ink(off)*colour.a*view;
+ // 押し出された泥の縁が、手前側だけ光を拾う。
+ float lip=a>0.||kind.z<=0.?0.:ink(off-vec2(-projection.y,projection.x)*1.5/24.)*kind.z*view;
+ if(a+lip<=0.)discard;
+ outputColor=vec4(colour.rgb*a+vec3(lip),a);
 }
 `
 // 物の輪郭と長い線だけを中間の色でならし、面の中の模様はくっきり残す。水面には周りを映す。

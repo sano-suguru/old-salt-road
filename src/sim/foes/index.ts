@@ -7,6 +7,7 @@ import { exposure, sense, type View } from './sense.ts'
 import { places } from '../../world/chart.ts'
 import { bossBrains } from '../bosses/index.ts'
 import { hourOf, isNight, nightOf, rate, type Foe } from '../state.ts'
+import { follow } from '../tracks.ts'
 import { fell, hurtFoe, ignite } from '../strike.ts'
 import * as air from './air.ts'
 import * as beasts from './beasts.ts'
@@ -137,6 +138,7 @@ export function think(g: Game) {
         bang(g, f, d)
     }
     if (d.size === 'human' && isDead(f.kind)) tread(g, f)
+    follow(g, f)
   }
   part(g)
 }

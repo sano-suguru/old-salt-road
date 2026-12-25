@@ -5,6 +5,7 @@ import { cutaway } from '../render/cut.ts'
 import { Sight, type Lamp } from '../render/sight.ts'
 import { type Camera } from '../render/screen.ts'
 import { daylight, heartbeat, skyOf } from '../render/sky.ts'
+import { Scuffs } from '../render/scuffs.ts'
 import { type Shot, type Stage, type Thing } from '../render/stage.ts'
 import { beam, rays } from '../sim/bosses/eye.ts'
 import { middle } from '../sim/doors.ts'
@@ -20,6 +21,7 @@ import { Carver } from './carver.ts'
 import { Effects } from './effects.ts'
 import { Figments } from './figments.ts'
 import { builtThings, objects } from './objects.ts'
+import { marks } from './marks.ts'
 import { airs } from './airs.ts'
 import { between, folkSubject, foeSubject, heroSubject, type Was } from './poses.ts'
 import { ranges } from './ranges.ts'
@@ -53,6 +55,7 @@ export class Scene {
   private bodies = new Volumes()
   private air = new Air()
   private things: Thing[] = []
+  private scuffs = new Scuffs()
   private effects = new Effects()
   private figments = new Figments()
   private was = new Map<string, Was>()
@@ -341,7 +344,8 @@ export class Scene {
     if (phantom) this.person(phantom, seconds)
 
     // 物と粒。
-    objects(g, this.things, (p) => this.sight.sees(p), o.gore, k)
+    objects(g, this.things, (p) => this.sight.sees(p), k)
+    marks(g, this.scuffs, o.gore)
     if (this.ghost) builtThings(this.ghost, this.things)
     this.effects.fires(g, dt, sees)
     const local = airs[state.region] ?? airs['road']!
@@ -406,6 +410,7 @@ export class Scene {
       hero: { x: h.x, y: h.y, z: h.z, tall: 1.75 },
       indoors,
       things: this.things,
+      scuffs: this.scuffs,
       bodies,
       figures,
       sight: this.sight,
