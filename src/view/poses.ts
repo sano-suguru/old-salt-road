@@ -163,7 +163,11 @@ export function foeSubject(
     if (f.fell !== undefined) s.fell = f.fell
   }
   if (f.rise !== undefined) s.rise = f.rise
-  if (f.form['heed'] || f.mind === 'notice' || f.mind === 'chase') {
+  // 眼は、光の向きと同じ方を見る。
+  if (f.kind === 'eye') {
+    const a = f.facing + (f.form['yaw'] ?? 0)
+    s.look = { x: f.x + Math.cos(a) * 12, y: f.y + Math.sin(a) * 12, z: f.z + 0.4 }
+  } else if (f.form['heed'] || f.mind === 'notice' || f.mind === 'chase') {
     const t = f.seen
     if (t && !f.form['heed']) s.look = { x: t.x, y: t.y, z: t.z + 1.4 }
   }

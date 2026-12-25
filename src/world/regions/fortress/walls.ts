@@ -18,7 +18,7 @@ const names = {
   west5: '弓兵の塔',
   north3: '海の見張り塔',
   east2: '武具の塔',
-  east4: '東の塔',
+  east5: '東の塔',
 } as const
 export type Tower = keyof typeof names
 export type Towers = Record<Tower | 'gate', House>
@@ -63,7 +63,7 @@ export function walls(s: Site): Towers {
     'south',
     [east, south],
     [west, south],
-    ['stair', 'round', 'wall', 'gate', 'wall', 'square', 'stair', 'wall'],
+    ['wall', 'round', 'wall', 'gate', 'wall', 'square', 'stair', 'wall'],
     { 1: { lit: true }, 5: { doors: { 0: { bar: -1, hard: 160 } } } },
   )
   side(
@@ -83,7 +83,7 @@ export function walls(s: Site): Towers {
     'east',
     [east, north],
     [east, south],
-    ['wall', 'wall', 'square', 'wall', 'round', 'wall', 'wall'],
+    ['wall', 'wall', 'square', 'stair', 'wall', 'round', 'wall'],
   )
   houses.gate = s.house('gatehouse', '城門', gate.x, gate.y, {
     lit: true,

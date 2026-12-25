@@ -27,12 +27,17 @@ export function hall(s: Site) {
     turn: eyeGate.turn,
     doors: { 0: { bar: -1, hard: 420 } },
   })
+  const bolt = around(step * 3 + 0.17, 10.1)
+  s.post('bolt', 'act', '骨の門の閂', s.at(bolt.x, bolt.y), {
+    reach: 1.7,
+    data: { verb: '骨の閂を下ろす', time: 30, again: true, sets: { fortressBolt: 1 } },
+  })
   // 口の縁。歯の列は腰の高さで、光は通すが、歩いては越えられない。
   for (let i = -4; i <= 4; i++) {
     const p = around(i * 0.292, 11.7)
     s.put('toothRow', p.x, p.y, { turn: socket.face + i * 0.292 - quarter, size: 0.62 })
   }
-  for (const a of [-1.34, -0.44, 0.44, 1.34]) {
+  for (const a of [-1.34, 1.34]) {
     const p = around(a, 12.4)
     s.put('bonePillar', p.x, p.y, { turn: a })
   }
@@ -41,8 +46,7 @@ export function hall(s: Site) {
   s.seat('eye', 'eye', { ...s.at(seat.x, seat.y), turn: socket.face })
   // 広間の柱。眼がにらむ時に、この陰へ入る。
   for (const [a, r] of [
-    [0.9, 6.4],
-    [0.2, 5.6],
+    [0.72, 6.2],
     [-0.62, 6.6],
     [1.75, 6.8],
   ] as const) {

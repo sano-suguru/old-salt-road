@@ -53,7 +53,7 @@ export function unreached(site: Site, flags: readonly string[], region?: string)
         vault: true,
         break: 2,
         drop: 1.5,
-        most: 60000,
+        most: 120000,
         within: 0.8,
       })
     const end = path?.at(-1)

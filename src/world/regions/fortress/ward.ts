@@ -15,7 +15,7 @@ export const inside = (r: Room, dx = 0, dy = 0): Pos => ({
 export const glasses = [
   { id: 1, x: 1204.6, y: 191.6 },
   { id: 2, x: 1180, y: 196.4 },
-  { id: 3, x: 1200.6, y: 171.6 },
+  { id: 3, x: 1193.6, y: 173.4 },
 ] as const
 export const toEye = (p: { x: number; y: number }) => Math.atan2(seat.y - p.y, seat.x - p.x)
 // 光よけの衝立。眼のある方へ板を向け、列になって門から本丸まで続く。
@@ -257,7 +257,7 @@ function stable(s: Site) {
 }
 // 骨の礼拝堂。祈る者は、襲われない限り顔を上げない。
 function chapel(s: Site) {
-  const h = s.house('chapelBone', '骨の礼拝堂', 1214, 186.2, {
+  const h = s.house('chapelBone', '骨の礼拝堂', 1212.6, 186.2, {
     lit: true,
     doors: { 0: { open: true } },
   })
@@ -291,7 +291,7 @@ function chapel(s: Site) {
     text: '布に縫い取りがある。「上の者の眠りを守る。眼は閉じておく。口は開けない」。眼の字だけ、糸がほどかれている。',
     reach: 1.8,
   })
-  s.zone('chapel', 1214, 186.2, 5, { name: '骨の礼拝堂' })
+  s.zone('chapel', 1212.6, 186.2, 5, { name: '骨の礼拝堂' })
 }
 // 門楼と塔の中。
 function posts(s: Site, t: Towers) {
@@ -345,7 +345,7 @@ function posts(s: Site, t: Towers) {
     矢の置き場: [['crate', { called: '火壺の箱', fixed: ['firepot*2'] }]],
     見張りの間: [['desk', { called: '見張りの机', note: 'lookout', top: ['candle'], lit: true }]],
   })
-  fit('east4', {
+  fit('east5', {
     番兵の溜まり場: [['weaponRack', { called: '予備の武器掛け', table: 'armoury' }]],
     矢の置き場: [['crate', { called: '弩の矢の箱', fixed: ['bolt*12'] }]],
     見張りの間: [['chest', { called: '見張りの荷', fixed: ['bread', 'tonic'] }]],
@@ -404,7 +404,7 @@ function posts(s: Site, t: Towers) {
   top('wall2', 'armored', 1155.3, 185, quarter)
   top('wall3', 'walker', 1168, 149, 0)
   top('wall4', 'armored', 1207, 149, Math.PI)
-  top('wall5', 'armored', 1223.2, 163, quarter)
+  top('wall5', 'armored', 1223.2, 161, quarter)
   s.put('ballista', 1200.4, 207.2, { up: 6, turn: quarter })
   s.put('brazierIron', 1161, 149, { up: 6, lit: true, size: 0.8 })
   s.put('brazierIron', 1215, 149, { up: 6, lit: true, size: 0.8 })

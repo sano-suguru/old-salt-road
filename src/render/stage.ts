@@ -682,6 +682,7 @@ export class Stage {
     gl.uniform4fv(p.at('lamps'), sight.lamps)
     gl.uniform4fv(p.at('hues'), sight.hues)
     gl.uniform2fv(p.at('storeys'), sight.storeys)
+    gl.uniform4fv(p.at('cones'), sight.cones)
     gl.uniform1i(p.at('lampCount'), sight.count)
   }
   // 仕上がった絵を整数倍で写し、にじみを重ねる。
