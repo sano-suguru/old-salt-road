@@ -730,15 +730,6 @@ export const clips: Record<string, Clips> = {
       ['R26-32', 22.47, 0.4],
     ],
   },
-  anvil: {
-    high: 150,
-    cuts: [
-      ['anvil', 7.82, 0.42],
-      ['anvil', 8.74, 0.42],
-      ['anvil', 9.61, 0.42],
-    ],
-    fade: 0.2,
-  },
   grate: {
     onset: 0.25,
     high: 60,
@@ -968,15 +959,6 @@ export const clips: Record<string, Clips> = {
     ],
     fade: 0.3,
   },
-  drink: {
-    high: 150,
-    hush: 10,
-    cuts: [
-      ['R01-18', 9.0, 1.2],
-      ['R01-18', 12.1, 1.2],
-    ],
-    fade: 0.15,
-  },
   match: {
     onset: 0.2,
     high: 150,
@@ -1011,7 +993,6 @@ export const clips: Record<string, Clips> = {
   sawing: { high: 80, hush: 8, cuts: [['R23-26', 0.02, 2.0]], fade: 0.1 },
   millwheel: { high: 50, hush: 4, cuts: [['R29-22', 4.6, 2.0]], fade: 0.1 },
   millgear: { high: 50, cuts: [['windmill', 9.0, 2.0]], fade: 0.1 },
-  loom: { high: 60, hush: 10, cuts: [['R18-21', 9.4, 1.6]], fade: 0.1 },
   wagon: {
     high: 60,
     hush: 6,
@@ -1032,6 +1013,455 @@ export const clips: Record<string, Clips> = {
     ],
   },
   sluice: { high: 60, hush: 4, cuts: [['R29-21', 9, 2.2]], fade: 0.8 },
+  // 人の声の追加分
+  horde: {
+    onset: 0.1,
+    high: 60,
+    hush: 8,
+    speed: 0.8,
+    fade: 0.4,
+    cuts: [
+      ['R15-58', 0.8, 1.5],
+      ['R15-58', 3.2, 1.9],
+      ['R15-58', 5.6, 2],
+      ['R15-58', 8.2, 2.1],
+    ],
+  },
+  womanMoan: {
+    high: 90,
+    hush: 12,
+    speed: 0.84,
+    fade: 0.2,
+    cuts: [
+      ['R21-31', 13.1, 1],
+      ['R21-31', 18.85, 1.1],
+      ['R21-31', 25.05, 1.6],
+    ],
+  },
+  manSob: {
+    high: 110,
+    hush: 12,
+    speed: 0.92,
+    fade: 0.2,
+    cuts: [
+      ['R21-33', 2.25, 1.35],
+      ['R21-33', 4.7, 1.6],
+      ['R21-33', 12.3, 1.25],
+    ],
+  },
+  grunt: {
+    onset: 0.1,
+    high: 120,
+    hush: 10,
+    fade: 0.06,
+    cuts: [
+      ['R21-15', 4.9, 0.4],
+      ['R21-15', 6.72, 0.5],
+      ['R21-15', 9.48, 0.5],
+      ['R21-15', 15.78, 0.5],
+      ['R21-15', 16.8, 0.4],
+    ],
+  },
+  // 低い声と高い声で一声ずつ。住民の呼び声に使い分ける。
+  yell: {
+    high: 90,
+    hush: 12,
+    fade: 0.35,
+    cuts: [
+      ['R28-33', 0.24, 1.7],
+      ['R28-33', 12.54, 1.7],
+    ],
+  },
+  scream: {
+    onset: 0.1,
+    high: 150,
+    hush: 8,
+    speed: 0.84,
+    fade: 0.15,
+    cuts: [
+      ['womanscream', 0.18, 0.85],
+      ['womanscream', 14.9, 1.3],
+      ['womanscream', 6.4, 1.2],
+    ],
+  },
+  deathcry: {
+    onset: 0.1,
+    high: 100,
+    hush: 8,
+    speed: 0.86,
+    fade: 0.2,
+    cuts: [
+      ['R21-09', 1.2, 1.65],
+      ['R21-09', 7.44, 1.2],
+    ],
+  },
+  laugh: {
+    high: 80,
+    hush: 12,
+    speed: 0.72,
+    fade: 0.25,
+    cuts: [
+      ['R15-32', 0.66, 1.5],
+      ['R15-32', 4.06, 1.5],
+    ],
+  },
+  titter: {
+    high: 150,
+    hush: 12,
+    speed: 0.88,
+    fade: 0.25,
+    cuts: [
+      ['R16-06', 0.42, 1.4],
+      ['R16-06', 1.9, 1.4],
+    ],
+  },
+  pant: {
+    onset: 0.1,
+    high: 120,
+    hush: 10,
+    speed: 0.9,
+    fade: 0.1,
+    cuts: [
+      ['R15-49', 5.6, 1.15],
+      ['R15-49', 7.05, 0.75],
+      ['R15-49', 8.15, 0.8],
+      ['R15-49', 4.66, 0.5],
+    ],
+  },
+  heave: {
+    high: 100,
+    hush: 12,
+    speed: 0.76,
+    fade: 0.2,
+    cuts: [
+      ['R15-30', 4.68, 0.9],
+      ['R15-30', 27.36, 0.95],
+      ['R15-30', 32.36, 1],
+    ],
+  },
+  murmur: {
+    high: 80,
+    low: 2400,
+    hush: 10,
+    speed: 0.74,
+    fade: 0.5,
+    cuts: [
+      ['menmurmur', 2.4, 2],
+      ['menmurmur', 6, 2],
+      ['menmurmur', 14.1, 2],
+    ],
+  },
+  mutant: {
+    high: 60,
+    hush: 8,
+    fade: 0.2,
+    cuts: [
+      ['mutant', 17.25, 1.9],
+      ['mutant', 7.25, 1.5],
+      ['mutant', 12.82, 0.85],
+    ],
+  },
+  // 獣と怪物の追加分
+  caw: {
+    onset: 0.2,
+    high: 250,
+    hush: 10,
+    speed: 0.78,
+    fade: 0.06,
+    cuts: [
+      ['raven', 15.04, 0.22],
+      ['raven', 17.44, 0.24],
+      ['raven', 17.96, 0.24],
+      ['raven', 25.02, 0.2],
+      ['raven', 29.08, 0.32],
+    ],
+  },
+  harpy: {
+    onset: 0.2,
+    high: 150,
+    speed: 0.86,
+    fade: 0.25,
+    cuts: [
+      ['birdscream', 1.32, 1.5],
+      ['birdscream', 5.06, 1.5],
+    ],
+  },
+  eagle: {
+    high: 150,
+    hush: 8,
+    speed: 0.5,
+    fade: 0.2,
+    cuts: [
+      ['eagle', 21.06, 0.88],
+      ['eagle', 25.58, 1],
+      ['eagle', 16.9, 1.05],
+    ],
+  },
+  neigh: {
+    high: 110,
+    hush: 8,
+    speed: 0.84,
+    fade: 0.25,
+    cuts: [
+      ['neigh', 0.78, 1.5],
+      ['neigh', 2.68, 1.6],
+      ['neigh', 5.9, 1.5],
+      ['R13-02', 0.72, 1.15],
+    ],
+  },
+  bray: {
+    high: 60,
+    hush: 6,
+    speed: 0.6,
+    fade: 0.3,
+    cuts: [
+      ['donkey', 0.04, 1.3],
+      ['donkey', 3.05, 1.2],
+    ],
+  },
+  panting: {
+    high: 140,
+    hush: 8,
+    speed: 0.92,
+    fade: 0.1,
+    cuts: [
+      ['panting', 41.2, 0.7],
+      ['panting', 46.12, 0.54],
+      ['panting', 52.76, 1.3],
+    ],
+  },
+  squeak: {
+    onset: 0.15,
+    high: 700,
+    hush: 6,
+    speed: 1.35,
+    fade: 0.08,
+    cuts: [
+      ['bats', 38.8, 0.8],
+      ['bats', 43.5, 0.8],
+      ['bats', 52.55, 0.8],
+    ],
+  },
+  quills: {
+    onset: 0.1,
+    high: 400,
+    hush: 8,
+    fade: 0.2,
+    cuts: [
+      ['quills', 0.02, 1.4],
+      ['quills', 4.7, 1.3],
+      ['quills', 12, 1.3],
+    ],
+  },
+  deep: {
+    onset: 0.15,
+    high: 35,
+    speed: 0.9,
+    fade: 0.5,
+    cuts: [
+      ['beastlow', 0.5, 2.4],
+      ['beastlow', 5.84, 2.3],
+      ['beastlow', 18.8, 2],
+    ],
+  },
+  purr: {
+    onset: 0.15,
+    high: 45,
+    speed: 0.86,
+    fade: 0.5,
+    cuts: [
+      ['panther', 7.2, 2],
+      ['panther', 25.52, 1.9],
+      ['panther', 28.48, 2],
+    ],
+  },
+  roar: {
+    onset: 0.1,
+    high: 45,
+    fade: 0.4,
+    cuts: [
+      ['roars', 9.56, 1.15],
+      ['roars', 11.18, 2.2],
+      ['roars', 20.5, 2.3],
+      ['roars', 26.94, 2.4],
+    ],
+  },
+  tusk: {
+    onset: 0.15,
+    high: 45,
+    fade: 0.35,
+    cuts: [
+      ['mastodon', 0.14, 1.5],
+      ['mastodon', 3.74, 1.3],
+    ],
+  },
+  bellow: {
+    onset: 0.15,
+    high: 50,
+    hush: 12,
+    low: 1500,
+    speed: 0.72,
+    fade: 0.5,
+    cuts: [
+      ['camel', 6.08, 1.9],
+      ['camel', 17.94, 1.9],
+      ['camel', 31.54, 1.9],
+    ],
+  },
+  // 大きな木、岩、空
+  groaning: {
+    onset: 0.08,
+    high: 40,
+    fade: 0.5,
+    cuts: [
+      ['treegroan', 0.5, 2.6],
+      ['treegroan', 4.4, 3],
+      ['treegroan', 13.64, 2.1],
+    ],
+  },
+  bigCreak: {
+    onset: 0.1,
+    high: 60,
+    hush: 8,
+    fade: 0.3,
+    cuts: [
+      ['R22-45', 40.36, 1.9],
+      ['R22-45', 43.8, 1.2],
+      ['R22-45', 48.24, 1.5],
+    ],
+  },
+  slide: {
+    high: 35,
+    fade: 1,
+    cuts: [
+      ['landslide', 5, 3],
+      ['landslide', 14, 3],
+    ],
+  },
+  boulders: {
+    onset: 0.1,
+    high: 40,
+    fade: 0.7,
+    cuts: [
+      ['boulders', 11.6, 2.2],
+      ['boulders', 26, 2.2],
+    ],
+  },
+  thunder: {
+    onset: 0.08,
+    high: 30,
+    fade: 1.6,
+    cuts: [
+      ['thunderclap', 0.08, 4],
+      ['rolling', 12.9, 3.6],
+      ['thunderfar', 2.9, 3.4],
+    ],
+  },
+  foghorn: { high: 60, hush: 8, speed: 0.62, fade: 0.8, cuts: [['foghorn', 0.12, 2.4]] },
+  sunkIron: {
+    high: 40,
+    hush: 6,
+    fade: 0.8,
+    cuts: [
+      ['undermetal', 11.26, 2.6],
+      ['undermetal', 22.16, 2.4],
+    ],
+  },
+  // 道具と品物の追加分
+  pottery: {
+    onset: 0.1,
+    high: 150,
+    fade: 0.2,
+    cuts: [
+      ['pottery', 3.94, 1],
+      ['pottery', 7.16, 1],
+      ['pottery', 12.5, 1],
+    ],
+  },
+  coins: {
+    high: 400,
+    hush: 8,
+    fade: 0.12,
+    cuts: [
+      ['R27-31', 1.66, 0.7],
+      ['R27-31', 2.9, 0.8],
+      ['R15-81', 1.38, 0.55],
+    ],
+  },
+  paper: {
+    high: 250,
+    hush: 10,
+    fade: 0.15,
+    cuts: [
+      ['R17-42', 2.18, 0.8],
+      ['R17-42', 4.5, 0.7],
+      ['R18-58', 1, 0.7],
+    ],
+  },
+  shovel: {
+    onset: 0.1,
+    high: 90,
+    hush: 10,
+    fade: 0.1,
+    cuts: [
+      ['R08-57', 3.04, 0.45],
+      ['R08-57', 10.16, 0.75],
+      ['R08-57', 17.52, 0.8],
+      ['R08-57', 22.7, 0.5],
+    ],
+  },
+  pick: {
+    onset: 0.15,
+    high: 70,
+    hush: 10,
+    fade: 0.15,
+    cuts: [
+      ['R28-57', 9.16, 0.6],
+      ['R28-57', 24.88, 0.4],
+      ['R28-57', 33.52, 0.4],
+    ],
+  },
+  nail: {
+    onset: 0.2,
+    high: 200,
+    hush: 8,
+    fade: 0.1,
+    cuts: [
+      ['R28-41', 30.02, 0.35],
+      ['R28-41', 31.02, 0.35],
+      ['R28-41', 32.04, 0.35],
+      ['R28-41', 34.3, 0.4],
+    ],
+  },
+  spike: {
+    onset: 0.2,
+    high: 60,
+    hush: 6,
+    fade: 0.2,
+    cuts: [
+      ['R28-41', 36.2, 0.42],
+      ['R28-41', 36.66, 0.42],
+      ['R28-41', 38.9, 0.5],
+    ],
+  },
+  pour: {
+    high: 150,
+    hush: 10,
+    fade: 0.3,
+    cuts: [
+      ['R30-23', 6.26, 1.5],
+      ['R30-23', 2, 0.75],
+    ],
+  },
+  boil: {
+    high: 45,
+    fade: 0.25,
+    cuts: [
+      ['lava', 9.66, 1.6],
+      ['lava', 34.12, 0.8],
+      ['lava', 51.24, 0.55],
+    ],
+  },
 }
 
 // 繰り返して鳴らす環境音。継ぎ目が目立たないよう、短い打音を含まない区間を使う。
@@ -1057,4 +1487,12 @@ export const beds: Record<string, Clips> = {
   strain: { high: 60, low: 2600, loop: 3, speed: 0.45, cuts: [['tones', 8, 7]] },
   // 追われている間の鼓動と低い息。
   pulse: { high: 30, low: 700, loop: 1, cuts: [['heartbreath', 13, 9]] },
+  // 死体に群がる虫の渦。
+  flies: { high: 160, low: 5000, loop: 1, speed: 1.25, cuts: [['bees', 5, 7]] },
+  // 大勢の死者のうめき。遠くの群れに使う。
+  crowd: { high: 60, low: 1700, hush: 6, loop: 1.5, speed: 0.78, cuts: [['R15-58', 2.8, 8]] },
+  // 水の底から聞こえる、聞き取れない大勢の話し声。
+  voices: { high: 60, low: 900, loop: 2, speed: 0.62, cuts: [['murmur', 4, 9]] },
+  // 煮える神の血。
+  blood: { high: 40, low: 1500, loop: 1.2, speed: 0.8, cuts: [['lava', 39.7, 8.4]] },
 }

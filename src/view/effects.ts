@@ -1,0 +1,394 @@
+import { clamp, mix } from '../core/math.ts'
+import { rng } from '../core/rng.ts'
+import type { Air, Puff } from '../render/air.ts'
+import type { Sprite } from '../render/sprites.ts'
+import type { Game } from '../sim/game.ts'
+import type { Cue } from '../sound/cue.ts'
+import { dry } from '../world/land.ts'
+
+// 火の粉、煙、血、水しぶき、雨、葉。見た目だけの粒で、状態には戻さない。
+type Rgb = readonly [number, number, number]
+type Grain = {
+  what: Sprite
+  layer: number
+  x: number
+  y: number
+  z: number
+  vx: number
+  vy: number
+  vz: number
+  t: number
+  life: number
+  fall: number
+  drag: number
+  floor: number
+  tint: Rgb
+  alpha: number
+  glow: 0 | 1 | 2
+  // 絵を進める速さ。0なら寿命に合わせる。
+  pace: number
+  sway: number
+}
+const most = 700
+const red: Rgb = [0.42, 0.03, 0.035],
+  dim: Rgb = [0.46, 0.43, 0.42],
+  hot: Rgb = [1.4, 0.72, 0.22],
+  amber: Rgb = [1.2, 0.5, 0.12]
+export class Effects {
+  private list: Grain[] = []
+  private r = rng(913, 'effects')
+  private rainSeed = 0
+  private debt = new Map<string, number>()
+  clear() {
+    this.list.length = 0
+    this.debt.clear()
+  }
+  private add(
+    what: Sprite,
+    p: { layer: number; x: number; y: number; z: number },
+    o: Partial<Grain>,
+  ) {
+    if (this.list.length >= most) this.list.shift()
+    this.list.push({
+      what,
+      layer: p.layer,
+      x: p.x,
+      y: p.y,
+      z: p.z,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      t: 0,
+      life: 1,
+      fall: 0,
+      drag: 0,
+      floor: -999,
+      tint: [1, 1, 1],
+      alpha: 1,
+      glow: 0,
+      pace: 0,
+      sway: 0,
+      ...o,
+    })
+  }
+  private spread(v: number) {
+    return (this.r() - 0.5) * 2 * v
+  }
+  // 一秒あたりの数を、端数を持ち越して個数に直す。
+  private due(key: string, rate: number, dt: number) {
+    const v = (this.debt.get(key) ?? this.r()) + rate * dt,
+      n = Math.floor(v)
+    this.debt.set(key, v - n)
+    return n
+  }
+  blood(
+    p: { layer: number; x: number; y: number; z: number },
+    n: number,
+    way?: number,
+    floor = p.z - 1,
+  ) {
+    for (let i = 0; i < n; i++) {
+      const a = way === undefined ? this.r() * 6.28 : way + this.spread(0.6),
+        v = 0.8 + this.r() * 2.6
+      this.add('drop', p, {
+        vx: Math.cos(a) * v,
+        vy: Math.sin(a) * v,
+        vz: 0.6 + this.r() * 1.8,
+        fall: 9.8,
+        life: 0.7,
+        floor,
+        tint: red,
+        pace: 0.01,
+      })
+    }
+  }
+  sparks(p: { layer: number; x: number; y: number; z: number }, n: number, power = 1) {
+    for (let i = 0; i < n; i++) {
+      const a = this.r() * 6.28,
+        v = (1 + this.r() * 3) * power
+      this.add('dot', p, {
+        vx: Math.cos(a) * v,
+        vy: Math.sin(a) * v,
+        vz: 1 + this.r() * 2.4,
+        fall: 9.8,
+        life: 0.25 + this.r() * 0.35,
+        tint: hot,
+        glow: 1,
+      })
+    }
+  }
+  dust(
+    p: { layer: number; x: number; y: number; z: number },
+    n: number,
+    wide = 0.3,
+    tint: Rgb = dim,
+  ) {
+    for (let i = 0; i < n; i++)
+      this.add(
+        'dust',
+        { ...p, x: p.x + this.spread(wide), y: p.y + this.spread(wide) },
+        {
+          vx: this.spread(0.5),
+          vy: this.spread(0.5),
+          vz: 0.25 + this.r() * 0.5,
+          drag: 2,
+          life: 0.6 + this.r() * 0.7,
+          tint,
+          alpha: 0.5,
+        },
+      )
+  }
+  splash(p: { layer: number; x: number; y: number; z: number }, n: number) {
+    this.add('ring', p, { life: 0.7, alpha: 0.5, tint: [0.6, 0.7, 0.8] })
+    for (let i = 0; i < n; i++)
+      this.add('dot', p, {
+        vx: this.spread(1.2),
+        vy: this.spread(1.2),
+        vz: 1 + this.r() * 1.8,
+        fall: 9.8,
+        life: 0.5,
+        floor: p.z,
+        tint: [0.62, 0.72, 0.82],
+        alpha: 0.8,
+      })
+  }
+  // その tick に起きたことから粒を出す。
+  react(g: Game, cues: readonly Cue[]) {
+    const { layer } = g.state.hero
+    for (const c of cues) {
+      const p = { layer, x: c.x, y: c.y, z: c.z }
+      const near = Math.hypot(c.x - g.state.hero.x, c.y - g.state.hero.y) < 24
+      if (!near) continue
+      switch (c.name) {
+        case 'hit':
+          if (c.stuff === 'flesh')
+            this.blood(p, 9, Math.atan2(c.y - g.state.hero.y, c.x - g.state.hero.x))
+          else if (c.stuff === 'metal') this.sparks(p, 7)
+          else this.dust(p, 3, 0.1)
+          break
+        case 'block':
+          if (c.stuff === 'metal') this.sparks({ ...p, z: p.z + 1 }, 9)
+          break
+        case 'step':
+        case 'land': {
+          const heavy = c.loud > 14 || c.name === 'land'
+          if (c.stuff === 'water') this.splash(p, heavy ? 8 : 2)
+          else if (heavy) this.dust(p, 5, 0.4)
+          break
+        }
+        case 'splash':
+          this.splash(p, 9)
+          break
+        case 'crash':
+        case 'collapse':
+          this.dust(p, c.name === 'collapse' ? 22 : 10, 0.9)
+          break
+        case 'splinter':
+        case 'chop':
+          this.dust({ ...p, z: p.z + 0.9 }, 4, 0.2, [0.55, 0.42, 0.28])
+          break
+        case 'burst':
+          this.blood({ ...p, z: p.z + 1 }, 34)
+          break
+        case 'pot':
+          this.dust(p, 5, 0.2, [0.6, 0.45, 0.35])
+          break
+        case 'ignite':
+          this.sparks({ ...p, z: p.z + 0.9 }, 4, 0.5)
+          break
+        case 'stake':
+          this.sparks({ ...p, z: p.z + 1.4 }, 14)
+          this.dust(p, 6, 0.6)
+          break
+        case 'quake':
+        case 'fingers':
+          for (let i = 0; i < 12; i++)
+            this.dust(
+              {
+                ...p,
+                x: g.state.hero.x + this.spread(9),
+                y: g.state.hero.y + this.spread(6),
+                z: g.state.hero.z,
+              },
+              1,
+              0.5,
+            )
+          break
+      }
+    }
+  }
+  // 灯っている火から、火の粉と煙を立てる。
+  fires(g: Game, dt: number, sees: (x: number, y: number) => boolean) {
+    for (const l of g.lamps) {
+      if (l.kind === 'window' || l.kind === 'blood' || l.kind === 'candle' || l.kind === 'lantern')
+        continue
+      const big = l.kind === 'blaze' ? 2.5 : l.kind === 'fire' ? (l.flame > 0.25 ? 1 : 0) : 0.4
+      if (!big || Math.hypot(l.x - g.state.hero.x, l.y - g.state.hero.y) > 18 || !sees(l.x, l.y))
+        continue
+      const key = l.by ?? `i${l.item ?? `${l.x.toFixed(1)}/${l.y.toFixed(1)}`}`
+      const p = { layer: l.layer, x: l.x, y: l.y, z: l.z + 0.3 * big }
+      for (let n = this.due(`${key}s`, 5 * big, dt); n > 0; n--)
+        this.add(
+          'dot',
+          { ...p, x: p.x + this.spread(0.12 * big), y: p.y + this.spread(0.12 * big) },
+          {
+            vx: this.spread(0.25),
+            vy: this.spread(0.25),
+            vz: 0.8 + this.r() * 1.3,
+            life: 0.5 + this.r() * 1.1,
+            sway: 0.7,
+            tint: hot,
+            glow: 1,
+          },
+        )
+      for (let n = this.due(`${key}m`, 1.7 * big, dt); n > 0; n--)
+        this.add(
+          'smoke',
+          { ...p, z: p.z + 0.4 },
+          {
+            vx: this.spread(0.1) + 0.12,
+            vy: this.spread(0.1),
+            vz: 0.55 + this.r() * 0.3,
+            life: 1.9 + this.r(),
+            tint: [0.3, 0.29, 0.33],
+            alpha: 0.3,
+          },
+        )
+    }
+  }
+  // 雨は画面に沿って降らせ、葉と灰は風に流す。
+  weather(g: Game, dt: number, open: boolean, falling: 'leaf' | 'petal' | 'ash' | 'spore' | '') {
+    const h = g.state.hero,
+      { weather } = g.state
+    if (open && (weather.kind === 'rain' || weather.kind === 'storm')) {
+      const hard = weather.kind === 'storm' ? 1.7 : 1
+      for (let n = this.due('rain', 330 * hard, dt); n > 0; n--) {
+        const x = h.x + this.spread(15),
+          y = h.y + this.spread(14)
+        if (g.site.room({ layer: 0, x, y, z: g.space.ground(0, x, y) + 0.3 })) continue
+        const z = g.space.ground(h.layer, x, y),
+          w = g.space.water(h.layer, x, y)
+        const floor = w !== dry && w > z ? w : z
+        if (this.rainSeed++ % 3 === 0) {
+          if (w !== dry && w > z)
+            this.add(
+              'ring',
+              { layer: h.layer, x, y, z: floor },
+              { life: 0.5, alpha: 0.35, tint: [0.6, 0.7, 0.82] },
+            )
+          else
+            this.add(
+              'splash',
+              { layer: h.layer, x, y, z: floor },
+              { life: 0.22, alpha: 0.5, tint: [0.62, 0.7, 0.82] },
+            )
+        } else
+          this.add(
+            'rain',
+            { layer: h.layer, x, y, z: floor + 3 + this.r() * 5 },
+            {
+              vz: -17,
+              vx: 1.6 * weather.wind,
+              life: 0.42,
+              floor,
+              alpha: 0.42,
+              tint: [0.62, 0.72, 0.9],
+            },
+          )
+      }
+    }
+    if (!falling) return
+    const rate = falling === 'spore' ? 7 : falling === 'ash' ? 16 : 3.5
+    for (let n = this.due(falling, rate, dt); n > 0; n--) {
+      const x = h.x + this.spread(13),
+        y = h.y + this.spread(11)
+      if (!h.layer && g.site.room({ layer: 0, x, y, z: h.z + 0.5 })) continue
+      const z = g.space.ground(h.layer, x, y)
+      const common = { sway: 0.8, floor: z, layer: h.layer }
+      if (falling === 'leaf' || falling === 'petal')
+        this.add(
+          'leaf',
+          { layer: h.layer, x, y, z: z + 3 + this.r() * 3 },
+          {
+            ...common,
+            vz: -0.7 - this.r() * 0.4,
+            vx: 0.5 + weather.wind,
+            life: 6,
+            pace: 5,
+            tint:
+              falling === 'petal'
+                ? [0.95, 0.86, 0.88]
+                : this.r() < 0.5
+                  ? [0.72, 0.28, 0.12]
+                  : [0.76, 0.48, 0.16],
+          },
+        )
+      else
+        this.add(
+          'dot',
+          { layer: h.layer, x, y, z: z + 0.4 + this.r() * 4 },
+          {
+            ...common,
+            vz: falling === 'ash' ? -0.35 : 0.12,
+            vx: 0.25,
+            life: 5,
+            tint: falling === 'ash' ? [0.66, 0.64, 0.66] : amber,
+            glow: falling === 'ash' ? 0 : 1,
+            alpha: falling === 'ash' ? 0.75 : 0.85,
+          },
+        )
+    }
+  }
+  step(dt: number, layer: number) {
+    let n = 0
+    for (const p of this.list) {
+      p.t += dt
+      if (p.t >= p.life || p.layer !== layer) continue
+      p.vz -= p.fall * dt
+      const k = Math.exp(-p.drag * dt)
+      p.vx *= k
+      p.vy *= k
+      p.x += (p.vx + Math.sin(p.t * 3 + p.life * 40) * p.sway) * dt
+      p.y += (p.vy + Math.cos(p.t * 2.3 + p.life * 31) * p.sway) * dt
+      p.z += p.vz * dt
+      if (p.z < p.floor) {
+        p.z = p.floor
+        p.vx = p.vy = p.vz = 0
+        p.sway = 0
+        if (p.what === 'rain') continue
+      }
+      this.list[n++] = p
+    }
+    this.list.length = n
+  }
+  draw(air: Air, sees: (x: number, y: number) => boolean) {
+    for (const p of this.list) {
+      const u = p.t / p.life,
+        frames = p.pace ? p.t * p.pace * 10 : u * 7.99
+      if (p.what !== 'rain' && p.what !== 'leaf' && !sees(p.x, p.y)) continue
+      const fade =
+        p.what === 'smoke' || p.what === 'dust'
+          ? Math.sin(Math.min(1, u * 1.1 + 0.08) * 3.14)
+          : clamp((1 - u) * 4)
+      const puff: Puff = {
+        tint: p.glow === 1 ? [p.tint[0], p.tint[1] * mix(1, 0.6, u), p.tint[2] * (1 - u)] : p.tint,
+        alpha: p.alpha * fade,
+        glow: p.glow,
+      }
+      air.put(
+        p.what,
+        p.what === 'dust'
+          ? u * 5.99
+          : p.what === 'ring'
+            ? u * 4.99
+            : p.what === 'splash'
+              ? u * 3.99
+              : frames,
+        p.x,
+        p.y,
+        p.z,
+        puff,
+      )
+    }
+  }
+}

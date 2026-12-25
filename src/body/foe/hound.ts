@@ -1,0 +1,229 @@
+import { clamp } from '../../core/math.ts'
+import { trait } from '../../core/rng.ts'
+import type { Puppet } from '../core/puppet.ts'
+import type { Dress, Volumes } from '../core/volume.ts'
+import type { Drawn } from '../motion/human.ts'
+import type { Subject } from '../subject.ts'
+import { living, standing, type Mood, type Nature } from './beast/life.ts'
+import { every, nudge, posed, struck, type Stance } from './beast/pose.ts'
+import { cord, dangle, spots } from './beast/rig.ts'
+import { coats, end, flap, houndRig, kitOf, rope } from './beast/hound.ts'
+
+const stand = standing(houndRig, [-0.42, 0, 0], [-0.3, 0, 0], [0.32, 0, 0], [0.75, 0, -0.12], {
+  turn: [0.06, 0, 0],
+  waist: [-0.2, 0, 0],
+})
+// 跳びかかり。溜めは後ろ脚へ体を沈め、宙では四肢を伸ばし、前脚から着く。
+export function pounce(p: Stance, { act }: Mood, tall: number): Stance {
+  const crouched = nudge(p, {
+    at: [-0.24 * tall, 0, -0.3 * tall],
+    turn: [-0.12, 0, 0],
+    waist: [-0.55, 0, 0],
+    neck: [0.45, 0, 0],
+    crest: [0.3, 0, 0],
+    head: [-0.1, 0, 0],
+    tail: [-0.3, 0, 0],
+  })
+  const u = act.fly
+  const arc = Math.sin(Math.PI * clamp(u * 0.95 + 0.05))
+  const air: Stance = {
+    ...p,
+    at: [0.1 * tall, 0, tall * (1 + 0.75 * arc)],
+    turn: [0.75 * (u - 0.52), 0, 0],
+    waist: [0.28 - 0.5 * u, 0, 0],
+    neck: [-0.15, 0, p.neck[2]],
+    crest: [0, 0, p.crest[2]],
+    head: [0.1, 0, p.head[2]],
+    jaw: 0.75,
+    tail: [-0.1, 0, 0],
+    feet: [
+      [0.95 * tall, -0.14 * tall, tall * (0.55 + 0.7 * arc) * (1 - u * 0.75)],
+      [0.85 * tall, 0.16 * tall, tall * (0.4 + 0.75 * arc) * (1 - u * 0.75)],
+      [-tall * (1.15 - 0.75 * u), -0.13 * tall, tall * (0.1 + 0.8 * arc)],
+      [-tall * (1.25 - 0.9 * u), 0.13 * tall, tall * (0.06 + 0.75 * arc)],
+    ],
+    loose: every(1),
+    toes: [0.3, 0.3, 1.1, 1.1],
+  }
+  const landed = nudge(p, {
+    at: [0.16 * tall, 0, -0.26 * tall],
+    turn: [0.26, 0, 0],
+    waist: [-0.3, 0, 0],
+    neck: [0.3, 0, 0],
+    crest: [0.2, 0, 0],
+    head: [0.1, 0, 0],
+    jaw: 0.5,
+  })
+  if (u <= 0) return posed(p, crouched, act.w)
+  return u < 1 ? posed(crouched, air, clamp(u / 0.14)) : posed(landed, p, act.r)
+}
+export const moods: NonNullable<Nature['moods']> = {
+  // 血の跡をたどり、鼻を地面に付けて左右へ振る。
+  wary: (p, { t, seed, go }) => {
+    const sniff = Math.sin(t * 13 + seed) * (Math.sin(t * 2.1) > -0.3 ? 1 : 0),
+      sweep = Math.sin(t * 1.7 + seed)
+    return nudge(
+      posed(p, {
+        neck: [0.62, 0, 0.32 * sweep],
+        crest: [0.95, 0, 0.55 * sweep],
+        head: [1.12 + 0.05 * sniff, 0, 0.6 * sweep],
+      }),
+      {
+        at: [0.02, 0, -0.05 - 0.01 * go],
+        turn: [0.14, 0, 0.04 * sweep],
+        tail: [-0.5, 0.2 * Math.sin(t * 5), 0],
+      },
+    )
+  },
+  // 気づくと体を固め、頭だけを低く突き出す。
+  notice: (p) =>
+    nudge(posed(p, { neck: [-0.12, 0, 0], crest: [0, 0, 0], head: [0.08, 0, 0] }), {
+      at: [-0.03, 0, -0.05],
+      jaw: 0.18,
+      tail: [-0.7, 0, 0],
+    }),
+  chase: (p, { gallop }) =>
+    nudge(posed(p, { neck: [-0.16, 0, 0], crest: [-0.05, 0, 0], head: [0.14, 0, 0] }, 1 - gallop), {
+      jaw: 0.25,
+    }),
+  eat: (p, { t, seed }) => {
+    const tug = Math.max(0, Math.sin(t * 4.3 + seed)) ** 3
+    return nudge(
+      posed(p, {
+        neck: [0.75 - 0.2 * tug, 0.1, 0.1],
+        crest: [1.05 - 0.3 * tug, 0.2, 0.1],
+        head: [1.25 - 0.3 * tug, 0.3 * tug, 0.25 * tug],
+        jaw: 0.25,
+      }),
+      {
+        at: [-0.02 - 0.03 * tug, 0, -0.07],
+        turn: [0.22, 0, 0],
+      },
+    )
+  },
+  rest: (p, { t }) =>
+    nudge(p, {
+      at: [0, 0, -0.03],
+      neck: [0.5, 0, 0],
+      crest: [0.5, 0, 0],
+      head: [0.35 + 0.04 * Math.sin(t * 7), 0, 0],
+      jaw: 0.3,
+    }),
+  flee: (p) => nudge(p, { tail: [0.7, 0, 0], neck: [0.3, 0, 0] }),
+}
+export const houndMoves: Nature['moves'] = {
+  // 噛みつき。後ろへ引いてから首を伸ばし、噛んだまま振る。
+  bite: (p, o) => {
+    const shake = Math.sin(o.t * 34) * o.act.h * (1 - o.act.r)
+    return struck(
+      p,
+      o.act,
+      nudge(p, {
+        // 胸を地面へ伏せ、尻を上げて引く。
+        at: [-0.2, 0, -0.15],
+        turn: [0.34, 0, 0],
+        waist: [-0.3, 0, 0],
+        neck: [-0.8, 0, 0],
+        crest: [0.25, 0, 0],
+        head: [0.05, 0, 0],
+        jaw: 0.85,
+        tail: [-0.9, 0, 0],
+      }),
+      nudge(
+        posed(p, {
+          neck: [-0.22, 0, p.neck[2]],
+          crest: [-0.1, 0, p.crest[2]],
+          head: [0, 0.35 * shake, p.head[2] + 0.3 * shake],
+          feet: [[0.62, -0.1, 0.2], [0.55, 0.1, 0.12], p.feet[2], p.feet[3]],
+          loose: [1, 1, 0, 0],
+        }),
+        {
+          at: [0.32, 0, 0.05],
+          turn: [-0.24, 0, 0],
+          waist: [0.35, 0, 0],
+          jaw: 0.08,
+        },
+      ),
+    )
+  },
+  leap: (p, o) => pounce(p, o, houndRig.tall),
+  // 遠吠え。前脚を突っ張り、喉をまっすぐ上へ伸ばす。
+  howl: (p, o) => {
+    const up = o.act.fly > 0 ? 1 : o.act.w * 0.4
+    const wave = 0.04 * Math.sin(o.t * 21) * up
+    return struck(
+      p,
+      o.act,
+      nudge(p, { at: [-0.03, 0, -0.05], neck: [0.5, 0, 0], crest: [0.7, 0, 0], head: [0.6, 0, 0] }),
+      nudge(
+        posed(p, {
+          neck: [-0.95, 0, 0],
+          crest: [-1.15 + wave, 0, 0],
+          head: [-1.05 + wave, 0, 0],
+          jaw: 0.62,
+        }),
+        {
+          at: [-0.05, 0, 0],
+          turn: [-0.16, 0, 0],
+          waist: [-0.15, 0, 0],
+        },
+      ),
+    )
+  },
+}
+export function hound(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
+  const q = (n: number) => trait(s.seed, n)
+  const v = s.seed % 2
+  const dress: Dress = { hair: coats[Math.floor(q(21) * 4)]!, skin: 0xa39484 }
+  const lame = 2 + (s.seed % 2)
+  const n: Nature = {
+    rig: houndRig,
+    parts: kitOf(v),
+    size: (s.size ?? 1) * (0.98 + q(17) * 0.14),
+    dress,
+    stand,
+    dash: {
+      neck: [-0.1, 0, 0],
+      crest: [0.02, 0, 0],
+      head: [0.12, 0, 0],
+      tail: [0.05, 0, 0],
+      jaw: 0.4,
+    },
+    amp: { rise: 1.2, pitch: 1.15, flex: 0.62, nod: 0.16 },
+    moods,
+    // 片方の後ろ脚をかばい、着くたびに腰が落ちる。
+    habit: (p, o) => {
+      const dip =
+        Math.max(0, Math.sin(o.m.phase + (lame === 2 ? 0 : Math.PI))) * o.go * (1 - o.gallop)
+      return nudge(p, {
+        at: [0, 0, -0.018 * dip],
+        waist: [0.1 * dip, 0.16 * dip * (lame === 2 ? -1 : 1), 0],
+        neck: [0, (q(7) - 0.5) * 0.3, 0],
+        head: [0.1 * o.tic, 0.6 * o.tic, 0.5 * o.tic + (q(8) - 0.5) * 0.3],
+        jaw: 0.12 + 0.05 * Math.sin(o.t * 9),
+      })
+    },
+    moves: houndMoves,
+    fall: { fore: 0.2, hind: 0.3, reach: 0.6 },
+    look: { notch: 4, most: 1.2 },
+  }
+  const shown = living(out, s, seconds, m, n)
+  const { built: b, dress: own, mood } = shown
+  const k = mood.k
+  // 耳は片方だけ残る。
+  const j = v ? 0 : 1,
+    ey = j ? 1 : -1
+  out.put(
+    flap[j](),
+    dangle(k, 'ear', m, b.head, [-0.01, 0.052 * ey, 0.035], [-0.6, ey * 0.5, 0], 0.65, 0.12, 90),
+    own,
+  )
+  // 綱の先は地面に着いて、後ろへ引きずられる。
+  const c = Math.cos(m.angle + 2.7),
+    e = Math.sin(m.angle + 2.7)
+  cord(k, 'rope', m, b.necks[0]!, [0.085, 0.03, -0.08], 4, 0.19, s.z, [c, e, 0]).forEach((f, i) =>
+    out.put(i < 3 ? rope() : end(), f, own),
+  )
+  const d = spots(b, [0.12, 0, 0])
+  return shown.live ? { ...d, glow: [d.head] } : d
+}

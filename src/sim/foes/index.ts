@@ -1,0 +1,318 @@
+import { dist } from '../../core/math.ts'
+import { trait } from '../../core/rng.ts'
+import { mark } from '../body.ts'
+import { bosses, foeOf, isAnimal, isDead, type Brain, type FoeDef } from '../data/foes.ts'
+import type { Game } from '../game.ts'
+import { exposure, sense, type View } from './sense.ts'
+import { places } from '../../world/chart.ts'
+import { bossBrains } from '../bosses/index.ts'
+import { hourOf, isNight, nightOf, rate, type Foe } from '../state.ts'
+import { fell, hurtFoe, ignite } from '../strike.ts'
+import * as air from './air.ts'
+import * as beasts from './beasts.ts'
+import { swing } from './blow.ts'
+import * as dead from './dead.ts'
+import * as giants from './giants.ts'
+import { face, halt, part, settle } from './move.ts'
+import * as small from './small.ts'
+import { arise, calmed, settleSeat, spawn } from './spawn.ts'
+
+// 敵全体の進行。主人公の近くだけを毎 tick 動かし、遠くは止めておく。
+export const reach = { wake: 62, seat: 74, most: 42 } as const
+type Think = (g: Game, f: Foe, d: FoeDef, v: View) => void
+const brains: Record<Exclude<Brain, 'boss'>, Think> = {
+  dead: dead.walker,
+  runner: dead.runner,
+  crawler: dead.crawler,
+  rank: dead.rank,
+  headless: dead.headless,
+  severed: small.severed,
+  ghoul: dead.ghoul,
+  drowned: dead.drowned,
+  hound: beasts.hound,
+  wolf: beasts.wolf,
+  charger: beasts.charger,
+  stag: beasts.stag,
+  kelpie: beasts.kelpie,
+  swarm: small.swarm,
+  flies: small.flies,
+  rat: small.rat,
+  hand: small.hand,
+  harpy: air.harpy,
+  wyvern: air.wyvern,
+  gargoyle: air.gargoyle,
+  troll: giants.troll,
+  basilisk: giants.basilisk,
+  bearer: giants.bearer,
+  bowel: giants.bowel,
+  prey: small.prey,
+  crow: air.crow,
+  dog: small.dog,
+}
+const isBoss = (kind: string) => (bosses as readonly string[]).includes(kind)
+// 近くの敵を選び直し、まだ現れていない配置を加える。
+export function gather(g: Game) {
+  const { state } = g,
+    { hero } = state
+  if (state.tick % 15 && g.active.length) {
+    g.active = g.active.filter((f) => !f.hidden || f.dead === undefined)
+    return
+  }
+  for (const s of g.site.seats) {
+    if (state.spent[s.id] || s.layer !== hero.layer) continue
+    if (Math.hypot(s.x - hero.x, s.y - hero.y) > reach.seat) continue
+    if (s.when && !g.space.on(s.when)) continue
+    const f = settleSeat(g, s)
+    if (state.ending === 'stop') calmed(g, f)
+  }
+  const list = state.foes
+    .filter((f) => !f.hidden && f.layer === hero.layer && dist(f, hero) < reach.wake)
+    .map((f) => ({ f, d: dist(f, hero) - (isBoss(f.kind) ? 99 : 0) }))
+  list.sort((a, b) => a.d - b.d || (a.f.id < b.f.id ? -1 : 1))
+  // 動く敵の数に上限を置く。遺体は動かないので数えない。
+  let n = 0
+  g.active = []
+  for (const { f } of list) {
+    if (f.dead === undefined && ++n > reach.most) continue
+    g.active.push(f)
+  }
+}
+export function think(g: Game) {
+  const { state } = g
+  g.router.spent = 0
+  g.shown = exposure(g)
+  // 途中で敵が増減するので、写しを回す。
+  for (const f of g.active.slice()) {
+    const d = foeOf(f.kind)
+    if (f.burning) burn(g, f, d)
+    if (f.dead !== undefined) {
+      // 倒れる瞬間に届いていた攻撃は、相打ちになる。
+      if (f.act && f.dead === g.tick) swing(g, f, d, sense(g, f, d))
+      delete f.act
+      corpse(g, f, d)
+      continue
+    }
+    if (f.rise !== undefined) {
+      f.rise += 1 / (1.6 * rate) / (0.8 + trait(f.seed, 21) * 0.7)
+      f.vx = f.vy = 0
+      if (f.rise >= 1) delete f.rise
+      settle(g, f, d)
+      continue
+    }
+    if (f.kind === 'paired' && f.form['split'] === 1) {
+      split(g, f)
+      continue
+    }
+    f.poise = Math.max(0, f.poise - (d.poise * 0.22) / rate)
+    if (f.form['pain']) f.form['pain'] *= 0.9
+    const v = sense(g, f, d)
+    delete f.form['heed']
+    if (f.stagger > 0) {
+      f.stagger--
+      f.vx *= 0.86
+      f.vy *= 0.86
+      f.running = false
+    } else if (isDead(f.kind) && g.tick - state.beat.first < 130 && g.tick - state.beat.first > 8) {
+      // 夕方の最初の鼓動で、死者は手を止めて胸の方角を向く。
+      halt(f)
+      delete f.act
+      f.form['heed'] = 1
+      face(f, d, places.city, 0.7)
+    } else if (f.act && !f.form['swoop']) {
+      if (d.size === 'air') air.stoop(f)
+      swing(g, f, d, v)
+    } else if (f.form['fixed'] && f.aware < 1 && f.mind !== 'chase') halt(f)
+    else if (d.brain === 'boss') bossBrains[f.kind]?.(g, f, d, v)
+    else brains[d.brain](g, f, d, v)
+    if (d.size === 'air' && (f.aloft ?? 0) > 0) {
+      f.x += f.vx / rate
+      f.y += f.vy / rate
+      const floor = g.space.ground(f.layer, f.x, f.y)
+      f.z += (Math.max(floor, f.home.z - 6) - f.z) * 0.08
+    } else if (d.fast > 0) {
+      const hit = settle(g, f, d)
+      if (hit && f.running && (d.brain === 'runner' || d.brain === 'charger' || f.kind === 'blind'))
+        bang(g, f, d)
+    }
+    if (d.size === 'human' && isDead(f.kind)) tread(g, f)
+  }
+  part(g)
+}
+function bang(g: Game, f: Foe, d: FoeDef) {
+  if (Math.hypot(f.vx, f.vy) < 1.2 && !f.form['charge']) return
+  if (f.form['charge']) {
+    delete f.form['charge']
+    f.running = false
+    f.stagger = 80
+    f.vx = f.vy = 0
+    f.act = { name: 'crash', t: 0, beat: [2, 6, 40], struck: [] }
+    g.sound('crash', f, 24, { by: f.id, stuff: 'wood' })
+    f.hp -= 8
+    return
+  }
+  dead.crash(g, f, d)
+}
+function tread(g: Game, f: Foe) {
+  const last = (f.trod ??= { x: f.x, y: f.y })
+  if (Math.hypot(f.x - last.x, f.y - last.y) < (f.running ? 1.3 : 0.62)) return
+  last.x = f.x
+  last.y = f.y
+  if (dist(f, g.state.hero) < 26)
+    g.sound('step', f, 0, {
+      who: f.kind,
+      stuff: g.space.depth(f) > 0.15 ? 'water' : g.space.footing(f).stuff,
+      far: f.running ? 22 : 12,
+      vary: trait(f.seed, 3),
+    })
+}
+function burn(g: Game, f: Foe, d: FoeDef) {
+  f.burning!--
+  if (g.space.depth(f) > 0.4) f.burning = 0
+  if (f.burning! <= 0) delete f.burning
+  if (f.dead !== undefined) {
+    if ((f.form['char'] = (f.form['char'] ?? 0) + 1) > 7 * rate && !f.still) f.still = 'burnt'
+    return
+  }
+  const wet = f.kind === 'drowned' || f.kind === 'sunken' ? 0.35 : 1
+  f.hp -= (d.size === 'large' || d.size === 'boss' ? 0.55 : 0.42) * wet
+  if (g.tick % 20 === 0) mark(g, 'ember', f, 0.1)
+  if (f.hp <= 0) {
+    f.burning = Math.max(f.burning ?? 0, 8 * rate)
+    fell(g, f, f.facing, 'fire')
+  }
+  // 隣の者へ燃え移る。
+  if (g.tick % 25 === f.seed % 25)
+    for (const o of g.active)
+      if (o !== f && !o.burning && dist(o, f) < 0.8 && g.random('fire')() < 0.3) ignite(g, o, 120)
+}
+export function split(g: Game, f: Foe) {
+  g.state.foes.splice(g.state.foes.indexOf(f), 1)
+  g.active.splice(g.active.indexOf(f), 1)
+  g.sound('shriek', f, 16, { who: 'paired', by: f.id })
+  for (const s of [-1, 1]) {
+    const x = f.x + Math.cos(f.facing + 1.57) * 0.4 * s,
+      y = f.y + Math.sin(f.facing + 1.57) * 0.4 * s
+    const o = spawn(
+      g,
+      'walker',
+      { layer: f.layer, x, y, z: f.z, turn: f.facing },
+      {
+        hp: 34,
+        stagger: 26,
+        aware: 1,
+        mind: 'chase',
+        ...(f.seen ? { seen: f.seen } : {}),
+        ...(f.target ? { target: f.target } : {}),
+        ...(f.passing ? { passing: true } : {}),
+        lost: [s < 0 ? 'armL' : 'armR'],
+        risen: 1,
+        who: 'torn',
+      },
+    )
+    o.vx = Math.cos(f.facing + 1.57) * 2 * s
+    o.vy = Math.sin(f.facing + 1.57) * 2 * s
+    g.active.push(o)
+  }
+}
+function corpse(g: Game, f: Foe, d: FoeDef) {
+  const { hero } = g.state,
+    age = g.tick - f.dead!
+  f.stagger = 0
+  if ((f.aloft ?? 0) > 0) {
+    f.vz -= 9.8 / rate
+    f.aloft = Math.max(0, f.aloft! + f.vz / rate)
+    if (!f.aloft) {
+      g.sound('fall', f, d.heavy ? 26 : 9, { by: f.id, stuff: 'flesh' })
+      f.vz = 0
+    }
+  }
+  if (age < 40 && d.fast) {
+    f.vx *= 0.9
+    f.vy *= 0.9
+    settle(g, f, d)
+  }
+  if (age === 14 && d.size !== 'small')
+    g.sound('fall', f, d.heavy ? 22 : 7, { by: '', stuff: 'flesh', who: f.kind })
+  if (f.kind === 'bloated' && !f.form['burst'] && age > 16 && f.dead! > 0) burst(g, f)
+  // 死体に紛れた者は、踏み込むか背を向けた時に起きる。
+  if (f.form['sham'] && !f.still) {
+    const s = dist(f, hero)
+    const near = Math.abs(hero.z - f.z) < 1.2 && hero.dead === undefined
+    if (near && s < 1.5 && !hero.crouch) f.form['sham']++
+    const close = near && s < 2.6 && (f.form['sham'] > 14 || (isNight(g.state) && s < 1.8))
+    if (close && g.tick % 10 === f.seed % 10 && g.random('sham')() < 0.35) {
+      arise(g, f, { hp: 1 })
+      f.risen = 0
+      f.aware = 1
+      f.mind = 'chase'
+      f.seen = { layer: hero.layer, x: hero.x, y: hero.y, z: hero.z, t: g.tick }
+      f.target = 'hero'
+    }
+  }
+}
+function burst(g: Game, f: Foe) {
+  f.form['burst'] = 1
+  const { hero } = g.state
+  g.sound('burst', f, 26, { who: f.kind, by: '' })
+  for (let i = 0; i < 5; i++)
+    mark(
+      g,
+      'ember',
+      { ...f, x: f.x + Math.cos(i * 1.3) * 0.9, y: f.y + Math.sin(i * 1.3) * 0.9 },
+      0.2,
+    )
+  if (hero.layer === f.layer && dist(hero, f) < 2.7 && Math.abs(hero.z - f.z) < 2) {
+    // 痛みは少ないが、しばらく匂いを追われる。
+    hero.soaked = g.state.time + 1.6
+    hero.gore = Math.min(1, hero.gore + 0.3)
+    hero.vein = Math.min(100, hero.vein + 2)
+    g.news.push({ kind: 'shake', force: 0.5, long: 9 })
+    g.say('熱い神の血を浴びた。匂いが取れない')
+  }
+  for (const o of g.active)
+    if (o !== f && o.dead === undefined && dist(o, f) < 2.6) {
+      if (isDead(o.kind))
+        hurtFoe(g, o, {
+          harm: 14,
+          how: 'crush',
+          weight: 60,
+          from: Math.atan2(o.y - f.y, o.x - f.x),
+          by: '',
+        })
+    }
+}
+// 鼓動。人の形の遺体は、死んだ次の夜に一度だけ起き上がる。
+export function risers(g: Game) {
+  const night = nightOf(g.state),
+    { hero } = g.state
+  let n = 0
+  for (const f of g.state.foes) {
+    if (f.dead === undefined || f.still || f.hidden || f.burning || f.form['sham']) continue
+    const d = foeOf(f.kind)
+    if (!d.rises || f.risen || (f.form['nights'] ?? night) >= night) continue
+    // 近くで一斉に起きないよう、鼓動ごとに分ける。
+    if (dist(f, hero) < reach.wake && f.layer === hero.layer && n >= 3) continue
+    if (trait(f.seed, 30 + g.state.beat.n) < 0.45) continue
+    n++
+    arise(g, f)
+  }
+}
+// 古い遺体と、去った敵を片付ける。
+export function tidy(g: Game) {
+  const { hero } = g.state,
+    day = !isNight(g.state) && hourOf(g.state) > 6,
+    night = nightOf(g.state)
+  g.state.foes = g.state.foes.filter((f) => {
+    const away = f.layer !== hero.layer || dist(f, hero) > 34
+    if (f.hidden && f.dead !== undefined) return false
+    if (!away || isBoss(f.kind)) return true
+    if (f.passing && day && f.dead === undefined) return false
+    if (f.dead !== undefined && !f.form['sham']) {
+      if (f.stock?.length || f.who) return true
+      const old = night - (f.form['nights'] ?? night)
+      return !(old > (f.still || f.risen ? 0 : 1)) && !(isAnimal(f.kind) && old > 0)
+    }
+    return true
+  })
+}
+export { spawn, arise }

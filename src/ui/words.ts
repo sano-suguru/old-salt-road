@@ -1,0 +1,133 @@
+import { itemOf } from '../sim/data/items.ts'
+import { freshWord, loadWord, wearWord, weightWord } from '../sim/data/words.ts'
+import { load } from '../sim/bag.ts'
+import { bleeding } from '../sim/hurt.ts'
+import { most } from '../sim/body.ts'
+import { stageOf, type ClassId, type FolkId, type Hero, type Stack } from '../sim/state.ts'
+
+// 画面に出す言葉。数値は出さず、段階で伝える。
+export const classNames: Record<ClassId, string> = {
+  knight: '聖堂騎士',
+  headsman: '処刑人',
+  hunter: '狩人',
+  robber: '墓荒らし',
+}
+export const folkNames: Record<FolkId, string> = {
+  liese: 'リーゼ',
+  till: 'ティル',
+  jost: 'ヨースト',
+  berta: 'ベルタ',
+  mathis: 'マティス',
+}
+export const folkRoles: Record<FolkId, string> = {
+  liese: '薬師',
+  till: '少年',
+  jost: '坑夫',
+  berta: '鐘を作る人',
+  mathis: '渡守',
+}
+export const regionNames: Record<string, string> = {
+  road: '街道',
+  village: '五つ岩の村',
+  field: '赤旗の古戦場',
+  marsh: '沈み村の沼',
+  mine: '血の鉱山',
+  city: 'ローデンの都',
+  forest: '呼び声の森',
+  fortress: '見張りの城塞',
+  flower: '花の丘',
+  heart: '地下',
+}
+export const slotNames = {
+  right: '右手',
+  left: '左手',
+  back: '背中',
+  body: '体',
+  head: '頭',
+  feet: '足',
+  cloak: '外套',
+} as const
+export const kanji = (n: number) =>
+  ['〇', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'][n] ?? String(n)
+// 一日の中の時を、時計を使わずに言う。
+export const partOfDay = (hour: number) =>
+  hour < 4
+    ? '真夜中'
+    : hour < 6
+      ? '夜明け前'
+      : hour < 9
+        ? '朝'
+        : hour < 15
+          ? '昼'
+          : hour < 17.5
+            ? '夕方前'
+            : hour < 19
+              ? '夕方'
+              : '夜'
+export function stackWords(s: Stack, time: number): string[] {
+  const d = itemOf(s.id),
+    out: string[] = []
+  if (d.food?.keep && s.made !== undefined) out.push(freshWord(time - s.made, d.food.keep))
+  if ((d.weapon || d.shield || d.wear || d.light) && s.wear !== undefined)
+    out.push(wearWord(s.id, s.wear))
+  if (s.blood) out.push('神の血で燃える')
+  if (d.weapon?.shot?.reload) out.push(s.loaded ? 'つがえてある' : '')
+  out.push(weightWord(d.weight * s.n))
+  return out.filter(Boolean)
+}
+const parts = { arm: '腕', leg: '脚', body: '胴', head: '頭' } as const
+export function woundWord(w: Hero['wounds'][number]) {
+  const what =
+    w.kind === 'cut'
+      ? w.grade > 1
+        ? '深い切り傷'
+        : '切り傷'
+      : w.kind === 'bite'
+        ? '噛み傷'
+        : '骨折'
+  const how = w.dressed
+    ? w.kind === 'break'
+      ? '添え木を当てた'
+      : '布を巻いた'
+    : w.kind === 'break'
+      ? '添え木が要る'
+      : '血が出ている'
+  const rot = w.rot > 0.6 ? '熱を持ち、膿んでいる' : w.rot > 0.25 ? '赤く腫れている' : ''
+  return { title: `${parts[w.part]}の${what}`, text: [how, rot].filter(Boolean).join('。') }
+}
+// 持ち物の画面で確かめる体の様子。悪い所から並べる。
+export function bodyWords(h: Hero): { text: string; bad: 0 | 1 | 2 }[] {
+  const out: { text: string; bad: 0 | 1 | 2 }[] = []
+  const add = (text: string, bad: 0 | 1 | 2) => out.push({ text, bad })
+  const v = h.hp / most(h)
+  if (h.hp < 25) add('立っているのがやっとだ', 2)
+  else if (h.hp < 50) add('傷が深く、力が入らない', 2)
+  else if (v < 0.8) add('あちこちが痛む', 1)
+  if (bleeding(h) > 0.6) add('血が流れ続けている', 2)
+  else if (bleeding(h) > 0) add('血がにじんでいる', 1)
+  if (h.drink < 15) add('喉が渇いて、目がかすむ', 2)
+  else if (h.drink < 40) add('喉が渇いている', 1)
+  if (h.food < 15) add('空腹で、手が震える', 2)
+  else if (h.food < 40) add('腹が減っている', 1)
+  if (h.warm < 25) add('寒さで指が動かない', 2)
+  else if (h.warm < 50) add('体が冷えている', 1)
+  if (h.wet > 60) add('服がずぶ濡れだ', 1)
+  if (h.tired > 85) add('眠らないと倒れそうだ', 2)
+  else if (h.tired > 60) add('疲れている', 1)
+  if (h.dread > 70) add('いないはずの足音が聞こえる', 2)
+  const stage = stageOf(h.vein)
+  if (stage)
+    add(
+      [
+        '',
+        '手首の血管が、薄い琥珀色に光る',
+        '鼓動が二つ聞こえる',
+        '暗がりがよく見え、食べ物が喉を通りにくい',
+        '血管の光が消えない。もう戻らない',
+      ][stage]!,
+      stage > 2 ? 2 : 1,
+    )
+  if (!out.length) add('体に悪い所はない', 0)
+  return out.toSorted((a, b) => b.bad - a.bad)
+}
+export const burden = (h: Hero) => loadWord(load(h))

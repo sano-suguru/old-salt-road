@@ -1,0 +1,741 @@
+import { clamp } from '../core/math.ts'
+import { Volumes } from '../body/core/volume.ts'
+import { rows, tones } from '../art/tones.ts'
+import { partOf, type Item, type Site } from '../world/site.ts'
+import type { Space } from '../world/space.ts'
+import { Air, airStride } from './air.ts'
+import { Atlas } from './atlas.ts'
+import { Backdrop, bareSide, margin, Paint, type Cut, type View } from './backdrop.ts'
+import { Crowd } from './crowd.ts'
+import { Kit, supported, unit } from './gl.ts'
+import { Ground } from './ground.ts'
+import { Quarry } from './quarry.ts'
+import { cosB, H, sinB, viewport, W, type Camera } from './screen.ts'
+import * as body from './shaders/body.ts'
+import * as brick from './shaders/brick.ts'
+import { bodyLimit, lampLimit, mapSide, rays, screen, shading, span } from './shaders/common.ts'
+import * as terrain from './shaders/ground.ts'
+import * as lighting from './shaders/light.ts'
+import * as post from './shaders/post.ts'
+import { chartCells, chartMetres, type Sight } from './sight.ts'
+import { sheetSide, sprites } from './sprites.ts'
+
+const two = <T>(make: () => T): [T, T] => [make(), make()]
+type Triple = readonly [number, number, number]
+export type Sky = {
+  // 昼の割合。
+  day: number
+  sun: Triple
+  sky: Triple
+  fogColor: Triple
+  fog: number
+  // 目が慣れた足元の明るさと、屋内に残る外光の割合。
+  night: readonly [number, number, number, number]
+  slant: readonly [number, number]
+  // 雲の影の流れと濃さ。
+  clouds: readonly [number, number]
+  // 日差しの帯、明るい所のにじみ、灯りの周りの光。
+  haze: Triple
+  mist: number
+}
+// 戸、荷車、落とした物など、動くか、いつでも消える部品。
+export type Thing = {
+  part: string
+  x: number
+  y: number
+  z: number
+  turn: number
+  tilt?: number
+  roll?: number
+  size?: number
+  look?: number
+  lit?: boolean
+}
+export type Shot = {
+  camera: Camera
+  layer: number
+  cut: { key: string; cut: Cut } | undefined
+  lit: boolean
+  sky: Sky
+  hero: { x: number; y: number; z: number; tall: number }
+  indoors: boolean
+  things: readonly Thing[]
+  bodies: Volumes
+  // 影と縁取りを付ける体。先頭が主人公。
+  figures: readonly { x: number; y: number; z: number; tall: number }[]
+  sight: Sight
+  air: Air
+  beat: number
+  // 残酷な表現を控えめにする時は0。
+  gore: number
+  mood: readonly [number, number, number, number]
+  // 軽量設定。日差しの帯と、にじみを省く。
+  plain?: boolean
+  pulse: readonly [number, number, number, number]
+  seconds: number
+}
+export const fits = (gl: WebGL2RenderingContext) => supported(gl)
+
+// 部品の座標で見た位置。
+const local = (it: Item, x: number, y: number) => {
+  const c = Math.cos(it.turn),
+    q = Math.sin(it.turn),
+    dx = x - it.x,
+    dy = y - it.y
+  return [(dx * c + dy * q) / it.size, (dy * c - dx * q) / it.size] as const
+}
+export class Stage {
+  readonly canvas: HTMLCanvasElement
+  private kit!: Kit
+  private programs!: ReturnType<typeof compile>
+  private atlas!: Atlas
+  private ground!: Ground
+  private crowd!: Crowd
+  private paint!: Paint
+  private backdrop!: Backdrop
+  private near!: { albedo: WebGLTexture; bearing: WebGLTexture; depth: WebGLTexture }
+  private frames!: {
+    moving: WebGLFramebuffer
+    surface: WebGLFramebuffer
+    lit: WebGLFramebuffer
+    floating: WebGLFramebuffer
+    trimmed: WebGLFramebuffer
+    aura: WebGLFramebuffer
+    spare: WebGLFramebuffer
+    done: [WebGLFramebuffer, WebGLFramebuffer]
+  }
+  private pictures!: {
+    lit: WebGLTexture
+    trimmed: WebGLTexture
+    done: [WebGLTexture, WebGLTexture]
+    veil: [WebGLTexture, WebGLTexture]
+  }
+  private airVao!: WebGLVertexArrayObject
+  private airBuffer!: WebGLBuffer
+  private blank!: WebGLVertexArrayObject
+  readonly quarry: Quarry
+  private site: Site | undefined
+  private space: Space | undefined
+  private current = 0
+  private blend = 0
+  private melting = false
+  private last = 0
+  private hole = 0
+  private hiding: readonly Item[] = []
+  private bloom = 0
+  lost = false
+  onrestore: () => void = () => {}
+
+  constructor(canvas: HTMLCanvasElement, base: string) {
+    this.canvas = canvas
+    this.quarry = new Quarry(base)
+    const gl = canvas.getContext('webgl2', {
+      alpha: false,
+      antialias: false,
+      depth: false,
+      powerPreference: 'high-performance',
+      preserveDrawingBuffer: false,
+    })
+    if (!gl || !supported(gl)) throw Error('この端末では画面を描けません')
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault()
+      this.lost = true
+    })
+    canvas.addEventListener('webglcontextrestored', () => {
+      this.build(gl)
+      this.lost = false
+      if (this.site && this.space) this.world(this.site, this.space)
+      this.onrestore()
+    })
+    this.build(gl)
+  }
+  private build(gl: WebGL2RenderingContext) {
+    const kit = (this.kit = new Kit(gl))
+    gl.disable(gl.DITHER)
+    gl.enable(gl.DEPTH_TEST)
+    gl.depthFunc(gl.LEQUAL)
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+    this.programs = compile(kit)
+    const cube = gl.createBuffer()
+    gl.bindBuffer(gl.ARRAY_BUFFER, cube)
+    gl.bufferData(
+      gl.ARRAY_BUFFER,
+      // 外向きが表になる12枚の三角形。
+      new Float32Array(
+        [
+          0, 2, 6, 0, 6, 4, 1, 5, 7, 1, 7, 3, 0, 4, 5, 0, 5, 1, 2, 3, 7, 2, 7, 6, 0, 1, 3, 0, 3, 2,
+          4, 6, 7, 4, 7, 5,
+        ].flatMap((v) => [v & 1, (v >> 1) & 1, v >> 2]),
+      ),
+      gl.STATIC_DRAW,
+    )
+    kit.plane('swatch', gl.RGBA8, 256, rows)
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, rows, gl.RGBA, gl.UNSIGNED_BYTE, tones())
+    kit.plane('sprites', gl.RGBA8, sheetSide, sheetSide)
+    gl.texSubImage2D(
+      gl.TEXTURE_2D,
+      0,
+      0,
+      0,
+      sheetSide,
+      sheetSide,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      sprites(),
+    )
+    kit.plane('reach', gl.R32F, rays * 4, lampLimit + 1)
+    kit.plane('memory', gl.RG8, chartCells, chartCells, true)
+    this.atlas = new Atlas(kit, this.quarry, cube)
+    this.ground = new Ground(kit, this.quarry)
+    this.crowd = new Crowd(kit, cube)
+    this.paint = new Paint(kit, this.programs, this.atlas, this.ground)
+    this.backdrop = new Backdrop(kit, this.paint)
+    this.ground.onplot = (x, y, z0, z1) => this.backdrop.relay(x, y, 8, z0, z1)
+    const moving = kit.target([], kit.plane('moving', gl.DEPTH_COMPONENT24, mapSide, mapSide))
+    this.near = {
+      albedo: kit.plane('albedo', gl.RGBA8, W, H),
+      bearing: kit.plane('bearing', gl.RGBA8, W, H),
+      depth: kit.plane('depth', gl.DEPTH_COMPONENT24, W, H),
+    }
+    const surface = kit.target([this.near.albedo, this.near.bearing], this.near.depth)
+    const lit = kit.plane('picture', gl.RGB10_A2, W, H),
+      trimmed = kit.plane('picture', gl.RGB10_A2, W, H)
+    const done = two(() => kit.plane('previous', gl.RGBA8, W, H))
+    const veil = two(() => kit.plane('aura', gl.RGB10_A2, W / 4, H / 4, true))
+    this.pictures = { lit, trimmed, done, veil }
+    this.frames = {
+      moving,
+      surface,
+      lit: kit.target([lit]),
+      floating: kit.target([lit]),
+      trimmed: kit.target([trimmed]),
+      aura: kit.target([veil[0]]),
+      spare: kit.target([veil[1]]),
+      done: [kit.target([done[0]]), kit.target([done[1]])],
+    }
+    this.blank = gl.createVertexArray()
+    this.airVao = gl.createVertexArray()
+    this.airBuffer = gl.createBuffer()
+    gl.bindVertexArray(this.airVao)
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
+    gl.bufferData(
+      gl.ARRAY_BUFFER,
+      new Float32Array([0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1]),
+      gl.STATIC_DRAW,
+    )
+    gl.enableVertexAttribArray(0)
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.airBuffer)
+    for (let i = 0; i < 4; i++) {
+      gl.enableVertexAttribArray(i + 1)
+      gl.vertexAttribPointer(i + 1, 4, gl.FLOAT, false, airStride * 4, i * 16)
+      gl.vertexAttribDivisor(i + 1, 1)
+    }
+  }
+  world(site: Site, space: Space) {
+    this.site = site
+    this.space = space
+    this.paint.site = site
+    this.paint.alive = (it) => !space.gone.has(it.id) && (!it.when || space.on(it.when))
+    this.paint.reset()
+    this.ground.world(site.survey)
+    this.backdrop.redo()
+  }
+  // 状態が変わって現れた、または消えた物の周りを描き直す。
+  mend(item: Item) {
+    this.backdrop.mend(item)
+  }
+  // 水位を変えた後に、地面を計算し直す。
+  flood() {
+    this.ground.refresh()
+  }
+  // 画面に入る物が揃ったか。読み込み中と暗転の終わりを決める。
+  ready(x: number, y: number) {
+    if (this.lost) return false
+    const missing = this.ground.missing(x, y, 14)
+    let parts = 0
+    for (const it of this.paint.items())
+      if (
+        Math.hypot(it.x - x, it.y - y) < 30 &&
+        this.paint.alive(it) &&
+        this.quarry.has(it.part) &&
+        this.atlas.waiting(it.part)
+      )
+        parts++
+    return !missing && !parts && !this.backdrop.busy
+  }
+  progress(x: number, y: number) {
+    let all = 0,
+      left = 0
+    for (const it of this.paint.items()) {
+      if (Math.hypot(it.x - x, it.y - y) > 30 || !this.paint.alive(it)) continue
+      all++
+      if (this.atlas.waiting(it.part)) left++
+    }
+    return { left: left + this.ground.missing(x, y, 14), all: all + 16 }
+  }
+  // 別の場所へ移る前に、行き先の地面と部品を頼んでおく。
+  prepare(x: number, y: number, layer: number) {
+    this.ground.ask(layer, x, y, 16)
+    if (!this.site) return
+    for (const it of this.site.itemsNear(layer, x - 20, y - 20, x + 20, y + 20, new Set()))
+      this.atlas.want(it.part)
+  }
+  get detail() {
+    return { atlas: this.atlas.full, plots: this.ground.waiting, parts: this.atlas.busy }
+  }
+  private bindNear() {
+    this.kit.bind('albedo', this.near.albedo)
+    this.kit.bind('bearing', this.near.bearing)
+    this.kit.bind('depth', this.near.depth)
+  }
+  private full() {
+    const { gl } = this.kit
+    gl.bindVertexArray(this.blank)
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+  }
+  private things(
+    p: ReturnType<typeof compile>['brick'],
+    list: readonly Thing[],
+    dir: Triple,
+    color: boolean,
+    lit: boolean,
+  ) {
+    const { gl } = this.kit
+    gl.useProgram(p.p)
+    gl.enable(gl.CULL_FACE)
+    for (const t of list) {
+      const m = this.atlas.want(t.part)
+      if (!m) continue
+      const v = (t.size ?? 1) / 24,
+        c = Math.cos(t.turn),
+        s = Math.sin(t.turn),
+        a = t.tilt ?? 0,
+        b = t.roll ?? 0,
+        ca = Math.cos(a),
+        sa = Math.sin(a),
+        cb = Math.cos(b),
+        sb = Math.sin(b)
+      // 向き、前後の傾き（y軸まわり）、左右の傾き（x軸まわり）の順。
+      const x = [c * ca, s * ca, -sa],
+        y = [c * sa * sb - s * cb, s * sa * sb + c * cb, ca * sb],
+        z = [c * sa * cb + s * sb, s * sa * cb - c * sb, ca * cb]
+      gl.uniformMatrix3fv(
+        p.at('axes'),
+        false,
+        [...x, ...y, ...z].map((n) => n * v),
+      )
+      const [ox, oy, oz] = m.origin,
+        q = t.size ?? 1
+      gl.uniform3f(
+        p.at('root'),
+        t.x + (ox * x[0]! + oy * y[0]! + oz * z[0]!) * q,
+        t.y + (ox * x[1]! + oy * y[1]! + oz * z[1]!) * q,
+        t.z + (ox * x[2]! + oy * y[2]! + oz * z[2]!) * q,
+      )
+      const dot = (n: number[]) => (dir[0] * n[0]! + dir[1] * n[1]! + dir[2] * n[2]!) / v
+      gl.uniform3f(p.at('ray'), dot(x), dot(y), dot(z))
+      if (color)
+        gl.uniform1i(
+          p.at('row'),
+          (t.look ?? this.site!.survey.lookAt(t.x, t.y)) * 2 + (t.lit && lit ? 1 : 0),
+        )
+      gl.bindVertexArray(m.vao)
+      gl.bindBuffer(gl.ARRAY_BUFFER, m.buffer)
+      for (let i = 0; i < 3; i++)
+        gl.vertexAttribPointer(i + 1, 3, gl.UNSIGNED_SHORT, false, 18, i * 6)
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, m.count)
+    }
+    gl.disable(gl.CULL_FACE)
+  }
+  // 主人公を隠している物。目へ向かう線が、手前の物の塊を通るかで調べる。
+  private hiders(s: Shot) {
+    const { hero, camera } = s,
+      out: Item[] = []
+    if (s.cut || !hero.tall) return out
+    const sa = Math.sin(camera.angle),
+      ca = Math.cos(camera.angle)
+    for (const it of this.paint.items()) {
+      if (!this.paint.alive(it)) continue
+      const m = this.atlas.models.get(it.part)
+      if (!m || m.hi[2] * it.size < 1.3) continue
+      const c = Math.cos(it.turn),
+        q = Math.sin(it.turn),
+        px = hero.x - it.x,
+        py = hero.y - it.y,
+        x = px * c + py * q,
+        y = py * c - px * q,
+        z = hero.z - it.z
+      const d = [cosB * (sa * c + ca * q), cosB * (ca * c - sa * q), sinB]
+      const pierced = (rise: number, lo: ArrayLike<number>, hi: ArrayLike<number>, i: number) => {
+        let t0 = 0.4,
+          t1 = 60
+        const o = [x, y, z + rise]
+        for (let k = 0; k < 3 && t0 < t1; k++) {
+          const a = lo[i + k]! * it.size,
+            b = hi[i + k]! * it.size
+          if (Math.abs(d[k]!) < 1e-6) {
+            if (o[k]! < a || o[k]! > b) return false
+            continue
+          }
+          const u = (a - o[k]!) / d[k]!,
+            v = (b - o[k]!) / d[k]!
+          t0 = Math.max(t0, Math.min(u, v))
+          t1 = Math.min(t1, Math.max(u, v))
+        }
+        return t0 < t1
+      }
+      const { bounds } = m,
+        ends = bounds.subarray(3)
+      const covers = (rise: number) => {
+        if (!pierced(rise, m.lo, m.hi, 0)) return false
+        for (let i = 0; i < bounds.length; i += 6) if (pierced(rise, bounds, ends, i)) return true
+        return false
+      }
+      if (covers(hero.tall * 0.25) || covers(hero.tall * 0.8)) out.push(it)
+    }
+    return out
+  }
+  // 隠している物と、その中の家具を抜く。主人公を載せている物は残し、手前だけを切る。
+  private omit(list: readonly Item[], hero: Shot['hero']) {
+    const gone = list.filter((it) => {
+      const [x, y] = local(it, hero.x, hero.y),
+        z = (hero.z - it.z) / it.size
+      return !partOf(it.part).floors?.some(
+        (f) =>
+          Math.abs(f.z - z) < Math.abs(f.rise ?? 0) / 2 + 0.3 &&
+          Math.hypot(f.x - x, f.y - y) < Math.hypot(f.w, f.d) / 2,
+      )
+    })
+    return (it: Item) =>
+      gone.some((g) => {
+        if (g === it) return true
+        const m = this.atlas.models.get(g.part)
+        if (!m || it.z < g.z - 0.5) return false
+        const [x, y] = local(g, it.x, it.y)
+        return x > m.lo[0] + 0.3 && x < m.hi[0] - 0.3 && y > m.lo[1] + 0.3 && y < m.hi[1] - 0.3
+      })
+  }
+
+  draw(s: Shot) {
+    if (this.lost || !this.site) return
+    const { kit, programs, paint, backdrop } = this,
+      { gl } = kit
+    const dt = Math.min(0.1, Math.max(0, s.seconds - this.last))
+    this.last = s.seconds
+    this.atlas.clock++
+    paint.gather(s.camera.x, s.camera.y, s.layer)
+    // 1コマに送る量は経った時間に合わせる。
+    this.atlas.feed(Math.max(60, dt * 9000))
+    this.ground.update(s.layer, s.camera.x, s.camera.y)
+    if (this.atlas.fresh.length) {
+      const names = new Set(this.atlas.fresh)
+      this.atlas.fresh.length = 0
+      for (const it of paint.items()) if (names.has(it.part) && paint.alive(it)) backdrop.mend(it)
+    }
+    const want: View = {
+      key: `${s.camera.k}/${s.camera.angle.toFixed(3)}/${s.layer}/${s.lit ? 1 : 0}/${s.cut?.key ?? ''}`,
+      k: s.camera.k,
+      angle: s.camera.angle,
+      layer: s.layer,
+      lit: s.lit,
+      cut: s.cut?.cut,
+    }
+    if (backdrop.update(want, s.camera, s.sky.slant, s.seconds) && this.last > 0) this.blend = 1
+    else this.blend = Math.max(0, this.blend - dt / 0.22)
+    const v = backdrop.view!
+    const camera = { ...s.camera, k: v.k, angle: v.angle },
+      at = Backdrop.origin(camera)
+    const sa = Math.sin(v.angle),
+      ca = Math.cos(v.angle)
+    const heading = [-sa * cosB, -ca * cosB, -sinB] as const
+    const ox = -at.x,
+      oy = -at.y
+
+    // 隠れている間だけ、体の周りの手前の物を抜く。
+    const { hero } = s
+    const hiders = this.hiders({ ...s, camera })
+    if (hiders.length) this.hiding = hiders
+    this.hole += ((hiders.length ? 1 : 0) - this.hole) * (1 - Math.exp(-dt * 9))
+    const hx = Math.round((hero.x * ca - hero.y * sa) * v.k),
+      hy = Math.round(
+        ((hero.x * sa + hero.y * ca) * sinB - (hero.z + hero.tall * 0.5) * cosB) * v.k,
+      )
+    if (this.hole > 0.03) {
+      // 主人公より0.5 m手前の面から奥だけを残す。
+      const plane = [-sa, -ca, -(hero.x * sa + hero.y * ca + 0.5)] as const
+      backdrop.uncover(
+        hx,
+        hy,
+        {
+          mode: 2,
+          nearA: plane,
+          nearB: plane,
+          farA: plane,
+          farB: plane,
+          low: hero.z + 0.7,
+          ceil: 0,
+        },
+        `${hero.z.toFixed(1)}/${this.hiding.map((it) => it.id).join()}`,
+        this.omit(this.hiding, hero),
+      )
+    }
+
+    const slant = s.sky.slant,
+      scale = mapSide / 24
+    const mx = Math.round((s.camera.x - slant[0] * s.camera.z) * scale),
+      my = Math.round((s.camera.y - slant[1] * s.camera.z) * scale)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.moving)
+    gl.viewport(0, 0, mapSide, mapSide)
+    gl.clear(gl.DEPTH_BUFFER_BIT)
+    const cast = [programs.bodyShadow, programs.brickShadow]
+    for (const p of cast) {
+      gl.useProgram(p.p)
+      gl.uniform1i(p.at('stage'), 1)
+      gl.uniform2f(p.at('slant'), slant[0], slant[1])
+      gl.uniform3f(p.at('mapping'), mx, my, scale)
+    }
+    if (!s.layer) {
+      gl.uniform1i(programs.brickShadow.at('cutting'), 0)
+      this.things(programs.brickShadow, s.things, [-slant[0], -slant[1], -1], false, s.lit)
+      gl.useProgram(programs.bodyShadow.p)
+      this.crowd.draw(s.bodies)
+    }
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.surface)
+    gl.viewport(0, 0, W, H)
+    backdrop.bind()
+    const { copy } = programs
+    gl.useProgram(copy.p)
+    gl.uniform2i(copy.at('origin'), margin + at.x - backdrop.at.x, margin - (at.y - backdrop.at.y))
+    const cx = hx - at.x + W / 2,
+      cy = H / 2 - (hy - at.y)
+    gl.uniform3f(copy.at('hole'), cx, cy, this.hole > 0.03 ? this.hole * 1.5 * v.k : 0)
+    const bare = backdrop.bareAt
+    if (bare)
+      gl.uniform2i(
+        copy.at('bareFrom'),
+        bare.x - at.x + W / 2 - bareSide / 2,
+        H / 2 - (bare.y - at.y) - bareSide / 2,
+      )
+    paint.screen()
+    gl.viewport(W / 2 - span, H / 2 - span, 2 * span, 2 * span)
+    const figure = programs.body,
+      thing = programs.thing
+    paint.aim(thing, v, ox, oy)
+    paint.cut(thing, v.cut)
+    backdrop.light(thing, s.layer)
+    this.things(thing, s.things, heading, true, s.lit)
+    paint.aim(figure, v, ox, oy)
+    paint.cut(figure, v.cut)
+    backdrop.light(figure, s.layer)
+    gl.uniform1f(figure.at('mild'), s.gore)
+    this.crowd.draw(s.bodies)
+
+    this.send(s.sight)
+    gl.disable(gl.DEPTH_TEST)
+    gl.viewport(0, 0, W, H)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.lit)
+    this.bindNear()
+    const { light } = programs
+    paint.aim(light, v, ox, oy)
+    paint.cut(light, v.cut)
+    gl.uniform2f(light.at('extent'), W, H)
+    this.observe(light, s)
+    gl.uniform2f(light.at('slant'), slant[0], slant[1])
+    gl.uniform3f(light.at('moveAt'), mx, my, scale)
+    gl.uniform3f(light.at('sunColor'), ...s.sky.sun)
+    gl.uniform3f(light.at('skyColor'), ...s.sky.sky)
+    gl.uniform1f(light.at('day'), s.sky.day)
+    gl.uniform3f(light.at('fogColor'), ...s.sky.fogColor)
+    gl.uniform4f(light.at('night'), ...s.sky.night)
+    gl.uniform1f(light.at('fog'), s.sky.fog)
+    gl.uniform2f(light.at('clouds'), ...s.sky.clouds)
+    gl.uniform3f(light.at('mist'), s.sky.mist, s.beat, s.seconds)
+    const n = Math.min(bodyLimit, s.figures.length),
+      figures = new Float32Array(bodyLimit * 4)
+    for (let i = 0; i < n; i++) {
+      const f = s.figures[i]!
+      figures.set([f.x, f.y, f.z, f.tall], i * 4)
+    }
+    gl.uniform4fv(light.at('bodies'), figures)
+    gl.uniform1i(light.at('bodyCount'), n)
+    this.full()
+
+    if (s.air.count) {
+      const p = programs.air
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.floating)
+      paint.aim(p, v, ox, oy)
+      gl.uniform2f(p.at('extent'), W, H)
+      this.observe(p, s)
+      gl.uniform3f(p.at('skyColor'), ...s.sky.sky)
+      gl.uniform3f(p.at('night'), s.sky.night[0], s.sky.night[1], s.sky.night[2])
+      gl.uniform1f(p.at('beat'), s.beat)
+      gl.enable(gl.BLEND)
+      gl.bindVertexArray(this.airVao)
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.airBuffer)
+      gl.bufferData(gl.ARRAY_BUFFER, s.air.data, gl.STREAM_DRAW, 0, s.air.count * airStride)
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, s.air.count)
+      gl.disable(gl.BLEND)
+    }
+    const { trim, gather, blur, finish } = programs
+    kit.bind('picture', this.pictures.lit)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.trimmed)
+    paint.aim(trim, v, ox, oy)
+    this.full()
+    gl.viewport(0, 0, W / 4, H / 4)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.aura)
+    paint.aim(gather, v, ox, oy)
+    gl.uniform2f(gather.at('extent'), W, H)
+    backdrop.light(gather, s.layer)
+    this.observe(gather, s)
+    gl.uniform3f(gather.at('sunColor'), ...s.sky.sun)
+    gl.uniform3f(
+      gather.at('haze'),
+      s.layer || s.indoors || s.plain ? 0 : s.sky.haze[0],
+      s.sky.haze[1],
+      s.sky.haze[2],
+    )
+    this.full()
+    gl.useProgram(blur.p)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.spare)
+    kit.bind('aura', this.pictures.veil[0])
+    gl.uniform2i(blur.at('way'), 1, 0)
+    this.full()
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.aura)
+    kit.bind('aura', this.pictures.veil[1])
+    gl.uniform2i(blur.at('way'), 0, 1)
+    this.full()
+    kit.bind('aura', this.pictures.veil[0])
+
+    // 表示を切り替える間は、切り替える前の画面を残して溶かす。
+    if (this.blend === 0 || !this.melting) this.current = 1 - this.current
+    this.melting = this.blend > 0
+    gl.viewport(0, 0, W, H)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.done[this.current]!)
+    kit.bind('picture', this.pictures.trimmed)
+    kit.bind('previous', this.pictures.done[1 - this.current]!)
+    gl.useProgram(finish.p)
+    gl.uniform4f(finish.at('mood'), ...s.mood)
+    gl.uniform4f(finish.at('pulse'), ...s.pulse)
+    gl.uniform1f(finish.at('blend'), this.blend)
+    gl.uniform2i(finish.at('origin'), at.x, -at.y)
+    this.full()
+    gl.enable(gl.DEPTH_TEST)
+    this.bloom = s.plain ? 0 : s.mood[0]
+    this.present()
+  }
+  private send(sight: Sight) {
+    const { gl } = this.kit
+    gl.activeTexture(gl.TEXTURE0 + unit.reach)
+    for (const i of sight.changed)
+      gl.texSubImage2D(
+        gl.TEXTURE_2D,
+        0,
+        0,
+        i,
+        rays * 4,
+        1,
+        gl.RED,
+        gl.FLOAT,
+        sight.reach,
+        i * rays * 4,
+      )
+    sight.changed.clear()
+    if (!sight.fresh) return
+    sight.fresh = false
+    gl.activeTexture(gl.TEXTURE0 + unit.memory)
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1)
+    gl.texSubImage2D(
+      gl.TEXTURE_2D,
+      0,
+      0,
+      0,
+      chartCells,
+      chartCells,
+      gl.RG,
+      gl.UNSIGNED_BYTE,
+      sight.memory,
+    )
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4)
+  }
+  private observe(p: ReturnType<typeof compile>['light'], s: Shot) {
+    const { gl } = this.kit,
+      { sight } = s
+    gl.uniform4f(p.at('eye'), sight.x, sight.y, sight.z, s.indoors ? 0 : 1)
+    // 遠くまで見える昼は縁だけを、暗い夜は中ほどからなだらかに落とす。
+    const edge = 0.6 + 0.22 * clamp((sight.range - 9) / 7)
+    gl.uniform4f(p.at('gaze'), Math.cos(sight.facing), Math.sin(sight.facing), edge, sight.range)
+    gl.uniform4f(p.at('chart'), sight.origin.x, sight.origin.y, chartMetres, 0)
+    gl.uniform4fv(p.at('lamps'), sight.lamps)
+    gl.uniform4fv(p.at('hues'), sight.hues)
+    gl.uniform2fv(p.at('storeys'), sight.storeys)
+    gl.uniform1i(p.at('lampCount'), sight.count)
+  }
+  // 仕上がった絵を整数倍で写し、にじみを重ねる。
+  present() {
+    const { gl } = this.kit,
+      { canvas } = this
+    const width = gl.drawingBufferWidth,
+      height = gl.drawingBufferHeight,
+      v = viewport(width, height)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    gl.viewport(0, 0, canvas.width, canvas.height)
+    gl.clearColor(0, 0, 0, 1)
+    gl.clear(gl.COLOR_BUFFER_BIT)
+    if (!v) return undefined
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.frames.done[this.current]!)
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null)
+    gl.blitFramebuffer(
+      0,
+      0,
+      W,
+      H,
+      v.x,
+      v.glY,
+      v.x + v.w,
+      v.glY + v.h,
+      gl.COLOR_BUFFER_BIT,
+      gl.NEAREST,
+    )
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    if (!this.bloom) return v
+    const p = this.programs.bloom
+    gl.viewport(v.x, v.glY, v.w, v.h)
+    gl.useProgram(p.p)
+    gl.uniform4f(p.at('view'), v.x, v.glY, v.w, v.h)
+    gl.uniform1f(p.at('mood'), this.bloom)
+    gl.disable(gl.DEPTH_TEST)
+    gl.enable(gl.BLEND)
+    gl.blendFunc(gl.ONE_MINUS_DST_COLOR, gl.ONE)
+    this.full()
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+    gl.disable(gl.BLEND)
+    gl.enable(gl.DEPTH_TEST)
+    return v
+  }
+}
+function compile(kit: Kit) {
+  const make = (name: string, v: string, f: string) => kit.program(name, v, f)
+  return {
+    brick: make('brick', brick.brickVertex, brick.brickColor(false)),
+    thing: make('thing', brick.brickVertex, brick.brickColor(true)),
+    brickShadow: make('brickShadow', brick.brickVertex, brick.brickShadow),
+    ground: make('ground', terrain.groundVertex, terrain.groundColor),
+    groundShadow: make('groundShadow', terrain.groundVertex, terrain.groundShadow),
+    body: make('body', body.bodyVertex, body.bodyColor),
+    bodyShadow: make('bodyShadow', body.bodyVertex, body.bodyShadow),
+    shade: make('shade', screen, lighting.shade(shading)),
+    shift: make('shift', screen, post.shift),
+    shiftOne: make('shiftOne', screen, post.shiftOne),
+    shiftDepth: make('shiftDepth', screen, post.shiftDepth),
+    copy: make('copy', screen, post.copy),
+    light: make('light', screen, lighting.light),
+    air: make('air', post.spriteVertex, post.spriteColor),
+    trim: make('trim', screen, post.trim),
+    gather: make('gather', screen, post.gather),
+    blur: make('blur', screen, post.blur),
+    bloom: make('bloom', screen, post.bloom),
+    finish: make('finish', screen, post.finish),
+  }
+}

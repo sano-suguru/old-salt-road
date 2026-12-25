@@ -1,0 +1,428 @@
+// 置き場ごとに見つかる物。[品物, 重み, 最少, 最多]。
+export type Loot = {
+  rolls: readonly [number, number]
+  // 何も入っていない見込み。
+  none: number
+  list: readonly (readonly [string, number, number, number])[]
+}
+export const tables: Record<string, Loot> = {
+  kitchen: {
+    rolls: [1, 3],
+    none: 0.12,
+    list: [
+      ['bread', 4, 1, 1],
+      ['turnip', 4, 1, 3],
+      ['cabbage', 3, 1, 1],
+      ['grain', 3, 1, 3],
+      ['cheese', 2, 1, 1],
+      ['waterskin', 3, 1, 1],
+      ['meatDried', 1.5, 1, 1],
+      ['tallow', 2, 1, 2],
+      ['pot', 2, 1, 1],
+      ['knife', 0.6, 1, 1],
+    ],
+  },
+  larder: {
+    rolls: [2, 4],
+    none: 0,
+    list: [
+      ['bread', 3, 1, 2],
+      ['turnip', 4, 2, 4],
+      ['cheese', 3, 1, 1],
+      ['meatDried', 3, 1, 2],
+      ['waterskin', 4, 1, 2],
+      ['apple', 3, 1, 3],
+      ['grain', 3, 2, 4],
+    ],
+  },
+  chest: {
+    rolls: [1, 3],
+    none: 0.1,
+    list: [
+      ['cloth', 5, 1, 3],
+      ['needle', 2, 1, 1],
+      ['coin', 3, 2, 8],
+      ['candle', 3, 1, 2],
+      ['cloak', 0.8, 1, 1],
+      ['hat', 0.8, 1, 1],
+      ['boots', 0.7, 1, 1],
+      ['ring', 0.8, 1, 1],
+      ['bandage', 1.6, 1, 1],
+      ['gambeson', 0.4, 1, 1],
+    ],
+  },
+  shelf: {
+    rolls: [1, 2],
+    none: 0.25,
+    list: [
+      ['candle', 4, 1, 2],
+      ['cloth', 3, 1, 1],
+      ['tallow', 3, 1, 1],
+      ['pot', 3, 1, 1],
+      ['flint', 1, 1, 1],
+      ['rope', 1.4, 1, 1],
+      ['needle', 1, 1, 1],
+    ],
+  },
+  tools: {
+    rolls: [2, 3],
+    none: 0.05,
+    list: [
+      ['nails', 6, 5, 14],
+      ['plank', 4, 1, 3],
+      ['hammer', 1.4, 1, 1],
+      ['saw', 1, 1, 1],
+      ['rope', 2, 1, 1],
+      ['scrap', 3, 1, 2],
+      ['whetstone', 1.4, 1, 1],
+      ['hatchet', 0.8, 1, 1],
+      ['spade', 0.8, 1, 1],
+    ],
+  },
+  forge: {
+    rolls: [2, 4],
+    none: 0,
+    list: [
+      ['scrap', 5, 2, 4],
+      ['charcoal', 5, 2, 4],
+      ['nails', 5, 8, 16],
+      ['whetstone', 2, 1, 1],
+      ['hammer', 1, 1, 1],
+      ['leather', 2, 1, 2],
+    ],
+  },
+  physic: {
+    rolls: [2, 3],
+    none: 0,
+    list: [
+      ['bandage', 4, 1, 2],
+      ['herb', 5, 1, 3],
+      ['salve', 2, 1, 1],
+      ['tonic', 1, 1, 1],
+      ['splint', 2, 1, 1],
+      ['bloodVial', 0.8, 1, 1],
+    ],
+  },
+  barrel: {
+    rolls: [1, 1],
+    none: 0.35,
+    list: [
+      ['turnip', 3, 1, 2],
+      ['apple', 3, 1, 3],
+      ['grain', 3, 1, 2],
+      ['waterskin', 2, 1, 1],
+      ['nails', 2, 3, 8],
+      ['tallow', 2, 1, 1],
+    ],
+  },
+  crate: {
+    rolls: [1, 2],
+    none: 0.3,
+    list: [
+      ['cloth', 3, 1, 2],
+      ['rope', 2, 1, 1],
+      ['torch', 2, 1, 2],
+      ['plank', 2, 1, 2],
+      ['pot', 2, 1, 1],
+      ['arrow', 1.6, 2, 5],
+      ['candle', 2, 1, 2],
+    ],
+  },
+  soldier: {
+    rolls: [1, 3],
+    none: 0.1,
+    list: [
+      ['arrow', 3, 2, 6],
+      ['bolt', 2, 2, 5],
+      ['bandage', 2, 1, 1],
+      ['spear', 0.8, 1, 1],
+      ['sword', 0.6, 1, 1],
+      ['buckler', 0.6, 1, 1],
+      ['helm', 0.6, 1, 1],
+      ['bread', 1.5, 1, 1],
+      ['coin', 2, 2, 6],
+      ['scrap', 2, 1, 2],
+    ],
+  },
+  armoury: {
+    rolls: [2, 3],
+    none: 0,
+    list: [
+      ['bolt', 4, 4, 9],
+      ['arrow', 4, 4, 9],
+      ['spear', 1.4, 1, 1],
+      ['mace', 1, 1, 1],
+      ['shield', 1, 1, 1],
+      ['helm', 1.2, 1, 1],
+      ['mail', 0.5, 1, 1],
+      ['crossbow', 0.5, 1, 1],
+      ['whetstone', 2, 1, 1],
+    ],
+  },
+  mine: {
+    rolls: [1, 3],
+    none: 0.12,
+    list: [
+      ['torch', 3, 1, 2],
+      ['scrap', 4, 1, 3],
+      ['rope', 2, 1, 1],
+      ['plank', 3, 1, 3],
+      ['pickaxe', 0.6, 1, 1],
+      ['bloodVial', 1.4, 1, 1],
+      ['charcoal', 3, 1, 3],
+      ['tallow', 2, 1, 1],
+    ],
+  },
+  treasure: {
+    rolls: [2, 3],
+    none: 0,
+    list: [
+      ['coin', 4, 8, 20],
+      ['ring', 2, 1, 1],
+      ['whiteStone', 2, 1, 1],
+      ['bloodVial', 1.6, 1, 1],
+      ['candle', 1, 1, 2],
+    ],
+  },
+  altar: {
+    rolls: [1, 2],
+    none: 0.15,
+    list: [
+      ['candle', 5, 1, 3],
+      ['coin', 3, 1, 6],
+      ['cloth', 2, 1, 1],
+      ['bloodVial', 1, 1, 1],
+      ['whiteStone', 0.8, 1, 1],
+    ],
+  },
+  fisher: {
+    rolls: [1, 3],
+    none: 0.1,
+    list: [
+      ['fish', 4, 1, 2],
+      ['rope', 3, 1, 1],
+      ['fishingRod', 0.8, 1, 1],
+      ['snare', 1.4, 1, 1],
+      ['cloth', 2, 1, 1],
+      ['tallow', 2, 1, 1],
+    ],
+  },
+  hunter: {
+    rolls: [1, 3],
+    none: 0.1,
+    list: [
+      ['arrow', 5, 3, 7],
+      ['snare', 3, 1, 2],
+      ['meatDried', 2, 1, 1],
+      ['leather', 3, 1, 2],
+      ['feather', 3, 2, 5],
+      ['bow', 0.5, 1, 1],
+      ['lure', 1.4, 1, 1],
+    ],
+  },
+  // 倒した敵が身に着けていた物
+  dead: {
+    rolls: [0, 2],
+    none: 0.35,
+    list: [
+      ['cloth', 5, 1, 1],
+      ['coin', 3, 1, 4],
+      ['candle', 1, 1, 1],
+      ['nails', 1.4, 2, 5],
+      ['bread', 0.6, 1, 1],
+      ['knife', 0.35, 1, 1],
+      ['ring', 0.4, 1, 1],
+      ['needle', 0.6, 1, 1],
+    ],
+  },
+  flayed: {
+    rolls: [0, 1],
+    none: 0.55,
+    list: [
+      ['rope', 2, 1, 1],
+      ['scrap', 2, 1, 1],
+      ['bloodVial', 0.6, 1, 1],
+    ],
+  },
+  blood: {
+    rolls: [1, 1],
+    none: 0.25,
+    list: [
+      ['bloodVial', 4, 1, 1],
+      ['cloth', 2, 1, 1],
+    ],
+  },
+  ghoul: {
+    rolls: [0, 2],
+    none: 0.4,
+    list: [
+      ['ring', 1.4, 1, 1],
+      ['coin', 3, 2, 6],
+      ['whiteStone', 1, 1, 1],
+      ['leather', 2, 1, 1],
+    ],
+  },
+  drowned: {
+    rolls: [0, 2],
+    none: 0.35,
+    list: [
+      ['coin', 3, 1, 5],
+      ['rope', 1.4, 1, 1],
+      ['cloth', 2, 1, 1],
+      ['ring', 0.7, 1, 1],
+      ['fishingRod', 0.3, 1, 1],
+    ],
+  },
+  beast: {
+    rolls: [1, 2],
+    none: 0.1,
+    list: [
+      ['leather', 4, 1, 2],
+      ['tallow', 3, 1, 2],
+      ['meatRaw', 2, 1, 2],
+    ],
+  },
+  horse: {
+    rolls: [2, 2],
+    none: 0,
+    list: [
+      ['leather', 4, 2, 3],
+      ['scrap', 3, 1, 2],
+      ['tallow', 2, 1, 2],
+    ],
+  },
+  stag: {
+    rolls: [2, 3],
+    none: 0,
+    list: [
+      ['meatRaw', 5, 2, 4],
+      ['leather', 3, 2, 2],
+      ['bloodVial', 1.4, 1, 1],
+    ],
+  },
+  bird: {
+    rolls: [1, 2],
+    none: 0.1,
+    list: [
+      ['feather', 6, 3, 8],
+      ['meatRaw', 1, 1, 1],
+      ['ring', 0.6, 1, 1],
+    ],
+  },
+  crow: { rolls: [1, 1], none: 0, list: [['feather', 4, 1, 3]] },
+  hare: { rolls: [1, 1], none: 0, list: [['meatRaw', 4, 1, 1]] },
+  hen: {
+    rolls: [2, 2],
+    none: 0,
+    list: [
+      ['meatRaw', 3, 1, 1],
+      ['feather', 3, 2, 4],
+    ],
+  },
+  rat: { rolls: [1, 1], none: 0.3, list: [['meatRaw', 1, 1, 1]] },
+  leech: { rolls: [1, 1], none: 0.2, list: [['bloodVial', 1, 1, 1]] },
+  stone: {
+    rolls: [1, 2],
+    none: 0,
+    list: [
+      ['stone', 4, 2, 4],
+      ['whiteStone', 1, 1, 1],
+    ],
+  },
+  wyvern: {
+    rolls: [3, 3],
+    none: 0,
+    list: [
+      ['leather', 4, 3, 4],
+      ['bloodVial', 3, 1, 2],
+      ['whiteStone', 2, 1, 2],
+      ['meatRaw', 2, 2, 3],
+    ],
+  },
+  troll: {
+    rolls: [2, 4],
+    none: 0,
+    list: [
+      ['coin', 4, 4, 12],
+      ['ring', 2, 1, 1],
+      ['scrap', 3, 2, 3],
+      ['helm', 1, 1, 1],
+      ['hatchet', 1, 1, 1],
+      ['stone', 3, 2, 4],
+    ],
+  },
+  bannerman: {
+    rolls: [2, 3],
+    none: 0,
+    list: [
+      ['cloth', 4, 3, 5],
+      ['coin', 3, 6, 14],
+      ['spear', 1.4, 1, 1],
+      ['whiteStone', 2, 1, 2],
+      ['mail', 0.8, 1, 1],
+    ],
+  },
+  blind: {
+    rolls: [3, 3],
+    none: 0,
+    list: [
+      ['scrap', 4, 3, 6],
+      ['leather', 3, 2, 4],
+      ['bloodVial', 2, 1, 2],
+      ['whiteStone', 2, 1, 2],
+    ],
+  },
+  mimic: {
+    rolls: [1, 2],
+    none: 0,
+    list: [
+      ['cloth', 3, 1, 2],
+      ['ring', 2, 1, 1],
+      ['bloodVial', 2, 1, 1],
+      ['feather', 1, 2, 4],
+    ],
+  },
+  blackKnight: {
+    rolls: [2, 2],
+    none: 0,
+    list: [
+      ['mail', 2, 1, 1],
+      ['helm', 2, 1, 1],
+      ['sword', 2, 1, 1],
+      ['whiteStone', 1.5, 1, 2],
+    ],
+  },
+  basilisk: {
+    rolls: [2, 3],
+    none: 0,
+    list: [
+      ['bloodVial', 4, 1, 2],
+      ['leather', 3, 2, 3],
+      ['whiteStone', 2, 1, 1],
+    ],
+  },
+  bearer: {
+    rolls: [2, 3],
+    none: 0,
+    list: [
+      ['cloth', 4, 2, 4],
+      ['coin', 4, 4, 10],
+      ['ring', 2, 1, 2],
+      ['rope', 2, 1, 1],
+      ['bloodVial', 1.4, 1, 1],
+    ],
+  },
+  bowel: {
+    rolls: [1, 2],
+    none: 0,
+    list: [
+      ['bloodVial', 4, 1, 2],
+      ['tallow', 3, 2, 3],
+    ],
+  },
+}
+export const cropYield = {
+  turnip: ['turnip', 4],
+  cabbage: ['cabbage', 2],
+  wheat: ['grain', 5],
+} as const

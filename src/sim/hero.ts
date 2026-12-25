@@ -1,0 +1,479 @@
+import { clamp, least, wrap, turnTo } from '../core/math.ts'
+import { dry } from '../world/land.ts'
+import { climbStep } from '../world/space.ts'
+import { count, load, take } from './bag.ts'
+import { mark, vigor } from './body.ts'
+import { itemOf } from './data/items.ts'
+import { foeOf } from './data/foes.ts'
+import type { Game } from './game.ts'
+import { harmHero } from './hurt.ts'
+import type { Input } from './input.ts'
+import { armOf, begin, follow, hurtFoe, shoot, shove } from './strike.ts'
+import { rate, stageOf, type Hero } from './state.ts'
+
+// 主人公の動き。歩き、しゃがみ、走り、梯子、落下、攻撃、組み付かれた時の振りほどき。
+const dt = 1 / rate
+const paces = { crouch: 1.15, walk: 2.35, run: 4.75 }
+export const heroR = 0.27
+export const deedTicks = {
+  shove: [5, 3, 8],
+  dodge: [2, 8, 7],
+  throw: [9, 2, 9],
+  cast: [10, 5, 15],
+} as const
+export function act(
+  h: Hero,
+  name: keyof typeof deedTicks,
+  o: Partial<NonNullable<Hero['act']>> = {},
+) {
+  h.act = { name, t: 0, beat: [...deedTicks[name]], struck: [], ...o }
+}
+export function moveHero(g: Game, i: Input) {
+  const { state, space } = g,
+    h = state.hero
+  if (h.dead !== undefined) {
+    slide(g, h)
+    return
+  }
+  if (h.stagger > 0) h.stagger--
+  if (h.act?.name === 'climb' && h.act.form) {
+    over(h, h.act.form)
+    return
+  }
+  h.stone = Math.max(0, h.stone - dt / 7)
+  if (h.held) {
+    struggle(g, h, i)
+    return
+  }
+  if (h.climbing) {
+    rung(g, h, i)
+    return
+  }
+  if (h.asleep) {
+    h.vx = h.vy = h.speed = 0
+    if (Math.hypot(i.mx, i.my) > 0.5 || i.attack || i.dodge) delete h.asleep
+    return
+  }
+  const wants = Math.hypot(i.mx, i.my)
+  if (h.task && (wants > 0.3 || i.attack || i.heavy || i.dodge || i.shove || i.guard)) {
+    delete h.task
+  }
+  if (h.hidden && (wants > 0.3 || i.attack)) delete h.hidden
+  h.crouch = i.crouch
+  h.guard = i.guard && !h.act && h.stagger <= 0 && !h.cart && !h.boat && !h.task
+  if (i.aimed && !h.act?.aim) h.facing = turnTo(h.facing, i.aim, 0.42)
+  attack(g, h, i)
+  // 速さ。荷、体の具合、足元の材、水の深さで決まる。
+  const foot = space.footing(h),
+    deep = space.depth(h),
+    bulk = load(h)
+  const burden = bulk < 0.8 ? 1 : 1 - Math.min(0.45, (bulk - 0.8) * 1.1)
+  const can = h.breath > 2 && bulk <= 1 && !h.crouch && !h.guard && deep < 0.6 && !h.cart
+  h.running = i.run && can && wants > 0.3 && !(!h.running && h.breath < 14) && !h.act
+  let pace = h.crouch ? paces.crouch : h.running ? paces.run : paces.walk
+  if (h.crouch && h.cls === 'hunter') pace *= 1.2
+  if (h.mimic) pace = Math.min(pace, 0.75)
+  if (h.guard) pace *= 0.6
+  if (h.cart) pace *= 0.72
+  if (h.act)
+    pace *=
+      h.act.name === 'draw'
+        ? 0.42
+        : h.act.name === 'dodge'
+          ? 0
+          : h.act.t < h.act.beat[0] + h.act.beat[1]
+            ? 0.35
+            : 0.5
+  if (h.stagger > 0) pace *= 0.25
+  if (h.task) pace = 0
+  pace *= burden * vigor(h) * foot.going * (deep > 0.25 ? clamp(1 - (deep - 0.25) * 0.75, 0.34) : 1)
+  const n = wants > 1 ? 1 / wants : 1
+  const gx = i.mx * n * pace,
+    gy = i.my * n * pace
+  const grip = h.act?.name === 'dodge' ? 2 : 11
+  h.vx += (gx - h.vx) * (1 - Math.exp(-dt * grip))
+  h.vy += (gy - h.vy) * (1 - Math.exp(-dt * grip))
+  if (!i.aimed && wants > 0.15 && !h.act && !h.guard)
+    h.facing = turnTo(h.facing, Math.atan2(i.my, i.mx), 0.34)
+  // 踏み込み。
+  if (h.act && h.act.aim !== undefined && (h.act.name === 'slash' || h.act.name === 'heavy')) {
+    const w = armOf(h)[h.act.name],
+      [wind] = h.act.beat
+    if (w.step && h.act.t >= wind - 4 && h.act.t < wind + 1) {
+      const k = (w.step / 5) * rate
+      h.vx = Math.cos(h.act.aim) * k
+      h.vy = Math.sin(h.act.aim) * k
+    }
+  }
+  const before = { x: h.x, y: h.y }
+  slide(g, h)
+  const moved = Math.hypot(h.x - before.x, h.y - before.y)
+  h.speed += (moved * rate - h.speed) * 0.5
+  // 息。
+  if (h.running)
+    h.breath = Math.max(0, h.breath - (6.6 + bulk * 3) * dt * (h.cls === 'hunter' ? 0.85 : 1))
+  else if (!h.act)
+    h.breath = clamp(
+      h.breath + (h.speed < 0.3 ? 17 : 10.5) * dt * (h.guard ? 0.45 : 1) * (h.tired > 84 ? 0.6 : 1),
+      0,
+      breathMost(h),
+    )
+  steps(g, h, moved, foot, deep)
+  if (h.act) {
+    if (h.act.stay) h.act.stay--
+    else h.act.t++
+    const { act: a } = h
+    if (a && a.name !== 'draw' && a.t >= a.beat[0] + a.beat[1] + a.beat[2]) {
+      delete h.act
+    }
+  }
+  h.gore = Math.max(0, h.gore - (deep > 0.5 ? 0.01 : 0.00001))
+}
+export const breathMost = (h: Hero) =>
+  100 - (h.tired > 70 ? (h.tired - 70) * 1.2 : 0) - (h.warm < 30 ? 12 : 0)
+function attack(g: Game, h: Hero, i: Input) {
+  const w = armOf(h)
+  if (h.act) {
+    const a = h.act
+    if (a.name === 'draw') {
+      const need = w.shot?.draw ?? 20
+      a.power = clamp(a.t / need)
+      a.pitch = i.height
+      h.facing = turnTo(h.facing, i.aim, 0.3)
+      a.aim = h.facing
+      if (a.t > need) h.breath = Math.max(0, h.breath - 0.35)
+      if (!i.draw || h.breath <= 0) {
+        delete h.act
+        if (a.t >= need * 0.45 && take(h.bag, w.shot!.ammo)) {
+          shoot(g, h, h.facing, i.height, i.far, a.power)
+          if (h.right) h.right.loaded = false
+          h.act = {
+            name: 'loose',
+            t: 0,
+            beat: [1, 2, 9],
+            struck: [],
+            pitch: i.height,
+            item: h.right?.id ?? '',
+          }
+        }
+      }
+      return
+    }
+    if (a.name === 'slash' || a.name === 'heavy') {
+      follow(g, h, a)
+      // 続けて振る。
+      if (i.attack && a.t > a.beat[0] + a.beat[1]) a.next = 'slash'
+      if (a.next && a.t >= a.beat[0] + a.beat[1] + Math.round(a.beat[2] * 0.62)) {
+        delete h.act
+        begin(g, 'slash', i.aimed ? i.aim : h.facing, i.height)
+      }
+    } else if (a.name === 'shove') shove(g, h, a)
+    else if (a.name === 'cast') haul(g, h)
+    else if (a.name === 'reload' && a.t === a.beat[0] + a.beat[1] + a.beat[2] - 1 && h.right) {
+      h.right.loaded = true
+      g.sound('latch', h, 6, { by: 'hero' })
+    }
+    return
+  }
+  if (h.stagger > 0 || h.cart || h.boat) return
+  const aim = i.aimed ? i.aim : h.facing
+  if (i.dodge && h.breath > 8) {
+    const way = Math.hypot(i.mx, i.my) > 0.2 ? Math.atan2(i.my, i.mx) : h.facing + Math.PI
+    h.breath -= 13
+    delete h.task
+    act(h, 'dodge', { aim: way })
+    const k = 6.4 * vigor(h) * (load(h) > 0.8 ? 0.65 : 1)
+    h.vx = Math.cos(way) * k
+    h.vy = Math.sin(way) * k
+    g.sound('cloth', h, 5, { by: 'hero' })
+    return
+  }
+  if (i.shove && h.breath > 6) {
+    h.breath -= 10
+    h.facing = aim
+    delete h.task
+    act(h, 'shove')
+    return
+  }
+  if (w.shot) {
+    const ready = w.shot.ammo === 'bolt' ? h.right?.loaded : true
+    if (i.draw) {
+      if (!count(h.bag, w.shot.ammo)) {
+        if (i.attack) g.say(w.shot.ammo === 'bolt' ? '太矢がない' : '矢がない')
+      } else if (!ready) {
+        h.act = {
+          name: 'reload',
+          t: 0,
+          beat: [10, w.shot.reload, 10],
+          struck: [],
+          item: h.right!.id,
+        }
+        g.sound('winch', h, 9, { by: 'hero' })
+        delete h.task
+        return
+      } else {
+        delete h.task
+        delete h.hidden
+        h.act = {
+          name: 'draw',
+          t: 0,
+          beat: [w.shot.draw, 1, 1],
+          struck: [],
+          pitch: i.height,
+          power: 0,
+          aim,
+          item: h.right!.id,
+        }
+        g.sound('draw', h, 2, { by: 'hero' })
+        return
+      }
+    }
+  }
+  if (i.heavy) begin(g, 'heavy', aim, i.height)
+  else if (i.attack && !w.shot) begin(g, 'slash', aim, i.height)
+  else if (i.attack && w.shot && !i.draw) begin(g, 'slash', aim, i.height)
+}
+// 掴まれている間は、押すか動くかを繰り返して振りほどく。
+function struggle(g: Game, h: Hero, i: Input) {
+  const held = h.held!,
+    f = g.foe(held.by)
+  if (!f || f.dead !== undefined || f.stagger > 0 || Math.hypot(f.x - h.x, f.y - h.y) > 3) {
+    delete h.held
+    return
+  }
+  held.t++
+  h.vx = h.vy = h.speed = 0
+  h.facing = turnTo(h.facing, Math.atan2(f.y - h.y, f.x - h.x), 0.2)
+  if (!h.act || h.act.name !== 'caught')
+    h.act = { name: 'caught', t: 0, beat: [1, 9999, 1], struck: [] }
+  h.act.t++
+  const press = i.shove || i.attack || i.dodge || i.heavy
+  if (press && h.breath > 1) {
+    held.pull -=
+      (h.cls === 'headsman' ? 30 : h.cls === 'knight' ? 27 : 23) * (h.breath > 15 ? 1 : 0.6)
+    h.breath = Math.max(0, h.breath - 4)
+    g.sound('cloth', h, 5, { by: 'hero' })
+  }
+  if (held.pull <= 0) {
+    delete h.held
+    delete h.act
+    const small = foeOf(f.kind).size === 'small'
+    f.stagger = small ? 40 : 18
+    const a = Math.atan2(f.y - h.y, f.x - h.x)
+    f.vx += Math.cos(a) * 4
+    f.vy += Math.sin(a) * 4
+    delete f.act
+    f.cool['grab'] = g.tick + 40
+    g.sound('shove', h, 8, { by: 'hero', stuff: 'cloth' })
+    act(h, 'shove')
+    h.act!.t = 5
+  }
+}
+function rung(g: Game, h: Hero, i: Input) {
+  const c = h.climbing!
+  const drive = Math.hypot(i.mx, i.my) > 0.2 ? 1 : 0
+  const along = drive * (c.up ? 1 : -1)
+  if (i.dodge) {
+    delete h.climbing
+    delete h.act
+    return
+  }
+  h.act ??= { name: 'climb', t: 0, beat: [1, 99999, 1], struck: [] }
+  h.act.t += drive
+  h.z += along * 1.25 * vigor(h) * dt * (h.wounds.some((w) => w.kind === 'break') ? 0.6 : 1)
+  c.t++
+  h.x = c.x - Math.cos(c.turn) * 0.36
+  h.y = c.y - Math.sin(c.turn) * 0.36
+  h.facing = c.turn
+  if (drive && c.t % 12 === 0) g.sound('step', h, 3, { by: 'hero', stuff: 'wood' })
+  if (h.z >= c.z1 - 0.02) {
+    h.x = c.x + Math.cos(c.turn) * 0.55
+    h.y = c.y + Math.sin(c.turn) * 0.55
+    h.z = g.space.stand(h.layer, h.x, h.y, c.z1 + 0.2)
+    delete h.climbing
+    delete h.act
+  } else if (h.z <= c.z0 && !c.up) {
+    h.z = g.space.stand(h.layer, h.x, h.y, c.z0 + 0.1)
+    delete h.climbing
+    delete h.act
+  }
+}
+// 窓を乗り越える。
+function over(h: Hero, to: Record<string, number>) {
+  const a = h.act!,
+    left = a.beat[0] + a.beat[1] - a.t
+  a.t++
+  h.vx = h.vy = h.speed = 0
+  if (a.t > a.beat[0] && left > 0) {
+    h.x += (to['x']! - h.x) / left
+    h.y += (to['y']! - h.y) / left
+    h.z += (to['z']! - h.z) / left
+  }
+  if (a.t >= a.beat[0] + a.beat[1] + a.beat[2]) delete h.act
+}
+// 鉤の届いた相手か物を引き寄せる。
+function haul(g: Game, h: Hero) {
+  const a = h.act!,
+    aim = a.aim ?? h.facing,
+    far = 7.5
+  if (a.t < a.beat[0]) return
+  if (a.t > a.beat[0]) {
+    a.form = { line: Math.max(0, (a.form?.['line'] ?? 0) * 0.82) }
+    return
+  }
+  const line = (p: { x: number; y: number }, r: number) => {
+    const d = Math.hypot(p.x - h.x, p.y - h.y)
+    return d < far &&
+      Math.abs(wrap(Math.atan2(p.y - h.y, p.x - h.x) - aim)) < Math.atan2(r, d) + 0.05
+      ? d
+      : 99
+  }
+  const foes = g.active
+    .filter(
+      (o) =>
+        o.dead === undefined &&
+        o.layer === h.layer &&
+        Math.abs(o.z - h.z) < 2.5 &&
+        !o.form['hidden'],
+    )
+    .map((o) => ({ o, d: line(o, foeOf(o.kind).r + 0.15) }))
+  const drops = g.state.drops
+    .filter((o) => o.layer === h.layer && Math.abs(o.z - h.z) < 2.5)
+    .map((o) => ({ o, d: line(o, 0.35) }))
+  const f = least(foes, (p) => p.d),
+    it = least(drops, (p) => p.d)
+  a.form = { line: Math.min(f?.d ?? 99, it?.d ?? 99, far) }
+  if (f && f.d <= far && f.d <= (it?.d ?? 99)) {
+    if (
+      g.space.ray(h.layer, { ...h, z: h.z + 1.2 }, { x: f.o.x, y: f.o.y, z: f.o.z + 0.8 }, 'fly') <
+      0.96
+    )
+      return
+    const light = ['small', 'human', 'air'].includes(foeOf(f.o.kind).size)
+    hurtFoe(g, f.o, { harm: 9, how: 'pierce', weight: light ? 46 : 12, from: aim, by: 'hero' })
+    if (light && f.o.dead === undefined) {
+      const k = Math.min(9, (f.d - 1) * 3.4)
+      f.o.vx = -Math.cos(aim) * k
+      f.o.vy = -Math.sin(aim) * k
+      f.o.stagger = Math.max(f.o.stagger, 24)
+      delete f.o.act
+      if ((f.o.aloft ?? 0) > 0) f.o.aloft = Math.max(0, f.o.aloft! - 3)
+    }
+  } else if (it && it.d <= far) {
+    it.o.x = h.x + Math.cos(aim) * 0.7
+    it.o.y = h.y + Math.sin(aim) * 0.7
+    it.o.z = h.z
+    g.sound('chain', h, 5, { by: 'hero' })
+  } else
+    g.sound(
+      'hit',
+      { layer: h.layer, x: h.x + Math.cos(aim) * far, y: h.y + Math.sin(aim) * far, z: h.z },
+      9,
+      { by: 'hero', stuff: 'metal' },
+    )
+}
+// 立っている敵の体は押しのけにくい。盾を構えた者の間は通れない。
+function bump(g: Game, h: Hero) {
+  if (h.held || h.dead !== undefined) return false
+  let hit = false
+  for (const f of g.active) {
+    if (f.dead !== undefined || f.aloft || f.layer !== h.layer || Math.abs(f.z - h.z) > 1) continue
+    const d = foeOf(f.kind)
+    if (d.size === 'small' || f.form['hidden']) continue
+    const dx = h.x - f.x,
+      dy = h.y - f.y,
+      r = d.r + heroR * 0.8,
+      s = Math.hypot(dx, dy)
+    if (s >= r || s < 1e-6) continue
+    const k = ((r - s) * (f.guard ? 1 : 0.4)) / s
+    h.x += dx * k
+    h.y += dy * k
+    hit = true
+  }
+  return hit
+}
+// 壁に沿って動かし、足場の高さへ合わせる。段差が大きければ落ちる。
+export function slide(g: Game, h: Hero) {
+  const { space } = g
+  if (h.boat) return
+  const parts = Math.max(1, Math.ceil((Math.hypot(h.vx, h.vy) * dt) / 0.2))
+  for (let k = 0; k < parts; k++) {
+    const old = { x: h.x, y: h.y }
+    h.x += (h.vx * dt) / parts
+    h.y += (h.vy * dt) / parts
+    if (bump(g, h)) space.push(h, heroR, h.crouch ? 1.1 : 1.7)
+    space.push(h, heroR, h.crouch ? 1.1 : 1.7)
+    // 深すぎる水と、海へは進めない。
+    const was = space.depth({ ...h, ...old })
+    const deep = (x: number, y: number) => {
+      const water = space.water(h.layer, x, y),
+        d = water - space.stand(h.layer, x, y, h.z)
+      return water !== dry && d > 1.45 && d > was
+    }
+    if (deep(h.x, h.y)) {
+      // 桟橋や岸の縁に沿って滑らせる。
+      if (!deep(h.x, old.y)) h.y = old.y
+      else if (!deep(old.x, h.y)) h.x = old.x
+      else {
+        h.x = old.x
+        h.y = old.y
+        h.vx *= 0.3
+        h.vy *= 0.3
+      }
+      if (was > 0.4) g.hint('deep')
+    }
+  }
+  const floor = space.stand(h.layer, h.x, h.y, h.z, climbStep)
+  if (h.vz === 0 && floor > h.z - 0.62) {
+    h.z += clamp(floor - h.z, -0.22, 0.26)
+    return
+  }
+  // 落下。
+  h.vz -= 9.8 * dt
+  h.z += h.vz * dt
+  const land = space.stand(h.layer, h.x, h.y, h.z - h.vz * dt, 0.1)
+  if (h.z <= land) {
+    const drop = (h.vz * h.vz) / 19.6
+    h.z = land
+    h.vz = 0
+    const soft = space.depth(h) > 0.6
+    if (drop > 0.8)
+      g.sound(soft ? 'splash' : 'land', h, soft ? 14 : 7 + drop * 3.4, {
+        by: 'hero',
+        stuff: space.footing(h).stuff,
+      })
+    if (drop > 2.6 && !soft) {
+      harmHero(g, { harm: (drop - 2.2) * 14, how: 'fall', by: 'fall' })
+      h.stagger = Math.max(h.stagger, Math.min(34, drop * 6))
+    }
+  }
+}
+function steps(
+  g: Game,
+  h: Hero,
+  moved: number,
+  foot: ReturnType<Game['space']['footing']>,
+  deep: number,
+) {
+  const s = h.stride
+  s.d += moved
+  const long = h.crouch ? 0.52 : h.running ? 1.16 : 0.74
+  if (s.d < long || moved < 0.001) return
+  s.d = 0
+  const worn = Object.values(h.wear).reduce(
+    (n, w) => n * (w ? (itemOf(w.id).wear?.noise ?? 1) : 1),
+    1,
+  )
+  const how = h.crouch ? 1.6 : h.running ? 10.5 : 4.9
+  const loud =
+    how *
+    foot.noise *
+    worn *
+    (h.cls === 'knight' ? 1.18 : h.cls === 'hunter' ? 0.72 : 1) *
+    (deep > 0.15 ? 1.5 : 1) *
+    (load(h) > 0.8 ? 1.2 : 1)
+  g.sound(deep > 0.15 ? 'splash' : 'step', h, loud, { by: 'hero', stuff: foot.stuff, who: h.cls })
+  if (worn > 1.2) g.sound('mail', h, 0, { by: 'hero' })
+  if (foot.mark > 0.5 && s.print++ % 2) mark(g, 'step', { ...h, z: h.z }, 0.12)
+}
+export { stageOf, wrap }

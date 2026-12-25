@@ -1,0 +1,350 @@
+import { clamp, wrap } from '../core/math.ts'
+import type { Cave } from '../world/cave.ts'
+import type { Box, Pos } from '../world/site.ts'
+import type { Space } from '../world/space.ts'
+import { lampLimit, rays } from './shaders/common.ts'
+
+// 主人公に見える範囲と、灯りの届く範囲。表示だけに使い、敵の判定へは戻さない。
+const row = rays * 4
+// 光源から見た線分を、向きごとの距離の表に書き込む。
+function segment(out: Float32Array, at: number, ax: number, ay: number, bx: number, by: number) {
+  for (let f = 0; f < 4; f++) {
+    const sign = f & 1 ? -1 : 1
+    let x0 = (f < 2 ? ax : ay) * sign,
+      y0 = f < 2 ? ay : ax,
+      x1 = (f < 2 ? bx : by) * sign,
+      y1 = f < 2 ? by : bx
+    // |y| <= x の楔へ切り詰める。
+    let t0 = 0,
+      t1 = 1
+    const dx = x1 - x0,
+      dy = y1 - y0
+    for (const [p, d] of [
+      [x0 - y0, dx - dy],
+      [x0 + y0, dx + dy],
+      [x0 - 0.02, dx],
+    ] as const) {
+      if (Math.abs(d) < 1e-9) {
+        if (p < 0) t0 = 2
+      } else if (d > 0) t0 = Math.max(t0, -p / d)
+      else t1 = Math.min(t1, -p / d)
+    }
+    if (t0 >= t1) continue
+    ;[x0, y0, x1, y1] = [x0 + dx * t0, y0 + dy * t0, x0 + dx * t1, y0 + dy * t1]
+    let s0 = y0 / x0,
+      s1 = y1 / x1
+    if (s0 > s1) {
+      ;[s0, s1] = [s1, s0]
+      ;[x0, y0, x1, y1] = [x1, y1, x0, y0]
+    }
+    const from = Math.max(0, Math.floor(((s0 + 1) * rays) / 2)),
+      to = Math.min(rays - 1, Math.floor(((s1 + 1) * rays) / 2)),
+      nx = y1 - y0,
+      ny = x0 - x1,
+      c = x0 * nx + y0 * ny
+    const lo = Math.min(x0, x1),
+      hi = Math.max(x0, x1)
+    for (let i = from; i <= to; i++) {
+      const s = ((i + 0.5) * 2) / rays - 1,
+        q = nx + ny * s
+      const d = Math.abs(q) < 1e-6 ? lo : clamp(c / q, lo, hi),
+        k = at + f * rays + i
+      if (d < out[k]!) out[k] = d
+    }
+  }
+}
+// 洞窟の壁の輪郭。一度だけ線分にしておく。
+const outlines = new WeakMap<Cave, Map<number, number[]>>()
+const patch = 8
+function outline(cave: Cave) {
+  let map = outlines.get(cave)
+  if (map) return map
+  outlines.set(cave, (map = new Map()))
+  const [x0, y0, x1, y1] = cave.box,
+    u = 0.5,
+    n = Math.ceil((x1 - x0) / u),
+    m = Math.ceil((y1 - y0) / u)
+  let above = new Float32Array(n + 1)
+  for (let j = 0; j <= m; j++) {
+    const line = new Float32Array(n + 1)
+    for (let i = 0; i <= n; i++) line[i] = cave.open(x0 + i * u, y0 + j * u) - 0.08
+    if (j)
+      for (let i = 0; i < n; i++) {
+        const v = [above[i]!, above[i + 1]!, line[i + 1]!, line[i]!]
+        const cut: number[] = []
+        const spots = [
+          [0, 0],
+          [1, 0],
+          [1, 1],
+          [0, 1],
+        ] as const
+        for (let e = 0; e < 4; e++) {
+          const a = v[e]!,
+            b = v[(e + 1) & 3]!
+          if (a > 0 === b > 0) continue
+          const t = a / (a - b),
+            p = spots[e]!,
+            q = spots[(e + 1) & 3]!
+          cut.push(
+            x0 + (i + p[0] + (q[0] - p[0]) * t) * u,
+            y0 + (j - 1 + p[1] + (q[1] - p[1]) * t) * u,
+          )
+        }
+        if (cut.length < 4) continue
+        const k = Math.floor(cut[0]! / patch) * 4096 + Math.floor(cut[1]! / patch)
+        const list = map.get(k)
+        if (list) list.push(...cut)
+        else map.set(k, cut)
+      }
+    above = line
+  }
+  return map
+}
+export type Lamp = Pos & {
+  hue: readonly [number, number, number]
+  power: number
+  reach: number
+  // 光を通す高さの下限と上限。部屋の灯りを上下の階へ漏らさない。
+  low?: number
+  high?: number
+  // 遮る物の表を使い回す目印。動く灯りは省く。
+  key?: string
+}
+export const chartCells = 128
+const cell = 0.5
+export const chartMetres = chartCells * cell
+const sector = 32,
+  side = sector / cell
+
+export class Sight {
+  readonly reach = new Float32Array(row * (lampLimit + 1)).fill(99)
+  readonly lamps = new Float32Array(lampLimit * 4)
+  readonly hues = new Float32Array(lampLimit * 4)
+  readonly storeys = new Float32Array(lampLimit * 2)
+  count = 0
+  private keys: string[] = []
+  // 書き換えた行。次に送る分だけを持つ。
+  readonly changed = new Set<number>()
+  private boxes: Box[] = []
+  x = 0
+  y = 0
+  z = 0
+  facing = 0
+  range = 14.5
+  layer = 0
+  readonly memory = new Uint8Array(chartCells * chartCells * 2)
+  origin = { x: 0, y: 0 }
+  fresh = true
+  private charts = new Map<string, Uint8Array>()
+  private place = ''
+  private last = -1
+  private stamped = -1
+  private glimpses = new Map<number, { value: number; time: number }>()
+
+  private cast(space: Space, at: number, p: Pos, r: number, height: number, eye: boolean) {
+    this.reach.fill(99, at, at + row)
+    space.within(p.layer, p.x, p.y, r, this.boxes)
+    for (const b of this.boxes) {
+      if (b.open || (eye && !b.look) || b.z0 > height || b.z1 < height) continue
+      const ax = b.c * b.hw,
+        ay = b.s * b.hw,
+        bx = -b.s * b.hd,
+        by = b.c * b.hd,
+        x = b.x - p.x,
+        y = b.y - p.y
+      // 灯りを抱えている物は、その灯りを遮らない。
+      const u = -x * b.c - y * b.s,
+        v = -y * b.c + x * b.s
+      if (Math.abs(u) < b.hw + 0.02 && Math.abs(v) < b.hd + 0.02) continue
+      const { reach } = this
+      segment(reach, at, x - ax - bx, y - ay - by, x + ax - bx, y + ay - by)
+      segment(reach, at, x + ax - bx, y + ay - by, x + ax + bx, y + ay + by)
+      segment(reach, at, x + ax + bx, y + ay + by, x - ax + bx, y - ay + by)
+      segment(reach, at, x - ax + bx, y - ay + by, x - ax - bx, y - ay - by)
+    }
+    if (p.layer) {
+      const map = outline(space.site.cave(p.layer)!)
+      for (let i = Math.floor((p.x - r) / patch); i <= Math.floor((p.x + r) / patch); i++)
+        for (let j = Math.floor((p.y - r) / patch); j <= Math.floor((p.y + r) / patch); j++) {
+          const l = map.get(i * 4096 + j)
+          if (!l) continue
+          for (let k = 0; k + 3 < l.length; k += 4)
+            segment(this.reach, at, l[k]! - p.x, l[k + 1]! - p.y, l[k + 2]! - p.x, l[k + 3]! - p.y)
+        }
+    }
+  }
+  // 近い灯りから上限まで選ぶ。
+  illuminate(space: Space, list: readonly Lamp[], c: { x: number; y: number }) {
+    const near = list
+      .map((l) => ({ l, d: Math.hypot(l.x - c.x, l.y - c.y) - l.reach * 0.6 - l.power * 1.2 }))
+      .filter((v) => v.d < 17 && v.l.power > 0.01)
+      .toSorted((a, b) => a.d - b.d)
+      .slice(0, lampLimit)
+    // 同じ灯りは同じ行に置き、遮る物の表を使い回す。
+    const free: number[] = [],
+      placed = new Map<number, Lamp>()
+    const wait = new Set(near.map((n) => n.l))
+    for (let i = 0; i < lampLimit; i++) {
+      const hit = near.find(
+        (n) => n.l.key && `${n.l.key}/${space.version}` === this.keys[i] && wait.has(n.l),
+      )
+      if (hit) {
+        placed.set(i, hit.l)
+        wait.delete(hit.l)
+      } else free.push(i)
+    }
+    for (const l of wait) {
+      const i = free.shift()!
+      placed.set(i, l)
+      this.keys[i] = l.key ? `${l.key}/${space.version}` : ''
+      this.cast(space, i * row, l, l.reach, l.z, false)
+      this.changed.add(i)
+    }
+    this.count = placed.size ? Math.max(...placed.keys()) + 1 : 0
+    for (let i = 0; i < lampLimit; i++) {
+      const l = placed.get(i)
+      if (!l) {
+        this.keys[i] = ''
+        this.lamps[i * 4 + 3] = 0
+        this.hues[i * 4 + 3] = 0.01
+        continue
+      }
+      this.lamps.set([l.x, l.y, l.z, l.power], i * 4)
+      this.hues.set([...l.hue, l.reach], i * 4)
+      this.storeys.set([l.low ?? -999, l.high ?? 999], i * 2)
+    }
+  }
+  look(
+    space: Space,
+    eye: Pos & { facing: number; storey: string; crouch: boolean },
+    seconds: number,
+    range: number,
+  ) {
+    const jump = this.place !== eye.storey || seconds < this.last || this.last < 0
+    const dt = jump ? 1 : Math.min(0.1, seconds - this.last)
+    this.last = seconds
+    this.place = eye.storey
+    this.x = eye.x
+    this.y = eye.y
+    this.z = eye.z
+    this.layer = eye.layer
+    this.range += (range - this.range) * (jump ? 1 : 1 - Math.exp(-dt * 3))
+    const turn = wrap(eye.facing - this.facing),
+      limit = dt * 11
+    this.facing += jump ? turn : clamp(turn * Math.min(1, dt * 14), -limit, limit)
+    this.cast(
+      space,
+      lampLimit * row,
+      eye,
+      Math.max(this.range + 3, 22),
+      eye.z + (eye.crouch ? 1.15 : 1.5),
+      true,
+    )
+    this.changed.add(lampLimit)
+    const beat = Math.floor(seconds * 8)
+    if (beat !== this.stamped || jump) {
+      this.stamped = beat
+      this.stamp()
+      this.window()
+    }
+  }
+  private clear(dx: number, dy: number, slack = 0.3) {
+    const alongX = Math.abs(dx) >= Math.abs(dy),
+      axis = alongX ? dx : dy,
+      slope = (alongX ? dy : dx) / Math.max(1e-4, Math.abs(axis)),
+      face = (alongX ? 0 : 2) + (axis < 0 ? 1 : 0),
+      bin = clamp(Math.floor(((slope + 1) * rays) / 2), 0, rays - 1)
+    return Math.abs(axis) <= this.reach[lampLimit * row + face * rays + bin]! + slack
+  }
+  // 火に照らされた所か。範囲の外でも、照らされた者は見える。
+  private lit(p: Pos) {
+    for (let i = 0; i < this.count; i++) {
+      const at = i * 4,
+        r = this.hues[at + 3]!,
+        k = 1 - ((p.x - this.lamps[at]!) ** 2 + (p.y - this.lamps[at + 1]!) ** 2) / (r * r)
+      if (k > 0 && k * k * this.lamps[at + 3]! > 0.25) return true
+    }
+    return false
+  }
+  // 体のどこかが見えるか。向いていない側の近くも、気配として見せる。
+  sees(p: Pos, r = 0.25) {
+    if (p.layer !== this.layer || Math.abs(p.z - this.z) > 9) return false
+    const dx = p.x - this.x,
+      dy = p.y - this.y,
+      d = Math.hypot(dx, dy)
+    if (d < 0.8) return true
+    if (d > this.range + 1 && !(d < this.range * 1.9 && this.lit(p))) return false
+    const sx = (-dy / d) * r,
+      sy = (dx / d) * r
+    return (
+      this.clear(dx, dy, 0.1) ||
+      this.clear(dx + sx, dy + sy, 0.1) ||
+      this.clear(dx - sx, dy - sy, 0.1)
+    )
+  }
+  fade(id: number, visible: boolean, seconds: number) {
+    const old = this.glimpses.get(id)
+    if (!old) {
+      if (!visible) return 0
+      this.glimpses.set(id, { value: 0.05, time: seconds })
+      return 0.05
+    }
+    const dt = clamp(seconds - old.time, 0, 0.2)
+    old.time = seconds
+    old.value = clamp(old.value + (visible ? dt * 7 : -dt * 4))
+    return old.value
+  }
+  private note(i: number, j: number, value: number, above: number) {
+    const x = Math.floor(i / side),
+      y = Math.floor(j / side),
+      key = `${this.place}:${x},${y}`
+    let map = this.charts.get(key)
+    if (!map) this.charts.set(key, (map = new Uint8Array(side * side * 2)))
+    const k = (i - x * side + (j - y * side) * side) * 2 + above
+    if (map[k]! < value) map[k] = value
+  }
+  private stamp() {
+    const r = this.range,
+      n = Math.ceil(r / cell),
+      i0 = Math.floor(this.x / cell),
+      j0 = Math.floor(this.y / cell)
+    for (let j = -n; j <= n; j++)
+      for (let i = -n; i <= n; i++) {
+        const dx = (i0 + i + 0.5) * cell - this.x,
+          dy = (j0 + j + 0.5) * cell - this.y,
+          d = Math.hypot(dx, dy)
+        if (d > r) continue
+        const value = d < r * 0.85 ? 255 : 150
+        // 屋根は塀や壁の向こうでも見える。
+        this.note(i0 + i, j0 + j, value, 1)
+        if (this.clear(dx, dy)) this.note(i0 + i, j0 + j, value, 0)
+      }
+  }
+  private window() {
+    const i0 = Math.floor(this.x / cell) - chartCells / 2,
+      j0 = Math.floor(this.y / cell) - chartCells / 2
+    this.origin = { x: i0 * cell, y: j0 * cell }
+    this.memory.fill(0)
+    for (let y = Math.floor(j0 / side); y * side < j0 + chartCells; y++)
+      for (let x = Math.floor(i0 / side); x * side < i0 + chartCells; x++) {
+        const map = this.charts.get(`${this.place}:${x},${y}`)
+        if (!map) continue
+        const left = Math.max(i0, x * side),
+          right = Math.min(i0 + chartCells, (x + 1) * side)
+        for (let j = Math.max(j0, y * side); j < Math.min(j0 + chartCells, (y + 1) * side); j++) {
+          const r = (j - y * side) * side - x * side
+          this.memory.set(
+            map.subarray((r + left) * 2, (r + right) * 2),
+            ((j - j0) * chartCells + left - i0) * 2,
+          )
+        }
+      }
+    this.fresh = true
+  }
+  // 記録を読み直した時に、覚えた地形を捨てる。
+  forget() {
+    this.charts.clear()
+    this.glimpses.clear()
+    this.last = -1
+  }
+}

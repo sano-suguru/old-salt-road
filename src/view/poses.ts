@@ -1,0 +1,199 @@
+import { clamp, mix, wrap } from '../core/math.ts'
+import type { Act, Held, Mind, Subject } from '../body/index.ts'
+import { foeOf } from '../sim/data/foes.ts'
+import { itemOf } from '../sim/data/items.ts'
+import type { Game } from '../sim/game.ts'
+import { broken } from '../sim/hurt.ts'
+import { pulse } from '../sim/foes/move.ts'
+import { rate, stageOf, type Act as Doing, type Foe, type Folk, type Stack } from '../sim/state.ts'
+
+// 確定した状態を、体を描く側の約束（Subject）へ直す。前の tick との間は、直線で補う。
+export type Was = { x: number; y: number; z: number; facing: number; aloft: number; layer: number }
+export type Place = Was
+export const between = (a: Was | undefined, b: Was, k: number): Was => {
+  // 戸口を通るなどして離れた時は、間を補わない。
+  if (!a || a.layer !== b.layer || Math.hypot(a.x - b.x, a.y - b.y) > 1.6) return b
+  return {
+    layer: b.layer,
+    x: mix(a.x, b.x, k),
+    y: mix(a.y, b.y, k),
+    z: mix(a.z, b.z, k),
+    facing: a.facing + wrap(b.facing - a.facing) * k,
+    aloft: mix(a.aloft, b.aloft, k),
+  }
+}
+export const actOf = (a: Doing, k: number): Act => ({
+  name: a.name,
+  t: Math.max(0, a.t - 1 + (a.stay ? 0 : k)) / rate,
+  wind: a.beat[0] / rate,
+  hit: a.beat[1] / rate,
+  rest: a.beat[2] / rate,
+  ...(a.pitch === undefined ? {} : { pitch: a.pitch }),
+  ...(a.power === undefined ? {} : { power: a.power }),
+})
+const held = (s: Stack | undefined, o: Partial<Held> = {}): Held | undefined => {
+  if (!s) return undefined
+  const d = itemOf(s.id)
+  const item = d.weapon?.held ?? d.light?.held ?? s.id
+  return { item, ...(d.light ? { lit: s.loaded !== false && (s.wear ?? 1) > 0 } : {}), ...o }
+}
+// 時間のかかる行動の姿。終わりの決まらない動きとして渡す。
+const tasks: Record<string, [string, number?]> = {
+  drive: ['drive'],
+  drink: ['drink'],
+  eat: ['eat'],
+  consume: ['eat'],
+  peeking: ['peek'],
+  pull: ['pull'],
+  winch: ['pull'],
+  act: ['work'],
+}
+const loop = (name: string, t: number, long = 1): Act => ({ name, t, wind: long, hit: 0, rest: 0 })
+export function heroSubject(g: Game, p: Place, k: number, beat: number): Subject {
+  const h = g.state.hero,
+    now = (g.tick - 1 + k) / rate
+  const s: Subject = {
+    id: `hero${h.nth}`,
+    kind: h.cls,
+    seed: 7 + h.nth * 13,
+    x: p.x,
+    y: p.y,
+    z: p.z,
+    facing: p.facing,
+    crouch: h.crouch,
+    guard: h.guard,
+    running: h.running,
+    bag: h.bag.length > 3,
+    beat,
+    gore: h.gore,
+    wet: clamp(h.wet / 100),
+    vein: stageOf(h.vein),
+    breath: clamp(1 - h.breath / 60),
+    worn: clamp(
+      Math.max(
+        1 - h.hp / 70,
+        (h.tired - 55) / 60,
+        h.wounds.length * 0.14,
+        broken(h, 'leg') ? 0.7 : 0,
+      ),
+    ),
+    right: held(h.right, {
+      broken: (h.right?.wear ?? 1) <= 0.2,
+      nocked: !!h.act && h.act.name === 'draw',
+    }),
+    left: held(h.left),
+    back: held(h.back),
+    form: {},
+  }
+  if (h.hurt && g.tick - h.hurt < 60) s.hurt = (g.tick - h.hurt - 1 + k) / rate
+  if (h.stagger > 0) s.stagger = h.stagger / rate
+  if (h.dead !== undefined) {
+    s.dead = (g.tick - h.dead - 1 + k) / rate
+    if (h.fell !== undefined) s.fell = h.fell
+    s.guard = false
+    return s
+  }
+  const { act, task } = h
+  if (h.held) s.act = loop('caught', now)
+  else if (h.climbing) s.act = loop('climb', now)
+  else if (h.asleep) s.act = loop('sleep', now)
+  else if (h.boat) s.act = loop('row', now)
+  else if (act) {
+    s.act = actOf(act, k)
+    if (act.form) s.form = { ...act.form }
+    if (act.item && act.name !== 'throw' && act.name !== 'cast') {
+      const w = held({ id: act.item, n: 1, wear: 1 })
+      if (w && !s.right) s.right = w
+    }
+  } else if (task) {
+    const [name] = tasks[task.act] ?? ['work']
+    const long = task.need / rate
+    s.act = { name, t: (task.t - 1 + k) / rate, wind: long, hit: 0, rest: 0 }
+  } else if (h.cart) s.act = loop('pull', now)
+  return s
+}
+const minds: Record<Foe['mind'], Mind> = {
+  idle: 'idle',
+  work: 'work',
+  wander: 'wander',
+  wary: 'wary',
+  notice: 'notice',
+  chase: 'chase',
+  rest: 'rest',
+  eat: 'eat',
+  flee: 'flee',
+}
+export function foeSubject(
+  g: Game,
+  f: Foe,
+  p: Place,
+  k: number,
+  beat: number,
+  fade: number,
+): Subject {
+  const d = foeOf(f.kind),
+    who = f.who && f.who in g.state.folk ? f.who : undefined
+  const form: Record<string, number> = { ...f.form, ...f.act?.form }
+  const s: Subject = {
+    id: f.id,
+    kind: who ?? f.kind,
+    seed: f.seed,
+    x: p.x,
+    y: p.y,
+    z: p.z,
+    facing: p.facing,
+    mind: minds[f.mind],
+    running: !!f.running,
+    guard: !!f.guard,
+    lost: f.lost,
+    beat: Math.max(beat, pulse(g, f) > 1 ? 1 : 0),
+    gore: clamp(1 - f.hp / d.hp) * 0.7,
+    form,
+    fade,
+    size: 1,
+  }
+  if (who) form['risen'] = 1
+  if (f.routine && f.mind === 'work') s.routine = f.routine
+  if (d.size === 'air' || f.aloft) s.aloft = p.aloft
+  if (f.act) s.act = actOf(f.act, k)
+  if (f.hurt && g.tick - f.hurt < 45) s.hurt = (g.tick - f.hurt - 1 + k) / rate
+  if (f.stagger > 0) s.stagger = f.stagger / rate
+  if (f.dead !== undefined) {
+    s.dead = (g.tick - f.dead - 1 + k) / rate
+    if (f.fell !== undefined) s.fell = f.fell
+  }
+  if (f.rise !== undefined) s.rise = f.rise
+  if (f.form['heed'] || f.mind === 'notice' || f.mind === 'chase') {
+    const t = f.seen
+    if (t && !f.form['heed']) s.look = { x: t.x, y: t.y, z: t.z + 1.4 }
+  }
+  return s
+}
+export function folkSubject(
+  g: Game,
+  f: Folk,
+  p: Place,
+  k: number,
+  beat: number,
+  fade: number,
+): Subject {
+  const h = g.state.hero,
+    d = Math.hypot(h.x - f.x, h.y - f.y)
+  const s: Subject = {
+    id: `folk/${f.id}`,
+    kind: f.id,
+    seed: 3,
+    x: p.x,
+    y: p.y,
+    z: p.z,
+    facing: p.facing,
+    mind: f.vx || f.vy ? 'wander' : 'idle',
+    beat,
+    fade,
+    form: {},
+  }
+  if (f.routine) s.routine = f.routine
+  if (f.act) s.act = actOf(f.act, k)
+  if (d < 5) s.look = { x: h.x, y: h.y, z: h.z + 1.5 }
+  return s
+}

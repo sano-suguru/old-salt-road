@@ -1,0 +1,251 @@
+import type { Survey } from '../world/survey.ts'
+import { cells, plot, sunk } from '../world/turf.ts'
+import type { Kit, Program } from './gl.ts'
+import type { Quarry } from './quarry.ts'
+import { cosB, sinB } from './screen.ts'
+import { mapScale, ringMetres } from './shaders/common.ts'
+
+// 主人公の周り64 mの地面。8 mの区画ごとに計算を頼み、着いた区画から描き直す。
+type Plot = { data: Uint8Array; tall: number }
+const across = ringMetres / plot
+const kept = 260
+export class Ground {
+  private kit: Kit
+  private quarry: Quarry
+  private survey: Survey | undefined
+  private seats: string[] = Array.from({ length: across * across }, () => '')
+  private tall = new Float32Array(across * across)
+  private cache = new Map<string, Plot>()
+  private asked = new Set<string>()
+  private queue: string[] = []
+  private vao: WebGLVertexArrayObject
+  private count: number
+  layer = 0
+  // 高さの下限と上限。描く範囲を決めるのに使う。
+  private span = new Float32Array(across * across * 2)
+  private epoch = 0
+  onplot: (x: number, y: number, z0: number, z1: number) => void = () => {}
+  constructor(kit: Kit, quarry: Quarry) {
+    this.kit = kit
+    this.quarry = quarry
+    const { gl } = kit,
+      side = ringMetres * 24
+    kit.plane('turf', gl.RGBA8, side, side)
+    kit.plane('base', gl.RG32F, ringMetres, ringMetres)
+    this.vao = gl.createVertexArray()
+    gl.bindVertexArray(this.vao)
+    const v: number[] = []
+    for (let j = 0; j < plot; j++)
+      for (let i = 0; i < plot; i++)
+        v.push(i, j, i + 1, j, i, j + 1, i, j + 1, i + 1, j, i + 1, j + 1)
+    this.count = v.length / 2
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW)
+    gl.enableVertexAttribArray(0)
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
+  }
+  world(survey: Survey) {
+    this.survey = survey
+    this.refresh()
+  }
+  // 水位や地形が変わった時に、すべて計算し直す。
+  refresh() {
+    this.epoch++
+    this.cache.clear()
+    this.asked.clear()
+    this.queue.length = 0
+    this.seats.fill('')
+  }
+  private name(layer: number, i: number, j: number) {
+    return `${this.epoch}/${layer}/${i}/${j}`
+  }
+  get waiting() {
+    return this.asked.size + this.queue.length
+  }
+  // 着くまで待つべき区画の数。near は画面に入る区画だけを数える。
+  missing(x: number, y: number, r: number) {
+    let n = 0
+    for (let i = Math.floor((x - r) / plot); i <= Math.floor((x + r) / plot); i++)
+      for (let j = Math.floor((y - r) / plot); j <= Math.floor((y + r) / plot); j++)
+        if (
+          this.seats[(i & (across - 1)) + (j & (across - 1)) * across] !==
+          this.name(this.layer, i, j)
+        )
+          n++
+    return n
+  }
+  ask(layer: number, x: number, y: number, r: number) {
+    const list: [number, number, number][] = []
+    for (let i = Math.floor((x - r) / plot); i <= Math.floor((x + r) / plot); i++)
+      for (let j = Math.floor((y - r) / plot); j <= Math.floor((y + r) / plot); j++)
+        list.push([Math.hypot((i + 0.5) * plot - x, (j + 0.5) * plot - y), i, j])
+    list.sort((a, b) => a[0] - b[0])
+    for (const [, i, j] of list) {
+      const k = this.name(layer, i, j)
+      if (this.cache.has(k)) {
+        this.show(k, layer, i, j)
+        continue
+      }
+      if (this.asked.has(k)) continue
+      this.asked.add(k)
+      this.quarry.turf(k, layer, i * plot, j * plot, (d) => {
+        this.asked.delete(k)
+        if (!k.startsWith(`${this.epoch}/`)) return
+        this.cache.set(k, { data: d.data, tall: d.tall })
+        if (this.cache.size > kept) this.cache.delete(this.cache.keys().next().value!)
+        this.show(k, layer, i, j)
+      })
+    }
+  }
+  private show(k: string, layer: number, i: number, j: number) {
+    if (layer !== this.layer) return
+    const at = (i & (across - 1)) + (j & (across - 1)) * across
+    if (this.seats[at] === k || this.queue.includes(k)) return
+    this.queue.push(k)
+  }
+  update(layer: number, x: number, y: number, budget = 2) {
+    if (layer !== this.layer) {
+      this.layer = layer
+      this.queue.length = 0
+      budget = 64
+    }
+    const r = ringMetres / 2 - plot / 2
+    this.ask(layer, x, y, r)
+    // 環から外れた区画を外す。残すと、隣の新しい区画が端の高さを書けない。
+    const far = (i: number, j: number) =>
+      Math.abs((i + 0.5) * plot - x) > ringMetres / 2 ||
+      Math.abs((j + 0.5) * plot - y) > ringMetres / 2
+    this.seats.forEach((k, at) => {
+      if (!k) return
+      const [, l, i, j] = k.split('/').map(Number)
+      if (l !== layer || far(i!, j!)) this.seats[at] = ''
+    })
+    for (let n = 0; n < budget && this.queue.length; n++) {
+      const k = this.queue.shift()!,
+        [, l, a, b] = k.split('/').map(Number),
+        p = this.cache.get(k)
+      if (!p || l !== layer) continue
+      const i = a!,
+        j = b!
+      // 環から外れた区画は、置く前に捨てる。
+      if (far(i, j)) continue
+      this.place(k, layer, i, j, p)
+    }
+  }
+  private place(k: string, layer: number, i: number, j: number, p: Plot) {
+    const { gl } = this.kit,
+      u = i & (across - 1),
+      v = j & (across - 1),
+      at = u + v * across
+    gl.activeTexture(gl.TEXTURE0 + 1)
+    gl.texSubImage2D(
+      gl.TEXTURE_2D,
+      0,
+      u * cells,
+      v * cells,
+      cells,
+      cells,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      p.data,
+    )
+    const s = this.survey!,
+      base = new Float32Array(2)
+    const cave = s.caves[layer - 1]
+    let lo = 1e9,
+      hi = -1e9
+    gl.activeTexture(gl.TEXTURE0 + 2)
+    // 隣の区画と共有する端も書く。環の反対側にある遠い区画の値は上書きしない。
+    const free = (a: number, b: number) => {
+      const old = this.seats[((i + a) & (across - 1)) + ((j + b) & (across - 1)) * across]!
+      return !old || old === this.name(layer, i + a, j + b)
+    }
+    const edge = [true, free(1, 0), free(0, 1), free(1, 1)]
+    for (let b = 0; b <= plot; b++)
+      for (let a = 0; a <= plot; a++) {
+        const own = edge[(a === plot ? 1 : 0) + (b === plot ? 2 : 0)]
+        const x = i * plot + a,
+          y = j * plot + b
+        base[0] = cave ? cave.height(x, y) : s.land.height(x, y)
+        base[1] = cave ? cave.water(x, y, s.land.levels) : s.land.water(x, y)
+        lo = Math.min(lo, base[0])
+        hi = Math.max(hi, base[0], base[1])
+        if (own)
+          gl.texSubImage2D(
+            gl.TEXTURE_2D,
+            0,
+            x & (ringMetres - 1),
+            y & (ringMetres - 1),
+            1,
+            1,
+            gl.RG,
+            gl.FLOAT,
+            base,
+          )
+      }
+    this.tall[at] = p.tall
+    this.span[at * 2] = lo
+    this.span[at * 2 + 1] = hi + p.tall
+    this.seats[at] = k
+    this.onplot(i * plot, j * plot, lo, hi + p.tall)
+  }
+  private each(f: (x: number, y: number, at: number) => void) {
+    this.seats.forEach((k, at) => {
+      if (!k) return
+      const [, l, i, j] = k.split('/').map(Number)
+      if (l === this.layer) f(i! * plot, j! * plot, at)
+    })
+  }
+  cast(
+    p: Program,
+    slant: readonly [number, number],
+    area: { x0: number; y0: number; x1: number; y1: number },
+  ) {
+    const { gl } = this.kit
+    gl.bindVertexArray(this.vao)
+    this.each((x, y, at) => {
+      const low = this.span[at * 2]!,
+        high = this.span[at * 2 + 1]!
+      const out = (from: number, way: number, a: number, b: number) =>
+        (from + plot - Math.min(way * low, way * high)) * mapScale < a ||
+        (from - Math.max(way * low, way * high)) * mapScale > b
+      if (out(x, slant[0], area.x0, area.x1) || out(y, slant[1], area.y0, area.y1)) return
+      gl.uniform3f(p.at('plot'), x, y, 0)
+      gl.drawArrays(gl.TRIANGLES, 0, this.count)
+    })
+  }
+  draw(
+    p: Program,
+    v: { k: number; angle: number },
+    area: { x0: number; y0: number; x1: number; y1: number },
+  ) {
+    const { gl } = this.kit,
+      ca = Math.cos(v.angle),
+      sa = Math.sin(v.angle),
+      w = (plot / 2) * (Math.abs(ca) + Math.abs(sa))
+    const list: [number, number][] = []
+    let tall = 0
+    this.each((x, y, at) => {
+      const cx = x + plot / 2,
+        cy = y + plot / 2,
+        u = cx * ca - cy * sa,
+        q = cx * sa + cy * ca,
+        z0 = this.span[at * 2]!,
+        z1 = this.span[at * 2 + 1]!
+      if ((u + w) * v.k < area.x0 || (u - w) * v.k > area.x1) return
+      if (
+        ((q + w) * sinB - z0 * cosB) * v.k < area.y0 ||
+        ((q - w) * sinB - z1 * cosB) * v.k > area.y1
+      )
+        return
+      list.push([x, y])
+      tall = Math.max(tall, this.tall[at]!)
+    })
+    gl.bindVertexArray(this.vao)
+    gl.uniform1i(p.at('limit'), Math.ceil((tall / 0.7) * 24 * 1.5) + 30)
+    for (const [x, y] of list) {
+      gl.uniform3f(p.at('plot'), x, y, Math.max(tall, sunk + 0.04))
+      gl.drawArrays(gl.TRIANGLES, 0, this.count)
+    }
+  }
+}

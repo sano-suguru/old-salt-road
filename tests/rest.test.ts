@@ -1,0 +1,219 @@
+import { describe, expect, it } from 'vitest'
+import { spoiled } from '../src/sim/body.ts'
+import { itemOf } from '../src/sim/data/items.ts'
+import type { Game } from '../src/sim/game.ts'
+import { offers } from '../src/sim/offers.ts'
+import { wound } from '../src/sim/hurt.ts'
+import type { Site } from '../src/world/site.ts'
+import {
+  arena,
+  bagAt,
+  calm,
+  carry,
+  hunting,
+  mid,
+  order,
+  put,
+  reload,
+  run,
+  use,
+  type Arena,
+} from './sim-arena.ts'
+
+// 眠り、食べ物の傷み、作物。どれも同じ時計で進む。
+const asleep = (g: Game) => g.state.hero.asleep !== undefined
+const nap = (g: Game, hours: number) => {
+  order(g, { do: 'sleep', hours })
+  return run(g, 3000, {}, () => !asleep(g))
+}
+
+// 同じ時間に、夕方の鼓動が1回だけ鳴る。
+const count = (sleep: boolean) => {
+  const g = arena({ time: 42.5, sky: true })
+  calm(g)
+  g.state.hero.tired = 99
+  if (sleep) order(g, { do: 'sleep', hours: 2 })
+  let n = 0
+  while (g.state.time < 44)
+    n += run(g, 1).cues.filter((c) => c.name === 'heartbeat' && c.stuff === 'first').length
+  return n
+}
+
+describe('眠り', () => {
+  it('眠ると疲れが取れて、選んだ時間で目が覚める', () => {
+    const g = arena({ time: 45 }),
+      { hero } = g.state
+    calm(g)
+    hero.tired = 80
+    nap(g, 6)
+    expect(g.state.time - 45).toBeGreaterThan(5.9)
+    expect(g.state.time - 45).toBeLessThan(6.2)
+    expect(hero.tired).toBeLessThan(30)
+  })
+  it('眠っている間も、腹は減り、傷は悪くなり、松明は燃える', () => {
+    const g = arena({ time: 36 }),
+      { hero } = g.state
+    calm(g)
+    hero.tired = 99
+    hero.left = { id: 'torch', n: 1, wear: 1, loaded: true }
+    wound(g, 'bite', 'arm', 0.2)
+    const { rot } = hero.wounds[0]!
+    nap(g, 4)
+    expect(hero.food).toBeLessThan(86)
+    expect(hero.drink).toBeLessThan(86)
+    expect(hero.wounds[0]!.rot).toBeGreaterThan(rot + 0.1)
+    expect(hero.left?.wear ?? 0).toBeLessThan(0.4)
+  })
+  it('眠って過ごしても、起きて過ごしても、起きる出来事の数は変わらない', () => {
+    expect([count(true), count(false)]).toEqual([1, 1])
+  })
+  it('敵がそばにいる時は眠れず、理由が分かる', () => {
+    const g = arena({ time: 45 })
+    put(g, 'walker', 5, 0, hunting(g))
+    const log = order(g, { do: 'sleep', hours: 5 })
+    expect(asleep(g)).toBe(false)
+    expect(log.said.length).toBeGreaterThan(0)
+  })
+  it('眠っている所へ敵が近づくと、傷つけられる前に目が覚める', () => {
+    const g = arena({ time: 45 }),
+      { hero } = g.state
+    calm(g)
+    hero.tired = 99
+    order(g, { do: 'sleep', hours: 12 })
+    const f = put(g, 'walker', 13, 0)
+    f.seen = { layer: 0, x: hero.x, y: hero.y, z: 0, t: g.tick }
+    f.mind = 'wary'
+    run(g, 3000, {}, () => !asleep(g))
+    expect(g.state.time).toBeLessThan(45 + 11)
+    expect(hero.hp).toBe(100)
+  })
+  it('途中で起きる事を選べる', () => {
+    const g = arena({ time: 45 })
+    calm(g)
+    g.state.hero.tired = 99
+    order(g, { do: 'sleep', hours: 8 }, 30)
+    expect(asleep(g)).toBe(true)
+    order(g, { do: 'stop' })
+    expect(asleep(g)).toBe(false)
+  })
+  it('眠っている途中で保存しても、同じ時刻まで眠る', () => {
+    const g = arena({ time: 45 })
+    calm(g)
+    g.state.hero.tired = 99
+    order(g, { do: 'sleep', hours: 6 }, 60)
+    const next = reload(g)
+    expect(asleep(next)).toBe(true)
+    run(next, 3000, {}, () => !asleep(next))
+    expect(next.state.time).toBeGreaterThan(50.9)
+    expect(next.state.time).toBeLessThan(51.2)
+  })
+})
+
+const keep = (id: string) => itemOf(id).food?.keep ?? Infinity
+
+const sick = (hours: number) => {
+  let n = 0
+  for (let i = 0; i < 40; i++) {
+    const g = arena()
+    g.state.seed = i
+    calm(g)
+    Object.assign(g.state.hero, { food: 40 })
+    carry(g, 'bread')
+    g.state.time += hours
+    order(g, { do: 'consume', index: 0 })
+    if (g.state.hero.hp < 95) n++
+  }
+  return n
+}
+
+describe('食べ物の傷み', () => {
+  it('傷みやすい物は日がたつと腐り、干した物は長く持つ', () => {
+    const g = arena()
+    carry(g, 'meatRaw', 'meatDried')
+    const [raw, dried] = g.state.hero.bag
+    g.state.time += 60
+    expect(spoiled(g, raw!)).toBeGreaterThan(1)
+    expect(spoiled(g, dried!)).toBeLessThan(1)
+  })
+  it('腐った物を食べると腹を壊す事があり、新しい物では壊さない', () => {
+    expect(sick(0)).toBe(0)
+    expect(sick(24 * 20)).toBeGreaterThan(20)
+  })
+  it('新しい物と古い物を合わせても、古い方の傷みは消えない', () => {
+    const g = arena()
+    carry(g, 'bread')
+    const { made } = g.state.hero.bag[0]!
+    g.state.time += 3
+    order(g, { do: 'drop', index: 0, n: 1 }, 5)
+    carry(g, 'bread')
+    use(g, 'pick', String(g.state.drops[0]!.id))
+    expect(Math.min(...g.state.hero.bag.map((s) => s.made!))).toBe(made)
+    expect(g.state.hero.bag.reduce((n, s) => n + s.n, 0)).toBe(2)
+  })
+  it('生の肉と魚は、干した肉やパンより早く傷む', () => {
+    expect(keep('meatRaw')).toBeLessThan(keep('meatDried'))
+    expect(keep('fish')).toBeLessThan(keep('bread'))
+  })
+})
+
+const bed: Arena = {
+  lay: (s: Site) => {
+    s.post('p', 'plot', '畑', { layer: 0, x: mid.x + 1, y: mid.y, z: 0 }, {})
+  },
+}
+const bedId = (g: Game) => g.site.posts.find((p) => p.use === 'plot')!.id
+const grown = (water: boolean) => {
+  const g = arena(bed)
+  carry(g, 'seeds')
+  use(g, 'sow', bedId(g))
+  pass(g, 60, water)
+  return plot(g).grown
+}
+
+const plot = (g: Game) => Object.values(g.state.plots)[0]!
+
+// 畑だけを見る。時間は眠りと同じ速さで進める。
+const pass = (g: Game, hours: number, water: boolean) => {
+  const to = g.state.time + hours
+  while (g.state.time < to) {
+    calm(g)
+    if (water) plot(g).water = 1
+    // 夜に流れてくる敵は、ここでは調べない。
+    g.state.night.waves = []
+    g.state.hero.asleep = { until: 1e9, bed: 0, place: '' }
+    Object.assign(g.state.hero, { hp: 100, tired: 99 })
+    run(g, 90)
+  }
+  delete g.state.hero.asleep
+}
+
+describe('畑', () => {
+  it('種をまき、水をやり、育った物を収穫すると、食べ物と次の種が手に入る', () => {
+    const g = arena(bed)
+    carry(g, 'seeds', 'rawWater')
+    use(g, 'sow', bedId(g))
+    expect(plot(g).crop).not.toBe('')
+    expect(bagAt(g, 'seeds')).toBe(-1)
+    plot(g).water = 0.2
+    use(g, 'water', bedId(g))
+    expect(bagAt(g, 'rawWater')).toBe(-1)
+    expect(plot(g).water).toBeGreaterThan(0.9)
+    pass(g, 70, true)
+    use(g, 'reap', bedId(g))
+    expect(bagAt(g, 'seeds')).toBeGreaterThanOrEqual(0)
+    expect(g.state.hero.bag.length).toBeGreaterThan(1)
+    expect(plot(g).crop).toBe('')
+  })
+  it('水をやらないと畑が乾いて、育つのが止まる', () => {
+    expect(grown(true)).toBeGreaterThan(grown(false))
+  })
+  it('育つ前には収穫できず、二度は収穫できない', () => {
+    const g = arena(bed)
+    carry(g, 'seeds')
+    use(g, 'sow', bedId(g))
+    expect(offers(g).some((o) => o.act === 'reap')).toBe(false)
+    plot(g).grown = 1
+    use(g, 'reap', bedId(g))
+    expect(offers(g).some((o) => o.act === 'reap')).toBe(false)
+  })
+})

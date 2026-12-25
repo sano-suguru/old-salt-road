@@ -5,9 +5,9 @@ import { fileURLToPath } from 'node:url'
 import subsetFont from 'subset-font'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
-const wordmark = '弔いの灯'
+const wordmark = 'HERZGRAB'
 function written() {
-  const files = ['index.html', 'data/design.json']
+  const files = ['index.html']
   for (const f of readdirSync(join(root, 'src'), { recursive: true, encoding: 'utf8' }))
     if (f.endsWith('.ts')) files.push(join('src', f))
   // 注釈だけに使う字は含めない。

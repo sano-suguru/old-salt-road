@@ -1,11 +1,11 @@
-import { expect, test } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { fonts } from '../scripts/glyphs'
+import { expect, it } from 'vitest'
+import { fonts } from '../scripts/glyphs.ts'
 
-test('同梱フォントは、今の文章に使う字をすべて含む', async () => {
-  // 文章を足した時は pnpm fonts で切り出し直す。字の不足は端末の書体に置き換わり、目で気づきにくい。
+it('画面に出し得る字が、同梱の書体にすべて入っている', async () => {
   for (const { path, data, missing } of await fonts()) {
     expect(missing, path).toEqual([])
-    expect(readFileSync(path).equals(data), path).toBe(true)
+    // 違う時は、文章を変えた後に pnpm fonts を実行していない。
+    expect(readFileSync(path).equals(Buffer.from(data)), path).toBe(true)
   }
 })

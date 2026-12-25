@@ -1,0 +1,157 @@
+// シミュレーションが出す音。描く側と同じく、鳴らす側は中身を読むだけにする。
+export type Cue = {
+  name: CueName
+  x: number
+  y: number
+  z: number
+  // 音の届く距離（m）。敵の聴覚と、聞こえる大きさの両方に使う。
+  loud: number
+  // 足元や相手の材。wood, stone, metal, flesh, soft, water, mud, grass, leaves, bone, snow など。
+  // 住民を who にして 'mimic' を渡すと、その住民の声を真似た呼び声になる。
+  stuff?: string
+  // 声の持ち主の種類（敵や住民の名）。
+  who?: string
+  // 音の高さや形の個体差（0〜1）。
+  vary?: number
+  // 途切れずに鳴る音の持ち主。同じ id を続けて出している間だけ鳴る。
+  id?: string
+  // 壁や階を隔てた度合い（0〜1）。
+  muffle?: number
+}
+export type CueName =
+  // 体
+  | 'step'
+  | 'land'
+  | 'slip'
+  | 'mail'
+  | 'cloth'
+  | 'breath'
+  | 'gasp'
+  | 'hurt'
+  | 'die'
+  | 'fall'
+  | 'crawl'
+  | 'swim'
+  | 'splash'
+  // 武器
+  | 'swing'
+  | 'heave'
+  | 'draw'
+  | 'loose'
+  | 'arrow'
+  | 'hit'
+  | 'block'
+  | 'shove'
+  | 'break'
+  | 'unsheathe'
+  // 物
+  | 'door'
+  | 'doorShut'
+  | 'latch'
+  | 'locked'
+  | 'unlock'
+  | 'pound'
+  | 'splinter'
+  | 'crash'
+  | 'creak'
+  | 'crack'
+  | 'nail'
+  | 'saw'
+  | 'chop'
+  | 'dig'
+  | 'pick'
+  | 'chest'
+  | 'cloths'
+  | 'coins'
+  | 'paper'
+  | 'pot'
+  | 'glass'
+  | 'chain'
+  | 'winch'
+  | 'wheel'
+  | 'gate'
+  | 'bridge'
+  | 'lift'
+  | 'oar'
+  | 'cart'
+  | 'bell'
+  | 'horn'
+  // 火と血
+  | 'ignite'
+  | 'douse'
+  | 'fire'
+  | 'drip'
+  | 'pour'
+  | 'bubble'
+  | 'burst'
+  | 'sizzle'
+  | 'ember'
+  // 生き物。who で声を変える。
+  | 'moan'
+  | 'growl'
+  | 'shriek'
+  | 'sniff'
+  | 'chitter'
+  | 'buzz'
+  | 'gurgle'
+  | 'whinny'
+  | 'howl'
+  | 'bark'
+  | 'caw'
+  | 'roar'
+  | 'whisper'
+  | 'call'
+  | 'sob'
+  | 'laugh'
+  | 'chew'
+  | 'wing'
+  | 'slither'
+  | 'grind'
+  | 'mutter'
+  // 飛びかかる前に息が止まる。環境音も一緒に引く。
+  | 'hush'
+  // 大きな出来事
+  | 'heartbeat'
+  | 'stake'
+  | 'quake'
+  | 'toll'
+  | 'collapse'
+  | 'fingers'
+  | 'gaze'
+  | 'awaken'
+  | 'thunder'
+  // 画面
+  | 'open'
+  | 'close'
+  | 'pickUp'
+  | 'putDown'
+  | 'equip'
+  | 'write'
+  | 'deny'
+  | 'choose'
+// 聞く側と場所の様子。環境音と響き方を決める。
+export type Hearing = {
+  x: number
+  y: number
+  z: number
+  // 画面の右を向く角度。音の左右を画面に合わせる。
+  right: number
+  // 地域名のほかに、画面の場面として title, endStop, endWake, endGuard を渡せる。
+  region: string
+  indoors: boolean
+  under: boolean
+  // 0 真夜中〜1 真昼
+  day: number
+  weather: 'clear' | 'cloud' | 'rain' | 'fog' | 'storm'
+  wind: number
+  // 追われている度合い、神の血の影響の段階、体力の割合。
+  chased: number
+  vein: number
+  health: number
+  // 心臓までの近さ（0〜1）と、打った楔の本数。
+  near: number
+  stakes: number
+  // 水、火、森などの近さ（0〜1）。
+  around: Readonly<Record<'water' | 'fire' | 'trees' | 'blood' | 'crowd', number>>
+  paused: boolean
+}

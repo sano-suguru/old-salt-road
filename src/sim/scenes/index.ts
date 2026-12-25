@@ -1,0 +1,10 @@
+// 地域ごとの出来事と仕掛けを登録する。
+import './road.ts'
+import './field.ts'
+import './marsh.ts'
+import './mine.ts'
+import './city.ts'
+import './forest.ts'
+import './fortress.ts'
+import './flower.ts'
+import './heart.ts'

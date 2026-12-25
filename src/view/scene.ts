@@ -1,515 +1,539 @@
-import { isThreat } from '../game/village'
-import { knows } from '../game/folk'
-import { plume, vigil } from './landmarks'
-import { height, pitch as aimPitch, lowland, scarp } from '../world/elevation'
-import { geometry, meter } from '../../e2e/meter'
-import { narrowed } from '../game/wounds'
-import { ajar } from '../game/hinges'
-import { windPhase } from '../game/sky'
-import { sleepingBed } from '../game/bedding'
-import { type Game, type Pos, type Prop, distance } from '../game/model'
-import { buildings, prepare } from '../world/district'
-import { isPatch } from '../world/masonry'
-import { focusPoint, inside, sceneryRevision, visibleProps } from '../world/space'
-import { AirOrder } from './air'
-import { sight, missile } from './aim'
-import { atmosphere } from './atmosphere'
-import { backing } from './arch'
-import { asleep } from './bedding'
-import { cellars } from './cellars'
-import { deep, depths } from './depths'
-import { alarm, floating, likely, lying, remnant } from './alarms'
-import { cloister, obscures, vault } from './church'
-import { building } from './country'
-import { jet } from './cistern'
-import { cutHut, opening } from './cut'
-import { raiseFaces, raiseLand } from './elevation'
-import { feet, figure, wakefire } from './figures'
-import { freight } from './freight'
-import { foundry } from './furnace'
-import { Loads } from './goods'
-import { huntSigns } from './hunt'
-import { fragments } from './impacts'
-import { enclosed, monument, tallness } from '../world/monuments'
-import { plots } from './ruins'
-import { aftermath } from './aftermath'
-import { inlets } from './inlets'
-import { Occlusion, slant } from './lighting'
-import { missiles } from './missiles'
-import { mat } from './palette'
-import { Paint, type Camera, sparse } from './paint'
-import { Phantoms } from './phantom'
-import { pipeline, type Frame } from './pipeline'
-import { fallWarning, prop } from './props'
-import { roost } from './roost'
-import { presence } from './threat'
-import { Vision, dayRange } from './vision'
-import { concealed, outlook } from '../game/going'
-import { sunken } from '../game/happenings'
-import { Terrain } from './terrain'
-import { weather } from './weather'
+import { clamp, wrap } from '../core/math.ts'
+import { Cast, Volumes, type Drawn, type Subject } from '../body/index.ts'
+import { Air } from '../render/air.ts'
+import { cutaway } from '../render/cut.ts'
+import { Sight, type Lamp } from '../render/sight.ts'
+import { type Camera } from '../render/screen.ts'
+import { daylight, heartbeat, skyOf } from '../render/sky.ts'
+import { type Shot, type Stage, type Thing } from '../render/stage.ts'
+import { middle } from '../sim/doors.ts'
+import { foeOf } from '../sim/data/foes.ts'
+import type { Game } from '../sim/game.ts'
+import { hourOf, rate, stageOf, type Built, type Foe } from '../sim/state.ts'
+import type { Cue, Hearing } from '../sound/cue.ts'
+import { places } from '../world/chart.ts'
+import { dry } from '../world/land.ts'
+import type { Pos } from '../world/site.ts'
+import { Eye, leanOf } from './camera.ts'
+import { Carver } from './carver.ts'
+import { Effects } from './effects.ts'
+import { Figments } from './figments.ts'
+import { builtThings, objects } from './objects.ts'
+import { airs } from './airs.ts'
+import { between, folkSubject, foeSubject, heroSubject, type Was } from './poses.ts'
+import { ranges } from './ranges.ts'
 
-const staticPart = (b: Prop) =>
-  b.id.startsWith('cellar-') ||
-  b.id.startsWith('roost-') ||
-  b.id.startsWith('yard-') ||
-  b.kind === 'wall' ||
-  b.kind === 'window' ||
-  b.kind === 'stone' ||
-  b.kind === 'tree' ||
-  b.kind === 'apple' ||
-  b.kind === 'well' ||
-  b.kind === 'post' ||
-  b.kind === 'stairs' ||
-  b.kind === 'grave' ||
-  // 道標は人と重なるたびに上部を隠す。足跡と積み石は地面に固定。
-  (b.id.startsWith('road-') &&
-    ((b.kind === 'sign' && b.id.endsWith('-trace')) || b.kind === 'roof')) ||
-  b.name === '回廊の屋根'
-
-// 一辺を投影前の96画素以内に揃える。画面の横方向は30度のとき最大で
-// (48+3) × (cos30°+sin30°) ≈ 69.67画素。丸めても72画素の余白に収まる。
-// 足元から僅かにずれただけの視点は、被弾時の揺れや補間で区画を跨がないようにする。
-export function backgroundOrigin(c: Pick<Camera, 'x' | 'y' | 'k'>, player: Pos) {
-  const center =
-    Math.max(Math.abs(c.x - player.x), Math.abs(c.y - player.y)) * c.k <= 3 ? player : c
-  const side = Math.max(1, Math.floor(96 / c.k))
-  return {
-    x: Math.round(center.x / side) * side,
-    y: Math.round(center.y / side) * side,
-    floor: player.floor,
+// 世界の状態を一コマの絵に直す。状態は書き換えない。
+export type Look = {
+  // wide は敵の姿が見える角度、ranges は攻撃範囲の表示、light は軽量。
+  bright: number
+  shake: number
+  flash: number
+  gore: number
+  wide: number
+  ranges: boolean
+  light: boolean
+}
+const hues = {
+  fire: [1.32, 0.73, 0.28],
+  torch: [1.32, 0.73, 0.28],
+  candle: [1.25, 0.78, 0.38],
+  lantern: [1.28, 0.8, 0.36],
+  blaze: [1.4, 0.66, 0.2],
+  window: [1.2, 0.78, 0.4],
+  blood: [1.35, 0.42, 0.1],
+} as const
+export class Scene {
+  readonly stage: Stage
+  readonly eye = new Eye()
+  readonly sight = new Sight()
+  readonly carver: Carver
+  private cast = new Cast()
+  private bodies = new Volumes()
+  private air = new Air()
+  private things: Thing[] = []
+  private effects = new Effects()
+  private figments = new Figments()
+  private was = new Map<string, Was>()
+  private now = new Map<string, Was>()
+  private blind = 1
+  private wound = 0
+  private flick = new Map<string, number>()
+  private gone = 0
+  private flags = ''
+  private levels = ''
+  // 音の側へ渡す、画面だけの音。
+  extra: Cue[] = []
+  // 置く所を決めている間の、建てる物の姿。
+  ghost: Built | undefined
+  private shown = new Map<string, boolean>()
+  // 最後に描いた時のカメラ。画面の上の位置を求めるのに使う。
+  camera: Camera = { x: 0, y: 0, z: 0, k: 24, angle: 0 }
+  constructor(stage: Stage, carver: Carver) {
+    this.stage = stage
+    this.carver = carver
   }
-}
-
-// 画面の対角と、画面外から影を落とす建物までを含む半径。
-const reachOf = (k: number) => Math.ceil(520 / k + 11)
-
-export { lineup } from './lineup'
-export function createScene(gl: WebGL2RenderingContext) {
-  const render = pipeline(gl)
-  const scene = compose(render)
-  return Object.assign(scene, { redisplay: render.redisplay })
-}
-
-export function compose(draw: (frame: Frame) => void) {
-  const p = new Paint(),
-    air = new Paint()
-  p.air = air
-  const loads = new Loads()
-  const order = new AirOrder()
-  const mask = new Occlusion()
-  const vision = new Vision()
-  const phantoms = new Phantoms()
-  const bg = new Paint(),
-    casters = new Paint()
-  const terrain = new Terrain()
-  const water = new Paint()
-  p.waterFaces = water
-  let world: Game | undefined
-  let key = ''
-  function render(g: Game, c: Camera) {
-    const t = (g.tick + c.alpha) / 30 + (c.after ?? 0)
-    p.start(c, t, g)
-    p.warnings = !!c.warnings
-    air.start(c, t)
-    water.count = 0
-    const player = g.player,
-      eye = { x: c.x, y: c.y, floor: player.floor }
-    const radius = reachOf(c.k)
-    p.hills = !player.floor && !lowland(c.x, c.y, radius + 18)
-    p.datum = p.hills ? height(c.x, c.y) : 0
-    const origin = backgroundOrigin(c, player)
-    prepare(g, origin, radius + 20)
-    const homes = buildings(g, origin, radius + 20)
-    const visible = visibleProps(g, origin, radius + 12)
-    const current = inside(g, player)
-    const ride = player.ride
-      ? visible.find((b) => b.id === player.ride && (b.kind === 'cart' || b.kind === 'boat'))
-      : undefined
-    // 屋根と手前の壁を外すのは、主人公が中にいる建物だけ。
-    const cut = new Set<string>()
-    if (current) cut.add(current.id)
-    else cutHut(g, p, cut)
-    // 戸口や窓から覗く間は中も描く。目から見えない所は暗いままにする。
-    const spy = opening(g)
-    if (spy?.room) cut.add(spy.room.id)
-    // 手前の枝葉が部屋の中へ重なるときは、幹だけを残す。
-    if (current)
-      for (const b of visible)
-        if (
-          (b.kind === 'tree' || b.kind === 'apple') &&
-          obscures(p, player, { ...b, w: b.w + current.w, h: b.h + current.h }, 5)
-        )
-          cut.add(b.id)
-    if (current)
-      for (const b of visible)
-        if (
-          b.kind === 'facility' &&
-          b.name.endsWith('雨樋') &&
-          obscures(p, player, { ...b, w: b.w + 8, h: b.h + 1 }, 5)
-        )
-          cut.add(b.id)
-    const arcade = visible.find((b) => b.name === '回廊の屋根')
-    const grate = visible.find((b) => b.name === '鉄格子')
-    // 石で囲まれた搬入口の階段も、中に立っている間だけ手前を低くする。
-    const pit = visible.find((b) => b.id === 'D-yard')
-    if (player.floor < 0 || grate || (pit && distance(player, pit) < 2))
-      for (const b of visible)
-        if (
-          !b.house &&
-          (b.kind === 'stone' || b.kind === 'post' || b.kind === 'door') &&
-          obscures(p, player, b, 4)
-        )
-          cut.add(b.id)
-    // 屋根のない焼け跡と高い石造りも、囲いの中に立っている間だけ低く切る。
-    const lot = player.floor
-      ? undefined
-      : g.plots?.find(
-          (h) =>
-            h.use === 'burnt' &&
-            Math.abs(player.x - h.x) < h.w / 2 &&
-            Math.abs(player.y - h.y) < h.h / 2,
-        )
-    for (const b of visible)
-      if (
-        lot &&
-        (b.name === '焼けた壁' || b.name === '焼け残った煙突') &&
-        b.id.startsWith(lot.id + '-') &&
-        obscures(p, player, b, 3)
+  enter(g: Game) {
+    this.stage.world(g.site, g.space)
+    this.stage.quarry.world(g.site.seed, [])
+    this.gone = g.state.gone.length
+    this.flags = this.switches(g)
+    this.stage.quarry.state(g.state.levels, this.flags.split(','))
+    this.levels = JSON.stringify(g.state.levels)
+    this.sight.forget()
+    this.effects.clear()
+    this.was.clear()
+    this.now.clear()
+    this.cast = new Cast()
+    this.tick(g)
+    this.tick(g)
+    this.eye.jump(g.state.hero)
+  }
+  private switches(g: Game) {
+    return Object.keys(g.state.flags)
+      .filter((k) => !/[/#]/.test(k))
+      .toSorted()
+      .join()
+  }
+  // 1 tick ごとに、前の位置を覚える。
+  tick(g: Game) {
+    const { state } = g
+    ;[this.was, this.now] = [this.now, this.was]
+    this.now.clear()
+    const put = (id: string, p: Pos & { facing: number; aloft?: number }) =>
+      this.now.set(id, {
+        layer: p.layer,
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        facing: p.facing,
+        aloft: p.aloft ?? 0,
+      })
+    put('hero', state.hero)
+    for (const f of g.active) put(f.id, f)
+    for (const f of Object.values(state.folk)) if (f.alive) put(`folk/${f.id}`, f)
+    this.effects.react(g, g.cues)
+    this.extra.push(...this.figments.step(g, (x, y) => this.sight.sees({ ...state.hero, x, y })))
+    for (const n of g.news) if (n.kind === 'shake') this.eye.shake(n.force, n.long)
+    this.sync(g)
+  }
+  // 消えた物と切り替わった物を、背景へ伝える。
+  private sync(g: Game) {
+    const { state, site } = g
+    for (; this.gone < state.gone.length; this.gone++) {
+      const it = site.items[state.gone[this.gone]!]
+      if (it) this.stage.mend(it)
+    }
+    const flags = this.switches(g)
+    if (flags !== this.flags) {
+      const old = new Set(this.flags.split(',')),
+        next = new Set(flags.split(','))
+      this.flags = flags
+      const turned = new Set(
+        [...old].filter((k) => !next.has(k)).concat([...next].filter((k) => !old.has(k))),
       )
-        cut.add(b.id)
-      // 主人公の周りが見える幅だけ低くする。
-      else if (
-        monument(b) &&
-        obscures(p, player, b, tallness(b) * 1.05 + 1.5, 5) &&
-        enclosed(b, player)
-      )
-        cut.add(b.id)
-    for (const b of visible)
-      if (scarp(b) && obscures(p, player, b, b.stage! * 0.015 + 0.8)) cut.add(b.id)
-    const cot = sleepingBed(g)
-    const bed =
-      cot && visible.includes(cot) && (!cot.house || cot.floor || cut.has(cot.house))
-        ? cot
-        : undefined
-    const wind = player.floor ? 0 : windPhase(g.time)
-    const bank = Math.floor(wind * 50) / 50
-    const lean = slant(g.time)
-    let state = [
-      origin.x,
-      origin.y,
-      origin.floor,
-      c.angle,
-      c.k,
-      sparse(c),
-      p.hills,
-      g.weather === '雨',
-      sceneryRevision(g),
-      ...cut,
-    ].join('/')
-    for (const b of visible) {
-      if (b.hp && b.falls) state += '!' + b.id
-      if (staticPart(b) && (!b.hp || b.barred || b.open || isPatch(b)))
-        state += '/' + b.id + ':' + [b.hp, b.open, b.barred].join(',')
-      if (b.kind === 'apple' && (b.ready ?? 0) > g.time) state += '~' + b.id
-    }
-    const rebuild = world !== g || state !== key
-    if (rebuild) {
-      key = state
-      const basis = { ...c, x: origin.x, y: origin.y }
-      const datum = p.hills ? height(origin.x, origin.y) : 0
-      for (const layer of [bg, casters]) {
-        layer.start(basis, t)
-        layer.datum = datum
-        layer.hills = p.hills
-      }
-      world = g
-      const { soil, waves, river } = terrain.at(g, c, origin, p.hills, radius + 20)
-      // 井戸や水車の水はこの後に足す。古い水面を重ねない。
-      waves.count = river
-      bg.waterFaces = waves
-      bg.append(soil)
-      inlets(bg, g, basis)
-      huntSigns(bg, visible)
-      if (grate) vault(bg, grate, visible, cut)
-      if (arcade) cloister(bg, arcade, false)
-      if (!player.floor) plots(bg, g, origin, radius + 6)
-      for (const h of homes) {
-        building(bg, h, cut.has(h.id), g.weather === '雨')
-        if (cut.has(h.id)) aftermath(bg, h, visible)
-        // 外した屋根と壁も、影と室内の暗さには残す。
-        if (cut.has(h.id)) building(casters, h, false, false)
-      }
-    }
-    const { soil, waves, river } = terrain.current
-    if (!rebuild)
-      terrain.prepare(
-        g,
-        c,
-        origin,
-        (x, y) =>
-          backgroundOrigin(
-            { ...c, x, y },
-            { ...player, x: player.x + x - c.x, y: player.y + y - c.y },
-          ),
-        radius + 20,
-      )
-    foundry(p, g, visible, c.focus)
-    const underground = player.floor < 0 && cellars(bg, p, visible, cut, rebuild)
-    if (player.floor < 0) depths(bg, p, origin, visible, rebuild)
-    for (const b of visible) {
-      if (b === ride) continue
-      if (underground && b.id.startsWith('cellar-') && b.kind !== 'door') continue
-      if (remnant(b)) continue
-      if (deep(b) && (b.kind === 'stone' || b.kind === 'sign')) continue
-      if (b.name === '坑道の遮蔽板') continue
-      if (b.id.startsWith('roost-')) {
-        if (rebuild) roost(bg, b, !!b.falls)
-        if (b.hp && b.falls) fallWarning(p, b)
-        continue
-      }
-      if (b === arcade || (b.id.startsWith('hunt-') && (b.kind === 'sign' || b.kind === 'stone')))
-        continue
-      if (b.kind === 'well' && b.name === '湧水' && b.hp > 0) jet(p, b)
-      const fixed = staticPart(b)
-      if (fixed && !rebuild) continue
-      if (!fixed) {
-        const u = b.x - c.x,
-          v = b.y - c.y
-        if (
-          Math.abs(u * p.cos - v * p.sin) * p.k > 400 ||
-          Math.abs(u * p.sin + v * p.cos) * p.k > 460 + (b.kind === 'bell' ? p.k * 14 : 0)
-        )
-          continue
-        if (
-          b.house &&
-          !b.floor &&
-          !cut.has(b.house) &&
-          (b.kind === 'shelf' || b.kind === 'bed' || b.kind === 'crate')
-        )
-          continue
-      }
-      if (
-        b.kind === 'bag' &&
-        b.name === '置いた荷' &&
-        b.hp > 0 &&
-        b.items.length &&
-        b.shaft === undefined
-      ) {
-        loads.add(b)
-        continue
-      }
-      const home = b.house ? homes.find((h) => b.house === h.id) : undefined
-      const face =
-        (underground || grate) && b.kind === 'stone' && !cut.has(b.id) ? backing(p, b) : b
-      const layer = fixed ? bg : p
-      const inspect = import.meta.env.MODE === 'measure' && meter.props.has(b)
-      const start = inspect ? geometry(layer) : 0
-      const beforeFire = inspect ? air.count : 0
-      const open = cut.has(home?.id ?? b.id)
-      prop(layer, g, face, home, open, cut.has(b.id), cut)
-      if (fixed && open && home && (b.kind === 'wall' || b.kind === 'window' || b.kind === 'stone'))
-        prop(casters, g, face, home, false)
-      if (fixed && open && monument(b)) prop(casters, g, face, home, false)
-      if (inspect && geometry(layer) > start) {
-        if (b.kind === 'door') {
-          if (b.hp > 0) meter.gate = !!b.open
-        } else if (b.kind !== 'torch' || air.count > beforeFire) meter.seen.add(b.id)
-      }
-    }
-    if (rebuild && bg.hills) {
-      raiseLand(bg, 0, soil.count)
-      raiseLand(casters)
-    }
-    loads.draw(p)
-    if (grate) {
-      p.lamp(grate.x - 1, grate.y, 2, 0.87)
-      p.lamp(grate.x + 4, grate.y - 7, 1.7, 0.7)
-      p.lamp(grate.x + 16, grate.y - 11, 1.7, 0.65)
-    }
-    const position = c.motion?.sample(player, c.alpha) ?? player
-    vision.z = p.hills ? height(position.x, position.y) : 0
-    vision.sight.range = dayRange * outlook(g)
-    vision.sight.arc = c.reveal ? 360 : 120 + (c.wider ?? 0) - narrowed(g.player)
-    vision.update(
-      g,
-      position,
-      c.now ?? t,
-      mask.reach,
-      (b) => ajar(g, b),
-      spy?.id === player.peek ? spy : undefined,
-    )
-    // 遺体の炎も、近くの相手を照らす灯りとして数える。
-    for (const a of g.actors) {
-      if (a.hp > 0 || (!a.vigil && !a.pyre) || distance(a, eye) > radius) continue
-      if (!c.reveal && !vision.glows(a)) continue
-      const from = p.count
-      wakefire(p, g, a)
-      if (p.hills) raiseFaces(p, from)
-    }
-    vision.illuminate(p.lamps, p.hues, p.used)
-    air.cover = { homes, visible, player, cut, over: air }
-    const actorStart = p.count
-    for (const a of g.actors) {
-      // 画面外から始まる降下の影と終点も残す。
-      const approach = a.combat?.dash ?? 0
-      if (distance(a, eye) > radius + approach + (a.z ?? 0) * 1.44) continue
-      const u = a.x - c.x,
-        v = a.y - c.y
-      if (
-        Math.abs(u * p.cos - v * p.sin) * p.k > 435 + approach * p.k ||
-        Math.abs(u * p.sin + v * p.cos) * p.k > 460 + ((a.z ?? 0) * 1.44 + approach) * p.k
-      )
-        continue
-      const at = c.motion?.sample(a, c.alpha) ?? a
-      // 麦の向こうの相手は、葉の揺れる近さになるまで姿が見えない。
-      const veiledBy = !c.reveal && a.hp > 0 && !a.z && concealed(g, a)
-      const fade = c.reveal ? 1 : veiledBy ? 0 : vision.fade(g, a, at)
-      if (!c.reveal && fade < 1 && isThreat(a) && vision.presence(at, a.floor))
-        presence(air, vision, at, 1 - fade)
-      if (fade <= 0) continue
-      const before = import.meta.env.MODE === 'measure' ? geometry(p) : 0
-      const start = p.count
-      figure(p, g, a, c.blood !== false, at, 0, undefined, fade)
-      if (p.hills) raiseFaces(p, start)
-      if (import.meta.env.MODE === 'measure' && geometry(p) > before) meter.seen.add(a.id)
-    }
-    for (let i = 0; i < soil.wicks.length; i += 3) {
-      const wx = soil.wicks[i]!,
-        wy = soil.wicks[i + 1]!,
-        wz = soil.wicks[i + 2]!
-      air.flame(wx, wy, wz, 0.17, 0.23, mat.wick, Math.floor(t * 7 + i * 1.7) % 12)
-      // 一本ずつの光は弱い。近くの塊だけが足元の蝋を照らす。
-      if (i % 4 === 0 && Math.abs(wx - eye.x) < 8 && Math.abs(wy - eye.y) < 8)
-        p.lamp(wx, wy, wz + 0.15, 0.34, false, undefined, 2.6)
-    }
-    // 遺体と音の鳴る物は、伏せた死者と同じ条件で見え隠れさせる。
-    for (const b of visible) {
-      if (b.name === '大蝋燭' || b.name === '炉の煙突') {
-        const from = p.count
-        if (b.name === '大蝋燭') vigil(p, b)
-        else if (!knows(g, 'end-furnace')) plume(p, b)
-        if (p.hills) raiseFaces(p, from)
-      }
-      const drowned = sunken(g, b)
-      if (drowned && distance(drowned, eye) < radius) {
-        const body = floating(b, drowned)
-        const fade = c.reveal ? 1 : vision.fade(g, body)
-        const from = p.count
-        if (fade > 0) {
-          p.ground(drowned.x, drowned.y, 0.03, 2.3, 1.5, 0x15130f, mat.leaf, body.angle)
-          figure(p, g, body, false, body, 0, undefined, fade)
+      let floors = false
+      for (const it of site.items)
+        if (it.when && turned.has(it.when.replace(/^!/, ''))) {
+          this.stage.mend(it)
+          floors ||= !!it.house
         }
-        if (p.hills) raiseFaces(p, from)
+      // 家が消えた跡の地面は、床の下として塗られているので計算し直す。
+      if (floors) {
+        this.stage.quarry.state(state.levels, flags.split(','))
+        this.stage.flood()
       }
-      if (!remnant(b) || !b.hp || distance(b, eye) > radius) continue
-      const fade = c.reveal ? 1 : vision.fade(g, likely(b), b)
-      if (fade <= 0) continue
-      const from = p.count
-      if (b.kind === 'alarm') alarm(p, g, b, fade)
-      else lying(p, g, b, fade)
-      if (p.hills) raiseFaces(p, from)
     }
-    const phantom = c.reveal ? undefined : phantoms.update(g, vision, c.now ?? t)
-    if (phantom) {
-      const start = p.count
-      figure(p, g, phantom.body, false, phantom.body, 0, undefined, phantom.fade * 0.85)
-      if (p.hills) raiseFaces(p, start)
+    const levels = JSON.stringify(state.levels)
+    if (levels !== this.levels) {
+      this.levels = levels
+      this.stage.quarry.state(state.levels, flags.split(','))
+      this.stage.flood()
     }
-    const actorEnd = p.count
-    const rider = ride ? freight(p, g, ride, feet(p, position.x, position.y)) : undefined
-    if (p.hills && p.count > actorEnd) raiseFaces(p, actorEnd)
-    const wetStart = p.count
-    p.append(waves)
-    p.append(water)
-    const wetEnd = p.count
-    const heroStart = p.count
-    const heroBody = p.volumes.count
-    const pitch =
-      c.aim && player.guard && (c.aim.z || (p.hills && missile(player)))
-        ? aimPitch(g, player, c.aim)
-        : 0
-    if (bed) asleep(p, g, bed, bed.house ? homes.find((h) => bed.house === h.id) : undefined)
-    else figure(p, g, player, c.blood !== false, position, pitch, rider)
-    const heroEnd = p.count
-    missiles(p, g, c)
-    if (c.aim && player.guard) sight(p, g, c.aim)
-    if (c.focus && c.focus.id !== player.ride) mark(p, focusPoint(c.focus))
-    for (const roof of c.risk ?? []) if (roof.hp && !roof.falls) fallWarning(p, roof)
-    if (c.preview) {
-      const b = c.preview,
-        color = b.open ? 0x7f8b6a : 0x8a3a26
-      p.ground(b.x, b.y, 0.148, b.w, b.h, color)
-      for (const s of [-1, 1])
-        for (const d of [-1, 1])
-          p.box(b.x + (s * b.w) / 2, b.y + (d * b.h) / 2, 0, 0.071, 0.071, 0.48, color)
-    }
-    const marks = fragments(p, g, c, cut, homes, visible)
-    weather(air, g, c, homes, visible, marks, cut)
-    if (p.hills) {
-      raiseLand(p, actorStart, wetStart - actorStart + river)
-      raiseLand(air)
-    }
-    order.arrange(air)
-    const light = atmosphere(g)
-    mask.update(g, p.lamps, p.hues, p.used, rebuild)
-    if (import.meta.env.MODE === 'measure') meter.prepare.push(performance.now() - meter.start)
-    const hurt = Math.max(0, Math.min(1, (45 - player.hp) / 45))
-    const chill = Math.max(0, Math.min(1, (player.cold - 45) / 55))
-    draw({
-      camera: c,
-      batch: p,
-      wet: [wetStart, wetEnd],
-      traced: p.warnings ? [actorStart, wetStart] : [0, 0],
-      hero: [heroStart, heroBody, heroEnd],
-      air,
-      background: rebuild ? { batch: bg, casters, anchor: origin } : undefined,
-      slant: lean,
-      sun: light.sun,
-      sky: light.sky,
-      fogColor: light.fogColor,
-      fog: light.fog,
-      night: light.night,
-      lamps: p.lamps,
-      hues: p.hues,
-      lampCount: p.used,
-      reach: mask.reach,
-      lampsMoved: mask.dirty,
-      vision,
-      indoors: !!current || player.floor < 0,
-      wind,
-      bank,
-      mood: [
-        c.bright ?? 1,
-        0.9 - hurt * 0.55 - chill * 0.2,
-        hurt,
-        Math.max(c.dread ?? 0, ((g.player.dread ?? 0) - 40) / 60),
-      ],
-      pulse: [
-        0.75 + 0.25 * Math.sin(t * (3.2 + hurt * 3)),
-        chill * 0.8,
-        c.flash === false ? 0 : 1,
-        t,
-      ],
-      blend: c.blend ?? 0,
-      // 寝具は上掛けや枕と重なる。隠れた体を示す格子まで毛布の上には出さない。
-      outline: !bed,
-      time: t,
-    })
   }
-  return Object.assign(render, { vision })
-}
-
-// 選んだ物の四隅だけに、細い印を付ける。
-function mark(p: Paint, b: Pick<Prop, 'x' | 'y' | 'w' | 'h'>) {
-  const thin = Math.max(0.05, 1.4 / p.k)
-  const w = b.w / 2 + 0.16,
-    h = b.h / 2 + 0.16
-  for (const s of [-1, 1])
-    for (const d of [-1, 1]) {
-      const l = Math.min(0.3, w * 0.8),
-        m = Math.min(0.3, h * 0.8)
-      p.ground(b.x + s * (w - l / 2), b.y + d * h, 0.121, l, thin, 0x9a8f74, mat.warning)
-      p.ground(b.x + s * w, b.y + d * (h - m / 2), 0.121, thin, m, 0x9a8f74, mat.warning)
+  place(id: string, p: Pos & { facing: number }, k: number): Was {
+    const now = this.now.get(id) ?? { ...p, aloft: 0 }
+    return between(this.was.get(id), now, k)
+  }
+  // 見えている敵か。向いた側の約120度だけ姿を出す。
+  private visible(g: Game, f: Foe, p: Was, eye: Pos & { facing: number }, wide: number) {
+    const d = foeOf(f.kind)
+    if (f.hidden) return false
+    const away = Math.hypot(p.x - eye.x, p.y - eye.y)
+    const up = p.z + p.aloft
+    // 違う階にいる者は見せない。
+    const here = g.site.room({ ...eye, z: eye.z + 0.2 }),
+      there = g.site.room({ layer: p.layer, x: p.x, y: p.y, z: p.z + 0.2 })
+    if (here && there && here.house === there.house && Math.abs(here.z - there.z) > 1.2)
+      return false
+    if (!here && there && there.z > eye.z + 1.6) return false
+    if (!this.sight.sees({ layer: p.layer, x: p.x, y: p.y, z: up }, d.r)) {
+      // 塔や壁より高い者は、頭が見える。
+      if (!(d.tall > 4 && away < 46 && !here)) return false
     }
+    if (f.dead !== undefined || away < d.r + 1.1 || d.size === 'boss') return true
+    const off = Math.abs(wrap(Math.atan2(p.y - eye.y, p.x - eye.x) - eye.facing))
+    return off < wide / 2 + Math.atan2(d.r, away)
+  }
+  private eyeOf(g: Game, h: Was): Pos & { facing: number; crouch: boolean } {
+    const { task, crouch } = g.state.hero
+    if (task?.act === 'peeking') {
+      const d = g.doorOf.get(task.target)
+      if (d) {
+        const m = middle(d),
+          a = Math.atan2(m.y - h.y, m.x - h.x)
+        return {
+          layer: d.layer,
+          x: m.x + Math.cos(a) * 0.28,
+          y: m.y + Math.sin(a) * 0.28,
+          z: h.z,
+          facing: a,
+          crouch: false,
+        }
+      }
+    }
+    return { layer: h.layer, x: h.x, y: h.y, z: h.z, facing: h.facing, crouch }
+  }
+  frame(g: Game, k: number, seconds: number, dt: number, o: Look): Shot {
+    const { state, site } = g,
+      { hero } = state
+    const h = this.place('hero', hero, k),
+      eye = this.eyeOf(g, h)
+    const hour = hourOf(state),
+      day = daylight(hour)
+    const sinceBeat = (g.tick - state.beat.last + k) / rate
+    const thump =
+      state.beat.last >= 0 && sinceBeat < 3.4
+        ? Math.max(0, Math.sin(sinceBeat * 5)) * Math.exp(-sinceBeat * 1.1)
+        : 0
+    const beat = Math.min(1, heartbeat(seconds) * (0.45 + 0.55 * o.flash) + thump)
+    const room = site.room({ ...eye, z: eye.z + 0.2 }),
+      indoors = !!room,
+      under = eye.layer > 0
+
+    // 灯り。
+    const lamps: Lamp[] = []
+    const bodies = this.bodies
+    bodies.count = 0
+    bodies.models.length = 0
+    this.air.clear()
+    const heroBody = heroSubject(g, h, k, beat)
+    const flameAt = this.person(heroBody, seconds)
+    for (const l of g.lamps) {
+      const key = l.by ?? `${l.item ?? 0}/${l.x.toFixed(2)}/${l.y.toFixed(2)}`
+      const old = this.flick.get(key) ?? l.z * 7
+      this.flick.set(key, old)
+      const t = seconds * (l.kind === 'blood' ? 0 : 1) + old
+      const wave =
+        l.kind === 'blood'
+          ? 0.34 + 0.3 * beat + (l.power > 1 ? 0.35 : 0)
+          : 1 - 0.09 * o.flash * (0.5 + 0.5 * Math.sin(t * 11) * Math.sin(t * 7.3))
+      const open = !l.item || !site.room(l)
+      const power =
+        l.power * wave * (l.kind === 'blood' ? 1 : open && !under ? 1 - 0.5 * day : 1 - 0.3 * day)
+      const at = l.by === 'hero' && flameAt?.flame
+      const r = site.room(l)
+      lamps.push({
+        layer: l.layer,
+        x: at ? at[0] : l.x,
+        y: at ? at[1] : l.y,
+        z: at ? at[2] : l.z,
+        hue: hues[l.kind],
+        power,
+        reach: l.reach,
+        ...(l.by ? {} : { key }),
+        ...(r ? { low: r.z - 0.3, high: r.z + r.tall } : {}),
+      })
+      this.flames(g, l, seconds, at || undefined, h)
+    }
+    this.sight.illuminate(g.space, lamps, h)
+    const mine = g.lamps.some((l) => l.by === 'hero'),
+      lit = clamp(g.shown * 1.2)
+    const dark = under ? 6.5 : 9,
+      stage = stageOf(hero.vein)
+    let range = indoors
+      ? 11
+      : dark + (18 - dark) * Math.max(day * (under ? 0 : 1), mine ? 0.55 : lit * 0.3)
+    range += stage * 0.7
+    if (state.weather.kind === 'fog' && !indoors && !under) range *= 0.8
+    const storey = `${eye.layer}/${room ? `${room.house.id}/${room.z.toFixed(1)}` : ''}`
+    this.sight.look(g.space, { ...eye, storey }, seconds, range)
+    const sees = (x: number, y: number) => this.sight.sees({ layer: eye.layer, x, y, z: eye.z })
+
+    // 敵と住民。
+    const figures: { x: number; y: number; z: number; tall: number }[] = [
+      { x: h.x, y: h.y, z: h.z, tall: hero.dead !== undefined ? 0.5 : hero.crouch ? 1.2 : 1.75 },
+    ]
+    this.shown.clear()
+    for (const f of g.active) {
+      const p = this.place(f.id, f, k),
+        vis = this.visible(g, f, p, eye, o.wide)
+      this.shown.set(f.id, vis)
+      const fade = this.sight.fade(this.idOf(f.id), vis, seconds)
+      const d = foeOf(f.kind),
+        away = Math.hypot(p.x - h.x, p.y - h.y)
+      if (fade <= 0.02) {
+        // 背後の近い者は、足元の影だけで気配を示す。
+        if (
+          f.dead === undefined &&
+          away < 6 &&
+          !f.hidden &&
+          !f.form['hidden'] &&
+          Math.abs(p.z - h.z) < 1.2 &&
+          sees(p.x, p.y)
+        )
+          figures.push({ x: p.x, y: p.y, z: p.z, tall: Math.min(d.tall, 2.4) })
+        continue
+      }
+      if (f.form['hidden'] && !(f.form['hidden'] < 1)) continue
+      this.person(foeSubject(g, f, p, k, beat, fade), seconds)
+      if (figures.length < 24 && (f.aloft ?? 0) < 0.5)
+        figures.push({ x: p.x, y: p.y, z: p.z, tall: f.dead === undefined ? d.tall : 0.4 })
+    }
+    for (const f of Object.values(state.folk)) {
+      if (!f.alive || f.place === 'away' || f.place === 'moving') continue
+      if (f.layer !== eye.layer || Math.hypot(f.x - h.x, f.y - h.y) > 22) continue
+      const p = this.place(`folk/${f.id}`, f, k)
+      const other = site.room({ ...p, z: p.z + 0.2 })
+      const vis =
+        this.sight.sees(p) &&
+        !(other && !room && other.z > eye.z + 1.6) &&
+        !(other && room && other.house === room.house && Math.abs(other.z - room.z) > 1.2)
+      const fade = this.sight.fade(this.idOf(f.id), vis, seconds)
+      if (fade <= 0.02) continue
+      this.person(folkSubject(g, f, p, k, beat, fade), seconds)
+      figures.push({ x: p.x, y: p.y, z: p.z, tall: 1.7 })
+    }
+    for (const s of state.shots) {
+      if (s.kind !== 'body' && s.kind !== 'head') continue
+      const spin = s.t * 0.5
+      this.person(
+        {
+          id: `shot${s.id}`,
+          kind: s.kind === 'body' ? 'walker' : 'severed',
+          seed: s.id % 40,
+          x: s.x,
+          y: s.y,
+          z: s.z - 0.4,
+          facing: spin,
+          act: { name: 'flail', t: s.t / rate, wind: 9, hit: 0, rest: 0 },
+        },
+        seconds,
+      )
+    }
+    const phantom = this.figments.draw(g, k)
+    if (phantom) this.person(phantom, seconds)
+
+    // 物と粒。
+    objects(g, this.things, (p) => this.sight.sees(p), o.gore, k)
+    if (this.ghost) builtThings(this.ghost, this.things)
+    this.effects.fires(g, dt, sees)
+    const local = airs[state.region] ?? airs['road']!
+    this.effects.weather(g, dt, !indoors && !under, o.light ? '' : indoors ? '' : local.falling)
+    this.effects.step(dt, eye.layer)
+    this.effects.draw(this.air, sees)
+    if (o.ranges) ranges(this.air, g, (id) => !!this.shown.get(id))
+
+    // 画面の中心。
+    const chased = g.active.some((f) => f.mind === 'chase' && f.dead === undefined)
+    const wide =
+      !chased &&
+      !indoors &&
+      !under &&
+      site.zones.some(
+        (z) => z.wide && z.layer === eye.layer && Math.hypot(z.x - h.x, z.y - h.y) < z.r,
+      )
+    const scale = this.eye.scale(indoors || (under && !chased), wide)
+    this.eye.follow(
+      h,
+      hero.dead !== undefined ? { x: 0, y: 0 } : leanOf(h.facing, hero.running ? 1 : 0.7, scale),
+      dt,
+    )
+    const camera = (this.camera = this.eye.camera(scale, dt, o.shake))
+
+    // 体の具合と場所の空気。
+    this.wound += (clamp(1 - hero.hp / 55) - this.wound) * Math.min(1, dt * 2)
+    const cold = clamp((35 - hero.warm) / 30),
+      dread = clamp((hero.dread - 60) / 40)
+    const target = hero.dead !== undefined ? 0.75 : 1
+    this.blind += (target - this.blind) * Math.min(1, dt)
+    const { weather } = state
+    const since = clamp((state.time - weather.since) * 3)
+    const kind = weather.kind === 'storm' ? 'rain' : weather.kind
+    const strength = weather.kind === 'storm' ? Math.min(1.25, since * 1.25) : since
+    const flash = weather.kind === 'storm' && o.flash > 0 ? lightning(seconds) * o.flash : 0
+    const sky = skyOf({
+      hour,
+      weather: local.ash && kind === 'clear' ? 'ash' : kind,
+      strength: local.ash && kind === 'clear' ? 0.5 : strength,
+      layer: eye.layer,
+      seconds,
+      cast: under ? { ...local.under } : local.cast,
+    })
+    if (flash) {
+      sky.sun = [sky.sun[0] + flash * 1.6, sky.sun[1] + flash * 1.8, sky.sun[2] + flash * 2.4]
+    }
+    // 影響が進むと、暗い所の地形が見えやすくなる。
+    if (stage)
+      sky.night = [
+        sky.night[0] * (1 + stage * 0.18),
+        sky.night[1] * (1 + stage * 0.1),
+        sky.night[2] * (1 + stage * 0.06),
+        sky.night[3],
+      ]
+    return {
+      camera,
+      layer: eye.layer,
+      cut: room && cutaway(room, this.eye.angle),
+      lit: day < 0.5 || under,
+      sky,
+      hero: { x: h.x, y: h.y, z: h.z, tall: 1.75 },
+      indoors,
+      things: this.things,
+      bodies,
+      figures,
+      sight: this.sight,
+      air: this.air,
+      beat,
+      gore: o.gore,
+      plain: o.light,
+      mood: [
+        o.bright * this.blind,
+        (1 - 0.35 * this.wound) * (1 - 0.3 * cold),
+        clamp(this.wound + (hero.dead !== undefined ? 0.5 : 0)),
+        (dread * 0.5 + Math.max(0, stage - 2) * 0.25) * o.shake,
+      ],
+      pulse: [0.55 + 0.45 * beat * o.flash, cold, 1, seconds],
+      seconds,
+    }
+  }
+  private flames(
+    g: Game,
+    l: Game['lamps'][number],
+    seconds: number,
+    at: readonly [number, number, number] | undefined,
+    h: Was,
+  ) {
+    const pose = seconds * 12 + (this.flick.get(l.by ?? '') ?? l.x)
+    if (l.by === 'hero') {
+      if (!at || l.kind === 'lantern' || l.kind === 'blood') return
+      // 進む向きと逆へ、炎の先を流す。
+      const { vx, vy } = g.state.hero,
+        ca = Math.cos(this.eye.angle),
+        sa = Math.sin(this.eye.angle)
+      const lean = clamp(-(vx * ca - vy * sa) * 2.1, -8, 8)
+      this.air.flame(
+        l.kind === 'candle' ? 'candle' : 'flame',
+        pose,
+        at[0],
+        at[1],
+        at[2] - 0.06,
+        lean,
+      )
+      return
+    }
+    if (!l.flame || !this.sight.sees({ layer: l.layer, x: l.x, y: l.y, z: h.z })) {
+      // 炎は、背を向けていても、遮る物がなければ見える。
+      if (!l.flame || !g.site.glows[0]) return
+      if (g.space.ray(l.layer, { x: h.x, y: h.y, z: h.z + 1.5 }, l) < 0.94) return
+    }
+    if (l.kind === 'blaze') {
+      const n = Math.max(1, Math.round(l.flame * 3))
+      for (let i = 0; i < n; i++) {
+        const a = i * 2.4,
+          r = l.flame * 0.7 * Math.sqrt(i / n)
+        this.air.flame(
+          'fire',
+          pose + i * 3,
+          l.x + Math.cos(a) * r,
+          l.y + Math.sin(a) * r,
+          l.z - 0.5,
+        )
+      }
+    } else if (l.kind === 'candle') this.air.flame('candle', pose, l.x, l.y, l.z)
+    else if (l.kind === 'fire' || l.kind === 'torch')
+      this.air.flame(
+        l.flame > 0.25 && l.kind === 'fire' ? 'fire' : 'flame',
+        pose,
+        l.x,
+        l.y,
+        l.z - (l.flame > 0.25 && l.kind === 'fire' ? 0.45 : 0),
+      )
+  }
+  private ids = new Map<string, number>()
+  private idOf(id: string) {
+    let n = this.ids.get(id)
+    if (!n) this.ids.set(id, (n = this.ids.size + 1))
+    return n
+  }
+  // 断面が届いていない体は、届くまで描かない。
+  private person(s: Subject, seconds: number): Drawn | undefined {
+    if (!this.carver.ready(s)) return undefined
+    return this.cast.draw(this.bodies, s, seconds)
+  }
+  seen(id: string) {
+    return this.shown.get(id) ?? false
+  }
+  hearing(g: Game, paused: boolean): Hearing {
+    const { state } = g,
+      h = state.hero,
+      hour = hourOf(state)
+    const chased = g.active.reduce(
+      (v, f) =>
+        f.dead === undefined && f.mind === 'chase'
+          ? Math.max(v, clamp(1.3 - Math.hypot(f.x - h.x, f.y - h.y) / 22))
+          : v,
+      0,
+    )
+    const near = (r: number, test: (l: Game['lamps'][number]) => boolean) =>
+      g.lamps.reduce(
+        (v, l) => (test(l) ? Math.max(v, clamp(1 - Math.hypot(l.x - h.x, l.y - h.y) / r)) : v),
+        0,
+      )
+    let water = 0
+    if (!h.layer)
+      for (let i = 0; i < 12; i++) {
+        const a = i * 0.5236,
+          r = 3 + (i % 3) * 5
+        if (g.space.water(0, h.x + Math.cos(a) * r, h.y + Math.sin(a) * r) !== dry)
+          water = Math.max(water, 1 - r / 18)
+      }
+    const lively = g.active.filter((f) => f.dead === undefined).length
+    return {
+      x: h.x,
+      y: h.y,
+      z: h.z,
+      right: -this.eye.angle,
+      region: state.region || 'road',
+      indoors: !!g.site.room({ ...h, z: h.z + 0.2 }),
+      under: h.layer > 0,
+      day: daylight(hour),
+      weather: state.weather.kind,
+      wind: state.weather.wind,
+      chased,
+      vein: stageOf(h.vein),
+      health: h.hp / 100,
+      near: clamp(1 - Math.hypot(h.x - places.city.x, h.y - places.city.y) / 700),
+      stakes: state.stakes.length,
+      around: {
+        water,
+        fire: near(9, (l) => l.kind === 'fire' || l.kind === 'blaze'),
+        trees: ['forest', 'village', 'flower'].includes(state.region) ? 0.8 : 0.3,
+        blood: near(8, (l) => l.kind === 'blood'),
+        crowd: clamp(lively / 14),
+      },
+      paused,
+    }
+  }
+  // 主人公の体だけ、読み込みの間に先に彫っておく。
+  carve(g: Game) {
+    const h = this.place('hero', g.state.hero, 1)
+    return this.carver.ready(heroSubject(g, h, 1, 0))
+  }
+}
+const lightning = (t: number) => {
+  const n = Math.floor(t / 7),
+    at = Math.abs(Math.sin(n * 91.7)) * 6,
+    u = t - n * 7 - at
+  return u < 0 || u > 0.5 ? 0 : Math.max(0, Math.sin(u * 40)) * (1 - u * 2)
 }

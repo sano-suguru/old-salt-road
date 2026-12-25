@@ -1,209 +1,254 @@
-import assert from 'node:assert/strict'
-import { expect, test } from 'vitest'
-import design from '../data/design.json' with { type: 'json' }
-import { description, stack, mass } from '../src/game/catalog'
-import { equip, transfer, recipes, work } from '../src/game/items'
-import { defend, ticks } from '../src/game/strikes'
-import { start, step } from './journey'
-import type { Actor, Game, Prop } from '../src/game/model'
-import { parse } from '../src/save/check'
-import { valley518 } from './sharedValley'
-import { checkArmory } from './armory'
+import { describe, expect, it } from 'vitest'
+import { rng } from '../src/core/rng.ts'
+import { load, stackOf } from '../src/sim/bag.ts'
+import { allItems, isItem, itemOf } from '../src/sim/data/items.ts'
+import { recipes } from '../src/sim/data/recipes.ts'
+import type { Game } from '../src/sim/game.ts'
+import { mendWith } from '../src/sim/gear.ts'
+import type { Command } from '../src/sim/input.ts'
+import { apply } from '../src/sim/step.ts'
+import type { Stack } from '../src/sim/state.ts'
+import type { Site } from '../src/world/site.ts'
+import { arena, at, bagAt, calm, carry, mid, order, run, use, type Arena } from './sim-arena.ts'
 
-const valley = valley518()
-const stores = checkArmory(valley, 518)
-
-function repairCost(item: string): Record<string, number> {
-  if (item === 'leather') return { cloth: 2, rope: 1 }
-  if (item === 'sling') return { cloth: 1 }
-  if (item === 'mail' || item === 'helmet') return { iron: 2 }
-  if (['knife', 'sword', 'axe', 'spear', 'poleaxe', 'bill', 'greatsword', 'javelin'].includes(item))
-    return { whetstone: 1 }
-  return { plank: 1 }
+// 持ち物の出し入れ、装備、製作、修理。物が増えも消えもしない事を中心に確かめる。
+const chest: Arena = {
+  lay: (s: Site) => {
+    s.store('c', '箱', { layer: 0, x: mid.x + 1, y: mid.y, z: 0 }, { fixed: ['bread*2', 'rope'] })
+  },
+}
+// 世界にある物を、種類ごとに数える。
+function census(g: Game) {
+  const { hero } = g.state,
+    out: Record<string, number> = {}
+  const add = (s: Stack | undefined) => {
+    if (s) out[s.id] = (out[s.id] ?? 0) + s.n
+  }
+  for (const s of [...hero.bag, hero.right, hero.left, hero.back]) add(s)
+  for (const s of Object.values(hero.wear)) add(s)
+  for (const d of g.state.drops) add(d.stack)
+  for (const list of Object.values(g.state.stores)) for (const s of list) add(s)
+  return out
 }
 
-// 生成した部屋から、指定の収納と操作地点を抜き出す。的と補給品は試験専用。
-// 破損直前の品を作らず、棚にあった耐久回数だけ使い切る。
-function exercise(item: string) {
-  const { shelf: original, position } = stores.get(item)!
-  const shelf = structuredClone(original)
-  const gear = shelf.items.find((s) => s.item === item)!
-  const w = design.weapons.find((entry) => entry.id === item)
-  const ammo = item === 'javelin' ? undefined : w?.ammo
-  const materials = repairCost(item)
-  const stock: Prop = {
-    ...position,
-    id: 'stock',
-    kind: 'bag',
-    name: '補給',
-    hp: 1,
-    w: 0.3,
-    h: 0.3,
-    items: Object.entries(materials).map(([id, n]) => stack('stock-' + id, id, n)),
-  }
-  if (ammo) for (let n = 0; n < gear.wear + 1; n++) stock.items.push(stack('ammo-' + n, ammo))
-  const house = valley.houses.find((h) => h.id === shelf.house)!
-  let g = start(
-    { spawn: position, props: [shelf, stock], houses: [house], roads: [], actors: [] },
-    518,
-    '工兵',
+describe('持ち物', () => {
+  it.each(['knight', 'headsman', 'hunter', 'robber'] as const)(
+    '%sが、どんな順で持ち替え、置き、拾い、しまっても、物は増えも消えもしない',
+    (cls) => {
+      for (let seed = 1; seed < 9; seed++) {
+        const g = arena({ ...chest, cls }),
+          r = rng(seed, 'gear')
+        const box = g.site.stores[0]!.id
+        use(g, 'store', box)
+        carry(
+          g,
+          'greataxe',
+          'shield',
+          'lantern',
+          'sword',
+          'arrow*9',
+          'mail',
+          'helm',
+          'bread*3',
+          'flint',
+          'hook',
+        )
+        order(g, { do: 'take', store: box, index: 0, n: 1 })
+        const all = census(g)
+        for (let t = 0; t < 120; t++) {
+          const { hero } = g.state,
+            index = r.int(hero.bag.length + 1),
+            n = 1 + r.int(4),
+            hand = r.pick(['right', 'left', 'back'] as const)
+          const c: Command = r.pick([
+            { do: 'equip', index },
+            { do: 'equip', index, hand },
+            {
+              do: 'unequip',
+              slot: r.pick(['right', 'left', 'back', 'body', 'head', 'feet'] as const),
+            },
+            { do: 'swap' },
+            { do: 'light' },
+            { do: 'ground' },
+            { do: 'drop', index, n },
+            { do: 'put', store: box, index, n },
+            { do: 'take', store: box, index: r.int(5), n },
+            { do: 'use', act: 'pick', target: String(r.pick(g.state.drops)?.id ?? 0) },
+          ] satisfies Command[])
+          calm(g)
+          // 画面を開いて止めている間と、動いている間の両方で行う。
+          if (r() < 0.5) apply(g, c)
+          else order(g, c, 1)
+          expect(census(g), `種${seed} ${t}回目 ${JSON.stringify(c)}`).toEqual(all)
+        }
+      }
+    },
   )
-  transfer(g, 'start-axe', shelf)
-  // 支給の金槌は袋へ入れ、背に長物を置けるようにする。
-  equip(g, 'start-mallet')
-  equip(g, 'start-mallet')
-  const carried = () => g.player.items.find((s) => s.id === gear.id)!
-  function take(b: Prop) {
-    transfer(g, gear.id, b)
-    expect(b.items.some((s) => s.id === gear.id)).toBe(false)
-    equip(g, gear.id)
-    expect(carried()?.slot, g.notice).toBe(description(item).slot)
-  }
-  const base = mass(g.player.items)
-  take(shelf)
-  expect(mass(g.player.items) - base).toBe(description(item).grams)
-  transfer(g, gear.id, shelf)
-  expect(shelf.items.find((s) => s.id === gear.id)).toEqual(gear)
-  take(shelf)
-  const aim = { ...position, y: position.y + 1 }
-  const dummy = (): Actor => ({
-    ...aim,
-    id: 'dummy',
-    name: '的',
-    angle: 0,
-    hp: 1000,
-    home: aim,
-    items: [],
+  it('両手の武器を持つと、盾は消えずに荷へ戻る', () => {
+    const g = arena()
+    carry(g, 'greataxe')
+    order(g, { do: 'equip', index: 0 })
+    expect(g.state.hero.right?.id).toBe('greataxe')
+    expect(g.state.hero.left).toBeUndefined()
+    expect(g.state.hero.bag.map((s) => s.id).toSorted()).toEqual(['shield', 'sword'])
   })
-  const wait = (n: number, guard = false) => {
-    for (let i = 0; i < n; i++)
-      step(g, { x: 0, y: 0, run: false, attack: false, push: false, guard, aim })
-  }
-  function useOnce(broken = false) {
-    if (!g.actors[0]?.hp) g.actors = [dummy()]
-    const target = g.actors[0]!,
-      before = target.hp
-    for (let i = 0; i < 120 && (g.player.stamina < 40 || g.player.cooldown || g.player.hit); i++)
-      wait(1)
-    if (w) {
-      if (ammo && !broken) {
-        const bag = g.props.find((b) => b.id === 'stock')!
-        transfer(g, bag.items.find((s) => s.item === ammo)!.id, bag)
-      }
-      const ranged = w.kind === 'ranged'
-      if (ranged && !broken)
-        wait(ticks(w.aimS!) + (item === 'crossbow' ? ticks(w.reloadS!) : 0), true)
-      step(g, { x: 0, y: 0, run: false, attack: true, push: false, guard: ranged, aim })
-      wait(20)
-      assert.equal(target.hp, broken ? before : Math.max(0, before - w.damage), g.notice)
-      if (broken) expect(g.notice).toBe('武器が壊れている')
-      else if (item === 'javelin') {
-        expect(carried()).toBeUndefined()
-        take(g.props.find((b) => b.kind === 'bag' && b.items.some((i) => i.id === gear.id))!)
-      }
-      if (ammo) assert(!g.player.items.some((s) => s.item === ammo))
-    } else {
-      const shield = description(item).slot === 'off'
-      wait(1, shield)
-      const hp = g.player.hp
-      const impact = shield ? 9 : item === 'mail' ? 8 : 3
-      assert.equal(defend(g, target, impact), shield && !broken, g.notice)
-      assert.equal(hp - g.player.hp, broken ? impact : shield ? 0 : 1)
-    }
-  }
-  function checkArmor(broken: boolean) {
-    if (item !== 'mail' && item !== 'leather') return
-    // 同じ記録を分けて屋外で13 tick歩く。足音が一度発生する。
-    const outside = reload(g)
-    outside.houses = []
-    outside.props = []
-    outside.weather = '雨'
-    const wet = outside.player.wet
-    for (let i = 0; i < 13; i++)
-      step(outside, { x: 0, y: -1, run: false, attack: false, push: false, guard: false, aim })
-    const foot = outside.noises.find((n) => n.name === '足音')
-    expect(foot?.radius).toBe(item === 'mail' && !broken ? 6 : 4)
-    const rate = item === 'leather' && !broken ? 30 : 40
-    expect(outside.player.wet - wet).toBeCloseTo((13 * rate) / 4500, 6)
-  }
-  checkArmor(false)
-  for (let remaining = gear.wear; remaining > 0; remaining--) {
-    useOnce()
-    assert.equal(carried().wear, remaining - 1, g.notice)
-  }
-  g = reload(g)
-  expect(carried().wear).toBe(0)
-  checkArmor(true)
-  useOnce(true)
-  expect(carried().wear).toBe(0)
-  wait(10)
-  recipes(g)
-    .find((r) => r.name.startsWith(description(item).name + 'を直す'))!
-    .start()
-  expect(work(g)?.total, g.notice).toBe(180)
-  wait(179)
-  expect(carried().wear).toBe(0)
-  wait(1)
-  g = reload(g)
-  expect(carried().wear).toBe(20)
-  checkArmor(false)
-  expect(g.player.items.some((s) => s.id === 'start-mallet')).toBe(true)
-  useOnce()
-  expect(carried().wear).toBe(19)
-  expect(g.props.some((b) => b.id === 'stock')).toBe(false)
-  const box = g.props.find((b) => b.id === shelf.id)!
-  transfer(g, gear.id, box)
-  expect(carried()).toBeUndefined()
-  const saved = reload(g)
-  expect(
-    saved.props.find((b) => b.id === shelf.id)?.items.find((s) => s.id === gear.id),
-  ).toMatchObject({ item, wear: 19 })
-}
-
-function reload(g: Game) {
-  const data = JSON.stringify(g)
-  const restored = parse(data)
-  expect(JSON.stringify(restored) === data).toBe(true)
-  return restored
-}
-
-for (const item of [
-  ...design.weapons.map((w) => w.id),
-  'shield',
-  'buckler',
-  'mail',
-  'leather',
-  'helmet',
-]) {
-  test(description(item).name + 'を棚から取り、使い切って補修し、再使用後に収納する', () =>
-    exercise(item),
-  )
-}
-
-test('支給の厚い上着は預け直しと再読込後も直撃を3軽減し、消耗しない', () => {
-  const spawn = valley.spawn
-  const g = start({ spawn, props: [], actors: [], houses: [], roads: [] }, 518, '従士')
-  transfer(g, 'start-coat', null)
-  transfer(g, 'start-coat', g.props[0]!)
-  equip(g, 'start-coat')
-  const foe: Actor = { ...spawn, id: 'foe', name: '的', angle: 0, hp: 10, home: spawn, items: [] }
-  defend(g, foe, 8)
-  const saved = reload(g)
-  defend(saved, foe, 8)
-  expect(saved.player.hp).toBe(90)
-  expect(saved.player.items.find((s) => s.id === 'start-coat')?.wear).toBe(-1)
-  expect(recipes(saved).some((r) => r.name.includes('上着を直す'))).toBe(false)
+  it('遠くの箱からは、物を取り出せない', () => {
+    const g = arena(chest),
+      box = g.site.stores[0]!.id
+    use(g, 'store', box)
+    carry(g)
+    g.state.hero.x -= 10
+    order(g, { do: 'take', store: box, index: 0, n: 1 })
+    expect(g.state.hero.bag).toEqual([])
+  })
+  it('持っている数より多くは、取り出せも置けもしない', () => {
+    const g = arena(chest)
+    carry(g, 'bread*2')
+    order(g, { do: 'drop', index: 0, n: 5 })
+    order(g, { do: 'drop', index: 0, n: -1 })
+    order(g, { do: 'drop', index: 0, n: 0 })
+    expect(g.state.hero.bag.map((s) => s.n)).toEqual([2])
+  })
+  it('武器、防具、荷はすべて重さに数える', () => {
+    const g = arena()
+    const heavy = load(g.state.hero)
+    carry(g)
+    const bare = load(g.state.hero)
+    expect(bare).toBeLessThan(heavy)
+    delete g.state.hero.wear.body
+    expect(load(g.state.hero)).toBeLessThan(bare)
+  })
 })
 
-test('同じ地域の別の建物に移した剣や、壊れた剣では詰所の入手保証を満たさない', () => {
-  const altered = valley518()
-  const shelf = altered.props.find((b) => b.id === stores.get('sword')!.shelf.id)!
-  const sword = shelf.items.find((s) => s.item === 'sword')!
-  shelf.items.splice(shelf.items.indexOf(sword), 1)
-  const kitchen = altered.props.find((b) => b.id === stores.get('knife')!.shelf.id)!
-  kitchen.items.push(sword)
-  expect(() => checkArmory(altered, 518)).toThrow('詰所')
-  kitchen.items.pop()
-  shelf.items.push({ ...sword, wear: 0 })
-  expect(() => checkArmory(altered, 518)).toThrow('詰所')
+// 台を置き、灯りをともして、作れる場所にする。
+const shop = (at_: string | undefined) =>
+  arena({
+    time: 36,
+    lay: (s) => {
+      if (at_) s.post('w', at_, '作業場', { layer: 0, x: mid.x + 1, y: mid.y, z: 0 }, {})
+    },
+  })
+
+const make = (g: Game, id: string) => {
+  order(g, { do: 'make', recipe: id })
+  return run(g, 1500, {}, () => !g.state.hero.task)
+}
+
+describe('製作と修理', () => {
+  it('材料と道具がそろえば作れて、材料は書いてある数だけ減る', () => {
+    // 火を使わない物は、どこでも、または作業台で作れる。
+    const list = recipes.filter((r) => !r.at || r.at === 'bench')
+    expect(list.length).toBeGreaterThan(0)
+    for (const r of list) {
+      const g = shop(r.at)
+      delete g.state.hero.right
+      delete g.state.hero.left
+      delete g.state.hero.back
+      carry(
+        g,
+        ...r.needs.map(([id, n]) => stackOf(id, n + 1, g.state.time)),
+        ...(r.tools?.slice(0, 1) ?? []),
+      )
+      const old = census(g)
+      make(g, r.id)
+      const now = census(g)
+      const want = { ...old }
+      for (const [id, n] of r.needs) want[id] = want[id]! - n
+      want[r.gives[0]] = (want[r.gives[0]] ?? 0) + r.gives[1]
+      expect(now, r.id).toEqual(want)
+    }
+  })
+  it('材料が足りない時は作れず、減りもせず、理由が分かる', () => {
+    for (const r of recipes) {
+      const g = shop(r.at)
+      carry(g)
+      const log = order(g, { do: 'make', recipe: r.id }, 5)
+      expect(g.state.hero.task, r.id).toBeUndefined()
+      expect(g.state.hero.bag, r.id).toEqual([])
+      if (!r.at || r.at === 'bench') expect(log.said.length, r.id).toBeGreaterThan(0)
+    }
+  })
+  it('設備の要る物は、設備のない所では作れない', () => {
+    for (const r of recipes.filter((v) => v.at)) {
+      const g = arena()
+      carry(g, ...r.needs.map(([id, n]) => stackOf(id, n)), ...(r.tools?.slice(0, 1) ?? []))
+      make(g, r.id)
+      expect(bagAt(g, r.needs[0]![0]), r.id).toBeGreaterThanOrEqual(0)
+    }
+  })
+  it('作っている途中でやめると、材料は残る', () => {
+    const g = arena()
+    carry(g, 'cloth*2')
+    order(g, { do: 'make', recipe: 'bandage' }, 10)
+    expect(g.state.hero.task).toBeDefined()
+    order(g, { do: 'stop' }, 200)
+    expect(census(g)['cloth']).toBe(2)
+    expect(bagAt(g, 'bandage')).toBe(-1)
+  })
+  it('傷んだ武器は、手入れで切れ味が戻る', () => {
+    const g = arena(),
+      { hero } = g.state
+    hero.right!.wear = 0.2
+    carry(g, ...mendWith(hero.right!).map(([id, n]) => stackOf(id, n)))
+    order(g, { do: 'fix', slot: 'right' })
+    run(g, 400, {}, () => !hero.task)
+    expect(hero.right!.wear).toBeGreaterThan(0.4)
+    expect(hero.bag).toEqual([])
+  })
+  it('手入れを途中でやめると、材料は残る', () => {
+    const g = arena(),
+      { hero } = g.state
+    hero.right!.wear = 0.2
+    const need = mendWith(hero.right!)
+    carry(g, ...need.map(([id, n]) => stackOf(id, n)))
+    order(g, { do: 'fix', slot: 'right' }, 10)
+    order(g, { do: 'stop' }, 5)
+    expect(hero.right!.wear).toBeLessThan(0.3)
+    for (const [id, n] of need) expect(census(g)[id], id).toBe(n)
+  })
+  it('傷む物は、どれも手入れの材料が決まっている', () => {
+    for (const id of allItems()) {
+      const d = itemOf(id)
+      if (!d.weapon && !d.shield && !d.wear) continue
+      const need = mendWith(stackOf(id))
+      expect(need.length, id).toBeGreaterThan(0)
+      for (const [part] of need) expect(isItem(part), `${id}に${part}`).toBe(true)
+    }
+  })
+})
+
+describe('灯り', () => {
+  it('火種がなければ松明はつかず、理由が分かる', () => {
+    const g = arena({ cls: 'hunter' })
+    const { hero } = g.state
+    delete hero.right
+    carry(g, 'torch')
+    const log = order(g, { do: 'light' })
+    expect(log.said.length).toBeGreaterThan(0)
+    expect(log.said.length).toBeGreaterThan(0)
+    carry(g, 'torch', 'flint')
+    order(g, { do: 'light' })
+    expect(hero.left?.loaded).toBe(true)
+  })
+  it('両手の武器を持ったままでも、火をつけて地面に置ける。置いた灯りは辺りを照らし、やがて燃え尽きる', () => {
+    const g = arena({ cls: 'headsman', time: 46 })
+    order(g, { do: 'ground' }, 5)
+    expect(g.state.hero.right?.id).toBe('greataxe')
+    const spot = at(g)
+    expect(g.lamps.some((l) => Math.hypot(l.x - spot.x, l.y - spot.y) < 2)).toBe(true)
+    g.state.drops[0]!.stack.wear = 0.001
+    run(g, 200)
+    expect(g.state.drops).toEqual([])
+  })
+  it('持って歩く松明は燃え尽き、次の1本は火をつけ直すまで暗い', () => {
+    const g = arena({ time: 46 })
+    order(g, { do: 'unequip', slot: 'left' })
+    carry(g, 'torch*2', 'flint')
+    order(g, { do: 'light' })
+    g.state.hero.left!.wear = 0.0001
+    const log = run(g, 60)
+    expect(log.said.length).toBeGreaterThan(0)
+    expect(g.state.hero.left?.loaded).toBe(false)
+    expect(census(g)['torch']).toBe(1)
+  })
 })

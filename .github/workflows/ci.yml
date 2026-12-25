@@ -1,280 +1,52 @@
 name: CI
 
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    outputs: &release
-      dist: ${{ steps.release.outputs.dist }}
-    steps:
-      - &checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - &node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-      - &pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - run: pnpm install --frozen-lockfile
-      - name: 検査・ビルドと並行して Chromium を準備する
-        run: sh scripts/prepare-ci.sh
-      - &digest
-        name: 配布ファイルの名前・サイズ・中身を記録する
-        id: release
-        run: node scripts/dist.ts
-      - name: 戦闘表の判定と損傷を256組とも照合する
-        run: diff -u docs/measure/combat28.csv coverage/combat.csv
-      - run: pnpm test:e2e --workers=2
-      - name: 七街道で追跡と帰巣、板60 kgを積んだ荷車での往復を調べる
-        if: >-
-          github.event_name == 'push' &&
-          (contains(github.event.head_commit.message, '[街道確認]') ||
-           contains(github.event.head_commit.message, '[遠征確認]'))
-        run: OSR_ROADS=1 pnpm test tests/roadside.test.ts --maxWorkers=1 --reporter=verbose
-      - name: 製品ビルドの新規作成から四職で井戸、戸締まり、食器棚、再開まで進める
-        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[品物確認]')
-        run: OSR_SETTLE=1 pnpm exec playwright test -c playwright.release.config.ts settle.release.ts
-      - name: 配布版で柱と両脇へ36射する
-        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[照準確認]')
-        run: pnpm exec playwright test -c playwright.sight.config.ts
-  # 画面倍率の試験では通常版のChromiumも使う。負荷予行だけなら軽いシェルのみ。
-  render:
-    if: >-
-      github.event_name == 'push' &&
-      (contains(github.event.head_commit.message, '[画素確認]') ||
-       contains(github.event.head_commit.message, '[負荷確認]'))
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - *checkout
-      - *node
-      - *pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: sh scripts/chromium.sh
-        if: contains(github.event.head_commit.message, '[画素確認]')
-      - run: sh scripts/chromium.sh --only-shell
-        if: contains(github.event.head_commit.message, '[画素確認]') == false
-      - name: 内部と出力を照合し、ズームとGPU復帰を検査する
-        if: contains(github.event.head_commit.message, '[画素確認]')
-        run: pnpm test:proof
-      - name: 林と浅瀬、草地で描画の準備時間を測る
-        if: contains(github.event.head_commit.message, '[負荷確認]')
-        run: pnpm test:compose
-      - name: 六場面の負荷試験を予行する
-        if: contains(github.event.head_commit.message, '[負荷確認]')
-        env:
-          OSR_BRIEF: '1'
-          OSR_POWER: 'GitHub Actions'
-        run: |
-          pnpm test:measure
-          pnpm report:measure
-  gallery:
-    if: >-
-      github.event_name == 'push' &&
-      (contains(github.event.head_commit.message, '[断面確認]') ||
-       contains(github.event.head_commit.message, '[品物確認]'))
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - *checkout
-      - *node
-      - *pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: sh scripts/chromium.sh --only-shell
-      - name: 木工と石工の断面を四方から全倍率で撮影する
-        if: contains(github.event.head_commit.message, '[断面確認]')
-        run: |
-          pnpm test:sections
-          pnpm exec playwright test -c playwright.costumes.config.ts
-          pnpm exec playwright test -c playwright.poses.config.ts
-      - name: 床・手元・備蓄の品を照合し、同じ位置の荷や登録した装備を選ぶ
-        if: contains(github.event.head_commit.message, '[品物確認]')
-        run: pnpm test:goods
-  roads:
-    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[街道確認]')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - *checkout
-      - *node
-      - *pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: sh scripts/chromium.sh --only-shell
-      - name: 道標の向きと建物の出入りを全域で撮影する
-        run: |
-          pnpm test:forks --workers=2
-          pnpm exec playwright test -c playwright.terrain.config.ts --workers=2
-          pnpm sketch D-town-0@4,1 C-town-0@4,2 A-town-0@-4,2
-          pnpm test:doors
-  voyage:
-    outputs: *release
-    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[遠征確認]')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    steps:
-      - *checkout
-      - *node
-      - *pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: sh scripts/chromium.sh --only-shell
-      - name: 四職の迂回、六地域の遠征、取引先を失った後の遠征、発着場を並行して確認する
-        run: |
-          OSR_EXPEDITION=1 OSR_LOSS=1 pnpm test tests/expedition.test.ts --maxWorkers=1 --reporter=verbose >loss.log 2>&1 &
-          loss=$!
-          result=0
-          OSR_GEAR=1 OSR_DETOUR=1 OSR_EXPEDITION=1 OSR_PORTS=1 OSR_CHAIN=1 pnpm test tests/outfit.test.ts tests/detours.test.ts tests/expedition.test.ts tests/berths.test.ts tests/chain.test.ts --maxWorkers=3 --reporter=verbose || result=$?
-          wait "$loss" || result=$?
-          cat loss.log coverage/expedition/journey.jsonl
-          exit "$result"
-      - name: 遠征から戻った状態で、ケーラーの森で1日暮らす
-        run: OSR_CAMP=1 pnpm test tests/camp.test.ts --maxWorkers=1 --reporter=verbose
-      - name: 黒騎士を倒した後の長柄斧の描画と回収を確認する
-        run: pnpm test:look helm.gallery.ts --output=coverage/helm --reporter=list
-      - name: 配布版で積み荷を移し、帰宅後に保存して再開する
-        run: OSR_CHAIN=1 OSR_JOURNEYS=1 OSR_REEDS=1 OSR_PORTS=1 OSR_CARGO=1 OSR_CHARGE=1 OSR_CROSSING=1 pnpm test:release
-      - *digest
-  survey:
-    outputs: *release
-    if: >-
-      github.event_name == 'push' &&
-      (contains(github.event.head_commit.message, '[全域確認]') ||
-       contains(github.event.head_commit.message, '[長期確認]'))
-    runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
-      - *checkout
-      - *node
-      - *pnpm
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: pnpm install --frozen-lockfile
-      - name: 全職で1,000世界の地形と初動を検査する
-        if: contains(github.event.head_commit.message, '[全域確認]')
-        run: pnpm test:seeds
-      - name: 遠征の記録を分けて、帰宅後のアルブルック村と旅先のケーラーの森で30日間暮らす
-        if: contains(github.event.head_commit.message, '[長期確認]')
-        run: |
-          # 到着記録の作成と並行して、配布版用のブラウザを用意する。
-          sh scripts/chromium.sh --only-shell &
-          browser=$!
-          OSR_EXPEDITION=1 pnpm test tests/expedition.test.ts --maxWorkers=1
-          wait "$browser"
-          OSR_RETURNED=coverage/expedition/returned.json OSR_HOME=30 OSR_CAMP=30 pnpm test tests/homelife.test.ts tests/camp.test.ts --maxWorkers=2 --reporter=verbose
-          tail -1 coverage/homecoming/1-30.jsonl
-          tail -1 coverage/camp/1-30.jsonl
-      - name: 30日経った両方の家を配布版で記し、翌日も同じ家から歩き出す
-        if: contains(github.event.head_commit.message, '[長期確認]')
-        env:
-          OSR_REVISIT: '30'
-        run: |
-          pnpm build
-          pnpm exec playwright test -c playwright.release.config.ts overnight.release.ts --fully-parallel --workers=2 --reporter=list --output=coverage/overnight
-          pnpm test tests/homelife.test.ts tests/camp.test.ts --maxWorkers=2 --reporter=verbose
-          OSR_TOMORROW=1 pnpm exec playwright test -c playwright.release.config.ts overnight.release.ts --fully-parallel --workers=2 --reporter=list --output=coverage/tomorrow
-      - name: 配布ファイルの名前・サイズ・中身を記録する
-        if: contains(github.event.head_commit.message, '[長期確認]')
-        id: release
-        run: node scripts/dist.ts
-
-  # 生態の操作は初夜と同じ Chromium を使い、断面と品物の撮影とは並行する。
-  dawn:
-    outputs: *release
-    if: >-
-      github.event_name == 'push' &&
-      (contains(github.event.head_commit.message, '[初夜確認]') ||
-       contains(github.event.head_commit.message, '[生態確認]'))
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    steps:
-      - *checkout
-      - *node
-      - *pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: sh scripts/chromium.sh --only-shell
-      - run: pnpm build
-        if: contains(github.event.head_commit.message, '[初夜確認]')
-      - name: 配布版で戸締まりして食事を取り、翌朝の世界を保存し直す
-        if: contains(github.event.head_commit.message, '[初夜確認]')
-        run: OSR_DAWN=1 pnpm exec playwright test -c playwright.release.config.ts settle.release.ts --reporter=list
-      - name: 生態の保存と再開を同時刻の実画面で照合する
-        if: contains(github.event.head_commit.message, '[生態確認]')
-        run: pnpm test:wildlife
-      - name: 軽量設定と消音で12種の攻撃予告を4方向と3段階のズームで検証する
-        if: contains(github.event.head_commit.message, '[生態確認]')
-        run: OSR_OMENS=1 pnpm test:look omens.gallery.ts basket-sweep.gallery.ts --output=coverage/attack-cues --reporter=list
-      - name: 配布ファイルの名前・サイズ・中身を記録する
-        if: contains(github.event.head_commit.message, '[初夜確認]')
-        id: release
-        run: node scripts/dist.ts
-
-  walk:
-    outputs: *release
-    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[一時間確認]')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 100
-    steps:
-      - *checkout
-      - *node
-      - *pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: sh scripts/chromium.sh --only-shell
-      - run: pnpm test:soak
-      - *digest
-      - name: 歩行と体力を記録
+      # 部品は形の式が変わった物だけ焼き直す。途中で失敗しても、焼けた分は次に使う。
+      - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: node_modules/.cache/parts
+          key: parts-${{ hashFiles('src/art/**') }}
+          restore-keys: parts-
+      - run: pnpm art
+      - uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         if: always()
-        run: find coverage/soak-results -name walk.jsonl -exec cat {} +
-
-  # 通常の予行と分け、1台で全条件を続けて測る。実機GPUの区分は指定しない。
-  measure:
-    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[通し負荷確認]')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 210
-    steps:
-      - *checkout
-      - *node
-      - *pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: sh scripts/chromium.sh --only-shell
-      - name: 通常と軽量で六場面を二解像度ずつ各三回計測する
-        env:
-          OSR_POWER: 'GitHub Actions'
-        run: pnpm test:measure --reporter=list
-      - name: 予熱後の時間と描画、保存復帰を記録
-        if: success() || failure()
-        run: pnpm report:measure
-
-  # 本体をビルドしたジョブだけで照合。計測用の別ビルドを含めない。
-  compare:
-    needs: [check, voyage, survey, dawn, walk]
-    if: >-
-      github.event_name == 'push' && !cancelled() &&
-      (contains(github.event.head_commit.message, '[遠征確認]') ||
-       contains(github.event.head_commit.message, '[長期確認]') ||
-       contains(github.event.head_commit.message, '[初夜確認]') ||
-       contains(github.event.head_commit.message, '[一時間確認]'))
-    runs-on: ubuntu-24.04
-    timeout-minutes: 2
-    env:
-      CHECK: ${{ needs.check.outputs.dist }}
-      VOYAGE: ${{ needs.voyage.outputs.dist }}
-      SURVEY: ${{ needs.survey.outputs.dist }}
-      DAWN: ${{ needs.dawn.outputs.dist }}
-      WALK: ${{ needs.walk.outputs.dist }}
-    steps:
-      - name: 製品ビルドの全ファイルが一致することを確認する
-        run: |
-          same() {
-            echo "$1 $2"
-            test "$CHECK" = "$2"
-          }
-          echo "check $CHECK"
-          test "${#CHECK}" -eq 64
-          if ${{ contains(github.event.head_commit.message, '[遠征確認]') }}; then same voyage "$VOYAGE"; fi
-          if ${{ contains(github.event.head_commit.message, '[長期確認]') }}; then same survey "$SURVEY"; fi
-          if ${{ contains(github.event.head_commit.message, '[初夜確認]') }}; then same dawn "$DAWN"; fi
-          if ${{ contains(github.event.head_commit.message, '[一時間確認]') }}; then same walk "$WALK"; fi
+        continue-on-error: true
+        with:
+          path: node_modules/.cache/parts
+          key: parts-${{ hashFiles('src/art/**') }}
+      - run: pnpm check
+      - run: pnpm build
+      - name: ブラウザを準備する
+        timeout-minutes: 8
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+      - run: pnpm test:e2e --trace off
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: screens
+          path: coverage/e2e
+          if-no-files-found: ignore

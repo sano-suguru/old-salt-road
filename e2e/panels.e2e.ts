@@ -1,0 +1,112 @@
+import { expect, test, type Page } from '@playwright/test'
+import {
+  halted,
+  hero,
+  playing,
+  pressIn,
+  screen,
+  start,
+  title,
+  resume,
+  walk,
+  watch,
+} from './play.ts'
+
+// 始めるまでが長いので、同じ世界を続けて使う。どの試験も、画面を閉じて遊んでいる所から始める。
+let page: Page, bad: string[]
+test.beforeAll(async ({ browser }) => {
+  page = await browser.newPage()
+  bad = watch(page)
+  await start(page)
+})
+test.beforeEach(() => playing(page))
+test.afterEach(() => expect(bad).toEqual([]))
+test.afterAll(() => page.close())
+
+test('持ち物を開いて装備を替え、開いた時と同じキーで閉じられる', async () => {
+  await page.keyboard.press('Tab')
+  await expect(screen(page, 'bag')).toBeVisible()
+  await halted(page)
+  await screen(page, 'bag').getByRole('button', { name: '松明', exact: true }).click()
+  await pressIn(page, '左手に持つ')
+  await page.keyboard.press('Tab')
+  await expect(screen(page, 'bag')).toHaveCount(0)
+  await playing(page)
+  await expect.poll(async () => (await hero(page)).left).toBe('torch')
+  expect((await hero(page)).bag).toContain('shield*1')
+})
+test('材料から包帯を作り、地図を開いて閉じる。キーボードだけで行える', async () => {
+  await page.evaluate(() => {
+    window.app.play!.game.state.hero.bag = [{ id: 'cloth', n: 2 }]
+  })
+  await page.keyboard.press('KeyT')
+  await expect(screen(page, 'make')).toBeVisible()
+  await expect(screen(page, 'make').getByRole('heading', { name: '包帯' })).toBeVisible()
+  // 選んだ物の「作る」まで、矢印で移る。
+  const go = screen(page, 'make').getByRole('button', { name: '作る', exact: true })
+  let n = 0
+  await expect(async () => {
+    await page.keyboard.press(n++ % 2 ? 'ArrowDown' : 'ArrowRight')
+    await expect(go).toBeFocused({ timeout: 100 })
+  }).toPass({ timeout: 5000 })
+  await page.keyboard.press('Enter')
+  await expect(screen(page, 'make')).toHaveCount(0)
+  await expect.poll(async () => (await hero(page)).bag, { timeout: 20000 }).toEqual(['bandage*1'])
+  await page.keyboard.press('KeyM')
+  await expect(screen(page, 'map').locator('canvas')).toBeVisible()
+  await expect(screen(page, 'map')).toContainText('五つ岩の村')
+  await page.keyboard.press('Escape')
+  await expect(screen(page, 'map')).toHaveCount(0)
+})
+test('歩くキーを変えると新しいキーで歩け、開き直しても覚えている', async () => {
+  await page.keyboard.press('Escape')
+  await pressIn(page, '設定')
+  await pressIn(page, '操作')
+  const key = screen(page, 'options').getByRole('button', { name: /^右へ歩く/ })
+  await key.click()
+  await expect(key).toHaveText('キーを押す')
+  // Escape では変わらない。
+  await page.keyboard.press('Escape')
+  await expect(key).toHaveText('D')
+  await key.click()
+  await page.keyboard.press('KeyK')
+  await expect(key).toHaveText('K')
+  await pressIn(page, '閉じる')
+  await pressIn(page, '続ける')
+  await playing(page)
+  expect(await walk(page, 'KeyD', 15)).toBeLessThan(0.1)
+  expect(await walk(page, 'KeyK')).toBeGreaterThan(0.6)
+  await title(page)
+  await resume(page)
+  expect(await walk(page, 'KeyK')).toBeGreaterThan(0.6)
+})
+test('住民に話しかけて話を聞き、物を交換し、立ち去れる', async () => {
+  const talk = screen(page, 'talk')
+  // リーゼは家の中を歩いているので、離れてしまったらもう一度そばへ寄る。
+  await expect(async () => {
+    await page.evaluate(() => {
+      const { hero: h, folk } = window.app.play!.game.state,
+        f = folk.liese
+      Object.assign(h, { layer: f.layer, x: f.x + 0.5, y: f.y, z: f.z })
+    })
+    await expect(page.locator('.prompt .on')).toContainText('話しかける', { timeout: 4000 })
+    await page.keyboard.press('KeyE')
+    await expect(talk).toBeVisible({ timeout: 4000 })
+  }).toPass({ timeout: 60000 })
+  await expect(talk.getByRole('heading', { name: 'リーゼ' })).toBeVisible()
+  await halted(page)
+  const more = talk.getByRole('button', { name: '続きを聞く' })
+  await expect(async () => {
+    if (await more.count()) await page.keyboard.press('KeyE')
+    await expect(more).toHaveCount(0, { timeout: 1000 })
+  }).toPass({ timeout: 40000 })
+  await pressIn(page, '物を交換する')
+  await expect(talk.getByText('もらう物', { exact: true })).toBeVisible()
+  await expect(talk.getByRole('button', { name: /^交換する/ })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  )
+  await pressIn(page, 'やめる')
+  await pressIn(page, '立ち去る')
+  await expect(talk).toHaveCount(0)
+})

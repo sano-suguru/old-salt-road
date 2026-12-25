@@ -1,0 +1,193 @@
+import type { Look } from '../art/tones.ts'
+import { look } from '../art/tones.ts'
+import { clamp, mix, type Spot } from '../core/math.ts'
+import { curved } from './land.ts'
+import { kinds, soil, type Soil } from './soil.ts'
+import type { Hole, Wall } from './turf.ts'
+
+// 地下。部屋と通路をつないだ平面を、地上と同じ座標の下に置く。
+export type Chamber = {
+  name?: string
+  x: number
+  y: number
+  // 四角い部屋は w と d、丸い部屋は w と d を直径として round を付ける。
+  w: number
+  d: number
+  z: number
+  turn?: number
+  round?: boolean
+  floor?: Soil
+  wall?: Wall
+}
+export type Gallery = {
+  // 折れ線の各点の高さを z に並べる。省くと z0 から z1 へ均等に下る。
+  path: readonly Spot[]
+  wide: number
+  z0: number
+  z1: number
+  floor?: Soil
+  wall?: Wall
+}
+export type CavePlan = {
+  id: string
+  name: string
+  region: string
+  look: Look
+  wall: Wall
+  floor: Soil
+  tall?: number
+  chambers: readonly Chamber[]
+  galleries: readonly Gallery[]
+  // 床に重ねる材。
+  patches?: readonly { x: number; y: number; r: number; what: Soil }[]
+  water?: readonly { x: number; y: number; r: number; level: number; name?: string }[]
+}
+type Leg = Gallery & { points: Spot[]; along: number[]; long: number }
+export class Cave implements Hole {
+  readonly plan: CavePlan
+  readonly layer: number
+  readonly look: number
+  readonly wall: Wall
+  readonly tall: number
+  readonly box: readonly [number, number, number, number]
+  private legs: Leg[]
+  private found = { d: 0, z: 0, floor: 'rock' as Soil, wall: 'rock' as Wall, room: '' }
+  constructor(plan: CavePlan, layer: number) {
+    this.plan = plan
+    this.layer = layer
+    this.look = look[plan.look]
+    this.wall = plan.wall
+    this.tall = plan.tall ?? 2.4
+    this.legs = plan.galleries.map((g) => {
+      const points = curved(g.path, 1.5),
+        along = [0]
+      for (let i = 1; i < points.length; i++)
+        along.push(
+          along[i - 1]! +
+            Math.hypot(points[i]!.x - points[i - 1]!.x, points[i]!.y - points[i - 1]!.y),
+        )
+      return { ...g, points, along, long: along.at(-1)! }
+    })
+    let x0 = 1e9,
+      y0 = 1e9,
+      x1 = -1e9,
+      y1 = -1e9
+    const add = (x: number, y: number, r: number) => {
+      x0 = Math.min(x0, x - r)
+      y0 = Math.min(y0, y - r)
+      x1 = Math.max(x1, x + r)
+      y1 = Math.max(y1, y + r)
+    }
+    for (const c of plan.chambers) add(c.x, c.y, Math.hypot(c.w, c.d) / 2)
+    for (const l of this.legs) for (const p of l.points) add(p.x, p.y, l.wide)
+    this.box = [x0 - 4, y0 - 4, x1 + 4, y1 + 4]
+  }
+  // 岩までの符号付き距離（空いた所が負）と、その場所の床を求める。
+  private probe(x: number, y: number) {
+    const f = this.found
+    let best = 1e9,
+      sum = 0,
+      z = 0,
+      top = -1
+    f.floor = this.plan.floor
+    f.wall = this.plan.wall
+    f.room = ''
+    const take = (
+      d: number,
+      height: number,
+      floor: Soil | undefined,
+      wall: Wall | undefined,
+      room: string,
+    ) => {
+      if (d < best) {
+        best = d
+        f.wall = wall ?? this.plan.wall
+      }
+      // 床の高さは、近い空洞どうしをなだらかにつなぐ。
+      const near = clamp(0.8 - d, 0, 1.6)
+      if (near > 0) {
+        sum += near
+        z += height * near
+        if (near > top) {
+          top = near
+          f.floor = floor ?? this.plan.floor
+          f.room = room
+        }
+      }
+    }
+    for (const c of this.plan.chambers) {
+      const a = Math.cos(c.turn ?? 0),
+        b = Math.sin(c.turn ?? 0),
+        u = (x - c.x) * a + (y - c.y) * b,
+        v = (y - c.y) * a - (x - c.x) * b
+      const d = c.round
+        ? (Math.hypot(u / (c.w / 2), v / (c.d / 2)) - 1) * Math.min(c.w, c.d) * 0.5
+        : Math.max(Math.abs(u) - c.w / 2, Math.abs(v) - c.d / 2)
+      take(d, c.z, c.floor, c.wall, c.name ?? '')
+    }
+    for (const l of this.legs) {
+      let near = 1e18,
+        s = 0
+      for (let i = 0; i < l.points.length - 1; i++) {
+        const p = l.points[i]!,
+          q = l.points[i + 1]!,
+          ux = q.x - p.x,
+          uy = q.y - p.y
+        const k = clamp(((x - p.x) * ux + (y - p.y) * uy) / Math.max(1e-6, ux * ux + uy * uy))
+        const e = (x - p.x - ux * k) ** 2 + (y - p.y - uy * k) ** 2
+        if (e < near) {
+          near = e
+          s = mix(l.along[i]!, l.along[i + 1]!, k)
+        }
+      }
+      take(Math.sqrt(near) - l.wide / 2, mix(l.z0, l.z1, s / l.long), l.floor, l.wall, '')
+    }
+    f.d = best
+    f.z = sum ? z / sum : this.deep(x, y)
+    return f
+  }
+  private deep(x: number, y: number) {
+    let near = 1e9,
+      z = 0
+    for (const c of this.plan.chambers) {
+      const d = Math.hypot(x - c.x, y - c.y) - Math.max(c.w, c.d) / 2
+      if (d < near) {
+        near = d
+        z = c.z
+      }
+    }
+    for (const l of this.legs)
+      for (let i = 0; i < l.points.length; i += 2) {
+        const p = l.points[i]!,
+          d = Math.hypot(x - p.x, y - p.y)
+        if (d < near) {
+          near = d
+          z = mix(l.z0, l.z1, l.along[i]! / l.long)
+        }
+      }
+    return z
+  }
+  open = (x: number, y: number) => this.probe(x, y).d
+  height = (x: number, y: number) => this.probe(x, y).z
+  room = (x: number, y: number) => this.probe(x, y).room
+  wallAt = (x: number, y: number) => this.probe(x, y).wall
+  soil(x: number, y: number) {
+    for (const p of this.plan.patches ?? [])
+      if (Math.hypot(x - p.x, y - p.y) < p.r) return soil[p.what]
+    return soil[this.probe(x, y).floor]
+  }
+  water(x: number, y: number, levels: Readonly<Record<string, number>>) {
+    for (const p of this.plan.water ?? [])
+      if (Math.hypot(x - p.x, y - p.y) < p.r)
+        return (p.name ? levels[p.name] : undefined) ?? p.level
+    return -99
+  }
+  paint = (x: number, y: number, w: Float32Array) => {
+    w[soil[this.probe(x, y).floor]] = 1
+    for (const p of this.plan.patches ?? []) {
+      const d = Math.hypot(x - p.x, y - p.y)
+      if (d < p.r + 1) w[soil[p.what]]! += 1.6 * clamp(p.r + 0.5 - d)
+    }
+  }
+}
+export { kinds }

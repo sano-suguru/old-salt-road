@@ -1,0 +1,392 @@
+import { has } from '../core/keys.ts'
+import { clamp, dist } from '../core/math.ts'
+import type { CueName } from '../sound/cue.ts'
+import { drop, give, takeAt } from './bag.ts'
+import { consume, tend, treat, treated } from './body.ts'
+import { advance } from './clock.ts'
+import { stalk } from './bosses/knight.ts'
+import { itemOf } from './data/items.ts'
+import { hang, swing } from './doors.ts'
+import { runEvents } from './events.ts'
+import './scenes/index.ts'
+import * as foes from './foes/index.ts'
+import { closeUp, runFolk, settleFolk } from './folk.ts'
+import type { Game } from './game.ts'
+import {
+  equip,
+  fix,
+  fixed,
+  ground,
+  hookCast,
+  light,
+  made,
+  make,
+  quick,
+  swap,
+  toss,
+  unequip,
+} from './gear.ts'
+import { moveHero } from './hero.ts'
+import { harmHero } from './hurt.ts'
+import { still, type Command, type Input } from './input.ts'
+import { gather } from './lamps.ts'
+import { remember } from './map.ts'
+import { dawn, guardMost, omens, waves } from './night.ts'
+import { danger, follow, offers, perform } from './offers.ts'
+import { fly } from './shots.ts'
+import { arise, spawn } from './foes/spawn.ts'
+import { isNight } from './state.ts'
+import { open } from './stores.ts'
+import { closing, finish, tell, trade } from './story.ts'
+import { ignite } from './strike.ts'
+import { build, park, plans, raise, runWorks, startBuild } from './works.ts'
+
+// 1 tick。操作、時計、主人公、灯り、敵、飛ぶ物、住民、世界の順に進める。
+export function begin(g: Game, fresh: boolean) {
+  hang(g)
+  for (const v of g.state.vehicles) if (v.id !== g.state.hero.cart) park(g, v)
+  for (const b of g.state.built) raise(g, b)
+  if (fresh) {
+    for (const p of g.site.posts)
+      if (p.use === 'vehicle')
+        g.state.vehicles.push({
+          id: p.id,
+          kind: p.data?.['kind'] === 'boat' ? 'boat' : 'cart',
+          layer: p.layer,
+          x: p.x,
+          y: p.y,
+          z: p.z,
+          turn: p.turn ?? 0,
+          load: [],
+          hp: 100,
+          v: 0,
+        })
+    for (const v of g.state.vehicles) park(g, v)
+    settleFolk(g)
+  }
+  gather(g)
+  // 保存した時に動いていた敵を、同じ順に並べ直す。
+  const byId = new Map(g.state.foes.map((f) => [f.id, f]))
+  g.active = g.state.active.flatMap((id) => byId.get(id) ?? [])
+  foes.gather(g)
+}
+export function step(g: Game, i: Input) {
+  const { state } = g
+  g.cues = []
+  g.news = []
+  state.tick++
+  for (const c of i.commands) command(g, c, i)
+  const hours = advance(g)
+  moveHero(g, i)
+  runWorks(g, i, hours)
+  task(g, i)
+  tend(g, hours)
+  foes.gather(g)
+  follow(g)
+  foes.think(g)
+  // この後に出た音は、次の tick に敵へ届く。
+  state.noises = []
+  fly(g, (s) => {
+    if (s.kind === 'body') {
+      const f = spawn(
+        g,
+        'walker',
+        { layer: s.layer, x: s.x, y: s.y, z: g.space.stand(s.layer, s.x, s.y, s.z), turn: 0 },
+        { passing: true, risen: 1 },
+      )
+      arise(g, f, { hp: 0.6 })
+    } else
+      spawn(
+        g,
+        'severed',
+        { layer: s.layer, x: s.x, y: s.y, z: g.space.stand(s.layer, s.x, s.y, s.z), turn: 0 },
+        { band: s.by },
+      )
+  })
+  runFolk(g)
+  closeUp(g)
+  swing(g)
+  waves(g)
+  dawn(g)
+  omens(g)
+  closing(g)
+  runEvents(g)
+  slow(g, hours)
+  remember(g)
+  sleep(g)
+  gather(g)
+  state.active = g.active.map((f) => f.id)
+}
+// 世界を止めたまま、画面で選んだ操作だけを効かせる。
+export function apply(g: Game, c: Command) {
+  g.cues = []
+  g.news = []
+  command(g, c, still())
+}
+function command(g: Game, c: Command, i: Input) {
+  const { state } = g,
+    h = state.hero
+  if (h.dead !== undefined) return
+  switch (c.do) {
+    case 'use': {
+      const o = offers(g).find(
+        (v) =>
+          v.act === c.act && v.target === c.target && (c.data === undefined || v.data === c.data),
+      )
+      if (!o) return
+      if (o.why) {
+        g.sound('deny', h, 0)
+        g.say(o.why)
+        return
+      }
+      if (h.act && h.act.name !== 'shove') return
+      if (o.time)
+        h.task = {
+          act: o.act,
+          target: o.target,
+          name: o.text,
+          t: 0,
+          need: o.time,
+          ...(o.data === undefined ? {} : { data: o.data }),
+        }
+      else perform(g, o.act, o.target, o.data)
+      return
+    }
+    case 'stop':
+      delete h.task
+      delete h.asleep
+      return
+    case 'take':
+    case 'put': {
+      const list = open(g, c.store)
+      if (!list || !within(g, c.store)) return
+      const [from, to] = c.do === 'take' ? [list, h.bag] : [h.bag, list]
+      const s = takeAt(from, c.index, c.n)
+      if (s) give(to, s)
+      g.sound(c.do === 'take' ? 'pickUp' : 'putDown', h, 2, { by: 'hero', stuff: s?.id ?? '' })
+      return
+    }
+    case 'equip':
+      equip(g, c.index, c.hand)
+      return
+    case 'unequip':
+      unequip(g, c.slot)
+      return
+    case 'swap':
+      swap(g)
+      return
+    case 'consume':
+      if (!h.act && !h.held) consume(g, c.index)
+      return
+    case 'treat':
+      if (!h.act && !h.held) treat(g, c.index, c.wound)
+      return
+    case 'drop': {
+      const s = takeAt(h.bag, c.index, c.n)
+      if (s) drop(g, s, h)
+      g.sound('putDown', h, 3, { by: 'hero' })
+      return
+    }
+    case 'quick':
+      quick(g, c.slot, i)
+      return
+    case 'assign':
+      if (c.slot >= 0 && c.slot < 4) h.quick[c.slot] = c.id
+      return
+    case 'make':
+      make(g, c.recipe, stationNear(g))
+      return
+    case 'fix':
+      fix(g, c.slot)
+      return
+    case 'light':
+      light(g)
+      return
+    case 'ground':
+      ground(g)
+      return
+    case 'throw':
+      toss(g, c.index, i)
+      return
+    case 'cast':
+      hookCast(g, i)
+      return
+    case 'build':
+      startBuild(g, c.kind, c.x, c.y, c.turn)
+      return
+    case 'mimic':
+      if (!g.flag('mimic')) return
+      h.mimic = !h.mimic
+      return
+    case 'talk': {
+      const f = state.folk[c.who]
+      if (f?.alive && dist(f, h) < 3.4) tell(g, c.who, c.topic)
+      return
+    }
+    case 'trade': {
+      const f = state.folk[c.who]
+      if (f?.alive && dist(f, h) < 3.4 && !trade(g, c.who, c.give, c.get))
+        g.say('相手は首を横に振った')
+      return
+    }
+    case 'guard': {
+      const id = c.who,
+        { guard } = state.night
+      if (guard.includes(id)) guard.splice(guard.indexOf(id), 1)
+      else if (guard.length < guardMost && state.folk[id]?.alive) guard.push(id)
+      return
+    }
+    case 'sleep':
+      if (danger(g)) {
+        g.say('近くに何かいる。眠れない')
+        return
+      }
+      h.asleep = { until: state.time + clamp(c.hours, 1, 12), bed: 0, place: '' }
+      h.crouch = false
+      delete h.task
+      return
+    case 'choose':
+      finish(g, c.id)
+      return
+  }
+}
+// 作業に使える設備。台ごとに作れる物が違う。
+export function stationNear(g: Game) {
+  const o = offers(g).filter((v) => v.act === 'craft' || v.act === 'camp')
+  return o.find((v) => v.act === 'camp') ? 'hearth' : (o[0]?.data ?? '')
+}
+export function within(g: Game, id: string) {
+  const h = g.state.hero
+  if (id.startsWith('body/')) {
+    const f = g.foe(id.slice(5))
+    return !!f && dist(f, h) < 2.4
+  }
+  if (id.startsWith('v/')) {
+    const v = g.state.vehicles.find((o) => o.id === id.slice(2))
+    return !!v && (h.boat === v.id || dist(v, h) < 2.8)
+  }
+  if (id.startsWith('built/')) {
+    const b = g.state.built.find((o) => String(o.id) === id.slice(6))
+    return !!b && dist(b, h) < 2.2
+  }
+  const s = g.site.stores.find((o) => o.id === id)
+  return !!s && s.layer === h.layer && dist(s, h) < (s.reach ?? 1.5) + 0.8
+}
+const workSounds: Record<string, CueName> = {
+  board: 'nail',
+  chop: 'chop',
+  pry: 'splinter',
+  sow: 'dig',
+  unboard: 'creak',
+  make: 'cloth',
+  fix: 'grind',
+  build: 'nail',
+}
+// 時間のかかる行動。終わるまでに対象から離れると、何も起きない。
+function task(g: Game, i: Input) {
+  const h = g.state.hero,
+    t = h.task
+  if (!t || h.dead !== undefined) return
+  if (h.stagger > 0 || h.held) {
+    delete h.task
+    return
+  }
+  if (t.act === 'peeking') {
+    if (Math.hypot(i.mx, i.my) > 0.3 || i.attack || i.dodge) delete h.task
+    return
+  }
+  t.t++
+  const loud =
+    {
+      board: 21,
+      chop: 19,
+      pry: 14,
+      drive: 0,
+      sow: 5,
+      nail: 0,
+      unboard: 8,
+      make: 3,
+      fix: 8,
+      build: 17,
+    }[t.act] ?? 0
+  if (loud && t.t % 24 === 12)
+    g.sound(workSounds[t.act] ?? 'cloth', h, loud, { by: 'hero', stuff: 'wood' })
+  if (t.t < t.need) return
+  delete h.task
+  if (t.act === 'treat') {
+    treated(g, Number(t.target), t.data!)
+    return
+  }
+  if (t.act === 'make') {
+    made(g, t.target)
+    return
+  }
+  if (t.act === 'fix') {
+    fixed(g, t.target, t.data === 'smith')
+    return
+  }
+  if (t.act === 'build' && has(plans, t.target)) {
+    const [x, y, turn] = t.data!.split(' ').map(Number)
+    build(g, t.target, x!, y!, turn!)
+    return
+  }
+  const o = offers(g).find((v) => v.act === t.act && v.target === t.target && !v.why)
+  if (o) perform(g, t.act, t.target, t.data)
+}
+// 毎 tick 見なくてよい物。
+function slow(g: Game, hours: number) {
+  stalk(g, hours)
+  const { state } = g
+  for (let i = state.blazes.length - 1; i >= 0; i--) {
+    const b = state.blazes[i]!
+    if (b.until < state.time) {
+      state.blazes.splice(i, 1)
+      continue
+    }
+    if (state.tick % 8) continue
+    const h = state.hero
+    if (
+      h.layer === b.layer &&
+      dist(h, b) < b.r * 0.8 &&
+      Math.abs(h.z - b.z) < 1 &&
+      h.dead === undefined
+    )
+      burnHero(g)
+    for (const f of g.active)
+      if (f.layer === b.layer && dist(f, b) < b.r && Math.abs(f.z - b.z) < 1.2) ignite(g, f, 120)
+  }
+  if (state.tick % 90) return
+  foes.tidy(g)
+  const grow = hours * 90,
+    wet = state.weather.kind === 'rain' || state.weather.kind === 'storm'
+  for (const p of Object.values(state.plots)) {
+    if (!p.crop) continue
+    p.water = clamp(p.water + (wet ? grow * 0.3 : -grow * 0.018))
+    if (p.water > 0.05) p.grown = Math.min(1, p.grown + grow / 62)
+  }
+  // 落ちた灯りの燃料。
+  for (let i = state.drops.length - 1; i >= 0; i--) {
+    const d = state.drops[i]!,
+      l = d.lit && itemOf(d.stack.id).light
+    if (!l) continue
+    d.stack.wear = (d.stack.wear ?? 1) - grow / l.hours
+    if (d.stack.wear <= 0) state.drops.splice(i, 1)
+  }
+  state.marks = state.marks.filter((m) => state.time - m.t < (m.kind === 'step' ? 5 : 40))
+}
+const burnHero = (g: Game) => harmHero(g, { harm: 4, how: 'burn', by: 'fire' })
+function sleep(g: Game) {
+  const { state } = g,
+    h = state.hero
+  if (!h.asleep) return
+  if (
+    danger(g) ||
+    h.dead !== undefined ||
+    g.active.some((f) => f.dead === undefined && f.aware > 0.55 && dist(f, h) < 16)
+  ) {
+    delete h.asleep
+    g.news.push({ kind: 'say', text: '物音で目が覚めた' })
+    return
+  }
+  if (state.time >= h.asleep.until || (h.tired <= 0 && !isNight(state))) delete h.asleep
+}

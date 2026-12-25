@@ -1,0 +1,304 @@
+import { describe, expect, it } from 'vitest'
+import { keysOf } from '../src/core/keys.ts'
+import { foeOf, foes, type FoeKind } from '../src/sim/data/foes.ts'
+import { bossBrains } from '../src/sim/bosses/index.ts'
+import { start } from '../src/sim/foes/blow.ts'
+import type { Game } from '../src/sim/game.ts'
+import type { Foe } from '../src/sim/state.ts'
+import type { Cue } from '../src/sound/cue.ts'
+import {
+  arena,
+  dummy,
+  floor,
+  hunting,
+  mid,
+  put,
+  raise,
+  run,
+  wall,
+  type Arena,
+} from './sim-arena.ts'
+
+// 敵の攻撃が、いつ、誰に当たるか。動きのないボスは、地域ができた時に自動で加わる。
+const kinds = keysOf(foes).filter((k) => foeOf(k).brain !== 'boss' || k in bossBrains)
+const fighters = kinds.filter((k) => foeOf(k).blows.length > 0)
+const never = 1e9
+// 攻撃の間隔を空けきって、体だけを重ねる。
+const resting = (kind: string) =>
+  Object.fromEntries(
+    [...foeOf(kind).blows.map((b) => b.name), 'charge', 'swoop', 'fall', 'toss'].map((n) => [
+      n,
+      never,
+    ]),
+  )
+// 石像の落下は、軒の上から始める別の試験で確かめる。
+const blowsOf = (kind: string) =>
+  foeOf(kind).blows.filter((b) => b.harm > 0 && !b.grip && b.reach > 0 && b.name !== 'drop')
+const wounded = (g: Game) => g.state.hero.hurt === g.tick
+// 決まった攻撃を一つだけ始め、主人公が傷ついた tick を集める。
+function strike(g: Game, f: Foe, name: string) {
+  const b = foeOf(f.kind).blows.find((o) => o.name === name)!,
+    hits: number[] = [],
+    from = g.tick
+  start(g, f, b)
+  run(g, b.beat[0] + b.beat[1] + b.beat[2] - 1, {}, () => {
+    if (wounded(g)) hits.push(g.tick - from)
+    g.state.hero.hp = 100
+    f.cool = resting(f.kind)
+    return !f.act
+  })
+  return { hits, wind: b.beat[0], end: b.beat[0] + b.beat[1] }
+}
+
+const blow = (guard: boolean, facing = 0) => {
+  const g = arena(),
+    { hero } = g.state,
+    f = put(g, 'blackKnight', 1.4, 0, hunting(g))
+  hero.left = { id: 'shield', n: 1, wear: 1 }
+  const { breath } = hero,
+    b = foeOf('blackKnight').blows.find((o) => o.name === 'slash')!
+  start(g, f, b)
+  run(g, b.beat[0] + b.beat[1], { guard, aimed: true, aim: facing })
+  return { harm: 100 - hero.hp, breath: breath - hero.breath, wear: 1 - hero.left.wear! }
+}
+
+const hit = (dodge: boolean) => {
+  const g = arena({ cls: 'hunter' }),
+    f = put(g, 'armored', 1.6, 0, hunting(g)),
+    b = foeOf('armored').blows[0]!
+  start(g, f, b)
+  const { hp } = g.state.hero
+  run(g, b.beat[0] + b.beat[1] + 2, (t) =>
+    dodge && t === b.beat[0] - 4 ? { mx: 0, my: 1, dodge: true } : {},
+  )
+  return g.state.hero.hp < hp
+}
+
+describe('敵の攻撃', () => {
+  it.each(kinds)('%sと体が重なっているだけでは傷つかず、掴まれもしない', (kind) => {
+    const g = arena({ time: 45 })
+    const { hero } = g.state,
+      f = put(g, kind, 0.4, 0, { ...hunting(g), cool: resting(kind), form: { lure: 1, deep: 0 } })
+    run(g, 45, {}, () => {
+      Object.assign(f, { x: hero.x + 0.3, y: hero.y })
+      return false
+    })
+    expect(hero.hp).toBe(100)
+    expect(hero.held).toBeUndefined()
+    expect(hero.wounds).toEqual([])
+  })
+  it.each(fighters.filter((k) => blowsOf(k).length))(
+    '%sの攻撃は、予備動作の後に一度だけ当たる',
+    (kind) => {
+      const d = foeOf(kind)
+      for (const b of blowsOf(kind)) {
+        const g = arena(),
+          near = Math.min(b.reach * 0.7 + 0.2, b.from ?? 9),
+          f = put(g, kind, Math.max(d.r + 0.2, near), 0, hunting(g))
+        const { hits, wind, end } = strike(g, f, b.name)
+        if (d.size === 'air') continue
+        expect(hits, b.name).toHaveLength(1)
+        expect(hits[0], b.name).toBeGreaterThanOrEqual(wind)
+        expect(hits[0], b.name).toBeLessThan(end)
+      }
+    },
+  )
+  it.each(fighters)('立ち尽くしていれば、%sの攻撃はいつか届く', (kind) => {
+    // 近づき方の違いに合わせて、最初の距離だけを変える。
+    const from: Partial<Record<FoeKind, number>> = { kelpie: 1.2, gargoyle: -2, hand: 4, leech: 3 }
+    const g = arena({ time: 47 }),
+      { hero } = g.state,
+      air: Partial<Record<FoeKind, number>> = { harpy: 4, wyvern: 14 }
+    if (kind === 'rat') hero.hp = 30
+    const { hp } = hero
+    put(g, kind, from[kind] ?? 8, 0, {
+      ...(from[kind] ? {} : hunting(g)),
+      ...(air[kind] ? { aloft: air[kind] } : {}),
+    })
+    run(g, 2700, {}, () => hero.hp < hp || !!hero.held || hero.stone > 0)
+    expect(hero.hp < hp || !!hero.held || hero.stone > 0).toBe(true)
+  })
+  it('壁と閉じた戸の向こうからは当たらない', () => {
+    const lays: NonNullable<Arena['lay']>[] = [
+      (s) => s.wall(wall(1, 0, 0.05, 3)),
+      (s) => {
+        s.door('a', mid.x + 1, mid.y, 0)
+      },
+    ]
+    for (const lay of lays) {
+      const g = arena({ lay }),
+        f = put(g, 'troll', 2.1, 0, hunting(g))
+      expect(strike(g, f, 'sweep').hits).toEqual([])
+    }
+  })
+  it('上の階から振り回しても、下の階の主人公には当たらない', () => {
+    const g = arena()
+    raise(g, floor(1.4, 0, 3, 1))
+    const f = put(g, 'armored', 1.4, 0, { ...hunting(g), z: 3 })
+    expect(f.z).toBe(3)
+    expect(strike(g, f, foeOf('armored').blows[0]!.name).hits).toEqual([])
+  })
+  it('予備動作の終わりに横へ避けると、突きは外れる', () => {
+    expect(hit(false)).toBe(true)
+    expect(hit(true)).toBe(false)
+  })
+  it('盾を向けて構えると傷が浅くなり、息と盾が減る。背中からは防げない', () => {
+    const open = blow(false),
+      shut = blow(true)
+    expect(open.harm).toBeGreaterThan(5)
+    expect(shut.harm).toBeLessThan(open.harm * 0.3)
+    expect(shut.breath).toBeGreaterThan(5)
+    expect(shut.wear).toBeGreaterThan(0)
+    expect(blow(true, Math.PI).harm).toBeGreaterThan(open.harm * 0.8)
+  })
+  it('盾を向けていれば掴まれず、死者の方がよろめく', () => {
+    const g = arena()
+    g.state.hero.left = { id: 'shield', n: 1, wear: 1 }
+    const f = put(g, 'walker', 0.8, 0, hunting(g))
+    start(g, f, foeOf('walker').blows[0]!)
+    run(g, 24, { guard: true, aimed: true, aim: 0 }, () => f.stagger > 0)
+    expect(g.state.hero.held).toBeUndefined()
+    expect(f.stagger).toBeGreaterThan(0)
+  })
+  it('掴まれても、押し続ければ死ぬ前に振りほどける', () => {
+    for (const cls of ['knight', 'headsman', 'hunter', 'robber'] as const) {
+      const g = arena({ cls }),
+        { hero } = g.state
+      put(g, 'walker', 0.8, 0, hunting(g))
+      run(g, 200, {}, () => !!hero.held)
+      expect(hero.held, cls).toBeDefined()
+      run(
+        g,
+        150,
+        (t) => ({ shove: t % 6 === 0 }),
+        () => !hero.held,
+      )
+      expect(hero.held, cls).toBeUndefined()
+      expect(hero.dead, cls).toBeUndefined()
+    }
+  })
+  it('押し返すと、死者は離れてよろめき、掴みかける動きが止まる', () => {
+    const g = arena(),
+      f = put(g, 'walker', 0.9, 0, { ...hunting(g), form: { fixed: 1 } })
+    f.poise = foeOf('walker').poise * 0.5
+    f.act = { name: 'grab', t: 0, beat: [60, 4, 20], struck: [], aim: Math.PI }
+    run(g, 12, (t) => ({ shove: t === 0, aimed: true, aim: 0 }))
+    expect(f.act).toBeUndefined()
+    expect(f.stagger).toBeGreaterThan(0)
+    expect(f.x - g.state.hero.x).toBeGreaterThan(1.1)
+  })
+  it('刃が届く時に敵の攻撃も当たっていれば、倒した敵の攻撃は消えず、相打ちになる', () => {
+    const b = foeOf('armored').blows[0]!
+    const duel = (hp: number, lead: number) => {
+      const g = arena()
+      g.state.hero.right = { id: 'sword', n: 1, wear: 1 }
+      const f = put(g, 'armored', 1.4, 0, { ...hunting(g), hp })
+      start(g, f, b)
+      f.act!.t = b.beat[0] - lead
+      run(g, lead, (t) => ({ heavy: t === 0, aimed: true, aim: 0 }))
+      return { hurt: wounded(g), dead: f.dead === g.tick }
+    }
+    // 倒れない相手で、刃と敵の攻撃が同じ tick に当たるように合わせておく。
+    const lead = [...Array(30).keys()].find((n) => n > 5 && duel(1, n).dead)!
+    expect(duel(1e5, lead).hurt).toBe(true)
+    expect(duel(1, lead).hurt).toBe(true)
+  })
+  it.each(['armored', 'ghoul'])(
+    '鉤で引き寄せてよろめかせた%sは、予備動作をやり直すまで当ててこない',
+    (kind) => {
+      const g = arena({ cls: 'robber' }),
+        b = foeOf(kind).blows.at(-1)!,
+        f = put(g, kind, 2, 0, hunting(g))
+      start(g, f, b)
+      f.act!.t = b.beat[0] - 13
+      run(
+        g,
+        60,
+        (t) => (t ? {} : { commands: [{ do: 'cast' }], aimed: true, aim: 0 }),
+        () => f.stagger === 1,
+      )
+      expect(f.stagger, '鉤でよろめいている').toBe(1)
+      const from = g.tick
+      run(g, 90, {}, () => wounded(g))
+      expect(g.tick - from).toBeGreaterThanOrEqual(8)
+    },
+  )
+  it('3体に囲まれた時、4体目は同時に掴みかからない', () => {
+    const g = arena()
+    const list = [0, 1, 2, 3, 4, 5].map((i) =>
+      put(g, 'armored', 1.5 * Math.cos(i), 1.5 * Math.sin(i), hunting(g)),
+    )
+    let most = 0
+    run(g, 300, {}, () => {
+      const n = list.filter((f) => f.act && f.act.t < f.act.beat[0] + f.act.beat[1]).length
+      most = Math.max(most, n)
+      return false
+    })
+    expect(most).toBeGreaterThan(0)
+    expect(most).toBeLessThanOrEqual(3)
+  })
+  it('トロールの一撃は、間にいる死者も巻き込む', () => {
+    const g = arena(),
+      f = put(g, 'troll', 2.4, 0, hunting(g)),
+      o = put(g, 'walker', 1, 0.4, dummy())
+    strike(g, f, 'sweep')
+    expect(o.hp).toBeLessThan(foeOf('walker').hp)
+  })
+  it('鎧の死者が並んで塞ぐ通路は、歩いて通り抜けられない', () => {
+    const g = arena({
+      lay: (s) => {
+        s.wall(wall(3, 1.1, 3, 0.1))
+        s.wall(wall(3, -1.1, 3, 0.1))
+      },
+    })
+    for (const y of [-0.55, 0, 0.55])
+      put(g, 'armored', 3, y, { ...dummy(), band: 'line', guard: true, cool: resting('armored') })
+    run(g, 120, { mx: 1, my: 0 })
+    expect(g.state.hero.x).toBeLessThan(mid.x + 3)
+  })
+})
+
+// 主人公から見えない後ろに置き、最初の傷より前の音を調べる。
+const audible = (g: Game, c: Cue) => {
+  const d = Math.hypot(c.x - g.state.hero.x, c.y - g.state.hero.y)
+  return d > 0.35 && d < c.loud
+}
+
+describe('攻撃の前触れ', () => {
+  it.each(fighters)('%sは、後ろから襲う前に、方向の分かる音を出す', (kind) => {
+    for (const time of [36, 47]) {
+      const g = arena({ time }),
+        { hero } = g.state
+      if (kind === 'rat') hero.hp = 30
+      const { hp } = hero,
+        aloft = kind === 'harpy' ? 3 : kind === 'wyvern' ? 12 : undefined
+      const f = put(g, kind, -7, 0, {
+        ...(kind === 'kelpie' || kind === 'gargoyle' || kind === 'hand' ? {} : hunting(g)),
+        ...(aloft ? { aloft } : {}),
+      })
+      if (kind === 'kelpie' || kind === 'gargoyle') Object.assign(f, { x: hero.x - 1.4 })
+      const log = run(g, 1500, {}, () => hero.hp < hp || !!hero.held)
+      if (hero.hp === hp && !hero.held) continue
+      // 傷ついたその時の音では、避けようがない。6分の1秒より前を数える。
+      const warned = log.cues.filter((c) => c.t <= g.tick - 5 && c.t > g.tick - 90 && audible(g, c))
+      expect(warned.length, `${time}時`).toBeGreaterThan(0)
+    }
+  })
+  it('首を失った死者が闇雲に振る腕も、振る前に音がする', () => {
+    const g = arena(),
+      { hero } = g.state,
+      f = put(g, 'headless', -0.9, 0, { ...hunting(g), form: { thrown: 1 } })
+    const log = run(g, 900, {}, () => hero.hp < 100)
+    expect(hero.hp, '腕が当たっている').toBeLessThan(100)
+    const own = log.cues.filter((c) => c.who === f.kind && c.t <= g.tick - 5 && c.t > g.tick - 60)
+    expect(own.map((c) => c.name)).not.toEqual([])
+  })
+  it('軒の上の石像が落ちてくる前に、石の割れる音がする', () => {
+    const g = arena()
+    raise(g, floor(-1.4, 0, 3.4, 0.7))
+    put(g, 'gargoyle', -1.4, 0, { z: 3.4, form: { stone: 1 } })
+    const log = run(g, 200, {}, () => g.state.hero.hp < 100)
+    expect(g.state.hero.hp).toBeLessThan(100)
+    expect(log.cues.some((c) => c.name === 'crack' && c.t < g.tick - 8)).toBe(true)
+  })
+})

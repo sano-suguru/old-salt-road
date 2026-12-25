@@ -1,371 +1,282 @@
-import { generatorVersion } from '../src/world/version'
-import { stack } from '../src/game/catalog'
-import { registerQuick, quickItem, useQuick } from '../src/game/items'
-import { valley518 } from './sharedValley'
-import { test, expect } from 'vitest'
-import { savedVillage } from './saveFixture'
-import { parse, save } from '../src/save/store'
-import type { Game } from '../src/game/model'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { isRecord } from '../src/core/keys.ts'
+import { Broken, check, Old } from '../src/save/check.ts'
+import { pack, Shelf, slots, unpack } from '../src/save/shelf.ts'
+import { Game } from '../src/sim/game.ts'
+import { die, wound } from '../src/sim/hurt.ts'
+import type { State } from '../src/sim/state.ts'
+import { apply, begin } from '../src/sim/step.ts'
+import { FakeDb } from './fake-db.ts'
+import { arena, calm, carry, copy, go, hunting, plain, put, run } from './sim-arena.ts'
 
-test('戦闘中の残り時間と命中済みの相手、棚から移した一つのパンが復元される', () => {
-  const g = savedVillage()
-  g.player.combat = { swing: { id: 'sword', elapsed: 9, duration: 21, hits: ['dead'] } }
-  g.player.items.push(g.props[0]!.items.pop()!)
-  expect(parse(JSON.stringify(g))).toEqual(g)
+// 記録の読み書き。壊れた記録で世界を失わず、別の世界を巻き込まない事を確かめる。
+const played = (cls: Parameters<typeof arena>[0] = {}) => {
+  const g = arena(cls)
+  put(g, 'walker', 8, 0, hunting(g))
+  wound(g, 'cut', 'arm', 0.3)
+  run(g, 90, go(0.5))
+  return g
+}
+const from = (s: State) => {
+  const g = new Game(s, plain())
+  begin(g, false)
+  return g
+}
+let db: FakeDb, shelf: Shelf
+beforeEach(() => {
+  db = new FakeDb().install()
+  shelf = new Shelf()
 })
+const spoil = (key: string) => {
+  const row = db.rows.get(key)!
+  db.rows.set(key, { ...row, text: row.text.slice(0, -40) })
+}
 
-test.each([
-  ['首のない軍馬', 10],
-  ['食屍鬼', 4],
-  ['ワイバーン', 14],
-  ['ガーゴイル', 8],
-] as const)('%sの残り距離は初版の記録でも零から上限まで。後退や超過を拒む', (name, limit) => {
-  const g = savedVillage()
-  const a = g.actors[0]!
-  a.name = name
-  a.hp = 60
-  // 飛行経路を保存する前の版は、降下中にも残り距離だけがある。
-  for (const dash of [0, 7 / 30, limit, -2, limit + 0.001]) {
-    a.combat = { dash }
-    const read = () => parse(JSON.stringify(g))
-    if (dash >= 0 && dash <= limit) expect(read().actors[0]).toEqual(a)
-    else expect(read).toThrow('戦闘記録')
-  }
-})
-
-test('突進のない生物や主人公に突進距離を付けず、未知の予備動作も受け付けない', () => {
-  const g = savedVillage()
-  const a = g.actors[0]!
-  a.name = '黒騎士'
-  a.hp = 115
-  const read = () => parse(JSON.stringify(g))
-  a.combat = { dash: 0.3 }
-  expect(read).toThrow('戦闘記録')
-  delete a.combat
-  g.player.combat = { dash: 1 }
-  expect(read).toThrow('戦闘記録')
-  delete g.player.combat
-  Object.assign(a, { combat: { special: 'fly' } })
-  expect(read).toThrow('戦闘記録')
-})
-
-test('照準と視線判定に使う tick 数を整数に制限し、死亡時刻は小数のまま保持する', () => {
-  const g = savedVillage()
-  const a = g.actors[0]!
-  a.combat = { death: g.time - 0.25 }
-  g.player.combat = { aim: 0, exposed: 1, hidden: 0, pullUntil: 60 }
-  const read = () => parse(JSON.stringify(g))
-  expect(read()).toEqual(g)
-  a.combat.death = -1
-  expect(read).toThrow('戦闘記録')
-  delete a.combat
-  for (const key of ['aim', 'exposed', 'hidden', 'pullUntil', 'runUntil', 'gazeUntil'] as const) {
-    for (const n of [-1, 0.5, Number.MAX_SAFE_INTEGER + 1]) {
-      g.player.combat = { [key]: n }
-      expect(read, key).toThrow('戦闘記録')
-    }
-  }
-})
-
-test('武器の有効時間の逆転と三件目の命中を拒み、長柄で壁を打った二件を保つ', () => {
-  const g = savedVillage()
-  const swing = { id: 'poleaxe', elapsed: 2, duration: 2, hits: ['wall', 'wall'] }
-  const read = () => parse(JSON.stringify(g))
-  g.player.combat = { swing }
-  expect(read()).toEqual(g)
-  for (const bad of [{ duration: 0, elapsed: 0 }, { elapsed: 3 }, { hits: ['a', 'b', 'c'] }]) {
-    g.player.combat = { swing: { ...swing, ...bad } }
-    expect(read).toThrow('戦闘記録')
-  }
-})
-
-const cases: [string, (g: Game) => void][] = [
-  [
-    '再出発より前か判別できない音',
-    (g) => {
-      const noise = { ...g.spawn, tick: 0, name: '小鐘', radius: 32 }
-      Object.assign(noise, { prior: 1 })
-      g.noises.push(noise)
-    },
-  ],
-  [
-    '近接武器の飛翔',
-    (g) => {
-      g.shots.push({ ...g.spawn, item: 'sword', dx: 1, dy: 0, range: 1 })
-    },
-  ],
-  [
-    '異常な弾速',
-    (g) => {
-      g.shots.push({ ...g.spawn, item: 'bow', dx: 2, dy: 0, range: 1 })
-    },
-  ],
-  [
-    '投槍の本体がない',
-    (g) => {
-      g.shots.push({ ...g.spawn, item: 'javelin', dx: 1, dy: 0, range: 1 })
-    },
-  ],
-  [
-    '荷車の積み過ぎ',
-    (g) => {
-      const box = g.props[0]!
-      box.kind = 'cart'
-      box.items = Array.from({ length: 17 }, (_, n) => ({
-        id: 'extra-' + n,
-        item: 'apple',
-        wear: -1,
-        count: 1,
-      }))
-    },
-  ],
-  [
-    '新しい保存版',
-    (g) => {
-      g.schemaVersion++
-    },
-  ],
-  [
-    '未対応の生成版',
-    (g) => {
-      g.generatorVersion = generatorVersion - 1
-    },
-  ],
-  [
-    '範囲外のシード',
-    (g) => {
-      g.seed = -1
-    },
-  ],
-  [
-    '未定義の階',
-    (g) => {
-      g.player.floor = 2
-    },
-  ],
-  [
-    '地図の外',
-    (g) => {
-      g.player.x = 3072
-    },
-  ],
-  [
-    '荷台が消えた',
-    (g) => {
-      g.player.ride = 'cart'
-    },
-  ],
-  [
-    '所有先の重複',
-    (g) => {
-      g.player.items.push(g.props[0]!.items[0]!)
-    },
-  ],
-  [
-    '不正な装備欄',
-    (g) => {
-      g.props[0]!.items[0]!.slot = 'hand'
-    },
-  ],
-  [
-    '束の上限超え',
-    (g) => {
-      g.props[0]!.items[0]!.count = 8
-    },
-  ],
-  [
-    '期限の欠損',
-    (g) => {
-      delete g.props[0]!.items[0]!.expires
-    },
-  ],
-  [
-    '通番の衝突',
-    (g) => {
-      g.props[0]!.id = 'new-1'
-    },
-  ],
-  [
-    '表示名にタグ',
-    (g) => {
-      g.props[0]!.name = '<b>'
-    },
-  ],
-  [
-    '欠損した記録',
-    (g) => {
-      g.actors[0]!.angle = NaN
-    },
-  ],
-]
-test.each(cases)('%s を取り込まない', (_, mutate) => {
-  const g = savedVillage()
-  mutate(g)
-  expect(() => parse(JSON.stringify(g))).toThrow()
-})
-test('既に見た塔や橋の記録は旧版で省略でき、文字列以外は取り込まない', () => {
-  const g = savedVillage()
-  const discoveries = ['D-bridge', 'B-tower']
-  expect(parse(JSON.stringify({ ...g, discoveries })).discoveries).toEqual(discoveries)
-  expect(() => parse(JSON.stringify({ ...g, discoveries: [{}] }))).toThrow('記録')
-})
-test('欠損した版番号は将来の版と区別する', () => {
-  expect(() => parse('{}')).toThrow('版番号')
-  expect(() => parse('{"schemaVersion":2}')).toThrow('同じ版')
-})
-test('範囲外の保存枠はストレージを開く前に拒否する', async () => {
-  await expect(save(4, savedVillage())).rejects.toThrow('保存枠')
-})
-
-test('アルブルック村で生成した地図を世界ごと取り込む', () => {
-  const g = { ...savedVillage(), ...valley518(), generatorVersion }
-  const source = JSON.stringify(g)
-  expect(JSON.stringify(parse(source)) === source).toBe(true)
-})
-
-test('四つの登録欄と三つの村案のいずれかを要する', () => {
-  const g = savedVillage()
-  const empty = parse(JSON.stringify({ ...g, quick: ['', '', '', ''] }))
-  registerQuick(empty, 4, 'start-flask')
-  expect(empty.quick).toEqual(['', '', '', ''])
-  registerQuick(empty, 3, 'start-flask')
-  expect(parse(JSON.stringify(empty))).toMatchObject({
-    quick: ['', '', '', 'flask'],
-    quickRefs: [null, null, null, 'start-flask'],
+describe('世界の保存', () => {
+  it('書いた世界を、同じ形で読み戻せる', async () => {
+    const { state } = played()
+    await shelf.write(1, 'now', state)
+    const got = await shelf.read(1, 'now')
+    expect(got.state).toEqual(JSON.parse(JSON.stringify(state)))
+    expect(got.older).toBe(false)
   })
-  expect(() => parse(JSON.stringify({ ...g, template: undefined }))).toThrow('村の地形')
-  for (const template of [0, 1, 2]) {
-    const world = { ...g, template }
-    expect(parse(JSON.stringify(world))).toEqual(world)
-    for (const quick of [undefined, null, [], g.quick.slice(1), [...g.quick, 'torch']])
-      expect(() => parse(JSON.stringify({ ...world, quick }))).toThrow('ショートカット')
-  }
-})
-
-test('村案の範囲外と端数、数字キーや持ち物画面で読めない品目を拒む', () => {
-  const g = savedVillage()
-  for (const template of [-1, 0.5, 3, null, '1'])
-    expect(() => parse(JSON.stringify({ ...g, template }))).toThrow('村の地形')
-  for (const item of ['bad', '__proto__', 'constructor', 'water', 3, null, ['clean']]) {
-    const quick = ['flask', 'bread', item, 'bandage']
-    expect(() => parse(JSON.stringify({ ...g, quick }))).toThrow('ショートカット')
-  }
-})
-
-test('素材、空欄、手放した装備を保ち、食品や空欄に現物を指定しない', () => {
-  const g = savedVillage()
-  g.quick = ['nail', '', 'sword', 'bread']
-  expect(parse(JSON.stringify(g))).toEqual(g)
-  registerQuick(g, 2, 'start-sword')
-  const sword = g.player.items.find((s) => s.id === 'start-sword')!
-  sword.id = 'replacement'
-  const copy = parse(JSON.stringify(g))
-  expect(copy).toEqual(g)
-  expect(quickItem(copy, 2)).toBeUndefined()
-  useQuick(copy, 2)
-  expect(copy.notice).toBe('選んだ片手剣を持っていない')
-  useQuick(copy, 1)
-  expect(copy.notice).toBe('選んだ片手剣を持っていない')
-  registerQuick(copy, 1, 'replacement')
-  expect(quickItem(parse(JSON.stringify(copy)), 1)?.id).toBe('replacement')
-  for (const index of [0, 1, 3]) {
-    const quickRefs = [...g.quickRefs!]
-    quickRefs[index] = 'start-bread'
-    expect(() => parse(JSON.stringify({ ...g, quickRefs }))).toThrow('ショートカットの参照')
-  }
-})
-
-test('同じ一本の二重登録と棚への移動を保ち、異なる品目や設備、未発行の通番を拒む', () => {
-  const g = savedVillage()
-  const bag = g.player.items.find((s) => s.item === 'flask')!
-  registerQuick(g, 0, bag.id)
-  registerQuick(g, 1, bag.id)
-  g.props[0]!.items.push(bag)
-  g.player.items.splice(g.player.items.indexOf(bag), 1)
-  expect(parse(JSON.stringify(g))).toEqual(g)
-  for (const id of ['start-sword', 'loaf', 'shelf', 'player', 'new-1', '']) {
-    const quickRefs = [id, bag.id, null, null]
-    expect(() => parse(JSON.stringify({ ...g, quickRefs }))).toThrow('ショートカットの参照')
-  }
-  const quick = ['sword', 'flask', '', '']
-  const quickRefs = ['lost', 'lost', null, null]
-  expect(() => parse(JSON.stringify({ ...g, quick, quickRefs }))).toThrow('ショートカットの参照')
-})
-
-test('施錠した戸は鍵を持ち出しても復元でき、同じIDの別の品では代用できない', () => {
-  const g = savedVillage()
-  const shelf = g.props[0]!
-  g.props.push({
-    ...shelf,
-    id: 'store',
-    name: '予備庫',
-    kind: 'door',
-    keyId: 'store-key',
-    items: [],
+  it('三つの世界は、互いに影響しない', async () => {
+    await shelf.write(1, 'now', played({ cls: 'knight' }).state)
+    await shelf.write(2, 'now', played({ cls: 'hunter' }).state)
+    await shelf.write(3, 'now', played({ cls: 'robber' }).state)
+    await shelf.write(2, 'mark', played({ cls: 'headsman' }).state)
+    await shelf.remove(1)
+    await shelf.write(3, 'now', played({ cls: 'headsman' }).state)
+    await expect(shelf.read(1, 'now')).rejects.toThrow()
+    expect((await shelf.read(2, 'now')).state.hero.cls).toBe('hunter')
+    expect((await shelf.read(2, 'mark')).state.hero.cls).toBe('headsman')
+    const shown = await shelf.list()
+    expect(shown).toHaveLength(slots)
+    expect(shown.map((s) => s.now?.cls)).toEqual([undefined, 'hunter', 'headsman'])
   })
-  const key = stack('store-key', 'key')
-  shelf.items.push(key)
-  expect(parse(JSON.stringify(g))).toEqual(g)
-  g.player.items.push(shelf.items.pop()!)
-  expect(parse(JSON.stringify(g))).toEqual(g)
-  key.item = 'apple'
-  expect(() => parse(JSON.stringify(g))).toThrow('施錠')
+  it('消した世界は、一つ前の記録も残らない', async () => {
+    const { state } = played()
+    await shelf.write(1, 'now', state)
+    await shelf.write(1, 'now', state)
+    await shelf.write(1, 'mark', state)
+    await shelf.write(1, 'mark', state)
+    await shelf.remove(1)
+    expect([...db.rows.keys()]).toEqual([])
+  })
+  it('最後の記録が壊れていれば、一つ前の記録で続けられ、その事が分かる', async () => {
+    const g = played()
+    await shelf.write(1, 'now', g.state)
+    const { tick } = g.state
+    run(g, 100)
+    await shelf.write(1, 'now', g.state)
+    spoil('1/now')
+    const got = await shelf.read(1, 'now')
+    expect(got.older).toBe(true)
+    expect(got.state.tick).toBe(tick)
+    // 一覧からも、続きとして選べる。
+    expect((await shelf.list())[0]!.now).toBeDefined()
+  })
+  it('壊れた記録の上に書いても、無事な一つ前の記録は消えない', async () => {
+    const g = played()
+    await shelf.write(1, 'now', g.state)
+    run(g, 10)
+    await shelf.write(1, 'now', g.state)
+    const { tick } = (await shelf.read(1, 'now')).state
+    spoil('1/now')
+    run(g, 10)
+    await shelf.write(1, 'now', g.state)
+    spoil('1/now')
+    expect((await shelf.read(1, 'now')).state.tick).toBeLessThan(tick)
+  })
+  it('両方とも壊れていれば、理由を付けて断る', async () => {
+    const g = played()
+    await shelf.write(1, 'now', g.state)
+    await shelf.write(1, 'now', g.state)
+    spoil('1/now')
+    spoil('1/now/old')
+    await expect(shelf.read(1, 'now')).rejects.toBeInstanceOf(Broken)
+  })
+  it('書き込みに失敗したら知らせ、前の記録はそのまま残る', async () => {
+    const g = played()
+    await shelf.write(1, 'now', g.state)
+    const { tick } = g.state
+    run(g, 60)
+    db.full = true
+    await expect(shelf.write(1, 'now', g.state)).rejects.toThrow()
+    db.full = false
+    expect((await shelf.read(1, 'now')).state.tick).toBe(tick)
+    // 場所が空けば、もう一度書ける。
+    await shelf.write(1, 'now', g.state)
+    expect((await shelf.read(1, 'now')).state.tick).toBe(g.state.tick)
+  })
+  it('保存先を開けない時は断り、開けるようになれば使える', async () => {
+    const g = played()
+    db.shut = true
+    await expect(shelf.write(1, 'now', g.state)).rejects.toThrow()
+    db.shut = false
+    await shelf.write(1, 'now', g.state)
+    expect((await shelf.read(1, 'now')).state.tick).toBe(g.state.tick)
+  })
+  it('書き留めた記録は、続きの保存では変わらず、続きへ戻せる', async () => {
+    const g = played()
+    await shelf.write(1, 'mark', g.state)
+    const { tick } = g.state
+    run(g, 30)
+    await shelf.write(1, 'now', g.state)
+    run(g, 30)
+    await shelf.write(1, 'now', g.state)
+    expect((await shelf.read(1, 'mark')).state.tick).toBe(tick)
+    await shelf.copy(1, 'mark', 'now')
+    expect((await shelf.read(1, 'now')).state.tick).toBe(tick)
+  })
+  it('別の版の記録は、壊れた記録とは別の理由で断り、一つ前の記録で上書きしない', async () => {
+    const g = played()
+    await shelf.write(1, 'now', g.state)
+    await shelf.write(1, 'now', { ...copy(g.state), edition: 999 })
+    await expect(shelf.read(1, 'now')).rejects.toBeInstanceOf(Old)
+    expect((await shelf.list())[0]!.why).toBeTruthy()
+  })
+  it('ファイルへ書き出した世界を、読み込める。途中で切れたファイルや、ほかのファイルは断る', () => {
+    const { state } = played(),
+      file = pack(state)
+    expect(unpack(file)).toEqual(JSON.parse(JSON.stringify(state)))
+    for (const bad of [
+      '',
+      '{}',
+      'null',
+      '[1]',
+      'abc',
+      file.slice(0, -30),
+      file.replace('\\"n\\":1', '\\"n\\":9'),
+    ])
+      expect(() => unpack(bad), bad.slice(0, 20)).toThrow(Broken)
+    expect(() => unpack(file.replace('"herzgrab":1', '"herzgrab":2'))).toThrow(Old)
+  })
 })
 
-test('6時間までの休息を1 tick単位で再開でき、端数と上限超過は読み込まない', () => {
-  const g = savedVillage()
-  for (const remaining of [0, 1, 26999, 27000]) {
-    g.player.rest = remaining
-    expect(parse(JSON.stringify(g)).player.rest).toBe(remaining)
+const base = () => part(JSON.parse(JSON.stringify(played().state)))
+const part = (v: unknown): Record<string, unknown> => {
+  if (isRecord(v)) return v
+  // 敵の一覧は、番号を鍵として辿る。
+  if (Array.isArray(v)) return Object.fromEntries(v.map((o, i) => [String(i), o]))
+  throw Error('辿れない項目')
+}
+const follow = (s: Record<string, unknown>, path: readonly string[]) =>
+  path.reduce((o, k) => part(o[k]), s)
+const without = (path: readonly string[]) => {
+  const s = base()
+  delete follow(s, path.slice(0, -1))[path.at(-1)!]
+  return s
+}
+
+// 項目が1つ欠けた記録は、読み込みを断るか、欠けたままでも遊べるかのどちらかになる。
+const stops = (s: unknown) => {
+  let state: State
+  try {
+    state = check(s)
+  } catch (e) {
+    expect(e).toBeInstanceOf(Broken)
+    return false
   }
-  for (const remaining of [-1, 0.5, 27001]) {
-    g.player.rest = remaining
-    expect(() => parse(JSON.stringify(g))).toThrow('体調')
+  try {
+    run(from(state), 40, go(0))
+    return false
+  } catch {
+    return true
   }
+}
+
+describe('壊れた記録', () => {
+  it.each([
+    ['世界', []],
+    ['主人公', ['hero']],
+    ['敵', ['foes', '0']],
+    ['夜', ['night']],
+    ['天気', ['weather']],
+    ['鼓動', ['beat']],
+    ['住民', ['folk', 'liese']],
+  ])('%sの項目が欠けた記録で始めて、途中で止まる事はない', (_, path) => {
+    expect(Object.keys(follow(base(), path)).filter((k) => stops(without([...path, k])))).toEqual(
+      [],
+    )
+  })
+  it.each([
+    ['数でない体力', { hp: null }],
+    ['世界の外の座標', { x: 1e9 }],
+    ['知らない品物', { bag: [{ id: 'なし', n: 1 }] }],
+    ['端数の品物', { bag: [{ id: 'bread', n: 0.5 }] }],
+    ['無い荷車', { cart: 'v99' }],
+    ['知らないクラス', { cls: 'wizard' }],
+  ])('%sを持つ記録は断る', (_, set) => {
+    const s = base()
+    Object.assign(part(s['hero']), set)
+    expect(() => check(s)).toThrow(Broken)
+  })
 })
 
-test('移動や作業を妨げる残り時間に負数や端数を取り込まない', () => {
-  for (const key of ['snare', 'stun', 'hit', 'windup', 'cooldown'] as const) {
-    const g = savedVillage()
-    g.player[key] = 1
-    expect(parse(JSON.stringify(g)).player[key]).toBe(1)
-    for (const invalid of [-1, 0.5]) {
-      g.player[key] = invalid
-      expect(() => parse(JSON.stringify(g)), key).toThrow()
+const count = (v: Game) =>
+  [...v.state.hero.bag, ...v.state.vehicles.flatMap((o) => o.load)].reduce(
+    (n, s) => n + (s.id === 'wood' ? s.n : 0),
+    0,
+  )
+
+// 遊んで着く状態は、必ず読み込める。
+const saved = (g: Game) => check(JSON.parse(JSON.stringify(g.state)))
+
+describe('遊べる状態の保存', () => {
+  it('倒れた直後の世界も保存でき、読み込んでも倒れたままでいる', () => {
+    const g = played()
+    die(g, { by: 'walker' })
+    run(g, 10)
+    expect(from(saved(g)).state.hero.dead).toBeDefined()
+  })
+  it('深手の時に傷んだ物を食べても、その世界を読み込める', () => {
+    for (let seed = 0; seed < 12; seed++) {
+      const g = arena()
+      g.state.seed = seed
+      calm(g)
+      Object.assign(g.state.hero, { hp: 3, food: 40 })
+      carry(g, 'meatRaw')
+      g.state.time += 400
+      // 持ち物の画面を開いて止めたまま食べ、そこで保存する。
+      apply(g, { do: 'consume', index: 0 })
+      expect(() => saved(g), `種${seed}`).not.toThrow()
     }
-  }
-})
-
-test('木箱は12枠まで読み込み、遺された荷に木箱の上限を課さない', () => {
-  const g = savedVillage()
-  const box = g.props[0]!
-  box.kind = 'crate'
-  box.items = Array.from({ length: 12 }, (_, i) => stack('tool-' + i, 'mallet'))
-  expect(parse(JSON.stringify(g)).props[0]!.items).toHaveLength(12)
-  box.items.push(stack('extra', 'mallet'))
-  expect(() => parse(JSON.stringify(g))).toThrow('木箱')
-  box.kind = 'bag'
-  box.name = '遺された荷'
-  expect(parse(JSON.stringify(g)).props[0]!.items).toHaveLength(13)
-})
-
-test('別階でも捜索・凝視・食事が終わるよう残りtickの負数と端数を拒む', () => {
-  for (const [name, key] of [
-    ['歩く死者', 'search'],
-    ['バジリスク', 'stare'],
-    ['トロール', 'feast'],
-  ] as const) {
-    const g = savedVillage()
-    g.player.floor = -1
-    const a = g.actors[0]!
-    a.name = name
-    a.hp = 60
-    for (const n of [0, 1, -1, 0.5, Number.MAX_SAFE_INTEGER + 1]) {
-      if (key === 'search') a.search = n
-      else a.combat = { [key]: n }
-      const read = () => parse(JSON.stringify(g))
-      if (n === 0 || n === 1) expect(read().actors[0]).toEqual(a)
-      else expect(read, key).toThrow(key === 'search' ? '生物' : '戦闘記録')
-    }
-  }
+  })
+  it('画面を開いて止めている間の操作は、時間を進めない', () => {
+    const g = played(),
+      old = [g.state.tick, g.state.time]
+    apply(g, { do: 'swap' })
+    apply(g, { do: 'light' })
+    expect([g.state.tick, g.state.time]).toEqual(old)
+  })
+  it('船や荷車の荷は、保存して読み込むと二つに増えない', () => {
+    const g = arena()
+    carry(g, 'wood*4')
+    g.state.vehicles.push({
+      id: 'cart1',
+      kind: 'cart',
+      layer: 0,
+      x: g.state.hero.x + 1.2,
+      y: g.state.hero.y,
+      z: 0,
+      turn: 0,
+      load: [],
+      hp: 100,
+      v: 0,
+    })
+    apply(g, { do: 'use', act: 'cargo', target: 'cart1' })
+    apply(g, { do: 'put', store: 'v/cart1', index: 0, n: 3 })
+    expect(count(g)).toBe(4)
+    const next = from(saved(g))
+    apply(next, { do: 'use', act: 'cargo', target: 'cart1' })
+    expect(count(next)).toBe(4)
+    apply(next, { do: 'take', store: 'v/cart1', index: 0, n: 3 })
+    expect(count(next)).toBe(4)
+    // 荷車を離れてからもう一度開いても、取り出した物は戻らない。
+    const last = from(saved(next))
+    apply(last, { do: 'use', act: 'cargo', target: 'cart1' })
+    expect(last.state.vehicles[0]!.load).toEqual([])
+    expect(count(last)).toBe(4)
+  })
 })

@@ -1,0 +1,176 @@
+import { isRecord } from '../core/keys.ts'
+
+const W = 640,
+  H = 360
+// tools/vista.ts が描いた絵に、動く光を重ねて見せる。
+class Picture {
+  readonly canvas = document.createElement('canvas')
+  protected pen: CanvasRenderingContext2D
+  constructor() {
+    this.canvas.width = W
+    this.canvas.height = H
+    this.pen = this.canvas.getContext('2d', { willReadFrequently: true })!
+  }
+}
+const fetchPicture = async (url: string) => createImageBitmap(await (await fetch(url)).blob())
+// タイトルの夜景。鼓動に合わせて地面の下を走る光と、都の灯りを重ねる。
+export class Vista extends Picture {
+  private image: ImageData
+  private base: Uint8ClampedArray | undefined
+  private spots = new Uint8Array(0)
+  private counts = [0, 0]
+  constructor() {
+    super()
+    this.image = this.pen.createImageData(W, H)
+  }
+  async load(base: string) {
+    const [picture, data] = await Promise.all([
+      fetchPicture(`${base}packs/vista.png`),
+      fetch(`${base}packs/vista.bin`).then((r) => r.arrayBuffer()),
+    ])
+    this.pen.drawImage(picture, 0, 0)
+    this.base = this.pen.getImageData(0, 0, W, H).data
+    const v = new DataView(data)
+    this.counts = [v.getUint32(0, true), v.getUint32(4, true)]
+    this.spots = new Uint8Array(data, 8)
+  }
+  get ready() {
+    return !!this.base
+  }
+  // since は、最後の鼓動からの秒。光は心臓から外へ広がる。
+  draw(seconds: number, since: number, flash: number) {
+    if (!this.base) return
+    const { data } = this.image,
+      { spots } = this
+    data.set(this.base)
+    const wave = since * 420
+    let q = 0
+    for (let n = this.counts[0]!; n--; q += 5) {
+      const u = wave - spots[q + 3]! * 3.9,
+        lead = u > 0 ? Math.exp(-u / 330) * Math.min(1, u / 36) : 0
+      const k = (spots[q + 4]! / 200) * (0.2 + (0.4 + 0.6 * flash) * lead)
+      const i = (spots[q]! | (spots[q + 1]! << 8) | (spots[q + 2]! << 16)) * 4
+      data[i] = data[i]! + 250 * k
+      data[i + 1] = data[i + 1]! + 88 * k * k + 26 * k
+      data[i + 2] = data[i + 2]! + 26 * k * k
+    }
+    for (let n = this.counts[1]!; n--; q += 5) {
+      const kind = spots[q + 4]! >= 160,
+        k = 0.66 + 0.34 * Math.sin(seconds * 1.7 + spots[q + 3]!) * flash
+      const i = (spots[q]! | (spots[q + 1]! << 8) | (spots[q + 2]! << 16)) * 4
+      const [r, g, b] = kind ? [236, 92, 34] : [250, 184, 92]
+      data[i] = Math.max(data[i]!, r * k)
+      data[i + 1] = Math.max(data[i + 1]!, g * k)
+      data[i + 2] = Math.max(data[i + 2]!, b * k)
+      for (let y = -3; y <= 3; y++)
+        for (let x = -3; x <= 3; x++) {
+          const f = 0.12 / (1 + x * x + y * y),
+            j = i + (y * W + x) * 4
+          data[j] = data[j]! + r * f * k
+          data[j + 1] = data[j + 1]! + g * f * k * 0.8
+          data[j + 2] = data[j + 2]! + b * f * k * 0.6
+        }
+    }
+    this.pen.putImageData(this.image, 0, 0)
+  }
+}
+type Mark = { id: string; x: number; y: number; k: number }
+const isMark = (v: unknown): v is Mark =>
+  isRecord(v) && typeof v['id'] === 'string' && [v['x'], v['y'], v['k']].every(Number.isFinite)
+export type Far = {
+  // 0が夜、1が昼。
+  day: number
+  // 打ち直した楔の地域。
+  driven: readonly string[]
+  // 都の地下が開いたか。
+  open: boolean
+}
+// 村の見張り台からの眺め。抜けた楔は血の色に光り、打ち直した楔は暗く立つ。
+export class Outlook extends Picture {
+  marks: readonly Mark[] = []
+  private day: ImageBitmap | undefined
+  private night: ImageBitmap | undefined
+  async load(base: string) {
+    if (this.day) return
+    const [day, night, marks] = await Promise.all([
+      fetchPicture(`${base}packs/outlookDay.png`),
+      fetchPicture(`${base}packs/outlookNight.png`),
+      fetch(`${base}packs/outlook.json`).then((r): Promise<unknown> => r.json()),
+    ])
+    if (!Array.isArray(marks) || !marks.every(isMark)) throw Error('眺めを読めない')
+    this.day = day
+    this.night = night
+    this.marks = marks
+  }
+  // beat は鼓動の強さ（0〜1）。
+  draw(far: Far, beat: number, flash: number) {
+    const { pen, day, night } = this
+    if (!day || !night) return
+    pen.globalAlpha = 1
+    pen.drawImage(night, 0, 0)
+    pen.globalAlpha = far.day
+    pen.drawImage(day, 0, 0)
+    pen.globalAlpha = 1
+    const dim = 0.4 + 0.6 * far.day
+    for (const m of this.marks) {
+      if (m.id === 'city') {
+        if (far.open) this.glow(m.x, m.y - 6, 46, 0.5 + 0.5 * beat * flash)
+        continue
+      }
+      const done = far.driven.includes(m.id)
+      // 遠さに合わせた高さ。打ち込むと、半分まで沈む。
+      const tall = Math.round((done ? 26 : 52) * m.k ** 0.5),
+        wide = Math.max(2, Math.round(6 * m.k ** 0.5))
+      if (!done) this.glow(m.x, m.y - tall * 0.55, tall * 1.5, 0.55 + 0.45 * beat * flash)
+      for (let y = 0; y < tall; y++) {
+        const w = Math.max(1, Math.round(wide * (0.55 + 0.45 * (y / tall)))),
+          lean = Math.round((done ? 0 : 0.12) * y)
+        pen.fillStyle = `rgb(${30 + 40 * dim} ${28 + 36 * dim} ${40 + 34 * dim})`
+        pen.fillRect(m.x - (w >> 1) + lean, m.y - y, w, 1)
+        if (w > 1 && !done && (y * 7 + m.x) % 5 < 3) {
+          pen.fillStyle = `rgb(255 ${110 + 50 * beat} 48)`
+          pen.fillRect(m.x + lean, m.y - y, 1, 1)
+        }
+      }
+      // 頭の横木。
+      pen.fillStyle = `rgb(${22 + 40 * dim} ${20 + 36 * dim} ${32 + 34 * dim})`
+      pen.fillRect(m.x - wide + Math.round((done ? 0 : 0.12) * tall), m.y - tall, wide * 2, 2)
+    }
+    this.rail(dim)
+  }
+  private glow(x: number, y: number, r: number, k: number) {
+    const { pen } = this
+    const g = pen.createRadialGradient(x, y, 1, x, y, r)
+    g.addColorStop(0, `rgb(255 132 54 / ${0.62 * k})`)
+    g.addColorStop(0.3, `rgb(236 74 34 / ${0.26 * k})`)
+    g.addColorStop(1, 'rgb(190 40 26 / 0)')
+    pen.globalCompositeOperation = 'lighter'
+    pen.fillStyle = g
+    pen.fillRect(x - r, y - r, r * 2, r * 2)
+    pen.globalCompositeOperation = 'source-over'
+  }
+  // 手前の、見張り台の手すりと柱。
+  private rail(dim: number) {
+    const { pen } = this
+    const plank = (
+      x0: number,
+      x1: number,
+      top: (x: number) => number,
+      thick: number,
+      hue: number,
+    ) => {
+      for (let x = x0; x < x1; x++) {
+        const y = Math.round(top(x))
+        for (let q = 0; q < thick; q++) {
+          const grainy = ((x * 13 + q * 57 + ((x >> 4) ^ q) * 31) % 11) / 11,
+            v = (q < 2 ? 1.7 : 0.8 + 0.35 * grainy) * dim * hue
+          pen.fillStyle = `rgb(${36 * v} ${29 * v} ${27 * v})`
+          pen.fillRect(x, y + q, 1, 1)
+        }
+      }
+    }
+    for (const x of [92, 214, 338, 470, 596]) plank(x, x + 9, () => 318 + ((x * 7) % 5), 42, 0.8)
+    plank(0, W, (x) => 306 + x * 0.012 + Math.sin(x / 90) * 1.4, 14, 1)
+    plank(20, 38, () => 0, H, 1.05)
+  }
+}

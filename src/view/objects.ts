@@ -1,0 +1,180 @@
+import { clamp } from '../core/math.ts'
+import { chance } from '../art/grain.ts'
+import type { Thing } from '../render/stage.ts'
+import { itemOf } from '../sim/data/items.ts'
+import { foeOf } from '../sim/data/foes.ts'
+import { doorState, opened, swingMost } from '../sim/doors.ts'
+import type { Game } from '../sim/game.ts'
+import { plans } from '../sim/works.ts'
+import { isDead } from '../sim/data/foes.ts'
+import type { Built } from '../sim/state.ts'
+import type { Pos } from '../world/site.ts'
+
+// 戸、荷車、落とした物、作物、血の跡など、焼き付けずに毎コマ置く部品を並べる。
+export type Sees = (p: Pos) => boolean
+const far = 21
+export function objects(g: Game, out: Thing[], sees: Sees, gore: number, k: number) {
+  const { state, site, space } = g,
+    h = state.hero
+  out.length = 0
+  const close = (p: Pos, r = far) => p.layer === h.layer && Math.hypot(p.x - h.x, p.y - h.y) < r
+  for (const d of site.doors) {
+    if (!close(d) || !site.shown(d)) continue
+    const s = doorState(g, d),
+      a = opened(g, d) * swingMost
+    if (s.hp > 0) {
+      // 傷んだ戸は、叩かれるたびに揺れる。
+      const worn = 1 - s.hp / d.hard
+      const shake = state.flags[`board/${d.id}`] ? Math.sin(g.tick * 1.9) * 0.012 : 0
+      out.push({
+        part: d.part,
+        x: d.x,
+        y: d.y,
+        z: d.z,
+        turn: d.turn - a + shake,
+        roll: worn > 0.45 ? 0.03 : 0,
+        size: 1,
+      })
+    }
+    if (s.boards > 0) {
+      const c = Math.cos(d.turn),
+        q = Math.sin(d.turn)
+      for (let i = 0; i < s.boards; i++) {
+        const lift = d.h * (0.2 + (0.72 * i) / 4)
+        out.push({
+          part: 'plank',
+          x: d.x + (c * d.w) / 2 + q * 0.1,
+          y: d.y + (q * d.w) / 2 - c * 0.1,
+          z: d.z + lift,
+          turn: d.turn,
+          tilt: (chance(i, Math.round(d.x * 7), 2) - 0.5) * 0.24,
+        })
+      }
+    }
+  }
+  for (const d of state.drops) {
+    if (!close(d) || !sees(d)) continue
+    const def = itemOf(d.stack.id)
+    out.push({
+      part: def.part,
+      x: d.x,
+      y: d.y,
+      z: d.z,
+      turn: chance(d.id, 3, 1) * 6.28,
+      lit: !!d.lit,
+    })
+  }
+  for (const v of state.vehicles)
+    if (close(v, 26))
+      out.push({
+        part: v.kind === 'cart' ? 'handcart' : 'boat',
+        x: v.x,
+        y: v.y,
+        z: v.z + (v.kind === 'boat' ? Math.sin((g.tick + k) * 0.05) * 0.025 : 0),
+        turn: v.turn,
+        roll: v.kind === 'boat' ? Math.sin((g.tick + k) * 0.037) * 0.03 : 0,
+      })
+  for (const b of state.built)
+    if (close(b)) builtThings(b, out, (state.fires[`b${b.id}`] ?? 0) > state.time)
+  for (const s of state.snares) {
+    if (!close(s, 16)) continue
+    out.push({ part: 'snare', x: s.x, y: s.y, z: s.z, turn: s.id })
+    if (s.caught) out.push({ part: 'meatRaw', x: s.x + 0.1, y: s.y, z: s.z, turn: 1 })
+  }
+  for (const p of Object.values(state.plots)) {
+    if (h.layer || Math.hypot(p.x - h.x, p.y - h.y) > far) continue
+    const z = space.ground(0, p.x, p.y)
+    if (!p.crop) out.push({ part: 'bareCrop', x: p.x, y: p.y, z, turn: 0 })
+    else
+      out.push({
+        part: p.crop === 'wheat' ? 'wheat' : p.crop === 'cabbage' ? 'cabbagePatch' : 'turnipPatch',
+        x: p.x,
+        y: p.y,
+        z,
+        turn: 0,
+        size: 0.35 + 0.65 * clamp(p.grown),
+      })
+  }
+  for (const s of state.shots) {
+    if (!close(s) || s.kind === 'body' || s.kind === 'head') continue
+    const fast = Math.hypot(s.vx, s.vy),
+      turn = Math.atan2(s.vy, s.vx)
+    const spin = s.t * 0.4
+    const part =
+      s.kind === 'arrow' || s.kind === 'bolt'
+        ? 'arrow'
+        : s.kind === 'rock'
+          ? 'boulder1'
+          : s.kind === 'stone'
+            ? 'stoneItem'
+            : s.kind === 'lure'
+              ? 'lure'
+              : 'pot'
+    out.push({
+      part,
+      x: s.x,
+      y: s.y,
+      z: s.z - (part === 'arrow' ? 0 : 0.12),
+      turn,
+      tilt: part === 'arrow' ? -Math.atan2(s.vz, fast) : spin,
+      roll: part === 'arrow' ? 0 : spin * 0.6,
+      size: s.kind === 'rock' ? 0.7 : s.kind === 'bolt' ? 0.7 : 1,
+    })
+  }
+  if (gore > 0) {
+    let n = 0
+    for (let i = state.marks.length - 1; i >= 0 && n < 46; i--) {
+      const m = state.marks[i]!
+      if (m.kind === 'step' || !close(m, 15) || !sees(m)) continue
+      n++
+      const r = (m.r + 0.05) * (gore < 1 ? 0.6 : 1)
+      const part = r < 0.13 ? 'stainA' : r < 0.2 ? 'stainB' : r < 0.32 ? 'stainC' : 'stainD'
+      out.push({ part, x: m.x, y: m.y, z: m.z, turn: m.turn, size: 0.8 + chance(i, 5, 1) * 0.5 })
+    }
+  }
+  // 倒れた者の胸に打った釘。
+  for (const f of g.active)
+    if (f.still === 'nailed' && isDead(f.kind) && close(f, 14) && sees(f))
+      out.push({ part: 'nails', x: f.x, y: f.y, z: f.z + 0.2 * foeOf(f.kind).tall, turn: 0 })
+  return out
+}
+// 建てた物を部品に分ける。
+export function builtThings(b: Built, out: Thing[], burning = false) {
+  const p = plans[b.kind]
+  if (b.kind === 'wall' || b.kind === 'roof' || b.kind === 'floor') {
+    const c = Math.cos(b.turn),
+      q = Math.sin(b.turn)
+    const n = b.kind === 'wall' ? 10 : 9,
+      droop = b.falling === undefined ? 0 : (1 - b.falling / 55) * 0.25
+    for (let i = 0; i < n; i++) {
+      const u = b.kind === 'wall' ? 0 : -0.9 + (1.8 * i) / (n - 1)
+      out.push({
+        part: 'plank',
+        x: b.x - q * u,
+        y: b.y + c * u,
+        z: b.z + (b.kind === 'wall' ? 0.12 + i * 0.225 : 2.35 - droop * (i % 3)),
+        turn: b.turn,
+        roll: b.kind === 'wall' ? 0 : Math.PI / 2,
+        tilt: (chance(b.id, i, 4) - 0.5) * 0.03,
+      })
+    }
+  } else if (b.kind === 'door') {
+    const c = Math.cos(b.turn),
+      q = Math.sin(b.turn)
+    out.push({
+      part: 'door',
+      x: b.x - c * 0.5,
+      y: b.y - q * 0.5,
+      z: b.z,
+      turn: b.turn - (b.open ? swingMost : 0),
+    })
+  } else
+    out.push({
+      part: p.part,
+      x: b.x,
+      y: b.y,
+      z: b.z,
+      turn: b.turn,
+      lit: b.kind === 'fire' && burning,
+    })
+}

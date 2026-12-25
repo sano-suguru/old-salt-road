@@ -1,0 +1,136 @@
+import { entriesOf } from '../../core/keys.ts'
+import { chance, cloud } from '../../art/grain.ts'
+import { TAU } from '../../core/math.ts'
+import { places, size } from '../chart.ts'
+import { roadside, vacant } from '../lay/outside.ts'
+import type { Region } from '../region.ts'
+import type { Site } from '../site.ts'
+
+// 地域の外の野原。林、藪、岩場、草地を、地形とまとまりに沿って埋める。
+const step = 11
+// 地域の内側は、それぞれの設計に任せる。
+const hash = (k: number) => chance(Math.floor(k * 1024), 3, 41)
+const inner = {
+  ferry: 26,
+  village: 50,
+  field: 95,
+  hill: 34,
+  marsh: 92,
+  mine: 78,
+  city: 118,
+  fortress: 84,
+  forest: 105,
+  flower: 46,
+}
+type Stand = {
+  tall: readonly string[]
+  low: readonly string[]
+  near: readonly string[]
+}
+const stands = {
+  oak: {
+    tall: ['oak', 'oakB', 'oakC', 'maple', 'birch'],
+    low: ['bush', 'bushRed', 'bramble', 'sapling', 'logFallen'],
+    near: ['fern', 'ferns', 'leafPile', 'mushroomRing', 'tallGrass'],
+  },
+  pine: {
+    tall: ['pine', 'pineB', 'pine', 'pineDead', 'birchB'],
+    low: ['rockBig', 'logHollow', 'stump', 'sapling', 'bush'],
+    near: ['ferns', 'fern', 'mossMound', 'rockA', 'rootTangle'],
+  },
+  bare: {
+    tall: ['oakDead', 'thornTree', 'pineDead'],
+    low: ['bramble', 'thornTree', 'standingStone', 'stump'],
+    near: ['thistle', 'nettle', 'tallGrassB', 'rockB'],
+  },
+  rock: {
+    tall: ['pine', 'birch', 'thornTree'],
+    low: ['rockBig', 'rockBigB', 'slab', 'scree', 'boneSpur'],
+    near: ['rockA', 'rockC', 'fern', 'thistle', 'flowersPale'],
+  },
+  meadow: {
+    tall: ['oakB', 'appleTree', 'maple'],
+    low: ['bush', 'bushRed', 'bramble', 'tallGrass'],
+    near: ['tallGrass', 'tallGrassB', 'flowersPale', 'thistle', 'flowersWhite'],
+  },
+} satisfies Record<string, Stand>
+export const wild: Region = {
+  id: 'road',
+  name: '',
+  reach: 0,
+  ground: () => [],
+  lay(s) {
+    const { land } = s.survey
+    for (let j = 1; j < size.h / step - 1; j++)
+      for (let i = 1; i < size.w / step - 1; i++) {
+        const k = i * 7.31 + j * 131.7,
+          x = (i + 0.15 + 0.7 * hash(k)) * step,
+          y = (j + 0.15 + 0.7 * hash(k + 0.41)) * step
+        const { h } = land.peek(x, y)
+        if (h < 0.7) continue
+        const thick = cloud(x * 0.021, y * 0.021, 11),
+          kind = cloud(x * 0.009, y * 0.009, 23),
+          steep = Math.abs(land.peek(x + 2, y).h - h) + Math.abs(land.peek(x, y + 2).h - h)
+        const near = roadside(x, y)
+        if (inside(x, y)) continue
+        const stand: Stand =
+          steep > 1.7
+            ? stands.rock
+            : x > 1130 && y < 560
+              ? stands.pine
+              : y > 560 && x < 620
+                ? stands.bare
+                : thick < 0.44
+                  ? stands.meadow
+                  : kind > 0.5
+                    ? stands.oak
+                    : stands.pine
+        const wood = thick > 0.47,
+          odds = hash(k + 0.77)
+        // 道から遠い林は、木だけを置いて軽くする。
+        const far = near > 45
+        if (wood ? odds < 0.86 : odds < 0.16) tree(s, stand, x, y, k)
+        if (odds > (far ? 0.86 : wood ? 0.3 : 0.45)) drop(s, stand.low, x, y, k + 0.13, 4.2, 1.1)
+        if (!far)
+          for (let n = 0; n < (wood ? 3 : 2); n++)
+            drop(s, stand.near, x, y, k + 0.29 + n * 0.17, 5.6, 0.7)
+      }
+  },
+}
+function inside(x: number, y: number) {
+  for (const [id, r] of entriesOf(inner)) {
+    const p = places[id],
+      edge = r + (cloud(x * 0.05, y * 0.05, 5) - 0.5) * 16
+    if (Math.hypot(p.x - x, p.y - y) < edge) return true
+  }
+  return false
+}
+function tree(s: Site, stand: Stand, x: number, y: number, k: number) {
+  // 道の手前で視界を塞がないよう、幹を離す。
+  if (!vacant(s, x, y, 1.6, 2.6)) return
+  const name = stand.tall[Math.floor(hash(k + 0.61) * stand.tall.length)]!
+  s.put(name, x, y, {
+    z: s.survey.land.peek(x, y).h,
+    turn: hash(k + 0.5) * TAU,
+    size: 0.86 + 0.3 * hash(k + 0.9),
+  })
+}
+function drop(
+  s: Site,
+  parts: readonly string[],
+  x: number,
+  y: number,
+  k: number,
+  far: number,
+  gap: number,
+) {
+  const a = hash(k) * TAU,
+    d = (0.35 + 0.65 * hash(k + 0.3)) * far,
+    px = x + Math.cos(a) * d,
+    py = y + Math.sin(a) * d
+  if (!vacant(s, px, py, gap, 0.7)) return
+  s.put(parts[Math.floor(hash(k + 0.7) * parts.length)]!, px, py, {
+    z: s.survey.land.peek(px, py).h,
+    turn: hash(k + 0.2) * TAU,
+  })
+}

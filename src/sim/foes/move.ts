@@ -1,0 +1,274 @@
+import { clamp, dist, toward, turnTo, wrap } from '../../core/math.ts'
+import { trait } from '../../core/rng.ts'
+import { dry } from '../../world/land.ts'
+import type { Pos } from '../../world/site.ts'
+import type { Path } from '../../world/space.ts'
+import type { Want } from '../../world/route.ts'
+import { foeOf, isDead, type FoeDef } from '../data/foes.ts'
+import { barrier, batter, doorState, setDoor } from '../doors.ts'
+import type { Game } from '../game.ts'
+import { rate, type Foe } from '../state.ts'
+
+// 敵の足。経路をたどり、戸を破り、窓と梯子を越える。
+const dt = 1 / rate
+export const wants = (d: FoeDef): Want => ({
+  r: d.r,
+  tall: Math.min(d.tall, 2),
+  climb: !!d.climb,
+  vault: d.size === 'human' || d.size === 'beast',
+  swim: !!d.swim,
+  drop: d.drop ?? 1.2,
+  ...(d.break ? { break: 60 / d.break } : {}),
+  most: 2600,
+  within: 0.7,
+})
+// 1 tick に調べる升の数を限り、残りの敵は次の tick へ回す。
+const quota = 700
+export function route(g: Game, f: Foe, d: FoeDef, to: Pos) {
+  if (f.layer !== to.layer) return false
+  const moved = f.goal ? dist(f.goal, to) + Math.abs(f.goal.z - to.z) : 99
+  if (f.path && moved < 1.2 && g.tick < f.plan) return true
+  if (moved < 4 && g.tick < f.plan) return !!f.path
+  if (g.router.spent >= quota) return !!f.path
+  f.goal = { layer: to.layer, x: to.x, y: to.y, z: to.z }
+  f.plan = g.tick + 40 + (f.seed % 17)
+  const path = g.router.find(f, to, wants(d))
+  if (path) f.path = path
+  else {
+    delete f.path
+    f.plan = g.tick + 90
+  }
+  return !!path
+}
+// 鼓動の瞬間は速く、直後は短い間止まる。
+export function pulse(g: Game, f: Foe) {
+  const t = g.tick - g.state.beat.last
+  if (g.state.beat.last < 0 || t > 100 || !isDead(f.kind)) return 1
+  return t < 40 ? 1.4 : t < 92 ? 0 : 1
+}
+// 溜めてから一気に進む。個体ごとに拍がずれ、同じ種類でも足並みが揃わない。
+export function lurch(g: Game, f: Foe, speed: number) {
+  if (!isDead(f.kind) || f.running) return speed * pulse(g, f)
+  const beat = 0.9 + trait(f.seed, 5) * 0.9,
+    t = (g.tick / rate) * beat * (0.6 + speed * 0.5) + trait(f.seed, 6) * 9
+  const s = Math.max(0, Math.sin(t * 6.283)) ** 1.5
+  // たまに立ち止まる。
+  const halt = Math.sin(t * 0.37 + trait(f.seed, 7) * 6) > 0.955 ? 0 : 1
+  return speed * (0.4 + 1.55 * s) * (0.82 + trait(f.seed, 8) * 0.4) * pulse(g, f) * halt
+}
+export type Go = { speed: number; run?: boolean; face?: number; direct?: boolean; stop?: number }
+// 目的地へ向かう。着いたら true。
+export function go(g: Game, f: Foe, d: FoeDef, to: Pos, o: Go): boolean {
+  const stop = o.stop ?? 0.4
+  if (f.layer === to.layer && dist(f, to) < stop && Math.abs(f.z - to.z) < 1.3) {
+    halt(f)
+    return true
+  }
+  let next: { x: number; y: number; z: number } = to
+  const straight =
+    f.layer === to.layer &&
+    Math.abs(f.z - to.z) < 0.9 &&
+    dist(f, to) < 22 &&
+    (o.direct ||
+      ((g.tick + f.seed) % 6 !== 0 && f.form['clear'] === 1) ||
+      g.router.clear(f.layer, f, to, wants(d)))
+  if (straight) f.form['clear'] = 1
+  else delete f.form['clear']
+  if (!straight) {
+    if (!route(g, f, d, to) || !f.path?.length) {
+      halt(f)
+      return false
+    }
+    while (
+      f.path.length > 1 &&
+      dist(f, f.path[0]!) < 0.38 + d.r * 0.3 &&
+      Math.abs(f.path[0]!.z - f.z) < 0.9
+    )
+      f.path.shift()
+    next = f.path[0]!
+    if (f.path.length === 1 && dist(f, next) < 0.4) {
+      f.path.length = 0
+      f.plan = g.tick
+      return false
+    }
+    if (leapGap(g, f, d, next)) return false
+  }
+  push(g, f, d, toward(f, next), o)
+  return false
+}
+// 向きと速さを決める。全速の間は急に曲がれない。
+export function push(_g: Game, f: Foe, d: FoeDef, way: number, o: Go) {
+  const fast = Math.hypot(f.vx, f.vy)
+  f.running = !!o.run
+  if (o.run && d.sharp) {
+    const turn = fast > d.fast * 0.45 ? d.sharp : d.turn
+    f.facing = turnTo(f.facing, way, turn * dt)
+    const off = Math.abs(wrap(way - f.facing)),
+      v = o.speed * clamp(1.25 - off * 0.55, 0.25, 1)
+    f.vx += (Math.cos(f.facing) * v - f.vx) * 0.12
+    f.vy += (Math.sin(f.facing) * v - f.vy) * 0.12
+    return
+  }
+  f.facing = turnTo(f.facing, o.face ?? way, d.turn * dt)
+  const off = o.face === undefined ? Math.abs(wrap(way - f.facing)) : 0,
+    v = o.speed * clamp(1.4 - off, 0.15, 1)
+  f.vx += (Math.cos(way) * v - f.vx) * 0.25
+  f.vy += (Math.sin(way) * v - f.vy) * 0.25
+}
+export const halt = (f: Foe) => {
+  f.vx *= 0.7
+  f.vy *= 0.7
+  f.running = false
+}
+export const face = (f: Foe, d: Pick<FoeDef, 'turn'>, p: { x: number; y: number }, k = 1) => {
+  f.facing = turnTo(f.facing, toward(f, p), d.turn * dt * k)
+  return Math.abs(wrap(toward(f, p) - f.facing))
+}
+// 梯子と窓。経路の次の点が離れていれば、そこを越える動作にする。
+function leapGap(g: Game, f: Foe, d: FoeDef, next: Path) {
+  const far = dist(f, next),
+    rise = next.z - f.z
+  if (f.act) return f.act.name === 'climb'
+  if (Math.abs(rise) > 1.3 && far < 2.2 && d.climb) {
+    const ladder = g.site.climbs.find(
+      (c) => c.layer === f.layer && Math.hypot(c.x - f.x, c.y - f.y) < 1.5,
+    )
+    if (ladder) {
+      f.act = {
+        name: 'climb',
+        t: 0,
+        beat: [2, Math.round(Math.abs(rise) * 22), 6],
+        struck: [],
+        form: { x: next.x, y: next.y, z: next.z },
+      }
+      return true
+    }
+  }
+  if (far < 2.1 && far > 0.6) {
+    const v = g.space.vaults.find(
+      (w) =>
+        w.layer === f.layer &&
+        ((Math.hypot(w.a.x - f.x, w.a.y - f.y) < 0.85 &&
+          Math.hypot(w.b.x - next.x, w.b.y - next.y) < 0.75) ||
+          (Math.hypot(w.b.x - f.x, w.b.y - f.y) < 0.85 &&
+            Math.hypot(w.a.x - next.x, w.a.y - next.y) < 0.75)),
+    )
+    if (!v) return false
+    const door = g.doorOf.get(v.id)!,
+      s = doorState(g, door)
+    face(f, d, next)
+    if ((s.hp > 0 && !s.open) || s.boards > 0) {
+      halt(f)
+      pound(g, f, d, door)
+      return true
+    }
+    f.act = {
+      name: 'climb',
+      t: 0,
+      beat: [6, 34, 8],
+      struck: [],
+      form: { x: next.x, y: next.y, z: next.z },
+    }
+    return true
+  }
+  return false
+}
+export function pound(g: Game, f: Foe, d: FoeDef, door: Parameters<typeof batter>[1]) {
+  if (!d.break || g.tick < (f.cool['pound'] ?? 0)) return
+  f.cool['pound'] = g.tick + 22 + (f.seed % 13)
+  f.act = { name: d.size === 'human' ? 'grab' : 'push', t: 0, beat: [8, 3, 8], struck: ['#door'] }
+  batter(g, door, d.break * 0.85, f.id)
+}
+// 位置を進める。壁、足場、水、ほかの敵とのぶつかりをまとめて解く。
+export function settle(g: Game, f: Foe, d: FoeDef) {
+  const { space } = g
+  const a = f.act
+  if (a?.name === 'climb' && a.form) {
+    const k = clamp((a.t - a.beat[0]) / a.beat[1])
+    if (k > 0) {
+      const s = 1 / Math.max(1, a.beat[1] - (a.t - a.beat[0]) + 1)
+      f.x += (a.form['x']! - f.x) * s
+      f.y += (a.form['y']! - f.y) * s
+      f.z += (a.form['z']! - f.z) * s
+    }
+    f.vx = f.vy = 0
+    return false
+  }
+  const v = Math.hypot(f.vx, f.vy)
+  if (v < 0.02 && f.vz === 0 && (g.tick + f.seed) % 8) return false
+  const parts = Math.max(1, Math.ceil((v * dt) / 0.22))
+  let bumped = false
+  for (let k = 0; k < parts; k++) {
+    const ox = f.x,
+      oy = f.y
+    f.x += (f.vx * dt) / parts
+    f.y += (f.vy * dt) / parts
+    if (!f.aloft) {
+      const hit = space.push(f, d.r, Math.min(d.tall, 2))
+      if (hit) {
+        bumped = true
+        for (const b of space.touched) {
+          const door = barrier(g, b)
+          if (!door || f.dead !== undefined) continue
+          const s = doorState(g, door)
+          // 知恵の残る者は、鍵のない戸を開ける。
+          if (d.climb && !s.locked && !s.boards && !s.open && s.hp > 0 && d.size === 'human')
+            setDoor(g, door, true, 1, f.id)
+          else if (f.mind === 'chase' || f.mind === 'wary') pound(g, f, d, door)
+        }
+      }
+      const water = space.water(f.layer, f.x, f.y)
+      if (water !== dry && !d.swim && water - space.stand(f.layer, f.x, f.y, f.z) > 1.15) {
+        f.x = ox
+        f.y = oy
+        f.vx = f.vy = 0
+        break
+      }
+    }
+  }
+  const floor = space.stand(f.layer, f.x, f.y, f.z)
+  if (f.vz === 0 && floor > f.z - 0.62) f.z += clamp(floor - f.z, -0.2, 0.26)
+  else {
+    f.vz -= 9.8 * dt
+    f.z += f.vz * dt
+    const land = space.stand(f.layer, f.x, f.y, f.z - f.vz * dt, 0.1)
+    if (f.z <= land) {
+      const fall = (f.vz * f.vz) / 19.6
+      f.z = land
+      f.vz = 0
+      if (fall > 1.2) {
+        g.sound('fall', f, 12, { by: f.id, stuff: 'flesh' })
+        if (d.size !== 'air') {
+          f.hp -= fall * (d.heavy ? 14 : 8)
+          f.stagger = Math.max(f.stagger, 30)
+        }
+      }
+    }
+  }
+  return bumped
+}
+// 重なった敵どうしを離す。
+export function part(g: Game) {
+  const list = g.active
+  for (let i = 0; i < list.length; i++) {
+    const a = list[i]!
+    if (a.dead !== undefined || a.aloft || a.hidden) continue
+    const ra = foeOf(a.kind).r
+    for (let j = i + 1; j < list.length; j++) {
+      const b = list[j]!
+      if (b.dead !== undefined || b.aloft || b.layer !== a.layer || b.hidden) continue
+      const dx = b.x - a.x,
+        dy = b.y - a.y,
+        r = (ra + foeOf(b.kind).r) * 0.92
+      if (Math.abs(dx) > r || Math.abs(dy) > r || Math.abs(a.z - b.z) > 1) continue
+      const d = Math.hypot(dx, dy)
+      if (d >= r) continue
+      const k = ((r - d) * 0.3) / (d || 1),
+        light = foeOf(b.kind).r / (ra + foeOf(b.kind).r)
+      a.x -= dx * k * light
+      a.y -= dy * k * light
+      b.x += dx * k * (1 - light)
+      b.y += dy * k * (1 - light)
+    }
+  }
+}

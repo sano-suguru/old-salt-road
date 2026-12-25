@@ -1,0 +1,198 @@
+import { keysOf } from '../../core/keys.ts'
+import { clamp, dist, toward, wrap, type Spot } from '../../core/math.ts'
+import { places, roads, type Place } from '../../world/chart.ts'
+import type { FoeDef } from '../data/foes.ts'
+import { deeds, tryBlow } from '../foes/blow.ts'
+import { age, mood, search } from '../foes/dead.ts'
+import { go, halt, push } from '../foes/move.ts'
+import type { View } from '../foes/sense.ts'
+import { spawn } from '../foes/spawn.ts'
+import type { Game } from '../game.ts'
+import { rate, type Foe } from '../state.ts'
+
+// 黒騎士。楔を1本打つと現れ、地域から地域へ主人公を探して歩く。位置は保存する。
+export const knight = (g: Game) => g.state.foes.find((f) => f.kind === 'blackKnight' && !f.hidden)
+export function blackKnight(g: Game, f: Foe, d: FoeDef, v: View) {
+  const h = g.state.hero
+  if (f.form['drain']! >= 1) {
+    f.act ??= { name: 'kneel', t: 0, beat: [20, 9999, 1], struck: [] }
+
+    halt(f)
+    return
+  }
+  const phase = (f.form['phase'] = f.hp < d.hp * 0.5 ? 2 : 1)
+  if (
+    (g.tick + f.seed) % (f.mind === 'chase' ? 17 : 24) === 0 &&
+    v.d < 40 &&
+    Math.hypot(f.vx, f.vy) > 0.3
+  )
+    g.sound('mail', f, 0, { who: f.kind, far: 34 })
+  if (f.mind === 'chase') {
+    if (!v.target && (!f.seen || g.tick - f.seen.t > 16 * rate)) {
+      mood(g, f, 'wary')
+      f.aware = 0.3
+      return
+    }
+    const t = v.target ?? f.seen!
+    // 主人公が振りかぶると受け、大振りの後に踏み込む。
+    const swinging = h.act && (h.act.name === 'slash' || h.act.name === 'heavy')
+    f.guard =
+      v.sees &&
+      v.d < 3.4 &&
+      ((!!swinging && h.act!.t < h.act!.beat[0] + h.act!.beat[1]) ||
+        (phase === 1 && v.d < 2.6 && age(g, f) % 5 < 2.4))
+    if (!f.guard || (swinging && h.act!.t > h.act!.beat[0] + h.act!.beat[1])) {
+      const names =
+        phase === 2
+          ? ['slash', 'heavy', 'thrust', 'bash']
+          : v.d < 1.4
+            ? ['bash', 'slash']
+            : ['slash', 'thrust', 'heavy']
+      if (tryBlow(g, f, d, v, names)) {
+        f.guard = false
+        return
+      }
+    }
+    if (v.sees && v.d < 3.6 && phase === 1 && age(g, f) % 7 < 3.2) {
+      const side = Math.floor(age(g, f) / 7) % 2 ? 1 : -1
+      push(g, f, d, toward(f, t) + side * (1.35 + (2.6 - v.d) * 0.2), {
+        speed: d.walk,
+        face: toward(f, t),
+      })
+      return
+    }
+    // 息を切らした相手や、逃げる相手には走る。
+    go(g, f, d, t, {
+      speed: v.d > 6 || phase === 2 ? d.fast : d.walk * 1.35,
+      run: v.d > 6,
+      stop: 1.2,
+    })
+    return
+  }
+  f.guard = false
+  if (f.aware >= 1 && v.target) {
+    if (f.mind !== 'notice') {
+      mood(g, f, 'notice')
+      f.act = { name: 'point', t: 0, beat: [16, 30, 14], struck: [] }
+      g.sound('growl', f, 0, { who: f.kind, far: 50 })
+      return
+    }
+    mood(g, f, 'chase')
+    return
+  }
+  if (f.mind === 'wary' || (v.heard && f.seen)) {
+    if (f.mind !== 'wary') mood(g, f, 'wary')
+
+    search(g, f, d, d.walk)
+    return
+  }
+  // 主人公のいた辺りを歩いて探す。
+  if (!f.goal || dist(f, f.goal) < 1.5 || g.tick > f.plan) {
+    const r = g.random('knight'),
+      a = r() * 6.28,
+      s = 6 + r() * 16,
+      x = h.x + Math.cos(a) * s,
+      y = h.y + Math.sin(a) * s
+    f.goal = { layer: f.layer, x, y, z: g.space.ground(f.layer, x, y) }
+    f.plan = g.tick + 500
+    delete f.path
+  }
+  go(g, f, d, { ...f.goal }, { speed: d.walk, stop: 1.2 })
+}
+deeds['point'] = (g, f) => g.sound('mutter', f, 0, { who: f.kind, far: 40 })
+// 遠くにいる間は、道に沿って主人公のいる地域へ向かう。1時間に約400 m 進む。
+export function stalk(g: Game, hours: number) {
+  const f = knight(g),
+    { hero } = g.state
+  if (!f || f.dead !== undefined || (f.form['drain'] ?? 0) >= 1) return
+  if (f.layer === hero.layer && dist(f, hero) < 62) return
+  if (hero.layer) return
+  const step = 400 * hours,
+    all = way(f, hero)
+  // 道の途中から続ける。いちばん近い点より手前へは戻らない。
+  const far = all.map((p) => Math.hypot(p.x - f.x, p.y - f.y)),
+    at = far.indexOf(Math.min(...far))
+  const [p0, p1] = [all[at]!, all[at + 1]],
+    ahead = p1 && (p1.x - p0.x) * (f.x - p0.x) + (p1.y - p0.y) * (f.y - p0.y) > -0.01,
+    trail = all.slice(ahead ? at + 1 : at)
+  let left = step
+  for (const p of trail) {
+    const s = Math.hypot(p.x - f.x, p.y - f.y)
+    // 目の前に突然現れない。
+    if (Math.hypot(p.x - hero.x, p.y - hero.y) < 50 && dist(f, hero) < 60) break
+    const k = Math.min(1, left / Math.max(s, 0.01))
+    f.x += (p.x - f.x) * k
+    f.y += (p.y - f.y) * k
+    left -= s
+    if (left <= 0) break
+  }
+  f.layer = 0
+  f.z = g.space.ground(0, f.x, f.y)
+  f.home = { layer: 0, x: f.x, y: f.y, z: f.z, turn: 0 }
+  delete f.goal
+  delete f.path
+}
+const nearest = (p: Spot) =>
+  keysOf(places).reduce((m, k) =>
+    Math.hypot(places[k].x - p.x, places[k].y - p.y) <
+    Math.hypot(places[m].x - p.x, places[m].y - p.y)
+      ? k
+      : m,
+  )
+function way(a: Spot, b: Spot) {
+  const from = nearest(a),
+    to = nearest(b)
+  if (from === to) return [b]
+  const seen = new Map<Place, { x: number; y: number }[]>([[from, []]]),
+    queue: Place[] = [from]
+  while (queue.length) {
+    const at = queue.shift()!
+    if (at === to) break
+    for (const r of roads) {
+      const next = r.from === at ? r.to : r.to === at ? r.from : undefined
+      if (!next || seen.has(next)) continue
+      seen.set(next, [...seen.get(at)!, ...(r.from === at ? r.path : r.path.toReversed())])
+      queue.push(next)
+    }
+  }
+  return [...(seen.get(to) ?? []), b]
+}
+export function call(g: Game) {
+  if (g.flag('knight') || knight(g)) return
+  g.set('knight', 1)
+  const { hero } = g.state
+  // いちばん遠い施設から歩き始める。
+  const p = Object.values(places).reduce((m, q) =>
+    Math.hypot(q.x - hero.x, q.y - hero.y) > Math.hypot(m.x - hero.x, m.y - hero.y) ? q : m,
+  )
+  spawn(
+    g,
+    'blackKnight',
+    { layer: 0, x: p.x, y: p.y, z: g.space.ground(0, p.x, p.y) },
+    { form: { phase: 1, drain: 0 } },
+  )
+}
+// 背後か、膝をついた時に鎧の隙間から血を抜ける。
+export const drainable = (g: Game, f: Foe) =>
+  f.kind === 'blackKnight' &&
+  f.dead === undefined &&
+  (f.form['drain'] ?? 0) < 1 &&
+  (f.stagger > 0 || (f.mind !== 'chase' && Math.abs(wrap(toward(g.state.hero, f) - f.facing)) < 1))
+export function drain(g: Game, f: Foe) {
+  f.form['drain'] = clamp((f.form['drain'] ?? 0) + 0.34)
+  f.hp = Math.max(1, f.hp - 120)
+  f.stagger = 12
+  g.sound('pour', f, 12, { by: 'hero' })
+  if (f.form['drain'] >= 1) {
+    f.home.turn = f.facing
+    delete f.act
+    g.set('knightDrained', 1)
+    g.sound('sob', f, 0, { who: f.kind, far: 20 })
+    g.say('鎧の中が空になった。膝をついたまま、もう追ってこない')
+  } else {
+    f.aware = 1
+    f.seen = { ...g.state.hero, t: g.tick }
+    f.target = 'hero'
+    mood(g, f, 'chase')
+  }
+}

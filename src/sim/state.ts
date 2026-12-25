@@ -1,0 +1,517 @@
+import { oneOf } from '../core/keys.ts'
+import { dice, type Dice } from '../core/rng.ts'
+import type { Pos } from '../world/site.ts'
+
+// 保存する世界の状態。配置から作り直せる物は入れない。JSON にそのまま書ける形だけを使う。
+// 生成の結果が変わる変更をした時は edition を上げる。古い保存は読み込まない。
+export const edition = 1
+export const rate = 30
+// 1ゲーム時間にかける tick。
+export const hourTicks = 80 * rate
+export type ClassId = 'knight' | 'headsman' | 'hunter' | 'robber'
+export const classes: readonly ClassId[] = ['knight', 'headsman', 'hunter', 'robber']
+export type Stack = {
+  id: string
+  n: number
+  // 残りの丈夫さ、または燃料（0〜1）。
+  wear?: number
+  // 食べ物ができた時刻（時間）。
+  made?: number
+  loaded?: boolean
+  // 神の血で燃える灯り。
+  blood?: boolean
+}
+export type Act = {
+  name: string
+  // 始めてからの tick。
+  t: number
+  beat: [number, number, number]
+  pitch?: number
+  power?: number
+  // すでに当てた相手。同じ攻撃で二度傷つけない。
+  struck: string[]
+  // 始めた時の向き。
+  aim?: number
+  item?: string
+  // 手の空いた後に続けて出す攻撃。
+  next?: string
+  // 命中して止まっている残り tick。
+  stay?: number
+  form?: Record<string, number>
+}
+export type Wound = {
+  kind: 'cut' | 'bite' | 'break'
+  part: 'arm' | 'leg' | 'body' | 'head'
+  grade: number
+  since: number
+  dressed?: boolean
+  // 膿み具合（0〜1）。
+  rot: number
+}
+export type Task = {
+  act: string
+  target: string
+  name: string
+  t: number
+  need: number
+  data?: string
+}
+export type Hero = Pos & {
+  cls: ClassId
+  // 何人目の主人公か。
+  nth: number
+  facing: number
+  vx: number
+  vy: number
+  vz: number
+  // 今の1秒あたりの速さ。
+  speed: number
+  crouch: boolean
+  running: boolean
+  guard: boolean
+  mimic: boolean
+  hp: number
+  breath: number
+  food: number
+  drink: number
+  warm: number
+  wet: number
+  tired: number
+  dread: number
+  wounds: Wound[]
+  // 神の血の影響（0〜100）と、戻らない下限。
+  vein: number
+  scar: number
+  gore: number
+  // 膨れた死者の血を浴びて、匂いが目立つ間の終わり。
+  soaked: number
+  act?: Act
+  task?: Task
+  // よろめき、打たれた時刻、掴まれている相手。
+  stagger: number
+  hurt: number
+  held?: { by: string; t: number; pull: number }
+  // 固まる息を浴びた度合い。
+  stone: number
+  // 梯子の途中。
+  climbing?: { x: number; y: number; z0: number; z1: number; turn: number; up: boolean; t: number }
+  asleep?: { until: number; bed: number; place: string }
+  hidden?: string
+  dead?: number
+  // 倒れた向き。
+  fell?: number
+  bag: Stack[]
+  right?: Stack
+  left?: Stack
+  // 背負った武器。
+  back?: Stack
+  wear: Partial<Record<'body' | 'head' | 'feet' | 'cloak', Stack>>
+  quick: (string | null)[]
+  // 次の足音までに進んだ距離と、足跡の左右。
+  stride: { d: number; print: number }
+  // 引いている荷車、乗っているボート。
+  cart?: string
+  boat?: string
+}
+export type Mind =
+  | 'idle'
+  | 'work'
+  | 'wander'
+  | 'wary'
+  | 'notice'
+  | 'chase'
+  | 'rest'
+  | 'eat'
+  | 'flee'
+export type Foe = Pos & {
+  id: string
+  kind: string
+  seed: number
+  facing: number
+  vx: number
+  vy: number
+  vz: number
+  hp: number
+  mind: Mind
+  // 今の気分になってからの tick。
+  since: number
+  home: Pos & { turn: number }
+  seat?: string
+  routine?: string
+  // 気づき具合（0〜1）と、最後に相手を捉えた所。
+  aware: number
+  seen?: Pos & { t: number }
+  target?: string
+  goal?: Pos
+  path?: { x: number; y: number; z: number }[]
+  // 次に道を引き直す tick。
+  plan: number
+  act?: Act
+  cool: Record<string, number>
+  poise: number
+  stagger: number
+  hurt: number
+  lost: string[]
+  running?: boolean
+  guard?: boolean
+  aloft?: number
+  dead?: number
+  fell?: number
+  // 起き上がる途中（0〜1）。
+  rise?: number
+  // 起き上がった回数、焼いたか、釘を打ったか。
+  risen: number
+  still?: 'burnt' | 'nailed' | 'eaten' | 'burst'
+  // 燃えている残り tick。
+  burning?: number
+  hidden?: boolean
+  // 元の主人公や住民の姿。
+  who?: string
+  stock?: Stack[]
+  searched?: boolean
+  form: Record<string, number>
+  // 群れや出来事の名。
+  band?: string
+  // 最後に足音を立てた所。
+  trod?: { x: number; y: number }
+  // 昼の仕事で回る所。順に歩き、最後まで行くと初めへ戻る。
+  rounds?: { x: number; y: number }[]
+  // 夜が明けると去る。
+  passing?: boolean
+}
+export type Drop = Pos & { id: number; stack: Stack; lit?: boolean; since: number }
+export type Shot = Pos & {
+  id: number
+  kind: 'arrow' | 'bolt' | 'stone' | 'pot' | 'firepot' | 'lure' | 'rock' | 'body' | 'head' | 'hook'
+  vx: number
+  vy: number
+  vz: number
+  by: string
+  harm: number
+  weight: number
+  t: number
+  foe?: string
+}
+export type DoorState = {
+  open: boolean
+  hp: number
+  boards: number
+  locked?: boolean
+  peek?: boolean
+  // 開け閉めの途中の割合。
+  swing?: number
+}
+export type Blaze = Pos & { id: number; r: number; until: number }
+export type Mark = Pos & {
+  kind: 'blood' | 'foe' | 'ember' | 'step'
+  r: number
+  t: number
+  turn: number
+}
+export type FolkId = 'liese' | 'till' | 'jost' | 'berta' | 'mathis'
+export const folkIds: readonly FolkId[] = ['liese', 'till', 'jost', 'berta', 'mathis']
+export const isFolk = (v: string) => oneOf(folkIds, v)
+export type Folk = Pos & {
+  id: FolkId
+  facing: number
+  alive: boolean
+  // 会ったか、村へ招いたか、今いる所。
+  met: boolean
+  invited: boolean
+  place: string
+  trust: number
+  heard: string[]
+  routine?: string
+  act?: Act
+  path?: { x: number; y: number; z: number }[]
+  goal?: Pos
+  plan: number
+  vx: number
+  vy: number
+  follow?: boolean
+  scared: number
+  // 主人公に気づいて足を止めている長さ。
+  heed: number
+  died?: number
+}
+export type Vehicle = Pos & {
+  id: string
+  kind: 'cart' | 'boat'
+  turn: number
+  load: Stack[]
+  hp: number
+  v: number
+}
+export type Built = Pos & {
+  id: number
+  kind: 'wall' | 'fence' | 'door' | 'spikes' | 'post' | 'roof' | 'floor' | 'chest' | 'bed' | 'fire'
+  turn: number
+  hp: number
+  // 支えを失って落ちるまで。
+  falling?: number
+  open?: boolean
+}
+export const crops = ['turnip', 'cabbage', 'wheat'] as const
+export type Plot = {
+  x: number
+  y: number
+  crop: '' | (typeof crops)[number]
+  grown: number
+  water: number
+}
+export type Snare = Pos & { id: number; caught?: string; since: number }
+export type NightKind = 'quiet' | 'few' | 'horde'
+export type Weather = 'clear' | 'cloud' | 'rain' | 'fog' | 'storm'
+export type Noise = Pos & { loud: number; by: string }
+export type State = {
+  edition: number
+  seed: number
+  tick: number
+  // 始まりの日の0時からの時間。
+  time: number
+  next: number
+  dice: Record<string, Dice>
+  hero: Hero
+  foes: Foe[]
+  // 動かしている敵の番号と、まだ敵の耳に届いていない音。
+  active: string[]
+  noises: Noise[]
+  // もう現れた、または倒した配置。
+  spent: Record<string, 1>
+  drops: Drop[]
+  shots: Shot[]
+  blazes: Blaze[]
+  marks: Mark[]
+  doors: Record<string, DoorState>
+  stores: Record<string, Stack[]>
+  // 灯りの、消えるまでの時刻。0は消えている。
+  fires: Record<string, number>
+  // 壊れてなくなった物。
+  gone: number[]
+  flags: Record<string, number>
+  levels: Record<string, number>
+  folk: Record<FolkId, Folk>
+  vehicles: Vehicle[]
+  built: Built[]
+  plots: Record<string, Plot>
+  snares: Snare[]
+  // 打った楔の順。
+  stakes: string[]
+  // first は、その晩の最初の鼓動の tick。
+  beat: { last: number; next: number; n: number; first: number }
+  night: {
+    day: number
+    kind: NightKind
+    waves: { at: number; kind: string; n: number; from: number }[]
+    guard: string[]
+  }
+  weather: { kind: Weather; until: number; last: Weather; since: number; wind: number }
+  // 地図の歩いた所と、見た施設。
+  map: number[]
+  places: string[]
+  notes: string[]
+  hints: string[]
+  region: string
+  // 三つの結末と、その後。
+  ending?: 'stop' | 'wake' | 'guard'
+  after?: boolean
+  used: { blood: number; kills: number; deaths: number }
+  // 戸口を通って追ってくる途中の敵。
+  followers: { foe: string; pass: string; side: 'a' | 'b'; at: number }[]
+}
+
+const gear: Record<
+  ClassId,
+  { right: string; left?: string; back?: string; bag: [string, number][]; wear: Hero['wear'] }
+> = {
+  knight: {
+    right: 'sword',
+    left: 'shield',
+    bag: [
+      ['torch', 2],
+      ['bandage', 2],
+      ['bread', 1],
+      ['waterskin', 1],
+      ['flint', 1],
+    ],
+    wear: { body: { id: 'mail', n: 1, wear: 0.55 }, feet: { id: 'boots', n: 1, wear: 0.7 } },
+  },
+  headsman: {
+    right: 'greataxe',
+    bag: [
+      ['torch', 3],
+      ['bandage', 1],
+      ['bread', 1],
+      ['waterskin', 1],
+      ['flint', 1],
+      ['knife', 1],
+    ],
+    wear: { body: { id: 'coat', n: 1, wear: 0.7 }, feet: { id: 'boots', n: 1, wear: 0.7 } },
+  },
+  hunter: {
+    right: 'bow',
+    back: 'knife',
+    bag: [
+      ['arrow', 14],
+      ['torch', 2],
+      ['snare', 2],
+      ['bandage', 1],
+      ['meatDried', 2],
+      ['waterskin', 1],
+      ['flint', 1],
+    ],
+    wear: { body: { id: 'coat', n: 1, wear: 0.6 }, cloak: { id: 'cloak', n: 1, wear: 0.6 } },
+  },
+  robber: {
+    right: 'pickaxe',
+    left: 'hook',
+    bag: [
+      ['torch', 2],
+      ['bloodVial', 1],
+      ['bandage', 1],
+      ['bread', 1],
+      ['waterskin', 1],
+      ['flint', 1],
+      ['whiteStone', 1],
+    ],
+    wear: { body: { id: 'coat', n: 1, wear: 0.6 }, feet: { id: 'boots', n: 1, wear: 0.5 } },
+  },
+}
+export function newHero(
+  cls: ClassId,
+  at: Pos & { turn: number },
+  nth: number,
+  hours: number,
+): Hero {
+  const g = gear[cls]
+  const stack = (id: string, n: number, wear?: number): Stack => ({
+    id,
+    n,
+    ...(wear === undefined ? {} : { wear }),
+    ...(['bread', 'meatDried'].includes(id) ? { made: hours } : {}),
+  })
+  return {
+    cls,
+    nth,
+    layer: at.layer,
+    x: at.x,
+    y: at.y,
+    z: at.z,
+    facing: at.turn,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    speed: 0,
+    crouch: false,
+    running: false,
+    guard: false,
+    mimic: false,
+    hp: 100,
+    breath: 100,
+    food: 78,
+    drink: 76,
+    warm: 82,
+    wet: 0.12,
+    tired: 22,
+    dread: 0,
+    wounds: [],
+    vein: 0,
+    scar: 0,
+    gore: 0,
+    soaked: 0,
+    stagger: 0,
+    hurt: -999,
+    stone: 0,
+    stride: { d: 0, print: 0 },
+    // 初めの武器は使い古してある。
+    right: stack(g.right, 1, 0.58),
+    ...(g.left ? { left: stack(g.left, 1, 0.6) } : {}),
+    ...(g.back ? { back: stack(g.back, 1, 0.6) } : {}),
+    bag: g.bag.map(([id, n]) =>
+      stack(id, n, id === 'torch' ? 1 : ['knife', 'flint'].includes(id) ? 0.6 : undefined),
+    ),
+    wear: structuredClone(g.wear),
+    quick: ['torch', 'bandage', 'bloodVial', null],
+  }
+}
+const soul = (id: FolkId): Folk => ({
+  id,
+  layer: 0,
+  x: 0,
+  y: 0,
+  z: 0,
+  facing: 0,
+  alive: true,
+  met: false,
+  invited: id === 'liese' || id === 'till',
+  place: 'home',
+  trust: 0,
+  heard: [],
+  plan: 0,
+  vx: 0,
+  vy: 0,
+  scared: 0,
+  heed: 0,
+})
+export function newState(seed: number, cls: ClassId, start: Pos & { turn: number }): State {
+  const time = 17
+  return {
+    edition,
+    seed,
+    tick: 0,
+    time,
+    next: 1,
+    dice: {},
+    hero: newHero(cls, start, 1, time),
+    foes: [],
+    active: [],
+    noises: [],
+    spent: {},
+    drops: [],
+    shots: [],
+    blazes: [],
+    marks: [],
+    doors: {},
+    stores: {},
+    fires: {},
+    gone: [],
+    flags: {},
+    levels: {},
+    folk: {
+      liese: soul('liese'),
+      till: soul('till'),
+      jost: soul('jost'),
+      berta: soul('berta'),
+      mathis: soul('mathis'),
+    },
+    vehicles: [],
+    built: [],
+    plots: {},
+    snares: [],
+    stakes: [],
+    beat: { last: -999, next: 19, n: 0, first: -999 },
+    night: { day: -1, kind: 'quiet', waves: [], guard: [] },
+    weather: { kind: 'cloud', until: 21, last: 'cloud', since: time, wind: 0.3 },
+    map: [],
+    places: [],
+    notes: [],
+    hints: [],
+    region: '',
+    used: { blood: 0, kills: 0, deaths: 0 },
+    followers: [],
+  }
+}
+export const diceOf = (s: State, purpose: string) => (s.dice[purpose] ??= dice(s.seed, purpose))
+export const hourOf = (s: State) => ((s.time % 24) + 24) % 24
+export const dayOf = (s: State) => Math.floor(s.time / 24)
+// 最初の鼓動から夜明けまで。
+export const isNight = (s: State) => {
+  const h = hourOf(s)
+  return h >= 19 || h < 5.6
+}
+// これまでに始まった夜の番号。昼の間は、前の夜を指す。
+export const begunNight = (s: State) => Math.floor((s.time - 19) / 24)
+// 夜の番号。夕方と明け方を同じ夜として数える。
+export const nightOf = (s: State) => Math.floor((s.time - 12) / 24)
+export const stageOf = (vein: number) =>
+  vein < 14 ? 0 : vein < 36 ? 1 : vein < 60 ? 2 : vein < 85 ? 3 : 4

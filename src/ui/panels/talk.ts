@@ -1,0 +1,183 @@
+import { itemOf } from '../../sim/data/items.ts'
+import type { Game } from '../../sim/game.ts'
+import type { FolkId } from '../../sim/state.ts'
+import { greeting, stock, tell, topicsFor, worth } from '../../sim/story.ts'
+import { button, el } from '../dom.ts'
+import { icon } from '../icons.ts'
+import { folkNames, folkRoles, stackWords } from '../words.ts'
+import type { Send } from './bag.ts'
+
+// 会話。聞いた言葉を上に残し、下で次に話すことを選ぶ。
+export type TalkView = {
+  who: FolkId
+  lines: string[]
+  at: number
+  trade?: { give: Map<number, number>; get: Map<string, number> }
+}
+export function begin(g: Game, who: FolkId): TalkView {
+  const f = g.state.folk[who]
+  const lines = f.met ? [...greeting(g, who)] : [...tell(g, who, 'first')]
+  return { who, lines, at: 0 }
+}
+// key は、押し続けて先へ進めるキーの名。
+export function talkPanel(
+  g: Game,
+  v: TalkView,
+  key: string,
+  send: Send,
+  redraw: () => void,
+  close: () => void,
+) {
+  const { who } = v,
+    f = g.state.folk[who]
+  const root = el('div', 'panel talk')
+  root.append(
+    el(
+      'header',
+      '',
+      el('h2', '', folkNames[who]),
+      el('small', '', folkRoles[who]),
+      el('span', 'grow'),
+      button('立ち去る', close, 'plain'),
+    ),
+  )
+  if (v.trade) {
+    root.append(tradeView(g, v, send, redraw))
+    return root
+  }
+  root.append(
+    el(
+      'div',
+      'lines',
+      ...v.lines.slice(0, v.at + 1).map((t, i) => el('p', i === v.at ? 'new' : '', t)),
+    ),
+  )
+  const asks = el('div', 'asks')
+  if (v.at < v.lines.length - 1)
+    asks.append(
+      button(
+        el('span', '', el('kbd', '', key), '続きを聞く'),
+        () => {
+          v.at++
+          redraw()
+        },
+        'main',
+      ),
+    )
+  else {
+    for (const t of topicsFor(g, who))
+      asks.append(
+        button(t.ask, () => {
+          const out = tell(g, who, t.id)
+          v.lines = [...out]
+          v.at = 0
+          redraw()
+        }),
+      )
+    if (f.invited || f.trust > 0 || f.met)
+      asks.append(
+        button('物を交換する', () => {
+          v.trade = { give: new Map(), get: new Map() }
+          redraw()
+        }),
+      )
+  }
+  root.append(asks)
+  return root
+}
+const row = (id: string, text: string, chosen: number, most: number, set: (n: number) => void) => {
+  const b = button(
+    el(
+      'span',
+      'row',
+      icon(id),
+      el(
+        'span',
+        '',
+        itemOf(id).name,
+        el('b', 'n', most > 1 ? ` ×${most}` : ''),
+        el('small', '', text),
+      ),
+      chosen > 0 && el('em', '', most > 1 ? `${chosen}つ` : '選択中'),
+    ),
+    () => set(chosen >= most ? 0 : chosen + 1),
+    chosen ? 'on' : '',
+  )
+  b.addEventListener('contextmenu', (e) => {
+    e.preventDefault()
+    set(chosen ? 0 : most)
+  })
+  return b
+}
+function tradeView(g: Game, v: TalkView, send: Send, redraw: () => void) {
+  const { who, trade } = v,
+    { give, get } = trade!,
+    h = g.state.hero,
+    shop = stock(g, who),
+    f = g.state.folk[who]
+  let mine = 0,
+    theirs = 0
+  for (const [i, n] of give) if (h.bag[i]) mine += worth({ ...h.bag[i], n })
+  for (const [id, n] of get) theirs += worth({ id, n })
+  const need = theirs * (1.1 - Math.min(0.35, f.trust * 0.05))
+  const fair = theirs > 0 && mine >= need
+  const left = el('div', 'list scroll')
+  h.bag.forEach((s, i) => {
+    if (itemOf(s.id).kind === 'key' || itemOf(s.id).kind === 'note') return
+    left.append(
+      row(s.id, stackWords(s, g.state.time).join('・'), give.get(i) ?? 0, s.n, (n) => {
+        if (n) give.set(i, n)
+        else give.delete(i)
+        redraw()
+      }),
+    )
+  })
+  const right = el('div', 'list scroll')
+  for (const s of shop)
+    right.append(
+      row(s.id, itemOf(s.id).text, get.get(s.id) ?? 0, s.n, (n) => {
+        if (n) get.set(s.id, n)
+        else get.delete(s.id)
+        redraw()
+      }),
+    )
+  if (!shop.length) right.append(el('p', 'dim', '今日は、もう渡せる物がない'))
+  const say = !theirs
+    ? '欲しい物と、渡す物を選ぶ'
+    : fair
+      ? mine > need * 1.8
+        ? '「もらいすぎだ」'
+        : '「それでいい」'
+      : mine > need * 0.6
+        ? '「もう少し」'
+        : '「それでは渡せない」'
+  return el(
+    'div',
+    'trade',
+    el(
+      'div',
+      'cols even',
+      el('section', '', el('h3', '', '渡す物'), left),
+      el('section', '', el('h3', '', 'もらう物'), right),
+    ),
+    el(
+      'footer',
+      '',
+      el('span', 'grow', say),
+      button('やめる', () => {
+        delete v.trade
+        redraw()
+      }),
+      button(
+        '交換する',
+        () => {
+          send({ do: 'trade', who, give: [...give], get: [...get] })
+          v.trade = { give: new Map(), get: new Map() }
+          redraw()
+        },
+        'main',
+        fair ? false : theirs ? '値打ちが足りない' : '欲しい物を選んでいない',
+      ),
+    ),
+  )
+}
