@@ -1,0 +1,99 @@
+import { grove, things } from '../../lay/outside.ts'
+import type { Site } from '../../site.ts'
+import { drain } from './below.ts'
+import { gate, quarter } from './land.ts'
+
+// 城の外。堀の岸、跳ね橋、崩れた西の壁へ上る踏み跡。
+export function bank(s: Site) {
+  s.put('drawbridgeUp', gate.x, gate.y + 6.2, { when: '!fortressBridge' })
+  s.put('drawbridge', gate.x, gate.y + 6.2, { when: 'fortressBridge' })
+  s.put('portcullis', gate.x, gate.y + 1.9, { when: '!fortressBridge' })
+  things(s, [
+    ['boneArch', 1192.4, 223.4, 0, { lit: true }],
+    ['watchPost', 1200.4, 222.4, 0],
+    ['mantlet', 1186.4, 220.6, Math.PI],
+    ['mantlet', 1183.6, 221.2, Math.PI + 0.2],
+    ['hangedCage', 1184.6, 225.6, 0.4],
+    ['bannerTorn', 1188.6, 218.4, 0],
+    ['bannerTorn', 1196.6, 218.2, 0],
+    ['siegeRam', 1206.6, 221, 0.3],
+    ['catapult', 1212.6, 224.4, 0.5],
+    ['corpseHeap', 1203.6, 219.6, 0.6],
+    ['corpseCloth', 1190.2, 219.6, 1],
+    ['spearRow', 1178, 221.6, 0.1],
+    ['wagonWreck', 1177.6, 226.4, 0.6],
+    ['signpost', 1195.8, 227, 0.2],
+    ['brazierIron', 1189.4, 217.8, 0, { lit: true }],
+    // 踏み跡。白い杭と灯りが、崩れた壁まで続く。
+    ['cairn', 1166.4, 224.6, 0.4],
+    ['lanternHook', 1157.4, 220.4, 0.2, { lit: true }],
+    ['boneSpur', 1147.6, 217.4, 0.8],
+    ['corpseCloth', 1142, 206.4, 0.5],
+    ['lanternHook', 1145.6, 199.6, 0.2, { lit: true }],
+    ['siegeTower', 1147, 180.4, quarter + 0.1],
+    ['ladderLong', 1150.6, 184.6, quarter],
+    ['scree', 1149.6, 192.6, 0.3],
+    ['rockBig', 1141.6, 191.4, 0.7],
+    ['toothRow', 1240, 196, 1.3],
+    ['toothRow', 1241.2, 189.6, 1.5],
+    // 堀の底。
+    ['bones', 1170, 214.2, 0.4],
+    ['corpseHeap', 1187.6, 214.2, 0.2],
+    ['corpseCloth', 1198.4, 214.2, 1.3],
+    ['skulls', 1205.4, 214.4, 0.6],
+    ['pikes', 1212.4, 214.2, 0.5],
+    ['lanternHook', drain.x + 3.4, drain.y + 1.8, 0, { lit: true }],
+    ['sewerMouth', drain.x, drain.y, 0],
+  ])
+  s.post('bridge', 'sign', '上がったままの跳ね橋', s.at(1192.4, 218.4), {
+    text: '橋は内側から上げてある。鎖に新しい油が差してある。堀の底、西の方に、水落としの灯りが見える。',
+    reach: 2.4,
+    when: '!fortressBridge',
+  })
+  s.post('sign', 'sign', '城塞の立て札', s.at(1195.8, 228), {
+    text: '「見張りの城塞」。矢印は二本。門へ、もう一本は西の踏み跡へ。その下に「夜に光る方を、見返すな」。',
+    reach: 2.2,
+  })
+  s.post('tower', 'sign', '攻城塔の残骸', s.at(1149.8, 184.4), {
+    text: '塔は城の外へ向いて立っている。攻めた者の物ではない。中の者が、これで外へ出ようとした。',
+    reach: 2.6,
+  })
+  s.store('tower', '攻城塔の荷', s.at(1149.4, 178.4), {
+    fixed: ['rope*2', 'plank*3', 'bandage'],
+    reach: 2.8,
+  })
+  s.store('post', '見張り小屋の箱', s.at(1200.4, 222.4), { table: 'soldier', reach: 3 })
+  s.seat('moat1', 'ghoul', { ...s.at(1187, 214.2), turn: 1 }, { routine: 'eat' })
+  s.seat('moat2', 'ghoul', { ...s.at(1204, 214.4), turn: 3 }, { routine: 'eat' })
+  s.seat('breach1', 'ghoul', { ...s.at(1147.6, 194), turn: 1 }, { mood: 'asleep' })
+  s.seat('outWyvern', 'wyvern', { ...s.at(1146, 176), turn: 0 })
+  s.seat('bank1', 'walker', { ...s.at(1181, 223.6), turn: -1 }, { routine: 'carry' })
+  s.seat('bank2', 'walker', { ...s.at(1203, 225.4), turn: -2.2 }, { routine: 'stand' })
+  for (const [id, x, y, r, n] of [
+    ['west', 1140, 186, 16, 16],
+    ['east', 1240, 188, 15, 16],
+    ['north', 1190, 138, 24, 20],
+    ['south', 1192, 226, 26, 18],
+  ] as const) {
+    grove(
+      s,
+      `rock/${id}`,
+      x,
+      y,
+      r,
+      ['rockA', 'rockB', 'rockC', 'boneSpur', 'boulder0', 'boulder1'],
+      {
+        n,
+        gap: 0.9,
+        clump: 0.5,
+        size: [0.7, 1.1],
+      },
+    )
+    grove(s, `scrub/${id}`, x, y, r, ['thornTree', 'pineDead', 'bramble', 'tallGrass', 'thistle'], {
+      n: 12,
+      gap: 1.2,
+      clump: 0.8,
+      size: [0.7, 1],
+    })
+  }
+}
