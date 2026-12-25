@@ -6,6 +6,7 @@ import path from 'node:path'
 import { clamp, mix, smooth } from '../src/core/math.ts'
 import { coast, places, size, veins } from '../src/world/chart.ts'
 import { survey } from '../src/world/survey.ts'
+import { rise } from './colossus.ts'
 import { png } from './png.ts'
 import { stale } from './stale.ts'
 
@@ -13,14 +14,22 @@ const job = stale(
   'vista',
   [
     'tools/vista.ts',
+    'tools/colossus.ts',
     'src/world/chart.ts',
     'src/world/land.ts',
     'src/world/survey.ts',
     'src/world/regions',
   ],
-  ['vista.png', 'vista.bin', 'outlookDay.png', 'outlookNight.png', 'outlook.json'].map(
-    (f) => `public/packs/${f}`,
-  ),
+  [
+    'vista.png',
+    'vista.bin',
+    'outlookDay.png',
+    'outlookNight.png',
+    'outlook.json',
+    'endStop.png',
+    'endWake.png',
+    'endGuard.png',
+  ].map((f) => `public/packs/${f}`),
 )
 if (job.same) process.exit()
 
@@ -48,6 +57,26 @@ const day: Tone = {
   land: [3.5, 3.4, 2.4],
   roof: [46, 48, 60],
 }
+// 結末の三つの空。鼓動の止まった朝、立ち上がった後の空、静かな夜。
+const dawn: Tone = {
+  high: [70, 82, 112],
+  low: [222, 176, 146],
+  glare: [2, 1.5, 0.9],
+  mist: [186, 160, 148],
+  bank: [214, 186, 166],
+  land: [2.7, 2.4, 2.1],
+  roof: [40, 42, 58],
+}
+const torn: Tone = {
+  high: [30, 18, 30],
+  low: [132, 62, 60],
+  glare: [1.6, 0.8, 0.7],
+  mist: [104, 58, 64],
+  bank: [128, 72, 72],
+  land: [1.7, 1.05, 1.2],
+  roof: [18, 12, 20],
+}
+const calm: Tone = { ...night, high: [9, 14, 32], low: [40, 58, 92], bank: [66, 80, 112] }
 const noise = (x: number, y: number) => {
   const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453
   return v - Math.floor(v)
@@ -176,7 +205,9 @@ function paint({ eye, turn, focal, horizon, first, t }: Sight) {
         b = mix(t.high[2], t.low[2], u ** 1.7) + (m * 66 + edge * (12 + m * 70)) * t.glare[2]
       const k = 1 - dark * 0.42
       const star =
-        t === night && noise(x * 1.7, y * 2.3) > 0.9978 && c < 0.45 ? 80 * (1 - u) * noise(x, y) : 0
+        (t === night || t === calm) && noise(x * 1.7, y * 2.3) > 0.9978 && c < 0.45
+          ? 80 * (1 - u) * noise(x, y)
+          : 0
       // 色の段を、升目の粒で崩す。
       const q = (v: number) => Math.round((v * k + star) / 5 + (((x + y) & 1) - 0.5) * 0.7) * 5
       put(x, y, q(r), q(g), q(b))
@@ -361,6 +392,50 @@ const { base, glows, lamps } = paint({
   t: night,
 })
 save('vista', base)
+// 結末の絵。同じ島を、選んだ後の姿で見せる。
+const tint = (list: Light[], page: Float32Array, c: Rgb, k: number) => {
+  for (const l of list)
+    for (let q = 0; q < 3; q++) {
+      const i = l.at * 3 + q
+      page[i] = mix(page[i]!, c[q]!, clamp(l.b * k))
+    }
+}
+{
+  const same = {
+    eye: above,
+    turn: Math.atan2(places.city.y - above.y, places.city.x - above.x) - 0.12,
+    focal: 520,
+    horizon: 128,
+    first: 40,
+  }
+  // 血の流れは乾いて黒い筋になり、灯りは一つもない。
+  const stop = paint({ ...same, t: dawn })
+  tint(stop.glows, stop.base, [54, 34, 40], 0.9)
+  save('endStop', stop.base)
+  // 血は細く残り、村と都に、人の点けた灯りだけが見える。
+  const guard = paint({ ...same, t: calm })
+  tint(guard.glows, guard.base, [128, 34, 26], 0.42)
+  tint(
+    guard.lamps.filter((l) => l.a > 0.72),
+    guard.base,
+    [255, 190, 104],
+    1.4,
+  )
+  save('endGuard', guard.base)
+  // 沖から見る。島のあった所に、体が立っている。
+  const off = { x: above.x - 330, y: above.y + 60, z: 96 }
+  const wake = paint({
+    eye: off,
+    turn: Math.atan2(places.city.y - off.y, places.city.x - off.x) - 0.02,
+    focal: 520,
+    horizon: 232,
+    first: 40,
+    t: torn,
+  })
+  tint(wake.glows, wake.base, [255, 96, 40], 1)
+  rise({ base: wake.base, w: W, h: H, soft, noise }, 262)
+  save('endWake', wake.base)
+}
 // 村の見張り台。古戦場から城塞まで、四つの楔が一枚に収まる向きと広さで見る。
 const tower = { eye: { x: 436, y: 210, z: 58 }, turn: 0.67, focal: 262, horizon: 150, first: 22 }
 const views = { Day: day, Night: night }

@@ -944,6 +944,34 @@ div.classes {
 }
 
 /* 結末 */
+.sight {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+  animation: behold 7s both;
+}
+.ending.all .sight {
+  animation-duration: 0.6s;
+}
+@keyframes behold {
+  0% {
+    opacity: 0;
+    filter: none;
+  }
+  35%,
+  72% {
+    opacity: 1;
+    filter: none;
+  }
+  100% {
+    opacity: 1;
+    filter: brightness(0.36) saturate(0.8);
+  }
+}
 .screen.ending {
   background: none;
 }

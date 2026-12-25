@@ -883,7 +883,7 @@ export class App {
           : e === 'guard'
             ? [{ text: '次の主人公で続ける', main: true, run: () => this.next() }, home]
             : [home]
-      this.screens.push({ name: 'ending', root: endingPanel(endingText(game), choices) })
+      this.screens.push({ name: 'ending', root: endingPanel(e, endingText(game), choices) })
     }, 3600)
   }
 
