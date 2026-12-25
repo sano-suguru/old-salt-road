@@ -396,6 +396,7 @@ export class Scene {
       air: this.air,
       beat,
       gore: o.gore,
+      plain: o.light,
       mood: [
         o.bright * this.blind,
         (1 - 0.35 * this.wound) * (1 - 0.3 * cold),

@@ -66,6 +66,8 @@ export type Shot = {
   // 残酷な表現を控えめにする時は0。
   gore: number
   mood: readonly [number, number, number, number]
+  // 軽量設定。日差しの帯と、にじみを省く。
+  plain?: boolean
   pulse: readonly [number, number, number, number]
   seconds: number
 }
@@ -543,7 +545,7 @@ export class Stage {
     gl.uniform3f(gather.at('sunColor'), ...s.sky.sun)
     gl.uniform3f(
       gather.at('haze'),
-      s.layer || s.indoors ? 0 : s.sky.haze[0],
+      s.layer || s.indoors || s.plain ? 0 : s.sky.haze[0],
       s.sky.haze[1],
       s.sky.haze[2],
     )
@@ -573,7 +575,7 @@ export class Stage {
     gl.uniform2i(finish.at('origin'), at.x, -at.y)
     this.full()
     gl.enable(gl.DEPTH_TEST)
-    this.bloom = s.mood[0]
+    this.bloom = s.plain ? 0 : s.mood[0]
     this.present()
   }
   private send(sight: Sight) {
