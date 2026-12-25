@@ -347,6 +347,8 @@ function glowOffers(g: Game, out: Offer[]) {
 }
 function waterOffers(g: Game, out: Offer[]) {
   const h = g.state.hero
+  // 心臓への道を流れるのは、水ではない。
+  if (g.site.cave(h.layer)?.plan.region === 'heart') return
   for (const d of [0.2, 0.9, 1.4]) {
     const x = h.x + Math.cos(h.facing) * d,
       y = h.y + Math.sin(h.facing) * d,
@@ -473,6 +475,9 @@ function postOffers(g: Game, p: Post, out: Offer[]) {
       add('deed', d.verb, { rank: 1.2, time: d.time ?? 0, ...(why ? { why } : {}) })
       break
     }
+    case 'core':
+      if (g.flag('wardenDown') && !g.state.ending) add('choose', '心臓に手を伸ばす', { rank: 3 })
+      break
     case 'knock':
       add('knock', '戸を叩く', { rank: 0.4 })
       break
@@ -733,6 +738,9 @@ function usePost(g: Game, act: string, target: string, data?: string) {
       return
     case 'rest':
       g.news.push({ kind: 'panel', panel: 'sleep', target })
+      return
+    case 'choose':
+      g.news.push({ kind: 'panel', panel: 'choose', target })
       return
     case 'gaze':
       g.news.push({ kind: 'panel', panel: 'outlook', target })

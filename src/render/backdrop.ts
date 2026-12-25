@@ -668,6 +668,9 @@ export class Backdrop {
         this.at = m.at
         this.making = undefined
         this.dirty.length = 0
+        // 作る間に日影の図が動くと、升目ごとに濃さが変わる。替えた時にそろえる。
+        this.stale = true
+        this.rested = -1
         swapped = true
       }
     }

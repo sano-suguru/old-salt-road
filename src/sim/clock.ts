@@ -21,16 +21,21 @@ const hearts = (g: Game) => {
   const { hero } = g.state
   return hero.layer > 0 && g.site.cave(hero.layer)?.plan.region === 'heart'
 }
+// 心臓の近くでは、鼓動が速い（秒）。守るものが傷つくほど速くなる。
+const close = [8.4, 8.4, 7.2, 6]
 function beat(g: Game) {
-  const { state } = g
+  const { state } = g,
+    down = hearts(g),
+    gap = down ? Math.min(gapOf(g), close[g.flag('wardenPhase')]! / 80) : gapOf(g)
+  // 昼に下りた時も、すぐに鼓動が届く。
+  if (down && state.beat.next - state.time > gap * 3.3) state.beat.next = state.time + gap
   if (state.time < state.beat.next) return
   if (state.ending === 'stop' || state.ending === 'wake') {
     state.beat.next = state.time + 9999
     return
   }
   const hour = hourOf(state),
-    night = isNight(state),
-    down = hearts(g)
+    night = isNight(state)
   const first = night && hour < 21 && state.flags['beatNight'] !== nightOf(state) + 1
   if (!night && !down) {
     // 昼は止んでいる。次は夕方。
@@ -40,7 +45,7 @@ function beat(g: Game) {
   state.beat.last = state.tick
   state.beat.n++
   const slow = state.ending === 'guard' ? 3 : 1
-  state.beat.next = state.time + gapOf(g) * slow * (0.92 + g.random('beat')() * 0.16)
+  state.beat.next = state.time + gap * slow * (0.92 + g.random('beat')() * 0.16)
   if (first) {
     state.beat.first = state.tick
     state.flags['beatNight'] = nightOf(state) + 1

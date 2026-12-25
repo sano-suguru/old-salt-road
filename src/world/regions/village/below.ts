@@ -185,7 +185,7 @@ export function below(s: Site) {
   s.pass(
     'rock',
     '岩の隙間',
-    { ...s.at(380.4, 222.6), turn: Math.PI },
+    { ...s.at(380.8, 219.4), turn: Math.PI / 2 },
     { ...under(383.4, 226), turn: 0 },
   )
 }

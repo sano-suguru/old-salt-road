@@ -19,7 +19,15 @@ export function begin(g: Game, who: FolkId): TalkView {
   const lines = f.met ? [...greeting(g, who)] : [...tell(g, who, 'first')]
   return { who, lines, at: 0 }
 }
-export function talkPanel(g: Game, v: TalkView, send: Send, redraw: () => void, close: () => void) {
+// key は、押し続けて先へ進めるキーの名。
+export function talkPanel(
+  g: Game,
+  v: TalkView,
+  key: string,
+  send: Send,
+  redraw: () => void,
+  close: () => void,
+) {
   const { who } = v,
     f = g.state.folk[who]
   const root = el('div', 'panel talk')
@@ -48,7 +56,7 @@ export function talkPanel(g: Game, v: TalkView, send: Send, redraw: () => void, 
   if (v.at < v.lines.length - 1)
     asks.append(
       button(
-        '続きを聞く',
+        el('span', '', el('kbd', '', key), '続きを聞く'),
         () => {
           v.at++
           redraw()
@@ -168,7 +176,7 @@ function tradeView(g: Game, v: TalkView, send: Send, redraw: () => void) {
           redraw()
         },
         'main',
-        fair ? false : theirs ? '値打ちが足りない' : 'もらう物がない',
+        fair ? false : theirs ? '値打ちが足りない' : '欲しい物を選んでいない',
       ),
     ),
   )

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { hero, playing, start, title, walk, watch } from './play.ts'
+import { hero, playing, pressIn, screen, start, title, walk, watch } from './play.ts'
 
 test('題名の画面を開いても、コンソールに誤りが出ない', async ({ page }) => {
   const bad = watch(page, true)
@@ -61,4 +61,25 @@ test('キーボードだけで、題名から始めるところまで進める',
   await playing(page)
   expect((await hero(page)).cls).toBe('headsman')
   expect(bad).toEqual([])
+})
+test('マウスで指しただけではクラスが変わらず、光る項目は一つだけになる', async ({ page }) => {
+  await title(page)
+  await pressIn(page, '世界を選ぶ')
+  await screen(page, 'worlds').getByRole('button', { name: 'ここで始める' }).first().click()
+  const knight = page.locator('[data-cls="knight"]'),
+    hunter = page.locator('[data-cls="hunter"]')
+  await expect(knight).toHaveClass(/on/, { timeout: 60000 })
+  await hunter.hover()
+  await expect(knight).toHaveClass(/on/)
+  const glow = () =>
+    page.evaluate(
+      () =>
+        [...document.querySelectorAll('.classes nav button')].filter(
+          (b) => getComputedStyle(b).backgroundColor === 'rgb(58, 34, 28)',
+        ).length,
+    )
+  expect(await glow()).toBe(1)
+  await page.keyboard.press('ArrowRight')
+  // キーで選んだ所は下線で示すので、マウスの下に残っていた色は消える。
+  await expect.poll(glow).toBe(0)
 })

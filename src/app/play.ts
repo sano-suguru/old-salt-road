@@ -243,6 +243,7 @@ export class Play {
       this.paused ? [] : this.list,
       this.pick,
       where,
+      { ...own, foot: this.page(hero.x, hero.y, hero.z).y },
       this.sound.captions(),
       now > this.alarm,
     )

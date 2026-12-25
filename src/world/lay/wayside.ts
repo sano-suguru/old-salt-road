@@ -8,7 +8,8 @@ export type Verge = {
   at(a: number, b: number): Pos
   turn: number
 }
-export function verge(s: Site, id: string, u: number): Verge {
+// 道のりの u（0〜1）の所と、進む向き。
+export function along(id: string, u: number) {
   const road = roads.find((r) => r.id === id)
   if (!road) throw Error(`道がありません: ${id}`)
   const path = curved(road.path)
@@ -23,9 +24,14 @@ export function verge(s: Site, id: string, u: number): Verge {
     p = path[i - 1]!,
     q = path[i]!,
     k = (goal - far[i - 1]!) / (far[i]! - far[i - 1]!)
-  const x = p.x + (q.x - p.x) * k,
-    y = p.y + (q.y - p.y) * k,
-    turn = Math.atan2(q.y - p.y, q.x - p.x),
+  return {
+    x: p.x + (q.x - p.x) * k,
+    y: p.y + (q.y - p.y) * k,
+    turn: Math.atan2(q.y - p.y, q.x - p.x),
+  }
+}
+export function verge(s: Site, id: string, u: number): Verge {
+  const { x, y, turn } = along(id, u),
     c = Math.cos(turn),
     n = Math.sin(turn)
   const spot = (a: number, b: number) => ({ x: x + a * c - b * n, y: y + a * n + b * c })

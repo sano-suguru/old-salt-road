@@ -10,6 +10,7 @@ import { city } from './city/index.ts'
 import { forest } from './forest/index.ts'
 import { fortress } from './fortress/index.ts'
 import { flower } from './flower/index.ts'
+import { heart } from './heart/index.ts'
 
 // 地形と配置を重ねる順。後の地域が前の地形を上書きする。野原は、ほかの物を避けて最後に埋める。
 export const regions: readonly Region[] = [
@@ -22,6 +23,7 @@ export const regions: readonly Region[] = [
   forest,
   fortress,
   flower,
+  heart,
   road,
   wild,
 ]
