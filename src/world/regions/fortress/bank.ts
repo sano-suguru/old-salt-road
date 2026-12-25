@@ -38,6 +38,12 @@ export function bank(s: Site) {
     ['rockBig', 1141.6, 191.4, 0.7],
     ['toothRow', 1240, 196, 1.3],
     ['toothRow', 1241.2, 189.6, 1.5],
+    // 北の外。攻城塔から崖の割れ目まで、逃げた者の跡が続く。
+    ['corpseCloth', 1149, 163.6, 1.1],
+    ['bannerTorn', 1147.4, 161.6, 0.3],
+    ['cairn', 1151.4, 146.4, 0.5],
+    ['corpseCloth', 1166.4, 143.6, 0.2],
+    ['spearRow', 1169.4, 142.8, 0.2],
     // 堀の底。
     ['bones', 1170, 214.2, 0.4],
     ['corpseHeap', 1187.6, 214.2, 0.2],
@@ -59,6 +65,18 @@ export function bank(s: Site) {
   s.post('tower', 'sign', '攻城塔の残骸', s.at(1149.8, 184.4), {
     text: '塔は城の外へ向いて立っている。攻めた者の物ではない。中の者が、これで外へ出ようとした。',
     reach: 2.6,
+  })
+  s.store('runner', '壁の外で倒れた兵', s.at(1149, 163.6), {
+    fixed: ['bandage', 'coin*7', 'arrow*4'],
+    reach: 1.8,
+  })
+  s.post('cairn', 'sign', '崖へ続く石積み', s.at(1151.4, 146.4), {
+    text: '石に炭で矢印が描いてある。「壁沿いに東へ。塔の外の割れ目から、下へ入れる。逃げる時も同じ道」',
+    reach: 2.2,
+  })
+  s.store('north', '槍を杖にした兵の荷', s.at(1166.4, 143.6), {
+    fixed: ['waterskin', 'bread', 'firepot'],
+    reach: 1.8,
   })
   s.store('tower', '攻城塔の荷', s.at(1149.4, 178.4), {
     fixed: ['rope*2', 'plank*3', 'bandage'],
