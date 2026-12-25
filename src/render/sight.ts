@@ -101,6 +101,11 @@ function outline(cave: Cave) {
   }
   return map
 }
+// 立木の幹や柱。首を振れば向こうが見える太さなので、主人公の目は遮らない。家の壁は、窓の脇の細い所も残す。
+const slender = (space: Space, b: Box) =>
+  Math.max(b.hw, b.hd) < 0.45 &&
+  Math.min(b.hw, b.hd) > Math.max(b.hw, b.hd) * 0.8 &&
+  !space.site.items[b.item]?.house
 export type Lamp = Pos & {
   hue: readonly [number, number, number]
   power: number
@@ -152,6 +157,7 @@ export class Sight {
     space.within(p.layer, p.x, p.y, r, this.boxes)
     for (const b of this.boxes) {
       if (b.open || (eye && !b.look) || b.z0 > height || b.z1 < height) continue
+      if (eye && slender(space, b)) continue
       const ax = b.c * b.hw,
         ay = b.s * b.hw,
         bx = -b.s * b.hd,

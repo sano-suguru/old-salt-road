@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { lampLimit, rays } from '../src/render/shaders/common.ts'
 import { Sight } from '../src/render/sight.ts'
-import { arena, mid } from './sim-arena.ts'
+import { arena, mid, wall } from './sim-arena.ts'
 
 // 主人公の視界を遮る、背の高い草と葦。
 const look = (part: string, crouch = false, from = 0) => {
@@ -21,6 +21,13 @@ const look = (part: string, crouch = false, from = 0) => {
 }
 // 目の高さで東を見通せる距離。
 const east = (s: Sight) => s.reach[(lampLimit + 1) * rays * 4 + rays / 2]!
+// 主人公と相手の間に柱を置いて、向こうが見えるか。
+const past = (hw: number, hd: number) => {
+  const g = arena({ lay: (s) => s.wall(wall(3, 0, hw, hd)) }),
+    sight = new Sight()
+  sight.look(g.space, { layer: 0, ...mid, z: 0, facing: 0, storey: '', crouch: false }, 1, 18)
+  return sight.sees({ layer: 0, x: mid.x + 9, y: mid.y, z: 0 }, 0.05)
+}
 
 describe('草に遮られる視界', () => {
   it('葦の向こうの人は見えず、手前と、葦より高い者は見える', () => {
@@ -47,5 +54,10 @@ describe('草に遮られる視界', () => {
     const { hidden, sight } = look('fern')
     expect(hidden(12, 0.4)).toBe(false)
     expect(east(sight)).toBe(99)
+  })
+  it('細い幹や柱は遮らず、太い柱と薄い壁は遮る', () => {
+    expect(past(0.3, 0.3)).toBe(true)
+    expect(past(0.6, 0.6)).toBe(false)
+    expect(past(0.1, 0.4)).toBe(false)
   })
 })

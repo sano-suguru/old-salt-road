@@ -334,6 +334,8 @@ void main(){
  // 見えない所を、見えている時より明るくしない。
  float most=mix(.7,.85,day*eye.w)*dot(c,vec3(.35,.5,.15))+.012,mine=dot(past,vec3(.35,.5,.15));
  past*=mix(1.,min(1.,most/max(mine,.001)),day*max(eye.w,open));
+ // 昼の屋外では、見えない所も今の光の色のまま、少し沈めるだけにする。
+ past=mix(past,c*.8,.8*eye.w*smoothstep(0.,.3,day));
  // 地下の高い所は、天井の闇に溶かす。灯りの届く所は残す。
  if(cave==1){float up=1.-.94*smoothstep(5.,8.4,tall)*smoothstep(.5,.06,fire);c*=up;past*=up;}
  // 靄の濃さは画面上の遠さで決め、手前の高い屋根だけが霞まないようにする。

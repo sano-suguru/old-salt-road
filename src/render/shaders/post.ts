@@ -392,8 +392,8 @@ void main(){
  ivec2 q=spot&3;
  // 暗い所の段を細かくし、闇に市松の粒を浮かせない。
  c=floor(sqrt(max(c,0.))*60.+bayer[q.x+4*q.y]/16.)/60.;c*=c;
- // 表示の範囲を変える間だけ、前の画面を市松に溶かす。
- if(blend>0.&&bayer[q.x+4*q.y]/16.<blend)c=texelFetch(previous,at,0).rgb;
+ // 表示の範囲を変える間だけ、前の画面を重ねて薄める。
+ if(blend>0.)c=mix(c,texelFetch(previous,at,0).rgb,smoothstep(0.,1.,blend));
  outputColor=vec4(c,1.);
 }
 `

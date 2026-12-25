@@ -736,9 +736,18 @@ export class Stage {
     const { gl } = this.kit,
       { sight } = s
     gl.uniform4f(p.at('eye'), sight.x, sight.y, sight.z, s.indoors ? 0 : 1)
-    // 遠くまで見える昼は縁だけを、暗い夜は中ほどからなだらかに落とす。
-    const edge = 0.6 + 0.22 * clamp((sight.range - 9) / 7)
-    gl.uniform4f(p.at('gaze'), Math.cos(sight.facing), Math.sin(sight.facing), edge, sight.range)
+    // 暗い夜は中ほどからなだらかに落とす。
+    const edge = 0.6 + 0.22 * clamp((sight.range - 9) / 7),
+      // 昼の屋外は境を広く取り、遠くまで少しずつ薄れさせる。
+      sunny = s.indoors || s.layer ? 0 : clamp(s.sky.day * 3),
+      far = sight.range * (1 + 0.5 * sunny)
+    gl.uniform4f(
+      p.at('gaze'),
+      Math.cos(sight.facing),
+      Math.sin(sight.facing),
+      edge + (0.4 - edge) * sunny,
+      far,
+    )
     gl.uniform4f(p.at('chart'), sight.origin.x, sight.origin.y, chartMetres, 0)
     gl.uniform4fv(p.at('lamps'), sight.lamps)
     gl.uniform4fv(p.at('hues'), sight.hues)
