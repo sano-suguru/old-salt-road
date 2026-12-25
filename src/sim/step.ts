@@ -32,6 +32,7 @@ import { harmHero } from './hurt.ts'
 import { still, type Command, type Input } from './input.ts'
 import { gather } from './lamps.ts'
 import { remember } from './map.ts'
+import { shade } from './shade.ts'
 import { watch } from './watch.ts'
 import { dawn, guardMost, omens, waves } from './night.ts'
 import { forebode } from './omen.ts'
@@ -117,6 +118,7 @@ export function step(g: Game, i: Input) {
   drift(g)
   forebode(g)
   omens(g)
+  shade(g)
   closing(g)
   runEvents(g)
   slow(g, hours)

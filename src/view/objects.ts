@@ -3,8 +3,9 @@ import { chance } from '../art/grain.ts'
 import type { Thing } from '../render/stage.ts'
 import { itemOf } from '../sim/data/items.ts'
 import { foeOf } from '../sim/data/foes.ts'
-import { doorState, opened, swingMost } from '../sim/doors.ts'
+import { doorState, middle, opened, swingMost } from '../sim/doors.ts'
 import type { Game } from '../sim/game.ts'
+import { across, shadeDoor } from '../sim/shade.ts'
 import { plans } from '../sim/works.ts'
 import { isDead } from '../sim/data/foes.ts'
 import type { Built } from '../sim/state.ts'
@@ -23,6 +24,22 @@ export function objects(g: Game, out: Thing[], sees: Sees, gore: number, k: numb
     if (!close(d) || !site.shown(d)) continue
     const s = doorState(g, d),
       a = opened(g, d) * swingMost
+    const passer = state.shade
+    if (passer && passer.kind !== 'stand' && d === shadeDoor(g)) {
+      // 閉じた窓の内側に灯りが点き、その前を影が通る。
+      const m = middle(d),
+        at = across(passer, g.tick + k)
+      out.push({
+        part: Math.abs(at) > 1 ? 'windowPane' : `windowShade${Math.round((at + 1) * 3)}`,
+        x: m.x,
+        y: m.y,
+        z: d.z,
+        turn: d.turn,
+        size: d.h,
+        lit: true,
+      })
+      continue
+    }
     if (s.hp > 0) {
       // 傷んだ戸は、叩かれるたびに揺れる。
       const worn = 1 - s.hp / d.hard

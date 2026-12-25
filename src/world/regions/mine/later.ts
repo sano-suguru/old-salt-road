@@ -3,6 +3,8 @@ import { things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
 
 export function later(s: Site) {
+  // 墓の前に、時々人影が立つ。
+  s.post('shade', 'shade', '', s.at(975, 527))
   s.put('kennel', 968.8, 504, { turn: 0.2 })
   s.seat('lodge/dog', 'dog', { ...s.at(969.6, 505.3), turn: 1 }, { mood: 'fixed' })
   s.seat('graves/bearer', 'bearer', { ...s.at(961, 526), turn: 0.3 })

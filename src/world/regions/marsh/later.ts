@@ -3,6 +3,8 @@ import { things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
 
 export function later(s: Site) {
+  // 墓の前に、時々人影が立つ。
+  s.post('shade', 'shade', '', s.at(690, 550))
   s.put('kennel', 732, 597, { turn: 0.3 })
   s.seat('hut/dog', 'dog', { ...s.at(732.6, 598.3), turn: 1.6 }, { mood: 'fixed' })
   // 空けてある9つの場所へ、杭が一本ずつ増える。

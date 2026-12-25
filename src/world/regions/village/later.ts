@@ -6,6 +6,8 @@ import type { Site } from '../../site.ts'
 const quarter = Math.PI / 2
 // 日が経った後と、楔を打った後の村。何が起きたかは、並べた跡から考えてもらう。
 export function later(s: Site) {
+  // 墓の前に、時々人影が立つ。
+  s.post('shade', 'shade', '', s.at(462.2, 222.6))
   const home = (part: string) => s.houses.find((h) => h.item.part === part)!
   mornings(s, home)
   lives(s)

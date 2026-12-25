@@ -1,6 +1,7 @@
 import { oneOf } from '../core/keys.ts'
 import { dice, type Dice } from '../core/rng.ts'
 import type { Pos } from '../world/site.ts'
+import type { Shade } from './shade.ts'
 
 // 保存する世界の状態。配置から作り直せる物は入れない。JSON にそのまま書ける形だけを使う。
 // 生成の結果が変わる変更をした時は edition を上げる。古い保存は読み込まない。
@@ -316,6 +317,8 @@ export type State = {
   ending?: 'stop' | 'wake' | 'guard'
   after?: boolean
   used: { blood: number; kills: number; deaths: number }
+  // 今見えている影。
+  shade?: Shade
   // 戸口を通って追ってくる途中の敵。
   followers: { foe: string; pass: string; side: 'a' | 'b'; at: number }[]
 }

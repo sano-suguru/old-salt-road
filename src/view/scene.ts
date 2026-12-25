@@ -6,6 +6,7 @@ import { Sight, type Lamp } from '../render/sight.ts'
 import { type Camera } from '../render/screen.ts'
 import { daylight, heartbeat, skyOf } from '../render/sky.ts'
 import { type Shot, type Stage, type Thing } from '../render/stage.ts'
+import { lasts, where } from '../sim/shade.ts'
 import { beam, rays } from '../sim/bosses/eye.ts'
 import { middle } from '../sim/doors.ts'
 import { foeOf } from '../sim/data/foes.ts'
@@ -342,6 +343,23 @@ export class Scene {
     }
     const phantom = this.figments.draw(g, k)
     if (phantom) this.person(phantom, seconds)
+    const stander = state.shade?.kind === 'stand' ? where(g, state.shade) : undefined
+    const stood = g.tick + k - (state.shade?.since ?? 0)
+    if (stander && this.sight.sees(stander))
+      this.person(
+        {
+          id: `shade/${state.shade!.id}`,
+          kind: 'walker',
+          seed: Math.round(stander.x) % 40,
+          x: stander.x,
+          y: stander.y,
+          z: stander.z,
+          facing: Math.atan2(stander.y - h.y, stander.x - h.x),
+          mind: 'idle',
+          fade: Math.min(0.9, stood / 40, (lasts.stand - stood) / 40),
+        },
+        seconds,
+      )
 
     // 物と粒。
     objects(g, this.things, (p) => this.sight.sees(p), o.gore, k)

@@ -3,6 +3,8 @@ import { things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
 
 export function later(s: Site) {
+  // 墓の前に、時々人影が立つ。
+  s.post('shade', 'shade', '', s.at(1318, 302.6))
   bodies(
     s,
     'fallen',

@@ -5,6 +5,8 @@ import type { Site } from '../../site.ts'
 const panes = (h: Site['houses'][number]) =>
   h.doors.filter((d) => d.kind === 'window' && d.z - h.item.z < 2).map((d) => d.id)
 export function later(s: Site) {
+  // 墓の前に、時々人影が立つ。
+  s.post('shade', 'shade', '', s.at(993, 319))
   const named = (name: string) => s.houses.find((h) => h.name === name)!
   // 西の門から広場へ、戸口の跡が日ごとに近づく。
   const chandler = named('蝋燭屋'),
