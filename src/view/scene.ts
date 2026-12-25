@@ -28,6 +28,7 @@ import { airs } from './airs.ts'
 import { between, folkSubject, foeSubject, heroSubject, type Was } from './poses.ts'
 import { ranges } from './ranges.ts'
 import { settle, swarmed, veiled } from './swarm.ts'
+import { throb } from './throb.ts'
 
 // 世界の状態を一コマの絵に直す。状態は書き換えない。
 export type Look = {
@@ -442,6 +443,7 @@ export class Scene {
       beat,
       ripple: this.effects.ripple,
       leaks: room && leaks(g, room),
+      throb: throb(g, k, o.shake),
       gore: o.gore,
       plain: o.light,
       mood: [

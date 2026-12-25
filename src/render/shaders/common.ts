@@ -9,6 +9,8 @@ export const tallest = 256
 export const lampLimit = 12
 // 床板の隙間から光を漏らす灯りの数。
 export const leakLimit = 4
+// 鼓動のうねりを1 mごとに渡す数。心臓への道の入口は、心臓から約75 m離れている。
+export const ringLimit = 80
 export const bodyLimit = 8
 export const rays = 256
 export const ringMetres = 64

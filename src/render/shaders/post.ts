@@ -1,5 +1,5 @@
 import { H, W } from '../screen.ts'
-import { bayer, lampLimit, mapScale, mapSide, tallest, version } from './common.ts'
+import { bayer, lampLimit, mapScale, mapSide, ringLimit, tallest, version } from './common.ts'
 import { lamping, locate, seeing } from './light.ts'
 
 // 不動の面を余白付きの画像から写す。主人公を隠す物は、体の周りだけ抜く。
@@ -10,26 +10,40 @@ uniform sampler2D albedo,bearing,depth,shade;
 uniform sampler2D bareAlbedo,bareBearing,bareDepth,bareShade;
 uniform ivec2 origin;
 uniform ivec2 bareFrom;
+// 鼓動でうねる中心と縮尺、1 mごとの持ち上がり（画素）。
+uniform vec3 pit;
+uniform float rings[${ringLimit}];
 uniform vec3 hole;
 layout(location=0) out vec4 surface;
 layout(location=1) out vec4 facing;
 ${bayer}
 void main(){
+ ivec2 lift=ivec2(0);
+ if(pit.z>0.){
+  vec2 d=(gl_FragCoord.xy-pit.xy)*vec2(1.,1./.573576);
+  float far=max(length(d),1.),r=min(far/pit.z,${ringLimit - 1}.);
+  int i=int(r);
+  float up=mix(rings[i],rings[min(i+1,${ringLimit - 1})],fract(r));
+  lift=ivec2(floor(vec2(d.x/far*.6,1.)*up+.5));
+ }
+ // 写す元をずらすと床の奥行きも一緒にずれ、立っている者の足が隠れる。床の傾きの分を戻す。
+ float back=pit.z>0.?float(lift.y)/pit.z*1.428148/16384.:0.;
  ivec2 at=ivec2(gl_FragCoord.xy)+origin;
  if(hole.z>0.){
   vec2 d=(gl_FragCoord.xy-hole.xy)*vec2(1.,.86);
   ivec2 q=at&3;
   if(length(d)+(bayer[q.x+4*q.y]/16.-.5)*hole.z*.4<hole.z){
-   ivec2 to=ivec2(gl_FragCoord.xy)-bareFrom;
+   ivec2 to=ivec2(gl_FragCoord.xy)-bareFrom-lift;
    surface=vec4(texelFetch(bareAlbedo,to,0).rgb,texelFetch(bareShade,to,0).r);
    facing=texelFetch(bareBearing,to,0);
-   gl_FragDepth=texelFetch(bareDepth,to,0).r;
+   gl_FragDepth=texelFetch(bareDepth,to,0).r-back;
    return;
   }
  }
+ at-=lift;
  surface=vec4(texelFetch(albedo,at,0).rgb,texelFetch(shade,at,0).r);
  facing=texelFetch(bearing,at,0);
- gl_FragDepth=texelFetch(depth,at,0).r;
+ gl_FragDepth=texelFetch(depth,at,0).r-back;
 }
 `
 // 前の画像をずらして写す。

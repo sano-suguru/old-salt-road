@@ -63,6 +63,8 @@ export type Leaks = {
   lamps: readonly (readonly [number, number, number, number])[]
   shades: readonly (readonly [number, number])[]
 }
+// 鼓動でうねる床と壁。中心と、1 mごとの持ち上がり（画素）。
+export type Throb = { x: number; y: number; z: number; rings: Float32Array }
 export type Shot = {
   camera: Camera
   layer: number
@@ -82,6 +84,7 @@ export type Shot = {
   // 床を伝わる打撃の輪。中心、今の半径、明るさ。
   ripple?: readonly [number, number, number, number, number] | undefined
   leaks?: Leaks | undefined
+  throb?: Throb | undefined
   // 残酷な表現を控えめにする時は0。
   gore: number
   mood: readonly [number, number, number, number]
@@ -531,6 +534,16 @@ export class Stage {
     const cx = hx - at.x + W / 2,
       cy = H / 2 - (hy - at.y)
     gl.uniform3f(copy.at('hole'), cx, cy, this.hole > 0.03 ? this.hole * 1.5 * v.k : 0)
+    if (s.throb) {
+      const { x, y, z, rings } = s.throb
+      gl.uniform3f(
+        copy.at('pit'),
+        (x * ca - y * sa) * v.k - at.x + W / 2,
+        H / 2 - (((x * sa + y * ca) * sinB - z * cosB) * v.k - at.y),
+        v.k,
+      )
+      gl.uniform1fv(copy.at('rings'), rings)
+    } else gl.uniform3f(copy.at('pit'), 0, 0, 0)
     const bare = backdrop.bareAt
     if (bare)
       gl.uniform2i(
