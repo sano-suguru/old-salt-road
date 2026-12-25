@@ -147,8 +147,8 @@ void main(){
   tile.rgb=mix(tile.rgb,ichor,blood);
  }
  float view=seen(p);
- // 海の上には隠れる物がないので、向きや見た事の有無で暗くしない。
- if(water)view=max(view,.9*eye.w*smoothstep(.3,.05,abs(p.z)));
+ // 屋外の水面は地形を隠さないので、家の陰でも色を変えない。明るい扇形が水の上に出るのを防ぐ。
+ if(water)view=max(view,.92*eye.w*(1.-cover));
  // 低く切った手前の壁は、戸口や窓の筋を付けず、一様に沈める。
  if(cutting==1){
   float before=min(dot(nearA.xy,p.xy)-nearA.z,dot(nearB.xy,p.xy)-nearB.z);
