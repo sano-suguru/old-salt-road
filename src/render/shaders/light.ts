@@ -202,7 +202,7 @@ void main(){
  vec3 spark=water?sunColor*direct*(crest*.22+.5*step(.985,shine)*step(.55,dust(floor(p.xy*24.)+floor(mist.z*3.)))):sunColor*direct*b.a*.5*step(.93,shine);
  float r=distance(p.xy,eye.xy);
  // 灯りのない夜は、慣れた目で周りだけが分かる。昼の屋内は窓の明かりで部屋の奥まで分かる。
- lit+=mix(night.rgb,max(night.rgb,vec3(.64,.68,.8)*day),cover)*smoothstep(9.5+4.*day,3.,r)*(.6+.4*n.z);
+ lit+=mix(night.rgb,max(night.rgb,vec3(.64,.68,.8)*day),cover)*smoothstep(9.5+4.*max(day,eye.w),3.,r)*(.6+.4*n.z);
  float ahead=dot(p.xy-eye.xy,vec2(-projection.y,projection.x));
  if(eye.w>0.){
   // 遠い所ほど空の光を落とし、手前の高い屋根は影絵に沈める。
@@ -334,8 +334,8 @@ void main(){
  // 見えない所を、見えている時より明るくしない。
  float most=mix(.7,.85,day*eye.w)*dot(c,vec3(.35,.5,.15))+.012,mine=dot(past,vec3(.35,.5,.15));
  past*=mix(1.,min(1.,most/max(mine,.001)),day*max(eye.w,open));
- // 昼の屋外では、見えない所も今の光の色のまま、少し沈めるだけにする。
- past=mix(past,c*.8,.8*eye.w*smoothstep(0.,.3,day));
+ // 屋外では、見えない所も今の光の色のまま沈め、見える範囲の縁を円に見せない。
+ past=mix(past,c*.8,eye.w*mix(.5,.8,smoothstep(0.,.3,day)));
  // 地下の高い所は、天井の闇に溶かす。灯りの届く所は残す。
  if(cave==1){float up=1.-.94*smoothstep(5.,8.4,tall)*smoothstep(.5,.06,fire);c*=up;past*=up;}
  // 靄の濃さは画面上の遠さで決め、手前の高い屋根だけが霞まないようにする。

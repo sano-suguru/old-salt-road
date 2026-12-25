@@ -95,7 +95,10 @@ export type Hero = Pos & {
   // よろめき、打たれた時刻、掴まれている相手。
   stagger: number
   hurt: number
-  held?: { by: string; t: number; pull: number }
+  // full は、初めの掴む力。
+  held?: { by: string; t: number; pull: number; full: number }
+  // 振りほどいた直後の、続けて掴まれない間の終わり。
+  loose: number
   // 固まる息を浴びた度合い。
   stone: number
   // 梯子の途中。
@@ -439,6 +442,7 @@ export function newHero(
     soaked: 0,
     stagger: 0,
     hurt: -999,
+    loose: 0,
     stone: 0,
     stride: { d: 0, print: 0 },
     // 初めの武器は使い古してある。

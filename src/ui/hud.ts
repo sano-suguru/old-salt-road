@@ -130,11 +130,20 @@ export class Hud {
     calm: boolean,
   ) {
     const { hero } = g.state
+    // 掴まれている間は、振りほどくキーと進み具合だけを出す。
+    const caught = hero.held
+    if (caught) {
+      offers = []
+      at = { x: own.x, y: Math.max(8, own.y - 34) }
+    }
     // 行動。
-    const key = `${offers.map((o) => `${o.text}${o.why ?? ''}`).join('|')}/${pick}`
+    const key = caught
+      ? 'held'
+      : `${offers.map((o) => `${o.text}${o.why ?? ''}`).join('|')}/${pick}`
     if (key !== this.promptKey) {
       this.promptKey = key
       this.prompt.replaceChildren(
+        caught ? el('p', 'on', el('kbd', '', keyName(this.settings.keys.shove)), '振りほどく') : '',
         ...offers
           .slice(0, 5)
           .map((o, i) =>
@@ -149,7 +158,7 @@ export class Hud {
       )
       this.prompt.classList.toggle('many', offers.length > 1)
     }
-    this.prompt.style.display = offers.length && at ? '' : 'none'
+    this.prompt.style.display = (offers.length || caught) && at ? '' : 'none'
     if (at) {
       // 主人公に重なる時は、頭の上へ逃がす。
       const { offsetHeight: tall } = this.prompt,
@@ -161,8 +170,11 @@ export class Hud {
     // 時間のかかる行動。
     const { task } = hero,
       endless = !task || !Number.isFinite(task.need) || task.need > 6000
-    this.bar.style.display = task && !endless && task.need > 8 ? '' : 'none'
-    if (task && !endless) {
+    this.bar.style.display = caught || (task && !endless && task.need > 8) ? '' : 'none'
+    if (caught) {
+      this.fill.style.width = `${Math.min(100, Math.max(0, 100 - (caught.pull / caught.full) * 100))}%`
+      this.bar.style.transform = `translate(${Math.round(at!.x)}px, ${Math.round(at!.y - 8)}px)`
+    } else if (task && !endless) {
       this.fill.style.width = `${Math.min(100, (task.t / task.need) * 100)}%`
       if (at || task) {
         const p = at ?? { x: innerWidth / 2, y: innerHeight / 2 }

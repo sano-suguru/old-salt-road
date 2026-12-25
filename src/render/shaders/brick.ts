@@ -1,5 +1,5 @@
 import { special } from '../../art/tones.ts'
-import { deepen, opening, placing, shading, travelling, version } from './common.ts'
+import { bayer, deepen, opening, placing, shading, travelling, version } from './common.ts'
 
 // 建物と小物の断面。塊の表は部品ごとに一度だけ送り、置き方だけを毎回渡す。
 export const brickVertex =
@@ -92,12 +92,23 @@ export const brickColor = (moving: boolean) =>
 uniform sampler2D swatch;
 uniform int row;
 uniform float ghost;
+${moving ? `uniform vec3 hole;uniform vec4 front;\n${bayer}` : ''}
 layout(location=0) out vec4 surface;
 layout(location=1) out vec4 facing;
 void main(){
  ivec3 cell;vec3 hit,entered;vec4 ink;
  if(!march(cell,hit,entered,ink))discard;
  vec3 world=axes*(start+hit)+root;
+ ${
+   moving
+     ? `// 主人公の手前にある戸板などを、背景と同じ丸さで抜く。
+ if(hole.z>0.&&world.z>front.w&&dot(world.xy,front.xy)>front.z){
+  vec2 d=(gl_FragCoord.xy-hole.xy)*vec2(1.,.86);
+  ivec2 q=ivec2(gl_FragCoord.xy)&3;
+  if(length(d)+(bayer[q.x+4*q.y]/16.-.5)*hole.z*.4<hole.z)discard;
+ }`
+     : ''
+ }
  deepen(world);
  int which=int(ink.r*255.+.5);
  if(sliced){

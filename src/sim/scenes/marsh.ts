@@ -36,8 +36,10 @@ function tide(g: Game) {
   g.sound('pour', gate, 0, { far: 80 })
   if (dist(state.hero, gate) < 40) g.news.push({ kind: 'shake', force: 0.16, long: pace })
 }
-// 名を読み上げた後は、沼の溺死者が追わなくなる。傷つけた者だけは振り向く。
-const drowned = (f: Foe) => f.kind === 'drowned' && f.dead === undefined
+// 名を読み上げた後は、村の死者が追わなくなる。傷つけた者だけは振り向く。
+const drowned = (f: Foe) =>
+  f.dead === undefined &&
+  (f.kind === 'drowned' || (f.kind === 'walker' && dist(f.home, { x: 764, y: 562 }) < 48))
 function named(g: Game) {
   const h = g.state.hero
   // 読み上げる声は遠くまで届き、終わるまで寄せ続ける。

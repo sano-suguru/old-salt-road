@@ -143,6 +143,7 @@ export class Stage {
   private melting = false
   private last = 0
   private hole = 0
+  private gap = 0
   private hiding: readonly Item[] = []
   private bloom = 0
   lost = false
@@ -373,64 +374,65 @@ export class Stage {
   }
   // 主人公を隠している物。目へ向かう線が、手前の物の塊を通るかで調べる。
   private hiders(s: Shot) {
-    const { hero, camera } = s,
-      out: Item[] = []
-    if (s.cut || !hero.tall) return out
+    if (s.cut || !s.hero.tall) return []
+    return [...this.paint.items()].filter((it) => this.paint.alive(it) && this.hides(it, s, 0.4))
+  }
+  // near は、主人公のどれだけ手前から調べるか。
+  private hides(it: Thing, { hero, camera }: Shot, near: number) {
+    const size = it.size ?? 1,
+      m = this.atlas.models.get(it.part)
+    if (!m || m.hi[2] * size < 1.3) return false
     const sa = Math.sin(camera.angle),
-      ca = Math.cos(camera.angle)
-    for (const it of this.paint.items()) {
-      if (!this.paint.alive(it)) continue
-      const m = this.atlas.models.get(it.part)
-      if (!m || m.hi[2] * it.size < 1.3) continue
-      const c = Math.cos(it.turn),
-        q = Math.sin(it.turn),
-        px = hero.x - it.x,
-        py = hero.y - it.y,
-        x = px * c + py * q,
-        y = py * c - px * q,
-        z = hero.z - it.z
-      const d = [cosB * (sa * c + ca * q), cosB * (ca * c - sa * q), sinB]
-      const pierced = (rise: number, lo: ArrayLike<number>, hi: ArrayLike<number>, i: number) => {
-        let t0 = 0.4,
-          t1 = 60
-        const o = [x, y, z + rise]
-        for (let k = 0; k < 3 && t0 < t1; k++) {
-          const a = lo[i + k]! * it.size,
-            b = hi[i + k]! * it.size
-          if (Math.abs(d[k]!) < 1e-6) {
-            if (o[k]! < a || o[k]! > b) return false
-            continue
-          }
-          const u = (a - o[k]!) / d[k]!,
-            v = (b - o[k]!) / d[k]!
-          t0 = Math.max(t0, Math.min(u, v))
-          t1 = Math.min(t1, Math.max(u, v))
+      ca = Math.cos(camera.angle),
+      c = Math.cos(it.turn),
+      q = Math.sin(it.turn),
+      px = hero.x - it.x,
+      py = hero.y - it.y,
+      x = px * c + py * q,
+      y = py * c - px * q,
+      z = hero.z - it.z
+    const d = [cosB * (sa * c + ca * q), cosB * (ca * c - sa * q), sinB]
+    const pierced = (rise: number, lo: ArrayLike<number>, hi: ArrayLike<number>, i: number) => {
+      let t0 = near,
+        t1 = 60
+      const o = [x, y, z + rise]
+      for (let k = 0; k < 3 && t0 < t1; k++) {
+        const a = lo[i + k]! * size,
+          b = hi[i + k]! * size
+        if (Math.abs(d[k]!) < 1e-6) {
+          if (o[k]! < a || o[k]! > b) return false
+          continue
         }
-        return t0 < t1
+        const u = (a - o[k]!) / d[k]!,
+          v = (b - o[k]!) / d[k]!
+        t0 = Math.max(t0, Math.min(u, v))
+        t1 = Math.min(t1, Math.max(u, v))
       }
-      const { bounds } = m,
-        ends = bounds.subarray(3)
-      const covers = (rise: number) => {
-        if (!pierced(rise, m.lo, m.hi, 0)) return false
-        for (let i = 0; i < bounds.length; i += 6) if (pierced(rise, bounds, ends, i)) return true
-        return false
-      }
-      if (covers(hero.tall * 0.25) || covers(hero.tall * 0.8)) out.push(it)
+      return t0 < t1
     }
-    return out
+    const { bounds } = m,
+      ends = bounds.subarray(3)
+    const covers = (rise: number) => {
+      if (!pierced(rise, m.lo, m.hi, 0)) return false
+      for (let i = 0; i < bounds.length; i += 6) if (pierced(rise, bounds, ends, i)) return true
+      return false
+    }
+    return covers(hero.tall * 0.25) || covers(hero.tall * 0.8)
   }
   // 隠している物と、その中の家具を抜く。主人公を載せている物は残し、手前だけを切る。
   private omit(list: readonly Item[], hero: Shot['hero']) {
-    const gone = list.filter((it) => {
+    const bears = (it: Item) => {
       const [x, y] = local(it, hero.x, hero.y),
         z = (hero.z - it.z) / it.size
-      return !partOf(it.part).floors?.some(
+      return partOf(it.part).floors?.some(
         (f) =>
           Math.abs(f.z - z) < Math.abs(f.rise ?? 0) / 2 + 0.3 &&
           Math.hypot(f.x - x, f.y - y) < Math.hypot(f.w, f.d) / 2,
       )
-    })
+    }
+    const gone = list.filter((it) => !bears(it))
     return (it: Item) =>
+      !bears(it) &&
       gone.some((g) => {
         if (g === it) return true
         const m = this.atlas.models.get(g.part)
@@ -480,6 +482,10 @@ export class Stage {
     const hiders = this.hiders({ ...s, camera })
     if (hiders.length) this.hiding = hiders
     this.hole += ((hiders.length ? 1 : 0) - this.hole) * (1 - Math.exp(-dt * 9))
+    // 開いた戸のように動く物は、背景とは別に抜く。
+    const leaf =
+      !s.cut && hero.tall > 0 && s.things.some((t) => this.hides(t, { ...s, camera }, 0.05))
+    this.gap += ((leaf || hiders.length ? 1 : 0) - this.gap) * (1 - Math.exp(-dt * 9))
     const hx = Math.round((hero.x * ca - hero.y * sa) * v.k),
       hy = Math.round(
         ((hero.x * sa + hero.y * ca) * sinB - (hero.z + hero.tall * 0.5) * cosB) * v.k,
@@ -558,6 +564,8 @@ export class Stage {
       thing = programs.thing
     paint.aim(thing, v, ox, oy)
     paint.cut(thing, v.cut)
+    gl.uniform3f(thing.at('hole'), cx, cy, this.gap > 0.03 ? this.gap * 1.5 * v.k : 0)
+    gl.uniform4f(thing.at('front'), sa, ca, hero.x * sa + hero.y * ca + 0.05, hero.z + 0.25)
     backdrop.light(thing, s.layer)
     this.things(thing, s.things, heading, true, s.lit)
     paint.aim(figure, v, ox, oy)
@@ -749,16 +757,15 @@ export class Stage {
     const { gl } = this.kit,
       { sight } = s
     gl.uniform4f(p.at('eye'), sight.x, sight.y, sight.z, s.indoors ? 0 : 1)
-    // 暗い夜は中ほどからなだらかに落とす。
     const edge = 0.6 + 0.22 * clamp((sight.range - 9) / 7),
-      // 昼の屋外は境を広く取り、遠くまで少しずつ薄れさせる。
-      sunny = s.indoors || s.layer ? 0 : clamp(s.sky.day * 3),
-      far = sight.range * (1 + 0.5 * sunny)
+      // 屋外は境を広く取り、遠くまで少しずつ薄れさせる。
+      airy = s.indoors || s.layer ? 0 : 0.7 + 0.3 * clamp(s.sky.day * 3),
+      far = sight.range * (1 + 0.5 * airy)
     gl.uniform4f(
       p.at('gaze'),
       Math.cos(sight.facing),
       Math.sin(sight.facing),
-      edge + (0.4 - edge) * sunny,
+      edge + (0.4 - edge) * airy,
       far,
     )
     gl.uniform4f(p.at('chart'), sight.origin.x, sight.origin.y, chartMetres, 0)

@@ -188,6 +188,34 @@ describe('敵の攻撃', () => {
       expect(hero.dead, cls).toBeUndefined()
     }
   })
+  it('4体に囲まれて掴まれても、振りほどいてから3秒は続けて掴まれず、囲みの外へ走り出せる', () => {
+    const g = arena(),
+      { hero } = g.state
+    for (const [x, y] of [
+      [0.8, 0],
+      [0.9, 1],
+      [1, -1],
+      [1.9, 0.3],
+    ] as const)
+      put(g, 'walker', x, y, hunting(g))
+    run(g, 200, {}, () => !!hero.held)
+    expect(hero.held).toBeDefined()
+    run(
+      g,
+      150,
+      (t) => ({ shove: t % 6 === 0 }),
+      () => !hero.held,
+    )
+    const from = hero.x
+    let caught = 0
+    run(g, 88, { ...go(Math.PI), run: true }, () => {
+      if (hero.held) caught++
+      return false
+    })
+    expect(caught).toBe(0)
+    expect(from - hero.x).toBeGreaterThan(4)
+    expect(hero.dead).toBeUndefined()
+  })
   it('掴んだ死者が倒れるかよろめけば、すぐに歩き出せる', () => {
     for (const end of ['倒れる', 'よろめく']) {
       const g = arena(),

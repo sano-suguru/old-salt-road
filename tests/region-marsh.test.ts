@@ -198,6 +198,8 @@ describe('沈んだ村', () => {
     Object.assign(f, { mind: 'chase', aware: 1, target: 'hero' })
     const d = put(g, 'drowned', 3, 2)
     Object.assign(d, { mind: 'chase', aware: 1, target: 'hero' })
+    const w = put(g, 'walker', -3, 2)
+    Object.assign(w, { mind: 'chase', aware: 1, target: 'hero' })
     run(g, 400)
     expect(g.state.hero.hp).toBeGreaterThan(95)
     expect(f.mind).toBe('idle')

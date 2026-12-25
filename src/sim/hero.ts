@@ -1,4 +1,4 @@
-import { clamp, least, wrap, turnTo } from '../core/math.ts'
+import { clamp, dist, least, wrap, turnTo } from '../core/math.ts'
 import { dry } from '../world/land.ts'
 import { climbStep } from '../world/space.ts'
 import { count, load, take } from './bag.ts'
@@ -268,6 +268,17 @@ function struggle(g: Game, h: Hero, i: Input) {
   }
   if (held.pull <= 0) {
     delete h.held
+    // 群れの中でも抜け出す間ができるように、寄っていた者も押しのける。
+    h.loose = g.tick + 3 * rate
+    for (const o of g.active) {
+      if (o === f || o.dead !== undefined || o.layer !== h.layer || dist(o, h) > 1.7) continue
+      if (foeOf(o.kind).size !== 'human' || Math.abs(o.z - h.z) > 1.2) continue
+      const a = Math.atan2(o.y - h.y, o.x - h.x)
+      o.vx += Math.cos(a) * 3.4
+      o.vy += Math.sin(a) * 3.4
+      o.stagger = Math.max(o.stagger, 16)
+      if (o.act && o.act.t < o.act.beat[0]) delete o.act
+    }
     delete h.act
     const small = foeOf(f.kind).size === 'small'
     f.stagger = small ? 40 : 18

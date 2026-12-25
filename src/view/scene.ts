@@ -1,7 +1,7 @@
 import { clamp, wrap } from '../core/math.ts'
 import { Cast, Volumes, type Drawn, type Subject } from '../body/index.ts'
 import { Air } from '../render/air.ts'
-import { cutaway } from '../render/cut.ts'
+import { cutaway, severed } from '../render/cut.ts'
 import { Sight, type Lamp } from '../render/sight.ts'
 import { type Camera } from '../render/screen.ts'
 import { daylight, heartbeat, skyOf } from '../render/sky.ts'
@@ -228,6 +228,7 @@ export class Scene {
         : 0
     const beat = Math.min(1, heartbeat(seconds) * (0.45 + 0.55 * o.flash) + thump)
     const room = site.room({ ...eye, z: eye.z + 0.2 }),
+      cut = room && cutaway(room, this.eye.angle),
       indoors = !!room,
       under = eye.layer > 0
 
@@ -265,7 +266,8 @@ export class Scene {
         ...(l.by ? {} : { key }),
         ...(r ? { low: r.z - 0.3, high: r.z + r.tall } : {}),
       })
-      this.flames(g, l, seconds, at || undefined, h)
+      if (l.by === 'hero' || !cut || !severed(cut.cut, l, this.eye.angle))
+        this.flames(g, l, seconds, at || undefined, h)
     }
     for (const { layer, x, y, z, red, power, turn, half, key } of rays(g, k))
       lamps.push({
@@ -450,7 +452,7 @@ export class Scene {
     return {
       camera,
       layer: eye.layer,
-      cut: room && cutaway(room, this.eye.angle),
+      cut,
       lit: day < 0.5 || under,
       sky,
       hero: { x: h.x, y: h.y, z: h.z, tall: 1.75 },

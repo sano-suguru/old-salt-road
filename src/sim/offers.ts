@@ -447,6 +447,8 @@ function waterOffers(g: Game, out: Offer[]) {
   const h = g.state.hero
   // 心臓への道と鉱山の中を流れるのは、水ではない。
   if (['heart', 'mine'].includes(g.site.cave(h.layer)?.plan.region ?? '')) return
+  // 水の中を歩いている間は、ほかの行動を隠さないよう、立ち止まるまで出さない。
+  if (h.speed > 0.4 && g.space.depth(h) > 0.1) return
   for (const d of [0.2, 0.9, 1.4]) {
     const x = h.x + Math.cos(h.facing) * d,
       y = h.y + Math.sin(h.facing) * d,
@@ -455,9 +457,9 @@ function waterOffers(g: Game, out: Offer[]) {
     const p = { layer: h.layer, x, y, z: w }
     // 海の水は飲めない。
     if (w <= 0.05 && !h.layer) return
-    out.push({ act: 'dip', target: '', text: '水を汲む', p, time: 40, rank: -0.8 })
+    out.push({ act: 'dip', target: '', text: '水を汲む', p, time: 40, rank: -3 })
     if (has(h, 'fishingRod') && w - g.space.ground(h.layer, x, y) > 0.3)
-      out.push({ act: 'fish', target: '', text: '釣り糸を垂らす', p, time: 420, rank: -0.7 })
+      out.push({ act: 'fish', target: '', text: '釣り糸を垂らす', p, time: 420, rank: -2.9 })
     return
   }
 }
