@@ -108,16 +108,16 @@ describe('水位', () => {
     expect(text(g).some((t) => t.includes('大槌'))).toBe(true)
   })
 })
+const home = (named: boolean) => {
+  const g = marsh({ x: 756.4, y: 547.2, z: 1.7 })
+  empty(g)
+  Object.assign(g.state.hero, { x: 756.4, y: 547.2, z: 1.7, hp: 100 })
+  if (named) g.set('marshNamed')
+  g.state.stakes.push('marsh')
+  run(g, 180, () => ((g.state.hero.hp = 100), {}))
+  return g.state.foes.filter((f) => f.passing).length
+}
 describe('楔の後', () => {
-  const home = (named: boolean) => {
-    const g = marsh({ x: 756.4, y: 547.2, z: 1.7 })
-    empty(g)
-    Object.assign(g.state.hero, { x: 756.4, y: 547.2, z: 1.7, hp: 100 })
-    if (named) g.set('marshNamed')
-    g.state.stakes.push('marsh')
-    run(g, 180, () => ((g.state.hero.hp = 100), {}))
-    return g.state.foes.filter((f) => f.passing).length
-  }
   test('打ち終えると、沈んだ者たちが礼拝堂へ帰ってくる', () => {
     expect(home(false)).toBeGreaterThanOrEqual(12)
   })
