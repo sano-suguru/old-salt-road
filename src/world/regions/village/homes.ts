@@ -94,7 +94,7 @@ export function homes(s: Site) {
       ['sacks', {}],
       ['trough', { called: '' }],
     ],
-    家畜小屋: ['trough', 'hayBale', ['hayBale', {}], ['bucket', {}]],
+    家畜小屋: ['trough', 'hayBale', ['bucket', {}]],
   })
   s.seat('farm/crawler', 'crawler', { ...seat(farm.rooms[4]!), turn: 1.2 }, { mood: 'hidden' })
   // ティルの家。両親は毎日、畑へ出ていく。

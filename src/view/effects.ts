@@ -3,6 +3,7 @@ import { rng } from '../core/rng.ts'
 import type { Air, Puff } from '../render/air.ts'
 import type { Sprite } from '../render/sprites.ts'
 import type { Game } from '../sim/game.ts'
+import { crossing, ring } from '../sim/bosses/warden.ts'
 import type { Cue } from '../sound/cue.ts'
 import { dry } from '../world/land.ts'
 
@@ -41,6 +42,7 @@ export class Effects {
   private debt = new Map<string, number>()
   clear() {
     this.list.length = 0
+    this.wave.t = 9
     this.debt.clear()
   }
   private add(
@@ -152,6 +154,15 @@ export class Effects {
         alpha: 0.8,
       })
   }
+  // 床を伝わって広がる打撃。光る輪が、届く範囲の縁で消える。
+  private wave = { x: 0, y: 0, z: 0, far: 0, t: 9 }
+  get ripple(): readonly [number, number, number, number, number] | undefined {
+    const { x, y, z, far, t } = this.wave,
+      u = t / crossing
+    // 縁では少し留まり、どこまで届いたかを残す。
+    if (u >= 2) return undefined
+    return [x, y, z, far * Math.min(1, Math.sqrt(u)), u < 1 ? 1 : 2 - u]
+  }
   // その tick に起きたことから粒を出す。
   react(g: Game, cues: readonly Cue[]) {
     const { layer } = g.state.hero
@@ -202,6 +213,8 @@ export class Effects {
           break
         case 'quake':
         case 'fingers':
+          if (c.who === 'warden')
+            this.wave = { x: c.x, y: c.y, z: g.space.ground(layer, c.x, c.y), far: ring, t: 0 }
           for (let i = 0; i < 12; i++)
             this.dust(
               {
@@ -340,6 +353,7 @@ export class Effects {
     }
   }
   step(dt: number, layer: number) {
+    this.wave.t += dt
     let n = 0
     for (const p of this.list) {
       p.t += dt

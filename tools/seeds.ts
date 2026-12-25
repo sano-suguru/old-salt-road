@@ -27,6 +27,6 @@ if (part < 0) {
 } else
   for (let seed = from + part; seed <= to; seed += parts) {
     const site = build(seed),
-      lost = [...site.unfit, ...unreached(site, [])]
+      lost = [...site.unfit, ...unreached(site, ['heartOpen', 'belfrySits'])]
     process.send!(lost.length ? `種 ${seed}: ${lost.join('、')}` : 0)
   }

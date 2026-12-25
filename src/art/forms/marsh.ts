@@ -442,6 +442,17 @@ export function stiltC(): Part {
     along: 'x',
     seed: 14,
   } as const
+  // 母屋と棟の床の継ぎ目を埋める敷居。
+  const sill = {
+    x0: wx - 0.75,
+    x1: wx + 0.75,
+    y0: back + deep - 0.2,
+    y1: back + deep + 0.25,
+    z: top,
+    along: 'x',
+    seed: 24,
+    rag: 0,
+  } as const
   return build(
     [-4.2, -5.4, -1.1],
     [4.2, 5, 8.4],
@@ -453,6 +464,7 @@ export function stiltC(): Part {
         form: join(
           deck(porch),
           deck(step),
+          deck(sill),
           poles([
             post(-2.25, porch.y1 - 0.15, top + 1.05),
             post(-1.2, porch.y1 - 0.15, top),
@@ -483,7 +495,7 @@ export function stiltC(): Part {
             { p: [-2.22, porch.y1 - 0.17, top - 0.16], r: 0.14, h: 0.24 },
           ]),
         ),
-        floors: [floorOf(porch), floorOf(step)],
+        floors: [floorOf(porch), floorOf(step), floorOf(sill)],
         solids: [
           {
             x: -0.3,

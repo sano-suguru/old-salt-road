@@ -52,6 +52,9 @@ export const ferry: Region = {
       ['corpseCloth', 133.2, 322.6, 0.3],
       ['corpseCloth', 135.2, 322.2, 0.7],
       ['cart', 144, 319.6, 0.5],
+      ['wellhead', 125.2, 313.2, 0.1],
+      ['chopBlock', 139.6, 313.8, 0.5],
+      ['woodpile', 141.4, 311.6, 0.06],
       ['boatWreck', 103.6, 331, 0.8],
       ['netRack', 112.2, 326, 0.2],
     ])
@@ -95,8 +98,10 @@ export const ferry: Region = {
     })
     s.store('crate', '積み荷', s.at(130, 313), { table: 'crate' })
     s.store('cart', '荷車', s.at(144, 319.6), { fixed: ['torch', 'cloth'], reach: 2 })
+    s.store('chop', '薪割り台', s.at(139.6, 313.8), { fixed: ['hatchet'], reach: 1.8 })
+    s.post('well', 'well', '渡し場の井戸', s.at(125.2, 313.2), { reach: 1.9 })
     s.zone('ferry', 133, 316, 14, { name: '渡し場' })
-    s.seat('fisher', 'walker', { ...s.at(105.6, 325), turn: Math.PI }, { routine: 'well' })
+    s.seat('fisher', 'walker', { ...s.at(115.8, 327.2), turn: Math.PI }, { routine: 'well' })
     s.seat('crow', 'crow', s.at(134.4, 321.4))
   },
 }

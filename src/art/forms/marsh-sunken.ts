@@ -14,9 +14,10 @@ const sunk = (long: number, deep: number, z: number): Bit => ({
   form: (x, y, h) =>
     put(Math.max(Math.abs(x) - long + 0.14, Math.abs(y) - deep + 0.14, h - z), stuff.dark),
 })
-// 水から出た屋根。棟に歩み板を通し、軒の台から斜めの板で上がる。
-// 棟の両端 (x=±long) は桟橋や足場とつなぐ。
-type Roof = {
+// 沼の底の家。床は z=0。水がある間は屋根だけが出て、棟に通した歩み板を渡れる。
+// 棟の両端 (x=±long) は桟橋や足場とつなぐ。水が引くと、1階の部屋へ入れる。
+const storey = 3.1
+type Drowned = {
   long: number
   deep: number
   pitch: number
@@ -31,17 +32,18 @@ type Roof = {
   ruin?: House['ruin']
   gone?: readonly number[]
   dormer?: number
-  chimney?: boolean
-  more?: Bit
+  base: NonNullable<House['base']>
+  plan: NonNullable<House['plan']>
+  openings: House['openings']
 }
-function roofSunken(o: Roof, lo: P, hi: P, moss: number): Part {
-  const tall = 2.5,
+function drowned(o: Drowned, lo: P, hi: P, moss: number): Part {
+  const tall = storey,
     down = o.eave - tall,
     tan = Math.tan(o.pitch),
     crest = o.eave + o.deep * tan,
     tilt = o.tilt ?? 0,
     top = crest + 0.26 - (o.sag ?? 0) * 0.5
-  const { form } = dwelling({
+  const lower = dwelling({
     long: o.long,
     deep: o.deep,
     floors: 1,
@@ -49,15 +51,12 @@ function roofSunken(o: Roof, lo: P, hi: P, moss: number): Part {
     pitch: o.pitch,
     sag: o.sag ?? 0.12,
     seed: o.seed,
-    base: 'plaster',
+    base: o.base,
     roof: o.roof,
-    openings: [
-      { side: 1, u: 0.3, z: 1.2, w: 0.9, h: 0.9, fit: 'boarded' },
-      { side: 3, u: -0.4, z: 1.2, w: 0.9, h: 0.9, fit: 'dim' },
-    ],
+    plan: o.plan,
+    openings: o.openings,
     ...(o.ruin ? { ruin: o.ruin.map(([a, b, c, r]) => [a, b, c - down, r] as const) } : {}),
     ...(o.dormer === undefined ? {} : { dormer: o.dormer }),
-    ...(o.chimney ? { chimney: true } : {}),
   })
   // 傾いた棟では、短い板を横に並べて段を板の継ぎ目に合わせる。
   const walk = {
@@ -159,10 +158,8 @@ function roofSunken(o: Roof, lo: P, hi: P, moss: number): Part {
       wraps([{ p: [x - 0.53, side * (y1 + 0.75), z - 0.12], r: 0.12, h: 0.2 }]),
     )
   })
-  // 屋根の下は通れない。棟へ向けて細くなる箱を重ねる。
-  const body: Solid[] = [
-    { x: 0, y: 0, w: o.long * 2, d: o.deep * 2 + 0.1, z0: -2, z1: o.eave, stuff: 'wood' },
-  ]
+  // 屋根の中は通れない。棟へ向けて細くなる箱を重ねる。
+  const body: Solid[] = []
   for (let i = 0; i < 4; i++) {
     const z0 = o.eave + ((crest - o.eave) * i) / 4.4,
       z1 = o.eave + ((crest - o.eave) * (i + 1)) / 4.4
@@ -178,8 +175,6 @@ function roofSunken(o: Roof, lo: P, hi: P, moss: number): Part {
   }
   const inside: Bit = {
     form: join(
-      move({ form }, 0, 0, down).form,
-      sunk(o.long, o.deep, 0.4).form,
       deck({ ...walk, ...(o.gone ? { gone: o.gone } : {}) }),
       // 歩み板を載せる鞍形の木。
       ...Array.from({ length: Math.ceil(o.long / 0.9) * 2 + 1 }, (_, i) => {
@@ -190,15 +185,22 @@ function roofSunken(o: Roof, lo: P, hi: P, moss: number): Part {
     floors: [floorOf(walk)],
     solids: body,
   }
-  const bits = [inside, ...ramps, { form: join(...landings) }, ...(o.more ? [o.more] : [])]
-  return build(lo, hi, tilt ? bits.map((b) => move(b, 0, 0, 0, 0, tilt)) : bits, {
-    moss,
-    ivy: 0.05,
-    seed: o.seed,
-  })
+  const bits = [move(lower, 0, 0, down), inside, ...ramps, { form: join(...landings) }]
+  return build(
+    [lo[0], lo[1], -0.6],
+    [hi[0], hi[1], hi[2] - down],
+    bits.map((b) => move(b, 0, 0, -down, 0, tilt)),
+    { moss, ivy: 0.05, seed: o.seed },
+  )
 }
-export const roofSunkenA = (): Part =>
-  roofSunken(
+const hole = (side: 0 | 1 | 2 | 3, u: number) =>
+  ({ side, u, z: 0.02, w: 1.2, h: 2.1, fit: 'open' }) as const
+const pane = (side: 0 | 1 | 2 | 3, u: number, fit: 'open' | 'dim' | 'boarded' = 'open') =>
+  ({ side, u, z: 1.05, w: 0.95, h: 1, fit }) as const
+// 間取りと歩み板は同じにし、屋根と壁を変えて、並んでも同じ家に見えないようにする。
+type Coat = Partial<Pick<Drowned, 'roof' | 'seed' | 'base' | 'ruin' | 'dormer' | 'openings'>>
+const wideHouse = (moss: number, coat: Coat = {}): Part =>
+  drowned(
     {
       long: 3.3,
       deep: 2.6,
@@ -209,13 +211,24 @@ export const roofSunkenA = (): Part =>
       sag: 0.14,
       climbs: [{ x: -1.9, side: 1 }],
       ruin: [[1.7, 1.35, 1.6, 0.85]],
+      base: 'plaster',
+      plan: [{ cut: 'x', at: 0.4, door: -0.5, wide: 1.2, a: '食卓の部屋', b: '寝床' }],
+      openings: [
+        hole(0, -0.6),
+        hole(2, -2),
+        pane(0, 2, 'dim'),
+        pane(1, 0.2),
+        pane(3, 0.3),
+        pane(2, 1.6, 'boarded'),
+      ],
+      ...coat,
     },
     [-4.1, -3.4, -0.6],
     [4.1, 4.3, 3.9],
-    0.6,
+    moss,
   )
-export const roofSunkenB = (): Part =>
-  roofSunken(
+const smallHouse = (moss: number, coat: Coat = {}): Part =>
+  drowned(
     {
       long: 2.5,
       deep: 2.45,
@@ -229,14 +242,42 @@ export const roofSunkenB = (): Part =>
         { x: -1.1, side: -1 },
       ],
       ruin: [[-1.6, 1.1, 1.9, 0.7]],
+      base: 'plank',
+      plan: ['土間'],
+      openings: [hole(0, -1), hole(2, 1.1), pane(1, 0, 'boarded'), pane(3, -0.2)],
+      ...coat,
     },
     [-3.4, -4.1, -0.6],
     [3.4, 4.1, 4],
-    0.75,
+    moss,
   )
+export const drownedA = (): Part => wideHouse(0.6)
+export const drownedB = (): Part => smallHouse(0.75)
+export const drownedD = (): Part =>
+  wideHouse(0.85, {
+    roof: 'turf',
+    base: 'log',
+    seed: 113,
+    ruin: [
+      [-2.6, -1.2, 1.7, 0.8],
+      [2.9, 0.2, 2.2, 0.7],
+    ],
+  })
+export const drownedE = (): Part =>
+  smallHouse(0.5, { roof: 'slate', base: 'stone', seed: 127, ruin: [[1.9, -1.2, 1.7, 0.75]] })
+export const drownedF = (): Part =>
+  smallHouse(0.6, {
+    roof: 'shingle',
+    base: 'plaster',
+    seed: 139,
+    ruin: [
+      [-2.2, -0.9, 1.9, 0.7],
+      [2.4, 1.2, 1.4, 0.6],
+    ],
+  })
 // 棟が傾いて片側が深く沈んだ瓦屋根。煙突だけがまっすぐ残る。
-export const roofSunkenC = (): Part =>
-  roofSunken(
+export const drownedC = (): Part =>
+  drowned(
     {
       long: 3.1,
       deep: 2.5,
@@ -245,10 +286,19 @@ export const roofSunkenC = (): Part =>
       roof: 'slate',
       seed: 85,
       sag: 0.1,
-      tilt: 0.13,
+      tilt: 0.1,
       dormer: 1.7,
       climbs: [{ x: -1.6, side: -1 }],
       ruin: [[-2.2, 1.5, 1.6, 0.8]],
+      base: 'stone',
+      plan: [{ cut: 'x', at: -0.6, door: 0.4, wide: 1.2, a: '物置', b: '炉のある部屋' }],
+      openings: [
+        hole(0, 0.9),
+        hole(3, -0.3),
+        pane(0, -2, 'dim'),
+        pane(2, 1.6),
+        pane(1, 0, 'boarded'),
+      ],
     },
     [-3.9, -4.1, -0.6],
     [3.9, 3.3, 4.4],

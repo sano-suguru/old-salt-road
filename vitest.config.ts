@@ -1,3 +1,4 @@
 import { defineConfig } from 'vitest/config'
 
-export default defineConfig({ test: { include: ['tests/**/*.test.ts'], testTimeout: 60000 } })
+// 世界全体を歩く試験と一晩を通す試験は、混んだ計算機では1分を超える。
+export default defineConfig({ test: { include: ['tests/**/*.test.ts'], testTimeout: 180000 } })

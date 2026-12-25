@@ -1,10 +1,17 @@
 import type { Region } from '../../region.ts'
+import { below, cleft } from './below.ts'
+import { hill } from './hill.ts'
+import { land } from './land.ts'
 
 export const flower: Region = {
   id: 'flower',
   name: '花の丘',
   look: 'flower',
   reach: 46,
-  ground: () => [],
-  lay: () => {},
+  ground: () => land,
+  caves: () => [cleft],
+  lay(s) {
+    hill(s)
+    below(s)
+  },
 }

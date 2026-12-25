@@ -365,6 +365,7 @@ const join = (a: Partial<Part>, b: Partial<Part>, solids: readonly Solid[] = a.s
   glows: [...(a.glows ?? []), ...(b.glows ?? [])],
   rooms: [...(a.rooms ?? []), ...(b.rooms ?? [])],
   gaps: [...(a.gaps ?? []), ...(b.gaps ?? [])],
+  ways: [...(a.ways ?? []), ...(b.ways ?? [])],
   nooks: [...(a.nooks ?? []), ...(b.nooks ?? [])],
 })
 
@@ -417,6 +418,7 @@ export function shift(m: Mass, x: number, y: number, turn: 0 | 1 | 2 | 3): Mass 
       glows: (p.glows ?? []).map((g: Glow) => go(g)),
       rooms: (p.rooms ?? []).map((r: Room) => swap(r)),
       gaps: (p.gaps ?? []).map(aim),
+      ways: (p.ways ?? []).map(aim),
       nooks: (p.nooks ?? []).map(aim),
       growth: {
         ...p.growth,

@@ -1,7 +1,8 @@
 import { chance, clamp, cloud } from '../grain.ts'
 import type { House } from '../house.ts'
-import type { Parts } from '../part.ts'
-import { box, put, stuff } from '../shapes.ts'
+import type { Part, Parts } from '../part.ts'
+import { box, dye, put, stuff } from '../shapes.ts'
+import { tone } from '../tones.ts'
 import {
   entry,
   window,
@@ -60,40 +61,144 @@ const planF: House = {
 
 const deckF = 5.64
 
-const terrace: Shape = (x, y, z) => {
-  if (z < 4.6) return
-  const o = Math.max(Math.abs(x) - 4.6, Math.abs(y) - 3.1),
-    across = Math.abs(x) - 4.6 > Math.abs(y) - 3.1,
-    u = across ? y : x
-  const gap = across && Math.abs(y - (x > 0 ? 0.6 : 1.4)) < 0.75 ? 0.9 : 0
-  const worn = cloud(x * 0.8, y * 0.8, 4) > 0.62 ? 0.35 : 0
-  const up = 6.5 - Math.max(gap, worn)
-  lay(Math.max(o - 0.06, -o - 0.24, z - up, 5.3 - z), u, z, 41)
-  if (!gap && !worn) trim(Math.max(o - 0.12, -o - 0.3, Math.abs(z - 6.53) - 0.07), u, 0.2)
-  trim(Math.max(Math.abs(o - 0.05) - 0.09, Math.abs(z - 5.45) - 0.09), u, 0.2)
-  // 手前の角に載せた小塔
-  const tx = x - 4.45,
-    ty = y - 2.95,
-    l = Math.hypot(tx, ty)
-  if (l < 1.8 && z > 3.6) {
-    const a = Math.atan2(ty, tx)
-    lay(Math.max(l - 0.72 + Math.max(0, 5 - z) * 0.7, z - 7.1, 4.1 - z), a * 0.7, z, 47, 0.3, 0.42)
-    for (const q of [5, 7.1]) trim(Math.max(l - 0.82, Math.abs(z - q) - 0.09), a * 2, 0.2)
-    tiles((l - 0.98) * 0.86 + (z - 7.2) * 0.5, (8.9 - z) * 1.15, a * 0.7, 7.05 - z, 17, 0.75)
-    put(Math.max((l - 0.98) * 0.86 + (z - 7.2) * 0.5 + 0.13, 7.05 - z), stuff.dark)
+// 屋上の胸壁。turret は角の小塔、fence は木の柵、merlon は歯の形の石。
+type Rim = 'turret' | 'fence' | 'merlon'
+const terrace =
+  (rim: Rim): Shape =>
+  (x, y, z) => {
+    if (z < 4.6) return
+    const o = Math.max(Math.abs(x) - 4.6, Math.abs(y) - 3.1),
+      across = Math.abs(x) - 4.6 > Math.abs(y) - 3.1,
+      u = across ? y : x
+    const gap = across && Math.abs(y - (x > 0 ? 0.6 : 1.4)) < 0.75 ? 0.9 : 0
+    const worn = cloud(x * 0.8, y * 0.8, 4) > 0.62 ? 0.35 : 0
+    const up = 6.5 - Math.max(gap, worn)
+    if (rim === 'fence') {
+      lay(Math.max(o - 0.06, -o - 0.24, z - 5.75, 5.3 - z), u, z, 41)
+      if (!gap) {
+        boards(Math.max(o, -o - 0.1, z - up - 0.08, 5.7 - z), u, z, 23, 0.21)
+        put(Math.max(o - 0.05, -o - 0.16, Math.abs(z - 6.3) - 0.06), stuff.timber, u, z, 0.6)
+        put(
+          Math.max(
+            o - 0.08,
+            -o - 0.2,
+            z - 6.8,
+            5.5 - z,
+            Math.abs(u - Math.round(u / 1.5) * 1.5) - 0.07,
+          ),
+          stuff.timber,
+          z,
+          u,
+          0.4,
+        )
+      }
+    } else {
+      const tooth =
+        rim === 'merlon' && !gap && !worn && Math.abs(u - Math.round(u / 1.2) * 1.2) < 0.32
+      const low = rim === 'merlon' ? 0.25 : 0,
+        crown = tooth ? 6.95 : up - low
+      lay(Math.max(o - 0.06, -o - 0.24, z - crown, 5.3 - z), u, z, 41)
+      if (!gap && !worn)
+        trim(Math.max(o - 0.12, -o - 0.3, Math.abs(z - crown - 0.03) - 0.07), u, 0.2)
+    }
+    trim(Math.max(Math.abs(o - 0.05) - 0.09, Math.abs(z - 5.45) - 0.09), u, 0.2)
+    // 手前の角に載せた小塔
+    const tx = x - 4.45,
+      ty = y - 2.95,
+      l = Math.hypot(tx, ty)
+    if (rim === 'turret' && l < 1.8 && z > 3.6) {
+      const a = Math.atan2(ty, tx)
+      lay(
+        Math.max(l - 0.72 + Math.max(0, 5 - z) * 0.7, z - 7.1, 4.1 - z),
+        a * 0.7,
+        z,
+        47,
+        0.3,
+        0.42,
+      )
+      for (const q of [5, 7.1]) trim(Math.max(l - 0.82, Math.abs(z - q) - 0.09), a * 2, 0.2)
+      tiles((l - 0.98) * 0.86 + (z - 7.2) * 0.5, (8.9 - z) * 1.15, a * 0.7, 7.05 - z, 17, 0.75)
+      put(Math.max((l - 0.98) * 0.86 + (z - 7.2) * 0.5 + 0.13, 7.05 - z), stuff.dark)
+    }
+    // 階段を覆う小屋
+    const hx = x + 2.55,
+      hy = y + 1.95
+    if (Math.abs(hx) > 2.9 || Math.abs(hy) > 2.4) return
+    const k = box(hx, hy, z - 6.55, 1.95, 1.1, 1.15),
+      roof = (z - 7.75) * 0.93 + (hy + 0.2) * 0.36
+    const way = Math.max(Math.abs(x + 3.85) - 0.5, z - 7.72, hy < 0.6 ? 1 : -1)
+    boards(Math.max(k, -(k + 0.12), roof, -way), z, Math.abs(hx) > 1.85 ? y : x, 3)
+    tiles(roof, 1.4 - hy, x, Math.max(Math.abs(hx) - 2.15, Math.abs(hy) - 1.4), 14, 0.7)
+    put(Math.max(roof + 0.13, k + 0.13, -(roof + 0.3)), stuff.dark)
   }
-  // 階段を覆う小屋
-  const hx = x + 2.55,
-    hy = y + 1.95
-  if (Math.abs(hx) > 2.9 || Math.abs(hy) > 2.4) return
-  const k = box(hx, hy, z - 6.55, 1.95, 1.1, 1.15),
-    roof = (z - 7.75) * 0.93 + (hy + 0.2) * 0.36
-  const way = Math.max(Math.abs(x + 3.85) - 0.5, z - 7.72, hy < 0.6 ? 1 : -1)
-  boards(Math.max(k, -(k + 0.12), roof, -way), z, Math.abs(hx) > 1.85 ? y : x, 3)
-  tiles(roof, 1.4 - hy, x, Math.max(Math.abs(hx) - 2.15, Math.abs(hy) - 1.4), 14, 0.7)
-  put(Math.max(roof + 0.13, k + 0.13, -(roof + 0.3)), stuff.dark)
-}
 
+// 物干しの竿と、染めて干した布。
+const drying: Shape = (x, y, z) => {
+  if (z < 5.4 || x < 0.4) return
+  for (const p of [0.8, 3.8]) beam(x, y, z, [p, 1.5, 5.5], [p, 1.5, 7.7], 0.05, p)
+  beam(x, y, z, [0.6, 1.5, 7.55], [4, 1.5, 7.55], 0.035, 2)
+  for (const [at, w, long, dyed] of [
+    [1.35, 0.4, 1.5, tone.cloth],
+    [2.3, 0.42, 1.2, tone.linen],
+    [3.2, 0.36, 1.65, tone.verdigris],
+  ] as const) {
+    const q = y - 1.5 - 0.07 * Math.sin(x * 7 + z * 2) * (7.6 - z)
+    dye(
+      Math.max(Math.abs(x - at) - w, Math.abs(q) - 0.03, z - 7.6, 7.6 - long - z) * 0.8,
+      dyed,
+      0.5 + 0.4 * Math.sin(x * 7 + z * 2),
+      0.2,
+    )
+  }
+}
+// 祈りの鐘を下げた石の枠。
+const bellcote: Shape = (x, y, z) => {
+  const u = x - 2.9,
+    v = y - 1.4
+  if (Math.abs(u) > 1.3 || Math.abs(v) > 0.8 || z < 5.4) return
+  const o = Math.hypot(u, Math.max(0, z - 7.2)) - 0.42
+  lay(Math.max(box(u, v, z - 6.6, 0.75, 0.24, 1.2), -Math.max(o, 6.1 - z)), u, z, 37, 0.3, 0.36)
+  tiles((z - 7.75) * 0.75 + Math.abs(u) * 0.66 - 0.45, u, v, Math.abs(v) - 0.34, 18, 0.5)
+  const r = 0.12 + 0.13 * clamp((7.35 - z) / 0.5) ** 2
+  put(Math.max(Math.hypot(u, v) - r, z - 7.35, 6.8 - z), stuff.iron, u, z, 0.6)
+}
+// F と同じ間取りで、2階が木組みの織物問屋。
+const planK: House = {
+  ...planF,
+  upper: 'plaster',
+  seed: 41.7,
+  openings: [
+    entry(0, 0.8, 1.15),
+    window(0, -2.7, 1.05, 1.5, 1.1),
+    window(0, 3.1, 1.05, 1.3, 1.1, 'lit'),
+    window(0, -3.2, 3.6, 0.8, 1.3),
+    window(0, -1.9, 3.6, 0.8, 1.3, 'dim'),
+    window(0, 1.4, 3.6, 0.8, 1.3),
+    window(0, 3.2, 3.6, 0.8, 1.3, 'boarded'),
+    window(1, 1, 3.7, 0.8, 1),
+    window(3, 1.4, 3.7, 0.8, 1),
+    entry(2, 1.4, 1),
+  ],
+  growth: { ivy: 0.05, moss: 0.3, grass: 0.05, seed: 51 },
+}
+// F と同じ間取りで、細い窓と祈りの鐘を持つ司祭の家。
+const planL: House = {
+  ...planF,
+  seed: 67.1,
+  openings: [
+    entry(0, 0.8, 1.15),
+    window(0, -1.7, 1, 0.55, 1.4, 'dim'),
+    window(0, -3.1, 1, 0.55, 1.4),
+    window(0, 2.5, 1, 0.55, 1.4),
+    window(0, -1.2, 3.6, 0.55, 1.6, 'lit'),
+    window(0, 0, 3.6, 0.55, 1.6, 'lit'),
+    window(0, 1.2, 3.6, 0.55, 1.6, 'lit'),
+    window(1, 1, 3.7, 0.55, 1.5),
+    window(3, 1.4, 3.7, 0.55, 1.5),
+    entry(2, 1.4, 1),
+  ],
+  growth: { ivy: 0.3, moss: 0.4, grass: 0.1, seed: 73 },
+}
 // G 棟を直角につないだ家。背の高い母屋と、手前の工房。
 const planG: House = {
   long: 3.4,
@@ -422,11 +527,12 @@ const lean2: Shape = (x, y, z) => {
   )
 }
 
-export const lodges: Parts = {
-  cityF: rooftop(
+// 平らな屋上を持つ家。
+const flat = (plan: House, add: Shape): Part =>
+  rooftop(
     only(
-      dwell(planF, {
-        add: over(terrace, stack(4.75, -0.8, 0.4, 0.8, 8.3, 9)),
+      dwell(plan, {
+        add: over(add, stack(4.75, -0.8, 0.4, 0.8, 8.3, 9)),
         hi: [5.4, 4, 9.1],
         glows: [shine(0, 3.5, 4.3)],
         // 胸壁の切れ目。隣の屋根へ渡した板と重ねる。
@@ -446,7 +552,12 @@ export const lodges: Parts = {
         ],
       }),
     ),
-  ),
+  )
+
+export const lodges: Parts = {
+  cityF: flat(planF, terrace('turret')),
+  cityK: flat(planK, over(terrace('fence'), drying)),
+  cityL: flat(planL, over(terrace('merlon'), bellcote)),
   cityG: only(
     shift(
       fuse(dwell(planG), shift(dwell(gWing), -1.2, 4.86, 1), {

@@ -29,6 +29,10 @@ export type Sky = {
   sky: Triple
   fogColor: Triple
   fog: number
+  // 夜や地下で、見えない所に残る影の色。
+  dim: Triple
+  // 水面が神の血である割合。
+  blood: number
   // 目が慣れた足元の明るさと、屋内に残る外光の割合。
   night: readonly [number, number, number, number]
   slant: readonly [number, number]
@@ -66,6 +70,8 @@ export type Shot = {
   sight: Sight
   air: Air
   beat: number
+  // 床を伝わる打撃の輪。中心、今の半径、明るさ。
+  ripple?: readonly [number, number, number, number, number] | undefined
   // 残酷な表現を控えめにする時は0。
   gore: number
   mood: readonly [number, number, number, number]
@@ -549,9 +555,15 @@ export class Stage {
     gl.uniform1f(light.at('day'), s.sky.day)
     gl.uniform3f(light.at('fogColor'), ...s.sky.fogColor)
     gl.uniform4f(light.at('night'), ...s.sky.night)
+    gl.uniform3f(light.at('dim'), ...s.sky.dim)
+    gl.uniform1f(light.at('blood'), s.sky.blood)
+    gl.uniform1i(light.at('cave'), v.layer ? 1 : 0)
     gl.uniform1f(light.at('fog'), s.sky.fog)
     gl.uniform2f(light.at('clouds'), ...s.sky.clouds)
     gl.uniform3f(light.at('mist'), s.sky.mist, s.beat, s.seconds)
+    const [wx, wy, wz, wr, wide] = s.ripple ?? [0, 0, 0, 0, 0]
+    gl.uniform4f(light.at('ripple'), wx, wy, wz, wr)
+    gl.uniform1f(light.at('rippling'), wide)
     const n = Math.min(bodyLimit, s.figures.length),
       figures = new Float32Array(bodyLimit * 4)
     for (let i = 0; i < n; i++) {

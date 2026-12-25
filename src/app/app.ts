@@ -28,7 +28,7 @@ import { Parade } from '../view/parade.ts'
 import { Scene } from '../view/scene.ts'
 import { Vista } from '../view/vista.ts'
 import { build } from '../world/build.ts'
-import { textOf, type Pos, type Site } from '../world/site.ts'
+import { landing, textOf, type Site } from '../world/site.ts'
 import { Space } from '../world/space.ts'
 import { Controls } from './controls.ts'
 import { Play } from './play.ts'
@@ -38,10 +38,6 @@ import { credits } from './credits.ts'
 // タイトルから結末までの流れをつなぐ。
 type Mode = 'title' | 'classes' | 'loading' | 'play' | 'dead' | 'ending'
 const autosave = 40
-export const landing = (site: Site, use = 'start'): Pos & { turn: number } => {
-  const p = site.posts.find((v) => v.use === use)!
-  return { layer: p.layer, x: p.x, y: p.y, z: p.z, turn: p.turn ?? 0 }
-}
 export class App {
   readonly settings = loadSettings()
   readonly canvas = el('canvas', 'world')
@@ -883,7 +879,7 @@ export class App {
           : e === 'guard'
             ? [{ text: '次の主人公で続ける', main: true, run: () => this.next() }, home]
             : [home]
-      this.screens.push({ name: 'ending', root: endingPanel(endingText(game), choices) })
+      this.screens.push({ name: 'ending', root: endingPanel(e, endingText(game), choices) })
     }, 3600)
   }
 

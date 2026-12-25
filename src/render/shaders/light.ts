@@ -78,6 +78,11 @@ uniform vec3 skyColor;
 uniform float day;
 uniform vec3 fogColor;
 uniform vec4 night;
+uniform vec3 dim;
+uniform float blood;
+uniform int cave;
+uniform vec4 ripple;
+uniform float rippling;
 uniform float fog;
 uniform vec2 clouds;
 uniform vec3 mist;
@@ -119,6 +124,7 @@ void main(){
  float shade=float((flags-1)&7)/7.,cover=float((flags-1)>>3)/15.;
  vec3 n=normalize(b.xyz*2.-1.);
  float crest=0.;
+ vec3 ichor=vec3(0.);
  bool water=abs(b.a*255.-150.)<2.;
  if(water){
   float t=mist.z,deep=b.x*4.,rough=smoothstep(.3,.05,abs(p.z));
@@ -135,7 +141,10 @@ void main(){
   float reachIn=rough*smoothstep(1.5,.0,deep);
   float foam=reachIn*smoothstep(.2*reachIn,.0,fract(tide))*step(.34,roll(w*5.+t*.1));
   foam=max(foam,smoothstep(.09,.0,deep)*mix(.35,.8,rough)*step(.3,roll(w*7.+t*.25)));
-  tile.rgb=mix(tile.rgb,vec3(.62,.66,.64),clamp(foam+crest*.3,0.,.9));
+  tile.rgb=mix(tile.rgb,vec3(.62,.66,.64),clamp(foam+crest*.3,0.,.9)*(1.-blood));
+  // 神の血は、沈んだ所ほど暗く赤く、盛り上がった所が金色に光る。
+  ichor=blood*mix(vec3(.2,.012,.012),vec3(1.05,.42,.08),clamp(band*band*.9+.5*crest+.25*foam,0.,1.))*mix(.75,1.35,mist.y);
+  tile.rgb=mix(tile.rgb,ichor,blood);
  }
  float view=seen(p);
  // 海の上には隠れる物がないので、向きや見た事の有無で暗くしない。
@@ -159,8 +168,8 @@ void main(){
   direct*=1.-.9*clouds.y*smoothstep(-.8,.84,sin(w.x+sin(w.y))+cos(w.y*1.7)+.32*cos(2.2*w.x-w.y));
  }
  float open=1.-cover;
- float dim=mix(night.w,1.,open*open);
- vec3 lit=sunColor*direct+skyColor*dim*(.62+.38*n.z)*(1.-.35*walk);
+ float outer=mix(night.w,1.,open*open);
+ vec3 lit=sunColor*direct+skyColor*outer*(.62+.38*n.z)*(1.-.35*walk);
  float shine=dot(n,normalize(sunDir+toEye));
  vec3 spark=water?sunColor*direct*(crest*.22+.5*step(.985,shine)*step(.55,dust(floor(p.xy*24.)+floor(mist.z*3.)))):sunColor*direct*b.a*.5*step(.93,shine);
  float r=distance(p.xy,eye.xy);
@@ -242,7 +251,14 @@ void main(){
   for(int j=0;j<bodyCount;j++)if(distance(w.xy,bodies[j].xy)<max(.75,bodies[j].w*.44)&&w.z-bodies[j].z>.08&&w.z-bodies[j].z<bodies[j].w+.4)hem=1.;
  }
  lit*=1.-.62*hem;
- vec3 c=(tile.rgb*(1.+.55*rim)+.035*rim)*lit+spark;
+ vec3 c=(tile.rgb*(1.+.55*rim)+.035*rim)*lit+spark+ichor*.55;
+ if(rippling>0.&&abs(p.z-ripple.z)<.5&&n.z>.5){
+  // 輪が通った床では、張り巡らされた血管が内側から光る。
+  float at=distance(p.xy,ripple.xy),rim=smoothstep(.55,0.,abs(at-ripple.w)),wake=smoothstep(3.6,0.,ripple.w-at)*step(at,ripple.w);
+  vec2 q=floor(p.xy*24.)/24.;
+  float vein=1.-smoothstep(0.,.12,abs(roll(q*1.3+3.)-.5)),fine=1.-smoothstep(0.,.1,abs(roll(q*3.1+9.)-.5));
+  c+=rippling*(rim*(.35+.65*max(vein,fine))*vec3(1.1,.5,.1)+wake*(vein+.5*fine)*vec3(.75,.16,.03));
+ }
  c+=edge*(tile.rgb*.55+.1)*mix(vec3(.6,.85,1.35),vec3(.42,.45,.5),day);
  if(mist.x>0.){
   // 足元を這う霧。灯りのそばでは、その色に染まる。
@@ -261,15 +277,17 @@ void main(){
  float familiar=max(known(p,open),mix(.6*open,.85,day)*eye.w*step(eye.z+mix(2.35,.5,day),p.z));
  // 昼の外では、見えない面にも色を少し残し、手前の屋根や梢を黒い塊にしない。
  vec3 dull=mix(vec3(grey),tile.rgb,mix(.34,.5,day))*(1.+2.*day*eye.w);
- vec3 past=dull*mix(vec3(.44,.51,.78),vec3(.43,.42,.41),day)*(.3+.7*max(n.z,.3+.35*max(0.,-n.x+n.y)))*mix(1.,familiar,mix(.52,.88,day*eye.w))*mix(2.8-1.05*eye.w,mix(4.2,3.,eye.w),day);
+ vec3 past=dull*mix(dim,vec3(.43,.42,.41),day)*(.3+.7*max(n.z,.3+.35*max(0.,-n.x+n.y)))*mix(1.,familiar,mix(.52,.88,day*eye.w))*mix(2.8-1.05*eye.w,mix(4.2,3.,eye.w),day);
  // 昼の屋外では、まだ見ていない先も黒い穴にせず、煤の靄に沈める。
  past+=eye.w*fogColor*mix(.75,1.,day)*(.2+mix(1.4,.3,day)*grey*open)*(1.-familiar);
- // 見えない所を、見えている時より明るくしない。
- float most=mix(.7,.85,day*eye.w)*dot(c,vec3(.35,.5,.15))+.012,mine=dot(past,vec3(.35,.5,.15));
- past*=mix(1.,min(1.,most/max(mine,.001)),day*eye.w);
  // 明るい面は色を残したまま頭を抑え、白い布や骨の凹凸を飛ばさない。
  float top=max(c.r,max(c.g,c.b));
  if(top>.62)c*=(.62+.38*(1.-exp(-(top-.62)/.5)))/top;
+ // 見えない所を、見えている時より明るくしない。
+ float most=mix(.7,.85,day*eye.w)*dot(c,vec3(.35,.5,.15))+.012,mine=dot(past,vec3(.35,.5,.15));
+ past*=mix(1.,min(1.,most/max(mine,.001)),day*max(eye.w,open));
+ // 地下の高い所は、天井の闇に溶かす。灯りの届く所は残す。
+ if(cave==1){float up=1.-.94*smoothstep(5.,8.4,tall)*smoothstep(.5,.06,fire);c*=up;past*=up;}
  // 靄の濃さは画面上の遠さで決め、手前の高い屋根だけが霞まないようにする。
  float far=min(r,distance(p.xy-toEye.xy*(max(tall,0.)/toEye.z),eye.xy));
  outputColor=vec4(mix(mix(past,c,view),beyond,eye.w*smoothstep(22.,31.,far)),1.);

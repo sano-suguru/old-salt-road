@@ -12,6 +12,7 @@ import * as air from './air.ts'
 import * as beasts from './beasts.ts'
 import { swing } from './blow.ts'
 import * as dead from './dead.ts'
+import { doze } from './doze.ts'
 import * as giants from './giants.ts'
 import { face, halt, part, settle } from './move.ts'
 import * as small from './small.ts'
@@ -121,7 +122,8 @@ export function think(g: Game) {
     } else if (f.act && !f.form['swoop']) {
       if (d.size === 'air') air.stoop(f)
       swing(g, f, d, v)
-    } else if (f.form['fixed'] && f.aware < 1 && f.mind !== 'chase') halt(f)
+    } else if (f.form['doze']) doze(g, f)
+    else if (f.form['fixed'] && f.aware < 1 && f.mind !== 'chase') halt(f)
     else if (d.brain === 'boss') bossBrains[f.kind]?.(g, f, d, v)
     else brains[d.brain](g, f, d, v)
     if (d.size === 'air' && (f.aloft ?? 0) > 0) {

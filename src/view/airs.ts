@@ -8,7 +8,13 @@ export type AirOf = {
   falling: 'leaf' | 'petal' | 'ash' | 'spore' | ''
   ash?: boolean
 }
-const cave = (fog: [number, number, number], mist = 0.15): Cast => ({ fog, mist })
+type Hue = [number, number, number]
+// 影の色は地域ごとに変え、暗い所でもどこにいるかを分からせる。
+const cave = (fog: Hue, mist = 0.15, dim?: Hue): Cast => ({
+  fog,
+  mist,
+  ...(dim ? { dim } : {}),
+})
 export const airs: Record<string, AirOf> = {
   road: { cast: {}, under: cave([0.012, 0.01, 0.014]), falling: '' },
   village: {
@@ -18,18 +24,18 @@ export const airs: Record<string, AirOf> = {
   },
   field: {
     cast: { sky: [1.16, 0.96, 0.9], fog: [0.3, 0.16, 0.12], mist: 0.22 },
-    under: cave([0.02, 0.01, 0.008]),
+    under: cave([0.026, 0.011, 0.008], 0.18, [0.92, 0.64, 0.5]),
     falling: 'ash',
     ash: true,
   },
   marsh: {
     cast: { sky: [1.05, 0.96, 1.16], fog: [0.2, 0.2, 0.26], mist: 0.55 },
-    under: cave([0.012, 0.016, 0.02], 0.35),
+    under: cave([0.014, 0.013, 0.024], 0.35, [0.74, 0.62, 0.98]),
     falling: '',
   },
   mine: {
     cast: { sky: [1.1, 0.95, 0.88], fog: [0.22, 0.14, 0.1], mist: 0.12 },
-    under: cave([0.03, 0.01, 0.006], 0.2),
+    under: { ...cave([0.045, 0.018, 0.008], 0.2, [0.92, 0.7, 0.55]), blood: 0.5 },
     falling: 'ash',
   },
   city: {
@@ -49,8 +55,12 @@ export const airs: Record<string, AirOf> = {
   },
   flower: {
     cast: { sky: [1.12, 0.96, 1.05], fog: [0.36, 0.28, 0.32], mist: 0.16 },
-    under: cave([0.016, 0.01, 0.014]),
+    under: cave([0.018, 0.011, 0.018], 0.18, [0.84, 0.66, 0.86]),
     falling: 'petal',
   },
-  heart: { cast: {}, under: cave([0.05, 0.008, 0.006], 0.3), falling: 'spore' },
+  heart: {
+    cast: {},
+    under: { ...cave([0.09, 0.012, 0.01], 0.3, [0.92, 0.5, 0.47]), blood: 1 },
+    falling: 'spore',
+  },
 }

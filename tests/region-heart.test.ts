@@ -1,0 +1,202 @@
+import { describe, expect, it } from 'vitest'
+import { offers, perform } from '../src/sim/offers.ts'
+import { rate, type Foe } from '../src/sim/state.ts'
+import { ring } from '../src/sim/bosses/warden.ts'
+import { hurtFoe } from '../src/sim/strike.ts'
+import { core, mouths, seat, valves } from '../src/world/regions/heart/index.ts'
+import { unreached } from './world-walk.ts'
+import { input, run, village } from './sim-arena.ts'
+
+const land = () => {
+  const g = village()
+  const { gate } = mouths(g.site)
+  const at = (x: number, y: number) => {
+    Object.assign(g.state.hero, { layer: gate.layer, x, y, vx: 0, vy: 0, hp: 100 })
+    g.state.hero.z = g.space.ground(gate.layer, x, y)
+  }
+  at(gate.x, gate.y)
+  return { g, at, layer: gate.layer }
+}
+const boss = (g: ReturnType<typeof land>['g']): Foe =>
+  g.state.foes.find((f) => f.kind === 'warden')!
+// 次の鼓動の直後まで進める。
+const beat = (g: ReturnType<typeof land>['g']) => {
+  const { n } = g.state.beat
+  run(g, 12 * rate, {}, () => g.state.beat.n > n)
+}
+describe('心臓への道', () => {
+  it('4本の楔を打つまで入口はなく、打てば二つの口からどこへでも歩いて行ける', () => {
+    const { g } = land(),
+      { gate } = mouths(g.site)
+    const doors = () => g.site.passages.filter((p) => p.b.layer === gate.layer && g.site.shown(p))
+    expect(doors()).toHaveLength(0)
+    g.set('heartOpen')
+    expect(doors()).toHaveLength(2)
+    expect(unreached(g.site, ['heartOpen'], 'heart')).toEqual([])
+  })
+  it('昼に下りても10秒以内に鼓動が届き、弁は鼓動のたびに開いて閉じる', () => {
+    const { g } = land()
+    g.state.time = 36
+    beat(g)
+    expect(g.state.beat.n).toBeGreaterThan(0)
+    for (const v of valves) {
+      const seen = new Set<number>()
+      run(g, 9 * rate, () => {
+        seen.add(g.flag(v.id))
+        return {}
+      })
+      expect(
+        [...seen].toSorted((a, b) => a - b),
+        v.id,
+      ).toEqual([0, 1])
+    }
+  })
+  it('閉じる弁に挟まれると傷を負い、どちらかの側へ出される', () => {
+    const { g, at } = land()
+    const v = valves[0]
+    beat(g)
+    run(g, rate)
+    at(v.x, v.y)
+    run(g, 6 * rate, {}, () => g.flag(v.id) === 1)
+    const { hero } = g.state
+    expect(hero.hp).toBeLessThan(90)
+    expect(Math.hypot(hero.x - v.x, hero.y - v.y)).toBeGreaterThan(1.2)
+  })
+  it('血の流れに浸かると、神の血の影響が進む', () => {
+    const { g, at } = land()
+    at(1011.6, 286)
+    expect(g.space.depth(g.state.hero)).toBeGreaterThan(0.2)
+    run(g, 5 * rate)
+    expect(g.state.hero.vein).toBeGreaterThan(5)
+  })
+})
+describe('心臓を守るもの', () => {
+  it('鼓動と同時に床を打ち、直後だけ胸が開いて深く傷つく', () => {
+    const { g, at } = land()
+    at(seat.x, seat.y + 6)
+    run(g, 30)
+    beat(g)
+    beat(g)
+    const f = boss(g)
+    run(g, 3)
+    expect(f.form['open']).toBe(1)
+    const cut = { harm: 40, how: 'slash', weight: 0, from: 0, by: 'hero' } as const
+    const before = f.hp
+    hurtFoe(g, f, cut)
+    const deep = before - f.hp
+    f.form['open'] = 0
+    const now = f.hp
+    hurtFoe(g, f, cut)
+    expect(deep).toBeGreaterThan((now - f.hp) * 3)
+  })
+  it('床を伝わる鼓動は、離れるか、避けている間は当たらない', () => {
+    for (const far of [ring - 3, ring + 4]) {
+      const { g, at } = land()
+      at(seat.x, seat.y + 3)
+      run(g, 60)
+      const f = boss(g)
+      f.mind = 'chase'
+      const hold = () => {
+        at(f.x - far, f.y)
+        delete f.act
+      }
+      run(
+        g,
+        12 * rate,
+        () => {
+          const left = (g.state.beat.next - g.state.time) * 80 * rate
+          if (left > 26) hold()
+          return {}
+        },
+        () => (f.form['bare'] ?? 0) > 0,
+      )
+      expect(f.form['bare'], String(far)).toBeGreaterThan(0)
+      // 打った瞬間には当たらず、輪が届いた時に当たる。
+      expect(g.state.hero.hp).toBe(100)
+      run(g, 20)
+      if (far < ring) expect(g.state.hero.hp).toBeLessThan(100)
+      else expect(g.state.hero.hp).toBe(100)
+    }
+  })
+  it('輪が届く時に避けていれば、鼓動を越せる', () => {
+    const { g, at } = land()
+    at(seat.x, seat.y + 3)
+    run(g, 60)
+    const f = boss(g)
+    f.mind = 'chase'
+    run(
+      g,
+      12 * rate,
+      () => {
+        const wave = f.form['wave'] ? g.tick - f.form['wave'] : -1
+        if (wave < 0) {
+          at(f.x - 5, f.y)
+          if ((g.state.beat.next - g.state.time) * 80 * rate > 26) delete f.act
+        }
+        return wave === 0 ? input({ dodge: true, mx: -1 }) : input()
+      },
+      () => !!f.form['bare'] && !f.form['wave'],
+    )
+    expect(f.form['bare']).toBeGreaterThan(0)
+    run(g, 5)
+    expect(g.state.hero.hp).toBe(100)
+  })
+  it('傷つくほど段階が進んで鼓動が速くなり、倒すと心臓に触れられる', () => {
+    const { g, at } = land()
+    at(seat.x, seat.y + 6)
+    run(g, 90)
+    const f = boss(g)
+    for (const [share, phase] of [
+      [0.5, 2],
+      [0.2, 3],
+    ] as const) {
+      f.hp = 1300 * share
+      g.state.hero.hp = 100
+      run(g, 4 * rate, {}, () => f.form['phase'] === phase)
+      expect(f.form['phase']).toBe(phase)
+      expect(g.flag('wardenPhase')).toBe(phase)
+    }
+    const reach = () => {
+      at(core.x, core.y + 8)
+      return offers(g).some((o) => o.act === 'choose')
+    }
+    expect(reach()).toBe(false)
+    hurtFoe(g, f, { harm: 9999, how: 'crush', weight: 0, from: 0, by: 'hero' })
+    run(g, 5)
+    expect(g.flag('wardenDown')).toBe(1)
+    expect(reach()).toBe(true)
+    const o = offers(g).find((v) => v.act === 'choose')!
+    perform(g, o.act, o.target)
+    expect(g.news.some((n) => n.kind === 'panel' && n.panel === 'choose')).toBe(true)
+  })
+  it('倒さなくても、裏から心臓に手を当てれば静まる', () => {
+    const { g, at } = land()
+    at(core.x - 7.4, core.y)
+    run(g, 3)
+    const o = offers(g).find((v) => v.act === 'deed')!
+    expect(o.text).toBe('両手を心臓に当てる')
+    perform(g, o.act, o.target)
+    run(g, 60)
+    expect(g.flag('wardenDown')).toBe(1)
+    expect(boss(g).act?.name).toBe('kneel')
+    // 静まった後は、近づいても襲わず、弁も閉じない。
+    at(seat.x, seat.y + 3)
+    run(g, 12 * rate)
+    expect(g.state.hero.hp).toBeGreaterThan(95)
+    for (const v of valves) expect(g.flag(v.id)).toBe(0)
+  })
+  it('神の血が濃い相手には、傷つけられるまで手を出さない', () => {
+    const { g, at } = land()
+    g.state.hero.vein = 75
+    at(seat.x, seat.y + 6)
+    run(g, 5 * rate, () => {
+      g.state.hero.vein = 75
+      return {}
+    })
+    const f = boss(g)
+    expect(f.mind).toBe('notice')
+    hurtFoe(g, f, { harm: 30, how: 'slash', weight: 0, from: 0, by: 'hero' })
+    run(g, 10)
+    expect(f.mind).toBe('chase')
+  })
+})

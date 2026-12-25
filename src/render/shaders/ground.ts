@@ -90,6 +90,16 @@ int wall(int kind,float u,float z,out float push){
  float seam=fract(c.y/.42+n*1.8);
  return (value(c*1.3+9.)>.76?${tone.moss}:${tone.stone})+int(clamp(1.4+face*2.6+(seam>.86?1.6:seam<.1?-1.2:0.)+(m-.5)*1.6,0.,9.));
 }
+// 壁の向き。升の段の向きをそのまま使うと、斜めの壁に縦縞が出るので、周りの升から求める。
+vec2 lean(ivec2 cell,vec2 flat_){
+ vec2 sum=vec2(0.);
+ for(int k=0;k<16;k++){
+  float a=float(k)*.7854;
+  vec2 d=vec2(cos(a),sin(a));
+  if((int(texelFetch(turf,wrap(cell+ivec2(round(d*(k<8?4.:9.)))),0).a*255.+.5)&7)==0)sum+=d;
+ }
+ return length(sum)>.5?normalize(sum):flat_;
+}
 void main(){
  vec3 v=heading();
  vec2 dir=v.xy*24.;
@@ -137,9 +147,12 @@ void main(){
  vec3 n;
  if(side>=0){
   n=side==0?vec3(-float(go.x),0.,0.):vec3(0.,-float(go.y),0.);
-  if(kind>0){
+  // 岩の中の切り口は、傾いた所の段も側面を描かない。
+  if(kind>0&&ink==${special.cut})n=vec3(0.,0.,1.);
+  else if(kind>0){
    float push;
-   ink=wall(kind,side==0?hit.y:hit.x,hit.z-top+3.,push);
+   n.xy=lean(cell,n.xy);
+   ink=wall(kind,abs(n.x)>abs(n.y)?hit.y:hit.x,hit.z-top+3.,push);
    n=normalize(n+vec3(0.,0.,push*.8));
   }else{
    n=normalize(n*.4+vec3(0.,0.,1.));
@@ -160,6 +173,8 @@ void main(){
  vec2 slope=vec2(corners.y+corners.w-corners.x-corners.z,corners.z+corners.w-corners.x-corners.y)*.5;
  if(side<0||kind==0)n=normalize(vec3(n.xy-slope*n.z,n.z));
  vec4 c=texelFetch(swatch,ivec2(ink,row),0);
+ // 雨水の溜まりも、深い水と同じ濁りに寄せる。
+ if(ink==${special.water})c.rgb=mix(c.rgb,vec3(.062,.074,.08),.75);
  if(wet>=0.){
   vec3 over=world+v*wet;
   float deep=max(0.,got?(over.z-hit.z):2.);

@@ -32,7 +32,7 @@ import { still, type Command, type Input } from './input.ts'
 import { gather } from './lamps.ts'
 import { remember } from './map.ts'
 import { dawn, guardMost, omens, waves } from './night.ts'
-import { danger, follow, offers, perform } from './offers.ts'
+import { danger, follow, offers, perform, tilled } from './offers.ts'
 import { fly } from './shots.ts'
 import { arise, spawn } from './foes/spawn.ts'
 import { isNight } from './state.ts'
@@ -61,6 +61,8 @@ export function begin(g: Game, fresh: boolean) {
           hp: 100,
           v: 0,
         })
+      // 初めから植わっている畝も、触らなくても育つ。
+      else if (p.use === 'plot' && p.data?.['crop']) tilled(g, p)
     for (const v of g.state.vehicles) park(g, v)
     settleFolk(g)
   }

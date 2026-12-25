@@ -127,6 +127,9 @@ export function offers(g: Game): Offer[] {
   for (const c of g.site.climbs) {
     if (c.layer !== h.layer || (c.when && !g.space.on(c.when))) continue
     if (Math.hypot(c.x - h.x, c.y - h.y) > 1.1) continue
+    // 出入口に添えた梯子は、登っても行き先がない。出入口の方だけを出す。
+    const exit = (p: Pos) => p.layer === c.layer && Math.hypot(p.x - c.x, p.y - c.y) < 1.4
+    if (g.site.passages.some((p) => exit(p.a) || exit(p.b))) continue
     const up = Math.abs(h.z - c.z0) < 0.7,
       down = Math.abs(h.z - c.z1) < 0.7
     if (up || down)
@@ -347,6 +350,8 @@ function glowOffers(g: Game, out: Offer[]) {
 }
 function waterOffers(g: Game, out: Offer[]) {
   const h = g.state.hero
+  // 心臓への道と鉱山の中を流れるのは、水ではない。
+  if (['heart', 'mine'].includes(g.site.cave(h.layer)?.plan.region ?? '')) return
   for (const d of [0.2, 0.9, 1.4]) {
     const x = h.x + Math.cos(h.facing) * d,
       y = h.y + Math.sin(h.facing) * d,
@@ -373,7 +378,7 @@ const plotOf = (g: Game, p: Post) =>
     grown: Number(p.data?.['grown'] ?? 0),
     water: 0.5,
   }
-const tilled = (g: Game, p: Post) => (g.state.plots[p.id] = plotOf(g, p))
+export const tilled = (g: Game, p: Post) => (g.state.plots[p.id] = plotOf(g, p))
 function postOffers(g: Game, p: Post, out: Offer[]) {
   const { state } = g,
     h = state.hero,
@@ -473,6 +478,9 @@ function postOffers(g: Game, p: Post, out: Offer[]) {
       add('deed', d.verb, { rank: 1.2, time: d.time ?? 0, ...(why ? { why } : {}) })
       break
     }
+    case 'core':
+      if (g.flag('wardenDown') && !g.state.ending) add('choose', '心臓に手を伸ばす', { rank: 3 })
+      break
     case 'knock':
       add('knock', '戸を叩く', { rank: 0.4 })
       break
@@ -734,6 +742,9 @@ function usePost(g: Game, act: string, target: string, data?: string) {
     case 'rest':
       g.news.push({ kind: 'panel', panel: 'sleep', target })
       return
+    case 'choose':
+      g.news.push({ kind: 'panel', panel: 'choose', target })
+      return
     case 'gaze':
       g.news.push({ kind: 'panel', panel: 'outlook', target })
       return
@@ -777,7 +788,7 @@ function usePost(g: Game, act: string, target: string, data?: string) {
       if (!v.crop) return
       const [id, n] = cropYield[v.crop]
       give(h.bag, stackOf(id, n, state.time))
-      give(h.bag, stackOf('seeds'))
+      give(h.bag, stackOf('seeds', 1 + g.random('crop').int(2)))
       v.crop = ''
       v.grown = 0
       g.sound('dig', h, 4, { by: 'hero' })
@@ -787,7 +798,10 @@ function usePost(g: Game, act: string, target: string, data?: string) {
       const gives = p.data?.['gives'],
         ids = isTexts(gives) ? gives : ['herb']
       const r = g.random('gather')
-      for (const id of ids) give(h.bag, stackOf(id, 1 + r.int(2), state.time))
+      for (const s of ids) {
+        const [id, n] = s.split('*')
+        give(h.bag, stackOf(id!, n ? Number(n) : 1 + r.int(2), state.time))
+      }
       state.flags[`used/${p.id}`] = state.time + Number(p.data?.['back'] ?? 60)
       g.sound('cloth', h, 2, { by: 'hero' })
       return
@@ -814,12 +828,7 @@ export function deed(g: Game, p: Post) {
   for (const [id, n] of d.need ?? []) if (!take(state.hero.bag, id, n)) return
   state.flags[`used/${p.id}`] = 1
   for (const [k, v] of Object.entries(d.sets ?? {})) g.set(k, v)
-  for (const [k, v] of Object.entries(d.level ?? {})) {
-    g.state.levels[k] = v
-    g.site.survey.land.levels[k] = v
-    g.space.version++
-    g.space.version++
-  }
+  for (const [k, v] of Object.entries(d.level ?? {})) g.flood(k, v)
   for (const s of d.gives ?? []) {
     const [id, n] = s.split('*')
     give(state.hero.bag, stackOf(id!, Number(n ?? 1), state.time))

@@ -73,12 +73,15 @@ test('番人になった後は、次の主人公で続ける。題名へ戻っ�
     .first()
     .click()
   // 地下に残った主人公を、そのまま動かす事はできない。結末の画面からでも、次のクラスへ進めばよい。
+  // 世界を読み込む長さは機械の速さで変わるので、読み込みの終わりを先に待つ。
+  await page.waitForFunction(() => window.app.mode !== 'title', undefined, { timeout: 20000 })
+  await page.waitForFunction(() => window.app.mode !== 'loading', undefined, { timeout: 60000 })
   await expect
     .poll(
       async () =>
         (await screen(page, 'ending').count()) +
         (await page.locator('[data-cls="hunter"]').count()),
-      { timeout: 12000 },
+      { timeout: 30000 },
     )
     .toBeGreaterThan(0)
   if (await screen(page, 'ending').count()) await pressIn(page, '次の主人公で続ける')
