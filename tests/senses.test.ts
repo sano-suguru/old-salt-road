@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { foeOf } from '../src/sim/data/foes.ts'
 import type { Game } from '../src/sim/game.ts'
+import { guise } from '../src/sim/foes/sense.ts'
 import { wound } from '../src/sim/hurt.ts'
 import type { Foe } from '../src/sim/state.ts'
 import { arena, dummy, go, hunting, mid, put, run, wall, type Arena } from './sim-arena.ts'
@@ -189,6 +190,20 @@ describe('敵の知覚', () => {
     expect(found({ mimic: false, torch: false })).toBe(true)
     expect(found({ mimic: true, torch: false })).toBe(false)
     expect(found({ mimic: true, torch: true })).toBe(true)
+  })
+  it('真似の効き具合が、言葉で分かる', () => {
+    const g = arena({ time: 45 }),
+      { hero } = g.state
+    expect(guise(g)).toBeUndefined()
+    hero.mimic = true
+    expect(guise(g)).toBe('死者の歩き方を真似ている')
+    const f = put(g, 'walker', 6, 0)
+    f.aware = 0.5
+    expect(guise(g)).toContain('見ている者がいる')
+    f.mind = 'chase'
+    expect(guise(g)).toContain('見破られ')
+    hero.left = { id: 'torch', n: 1, wear: 1, loaded: true }
+    expect(guise(g)).toContain('灯り')
   })
   it('壁の陰に隠れると、敵は最後に見た所まで来て調べ、見つからなければ諦める', () => {
     const g = arena({ time: night, lay: (s) => s.wall(wall(0, 3, 5, 0.1)) }),

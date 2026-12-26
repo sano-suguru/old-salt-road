@@ -9,6 +9,7 @@ const quarter = Math.PI / 2
 // 関所と野営地。戦が終わったのに帰してもらえなかった兵が、そのまま暮らしを続けている。
 export function camp(s: Site) {
   toll(s)
+  leavers(s)
   tents(s)
   yard(s)
   folk(s)
@@ -82,6 +83,70 @@ function toll(s: Site) {
     fixed: ['nails*6', 'plank*2', 'rope'],
     reach: 2.6,
   })
+}
+// 関所の内側。帰ろうとした兵を、関所の弓兵が射た跡。矢楯は、敵ではなく野営地の方を向く。
+function leavers(s: Site) {
+  things(s, [
+    ['mantlet', 503.2, 615.4, 0.1],
+    ['mantlet', 507.4, 614.2, -0.06],
+    ['mantlet', 512.2, 614.6, -0.2],
+    ['arrows', 505.2, 613, 0.6],
+    ['bench', 509.6, 611.8, 0.1],
+    ['weaponRack', 513.8, 611.4, 0],
+    // 射られた順に倒れ、後ろほど重なっている。
+    ['stainB', 505.8, 620.4, 0.4],
+    ['corpseCloth', 505.6, 620.2, quarter + 0.2],
+    ['stainD', 509.8, 622.8, 2],
+    ['corpseCloth', 510, 622.6, quarter - 0.4],
+    ['shield', 508.4, 621.6, 0.7],
+    ['stainA', 506.8, 626.6, 1],
+    ['corpseHeap', 507.4, 627, 0.3],
+    ['bannerTorn', 511.8, 627.8, 0.4],
+    ['stainC', 514.4, 626.4, 2.6],
+    ['corpseCloth', 514.6, 626.2, quarter + 0.5],
+    ['corpseHeap', 512.6, 632.4, 1.2],
+    ['stainB', 512, 633.2, 2.2],
+    // 家へ持ち帰るはずだった荷と、片付けの途中で残された荷車。
+    ['cart', 517.4, 631.6, 1.1],
+    ['horseSkeleton', 519.2, 635.2, 0.9],
+    ['sacks', 515.2, 635, 0.4],
+    ['crateOpen', 519.8, 630, 0.5],
+    ['bannerRed', 517.2, 638.6, -0.2],
+    ['oakDead', 521.4, 622.4, 1.3],
+    ['bannerTorn', 508.4, 640, -0.3],
+    ['stainA', 511, 641.4, 0.2],
+    ['corpseCloth', 511.2, 641.6, quarter],
+  ])
+  for (const [i, [x, y, r, n]] of (
+    [
+      [508, 619, 4, 12],
+      [511, 625, 4.4, 14],
+      [508, 631, 4, 9],
+      [515, 640, 4.6, 8],
+    ] as const
+  ).entries())
+    grove(s, `shot${i}`, x, y, r, ['arrow', 'arrows', 'boots', 'helm', 'arrow', 'cloth', 'spear'], {
+      n,
+      gap: 0.12,
+      road: 0.2,
+    })
+  grove(s, 'leave', 521, 641, 9, ['bushRed', 'thistle', 'stump', 'bushRed', 'leafPile', 'rockB'], {
+    n: 12,
+    gap: 1.1,
+    clump: 0.4,
+  })
+  s.post('leavers', 'sign', '並んだ矢楯', s.at(507.4, 615.2), {
+    text: '矢楯が、野営地の方を向いて並んでいる。布を掛けた兵の手から、土産の包みがはみ出している。',
+    reach: 2.4,
+  })
+  s.store('gifts', '土産の袋', s.at(515.2, 635), {
+    fixed: ['cloth*2', 'cheese', 'ring'],
+    reach: 2,
+  })
+  const at = (x: number, y: number, turn: number) => ({ ...s.at(x, y), turn })
+  s.seat('leaver', 'crawler', at(507.6, 618.2, -quarter))
+  s.seat('crow5', 'crow', s.at(512.6, 631.6))
+  s.seat('crow6', 'crow', s.at(509.4, 623.8))
 }
 function tents(s: Site) {
   const chief = s.house('tentCommander', '将の天幕', 460.4, 627, { turn: -quarter, lit: true })

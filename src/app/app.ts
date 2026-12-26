@@ -620,7 +620,7 @@ export class App {
           this.screens.pop()
           return true
         }
-        if (e.code === keys.use && ['note', 'sign', 'outlook'].includes(name)) {
+        if (e.code === keys.use && ['note', 'sign', 'outlook', 'store'].includes(name)) {
           this.screens.pop()
           return true
         }
@@ -774,7 +774,7 @@ export class App {
       [k('dodge'), '避ける'],
       [k('shove'), '押し返す、振りほどく'],
       [k('use'), '調べる、使う'],
-      ['ホイール', '行動を選ぶ、画面を拡大・縮小する'],
+      ['ホイール', '行動を選ぶ。行動が出ていない時は、画面を拡大・縮小する'],
       [k('swap'), '武器を持ち替える'],
       [`${k('light')} ${k('ground')}`, '灯りをつける、地面に置く'],
       [`${k('quick1')}〜${k('quick4')}`, 'ショートカットの物を使う。石や壺は、狙った所へ投げる'],

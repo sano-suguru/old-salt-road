@@ -389,6 +389,7 @@ function throat(s: Site) {
     ['lanternHook', hammer.x - 1.5, hammer.y - 1.2, 0, { lit: true }],
     ['candles', x + 1.2, y + 5.4, 0.3, { lit: true }],
     ['lanternHook', x - 12.6, y + 1.4, 0, { lit: true }],
+    ['corpseCloth', x - 12, y + 0.4, 2],
     ['corpseCloth', x - 3, y - 2, 0.3],
     ['corpseCloth', x + 5, y + 3, 1.9],
     ['stainD', x, y, 0],
@@ -407,6 +408,11 @@ function throat(s: Site) {
   s.post('hammer', 'sign', '大槌の柄', s.at(hammer.x, hammer.y - 0.9), {
     text: '柄に「エルゼ」と焼き印がある。楔を打つ時に使う、頭の重い槌だ。',
     reach: 1.8,
+  })
+  // 本体と会う前に、戦わない道があることを知らせる。
+  s.post('robbed', 'sign', '布を掛けた女の手紙', s.at(x - 12, y + 0.4), {
+    text: '「声を借りているだけなら、返させればいい。結び目は三つ。猟師のは根の下、木こりのは吊り村の上の家、炭焼きのは西の狼の巣」。三つ目まで、印は付いていない。',
+    reach: 2.2,
   })
   s.post('hollowlog2', 'hide', 'うろのある倒木', s.at(x - 9.6, y + 12.6), { reach: 2 })
   s.seat('mimic', 'mimic', { ...s.at(x - 6, y - 8), turn: Math.PI }, { when: '!forestCalm' })

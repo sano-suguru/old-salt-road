@@ -209,12 +209,12 @@ describe('長い暮らし', () => {
           '食べ物',
         ).toBe(true)
       expect(g.state.hero.hp, `${d}日目の体力`).toBeGreaterThan(30)
-      // 夜は家で眠り、朝まで通す。
+      // 夜は家で眠り、朝まで通す。起きるたびに畑を見て、水を飲み、食べる。
       const until = from + (d + 1) * day
       while (g.state.time < until) {
         near(g, posts(g, 'bed')[0]!)
         g.state.hero.tired = Math.max(g.state.hero.tired, 60)
-        order(g, { do: 'sleep', hours: Math.min(12, Math.max(1, until - g.state.time)) })
+        order(g, { do: 'sleep', hours: Math.min(7, Math.max(1, until - g.state.time)) })
         run(g, 4000, {}, () => {
           peace(g)
           return g.state.hero.asleep === undefined

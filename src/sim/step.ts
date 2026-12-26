@@ -28,6 +28,7 @@ import {
   swap,
   toss,
   unequip,
+  regrip,
 } from './gear.ts'
 import { moveHero } from './hero.ts'
 import { harmHero } from './hurt.ts'
@@ -41,7 +42,7 @@ import { forebode } from './omen.ts'
 import { danger, follow, offers, perform, tilled, unrest } from './offers.ts'
 import { fly } from './shots.ts'
 import { arise, spawn } from './foes/spawn.ts'
-import { isNight, rate } from './state.ts'
+import { rate } from './state.ts'
 import { open } from './stores.ts'
 import { closing, finish, grasp, heaved, tell, trade } from './story.ts'
 import { ignite } from './strike.ts'
@@ -97,6 +98,7 @@ export function step(g: Game, i: Input) {
   task(g, i)
   grasp(g)
   tend(g, hours)
+  regrip(state.hero)
   foes.gather(g)
   follow(g)
   foes.think(g)
@@ -209,7 +211,7 @@ function command(g: Game, c: Command, i: Input, paused = false) {
       unequip(g, c.slot)
       return
     case 'swap':
-      swap(g)
+      if (!wait(g, c, paused)) swap(g)
       return
     case 'coat':
       coat(g, c.index)
@@ -439,5 +441,5 @@ function sleep(g: Game) {
     g.news.push({ kind: 'say', text: '物音で目が覚めた' })
     return
   }
-  if (state.time >= h.asleep.until || (h.tired <= 0 && !isNight(state))) delete h.asleep
+  if (state.time >= h.asleep.until) delete h.asleep
 }

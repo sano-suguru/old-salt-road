@@ -78,6 +78,13 @@ describe('眠り', () => {
     expect(g.state.time - 45).toBeLessThan(6.2)
     expect(hero.tired).toBeLessThan(30)
   })
+  it('疲れていない昼でも、選んだ時刻まで横になっていられる', () => {
+    const g = arena({ time: 33 })
+    calm(g)
+    g.state.hero.tired = 0
+    nap(g, 5)
+    expect(g.state.time - 33).toBeGreaterThan(4.9)
+  })
   it('眠っている間も、腹は減り、傷は悪くなり、松明は燃える', () => {
     const g = arena({ time: 36 }),
       { hero } = g.state

@@ -2,6 +2,7 @@ import { wrap } from '../core/math.ts'
 import type { Offer } from '../sim/offers.ts'
 
 export const keyOf = (o: Offer) => `${o.act}/${o.target}/${o.data ?? ''}`
+const worth = (o: Offer) => o.score ?? 0
 type Place = { layer: number; x: number; y: number; facing: number }
 // 敵が迫っている間は出さない、落ち着いてからする行動。
 const quiet = new Set(
@@ -30,13 +31,22 @@ export class Order {
       this.keys.push(...list.map(keyOf).filter((k) => !this.keys.includes(k)))
     } else {
       this.from = { layer: h.layer, x: h.x, y: h.y, facing: h.facing }
-      // 並べ直しても、僅かな差なら先頭を保つ。少し動いただけで行動が変わらないようにする。
-      const [top] = list,
-        old = list.find((o) => keyOf(o) === this.keys[0])
-      if (top && old && old !== top && (top.score ?? Infinity) - (old.score ?? 0) < 0.45)
-        list = [old, ...list.filter((o) => o !== old)]
+      list = this.settle(list)
       this.keys = list.map(keyOf)
     }
     return list
+  }
+  // 並べ直しても、僅かな差なら前の順を保つ。半歩動くたびに行が入れ替わると、選べない。
+  private settle(list: Offer[]) {
+    const old = this.keys.flatMap((k) => list.find((o) => keyOf(o) === k) ?? []),
+      out: Offer[] = []
+    // 前からあった物は 0.45、新しい物は少しでも上回れば前へ出る。
+    for (const o of [...old, ...list.filter((v) => !old.includes(v))]) {
+      const need = old.includes(o) ? 0.45 : 0
+      let i = out.length
+      while (i > 0 && worth(o) - worth(out[i - 1]!) > need) i--
+      out.splice(i, 0, o)
+    }
+    return out
   }
 }

@@ -38,8 +38,9 @@ describe('行動の並び順', () => {
       { ...at, facing: 1 },
     ]) {
       const order = new Order()
-      order.arrange([offer('talk'), offer('sleep')], at)
-      expect(acts(order.arrange([offer('sleep'), offer('talk')], to))).toEqual(['sleep', 'talk'])
+      order.arrange([scored('talk', 2), scored('sleep', 1)], at)
+      const next = order.arrange([scored('sleep', 2), scored('talk', 1)], to)
+      expect(acts(next)).toEqual(['sleep', 'talk'])
     }
   })
   it('少し動いて並べ直しても、僅かな差なら先頭を保ち、はっきり近い物があれば替わる', () => {
@@ -50,6 +51,15 @@ describe('行動の並び順', () => {
     expect(acts(near)).toEqual(['store', 'douse'])
     const far = order.arrange([scored('douse', 1.8), scored('store', 1)], { ...at, x: 6 })
     expect(acts(far)).toEqual(['douse', 'store'])
+  })
+  it('半歩ずつ動いても、二番目より下の行も入れ替わらない', () => {
+    const order = new Order()
+    const at2 = (x: number, a: number, b: number) =>
+      acts(order.arrange([scored('body', 2), scored('sleep', a), scored('camp', b)], { ...at, x }))
+    expect(at2(5, 1, 0.9)).toEqual(['body', 'sleep', 'camp'])
+    expect(at2(5.5, 0.9, 1.1)).toEqual(['body', 'sleep', 'camp'])
+    expect(at2(6, 1.1, 0.9)).toEqual(['body', 'sleep', 'camp'])
+    expect(at2(6.5, 0.2, 1.2)).toEqual(['body', 'camp', 'sleep'])
   })
   it('敵が迫っている間は、戸や逃げ道だけを残す', () => {
     const list = [offer('body'), offer('door'), { ...offer('pass'), why: '鍵がない' }]

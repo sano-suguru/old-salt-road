@@ -74,6 +74,15 @@ export const hints: readonly Hint[] = [
     by: ['mimic'],
     long: 9,
   },
+  {
+    id: 'shore',
+    text: '桟橋に小舟がある。これまでの主人公が訪れた土地へは、舟で回れる',
+    quiet: true,
+    when: (g) =>
+      g.state.region === 'ferry' &&
+      g.site.passages.some((p) => p.id.includes('/shore/') && g.site.shown(p)),
+    long: 9,
+  },
   { id: 'brink', text: '深い水には、自分からは入らない。舟か、水を引く方法を探す', long: 6 },
   {
     id: 'ledge',
@@ -112,8 +121,8 @@ export const hints: readonly Hint[] = [
   },
   {
     id: 'turned',
-    text: '硬い音がしたら、盾か甲で止められている。脚を狙うか、背後へ回るか、{shove} で崩してから打つ',
-    long: 9,
+    text: '硬い音は、盾か甲で止められた音だ。脚か背後を狙うか、{shove} で崩す',
+    long: 7,
   },
   {
     id: 'behind',

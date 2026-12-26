@@ -44,6 +44,8 @@ export const walks = {
     [1158, 193.4],
     [1164, 189.6],
   ),
+  // 北の岩場の舟着き場から、崖の割れ目へ上がる踏み跡。
+  shore: p([1173, 93], [1176, 104], [1179.4, 113], [1178, 123], [1181, 132], [1183.6, 139.4]),
 }
 export const land: Op[] = [
   ground.shelf(1189.2, 178, 76, 66, floor, 7),
@@ -74,6 +76,7 @@ export const land: Op[] = [
     ] as const
   ).map(([x, y, r]) => ground.patch(x, y, r, 'bone', 3.4, 4, 0.7)),
   ground.strip(moat, 3.6, 'rock', 2.6, 1.2),
+  ground.strip(walks.shore, 1.5, 'earth', 1.6, 3),
   ground.strip(moat, 1.8, 'mud', 4.2, 1.2),
   ground.patch(1192.4, 221, 9, 'cobble', 2.6, 4, 0.6),
   // 中庭は、白い岩へ敷いた古い石畳。土が覗くのは、敷石の剥がれた所と馬屋の前だけにする。

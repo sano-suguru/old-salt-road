@@ -7,7 +7,7 @@ import type { Shade } from './shade.ts'
 
 // 保存する世界の状態。配置から作り直せる物は入れない。JSON にそのまま書ける形だけを使う。
 // 生成の結果が変わる変更をした時は edition を上げる。古い保存は読み込まない。
-export const edition = 10
+export const edition = 11
 export const rate = 30
 // 1ゲーム時間にかける tick。
 export const hourTicks = 80 * rate
@@ -116,6 +116,8 @@ export type Hero = Pos & {
   bag: Stack[]
   right?: Stack
   left?: Stack
+  // 灯りを持つために外した盾。灯りを手放すと、同じ手に戻る。
+  aside?: string
   // 背負った武器。
   back?: Stack
   wear: Partial<Record<'body' | 'head' | 'feet' | 'cloak', Stack>>

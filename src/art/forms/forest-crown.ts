@@ -1,6 +1,7 @@
 import { join, within, type Shape } from '../bits.ts'
 import { chance } from '../grain.ts'
 import { wrap, type Part } from '../part.ts'
+import { hit } from '../bake.ts'
 import { stuff } from '../shapes.ts'
 import { tone } from '../tones.ts'
 import { mane } from './hair-ties.ts'
@@ -14,41 +15,48 @@ type Crown = { seed: number; reach: number; tones: readonly number[]; hung: numb
 // 髪の幹の上へかぶせる樹冠。原点が幹の先になり、束が枝のように分かれて、葉と房を下げる。
 export function hairCrown(o: Crown): Part {
   const q = (i: number, k: number) => chance(i, k, o.seed)
-  const n = 7
+  // 枝は長さと高さを揃えず、片側へ寄せて伸ばす。枝の間は空け、幹の分かれ目を見せる。
+  const n = 7,
+    lean = q(0, 50) * TAU
   const ends = Array.from({ length: n }, (_, i): P => {
-    const a = (i / n) * TAU + q(i, 1) * 0.7 + o.seed,
-      l = o.reach * (0.62 + 0.38 * q(i, 2))
-    return [Math.cos(a) * l, Math.sin(a) * l, 1.1 + 1.7 * q(i, 3)]
+    const a = (i / n) * TAU + q(i, 1) * 0.9 + o.seed,
+      far = 0.78 + 0.34 * Math.cos(a - lean),
+      l = o.reach * far * (0.62 + 0.55 * q(i, 2))
+    return [Math.cos(a) * l, Math.sin(a) * l, 0.2 + (2.9 * ((i * 3) % n)) / n + 0.6 * q(i, 3)]
   })
-  const boughs: Cord[] = [...ends, [0.3, -0.2, 3.1] as P].flatMap((e, i) =>
+  const boughs: Cord[] = [...ends, [0.4, -0.3, 3.5] as P].flatMap((e, i) =>
     Array.from({ length: 4 }, (_, j): Cord => {
-      const w = (k: number) => (q(i * 9 + j, k) - 0.5) * 0.5
+      const w = (k: number) => (q(i * 9 + j, k) - 0.5) * 0.5,
+        // 束の先は、葉の塊の中で指のように開く。
+        a = j * 1.6 + q(i, 21) * 6,
+        open = j ? 0.75 : 0.2
       return {
         path: curve([
-          [w(4) * 0.8, w(5) * 0.8, -1.3],
-          [e[0] * 0.12 + w(4), e[1] * 0.12 + w(5), 0.1],
-          [e[0] * 0.55 + w(6), e[1] * 0.55 + w(7), e[2] * 0.75 + 0.35],
-          [e[0] + w(8), e[1] + w(9), e[2]],
+          [w(4) * 0.8, w(5) * 0.8, -1.9],
+          [e[0] * 0.16 + w(4), e[1] * 0.16 + w(5), -0.5],
+          [e[0] * 0.55 + w(6), e[1] * 0.55 + w(7), e[2] * 0.55 + 0.1],
+          [e[0] + Math.cos(a) * open, e[1] + Math.sin(a) * open, e[2] + 0.2],
         ]),
-        r: 0.2,
+        r: 0.24,
         end: 0.05,
         stuff: stuff.hair,
         s: q(i, 10 + j),
       }
     }),
   )
-  const leaves: Tuft[] = [...ends, [0.3, -0.2, 3.1] as P].flatMap((e, i) => {
-    const hue = o.tones[Math.floor(q(i, 20) * o.tones.length)]!
-    return Array.from({ length: 5 }, (_, j): Tuft => {
-      const a = j * 2.4 + q(i, 21) * 6,
-        off = j ? 0.95 + 0.55 * q(i * 9 + j, 22) : 0,
-        r = j ? 0.62 + 0.42 * q(i * 9 + j, 23) : 1.15
+  const leaves: Tuft[] = [...ends, [0.4, -0.3, 3.5] as P].flatMap((e, i) => {
+    const hue = o.tones[Math.floor(q(i, 20) * o.tones.length)]!,
+      big = 0.72 + 0.5 * q(i, 25)
+    return Array.from({ length: 6 }, (_, j): Tuft => {
+      const a = j * 2.2 + q(i, 21) * 6,
+        off = j ? (0.75 + 0.75 * q(i * 9 + j, 22)) * big : 0,
+        r = (j ? 0.34 + 0.34 * q(i * 9 + j, 23) : 0.86) * big
       return {
-        x: e[0] * 0.92 + Math.cos(a) * off,
-        y: e[1] * 0.92 + Math.sin(a) * off,
-        z: e[2] + 0.35 + (j ? 0.7 * (q(i * 9 + j, 24) - 0.4) : 0.35),
+        x: e[0] + Math.cos(a) * off,
+        y: e[1] + Math.sin(a) * off,
+        z: e[2] + 0.2 + (j ? 1.1 * (q(i * 9 + j, 24) - 0.55) : 0.3),
         r,
-        h: r * 0.62,
+        h: r * (0.5 + 0.25 * q(i * 9 + j, 26)),
         tone: hue,
       }
     })
@@ -67,15 +75,15 @@ export function hairCrown(o: Crown): Part {
       count: 6,
     })
   })
-  const wide = o.reach + 1.9
+  const wide = o.reach * 1.35 + 1.9
   return {
     lo: [-wide, -wide, -3.4],
-    hi: [wide, wide, 5],
+    hi: [wide, wide, 5.4],
     form: wrap(join(cords(boughs, 0.06), ...hung)),
     growth: { moss: 0.1, seed: o.seed },
     slack: 0.2,
     // 日の届かない森なので、葉の面を一段暗くする。
-    detail: foliage(leaves, o.seed, { thick: 0.62, under: tone.ivy, light: -0.13 }),
+    detail: foliage(leaves, o.seed, { thick: 0.56, under: tone.ivy, light: -0.19 }),
   }
 }
 // 森の真ん中の主役。家がまるごと入る太さの束が根のように分かれて地面へ入る。
@@ -158,31 +166,58 @@ export function hairThicket(seed: number, tones: readonly number[]): Part {
     solids: [{ x: 0, y: 0, w: 4, d: 0.9, z0: -0.6, z1: 3.2, stuff: 'soft', look: true }],
   }
 }
-// 吊り縄の束の先へ葉を足し、切り口が空へ向いて見えないようにする。
+// 吊り縄の束の先を、葉のまばらな枝へ分ける。切り口が空へ向いて見えないようにする。
 export function leafy(part: Part, tops: readonly P[], seed: number): Part {
-  const leaves = tops.flatMap(([x, y, z], i) =>
-    Array.from({ length: 9 }, (_, j): Tuft => {
+  const twigs = tops.flatMap(([x, y, z], i) =>
+    Array.from({ length: 6 }, (_, j) => {
       const q = (k: number) => chance(i * 11 + j, k, seed),
-        // 片側へ伸びた枝と、縁から垂れる小さな房で、丸く揃えた形を崩す。
-        lean = chance(i, 9, seed) * 6.28,
-        a = lean + (j - 4) * 0.62 + q(1) * 0.7,
-        side = 1 - Math.abs(j - 4) / 5,
-        off = j ? 0.35 + side * 0.95 * (0.5 + 0.5 * q(2)) : 0,
-        r = j ? 0.3 + 0.34 * q(3) : 0.62
-      return {
-        x: x + Math.cos(a) * off,
-        y: y + Math.sin(a) * off,
-        z: z + (j ? 0.75 * (q(4) - 0.62) : 0.25),
-        r,
-        h: r * (0.5 + 0.35 * q(6)),
-        tone: q(5) > 0.93 ? tone.russet : q(5) < 0.2 ? tone.moss : tone.ivy,
-      }
+        lean = chance(i, 9, seed) * TAU,
+        a = lean + (j - 2.5) * 0.78 + q(1) * 0.6,
+        off = (1.7 - 0.36 * Math.abs(j - 2.5)) * (0.65 + 0.5 * q(2)),
+        up = 0.95 - 1.2 * q(3)
+      return { x, y, z, i, j, q, tip: [x + Math.cos(a) * off, y + Math.sin(a) * off, z + up] as P }
     }),
   )
+  const boughs = twigs.map(({ x, y, z, tip, q }): Cord => ({
+    path: curve([
+      [x, y, z - 1.3],
+      [x + (tip[0] - x) * 0.2, y + (tip[1] - y) * 0.2, z - 0.2],
+      [x + (tip[0] - x) * 0.65, y + (tip[1] - y) * 0.65, z + 0.35 + 0.3 * q(7)],
+      tip,
+    ]),
+    r: 0.13,
+    end: 0.03,
+    stuff: stuff.hair,
+    s: q(8),
+  }))
+  // 葉は半分ほどの枝にだけ残す。
+  const leaves = twigs
+    .filter(({ q }) => q(10) > 0.36)
+    .flatMap(({ i, j, tip }) =>
+      Array.from({ length: 3 }, (_, m): Tuft => {
+        const q = (k: number) => chance(i * 31 + j * 5 + m, k, seed + 3),
+          r = (m ? 0.16 : 0.3) + 0.16 * q(1)
+        return {
+          x: tip[0] + (m ? (q(2) - 0.5) * 0.9 : 0),
+          y: tip[1] + (m ? (q(3) - 0.5) * 0.9 : 0),
+          z: tip[2] + (m ? -0.35 * q(4) : 0.08),
+          r,
+          h: r * (0.5 + 0.35 * q(5)),
+          tone: chance(i, j, seed + 8) > 0.86 ? tone.russet : tone.ivy,
+        }
+      }),
+    )
   const wide = (k: 0 | 1, f: typeof Math.min, by: number) => f(...tops.map((t) => t[k])) + by
-  const paint = foliage(leaves, seed, { thick: 0.6, under: tone.ivy, light: -0.12 })
+  const spread = wrap(cords(boughs, 0.05))
+  const paint = foliage(leaves, seed, { thick: 0.52, under: tone.ivy, light: -0.17 })
   return {
     ...part,
+    form: (x, y, z) => {
+      part.form(x, y, z)
+      const old = { ...hit }
+      spread(x, y, z)
+      if (hit.d >= old.d) Object.assign(hit, old)
+    },
     lo: [
       Math.min(part.lo[0], wide(0, Math.min, -2.1)),
       Math.min(part.lo[1], wide(1, Math.min, -2.1)),

@@ -74,4 +74,21 @@ export function severed(
     face = Math.max(cross(faceA), cross(faceB))
   return Math.min(room, last) > 0 && face < last && (roof <= last || face - 0.7 < 0)
 }
+// 部屋の中の点から目へ向かう線が、手前の壁か天井を切った面を抜けるまでの距離。
+export function depart({ nearA, nearB, ceil }: Cut, p: Spot3, angle: number) {
+  const vx = Math.sin(angle) * cosB,
+    vy = Math.cos(angle) * cosB
+  const out = ([x, y, k]: Plane) => {
+    const d = x * vx + y * vy
+    return d > -1e-3 ? 60 : Math.max(0, (k - x * p.x - y * p.y) / d)
+  }
+  return Math.min(out(nearA), out(nearB), Math.max(0, (ceil - p.z) / sinB))
+}
+// 切る面を、主人公と間合いの敵のすぐ手前まで寄せる。
+export function tighten(plane: Plane, hero: Spot3, rival: Spot3 | undefined): Plane {
+  const [x, y, k] = plane,
+    at = (p: Spot3) => x * p.x + y * p.y
+  const near = Math.min(at(hero), rival ? at(rival) : Infinity) - 0.3
+  return [x, y, Math.max(k, Math.floor(near * 3) / 3)]
+}
 type Spot3 = { x: number; y: number; z: number }

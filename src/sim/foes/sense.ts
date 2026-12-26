@@ -42,6 +42,19 @@ export const blended = (g: Game) => {
     h.mimic && !h.running && h.speed < 0.95 && !(h.left?.id === 'torch' && h.left.loaded !== false)
   )
 }
+// 真似の効き具合を言葉にする。敵の数や居場所までは教えない。
+export function guise(g: Game) {
+  const h = g.state.hero
+  if (!h.mimic || h.dead !== undefined) return undefined
+  if (h.left?.id === 'torch' && h.left.loaded !== false) return '灯りを持っていて、真似にならない'
+  if (!blended(g)) return '速すぎて、真似にならない'
+  const near = g.active.filter(
+    (f) => isDead(f.kind) && f.dead === undefined && f.layer === h.layer && dist(f, h) < 16,
+  )
+  if (near.some((f) => f.mind === 'chase')) return 'もう見破られている'
+  if (near.some((f) => f.aware > 0.3)) return '死者の歩き方を真似ている……こちらを見ている者がいる'
+  return '死者の歩き方を真似ている'
+}
 const rivals: Partial<Record<string, (kind: string) => boolean>> = {
   wolf: (k) => isDead(k) || k === 'hound' || k === 'ghoul',
   ghoul: (k) => k === 'walker' || k === 'crawler',

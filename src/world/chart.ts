@@ -221,6 +221,10 @@ export function outside(x: number, y: number) {
     least = Math.min(least, Math.hypot(places[id].x - x, places[id].y - y) - inner[id])
   return least
 }
+// その場所を受け持つ地域。
+export function within(x: number, y: number): Place | undefined {
+  return keysOf(places).find((id) => Math.hypot(places[id].x - x, places[id].y - y) < inner[id])
+}
 type Road = { id: string; from: Place; to: Place; path: Spot[]; wide: number }
 export const roads: Road[] = [
   {

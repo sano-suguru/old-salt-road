@@ -472,6 +472,11 @@ export function slide(g: Game, h: Hero) {
       afloat = was > swim.from
     const wet = (x: number, y: number) =>
       space.water(h.layer, x, y) - space.stand(h.layer, x, y, h.z) > 1.2
+    // 桟橋の上を歩いている間は、脇の水へ踏み外さない。
+    const dunk = (x: number, y: number) => {
+      const stand = space.stand(h.layer, x, y, h.z)
+      return h.z - stand > 0.45 && space.water(h.layer, x, y) - stand > 0.4
+    }
     const deep = (x: number, y: number) => {
       const water = space.water(h.layer, x, y),
         d = water - space.stand(h.layer, x, y, h.z)
@@ -485,7 +490,9 @@ export function slide(g: Game, h: Hero) {
     const deck = space.deck(h.layer, old.x, old.y, h.z),
       edge = !deck ? brink.ground : Math.abs(deck.rise ?? 0) > 1 ? 0.6 : brink.deck
     const steep = (x: number, y: number) =>
-      careful && !afloat && h.z - space.stand(h.layer, x, y, h.z) > edge && !wet(x, y)
+      careful &&
+      !afloat &&
+      ((h.z - space.stand(h.layer, x, y, h.z) > edge && !wet(x, y)) || (!!deck && dunk(x, y)))
     if ((!afloat && deep(h.x, h.y)) || steep(h.x, h.y)) {
       const sx = h.x - old.x,
         sy = h.y - old.y
