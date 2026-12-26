@@ -167,7 +167,7 @@ export function walker(g: Game, f: Foe, d: FoeDef, v: View) {
       return
     }
     // 囲む。先に着いた者の横へ回り込む。
-    const near = v.sees && v.d < 4 && v.d > 1.5
+    const near = v.sees && v.d < 4 && v.d > 1.5 && Math.abs(t.z - f.z) < 0.5
     const side = trait(f.seed, 15) < 0.5 ? -1 : 1
     if (near && f.seed % 3 === 0) {
       const a = toward(f, t) + side * 0.75
