@@ -228,7 +228,7 @@ export class Scene {
         : 0
     const beat = Math.min(1, heartbeat(seconds) * (0.45 + 0.55 * o.flash) + thump)
     const room = site.room({ ...eye, z: eye.z + 0.2 }),
-      cut = room && cutaway(room, this.eye.angle),
+      cut = room && cutaway(room, this.eye.angle, eye.z),
       indoors = !!room,
       under = eye.layer > 0
 

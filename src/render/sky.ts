@@ -75,9 +75,9 @@ export function skyOf(c: Climate): Sky {
       mix(1.24, 1.72, -0.38) * veil * low[2],
     ],
     sky: [
-      mix(0.76, 0.44) * spread * tint[0],
+      mix(0.78, 0.44) * spread * tint[0],
       mix(0.83, 0.57) * spread * tint[1],
-      mix(1.2, 0.9) * spread * tint[2],
+      mix(1.08, 0.9) * spread * tint[2],
     ],
     fogColor: fog
       ? [
