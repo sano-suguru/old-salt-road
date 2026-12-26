@@ -495,8 +495,8 @@ export class Stage {
         ((hero.x * sa + hero.y * ca) * sinB - (hero.z + hero.tall * 0.5) * cosB) * v.k,
       )
     if (this.hole > 0.03) {
-      // 主人公より0.5 m手前の面から奥だけを残す。
-      const plane = [-sa, -ca, -(hero.x * sa + hero.y * ca + 0.5)] as const
+      // 主人公のすぐ手前の面から奥だけを残す。壁に背を付けて立っても、壁の内側が残らないようにする。
+      const plane = [-sa, -ca, -(hero.x * sa + hero.y * ca + 0.12)] as const
       backdrop.uncover(
         hx,
         hy,

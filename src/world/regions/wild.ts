@@ -5,6 +5,7 @@ import { places, size } from '../chart.ts'
 import { roadside, vacant } from '../lay/outside.ts'
 import type { Region } from '../region.ts'
 import type { Site } from '../site.ts'
+import { scatter } from './scatter.ts'
 
 // 地域の外の野原。林、藪、岩場、草地を、地形とまとまりに沿って埋める。
 const step = 11
@@ -61,6 +62,7 @@ export const wild: Region = {
   ground: () => [],
   lay(s) {
     const { land } = s.survey
+    scatter(s, inside)
     for (let j = 1; j < size.h / step - 1; j++)
       for (let i = 1; i < size.w / step - 1; i++) {
         const k = i * 7.31 + j * 131.7,

@@ -590,6 +590,7 @@ function disperse(g: Game, at: Pos) {
     Object.assign(f, { x: f.home.x, y: f.home.y, z: f.home.z, vx: 0, vy: 0 })
   }
 }
+const landing = { dawn: 6 } as const
 // 次の主人公。前の主人公の体と持ち物は、倒れた所に残る。
 export function succeed(g: Game, cls: ClassId, at: Pos & { turn: number }) {
   const { state } = g,
@@ -644,9 +645,10 @@ export function succeed(g: Game, cls: ClassId, at: Pos & { turn: number }) {
         : {}),
     })
   }
-  // 舟が着くのは夕方。
-  const day = Math.floor((state.time + 7) / 24)
-  state.time = Math.max(state.time, day * 24 + 17)
+  // 舟は朝と夕方に着く。夜に倒れた時は、明るいうちに倒れた所まで行ける。
+  const day = Math.floor(state.time / 24) * 24,
+    hour = state.time - day
+  state.time = day + (hour < landing.dawn ? landing.dawn : hour < 17 ? 17 : 24 + landing.dawn)
   state.hero = newHero(cls, at, old.nth + 1, state.time)
   state.shots = []
   state.followers = []

@@ -218,7 +218,8 @@ function draw(g: Game, c: HTMLCanvasElement) {
     }
   }
   if (state.flags['heartOpen']) {
-    const { x, y } = places.city
+    // 入口のある大聖堂を指す。
+    const { x, y } = site.posts.find((o) => o.id === 'sign/city/crypt') ?? places.city
     p.strokeStyle = '#a01818'
     p.lineWidth = 2
     for (const r of [7, 12, 17]) {

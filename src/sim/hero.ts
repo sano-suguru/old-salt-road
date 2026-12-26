@@ -416,6 +416,8 @@ function bump(g: Game, h: Hero) {
   return hit
 }
 // 足のつかない水に落ちた時は浮き、息の続く間に岸か桟橋へ這い上がる。自分からは入れない。
+// 歩いている時に踏み越えない高さ。これより低い段からは、歩いて下りられる。
+const brink = 2.3
 const swim = { float: 1.3, from: 1.2, reach: 0.55, pace: 1.6, cost: 5.5 } as const
 // 壁に沿って動かし、足場の高さへ合わせる。段差が大きければ落ちる。
 export function slide(g: Game, h: Hero) {
@@ -433,16 +435,24 @@ export function slide(g: Game, h: Hero) {
     // 深すぎる水と、海へは進めない。
     const was = space.depth({ ...h, ...old }),
       afloat = was > swim.from
+    const wet = (x: number, y: number) =>
+      space.water(h.layer, x, y) - space.stand(h.layer, x, y, h.z) > 1.2
     const deep = (x: number, y: number) => {
       const water = space.water(h.layer, x, y),
         d = water - space.stand(h.layer, x, y, h.z)
       return water !== dry && d > 1.45 && d > was
     }
-    if (!afloat && deep(h.x, h.y)) {
+    // 歩いている間は、落ちれば傷つく高さの縁で止まる。走る時と避ける時は、そのまま落ちる。
+    const careful = h.vz === 0 && !h.running && h.act?.name !== 'dodge' && !h.stagger && !h.held
+    const steep = (x: number, y: number) =>
+      careful && !afloat && h.z - space.stand(h.layer, x, y, h.z) > brink && !wet(x, y)
+    if ((!afloat && deep(h.x, h.y)) || steep(h.x, h.y)) {
       const sx = h.x - old.x,
         sy = h.y - old.y
       const ok = (p: { x: number; y: number }) =>
-        !deep(p.x, p.y) && space.free(h.layer, p.x, p.y, h.z, heroR - 0.02, tall)
+        !deep(p.x, p.y) &&
+        !steep(p.x, p.y) &&
+        space.free(h.layer, p.x, p.y, h.z, heroR - 0.02, tall)
       const step = Math.hypot(sx, sy) || 1,
         ex = sx / step,
         ey = sy / step
@@ -468,7 +478,7 @@ export function slide(g: Game, h: Hero) {
         h.vy *= 0.3
       }
       if (was > 0.4) g.hint('deep')
-      else if (!way) g.hint('brink')
+      else if (!way) g.hint(deep(h.x + sx, h.y + sy) ? 'brink' : 'ledge')
     }
   }
   const water = space.water(h.layer, h.x, h.y),
