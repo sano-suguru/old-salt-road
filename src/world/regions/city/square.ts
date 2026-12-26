@@ -200,7 +200,7 @@ function gallows(s: Site) {
     text: '「七日、同じ男」。名前の欄は、書いては削られ、板が薄くなっている。',
     reach: 1.9,
   })
-  s.store('headsman', '首切り役人の籠', s.at(980.4, 374.4), {
+  s.store('headsman', '処刑人の籠', s.at(980.4, 374.4), {
     fixed: ['greataxe', 'whetstone', 'cloth*2', 'coin*4'],
     reach: 1.6,
   })

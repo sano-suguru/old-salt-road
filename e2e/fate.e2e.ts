@@ -51,7 +51,7 @@ test('倒れると次のクラスを選び、前の主人公の遺体が残っ�
 test('心臓を止めた後は同じ世界を歩け、選ぶ前の記録へも戻れる', async ({ page }) => {
   const bad = watch(page)
   await start(page)
-  await choose(page, '心臓に、残った楔を打つ')
+  await choose(page, '4本の楔を、心臓まで打ち込む')
   await pressIn(page, '静かになった世界を歩く')
   await playing(page)
   await leave(page)

@@ -263,7 +263,9 @@ function hello(g: Game, who: FolkId): string {
       liese: '静かに。灯りを下げて。',
       till: '……しっ。',
       jost: '戸は見た。朝までもつ。',
-      berta: '今夜は、塔が鳴ってる。',
+      berta: g.flag('bellDown')
+        ? '今夜は、塔が鳴らない。まだ、耳が待ってるの。'
+        : '今夜は、塔が鳴ってる。',
       mathis: '今、いくつまで数えたかな。',
     }[who]
   if (h.nth > 1 && !state.flags[`nth/${who}/${h.nth}`]) {
@@ -343,9 +345,21 @@ function hello(g: Game, who: FolkId): string {
   if (!state.flags[`cls/${who}/${h.cls}`]) return cls[h.cls][who]
   // 日がたつほど、前とは違う言葉が混ざる。
   const days = dayOf(state),
-    list = [...idle[who], ...worn[who].slice(0, Math.max(0, Math.floor((days - 2) / 2)))]
+    list = [...idle[who], ...worn[who].slice(0, Math.max(0, Math.floor((days - 2) / 2)))].filter(
+      (s) => !stale(g, s),
+    )
   return list[(days + n + who.length) % list.length]!
 }
+// 済んだ事や、失った場所を前提にした言葉は言わない。
+const past: readonly (readonly [text: string, flag: string, when: boolean])[] = [
+  ['今夜は、誰の家を守る？', 'closed', true],
+  ['父ちゃん、今日は左から耕してた。', 'closed', true],
+  ['髭を剃る刃を、研いでたところ。', 'husbandRest', true],
+  ['刃を研いで、誰の髭もない事に気づくの。', 'husbandRest', false],
+  ['今朝は、207だった。', 'marshNine', true],
+]
+const stale = (g: Game, s: string) =>
+  past.some(([text, flag, when]) => text === s && g.flag(flag) > 0 === when)
 // 話す言葉。まだ何も変えない。
 export function words(g: Game, who: FolkId, id: string): readonly string[] {
   const { state } = g
@@ -536,7 +550,7 @@ export function endingText(g: Game): string[] {
       guard: 'リーゼの子は、今も奥の部屋にいる。母を分かっている。',
     },
     till: {
-      stop: 'ティルは、畑の二人の横に座り、日が暮れるまで真似をしなかった。',
+      stop: 'ティルは、閉じた岩の前に座り、日が暮れるまで真似をしなかった。',
       wake: 'ティルは、巨きな背中に手を振った。',
       guard: 'ティルは時々、床に耳を当てて、地下の誰かに話しかける。',
     },

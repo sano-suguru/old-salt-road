@@ -135,7 +135,7 @@ export function light(g: Game) {
   if (held) {
     if (h.left!.loaded === false) {
       if (!fires(g)) {
-        refuse(g, '火種がない')
+        refuse(g, '火打ち石がない。火のそばなら、火を移せる')
         return
       }
       h.left!.loaded = true
@@ -157,11 +157,11 @@ export function light(g: Game) {
     return
   }
   if (twoHands(h.right)) {
-    refuse(g, '両手がふさがっている。火をつけて地面に置ける')
+    refuse(g, '両手がふさがっていて持てない。火をつけて地面に置くことはできる')
     return
   }
   if (!fires(g)) {
-    refuse(g, '火種がない')
+    refuse(g, '火打ち石がない。火のそばなら、火を移せる')
     return
   }
   stow(h, h.left)
@@ -176,7 +176,7 @@ export function ground(g: Game) {
   let s = h.left && itemOf(h.left.id).light ? h.left : undefined
   if (s) {
     if (s.loaded === false && !fires(g)) {
-      refuse(g, '火種がない')
+      refuse(g, '火打ち石がない。火のそばなら、火を移せる')
       return
     }
     delete h.left
@@ -189,7 +189,7 @@ export function ground(g: Game) {
       return
     }
     if (!fires(g)) {
-      refuse(g, '火種がない')
+      refuse(g, '火打ち石がない。火のそばなら、火を移せる')
       return
     }
     s = takeAt(h.bag, i)!
@@ -205,7 +205,7 @@ export function toss(g: Game, i: number, input: Input) {
     s = h.bag[i]
   if (!s || h.act || h.held || !oneOf(thrown, s.id)) return
   if (s.id === 'firepot' && !fires(g)) {
-    refuse(g, '火種がない')
+    refuse(g, '火打ち石がない。火のそばなら、火を移せる')
     return
   }
   takeAt(h.bag, i)

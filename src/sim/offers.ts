@@ -397,7 +397,12 @@ function bodyOffers(g: Game, f: Foe, out: Offer[]) {
           : undefined,
       80,
     ],
-    ['burnBody', '遺体を焼く', fireReady(g) ? undefined : '火がない', 40],
+    [
+      'burnBody',
+      '遺体を焼く',
+      fireReady(g) ? undefined : '火のついた松明か、火打ち石と薪が要る',
+      40,
+    ],
   ]
   for (const [act, text, why, time] of ways)
     out.push({ act, target: f.id, text, p: f, time, rank: -0.7, ...(why ? { why } : {}) })
@@ -446,7 +451,7 @@ function glowOffers(g: Game, out: Offer[]) {
           ? l.kind === 'fire' && !count(h.bag, 'wood') && !count(h.bag, 'charcoal')
             ? { why: '薪がない' }
             : {}
-          : { why: '火種がない' }),
+          : { why: '火打ち石がない' }),
       })
   }
 }

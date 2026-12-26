@@ -38,8 +38,18 @@ const behind = (g: Game, r: number) => {
 const right = (g: Game) => g.state.hero.right && itemOf(g.state.hero.right.id).weapon
 export const hints: readonly Hint[] = [
   { id: 'held', text: '掴まれた。{shove} を連打して振りほどく', by: ['shove'], long: 5 },
-  { id: 'bleed', text: '血が出ている。{bag} で持ち物を開き、布を巻く', by: ['bag'], long: 8 },
-  { id: 'break', text: '骨が折れた。枝と布で添え木を作って当てる', by: ['bag', 'make'], long: 8 },
+  {
+    id: 'bleed',
+    text: '血が出ている。{bag} で持ち物を開き、包帯を巻く。包帯は布から作れる',
+    by: ['bag'],
+    long: 8,
+  },
+  {
+    id: 'break',
+    text: '骨が折れた。板か薪と、布で添え木を作って当てる',
+    by: ['bag', 'make'],
+    long: 8,
+  },
   {
     id: 'vein',
     text: '神の血は傷をすぐに塞ぐ。飲むほど体が変わり、やがて元に戻らなくなる',
