@@ -98,6 +98,7 @@ export const bodyColor =
 uniform sampler3D normals;
 uniform float beat;
 uniform float mild;
+uniform float mine;
 layout(location=0) out vec4 surface;
 layout(location=1) out vec4 facing;
 float grain(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}
@@ -142,7 +143,8 @@ void main(){
  c*=1.-.38*condition.y;
  gloss=max(gloss,.5*condition.y);
  c=mix(c,vec3(.8,.72,.6),condition.z*.4);
- surface=vec4(c,layers(world,n,.35));
+ // 主人公の体には印を付け、群れの中でも輪郭を引けるようにする。
+ surface=vec4(c,min(1.,layers(world,n,.35)+mine*128./255.));
  facing=vec4(n*.5+.5,gloss);
 }
 `

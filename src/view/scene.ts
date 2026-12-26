@@ -1,7 +1,7 @@
 import { clamp, wrap } from '../core/math.ts'
 import { Cast, Volumes, type Drawn, type Subject } from '../body/index.ts'
 import { Air } from '../render/air.ts'
-import { cutaway } from '../render/cut.ts'
+import { cutaway, severed } from '../render/cut.ts'
 import { Sight, type Lamp } from '../render/sight.ts'
 import { type Camera } from '../render/screen.ts'
 import { daylight, heartbeat, skyOf } from '../render/sky.ts'
@@ -9,7 +9,7 @@ import { Scuffs } from '../render/scuffs.ts'
 import { type Shot, type Stage, type Thing } from '../render/stage.ts'
 import { lasts, where } from '../sim/shade.ts'
 import { beam, rays } from '../sim/bosses/eye.ts'
-import { middle } from '../sim/doors.ts'
+import { middle, outward } from '../sim/doors.ts'
 import { foeOf } from '../sim/data/foes.ts'
 import type { Game } from '../sim/game.ts'
 import { hourOf, rate, stageOf, type Built, type Foe } from '../sim/state.ts'
@@ -200,13 +200,22 @@ export class Scene {
     if (task?.act === 'peeking') {
       const d = g.doorOf.get(task.target)
       if (d) {
+        // 斜めに立っていても、戸の真向かいから奥を見る。小さな戸の脇は壁が厚い。
         const m = middle(d),
-          a = Math.atan2(m.y - h.y, m.x - h.x)
+          out = outward(d),
+          a = Math.cos(out) * (h.x - m.x) + Math.sin(out) * (h.y - m.y) > 0 ? out + Math.PI : out,
+          at = (far: number) => ({
+            layer: d.layer,
+            x: m.x + Math.cos(a) * far,
+            y: m.y + Math.sin(a) * far,
+            z: h.z,
+          }),
+          far = [0.28, 0.45, 0.62].find((k) => {
+            const p = at(k)
+            return g.site.room({ ...p, z: p.z + 0.2 })
+          })
         return {
-          layer: d.layer,
-          x: m.x + Math.cos(a) * 0.28,
-          y: m.y + Math.sin(a) * 0.28,
-          z: h.z,
+          ...at(far ?? 0.28),
           facing: a,
           crouch: false,
         }
@@ -228,6 +237,7 @@ export class Scene {
         : 0
     const beat = Math.min(1, heartbeat(seconds) * (0.45 + 0.55 * o.flash) + thump)
     const room = site.room({ ...eye, z: eye.z + 0.2 }),
+      cut = room && cutaway(room, this.eye.angle, eye.z),
       indoors = !!room,
       under = eye.layer > 0
 
@@ -265,7 +275,8 @@ export class Scene {
         ...(l.by ? {} : { key }),
         ...(r ? { low: r.z - 0.3, high: r.z + r.tall } : {}),
       })
-      this.flames(g, l, seconds, at || undefined, h)
+      if (l.by === 'hero' || !cut || !severed(cut.cut, l, this.eye.angle))
+        this.flames(g, l, seconds, at || undefined, h)
     }
     for (const { layer, x, y, z, red, power, turn, half, key } of rays(g, k))
       lamps.push({
@@ -304,6 +315,7 @@ export class Scene {
       { x: h.x, y: h.y, z: h.z, tall: hero.dead !== undefined ? 0.5 : hero.crouch ? 1.2 : 1.75 },
     ]
     this.shown.clear()
+    let pressed = 0
     const press = (f: Foe) =>
       f.dead === undefined &&
       foeOf(f.kind).size !== 'boss' &&
@@ -330,7 +342,10 @@ export class Scene {
       }
       if (f.form['hidden'] && !(f.form['hidden'] < 1)) continue
       this.person(foeSubject(g, f, p, k, beat, fade), seconds)
-      if (press(f)) bodies.close = bodies.count
+      if (press(f)) {
+        bodies.close = bodies.count
+        pressed++
+      }
       if (figures.length < 24 && (f.aloft ?? 0) < 0.5)
         figures.push({ x: p.x, y: p.y, z: p.z, tall: f.dead === undefined ? d.tall : 0.4 })
     }
@@ -450,7 +465,7 @@ export class Scene {
     return {
       camera,
       layer: eye.layer,
-      cut: room && cutaway(room, this.eye.angle),
+      cut,
       lit: day < 0.5 || under,
       sky,
       hero: { x: h.x, y: h.y, z: h.z, tall: 1.75 },
@@ -459,6 +474,7 @@ export class Scene {
       scuffs: this.scuffs,
       bodies,
       figures,
+      pressed,
       sight: this.sight,
       air: this.air,
       beat,

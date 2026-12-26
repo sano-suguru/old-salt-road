@@ -39,6 +39,12 @@ export const hints: readonly Hint[] = [
     by: ['mimic'],
     long: 9,
   },
+  { id: 'brink', text: '深い水には、自分からは入らない。舟か、水を引く方法を探す', long: 6 },
+  {
+    id: 'ledge',
+    text: '{run} を押しながら進むと、高い縁から飛び下りる。落ちた分だけ傷つく',
+    long: 6,
+  },
   { id: 'deep', text: '深い所では、重い物を持っていると沈む', long: 6 },
   {
     id: 'move',

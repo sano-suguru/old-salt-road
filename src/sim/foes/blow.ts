@@ -65,6 +65,7 @@ export function tryBlow(g: Game, f: Foe, d: FoeDef, v: View, names?: readonly st
   const list = d.blows.filter(
     (b) =>
       (!names || names.includes(b.name)) &&
+      !(b.grip && t.id === 'hero' && (h.held || g.tick < h.loose)) &&
       ready(g, f, b) &&
       s >= (b.near ?? 0) - 0.05 &&
       s <= (b.from ?? b.reach * 0.92) &&
@@ -222,9 +223,10 @@ export function strikeHero(g: Game, f: Foe, d: FoeDef, b: Blow) {
       g.sound('block', h, 12, { by: 'hero', stuff: 'wood' })
       return
     }
-    if (h.held) return
-    const small = d.size === 'small'
-    h.held = { by: f.id, t: 0, pull: small ? 45 : d.size === 'human' ? 100 : 130 }
+    if (h.held || g.tick < h.loose) return
+    const small = d.size === 'small',
+      pull = small ? 45 : d.size === 'human' ? 100 : 130
+    h.held = { by: f.id, t: 0, pull, full: pull }
     delete h.task
     delete h.act
     delete h.climbing

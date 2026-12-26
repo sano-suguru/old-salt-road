@@ -154,6 +154,9 @@ function draw(g: Game, c: HTMLCanvasElement) {
     return { x: at.x * S, y: at.y * S }
   }
   const stakes = state.flags['stakesKnown'] || state.stakes.length ? stakeOrder : []
+  // 地下への入口がある大聖堂。
+  const crypt = site.posts.find((o) => o.id === 'sign/city/crypt') ?? places.city,
+    heart = state.flags['heartOpen'] ? { x: crypt.x * S, y: crypt.y * S } : undefined
   // 名が重なる時は、先に書いた広い所の名を残す。
   const taken = stakes.map((id) => ({ x: stakeAt(id).x, y: stakeAt(id).y - 6, w: 11 }))
   const label = (text: string, x: number, y: number, always = false) => {
@@ -168,7 +171,18 @@ function draw(g: Game, c: HTMLCanvasElement) {
   const mark = (x: number, y: number, text: string, strong = true) => {
     p.fillStyle = 'rgba(60,34,18,.95)'
     if (strong) p.fillRect(x * S - 2, y * S - 2, 5, 5)
-    label(text, x * S, y * S + 12, true)
+    // 楔の印のすぐ下に書く時は、印に触れない所まで下げる。
+    const under = stakes.map(stakeAt).filter((o) => Math.abs(o.x - x * S) < 40 && o.y <= y * S + 12)
+    label(
+      text,
+      x * S,
+      Math.max(
+        y * S + 12,
+        ...under.map((o) => Math.min(o.y + 24, y * S + 24)),
+        heart && Math.hypot(heart.x - x * S, heart.y - y * S) < 50 ? heart.y + 28 : 0,
+      ),
+      true,
+    )
   }
   for (const [id, name] of entriesOf(names))
     if (known(places[id].x, places[id].y)) mark(places[id].x, places[id].y, name)
@@ -208,18 +222,18 @@ function draw(g: Game, c: HTMLCanvasElement) {
       p.stroke()
     }
   }
-  if (state.flags['heartOpen']) {
-    const { x, y } = places.city
+  if (heart) {
+    const { x, y } = heart
     p.strokeStyle = '#a01818'
     p.lineWidth = 2
     for (const r of [7, 12, 17]) {
       p.beginPath()
-      p.arc(x * S, y * S, r, 0, 6.3)
+      p.arc(x, y, r, 0, 6.3)
       p.stroke()
     }
     p.fillStyle = '#801010'
     p.font = '13px "Text"'
-    p.fillText('心臓', x * S, y * S - 26)
+    p.fillText('大聖堂', x, y - 26)
   }
   // 今いる所と向き。
   const h = state.hero

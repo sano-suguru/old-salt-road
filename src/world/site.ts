@@ -161,6 +161,8 @@ export type Passage = {
   lock?: string
   when?: string
   oneWay?: boolean
+  // 舟で回る時間。追っている者は、ついて来られない。
+  hours?: number
   // このクラスだけが使い方を知っている。ほかのクラスには why を見せる。
   cls?: ClassId
   why?: string

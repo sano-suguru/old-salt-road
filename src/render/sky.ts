@@ -54,14 +54,9 @@ export function skyOf(c: Climate): Sky {
     }
   const day = daylight(c.hour),
     dusk = 4 * day * (1 - day)
-  const veil =
-    c.weather === 'rain'
-      ? 1 - 0.5 * s
-      : c.weather === 'fog'
-        ? 1 - 0.6 * s
-        : c.weather === 'ash'
-          ? 1 - 0.4 * s
-          : 1
+  // 夜の雨と霧まで昼と同じ割合で暗くすると、足元と輪郭が読めなくなる。
+  const lost = { clear: 0, cloud: 0, rain: 0.5, fog: 0.6, ash: 0.4 }[c.weather],
+    veil = 1 - lost * s * (0.35 + 0.65 * day)
   // 日差しが弱い天気では、空全体からの光で補い、昼らしい明るさを保つ。
   const spread = 1 + day * (c.weather === 'clear' ? 0.06 : c.weather === 'cloud' ? 0.12 : 0.62 * s)
   const mix = (a: number, b: number, d = 0) => a + (b - a) * day + d * dusk
@@ -75,14 +70,14 @@ export function skyOf(c: Climate): Sky {
     dim: c.cast?.dim ?? cold,
     blood: 0,
     sun: [
-      mix(0.52, 2.75, 0.3) * veil * low[0],
-      mix(0.62, 2.3, -0.2) * veil * low[1],
-      mix(0.92, 1.72, -0.3) * veil * low[2],
+      mix(0.68, 2.75, 0.26) * veil * low[0],
+      mix(0.82, 2.3, -0.25) * veil * low[1],
+      mix(1.24, 1.72, -0.38) * veil * low[2],
     ],
     sky: [
-      mix(0.58, 0.44) * spread * tint[0],
-      mix(0.63, 0.57) * spread * tint[1],
-      mix(0.9, 0.9) * spread * tint[2],
+      mix(0.78, 0.44) * spread * tint[0],
+      mix(0.83, 0.57) * spread * tint[1],
+      mix(1.08, 0.9) * spread * tint[2],
     ],
     fogColor: fog
       ? [

@@ -1,4 +1,4 @@
-import { clamp, least, wrap, turnTo } from '../core/math.ts'
+import { clamp, dist, least, wrap, turnTo } from '../core/math.ts'
 import { dry } from '../world/land.ts'
 import { climbStep } from '../world/space.ts'
 import { count, load, take } from './bag.ts'
@@ -268,6 +268,17 @@ function struggle(g: Game, h: Hero, i: Input) {
   }
   if (held.pull <= 0) {
     delete h.held
+    // 群れの中でも抜け出す間ができるように、寄っていた者も押しのける。
+    h.loose = g.tick + 3 * rate
+    for (const o of g.active) {
+      if (o === f || o.dead !== undefined || o.layer !== h.layer || dist(o, h) > 1.7) continue
+      if (foeOf(o.kind).size !== 'human' || Math.abs(o.z - h.z) > 1.2) continue
+      const a = Math.atan2(o.y - h.y, o.x - h.x)
+      o.vx += Math.cos(a) * 3.4
+      o.vy += Math.sin(a) * 3.4
+      o.stagger = Math.max(o.stagger, 16)
+      if (o.act && o.act.t < o.act.beat[0]) delete o.act
+    }
     delete h.act
     const small = foeOf(f.kind).size === 'small'
     f.stagger = small ? 40 : 18
@@ -405,6 +416,8 @@ function bump(g: Game, h: Hero) {
   return hit
 }
 // 足のつかない水に落ちた時は浮き、息の続く間に岸か桟橋へ這い上がる。自分からは入れない。
+// 歩いている時に踏み越えない高さ。これより低い段からは、歩いて下りられる。
+const brink = 2.3
 const swim = { float: 1.3, from: 1.2, reach: 0.55, pace: 1.6, cost: 5.5 } as const
 // 壁に沿って動かし、足場の高さへ合わせる。段差が大きければ落ちる。
 export function slide(g: Game, h: Hero) {
@@ -422,22 +435,50 @@ export function slide(g: Game, h: Hero) {
     // 深すぎる水と、海へは進めない。
     const was = space.depth({ ...h, ...old }),
       afloat = was > swim.from
+    const wet = (x: number, y: number) =>
+      space.water(h.layer, x, y) - space.stand(h.layer, x, y, h.z) > 1.2
     const deep = (x: number, y: number) => {
       const water = space.water(h.layer, x, y),
         d = water - space.stand(h.layer, x, y, h.z)
       return water !== dry && d > 1.45 && d > was
     }
-    if (!afloat && deep(h.x, h.y)) {
-      // 桟橋や岸の縁に沿って滑らせる。
-      if (!deep(h.x, old.y)) h.y = old.y
-      else if (!deep(old.x, h.y)) h.x = old.x
-      else {
-        h.x = old.x
-        h.y = old.y
+    // 歩いている間は、落ちれば傷つく高さの縁で止まる。走る時と避ける時は、そのまま落ちる。
+    const careful = h.vz === 0 && !h.running && h.act?.name !== 'dodge' && !h.stagger && !h.held
+    const steep = (x: number, y: number) =>
+      careful && !afloat && h.z - space.stand(h.layer, x, y, h.z) > brink && !wet(x, y)
+    if ((!afloat && deep(h.x, h.y)) || steep(h.x, h.y)) {
+      const sx = h.x - old.x,
+        sy = h.y - old.y
+      const ok = (p: { x: number; y: number }) =>
+        !deep(p.x, p.y) &&
+        !steep(p.x, p.y) &&
+        space.free(h.layer, p.x, p.y, h.z, heroR - 0.02, tall)
+      const step = Math.hypot(sx, sy) || 1,
+        ex = sx / step,
+        ey = sy / step
+      // 縁に沿って滑らせる。少し横に続きのある角では、そちらへ寄せる。
+      const veer = (a: number, far: number) => {
+        const c = Math.cos(a) * far,
+          q = Math.sin(a) * far
+        return { x: old.x + ex * c - ey * q, y: old.y + ex * q + ey * c }
+      }
+      const slope = [0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.5, -1.5].find(
+        (a) => ok(veer(a, step * Math.cos(a))) && ok(veer(a, 0.2)),
+      )
+      const way = slope
+        ? veer(slope, step * Math.max(0.2, Math.cos(slope)))
+        : [0.12, -0.12, 0.24, -0.24]
+            .filter((e) => ok({ x: old.x - ey * e + ex * 0.08, y: old.y + ex * e + ey * 0.08 }))
+            .map((e) => Math.sign(e) * step * 0.6)
+            .map((e) => ({ x: old.x - ey * e - sx * 0.3, y: old.y + ex * e - sy * 0.3 }))
+            .find(ok)
+      Object.assign(h, way ?? old)
+      if (!way) {
         h.vx *= 0.3
         h.vy *= 0.3
       }
       if (was > 0.4) g.hint('deep')
+      else if (!way) g.hint(deep(h.x + sx, h.y + sy) ? 'brink' : 'ledge')
     }
   }
   const water = space.water(h.layer, h.x, h.y),

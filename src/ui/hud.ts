@@ -1,5 +1,6 @@
 import { actions, keyName, type Action, type Settings } from '../app/settings.ts'
 import { has } from '../core/keys.ts'
+import { clamp } from '../core/math.ts'
 import { itemOf } from '../sim/data/items.ts'
 import { wearWord } from '../sim/data/words.ts'
 import type { Game } from '../sim/game.ts'
@@ -12,6 +13,8 @@ import { bodyWords } from './words.ts'
 
 // 遊んでいる間の表示。普段は何も出さず、必要になった時だけ短く出す。
 const quicks = ['quick1', 'quick2', 'quick3', 'quick4'] as const
+// 一度に並べる行動の数。
+const rows = 5
 type Say = { e: HTMLElement; until: number }
 export class Hud {
   readonly root = el('div', 'hud')
@@ -35,6 +38,12 @@ export class Hud {
   private wear = ''
   private placeUntil = 0
   private promptKey = ''
+  // 行動の候補の文字に掛かる所か。照準に添える文字を重ねない。
+  covers(x: number, y: number) {
+    if (this.prompt.style.display === 'none') return false
+    const r = this.prompt.getBoundingClientRect()
+    return x > r.left - 60 && x < r.right + 10 && y > r.top - 10 && y < r.bottom + 50
+  }
   private capKey = ''
   settings: Settings
   constructor(settings: Settings) {
@@ -130,13 +139,22 @@ export class Hud {
     calm: boolean,
   ) {
     const { hero } = g.state
+    // 掴まれている間は、振りほどくキーと進み具合だけを出す。
+    const caught = hero.held
+    if (caught) {
+      offers = []
+      at = { x: own.x, y: Math.max(8, own.y - 34) }
+    }
     // 行動。
-    const key = `${offers.map((o) => `${o.text}${o.why ?? ''}`).join('|')}/${pick}`
+    const key = caught
+      ? 'held'
+      : `${offers.map((o) => `${o.text}${o.why ?? ''}`).join('|')}/${pick}`
     if (key !== this.promptKey) {
       this.promptKey = key
+      const first = clamp(pick - rows + 1, 0, Math.max(0, offers.length - rows))
       this.prompt.replaceChildren(
+        caught ? el('p', 'on', el('kbd', '', keyName(this.settings.keys.shove)), '振りほどく') : '',
         ...offers
-          .slice(0, 5)
           .map((o, i) =>
             el(
               'p',
@@ -145,11 +163,12 @@ export class Hud {
               o.text,
               i === pick && o.why ? el('small', '', o.why) : undefined,
             ),
-          ),
+          )
+          .slice(first, first + rows),
       )
       this.prompt.classList.toggle('many', offers.length > 1)
     }
-    this.prompt.style.display = offers.length && at ? '' : 'none'
+    this.prompt.style.display = (offers.length || caught) && at ? '' : 'none'
     if (at) {
       // 主人公に重なる時は、頭の上へ逃がす。
       const { offsetHeight: tall } = this.prompt,
@@ -161,8 +180,11 @@ export class Hud {
     // 時間のかかる行動。
     const { task } = hero,
       endless = !task || !Number.isFinite(task.need) || task.need > 6000
-    this.bar.style.display = task && !endless && task.need > 8 ? '' : 'none'
-    if (task && !endless) {
+    this.bar.style.display = caught || (task && !endless && task.need > 8) ? '' : 'none'
+    if (caught) {
+      this.fill.style.width = `${Math.min(100, Math.max(0, 100 - (caught.pull / caught.full) * 100))}%`
+      this.bar.style.transform = `translate(${Math.round(at!.x)}px, ${Math.round(at!.y - 8)}px)`
+    } else if (task && !endless) {
       this.fill.style.width = `${Math.min(100, (task.t / task.need) * 100)}%`
       if (at || task) {
         const p = at ?? { x: innerWidth / 2, y: innerHeight / 2 }

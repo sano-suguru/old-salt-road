@@ -47,8 +47,14 @@ export const slotNames = {
   feet: '足',
   cloak: '外套',
 } as const
-export const kanji = (n: number) =>
-  ['〇', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'][n] ?? String(n)
+const digits = '〇一二三四五六七八九'
+export const kanji = (n: number): string => {
+  if (n < 10) return digits[n]!
+  if (n > 99) return String(n)
+  const ten = Math.floor(n / 10),
+    one = n % 10
+  return `${ten > 1 ? digits[ten] : ''}十${one ? digits[one] : ''}`
+}
 // 一日の中の時を、時計を使わずに言う。
 export const partOfDay = (hour: number) =>
   hour < 4

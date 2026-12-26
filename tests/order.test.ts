@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest'
+import { Order } from '../src/app/order.ts'
+import type { Offer } from '../src/sim/offers.ts'
+
+const offer = (act: string): Offer => ({
+  act,
+  target: act,
+  text: act,
+  p: { layer: 0, x: 0, y: 0, z: 0 },
+})
+const at = { layer: 0, x: 5, y: 5, facing: 0 }
+const acts = (l: Offer[]) => l.map((o) => o.act)
+describe('行動の並び順', () => {
+  it('立ち止まっている間は、相手が動いても先頭が入れ替わらず、増えた候補は後ろに付く', () => {
+    const order = new Order()
+    order.arrange([offer('talk'), offer('sleep')], at)
+    expect(acts(order.arrange([offer('store'), offer('sleep'), offer('talk')], at))).toEqual([
+      'talk',
+      'sleep',
+      'store',
+    ])
+    expect(acts(order.arrange([offer('sleep'), offer('store')], at))).toEqual(['sleep', 'store'])
+  })
+  it('歩くか向きを変えると、並べ直す', () => {
+    for (const to of [
+      { ...at, x: 5.5 },
+      { ...at, facing: 1 },
+    ]) {
+      const order = new Order()
+      order.arrange([offer('talk'), offer('sleep')], at)
+      expect(acts(order.arrange([offer('sleep'), offer('talk')], to))).toEqual(['sleep', 'talk'])
+    }
+  })
+})
