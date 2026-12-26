@@ -10,11 +10,13 @@ export type Scene = {
   x: number
   y: number
   r: number
+  // 建物の中にいる時だけ起こす。壁の外から近づいても始めない。
+  indoors?: boolean
   // 起きる条件。
   if?: (g: Game) => boolean
   beats: readonly Beat[]
 }
-const scenes = new Map<string, Scene>()
+export const scenes = new Map<string, Scene>()
 export const scene = (s: Scene) => scenes.set(s.id, s)
 // 地域ごとの常設の仕掛け。毎 tick 呼ぶ。
 const runners: ((g: Game) => void)[] = []
@@ -31,6 +33,7 @@ export function runEvents(g: Game) {
     if (t === undefined) {
       if (s.layer !== h.layer || Math.hypot(s.x - h.x, s.y - h.y) > s.r || (s.if && !s.if(g)))
         continue
+      if (s.indoors && !g.site.room(h)) continue
       state.flags[key] = 0
       continue
     }

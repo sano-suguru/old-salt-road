@@ -151,6 +151,7 @@ scene({
   x: 756,
   y: 545.4,
   r: 4.6,
+  indoors: true,
   if: (g) => g.state.hero.z < 4 && g.flag('marshDry') > 0,
   beats: [
     { at: 0, run: (g, p) => g.sound('hush', p, 0, { far: 18 }) },
