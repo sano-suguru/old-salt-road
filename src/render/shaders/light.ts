@@ -207,13 +207,16 @@ void main(){
  // 光と平行に近い屋根は、瓦1枚ごとの向きで明暗を割らず、なだらかに暗くする。
  float facing=dot(n,sunDir);
  float direct=max(0.,facing-.12)*1.12*(1.-max(shade,walk));
+ // 雲の切れ間の光。画面に明るい所と暗い所が両方入る大きさにする。
+ float veil=0.;
  if(clouds.y>0.){
-  vec2 w=p.xy*vec2(.19,.13)-clouds.x*vec2(10.,4.);
-  direct*=1.-.9*clouds.y*smoothstep(-.8,.84,sin(w.x+sin(w.y))+cos(w.y*1.7)+.32*cos(2.2*w.x-w.y));
+  vec2 w=p.xy*vec2(.36,.27)-clouds.x*vec2(10.,4.);
+  veil=clouds.y*smoothstep(-.25,.95,sin(w.x+sin(w.y))+cos(w.y*1.7)+.32*cos(2.2*w.x-w.y));
+  direct*=1.-.9*veil;
  }
  float open=1.-cover;
  float outer=mix(night.w,1.,open*open);
- vec3 lit=sunColor*direct+skyColor*outer*(.62+.38*n.z)*(1.-.35*walk);
+ vec3 lit=sunColor*direct+skyColor*outer*(.62+.38*n.z)*(1.-.35*walk)*(1.-.32*veil);
  float shine=dot(n,normalize(sunDir+toEye));
  vec3 spark=water?sunColor*direct*(crest*.22+.5*step(.985,shine)*step(.55,dust(floor(p.xy*24.)+floor(mist.z*3.)))):sunColor*direct*b.a*.5*step(.93,shine);
  float r=distance(p.xy,eye.xy);

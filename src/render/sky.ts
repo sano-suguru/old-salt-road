@@ -80,9 +80,9 @@ export function skyOf(c: Climate): Sky {
     dim: c.cast?.dim ?? cold,
     blood: 0,
     sun: [
-      mix(0.68, 2.75, 0.26) * veil * low[0],
-      mix(0.82, 2.3, -0.25) * veil * low[1],
-      mix(1.24, 1.72, -0.38) * veil * low[2],
+      mix(0.68, 3, 0.26) * veil * low[0],
+      mix(0.82, 2.48, -0.25) * veil * low[1],
+      mix(1.24, 1.8, -0.38) * veil * low[2],
     ],
     sky: [
       veiled(mix(0.78, 0.44), 0.76) * spread * tint[0],
@@ -101,7 +101,7 @@ export function skyOf(c: Climate): Sky {
     slant: sunward(c.hour),
     clouds: [
       c.seconds * 0.02,
-      day * (c.weather === 'cloud' ? 0.7 * s : c.weather === 'clear' ? 0.25 : 0),
+      day * (c.weather === 'cloud' ? 0.7 * s : c.weather === 'clear' ? 0.6 : 0),
     ],
     haze: [0.0052 * day + 0.003, 0.2 + 0.34 * (1 - day), 0.013 + 0.065 * (1 - day)],
     mist: Math.max(c.cast?.mist ?? 0, c.weather === 'fog' ? 0.75 * s : 0),
