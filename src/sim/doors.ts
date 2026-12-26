@@ -175,5 +175,14 @@ export const doorsNear = (g: Game, p: Pos, r: number) =>
   g.site.doors.filter((d) => {
     if (d.layer !== p.layer || Math.abs(d.z - p.z) > 1.7 || !g.site.shown(d)) return false
     const m = middle(d)
-    return Math.hypot(m.x - p.x, m.y - p.y) < r
+    if (Math.hypot(m.x - p.x, m.y - p.y) < r) return true
+    // 広い門は、口の端からも、開いた扉の横からも閉められる。
+    if (d.kind !== 'gate') return false
+    const along = (turn: number) => {
+      const c = Math.cos(turn),
+        s = Math.sin(turn),
+        f = clamp((p.x - d.x) * c + (p.y - d.y) * s, 0, d.w)
+      return Math.hypot(d.x + c * f - p.x, d.y + s * f - p.y)
+    }
+    return Math.min(along(d.turn), along(d.turn - opened(g, d) * swingMost)) < 1.1
   })

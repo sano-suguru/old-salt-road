@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { hourOf } from '../src/sim/state.ts'
 import { succeed } from '../src/sim/story.ts'
+import { swingMost } from '../src/sim/doors.ts'
 import { offers } from '../src/sim/offers.ts'
 import { partOf } from '../src/world/site.ts'
 import { at, run, use, village } from './sim-arena.ts'
@@ -96,6 +97,19 @@ describe('渡し場の舟', () => {
       run(g, 60, () => ((hero.hp = 100), { mx: Math.cos(p.b.turn), my: Math.sin(p.b.turn) }))
       expect(Math.hypot(hero.x - from.x, hero.y - from.y), p.name).toBeGreaterThan(2.5)
     }
+  })
+})
+describe('広い門', () => {
+  it('開いた扉の横に立っても閉められる', () => {
+    const g = village(),
+      { hero } = g.state
+    const d = g.site.doors.find((v) => v.house?.name === '門' && v.open)!,
+      leaf = d.turn - swingMost
+    // 扉の先から、少し離れた所。口の中央までは2 mを超える。
+    const x = d.x + Math.cos(leaf) * d.w + Math.sin(leaf) * 0.6,
+      y = d.y + Math.sin(leaf) * d.w - Math.cos(leaf) * 0.6
+    Object.assign(hero, { layer: 0, x, y, z: g.space.stand(0, x, y, d.z) })
+    expect(offers(g).map((o) => o.text)).toContain('門を閉める')
   })
 })
 describe('狭い口の角', () => {
