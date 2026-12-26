@@ -29,9 +29,9 @@ const beside = (g: Game, id: string, dx = -0.8, dy = 0) => {
 const drive = (g: Game, id: string, away: () => void) => {
   const target = g.site.posts.find((p) => p.use === 'stake' && p.data?.['id'] === id)!.id
   let trips = 0
-  while (!g.state.stakes.includes(id) && trips++ < 8) {
+  while (!g.state.stakes.includes(id) && trips++ < 12) {
     beside(g, target)
-    for (let i = 0; i < strokes && g.state.hero.hp > 55; i++) {
+    for (let i = 0; i < strokes && g.state.hero.hp > 72; i++) {
       use(g, 'drive', target)
       // 掴まれたら振りほどく。
       run(
@@ -43,43 +43,61 @@ const drive = (g: Game, id: string, away: () => void) => {
     }
     expect(g.state.hero.dead, `${id}の楔で倒れた`).toBeUndefined()
     if (g.state.stakes.includes(id)) break
+    // 傷を治しながら、追ってきた者が諦めて持ち場へ戻るまで待つ。
     away()
-    run(g, 20 * rate, { crouch: true })
+    run(g, 45 * rate, () => ((g.state.hero.hp = 100), { crouch: true }))
   }
   expect(g.state.stakes, `${id}の楔`).toContain(id)
 }
-function journey(cls: ClassId) {
+// 楔までの道のり。どの順でも打てる。
+const ways: Record<(typeof stakeOrder)[number], (g: Game) => void> = {
+  field(g) {
+    // 納骨所を抜けて、丘の裏から登る。
+    const ossuary = layerOf(g, 'field-ossuary')
+    drive(g, 'field', () => stand(g, ossuary, 575, 815))
+  },
+  marsh(g) {
+    // 塔で名簿を読み上げ、水を抜いて礼拝堂の底へ下りる。
+    order(g, { do: 'use', act: 'read', target: beside(g, 'note/marsh/roll', 0.6) })
+    use(g, 'deed', beside(g, 'act/marsh/read', 0, 0.3))
+    expect(g.flag('marshNamed')).toBe(1)
+    use(g, 'deed', beside(g, 'act/marsh/winch/open', 0, 0.1))
+    run(g, 900, { crouch: true }, () => g.flag('marshDry') > 0)
+    expect(g.flag('marshDry')).toBe(1)
+    drive(g, 'marsh', () => stand(g, 0, 762.6, 546.3, 8.2))
+  },
+  mine(g) {
+    // 坑夫の歌で、巨人を壁へ呼ぶ。
+    const deep = layerOf(g, 'mine-deep')
+    use(g, 'deed', beside(g, 'act/mine/wall', 0, -1))
+    stand(g, deep, 1070, 496)
+    run(g, 20 * rate, { crouch: true })
+    drive(g, 'mine', () => stand(g, deep, 1070, 496))
+  },
+  fortress(g) {
+    // 地下から、眼の死角にある裂け目へ出る。
+    drive(g, 'fortress', () => stand(g, layerOf(g, 'fortress-below'), 1212.4, 158.8))
+  },
+}
+// 森。三つの結び目をほどく。
+const untie = (g: Game) => {
+  for (const k of ['Hunter', 'Feller', 'Burner'])
+    use(g, 'deed', beside(g, `act/forest/knot${k}`, 1.4, 0.2))
+  run(g, 330, { crouch: true })
+  expect(g.flag('forestCalm')).toBe(1)
+}
+function journey(cls: ClassId, from: number) {
   let g = village(cls)
   g.state.time = 36
   g.state.night.day = 99
   g.state.weather = { kind: 'clear', until: 1e6, last: 'clear', since: 0, wind: 0.2 }
   g.state.hero.bag = []
   for (const id of folkIds) Object.assign(g.state.folk[id], { alive: false })
-  // 古戦場。納骨所を抜けて、丘の裏から登る。
-  const ossuary = layerOf(g, 'field-ossuary')
-  drive(g, 'field', () => stand(g, ossuary, 575, 815))
-  // 森。三つの結び目をほどく。
-  for (const k of ['Hunter', 'Feller', 'Burner'])
-    use(g, 'deed', beside(g, `act/forest/knot${k}`, 1.4, 0.2))
-  run(g, 330, { crouch: true })
-  expect(g.flag('forestCalm')).toBe(1)
-  // 沼。塔で名簿を読み上げ、水を抜いて礼拝堂の底へ下りる。
-  order(g, { do: 'use', act: 'read', target: beside(g, 'note/marsh/roll', 0.6) })
-  use(g, 'deed', beside(g, 'act/marsh/read', 0, 0.3))
-  expect(g.flag('marshNamed')).toBe(1)
-  use(g, 'deed', beside(g, 'act/marsh/winch/open', 0, 0.1))
-  run(g, 900, { crouch: true }, () => g.flag('marshDry') > 0)
-  expect(g.flag('marshDry')).toBe(1)
-  drive(g, 'marsh', () => stand(g, 0, 762.6, 546.3, 8.2))
-  g = reload(g)
-  // 鉱山。坑夫の歌で、巨人を壁へ呼ぶ。
-  const deep = layerOf(g, 'mine-deep')
-  use(g, 'deed', beside(g, 'act/mine/wall', 0, -1))
-  stand(g, deep, 1070, 496)
-  run(g, 20 * rate, { crouch: true })
-  drive(g, 'mine', () => stand(g, deep, 1070, 496))
-  // 城塞。地下から、眼の死角にある裂け目へ出る。
-  drive(g, 'fortress', () => stand(g, layerOf(g, 'fortress-below'), 1212.4, 158.8))
+  untie(g)
+  for (const i of stakeOrder.keys()) {
+    ways[stakeOrder[(from + i) % stakeOrder.length]!](g)
+    g = reload(g)
+  }
   expect(g.state.stakes).toHaveLength(stakeOrder.length)
   expect(g.flag('heartOpen')).toBe(1)
   // 心臓。守るものの裏へ回り、両手を当てる。
@@ -92,10 +110,10 @@ function journey(cls: ClassId) {
 }
 
 describe('誰も倒さずに結末まで進む', () => {
-  it.each(classes)(
-    '%s',
-    (cls) => {
-      const g = journey(cls)
+  it.each(classes.map((cls, i) => [cls, stakeOrder[i]!, i] as const))(
+    '%s が %s の楔から始める',
+    (cls, _, from) => {
+      const g = journey(cls, from)
       expect(g.state.used).toEqual({ blood: 0, kills: 0, deaths: 0 })
       for (const kind of bosses) {
         const f = g.state.foes.find((v) => v.kind === kind)

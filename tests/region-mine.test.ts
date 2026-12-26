@@ -232,6 +232,63 @@ test('下敷きの巨人は、楔を打ち終えるまで動けない', () => {
   expect(g.flag('mineBreach')).toBe(0)
 }, 60000)
 
+test('巨人は傷が深くなると、岩を投げ、突進の間を詰める', () => {
+  const [calmer, wilder] = [1, 0.45].map((share) => {
+    const g = mine('mine-deep', 1064, 502)
+    const f = marz(g)!,
+      { hero } = g.state
+    g.state.foes = [f]
+    const from = { x: hero.x, y: hero.y }
+    // 巨人と主人公の間を遮る物がない、広い所を選ぶ。
+    const spots: { x: number; y: number }[] = []
+    for (let k = 0; k < 24; k++) {
+      const p = {
+        x: from.x + Math.cos((k * Math.PI) / 12) * 9,
+        y: from.y + Math.sin((k * Math.PI) / 12) * 9,
+      }
+      const z = g.space.ground(hero.layer, p.x, p.y)
+      if (Math.abs(z - hero.z) < 0.6 && g.space.free(hero.layer, p.x, p.y, z, 1.2, 2.5))
+        if (
+          g.space.ray(hero.layer, { x: hero.x, y: hero.y, z: hero.z + 1.2 }, { ...p, z: z + 1.6 }) >
+          0.97
+        )
+          spots.push(p)
+    }
+    expect(spots.length).toBeGreaterThan(0)
+    f.hp *= share
+    const began: Record<string, number> = {}
+    const rams: number[] = []
+    let was = ''
+    run(g, 60 * rate, (t) => {
+      heal(g)
+      // 近づかれたら、また離れた所から始める。
+      if (t % (3 * rate) === 0) {
+        Object.assign(hero, { ...from, vx: 0, vy: 0 })
+        const p = spots[(t / (3 * rate)) % spots.length]!
+        Object.assign(f, { ...p, layer: hero.layer, z: g.space.ground(hero.layer, p.x, p.y) })
+        delete f.act
+        delete f.form['ram']
+        delete f.form['charge']
+      }
+      if (t % 10 === 0) stone(g, hero.x, hero.y)
+      const name = f.act?.name ?? ''
+      if (name && name !== was) {
+        began[name] = (began[name] ?? 0) + 1
+        if (name === 'charge') rams.push(t)
+      }
+      was = name
+      return {}
+    })
+    const gap = Math.min(...rams.slice(1).map((t, i) => t - rams[i]!))
+    return { began, gap, phase: f.form['phase'] }
+  })
+  expect(calmer!.began['charge']).toBeGreaterThan(0)
+  expect(calmer!.began['hurl']).toBeUndefined()
+  expect(wilder!.phase).toBe(2)
+  expect(wilder!.began['hurl']).toBeGreaterThan(0)
+  expect(wilder!.gap).toBeLessThan(calmer!.gap)
+}, 60000)
+
 test('打ち終えた後に殴れば、巨人はまた襲ってくる', () => {
   const g = mine('mine-deep', 1064, 502)
   const f = marz(g)!

@@ -101,6 +101,7 @@ scene({
   x: 992.2,
   y: 338,
   r: 3.4,
+  indoors: true,
   beats: [
     { at: 0.5, run: (g, p) => g.sound('hush', { ...p, y: 350 }, 0, { far: 30 }) },
     { at: 4, run: (g, p) => g.sound('pound', { ...p, y: 349.6 }, 0, { far: 34 }) },

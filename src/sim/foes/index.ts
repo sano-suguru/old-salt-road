@@ -78,8 +78,24 @@ export function gather(g: Game) {
   g.active = []
   for (const { f } of list) {
     if (f.dead === undefined && ++n > reach.most) continue
+    if (f.dead === undefined && !isBoss(f.kind)) settleDown(g, f)
     g.active.push(f)
   }
+}
+// 主人公が長く離れていた間に、追っていた敵は諦めて持ち場へ戻っている。
+const cooling = 40 * rate
+function settleDown(g: Game, f: Foe) {
+  const last = f.form['lately'] ?? g.tick
+  f.form['lately'] = g.tick
+  if (g.tick - last < cooling || (f.mind !== 'chase' && f.mind !== 'wary')) return
+  f.aware = 0
+  f.stagger = 0
+  delete f.seen
+  delete f.path
+  delete f.goal
+  delete f.act
+  dead.mood(g, f, 'idle')
+  if (!f.passing) Object.assign(f, { x: f.home.x, y: f.home.y, z: f.home.z, facing: f.home.turn })
 }
 export function think(g: Game) {
   const { state } = g

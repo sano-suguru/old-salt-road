@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'vitest'
+import { casting } from '../src/body/dead/walker.ts'
 import { bodies, Cast, Volumes, type Subject } from '../src/body/index.ts'
+import { settleSeat } from '../src/sim/foes/spawn.ts'
+import { village } from './sim-arena.ts'
 
 const TAU = Math.PI * 2
 const kinds = ['knight', 'headsman', 'hunter', 'robber', 'liese', 'till', 'jost', 'berta', 'mathis']
@@ -125,6 +128,34 @@ describe('歩み', () => {
     )
     expect(apart(a!, b!)).toBeGreaterThan(0.004)
     expect(apart(b!, c!)).toBeGreaterThan(0.004)
+  })
+  test('死者の歩き方は、12通りのどれも見た目に違う', () => {
+    // 足だけでなく、体のすべての部位の位置（m）を比べる。
+    const gaits = Array.from({ length: 12 }, (_, way) => {
+      const cast = new Cast(),
+        seen: number[] = []
+      for (let i = 0; i < 90; i++) {
+        const out = new Volumes()
+        cast.draw(out, subject('walker', { x: i * 0.023, form: { way, trade: 0 } }), i / 30)
+        if (i >= 50)
+          for (let k = 0; k < out.count * 28; k += 28)
+            seen.push(out.data[k + 3]!, out.data[k + 7]!, out.data[k + 11]!)
+      }
+      return seen
+    })
+    for (const [i, a] of gaits.entries())
+      for (const [k, b] of gaits.slice(i + 1).entries())
+        expect(apart(a, b), `${i} と ${i + 1 + k}`).toBeGreaterThan(0.02)
+  })
+  test('歩く死者の体型は7種以上あり、実際の世界にすべて出る', () => {
+    const g = village()
+    const frames = new Set(
+      g.site.seats
+        .filter((s) => s.kind === 'walker')
+        .map((s) => settleSeat(g, s))
+        .map(({ seed, form }) => casting(subject('walker', { seed, form })).frame),
+    )
+    expect(frames.size).toBeGreaterThanOrEqual(7)
   })
   test('同じ時刻を描き直しても、動きは進まない', () => {
     const cast = new Cast()

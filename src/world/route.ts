@@ -194,6 +194,8 @@ export class Router {
           (c.free === 2 ? w.break! : 0) +
           Math.max(0, deep) * 0.7 +
           Math.max(0, -rise - 0.7) * 2
+        // 足がようやく届く段は、横から乗ろうとして踏み外しやすい。ほかに道がある時は避ける。
+        if (!jump && c.z - base > climbStep - 0.08) g += 3
         if (w.cost) g += w.cost(x, y, c.z)
         const k = id(i, j, c.z)
         const old = seen.get(k)
@@ -297,7 +299,10 @@ export class Router {
     const drop = w.drop ?? 0.7
     const open = (i: number, j: number) => {
       const c = this.cell(layer, i, j, z, w)
-      return c.free === 1 && !c.off && c.z >= z - drop && c.z <= z + climbStep ? c : undefined
+      // 上りは、体の位置が少しずれても段に足が届く高さだけを通す。
+      return c.free === 1 && !c.off && c.z >= z - drop && c.z <= z + climbStep - 0.12
+        ? c
+        : undefined
     }
     for (let k = 1; k <= n; k++) {
       const x = a.x + ((b.x - a.x) * k) / n,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { sleepRate } from '../src/sim/clock.ts'
-import { foeOf } from '../src/sim/data/foes.ts'
+import { keysOf } from '../src/core/keys.ts'
+import { foeOf, foes } from '../src/sim/data/foes.ts'
 import type { Game } from '../src/sim/game.ts'
 import { die } from '../src/sim/hurt.ts'
 import { through } from '../src/sim/offers.ts'
@@ -118,6 +119,17 @@ describe('起き上がり', () => {
     expect(rises(g, f, 30)).toBe(1)
     expect(rises(g, f, 54)).toBe(0)
   })
+  it.each(keysOf(foes).filter((k) => foeOf(k).rises && k !== 'walker'))(
+    '%s も、次の夜に一度だけ起き上がる',
+    (kind) => {
+      const g = dusk(8),
+        f = put(g, kind, 5, 0, dummy())
+      run(g, 10)
+      fell(g, f, 0, 'hero')
+      expect(rises(g, f, 30), '最初の夜').toBe(1)
+      expect(rises(g, f, 54), '次の夜').toBe(0)
+    },
+  )
   it('午後に倒した死者も、その日の夜に起き上がる', () => {
     const g = dusk(14)
     const f = corpse(g, 5)
@@ -366,7 +378,28 @@ describe('住民の夜', () => {
   })
 })
 
+// 追われている途中で遠くへ離れ、しばらくして戻る。
+const parted = (seconds: number) => {
+  const g = arena({ time: 46 }),
+    f = put(g, 'walker', 6, 0)
+  const { home } = f
+  Object.assign(f, { mind: 'chase', aware: 1, x: f.x - 3 })
+  run(g, 20)
+  const x = f.x
+  Object.assign(g.state.hero, { x: mid.x + 300 })
+  run(g, seconds * 30)
+  Object.assign(g.state.hero, { x: mid.x - 40 })
+  run(g, 1)
+  return { f, home, x }
+}
 describe('追跡と移動', () => {
+  it('長く離れていれば、追っていた死者は持ち場へ戻っている。すぐ戻れば、まだ探している', () => {
+    const long = parted(60)
+    expect(long.f.mind).not.toBe('chase')
+    expect(long.f.x).toBeCloseTo(long.home.x, 0)
+    const short = parted(10)
+    expect(Math.abs(short.f.x - short.x)).toBeLessThan(1.5)
+  })
   it('戸口を抜けても、追っていた死者は少し遅れてついて来て、増えも減りもしない', () => {
     const g = arena({
       time: 46,

@@ -128,6 +128,9 @@ void main(){
  if(which<255){
   uint dye=uint(paint[which-1]);
   c*=1.6*vec3(dye>>16,(dye>>8)&255u,dye&255u)/255.;
+ }else if(mild<1.&&max(c.g,c.b)<.42*c.r&&c.b>.9*c.g){
+  // 血を控えめにした時は、肉と切り口の赤だけをくすんだ茶にする。明るさは残し、形は読めるようにする。
+  c=mix(c,vec3(1.1,.88,.72)*dot(c,vec3(.5,.3,.2)),.85);
  }
  float gloss=bake.a;
  // 返り血は大きな塊で付き、縁から下へ細く垂れる。1点ずつ散らすと、服と肌の形が読めなくなる。

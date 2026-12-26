@@ -1,7 +1,7 @@
 import { roads } from '../src/world/chart.ts'
 import { curved } from '../src/world/land.ts'
 import { Router } from '../src/world/route.ts'
-import { meets, type Pos, type Site } from '../src/world/site.ts'
+import { landing, meets, type Pos, type Site } from '../src/world/site.ts'
 import { Space } from '../src/world/space.ts'
 
 // 飛ぶ敵と水の中の敵は、歩いて行けない所にいてよい。
@@ -9,6 +9,47 @@ const aloft = new Set(['harpy', 'wyvern', 'gargoyle', 'crow', 'flies'])
 const wet = new Set(['drowned', 'sunken', 'kelpie', 'leech'])
 const lines = roads.map((r) => curved(r.path, 4))
 type Aim = Pos & { id: string; near?: number }
+// 歩いて行く道のり。着けなければ undefined。
+export function stroll(router: Router, from: Pos, to: Pos, within = 1.5) {
+  const path = router.find(from, to, {
+    r: 0.28,
+    tall: 1.7,
+    climb: true,
+    vault: true,
+    most: 200000,
+    within,
+  })
+  const end = path?.at(-1)
+  if (!path || !end || Math.hypot(end.x - to.x, end.y - to.y) > within + 0.8) return undefined
+  return path.reduce(
+    (sum, p, i) => sum + Math.hypot(p.x - (path[i - 1] ?? from).x, p.y - (path[i - 1] ?? from).y),
+    0,
+  )
+}
+// 最初に着く場所の条件のうち、満たしていない物を集める。
+export function barren(site: Site) {
+  const router = new Router(new Space(site)),
+    start = landing(site)
+  const holds = (item: string) =>
+    site.stores.filter((s) => s.fixed?.some((f) => f.split('*')[0] === item))
+  const posts = (use: string) => site.posts.filter((p) => p.use === use)
+  const out = site.seats
+    .filter((s) => Math.hypot(s.x - start.x, s.y - start.y) < 20)
+    .map((s) => `着いた所の近くに ${s.id}`)
+  for (const [name, list, most] of [
+    ['井戸', posts('well'), 90],
+    ['食べ物', holds('bread'), 120],
+    ['布', holds('cloth'), 120],
+    ['武器', holds('hatchet'), 120],
+    ['寝床', posts('bed'), 150],
+  ] as const) {
+    const ways = list
+      .filter((v) => !v.layer && Math.hypot(v.x - start.x, v.y - start.y) < most)
+      .flatMap((v) => stroll(router, start, v) ?? [])
+    if (Math.min(...ways) >= most) out.push(`着いた所から ${name}まで遠い`)
+  }
+  return out
+}
 // 置き場、使う所、出入口、敵のうち、歩いて行けない物の名を集める。
 export function unreached(site: Site, flags: readonly string[], region?: string) {
   site.on = (w) => meets(w, (k) => flags.includes(k))

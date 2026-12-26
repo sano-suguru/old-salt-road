@@ -7,7 +7,7 @@ import type { Game } from '../game.ts'
 import { guardOf, harmHero } from '../hurt.ts'
 import { rate, type Foe } from '../state.ts'
 import { hurtFoe } from '../strike.ts'
-import { pulse } from './move.ts'
+import { apart, pulse } from './move.ts'
 import { hostile, type View } from './sense.ts'
 
 // 敵の攻撃。予備動作の間は向きだけを追い、当たりの間に触れた相手へ一度だけ与える。
@@ -60,7 +60,7 @@ export function tryBlow(g: Game, f: Foe, d: FoeDef, v: View, names?: readonly st
   // 水面まで浮いた者は、桟橋の上の足首にも手が届く。
   const high =
     d.size === 'large' || d.size === 'boss' ? 2.6 : d.float && g.space.depth(f) > 0.8 ? 1.9 : 1.1
-  if (Math.abs(t.z - f.z) > high) return false
+  if (Math.abs(t.z - f.z) > high || (high < 1.5 && !f.aloft && apart(g, f, t))) return false
   const off = Math.abs(wrap(toward(f, t) - f.facing))
   const list = d.blows.filter(
     (b) =>
