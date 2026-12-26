@@ -196,9 +196,18 @@ export function sewers(s: Site) {
   s.during('heartOpen', () => {
     const { gate, shaft } = mouths(s),
       floor = roomOf(house('cathedralHallB'), '身廊')
-    s.put('graveOpen', floor.cx, floor.cy, { z: floor.z - 0.5, size: 1.25, turn: 0.2 })
-    s.put('bloodSpring', floor.cx, floor.cy, { z: floor.z - 0.3, turn: 0.4, lit: true })
-    s.pass('gate', '裂けた床石の下の段', { ...inside(floor, 0, 1.5), turn: quarter }, gate)
+    s.put('floorBreach', floor.cx + 1.6, floor.cy + 0.2, { z: floor.z + 0.1, lit: true })
+    s.pass('gate', '裂けた床石の下の段', { ...inside(floor, 1.3, 1.5), turn: quarter }, gate)
     s.pass('shaft', '古い採取坑への縦穴', { ...under(s, 1010.6, 324), turn: half }, shaft)
+  })
+  // 一度地下へ下りた後は、裏の墓地からも下りられる。次の主人公に、正面の群れを何度も抜けさせない。
+  s.during('been/heart', () => {
+    s.put('floorBreach', 981.4, 312.4, { z: s.at(981.4, 312.4).z + 0.08, turn: 0.2, lit: true })
+    s.pass(
+      'graves',
+      '墓地の裂け目',
+      { ...s.at(981.2, 314), turn: -quarter },
+      { ...mouths(s).gate, x: 999.4, y: 328 },
+    )
   })
 }

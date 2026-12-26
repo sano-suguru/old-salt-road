@@ -86,9 +86,11 @@ const ways: Readonly<Record<string, readonly Way[]>> = {
       id: 'postern',
       cls: 'headsman',
       name: '遺体を運ぶ役人の戸',
-      a: ['', 977, 303, quarter],
-      b: ['', 977, 312.6, quarter],
+      a: ['', 977, 305.6, quarter],
+      b: ['', 977, 310.2, quarter],
       puts: [
+        ['doorIron', 977, 306.5, Math.PI + 0.09],
+        ['doorIron', 977, 309.3, 0.09],
         ['bier', 979, 302.2, 0.3],
         ['chopBlock', 975.2, 302.6, 0],
       ],

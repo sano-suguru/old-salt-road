@@ -938,6 +938,56 @@ export function fissure(x: number, y: number, z: number) {
     stuff.vein,
   )
 }
+// 床石が割れて開いた口。手前（+y）から段が下り、底の血が光る。
+export function breach(x: number, y: number, z: number) {
+  const q = Math.hypot(x / 1.3, y / 0.95),
+    rim = (q - 1) * 0.95 + (cloud(x * 1.7, y * 1.7, 5) - 0.5) * 0.34,
+    low = Math.max(rim, -0.15 - z)
+  put(Math.max(z - 0.035, low), stuff.vein)
+  // 奥の口から、血の光が漏れる。
+  put(Math.max(z - 0.05, low + 0.14, y + 0.12 + 0.12 * Math.sin(x * 6)), stuff.amber, x, y, 1)
+  // 奥ほど暗い段。段の間から光が漏れる。
+  for (let i = 0; i < 4; i++) {
+    const v = y - 0.66 + i * 0.36,
+      wide = 0.86 - i * 0.07
+    put(
+      Math.max(box(x, v, z - 0.02, wide, 0.12, 0.05), rim + 0.04),
+      stuff.tint,
+      tone.stone,
+      0.4 - i * 0.1,
+      1,
+    )
+  }
+  // 持ち上がった床石。手前は開けておく。
+  const a = Math.atan2(y / 0.95, x / 1.3)
+  for (let i = 0; i < 9; i++) {
+    if (i === 6) continue
+    const at = Math.PI * (0.72 + i * 0.2) + (chance(i, 1, 6) - 0.5) * 0.4,
+      c = Math.cos(at),
+      n = Math.sin(at),
+      size = 0.55 + 0.75 * chance(i, 3, 2),
+      far = 0.96 + 0.3 * chance(i, 2, 8),
+      yaw = (chance(i, 4, 4) - 0.5) * 1.1
+    if (Math.abs(Math.atan2(Math.sin(a - at), Math.cos(a - at))) > 1) continue
+    const dx = x - c * 1.52 * far,
+      dy = y - n * 1.16 * far,
+      cy = Math.cos(at + yaw),
+      sy = Math.sin(at + yaw),
+      out = dx * cy + dy * sy,
+      side = dy * cy - dx * sy,
+      up = z - 0.17 * size + out * (0.25 + 0.5 * chance(i, 6, 3))
+    put(box(out, side, up, 0.34 * size, 0.3 * size, 0.055) * 0.85, stuff.stone, side, out, 0.8)
+  }
+  // 床を走る割れ目。
+  const l = Math.hypot(x, y)
+  for (let i = 0; i < 6; i++) {
+    const at = 0.4 + i * 1.05 + chance(i, 5, 1) * 0.5,
+      out = x * Math.cos(at) + y * Math.sin(at)
+    if (out < 0.8) continue
+    const side = y * Math.cos(at) - x * Math.sin(at) - 0.12 * Math.sin(out * 5 + i)
+    put(Math.max(Math.abs(side) - 0.07 * (1 - l / 2.5), l - 2.3, z - 0.045, -0.1 - z), stuff.vein)
+  }
+}
 export function pool(x: number, y: number, z: number) {
   const l = Math.hypot(x, y * 1.15),
     a = Math.atan2(y, x),

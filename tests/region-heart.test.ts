@@ -5,7 +5,7 @@ import { ring } from '../src/sim/bosses/warden.ts'
 import { hurtFoe } from '../src/sim/strike.ts'
 import { core, mouths, seat, valves } from '../src/world/regions/heart/index.ts'
 import { unreached } from './world-walk.ts'
-import { forked, input, run, village } from './sim-arena.ts'
+import { forked, go, input, run, village } from './sim-arena.ts'
 
 const land = () => {
   const g = village()
@@ -33,6 +33,16 @@ describe('心臓への道', () => {
     g.set('heartOpen')
     expect(doors()).toHaveLength(2)
     expect(unreached(g.site, ['heartOpen'], 'heart')).toEqual([])
+  })
+  it('一度下りた後は、大聖堂の裏の墓地からも下りられる', () => {
+    const { g } = land(),
+      flags = ['heartOpen', 'been/heart', 'belfrySits']
+    for (const f of flags) g.set(f)
+    expect(g.site.passages.filter((p) => p.id.endsWith('/graves') && g.site.shown(p))).toHaveLength(
+      1,
+    )
+    expect(unreached(g.site, flags, 'city')).toEqual([])
+    expect(unreached(g.site, flags, 'heart')).toEqual([])
   })
   it('昼に下りても10秒以内に鼓動が届き、弁は鼓動のたびに開いて閉じる', () => {
     const { g } = land()
@@ -196,6 +206,18 @@ describe('心臓を守るもの', () => {
     run(g, 12 * rate)
     expect(g.state.hero.hp).toBeGreaterThan(95)
     for (const v of valves) expect(g.flag(v.id)).toBe(0)
+  })
+  it('背後を歩く者には足音で気づき、しゃがんで抜ける者には気づかない', () => {
+    for (const crouch of [true, false]) {
+      const { g, at } = land()
+      at(seat.x, seat.y - 6)
+      run(g, 30, { crouch: true }, () => !!boss(g))
+      const f = boss(g),
+        back = f.facing + Math.PI
+      at(f.x + Math.cos(back) * 3.6 - Math.sin(back), f.y + Math.sin(back) * 3.6 + Math.cos(back))
+      run(g, 5 * rate, (t) => go(back + Math.PI / 2 + (t % 60 < 30 ? 0 : Math.PI), { crouch }))
+      expect(f.mind === 'chase', crouch ? 'しゃがむ' : '歩く').toBe(!crouch)
+    }
   })
   it('神の血が濃い相手には、傷つけられるまで手を出さない', () => {
     const { g, at } = land()

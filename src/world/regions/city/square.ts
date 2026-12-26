@@ -89,6 +89,18 @@ function street(s: Site) {
     text: '「ローデンの都」。矢の下に「市場、その北東に大聖堂」。脇の紙には「日没の後、大通りに立つな」とある。紙には、馬車ほどの幅の泥の跡が付いている。',
     reach: 2,
   })
+  s.put('signpost', 1037.8, 346.4, { turn: 2.4 })
+  s.post('gate/east', 'sign', '東の門の札', s.at(1037.8, 346.4), {
+    text: '門番の日誌が、一枚だけ留めてある。「今朝も、鐘楼のあった所に鐘楼がない。日が落ちてから大通りに立っていた者が、また三人減った」',
+    reach: 2,
+  })
+  s.during('heartOpen', () => {
+    s.put('corpseCloth', 921.4, 322.6, { turn: 0.7 })
+    s.post('gate/scrap', 'sign', '握られた紙', s.at(921.4, 322.6), {
+      text: '「大聖堂の正面は、祈る者で埋まっている。酒場の厨房の床下から水路に下り、東の端まで行け。そこの縦穴が、あの夜に底まで抜けた」',
+      reach: 1.9,
+    })
+  })
   s.seat('gate/crow1', 'crow', s.at(920.8, 308.4))
   s.seat('gate/crow2', 'crow', s.at(922.6, 306.8))
   s.seat('street/sweep', 'walker', { ...s.at(931.4, 343.2), turn: 1 }, { routine: 'sweep' })
@@ -286,7 +298,8 @@ function forecourt(s: Site) {
         `crowd${n}`,
         n % 6 === 5 ? 'headless' : 'walker',
         { ...at, turn: Math.atan2(nave.y + 9 - y, nave.x - x) },
-        { routine: 'pray' },
+        // 地下が開くと、扉に近い者から先に下りていく。
+        { routine: 'pray', ...(y < 357 && { when: '!heartOpen' }) },
       )
       n++
     }

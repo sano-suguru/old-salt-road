@@ -161,7 +161,8 @@ export const ferry: Region = {
         `舟で、${name}へ回る`,
         { ...s.at(100, 316.9), z: 0.4 },
         inland ? { ...s.at(inland.x, inland.y), turn: inland.turn } : { ...s.at(x, y), turn },
-        { when: `been/${id}`, oneWay: true, hours: 1 },
+        // 着いた桟橋の端からも、脇の砂浜からも選べる。
+        { when: `been/${id}`, oneWay: true, hours: 1, reach: 5.6 },
       )
       const side = turn + Math.PI / 2,
         by = (a: number, b: number) =>
