@@ -199,6 +199,23 @@ function toField(s: Site) {
   })
   v = verge(s, 'village-field', 0.88)
   s.seat('charger3', 'charger', v.at(0, -14))
+  // 関所が開くのを待った人の列。
+  v = verge(s, 'village-field', 0.8)
+  v.put('handcart', -9, 3.4, q + 0.2)
+  v.put('sacks', -7.2, 4.6, 0.3)
+  v.put('cartOverturned', -2, 4.2, 0.2)
+  v.put('barrel', 0.8, 5.4)
+  v.put('stool', 1.4, 3)
+  v.put('wagonWreck', 6, 4, 0.1)
+  v.put('horseSkeleton', 10, 3.8, 0.2)
+  v.put('milestone', 4, -3)
+  v.put('basket', -5.2, 3.2)
+  s.seat('queue', 'walker', { ...v.at(-4.6, 2.8), turn: v.turn }, { routine: 'stand' })
+  s.store('queue', '先頭の荷車', v.at(6, 3), { fixed: ['grain*2', 'cloth', 'candle'], reach: 2.4 })
+  s.post('queue', 'sign', '荷車の列', v.at(-2, 3), {
+    text: '荷車が、関所へ向かって並んでいる。車輪にはどれも草が絡み、いちばん後ろの荷車にだけ、新しい轍がある。',
+    reach: 2.4,
+  })
   v = verge(s, 'field-hill', 0.45)
   v.put('bannerTorn', 0, -3.4)
   v.put('mantlet', 2.4, 3.8, 0.3)
@@ -291,7 +308,17 @@ function toForest(s: Site) {
   s.seat('stag', 'stag', v.at(-6, 12))
 }
 function toFortress(s: Site) {
-  let v = verge(s, 'city-fortress', 0.42)
+  let v = verge(s, 'city-fortress', 0.315)
+  v.put('lamppost', 0, -3, q)
+  v.put('bench', 2.6, -3.6)
+  v.put('fenceBroken', -3.4, -3.8, 0.1)
+  v.put('leafPile', 4.4, -4)
+  v.put('bushRed', -5.6, -5)
+  s.post('blind', 'sign', '消えた街灯', v.at(0, -2.4), {
+    text: '硝子の一枚だけが、板で塞いである。城塞の方を向いた側だ。油は残っているのに、誰も火を入れていない。',
+    reach: 2.2,
+  })
+  v = verge(s, 'city-fortress', 0.42)
   v.put('toothRow', 0, -6, 0.1)
   v.put('toothRow', 6.4, -6.6, -0.1)
   v.put('ballista', -6, -6, 0.4)

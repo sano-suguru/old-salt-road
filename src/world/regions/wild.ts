@@ -1,10 +1,11 @@
 import { chance, cloud } from '../../art/grain.ts'
 import { TAU } from '../../core/math.ts'
-import { outside, size } from '../chart.ts'
-import { tract } from '../land.ts'
+import { outside, roads, size, within, type Place } from '../chart.ts'
+import { curved, tract } from '../land.ts'
 import { roadside, vacant } from '../lay/outside.ts'
 import type { Region } from '../region.ts'
 import type { Site } from '../site.ts'
+import { soil } from '../soil.ts'
 import { scatter } from './scatter.ts'
 
 // 地域の外の野原。林、藪、岩場、草地を、地形とまとまりに沿って埋める。
@@ -54,6 +55,19 @@ const stands = {
     near: ['tallGrass', 'tallGrassB', 'flowersPale', 'thistle', 'flowersWhite'],
   },
 } satisfies Record<string, Stand>
+// 地域の縁の空き地に使うまとまり。村は広場と畑まで決めてあるので、足さない。
+const rims: Partial<Record<Place, Stand>> = {
+  ferry: stands.meadow,
+  field: stands.bare,
+  hill: stands.bare,
+  marsh: stands.hollow,
+  mine: stands.bare,
+  city: stands.meadow,
+  fortress: stands.rock,
+  forest: stands.pine,
+  flower: stands.meadow,
+}
+const paved = new Set<number>([soil.cobble, soil.tile, soil.flesh, soil.gore, soil.bone])
 export const wild: Region = {
   id: 'road',
   name: '',
@@ -73,7 +87,10 @@ export const wild: Region = {
           kind = cloud(x * 0.009, y * 0.009, 23),
           steep = Math.abs(land.peek(x + 2, y).h - h) + Math.abs(land.peek(x, y + 2).h - h)
         const near = roadside(x, y)
-        if (inside(x, y)) continue
+        if (inside(x, y)) {
+          rim(s, x, y, k)
+          continue
+        }
         const lie = tract(x, y)
         const stand: Stand =
           steep > 1.7 || lie.crag > 0.5
@@ -101,10 +118,37 @@ export const wild: Region = {
           for (let n = 0; n < (wood ? 3 : 2); n++)
             drop(s, stand.near, x, y, k + 0.29 + n * 0.17, 5.6, 0.7)
       }
+    verges(s)
   },
+}
+// 道のどちらの側にも、見渡して何もない所を残さない。
+function verges(s: Site) {
+  for (const [i, r] of roads.entries()) {
+    const path = curved(r.path)
+    for (let n = 2; n < path.length - 2; n++) {
+      const a = path[n]!,
+        b = path[n + 1]!,
+        way = Math.atan2(b.y - a.y, b.x - a.x),
+        k = i * 17.3 + n * 2.37,
+        side = r.wide / 2 + 3 + 3 * hash(k)
+      for (const turn of [1, -1])
+        rim(s, a.x - Math.sin(way) * side * turn, a.y + Math.cos(way) * side * turn, k + turn)
+    }
+  }
 }
 function inside(x: number, y: number) {
   return outside(x, y) < (cloud(x * 0.05, y * 0.05, 5) - 0.5) * 16
+}
+// 地域の設計が届いていない、広く空いた所だけを埋める。
+function rim(s: Site, x: number, y: number, k: number) {
+  const place = within(x, y),
+    stand = place ? rims[place] : stands.meadow
+  if (!stand || !vacant(s, x, y, 7, 1.4) || paved.has(s.survey.land.soil(x, y))) return
+  // 一つずつ散らすと、どこも同じに見える。木か岩を芯にして、下草を寄せる。
+  if (hash(k + 0.77) < 0.55) tree(s, stand, x, y, k)
+  for (let n = 0; n < 2; n++) drop(s, stand.low, x, y, k + 0.13 + n * 0.23, 2.8, 0.5)
+  const thick = 3 + Math.floor(hash(k + 0.93) * 5)
+  for (let n = 0; n < thick; n++) drop(s, stand.near, x, y, k + 0.29 + n * 0.17, 3.6, 0.15)
 }
 function tree(s: Site, stand: Stand, x: number, y: number, k: number) {
   // 道の手前で視界を塞がないよう、幹を離す。
