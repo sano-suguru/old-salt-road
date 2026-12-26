@@ -135,7 +135,8 @@ export function offers(g: Game): Offer[] {
   }
   for (const c of g.site.climbs) {
     if (c.layer !== h.layer || (c.when && !g.space.on(c.when))) continue
-    if (Math.hypot(c.x - h.x, c.y - h.y) > 1.1) continue
+    // 登り切って降り立つ所は、梯子から最大で 1.15 m 離れる。
+    if (Math.hypot(c.x - h.x, c.y - h.y) > 1.2) continue
     // 出入口に添えた梯子は、登っても行き先がない。出入口の方だけを出す。
     const exit = (p: Pos) => p.layer === c.layer && Math.hypot(p.x - c.x, p.y - c.y) < 1.4
     if (g.site.passages.some((p) => exit(p.a) || exit(p.b))) continue
@@ -169,12 +170,12 @@ export function offers(g: Game): Offer[] {
   glowOffers(g, out)
   waterOffers(g, out)
   worksOffers(g, out)
-  // 正面にある物、近い物から並べる。
+  // 正面にある物、近い物から並べる。道具や材料が足りない行動は後に回す。
   const score = (o: Offer) =>
     (o.rank ?? 0) * 0.5 +
     Math.cos(wrap(toward(h, o.p) - h.facing)) * (dist(o.p, h) > 0.3 ? 1.1 : 0.4) -
     dist(o.p, h) * 0.8 -
-    (o.why ? 0.6 : 0)
+    (o.why ? 1.5 : 0)
   const ranked = out.map((o) => ({ o, s: score(o) }))
   ranked.sort((a, b) => b.s - a.s)
   // 同じ言葉の候補は、いちばん合う一つだけを出す。戸と窓、遺体も、いちばん合う一つだけを扱う。

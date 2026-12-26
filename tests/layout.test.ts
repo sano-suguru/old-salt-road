@@ -3,29 +3,14 @@ import { build } from '../src/world/build.ts'
 import { roads } from '../src/world/chart.ts'
 import { curved } from '../src/world/land.ts'
 import { Router } from '../src/world/route.ts'
-import { landing, type Pos } from '../src/world/site.ts'
+import type { Pos } from '../src/world/site.ts'
 import { Space } from '../src/world/space.ts'
+import { barren, stroll } from './world-walk.ts'
 
 const site = build(5)
 const space = new Space(site),
   router = new Router(space)
-// 出発点から歩いて行く道のり。着けなければ undefined。
-function walk(from: Pos, to: Pos, within = 1.5) {
-  const path = router.find(from, to, {
-    r: 0.28,
-    tall: 1.7,
-    climb: true,
-    vault: true,
-    most: 200000,
-    within,
-  })
-  const end = path?.at(-1)
-  if (!path || !end || Math.hypot(end.x - to.x, end.y - to.y) > within + 0.8) return undefined
-  return path.reduce(
-    (sum, p, i) => sum + Math.hypot(p.x - (path[i - 1] ?? from).x, p.y - (path[i - 1] ?? from).y),
-    0,
-  )
-}
+const walk = (from: Pos, to: Pos) => stroll(router, from, to)
 const spot = (p: { x: number; y: number }): Pos => ({
   layer: 0,
   x: p.x,
@@ -88,27 +73,8 @@ describe('世界の広がり', () => {
     expect(near).toEqual([])
   })
 })
-const holds = (item: string) =>
-  site.stores.filter((s) => s.fixed?.some((f) => f.split('*')[0] === item))
-const posts = (use: string) => site.posts.filter((p) => p.use === use)
 describe('着いた場所', () => {
-  const start = landing(site)
-  it('20 m 以内に敵がいない', () => {
-    const close = site.seats.filter((s) => Math.hypot(s.x - start.x, s.y - start.y) < 20)
-    expect(close.map((s) => s.id)).toEqual([])
-  })
-  it('何も持っていなくても、歩いて行ける近さに水、食べ物、布、武器、寝床がある', () => {
-    for (const [name, list, most] of [
-      ['井戸', posts('well'), 90],
-      ['食べ物', holds('bread'), 120],
-      ['布', holds('cloth'), 120],
-      ['武器', holds('hatchet'), 120],
-      ['寝床', posts('bed'), 150],
-    ] as const) {
-      const ways = list
-        .filter((v) => !v.layer && Math.hypot(v.x - start.x, v.y - start.y) < most)
-        .flatMap((v) => walk(start, v) ?? [])
-      expect(Math.min(...ways), name).toBeLessThan(most)
-    }
+  it('敵から離れていて、何も持っていなくても、歩いて行ける近さに水、食べ物、布、武器、寝床がある', () => {
+    expect(barren(site)).toEqual([])
   })
 })

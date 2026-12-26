@@ -5,7 +5,7 @@ import { run, use, village } from './sim-arena.ts'
 
 // 世界の全部の梯子。登る操作が出たら、必ず上の床に着く。
 describe('梯子', () => {
-  it('登る操作を出す梯子は、上の床へ降り立てる', () => {
+  it('登る操作を出す梯子は、上の床へ降り立て、そこから下りられる', () => {
     const g = village(),
       { hero } = g.state
     for (const s of g.site.seats) g.state.spent[s.id] = 1
@@ -27,7 +27,16 @@ describe('梯子', () => {
         tried++
         use(g, 'climb', o.target, 'up')
         run(g, 420, { my: -1 }, () => !hero.climbing)
-        if (Math.abs(hero.z - c.z1) > 0.8) lost.push(`${i} (${c.x.toFixed(0)}, ${c.y.toFixed(0)})`)
+        const at = `${i} (${c.x.toFixed(0)}, ${c.y.toFixed(0)})`
+        if (Math.abs(hero.z - c.z1) > 0.8) lost.push(`${at} 上`)
+        else {
+          const back = offers(g).find((v) => v.act === 'climb' && v.target === String(i))
+          if (back?.data === 'down') {
+            use(g, 'climb', back.target, 'down')
+            run(g, 420, { my: 1 }, () => !hero.climbing)
+          }
+          if (Math.abs(hero.z - c.z0) > 0.8 || hero.hp < 100) lost.push(`${at} 下`)
+        }
         break
       }
     }

@@ -378,25 +378,26 @@ describe('住民の夜', () => {
   })
 })
 
+// 追われている途中で遠くへ離れ、しばらくして戻る。
+const parted = (seconds: number) => {
+  const g = arena({ time: 46 }),
+    f = put(g, 'walker', 6, 0)
+  const { home } = f
+  Object.assign(f, { mind: 'chase', aware: 1, x: f.x - 3 })
+  run(g, 20)
+  const x = f.x
+  Object.assign(g.state.hero, { x: mid.x + 300 })
+  run(g, seconds * 30)
+  Object.assign(g.state.hero, { x: mid.x - 40 })
+  run(g, 1)
+  return { f, home, x }
+}
 describe('追跡と移動', () => {
   it('長く離れていれば、追っていた死者は持ち場へ戻っている。すぐ戻れば、まだ探している', () => {
-    const away = (seconds: number) => {
-      const g = arena({ time: 46 }),
-        f = put(g, 'walker', 6, 0)
-      const { home } = f
-      Object.assign(f, { mind: 'chase', aware: 1, x: f.x - 3 })
-      run(g, 20)
-      const x = f.x
-      Object.assign(g.state.hero, { x: mid.x + 300 })
-      run(g, seconds * 30)
-      Object.assign(g.state.hero, { x: mid.x - 40 })
-      run(g, 1)
-      return { f, home, x }
-    }
-    const long = away(60)
+    const long = parted(60)
     expect(long.f.mind).not.toBe('chase')
     expect(long.f.x).toBeCloseTo(long.home.x, 0)
-    const short = away(10)
+    const short = parted(10)
     expect(Math.abs(short.f.x - short.x)).toBeLessThan(1.5)
   })
   it('戸口を抜けても、追っていた死者は少し遅れてついて来て、増えも減りもしない', () => {

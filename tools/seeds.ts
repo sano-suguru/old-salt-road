@@ -1,7 +1,7 @@
 import { fork } from 'node:child_process'
 import { availableParallelism } from 'node:os'
 import { build } from '../src/world/build.ts'
-import { unreached } from '../tests/world-walk.ts'
+import { barren, unreached } from '../tests/world-walk.ts'
 
 // 多くの種で、置いた物と敵の所へ歩いて行けるかを確かめる。例: node tools/seeds.ts 1 1000
 const [from = 1, to = 1000, part = -1, parts = 1] = process.argv.slice(2).map(Number)
@@ -27,6 +27,6 @@ if (part < 0) {
 } else
   for (let seed = from + part; seed <= to; seed += parts) {
     const site = build(seed),
-      lost = [...site.unfit, ...unreached(site, ['heartOpen', 'belfrySits'])]
+      lost = [...site.unfit, ...barren(site), ...unreached(site, ['heartOpen', 'belfrySits'])]
     process.send!(lost.length ? `種 ${seed}: ${lost.join('、')}` : 0)
   }
