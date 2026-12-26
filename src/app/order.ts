@@ -1,0 +1,28 @@
+import { wrap } from '../core/math.ts'
+import type { Offer } from '../sim/offers.ts'
+
+export const keyOf = (o: Offer) => `${o.act}/${o.target}/${o.data ?? ''}`
+type Place = { layer: number; x: number; y: number; facing: number }
+// 行動の並び順。主人公が動くか向きを変えるまで、前の順を保つ。
+// 相手が動いただけで先頭が入れ替わると、押した瞬間に別の行動をしてしまう。
+export class Order {
+  private keys: string[] = []
+  private from: Place | undefined
+  arrange(list: Offer[], h: Place) {
+    const { from } = this
+    if (
+      from &&
+      from.layer === h.layer &&
+      Math.hypot(from.x - h.x, from.y - h.y) < 0.4 &&
+      Math.abs(wrap(from.facing - h.facing)) < 0.5
+    ) {
+      const at = (o: Offer) => {
+        const i = this.keys.indexOf(keyOf(o))
+        return i < 0 ? this.keys.length : i
+      }
+      list = list.toSorted((a, b) => at(a) - at(b))
+    } else this.from = { layer: h.layer, x: h.x, y: h.y, facing: h.facing }
+    this.keys = list.map(keyOf)
+    return list
+  }
+}

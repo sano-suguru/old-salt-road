@@ -12,6 +12,7 @@ import type { Sound } from '../sound/index.ts'
 import type { Hud } from '../ui/hud.ts'
 import type { Look, Scene } from '../view/scene.ts'
 import type { Aim, Controls } from './controls.ts'
+import { keyOf, Order } from './order.ts'
 import type { Settings } from './settings.ts'
 
 // 一つの世界を進め、映す。1コマの間に進めるのは3 tick までとし、遅れをまとめて取り戻さない。
@@ -28,6 +29,7 @@ export class Play {
   private list: Offer[] = []
   private pick = 0
   private pinned = ''
+  private order = new Order()
   // 建てる物を選んで、置く所を決めている間。
   placing: { kind: Built['kind']; turn: number } | undefined
   seconds = 0
@@ -150,11 +152,8 @@ export class Play {
   choose(by: number) {
     if (this.list.length < 2) return false
     this.pick = (this.pick + by + this.list.length) % this.list.length
-    this.pinned = this.keyOf(this.list[this.pick]!)
+    this.pinned = keyOf(this.list[this.pick]!)
     return true
-  }
-  private keyOf(o: Offer) {
-    return `${o.act}/${o.target}/${o.data ?? ''}`
   }
   advance(dt: number) {
     const { game, controls } = this
@@ -182,8 +181,9 @@ export class Play {
         this.alarm = this.seconds + 5
       // 行動の一覧は、選んでいた物を保つ。
       const { hero } = game.state
-      this.list = hero.dead === undefined && !this.placing ? offers(game) : []
-      const at = this.list.findIndex((o) => this.keyOf(o) === this.pinned)
+      this.list =
+        hero.dead === undefined && !this.placing ? this.order.arrange(offers(game), hero) : []
+      const at = this.list.findIndex((o) => keyOf(o) === this.pinned)
       this.pick = Math.max(0, at)
       if (at < 0) this.pinned = ''
       if (this.paused) break
