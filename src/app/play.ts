@@ -189,7 +189,7 @@ export class Play {
       if (this.paused) break
     }
   }
-  draw(dt: number, now: number) {
+  draw(dt: number, now: number, hidden = false) {
     this.seconds = now
     const { game, scene, settings, hud } = this,
       { hero } = game.state
@@ -224,9 +224,10 @@ export class Play {
       why = canBuild(game, kind, x, y)
     } else scene.ghost = undefined
     const shot = scene.frame(game, k, now, dt, look)
-    scene.stage.draw(shot)
+    scene.stage.draw(hidden ? { ...shot, hidden } : shot)
     this.sound.frame(scene.hearing(game, this.paused), [...this.cues, ...scene.extra.splice(0)], dt)
     this.cues = []
+    if (hidden) return
     const o = this.list[this.pick]
     const at = o
       ? this.page(o.p.x, o.p.y, (o.p.layer === hero.layer ? o.p.z : hero.z) + 1.15)

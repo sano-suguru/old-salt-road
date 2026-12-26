@@ -96,6 +96,8 @@ export type Shot = {
   plain?: boolean
   pulse: readonly [number, number, number, number]
   seconds: number
+  // 暗転していて見えない。部品と背景の準備だけを進める。
+  hidden?: boolean
 }
 export const fits = (gl: WebGL2RenderingContext) => supported(gl)
 
@@ -457,7 +459,7 @@ export class Stage {
     this.atlas.clock++
     paint.gather(s.camera.x, s.camera.y, s.layer)
     // 1コマに送る量は経った時間に合わせる。
-    this.atlas.feed(Math.max(60, dt * 9000))
+    this.atlas.feed(s.hidden ? 900 : Math.max(60, dt * 9000))
     this.ground.update(s.layer, s.camera.x, s.camera.y)
     if (this.atlas.fresh.length) {
       const names = new Set(this.atlas.fresh)
@@ -474,6 +476,7 @@ export class Stage {
     }
     if (backdrop.update(want, s.camera, s.sky.slant, s.seconds) && this.last > 0) this.blend = 1
     else this.blend = Math.max(0, this.blend - dt / 0.22)
+    if (s.hidden) return
     const v = backdrop.view!
     const camera = { ...s.camera, k: v.k, angle: v.angle },
       at = Backdrop.origin(camera)

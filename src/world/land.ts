@@ -335,6 +335,8 @@ function wild(x: number, y: number) {
 }
 export const sea = 0
 
+// 一つの升に掛かる部品と道。升ごとに絞り、離れた場所の部品を調べない。
+type Lot = { ops: Op[]; ways: Way[]; blood: Trail[] }
 type Way = { t: Trail; z: number[]; step: number; wide: number }
 export type Tile = {
   // 1 m ごとの高さと水面。端は隣の升と共有する。
@@ -351,6 +353,7 @@ export class Land {
   private ops: Op[]
   private ways: Way[]
   private tiles = new Map<number, Tile>()
+  private lots = new Map<number, Lot>()
   private wet: Tile[] = []
   // 水門で動く水位。名のある水域だけを変える。
   levels: Record<string, number> = {}
@@ -364,21 +367,41 @@ export class Land {
         z: number[] = []
       for (let s = 0; s <= t.long; s += step) {
         const p = pointOn(t, s)
-        z.push(this.shaped(p.x, p.y))
+        z.push(this.shaped(p.x, p.y, this.lot(p.x, p.y)))
       }
       for (let pass = 0; pass < 14; pass++)
         for (let i = 1; i < z.length - 1; i++) z[i] = (z[i - 1]! + z[i]! * 2 + z[i + 1]!) / 4
       if (!closed.includes(r.id)) this.ways.push({ t, z, step, wide: r.wide })
     }
+    // 道が揃う前に作った分は、道を含まない。
+    this.lots.clear()
   }
-  private shaped(x: number, y: number) {
+  private lot(x: number, y: number) {
+    return this.lotAt(Math.floor(x / tileSide), Math.floor(y / tileSide))
+  }
+  private lotAt(i: number, j: number): Lot {
+    const key = i * 4096 + j
+    let l = this.lots.get(key)
+    if (l) return l
+    const x = i * tileSide,
+      y = j * tileSide
+    const meets = (b: Box) => b[0] <= x + tileSide && b[2] >= x && b[1] <= y + tileSide && b[3] >= y
+    l = {
+      ops: this.ops.filter((o) => meets(o.box)),
+      ways: this.ways.filter((w) => meets(w.t.box)),
+      blood: blood.filter((v) => meets(v.box)),
+    }
+    this.lots.set(key, l)
+    return l
+  }
+  private shaped(x: number, y: number, lot: Lot) {
     let h = wild(x, y)
-    for (const o of this.ops) if (o.height && !o.cut && inside(o.box, x, y)) h = o.height(x, y, h)
+    for (const o of lot.ops) if (o.height && !o.cut && inside(o.box, x, y)) h = o.height(x, y, h)
     return h
   }
-  private rough(x: number, y: number) {
-    let h = this.shaped(x, y)
-    for (const w of this.ways) {
+  private rough(x: number, y: number, lot: Lot) {
+    let h = this.shaped(x, y, lot)
+    for (const w of lot.ways) {
       if (!inside(w.t.box, x, y)) continue
       const q = beside(w.t, x, y)
       if (q.d > w.wide / 2 + 7) continue
@@ -387,19 +410,19 @@ export class Land {
         z = mix(w.z[i]!, w.z[i + 1] ?? w.z[i]!, f - i)
       h = mix(z, h, smooth(w.wide / 2 + 0.4, w.wide / 2 + 6.5, q.d))
     }
-    for (const o of this.ops) if (o.cut && o.height && inside(o.box, x, y)) h = o.height(x, y, h)
+    for (const o of lot.ops) if (o.cut && o.height && inside(o.box, x, y)) h = o.height(x, y, h)
     return h
   }
-  private flood(x: number, y: number, h: number) {
+  private flood(x: number, y: number, h: number, lot: Lot) {
     let level: number = h < sea ? sea : dry
-    for (const o of this.ops)
+    for (const o of lot.ops)
       if (o.water && inside(o.box, x, y)) {
         const v = o.water(x, y)
         if (v !== undefined) level = (o.name ? this.levels[o.name] : undefined) ?? v
       }
     return level
   }
-  private brush(x: number, y: number, w: Weights, h: number, slope: number) {
+  private brush(x: number, y: number, w: Weights, h: number, slope: number, lot: Lot) {
     w.fill(0)
     w[soil.earth] = 0.42
     const lush = cloud(x * 0.045, y * 0.045, 21)
@@ -414,12 +437,12 @@ export class Land {
     }
     // 急な斜面は岩肌が出る。
     w[soil.rock]! += clamp((slope - 0.42) * 4) * 1.6
-    for (const v of blood) {
+    for (const v of lot.blood) {
       if (!inside(v.box, x, y)) continue
       const d = beside(v, x, y).d + (grain(x * 0.7, y * 0.7, 3) - 0.5) * 0.8
       w[soil.gore]! += 1.4 * (1 - smooth(0.25, 0.8, d))
     }
-    for (const r of this.ways) {
+    for (const r of lot.ways) {
       if (!inside(r.t.box, x, y)) continue
       const d = beside(r.t, x, y).d + (cloud(x * 0.4, y * 0.4, 6) - 0.5) * 1.4,
         f = 1 - smooth(r.wide / 2 - 0.5, r.wide / 2 + 0.9, d)
@@ -429,14 +452,15 @@ export class Land {
       // 車輪の跡に水が残る。
       w[soil.mud]! += f * clamp((cloud(x * 0.13, y * 0.13, 44) - 0.52) * 6)
     }
-    for (const o of this.ops) if (o.paint && inside(o.box, x, y)) o.paint(x, y, w, h)
+    for (const o of lot.ops) if (o.paint && inside(o.box, x, y)) o.paint(x, y, w, h)
   }
   tile(i: number, j: number): Tile {
     const key = i * 4096 + j
     let t = this.tiles.get(key)
     if (t) return t
     const x0 = i * tileSide,
-      y0 = j * tileSide
+      y0 = j * tileSide,
+      lot = this.lotAt(i, j)
     t = {
       h: new Float32Array(nodes * nodes),
       w: new Float32Array(nodes * nodes),
@@ -444,8 +468,8 @@ export class Land {
     }
     for (let b = 0, at = 0; b < nodes; b++)
       for (let a = 0; a < nodes; a++, at++) {
-        t.h[at] = this.rough(x0 + a, y0 + b)
-        t.w[at] = this.flood(x0 + a, y0 + b, t.h[at]!)
+        t.h[at] = this.rough(x0 + a, y0 + b, lot)
+        t.w[at] = this.flood(x0 + a, y0 + b, t.h[at]!, lot)
       }
     if (this.tiles.size > 1600) this.tiles.delete(this.tiles.keys().next().value!)
     this.tiles.set(key, t)
@@ -457,7 +481,8 @@ export class Land {
     const paint = (t.paint = new Float32Array(marks * marks * kinds)),
       x0 = i * tileSide,
       y0 = j * tileSide,
-      w = new Float32Array(kinds)
+      w = new Float32Array(kinds),
+      lot = this.lotAt(i, j)
     for (let b = 0, at = 0; b < marks; b++)
       for (let a = 0; a < marks; a++, at += kinds) {
         const u = Math.min(nodes - 1, a >> 1),
@@ -465,7 +490,7 @@ export class Land {
         const n = (p: number, q: number) =>
           t.h[clamp(p, 0, nodes - 1) + clamp(q, 0, nodes - 1) * nodes]!
         const slope = Math.hypot(n(u + 1, v) - n(u - 1, v), n(u, v + 1) - n(u, v - 1)) / 2
-        this.brush(x0 + a / 2, y0 + b / 2, w, n(u, v), slope)
+        this.brush(x0 + a / 2, y0 + b / 2, w, n(u, v), slope, lot)
         paint.set(w, at)
       }
     // 塗りは重いので、古い物から捨てる。
@@ -478,7 +503,8 @@ export class Land {
     const moving = this.ops.filter((o) => o.name)
     for (const [key, t] of this.tiles) {
       const x0 = Math.floor(key / 4096) * tileSide,
-        y0 = (key % 4096) * tileSide
+        y0 = (key % 4096) * tileSide,
+        lot = this.lotAt(Math.floor(key / 4096), key % 4096)
       if (
         !moving.some(
           ({ box }) =>
@@ -487,15 +513,16 @@ export class Land {
       )
         continue
       for (let b = 0, at = 0; b < nodes; b++)
-        for (let a = 0; a < nodes; a++, at++) t.w[at] = this.flood(x0 + a, y0 + b, t.h[at]!)
+        for (let a = 0; a < nodes; a++, at++) t.w[at] = this.flood(x0 + a, y0 + b, t.h[at]!, lot)
     }
   }
   // 升を作らずに一点だけの高さと水の深さを求める。広い範囲へまばらに置く時に使う。
   peek(x: number, y: number) {
     if (this.tiles.has(Math.floor(x / tileSide) * 4096 + Math.floor(y / tileSide)))
       return { h: this.height(x, y), deep: this.depth(x, y) }
-    const h = this.rough(x, y)
-    return { h, deep: Math.max(0, this.flood(x, y, h) - h) }
+    const lot = this.lot(x, y),
+      h = this.rough(x, y, lot)
+    return { h, deep: Math.max(0, this.flood(x, y, h, lot) - h) }
   }
   height(x: number, y: number) {
     const i = Math.floor(x / tileSide),

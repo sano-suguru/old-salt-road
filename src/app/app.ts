@@ -942,7 +942,7 @@ export class App {
     }
     if (!play) return
     if (this.mode === 'loading') {
-      play.draw(dt, now)
+      play.draw(dt, now, this.wait > 0.3)
       this.wait += dt
       const { hero } = play.game.state
       const { left, all } = stage.progress(hero.x, hero.y)
