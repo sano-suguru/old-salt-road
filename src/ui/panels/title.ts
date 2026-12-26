@@ -120,6 +120,7 @@ export const classTexts: Record<ClassId, { what: string; good: string; bad: stri
 export function classPanel(
   now: ClassId,
   nth: number,
+  cause: string | undefined,
   pick: (c: ClassId) => void,
   go: () => void,
   back: (() => void) | undefined,
@@ -132,7 +133,12 @@ export function classPanel(
       'header',
       '',
       el('h2', '', 'クラスを選ぶ'),
-      nth > 1 && el('p', '', `${kanji(nth)}人目が、渡し場に着く`),
+      nth > 1 &&
+        el(
+          'p',
+          '',
+          `${cause ? `${kanji(nth - 1)}人目は、${cause}。` : ''}${kanji(nth)}人目が、渡し場に着く`,
+        ),
       el('span', 'grow'),
       back && button('戻る', back, 'plain'),
     ),

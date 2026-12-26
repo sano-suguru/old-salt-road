@@ -508,6 +508,8 @@ export class Stage {
           nearB: plane,
           farA: plane,
           farB: plane,
+          faceA: plane,
+          faceB: plane,
           low: hero.z + 0.7,
           ceil: 0,
         },

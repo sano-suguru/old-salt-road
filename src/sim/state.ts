@@ -106,8 +106,9 @@ export type Hero = Pos & {
   asleep?: { until: number; bed: number; place: string }
   hidden?: string
   dead?: number
-  // 倒れた向き。
+  // 倒れた向きと理由。
   fell?: number
+  cause?: string
   bag: Stack[]
   right?: Stack
   left?: Stack

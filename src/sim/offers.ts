@@ -105,7 +105,7 @@ export function offers(g: Game): Offer[] {
       out.push({ act: 'store', target: s.id, text: `${s.name}を調べる`, p: s, time: seen ? 0 : 24 })
   }
   for (const p of g.site.posts) {
-    if (!close(p, p.reach ?? 1.6, 1.8)) continue
+    if (!close(p, p.reach ?? 1.9, 1.8)) continue
     if (p.when && !g.space.on(p.when)) continue
     if (!g.space.touch(h, p)) continue
     postOffers(g, p, out)
@@ -153,7 +153,7 @@ export function offers(g: Game): Offer[] {
       bodyOffers(g, f, out)
   for (const id of folkIds) {
     const f = state.folk[id]
-    if (f.alive && f.place !== 'away' && close(f, 1.9) && g.space.touch(h, f))
+    if (f.alive && f.place !== 'away' && close(f, 2.3) && g.space.touch(h, f))
       out.push({
         act: 'talk',
         target: id,
@@ -561,7 +561,11 @@ function postOffers(g: Game, p: Post, out: Offer[]) {
       break
     }
     case 'gather':
-      if (!used || state.time > used) add('gather', `${p.name}を摘む`, { time: 36, rank: 0.6 })
+      if (!used || state.time > used)
+        add('gather', `${p.name}を${p.data?.['verb'] === '汲む' ? '汲む' : '摘む'}`, {
+          time: 36,
+          rank: 0.6,
+        })
       break
     case 'chop':
       if (!used)

@@ -395,6 +395,7 @@ export class App {
       classPanel(
         this.chosen,
         nth,
+        nth > 1 ? this.play?.game.state.hero.cause : undefined,
         (c) => {
           if (c === this.chosen) return
           this.chosen = c

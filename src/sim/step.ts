@@ -2,7 +2,7 @@ import { has } from '../core/keys.ts'
 import { clamp, dist } from '../core/math.ts'
 import type { CueName } from '../sound/cue.ts'
 import { drop, give, takeAt } from './bag.ts'
-import { consume, tend, treat, treated } from './body.ts'
+import { consume, refuse, tend, treat, treated } from './body.ts'
 import { advance } from './clock.ts'
 import { stalk } from './bosses/knight.ts'
 import { itemOf } from './data/items.ts'
@@ -41,7 +41,7 @@ import { forebode } from './omen.ts'
 import { danger, follow, offers, perform, tilled } from './offers.ts'
 import { fly } from './shots.ts'
 import { arise, spawn } from './foes/spawn.ts'
-import { isNight } from './state.ts'
+import { isNight, rate } from './state.ts'
 import { open } from './stores.ts'
 import { closing, finish, tell, trade } from './story.ts'
 import { ignite } from './strike.ts'
@@ -85,6 +85,11 @@ export function step(g: Game, i: Input) {
   g.news = []
   state.tick++
   for (const c of i.commands) command(g, c, i)
+  if (g.later && (!g.state.hero.act || g.tick > g.later.until)) {
+    const { command: c } = g.later
+    g.later = undefined
+    if (!g.state.hero.act) command(g, c, i)
+  }
   const hours = advance(g)
   moveHero(g, i)
   runWorks(g, i, hours)
@@ -135,9 +140,20 @@ export function step(g: Game, i: Input) {
 export function apply(g: Game, c: Command) {
   g.cues = []
   g.news = []
-  command(g, c, still())
+  command(g, c, still(), true)
 }
-function command(g: Game, c: Command, i: Input) {
+// 武器を振り終えるまで待たせる。押したのに何も起きない、と思わせない。
+function wait(g: Game, c: Command, paused: boolean) {
+  const { act, held } = g.state.hero
+  if (held) {
+    refuse(g, '掴まれていて、手が使えない')
+    return true
+  }
+  if (!act || act.name === 'draw' || paused) return false
+  g.later = { command: c, until: g.tick + 2 * rate }
+  return true
+}
+function command(g: Game, c: Command, i: Input, paused = false) {
   const { state } = g,
     h = state.hero
   if (h.dead !== undefined) return
@@ -153,7 +169,10 @@ function command(g: Game, c: Command, i: Input) {
         g.say(o.why)
         return
       }
-      if (h.act && h.act.name !== 'shove') return
+      if (h.act && h.act.name !== 'shove') {
+        wait(g, c, paused)
+        return
+      }
       if (o.time)
         h.task = {
           act: o.act,
@@ -193,10 +212,10 @@ function command(g: Game, c: Command, i: Input) {
       coat(g, c.index)
       return
     case 'consume':
-      if (!h.act && !h.held) consume(g, c.index)
+      if (!wait(g, c, paused)) consume(g, c.index)
       return
     case 'treat':
-      if (!h.act && !h.held) treat(g, c.index, c.wound)
+      if (!wait(g, c, paused)) treat(g, c.index, c.wound)
       return
     case 'drop': {
       const s = takeAt(h.bag, c.index, c.n)
@@ -205,7 +224,7 @@ function command(g: Game, c: Command, i: Input) {
       return
     }
     case 'quick':
-      quick(g, c.slot, i)
+      if (!wait(g, c, paused)) quick(g, c.slot, i)
       return
     case 'assign':
       if (c.slot >= 0 && c.slot < 4) h.quick[c.slot] = c.id

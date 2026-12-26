@@ -766,7 +766,6 @@ export const wares: Record<FolkId, readonly (readonly [string, number])[]> = {
     ['bandage', 4],
     ['salve', 2],
     ['tonic', 2],
-    ['herb', 3],
     ['splint', 1],
     ['candle', 3],
   ],

@@ -270,7 +270,10 @@ function hello(g: Game, who: FolkId): string {
     state.flags[`nth/${who}/${h.nth}`] = 1
     return {
       liese: 'また、舟が着いたのね。前の人の話を、していい？',
-      till: 'おまえ、前のやつと似てない。でも、足音は同じくらいでかい。',
+      till:
+        h.cls === 'hunter' || h.cls === 'robber'
+          ? 'おまえ、前のやつと似てない。足音も、ずっと小さい。'
+          : 'おまえ、前のやつと似てない。でも、足音は同じくらいでかい。',
       jost: '前に来た奴は、いい奴だった。',
       berta: '前の人に貸した物は、返さなくていいわ。',
       mathis: `渡ってきたのは、あんたで${h.nth}人目だ。`,
