@@ -31,6 +31,18 @@ describe('高い所の縁', () => {
     expect(hero.hp).toBeLessThan(100)
   })
 })
+describe('渡し場の桟橋', () => {
+  it('歩いても縁から落ちず、岸の浅瀬から床の下へは潜れない', () => {
+    const g = village(),
+      { hero } = g.state
+    Object.assign(hero, { layer: 0, x: 100, y: 318.2, z: 0.85 })
+    run(g, 60, { my: 1 })
+    expect(hero.z).toBeCloseTo(0.85, 1)
+    Object.assign(hero, { x: 100.5, y: 321, z: g.space.ground(0, 100.5, 321) })
+    run(g, 60, { my: -1 })
+    expect(hero.y).toBeGreaterThan(319.4)
+  })
+})
 describe('階段', () => {
   it('途中から横へ歩いても、踏み外さない', () => {
     const g = village(),

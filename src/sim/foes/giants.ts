@@ -192,7 +192,7 @@ export function bowel(g: Game, f: Foe, d: FoeDef, v: View) {
         g.sound('crack', f, 0, { who: f.kind, far: 20 })
         g.news.push({ kind: 'shake', force: 0.35, long: 20 })
       }
-      if (w > 26) {
+      if (w > 32) {
         f.form['wait'] = 0
         f.form['deep'] = 0
         f.since = g.tick

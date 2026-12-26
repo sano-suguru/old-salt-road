@@ -5,6 +5,7 @@ import type { Sprite } from '../render/sprites.ts'
 import type { Game } from '../sim/game.ts'
 import { spray } from '../sim/bosses/eye.ts'
 import { crossing, ring } from '../sim/bosses/warden.ts'
+import { jolt } from '../sim/story.ts'
 import type { Cue } from '../sound/cue.ts'
 import { dry } from '../world/land.ts'
 import { shaken } from './below.ts'
@@ -31,6 +32,8 @@ type Grain = {
   // 絵を進める速さ。0なら寿命に合わせる。
   pace: number
   sway: number
+  // 見えない側でも、足に伝わる揺れとして分かる物。
+  felt?: boolean
 }
 const most = 700
 const red: Rgb = [0.42, 0.03, 0.035],
@@ -188,10 +191,11 @@ export class Effects {
         },
       )
   }
-  splash(p: { layer: number; x: number; y: number; z: number }, n: number) {
-    this.add('ring', p, { life: 0.7, alpha: 0.5, tint: [0.6, 0.7, 0.8] })
+  splash(p: { layer: number; x: number; y: number; z: number }, n: number, felt = false) {
+    this.add('ring', p, { felt, life: 0.7, alpha: 0.5, tint: [0.6, 0.7, 0.8] })
     for (let i = 0; i < n; i++)
       this.add('dot', p, {
+        felt,
         vx: this.spread(1.2),
         vy: this.spread(1.2),
         vz: 1 + this.r() * 1.8,
@@ -269,8 +273,9 @@ export class Effects {
           this.sparks({ ...p, z: p.z + 0.9 }, 4, 0.5)
           break
         case 'stake':
-          this.sparks({ ...p, z: p.z + 1.4 }, 14)
-          this.dust(p, 6, 0.6)
+          this.sparks({ ...p, z: p.z + 1.4 }, 26)
+          this.dust(p, 20, 1.6)
+          this.wave = { x: c.x, y: c.y, z: p.z, far: jolt, t: 0 }
           break
         case 'quake':
         case 'fingers':
@@ -288,6 +293,50 @@ export class Effects {
               0.5,
             )
           break
+      }
+    }
+  }
+  // 地面の下を進む者。土か水面が筋になって持ち上がり、突き上げる前は足元で激しく跳ねる。
+  burrows(g: Game, dt: number, sees: (x: number, y: number) => boolean) {
+    const h = g.state.hero
+    for (const f of g.active) {
+      if (f.kind !== 'bowel' || !f.form['hidden'] || f.dead !== undefined) continue
+      const far = Math.hypot(f.x - h.x, f.y - h.y),
+        near = f.form['wait'] ?? 0
+      if (f.layer !== h.layer || far > 24 || (far > 7 && !sees(f.x, f.y))) continue
+      const moving = Math.hypot(f.vx, f.vy) > 0.3
+      if (!moving && !near) continue
+      const z = g.space.stand(f.layer, f.x, f.y, f.z),
+        w = g.space.water(f.layer, f.x, f.y),
+        wet = w !== dry && w > z + 0.05,
+        wide = near ? 0.9 : 0.4,
+        p = { layer: f.layer, z: wet ? w : z }
+      const spot = () => ({ ...p, x: f.x + this.spread(wide), y: f.y + this.spread(wide) })
+      if (wet)
+        for (let n = this.due(`${f.id}w`, near ? 26 : 9, dt); n > 0; n--)
+          this.splash(spot(), 3, true)
+      else {
+        for (let n = this.due(`${f.id}c`, near ? 90 : 46, dt); n > 0; n--)
+          this.add('dot', spot(), {
+            vx: this.spread(0.7),
+            vy: this.spread(0.7),
+            vz: 1.8 + this.r() * (near ? 3 : 1.6),
+            fall: 9.8,
+            felt: true,
+            life: 0.9,
+            floor: p.z,
+            tint: this.r() < 0.4 ? [0.7, 0.58, 0.44] : [0.3, 0.23, 0.18],
+            alpha: 1,
+          })
+        for (let n = this.due(`${f.id}d`, near ? 24 : 12, dt); n > 0; n--)
+          this.add('dust', spot(), {
+            vz: 0.3 + this.r() * 0.6,
+            drag: 2,
+            life: 0.7 + this.r() * 0.7,
+            tint: dim,
+            alpha: 0.6,
+            felt: true,
+          })
       }
     }
   }
@@ -446,7 +495,7 @@ export class Effects {
     for (const p of this.list) {
       const u = p.t / p.life,
         frames = p.pace ? p.t * p.pace * 10 : u * 7.99
-      if (p.what !== 'rain' && p.what !== 'leaf' && !sees(p.x, p.y)) continue
+      if (p.what !== 'rain' && p.what !== 'leaf' && !p.felt && !sees(p.x, p.y)) continue
       const fade =
         p.what === 'smoke' || p.what === 'dust'
           ? Math.sin(Math.min(1, u * 1.1 + 0.08) * 3.14)

@@ -5,6 +5,7 @@ import { most } from './body.ts'
 import { calmed } from './foes/spawn.ts'
 import { call } from './bosses/knight.ts'
 import { topics, wares, type Topic } from './data/talk.ts'
+import { foeOf } from './data/foes.ts'
 import { itemOf } from './data/items.ts'
 import { regionAt } from './map.ts'
 import type { Game } from './game.ts'
@@ -21,6 +22,7 @@ import {
   nightOf,
   stageOf,
   type ClassId,
+  type Foe,
   type FolkId,
   type Stack,
 } from './state.ts'
@@ -29,10 +31,14 @@ import {
 export const stakeOrder = ['field', 'marsh', 'mine', 'fortress'] as const
 export type StakeId = (typeof stakeOrder)[number]
 export const strokes = 5
+// 一打ごとの衝撃が届く遠さ。
+export const jolt = 7
+const light = (kind: Foe['kind']) => ['human', 'small'].includes(foeOf(kind).size)
 export const driven = (g: Game, id: string) => g.state.stakes.includes(id)
 export function stakeOffers(g: Game, p: Post, out: Offer[]) {
   const id = String(p.data?.['id'])
-  if (driven(g, id)) return
+  // 戸口の外からは振るえない。
+  if (driven(g, id) || g.site.room(g.state.hero) !== g.site.room(p)) return
   const n = g.flag(`stroke/${id}`),
     need = textOf(p, 'if'),
     why = need && !g.space.on(need) ? (textOf(p, 'deny') ?? '近づけない') : undefined
@@ -58,6 +64,10 @@ export function stakeUse(g: Game, act: string, target: string, _data?: string) {
   // 地の底まで響き、辺りの者を呼び寄せる。
   g.sound('stake', p, 72, { by: 'hero', vary: n / strokes })
   g.news.push({ kind: 'shake', force: 0.5 + n * 0.1, long: 22 })
+  // 地面を伝う衝撃で、足元の死者はよろめく。続けて打つか、離れるかを選ぶ間になる。
+  for (const f of g.active)
+    if (f.dead === undefined && f.layer === p.layer && dist(f, p) < jolt && light(f.kind))
+      f.stagger = Math.max(f.stagger, 50)
   if (n >= strokes) drivenDown(g, id)
   return true
 }

@@ -419,7 +419,7 @@ function bump(g: Game, h: Hero) {
 }
 // 足のつかない水に落ちた時は浮き、息の続く間に岸か桟橋へ這い上がる。自分からは入れない。
 // 歩いている時に踏み越えない高さ。これより低い段からは、歩いて下りられる。
-const brink = 2.3
+const brink = 0.9
 const swim = { float: 1.3, from: 1.2, reach: 0.55, pace: 1.6, cost: 5.5 } as const
 // 戸口や通路の角に少し掛かって止まった時は、空いている側へ寄せて通す。
 function round(g: Game, h: Hero, old: { x: number; y: number }, tall: number, span: number) {

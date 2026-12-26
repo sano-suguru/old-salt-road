@@ -110,12 +110,12 @@ export class Parade {
           x: l.x,
           y: l.y,
           z: z + 1.9,
-          power: 1.25 - 0.08 * flash * Math.sin(seconds * 11) * Math.sin(seconds * 7.3),
+          power: 0.55 - 0.05 * flash * Math.sin(seconds * 11) * Math.sin(seconds * 7.3),
         })
       }
     })
     const side = where(-4.4, 1)
-    lamps.push({ ...base, x: side.x, y: side.y, z: at.z + 1.4, power: 0.7 })
+    lamps.push({ ...base, x: side.x, y: side.y, z: at.z + 1.4, power: 0.4 })
     const eye = where(0, 0.6)
     this.sight.illuminate(space, lamps, { ...at, ...eye })
     this.sight.look(
@@ -144,7 +144,7 @@ export class Parade {
       air: this.air,
       beat,
       gore: 1,
-      mood: [bright * 1.12, 1, 0, 0],
+      mood: [bright * 0.92, 1, 0, 0],
       pulse: [0.4, 0, 1, seconds],
       seconds,
     }

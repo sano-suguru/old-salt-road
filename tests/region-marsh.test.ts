@@ -216,6 +216,17 @@ describe('沈んだ村', () => {
   })
 })
 describe('深い水', () => {
+  test('楔は戸口の外からは打てない', () => {
+    const g = marsh({ x: 756.4, y: 547.6, z: 0.6 })
+    empty(g)
+    expect(offers(g).some((o) => o.act === 'drive')).toBe(true)
+    for (let x = 750; x < 764; x += 0.5)
+      for (let y = 541; y < 554; y += 0.5) {
+        Object.assign(g.state.hero, { x, y, z: g.space.stand(0, x, y, 1.6) })
+        if (offers(g).some((o) => o.act === 'drive'))
+          expect(g.site.room(g.state.hero)?.name).toBe('身廊')
+      }
+  })
   test('屋根の橋の角へ斜めに進んでも引っかからず、縁に沿って塔の方へ進む', () => {
     const g = marsh({ x: 762.35, y: 562, z: 7.73 }),
       { hero } = g.state

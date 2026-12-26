@@ -226,13 +226,18 @@ function draw(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
     out.put(gut('spoil'), frame(x, y, s.z, i, 0, 0, size), dress)
   }
   if (deep > 0.9 && k.depth[0] > 0.9 && live) {
-    // 潜って進む間は、頭の上の土だけが動く。
-    const quake = 0.03 * Math.sin(m.time * 23) * m.go
-    out.put(
-      gut('spoil'),
-      frame(s.x, s.y, s.z - 0.06 + quake, m.phase * 0.1, 0, 0, 0.7 * size),
-      dress,
-    )
+    // 潜って進む間は、土の盛り上がりが筋になって動く。突き上げる前は、頭の上が大きく膨らむ。
+    const near = clamp((s.form?.['wait'] ?? 0) / 26)
+    for (let i = 0; i < 6; i++) {
+      const p = back(k.path, i * 0.62 * size),
+        quake = 0.05 * Math.sin(m.time * 23 + i * 2) * Math.max(m.go, near)
+      const big = (i ? 0.95 - i * 0.12 : 1 + near * 0.55) * size
+      out.put(
+        gut('spoil'),
+        frame(p.x, p.y, s.z - 0.03 - i * 0.02 + quake, i * 1.9 + m.seed, 0, 0, big),
+        dress,
+      )
+    }
   } else if (sink > 0.05 && sink < 2.3) {
     out.put(gut('spoil'), frame(head[9]!, head[10]!, s.z, 1, 0, 0, size * clamp(sink * 2)), dress)
   }

@@ -213,6 +213,14 @@ describe('旗持ちを倒さずに楔を打つ', () => {
     // 音に気づいた者が、近づいてきている。
     expect(g.active.some((f) => alive(f) && f.kind === 'armored' && f.mind !== 'work')).toBe(true)
   })
+  it('一打ごとの衝撃で、足元の死者がよろめく', () => {
+    const g = field(583, 802.6),
+      near = put(g, 'walker', 2, 0),
+      far = put(g, 'walker', 12, 0)
+    use(g, 'drive', 'stake/field/hill')
+    expect(near.stagger).toBeGreaterThan(30)
+    expect(far.stagger).toBe(0)
+  })
   it('楔を打つ音で、紛れていた死者が丘へ集まる', () => {
     const g = field(583, 802.6)
     const far = put(g, 'walker', -20, -40, {

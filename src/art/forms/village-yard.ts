@@ -68,6 +68,16 @@ export const walkway = (o: Walk): Form =>
     },
   )
 
+// 低い床の下へは潜れない。
+const slab = (f: { x: number; y: number; w: number; d: number }) => ({
+  x: f.x,
+  y: f.y,
+  w: f.w,
+  d: f.d,
+  z0: 0.2,
+  z1: 0.5,
+  look: false,
+})
 // 桟橋。水の上へ x の向きに 6 m 延び、歩ける面は z=0.5。続きは x=±3 で突き合わせる。
 const jetty = (
   seed: number,
@@ -98,7 +108,12 @@ export const jettyA: Part = {
     [[2, -1.12, -1.7], [2, -1.08, 0.86], 0.105],
     [[2, 1.1, -1.7], [2, 1.1, 0.34], 0.1],
   ]),
-  solids: [post(0.04, 1.1, 1.1), post(2, -1.1, 0.85), post(-2, -1.1, 0.75)],
+  solids: [
+    slab({ x: 0, y: 0, w: 6, d: 2 }),
+    post(0.04, 1.1, 1.1),
+    post(2, -1.1, 0.85),
+    post(-2, -1.1, 0.75),
+  ],
 }
 export const jettyB: Part = {
   ...jetty(
@@ -124,7 +139,14 @@ export const jettyB: Part = {
     { x: -0.315, y: -0.36, w: 1.07, d: 1.28, z: 0.5, stuff: 'wood' },
     { x: 1.61, y: 0, w: 2.78, d: 2, z: 0.5, stuff: 'wood' },
   ],
-  solids: [post(-1.98, 1.1, 0.95), post(-0.02, -1.1, 0.74), post(2.08, 1.1, 1.05)],
+  solids: [
+    slab({ x: -1.925, y: 0, w: 2.15, d: 2 }),
+    slab({ x: -0.315, y: -0.36, w: 1.07, d: 1.28 }),
+    slab({ x: 1.61, y: 0, w: 2.78, d: 2 }),
+    post(-1.98, 1.1, 0.95),
+    post(-0.02, -1.1, 0.74),
+    post(2.08, 1.1, 1.05),
+  ],
 }
 // 桟橋の先端。-x の端を jetty の端へつなぐ。舫い杭と、水へ下りる梯子がある。
 export const jettyEnd: Part = {
@@ -180,6 +202,7 @@ export const jettyEnd: Part = {
   growth: { moss: 0.4, seed: 14 },
   floors: [{ x: -0.02, y: 0, w: 3.36, d: 3.3, z: 0.5, stuff: 'wood' }],
   solids: [
+    slab({ x: -0.02, y: 0, w: 3.36, d: 3.3 }),
     post(-1.41, -1.7, 0.95),
     post(-1.37, 1.7, 0.7),
     post(1.65, -1.7, 1.25, 0.26),
