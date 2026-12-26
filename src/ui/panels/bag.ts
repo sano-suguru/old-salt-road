@@ -132,16 +132,20 @@ export function bagPanel(
         )
       const how = d.medicine
       if (how === 'bandage' || how === 'splint' || how === 'salve') {
+        let fits = 0
         h.wounds.forEach((w, n) => {
           const fit =
             how === 'splint'
               ? w.kind === 'break' && !w.dressed
               : w.kind !== 'break' && (how === 'salve' ? w.rot > 0.05 : !w.dressed)
-          if (fit)
-            act.append(
-              button(`${woundWord(w).title}に使う`, go({ do: 'treat', index, wound: n }, true)),
-            )
+          if (!fit) return
+          fits++
+          act.append(
+            button(`${woundWord(w).title}に使う`, go({ do: 'treat', index, wound: n }, true)),
+          )
         })
+        // ボタンが出ない理由が分かるように、使い時を書く。
+        if (!fits) act.append(el('p', 'dim', idle[how]))
       }
       if (how === 'herb') act.append(button('噛む', go({ do: 'consume', index }, true)))
       if (s.id === 'bloodVial' || s.id === 'tonic')
@@ -197,6 +201,11 @@ export function bagPanel(
     about,
   )
   return root
+}
+const idle = {
+  bandage: '今は、巻いていない傷がない',
+  splint: '今は、折れた所がない',
+  salve: '今は、膿んだ傷がない',
 }
 function notesView(g: Game, view: BagView, redraw: () => void) {
   const ids = g.state.notes.filter((id) => notes[id])

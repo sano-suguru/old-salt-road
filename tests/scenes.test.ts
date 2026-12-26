@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { scenes, type Scene } from '../src/sim/events.ts'
 import type { Game } from '../src/sim/game.ts'
+import { along } from '../src/world/lay/wayside.ts'
 import { calm, reload, run, village } from './sim-arena.ts'
 
 const stand = (g: Game, s: Scene, x: number, y: number) => {
@@ -29,6 +30,47 @@ describe('一度だけの出来事', () => {
       }
       expect(tried, s.id).toBeGreaterThan(0)
     }
+  })
+  it('長い道の出来事は、どちらから来ても、敵が立てる所に現れて動き出す', () => {
+    const spots = [
+      ['files', 'village-field', 0.13],
+      ['wet', 'field-marsh', 0.6],
+      ['chase', 'village-city', 0.5],
+      ['howls', 'mine-forest', 0.34],
+      ['pilgrims', 'mine-flower', 0.36],
+    ] as const
+    const stuck: string[] = []
+    for (const [id, road, u] of spots)
+      for (const way of [-1, 1]) {
+        const g = village(),
+          s = scenes.get(`road/${id}`)!,
+          v = along(road, u),
+          far = (s.r - 0.5) * way
+        stand(g, s, v.x + Math.cos(v.turn) * far, v.y + Math.sin(v.turn) * far)
+        run(g, 1)
+        const had = new Set(g.state.foes.map((f) => f.id)),
+          from = new Map<string, { x: number; y: number; far: number }>()
+        g.state.flags[`scene/road/${id}`] = 0
+        run(g, 20 * 30, () => {
+          for (const f of g.state.foes) {
+            const o = from.get(f.id)
+            if (o) o.far = Math.max(o.far, Math.hypot(f.x - o.x, f.y - o.y))
+            else if (!had.has(f.id) && !f.seat) {
+              from.set(f.id, { x: f.x, y: f.y, far: 0 })
+              if (!g.space.free(0, f.x, f.y, f.z, 0.2)) stuck.push(`${id} ${f.kind} 立てない`)
+            }
+          }
+          g.state.hero.hp = 100
+          return {}
+        })
+        if (!from.size) stuck.push(`${id} 現れない`)
+        for (const f of g.state.foes) {
+          const o = from.get(f.id)
+          if (o && f.kind !== 'kelpie' && o.far < 2)
+            stuck.push(`${id} ${f.kind} 動かない (${f.x.toFixed(0)}, ${f.y.toFixed(0)})`)
+        }
+      }
+    expect(stuck).toEqual([])
   })
   it('どの出来事も、終わった後はロードしても同じ場所で繰り返さない', () => {
     expect(all.length).toBeGreaterThan(20)
