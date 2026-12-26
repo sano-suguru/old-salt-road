@@ -11,6 +11,7 @@ import {
   type Solid,
 } from './part.ts'
 import { box, course, masonry, put, stuff } from './shapes.ts'
+import { tone } from './tones.ts'
 
 // 開口。side は 0が正面（+y）、1が左（-x）、2が裏（-y）、3が右（+x）。u は壁の中央からの位置。
 // open は戸や窓を後から取り付けて出入りできる穴。ほかは作り付けで動かない。
@@ -478,6 +479,8 @@ export function house(h: House) {
         ground ? 0.08 : 0.1,
       )
       if (d > 0.3) continue
+      // 階段の口の縁。暗い床で降り口が見分けられるよう、擦れて明るい板を回す。
+      let lip = 1
       if (i && h.flights)
         for (const f of h.flights) {
           if (f.floor !== i - 1) continue
@@ -485,10 +488,12 @@ export function house(h: House) {
             p = (x - f.x) * a + (-y - f.y) * b,
             q = -(x - f.x) * b + (-y - f.y) * a
           const r = f.ladder ? 0.9 : f.run
-          d = Math.max(
-            d,
-            -Math.max(Math.abs(p - r / 2 - 0.1) - r / 2, Math.abs(q) - (f.wide ?? 0.9) / 2),
+          const hole = Math.max(
+            Math.abs(p - r / 2 - 0.1) - r / 2,
+            Math.abs(q) - (f.wide ?? 0.9) / 2,
           )
+          lip = Math.min(lip, hole)
+          d = Math.max(d, -hole)
         }
       for (const w of h.weak ?? [])
         if (w.floor === i)
@@ -501,6 +506,8 @@ export function house(h: House) {
           y,
           0.2 + 0.5 * chance(Math.floor(x / 0.6), Math.floor(y / 0.6), 7),
         )
+      else if (lip < 0.1)
+        put(keep(d), stuff.tint, tone.drift, 0.66 + 0.2 * cloud(x * 3, y * 3, 5), 1)
       else
         put(
           keep(d + (fract(y / 0.28) < 0.14 ? 0.03 : 0)),
@@ -564,7 +571,10 @@ export function house(h: House) {
         n = Math.floor((p / f.run) * steps),
         up = ((n + 1) / steps) * tall
       const tread = Math.max(Math.abs(q) - hw + 0.05, r - up, up - 0.09 - r, -p, p - f.run)
-      put(keep(tread), stuff.plank, q, p, 0.2 + 0.6 * chance(n, 4, seed))
+      // 上の三段は、踏み面の縁を明るくして降り口を示す。
+      if (n >= steps - 3 && r > up - 0.05)
+        put(keep(tread), stuff.tint, tone.drift, 0.42 + 0.12 * (n - steps + 3), 1)
+      else put(keep(tread), stuff.plank, q, p, 0.2 + 0.6 * chance(n, 4, seed))
       const string = Math.max(
         Math.abs(Math.abs(q) - hw + 0.03) - 0.04,
         Math.abs(r - (p / f.run) * tall - 0.02) - 0.17,
