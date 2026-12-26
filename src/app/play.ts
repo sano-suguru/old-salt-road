@@ -19,7 +19,7 @@ import type { Settings } from './settings.ts'
 const most = 3
 export class Play {
   readonly game: Game
-  private scene: Scene
+  readonly scene: Scene
   private hud: Hud
   private controls: Controls
   private sound: Sound
