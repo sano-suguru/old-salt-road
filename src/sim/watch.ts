@@ -29,7 +29,7 @@ export function watching(g: Game, id: FolkId) {
   return w?.id === id && (w.through || hour > 12 || hour < 1)
 }
 const seesTo = 75
-const winds = ['東', '南東', '南', '南西', '西', '北西', '北', '北東'] as const
+export const winds = ['東', '南東', '南', '南西', '西', '北西', '北', '北東'] as const
 export const wind = (a: number) => winds[(Math.round((a / Math.PI) * 4) + 16) % 8]!
 const cries: Record<string, readonly [few: string, many: string]> = {
   jost: ['から来るぞ。戸を閉めろ', 'だ。数えるな、中へ入れ'],

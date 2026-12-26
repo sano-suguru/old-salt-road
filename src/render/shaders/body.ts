@@ -116,7 +116,7 @@ void main(){
  ivec3 cell;vec3 hit,entered;vec4 ink;
  if(!march(cell,hit,entered,ink))discard;
  vec3 world=axes*hit+root;
- if(opening(world,heading())>0.)discard;
+ if(opening(world,heading())>0.&&spare<0.)discard;
  deepen(world);
  vec4 bake=texelFetch(normals,from+cell,0);
  vec3 face=-entered*sign(ray);

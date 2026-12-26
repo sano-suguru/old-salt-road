@@ -59,14 +59,20 @@ float cross_(vec3 plane,vec3 p,vec3 v){
  if(abs(d)<1e-3)return e>=0.?-1e6:1e6;
  return e/d;
 }
+// 切り始める距離。部屋の中身ではなく上の空だけを隠す、手前の家を残すのに使う。
+float spare;
 float opening(vec3 p,vec3 v){
+ spare=-1e6;
  if(cutting==0||stage>0)return -1e6;
  float low=(p.z-levels.x)/.573576;
  if(cutting==2)return min(cross_(nearA,p,v),low);
- float room=max(max(cross_(nearA,p,v),cross_(nearB,p,v)),(p.z-levels.y)/.573576);
+ float roof=(p.z-levels.y)/.573576;
+ float room=max(max(cross_(nearA,p,v),cross_(nearB,p,v)),roof);
  float last=min(low,min(cross_(farA,p,v),cross_(farB,p,v)));
  // 家の外にあって家を隠さない物は、切らずに残す。
- if(max(cross_(faceA,p,v),cross_(faceB,p,v))>last)return -1e6;
+ float face=max(cross_(faceA,p,v),cross_(faceB,p,v));
+ if(face>last)return -1e6;
+ if(roof>last)spare=face-.7;
  return min(room,last);
 }
 `

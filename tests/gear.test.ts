@@ -5,6 +5,7 @@ import { allItems, isItem, itemOf } from '../src/sim/data/items.ts'
 import { recipes } from '../src/sim/data/recipes.ts'
 import type { Game } from '../src/sim/game.ts'
 import { mendWith } from '../src/sim/gear.ts'
+import { harmHero } from '../src/sim/hurt.ts'
 import type { Command } from '../src/sim/input.ts'
 import { apply } from '../src/sim/step.ts'
 import type { Stack } from '../src/sim/state.ts'
@@ -194,6 +195,30 @@ describe('製作と修理', () => {
     run(g, 400, {}, () => !hero.task)
     expect(hero.right!.wear).toBeGreaterThan(0.4)
     expect(hero.bag).toEqual([])
+  })
+  it.each([
+    ['left', 'shield'],
+    ['body', 'mail'],
+  ] as const)('傷んだ%s（%s）も、手入れで直り、受ける傷が減る', (slot, id) => {
+    const g = arena(),
+      { hero } = g.state,
+      worn = { id, n: 1, wear: 0.1 }
+    if (slot === 'left') hero.left = worn
+    else hero.wear = { body: worn }
+    const harm = () => {
+      Object.assign(hero, { hp: 100, breath: 100, guard: slot === 'left', facing: 0, wounds: [] })
+      harmHero(g, { harm: 40, how: 'slash', by: 'walker', from: Math.PI })
+      return 100 - hero.hp
+    }
+    const bare = harm()
+    worn.wear = 0.1
+    Object.assign(hero, { guard: false, wounds: [], hp: 100, stagger: 0 })
+    carry(g, ...mendWith(worn).map(([need, n]) => stackOf(need, n)))
+    order(g, { do: 'fix', slot })
+    run(g, 600, {}, () => !hero.task)
+    expect(worn.wear).toBeGreaterThan(0.4)
+    expect(hero.bag).toEqual([])
+    if (slot === 'body') expect(harm()).toBeLessThan(bare * 0.9)
   })
   it('手入れを途中でやめると、材料は残る', () => {
     const g = arena(),

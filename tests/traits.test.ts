@@ -16,6 +16,24 @@ const hale = (g: Game) => {
 const alive = (g: Game, kind: string) =>
   g.active.filter((f) => f.kind === kind && f.dead === undefined)
 
+const stone = (x: number, block = false) => {
+  const g = arena({
+      time: night,
+      lay: (s) => {
+        if (block) s.wall(wall(1.2, 0, 0.2, 3))
+      },
+    }),
+    f = put(g, 'basilisk', x, 0, { ...hunting(g), facing: Math.PI })
+  start(
+    g,
+    f,
+    foeOf('basilisk').blows.find((b) => b.name === 'breath')!,
+  )
+  f.act!.aim = Math.PI
+  run(g, 60, { crouch: true }, () => !f.act)
+  return g.state.hero.stone
+}
+
 describe('追ってくる敵', () => {
   // 飛ぶ者、地面を潜る者、決まった筋で走る者は、別の動きで向き直る。
   const kinds = keysOf(foes).filter(
@@ -110,23 +128,6 @@ describe('敵の特性', () => {
     expect(g.state.hero.hp).toBe(100)
   })
   it('バジリスクの息は前にいる者を石にしていき、背後と壁の裏には届かない', () => {
-    const stone = (x: number, block = false) => {
-      const g = arena({
-          time: night,
-          lay: (s) => {
-            if (block) s.wall(wall(1.2, 0, 0.2, 3))
-          },
-        }),
-        f = put(g, 'basilisk', x, 0, { ...hunting(g), facing: Math.PI })
-      start(
-        g,
-        f,
-        foeOf('basilisk').blows.find((b) => b.name === 'breath')!,
-      )
-      f.act!.aim = Math.PI
-      run(g, 60, { crouch: true }, () => !f.act)
-      return g.state.hero.stone
-    }
     expect(stone(2.6)).toBeGreaterThan(0.1)
     expect(stone(2.6, true)).toBe(0)
   })

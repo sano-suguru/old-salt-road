@@ -17,7 +17,7 @@ import { hourOf, rate, stageOf, type Built, type Foe } from '../sim/state.ts'
 import type { Cue, Hearing } from '../sound/cue.ts'
 import { places } from '../world/chart.ts'
 import { dry } from '../world/land.ts'
-import { landing, namesIn, type Item, type Pos } from '../world/site.ts'
+import { landing, namesIn, type Chamber, type Item, type Pos, type Site } from '../world/site.ts'
 import { Eye, leanOf } from './camera.ts'
 import { Carver } from './carver.ts'
 import { Effects } from './effects.ts'
@@ -75,6 +75,7 @@ export class Scene {
   private swarm = 0
   private flick = new Map<string, number>()
   private gone = 0
+  private inside: Chamber | undefined
   private flags = ''
   // 置いた物の有無を決める旗の名。
   private named = new Set<string>()
@@ -107,6 +108,7 @@ export class Scene {
     this.tick(g)
     this.watch.reset()
     this.swarm = 0
+    this.inside = undefined
     this.eye.jump(g.state.hero)
   }
   private switches(g: Game) {
@@ -216,6 +218,15 @@ export class Scene {
     const now = this.now.get(id) ?? { ...p, aloft: 0 }
     return between(this.was.get(id), now, k)
   }
+  // 部屋の境の敷居では、前の部屋を見せ続ける。立ち止まった時に、外観と屋内が入れ替わらないようにする。
+  private chamber(site: Site, eye: Pos) {
+    let room = site.room(eye)
+    if (!room && this.inside) {
+      const beside = site.room(eye, 0.45)
+      if (beside?.house === this.inside.house) room = beside
+    }
+    return (this.inside = room)
+  }
   private eyeOf(g: Game, h: Was): Pos & { facing: number; crouch: boolean } {
     const { task, crouch } = g.state.hero
     if (task?.act === 'peeking') {
@@ -261,7 +272,7 @@ export class Scene {
       state.ending === 'stop'
         ? -0.5
         : Math.min(1, heartbeat(seconds) * (0.45 + 0.55 * o.flash) + thump)
-    const room = site.room({ ...eye, z: eye.z + 0.2 }),
+    const room = this.chamber(site, { ...eye, z: eye.z + 0.2 }),
       cut = room && cutaway(room, this.eye.angle, eye.z),
       indoors = !!room,
       under = eye.layer > 0

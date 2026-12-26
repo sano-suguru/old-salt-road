@@ -4,7 +4,7 @@ import type { Game } from '../src/sim/game.ts'
 import { offers } from '../src/sim/offers.ts'
 import { rate } from '../src/sim/state.ts'
 import { props } from '../src/world/regions/mine/deep.ts'
-import { carry, reload, run, use, village } from './sim-arena.ts'
+import { carry, forked, reload, run, use, village } from './sim-arena.ts'
 import { unreached } from './world-walk.ts'
 import { strokes } from '../src/world/lay/outside.ts'
 
@@ -119,6 +119,17 @@ test('暗い坑道で走れば、巨人に見つかる', () => {
     () => f.mind === 'chase',
   )
   expect(f.mind).toBe('chase')
+}, 60000)
+
+test('追われている途中で保存しても、続きが変わらない', () => {
+  const g = mine('mine-deep', 1040, 517)
+  const f = marz(g)!
+  Object.assign(f, { x: 1050, y: 511.6, z: g.space.ground(f.layer, 1050, 511.6) })
+  stone(g, 1042, 516)
+  const flee = (t: number) => (heal(g), { mx: Math.floor(t / 20) % 2 ? 1 : -1, run: true })
+  run(g, 8 * rate, flee, () => f.mind === 'chase')
+  const [again, whole] = forked(g, 5 * rate, (h) => ((h.hp = 100), { mx: -1, run: true }))
+  expect(again).toEqual(whole)
 }, 60000)
 
 const cross = (crouch: boolean) => {

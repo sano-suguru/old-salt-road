@@ -13,26 +13,27 @@ const hale = (g: Game) => {
 const guest = (g: Game, x: number, o: Partial<Foe> = {}) =>
   put(g, 'blackKnight', x, 0, { ...o, form: { phase: 1, drain: 0, ...o.form } })
 
+const count = (hp: number) => {
+  const g = arena(),
+    f = guest(g, 3, hunting(g))
+  let guard = 0,
+    blows = 0,
+    old = ''
+  run(g, 30 * rate, () => {
+    hale(g)
+    Object.assign(g.state.hero, { x: 200, y: 900 })
+    f.hp = hp
+    if (f.guard) guard++
+    const now = f.act?.name ?? ''
+    if (now && now !== old) blows++
+    old = now
+    return {}
+  })
+  return { guard, blows, phase: f.form['phase'] }
+}
+
 describe('黒騎士', () => {
   it('始めは盾で受けながら回り込み、傷つくと受けずに走って打ち続ける', () => {
-    const count = (hp: number) => {
-      const g = arena(),
-        f = guest(g, 3, hunting(g))
-      let guard = 0,
-        blows = 0,
-        old = ''
-      run(g, 30 * rate, () => {
-        hale(g)
-        Object.assign(g.state.hero, { x: 200, y: 900 })
-        f.hp = hp
-        if (f.guard) guard++
-        const now = f.act ? `${f.act.name}` : ''
-        if (now && now !== old) blows++
-        old = now
-        return {}
-      })
-      return { guard, blows, phase: f.form['phase'] }
-    }
     const { hp } = foeOf('blackKnight')
     const first = count(hp),
       last = count(hp * 0.4)

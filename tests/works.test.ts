@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { places } from '../src/world/chart.ts'
 import { stalk } from '../src/sim/bosses/knight.ts'
 import { spawn } from '../src/sim/foes/spawn.ts'
-import { plans } from '../src/sim/works.ts'
-import { arena, bagAt, carry, mid, order } from './sim-arena.ts'
+import { harmBuilt, plans } from '../src/sim/works.ts'
+import { arena, bagAt, carry, mid, order, run } from './sim-arena.ts'
 
 describe('建築', () => {
   const site = { do: 'build', kind: 'post', x: mid.x + 1.4, y: mid.y, turn: 0 } as const
@@ -19,6 +19,28 @@ describe('建築', () => {
     expect(g.state.built.map((b) => b.kind)).toEqual(['post'])
     expect(g.state.hero.bag[bagAt(g, 'wood')]!.n).toBe(2)
   })
+  it.each(['roof', 'floor'] as const)(
+    '%sは支えがなければ建たず、柱を失うと、きしんでから落ちて下の者を傷つける',
+    (kind) => {
+      const g = arena()
+      carry(g, 'wood*9', 'plank*9', 'nails*20', 'hammer')
+      const above = { do: 'build', kind, x: mid.x + 1.4, y: mid.y, turn: 0 } as const
+      order(g, above, plans[kind].time + 5)
+      expect(g.state.built).toEqual([])
+      order(g, site, plans.post.time + 5)
+      order(g, above, plans[kind].time + 5)
+      expect(g.state.built.map((b) => b.kind)).toEqual(['post', kind])
+      Object.assign(g.state.hero, { x: mid.x + 1, y: mid.y + 0.4 })
+      run(g, 200)
+      expect(g.state.built).toHaveLength(2)
+      expect(g.state.hero.hp).toBe(100)
+      harmBuilt(g, g.state.built[0]!, 999)
+      const log = run(g, 90)
+      expect(log.cues.some((c) => c.name === 'creak')).toBe(true)
+      expect(g.state.built).toEqual([])
+      expect(g.state.hero.hp).toBeLessThan(90)
+    },
+  )
 })
 
 describe('黒騎士', () => {

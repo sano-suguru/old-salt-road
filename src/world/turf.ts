@@ -237,7 +237,7 @@ function dress(kind: number, i: number, j: number, x: number, y: number, second:
           (fine - 0.5) * 0.2,
         swell + (fine - 0.5) * 0.05,
       )
-      if (chance(i >> 1, j >> 1, 19) < 0.012) set(tone.stone, 0.6, swell + 0.05)
+      if (chance(i >> 1, j >> 1, 19) < 0.004) set(tone.drift, 0.5, swell + 0.04)
       return
     case soil.ash:
       // 温かい灰の中に、白く焼けた所を薄く重ねる。
@@ -350,10 +350,9 @@ function dress(kind: number, i: number, j: number, x: number, y: number, second:
       // 小石は寄り集まる。一様に撒くと、広い土の面が平らな砂粒に見える。
       const c = chance(i >> 1, j >> 1, 19),
         heap = step(0.52, 0.76, cloud(x * 0.5 + 31, y * 0.5, 26))
-      if (c < 0.0008 + 0.018 * heap)
-        set(tone.stone, 0.3 + chance(i >> 1, j >> 1, 20) * 0.16, swell + 0.02)
+      if (c < 0.018 * heap) set(tone.drift, 0.3 + chance(i >> 1, j >> 1, 20) * 0.16, swell + 0.02)
       else blade(i, j, x, y, 0.02, 0.14, 1)
-      leaf(x, y, 0.004 + 0.05 * step(0.6, 0.8, cloud(x * 0.42 + 11, y * 0.42, 70)))
+      leaf(x, y, 0.0015 + 0.05 * step(0.6, 0.8, cloud(x * 0.42 + 11, y * 0.42, 70)))
     }
   }
 }

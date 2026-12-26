@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { spoiled } from '../src/sim/body.ts'
 import { itemOf } from '../src/sim/data/items.ts'
 import type { Game } from '../src/sim/game.ts'
-import { offers } from '../src/sim/offers.ts'
+import { offers, unrest } from '../src/sim/offers.ts'
 import { wound } from '../src/sim/hurt.ts'
 import type { Site } from '../src/world/site.ts'
 import {
@@ -17,6 +17,7 @@ import {
   reload,
   run,
   use,
+  village,
   type Arena,
 } from './sim-arena.ts'
 
@@ -215,5 +216,35 @@ describe('畑', () => {
     plot(g).grown = 1
     use(g, 'reap', bedId(g))
     expect(offers(g).some((o) => o.act === 'reap')).toBe(false)
+  })
+})
+
+const house = () => {
+  const g = village(),
+    room = g.site.houses.flatMap((h) => h.rooms).find((r) => r.w > 3 && r.d > 3 && r.z > 0)!
+  calm(g)
+  g.state.foes = []
+  Object.assign(g.state.hero, { layer: 0, x: room.cx, y: room.cy, z: room.z, tired: 80 })
+  return { g, room }
+}
+describe('休むのを妨げる者', () => {
+  it('壁の外で気づいていない死者は、眠りを妨げない', () => {
+    const { g, room } = house()
+    const f = put(g, 'walker', 0, 0)
+    const out = Math.max(room.house.item.size * 5, 5.5)
+    Object.assign(f, { x: room.cx + out, y: room.cy, z: room.z, mind: 'idle', aware: 0 })
+    expect(g.site.room({ ...f, z: f.z + 0.2 })?.house).not.toBe(room.house)
+    expect(unrest(g)).toBeUndefined()
+  })
+  it('同じ家の中にいる者と、追ってくる者は、方角を添えて知らせる', () => {
+    const { g, room } = house()
+    const f = put(g, 'walker', 0, 0)
+    Object.assign(f, { x: room.cx + 1, y: room.cy, z: room.z, mind: 'idle' })
+    expect(unrest(g)).toBe('家の中の東側に、何かいる')
+    Object.assign(f, { x: room.cx, y: room.cy - 20, mind: 'chase' })
+    expect(unrest(g)).toMatch(/^北で、何かがこちらを探している/)
+    order(g, { do: 'sleep', hours: 6 })
+    run(g, 1)
+    expect(asleep(g)).toBe(false)
   })
 })

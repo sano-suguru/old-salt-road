@@ -1,6 +1,6 @@
 import { summit } from './climb.ts'
 import { isTexts, oneOf } from '../core/keys.ts'
-import { dist, toward, wrap } from '../core/math.ts'
+import { dist, least, toward, wrap } from '../core/math.ts'
 import { dry } from '../world/land.ts'
 import type { CueName } from '../sound/cue.ts'
 import { textOf, type Door, type Passage, type Pos, type Post } from '../world/site.ts'
@@ -28,6 +28,7 @@ import { burns } from './lamps.ts'
 import { crops, folkIds, isNight, type ClassId, type Foe, type Hero } from './state.ts'
 import { storeOf } from './stores.ts'
 import { stakeOffers, stakeUse } from './story.ts'
+import { winds } from './watch.ts'
 import { worksOffers, worksUse } from './works.ts'
 
 // 手の届く所でできる行動の一覧と、その実行。できない時は理由を付ける。
@@ -528,7 +529,7 @@ function postOffers(g: Game, p: Post, out: Offer[]) {
       add('rest', '眠る', {
         rank: 1,
         ...(danger(g)
-          ? { why: '近くに何かいる' }
+          ? { why: unrest(g)! }
           : h.tired < 12 && h.hp > 90
             ? { why: 'まだ眠くない' }
             : {}),
@@ -640,16 +641,38 @@ export const chased = (g: Game) =>
       f.target === 'hero' &&
       dist(f, g.state.hero) < 24,
   )
-export const danger = (g: Game) =>
-  g.active.some(
-    (f) =>
-      f.dead === undefined &&
-      !['dog', 'hen', 'hare', 'crow', 'rat'].includes(f.kind) &&
-      !f.form['stone'] &&
-      f.mind !== 'work' &&
-      dist(f, g.state.hero) < (f.mind === 'chase' ? 26 : 8) &&
-      Math.abs(f.z - g.state.hero.z) < 6,
+// 休むのを妨げる者。追ってくる者と、気づいていなくても壁を隔てずに近くにいる者を数える。
+const menace = (g: Game): Foe | undefined => {
+  const h = g.state.hero,
+    here = g.site.room({ ...h, z: h.z + 0.2 })?.house
+  return least(
+    g.active.filter(
+      (f) =>
+        f.dead === undefined &&
+        !['dog', 'hen', 'hare', 'crow', 'rat'].includes(f.kind) &&
+        !f.form['stone'] &&
+        f.mind !== 'work' &&
+        Math.abs(f.z - h.z) < 6 &&
+        (f.mind === 'chase'
+          ? dist(f, h) < 26
+          : dist(f, h) < 8 && (!here || g.site.room({ ...f, z: f.z + 0.2 })?.house === here)),
+    ),
+    (f) => dist(f, h),
   )
+}
+export const danger = (g: Game) => !!menace(g)
+// 眠れない理由と、どちらに何がいるか。
+export function unrest(g: Game) {
+  const f = menace(g),
+    h = g.state.hero
+  if (!f) return undefined
+  const where = winds[(Math.round((toward(h, f) / Math.PI) * 4) + 8) % 8]!
+  if (f.mind === 'chase')
+    return `${where}で、何かがこちらを探している。倒すか、静かにして去るのを待つ`
+  return g.site.room({ ...h, z: h.z + 0.2 })
+    ? `家の中の${where}側に、何かいる`
+    : `${where}に、何かいる`
+}
 
 // 実行する。時間のかかる物は、終わった時にもう一度ここへ来る。
 export function perform(g: Game, act: string, target: string, data?: string): void {

@@ -800,6 +800,9 @@ button.off .icon {
 .chart header {
   align-self: stretch;
 }
+.chart header .hour {
+  color: var(--dim, #a89c84);
+}
 .panel.outlook {
   width: min(94vw, calc(80vh * 1.6), calc(1152 * var(--px)));
 }

@@ -36,6 +36,21 @@ export const lanes = {
   east: line([998, 384], [1000.4, 396], [1000, 406]),
   west2: line([936, 377], [935.4, 390], [935, 399], [931.6, 411]),
 } as const
+// 神の血を流す細い溝。西の路地から市場を抜けて処刑場へ、枝の一本は運河へ落ちる。
+const drains = [
+  line(
+    [914, 352],
+    [916.2, 364],
+    [921, 372],
+    [931.4, 375.2],
+    [946, 375.8],
+    [958, 373.4],
+    [971, 371.4],
+    [980, 372],
+  ),
+  line([934.2, 375.4], [936.6, 383], [936.2, 391.4]),
+  line([924, 336], [938, 337.8], [954, 337.2], [971, 337.6]),
+]
 export const land: Op[] = [
   ground.shelf(970, 362, 124, 104, floor, 9),
   ground.shelf(1010, 398, 44, 30, floor, 9),
@@ -56,14 +71,16 @@ export const land: Op[] = [
     ] as const
   ).map(([x, y]) => ground.shelf(x, y, 11, 11, floor, 5)),
   ground.patch(959, 372, 16, 'cobble', 2, 3, 0.8),
+  ground.patch(913, 364, 7, 'cobble', 1.8, 2.4),
   ground.patch(1012, 367, 13, 'cobble', 1.8, 3),
   ground.field(991, 356.4, 32, 11, 'cobble', 2.2, 0, 1.4),
   ...[lanes.west, lanes.under, lanes.north, lanes.south].map((p) =>
-    ground.strip(p, 3.2, 'cobble', 1.5, 1.2),
+    ground.strip(p, 4.2, 'cobble', 1.8, 1.2),
   ),
   ...[lanes.gap, lanes.bridge, lanes.east, lanes.west2].map((p) =>
     ground.strip(p, 2.6, 'cobble', 1.4, 1.2),
   ),
+  ...drains.map((p) => ground.strip(p, 0.42, 'gore', 7, 0.16)),
   // 両岸の石畳。
   ground.strip(canal, 12.5, 'cobble', 1.2, 1),
   ground.ditch(canal, 4.4, 1.9, 0.5, water, '運河'),

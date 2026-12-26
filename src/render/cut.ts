@@ -60,8 +60,10 @@ export function severed(
       e = k - x * p.x - y * p.y
     return Math.abs(d) < 1e-3 ? (e >= 0 ? -1e6 : 1e6) : e / d
   }
-  const room = Math.max(cross(nearA), cross(nearB), (p.z - ceil) / sinB)
-  const last = Math.min((p.z - low) / sinB, cross(farA), cross(farB))
-  return Math.min(room, last) > 0 && Math.max(cross(faceA), cross(faceB)) < last
+  const roof = (p.z - ceil) / sinB,
+    room = Math.max(cross(nearA), cross(nearB), roof),
+    last = Math.min((p.z - low) / sinB, cross(farA), cross(farB)),
+    face = Math.max(cross(faceA), cross(faceB))
+  return Math.min(room, last) > 0 && face < last && (roof <= last || face - 0.7 < 0)
 }
 type Spot3 = { x: number; y: number; z: number }

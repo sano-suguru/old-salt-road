@@ -9,6 +9,7 @@ import {
   newState,
   nightOf,
   type ClassId,
+  type Hero,
   type Foe,
   type Stack,
   type State,
@@ -183,6 +184,18 @@ export function reload(g: Game): Game {
   const next = new Game(check(JSON.parse(JSON.stringify(g.state))), g.site)
   begin(next, false)
   return next
+}
+// ここで保存して読み込んだ世界と、そのまま続けた世界を、同じ入力で進めて並べる。
+export function forked(g: Game, n: number, hand: (h: Hero) => Partial<Input> = () => ({})) {
+  const kept = copy(g.state)
+  const after = (v: Game) => {
+    run(v, n, () => hand(v.state.hero))
+    const { x, y, hp, wounds } = v.state.hero
+    return { hero: { x, y, hp, wounds }, foes: v.state.foes, flags: v.state.flags }
+  }
+  // 配置の開け閉めは二つの世界で共有しているので、片方を終えてから読み込む。
+  const whole = after(g)
+  return [after(reload(new Game(kept, g.site))), whole]
 }
 export const copy = (s: State): State => structuredClone(s)
 

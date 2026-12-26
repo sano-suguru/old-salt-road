@@ -25,6 +25,9 @@ const door = (open: boolean): Arena => ({
   },
 })
 
+const block = (o: Parameters<typeof wall>[4]) => (s: Parameters<NonNullable<Arena['lay']>>[0]) =>
+  s.wall(wall(2.5, 0, 0.3, 2, o))
+
 describe('敵の姿', () => {
   it('前にいれば見え、真横と背後では見えない。触れるほど近ければ背後でも見える', () => {
     expect(facing({}, 5)).toBe(true)
@@ -34,9 +37,6 @@ describe('敵の姿', () => {
     expect(facing({}, -1.1)).toBe(true)
   })
   it('壁と背の高い家具の向こうは見えず、腰までの台の向こうは見える', () => {
-    const block =
-      (o: Parameters<typeof wall>[4]) => (s: Parameters<NonNullable<Arena['lay']>>[0]) =>
-        s.wall(wall(2.5, 0, 0.3, 2, o))
     expect(facing({ lay: block({}) }, 5)).toBe(false)
     expect(facing({ lay: block({ z1: 2.1, stuff: 'wood' }) }, 5)).toBe(false)
     expect(facing({ lay: block({ z1: 0.9, look: false, stuff: 'wood' }) }, 5)).toBe(true)

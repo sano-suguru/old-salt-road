@@ -1,12 +1,17 @@
 import { chance, cloud } from '../../art/grain.ts'
 import { TAU } from '../../core/math.ts'
-import { size } from '../chart.ts'
+import { roads, size } from '../chart.ts'
+import { curved } from '../land.ts'
 import { roadside, vacant } from '../lay/outside.ts'
 import type { Pos, Seat, Site } from '../site.ts'
 
 // 道を外れた野原にも、近づいて確かめたくなる跡を散らす。暮らしの跡には、同じ仕事を続ける死者がいる。
 const step = 31
 const hash = (k: number) => chance(Math.floor(k * 1024), 7, 97)
+// 渡し場から村へ初めて歩く間は、道のそばの死者を減らし、戦い方を覚える前に囲まれないようにする。
+const opening = curved(roads.find((r) => r.id === 'ferry-village')!.path, 6)
+const first = (p: { x: number; y: number }) =>
+  opening.some((q) => Math.hypot(p.x - q.x, p.y - q.y) < 22)
 type Plot = {
   key: string
   put(name: string, a: number, b: number, turn?: number, o?: { lit?: boolean; size?: number }): void
@@ -425,7 +430,8 @@ function plotAt(s: Site, key: string, x: number, y: number, turn: number, k: num
       const nth = count++
       // カラスのいる場面と、荷の残る場面を、どれも同じ割合にはしない。
       if (kind === 'crow' && odds(20 + nth) < 0.45) return
-      if (fits(p)) s.seat(`${key}/${nth}`, kind, { ...s.at(p.x, p.y), turn: turn + t }, o)
+      const rule = first(p) ? { when: 'been/village', ...o } : o
+      if (fits(p)) s.seat(`${key}/${nth}`, kind, { ...s.at(p.x, p.y), turn: turn + t }, rule)
     },
     find(name, a, b, things) {
       const p = spot(a, b)
