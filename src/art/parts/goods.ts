@@ -84,7 +84,6 @@ export const goods: Parts = {
   bolts: item(0.29, 0.13, form.bolts),
   keyIron: item(0.25, 0.08, form.keyIron),
   keyBrass: item(0.25, 0.08, form.keyBrass),
-  keyBone: item(0.29, 0.08, form.keyBone),
   note: item(0.25, 0.13, form.note),
   book: item(0.21, 0.17, form.book),
   map: item(0.42, 0.13, form.map),
@@ -110,6 +109,4 @@ export const goods: Parts = {
   hat: item(0.21, 0.21, form.hat),
   boots: item(0.33, 0.33, form.boots),
   helm: item(0.21, 0.29, form.helm),
-  gloves: item(0.25, 0.13, form.gloves),
-  sackItem: item(0.25, 0.5, form.sackItem),
 }

@@ -211,19 +211,6 @@ const sash = (x: number, y: number, z: number) => {
     1,
   )
 }
-export function windowBroken(x: number, y: number, z: number) {
-  const a = (fract((x + z) / 0.29) - 0.5) * 0.29,
-    b = (fract((x - z) / 0.29 + 0.5) - 0.5) * 0.29
-  const cx = Math.floor((x + z) / 0.29),
-    cy = Math.floor((x - z) / 0.29 + 0.5)
-  // 穴は中央やや右の一つにまとめる。
-  const hole = Math.hypot(x - 0.1, (z - 0.55) * 0.9) - 0.3 + (chance(cx, cy, 6) - 0.5) * 0.18
-  const lead = Math.min(Math.abs(a), Math.abs(b)) < 0.024
-  const p = Math.max(box(x, y, z - 0.5, 0.45, 0.042, 0.45), hole < (lead ? -0.12 : 0) ? 0.05 : -1)
-  if (lead) dye(p, tone.iron, 0.24, 0)
-  else dye(p, special.glass, 0)
-  sash(x, y, z)
-}
 export function curtain(x: number, y: number, z: number) {
   put(rod(x, y, z, [-0.68, 0, 2.06], [0.68, 0, 2.02], 0.034), stuff.iron, 0, 0, 0.7)
   // 右端の輪が外れて垂れ、裾は破れている。
@@ -454,44 +441,6 @@ export function candelabra(x: number, y: number, z: number) {
     taper(q - a, y - b, z - c, 0.036, 0.12)
   }
 }
-export const chandelierSpots = Array.from({ length: 6 }, (_, i) => {
-  const a = (i * TAU) / 6 + 0.3
-  return { x: Math.cos(a) * 0.5, y: Math.sin(a) * 0.5 }
-})
-export function chandelier(x: number, y: number, z: number) {
-  // 天井から下げる輪。片側の鎖が伸びて傾く。
-  const q = z - x * 0.12,
-    l = Math.hypot(x, y)
-  put(
-    Math.max(Math.abs(l - 0.5) - 0.045, Math.abs(q - 0.05) - 0.045),
-    stuff.timber,
-    Math.atan2(y, x),
-    l,
-    1,
-  )
-  put(Math.max(Math.abs(l - 0.5) - 0.055, Math.abs(q - 0.05) - 0.022), stuff.iron, 0, 0, 0.4)
-  for (let i = 0; i < 3; i++) {
-    const a = i * 2.09 + 0.1
-    put(
-      rod(x, y, q, [Math.cos(a) * 0.5, Math.sin(a) * 0.5, 0.1], [0, 0, 0.72], 0.03),
-      stuff.iron,
-      0,
-      0,
-      0.6,
-    )
-  }
-  put(
-    rod(x, y, z, [0, 0, 0.7], [0, 0, 1.2], 0.034),
-    stuff.iron,
-    0,
-    0,
-    fract(z / 0.12) < 0.5 ? 0 : 1,
-  )
-  chandelierSpots.forEach((c, i) => {
-    put(tube(x - c.x, y - c.y, q - 0.11, 0.065, 0.022), stuff.iron, 0, 0, 0.9)
-    if (i !== 4) taper(x - c.x, y - c.y, q - 0.12, 0.036, 0.09 + chance(i, 6, 6) * 0.08)
-  })
-}
 export function hearth(x: number, y: number, z: number) {
   // 奥が高く、手前が低い石囲い。
   const out = box(x, y, z - 0.35, 0.72, 0.5, 0.35),
@@ -707,43 +656,6 @@ export function winch(x: number, y: number, z: number) {
       1,
     )
   put(rod(x, y, z, [0.02, 0.17, 0.74], [0.06, 0.62, 0.03], 0.034), stuff.rope, 0, z)
-}
-export const lever = (tilt: number) => (x: number, y: number, z: number) => {
-  put(
-    slab(x, y, z - 0.09, 0.26, 0.17, 0.12, 0.03) + (cloud(x * 6, y * 6, z * 6) - 0.5) * 0.05,
-    stuff.stone,
-    x,
-    z,
-    0.5,
-  )
-  put(Math.max(box(x, y, z - 0.25, 0.16, 0.09, 0.12), 0.034 - Math.abs(y)), stuff.iron, 0, 0, 0.4)
-  const u = Math.sin(tilt),
-    w = Math.cos(tilt)
-  put(rod(x, y, z, [0, 0, 0.26], [u * 0.8, 0, 0.26 + w * 0.8], 0.034), stuff.iron, 0, 0, 0.8)
-  put(
-    rod(x, y, z, [u * 0.66, 0, 0.26 + w * 0.66], [u * 0.88, 0, 0.26 + w * 0.88], 0.05),
-    stuff.wood,
-    z,
-    x,
-    1,
-  )
-}
-export function pulley(x: number, y: number, z: number) {
-  // 梁から下げる滑車。原点は荷の付く鉤の下端。
-  put(box(Math.abs(x) - 0.075, y, z - 1.16, 0.028, 0.1, 0.2), stuff.timber, z, y, 1)
-  put(Math.max(Math.hypot(y, z - 1.14) - 0.14, Math.abs(x) - 0.04), stuff.wood, y, z, 0.8)
-  put(rod(x, y, z, [-0.12, 0, 1.14], [0.12, 0, 1.14], 0.034), stuff.iron, 0, 0, 1)
-  put(ring(x, y, z - 1.42, 0.06, 0.03), stuff.iron, 0, 0, 0.7)
-  put(rod(x, y, z, [0, 0.14, 1.12], [0, 0.15, 0.3], 0.03), stuff.rope, 0, z)
-  put(rod(x, y, z, [0, -0.14, 1.12], [0.04, -0.2, 0.55], 0.03), stuff.rope, 0, z)
-  put(
-    Math.max(ring(y - 0.15 - 0, x, z - 0.16, 0.09, 0.034), y < 0.1 && z > 0.14 ? 0.05 : -1),
-    stuff.iron,
-    0,
-    0,
-    0.9,
-  )
-  put(rod(x, y, z, [0, 0.15, 0.24], [0, 0.15, 0.34], 0.05), stuff.iron, 0, 0, 0.5)
 }
 const bell = (x: number, y: number, z: number, r: number, h: number) => {
   const l = Math.hypot(x, y),

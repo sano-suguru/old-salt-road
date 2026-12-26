@@ -19,7 +19,6 @@ import {
   cattail,
   fern,
   flowers,
-  hedge,
   ivyMat,
   leafPile,
   lily,
@@ -30,7 +29,6 @@ import {
   nettle,
   reeds,
   roots,
-  shelf,
   shrub,
   stubble,
   stump,
@@ -40,15 +38,7 @@ import {
   weed,
   wheat,
 } from '../forms/plants.ts'
-import {
-  cairn,
-  cliff,
-  corner,
-  outcrop,
-  scree,
-  standing as monolith,
-  stones,
-} from '../forms/rocks.ts'
+import { cairn, cliff, outcrop, scree, standing as monolith, stones } from '../forms/rocks.ts'
 import { shade } from '../forms/trees.ts'
 import { small, wrap, type Part, type Parts, type Solid } from '../part.ts'
 import { tone } from '../tones.ts'
@@ -156,8 +146,6 @@ export const nature: Parts = {
     })),
     nooks: [{ x: 0, y: 0, z: 0.1, turn: 0, room: '', use: 'hide' }],
   },
-  hedge: { ...herb(hedge(3, false)), solids: bulk(2, 0.7, 1.5, 'soft', true) },
-  hedgeEnd: { ...herb(hedge(6, true)), solids: bulk(1.5, 0.7, 1.5, 'soft', true) },
   bush: {
     ...herb(shrub(4, 0.78, 1.15, tone.moss, tone.ivy)),
     solids: bulk(0.5, 0.5, 0.9, 'soft', false),
@@ -217,7 +205,6 @@ export const nature: Parts = {
   turnipPatch: herb(turnip(3)),
   bareCrop: herb(stubble(4)),
   mushroomRing: herb(mushroomRing(4)),
-  mushroomShelf: herb(shelf(3)),
   mushroomBig: { ...herb(mushroomBig(2), { moss: 0.4 }), solids: bulk(0.3, 0.3, 1, 'soft', false) },
   ivyMat: herb(ivyMat(3)),
   mossMound: small(1.15, 0.65, mossMound(2), { growth: { moss: 0, grass: 0.32, seed: 3 } }),
@@ -282,15 +269,4 @@ export const nature: Parts = {
   cliffB: bluff(4, 5),
   cliffC: bluff(4, 9),
   cliffTall: bluff(8, 7),
-  cliffCorner: {
-    lo: [-3.04, -3.04, -0.6],
-    hi: [2, 2, 4.4],
-    form: wrap(corner(4, 4)),
-    slack: 0.3,
-    growth: { moss: 0.4, ivy: 0.05, grass: 0.4, seed: 4 },
-    solids: [
-      { x: -1.2, y: -0.3, w: 3.6, d: 2, z0: -0.6, z1: 4, stuff: 'stone' },
-      { x: -0.3, y: -1.2, w: 2, d: 3.6, z0: -0.6, z1: 4, stuff: 'stone' },
-    ],
-  },
 }

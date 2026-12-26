@@ -216,12 +216,6 @@ export function wallStair(): Part {
     )
   return m.part({ moss: 0.34, ivy: 0.08 })
 }
-// 胸壁だけの長さ4 mの一片。z=0 に床の面が来る高さで置く。+y が外。
-export function battlement(): Part {
-  const m = new Mason(13)
-  m.merlons([-2, 0], [2, 0], 0, { corbel: true })
-  return m.part({ moss: 0.3 })
-}
 
 // 破れた旗の下がる竿。
 export const mast = (m: Mason, x: number, y: number, z: number, tall: number, seed = 1) => {
