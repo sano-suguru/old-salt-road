@@ -5,6 +5,7 @@ import { human, type Drawn, type Look } from '../motion/human.ts'
 import { settled, type Puppet } from '../core/puppet.ts'
 import { chain, frame } from '../core/rig.ts'
 import type { Dress, Volumes } from '../core/volume.ts'
+import { husk, type Husk } from '../dead/risen.ts'
 import { knifeSheath, quiver, sheathAt } from '../gear/bow.ts'
 import { loot, lootAt } from '../gear/loot.ts'
 import type { Subject } from '../subject.ts'
@@ -12,6 +13,7 @@ import { dressed, type Outfit } from './common.ts'
 import { headsman } from './headsman.ts'
 import { hunter } from './hunter.ts'
 import { knight } from './knight.ts'
+import { acts, bearing, drag, ways } from './risen.ts'
 import { robber } from './robber.ts'
 
 const outfits: Readonly<Record<string, Outfit>> = { knight, headsman, hunter, robber }
@@ -50,7 +52,34 @@ function look(kind: string, vein: number, lit: boolean): Look {
   }
   return own
 }
+const husks = new Map<string, Husk>()
+function fallen(kind: string): Husk {
+  let own = husks.get(kind)
+  if (!own) {
+    const o = outfits[kind]!,
+      extra = kits[kind],
+      way = ways[kind]!
+    own = {
+      build: dressed(o, 3, true),
+      size: o.size,
+      dress: { ...dress, skin: 0x77757a },
+      pace: 0.8,
+      way,
+      dash: 0,
+      walk: drag(way),
+      acts,
+      extra: (out, p, d, s, m) => {
+        extra?.(out, p, d, s, m)
+        bearing(out, p, d, s, m)
+      },
+    }
+    husks.set(kind, own)
+  }
+  return own
+}
 export function hero(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
+  if (s.form?.['risen'])
+    return husk(out, s, m, { ...fallen(s.kind), grip: [!!s.left, !!s.right] }, seconds)
   const vein = Math.round(clamp(s.vein ?? 0, 0, 4))
   // 血管は脈に合わせて光る。段階が進むほど、光っている時間が長い。
   const pulse = breathe(m.air * 2.2 + 0.2)

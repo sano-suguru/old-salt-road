@@ -216,9 +216,8 @@ describe('次の主人公', () => {
       expect(f.stock!.length).toBe(old - 1)
     }
     const got = g.state.hero.bag.map((s) => s.id)
-    for (const id of [...worn, ...bag]) expect(got).toContain(id)
-    // 手に持っていた物は、倒れた所の地面にある。
-    for (const id of held) expect(g.state.drops.map((d) => d.stack.id)).toContain(id)
+    // 手に持っていた物も、遺体のそばから拾える。
+    for (const id of [...worn, ...bag, ...held]) expect(got).toContain(id)
   })
   it('世界はそのまま続き、着くのは夕方になる', () => {
     const g = arena({ time: 30 })

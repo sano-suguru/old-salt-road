@@ -451,7 +451,7 @@ const wares = (
   )
 }
 // 立てた本。厚みは2升ずつで、所々抜けて隣が倒れかかる。
-export const tomes = (x: number, y: number, z: number, half: number, seed: number) => {
+const tomes = (x: number, y: number, z: number, half: number, seed: number) => {
   if (Math.abs(x) > half || z > 0.4 || z < -0.1) return
   const p = cell * 2,
     lean = chance(Math.floor((x + half) / (p * 5)), seed, 2) > 0.7 ? 0.32 : 0,
@@ -617,31 +617,6 @@ export function chest(x: number, y: number, z: number) {
   put(slab(x, y - 0.27, z - 0.34, 0.07, 0.03, 0.075, 0.01), stuff.iron, 0, 0, 1)
   dye(box(x, y - 0.3, z - 0.33, 0.022, 0.03, 0.03), special.cut, 0)
 }
-export function chestOpen(x: number, y: number, z: number) {
-  chestBody(x, y, z)
-  // 蓋は奥へ倒れ、中を荒らした布が縁から垂れる。
-  const [a, b] = agape(y + 0.25, z - 0.38)
-  lid(x, a - 0.25, b, true)
-  dye(
-    egg(x + 0.1, y, z - 0.2, 0.26, 0.18, 0.12) + (cloud(x * 6, y * 6, z * 6) - 0.5) * 0.1,
-    tone.linen,
-    0.44,
-    0.4,
-  )
-  const w = 0.03 * Math.sin(x * 22)
-  dye(
-    Math.max(
-      Math.abs(Math.max(Math.abs(y) - 0.25, z - 0.39) - 0.03 - w * 0.6) - 0.026,
-      Math.abs(x - 0.2) - 0.13,
-      0.1 + x * 0.3 - z,
-      -0.05 - y + 0.1,
-    ) * 0.8,
-    tone.cloth,
-    0.36 + w * 5,
-    0.16,
-  )
-}
-const agape = spin(1.75)
 export function wardrobe(x: number, y: number, z: number) {
   const q = x - (z - 1) * 0.012
   put(slab(q, y, z - 1, 0.56, 0.27, 0.92, 0.02), stuff.wood, z, x, 0.1)
@@ -971,30 +946,6 @@ export function pew(x: number, y: number, z: number) {
     0.4,
     0.3,
   )
-}
-export function screenWood(x: number, y: number, z: number) {
-  // 三つ折りの衝立。布張りの1枚が裂けている。
-  const i = x < -0.42 ? -1 : x > 0.42 ? 1 : 0
-  const f = i === 0 ? y - x * 0.12 : y - i * 0.05 - (Math.abs(x) - 0.42) * (i > 0 ? 0.62 : 0.5)
-  const u = x - i * 0.8
-  const edge = Math.max(Math.abs(u) - 0.4, Math.abs(z - 0.86) - 0.78),
-    inner = Math.max(Math.abs(u) - 0.345, Math.abs(z - 0.86) - 0.72)
-  put(Math.max((Math.abs(f) - 0.066) * 0.4, edge, -inner) * 0.85, stuff.timber, z, x, 1)
-  put(
-    Math.max(Math.abs(f) - 0.056, Math.abs(u) - 0.36, Math.abs(z - 0.62) - 0.03) * 0.85,
-    stuff.timber,
-    x,
-    z,
-    1,
-  )
-  const torn = i === 1 && Math.abs(u + (z - 1.1) * 0.3) < 0.09 - Math.abs(z - 1.15) * 0.2
-  if (!torn)
-    dye(
-      Math.max((Math.abs(f) - 0.046) * 0.6, inner) * 0.85,
-      z < 0.62 ? tone.timber : tone.linen,
-      z < 0.62 ? 0.5 : 0.52 - 0.3 * Math.max(0, cloud(u * 4, i, z * 2) - 0.5),
-      0.12,
-    )
 }
 export function mirror(x: number, y: number, z: number) {
   // 銀の大鏡。枠の頂は尖り、面に大きなひびが走る。

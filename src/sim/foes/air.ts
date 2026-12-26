@@ -99,6 +99,8 @@ export function harpy(g: Game, f: Foe, d: FoeDef, v: View) {
   if (v.sees) f.facing = turnTo(f.facing, toward(f, h), 0.04)
   if (g.random('harpy')() < 0.002) g.sound('mutter', f, 0, { who: f.kind, far: 22 })
 }
+// 追うのは、巣からこの距離（m）まで。
+const territory = 44
 export function wyvern(g: Game, f: Foe, d: FoeDef, v: View) {
   const h = g.state.hero,
     s = f.form['swoop'] ?? 0
@@ -190,8 +192,11 @@ export function wyvern(g: Game, f: Foe, d: FoeDef, v: View) {
       f.form['way'] = toward(f, { x: h.x + h.vx * 0.6, y: h.y + h.vy * 0.6 })
       return
     }
-    // 見失ったまま時間がたてば、元の空へ帰る。
-    if (f.aware <= 0) mood(g, f, 'wander')
+    // 見失ったまま時間がたつか、縄張りから離れれば、元の空へ帰る。
+    if (f.aware <= 0 || dist(f.home, h) > territory) {
+      mood(g, f, 'wander')
+      f.aware = 0
+    }
     const a = toward(h, f) + 0.75,
       to = { x: h.x + Math.cos(a) * 17, y: h.y + Math.sin(a) * 17 }
     wing(f, d, toward(f, to), d.walk, high)
@@ -205,9 +210,11 @@ export function wyvern(g: Game, f: Foe, d: FoeDef, v: View) {
     f.aloft ??= 0
     delete f.form['swoop']
     delete f.act
-  } else if (f.aware >= 1 && v.target && !covered(g)) {
+  } else if (f.aware >= 1 && v.target && !covered(g) && dist(f.home, h) < territory - 6) {
     mood(g, f, 'chase')
     g.sound('roar', f, 60, { who: f.kind, by: f.id })
+    // 吠えてから最初の急降下までに、物陰か屋根の下へ走れる間を置く。
+    f.cool['swoop'] = g.tick + 5 * rate
     f.aloft = Math.max(0.3, f.aloft ?? 0)
     return
   }

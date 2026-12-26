@@ -56,7 +56,7 @@ export type Weapon = {
   chops?: number
   digs?: number
 }
-export type Food = {
+type Food = {
   fill: number
   drink?: number
   // 傷むまでの時間。
@@ -67,7 +67,7 @@ export type Food = {
   // 火にかけるとできる物。
   cooked?: string
 }
-export type Wear = {
+type Wear = {
   slot: 'body' | 'head' | 'feet' | 'cloak'
   guard: number
   noise: number
@@ -937,7 +937,7 @@ const defs = {
 export type ItemId = keyof typeof defs
 const extra: Record<string, ItemDef> = {}
 // 鍵は地域の設計で増やす。
-export function addItem(id: string, d: ItemDef) {
+function addItem(id: string, d: ItemDef) {
   extra[id] = d
 }
 export const key = (id: string, name: string, text: string, part = 'keyIron') =>

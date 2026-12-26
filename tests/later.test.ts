@@ -31,7 +31,7 @@ describe('死因', () => {
     ['walker', 'bite', '歩く死者に噛まれて倒れた'],
     ['fire', 'burn', '火に焼かれて倒れた'],
     ['water', 'drown', '息が続かず、溺れた'],
-    ['bleed', 'cold', '傷の手当てをしないまま、血を失って倒れた'],
+    ['bleed', 'cold', '傷の血が止まらず、倒れた'],
   ] as const)('%s', (by, how, text) => {
     const g = g0()
     g.state.hero.hp = 1

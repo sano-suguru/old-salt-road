@@ -1003,55 +1003,6 @@ export function bramble(seed: number): Plant {
     }
   })
 }
-// 生け垣。x の両端は揃え、並べてつなげる。
-export function hedge(seed: number, end: boolean): Plant {
-  const r = dice(seed),
-    crown: Tuft[] = [],
-    half = end ? 0.75 : 1,
-    limbs: Limb[] = []
-  // 段をずらして積み、横縞に見えないようにする。
-  for (let i = 0; i < (end ? 4 : 5); i++)
-    for (let k = 0; k < 4; k++)
-      for (const side of [-1, 1]) {
-        const x = -0.86 + (i + (k & 1) * 0.5 + (side > 0 ? 0.25 : 0)) * 0.38,
-          round = x > half - 0.4 && end ? 0.6 : 1
-        crown.push({
-          x: x + r(-0.1, 0.1),
-          y: side * (0.2 - k * 0.03) * round + r(-0.05, 0.05),
-          z: (0.26 + k * 0.33) * (round < 1 ? 0.92 : 1) + r(-0.12, 0.12),
-          r: r(0.22, 0.38),
-          h: r(0.18, 0.3),
-          tone: k === 3 && r() < 0.5 ? tone.moss : tone.ivy,
-        })
-      }
-  for (let i = 0; i < 4; i++)
-    limb(limbs, [-0.75 + i * 0.4, 0, -0.5], i * 2, 1.4, 1.5, 0.05, r, 0.3, 0, 3, 0.5)
-  const paint = foliage(crown, seed, { thick: 0.62, leaf: 'small', light: -0.03 })
-  return bed(
-    [-1.02, -0.65, -0.5],
-    [end ? half + 0.05 : 1.02, 0.65, 1.8],
-    (set) => {
-      const roll = dice(seed + 9)
-      paint(set)
-      // 刈られずに伸びた枝
-      for (let i = 0; i < 12; i++) {
-        const x = roll(-0.9, half - 0.2),
-          y = roll(-0.3, 0.3)
-        blade(set, {
-          x,
-          y,
-          turn: roll() * TAU,
-          tall: roll(1.45, 1.66),
-          lean: roll(0, 0.12),
-          band: tone.moss,
-          light: 0.7,
-          from: 1.2,
-        })
-      }
-    },
-    wood(limbs, { flare: 0, rough: 0.03 }),
-  )
-}
 // 地面を這うツタ。葉は重なり、蔓の筋に沿って並ぶ。
 export function ivyMat(seed: number): Plant {
   return patch(1.3, 0.35, (set) => {

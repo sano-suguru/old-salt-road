@@ -39,6 +39,7 @@ import {
   waistline,
 } from './live.ts'
 import { wield, type Held as Tool } from './wield.ts'
+import { scramble } from './slope.ts'
 
 // 主人公と住民の一体を描く。姿勢を決め、体を組み立て、持ち物を手や腰に合わせる。
 export type Look = {
@@ -106,8 +107,9 @@ export function human(out: Volumes, s: Subject, m: Puppet, look: Look, seconds: 
     ...look.dress,
     fade: s.fade ?? 1,
     wet: Math.max(look.dress.wet ?? 0, clamp(s.wet ?? 0)),
-    gore: clamp(s.gore ?? 0) * 0.5,
-    flash: (s.hurt ?? 9) < 0.09 ? 0.6 : 0,
+    // 血を浴びても、服の色で誰か見分けられる濃さまでにする。
+    gore: clamp(s.gore ?? 0) * 0.3,
+    flash: (s.hurt ?? 9) < 0.14 ? 0.9 : 0,
     seed: s.seed % 61,
   }
   m.size = size
@@ -150,6 +152,7 @@ export function human(out: Volumes, s: Subject, m: Puppet, look: Look, seconds: 
     pose.elbows[0] = [-0.9, -1.2, -0.1]
     const still = 1 - (tool?.body?.weight ?? 0) * (tool?.bow ? 0.5 : 1)
     if (!s.crouch) lean(pose, still * (1 - m.go))
+    if (!act) scramble(pose, s, m, [lit, !!tool])
   }
   const calm = manner ? (manner.calm ?? 1) : 1 - (tool?.body?.weight ?? 0)
   glanceUnless(manner, s, m, pose)

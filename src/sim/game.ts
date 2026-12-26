@@ -18,7 +18,7 @@ export type News =
   | { kind: 'panel'; panel: string; target: string }
   | { kind: 'shake'; force: number; long: number }
   | { kind: 'cut'; long: number }
-  | { kind: 'scene'; id: string }
+  | { kind: 'ending' }
   | { kind: 'freeze'; ticks: number }
   | { kind: 'saved' }
 export type Lamp = Pos & {

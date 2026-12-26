@@ -1,4 +1,3 @@
-import { H, W } from '../screen.ts'
 import {
   bodyLimit,
   lampLimit,
@@ -157,8 +156,9 @@ void main(){
  if(flags==0){
   // 地面の下の鼓動に合わせて、血だけが明滅する。
   if(b.a>.3&&b.a<.4)tile.rgb*=mix(.62,1.75,mist.y);
-  float past=known(p,1.);
-  outputColor=vec4(tile.rgb*max(max(seen(p,0.),b.a>.1?.8*shines(p):0.),.1*past),1.);
+  // 光る物は、陰になっても黒い穴にせず、沈んだ色で残す。
+  float past=max(known(p,1.),.85*eye.w);
+  outputColor=vec4(tile.rgb*max(max(seen(p,0.),b.a>.1?.8*shines(p):0.),(b.a>.1?.4:.1)*past),1.);
   return;
  }
  float shade=float((flags-1)&7)/7.,cover=float((flags-1)>>3)/15.;
@@ -389,4 +389,3 @@ void main(){
 }
 `
 export { mapScale }
-export const frameSize = [W, H] as const

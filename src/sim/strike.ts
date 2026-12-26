@@ -143,7 +143,8 @@ export function follow(g: Game, h: Hero, a: Act) {
         g.say('刃の神の血が乾いた')
       }
     }
-    a.stay = m.weight > 60 ? 4 : m.weight > 30 ? 3 : 2
+    // 止められた時は、武器が長く詰まる。
+    a.stay = f.form['turned'] ? 7 : m.weight > 60 ? 4 : m.weight > 30 ? 3 : 2
     if (h.right && a.item)
       wear(g, h, w.wear * (a.name === 'heavy' ? 1.6 : 1) * (h.cls === 'headsman' ? 0.8 : 1))
     h.gore = clamp(h.gore + 0.02)
@@ -217,6 +218,10 @@ export function hurtFoe(g: Game, f: Foe, c: Cut): boolean {
   f.hurt = g.tick
   f.poise += weight * (c.zone === 'legs' && weak?.legs ? 1.5 : 1)
   f.form['pain'] = harm
+  // 盾や甲で止められた打ち込みは、血を出さず、のけぞらせもしない。
+  const turned = c.how !== 'burn' && f.hp > 0 && harm < c.harm * 0.4
+  if (turned) f.form['turned'] = 1
+  else delete f.form['turned']
   if (c.by) f.form['last'] = c.by === 'hero' ? 1 : 2
   if (f.poise >= d.poise) {
     f.poise = 0
@@ -234,17 +239,18 @@ export function hurtFoe(g: Game, f: Foe, c: Cut): boolean {
   const mid = { ...f, z: f.z + (f.aloft ?? 0) + d.tall * 0.55 }
   g.sound('hit', mid, 9, {
     by: c.by,
-    stuff: (d.armour?.slash ?? 1) < 0.6 ? 'metal' : 'flesh',
+    stuff: turned ? 'metal' : 'flesh',
     who: f.kind,
   })
-  if (g.active.length < 30 || harm > 8)
+  if (!turned && (g.active.length < 30 || harm > 8))
     g.sound('hurt', mid, 8, { who: f.kind, by: f.id, vary: trait(f.seed, 3) })
-  mark(
-    g,
-    'foe',
-    { ...f, x: f.x + Math.cos(c.from) * 0.4, y: f.y + Math.sin(c.from) * 0.4 },
-    0.08 + Math.min(0.25, harm / 200),
-  )
+  if (!turned)
+    mark(
+      g,
+      'foe',
+      { ...f, x: f.x + Math.cos(c.from) * 0.4, y: f.y + Math.sin(c.from) * 0.4 },
+      0.08 + Math.min(0.25, harm / 200),
+    )
   if (c.how === 'slash' && harm > 30 && d.size === 'human') {
     const r = g.random('limb')()
     const part = c.zone === 'head' ? 'head' : c.zone === 'legs' ? 'legs' : r < 0.5 ? 'armL' : 'armR'
@@ -374,7 +380,7 @@ export function launch(
   })
 }
 // 狙った先の相手と高さを求める。
-export function sightline(g: Game, h: Hero, aim: number, height: number, far: number) {
+function sightline(g: Game, h: Hero, aim: number, height: number, far: number) {
   let pick: Foe | undefined,
     best = 0.09
   for (const f of g.active) {

@@ -33,7 +33,7 @@ export function bank(s: Site) {
     ['corpseCloth', 1142, 206.4, 0.5],
     ['lanternHook', 1145.6, 199.6, 0.2, { lit: true }],
     ['siegeTower', 1147, 180.4, quarter + 0.1],
-    ['ladderLong', 1150.6, 184.6, quarter],
+    ['ladderLong', 1153.45, 184.6, quarter, { size: 1.09 }],
     ['scree', 1149.6, 192.6, 0.3],
     ['rockBig', 1141.6, 191.4, 0.7],
     ['toothRow', 1240, 196, 1.3],
@@ -62,8 +62,8 @@ export function bank(s: Site) {
     text: '「見張りの城塞」。矢印は二本。門へ、もう一本は西の踏み跡へ。その下に「夜に光る方を、見返すな」。',
     reach: 2.2,
   })
-  s.post('tower', 'sign', '攻城塔の残骸', s.at(1149.8, 184.4), {
-    text: '塔は城の外へ向いて立っている。攻めた者の物ではない。中の者が、これで外へ出ようとした。',
+  s.post('tower', 'sign', '攻城塔の残骸', s.at(1149.4, 183.2), {
+    text: '塔は城の外へ向いて立っている。攻めた者の物ではない。中の者が、これで外へ出ようとした。梯子が一本、城壁に残っている。',
     reach: 2.6,
   })
   s.store('runner', '壁の外で倒れた兵', s.at(1149, 163.6), {
@@ -86,7 +86,7 @@ export function bank(s: Site) {
   s.seat('moat1', 'ghoul', { ...s.at(1187, 214.2), turn: 1 }, { routine: 'eat' })
   s.seat('moat2', 'ghoul', { ...s.at(1204, 214.4), turn: 3 }, { routine: 'eat' })
   s.seat('breach1', 'ghoul', { ...s.at(1147.6, 194), turn: 1 }, { mood: 'asleep' })
-  s.seat('outWyvern', 'wyvern', { ...s.at(1212, 139.6), turn: -1.6 })
+  s.seat('outWyvern', 'wyvern', { ...s.at(1236, 146), turn: -1.6 })
   s.seat('bank1', 'walker', { ...s.at(1181, 223.6), turn: -1 }, { routine: 'carry' })
   s.seat('bank2', 'walker', { ...s.at(1203, 225.4), turn: -2.2 }, { routine: 'stand' })
   for (const [id, x, y, r, n] of [

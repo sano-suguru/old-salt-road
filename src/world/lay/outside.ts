@@ -17,11 +17,30 @@ export function roadside(x: number, y: number) {
   }
   return best
 }
-// 楔の根元に置かれた大槌。打ち始めると手に取り、打ち終えると地面へ戻る。
+// 楔を打ち直すのに要る回数。
+export const strokes = 5
+// 打つたびに少しずつ沈み、最後の一打で真っすぐに立つ楔。
+export function spike(s: Site, id: string, x: number, y: number, o: Lay = {}) {
+  const z = o.z ?? s.at(x, y, o.up).z
+  s.put('stakeLoose', x, y, { ...o, z, when: `!stroke/${id}&!stake/${id}` })
+  for (let n = 1; n < strokes; n++)
+    s.put('stakeLoose', x, y, { ...o, z: z - n * 0.9, when: `sunk/${id}/${n}` })
+  s.put('stakeDriven', x, y, { ...o, z, when: `stake/${id}` })
+  // 根元から押し出された岩は、楔が沈んでも残る。
+  for (let k = 0; k < 6; k++) {
+    const a = (o.turn ?? 0) + 0.4 + k * 1.05
+    s.put('scree', x + Math.cos(a) * 1.7, y + Math.sin(a) * 1.7, {
+      z,
+      turn: a * 2.3,
+      when: `stroke/${id}`,
+    })
+  }
+}
+// 楔の根元に置かれた大槌。振る間は手に取り、手を止めると地面へ戻る。
 export function mallet(s: Site, id: string, x: number, y: number, z?: number) {
   const o = { up: 0.04, size: 1.7, ...(z === undefined ? {} : { z }) }
-  s.during(`!stroke/${id}`, () => s.put('hammerGreat', x, y, { ...o, turn: 0.4 }))
-  s.during(`stake/${id}`, () => s.put('hammerGreat', x, y, { ...o, turn: 1.3 }))
+  s.put('hammerGreat', x, y, { ...o, turn: 0.4, when: `!maulUp&!stake/${id}` })
+  s.put('hammerGreat', x, y, { ...o, turn: 1.3, when: `stake/${id}` })
 }
 const reached = new Set<Item>()
 // ほかの物、道、水、床から pad 以上離れているか。

@@ -1,7 +1,8 @@
 import type { Action } from '../app/settings.ts'
 import type { Game } from '../sim/game.ts'
 import { itemOf } from '../sim/data/items.ts'
-import { count } from '../sim/bag.ts'
+import { count, twoHands } from '../sim/bag.ts'
+import { canThrow } from '../sim/gear.ts'
 import { isNight } from '../sim/state.ts'
 
 // 初めての時だけ出す案内。一度に1件とし、済んだ操作は二度と出さない。
@@ -14,6 +15,8 @@ export type Hint = {
   // 済んだと見なす操作。
   by?: readonly (Action | 'attack' | 'guard' | 'move' | 'aim')[]
   long?: number
+  // 敵が迫っている間は出さない。
+  quiet?: boolean
 }
 const foeNear = (g: Game, r: number) =>
   g.active.some(
@@ -39,6 +42,11 @@ const right = (g: Game) => g.state.hero.right && itemOf(g.state.hero.right.id).w
 export const hints: readonly Hint[] = [
   { id: 'held', text: '掴まれた。{shove} を連打して振りほどく', by: ['shove'], long: 5 },
   {
+    id: 'breath',
+    text: '泳ぐと息が減る。尽きると水を飲み、傷つく。岸か浅い所へ上がる',
+    long: 8,
+  },
+  {
     id: 'leech',
     text: '血吸い虫は血を吸い続ける。{shove} か {dodge} で払い落とす。松明の火も嫌う',
     by: ['shove', 'dodge'],
@@ -46,7 +54,7 @@ export const hints: readonly Hint[] = [
   },
   {
     id: 'bleed',
-    text: '血が出ている。{bag} で持ち物を開き、包帯を巻く。包帯は布から作れる',
+    text: '血が出ている。{bag} で持ち物を開き、包帯を巻く。包帯は布から作れる。なければ手で押さえる',
     by: ['bag'],
     long: 8,
   },
@@ -77,6 +85,7 @@ export const hints: readonly Hint[] = [
   {
     id: 'move',
     text: '{up} {left} {down} {right} で歩く。マウスの方を向く',
+    quiet: true,
     when: (g) => g.tick > 60,
     by: ['move'],
     long: 12,
@@ -98,6 +107,7 @@ export const hints: readonly Hint[] = [
   {
     id: 'aim',
     text: '狙う所で効き方が変わる。頭には深い傷が入る。腕を落とされた敵は掴めなくなり、脚を落とされた敵は這う',
+    quiet: true,
     when: (g) => g.state.used.kills > 0 && foeNear(g, 10),
     long: 9,
   },
@@ -117,13 +127,27 @@ export const hints: readonly Hint[] = [
   {
     id: 'light',
     text: '{light} で灯りをつける。よく見えるが、遠くの敵にも見つかる',
-    when: (g) => isNight(g.state) && !g.state.hero.left && count(g.state.hero.bag, 'torch') > 0,
+    when: (g) =>
+      isNight(g.state) &&
+      !g.state.hero.left &&
+      !twoHands(g.state.hero.right) &&
+      count(g.state.hero.bag, 'torch') > 0,
     by: ['light'],
     long: 9,
   },
   {
+    id: 'throw',
+    text: '石や壺は、{bag} の画面でショートカットに入れると、{quick1}〜{quick4} で狙った所へ投げられる。音で敵を誘える',
+    quiet: true,
+    when: (g) =>
+      g.state.hero.bag.some((s) => s.id !== 'torch' && canThrow(s.id)) && !foeNear(g, 20),
+    by: ['quick1', 'quick2', 'quick3', 'quick4'],
+    long: 10,
+  },
+  {
     id: 'crouch',
     text: '{crouch} でしゃがむ。足音が小さくなり、草に隠れられる',
+    quiet: true,
     when: (g) => g.state.hero.layer === 0 && g.tick > 900 && !foeNear(g, 20),
     by: ['crouch'],
     long: 8,
@@ -131,6 +155,7 @@ export const hints: readonly Hint[] = [
   {
     id: 'run',
     text: '{run} を押している間は走る。足音が響く',
+    quiet: true,
     when: (g) => g.tick > 300 && !foeNear(g, 20),
     by: ['run'],
     long: 7,
@@ -138,6 +163,7 @@ export const hints: readonly Hint[] = [
   {
     id: 'map',
     text: '{map} で地図を開く。歩いた所が描き足される',
+    quiet: true,
     when: (g) => g.tick > 1400 && !foeNear(g, 20),
     by: ['map'],
     long: 7,
@@ -145,6 +171,7 @@ export const hints: readonly Hint[] = [
   {
     id: 'bag',
     text: '{bag} で持ち物。体の具合もここで分かる',
+    quiet: true,
     when: (g) => g.tick > 1900 && !foeNear(g, 20),
     by: ['bag'],
     long: 7,
@@ -152,6 +179,7 @@ export const hints: readonly Hint[] = [
   {
     id: 'turn',
     text: '{turnLeft} {turnRight} で画面を回す',
+    quiet: true,
     when: (g) => (g.tick > 2400 || g.state.hero.layer > 0) && !foeNear(g, 20),
     by: ['turnLeft', 'turnRight'],
     long: 7,
@@ -159,6 +187,7 @@ export const hints: readonly Hint[] = [
   {
     id: 'build',
     text: '{build} で壁や戸を建てる。板と釘があれば、戸や窓を塞げる',
+    quiet: true,
     when: (g) => count(g.state.hero.bag, 'plank') > 3 && !foeNear(g, 20),
     by: ['build'],
     long: 8,

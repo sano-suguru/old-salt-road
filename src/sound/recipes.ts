@@ -562,7 +562,7 @@ const bosses = new Set([
   'blackKnight',
   'warden',
 ])
-export const isFoe = (who?: string) => !!who && who in creatures
+const isFoe = (who?: string) => !!who && who in creatures
 export function danger(cue: Cue) {
   if (cue.who && cue.who in folk && cue.stuff !== 'mimic') {
     // 住民が襲われている声だけは、離れていても残す。

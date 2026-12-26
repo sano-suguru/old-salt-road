@@ -22,6 +22,19 @@ describe('高い所の縁', () => {
     run(g, 90, () => ((hero.hp = 100), { my: -1, mx: 0.1 }))
     expect(hero.z).toBeCloseTo(z, 0)
   })
+  it.each([
+    ['弱く押されてよろめいた', 4.8, false],
+    ['大きな敵に弾き飛ばされた', 7.2, true],
+  ])('%s時に縁から落ちるか', (_, push, falls) => {
+    const g = above(),
+      { hero } = g.state,
+      z = hero.z
+    run(g, 40, { my: -1 })
+    hero.stagger = 20
+    hero.vy = -push
+    run(g, 30)
+    expect(hero.z < z - 3).toBe(falls)
+  })
   it('走って進むと、飛び下りて傷つく', () => {
     const g = above(),
       { hero } = g.state,

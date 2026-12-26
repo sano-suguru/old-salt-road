@@ -2,7 +2,7 @@ import { clamp, dist, toward, turnTo, wrap } from '../../core/math.ts'
 import { trait } from '../../core/rng.ts'
 import { dry } from '../../world/land.ts'
 import type { Pos } from '../../world/site.ts'
-import type { Path } from '../../world/space.ts'
+import { slowed, type Path } from '../../world/space.ts'
 import type { Want } from '../../world/route.ts'
 import { foeOf, isDead, type FoeDef } from '../data/foes.ts'
 import { barrier, batter, doorState, setDoor } from '../doors.ts'
@@ -12,7 +12,7 @@ import { rate, type Foe } from '../state.ts'
 // 敵の足。経路をたどり、戸を破り、窓と梯子を越える。
 const dt = 1 / rate
 // 泳ぐ者は、追う時だけ水面へ浮かび上がる。
-export const buoy = (f: Foe, d: FoeDef) =>
+const buoy = (f: Foe, d: FoeDef) =>
   d.float !== undefined && f.dead === undefined && (d.size === 'boss' || f.mind === 'chase')
     ? d.float
     : undefined
@@ -62,7 +62,7 @@ export function lurch(g: Game, f: Foe, speed: number) {
   const halt = Math.sin(t * 0.37 + trait(f.seed, 7) * 6) > 0.955 ? 0 : 1
   return speed * (0.4 + 1.55 * s) * (0.82 + trait(f.seed, 8) * 0.4) * pulse(g, f) * halt
 }
-export type Go = { speed: number; run?: boolean; face?: number; direct?: boolean; stop?: number }
+type Go = { speed: number; run?: boolean; face?: number; direct?: boolean; stop?: number }
 // 主人公に手を出せるのは近い二人まで。後から着いた者は、空きが出るまで周りを囲んで待つ。
 const ring = 1.65
 function waiting(g: Game, f: Foe, d: FoeDef) {
@@ -117,12 +117,23 @@ export function go(g: Game, f: Foe, d: FoeDef, to: Pos, o: Go): boolean {
       return false
     }
     if (leapGap(g, f, d, next)) return false
+    // 体が大きくて近づけない点は、しばらく押してから飛ばす。
+    const left = dist(f, next)
+    const was = f.form['left'] ?? 0,
+      idle = Math.hypot(f.vx, f.vy) < 0.4
+    if (idle || left < was - 0.01 || left > was + 0.5) f.form['balk'] = 0
+    else if ((f.form['balk'] = (f.form['balk'] ?? 0) + 1) > 14) {
+      f.form['balk'] = 0
+      if (f.path.length > 1) f.path.shift()
+      else f.plan = g.tick
+    }
+    f.form['left'] = left
   }
   push(g, f, d, toward(f, next), o)
   return false
 }
 // 向きと速さを決める。全速の間は急に曲がれない。
-export function push(_g: Game, f: Foe, d: FoeDef, way: number, o: Go) {
+export function push(g: Game, f: Foe, d: FoeDef, way: number, o: Go) {
   const fast = Math.hypot(f.vx, f.vy)
   f.running = !!o.run
   if (o.run && d.sharp) {
@@ -136,7 +147,8 @@ export function push(_g: Game, f: Foe, d: FoeDef, way: number, o: Go) {
   }
   f.facing = turnTo(f.facing, o.face ?? way, d.turn * dt)
   const off = o.face === undefined ? Math.abs(wrap(way - f.facing)) : 0,
-    v = o.speed * clamp(1.4 - off, 0.15, 1)
+    foot = d.size === 'human' && !f.aloft ? slowed(g.space.pitch(f, way)) : 1,
+    v = o.speed * clamp(1.4 - off, 0.15, 1) * foot
   f.vx += (Math.cos(way) * v - f.vx) * 0.25
   f.vy += (Math.sin(way) * v - f.vy) * 0.25
 }

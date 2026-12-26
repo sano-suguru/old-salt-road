@@ -6,7 +6,7 @@ import { foeOf } from './data/foes.ts'
 import type { Game } from './game.ts'
 import { bleeding, broken, harmHero } from './hurt.ts'
 import { daylight, lightAt } from './lamps.ts'
-import { hourOf, hourTicks, isNight, stageOf, type Hero, type Stack } from './state.ts'
+import { hourOf, isNight, stageOf, type Hero, type Stack } from './state.ts'
 
 // 体の具合。水、食べ物、体温、疲れ、傷、神の血の影響を、時間に応じて進める。
 // 眠っている間も同じ式を使い、進む時間だけを変える。
@@ -336,6 +336,21 @@ export function treat(g: Game, i: number, at: number): boolean {
   }
   return true
 }
+// 包帯がなくても、手で押さえれば流れる血を減らせる。膿むのは防げない。
+export function press(g: Game): boolean {
+  const h = g.state.hero
+  if (bleeding(h) <= pressed) return refuse(g, '押さえるほどの血は出ていない')
+  h.task = { act: 'press', target: '', name: '傷を押さえる', t: 0, need: 110 }
+  return true
+}
+const pressed = 0.1
+export function stanch(g: Game) {
+  const h = g.state.hero
+  for (const w of h.wounds)
+    if (w.kind !== 'break' && !w.dressed)
+      w.grade = Math.min(w.grade, Math.max(pressed, w.grade * 0.35))
+  g.say('血の勢いが弱まった。包帯を巻くまで、傷は膿んでいく')
+}
 export function treated(g: Game, at: number, id: string) {
   const h = g.state.hero,
     w = h.wounds[at]
@@ -360,5 +375,4 @@ export const refuse = (g: Game, why: string) => {
   return false
 }
 export const sleepHours = (h: Hero) => clamp(Math.ceil(h.tired / 11), 1, 10)
-export const perTick = 1 / hourTicks
 export { foeOf, give, has }

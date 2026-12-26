@@ -24,7 +24,7 @@ import type { Garb } from './garb.ts'
 
 // 体つきと仕事から、死者一体の部品を組む。同じ組み合わせは使い回す。
 const made = new Map<string, Build>()
-export const mold = (f: Frame, variant: number) => 7 + variant * 13 + f.length * 5
+const mold = (f: Frame, variant: number) => 7 + variant * 13 + f.length * 5
 export function fleshed(f: Frame, trade: Trade | undefined, variant = 0): Build {
   const key = `dead/${f}/${trade ?? ''}/${variant}`
   let out = made.get(key)

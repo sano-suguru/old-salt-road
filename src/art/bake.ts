@@ -4,7 +4,7 @@ import { special, steps, tone } from './tones.ts'
 // 建物、地面、木を 1/24 m の断面へ刻み、空でない所だけを小さな塊に分ける。
 export const cell = 1 / 24
 export const side = 16
-export type Brick = {
+type Brick = {
   // 模型の中での位置と大きさ（画素）。
   x: number
   y: number
@@ -16,7 +16,7 @@ export type Brick = {
   data: Uint8Array
 }
 // 距離は読み込んだ後に clearance で入れる。
-export type Block = { bricks: Brick[]; origin: readonly [number, number, number] }
+type Block = { bricks: Brick[]; origin: readonly [number, number, number] }
 
 // 形の式の答え。毎回オブジェクトを作らないよう、最も近い面をここへ書く。
 export const hit = { d: 0, tone: 0, shade: 0, soft: 0 }

@@ -1,3 +1,4 @@
+import { row } from '../art/tones.ts'
 import type { Item, Site } from '../world/site.ts'
 import { partOf } from '../world/site.ts'
 import { group, type Atlas, type Model } from './atlas.ts'
@@ -8,8 +9,8 @@ import { mapMetres, mapScale, mapSide, span } from './shaders/common.ts'
 
 // 動かない物の画像と、日影と天井の図。歩いた分だけずらし、新しく見えた帯だけを描く。
 export const margin = 80
-export const sheetW = W + margin * 2
-export const sheetH = H + margin * 2
+const sheetW = W + margin * 2
+const sheetH = H + margin * 2
 export type Plane = readonly [number, number, number]
 export type Cut = {
   mode: 1 | 2
@@ -41,7 +42,7 @@ type Set = {
   frame: WebGLFramebuffer
   shading: WebGLFramebuffer
 }
-export type Programs = {
+type Programs = {
   brick: Program
   brickShadow: Program
   ground: Program
@@ -54,7 +55,7 @@ export type Programs = {
 const meets = (a: Rect, b: Rect) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0
 
 // 日影（傾いた光）か天井（真上）の一枚。
-export class Chart {
+class Chart {
   private kit: Kit
   private maps: { t: WebGLTexture; f: WebGLFramebuffer }[]
   private now = 0
@@ -303,6 +304,8 @@ export class Paint {
   site: Site | undefined
   layer = 0
   alive: (it: Item) => boolean = () => true
+  // 灯りの火が消えている物。
+  cold: (it: Item) => boolean = () => false
   // 今の範囲の物。日影は広く、画面は狭く選ぶ。
   private around = new Set<Item>()
   private where = { x: 1e9, y: 1e9, layer: -1 }
@@ -459,7 +462,10 @@ export class Paint {
     list.sort((a, b) => b[0] - a[0])
     for (const [, it, m] of list) {
       this.pose(p, it, m, dir)
-      gl.uniform1i(p.at('row'), it.look * 2 + (it.lit && v.lit ? 1 : 0))
+      gl.uniform1i(
+        p.at('row'),
+        row(it.look, this.cold(it) ? 'cold' : it.lit && v.lit ? 'night' : 'day'),
+      )
       this.runs(m, (lo, hi) => meets(viewBounds(it, lo, hi, v), area))
     }
     gl.disable(gl.CULL_FACE)
@@ -591,6 +597,12 @@ export class Backdrop {
       this.sun.mend(it, m)
       this.sky.mend(it, m)
     }
+    this.recolor(it)
+  }
+  // 形は同じで、色だけが変わった物を塗り直す。
+  recolor(it: Item) {
+    const m = this.paint.atlas.models.get(it.part)
+    if (!m) return
     if (this.view) this.touch(viewBounds(it, m.lo, m.hi, this.view))
     if (this.making) this.making.left = tiles()
     this.bareAt = undefined
@@ -773,7 +785,7 @@ export class Backdrop {
     this.paint.screen()
   }
 }
-export const bareSide = 160
+export const bareSide = 224
 function tiles(): Rect[] {
   const out: Rect[] = [],
     n = 4,

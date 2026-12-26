@@ -87,7 +87,7 @@ export function skullPiece(o: Face) {
     )
   })
 }
-export function jawPiece(o: Face) {
+function jawPiece(o: Face) {
   return once(`foe/${o.key}/jaw`, () => {
     const w = 0.047 * o.wide,
       front = 0.062 + o.long

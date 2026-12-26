@@ -68,6 +68,7 @@ export class App {
   private made = { at: '' }
   private options: OptionsView = { tab: 'screen' }
   private started = 0
+  private shut = 0
   private fill = el('i')
   private bar = el('div', 'loading', this.fill)
   constructor(root: HTMLElement) {
@@ -121,7 +122,8 @@ export class App {
     }
     controls.onescape = () => {
       if (this.play?.placing) this.play.placing = undefined
-      else this.pause()
+      // ひとりでに閉じた画面を閉じようとしたキーで、一時停止を開かない。
+      else if (performance.now() - this.shut > 800) this.pause()
     }
     controls.onclick = (b) => {
       const { play } = this
@@ -390,6 +392,7 @@ export class App {
     this.cover.className = 'cover'
     this.veil.className = 'veil on brisk'
     this.started = 0
+    this.wait = 0
     this.hud.root.style.display = 'none'
     const draw = () =>
       classPanel(
@@ -478,6 +481,13 @@ export class App {
       (p, i) => (i > 5 && p !== region) || this.stage.quarry.packed(p) === 'ready',
     )
   }
+  // 読み込みの進み具合を出す。
+  private measure(p: { x: number; y: number }, on: boolean) {
+    this.bar.className = `loading${on ? ' on' : ''}`
+    if (!on) return
+    const { left, all } = this.stage.progress(p.x, p.y)
+    this.fill.style.width = `${Math.round((1 - left / Math.max(1, all)) * 100)}%`
+  }
   private ready() {
     const { state } = this.play!.game
     this.mode = 'play'
@@ -534,8 +544,9 @@ export class App {
     } else if (n.kind === 'cut') {
       this.veil.className = 'veil on instant'
       this.started = -Math.max(0.25, n.long / 30)
+      this.wait = 0
     } else if (n.kind === 'panel') this.show(n.panel, n.target)
-    else if (n.kind === 'scene' && n.id.startsWith('ending/')) this.ending()
+    else if (n.kind === 'ending') this.ending()
   }
   private show(panel: string, target: string) {
     const { play } = this
@@ -548,7 +559,10 @@ export class App {
           target,
           (c) => play.send(c),
           redraw,
-          () => this.screens.pop(),
+          () => {
+            this.screens.pop()
+            this.shut = performance.now()
+          },
         ),
       )
     else if (panel === 'talk') {
@@ -781,7 +795,7 @@ export class App {
       ['ホイール', '行動を選ぶ、画面を拡大・縮小する'],
       [k('swap'), '武器を持ち替える'],
       [`${k('light')} ${k('ground')}`, '灯りをつける、地面に置く'],
-      [`${k('quick1')}〜${k('quick4')}`, 'ショートカット'],
+      [`${k('quick1')}〜${k('quick4')}`, 'ショートカットの物を使う。石や壺は、狙った所へ投げる'],
       [k('bag'), '持ち物'],
       [k('make'), '作る'],
       [k('build'), '建てる'],
@@ -819,10 +833,11 @@ export class App {
     const { play } = this
     if (!play) return
     this.mode = 'dead'
-    const { game } = play
+    const { game } = play,
+      shore = landing(game.site)
     this.pickClass(game.state.hero.nth + 1, (cls) => {
       this.screens.clear()
-      succeed(game, cls, landing(game.site))
+      succeed(game, cls, shore)
       this.bag = { tab: 'bag', at: 'slot:right' }
       game.state.hero.z = game.space.stand(
         game.state.hero.layer,
@@ -936,7 +951,12 @@ export class App {
         this.started = now
         this.veil.className = 'veil'
         this.parade.choose(this.chosen, now)
+        // 選ぶ間に、着く岸を頼んでおく。
+        const shore = landing(site)
+        stage.prepare(shore.x, shore.y, shore.layer)
       }
+      this.wait += dt
+      this.measure(at, !this.started && this.wait > 1.5)
       this.sound.frame(this.quiet(), [], dt)
       return
     }
@@ -945,9 +965,7 @@ export class App {
       play.draw(dt, now, this.wait > 0.3)
       this.wait += dt
       const { hero } = play.game.state
-      const { left, all } = stage.progress(hero.x, hero.y)
-      this.bar.className = `loading${this.wait > 0.7 ? ' on' : ''}`
-      this.fill.style.width = `${Math.round((1 - left / Math.max(1, all)) * 100)}%`
+      this.measure(hero, this.wait > 0.7)
       if (this.scene.carve(play.game) && stage.ready(hero.x, hero.y) && this.wait > 0.4)
         this.ready()
       else if (
@@ -976,12 +994,15 @@ export class App {
     }
     if (this.mode === 'play' || this.mode === 'dead') {
       if (this.started < 0) {
+        // 行き先が揃うまで暗いまま待つ。長引く時は、進み具合を出す。
         this.started += dt
+        this.wait += dt
+        const { hero } = play.game.state
         if (this.started >= 0) {
-          const { hero } = play.game.state
           if (stage.ready(hero.x, hero.y)) this.veil.className = 'veil'
           else this.started = -0.05
         }
+        this.measure(hero, this.started < 0 && this.wait > 1.5)
       } else play.advance(dt)
       this.due -= dt
       if (this.due < 0 && this.mode === 'play' && !play.paused) void this.save()

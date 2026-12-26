@@ -10,7 +10,6 @@ import {
   curtain,
   drape,
   engine,
-  eye,
   finger,
   fissure,
   fist,
@@ -42,7 +41,6 @@ import {
   type Tress,
   type Wedge,
 } from '../forms/relics.ts'
-import { wound } from '../forms/rocks.ts'
 import { wrap, type Glow, type Part, type Parts, type Solid } from '../part.ts'
 
 type Three = readonly [number, number, number]
@@ -318,20 +316,10 @@ export const relics: Parts = {
       block(0.7, 0.9, 1.7, 'stone', { x: 2.05 }),
     ],
   }),
-  eyeStone: part([-1.6, -1.4, -0.6], [1.6, 1.25, 1.4], eye, {
-    slack: 0.2,
-    growth: { moss: 0.34, grass: 0.15, seed: 8 },
-    solids: column(1.05, 0.85, 'stone', { look: false, y: -0.1 }),
-  }),
   fistRock: part([-2.8, -3.4, -0.6], [2.8, 2.3, 3.7], fist, {
     slack: 0.3,
     growth: { moss: 0.4, grass: 0.2, ivy: 0.04, seed: 3 },
     solids: [block(4.8, 3.8, 2.7, 'stone', { y: -0.6 })],
-  }),
-  woundCliff: part([-3.04, -2.25, -0.6], [3.04, 2.4, 8.4], wound(8, 6), {
-    slack: 0.35,
-    growth: { moss: 0.34, ivy: 0.03, grass: 0.4, seed: 6 },
-    solids: [block(6, 2.2, 8, 'stone', { y: -0.4 })],
   }),
 
   corpseCloth: part([-1.2, -0.65, -0.1], [1.25, 0.65, 0.5], shroud, { growth: { moss: 0 } }),

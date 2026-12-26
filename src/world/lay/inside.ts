@@ -3,7 +3,7 @@ import { rng, type Rng } from '../../core/rng.ts'
 import { partOf, type House, type Item, type Site } from '../site.ts'
 
 // 部屋の家具と持ち物。壁に背を付け、戸口、階段、ほかの家具と重ならない所へ置く。
-export type Fit = {
+type Fit = {
   // 置き場の名。空の文字なら、調べられない飾りにする。
   called?: string
   table?: string
@@ -62,7 +62,7 @@ type Rect = { x: number; y: number; w: number; d: number }
 const apart = (a: Rect, b: Rect, gap: number) =>
   Math.abs(a.x - b.x) > (a.w + b.w) / 2 + gap || Math.abs(a.y - b.y) > (a.d + b.d) / 2 + gap
 
-export class Furnisher {
+class Furnisher {
   private s: Site
   private r: Rng
   private house: House

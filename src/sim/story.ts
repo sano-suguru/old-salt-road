@@ -11,6 +11,7 @@ import { regionAt } from './map.ts'
 import type { Game } from './game.ts'
 import type { Offer } from './offers.ts'
 import { dusk, omenOf } from './omen.ts'
+import { strokes } from '../world/lay/outside.ts'
 import {
   begunNight,
   dayOf,
@@ -29,8 +30,6 @@ import {
 
 // 楔、住民の会話と交易、結末。
 export const stakeOrder = ['field', 'marsh', 'mine', 'fortress'] as const
-export type StakeId = (typeof stakeOrder)[number]
-export const strokes = 5
 // 一打ごとの衝撃が届く遠さ。
 export const jolt = 7
 const light = (kind: Foe['kind']) => ['human', 'small'].includes(foeOf(kind).size)
@@ -61,6 +60,7 @@ export function stakeUse(g: Game, act: string, target: string, _data?: string) {
   if (driven(g, id)) return true
   const n = g.flag(`stroke/${id}`) + 1
   g.set(`stroke/${id}`, n)
+  sink(g, id, n)
   // 地の底まで響き、辺りの者を呼び寄せる。
   g.sound('stake', p, 72, { by: 'hero', vary: n / strokes })
   g.news.push({ kind: 'shake', force: 0.5 + n * 0.1, long: 22 })
@@ -71,15 +71,25 @@ export function stakeUse(g: Game, act: string, target: string, _data?: string) {
   if (n >= strokes) drivenDown(g, id)
   return true
 }
+// 何回目まで沈んだ姿を見せるか。
+function sink(g: Game, id: string, n: number) {
+  for (let k = 1; k < strokes; k++) g.set(`sunk/${id}/${k}`, k === n ? 1 : 0)
+}
+// 振っている間は、根元の大槌を手に取っている。
+export function grasp(g: Game) {
+  const up = g.state.hero.task?.act === 'drive' ? 1 : 0
+  if (g.flag('maulUp') !== up) g.set('maulUp', up)
+}
 function drivenDown(g: Game, id: string) {
   const { state } = g
   state.stakes.push(id)
   g.set(`stake/${id}`, 1)
   g.set(`stroke/${id}`, 0)
+  sink(g, id, 0)
   const n = state.stakes.length
   g.sound('quake', state.hero, 60, { by: '' })
   g.news.push({ kind: 'shake', force: 1, long: 90 })
-  g.news.push({ kind: 'scene', id: `stake${n}` })
+  g.say(n < 4 ? `楔が沈み、赤い光が消えた。残り${4 - n}本` : '最後の楔が沈み、赤い光が消えた')
   // 大きな場面の後は、しばらく流れ込みを止める。
   state.flags['calm'] = state.time + 2.5
   // 打った衝撃で、近くの死者は倒れる。
@@ -379,9 +389,7 @@ export function words(g: Game, who: FolkId, id: string): readonly string[] {
       hour = hourOf(state)
     return t.day && hour > 5.6 && hour < 15 ? [t.day, ...t.lines.slice(1)] : t.lines
   }
-  const t = topicsFor(g, who).find((o) => o.id === id)
-  const short = t?.needs?.find(([item, n]) => count(state.hero.bag, item) < n)
-  return short ? [`（${itemOf(short[0]).name}が足りない）`] : (t?.lines ?? [])
+  return topicsFor(g, who).find((o) => o.id === id)?.lines ?? []
 }
 // 話した事で変わる物を、確定させる。
 export function tell(g: Game, who: FolkId, id: string) {
@@ -517,7 +525,7 @@ export function finish(g: Game, e: Ending) {
     if (state.flags['lieseTold']) g.set('childGone', 1)
   }
   if (e === 'guard') state.after = true
-  g.news.push({ kind: 'scene', id: `ending/${e}` })
+  g.news.push({ kind: 'ending' })
 }
 export function endingText(g: Game): string[] {
   const { state } = g,
@@ -624,7 +632,11 @@ export function succeed(g: Game, cls: ClassId, at: Pos & { turn: number }) {
   const { state } = g,
     old = state.hero
   if (old.dead !== undefined || state.ending === 'guard') {
+    // 手を離れた武器も体のそばに残り、起き上がる時に拾い直す。
+    const shed = state.drops.filter((d) => old.shed?.includes(d.id))
+    state.drops = state.drops.filter((d) => !shed.includes(d))
     const kept = [
+      ...shed.map((d) => d.stack),
       ...old.bag,
       ...[old.right, old.left, old.back].filter((s): s is Stack => !!s),
       ...Object.values(old.wear),

@@ -5,6 +5,7 @@ import { advance, approach, change, ease, gaze, settled, type Puppet } from '../
 import { add, at, blend, frame, norm, type Vec } from '../core/rig.ts'
 import type { Dress, Volumes } from '../core/volume.ts'
 import { corpse, lying } from '../motion/fall.ts'
+import { scramble } from '../motion/slope.ts'
 import { drawn, type Drawn } from '../motion/human.ts'
 import type { Act, Subject } from '../subject.ts'
 import { severedAt } from './flesh.ts'
@@ -55,12 +56,12 @@ export type Husk = {
 }
 const sprint = 1.7
 // 気づいてから走り出すまでの秒数。
-export const rousing = 1.1
+const rousing = 1.1
 export const worn = (own: Dress, s: Subject): Dress => ({
   ...own,
   fade: s.fade ?? 1,
   seed: s.seed % 97,
-  flash: (s.hurt ?? 9) < 0.09 ? 0.6 : 0,
+  flash: (s.hurt ?? 9) < 0.14 ? 0.9 : 0,
   gore: 0.03 + clamp(s.gore ?? 0) * 0.45,
   wet: clamp(s.wet ?? 0),
 })
@@ -212,6 +213,7 @@ function pick(s: Subject, m: Puppet, d: Drive, look: Husk, sprinting: boolean): 
     return ease(m, spent(d))
   }
   const calm = walk(d)
+  if (!act) scramble(calm, s, m, [false, !!calm.aim])
   if (mind === 'wary' && !act && m.go < 0.3) {
     change(m, 'hark', 0.5)
     return ease(m, hark(calm, d))

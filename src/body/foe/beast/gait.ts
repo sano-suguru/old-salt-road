@@ -28,7 +28,7 @@ export type Tread = {
   // 立ち止まっているときに、足を踏み替える幅。
   loose?: number
 }
-export type Planted = { at: Vec; toe: number; fold: number; down: boolean }
+type Planted = { at: Vec; toe: number; fold: number; down: boolean }
 const lerp3 = (a: readonly number[], p: number) =>
   p < 1 ? mix(a[0]!, a[1]!, p) : mix(a[1]!, a[2]!, p - 1)
 

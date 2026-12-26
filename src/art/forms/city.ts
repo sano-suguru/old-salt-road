@@ -18,7 +18,7 @@ import { course, masonry, put, rod, stuff } from '../shapes.ts'
 export type Shape = (x: number, y: number, z: number) => void
 
 // 組み合わせる前の建物。inside は、つないだ相手の屋根や軒を入れたくない範囲。
-export type Mass = {
+type Mass = {
   part: Part
   shape: Shape
   inside: (x: number, y: number, z: number) => boolean
@@ -158,7 +158,7 @@ export const roofLine = (h: House) => {
   }
 }
 
-export type Extra = Partial<Part> & {
+type Extra = Partial<Part> & {
   // 壁に沿う座標で足す形。
   add?: Shape
   quoin?: boolean

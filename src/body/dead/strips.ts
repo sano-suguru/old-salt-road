@@ -7,7 +7,7 @@ import type { Volume } from '../core/volume.ts'
 import { grain, tint } from './rot.ts'
 
 // 体から垂れて遅れて揺れる布、髪、紐。
-export type Strip = {
+type Strip = {
   model: () => Volume
   on: 'hips' | 'torso' | 'head'
   from: Vec

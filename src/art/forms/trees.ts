@@ -126,7 +126,7 @@ export function limb(
   return path
 }
 // 枝を1本の木につなぐ時の、根元の張りと皮の凹凸。
-export type Bark = {
+type Bark = {
   flare?: number
   rough?: number
   skin?: number
@@ -180,7 +180,7 @@ export function wood(
     else put(d * 0.85, skin, z, turn * 0.4)
   }
 }
-export type Leafage = {
+type Leafage = {
   // 面をどれだけ埋めるか。1で隙間がほぼなくなる。
   thick?: number
   // 葉1枚分の形。needle は外と下へ伸びる針、drip は垂れる葉。

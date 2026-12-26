@@ -1,3 +1,4 @@
+import { summit } from './climb.ts'
 import { isTexts, oneOf } from '../core/keys.ts'
 import { dist, toward, wrap } from '../core/math.ts'
 import { dry } from '../world/land.ts'
@@ -42,6 +43,8 @@ export type Offer = {
   data?: string
   // 並べる時の優先度。大きいほど先。
   rank?: number
+  // 近さと向きも合わせた、選ばれやすさ。
+  score?: number
 }
 // 仕掛けの共通の形。地域の設計が post の data に書く。
 export type Deed = {
@@ -63,13 +66,12 @@ export type Deed = {
   again?: boolean
   // 済んだ後に調べると出る言葉。
   done?: string
-  scene?: string
   // 神の血に触れて、体の変化が進む分。
   vein?: number
 }
 const isDeed = (v: Post['data']): v is Deed => typeof v?.['verb'] === 'string'
 const deedOf = (p: Post) => (isDeed(p.data) ? p.data : undefined)
-export const reachMost = 1.55
+const reachMost = 1.55
 const hand = (id: string) => itemOf(id).name
 export function offers(g: Game): Offer[] {
   const { state } = g,
@@ -138,7 +140,7 @@ export function offers(g: Game): Offer[] {
     if (g.site.passages.some((p) => exit(p.a) || exit(p.b))) continue
     const up = Math.abs(h.z - c.z0) < 0.7,
       down = Math.abs(h.z - c.z1) < 0.7
-    if (up || down)
+    if (down || (up && summit(g.space, c)))
       out.push({
         act: 'climb',
         target: `${g.site.climbs.indexOf(c)}`,
@@ -174,15 +176,18 @@ export function offers(g: Game): Offer[] {
     (o.why ? 0.6 : 0)
   const ranked = out.map((o) => ({ o, s: score(o) }))
   ranked.sort((a, b) => b.s - a.s)
-  // 同じ言葉の候補は、いちばん合う一つだけを出す。戸と窓も、いちばん合う1枚だけを扱う。
+  // 同じ言葉の候補は、いちばん合う一つだけを出す。戸と窓、遺体も、いちばん合う一つだけを扱う。
   const said = new Set<string>(),
-    doorway = ranked.find(({ o }) => g.doorOf.has(o.target))?.o.target
-  return ranked.flatMap(({ o }) => {
+    doorway = ranked.find(({ o }) => g.doorOf.has(o.target))?.o.target,
+    body = ranked.find(({ o }) => bodily.has(o.act))?.o.target
+  return ranked.flatMap(({ o, s }) => {
     if (said.has(o.text) || (o.target !== doorway && g.doorOf.has(o.target))) return []
+    if (o.target !== body && bodily.has(o.act)) return []
     said.add(o.text)
-    return [o]
+    return [{ ...o, score: s }]
   })
 }
+const bodily = new Set(['body', 'nail', 'burnBody'])
 export const names: Record<(typeof folkIds)[number], string> = {
   liese: 'リーゼ',
   till: 'ティル',
@@ -286,7 +291,7 @@ function doorOffers(g: Game, d: Door, out: Offer[]) {
   const h = g.state.hero,
     s = doorState(g, d),
     p = middle(d),
-    name = kindName[d.kind]
+    name = d.w < 2 && d.kind === 'gate' ? '戸' : kindName[d.kind]
   if (s.boards) {
     out.push({ act: 'unboard', target: d.id, text: '打ち付けた板を外す', p, time: 60, rank: -0.5 })
   } else if (s.hp > 0) {
@@ -407,7 +412,7 @@ function bodyOffers(g: Game, f: Foe, out: Offer[]) {
   for (const [act, text, why, time] of ways)
     out.push({ act, target: f.id, text, p: f, time, rank: -0.7, ...(why ? { why } : {}) })
 }
-export const fireReady = (g: Game) => {
+const fireReady = (g: Game) => {
   const h = g.state.hero
   return (
     (h.left?.id === 'torch' && h.left.loaded !== false) ||
@@ -613,7 +618,7 @@ export function blocked(g: Game, d: Deed): string | undefined {
     return `${lack.map(([id, n]) => (n > 1 ? `${hand(id)}${n}つ` : hand(id))).join('と')}が足りない`
   return undefined
 }
-export const litNear = (g: Game, p: Pos) => {
+const litNear = (g: Game, p: Pos) => {
   for (const i of g.glowsNear(p, 1.6)) {
     const l = g.site.glows[i]!
     if (
@@ -973,7 +978,6 @@ export function deed(g: Game, p: Post) {
   }
   if (d.sound) g.sound(d.sound, p, d.loud ?? 8, { by: 'hero' })
   if (d.say) g.say(d.say)
-  if (d.scene) g.news.push({ kind: 'scene', id: d.scene })
 }
 // 層か高さを移る。追っている者は、少し遅れてついて来る。
 export function through(g: Game, id: string, side: 'a' | 'b') {

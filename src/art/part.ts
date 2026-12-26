@@ -82,6 +82,8 @@ export type Part = {
   // 戸のない通り口。家具で塞がない。
   ways?: readonly Gap[]
   nooks?: readonly Nook[]
+  // 煙突の口。中の炉に火がある間、煙が上がる。
+  stack?: { x: number; y: number; z: number }
 }
 export type Parts = Readonly<Record<string, Part>>
 

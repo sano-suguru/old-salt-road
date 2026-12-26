@@ -119,7 +119,7 @@ const livid =
     return ink(x, y, z, d)
   }
 
-export type Skull = { skull: Field; layers: Layer[] }
+type Skull = { skull: Field; layers: Layer[] }
 // 口は顎が外れて縦に開き、目は黒い穴にする。小さく映っても顔の三つの穴が読める大きさにする。
 export function skullOf(f: Frame, seed: number): Skull {
   const flayed = f === 'flayed'

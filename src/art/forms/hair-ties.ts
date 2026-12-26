@@ -75,7 +75,7 @@ export function braid(path: readonly P[], r: number, seed = 1, turns = 1.1): Sha
   )
 }
 // 髪の太い束。z1 の太さ r から始まり、z0 へ向けて細い房にほどける。
-export type Mane = {
+type Mane = {
   x: number
   y: number
   z0: number

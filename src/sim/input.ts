@@ -12,6 +12,7 @@ export type Command =
   | { do: 'consume'; index: number }
   | { do: 'coat'; index: number }
   | { do: 'treat'; index: number; wound: number }
+  | { do: 'press' }
   | { do: 'drop'; index: number; n: number }
   | { do: 'quick'; slot: number }
   | { do: 'assign'; slot: number; id: string | null }

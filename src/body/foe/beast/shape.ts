@@ -26,7 +26,7 @@ export function hull(rings: readonly Ring[], square = 2): Field {
 export const shank = (rings: readonly Ring[]): Field =>
   lathe(rings.map(([d, ...r]): Ring => [-d, ...r]).toReversed())
 export const mirrored = (f: Field, side: number): Field => (side > 0 ? f : (x, y, z) => f(x, -y, z))
-export const flipped = (layers: readonly Layer[], side: number): Layer[] =>
+const flipped = (layers: readonly Layer[], side: number): Layer[] =>
   side > 0
     ? [...layers]
     : layers.map(({ field, ink }) => ({

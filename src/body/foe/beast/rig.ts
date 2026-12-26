@@ -76,7 +76,7 @@ export type Parts = {
   hind: LimbParts
   tails: readonly Make[]
 }
-export type LimbSpot = { top: Vec; knee: Vec; hock: Vec; fetlock: Vec; toe: Vec; foot: Frame }
+type LimbSpot = { top: Vec; knee: Vec; hock: Vec; fetlock: Vec; toe: Vec; foot: Frame }
 export type Built = {
   root: Frame
   size: number

@@ -8,6 +8,7 @@ import { crossing, ring } from '../sim/bosses/warden.ts'
 import { jolt } from '../sim/story.ts'
 import type { Cue } from '../sound/cue.ts'
 import { dry } from '../world/land.ts'
+import { partOf } from '../world/site.ts'
 import { shaken } from './below.ts'
 
 // 火の粉、煙、血、水しぶき、雨、葉。見た目だけの粒で、状態には戻さない。
@@ -28,7 +29,7 @@ type Grain = {
   floor: number
   tint: Rgb
   alpha: number
-  glow: 0 | 1 | 2
+  glow: 0 | 1 | 2 | 3
   // 絵を進める速さ。0なら寿命に合わせる。
   pace: number
   sway: number
@@ -227,8 +228,8 @@ export class Effects {
       switch (c.name) {
         case 'hit':
           if (c.stuff === 'flesh')
-            this.blood(p, 9, Math.atan2(c.y - g.state.hero.y, c.x - g.state.hero.x))
-          else if (c.stuff === 'metal') this.sparks(p, 7)
+            this.blood(p, 16, Math.atan2(c.y - g.state.hero.y, c.x - g.state.hero.x))
+          else if (c.stuff === 'metal') this.sparks(p, 14)
           else this.dust(p, 3, 0.1)
           break
         case 'block':
@@ -351,6 +352,7 @@ export class Effects {
         l.kind === 'lantern'
       )
         continue
+      if (l.kind === 'fire' && !l.by && !l.layer) this.chimney(g, l, dt)
       const big = l.kind === 'blaze' ? 2.5 : l.kind === 'fire' ? (l.flame > 0.25 ? 1 : 0) : 0.4
       if (!big || Math.hypot(l.x - g.state.hero.x, l.y - g.state.hero.y) > 18 || !sees(l.x, l.y))
         continue
@@ -384,6 +386,35 @@ export class Effects {
           },
         )
     }
+  }
+  // 炉に火のある家は、煙突の煙で遠くからも分かる。
+  private chimney(g: Game, l: { layer: number; x: number; y: number; z: number }, dt: number) {
+    const item = g.site.room(l)?.house.item,
+      stack = item && partOf(item.part).stack
+    if (!stack || Math.hypot(l.x - g.state.hero.x, l.y - g.state.hero.y) > 40) return
+    const c = Math.cos(item.turn),
+      s = Math.sin(item.turn),
+      { wind } = g.state.weather
+    for (let n = this.due(`stack${item.id}`, 4, dt); n > 0; n--)
+      this.add(
+        'smoke',
+        {
+          layer: 0,
+          x: item.x + stack.x * c - stack.y * s + this.spread(0.1),
+          y: item.y + stack.x * s + stack.y * c + this.spread(0.1),
+          z: item.z + stack.z,
+        },
+        {
+          vx: 0.25 + wind * 0.5 + this.spread(0.08),
+          vy: this.spread(0.08),
+          vz: 0.75 + this.r() * 0.25,
+          life: 4.5 + this.r() * 2,
+          tint: [0.95, 0.93, 0.95],
+          alpha: 0.7,
+          felt: true,
+          glow: 3,
+        },
+      )
   }
   // 雨は画面に沿って降らせ、葉と灰は風に流す。
   weather(g: Game, dt: number, open: boolean, falling: 'leaf' | 'petal' | 'ash' | 'spore' | '') {

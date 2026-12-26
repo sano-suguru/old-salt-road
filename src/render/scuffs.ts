@@ -89,6 +89,17 @@ export const blotFrame = (size: number, which: number): Frame => ({
   ox: -pool / 2,
   oy: -pool / 2,
 })
+// 空から降りてくる者の影。絵の右が頭で、左右に翼を広げる。
+export const wingFrame: Frame = { x: 0, y: 192, w: 96, h: 64, ox: -48, oy: -32 }
+function winged(u: number, v: number) {
+  const side = Math.abs(v)
+  if (u > 14 && u < 38) return side < 2.2 + Math.max(0, 3 - Math.abs(u - 32) * 0.5)
+  if (u < -12) return u > -46 && side < 4 * (1 + (u + 12) / 36)
+  if (side < 5) return u <= 14
+  // 翼の後ろの縁は、指の骨の間でたるむ。
+  const slack = 3.5 * Math.abs(Math.sin(side * 0.36))
+  return u < 13 - side * 0.12 && u > -13 + side * 0.42 + slack
+}
 export function scuffs(set: (x: number, y: number, c: number, a?: number) => void) {
   for (const foot of feet) {
     const at = footFrame(foot),
@@ -101,6 +112,10 @@ export function scuffs(set: (x: number, y: number, c: number, a?: number) => voi
         if (l[i] !== '.') set(x0 + i, y0 + j, 0xffffff, l[i] === 'x' ? 255 : 130)
     })
   }
+  for (let y = 0; y < wingFrame.h; y++)
+    for (let x = 0; x < wingFrame.w; x++)
+      if (winged(x + 0.5 + wingFrame.ox, y + 0.5 + wingFrame.oy))
+        set(wingFrame.x + x, wingFrame.y + y, 0xffffff)
   radii.forEach((r, size) => {
     for (let k = 0; k < 2; k++) {
       const at = blotFrame(size, k),
@@ -138,6 +153,7 @@ export class Scuffs {
     this.count = 0
   }
   // rim は窪みの手前の縁に出る明るさ、far は見える遠さ（m）。
+  // 負の rim は空からの影で、起伏のある地面にも切れずに落ちる。
   put(
     f: Frame,
     p: { x: number; y: number; z: number; turn: number },

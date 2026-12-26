@@ -1,6 +1,7 @@
 import { oneOf } from '../core/keys.ts'
 import { count, defOf, drop, give, has, stackOf, take, takeAt, twoHands } from './bag.ts'
-import { consume, refuse, treat } from './body.ts'
+import { consume, press, refuse, treat } from './body.ts'
+import { bleeding } from './hurt.ts'
 import { itemOf } from './data/items.ts'
 import { recipeOf, type Recipe } from './data/recipes.ts'
 import type { Game } from './game.ts'
@@ -106,7 +107,7 @@ const fires = (g: Game) => {
 }
 // 灯りを手にする。持っていれば消してしまう。
 // 刃に神の血を塗る。深く斬れるが、塗った刃は光り、匂いが死者を呼ぶ。
-export const coated = 14
+const coated = 14
 export const coatable = (s: Stack | undefined) => {
   const w = s && itemOf(s.id).weapon
   return !!w && !w.shot
@@ -253,7 +254,8 @@ export function quick(g: Game, slot: number, input: Input) {
   }
   const i = h.bag.findIndex((s) => s.id === id)
   if (i < 0) {
-    refuse(g, `${d.name}がない`)
+    if (d.medicine === 'bandage' && bleeding(h) > 0.1) press(g)
+    else refuse(g, `${d.name}がない`)
     return
   }
   if (canThrow(id)) {

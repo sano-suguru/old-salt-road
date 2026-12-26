@@ -1,0 +1,75 @@
+import { expect, test, type Page } from '@playwright/test'
+import type { Camera } from '../src/render/screen.ts'
+import { start } from './play.ts'
+
+// 主人公を1コマ1 cmほど動かし、画面のずれを引いた後に色が変わった画素の割合（%）を返す。
+// 時刻を止めて描くので、草や炎の動きは入らない。主人公の体の周りは除く。
+const drift = (page: Page) =>
+  page.evaluate(() => {
+    const { app } = window
+    const play = app.play!,
+      { game, scene } = play,
+      { hero } = game.state
+    // 描画の繰り返しを止め、ここで一コマずつ描く。
+    Object.assign(app, { frame: () => {} })
+    play.paused = true
+    const W = 640,
+      H = 360,
+      now = performance.now() / 1000,
+      tilt = (35 * Math.PI) / 180
+    const c = document.createElement('canvas')
+    c.width = W
+    c.height = H
+    const q = c.getContext('2d', { willReadFrequently: true })!
+    const origin = (e: Camera) => {
+      const ca = Math.cos(e.angle),
+        sa = Math.sin(e.angle)
+      return {
+        x: Math.round((e.x * ca - e.y * sa) * e.k),
+        y: Math.round(((e.x * sa + e.y * ca) * Math.sin(tilt) - e.z * Math.cos(tilt)) * e.k),
+      }
+    }
+    const { z } = hero,
+      out: number[] = []
+    let old: { d: Uint8ClampedArray; x: number; y: number } | undefined
+    for (let i = 0; i < 24; i++) {
+      hero.x += 0.012
+      hero.y += 0.004
+      hero.z = z
+      scene.tick(game)
+      scene.tick(game)
+      play.draw(1e-4, now)
+      q.drawImage(app.canvas, 0, 0, W, H)
+      const next = { d: q.getImageData(0, 0, W, H).data, ...origin(scene.camera) }
+      if (old && i > 4) {
+        let moved = 0,
+          all = 0
+        for (let y = 24; y < H - 24; y++)
+          for (let x = 24; x < W - 24; x++) {
+            if (Math.hypot(x - W / 2, y - H / 2) < 70) continue
+            const a = (y * W + x) * 4,
+              b = ((y + next.y - old.y) * W + x + next.x - old.x) * 4
+            let off = 0
+            for (let k = 0; k < 3; k++) off += Math.abs(next.d[a + k]! - old.d[b + k]!)
+            all++
+            if (off > 40) moved++
+          }
+        out.push((moved / all) * 100)
+      }
+      old = next
+    }
+    return out
+  })
+test('ゆっくり動いても、地面と物の画素がちらつかない', async ({ page }) => {
+  await start(page)
+  await page.evaluate(() => {
+    const g = window.app.play!.game
+    g.state.foes = []
+    g.active = []
+    g.state.weather = { ...g.state.weather, kind: 'clear', until: 1e6, since: 0 }
+  })
+  // 景色の部品が読み込まれ、塗り終わるまで待つ。
+  await page.waitForTimeout(12000)
+  const off = await drift(page)
+  expect(Math.max(...off)).toBeLessThan(0.5)
+})

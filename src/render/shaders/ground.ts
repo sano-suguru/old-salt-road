@@ -1,4 +1,4 @@
-import { special, steps, tone } from '../../art/tones.ts'
+import { special, states, steps, tone } from '../../art/tones.ts'
 import { bump, sunk, walls } from '../../world/turf.ts'
 import { deepen, placing, ringMetres, travelling, version } from './common.ts'
 
@@ -148,7 +148,7 @@ void main(){
  }
  if(!got&&wet<0.)discard;
  vec3 hit=world+v*t;
- int code=int(found.a*255.+.5),kind=code&7,row=(code>>3)*2;
+ int code=int(found.a*255.+.5),kind=code&7,row=(code>>3)*${states};
  int ink=int(found.r*255.+.5);
  vec3 n;
  if(side>=0){

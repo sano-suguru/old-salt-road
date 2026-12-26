@@ -1,9 +1,7 @@
 import { chance, clamp, cloud, fract } from '../grain.ts'
 import { wrap, type Parts } from '../part.ts'
 import { box, course, egg, masonry, put, rod, stuff, hull } from '../shapes.ts'
-import { tone } from '../tones.ts'
 import { type Shape, trim, lay, beam, boards, over } from './city.ts'
-import { rail } from './cityadd.ts'
 import { stub, debris, tilt, fallenRoof, fallenWall, floorboards } from './cityrubble.ts'
 import { block, wood } from './citystreet.ts'
 
@@ -224,65 +222,6 @@ const crossing: Shape = (x, y, z) => {
   boards(box(u, v, w, 0.55, 0.15, 0.03), u, v, 7, 0.3)
 }
 
-// 屋根の上に組んだ見張りの台。歩く面は z=0。脚は下へ 2.2 m 伸び、屋根へ埋める。
-const perch: Shape = (x, y, z) => {
-  const ax = Math.abs(x),
-    ay = Math.abs(y)
-  boards(
-    Math.max(
-      ax - 1.6 - 0.08 * chance(Math.floor(y / 0.26), 1, 3),
-      ay - 1.6,
-      Math.abs(z + 0.05) - 0.05,
-    ),
-    x,
-    y,
-    5,
-  )
-  for (const e of [-1.4, 1.4]) {
-    put(
-      Math.max(Math.abs(y - e) - 0.08, Math.abs(z + 0.19) - 0.1, ax - 1.75),
-      stuff.timber,
-      x,
-      z,
-      e,
-    )
-    for (const f of [-1.4, 1.4])
-      beam(x, y, z, [e, f, -2.2], [e, f, e < 0 || f < 0 ? 1 : 0], 0.08, e + f)
-    beam(x, y, z, [e, -1.4, -1.9], [e, 1.4, -0.3], 0.055, e)
-  }
-  beam(x, y, z, [-1.4, 1.4, -1.9], [1.4, 1.4, -0.3], 0.055, 5)
-  rail(x, y + 1.5, z, -1.5, 1.5)
-  rail(y, x + 1.5, z, -1.5, 1.4)
-  // 雨よけの布と、水を受ける桶
-  const top = 1.75 - (y + 1.5) * 0.42 + 0.06 * Math.sin(x * 4)
-  put(
-    Math.max(Math.abs(z - top) * 0.9 - 0.045, x + 0.05, -1.65 - x, y + 0.2, -1.65 - y),
-    stuff.dye,
-    tone.linen,
-    0.16 + 0.3 * cloud(x * 2, y * 2, 1),
-    0.08,
-  )
-  for (const [e, f, t] of [
-    [-1.55, -1.5, 1.75],
-    [-0.1, -1.5, 1.75],
-    [-1.55, -0.25, 1.24],
-    [-0.1, -0.25, 1.24],
-  ] as const)
-    beam(x, y, z, [e, f, 0], [e, f, t], 0.045, e)
-  const l = Math.hypot(x - 1.05, y + 1),
-    a = Math.atan2(y + 1, x - 1.05)
-  put(
-    Math.max(l - 0.3, Math.abs(z - 0.35) - 0.35, 0.25 - l - (z < 0.55 ? 1 : 0)),
-    stuff.plank,
-    z,
-    a,
-    chance(Math.floor(a * 2.4), 1, 1),
-  )
-  put(Math.max(l - 0.26, Math.abs(z - 0.52) - 0.03), stuff.dye, 254, 0.5, 0)
-  for (const q of [0.14, 0.56])
-    put(Math.max(l - 0.33, 0.27 - l, Math.abs(z - q) - 0.03), stuff.iron)
-}
-
 // 鐘楼に踏まれた家。中央が踏み抜かれて窪み、屋根と壁が外へ倒れている。
 const oldFloor: Shape = (x, y, z) => {
   if (z > 1) return
@@ -361,19 +300,6 @@ export const square: Parts = {
     slack: 0.1,
     floors: [{ x: 0, y: 0, w: 5.4, d: 1.2, z: 0, stuff: 'wood' }],
     solids: [{ x: 0, y: 0.56, w: 5, d: 0.08, z0: -0.2, z1: 0.9, open: true, ...wood }],
-  },
-  roofPlatform: {
-    lo: [-1.85, -1.85, -2.2],
-    hi: [1.85, 1.85, 2],
-    form: wrap(perch),
-    growth: { moss: 0.3, seed: 78 },
-    slack: 0.1,
-    floors: [{ x: 0, y: 0, w: 3.2, d: 3.2, z: 0, stuff: 'wood' }],
-    solids: [
-      { x: 0, y: -1.5, w: 3.1, d: 0.1, z0: -0.1, z1: 1, open: true, ...wood },
-      { x: -1.5, y: 0, w: 0.1, d: 3, z0: -0.1, z1: 1, open: true, ...wood },
-      { x: 1.05, y: -1, w: 0.55, d: 0.55, z0: 0, z1: 0.7, ...wood },
-    ],
   },
   houseCrushed: {
     lo: [-5.2, -4.2, -0.6],

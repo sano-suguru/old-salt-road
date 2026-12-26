@@ -274,7 +274,7 @@ const oar: Rows = [
   [0.8, 0.44, 0.62, 0.1],
   [1, 0.66, 0.66, 0.5],
 ]
-export const rowing = (t: number) => curve(oar, (t / 2.3) % 1)
+const rowing = (t: number) => curve(oar, (t / 2.3) % 1)
 const row: Deed = (p, { act, s }) => {
   const [x, z, back] = rowing(act.t)
   const seat = s.form?.['seat'] ?? 0.3

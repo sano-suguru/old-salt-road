@@ -84,6 +84,7 @@ function works(s: Site) {
   for (let x = 1001; x < 1037; x += 3)
     s.put('rail', x, 499.4 + (x - 1001) * 0.08, { turn: quarter + 0.08 })
   s.put('headframe', 1022, 495.2, { lit: true })
+  s.put('liftCage', 1022, 495.2, { when: 'mineLift' })
   // 崖の面。土だけの斜面にせず、割れた岩を見せる。
   things(s, [
     ['cliffTall', 990.4, 487.6, 0.06],

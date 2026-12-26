@@ -862,10 +862,6 @@ const key = (x: number, y: number, z: number, band: number, shade: number) => {
 }
 export const keyIron = (x: number, y: number, z: number) => key(x, y, z, tone.iron, 0.86)
 export const keyBrass = (x: number, y: number, z: number) => key(x, y, z, tone.wax, 0.56)
-export function keyBone(x: number, y: number, z: number) {
-  key(x, y, z, tone.bone, 0.96)
-  dye(rod(x, y, z, [-0.12, -0.04, 0.03], [-0.24, 0.08, 0.025], 0.026), tone.cloth, 0.64)
-}
 export function note(x: number, y: number, z: number) {
   const [a, b] = roll(x, y)
   const curl = 0.02 + Math.max(0, a - 0.06) ** 2 * 6 + Math.max(0, -b - 0.1) * 0.3
@@ -1175,47 +1171,4 @@ export function helm(x: number, y: number, z: number) {
   const d = Math.max(egg(x, y, z - 0.1, 0.13, 0.15, 0.17) + dent, -z)
   const slit = y > 0.06 && Math.abs(z - 0.13) < 0.024 && Math.abs(x) > 0.02
   dye(d, slit ? special.cut : tone.iron, Math.abs(x) < 0.024 ? 1 : z < 0.045 ? 0.5 : 0.76, 0.14)
-}
-export function gloves(x: number, y: number, z: number) {
-  for (const [u, v, t] of [
-    [-0.08, 0, 1],
-    [0.09, 0.03, -1],
-  ] as const) {
-    const a = x - u - (y - v) * 0.2 * t,
-      b = y - v
-    const palm = Math.max(slab(a, b, z - 0.035, 0.058, 0.13, 0.036, 0.024), -z)
-    dye(
-      Math.min(palm, rod(a, b, z, [t * 0.04, 0.0, 0.035], [t * 0.1, -0.06, 0.03], 0.03)),
-      tone.timber,
-      b > 0.07 ? 0.9 : Math.abs(a) < 0.02 && b < -0.05 ? 0.3 : 0.66,
-      0.1,
-    )
-  }
-}
-export function sackItem(x: number, y: number, z: number) {
-  // 口を縛った遺品の袋。赤い布切れと剣の柄が覗く。
-  const a = Math.atan2(y, x),
-    fold = 0.012 * Math.sin(a * 6)
-  dye(
-    Math.max(
-      melt(
-        egg(x, y, z - 0.11, 0.18, 0.15, 0.14) + fold,
-        rod(x, y, z, [0, 0, 0.2], [0.03, 0, 0.31], 0.04, 0.085),
-        0.08,
-      ),
-      -z,
-    ),
-    tone.hay,
-    0.56 + fold * 12,
-    0.2,
-  )
-  put(
-    Math.max(Math.abs(Math.hypot(x - 0.01, y) - 0.05) - 0.03, Math.abs(z - 0.235) - 0.026),
-    stuff.rope,
-    a * 0.1,
-    0,
-  )
-  dye(rod(x, y, z, [0.05, 0.05, 0.22], [0.12, 0.13, 0.1], 0.036, 0.045), tone.cloth, 0.7)
-  put(rod(x, y, z, [-0.02, 0.0, 0.25], [-0.1, 0.0, 0.42], 0.03), stuff.wood, z, x, 1)
-  steel(Math.hypot(x + 0.1, y, z - 0.43) - 0.042, 0.95)
 }

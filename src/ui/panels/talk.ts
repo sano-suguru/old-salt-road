@@ -1,3 +1,4 @@
+import { count } from '../../sim/bag.ts'
 import { itemOf } from '../../sim/data/items.ts'
 import type { Game } from '../../sim/game.ts'
 import type { FolkId } from '../../sim/state.ts'
@@ -60,15 +61,22 @@ export function talkPanel(
       ),
     )
   else {
-    for (const t of topicsFor(g, who))
+    for (const t of topicsFor(g, who)) {
+      const lack = t.needs?.find(([id, n]) => count(g.state.hero.bag, id) < n)
       asks.append(
-        button(t.ask, () => {
-          v.lines = [...words(g, who, t.id)]
-          send({ do: 'talk', who, topic: t.id })
-          v.at = 0
-          redraw()
-        }),
+        button(
+          t.ask,
+          () => {
+            v.lines = [...words(g, who, t.id)]
+            send({ do: 'talk', who, topic: t.id })
+            v.at = 0
+            redraw()
+          },
+          '',
+          lack && `${itemOf(lack[0]).name} ${count(g.state.hero.bag, lack[0])}/${lack[1]}`,
+        ),
       )
+    }
     if (f.invited || f.trust > 0 || f.met)
       asks.append(
         button('物を交換する', () => {

@@ -2,7 +2,7 @@ import type { Answer, Ask } from './quarry.worker.ts'
 
 // 後ろのスレッドへの窓口。地面と部品の仕事を、手の空いた方へ渡す。
 export type PartData = Extract<Answer, { kind: 'part' }>
-export type TurfData = Extract<Answer, { kind: 'turf' }>
+type TurfData = Extract<Answer, { kind: 'turf' }>
 export class Quarry {
   private hands: Worker[]
   private load: number[]

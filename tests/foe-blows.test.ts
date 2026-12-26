@@ -205,7 +205,7 @@ describe('敵の攻撃', () => {
     )
     expect(hero.held).toBeUndefined()
   })
-  it('4体に囲まれて掴まれても、振りほどいてから3秒は続けて掴まれず、囲みの外へ走り出せる', () => {
+  it('4体に囲まれて掴まれても、振りほどいてから5秒は続けて掴まれず、囲みの外へ走り出せる', () => {
     const g = arena(),
       { hero } = g.state
     for (const [x, y] of [
@@ -225,7 +225,7 @@ describe('敵の攻撃', () => {
     )
     const from = hero.x
     let caught = 0
-    run(g, 88, { ...go(Math.PI), run: true }, () => {
+    run(g, 148, { ...go(Math.PI), run: true }, () => {
       if (hero.held) caught++
       return false
     })

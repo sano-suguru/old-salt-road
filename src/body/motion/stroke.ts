@@ -12,7 +12,7 @@ export type Stance = {
   edge?: Vec
 }
 export type Foot = readonly [x: number, z: number, toe: number]
-export type Effort = {
+type Effort = {
   // ふだんの姿勢と混ぜる度合い。
   weight: number
   // ひねり、前への傾き、横への傾き、腰の前後、腰の沈み。

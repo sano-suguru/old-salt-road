@@ -155,8 +155,6 @@ const climbs: readonly (readonly [string, readonly (readonly [number, number, nu
       [-3.9, -0.2, 6.04],
     ],
   ],
-  ['stairsStone', [[-1.5, 0, 3]]],
-  ['stairsWide', [[0, -1.2, 1.2]]],
   [
     'scaffoldStage',
     [

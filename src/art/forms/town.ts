@@ -312,15 +312,6 @@ export function crate(x: number, y: number, z: number) {
     1,
   )
 }
-export function pennant(x: number, y: number, z: number) {
-  const q = y + 0.1 * Math.sin(z * 2.4 + x * 1.5)
-  const tear = z < -1.7 && cloud(x * 3, z * 2, 2) > 0.52
-  const d = Math.max(box(x, q, z + 1.4, 0.44, 0.04, 1.4), tear ? 0.06 : -1)
-  const ring = Math.hypot(x, z + 1)
-  const mark = (ring < 0.25 && ring > 0.15) || (Math.abs(x) < 0.05 && z < -0.6 && z > -2)
-  put(d * 0.8, mark ? stuff.linen : stuff.cloth, x, z, 0.4)
-  put(rod(x, y, z, [-0.55, 0, 0.02], [0.55, 0, 0.02], 0.045), stuff.timber, x, z, 1)
-}
 export const boulder = (size: number, seed: number) => (x: number, y: number, z: number) => {
   const a = seed * 1.3,
     p = x * Math.cos(a) - y * Math.sin(a),

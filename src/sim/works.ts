@@ -246,22 +246,6 @@ export function harmBuilt(g: Game, b: Built, by: number) {
   g.space.version++
   g.sound('crash', b, 20, { by: '', stuff: 'wood' })
 }
-export function boatDeck(v: Vehicle, z: number): Deck {
-  return {
-    layer: v.layer,
-    x: v.x,
-    y: v.y,
-    c: Math.cos(v.turn),
-    s: Math.sin(v.turn),
-    hw: 1.4,
-    hd: 0.55,
-    z: z + 0.25,
-    rise: 0,
-    stuff: 'wood',
-    item: -1,
-    when: undefined,
-  }
-}
 export const vehicle = (g: Game, id: string | undefined) =>
   id ? g.state.vehicles.find((v) => v.id === id) : undefined
 export function park(g: Game, v: Vehicle) {

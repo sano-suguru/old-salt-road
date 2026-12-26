@@ -115,7 +115,20 @@ export const foes = {
     sight: 13,
     hear: 1,
     smell: 6,
-    blows: [grab(11)],
+    blows: [
+      grab(11),
+      // 武器を持ったまま起き上がった、前の主人公だけが使う。
+      {
+        name: 'hack',
+        beat: [20, 4, 26],
+        reach: 1.6,
+        arc: 1.2,
+        harm: 19,
+        how: 'slash',
+        dash: 0.4,
+        cool: 40,
+      },
+    ],
     break: 7,
     brain: 'dead',
     rises: true,

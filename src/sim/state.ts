@@ -7,7 +7,7 @@ import type { Shade } from './shade.ts'
 
 // 保存する世界の状態。配置から作り直せる物は入れない。JSON にそのまま書ける形だけを使う。
 // 生成の結果が変わる変更をした時は edition を上げる。古い保存は読み込まない。
-export const edition = 5
+export const edition = 6
 export const rate = 30
 // 1ゲーム時間にかける tick。
 export const hourTicks = 80 * rate
@@ -53,7 +53,7 @@ export type Wound = {
   // 膿み具合（0〜1）。
   rot: number
 }
-export type Task = {
+type Task = {
   act: string
   target: string
   name: string
@@ -65,6 +65,8 @@ export type Hero = Pos & {
   cls: ClassId
   // 何人目の主人公か。
   nth: number
+  // 倒れた時に手を離れた物の番号。
+  shed?: number[]
   facing: number
   vx: number
   vy: number
@@ -212,7 +214,7 @@ export type DoorState = {
   // 開け閉めの途中の割合。
   swing?: number
 }
-export type Blaze = Pos & { id: number; r: number; until: number }
+type Blaze = Pos & { id: number; r: number; until: number }
 export type Mark = Pos & {
   kind: 'blood' | 'foe' | 'ember'
   r: number
@@ -278,10 +280,10 @@ export type Plot = {
   grown: number
   water: number
 }
-export type Snare = Pos & { id: number; caught?: string; since: number }
+type Snare = Pos & { id: number; caught?: string; since: number }
 export type NightKind = 'quiet' | 'few' | 'horde'
 export type Weather = 'clear' | 'cloud' | 'rain' | 'fog' | 'storm'
-export type Noise = Pos & { loud: number; by: string }
+type Noise = Pos & { loud: number; by: string }
 export type State = {
   edition: number
   seed: number

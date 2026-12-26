@@ -107,7 +107,6 @@ export const furniture: Parts = {
     ],
   }),
   windowPane: pane(fit.windowPane),
-  windowBroken: pane(fit.windowBroken),
   windowShade0: pane(fit.windowShade(-1.0)),
   windowShade1: pane(fit.windowShade(-0.67)),
   windowShade2: pane(fit.windowShade(-0.33)),
@@ -158,10 +157,6 @@ export const furniture: Parts = {
   }),
   shelfBooks: area(-0.63, 0.63, -0.25, 0.5, 1.92, home.shelfBooks, one(1.12, 0.36, 1.9)),
   chest: thing(0.92, 0.67, 0.62, home.chest, one(0.84, 0.5, 0.55)),
-  chestOpen: area(-0.46, 0.46, -0.5, 0.42, 0.92, home.chestOpen, {
-    ...one(0.84, 0.5, 0.42),
-    nooks: tops(0.28, [-0.15, 0]),
-  }),
   wardrobe: thing(1.33, 0.75, 2.17, home.wardrobe, one(1.15, 0.6, 2, { look: true })),
   wardrobeOpen: area(
     -0.95,
@@ -201,13 +196,6 @@ export const furniture: Parts = {
   pew: thing(1.92, 0.67, 1.08, home.pew, {
     ...one(1.8, 0.5, 0.95),
     nooks: tops(0.48, [-0.5, 0.03], [0, 0.03]),
-  }),
-  screenWood: area(-1.25, 1.25, -0.3, 0.67, 1.75, home.screenWood, {
-    solids: [
-      solid(0.85, 0.12, 1.65, { look: true }),
-      solid(0.45, 0.35, 1.65, { x: -0.8, y: 0.16, look: true }),
-      solid(0.45, 0.4, 1.65, { x: 0.8, y: 0.22, look: true }),
-    ],
   }),
   mirror: thing(1.17, 0.83, 2.25, home.mirror, one(0.95, 0.4, 2, { stuff: 'metal', look: true })),
   organ: area(-0.55, 0.83, -0.3, 0.42, 1.33, home.organ, one(1.2, 0.5, 1.1, { x: 0.1 })),
@@ -314,24 +302,6 @@ export const furniture: Parts = {
     ),
   }),
   // 原点は輪の高さで、天井の鎖が上へ1.2 m伸びる。
-  chandelier: area(
-    -0.67,
-    0.67,
-    -0.67,
-    0.67,
-    1.25,
-    fit.chandelier,
-    {
-      glows: cluster(
-        fit.chandelierSpots.flatMap((c, i) =>
-          i === 4 ? [] : [[c.x, c.y, 0.28 + c.x * 0.12] as const],
-        ),
-        1.5,
-        8,
-      ),
-    },
-    -0.125,
-  ),
   lanternHook: area(-0.17, 0.17, -0.05, 0.54, 2.25, fit.lanternHook, {
     glows: [{ x: 0, y: 0.36, z: 1.85, kind: 'fire', power: 1, reach: 6.5, flame: 0 }],
   }),
@@ -382,9 +352,6 @@ export const furniture: Parts = {
     growth: outdoors,
   }),
   winch: thing(1.5, 1.42, 1.33, fit.winch, one(1.3, 0.7, 1)),
-  lever: thing(1.5, 0.42, 1.25, fit.lever(-0.5), one(0.5, 0.34, 0.35, { stuff: 'metal' })),
-  leverDown: thing(1.92, 0.42, 1.08, fit.lever(0.9), one(0.5, 0.34, 0.35, { stuff: 'metal' })),
-  pulley: thing(0.42, 0.67, 1.54, fit.pulley),
   bellSmall: area(-0.21, 0.25, -0.05, 0.5, 2.29, fit.bellSmall),
   bellHammer: thing(1.42, 1.17, 1.92, fit.bellHammer, {
     solids: [

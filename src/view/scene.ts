@@ -1,4 +1,4 @@
-import { clamp, wrap } from '../core/math.ts'
+import { clamp, dist, wrap } from '../core/math.ts'
 import { Cast, Volumes, type Drawn, type Subject } from '../body/index.ts'
 import { Air } from '../render/air.ts'
 import { cutaway, severed } from '../render/cut.ts'
@@ -12,11 +12,12 @@ import { beam, rays } from '../sim/bosses/eye.ts'
 import { middle, outward } from '../sim/doors.ts'
 import { foeOf } from '../sim/data/foes.ts'
 import type { Game } from '../sim/game.ts'
+import { burns } from '../sim/lamps.ts'
 import { hourOf, rate, stageOf, type Built, type Foe } from '../sim/state.ts'
 import type { Cue, Hearing } from '../sound/cue.ts'
 import { places } from '../world/chart.ts'
 import { dry } from '../world/land.ts'
-import { namesIn, type Pos } from '../world/site.ts'
+import { landing, namesIn, type Item, type Pos } from '../world/site.ts'
 import { Eye, leanOf } from './camera.ts'
 import { Carver } from './carver.ts'
 import { Effects } from './effects.ts'
@@ -24,7 +25,7 @@ import { Watch } from './framing.ts'
 import { leaks } from './below.ts'
 import { Figments } from './figments.ts'
 import { builtThings, objects } from './objects.ts'
-import { marks } from './marks.ts'
+import { marks, shadows } from './marks.ts'
 import { airs, evening } from './airs.ts'
 import { between, folkSubject, foeSubject, heroSubject, type Was } from './poses.ts'
 import { ranges } from './ranges.ts'
@@ -56,6 +57,7 @@ const hues = {
 const burrowing = (f: Foe) =>
   f.kind === 'bowel' && !!f.form['hidden'] && f.dead === undefined && f.mind !== 'idle'
 export class Scene {
+  private cold: ReadonlySet<number> = new Set()
   readonly stage: Stage
   readonly eye = new Eye()
   readonly sight = new Sight()
@@ -136,10 +138,50 @@ export class Scene {
     this.extra.push(...this.figments.step(g, (x, y) => this.sight.sees({ ...state.hero, x, y })))
     for (const n of g.news) if (n.kind === 'shake') this.eye.shake(n.force, n.long)
     this.sync(g)
+    if (g.tick % 20 === 0) this.foresee(g)
+  }
+  // 近くの出入口の先を、入る前に頼んでおく。倒れた後は、次に映すクラス選択の場所を頼む。
+  private foresee(g: Game) {
+    const { hero } = g.state
+    if (hero.dead !== undefined) {
+      const p = landing(g.site, 'parade')
+      this.stage.prepare(p.x, p.y, p.layer)
+      return
+    }
+    // 舟は行き先が多く、着くまでに暗い間があるので、選ばれてから頼む。
+    for (const { a, b, hours } of g.site.passages)
+      for (const [from, to] of hours
+        ? []
+        : ([
+            [a, b],
+            [b, a],
+          ] as const))
+        if (from.layer === hero.layer && dist(from, hero) < 12)
+          this.stage.prepare(to.x, to.y, to.layer)
+  }
+  // 近くで火が消えている灯りを、背景へ伝える。
+  private chill(g: Game) {
+    const { hero: h } = g.state
+    const cold = new Set<number>(),
+      turned: Item[] = []
+    for (const i of g.glowsNear(h, 34)) {
+      const l = g.site.glows[i]!
+      if (l.item && (l.kind === 'fire' || l.kind === 'candle') && !burns(g, l.item, l.kind))
+        cold.add(l.item)
+    }
+    for (const id of new Set([...cold, ...this.cold])) {
+      if (cold.has(id) && this.cold.has(id)) continue
+      const it = g.item(id)
+      // 画面の外の物は、見えた時に塗る。
+      if (it && dist(it, h) < 26) turned.push(it)
+    }
+    this.cold = cold
+    this.stage.chill(cold, turned)
   }
   // 消えた物と切り替わった物を、背景へ伝える。
   private sync(g: Game) {
     const { state, site } = g
+    if (g.tick % 6 === 0) this.chill(g)
     for (; this.gone < state.gone.length; this.gone++) {
       const it = site.items[state.gone[this.gone]!]
       if (it) this.stage.mend(it)
@@ -183,6 +225,8 @@ export class Scene {
     const away = Math.hypot(p.x - eye.x, p.y - eye.y)
     // 足の下の揺れは、向いていない側でも分かる。
     if (burrowing(f) && away < 9) return true
+    // 急降下は、向いていない側から来る時も見せる。
+    const dives = f.form['swoop'] !== undefined && f.dead === undefined
     // 違う階にいる者は見せない。
     const here = g.site.room({ ...eye, z: eye.z + 0.2 }),
       there = g.site.room({ layer: p.layer, x: p.x, y: p.y, z: p.z + 0.2 })
@@ -197,7 +241,7 @@ export class Scene {
     }
     const top = f.dead === undefined ? d.tall * 0.85 : 0.3
     if (away > d.r + 1.1 && this.sight.screened(g.space, { ...p, z: up + top })) return false
-    if (f.dead !== undefined || away < d.r + 1.1 || d.size === 'boss') return true
+    if (f.dead !== undefined || dives || away < d.r + 1.1 || d.size === 'boss') return true
     const off = Math.abs(wrap(Math.atan2(p.y - eye.y, p.x - eye.x) - eye.facing))
     return off < wide / 2 + Math.atan2(d.r, away)
   }
@@ -271,7 +315,7 @@ export class Scene {
           : 1 - 0.09 * o.flash * (0.5 + 0.5 * Math.sin(t * 11) * Math.sin(t * 7.3))
       const open = !l.item || !site.room(l)
       const power =
-        l.power * wave * (l.kind === 'blood' ? 1 : open && !under ? 1 - 0.5 * day : 1 - 0.3 * day)
+        l.power * wave * (l.kind === 'blood' || under ? 1 : 1 - (open ? 0.5 : 0.3) * day)
       const at = l.by === 'hero' && flameAt?.flame
       const r = site.room(l)
       lamps.push({
@@ -325,7 +369,8 @@ export class Scene {
       { x: h.x, y: h.y, z: h.z, tall: hero.dead !== undefined ? 0.5 : hero.crouch ? 1.2 : 1.75 },
     ]
     this.shown.clear()
-    let pressed = 0
+    let pressed = 0,
+      rival: Shot['rival']
     const press = (f: Foe) =>
       f.dead === undefined &&
       foeOf(f.kind).size !== 'boss' &&
@@ -352,6 +397,15 @@ export class Scene {
       }
       if (f.form['hidden'] && !(f.form['hidden'] < 1) && !burrowing(f)) continue
       this.person(foeSubject(g, f, p, k, beat, fade), seconds)
+      // 主人公に見えていて、間合いに入っている敵。物に隠れた時に、主人公と一緒に透かす。
+      if (
+        f.dead === undefined &&
+        (f.mind === 'chase' || hero.held?.by === f.id) &&
+        away < Math.min(3.2, rival ? rival.far : 9) &&
+        Math.abs(p.z - h.z) < 1.4 &&
+        d.size !== 'boss'
+      )
+        rival = { x: p.x, y: p.y, z: p.z, tall: d.tall, far: away }
       if (press(f)) {
         bodies.close = bodies.count
         pressed++
@@ -413,6 +467,7 @@ export class Scene {
     // 物と粒。
     objects(g, this.things, (p) => this.sight.sees(p), k)
     marks(g, this.scuffs, o.gore)
+    shadows(g, this.scuffs, (f) => this.place(f.id, f, k))
     if (this.ghost) builtThings(this.ghost, this.things)
     this.effects.fires(g, dt, sees)
     this.effects.burrows(g, dt, sees)
@@ -480,6 +535,7 @@ export class Scene {
       lit: day < 0.5 || under,
       sky,
       hero: { x: h.x, y: h.y, z: h.z, tall: 1.75 },
+      rival,
       indoors,
       things: this.things,
       scuffs: this.scuffs,
@@ -496,7 +552,7 @@ export class Scene {
       plain: o.light,
       mood: [
         o.bright * this.blind,
-        (1 - 0.35 * this.wound) * (1 - 0.3 * cold),
+        (1 - 0.2 * this.wound) * (1 - 0.3 * cold),
         clamp(this.wound + (hero.dead !== undefined ? 0.5 : 0)),
         (dread * 0.5 + Math.max(0, stage - 2) * 0.25) * o.shake,
       ],

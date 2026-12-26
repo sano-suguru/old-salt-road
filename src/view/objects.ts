@@ -13,7 +13,7 @@ import { wheel } from '../world/regions/village/mill.ts'
 import type { Pos } from '../world/site.ts'
 
 // 戸、荷車、落とした物、作物、焼き付けずに毎コマ置く部品を並べる。
-export type Sees = (p: Pos) => boolean
+type Sees = (p: Pos) => boolean
 const far = 21
 export function objects(g: Game, out: Thing[], sees: Sees, k: number) {
   const { state, site, space } = g,
@@ -80,6 +80,7 @@ export function objects(g: Game, out: Thing[], sees: Sees, k: number) {
       z: d.z,
       turn: chance(d.id, 3, 1) * 6.28,
       lit: !!d.lit,
+      cold: !!def.light && !d.lit,
     })
   }
   if (g.flag('millOn') && !h.layer && Math.hypot(wheel.x - h.x, wheel.y - h.y) < 34)
@@ -190,5 +191,6 @@ export function builtThings(b: Built, out: Thing[], burning = false) {
       z: b.z,
       turn: b.turn,
       lit: b.kind === 'fire' && burning,
+      cold: b.kind === 'fire' && !burning,
     })
 }

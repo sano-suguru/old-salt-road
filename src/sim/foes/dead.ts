@@ -1,3 +1,4 @@
+import { former } from '../former.ts'
 import { dist, least, toward } from '../../core/math.ts'
 import { trait } from '../../core/rng.ts'
 import type { Pos } from '../../world/site.ts'
@@ -74,7 +75,7 @@ export function search(g: Game, f: Foe, d: FoeDef, speed: number) {
     f.aware = 0.1
   }
 }
-export function daily(g: Game, f: Foe, d: FoeDef) {
+function daily(g: Game, f: Foe, d: FoeDef) {
   // 決まった道のりを、仕事の姿勢のまま回る。
   if (f.rounds) {
     const p = f.rounds[0]!,
@@ -154,7 +155,9 @@ export function walker(g: Game, f: Foe, d: FoeDef, v: View) {
     f.form['swell'] = Math.min(1, (f.form['swell'] ?? 0) + 0.02)
   }
   if (rouse(g, f, v, { pause: 0.5 + trait(f.seed, 13) * 0.6, lose: 7 })) {
-    if (tryBlow(g, f, d, v)) return
+    // 武器を持つのは、前の主人公だけ。
+    const only = f.kind === 'walker' && !former(f)?.right ? ['grab'] : undefined
+    if (tryBlow(g, f, d, v, only)) return
     const t = v.target ?? f.seen
     if (!t) return
     const hot = heat(g, f, 2.2)

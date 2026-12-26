@@ -38,7 +38,7 @@ const parse = (text: string, mark: unknown) => {
   if (sum(text) !== mark) throw new Broken('内容が書き換わっている')
   return check(JSON.parse(text))
 }
-export const briefOf = (s: State): Brief => ({
+const briefOf = (s: State): Brief => ({
   cls: s.hero.cls,
   nth: s.hero.nth,
   day: Math.floor(s.time / 24) + 1,

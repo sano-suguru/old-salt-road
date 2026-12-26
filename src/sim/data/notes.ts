@@ -1,5 +1,5 @@
 // 書き置き。拾うと、持ち物の画面からいつでも読み返せる。
-export type Note = {
+type Note = {
   title: string
   by: string
   text: readonly string[]
@@ -341,6 +341,7 @@ export const notes: Record<string, Note> = {
       '舟は、もう戻りません。',
       '五つ岩の村は、この道の先。日が落ちる前に着くこと。',
       '大きな五つの岩が見えたら、その真ん中です。',
+      '薬師のリーゼが残っています。井戸のある広場の北、石壁に赤い屋根の家です。',
     ],
   },
 }

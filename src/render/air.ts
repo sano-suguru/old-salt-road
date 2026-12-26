@@ -6,7 +6,8 @@ export type Puff = {
   tint?: readonly [number, number, number]
   alpha?: number
   // 0は周りの光を受け、1は火のように自ら光り、2は視界に関係なく見せる。
-  glow?: 0 | 1 | 2
+  // 3は視界に関係なく見せ、周りの光を受ける。
+  glow?: 0 | 1 | 2 | 3
   // 画面の画素で測ったずれ。
   dx?: number
   dy?: number

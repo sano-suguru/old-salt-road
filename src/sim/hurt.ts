@@ -126,10 +126,11 @@ export function die(g: Game, b: { from?: number; by: string; how?: Blow['how'] }
   h.guard = false
   h.running = false
   // 倒れた者の武器は手を離れる。
+  h.shed = []
   for (const slot of ['right', 'left'] as const) {
     const s = h[slot]
     if (!s) continue
-    drop(g, s, h, !!shineable(s.id) && slot === 'left')
+    h.shed.push(drop(g, s, h, !!shineable(s.id) && slot === 'left').id)
     delete h[slot]
   }
   g.state.used.deaths++

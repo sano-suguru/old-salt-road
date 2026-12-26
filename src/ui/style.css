@@ -309,6 +309,12 @@ input[type='range']:focus-visible {
   text-align: center;
 }
 .says p {
+  width: max-content;
+  max-width: 84vw;
+  margin: calc(1 * var(--px)) auto 0;
+  padding: calc(1 * var(--px)) calc(6 * var(--px));
+  color: #efe4c8;
+  background: #0b0a0c9c;
   animation: rise 0.25s ease-out;
 }
 .hint {
@@ -821,12 +827,24 @@ button.off .icon {
   gap: calc(16 * var(--px));
 }
 canvas.map {
-  width: min(88vw, calc(76vh * 1.5), calc(1152 * var(--px)));
+  width: min(88vw, calc(66vh * 1.5), calc(1152 * var(--px)));
   image-rendering: auto;
   min-height: 0;
 }
 .aim {
   color: #f0e4c4;
+}
+.aims {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: calc(2 * var(--px)) calc(14 * var(--px));
+  margin: 0;
+}
+.aims dt {
+  color: #c9a25e;
+}
+.aims dd {
+  margin: 0;
 }
 
 /* 設定 */

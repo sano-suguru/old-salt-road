@@ -19,7 +19,7 @@ export type Chamber = {
   floor?: Soil
   wall?: Wall
 }
-export type Gallery = {
+type Gallery = {
   // 折れ線の各点の高さを z に並べる。省くと z0 から z1 へ均等に下る。
   path: readonly Spot[]
   wide: number

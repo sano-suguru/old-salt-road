@@ -47,7 +47,7 @@ export function waves(g: Game) {
   }
 }
 // 主人公から見えない、歩いて来られる場所。
-export function outskirts(g: Game, kind: string, from: number) {
+function outskirts(g: Game, kind: string, from: number) {
   const { hero } = g.state,
     d = foeOf(kind),
     r = g.random('outskirts')

@@ -1,5 +1,5 @@
 // 画面の部品を作る小さな道具。
-export type Kid = Node | string | undefined | false | null
+type Kid = Node | string | undefined | false | null
 export function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   cls = '',

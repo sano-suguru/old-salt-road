@@ -2,6 +2,7 @@ import { entriesOf, has } from '../../core/keys.ts'
 import { coast, places, roads, size, tracks, veins, type Place } from '../../world/chart.ts'
 import { cell, seen } from '../../sim/map.ts'
 import type { Game } from '../../sim/game.ts'
+import { aimsOf } from '../../sim/data/aims.ts'
 import { stakeOrder } from '../../sim/story.ts'
 import { button, el } from '../dom.ts'
 
@@ -40,13 +41,23 @@ export function mapPanel(g: Game, close: () => void) {
       ? '4本の楔を打っても、鼓動は止まらない。都の大聖堂の地下が開いた。その奥へ下りる'
       : state.flags['stakesKnown']
         ? `楔を打ち直す。残り${['なし', '1本', '2本', '3本', '4本'][left]}。どれから行ってもいい。大槌は楔の根元にある`
-        : '最初の夜を、五つ岩の村で越す'
+        : state.flags['lost/liese']
+          ? '地鳴りの手掛かりを、五つ岩の村の空き家で探す'
+          : state.folk.liese.met
+            ? '最初の夜を、五つ岩の村で越す。朝になったら、薬師のリーゼに地鳴りの話を聞く'
+            : state.flags['been/village']
+              ? '日が落ちる前に、薬師のリーゼを訪ねる。広場の北の、石壁に赤い屋根の家にいる'
+              : '道の先の、五つ岩の村で最初の夜を越す'
   return el(
     'div',
     'panel wide chart',
     el('header', '', el('h2', '', '地図'), el('span', 'grow'), button('閉じる', close, 'plain')),
     c,
     aim && el('p', 'aim', aim),
+    !state.ending &&
+      !!state.flags['stakesKnown'] &&
+      left > 0 &&
+      el('dl', 'aims', ...aimsOf(g).flatMap((a) => [el('dt', '', a.name), el('dd', '', a.text)])),
   )
 }
 const grain = (i: number, j: number) => {
@@ -158,8 +169,15 @@ function draw(g: Game, c: HTMLCanvasElement) {
   // 地下への入口がある大聖堂。
   const crypt = site.posts.find((o) => o.id === 'sign/city/crypt') ?? places.city,
     heart = state.flags['heartOpen'] ? { x: crypt.x * S, y: crypt.y * S } : undefined
-  // 名が重なる時は、先に書いた広い所の名を残す。
-  const taken = stakes.map((id) => ({ x: stakeAt(id).x, y: stakeAt(id).y - 6, w: 11 }))
+  const h = state.hero,
+    at = h.layer && has(places, state.region) ? places[state.region] : h,
+    me = { x: at.x * S, y: at.y * S }
+  // 名が重なる時は、先に書いた広い所の名を残す。今いる所の矢印にも重ねない。
+  const taken = [me, ...stakes.map(stakeAt)].map((o, i) => ({
+    x: o.x,
+    y: i ? o.y - 6 : o.y,
+    w: 11,
+  }))
   const label = (text: string, x: number, y: number, always = false) => {
     const w = p.measureText(text).width / 2 + 3
     if (!always && taken.some((o) => Math.abs(o.x - x) < o.w + w && Math.abs(o.y - y) < 14)) return
@@ -174,16 +192,14 @@ function draw(g: Game, c: HTMLCanvasElement) {
     if (strong) p.fillRect(x * S - 2, y * S - 2, 5, 5)
     // 楔の印のすぐ下に書く時は、印に触れない所まで下げる。
     const under = stakes.map(stakeAt).filter((o) => Math.abs(o.x - x * S) < 40 && o.y <= y * S + 12)
-    label(
-      text,
-      x * S,
-      Math.max(
-        y * S + 12,
-        ...under.map((o) => Math.min(o.y + 24, y * S + 24)),
-        heart && Math.hypot(heart.x - x * S, heart.y - y * S) < 50 ? heart.y + 28 : 0,
-      ),
-      true,
+    const low = Math.max(
+      y * S + 12,
+      ...under.map((o) => Math.min(o.y + 24, y * S + 24)),
+      heart && Math.hypot(heart.x - x * S, heart.y - y * S) < 50 ? heart.y + 28 : 0,
     )
+    const hit =
+      Math.abs(me.x - x * S) < 11 + p.measureText(text).width / 2 && Math.abs(me.y - low) < 15
+    label(text, x * S, hit ? me.y + 16 : low, true)
   }
   for (const [id, name] of entriesOf(names))
     if (known(places[id].x, places[id].y)) mark(places[id].x, places[id].y, name)
@@ -237,10 +253,8 @@ function draw(g: Game, c: HTMLCanvasElement) {
     p.fillText('大聖堂', x, y - 26)
   }
   // 今いる所と向き。
-  const h = state.hero
-  const at = h.layer && has(places, state.region) ? places[state.region] : h
   p.save()
-  p.translate(at.x * S, at.y * S)
+  p.translate(me.x, me.y)
   p.rotate(h.facing)
   p.fillStyle = '#1c1412'
   p.strokeStyle = '#efe2bd'

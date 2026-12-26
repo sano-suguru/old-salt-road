@@ -5,7 +5,7 @@ import { kinds, soil, type Soil } from './soil.ts'
 
 // 地形。高さ、材の重み、水面を、位置だけから決める。升ごとに一度計算して使い回す。
 export type Box = readonly [x0: number, y0: number, x1: number, y1: number]
-export type Weights = Float32Array
+type Weights = Float32Array
 export type Op = {
   box: Box
   // 今の高さを受け取り、変えた高さを返す。
@@ -333,12 +333,12 @@ function wild(x: number, y: number) {
   }
   return h
 }
-export const sea = 0
+const sea = 0
 
 // 一つの升に掛かる部品と道。升ごとに絞り、離れた場所の部品を調べない。
 type Lot = { ops: Op[]; ways: Way[]; blood: Trail[] }
 type Way = { t: Trail; z: number[]; step: number; wide: number }
-export type Tile = {
+type Tile = {
   // 1 m ごとの高さと水面。端は隣の升と共有する。
   h: Float32Array
   w: Float32Array
@@ -579,7 +579,7 @@ export class Land {
     return best
   }
 }
-export function pointOn(t: Trail, s: number) {
+function pointOn(t: Trail, s: number) {
   let i = 0
   while (i < t.path.length - 2 && t.along[i + 1]! < s) i++
   const a = t.path[i]!,

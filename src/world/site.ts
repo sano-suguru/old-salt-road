@@ -125,7 +125,7 @@ export type Seat = Pos & {
   same?: string
 }
 // 主人公が離れている間に変わる所。r より近くにいる間は変えない。
-export type Shift = Pos & {
+type Shift = Pos & {
   // 変わった後に立つ旗。
   id: string
   region: string
@@ -171,7 +171,7 @@ export type Passage = {
   cls?: ClassId
   why?: string
 }
-export type Zone = {
+type Zone = {
   id: string
   layer: number
   x: number

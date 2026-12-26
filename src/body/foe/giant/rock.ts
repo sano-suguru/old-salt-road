@@ -1,7 +1,7 @@
 import type { Field } from '../../core/sculpt.ts'
 
 // 割れた岩の面。升ごとの番号と、割れ目までの距離を返す。
-export type Plate = { id: number; edge: number }
+type Plate = { id: number; edge: number }
 const roll = (x: number, y: number, z: number, s: number) => {
   let h =
     Math.imul(x, 0x1f1f1f1f) ^

@@ -232,6 +232,15 @@ describe('暮らしの具合', () => {
     run(g, 90, go(0))
     expect(g.state.hero.wet).toBeGreaterThan(0.2)
   })
+  it('泳いで息が減ると先に知らせ、尽きてから傷つく', () => {
+    const g = arena({ height: () => -3, water: () => 0 }),
+      { hero } = g.state
+    hero.z = -1.3
+    const { news } = run(g, 900, go(0), () => hero.hp < 100)
+    expect(news.some((n) => n.kind === 'hint' && n.id === 'breath')).toBe(true)
+    expect(hero.hp).toBeLessThan(100)
+    expect(hero.breath).toBe(0)
+  })
   it('荷が重いと遅くなり、減らせば元の速さで走れる', () => {
     expect(burdened(6)).toBeLessThan(burdened(0) * 0.8)
     const g = arena(),
@@ -283,5 +292,27 @@ describe('死んだ体', () => {
     run(g, 90)
     expect(hero.x - mid.x).toBeLessThan(1.5)
     expect(Math.abs(hero.vx)).toBeLessThan(0.01)
+  })
+})
+
+describe('包帯がない時', () => {
+  it('包帯のショートカットで傷を押さえ、流れる血を減らせる。膿むのは止まらない', () => {
+    const { g, hero } = hurt('cut', 'arm', 1)
+    hero.bag = []
+    hero.quick = ['bandage', null, null, null]
+    order(g, { do: 'quick', slot: 0 })
+    expect(hero.task?.act).toBe('press')
+    run(g, 200, {}, () => !hero.task)
+    expect(bleeding(hero)).toBeLessThan(0.4)
+    expect(bleeding(hero)).toBeGreaterThan(0)
+    expect(hero.wounds[0]!.dressed).toBeFalsy()
+  })
+  it('押さえても、血は包帯なしでは止まり切らない', () => {
+    const { g, hero } = hurt('cut', 'arm', 1)
+    for (let n = 0; n < 5; n++) {
+      order(g, { do: 'press' })
+      run(g, 200, {}, () => !hero.task)
+    }
+    expect(bleeding(hero)).toBeGreaterThan(0.05)
   })
 })

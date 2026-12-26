@@ -1,0 +1,66 @@
+import type { Game } from '../game.ts'
+import { stakeOrder } from '../story.ts'
+
+// 地図の下に出す、まだ打っていない楔の手掛かり。上から見て、初めに当てはまった文を出す。
+// 主人公が聞いたか、見たか、済ませた事だけを書く。
+type Aim = { if?: string; text: string }
+const aims: Record<(typeof stakeOrder)[number], { name: string; steps: readonly Aim[] }> = {
+  field: {
+    name: '赤旗の古戦場',
+    steps: [
+      { if: 'been/field', text: '丘の頂に、楔が立っている。麓には、納骨所の口もある' },
+      { text: '南の、赤旗の並ぶ丘の頂にある' },
+    ],
+  },
+  marsh: {
+    name: '沈み村の沼',
+    steps: [
+      {
+        if: 'marshDry',
+        text: '水が引いた。村の道へ下り、礼拝堂の戸口から入れば、身廊の奥にある',
+      },
+      { if: 'marshLow', text: '水門を開けた。水が引くまで待つ' },
+      {
+        if: 'been/marsh',
+        text: '沈んだ礼拝堂の底にある。水があるうちは息が続かない。東の土手の小屋に、水門の巻き上げ機がある',
+      },
+      { text: '南東の、沈んだ礼拝堂にある' },
+    ],
+  },
+  mine: {
+    name: '血の鉱山',
+    steps: [
+      {
+        if: 'mineLift',
+        text: '昇降機が動く。竪坑の下へ降り、いちばん奥の広間を目指す',
+      },
+      {
+        if: 'been/mine',
+        text: '高台に出ているのは楔の頭だけだ。打つ所は、竪坑の下のいちばん奥にある',
+      },
+      { text: '東の、血を掘っていた坑道の奥にある' },
+    ],
+  },
+  fortress: {
+    name: '見張りの城塞',
+    steps: [
+      {
+        if: 'fortressUnbarred',
+        text: '骨の門の閂を外した。眼に見つからずに、広間の楔まで回り込む',
+      },
+      {
+        if: 'been/fortress',
+        text: '城の奥の、骨の門の内側にある。広間の眼は、照らした者を見つける',
+      },
+      { text: '東の果ての、崖の上の城にある' },
+    ],
+  },
+}
+export function aimsOf(g: Game) {
+  return stakeOrder
+    .filter((id) => !g.state.stakes.includes(id))
+    .map((id) => {
+      const { name, steps } = aims[id]
+      return { id, name, text: steps.find((s) => !s.if || g.flag(s.if) > 0)!.text }
+    })
+}

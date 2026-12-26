@@ -90,7 +90,7 @@ export type Parts = {
   readonly feet: Pair<Volume>
 }
 // 部位の彫り方。side は -1 が左、1 が右。
-export type Makers = {
+type Makers = {
   pelvis: () => Volume
   torso: () => Volume
   head: () => Volume
@@ -173,7 +173,7 @@ export type Piece = readonly [Volume, Frame]
 // 髪、裾、下げ物のように、部位に遅れて付いてくる部品。
 export type Trail = (at: Placed, bobs: Bobs, dt: number) => readonly Piece[]
 export type Build = { bones: Bones; parts: Parts; trail: Trail }
-export type Missing = readonly string[] | undefined
+type Missing = readonly string[] | undefined
 
 export const palm = (hand: Frame): Vec => at(hand, [0.012, 0, -0.05])
 

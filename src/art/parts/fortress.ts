@@ -13,15 +13,7 @@ import {
   portcullis,
   shaft,
 } from '../forms/fortress-works.ts'
-import {
-  battlement,
-  breach,
-  corner,
-  curtain,
-  roundTower,
-  squareTower,
-  wallStair,
-} from '../forms/fortress.ts'
+import { breach, corner, curtain, roundTower, squareTower, wallStair } from '../forms/fortress.ts'
 import type { Parts } from '../part.ts'
 
 export const fortress: Parts = {
@@ -29,7 +21,6 @@ export const fortress: Parts = {
   curtainWallBroken: breach(),
   curtainCorner: corner(),
   curtainStair: wallStair(),
-  battlement: battlement(),
   towerRound: roundTower(),
   towerSquare: squareTower(),
   gatehouse: gatehouse(),

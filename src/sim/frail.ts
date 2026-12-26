@@ -20,7 +20,7 @@ const heroWeight = (g: Game) => {
   const h = g.state.hero
   return h.crouch || h.speed < 0.3 ? 0 : h.running ? 4 : 1
 }
-export const weightOf = (kind: string, moving: boolean) => {
+const weightOf = (kind: string, moving: boolean) => {
   const { size } = foeOf(kind)
   if (size === 'large' || size === 'boss') return moving ? 1.4 : 0.4
   return size === 'human' && moving ? 0.5 : 0

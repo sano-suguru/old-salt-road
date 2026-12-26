@@ -55,11 +55,11 @@ export function outlookPanel(g: Game, target: string, flash: number, close: () =
       }
       requestAnimationFrame(paint)
     })
-    .catch(() => frame.append(el('p', '', '霧で何も見えない')))
+    .catch(() => frame.append(el('p', '', '眺めの絵を読み込めない')))
   const text = open
-    ? '四つの光は消えた。代わりに、都の足元が赤く光っている。'
+    ? '4つの光は消えた。代わりに、都の足元が赤く光っている。'
     : n
-      ? `赤い光は、残り${['', '三つ', '二つ', '一つ'][n]}。打ち直した楔は、暗く立っている。`
+      ? `赤い光は、残り${4 - n}つ。打ち直した楔は、暗く立っている。`
       : known
         ? words[id].known
         : words[id].fresh

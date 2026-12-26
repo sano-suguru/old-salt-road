@@ -1,5 +1,5 @@
 import { furnish } from '../../lay/inside.ts'
-import { mallet, things } from '../../lay/outside.ts'
+import { mallet, spike, things } from '../../lay/outside.ts'
 import type { House, Site } from '../../site.ts'
 import { bed, chapelBed, flood, quay } from './land.ts'
 
@@ -13,7 +13,7 @@ export const inside = (r: At, dx = 0, dy = 0, turn = 0) => ({
   turn,
 })
 // 桟橋を東西 (turn=0) か南北 (turn=quarter) へ n 枚つなぐ。x と y は始まりの端の中央。
-export function piers(s: Site, x: number, y: number, n: number, turn = 0) {
+function piers(s: Site, x: number, y: number, n: number, turn = 0) {
   for (let i = 0; i < n; i++) {
     const u = 1.5 + i * 3
     s.put('pier', x + Math.cos(turn) * u, y + Math.sin(turn) * u, {
@@ -237,8 +237,7 @@ function nave(s: Site) {
       reach: 1.9,
     })
   })
-  s.during('!stake/marsh', () => s.put('stakeLoose', 756.4, 545, { z: chapelBed - 0.2, turn: 0.5 }))
-  s.during('stake/marsh', () => s.put('stakeDriven', 756.4, 545, { z: chapelBed - 0.2, turn: 0.5 }))
+  spike(s, 'marsh', 756.4, 545, { z: chapelBed - 0.2, turn: 0.5 })
   mallet(s, 'marsh', 757.4, 547.8, chapelBed + 0.06)
   s.post(
     'stake',

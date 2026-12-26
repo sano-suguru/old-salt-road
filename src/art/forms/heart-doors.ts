@@ -3,7 +3,7 @@ import type { Part } from '../part.ts'
 import { put, stuff } from '../shapes.ts'
 import { tone } from '../tones.ts'
 import { Mason } from './fortress-kit.ts'
-import { mix, type P, TAU } from './fortress-skin.ts'
+import { mix, TAU } from './fortress-skin.ts'
 import { gold, sinew } from './heart-flesh.ts'
 
 // 扉と膜と弁に共通の、道を縁取る筋の輪。内側は幅3 m、高さ3.4 m。y が道の向き。
@@ -28,61 +28,6 @@ const mouth = (x: number, z: number) =>
     ? (Math.hypot(x / 1.5, (z - 1.2) / 2.2) - 1) * mix(1.5, 2.1, clamp((z - 1.2) / 2.3))
     : Math.abs(x) - 1.5
 
-// 骨の扉。指のような肋骨が左右から噛み合う。open は両側へ開いて折り畳んだ姿。
-export function boneDoor(open: boolean): Part {
-  const m = new Mason(223)
-  rim(m, 3, 0.3)
-  // 枠を抱える二本の牙。頂で互い違いに重なる。
-  for (const s of [-1, 1])
-    m.bone(
-      [
-        [s * 2.05, 0.12, -0.5],
-        [s * 2.2, 0.2, 1.2],
-        [s * 1.75, 0.22, 2.9],
-        [s * 0.7, 0.2 + s * 0.1, 4],
-        [-s * 0.5, 0.2 + s * 0.18, 4.3],
-      ],
-      0.34,
-      0.09,
-      { seed: s + 7, knob: 0.12 },
-    )
-  for (const s of [-1, 1])
-    for (let i = 0; i < 7; i++) {
-      const z = 0.28 + i * 0.44,
-        r = 0.15 - i * 0.004,
-        reach = Math.sqrt(Math.max(0.05, 1 - (Math.max(0, z - 1.2) / 2.3) ** 2)) * 1.5,
-        off = s > 0 ? 0.1 : -0.12
-      const path: P[] = open
-        ? [
-            [s * (reach + 0.12), 0, z + off],
-            [s * (reach - 0.12), 0.55, z + off + 0.05],
-            [s * (reach - 0.02), 1.15, z + off - 0.04],
-            [s * (reach + 0.16), 1.6, z + off - 0.16],
-          ]
-        : [
-            [s * (reach + 0.1), 0, z + off],
-            [s * reach * 0.55, 0.26, z + off + 0.08],
-            [s * reach * 0.05, 0.3, z + off + 0.02],
-            [-s * reach * 0.42, 0.16, z + off - 0.08],
-          ]
-      m.bone(path, r, r * 0.42, { seed: i + s * 3 })
-    }
-  if (open) {
-    for (const s of [-1, 1]) m.block(s * 1.62, 0.8, 0.4, 1.7, -0.2, 3, { look: false, open: true })
-  } else {
-    m.add([-1.6, -0.3, 0], [1.6, 0.1, 3.5], (x, y, z) =>
-      film(
-        Math.max(mouth(x, z) - 0.02, Math.abs(y + 0.1 + 0.08 * Math.sin(x * 2 + z)) - 0.05),
-        x,
-        z,
-        4,
-      ),
-    )
-    m.block(0, 0.05, 3.1, 0.5, -0.6, 3.4, { look: true })
-  }
-  m.glows.push({ x: 0, y: open ? 0 : -0.3, z: 2.2, kind: 'blood', power: 0.45, reach: 4, flame: 0 })
-  return m.part({ moss: 0 })
-}
 // 薄い膜。奥の金の血が透け、枝分かれした管が走る。
 function film(d: number, u: number, v: number, seed: number) {
   if (d > 0.4) {

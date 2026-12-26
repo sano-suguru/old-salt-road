@@ -1,6 +1,6 @@
 import { clamp } from '../core/math.ts'
 import { Volumes } from '../body/core/volume.ts'
-import { rows, tones } from '../art/tones.ts'
+import { row, rows, tones } from '../art/tones.ts'
 import { partOf, type Item, type Site } from '../world/site.ts'
 import type { Space } from '../world/space.ts'
 import { Air, airStride } from './air.ts'
@@ -55,6 +55,8 @@ export type Thing = {
   size?: number
   look?: number
   lit?: boolean
+  // 火の消えた灯り。
+  cold?: boolean
 }
 // 床板の隙間へ、下の階から漏れる光。床の部品の位置と向きと大きさ、灯りの x、y、強さ、床までの高さ、光をさえぎる者。
 export type Leaks = {
@@ -72,6 +74,8 @@ export type Shot = {
   lit: boolean
   sky: Sky
   hero: { x: number; y: number; z: number; tall: number }
+  // 間合いに入っている敵と、主人公からの距離。
+  rival?: { x: number; y: number; z: number; tall: number; far: number } | undefined
   indoors: boolean
   things: readonly Thing[]
   scuffs?: Scuffs
@@ -147,6 +151,8 @@ export class Stage {
   private melting = false
   private last = 0
   private hole = 0
+  // 抜く所の、主人公からのずれと広さ（m）。
+  private window = { x: 0, y: 0, z: 0, r: 1.5 }
   private gap = 0
   private crush = 0
   private hiding: readonly Item[] = []
@@ -274,6 +280,11 @@ export class Stage {
   mend(item: Item) {
     this.backdrop.mend(item)
   }
+  // 火が消えている物を伝え、変わった物だけを塗り直す。
+  chill(cold: ReadonlySet<number>, turned: readonly Item[]) {
+    this.paint.cold = (it) => cold.has(it.id)
+    for (const it of turned) this.backdrop.recolor(it)
+  }
   // 水位を変えた後に、地面を計算し直す。
   flood() {
     this.ground.refresh()
@@ -308,7 +319,7 @@ export class Stage {
   prepare(x: number, y: number, layer: number) {
     this.ground.ask(layer, x, y, 19)
     if (!this.site) return
-    for (const it of this.site.itemsNear(layer, x - 20, y - 20, x + 20, y + 20, new Set()))
+    for (const it of this.site.itemsNear(layer, x - 30, y - 30, x + 30, y + 30, new Set()))
       this.atlas.want(it.part)
   }
   get detail() {
@@ -368,7 +379,10 @@ export class Stage {
       if (color)
         gl.uniform1i(
           p.at('row'),
-          (t.look ?? this.site!.survey.lookAt(t.x, t.y)) * 2 + (t.lit && lit ? 1 : 0),
+          row(
+            t.look ?? this.site!.survey.lookAt(t.x, t.y),
+            t.cold ? 'cold' : t.lit && lit ? 'night' : 'day',
+          ),
         )
       gl.bindVertexArray(m.vao)
       gl.bindBuffer(gl.ARRAY_BUFFER, m.buffer)
@@ -378,13 +392,18 @@ export class Stage {
     }
     gl.disable(gl.CULL_FACE)
   }
-  // 主人公を隠している物。目へ向かう線が、手前の物の塊を通るかで調べる。
+  // 主人公か、間合いに入った敵を隠している物。目へ向かう線が、手前の物の塊を通るかで調べる。
   private hiders(s: Shot) {
     if (s.cut || !s.hero.tall) return []
-    return [...this.paint.items()].filter((it) => this.paint.alive(it) && this.hides(it, s, 0.4))
+    return [...this.paint.items()].filter(
+      (it) =>
+        this.paint.alive(it) &&
+        (this.hides(it, s.hero, s.camera, 0.4) ||
+          (!!s.rival && this.hides(it, s.rival, s.camera, 0.4))),
+    )
   }
-  // near は、主人公のどれだけ手前から調べるか。
-  private hides(it: Thing, { hero, camera }: Shot, near: number) {
+  // near は、その者のどれだけ手前から調べるか。
+  private hides(it: Thing, hero: Shot['hero'], camera: Camera, near: number) {
     const size = it.size ?? 1,
       m = this.atlas.models.get(it.part)
     if (!m || m.hi[2] * size < 1.3) return false
@@ -460,7 +479,7 @@ export class Stage {
     paint.gather(s.camera.x, s.camera.y, s.layer)
     // 1コマに送る量は経った時間に合わせる。
     this.atlas.feed(s.hidden ? 900 : Math.max(60, dt * 9000))
-    this.ground.update(s.layer, s.camera.x, s.camera.y)
+    this.ground.update(s.layer, s.camera.x, s.camera.y, s.hidden ? 64 : 2)
     if (this.atlas.fresh.length) {
       const names = new Set(this.atlas.fresh)
       this.atlas.fresh.length = 0
@@ -492,17 +511,29 @@ export class Stage {
     if (hiders.length) this.hiding = hiders
     this.hole += ((hiders.length ? 1 : 0) - this.hole) * (1 - Math.exp(-dt * 9))
     // 開いた戸のように動く物は、背景とは別に抜く。
-    const leaf =
-      !s.cut && hero.tall > 0 && s.things.some((t) => this.hides(t, { ...s, camera }, 0.05))
-    this.crush += ((s.pressed > 1 ? 1 : 0) - this.crush) * (1 - Math.exp(-dt * 9))
+    const leaf = !s.cut && hero.tall > 0 && s.things.some((t) => this.hides(t, hero, camera, 0.05))
+    this.crush += (Math.min(1, s.pressed * 0.6) - this.crush) * (1 - Math.exp(-dt * 9))
     this.gap += ((leaf || hiders.length ? 1 : 0) - this.gap) * (1 - Math.exp(-dt * 9))
-    const hx = Math.round((hero.x * ca - hero.y * sa) * v.k),
+    // 敵が間合いに入ったら、二人が入る広さまで抜く。
+    const { rival } = s,
+      w = this.window,
+      ease = 1 - Math.exp(-dt * 7)
+    w.x += ((rival ? (rival.x - hero.x) / 2 : 0) - w.x) * ease
+    w.y += ((rival ? (rival.y - hero.y) / 2 : 0) - w.y) * ease
+    w.z += ((rival ? (rival.z - hero.z) / 2 : 0) - w.z) * ease
+    w.r +=
+      ((rival ? Math.min((bareSide / 2 - 14) / 1.2 / v.k, 1.4 + rival.far / 2) : 1.5) - w.r) * ease
+    const spotX = hero.x + w.x,
+      spotY = hero.y + w.y
+    const hx = Math.round((spotX * ca - spotY * sa) * v.k),
       hy = Math.round(
-        ((hero.x * sa + hero.y * ca) * sinB - (hero.z + hero.tall * 0.5) * cosB) * v.k,
+        ((spotX * sa + spotY * ca) * sinB - (hero.z + w.z + hero.tall * 0.5) * cosB) * v.k,
       )
     if (this.hole > 0.03) {
       // 主人公のすぐ手前の面から奥だけを残す。壁に背を付けて立っても、壁の内側が残らないようにする。
-      const plane = [-sa, -ca, -(hero.x * sa + hero.y * ca + 0.12)] as const
+      const deep = hero.x * sa + hero.y * ca,
+        front = rival ? Math.max(deep, rival.x * sa + rival.y * ca) : deep
+      const plane = [-sa, -ca, -(front + 0.12)] as const
       backdrop.uncover(
         hx,
         hy,
@@ -517,7 +548,7 @@ export class Stage {
           low: hero.z + 0.7,
           ceil: 0,
         },
-        `${hero.z.toFixed(1)}/${this.hiding.map((it) => it.id).join()}`,
+        `${hero.z.toFixed(1)}/${front.toFixed(0)}/${this.hiding.map((it) => it.id).join()}`,
         this.omit(this.hiding, hero),
       )
     }
@@ -551,7 +582,7 @@ export class Stage {
     gl.uniform2i(copy.at('origin'), margin + at.x - backdrop.at.x, margin - (at.y - backdrop.at.y))
     const cx = hx - at.x + W / 2,
       cy = H / 2 - (hy - at.y)
-    gl.uniform3f(copy.at('hole'), cx, cy, this.hole > 0.03 ? this.hole * 1.5 * v.k : 0)
+    gl.uniform3f(copy.at('hole'), cx, cy, this.hole > 0.03 ? this.hole * w.r * v.k : 0)
     if (s.throb) {
       const { x, y, z, rings } = s.throb
       gl.uniform3f(
@@ -576,7 +607,7 @@ export class Stage {
       thing = programs.thing
     paint.aim(thing, v, ox, oy)
     paint.cut(thing, v.cut)
-    gl.uniform3f(thing.at('hole'), cx, cy, this.gap > 0.03 ? this.gap * 1.5 * v.k : 0)
+    gl.uniform3f(thing.at('hole'), cx, cy, this.gap > 0.03 ? this.gap * w.r * v.k : 0)
     gl.uniform4f(thing.at('front'), sa, ca, hero.x * sa + hero.y * ca + 0.05, hero.z + 0.25)
     backdrop.light(thing, s.layer)
     this.things(thing, s.things, heading, true, s.lit)

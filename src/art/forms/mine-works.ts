@@ -424,7 +424,7 @@ export function scaffoldB(): Part {
   )
 }
 // 梯子。x の側へ立て掛け、-x を向いて登る。
-export const rungs =
+const rungs =
   (x0: number, y0: number, z0: number, tall: number, lean = 0): Shape =>
   (x, y, z) => {
     const h = z - z0,

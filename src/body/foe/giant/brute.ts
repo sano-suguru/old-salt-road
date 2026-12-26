@@ -8,7 +8,7 @@ import type { Subject } from '../../subject.ts'
 import { phased, play, type Key } from './pose.ts'
 
 // 二本の腕と二本の脚を持つ大型の一体。歩み、動作、被弾、よろめき、崩れる順序を共通にする。
-export type Brute = {
+type Brute = {
   build: Build
   size: number
   dress: Dress

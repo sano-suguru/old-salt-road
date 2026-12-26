@@ -9,7 +9,7 @@ import { rate } from '../state.ts'
 const under = (g: Game) =>
   g.state.hero.layer > 0 && g.site.cave(g.state.hero.layer)?.plan.region === 'heart'
 // 弁が開いている長さ（秒）。
-export const gapOpen = 3.6
+const gapOpen = 3.6
 export const shut = (g: Game, late: number) => {
   if (g.flag('wardenDown') || g.state.ending) return false
   const t = (g.tick - g.state.beat.last) / rate

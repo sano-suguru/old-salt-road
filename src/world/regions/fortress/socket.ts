@@ -1,4 +1,4 @@
-import { mallet, things } from '../../lay/outside.ts'
+import { mallet, spike as stand, things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
 import { quarter, seat, socket, spike, strike } from './land.ts'
 
@@ -29,6 +29,11 @@ export function hall(s: Site) {
     turn: eyeGate.turn,
     doors: { 0: { bar: -1, hard: 420 } },
   })
+  const scratch = around(step * 3 + 0.2, 13.4)
+  s.post('gate', 'sign', '骨の門の脇の引っかき傷', s.at(scratch.x, scratch.y), {
+    text: '「閂は中だ。北の壁の外、石積みの先の割れ目から、頭蓋の下へ入れ。白い管をたどれば、眼の後ろへ出る。出る前に、庭の鏡を眼へ向けておけ」',
+    reach: 2.4,
+  })
   const bolt = around(step * 3 + 0.17, 10.1)
   s.post('bolt', 'act', '骨の門の閂', s.at(bolt.x, bolt.y), {
     reach: 2.2,
@@ -44,8 +49,7 @@ export function hall(s: Site) {
     const p = around(a, 12.4)
     s.put('bonePillar', p.x, p.y, { turn: a })
   }
-  s.put('stakeLoose', spike.x, spike.y, { when: '!stake/fortress', turn: -0.5 })
-  s.put('stakeDriven', spike.x, spike.y, { when: 'stake/fortress', turn: -0.5 })
+  stand(s, 'fortress', spike.x, spike.y, { turn: -0.5 })
   s.seat('eye', 'eye', { ...s.at(seat.x, seat.y), turn: socket.face })
   // 広間の柱。眼がにらむ時に、この陰へ入る。
   for (const [a, r] of [

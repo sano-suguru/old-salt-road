@@ -2,7 +2,7 @@ import { has } from '../core/keys.ts'
 import { clamp, dist } from '../core/math.ts'
 import type { CueName } from '../sound/cue.ts'
 import { drop, give, takeAt } from './bag.ts'
-import { consume, refuse, tend, treat, treated } from './body.ts'
+import { consume, press, refuse, stanch, tend, treat, treated } from './body.ts'
 import { advance } from './clock.ts'
 import { stalk } from './bosses/knight.ts'
 import { itemOf } from './data/items.ts'
@@ -43,7 +43,7 @@ import { fly } from './shots.ts'
 import { arise, spawn } from './foes/spawn.ts'
 import { isNight, rate } from './state.ts'
 import { open } from './stores.ts'
-import { closing, finish, tell, trade } from './story.ts'
+import { closing, finish, grasp, tell, trade } from './story.ts'
 import { ignite } from './strike.ts'
 import * as tracks from './tracks.ts'
 import { build, park, plans, raise, runWorks, startBuild } from './works.ts'
@@ -94,6 +94,7 @@ export function step(g: Game, i: Input) {
   moveHero(g, i)
   runWorks(g, i, hours)
   task(g, i)
+  grasp(g)
   tend(g, hours)
   foes.gather(g)
   follow(g)
@@ -216,6 +217,9 @@ function command(g: Game, c: Command, i: Input, paused = false) {
       return
     case 'treat':
       if (!wait(g, c, paused)) treat(g, c.index, c.wound)
+      return
+    case 'press':
+      if (!wait(g, c, paused)) press(g)
       return
     case 'drop': {
       const s = takeAt(h.bag, c.index, c.n)
@@ -351,6 +355,10 @@ function task(g: Game, i: Input) {
   delete h.task
   if (t.act === 'treat') {
     treated(g, Number(t.target), t.data!)
+    return
+  }
+  if (t.act === 'press') {
+    stanch(g)
     return
   }
   if (t.act === 'make') {
