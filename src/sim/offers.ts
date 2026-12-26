@@ -119,7 +119,7 @@ export function offers(g: Game): Offer[] {
     if (p.when && !g.space.on(p.when)) continue
     for (const side of ['a', 'b'] as const) {
       if (side === 'b' && p.oneWay) continue
-      if (!close(p[side], p.reach ?? 2.3)) continue
+      if (!close(p[side], p.reach ?? 2.3) || !g.space.touch(h, p[side])) continue
       if (p.lock && !state.flags[`open/${p.id}`]) lockOffers(g, p.id, p.lock, p.name, p[side], out)
       else
         out.push({
@@ -144,6 +144,7 @@ export function offers(g: Game): Offer[] {
     if (g.site.passages.some((p) => exit(p.a) || exit(p.b))) continue
     const up = Math.abs(h.z - c.z0) < 0.7,
       down = Math.abs(h.z - c.z1) < 0.7
+    if (up && !g.space.touch(h, { layer: c.layer, x: c.x, y: c.y, z: c.z0 })) continue
     if (down || (up && summit(g.space, c)))
       out.push({
         act: 'climb',

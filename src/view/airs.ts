@@ -73,12 +73,24 @@ export const airs: Record<string, AirOf> = {
     falling: 'leaf',
   },
   fortress: {
-    cast: { sun: [0.86, 0.86, 0.86], sky: [0.88, 0.95, 1.08], fog: [0.2, 0.24, 0.3], mist: 0.18 },
+    cast: {
+      sun: [0.86, 0.86, 0.86],
+      sky: [0.88, 0.95, 1.08],
+      fog: [0.2, 0.24, 0.3],
+      mist: 0.18,
+      moon: 0.88,
+    },
     under: cave([0.012, 0.014, 0.018]),
     falling: '',
   },
   flower: {
-    cast: { sun: [0.72, 0.72, 0.72], sky: [0.98, 0.84, 0.94], fog: [0.36, 0.28, 0.32], mist: 0.16 },
+    cast: {
+      sun: [0.72, 0.72, 0.72],
+      sky: [0.98, 0.84, 0.94],
+      fog: [0.36, 0.28, 0.32],
+      mist: 0.16,
+      moon: 0.74,
+    },
     under: cave([0.018, 0.011, 0.018], 0.18, [0.84, 0.66, 0.86]),
     falling: 'petal',
   },

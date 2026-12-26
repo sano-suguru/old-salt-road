@@ -105,7 +105,7 @@ function main(s: Site) {
     { routine: 'stand' },
   )
   // 蝋燭屋。売れ残りの蝋が、棚から床まで流れている。
-  const chandler = lot(s, 'cityC', '蝋燭屋', 922.2, 334, -21)
+  const chandler = lot(s, 'cityC', '蝋燭屋', 922.2, 334, -21, { look: 'red' })
   dwell(s, 'chandler', chandler, {
     店: [
       ['tableLong', { middle: true, called: '', top: ['candles', 'candle'] }],
@@ -122,7 +122,7 @@ function main(s: Site) {
   s.seat('chandler/rat', 'rat', inside(roomOf(chandler, '作業場')))
   s.seat('chandler/rat2', 'rat', inside(roomOf(chandler, '作業場'), 0.4, 0.5))
   // 仕立屋。採寸の途中で止まったままの死者が、戸に背を向けて立っている。
-  const tailor = lot(s, 'cityB', '仕立屋', 930.1, 349.8, -33)
+  const tailor = lot(s, 'cityB', '仕立屋', 930.1, 349.8, -33, { look: 'teal' })
   dwell(s, 'tailor', tailor, {
     土間: [
       [
@@ -148,7 +148,7 @@ function main(s: Site) {
     { mood: 'asleep' },
   )
   // 傾いた宿屋。旅人の荷だけが、寝台の脇に残る。
-  const inn = lot(s, 'cityE', '傾いた宿屋', 924, 323, 159)
+  const inn = lot(s, 'cityE', '傾いた宿屋', 924, 323, 159, { look: 'red' })
   dwell(s, 'leaning', inn, {
     台所: [
       'hearth',
@@ -190,7 +190,7 @@ function main(s: Site) {
 // 組合の館の裏と、北の屋敷町。
 function north(s: Site) {
   // 屋根の道。三つの家の屋上を、綱と板の橋でつなぐ。
-  const drug = lot(s, 'cityF', '薬種問屋', 946.6, 348.4, 90)
+  const drug = lot(s, 'cityF', '薬種問屋', 946.6, 348.4, 90, { look: 'red' })
   dwell(s, 'drug', drug, {
     厨房: ['stove', ['herbShelf', { called: '薬棚', fixed: ['bandage', 'salve'] }]],
     客間: [
@@ -240,7 +240,7 @@ function north(s: Site) {
     { routine: 'pray' },
   )
   // 写字生の家。同じ文を、紙がなくなった後も壁に書き続けた。
-  const scribe = lot(s, 'cityG', '写字生の家', 944.6, 334, 90)
+  const scribe = lot(s, 'cityG', '写字生の家', 944.6, 334, 90, { look: 'teal' })
   dwell(s, 'scribe', scribe, {
     工房: [
       ['desk', { called: '写字台', top: ['candle', 'book'], note: 'scholar' }],
@@ -252,7 +252,7 @@ function north(s: Site) {
     子どもの部屋: ['cot'],
     職人の寝床: ['cot', ['chest', {}]],
   })
-  const clerk = lot(s, 'cityB', '役人の家', 954.8, 333.4, 90)
+  const clerk = lot(s, 'cityB', '役人の家', 954.8, 333.4, 90, { look: 'red' })
   dwell(s, 'clerk', clerk, {
     土間: [
       ['desk', { called: '役人の机', fixed: ['coin*11'], top: ['book'] }],
@@ -376,7 +376,7 @@ function west(s: Site) {
     屋根裏: ['straw', ['chest', { fixed: ['boots'] }]],
   })
   // 運河の北岸。
-  const boatman = lot(s, 'cityA', '船頭の家', 919, 389, 90)
+  const boatman = lot(s, 'cityA', '船頭の家', 919, 389, 90, { look: 'red' })
   dwell(s, 'boatman', boatman, {
     店: [
       ['oar', { called: '' }],
@@ -406,7 +406,7 @@ function west(s: Site) {
     s.seat(`miller/rat${i}`, 'rat', inside(roomOf(miller, '土間'), 0.3 * i, 0.3))
   // 鐘楼が踏み抜く家。
   s.during('!crush1', () => {
-    const changer = lot(s, 'cityD', '両替屋', 943, 389, 88)
+    const changer = lot(s, 'cityD', '両替屋', 943, 389, 88, { look: 'red' })
     dwell(s, 'changer', changer, {
       帳場: [
         ['desk', { called: '両替の台', fixed: ['coin*22'], top: ['candle'] }],
@@ -444,7 +444,7 @@ function south(s: Site) {
   )
   s.seat('laundry/hand', 'hand', inside(roomOf(laundry, '寝床')))
   // 鐘撞きの家。耳を潰した跡と、数えた印。
-  const ringer = lot(s, 'cityA', '鐘撞きの家', 962, 410, 90)
+  const ringer = lot(s, 'cityA', '鐘撞きの家', 962, 410, 90, { look: 'red' })
   dwell(s, 'ringer', ringer, {
     店: [
       ['ropeCoil', { called: '' }],
@@ -492,7 +492,7 @@ function south(s: Site) {
     { ...inside(roomOf(store, '荷の棚'), 2, 0.5), turn: 3 },
     { mood: 'asleep' },
   )
-  const salter = lot(s, 'cityJ', '塩屋', 988, 409, 94)
+  const salter = lot(s, 'cityJ', '塩屋', 988, 409, 94, { look: 'teal' })
   dwell(s, 'salter', salter, {
     土間: [
       ['barrel', { called: '塩漬けの樽', fixed: ['meatDried*3'] }],
@@ -503,7 +503,7 @@ function south(s: Site) {
     寝床: ['cot'],
     織り子の部屋: ['straw', ['wardrobe', {}]],
   })
-  const fisher = lot(s, 'cityH', '網元の家', 1009, 405.6, 96)
+  const fisher = lot(s, 'cityH', '網元の家', 1009, 405.6, 96, { look: 'red' })
   dwell(s, 'fisher', fisher, {
     広い土間: [['barrel', { table: 'fisher' }], 'bench'],
     書斎: [
@@ -525,7 +525,7 @@ function south(s: Site) {
     織り子の部屋: ['straw', ['chest', { fixed: ['gambeson'] }]],
   })
   s.seat('tanner/ghoul', 'ghoul', { ...inside(tanner.rooms[0]!), turn: 2 }, { mood: 'hidden' })
-  const mason = lot(s, 'cityA', '石工の家', 1013.4, 344.6, 108)
+  const mason = lot(s, 'cityA', '石工の家', 1013.4, 344.6, 108, { look: 'teal' })
   dwell(s, 'mason', mason, {
     店: [
       ['workbench', { fixed: ['pickaxe'] }],
@@ -536,7 +536,7 @@ function south(s: Site) {
     徒弟の寝室: ['cot', 'cot'],
   })
   s.during('!crush2', () => {
-    const player = lot(s, 'cityB', '楽師の家', 1012, 388.4, 90)
+    const player = lot(s, 'cityB', '楽師の家', 1012, 388.4, 90, { look: 'red' })
     dwell(s, 'player', player, {
       土間: [
         ['bench', {}],
