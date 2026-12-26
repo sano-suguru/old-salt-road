@@ -501,7 +501,7 @@ function south(s: Site) {
     ],
     薪置き場: ['woodpile'],
     寝床: ['cot'],
-    織り子の部屋: ['bed', ['wardrobe', {}], ['cradle', { called: '' }]],
+    織り子の部屋: ['straw', ['wardrobe', {}]],
   })
   const fisher = lot(s, 'cityH', '網元の家', 1009, 405.6, 96)
   dwell(s, 'fisher', fisher, {
@@ -522,7 +522,7 @@ function south(s: Site) {
     ],
     薪置き場: [['crate', {}]],
     寝床: ['cot'],
-    織り子の部屋: ['cot', ['chest', { fixed: ['gambeson'] }]],
+    織り子の部屋: ['straw', ['chest', { fixed: ['gambeson'] }]],
   })
   s.seat('tanner/ghoul', 'ghoul', { ...inside(tanner.rooms[0]!), turn: 2 }, { mood: 'hidden' })
   const mason = lot(s, 'cityA', '石工の家', 1013.4, 344.6, 108)

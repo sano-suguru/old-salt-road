@@ -9,7 +9,8 @@ const same = (a: Stack, b: Stack) =>
   a.id === b.id &&
   !!itemOf(a.id).stack &&
   (a.wear ?? 1) === (b.wear ?? 1) &&
-  Math.abs((a.made ?? 0) - (b.made ?? 0)) < 6
+  // 傷む物だけ、作った時の近い物を同じ束にする。
+  (!itemOf(a.id).food?.keep || Math.abs((a.made ?? 0) - (b.made ?? 0)) < 6)
 export function give(list: Stack[], s: Stack) {
   let { n } = s
   const most = itemOf(s.id).stack ?? 1

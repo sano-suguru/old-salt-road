@@ -1,5 +1,5 @@
 import { entriesOf, has } from '../../core/keys.ts'
-import { coast, places, roads, size, veins, type Place } from '../../world/chart.ts'
+import { coast, places, roads, size, tracks, veins, type Place } from '../../world/chart.ts'
 import { cell, seen } from '../../sim/map.ts'
 import type { Game } from '../../sim/game.ts'
 import { stakeOrder } from '../../sim/story.ts'
@@ -145,6 +145,7 @@ function draw(g: Game, c: HTMLCanvasElement) {
   }
   for (const v of veins) partly(v, 'rgba(190,82,30,.55)', 1.4, [])
   for (const r of roads) partly(r.path, 'rgba(74,48,26,.85)', 1.6, [])
+  for (const r of tracks) partly(r.path, 'rgba(74,48,26,.7)', 1, [])
   p.font = '13px "Text"'
   p.textAlign = 'center'
   p.textBaseline = 'middle'

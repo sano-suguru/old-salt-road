@@ -6,6 +6,7 @@ import { calmed } from './foes/spawn.ts'
 import { call } from './bosses/knight.ts'
 import { topics, wares, type Topic } from './data/talk.ts'
 import { itemOf } from './data/items.ts'
+import { regionAt } from './map.ts'
 import type { Game } from './game.ts'
 import type { Offer } from './offers.ts'
 import { dusk, omenOf } from './omen.ts'
@@ -650,6 +651,7 @@ export function succeed(g: Game, cls: ClassId, at: Pos & { turn: number }) {
     hour = state.time - day
   state.time = day + (hour < landing.dawn ? landing.dawn : hour < 17 ? 17 : 24 + landing.dawn)
   state.hero = newHero(cls, at, old.nth + 1, state.time)
+  state.region = regionAt(g)
   state.shots = []
   state.followers = []
   disperse(g, at)

@@ -61,6 +61,8 @@ export type Box = {
   when: string | undefined
   // 目は遮るが、体は通す。開きかけの戸に使う。
   ghost?: boolean
+  // 跨げる高さ。段と基礎のほかの低い家具は、上に乗れないので避けて歩く。
+  step?: number
 }
 // 重さで抜ける床と橋。split があれば、上の板を外すとひびが見える。
 export type Frail = Pos & { id: string; turn: number; r: number; whole: Item; split?: Item }
@@ -161,6 +163,8 @@ export type Passage = {
   lock?: string
   when?: string
   oneWay?: boolean
+  // 案内を出す距離。口の奥まで歩いて入れる所は広く取る。
+  reach?: number
   // 舟で回る時間。追っている者は、ついて来られない。
   hours?: number
   // このクラスだけが使い方を知っている。ほかのクラスには why を見せる。
@@ -408,6 +412,9 @@ export class Site {
       stuff: b.stuff ?? 'stone',
       item: item.id,
       when: item.when,
+      ...(!item.house && b.z0 === 0 && b.z1 >= 0.35 && !partOf(item.part).floors?.length
+        ? { step: 0.3 }
+        : {}),
     }
     this.wall(box)
     return box

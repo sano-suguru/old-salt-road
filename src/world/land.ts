@@ -1,6 +1,6 @@
 import { cloud, grain } from '../art/grain.ts'
 import { clamp, mix, smooth, type Spot } from '../core/math.ts'
-import { coast, ridges, roads, size, veins } from './chart.ts'
+import { coast, ridges, roads, size, tracks, veins } from './chart.ts'
 import { kinds, soil, type Soil } from './soil.ts'
 
 // 地形。高さ、材の重み、水面を、位置だけから決める。升ごとに一度計算して使い回す。
@@ -358,7 +358,7 @@ export class Land {
     this.ops = [...ops]
     this.ways = []
     // 道は緩やかな勾配にならし、周りの斜面をなじませる。
-    for (const r of roads) {
+    for (const r of [...roads, ...tracks]) {
       const t = trail(curved(r.path), r.wide / 2 + 8),
         step = 3,
         z: number[] = []

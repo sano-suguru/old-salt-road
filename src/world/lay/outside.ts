@@ -1,12 +1,12 @@
 import { cloud } from '../../art/grain.ts'
 import { TAU, type Spot } from '../../core/math.ts'
 import { rng } from '../../core/rng.ts'
-import { roads } from '../chart.ts'
+import { roads, tracks } from '../chart.ts'
 import { beside, curved, trail } from '../land.ts'
 import { inBox, partOf, type Item, type Lay, type Site } from '../site.ts'
 
 // 屋外の並びとまとまり。柵、林、瓦礫、道端の物を、理由のある所へ集めて置く。
-const ways = roads.map((r) => ({ wide: r.wide, t: trail(curved(r.path), 9) }))
+const ways = [...roads, ...tracks].map((r) => ({ wide: r.wide, t: trail(curved(r.path), 9) }))
 // 道の縁からの距離。道の上は負。
 export function roadside(x: number, y: number) {
   let best = 99

@@ -13,12 +13,14 @@ export function ways(s: Site) {
     '坑道へ入る',
     { ...s.at(998, 492), turn: quarter },
     { ...under('mine-upper', 998, 477.6), turn: -quarter },
+    { reach: 2.8 },
   )
   s.pass(
     'vent',
     '換気の穴',
     { ...s.at(1042.4, 490.2), turn: quarter },
     { ...under('mine-upper', 1047, 477.6), turn: -quarter },
+    { reach: 2.4 },
   )
   s.pass(
     'shaft',

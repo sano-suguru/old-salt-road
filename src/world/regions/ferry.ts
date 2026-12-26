@@ -4,16 +4,72 @@ import { furnish } from '../lay/inside.ts'
 import { fence, grove, things } from '../lay/outside.ts'
 import type { Region } from '../region.ts'
 
-// 前の主人公が訪れた土地には、乗ってきた舟で近くの岸まで回れる。舟は戻らないので、帰りは歩く。
-const landings = [
-  ['city', '都の北の浜', 957, 57, Math.PI / 2],
-  ['fortress', '城塞の下の岩場', 1173, 91.4, Math.PI / 2],
-  ['forest', '森の東の入江', 1412.6, 265.4, 2.4],
-  ['mine', '鉱山へ続く南の浜', 1100.4, 914.6, -Math.PI / 2],
-  ['flower', '花の丘の下の浜', 1130.4, 915, -Math.PI / 2],
-  ['marsh', '沼へ続く南の岸', 764, 962.6, -Math.PI / 2],
-  ['field', '古戦場の南の岸', 505, 964, -Math.PI / 2],
-] as const
+// 前の主人公が訪れた土地には、乗ってきた舟で回れる。舟は戻らないので、帰りは歩く。
+// 岸から遠い土地では、街道を歩いた先（inland）に着く。同じ野を何度も走らせない。
+type Landing = {
+  id: string
+  name: string
+  x: number
+  y: number
+  turn: number
+  sign: string
+  inland?: { x: number; y: number; turn: number }
+}
+const landings: Landing[] = [
+  {
+    id: 'city',
+    name: '都の西の門の手前',
+    x: 957,
+    y: 57,
+    turn: Math.PI / 2,
+    sign: '南　都の西の門',
+    inland: { x: 914.4, y: 246, turn: Math.PI / 2 },
+  },
+  {
+    id: 'fortress',
+    name: '城塞の下の岩場',
+    x: 1173,
+    y: 91.4,
+    turn: Math.PI / 2,
+    sign: '南　見張りの城塞',
+  },
+  { id: 'forest', name: '森の東の入江', x: 1412.6, y: 265.4, turn: 2.4, sign: '西　呼び声の森' },
+  {
+    id: 'mine',
+    name: '鉱山の東の街道',
+    x: 1100.4,
+    y: 914.6,
+    turn: -Math.PI / 2,
+    sign: '北　花の丘。その先、街道を北へ行けば、血の鉱山',
+    inland: { x: 1159, y: 513, turn: -2.6 },
+  },
+  {
+    id: 'flower',
+    name: '花の丘の下の浜',
+    x: 1130.4,
+    y: 915,
+    turn: -Math.PI / 2,
+    sign: '北　花の丘',
+  },
+  {
+    id: 'marsh',
+    name: '沼の西の街道',
+    x: 764,
+    y: 962.6,
+    turn: -Math.PI / 2,
+    sign: '北　街道。街道の北に、沈み村の沼',
+    inland: { x: 706, y: 588, turn: -0.5 },
+  },
+  {
+    id: 'field',
+    name: '赤旗の丘の麓',
+    x: 505,
+    y: 964,
+    turn: -Math.PI / 2,
+    sign: '北　赤旗の丘。その先、街道を北へ行けば、赤旗の古戦場',
+    inland: { x: 538, y: 884, turn: -1.1 },
+  },
+]
 // 渡し場。最初の主人公は、夕方にここへ着く。
 export const ferry: Region = {
   id: 'ferry',
@@ -98,12 +154,12 @@ export const ferry: Region = {
       clump: 0.6,
     })
     s.put('boat', 96.4, 315.6, { turn: 0.1, z: -0.1 })
-    for (const [id, name, x, y, turn] of landings) {
+    for (const { id, name, x, y, turn, sign, inland } of landings) {
       s.pass(
         `shore/${id}`,
         `舟で、${name}へ回る`,
         { ...s.at(95.3, 317.6), z: 0.85 },
-        { ...s.at(x, y), turn },
+        inland ? { ...s.at(inland.x, inland.y), turn: inland.turn } : { ...s.at(x, y), turn },
         { when: `been/${id}`, oneWay: true, hours: 1 },
       )
       const side = turn + Math.PI / 2,
@@ -116,6 +172,9 @@ export const ferry: Region = {
       s.put('ropeCoil', ...by(0.4, 1.8))
       s.put('chainPost', ...by(-1, 2.2))
       s.put('boots', ...by(1.6, -1.6), { turn })
+      const mark = by(6.4, -2.2)
+      s.put('signpost', ...mark, { turn })
+      s.post(`shore/${id}/sign`, 'sign', '道しるべ', s.at(...mark), { text: sign })
     }
     s.post('start', 'start', '', { ...s.at(94.9, 318.4), z: 0.85 }, { turn: 0 })
     s.post('parade', 'parade', '', s.at(110, 320.6))

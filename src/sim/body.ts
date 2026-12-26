@@ -343,7 +343,9 @@ export function treated(g: Game, at: number, id: string) {
       ? '傷の熱が引いていく'
       : how === 'splint'
         ? '折れた所を固定した'
-        : '血が止まった',
+        : bleeding(h) > 0.05
+          ? '血が止まった。ほかの傷からは、まだ流れている'
+          : '血が止まった',
   )
 }
 export const refuse = (g: Game, why: string) => {

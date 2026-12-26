@@ -13,7 +13,6 @@ export function homes(s: Site) {
       ['herbShelf', { called: '薬棚', fixed: ['bandage', 'herb'] }],
       ['shelf', { called: '' }],
       ['candelabra', { lit: true }],
-      'stool',
     ],
     台所: [
       ['hearth', { lit: true }],
@@ -23,12 +22,12 @@ export function homes(s: Site) {
       'chair',
       'chair',
     ],
-    寝室: ['bed', ['chest', { called: '' }], ['cradle', { called: '' }], 'rug', 'painting'],
+    寝室: ['bed', ['cradle', { called: '' }], 'rug', 'painting'],
     薬の部屋: [
+      ['cot', { at: [2.3, -1.1], turn: -quarter }],
       ['desk', { called: '', top: ['candle', 'book'], lit: true }],
       ['shelfBooks', {}],
       ['dryingRack', {}],
-      ['cot', {}],
     ],
   })
   const [shop, kitchen, room, attic] = physic.rooms

@@ -260,9 +260,11 @@ function struggle(g: Game, h: Hero, i: Input) {
     h.act = { name: 'caught', t: 0, beat: [1, 9999, 1], struck: [] }
   h.act.t++
   const press = i.shove || i.attack || i.dodge || i.heavy
-  if (press && h.breath > 1) {
+  if (press) {
+    // 息が尽きても、弱い力でもがき続けられる。
     held.pull -=
-      (h.cls === 'headsman' ? 30 : h.cls === 'knight' ? 27 : 23) * (h.breath > 15 ? 1 : 0.6)
+      (h.cls === 'headsman' ? 30 : h.cls === 'knight' ? 27 : 23) *
+      (h.breath > 15 ? 1 : h.breath > 1 ? 0.6 : 0.35)
     h.breath = Math.max(0, h.breath - 4)
     g.sound('cloth', h, 5, { by: 'hero' })
   }
@@ -444,8 +446,10 @@ export function slide(g: Game, h: Hero) {
     }
     // 歩いている間は、落ちれば傷つく高さの縁で止まる。走る時と避ける時は、そのまま落ちる。
     const careful = h.vz === 0 && !h.running && h.act?.name !== 'dodge' && !h.stagger && !h.held
+    // 階段の途中では、低い所からも横へ踏み外さない。
+    const edge = Math.abs(space.deck(h.layer, old.x, old.y, h.z)?.rise ?? 0) > 1 ? 0.6 : brink
     const steep = (x: number, y: number) =>
-      careful && !afloat && h.z - space.stand(h.layer, x, y, h.z) > brink && !wet(x, y)
+      careful && !afloat && h.z - space.stand(h.layer, x, y, h.z) > edge && !wet(x, y)
     if ((!afloat && deep(h.x, h.y)) || steep(h.x, h.y)) {
       const sx = h.x - old.x,
         sy = h.y - old.y

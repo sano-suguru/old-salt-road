@@ -114,7 +114,7 @@ export function offers(g: Game): Offer[] {
     if (p.when && !g.space.on(p.when)) continue
     for (const side of ['a', 'b'] as const) {
       if (side === 'b' && p.oneWay) continue
-      if (!close(p[side], 1.6)) continue
+      if (!close(p[side], p.reach ?? 1.8)) continue
       if (p.lock && !state.flags[`open/${p.id}`]) lockOffers(g, p.id, p.lock, p.name, p[side], out)
       else
         out.push({

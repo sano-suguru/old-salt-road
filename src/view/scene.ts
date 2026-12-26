@@ -235,7 +235,11 @@ export class Scene {
       state.beat.last >= 0 && sinceBeat < 3.4
         ? Math.max(0, Math.sin(sinceBeat * 5)) * Math.exp(-sinceBeat * 1.1)
         : 0
-    const beat = Math.min(1, heartbeat(seconds) * (0.45 + 0.55 * o.flash) + thump)
+    // 心臓が止まった後は脈打たず、神の血の光も失われる。
+    const beat =
+      state.ending === 'stop'
+        ? -0.5
+        : Math.min(1, heartbeat(seconds) * (0.45 + 0.55 * o.flash) + thump)
     const room = site.room({ ...eye, z: eye.z + 0.2 }),
       cut = room && cutaway(room, this.eye.angle, eye.z),
       indoors = !!room,
@@ -521,7 +525,7 @@ export class Scene {
     }
     if (!l.flame || !this.sight.sees({ layer: l.layer, x: l.x, y: l.y, z: h.z })) {
       // 炎は、背を向けていても、遮る物がなければ見える。
-      if (!l.flame || !g.site.glows[0]) return
+      if (!l.flame) return
       if (g.space.ray(l.layer, { x: h.x, y: h.y, z: h.z + 1.5 }, l) < 0.94) return
     }
     if (l.kind === 'blaze') {

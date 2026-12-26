@@ -134,7 +134,19 @@ export class Furnisher {
       back = part.lo[1],
       base = room.z - this.house.item.z
     const lay = (x: number, y: number, turn: number): Spot => ({ name, o, x, y, turn })
-    if (o.at) return lay(o.at[0], o.at[1], o.turn ?? 0)
+    if (o.at) {
+      const turn = o.turn ?? 0,
+        across = Math.abs(Math.cos(turn)) > 0.5
+      if (part.solids?.length && !hung.has(name))
+        this.taken.push({
+          x: o.at[0],
+          y: o.at[1],
+          w: (across ? wide : deep) - 0.1,
+          d: (across ? deep : wide) - 0.1,
+          z: base,
+        })
+      return lay(o.at[0], o.at[1], turn)
+    }
     if (o.middle || flat.has(name)) {
       const x = room.x + (o.middle ? 0 : (this.r() - 0.5) * room.w * 0.4),
         y = room.y + (o.middle ? 0 : (this.r() - 0.5) * room.d * 0.4)

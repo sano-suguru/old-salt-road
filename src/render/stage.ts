@@ -420,7 +420,9 @@ export class Stage {
       for (let i = 0; i < bounds.length; i += 6) if (pierced(rise, bounds, ends, i)) return true
       return false
     }
-    return covers(hero.tall * 0.25) || covers(hero.tall * 0.8)
+    // 足元だけに重なる低い物は抜かない。
+    const low = it.z + m.hi[2] * size < hero.z + hero.tall
+    return covers(hero.tall * 0.8) || (!low && covers(hero.tall * 0.25))
   }
   // 隠している物と、その中の家具を抜く。主人公を載せている物は残し、手前だけを切る。
   private omit(list: readonly Item[], hero: Shot['hero']) {

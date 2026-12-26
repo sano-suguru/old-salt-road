@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { hourOf } from '../src/sim/state.ts'
 import { succeed } from '../src/sim/story.ts'
 import { offers } from '../src/sim/offers.ts'
+import { partOf, type Item } from '../src/world/site.ts'
 import { at, run, use, village } from './sim-arena.ts'
 
 // 都の南の城壁の上。町の側には手すりがない。
@@ -27,6 +28,28 @@ describe('高い所の縁', () => {
     run(g, 90, { my: -1, mx: 0.1, run: true })
     expect(hero.z).toBeLessThan(z - 3)
     expect(hero.hp).toBeLessThan(100)
+  })
+})
+describe('階段', () => {
+  it('途中から横へ歩いても、踏み外さない', () => {
+    const g = village(),
+      { hero } = g.state,
+      of = (item: Item) => partOf(item.part).floors?.find((f) => Math.abs(f.rise ?? 0) > 2)
+    const item = g.site.items.find((i) => i.part === 'shedB')!,
+      f = of(item)!
+    const x = item.x + f.x * Math.cos(item.turn) - f.y * Math.sin(item.turn),
+      y = item.y + f.x * Math.sin(item.turn) + f.y * Math.cos(item.turn)
+    const way = item.turn + (f.turn ?? 0)
+    for (const side of [-1, 1]) {
+      Object.assign(hero, { layer: 0, x, y })
+      hero.z = g.space.stand(0, x, y, item.z + f.z + 0.2)
+      const z = hero.z
+      run(g, 60, () => ({
+        mx: -Math.sin(way) * side,
+        my: Math.cos(way) * side,
+      }))
+      expect(Math.abs(hero.z - z)).toBeLessThan(0.7)
+    }
   })
 })
 describe('次の主人公が着く時刻', () => {
