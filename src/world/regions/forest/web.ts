@@ -34,6 +34,8 @@ function decks(s: Site) {
   flat(1320.4, 406.4, low)
   span(s, [1320.4, 406.4 - half], [1319, 397.2 + half], low)
   flat(1319, 397.2, low)
+  // 広場から上がる口。門番の家と上の段へは、ここからが近い。
+  s.put('hangStair', 1319 + half + 1.88, 397.2, { z: base, turn: Math.PI })
   span(s, [1319, 397.2 - half], [1320, 388 + half], low)
   flat(1320, 388, low)
   // 道の上を西へ渡り、広場へ下りる。
@@ -59,6 +61,7 @@ function decks(s: Site) {
   flat(1318.6, 330.4, low)
   s.put('hangStair', 1318.6, 326.9, { z: base, turn: quarter })
   things(s, [
+    ['lanternHook', 1325.4, 398.6, 0, { lit: true }],
     ['lanternHook', 1323, 414.6, 0, { z: low, lit: true }],
     ['ropeCoil', 1321, 414.8, 0.4, { z: low }],
     ['basket', 1321.5, 405.6, 0.3, { z: low }],

@@ -42,7 +42,7 @@ import { forebode } from './omen.ts'
 import { danger, follow, offers, perform, tilled, unrest } from './offers.ts'
 import { fly } from './shots.ts'
 import { arise, spawn } from './foes/spawn.ts'
-import { isNight, rate } from './state.ts'
+import { rate } from './state.ts'
 import { open } from './stores.ts'
 import { closing, finish, grasp, heaved, tell, trade } from './story.ts'
 import { ignite } from './strike.ts'
@@ -441,5 +441,5 @@ function sleep(g: Game) {
     g.news.push({ kind: 'say', text: '物音で目が覚めた' })
     return
   }
-  if (state.time >= h.asleep.until || (h.tired <= 0 && !isNight(state))) delete h.asleep
+  if (state.time >= h.asleep.until) delete h.asleep
 }

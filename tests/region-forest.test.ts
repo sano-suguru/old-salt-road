@@ -115,6 +115,17 @@ describe('夜ごとに塞がる道', () => {
     expect(over(gates.N.y)).toBeGreaterThan(low - 1)
     expect(Math.max(...path.map((p) => p.z))).toBeGreaterThan(high - 0.6)
   })
+  it('広場の東の地面から、門番の家の前の台へ短い距離で上がれる', () => {
+    const g = forest(1308, 422),
+      router = new Router(g.space)
+    const path = router.find(
+      { layer: 0, x: 1326, y: 397.2, z: g.space.ground(0, 1326, 397.2) },
+      { layer: 0, x: 1319, y: 397.2, z: low },
+      { r: 0.28, tall: 1.7, drop: 0.6, most: 20000 },
+    )!
+    const long = path.reduce((n, p, i) => (i ? n + dist(p, path[i - 1]!) : 0), 0)
+    expect(long).toBeLessThan(12)
+  })
   it('洞窟には、門の南と北と広場の三つの出入口がある', () => {
     const g = forest(1308, 422)
     const ends = g.site.passages
@@ -214,6 +225,18 @@ describe('真似る声の主との戦い', () => {
     run(g, 2, {}, safe)
     cut(g, f, 60)
     expect(was - f.hp).toBeGreaterThan(90)
+  })
+  it('矢が髪で止まった時は、届いていないことと、髪を切るか焼けばよいことを知らせる', () => {
+    const g = forest(1352, 367),
+      f = beast(g, 3, hunting(g)),
+      full = foeOf('mimic').hp
+    run(g, 2, {}, safe)
+    hurtFoe(g, f, { harm: 40, how: 'pierce', weight: 6, from: 0, by: 'hero' })
+    const log = run(g, 2, {}, safe)
+    expect(full - f.hp).toBeLessThan(8)
+    expect(f.form['hair']).toBe(1)
+    expect(log.said.join()).toMatch(/届かない.*髪を切るか/)
+    expect(g.news.some((n) => n.kind === 'hint' && n.id === 'turned')).toBe(false)
   })
   it('髪を失うたびに、いちばん遠い幹まで逃げて隠れる', () => {
     const g = forest(1352, 367)

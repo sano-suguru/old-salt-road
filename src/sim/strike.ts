@@ -212,7 +212,10 @@ export function hurtFoe(g: Game, f: Foe, c: Cut): boolean {
   if (weak?.open && ((f.form['open'] ?? 0) > 0.5 || (d.size === 'large' && f.stagger > 0)))
     harm *= weak.open
   // 髪などを切り落とせる相手のために、軽減する前の刃の深さを残す。
-  if (c.how === 'slash' && f.form['hair']) f.form['cut'] = (f.form['cut'] ?? 0) + harm
+  if (f.form['hair'] && c.how !== 'burn') {
+    const key = c.how === 'slash' ? 'cut' : 'snag'
+    f.form[key] = (f.form[key] ?? 0) + harm
+  }
   if (f.form['proof']) harm *= 1 - f.form['proof']
   f.hp -= harm
   f.hurt = g.tick
@@ -222,7 +225,7 @@ export function hurtFoe(g: Game, f: Foe, c: Cut): boolean {
   const turned = c.how !== 'burn' && f.hp > 0 && harm < c.harm * 0.4
   if (turned) {
     f.form['turned'] = 1
-    if (c.by === 'hero') g.hint('turned')
+    if (c.by === 'hero' && !f.form['hair']) g.hint('turned')
   } else delete f.form['turned']
   if (c.by) f.form['last'] = c.by === 'hero' ? 1 : 2
   if (f.poise >= d.poise) {

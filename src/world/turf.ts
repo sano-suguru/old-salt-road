@@ -128,7 +128,7 @@ const leaf = (x: number, y: number, thick: number) => {
       const hue = chance(a, b, 301)
       set(
         hue < 0.45 ? tone.russet : hue < 0.8 ? tone.clay : tone.hay,
-        0.32 + 0.4 * chance(a, b, 302) + (f > 0 ? 0.08 : 0),
+        0.24 + 0.32 * chance(a, b, 302) + (f > 0 ? 0.08 : 0),
         out.z + 0.03,
         true,
       )
@@ -280,10 +280,17 @@ function dress(kind: number, i: number, j: number, x: number, y: number, second:
       set(tone.hay, 0.34 + lay * 0.4 + (broad - 0.5) * 0.3, swell + 0.02 + Math.max(0, lay) * 0.09)
       return
     }
-    case soil.leaves:
-      set(tone.earth, 0.26 + fine * 0.26, swell - 0.03 + (fine - 0.5) * 0.08)
-      leaf(x, y, 0.62)
+    case soil.leaves: {
+      // 落ち葉は吹き溜まりに寄せ、間には湿った土と苔を見せる。
+      const drift = step(0.42, 0.66, cloud(x * 0.34 + 7, y * 0.34, 71))
+      set(
+        broad > 0.66 && drift < 0.4 ? tone.moss : tone.earth,
+        (broad > 0.66 && drift < 0.4 ? 0.1 : 0.2) + fine * 0.2 + drift * 0.05,
+        swell - 0.03 + (fine - 0.5) * 0.08 + drift * 0.04,
+      )
+      leaf(x, y, 0.05 + 0.5 * drift)
       return
+    }
     case soil.flower:
       set(tone.moss, 0.26 + fine * 0.3, swell + (fine - 0.5) * 0.05)
       if (blade(i, j, x, y, 0.52, 0.3, 2)) {

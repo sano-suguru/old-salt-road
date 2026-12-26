@@ -152,15 +152,33 @@ function fight(g: Game, f: Foe, d: FoeDef, v: View) {
 }
 // 呼ぶ声。会ったことのある住民の声を選ぶ。言葉には、本人が言わないはずの所がある。
 const lines: Partial<Record<FolkId, readonly string[]>> = {
-  liese: ['「戸を開けて。もう夜は明けたの」', '「こっちよ。灯りは、消してきて」'],
-  jost: ['「止まるな。息を止めて、こっちへ来い」', '「いい仕事がある。素手で来い」'],
-  berta: ['「もっと大きな声で呼んで。夫が起きたの」', '「鐘が鳴らないの。上がってきて」'],
-  mathis: ['「ちょうど214だ。もう、数えなくていい」', '「馬に乗っておいで。岸にいるから」'],
+  liese: [
+    '「戸を開けて。もう夜は明けたの」',
+    '「こっちよ。灯りは、消してきて」',
+    '「開けないで。……開けて。開けないで」',
+  ],
+  jost: [
+    '「止まるな。息を止めて、こっちへ来い」',
+    '「いい仕事がある。素手で来い」',
+    '「刃はもう要らん。ここに置いていけ」',
+  ],
+  berta: [
+    '「もっと大きな声で呼んで。夫が起きたの」',
+    '「鐘が鳴らないの。上がってきて」',
+    '「楽譜は読めるの。声を貸して」',
+  ],
+  mathis: [
+    '「ちょうど214だ。もう、数えなくていい」',
+    '「馬に乗っておいで。岸にいるから」',
+    '「紙に名前を書いて。声に出して読んで」',
+  ],
 }
 const strangers = [
   '「助けて。足が動かない。名前を言って」',
   '「渡し舟で、ひとりだったでしょう。見ていたよ」',
-  '「助けて。足が動かない。名前を言って」',
+  '「火を消して。まぶしくて、顔が見えない」',
+  '「さっきも、同じ所を通ったでしょう」',
+  '「おかえり。きのうも来てくれたね」',
 ] as const
 export function voices(g: Game): FolkId[] {
   const all: FolkId[] = ['liese', 'jost', 'berta', 'mathis']
@@ -197,8 +215,19 @@ export function tend(g: Game, f: Foe) {
     delete form['cut']
     if (hair > 0) {
       hair -= cut / 330
+      if (g.once('mimicCut')) g.say('髪が切れて落ちた。口が、少し下がってくる')
       g.sound('cloth', f, 0, { who: f.kind, far: 16 })
       mark(g, 'blood', f, 0.12)
+    }
+  }
+  if (form['snag']) {
+    delete form['snag']
+    if (hair > 0) {
+      g.sound('cloth', f, 0, { who: f.kind, far: 16 })
+      if (g.tick >= (form['told'] ?? 0)) {
+        form['told'] = g.tick + 25 * rate
+        g.say('髪の束に絡んで、体まで届かない。髪を切るか、火で焼くかだ')
+      }
     }
   }
   if (f.burning) {

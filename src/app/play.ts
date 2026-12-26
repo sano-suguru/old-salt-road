@@ -187,7 +187,7 @@ export class Play {
       const { hero } = game.state
       const pressed = game.active.some(
         (f) =>
-          f.dead === undefined && f.mind === 'chase' && f.layer === hero.layer && dist(f, hero) < 4,
+          f.dead === undefined && f.mind === 'chase' && f.layer === hero.layer && dist(f, hero) < 6,
       )
       this.list =
         hero.dead === undefined && !this.placing

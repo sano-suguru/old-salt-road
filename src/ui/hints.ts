@@ -112,8 +112,8 @@ export const hints: readonly Hint[] = [
   },
   {
     id: 'turned',
-    text: '硬い音がしたら、盾か甲で止められている。脚を狙うか、背後へ回るか、{shove} で崩してから打つ',
-    long: 9,
+    text: '硬い音は、盾か甲で止められた音だ。脚か背後を狙うか、{shove} で崩す',
+    long: 7,
   },
   {
     id: 'behind',
