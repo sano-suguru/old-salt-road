@@ -277,9 +277,10 @@ export class Stage {
     this.ground.refresh()
   }
   // 画面に入る物が揃ったか。読み込み中と暗転の終わりを決める。
+  // 画面の隅は、中央から18 mほど離れている。
   ready(x: number, y: number) {
     if (this.lost) return false
-    const missing = this.ground.missing(x, y, 14)
+    const missing = this.ground.missing(x, y, 19)
     let parts = 0
     for (const it of this.paint.items())
       if (
@@ -299,11 +300,11 @@ export class Stage {
       all++
       if (this.atlas.waiting(it.part)) left++
     }
-    return { left: left + this.ground.missing(x, y, 14), all: all + 16 }
+    return { left: left + this.ground.missing(x, y, 19), all: all + 25 }
   }
   // 別の場所へ移る前に、行き先の地面と部品を頼んでおく。
   prepare(x: number, y: number, layer: number) {
-    this.ground.ask(layer, x, y, 16)
+    this.ground.ask(layer, x, y, 19)
     if (!this.site) return
     for (const it of this.site.itemsNear(layer, x - 20, y - 20, x + 20, y + 20, new Set()))
       this.atlas.want(it.part)
