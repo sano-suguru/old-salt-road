@@ -8,7 +8,7 @@ import { offers } from '../src/sim/offers.ts'
 import type { Foe } from '../src/sim/state.ts'
 import { ignite } from '../src/sim/strike.ts'
 import { mast, stake, trenches } from '../src/world/regions/field/land.ts'
-import { arena, carry, hunting, put, reload, run, use, village } from './sim-arena.ts'
+import { arena, carry, hunting, order, put, reload, run, use, village } from './sim-arena.ts'
 import { unreached } from './world-walk.ts'
 
 // 赤旗の古戦場と花の丘。旗持ちの対処法、倒さずに楔を打つ道、静かな場所の約束を確かめる。
@@ -212,6 +212,31 @@ describe('旗持ちを倒さずに楔を打つ', () => {
     expect(reload(g).flag('stroke/field')).toBe(3)
     // 音に気づいた者が、近づいてきている。
     expect(g.active.some((f) => alive(f) && f.kind === 'armored' && f.mind !== 'work')).toBe(true)
+  })
+  it('大槌を振る途中で止められても、すぐに戻れば上げかけた所から振れる', () => {
+    const g = field(583, 802.6),
+      h = g.state.hero,
+      id = 'stake/field/hill',
+      again = { do: 'use', act: 'drive', target: id } as const
+    order(g, again)
+    run(g, 60)
+    const before = h.task!.t
+    put(g, 'walker', 1, 0)
+    h.stagger = 12
+    run(g, 2)
+    expect(h.task).toBeUndefined()
+    expect(g.flag('maulUp')).toBe(0)
+    // よろめいている間に押した操作も、収まってから効く。
+    order(g, again)
+    run(g, 20, {}, () => !!h.task)
+    expect(h.task!.t).toBeGreaterThan(before * 0.5)
+    expect(h.task!.t).toBeLessThan(before)
+    // 長く離れると、初めからになる。
+    order(g, { do: 'stop' })
+    g.state.foes = []
+    run(g, 400)
+    order(g, again)
+    expect(h.task!.t).toBeLessThan(3)
   })
   it('一打ごとの衝撃で、足元の死者がよろめく', () => {
     const g = field(583, 802.6),

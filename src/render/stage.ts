@@ -406,7 +406,8 @@ export class Stage {
   private hides(it: Thing, hero: Shot['hero'], camera: Camera, near: number) {
     const size = it.size ?? 1,
       m = this.atlas.models.get(it.part)
-    if (!m || m.hi[2] * size < 1.3) return false
+    // 腰より低い物には隠れない。水の中にいる時は、桟橋の床にも隠れる。
+    if (!m || it.z + m.hi[2] * size < hero.z + 1.3) return false
     const sa = Math.sin(camera.angle),
       ca = Math.cos(camera.angle),
       c = Math.cos(it.turn),

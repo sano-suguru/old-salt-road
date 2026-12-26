@@ -1,12 +1,13 @@
 import { bodies, stock, type Subject } from '../body/index.ts'
 import type { Carved, Order } from './carver.worker.ts'
 
-// 体の断面を先に頼んでおく窓口。揃うまで、その体は描かない。
+// 体の断面を先に頼んでおく窓口。揃うまで、初めての体は描かず、持ち替えた体は前の持ち物のまま描く。
 export class Carver {
   private hand = new Worker(new URL('./carver.worker.ts', import.meta.url), { type: 'module' })
   private next = 1
   private state = new Map<string, 'wait' | 'ready'>()
   private keys = new Map<number, string>()
+  private last = new Map<string, Pick<Subject, 'right' | 'left' | 'back' | 'vein'>>()
   constructor() {
     this.hand.onmessage = (e: MessageEvent<Carved>) => {
       stock(e.data.goods)
@@ -32,6 +33,24 @@ export class Carver {
     )
     this.hand.postMessage({ id, kind, seed, state } satisfies Order)
     return false
+  }
+  // 今描ける姿。持ち替えた物の断面を待つ間に、体が消えないようにする。
+  shown(s: Subject): Subject | undefined {
+    const who = `${s.kind}/${s.seed}`
+    if (this.ready(s)) {
+      const { right, left, back, vein } = s
+      this.last.set(who, {
+        ...(right && { right }),
+        ...(left && { left }),
+        ...(back && { back }),
+        ...(vein !== undefined && { vein }),
+      })
+      return s
+    }
+    const old = this.last.get(who)
+    if (!old) return undefined
+    const { right: _r, left: _l, back: _b, vein: _v, ...rest } = s
+    return { ...rest, ...old }
   }
   get busy() {
     return this.keys.size

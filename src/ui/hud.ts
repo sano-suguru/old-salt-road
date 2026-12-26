@@ -142,7 +142,13 @@ export class Hud {
     const caught = hero.held,
       { task } = hero,
       doing = !caught && task && task.need > 8 && task.need <= 6000 ? task : undefined
-    if (caught || doing) {
+    // 取り付いた虫は小さくて見えにくいので、払い落とすまで操作を出しておく。
+    const cling =
+      !caught &&
+      !doing &&
+      hero.dead === undefined &&
+      g.active.some((f) => f.kind === 'leech' && f.form['held'])
+    if (caught || doing || cling) {
       offers = []
       at = { x: own.x, y: Math.max(8, own.y - 34) }
     }
@@ -150,14 +156,23 @@ export class Hud {
     const most = calm ? rows : 1
     const key = caught
       ? 'held'
-      : doing
-        ? doing.name
-        : `${most}${offers.map((o) => `${o.text}${o.why ?? ''}`).join('|')}/${pick}`
+      : cling
+        ? 'cling'
+        : doing
+          ? doing.name
+          : `${most}${offers.map((o) => `${o.text}${o.why ?? ''}`).join('|')}/${pick}`
     if (key !== this.promptKey) {
       this.promptKey = key
       const first = clamp(pick - most + 1, 0, Math.max(0, offers.length - most))
       this.prompt.replaceChildren(
-        caught ? el('p', 'on', el('kbd', '', keyName(this.settings.keys.shove)), '振りほどく') : '',
+        caught || cling
+          ? el(
+              'p',
+              'on',
+              el('kbd', '', keyName(this.settings.keys.shove)),
+              caught ? '振りほどく' : '血吸い虫を払い落とす',
+            )
+          : '',
         doing ? el('p', '', doing.name) : '',
         ...offers
           .map((o, i) =>
@@ -173,7 +188,7 @@ export class Hud {
       )
       this.prompt.classList.toggle('many', most > 1 && offers.length > 1)
     }
-    this.prompt.style.display = (offers.length || caught || doing) && at ? '' : 'none'
+    this.prompt.style.display = (offers.length || caught || doing || cling) && at ? '' : 'none'
     if (at) {
       // 主人公や敵に重なる時は、頭の上か足元へ逃がす。
       const { offsetHeight: tall, firstElementChild: row } = this.prompt,
@@ -205,8 +220,10 @@ export class Hud {
       this.placeBox.className = 'place'
       this.placeUntil = 0
     }
+    // 倒れた後は、それまでの知らせを片付け、倒れた体だけを見せる。
+    if (hero.dead !== undefined) for (const v of this.list.splice(0)) v.e.remove()
     // 体の不調と武器の傷みは、悪くなった時だけ伝える。
-    if (g.tick % 15 === 0) {
+    else if (g.tick % 15 === 0) {
       const words = bodyWords(hero)
       for (const w of words) if (w.bad && !w.told && !this.body.has(w.text)) this.say(w.text, now)
       this.body = new Set(words.map((w) => w.text))

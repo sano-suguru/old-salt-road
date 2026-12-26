@@ -48,8 +48,7 @@ export const hints: readonly Hint[] = [
   },
   {
     id: 'leech',
-    text: '血吸い虫は血を吸い続ける。{shove} か {dodge} で払い落とす。松明の火も嫌う',
-    by: ['shove', 'dodge'],
+    text: '血吸い虫は、払い落とすまで血を吸い続ける。松明の火を嫌い、灯していれば離れる',
     long: 8,
   },
   {

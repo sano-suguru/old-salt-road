@@ -29,6 +29,7 @@ export class Play {
   private list: Offer[] = []
   private pick = 0
   private pinned = ''
+  private near = { x: 0, y: 0, layer: 0 }
   private order = new Order()
   // 建てる物を選んで、置く所を決めている間。
   placing: { kind: Built['kind']; turn: number } | undefined
@@ -138,9 +139,12 @@ export class Play {
   use() {
     const o = this.list[this.pick]
     const { task } = this.game.state.hero
-    // 作業の間にもう一度押すと、手を止める。
-    if (task) this.controls.send({ do: 'stop' })
-    else if (o)
+    // 続けて押した時に同じ行動ができるよう、選んだ物を保つ。覗いた後は、戸を開ける方へ戻す。
+    if (o) this.pinned = o.act === 'peek' ? '' : keyOf(o)
+    // 作業の間にもう一度押すと、手を止める。すぐ終わる行動は、続けて押しても止めない。
+    if (task && (task.act !== 'peeking' || o?.act === 'peek')) {
+      if (task.need > 30) this.controls.send({ do: 'stop' })
+    } else if (o)
       this.controls.send({
         do: 'use',
         act: o.act,
@@ -191,7 +195,9 @@ export class Play {
           : []
       const at = this.list.findIndex((o) => keyOf(o) === this.pinned)
       this.pick = Math.max(0, at)
-      if (at < 0) this.pinned = ''
+      // 掴まれるなどで一度消えた行動は、戻るまで覚えておく。離れたら忘れる。
+      if (at >= 0) this.near = { x: hero.x, y: hero.y, layer: hero.layer }
+      else if (this.near.layer !== hero.layer || dist(this.near, hero) > 1.6) this.pinned = ''
       if (this.paused) break
     }
   }

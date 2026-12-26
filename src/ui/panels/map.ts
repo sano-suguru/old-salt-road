@@ -8,9 +8,19 @@ import { button, el } from '../dom.ts'
 import { hourWords } from '../words.ts'
 
 // 地図。歩いた所だけを紙に描き足す。部位の名と、4本目より前の心臓の場所は出さない。
-const S = 0.5
-const W = size.w * S,
-  H = size.h * S
+const whole = 0.5
+const W = size.w * whole,
+  H = size.h * whole
+// 今いる辺りだけを大きく描く時の縮尺。町の通りと建物を見分けられる大きさにする。
+const zoomed = 2.6
+// 大きく描く時に線で示す、城壁と柵。長さと厚さ（m）。
+const ramparts: Partial<Record<string, { long: number; thick: number }>> = {
+  cityWall: { long: 8, thick: 1.6 },
+  cityWallStair: { long: 8, thick: 1.6 },
+  curtainWall: { long: 8, thick: 1.6 },
+  curtainStair: { long: 8, thick: 1.6 },
+  palisade: { long: 3, thick: 0.6 },
+}
 const names = {
   ferry: '渡し場',
   village: '五つ岩の村',
@@ -28,11 +38,22 @@ const spots: Record<(typeof stakeOrder)[number], Place> = {
   mine: 'mine',
   fortress: 'fortress',
 }
-export function mapPanel(g: Game, close: () => void) {
+export function mapPanel(g: Game, shut: () => void) {
   const c = el('canvas', 'map')
   c.width = W
   c.height = H
-  draw(g, c)
+  let near = false
+  const turn = () => {
+    near = !near
+    draw(g, c, near)
+    scale.textContent = near ? '全体を見る' : 'この辺りを大きく見る'
+  }
+  const scale = button('この辺りを大きく見る', turn, 'plain')
+  c.onclick = turn
+  c.onwheel = (e) => {
+    if (e.deltaY < 0 !== near) turn()
+  }
+  draw(g, c, near)
   const { state } = g
   const n = state.stakes.length,
     left = 4 - n
@@ -58,7 +79,8 @@ export function mapPanel(g: Game, close: () => void) {
       el('h2', '', '地図'),
       el('span', 'hour', hourWords(state.time)),
       el('span', 'grow'),
-      button('閉じる', close, 'plain'),
+      scale,
+      button('閉じる', shut, 'plain'),
     ),
     c,
     aim && el('p', 'aim', aim),
@@ -72,9 +94,15 @@ const grain = (i: number, j: number) => {
   const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453
   return v - Math.floor(v)
 }
-function draw(g: Game, c: HTMLCanvasElement) {
+function draw(g: Game, c: HTMLCanvasElement, near: boolean) {
   const p = c.getContext('2d')!,
     { state, site } = g
+  const S = near ? zoomed : whole,
+    h = state.hero,
+    at = h.layer && has(places, state.region) ? places[state.region] : h
+  // 紙の左上に来る所。
+  const X = near ? Math.max(0, Math.min(size.w - W / S, at.x - W / S / 2)) : 0,
+    Y = near ? Math.max(0, Math.min(size.h - H / S, at.y - H / S / 2)) : 0
   p.fillStyle = '#c9b48a'
   p.fillRect(0, 0, W, H)
   for (let i = 0; i < W; i += 3)
@@ -97,25 +125,25 @@ function draw(g: Game, c: HTMLCanvasElement) {
   const { land: ground } = site.survey
   for (let j = 0; j < H; j += 2)
     for (let i = 0; i < W; i += 2) {
-      if (!seen(state.map, Math.floor(i / S / cell), Math.floor(j / S / cell))) continue
-      const x = i / S,
-        y = j / S
-      const h = ground.height(x, y),
-        e = ground.height(x + 5, y + 5) - h,
+      const x = X + i / S,
+        y = Y + j / S
+      if (!seen(state.map, Math.floor(x / cell), Math.floor(y / cell))) continue
+      const up = ground.height(x, y),
+        e = ground.height(x + 5, y + 5) - up,
         w = ground.water(x, y)
       let r = 150,
         gg = 128,
         b = 84
-      if (w > h) [r, gg, b] = [104, 118, 122]
+      if (w > up) [r, gg, b] = [104, 118, 122]
       else {
         const s = Math.max(-1, Math.min(1, e * 0.32)),
-          up = Math.min(1, Math.max(0, h) / 26)
-        const k = 1 - s * 0.42 + up * 0.18
+          rise = Math.min(1, Math.max(0, up) / 26)
+        const k = 1 - s * 0.42 + rise * 0.18
         r = Math.min(230, 158 * k)
         gg = Math.min(214, 138 * k)
         b = Math.min(170, 98 * k)
         // 等高線。
-        if (Math.floor(h / 3) !== Math.floor((h + e) / 3))
+        if (Math.floor(up / 3) !== Math.floor((up + e) / 3))
           [r, gg, b] = [r * 0.7, gg * 0.68, b * 0.66]
       }
       for (let a = 0; a < 4; a++) {
@@ -128,6 +156,8 @@ function draw(g: Game, c: HTMLCanvasElement) {
   p.filter = 'blur(1.1px)'
   p.drawImage(land, 0, 0)
   p.restore()
+  p.save()
+  p.translate(-X * S, -Y * S)
   const known = (x: number, y: number) =>
     seen(state.map, Math.floor(x / cell), Math.floor(y / cell))
   // 全体の輪郭は、昔の測量で描かれている。
@@ -165,21 +195,52 @@ function draw(g: Game, c: HTMLCanvasElement) {
   for (const v of veins) partly(v, 'rgba(190,82,30,.55)', 1.4, [])
   for (const r of roads) partly(r.path, 'rgba(74,48,26,.85)', 1.6, [])
   for (const r of tracks) partly(r.path, 'rgba(74,48,26,.7)', 1, [])
+  // 歩いた所の建物。大きく描く時だけ、壁の形が分かる。
+  if (near) {
+    p.strokeStyle = 'rgba(62,38,20,.9)'
+    for (const o of site.items) {
+      const run = ramparts[o.part]
+      if (!run || o.layer || !known(o.x, o.y) || !site.shown(o)) continue
+      const dx = (Math.cos(o.turn) * run.long) / 2,
+        dy = (Math.sin(o.turn) * run.long) / 2
+      p.lineWidth = run.thick * S
+      p.beginPath()
+      p.moveTo((o.x - dx) * S, (o.y - dy) * S)
+      p.lineTo((o.x + dx) * S, (o.y + dy) * S)
+      p.stroke()
+    }
+    for (const v of site.houses) {
+      const low = v.rooms[0]
+      if (!low || v.item.layer || !known(low.cx, low.cy) || !site.shown(v.item)) continue
+      p.beginPath()
+      for (const r of v.rooms) {
+        if (Math.abs(r.z - low.z) > 1) continue
+        p.save()
+        p.translate(r.cx * S, r.cy * S)
+        p.rotate(v.item.turn)
+        p.rect((-r.w / 2) * S, (-r.d / 2) * S, r.w * S, r.d * S)
+        p.restore()
+      }
+      p.fillStyle = 'rgba(96,62,36,.45)'
+      p.fill()
+      p.strokeStyle = 'rgba(62,38,20,.9)'
+      p.lineWidth = 1.6
+      p.stroke()
+    }
+  }
   p.font = '13px "Text"'
   p.textAlign = 'center'
   p.textBaseline = 'middle'
   const stakeAt = (id: (typeof stakeOrder)[number]) => {
-    const at =
+    const o =
       site.posts.find((v) => v.use === 'stake' && v.data?.['id'] === id) ?? places[spots[id]]
-    return { x: at.x * S, y: at.y * S }
+    return { x: o.x * S, y: o.y * S }
   }
   const stakes = state.flags['stakesKnown'] || state.stakes.length ? stakeOrder : []
   // 地下への入口がある大聖堂。
   const crypt = site.posts.find((o) => o.id === 'sign/city/crypt') ?? places.city,
     heart = state.flags['heartOpen'] ? { x: crypt.x * S, y: crypt.y * S } : undefined
-  const h = state.hero,
-    at = h.layer && has(places, state.region) ? places[state.region] : h,
-    me = { x: at.x * S, y: at.y * S }
+  const me = { x: at.x * S, y: at.y * S }
   // 名が重なる時は、先に書いた広い所の名を残す。今いる所の矢印にも重ねない。
   const taken = [me, ...stakes.map(stakeAt)].map((o, i) => ({
     x: o.x,
@@ -275,5 +336,6 @@ function draw(g: Game, c: HTMLCanvasElement) {
   p.closePath()
   p.stroke()
   p.fill()
+  p.restore()
   p.restore()
 }

@@ -598,7 +598,11 @@ function postOffers(g: Game, p: Post, out: Offer[]) {
       }
       const why = blocked(g, d)
       if (d.cls && h.cls !== d.cls) break
-      add('deed', d.verb, { rank: 1.2, time: d.time ?? 0, ...(why ? { why } : {}) })
+      add('deed', d.verb, {
+        rank: d.sets || d.level ? 4 : 1.2,
+        time: d.time ?? 0,
+        ...(why ? { why } : {}),
+      })
       break
     }
     case 'core':
@@ -1003,7 +1007,7 @@ export function deed(g: Game, p: Post) {
   if (d.sound) g.sound(d.sound, p, d.loud ?? 8, { by: 'hero' })
   if (d.say) g.say(d.say)
 }
-// 層か高さを移る。追っている者は、少し遅れてついて来る。
+// 層か高さを移る。追っている者は、遅れて一人ずつ来る。先に進むか、待ち構えるかを選べる間を置く。
 export function through(g: Game, id: string, side: 'a' | 'b') {
   const p: Passage | undefined = g.site.passages.find((o) => o.id === id)
   if (!p) return
@@ -1011,6 +1015,7 @@ export function through(g: Game, id: string, side: 'a' | 'b') {
     h = state.hero,
     from = p[side],
     to = side === 'a' ? p.b : p.a
+  let behind = 0
   for (const f of p.hours ? [] : g.active) {
     const d = foeOf(f.kind)
     if (f.dead !== undefined || f.mind !== 'chase' || f.target !== 'hero' || dist(f, h) > 9)
@@ -1020,7 +1025,7 @@ export function through(g: Game, id: string, side: 'a' | 'b') {
       foe: f.id,
       pass: id,
       side,
-      at: g.tick + Math.round((dist(f, from) / d.fast) * 30) + 40,
+      at: g.tick + Math.round((dist(f, from) / d.fast) * 30) + 110 + behind++ * 24,
     })
   }
   h.layer = to.layer

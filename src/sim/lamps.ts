@@ -26,6 +26,16 @@ export function shine(s: Stack | undefined) {
   const low = clamp((s.wear ?? 1) * 8, 0.45)
   return { ...l, power: l.power * low, blood: !!s.blood }
 }
+// 壁や床の縁に寄った時、灯りを持つ手だけが外へ出ると部屋中の光が遮られるので、体の内側へ寄せる。
+function reachOf(g: Game, side: number) {
+  const { hero: h } = g.state,
+    most = 0.35
+  if (!h.layer) return most
+  const cave = g.site.cave(h.layer)!
+  for (let r = most; r > 0; r -= 0.05)
+    if (cave.open(h.x + Math.cos(side) * r, h.y + Math.sin(side) * r) < -0.08) return r
+  return 0
+}
 export function gather(g: Game) {
   const { hero } = g.state,
     out: Lamp[] = []
@@ -47,11 +57,13 @@ export function gather(g: Game) {
     })
   }
   const mine = shine(hero.left)
+  const side = hero.facing - 1.2,
+    arm = reachOf(g, side)
   if (mine && hero.left?.loaded !== false && hero.dead === undefined)
     out.unshift({
       layer: hero.layer,
-      x: hero.x + Math.cos(hero.facing - 1.2) * 0.35,
-      y: hero.y + Math.sin(hero.facing - 1.2) * 0.35,
+      x: hero.x + Math.cos(side) * arm,
+      y: hero.y + Math.sin(side) * arm,
       z: hero.z + (hero.crouch ? 0.95 : 1.45),
       kind: mine.blood ? 'blood' : mine.held,
       power: mine.power,

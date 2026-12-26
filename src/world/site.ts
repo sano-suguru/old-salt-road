@@ -42,6 +42,8 @@ export type House = {
   // 使っていない置き場。
   nooks: (Nook & { taken?: boolean })[]
   doors: Door[]
+  // 続けて建てた部品。中へ入ると、一つの建物としてまとめて切る。
+  joined?: readonly House[]
 }
 export type Chamber = Room & { house: House; cx: number; cy: number }
 export type Box = {

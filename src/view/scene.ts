@@ -9,7 +9,7 @@ import { Scuffs } from '../render/scuffs.ts'
 import { type Shot, type Stage, type Thing } from '../render/stage.ts'
 import { lasts, where } from '../sim/shade.ts'
 import { beam, rays } from '../sim/bosses/eye.ts'
-import { middle, outward } from '../sim/doors.ts'
+import { doorsNear, middle, opened, outward } from '../sim/doors.ts'
 import { foeOf } from '../sim/data/foes.ts'
 import type { Game } from '../sim/game.ts'
 import { burns } from '../sim/lamps.ts'
@@ -17,7 +17,7 @@ import { hourOf, rate, stageOf, type Built, type Foe } from '../sim/state.ts'
 import type { Cue, Hearing } from '../sound/cue.ts'
 import { places } from '../world/chart.ts'
 import { dry } from '../world/land.ts'
-import { landing, namesIn, type Chamber, type Item, type Pos, type Site } from '../world/site.ts'
+import { landing, namesIn, type Chamber, type Item, type Pos } from '../world/site.ts'
 import { Eye, leanOf } from './camera.ts'
 import { Carver } from './carver.ts'
 import { Effects } from './effects.ts'
@@ -219,11 +219,31 @@ export class Scene {
     return between(this.was.get(id), now, k)
   }
   // 部屋の境の敷居では、前の部屋を見せ続ける。立ち止まった時に、外観と屋内が入れ替わらないようにする。
-  private chamber(site: Site, eye: Pos) {
+  // 開いた戸口に立った時は、入る前から中を見せる。戸のすぐ内側の敵が、壁に隠れたまま襲ってこないようにする。
+  private chamber(g: Game, eye: Pos) {
+    const { site } = g
     let room = site.room(eye)
-    if (!room && this.inside) {
-      const beside = site.room(eye, 0.45)
-      if (beside?.house === this.inside.house) room = beside
+    if (!room) {
+      const { inside } = this,
+        beside = inside && site.room(eye, 0.45)
+      if (beside && beside.house === inside?.house) room = beside
+      else {
+        const gap = doorsNear(g, eye, inside ? 1.05 : 0.8).find(
+          (d) => d.kind !== 'window' && opened(g, d) > 0.6,
+        )
+        // 外の地面は床より低いことがあり、壁の厚さも家ごとに違うので、戸の内側の点で部屋を調べる。
+        if (gap) {
+          const m = middle(gap),
+            out = outward(gap)
+          for (const far of [-0.6, 0.6])
+            room ??= site.room({
+              layer: gap.layer,
+              x: m.x + Math.cos(out) * far,
+              y: m.y + Math.sin(out) * far,
+              z: gap.z + 0.3,
+            })
+        }
+      }
     }
     return (this.inside = room)
   }
@@ -272,7 +292,7 @@ export class Scene {
       state.ending === 'stop'
         ? -0.5
         : Math.min(1, heartbeat(seconds) * (0.45 + 0.55 * o.flash) + thump)
-    const room = this.chamber(site, { ...eye, z: eye.z + 0.2 }),
+    const room = this.chamber(g, { ...eye, z: eye.z + 0.2 }),
       cut = room && cutaway(room, this.eye.angle, eye.z),
       indoors = !!room,
       under = eye.layer > 0
@@ -342,7 +362,7 @@ export class Scene {
     this.swarm = settle(this.swarm, swarmed(g), dt)
     range = veiled(range, this.swarm)
     if (state.weather.kind === 'fog' && !indoors && !under) range *= 0.8
-    const storey = `${eye.layer}/${room ? `${room.house.id}/${room.z.toFixed(1)}` : ''}`
+    const storey = `${eye.layer}/${room ? `${(room.house.joined?.[0] ?? room.house).id}/${room.z.toFixed(1)}` : ''}`
     this.sight.look(g.space, { ...eye, storey }, seconds, range)
     const sees = (x: number, y: number) => this.sight.sees({ layer: eye.layer, x, y, z: eye.z })
 
@@ -611,10 +631,9 @@ export class Scene {
     if (!n) this.ids.set(id, (n = this.ids.size + 1))
     return n
   }
-  // 断面が届いていない体は、届くまで描かない。
   private person(s: Subject, seconds: number): Drawn | undefined {
-    if (!this.carver.ready(s)) return undefined
-    return this.cast.draw(this.bodies, s, seconds)
+    const shown = this.carver.shown(s)
+    return shown && this.cast.draw(this.bodies, shown, seconds)
   }
   seen(id: string) {
     return this.shown.get(id) ?? false
