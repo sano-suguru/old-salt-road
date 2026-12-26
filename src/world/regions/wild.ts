@@ -67,6 +67,8 @@ const rims: Partial<Record<Place, Stand>> = {
   forest: stands.pine,
   flower: stands.meadow,
 }
+// 舗装や骨の地面には植えない。土を調べるには地面の升を作るので、そういう所のある地域だけで確かめる。
+const firm = new Set<Place | undefined>(['hill', 'mine', 'city', 'fortress'])
 const paved = new Set<number>([soil.cobble, soil.tile, soil.flesh, soil.gore, soil.bone])
 export const wild: Region = {
   id: 'road',
@@ -143,7 +145,8 @@ function inside(x: number, y: number) {
 function rim(s: Site, x: number, y: number, k: number) {
   const place = within(x, y),
     stand = place ? rims[place] : stands.meadow
-  if (!stand || !vacant(s, x, y, 7, 1.4) || paved.has(s.survey.land.soil(x, y))) return
+  if (!stand || !vacant(s, x, y, 7, 1.4)) return
+  if (firm.has(place) && paved.has(s.survey.land.soil(x, y))) return
   // 一つずつ散らすと、どこも同じに見える。木か岩を芯にして、下草を寄せる。
   if (hash(k + 0.77) < 0.55) tree(s, stand, x, y, k)
   for (let n = 0; n < 2; n++) drop(s, stand.low, x, y, k + 0.13 + n * 0.23, 2.8, 0.5)
