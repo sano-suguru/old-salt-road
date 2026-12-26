@@ -44,6 +44,8 @@ export type Subject = {
   crouch?: boolean
   guard?: boolean
   running?: boolean
+  // 足元の傾き。1 m進むごとに上がる高さ。急な斜面では、手をついて登り下りする。
+  pitch?: number
   // 空を飛ぶ者の、地面からの高さ。
   aloft?: number
   act?: Act | undefined

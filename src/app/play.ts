@@ -238,7 +238,15 @@ export class Play {
     const at = o
       ? this.page(o.p.x, o.p.y, (o.p.layer === hero.layer ? o.p.z : hero.z) + 1.15)
       : undefined
-    const own = this.page(hero.x, hero.y, hero.z + 2)
+    const body = (p: { x: number; y: number; z: number }, tall: number) => ({
+      ...this.page(p.x, p.y, p.z + tall),
+      foot: this.page(p.x, p.y, p.z).y,
+    })
+    const own = body(hero, 2),
+      foes = game.active.filter(
+        (f) =>
+          f.dead === undefined && f.mind === 'chase' && f.layer === hero.layer && dist(f, hero) < 6,
+      )
     const where =
       hero.task && !o
         ? own
@@ -250,7 +258,8 @@ export class Play {
       this.paused ? [] : this.list,
       this.pick,
       where,
-      { ...own, foot: this.page(hero.x, hero.y, hero.z).y },
+      own,
+      foes.map((f) => body(f, foeOf(f.kind).tall)),
       this.sound.captions(),
       now > this.alarm,
     )

@@ -110,7 +110,8 @@ export function below(s: Site) {
       ['chest', 549, 781.8, quarter],
       ['pickaxe', 549.2, 780.4, 0.8],
       // 楔の先。岩の天井を破って、広間の中央まで届いている。
-      ['stakeRoot', 582, 800, 0.3, { up: 0.6 }],
+      ['stakeRoot', 582, 800, 0.3, { up: 0.6, when: '!stake/field' }],
+      ['stakeRootDriven', 582, 800, 0.3, { up: -1.75, when: 'stake/field' }],
       ['bloodPool', 582, 800, 0.4],
       ['candelabra', 578.6, 798.2, 0, { lit: true }],
       ['candelabra', 585.2, 802.4, 0, { lit: true }],
@@ -138,7 +139,13 @@ export function below(s: Site) {
       text: '「隊は毎晩、自分で降りてきて並ぶ。骨を踏むな。灰を撒いた所だけ歩け。起きたら、奥の穴へ入れ。鎧は穴を通れない」',
       reach: 1.8,
     })
+    s.post('tip/driven', 'sign', '打ち直した楔の先', s.at(582, 802.2), {
+      text: '楔の先が、床を割って下の肉へ沈んでいる。雫は止まり、割れ目から冷えた血が滲む。',
+      reach: 2.4,
+      when: 'stake/field',
+    })
     s.post('tip', 'sign', '楔の先', s.at(582, 802.2), {
+      when: '!stake/field',
       text: '天井を抜けた楔の先が、宙で止まっている。先から落ちる雫が、床に着く前に燃える。頭は真上の頂に出ている。梯子は、その裏へ続く。',
       reach: 2.4,
     })

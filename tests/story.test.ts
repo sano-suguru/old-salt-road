@@ -5,6 +5,7 @@ import type { Game } from '../src/sim/game.ts'
 import { die } from '../src/sim/hurt.ts'
 import { offers, perform } from '../src/sim/offers.ts'
 import { classes, folkIds } from '../src/sim/state.ts'
+import { mallet } from '../src/world/lay/outside.ts'
 import { stakeOrder, strokes, succeed } from '../src/sim/story.ts'
 import type { Site } from '../src/world/site.ts'
 import { arena, at, calm, mid, order, put, reload, run, use, village } from './sim-arena.ts'
@@ -84,6 +85,30 @@ describe('楔', () => {
     expect(offers(g).some((o) => o.act === 'drive')).toBe(false)
     perform(g, 'drive', postOf(g, 'field').id)
     expect(g.state.stakes).toEqual(['field'])
+  })
+  it('大槌は、打つ前と打った後だけ地面に1本ある', () => {
+    const g = arena({
+        lay: (s) => {
+          lay(s)
+          mallet(s, 'field', mid.x + 10, mid.y)
+        },
+      }),
+      count = () => g.site.items.filter((i) => i.part === 'hammerGreat' && g.site.shown(i)).length
+    expect(count()).toBe(1)
+    use(g, 'drive', walkTo(g, 'field'))
+    expect(count()).toBe(0)
+    drive(g, 'field')
+    expect(count()).toBe(1)
+  })
+  it('打ち終えると、残りの本数を伝える', () => {
+    const g = land(),
+      said: string[] = []
+    for (const id of stakeOrder)
+      for (let i = 0; i < strokes; i++) said.push(...use(g, 'drive', walkTo(g, id)).said)
+    expect(
+      said.filter((t) => t.startsWith('楔が沈み')).map((t) => /残り(\d)本/.exec(t)?.[1]),
+    ).toEqual(['3', '2', '1'])
+    expect(said.some((t) => t.startsWith('最後の楔が沈み'))).toBe(true)
   })
   it('打つ音は遠くの敵を呼び寄せる', () => {
     const g = land(),

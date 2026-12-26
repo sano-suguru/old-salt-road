@@ -537,7 +537,7 @@ export class App {
       this.veil.className = 'veil on instant'
       this.started = -Math.max(0.25, n.long / 30)
     } else if (n.kind === 'panel') this.show(n.panel, n.target)
-    else if (n.kind === 'scene' && n.id.startsWith('ending/')) this.ending()
+    else if (n.kind === 'ending') this.ending()
   }
   private show(panel: string, target: string) {
     const { play } = this

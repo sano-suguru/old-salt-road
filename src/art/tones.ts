@@ -96,6 +96,7 @@ const palettes = {
   },
   // 古戦場。赤錆と色あせた旗
   field: {
+    stone: [0x150f13, 0x55453f, 0xb0a08c],
     cloth: [0x1a0a10, 0x6e2a24, 0xb06a4a],
     slate: [0x160e12, 0x4a322c, 0x8a6a52],
     timber: [0x100a0c, 0x40291f, 0x86603e],
@@ -162,9 +163,10 @@ export type Look = keyof typeof palettes
 export const look = tableOf(keysOf(palettes), (_, i) => i)
 const looks: Partial<Record<Tone, readonly [number, number, number]>>[] = Object.values(palettes)
 // 色違いごとの行。灯りの絵は、火が消えている間だけ冷えた炭の行で塗る。
+export const states = 3
 export const row = (tint: number, state: 'day' | 'night' | 'cold') =>
-  tint * 3 + (state === 'cold' ? 2 : state === 'night' ? 1 : 0)
-export const rows = looks.length * 3
+  tint * states + (state === 'cold' ? 2 : state === 'night' ? 1 : 0)
+export const rows = looks.length * states
 const ash: Partial<Record<number, number>> = {
   [special.flare]: 0x231c1f,
   [special.fire]: 0x3a3134,
@@ -179,11 +181,11 @@ const mix = (a: number, b: number, t: number) => {
 export function tones() {
   const out = new Uint8Array(256 * rows * 4)
   for (let at = 0; at < rows; at++) {
-    const state = at % 3
+    const state = at % states
     const put = (i: number, c: number, a: number) =>
       out.set([(c >> 16) & 255, (c >> 8) & 255, c & 255, a], (at * 256 + i) * 4)
     for (const name of names) {
-      const [dark, mid, light] = looks[Math.floor(at / 3)]![name] ?? ramps[name]
+      const [dark, mid, light] = looks[Math.floor(at / states)]![name] ?? ramps[name]
       for (let i = 0; i < steps; i++) {
         const t = i / (steps - 1)
         put(

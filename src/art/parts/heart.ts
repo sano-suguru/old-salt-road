@@ -19,5 +19,6 @@ export const heart: Parts = {
   wardenSeat: wardenSeat(),
   elseCamp: camp(),
   stakeRoot: stakeRoot(),
+  stakeRootDriven: stakeRoot(true),
   ossuaryWall: boneWall(),
 }

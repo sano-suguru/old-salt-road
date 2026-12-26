@@ -24,6 +24,8 @@ export type Puppet = {
   vy: number
   // 歩行中かどうかの滑らかな値。
   go: number
+  // 足元の傾き。
+  steep: number
   // 構えの深さ、動いた後の息の荒さ、呼吸の位相（1で1回）。
   ward: number
   heat: number
@@ -66,6 +68,7 @@ export const birth = (s: Subject, seconds: number): Puppet => ({
   vx: 0,
   vy: 0,
   go: 0,
+  steep: 0,
   ward: s.guard ? 1 : 0,
   heat: 0,
   air: trait(s.seed, 3),

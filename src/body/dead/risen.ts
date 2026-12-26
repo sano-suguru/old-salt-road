@@ -5,6 +5,7 @@ import { advance, approach, change, ease, gaze, settled, type Puppet } from '../
 import { add, at, blend, frame, norm, type Vec } from '../core/rig.ts'
 import type { Dress, Volumes } from '../core/volume.ts'
 import { corpse, lying } from '../motion/fall.ts'
+import { scramble } from '../motion/slope.ts'
 import { drawn, type Drawn } from '../motion/human.ts'
 import type { Act, Subject } from '../subject.ts'
 import { severedAt } from './flesh.ts'
@@ -212,6 +213,7 @@ function pick(s: Subject, m: Puppet, d: Drive, look: Husk, sprinting: boolean): 
     return ease(m, spent(d))
   }
   const calm = walk(d)
+  if (!act) scramble(calm, s, m, [false, !!calm.aim])
   if (mind === 'wary' && !act && m.go < 0.3) {
     change(m, 'hark', 0.5)
     return ease(m, hark(calm, d))

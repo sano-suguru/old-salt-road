@@ -1,7 +1,7 @@
 import { summit } from './climb.ts'
 import { clamp, dist, least, wrap, turnTo } from '../core/math.ts'
 import { dry } from '../world/land.ts'
-import { climbStep } from '../world/space.ts'
+import { bank, climbStep, slowed } from '../world/space.ts'
 import { count, load, take } from './bag.ts'
 import { vigor } from './body.ts'
 import { itemOf } from './data/items.ts'
@@ -77,9 +77,12 @@ export function moveHero(g: Game, i: Input) {
     bulk = load(h)
   const burden = bulk < 0.8 ? 1 : 1 - Math.min(0.45, (bulk - 0.8) * 1.1)
   const can = h.breath > 2 && bulk <= 1 && !h.crouch && !h.guard && deep < 0.6 && !h.cart
-  h.running = i.run && can && wants > 0.3 && !(!h.running && h.breath < 14) && !h.act
+  const pitch = wants > 0.1 && h.vz === 0 ? space.pitch(h, Math.atan2(i.my, i.mx)) : 0
+  h.running =
+    i.run && can && pitch < bank && wants > 0.3 && !(!h.running && h.breath < 14) && !h.act
   let pace = h.crouch ? paces.crouch : h.running ? paces.run : paces.walk
   if (h.crouch && h.cls === 'hunter') pace *= 1.2
+  pace *= slowed(pitch)
   if (h.mimic) pace = Math.min(pace, 0.75)
   if (h.guard) pace *= 0.6
   if (h.cart) pace *= 0.72

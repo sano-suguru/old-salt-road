@@ -349,10 +349,11 @@ export function camp(): Part {
   })
   return m.part({ moss: 0 })
 }
-// 天井を貫いて下りた楔の先。先端は z=1.6、上は z=8.6 で天井に埋まる。
-export function stakeRoot(): Part {
+// 天井を貫いて下りた楔の先。先端は z=1.6 にある。打ち直した後は床まで届くので、上を長くし、光を消す。
+export function stakeRoot(driven = false): Part {
+  const top = driven ? 11 : 8.6
   const m = new Mason(251)
-  m.add([-1.9, -1.9, 1.4], [1.9, 1.9, 8.6], (x, y, z) => {
+  m.add([-1.9, -1.9, 1.4], [1.9, 1.9, top], (x, y, z) => {
     const h = z - 1.6,
       lean = h * 0.03,
       p = x - lean,
@@ -367,9 +368,16 @@ export function stakeRoot(): Part {
       const chip = facet(p, y, z, 0.8, 5),
         id = face.id,
         edge = face.edge
-      const core = Math.max(e + 0.07 + chip * 0.07, (a + b) * Math.SQRT1_2 - w * 1.24, -h, z - 8.6)
+      const core = Math.max(e + 0.07 + chip * 0.07, (a + b) * Math.SQRT1_2 - w * 1.24, -h, z - top)
       const split = Math.abs(cloud(u * 0.7 + side, h * 0.35, 3) - 0.5)
-      if (split < 0.03 - 0.0022 * h) crust(core + 0.04, stuff.amber, 0, 0, 0.9 - split * 18)
+      if (split < 0.03 - 0.0022 * h)
+        crust(
+          core + 0.04,
+          driven ? stuff.tint : stuff.amber,
+          driven ? tone.gore : 0,
+          0,
+          driven ? 0.1 : 0.9 - split * 18,
+        )
       else crust(core, stuff.tint, tone.cobble, edge < 0.03 ? 0.08 : 0.26 + 0.18 * id)
       // 角を押さえる鉄。先は一つに合わさる。
       lay(
@@ -377,7 +385,7 @@ export function stakeRoot(): Part {
           e - 0.02,
           w * 0.72 - Math.min(a, b) + 0.05 * grain(h * 1.5, side, 3),
           -h,
-          z - 8.6,
+          z - top,
           w - 0.26 - Math.max(a, b),
         ),
         stuff.iron,
@@ -400,7 +408,7 @@ export function stakeRoot(): Part {
       t = Math.atan2(y, p),
       flow = 5.9 + 0.9 * Math.sin(t * 3 + 1) + 0.5 * Math.sin(t * 7)
     sinew(
-      Math.max(l - w * 1.2 - 0.12 - 0.34 * step(6, 8.5, z), flow - z, z - 8.6),
+      Math.max(l - w * 1.2 - 0.12 - 0.34 * step(6, 8.5, z), flow - z, z - top),
       z,
       t * 1.3,
       5,
@@ -410,12 +418,13 @@ export function stakeRoot(): Part {
       const c = i * 1.57 + 0.5 + 0.25 * Math.sin(h * 0.9 + i),
         r = w * 1.12 + 0.02,
         g = Math.hypot(p - Math.cos(c) * r * 1.02, y - Math.sin(c) * r * 1.02)
-      if (h > 0.1) gold(Math.max(g - 0.045 - 0.03 * clamp(1 - h * 0.4), z - 7.2), g, 0.08)
+      if (h > 0.1 && !driven)
+        gold(Math.max(g - 0.045 - 0.03 * clamp(1 - h * 0.4), z - 7.2), g, 0.08)
     }
-    gold(egg(p, y, h + 0.02, 0.1, 0.1, 0.17), 0)
+    if (!driven) gold(egg(p, y, h + 0.02, 0.1, 0.1, 0.17), 0)
   })
-  m.block(0.05, 0, 1, 1, 3, 8.6, { look: false })
-  m.glows.push({ x: 0, y: 0, z: 1.8, kind: 'blood', power: 1.2, reach: 7, flame: 0 })
+  m.block(0.05, 0, 1, 1, 3, top, { look: false })
+  if (!driven) m.glows.push({ x: 0, y: 0, z: 1.8, kind: 'blood', power: 1.2, reach: 7, flame: 0 })
   return m.part({ moss: 0 })
 }
 const wrap4 = (n: number, c: number) => ((n % c) + c) % c

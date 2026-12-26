@@ -14,6 +14,8 @@ export type Hint = {
   // 済んだと見なす操作。
   by?: readonly (Action | 'attack' | 'guard' | 'move' | 'aim')[]
   long?: number
+  // 敵が迫っている間は出さない。
+  quiet?: boolean
 }
 const foeNear = (g: Game, r: number) =>
   g.active.some(
@@ -82,6 +84,7 @@ export const hints: readonly Hint[] = [
   {
     id: 'move',
     text: '{up} {left} {down} {right} で歩く。マウスの方を向く',
+    quiet: true,
     when: (g) => g.tick > 60,
     by: ['move'],
     long: 12,
@@ -103,6 +106,7 @@ export const hints: readonly Hint[] = [
   {
     id: 'aim',
     text: '狙う所で効き方が変わる。頭には深い傷が入る。腕を落とされた敵は掴めなくなり、脚を落とされた敵は這う',
+    quiet: true,
     when: (g) => g.state.used.kills > 0 && foeNear(g, 10),
     long: 9,
   },
@@ -129,6 +133,7 @@ export const hints: readonly Hint[] = [
   {
     id: 'crouch',
     text: '{crouch} でしゃがむ。足音が小さくなり、草に隠れられる',
+    quiet: true,
     when: (g) => g.state.hero.layer === 0 && g.tick > 900 && !foeNear(g, 20),
     by: ['crouch'],
     long: 8,
@@ -136,6 +141,7 @@ export const hints: readonly Hint[] = [
   {
     id: 'run',
     text: '{run} を押している間は走る。足音が響く',
+    quiet: true,
     when: (g) => g.tick > 300 && !foeNear(g, 20),
     by: ['run'],
     long: 7,
@@ -143,6 +149,7 @@ export const hints: readonly Hint[] = [
   {
     id: 'map',
     text: '{map} で地図を開く。歩いた所が描き足される',
+    quiet: true,
     when: (g) => g.tick > 1400 && !foeNear(g, 20),
     by: ['map'],
     long: 7,
@@ -150,6 +157,7 @@ export const hints: readonly Hint[] = [
   {
     id: 'bag',
     text: '{bag} で持ち物。体の具合もここで分かる',
+    quiet: true,
     when: (g) => g.tick > 1900 && !foeNear(g, 20),
     by: ['bag'],
     long: 7,
@@ -157,6 +165,7 @@ export const hints: readonly Hint[] = [
   {
     id: 'turn',
     text: '{turnLeft} {turnRight} で画面を回す',
+    quiet: true,
     when: (g) => (g.tick > 2400 || g.state.hero.layer > 0) && !foeNear(g, 20),
     by: ['turnLeft', 'turnRight'],
     long: 7,
@@ -164,6 +173,7 @@ export const hints: readonly Hint[] = [
   {
     id: 'build',
     text: '{build} で壁や戸を建てる。板と釘があれば、戸や窓を塞げる',
+    quiet: true,
     when: (g) => count(g.state.hero.bag, 'plank') > 3 && !foeNear(g, 20),
     by: ['build'],
     long: 8,

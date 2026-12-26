@@ -309,6 +309,12 @@ input[type='range']:focus-visible {
   text-align: center;
 }
 .says p {
+  width: max-content;
+  max-width: 84vw;
+  margin: calc(1 * var(--px)) auto 0;
+  padding: calc(1 * var(--px)) calc(6 * var(--px));
+  color: #efe4c8;
+  background: #0b0a0c9c;
   animation: rise 0.25s ease-out;
 }
 .hint {

@@ -2,7 +2,7 @@ import { clamp, dist, toward, turnTo, wrap } from '../../core/math.ts'
 import { trait } from '../../core/rng.ts'
 import { dry } from '../../world/land.ts'
 import type { Pos } from '../../world/site.ts'
-import type { Path } from '../../world/space.ts'
+import { slowed, type Path } from '../../world/space.ts'
 import type { Want } from '../../world/route.ts'
 import { foeOf, isDead, type FoeDef } from '../data/foes.ts'
 import { barrier, batter, doorState, setDoor } from '../doors.ts'
@@ -122,7 +122,7 @@ export function go(g: Game, f: Foe, d: FoeDef, to: Pos, o: Go): boolean {
   return false
 }
 // 向きと速さを決める。全速の間は急に曲がれない。
-export function push(_g: Game, f: Foe, d: FoeDef, way: number, o: Go) {
+export function push(g: Game, f: Foe, d: FoeDef, way: number, o: Go) {
   const fast = Math.hypot(f.vx, f.vy)
   f.running = !!o.run
   if (o.run && d.sharp) {
@@ -136,7 +136,8 @@ export function push(_g: Game, f: Foe, d: FoeDef, way: number, o: Go) {
   }
   f.facing = turnTo(f.facing, o.face ?? way, d.turn * dt)
   const off = o.face === undefined ? Math.abs(wrap(way - f.facing)) : 0,
-    v = o.speed * clamp(1.4 - off, 0.15, 1)
+    foot = d.size === 'human' && !f.aloft ? slowed(g.space.pitch(f, way)) : 1,
+    v = o.speed * clamp(1.4 - off, 0.15, 1) * foot
   f.vx += (Math.cos(way) * v - f.vx) * 0.25
   f.vy += (Math.sin(way) * v - f.vy) * 0.25
 }

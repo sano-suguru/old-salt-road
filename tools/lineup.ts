@@ -1,7 +1,7 @@
 // 人物と敵の連続した姿を、ゲームと同じ投影で PNG に並べる。
 // node tools/lineup.ts <種類…> [--act=slash] [--frames=8] [--k=48] [--night] [--dirs=4] [--seeds=6] [--mask]
 //   ほかに --right=sword --left=shield --back=bow --speed=1.6 --run --crouch --guard --power=0.4 --vein=3
-//   --routine=pray --mind=chase --lost=armL --form=risen:1,seat:0.4 --time=1.2 --out=名前
+//   --slope=1.8 --routine=pray --mind=chase --lost=armL --form=risen:1,seat:0.4 --time=1.2 --out=名前
 // 行は種類か個体か向き、列は時刻。--act があれば動作の初めから終わりまでを等間隔に並べる。
 import path from 'node:path'
 import { Cast, register, type Body } from '../src/body/index.ts'
@@ -209,6 +209,7 @@ if (import.meta.main) {
             crouch: has('crouch'),
             guard: has('guard') || ['draw', 'loose', 'reload'].includes(name),
             running: has('run'),
+            pitch: Number(option('slope', '0')),
             act,
             right: held('right'),
             left: held('left'),

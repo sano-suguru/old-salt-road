@@ -32,6 +32,11 @@ const actOf = (a: Doing, k: number): Act => ({
   ...(a.pitch === undefined ? {} : { pitch: a.pitch }),
   ...(a.power === undefined ? {} : { power: a.power }),
 })
+// 歩いている者の、向いている方の足元の傾き。
+const pitchOf = (g: Game, p: Place, v: { layer: number; vx: number; vy: number }) =>
+  Math.hypot(v.vx, v.vy) < 0.15
+    ? 0
+    : g.space.pitch({ layer: v.layer, x: p.x, y: p.y, z: p.z }, p.facing)
 const held = (s: Stack | undefined, o: Partial<Held> = {}): Held | undefined => {
   if (!s) return undefined
   const d = itemOf(s.id)
@@ -65,6 +70,7 @@ export function heroSubject(g: Game, p: Place, k: number, beat: number): Subject
     crouch: h.crouch,
     guard: h.guard,
     running: h.running,
+    pitch: h.vz ? 0 : pitchOf(g, p, h),
     bag: h.bag.length > 3,
     beat,
     gore: h.gore,
@@ -163,6 +169,7 @@ export function foeSubject(
   }
   if (f.routine && f.mind === 'work') s.routine = f.routine
   if (d.size === 'air' || f.aloft) s.aloft = p.aloft
+  else if (d.size === 'human') s.pitch = pitchOf(g, p, f)
   if (f.act) s.act = actOf(f.act, k)
   if (f.hurt && g.tick - f.hurt < 45) s.hurt = (g.tick - f.hurt - 1 + k) / rate
   if (f.stagger > 0) s.stagger = f.stagger / rate

@@ -15,6 +15,10 @@ type Vault = {
 }
 // またいで登れる高さと、落ちずに降りられる高さ。
 export const climbStep = 0.52
+// これより急な斜面は、手をついて登り下りする。
+export const bank = 0.65
+export const slowed = (pitch: number) =>
+  Math.abs(pitch) < bank ? 1 : clamp(1.4 - Math.abs(pitch) * 0.6, 0.4)
 // 足を上げずに越えられる高さ。人より大きな体は、低い家具も跨ぐ。
 const stride = (b: Box, r: number) => (r > 0.5 ? climbStep : (b.step ?? climbStep))
 const reach = 0.5
@@ -110,6 +114,14 @@ export class Space {
   soil(layer: number, x: number, y: number): Soil {
     const { survey } = this.site
     return soils[layer ? survey.caves[layer - 1]!.soil(x, y) : survey.land.soil(x, y)]!
+  }
+  // 進む向きへ1 m進むと、地面が何 m 上がるか。床板の上では0とする。
+  pitch(p: Pos, way: number): number {
+    const c = Math.cos(way) * 0.25,
+      s = Math.sin(way) * 0.25
+    if (this.deck(p.layer, p.x, p.y, p.z)) return 0
+    const rise = (k: number) => this.ground(p.layer, p.x + c * k, p.y + s * k)
+    return (rise(1) - rise(-1)) * 2
   }
   // 足元の材。床板と地面で足音と速さを分ける。
   footing(p: Pos): { stuff: string; going: number; noise: number; cover: number; mark: number } {

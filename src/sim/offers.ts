@@ -66,7 +66,6 @@ export type Deed = {
   again?: boolean
   // 済んだ後に調べると出る言葉。
   done?: string
-  scene?: string
   // 神の血に触れて、体の変化が進む分。
   vein?: number
 }
@@ -979,7 +978,6 @@ export function deed(g: Game, p: Post) {
   }
   if (d.sound) g.sound(d.sound, p, d.loud ?? 8, { by: 'hero' })
   if (d.say) g.say(d.say)
-  if (d.scene) g.news.push({ kind: 'scene', id: d.scene })
 }
 // 層か高さを移る。追っている者は、少し遅れてついて来る。
 export function through(g: Game, id: string, side: 'a' | 'b') {

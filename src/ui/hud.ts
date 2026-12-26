@@ -16,6 +16,8 @@ const quicks = ['quick1', 'quick2', 'quick3', 'quick4'] as const
 // 一度に並べる行動の数。
 const rows = 5
 type Say = { e: HTMLElement; until: number }
+// 画面の上での体の位置。y は頭、foot は足元。
+type Body = { x: number; y: number; foot: number }
 export class Hud {
   readonly root = el('div', 'hud')
   private prompt = el('div', 'prompt')
@@ -30,6 +32,7 @@ export class Hud {
   private tag = el('em')
   private list: Say[] = []
   private queue: string[] = []
+  private clock = 0
   private hint: { h: Hint; until: number } | undefined
   private rest = 0
   private quickKey = ''
@@ -94,13 +97,8 @@ export class Hud {
   }
   did(g: Game, a: Action | 'attack' | 'guard' | 'move') {
     for (const h of hints)
-      if (
-        h.by?.includes(a) &&
-        !g.state.hints.includes(h.id) &&
-        (this.hint?.h === h || a !== 'move')
-      ) {
-        if (this.hint?.h === h)
-          this.hint.until = Math.min(this.hint.until, performance.now() / 1000 + 0.5)
+      if (h.by?.includes(a) && !g.state.hints.includes(h.id)) {
+        if (this.hint?.h === h) this.hint.until = Math.min(this.hint.until, this.clock + 0.5)
         g.state.hints.push(h.id)
       }
   }
@@ -134,7 +132,8 @@ export class Hud {
     offers: readonly Offer[],
     pick: number,
     at: { x: number; y: number } | undefined,
-    own: { x: number; y: number; foot: number },
+    own: Body,
+    foes: readonly Body[],
     lines: readonly Line[],
     calm: boolean,
   ) {
@@ -146,12 +145,13 @@ export class Hud {
       at = { x: own.x, y: Math.max(8, own.y - 34) }
     }
     // 行動。
+    const most = calm ? rows : 1
     const key = caught
       ? 'held'
-      : `${offers.map((o) => `${o.text}${o.why ?? ''}`).join('|')}/${pick}`
+      : `${most}${offers.map((o) => `${o.text}${o.why ?? ''}`).join('|')}/${pick}`
     if (key !== this.promptKey) {
       this.promptKey = key
-      const first = clamp(pick - rows + 1, 0, Math.max(0, offers.length - rows))
+      const first = clamp(pick - most + 1, 0, Math.max(0, offers.length - most))
       this.prompt.replaceChildren(
         caught ? el('p', 'on', el('kbd', '', keyName(this.settings.keys.shove)), '振りほどく') : '',
         ...offers
@@ -164,17 +164,23 @@ export class Hud {
               i === pick && o.why ? el('small', '', o.why) : undefined,
             ),
           )
-          .slice(first, first + rows),
+          .slice(first, first + most),
       )
-      this.prompt.classList.toggle('many', offers.length > 1)
+      this.prompt.classList.toggle('many', most > 1 && offers.length > 1)
     }
     this.prompt.style.display = (offers.length || caught) && at ? '' : 'none'
     if (at) {
-      // 主人公に重なる時は、頭の上へ逃がす。
-      const { offsetHeight: tall } = this.prompt,
-        wide = (own.foot - own.y) * 0.9 + 60,
-        over = Math.abs(at.x - own.x) < wide && at.y < own.foot && at.y + tall > own.y
-      const y = over ? Math.max(8, own.y - tall - 6) : at.y
+      // 主人公や敵に重なる時は、頭の上か足元へ逃がす。
+      const { offsetHeight: tall, firstElementChild: row } = this.prompt,
+        half = (row?.clientWidth ?? 0) / 2,
+        { x } = at
+      const over = (y: number, p: Body, slack: number) =>
+        Math.abs(x - p.x) < (p.foot - p.y) * 0.25 + half + slack && y < p.foot && y + tall > p.y
+      const spots = [at.y, Math.max(8, own.y - tall - 6), own.foot + 10]
+      const y =
+        spots.find((v) => !over(v, own, 4) && !foes.some((p) => over(v, p, 0))) ??
+        spots.find((v) => !over(v, own, 4)) ??
+        at.y
       this.prompt.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(y)}px)`
     }
     // 時間のかかる行動。
@@ -238,7 +244,14 @@ export class Hud {
     this.captions(lines)
   }
   private guide(g: Game, now: number, calm: boolean) {
+    this.clock = now
     if (this.hint) {
+      // 敵が迫ったら、急がない案内は下げて、後で出し直す。
+      if (!calm && this.hint.h.quiet) {
+        this.hint = undefined
+        this.hintBox.className = 'hint'
+        return
+      }
       if (now < this.hint.until) return
       const { h } = this.hint
       // 操作を求めない案内は、読む時間を置いたら済みにする。

@@ -20,7 +20,7 @@ export function roadside(x: number, y: number) {
 // 楔の根元に置かれた大槌。打ち始めると手に取り、打ち終えると地面へ戻る。
 export function mallet(s: Site, id: string, x: number, y: number, z?: number) {
   const o = { up: 0.04, size: 1.7, ...(z === undefined ? {} : { z }) }
-  s.during(`!stroke/${id}`, () => s.put('hammerGreat', x, y, { ...o, turn: 0.4 }))
+  s.during(`!stroke/${id}&!stake/${id}`, () => s.put('hammerGreat', x, y, { ...o, turn: 0.4 }))
   s.during(`stake/${id}`, () => s.put('hammerGreat', x, y, { ...o, turn: 1.3 }))
 }
 const reached = new Set<Item>()
