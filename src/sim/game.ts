@@ -6,6 +6,7 @@ import { build } from '../world/build.ts'
 import { Router } from '../world/route.ts'
 import { meets, type Door, type Item, type Pos, type Site } from '../world/site.ts'
 import { Space } from '../world/space.ts'
+import type { Command } from './input.ts'
 import { diceOf, type Foe, type State } from './state.ts'
 
 // 30 Hz で進む世界。描画と音は、確定した state と、その tick に出た cues・news を読むだけにする。
@@ -41,6 +42,8 @@ export class Game {
   active: Foe[] = []
   // 今灯っている灯り。毎 tick、近くの物だけを集め直す。
   lamps: Lamp[] = []
+  // 動作の途中で押した持ち物。動作が終わり次第使う。
+  later: { command: Command; until: number } | undefined
   // 主人公の見つかりやすさ（0〜1）。
   shown = 0
   readonly doorOf = new Map<string, Door>()

@@ -358,7 +358,7 @@ export function worksOffers(g: Game, out: Offer[]) {
                 ? count(h.bag, 'wood')
                   ? {}
                   : { why: '薪がない' }
-                : { why: '火種がない' }),
+                : { why: '火打ち石か松明がない' }),
             },
       )
     }

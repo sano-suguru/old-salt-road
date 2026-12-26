@@ -73,7 +73,7 @@ export function optionsPanel(
       range('master', '全体の音量', 0, 1, 0.05, percent),
       range('effects', '物音と声', 0, 1, 0.05, percent),
       range('ambience', '風と環境の音', 0, 1, 0.05, percent),
-      flip('mono', '左右の音', ['分ける', '混ぜる']),
+      flip('mono', '左右の聞こえ方', ['左右で分ける', '両耳に同じ音']),
       flip('captions', '音の字幕', ['表示しない', '表示する'], '音の種類と方向を文字で示す'),
     )
   if (view.tab === 'keys') {

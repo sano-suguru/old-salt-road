@@ -151,7 +151,7 @@ export function below(s: Site) {
         reach: 1.8,
       })
       s.post('names', 'sign', '名札の壁', s.at(752, 533.8), {
-        text: '札は205枚。上の段だけ、9枚分が空いている。外されたのは、村が沈んだ後だ。',
+        text: '札は205枚。上の段だけ、9枚分が空いている。外されたのは、水が来る前だ。',
         reach: 2,
       })
       s.post('basket', 'act', '籠の中', s.at(732.2, 555.2), {

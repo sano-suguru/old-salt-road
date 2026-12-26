@@ -50,6 +50,13 @@ float under(vec2 p){
  vec2 f=p-vec2(n);
  return mix(mix(corners.x,corners.y,f.x),mix(corners.z,corners.w,f.x),f.y);
 }
+// 水面。流れは床と一緒に傾くので、四隅の高さをつなぐ。
+float pool(vec2 p){
+ vec4 l=levels4;
+ if(min(min(l.x,l.y),min(l.z,l.w))<-90.)return max(max(l.x,l.y),max(l.z,l.w));
+ vec2 f=p-vec2(tile);
+ return mix(mix(l.x,l.y,f.x),mix(l.z,l.w,f.x),f.y);
+}
 float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 float value(vec2 p){
  vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);
@@ -130,9 +137,8 @@ void main(){
   // 視線と平行に近い斜面では層を抜けるまで長い。層にいる間は続ける。
   if(i>limit&&z>h+plot.z)break;
   if(wet<0.){
-   float level=max(max(levels4.x,levels4.y),max(levels4.z,levels4.w));
-   if(level>-90.&&z>level&&end<=level&&top<level)wet=(world.z-level)/-v.z;
-   else if(level>-90.&&z<=level&&i==0&&top<level)wet=0.;
+   float level=pool((vec2(cell)+.5)/24.);
+   if(level>-90.&&end<=level&&top<level)wet=clamp((world.z-level)/-v.z,t,out_);
   }
   if(z<=top&&i>0){got=true;found=q;break;}
   if(end<top){t=max(t,(world.z-top)/-v.z);side=-1;got=true;found=q;break;}

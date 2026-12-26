@@ -1,5 +1,6 @@
 import { clamp, wrap } from '../core/math.ts'
 import type { Pos } from '../world/site.ts'
+import { causeOf } from './cause.ts'
 import { itemOf } from './data/items.ts'
 import { doorState } from './doors.ts'
 import type { Game } from './game.ts'
@@ -111,11 +112,12 @@ export function harmHero(g: Game, b: Blow): 'blocked' | 'hit' | 'none' {
   if (h.hp <= 0) die(g, b)
   return 'hit'
 }
-export function die(g: Game, b: { from?: number; by: string }) {
+export function die(g: Game, b: { from?: number; by: string; how?: Blow['how'] }) {
   const h = g.state.hero
   if (h.dead !== undefined) return
   h.hp = 0
   h.dead = g.tick
+  h.cause = causeOf(g, b)
   h.fell = b.from ?? h.facing + Math.PI
   delete h.act
   delete h.task

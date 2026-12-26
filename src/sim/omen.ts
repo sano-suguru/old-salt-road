@@ -63,7 +63,7 @@ export const dusk: Record<FolkId, Record<NightKind, string>> = {
   },
   till: {
     quiet: '虫が鳴いてる。昨日は鳴かなかった。',
-    few: 'カラスが、みんな同じほうを見てる。',
+    few: '烏が、みんな同じほうを見てる。',
     horde: '床に耳を付けたら、足の音がした。数えるのは、やめた。',
   },
   jost: {

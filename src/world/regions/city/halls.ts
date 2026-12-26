@@ -309,7 +309,10 @@ export function towers(s: Site, t: ReturnType<typeof walls>) {
         i % 2
           ? ['brazier', { at: [0.4, 0.8], called: '', lit: i < 3 }]
           : ['bench', { at: [0, 2.4] }],
-        ['crate', { at: [2.3, 1.9 - (i % 2) * 0.4], table: 'soldier' }],
+        [
+          'crate',
+          { at: [2.3, 1.9 - (i % 2) * 0.4], table: 'soldier', top: ['candle'], lit: i === 0 },
+        ],
       ],
     }),
   )
@@ -342,12 +345,12 @@ export function towers(s: Site, t: ReturnType<typeof walls>) {
     ['east', t.east],
   ] as const)
     dwell(s, `gate/${id}`, h, {
-      番所: ['stool', ['crate', { table: 'soldier' }]],
+      番所: ['stool', ['crate', { table: 'soldier', top: ['candle'], lit: id === 'west' }]],
       巻き上げの部屋: ['winch', ['weaponRack', {}], ['chest', {}]],
       詰所: [
         'cot',
         'cot',
-        ['tableRound', { middle: true, called: '', top: ['pots'] }],
+        ['tableRound', { middle: true, called: '', top: ['pots', 'candle'], lit: id === 'west' }],
         ['crate', { table: 'larder' }],
       ],
     })

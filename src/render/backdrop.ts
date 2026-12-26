@@ -17,6 +17,9 @@ export type Cut = {
   nearB: Plane
   farA: Plane
   farB: Plane
+  // 家の手前の面。
+  faceA: Plane
+  faceB: Plane
   // 低く残す高さと、天井の高さ。
   low: number
   ceil: number
@@ -429,6 +432,8 @@ export class Paint {
     gl.uniform3f(q.at('nearB'), ...cut.nearB)
     gl.uniform3f(q.at('farA'), ...cut.farA)
     gl.uniform3f(q.at('farB'), ...cut.farB)
+    gl.uniform3f(q.at('faceA'), ...cut.faceA)
+    gl.uniform3f(q.at('faceB'), ...cut.faceB)
     gl.uniform3f(q.at('levels'), cut.low, cut.ceil, 0)
   }
   // area は画面の画素（下向き）で、描く範囲の外の物を省く。

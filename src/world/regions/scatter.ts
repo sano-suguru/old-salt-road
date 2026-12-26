@@ -48,7 +48,7 @@ const orchard: Scene = {
     p.put('basket', 2.6, -0.2, 1)
     p.put('beehive', -2.6, 0.2)
     p.put('beehive', -3.8, 0, 0.3)
-    p.find('落ちたリンゴの籠', 1.8, 0, ['apple*3'])
+    p.find('落ちた林檎の籠', 1.8, 0, ['apple*3'])
     if (p.odds(5) > 0.4) p.foe('walker', 3, 0.6, { routine: 'stand', turn: 2 })
   },
 }

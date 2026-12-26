@@ -38,15 +38,15 @@ export function skyOf(c: Climate): Sky {
     return {
       day: 0,
       sun: [0, 0, 0],
-      sky: [0.02, 0.02, 0.03],
+      sky: [0.04, 0.04, 0.055],
       fogColor: c.cast?.fog ?? [0.01, 0.009, 0.012],
       fog: 0.03,
       dim: c.cast?.dim ?? cold,
       blood: c.cast?.blood ?? 0,
       // 目が慣れた足元にも、その土地の暗がりの色を乗せる。
       night: c.cast?.dim
-        ? [0.12 + c.cast.dim[0] * 0.36, 0.12 + c.cast.dim[1] * 0.32, 0.14 + c.cast.dim[2] * 0.3, 1]
-        : [0.3, 0.29, 0.38, 1],
+        ? [0.2 + c.cast.dim[0] * 0.54, 0.2 + c.cast.dim[1] * 0.48, 0.23 + c.cast.dim[2] * 0.45, 1]
+        : [0.45, 0.44, 0.57, 1],
       slant: [0, 0],
       clouds: [0, 0],
       haze: [0, 0.5, 0.075],

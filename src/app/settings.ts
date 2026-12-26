@@ -10,7 +10,7 @@ export const actions = {
   crouch: ['しゃがむ', 'KeyC'],
   dodge: ['避ける', 'Space'],
   shove: ['押し返す', 'KeyF'],
-  heavy: ['強く振る', 'KeyV'],
+  heavy: ['重い一撃', 'KeyV'],
   use: ['調べる・使う', 'KeyE'],
   swap: ['武器を持ち替える', 'KeyQ'],
   light: ['灯りをつける・消す', 'KeyL'],
@@ -27,8 +27,8 @@ export const actions = {
   map: ['地図', 'KeyM'],
   turnLeft: ['画面を左へ回す', 'KeyZ'],
   turnRight: ['画面を右へ回す', 'KeyR'],
-  zoomIn: ['画面を寄せる', 'Equal'],
-  zoomOut: ['画面を引く', 'Minus'],
+  zoomIn: ['画面を拡大する', 'Equal'],
+  zoomOut: ['画面を縮小する', 'Minus'],
 } as const satisfies Record<string, readonly [string, string]>
 export type Action = keyof typeof actions
 export type Settings = {

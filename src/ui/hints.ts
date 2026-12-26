@@ -23,11 +23,33 @@ const foeNear = (g: Game, r: number) =>
       (f.mind === 'chase' || f.mind === 'notice') &&
       Math.hypot(f.x - g.state.hero.x, f.y - g.state.hero.y) < r,
   )
+const behind = (g: Game, r: number) => {
+  const { x, y, facing, layer } = g.state.hero
+  return g.active.some(
+    (f) =>
+      f.dead === undefined &&
+      !f.hidden &&
+      f.layer === layer &&
+      f.mind === 'chase' &&
+      Math.hypot(f.x - x, f.y - y) < r &&
+      Math.cos(Math.atan2(f.y - y, f.x - x) - facing) < -0.3,
+  )
+}
 const right = (g: Game) => g.state.hero.right && itemOf(g.state.hero.right.id).weapon
 export const hints: readonly Hint[] = [
   { id: 'held', text: '掴まれた。{shove} を連打して振りほどく', by: ['shove'], long: 5 },
-  { id: 'bleed', text: '血が出ている。{bag} で持ち物を開き、布を巻く', by: ['bag'], long: 8 },
-  { id: 'break', text: '骨が折れた。枝と布で添え木を作って当てる', by: ['bag', 'make'], long: 8 },
+  {
+    id: 'bleed',
+    text: '血が出ている。{bag} で持ち物を開き、包帯を巻く。包帯は布から作れる',
+    by: ['bag'],
+    long: 8,
+  },
+  {
+    id: 'break',
+    text: '骨が折れた。板か薪と、布で添え木を作って当てる',
+    by: ['bag', 'make'],
+    long: 8,
+  },
   {
     id: 'vein',
     text: '神の血は傷をすぐに塞ぐ。飲むほど体が変わり、やがて元に戻らなくなる',
@@ -72,6 +94,12 @@ export const hints: readonly Hint[] = [
     text: '狙う所で効き方が変わる。頭には深い傷が入る。腕を落とされた敵は掴めなくなり、脚を落とされた敵は這う',
     when: (g) => g.state.used.kills > 0 && foeNear(g, 10),
     long: 9,
+  },
+  {
+    id: 'behind',
+    text: '背を向けた側の敵は見えない。近くにいれば足元の影で、離れていれば音の向きで分かる',
+    when: (g) => behind(g, 7),
+    long: 10,
   },
   {
     id: 'guard',

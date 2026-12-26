@@ -34,7 +34,7 @@ export const wind = (a: number) => winds[(Math.round((a / Math.PI) * 4) + 16) % 
 const cries: Record<string, readonly [few: string, many: string]> = {
   jost: ['から来るぞ。戸を閉めろ', 'だ。数えるな、中へ入れ'],
   berta: ['に、何かいる。鎧を着て', 'から、たくさん来る。火を絶やさないで'],
-  mathis: ['に影だ。水の者じゃない', 'が埋まってる。橋には出るな'],
+  mathis: ['に影だ。水の者じゃない', 'が、人影で埋まってる。門から出るな'],
 }
 export const watchPost = (g: Game, id: FolkId): Post | undefined =>
   g.site.posts.find((p) => p.use === 'place' && p.data?.['watch'] && p.data['who'] === id)

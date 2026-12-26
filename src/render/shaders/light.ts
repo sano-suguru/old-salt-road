@@ -38,10 +38,11 @@ float wall(int row,vec2 d,out float axis){
  axis=abs(axis);
  return texelFetch(reach,ivec2(face*${rays}+bin,row),0).r;
 }
-// 遮る物の縁から遠いほど、影の境を広くぼかす。壁の面では、隣の面の影を拾わないようぼかさない。
+// 遮る物の縁から遠いほど、影の境を広くぼかす。blur が負の壁の面では、隣の面に触れただけの光を影に数えない。
 float clear(int row,vec2 d,float blur,float lo,float hi){
  float axis,stop=wall(row,d,axis),free=smoothstep(hi,lo,axis-stop);
- if(blur<=0.)return free;
+ if(blur==0.)return free;
+ if(blur<0.){lo=.35;hi=.8;}
  for(int i=0;i<6;i++){
   float a=(i<3?-1.:1.)*float(i%3+1)/3.*blur;
   stop=wall(row,d+vec2(-d.y,d.x)*a,axis);
@@ -186,8 +187,8 @@ void main(){
   tile.rgb=mix(tile.rgb,ichor,blood);
  }
  // 床と地面の影だけをぼかす。
- float blur=.075*step(.6,n.z);
- float view=seen(p,blur);
+ float blur=n.z>.6?.075:-.045;
+ float view=seen(p,max(blur,0.));
  // 屋外の水面は地形を隠さないので、家の陰でも色を変えない。明るい扇形が水の上に出るのを防ぐ。
  if(water)view=max(view,.92*eye.w*(1.-cover));
  // 低く切った手前の壁は、戸口や窓の筋を付けず、一様に沈める。

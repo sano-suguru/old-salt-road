@@ -291,7 +291,7 @@ function store(s: Site) {
       },
     })
     s.post('tap', 'gather', '樋に溜まった血', s.at(1034, 478.4), {
-      data: { gives: ['bloodVial*2'], back: 30 },
+      data: { gives: ['bloodVial*2'], back: 30, verb: '汲む' },
       reach: 2,
     })
   })

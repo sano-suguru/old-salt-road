@@ -1001,6 +1001,7 @@ div.ending {
 }
 .verse {
   max-height: 74vh;
+  background: none;
 }
 .ending.all p,
 .ending.all nav {

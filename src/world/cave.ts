@@ -182,12 +182,15 @@ export class Cave implements Hole {
     return soil[this.probe(x, y).floor]
   }
   water(x: number, y: number, levels: Readonly<Record<string, number>>) {
-    for (const p of this.plan.water ?? [])
-      if (Math.hypot(x - p.x, y - p.y) < p.r)
-        return p.deep
-          ? this.height(x, y) + p.deep
-          : ((p.name ? levels[p.name] : undefined) ?? p.level)
-    return -99
+    let stream = -99
+    for (const p of this.plan.water ?? []) {
+      const d = Math.hypot(x - p.x, y - p.y)
+      if (d >= p.r + (p.deep ? 1.5 : 0)) continue
+      if (!p.deep) return (p.name ? levels[p.name] : undefined) ?? p.level
+      // 流れの端は少しずつ浅くする。急に終わると、地面の升の形が見える。
+      stream = Math.max(stream, Math.min(p.deep, (p.r - d) * 0.6))
+    }
+    return stream > -99 ? this.height(x, y) + stream : -99
   }
   paint = (x: number, y: number, w: Float32Array) => {
     w[soil[this.probe(x, y).floor]] = 1

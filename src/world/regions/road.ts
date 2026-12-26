@@ -66,7 +66,7 @@ function toVillage(s: Site) {
   v.put('fern', 2.4, 4.6)
   v.put('bones', -2, 3.2, 0.7)
   s.post('spring', 'gather', '光る湧き水', v.at(0, 3.4), {
-    data: { gives: ['bloodVial'], back: 9999 },
+    data: { gives: ['bloodVial'], back: 9999, verb: '汲む' },
     reach: 2,
   })
   s.post('springSign', 'sign', '獣の骨', v.at(-2, 3.2), {

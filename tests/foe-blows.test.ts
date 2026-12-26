@@ -188,6 +188,23 @@ describe('敵の攻撃', () => {
       expect(hero.dead, cls).toBeUndefined()
     }
   })
+  it('息が尽きていても、もがき続ければ振りほどける', () => {
+    const g = arena({ cls: 'hunter' }),
+      { hero } = g.state
+    put(g, 'walker', 0.8, 0, hunting(g))
+    run(g, 200, {}, () => !!hero.held)
+    hero.breath = 0
+    run(
+      g,
+      260,
+      (t) => {
+        hero.hp = 100
+        return { shove: t % 6 === 0 }
+      },
+      () => !hero.held,
+    )
+    expect(hero.held).toBeUndefined()
+  })
   it('4体に囲まれて掴まれても、振りほどいてから3秒は続けて掴まれず、囲みの外へ走り出せる', () => {
     const g = arena(),
       { hero } = g.state

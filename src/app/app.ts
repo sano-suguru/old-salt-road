@@ -114,7 +114,7 @@ export class App {
     addEventListener('blur', () => this.interrupt())
     addEventListener('pagehide', () => void this.save())
     this.canvas.addEventListener('webglcontextlost', () =>
-      this.interrupt('画面の描画が止まりました。戻るまで待ってください'),
+      this.interrupt('画面の描画が止まった。戻るまで待つ'),
     )
     this.stage.onrestore = () => {
       if (screens.top?.name === 'pause') this.pause()
@@ -395,6 +395,7 @@ export class App {
       classPanel(
         this.chosen,
         nth,
+        nth > 1 ? this.play?.game.state.hero.cause : undefined,
         (c) => {
           if (c === this.chosen) return
           this.chosen = c
@@ -722,7 +723,7 @@ export class App {
         '一時停止',
         [
           lost
-            ? why || '画面の描画が止まりました'
+            ? why || '画面の描画が止まった'
             : this.full
               ? '保存できていない。ファイルへ書き出しておくと、ここから続けられる'
               : '',
@@ -770,13 +771,14 @@ export class App {
       [`${k('up')} ${k('left')} ${k('down')} ${k('right')}`, '歩く'],
       ['マウス', '向く、狙う'],
       ['左クリック', '攻撃。長く押すと重い一撃。弓は押して引き、離して放つ'],
-      ['右クリック', '受ける'],
+      [k('heavy'), '重い一撃'],
+      ['右クリック', '攻撃を防ぐ'],
       [k('run'), '走る'],
       [k('crouch'), 'しゃがむ'],
       [k('dodge'), '避ける'],
       [k('shove'), '押し返す、振りほどく'],
       [k('use'), '調べる、使う'],
-      ['ホイール', '行動を選ぶ、画面を寄せる・引く'],
+      ['ホイール', '行動を選ぶ、画面を拡大・縮小する'],
       [k('swap'), '武器を持ち替える'],
       [`${k('light')} ${k('ground')}`, '灯りをつける、地面に置く'],
       [`${k('quick1')}〜${k('quick4')}`, 'ショートカット'],
@@ -848,7 +850,7 @@ export class App {
     }
     const { flags } = play.game.state
     const choices: Choice[] = [
-      { text: '心臓に、残った楔を打つ', run: pick('stop') },
+      { text: '4本の楔を、心臓まで打ち込む', run: pick('stop') },
       { text: '4本の楔を、すべて抜く', run: pick('wake') },
       { text: '両手を当てて、ここに残る', run: pick('guard') },
       { text: 'まだ決めない', run: () => this.screens.pop() },
@@ -864,7 +866,7 @@ export class App {
             ? '止めれば、死者は眠る。血で命をつないでいる人も、一緒に眠る。'
             : '止めれば、死者は眠る。神の血の灯りも、薬も消える。',
           '楔を抜けば、眠っていたものが起きる。',
-          'ここに残って手を当て続ければ、鼓動は弱いまま保てる。',
+          'ここに残って手を当て続ければ、鼓動を弱めておける。',
         ],
         choices,
         'choose',
@@ -940,7 +942,7 @@ export class App {
     }
     if (!play) return
     if (this.mode === 'loading') {
-      play.draw(dt, now)
+      play.draw(dt, now, this.wait > 0.3)
       this.wait += dt
       const { hero } = play.game.state
       const { left, all } = stage.progress(hero.x, hero.y)

@@ -17,28 +17,42 @@ export function cutaway(r: Chamber, angle: number, z = r.z): { key: string; cut:
     s = Math.sin(item.turn),
     to = [Math.sin(angle), Math.cos(angle)] as const
   const part = partOf(item.part)
-  const plane = (ax: number, ay: number, near: number, far: number): [Plane, Plane] => {
+  const plane = (
+    ax: number,
+    ay: number,
+    near: number,
+    far: number,
+    face: number,
+  ): [Plane, Plane, Plane] => {
     const f = ax * to[0] + ay * to[1] > 0 ? 1 : -1,
       nx = -ax * f,
       ny = -ay * f
     // 古い家は上の階ほど傾くので、壁の厚みより深く切り、手前の壁を残さない。
-    // near は部屋の中央から手前の壁まで、far は建物の奥の端まで。
+    // near は部屋の中央から手前の壁まで、far と face は建物の奥の端と手前の端まで。
     return [
       [nx, ny, nx * r.cx + ny * r.cy - near],
       [nx, ny, nx * item.x + ny * item.y + far],
+      [nx, ny, nx * item.x + ny * item.y - face - 0.5],
     ]
   }
-  const fa = c * to[0] + s * to[1] > 0,
-    fb = -s * to[0] + c * to[1] > 0
-  const [nearA, farA] = plane(c, s, r.w / 2 - inset, (fa ? -part.lo[0] : part.hi[0]) * item.size),
-    [nearB, farB] = plane(-s, c, r.d / 2 - inset, (fb ? -part.lo[1] : part.hi[1]) * item.size)
+  const span = (k: 0 | 1, front: boolean) =>
+    [
+      (front ? -part.lo[k] : part.hi[k]) * item.size,
+      (front ? part.hi[k] : -part.lo[k]) * item.size,
+    ] as const
+  const [nearA, farA, faceA] = plane(c, s, r.w / 2 - inset, ...span(0, c * to[0] + s * to[1] > 0)),
+    [nearB, farB, faceB] = plane(-s, c, r.d / 2 - inset, ...span(1, -s * to[0] + c * to[1] > 0))
   return {
     key: `${item.id}/${r.name}/${ceil.toFixed(1)}`,
-    cut: { mode: 1, nearA, nearB, farA, farB, low: r.z + 0.92, ceil },
+    cut: { mode: 1, nearA, nearB, farA, farB, faceA, faceB, low: r.z + 0.92, ceil },
   }
 }
 // 切った所にある点か。シェーダの opening と同じ式で、炎のように断面を持たない物を消すのに使う。
-export function severed({ nearA, nearB, farA, farB, low, ceil }: Cut, p: Spot3, angle: number) {
+export function severed(
+  { nearA, nearB, farA, farB, faceA, faceB, low, ceil }: Cut,
+  p: Spot3,
+  angle: number,
+) {
   const vx = -Math.sin(angle) * cosB,
     vy = -Math.cos(angle) * cosB
   const cross = ([x, y, k]: Plane) => {
@@ -47,6 +61,7 @@ export function severed({ nearA, nearB, farA, farB, low, ceil }: Cut, p: Spot3, 
     return Math.abs(d) < 1e-3 ? (e >= 0 ? -1e6 : 1e6) : e / d
   }
   const room = Math.max(cross(nearA), cross(nearB), (p.z - ceil) / sinB)
-  return Math.min(room, (p.z - low) / sinB, cross(farA), cross(farB)) > 0
+  const last = Math.min((p.z - low) / sinB, cross(farA), cross(farB))
+  return Math.min(room, last) > 0 && Math.max(cross(faceA), cross(faceB)) < last
 }
 type Spot3 = { x: number; y: number; z: number }

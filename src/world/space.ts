@@ -15,6 +15,8 @@ export type Vault = {
 }
 // またいで登れる高さと、落ちずに降りられる高さ。
 export const climbStep = 0.52
+// 足を上げずに越えられる高さ。人より大きな体は、低い家具も跨ぐ。
+const stride = (b: Box, r: number) => (r > 0.5 ? climbStep : (b.step ?? climbStep))
 const reach = 0.5
 export type Hit = { d: number; x: number; y: number; z: number; box?: Box; ground?: boolean }
 
@@ -153,7 +155,7 @@ export class Space {
           )
             continue
           const solve = (b: Box) => {
-            if (b.ghost || b.z0 > p.z + tall || b.z1 < p.z + climbStep) return
+            if (b.ghost || b.z0 > p.z + tall || b.z1 < p.z + stride(b, r)) return
             const dx = p.x - b.x,
               dy = p.y - b.y,
               u = dx * b.c + dy * b.s,
@@ -206,7 +208,7 @@ export class Space {
   free(layer: number, x: number, y: number, z: number, r: number, tall = 1.7) {
     if (layer && this.site.cave(layer)!.open(x, y) > -r - 0.1) return false
     const bad = (b: Box) =>
-      !b.ghost && b.z0 <= z + tall && b.z1 >= z + climbStep && inBox(b, x, y, r) && this.alive(b)
+      !b.ghost && b.z0 <= z + tall && b.z1 >= z + stride(b, r) && inBox(b, x, y, r) && this.alive(b)
     for (const [ox, oy] of [
       [-r, -r],
       [r, -r],
@@ -222,7 +224,7 @@ export class Space {
   passable(layer: number, x: number, y: number, z: number, r: number, tall = 1.7) {
     if (layer && this.site.cave(layer)!.open(x, y) > -r - 0.1) return false
     const bad = (b: Box) =>
-      !b.ghost && b.z0 <= z + tall && b.z1 >= z + climbStep && inBox(b, x, y, r) && this.alive(b)
+      !b.ghost && b.z0 <= z + tall && b.z1 >= z + stride(b, r) && inBox(b, x, y, r) && this.alive(b)
     for (const [ox, oy] of [
       [-r, -r],
       [r, -r],

@@ -171,6 +171,7 @@ describe('番人になった後', () => {
     const g = guard()
     expect(g.state.hero.cls).toBe('hunter')
     expect(g.state.hero.nth).toBe(2)
+    expect(g.state.region).not.toBe('heart')
     run(g, 60)
     g.state.time = 43.05
     for (let i = 0; i < 40; i++) {

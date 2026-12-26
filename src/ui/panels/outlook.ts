@@ -11,7 +11,7 @@ import { regionNames } from '../words.ts'
 const pictures = tableOf(keysOf(outlooks), (id) => new Outlook(id))
 const words = {
   village: {
-    fresh: '地平に、塔より高い杭が4本立っている。どれも赤く光り、同じ間隔で明滅する。',
+    fresh: '地平に、赤く光る太い杭が4本見える。どれも同じ間隔で明滅する。',
     known: '抜けかけた4本の楔が、地平で赤く光っている。どこから行ってもいい。',
     leave: '下りる',
   },
@@ -21,8 +21,8 @@ const words = {
     leave: '戻る',
   },
   flower: {
-    fresh: '西の地平に、塔より高い杭が4本立っている。どれも赤く光り、同じ間隔で明滅する。',
-    known: '島を西へ振り返ると、抜けかけた4本の楔が赤く光っている。',
+    fresh: '西から北の地平に、赤く光る太い杭が4本見える。どれも同じ間隔で明滅する。',
+    known: '島を振り返ると、抜けかけた4本の楔が赤く光っている。',
     leave: '戻る',
   },
 } as const

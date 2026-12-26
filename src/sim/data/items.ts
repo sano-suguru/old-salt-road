@@ -224,7 +224,7 @@ const defs = {
     kind: 'weapon',
     weight: 2.2,
     part: 'mace',
-    text: '羽の一枚が曲がっている。羽の一枚が曲がっている。固い兜を殴った跡だ。',
+    text: '羽の一枚が曲がっている。固い兜を殴った跡だ。',
     worth: 35,
     weapon: {
       held: 'mace',
@@ -930,7 +930,7 @@ const defs = {
     kind: 'treasure',
     weight: 0.02,
     part: 'coin',
-    text: '番号と名前を打った札。奥へ下りた者は、入口の板にこれを掛けた。',
+    text: '番号と名前を打った札。奥へ下りる者は、入口の板からこれを外して持って行った。',
     stack: 6,
   },
 } satisfies Record<string, ItemDef>

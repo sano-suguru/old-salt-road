@@ -96,6 +96,8 @@ export type Shot = {
   plain?: boolean
   pulse: readonly [number, number, number, number]
   seconds: number
+  // 暗転していて見えない。部品と背景の準備だけを進める。
+  hidden?: boolean
 }
 export const fits = (gl: WebGL2RenderingContext) => supported(gl)
 
@@ -277,9 +279,10 @@ export class Stage {
     this.ground.refresh()
   }
   // 画面に入る物が揃ったか。読み込み中と暗転の終わりを決める。
+  // 画面の隅は、中央から18 mほど離れている。
   ready(x: number, y: number) {
     if (this.lost) return false
-    const missing = this.ground.missing(x, y, 14)
+    const missing = this.ground.missing(x, y, 19)
     let parts = 0
     for (const it of this.paint.items())
       if (
@@ -299,11 +302,11 @@ export class Stage {
       all++
       if (this.atlas.waiting(it.part)) left++
     }
-    return { left: left + this.ground.missing(x, y, 14), all: all + 16 }
+    return { left: left + this.ground.missing(x, y, 19), all: all + 25 }
   }
   // 別の場所へ移る前に、行き先の地面と部品を頼んでおく。
   prepare(x: number, y: number, layer: number) {
-    this.ground.ask(layer, x, y, 16)
+    this.ground.ask(layer, x, y, 19)
     if (!this.site) return
     for (const it of this.site.itemsNear(layer, x - 20, y - 20, x + 20, y + 20, new Set()))
       this.atlas.want(it.part)
@@ -420,7 +423,9 @@ export class Stage {
       for (let i = 0; i < bounds.length; i += 6) if (pierced(rise, bounds, ends, i)) return true
       return false
     }
-    return covers(hero.tall * 0.25) || covers(hero.tall * 0.8)
+    // 足元だけに重なる低い物は抜かない。
+    const low = it.z + m.hi[2] * size < hero.z + hero.tall
+    return covers(hero.tall * 0.8) || (!low && covers(hero.tall * 0.25))
   }
   // 隠している物と、その中の家具を抜く。主人公を載せている物は残し、手前だけを切る。
   private omit(list: readonly Item[], hero: Shot['hero']) {
@@ -454,7 +459,7 @@ export class Stage {
     this.atlas.clock++
     paint.gather(s.camera.x, s.camera.y, s.layer)
     // 1コマに送る量は経った時間に合わせる。
-    this.atlas.feed(Math.max(60, dt * 9000))
+    this.atlas.feed(s.hidden ? 900 : Math.max(60, dt * 9000))
     this.ground.update(s.layer, s.camera.x, s.camera.y)
     if (this.atlas.fresh.length) {
       const names = new Set(this.atlas.fresh)
@@ -471,6 +476,7 @@ export class Stage {
     }
     if (backdrop.update(want, s.camera, s.sky.slant, s.seconds) && this.last > 0) this.blend = 1
     else this.blend = Math.max(0, this.blend - dt / 0.22)
+    if (s.hidden) return
     const v = backdrop.view!
     const camera = { ...s.camera, k: v.k, angle: v.angle },
       at = Backdrop.origin(camera)
@@ -506,6 +512,8 @@ export class Stage {
           nearB: plane,
           farA: plane,
           farB: plane,
+          faceA: plane,
+          faceB: plane,
           low: hero.z + 0.7,
           ceil: 0,
         },

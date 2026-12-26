@@ -235,7 +235,11 @@ export class Scene {
       state.beat.last >= 0 && sinceBeat < 3.4
         ? Math.max(0, Math.sin(sinceBeat * 5)) * Math.exp(-sinceBeat * 1.1)
         : 0
-    const beat = Math.min(1, heartbeat(seconds) * (0.45 + 0.55 * o.flash) + thump)
+    // 心臓が止まった後は脈打たず、神の血の光も失われる。
+    const beat =
+      state.ending === 'stop'
+        ? -0.5
+        : Math.min(1, heartbeat(seconds) * (0.45 + 0.55 * o.flash) + thump)
     const room = site.room({ ...eye, z: eye.z + 0.2 }),
       cut = room && cutaway(room, this.eye.angle, eye.z),
       indoors = !!room,
@@ -519,11 +523,16 @@ export class Scene {
       )
       return
     }
-    if (!l.flame || !this.sight.sees({ layer: l.layer, x: l.x, y: l.y, z: h.z })) {
-      // 炎は、背を向けていても、遮る物がなければ見える。
-      if (!l.flame || !g.site.glows[0]) return
-      if (g.space.ray(l.layer, { x: h.x, y: h.y, z: h.z + 1.5 }, l) < 0.94) return
-    }
+    if (!l.flame) return
+    // 屋外に据えた火は、地面を照らす光と一緒にいつも見せる。ほかの炎は、遮る物がなければ背を向けていても見える。
+    const open = !l.by && !l.layer && !g.site.room(l)
+    if (
+      !open &&
+      !this.sight.sees({ layer: l.layer, x: l.x, y: l.y, z: h.z }) &&
+      g.space.ray(l.layer, { x: h.x, y: h.y, z: h.z + 1.5 }, l) < 0.94
+    )
+      return
+    const puff = { glow: open ? 2 : 1 } as const
     if (l.kind === 'blaze') {
       const n = Math.max(1, Math.round(l.flame * 3))
       for (let i = 0; i < n; i++) {
@@ -535,9 +544,11 @@ export class Scene {
           l.x + Math.cos(a) * r,
           l.y + Math.sin(a) * r,
           l.z - 0.5,
+          0,
+          puff,
         )
       }
-    } else if (l.kind === 'candle') this.air.flame('candle', pose, l.x, l.y, l.z)
+    } else if (l.kind === 'candle') this.air.flame('candle', pose, l.x, l.y, l.z, 0, puff)
     else if (l.kind === 'fire' || l.kind === 'torch')
       this.air.flame(
         l.flame > 0.25 && l.kind === 'fire' ? 'fire' : 'flame',
@@ -545,6 +556,8 @@ export class Scene {
         l.x,
         l.y,
         l.z - (l.flame > 0.25 && l.kind === 'fire' ? 0.45 : 0),
+        0,
+        puff,
       )
   }
   private ids = new Map<string, number>()

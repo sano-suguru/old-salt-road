@@ -102,7 +102,7 @@ function homes(s: Site) {
       ['stainC', {}],
     ],
     寝床と見張り窓: [
-      ['cot', {}],
+      ['straw', {}],
       ['desk', { called: '見張り窓の机', note: 'gatelog', top: ['candle'], lit: true }],
       ['chest', { called: '門番の衣装箱', fixed: ['arrow*8', 'cloth*2'] }],
     ],

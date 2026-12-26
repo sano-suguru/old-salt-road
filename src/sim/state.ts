@@ -7,7 +7,7 @@ import type { Shade } from './shade.ts'
 
 // 保存する世界の状態。配置から作り直せる物は入れない。JSON にそのまま書ける形だけを使う。
 // 生成の結果が変わる変更をした時は edition を上げる。古い保存は読み込まない。
-export const edition = 3
+export const edition = 4
 export const rate = 30
 // 1ゲーム時間にかける tick。
 export const hourTicks = 80 * rate
@@ -106,8 +106,9 @@ export type Hero = Pos & {
   asleep?: { until: number; bed: number; place: string }
   hidden?: string
   dead?: number
-  // 倒れた向き。
+  // 倒れた向きと理由。
   fell?: number
+  cause?: string
   bag: Stack[]
   right?: Stack
   left?: Stack

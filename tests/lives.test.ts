@@ -26,6 +26,17 @@ const done = (g: Game, id: FolkId) =>
   names[id].filter((k) => g.flag(`shift/village/${id}/${k}`)).length
 const live = (g: Game, id: FolkId) =>
   Object.assign(g.state.folk[id], { invited: true, met: true, place: 'home', trust: 5 })
+const heard = (id: FolkId, ...flags: string[]) => {
+  const g = village(),
+    out = new Set<string>()
+  for (const f of [...flags, `cls/${id}/${g.state.hero.cls}`]) g.set(f)
+  Object.assign(g.state.folk[id], { met: true, invited: true })
+  for (let n = 0; n < 80; n++) {
+    g.state.time = 24 * (14 + (n >> 2)) + 10 + (n % 4)
+    for (const s of greeting(g, id)) out.add(s)
+  }
+  return [...out]
+}
 describe('暮らしの変化', () => {
   it('住民は5人とも、村で暮らした日数で仕事の跡が二つ増える', () => {
     const g = village()
@@ -111,6 +122,13 @@ describe('日数の会話', () => {
   })
   it('何度も会うと、日がたつほど挨拶の種類が増える', () => {
     for (const id of folkIds) expect(said(id, 12), id).toBeGreaterThan(3)
+  })
+  it('済んだ事や失った場所を前提にした挨拶は、その後は出ない', () => {
+    expect(heard('till')).toContain('父ちゃん、今日は左から耕してた。')
+    expect(heard('till', 'closed')).not.toContain('父ちゃん、今日は左から耕してた。')
+    expect(heard('mathis', 'marshNine')).not.toContain('今朝は、207だった。')
+    expect(heard('berta')).not.toContain('刃を研いで、誰の髭もない事に気づくの。')
+    expect(heard('berta', 'husbandRest')).toContain('刃を研いで、誰の髭もない事に気づくの。')
   })
   it('条件の否定は、招いたかどうかと数の比較にも効く', () => {
     const g = village()

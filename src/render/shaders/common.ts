@@ -52,7 +52,7 @@ void deepen(vec3 world){
 // 部屋の手前の壁と天井、主人公を隠す物を切る。光線がどこから中身を見せるかを距離で返す。
 export const opening = `
 uniform int cutting;
-uniform vec3 nearA,nearB,farA,farB;
+uniform vec3 nearA,nearB,farA,farB,faceA,faceB;
 uniform vec3 levels;
 float cross_(vec3 plane,vec3 p,vec3 v){
  float d=dot(plane.xy,v.xy),e=plane.z-dot(plane.xy,p.xy);
@@ -64,7 +64,10 @@ float opening(vec3 p,vec3 v){
  float low=(p.z-levels.x)/.573576;
  if(cutting==2)return min(cross_(nearA,p,v),low);
  float room=max(max(cross_(nearA,p,v),cross_(nearB,p,v)),(p.z-levels.y)/.573576);
- return min(room,min(low,min(cross_(farA,p,v),cross_(farB,p,v))));
+ float last=min(low,min(cross_(farA,p,v),cross_(farB,p,v)));
+ // 家の外にあって家を隠さない物は、切らずに残す。
+ if(max(cross_(faceA,p,v),cross_(faceB,p,v))>last)return -1e6;
+ return min(room,last);
 }
 `
 // 日影と天井。周囲8点の平均で縁を柔らかくし、戸口や窓のそばから奥へ少しずつ暗くする。

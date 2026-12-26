@@ -105,7 +105,7 @@ export function offers(g: Game): Offer[] {
       out.push({ act: 'store', target: s.id, text: `${s.name}を調べる`, p: s, time: seen ? 0 : 24 })
   }
   for (const p of g.site.posts) {
-    if (!close(p, p.reach ?? 1.6, 1.8)) continue
+    if (!close(p, p.reach ?? 1.9, 1.8)) continue
     if (p.when && !g.space.on(p.when)) continue
     if (!g.space.touch(h, p)) continue
     postOffers(g, p, out)
@@ -114,7 +114,7 @@ export function offers(g: Game): Offer[] {
     if (p.when && !g.space.on(p.when)) continue
     for (const side of ['a', 'b'] as const) {
       if (side === 'b' && p.oneWay) continue
-      if (!close(p[side], 1.6)) continue
+      if (!close(p[side], p.reach ?? 1.8)) continue
       if (p.lock && !state.flags[`open/${p.id}`]) lockOffers(g, p.id, p.lock, p.name, p[side], out)
       else
         out.push({
@@ -153,7 +153,7 @@ export function offers(g: Game): Offer[] {
       bodyOffers(g, f, out)
   for (const id of folkIds) {
     const f = state.folk[id]
-    if (f.alive && f.place !== 'away' && close(f, 1.9) && g.space.touch(h, f))
+    if (f.alive && f.place !== 'away' && close(f, 2.3) && g.space.touch(h, f))
       out.push({
         act: 'talk',
         target: id,
@@ -223,7 +223,7 @@ function lockOffers(g: Game, id: string, lock: string, name: string, p: Pos, out
       time: h.cls === 'robber' ? 90 : 210,
       rank: 1,
     })
-  else out.push({ act: 'none', target: id, text: name, p, why: '鍵が掛かっている' })
+  else out.push({ act: 'none', target: id, text: `${name}を開ける`, p, why: '鍵が掛かっている' })
 }
 // 大工仕事に足りない物。
 function lacks(h: Hero, planks: number) {
@@ -295,10 +295,16 @@ function doorOffers(g: Game, d: Door, out: Offer[]) {
       if (side === d.bar)
         out.push({ act: 'unbar', target: d.id, text: '閂を外す', p, time: 24, rank: 2 })
       else
-        out.push({ act: 'none', target: d.id, text: name, p, why: '向こう側から閂が掛かっている' })
+        out.push({
+          act: 'none',
+          target: d.id,
+          text: `${name}を開ける`,
+          p,
+          why: '向こう側から閂が掛かっている',
+        })
     } else if (s.locked && d.lock) {
       if (d.lock === '-')
-        out.push({ act: 'none', target: d.id, text: name, p, why: '固く塞がれている' })
+        out.push({ act: 'none', target: d.id, text: `${name}を開ける`, p, why: '固く塞がれている' })
       else lockOffers(g, d.id, d.lock, name, p, out)
     } else
       out.push({
@@ -391,7 +397,12 @@ function bodyOffers(g: Game, f: Foe, out: Offer[]) {
           : undefined,
       80,
     ],
-    ['burnBody', '遺体を焼く', fireReady(g) ? undefined : '火がない', 40],
+    [
+      'burnBody',
+      '遺体を焼く',
+      fireReady(g) ? undefined : '火のついた松明か、火打ち石と薪が要る',
+      40,
+    ],
   ]
   for (const [act, text, why, time] of ways)
     out.push({ act, target: f.id, text, p: f, time, rank: -0.7, ...(why ? { why } : {}) })
@@ -440,7 +451,7 @@ function glowOffers(g: Game, out: Offer[]) {
           ? l.kind === 'fire' && !count(h.bag, 'wood') && !count(h.bag, 'charcoal')
             ? { why: '薪がない' }
             : {}
-          : { why: '火種がない' }),
+          : { why: '火打ち石がない' }),
       })
   }
 }
@@ -555,7 +566,11 @@ function postOffers(g: Game, p: Post, out: Offer[]) {
       break
     }
     case 'gather':
-      if (!used || state.time > used) add('gather', `${p.name}を摘む`, { time: 36, rank: 0.6 })
+      if (!used || state.time > used)
+        add('gather', `${p.name}を${p.data?.['verb'] === '汲む' ? '汲む' : '摘む'}`, {
+          time: 36,
+          rank: 0.6,
+        })
       break
     case 'chop':
       if (!used)

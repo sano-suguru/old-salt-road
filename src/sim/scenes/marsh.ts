@@ -222,6 +222,11 @@ scene({
           g.sound('bubble', { layer: 0, x, y, z: 5 }, 0, { far: 24 })
       },
     },
-    { at: 5, run: (g) => g.say('「今夜も、9人足りない」') },
+    {
+      at: 5,
+      run: (g) => {
+        if (!g.flag('marshNine')) g.say('「今夜も、9人足りない」')
+      },
+    },
   ],
 })
