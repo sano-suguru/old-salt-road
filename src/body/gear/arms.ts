@@ -4,7 +4,6 @@ import {
   ball,
   carved,
   join,
-  lathe,
   limb,
   mottle,
   sculpt,
@@ -202,34 +201,23 @@ export const fork = (broken = false) =>
     )
   })
 
-// 楔を打つ大槌。樫の頭を鉄の輪で締め、打つ面だけが白く潰れている。
+// 楔を打つ大槌。鉄の頭の両端を、厚い輪で締めてある。
 export const maul = () =>
   once('maul', () => {
     const at = 0.62
-    const block = lathe(
-      [
-        [-0.17, 0.1, 0.1],
-        [-0.12, 0.112, 0.112],
-        [0.12, 0.112, 0.112],
-        [0.17, 0.1, 0.1],
-      ],
-      2.6,
-    )
     return sculpt(
       grain,
-      [-0.44, -0.2, -0.14],
-      [0.76, 0.2, 0.14],
+      [-0.44, -0.34, -0.18],
+      [0.8, 0.34, 0.18],
       [
         { field: rod(-0.4, at + 0.13, 0.022, 0.024), ink: ash },
         { field: rod(-0.36, 0.08, 0.026), ink: wrapped(0.9) },
         {
-          field: (x, y, z) => block(x - at, z, y),
+          field: slab(at, 0, 0, 0.14, 0.29, 0.14, 0.03),
           ink: (x, y, z) =>
-            Math.abs(Math.abs(y) - 0.115) < 0.021
-              ? iron(1.1)
-              : Math.abs(y) > 0.155
-                ? tint(0x8c8273, 0.9 + mottle(x, y, z, 40, 2) * 0.3)
-                : tint(0x4b3524, 0.8 + mottle(x, y * 0.3, z, 40, 6) * 0.6, 1),
+            Math.abs(Math.abs(y) - 0.25) < 0.03
+              ? iron(1.5)
+              : iron(0.85 + mottle(x, y, z, 40, 2) * 0.3),
         },
         { field: slab(at + 0.13, 0, 0, 0.02, 0.012, 0.03), ink: linen(1.1) },
       ],

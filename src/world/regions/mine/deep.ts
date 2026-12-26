@@ -1,5 +1,5 @@
 import type { CavePlan } from '../../cave.ts'
-import { grove, mallet, things } from '../../lay/outside.ts'
+import { grove, mallet, spike as stand, things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
 
 const quarter = Math.PI / 2
@@ -61,7 +61,7 @@ export const deep: CavePlan = {
         { x: 1042.6, y: 480.6 },
         { x: 1048, y: 484.6 },
       ],
-      wide: 3.7,
+      wide: 4.4,
       z0: -14.5,
       z1: -17.3,
       floor: 'mud',
@@ -71,7 +71,7 @@ export const deep: CavePlan = {
         { x: 1051.6, y: 487.6 },
         { x: 1057, y: 494 },
       ],
-      wide: 3.7,
+      wide: 4.4,
       z0: -17.3,
       z1: -17,
       floor: 'mud',
@@ -86,7 +86,7 @@ export const deep: CavePlan = {
         { x: 1044.6, y: 516 },
         { x: 1054, y: 508 },
       ],
-      wide: 3.7,
+      wide: 4.4,
       z0: -13.5,
       z1: -17,
       wall: 'flesh',
@@ -97,7 +97,7 @@ export const deep: CavePlan = {
         { x: 1067, y: 496 },
         { x: 1067, y: 485 },
       ],
-      wide: 3.7,
+      wide: 4.4,
       z0: -17,
       z1: -19,
       floor: 'gore',
@@ -394,6 +394,8 @@ function face(s: Site) {
     ['scaffoldB', 1073, 514, 0.2],
     ['crate', 1084.2, 511.2, 0.4],
     ['lanternHook', 1078, 503.1, 0.4, { lit: true }],
+    // 楔の間の口。
+    ['lanternHook', 1069.2, 494.8, 0.4, { lit: true }],
   ])
   grove(s, 'faceStones', 1067, 504, 14, ['boulder0', 'boulder1', 'boulder2'], {
     n: 14,
@@ -419,8 +421,7 @@ function face(s: Site) {
   s.zone('face', 1067, 503, 15, { name: '大きな掘り場', wide: true })
 }
 function spike(s: Site) {
-  s.put('stakeLoose', 1067, 477.6, { when: '!stake/mine' })
-  s.put('stakeDriven', 1067, 477.6, { when: 'stake/mine' })
+  stand(s, 'mine', 1067, 477.6)
   // 人ひとりが抜けられる隙間を残して、崩れた石が口を塞ぐ。
   s.put('propFallen', 1066.2, 490, { when: '!mineBreach', size: 1.05, turn: 0.1 })
   s.put('rockBig', 1065.5, 489.4, { when: '!mineBreach', size: 0.8 })
@@ -439,6 +440,7 @@ function spike(s: Site) {
     ['candles', 1069.8, 483.8, 0],
     // 古い坑道の口。壁の切れ目だけでは出口に見えない。
     ['candles', 1076.4, 478.7, 0, { lit: true }],
+    ['lanternHook', 1080.6, 479.6, 0.4, { lit: true }],
     ['corpseCloth', 1090.4, 503.6, quarter],
     ['lanternHook', 1092.4, 500.7, 0, { lit: true }],
     ['ladder', 1093.6, 502.2, 0.5],
@@ -449,7 +451,7 @@ function spike(s: Site) {
     text: '綱は20本。どれも、引いた手の形に血が染みている。9日分の弁当の包みが、隅に重ねてある。',
     reach: 1.9,
   })
-  s.door('old', 1082.6, 481.7, 0.75, { w: 1.5, bar: -1, part: 'doorIron' })
+  s.door('old', 1082.6, 481.7, 0.75, { w: 1.5, bar: -1 })
   s.store('oldBag', '出口で倒れた坑夫', s.at(1090.4, 503.6), {
     fixed: ['coin*14', 'salve', 'torch'],
   })

@@ -8,6 +8,7 @@ import type { Stack } from '../../sim/state.ts'
 import { button, el } from '../dom.ts'
 import { icon } from '../icons.ts'
 import { bodyWords, burden, slotNames, stackWords, woundWord } from '../words.ts'
+import { bleeding } from '../../sim/hurt.ts'
 
 // 持ち物。左に装備と体、右に袋の中身、下に選んだ物の説明と使い道を出す。
 export type Send = (c: Command) => void
@@ -77,6 +78,17 @@ export function bagPanel(
     const { title, text } = woundWord(w)
     body.append(el('li', w.dressed ? 'warn' : 'bad', `${title}　`, el('small', '', text)))
   }
+  if (bleeding(h) > 0.1)
+    body.append(
+      el(
+        'li',
+        '',
+        button('手で押さえて血を減らす', () => {
+          send({ do: 'press' })
+          close()
+        }),
+      ),
+    )
   const list = el('div', 'grid scroll', ...h.bag.map((s, i) => cell(s, `bag:${i}`)))
   if (!h.bag.length) list.append(el('p', 'dim', '何も持っていない'))
   const about = el('div', 'about')

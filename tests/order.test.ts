@@ -22,6 +22,16 @@ describe('行動の並び順', () => {
     ])
     expect(acts(order.arrange([offer('sleep'), offer('store')], at))).toEqual(['sleep', 'store'])
   })
+  it('一時的に消えた候補は、戻った時に元の順へ入る', () => {
+    const order = new Order()
+    order.arrange([offer('body'), offer('door'), offer('talk')], at)
+    expect(acts(order.arrange([offer('talk'), offer('door')], at))).toEqual(['door', 'talk'])
+    expect(acts(order.arrange([offer('talk'), offer('door'), offer('body')], at))).toEqual([
+      'body',
+      'door',
+      'talk',
+    ])
+  })
   it('歩くか向きを変えると、並べ直す', () => {
     for (const to of [
       { ...at, x: 5.5 },

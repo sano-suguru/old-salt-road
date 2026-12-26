@@ -5,8 +5,8 @@ import type { Game } from '../src/sim/game.ts'
 import { die } from '../src/sim/hurt.ts'
 import { offers, perform } from '../src/sim/offers.ts'
 import { classes, folkIds } from '../src/sim/state.ts'
-import { mallet } from '../src/world/lay/outside.ts'
-import { stakeOrder, strokes, succeed } from '../src/sim/story.ts'
+import { mallet, spike, strokes } from '../src/world/lay/outside.ts'
+import { stakeOrder, succeed } from '../src/sim/story.ts'
 import type { Site } from '../src/world/site.ts'
 import { arena, at, calm, mid, order, put, reload, run, use, village } from './sim-arena.ts'
 
@@ -86,7 +86,7 @@ describe('楔', () => {
     perform(g, 'drive', postOf(g, 'field').id)
     expect(g.state.stakes).toEqual(['field'])
   })
-  it('大槌は、打つ前と打った後だけ地面に1本ある', () => {
+  it('大槌は、振っている間だけ手にあり、手を止めると地面に1本ある', () => {
     const g = arena({
         lay: (s) => {
           lay(s)
@@ -95,10 +95,32 @@ describe('楔', () => {
       }),
       count = () => g.site.items.filter((i) => i.part === 'hammerGreat' && g.site.shown(i)).length
     expect(count()).toBe(1)
-    use(g, 'drive', walkTo(g, 'field'))
+    const target = walkTo(g, 'field')
+    order(g, { do: 'use', act: 'drive', target }, 30)
     expect(count()).toBe(0)
+    g.state.hero.stagger = 12
+    run(g, 30)
+    expect(count()).toBe(1)
     drive(g, 'field')
     expect(count()).toBe(1)
+  })
+  it('楔は一打ごとに沈み、いつも1本だけ見えている', () => {
+    const g = arena({
+        lay: (s) => {
+          lay(s)
+          spike(s, 'field', mid.x + 12, mid.y)
+        },
+      }),
+      seen = () => g.site.items.filter((i) => i.part.startsWith('stake') && g.site.shown(i))
+    let last = 99
+    for (let n = 1; n < strokes; n++) {
+      use(g, 'drive', walkTo(g, 'field'))
+      expect(seen()).toHaveLength(1)
+      expect(seen()[0]!.z).toBeLessThan(last)
+      last = seen()[0]!.z
+    }
+    use(g, 'drive', walkTo(g, 'field'))
+    expect(seen().map((i) => i.part)).toEqual(['stakeDriven'])
   })
   it('打ち終えると、残りの本数を伝える', () => {
     const g = land(),
@@ -259,7 +281,7 @@ describe('五つの岩が閉じる時', () => {
   })
 })
 describe('楔の根元の大槌', () => {
-  it('4本とも足元に置いてあり、手に取ると消え、打ち終えると戻る', () => {
+  it('4本とも足元に置いてあり、振る間は消え、打ち終えた後もある', () => {
     const g = village()
     for (const id of stakeOrder) {
       const p = postOf(g, id)
@@ -272,8 +294,9 @@ describe('楔の根元の大槌', () => {
             (!i.when || g.space.on(i.when)),
         ).length
       expect(shown(), id).toBe(1)
-      g.set(`stroke/${id}`, 1)
+      g.set('maulUp')
       expect(shown(), id).toBe(0)
+      g.set('maulUp', 0)
       g.set(`stake/${id}`)
       expect(shown(), id).toBe(1)
     }

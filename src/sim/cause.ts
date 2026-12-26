@@ -19,7 +19,7 @@ const verbs: Record<Blow['how'], string> = {
 // 何に倒されたか。次の主人公が、同じ死に方を避けられるように書く。
 export function causeOf(g: Game, b: { by: string; how?: Blow['how'] }): string {
   const h = g.state.hero
-  if (b.by === 'bleed') return '傷の手当てをしないまま、血を失って倒れた'
+  if (b.by === 'bleed') return '傷の血が止まらず、倒れた'
   if (b.by === 'need') {
     if (h.food < 6 || h.drink < 6) return h.drink < h.food ? '渇いて倒れた' : '飢えて倒れた'
     return h.warm < 18 ? '凍えて倒れた' : '膿んだ傷の熱で倒れた'

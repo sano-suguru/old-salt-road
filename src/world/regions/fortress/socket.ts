@@ -1,4 +1,4 @@
-import { mallet, things } from '../../lay/outside.ts'
+import { mallet, spike as stand, things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
 import { quarter, seat, socket, spike, strike } from './land.ts'
 
@@ -49,8 +49,7 @@ export function hall(s: Site) {
     const p = around(a, 12.4)
     s.put('bonePillar', p.x, p.y, { turn: a })
   }
-  s.put('stakeLoose', spike.x, spike.y, { when: '!stake/fortress', turn: -0.5 })
-  s.put('stakeDriven', spike.x, spike.y, { when: 'stake/fortress', turn: -0.5 })
+  stand(s, 'fortress', spike.x, spike.y, { turn: -0.5 })
   s.seat('eye', 'eye', { ...s.at(seat.x, seat.y), turn: socket.face })
   // 広間の柱。眼がにらむ時に、この陰へ入る。
   for (const [a, r] of [

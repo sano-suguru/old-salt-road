@@ -3,10 +3,10 @@ import { marz, pin } from '../src/sim/bosses/blind.ts'
 import type { Game } from '../src/sim/game.ts'
 import { offers } from '../src/sim/offers.ts'
 import { rate } from '../src/sim/state.ts'
-import { strokes } from '../src/sim/story.ts'
 import { props } from '../src/world/regions/mine/deep.ts'
 import { carry, reload, run, use, village } from './sim-arena.ts'
 import { unreached } from './world-walk.ts'
+import { strokes } from '../src/world/lay/outside.ts'
 
 type Cave = 'mine-upper' | 'mine-deep'
 const layer = (g: Game, id: Cave) => g.site.survey.caves.findIndex((c) => c.plan.id === id) + 1
@@ -279,3 +279,26 @@ test('監督の机の鍵で火薬庫が開き、巻き上げ機を直すと昇�
   run(g, 3 * rate)
   expect(g.state.hero.layer).toBe(layer(g, 'mine-deep'))
 }, 60000)
+
+test('汲み上げ機の後、巨人は狭い坑道の途中で足踏みせずに、音のした所まで来る', () => {
+  const g = mine('mine-deep', 1040, 478),
+    f = marz(g)!,
+    { hero } = g.state
+  g.set('minePump', 1)
+  g.flood('mineSump', -18.2)
+  Object.assign(f, { x: 1060, y: 498 })
+  const noise = () => g.sound('step', hero, 20, { by: 'hero' })
+  let still = 0,
+    worst = 0
+  for (let t = 0; t < 25 * rate; t++) {
+    heal(g)
+    if (t % rate === 0) noise()
+    const { x, y } = f
+    run(g, 1, { crouch: true })
+    still =
+      Math.hypot(f.vx, f.vy) > 0.4 && Math.hypot(f.x - x, f.y - y) * rate < 0.1 ? still + 1 : 0
+    worst = Math.max(worst, still)
+  }
+  expect(worst).toBeLessThan(rate)
+  expect(Math.hypot(f.x - hero.x, f.y - hero.y)).toBeLessThan(8)
+})

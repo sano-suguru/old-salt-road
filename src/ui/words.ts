@@ -108,7 +108,7 @@ export function bodyWords(h: Hero): { text: string; bad: 0 | 1 | 2 }[] {
   const add = (text: string, bad: 0 | 1 | 2) => out.push({ text, bad })
   const v = h.hp / most(h)
   if (h.hp < 25) add('立っているのがやっとだ', 2)
-  else if (h.hp < 50) add('傷が深く、力が入らない', 2)
+  else if (h.hp < 50) add('体がひどく弱り、力が入らない', 2)
   else if (v < 0.8) add('あちこちが痛む', 1)
   if (bleeding(h) > 0.6) add('血が流れ続けている', 2)
   else if (bleeding(h) > 0) add('血がにじんでいる', 1)

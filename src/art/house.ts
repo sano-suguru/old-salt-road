@@ -76,6 +76,16 @@ const thick = 0.24
 export const peak = (h: House) =>
   h.floors * h.tall + (h.deep + ((h.jetty ?? 0) * (h.floors - 1)) / 2) * Math.tan(h.pitch)
 
+// 煙突の口の位置。
+const stackOf = (h: House, lift: number) => {
+  const u = h.hearth?.u ?? -0.9
+  return {
+    x: h.hearth ? (h.hearth.side === 1 ? -1 : 1) * (h.long - 0.55) : h.long * 0.55,
+    y: -u,
+    z: lift + peak(h) - Math.abs(u) * Math.tan(h.pitch) * 0.5 + 1.4,
+  }
+}
+
 type Rect = { x0: number; y0: number; x1: number; y1: number }
 type Screen = { x: number; y: number; hx: number; hy: number; door?: number; wide: number }
 // 階ごとの外形。y は手前が正。張り出しは手前へだけ伸びる。
@@ -1014,6 +1024,7 @@ export function home(h: House, extra: Partial<Part> = {}): Part {
       lift + (h.roof === 'none' ? h.floors * h.tall + 0.2 : peak(h) + (h.chimney ? 1.7 : 0.5)),
     ],
     form: wrap(house(h)),
+    ...(h.chimney && { stack: stackOf(h, lift) }),
     ...extra,
     solids: [...solids, ...(extra.solids ?? [])],
     floors: [...floors, ...(extra.floors ?? [])],

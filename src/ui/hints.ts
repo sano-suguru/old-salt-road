@@ -1,7 +1,8 @@
 import type { Action } from '../app/settings.ts'
 import type { Game } from '../sim/game.ts'
 import { itemOf } from '../sim/data/items.ts'
-import { count } from '../sim/bag.ts'
+import { count, twoHands } from '../sim/bag.ts'
+import { canThrow } from '../sim/gear.ts'
 import { isNight } from '../sim/state.ts'
 
 // 初めての時だけ出す案内。一度に1件とし、済んだ操作は二度と出さない。
@@ -53,7 +54,7 @@ export const hints: readonly Hint[] = [
   },
   {
     id: 'bleed',
-    text: '血が出ている。{bag} で持ち物を開き、包帯を巻く。包帯は布から作れる',
+    text: '血が出ている。{bag} で持ち物を開き、包帯を巻く。包帯は布から作れる。なければ手で押さえる',
     by: ['bag'],
     long: 8,
   },
@@ -126,9 +127,22 @@ export const hints: readonly Hint[] = [
   {
     id: 'light',
     text: '{light} で灯りをつける。よく見えるが、遠くの敵にも見つかる',
-    when: (g) => isNight(g.state) && !g.state.hero.left && count(g.state.hero.bag, 'torch') > 0,
+    when: (g) =>
+      isNight(g.state) &&
+      !g.state.hero.left &&
+      !twoHands(g.state.hero.right) &&
+      count(g.state.hero.bag, 'torch') > 0,
     by: ['light'],
     long: 9,
+  },
+  {
+    id: 'throw',
+    text: '石や壺は、{bag} の画面でショートカットに入れると、{quick1}〜{quick4} で狙った所へ投げられる。音で敵を誘える',
+    quiet: true,
+    when: (g) =>
+      g.state.hero.bag.some((s) => s.id !== 'torch' && canThrow(s.id)) && !foeNear(g, 20),
+    by: ['quick1', 'quick2', 'quick3', 'quick4'],
+    long: 10,
   },
   {
     id: 'crouch',

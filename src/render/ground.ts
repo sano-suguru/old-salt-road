@@ -21,6 +21,7 @@ export class Ground {
   private vao: WebGLVertexArrayObject
   private count: number
   layer = 0
+  private at = { x: 0, y: 0 }
   // 高さの下限と上限。描く範囲を決めるのに使う。
   private span = new Float32Array(across * across * 2)
   private epoch = 0
@@ -97,14 +98,25 @@ export class Ground {
       })
     }
   }
+  // 環から外れた区画か。先に頼んだ遠い行き先は、手元に置くだけで描く列に入れない。
+  private far(i: number, j: number) {
+    const { x, y } = this.at
+    return (
+      Math.abs((i + 0.5) * plot - x) > ringMetres / 2 ||
+      Math.abs((j + 0.5) * plot - y) > ringMetres / 2
+    )
+  }
   private show(k: string, layer: number, i: number, j: number) {
-    if (layer !== this.layer) return
+    if (layer !== this.layer || this.far(i, j)) return
     const at = (i & (across - 1)) + (j & (across - 1)) * across
     if (this.seats[at] === k || this.queue.includes(k)) return
     this.queue.push(k)
   }
-  update(layer: number, x: number, y: number, budget = 2) {
-    if (layer !== this.layer) {
+  update(layer: number, x: number, y: number, budget: number) {
+    // 遠くへ移った直後は画面が暗いので、着いた区画を一度に置く。
+    const jumped = layer !== this.layer || Math.hypot(x - this.at.x, y - this.at.y) > ringMetres / 2
+    this.at = { x, y }
+    if (jumped) {
       this.layer = layer
       this.queue.length = 0
       budget = 64
@@ -112,13 +124,10 @@ export class Ground {
     const r = ringMetres / 2 - plot / 2
     this.ask(layer, x, y, r)
     // 環から外れた区画を外す。残すと、隣の新しい区画が端の高さを書けない。
-    const far = (i: number, j: number) =>
-      Math.abs((i + 0.5) * plot - x) > ringMetres / 2 ||
-      Math.abs((j + 0.5) * plot - y) > ringMetres / 2
     this.seats.forEach((k, at) => {
       if (!k) return
       const [, l, i, j] = k.split('/').map(Number)
-      if (l !== layer || far(i!, j!)) this.seats[at] = ''
+      if (l !== layer || this.far(i!, j!)) this.seats[at] = ''
     })
     for (let n = 0; n < budget && this.queue.length; n++) {
       const k = this.queue.shift()!,
@@ -128,7 +137,7 @@ export class Ground {
       const i = a!,
         j = b!
       // 環から外れた区画は、置く前に捨てる。
-      if (far(i, j)) continue
+      if (this.far(i, j)) continue
       this.place(k, layer, i, j, p)
     }
   }

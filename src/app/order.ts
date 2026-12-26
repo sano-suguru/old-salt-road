@@ -26,6 +26,8 @@ export class Order {
         return i < 0 ? this.keys.length : i
       }
       list = list.toSorted((a, b) => at(a) - at(b))
+      // 一時的に消えた行動も、戻った時に同じ順へ置く。
+      this.keys.push(...list.map(keyOf).filter((k) => !this.keys.includes(k)))
     } else {
       this.from = { layer: h.layer, x: h.x, y: h.y, facing: h.facing }
       // 並べ直しても、僅かな差なら先頭を保つ。少し動いただけで行動が変わらないようにする。
@@ -33,8 +35,8 @@ export class Order {
         old = list.find((o) => keyOf(o) === this.keys[0])
       if (top && old && old !== top && (top.score ?? Infinity) - (old.score ?? 0) < 0.45)
         list = [old, ...list.filter((o) => o !== old)]
+      this.keys = list.map(keyOf)
     }
-    this.keys = list.map(keyOf)
     return list
   }
 }

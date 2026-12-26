@@ -138,9 +138,11 @@ export class Hud {
     calm: boolean,
   ) {
     const { hero } = g.state
-    // 掴まれている間は、振りほどくキーと進み具合だけを出す。
-    const caught = hero.held
-    if (caught) {
+    // 掴まれている間は振りほどくキーを、時間のかかる行動の間はその名を、進み具合と一緒に頭の上へ出す。
+    const caught = hero.held,
+      { task } = hero,
+      doing = !caught && task && task.need > 8 && task.need <= 6000 ? task : undefined
+    if (caught || doing) {
       offers = []
       at = { x: own.x, y: Math.max(8, own.y - 34) }
     }
@@ -148,12 +150,15 @@ export class Hud {
     const most = calm ? rows : 1
     const key = caught
       ? 'held'
-      : `${most}${offers.map((o) => `${o.text}${o.why ?? ''}`).join('|')}/${pick}`
+      : doing
+        ? doing.name
+        : `${most}${offers.map((o) => `${o.text}${o.why ?? ''}`).join('|')}/${pick}`
     if (key !== this.promptKey) {
       this.promptKey = key
       const first = clamp(pick - most + 1, 0, Math.max(0, offers.length - most))
       this.prompt.replaceChildren(
         caught ? el('p', 'on', el('kbd', '', keyName(this.settings.keys.shove)), '振りほどく') : '',
+        doing ? el('p', '', doing.name) : '',
         ...offers
           .map((o, i) =>
             el(
@@ -168,7 +173,7 @@ export class Hud {
       )
       this.prompt.classList.toggle('many', most > 1 && offers.length > 1)
     }
-    this.prompt.style.display = (offers.length || caught) && at ? '' : 'none'
+    this.prompt.style.display = (offers.length || caught || doing) && at ? '' : 'none'
     if (at) {
       // 主人公や敵に重なる時は、頭の上か足元へ逃がす。
       const { offsetHeight: tall, firstElementChild: row } = this.prompt,
@@ -184,18 +189,11 @@ export class Hud {
       this.prompt.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(y)}px)`
     }
     // 時間のかかる行動。
-    const { task } = hero,
-      endless = !task || !Number.isFinite(task.need) || task.need > 6000
-    this.bar.style.display = caught || (task && !endless && task.need > 8) ? '' : 'none'
-    if (caught) {
-      this.fill.style.width = `${Math.min(100, Math.max(0, 100 - (caught.pull / caught.full) * 100))}%`
+    const done = caught ? 1 - caught.pull / caught.full : doing ? doing.t / doing.need : undefined
+    this.bar.style.display = done === undefined ? 'none' : ''
+    if (done !== undefined) {
+      this.fill.style.width = `${clamp(done) * 100}%`
       this.bar.style.transform = `translate(${Math.round(at!.x)}px, ${Math.round(at!.y - 8)}px)`
-    } else if (task && !endless) {
-      this.fill.style.width = `${Math.min(100, (task.t / task.need) * 100)}%`
-      if (at || task) {
-        const p = at ?? { x: innerWidth / 2, y: innerHeight / 2 }
-        this.bar.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y - 14)}px)`
-      }
     }
     // 言葉。
     this.list = this.list.filter((s) => {

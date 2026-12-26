@@ -171,7 +171,7 @@ export function foeSubject(
   if (d.size === 'air' || f.aloft) s.aloft = p.aloft
   else if (d.size === 'human') s.pitch = pitchOf(g, p, f)
   if (f.act) s.act = actOf(f.act, k)
-  if (f.hurt && g.tick - f.hurt < 45) s.hurt = (g.tick - f.hurt - 1 + k) / rate
+  if (f.hurt && g.tick - f.hurt < 45 && !f.form['turned']) s.hurt = (g.tick - f.hurt - 1 + k) / rate
   if (f.stagger > 0) s.stagger = f.stagger / rate
   if (f.dead !== undefined) {
     s.dead = (g.tick - f.dead - 1 + k) / rate

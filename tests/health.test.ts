@@ -294,3 +294,25 @@ describe('死んだ体', () => {
     expect(Math.abs(hero.vx)).toBeLessThan(0.01)
   })
 })
+
+describe('包帯がない時', () => {
+  it('包帯のショートカットで傷を押さえ、流れる血を減らせる。膿むのは止まらない', () => {
+    const { g, hero } = hurt('cut', 'arm', 1)
+    hero.bag = []
+    hero.quick = ['bandage', null, null, null]
+    order(g, { do: 'quick', slot: 0 })
+    expect(hero.task?.act).toBe('press')
+    run(g, 200, {}, () => !hero.task)
+    expect(bleeding(hero)).toBeLessThan(0.4)
+    expect(bleeding(hero)).toBeGreaterThan(0)
+    expect(hero.wounds[0]!.dressed).toBeFalsy()
+  })
+  it('押さえても、血は包帯なしでは止まり切らない', () => {
+    const { g, hero } = hurt('cut', 'arm', 1)
+    for (let n = 0; n < 5; n++) {
+      order(g, { do: 'press' })
+      run(g, 200, {}, () => !hero.task)
+    }
+    expect(bleeding(hero)).toBeGreaterThan(0.05)
+  })
+})

@@ -17,7 +17,7 @@ import { hourOf, rate, stageOf, type Built, type Foe } from '../sim/state.ts'
 import type { Cue, Hearing } from '../sound/cue.ts'
 import { places } from '../world/chart.ts'
 import { dry } from '../world/land.ts'
-import { namesIn, type Item, type Pos } from '../world/site.ts'
+import { landing, namesIn, type Item, type Pos } from '../world/site.ts'
 import { Eye, leanOf } from './camera.ts'
 import { Carver } from './carver.ts'
 import { Effects } from './effects.ts'
@@ -138,6 +138,26 @@ export class Scene {
     this.extra.push(...this.figments.step(g, (x, y) => this.sight.sees({ ...state.hero, x, y })))
     for (const n of g.news) if (n.kind === 'shake') this.eye.shake(n.force, n.long)
     this.sync(g)
+    if (g.tick % 20 === 0) this.foresee(g)
+  }
+  // 近くの出入口の先を、入る前に頼んでおく。倒れた後は、次に映すクラス選択の場所を頼む。
+  private foresee(g: Game) {
+    const { hero } = g.state
+    if (hero.dead !== undefined) {
+      const p = landing(g.site, 'parade')
+      this.stage.prepare(p.x, p.y, p.layer)
+      return
+    }
+    // 舟は行き先が多く、着くまでに暗い間があるので、選ばれてから頼む。
+    for (const { a, b, hours } of g.site.passages)
+      for (const [from, to] of hours
+        ? []
+        : ([
+            [a, b],
+            [b, a],
+          ] as const))
+        if (from.layer === hero.layer && dist(from, hero) < 12)
+          this.stage.prepare(to.x, to.y, to.layer)
   }
   // 近くで火が消えている灯りを、背景へ伝える。
   private chill(g: Game) {
@@ -295,7 +315,7 @@ export class Scene {
           : 1 - 0.09 * o.flash * (0.5 + 0.5 * Math.sin(t * 11) * Math.sin(t * 7.3))
       const open = !l.item || !site.room(l)
       const power =
-        l.power * wave * (l.kind === 'blood' ? 1 : open && !under ? 1 - 0.5 * day : 1 - 0.3 * day)
+        l.power * wave * (l.kind === 'blood' || under ? 1 : 1 - (open ? 0.5 : 0.3) * day)
       const at = l.by === 'hero' && flameAt?.flame
       const r = site.room(l)
       lamps.push({

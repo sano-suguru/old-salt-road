@@ -117,6 +117,17 @@ export function go(g: Game, f: Foe, d: FoeDef, to: Pos, o: Go): boolean {
       return false
     }
     if (leapGap(g, f, d, next)) return false
+    // 体が大きくて近づけない点は、しばらく押してから飛ばす。
+    const left = dist(f, next)
+    const was = f.form['left'] ?? 0,
+      idle = Math.hypot(f.vx, f.vy) < 0.4
+    if (idle || left < was - 0.01 || left > was + 0.5) f.form['balk'] = 0
+    else if ((f.form['balk'] = (f.form['balk'] ?? 0) + 1) > 14) {
+      f.form['balk'] = 0
+      if (f.path.length > 1) f.path.shift()
+      else f.plan = g.tick
+    }
+    f.form['left'] = left
   }
   push(g, f, d, toward(f, next), o)
   return false

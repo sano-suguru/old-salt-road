@@ -124,7 +124,7 @@ void main(){
  if(tile.a==0.||front(depth,ivec2(gl_FragCoord.xy))>nearness)discard;
  vec3 c=tile.rgb*colour.rgb;
  float view=kind.z>1.5?1.:kind.z>.5?max(seen(world,0.),.8*shines(world)):seen(world,0.);
- if(kind.z<.5){
+ if(kind.z<.5||kind.z>2.5){
   vec3 lit=skyColor*1.1+night*.8;
   for(int i=0;i<lampCount;i++)lit+=hues[i].rgb*beam(i,world-lamps[i].xyz,world.z,0.)*.8;
   c*=lit;

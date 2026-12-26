@@ -11,6 +11,7 @@ import { regionAt } from './map.ts'
 import type { Game } from './game.ts'
 import type { Offer } from './offers.ts'
 import { dusk, omenOf } from './omen.ts'
+import { strokes } from '../world/lay/outside.ts'
 import {
   begunNight,
   dayOf,
@@ -29,7 +30,6 @@ import {
 
 // 楔、住民の会話と交易、結末。
 export const stakeOrder = ['field', 'marsh', 'mine', 'fortress'] as const
-export const strokes = 5
 // 一打ごとの衝撃が届く遠さ。
 export const jolt = 7
 const light = (kind: Foe['kind']) => ['human', 'small'].includes(foeOf(kind).size)
@@ -60,6 +60,7 @@ export function stakeUse(g: Game, act: string, target: string, _data?: string) {
   if (driven(g, id)) return true
   const n = g.flag(`stroke/${id}`) + 1
   g.set(`stroke/${id}`, n)
+  sink(g, id, n)
   // 地の底まで響き、辺りの者を呼び寄せる。
   g.sound('stake', p, 72, { by: 'hero', vary: n / strokes })
   g.news.push({ kind: 'shake', force: 0.5 + n * 0.1, long: 22 })
@@ -70,11 +71,21 @@ export function stakeUse(g: Game, act: string, target: string, _data?: string) {
   if (n >= strokes) drivenDown(g, id)
   return true
 }
+// 何回目まで沈んだ姿を見せるか。
+function sink(g: Game, id: string, n: number) {
+  for (let k = 1; k < strokes; k++) g.set(`sunk/${id}/${k}`, k === n ? 1 : 0)
+}
+// 振っている間は、根元の大槌を手に取っている。
+export function grasp(g: Game) {
+  const up = g.state.hero.task?.act === 'drive' ? 1 : 0
+  if (g.flag('maulUp') !== up) g.set('maulUp', up)
+}
 function drivenDown(g: Game, id: string) {
   const { state } = g
   state.stakes.push(id)
   g.set(`stake/${id}`, 1)
   g.set(`stroke/${id}`, 0)
+  sink(g, id, 0)
   const n = state.stakes.length
   g.sound('quake', state.hero, 60, { by: '' })
   g.news.push({ kind: 'shake', force: 1, long: 90 })
@@ -378,9 +389,7 @@ export function words(g: Game, who: FolkId, id: string): readonly string[] {
       hour = hourOf(state)
     return t.day && hour > 5.6 && hour < 15 ? [t.day, ...t.lines.slice(1)] : t.lines
   }
-  const t = topicsFor(g, who).find((o) => o.id === id)
-  const short = t?.needs?.find(([item, n]) => count(state.hero.bag, item) < n)
-  return short ? [`（${itemOf(short[0]).name}が足りない）`] : (t?.lines ?? [])
+  return topicsFor(g, who).find((o) => o.id === id)?.lines ?? []
 }
 // 話した事で変わる物を、確定させる。
 export function tell(g: Game, who: FolkId, id: string) {

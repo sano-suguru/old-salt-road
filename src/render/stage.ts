@@ -319,7 +319,7 @@ export class Stage {
   prepare(x: number, y: number, layer: number) {
     this.ground.ask(layer, x, y, 19)
     if (!this.site) return
-    for (const it of this.site.itemsNear(layer, x - 20, y - 20, x + 20, y + 20, new Set()))
+    for (const it of this.site.itemsNear(layer, x - 30, y - 30, x + 30, y + 30, new Set()))
       this.atlas.want(it.part)
   }
   get detail() {
@@ -479,7 +479,7 @@ export class Stage {
     paint.gather(s.camera.x, s.camera.y, s.layer)
     // 1コマに送る量は経った時間に合わせる。
     this.atlas.feed(s.hidden ? 900 : Math.max(60, dt * 9000))
-    this.ground.update(s.layer, s.camera.x, s.camera.y)
+    this.ground.update(s.layer, s.camera.x, s.camera.y, s.hidden ? 64 : 2)
     if (this.atlas.fresh.length) {
       const names = new Set(this.atlas.fresh)
       this.atlas.fresh.length = 0
@@ -512,7 +512,7 @@ export class Stage {
     this.hole += ((hiders.length ? 1 : 0) - this.hole) * (1 - Math.exp(-dt * 9))
     // 開いた戸のように動く物は、背景とは別に抜く。
     const leaf = !s.cut && hero.tall > 0 && s.things.some((t) => this.hides(t, hero, camera, 0.05))
-    this.crush += ((s.pressed > 1 ? 1 : 0) - this.crush) * (1 - Math.exp(-dt * 9))
+    this.crush += (Math.min(1, s.pressed * 0.6) - this.crush) * (1 - Math.exp(-dt * 9))
     this.gap += ((leaf || hiders.length ? 1 : 0) - this.gap) * (1 - Math.exp(-dt * 9))
     // 敵が間合いに入ったら、二人が入る広さまで抜く。
     const { rival } = s,

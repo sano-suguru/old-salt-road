@@ -41,7 +41,13 @@ export function mapPanel(g: Game, close: () => void) {
       ? '4本の楔を打っても、鼓動は止まらない。都の大聖堂の地下が開いた。その奥へ下りる'
       : state.flags['stakesKnown']
         ? `楔を打ち直す。残り${['なし', '1本', '2本', '3本', '4本'][left]}。どれから行ってもいい。大槌は楔の根元にある`
-        : '最初の夜を、五つ岩の村で越す'
+        : state.flags['lost/liese']
+          ? '地鳴りの手掛かりを、五つ岩の村の空き家で探す'
+          : state.folk.liese.met
+            ? '最初の夜を、五つ岩の村で越す。朝になったら、薬師のリーゼに地鳴りの話を聞く'
+            : state.flags['been/village']
+              ? '日が落ちる前に、薬師のリーゼを訪ねる。広場の北の、石壁に赤い屋根の家にいる'
+              : '道の先の、五つ岩の村で最初の夜を越す'
   return el(
     'div',
     'panel wide chart',

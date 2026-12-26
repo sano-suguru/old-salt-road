@@ -4,12 +4,12 @@ import { doorState } from '../src/sim/doors.ts'
 import type { Game } from '../src/sim/game.ts'
 import { offers } from '../src/sim/offers.ts'
 import { rate, type Foe } from '../src/sim/state.ts'
-import { strokes } from '../src/sim/story.ts'
 import { around, eyeGate } from '../src/world/regions/fortress/socket.ts'
 import { floor, seat, socket } from '../src/world/regions/fortress/land.ts'
 import { glasses, toEye } from '../src/world/regions/fortress/ward.ts'
 import { carry, reload, run, use, village } from './sim-arena.ts'
 import { unreached } from './world-walk.ts'
+import { strokes } from '../src/world/lay/outside.ts'
 
 const move = (g: Game, x: number, y: number, layer = 0, up = 0) => {
   Object.assign(g.state.hero, {

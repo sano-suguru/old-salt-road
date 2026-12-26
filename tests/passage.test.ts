@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest'
 import type { Game } from '../src/sim/game.ts'
 import { offers } from '../src/sim/offers.ts'
 import { classes, folkIds, rate, type ClassId } from '../src/sim/state.ts'
-import { stakeOrder, strokes, type Ending } from '../src/sim/story.ts'
+import { stakeOrder, type Ending } from '../src/sim/story.ts'
 import { core } from '../src/world/regions/heart/index.ts'
 import { calm, order, reload, run, use, village } from './sim-arena.ts'
+import { strokes } from '../src/world/lay/outside.ts'
 
 // 住民を失い、道具も神の血も持たない主人公が、誰も倒さずに結末まで進む。
 // 歩いて行ける事は地域ごとの試験で確かめているので、目的の場所の間は位置を移す。敵はすべて配置どおりに残す。

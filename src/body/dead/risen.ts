@@ -61,7 +61,7 @@ export const worn = (own: Dress, s: Subject): Dress => ({
   ...own,
   fade: s.fade ?? 1,
   seed: s.seed % 97,
-  flash: (s.hurt ?? 9) < 0.09 ? 0.6 : 0,
+  flash: (s.hurt ?? 9) < 0.14 ? 0.9 : 0,
   gore: 0.03 + clamp(s.gore ?? 0) * 0.45,
   wet: clamp(s.wet ?? 0),
 })

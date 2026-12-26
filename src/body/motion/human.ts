@@ -109,7 +109,7 @@ export function human(out: Volumes, s: Subject, m: Puppet, look: Look, seconds: 
     wet: Math.max(look.dress.wet ?? 0, clamp(s.wet ?? 0)),
     // 血を浴びても、服の色で誰か見分けられる濃さまでにする。
     gore: clamp(s.gore ?? 0) * 0.3,
-    flash: (s.hurt ?? 9) < 0.09 ? 0.6 : 0,
+    flash: (s.hurt ?? 9) < 0.14 ? 0.9 : 0,
     seed: s.seed % 61,
   }
   m.size = size

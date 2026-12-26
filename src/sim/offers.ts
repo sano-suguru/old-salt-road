@@ -291,7 +291,7 @@ function doorOffers(g: Game, d: Door, out: Offer[]) {
   const h = g.state.hero,
     s = doorState(g, d),
     p = middle(d),
-    name = kindName[d.kind]
+    name = d.w < 2 && d.kind === 'gate' ? '戸' : kindName[d.kind]
   if (s.boards) {
     out.push({ act: 'unboard', target: d.id, text: '打ち付けた板を外す', p, time: 60, rank: -0.5 })
   } else if (s.hp > 0) {
