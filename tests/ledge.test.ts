@@ -4,7 +4,8 @@ import { succeed } from '../src/sim/story.ts'
 import { swingMost } from '../src/sim/doors.ts'
 import { offers } from '../src/sim/offers.ts'
 import { partOf } from '../src/world/site.ts'
-import { at, run, use, village } from './sim-arena.ts'
+import { Router } from '../src/world/route.ts'
+import { at, go, run, use, village } from './sim-arena.ts'
 
 // 都の南の城壁の上。町の側には手すりがない。
 function above() {
@@ -96,7 +97,7 @@ function ashore(been: string[]) {
   const g = village(),
     p = g.site.passages.find((o) => o.hours)!
   for (const id of been) g.set(`been/${id}`)
-  Object.assign(g.state.hero, { layer: 0, x: 94.9, y: 318.4, z: p.a.z })
+  Object.assign(g.state.hero, { layer: 0, x: 100.6, y: 318.4, z: p.a.z + 0.4 })
   run(g, 5)
   return { g, list: offers(g).filter((o) => o.act === 'pass') }
 }
@@ -111,7 +112,7 @@ describe('渡し場の舟', () => {
       const p = g.site.passages.find((v) => v.id === o.target)!,
         { hero } = g.state,
         then = g.state.time
-      Object.assign(hero, { layer: 0, x: 94.9, y: 318.4, z: p.a.z, hp: 100 })
+      Object.assign(hero, { layer: 0, x: 100.6, y: 318.4, z: p.a.z + 0.4, hp: 100 })
       use(g, 'pass', p.id, 'a')
       expect(g.state.time - then).toBeGreaterThan(0.99)
       expect(hero.x).toBeCloseTo(p.b.x, 1)
@@ -122,6 +123,39 @@ describe('渡し場の舟', () => {
       run(g, 60, () => ((hero.hp = 100), { mx: Math.cos(p.b.turn), my: Math.sin(p.b.turn) }))
       expect(Math.hypot(hero.x - from.x, hero.y - from.y), p.name).toBeGreaterThan(2.5)
     }
+  })
+})
+describe('舟の乗り口', () => {
+  // 画面の左と左上へ歩くと、桟橋の上か、脇の浅瀬に出る。
+  it.each([Math.PI, Math.PI + 0.26])('岸から %f の向きへ歩くうちに、舟に乗れる', (way) => {
+    const g = village()
+    g.set('been/fortress')
+    Object.assign(g.state.hero, { x: 110.5, y: 318.4, z: g.space.stand(0, 110.5, 318.4, 5) })
+    let met = false
+    run(g, 300, go(way), () => (met ||= offers(g).some((o) => o.act === 'pass')))
+    expect(met).toBe(true)
+  })
+  it('城塞の下の岩場から、翼竜の縄張りに入らずに、頭蓋の下への割れ目に着く', () => {
+    const g = village(),
+      { hero } = g.state,
+      from = g.site.passages.find((p) => p.id.endsWith('shore/fortress'))!.b,
+      to = g.site.passages.find((p) => p.name === '崖の割れ目')!.a,
+      way = new Router(g.space).find(from, to, {
+        r: 0.28,
+        tall: 1.7,
+        climb: true,
+        vault: true,
+        most: 60000,
+        within: 1.5,
+      })!
+    expect(Math.hypot(way.at(-1)!.x - to.x, way.at(-1)!.y - to.y)).toBeLessThan(2.3)
+    g.state.time = 36
+    Object.assign(hero, from)
+    for (const p of way) {
+      Object.assign(hero, { x: p.x, y: p.y, z: p.z, hp: 100 })
+      run(g, 8)
+    }
+    expect(g.state.foes.filter((f) => f.kind === 'wyvern' && f.mind === 'chase')).toEqual([])
   })
 })
 describe('広い門', () => {

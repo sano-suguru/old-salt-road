@@ -120,7 +120,13 @@ export function unreached(site: Site, flags: readonly string[], region?: string)
         .toSorted((p, q) => far(p, a) - far(q, a)),
       first = a.layer ? been.find((p) => p.layer === a.layer) : road(a)
     if (near.some((p) => !left(p, a, 6000))) continue
-    const d = first ? left(first, a, 60000) : 99
+    // 道から遠い所は、着けた所のうち、いちばん近い所からも探す。
+    const last = been
+      .filter((p) => p.layer === a.layer)
+      .toSorted((p, q) => far(p, a) - far(q, a))
+      .at(0)
+    let d = first ? left(first, a, 60000) : 99
+    if (d && last) d = Math.min(d, left(last, a, 60000))
     if (d) lost.push(`${a.id} (${a.x.toFixed(1)}, ${a.y.toFixed(1)}) 残り ${d.toFixed(1)}`)
   }
   return [...lost, ...sealed(site, space, region)]

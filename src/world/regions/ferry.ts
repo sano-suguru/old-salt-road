@@ -153,12 +153,13 @@ export const ferry: Region = {
       gap: 1,
       clump: 0.6,
     })
-    s.put('boat', 96.4, 315.6, { turn: 0.1, z: -0.1 })
+    // 桟橋の上からも、浅瀬に下りた所からも乗れるように、岸寄りの脇へ着ける。
+    s.put('boat', 99.8, 315.6, { turn: 0.1, z: -0.1 })
     for (const { id, name, x, y, turn, sign, inland } of landings) {
       s.pass(
         `shore/${id}`,
         `舟で、${name}へ回る`,
-        { ...s.at(95.3, 317.6), z: 0.85 },
+        { ...s.at(100, 316.9), z: 0.4 },
         inland ? { ...s.at(inland.x, inland.y), turn: inland.turn } : { ...s.at(x, y), turn },
         { when: `been/${id}`, oneWay: true, hours: 1 },
       )
