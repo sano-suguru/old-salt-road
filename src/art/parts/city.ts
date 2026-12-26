@@ -1,9 +1,7 @@
 import {
-  cathedral,
   chain,
   gibbet,
   heap,
-  nave,
   pikes,
   railing,
   rampart,
@@ -55,18 +53,6 @@ export const city: Parts = {
     ],
     growth: { ivy: 0.17, moss: 0.5, seed: 1 },
   }),
-  cathedral: {
-    lo: [-6, -1.4, -0.1],
-    hi: [6, 2.4, 11.2],
-    form: wrap(cathedral),
-    growth: { ivy: 0.1, moss: 0.34, seed: 8 },
-  },
-  nave: {
-    lo: [-5.6, -9.4, -0.1],
-    hi: [5.6, -1.1, 8.2],
-    form: wrap(nave),
-    growth: { ivy: 0.2, moss: 0.42, seed: 12 },
-  },
   rib0: {
     lo: [-1.8, -22.4, -0.2],
     hi: [3.2, 1.6, 14.2],

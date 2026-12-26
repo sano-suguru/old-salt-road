@@ -173,7 +173,6 @@ export const relics: Parts = {
     growth: { moss: 0.42, ivy: 0.04, grass: 0.12, seed: 6 },
     solids: [block(9.8, 6.6, 6.4, 'stone', { look: true })],
   }),
-  stake: spike({ tall: 14, tilt: 0.03, glow: 0.7, heave: 0.2, seed: 2 }),
   stakeLoose: spike({ tall: 15.5, tilt: 0.2, glow: 1, heave: 1, seed: 4 }),
   stakeDriven: spike({ tall: 9, tilt: 0, glow: 0.22, heave: 0.5, seed: 6 }),
   stakeHead: part([-1.75, -1.75, 0], [1.75, 1.75, 2.1], beacon, {
