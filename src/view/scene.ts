@@ -49,6 +49,7 @@ const hues = {
   lantern: [1.28, 0.8, 0.36],
   blaze: [1.4, 0.66, 0.2],
   window: [1.2, 0.78, 0.4],
+  sky: [0.62, 0.8, 1.12],
   blood: [1.35, 0.42, 0.1],
 } as const
 export class Scene {

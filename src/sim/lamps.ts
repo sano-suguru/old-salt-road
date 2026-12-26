@@ -11,7 +11,7 @@ export function burns(g: Game, item: number, kind: string) {
   if (kind === 'blood' && g.state.ending === 'stop') return false
   const until = g.state.fires[item]
   if (until !== undefined) return until > g.state.time
-  return kind === 'blood' || !!g.item(item)?.lit
+  return kind === 'blood' || kind === 'sky' || !!g.item(item)?.lit
 }
 export const daylight = (hour: number) => {
   const h = ((hour % 24) + 24) % 24,

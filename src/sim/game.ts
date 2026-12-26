@@ -22,7 +22,7 @@ export type News =
   | { kind: 'freeze'; ticks: number }
   | { kind: 'saved' }
 export type Lamp = Pos & {
-  kind: 'fire' | 'candle' | 'blood' | 'window' | 'torch' | 'lantern' | 'blaze'
+  kind: 'fire' | 'candle' | 'blood' | 'window' | 'sky' | 'torch' | 'lantern' | 'blaze'
   power: number
   reach: number
   flame: number

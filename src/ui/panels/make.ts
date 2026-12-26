@@ -27,6 +27,10 @@ export function makePanel(
     r,
     why: r.at && r.at !== at ? `${places[r.at]}が要る` : lacking(g, r),
   }))
+  const pick = (id: string) => {
+    view.at = id
+    redraw()
+  }
   for (const { r, why } of rows.toSorted((a, b) => Number(!!a.why) - Number(!!b.why))) {
     let box = groups.get(r.group)
     if (!box) groups.set(r.group, (box = el('div', 'rows')))
@@ -38,12 +42,12 @@ export function makePanel(
         el('span', '', itemOf(r.gives[0]).name, r.gives[1] > 1 && el('b', 'n', ` ×${r.gives[1]}`)),
         r.with && el('small', '', `${r.with}で`),
       ),
-      () => {
-        view.at = r.id
-        redraw()
-      },
+      // 選んである物をもう一度押すと、「作る」へ移る。
+      () => (view.at === r.id ? root.querySelector<HTMLElement>('.main')?.focus() : pick(r.id)),
       `${view.at === r.id ? 'on ' : ''}${why ? 'off' : ''}`,
     )
+    // キーで動かした時も、右の説明を合わせる。
+    b.addEventListener('focus', () => view.at !== r.id && pick(r.id))
     box.append(b)
   }
   const now = rows.find((v) => v.r.id === view.at) ?? rows[0]!
@@ -90,7 +94,7 @@ export function makePanel(
       why,
     ),
   )
-  return el(
+  const root = el(
     'div',
     'panel wide',
     el(
@@ -111,6 +115,7 @@ export function makePanel(
       about,
     ),
   )
+  return root
 }
 export function buildPanel(g: Game, pick: (k: Built['kind']) => void, close: () => void) {
   const h = g.state.hero

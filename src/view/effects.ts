@@ -294,7 +294,13 @@ export class Effects {
   // 灯っている火から、火の粉と煙を立てる。
   fires(g: Game, dt: number, sees: (x: number, y: number) => boolean) {
     for (const l of g.lamps) {
-      if (l.kind === 'window' || l.kind === 'blood' || l.kind === 'candle' || l.kind === 'lantern')
+      if (
+        l.kind === 'window' ||
+        l.kind === 'sky' ||
+        l.kind === 'blood' ||
+        l.kind === 'candle' ||
+        l.kind === 'lantern'
+      )
         continue
       const big = l.kind === 'blaze' ? 2.5 : l.kind === 'fire' ? (l.flame > 0.25 ? 1 : 0) : 0.4
       if (!big || Math.hypot(l.x - g.state.hero.x, l.y - g.state.hero.y) > 18 || !sees(l.x, l.y))

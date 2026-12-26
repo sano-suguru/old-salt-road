@@ -78,7 +78,7 @@ export function below(s: Site) {
     things(s, [
       ['bier', 531.6, 771, 0],
       ['corpseCloth', 531.8, 772.8, 0.1],
-      ['candles', 534.8, 770.4, 0, { lit: true }],
+      ['candles', 532.8, 769.9, 0, { lit: true }],
       ['spade', 535, 773, 0.4],
       // 骨棚。左右で段の数と崩れ方を変える。
       ['ossuaryWall', 534.1, 783.4, -quarter],

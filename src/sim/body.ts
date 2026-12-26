@@ -41,7 +41,13 @@ export function tend(g: Game, hours: number) {
     h.wet = Math.max(h.wet, clamp((water - h.z) * 0.7))
   let fire = 0
   for (const l of g.lamps) {
-    if (l.kind === 'blood' || l.kind === 'window' || l.kind === 'candle' || l.kind === 'lantern')
+    if (
+      l.kind === 'blood' ||
+      l.kind === 'window' ||
+      l.kind === 'sky' ||
+      l.kind === 'candle' ||
+      l.kind === 'lantern'
+    )
       continue
     const d = Math.hypot(l.x - h.x, l.y - h.y)
     if (l.by !== 'hero' && d < 4.5 && Math.abs(l.z - h.z) < 2.5)

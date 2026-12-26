@@ -200,6 +200,11 @@ function notesView(g: Game, view: BagView, redraw: () => void) {
         },
         id === now ? 'on' : '',
       )
+      b.addEventListener('focus', () => {
+        if (id === now) return
+        view.at = id
+        redraw()
+      })
       return b
     }),
   )

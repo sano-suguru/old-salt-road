@@ -88,3 +88,24 @@ describe('ほかの階の気配', () => {
     expect(shaken(undefined, hero, { x: hero.x, y: hero.y, z: 14, loud: 18 })).toBeUndefined()
   })
 })
+
+describe('地下の出口', () => {
+  it('歩いて出る所には、登り口の形がある', () => {
+    // 坑口はそのまま外へ続き、鐘楼は塔の中、管の裂け目は膜を抜ける。
+    const open = new Set(['pass/mine/portal', 'pass/city/belfry', 'pass/fortress/nerve'])
+    const bare = site.passages
+      .flatMap((p) => [p.a, p.b].map((e) => ({ id: p.id, e })))
+      .filter(
+        ({ id, e }) =>
+          e.layer &&
+          !open.has(id) &&
+          !site.items.some(
+            (i) =>
+              /^(ladder|stairOut|rockOut|liftCage)/.test(i.part) &&
+              i.layer === e.layer &&
+              Math.hypot(i.x - e.x, i.y - e.y) < 2.3,
+          ),
+      )
+    expect(bare.map((v) => v.id)).toEqual([])
+  })
+})
