@@ -39,7 +39,7 @@ export function mapPanel(g: Game, close: () => void) {
     : state.flags['heartOpen']
       ? '4本の楔を打っても、鼓動は止まらない。都の大聖堂の地下が開いた。その奥へ下りる'
       : state.flags['stakesKnown']
-        ? `楔を打ち直す。残り${['なし', '1本', '2本', '3本', '4本'][left]}。どれから行ってもいい`
+        ? `楔を打ち直す。残り${['なし', '1本', '2本', '3本', '4本'][left]}。どれから行ってもいい。大槌は楔の根元にある`
         : '最初の夜を、五つ岩の村で越す'
   return el(
     'div',

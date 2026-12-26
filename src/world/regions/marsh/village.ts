@@ -1,5 +1,5 @@
 import { furnish } from '../../lay/inside.ts'
-import { things } from '../../lay/outside.ts'
+import { mallet, things } from '../../lay/outside.ts'
 import type { House, Site } from '../../site.ts'
 import { bed, chapelBed, flood, quay } from './land.ts'
 
@@ -239,6 +239,7 @@ function nave(s: Site) {
   })
   s.during('!stake/marsh', () => s.put('stakeLoose', 756.4, 545, { z: chapelBed - 0.2, turn: 0.5 }))
   s.during('stake/marsh', () => s.put('stakeDriven', 756.4, 545, { z: chapelBed - 0.2, turn: 0.5 }))
+  mallet(s, 'marsh', 757.4, 547.8, chapelBed + 0.06)
   s.post(
     'stake',
     'stake',

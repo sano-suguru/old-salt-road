@@ -233,3 +233,24 @@ describe('五つの岩が閉じる時', () => {
     expect(Math.hypot(g.state.hero.x - palm.x, g.state.hero.y - palm.y)).toBeGreaterThan(40)
   })
 })
+describe('楔の根元の大槌', () => {
+  it('4本とも足元に置いてあり、手に取ると消え、打ち終えると戻る', () => {
+    const g = village()
+    for (const id of stakeOrder) {
+      const p = postOf(g, id)
+      const shown = () =>
+        g.site.items.filter(
+          (i) =>
+            i.part === 'hammerGreat' &&
+            i.layer === p.layer &&
+            Math.hypot(i.x - p.x, i.y - p.y) < 3 &&
+            (!i.when || g.space.on(i.when)),
+        ).length
+      expect(shown(), id).toBe(1)
+      g.set(`stroke/${id}`, 1)
+      expect(shown(), id).toBe(0)
+      g.set(`stake/${id}`)
+      expect(shown(), id).toBe(1)
+    }
+  })
+})
