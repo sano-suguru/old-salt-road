@@ -150,6 +150,11 @@ void main(){
  vec3 hit=world+v*t;
  int code=int(found.a*255.+.5),kind=code&7,row=(code>>3)*${states};
  int ink=int(found.r*255.+.5);
+ // なだらかな坂も升ごとの段になる。草や石の段でなければ、上の面として照らして縞を出さない。
+ if(side>=0&&kind==0){
+  vec4 q=texelFetch(turf,wrap(cell-(side==0?ivec2(go.x,0):ivec2(0,go.y))),0);
+  if((int(q.a*255.+.5)&7)==0&&abs(q.b-found.b)*${(255 * bump).toFixed(5)}<.02)side=-1;
+ }
  vec3 n;
  if(side>=0){
   n=side==0?vec3(-float(go.x),0.,0.):vec3(0.,-float(go.y),0.);
