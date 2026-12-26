@@ -444,6 +444,8 @@ export class Paint {
     const { gl } = this.kit,
       p = this.programs.brick
     this.aim(this.programs.ground, v, ox, oy)
+    const [x, y, k] = cut?.mode === 2 ? cut.nearA : [0, 0, 0]
+    gl.uniform4f(this.programs.ground.at('scoop'), -x, -y, 0.5 - k, cut?.mode === 2 ? cut.ceil : 0)
     this.ground.draw(this.programs.ground, v, area)
     this.aim(p, v, ox, oy)
     this.cut(p, cut)

@@ -28,6 +28,7 @@ import {
   swap,
   toss,
   unequip,
+  regrip,
 } from './gear.ts'
 import { moveHero } from './hero.ts'
 import { harmHero } from './hurt.ts'
@@ -97,6 +98,7 @@ export function step(g: Game, i: Input) {
   task(g, i)
   grasp(g)
   tend(g, hours)
+  regrip(state.hero)
   foes.gather(g)
   follow(g)
   foes.think(g)

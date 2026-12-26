@@ -31,6 +31,8 @@ uniform sampler2D base;
 uniform sampler2D swatch;
 uniform int limit;
 uniform vec3 plot;
+// 主人公を隠している手前の岸や斜面を、足元の高さまで下げて描く。xyz は手前の側を分ける面、w はその高さ。
+uniform vec4 scoop;
 in vec3 world;
 layout(location=0) out vec4 surface;
 layout(location=1) out vec4 facing;
@@ -118,7 +120,7 @@ void main(){
  float t=0.,wet=-1.,sink=0.;
  int side=-1;
  vec4 found=vec4(0.);
- bool got=false;
+ bool got=false,was=false,cut=false;
  float top=0.;
  for(int i=0;i<900;i++){
   vec4 q=texelFetch(turf,wrap(cell),0);
@@ -132,10 +134,14 @@ void main(){
    }
   }
   float h=under((vec2(cell)+.5)/24.);
+  bool low=dot((vec2(cell)+.5)/24.,scoop.xy)>scoop.z;
+  if(low)h=min(h,scoop.w);
+  cut=was&&!low;
+  was=low;
   top=h+rise-${sunk};
   float z=world.z+v.z*t,out_=min(next.x,next.y),end=world.z+v.z*out_;
   // 視線と平行に近い斜面では層を抜けるまで長い。層にいる間は続ける。
-  if(i>limit&&z>h+plot.z)break;
+  if(i>limit&&z>h+plot.z&&!low)break;
   if(wet<0.){
    float level=pool((vec2(cell)+.5)/24.);
    if(level>-90.&&end<=level&&top<level)wet=clamp((world.z-level)/-v.z,t,out_);
@@ -156,7 +162,10 @@ void main(){
   if((int(q.a*255.+.5)&7)==0&&abs(q.b-found.b)*${(255 * bump).toFixed(5)}<.02)side=-1;
  }
  vec3 n;
- if(side>=0){
+ if(cut){
+  n=vec3(0.,0.,1.);
+  if(top-hit.z>.12)ink=${special.cut};
+ }else if(side>=0){
   n=side==0?vec3(-float(go.x),0.,0.):vec3(0.,-float(go.y),0.);
   // 岩の中の切り口は、傾いた所の段も側面を描かない。
   if(kind>0&&ink==${special.cut})n=vec3(0.,0.,1.);

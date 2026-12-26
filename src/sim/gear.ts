@@ -21,6 +21,15 @@ const stow = (h: Hero, s: Stack | undefined) => {
   if (itemOf(s.id).light) s.loaded = false
   give(h.bag, s)
 }
+const spare = (h: Hero) => {
+  if (h.left && itemOf(h.left.id).shield) h.aside = h.left.id
+}
+export function regrip(h: Hero) {
+  if (!h.aside || (h.left && itemOf(h.left.id).light)) return
+  const i = h.bag.findIndex((s) => s.id === h.aside)
+  if (!h.left && !twoHands(h.right) && i >= 0) h.left = takeAt(h.bag, i)!
+  delete h.aside
+}
 export function equip(g: Game, i: number, hand?: 'right' | 'left' | 'back') {
   const h = g.state.hero,
     s = h.bag[i],
@@ -54,6 +63,7 @@ export function equip(g: Game, i: number, hand?: 'right' | 'left' | 'back') {
       stow(h, h.right)
       delete h.right
     }
+    if (d.light) spare(h)
     stow(h, h.left)
     h.left = it
     if (d.light) {
@@ -166,6 +176,7 @@ export function light(g: Game) {
     refuse(g, '火打ち石がない。火のそばなら、火を移せる')
     return
   }
+  spare(h)
   stow(h, h.left)
   h.left = takeAt(h.bag, i)!
   h.left.loaded = true

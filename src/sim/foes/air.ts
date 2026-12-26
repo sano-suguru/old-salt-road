@@ -99,8 +99,8 @@ export function harpy(g: Game, f: Foe, d: FoeDef, v: View) {
   if (v.sees) f.facing = turnTo(f.facing, toward(f, h), 0.04)
   if (g.random('harpy')() < 0.002) g.sound('mutter', f, 0, { who: f.kind, far: 22 })
 }
-// 追うのは、巣からこの距離（m）まで。
-const territory = 44
+// 追うのは、巣からこの距離（m）まで。城塞の北の岩場から崖の割れ目までの道は、この外に置く。
+const territory = 36
 export function wyvern(g: Game, f: Foe, d: FoeDef, v: View) {
   const h = g.state.hero,
     s = f.form['swoop'] ?? 0

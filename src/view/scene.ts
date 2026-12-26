@@ -377,7 +377,11 @@ export class Scene {
       f.dead === undefined &&
       foeOf(f.kind).size !== 'boss' &&
       Math.hypot(f.x - h.x, f.y - h.y) < 1.7
-    for (const f of [...g.active].toSorted((a, b) => Number(press(b)) - Number(press(a)))) {
+    // 大きな者の後ろへ回った時も、主人公の姿は隠さない。
+    const looms = (f: Foe) =>
+      f.dead === undefined && foeOf(f.kind).size === 'boss' && Math.hypot(f.x - h.x, f.y - h.y) < 9
+    const nears = (f: Foe) => Number(press(f)) * 2 + Number(looms(f))
+    for (const f of [...g.active].toSorted((a, b) => nears(b) - nears(a))) {
       const p = this.place(f.id, f, k),
         vis = shows(g, this.sight, f, p, eye, o.wide)
       this.shown.set(f.id, vis)
@@ -408,10 +412,8 @@ export class Scene {
         d.size !== 'boss'
       )
         rival = { x: p.x, y: p.y, z: p.z, tall: d.tall, far: away }
-      if (press(f)) {
-        bodies.close = bodies.count
-        pressed++
-      }
+      if (nears(f)) bodies.close = bodies.count
+      if (press(f)) pressed++
       if (figures.length < 24 && (f.aloft ?? 0) < 0.5)
         figures.push({ x: p.x, y: p.y, z: p.z, tall: f.dead === undefined ? d.tall : 0.4 })
     }

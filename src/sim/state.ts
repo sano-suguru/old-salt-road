@@ -116,6 +116,8 @@ export type Hero = Pos & {
   bag: Stack[]
   right?: Stack
   left?: Stack
+  // 灯りを持つために外した盾。灯りを手放すと、同じ手に戻る。
+  aside?: string
   // 背負った武器。
   back?: Stack
   wear: Partial<Record<'body' | 'head' | 'feet' | 'cloak', Stack>>

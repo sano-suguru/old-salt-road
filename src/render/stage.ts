@@ -402,6 +402,17 @@ export class Stage {
           (!!s.rival && this.hides(it, s.rival, s.camera, 0.4))),
     )
   }
+  // 堀の底や坂の下で、手前の地面が体の半分より上を隠しているか。
+  private sunk(s: Shot, camera: Camera) {
+    if (s.cut || s.layer || !s.hero.tall) return false
+    const { x, y, z, tall } = s.hero,
+      { land } = this.site!.survey,
+      sa = Math.sin(camera.angle),
+      ca = Math.cos(camera.angle)
+    for (let d = 0.8; d < 7; d += 0.4)
+      if (land.peek(x + sa * d, y + ca * d).h > z + tall * 0.45 + (d * sinB) / cosB) return true
+    return false
+  }
   // near は、その者のどれだけ手前から調べるか。
   private hides(it: Thing, hero: Shot['hero'], camera: Camera, near: number) {
     const size = it.size ?? 1,
@@ -520,13 +531,14 @@ export class Stage {
 
     // 隠れている間だけ、体の周りの手前の物を抜く。
     const { hero } = s
-    const hiders = this.hiders({ ...s, camera })
-    if (hiders.length) this.hiding = hiders
-    this.hole += ((hiders.length ? 1 : 0) - this.hole) * (1 - Math.exp(-dt * 9))
+    const hiders = this.hiders({ ...s, camera }),
+      hidden = this.sunk(s, camera) || hiders.length > 0
+    if (hidden) this.hiding = hiders
+    this.hole += ((hidden ? 1 : 0) - this.hole) * (1 - Math.exp(-dt * 9))
     // 開いた戸のように動く物は、背景とは別に抜く。
     const leaf = hero.tall > 0 && s.things.some((t) => this.hides(t, hero, camera, 0.05))
     this.crush += (Math.min(1, s.pressed * 0.6) - this.crush) * (1 - Math.exp(-dt * 9))
-    this.gap += ((leaf || hiders.length ? 1 : 0) - this.gap) * (1 - Math.exp(-dt * 9))
+    this.gap += ((leaf || hidden ? 1 : 0) - this.gap) * (1 - Math.exp(-dt * 9))
     // 敵が間合いに入ったら、二人が入る広さまで抜く。
     const { rival } = s,
       w = this.window,
@@ -559,7 +571,7 @@ export class Stage {
           faceA: plane,
           faceB: plane,
           low: hero.z + 0.7,
-          ceil: 0,
+          ceil: hero.z + 0.1,
         },
         `${hero.z.toFixed(1)}/${front.toFixed(0)}/${this.hiding.map((it) => it.id).join()}`,
         this.omit(this.hiding, hero, camera),

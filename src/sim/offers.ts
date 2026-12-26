@@ -117,7 +117,7 @@ export function offers(g: Game): Offer[] {
     if (p.when && !g.space.on(p.when)) continue
     for (const side of ['a', 'b'] as const) {
       if (side === 'b' && p.oneWay) continue
-      if (!close(p[side], p.reach ?? 1.8)) continue
+      if (!close(p[side], p.reach ?? 2.3)) continue
       if (p.lock && !state.flags[`open/${p.id}`]) lockOffers(g, p.id, p.lock, p.name, p[side], out)
       else
         out.push({
@@ -307,7 +307,7 @@ function doorOffers(g: Game, d: Door, out: Offer[]) {
           target: d.id,
           text: `${name}を開ける`,
           p,
-          why: '向こう側から閂が掛かっている',
+          why: `向こう側から閂が掛かっている${d.hard < 200 ? '。叩けば破れそうだ' : ''}`,
         })
     } else if (s.locked && d.lock) {
       if (d.lock === '-')
