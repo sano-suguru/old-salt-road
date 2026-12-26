@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { hourOf } from '../src/sim/state.ts'
 import { succeed } from '../src/sim/story.ts'
 import { offers } from '../src/sim/offers.ts'
-import { partOf, type Item } from '../src/world/site.ts'
+import { partOf } from '../src/world/site.ts'
 import { at, run, use, village } from './sim-arena.ts'
 
 // 都の南の城壁の上。町の側には手すりがない。
@@ -33,10 +33,9 @@ describe('高い所の縁', () => {
 describe('階段', () => {
   it('途中から横へ歩いても、踏み外さない', () => {
     const g = village(),
-      { hero } = g.state,
-      of = (item: Item) => partOf(item.part).floors?.find((f) => Math.abs(f.rise ?? 0) > 2)
+      { hero } = g.state
     const item = g.site.items.find((i) => i.part === 'shedB')!,
-      f = of(item)!
+      f = partOf(item.part).floors!.find((v) => Math.abs(v.rise ?? 0) > 2)!
     const x = item.x + f.x * Math.cos(item.turn) - f.y * Math.sin(item.turn),
       y = item.y + f.x * Math.sin(item.turn) + f.y * Math.cos(item.turn)
     const way = item.turn + (f.turn ?? 0)

@@ -223,7 +223,7 @@ function lockOffers(g: Game, id: string, lock: string, name: string, p: Pos, out
       time: h.cls === 'robber' ? 90 : 210,
       rank: 1,
     })
-  else out.push({ act: 'none', target: id, text: name, p, why: '鍵が掛かっている' })
+  else out.push({ act: 'none', target: id, text: `${name}を開ける`, p, why: '鍵が掛かっている' })
 }
 // 大工仕事に足りない物。
 function lacks(h: Hero, planks: number) {
@@ -295,10 +295,16 @@ function doorOffers(g: Game, d: Door, out: Offer[]) {
       if (side === d.bar)
         out.push({ act: 'unbar', target: d.id, text: '閂を外す', p, time: 24, rank: 2 })
       else
-        out.push({ act: 'none', target: d.id, text: name, p, why: '向こう側から閂が掛かっている' })
+        out.push({
+          act: 'none',
+          target: d.id,
+          text: `${name}を開ける`,
+          p,
+          why: '向こう側から閂が掛かっている',
+        })
     } else if (s.locked && d.lock) {
       if (d.lock === '-')
-        out.push({ act: 'none', target: d.id, text: name, p, why: '固く塞がれている' })
+        out.push({ act: 'none', target: d.id, text: `${name}を開ける`, p, why: '固く塞がれている' })
       else lockOffers(g, d.id, d.lock, name, p, out)
     } else
       out.push({
