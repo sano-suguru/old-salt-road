@@ -33,8 +33,6 @@ function ferryman(s: Site) {
           fixed: ['rope', 'cloth*2'],
         },
       ],
-      ['barrel', { called: '' }],
-      ['stool', {}],
     ],
   })
   const room = hut.rooms[0]!

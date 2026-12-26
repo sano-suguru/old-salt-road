@@ -2,8 +2,9 @@ import { clamp, dist, toward, turnTo, wrap } from '../../core/math.ts'
 import { trait } from '../../core/rng.ts'
 import { dry } from '../../world/land.ts'
 import type { Pos } from '../../world/site.ts'
-import { climbStep, slowed, type Path } from '../../world/space.ts'
+import { slowed, type Path } from '../../world/space.ts'
 import type { Want } from '../../world/route.ts'
+import { hoists, keepOn, reached, stepOf } from '../steps.ts'
 import { foeOf, isDead, type FoeDef } from '../data/foes.ts'
 import { barrier, batter, doorState, setDoor } from '../doors.ts'
 import type { Game } from '../game.ts'
@@ -79,14 +80,6 @@ function waiting(g: Game, f: Foe, d: FoeDef) {
     }
   return 0
 }
-// 経路の点に着いたか。階段の前後では、段に乗るまで次へ進まない。横から近づいただけで進むと、階段の下の床を歩き続ける。
-function reached(f: Foe, d: FoeDef, at: Path, next: Path) {
-  const rise = next.z - at.z
-  if (Math.abs(at.z - f.z) > 0.9) return false
-  if (Math.abs(rise) < 0.3 || d.r > 0.5 || d.float !== undefined)
-    return dist(f, at) < 0.38 + d.r * 0.3
-  return dist(f, at) < 0.28 && (rise > 0 ? f.z > at.z - 0.14 : f.z < at.z + 0.3)
-}
 // 床や天井を隔てた相手か。階段の途中や真下で、着いたと見なさないために使う。
 export const apart = (g: Game, f: Foe, to: Pos) =>
   Math.abs(to.z - f.z) > 0.5 &&
@@ -128,7 +121,13 @@ export function go(g: Game, f: Foe, d: FoeDef, to: Pos, o: Go): boolean {
       halt(f)
       return false
     }
-    while (f.path.length > 1 && reached(f, d, f.path[0]!, f.path[1]!)) f.path.shift()
+    // 大きな敵と泳ぐ敵は、段に足を合わせない。
+    const strides = d.r > 0.5 || d.float !== undefined
+    while (
+      f.path.length > 1 &&
+      reached(f, 0.38 + d.r * 0.3, f.path[0]!, strides ? undefined : f.path[1])
+    )
+      f.path.shift()
     next = f.path[0]!
     if (f.path.length === 1 && dist(f, next) < 0.4) {
       f.path.length = 0
@@ -136,9 +135,7 @@ export function go(g: Game, f: Foe, d: FoeDef, to: Pos, o: Go): boolean {
       return false
     }
     if (leapGap(g, f, d, next)) return false
-    // 段の横に着いた時は、手をついて乗り上がる。
-    if (!swims && d.r < 0.5 && dist(f, next) < 0.35 && next.z - f.z > 0.14 && next.z - f.z < 1)
-      f.form['hoist'] = 1
+    if (!swims && d.r < 0.5 && hoists(f, next)) f.form['hoist'] = 1
     // 体が大きくて近づけない点は、しばらく押してから飛ばす。
     const left = dist(f, next)
     const was = f.form['left'] ?? 0,
@@ -262,16 +259,9 @@ export function settle(g: Game, f: Foe, d: FoeDef) {
       oy = f.y
     f.x += (f.vx * dt) / parts
     f.y += (f.vy * dt) / parts
-    // 上っている階段の横から落ちない。
     const goal = f.form['clear'] ? undefined : f.path?.[0]
-    if (goal && d.r < 0.5 && d.float === undefined && f.vz === 0 && goal.z > f.z - 0.2) {
-      const falls = (x: number, y: number) => space.stand(f.layer, x, y, f.z) < f.z - 0.62
-      if (falls(f.x, f.y) && !falls(ox, oy)) {
-        if (!falls(f.x, oy)) f.y = oy
-        else if (!falls(ox, f.y)) f.x = ox
-        else Object.assign(f, { x: ox, y: oy })
-      }
-    }
+    if (goal && d.r < 0.5 && d.float === undefined && f.vz === 0)
+      keepOn(space, f, { x: ox, y: oy }, goal)
     if (!f.aloft) {
       const hit = space.push(f, d.r, Math.min(d.tall, 2))
       if (hit) {
@@ -295,7 +285,7 @@ export function settle(g: Game, f: Foe, d: FoeDef) {
       }
     }
   }
-  let floor = space.stand(f.layer, f.x, f.y, f.z, f.form['hoist'] ? 1 : climbStep)
+  let floor = space.stand(f.layer, f.x, f.y, f.z, stepOf(!!f.form['hoist']))
   delete f.form['hoist']
   const water = d.float === undefined ? dry : space.water(f.layer, f.x, f.y)
   if (water !== dry && water - floor > 0.8 && f.vz === 0) {

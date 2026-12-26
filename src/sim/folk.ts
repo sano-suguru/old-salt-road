@@ -3,6 +3,7 @@ import { textOf, type Pos, type Post } from '../world/site.ts'
 import { barrier, doorState, setDoor } from './doors.ts'
 import type { Game } from './game.ts'
 import { folkIds, hourOf, isNight, rate, type Folk } from './state.ts'
+import { hoists, keepOn, reached, stepOf } from './steps.ts'
 import { save } from './story.ts'
 import { scale, watching, watchPost } from './watch.ts'
 
@@ -192,10 +193,18 @@ export function walk(g: Game, f: Folk, to: Pos, speed: number) {
   }
   const next = f.path?.[0]
   if (!next) {
+    // 家具に寄せた持ち場へは、経路の終わりから最後の一歩で着く。
+    const left = dist(f, to)
+    if (left < 0.95 && Math.abs(f.z - to.z) < 0.5 && space.touch(f, to)) {
+      const s = Math.min(1, 0.8 / rate / Math.max(left, 0.01))
+      f.x += (to.x - f.x) * s
+      f.y += (to.y - f.y) * s
+      f.facing = turnTo(f.facing, toward(f, to), 0.1)
+    }
     stay(g, f)
     return
   }
-  if (Math.hypot(next.x - f.x, next.y - f.y) < 0.3) {
+  if (reached(f, 0.3, next, f.path![1])) {
     f.path!.shift()
     if (!f.path!.length) delete f.path
     return
@@ -204,15 +213,26 @@ export function walk(g: Game, f: Folk, to: Pos, speed: number) {
   f.facing = turnTo(f.facing, a, 0.16)
   f.vx = Math.cos(a) * speed
   f.vy = Math.sin(a) * speed
+  const was = { x: f.x, y: f.y }
   f.x += f.vx / rate
   f.y += f.vy / rate
+  keepOn(space, f, was, next)
   if (space.push(f, 0.26, 1.6))
     for (const b of space.touched) {
       const d = barrier(g, b)
       if (d && !doorState(g, d).open && !doorState(g, d).boards)
         setDoor(g, d, true, 0.6, `folk/${f.id}`)
     }
-  f.z += clamp(space.stand(f.layer, f.x, f.y, f.z) - f.z, -0.2, 0.26)
+  // 戸口の柱や開いた戸板の端につかえた時は、横へずれて、今いる所から道を選び直す。
+  if (dist(f, was) < (speed / rate) * 0.3) {
+    const side = a + (Math.floor(g.tick / 20) % 2 ? 1 : -1) * (Math.PI / 2)
+    f.x += (Math.cos(side) * speed) / rate
+    f.y += (Math.sin(side) * speed) / rate
+    space.push(f, 0.26, 1.6)
+    if (g.tick > f.plan) delete f.goal
+  }
+  const floor = space.stand(f.layer, f.x, f.y, f.z, stepOf(hoists(f, next)))
+  f.z += clamp(floor - f.z, -0.2, 0.26)
 }
 // 夜、家に入った後は戸を閉める。
 export function closeUp(g: Game) {
