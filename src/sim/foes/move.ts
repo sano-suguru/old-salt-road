@@ -87,6 +87,8 @@ export function go(g: Game, f: Foe, d: FoeDef, to: Pos, o: Go): boolean {
     stop = Math.max(o.stop ?? 0.4, swims && to.z - f.z > 1.2 ? 1.15 : 0, waiting(g, f, d))
   if (f.layer === to.layer && dist(f, to) < stop && Math.abs(f.z - to.z) < (swims ? 2.6 : 1.3)) {
     halt(f)
+    // 追いついた相手が背後にいても、振り向く。
+    if (f.mind === 'chase') face(f, d, to)
     return true
   }
   let next: { x: number; y: number; z: number } = to

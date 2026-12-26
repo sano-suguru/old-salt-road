@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest'
+import { offers } from '../src/sim/offers.ts'
+import { classes, rate, type Foe } from '../src/sim/state.ts'
+import { arena, at, hunting, put, order, reload, run, wall } from './sim-arena.ts'
+import type { Game } from '../src/sim/game.ts'
+import { foeOf } from '../src/sim/data/foes.ts'
+
+const hale = (g: Game) => {
+  Object.assign(g.state.hero, { hp: 100, wounds: [], breath: 100 })
+  delete g.state.hero.held
+  delete g.state.hero.dead
+}
+const guest = (g: Game, x: number, o: Partial<Foe> = {}) =>
+  put(g, 'blackKnight', x, 0, { ...o, form: { phase: 1, drain: 0, ...o.form } })
+
+describe('黒騎士', () => {
+  it('始めは盾で受けながら回り込み、傷つくと受けずに走って打ち続ける', () => {
+    const count = (hp: number) => {
+      const g = arena(),
+        f = guest(g, 3, hunting(g))
+      let guard = 0,
+        blows = 0,
+        old = ''
+      run(g, 30 * rate, () => {
+        hale(g)
+        Object.assign(g.state.hero, { x: 200, y: 900 })
+        f.hp = hp
+        if (f.guard) guard++
+        const now = f.act ? `${f.act.name}` : ''
+        if (now && now !== old) blows++
+        old = now
+        return {}
+      })
+      return { guard, blows, phase: f.form['phase'] }
+    }
+    const { hp } = foeOf('blackKnight')
+    const first = count(hp),
+      last = count(hp * 0.4)
+    expect([first.phase, last.phase]).toEqual([1, 2])
+    expect(first.guard).toBeGreaterThan(rate)
+    expect(last.guard).toBe(0)
+    expect(last.blows).toBeGreaterThan(first.blows)
+  })
+  it('壁の裏に隠れて動かなければ見失い、追うのをやめる', () => {
+    const g = arena({ lay: (s) => s.wall(wall(4, 0, 0.2, 6)) })
+    const f = guest(g, 14, hunting(g))
+    // 音も匂いもない間に、最後に見た所を探し終える。
+    Object.assign(f.seen!, { x: f.x + 6, y: f.y + 14 })
+    run(
+      g,
+      40 * rate,
+      () => ({ crouch: true }),
+      () => f.mind !== 'chase',
+    )
+    expect(f.mind).not.toBe('chase')
+    expect(g.state.hero.hp).toBe(100)
+  })
+  it.each(classes)('%sは、しゃがんで背後から三度血を抜けば、削らずに止められる', (cls) => {
+    const g = arena({ cls })
+    const f = guest(g, 6)
+    let taken = 0
+    while ((f.form['drain'] ?? 0) < 1 && taken++ < 6) {
+      // 主人公を見失い、背を向けて歩いている。
+      Object.assign(f, { mind: 'idle', aware: 0, facing: 0, plan: g.tick + 900 })
+      Object.assign(f, { goal: { ...at(g), x: f.x + 40, y: f.y }, x: at(g).x + 5, y: at(g).y })
+      delete f.act
+      delete f.target
+      hale(g)
+      const ready = () => offers(g).find((v) => v.act === 'drain')
+      run(g, 12 * rate, { mx: 1, crouch: true }, () => !!ready())
+      expect(ready(), `${taken}度目`).toBeDefined()
+      expect(f.mind).toBe('idle')
+      order(g, { do: 'use', act: 'drain', target: f.id })
+      run(g, 100, { crouch: true }, () => !g.state.hero.task)
+      expect(f.form['drain']).toBeCloseTo(Math.min(1, taken * 0.34))
+    }
+    expect(f.dead).toBeUndefined()
+    const { x, y } = f
+    run(g, 10 * rate, { mx: 1 })
+    expect(Math.hypot(f.x - x, f.y - y)).toBeLessThan(0.1)
+    // 読み込んでも、膝をついたまま。
+    const next = reload(g),
+      again = next.state.foes.find((v) => v.kind === 'blackKnight')!
+    run(next, 10 * rate, { mx: -1, run: true })
+    expect(Math.hypot(again.x - x, again.y - y)).toBeLessThan(0.1)
+    expect(again.dead).toBeUndefined()
+  })
+  it('戦いの途中で保存しても、傷と段階を引き継いで追い続ける', () => {
+    const g = arena(),
+      f = guest(g, 9, hunting(g))
+    f.hp = 300
+    run(g, 5)
+    const next = reload(g),
+      again = next.state.foes.find((v) => v.kind === 'blackKnight')!
+    expect(next.state.foes.filter((v) => v.kind === 'blackKnight')).toHaveLength(1)
+    expect(again.hp).toBe(f.hp)
+    run(next, 4 * rate, () => {
+      hale(next)
+      return {}
+    })
+    expect(again.form['phase']).toBe(2)
+    expect(again.mind).toBe('chase')
+    expect(Math.hypot(again.x - at(next).x, again.y - at(next).y)).toBeLessThan(4)
+  })
+})
