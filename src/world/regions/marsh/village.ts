@@ -298,6 +298,12 @@ function streets(s: Site) {
     ['rootTangle', 752.4, 575.4, 0],
     ['stakeRow', 743.6, 563.8, 2.4],
   ])
+  // 水が引くと、離れた所からは立っている人に見える。
+  s.post('buoy', 'sign', '泥に立つ人影', s.at(771.4, 581), {
+    text: '人ではなく、鐘の付いた浮きだった。水が引いて、泥に立っている。服に見えたのは、巻き付いた藻と布だ。',
+    reach: 2,
+    when: low,
+  })
   // 水面に浮く物。流れの止まる家と岸の陰に固まる。
   s.during(high, () => {
     for (const [part, x, y, turn] of [

@@ -51,6 +51,14 @@ export function roam(root: HTMLElement, dx: number, dy: number) {
       best = e
     }
   }
+  // 端まで来たら、反対の端へ回る。
+  if (!best && dy) {
+    const at = (e: HTMLElement) => {
+      const b = e.getBoundingClientRect()
+      return (b.top + b.height / 2) * dy + Math.abs(b.left + b.width / 2 - ax) * 0.01
+    }
+    best = all.filter((e) => e !== now).toSorted((p, q) => at(p) - at(q))[0]
+  }
   best?.focus()
   best?.scrollIntoView({ block: 'nearest' })
 }

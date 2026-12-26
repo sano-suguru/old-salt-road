@@ -58,7 +58,17 @@ export function skyOf(c: Climate): Sky {
   const lost = { clear: 0, cloud: 0, rain: 0.5, fog: 0.6, ash: 0.4 }[c.weather],
     veil = 1 - lost * s * (0.35 + 0.65 * day)
   // 日差しが弱い天気では、空全体からの光で補い、昼らしい明るさを保つ。
-  const spread = 1 + day * (c.weather === 'clear' ? 0.06 : c.weather === 'cloud' ? 0.12 : 0.62 * s)
+  const spread =
+    1 +
+    day *
+      (c.weather === 'clear'
+        ? 0.06
+        : c.weather === 'cloud'
+          ? 0.12
+          : (c.weather === 'fog' ? 0.95 : 0.62) * s)
+  // 雲と霧を通った光は灰色に寄せる。青いままだと、石と屋根がすべて青く染まる。
+  const grey = day * (c.weather === 'cloud' ? 0.45 : lost * 1.6) * s
+  const veiled = (v: number, to: number) => v + (to - v) * Math.min(1, grey)
   const mix = (a: number, b: number, d = 0) => a + (b - a) * day + d * dusk
   const tint = c.cast?.sky ?? [1, 1, 1]
   const low = c.cast?.sun ?? [1, 1, 1]
@@ -75,9 +85,9 @@ export function skyOf(c: Climate): Sky {
       mix(1.24, 1.72, -0.38) * veil * low[2],
     ],
     sky: [
-      mix(0.78, 0.44) * spread * tint[0],
-      mix(0.83, 0.57) * spread * tint[1],
-      mix(1.08, 0.9) * spread * tint[2],
+      veiled(mix(0.78, 0.44), 0.76) * spread * tint[0],
+      veiled(mix(0.83, 0.57), 0.71) * spread * tint[1],
+      veiled(mix(1.08, 0.9), 0.75) * spread * tint[2],
     ],
     fogColor: fog
       ? [

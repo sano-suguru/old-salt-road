@@ -61,8 +61,19 @@ export function walls(s: Site) {
       ...o,
     })
   }
-  const gate = (name: string, at: (typeof gates)['west' | 'east'], lit: boolean) =>
-    s.house('cityGate', name, at.x, at.y, { turn: at.turn, lit, doors: { 0: { open: true } } })
+  const gate = (name: string, at: (typeof gates)['west' | 'east'], lit: boolean) => {
+    // 門の口は屋根と壁に隠れやすいので、外の道の両脇で火を焚き、入る所を示す。
+    for (const u of [-3.4, 3.4]) {
+      const c = Math.cos(at.turn),
+        n = Math.sin(at.turn)
+      s.put('brazierIron', at.x + c * u - n * 6.5, at.y + n * u + c * 6.5, { lit: true })
+    }
+    return s.house('cityGate', name, at.x, at.y, {
+      turn: at.turn,
+      lit,
+      doors: { 0: { open: true } },
+    })
+  }
   return {
     west: gate('西の門', gates.west, true),
     east: gate('東の門', gates.east, false),

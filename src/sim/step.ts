@@ -43,7 +43,7 @@ import { fly } from './shots.ts'
 import { arise, spawn } from './foes/spawn.ts'
 import { isNight, rate } from './state.ts'
 import { open } from './stores.ts'
-import { closing, finish, grasp, tell, trade } from './story.ts'
+import { closing, finish, grasp, heaved, tell, trade } from './story.ts'
 import { ignite } from './strike.ts'
 import * as tracks from './tracks.ts'
 import { build, park, plans, raise, runWorks, startBuild } from './works.ts'
@@ -85,10 +85,11 @@ export function step(g: Game, i: Input) {
   g.news = []
   state.tick++
   for (const c of i.commands) command(g, c, i)
-  if (g.later && (!g.state.hero.act || g.tick > g.later.until)) {
+  const busy = !!g.state.hero.act || g.state.hero.stagger > 0
+  if (g.later && (!busy || g.tick > g.later.until)) {
     const { command: c } = g.later
     g.later = undefined
-    if (!g.state.hero.act) command(g, c, i)
+    if (!busy) command(g, c, i)
   }
   const hours = advance(g)
   moveHero(g, i)
@@ -143,14 +144,14 @@ export function apply(g: Game, c: Command) {
   g.news = []
   command(g, c, still(), true)
 }
-// 武器を振り終えるまで待たせる。押したのに何も起きない、と思わせない。
+// 武器を振り終えるか、よろめきが収まるまで待たせる。押したのに何も起きない、と思わせない。
 function wait(g: Game, c: Command, paused: boolean) {
-  const { act, held } = g.state.hero
+  const { act, held, stagger } = g.state.hero
   if (held) {
     refuse(g, '掴まれていて、手が使えない')
     return true
   }
-  if (!act || act.name === 'draw' || paused) return false
+  if (((!act || act.name === 'draw') && stagger <= 0) || paused) return false
   g.later = { command: c, until: g.tick + 2 * rate }
   return true
 }
@@ -170,16 +171,17 @@ function command(g: Game, c: Command, i: Input, paused = false) {
         g.say(o.why)
         return
       }
-      if (h.act && h.act.name !== 'shove') {
+      if (h.stagger > 0 || (h.act && h.act.name !== 'shove')) {
         wait(g, c, paused)
         return
       }
+      if (h.task?.act === 'peeking') delete h.task
       if (o.time)
         h.task = {
           act: o.act,
           target: o.target,
           name: o.text,
-          t: 0,
+          t: o.act === 'drive' ? heaved(g, o.target) : 0,
           need: o.time,
           ...(o.data === undefined ? {} : { data: o.data }),
         }

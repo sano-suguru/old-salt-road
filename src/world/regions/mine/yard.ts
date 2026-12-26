@@ -69,6 +69,14 @@ export const land: Op[] = [
 ]
 // 坑口の前の作業場、捨て石の山、洗い場の池、切り株の斜面。
 export function yard(s: Site) {
+  // 近くまで行くと、地図に名を書く。
+  for (const [id, name, x, y] of [
+    ['portal', '坑道の口', 998, 492],
+    ['wash', '選鉱小屋', 1039, 494],
+    ['powder', '火薬庫', 1006, 537],
+    ['kitchen', '炊事の小屋', 981, 527],
+  ] as const)
+    s.zone(`mine/${id}`, x, y, 10, { name })
   works(s)
   camp(s)
   spoil(s)

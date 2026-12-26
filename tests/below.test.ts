@@ -30,6 +30,30 @@ const lamplit = (g: Game, r: Chamber, on: boolean) => {
   gather(g)
 }
 
+describe('手に持つ灯り', () => {
+  it('床の縁に立っても、灯りが床の外へ出ない', () => {
+    const n = site.survey.caves.findIndex((c) => c.plan.id === 'city-belfry') + 1,
+      cave = site.cave(n)!
+    const s = newState(1, 'knight', { layer: n, x: 1012, y: 384, z: 11, turn: 0 })
+    s.hero.left = { id: 'torch', n: 1, wear: 1, loaded: true }
+    const g = new Game(s, site),
+      { hero } = s
+    begin(g, false)
+    for (let k = 0; k < 24; k++) {
+      const a = (k / 24) * Math.PI * 2
+      // 縁のすぐ内側まで寄せる。
+      let far = 0
+      while (cave.open(1012 + Math.cos(a) * far, 384 + Math.sin(a) * far) < -0.3) far += 0.05
+      Object.assign(hero, { x: 1012 + Math.cos(a) * far, y: 384 + Math.sin(a) * far })
+      for (let t = 0; t < 8; t++) {
+        hero.facing = (t / 8) * Math.PI * 2
+        gather(g)
+        const l = g.lamps.find((v) => v.by === 'hero')!
+        expect(cave.open(l.x, l.y)).toBeLessThan(0)
+      }
+    }
+  })
+})
 describe('ほかの階の気配', () => {
   it('下の階に灯りがある時だけ、床板の隙間から光が漏れる', () => {
     const bedroom = named('寝室'),

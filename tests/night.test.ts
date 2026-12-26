@@ -411,6 +411,9 @@ describe('追跡と移動', () => {
     f.seen = { ...at(g), t: g.tick }
     through(g, g.site.passages[0]!.id, 'a')
     expect(g.state.hero.x).toBe(300)
+    // 息を整えて先へ進める間がある。
+    run(g, 90)
+    expect(f.x).toBeLessThan(290)
     run(g, 300, {}, () => f.x > 290)
     expect(f.x).toBeGreaterThan(290)
     expect(g.state.foes).toHaveLength(1)

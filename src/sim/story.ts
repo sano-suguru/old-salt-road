@@ -60,6 +60,7 @@ export function stakeUse(g: Game, act: string, target: string, _data?: string) {
   if (driven(g, id)) return true
   const n = g.flag(`stroke/${id}`) + 1
   g.set(`stroke/${id}`, n)
+  delete g.state.hero.heave
   sink(g, id, n)
   // 地の底まで響き、辺りの者を呼び寄せる。
   g.sound('stake', p, 72, { by: 'hero', vary: n / strokes })
@@ -75,9 +76,19 @@ export function stakeUse(g: Game, act: string, target: string, _data?: string) {
 function sink(g: Game, id: string, n: number) {
   for (let k = 1; k < strokes; k++) g.set(`sunk/${id}/${k}`, k === n ? 1 : 0)
 }
+// 打ちかけの大槌を、どこから振り直せるか。何度止められても少しずつ進み、離れすぎると初めからになる。
+const again = { share: 0.65, long: 12 * 30 } as const
+export function heaved(g: Game, target: string) {
+  const { heave } = g.state.hero
+  if (!heave || heave.target !== target || g.tick - heave.at > again.long) return 0
+  return Math.floor(heave.t * again.share)
+}
 // 振っている間は、根元の大槌を手に取っている。
 export function grasp(g: Game) {
-  const up = g.state.hero.task?.act === 'drive' ? 1 : 0
+  const h = g.state.hero,
+    { task } = h,
+    up = task?.act === 'drive' ? 1 : 0
+  if (task && up) h.heave = { target: task.target, t: task.t, at: g.tick }
   if (g.flag('maulUp') !== up) g.set('maulUp', up)
 }
 function drivenDown(g: Game, id: string) {

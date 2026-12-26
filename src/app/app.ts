@@ -554,16 +554,7 @@ export class App {
     const { game } = play
     if (panel === 'store')
       this.panel('store', (redraw) =>
-        storePanel(
-          game,
-          target,
-          (c) => play.send(c),
-          redraw,
-          () => {
-            this.screens.pop()
-            this.shut = performance.now()
-          },
-        ),
+        storePanel(game, target, (c) => play.send(c), redraw, this.closed),
       )
     else if (panel === 'talk') {
       if (!isFolk(target)) return
@@ -644,19 +635,17 @@ export class App {
     })
     return redraw
   }
+  // 作り始めた時など、行動に合わせてひとりでに閉じる。
+  private closed = () => {
+    this.screens.pop()
+    this.shut = performance.now()
+  }
   private openBag() {
     const { play } = this
     if (!play) return
     this.panel(
       'bag',
-      (redraw) =>
-        bagPanel(
-          play.game,
-          this.bag,
-          (c) => play.send(c),
-          redraw,
-          () => this.screens.pop(),
-        ),
+      (redraw) => bagPanel(play.game, this.bag, (c) => play.send(c), redraw, this.closed),
       this.settings.keys.bag,
     )
   }
@@ -665,14 +654,7 @@ export class App {
     if (!play) return
     this.panel(
       'make',
-      (redraw) =>
-        makePanel(
-          play.game,
-          this.made,
-          (c) => play.send(c),
-          redraw,
-          () => this.screens.pop(),
-        ),
+      (redraw) => makePanel(play.game, this.made, (c) => play.send(c), redraw, this.closed),
       this.settings.keys.make,
     )
   }

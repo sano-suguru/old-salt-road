@@ -16,7 +16,18 @@ export function cutaway(r: Chamber, angle: number, z = r.z): { key: string; cut:
     c = Math.cos(item.turn),
     s = Math.sin(item.turn),
     to = [Math.sin(angle), Math.cos(angle)] as const
-  const part = partOf(item.part)
+  // 続けて建てた部品まで含めた、建物の端。
+  const lo: [number, number] = [1e6, 1e6],
+    hi: [number, number] = [-1e6, -1e6]
+  for (const { item: i } of r.house.joined ?? [r.house]) {
+    const p = partOf(i.part),
+      u = (i.x - item.x) * c + (i.y - item.y) * s,
+      v = (i.y - item.y) * c - (i.x - item.x) * s
+    lo[0] = Math.min(lo[0], u + p.lo[0] * i.size)
+    lo[1] = Math.min(lo[1], v + p.lo[1] * i.size)
+    hi[0] = Math.max(hi[0], u + p.hi[0] * i.size)
+    hi[1] = Math.max(hi[1], v + p.hi[1] * i.size)
+  }
   const plane = (
     ax: number,
     ay: number,
@@ -36,10 +47,7 @@ export function cutaway(r: Chamber, angle: number, z = r.z): { key: string; cut:
     ]
   }
   const span = (k: 0 | 1, front: boolean) =>
-    [
-      (front ? -part.lo[k] : part.hi[k]) * item.size,
-      (front ? part.hi[k] : -part.lo[k]) * item.size,
-    ] as const
+    front ? ([-lo[k], hi[k]] as const) : ([hi[k], -lo[k]] as const)
   const [nearA, farA, faceA] = plane(c, s, r.w / 2 - inset, ...span(0, c * to[0] + s * to[1] > 0)),
     [nearB, farB, faceB] = plane(-s, c, r.d / 2 - inset, ...span(1, -s * to[0] + c * to[1] > 0))
   return {

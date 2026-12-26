@@ -6,6 +6,13 @@ import { chapel, den, gates, great, hammer, hedges, hollow, kiln, meadow } from 
 const quarter = Math.PI / 2
 // 地面の上の場所。猟師の小屋、炭焼き窯、髪の門、広場、狼の巣、声のする窪地、幹の祠。
 export function grounds(s: Site) {
+  // 近くまで行くと、地図に名を書く。
+  for (const [id, name, x, y, r] of [
+    ['gate', '門番の家', 1314, 397, 10],
+    ['hamlet', '森の集落', 1308, 378, 13],
+    ['lodge', '猟師の小屋', 1275, 439, 10],
+  ] as const)
+    s.zone(`forest/${id}`, x, y, r, { name })
   lodge(s)
   burner(s)
   walls(s)
