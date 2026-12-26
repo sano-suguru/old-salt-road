@@ -357,16 +357,15 @@ export class Site {
         item: item.id,
         when,
       })
-    for (const g of part.climbs ?? none)
-      this.climbs.push({
-        x: x + (g.x * c - g.y * s) * size,
-        y: y + (g.x * s + g.y * c) * size,
-        z0: z + g.z0 * size,
-        z1: z + g.z1 * size,
-        turn: g.turn + turn,
-        layer,
-        when,
-      })
+    for (const g of part.climbs ?? none) {
+      const cx = x + (g.x * c - g.y * s) * size,
+        cy = y + (g.x * s + g.y * c) * size,
+        z1 = z + g.z1 * size
+      // 岸や床に埋まった分は登らない。上まで埋まった物は、出入口に添えた飾りとして扱う。
+      const z0 = Math.max(z + g.z0 * size, this.ground(cx, cy, layer))
+      if (z1 - z0 > 0.5)
+        this.climbs.push({ x: cx, y: cy, z0, z1, turn: g.turn + turn, layer, when })
+    }
     return item
   }
   // 家の床の穴へ、傷んだ板をはめる。割れた板を下に重ね、上を外すとひびが現れる。
