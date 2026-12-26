@@ -421,6 +421,31 @@ function bump(g: Game, h: Hero) {
 // 歩いている時に踏み越えない高さ。これより低い段からは、歩いて下りられる。
 const brink = 2.3
 const swim = { float: 1.3, from: 1.2, reach: 0.55, pace: 1.6, cost: 5.5 } as const
+// 戸口や通路の角に少し掛かって止まった時は、空いている側へ寄せて通す。
+function round(g: Game, h: Hero, old: { x: number; y: number }, tall: number, span: number) {
+  if ((h.act && h.act.name !== 'draw') || h.stagger > 0 || h.held) return
+  const speed = Math.hypot(h.vx, h.vy),
+    step = speed * span
+  if (speed < 0.3) return
+  const ex = h.vx / speed,
+    ey = h.vy / speed
+  if ((h.x - old.x) * ex + (h.y - old.y) * ey > step * 0.3) return
+  const aim = Math.atan2(ey, ex)
+  const clear = (x: number, y: number) => g.space.free(h.layer, x, y, h.z, heroR - 0.02, tall)
+  // 斜めに進む時は、口が斜め後ろにある。
+  for (let far = 0.1; far < 0.95; far += 0.1)
+    for (const turn of [1.57, -1.57, 2.1, -2.1]) {
+      const c = Math.cos(aim + turn),
+        s = Math.sin(aim + turn),
+        x = old.x + c * far,
+        y = old.y + s * far
+      if (!clear(x + ex * 0.3, y + ey * 0.3) || !clear(x + ex * 0.6, y + ey * 0.6)) continue
+      if (!clear(x, y) || !clear(old.x + (c * far) / 2, old.y + (s * far) / 2)) continue
+      h.x = old.x + c * Math.min(far, step)
+      h.y = old.y + s * Math.min(far, step)
+      return
+    }
+}
 // 壁に沿って動かし、足場の高さへ合わせる。段差が大きければ落ちる。
 export function slide(g: Game, h: Hero) {
   const { space } = g
@@ -432,8 +457,9 @@ export function slide(g: Game, h: Hero) {
     const old = { x: h.x, y: h.y }
     h.x += (h.vx * dt) / parts
     h.y += (h.vy * dt) / parts
-    if (bump(g, h)) space.push(h, heroR, tall)
-    space.push(h, heroR, tall)
+    const crowded = bump(g, h)
+    if (crowded) space.push(h, heroR, tall)
+    if (space.push(h, heroR, tall) && !crowded) round(g, h, old, tall, dt / parts)
     // 深すぎる水と、海へは進めない。
     const was = space.depth({ ...h, ...old }),
       afloat = was > swim.from

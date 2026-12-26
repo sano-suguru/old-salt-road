@@ -98,3 +98,22 @@ describe('渡し場の舟', () => {
     }
   })
 })
+describe('狭い口の角', () => {
+  it('角に掛かって止まった時は、空いている側へ寄って通る', () => {
+    const g = village(),
+      { hero } = g.state
+    const layer = g.site.survey.caves.findIndex((c) => c.plan.id === 'field-ossuary') + 1
+    // 裏の上がり口から、楔の下へ続く細い通路。口より右の壁に向かって歩き出す。
+    Object.assign(hero, { layer, x: 576.6, y: 815, z: g.space.ground(layer, 576.6, 815) })
+    run(g, 150, { my: -1, mx: 0.6 })
+    expect(hero.y).toBeLessThan(810)
+  })
+  it('開いた口のない壁では、横へ動かない', () => {
+    const g = village(),
+      { hero } = g.state
+    const layer = g.site.survey.caves.findIndex((c) => c.plan.id === 'field-ossuary') + 1
+    Object.assign(hero, { layer, x: 575, y: 816, z: g.space.ground(layer, 575, 816) })
+    run(g, 90, { my: 1 })
+    expect(hero.x).toBeCloseTo(575, 1)
+  })
+})
