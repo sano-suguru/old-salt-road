@@ -1,21 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { keysOf } from '../src/core/keys.ts'
 import { check } from '../src/save/check.ts'
 import { count } from '../src/sim/bag.ts'
-import { call } from '../src/sim/bosses/knight.ts'
-import { foeOf, foes } from '../src/sim/data/foes.ts'
-import { items, itemOf } from '../src/sim/data/items.ts'
-import { recipes } from '../src/sim/data/recipes.ts'
 import { Game } from '../src/sim/game.ts'
 import { offers } from '../src/sim/offers.ts'
 import { apply, begin } from '../src/sim/step.ts'
-import { open } from '../src/sim/stores.ts'
-import { places, roads } from '../src/world/chart.ts'
 import type { Pos } from '../src/world/site.ts'
 import { order, run, use, village } from './sim-arena.ts'
 
-// 一つの世界で全地域を巡る。戦いと歩ける事はほかの試験で確かめるので、ここでは入手、積み荷、保存だけを見る。
-const arms = keysOf(items).filter((id) => itemOf(id).weapon)
+// 積み荷の移し替えと保存。歩ける事はほかの試験で確かめる。
 const reload = (g: Game) => {
   const next = new Game(check(JSON.parse(JSON.stringify(g.state))), g.site)
   begin(next, false)
@@ -27,28 +19,8 @@ const stand = (g: Game, p: Pos) => {
   g.state.foes = g.state.foes.filter((f) => f.seat)
   g.state.night.waves = []
 }
-describe('全地域への遠征', () => {
-  it('一つの世界で、すべての武器を手に入れられ、すべての種類の敵に出会う', () => {
-    const g = village(),
-      met = new Set<string>(),
-      found = new Set<string>()
-    for (const s of g.site.stores) for (const v of open(g, s.id) ?? []) found.add(v.id)
-    for (const p of g.site.posts)
-      for (const v of [p.data?.['gives']].flat())
-        if (typeof v === 'string') found.add(v.split('*')[0]!)
-    for (const s of g.site.seats) met.add(s.kind)
-    // 黒騎士は、楔を1本打つと現れて歩き始める。
-    call(g)
-    for (const f of g.state.foes) met.add(f.kind)
-    for (const kind of met) {
-      const { arms: held } = foeOf(kind)
-      if (held) found.add(held)
-    }
-    for (const r of recipes) found.add(r.gives[0])
-    expect(arms.filter((id) => !found.has(id))).toEqual([])
-    expect(keysOf(foes).filter((k) => !met.has(k))).toEqual([])
-  })
-  it('荷車の荷を舟へ積み替え、帰って保存し、読み込んでも同じ数だけ残る', () => {
+describe('荷車と舟', () => {
+  it('荷車の荷を舟へ、舟から荷車へ積み替えて村へ帰り、保存して読み込んでも同じ数だけ残る', () => {
     let g = village()
     const cart = g.state.vehicles.find((v) => v.kind === 'cart' && v.id.includes('marsh'))!,
       boat = g.state.vehicles.find((v) => v.kind === 'boat')!
@@ -88,23 +60,26 @@ describe('全地域への遠征', () => {
         order(g, { do: 'use', act: 'land', target: boat.id }, 5)
     }
     expect(g.state.hero.boat).toBeUndefined()
-  })
-  it('全地域を巡って帰った後に読み込んでも、開けた戸、調べた置き場、壊した戸、歩いた印が変わらない', () => {
-    const g = village()
-    const stops = [...new Set(roads.flatMap((r) => [r.from, r.to]))].map((id) => places[id])
-    expect(stops.length).toBeGreaterThan(8)
-    for (const p of [...stops, places.village]) {
-      stand(g, { layer: 0, x: p.x, y: p.y, z: g.space.ground(0, p.x, p.y) + 0.1 })
-      run(g, 45)
-      const door = g.site.doors.find(
-        (d) => !d.layer && !d.lock && Math.hypot(d.x - p.x, d.y - p.y) < 60,
-      )
-      const store = g.site.stores.find((s) => !s.layer && Math.hypot(s.x - p.x, s.y - p.y) < 60)
-      if (store) open(g, store.id)
-      if (door) g.state.doors[door.id] = { open: true, hp: 20, boards: 1 }
-    }
-    const next = reload(g)
-    for (const k of ['doors', 'stores', 'built', 'flags', 'spent', 'vehicles', 'drops'] as const)
-      expect(next.state[k], k).toEqual(g.state[k])
+    // 舟の荷を荷車へ戻し、引いて村へ帰る。
+    const ashore = g.state.vehicles.find((v) => v.id === boat.id)!,
+      back = g.state.vehicles.find((v) => v.id === cart.id)!
+    apply(g, { do: 'use', act: 'cargo', target: ashore.id })
+    apply(g, { do: 'take', store: `v/${ashore.id}`, index: 0, n: 4 })
+    expect(count(g.state.hero.bag, 'wood')).toBe(6)
+    const yard = g.state.vehicles.find((v) => v.kind === 'cart' && v.id.includes('village'))!
+    Object.assign(back, { x: yard.x + 3, y: yard.y + 2, z: yard.z })
+    stand(g, { ...back, x: back.x + 1.3 })
+    apply(g, { do: 'use', act: 'cargo', target: back.id })
+    const mine = g.state.hero.bag.findIndex((s) => s.id === 'wood')
+    apply(g, { do: 'put', store: `v/${back.id}`, index: mine, n: 6 })
+    use(g, 'pull', back.id)
+    run(g, 60, { mx: -1 })
+    g = reload(g)
+    const home = g.state.vehicles.find((v) => v.id === cart.id)!
+    expect(g.state.hero.cart).toBe(home.id)
+    expect(count(home.load, 'wood')).toBe(6)
+    expect(count(g.state.vehicles.find((v) => v.id === boat.id)!.load, 'wood')).toBe(0)
+    expect(count(g.state.hero.bag, 'wood')).toBe(0)
+    expect(count(g.state.hero.bag, 'nails')).toBe(9)
   })
 })

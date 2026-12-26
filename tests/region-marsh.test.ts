@@ -5,7 +5,7 @@ import { newState } from '../src/sim/state.ts'
 import { begin } from '../src/sim/step.ts'
 import { build } from '../src/world/build.ts'
 import { drain, flood } from '../src/world/regions/marsh/land.ts'
-import { order, put, run, use } from './sim-arena.ts'
+import { forked, order, put, run, use } from './sim-arena.ts'
 import { unreached } from './world-walk.ts'
 
 type Start = { x: number; y: number; z?: number; time?: number; wild?: boolean }
@@ -138,6 +138,14 @@ describe('沈んだ村', () => {
     expect(log.cues.some((c) => c.name === 'heave')).toBe(true)
     expect(g.state.hero.hp).toBeLessThan(90)
     expect(g.space.water(0, boss(g).x, boss(g).y)).toBeCloseTo(flood.high, 3)
+  })
+  test('戦いの途中で保存しても、続きが変わらない', () => {
+    const g = meet()
+    angry(g)
+    run(g, 140, () => ((g.state.hero.breath = 100), {}))
+    expect(boss(g).act ?? boss(g).mind).toBeDefined()
+    const [again, whole] = forked(g, 300, () => ({ mx: 0.6, my: 0.2 }))
+    expect(again).toEqual(whole)
   })
   test('棟の上には届かず、代わりに溺死者を呼ぶ', () => {
     const g = meet({ x: 762.35, y: 569, z: 8.2 })

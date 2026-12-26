@@ -5,6 +5,7 @@ import type { Game } from '../../sim/game.ts'
 import { aimsOf } from '../../sim/data/aims.ts'
 import { stakeOrder } from '../../sim/story.ts'
 import { button, el } from '../dom.ts'
+import { hourWords } from '../words.ts'
 
 // 地図。歩いた所だけを紙に描き足す。部位の名と、4本目より前の心臓の場所は出さない。
 const S = 0.5
@@ -51,7 +52,14 @@ export function mapPanel(g: Game, close: () => void) {
   return el(
     'div',
     'panel wide chart',
-    el('header', '', el('h2', '', '地図'), el('span', 'grow'), button('閉じる', close, 'plain')),
+    el(
+      'header',
+      '',
+      el('h2', '', '地図'),
+      el('span', 'hour', hourWords(state.time)),
+      el('span', 'grow'),
+      button('閉じる', close, 'plain'),
+    ),
     c,
     aim && el('p', 'aim', aim),
     !state.ending &&

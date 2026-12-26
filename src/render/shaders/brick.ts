@@ -44,7 +44,7 @@ bool march(out ivec3 cell,out vec3 hit,out vec3 entered,out vec4 ink){
  float t=max(max(lo.x,lo.y),lo.z),end=min(min(hi.x,hi.y),hi.z);
  entered=vec3(lo.x==t,lo.y==t,lo.z==t);
  float open=opening(axes*(start+local)+root,heading());
- sliced=open>t;
+ sliced=open>t&&t>spare;
  if(sliced){t=open;if(t>=end-1e-4)return false;}
  cell=clamp(ivec3(floor(local+dir*(t+1e-5))),ivec3(0),dims-1);
  bvec3 up=greaterThan(dir,vec3(0.));

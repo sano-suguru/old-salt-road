@@ -108,7 +108,12 @@ export const hints: readonly Hint[] = [
     id: 'aim',
     text: '狙う所で効き方が変わる。頭には深い傷が入る。腕を落とされた敵は掴めなくなり、脚を落とされた敵は這う',
     quiet: true,
-    when: (g) => g.state.used.kills > 0 && foeNear(g, 10),
+    when: (g) => g.state.used.kills > 0,
+    long: 9,
+  },
+  {
+    id: 'turned',
+    text: '硬い音がしたら、盾か甲で止められている。脚を狙うか、背後へ回るか、{shove} で崩してから打つ',
     long: 9,
   },
   {
@@ -186,7 +191,7 @@ export const hints: readonly Hint[] = [
   },
   {
     id: 'build',
-    text: '{build} で壁や戸を建てる。板と釘があれば、戸や窓を塞げる',
+    text: '{build} で壁や戸を建てる。板と釘と金槌があれば、戸や窓を塞げる',
     quiet: true,
     when: (g) => count(g.state.hero.bag, 'plank') > 3 && !foeNear(g, 20),
     by: ['build'],

@@ -447,14 +447,26 @@ export class Stage {
     return covers(hero.tall * 0.8) || (!low && covers(hero.tall * 0.25))
   }
   // 隠している物と、その中の家具を抜く。主人公を載せている物は残し、手前だけを切る。
-  private omit(list: readonly Item[], hero: Shot['hero']) {
+  private omit(list: readonly Item[], hero: Shot['hero'], camera: Camera) {
     const bears = (it: Item) => {
       const [x, y] = local(it, hero.x, hero.y),
-        z = (hero.z - it.z) / it.size
-      return partOf(it.part).floors?.some(
-        (f) =>
-          Math.abs(f.z - z) < Math.abs(f.rise ?? 0) / 2 + 0.3 &&
-          Math.hypot(f.x - x, f.y - y) < Math.hypot(f.w, f.d) / 2,
+        z = (hero.z - it.z) / it.size,
+        m = this.atlas.models.get(it.part)
+      // 石段や軒の下にいて、体の下半分が隠れていない時も、家は後ろにある。
+      const within =
+        !!m &&
+        x > m.lo[0] - 0.1 &&
+        x < m.hi[0] + 0.1 &&
+        y > m.lo[1] - 0.1 &&
+        y < m.hi[1] + 0.1 &&
+        (z > 0.15 || !this.hides(it, { ...hero, tall: hero.tall * 0.3 }, camera, 0.05))
+      return (
+        within ||
+        partOf(it.part).floors?.some(
+          (f) =>
+            Math.abs(f.z - z) < Math.abs(f.rise ?? 0) / 2 + 0.3 &&
+            Math.hypot(f.x - x, f.y - y) < Math.hypot(f.w, f.d) / 2,
+        )
       )
     }
     const gone = list.filter((it) => !bears(it))
@@ -511,7 +523,7 @@ export class Stage {
     if (hiders.length) this.hiding = hiders
     this.hole += ((hiders.length ? 1 : 0) - this.hole) * (1 - Math.exp(-dt * 9))
     // 開いた戸のように動く物は、背景とは別に抜く。
-    const leaf = !s.cut && hero.tall > 0 && s.things.some((t) => this.hides(t, hero, camera, 0.05))
+    const leaf = hero.tall > 0 && s.things.some((t) => this.hides(t, hero, camera, 0.05))
     this.crush += (Math.min(1, s.pressed * 0.6) - this.crush) * (1 - Math.exp(-dt * 9))
     this.gap += ((leaf || hiders.length ? 1 : 0) - this.gap) * (1 - Math.exp(-dt * 9))
     // 敵が間合いに入ったら、二人が入る広さまで抜く。
@@ -549,7 +561,7 @@ export class Stage {
           ceil: 0,
         },
         `${hero.z.toFixed(1)}/${front.toFixed(0)}/${this.hiding.map((it) => it.id).join()}`,
-        this.omit(this.hiding, hero),
+        this.omit(this.hiding, hero, camera),
       )
     }
 

@@ -74,9 +74,8 @@ function spot(s: Stage, b: { x: number; y: number; z: number; w: number; d: numb
     }
   return undefined
 }
-// physic は2階の仕切りが階段の途中にあり、寝室へ行けない。直したら外す。
 const buildings = Object.entries(city).filter(
-  ([n, p]) => p.rooms?.length && n !== 'physic' && !n.startsWith('cathedralHall'),
+  ([n, p]) => p.rooms?.length && !n.startsWith('cathedralHall'),
 )
 
 describe('都の建物', () => {

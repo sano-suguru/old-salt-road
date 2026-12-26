@@ -38,6 +38,8 @@ export type FoeDef = {
   sight: number
   hear: number
   smell?: number
+  // 兜を着けた者は、しゃがんで背後に来た者と、かすかな物音に気づかない。
+  helmed?: boolean
   armour?: Partial<Record<Harm, number>>
   // 弱い所と、その時の倍率。
   weak?: Partial<Record<'head' | 'back' | 'legs' | 'open', number>>
@@ -1311,6 +1313,7 @@ export const foes = {
     sight: 24,
     hear: 1.3,
     smell: 14,
+    helmed: true,
     armour: { slash: 0.4, pierce: 0.5, blunt: 0.75 },
     weak: { back: 1.8 },
     blows: [

@@ -220,8 +220,10 @@ export function hurtFoe(g: Game, f: Foe, c: Cut): boolean {
   f.form['pain'] = harm
   // 盾や甲で止められた打ち込みは、血を出さず、のけぞらせもしない。
   const turned = c.how !== 'burn' && f.hp > 0 && harm < c.harm * 0.4
-  if (turned) f.form['turned'] = 1
-  else delete f.form['turned']
+  if (turned) {
+    f.form['turned'] = 1
+    if (c.by === 'hero') g.hint('turned')
+  } else delete f.form['turned']
   if (c.by) f.form['last'] = c.by === 'hero' ? 1 : 2
   if (f.poise >= d.poise) {
     f.poise = 0

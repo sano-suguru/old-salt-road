@@ -208,7 +208,7 @@ export class Hud {
     // 体の不調と武器の傷みは、悪くなった時だけ伝える。
     if (g.tick % 15 === 0) {
       const words = bodyWords(hero)
-      for (const w of words) if (w.bad && !this.body.has(w.text)) this.say(w.text, now)
+      for (const w of words) if (w.bad && !w.told && !this.body.has(w.text)) this.say(w.text, now)
       this.body = new Set(words.map((w) => w.text))
       const arm = hero.right
       const worn = arm?.wear === undefined ? '' : `${arm.id}/${wearWord(arm.id, arm.wear)}`
@@ -246,6 +246,9 @@ export class Hud {
     if (this.hint) {
       // 敵が迫ったら、急がない案内は下げて、後で出し直す。
       if (!calm && this.hint.h.quiet) {
+        // 読めるだけの時間が経っていたら、繰り返さない。
+        const { h, until } = this.hint
+        if (!h.by && until - now < (h.long ?? 7) - 4) g.state.hints.push(h.id)
         this.hint = undefined
         this.hintBox.className = 'hint'
         return

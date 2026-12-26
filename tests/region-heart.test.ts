@@ -5,7 +5,7 @@ import { ring } from '../src/sim/bosses/warden.ts'
 import { hurtFoe } from '../src/sim/strike.ts'
 import { core, mouths, seat, valves } from '../src/world/regions/heart/index.ts'
 import { unreached } from './world-walk.ts'
-import { input, run, village } from './sim-arena.ts'
+import { forked, input, run, village } from './sim-arena.ts'
 
 const land = () => {
   const g = village()
@@ -168,6 +168,18 @@ describe('心臓を守るもの', () => {
     const o = offers(g).find((v) => v.act === 'choose')!
     perform(g, o.act, o.target)
     expect(g.news.some((n) => n.kind === 'panel' && n.panel === 'choose')).toBe(true)
+  })
+  it('二つ目の段階の途中で保存しても、続きが変わらない', () => {
+    const { g, at } = land()
+    at(seat.x, seat.y + 6)
+    run(g, 90)
+    const f = boss(g)
+    f.hp = 600
+    run(g, 6 * rate, {}, () => f.form['phase'] === 2)
+    expect(f.form['phase']).toBe(2)
+    g.state.hero.hp = 100
+    const [again, whole] = forked(g, 10 * rate)
+    expect(again).toEqual(whole)
   })
   it('倒さなくても、裏から心臓に手を当てれば静まる', () => {
     const { g, at } = land()

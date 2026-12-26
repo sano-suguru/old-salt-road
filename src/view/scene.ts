@@ -1,4 +1,4 @@
-import { clamp, dist, wrap } from '../core/math.ts'
+import { clamp, dist } from '../core/math.ts'
 import { Cast, Volumes, type Drawn, type Subject } from '../body/index.ts'
 import { Air } from '../render/air.ts'
 import { cutaway, severed } from '../render/cut.ts'
@@ -17,7 +17,7 @@ import { hourOf, rate, stageOf, type Built, type Foe } from '../sim/state.ts'
 import type { Cue, Hearing } from '../sound/cue.ts'
 import { places } from '../world/chart.ts'
 import { dry } from '../world/land.ts'
-import { landing, namesIn, type Item, type Pos } from '../world/site.ts'
+import { landing, namesIn, type Chamber, type Item, type Pos, type Site } from '../world/site.ts'
 import { Eye, leanOf } from './camera.ts'
 import { Carver } from './carver.ts'
 import { Effects } from './effects.ts'
@@ -29,6 +29,7 @@ import { marks, shadows } from './marks.ts'
 import { airs, evening } from './airs.ts'
 import { between, folkSubject, foeSubject, heroSubject, type Was } from './poses.ts'
 import { ranges } from './ranges.ts'
+import { burrowing, shows } from './shows.ts'
 import { settle, swarmed, veiled } from './swarm.ts'
 import { throb } from './throb.ts'
 
@@ -53,9 +54,6 @@ const hues = {
   sky: [0.62, 0.8, 1.12],
   blood: [1.35, 0.42, 0.1],
 } as const
-// 地面の下を追って来る者。体は見せず、持ち上がる土だけを描く。
-const burrowing = (f: Foe) =>
-  f.kind === 'bowel' && !!f.form['hidden'] && f.dead === undefined && f.mind !== 'idle'
 export class Scene {
   private cold: ReadonlySet<number> = new Set()
   readonly stage: Stage
@@ -77,6 +75,7 @@ export class Scene {
   private swarm = 0
   private flick = new Map<string, number>()
   private gone = 0
+  private inside: Chamber | undefined
   private flags = ''
   // 置いた物の有無を決める旗の名。
   private named = new Set<string>()
@@ -109,6 +108,7 @@ export class Scene {
     this.tick(g)
     this.watch.reset()
     this.swarm = 0
+    this.inside = undefined
     this.eye.jump(g.state.hero)
   }
   private switches(g: Game) {
@@ -218,32 +218,14 @@ export class Scene {
     const now = this.now.get(id) ?? { ...p, aloft: 0 }
     return between(this.was.get(id), now, k)
   }
-  // 見えている敵か。向いた側の約120度だけ姿を出す。
-  private visible(g: Game, f: Foe, p: Was, eye: Pos & { facing: number }, wide: number) {
-    const d = foeOf(f.kind)
-    if (f.hidden) return false
-    const away = Math.hypot(p.x - eye.x, p.y - eye.y)
-    // 足の下の揺れは、向いていない側でも分かる。
-    if (burrowing(f) && away < 9) return true
-    // 急降下は、向いていない側から来る時も見せる。
-    const dives = f.form['swoop'] !== undefined && f.dead === undefined
-    // 違う階にいる者は見せない。
-    const here = g.site.room({ ...eye, z: eye.z + 0.2 }),
-      there = g.site.room({ layer: p.layer, x: p.x, y: p.y, z: p.z + 0.2 })
-    // 天井に張り付いた者は、同じ部屋の床と一緒に見える。
-    const up = p.z + (there ? 0 : p.aloft)
-    if (here && there && here.house === there.house && Math.abs(here.z - there.z) > 1.2)
-      return false
-    if (!here && there && there.z > eye.z + 1.6) return false
-    if (!this.sight.sees({ layer: p.layer, x: p.x, y: p.y, z: up }, d.r)) {
-      // 塔や壁より高い者は、頭が見える。
-      if (!(d.tall > 4 && away < 46 && !here)) return false
+  // 部屋の境の敷居では、前の部屋を見せ続ける。立ち止まった時に、外観と屋内が入れ替わらないようにする。
+  private chamber(site: Site, eye: Pos) {
+    let room = site.room(eye)
+    if (!room && this.inside) {
+      const beside = site.room(eye, 0.45)
+      if (beside?.house === this.inside.house) room = beside
     }
-    const top = f.dead === undefined ? d.tall * 0.85 : 0.3
-    if (away > d.r + 1.1 && this.sight.screened(g.space, { ...p, z: up + top })) return false
-    if (f.dead !== undefined || dives || away < d.r + 1.1 || d.size === 'boss') return true
-    const off = Math.abs(wrap(Math.atan2(p.y - eye.y, p.x - eye.x) - eye.facing))
-    return off < wide / 2 + Math.atan2(d.r, away)
+    return (this.inside = room)
   }
   private eyeOf(g: Game, h: Was): Pos & { facing: number; crouch: boolean } {
     const { task, crouch } = g.state.hero
@@ -290,7 +272,7 @@ export class Scene {
       state.ending === 'stop'
         ? -0.5
         : Math.min(1, heartbeat(seconds) * (0.45 + 0.55 * o.flash) + thump)
-    const room = site.room({ ...eye, z: eye.z + 0.2 }),
+    const room = this.chamber(site, { ...eye, z: eye.z + 0.2 }),
       cut = room && cutaway(room, this.eye.angle, eye.z),
       indoors = !!room,
       under = eye.layer > 0
@@ -377,7 +359,7 @@ export class Scene {
       Math.hypot(f.x - h.x, f.y - h.y) < 1.7
     for (const f of [...g.active].toSorted((a, b) => Number(press(b)) - Number(press(a)))) {
       const p = this.place(f.id, f, k),
-        vis = this.visible(g, f, p, eye, o.wide)
+        vis = shows(g, this.sight, f, p, eye, o.wide)
       this.shown.set(f.id, vis)
       const fade = this.sight.fade(this.idOf(f.id), vis, seconds)
       const d = foeOf(f.kind),

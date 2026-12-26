@@ -160,7 +160,8 @@ void main(){
    n.xy=lean(cell,n.xy);
    ink=wall(kind,abs(n.x)>abs(n.y)?hit.y:hit.x,hit.z-top+3.,push);
    n=normalize(n+vec3(0.,0.,push*.8));
-  }else{
+  }else if(ink==${special.water})n=vec3(0.,0.,1.);
+  else{
    n=normalize(n*.4+vec3(0.,0.,1.));
    // 草や石の側面は、根元ほど暗い。
    if(ink<240)ink-=min(ink%${steps},int((top-hit.z)*(ink/${steps}==${tone.hay}/${steps}||ink/${steps}==${tone.moss}/${steps}||ink/${steps}==${tone.ivy}/${steps}?13.:7.)));

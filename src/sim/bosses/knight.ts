@@ -20,6 +20,12 @@ export function blackKnight(g: Game, f: Foe, d: FoeDef, v: View) {
     halt(f)
     return
   }
+  // 抜かれている間は、力が抜けて振り向けない。
+  if (h.task?.act === 'drain' && h.task.target === f.id) {
+    f.form['sapped'] = g.tick
+    halt(f)
+    return
+  }
   const phase = (f.form['phase'] = f.hp < d.hp * 0.5 ? 2 : 1)
   if (
     (g.tick + f.seed) % (f.mind === 'chase' ? 17 : 24) === 0 &&
@@ -177,7 +183,9 @@ export const drainable = (g: Game, f: Foe) =>
   f.kind === 'blackKnight' &&
   f.dead === undefined &&
   (f.form['drain'] ?? 0) < 1 &&
-  (f.stagger > 0 || (f.mind !== 'chase' && Math.abs(wrap(toward(g.state.hero, f) - f.facing)) < 1))
+  (f.stagger > 0 ||
+    g.tick - (f.form['sapped'] ?? -9) < 3 ||
+    (f.mind !== 'chase' && Math.abs(wrap(toward(g.state.hero, f) - f.facing)) < 1))
 export function drain(g: Game, f: Foe) {
   f.form['drain'] = clamp((f.form['drain'] ?? 0) + 0.34)
   f.hp = Math.max(1, f.hp - 120)

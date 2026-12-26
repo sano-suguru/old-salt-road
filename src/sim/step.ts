@@ -38,7 +38,7 @@ import { shade } from './shade.ts'
 import { watch } from './watch.ts'
 import { dawn, guardMost, omens, waves } from './night.ts'
 import { forebode } from './omen.ts'
-import { danger, follow, offers, perform, tilled } from './offers.ts'
+import { danger, follow, offers, perform, tilled, unrest } from './offers.ts'
 import { fly } from './shots.ts'
 import { arise, spawn } from './foes/spawn.ts'
 import { isNight, rate } from './state.ts'
@@ -278,7 +278,7 @@ function command(g: Game, c: Command, i: Input, paused = false) {
     }
     case 'sleep':
       if (danger(g)) {
-        g.say('近くに何かいる。眠れない')
+        g.say(`${unrest(g)}。まだ眠れない`)
         return
       }
       h.asleep = { until: state.time + clamp(c.hours, 1, 12), bed: 0, place: '' }
@@ -340,7 +340,7 @@ function task(g: Game, i: Input) {
     {
       board: 21,
       chop: 19,
-      pry: 14,
+      pry: h.cls === 'robber' ? 6 : 14,
       drive: 0,
       sow: 5,
       nail: 0,

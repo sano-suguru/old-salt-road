@@ -88,7 +88,7 @@ export function sense(g: Game, f: Foe, d: FoeDef): View {
     // 空から見下ろす者は、輪を描いていても獲物から目を離さない。
     const wide = !chasing ? 1.25 : d.size === 'air' ? 3.2 : 1.9,
       front = Math.abs(wrap(toward(f, h) - f.facing)) < wide
-    const close = away < d.r + 1 && !blended(g) && !h.hidden
+    const close = away < d.r + 1 && !blended(g) && !h.hidden && !(d.helmed && h.crouch && !chasing)
     if ((away < range && front) || close) {
       if (g.space.ray(f.layer, eye, body) > 0.97) view.sees = true
     }
@@ -112,6 +112,7 @@ export function sense(g: Game, f: Foe, d: FoeDef): View {
   if (d.hear)
     for (const n of g.state.noises) {
       if (n.by === f.id || n.layer !== f.layer) continue
+      if (d.helmed && f.mind !== 'chase' && n.loud < 2.4) continue
       const own = n.by !== 'hero' && n.by !== '' && !n.by.startsWith('folk')
       if (own && !rivals[f.kind]) continue
       let far = n.loud * d.hear * (dull ? 0.5 : 1)

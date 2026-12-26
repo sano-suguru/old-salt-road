@@ -8,7 +8,7 @@ import { harmHero } from '../src/sim/hurt.ts'
 import { offers } from '../src/sim/offers.ts'
 import { open } from '../src/sim/stores.ts'
 import { folkIds } from '../src/sim/state.ts'
-import { succeed } from '../src/sim/story.ts'
+import { stock, succeed } from '../src/sim/story.ts'
 import { begin } from '../src/sim/step.ts'
 import { landing, type Pos } from '../src/world/site.ts'
 import { order, run, use, village } from './sim-arena.ts'
@@ -154,7 +154,17 @@ describe('長い暮らし', () => {
     search(g, isFood, 14)
     for (let d = 0; d < 30; d++) {
       // 10日目からは、誰とも取引できない。
-      if (d === 10) for (const id of folkIds) g.state.folk[id].alive = false
+      if (d === 10)
+        for (const id of folkIds) {
+          const f = g.state.folk[id]
+          Object.assign(f, { alive: false, layer: g.state.hero.layer })
+          Object.assign(f, { x: g.state.hero.x + 1, y: g.state.hero.y })
+          const old = JSON.stringify(g.state.hero.bag)
+          for (const v of stock(g, id))
+            order(g, { do: 'trade', who: id, give: [[0, 1]], get: [[v.id, 1]] })
+          expect(JSON.stringify(g.state.hero.bag), id).toBe(old)
+          expect(offers(g).some((o) => o.target === id && !o.why)).toBe(false)
+        }
       if (d === 12) g = aboard(g)
       if (d === 20) {
         // 倒れて、何も持たない主人公に替わる。
@@ -178,6 +188,14 @@ describe('長い暮らし', () => {
           search(g, (id) => !!itemOf(id).weapon, 1),
           '武器',
         ).toBeGreaterThan(0)
+        expect(
+          search(g, (id) => ['hammer', 'spade', 'hatchet', 'knife', 'pickaxe'].includes(id), 1),
+          '工具',
+        ).toBeGreaterThan(0)
+        // 横になれる寝床と、閉められる戸のある家。
+        const home = g.site.room(posts(g, 'bed')[0]!)!.house
+        expect(near(g, posts(g, 'bed')[0]!)).toBe(true)
+        expect(home.doors.some((v) => v.kind === 'door')).toBe(true)
       }
       tend(g)
       cook(g)

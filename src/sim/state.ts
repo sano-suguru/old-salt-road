@@ -7,7 +7,7 @@ import type { Shade } from './shade.ts'
 
 // 保存する世界の状態。配置から作り直せる物は入れない。JSON にそのまま書ける形だけを使う。
 // 生成の結果が変わる変更をした時は edition を上げる。古い保存は読み込まない。
-export const edition = 6
+export const edition = 7
 export const rate = 30
 // 1ゲーム時間にかける tick。
 export const hourTicks = 80 * rate

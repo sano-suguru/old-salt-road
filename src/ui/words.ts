@@ -70,6 +70,13 @@ export const partOfDay = (hour: number) =>
             : hour < 19
               ? '夕方'
               : '夜'
+// 日暮れと夜明けまでの残り。急ぐか、朝を待つかを決める時に使う。
+export const hourWords = (time: number) => {
+  const h = time % 24,
+    night = h >= 19 || h < 5.6,
+    left = Math.max(1, Math.round(night ? (h < 5.6 ? 5.6 - h : 29.6 - h) : 19 - h))
+  return `${Math.floor(time / 24) + 1}日目の${partOfDay(h)}　${night ? '夜が明ける' : '日が落ちる'}まで、あと${left}時間ほど`
+}
 export function stackWords(s: Stack, time: number): string[] {
   const d = itemOf(s.id),
     out: string[] = []
@@ -103,15 +110,18 @@ export function woundWord(w: Hero['wounds'][number]) {
   return { title: `${parts[w.part]}の${what}`, text: [how, rot].filter(Boolean).join('。') }
 }
 // 持ち物の画面で確かめる体の様子。悪い所から並べる。
-export function bodyWords(h: Hero): { text: string; bad: 0 | 1 | 2 }[] {
-  const out: { text: string; bad: 0 | 1 | 2 }[] = []
-  const add = (text: string, bad: 0 | 1 | 2) => out.push({ text, bad })
+// told は、計算側が変わり目を別の言葉で知らせるもの。
+export function bodyWords(h: Hero): { text: string; bad: 0 | 1 | 2; told: boolean }[] {
+  const out: { text: string; bad: 0 | 1 | 2; told: boolean }[] = []
+  let told = false
+  const add = (text: string, bad: 0 | 1 | 2) => out.push({ text, bad, told })
   const v = h.hp / most(h)
   if (h.hp < 25) add('立っているのがやっとだ', 2)
   else if (h.hp < 50) add('体がひどく弱り、力が入らない', 2)
   else if (v < 0.8) add('あちこちが痛む', 1)
   if (bleeding(h) > 0.6) add('血が流れ続けている', 2)
   else if (bleeding(h) > 0) add('血がにじんでいる', 1)
+  told = true
   if (h.drink < 15) add('喉が渇いて、目がかすむ', 2)
   else if (h.drink < 40) add('喉が渇いている', 1)
   if (h.food < 15) add('空腹で、手が震える', 2)
@@ -121,7 +131,9 @@ export function bodyWords(h: Hero): { text: string; bad: 0 | 1 | 2 }[] {
   if (h.wet > 60) add('服がずぶ濡れだ', 1)
   if (h.tired > 85) add('眠らないと倒れそうだ', 2)
   else if (h.tired > 60) add('疲れている', 1)
+  told = false
   if (h.dread > 70) add('いないはずの足音が聞こえる', 2)
+  told = true
   const stage = stageOf(h.vein)
   if (stage)
     add(

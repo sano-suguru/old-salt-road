@@ -307,7 +307,7 @@ function north(s: Site) {
 }
 // 西の城壁の内側。日の当たらない貧しい町。
 function west(s: Site) {
-  const cooper = lot(s, 'cityI', '桶屋の長屋', 911.8, 351, 4)
+  const cooper = lot(s, 'cityI', '桶屋の長屋', 911.8, 351, 4, { look: 'red' })
   dwell(s, 'cooper', cooper, {
     桶職人の土間: [
       ['crate', { called: '桶職人の道具箱', fixed: ['hammer', 'nails*9'] }],
@@ -330,7 +330,7 @@ function west(s: Site) {
     { ...inside(roomOf(cooper, '洗い場')), turn: 1 },
     { mood: 'hidden' },
   )
-  const weaver = lot(s, 'cityJ', '織り子の家', 912, 365, -8)
+  const weaver = lot(s, 'cityJ', '織り子の家', 912, 365, -8, { look: 'teal' })
   dwell(s, 'weaver', weaver, {
     土間: ['hearth', ['table', { middle: true, called: '' }], ['basket', {}]],
     薪置き場: [['crate', {}]],
@@ -362,7 +362,7 @@ function west(s: Site) {
     { ...inside(burnt.rooms[0]!, 0.4, 0), turn: 1 },
     { routine: 'eat' },
   )
-  const tiler = lot(s, 'cityC', '瓦職人の家', 912.4, 379.6, 2, { look: 'plain' })
+  const tiler = lot(s, 'cityC', '瓦職人の家', 912.4, 379.6, 2, { look: 'red' })
   dwell(s, 'tiler', tiler, {
     店: [
       ['tableLong', { middle: true, called: '' }],
@@ -387,7 +387,7 @@ function west(s: Site) {
     居間: [['tableRound', { middle: true, called: '' }], 'stool'],
     徒弟の寝室: ['cot', ['basket', {}]],
   })
-  const miller = lot(s, 'cityE', '粉屋', 928, 389.4, 92)
+  const miller = lot(s, 'cityE', '粉屋', 928, 389.4, 92, { look: 'teal' })
   dwell(s, 'miller', miller, {
     台所: [
       'hearth',

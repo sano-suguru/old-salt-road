@@ -1,7 +1,7 @@
-import { entriesOf } from '../../core/keys.ts'
 import { chance, cloud } from '../../art/grain.ts'
 import { TAU } from '../../core/math.ts'
-import { places, size } from '../chart.ts'
+import { outside, size } from '../chart.ts'
+import { tract } from '../land.ts'
 import { roadside, vacant } from '../lay/outside.ts'
 import type { Region } from '../region.ts'
 import type { Site } from '../site.ts'
@@ -9,20 +9,7 @@ import { scatter } from './scatter.ts'
 
 // 地域の外の野原。林、藪、岩場、草地を、地形とまとまりに沿って埋める。
 const step = 11
-// 地域の内側は、それぞれの設計に任せる。
 const hash = (k: number) => chance(Math.floor(k * 1024), 3, 41)
-const inner = {
-  ferry: 26,
-  village: 50,
-  field: 95,
-  hill: 34,
-  marsh: 92,
-  mine: 78,
-  city: 118,
-  fortress: 84,
-  forest: 105,
-  flower: 46,
-}
 type Stand = {
   tall: readonly string[]
   low: readonly string[]
@@ -48,6 +35,18 @@ const stands = {
     tall: ['pine', 'birch', 'thornTree'],
     low: ['rockBig', 'rockBigB', 'slab', 'scree', 'boneSpur'],
     near: ['rockA', 'rockC', 'fern', 'thistle', 'flowersPale'],
+  },
+  // 枯れ野。木は少なく、立ち枯れと石が目印になる。
+  heath: {
+    tall: ['thornTree', 'oakDead'],
+    low: ['standingStone', 'bramble', 'thornTree', 'rockBigB', 'bushRed'],
+    near: ['tallGrassB', 'thistle', 'tallGrassB', 'rockC'],
+  },
+  // 湿った窪地。
+  hollow: {
+    tall: ['willow', 'birchB', 'willow'],
+    low: ['reeds', 'logHollow', 'rootTangle', 'reeds'],
+    near: ['reeds', 'fern', 'mossMound', 'ferns'],
   },
   meadow: {
     tall: ['oakB', 'appleTree', 'maple'],
@@ -75,19 +74,24 @@ export const wild: Region = {
           steep = Math.abs(land.peek(x + 2, y).h - h) + Math.abs(land.peek(x, y + 2).h - h)
         const near = roadside(x, y)
         if (inside(x, y)) continue
+        const lie = tract(x, y)
         const stand: Stand =
-          steep > 1.7
+          steep > 1.7 || lie.crag > 0.5
             ? stands.rock
-            : x > 1130 && y < 560
-              ? stands.pine
-              : y > 560 && x < 620
-                ? stands.bare
-                : thick < 0.44
-                  ? stands.meadow
-                  : kind > 0.5
-                    ? stands.oak
-                    : stands.pine
-        const wood = thick > 0.47,
+            : lie.hollow > 0.5
+              ? stands.hollow
+              : lie.heath > 0.5
+                ? stands.heath
+                : x > 1130 && y < 560
+                  ? stands.pine
+                  : y > 560 && x < 620
+                    ? stands.bare
+                    : thick < 0.44
+                      ? stands.meadow
+                      : kind > 0.5
+                        ? stands.oak
+                        : stands.pine
+        const wood = thick > 0.47 && lie.heath < 0.5,
           odds = hash(k + 0.77)
         // 道から遠い林は、木だけを置いて軽くする。
         const far = near > 45
@@ -100,12 +104,7 @@ export const wild: Region = {
   },
 }
 function inside(x: number, y: number) {
-  for (const [id, r] of entriesOf(inner)) {
-    const p = places[id],
-      edge = r + (cloud(x * 0.05, y * 0.05, 5) - 0.5) * 16
-    if (Math.hypot(p.x - x, p.y - y) < edge) return true
-  }
-  return false
+  return outside(x, y) < (cloud(x * 0.05, y * 0.05, 5) - 0.5) * 16
 }
 function tree(s: Site, stand: Stand, x: number, y: number, k: number) {
   // 道の手前で視界を塞がないよう、幹を離す。

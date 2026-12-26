@@ -157,7 +157,7 @@ void main(){
   // 地面の下の鼓動に合わせて、血だけが明滅する。
   if(b.a>.3&&b.a<.4)tile.rgb*=mix(.62,1.75,mist.y);
   // 光る物は、陰になっても黒い穴にせず、沈んだ色で残す。
-  float past=max(known(p,1.),.85*eye.w);
+  float past=max(known(p,1.),cave>0?0.:.85);
   outputColor=vec4(tile.rgb*max(max(seen(p,0.),b.a>.1?.8*shines(p):0.),(b.a>.1?.4:.1)*past),1.);
   return;
  }
@@ -175,7 +175,9 @@ void main(){
   float band=floor(h*6.+(dust(w*24.)-.5)*.3)/6.;
   crest=step(.42,roll(w*2.7+t*.15)*.6+roll(w*7.)*.4)*step(.0,h-mix(.75,.71,rough))*step(.012,abs(u)+abs(v))*mix(.4,1.,rough);
   tile.rgb*=.62+band*.95;
-  tile.rgb+=skyColor*(.05+.13*band*band)*vec3(.8,.95,1.1);
+  // 空の青をそのまま映すと、水が人物より鮮やかになる。
+  tile.rgb+=mix(vec3(dot(skyColor,vec3(.35,.5,.15))),skyColor,.45)*(.05+.13*band*band);
+  tile.rgb=mix(vec3(dot(tile.rgb,vec3(.35,.5,.15))),tile.rgb,.7);
   // 岸へ寄せて砕ける波。
   float tide=deep*2.6+t*.16+1.3*roll(w*.7)+.5*roll(w*2.6);
   float reachIn=rough*smoothstep(1.5,.0,deep);
