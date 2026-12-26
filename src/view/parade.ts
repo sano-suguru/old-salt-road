@@ -139,6 +139,7 @@ export class Parade {
         .map((d) => ({ part: d.part, x: d.x, y: d.y, z: d.z, turn: d.turn })),
       bodies: this.bodies,
       figures,
+      pressed: 0,
       sight: this.sight,
       air: this.air,
       beat,

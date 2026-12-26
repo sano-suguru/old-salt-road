@@ -168,7 +168,16 @@ function draw(g: Game, c: HTMLCanvasElement) {
   const mark = (x: number, y: number, text: string, strong = true) => {
     p.fillStyle = 'rgba(60,34,18,.95)'
     if (strong) p.fillRect(x * S - 2, y * S - 2, 5, 5)
-    label(text, x * S, y * S + 12, true)
+    // 楔の印のすぐ下に書く時は、印に触れない所まで下げる。
+    const under = stakes
+      .map((id) => ({ x: stakeAt(id).x * S, y: stakeAt(id).y * S }))
+      .filter((o) => Math.abs(o.x - x * S) < 40 && o.y <= y * S + 12)
+    label(
+      text,
+      x * S,
+      Math.max(y * S + 12, ...under.map((o) => Math.min(o.y + 24, y * S + 24))),
+      true,
+    )
   }
   for (const [id, name] of entriesOf(names))
     if (known(places[id].x, places[id].y)) mark(places[id].x, places[id].y, name)

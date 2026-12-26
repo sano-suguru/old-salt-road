@@ -101,6 +101,7 @@ const frame = (now: number) => {
     })),
     bodies,
     figures: [{ ...hero, tall: 1.75 }],
+    pressed: 0,
     sight,
     air,
     beat: heartbeat(t),

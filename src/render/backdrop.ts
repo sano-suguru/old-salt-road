@@ -474,6 +474,7 @@ export class Backdrop {
   stale = false
   private rested = 0
   private mended = 0
+  private clock = 0
   readonly sun: Chart
   readonly sky: Chart
   private bare: {
@@ -635,6 +636,9 @@ export class Backdrop {
     const cast = want.layer === 0
     // 部品は続けて届くので、描き直しは間を置いてまとめる。
     const settle = clock - this.mended > 0.15
+    // コマの間隔が長い時は、切り替えが遅れないように一度に描く量を増やす。
+    const share = Math.min(6, Math.max(2, Math.round((clock - this.clock) * 90)))
+    this.clock = clock
     if (settle) this.mended = clock
     if (cast) {
       if (this.sun.update(camera, slant, paint, 2, settle)) this.stale = true
@@ -659,7 +663,7 @@ export class Backdrop {
     } else this.making = undefined
     if (this.making) {
       const m = this.making
-      for (let i = 0; i < 2 && m.left.length; i++) this.fill(2, m.view, m.at, m.left.pop()!)
+      for (let i = 0; i < share && m.left.length; i++) this.fill(2, m.view, m.at, m.left.pop()!)
       if (!m.left.length) {
         const old = this.sets[this.now]!
         this.sets[this.now] = this.sets[2]!

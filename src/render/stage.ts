@@ -77,6 +77,8 @@ export type Shot = {
   scuffs?: Scuffs
   bodies: Volumes
   // 影と縁取りを付ける体。先頭が主人公。
+  // 主人公に詰め寄っている敵の数。
+  pressed: number
   figures: readonly { x: number; y: number; z: number; tall: number }[]
   sight: Sight
   air: Air
@@ -144,6 +146,7 @@ export class Stage {
   private last = 0
   private hole = 0
   private gap = 0
+  private crush = 0
   private hiding: readonly Item[] = []
   private bloom = 0
   lost = false
@@ -485,6 +488,7 @@ export class Stage {
     // 開いた戸のように動く物は、背景とは別に抜く。
     const leaf =
       !s.cut && hero.tall > 0 && s.things.some((t) => this.hides(t, { ...s, camera }, 0.05))
+    this.crush += ((s.pressed > 1 ? 1 : 0) - this.crush) * (1 - Math.exp(-dt * 9))
     this.gap += ((leaf || hiders.length ? 1 : 0) - this.gap) * (1 - Math.exp(-dt * 9))
     const hx = Math.round((hero.x * ca - hero.y * sa) * v.k),
       hy = Math.round(
@@ -579,7 +583,9 @@ export class Stage {
     gl.clear(gl.STENCIL_BUFFER_BIT)
     gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE)
     gl.stencilFunc(gl.ALWAYS, 1, 1)
+    gl.uniform1f(figure.at('mine'), 1)
     this.crowd.draw(s.bodies, 0, front)
+    gl.uniform1f(figure.at('mine'), 0)
     gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP)
     gl.stencilFunc(gl.NOTEQUAL, 1, 1)
     this.crowd.draw(s.bodies, front, close)
@@ -605,6 +611,7 @@ export class Stage {
     gl.uniform3f(light.at('dim'), ...s.sky.dim)
     gl.uniform1f(light.at('blood'), s.sky.blood)
     gl.uniform1i(light.at('cave'), v.layer ? 1 : 0)
+    gl.uniform1f(light.at('pressed'), this.crush)
     gl.uniform1f(light.at('fog'), s.sky.fog)
     gl.uniform2f(light.at('clouds'), ...s.sky.clouds)
     gl.uniform3f(light.at('mist'), s.sky.mist, s.beat, s.seconds)

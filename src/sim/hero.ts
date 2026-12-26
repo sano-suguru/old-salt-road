@@ -439,16 +439,36 @@ export function slide(g: Game, h: Hero) {
       return water !== dry && d > 1.45 && d > was
     }
     if (!afloat && deep(h.x, h.y)) {
-      // 桟橋や岸の縁に沿って滑らせる。
-      if (!deep(h.x, old.y)) h.y = old.y
-      else if (!deep(old.x, h.y)) h.x = old.x
-      else {
-        h.x = old.x
-        h.y = old.y
+      const sx = h.x - old.x,
+        sy = h.y - old.y
+      const ok = (p: { x: number; y: number }) =>
+        !deep(p.x, p.y) && space.free(h.layer, p.x, p.y, h.z, heroR - 0.02, tall)
+      const step = Math.hypot(sx, sy) || 1,
+        ex = sx / step,
+        ey = sy / step
+      // 縁に沿って滑らせる。少し横に続きのある角では、そちらへ寄せる。
+      const veer = (a: number, far: number) => {
+        const c = Math.cos(a) * far,
+          q = Math.sin(a) * far
+        return { x: old.x + ex * c - ey * q, y: old.y + ex * q + ey * c }
+      }
+      const slope = [0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.5, -1.5].find(
+        (a) => ok(veer(a, step * Math.cos(a))) && ok(veer(a, 0.2)),
+      )
+      const way = slope
+        ? veer(slope, step * Math.max(0.2, Math.cos(slope)))
+        : [0.12, -0.12, 0.24, -0.24]
+            .filter((e) => ok({ x: old.x - ey * e + ex * 0.08, y: old.y + ex * e + ey * 0.08 }))
+            .map((e) => Math.sign(e) * step * 0.6)
+            .map((e) => ({ x: old.x - ey * e - sx * 0.3, y: old.y + ex * e - sy * 0.3 }))
+            .find(ok)
+      Object.assign(h, way ?? old)
+      if (!way) {
         h.vx *= 0.3
         h.vy *= 0.3
       }
       if (was > 0.4) g.hint('deep')
+      else if (!way) g.hint('brink')
     }
   }
   const water = space.water(h.layer, h.x, h.y),

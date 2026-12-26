@@ -216,6 +216,13 @@ describe('沈んだ村', () => {
   })
 })
 describe('深い水', () => {
+  test('屋根の橋の角へ斜めに進んでも引っかからず、縁に沿って塔の方へ進む', () => {
+    const g = marsh({ x: 762.35, y: 562, z: 7.73 }),
+      { hero } = g.state
+    run(g, 200, () => ((hero.hp = 100), { mx: 0.26, my: -0.97 }))
+    expect(hero.y).toBeLessThan(554)
+    expect(hero.z).toBeGreaterThan(7)
+  })
   test('落ちても溺れきる前に桟橋へ上がれ、息が尽きるまで浮いていると傷つく', () => {
     const g = marsh({ x: 751, y: 583, z: 5.5 })
     Object.assign(g.state.hero, { x: 751, y: 582.6, z: 4 })
