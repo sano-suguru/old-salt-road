@@ -62,7 +62,7 @@ const ways: Readonly<Record<string, readonly Way[]>> = {
       cls: 'robber',
       name: '石を捨てる穴',
       a: ['', 1048.8, 517.8, quarter],
-      b: ['mine-deep', 1045.4, 517.6, quarter],
+      b: ['mine-deep', 1057.4, 511.6, 0],
       puts: [
         ['cellarDoor', 1049.6, 518.8, 0.2],
         ['chainPost', 1050.4, 516.6, 0],

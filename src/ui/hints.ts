@@ -39,6 +39,12 @@ const right = (g: Game) => g.state.hero.right && itemOf(g.state.hero.right.id).w
 export const hints: readonly Hint[] = [
   { id: 'held', text: '掴まれた。{shove} を連打して振りほどく', by: ['shove'], long: 5 },
   {
+    id: 'leech',
+    text: '血吸い虫は血を吸い続ける。{shove} か {dodge} で払い落とす。松明の火も嫌う',
+    by: ['shove', 'dodge'],
+    long: 8,
+  },
+  {
     id: 'bleed',
     text: '血が出ている。{bag} で持ち物を開き、包帯を巻く。包帯は布から作れる',
     by: ['bag'],

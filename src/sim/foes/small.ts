@@ -20,6 +20,7 @@ export function swarm(g: Game, f: Foe, d: FoeDef, v: View) {
   const count = clamp(Math.ceil((f.hp / d.hp) * f.form['count']), 1, 12)
   if (f.form['held']) {
     // 取り付いて血を吸う。火を近づけるか、払い落とすと離れる。
+    f.layer = h.layer
     f.x = h.x
     f.y = h.y
     f.z = h.z

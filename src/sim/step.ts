@@ -411,7 +411,11 @@ function slow(g: Game, hours: number) {
   state.marks = state.marks.filter((m) => state.time - m.t < 40)
   tracks.fade(g, grow)
 }
-const burnHero = (g: Game) => harmHero(g, { harm: 4, how: 'burn', by: 'fire' })
+function burnHero(g: Game) {
+  // 続けて焼かれている間は、知らせを繰り返さない。
+  if (g.tick - g.state.hero.hurt > 60) g.say('足元の火に焼かれている')
+  harmHero(g, { harm: 4, how: 'burn', by: 'fire' })
+}
 function sleep(g: Game) {
   const { state } = g,
     h = state.hero
