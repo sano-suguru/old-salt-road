@@ -75,7 +75,7 @@ export type Held = Stroke & {
   loaded?: boolean
   cocked?: number
 }
-export type Arms = {
+type Arms = {
   s: Subject
   m: Puppet
   item: string | undefined

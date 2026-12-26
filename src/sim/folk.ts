@@ -31,7 +31,7 @@ function spotsOf(g: Game, id: string, place: string) {
   }
   return m.get(`${id}/${place}`) ?? []
 }
-export const firstPlace = {
+const firstPlace = {
   liese: 'home',
   till: 'home',
   jost: 'mine',

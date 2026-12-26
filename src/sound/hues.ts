@@ -2,7 +2,7 @@ import { rng } from '../core/rng.ts'
 
 // 場所ごとの、旋律のない持続音。すべての高さとうねりを長さの約数に揃え、継ぎ目なく繰り返す。
 export const hueRate = 16000
-export const hueSeconds = 20
+const hueSeconds = 20
 
 type Voice = 'bow' | 'reed' | 'horn' | 'choir' | 'glass' | 'iron' | 'sub'
 type Part = {
@@ -256,7 +256,7 @@ const drift: Record<Voice, number> = {
   sub: 1,
 }
 
-export type Loop = [Float32Array<ArrayBuffer>, Float32Array<ArrayBuffer>]
+type Loop = [Float32Array<ArrayBuffer>, Float32Array<ArrayBuffer>]
 export function paint(name: HueName, rate = hueRate, seconds = hueSeconds): Loop {
   const { root, parts } = hues[name] as Hue
   const n = Math.round(rate * seconds)

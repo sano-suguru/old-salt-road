@@ -5,7 +5,7 @@ import { button, el } from '../dom.ts'
 import { classNames, kanji, partOfDay, regionNames } from '../words.ts'
 
 // タイトル、世界を選ぶ、クラスを選ぶ。
-export type TitleActs = {
+type TitleActs = {
   resume?: { brief: Brief; run: () => void }
   worlds: () => void
   settings: () => void
@@ -31,9 +31,9 @@ export function titlePanel(a: TitleActs) {
     ),
   )
 }
-export const briefWords = (b: Brief) =>
+const briefWords = (b: Brief) =>
   `${classNames[b.cls] ?? ''}・${kanji(b.nth)}人目　${b.day}日目の${partOfDay(b.hour)}　${regionNames[b.region] ?? '街道'}　楔 ${b.stakes} / 4`
-export type WorldActs = {
+type WorldActs = {
   start: (slot: number) => void
   open: (slot: number, kind: 'now' | 'mark') => void
   out: (slot: number) => void
@@ -94,7 +94,7 @@ export function worldsPanel(slots: readonly Slot[], a: WorldActs, note = '') {
     }),
   )
 }
-export const classTexts: Record<ClassId, { what: string; good: string; bad: string }> = {
+const classTexts: Record<ClassId, { what: string; good: string; bad: string }> = {
   knight: {
     what: '楔を守る騎士団の、最後の1人。抜かれるのを止められなかった。',
     good: '剣と盾で受け、群れを押し返す',

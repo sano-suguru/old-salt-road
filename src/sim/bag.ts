@@ -61,7 +61,7 @@ export function takeAt(list: Stack[], i: number, n = 1): Stack | undefined {
 }
 export const weigh = (list: readonly (Stack | undefined)[]) =>
   list.reduce((w, s) => (s ? w + itemOf(s.id).weight * s.n : w), 0)
-export const capacity = (h: Hero) => 26 + (h.cls === 'headsman' ? 7 : h.cls === 'robber' ? 4 : 0)
+const capacity = (h: Hero) => 26 + (h.cls === 'headsman' ? 7 : h.cls === 'robber' ? 4 : 0)
 // 荷の重さの割合。0.8 を超えると遅く、1 を超えると走れない。
 export const load = (h: Hero) => {
   const own = weigh([...h.bag, h.right, h.left, h.back]) + weigh(Object.values(h.wear)) * 0.55

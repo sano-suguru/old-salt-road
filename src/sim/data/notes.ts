@@ -1,5 +1,5 @@
 // 書き置き。拾うと、持ち物の画面からいつでも読み返せる。
-export type Note = {
+type Note = {
   title: string
   by: string
   text: readonly string[]

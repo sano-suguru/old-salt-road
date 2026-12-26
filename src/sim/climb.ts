@@ -1,6 +1,6 @@
 import type { Space } from '../world/space.ts'
 
-export type Rungs = { layer: number; x: number; y: number; z1: number; turn: number }
+type Rungs = { layer: number; x: number; y: number; z1: number; turn: number }
 // 梯子を登り切って降り立つ所。正面、左右、後ろの順に、近くから探す。
 // 立てる床がない梯子は、立て掛けてあるだけの物で、登っても行き先がない。
 export function summit(space: Space, c: Rungs) {

@@ -23,7 +23,7 @@ export const between = (a: Was | undefined, b: Was, k: number): Was => {
     aloft: mix(a.aloft, b.aloft, k),
   }
 }
-export const actOf = (a: Doing, k: number): Act => ({
+const actOf = (a: Doing, k: number): Act => ({
   name: a.name,
   t: Math.max(0, a.t - 1 + (a.stay ? 0 : k)) / rate,
   wind: a.beat[0] / rate,

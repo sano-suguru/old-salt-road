@@ -451,7 +451,7 @@ const wares = (
   )
 }
 // 立てた本。厚みは2升ずつで、所々抜けて隣が倒れかかる。
-export const tomes = (x: number, y: number, z: number, half: number, seed: number) => {
+const tomes = (x: number, y: number, z: number, half: number, seed: number) => {
   if (Math.abs(x) > half || z > 0.4 || z < -0.1) return
   const p = cell * 2,
     lean = chance(Math.floor((x + half) / (p * 5)), seed, 2) > 0.7 ? 0.32 : 0,

@@ -23,7 +23,7 @@ const orbit = (d: number, along: number, z: number, seed: number) => {
     0,
   )
 }
-export const orbitR = 11
+const orbitR = 11
 // 円い広間の内壁の1/12。原点は広間の中央の床で、turn を30°ずつ変えて12枚を並べる。
 // 内側の面は半径11 m、高さ6.4 m。上へ行くほど内へ傾く。
 export function socketWall(seed = 1): Part {

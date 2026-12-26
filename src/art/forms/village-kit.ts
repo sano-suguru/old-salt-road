@@ -6,7 +6,7 @@ import { box, course, egg, face, facet, masonry, put, rod, stuff } from '../shap
 import { bars, join, type Bar } from './relics.ts'
 
 export type P = readonly [number, number, number]
-export type Turn = 0 | 1 | 2 | 3
+type Turn = 0 | 1 | 2 | 3
 const cosOf = [1, 0, -1, 0] as const,
   sinOf = [0, 1, 0, -1] as const
 
@@ -92,7 +92,7 @@ export function clad(
   )
 }
 // 片流れの屋根。高い側の縁 (y0, z0) から低い側の縁 (y1, z1) へ下る。
-export type Shed = {
+type Shed = {
   x0: number
   x1: number
   y0: number
@@ -410,7 +410,7 @@ const railings = (h: House): { form: Form; solids: Solid[] } => {
   }
   return { form: bars(list), solids }
 }
-export type Stead = {
+type Stead = {
   // 石の土台の高さ。
   sill?: number
   // 妻の上を寄棟に落とす。棟の高さに対する割合で、0なら落とさない。左端と右端。

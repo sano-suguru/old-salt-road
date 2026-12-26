@@ -46,14 +46,7 @@ export const isLamp = (item?: string) => item === 'torch' || item === 'lantern' 
 export const guardOf = (h: Held) => (h.item === 'buckler' ? buckler(h.broken) : shield(h.broken))
 
 // 引くほど上下の腕木を手前へ撓ませ、弦を腕木の先と指に掛ける。
-export function strung(
-  out: Volumes,
-  m: Frame,
-  dress: Dress,
-  broken = false,
-  fingers?: Vec,
-  draw = 0,
-) {
+function strung(out: Volumes, m: Frame, dress: Dress, broken = false, fingers?: Vec, draw = 0) {
   const ends = [true, false].map((up) => {
     const limb = chain(m, frame(0, 0, 0, 0, (up ? -0.24 : 0.24) * draw))
     out.put(limbs(up, broken), limb, dress)

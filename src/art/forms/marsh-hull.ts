@@ -3,7 +3,7 @@ import { chance, cloud, fract } from '../grain.ts'
 import { put, stuff } from '../shapes.ts'
 
 // 舟の殻。flip は伏せた姿、gone は船腹の破れの多さ。
-export type Hull = {
+type Hull = {
   x: number
   y: number
   z: number

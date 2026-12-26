@@ -617,7 +617,7 @@ export function wellhead(x: number, y: number, z: number) {
   put(rod(x, y, z, [-0.9, 0, 2.2], [0.9, 0, 2.22], 0.05), stuff.timber, x, y, 1)
 }
 // 釣瓶と手桶。底が原点で、高さは0.28 m。
-export function pail(x: number, y: number, z: number, fill = true) {
+function pail(x: number, y: number, z: number, fill = true) {
   const l = Math.hypot(x, y),
     a = Math.atan2(y, x),
     r = 0.135 + z * 0.16

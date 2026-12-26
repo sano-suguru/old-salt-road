@@ -51,7 +51,7 @@ export const cycleOf = (s: Subject) => (speed: number) => {
   return Math.max(0.24, Math.min(speed * beat * 2, 0.95 / duty))
 }
 // 傷と疲れの重さ。背の丸みと足取りに出す。
-export const weariness = (s: Subject) => clamp(Math.max(s.worn ?? 0, ((s.gore ?? 0) - 0.35) * 0.9))
+const weariness = (s: Subject) => clamp(Math.max(s.worn ?? 0, ((s.gore ?? 0) - 0.35) * 0.9))
 
 export function living(s: Subject, m: Puppet): Pose {
   const pose = stand()
@@ -138,7 +138,7 @@ export function vigour(s: Subject, m: Puppet, guarding: boolean) {
   m.heat = approach(m.heat, busy ? 1 : 0, busy ? 1.4 : 0.3, m.dt)
   m.air += m.dt / mix(mix(3.5, 2.5, m.ward), 1.1, exertion(s, m))
 }
-export const exertion = (s: Subject, m: Puppet) => Math.max(m.heat * 0.75, s.breath ?? 0)
+const exertion = (s: Subject, m: Puppet) => Math.max(m.heat * 0.75, s.breath ?? 0)
 // 吸う、吐く、少し止まる、の順に進む呼吸。0が吐き切り、1が吸い切り。
 export function breathe(air: number) {
   const u = air - Math.floor(air)

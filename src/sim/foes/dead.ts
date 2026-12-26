@@ -75,7 +75,7 @@ export function search(g: Game, f: Foe, d: FoeDef, speed: number) {
     f.aware = 0.1
   }
 }
-export function daily(g: Game, f: Foe, d: FoeDef) {
+function daily(g: Game, f: Foe, d: FoeDef) {
   // 決まった道のりを、仕事の姿勢のまま回る。
   if (f.rounds) {
     const p = f.rounds[0]!,

@@ -13,7 +13,7 @@ import { wheel } from '../world/regions/village/mill.ts'
 import type { Pos } from '../world/site.ts'
 
 // 戸、荷車、落とした物、作物、焼き付けずに毎コマ置く部品を並べる。
-export type Sees = (p: Pos) => boolean
+type Sees = (p: Pos) => boolean
 const far = 21
 export function objects(g: Game, out: Thing[], sees: Sees, k: number) {
   const { state, site, space } = g,

@@ -106,7 +106,7 @@ const fires = (g: Game) => {
 }
 // 灯りを手にする。持っていれば消してしまう。
 // 刃に神の血を塗る。深く斬れるが、塗った刃は光り、匂いが死者を呼ぶ。
-export const coated = 14
+const coated = 14
 export const coatable = (s: Stack | undefined) => {
   const w = s && itemOf(s.id).weapon
   return !!w && !w.shot

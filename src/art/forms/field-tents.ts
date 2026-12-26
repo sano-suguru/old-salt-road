@@ -49,7 +49,7 @@ type Tent = {
   skirt: number
 }
 // 壁を立てた天幕。支柱の間で布がたわみ、裾は地面に引かれて広がる。
-export const pavilion = (o: Tent): Form => {
+const pavilion = (o: Tent): Form => {
   const { hx, hy, wall, ridge, crest, seed } = o
   const run = hx - crest
   return (x, y, z) => {
@@ -137,7 +137,7 @@ export const pavilion = (o: Tent): Form => {
   }
 }
 // 張り綱と杭。
-export const guys = (list: readonly (readonly [P, P])[]): Form =>
+const guys = (list: readonly (readonly [P, P])[]): Form =>
   join(
     cords(
       list.map(([a, b], i): Cord => ({

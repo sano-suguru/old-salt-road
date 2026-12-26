@@ -55,7 +55,7 @@ export type Husk = {
 }
 const sprint = 1.7
 // 気づいてから走り出すまでの秒数。
-export const rousing = 1.1
+const rousing = 1.1
 export const worn = (own: Dress, s: Subject): Dress => ({
   ...own,
   fade: s.fade ?? 1,

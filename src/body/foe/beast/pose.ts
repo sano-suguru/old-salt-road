@@ -57,7 +57,7 @@ export const mixed = (a: Stance, b: Stance, t: number): Stance =>
 export const posed = (a: Stance, more: Partial<Stance>, t = 1): Stance =>
   mixed(a, { ...a, ...more }, t)
 // 今の値に足す。
-export type Nudge = { [K in keyof Stance]?: Stance[K] extends Vec ? Vec : number }
+type Nudge = { [K in keyof Stance]?: Stance[K] extends Vec ? Vec : number }
 export function nudge(p: Stance, by: Nudge, t = 1): Stance {
   const out = { ...p }
   for (const k of ['at', 'turn', 'waist', 'neck', 'crest', 'head', 'tail'] as const) {

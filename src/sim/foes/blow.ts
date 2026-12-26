@@ -255,8 +255,7 @@ export function strikeHero(g: Game, f: Foe, d: FoeDef, b: Blow) {
     g.hint('leech')
   }
 }
-export const strengthOf = (f: Foe) =>
-  (f.lost.includes('armR') ? 0.7 : 1) * (0.9 + trait(f.seed, 9) * 0.2)
+const strengthOf = (f: Foe) => (f.lost.includes('armR') ? 0.7 : 1) * (0.9 + trait(f.seed, 9) * 0.2)
 // 掴んで噛み続ける。
 function hold(g: Game, f: Foe, d: FoeDef): boolean {
   const a = f.act!,

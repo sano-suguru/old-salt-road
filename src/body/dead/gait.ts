@@ -271,7 +271,7 @@ const mimicking: Manner = (p, m, { breath, jerk }) => {
   p.neck = [mix(-1.05, -0.2, hunt) + jerk * 0.9, 0.12, turn]
   p.hands = both([0.04 - 0.3 * c, -0.23, 0.68], [0.04 + 0.3 * c, 0.23, 0.68])
 }
-export const manners = {
+const manners = {
   lamed,
   toppling,
   arched,
@@ -384,7 +384,7 @@ const bounding: Dash = (p, m, a, b) => {
   )
   p.elbows = mirror(-0.5, 1, 0.5)
 }
-export const dashes = [diving, galloping, careening, bounding] as const
+const dashes = [diving, galloping, careening, bounding] as const
 // 走り。頭は相手に据えたまま、体だけが速さに付いていけずに崩れる。
 export function bolt(style: number, m: Drive): Pose {
   const { seed, phase, cycle } = m

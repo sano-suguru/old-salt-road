@@ -90,7 +90,7 @@ export function poles(list: readonly Pole[], seed = 1): Shape {
   )
 }
 // 仕口に巻いた縄。u は巻く棒の向き。
-export type Wrap = { p: P; u?: P; r: number; h?: number }
+type Wrap = { p: P; u?: P; r: number; h?: number }
 export function wraps(list: readonly Wrap[]): Shape {
   const all = list.map((q) => {
     const u = q.u ?? [0, 0, 1],
@@ -116,7 +116,7 @@ export function wraps(list: readonly Wrap[]): Shape {
   )
 }
 // 縄。たわみ sag の弧で二点を結ぶ。
-export type Rope = { a: P; b: P; r?: number; sag?: number; stuff?: number }
+type Rope = { a: P; b: P; r?: number; sag?: number; stuff?: number }
 export function ropes(list: readonly Rope[]): Shape {
   const all = list.map((q) => {
     const v: P = [q.b[0] - q.a[0], q.b[1] - q.a[1], q.b[2] - q.a[2]]
@@ -210,7 +210,7 @@ export const floorOf = (o: Deck, more: Partial<NonNullable<Bit['floors']>[number
   ...more,
 })
 // 縦板の壁。上端は不揃い。a から b へ並べる。
-export type Boards = {
+type Boards = {
   a: readonly [number, number]
   b: readonly [number, number]
   z0: number
@@ -276,7 +276,7 @@ export const wallOf = (o: Boards, z0 = o.z0) => {
 }
 
 // 板の階段。(x, y) が下り口の中央で、turn の向きへ登る。床の式も一緒に返す。
-export type Steps = {
+type Steps = {
   x: number
   y: number
   turn: number
@@ -370,7 +370,7 @@ export function steps(o: Steps): Bit {
 }
 
 // 片流れの屋根。y0 の側が高く、x の向きに端が出る。
-export type Pent = {
+type Pent = {
   x0: number
   x1: number
   // 高い側と低い側の位置と高さ。
@@ -501,7 +501,7 @@ export function pent(o: Pent): Shape {
   }
 }
 // 網。平らな面を二点間に垂らし、下ほど寄せる。
-export type Net = { a: P; b: P; drop: number; sag?: number; seed?: number; mesh?: number }
+type Net = { a: P; b: P; drop: number; sag?: number; seed?: number; mesh?: number }
 export function net(o: Net): Shape {
   const dx = o.b[0] - o.a[0],
     dy = o.b[1] - o.a[1],

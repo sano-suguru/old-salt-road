@@ -12,4 +12,3 @@ export function icon(id: string, cls = '') {
   e.style.setProperty('--iy', String(Math.floor(n / iconsWide)))
   return e
 }
-export const iconRows = Math.ceil(order.size / iconsWide)

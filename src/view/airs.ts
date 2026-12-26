@@ -4,7 +4,7 @@ import { hourOf, type NightKind, type State } from '../sim/state.ts'
 
 // 地域ごとの空気。影の色、霧の色、漂う物。
 type Cast = NonNullable<Climate['cast']>
-export type AirOf = {
+type AirOf = {
   cast: Cast
   under: Cast
   falling: 'leaf' | 'petal' | 'ash' | 'spore' | ''

@@ -50,7 +50,7 @@ export function restPanel(
   root.append(guardView(g, send, redraw))
   return root
 }
-export function guardView(g: Game, send: Send, redraw: () => void) {
+function guardView(g: Game, send: Send, redraw: () => void) {
   const { state } = g
   const home = folkIds.filter(
     (id) => state.folk[id].alive && state.folk[id].place === 'home' && state.folk[id].met,

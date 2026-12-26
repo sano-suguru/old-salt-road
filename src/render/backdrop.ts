@@ -9,8 +9,8 @@ import { mapMetres, mapScale, mapSide, span } from './shaders/common.ts'
 
 // 動かない物の画像と、日影と天井の図。歩いた分だけずらし、新しく見えた帯だけを描く。
 export const margin = 80
-export const sheetW = W + margin * 2
-export const sheetH = H + margin * 2
+const sheetW = W + margin * 2
+const sheetH = H + margin * 2
 export type Plane = readonly [number, number, number]
 export type Cut = {
   mode: 1 | 2
@@ -42,7 +42,7 @@ type Set = {
   frame: WebGLFramebuffer
   shading: WebGLFramebuffer
 }
-export type Programs = {
+type Programs = {
   brick: Program
   brickShadow: Program
   ground: Program
@@ -55,7 +55,7 @@ export type Programs = {
 const meets = (a: Rect, b: Rect) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0
 
 // 日影（傾いた光）か天井（真上）の一枚。
-export class Chart {
+class Chart {
   private kit: Kit
   private maps: { t: WebGLTexture; f: WebGLFramebuffer }[]
   private now = 0

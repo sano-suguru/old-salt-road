@@ -345,7 +345,7 @@ export const amber = (field: Field, seed: number, cut: Field): Layer => {
 }
 
 // 腰から下の布。前と後ろに分け、脚の振れた分だけ開く。内側に芯を入れ、脇から脚が見えないようにする。
-export type Skirt = {
+type Skirt = {
   key: string
   long: number
   flare: number

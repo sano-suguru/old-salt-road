@@ -8,7 +8,7 @@ import { play, stage, type Motion, type Stance, type Stroke } from './stroke.ts'
 // 剣を納める、抜く、振る動き。刃の左右の角度は、当たる間の始まりと終わりで表と合わせる。
 const hilt: Vec = [0.09, -0.2, 0.985]
 export const ready: Stance = { hand: [0.2, 0.3, 0.93], blade: [0.66, 0.1, -0.62] }
-export const guarded: Stance = { hand: [0.02, 0.34, 1.24], blade: [0.42, -0.22, 0.85] }
+const guarded: Stance = { hand: [0.02, 0.34, 1.24], blade: [0.42, -0.22, 0.85] }
 const a = (47 * Math.PI) / 180
 const reach = (az: number, z: number) =>
   [0.46 * Math.cos(az), 0.46 * Math.sin(az) + 0.06, z] as const
@@ -311,7 +311,7 @@ const pierce: Motion = {
 }
 
 // 鞘に納めた姿から、抜いて待つ姿まで。drawn は抜いた度合い。
-export function drawing(free: Vec, to: Stance, drawn: number): Stance {
+function drawing(free: Vec, to: Stance, drawn: number): Stance {
   if (drawn >= 1) return to
   const hand: Row[] = [
     [0, ...free],

@@ -12,7 +12,7 @@ export const bump = 1 / 96
 // 岩壁の種類。0は地面。
 export const walls = { none: 0, rock: 1, block: 2, flesh: 3, bone: 4, timber: 5, dirt: 6 } as const
 export type Wall = keyof typeof walls
-export type Turf = {
+type Turf = {
   // 1升4バイト: 色、向き、起伏、材と色違い（下位3ビットが岩壁の種類、上位5ビットが色違い）
   data: Uint8Array
   // いちばん高い起伏（m）

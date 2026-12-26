@@ -4,8 +4,8 @@ import { deckHeight, inBox, type Box, type Deck, type Door, type Pos, type Site 
 import { soils, ways, type Soil } from './soil.ts'
 
 // 当たり判定、床、見通し、経路。配置に、戸や荷車など今の状態を重ねて答える。
-export type Moving = { boxes: Box[]; decks?: Deck[] }
-export type Vault = {
+type Moving = { boxes: Box[]; decks?: Deck[] }
+type Vault = {
   id: string
   layer: number
   a: { x: number; y: number; z: number }
@@ -18,7 +18,6 @@ export const climbStep = 0.52
 // 足を上げずに越えられる高さ。人より大きな体は、低い家具も跨ぐ。
 const stride = (b: Box, r: number) => (r > 0.5 ? climbStep : (b.step ?? climbStep))
 const reach = 0.5
-export type Hit = { d: number; x: number; y: number; z: number; box?: Box; ground?: boolean }
 
 export class Space {
   readonly site: Site

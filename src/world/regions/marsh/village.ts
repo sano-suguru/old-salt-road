@@ -13,7 +13,7 @@ export const inside = (r: At, dx = 0, dy = 0, turn = 0) => ({
   turn,
 })
 // 桟橋を東西 (turn=0) か南北 (turn=quarter) へ n 枚つなぐ。x と y は始まりの端の中央。
-export function piers(s: Site, x: number, y: number, n: number, turn = 0) {
+function piers(s: Site, x: number, y: number, n: number, turn = 0) {
   for (let i = 0; i < n; i++) {
     const u = 1.5 + i * 3
     s.put('pier', x + Math.cos(turn) * u, y + Math.sin(turn) * u, {

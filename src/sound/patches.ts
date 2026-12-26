@@ -271,7 +271,7 @@ const own = {
       [bubbles(r, { n: 12, lo: 700, hi: 1900, s: 0.8, long: 0.025, rise: 2.2 }), 0.3],
     ),
 } satisfies Record<string, Make>
-export type PatchName = keyof typeof own
+type PatchName = keyof typeof own
 export type Grain = ClipName | PatchName
 
 const foot = (f: number, tone: number, s = 0.26): Make => {

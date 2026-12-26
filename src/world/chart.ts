@@ -151,7 +151,7 @@ export const coast = pts(
   310,
   180,
 )
-export type Ridge = { path: Spot[]; r0: number; r1: number; tall: number }
+type Ridge = { path: Spot[]; r0: number; r1: number; tall: number }
 // 長い丘。ゲーム内では、横たわる体だと説明しない。
 export const ridges: Ridge[] = [
   {
@@ -200,7 +200,7 @@ export const places = {
   flower: { x: 1149, y: 826 },
 } as const satisfies Record<string, Spot>
 export type Place = keyof typeof places
-export type Road = { id: string; from: Place; to: Place; path: Spot[]; wide: number }
+type Road = { id: string; from: Place; to: Place; path: Spot[]; wide: number }
 export const roads: Road[] = [
   {
     id: 'ferry-village',

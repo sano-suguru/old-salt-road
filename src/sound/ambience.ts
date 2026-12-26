@@ -16,7 +16,7 @@ export const gust = (t: number) =>
   0.11 * Math.sin(t * 0.53 + 0.4)
 
 // 約七十秒ごとに、風も持続音もほとんど止まる時間を挟む。0で無音、1で通常。
-export function presence(t: number) {
+function presence(t: number) {
   const turn = (t % 97) / 97
   return smooth(0.02, 0.14, turn) * (1 - smooth(0.6, 0.76, turn))
 }
@@ -81,7 +81,7 @@ export function scene(h: Hearing, t: number): Scene {
   return mix
 }
 
-export type Tones = { name: HueName; gain: number }[]
+type Tones = { name: HueName; gain: number }[]
 // 地域の持続音と、追跡と楔の場面の持続音。
 export function tones(h: Hearing, t: number, stake: number): Tones {
   if (title(h.region)) return [{ name: hueOf(h.region), gain: h.paused ? 0.25 : 0.85 }]

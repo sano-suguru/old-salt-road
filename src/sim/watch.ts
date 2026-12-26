@@ -6,7 +6,7 @@ import { folkIds, hourOf, isNight, nightOf, rate, type Folk, type FolkId } from 
 
 // 村の見張り。ひと晩を起きて過ごす人を出すには、残る家の世話をする人も要る。
 export const watchFrom = 3
-export const watchThrough = 4
+const watchThrough = 4
 const able: readonly FolkId[] = ['jost', 'berta', 'mathis']
 export const living = (g: Game) =>
   folkIds.filter((id) => {

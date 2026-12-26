@@ -38,7 +38,7 @@ export type Flight = {
   wide?: number
   ladder?: boolean
 }
-export type Skin = 'stone' | 'plaster' | 'plank' | 'log' | 'bone'
+type Skin = 'stone' | 'plaster' | 'plank' | 'log' | 'bone'
 export type Cover = 'slate' | 'thatch' | 'shingle' | 'turf'
 export type House = {
   // 棟は x の向き。long と deep は半分の長さ（m）。

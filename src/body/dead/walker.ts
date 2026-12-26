@@ -13,7 +13,7 @@ import type { Garb } from './garb.ts'
 
 // 歩く死者と走る死者。体つき、仕事、色、歩き方を個体の番号で決める。
 // 場所に合わせたいときは form.trade（仕事の番号）と form.way（歩き方の番号）で指定する。
-export const callings: readonly Trade[] = [
+const callings: readonly Trade[] = [
   'townsman',
   'washer',
   'cook',
@@ -59,7 +59,7 @@ export function casting(s: Subject): { trade: Trade; frame: Frame; variant: numb
   const frame = choose(garb.frames, s.seed, 21)
   return { trade, frame, variant: Math.floor(trait(s.seed, 23) * garb.hues.length) }
 }
-export function wayOf(s: Subject, frame: Frame, own: readonly Way[] = []): Way {
+function wayOf(s: Subject, frame: Frame, own: readonly Way[] = []): Way {
   const forced = s.form?.['way']
   if (forced !== undefined) return everyWay[forced % everyWay.length]!
   // 物を引きずって四つん這いにはならない。

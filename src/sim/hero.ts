@@ -16,8 +16,8 @@ import { print } from './tracks.ts'
 // 主人公の動き。歩き、しゃがみ、走り、梯子、落下、攻撃、組み付かれた時の振りほどき。
 const dt = 1 / rate
 const paces = { crouch: 1.15, walk: 2.35, run: 4.75 }
-export const heroR = 0.27
-export const deedTicks = {
+const heroR = 0.27
+const deedTicks = {
   shove: [5, 3, 8],
   dodge: [2, 8, 7],
   throw: [9, 2, 9],
@@ -146,7 +146,7 @@ export function moveHero(g: Game, i: Input) {
   }
   h.gore = Math.max(0, h.gore - (deep > 0.5 ? 0.01 : 0.00001))
 }
-export const breathMost = (h: Hero) =>
+const breathMost = (h: Hero) =>
   100 - (h.tired > 70 ? (h.tired - 70) * 1.2 : 0) - (h.warm < 30 ? 12 : 0)
 function attack(g: Game, h: Hero, i: Input) {
   const w = armOf(h)

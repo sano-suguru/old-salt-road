@@ -109,7 +109,7 @@ const hit = (r: () => number, f: number, s: number) =>
     0.22,
   )
 
-export type Pulse = { thump: Wave; iron: Wave; ground: Wave }
+type Pulse = { thump: Wave; iron: Wave; ground: Wave }
 export function pulse(stakes: number): Pulse {
   const b = beats[clamp(Math.round(stakes), 0, 4)]!
   const r = dust(stakes * 31 + 7, 'heart')
@@ -186,7 +186,7 @@ export function pulse(stakes: number): Pulse {
     ground: level(ground, 0.22),
   }
 }
-export type Mix = {
+type Mix = {
   thump: number
   iron: number
   ground: number

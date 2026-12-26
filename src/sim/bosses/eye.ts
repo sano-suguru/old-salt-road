@@ -238,7 +238,7 @@ export function strain(g: Game) {
   f.form['yaw'] = turnTo(yaw, want, 1.7 / rate)
 }
 // 溜めの間は光が細く絞られ、最後の一息だけ向きが止まる。
-export const glareHalf = 0.24
+const glareHalf = 0.24
 during['glare'] = (g, f) => {
   const a = f.act!,
     h = g.state.hero

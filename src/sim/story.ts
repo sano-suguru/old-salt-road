@@ -29,7 +29,6 @@ import {
 
 // 楔、住民の会話と交易、結末。
 export const stakeOrder = ['field', 'marsh', 'mine', 'fortress'] as const
-export type StakeId = (typeof stakeOrder)[number]
 export const strokes = 5
 // 一打ごとの衝撃が届く遠さ。
 export const jolt = 7

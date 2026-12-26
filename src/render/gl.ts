@@ -5,7 +5,7 @@ export type Program = {
   p: WebGLProgram
   at: (name: string) => WebGLUniformLocation | null
 }
-export const units = [
+const units = [
   'swatch',
   'turf',
   'base',
@@ -30,7 +30,7 @@ export const units = [
   'previous',
   'aura',
 ] as const
-export type Unit = (typeof units)[number]
+type Unit = (typeof units)[number]
 export const unit = tableOf(units, (_, i) => i)
 
 export class Kit {

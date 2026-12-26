@@ -53,7 +53,7 @@ export type Wound = {
   // 膿み具合（0〜1）。
   rot: number
 }
-export type Task = {
+type Task = {
   act: string
   target: string
   name: string
@@ -214,7 +214,7 @@ export type DoorState = {
   // 開け閉めの途中の割合。
   swing?: number
 }
-export type Blaze = Pos & { id: number; r: number; until: number }
+type Blaze = Pos & { id: number; r: number; until: number }
 export type Mark = Pos & {
   kind: 'blood' | 'foe' | 'ember'
   r: number
@@ -280,10 +280,10 @@ export type Plot = {
   grown: number
   water: number
 }
-export type Snare = Pos & { id: number; caught?: string; since: number }
+type Snare = Pos & { id: number; caught?: string; since: number }
 export type NightKind = 'quiet' | 'few' | 'horde'
 export type Weather = 'clear' | 'cloud' | 'rain' | 'fog' | 'storm'
-export type Noise = Pos & { loud: number; by: string }
+type Noise = Pos & { loud: number; by: string }
 export type State = {
   edition: number
   seed: number

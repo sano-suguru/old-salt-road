@@ -3,7 +3,7 @@ import { curved } from '../land.ts'
 import type { Lay, Pos, Site } from '../site.ts'
 
 // 道の途中の一点を基準にした置き場。a は道に沿った向き、b は進む向きの右への距離。
-export type Verge = {
+type Verge = {
   put(name: string, a: number, b: number, turn?: number, lay?: Lay): void
   at(a: number, b: number): Pos
   turn: number

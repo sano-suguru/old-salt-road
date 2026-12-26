@@ -374,7 +374,7 @@ export function launch(
   })
 }
 // 狙った先の相手と高さを求める。
-export function sightline(g: Game, h: Hero, aim: number, height: number, far: number) {
+function sightline(g: Game, h: Hero, aim: number, height: number, far: number) {
   let pick: Foe | undefined,
     best = 0.09
   for (const f of g.active) {

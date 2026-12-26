@@ -18,7 +18,7 @@ export const strike = ahead(-4.7, -4.7)
 export const gate = { x: 1192.4, y: 207 } as const
 // 城壁の角。
 export const ring = { west: 1155.2, east: 1223.3, north: 148.9, south: 207 } as const
-export const moat = p(
+const moat = p(
   [1134, 209],
   [1146, 213.6],
   [1160, 214.6],

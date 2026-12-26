@@ -6,7 +6,7 @@ import { foeOf } from './data/foes.ts'
 import type { Game } from './game.ts'
 import { bleeding, broken, harmHero } from './hurt.ts'
 import { daylight, lightAt } from './lamps.ts'
-import { hourOf, hourTicks, isNight, stageOf, type Hero, type Stack } from './state.ts'
+import { hourOf, isNight, stageOf, type Hero, type Stack } from './state.ts'
 
 // 体の具合。水、食べ物、体温、疲れ、傷、神の血の影響を、時間に応じて進める。
 // 眠っている間も同じ式を使い、進む時間だけを変える。
@@ -360,5 +360,4 @@ export const refuse = (g: Game, why: string) => {
   return false
 }
 export const sleepHours = (h: Hero) => clamp(Math.ceil(h.tired / 11), 1, 10)
-export const perTick = 1 / hourTicks
 export { foeOf, give, has }

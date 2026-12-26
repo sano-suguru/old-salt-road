@@ -12,7 +12,7 @@ import { rate, type Foe } from '../state.ts'
 // 敵の足。経路をたどり、戸を破り、窓と梯子を越える。
 const dt = 1 / rate
 // 泳ぐ者は、追う時だけ水面へ浮かび上がる。
-export const buoy = (f: Foe, d: FoeDef) =>
+const buoy = (f: Foe, d: FoeDef) =>
   d.float !== undefined && f.dead === undefined && (d.size === 'boss' || f.mind === 'chase')
     ? d.float
     : undefined
@@ -62,7 +62,7 @@ export function lurch(g: Game, f: Foe, speed: number) {
   const halt = Math.sin(t * 0.37 + trait(f.seed, 7) * 6) > 0.955 ? 0 : 1
   return speed * (0.4 + 1.55 * s) * (0.82 + trait(f.seed, 8) * 0.4) * pulse(g, f) * halt
 }
-export type Go = { speed: number; run?: boolean; face?: number; direct?: boolean; stop?: number }
+type Go = { speed: number; run?: boolean; face?: number; direct?: boolean; stop?: number }
 // 主人公に手を出せるのは近い二人まで。後から着いた者は、空きが出るまで周りを囲んで待つ。
 const ring = 1.65
 function waiting(g: Game, f: Foe, d: FoeDef) {

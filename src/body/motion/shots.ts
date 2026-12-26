@@ -42,7 +42,7 @@ const cant: Rows = [
   [reloadAt, 0, 0.12],
 ]
 // 狙う高さに合わせて、両腕を肩の高さを中心に回す。
-export const pitched = ([x, y, z]: Vec, pitch: number, about = 1.36): Vec => {
+const pitched = ([x, y, z]: Vec, pitch: number, about = 1.36): Vec => {
   const c = Math.cos(pitch),
     q = Math.sin(pitch)
   return [x * c - (z - about) * q, y, about + x * q + (z - about) * c]

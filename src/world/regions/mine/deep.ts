@@ -3,7 +3,7 @@ import { grove, mallet, things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
 
 const quarter = Math.PI / 2
-export const sump = { dry: -18.2, full: -14.9 } as const
+const sump = { dry: -18.2, full: -14.9 } as const
 // 竪坑の下。壁も床も肉に変わり、いちばん奥で楔が天井を貫いている。
 export const deep: CavePlan = {
   id: 'mine-deep',

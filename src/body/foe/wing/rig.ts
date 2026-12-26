@@ -191,7 +191,7 @@ export function laid(b: Built, w: Wing, s: Subject, side: number, size: number):
   }
 }
 // 膜の面。骨は y に沿い、膜は後ろ（-x）へ張る。縁は指の間で深くえぐれる。
-export type Web = {
+type Web = {
   long: number
   next: number
   gap: number
@@ -304,7 +304,7 @@ export function armWeb(
   )
 }
 // 羽を並べた面。n 枚の羽が後ろへ伸び、先が一枚ずつ分かれる。
-export type Quills = {
+type Quills = {
   // 骨の長さと太さ。
   long: number
   bone: number

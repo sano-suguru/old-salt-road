@@ -9,7 +9,7 @@ export const daylight = (hour: number) => {
   return ease(clamp(Math.min(h - 5, 20 - h) / 2))
 }
 // 低い日差しは街路を斜めに横切り、夜は月明かりが屋根の縁だけに残る。
-export function sunward(hour: number): [number, number] {
+function sunward(hour: number): [number, number] {
   const day = daylight(hour) > 0.02,
     drift = Math.floor((((hour % 24) + 24) % 24) * 5) / 5,
     turn = day ? 1.98 + (drift - 14) * 0.035 : 2.75

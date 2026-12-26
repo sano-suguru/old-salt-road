@@ -16,7 +16,7 @@ import { dull, pit, tint } from '../../dead/rot.ts'
 import { framed, mitt, shaft, type Kit } from './body.ts'
 
 // 騎士の全身鎧。ボスの二人で骨組みを共有し、兜、肩、色、傷で別人にする。
-export type Harness = {
+type Harness = {
   key: string
   unit: number
   steel: (seed: number) => Ink

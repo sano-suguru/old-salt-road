@@ -8,7 +8,7 @@ import { burden, stackWords } from '../words.ts'
 import type { Send } from './bag.ts'
 
 // 箱、棚、遺体、荷台。左右の一覧の間で品物を移す。
-export function storeName(g: Game, id: string) {
+function storeName(g: Game, id: string) {
   if (id.startsWith('body/')) return '遺体'
   if (id.startsWith('v/')) return id.includes('boat') || g.state.hero.boat ? '舟の荷' : '荷台'
   if (id.startsWith('built/')) return '箱'

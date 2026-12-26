@@ -2,7 +2,7 @@ import type { CueName } from './cue.ts'
 import { use, vary, type Layer } from './layer.ts'
 
 type Step = readonly Layer[]
-export type Creature = {
+type Creature = {
   // ふだんの声と、襲う時の声。決めていない声はここから作る。
   calm: readonly Layer[]
   fierce: readonly Layer[]

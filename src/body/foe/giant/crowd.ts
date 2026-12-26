@@ -21,7 +21,7 @@ const blue: Ramp = [0x10141f, 0x3c5366, 0x7f98a2]
 const brown: Ramp = [0x171219, 0x55463f, 0x9a836a]
 const red: Ramp = [0x170a12, 0x5a2526, 0x9c5040]
 const green: Ramp = [0x0d1518, 0x40544a, 0x82946e]
-export const garments = [linen, blue, brown, linen, red, green] as const
+const garments = [linen, blue, brown, linen, red, green] as const
 const skinInk =
   (seed: number, wet: Ramp = ramps.drowned): Ink =>
   (x, y, z) =>

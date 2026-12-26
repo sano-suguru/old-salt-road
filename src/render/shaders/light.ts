@@ -1,4 +1,3 @@
-import { H, W } from '../screen.ts'
 import {
   bodyLimit,
   lampLimit,
@@ -389,4 +388,3 @@ void main(){
 }
 `
 export { mapScale }
-export const frameSize = [W, H] as const

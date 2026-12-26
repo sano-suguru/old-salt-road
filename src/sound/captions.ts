@@ -110,7 +110,7 @@ export const sounds: Record<CueName, string> = {
 
 type Said = Partial<Record<CueName, string>>
 // 聞き分けられる違いだけを、言葉でも分ける。
-export const voiced: Record<string, Said> = {
+const voiced: Record<string, Said> = {
   walker: { step: '引きずる足音', growl: '喉の奥の唸り声', breath: 'かすれた息' },
   runner: {
     step: '乱れた駆け足',

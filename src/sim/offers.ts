@@ -72,7 +72,7 @@ export type Deed = {
 }
 const isDeed = (v: Post['data']): v is Deed => typeof v?.['verb'] === 'string'
 const deedOf = (p: Post) => (isDeed(p.data) ? p.data : undefined)
-export const reachMost = 1.55
+const reachMost = 1.55
 const hand = (id: string) => itemOf(id).name
 export function offers(g: Game): Offer[] {
   const { state } = g,
@@ -413,7 +413,7 @@ function bodyOffers(g: Game, f: Foe, out: Offer[]) {
   for (const [act, text, why, time] of ways)
     out.push({ act, target: f.id, text, p: f, time, rank: -0.7, ...(why ? { why } : {}) })
 }
-export const fireReady = (g: Game) => {
+const fireReady = (g: Game) => {
   const h = g.state.hero
   return (
     (h.left?.id === 'torch' && h.left.loaded !== false) ||
@@ -619,7 +619,7 @@ export function blocked(g: Game, d: Deed): string | undefined {
     return `${lack.map(([id, n]) => (n > 1 ? `${hand(id)}${n}つ` : hand(id))).join('と')}が足りない`
   return undefined
 }
-export const litNear = (g: Game, p: Pos) => {
+const litNear = (g: Game, p: Pos) => {
   for (const i of g.glowsNear(p, 1.6)) {
     const l = g.site.glows[i]!
     if (
