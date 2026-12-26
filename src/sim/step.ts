@@ -211,7 +211,7 @@ function command(g: Game, c: Command, i: Input, paused = false) {
       unequip(g, c.slot)
       return
     case 'swap':
-      swap(g)
+      if (!wait(g, c, paused)) swap(g)
       return
     case 'coat':
       coat(g, c.index)

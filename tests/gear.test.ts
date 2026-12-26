@@ -294,4 +294,18 @@ describe('灯り', () => {
     expect(g.state.hero.left?.loaded).toBe(false)
     expect(census(g)['torch']).toBe(1)
   })
+  it('武器を振っている間に持ち替えを押しても、振り終えた後に持ち替わる', () => {
+    const g = arena({ time: 36 }),
+      { hero } = g.state
+    calm(g)
+    hero.back = { id: 'knife', n: 1, wear: 1 }
+    const was = hero.right!.id
+    run(g, 2, { attack: true })
+    expect(hero.act).toBeDefined()
+    order(g, { do: 'swap' })
+    expect(hero.right!.id).toBe(was)
+    run(g, 50)
+    expect(hero.right!.id).toBe('knife')
+    expect(hero.back?.id).toBe(was)
+  })
 })

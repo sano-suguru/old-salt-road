@@ -100,6 +100,7 @@ export function swap(g: Game) {
     delete h.left
   }
   g.sound('unsheathe', h, 3, { by: 'hero', stuff: h.right?.id ?? '' })
+  g.say(h.right ? `${itemOf(h.right.id).name}に持ち替えた` : `${itemOf(h.back!.id).name}を背負った`)
 }
 const fires = (g: Game) => {
   const h = g.state.hero

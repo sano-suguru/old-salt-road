@@ -208,9 +208,6 @@ describe('長い暮らし', () => {
           g.state.hero.bag.some((v) => itemOf(v.id).food),
           '食べ物',
         ).toBe(true)
-      process.stderr.write(
-        `D${d} hp${g.state.hero.hp.toFixed(0)} f${g.state.hero.food.toFixed(0)} d${g.state.hero.drink.toFixed(0)} w${g.state.hero.warm.toFixed(0)} t${(g.state.time % 24).toFixed(1)} ${JSON.stringify(g.state.hero.wounds)}\n`,
-      )
       expect(g.state.hero.hp, `${d}日目の体力`).toBeGreaterThan(30)
       // 夜は家で眠り、朝まで通す。起きるたびに畑を見て、水を飲み、食べる。
       const until = from + (d + 1) * day
