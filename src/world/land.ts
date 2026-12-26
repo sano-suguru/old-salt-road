@@ -1,6 +1,6 @@
 import { cloud, grain } from '../art/grain.ts'
 import { clamp, mix, smooth, type Spot } from '../core/math.ts'
-import { coast, ridges, roads, size, tracks, veins } from './chart.ts'
+import { coast, outside, ridges, roads, size, tracks, veins } from './chart.ts'
 import { kinds, soil, type Soil } from './soil.ts'
 
 // 地形。高さ、材の重み、水面を、位置だけから決める。升ごとに一度計算して使い回す。
@@ -311,6 +311,26 @@ const spines = ridges.map((r) => ({
   tall: r.tall,
   t: trail(curved(r.path, 10), Math.max(r.r0, r.r1) + 26),
 }))
+// 野の大きなまとまり。高さ、地面、草木を同じ区分から決める。0から1で、地域の内側では0。
+const lie = { heath: 0, crag: 0, hollow: 0, edge: 0 }
+export function tract(x: number, y: number) {
+  const open = smooth(4, 22, outside(x, y))
+  lie.heath = lie.crag = lie.hollow = lie.edge = 0
+  if (open <= 0) return lie
+  // 斜めに読み、位置をずらして、区切りが格子に沿わないようにする。
+  const p = x + (cloud(x * 0.02, y * 0.02, 64) - 0.5) * 70,
+    q = y + (cloud(x * 0.02, y * 0.02, 65) - 0.5) * 70,
+    u = (p * 0.8 + q * 0.6) * 0.0125,
+    v = (q * 0.8 - p * 0.6) * 0.0125,
+    a = cloud(u, v, 61),
+    b = cloud(u, v, 62)
+  lie.crag = open * smooth(0.545, 0.6, b)
+  lie.edge = open * smooth(0.625, 0.67, b)
+  const rest = open - lie.crag
+  lie.heath = rest * smooth(0.54, 0.575, a)
+  lie.hollow = rest * (1 - smooth(0.4, 0.45, a))
+  return lie
+}
 const inside = (b: Box, x: number, y: number) => x >= b[0] && y >= b[1] && x <= b[2] && y <= b[3]
 // 海の底から丘まで。道と地域の手を加える前の高さ。
 function wild(x: number, y: number) {
@@ -323,6 +343,10 @@ function wild(x: number, y: number) {
     h +=
       ((cloud(x * 0.021, y * 0.021, 1) - 0.5) * 5 + (cloud(x * 0.09, y * 0.09, 3) - 0.5) * 1.1) *
       smooth(6, 40, off)
+  if (off > 12) {
+    const t = tract(x, y)
+    h += smooth(12, 30, off) * (t.crag * 2 + t.edge * 1.8 - t.hollow * 1.2)
+  }
   for (const s of spines) {
     if (!inside(s.t.box, x, y)) continue
     const q = beside(s.t, x, y),
@@ -429,11 +453,23 @@ export class Land {
     w[soil.grass] = 0.25 + lush * 0.75
     w[soil.wild] = clamp((lush - 0.56) * 4) * 0.9
     w[soil.leaves] = clamp((cloud(x * 0.07, y * 0.07, 33) - 0.6) * 5) * 0.7
+    const t = tract(x, y)
+    if (t.heath > 0) {
+      w[soil.heath] = t.heath * (0.7 + 0.6 * lush)
+      w[soil.wild]! *= 1 - t.heath
+    }
+    if (t.hollow > 0) {
+      const wet = cloud(x * 0.06, y * 0.06, 71)
+      w[soil.reeds] = t.hollow * clamp((wet - 0.44) * 7) * 1.3
+      w[soil.mud] = t.hollow * clamp((0.52 - wet) * 6)
+    }
+    if (t.crag > 0) w[soil.rock] = t.crag * clamp((cloud(x * 0.09, y * 0.09, 72) - 0.48) * 6) * 0.9
     if (h < 1.1) {
       const f = 1 - smooth(0.3, 1.1, h)
       w[soil.sand]! += 2 * f
       w[soil.grass]! *= 1 - f
       w[soil.wild]! *= 1 - f
+      w[soil.heath]! *= 1 - f
     }
     // 急な斜面は岩肌が出る。
     w[soil.rock]! += clamp((slope - 0.42) * 4) * 1.6
@@ -447,8 +483,7 @@ export class Land {
       const d = beside(r.t, x, y).d + (cloud(x * 0.4, y * 0.4, 6) - 0.5) * 1.4,
         f = 1 - smooth(r.wide / 2 - 0.5, r.wide / 2 + 0.9, d)
       w[soil.earth]! += 1.3 * f
-      w[soil.wild]! *= 1 - f
-      w[soil.gore]! *= 1 - f
+      for (const k of [soil.wild, soil.gore, soil.heath, soil.reeds, soil.rock]) w[k]! *= 1 - f
       // 車輪の跡に水が残る。
       w[soil.mud]! += f * clamp((cloud(x * 0.13, y * 0.13, 44) - 0.52) * 6)
     }

@@ -70,7 +70,7 @@ function blade(
   y: number,
   thick: number,
   tall: number,
-  hue: 0 | 1 | 2,
+  hue: 0 | 1 | 2 | 3,
 ) {
   const clump = cloud(x * 0.9, y * 0.9, 12) * 0.7 + cloud(x * 3.1, y * 3.1, 17) * 0.45
   // 株の中心ほど高く密に生え、縁は低くまばらになる。
@@ -103,7 +103,12 @@ function blade(
       clamp(clump + thick * 0.5, 0.2, 1)
   const dry = hue === 1 || (hue === 0 && grain(x * 0.8, y * 0.8, 31) + (tuft - 0.5) * 0.3 > 0.66)
   const lit = 0.24 + 0.42 * clamp(h / Math.max(0.1, tall)) + (chance(i, j, 77) - 0.5) * 0.14
-  set(dry ? tone.hay : hue === 2 ? tone.ivy : tone.moss, lit * (dry ? 0.82 : 1), out.z + h, true)
+  set(
+    dry ? tone.hay : hue === 2 ? tone.ivy : hue === 3 ? tone.russet : tone.moss,
+    lit * (dry ? 0.82 : hue === 3 ? 0.62 : 1),
+    out.z + h,
+    true,
+  )
   return true
 }
 const leaf = (x: number, y: number, thick: number) => {
@@ -300,6 +305,15 @@ function dress(kind: number, i: number, j: number, x: number, y: number, second:
       set(tone.moss, 0.18 + fine * 0.28, swell + (fine - 0.5) * 0.06)
       blade(i, j, x, y, 0.55, 0.42, 0)
       return
+    case soil.heath: {
+      // 枯れた草の原。株の間に黒い土がのぞき、赤く枯れた低い草がまとまって混じる。
+      const red = cloud(x * 0.32 + 7, y * 0.32, 36) + (fine - 0.5) * 0.2,
+        thick = cloud(x * 0.16, y * 0.16, 37)
+      set(thick > 0.42 ? tone.earth : tone.moss, 0.2 + fine * 0.26, swell + (fine - 0.5) * 0.08)
+      if (red > 0.62) blade(i, j, x, y, 0.62, 0.14, 3)
+      else blade(i, j, x, y, 0.12 + 0.75 * thick, 0.12 + 0.6 * thick * thick, 1)
+      return
+    }
     case soil.gore: {
       // 地面の溝を流れる神の血。
       const wave = cloud(x * 0.4, y * 0.4, 3)

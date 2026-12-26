@@ -1,3 +1,4 @@
+import { keysOf } from '../core/keys.ts'
 import type { Spot } from '../core/math.ts'
 
 // 島の輪郭、大地の盛り上がり、道、施設の位置。docs/reference/world/map.png から写した。
@@ -200,6 +201,26 @@ export const places = {
   flower: { x: 1149, y: 826 },
 } as const satisfies Record<string, Spot>
 export type Place = keyof typeof places
+// 地域の設計が受け持つ半径。その外の野は、地形とまとまりから埋める。
+const inner: Record<Place, number> = {
+  ferry: 26,
+  village: 50,
+  field: 95,
+  hill: 34,
+  marsh: 92,
+  mine: 78,
+  city: 118,
+  fortress: 84,
+  forest: 105,
+  flower: 46,
+}
+// いちばん近い地域の縁までの距離。地域の内側は負。
+export function outside(x: number, y: number) {
+  let least = 1e9
+  for (const id of keysOf(places))
+    least = Math.min(least, Math.hypot(places[id].x - x, places[id].y - y) - inner[id])
+  return least
+}
 type Road = { id: string; from: Place; to: Place; path: Spot[]; wide: number }
 export const roads: Road[] = [
   {

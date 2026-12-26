@@ -18,6 +18,7 @@ export const soils = [
   'reeds',
   'wild',
   'gore',
+  'heath',
 ] as const
 export type Soil = (typeof soils)[number]
 export const soil = tableOf(soils, (_, i) => i)
@@ -42,5 +43,6 @@ export const ways: Record<
   tile: { going: 1.05, noise: 1.3, cover: 0, mark: 0.05, keep: 0, stuff: 'stone' },
   reeds: { going: 0.7, noise: 1.2, cover: 0.85, mark: 0.2, keep: 0, stuff: 'grass' },
   wild: { going: 0.82, noise: 1, cover: 0.7, mark: 0.2, keep: 0, stuff: 'grass' },
+  heath: { going: 0.92, noise: 1.05, cover: 0.45, mark: 0.15, keep: 0, stuff: 'grass' },
   gore: { going: 0.95, noise: 1, cover: 0, mark: 0.6, keep: 0.6, stuff: 'mud' },
 }
