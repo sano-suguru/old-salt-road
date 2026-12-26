@@ -12,7 +12,14 @@ import {
   drownedF,
   houseSunken,
 } from '../forms/marsh-sunken.ts'
-import { boardwalk, pier, pierBroken, pierCorner, pierStair } from '../forms/marsh-water.ts'
+import {
+  boardwalk,
+  pier,
+  pierBroken,
+  pierCorner,
+  pierLamp,
+  pierStair,
+} from '../forms/marsh-water.ts'
 import { stiltA, stiltB, stiltC, stiltD } from '../forms/marsh.ts'
 
 export const marsh: Parts = {
@@ -34,6 +41,7 @@ export const marsh: Parts = {
   pierCorner: pierCorner(),
   pierBroken: pierBroken(),
   pierStair: pierStair(),
+  pierLamp,
   boardwalk: boardwalk(),
   dyke: dyke(),
   dykeStep: dykeStep(),
