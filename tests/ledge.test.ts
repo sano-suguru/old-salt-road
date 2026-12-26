@@ -57,6 +57,34 @@ describe('渡し場の桟橋', () => {
     expect(hero.y).toBeGreaterThan(319.4)
   })
 })
+describe('桟橋の縁', () => {
+  it.each([
+    ['渡し場', 93, 104, 316, 321],
+    ['沼', 737, 757, 578, 584],
+  ])('%sの桟橋を斜めに歩き続けても、水へ踏み外さない', (_, x0, x1, y0, y1) => {
+    const g = village(),
+      { hero } = g.state,
+      wet: string[] = []
+    let tried = 0
+    for (let x = x0; x <= x1; x += 1.5)
+      for (let y = y0; y <= y1; y += 1.5) {
+        const deck = g.space.stand(0, x, y, 5.6),
+          water = g.space.water(0, x, y)
+        const over = deck > water + 0.1 && water - g.space.ground(0, x, y) > 0.4
+        if (!over || !g.space.free(0, x, y, deck, 0.3)) continue
+        for (let a = 0; a < 8; a++) {
+          tried++
+          Object.assign(hero, { layer: 0, x, y, z: deck, vx: 0, vy: 0, vz: 0, hp: 100 })
+          g.active = []
+          run(g, 50, go((a * Math.PI) / 4 + 0.2))
+          const at2 = g.space.water(0, hero.x, hero.y)
+          if (hero.z < deck - 0.45 && at2 > hero.z + 0.4) wet.push(`${x},${y} ${a}`)
+        }
+      }
+    expect(tried).toBeGreaterThan(20)
+    expect(wet).toEqual([])
+  })
+})
 describe('階段', () => {
   it('途中から横へ歩いても、踏み外さない', () => {
     const g = village(),

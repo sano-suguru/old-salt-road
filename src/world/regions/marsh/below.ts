@@ -34,7 +34,7 @@ export const culvert: CavePlan = {
     {
       path: [
         { x: 752.6, y: 543 },
-        { x: 752, y: 538 },
+        { x: 752, y: 536.4 },
       ],
       wide: 1.5,
       z0: 2.05,

@@ -301,6 +301,22 @@ input[type='range']:focus-visible {
   height: 100%;
   background: var(--ember);
 }
+.guise {
+  position: absolute;
+  left: 50%;
+  bottom: 7vh;
+  width: max-content;
+  padding: calc(1 * var(--px)) calc(6 * var(--px));
+  color: #b9c7b4;
+  background: #0b0a0c9c;
+  transform: translateX(-50%);
+}
+.guise:empty {
+  display: none;
+}
+.guise.bad {
+  color: var(--bad);
+}
 .says {
   position: absolute;
   left: 0;

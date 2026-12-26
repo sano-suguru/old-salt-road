@@ -152,9 +152,11 @@ export class Play {
         ...(o.data === undefined ? {} : { data: o.data }),
       })
   }
-  // ホイールで行動を選ぶ。選べる物が一つ以下なら false。
+  private chose = -9
+  // ホイールで行動を選ぶ。行動が出ている間と選んだ直後は、画面の拡大に使わせない。
   choose(by: number) {
-    if (this.list.length < 2) return false
+    if (this.list.length) this.chose = this.seconds
+    if (this.list.length < 2) return this.seconds - this.chose < 1.5
     this.pick = (this.pick + by + this.list.length) % this.list.length
     this.pinned = keyOf(this.list[this.pick]!)
     return true

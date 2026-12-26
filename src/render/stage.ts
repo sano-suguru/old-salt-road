@@ -7,6 +7,7 @@ import { Air, airStride } from './air.ts'
 import { Atlas } from './atlas.ts'
 import { Backdrop, bareSide, margin, Paint, type Cut, type View } from './backdrop.ts'
 import { Crowd } from './crowd.ts'
+import { depart, tighten } from './cut.ts'
 import { Kit, supported, unit } from './gl.ts'
 import { Ground } from './ground.ts'
 import { Quarry } from './quarry.ts'
@@ -394,12 +395,16 @@ export class Stage {
   }
   // 主人公か、間合いに入った敵を隠している物。目へ向かう線が、手前の物の塊を通るかで調べる。
   private hiders(s: Shot) {
-    if (s.cut || !s.hero.tall) return []
+    if (!s.hero.tall) return []
+    const { cut } = s,
+      who = s.rival ? [s.hero, s.rival] : [s.hero]
+    // 部屋の中では、切った壁と天井より内側にある物だけを調べる。
+    const reach = who.map((h) =>
+      cut ? depart(cut.cut, { ...h, z: h.z + h.tall / 2 }, s.camera.angle) : 60,
+    )
     return [...this.paint.items()].filter(
       (it) =>
-        this.paint.alive(it) &&
-        (this.hides(it, s.hero, s.camera, 0.4) ||
-          (!!s.rival && this.hides(it, s.rival, s.camera, 0.4))),
+        this.paint.alive(it) && who.some((h, i) => this.hides(it, h, s.camera, 0.4, reach[i])),
     )
   }
   // 堀の底や坂の下で、手前の地面が体の半分より上を隠しているか。
@@ -414,7 +419,7 @@ export class Stage {
     return false
   }
   // near は、その者のどれだけ手前から調べるか。
-  private hides(it: Thing, hero: Shot['hero'], camera: Camera, near: number) {
+  private hides(it: Thing, hero: Shot['hero'], camera: Camera, near: number, far = 60) {
     const size = it.size ?? 1,
       m = this.atlas.models.get(it.part)
     // 腰より低い物には隠れない。水の中にいる時は、桟橋の床にも隠れる。
@@ -431,7 +436,7 @@ export class Stage {
     const d = [cosB * (sa * c + ca * q), cosB * (ca * c - sa * q), sinB]
     const pierced = (rise: number, lo: ArrayLike<number>, hi: ArrayLike<number>, i: number) => {
       let t0 = near,
-        t1 = 60
+        t1 = far
       const o = [x, y, z + rise]
       for (let k = 0; k < 3 && t0 < t1; k++) {
         const a = lo[i + k]! * size,
@@ -559,10 +564,17 @@ export class Stage {
       const deep = hero.x * sa + hero.y * ca,
         front = rival ? Math.max(deep, rival.x * sa + rival.y * ca) : deep
       const plane = [-sa, -ca, -(front + 0.12)] as const
+      // 部屋の中では、切る面を主人公のすぐ手前まで寄せる。床と奥の壁は残る。
+      const inner = s.cut && {
+        ...s.cut.cut,
+        nearA: tighten(s.cut.cut.nearA, hero, rival),
+        nearB: tighten(s.cut.cut.nearB, hero, rival),
+        low: hero.z + 0.55,
+      }
       backdrop.uncover(
         hx,
         hy,
-        {
+        inner ?? {
           mode: 2,
           nearA: plane,
           nearB: plane,
@@ -573,8 +585,8 @@ export class Stage {
           low: hero.z + 0.7,
           ceil: hero.z + 0.1,
         },
-        `${hero.z.toFixed(1)}/${front.toFixed(0)}/${this.hiding.map((it) => it.id).join()}`,
-        this.omit(this.hiding, hero, camera),
+        `${hero.z.toFixed(1)}/${inner ? `${inner.nearA[2]}/${inner.nearB[2]}` : front.toFixed(0)}/${this.hiding.map((it) => it.id).join()}`,
+        inner ? () => false : this.omit(this.hiding, hero, camera),
       )
     }
 
