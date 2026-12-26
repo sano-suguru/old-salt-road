@@ -56,13 +56,16 @@ test('材料から包帯を作り、地図を開いて閉じる。キーボー�
   await page.keyboard.press('KeyT')
   await expect(screen(page, 'make')).toBeVisible()
   await expect(screen(page, 'make').getByRole('heading', { name: '包帯' })).toBeVisible()
-  // 選んだ物の「作る」まで、矢印で移る。
-  const go = screen(page, 'make').getByRole('button', { name: '作る', exact: true })
-  let n = 0
-  await expect(async () => {
-    await page.keyboard.press(n++ % 2 ? 'ArrowDown' : 'ArrowRight')
-    await expect(go).toBeFocused({ timeout: 100 })
-  }).toPass({ timeout: 5000 })
+  // 項目を移ると、説明も変わる。
+  await page.keyboard.press('ArrowDown')
+  await expect(screen(page, 'make').getByRole('heading', { name: '包帯' })).toHaveCount(0)
+  await page.keyboard.press('ArrowUp')
+  await expect(screen(page, 'make').getByRole('heading', { name: '包帯' })).toBeVisible()
+  // 選んだ物をもう一度押すと、「作る」へ移る。
+  await page.keyboard.press('Enter')
+  await expect(
+    screen(page, 'make').getByRole('button', { name: '作る', exact: true }),
+  ).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(screen(page, 'make')).toHaveCount(0)
   await expect.poll(async () => (await hero(page)).bag, { timeout: 20000 }).toEqual(['bandage*1'])

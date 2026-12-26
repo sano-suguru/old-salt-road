@@ -113,7 +113,7 @@ export function prowl(g: Game, f: Foe, d: FoeDef) {
     let best: Pos | undefined,
       score = 0
     for (const l of g.lamps) {
-      if (l.layer !== f.layer || l.kind === 'window') continue
+      if (l.layer !== f.layer || l.kind === 'window' || l.kind === 'sky') continue
       const s = dist(f, l)
       if (s > 26 || s < 2) continue
       const v = ((l.power * l.reach) / (s + 4)) * (0.5 + r())

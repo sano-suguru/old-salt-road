@@ -373,3 +373,28 @@ describe('攻撃の前触れ', () => {
     expect(log.cues.some((c) => c.name === 'crack' && c.t < g.tick - 8)).toBe(true)
   })
 })
+
+const latched = () => {
+  const g = arena(),
+    f = put(g, 'leech', 1.2, 0, hunting(g))
+  const { said } = run(g, 200, {}, () => !!f.form['held'])
+  return { g, f, said }
+}
+describe('血吸い虫', () => {
+  it('噛むと体に取り付き、歩いてもついて来て血を吸い続ける', () => {
+    const { g, f, said } = latched()
+    expect(said).toContain('血吸い虫が取り付いた')
+    g.state.hero.hp = 100
+    run(g, 150, go(0))
+    expect(f.x).toBeCloseTo(g.state.hero.x, 0)
+    expect(g.state.hero.hp).toBeLessThan(97)
+  })
+  it.each(['shove', 'dodge'])('%s で払い落とせる', (name) => {
+    const { g, f } = latched()
+    run(g, 6, (t) => ({ [name]: t === 0, mx: name === 'dodge' ? 1 : 0 }))
+    expect(f.form['held']).toBe(0)
+    g.state.hero.hp = 100
+    run(g, 45)
+    expect(g.state.hero.hp).toBe(100)
+  })
+})

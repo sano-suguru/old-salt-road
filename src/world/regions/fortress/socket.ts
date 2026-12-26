@@ -1,4 +1,4 @@
-import { things } from '../../lay/outside.ts'
+import { mallet, things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
 import { quarter, seat, socket, spike, strike } from './land.ts'
 
@@ -87,6 +87,7 @@ export function hall(s: Site) {
     fixed: ['tonic', 'bandage*2', 'rope'],
     reach: 1.8,
   })
+  mallet(s, 'fortress', strike.x - 0.9, strike.y + 0.8)
   s.post('stake', 'stake', '楔', s.at(strike.x, strike.y), {
     data: { id: 'fortress' },
     reach: 2.4,

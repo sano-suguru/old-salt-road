@@ -105,10 +105,10 @@ export const cellar: CavePlan = {
 export function below(s: Site) {
   s.under('village-cellar', () => {
     things(s, [
-      ['shelf', 411.2, 224.3, 0.12],
+      ['shelf', 409.2, 226.7, 0.12 - quarter],
       ['barrel', 413.4, 227.4, 0],
       ['barrel', 412.5, 227.8, 0],
-      ['sacks', 409.8, 227.5, 0.3],
+      ['sacks', 410.6, 227.8, 0.3],
       ['ladder', 410, 224.3, 0.12],
       // 酒蔵。樽の陰に、寝泊まりした跡がある。
       ['barrel', 423.6, 215.8, 0],
@@ -172,7 +172,7 @@ export function below(s: Site) {
       'yard',
       '地下への段',
       { ...s.at(415.6, 224.2), turn: quarter },
-      { ...under(413, 225.2), turn: Math.PI },
+      { ...under(412, 226.3), turn: quarter },
     )
     const chapel = s.houses.find((h) => h.item.part === 'chapelVillage')!.rooms[1]!
     s.pass(

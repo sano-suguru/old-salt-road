@@ -367,7 +367,7 @@ export function scatter(s: Site, inside: (x: number, y: number) => boolean) {
         x = (i + 0.18 + 0.64 * hash(k)) * step,
         y = (j + 0.18 + 0.64 * hash(k + 0.37)) * step
       // 詰め過ぎると、どれも目に留まらない。
-      if (cloud(x * 0.013, y * 0.013, 61) + 0.5 * hash(k + 0.71) < 0.74) continue
+      if (cloud(x * 0.013, y * 0.013, 61) + 0.5 * hash(k + 0.71) < 0.58) continue
       const h = land.peek(x, y).h
       if (h < 0.9 || inside(x, y)) continue
       const list = scenesAt(x, y).filter(

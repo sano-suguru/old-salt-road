@@ -4,7 +4,7 @@ import { hot, tint, warm } from '../core/ink.ts'
 import { advance, type Puppet } from '../core/puppet.ts'
 import { add, along, at, blend, chain, frame, pointing, type Frame, type Vec } from '../core/rig.ts'
 import { ball, join, limb, mottle, type Ink } from '../core/sculpt.ts'
-import type { Volumes } from '../core/volume.ts'
+import { ember, type Volumes } from '../core/volume.ts'
 import type { Drawn } from '../motion/human.ts'
 import type { Subject } from '../subject.ts'
 import { swing, worn } from './beast/pose.ts'
@@ -17,14 +17,17 @@ const link = 0.1
 const short = link * 1.25,
   long = link * 2.95
 const step = long - short
+// 皮を透けて出る、琥珀色の弱い光。
+const clear = ember(0xc08a3c)
 const amber =
   (seed: number, full: number): Ink =>
   (x, y, z) => {
     const v = mottle(x, y, z, 22, seed)
-    // 背の筋は暗く、脇は光が抜けて明るい。
-    if (Math.abs(y) < 0.011 && z > 0) return tint(0x4a2510, 1, 7)
+    // 赤い肉の床でも見分けられるよう、背の黒い筋と、光が抜ける淡い脇の差を大きくする。
+    if (Math.abs(y) < 0.012 && z > 0) return tint(0x1c0f0c, 1, 7)
     if (v > 0.8 - full) return v > 0.9 - full * 0.6 ? hot : warm
-    return tint(z < 0.004 ? 0xd9963e : 0x9c5a1e, 0.85 + v * 0.5, 7)
+    if (v > 0.54 - full * 0.5) return clear
+    return tint(z < 0.004 ? 0xf2d79a : 0xd8a24c, 0.85 + v * 0.4, 7)
   }
 const box = [
   [-0.05, -0.07, -0.05],

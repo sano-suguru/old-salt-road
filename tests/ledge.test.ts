@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { hourOf } from '../src/sim/state.ts'
 import { succeed } from '../src/sim/story.ts'
+import { swingMost } from '../src/sim/doors.ts'
 import { offers } from '../src/sim/offers.ts'
 import { partOf } from '../src/world/site.ts'
 import { at, run, use, village } from './sim-arena.ts'
@@ -28,6 +29,18 @@ describe('高い所の縁', () => {
     run(g, 90, { my: -1, mx: 0.1, run: true })
     expect(hero.z).toBeLessThan(z - 3)
     expect(hero.hp).toBeLessThan(100)
+  })
+})
+describe('渡し場の桟橋', () => {
+  it('歩いても縁から落ちず、岸の浅瀬から床の下へは潜れない', () => {
+    const g = village(),
+      { hero } = g.state
+    Object.assign(hero, { layer: 0, x: 100, y: 318.2, z: 0.85 })
+    run(g, 60, { my: 1 })
+    expect(hero.z).toBeCloseTo(0.85, 1)
+    Object.assign(hero, { x: 100.5, y: 321, z: g.space.ground(0, 100.5, 321) })
+    run(g, 60, { my: -1 })
+    expect(hero.y).toBeGreaterThan(319.4)
   })
 })
 describe('階段', () => {
@@ -96,5 +109,37 @@ describe('渡し場の舟', () => {
       run(g, 60, () => ((hero.hp = 100), { mx: Math.cos(p.b.turn), my: Math.sin(p.b.turn) }))
       expect(Math.hypot(hero.x - from.x, hero.y - from.y), p.name).toBeGreaterThan(2.5)
     }
+  })
+})
+describe('広い門', () => {
+  it('開いた扉の横に立っても閉められる', () => {
+    const g = village(),
+      { hero } = g.state
+    const d = g.site.doors.find((v) => v.house?.name === '門' && v.open)!,
+      leaf = d.turn - swingMost
+    // 扉の先から、少し離れた所。口の中央までは2 mを超える。
+    const x = d.x + Math.cos(leaf) * d.w + Math.sin(leaf) * 0.6,
+      y = d.y + Math.sin(leaf) * d.w - Math.cos(leaf) * 0.6
+    Object.assign(hero, { layer: 0, x, y, z: g.space.stand(0, x, y, d.z) })
+    expect(offers(g).map((o) => o.text)).toContain('門を閉める')
+  })
+})
+describe('狭い口の角', () => {
+  it('角に掛かって止まった時は、空いている側へ寄って通る', () => {
+    const g = village(),
+      { hero } = g.state
+    const layer = g.site.survey.caves.findIndex((c) => c.plan.id === 'field-ossuary') + 1
+    // 裏の上がり口から、楔の下へ続く細い通路。口より右の壁に向かって歩き出す。
+    Object.assign(hero, { layer, x: 576.6, y: 815, z: g.space.ground(layer, 576.6, 815) })
+    run(g, 150, { my: -1, mx: 0.6 })
+    expect(hero.y).toBeLessThan(810)
+  })
+  it('開いた口のない壁では、横へ動かない', () => {
+    const g = village(),
+      { hero } = g.state
+    const layer = g.site.survey.caves.findIndex((c) => c.plan.id === 'field-ossuary') + 1
+    Object.assign(hero, { layer, x: 575, y: 816, z: g.space.ground(layer, 575, 816) })
+    run(g, 90, { my: 1 })
+    expect(hero.x).toBeCloseTo(575, 1)
   })
 })

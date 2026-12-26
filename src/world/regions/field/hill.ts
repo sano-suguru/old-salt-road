@@ -1,4 +1,4 @@
-import { grove, things } from '../../lay/outside.ts'
+import { grove, mallet, things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
 import { crypt, mast, stake } from './land.ts'
 
@@ -7,6 +7,7 @@ const quarter = Math.PI / 2
 export function hill(s: Site) {
   s.during('!stake/field', () => s.put('stakeLoose', stake.x, stake.y, { turn: 0.5, up: -0.2 }))
   s.during('stake/field', () => s.put('stakeDriven', stake.x, stake.y, { turn: 0.5, up: -0.2 }))
+  mallet(s, 'field', 582, 803)
   s.post('hill', 'stake', '赤旗の丘の楔', s.at(583.2, 802.2), { reach: 2.6, data: { id: 'field' } })
   s.during('!mastDown', () => s.put('bannerMast', mast.x, mast.y, { turn: 0.2 }))
   s.during('mastDown', () => s.put('bannerMastFallen', mast.x, mast.y, { turn: 2.5 }))

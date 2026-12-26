@@ -46,8 +46,8 @@ export const ossuary: CavePlan = {
     },
     { path: p([563.6, 797], [570, 799], [577, 800]), wide: 2, z0: 2, z1: 1.2, wall: 'rock' },
     {
-      path: p([580, 804], [577, 809], [575.4, 814.4]),
-      wide: 1.5,
+      path: p([580, 804], [577, 809], [575.8, 814.4]),
+      wide: 1.9,
       z0: 1.2,
       z1: 2.6,
       wall: 'rock',
@@ -78,7 +78,7 @@ export function below(s: Site) {
     things(s, [
       ['bier', 531.6, 771, 0],
       ['corpseCloth', 531.8, 772.8, 0.1],
-      ['candles', 534.8, 770.4, 0, { lit: true }],
+      ['candles', 532.8, 769.9, 0, { lit: true }],
       ['spade', 535, 773, 0.4],
       // 骨棚。左右で段の数と崩れ方を変える。
       ['ossuaryWall', 534.1, 783.4, -quarter],

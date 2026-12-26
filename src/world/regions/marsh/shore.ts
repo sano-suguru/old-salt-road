@@ -241,7 +241,8 @@ function sluice(s: Site) {
     ['dykeStep', 792.6, 561.2, -quarter, { z }],
     ['dykeStep', 792.6, 571.4, -quarter, { z }],
   ])
-  const hut = s.house('sluiceHouse', '水門の小屋', 801.6, 558.4)
+  // 初めの向きの画面で、上がり口が見える側へ向ける。
+  const hut = s.house('sluiceHouse', '水門の小屋', 801.6, 558.4, { turn: Math.PI })
   furnish(s, 'sluice', hut, {
     巻き上げ機の部屋: [
       ['winch', { middle: true, called: '' }],
@@ -279,10 +280,10 @@ function sluice(s: Site) {
   s.span('east', 813.6, 591, { turn: -0.25, z: 5.35 })
   things(s, [
     ['sewerMouth', 801.2, 575, Math.PI + 0.75, { z: 1.55 }],
-    ['lamppost', 795.4, 556.2, 0, { lit: true }],
+    ['lamppost', 807.8, 561, 0, { lit: true }],
     ['crate', 797.4, 553.8, 0.3],
-    ['barrel', 805.8, 561.6, 0],
-    ['woodpile', 807, 557, quarter],
+    ['barrel', 797.2, 556.6, 0],
+    ['woodpile', 801.4, 554.6, 0],
     ['mineCartTipped', 812.6, 551.4, 0.6],
     ['alder', 797.2, 577, 0.4],
     ['willow', 807.6, 574.6, 1.4],

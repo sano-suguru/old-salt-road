@@ -97,6 +97,7 @@ const fires = (g: Game) => {
     g.lamps.some(
       (l) =>
         l.kind !== 'window' &&
+        l.kind !== 'sky' &&
         l.kind !== 'blood' &&
         l.layer === h.layer &&
         Math.hypot(l.x - h.x, l.y - h.y) < 2,

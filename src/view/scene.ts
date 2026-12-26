@@ -49,8 +49,12 @@ const hues = {
   lantern: [1.28, 0.8, 0.36],
   blaze: [1.4, 0.66, 0.2],
   window: [1.2, 0.78, 0.4],
+  sky: [0.62, 0.8, 1.12],
   blood: [1.35, 0.42, 0.1],
 } as const
+// 地面の下を追って来る者。体は見せず、持ち上がる土だけを描く。
+const burrowing = (f: Foe) =>
+  f.kind === 'bowel' && !!f.form['hidden'] && f.dead === undefined && f.mind !== 'idle'
 export class Scene {
   readonly stage: Stage
   readonly eye = new Eye()
@@ -177,6 +181,8 @@ export class Scene {
     const d = foeOf(f.kind)
     if (f.hidden) return false
     const away = Math.hypot(p.x - eye.x, p.y - eye.y)
+    // 足の下の揺れは、向いていない側でも分かる。
+    if (burrowing(f) && away < 9) return true
     // 違う階にいる者は見せない。
     const here = g.site.room({ ...eye, z: eye.z + 0.2 }),
       there = g.site.room({ layer: p.layer, x: p.x, y: p.y, z: p.z + 0.2 })
@@ -344,7 +350,7 @@ export class Scene {
           figures.push({ x: p.x, y: p.y, z: p.z, tall: Math.min(d.tall, 2.4) })
         continue
       }
-      if (f.form['hidden'] && !(f.form['hidden'] < 1)) continue
+      if (f.form['hidden'] && !(f.form['hidden'] < 1) && !burrowing(f)) continue
       this.person(foeSubject(g, f, p, k, beat, fade), seconds)
       if (press(f)) {
         bodies.close = bodies.count
@@ -409,6 +415,7 @@ export class Scene {
     marks(g, this.scuffs, o.gore)
     if (this.ghost) builtThings(this.ghost, this.things)
     this.effects.fires(g, dt, sees)
+    this.effects.burrows(g, dt, sees)
     const local = airs[state.region] ?? airs['road']!
     this.effects.weather(g, dt, !indoors && !under, o.light ? '' : indoors ? '' : local.falling)
     this.effects.step(dt, eye.layer)

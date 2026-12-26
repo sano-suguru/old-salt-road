@@ -423,7 +423,7 @@ function glowOffers(g: Game, out: Offer[]) {
   const near = new Set<number>()
   for (const i of g.glowsNear(h, 1.6)) {
     const l = g.site.glows[i]!
-    if (l.kind === 'window' || l.kind === 'blood' || near.has(l.item)) continue
+    if (l.kind === 'window' || l.kind === 'sky' || l.kind === 'blood' || near.has(l.item)) continue
     if (
       !g.space.alive(l) ||
       Math.hypot(l.x - h.x, l.y - h.y) > 1.5 ||

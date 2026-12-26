@@ -245,7 +245,15 @@ export function strikeHero(g: Game, f: Foe, d: FoeDef, b: Blow) {
     ...(b.push ? { push: b.push } : {}),
   })
   if (r === 'blocked' && d.poise < 120) f.poise += 14
-  if (r === 'hit') mark(g, 'blood', h, 0.1)
+  if (r !== 'hit') return
+  mark(g, 'blood', h, 0.1)
+  // 血吸い虫は、噛んだまま体に取り付く。
+  if (b.name === 'latch' && f.dead === undefined) {
+    f.form['held'] = 1
+    delete f.act
+    g.say('血吸い虫が取り付いた')
+    g.hint('leech')
+  }
 }
 export const strengthOf = (f: Foe) =>
   (f.lost.includes('armR') ? 0.7 : 1) * (0.9 + trait(f.seed, 9) * 0.2)

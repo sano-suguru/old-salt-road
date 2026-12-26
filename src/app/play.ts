@@ -1,4 +1,4 @@
-import { clamp } from '../core/math.ts'
+import { clamp, dist } from '../core/math.ts'
 import { project, unproject, viewport, type View } from '../render/screen.ts'
 import { foeOf } from '../sim/data/foes.ts'
 import { itemOf } from '../sim/data/items.ts'
@@ -181,8 +181,14 @@ export class Play {
         this.alarm = this.seconds + 5
       // 行動の一覧は、選んでいた物を保つ。
       const { hero } = game.state
+      const pressed = game.active.some(
+        (f) =>
+          f.dead === undefined && f.mind === 'chase' && f.layer === hero.layer && dist(f, hero) < 4,
+      )
       this.list =
-        hero.dead === undefined && !this.placing ? this.order.arrange(offers(game), hero) : []
+        hero.dead === undefined && !this.placing
+          ? this.order.arrange(offers(game), hero, pressed)
+          : []
       const at = this.list.findIndex((o) => keyOf(o) === this.pinned)
       this.pick = Math.max(0, at)
       if (at < 0) this.pinned = ''

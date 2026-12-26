@@ -31,4 +31,9 @@ describe('行動の並び順', () => {
       expect(acts(order.arrange([offer('sleep'), offer('talk')], to))).toEqual(['sleep', 'talk'])
     }
   })
+  it('敵が迫っている間は、戸や逃げ道だけを残す', () => {
+    const list = [offer('body'), offer('door'), { ...offer('pass'), why: '鍵がない' }]
+    expect(acts(new Order().arrange(list, at, true))).toEqual(['door'])
+    expect(new Order().arrange(list, at)).toHaveLength(3)
+  })
 })

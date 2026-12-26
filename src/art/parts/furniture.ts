@@ -1,3 +1,4 @@
+import { rockOut, stairOut } from '../forms/rise.ts'
 import { cell, hit, type Form } from '../bake.ts'
 import * as fit from '../forms/fittings.ts'
 import * as home from '../forms/furniture.ts'
@@ -353,6 +354,8 @@ export const furniture: Parts = {
   woodpile: thing(1.83, 1.25, 1.12, tool.woodpile, { ...one(1.6, 0.55, 0.8), growth: outdoors }),
   ropeCoil: flat(1, 0.75, 0.29, tool.ropeCoil),
 
+  stairOut: stairOut(),
+  rockOut: rockOut(),
   ladder: {
     ...thing(0.62, 0.25, 2.75, fit.ladder(2.75)),
     climbs: [{ x: 0, y: 0, z0: 0, z1: 2.75, turn: -Math.PI / 2 }],

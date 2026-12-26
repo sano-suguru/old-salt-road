@@ -3,12 +3,17 @@ import type { Offer } from '../sim/offers.ts'
 
 export const keyOf = (o: Offer) => `${o.act}/${o.target}/${o.data ?? ''}`
 type Place = { layer: number; x: number; y: number; facing: number }
+// 敵が迫っている間は出さない、落ち着いてからする行動。
+const quiet = new Set(
+  'body nail store dip fish nap make snare douse kindle mend fix camp build dig'.split(' '),
+)
 // 行動の並び順。主人公が動くか向きを変えるまで、前の順を保つ。
 // 相手が動いただけで先頭が入れ替わると、押した瞬間に別の行動をしてしまう。
 export class Order {
   private keys: string[] = []
   private from: Place | undefined
-  arrange(list: Offer[], h: Place) {
+  arrange(list: Offer[], h: Place, pressed = false) {
+    if (pressed) list = list.filter((o) => !o.why && !quiet.has(o.act))
     const { from } = this
     if (
       from &&

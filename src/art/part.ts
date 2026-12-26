@@ -36,7 +36,8 @@ export type Glow = {
   x: number
   y: number
   z: number
-  kind: 'fire' | 'candle' | 'blood' | 'window'
+  // sky は地上から差す薄明かり。
+  kind: 'fire' | 'candle' | 'blood' | 'window' | 'sky'
   power: number
   reach: number
   // 炎の大きさ（m）。0なら炎を描かず、光だけを置く。

@@ -1,5 +1,5 @@
 import type { CavePlan } from '../../cave.ts'
-import { grove, things } from '../../lay/outside.ts'
+import { grove, mallet, things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
 
 const quarter = Math.PI / 2
@@ -443,6 +443,7 @@ function spike(s: Site) {
     ['lanternHook', 1092.4, 500.7, 0, { lit: true }],
     ['ladder', 1093.6, 502.2, 0.5],
   ])
+  mallet(s, 'mine', 1066, 482.4)
   s.post('stake', 'stake', '楔', s.at(1067, 481.4), { data: { id: 'mine' }, reach: 2.4 })
   s.post('ropes', 'sign', '巻かれた太い綱', s.at(1062.6, 480.6), {
     text: '綱は20本。どれも、引いた手の形に血が染みている。9日分の弁当の包みが、隅に重ねてある。',

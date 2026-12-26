@@ -102,7 +102,7 @@ export function print(
 const near = 40
 export function follow(g: Game, f: Foe) {
   const k = gaits[f.kind]
-  if (!k || f.aloft || f.form['hidden'] || f.rise !== undefined) return
+  if (!k || f.aloft || (f.form['hidden'] && f.kind !== 'bowel') || f.rise !== undefined) return
   const last = (f.trail ??= { x: f.x, y: f.y, left: f.seed % 2 > 0 }),
     dx = f.x - last.x,
     dy = f.y - last.y
