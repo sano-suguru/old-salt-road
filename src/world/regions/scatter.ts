@@ -422,10 +422,10 @@ function plotAt(s: Site, key: string, x: number, y: number, turn: number, k: num
     },
     foe(kind, a, b, { turn: t = 0, ...o } = {}) {
       const p = spot(a, b)
-      const n = count++
+      const nth = count++
       // カラスのいる場面と、荷の残る場面を、どれも同じ割合にはしない。
-      if (kind === 'crow' && odds(20 + n) < 0.45) return
-      if (fits(p)) s.seat(`${key}/${n}`, kind, { ...s.at(p.x, p.y), turn: turn + t }, o)
+      if (kind === 'crow' && odds(20 + nth) < 0.45) return
+      if (fits(p)) s.seat(`${key}/${nth}`, kind, { ...s.at(p.x, p.y), turn: turn + t }, o)
     },
     find(name, a, b, things) {
       const p = spot(a, b)

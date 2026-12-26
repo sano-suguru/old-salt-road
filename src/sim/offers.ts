@@ -174,10 +174,11 @@ export function offers(g: Game): Offer[] {
     (o.why ? 0.6 : 0)
   const ranked = out.map((o) => ({ o, s: score(o) }))
   ranked.sort((a, b) => b.s - a.s)
-  // 同じ言葉の候補は、いちばん合う一つだけを出す。
-  const said = new Set<string>()
+  // 同じ言葉の候補は、いちばん合う一つだけを出す。戸と窓も、いちばん合う1枚だけを扱う。
+  const said = new Set<string>(),
+    doorway = ranked.find(({ o }) => g.doorOf.has(o.target))?.o.target
   return ranked.flatMap(({ o }) => {
-    if (said.has(o.text)) return []
+    if (said.has(o.text) || (o.target !== doorway && g.doorOf.has(o.target))) return []
     said.add(o.text)
     return [o]
   })
@@ -967,7 +968,7 @@ export function through(g: Game, id: string, side: 'a' | 'b') {
     h = state.hero,
     from = p[side],
     to = side === 'a' ? p.b : p.a
-  for (const f of g.active) {
+  for (const f of p.hours ? [] : g.active) {
     const d = foeOf(f.kind)
     if (f.dead !== undefined || f.mind !== 'chase' || f.target !== 'hero' || dist(f, h) > 9)
       continue
@@ -985,9 +986,13 @@ export function through(g: Game, id: string, side: 'a' | 'b') {
   h.z = to.z
   h.facing = to.turn
   h.vx = h.vy = h.vz = 0
-  g.news.push({ kind: 'cut', long: 14 })
-  g.sound('step', h, 3, { by: 'hero', stuff: 'stone' })
+  g.news.push({ kind: 'cut', long: p.hours ? 40 : 14 })
+  g.sound('step', h, 3, { by: 'hero', stuff: p.hours ? 'water' : 'stone' })
   g.active = []
+  if (p.hours) {
+    state.time += p.hours
+    g.say('岸に下りると、舟は波に引かれて沖へ離れていった')
+  }
 }
 export function follow(g: Game) {
   const { state } = g

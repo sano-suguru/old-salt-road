@@ -4,7 +4,17 @@ import { furnish } from '../lay/inside.ts'
 import { fence, grove, things } from '../lay/outside.ts'
 import type { Region } from '../region.ts'
 
-// 渡し場。どの主人公も、夕方にここへ着く。
+// 前の主人公が訪れた土地には、乗ってきた舟で近くの岸まで回れる。舟は戻らないので、帰りは歩く。
+const landings = [
+  ['city', '都の北の浜', 957, 57, Math.PI / 2],
+  ['fortress', '城塞の下の岩場', 1173, 91.4, Math.PI / 2],
+  ['forest', '森の東の入江', 1412.6, 265.4, 2.4],
+  ['mine', '鉱山へ続く南の浜', 1100.4, 914.6, -Math.PI / 2],
+  ['flower', '花の丘の下の浜', 1130.4, 915, -Math.PI / 2],
+  ['marsh', '沼へ続く南の岸', 764, 962.6, -Math.PI / 2],
+  ['field', '古戦場の南の岸', 505, 964, -Math.PI / 2],
+] as const
+// 渡し場。最初の主人公は、夕方にここへ着く。
 export const ferry: Region = {
   id: 'ferry',
   name: '渡し場',
@@ -87,6 +97,26 @@ export const ferry: Region = {
       gap: 1,
       clump: 0.6,
     })
+    s.put('boat', 96.4, 315.6, { turn: 0.1, z: -0.1 })
+    for (const [id, name, x, y, turn] of landings) {
+      s.pass(
+        `shore/${id}`,
+        `舟で、${name}へ回る`,
+        { ...s.at(95.3, 317.6), z: 0.85 },
+        { ...s.at(x, y), turn },
+        { when: `been/${id}`, oneWay: true, hours: 1 },
+      )
+      const side = turn + Math.PI / 2,
+        by = (a: number, b: number) =>
+          [
+            x + Math.cos(turn) * a + Math.cos(side) * b,
+            y + Math.sin(turn) * a + Math.sin(side) * b,
+          ] as const
+      s.put('lamppost', ...by(3.4, 2.6), { turn: turn + 0.3, lit: true })
+      s.put('ropeCoil', ...by(0.4, 1.8))
+      s.put('chainPost', ...by(-1, 2.2))
+      s.put('boots', ...by(1.6, -1.6), { turn })
+    }
     s.post('start', 'start', '', { ...s.at(94.9, 318.4), z: 0.85 }, { turn: 0 })
     s.post('parade', 'parade', '', s.at(110, 320.6))
     s.post('sign', 'sign', '道しるべ', s.at(141.6, 314.4), { text: '東　五つ岩の村' })

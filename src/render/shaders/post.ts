@@ -123,10 +123,10 @@ void main(){
  vec4 tile=texelFetch(sprites,ivec2(spot),0);
  if(tile.a==0.||front(depth,ivec2(gl_FragCoord.xy))>nearness)discard;
  vec3 c=tile.rgb*colour.rgb;
- float view=kind.z>1.5?1.:kind.z>.5?max(seen(world),.8*shines(world)):seen(world);
+ float view=kind.z>1.5?1.:kind.z>.5?max(seen(world,0.),.8*shines(world)):seen(world,0.);
  if(kind.z<.5){
   vec3 lit=skyColor*1.1+night*.8;
-  for(int i=0;i<lampCount;i++)lit+=hues[i].rgb*beam(i,world-lamps[i].xyz,world.z)*.8;
+  for(int i=0;i<lampCount;i++)lit+=hues[i].rgb*beam(i,world-lamps[i].xyz,world.z,0.)*.8;
   c*=lit;
  }
  if(kind.w>0.)c*=mix(.6,1.6,beat);

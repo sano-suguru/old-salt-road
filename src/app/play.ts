@@ -270,7 +270,10 @@ export class Play {
     const { target } = this
     reticle.dataset['on'] = target ?? ''
     const b = reticle.querySelector('b')!
-    const text = target === 'head' ? '頭' : target === 'leg' ? '脚' : ''
+    const text =
+      !target || this.hud.covers(mouse.x, mouse.y)
+        ? ''
+        : { head: '頭', leg: '脚', body: '' }[target]
     if (b.textContent !== text) b.textContent = text
   }
 }

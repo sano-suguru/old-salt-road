@@ -1,5 +1,6 @@
 import { actions, keyName, type Action, type Settings } from '../app/settings.ts'
 import { has } from '../core/keys.ts'
+import { clamp } from '../core/math.ts'
 import { itemOf } from '../sim/data/items.ts'
 import { wearWord } from '../sim/data/words.ts'
 import type { Game } from '../sim/game.ts'
@@ -12,6 +13,8 @@ import { bodyWords } from './words.ts'
 
 // 遊んでいる間の表示。普段は何も出さず、必要になった時だけ短く出す。
 const quicks = ['quick1', 'quick2', 'quick3', 'quick4'] as const
+// 一度に並べる行動の数。
+const rows = 5
 type Say = { e: HTMLElement; until: number }
 export class Hud {
   readonly root = el('div', 'hud')
@@ -35,6 +38,12 @@ export class Hud {
   private wear = ''
   private placeUntil = 0
   private promptKey = ''
+  // 行動の候補の文字に掛かる所か。照準に添える文字を重ねない。
+  covers(x: number, y: number) {
+    if (this.prompt.style.display === 'none') return false
+    const r = this.prompt.getBoundingClientRect()
+    return x > r.left - 60 && x < r.right + 10 && y > r.top - 10 && y < r.bottom + 50
+  }
   private capKey = ''
   settings: Settings
   constructor(settings: Settings) {
@@ -142,10 +151,10 @@ export class Hud {
       : `${offers.map((o) => `${o.text}${o.why ?? ''}`).join('|')}/${pick}`
     if (key !== this.promptKey) {
       this.promptKey = key
+      const first = clamp(pick - rows + 1, 0, Math.max(0, offers.length - rows))
       this.prompt.replaceChildren(
         caught ? el('p', 'on', el('kbd', '', keyName(this.settings.keys.shove)), '振りほどく') : '',
         ...offers
-          .slice(0, 5)
           .map((o, i) =>
             el(
               'p',
@@ -154,7 +163,8 @@ export class Hud {
               o.text,
               i === pick && o.why ? el('small', '', o.why) : undefined,
             ),
-          ),
+          )
+          .slice(first, first + rows),
       )
       this.prompt.classList.toggle('many', offers.length > 1)
     }

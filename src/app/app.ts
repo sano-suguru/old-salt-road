@@ -795,7 +795,7 @@ export class App {
     this.panel('keys', () =>
       el(
         'div',
-        'panel',
+        'panel wide',
         el(
           'header',
           '',
@@ -821,6 +821,7 @@ export class App {
     this.pickClass(game.state.hero.nth + 1, (cls) => {
       this.screens.clear()
       succeed(game, cls, landing(game.site))
+      this.bag = { tab: 'bag', at: 'slot:right' }
       game.state.hero.z = game.space.stand(
         game.state.hero.layer,
         game.state.hero.x,

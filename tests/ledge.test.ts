@@ -1,17 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { hourOf } from '../src/sim/state.ts'
 import { succeed } from '../src/sim/story.ts'
-import { at, run, village } from './sim-arena.ts'
+import { offers } from '../src/sim/offers.ts'
+import { at, run, use, village } from './sim-arena.ts'
 
+// 都の南の城壁の上。町の側には手すりがない。
+function above() {
+  const g = village(),
+    { hero } = g.state
+  Object.assign(hero, { layer: 0, x: 925, y: 417.6 })
+  hero.z = g.space.stand(0, hero.x, hero.y, 30)
+  return g
+}
 describe('高い所の縁', () => {
-  // 都の南の城壁の上。町の側には手すりがない。
-  const above = () => {
-    const g = village(),
-      { hero } = g.state
-    Object.assign(hero, { layer: 0, x: 925, y: 417.6 })
-    hero.z = g.space.stand(0, hero.x, hero.y, 30)
-    return g
-  }
   it('歩いている間は、落ちれば傷つく高さの縁で止まる', () => {
     const g = above(),
       { hero } = g.state,
@@ -41,5 +42,37 @@ describe('次の主人公が着く時刻', () => {
     succeed(g, 'hunter', { ...at(g), turn: 0 })
     expect(g.state.time).toBe(48 + comes)
     expect([6, 17]).toContain(hourOf(g.state))
+  })
+})
+function ashore(been: string[]) {
+  const g = village(),
+    p = g.site.passages.find((o) => o.hours)!
+  for (const id of been) g.set(`been/${id}`)
+  Object.assign(g.state.hero, { layer: 0, x: 94.9, y: 318.4, z: p.a.z })
+  run(g, 5)
+  return { g, list: offers(g).filter((o) => o.act === 'pass') }
+}
+describe('渡し場の舟', () => {
+  it('誰も訪れていない土地の岸へは回れない', () => {
+    expect(ashore([]).list).toEqual([])
+  })
+  it('訪れた土地の岸へ、1時間で回る。岸から戻る舟はない', () => {
+    const { g, list } = ashore(['city', 'fortress', 'forest', 'mine', 'flower', 'marsh', 'field'])
+    expect(list).toHaveLength(7)
+    for (const o of list) {
+      const p = g.site.passages.find((v) => v.id === o.target)!,
+        { hero } = g.state,
+        then = g.state.time
+      Object.assign(hero, { layer: 0, x: 94.9, y: 318.4, z: p.a.z, hp: 100 })
+      use(g, 'pass', p.id, 'a')
+      expect(g.state.time - then).toBeGreaterThan(0.99)
+      expect(hero.x).toBeCloseTo(p.b.x, 1)
+      // 岸は乾いていて、内陸へ歩き出せる。
+      expect(g.space.depth(hero)).toBeLessThan(0.1)
+      const from = { x: hero.x, y: hero.y }
+      expect(offers(g).some((v) => v.act === 'pass')).toBe(false)
+      run(g, 60, () => ((hero.hp = 100), { mx: Math.cos(p.b.turn), my: Math.sin(p.b.turn) }))
+      expect(Math.hypot(hero.x - from.x, hero.y - from.y), p.name).toBeGreaterThan(2.5)
+    }
   })
 })

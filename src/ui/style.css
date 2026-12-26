@@ -224,6 +224,12 @@ input[type='range']:focus-visible {
   overflow: hidden auto;
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
+  /* 続きがある側の端を明るくする。端まで動かすと、一覧と一緒に動く覆いが隠す。 */
+  background:
+    linear-gradient(#100d11 40%, #100d1100) top / 100% calc(30 * var(--px)) no-repeat local,
+    linear-gradient(#100d1100, #100d11 60%) bottom / 100% calc(30 * var(--px)) no-repeat local,
+    linear-gradient(#c9914a66, #c9914a00) top / 100% calc(14 * var(--px)) no-repeat scroll,
+    linear-gradient(#c9914a00, #c9914a66) bottom / 100% calc(14 * var(--px)) no-repeat scroll;
 }
 .grow {
   flex: 1;
@@ -851,7 +857,7 @@ canvas.map {
 }
 .keys {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto 1fr auto 1fr;
   gap: calc(6 * var(--px)) calc(14 * var(--px));
   align-items: center;
 }
