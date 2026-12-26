@@ -374,13 +374,13 @@ describe('攻撃の前触れ', () => {
   })
 })
 
+const latched = () => {
+  const g = arena(),
+    f = put(g, 'leech', 1.2, 0, hunting(g))
+  const { said } = run(g, 200, {}, () => !!f.form['held'])
+  return { g, f, said }
+}
 describe('血吸い虫', () => {
-  const latched = () => {
-    const g = arena(),
-      f = put(g, 'leech', 1.2, 0, hunting(g))
-    const { said } = run(g, 200, {}, () => !!f.form['held'])
-    return { g, f, said }
-  }
   it('噛むと体に取り付き、歩いてもついて来て血を吸い続ける', () => {
     const { g, f, said } = latched()
     expect(said).toContain('血吸い虫が取り付いた')
