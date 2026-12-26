@@ -41,6 +41,33 @@ const count = (sleep: boolean) => {
 }
 
 describe('眠り', () => {
+  it('どの寝床でも、そばで向き合えば、窓や棚より先に「眠る」を選べる', () => {
+    const g = village(),
+      h = g.state.hero,
+      bad: string[] = []
+    let tried = 0
+    for (const p of g.site.posts.filter((v) => v.use === 'bed' && (!v.when || g.site.on(v.when)))) {
+      const z = p.z
+      let best = ''
+      for (let a = 0; a < 16 && best !== '眠る'; a++) {
+        const x = p.x + Math.cos((a * Math.PI) / 8) * 1.2,
+          y = p.y + Math.sin((a * Math.PI) / 8) * 1.2
+        if (!g.space.free(p.layer, x, y, z, 0.3, 1.7)) continue
+        Object.assign(h, { layer: p.layer, x, y, z, vx: 0, vy: 0 })
+        h.facing = Math.atan2(p.y - y, p.x - x)
+        calm(g)
+        h.tired = 80
+        g.active = []
+        const first = offers(g)[0]
+        if (first && first.act !== 'none') best = first.text
+      }
+      if (!best) continue
+      tried++
+      if (best !== '眠る') bad.push(`${p.id} ${best}`)
+    }
+    expect(tried).toBeGreaterThan(40)
+    expect(bad).toEqual([])
+  })
   it('眠ると疲れが取れて、選んだ時間で目が覚める', () => {
     const g = arena({ time: 45 }),
       { hero } = g.state
