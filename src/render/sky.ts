@@ -28,7 +28,16 @@ export type Climate = {
   layer: number
   seconds: number
   // 地域ごとの空気。sun は、白い岩や花で照り返しの強い土地の日差しを抑え、夕方の色も変える。
-  cast?: { sun?: Colour; sky?: Colour; fog?: Colour; mist?: number; dim?: Colour; blood?: number }
+  // moon は、夜だけに掛ける明るさの割合。
+  cast?: {
+    sun?: Colour
+    sky?: Colour
+    fog?: Colour
+    mist?: number
+    dim?: Colour
+    blood?: number
+    moon?: number
+  }
 }
 const cold: Colour = [0.44, 0.51, 0.78]
 // 昼は霞んだ金色、夜は青紫の闇に火の橙を重ねる。
@@ -71,7 +80,8 @@ export function skyOf(c: Climate): Sky {
   const veiled = (v: number, to: number) => v + (to - v) * Math.min(1, grey)
   const mix = (a: number, b: number, d = 0) => a + (b - a) * day + d * dusk
   const tint = c.cast?.sky ?? [1, 1, 1]
-  const low = c.cast?.sun ?? [1, 1, 1]
+  const low = c.cast?.sun ?? [1, 1, 1],
+    moon = 1 - (1 - (c.cast?.moon ?? 1)) * (1 - day)
   const fog = c.cast?.fog
   const haze: Colour = [mix(0.032, 0.18, 0.05), mix(0.034, 0.23), mix(0.072, 0.3)]
   const thin = 0.12 + 0.4 * day
@@ -80,14 +90,14 @@ export function skyOf(c: Climate): Sky {
     dim: c.cast?.dim ?? cold,
     blood: 0,
     sun: [
-      mix(0.68, 3, 0.26) * veil * low[0],
-      mix(0.82, 2.48, -0.25) * veil * low[1],
-      mix(1.24, 1.8, -0.38) * veil * low[2],
+      mix(0.68, 3, 0.26) * veil * moon * low[0],
+      mix(0.82, 2.48, -0.25) * veil * moon * low[1],
+      mix(1.24, 1.8, -0.38) * veil * moon * low[2],
     ],
     sky: [
-      veiled(mix(0.78, 0.44), 0.76) * spread * tint[0],
-      veiled(mix(0.83, 0.57), 0.71) * spread * tint[1],
-      veiled(mix(1.08, 0.9), 0.75) * spread * tint[2],
+      veiled(mix(0.78, 0.44), 0.76) * spread * moon * tint[0],
+      veiled(mix(0.83, 0.57), 0.71) * spread * moon * tint[1],
+      veiled(mix(1.08, 0.9), 0.75) * spread * moon * tint[2],
     ],
     fogColor: fog
       ? [
@@ -97,7 +107,7 @@ export function skyOf(c: Climate): Sky {
         ]
       : haze,
     fog: 0.011 + (c.weather === 'fog' ? 0.039 * s : c.weather === 'rain' ? 0.008 * s : 0),
-    night: [mix(0.4, 0.08), mix(0.41, 0.085), mix(0.51, 0.1), 0.7],
+    night: [mix(0.4, 0.08) * moon, mix(0.41, 0.085) * moon, mix(0.51, 0.1) * moon, 0.7],
     slant: sunward(c.hour),
     clouds: [
       c.seconds * 0.02,
