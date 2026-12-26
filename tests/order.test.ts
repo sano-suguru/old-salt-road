@@ -8,6 +8,7 @@ const offer = (act: string): Offer => ({
   text: act,
   p: { layer: 0, x: 0, y: 0, z: 0 },
 })
+const scored = (act: string, score: number) => ({ ...offer(act), score })
 const at = { layer: 0, x: 5, y: 5, facing: 0 }
 const acts = (l: Offer[]) => l.map((o) => o.act)
 describe('行動の並び順', () => {
@@ -30,6 +31,15 @@ describe('行動の並び順', () => {
       order.arrange([offer('talk'), offer('sleep')], at)
       expect(acts(order.arrange([offer('sleep'), offer('talk')], to))).toEqual(['sleep', 'talk'])
     }
+  })
+  it('少し動いて並べ直しても、僅かな差なら先頭を保ち、はっきり近い物があれば替わる', () => {
+    const order = new Order(),
+      moved = { ...at, x: 5.5 }
+    order.arrange([scored('store', 1), scored('douse', 0.9)], at)
+    const near = order.arrange([scored('douse', 1.2), scored('store', 1)], moved)
+    expect(acts(near)).toEqual(['store', 'douse'])
+    const far = order.arrange([scored('douse', 1.8), scored('store', 1)], { ...at, x: 6 })
+    expect(acts(far)).toEqual(['douse', 'store'])
   })
   it('敵が迫っている間は、戸や逃げ道だけを残す', () => {
     const list = [offer('body'), offer('door'), { ...offer('pass'), why: '鍵がない' }]

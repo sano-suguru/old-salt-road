@@ -313,7 +313,7 @@ function dyke(s: Site) {
     ['pickaxe', 760.8, 514.4, 1.3],
     ['sacks', 757.6, 516, 0.2],
     ['tentA', 778.6, 507.6, 0.5],
-    ['tentB', 752, 506.4, -0.4],
+    ['tentB', 752, 506.4, -1.4],
     ['bannerTorn', 762.2, 518.6, 0.2],
     ['bannerRed', 773.4, 516.4, 0.4],
     ['spearRow', 783.4, 512.6, 0.8],
@@ -333,7 +333,7 @@ function dyke(s: Site) {
     reach: 1.7,
   })
   s.store('dyke/tent', '天幕の荷', s.at(778.4, 507.8), { table: 'soldier', reach: 2.2 })
-  s.store('dyke/bed', '天幕の寝袋', s.at(752, 506.2), { fixed: ['gambeson', 'coin*4'], reach: 2.2 })
+  s.store('dyke/bed', '天幕の寝袋', s.at(752, 506.2), { fixed: ['gambeson', 'coin*4'], reach: 1.7 })
   // 水が引くと、切れ目の底に2人いる。207の夜の、余りの2人。
   s.during(low, () => {
     things(s, [

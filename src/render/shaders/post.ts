@@ -180,7 +180,7 @@ float ink(vec2 d){
 void main(){
  ivec2 at=ivec2(gl_FragCoord.xy);
  vec3 p=locate(gl_FragCoord.xy,front(depth,at));
- if(abs(p.z-seat.z)>.22)discard;
+ if(abs(p.z-seat.z)>(kind.z<0.?3.:.22))discard;
  vec4 face=texelFetch(bearing,at,0);
  // 水面と、立った面には付けない。
  if(abs(face.a*255.-150.)<2.||face.z<.62)discard;

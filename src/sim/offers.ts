@@ -1,3 +1,4 @@
+import { summit } from './climb.ts'
 import { isTexts, oneOf } from '../core/keys.ts'
 import { dist, toward, wrap } from '../core/math.ts'
 import { dry } from '../world/land.ts'
@@ -42,6 +43,8 @@ export type Offer = {
   data?: string
   // 並べる時の優先度。大きいほど先。
   rank?: number
+  // 近さと向きも合わせた、選ばれやすさ。
+  score?: number
 }
 // 仕掛けの共通の形。地域の設計が post の data に書く。
 export type Deed = {
@@ -138,7 +141,7 @@ export function offers(g: Game): Offer[] {
     if (g.site.passages.some((p) => exit(p.a) || exit(p.b))) continue
     const up = Math.abs(h.z - c.z0) < 0.7,
       down = Math.abs(h.z - c.z1) < 0.7
-    if (up || down)
+    if (down || (up && summit(g.space, c)))
       out.push({
         act: 'climb',
         target: `${g.site.climbs.indexOf(c)}`,
@@ -174,15 +177,18 @@ export function offers(g: Game): Offer[] {
     (o.why ? 0.6 : 0)
   const ranked = out.map((o) => ({ o, s: score(o) }))
   ranked.sort((a, b) => b.s - a.s)
-  // 同じ言葉の候補は、いちばん合う一つだけを出す。戸と窓も、いちばん合う1枚だけを扱う。
+  // 同じ言葉の候補は、いちばん合う一つだけを出す。戸と窓、遺体も、いちばん合う一つだけを扱う。
   const said = new Set<string>(),
-    doorway = ranked.find(({ o }) => g.doorOf.has(o.target))?.o.target
-  return ranked.flatMap(({ o }) => {
+    doorway = ranked.find(({ o }) => g.doorOf.has(o.target))?.o.target,
+    body = ranked.find(({ o }) => bodily.has(o.act))?.o.target
+  return ranked.flatMap(({ o, s }) => {
     if (said.has(o.text) || (o.target !== doorway && g.doorOf.has(o.target))) return []
+    if (o.target !== body && bodily.has(o.act)) return []
     said.add(o.text)
-    return [o]
+    return [{ ...o, score: s }]
   })
 }
+const bodily = new Set(['body', 'nail', 'burnBody'])
 export const names: Record<(typeof folkIds)[number], string> = {
   liese: 'リーゼ',
   till: 'ティル',

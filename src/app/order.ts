@@ -26,7 +26,14 @@ export class Order {
         return i < 0 ? this.keys.length : i
       }
       list = list.toSorted((a, b) => at(a) - at(b))
-    } else this.from = { layer: h.layer, x: h.x, y: h.y, facing: h.facing }
+    } else {
+      this.from = { layer: h.layer, x: h.x, y: h.y, facing: h.facing }
+      // 並べ直しても、僅かな差なら先頭を保つ。少し動いただけで行動が変わらないようにする。
+      const [top] = list,
+        old = list.find((o) => keyOf(o) === this.keys[0])
+      if (top && old && old !== top && (top.score ?? Infinity) - (old.score ?? 0) < 0.45)
+        list = [old, ...list.filter((o) => o !== old)]
+    }
     this.keys = list.map(keyOf)
     return list
   }

@@ -29,6 +29,11 @@ export function hall(s: Site) {
     turn: eyeGate.turn,
     doors: { 0: { bar: -1, hard: 420 } },
   })
+  const scratch = around(step * 3 + 0.2, 13.4)
+  s.post('gate', 'sign', '骨の門の脇の引っかき傷', s.at(scratch.x, scratch.y), {
+    text: '「閂は中だ。北の壁の外、石積みの先の割れ目から、頭蓋の下へ入れ。白い管をたどれば、眼の後ろへ出る。出る前に、庭の鏡を眼へ向けておけ」',
+    reach: 2.4,
+  })
   const bolt = around(step * 3 + 0.17, 10.1)
   s.post('bolt', 'act', '骨の門の閂', s.at(bolt.x, bolt.y), {
     reach: 2.2,

@@ -131,6 +131,7 @@ export function bagPanel(
             )
         })
       }
+      if (how === 'herb') act.append(button('噛む', go({ do: 'consume', index }, true)))
       if (s.id === 'bloodVial' || s.id === 'tonic')
         act.append(button('飲む', go({ do: 'consume', index }, true)))
       if (s.id === 'bloodVial' && coatable(h.right))

@@ -65,6 +65,8 @@ export type Hero = Pos & {
   cls: ClassId
   // 何人目の主人公か。
   nth: number
+  // 倒れた時に手を離れた物の番号。
+  shed?: number[]
   facing: number
   vx: number
   vy: number

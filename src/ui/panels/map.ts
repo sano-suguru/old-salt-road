@@ -2,6 +2,7 @@ import { entriesOf, has } from '../../core/keys.ts'
 import { coast, places, roads, size, tracks, veins, type Place } from '../../world/chart.ts'
 import { cell, seen } from '../../sim/map.ts'
 import type { Game } from '../../sim/game.ts'
+import { aimsOf } from '../../sim/data/aims.ts'
 import { stakeOrder } from '../../sim/story.ts'
 import { button, el } from '../dom.ts'
 
@@ -47,6 +48,10 @@ export function mapPanel(g: Game, close: () => void) {
     el('header', '', el('h2', '', '地図'), el('span', 'grow'), button('閉じる', close, 'plain')),
     c,
     aim && el('p', 'aim', aim),
+    !state.ending &&
+      !!state.flags['stakesKnown'] &&
+      left > 0 &&
+      el('dl', 'aims', ...aimsOf(g).flatMap((a) => [el('dt', '', a.name), el('dd', '', a.text)])),
   )
 }
 const grain = (i: number, j: number) => {

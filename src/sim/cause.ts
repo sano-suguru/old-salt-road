@@ -1,3 +1,4 @@
+import { former } from './former.ts'
 import { has } from '../core/keys.ts'
 import { foeOf, foes } from './data/foes.ts'
 import type { Game } from './game.ts'
@@ -23,7 +24,9 @@ export function causeOf(g: Game, b: { by: string; how?: Blow['how'] }): string {
     if (h.food < 6 || h.drink < 6) return h.drink < h.food ? '渇いて倒れた' : '飢えて倒れた'
     return h.warm < 18 ? '凍えて倒れた' : '膿んだ傷の熱で倒れた'
   }
-  const kind = g.foe(b.by)?.kind ?? b.by
+  const foe = g.foe(b.by),
+    kind = foe?.kind ?? b.by
+  if (foe && former(foe)) return `起き上がった前の主人公に${verbs[b.how ?? 'bite']}倒れた`
   if (has(foes, kind)) return `${foeOf(kind).name}に${verbs[b.how ?? 'bite']}倒れた`
   if (b.how === 'burn') return '火に焼かれて倒れた'
   if (b.how === 'drown') return '息が続かず、溺れた'

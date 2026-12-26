@@ -1,3 +1,4 @@
+import { former } from '../sim/former.ts'
 import { clamp, mix, wrap } from '../core/math.ts'
 import type { Act, Held, Mind, Subject } from '../body/index.ts'
 import { foeOf } from '../sim/data/foes.ts'
@@ -133,7 +134,8 @@ export function foeSubject(
   fade: number,
 ): Subject {
   const d = foeOf(f.kind),
-    who = f.who && f.who in g.state.folk ? f.who : undefined
+    own = former(f),
+    who = f.who && (own || f.who in g.state.folk) ? f.who : undefined
   const form: Record<string, number> = { ...f.form, ...f.act?.form }
   const s: Subject = {
     id: f.id,
@@ -154,6 +156,11 @@ export function foeSubject(
     size: 1,
   }
   if (who) form['risen'] = 1
+  if (own) {
+    s.right = held(own.right)
+    s.left = held(own.left)
+    s.back = held(own.back)
+  }
   if (f.routine && f.mind === 'work') s.routine = f.routine
   if (d.size === 'air' || f.aloft) s.aloft = p.aloft
   if (f.act) s.act = actOf(f.act, k)

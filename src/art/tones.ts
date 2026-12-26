@@ -161,19 +161,29 @@ const palettes = {
 export type Look = keyof typeof palettes
 export const look = tableOf(keysOf(palettes), (_, i) => i)
 const looks: Partial<Record<Tone, readonly [number, number, number]>>[] = Object.values(palettes)
-export const rows = looks.length * 2
+// 色違いごとの行。灯りの絵は、火が消えている間だけ冷えた炭の行で塗る。
+export const row = (tint: number, state: 'day' | 'night' | 'cold') =>
+  tint * 3 + (state === 'cold' ? 2 : state === 'night' ? 1 : 0)
+export const rows = looks.length * 3
+const ash: Partial<Record<number, number>> = {
+  [special.flare]: 0x231c1f,
+  [special.fire]: 0x3a3134,
+  [special.spark]: 0x4b4142,
+  [special.blaze]: 0x2c2326,
+}
 const mix = (a: number, b: number, t: number) => {
   const f = (s: number) => Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t) << s
   return f(16) | f(8) | f(0)
 }
-// 横256色、縦は色違い×消灯・点灯。α は艶、255 は自ら光る色。
+// 横256色、縦は色違い×昼・夜・火の消えた物。α は艶、255 は自ら光る色。
 export function tones() {
   const out = new Uint8Array(256 * rows * 4)
-  for (let row = 0; row < rows; row++) {
+  for (let at = 0; at < rows; at++) {
+    const state = at % 3
     const put = (i: number, c: number, a: number) =>
-      out.set([(c >> 16) & 255, (c >> 8) & 255, c & 255, a], (row * 256 + i) * 4)
+      out.set([(c >> 16) & 255, (c >> 8) & 255, c & 255, a], (at * 256 + i) * 4)
     for (const name of names) {
-      const [dark, mid, light] = looks[row >> 1]![name] ?? ramps[name]
+      const [dark, mid, light] = looks[Math.floor(at / 3)]![name] ?? ramps[name]
       for (let i = 0; i < steps; i++) {
         const t = i / (steps - 1)
         put(
@@ -185,7 +195,12 @@ export function tones() {
     }
     for (const [i, [c, gloss, lit]] of Object.entries(fixed)) {
       const window = +i === special.pane || +i === special.glare
-      const off = window && !(row & 1)
+      const off = window && state !== 1,
+        dead = state === 2 ? ash[+i] : undefined
+      if (dead !== undefined) {
+        put(+i, dead, 10)
+        continue
+      }
       put(+i, off ? (+i === special.pane ? 0x232b45 : 0x3a4767) : c, lit && !off ? 255 : gloss)
     }
   }

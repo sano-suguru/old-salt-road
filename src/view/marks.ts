@@ -1,8 +1,8 @@
 import { chance } from '../art/grain.ts'
 import { clamp, mix } from '../core/math.ts'
-import { blotFrame, footFrame, type Scuffs, type Tint } from '../render/scuffs.ts'
+import { blotFrame, footFrame, wingFrame, type Scuffs, type Tint } from '../render/scuffs.ts'
 import type { Game } from '../sim/game.ts'
-import type { Mark, Print } from '../sim/state.ts'
+import type { Foe, Mark, Print } from '../sim/state.ts'
 import { ways, type Soil } from '../world/soil.ts'
 
 // 足跡と血痕の色を、古さと地面の材から決める。
@@ -41,6 +41,29 @@ export function legible(p: Pick<Print, 'soil' | 't'>, time: number, hunter: bool
   if (left <= 0) return 0
   return clamp(left * 2.4) * mix(hunter ? 0.72 : 0.5, hunter ? 0.98 : 0.86, mark)
 }
+// 飛ぶ敵の影。高いほど大きく薄く、降りてくるほど小さく濃くなり、襲われる所と向きが読める。
+export function shadows(g: Game, out: Scuffs, place: (f: Foe) => Place) {
+  const h = g.state.hero
+  for (const f of g.active) {
+    if (f.kind !== 'wyvern' || f.dead !== undefined || f.layer !== h.layer) continue
+    const p = place(f)
+    if (p.aloft < 0.5 || Math.hypot(p.x - h.x, p.y - h.y) > 40) continue
+    const up = clamp(p.aloft / 15)
+    out.put(
+      wingFrame,
+      { x: p.x, y: p.y, z: g.space.ground(f.layer, p.x, p.y), turn: p.facing },
+      {
+        size: 1.15 + up * 0.75,
+        flip: false,
+        tint: [0.01, 0.012, 0.02],
+        alpha: mix(0.8, 0.45, up),
+        rim: -1,
+        far: 44,
+      },
+    )
+  }
+}
+type Place = { x: number; y: number; facing: number; aloft: number }
 export const range = { hunter: 26, other: 11 } as const
 export function marks(g: Game, out: Scuffs, gore: number) {
   out.clear()

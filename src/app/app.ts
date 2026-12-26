@@ -68,6 +68,7 @@ export class App {
   private made = { at: '' }
   private options: OptionsView = { tab: 'screen' }
   private started = 0
+  private shut = 0
   private fill = el('i')
   private bar = el('div', 'loading', this.fill)
   constructor(root: HTMLElement) {
@@ -121,7 +122,8 @@ export class App {
     }
     controls.onescape = () => {
       if (this.play?.placing) this.play.placing = undefined
-      else this.pause()
+      // ひとりでに閉じた画面を閉じようとしたキーで、一時停止を開かない。
+      else if (performance.now() - this.shut > 800) this.pause()
     }
     controls.onclick = (b) => {
       const { play } = this
@@ -548,7 +550,10 @@ export class App {
           target,
           (c) => play.send(c),
           redraw,
-          () => this.screens.pop(),
+          () => {
+            this.screens.pop()
+            this.shut = performance.now()
+          },
         ),
       )
     else if (panel === 'talk') {

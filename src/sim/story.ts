@@ -624,7 +624,11 @@ export function succeed(g: Game, cls: ClassId, at: Pos & { turn: number }) {
   const { state } = g,
     old = state.hero
   if (old.dead !== undefined || state.ending === 'guard') {
+    // 手を離れた武器も体のそばに残り、起き上がる時に拾い直す。
+    const shed = state.drops.filter((d) => old.shed?.includes(d.id))
+    state.drops = state.drops.filter((d) => !shed.includes(d))
     const kept = [
+      ...shed.map((d) => d.stack),
       ...old.bag,
       ...[old.right, old.left, old.back].filter((s): s is Stack => !!s),
       ...Object.values(old.wear),

@@ -6,7 +6,7 @@ import path from 'node:path'
 import { bake, cell } from '../src/art/bake.ts'
 import type { Part, Parts } from '../src/art/part.ts'
 import { packs } from '../src/art/parts/index.ts'
-import { look, tones } from '../src/art/tones.ts'
+import { look, row as rowOf, tones } from '../src/art/tones.ts'
 import { has } from '../src/core/keys.ts'
 import { png } from './png.ts'
 
@@ -343,7 +343,7 @@ if (import.meta.main) {
     cut = Number(option('cut', 'Infinity')),
     tint = option('look', 'plain')
   if (!has(look, tint)) throw Error('色違いがない ' + tint)
-  const row = look[tint] * 2 + (night ? 1 : 0)
+  const row = rowOf(look[tint], night ? 'night' : 'day')
   const all: Record<string, Part> = Object.assign(
     {},
     ...Object.values(packs as Record<string, Parts>),

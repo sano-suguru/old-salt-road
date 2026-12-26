@@ -1,3 +1,4 @@
+import { summit } from './climb.ts'
 import { clamp, dist, least, wrap, turnTo } from '../core/math.ts'
 import { dry } from '../world/land.ts'
 import { climbStep } from '../world/space.ts'
@@ -121,7 +122,11 @@ export function moveHero(g: Game, i: Input) {
   // 息。
   if (swims) {
     h.breath = Math.max(0, h.breath - swim.cost * (0.7 + bulk) * dt)
-    if (!h.breath && g.tick % 24 === 0) harmHero(g, { harm: 6, how: 'drown', by: 'water' })
+    if (h.breath < 24) g.hint('breath')
+    if (!h.breath && g.tick % 24 === 0) {
+      harmHero(g, { harm: 6, how: 'drown', by: 'water' })
+      if (g.tick % 72 === 0) g.say('水を飲んだ。浅い所へ上がらないと溺れる')
+    }
   } else if (h.running)
     h.breath = Math.max(0, h.breath - (6.6 + bulk * 3) * dt * (h.cls === 'hunter' ? 0.85 : 1))
   else if (!h.act)
@@ -271,7 +276,7 @@ function struggle(g: Game, h: Hero, i: Input) {
   if (held.pull <= 0) {
     delete h.held
     // 群れの中でも抜け出す間ができるように、寄っていた者も押しのける。
-    h.loose = g.tick + 3 * rate
+    h.loose = g.tick + 5 * rate
     for (const o of g.active) {
       if (o === f || o.dead !== undefined || o.layer !== h.layer || dist(o, h) > 1.7) continue
       if (foeOf(o.kind).size !== 'human' || Math.abs(o.z - h.z) > 1.2) continue
@@ -283,12 +288,12 @@ function struggle(g: Game, h: Hero, i: Input) {
     }
     delete h.act
     const small = foeOf(f.kind).size === 'small'
-    f.stagger = small ? 40 : 18
+    f.stagger = small ? 40 : 34
     const a = Math.atan2(f.y - h.y, f.x - h.x)
     f.vx += Math.cos(a) * 4
     f.vy += Math.sin(a) * 4
     delete f.act
-    f.cool['grab'] = g.tick + 40
+    f.cool['grab'] = g.tick + 6 * rate
     g.sound('shove', h, 8, { by: 'hero', stuff: 'cloth' })
     act(h, 'shove')
     h.act!.t = 5
@@ -312,9 +317,7 @@ function rung(g: Game, h: Hero, i: Input) {
   h.facing = c.turn
   if (drive && c.t % 12 === 0) g.sound('step', h, 3, { by: 'hero', stuff: 'wood' })
   if (h.z >= c.z1 - 0.02) {
-    h.x = c.x + Math.cos(c.turn) * 0.55
-    h.y = c.y + Math.sin(c.turn) * 0.55
-    h.z = g.space.stand(h.layer, h.x, h.y, c.z1 + 0.2)
+    Object.assign(h, summit(g.space, { ...c, layer: h.layer }))
     delete h.climbing
     delete h.act
   } else if (h.z <= c.z0 && !c.up) {
@@ -472,7 +475,9 @@ export function slide(g: Game, h: Hero) {
       return water !== dry && d > 1.45 && d > was
     }
     // 歩いている間は、落ちれば傷つく高さの縁で止まる。走る時と避ける時は、そのまま落ちる。
-    const careful = h.vz === 0 && !h.running && h.act?.name !== 'dodge' && !h.stagger && !h.held
+    // 弱い攻撃でよろめいても踏みとどまり、大きな敵に弾き飛ばされた時は落ちる。
+    const flung = h.stagger > 0 && Math.hypot(h.vx, h.vy) > 4.2
+    const careful = h.vz === 0 && !h.running && h.act?.name !== 'dodge' && !flung && !h.held
     // 階段の途中では、低い所からも横へ踏み外さない。
     const deck = space.deck(h.layer, old.x, old.y, h.z),
       edge = !deck ? brink.ground : Math.abs(deck.rise ?? 0) > 1 ? 0.6 : brink.deck

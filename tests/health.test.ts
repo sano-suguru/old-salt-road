@@ -232,6 +232,15 @@ describe('暮らしの具合', () => {
     run(g, 90, go(0))
     expect(g.state.hero.wet).toBeGreaterThan(0.2)
   })
+  it('泳いで息が減ると先に知らせ、尽きてから傷つく', () => {
+    const g = arena({ height: () => -3, water: () => 0 }),
+      { hero } = g.state
+    hero.z = -1.3
+    const { news } = run(g, 900, go(0), () => hero.hp < 100)
+    expect(news.some((n) => n.kind === 'hint' && n.id === 'breath')).toBe(true)
+    expect(hero.hp).toBeLessThan(100)
+    expect(hero.breath).toBe(0)
+  })
   it('荷が重いと遅くなり、減らせば元の速さで走れる', () => {
     expect(burdened(6)).toBeLessThan(burdened(0) * 0.8)
     const g = arena(),

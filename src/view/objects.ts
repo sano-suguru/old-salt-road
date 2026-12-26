@@ -80,6 +80,7 @@ export function objects(g: Game, out: Thing[], sees: Sees, k: number) {
       z: d.z,
       turn: chance(d.id, 3, 1) * 6.28,
       lit: !!d.lit,
+      cold: !!def.light && !d.lit,
     })
   }
   if (g.flag('millOn') && !h.layer && Math.hypot(wheel.x - h.x, wheel.y - h.y) < 34)
@@ -190,5 +191,6 @@ export function builtThings(b: Built, out: Thing[], burning = false) {
       z: b.z,
       turn: b.turn,
       lit: b.kind === 'fire' && burning,
+      cold: b.kind === 'fire' && !burning,
     })
 }
