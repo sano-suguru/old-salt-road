@@ -65,7 +65,7 @@ export const gaits: Partial<Record<string, Gait>> = {
   hare: gait('hare', 0.9, 0),
   hen: gait('bird', 0.22, 0.05),
   oswald: gait('boot', 0.85, 0.2, 1.5),
-  congregation: gait('groove', 0.7, 0, 1.9),
+  congregation: gait('groove', 1.1, 0, 3),
   golm: gait('giant', 1.6, 0.5, 1.2),
   knell: gait('giant', 3.4, 1.7, 2.2),
   wolfram: gait('boot', 0.75, 0.24, 1.5, 'drag'),

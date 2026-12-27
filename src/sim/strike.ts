@@ -114,6 +114,8 @@ export function slay(g: Game, f: Foe, from: number) {
 }
 const zoneOf = (height: number, f: Foe) =>
   foeOf(f.kind).tall < 0.7 ? 'body' : height > 0.5 ? 'head' : height < -0.5 ? 'legs' : 'body'
+// 水の底に立つ巨体は、足元より高い桟橋からも胴を斬れる。
+const above = (f: Foe) => clamp(foeOf(f.kind).tall - 3, 0, 2)
 // 当たりの有効期間。刃は左右へ順に抜けるので、通った所にいる相手だけに当たる。
 export function follow(g: Game, h: Hero, a: Act) {
   const m = moveOf(h, a),
@@ -140,7 +142,7 @@ export function follow(g: Game, h: Hero, a: Act) {
     .filter(({ f, d }) => {
       if (d > m.reach) return false
       const high = f.z + (f.aloft ?? 0) - h.z
-      if (high > 2.1 || high < -1.2) return false
+      if (high > 2.1 || high < -1.2 - above(f)) return false
       const off = wrap(toward(h, f) - aim),
         wide = Math.atan2(foeOf(f.kind).r, Math.max(0.3, d + foeOf(f.kind).r))
       return off > Math.min(lo, hi) - wide && off < Math.max(lo, hi) + wide
@@ -150,7 +152,8 @@ export function follow(g: Game, h: Hero, a: Act) {
   for (const { f } of foes) {
     if (a.struck.filter((s) => s[0] !== '#').length >= through) break
     const eye = { x: h.x, y: h.y, z: h.z + 1.1 },
-      mid = { x: f.x, y: f.y, z: f.z + (f.aloft ?? 0) + Math.min(1.1, foeOf(f.kind).tall * 0.6) }
+      low = f.z + (f.aloft ?? 0) + Math.min(1.1, foeOf(f.kind).tall * 0.6),
+      mid = { x: f.x, y: f.y, z: clamp(eye.z, low, low + above(f)) }
     if (g.space.ray(h.layer, eye, mid, 'fly') < 1) continue
     a.struck.push(f.id)
     const bloody = !!a.item && !!h.right?.coat

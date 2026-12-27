@@ -15,14 +15,15 @@
   {
     "id": "congregation",
     "label": "沼の会衆",
-    "x": 751.81,
-    "y": 565.81,
-    "aim": -0.72,
+    "x": 749.5,
+    "y": 567.6,
+    "aim": -0.7,
     "hour": 14.5,
-    "pre": 13,
+    "pre": 60,
+    "dir": 3,
     "torch": true,
     "subject": "congregation",
-    "camera": [0, 0, 2.3, 52]
+    "camera": [0, 0, 3.5, 29]
   },
   {
     "id": "golm",

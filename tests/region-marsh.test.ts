@@ -1,4 +1,7 @@
 import { describe, expect, test } from 'vitest'
+import { toward } from '../src/core/math.ts'
+import { foeOf } from '../src/sim/data/foes.ts'
+import { start } from '../src/sim/foes/blow.ts'
 import { Game } from '../src/sim/game.ts'
 import { offers } from '../src/sim/offers.ts'
 import { newState } from '../src/sim/state.ts'
@@ -146,6 +149,27 @@ describe('沼の会衆', () => {
     expect(boss(g).act ?? boss(g).mind).toBeDefined()
     const [again, whole] = forked(g, 300, () => ({ mx: 0.6, my: 0.2 }))
     expect(again).toEqual(whole)
+  })
+  test('桟橋の上から斬れ、振り下ろしは走り抜ければ当たらない', () => {
+    const face = (moves: boolean) => {
+      const g = meet({ x: 749.5, y: 567.6, z: 5.5 }),
+        h = g.state.hero,
+        f = boss(g)
+      Object.assign(f, { x: 751.5, y: 564.2, facing: toward(f, h) })
+      const slam = foeOf(f.kind).blows[0]!
+      start(g, f, slam)
+      const { hp } = h
+      run(g, slam.beat[0] + slam.beat[1], () => (moves ? { mx: -1, my: 0, run: true } : {}))
+      return hp - h.hp
+    }
+    expect(face(false)).toBeGreaterThan(10)
+    expect(face(true)).toBe(0)
+    const g = meet({ x: 749.5, y: 567.6, z: 5.5 }),
+      f = boss(g)
+    Object.assign(f, { x: 750.6, y: 565.2 })
+    const { hp } = f
+    run(g, 40, () => ({ attack: true, aimed: true, aim: toward(g.state.hero, f) }))
+    expect(f.hp).toBeLessThan(hp)
   })
   test('棟の上には届かず、代わりに溺死者を呼ぶ', () => {
     const g = meet({ x: 762.35, y: 569, z: 8.2 })

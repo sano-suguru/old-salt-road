@@ -46,14 +46,16 @@ export function congregation(g: Game, f: Foe, d: FoeDef, v: View) {
     if (tip(g, f, d)) return
     if (tryBlow(g, f, d, v)) return
     // 届かない所へ上がった相手には、沈んでいる者を呼ぶ。
-    const beyond = v.d > 5.5 || Math.abs(t.z - f.z) > 2.6
+    const beyond = v.d > 7.5 || Math.abs(t.z - f.z) > 2.6
     if (beyond && g.tick > (f.cool['wail'] ?? 0)) {
       wail(g, f)
       return
     }
     const p = beside(g, f, t)
+    // 腕の上がらない高さの相手には寄らず、離れて見上げる。
     if (
       !p ||
+      (t.z - f.z > 3.6 && v.d < 8) ||
       go(g, f, d, p, { speed: f.form['phase'] === 2 ? d.fast * 1.25 : d.fast, stop: 0.8 })
     ) {
       halt(f)
@@ -76,7 +78,7 @@ export function congregation(g: Game, f: Foe, d: FoeDef, v: View) {
 function beside(g: Game, f: Foe, t: Spot) {
   let best: Spot | undefined,
     least = 1e9
-  for (const r of [0, 2.4, 3.6, 5])
+  for (const r of [0, 2.6, 4, 5.8])
     for (let k = 0; k < (r ? 12 : 1); k++) {
       const x = t.x + Math.cos((k * Math.PI) / 6) * r,
         y = t.y + Math.sin((k * Math.PI) / 6) * r,
@@ -94,16 +96,16 @@ function beside(g: Game, f: Foe, t: Spot) {
 // 舟の下から起き上がり、ひっくり返す。
 function tip(g: Game, f: Foe, d: FoeDef) {
   const h = g.state.hero
-  if (!h.boat || dist(f, h) > 3.4 || g.tick < (f.cool['tip'] ?? 0)) return false
+  if (!h.boat || dist(f, h) > 4.8 || g.tick < (f.cool['tip'] ?? 0)) return false
   f.cool['tip'] = g.tick + 12 * rate
-  f.act = { name: 'slam', t: 0, beat: [30, 6, 34], struck: [], aim: toward(f, h) }
+  f.act = { name: 'slam', t: 0, beat: [36, 6, 40], struck: [], aim: toward(f, h) }
   face(f, d, h)
   g.sound('roar', f, 0, { who: f.kind, far: 40 })
   return true
 }
 deeds['slam'] = (g, f) => {
   const h = g.state.hero
-  if (f.kind !== 'congregation' || !h.boat || dist(f, h) > 4.4) return
+  if (f.kind !== 'congregation' || !h.boat || dist(f, h) > 6) return
   delete h.boat
   g.sound('splash', h, 20, { by: f.id })
   g.news.push({ kind: 'shake', force: 0.8, long: 14 })
