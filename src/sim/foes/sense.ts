@@ -51,9 +51,37 @@ export function guise(g: Game) {
   const near = g.active.filter(
     (f) => isDead(f.kind) && f.dead === undefined && f.layer === h.layer && dist(f, h) < 16,
   )
-  if (near.some((f) => f.mind === 'chase')) return 'もう見破られている'
-  if (near.some((f) => f.aware > 0.3)) return '死者の歩き方を真似ている……こちらを見ている者がいる'
+  const by = tell(g, near)
+  if (near.some((f) => f.mind === 'chase')) return by ? `${by}、見破られた` : 'もう見破られている'
+  if (near.some((f) => f.aware > 0.3))
+    return by
+      ? `${by}、こちらを見ている者がいる`
+      : '死者の歩き方を真似ている……こちらを見ている者がいる'
   return '死者の歩き方を真似ている'
+}
+// 真似を見破られる理由。匂いと近さは、画面からは読み取れない。
+function tell(g: Game, near: readonly Foe[]) {
+  const h = g.state.hero,
+    who = near.filter((f) => f.mind === 'chase' || f.aware > 0.3)
+  if (who.some((f) => dist(f, h) < scentOf(g, foeOf(f.kind)))) {
+    if (h.soaked > g.state.time) return '浴びた血が匂って'
+    if (h.right?.coat) return '刃に塗った血が匂って'
+    if (bleeding(h) > 0) return '傷の血が匂って'
+    if (stageOf(h.vein) > 0) return '体を巡る神の血が匂って'
+  }
+  return who.some((f) => dist(f, h) < 2.4) ? '近づきすぎて' : undefined
+}
+// 血の匂いが届く距離。
+const scentOf = (g: Game, d: FoeDef) => {
+  const h = g.state.hero
+  return (
+    (d.smell ?? 0) *
+    (stageOf(h.vein) * 0.16 +
+      (h.cls === 'robber' ? 0.14 : 0) +
+      Math.min(0.5, bleeding(h) * 0.5) +
+      (h.right?.coat ? 0.4 : 0) +
+      (h.soaked > g.state.time ? 1.6 : 0))
+  )
 }
 const rivals: Partial<Record<string, (kind: string) => boolean>> = {
   wolf: (k) => isDead(k) || k === 'hound' || k === 'ghoul',
@@ -77,7 +105,6 @@ export function sense(g: Game, f: Foe, d: FoeDef): View {
     // 昼の死者は、すぐそばまで来た者にしか気づかない。
     dull =
       isDead(f.kind) && !night && f.mind !== 'chase' && f.mind !== 'notice' && f.mind !== 'wary'
-  const stage = stageOf(h.vein)
   if (h.dead === undefined && f.layer === h.layer && !g.state.after) {
     const eye = { x: f.x, y: f.y, z: f.z + (f.aloft ?? 0) + d.tall * 0.85 },
       body = { x: h.x, y: h.y, z: h.z + (h.crouch ? 0.75 : 1.35) }
@@ -90,14 +117,7 @@ export function sense(g: Game, f: Foe, d: FoeDef): View {
     if (dull) range = Math.min(range, 2.6)
     if (blended(g) && isDead(f.kind) && !chasing) range *= 0.12
     // 神の血の匂いは、死者を振り向かせる。
-    const scent =
-      (d.smell ?? 0) *
-      (stage * 0.16 +
-        (h.cls === 'robber' ? 0.14 : 0) +
-        Math.min(0.5, bleeding(h) * 0.5) +
-        (h.right?.coat ? 0.4 : 0) +
-        (h.soaked > g.state.time ? 1.6 : 0)) *
-      (dull ? 0.35 : 1)
+    const scent = scentOf(g, d) * (dull ? 0.35 : 1)
     // 空から見下ろす者は、輪を描いていても獲物から目を離さない。
     const wide = !chasing ? 1.25 : d.size === 'air' ? 3.2 : 1.9,
       front = Math.abs(wrap(toward(f, h) - f.facing)) < wide
