@@ -78,11 +78,11 @@ const curtain =
           x,
           0.2,
         )
-      // 矢を射る細い穴
+      // 丸い覗き穴から、矢を射る切れ目が下へ細る。
       const s = Math.abs(ax - 2),
         slit = Math.min(
-          Math.max(s - 0.07, Math.abs(z - 4.35) - 0.55),
-          Math.max(s - 0.22, Math.abs(z - 4.45) - 0.07),
+          Math.max(s - 0.05 - 0.09 * (z - 3.8), 3.8 - z, z - 4.6),
+          Math.hypot(s, z - 4.62) - 0.22,
         )
       trim(Math.max(s - 0.34, Math.abs(z - 4.35) - 0.72, Math.abs(v) - 0.05, -slit), x, z)
       put(Math.max(slit, Math.abs(v) - 0.03), stuff.dark)

@@ -904,7 +904,8 @@ export function altar(x: number, y: number, z: number) {
         -0.3 - y,
         low - z,
       ) * 0.85,
-    spill = Math.abs(u0 - 0.27) - 0.02 - 0.09 * cloud(x * 9, z * 4, 1) * clamp((z - 0.5) * 3)
+    spill =
+      Math.abs(u0 - 0.27) - 0.02 - 0.13 * cloud(x * 7, y * 6 + z * 4, 1) * clamp((z - 0.5) * 3)
   if (y > 0.3 && crest(u0, z - 0.78, 0.1) < 0) dye(cloth, tone.timber, 0.06)
   else if (spill < 0) dye(cloth, tone.gore, 0.5, 0.2)
   else if (y > 0.3 && z < low + 0.09) hem(cloth, x * 2, z, 5)
@@ -1112,16 +1113,7 @@ const coffinLid = (x: number, y: number, z: number) => {
     x,
     Math.abs(x + 0.06) < 0.021 ? -1 : 0.8,
   )
-  put(
-    Math.max(
-      Math.min(box(x, y + 0.2, 0, 0.034, 0.34, 1), box(x, y + 0.36, 0, 0.16, 0.034, 1)),
-      Math.abs(z - 0.08) - 0.03,
-    ),
-    stuff.iron,
-    0,
-    0,
-    0.7,
-  )
+  put(Math.max(crest(x, -y - 0.38, 0.21, 0.17), Math.abs(z - 0.08) - 0.03), stuff.iron, 0, 0, 0.7)
 }
 export function coffinOpen(x: number, y: number, z: number) {
   casket(x, y, z)
