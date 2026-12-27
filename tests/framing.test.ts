@@ -12,6 +12,7 @@ const plain: Around = {
   vast: false,
   grand: false,
   tall: false,
+  loom: false,
   narrow: false,
 }
 const settle = (f: Framing, o: Partial<Around>, seconds: number) => {
@@ -94,6 +95,15 @@ describe('カメラの引きと寄せ', () => {
     expect(fight.step).toBe(steps.open)
     expect(Math.abs(fight.lean.x)).toBeLessThan(1)
     expect(watch({}, (g) => put(g, 'walker', 18, 0)).step).toBe(steps.open)
+  })
+  it('家より高い敵と戦う間は、頭が入るまで引いて中心を上げる', () => {
+    const fight = watch({}, (g) => put(g, 'knell', 0, -8, { ...hunting(g), form: { awake: 1 } }))
+    expect(fight.step).toBe(steps.open - 1)
+    expect(fight.lean.y).toBeLessThan(-1)
+    // 手前に立つ敵は、もう画面に入っている。
+    const front = watch({}, (g) => put(g, 'sexton', 0, 8, hunting(g)))
+    expect(front.step).toBe(steps.open - 1)
+    expect(Math.abs(front.lean.y)).toBeLessThan(1)
   })
   it('壁に挟まれた細長い所だけを廊下とみなす', () => {
     expect(corridor(1)).toBe(true)

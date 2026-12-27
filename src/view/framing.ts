@@ -18,6 +18,8 @@ export type Around = {
   grand: boolean
   // 見上げるほど高い塔の近く。
   tall: boolean
+  // 家より高い敵のそば。戦いの間も、頭が画面に入るまで引く。
+  loom: boolean
   narrow: boolean
 }
 // 部屋の出入りと追跡はすぐに、眺めの良し悪しは続いた時だけ切り替える。
@@ -28,7 +30,9 @@ export class Framing {
   step(a: Around, dt: number) {
     const base = a.indoors || (a.under && !a.fight && !a.vast) ? steps.indoors : steps.open
     const want = a.fight
-      ? 0
+      ? a.loom
+        ? -1
+        : 0
       : a.tall && !a.indoors
         ? -2
         : a.grand || (a.vast && !a.indoors)
@@ -79,6 +83,10 @@ const sights: Readonly<Record<string, number>> = {
 // 見上げるほど高い塔と、頂の高さ。近づくと大きく引き、頂が画面に入るまで中心を上げる。
 const towers: Readonly<Record<string, number>> = { bloodTower: 19 }
 const under = { near: 27, k: ladder[steps.open - 2]!, half: 164, most: 80 } as const
+const looming = { tall: 6, near: 20, k: ladder[steps.open - 1]!, most: 70 } as const
+// 高さ top の頂が画面の上の端に届くまで、中心を上げる長さ（画素）。
+const lift = (k: number, back: number, top: number, most: number) =>
+  clamp(k * (back * sinB + top * cosB) - under.half, 0, most) / sinB
 const lists = new WeakMap<Site, readonly Item[]>()
 const landmarks = (site: Site) => {
   let list = lists.get(site)
@@ -123,15 +131,17 @@ export class Watch {
   private seen = -9
   private grand = false
   private tall = false
+  private loom = false
   private tight = false
   private pull: Spot = { x: 0, y: 0 }
+  private raise: Spot = { x: 0, y: 0 }
   private lean: Spot = { x: 0, y: 0 }
   reset() {
     this.framing.reset()
     this.next = 0
     this.seen = -9
-    this.grand = this.tall = this.tight = false
-    this.pull = this.lean = { x: 0, y: 0 }
+    this.grand = this.tall = this.loom = this.tight = false
+    this.pull = this.raise = this.lean = { x: 0, y: 0 }
   }
   // 大きさの段と、画面の画素で測ったずれを返す。
   look(
@@ -159,10 +169,18 @@ export class Watch {
         Math.hypot(z.x - eye.x, z.y - eye.y) < z.r,
     )
     const step = this.framing.step(
-      { ...where, fight, vast, grand: this.grand, tall: this.tall, narrow: this.tight },
+      {
+        ...where,
+        fight,
+        vast,
+        grand: this.grand,
+        tall: this.tall,
+        loom: this.loom,
+        narrow: this.tight,
+      },
       dt,
     )
-    const to = fight || hero.dead !== undefined ? { x: 0, y: 0 } : this.pull
+    const to = hero.dead !== undefined ? { x: 0, y: 0 } : fight ? this.raise : this.pull
     this.lean = { x: chase(this.lean.x, to.x, 1.3, dt), y: chase(this.lean.y, to.y, 1.3, dt) }
     return { step, lean: this.lean }
   }
@@ -174,7 +192,9 @@ export class Watch {
     { indoors, angle }: { indoors: boolean; angle: number },
     seconds: number,
   ) {
-    let best = 0
+    let best = 0,
+      loom = false,
+      up = 0
     const pull = { x: 0, y: 0 }
     const attract = (p: Spot, weight: number) => {
       const d = Math.hypot(p.x - eye.x, p.y - eye.y),
@@ -190,7 +210,14 @@ export class Watch {
       if (f.dead !== undefined || !giant(f.kind) || !shown(f)) continue
       this.seen = seconds
       attract(f, 46)
+      const { tall } = foeOf(f.kind)
+      if (tall < looming.tall || Math.hypot(f.x - eye.x, f.y - eye.y) > looming.near) continue
+      loom = true
+      const back = (eye.x - f.x) * Math.sin(angle) + (eye.y - f.y) * Math.cos(angle)
+      up = Math.max(up, lift(looming.k, back, f.z + tall - eye.z, looming.most))
     }
+    this.loom = loom
+    this.raise = { x: -Math.sin(angle) * up, y: -Math.cos(angle) * up }
     let front = false,
       high = false
     if (!indoors && !eye.layer)
@@ -204,9 +231,9 @@ export class Watch {
           if (Math.abs(wrap(toward(eye, it) - g.state.hero.facing)) > 1.9) continue
           // 頂が画面の上の端に届くまで。手前に立つ塔は、もう下の方に見えている。
           const back = (eye.x - it.x) * Math.sin(angle) + (eye.y - it.y) * Math.cos(angle),
-            rise = clamp(under.k * (back * sinB + top * cosB) - under.half, 0, under.most)
-          if (rise / sinB <= best) continue
-          best = rise / sinB
+            rise = lift(under.k, back, top, under.most)
+          if (rise <= best) continue
+          best = rise
           pull.x = -Math.sin(angle) * best
           pull.y = -Math.cos(angle) * best
           continue
