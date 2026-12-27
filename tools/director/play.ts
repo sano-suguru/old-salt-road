@@ -3,10 +3,11 @@ import { Game } from '../../src/sim/game.ts'
 import { still } from '../../src/sim/input.ts'
 import { isNight, newState, nightOf } from '../../src/sim/state.ts'
 import { begin, step } from '../../src/sim/step.ts'
+import type { Site } from '../../src/world/site.ts'
 import type { Location } from './story.ts'
 
 // 各カットに新しい世界を用意する。セーブや直前のカットの状態は引き継がない。
-export function start(o: Location) {
+export function start(o: Location, site?: Site) {
   const { layer = 0, hero = 'knight', aim = 0, weather = 'clear', pre = 60 } = o
   const state = newState(1, hero, { layer, x: o.x, y: o.y, z: 0, turn: aim })
   state.time = o.hour
@@ -20,7 +21,7 @@ export function start(o: Location) {
     state.beat.next = o.hour + 0.4
     state.flags['beatNight'] = nightOf(state) + 1
   }
-  const game = new Game(state),
+  const game = new Game(state, site),
     h = state.hero
   if (layer && !game.site.cave(layer)) throw Error(`地下の階がありません: ${layer}`)
   const floor = (x: number, y: number) =>
