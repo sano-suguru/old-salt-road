@@ -49,8 +49,8 @@ export const trades = {
   townsman: {
     frames: ['thin', 'maimed'],
     hues: [
-      { skin: 0x7d8078, cloth: 0x4a5a6a, trim: 0x4b4238, hair: 0x2b2220 },
-      { skin: 0x8a8270, cloth: 0x5d6a3e, trim: 0x3d3a44, hair: 0x4a2d1c },
+      { skin: 0x7d8078, cloth: 0x4b545c, trim: 0x4b4238, hair: 0x2b2220 },
+      { skin: 0x8a8270, cloth: 0x595f42, trim: 0x3d3a44, hair: 0x4a2d1c },
     ],
     hat: (skull) => [lank(skull)],
     top: (body, _cut, seed) => [
@@ -75,8 +75,8 @@ export const trades = {
     frames: ['slight'],
     ways: ['arched', 'lamed'],
     hues: [
-      { skin: 0x868a90, cloth: 0x4c5070, trim: 0x5a3a3a, hair: 0x1d1a20 },
-      { skin: 0x8a8378, cloth: 0x6d2f34, trim: 0x5a3a3a, hair: 0x57412a },
+      { skin: 0x868a90, cloth: 0x494b59, trim: 0x5a3a3a, hair: 0x1d1a20 },
+      { skin: 0x8a8378, cloth: 0x522d2b, trim: 0x5a3a3a, hair: 0x57412a },
       { skin: 0x84877c, cloth: 0x4f5a48, trim: 0x4a4036, hair: 0x6a4a2c },
     ],
     hat: (skull) => [long(skull)],
@@ -199,7 +199,7 @@ export const trades = {
     ways: ['lamed', 'stumbling'],
     hues: [
       { skin: 0x857a68, cloth: 0x6b5a38, trim: 0x3f4a3a, hair: 0x3a2a1c },
-      { skin: 0x7e8076, cloth: 0x566a4a, trim: 0x57442f, hair: 0x2b2220 },
+      { skin: 0x7e8076, cloth: 0x535c48, trim: 0x57442f, hair: 0x2b2220 },
     ],
     hat: (skull, seed) => [
       {
@@ -235,8 +235,8 @@ export const trades = {
     frames: ['mailed', 'thin', 'maimed'],
     ways: ['scurrying', 'hitching', 'lamed'],
     hues: [
-      { skin: 0x7d8078, cloth: 0x6a3a34, trim: 0x4a4648, hair: 0x2b2220 },
-      { skin: 0x82796c, cloth: 0x3e5262, trim: 0x46403a, hair: 0x2b2220 },
+      { skin: 0x7d8078, cloth: 0x52342e, trim: 0x4a4648, hair: 0x2b2220 },
+      { skin: 0x82796c, cloth: 0x424d55, trim: 0x46403a, hair: 0x2b2220 },
     ],
     hat: (skull, seed) => [
       { field: carved(brim(0.17, -0.1, 0.25), swell(skull, -0.01)), ink: rust(seed + 1) },
@@ -436,7 +436,7 @@ export const trades = {
   bride: {
     frames: ['slight'],
     ways: ['mimicking', 'arched', 'backward'],
-    hues: [{ skin: 0x8b9094, cloth: 0x9a958a, trim: 0x6e2430, hair: 0x2a1d1a }],
+    hues: [{ skin: 0x8b9094, cloth: 0x9a958a, trim: 0x54262a, hair: 0x2a1d1a }],
     hat: (skull, seed) => [
       long(skull),
       {
@@ -490,7 +490,7 @@ export const trades = {
     frames: ['broad', 'stout', 'thin'],
     ways: ['waddling', 'mimicking', 'hitching'],
     hues: [
-      { skin: 0x827c70, cloth: 0x4e2c46, trim: 0x6a4a2c, hair: 0x5a5248 },
+      { skin: 0x827c70, cloth: 0x402d35, trim: 0x6a4a2c, hair: 0x5a5248 },
       { skin: 0x7d8078, cloth: 0x2f4a42, trim: 0x57412a, hair: 0x3a2a1c },
     ],
     hat: (skull) => [

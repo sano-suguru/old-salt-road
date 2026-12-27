@@ -115,6 +115,9 @@ export class Atlas {
   survey(near: Map<string, number>) {
     this.near = near
     this.skipped.clear()
+    // 前の場所の部品は、使った直後でも空けられるようにする。残すと、移った先の建物が入らない。
+    // 今も見えている物は、次のコマで使用中に戻る。
+    for (const m of this.models.values()) if (!near.has(m.name)) m.used = -1e6
   }
   // 使う部品を頼む。置き終えていれば返す。
   want(name: string): Model | undefined {

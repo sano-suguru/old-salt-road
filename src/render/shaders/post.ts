@@ -377,7 +377,9 @@ void main(){
  }
  vec3 c=texelFetch(picture,look,0).rgb;
  float grey=dot(c,vec3(.3,.55,.15));
- c=mix(vec3(grey),c,mood.y);
+ // 青と緑を沈め、火と血の色だけを残す。
+ float high=max(c.r,max(c.g,c.b));
+ c=mix(vec3(grey),c,mood.y*mix(.62,1.,smoothstep(.04,.34,(c.r-max(c.g,c.b))/max(high,.004))));
  c=pow(max(c,0.),vec3(1.04,1.05,1.02))*mood.x;
  float edge=smoothstep(.34,.78,length(from*vec2(1.,.92)));
  c*=1.-.58*edge;

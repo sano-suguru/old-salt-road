@@ -23,11 +23,11 @@ import type { Volume } from '../core/volume.ts'
 import { bare, bones, figure, type Form, type Outfit } from './common.ts'
 
 // 処刑人。黒い革と鉄に、深紅の布、赤い髪、古びた金を重ね、白い聖堂騎士と見分ける。
-const red = (v: number, gloss = 1) => tint(0x501219, v, gloss)
+const red = (v: number, gloss = 1) => tint(0x431719, v, gloss)
 const hide = (v: number) => tint(0x2d2a2f, v, 1)
 const iron = (v: number) => tint(0x565a61, v, 3)
 const linen = (v: number) => tint(0x85796a, v)
-const gold = (v: number) => tint(0x67502b, v, 2)
+const gold = (v: number) => tint(0x5a472a, v, 2)
 const rust = (v: number) => tint(0x401710, v, 2)
 // 革は大きな面のまま、擦れた所だけ明るくする。
 const leather =

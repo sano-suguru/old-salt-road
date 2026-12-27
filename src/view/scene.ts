@@ -1,6 +1,7 @@
 import { clamp, dist } from '../core/math.ts'
 import { Cast, Volumes, type Drawn, type Subject } from '../body/index.ts'
 import { Air } from '../render/air.ts'
+import { fireOf, frames } from '../render/sprites.ts'
 import { cutaway, severed } from '../render/cut.ts'
 import { Sight, type Lamp } from '../render/sight.ts'
 import { type Camera } from '../render/screen.ts'
@@ -598,14 +599,8 @@ export class Scene {
         ca = Math.cos(this.eye.angle),
         sa = Math.sin(this.eye.angle)
       const lean = clamp(-(vx * ca - vy * sa) * 2.1, -8, 8)
-      this.air.flame(
-        l.kind === 'candle' ? 'candle' : 'flame',
-        pose,
-        at[0],
-        at[1],
-        at[2] - 0.06,
-        lean,
-      )
+      const { list, down } = this.torchOf(l.kind)
+      this.air.flame(list, pose, at[0], at[1], at[2] - down, lean)
       return
     }
     if (!l.flame) return
@@ -617,33 +612,46 @@ export class Scene {
       g.space.ray(l.layer, { x: h.x, y: h.y, z: h.z + 1.5 }, l) < 0.94
     )
       return
-    const puff = { glow: open ? 2 : 1 } as const
+    const glow = open ? 2 : 1
+    // 器の縁が炎の根元を隠せるよう、手前へは少ししか寄せない。
     if (l.kind === 'blaze') {
-      const n = Math.max(1, Math.round(l.flame * 3))
+      // 燃え広がった所は、大小の火を散らして埋める。
+      const n = Math.max(1, Math.round(l.flame * 5))
       for (let i = 0; i < n; i++) {
         const a = i * 2.4,
-          r = l.flame * 0.7 * Math.sqrt(i / n)
+          r = l.flame * 0.8 * Math.sqrt(i / n),
+          wide = Math.min(0.62, 0.3 + l.flame * 0.3) * (i % 3 === 1 ? 0.6 : i % 3 === 2 ? 0.8 : 1)
         this.air.flame(
-          'fire',
-          pose + i * 3,
+          fireOf(wide * this.camera.k),
+          pose * (1 + (i % 4) * 0.08) + i * 5,
           l.x + Math.cos(a) * r,
           l.y + Math.sin(a) * r,
-          l.z - 0.5,
+          l.z - 0.4,
           0,
-          puff,
+          { glow },
         )
       }
-    } else if (l.kind === 'candle') this.air.flame('candle', pose, l.x, l.y, l.z, 0, puff)
-    else if (l.kind === 'fire' || l.kind === 'torch')
+    } else if (l.kind === 'candle')
+      this.air.flame(this.torchOf(l.kind).list, pose, l.x, l.y, l.z, 0, { glow })
+    else if (l.kind === 'fire' || l.kind === 'torch') {
+      const vessel = l.kind === 'fire' && l.flame > 0.25
       this.air.flame(
-        l.flame > 0.25 && l.kind === 'fire' ? 'fire' : 'flame',
+        vessel ? fireOf(l.flame * 1.75 * this.camera.k) : this.torchOf(l.kind).list,
         pose,
         l.x,
         l.y,
-        l.z - (l.flame > 0.25 && l.kind === 'fire' ? 0.45 : 0),
+        l.z - (vessel ? 0.4 : 0),
         0,
-        puff,
+        vessel ? { glow, near: l.flame > 0.4 ? 0.45 : 0.03 } : { glow },
       )
+    }
+  }
+  // 手に持つ火と蝋燭。引いた画面では、倍率に合う小さな絵へ替える。
+  private torchOf(kind: string) {
+    const { k } = this.camera
+    if (kind === 'candle')
+      return { list: frames[k > 36 ? 'candle' : k > 20 ? 'candleMid' : 'candleFar'], down: 0.06 }
+    return k > 36 ? { list: frames.flame, down: 0.06 } : { list: fireOf(0.23 * k), down: 0.02 }
   }
   private ids = new Map<string, number>()
   private idOf(id: string) {

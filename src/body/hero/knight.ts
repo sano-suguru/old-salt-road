@@ -21,12 +21,12 @@ import { trail } from '../core/sway.ts'
 import type { Volume } from '../core/volume.ts'
 import { bare, bones, type Form, type Outfit } from './common.ts'
 
-const linen = (v: number) => tint(0x85878a, v)
-const wool = (v: number) => tint(0x3a3d49, v)
+const linen = (v: number) => tint(0x756d5d, v)
+const wool = (v: number) => tint(0x35363c, v)
 const hide = (v: number) => tint(0x40251a, v, 2)
-const red = (v: number) => tint(0x5e161c, v)
-const brass = (v: number) => tint(0x7a5c2a, v, 5)
-const metal = (v: number) => tint(0x535862, v, 2)
+const red = (v: number) => tint(0x45191a, v)
+const brass = (v: number) => tint(0x62492a, v, 5)
+const metal = (v: number) => tint(0x4b4d50, v, 2)
 const worn =
   (base = 1): Ink =>
   (x, y, z) =>
@@ -103,7 +103,7 @@ function torso(b: Form): Volume {
             : x > 0 &&
                 ((Math.abs(y) < 0.011 && z > 0.15) ||
                   (Math.abs(z - 0.3) < 0.011 && Math.abs(y) < 0.05))
-              ? tint(0x7a5c2a, 0.95, 1)
+              ? tint(0x62492a, 0.95, 1)
               : x > 0 && Math.abs(y) < 0.011
                 ? metal(1.35)
                 : worn()(x, y, z, 0),
@@ -320,7 +320,7 @@ function upperArm(b: Form, side: number): Volume {
 const bracer = (arm: Field, _side: number): Layer[] => [
   {
     field: within(swell(arm, 0.019), (_x, _y, z) => Math.max(z + 0.03, -0.2 - z)),
-    ink: (_x, _y, z) => (z > -0.055 || z < -0.18 ? brass(0.85) : tint(0x535862, 0.95, 3)),
+    ink: (_x, _y, z) => (z > -0.055 || z < -0.18 ? brass(0.85) : tint(0x4b4d50, 0.95, 3)),
   },
   { field: within(swell(arm, 0.017), (_x, _y, z) => z + 0.2), ink: hide(1.1) },
 ]
@@ -526,7 +526,7 @@ function tail(head: Frame, bobs: Bobs, dt: number): readonly Piece[] {
 }
 const lower = (y: number) => 0.166 - Math.abs(y) * 0.1
 const upper = (y: number) => 0.238 + Math.max(0, Math.abs(y) - 0.02) * 0.35
-const pale = (v: number) => tint(0x8b8e96, v, 3)
+const pale = (v: number) => tint(0x7c786c, v, 3)
 // 額の下から鼻までを覆う仮面。口元と顎の肌を見せ、眉と鼻筋の金を十字にする。
 // 白い面を顎まで続けたり覗き穴を太くしたりすると、小さく映ったときに骸骨の顔に見える。
 function mask(skull: Field): Layer[] {
@@ -539,7 +539,7 @@ function mask(skull: Field): Layer[] {
     ),
     (x, y, z) => Math.max(0.03 - x, lower(y) - z, z - upper(y)),
   )
-  const gold = tint(0x7a5c2a, 1.1, 2)
+  const gold = tint(0x62492a, 1.1, 2)
   const layers: Layer[] = [
     {
       field: plate,

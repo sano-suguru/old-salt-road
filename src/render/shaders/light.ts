@@ -260,7 +260,8 @@ void main(){
   // 昼は地面からの照り返しで、日陰の壁と屋根の裏にも色を残す。
   lit+=day*vec3(.4,.39,.42)*(.72+.28*dot(n.xy,vec2(.8,.6)))*smoothstep(.2,2.4,tall);
  }
- // 人物の足元は暗く、輪郭の片側だけに青白い光を乗せる。
+ // 人物の足元は暗くし、輪郭の光は金属と濡れた物だけに乗せる。布と肌は艶を出さず、面の明るさで地面から離す。
+ float slick=smoothstep(.22,.62,b.a);
  // 体が重なる所では、いちばん近い体の光だけを使い、群れを一つの塊に見せない。
  float edge=0.,near=0.,own=1.,nearest=9.;vec3 cold=vec3(0.);
  for(int i=0;i<bodyCount;i++){
@@ -268,19 +269,19 @@ void main(){
   float far=length(q.xy),wide=max(.8,bodies[i].w*.46);
   if(far>wide+.3)continue;
   // 足元の影。背後にいる者の大きさは、この影だけで伝わる。
-  if(q.z<.1&&q.z>-.3)lit*=mix(.42,1.,smoothstep(.12,.5*clamp(bodies[i].w/1.9,1.,3.),far));
+  if(q.z<.1&&q.z>-.3)lit*=mix(.3,1.,smoothstep(.12,.54*clamp(bodies[i].w/1.9,1.,3.),far));
   else if(far<wide&&q.z>0.&&q.z<bodies[i].w+.3){
    near=1.;
    if(far<nearest){
     nearest=far;own=i==0?1.:0.;
-    cold=i==0?vec3(0.):vec3(.3,.46,.5)*mix(1.,1.3,day)*(.35+1.1*pow(1.-abs(dot(n,toEye)),1.4))*smoothstep(.06,.3,q.z)*smoothstep(wide,wide*.7,far)*(1.-.5*direct)*mix(.4,1.,smoothstep(.5,1.6,r));
+    cold=i==0?vec3(0.):mix(vec3(.4,.4,.38),vec3(.34,.43,.46),slick)*mix(1.,1.3,day)*(mix(.72,.42,slick)+1.1*slick*pow(1.-abs(dot(n,toEye)),1.4))*smoothstep(.06,.3,q.z)*smoothstep(wide,wide*.7,far)*(1.-.5*direct)*mix(.4,1.,smoothstep(.5,1.6,r));
    }
    edge=max(edge,max(step(.5,z-front(depth,at+ivec2(-1,0))),step(.5,z-front(depth,at+ivec2(0,1))))*(i==0?1.:.8));
   }
  }
  lit+=cold;
  // 主人公の体だけに弱い光を足し、暗い地面から輪郭を離す。
- lit+=mix(.25,1.,own)*vec3(.62,.62,.68)*mix(1.,2.6,day)*(.5+.9*pow(1.-abs(dot(n,toEye)),1.5))*smoothstep(.06,.22,tall)*smoothstep(2.3,2.,tall)*smoothstep(.95,.6,r)*(1.-.55*direct);
+ lit+=mix(.25,1.,own)*vec3(.6,.6,.62)*mix(1.,2.3,day)*(mix(.5,.26,slick)+.8*slick*pow(1.-abs(dot(n,toEye)),1.5))*smoothstep(.06,.22,tall)*smoothstep(2.3,2.,tall)*smoothstep(.95,.6,r)*(1.-.55*direct);
  // 角と上の縁に、当たっている光の色で1画素の照り返しを入れる。人物には専用の縁取りがある。
  float rim=0.;
  if(near==0.&&b.a>.1/255.&&!water){
@@ -380,7 +381,7 @@ void main(){
   if(self)c+=pressed*border*(tile.rgb*.9+vec3(.3,.25,.17));
   else c*=1.-pressed*.75*border;
  }
- c+=edge*(tile.rgb*.55+.1)*mix(vec3(.6,.85,1.35),vec3(.42,.45,.5),day);
+ c+=edge*mix(.22,1.,slick)*(tile.rgb*.55+.1)*mix(vec3(.6,.85,1.35),vec3(.42,.45,.5),day);
  if(mist.x>0.){
   // 足元を這う霧。灯りのそばでは、その色に染まる。
   vec2 w=p.xy*.17+vec2(mist.z*.05,-mist.z*.03);

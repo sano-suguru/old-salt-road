@@ -20,7 +20,7 @@ import * as terrain from './shaders/ground.ts'
 import * as lighting from './shaders/light.ts'
 import * as post from './shaders/post.ts'
 import { chartCells, chartMetres, type Sight } from './sight.ts'
-import { sheetSide, sprites } from './sprites.ts'
+import { sheetTall, sheetWide, sprites } from './sprites.ts'
 
 const two = <T>(make: () => T): [T, T] => [make(), make()]
 type Triple = readonly [number, number, number]
@@ -208,14 +208,14 @@ export class Stage {
     )
     kit.plane('swatch', gl.RGBA8, 256, rows)
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, rows, gl.RGBA, gl.UNSIGNED_BYTE, tones())
-    kit.plane('sprites', gl.RGBA8, sheetSide, sheetSide)
+    kit.plane('sprites', gl.RGBA8, sheetWide, sheetTall)
     gl.texSubImage2D(
       gl.TEXTURE_2D,
       0,
       0,
       0,
-      sheetSide,
-      sheetSide,
+      sheetWide,
+      sheetTall,
       gl.RGBA,
       gl.UNSIGNED_BYTE,
       sprites(),

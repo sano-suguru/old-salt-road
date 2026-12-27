@@ -18,7 +18,7 @@ import { robber } from './robber.ts'
 
 const outfits: Readonly<Record<string, Outfit>> = { knight, headsman, hunter, robber }
 export const heroes = Object.keys(outfits)
-const dress: Dress = { hair: 0x83808b, cloth: 0x2a2930, trim: 0x2a2930, skin: 0xb0866e }
+const dress: Dress = { hair: 0x67615f, cloth: 0x2a2930, trim: 0x2a2930, skin: 0x967262 }
 
 const kits: Readonly<
   Record<string, (out: Volumes, p: Placed, dress: Dress, s: Subject, m: Puppet) => void>
