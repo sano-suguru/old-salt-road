@@ -1,4 +1,6 @@
 import { expect, test } from 'vitest'
+import { turns } from '../src/core/math.ts'
+import { cosB, sinB } from '../src/render/screen.ts'
 import { beam, dazzled, lights, shining, sweep, watcher } from '../src/sim/bosses/eye.ts'
 import { doorState } from '../src/sim/doors.ts'
 import type { Game } from '../src/sim/game.ts'
@@ -6,6 +8,7 @@ import { offers } from '../src/sim/offers.ts'
 import { rate, type Foe } from '../src/sim/state.ts'
 import { around, eyeGate } from '../src/world/regions/fortress/socket.ts'
 import { floor, seat, socket } from '../src/world/regions/fortress/land.ts'
+import { inBox } from '../src/world/site.ts'
 import { glasses, toEye } from '../src/world/regions/fortress/ward.ts'
 import { carry, reload, run, use, village } from './sim-arena.ts'
 import { unreached } from './world-walk.ts'
@@ -337,4 +340,26 @@ test('楔の手前で打って眼に手を止められたら、光の届かな�
   delete g.state.hero.task
   drive(g)
   expect(g.flag('stake/fortress')).toBe(1)
+})
+test('割れ目と、そこへ案内する物は、初めの向きの画面で城壁や岩に隠れない', () => {
+  const g = village(),
+    { site } = g,
+    find = (end: string) => site.posts.find((p) => p.id.endsWith(end))!,
+    cleft = site.passages.find((p) => p.id.endsWith('fortress/cliff'))!.a
+  // 画面の奥から手前へ、見上げる線をたどる。
+  const hidden = (p: { x: number; y: number }) => {
+    const z = site.ground(p.x, p.y, 0) + 1
+    for (let d = 0.8; d < 30; d += 0.3) {
+      const x = p.x + Math.sin(turns) * d,
+        y = p.y + Math.cos(turns) * d,
+        up = z + (d * sinB) / cosB
+      if (site.ground(x, y, 0) > up) return true
+      if (site.boxesAt(0, x, y).some((b) => b.z0 < up && b.z1 > up && inBox(b, x, y))) return true
+    }
+    return false
+  }
+  // 城壁のすぐ裏は隠れる。
+  expect(hidden({ x: 1183.6, y: 141 })).toBe(true)
+  for (const p of [cleft, find('fortress/shore'), find('fortress/cairn')])
+    expect(hidden(p), `${p.x}, ${p.y}`).toBe(false)
 })
