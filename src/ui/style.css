@@ -566,6 +566,15 @@ input[type='range']:focus-visible {
   width: calc(300 * var(--px));
   flex: none;
 }
+.left:has(> .body) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.left > .body {
+  flex: 1;
+  min-height: 0;
+}
 .gear {
   display: grid;
   grid-template-columns: repeat(4, 1fr);

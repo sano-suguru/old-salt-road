@@ -104,7 +104,8 @@ export function harmHero(g: Game, b: Blow): 'blocked' | 'hit' | 'none' {
             ? '眼ににらまれ、手が止まった。楔の奥へ回れば、光は届かない'
             : '傷を受けて、手が止まった。すぐに構え直せば、続きから振れる',
         )
-      delete h.task
+      // 逃げ込む動作は、掴まれるまで続ける。
+      if (h.task?.act !== 'pass') delete h.task
       delete h.asleep
       if (h.act && h.act.t < h.act.beat[0]) delete h.act
       h.stagger = Math.max(h.stagger, Math.min(26, 5 + harm * 0.45))

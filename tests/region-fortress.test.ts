@@ -2,8 +2,10 @@ import { expect, test } from 'vitest'
 import { turns } from '../src/core/math.ts'
 import { cosB, sinB } from '../src/render/screen.ts'
 import { beam, dazzled, lights, shining, sweep, watcher } from '../src/sim/bosses/eye.ts'
+import { foeOf } from '../src/sim/data/foes.ts'
 import { doorState } from '../src/sim/doors.ts'
 import type { Game } from '../src/sim/game.ts'
+import { harmHero } from '../src/sim/hurt.ts'
 import { offers } from '../src/sim/offers.ts'
 import { rate, type Foe } from '../src/sim/state.ts'
 import { around, eyeGate } from '../src/world/regions/fortress/socket.ts'
@@ -11,7 +13,7 @@ import { floor, seat, socket } from '../src/world/regions/fortress/land.ts'
 import { Router } from '../src/world/route.ts'
 import { inBox } from '../src/world/site.ts'
 import { glasses, toEye } from '../src/world/regions/fortress/ward.ts'
-import { carry, reload, run, use, village } from './sim-arena.ts'
+import { carry, hunting, order, put, reload, run, use, village } from './sim-arena.ts'
 import { unreached } from './world-walk.ts'
 import { strokes } from '../src/world/lay/outside.ts'
 
@@ -405,3 +407,46 @@ test('割れ目から管の道までは、しゃがめばバジリスクに気�
   expect(low.chased).toBe(false)
   expect(pass({ run: true }).chased).toBe(true)
 }, 60000)
+
+test('追われている間は、楔より裂け目へ戻る操作を先に出す', () => {
+  const g = castle(1169, 172),
+    spot = nook(g),
+    first = () => offers(g)[0]?.act
+  move(g, spot.x, spot.y)
+  const post = g.site.posts.find((p) => p.id.endsWith('fortress/stake'))!
+  // 楔と裂け目を左右に見る向き。
+  g.state.hero.facing = Math.atan2(post.y - spot.y, post.x - spot.x) + Math.PI / 2
+  expect(first()).toBe('drive')
+  put(g, 'ghoul', -5, 0, hunting(g))
+  expect(first()).toBe('pass')
+})
+
+test('石の番兵の間の敵は、割れ目と神経の道へ逃げた者を追って入れる', () => {
+  const g = village(),
+    router = new Router(g.space),
+    seats = g.site.seats.filter((s) => s.kind === 'basilisk' && s.layer === layer(g))
+  expect(seats).toHaveLength(2)
+  for (const s of seats)
+    for (const [x, y] of [
+      [1189.4, 144],
+      [1187, 138],
+      [1186.6, 126],
+      [1203, 153.6],
+    ] as const) {
+      const to = { layer: s.layer, x, y, z: g.site.ground(x, y, s.layer) }
+      const want = { r: foeOf('basilisk').r, tall: 1.6, climb: false, vault: false }
+      expect(router.find(s, to, { ...want, most: 60000, within: 1 }), `${x},${y}`).toBeTruthy()
+    }
+})
+
+test('裂け目へ逃げ込む動作は、途中で傷を受けても続く', () => {
+  const g = castle(1169, 172),
+    spot = nook(g)
+  move(g, spot.x, spot.y)
+  const o = offers(g).find((v) => v.act === 'pass')!
+  order(g, { do: 'use', act: o.act, target: o.target, ...(o.data ? { data: o.data } : {}) })
+  run(g, 3)
+  harmHero(g, { harm: 12, how: 'slash', by: 'ghoul' })
+  run(g, 40, {}, () => g.state.hero.layer > 0)
+  expect(g.state.hero.layer).toBe(layer(g))
+})

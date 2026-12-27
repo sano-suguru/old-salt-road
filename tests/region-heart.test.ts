@@ -191,6 +191,17 @@ describe('心臓を守るもの', () => {
     const [again, whole] = forked(g, 10 * rate)
     expect(again).toEqual(whole)
   })
+  it('刃で打っても止まらず、手を当てる所を知らせる', () => {
+    const { g, at } = land()
+    g.active = []
+    for (const v of g.site.seats) g.state.spent[v.id] = 1
+    g.state.foes = []
+    at(core.x, core.y + 4.6)
+    const said: string[] = []
+    for (let i = 0; i < 3; i++)
+      said.push(...run(g, 40, (t) => ({ attack: t === 0, aimed: true, aim: -Math.PI / 2 })).said)
+    expect(said.filter((v) => v.includes('両手が届く'))).toHaveLength(1)
+  })
   it('倒さなくても、裏から心臓に手を当てれば静まる', () => {
     const { g, at } = land()
     at(core.x - 7.4, core.y)

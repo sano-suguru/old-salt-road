@@ -331,7 +331,7 @@ function task(g: Game, i: Input) {
   const h = g.state.hero,
     t = h.task
   if (!t || h.dead !== undefined) return
-  if (h.stagger > 0 || h.held) {
+  if ((h.stagger > 0 && t.act !== 'pass') || h.held) {
     delete h.task
     return
   }

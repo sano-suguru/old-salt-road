@@ -268,3 +268,29 @@ describe('深い水', () => {
     expect(g.state.hero.z).toBeLessThan(5)
   })
 })
+
+test('水門の小屋の石段には、横から入り込めない', () => {
+  const g = marsh({ x: 806.4, y: 562 })
+  // 石段の横から、段の高い所へ向かって歩く。
+  Object.assign(g.state.hero, { x: 805.5, y: 561.4, z: g.space.ground(0, 805.5, 561.4) })
+  let sunk = 0
+  run(g, 60, () => {
+    const { x, y, z } = g.state.hero
+    if (x < 806 && Math.abs(y - 559.3) < 0.6) sunk = Math.max(sunk, g.space.stand(0, x, y, 99) - z)
+    return { my: -1 }
+  })
+  expect(sunk).toBeLessThan(0.2)
+  // 正面からは上がれる。
+  Object.assign(g.state.hero, { x: 807.6, y: 559.3, z: g.space.ground(0, 807.6, 559.3) })
+  run(g, 90, { mx: -1 })
+  expect(g.state.hero.z - g.space.ground(0, 804, 559.3)).toBeGreaterThan(1)
+})
+test('網小屋の広い戸口は、戸と呼ぶ', () => {
+  const g = marsh({ x: 717.5, y: 566.6 }),
+    d = g.site.doors.find((v) => v.house?.name === '網小屋' && v.kind === 'gate')!
+  Object.assign(g.state.hero, { x: d.x, y: d.y, z: g.space.stand(0, d.x, d.y, d.z + 0.4) })
+  run(g, 1)
+  const texts = offers(g).map((o) => o.text)
+  expect(texts.some((v) => v.startsWith('戸を'))).toBe(true)
+  expect(texts.some((v) => v.startsWith('門'))).toBe(false)
+})

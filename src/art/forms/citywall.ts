@@ -125,6 +125,15 @@ const steep: Shape = (x, y, z) => {
         0.3,
         0.5,
       )
+    // 壁と見分けられるように、手すり壁の上へ明るい笠石を並べる。
+    if (x < 3.8 && x > -4)
+      trim(
+        Math.max(Math.abs(y + 2.62) - 0.17, Math.abs(z - top - 0.06) - 0.09, x - 3.8, -x - 4),
+        x / 0.7,
+        x,
+        0.7,
+        0.35,
+      )
     const o = round(x + 2.9, z, 0.62, 1.7)
     voussoir(Math.max(Math.abs(o - 0.12) - 0.13, Math.abs(y + 2.7) - 0.1, -z), x + 2.9, z, 1.7, 5)
     put(Math.max(o, Math.abs(y + 2.71) - 0.04, -z), stuff.dark)

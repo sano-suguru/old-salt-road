@@ -52,6 +52,11 @@ export const hints: readonly Hint[] = [
     long: 8,
   },
   {
+    id: 'knight',
+    text: '黒騎士からは、物陰へ回り、姿と足音を消せば逃げ切れる。背後から忍び寄れば、鎧から神の血を抜ける',
+    long: 10,
+  },
+  {
     id: 'bleed',
     text: '血が出ている。{bag} で持ち物を開き、包帯を巻く。包帯は布から作れる。なければ手で押さえる',
     by: ['bag'],

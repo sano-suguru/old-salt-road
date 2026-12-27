@@ -379,6 +379,17 @@ export function sluiceHouse(): Part {
             stuff: 'stone',
           },
         ],
+        // 段の中へ横から入り込ませない。段の高さより少し低い箱を並べる。
+        solids: [0, 1, 2, 3].map((i) => ({
+          x: base.x0 - 1.4 + i * 0.4,
+          y: -0.9,
+          w: 0.4,
+          d: 1.3,
+          z0: -0.6,
+          z1: (bank * i) / 4 - 0.02,
+          stuff: 'stone' as const,
+          look: false,
+        })),
       },
     ],
     { moss: 0.5, ivy: 0.13, seed: 104 },
