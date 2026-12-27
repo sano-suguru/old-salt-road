@@ -80,11 +80,11 @@ function end(
   if (hit === 'hero')
     harmHero(g, {
       harm: s.harm,
-      how: s.kind === 'rock' ? 'crush' : 'blunt',
+      how: s.kind === 'rock' ? 'crush' : s.kind === 'bolt' ? 'pierce' : 'blunt',
       from,
-      push: 1.4,
+      push: s.kind === 'bolt' ? 0.5 : 1.4,
       by: s.by,
-      heavy: true,
+      heavy: s.kind !== 'bolt',
     })
   else if (hit) {
     const h = g.state.hero

@@ -1,3 +1,4 @@
+import { beaten } from './camps.ts'
 import { chance, cloud } from '../../art/grain.ts'
 import { TAU } from '../../core/math.ts'
 import { outside, roads, size, within, type Place } from '../chart.ts'
@@ -155,7 +156,7 @@ function rim(s: Site, x: number, y: number, k: number) {
 }
 function tree(s: Site, stand: Stand, x: number, y: number, k: number) {
   // 道の手前で視界を塞がないよう、幹を離す。
-  if (!vacant(s, x, y, 1.6, 2.6)) return
+  if (beaten(x, y) || !vacant(s, x, y, 1.6, 2.6)) return
   const name = stand.tall[Math.floor(hash(k + 0.61) * stand.tall.length)]!
   s.put(name, x, y, {
     z: s.survey.land.peek(x, y).h,
@@ -176,7 +177,7 @@ function drop(
     d = (0.35 + 0.65 * hash(k + 0.3)) * far,
     px = x + Math.cos(a) * d,
     py = y + Math.sin(a) * d
-  if (!vacant(s, px, py, gap, 0.7)) return
+  if (beaten(px, py) || !vacant(s, px, py, gap, 0.7)) return
   s.put(parts[Math.floor(hash(k + 0.7) * parts.length)]!, px, py, {
     z: s.survey.land.peek(px, py).h,
     turn: hash(k + 0.2) * TAU,

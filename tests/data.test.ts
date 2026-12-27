@@ -105,8 +105,9 @@ describe('敵のデータ', () => {
           expect((bosses as readonly string[]).includes(kind), kind).toBe(false)
         }
   })
-  it('起き上がるのは人の姿の死者だけで、獣は起き上がらない', () => {
-    for (const kind of keysOf(foes)) if (foeOf(kind).rises) expect(isDead(kind), kind).toBe(true)
+  it('起き上がるのは人の姿の者だけで、獣は起き上がらない', () => {
+    for (const kind of keysOf(foes))
+      if (foeOf(kind).rises) expect(isDead(kind) || kind === 'deserter', kind).toBe(true)
   })
 })
 

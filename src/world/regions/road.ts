@@ -328,6 +328,7 @@ function toFortress(s: Site) {
     text: '石垣の石は、どれも根が深い。噛み合わせるように並んでいる。',
     reach: 2.6,
   })
+  deserters(s)
   v = verge(s, 'city-fortress', 0.6)
   v.put('watchPost', 0, 7, 0)
   v.put('spearRow', 4, 4.8)
@@ -367,6 +368,37 @@ function toFortress(s: Site) {
     text: '切り口の中に、木目の代わりに細い毛が詰まっている。木こりは、ここで斧を置いた。',
     reach: 2.2,
   })
+}
+// 城塞の見張りを捨てた4人の野営地。道に火を向け、弩砲を城塞の方へ向けたまま使っている。
+function deserters(s: Site) {
+  const v = verge(s, 'city-fortress', 0.39)
+  s.during('!bandGone', () => v.put('campfire', -3, -7.2, 0, { lit: true }))
+  s.during('bandGone', () => v.put('campfireCold', -3, -7.2))
+  v.put('tentD', -7, -10.4, 0.2)
+  v.put('bedroll', -4.6, -10, 1.3)
+  v.put('bedroll', -1.4, -9.8, 1.7)
+  v.put('palisadeStakes', -7.4, -5, 0.1)
+  v.put('palisadeStakes', 3.4, -4.4, -0.15)
+  v.put('sack', 0.4, -9.4, 0.5)
+  v.put('barrel', -5.9, -8.6)
+  v.put('wood', -5.6, -6.4, 0.4)
+  s.put('chest', v.at(-0.5, -8.6).x, v.at(-0.5, -8.6).y, { turn: v.turn + q })
+  s.store('band', '脱走兵の箱', v.at(-0.5, -8.6), {
+    fixed: ['coin*14', 'bolt*10', 'bread*2', 'bandage*2', 'boots'],
+    reach: 1.8,
+  })
+  for (const [who, a, b, turn] of [
+    ['sergeant', -2.2, -5.7, q],
+    ['axeman', -4.6, -7.6, 0.2],
+    ['bolter', -2.6, -8.9, 1.9],
+    ['spearman', 1.4, -5.2, 0.5],
+  ] as const)
+    s.seat(
+      who,
+      'deserter',
+      { ...v.at(a, b), turn: v.turn + turn },
+      { look: who, band: 'deserters' },
+    )
 }
 function toFlower(s: Site) {
   let v = verge(s, 'mine-flower', 0.24)

@@ -3,7 +3,7 @@ import { trait } from '../core/rng.ts'
 import type { Box, Pos } from '../world/site.ts'
 import { drop, wornBy } from './bag.ts'
 import { grip, mark } from './body.ts'
-import { foeOf, isAnimal, isDead, type Harm } from './data/foes.ts'
+import { bandArms, foeOf, isAnimal, isDead, type Harm } from './data/foes.ts'
 import { itemOf, type Move, type Weapon } from './data/items.ts'
 import { sever } from './tendon.ts'
 import { barrier, batter } from './doors.ts'
@@ -296,7 +296,12 @@ export function hurtFoe(g: Game, f: Foe, c: Cut): boolean {
       { ...f, x: f.x + Math.cos(c.from) * 0.4, y: f.y + Math.sin(c.from) * 0.4 },
       0.08 + Math.min(0.25, harm / 200),
     )
-  if (c.how === 'slash' && harm > 30 && d.size === 'human') {
+  if (
+    c.how === 'slash' &&
+    harm > 30 &&
+    d.size === 'human' &&
+    (f.kind !== 'deserter' || f.hp <= 0)
+  ) {
     const r = g.random('limb')()
     const part = c.zone === 'head' ? 'head' : c.zone === 'legs' ? 'legs' : r < 0.5 ? 'armL' : 'armR'
     if (part !== 'head' || f.hp <= 0)
@@ -351,7 +356,7 @@ export function fell(g: Game, f: Foe, from: number, by: string, quiet = false) {
   if (by === 'hero' && !isAnimal(f.kind)) g.state.used.kills++
   if (f.kind === 'bloated') f.form['swell'] = 1
   // 持っていた武器は、手を離れて地面に残る。
-  const { arms } = foeOf(f.kind)
+  const arms = f.kind === 'deserter' ? bandArms[f.who!]?.right : foeOf(f.kind).arms
   if (arms && !f.form['disarmed']) {
     f.form['disarmed'] = 1
     drop(g, { id: arms, n: 1, wear: 0.12 + trait(f.seed, 17) * 0.25 }, f)

@@ -686,6 +686,12 @@ export const topics: readonly Topic[] = [
 ]
 // 交易の品ぞろえ。信頼と日数で増える。
 export const wares: Record<FolkId, readonly (readonly [string, number])[]> = {
+  sergeant: [
+    ['bolt', 8],
+    ['meatDried', 2],
+    ['bandage', 1],
+    ['torch', 2],
+  ],
   liese: [
     ['bandage', 4],
     ['salve', 2],

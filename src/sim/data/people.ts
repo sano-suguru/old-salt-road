@@ -1,9 +1,12 @@
 // 会って話せる人の名と肩書き。
 export const residents = ['liese', 'till', 'jost', 'berta', 'mathis'] as const
 export const travellers = ['surveyor', 'monk', 'buyer', 'clerk'] as const
+// 話はできるが、敵としても動く人。
+export const strangers = ['sergeant'] as const
 export type Resident = (typeof residents)[number]
 export type Traveller = (typeof travellers)[number]
-export const people: Record<Resident | Traveller, { name: string; role: string }> = {
+export type Stranger = (typeof strangers)[number]
+export const people: Record<Resident | Traveller | Stranger, { name: string; role: string }> = {
   liese: { name: 'リーゼ', role: '薬師' },
   till: { name: 'ティル', role: '少年' },
   jost: { name: 'ヨースト', role: '坑夫' },
@@ -13,6 +16,7 @@ export const people: Record<Resident | Traveller, { name: string; role: string }
   monk: { name: 'クレメンス', role: '修道士' },
   buyer: { name: 'ハーゲン', role: '血の買い付け人' },
   clerk: { name: 'エッカート', role: '役人' },
+  sergeant: { name: 'ロルフ', role: '脱走兵' },
 }
 // 旅をする人が、次の場所へ移る条件。lost を満たすと、そこで命を落とす。
 export type Leg = {
@@ -40,7 +44,10 @@ export const journeys: Record<Traveller, readonly Leg[]> = {
   clerk: [{}, { if: ['clerkCarry'], now: true }],
 }
 // 旅の途中で会った時の、最初のひと言。会うたびに替わる。
-export const arrivals: Record<Traveller, readonly (readonly [text: string, when?: string])[][]> = {
+export const arrivals: Record<
+  Traveller | Stranger,
+  readonly (readonly [text: string, when?: string])[][]
+> = {
   surveyor: [
     [['布の付いた杭は、踏まないでくれ。']],
     [['足は、ついてる。歩けるかは、別の話だ。', 'surveyorLeg'], ['……あんたか。足をやられた。']],
@@ -65,6 +72,18 @@ export const arrivals: Record<Traveller, readonly (readonly [text: string, when?
     ],
     [['舟を待ってる。積み荷は、俺だけだ。', 'buyerCured'], ['値は……いくらだったかな。']],
   ],
+  sergeant: [
+    [
+      ['……行くなら行け。もう、何も持ってない。', 'bandYield'],
+      ['塔の灯りが消えた。……降りてもいいのか、もう。', 'ending/stop'],
+      ['袖を下ろせ。光ってるのが、ここから見える。', 'bandEye>=3'],
+      ['火に当たっていけ。背中は、こっちで見る。', 'bandPaid'],
+      ['あんたか。……通れ。', 'bandAwe'],
+      ['素手で来たのか。値切れると思うな。', 'bandEye>=2'],
+      ['ひどい血だな。座り込むなよ。夜に困る。', 'bandEye>=1'],
+      ['また来たか。払う物は。'],
+    ],
+  ],
   clerk: [
     [['踏むなと言った。覚えておけ。']],
     [
@@ -75,7 +94,7 @@ export const arrivals: Record<Traveller, readonly (readonly [text: string, when?
   ],
 }
 // 始めにいる所。村に住むのは二人だけで、旅の人は野営地を移る。
-export const firstPlace: Readonly<Record<Resident | Traveller, string>> = {
+export const firstPlace: Readonly<Record<Resident | Traveller | Stranger, string>> = {
   liese: 'home',
   till: 'home',
   jost: 'mine',
@@ -85,4 +104,5 @@ export const firstPlace: Readonly<Record<Resident | Traveller, string>> = {
   monk: 'road',
   buyer: 'road',
   clerk: 'road',
+  sergeant: 'away',
 }

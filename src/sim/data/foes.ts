@@ -66,6 +66,7 @@ export type Brain =
   | 'runner'
   | 'crawler'
   | 'rank'
+  | 'guard'
   | 'headless'
   | 'severed'
   | 'ghoul'
@@ -272,6 +273,95 @@ export const foes = {
     rises: true,
     loot: 'soldier',
     arms: 'spear',
+  },
+  // 城塞の見張りを捨てた兵。人間の敵は、この組だけ。
+  deserter: {
+    name: '脱走兵',
+    size: 'human',
+    r: 0.3,
+    tall: 1.75,
+    hp: 84,
+    poise: 46,
+    slow: 1,
+    walk: 1.3,
+    fast: 3.7,
+    turn: 5,
+    sight: 24,
+    hear: 1,
+    weak: { head: 1.6, back: 1.6 },
+    blows: [
+      {
+        name: 'sword',
+        beat: [13, 4, 16],
+        reach: 1.65,
+        arc: 1.5,
+        harm: 20,
+        how: 'slash',
+        dash: 0.5,
+        cool: 34,
+      },
+      {
+        name: 'lunge',
+        beat: [18, 4, 24],
+        reach: 1.9,
+        arc: 0.5,
+        from: 2.8,
+        near: 1.6,
+        harm: 24,
+        how: 'pierce',
+        dash: 1.2,
+        cool: 90,
+      },
+      {
+        name: 'axe',
+        beat: [30, 4, 38],
+        reach: 1.8,
+        arc: 0.8,
+        harm: 40,
+        how: 'slash',
+        push: 1.5,
+        dash: 0.6,
+        cool: 40,
+      },
+      {
+        name: 'reap',
+        beat: [22, 5, 30],
+        reach: 1.75,
+        arc: 2.4,
+        harm: 27,
+        how: 'slash',
+        cool: 60,
+      },
+      {
+        name: 'spear',
+        beat: [16, 4, 18],
+        reach: 2.45,
+        arc: 0.36,
+        from: 2.7,
+        near: 1.1,
+        harm: 19,
+        how: 'pierce',
+        dash: 0.5,
+        cool: 32,
+      },
+      // 狙いを付ける間は動かない。終わり際に横へ動けば外れる。
+      { name: 'bolt', beat: [42, 2, 16], reach: 0, arc: 0, harm: 30, how: 'pierce', cool: 30 },
+      {
+        name: 'butt',
+        beat: [10, 3, 18],
+        reach: 1.2,
+        arc: 1.2,
+        harm: 8,
+        how: 'blunt',
+        push: 2,
+        cool: 70,
+      },
+    ],
+    climb: true,
+    break: 8,
+    brain: 'guard',
+    rises: true,
+    loot: 'soldier',
   },
   paired: {
     name: '道連れ',
@@ -1431,6 +1521,15 @@ export const foeOf = (kind: string): FoeDef => {
   const d = (foes as Record<string, FoeDef>)[kind]
   if (!d) throw Error(`敵の種類がありません: ${kind}`)
   return d
+}
+// 脱走兵の一人ずつの持ち物と、使う攻撃。
+export const bandArms: Readonly<
+  Record<string, { right: string; left?: string; hp: number; blows: readonly string[] }>
+> = {
+  sergeant: { right: 'sword', left: 'shield', hp: 105, blows: ['sword', 'lunge'] },
+  axeman: { right: 'greataxe', hp: 125, blows: ['axe', 'reap'] },
+  spearman: { right: 'spear', hp: 70, blows: ['spear'] },
+  bolter: { right: 'crossbow', hp: 66, blows: ['butt'] },
 }
 export const bosses = [
   'oswald',

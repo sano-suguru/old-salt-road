@@ -52,18 +52,25 @@ function camp(s: Site, road: string, u: number, id: string, c: Camp) {
   return v
 }
 // 丈の高い草の中では、踏んで均してから荷を下ろしている。
-export const trodden: Op[] = (
+const hearths = (
   [
     ['city-fortress', 0.5, 4.4],
     ['field-flower', 0.52, 4.6],
     ['field-flower', 0.2, 5],
     ['village-field', 0.17, -3.8],
     ['village-city', 0.41, -4],
+    // 脱走兵の火の回り。
+    ['city-fortress', 0.378, -7.4, 5],
+    ['city-fortress', 0.396, -6, 3.4],
   ] as const
-).map(([road, u, b]) => {
+).map(([road, u, b, r = 2.8]) => {
   const { x, y, turn } = along(road, u)
-  return ground.patch(x - b * Math.sin(turn), y + b * Math.cos(turn), 2.8, 'earth', 1.6, 1.3)
+  return { x: x - b * Math.sin(turn), y: y + b * Math.cos(turn), r }
 })
+export const trodden: Op[] = hearths.map((h) => ground.patch(h.x, h.y, h.r, 'earth', 1.6, 1.3))
+// 人が踏み固めた所には、草木が生えない。
+export const beaten = (x: number, y: number) =>
+  hearths.some((h) => Math.hypot(h.x - x, h.y - y) < h.r)
 export function camps(s: Site) {
   surveyor(s)
   monk(s)

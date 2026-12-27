@@ -1,6 +1,6 @@
 import { hash } from '../../core/rng.ts'
 import type { Pos, Seat } from '../../world/site.ts'
-import { foeOf } from '../data/foes.ts'
+import { bandArms, foeOf } from '../data/foes.ts'
 import type { Game } from '../game.ts'
 import type { Foe } from '../state.ts'
 import { hang } from './ceiling.ts'
@@ -82,6 +82,7 @@ export function settleSeat(g: Game, s: Seat) {
     }
   }
   if (s.mood === 'fixed') f.form['fixed'] = 1
+  if (s.kind === 'deserter') f.hp = bandArms[s.look!]!.hp
   if (s.kind === 'gargoyle') f.form['stone'] = 1
   if (s.kind === 'leech') f.form['count'] = 6 + (f.seed % 5)
   if (s.kind === 'flies') f.form['settled'] = 1
@@ -103,6 +104,12 @@ export function calmed(g: Game, f: Foe) {
 }
 // 倒れていた者が起き上がる。
 export function arise(g: Game, f: Foe, o: { hp?: number } = {}) {
+  // 殺された脱走兵は、本人と分かる死者になる。
+  if (f.kind === 'deserter') {
+    f.kind = 'walker'
+    f.guard = false
+    delete f.form['spent']
+  }
   const d = foeOf(f.kind)
   delete f.dead
   delete f.form['sham']

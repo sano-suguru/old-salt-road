@@ -13,6 +13,7 @@ import { ceiling } from './ceiling.ts'
 import { lured } from './lure.ts'
 import * as air from './air.ts'
 import { balk } from './balk.ts'
+import { guard, runBand } from './band.ts'
 import * as beasts from './beasts.ts'
 import { swing } from './blow.ts'
 import { linger } from './day.ts'
@@ -31,6 +32,7 @@ const brains: Record<Exclude<Brain, 'boss'>, Think> = {
   runner: dead.runner,
   crawler: dead.crawler,
   rank: dead.rank,
+  guard,
   headless: dead.headless,
   severed: small.severed,
   ghoul: dead.ghoul,
@@ -171,6 +173,7 @@ export function think(g: Game) {
     follow(g, f)
   }
   part(g)
+  runBand(g)
 }
 function bang(g: Game, f: Foe, d: FoeDef) {
   if (Math.hypot(f.vx, f.vy) < 1.2 && !f.form['charge']) return

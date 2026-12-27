@@ -434,7 +434,7 @@ export class Scene {
         figures.push({ x: p.x, y: p.y, z: p.z, tall: f.dead === undefined ? d.tall : 0.4 })
     }
     for (const f of Object.values(state.folk)) {
-      if (!f.alive || f.place === 'away' || f.place === 'moving') continue
+      if (!f.alive || ['away', 'moving', 'band'].includes(f.place)) continue
       if (f.layer !== eye.layer || Math.hypot(f.x - h.x, f.y - h.y) > 22) continue
       const p = this.place(`folk/${f.id}`, f, k)
       const other = site.room({ ...p, z: p.z + 0.2 })

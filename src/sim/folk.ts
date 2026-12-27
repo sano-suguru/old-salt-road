@@ -51,7 +51,7 @@ export function runFolk(g: Game) {
     hour = hourOf(state)
   for (const id of folkIds) {
     const f = state.folk[id]
-    if (!f.alive) continue
+    if (!f.alive || f.place === 'band') continue
     if (f.follow) {
       trail(g, f)
       continue

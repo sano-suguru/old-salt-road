@@ -1,7 +1,115 @@
 import { t, type Topic } from './topic.ts'
 
 // 島の外から来た人と、首だけの役人の話。legs は、何番目の場所で話すか。
+const toll = ['!bandPaid', '!bandToll', '!bandAwe', '!bandYield', 'bandEye<3'] as const
 export const roadTopics: readonly Topic[] = [
+  // ロルフ
+  t(
+    'sergeant',
+    'meet',
+    '',
+    [
+      'そこで止まれ。……よし。歩き方は、生きてる奴のだ。',
+      'ロルフ。城塞で見張りをしてた。4人で、やめてきた。',
+      'ここは俺たちの火だ。通るなら、何か置いていけ。',
+    ],
+    { first: true },
+  ),
+  t('sergeant', 'toll', '通行料を払う', ['……足りてる。', '火に当たっていけ。今夜の分までだ。'], {
+    if: [...toll, 'bandEye<1'],
+    needs: [['coin', 6]],
+    sets: ['bandToll'],
+    again: true,
+  }),
+  t('sergeant', 'food', 'パンを渡す', ['……焼いたやつか。', 'おい、四つに切れ。均等にだぞ。'], {
+    if: [...toll, 'bandEye<1'],
+    needs: [['bread', 1]],
+    sets: ['bandToll'],
+    trust: 1,
+    again: true,
+  }),
+  t(
+    'sergeant',
+    'tollMore',
+    '通行料を払う',
+    ['14枚だ。', '高い？　その格好で、よそを回ってみるか。'],
+    { if: [...toll, 'bandEye>=1'], needs: [['coin', 14]], sets: ['bandToll'], again: true },
+  ),
+  t(
+    'sergeant',
+    'foodMore',
+    'パンを渡す',
+    ['一つじゃ足りない。……よし。', '座れ。倒れるなら、火の遠くにしろ。'],
+    {
+      if: [...toll, 'bandEye>=1'],
+      needs: [['bread', 2]],
+      sets: ['bandToll'],
+      again: true,
+    },
+  ),
+  t('sergeant', 'dare', '払わない', ['そうか。', '……悪いな。こっちも、食ってないんだ。'], {
+    if: [...toll, 'bandEye>=1'],
+    sets: ['bandDare'],
+    again: true,
+  }),
+  t(
+    'sergeant',
+    'awe',
+    '払わない',
+    ['……その刃こぼれ。何人斬った。', 'いや、いい。通れ。火も使え。'],
+    {
+      if: [...toll, 'bandEye<1', 'bandFear'],
+      sets: ['bandAwe'],
+      again: true,
+    },
+  ),
+  t(
+    'sergeant',
+    'refuse',
+    '払わない',
+    ['4対1だ。数えられるか。', '払うか、離れるか。ゆっくり選べ。'],
+    {
+      if: [...toll, 'bandEye<1', '!bandFear'],
+      again: true,
+    },
+  ),
+  t(
+    'sergeant',
+    'quit',
+    'なぜ見張りをやめた？',
+    [
+      '見張りは、外を見る仕事だ。途中から、中を見ろと言われた。',
+      '門を閉めて、昨日の当番を撃つ。3人撃った所で、縄を垂らして降りた。',
+    ],
+    { if: ['!bandYield'], trust: 1 },
+  ),
+  t(
+    'sergeant',
+    'ship',
+    '島を出ないのか？',
+    [
+      '木はある。浮かべられる奴がいない。',
+      'それに、舟を見たら撃つ決まりだ。知ってる。俺たちが撃ってた。',
+    ],
+    { if: ['!bandYield'] },
+  ),
+  t(
+    'sergeant',
+    'dead',
+    '仲間が死んだら？',
+    ['膝の裏を切る。寝る前に、互いに頼んである。', '最後の一人の分は、まだ決めてない。'],
+    { if: ['!bandYield'] },
+  ),
+  t(
+    'sergeant',
+    'eye',
+    '城塞の中は？',
+    ['塔の上から光が来る。見えたら、物の陰に入れ。', '走るな。動く物から撃つように教わってる。'],
+    { if: ['trust>=1', '!bandYield'] },
+  ),
+  t('sergeant', 'spare', '荷はどこだ？', ['あの箱だ。', '……パンは、半分残してくれ。'], {
+    if: ['bandYield'],
+  }),
   // ユッタ
   t(
     'surveyor',

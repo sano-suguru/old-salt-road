@@ -63,6 +63,24 @@ export const creatures: Record<string, Creature> = {
       use('gore', 0.13, { rate: 1.9, length: 0.14 }),
     ],
   },
+  // 生きている人の声。うめきも喉鳴りも使わず、短い息と掛け声だけにする。
+  deserter: {
+    calm: [use('pant', 0.35, { rate: 0.72, length: 0.6, attack: 0.08 })],
+    fierce: [
+      use('bark', 0.55, { rate: 1.18, length: 0.32 }),
+      use('pant', 0.4, { at: 0.03, rate: 0.9 }),
+    ],
+    says: {
+      hurt: [
+        use('gasp', 0.85, { rate: 0.8, length: 0.4 }),
+        use('bark', 0.35, { rate: 1.3, length: 0.2 }),
+      ],
+      die: [
+        use('gasp', 0.7, { rate: 0.6, bend: 0.7 }),
+        use('pant', 0.4, { at: 0.35, rate: 0.55, bend: 0.6 }),
+      ],
+    },
+  },
   crawler: {
     calm: [
       use('wheeze', 0.62, { rate: 0.7, attack: 0.1 }),

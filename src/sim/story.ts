@@ -1,6 +1,6 @@
 import { arrivals, people, residents, type Resident } from './data/people.ts'
-import { isTraveller } from './journey.ts'
 import type { Topic } from './data/topic.ts'
+import { oneOf } from '../core/keys.ts'
 import { dist } from '../core/math.ts'
 import { textOf, type Pos, type Post } from '../world/site.ts'
 import { count, give, has, stackOf, take, takeAt } from './bag.ts'
@@ -223,7 +223,7 @@ export function topicsFor(g: Game, who: FolkId): Topic[] {
 export const greeting = (g: Game, who: FolkId): readonly string[] => {
   const f = g.state.folk[who]
   if (!f.met) return topics.find((t) => t.who === who && t.first)!.lines
-  if (!isTraveller(who)) return [hello(g, who)]
+  if (oneOf(residents, who)) return [hello(g, who)]
   const said = arrivals[who][f.leg] ?? []
   return [said.find(([, when]) => !when || holds(g, who, [when]))?.[0] ?? '']
 }
@@ -600,6 +600,11 @@ export function endingText(g: Game): string[] {
       stop: 'ハーゲンは空の樽を一つだけ持って、舟に乗った。',
       wake: 'ハーゲンは帳面の値を、全部、線で消した。',
       guard: 'ハーゲンは、もう血を買わない。塩と釘を売っている。',
+    },
+    sergeant: {
+      stop: 'ロルフは舟をこしらえた。乗る人数より、大きく作った。',
+      wake: 'ロルフは、門の鍵を海へ投げた。もう、守る門がなかった。',
+      guard: 'ロルフは火を移した。前より、道に近い所へ。',
     },
     clerk: {
       stop: 'エッカートは、死んだ数の欄を、初めて合わせた。それから、黙った。',

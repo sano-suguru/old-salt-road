@@ -8,6 +8,7 @@ import { driveOf, husk, type Husk } from '../dead/risen.ts'
 import { human, type Drawn, type Look } from '../motion/human.ts'
 import { running, waistline } from '../motion/live.ts'
 import type { Subject } from '../subject.ts'
+import { axeman, bolter, sergeant, spearman } from './band.ts'
 import { berta } from './berta.ts'
 import { buyers, roots } from './buyer.ts'
 import { clerk } from './clerk.ts'
@@ -273,6 +274,11 @@ const residents: Readonly<Record<string, Resident>> = {
     },
     way: 'folded',
   },
+  // 見張りを捨てた4人。火のそばでは二人が座り、呼ばれると立つ。
+  sergeant: { person: sergeant, skin: 0xa8795c, way: 'folded' },
+  axeman: { person: axeman, skin: 0xa06f55, habit: seated, way: 'lamed' },
+  bolter: { person: bolter, skin: 0xa98a72, habit: seated, way: 'folded' },
+  spearman: { person: spearman, skin: 0xb58a70, way: 'mimicking' },
   escort: {
     person: escort,
     skin: 0x8a7264,
@@ -281,6 +287,16 @@ const residents: Readonly<Record<string, Resident>> = {
     },
     way: 'folded',
   },
+}
+function seated(pose: Pose, s: Subject, m: Puppet) {
+  if (!s.form?.['sit']) return
+  rested(pose, s.kind === 'axeman')
+  pose.spine = [0.26 + 0.015 * Math.sin(m.time * 1.3 + s.seed), 0, 0]
+  pose.neck = [0.12, 0, 0.12 * Math.sin(m.time * 0.4 + s.seed)]
+  pose.hands = [
+    [0.36, -0.13, 0.46],
+    [0.36, 0.13, 0.44],
+  ]
 }
 // 地面へ腰を下ろす。stretch は、右足を前へ投げ出すか。
 function rested(pose: Pose, stretch: boolean) {

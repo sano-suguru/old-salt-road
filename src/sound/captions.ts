@@ -133,6 +133,7 @@ const voiced: Record<string, Said> = {
     burst: '肉の破裂する音',
   },
   armored: { step: '鎧の足音', moan: '兜にこもる息', growl: '兜にこもる唸り声' },
+  deserter: { growl: '短い掛け声', winch: '石弓を巻く音', loose: '石弓の弦の音' },
   paired: { step: '二人分の足音', moan: '重なる二つのうめき声', growl: '重なる二つの唸り声' },
   headless: {
     moan: '管を抜けるような息',

@@ -80,6 +80,7 @@ const rivals: Partial<Record<string, (kind: string) => boolean>> = {
   hound: (k) => k === 'hare' || k === 'hen',
   wyvern: (k) => isDead(k),
   bowel: (k) => isDead(k),
+  deserter: (k) => isDead(k) || k === 'ghoul' || k === 'hound' || k === 'wolf',
   basilisk: (k) => isDead(k),
 }
 // 争う相手か。確定した攻撃は、相手を変えても向きを変えない。

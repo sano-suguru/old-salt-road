@@ -124,7 +124,10 @@ describe('敵の攻撃', () => {
       air: Partial<Record<FoeKind, number>> = { harpy: 4, wyvern: 14 }
     if (kind === 'rat') hero.hp = 30
     const { hp } = hero
+    // 脱走兵は、敵に回った後だけ襲う。
+    if (kind === 'deserter') g.set('bandFoe', 1)
     put(g, kind, from[kind] ?? 8, 0, {
+      ...(kind === 'deserter' ? { who: 'axeman' } : {}),
       ...(from[kind] ? {} : hunting(g)),
       ...(air[kind] ? { aloft: air[kind] } : {}),
     })

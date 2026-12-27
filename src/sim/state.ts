@@ -3,7 +3,15 @@ import { dice, type Dice } from '../core/rng.ts'
 import type { Pos } from '../world/site.ts'
 import type { Soil } from '../world/soil.ts'
 import type { Foot } from './tracks.ts'
-import { firstPlace, residents, travellers, type Resident, type Traveller } from './data/people.ts'
+import {
+  firstPlace,
+  residents,
+  strangers,
+  travellers,
+  type Resident,
+  type Stranger,
+  type Traveller,
+} from './data/people.ts'
 import type { Shade } from './shade.ts'
 
 // 保存する世界の状態。配置から作り直せる物は入れない。JSON にそのまま書ける形だけを使う。
@@ -236,8 +244,8 @@ export type Print = Pos & {
   size: number
   t: number
 }
-export type FolkId = Resident | Traveller
-export const folkIds: readonly FolkId[] = [...residents, ...travellers]
+export type FolkId = Resident | Traveller | Stranger
+export const folkIds: readonly FolkId[] = [...residents, ...travellers, ...strangers]
 export const isFolk = (v: string) => oneOf(folkIds, v)
 export type Folk = Pos & {
   id: FolkId
