@@ -43,12 +43,16 @@ export class Vista extends Picture {
   get ready() {
     return !!this.base
   }
-  // since は、最後の鼓動からの秒。光は心臓から外へ広がる。
-  draw(seconds: number, since: number, flash: number) {
+  // since は、最後の鼓動からの秒。光は心臓から外へ広がる。still は、鼓動が止まって灯りが消えた後。
+  draw(seconds: number, since: number, flash: number, still = false) {
     if (!this.base) return
     const { data } = this.image,
       { spots } = this
     data.set(this.base)
+    if (still) {
+      this.pen.putImageData(this.image, 0, 0)
+      return
+    }
     const wave = since * 420
     let q = 0
     for (let n = this.counts[0]!; n--; q += 5) {

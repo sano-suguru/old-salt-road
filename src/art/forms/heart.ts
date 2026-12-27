@@ -429,64 +429,66 @@ export function stakeRoot(driven = false): Part {
 }
 const wrap4 = (n: number, c: number) => ((n % c) + c) % c
 
-// 骨を積んだ壁。x の向きに長さ4 m。両端の並びが合うので、続けて置ける。
+// 骨を積んだ壁。x の向きに長さ4 m。両端の面にも骨を積み、遠目に戸口と見違えないようにする。
 export function boneWall(): Part {
   const m = new Mason(257)
-  m.add([-2, -0.6, -0.6], [2, 0.65, 3.15], (x, y, z) => {
-    const s = y < 0 ? 5 : 0,
-      f = Math.abs(y),
+  m.add([-2.2, -0.6, -0.6], [2.2, 0.65, 3.15], (x, y, z) => {
+    const f = Math.abs(y),
       w = (x / 4) * TAU,
       top = 2.75 + 0.16 * Math.sin(w + 1) + 0.12 * Math.sin(w * 3),
       end = Math.abs(x) - 2
-    if (f > 1.2 || z > top + 0.7) return
+    if (z > top + 0.7) return
     // 頭蓋の段は三つ。間を長い骨の端で埋める。
     const skulls = [0.42, 1.36, 2.3]
-    const body = Math.max(f - 0.36, z - top, end)
-    crust(body, stuff.tint, tone.gore, 0.3)
-    for (const [k, h] of skulls.entries()) {
-      const v = z - h - 0.03 * Math.sin(w * 2 + k)
-      if (Math.abs(v) > 0.4) continue
-      const q = x / 0.4 + (k & 1) * 0.5,
-        n = wrap4(Math.floor(q), 10),
-        id = chance(n + s, k, 11),
-        u = (fract(q) - 0.5) * 0.4,
-        tilt = (id - 0.5) * 0.5,
-        a = u * Math.cos(tilt) + v * Math.sin(tilt),
-        b = v * Math.cos(tilt) - u * Math.sin(tilt)
-      if (id < 0.1) {
-        // 抜けた頭蓋の奥に、金の血が溜まる。
-        gold(Math.max(Math.hypot(u, v) - 0.14, f - 0.37, end), Math.hypot(u, v), 0.16)
-        continue
+    crust(Math.max(f - 0.36, z - top, end + 0.1), stuff.tint, tone.gore, 0.3)
+    // along は面に沿った位置、out は壁の芯から面までの向き、cut は隣の面へはみ出さない限り。
+    const side = (along: number, out: number, cut: number, s: number) => {
+      for (const [k, h] of skulls.entries()) {
+        const v = z - h - 0.03 * Math.sin(w * 2 + k)
+        if (Math.abs(v) > 0.4) continue
+        const q = along / 0.4 + (k & 1) * 0.5,
+          n = wrap4(Math.floor(q), 10),
+          id = chance(n + s, k, 11),
+          u = (fract(q) - 0.5) * 0.4,
+          tilt = (id - 0.5) * 0.5,
+          a = u * Math.cos(tilt) + v * Math.sin(tilt),
+          b = v * Math.cos(tilt) - u * Math.sin(tilt)
+        if (id < 0.1) {
+          // 抜けた頭蓋の奥に、金の血が溜まる。
+          gold(Math.max(Math.hypot(u, v) - 0.14, out - 0.37, cut), Math.hypot(u, v), 0.16)
+          continue
+        }
+        let d = Math.min(
+          egg(a, out - 0.38, b - 0.03, 0.165, 0.2, 0.17),
+          box(a, out - 0.46, b + 0.15, 0.085, 0.07, 0.06) - 0.02,
+        )
+        const socket = Math.min(
+          Math.hypot(Math.abs(a) - 0.066, b + 0.01) - 0.045,
+          Math.max(Math.abs(a) * 1.6 + (b + 0.07) * 0.5 - 0.02, Math.abs(b + 0.09) - 0.03),
+        )
+        d = Math.max(d, cut)
+        if (socket < 0 && out > 0.45) lay(d + 0.05, stuff.dark)
+        else lay(d, stuff.tint, tone.bone, 0.62 + (id - 0.5) * 0.3 - 0.2 * clamp(-b * 3), 1)
       }
-      let d = Math.min(
-        egg(a, f - 0.38, b - 0.03, 0.165, 0.2, 0.17),
-        box(a, f - 0.46, b + 0.15, 0.085, 0.07, 0.06) - 0.02,
-      )
-      const socket = Math.min(
-        Math.hypot(Math.abs(a) - 0.066, b + 0.01) - 0.045,
-        Math.max(Math.abs(a) * 1.6 + (b + 0.07) * 0.5 - 0.02, Math.abs(b + 0.09) - 0.03),
-      )
-      d = Math.max(d, end)
-      if (socket < 0 && f > 0.45) lay(d + 0.05, stuff.dark)
-      else lay(d, stuff.tint, tone.bone, 0.62 + (id - 0.5) * 0.3 - 0.2 * clamp(-b * 3), 1)
-    }
-    const row = Math.floor(z / 0.157),
-      q = x / 0.2 + (row & 1) * 0.5,
-      n = wrap4(Math.floor(q), 20),
-      id = chance(n + s * 3, row, 13),
-      near = Math.min(...skulls.map((h) => Math.abs(z - h - 0.03 * Math.sin(w * 2))))
-    if (near > 0.17 && z < top - 0.04) {
+      const row = Math.floor(z / 0.157),
+        q = along / 0.2 + (row & 1) * 0.5,
+        n = wrap4(Math.floor(q), 20),
+        id = chance(n + s * 3, row, 13),
+        near = Math.min(...skulls.map((h) => Math.abs(z - h - 0.03 * Math.sin(w * 2))))
+      if (near <= 0.17 || z >= top - 0.04) return
       const u = (fract(q) - 0.5) * 0.2,
         v = (z / 0.157 - row - 0.5) * 0.157,
         l = Math.hypot(Math.abs(u) - 0.032, v)
       lay(
-        Math.max(Math.hypot(l, Math.max(0, f - 0.38 - 0.06 * id)) - 0.068, end),
+        Math.max(Math.hypot(l, Math.max(0, out - 0.38 - 0.06 * id)) - 0.068, cut),
         stuff.tint,
         tone.bone,
         0.4 + 0.34 * id,
         1,
       )
     }
+    side(x, f, end, y < 0 ? 5 : 0)
+    if (end > -0.5) side(y, end + 0.46, f - 0.46, x < 0 ? 9 : 13)
     // 上に寝かせた長い骨。
     const t = Math.round(y / 0.2),
       r = Math.hypot(y - t * 0.2, z - top - 0.04)

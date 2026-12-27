@@ -12,6 +12,8 @@ import { hourTicks, rate, stageOf, type Foe } from '../state.ts'
 // 心臓を守るもの。鼓動と同時に床を打ち、その直後だけ胸の骨が開く。
 // 主人公の体に神の血が多いほど、同じ血のものと見て手を出しにくくなり、代わりに鼓動が深く響く。
 const wind = 24
+// 心臓に両手を当てる所。
+export const hold = 'act/heart/behind'
 export const ring = 8.5
 export function warden(g: Game, f: Foe, d: FoeDef, v: View) {
   const { state } = g,
@@ -22,6 +24,7 @@ export function warden(g: Game, f: Foe, d: FoeDef, v: View) {
     // 心臓が静まれば、もう戦わない。
     f.form['open'] = 0
     f.act ??= { name: 'kneel', t: 0, beat: [20, 9999, 1], struck: [] }
+    f.vx = f.vy = 0
     halt(f)
     return
   }
@@ -46,6 +49,17 @@ export function warden(g: Game, f: Foe, d: FoeDef, v: View) {
   }
   const open = g.tick < (f.form['bare'] ?? 0)
   f.form['open'] = open ? 1 : 0
+  if (f.mind !== 'chase' && h.task?.target === hold && h.layer === f.layer) {
+    // 心臓に触れられれば必ず気づき、囲いの外から歩いてくる。気づかれずに触れた者だけが間に合う。
+    if (!f.form['felt']) {
+      f.form['felt'] = 1
+      g.sound('awaken', f, 0, { who: f.kind, far: 60, vary: 0.3 })
+      g.say('背後で、骨の擦れる音がした。守るものが、こちらへ歩いてくる')
+    }
+    go(g, f, d, h, { speed: d.walk * 1.3, stop: 2.6 })
+    if (v.d < 4) mood(g, f, 'chase')
+    return
+  }
   if (f.mind !== 'chase') {
     halt(f)
     // 血の濃い相手には、傷つけられるまで道を空ける。

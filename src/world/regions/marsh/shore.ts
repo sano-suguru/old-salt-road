@@ -267,6 +267,7 @@ function sluice(s: Site) {
     data: {
       ...common,
       verb: '歯止めを外して、水門を閉じる',
+      undo: true,
       sets: { marshLow: 0 },
       say: '扉が落ちた。沼が、また満ち始める',
     },

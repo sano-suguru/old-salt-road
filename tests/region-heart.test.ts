@@ -5,7 +5,7 @@ import { ring } from '../src/sim/bosses/warden.ts'
 import { hurtFoe } from '../src/sim/strike.ts'
 import { core, mouths, seat, valves } from '../src/world/regions/heart/index.ts'
 import { unreached } from './world-walk.ts'
-import { forked, go, input, run, village } from './sim-arena.ts'
+import { forked, go, input, order, run, village } from './sim-arena.ts'
 
 const land = () => {
   const g = village()
@@ -206,6 +206,24 @@ describe('心臓を守るもの', () => {
     run(g, 12 * rate)
     expect(g.state.hero.hp).toBeGreaterThan(95)
     for (const v of valves) expect(g.flag(v.id)).toBe(0)
+  })
+  it('心臓に触れると守るものが歩いてくるが、気づかれずに触れた者は間に合う', () => {
+    const { g, at } = land()
+    at(core.x - 7.4, core.y)
+    run(g, 30, { crouch: true }, () => !!boss(g))
+    const o = offers(g).find((v) => v.act === 'deed')!
+    order(g, { do: 'use', act: o.act, target: o.target })
+    const far = () => Math.hypot(boss(g).x - g.state.hero.x, boss(g).y - g.state.hero.y)
+    const before = far()
+    run(g, 4 * rate)
+    expect(far()).toBeLessThan(before - 4)
+    run(g, 2 * rate)
+    expect(g.flag('calmed')).toBe(1)
+    expect(g.state.hero.hp).toBeGreaterThan(95)
+    // 膝をついた後は、その場から動かない。
+    const { x, y } = boss(g)
+    run(g, 2 * rate)
+    expect(Math.hypot(boss(g).x - x, boss(g).y - y)).toBeLessThan(0.1)
   })
   it('背後を歩く者には足音で気づき、しゃがんで抜ける者には気づかない', () => {
     for (const crouch of [true, false]) {

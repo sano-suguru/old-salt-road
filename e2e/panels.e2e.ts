@@ -113,6 +113,8 @@ test('住民に話しかけて話を聞き、物を交換し、立ち去れる',
   await expect(talk.getByRole('heading', { name: 'リーゼ' })).toBeVisible()
   await halted(page)
   const more = talk.getByRole('button', { name: '続きを聞く' })
+  // 何もない所を押して選択が外れても、キーで聞き進められる。
+  await talk.locator('.lines').click()
   await expect(async () => {
     if (await more.count()) await page.keyboard.press('KeyE')
     await expect(more).toHaveCount(0, { timeout: 1000 })

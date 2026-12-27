@@ -35,6 +35,16 @@ describe('住民の会話', () => {
       ).toBe(true)
     }
   })
+  it('敵に追われている間は、理由を出して話を始めない', () => {
+    const g = visit('liese')
+    const talks = () => offers(g).find((o) => o.act === 'talk')!
+    const f = put(g, 'walker', 9, 0, hunting(g))
+    run(g, 1)
+    expect(talks().why).toContain('敵が迫って')
+    f.mind = 'idle'
+    f.aware = 0
+    expect(talks().why).toBeUndefined()
+  })
   it('初対面の話は一度だけで、渡される物も一度しか受け取れない', () => {
     for (const id of folkIds) {
       const g = visit(id)

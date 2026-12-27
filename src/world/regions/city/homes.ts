@@ -332,7 +332,7 @@ function west(s: Site) {
   )
   const weaver = lot(s, 'cityJ', '織り子の家', 912, 365, -8, { look: 'teal' })
   dwell(s, 'weaver', weaver, {
-    土間: ['hearth', ['table', { middle: true, called: '' }], ['basket', {}]],
+    土間: ['hearth', ['table', { at: [-0.75, -0.05], called: '' }], ['basket', {}]],
     薪置き場: [['crate', {}]],
     寝床: ['cot'],
     織り子の部屋: ['loom', 'spinningWheel', ['chest', { fixed: ['cloth*4'] }]],

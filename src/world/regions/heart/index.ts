@@ -134,9 +134,9 @@ const arches = (s: Site, path: readonly { x: number; y: number }[], list: readon
 }
 function descent(s: Site) {
   things(s, [
-    ['ossuaryWall', 995, 325.6, 0],
+    ['ossuaryWall', 993.7, 328, quarter],
     ['candles', 999.6, 326.2, 0, { lit: true }],
-    ['bones', 994.2, 329.6, 0.7],
+    ['bones', 995.6, 330.3, 0.7],
     ['skulls', 1000, 330, 0.4],
   ])
   arches(s, road, [0.12, 0.27, 0.66, 0.84])
@@ -195,8 +195,7 @@ function bones(s: Site) {
     )
   }
   things(s, [
-    ['ossuaryWall', 1042, 295.6, 0],
-    ['ossuaryWall', 1045.6, 297, quarter],
+    ['ossuaryWall', 1045, 295.5, 0],
     ['skulls', 1038.4, 301, 0.3],
     ['candles', 1044.4, 301, 0, { lit: true }],
   ])

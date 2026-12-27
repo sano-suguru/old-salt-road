@@ -94,24 +94,62 @@ function street(s: Site) {
     text: '門番の日誌が、一枚だけ留めてある。「今朝も、鐘楼のあった所に鐘楼がない。日が落ちてから大通りに立っていた者が、また三人減った」',
     reach: 2,
   })
+  // 通りにいた死者は、裂けた床へ下りていった。石畳を割って流れる神の血が、大聖堂までの道を示す。
   s.during('heartOpen', () => {
+    const way = [
+      [921.6, 317],
+      [925.6, 331],
+      [931, 345],
+      [944, 349],
+      [959, 350.4],
+      [974, 351],
+      [983.6, 356.4],
+    ] as const
+    for (const [i, [x, y]] of way.entries()) {
+      const [nx, ny] = way[i + 1] ?? [989.6, 356]
+      const far = Math.hypot(nx - x, ny - y),
+        n = Math.max(1, Math.round(far / 6.5))
+      for (let k = 0; k < n; k++) {
+        const t = (k + 0.5) / n
+        s.put('bloodVein', x + (nx - x) * t, y + (ny - y) * t, {
+          turn: Math.atan2(ny - y, nx - x),
+          size: 0.9,
+          lit: true,
+        })
+      }
+    }
     s.put('corpseCloth', 921.4, 322.6, { turn: 0.7 })
     s.post('gate/scrap', 'sign', '握られた紙', s.at(921.4, 322.6), {
-      text: '「大聖堂の正面は、祈る者で埋まっている。酒場の厨房の床下から水路に下り、東の端まで行け。そこの縦穴が、あの夜に底まで抜けた」',
+      text: '「通りの連中は、血の筋をたどって大聖堂の床の裂け目へ下りていった。残りは正面で祈っている。避けるなら、酒場の厨房の床下から水路に下り、東の端まで行け。そこの縦穴も、あの夜に底まで抜けた」',
       reach: 1.9,
     })
   })
   s.seat('gate/crow1', 'crow', s.at(920.8, 308.4))
   s.seat('gate/crow2', 'crow', s.at(922.6, 306.8))
-  s.seat('street/sweep', 'walker', { ...s.at(931.4, 343.2), turn: 1 }, { routine: 'sweep' })
-  s.seat('street/knock', 'walker', { ...s.at(928.9, 335.4), turn: -0.4 }, { routine: 'knock' })
+  s.seat(
+    'street/sweep',
+    'walker',
+    { ...s.at(931.4, 343.2), turn: 1 },
+    { routine: 'sweep', when: '!heartOpen' },
+  )
+  s.seat(
+    'street/knock',
+    'walker',
+    { ...s.at(928.9, 335.4), turn: -0.4 },
+    { routine: 'knock', when: '!heartOpen' },
+  )
   s.seat(
     'street/carry',
     'walker',
     { ...s.at(926, 337), turn: 1 },
     { routine: 'carry', rounds: [s.at(926.4, 337.4), s.at(940.4, 360.8)] },
   )
-  s.seat('street/run', 'runner', { ...s.at(923.4, 340.6), turn: 0.4 }, { mood: 'asleep' })
+  s.seat(
+    'street/run',
+    'runner',
+    { ...s.at(923.4, 340.6), turn: 0.4 },
+    { mood: 'asleep', when: '!heartOpen' },
+  )
 }
 // 市場。死者が、品のない店に並び続けている。
 function market(s: Site) {
@@ -270,7 +308,7 @@ function forecourt(s: Site) {
     ['tomb2', 976, 350.4, 0.2],
     ['gravestoneA', 980.4, 352.8, 0.1],
     ['gravestoneB', 980.8, 355.6, -0.2],
-    ['oak', 972.6, 351.6, 0.3],
+    ['oak', 973, 348.4, 0.3],
     ['maple', 983.8, 354.6, 1.1],
     ['candles', 989.6, 353, 0, { lit: true }],
     ['candles', 994.8, 353.4, 0.3, { lit: true }],
@@ -400,7 +438,7 @@ function grave(s: Site) {
       `under${i}`,
       i === 6 ? 'runner' : 'walker',
       { ...s.at(x, y), turn },
-      { routine: i < 2 ? 'knock' : 'stand' },
+      { routine: i < 2 ? 'knock' : 'stand', ...(i === 4 || i === 7 ? {} : { when: '!heartOpen' }) },
     )
   // 屋根の橋。
   for (const x of [953.8, 968.2]) {

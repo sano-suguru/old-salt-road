@@ -1,5 +1,5 @@
 import { cloud } from '../../art/grain.ts'
-import { TAU, type Spot } from '../../core/math.ts'
+import { TAU, turns, type Spot } from '../../core/math.ts'
 import { rng } from '../../core/rng.ts'
 import { roads, tracks } from '../chart.ts'
 import { beside, curved, trail } from '../land.ts'
@@ -109,7 +109,19 @@ export function fence(
     }
   }
 }
-// 円い範囲へ、間を空けて散らす。濃い所と薄い所を作り、道と建物を避ける。
+// 初めの画面の向きで、手前から戸口を隠す所か。
+const front = { x: Math.sin(turns), y: Math.cos(turns) }
+function hides(s: Site, x: number, y: number, tall: number) {
+  if (s.layer || tall < 2.2) return false
+  return s.doors.some((d) => {
+    if (d.layer || d.kind === 'window') return false
+    const dx = x - d.x,
+      dy = y - d.y,
+      near = dx * front.x + dy * front.y
+    return near > 0 && near < tall * 0.8 + 1 && Math.abs(dx * front.y - dy * front.x) < 2.4
+  })
+}
+// 円い範囲へ、間を空けて散らす。濃い所と薄い所を作り、道、建物、戸口の手前を避ける。
 export function grove(
   s: Site,
   id: string,
@@ -143,6 +155,7 @@ export function grove(
     if (o.clump && cloud(px * 0.16, py * 0.16, 77) + (odds - 0.5) * 0.4 < 0.32 + o.clump * 0.24)
       continue
     if (!vacant(s, px, py, o.gap ?? 1.2, o.road ?? 1)) continue
+    if (hides(s, px, py, partOf(kind).hi[2] * size)) continue
     out.push(s.put(kind, px, py, { turn, size, ...o.lay }))
   }
   return out

@@ -78,12 +78,11 @@ export function homes(s: Site) {
   // 暗い広場からも戸口が分かるように、灯りを提げておく。
   s.put('lamppost', 452.6, 241.2, { turn: 0.2, lit: true })
   furnish(s, 'inn', inn, {
-    台所: [
-      'hearth',
+    // 台所は階段の口まで狭く、通り道を塞ぐ物は土間に置く。
+    台所: ['hearth', 'lanternHook'],
+    土間: [
       ['cupboard', { called: '食器棚', fixed: ['bread*2', 'waterskin*2', 'cheese'] }],
       ['crate', { called: '薪の箱', fixed: ['wood*6'] }],
-    ],
-    土間: [
       ['table', { middle: true, called: '', top: ['candle', 'pots'], note: 'elsa1' }],
       ['chest', { called: '衣装箱', fixed: ['cloth*3', 'candle*2', 'flint'] }],
       'chair',

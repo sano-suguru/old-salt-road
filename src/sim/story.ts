@@ -610,7 +610,9 @@ export function endingText(g: Game): string[] {
         ? '袖の下に、薄い琥珀色の筋が残った。'
         : stageOf(state.hero.vein) >= 4 || state.hero.scar
           ? '飲んだ血は、もう自分の血と見分けがつかない。'
-          : '飲んだ瓶の数を、途中から数えなくなった。',
+          : stageOf(state.hero.vein) === 0
+            ? '先に来た者たちが飲んだ血の跡が、道のあちこちに乾いて残っている。'
+            : '飲んだ瓶の数を、途中から数えなくなった。',
   )
   if (state.hero.nth > 1)
     out.push(`ここまでに、${state.hero.nth - 1}人が渡し場から来て、帰らなかった。`)
