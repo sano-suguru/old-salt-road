@@ -4,6 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "pnpm art && vite",
+    "shot": "node tools/director/shot.ts",
+    "studio": "node tools/director/studio.ts",
     "trailer": "node tools/director/main.ts",
     "art": "node tools/bake.ts && node tools/icons.ts && node tools/vista.ts",
     "build": "pnpm art && vite build",

@@ -1,15 +1,8 @@
 import { execFileSync } from 'node:child_process'
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
+import { artSource, prepareArt } from './art.ts'
 import { open } from './browser.ts'
 import { cached, files, fingerprint, keyFor, save } from './cache.ts'
 import { assemble, shoot } from './movie.ts'
@@ -34,16 +27,6 @@ if (values.help || positionals.length > 1) {
   process.exit(values.help ? 0 : 1)
 }
 
-function prepareArt(source: string) {
-  const stamp = 'node_modules/.cache/director-art'
-  const packs = 'public/packs'
-  const digest = () => source + fingerprint(files(packs))
-  if (existsSync(stamp) && existsSync(packs) && readFileSync(stamp, 'utf8') === digest()) return
-  execFileSync('pnpm', ['art'], { stdio: 'inherit' })
-  mkdirSync('node_modules/.cache', { recursive: true })
-  writeFileSync(stamp, digest())
-}
-
 async function run() {
   const cuts = readStory(
     readFileSync(positionals[0] ?? 'tools/director/trailer.json', 'utf8'),
@@ -61,13 +44,7 @@ async function run() {
       '.mp4',
   )
   for (const tool of ['ffmpeg', 'ffprobe']) execFileSync(tool, ['-version'])
-  const source = fingerprint([
-    ...files('src'),
-    ...files('tools').filter((f) => f.endsWith('.ts') && !f.startsWith(join('tools', 'director'))),
-    'pnpm-lock.yaml',
-    'package.json',
-    'vite.config.ts',
-  ])
+  const source = artSource()
   const version = source + fingerprint(files('tools/director').filter((f) => f.endsWith('.ts')))
   const parts = cuts.map((cut) => ({ cut, key: keyFor(cut, version, skip, software) }))
   mkdirSync(cache, { recursive: true })
