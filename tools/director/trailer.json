@@ -1,0 +1,299 @@
+[
+  {
+    "id": "opening",
+    "title": "open",
+    "seconds": 7,
+    "db": -22
+  },
+  {
+    "id": "village",
+    "seconds": 3.0,
+    "db": -25,
+    "x": 425.4,
+    "y": 234.7,
+    "hour": 13,
+    "aim": -0.12,
+    "zoom": 0,
+    "bright": 0.99,
+    "walk": [[-9, 85, -0.12]]
+  },
+  {
+    "id": "hoe",
+    "seconds": 3.2,
+    "db": -25,
+    "x": 404.3,
+    "y": 265.4,
+    "hour": 14.2,
+    "aim": -1.56,
+    "bright": 1.02,
+    "pre": 12,
+    "keys": [[-12, 96, "crouch"]],
+    "walk": [[0, 80, 3.14]]
+  },
+  {
+    "id": "day",
+    "seconds": 3.8,
+    "db": -25,
+    "x": 401.25,
+    "y": 251.9,
+    "hour": 14.6,
+    "aim": -1.83,
+    "bright": 0.98,
+    "walk": [[0, 37, -1.57]]
+  },
+  {
+    "id": "even",
+    "seconds": 7.0,
+    "db": -19,
+    "x": 401.25,
+    "y": 249,
+    "hour": 18.945625,
+    "aim": -1.83,
+    "bright": 1.03
+  },
+  {
+    "id": "door",
+    "seconds": 5.0,
+    "db": -20,
+    "x": 449.65,
+    "y": 245,
+    "hour": 21.5,
+    "aim": -1.57,
+    "zoom": 1,
+    "bright": 1.52,
+    "pre": 10,
+    "torch": true,
+    "foes": [
+      ["armored", 449.7, 241.4],
+      ["walker", 449, 240.7],
+      ["walker", 450.6, 239.6]
+    ]
+  },
+  {
+    "id": "chase",
+    "seconds": 5.0,
+    "db": -20,
+    "x": 435,
+    "y": 239.6,
+    "hour": 22,
+    "aim": 3.14,
+    "zoom": 1,
+    "bright": 1.48,
+    "pre": 15,
+    "torch": true,
+    "foes": [
+      ["walker", 437.8, 239.5],
+      ["walker", 437.3, 241],
+      ["walker", 437, 238],
+      ["runner", 439, 239.5]
+    ],
+    "walk": [
+      [-7, 25, 3.14],
+      [25, 139, 3.14, true],
+      [139, 150, 2.45, true]
+    ]
+  },
+  {
+    "id": "field",
+    "seconds": 2.2,
+    "db": -22,
+    "x": 461.8,
+    "y": 627.4,
+    "hour": 17.2,
+    "aim": 0,
+    "zoom": 1,
+    "bright": 1.02,
+    "walk": [[0, 66, 0]]
+  },
+  {
+    "id": "marsh",
+    "seconds": 2.2,
+    "db": -22,
+    "x": 736.5,
+    "y": 580.5,
+    "hour": 16.7,
+    "weather": "fog",
+    "aim": 0,
+    "zoom": 1,
+    "bright": 1.05,
+    "walk": [[0, 66, 0]]
+  },
+  {
+    "id": "pit",
+    "seconds": 2.0,
+    "db": -21,
+    "x": 990.2,
+    "y": 462.1,
+    "hour": 16,
+    "layer": 4,
+    "aim": -2.9,
+    "zoom": 2,
+    "bright": 1.63,
+    "pre": 18,
+    "torch": true,
+    "walk": [[0, 60, -2.9]]
+  },
+  {
+    "id": "forest",
+    "seconds": 2.2,
+    "db": -22,
+    "x": 1309,
+    "y": 417,
+    "hour": 15,
+    "weather": "cloud",
+    "aim": -1.6,
+    "zoom": 1,
+    "bright": 1.15,
+    "walk": [[0, 66, -1.6, true]]
+  },
+  {
+    "id": "flower",
+    "seconds": 2.4,
+    "db": -24,
+    "x": 1123,
+    "y": 838,
+    "hour": 15.6,
+    "aim": -0.34,
+    "zoom": 1,
+    "bright": 1.0,
+    "walk": [[0, 72, -0.34]]
+  },
+  {
+    "id": "knight",
+    "seconds": 4.0,
+    "db": -19,
+    "x": 430,
+    "y": 234,
+    "hour": 18.9,
+    "hero": "knight",
+    "aim": 0,
+    "bright": 1.11,
+    "pre": 15,
+    "foes": [
+      ["walker", 432.25, 234],
+      ["walker", 434.2, 233.7]
+    ],
+    "track": true,
+    "keys": [
+      [-3, 37, "guard"],
+      [38, 41, "attack"],
+      [62, 65, "attack"],
+      [87, 90, "heavy"]
+    ],
+    "walk": [
+      [11, 23, 0],
+      [41, 51, 0],
+      [78, 96, 0]
+    ]
+  },
+  {
+    "id": "axe",
+    "seconds": 4.0,
+    "db": -19,
+    "x": 427,
+    "y": 240.5,
+    "hour": 16,
+    "hero": "headsman",
+    "aim": -0.3,
+    "dir": 2,
+    "bright": 1.02,
+    "pre": 15,
+    "foes": [
+      ["walker", 430.8, 239.3],
+      ["walker", 434.8, 239.9]
+    ],
+    "track": true,
+    "keys": [
+      [13, 16, "heavy"],
+      [62, 66, "heavy"]
+    ],
+    "walk": [
+      [-5, 17, -0.3],
+      [55, 69, 0]
+    ]
+  },
+  {
+    "id": "bow",
+    "seconds": 4.2,
+    "db": -19,
+    "x": 426,
+    "y": 233.2,
+    "hour": 18.7,
+    "hero": "hunter",
+    "aim": 0,
+    "pre": 15,
+    "foes": [
+      ["walker", 433, 233.6],
+      ["walker", 434.5, 232.8]
+    ],
+    "track": true,
+    "keys": [
+      [-5, 35, "draw"],
+      [52, 90, "draw"]
+    ],
+    "walk": [[36, 51, 3.14]]
+  },
+  {
+    "id": "pick",
+    "seconds": 3.8,
+    "db": -19,
+    "x": 431,
+    "y": 241.7,
+    "hour": 18.6,
+    "hero": "robber",
+    "aim": 3.14,
+    "pre": 15,
+    "foes": [
+      ["walker", 427.3, 241.6],
+      ["walker", 423, 241.2]
+    ],
+    "track": true,
+    "keys": [
+      [13, 16, "attack"],
+      [40, 43, "attack"],
+      [70, 75, "heavy"]
+    ],
+    "walk": [
+      [-7, 17, 3.14],
+      [33, 41, 3.14],
+      [80, 104, 3.14]
+    ]
+  },
+  {
+    "id": "tower",
+    "seconds": 5.0,
+    "db": -19,
+    "x": 1002.6,
+    "y": 360.2,
+    "hour": 19.56,
+    "aim": 0.3,
+    "zoom": 0,
+    "dir": 0,
+    "bright": 1.55,
+    "pre": 323,
+    "walk": [[50, 142, -1.67]]
+  },
+  {
+    "id": "eye",
+    "seconds": 4.0,
+    "db": -20,
+    "x": 1204.4,
+    "y": 167,
+    "hour": 18.8,
+    "aim": -1.2,
+    "zoom": 1,
+    "dir": 0,
+    "bright": 1.21,
+    "pre": 12,
+    "walk": [
+      [0, 68, 0.1],
+      [76, 120, 2.8]
+    ]
+  },
+  {
+    "id": "closing",
+    "title": "close",
+    "seconds": 5,
+    "db": -19
+  }
+]
