@@ -6,7 +6,7 @@ import type { Game } from '../game.ts'
 import { exposure, sense, type View } from './sense.ts'
 import { places } from '../../world/chart.ts'
 import { bossBrains } from '../bosses/index.ts'
-import { hourOf, isNight, nightOf, rate, type Foe } from '../state.ts'
+import { hourOf, hourTicks, isNight, nightOf, rate, type Foe } from '../state.ts'
 import { follow } from '../tracks.ts'
 import { fell, hurtFoe, ignite } from '../strike.ts'
 import { ceiling } from './ceiling.ts'
@@ -83,12 +83,16 @@ export function gather(g: Game) {
     g.active.push(f)
   }
 }
-// 主人公が長く離れていた間に、追っていた敵は諦めて持ち場へ戻っている。
+// 主人公が長く離れていた間に、敵は諦めて持ち場へ戻っている。
+// 夜に歩き回る者も戻す。戻さないと、誰かが倒れた所に兵が溜まり、挑むたびに難しくなる。
+const restless = new Set(['chase', 'wary', 'wander', 'notice'])
 const cooling = 40 * rate
 function settleDown(g: Game, f: Foe) {
-  const last = f.form['lately'] ?? g.tick
-  f.form['lately'] = g.tick
-  if (g.tick - last < cooling || (f.mind !== 'chase' && f.mind !== 'wary')) return
+  // 主人公の交代と舟は、時刻だけを進める。tick で数えると、翌朝になっても直前のままになる。
+  const { time } = g.state,
+    last = f.form['lately'] ?? time
+  f.form['lately'] = time
+  if ((time - last) * hourTicks < cooling || !restless.has(f.mind) || f.rounds) return
   f.aware = 0
   f.stagger = 0
   delete f.seen
