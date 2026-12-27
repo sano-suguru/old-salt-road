@@ -15,7 +15,7 @@ export const upper: CavePlan = {
   tall: 2.8,
   chambers: [
     { name: '坑口', x: 998, y: 476, w: 6, d: 6, z: 2.2, wall: 'timber', floor: 'earth' },
-    { name: '鉱車の置き場', x: 986, y: 461, w: 13, d: 8.6, z: 0.4, turn: 0.14, floor: 'earth' },
+    { name: '橇の置き場', x: 986, y: 461, w: 13, d: 8.6, z: 0.4, turn: 0.14, floor: 'earth' },
     { x: 990, y: 457.4, w: 7, d: 5, z: 0.4, round: true, floor: 'mud' },
     { name: '休み場', x: 968, y: 457, w: 7.6, d: 5.4, z: 0.4, wall: 'timber', floor: 'earth' },
     { name: '血の出た坑道', x: 966, y: 473.5, w: 9, d: 8, z: -1.4, round: true, floor: 'mud' },
@@ -147,7 +147,7 @@ export const upper: CavePlan = {
   ],
 }
 const spanZ = -2.4
-// 坑口から鉱車の置き場まで続く軌条。
+// 坑口から橇の置き場まで続く骨の軌道。
 const track = [
   { x: 998, y: 478.6 },
   { x: 998, y: 472.6 },
@@ -184,7 +184,7 @@ export function upperLay(s: Site) {
 const plate = (s: Site, id: string, n: string, x: number, y: number, text: string) =>
   s.post(`plate${id}`, 'sign', `${n}番の札`, s.at(x, y), { text, reach: 1.8 })
 function entry(s: Site) {
-  for (const [x, y, turn] of along(track, 2.9)) s.put('rail', x, y, { turn })
+  for (const [x, y, turn] of along(track, 2.9)) s.put('boneway', x, y, { turn })
   things(s, [
     ['propFrameWide', 998, 473, 0],
     ['propFrameWide', 997.2, 469.2, -0.3],
@@ -193,10 +193,10 @@ function entry(s: Site) {
     ['brazier', 995.9, 478.1, 0, { lit: true }],
     ['corpseCloth', 1000, 477.4, 0.3],
     ['stainC', 997.2, 471, 0],
-    // 鉱車の置き場。死者がまだ同じ鉱車を押している。
-    ['mineCart', 984.6, 461.1, 1.87],
-    ['mineCart', 981.8, 460.4, 1.82],
-    ['mineCartTipped', 990.6, 458, 0.4],
+    // 橇の置き場。死者がまだ同じ橇を押している。
+    ['sledge', 984.6, 461.1, 1.87],
+    ['sledge', 981.8, 460.4, 1.82],
+    ['sledgeTipped', 990.6, 458, 0.4],
     ['horseSkeleton', 989.6, 455.8, 0.2],
     ['trough', 987.4, 457.4, 0.14],
     ['hayBale', 985.6, 457.2, 0.2],
@@ -221,9 +221,9 @@ function entry(s: Site) {
     '二',
     983.2,
     464.6,
-    '「二番　鉱車の置き場」。矢印が三つ。西は休み場、南は血が出て行き止まり、東の三番が奥へ続く。',
+    '「二番　橇の置き場」。矢印が三つ。西は休み場、南は血が出て行き止まり、東の三番が奥へ続く。',
   )
-  s.store('stable', '倒れた鉱車', s.at(990.6, 458), { table: 'mine', reach: 1.9 })
+  s.store('stable', '倒れた橇', s.at(990.6, 458), { table: 'mine', reach: 1.9 })
   s.store('tools', '坑道の道具箱', s.at(981.4, 463.8), {
     fixed: ['torch*2', 'stone*3', 'bandage'],
   })
@@ -296,7 +296,7 @@ function hall(s: Site) {
     ['fleshMound', 1011.4, 459, 0.4],
     ['fleshMound', 1029.6, 465.6, 1.2],
     ['tendon', 1009.6, 456.6, 0.9],
-    ['mineCartTipped', 1022.6, 457.2, 2.2],
+    ['sledgeTipped', 1022.6, 457.2, 2.2],
     ['scree', 1029, 459, 0.6],
     ['rockBig', 1030, 464, 0.4],
     ['corpseHeap', 1024.6, 463.6, 0.2],

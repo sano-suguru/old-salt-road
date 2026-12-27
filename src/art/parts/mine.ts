@@ -2,14 +2,8 @@ import type { Parts } from '../part.ts'
 import { barracks, shedA, shedB, sortHouse } from '../forms/mine.ts'
 import { bloodPump, bloodTank, bloodTrough, headframe, liftCage } from '../forms/mine-gear.ts'
 import { minePortal, powderHouse } from '../forms/mine-stone.ts'
-import {
-  chuteWood,
-  mineCart,
-  mineCartTipped,
-  rail,
-  railBend,
-  tagBoard,
-} from '../forms/mine-carts.ts'
+import { chuteWood, tagBoard } from '../forms/mine-carts.ts'
+import { boneway, bonewayBend, sledge, sledgeTipped } from '../forms/boneway.ts'
 import {
   ladderShaft,
   propFallen,
@@ -37,10 +31,10 @@ export const mine: Parts = {
   scaffoldA: scaffoldA(),
   scaffoldB: scaffoldB(),
   scaffoldBridge: scaffoldBridge(),
-  rail: rail(),
-  railBend: railBend(),
-  mineCart: mineCart(),
-  mineCartTipped: mineCartTipped(),
+  boneway: boneway(),
+  bonewayBend: bonewayBend(),
+  sledge: sledge(),
+  sledgeTipped: sledgeTipped(),
   bloodTank: bloodTank(),
   bloodPump: bloodPump(),
   bloodTrough: bloodTrough(),

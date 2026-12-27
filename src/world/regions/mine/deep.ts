@@ -185,7 +185,7 @@ function landing(s: Site) {
     ['crate', 1017, 496.8, 0.1],
     ['crate', 1018.1, 497.1, 0.5],
     ['barrel', 1025.4, 497.3, 0],
-    ['mineCart', 1024.6, 496.2, 0.5],
+    ['sledge', 1024.6, 496.2, 0.5],
     ['cot', 1016.9, 494.6, 0],
     ['brazier', 1018.6, 491.2, 0],
     ['ropeCoil', 1025, 494.2, 0.4],
@@ -222,6 +222,8 @@ function store(s: Site) {
     ['bloodTank', 1033, 474.6, 0.2],
     ['bloodTank', 1041.4, 473.6, 2.6],
     ['bloodPump', 1037.4, 477.8, 0.1],
+    ['offering', 1035.7, 479.2, 0.5],
+    ['offering', 1039.3, 478.9, -0.6],
     ['bloodTrough', 1034, 477.6, 0.1],
     ['bloodPool', 1037.4, 475.4, 0.4],
     ['bloodPool', 1043.6, 473.6, 1],
@@ -294,6 +296,10 @@ function store(s: Site) {
       data: { gives: ['bloodVial*2'], back: 30, verb: '汲む' },
       reach: 2,
     })
+  })
+  s.post('sorry', 'sign', '石に削った字', s.at(1035.7, 479.2), {
+    text: '「すまない」と削ってある。同じ字が、違う手で何十も重なっている。いちばん新しい字は、途中で終わっている。',
+    reach: 1.4,
   })
   s.post('sump', 'sign', '血の溜まった坑道', s.at(1046, 483), {
     text: '下り坂の先が、天井近くまで血に沈んでいる。血の向こうで、重い物を引きずる音がする。',
@@ -385,7 +391,7 @@ function face(s: Site) {
     ['tendon', 1064, 498, 0.4],
     ['tendon', 1083.6, 507, 1.9],
     ['ribBroken', 1074.8, 505.6, 0.6],
-    ['mineCartTipped', 1061.4, 510.6, 0.4],
+    ['sledgeTipped', 1061.4, 510.6, 0.4],
     ['corpseHeap', 1071.4, 504, 0.4],
     ['corpseHeap', 1052.4, 503.2, 1.6],
     ['rockC', 1059.4, 513, 0.4],

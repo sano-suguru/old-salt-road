@@ -283,7 +283,7 @@ function sluice(s: Site) {
     ['crate', 797.4, 553.8, 0.3],
     ['barrel', 797.2, 556.6, 0],
     ['woodpile', 801.4, 554.6, 0],
-    ['mineCartTipped', 812.6, 551.4, 0.6],
+    ['sledgeTipped', 812.6, 551.4, 0.6],
     ['alder', 797.2, 577, 0.4],
     ['willow', 807.6, 574.6, 1.4],
     ['gibbet', 806.4, 547.4, 0.3],

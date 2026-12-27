@@ -1,3 +1,4 @@
+import { sinew } from './sinew.ts'
 import { build, dwelling, join, move, within, type Bit, type Shape } from '../bits.ts'
 import { chance, clamp, cloud, fract } from '../grain.ts'
 import type { Part, Solid } from '../part.ts'
@@ -6,7 +7,6 @@ import { weeds } from './marsh-water.ts'
 import { blockwork } from './stonework.ts'
 import { deck, floorOf, poles, wraps } from './timberwork.ts'
 
-const TAU = Math.PI * 2
 const half = Math.PI / 2
 
 // 土手と水門の上の道は z=1.2、幅 1.5 m（y=±0.75）。端 x=±2.5 でつなぐ。
@@ -153,31 +153,16 @@ function gatework(open: boolean): Part {
     for (const q of [-1.9, -0.7, 0.55])
       put(box(x, y - face, zz - q, 1.2, 0.1, 0.05), stuff.iron, 0, 0, 0.5)
   }
-  const chainAt = (x: number): Shape => {
-    const lo = lift + 1.1,
-      hi = 3.45
-    return (px, y, z0) => {
-      const t = z0 - lo
-      if (t < -0.2 || z0 > hi || Math.hypot(px - x, y - face) > 0.6) return
-      const n = Math.floor(z0 / 0.2),
-        odd = n & 1,
-        e = (fract(z0 / 0.2) - 0.5) * 0.2
-      const a = odd ? px - x : y - face,
-        b = odd ? y - face : px - x
-      put(
-        Math.max(
-          Math.abs(Math.hypot(Math.max(Math.abs(e) - 0.06, 0), a) - 0.055) - 0.026,
-          Math.abs(b) - 0.028,
-          -t,
-          z0 - hi,
-        ),
-        stuff.iron,
-        0,
-        0,
-        odd,
-      )
-    }
-  }
+  // 戸を吊る腱の綱。
+  const cordAt = (x: number) =>
+    sinew(
+      [
+        [x, face, lift + 1.1],
+        [x, face, 3.5],
+      ],
+      0.07,
+      x > 0 ? 3 : 8,
+    )
   const drum: Shape = (x, y, z0) => {
     const p = y - face,
       q = z0 - 3.5,
@@ -185,24 +170,23 @@ function gatework(open: boolean): Part {
     if (l > 1 || Math.abs(x) > 2.1) return
     put(Math.max(l - 0.1, Math.abs(x) - 1.75), stuff.timber, x, p, 0.4)
     for (const c of [-0.85, 0.85])
+      put(Math.max(l - 0.17 - (open ? 0.05 : 0), Math.abs(x - c) - 0.16), stuff.timber, x, p, 0.7)
+    // 軸の端に差した長い骨の柄。人が押して回す。
+    for (const k of [0.4, 1.45, 2.5])
       put(
-        Math.max(l - 0.17 - (open ? 0.05 : 0), Math.abs(x - c) - 0.16),
-        open ? stuff.iron : stuff.timber,
-        x,
+        rod(
+          x,
+          p,
+          q,
+          [1.62, -Math.cos(k) * 0.72, -Math.sin(k) * 0.72],
+          [1.62, Math.cos(k) * 0.72, Math.sin(k) * 0.72],
+          0.055,
+        ),
+        stuff.bone,
         p,
-        0.7,
+        q,
+        k * 0.4,
       )
-    // 片側に付いた大きな手回し輪。
-    const w = Math.abs(x - 1.72) - 0.045,
-      a = Math.atan2(q, p)
-    put(Math.max(Math.abs(l - 0.52) - 0.05, w), stuff.timber, a, l, 1)
-    put(
-      Math.max(Math.abs(fract((a * 6) / TAU + 0.2) - 0.5) * l * 1.047 - 0.035, l - 0.72, w),
-      stuff.timber,
-      l,
-      a,
-      0.8,
-    )
   }
   const cheek = (s: number): Bit => ({
     form: blockwork(
@@ -232,8 +216,8 @@ function gatework(open: boolean): Part {
         form: join(
           within([-1.4, -0.7, lift - 2.6], [1.4, -0.1, lift + 1.3], leaf),
           deck(d),
-          chainAt(-0.85),
-          chainAt(0.85),
+          cordAt(-0.85),
+          cordAt(0.85),
           within([-2, -1.3, 2.7], [2, 0.5, 4.3], drum),
           poles([
             { a: [-1.36, face, root], b: [-1.38, face, 3.95], r: 0.15, t: 0.14 },

@@ -2,7 +2,7 @@ import type { Form } from '../bake.ts'
 import { chance, cloud, fract } from '../grain.ts'
 import type { Cover } from '../house.ts'
 import { wrap, type Part, type Solid } from '../part.ts'
-import { box, course, dye, masonry, put, stuff } from '../shapes.ts'
+import { box, course, dye, masonry, put, stuff, egg, rod } from '../shapes.ts'
 import { tone } from '../tones.ts'
 import { vane } from './emblem.ts'
 import { bars, join, type Bar } from './relics.ts'
@@ -405,26 +405,65 @@ export const mill: Part = stead(
         { a: [-1.1, 2.2, 5.0], b: [-1.1, 3.5, 5.05], w: 0.08, h: 0.09 },
       ]),
       poles([[[-1.1, 3.35, 5], [-1.08, 3.4, 3.4], 0.028]]),
-      // 歯車と臼。
+      // 水車の軸に差した骨の腕が杵を持ち上げ、丸太の臼へ落とす。
+      near([-1, -2.4, 0], [1.6, -0.9, 3], (x, y, z) => {
+        const axle = Math.hypot(x - 0.3, z - 1.35)
+        put(Math.max(axle - 0.13, y + 1.35), stuff.timber, y, x, 0.4)
+        for (const [i, k] of [0.5, 2.05].entries())
+          put(
+            rod(
+              x,
+              y,
+              z,
+              [0.3 - Math.cos(k) * 0.52, -1.62 - i * 0.3, 1.35 - Math.sin(k) * 0.52],
+              [0.3 + Math.cos(k) * 0.52, -1.62 - i * 0.3, 1.35 + Math.sin(k) * 0.52],
+              0.055,
+            ),
+            stuff.bone,
+            x,
+            z,
+            0.6,
+          )
+        for (const [i, u] of [-0.36, 0.96].entries()) {
+          const up = i ? 0.34 : 0.1
+          put(
+            Math.max(Math.hypot(x - u, y + 1.78) - 0.09, Math.abs(z - 1.2 - up) - 1.05),
+            stuff.timber,
+            z,
+            x,
+            0.7,
+          )
+          // 腕が掛かる鉤と、杵の先の骨。
+          put(
+            box(x - u + (i ? 0.16 : -0.16), y + 1.78, z - 1.2 - up, 0.14, 0.06, 0.05),
+            stuff.timber,
+            x,
+            z,
+            1,
+          )
+          put(egg(x - u, y + 1.78, z - 0.22 - up, 0.13, 0.13, 0.17), stuff.bone, z, x, 0.6)
+        }
+        // 杵を通す横木。
+        for (const h of [1.72, 2.2])
+          put(
+            box(x - 0.3, Math.abs(y + 1.78) - 0.15, z - h, 0.95, 0.04, 0.055),
+            stuff.timber,
+            x,
+            z,
+            h,
+          )
+        for (const u of [-0.6, 1.2])
+          put(box(x - u, y + 1.78, z - 1.15, 0.06, 0.1, 1.15), stuff.timber, z, x, 0.3)
+        const log = Math.max(
+            Math.hypot(y + 1.78, z - 0.2) - 0.32,
+            Math.abs(x - 0.3) - 0.98,
+            z - 0.36,
+          ),
+          bowl = Math.min(Math.hypot(x + 0.36, y + 1.78), Math.hypot(x - 0.96, y + 1.78)) - 0.2
+        put(Math.max(log, -Math.max(bowl, 0.14 - z)), stuff.bark, x, y, 0.5)
+        dye(Math.max(bowl, Math.abs(z - 0.2) - 0.06), tone.linen, 0.7, 0.3)
+      }),
       near([-2.3, -2.1, 0], [1.5, 0.6, 3], (x, y, z) => {
-        const r = Math.hypot(x - 0.3, z - 1.35),
-          a = Math.atan2(z - 1.35, x - 0.3),
-          f = Math.abs(y + 1.75)
-        put(Math.max(Math.abs(r - 0.72) - 0.1, f - 0.07), stuff.timber, a, r, 1)
-        put(
-          Math.max(Math.abs(Math.sin(a * 2)) * r - 0.06, r - 0.7, f - 0.05),
-          stuff.timber,
-          r,
-          a,
-          2,
-        )
-        put(
-          Math.max(Math.abs(r - 0.86) - 0.07, f - 0.05, fract((a * 14) / TAU) < 0.45 ? 0.1 : -1),
-          stuff.timber,
-          r,
-          a,
-          0.4,
-        )
         const l = Math.hypot(x + 1.4, y + 0.6)
         put(
           Math.max(l - 0.86, Math.abs(z - 0.3) - 0.3),

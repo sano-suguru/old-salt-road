@@ -1,3 +1,4 @@
+import { track } from './boneway.ts'
 import { build, join, within, type Shape } from '../bits.ts'
 import { chance, cloud, fract, grain, step } from '../grain.ts'
 import type { Part } from '../part.ts'
@@ -161,7 +162,7 @@ const rodIron = (x: number, y: number, z0: number, z1: number): Shape =>
   poles([{ a: [x, y, z0 - 0.6], b: [x, y, z1], r: 0.036, t: 0.034, stuff: stuff.iron, s: 0.8 }])
 
 // 坑道の口。岩の面に坑木を組み、奥は暗いまま続く。肉の筋から血が滲む。
-// 線路は y の向き。奥の通路は y=-1.9 で地下へつなぐ。
+// 骨の軌道は y の向き。奥の通路は y=-1.9 で地下へつなぐ。
 export function minePortal(): Part {
   const wide = 1.35,
     tall = 2.55
@@ -297,40 +298,4 @@ export function minePortal(): Part {
     ],
     { moss: 0.3, seed: 12 },
   )
-}
-// 線路。枕木と、幅 0.7 m の鉄の軌条。y の向き。
-export function track(y0: number, y1: number): Shape {
-  return (x, y, z) => {
-    if (z > 0.5) return
-    const n = Math.floor(y / 0.6 + 0.5),
-      e = y - n * 0.6,
-      id = chance(n, 3, 4)
-    const ends = Math.max(y0 - y, y - y1)
-    put(
-      Math.max(
-        Math.abs(e + x * 0.06 * (id - 0.5)) - 0.1,
-        Math.abs(x + 0.08 * (id - 0.5)) - 0.58,
-        Math.abs(z - 0.0) - 0.065,
-        ends,
-      ),
-      stuff.timber,
-      x,
-      y,
-      id,
-    )
-    const p = Math.abs(x) - 0.35
-    put(
-      Math.max(
-        Math.min(
-          Math.max(Math.abs(p) - 0.034, Math.abs(z - 0.12) - 0.06),
-          Math.max(Math.abs(p) - 0.06, Math.abs(z - 0.085) - 0.025),
-        ),
-        ends,
-      ),
-      stuff.iron,
-      0,
-      0,
-      z > 0.16 ? 1 : 0.4,
-    )
-  }
 }

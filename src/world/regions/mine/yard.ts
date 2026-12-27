@@ -87,10 +87,10 @@ export function yard(s: Site) {
 }
 function works(s: Site) {
   s.put('minePortal', 998, 490, {})
-  for (let y = 493.5; y < 499; y += 3) s.put('rail', 998, y, {})
-  s.put('railBend', 998, 499.4, { turn: -quarter })
+  for (let y = 493.5; y < 499; y += 3) s.put('boneway', 998, y, {})
+  s.put('bonewayBend', 998, 499.4, { turn: -quarter })
   for (let x = 1001; x < 1037; x += 3)
-    s.put('rail', x, 499.4 + (x - 1001) * 0.08, { turn: quarter + 0.08 })
+    s.put('boneway', x, 499.4 + (x - 1001) * 0.08, { turn: quarter + 0.08 })
   s.put('headframe', 1022, 495.2, { lit: true })
   s.put('liftCage', 1022, 495.2, { when: 'mineLift' })
   // 崖の面。土だけの斜面にせず、割れた岩を見せる。
@@ -106,9 +106,9 @@ function works(s: Site) {
     ['cliffC', 1053.4, 487.6, 0.14],
   ])
   things(s, [
-    ['mineCart', 1012, 500.3, quarter + 0.08],
-    ['mineCartTipped', 1028.6, 503.6, 0.6],
-    ['mineCart', 1033.4, 502, quarter + 0.08],
+    ['sledge', 1012, 500.3, quarter + 0.08],
+    ['sledgeTipped', 1028.6, 503.6, 0.6],
+    ['sledge', 1033.4, 502, quarter + 0.08],
     ['bloodTank', 1053.2, 492, 0.3],
     ['bloodTrough', 1049.4, 497.2, 0.9],
     ['bloodPool', 1052.2, 496.4, 0.5],
@@ -122,6 +122,9 @@ function works(s: Site) {
     ['brazier', 1016.6, 505.2, 0, { lit: true }],
     ['ropeCoil', 1018.2, 497.6, 0.3],
     ['winch', 1026.4, 498.4, 0.3],
+    ['offering', 1019.4, 498.6, 0.4],
+    ['offering', 1000.4, 492.7, -0.3],
+    ['offering', 1054.6, 494.4, 0.9],
     ['crate', 1026, 495.6, 0.2],
     ['crate', 1026.8, 494.6, 0.5],
     // 坑口を塞ごうとして、やめた跡。
@@ -155,7 +158,7 @@ function works(s: Site) {
     // 交代の鐘。
     ['bellHammer', 1008.8, 502.4, 0.2],
   ])
-  s.store('cart', '鉱車の石', s.at(1012, 500.3), { fixed: ['stone*4', 'bloodVial'], reach: 1.9 })
+  s.store('cart', '橇の石', s.at(1012, 500.3), { fixed: ['stone*4', 'bloodVial'], reach: 1.9 })
   s.store('barrels', '血を詰めた樽', s.at(1048.6, 491.4), { fixed: ['bloodVial*2'], reach: 1.8 })
   s.store('gear', '巻き上げ機の道具箱', s.at(1026, 495.6), {
     fixed: ['hammer', 'rope', 'scrap', 'nails*8'],
@@ -163,6 +166,10 @@ function works(s: Site) {
   })
   s.store('mouthDead', '布を掛けた坑夫', s.at(1005.6, 507.4), { fixed: ['torch', 'bandage'] })
   s.store('timber', '支柱の材木', s.at(1011.8, 512.6), { fixed: ['plank*3', 'wood*3', 'nails*4'] })
+  s.post('knots', 'sign', '櫓に結んだ布', s.at(1019.4, 498.2), {
+    text: '布には、坑へ下りた者の名が書いてある。上がった者は、自分でほどいていく。ほどいた跡は、三つしかない。',
+    reach: 1.5,
+  })
   s.post('mouth', 'sign', '坑口の板', s.at(994.6, 495.8), {
     text: '板は外から打ってある。釘は、内側から抜かれている。',
     reach: 1.9,
@@ -179,7 +186,7 @@ function works(s: Site) {
 function camp(s: Site) {
   things(s, [
     // 道の曲がりで倒れた荷。庭の南を空けすぎない。
-    ['mineCartTipped', 1005.4, 521.8, 2.4],
+    ['sledgeTipped', 1005.4, 521.8, 2.4],
     ['scree', 1003.4, 523, 0.7],
     ['whetstone', 1008.4, 521, 0.4],
     ['barrel', 1002, 524.4, 0.2],
@@ -248,7 +255,7 @@ function spoil(s: Site) {
     ['bloodVein', 1037.6, 516.6, 0.2],
     ['handcart', 1021.6, 520.6, 2.4],
     ['spade', 1023.2, 519.4, 1],
-    ['mineCartTipped', 1016.4, 528.6, 2.2],
+    ['sledgeTipped', 1016.4, 528.6, 2.2],
     ['bones', 1041.8, 520.8, 0.6],
     ['horseSkeleton', 1045.6, 514.4, 0.3],
   ])
@@ -334,7 +341,7 @@ function oldMouth(s: Site) {
   things(s, [
     ['propFallen', 1089.4, 512.2, 0.6],
     ['joist', 1096.4, 512.6, 0.4],
-    ['mineCart', 1097.6, 514.4, 1.1],
+    ['sledge', 1097.6, 514.4, 1.1],
     ['fern', 1090.2, 514.4, 0],
     ['ferns', 1098.6, 511.4, 0.4],
     ['mossMound', 1088, 515.2, 0.3],

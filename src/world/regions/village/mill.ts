@@ -23,7 +23,7 @@ export function millworks(s: Site) {
       sets: { millFixed: 1 },
       sound: 'creak',
       loud: 18,
-      say: '羽根が水をつかんだ。小屋の中で、臼が回り始めた',
+      say: '羽根が水をつかんだ。小屋の中で、杵が落ち始めた',
     },
   })
   // 血で回すと、直す材料がいらない。乾くと止まり、音が遠くまで届く。
@@ -42,14 +42,14 @@ export function millworks(s: Site) {
       say: '割れた輪が、流れに逆らって回り出した。軋む音が、谷に響いている',
     },
   })
-  s.post('mill/grind', 'act', '石臼', s.at(396.4, 303.9), {
+  s.post('mill/grind', 'act', '杵と臼', s.at(396.4, 303.9), {
     reach: 1.9,
     data: {
-      verb: '麦を粉に挽く',
+      verb: '麦を搗いて粉にする',
       time: 70,
       again: true,
       if: 'millOn',
-      deny: '水車が止まっていて、臼が動かない',
+      deny: '水車が止まっていて、杵が動かない',
       need: [['grain', 3]],
       gives: ['flour*3'],
       sound: 'wheel',

@@ -263,10 +263,10 @@ function toMarsh(s: Site) {
 }
 function toMine(s: Site) {
   let v = verge(s, 'marsh-mine', 0.4)
-  v.put('mineCartTipped', 0, 4.4, 0.3)
+  v.put('sledgeTipped', 0, 4.4, 0.3)
   v.put('bloodPool', 1.8, 4.6)
   v.put('bloodTrough', -4, 4.6, 0)
-  s.store('cart', '倒れた鉱車', v.at(0, 3.4), { fixed: ['bloodVial', 'charcoal*3'], reach: 2.2 })
+  s.store('cart', '倒れた橇', v.at(0, 3.4), { fixed: ['bloodVial', 'charcoal*3'], reach: 2.2 })
   s.seat('leech1', 'leech', v.at(1.8, 4.6))
   s.seat('leech2', 'leech', v.at(2.6, 5))
   v = verge(s, 'marsh-mine', 0.9)
