@@ -308,8 +308,9 @@ export function settle(g: Game, f: Foe, d: FoeDef) {
             d.size === 'human'
           )
             setDoor(g, door, true, 1, f.id)
-          // 見失った者は、中で音がした時だけ叩く。
-          else if (f.mind === 'chase' || (f.mind === 'wary' && f.aware > 0.5)) pound(g, f, d, door)
+          // 戸の中に見失った者は、中で音がするまで叩かない。
+          else if (f.mind === 'chase' || (f.mind === 'wary' && !f.form['shut']))
+            pound(g, f, d, door)
         }
       }
       const water = space.water(f.layer, f.x, f.y)

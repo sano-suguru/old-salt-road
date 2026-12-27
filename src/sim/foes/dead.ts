@@ -37,6 +37,7 @@ export function rouse(g: Game, f: Foe, v: View, o: { pause: number; lose: number
     if (!v.target && (old > o.lose * patience * rate || (!v.sees && dist(f, f.seen!) < 1.3))) {
       mood(g, f, 'wary')
       f.aware = 0.4
+      if (shut) f.form['shut'] = 1
     }
     return f.mind === 'chase'
   }
@@ -52,8 +53,10 @@ export function rouse(g: Game, f: Foe, v: View, o: { pause: number; lose: number
     g.sound('moan', f, 9, { who: f.kind, by: f.id, vary: trait(f.seed, 3) })
     return false
   }
-  if ((v.heard && f.aware > 0.25) || (f.aware > 0.55 && f.mind !== 'wary'))
-    if (f.seen) mood(g, f, 'wary')
+  if (((v.heard && f.aware > 0.25) || (f.aware > 0.55 && f.mind !== 'wary')) && f.seen) {
+    if (f.mind !== 'wary' || f.aware > 0.5) delete f.form['shut']
+    mood(g, f, 'wary')
+  }
   return false
 }
 // 物音のした所を調べ、何もなければ戻る。
