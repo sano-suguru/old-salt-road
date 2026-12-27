@@ -5,10 +5,23 @@ import { foeOf, foes } from '../src/sim/data/foes.ts'
 import type { Game } from '../src/sim/game.ts'
 import { die } from '../src/sim/hurt.ts'
 import { through } from '../src/sim/offers.ts'
-import { folkIds, hourTicks, isNight, type Foe, type FolkId } from '../src/sim/state.ts'
+import { folkIds, hourTicks, isNight, rate, type Foe, type FolkId } from '../src/sim/state.ts'
 import { succeed } from '../src/sim/story.ts'
 import { fell } from '../src/sim/strike.ts'
-import { arena, at, calm, carry, dummy, mid, order, put, reload, run, use } from './sim-arena.ts'
+import {
+  arena,
+  at,
+  calm,
+  carry,
+  dummy,
+  mid,
+  order,
+  put,
+  reload,
+  run,
+  use,
+  wall,
+} from './sim-arena.ts'
 
 // 昼と夜の移り変わり、鼓動、起き上がり、流入。
 // 眠っている時と同じ速さで時間だけを進める。眠らないので、途中で起こされない。
@@ -435,5 +448,29 @@ describe('追跡と移動', () => {
     run(g, 300, {}, () => f.x > 290)
     expect(f.x).toBeGreaterThan(290)
     expect(g.state.foes).toHaveLength(1)
+  })
+  it('出入口をついて来た者は居場所を知らず、離れてしゃがんでいれば襲ってこない', () => {
+    const g = arena({
+        time: 46,
+        lay: (s) => {
+          s.pass(
+            'gate',
+            '門',
+            { layer: 0, x: 201, y: 900, z: 0 },
+            { layer: 0, x: 300, y: 900, z: 0 },
+          )
+          s.wall(wall(107, 0, 0.2, 3))
+        },
+      }),
+      h = g.state.hero,
+      f = put(g, 'walker', 3, 0, { mind: 'chase', aware: 1, target: 'hero' })
+    f.seen = { ...at(g), t: g.tick }
+    through(g, g.site.passages[0]!.id, 'a')
+    // 板壁の裏へ回って、傷の手当てをする。
+    Object.assign(h, { x: 309, y: 900 })
+    run(g, 10 * rate, { crouch: true })
+    expect(f.x).toBeGreaterThan(290)
+    expect(f.mind).not.toBe('chase')
+    expect(h.hp).toBe(100)
   })
 })

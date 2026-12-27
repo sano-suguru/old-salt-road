@@ -146,7 +146,7 @@ export function think(g: Game) {
       face(f, d, places.city, 0.7)
     } else if (!f.act && !f.form['charge'] && balk(g, f, d)) {
       // 動きは balk が決める。
-    } else if (f.act && !f.form['swoop']) {
+    } else if (f.act && !f.form['swoop'] && !f.form['aims']) {
       if (d.size === 'air') air.stoop(f)
       swing(g, f, d, v)
     } else if (f.form['doze']) doze(g, f)

@@ -279,7 +279,8 @@ function sluice(s: Site) {
   s.span('east', 813.6, 591, { turn: -0.25, z: 5.35 })
   things(s, [
     ['sewerMouth', 801.2, 575, Math.PI + 0.75, { z: 1.55 }],
-    ['lampBlood', 807.8, 561, 0],
+    // 小屋の戸の脇。
+    ['lampBlood', 805, 560.6, 0],
     ['crate', 797.4, 553.8, 0.3],
     ['barrel', 797.2, 556.6, 0],
     ['woodpile', 801.4, 554.6, 0],

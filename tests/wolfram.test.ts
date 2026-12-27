@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { offers } from '../src/sim/offers.ts'
 import { classes, rate, type Foe } from '../src/sim/state.ts'
-import { arena, at, hunting, put, order, reload, run, wall } from './sim-arena.ts'
+import { arena, at, hunting, put, order, reload, run, village, wall } from './sim-arena.ts'
 import type { Game } from '../src/sim/game.ts'
+import { gates } from '../src/world/regions/city/walls.ts'
 import { die } from '../src/sim/hurt.ts'
 import { succeed } from '../src/sim/story.ts'
 import { dist } from '../src/core/math.ts'
@@ -137,5 +138,56 @@ describe('倒した後の黒騎士', () => {
     expect([f.mind, f.aware, f.target, f.act]).toEqual(['idle', 0, undefined, undefined])
     run(g, 60 * rate)
     expect(dist(f, g.state.hero)).toBeGreaterThan(200)
+  })
+})
+describe('細い柱の間', () => {
+  it('鉱山のやぐらの反対側にいる者へ、柱に引っ掛からずに回り込む', () => {
+    const c = { x: 1022, y: 495.2 }
+    let tried = 0
+    for (let k = 0; k < 24; k++) {
+      const g = village(),
+        h = g.state.hero,
+        a = (k * Math.PI) / 12,
+        spot = (r: number) => {
+          const x = c.x + Math.cos(a) * r,
+            y = c.y + Math.sin(a) * r
+          return { layer: 0, x, y, z: g.space.stand(0, x, y, 6) }
+        },
+        from = spot(-6)
+      for (const s of g.site.seats) g.state.spent[s.id] = 1
+      Object.assign(h, spot(5))
+      if (!g.space.free(0, h.x, h.y, h.z, 0.3)) continue
+      if (!g.space.free(0, from.x, from.y, from.z, 0.42)) continue
+      tried++
+      const f = guest(g, 0, hunting(g))
+      Object.assign(f, from)
+      let near = 99
+      run(g, 12 * rate, () => {
+        hale(g)
+        near = Math.min(near, dist(f, h))
+        return {}
+      })
+      expect(near, `${k}`).toBeLessThan(2.6)
+    }
+    expect(tried).toBeGreaterThan(12)
+  })
+})
+describe('舟で回る', () => {
+  it('前の主人公が倒れた土地を、行き先の先頭に出す', () => {
+    for (const land of ['marsh', 'city', 'field']) {
+      const g = village('knight', false)
+      for (const id of ['field', 'marsh', 'mine', 'city']) g.set(`been/${id}`, 1)
+      g.state.region = land
+      die(g, { by: '' })
+      succeed(g, 'knight', { layer: 0, x: 101.5, y: 317.5, z: 0.4, turn: Math.PI })
+      Object.assign(g.state.hero, { x: 101.5, y: 317.5 })
+      const list = offers(g).filter((o) => o.target.startsWith('pass/ferry/shore/'))
+      expect(list.length).toBeGreaterThan(3)
+      expect(list[0]!.target).toBe(`pass/ferry/shore/${land}`)
+    }
+  })
+  it('都の舟は、西の門が見える所に着く', () => {
+    const { b } = village().site.passages.find((p) => p.id === 'pass/ferry/shore/city')!
+    expect(Math.hypot(b.x - gates.west.x, b.y - gates.west.y)).toBeLessThan(30)
   })
 })

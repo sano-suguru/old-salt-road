@@ -24,7 +24,7 @@ export function shows(
   // 足の下の揺れは、向いていない側でも分かる。
   if (burrowing(f) && away < 9) return true
   // 急降下は、向いていない側から来る時も見せる。
-  const dives = f.form['swoop'] !== undefined && f.dead === undefined
+  const dives = (f.form['swoop'] ?? f.form['aims']) !== undefined && f.dead === undefined
   // 違う階にいる者は見せない。
   const here = g.site.room({ ...eye, z: eye.z + 0.2 }),
     there = g.site.room({ layer: p.layer, x: p.x, y: p.y, z: p.z + 0.2 })

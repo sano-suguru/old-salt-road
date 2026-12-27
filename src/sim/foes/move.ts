@@ -250,6 +250,8 @@ export function pound(g: Game, f: Foe, d: FoeDef, door: Parameters<typeof batter
   f.act = { name: d.size === 'human' ? 'grab' : 'push', t: 0, beat: [8, 3, 8], struck: ['#door'] }
   batter(g, door, d.break * 0.85, f.id)
 }
+// 壁に当たる幅。経路は半径0.22 mの通り道で引くので、体の幅のままでは柱の間で止まる。
+const slim = (d: FoeDef) => (d.r < 0.5 ? Math.min(d.r, 0.24) : d.r)
 // 位置を進める。壁、足場、水、ほかの敵とのぶつかりをまとめて解く。
 export function settle(g: Game, f: Foe, d: FoeDef) {
   const { space } = g
@@ -288,7 +290,7 @@ export function settle(g: Game, f: Foe, d: FoeDef) {
     if (goal && d.r < 0.5 && d.float === undefined && f.vz === 0)
       keepOn(space, f, { x: ox, y: oy }, goal)
     if (!f.aloft) {
-      const hit = space.push(f, d.r, Math.min(d.tall, 2))
+      const hit = space.push(f, slim(d), Math.min(d.tall, 2))
       if (hit) {
         bumped = true
         for (const b of space.touched) {

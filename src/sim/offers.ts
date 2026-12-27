@@ -1087,7 +1087,11 @@ export function follow(g: Game) {
     f.y = to.y
     f.z = to.z
     f.facing = to.turn
-    f.seen = { layer: to.layer, x: state.hero.x, y: state.hero.y, z: state.hero.z, t: g.tick }
+    // 居場所は知らない。出入口の辺りから探し始める。
+    f.seen = { layer: to.layer, x: to.x, y: to.y, z: to.z, t: g.tick }
+    f.mind = 'wary'
+    f.since = g.tick
+    f.aware = 0.5
     delete f.path
     delete f.goal
     g.sound('door', f, 0, { stuff: 'wood', far: 18 })

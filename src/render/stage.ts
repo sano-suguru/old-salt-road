@@ -154,6 +154,8 @@ export class Stage {
   private current = 0
   private blend = 0
   private melting = false
+  // 前のコマの画面が、同じ場所の絵として残っているか。
+  private drawn = false
   private last = 0
   private hole = 0
   // 抜く所の、主人公からのずれと広さ（m）。
@@ -526,9 +528,15 @@ export class Stage {
       lit: s.lit,
       cut: s.cut?.cut,
     }
-    if (backdrop.update(want, s.camera, s.sky.slant, s.seconds) && this.last > 0) this.blend = 1
-    else this.blend = Math.max(0, this.blend - dt / 0.22)
-    if (s.hidden) return
+    const swapped = backdrop.update(want, s.camera, s.sky.slant, s.seconds)
+    // 暗い間は画面を描かない。残っているのは移る前の場所の絵なので、明けた時に重ねない。
+    if (s.hidden) {
+      this.blend = 0
+      this.drawn = false
+      return
+    }
+    this.blend = swapped && this.drawn ? 1 : Math.max(0, this.blend - dt / 0.22)
+    this.drawn = true
     const v = backdrop.view!
     const camera = { ...s.camera, k: v.k, angle: v.angle },
       at = Backdrop.origin(camera)
