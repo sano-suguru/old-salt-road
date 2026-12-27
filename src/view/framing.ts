@@ -92,7 +92,7 @@ const landmarks = (site: Site) => {
 // 画面からはみ出すほど大きい敵か。
 export const giant = (kind: string) => {
   const d = foeOf(kind)
-  return kind === 'wyvern' || ((d.size === 'large' || d.size === 'boss') && d.tall > 2.5)
+  return kind === 'wyvern' || ((d.size === 'large' || d.size === 'boss') && d.tall > 3.2)
 }
 type Eyes = { layer: number; x: number; y: number; z: number }
 // 建物の手前まで、目を遮る物がないか。

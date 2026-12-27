@@ -9,7 +9,7 @@ const acts: Record<string, readonly string[]> = {
   basilisk: ['breath', 'bite', 'tail', 'cry'],
   bowel: ['rear', 'lunge', 'dive'],
   congregation: ['slam', 'grasp', 'wail', 'split'],
-  knell: ['toll', 'stomp', 'sweep', 'sit'],
+  knell: ['toll', 'stomp', 'sweep'],
   caller: ['call', 'lash', 'snatch', 'recoil'],
   eye: ['glare', 'blink', 'burst'],
   sexton: ['slam', 'sweep', 'reach', 'pulse', 'kneel'],
