@@ -125,6 +125,25 @@ export class Effects {
       })
     }
   }
+  // 刃が鉄に弾かれた光と火花。体の中に隠れないよう、当たった面から way の側へ散らす。
+  private clash(p: { layer: number; x: number; y: number; z: number }, way: number, n: number) {
+    const at = { ...p, x: p.x + Math.cos(way) * 0.42, y: p.y + Math.sin(way) * 0.42 }
+    this.add('glint', at, { life: 0.13, tint: [1.6, 1.35, 1], glow: 1 })
+    for (let i = 0; i < n; i++) {
+      const a = way + this.spread(1.5),
+        v = 1.2 + this.r() * 2.6
+      this.add(i % 4 ? 'dot' : 'speck', at, {
+        vx: Math.cos(a) * v,
+        vy: Math.sin(a) * v,
+        vz: 0.6 + this.r() * 2.8,
+        fall: 9.8,
+        life: 0.28 + this.r() * 0.4,
+        floor: p.z - 1.2,
+        tint: [1.55, 0.88, 0.36],
+        glow: 1,
+      })
+    }
+  }
   dust(
     p: { layer: number; x: number; y: number; z: number },
     n: number,
@@ -229,11 +248,14 @@ export class Effects {
         case 'hit':
           if (c.stuff === 'flesh')
             this.blood(p, 16, Math.atan2(c.y - g.state.hero.y, c.x - g.state.hero.x))
-          else if (c.stuff === 'metal') this.sparks(p, 14)
+          else if (c.stuff === 'metal') this.clash(p, Math.atan2(hero.y - c.y, hero.x - c.x), 16)
           else this.dust(p, 3, 0.1)
           break
         case 'block':
-          if (c.stuff === 'metal') this.sparks({ ...p, z: p.z + 1 }, 9)
+          // 敵が受けた時は、続く hit の合図で散らす。
+          if (Math.hypot(c.x - hero.x, c.y - hero.y) > 0.1) break
+          if (c.stuff === 'metal') this.clash({ ...p, z: p.z + 1.1 }, hero.facing, 12)
+          else this.dust({ ...p, z: p.z + 1.1 }, 4, 0.2, [0.55, 0.42, 0.28])
           break
         case 'step':
         case 'land': {
@@ -544,7 +566,9 @@ export class Effects {
             ? u * 4.99
             : p.what === 'splash'
               ? u * 3.99
-              : frames,
+              : p.what === 'glint'
+                ? u * 1.99
+                : frames,
         p.x,
         p.y,
         p.z,
