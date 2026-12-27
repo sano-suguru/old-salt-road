@@ -191,7 +191,9 @@ export function offers(g: Game): Offer[] {
     (o.rank ?? 0) * 0.5 +
     Math.cos(wrap(toward(h, o.p) - h.facing)) * (dist(o.p, h) > 0.3 ? 1.1 : 0.4) -
     dist(o.p, h) * 0.8 -
-    (o.why ? 1.5 : 0)
+    (o.why ? 1.5 : 0) +
+    // 追われている間は、逃げ道を先に出す。
+    (hunted && o.act === 'pass' ? 1.5 : 0)
   const ranked = out.map((o) => ({ o, s: score(o) }))
   ranked.sort((a, b) => b.s - a.s)
   // 同じ言葉の候補は、いちばん合う一つだけを出す。戸と窓、遺体も、いちばん合う一つだけを扱う。
@@ -309,7 +311,9 @@ function doorOffers(g: Game, d: Door, out: Offer[]) {
   const h = g.state.hero,
     s = doorState(g, d),
     p = middle(d),
-    name = d.w < 2 && d.kind === 'gate' ? '戸' : kindName[d.kind]
+    // 小屋や納屋の広い戸口は、門とは呼ばない。
+    small = d.w <= 2 || !!d.house?.name.endsWith('小屋'),
+    name = d.kind === 'gate' && small ? '戸' : kindName[d.kind]
   if (s.boards) {
     out.push({ act: 'unboard', target: d.id, text: '打ち付けた板を外す', p, time: 60, rank: -0.5 })
   } else if (s.hp > 0) {
@@ -955,6 +959,7 @@ function usePost(g: Game, act: string, target: string, data?: string) {
     }
     case 'look':
       g.news.push({ kind: 'panel', panel: 'sign', target })
+      g.set(`read/${target}`, 1)
       return
     case 'sow': {
       if (!take(h.bag, 'seeds')) return

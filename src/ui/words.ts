@@ -3,7 +3,14 @@ import { freshWord, loadWord, wearWord, weightWord } from '../sim/data/words.ts'
 import { load } from '../sim/bag.ts'
 import { bleeding } from '../sim/hurt.ts'
 import { most } from '../sim/body.ts'
-import { stageOf, type ClassId, type FolkId, type Hero, type Stack } from '../sim/state.ts'
+import {
+  stageOf,
+  type ClassId,
+  type FolkId,
+  type Hero,
+  type Stack,
+  type State,
+} from '../sim/state.ts'
 
 // 画面に出す言葉。数値は出さず、段階で伝える。
 export const classNames: Record<ClassId, string> = {
@@ -150,3 +157,25 @@ export function bodyWords(h: Hero): { text: string; bad: 0 | 1 | 2; told: boolea
   return out.toSorted((a, b) => b.bad - a.bad)
 }
 export const burden = (h: Hero) => loadWord(load(h))
+// 地図の下に出す、今の目的。
+export function aimWord({ ending, flags, stakes, folk }: State) {
+  if (ending) return ''
+  if (flags['heartOpen']) {
+    if (flags['been/heart'])
+      return '都の地下の、いちばん奥で鼓動を止める。大聖堂の裏の墓地にも、下へ抜ける裂け目が開いた'
+    const way = flags['read/sign/city/gate/scrap']
+      ? '正面を避けるなら、酒場の厨房の床下から水路へ下り、東の端の縦穴へ'
+      : '正面が塞がれていたら、町の下の水路を探す'
+    return `4本の楔を打っても、鼓動は止まらない。都の大聖堂の床が裂け、地下への口が開いた。その奥へ下りる。${way}`
+  }
+  if (flags['stakesKnown']) {
+    const left = 4 - stakes.length
+    return `地鳴りを止めるため、抜かれた4本の楔を打ち直す。${left > 1 ? `残り${left}本。どれから行ってもいい` : '残りは、あと1本'}。大槌は楔の根元にある`
+  }
+  if (flags['lost/liese']) return '地鳴りの手掛かりを、五つ岩の村の空き家で探す'
+  if (folk.liese.met)
+    return '最初の夜を、五つ岩の村で越す。朝になったら、薬師のリーゼに地鳴りの話を聞く'
+  return flags['been/village']
+    ? '日が落ちる前に、薬師のリーゼを訪ねる。広場の北の、石壁に赤い屋根の家にいる'
+    : '道の先の、五つ岩の村で最初の夜を越す'
+}

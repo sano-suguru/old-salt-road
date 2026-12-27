@@ -4,6 +4,7 @@ import { clamp } from '../core/math.ts'
 import { itemOf } from '../sim/data/items.ts'
 import { wearWord } from '../sim/data/words.ts'
 import { guise } from '../sim/foes/sense.ts'
+import { clinging } from '../sim/foes/small.ts'
 import type { Game } from '../sim/game.ts'
 import type { Offer } from '../sim/offers.ts'
 import type { Line } from '../sound/index.ts'
@@ -149,11 +150,7 @@ export class Hud {
       { task } = hero,
       doing = !caught && task && task.need > 8 && task.need <= 6000 ? task : undefined
     // 取り付いた虫は小さくて見えにくいので、払い落とすまで操作を出しておく。
-    const cling =
-      !caught &&
-      !doing &&
-      hero.dead === undefined &&
-      g.active.some((f) => f.kind === 'leech' && f.form['held'])
+    const cling = !caught && !doing && hero.dead === undefined && clinging(g)
     if (caught || doing || cling) {
       offers = []
       at = { x: own.x, y: Math.max(8, own.y - 34) }

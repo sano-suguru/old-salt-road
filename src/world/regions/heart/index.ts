@@ -265,7 +265,7 @@ function chamber(s: Site) {
   s.seat('warden', 'warden', { ...s.at(seat.x, seat.y), turn: quarter })
   // 両手を当てられるのは、守るものがいない時か、裏から回り込んだ時だけ。
   s.post('behind', 'act', '心臓の裏', s.at(core.x - 6.1, core.y), {
-    reach: 2,
+    reach: 3,
     when: '!wardenDown',
     data: {
       verb: '両手を心臓に当てる',

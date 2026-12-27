@@ -3,6 +3,7 @@ import { keysOf } from '../src/core/keys.ts'
 import { foeOf, foes, type FoeKind } from '../src/sim/data/foes.ts'
 import { bossBrains } from '../src/sim/bosses/index.ts'
 import { start } from '../src/sim/foes/blow.ts'
+import { clinging } from '../src/sim/foes/small.ts'
 import type { Game } from '../src/sim/game.ts'
 import type { Input } from '../src/sim/input.ts'
 import type { Foe } from '../src/sim/state.ts'
@@ -389,6 +390,13 @@ describe('血吸い虫', () => {
     run(g, 150, go(0))
     expect(f.x).toBeCloseTo(g.state.hero.x, 0)
     expect(g.state.hero.hp).toBeLessThan(97)
+  })
+  it('取り付いたまま死ぬと、もう数えない', () => {
+    const { g, f } = latched()
+    expect(clinging(g)).toBe(true)
+    fell(g, f, 0, 'fire')
+    expect(f.dead).toBeDefined()
+    expect(clinging(g)).toBe(false)
   })
   it.each(['shove', 'dodge'])('%s で払い落とせる', (name) => {
     const { g, f } = latched()

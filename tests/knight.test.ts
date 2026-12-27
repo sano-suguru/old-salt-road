@@ -56,6 +56,25 @@ describe('黒騎士', () => {
     expect(f.mind).not.toBe('chase')
     expect(g.state.hero.hp).toBe(100)
   })
+  it('見失った後は、しばらく離れた所を探し、隠れた主人公の所へすぐには戻らない', () => {
+    const g = arena({ lay: (s) => s.wall(wall(4, 0, 0.2, 6)) })
+    const f = guest(g, 14, hunting(g))
+    Object.assign(f.seen!, { x: f.x + 6, y: f.y + 14 })
+    const { said } = run(
+      g,
+      90 * rate,
+      () => ({ crouch: true }),
+      () => f.mind !== 'chase' && f.mind !== 'wary',
+    )
+    expect(said).toContain('鎧の音が遠ざかっていく')
+    let near = Infinity
+    run(g, 60 * rate, () => {
+      near = Math.min(near, Math.hypot(f.x - at(g).x, f.y - at(g).y))
+      return { crouch: true }
+    })
+    expect(near).toBeGreaterThan(8)
+    expect(f.mind).not.toBe('chase')
+  })
   it.each(classes)('%sは、しゃがんで背後から三度血を抜けば、削らずに止められる', (cls) => {
     const g = arena({ cls })
     const f = guest(g, 6)

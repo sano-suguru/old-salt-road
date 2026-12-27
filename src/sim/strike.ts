@@ -8,7 +8,7 @@ import { itemOf, type Move, type Weapon } from './data/items.ts'
 import { barrier, batter } from './doors.ts'
 import { ahead, type Game } from './game.ts'
 import { broken } from './hurt.ts'
-import { begunNight, type Act, type Foe, type Hero, type Shot } from './state.ts'
+import { begunNight, rate, type Act, type Foe, type Hero, type Shot } from './state.ts'
 
 // 主人公の攻撃と、敵が受ける傷。刃が通った範囲だけに当てる。
 export type Cut = {
@@ -175,6 +175,11 @@ export function follow(g: Game, h: Hero, a: Act) {
             stuff: found.box?.stuff ?? 'stone',
           },
         )
+      if (found.box && g.site.items[found.box.item]?.part.startsWith('heartMass'))
+        if (!g.flag('wardenDown') && g.tick > g.flag('heartStruck')) {
+          g.set('heartStruck', g.tick + 20 * rate)
+          g.say('傷はすぐに塞がった。刃では止まらない。血の流れ出る側へ回れば、両手が届く')
+        }
       if (h.right && a.item) wear(g, h, w.wear * 1.5)
       if (!d && m.weight > 40) h.stagger = 5
     }

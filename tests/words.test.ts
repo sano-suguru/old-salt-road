@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { topics } from '../src/sim/data/talk.ts'
 import { notes } from '../src/sim/data/notes.ts'
+import { aimWord } from '../src/ui/words.ts'
 import { village } from './sim-arena.ts'
 
 // 画面に出る文章を、ソースの文字列から集める。
@@ -46,5 +47,18 @@ describe('画面の言葉', () => {
     // 骨で組んだ門と礼拝堂は、材料の名なので除く。
     const part = /[指掌腕肩胸腹腰脚足頭顔目耳口鼻舌髪肺背]/
     expect(names.filter((n) => part.test(n.replace('船頭', '')))).toEqual([])
+  })
+})
+
+describe('地図に出る今の目的', () => {
+  it('楔を打ち終えた後は、正面のほかの道を示し、書き置きを読むと詳しくなる', () => {
+    const g = village()
+    g.set('stakesKnown')
+    expect(aimWord(g.state)).toContain('残り4本')
+    g.set('heartOpen')
+    expect(aimWord(g.state)).toContain('町の下の水路')
+    const paper = g.site.posts.find((p) => p.name === '握られた紙')!
+    g.set(`read/${paper.id}`)
+    expect(aimWord(g.state)).toContain('酒場の厨房')
   })
 })

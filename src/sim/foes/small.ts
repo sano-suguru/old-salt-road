@@ -12,6 +12,9 @@ import { age, idle, mood } from './dead.ts'
 import { face, go, halt, push } from './move.ts'
 import { heat, type View } from './sense.ts'
 
+// 生きた虫が、主人公に取り付いているか。取り付いたまま死んだ虫は数えない。
+export const clinging = (g: Game) =>
+  g.active.some((f) => f.kind === 'leech' && f.dead === undefined && !!f.form['held'])
 // 小さな生き物と虫の群れ。一匹では弱いが、別の危険を呼ぶ。
 export function swarm(g: Game, f: Foe, d: FoeDef, v: View) {
   const h = g.state.hero

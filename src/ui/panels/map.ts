@@ -5,7 +5,7 @@ import type { Game } from '../../sim/game.ts'
 import { aims, aimsOf } from '../../sim/data/aims.ts'
 import { stakeOrder } from '../../sim/story.ts'
 import { button, el } from '../dom.ts'
-import { hourWords } from '../words.ts'
+import { aimWord, hourWords } from '../words.ts'
 
 // 地図。歩いた所だけを紙に描き足す。部位の名と、4本目より前の心臓の場所は出さない。
 const whole = 0.5
@@ -55,23 +55,7 @@ export function mapPanel(g: Game, shut: () => void) {
   }
   draw(g, c, near)
   const { state } = g
-  const n = state.stakes.length,
-    left = 4 - n
-  const aim = state.ending
-    ? ''
-    : state.flags['heartOpen']
-      ? state.flags['been/heart']
-        ? '都の地下の、いちばん奥で鼓動を止める。大聖堂の裏の墓地にも、下へ抜ける裂け目が開いた'
-        : '4本の楔を打っても、鼓動は止まらない。都の大聖堂の床が裂け、地下への口が開いた。その奥へ下りる'
-      : state.flags['stakesKnown']
-        ? `地鳴りを止めるため、抜かれた4本の楔を打ち直す。${left > 1 ? `残り${left}本。どれから行ってもいい` : '残りは、あと1本'}。大槌は楔の根元にある`
-        : state.flags['lost/liese']
-          ? '地鳴りの手掛かりを、五つ岩の村の空き家で探す'
-          : state.folk.liese.met
-            ? '最初の夜を、五つ岩の村で越す。朝になったら、薬師のリーゼに地鳴りの話を聞く'
-            : state.flags['been/village']
-              ? '日が落ちる前に、薬師のリーゼを訪ねる。広場の北の、石壁に赤い屋根の家にいる'
-              : '道の先の、五つ岩の村で最初の夜を越す'
+  const aim = aimWord(state)
   return el(
     'div',
     'panel wide chart',
@@ -88,7 +72,7 @@ export function mapPanel(g: Game, shut: () => void) {
     aim && el('p', 'aim', aim),
     !state.ending &&
       !!state.flags['stakesKnown'] &&
-      left > 0 &&
+      state.stakes.length < 4 &&
       el('dl', 'aims', ...aimsOf(g).flatMap((a) => [el('dt', '', a.name), el('dd', '', a.text)])),
   )
 }

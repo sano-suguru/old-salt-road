@@ -413,7 +413,7 @@ export class Scene {
         f.dead === undefined &&
         (f.mind === 'chase' || hero.held?.by === f.id) &&
         !f.form['hidden'] &&
-        away < Math.min(d.size === 'boss' ? 8 : 3.2, rival ? rival.far : 9) &&
+        away < Math.min(d.size === 'boss' ? 8 : 5, rival ? rival.far : 9) &&
         Math.abs(p.z - h.z) < 1.4
       )
         rival = { x: p.x, y: p.y, z: p.z, tall: d.tall, far: away }

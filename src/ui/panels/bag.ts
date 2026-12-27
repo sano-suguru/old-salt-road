@@ -71,13 +71,9 @@ export function bagPanel(
   const gear = el('div', 'gear', ...slots.map((k) => cell(worn(k), `slot:${k}`, slotNames[k])))
   const body = el(
     'ul',
-    'body',
+    'body scroll',
     ...bodyWords(h).map((w) => el('li', ['ok', 'warn', 'bad'][w.bad], w.text)),
   )
-  for (const w of h.wounds) {
-    const { title, text } = woundWord(w)
-    body.append(el('li', w.dressed ? 'warn' : 'bad', `${title}　`, el('small', '', text)))
-  }
   if (bleeding(h) > 0.1)
     body.append(
       el(
@@ -89,6 +85,11 @@ export function bagPanel(
         }),
       ),
     )
+  // 手当ての要る傷から並べる。傷が多い時は、一覧を送って読む。
+  for (const w of h.wounds.toSorted((a, b) => Number(!!a.dressed) - Number(!!b.dressed))) {
+    const { title, text } = woundWord(w)
+    body.append(el('li', w.dressed ? 'warn' : 'bad', `${title}　`, el('small', '', text)))
+  }
   const list = el('div', 'grid scroll', ...h.bag.map((s, i) => cell(s, `bag:${i}`)))
   if (!h.bag.length) list.append(el('p', 'dim', '何も持っていない'))
   const about = el('div', 'about')

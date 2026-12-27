@@ -12,6 +12,8 @@ import { rate, type Foe } from '../state.ts'
 
 // 黒騎士。楔を1本打つと現れ、地域から地域へ主人公を探して歩く。位置は保存する。
 export const knight = (g: Game) => g.state.foes.find((f) => f.kind === 'blackKnight' && !f.hidden)
+// 見失ってから、しばらくの間か。
+const strayed = (g: Game, f: Foe) => g.tick - (f.form['quit'] ?? -Infinity) < 90 * rate
 export function blackKnight(g: Game, f: Foe, d: FoeDef, v: View) {
   const h = g.state.hero
   if (f.form['drain']! >= 1) {
@@ -81,6 +83,7 @@ export function blackKnight(g: Game, f: Foe, d: FoeDef, v: View) {
       mood(g, f, 'notice')
       f.act = { name: 'point', t: 0, beat: [16, 30, 14], struck: [] }
       g.sound('growl', f, 0, { who: f.kind, far: 50 })
+      g.hint('knight')
       return
     }
     mood(g, f, 'chase')
@@ -90,13 +93,20 @@ export function blackKnight(g: Game, f: Foe, d: FoeDef, v: View) {
     if (f.mind !== 'wary') mood(g, f, 'wary')
 
     search(g, f, d, d.walk)
+    if (f.mind !== 'wary') {
+      // 見失ったら、しばらく別の方を探しに行く。隠れて待てば逃げ切れる。
+      f.form['quit'] = g.tick
+      delete f.goal
+      if (dist(f, h) < 40) g.say('鎧の音が遠ざかっていく')
+    }
     return
   }
   // 主人公のいた辺りを歩いて探す。
   if (!f.goal || dist(f, f.goal) < 1.5 || g.tick > f.plan) {
     const r = g.random('knight'),
-      a = r() * 6.28,
-      s = 6 + r() * 16,
+      lost = strayed(g, f),
+      a = lost ? toward(h, f) + (r() - 0.5) * 1.6 : r() * 6.28,
+      s = lost ? 26 + r() * 14 : 6 + r() * 16,
       x = h.x + Math.cos(a) * s,
       y = h.y + Math.sin(a) * s
     f.goal = { layer: f.layer, x, y, z: g.space.ground(f.layer, x, y) }
@@ -112,7 +122,7 @@ export function stalk(g: Game, hours: number) {
     { hero } = g.state
   if (!f || f.dead !== undefined || (f.form['drain'] ?? 0) >= 1) return
   if (f.layer === hero.layer && dist(f, hero) < 62) return
-  if (hero.layer) return
+  if (hero.layer || strayed(g, f)) return
   const step = 400 * hours,
     all = way(f, hero)
   // 道の途中から続ける。いちばん近い点より手前へは戻らない。
