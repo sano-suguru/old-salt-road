@@ -12,10 +12,10 @@ import { berta } from './berta.ts'
 import { peopled, type Person } from './common.ts'
 import { jost } from './jost.ts'
 import { liese } from './liese.ts'
-import { mathis, pole } from './mathis.ts'
+import { escort, mathis, pole } from './mathis.ts'
 import { till } from './till.ts'
 
-// 住民5人。form.risen=1 で、本人と分かる体と服のまま起き上がった姿になる。
+// 住民と、護送の渡し守。form.risen=1 で、本人と分かる体と服のまま起き上がった姿になる。
 type Resident = {
   person: Person
   skin: number
@@ -125,6 +125,14 @@ const residents: Readonly<Record<string, Resident>> = {
     },
     extra: (out, p, dress, s, m) => {
       if (!s.right) out.put(pole(), staff(p, s, m), dress)
+    },
+    way: 'folded',
+  },
+  escort: {
+    person: escort,
+    skin: 0x8a7264,
+    extra: (out, p, dress, s, m) => {
+      out.put(pole(), staff(p, s, m), dress)
     },
     way: 'folded',
   },

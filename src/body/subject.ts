@@ -1,3 +1,5 @@
+import type { Pose } from './core/figure.ts'
+
 // 描く一体の状態。シミュレーションはこの形に直して渡し、描く側は中身を書き換えない。
 export type Held = {
   item: string
@@ -44,6 +46,8 @@ export type Subject = {
   // 昼の死者が繰り返す生前の暮らし。well, hoe, pray, sweep, knock, sit, carry, stand など。
   routine?: string
   crouch?: boolean
+  // 腰掛ける、寝転ぶなど、場面が決めた姿勢。ふだんの立ち方の代わりに使う。
+  seat?: Partial<Pose> | undefined
   guard?: boolean
   running?: boolean
   // 足元の傾き。1 m進むごとに上がる高さ。急な斜面では、手をついて登り下りする。

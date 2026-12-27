@@ -105,7 +105,7 @@ export const hints: readonly Hint[] = [
   },
   {
     id: 'shore',
-    text: '桟橋に小舟がある。これまでの主人公が訪れた土地へは、舟で回れる',
+    text: '桟橋に小舟がある。これまでに訪れた土地へは、舟で回れる',
     quiet: true,
     when: (g) =>
       g.state.region === 'ferry' &&
@@ -119,6 +119,15 @@ export const hints: readonly Hint[] = [
     long: 6,
   },
   { id: 'deep', text: '深い所では、重い物を持っていると沈む', long: 6 },
+  {
+    id: 'arms',
+    text: '足元へ武器が投げられた。近づいて {use} で拾う',
+    when: (g) =>
+      !g.state.hero.right &&
+      g.state.drops.some((d) => dist(d, g.state.hero) < 4 && itemOf(d.stack.id).weapon),
+    by: ['use'],
+    long: 12,
+  },
   {
     id: 'move',
     text: '{up} {left} {down} {right} で歩く。マウスの方を向く',

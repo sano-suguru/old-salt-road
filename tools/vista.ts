@@ -1,6 +1,5 @@
-// タイトルの夜景と、高い所からの眺めを、実際の地形から描く。
-// 使い方: node tools/vista.ts → public/packs の vista.png（光る前の絵）と vista.bin（光る所）、
-// 場所ごとの昼と夜の眺め outlook-場所-Day.png・outlook-場所-Night.png、楔の立つ位置 outlook.json
+// 高い所からの眺めと結末の絵を、実際の地形から描く。
+// 使い方: node tools/vista.ts → public/packs の、場所ごとの昼と夜の眺め outlook-場所-Day.png・outlook-場所-Night.png、楔の立つ位置 outlook.json
 import fs from 'node:fs'
 import path from 'node:path'
 import { clamp, mix, smooth } from '../src/core/math.ts'
@@ -23,8 +22,6 @@ const job = stale(
     'src/world/regions',
   ],
   [
-    'vista.png',
-    'vista.bin',
     ...Object.keys(outlooks).flatMap((id) => [`outlook-${id}-Day.png`, `outlook-${id}-Night.png`]),
     'outlook.json',
     'endStop.png',
@@ -384,15 +381,6 @@ const save = (name: string, base: Float32Array) =>
   )
 // 渡し場の上空から、都の方を見る。
 const above = { x: places.ferry.x - 60, y: places.ferry.y + 130, z: 112 }
-const { base, glows, lamps } = paint({
-  eye: above,
-  turn: Math.atan2(places.city.y - above.y, places.city.x - above.x) - 0.12,
-  focal: 520,
-  horizon: 128,
-  first: 40,
-  t: night,
-})
-save('vista', base)
 // 結末の絵。同じ島を、選んだ後の姿で見せる。
 const tint = (list: Light[], page: Float32Array, c: Rgb, k: number) => {
   for (const l of list)
@@ -449,21 +437,4 @@ fs.writeFileSync(
     ),
   ),
 )
-// 位置3バイト、心臓からの遠さと強さを1バイトずつ。先頭に光の数を置く。
-const bin = Buffer.alloc(8 + (glows.length + lamps.length) * 5)
-bin.writeUInt32LE(glows.length, 0)
-bin.writeUInt32LE(lamps.length, 4)
-let at = 8
-for (const [list, ka, kb] of [
-  [glows, 255 / 1000, 200],
-  [lamps, 255, 160],
-] as const)
-  for (const l of list) {
-    bin.writeUIntLE(clamp(l.at, 0, W * H - 1), at, 3)
-    bin[at + 3] = clamp(Math.round(l.a * ka), 0, 255)
-    bin[at + 4] = clamp(Math.round(l.b * kb), 0, 255)
-    at += 5
-  }
-fs.writeFileSync(path.join(out, 'vista.bin'), bin)
-console.log('光る所', glows.length, '灯り', lamps.length)
 job.done()

@@ -2,7 +2,6 @@ import type { Survey } from '../world/survey.ts'
 import { cells, plot, sunk } from '../world/turf.ts'
 import type { Kit, Program } from './gl.ts'
 import type { Quarry } from './quarry.ts'
-import { cosB, sinB } from './screen.ts'
 import { mapScale, ringMetres } from './shaders/common.ts'
 
 // 主人公の周り64 mの地面。8 mの区画ごとに計算を頼み、着いた区画から描き直す。
@@ -231,12 +230,14 @@ export class Ground {
   }
   draw(
     p: Program,
-    v: { k: number; angle: number },
+    v: { k: number; angle: number; tilt: number },
     area: { x0: number; y0: number; x1: number; y1: number },
   ) {
     const { gl } = this.kit,
       ca = Math.cos(v.angle),
       sa = Math.sin(v.angle),
+      sinB = Math.sin(v.tilt),
+      cosB = Math.cos(v.tilt),
       w = (plot / 2) * (Math.abs(ca) + Math.abs(sa))
     const list: [number, number][] = []
     let tall = 0

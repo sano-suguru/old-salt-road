@@ -305,6 +305,8 @@ export type State = {
   noises: Noise[]
   // もう現れた、または倒した配置。
   spent: Record<string, 1>
+  // 舟から降ろされた時刻と場所、まだ投げられていない武器。
+  ashore?: Pos & { since: number; arms: Stack[] }
   drops: Drop[]
   shots: Shot[]
   blazes: Blaze[]

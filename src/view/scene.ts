@@ -21,6 +21,7 @@ import { places } from '../world/chart.ts'
 import { dry } from '../world/land.ts'
 import { landing, namesIn, type Chamber, type Item, type Pos } from '../world/site.ts'
 import { Eye, leanOf } from './camera.ts'
+import { leaving } from './ashore.ts'
 import { Carver } from './carver.ts'
 import { Effects } from './effects.ts'
 import { Watch } from './framing.ts'
@@ -359,6 +360,8 @@ export class Scene {
         key,
         cone: { turn, half, level: z + beam.level },
       })
+    const boat = leaving(g, k, beat)
+    if (boat) lamps.push(boat.lamp)
     this.sight.illuminate(g.space, lamps, h)
     const mine = g.lamps.some((l) => l.by === 'hero'),
       lit = clamp(g.shown * 1.2)
@@ -481,8 +484,11 @@ export class Scene {
         seconds,
       )
 
+    for (const s of boat?.riders ?? []) this.person(s, seconds)
+
     // 物と粒。
     objects(g, this.things, (p) => this.sight.sees(p), k, beat)
+    if (boat) this.things.push(...boat.thrown)
     marks(g, this.scuffs, o.gore)
     shadows(g, this.scuffs, (f) => this.place(f.id, f, k))
     if (this.ghost) builtThings(this.ghost, this.things)
@@ -721,10 +727,12 @@ export class Scene {
       paused,
     }
   }
-  // 主人公の体だけ、読み込みの間に先に彫っておく。
+  // 主人公の体と、降ろされた時に見える舟だけを、読み込みの間に先に彫っておく。
   carve(g: Game) {
     const h = this.place('hero', g.state.hero, 1)
-    return this.carver.ready(heroSubject(g, h, 1, 0))
+    return [heroSubject(g, h, 1, 0), ...(leaving(g, 1, 0)?.riders ?? [])]
+      .map((s) => this.carver.ready(s))
+      .every(Boolean)
   }
 }
 const lightning = (t: number) => {

@@ -1,3 +1,4 @@
+import { ashore } from './ashore.ts'
 import { has } from '../core/keys.ts'
 import { clamp, dist } from '../core/math.ts'
 import type { CueName } from '../sound/cue.ts'
@@ -93,6 +94,7 @@ export function step(g: Game, i: Input) {
     if (!busy) command(g, c, i)
   }
   const hours = advance(g)
+  ashore(g)
   moveHero(g, i)
   runWorks(g, i, hours)
   task(g, i)

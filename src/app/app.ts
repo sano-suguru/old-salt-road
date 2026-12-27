@@ -3,11 +3,11 @@ import { viewport, W, H } from '../render/screen.ts'
 import { packNames } from '../art/parts/index.ts'
 import { least } from '../core/math.ts'
 import { Broken, Old, pack, Shelf, unpack, type Kind, type Slot } from '../save/shelf.ts'
+import { maroon } from '../sim/ashore.ts'
 import { Game, type News } from '../sim/game.ts'
 import { isFolk, newState, type ClassId, type State } from '../sim/state.ts'
 import { begin } from '../sim/step.ts'
 import { endingText, succeed, words, type Ending } from '../sim/story.ts'
-import type { Cue } from '../sound/cue.ts'
 import { Sound } from '../sound/index.ts'
 import { button, el } from '../ui/dom.ts'
 import { Hud } from '../ui/hud.ts'
@@ -23,9 +23,9 @@ import { talkPanel, type TalkView } from '../ui/panels/talk.ts'
 import { classPanel, titlePanel, worldsPanel } from '../ui/panels/title.ts'
 import { Screens, type Screen } from '../ui/screens.ts'
 import { Carver } from '../view/carver.ts'
-import { Parade } from '../view/parade.ts'
+import { Passage } from '../view/passage.ts'
 import { Scene } from '../view/scene.ts'
-import { Vista } from '../view/vista.ts'
+import { sights } from '../view/vista.ts'
 import { build, found } from '../world/build.ts'
 import { landing, type Site } from '../world/site.ts'
 import { Space } from '../world/space.ts'
@@ -50,10 +50,10 @@ export class App {
   readonly controls: Controls
   readonly sound = new Sound()
   readonly shelf = new Shelf()
-  readonly vista = new Vista()
-  // 続きの世界で心臓が止まっている間は、題名の眺めも脈打たない。
+  // 続きの世界で心臓が止まっている間は、島の灯りも脈も消える。
   private still = false
-  private parade: Parade
+  private struck = false
+  private passage: Passage
   private site: Site
   private space: Space
   mode: Mode = 'title'
@@ -80,16 +80,17 @@ export class App {
   constructor(root: HTMLElement) {
     this.stage = new Stage(this.canvas, import.meta.env.BASE_URL)
     this.scene = new Scene(this.stage, this.carver)
-    this.parade = new Parade(this.carver)
+    this.passage = new Passage(this.carver)
     const layer = el('div', 'screens')
-    this.cover.append(this.vista.canvas)
     root.append(this.canvas, this.cover, this.hud.root, this.veil, this.bar, layer)
     this.screens = new Screens(layer)
     this.controls = new Controls(this.canvas, this.settings)
     this.site = build(1)
     this.space = new Space(this.site)
-    // 夜景を受け取れなくても、題名と項目は使える。
-    void this.vista.load(import.meta.env.BASE_URL).catch(() => undefined)
+    // 遠景を受け取れなくても、題名と項目は使える。
+    void sights(import.meta.env.BASE_URL)
+      .then((v) => this.stage.view(v))
+      .catch(() => undefined)
     // 近くの地域から順に、部品を後ろで読み込んでおく。
     for (const p of packNames) this.stage.quarry.pack(p)
     this.style()
@@ -182,7 +183,9 @@ export class App {
     this.canvas.height = h
     const v = viewport(w, h)!,
       css = innerWidth / w
-    this.vista.canvas.style.cssText = `left:${v.x * css}px;top:${v.y * css}px;width:${v.w * css}px;height:${v.h * css}px`
+    const { style } = document.documentElement
+    style.setProperty('--dot', `${(v.w * css) / W}px`)
+    style.setProperty('--top', `${v.y * css}px`)
     this.style()
   }
   // 文字は、書体の画素が崩れない16の倍数に揃える。
@@ -233,6 +236,7 @@ export class App {
   title() {
     this.mode = 'title'
     this.play = undefined
+    this.board(this.site, this.space)
     this.shelf.release()
     this.screens.clear()
     this.cover.className = 'cover on'
@@ -254,6 +258,16 @@ export class App {
         about: () => this.about(),
       }),
     })
+  }
+  // 護送の舟を描く世界を渡し、舟の部品を頼む。
+  private board(site: Site, space: Space) {
+    const p = landing(site, 'parade')
+    this.started = 0
+    if (!this.stage.holds(site)) {
+      this.stage.world(site, space)
+      this.stage.quarry.world(site.seed, [])
+    }
+    this.stage.prepare(p.x, p.y, p.layer)
   }
   private about() {
     this.panel('about', () =>
@@ -379,10 +393,7 @@ export class App {
       return
     }
     this.slot = slot
-    const p = landing(this.site, 'parade')
-    this.stage.world(this.site, this.space)
-    this.stage.quarry.world(this.site.seed, [])
-    this.stage.prepare(p.x, p.y, p.layer)
+    this.board(this.site, this.space)
     this.pickClass(
       1,
       (cls) => {
@@ -406,12 +417,18 @@ export class App {
         nth,
         nth > 1 ? this.play?.game.state.hero.cause : undefined,
         (c) => {
-          if (c === this.chosen) return
+          if (c === this.chosen || this.passage.given) return
           this.chosen = c
-          this.parade.choose(c, performance.now() / 1000)
+          this.passage.choose(c, performance.now() / 1000)
           this.screens.swap('classes', draw())
         },
-        () => go(this.chosen),
+        () => {
+          if (this.passage.given) return
+          // 渡し守が武器を足で押し出すまで見せてから、岸へ移る。
+          this.passage.give(performance.now() / 1000)
+          for (const e of this.screens.top?.root.children ?? []) e.classList.add('gone')
+          setTimeout(() => this.mode === 'classes' && go(this.chosen), 900)
+        },
         back,
       )
     const s: Screen = { name: 'classes', root: draw(), first: `[data-cls="${this.chosen}"]` }
@@ -470,6 +487,7 @@ export class App {
     const game = new Game(state, site)
     if (fresh) state.hero.z = game.space.stand(start.layer, start.x, start.y, start.z)
     begin(game, fresh)
+    if (fresh) maroon(game)
     this.arrive(game)
   }
   private arrive(game: Game) {
@@ -833,6 +851,7 @@ export class App {
         game.state.hero.y,
         game.state.hero.z,
       )
+      maroon(game)
       this.veil.className = 'veil on instant'
       this.arrive(game)
     })
@@ -902,12 +921,52 @@ export class App {
               home,
             ]
           : e === 'guard'
-            ? [{ text: '次の主人公で続ける', main: true, run: () => this.next() }, home]
+            ? [{ text: '次の舟を待つ', main: true, run: () => this.next() }, home]
             : [home]
       this.screens.push({ name: 'ending', root: endingPanel(e, endingText(game), choices) })
     }, 3600)
   }
 
+  // タイトルとクラス選択。同じ護送の舟を、離れて見るか、寄って見る。
+  private sail(now: number, dt: number) {
+    const title = this.mode === 'title',
+      site = (title ? undefined : this.play?.game.site) ?? this.site,
+      space = (title ? undefined : this.play?.game.space) ?? this.space,
+      at = landing(site, 'parade'),
+      { stage, passage } = this
+    at.z = space.stand(at.layer, at.x, at.y, at.z)
+    const { bright, flash } = this.settings,
+      shot = passage.frame(title ? 'title' : 'classes', site, space, at, now, dt, {
+        bright,
+        flash,
+        plain: false,
+        still: title && this.still,
+      })
+    stage.draw(shot)
+    if (!this.started && this.packed('') && stage.ready(at.x, at.y) && passage.ready) {
+      this.started = now
+      this.cover.className = 'cover'
+      this.veil.className = 'veil'
+      passage.choose(this.chosen, now)
+      // 選ぶ間に、着く岸を頼んでおく。
+      const shore = landing(site)
+      if (!title) stage.prepare(shore.x, shore.y, shore.layer)
+    }
+    this.wait += dt
+    if (title) {
+      document.documentElement.style.setProperty('--beat', shot.beat.toFixed(2))
+      const struck = this.started > 0 && !this.still && shot.beat > 0.5 && !this.struck
+      this.struck = shot.beat > 0.5
+      this.sound.frame(
+        this.quiet(),
+        struck ? [{ name: 'heartbeat', x: 0, y: 0, z: 0, loud: 30 }] : [],
+        dt,
+      )
+      return
+    }
+    this.measure(at, !this.started && this.wait > 1.5)
+    this.sound.frame(this.quiet(), [], dt)
+  }
   // 1コマ。
   private frame(ms: number) {
     requestAnimationFrame((t) => this.frame(t))
@@ -916,39 +975,11 @@ export class App {
     this.last = ms
     if (document.hidden) return
     const { play, stage } = this
-    if (this.mode === 'title') {
-      if (this.vista.ready) {
-        const beat = now % 5.2
-        this.vista.draw(now, beat, this.settings.flash, this.still)
-        this.vista.canvas.classList.add('on')
-        const cues: Cue[] =
-          beat < dt && !this.still ? [{ name: 'heartbeat', x: 0, y: 0, z: 0, loud: 30 }] : []
-        this.sound.frame(this.quiet(), cues, dt)
-      }
+    if (this.mode === 'title' || this.mode === 'classes') {
+      if (!stage.lost) this.sail(now, dt)
       return
     }
     if (stage.lost) return
-    if (this.mode === 'classes') {
-      const at = landing(play?.game.site ?? this.site, 'parade')
-      const site = play?.game.site ?? this.site,
-        space = play?.game.space ?? this.space
-      at.z = space.stand(at.layer, at.x, at.y, at.z)
-      stage.draw(
-        this.parade.frame(site, space, at, now, dt, this.settings.bright, this.settings.flash),
-      )
-      if (!this.started && this.packed('') && stage.ready(at.x, at.y) && !this.carver.busy) {
-        this.started = now
-        this.veil.className = 'veil'
-        this.parade.choose(this.chosen, now)
-        // 選ぶ間に、着く岸を頼んでおく。
-        const shore = landing(site)
-        stage.prepare(shore.x, shore.y, shore.layer)
-      }
-      this.wait += dt
-      this.measure(at, !this.started && this.wait > 1.5)
-      this.sound.frame(this.quiet(), [], dt)
-      return
-    }
     if (!play) return
     if (this.mode === 'loading') {
       play.draw(dt, now, this.wait > 0.3)

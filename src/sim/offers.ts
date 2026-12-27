@@ -4,7 +4,7 @@ import { dist, least, toward, wrap } from '../core/math.ts'
 import { dry } from '../world/land.ts'
 import type { CueName } from '../sound/cue.ts'
 import { textOf, type Door, type Passage, type Pos, type Post } from '../world/site.ts'
-import { count, drop, give, has, stackOf, take } from './bag.ts'
+import { count, drop, give, has, stackOf, take, twoHands } from './bag.ts'
 import { drain, drainable } from './bosses/wolfram.ts'
 import { cropYield } from './data/tables.ts'
 import { foeOf } from './data/foes.ts'
@@ -797,6 +797,9 @@ export function perform(g: Game, act: string, target: string, data?: string): vo
         itemOf(h.right?.id ?? 'knife').weapon?.hands !== 2
       )
         h.left = s
+      // 空いた手には、拾った武器や盾をそのまま持つ。
+      else if (!h.right && itemOf(s.id).weapon && !(h.left && twoHands(s))) h.right = s
+      else if (!h.left && itemOf(s.id).shield && !twoHands(h.right)) h.left = s
       else {
         if (itemOf(s.id).light) s.loaded = false
         give(h.bag, s)

@@ -4,7 +4,7 @@ import { partOf } from '../world/site.ts'
 import { group, type Atlas, type Model } from './atlas.ts'
 import type { Kit, Program } from './gl.ts'
 import type { Ground } from './ground.ts'
-import { cosB, H, sinB, W, type Camera } from './screen.ts'
+import { H, tilt, W, type Camera } from './screen.ts'
 import { mapMetres, mapScale, mapSide, span } from './shaders/common.ts'
 
 // 動かない物の画像と、日影と天井の図。歩いた分だけずらし、新しく見えた帯だけを描く。
@@ -29,6 +29,7 @@ export type View = {
   key: string
   k: number
   angle: number
+  tilt: number
   layer: number
   lit: boolean
   cut: Cut | undefined
@@ -285,7 +286,9 @@ function viewBounds(it: Item, lo: readonly number[], hi: readonly number[], v: V
   const a = Math.abs(Math.cos(t)),
     b = Math.abs(Math.sin(t)),
     w = a * hw + b * hd,
-    d = b * hw + a * hd
+    d = b * hw + a * hd,
+    sinB = Math.sin(v.tilt),
+    cosB = Math.cos(v.tilt)
   return {
     x0: (u - w) * v.k,
     x1: (u + w) * v.k,
@@ -420,11 +423,17 @@ export class Paint {
     }
     gl.disable(gl.CULL_FACE)
   }
-  aim(q: Program, v: { k: number; angle: number }, ox: number, oy: number) {
+  aim(q: Program, v: { k: number; angle: number; tilt: number }, ox: number, oy: number) {
     const { gl } = this.kit
     gl.useProgram(q.p)
     gl.uniform1i(q.at('stage'), 0)
-    gl.uniform4f(q.at('projection'), Math.cos(v.angle), -Math.sin(v.angle), v.k, v.k * sinB)
+    gl.uniform4f(
+      q.at('projection'),
+      Math.cos(v.angle),
+      -Math.sin(v.angle),
+      v.k,
+      v.k * Math.sin(v.tilt),
+    )
     gl.uniform2f(q.at('offset'), ox, oy)
   }
   cut(q: Program, cut: Cut | undefined) {
@@ -451,8 +460,9 @@ export class Paint {
     this.cut(p, cut)
     gl.uniform1f(p.at('ghost'), 0)
     const sa = Math.sin(v.angle),
-      ca = Math.cos(v.angle)
-    const dir = [-sa * cosB, -ca * cosB, -sinB] as const
+      ca = Math.cos(v.angle),
+      cosB = Math.cos(v.tilt)
+    const dir = [-sa * cosB, -ca * cosB, -Math.sin(v.tilt)] as const
     gl.enable(gl.CULL_FACE)
     const list: [number, Item, Model][] = []
     for (const it of this.around) {
@@ -535,7 +545,9 @@ export class Backdrop {
   }
   static origin(c: Camera) {
     const ca = Math.cos(c.angle),
-      sa = Math.sin(c.angle)
+      sa = Math.sin(c.angle),
+      sinB = Math.sin(c.tilt ?? tilt),
+      cosB = Math.cos(c.tilt ?? tilt)
     return {
       x: Math.round((c.x * ca - c.y * sa) * c.k),
       y: Math.round(((c.x * sa + c.y * ca) * sinB - c.z * cosB) * c.k),
@@ -613,7 +625,9 @@ export class Backdrop {
   relay(x: number, y: number, side: number, z0: number, z1: number) {
     if (!this.view) return
     if (!this.view.layer) this.sun.relay(x, y, side, z0, z1)
-    const { k, angle } = this.view,
+    const { k, angle, tilt: down } = this.view,
+      sinB = Math.sin(down),
+      cosB = Math.cos(down),
       ca = Math.cos(angle),
       sa = Math.sin(angle),
       cx = x + side / 2,

@@ -17,7 +17,7 @@ uniform vec2 extent;
 float front(sampler2D from,ivec2 at){return (.5-texelFetch(from,at,0).r)*16384.;}
 vec3 locate(vec2 frag,float z){
  vec2 q=(frag*vec2(1.,-1.)+vec2(-extent.x,extent.y)*.5-offset)/projection.z;
- float v=q.y*.573576+z*.819152,h=z*.573576-q.y*.819152;
+ float v=q.y*sinB+z*cosB,h=z*sinB-q.y*cosB;
  return vec3(projection.x*q.x-projection.y*v,projection.y*q.x+projection.x*v,h);
 }
 `
@@ -222,7 +222,7 @@ void main(){
   if(before<.02&&before>-.75)view=mix(view,.34,smoothstep(.02,-.04,before)*smoothstep(-.75,-.5,before));
  }
  float tall=p.z-eye.z;
- vec3 toEye=vec3(-projection.y*.819152,projection.x*.819152,.573576);
+ vec3 toEye=vec3(-projection.y*cosB,projection.x*cosB,sinB);
  vec2 spot=((p.xy-slant*p.z)*moveAt.z-moveAt.xy)/${mapSide}.+.5;
  // 中央の外は描いていない。縁に掛かった影を外まで引き伸ばさない。
  float walk=all(lessThan(abs(spot-.5),vec2(.498)))&&texture(moving,spot).r+.2/${tallest}.<.5-p.z/${tallest}.?1.:0.;

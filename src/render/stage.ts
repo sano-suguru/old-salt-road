@@ -10,14 +10,16 @@ import { Crowd } from './crowd.ts'
 import { depart, tighten } from './cut.ts'
 import { Kit, supported, unit } from './gl.ts'
 import { Ground } from './ground.ts'
+import { isle } from './isle.ts'
 import { Quarry } from './quarry.ts'
-import { cosB, H, sinB, viewport, W, type Camera } from './screen.ts'
+import { cosB, H, sinB, tilt, viewport, W, type Camera } from './screen.ts'
 import * as body from './shaders/body.ts'
 import * as brick from './shaders/brick.ts'
 import { bodyLimit, lampLimit, mapSide, rays, screen, shading, span } from './shaders/common.ts'
 import { scuffStride, type Scuffs } from './scuffs.ts'
 import * as terrain from './shaders/ground.ts'
 import * as lighting from './shaders/light.ts'
+import * as coast from './shaders/offing.ts'
 import * as post from './shaders/post.ts'
 import { chartCells, chartMetres, type Sight } from './sight.ts'
 import { sheetTall, sheetWide, sprites } from './sprites.ts'
@@ -72,6 +74,17 @@ export type Leaks = {
 }
 // 鼓動でうねる床と壁。中心と、1 mごとの持ち上がり（画素）。
 export type Throb = { x: number; y: number; z: number; rings: Float32Array }
+// 護送の舟から見る沖。ahead は島を向いているか、row は水平線の行、alive は灯りと鼓動の強さ、
+// lantern は舳先の灯りの画面の位置と明るさ、rim は輪郭に当たる月明かり。
+export type Offing = {
+  ahead: boolean
+  row: number
+  alive: number
+  lantern: Triple
+  rim: number
+  // 話す人の画面の位置。ここから離れるほど暗くする。
+  spot?: readonly [number, number] | undefined
+}
 export type Shot = {
   camera: Camera
   layer: number
@@ -94,6 +107,7 @@ export type Shot = {
   beat: number
   // 床を伝わる打撃の輪。中心、今の半径、明るさ。
   ripple?: readonly [number, number, number, number, number] | undefined
+  offing?: Offing
   leaks?: Leaks | undefined
   throb?: Throb | undefined
   // 残酷な表現を控えめにする時は0。
@@ -135,6 +149,7 @@ export class Stage {
     lit: WebGLFramebuffer
     floating: WebGLFramebuffer
     trimmed: WebGLFramebuffer
+    far: WebGLFramebuffer
     aura: WebGLFramebuffer
     spare: WebGLFramebuffer
     done: [WebGLFramebuffer, WebGLFramebuffer]
@@ -149,6 +164,8 @@ export class Stage {
   private airBuffer!: WebGLBuffer
   private blank!: WebGLVertexArrayObject
   readonly quarry: Quarry
+  // タイトルの遠景。描画先が失われた時に、もう一度送る。
+  private isle: readonly [ImageBitmap, ImageBitmap] | undefined
   private site: Site | undefined
   private space: Space | undefined
   private current = 0
@@ -254,7 +271,9 @@ export class Stage {
       aura: kit.target([veil[0]]),
       spare: kit.target([veil[1]]),
       done: [kit.target([done[0]]), kit.target([done[1]])],
+      far: kit.target([kit.plane('far', gl.RGB10_A2, W, H)]),
     }
+    if (this.isle) this.view(this.isle)
     this.blank = gl.createVertexArray()
     this.airVao = gl.createVertexArray()
     this.airBuffer = gl.createBuffer()
@@ -273,6 +292,18 @@ export class Stage {
       gl.vertexAttribPointer(i + 1, 4, gl.FLOAT, false, airStride * 4, i * 16)
       gl.vertexAttribDivisor(i + 1, 1)
     }
+  }
+  view(pictures: readonly [ImageBitmap, ImageBitmap]) {
+    const { gl } = this.kit
+    this.isle = pictures
+    for (const [i, slot] of (['isle', 'isleGlow'] as const).entries()) {
+      this.kit.plane(slot, gl.RGBA8, isle.w, isle.row)
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, pictures[i]!)
+    }
+  }
+  // この世界を描いているか。
+  holds(site: Site) {
+    return this.site === site
   }
   world(site: Site, space: Space) {
     this.site = site
@@ -521,9 +552,10 @@ export class Stage {
       for (const it of paint.items()) if (names.has(it.part) && paint.alive(it)) backdrop.mend(it)
     }
     const want: View = {
-      key: `${s.camera.k}/${s.camera.angle.toFixed(3)}/${s.layer}/${s.lit ? 1 : 0}/${s.cut?.key ?? ''}`,
+      key: `${s.camera.k}/${s.camera.angle.toFixed(3)}/${(s.camera.tilt ?? tilt).toFixed(3)}/${s.layer}/${s.lit ? 1 : 0}/${s.cut?.key ?? ''}`,
       k: s.camera.k,
       angle: s.camera.angle,
+      tilt: s.camera.tilt ?? tilt,
       layer: s.layer,
       lit: s.lit,
       cut: s.cut?.cut,
@@ -538,11 +570,11 @@ export class Stage {
     this.blend = swapped && this.drawn ? 1 : Math.max(0, this.blend - dt / 0.22)
     this.drawn = true
     const v = backdrop.view!
-    const camera = { ...s.camera, k: v.k, angle: v.angle },
+    const camera = { ...s.camera, k: v.k, angle: v.angle, tilt: v.tilt },
       at = Backdrop.origin(camera)
     const sa = Math.sin(v.angle),
       ca = Math.cos(v.angle)
-    const heading = [-sa * cosB, -ca * cosB, -sinB] as const
+    const heading = [-sa * Math.cos(v.tilt), -ca * Math.cos(v.tilt), -Math.sin(v.tilt)] as const
     const ox = -at.x,
       oy = -at.y
 
@@ -743,9 +775,25 @@ export class Stage {
       gl.disable(gl.BLEND)
     }
     const { trim, gather, blur, finish } = programs
+    const { offing } = s
+    if (offing) {
+      const p = programs.offing
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.far)
+      gl.useProgram(p.p)
+      gl.uniform1f(p.at('ahead'), offing.ahead ? 1 : 0)
+      gl.uniform1f(p.at('row'), offing.row)
+      gl.uniform1f(p.at('alive'), offing.alive)
+      gl.uniform3f(p.at('lantern'), ...offing.lantern)
+      gl.uniform1f(p.at('beat'), s.beat)
+      gl.uniform1f(p.at('seconds'), s.seconds % 3600)
+      this.full()
+    }
     kit.bind('picture', this.pictures.lit)
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.trimmed)
     paint.aim(trim, v, ox, oy)
+    gl.uniform3f(trim.at('offing'), offing ? 1 : 0, s.seconds % 3600, offing?.rim ?? 0)
+    gl.uniform3f(trim.at('spot'), ...(offing?.spot ?? ([0, 0] as const)), offing?.spot ? 1 : 0)
+    gl.uniform3f(trim.at('lantern'), ...(offing?.lantern ?? ([0, 0, 0] as const)))
     this.full()
     gl.viewport(0, 0, W / 4, H / 4)
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.aura)
@@ -933,6 +981,7 @@ function compile(kit: Kit) {
     air: make('air', post.spriteVertex, post.spriteColor),
     scuff: make('scuff', post.scuffVertex, post.scuffColor),
     trim: make('trim', screen, post.trim),
+    offing: make('offing', screen, coast.offing),
     gather: make('gather', screen, post.gather),
     blur: make('blur', screen, post.blur),
     bloom: make('bloom', screen, post.bloom),

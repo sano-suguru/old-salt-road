@@ -1,13 +1,18 @@
 import { packNames } from '../../src/art/parts/index.ts'
 import { Stage } from '../../src/render/stage.ts'
 import { W, H } from '../../src/render/screen.ts'
+import { heartbeat } from '../../src/render/sky.ts'
 import { rate } from '../../src/sim/state.ts'
 import type { Cue, Hearing } from '../../src/sound/cue.ts'
 import { Sound } from '../../src/sound/index.ts'
 import { loadBank } from '../../src/sound/samples.ts'
 import { Carver } from '../../src/view/carver.ts'
 import { Scene } from '../../src/view/scene.ts'
-import { Vista } from '../../src/view/vista.ts'
+import { Passage } from '../../src/view/passage.ts'
+import { sights } from '../../src/view/vista.ts'
+import { build } from '../../src/world/build.ts'
+import { landing } from '../../src/world/site.ts'
+import { Space } from '../../src/world/space.ts'
 import { titlePanel } from '../../src/ui/panels/title.ts'
 import '../../src/ui/style.css'
 import { start } from './play.ts'
@@ -20,7 +25,6 @@ const png = (c: HTMLCanvasElement) => c.toDataURL().split(',')[1]!
 const bank = loadBank()
 let clock = 0
 let stage: Stage, carver: Carver
-const vista = new Vista()
 
 const noop = () => {}
 export async function title() {
@@ -31,9 +35,46 @@ export async function title() {
   await document.fonts.load('96px Title', 'HERZGRAB')
 }
 
-// タイトルの夜景も、光が走る時刻と音を同じ時計で決める。
+function open() {
+  if (stage) return
+  const canvas = document.createElement('canvas')
+  canvas.width = W
+  canvas.height = H
+  stage = new Stage(canvas, '/')
+  carver = new Carver()
+  for (const p of packNames) stage.quarry.pack(p)
+}
+
+// 護送の舟も、鼓動の光と音を同じ時計で決める。
 async function night(closing: boolean) {
-  if (!vista.ready) await vista.load('/')
+  open()
+  stage.view(await sights('/'))
+  const site = build(1),
+    space = new Space(site),
+    at = landing(site, 'parade'),
+    passage = new Passage(carver)
+  at.z = space.stand(at.layer, at.x, at.y, at.z)
+  stage.world(site, space)
+  stage.quarry.world(site.seed, [])
+  stage.prepare(at.x, at.y, at.layer)
+  const show = (seconds: number) => {
+    const shot = passage.frame('title', site, space, at, seconds, dt, {
+      bright: 1,
+      flash: 1,
+      plain: false,
+    })
+    stage.draw(shot)
+    return shot.beat
+  }
+  const from = closing ? 200 : 100,
+    deadline = performance.now() + 180000
+  while (!passage.ready || !stage.ready(at.x, at.y)) {
+    if (performance.now() > deadline || stage.lost) throw Error('描画の準備に失敗しました')
+    show(from)
+    // oxlint-disable-next-line no-await-in-loop -- 次の描画までにワーカーに処理を渡す。
+    await wait()
+  }
+  let last = 1
   const ear: Hearing = {
     x: 0,
     y: 0,
@@ -54,22 +95,17 @@ async function night(closing: boolean) {
     paused: false,
   }
   return (i: number, draw: boolean) => {
-    const t = i + (closing ? 156 : 135)
-    const cues: Cue[] = t % 156 === 0 ? [{ name: 'heartbeat', x: 0, y: 0, z: 0, loud: 30 }] : []
-    if (draw) vista.draw(t * dt, (t % 156) * dt, 1, false)
-    return { ear, cues, image: draw ? png(vista.canvas) : '' }
+    const beat = heartbeat(from + i * dt)
+    const cues: Cue[] =
+      beat > 0.5 && last <= 0.5 ? [{ name: 'heartbeat', x: 0, y: 0, z: 0, loud: 30 }] : []
+    last = beat
+    if (draw) show(from + i * dt)
+    return { ear, cues, image: draw ? png(stage.canvas) : '' }
   }
 }
 
 async function field(o: Extract<Cut, { x: number }>, skip: number) {
-  if (!stage) {
-    const canvas = document.createElement('canvas')
-    canvas.width = W
-    canvas.height = H
-    stage = new Stage(canvas, '/')
-    carver = new Carver()
-    for (const p of packNames) stage.quarry.pack(p)
-  }
+  open()
   const { game, advance } = start(o)
   const scene = new Scene(stage, carver)
   scene.enter(game)

@@ -20,6 +20,9 @@ precision highp float;
 precision highp int;
 precision highp sampler3D;
 precision highp sampler2D;
+// 見下ろす角度は、縦の縮み（projection.w）に入っている。
+#define sinB (projection.w/projection.z)
+#define cosB sqrt(1.-sinB*sinB)
 `
 // 画面と日影の投影を同じ式で書く。stage は0が画面、1が日影や天井の図。
 export const placing = `
@@ -31,22 +34,22 @@ uniform int stage;
 vec4 place(vec3 world){
  if(stage>0)return vec4(((world.xy-slant*world.z)*mapping.z-mapping.xy)/${mapSide / 2}.,-world.z/${tallest / 2}.,1.);
  vec2 turned=vec2(dot(world.xy,projection.xy),dot(world.xy,vec2(-projection.y,projection.x)));
- vec2 xy=vec2(turned.x*projection.z,turned.y*projection.w-world.z*projection.z*.819152)+offset;
- return vec4(xy/vec2(${span}.,-${span}.),-(turned.y*.819152+world.z*.573576)/8192.,1.);
+ vec2 xy=vec2(turned.x*projection.z,turned.y*projection.w-world.z*projection.z*cosB)+offset;
+ return vec4(xy/vec2(${span}.,-${span}.),-(turned.y*cosB+world.z*sinB)/8192.,1.);
 }
 `
 // 光の来る向き。画面を描く時は奥へ向かう視線。
 export const travelling = `
 vec3 heading(){
  if(stage>0)return -vec3(slant,1.);
- return -vec3(-projection.y*.819152,projection.x*.819152,.573576);
+ return -vec3(-projection.y*cosB,projection.x*cosB,sinB);
 }
 `
 // 光線の当たった深さを書き込む。
 export const deepen = `
 void deepen(vec3 world){
  if(stage>0)gl_FragDepth=.5-world.z/${tallest}.;
- else gl_FragDepth=.5-(dot(world.xy,vec2(-projection.y,projection.x))*.819152+world.z*.573576)/16384.;
+ else gl_FragDepth=.5-(dot(world.xy,vec2(-projection.y,projection.x))*cosB+world.z*sinB)/16384.;
 }
 `
 // 部屋の手前の壁と天井、主人公を隠す物を切る。光線がどこから中身を見せるかを距離で返す。
@@ -64,9 +67,9 @@ float spare;
 float opening(vec3 p,vec3 v){
  spare=-1e6;
  if(cutting==0||stage>0)return -1e6;
- float low=(p.z-levels.x)/.573576;
+ float low=(p.z-levels.x)/sinB;
  if(cutting==2)return min(cross_(nearA,p,v),low);
- float roof=(p.z-levels.y)/.573576;
+ float roof=(p.z-levels.y)/sinB;
  float room=max(max(cross_(nearA,p,v),cross_(nearB,p,v)),roof);
  float last=min(low,min(cross_(farA,p,v),cross_(farB,p,v)));
  // 家の外にあって家を隠さない物は、切らずに残す。
