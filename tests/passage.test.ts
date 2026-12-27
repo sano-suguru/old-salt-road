@@ -25,12 +25,12 @@ const beside = (g: Game, id: string, dx = -0.8, dy = 0) => {
   stand(g, p.layer, p.x + dx, p.y + dy, p.z)
   return p.id
 }
-// 楔を打つ。敵が来たら離れ、傷を治してから戻る。打った回数は残る。
-const drive = (g: Game, id: string, away: () => void) => {
+// 楔を打つ。敵が来たら離れ、傷を治してから戻る。打った回数は残る。dx, dy は打つ時の立ち位置。
+const drive = (g: Game, id: string, away: () => void, dx = -0.8, dy = 0) => {
   const target = g.site.posts.find((p) => p.use === 'stake' && p.data?.['id'] === id)!.id
   let trips = 0
   while (!g.state.stakes.includes(id) && trips++ < 12) {
-    beside(g, target)
+    beside(g, target, dx, dy)
     for (let i = 0; i < strokes && g.state.hero.hp > 72; i++) {
       use(g, 'drive', target)
       // 掴まれたら振りほどく。
@@ -76,7 +76,7 @@ const ways: Record<(typeof stakeOrder)[number], (g: Game) => void> = {
   },
   fortress(g) {
     // 地下から、眼の死角にある裂け目へ出る。
-    drive(g, 'fortress', () => stand(g, layerOf(g, 'fortress-below'), 1212.4, 158.8))
+    drive(g, 'fortress', () => stand(g, layerOf(g, 'fortress-below'), 1212.4, 158.8), 1.1, -2.1)
   },
 }
 // 森。三つの結び目をほどく。
