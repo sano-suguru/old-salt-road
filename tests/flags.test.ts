@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { items } from '../src/sim/data/items.ts'
 import { notes } from '../src/sim/data/notes.ts'
 import { topics } from '../src/sim/data/talk.ts'
-import { folkIds } from '../src/sim/state.ts'
+import { arrivals, journeys, travellers } from '../src/sim/data/people.ts'
 import { stakeOrder } from '../src/sim/story.ts'
 import { build } from '../src/world/build.ts'
 import { namesIn } from '../src/world/site.ts'
@@ -48,7 +48,14 @@ for (const p of site.posts) {
 }
 for (const [id, n] of Object.entries(notes))
   for (const k of n.sets ?? []) writes.set(k, `note:${id}`)
-const special = /^(hurt|night|note:.*|cls:.*|invited\/.*|\w+(>=|<)\d+)$/
+// 旅の人の移る条件と、再会した時のひと言。
+for (const id of travellers) {
+  for (const v of journeys[id])
+    for (const k of [...(v.if ?? []), ...(v.or ?? []), ...(v.lost ?? [])])
+      if (!/(>=|<)\d+$/.test(k)) read(k, id)
+  for (const [, k] of arrivals[id].flat()) if (k && !/(>=|<)\d+$/.test(k)) read(k, id)
+}
+const special = /^(hurt|night|note:.*|cls:.*|\w+(>=|<)\d+)$/
 for (const t of topics) {
   for (const k of t.if ?? []) if (!special.test(k.replace('!', ''))) read(k, t.id)
   for (const k of t.sets ?? []) writes.set(k, t.id)
@@ -121,7 +128,6 @@ describe('会話のつながり', () => {
       if (c.startsWith('note:')) return c.slice(5) in notes
       if (c.startsWith('cls:'))
         return ['knight', 'headsman', 'hunter', 'robber'].includes(c.slice(4))
-      if (c.startsWith('invited/')) return told.has(`${c.slice(8)}/come`) || c === 'invited/liese'
       const m = /^(\w+)>=(\d+)$/.exec(c)
       if (!m)
         return flags.has(c) || [...writes.keys()].some((k) => k.includes('$') && shape(k).test(c))
@@ -148,7 +154,15 @@ describe('会話のつながり', () => {
     )
     expect(ids.filter((id) => !(id in items))).toEqual([])
   })
-  it('住民は5人とも、村と避難先に居場所を持つ', () => {
-    expect(folkIds.filter((id) => !at(id, 'home') || !at(id, 'refuge'))).toEqual([])
+  it('村の二人は村と避難先に、旅をする人は行く先のすべてに、居場所を持つ', () => {
+    expect(['liese', 'till'].filter((id) => !at(id, 'home') || !at(id, 'refuge'))).toEqual([])
+    for (const id of travellers)
+      for (const leg of journeys[id].keys())
+        expect(
+          site.posts.some(
+            (p) => p.use === 'camp' && p.data?.['who'] === id && p.data['leg'] === leg,
+          ),
+          `${id} ${leg}`,
+        ).toBe(true)
   })
 })

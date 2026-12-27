@@ -63,9 +63,6 @@ function tavern(s: Site) {
     })
   folk('liese', 2.4, 0.9, quarter)
   folk('till', 3.4, -0.4, 2.6)
-  folk('jost', -0.2, -1, 1.2)
-  folk('berta', 1.1, -0.9, quarter)
-  folk('mathis', 2.8, 2.2, -2.6)
 }
 // 神の血を採って売る組合。帳面と命令書が残る。
 function guild(s: Site) {
@@ -115,6 +112,23 @@ function guild(s: Site) {
       'rug',
     ],
   })
+  // 頼まれて運んだ首は、この机の上に置く。
+  const office = roomOf(h, '書記の部屋'),
+    desk = s.items.find(
+      (v) => v.part === 'desk' && s.room({ ...v, z: v.z + 0.2 })?.name === office.name,
+    )
+  if (desk)
+    s.post(
+      'clerk',
+      'camp',
+      '',
+      { layer: 0, x: desk.x, y: desk.y, z: desk.z + 0.84 },
+      {
+        turn: desk.turn + quarter,
+        reach: 1.9,
+        data: { who: 'clerk', leg: 1 },
+      },
+    )
   s.seat(
     'guild/clerk',
     'walker',

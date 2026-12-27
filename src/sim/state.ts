@@ -1,13 +1,14 @@
-import { oneOf } from '../core/keys.ts'
+import { oneOf, tableOf } from '../core/keys.ts'
 import { dice, type Dice } from '../core/rng.ts'
 import type { Pos } from '../world/site.ts'
 import type { Soil } from '../world/soil.ts'
 import type { Foot } from './tracks.ts'
+import { firstPlace, residents, travellers, type Resident, type Traveller } from './data/people.ts'
 import type { Shade } from './shade.ts'
 
 // 保存する世界の状態。配置から作り直せる物は入れない。JSON にそのまま書ける形だけを使う。
 // 生成の結果が変わる変更をした時は edition を上げる。古い保存は読み込まない。
-export const edition = 12
+export const edition = 13
 export const rate = 30
 // 1ゲーム時間にかける tick。
 export const hourTicks = 80 * rate
@@ -235,17 +236,19 @@ export type Print = Pos & {
   size: number
   t: number
 }
-export type FolkId = 'liese' | 'till' | 'jost' | 'berta' | 'mathis'
-export const folkIds: readonly FolkId[] = ['liese', 'till', 'jost', 'berta', 'mathis']
+export type FolkId = Resident | Traveller
+export const folkIds: readonly FolkId[] = [...residents, ...travellers]
 export const isFolk = (v: string) => oneOf(folkIds, v)
 export type Folk = Pos & {
   id: FolkId
   facing: number
   alive: boolean
-  // 会ったか、村へ招いたか、今いる所。
+  // 会ったか、今いる所。
   met: boolean
-  invited: boolean
   place: string
+  // 旅をする人が、何番目の場所にいるか。同じ順番の候補のうち、選んだ所を spot に残す。
+  leg: number
+  spot?: string
   trust: number
   heard: string[]
   routine?: string
@@ -477,8 +480,8 @@ const soul = (id: FolkId): Folk => ({
   facing: 0,
   alive: true,
   met: false,
-  invited: id === 'liese' || id === 'till',
-  place: 'home',
+  place: firstPlace[id],
+  leg: 0,
   trust: 0,
   heard: [],
   plan: 0,
@@ -512,13 +515,7 @@ export function newState(seed: number, cls: ClassId, start: Pos & { turn: number
     gone: [],
     flags: {},
     levels: {},
-    folk: {
-      liese: soul('liese'),
-      till: soul('till'),
-      jost: soul('jost'),
-      berta: soul('berta'),
-      mathis: soul('mathis'),
-    },
+    folk: tableOf(folkIds, soul),
     vehicles: [],
     built: [],
     plots: {},

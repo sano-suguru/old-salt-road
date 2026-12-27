@@ -78,6 +78,7 @@ export function yard(s: Site) {
   ] as const)
     s.zone(`mine/${id}`, x, y, 10, { name })
   works(s)
+  pipes(s)
   camp(s)
   spoil(s)
   pond(s)
@@ -335,6 +336,25 @@ function heights(s: Site) {
     text: '家ほどの太さの楔が、地面から頭だけ出ている。綱の跡が20本、焼け付いたように残っている。',
     reach: 2.6,
   })
+}
+// 崖から引いた血の管。最後の柱の根元に、ヨーストがいる。
+const feed = [
+  [1003.9, 485.9],
+  [1003.2, 493.8],
+  [1001.8, 501.7],
+  [996.9, 508],
+] as const
+function pipes(s: Site) {
+  const z = s.ground(1003.2, 493.8)
+  for (const [i, [x, y]] of feed.entries()) {
+    const next = feed[i + 1]
+    if (i) s.put(next ? 'pipePost' : 'pipeEnd', x, y, { turn: i * 1.7 })
+    if (next)
+      s.put(i % 2 ? 'pipeSpanB' : 'pipeSpanA', x, y, {
+        z,
+        turn: Math.atan2(next[1] - y, next[0] - x),
+      })
+  }
 }
 function oldMouth(s: Site) {
   s.put('minePortal', 1093, 509, { turn: 0.12 })

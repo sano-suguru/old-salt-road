@@ -37,7 +37,7 @@ import { still, type Command, type Input } from './input.ts'
 import { gather } from './lamps.ts'
 import { remember } from './map.ts'
 import { shade } from './shade.ts'
-import { watch } from './watch.ts'
+import { travel } from './journey.ts'
 import { dawn, guardMost, omens, waves } from './night.ts'
 import { forebode } from './omen.ts'
 import { danger, follow, offers, perform, tilled, unrest } from './offers.ts'
@@ -124,8 +124,8 @@ export function step(g: Game, i: Input) {
         { band: s.by },
       )
   })
+  travel(g)
   runFolk(g)
-  watch(g)
   closeUp(g)
   swing(g)
   waves(g)

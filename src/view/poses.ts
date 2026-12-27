@@ -193,6 +193,13 @@ export function foeSubject(
   }
   return s
 }
+// 旅の途中で変わる姿。
+const formOf = (g: Game, f: Folk): Record<string, number> => {
+  if (f.id === 'surveyor')
+    return { leg: f.leg, lame: f.leg === 1 && !g.flag('surveyorLeg') ? 1 : 0 }
+  if (f.id === 'buyer') return { leg: f.leg, cured: g.flag('buyerCured') ? 1 : 0 }
+  return f.id === 'monk' ? { leg: f.leg } : {}
+}
 export function folkSubject(
   g: Game,
   f: Folk,
@@ -214,7 +221,7 @@ export function folkSubject(
     mind: f.vx || f.vy ? 'wander' : 'idle',
     beat,
     fade,
-    form: {},
+    form: formOf(g, f),
   }
   if (f.routine) s.routine = f.routine
   if (f.act) s.act = actOf(f.act, k)

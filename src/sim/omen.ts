@@ -1,7 +1,8 @@
+import type { Resident } from './data/people.ts'
 import { clamp } from '../core/math.ts'
 import type { Game } from './game.ts'
 import { mood } from './foes/dead.ts'
-import { hourOf, nightOf, rate, type FolkId, type NightKind, type State } from './state.ts'
+import { hourOf, nightOf, rate, type NightKind, type State } from './state.ts'
 
 // 夕方から分かる、その夜の種類。空の色、最初の鼓動、動物、住民の言葉のもとにする。
 // 何が来るかは言葉で答えず、毎晩同じ組み合わせで起こして、見て覚えられるようにする。
@@ -55,7 +56,7 @@ export function forebode(g: Game) {
   }
 }
 // 日が暮れる前の、住民のひと言。それぞれが気づいた事だけを話す。
-export const dusk: Record<FolkId, Record<NightKind, string>> = {
+export const dusk: Record<Resident, Record<NightKind, string>> = {
   liese: {
     quiet: '薬草の匂いが、ちゃんと届くわ。風が止まっているのね。',
     few: '空が、膿の色をしてる。……ごめんなさい、変な言い方ね。',

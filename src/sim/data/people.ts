@@ -1,0 +1,88 @@
+// 会って話せる人の名と肩書き。
+export const residents = ['liese', 'till', 'jost', 'berta', 'mathis'] as const
+export const travellers = ['surveyor', 'monk', 'buyer', 'clerk'] as const
+export type Resident = (typeof residents)[number]
+export type Traveller = (typeof travellers)[number]
+export const people: Record<Resident | Traveller, { name: string; role: string }> = {
+  liese: { name: 'リーゼ', role: '薬師' },
+  till: { name: 'ティル', role: '少年' },
+  jost: { name: 'ヨースト', role: '坑夫' },
+  berta: { name: 'ベルタ', role: '鐘を作る人' },
+  mathis: { name: 'マティス', role: '渡し守' },
+  surveyor: { name: 'ユッタ', role: '測量士' },
+  monk: { name: 'クレメンス', role: '修道士' },
+  buyer: { name: 'ハーゲン', role: '血の買い付け人' },
+  clerk: { name: 'エッカート', role: '役人' },
+}
+// 旅をする人が、次の場所へ移る条件。lost を満たすと、そこで命を落とす。
+export type Leg = {
+  if?: readonly string[]
+  // if の代わりに満たしてもよい条件。
+  or?: readonly string[]
+  lost?: readonly string[]
+  // 主人公が隣にいても、すぐに移る。
+  now?: boolean
+}
+export const journeys: Record<Traveller, readonly Leg[]> = {
+  surveyor: [
+    { lost: ['stakes>=3', '!surveyorLeg'] },
+    { if: ['stakes>=1'], lost: ['stakes>=3', '!surveyorLeg'] },
+    { if: ['stakes>=2', 'surveyorLeg'] },
+    { if: ['stakes>=3'] },
+  ],
+  monk: [{}, { if: ['stakes>=1'] }, { if: ['stakes>=2'] }, { if: ['heartOpen'] }],
+  buyer: [
+    {},
+    { if: ['stakes>=1'] },
+    { if: ['stakes>=2'], or: ['buyerFed>=3'] },
+    { if: ['stakes>=3'], or: ['buyerFed>=6'], lost: ['buyerEnd'] },
+  ],
+  clerk: [{}, { if: ['clerkCarry'], now: true }],
+}
+// 旅の途中で会った時の、最初のひと言。会うたびに替わる。
+export const arrivals: Record<Traveller, readonly (readonly [text: string, when?: string])[][]> = {
+  surveyor: [
+    [['布の付いた杭は、踏まないでくれ。']],
+    [['足は、ついてる。歩けるかは、別の話だ。', 'surveyorLeg'], ['……あんたか。足をやられた。']],
+    [['地図？　……ああ。もう描いてない。']],
+    [['帰りの舟を待ってる。来ないのは、知ってる。']],
+  ],
+  monk: [
+    [['おはようございます。……朝の挨拶は、いつしてもいいものです。']],
+    [['聞きました。一本、打ったのですね。']],
+    [['大きな声は出さないで。この人たちが驚きます。']],
+    [['ここから先は、私の足では下りられません。']],
+  ],
+  buyer: [
+    [['値は落とさんよ。落ちるのは、物のほうだ。']],
+    [
+      ['よう。……手を見るか。まだ少し光るが、昨日よりはいい。', 'buyerCured'],
+      ['よう。……この手か。手袋だよ、手袋。'],
+    ],
+    [
+      ['あんたの薬は効いた。腹が減るんだ。ありがたいことに。', 'buyerCured'],
+      ['足音で分かった。目は、もう、まぶしくてな。'],
+    ],
+    [['舟を待ってる。積み荷は、俺だけだ。', 'buyerCured'], ['値は……いくらだったかな。']],
+  ],
+  clerk: [
+    [['踏むなと言った。覚えておけ。']],
+    [
+      ['大聖堂の床が開いたそうだな。帳面に、書く欄がない。', 'heartOpen'],
+      ['机が、下へ傾いとる。床の下で、何かが開きかけているな。', 'stakes>=3'],
+      ['用件を言え。……仕事をしている気になれる。'],
+    ],
+  ],
+}
+// 始めにいる所。村に住むのは二人だけで、旅の人は野営地を移る。
+export const firstPlace: Readonly<Record<Resident | Traveller, string>> = {
+  liese: 'home',
+  till: 'home',
+  jost: 'mine',
+  berta: 'city',
+  mathis: 'marsh',
+  surveyor: 'road',
+  monk: 'road',
+  buyer: 'road',
+  clerk: 'road',
+}

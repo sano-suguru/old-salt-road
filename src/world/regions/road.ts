@@ -1,6 +1,7 @@
 import type { Region } from '../region.ts'
 import type { Site } from '../site.ts'
 import { verge } from '../lay/wayside.ts'
+import { camps, trodden } from './camps.ts'
 import { wear } from './wear.ts'
 
 const q = Math.PI / 2
@@ -9,7 +10,7 @@ export const road: Region = {
   id: 'road',
   name: '',
   reach: 0,
-  ground: () => [],
+  ground: () => trodden,
   lay(s) {
     toVillage(s)
     toCity(s)
@@ -19,6 +20,7 @@ export const road: Region = {
     toForest(s)
     toFortress(s)
     toFlower(s)
+    camps(s)
     wear(s)
   },
 }

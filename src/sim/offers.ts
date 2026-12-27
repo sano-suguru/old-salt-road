@@ -1,3 +1,4 @@
+import { people } from './data/people.ts'
 import { summit } from './climb.ts'
 import { isTexts, oneOf } from '../core/keys.ts'
 import { dist, least, toward, wrap } from '../core/math.ts'
@@ -29,7 +30,6 @@ import { burns } from './lamps.ts'
 import { crops, folkIds, isNight, type ClassId, type Foe, type Hero } from './state.ts'
 import { storeOf } from './stores.ts'
 import { stakeOffers, stakeUse } from './story.ts'
-import { winds } from './watch.ts'
 import { worksOffers, worksUse } from './works.ts'
 
 // 手の届く所でできる行動の一覧と、その実行。できない時は理由を付ける。
@@ -178,7 +178,7 @@ export function offers(g: Game): Offer[] {
       out.push({
         act: 'talk',
         target: id,
-        text: f.met ? `${names[id]}と話す` : '話しかける',
+        text: f.met ? `${people[id].name}と話す` : '話しかける',
         p: f,
         rank: 4,
         ...(hunted ? { why: '敵が迫っていて、話していられない' } : {}),
@@ -210,13 +210,6 @@ export function offers(g: Game): Offer[] {
   })
 }
 const bodily = new Set(['body', 'nail', 'burnBody'])
-export const names: Record<(typeof folkIds)[number], string> = {
-  liese: 'リーゼ',
-  till: 'ティル',
-  jost: 'ヨースト',
-  berta: 'ベルタ',
-  mathis: 'マティス',
-}
 // 地下から地上へ戻る口には、入った時の名ではなく、出る先を書く。
 const wayOut = (g: Game, to: Pos) =>
   to.layer || !g.state.hero.layer
@@ -694,6 +687,7 @@ const menace = (g: Game): Foe | undefined => {
   )
 }
 export const danger = (g: Game) => !!menace(g)
+const winds = ['東', '南東', '南', '南西', '西', '北西', '北', '北東']
 // 眠れない理由と、どちらに何がいるか。
 export function unrest(g: Game) {
   const f = menace(g),

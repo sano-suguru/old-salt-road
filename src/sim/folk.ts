@@ -2,10 +2,11 @@ import { clamp, dist, toward, turnTo } from '../core/math.ts'
 import { textOf, type Pos, type Post } from '../world/site.ts'
 import { barrier, doorState, setDoor } from './doors.ts'
 import type { Game } from './game.ts'
-import { folkIds, hourOf, isNight, rate, type Folk } from './state.ts'
+import { folkIds, hourOf, isNight, rate, type Folk, type FolkId } from './state.ts'
 import { hoists, keepOn, reached, stepOf } from './steps.ts'
 import { save } from './story.ts'
-import { scale, watching, watchPost } from './watch.ts'
+import { people, residents, travellers } from './data/people.ts'
+import { pitch } from './journey.ts'
 
 // 住民の暮らし。昼は持ち場を回り、夜は家に入る。敵が近いと隠れる。
 const want = {
@@ -19,6 +20,8 @@ const want = {
   most: 3000,
   within: 0.6,
 }
+// 管につながれた坑夫と、首だけの役人は、その場を動かない。
+const still: ReadonlySet<FolkId> = new Set(['jost', 'clerk'])
 const spots = new WeakMap<Game, Map<string, Post[]>>()
 function spotsOf(g: Game, id: string, place: string) {
   let m = spots.get(g)
@@ -32,22 +35,15 @@ function spotsOf(g: Game, id: string, place: string) {
   }
   return m.get(`${id}/${place}`) ?? []
 }
-const firstPlace = {
-  liese: 'home',
-  till: 'home',
-  jost: 'mine',
-  berta: 'city',
-  mathis: 'marsh',
-} as const
 // 始めに、住民をそれぞれの居場所へ置く。
 export function settleFolk(g: Game) {
-  for (const id of folkIds) {
+  for (const id of residents) {
     const f = g.state.folk[id]
-    f.place = firstPlace[id]
     const [p] = spotsOf(g, id, f.place)
     if (p) Object.assign(f, { layer: p.layer, x: p.x, y: p.y, z: p.z, facing: p.turn ?? 0 })
     else f.place = 'away'
   }
+  for (const id of travellers) if (!pitch(g, id, 0)) g.state.folk[id].place = 'away'
 }
 export function runFolk(g: Game) {
   const { state } = g,
@@ -56,17 +52,6 @@ export function runFolk(g: Game) {
   for (const id of folkIds) {
     const f = state.folk[id]
     if (!f.alive) continue
-    if (f.place === 'moving') {
-      // 村へ移るには半日かかる。その間は会えない。
-      f.scared += 1
-      if (f.scared === 1) f.died = state.time + 7
-      if (dist(f, h) > 30 && state.time > (f.died ?? 0)) {
-        delete f.died
-        f.scared = 0
-        arrive(g, f, 'home')
-      } else if (dist(f, h) <= 30) stay(g, f)
-      continue
-    }
     if (f.follow) {
       trail(g, f)
       continue
@@ -104,7 +89,12 @@ export function runFolk(g: Game) {
     const p = post(g, f, hour)
     if (!p) continue
     const near = dist(f, h) < 2.4 && Math.abs(f.z - h.z) < 1
-    if (near && !p.data?.['watch']) apart(g, f)
+    if (still.has(id)) {
+      // 動けない人は、向きも変えない。
+      Object.assign(f, { x: p.x, y: p.y, z: p.z, facing: p.turn ?? 0, vx: 0, vy: 0 })
+      continue
+    }
+    if (near) apart(g, f)
     // 近くに来た主人公には、しばらく足を止めて向き合う。
     if (dist(f, h) > 4) f.heed = 0
     else if (near && f.path && f.heed < 7 * rate) {
@@ -119,13 +109,11 @@ export function runFolk(g: Game) {
       const r = textOf(p, 'routine')
       if (r) f.routine = r
       else delete f.routine
-      // 見張りは、左右をゆっくり見渡す。鐘を鳴らす間は、来る者から目を離さない。
-      const look = p.data?.['watch'] ? Math.sin(g.tick / 200) * 1.4 : 0
       if (f.act?.name !== 'work')
-        f.facing = turnTo(f.facing, near && !r ? toward(f, h) : (p.turn ?? 0) + look, 0.09)
+        f.facing = turnTo(f.facing, near && !r ? toward(f, h) : (p.turn ?? 0), 0.09)
     } else {
       delete f.routine
-      if (!scale(g, f, p, walk)) walk(g, f, p, 1.25)
+      walk(g, f, p, 1.25)
     }
   }
 }
@@ -141,11 +129,9 @@ function apart(g: Game, f: Folk) {
   g.space.push(f, 0.26, 1.6)
 }
 const post = (g: Game, f: Folk, hour: number) => {
-  if (watching(g, f.id)) return watchPost(g, f.id)
+  if (f.spot) return g.site.posts.find((p) => p.id === f.spot)
   // 条件の付いた居場所は、満たす間だけ使う。
-  const list = spotsOf(g, f.id, f.place).filter(
-    (p) => !p.data?.['watch'] && (!p.when || g.space.on(p.when)),
-  )
+  const list = spotsOf(g, f.id, f.place).filter((p) => !p.when || g.space.on(p.when))
   if (!list.length) return undefined
   const night = hour >= 18.4 || hour < 6.2
   const fit = list.filter((p) => !!p.data?.['night'] === night)
@@ -177,9 +163,7 @@ function trail(g: Game, f: Folk) {
   // 五つの岩の外へ出れば助かる。
   if (g.flag('closing') && Math.hypot(f.x - 431, f.y - 233) > 72) {
     save(g, f.id)
-    g.say(
-      `${{ liese: 'リーゼ', till: 'ティル', jost: 'ヨースト', berta: 'ベルタ', mathis: 'マティス' }[f.id]}は都へ向かった`,
-    )
+    g.say(`${people[f.id].name}は都へ向かった`)
   }
 }
 export function walk(g: Game, f: Folk, to: Pos, speed: number) {

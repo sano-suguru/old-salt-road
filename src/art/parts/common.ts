@@ -1,5 +1,6 @@
 import { lampBlood, lampEmpty, lampNiche, lampOld, lampOldEmpty } from '../forms/veins.ts'
 import { barrel, boulder, brazier, cart, crate, joist, tomb } from '../forms/town.ts'
+import { bedroll, campfire, surveyStake, tripod } from '../forms/camps.ts'
 import { offering } from '../forms/prayer.ts'
 import { stain, wallPrint } from '../forms/stains.ts'
 import { tree } from '../forms/trees.ts'
@@ -47,6 +48,14 @@ export const common: Parts = {
   lampOld,
   lampOldEmpty,
   lampNiche,
+  surveyStake: small(0.45, 1, surveyStake),
+  tripod: small(0.55, 1.5, tripod, { solids: round(0.3, 1.1) }),
+  campfire: small(0.7, 0.6, campfire(true), {
+    solids: round(0.4, 0.3),
+    glows: [{ x: 0, y: 0, z: 0.62, kind: 'fire', power: 1.7, reach: 7, flame: 0.3 }],
+  }),
+  campfireCold: small(0.7, 0.4, campfire(false), { growth: { moss: 0 } }),
+  bedroll: small(0.5, 0.4, bedroll),
   offering: small(0.45, 0.4, offering, { growth: { moss: 0.1 } }),
   brazier: small(0.6, 1.5, brazier, {
     solids: round(0.4, 1.2),

@@ -1,4 +1,5 @@
 import { oneOf } from '../core/keys.ts'
+import { dist } from '../core/math.ts'
 import { count, defOf, drop, give, has, stackOf, take, takeAt, twoHands } from './bag.ts'
 import { consume, press, refuse, treat } from './body.ts'
 import { bleeding } from './hurt.ts'
@@ -339,14 +340,10 @@ export function fix(g: Game, slot: 'right' | 'left' | 'back' | 'body') {
     refuse(g, '傷みはない')
     return
   }
-  const { folk } = g.state
-  const smith = (['berta', 'jost'] as const).some(
-    (i) =>
-      folk[i].alive &&
-      folk[i].invited &&
-      folk[i].place === 'home' &&
-      Math.hypot(folk[i].x - h.x, folk[i].y - h.y) < 14,
-  )
+  // ベルタの炉のそばなら、手を貸してもらえる。
+  const { berta } = g.state.folk
+  const smith =
+    berta.alive && !!g.flag('bertaForge') && dist(berta, h) < 14 && berta.layer === h.layer
   const need = mendWith(s)
   if (!smith) {
     const lack = need.filter(([id, n]) => count(h.bag, id) < n)

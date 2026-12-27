@@ -82,6 +82,43 @@ const tools = () =>
       ],
     ),
   )
+const sag = (i: number, n: number): [number, number, number] => [
+  0.155 * n,
+  0.05 * Math.sin(n * 1.2 + i * 2),
+  -0.2 * Math.sin((n / 6) * Math.PI) * (1 - 0.25 * i),
+]
+// 背から血の管へ伸びる綱。付け根が原点、+x へ伸びる。口金は、後から縫い付けてある。
+export const tether = (i: number) =>
+  once(`folk/jost/tether${i}`, () =>
+    sculpt(
+      grain,
+      [-0.06, -0.16, -0.34],
+      [0.98, 0.16, 0.16],
+      [
+        {
+          field: join(
+            0.02,
+            ...Array.from({ length: 6 }, (_, k) =>
+              limb(...sag(i, k), ...sag(i, k + 1), 0.034 + 0.006 * (k % 2)),
+            ),
+          ),
+          ink: (x, y, z) => {
+            const v = mottle(x * 0.5, y, z, 18, i + 3)
+            return v > 0.76
+              ? hot
+              : v > 0.67
+                ? tint(0xa04a1c, 1.1, 5)
+                : tint(0x5a2c25, 0.75 + v * 0.7, 4)
+          },
+        },
+        { field: slab(0.02, 0, 0, 0.026, 0.05, 0.05, 0.02), ink: brass(0.9) },
+        {
+          field: slab(0.93, 0.05 * Math.sin(7.2 + i * 2), 0, 0.03, 0.05, 0.05, 0.02),
+          ink: brass(0.7),
+        },
+      ],
+    ),
+  )
 export const jost: Person = {
   key: 'jost',
   size: 0.985,

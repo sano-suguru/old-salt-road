@@ -3,7 +3,7 @@ import { walk } from '../src/sim/folk.ts'
 import { folkIds } from '../src/sim/state.ts'
 import { run, village } from './sim-arena.ts'
 
-// 住民が、昼と夜の持ち場をすべて歩いて回れるかを確かめる。見張り塔は梯子で登るので、夜番の試験で確かめる。
+// 住民が、昼と夜の持ち場をすべて歩いて回れるかを確かめる。
 it('住民は、戸を開け、階段を使って、自分の持ち場をすべて回る', { timeout: 300_000 }, () => {
   const g = village(),
     { hero, folk } = g.state
@@ -13,9 +13,7 @@ it('住民は、戸を開け、階段を使って、自分の持ち場をすべ�
   const lost: string[] = []
   let tried = 0
   for (const id of folkIds) {
-    const own = g.site.posts.filter(
-      (p) => p.use === 'place' && p.data?.['who'] === id && !p.data['watch'],
-    )
+    const own = g.site.posts.filter((p) => p.use === 'place' && p.data?.['who'] === id)
     for (const from of own)
       for (const to of own) {
         const far = Math.hypot(from.x - to.x, from.y - to.y)
