@@ -3,7 +3,7 @@ import { crest } from '../crest.ts'
 import { chance, clamp, cloud, fract } from '../grain.ts'
 import { box, dye, egg, melt, put, rod, slab, spin, stuff, tube } from '../shapes.ts'
 import { special, tone } from '../tones.ts'
-import { canvas, hem } from './cloth.ts'
+import { canvas, dipped, hem } from './cloth.ts'
 import { barrel, crate } from './town.ts'
 import { taper } from './fittings.ts'
 
@@ -167,13 +167,13 @@ export function bedRich(x: number, y: number, z: number) {
   put(box(x, f + 1.02, z - 0.42, 0.74, 0.042, 0.2), stuff.wood, x, z, 0.6)
   put(box(Math.abs(x) - 0.77, y, z - 0.3, 0.035, 1, 0.12), stuff.timber, y, z, 1)
   bedding(x, f, z, 0.73, 0.98, 0.46, 6)
-  blanket(x, f, z, 0.76, 0.97, 0.52, tone.cloth, 0.42)
+  blanket(x, f, z, 0.76, 0.97, 0.52, tone.clay, 0.42)
   // 天蓋の枠は奥の3本に残り、布は片側だけ垂れる。
   put(rod(x, f, z, [-0.78, -1.02, 2.06], [-0.78, 1.02, 2.1], 0.04), stuff.timber, y, z, 1)
   put(rod(x, f, z, [-0.78, 1.02, 2.1], [0.78, 1.02, 2.06], 0.04), stuff.timber, x, z, 1)
   put(rod(x, f, z, [0.78, 1.02, 2.06], [0.7, -0.3, 1.0], 0.036), stuff.timber, y, z, 1)
   const wave = 0.045 * Math.sin(f * 17 + z)
-  dye(
+  dipped(
     Math.max(
       Math.abs(x + 0.8 - wave) - 0.042,
       0.42 - f - (z - 1.4) * 0.12,
@@ -181,21 +181,25 @@ export function bedRich(x: number, y: number, z: number) {
       0.3 + 0.24 * cloud(f * 5, 2, 2) - z,
       z - 2.12,
     ) * 0.7,
-    tone.cloth,
-    0.3 + wave * 4,
-    0.16,
+    f,
+    (2.12 - z) / 1.75,
+    6,
+    1,
+    wave * 4,
   )
   const sway = z - 2.1 + 0.16 * (1 - (x / 0.8) ** 2) + 0.02 * Math.sin(f * 9)
-  dye(
+  canvas(
     Math.max(
       Math.abs(sway) - 0.042,
       Math.abs(x) - 0.82,
       f - 1.04,
       0.2 + 0.4 * cloud(x * 3, 3, 1) - f,
     ) * 0.7,
-    tone.cloth,
-    0.34,
-    0.3,
+    x,
+    f,
+    9,
+    3,
+    0,
   )
 }
 export function cot(x: number, y: number, z: number) {

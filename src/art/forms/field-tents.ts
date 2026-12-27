@@ -3,7 +3,8 @@ import { chance, clamp, cloud, fract, step } from '../grain.ts'
 import { wrap, type Part, type Solid } from '../part.ts'
 import { put, stuff } from '../shapes.ts'
 import { tone } from '../tones.ts'
-import { canvas, hem } from './cloth.ts'
+import { canvas, hem, knotted } from './cloth.ts'
+import { offering } from './prayer.ts'
 import { cords, join, type Cord } from './relics.ts'
 import { bank, poles, type P } from './village-kit.ts'
 
@@ -214,6 +215,11 @@ const bunk = (seed: number, soak: number, tears: readonly Tear[]): Part => ({
           [3.15, -0.3, 0.1],
         ],
       ]),
+      // 戸口に結んだ布と供え物。
+      (x, y, z) => {
+        knotted(x - 0.2, y - 1.8, z - 0.98, 0.1, 0.34, seed, true)
+        offering(x - 0.62, y - 2.2, z, seed)
+      },
       // 雨よけに寄せた土
       bank(
         [
@@ -304,7 +310,13 @@ const bell = (
       0.1 * rib * rib - 0.06 + 0.12 * peak,
     )
     const low = high - 0.27 * (0.7 + 0.2 * Math.sin(a * 17) + 0.4 * (cloud(s * 1.2, 3, seed) - 0.5))
-    hem(Math.max(Math.abs(l - wide - 0.1) - 0.04, z - high - 0.05, low - z, -hole), s, seed + 3, z)
+    hem(
+      Math.max(Math.abs(l - wide - 0.1) - 0.04, z - high - 0.05, low - z, -hole),
+      s,
+      z,
+      seed + 3,
+      dyed,
+    )
     // 戸口は左手前。
     const gate = 0.6 - Math.abs(a - 2.2) * 2.1
     canvas(
@@ -335,6 +347,7 @@ const bell = (
           // 折れて斜めになった側柱
           [[2.1, 0.5, -0.1], [1.35, 0.3, 1.1], 0.05],
         ]),
+        (x, y, z) => offering(x + 0.45, y - 2.62, z, seed),
         guys(
           ring
             .filter((_, i) => ![0, 4, 11].includes(i))
@@ -419,6 +432,7 @@ export const tentCommander: Part = {
         [[0.95, -2.3, 2.3], [0.95, 2.35, 2.32], 0.03],
         [[-1.72, 0, 4.85], [-1.73, 0, 5.3], 0.03, 0.012],
       ]),
+      (x, y, z) => offering(x - 0.35, y - 2.95, z, 4),
       // 柱の先の色褪せた吹き流し
       (x, y, z) => {
         const u = x + 1.7,

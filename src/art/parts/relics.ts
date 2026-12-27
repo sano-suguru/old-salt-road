@@ -43,6 +43,8 @@ import {
   type Wedge,
   join,
 } from '../forms/relics.ts'
+import { knotted } from '../forms/cloth.ts'
+import { carved, offering } from '../forms/prayer.ts'
 import { upheave } from '../forms/upheave.ts'
 import { wrap, type Glow, type Part, type Parts, type Solid } from '../part.ts'
 
@@ -92,6 +94,10 @@ const crag = (o: Finger, growth: Growth = {}): Part => {
     join(
       finger(o),
       upheave({ y: -back, rx: w * 1.02, ry: w * 0.9, reach: 2.5, high: 1.9, seed: o.seed }),
+      (x, y, z) => {
+        carved(x + 0.3, z - 2.7, 0.95, 4, o.seed)
+        offering(x - 0.5, y + back - w * 0.9 - 1.95, z - 0.62, o.seed)
+      },
     ),
     {
       slack: 0.45,
@@ -196,6 +202,7 @@ export const relics: Parts = {
     [3.7, 4.9, 13.9],
     join(
       upheave({ rx: 1.1, ry: 1.1, reach: 1.7, high: 1.3, seed: 3 }),
+      (x, y, z) => knotted(x - 0.18, y, z - 2.4, 1.13, 0.7, 3, true),
       shaft(
         [
           [-0.2, 0, -1.2],
@@ -210,6 +217,10 @@ export const relics: Parts = {
         3,
         1.7,
       ),
+      (x, y, z) => {
+        if (y > 0) carved(x, z - 1.75, 0.6, 3, 5)
+        offering(x - 0.3, y - 2.1, z - 0.42, 6)
+      },
     ),
     {
       slack: 0.3,
@@ -251,6 +262,7 @@ export const relics: Parts = {
         root(x, y, z)
         stand(x, y, z)
         fallen(x, y, z)
+        knotted(x - 0.12, y, z - 2.3, 1.17, 0.6, 6, false)
       }
     })(),
     {

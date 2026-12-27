@@ -2,6 +2,7 @@ import { crest } from '../crest.ts'
 import { chance, clamp, cloud, fract, grain } from '../grain.ts'
 import { box, course, egg, masonry, melt, put, rod, stuff, tube } from '../shapes.ts'
 import { emblem } from './emblem.ts'
+import { carved, offering } from './prayer.ts'
 import { upheave } from './upheave.ts'
 
 type P = readonly [number, number, number]
@@ -41,6 +42,7 @@ export function ribcage(length: number, tall: number, thick: number, thin: numbe
   })
   const form = (x: number, y: number, z: number) => {
     root(x, y, z)
+    offering(x - path[1]![0] - 0.5, y - 0.12 - thick * 1.05 - 0.95, z - 0.2, seed)
     let d = 1e9,
       at = 0,
       nx = 0,
@@ -100,6 +102,7 @@ export function ribcage(length: number, tall: number, thick: number, thin: numbe
     }
     const wet = crack < 0.036 && z < 3.4 + 2 * Math.sin(seed)
     put(d * 0.85, wet || bleed < 0.085 ? stuff.vein : stuff.bone, long, crack)
+    if (y > 0 && !wet) carved(x - path[1]![0], z - 1.75, 0.7, 4, seed)
   }
   return { form, path, radius }
 }

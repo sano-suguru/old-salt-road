@@ -1081,7 +1081,8 @@ const garment = (
   dye(Math.max(e, z - h - fold, -z) * 0.85, neck < 0 ? special.cut : band, shade + fold * 5, vary)
 }
 export function mail(x: number, y: number, z: number) {
-  garment(x, y, z, 0.24, 0.13, 0.07, tone.iron, fract(y / 0.0834) < 0.5 ? 0.78 : 0.52, 0.1, 1)
+  // 環の列は細かいので、錆と磨れのむらだけを見せる。
+  garment(x, y, z, 0.24, 0.13, 0.07, tone.iron, 0.5 + 0.32 * cloud(x * 14, y * 14, 2), 0.3, 1)
 }
 export function gambeson(x: number, y: number, z: number) {
   garment(

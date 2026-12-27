@@ -496,8 +496,10 @@ export const archeryButt: Part = {
           f = fract(coil / 0.1)
         const worn = cloud(x * 5, z * 5, 3) > 0.68 && l > 0.5
         const d = Math.max(l - 0.74 + (worn ? 0.06 : 0), Math.abs(q) - 0.13) + (f < 0.16 ? 0.02 : 0)
-        const white = q > 0.06 && l < 0.5 && !(l < 0.36 && l > 0.2)
-        if (q > 0.06 && l < 0.5) dye(d, white ? tone.linen : tone.cloth, l < 0.1 ? 0.3 : 0.58, 0.26)
+        // 的の布。真ん中だけを煤で塗り、刺さった跡が残る。
+        const wide = 0.44 + 0.05 * Math.sin(a * 5)
+        if (q > 0.06 && l < 0.12) dye(d, tone.timber, 0.12, 0.2)
+        else if (q > 0.06 && l < wide) canvas(d, x, z, 0.5 + z, 6, 0.3)
         else put(d, stuff.thatch, a * l, l, 0.4 + 0.5 * f)
       },
       bars([
