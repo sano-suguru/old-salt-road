@@ -1,6 +1,6 @@
 import { clamp, dist, toward, wrap } from '../core/math.ts'
 import { trait } from '../core/rng.ts'
-import type { Pos } from '../world/site.ts'
+import type { Box, Pos } from '../world/site.ts'
 import { drop, wornBy } from './bag.ts'
 import { grip, mark } from './body.ts'
 import { foeOf, isAnimal, isDead, type Harm } from './data/foes.ts'
@@ -153,7 +153,7 @@ export function follow(g: Game, h: Hero, a: Act) {
   // 壁や戸に当たる。
   if (a.t === wind + Math.floor(hit / 2) && !a.struck.length) {
     const p = ahead(h, aim, m.reach * 0.85),
-      found: { box?: import('../world/site.ts').Box } = {}
+      found: { box?: Box } = {}
     const t = g.space.ray(
       h.layer,
       { x: h.x, y: h.y, z: h.z + 1 },
@@ -328,6 +328,7 @@ export function shove(g: Game, h: Hero, a: Act) {
   if (a.t !== a.beat[0]) return
   const shield = h.left && itemOf(h.left.id).shield
   const force = (shield ? 1.35 : 1) * (h.cls === 'knight' ? 1.25 : 1) * grip(h)
+  let met = false
   for (const f of g.active) {
     if (
       f.dead !== undefined ||
@@ -339,6 +340,7 @@ export function shove(g: Game, h: Hero, a: Act) {
     const d = foeOf(f.kind)
     if (dist(h, f) > 1.25 + d.r || Math.abs(wrap(toward(h, f) - h.facing)) > (shield ? 1.15 : 0.9))
       continue
+    met = true
     const dir = toward(h, f),
       small = d.size === 'human' || d.size === 'small'
     f.poise += 30 * force
@@ -354,6 +356,13 @@ export function shove(g: Game, h: Hero, a: Act) {
     f.aware = 1
     g.sound('shove', f, 7, { by: 'hero', stuff: shield ? 'wood' : 'cloth' })
   }
+  if (met) return
+  // 目の前の閉じた戸は、体で叩く。
+  const found: { box?: Box } = {},
+    z = h.z + 1
+  g.space.ray(h.layer, { x: h.x, y: h.y, z }, { ...ahead(h, h.facing, 1.1), z }, 'fly', found)
+  const door = found.box && barrier(g, found.box)
+  if (door) batter(g, door, 8 * force, 'hero')
 }
 // 弓、弩、投げる物。
 export function launch(

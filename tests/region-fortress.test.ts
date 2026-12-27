@@ -1,4 +1,6 @@
 import { expect, test } from 'vitest'
+import { turns } from '../src/core/math.ts'
+import { cosB, sinB } from '../src/render/screen.ts'
 import { beam, dazzled, lights, shining, sweep, watcher } from '../src/sim/bosses/eye.ts'
 import { doorState } from '../src/sim/doors.ts'
 import type { Game } from '../src/sim/game.ts'
@@ -6,6 +8,8 @@ import { offers } from '../src/sim/offers.ts'
 import { rate, type Foe } from '../src/sim/state.ts'
 import { around, eyeGate } from '../src/world/regions/fortress/socket.ts'
 import { floor, seat, socket } from '../src/world/regions/fortress/land.ts'
+import { Router } from '../src/world/route.ts'
+import { inBox } from '../src/world/site.ts'
 import { glasses, toEye } from '../src/world/regions/fortress/ward.ts'
 import { carry, reload, run, use, village } from './sim-arena.ts'
 import { unreached } from './world-walk.ts'
@@ -338,3 +342,66 @@ test('楔の手前で打って眼に手を止められたら、光の届かな�
   drive(g)
   expect(g.flag('stake/fortress')).toBe(1)
 })
+test('割れ目と、そこへ案内する物は、初めの向きの画面で城壁や岩に隠れない', () => {
+  const g = village(),
+    { site } = g,
+    find = (end: string) => site.posts.find((p) => p.id.endsWith(end))!,
+    cleft = site.passages.find((p) => p.id.endsWith('fortress/cliff'))!.a
+  // 画面の奥から手前へ、見上げる線をたどる。
+  const hidden = (p: { x: number; y: number }) => {
+    const z = site.ground(p.x, p.y, 0) + 1
+    for (let d = 0.8; d < 30; d += 0.3) {
+      const x = p.x + Math.sin(turns) * d,
+        y = p.y + Math.cos(turns) * d,
+        up = z + (d * sinB) / cosB
+      if (site.ground(x, y, 0) > up) return true
+      if (site.boxesAt(0, x, y).some((b) => b.z0 < up && b.z1 > up && inBox(b, x, y))) return true
+    }
+    return false
+  }
+  // 城壁のすぐ裏は隠れる。
+  expect(hidden({ x: 1183.6, y: 141 })).toBe(true)
+  for (const p of [cleft, find('fortress/shore'), find('fortress/cairn')])
+    expect(hidden(p), `${p.x}, ${p.y}`).toBe(false)
+})
+
+// 割れ目の中から、管の道の入口まで歩く。
+const pass = (how: { crouch?: boolean; run?: boolean }) => {
+  const g = village(),
+    h = g.state.hero,
+    deep = g.site.survey.caves.findIndex((c) => c.plan.id === 'fortress-below') + 1,
+    to = { layer: deep, x: 1192.4, y: 156.4, z: g.site.ground(1192.4, 156.4, deep) }
+  carry(g)
+  move(g, 1186.8, 127, deep)
+  run(g, 30)
+  const way = new Router(g.space).find(h, to, {
+    r: 0.28,
+    tall: 1.7,
+    climb: true,
+    vault: false,
+    most: 60000,
+    within: 0.6,
+  })!
+  let at = 0,
+    chased = false
+  const left = () => Math.hypot(to.x - h.x, to.y - h.y)
+  run(
+    g,
+    30 * 60,
+    () => {
+      chased ||= g.state.foes.some((f) => f.kind === 'basilisk' && f.mind === 'chase')
+      const p = way[at]!
+      if (Math.hypot(p.x - h.x, p.y - h.y) < 0.5 && at < way.length - 1) at++
+      const aim = Math.atan2(p.y - h.y, p.x - h.x)
+      return { mx: Math.cos(aim), my: Math.sin(aim), aim, ...how }
+    },
+    () => left() < 0.8,
+  )
+  return { left: left(), chased }
+}
+test('割れ目から管の道までは、しゃがめばバジリスクに気づかれずに抜けられ、走れば追われる', () => {
+  const low = pass({ crouch: true })
+  expect(low.left).toBeLessThan(1)
+  expect(low.chased).toBe(false)
+  expect(pass({ run: true }).chased).toBe(true)
+}, 60000)
