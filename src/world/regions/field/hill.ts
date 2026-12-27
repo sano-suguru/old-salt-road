@@ -49,6 +49,9 @@ export function hill(s: Site) {
     ['chairBroken', 563.4, 766.8, -0.8],
     ['candles', 563, 764, 0, { lit: true }],
     ['corpseCloth', 566.4, 762.4, 0.6],
+    // 花の丘へ向かった者が、最後に祈った所。
+    ['graveMark', 603.4, 809.2, 0.4],
+    ['offering', 604, 810, 0.2],
     // 丘の裏で野営した者の跡。
     ['kettle', 566.4, 823.6, 0],
     ['cloak', 568, 823.4, 0.4],
