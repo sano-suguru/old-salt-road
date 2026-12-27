@@ -21,6 +21,7 @@ import {
   setDoor,
   touchDoor,
   unboard,
+  isIron,
 } from './doors.ts'
 import { arise, spawn } from './foes/spawn.ts'
 import type { Game } from './game.ts'
@@ -322,7 +323,7 @@ function doorOffers(g: Game, d: Door, out: Offer[]) {
           target: d.id,
           text: `${name}を開ける`,
           p,
-          why: `向こう側から閂が掛かっている${d.hard < 200 ? '。叩けば破れそうだ' : ''}`,
+          why: `向こう側から閂が掛かっている${d.hard < 200 && !isIron(d) ? '。叩けば破れそうだ' : ''}`,
         })
     } else if (s.locked && d.lock) {
       if (d.lock === '-')

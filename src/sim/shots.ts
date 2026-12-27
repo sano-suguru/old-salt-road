@@ -123,6 +123,7 @@ function end(
     case 'arrow':
     case 'bolt': {
       g.sound('arrow', p, 7, { by: s.by, stuff })
+      if (s.by === 'hero' && box && barrier(g, box)) g.say('矢は刺さるだけで、戸は破れない')
       const r = g.random('arrow')()
       if (r < (hit ? 0.5 : stuff === 'stone' || stuff === 'metal' ? 0.35 : 0.8))
         g.state.drops.push({
