@@ -53,6 +53,8 @@ export type Thing = {
   y: number
   z: number
   turn: number
+  // 部品を読み込み終えるまで、代わりに出す物。
+  until?: string
   tilt?: number
   roll?: number
   size?: number
@@ -349,7 +351,7 @@ export class Stage {
     gl.useProgram(p.p)
     gl.enable(gl.CULL_FACE)
     for (const t of list) {
-      const m = this.atlas.want(t.part)
+      const m = this.atlas.want(t.part) ?? (t.until && this.atlas.want(t.until))
       if (!m) continue
       const v = (t.size ?? 1) / 24,
         c = Math.cos(t.turn),

@@ -5,7 +5,7 @@ import type { DoorState } from './state.ts'
 
 // 戸と窓。開き具合を少しずつ変え、隙間の分だけ向こうを見せる。
 export const boardsMost = 4
-const boardHard = 45
+export const boardHard = 45
 export const doorState = (g: Game, d: Door): DoorState =>
   g.state.doors[d.id] ?? {
     open: d.open,

@@ -1,3 +1,4 @@
+import { battered, deadArm, splinters, splitPlank } from '../forms/breakage.ts'
 import { rockOut, stairOut } from '../forms/rise.ts'
 import { cell, hit, type Form } from '../bake.ts'
 import * as fit from '../forms/fittings.ts'
@@ -92,6 +93,23 @@ const pane = (shape: Shape) =>
     solids: [solid(1, 0.06, 1, { stuff: 'metal', look: false })],
   })
 
+// 傷み具合の付いた戸。名前の末尾の数が段階で、4 は破れた後の残り。
+const worn = (
+  name: string,
+  w: number,
+  h: number,
+  n: number,
+  seed: number,
+  shape: Shape,
+  growth: Part['growth'] = indoor,
+): Parts =>
+  Object.fromEntries(
+    ([1, 2, 3, 4] as const).map((stage) => [
+      name + stage,
+      hinged(w, h, battered(shape, { w, h, n, seed }, stage), {}, growth),
+    ]),
+  )
+
 export const furniture: Parts = {
   door: hinged(1, 2, fit.door),
   doorOld: hinged(1, 2, fit.doorOld),
@@ -99,6 +117,16 @@ export const furniture: Parts = {
   doorCell: hinged(1, 2, fit.doorCell, { stuff: 'metal', look: false, open: true }),
   gate: hinged(1.2, 2.6, fit.gate, {}, outdoors),
   shutter: hinged(0.5, 1, fit.shutter),
+  ...worn('door', 1, 2, 5, 3, fit.door),
+  ...worn('doorOld', 1, 2, 5, 8, fit.doorOld),
+  ...worn('gate', 1.2, 2.6, 6, 5, fit.gate, outdoors),
+  ...worn('shutter', 0.5, 1, 3, 6, fit.shutter),
+  plank1: thing(1.33, 0.25, 0.33, splitPlank(1), one(1.2, 0.08, 0.2, { look: false })),
+  plank2: area(-0.67, 0.67, -0.17, 0.17, 0.33, splitPlank(2), {}, -0.13),
+  splintersA: flat(1.7, 1.3, 0.2, splinters(0, 3)),
+  splintersB: flat(1.7, 1.3, 0.4, splinters(5, 7)),
+  deadArm: area(-0.34, 1, -0.29, 0.25, 0.17, deadArm(0.1), {}, -0.25),
+  deadArmGrip: area(-0.34, 1, -0.29, 0.25, 0.17, deadArm(0.95), {}, -0.33),
   plank: thing(1.33, 0.17, 0.25, fit.plank, one(1.2, 0.08, 0.2, { look: false })),
   barricade: area(-1.25, 1.33, -0.75, 0.7, 1.75, home.barricade, {
     solids: [
@@ -274,7 +302,7 @@ export const furniture: Parts = {
     one(1.7, 0.4, 1.6, { look: false, open: true }),
   ),
   herbShelf: thing(1.42, 0.67, 1.75, tool.herbShelf, one(1.1, 0.36, 1.7)),
-  alembic: thing(1.17, 0.75, 1.12, tool.alembic, one(0.95, 0.5, 1, { stuff: 'metal' })),
+  alembic: thing(1.17, 0.75, 1.12, tool.alembic, one(0.95, 0.5, 1)),
   armorStand: thing(1, 0.58, 1.75, tool.armorStand, one(0.5, 0.35, 1.65, { stuff: 'metal' })),
   weaponRack: thing(
     1.5,

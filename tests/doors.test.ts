@@ -1,7 +1,9 @@
 import { expect, test } from 'vitest'
 import { stackOf } from '../src/sim/bag.ts'
-import { batter, doorState } from '../src/sim/doors.ts'
+import { batter, board, doorState, touchDoor } from '../src/sim/doors.ts'
 import type { Input } from '../src/sim/input.ts'
+import { objects } from '../src/view/objects.ts'
+import type { Thing } from '../src/render/stage.ts'
 import { arena, mid, put, run } from './sim-arena.ts'
 
 const shut = (far = 0.9) => {
@@ -51,4 +53,48 @@ test('敵が戸を叩いた時は、言葉では伝えない', () => {
   g.news.length = 0
   batter(g, d, 1000, 'foe')
   expect(says(g.news)).toEqual([])
+})
+
+const seen = (g: ReturnType<typeof shut>['g']) => {
+  const out: Thing[] = []
+  objects(g, out, () => true, 0)
+  return out.map((t) => t.part)
+}
+test('戸は、傷むほど見た目が変わり、破れた後も残りと木片が残る', () => {
+  const { g, d } = shut()
+  expect(seen(g)).toEqual(['door'])
+  for (const [left, part, bits] of [
+    [0.9, 'door1', 'splintersA'],
+    [0.6, 'door2', 'splintersA'],
+    [0.3, 'door3', 'splintersB'],
+    [0, 'door4', 'splintersB'],
+  ] as const) {
+    touchDoor(g, d).hp = d.hard * left
+    expect(seen(g)).toEqual([part, bits])
+  }
+})
+test('打ち付けた板は、叩かれた物から順に割れる', () => {
+  const { g, d } = shut()
+  board(g, d)
+  board(g, d)
+  expect(seen(g).filter((p) => p.startsWith('plank'))).toEqual(['plank', 'plank'])
+  batter(g, d, 10, 'foe')
+  expect(seen(g).filter((p) => p.startsWith('plank'))).toEqual(['plank', 'plank1'])
+  batter(g, d, 20, 'foe')
+  expect(seen(g).filter((p) => p.startsWith('plank'))).toEqual(['plank', 'plank2'])
+})
+test('板の抜けた戸からは、向こうで叩いている死者の腕だけが入る', () => {
+  const { g, d } = shut()
+  const f = put(g, 'walker', 1.5, 0),
+    arms = () => seen(g).filter((p) => p.startsWith('deadArm')).length
+  touchDoor(g, d).hp = d.hard * 0.3
+  expect(arms()).toBe(0)
+  f.cool['pound'] = g.tick + 10
+  expect(arms()).toBe(1)
+  // 板がまだ抜けていない戸からは入らない。
+  touchDoor(g, d).hp = d.hard * 0.6
+  expect(arms()).toBe(0)
+  touchDoor(g, d).hp = d.hard * 0.3
+  f.dead = g.tick
+  expect(arms()).toBe(0)
 })
