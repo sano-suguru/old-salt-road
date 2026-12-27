@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { doorState, middle, outward } from '../src/sim/doors.ts'
+import { offers } from '../src/sim/offers.ts'
 import type { Input } from '../src/sim/input.ts'
 import { rate } from '../src/sim/state.ts'
 import { hunting, put, run, village } from './sim-arena.ts'
@@ -56,6 +57,20 @@ describe('夜に家へ逃げ込む', () => {
       return {}
     })
     expect(doorState(g, door).hp).toBeLessThanOrEqual(0)
+  })
+  it('追われている間は、壁の跡を調べるより、戸の開け閉めを先に選ぶ', () => {
+    const g = village(),
+      h = g.state.hero
+    for (const s of g.site.seats) g.state.spent[s.id] = 1
+    g.state.beat.next = 1e6
+    // 四日目から、戸の脇の壁に手の跡が付く。
+    g.set('shift/village/print3')
+    Object.assign(h, { layer: 0, x: 425.6, y: 229.6, facing: -Math.PI / 2 })
+    h.z = g.space.stand(0, h.x, h.y, 12)
+    expect(offers(g).some((o) => o.text === '壁の跡を見る')).toBe(true)
+    const f = put(g, 'walker', 0, 7, hunting(g))
+    f.seen = { layer: 0, x: h.x, y: h.y, z: h.z, t: g.tick }
+    expect(offers(g)[0]!.text).toBe('戸を開ける')
   })
   it('走る死者は、鍵のない戸でも開けずに体で叩く', () => {
     const { g, door, wait } = inside(['runner'])

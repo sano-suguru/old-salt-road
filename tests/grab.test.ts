@@ -40,6 +40,14 @@ describe('振りほどく', () => {
       expect(h.hp).toBeGreaterThan(hp - 2)
       expect(nearest(g, foes)).toBeGreaterThan(3)
     })
+  it('抜けた後の1秒は、連打を続けても息が減らず、走り出せる', () => {
+    const { g, h, foes } = caught('knight', ['walker', 'walker'])
+    mash(g)
+    run(g, 0.9 * rate, (t) => ({ shove: t % 5 === 0 }))
+    expect(h.breath).toBeGreaterThan(40)
+    run(g, 1.5 * rate, { mx: 0.75, my: -0.66, run: true })
+    expect(nearest(g, foes)).toBeGreaterThan(3)
+  })
   it('掴んでいた相手は仲間へ投げられ、二人とも転ぶ', () => {
     const { g, foes } = caught('knight', ['walker', 'walker'])
     const down = () => foes.map((f) => f.form['fallen'])

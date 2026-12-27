@@ -208,7 +208,8 @@ function attack(g: Game, h: Hero, i: Input) {
     g.sound('cloth', h, 5, { by: 'hero' })
     return
   }
-  if (i.shove && h.breath > 6) {
+  // 抜けた後も続く連打では押さない。押すたびに息が減り、逃げられなくなる。
+  if (i.shove && h.breath > 6 && h.loose - g.tick < 4 * rate) {
     h.breath -= 10
     h.facing = aim
     delete h.task
