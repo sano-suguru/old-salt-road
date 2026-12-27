@@ -1063,7 +1063,7 @@ export const foes = {
     name: '徴兵官オズヴァルト',
     size: 'boss',
     r: 0.6,
-    tall: 2.6,
+    tall: 3.9,
     hp: 620,
     poise: 240,
     slow: 0.8,

@@ -3,7 +3,7 @@ import type { Site } from '../../site.ts'
 import { trenches } from './land.ts'
 
 const quarter = Math.PI / 2
-// 塹壕帯。溝の中は旗から見えない。溝の間の地面は、遺体と、遺体に紛れた死者で埋まっている。
+// 塹壕帯。溝の中は徴兵官から見えない。溝の間の地面は、遺体と、遺体に紛れた死者で埋まっている。
 export function belt(s: Site) {
   walls(s)
   works(s)

@@ -49,6 +49,7 @@ export const sounds: Record<CueName, string> = {
   pot: '壺の割れる音',
   glass: 'ガラスの割れる音',
   chain: '鎖の音',
+  tendon: '腱の切れる音',
   winch: '巻き上げ機の音',
   wheel: '水車の回る音',
   gate: '門の動く音',
@@ -206,10 +207,11 @@ const voiced: Record<string, Said> = {
   rat: { step: '小さな爪の足音', chitter: '鼠の鳴き声', chew: '小さくかじる音' },
   hand: { step: '指で床を叩く音', crawl: '指で床を叩く音', chitter: '指の骨の鳴る音' },
   oswald: {
-    step: '旗を鳴らす鎧の足音',
-    swing: '大きな旗の翻る音',
-    call: '角笛と大勢の息',
-    roar: '兜にこもる咆哮',
+    step: '重い荷の軋む足音',
+    creak: '骨と木の軋む音',
+    winch: '腱を巻き上げる音',
+    tendon: '大勢の腱が張る音',
+    roar: 'しわがれた怒鳴り声',
   },
   congregation: {
     step: '水面の盛り上がる音',

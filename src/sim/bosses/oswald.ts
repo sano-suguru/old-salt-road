@@ -9,12 +9,14 @@ import type { View } from '../foes/sense.ts'
 import { arise } from '../foes/spawn.ts'
 import type { Game } from '../game.ts'
 import { rate, type Foe } from '../state.ts'
+import { bearer, drop, led, strung } from '../tendon.ts'
 
-// 徴兵官オズヴァルト。旗を振って倒れた兵を起こす。旗を失うと、起こした兵はまとめて倒れる。
+// 徴兵官オズヴァルト。背負った巻き上げ機から戦死者へ神の腱を通し、巻き上げて起こす。
+// 腱を切られた兵は倒れ、巻き上げ機が壊れると、つながった兵がまとめて倒れる。
 const range = 24
-// 一度に率いる数。杭に旗を立てている間だけ増える。
-const most = { wave: 5, plant: 8 } as const
-// 旗が焼け落ちるまでに、燃えている必要のある時間。
+// 一度に率いる数。巻き上げ機を杭に掛けている間だけ増える。
+const most = { crank: 5, anchor: 8 } as const
+// 巻いた腱が焼け切れるまでに、燃えている必要のある時間。
 const toBurn = 5.5 * rate
 const rounds = [
   { x: 541, y: 744 },
@@ -23,16 +25,13 @@ const rounds = [
   { x: 541, y: 716 },
   { x: 549, y: 735 },
 ]
-export const bearer = (g: Game) => g.state.foes.find((f) => f.kind === 'oswald' && !f.hidden)
-const flying = (f: Foe) => f.form['flag'] !== 0
-const led = (g: Game) => g.active.filter((o) => o.form['led'] && o.dead === undefined)
 const stands = (g: Game, f: Foe) => !f.layer && !g.flag('mastDown') && dist(f, mast) < 90
 
 export function oswald(g: Game, f: Foe, d: FoeDef, v: View) {
   f.form['phase'] ??= 1
-  if (f.form['flag'] === undefined) f.form['flag'] = 1
-  if (flying(f) && (g.tick + f.seed) % 55 === 0 && v.d < 44)
-    g.sound('cloth', f, 0, { who: f.kind, far: 38 })
+  if (f.form['reel'] === undefined) f.form['reel'] = 1
+  if (strung(f) && (g.tick + f.seed) % 55 === 0 && v.d < 44)
+    g.sound('creak', f, 0, { who: f.kind, far: 38 })
   if (f.mind === 'chase') {
     fight(g, f, d, v)
     return
@@ -62,33 +61,33 @@ function fight(g: Game, f: Foe, d: FoeDef, v: View) {
     f.aware = 0.4
     return
   }
-  // 体力が半分を切ると、一度だけ杭へ旗を立てに行く。立てている間は、隙だらけになる。
-  if (flying(f) && f.hp < d.hp * 0.55 && !f.form['stood']) {
+  // 体力が半分を切ると、一度だけ巻き上げ機を杭に掛けに行く。掛けている間は、隙だらけになる。
+  if (strung(f) && f.hp < d.hp * 0.55 && !f.form['stood']) {
     if (!stands(g, f)) f.form['stood'] = 1
     else if (go(g, f, d, foot(g), { speed: d.fast, run: true, stop: 1.1 })) {
       f.form['stood'] = 1
-      plant(g, f, 11)
+      anchor(g, f, 11)
     } else if (v.d < 2.2 && tryBlow(g, f, d, v, ['slash'])) return
     return
   }
   const names =
     f.form['phase'] === 2 || v.d > 1.7 ? ['slash', 'thrust', 'stamp'] : ['stamp', 'slash']
   if (tryBlow(g, f, d, v, names)) return
-  if (flying(f) && g.tick > (f.cool['wave'] ?? 0) && v.d > 2.4 && fallen(g, f).length) {
-    wave(g, f)
+  if (strung(f) && g.tick > (f.cool['crank'] ?? 0) && v.d > 2.4 && fallen(g, f).length) {
+    crank(g, f)
     return
   }
-  const fast = !flying(f) || v.d > 9
+  const fast = !strung(f) || v.d > 9
   go(g, f, d, t, { speed: fast ? d.fast : d.walk * 1.35, run: fast, stop: 1.5 })
 }
 function patrol(g: Game, f: Foe, d: FoeDef) {
   const n = (f.form['round'] ??= 0)
-  // ひと回りするごとに、杭へ旗を立てて休む。その間は、起こされた兵も動かない。
+  // ひと回りするごとに、巻き上げ機を杭に掛けて休む。その間は、つながった兵も動かない。
   const rest = n % (rounds.length + 1) === rounds.length
-  if (rest && flying(f) && stands(g, f)) {
+  if (rest && strung(f) && stands(g, f)) {
     if (!go(g, f, d, foot(g), { speed: d.walk, stop: 1.1 })) return
     f.form['round'] = n + 1
-    plant(g, f, 38)
+    anchor(g, f, 38)
     return
   }
   const to = dist(f, mast) < 90 ? rounds[n % rounds.length]! : f.home
@@ -110,16 +109,16 @@ function patrol(g: Game, f: Foe, d: FoeDef) {
   }
 }
 const foot = (g: Game) => ({ layer: 0, ...post, z: g.space.ground(0, post.x, post.y) })
-function wave(g: Game, f: Foe) {
+function crank(g: Game, f: Foe) {
   halt(f)
-  f.act = { name: 'wave', t: 0, beat: [40, 14, 26], struck: [] }
-  f.cool['wave'] = g.tick + (f.hp < foeOf(f.kind).hp * 0.55 ? 9 : 13) * rate
-  g.sound('call', f, 46, { who: f.kind, by: f.id })
+  f.act = { name: 'crank', t: 0, beat: [40, 14, 26], struck: [] }
+  f.cool['crank'] = g.tick + (f.hp < foeOf(f.kind).hp * 0.55 ? 9 : 13) * rate
+  g.sound('winch', f, 46, { who: f.kind, by: f.id })
 }
-function plant(g: Game, f: Foe, seconds: number) {
+function anchor(g: Game, f: Foe, seconds: number) {
   halt(f)
   f.facing = toward(f, mast)
-  f.act = { name: 'plant', t: 0, beat: [30, Math.round(seconds * rate), 24], struck: [] }
+  f.act = { name: 'anchor', t: 0, beat: [30, Math.round(seconds * rate), 24], struck: [] }
   f.form['calm'] = f.mind === 'chase' ? 0 : 1
   g.sound('creak', f, f.mind === 'chase' ? 30 : 8, { stuff: 'wood', by: f.id })
 }
@@ -150,31 +149,31 @@ function raise(g: Game, f: Foe, n: number, limit: number) {
     o.mind = 'chase'
   }
 }
-deeds['wave'] = (g, f) => {
-  if (!flying(f)) return
-  g.sound('swing', f, 30, { who: f.kind, by: f.id })
+deeds['crank'] = (g, f) => {
+  if (!strung(f)) return
+  g.sound('tendon', f, 30, { who: f.kind, by: f.id })
   if (dist(f, g.state.hero) < 20) g.news.push({ kind: 'shake', force: 0.35, long: 16 })
-  raise(g, f, 3, most.wave)
+  raise(g, f, 3, most.crank)
 }
-deeds['plant'] = (g, f) => {
+deeds['anchor'] = (g, f) => {
   g.sound('pound', f, 20, { stuff: 'wood', by: f.id })
-  // 切り込みの入った杭は、旗の重みで折れる。
+  // 切り込みの入った杭は、巻き上げ機の重みで折れる。
   if (g.flag('mastNotch')) topple(g)
 }
-during['plant'] = (g, f) => {
+during['anchor'] = (g, f) => {
   // 杭が折れた時は、同じ tick のうちに動作が消えている。
   const a = f.act
   if (!a) return
   if (f.form['calm']) {
-    // 休んでいる間に気づくと、旗を抜いて向き直る。
+    // 休んでいる間に気づくと、巻き上げ機を杭から外して向き直る。
     if (f.aware >= 1) a.t = a.beat[0] + a.beat[1]
     for (const o of led(g)) if (o.aware < 1) o.vx = o.vy = 0
   } else if (a.t % 60 === 1) {
-    g.sound('call', f, 40, { who: f.kind, by: f.id })
-    raise(g, f, 2, most.plant)
+    g.sound('winch', f, 40, { who: f.kind, by: f.id })
+    raise(g, f, 2, most.anchor)
   }
 }
-// 杭が折れる。旗が立っていれば、旗ごと倒れる。
+// 杭が折れる。巻き上げ機が掛かっていれば、一緒に倒れて壊れる。
 export function topple(g: Game) {
   if (g.flag('mastDown')) return
   g.set('mastDown', 1)
@@ -182,45 +181,37 @@ export function topple(g: Game) {
     f = bearer(g)
   g.sound('collapse', at, 34, { by: '', stuff: 'wood' })
   g.news.push({ kind: 'shake', force: 0.8, long: 24 })
-  if (f?.dead !== undefined || f?.act?.name !== 'plant') return
+  if (f?.dead !== undefined || f?.act?.name !== 'anchor') return
   if (!f) return
   f.hp -= 90
   f.stagger = 150
-  furl(g, f, '杭が折れ、旗が泥に沈んだ。立っていた兵が、いっせいに倒れた')
+  unwind(g, f, '杭が折れ、巻き上げ機が砕けた。つながった兵が、いっせいに倒れた')
 }
-// 旗を失う。以後は兵を起こせず、竿だけで襲ってくる。
-export function furl(g: Game, f: Foe, say: string) {
-  if (!flying(f)) return
-  f.form['flag'] = 0
+// 巻き上げ機を失う。以後は兵を起こせず、梃子の棒だけで襲ってくる。
+export function unwind(g: Game, f: Foe, say: string) {
+  if (!strung(f)) return
+  f.form['reel'] = 0
   f.form['phase'] = 2
   f.form['stood'] = 1
   delete f.act
-  g.set('flagLost', 1)
+  g.set('reelLost', 1)
   release(g)
   g.sound('roar', f, 44, { who: f.kind, by: f.id })
   g.say(say)
 }
-// 旗に起こされた兵を、元の遺体へ戻す。
-export function release(g: Game) {
+function release(g: Game) {
   for (const o of g.state.foes) {
     if (!o.form['led'] || o.dead !== undefined) continue
-    delete o.form['led']
-    delete o.act
-    delete o.path
-    o.dead = g.tick
-    o.fell = o.facing
-    o.hp = 0
-    o.mind = 'idle'
+    drop(g, o)
+    // 巻き上げ機がなければ、二度と起きない。
     o.risen = 3
-    if (g.state.hero.held?.by === o.id) delete g.state.hero.held
-    g.sound('fall', o, 0, { by: '', stuff: 'flesh', who: o.kind, far: 26 })
   }
 }
-// 旗は体より先に燃える。よろめいていない限り、しばらくすると振って火を消す。
+// 腱は体より先に燃える。よろめいていない限り、しばらくすると胴を回して火を消す。
 export function smoulder(g: Game, f: Foe) {
   if (f.dead !== undefined) {
-    if (f.form['flag'] !== 0) {
-      f.form['flag'] = 0
+    if (f.form['reel'] !== 0) {
+      f.form['reel'] = 0
       release(g)
     }
     return
@@ -229,18 +220,18 @@ export function smoulder(g: Game, f: Foe) {
     f.form['lit'] = 0
     return
   }
-  if (!flying(f)) return
+  if (!strung(f)) return
   const lit = (f.form['lit'] = (f.form['lit'] ?? 0) + 1)
   f.form['burn'] = Math.min(1, (f.form['burn'] ?? 0) + 1 / toBurn)
   if (g.tick % 12 === 0) mark(g, 'ember', f, 0.12)
   if (f.form['burn'] >= 1) {
     f.stagger = 110
-    furl(g, f, '旗が燃え尽きた。立っていた兵が、いっせいに倒れた')
+    unwind(g, f, '巻いた腱が焼け切れた。つながった兵が、いっせいに倒れた')
     return
   }
   if (lit > 3.2 * rate && f.stagger <= 0 && !f.act) {
-    f.act = { name: 'wave', t: 0, beat: [16, 10, 20], struck: [] }
+    f.act = { name: 'crank', t: 0, beat: [16, 10, 20], struck: [] }
     f.burning = 0
-    g.sound('swing', f, 20, { who: f.kind, by: f.id })
+    g.sound('winch', f, 20, { who: f.kind, by: f.id })
   }
 }

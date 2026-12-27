@@ -228,7 +228,7 @@ function toField(s: Site) {
   s.seat('drummer', 'walker', { ...v.at(-2, 4.2), turn: v.turn - q }, { mood: 'corpse' })
   s.store('drummer', '太鼓を抱えた兵', v.at(2, 4.4), { fixed: ['salve', 'arrow*3'], reach: 2 })
   s.post('drummer', 'sign', '塞がれた耳', v.at(2, 3.6), {
-    text: '兵の耳には、蝋が詰めてある。それでも指は、丘の旗が鳴るたびに、膝を叩いている。',
+    text: '兵の耳には、蝋が詰めてある。それでも指は、丘の巻き上げ機が鳴るたびに、膝を叩いている。',
     reach: 2,
   })
 }
@@ -408,7 +408,7 @@ function toFlower(s: Site) {
   v.put('corpseCloth', -3, 4.6, 0.4)
   s.store('deserter', '脱走兵の荷', v.at(0, 6), { fixed: ['bolt*8', 'crossbow'], reach: 2.4 })
   s.post('deserter', 'sign', '天幕の布', v.at(-3, 4), {
-    text: '「花の見える所まで来た。もう旗は見えない」と、布の内側に書いてある。',
+    text: '「花の見える所まで来た。もう丘の軋みは聞こえない」と、布の内側に書いてある。',
     reach: 2,
   })
   v = verge(s, 'field-flower', 0.76)

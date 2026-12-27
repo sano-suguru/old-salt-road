@@ -2,7 +2,7 @@ import { ground, type Op } from '../../land.ts'
 
 // 古戦場の地形。野営地、二重の塹壕、白い岩の丘が、北から南へ並ぶ。
 export const stake = { x: 585.5, y: 800 }
-// 旗を立てて休ませる杭。丘へ上る道の途中にある。
+// 巻き上げ機を掛けて休ませる杭。丘へ上る道の途中にある。
 export const mast = { x: 561, y: 765 }
 // 徴兵官オズヴァルトが杭の前で立つ所。
 export const post = { x: 560, y: 766.6 }

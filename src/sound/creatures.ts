@@ -450,27 +450,31 @@ export const creatures: Record<string, Creature> = {
   // ボス
   oswald: {
     calm: [
-      use('mutant', 0.6, { rate: 0.78, peak: helm }),
-      use('hide', 0.35, { at: 0.2, rate: 0.6 }),
+      use('wheeze', 0.55, { rate: 1.15 }),
+      use('bigCreak', 0.3, { at: 0.3, rate: 0.7, length: 1.2 }),
     ],
     fierce: [
-      use('roar', 0.75, { rate: 0.95, peak: helm }),
-      use('hornLow', 0.4, { at: 0.05, rate: 1.1, length: 1.6 }),
-      use('hide', 0.4, { rate: 0.7 }),
+      use('yell', 0.6, { rate: 0.72 }),
+      use('roar', 0.5, { at: 0.05, rate: 1.1 }),
+      use('bigCreak', 0.35, { at: 0.2, rate: 0.8 }),
     ],
     says: {
-      // 旗が一振りされ、遅れて大勢が息を吹き返す。
-      swing: [
-        use('hide', 0.95, { rate: 0.5 }),
-        use('hide', 0.6, { at: 0.35, rate: 0.6 }),
-        use('timber', 0.3, { rate: 1.2, length: 0.5 }),
+      creak: [use('bigCreak', 0.5, { rate: 0.75 }), use('leather', 0.3, { at: 0.3, rate: 0.6 })],
+      // 棒を押すたびに胴が一段ずつ回り、腱が張る。
+      winch: [0, 0.42, 0.84].flatMap((at) => [
+        use('bigCreak', 0.6, { at, rate: 0.8 + at * 0.2, length: 0.4 }),
+        use('bone', 0.4, { at: at + 0.3, rate: 0.6 }),
+      ]),
+      // 張った腱が鳴り、遅れて大勢が息を吹き返す。
+      tendon: [
+        use('bow', 0.8, { rate: 0.45 }),
+        use('leather', 0.5, { at: 0.05, rate: 0.5 }),
+        use('horde', 0.55, { at: 0.5, rate: 0.95 }),
       ],
-      call: [use('warhorn', 0.75, { rate: 0.94 }), use('horde', 0.5, { at: 0.9, rate: 0.95 })],
     },
     step: (g) => [
       ...vary(g, { rate: 0.7 }),
-      use('plate', 0.4, { rate: 0.75 }),
-      use('hide', 0.25, { at: 0.1, rate: 0.7 }),
+      use('bigCreak', 0.24, { at: 0.08, rate: 1, length: 0.4 }),
       use('timber', 0.2, { at: 0.2, rate: 1.2, length: 0.3 }),
     ],
   },

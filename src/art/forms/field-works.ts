@@ -375,8 +375,8 @@ export const watchPost: Part = (() => {
   } satisfies Part
 })()
 
-// 旗を立てる太い杭。旗は別の部品を z=5.6 の環に掛ける。
-export const bannerMast: Part = {
+// 巻き上げ機を掛ける太い杭。
+export const winchPost: Part = {
   lo: [-1.3, -1.2, -0.6],
   hi: [1.35, 1.2, 6.9],
   form: wrap(
@@ -449,7 +449,7 @@ export const bannerMast: Part = {
   growth: { moss: 0.2, seed: 9 },
   solids: [{ x: 0.02, y: 0.05, w: 0.7, d: 0.6, z0: -0.6, z1: 3.5, stuff: 'wood', look: false }],
 }
-export const bannerMastFallen: Part = {
+export const winchPostFallen: Part = {
   lo: [-1.2, -1.3, -0.6],
   hi: [5.9, 1.4, 2.4],
   form: wrap(
@@ -479,7 +479,7 @@ export const bannerMastFallen: Part = {
           Math.hypot(x, y * 1.1) * 0.7 + z * 0.75 - 0.52 + (cloud(x * 3, y * 3, z * 3) - 0.5) * 0.3,
           stuff.earth,
         )
-        // 地面に敷かれた旗の残り
+        // 地面に落ちた布の残り
         const u = x - 4.5,
           v = y - 0.95,
           fold = 0.07 * Math.sin(u * 7 + v * 2) + 0.1 * cloud(x * 2, y * 2, 3)

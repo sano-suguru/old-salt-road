@@ -8,9 +8,9 @@ export function hill(s: Site) {
   spike(s, 'field', stake.x, stake.y, { turn: 0.5, up: -0.2 })
   mallet(s, 'field', 582, 803)
   s.post('hill', 'stake', '赤旗の丘の楔', s.at(583.2, 802.2), { reach: 2.6, data: { id: 'field' } })
-  s.during('!mastDown', () => s.put('bannerMast', mast.x, mast.y, { turn: 0.2 }))
-  s.during('mastDown', () => s.put('bannerMastFallen', mast.x, mast.y, { turn: 2.5 }))
-  s.post('mast', 'act', '旗を立てる杭', s.at(mast.x - 0.6, mast.y + 0.9), {
+  s.during('!mastDown', () => s.put('winchPost', mast.x, mast.y, { turn: 0.2 }))
+  s.during('mastDown', () => s.put('winchPostFallen', mast.x, mast.y, { turn: 2.5 }))
+  s.post('mast', 'act', '巻き上げ機を掛ける杭', s.at(mast.x - 0.6, mast.y + 0.9), {
     reach: 2.2,
     when: '!mastDown',
     data: {
@@ -71,7 +71,7 @@ export function hill(s: Site) {
     reach: 2.2,
   })
   s.post('gate', 'sign', '納骨所の口の札', s.at(539.4, 770.2), {
-    text: '「旗の下を行くな。ここから下り、東へ抜ければ、丘を貫いた楔の真下に出る。梯子を上がれば頂の裏だ」',
+    text: '「巻き上げ機の前を行くな。ここから下り、東へ抜ければ、丘を貫いた楔の真下に出る。梯子を上がれば頂の裏だ」',
     reach: 1.9,
   })
   s.put('signpost', 539.4, 770.2, { turn: -quarter })
@@ -98,5 +98,5 @@ export function hill(s: Site) {
     clump: 0.5,
   })
   s.zone('hill', stake.x, stake.y, 26, { name: '白い岩の丘', wide: true })
-  s.zone('mast', mast.x, mast.y, 9, { name: '旗の杭' })
+  s.zone('mast', mast.x, mast.y, 9, { name: '丘の途中の杭' })
 }

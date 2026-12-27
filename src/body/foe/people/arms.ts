@@ -1,7 +1,6 @@
 import { once } from '../../core/carvings.ts'
 import {
   ball,
-  join,
   limb,
   mottle,
   sculpt,
@@ -10,7 +9,7 @@ import {
   type Ink,
   type Layer,
 } from '../../core/sculpt.ts'
-import { bone, dull, grain, pit, rust, tint, warm } from '../../dead/rot.ts'
+import { bone, dull, grain, rust, tint } from '../../dead/rot.ts'
 
 // 死んだ兵士と騎士の武器。握る所が原点で、先は +x、盾は表が +x を向く。
 const rod = (from: number, to: number, a: number, b = a) => limb(from, 0, 0, to, 0, 0, a, b)
@@ -85,50 +84,6 @@ export const pavise = (black = false) =>
       { field: limb(-0.005, -0.09, 0, -0.005, 0.09, 0, 0.0175), ink: dull(0x2b211c) },
     ]
     return sculpt(grain, [-0.05, -0.29, -0.62], [0.12, 0.29, 0.45], layers)
-  })
-// 旗竿。人の丈を超える長さで、先に折れた槍の穂、その下に旗を吊る横木がある。
-export const crossbar = 1.46
-const shaftInk =
-  (charred: boolean): Ink =>
-  (x, y, z, d) =>
-    charred && x > 0.9
-      ? mottle(x, y, z, 20, 3) > 0.72
-        ? warm
-        : tint(0x17130f, 1, 0)
-      : wood(x, y, z, d)
-export const staff = (charred = false) =>
-  once(`foe/arms/staff${charred}`, () => {
-    return sculpt(
-      grain,
-      [-1.02, -0.5, -0.09],
-      [1.94, 0.5, 0.09],
-      [
-        { field: rod(-0.98, 1.62, 0.03, 0.026), ink: shaftInk(charred) },
-        { field: rod(-1.0, -0.84, 0.04, 0.03), ink: rust(4) },
-        { field: limb(crossbar, -0.43, 0, crossbar, 0.45, 0, 0.0235), ink: shaftInk(charred) },
-        { field: ball(crossbar, 0, 0, 0.05), ink: dull(0x2e2420) },
-        { field: rod(1.56, 1.66, 0.036, 0.03), ink: rust(6) },
-        {
-          field: (x, y, z) =>
-            Math.max(
-              1.62 - x,
-              x - 1.9 + Math.abs(y - 0.02) * 0.6,
-              Math.abs(y) - 0.062 + Math.max(0, x - 1.74) * 0.3,
-              Math.abs(z) - 0.017,
-            ),
-          ink: (x, y, z, d) => (Math.abs(y) > 0.036 ? tint(0x9a9a9c, 1, 7) : rust(7)(x, y, z, d)),
-        },
-        // 竿を握り続けて癒着した肉と、巻き付いた布。
-        {
-          field: join(
-            0.02,
-            ball(0.02, 0, 0, 0.13, 0.044, 0.044),
-            ball(-0.14, 0.01, 0, 0.06, 0.038, 0.04),
-          ),
-          ink: (x, y, z) => (mottle(x, y, z, 20, 5) > 0.55 ? dull(0x5a1a1c, 3) : pit),
-        },
-      ],
-    )
   })
 // 坑夫の足枷から外れて残った鎖。短い節を並べて、手首から垂らす。
 export const chainLinks = () =>

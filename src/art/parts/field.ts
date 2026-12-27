@@ -1,8 +1,8 @@
 import { cartOverturned, fieldKitchen, gunPit, mantlet } from '../forms/field-gear.ts'
 import { tentA, tentB, tentC, tentCommander, tentD } from '../forms/field-tents.ts'
 import {
-  bannerMast,
-  bannerMastFallen,
+  winchPost,
+  winchPostFallen,
   dugout,
   palisadeStakes,
   trenchLadder,
@@ -23,8 +23,8 @@ export const field: Parts = {
   trenchLadder,
   palisadeStakes,
   watchPost,
-  bannerMast,
-  bannerMastFallen,
+  winchPost,
+  winchPostFallen,
   fieldKitchen,
   gunPit,
   tollHouse,

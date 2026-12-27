@@ -5,6 +5,7 @@ import { drop, wornBy } from './bag.ts'
 import { grip, mark } from './body.ts'
 import { foeOf, isAnimal, isDead, type Harm } from './data/foes.ts'
 import { itemOf, type Move, type Weapon } from './data/items.ts'
+import { sever } from './tendon.ts'
 import { barrier, batter } from './doors.ts'
 import { ahead, type Game } from './game.ts'
 import { broken } from './hurt.ts'
@@ -118,6 +119,7 @@ export function follow(g: Game, h: Hero, a: Act) {
       return off > Math.min(lo, hi) - wide && off < Math.max(lo, hi) + wide
     })
   foes.sort((p, q) => p.d - q.d)
+  if (m.how === 'slash') sever(g, h, m.reach, aim, Math.min(lo, hi), Math.max(lo, hi))
   for (const { f } of foes) {
     if (a.struck.filter((s) => s[0] !== '#').length >= through) break
     const eye = { x: h.x, y: h.y, z: h.z + 1.1 },

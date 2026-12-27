@@ -10,6 +10,7 @@ import { Scuffs } from '../render/scuffs.ts'
 import { type Shot, type Stage, type Thing } from '../render/stage.ts'
 import { lasts, where } from '../sim/shade.ts'
 import { beam, rays } from '../sim/bosses/eye.ts'
+import { nape, tied } from '../sim/tendon.ts'
 import { doorsNear, middle, opened, outward } from '../sim/doors.ts'
 import { foeOf } from '../sim/data/foes.ts'
 import type { Game } from '../sim/game.ts'
@@ -412,7 +413,9 @@ export class Scene {
         continue
       }
       if (f.form['hidden'] && !(f.form['hidden'] < 1) && !burrowing(f)) continue
-      this.person(foeSubject(g, f, p, k, beat, fade), seconds)
+      const s = foeSubject(g, f, p, k, beat, fade)
+      if (f.kind === 'oswald') s.ties = tied(g, f).map((m) => nape(this.place(m.id, m, k), m.rise))
+      this.person(s, seconds)
       // 主人公に見えていて、間合いに入っている敵。物に隠れた時に、主人公と一緒に透かす。
       if (
         f.dead === undefined &&

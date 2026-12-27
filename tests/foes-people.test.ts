@@ -12,7 +12,7 @@ const acts: Record<string, readonly string[]> = {
   ghoul: ['claw', 'bite', 'leap', 'call'],
   drowned: ['grab', 'drag', 'maul'],
   hand: ['seize'],
-  oswald: ['wave', 'slash', 'thrust', 'stamp', 'plant'],
+  oswald: ['crank', 'slash', 'thrust', 'stamp', 'anchor'],
   wolfram: ['slash', 'heavy', 'thrust', 'bash', 'point', 'kneel'],
   golm: ['slam', 'sweep', 'grope', 'hark', 'charge', 'hurl'],
 }
@@ -22,7 +22,7 @@ const forms: Record<string, readonly Record<string, number>[]> = {
   headless: [{ thrown: 1 }],
   drowned: [{ deep: 0.8 }],
   hand: [{ held: 1 }],
-  oswald: [{ burn: 0.5 }, { flag: 0, phase: 2 }],
+  oswald: [{ burn: 0.5 }, { reel: 0, phase: 2 }],
   wolfram: [{ drain: 1 }, { phase: 2, drain: 0.5 }],
   golm: [{ pinned: 1 }],
 }

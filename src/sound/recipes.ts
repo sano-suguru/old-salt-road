@@ -346,6 +346,7 @@ const things: Record<CueName, Stuff | ((cue: Cue) => Stuff)> = {
   pot: [use('pottery', 0.65)],
   glass: [use('glass', 0.7), use('pane', 0.3, { at: 0.02, length: 0.8 })],
   chain: [use('chain', 0.62)],
+  tendon: [use('bow', 0.7, { rate: 0.6 }), use('gore', 0.4, { at: 0.03, length: 0.4 })],
   winch: [
     use('ratchet', 0.6, { rate: 0.8 }),
     use('chain', 0.25, { at: 0.2 }),
@@ -549,6 +550,7 @@ const foul: Partial<Record<CueName, number>> = {
   cloth: 0.3,
   unsheathe: 0.9,
   chain: 0.45,
+  tendon: 0.8,
   door: 0.5,
   die: 0.2,
   hurt: 0.3,

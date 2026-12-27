@@ -76,6 +76,8 @@ export type Subject = {
   lost?: readonly string[]
   // 種類ごとの細かな状態（膨れ具合、隠れた深さなど）。
   form?: Readonly<Record<string, number>>
+  // 体から張った腱の先（世界の位置）。
+  ties?: readonly { x: number; y: number; z: number }[]
   // 透け具合。1で全身が見える。
   fade?: number
 }

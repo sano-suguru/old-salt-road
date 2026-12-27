@@ -1,10 +1,9 @@
-import { clamp } from '../../../core/math.ts'
 import { add, blend, norm, type Vec } from '../../core/rig.ts'
 import { base, shiver, tread, twitch, type Drive } from '../../dead/gait.ts'
 import { type Posed } from '../../dead/risen.ts'
 import type { Act, Subject } from '../../subject.ts'
 import { phases, strike } from './move.ts'
-// 右手で竿を持ち、左手はその下を支える。
+// 右手で棒を持ち、左手はその下を支える。
 const both = (right: Vec, aim: Vec, gap = -0.34): Posed['hands'] => {
   const a = norm(aim)
   return [add(right, [a[0] * gap, a[1] * gap, a[2] * gap]), right]
@@ -14,25 +13,29 @@ export function march(d: Drive, s: Subject): Posed {
   const { phase, go, t, seed, hunt } = d
   const u = Math.sin(phase),
     w = Math.cos(phase)
-  const rage = (s.form?.['phase'] ?? 1) > 1 || s.form?.['flag'] === 0
-  tread(p, d, { duty: 0.64, lift: 0.08, wide: 0.13 })
+  const loose = s.form?.['reel'] === 0
+  // 背の荷に押され、前へのめって小刻みに進む。荷は一歩ごとに左右へ振れる。
+  tread(p, d, { duty: 0.66, lift: 0.07, wide: 0.12 })
   const land = Math.abs(w) ** 3 * go
-  const breath = Math.sin(t * 1.1 + seed)
-  p.hips = [-0.01, 0.03 * u * go, d.hip - 0.05 - 0.035 * land - (rage ? 0.05 : 0)]
-  p.hipTurn = [0.04, -0.04 * u * go, 0.1 * w * go]
-  p.spine = [0.06 + 0.02 * breath + 0.05 * land + (rage ? 0.22 : 0), 0.05 * u * go, -0.1 * w * go]
-  p.neck = [-0.06 - (rage ? 0.2 : 0), 0.1 + 0.3 * twitch(t, seed, 5, 3), d.turn]
-  // 竿は歩く間だけ地面を離れ、二歩に一度、地を突く。
-  const prod = go * (0.1 + 0.05 * u)
-  const upright: Vec = [0.07 + 0.05 * w * go, 0.05 + 0.02 * breath, 1]
-  const low: Vec = [1, -0.12, 0.42]
-  const k = rage ? hunt : hunt * 0.35
-  p.aim = norm(blend(upright, low, k))
-  const right = blend([0.24 + 0.03 * w * go, 0.42, 1.0 + prod], [0.12, 0.36, 1.08], k)
-  p.hands = [
-    blend([0.1 - 0.12 * w * go, -0.34, 0.76], both(right, p.aim, 0.36)[0], Math.min(1, k * 2)),
-    right,
+  const breath = Math.sin(t * 1.3 + seed)
+  p.hips = [-0.07, 0.05 * u * go, d.hip - 0.1 - 0.05 * land]
+  p.hipTurn = [0.08, -0.07 * u * go, 0.09 * w * go]
+  p.spine = [
+    0.3 + 0.02 * breath + 0.07 * land + (loose ? 0.12 : 0),
+    0.1 * u * go + 0.05,
+    -0.1 * w * go,
   ]
+  p.neck = [-0.46 - (loose ? 0.12 : 0), 0.1 + 0.3 * twitch(t, seed, 5, 3), d.turn]
+  // 棒は杖に突く。二歩に一度、地を離れる。
+  const prod = go * (0.06 + 0.05 * u)
+  const upright: Vec = [0.12 + 0.08 * w * go, 0.05 + 0.02 * breath, 1]
+  const low: Vec = [1, -0.12, 0.42]
+  const k = loose ? hunt : hunt * 0.35
+  p.aim = norm(blend(upright, low, k))
+  const right = blend([0.4 + 0.05 * w * go, 0.36, 0.98 + prod], [0.26, 0.36, 1.02], k)
+  // 左手は、歩く間も名簿の行をなぞる。
+  const read: Vec = [0.34, -0.12 + 0.02 * Math.sin(t * 2.3), 0.92 - 0.06 * ((t * 0.35) % 1)]
+  p.hands = [blend(read, both(right, p.aim, 0.36)[0], Math.min(1, k * 2)), right]
   p.elbows = [
     [-0.7, -1, -0.2],
     [-0.8, 1, -0.3],
@@ -45,38 +48,45 @@ const wideFeet: Posed['feet'] = [
   [-0.22, 0.19, 0.065],
 ]
 export const acts: Record<string, (calm: Posed, d: Drive, act: Act) => Posed> = {
-  // 旗を地に這わせてから頭上へ跳ね上げ、左右へ大きく振る。
-  wave: (calm, d, act) => {
-    const [, h, r] = phases(act)
-    const swing = Math.sin(clamp(h + r * 0.3) * Math.PI * 2.5) * (1 - r)
-    const up: Vec = [0.1, 0.75 * swing, 1]
+  // 棒を背の胴へ挿し、体を反らせて溜め、全身で押し下げて腱を巻く。
+  crank: (calm, d, act) => {
+    const [w, h] = phases(act)
+    const pump = Math.abs(Math.sin(h * Math.PI * 1.5))
+    const s = 0.014 * shiver(d.t, 4) * w
     return strike(
       calm,
       act,
       {
         coil: {
-          hips: [-0.1, 0, d.hip - 0.24],
-          hipTurn: [0.2, 0, 0.4],
-          spine: [0.42, 0.12, 0.5],
-          neck: [-0.1, 0, -0.4],
+          hips: [-0.04, -0.05, d.hip - 0.03],
+          hipTurn: [-0.05, 0, 0.3],
+          spine: [-0.2, -0.12, 0.35],
+          neck: [-0.25, 0.1, -0.4],
           feet: wideFeet,
-          hands: both([0.22, 0.42, 0.72], [-0.35, 1, 0.12]),
-          aim: [-0.35, 1, 0.12],
+          hands: [
+            [0.12 + s, 0.16, 1.86],
+            [0.02 + s, 0.36, 1.72],
+          ],
+          aim: [-0.75, 0.05, -0.35],
         },
         hit: {
-          hips: [0.04, 0.05 * swing, d.hip - 0.03],
-          spine: [-0.22, 0.16 * swing, 0.3 * swing],
-          neck: [-0.35, 0, 0],
+          hips: [-0.02, 0.05, d.hip - 0.2 - 0.12 * pump],
+          hipTurn: [0.2, 0.1, 0.2],
+          spine: [0.34 + 0.24 * pump, 0.12, 0.25],
+          neck: [-0.5, 0, -0.2],
           feet: wideFeet,
-          hands: both([0.22, 0.12 + 0.22 * swing, 1.72], up, -0.3),
-          aim: up,
+          hands: [
+            [0.44, 0.1, 1.25 - 0.36 * pump],
+            [0.32, 0.4, 1.12 - 0.36 * pump],
+          ],
+          aim: [-0.9, 0.05, 0.35 + 0.4 * pump],
         },
         stuck: 0.2,
       },
       d.t,
     )
   },
-  // 竿を右後ろまで引き、腰の高さで左へ薙ぐ。
+  // 棒を右後ろまで引き、腰の高さで左へ薙ぐ。
   slash: (calm, d, act) =>
     strike(
       calm,
@@ -187,8 +197,8 @@ export const acts: Record<string, (calm: Posed, d: Drive, act: Act) => Posed> = 
       d.t,
     )
   },
-  // 両手で旗を高く持ち上げ、全身の重みで地へ突き立てる。
-  plant: (calm, d, act) => {
+  // 棒を杭の輪へ通し、背の荷を預けて膝を突く。
+  anchor: (calm, d, act) => {
     const s = 0.012 * shiver(d.t, 3)
     return strike(
       calm,
