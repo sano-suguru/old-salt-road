@@ -250,7 +250,7 @@ export class Passage {
   private bodies = new Volumes()
   private air = new Air()
   private sight = new Sight()
-  private carver: Carver
+  private carver: Pick<Carver, 'ready'>
   private chosen: ClassId = 'knight'
   private since = 0
   // 顔を上げている度合いと、灯りの向き。
@@ -261,7 +261,7 @@ export class Passage {
   private eye = spots.knight
   // 全員の断面が揃ったか。揃うまで舟を見せない。
   ready = false
-  constructor(carver: Carver) {
+  constructor(carver: Pick<Carver, 'ready'>) {
     this.carver = carver
   }
   // 武器を押し出した時刻。
