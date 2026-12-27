@@ -360,7 +360,7 @@ export function towers(s: Site, t: ReturnType<typeof walls>) {
     'gate/west',
     'armored',
     { ...inside(roomOf(t.west, '番所'), 0, 0.4), turn: 1 },
-    { routine: 'stand' },
+    { routine: 'stand', when: '!heartOpen' },
   )
   s.seat(
     'gate/east',
