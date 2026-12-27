@@ -294,7 +294,10 @@ export class Scene {
       state.ending === 'stop'
         ? -0.5
         : Math.min(1, heartbeat(seconds) * (0.45 + 0.55 * o.flash) + thump)
-    const room = this.chamber(g, { ...eye, z: eye.z + 0.2 }),
+    // 家の中から外を覗いている間も、いる部屋を見せ続ける。
+    const seen = { ...eye, z: eye.z + 0.2 },
+      from = hero.task?.act === 'peeking' && !site.room(seen) ? { ...h, z: h.z + 0.2 } : seen,
+      room = this.chamber(g, { ...from, layer: h.layer }),
       cut = room && cutaway(room, this.eye.angle, eye.z),
       indoors = !!room,
       under = eye.layer > 0

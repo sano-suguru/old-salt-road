@@ -4,6 +4,7 @@ import { roads, size } from '../chart.ts'
 import { curved } from '../land.ts'
 import { roadside, vacant } from '../lay/outside.ts'
 import type { Pos, Seat, Site } from '../site.ts'
+import { hushed } from './flower/land.ts'
 
 // 道を外れた野原にも、近づいて確かめたくなる跡を散らす。暮らしの跡には、同じ仕事を続ける死者がいる。
 const step = 31
@@ -430,6 +431,7 @@ function plotAt(s: Site, key: string, x: number, y: number, turn: number, k: num
       const nth = count++
       // カラスのいる場面と、荷の残る場面を、どれも同じ割合にはしない。
       if (kind === 'crow' && odds(20 + nth) < 0.45) return
+      if (kind !== 'crow' && hushed(p)) return
       const rule = first(p) ? { when: 'been/village', ...o } : o
       if (fits(p)) s.seat(`${key}/${nth}`, kind, { ...s.at(p.x, p.y), turn: turn + t }, rule)
     },

@@ -23,8 +23,12 @@ const ways: Record<string, 'stairOut' | 'rockOut' | 'ladder'> = {
   'flower/cleft': 'rockOut',
   'flower/gap': 'rockOut',
 }
-// 見える側に通路が続いていて、そこへ置くと塞ぐ所。
-const corridor = new Set(['city/crypt'])
+// 通路が続いていて、そこへ置くと塞ぐ側。
+const corridor: Record<string, readonly number[]> = {
+  'city/crypt': [-Math.PI / 2, Math.PI],
+  'flower/cleft': [-Math.PI / 2],
+  'flower/gap': [-Math.PI / 2, Math.PI],
+}
 export function exits(s: Site) {
   for (const p of s.passages) {
     const part = ways[p.id.slice(5)]
@@ -56,10 +60,10 @@ export function exits(s: Site) {
       // 初めの向きの画面で段が見える側を選ぶ。塞がっていれば、着いた所の背中側へ置く。
       const back = e.turn + Math.PI
       const a =
-        (corridor.has(p.id.slice(5))
-          ? undefined
-          : [-Math.PI / 2, Math.PI].find((v) => room(v) > 1.15 && room(v) < 4.2 && !taken(v))) ??
-        back
+        [-Math.PI / 2, Math.PI].find(
+          (v) =>
+            !corridor[p.id.slice(5)]?.includes(v) && room(v) > 1.15 && room(v) < 4.2 && !taken(v),
+        ) ?? back
       const far = part === 'ladder' ? Math.min(1.1, room(a) - 0.4) : foot(a)
       s.layer = e.layer
       s.put(part, e.x + Math.cos(a) * far, e.y + Math.sin(a) * far, {

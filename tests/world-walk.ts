@@ -9,6 +9,7 @@ const aloft = new Set(['harpy', 'wyvern', 'gargoyle', 'crow', 'flies'])
 const wet = new Set(['drowned', 'sunken', 'kelpie', 'leech'])
 const lines = roads.map((r) => curved(r.path, 4))
 type Aim = Pos & { id: string; near?: number }
+const far = (p: Pos, a: Pos) => Math.hypot(p.x - a.x, p.y - a.y, (p.z - a.z) * 4)
 // 歩いて行く道のり。着けなければ undefined。
 export function stroll(router: Router, from: Pos, to: Pos, within = 1.5) {
   const path = router.find(from, to, {
@@ -73,7 +74,6 @@ export function unreached(site: Site, flags: readonly string[], region?: string)
   const been: Pos[] = site.passages
     .flatMap((p) => (site.shown(p) ? [p.a, p.b] : []))
     .filter((e) => e.layer)
-  const far = (p: Pos, a: Aim) => Math.hypot(p.x - a.x, p.y - a.y, (p.z - a.z) * 4)
   const road = (a: Aim): Pos => {
     let best = 1e9,
       pick = { x: 0, y: 0 }
@@ -113,6 +113,19 @@ export function unreached(site: Site, flags: readonly string[], region?: string)
     return 0
   }
   const lost: string[] = []
+  // 地下の口から入ると、同じ地下の別の口へ歩いて出られる。
+  const mouths = site.passages
+    .filter((p) => site.shown(p))
+    .flatMap(({ id, a, b }) => [a, b].filter((e) => e.layer).map((at) => ({ id, at })))
+  for (const { id, at } of mouths) {
+    if (region && id.split('/')[1] !== region) continue
+    const rest = mouths
+      .filter((o) => o.at.layer === at.layer && o.at !== at)
+      .toSorted((p, q) => far(p.at, at) - far(q.at, at))
+    const joined = ({ id: other, at: to }: (typeof mouths)[number]) =>
+      !left(at, { ...to, id: other }, 60000)
+    if (rest.length && !rest.some(joined)) lost.push(`${id} の地下側から、ほかの口へ出られない`)
+  }
   for (const a of aims) {
     const near = been
         .filter((p) => p.layer === a.layer && far(p, a) < 30)

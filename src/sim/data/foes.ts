@@ -1260,7 +1260,7 @@ export const foes = {
         from: 4.2,
         near: 1.6,
         harm: 24,
-        how: 'slash',
+        how: 'blunt',
         push: 1.2,
         cool: 46,
       },

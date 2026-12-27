@@ -12,6 +12,7 @@ import { fell, hurtFoe, ignite } from '../strike.ts'
 import { ceiling } from './ceiling.ts'
 import { lured } from './lure.ts'
 import * as air from './air.ts'
+import { balk } from './balk.ts'
 import * as beasts from './beasts.ts'
 import { swing } from './blow.ts'
 import * as dead from './dead.ts'
@@ -138,6 +139,8 @@ export function think(g: Game) {
       delete f.act
       f.form['heed'] = 1
       face(f, d, places.city, 0.7)
+    } else if (!f.act && !f.form['charge'] && balk(g, f, d)) {
+      // 動きは balk が決める。
     } else if (f.act && !f.form['swoop']) {
       if (d.size === 'air') air.stoop(f)
       swing(g, f, d, v)

@@ -509,11 +509,12 @@ export function slide(g: Game, h: Hero) {
           q = Math.sin(a) * far
         return { x: old.x + ex * c - ey * q, y: old.y + ex * q + ey * c }
       }
+      const along = (a: number) => veer(a, step * Math.max(0.2, Math.cos(a)))
       const slope = [0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.5, -1.5].find(
-        (a) => ok(veer(a, step * Math.cos(a))) && ok(veer(a, 0.2)),
+        (a) => ok(along(a)) && ok(veer(a, 0.2)),
       )
       const way = slope
-        ? veer(slope, step * Math.max(0.2, Math.cos(slope)))
+        ? along(slope)
         : [0.12, -0.12, 0.24, -0.24]
             .filter((e) => ok({ x: old.x - ey * e + ex * 0.08, y: old.y + ex * e + ey * 0.08 }))
             .map((e) => Math.sign(e) * step * 0.6)
