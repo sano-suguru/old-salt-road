@@ -410,8 +410,12 @@ void main(){
  past*=mix(1.,min(1.,most/max(mine,.001)),day*max(eye.w,open));
  // 屋外は、見えない所も今の光の色のまま沈め、見える範囲の縁を円や扇に見せない。
  past=mix(past,c*mix(.92,.8,eye.w),mix(open,mix(.5,.8,smoothstep(0.,.3,day)),eye.w));
- // 地下の高い所は、天井の闇に溶かす。灯りの届く所は残す。
- if(cave==1){float up=1.-.94*smoothstep(5.,8.4,tall)*smoothstep(.5,.06,fire);c*=up;past*=up;}
+ // 地下の高い所は、天井の闇に溶かす。灯りの届く所と、見上げるほど大きな者は残す。
+ if(cave==1){
+  float roof=5.;
+  for(int i=0;i<bodyCount;i++){float b=bodies[i].w;if(b>5.)roof=max(roof,mix(5.,b+1.,smoothstep(b*.6,b*.35,distance(p.xy,bodies[i].xy))));}
+  float up=1.-.94*smoothstep(roof,roof+3.4,tall)*smoothstep(.5,.06,fire);c*=up;past*=up;
+ }
  // 靄の濃さは画面上の遠さで決め、手前の高い屋根だけが霞まないようにする。
  float far=min(r,distance(p.xy-toEye.xy*(max(tall,0.)/toEye.z),eye.xy));
  outputColor=vec4(mix(mix(past,c,view),beyond,eye.w*smoothstep(22.,31.,far)),1.);

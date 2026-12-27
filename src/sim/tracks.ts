@@ -69,7 +69,7 @@ export const gaits: Partial<Record<string, Gait>> = {
   golm: gait('giant', 1.6, 0.5, 1.2),
   knell: gait('giant', 3.4, 1.7, 2.2),
   wolfram: gait('boot', 0.75, 0.24, 1.5, 'drag'),
-  sexton: gait('giant', 1.7, 0.7, 1.3),
+  sexton: gait('giant', 2.8, 1.1, 2.1),
 }
 export function print(
   g: Game,

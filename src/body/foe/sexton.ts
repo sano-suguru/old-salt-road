@@ -7,21 +7,26 @@ import type { Body } from '../index.ts'
 import type { Drawn } from '../motion/human.ts'
 import type { Subject } from '../subject.ts'
 import { brute, lamps, pulsing, struck, type Shown } from './giant/brute.ts'
-import { line, phased } from './giant/pose.ts'
+import { line, phased, play } from './giant/pose.ts'
 import { memory } from './giant/step.ts'
-import { acts, cycle, fall, reeling, stance, turned } from './giant/sexton-acts.ts'
+import { acts, cycle, down, fall, reeling, stance, turned } from './giant/sexton-acts.ts'
 import { hinge, organ, sextonBuild } from './giant/sexton.ts'
 
 // 墓守。段階（form.phase）が進むと、直立した像の姿勢が崩れ、
 // 血管の光輪が開き、三段階目では肋骨の脇から二本目の腕が出る。
-type State = { phase: number; open: number; vein: number }
-const recall = memory((): State => ({ phase: -1, open: 0, vein: 0 }))
+type State = { phase: number; open: number; vein: number; low: number }
+const recall = memory((): State => ({ phase: -1, open: 0, vein: 0, low: 0 }))
 function draw(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
-  const size = 2.42 * (s.size ?? 1)
+  const size = 3.9 * (s.size ?? 1)
   const k = recall(m)
   const live = s.dead === undefined
   const want = clamp(s.form?.['phase'] ?? 1, 1, 3)
   k.phase = k.phase < 0 ? want : approach(k.phase, want, 2.2, m.dt)
+  // 胸が開いている間は膝をつき、胸を剣の届く高さまで下ろす。
+  const spent =
+    live && !!s.form?.['open'] && (!s.act || (s.act.name === 'pulse' && phased(s.act) > 2.1))
+  k.low = approach(k.low, spent ? 1 : 0, spent ? 5 : 3, m.dt)
+  const stand = stance(k.phase)
   const flip = s.seed % 2 === 0
   const name = s.act?.name ?? ''
   const stretch =
@@ -34,7 +39,7 @@ function draw(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
     dress: { wet: 0.15 },
     cycle,
     turning: 3,
-    stance: stance(k.phase),
+    stance: (o, turn) => play(stand(o, turn), [{ t: 0 }, { t: 1, ...down }], smooth(k.low)),
     acts: flip ? turned : acts,
     stagger: reeling,
     fall,
@@ -55,6 +60,7 @@ function draw(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
   const core = chest(out, s, m, k, shown)
   halo(out, s, m, k, shown)
   mantle(out, m, k, shown)
+  relics(out, m, shown)
   veins(out, s, k, shown)
   if (k.phase > 2.02 && !s.lost?.includes('arms')) second(out, m, k, shown)
   const face = at(p.head, [0.14, 0, 0.2])
@@ -118,13 +124,14 @@ function halo(out: Volumes, s: Subject, m: Puppet, k: State, { p, dress, live, u
 }
 // 引きずる膜。床に着いた分だけ縮める。
 function mantle(out: Volumes, m: Puppet, k: State, { p, root, dress, live }: Shown) {
-  for (let i = -3; i <= 3; i++) {
-    const from = at(p.torso, [-0.12 + 0.012 * i * i, i * 0.088, 0.46])
+  for (let i = -4; i <= 4; i++) {
+    // 外側の布は肩を越えて前へ掛かり、体の脇を隠す。
+    const from = at(p.torso, [-0.13 + 0.013 * i * i, i * 0.09, 0.5 - 0.003 * i * i])
     const n = Math.max(0.12, (from[2] - root[11]! - 0.03) / (1.62 * p.size))
     const lean = 0.05 + 0.1 * m.go + 0.03 * Math.sin(m.time * 0.8 + i)
     const f = chain(
       [...root.slice(0, 9), ...from],
-      frame(0, 0, 0, -i * 0.13, lean, i * (0.05 + 0.05 * clamp(k.phase - 1))),
+      frame(0, 0, 0, -i * 0.19, lean, i * (0.06 + 0.05 * clamp(k.phase - 1))),
     )
     const s = trail(m.bobs, `t${i}`, f, [0, 0, 0], [0, 0, -0.9], m.dt, 14, 3.2, 1.1)
     out.put(
@@ -132,6 +139,25 @@ function mantle(out: Volumes, m: Puppet, k: State, { p, root, dress, live }: Sho
       s.map((v, j) => (j > 5 && j < 9 ? v * Math.min(1.08, n) : v)),
       dress,
     )
+  }
+}
+// 腰と肩に下げた、人の頭骨の束。
+const hung: readonly (readonly [on: 'hips' | 'torso', at: Vec, n: 0 | 1])[] = [
+  ['hips', [0.17, -0.12, 0.05], 0],
+  ['hips', [0.18, 0.09, 0.03], 1],
+  ['hips', [0, 0.2, 0.04], 0],
+  ['hips', [-0.02, -0.21, 0.05], 1],
+  ['hips', [-0.12, 0.12, 0.05], 1],
+  ['torso', [-0.05, -0.42, 0.55], 1],
+  ['torso', [0.1, 0.36, 0.5], 0],
+]
+function relics(out: Volumes, m: Puppet, { p, root, dress }: Shown) {
+  const upright = root.slice(0, 9).map((v) => v / p.size)
+  for (const [i, [on, from, n]] of hung.entries()) {
+    const f = chain([...upright, ...at(p[on], from)], frame(0, 0, 0, i * 1.1, 0, 0))
+    // 床に着く分は、横へ流す。
+    const swayed = trail(m.bobs, `k${i}`, f, [0, 0, 0], [0, 0, -1], m.dt, 22, 2.2, 0.9)
+    out.put(organ(n ? 'keepsake1' : 'keepsake0'), swayed, dress)
   }
 }
 // 主人公が使った血の分だけ、管が手足を覆っていく。

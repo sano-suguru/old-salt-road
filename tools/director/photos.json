@@ -96,16 +96,16 @@
   {
     "id": "sexton",
     "label": "墓守",
-    "x": 1037.84,
-    "y": 282.54,
+    "x": 1034.5,
+    "y": 285,
     "layer": 11,
     "aim": -1.29,
     "hour": 13,
-    "pre": 17,
+    "pre": 150,
     "torch": true,
     "bright": 1.27,
     "subject": "sexton",
-    "camera": [0, 0, 3.16, 34]
+    "camera": [0, 0, 4, 27]
   },
   {
     "id": "village",

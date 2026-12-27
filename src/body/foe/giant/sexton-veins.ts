@@ -1,6 +1,6 @@
-import { ball, join, limb, mottle, sculpt, type Field } from '../../core/sculpt.ts'
+import { ball, carved, join, limb, mottle, sculpt, type Field } from '../../core/sculpt.ts'
 import type { Volume } from '../../core/volume.ts'
-import { meat, osseous } from './bone.ts'
+import { bones, cords, meat, osseous } from './bone.ts'
 import { molten, shade } from './ink.ts'
 
 // 墓守の、心臓と血管と膜。
@@ -65,8 +65,8 @@ const branch =
             const w = mottle(x, y, z, 8, 90 + n)
             // 根元は骨に覆われ、先へ行くほど生の血管になる。
             if (z < 0.24 + w * 0.2) return osseous(91, 0.6)(x, y, z, 0)
-            return alive && Math.sin(z * 7 + y * 26 + w * 9) > 0.35
-              ? molten(0.25 + z * 0.55)
+            return alive && Math.sin(z * 7 + y * 26 + w * 9) > 0.72
+              ? molten(0.4 + z * 0.5)
               : shade(meat, 0.4 + w * 0.5, 5)
           },
         },
@@ -82,30 +82,37 @@ const train = (n: number) => {
   const f: Field = (x, y, z) => {
     const d = -z
     const cx = -0.1 * Math.sin(d * 1.1) - 0.09 * d * d,
-      w = 0.06 + 0.05 * Math.sin(d * 1.5 + 0.3) - Math.max(0, d - 1.2) * 0.1
+      w = 0.08 + 0.09 * Math.sin(d * 1.4 + 0.2) - Math.max(0, d - 1.2) * 0.08
     const cy = 0.03 * Math.sin(d * 4 + n * 2)
-    const hole = mottle(0, y * 1.6, z * 0.7, 6, 101 + n) > 0.7 && d > 0.5 ? 0.02 : -1
+    const hole = mottle(0, y * 1.6, z * 0.7, 6, 101 + n) > 0.72 - d * 0.1 && d > 0.4 ? 0.02 : -1
     return Math.max(
-      Math.abs(x - cx - 0.02 * Math.sin((y - cy) * 50 + d * 3)) - 0.019,
+      Math.abs(x - cx - 0.02 * Math.sin((y - cy) * 34 + d * 3)) - 0.02,
       Math.abs(y - cy) - w,
       z - 0.03,
-      d - 1.66,
+      d - 1.68 + mottle(0, y, 0, 14, 105 + n) * 0.34,
       hole,
     )
   }
   return (): Volume =>
     sculpt(
-      1 / 54,
-      [-0.42, -0.17, -1.7],
-      [0.06, 0.17, 0.06],
+      1 / 48,
+      [-0.42, -0.21, -1.7],
+      [0.06, 0.21, 0.06],
       [
         {
           field: f,
           ink: (_x, y, z) => {
             const c = y - 0.03 * Math.sin(-z * 4 + n * 2)
-            if (n === 0 && Math.abs(c + 0.03 * Math.sin(z * 7)) < 0.012 && z > -1.3)
-              return molten(0.55 - z * 0.35)
-            return shade(meat, 0.36 + 0.24 * Math.sin(c * 50 - z * 3) + (z < -1.4 ? -0.15 : 0), 4)
+            if (n === 0 && Math.abs(c + 0.03 * Math.sin(z * 7)) < 0.012 && Math.sin(z * 11) > 0.55)
+              return molten(0.7 - z * 0.3)
+            return shade(
+              meat,
+              0.2 +
+                0.1 * Math.sin(c * 50 - z * 3) +
+                0.4 * mottle(y, c, z, 4, 111 + n) +
+                (z < -1.4 ? -0.15 : 0),
+              4,
+            )
           },
         },
       ],
@@ -135,7 +142,48 @@ const vine = (): Volume => {
     ],
   )
 }
+// 腰と肩から下げた、葬った者の頭骨と骨。人の大きさのまま、メートルで彫る。
+const keepsake = (n: number) => (): Volume => {
+  const skulls = [0.34, 0.66, 0.92, 1.24].slice(n, 4 - (n ? 0 : 1)).map((z, i) => {
+    const x = 0.05 * Math.sin(i * 2.4 + n),
+      y = 0.07 * Math.cos(i * 2.9 + n)
+    return {
+      x,
+      y,
+      z: -z,
+      field: carved(
+        join(
+          0.02,
+          ball(x, y, -z, 0.115, 0.09, 0.1),
+          ball(x + 0.06, y, -z - 0.09, 0.055, 0.055, 0.06),
+        ),
+        ball(x + 0.1, y - 0.036, -z - 0.01, 0.045, 0.025, 0.028),
+        ball(x + 0.1, y + 0.036, -z - 0.01, 0.045, 0.025, 0.028),
+      ),
+    }
+  })
+  return sculpt(
+    1 / 40,
+    [-0.2, -0.2, -1.62],
+    [0.24, 0.2, 0.06],
+    [
+      cords(limb(0, 0, 0.04, 0, 0, -1.3, 0.026), 121),
+      bones(
+        join(
+          0,
+          ...skulls.map((s) => s.field),
+          limb(0.03, 0.03, -1.2, -0.03, 0.08, -1.56, 0.026, 0.03),
+          limb(-0.02, -0.04, -1.1, 0.05, -0.1, -1.48, 0.024, 0.028),
+        ),
+        122 + n,
+        0.56,
+      ),
+    ],
+  )
+}
 export const vessels = {
+  keepsake0: keepsake(0),
+  keepsake1: keepsake(1),
   heart: heart(true),
   still: heart(false),
   branch0: branch(0),

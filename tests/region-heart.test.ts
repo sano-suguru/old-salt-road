@@ -107,6 +107,8 @@ describe('墓守', () => {
       const f = boss(g)
       f.mind = 'chase'
       const hold = () => {
+        // 追って歩いた先で、主人公が広間の外へ出ないようにする。
+        Object.assign(f, { x: seat.x + 7, y: seat.y })
         at(f.x - far, f.y)
         delete f.act
       }
@@ -127,6 +129,25 @@ describe('墓守', () => {
       if (far < ring) expect(g.state.hero.hp).toBeLessThan(100)
       else expect(g.state.hero.hp).toBe(100)
     }
+  })
+  it('胸が開いている間は、膝をついて動かず、剣が届く', () => {
+    const { g, at } = land()
+    at(seat.x, seat.y + 6)
+    run(g, 30)
+    beat(g)
+    const f = boss(g)
+    run(
+      g,
+      12 * rate,
+      () => ((g.state.hero.hp = 100), {}),
+      () => f.form['open'] === 1 && !f.act,
+    )
+    expect(f.form['open']).toBe(1)
+    const { x, y, hp } = f
+    at(f.x, f.y + 2.8)
+    run(g, 25, (t) => ({ attack: t < 2, aimed: true, aim: -Math.PI / 2 }))
+    expect(Math.hypot(f.x - x, f.y - y)).toBeLessThan(0.3)
+    expect(hp - f.hp).toBeGreaterThan(20)
   })
   it('輪が届く時に避けていれば、鼓動を越せる', () => {
     const { g, at } = land()

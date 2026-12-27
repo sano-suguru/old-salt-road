@@ -2,7 +2,7 @@ import { clamp, dist, toward, turnTo } from '../../core/math.ts'
 import type { FoeDef } from '../data/foes.ts'
 import { deeds, tryBlow } from '../foes/blow.ts'
 import { mood } from '../foes/dead.ts'
-import { go, halt, push } from '../foes/move.ts'
+import { go, halt } from '../foes/move.ts'
 import type { View } from '../foes/sense.ts'
 import { spawn } from '../foes/spawn.ts'
 import type { Game } from '../game.ts'
@@ -14,7 +14,7 @@ import { hourTicks, rate, stageOf, type Foe } from '../state.ts'
 const wind = 24
 // 心臓に両手を当てる所。
 export const hold = 'act/heart/behind'
-export const ring = 8.5
+export const ring = 10
 export function sexton(g: Game, f: Foe, d: FoeDef, v: View) {
   const { state } = g,
     h = state.hero,
@@ -41,8 +41,8 @@ export function sexton(g: Game, f: Foe, d: FoeDef, v: View) {
     // 傷から落ちた血が、這い回り始める。
     for (let i = 0; i < phase; i++) {
       const a = f.facing + Math.PI + (i - 0.5) * 1.1,
-        x = f.x + Math.cos(a) * 3,
-        y = f.y + Math.sin(a) * 3
+        x = f.x + Math.cos(a) * 4,
+        y = f.y + Math.sin(a) * 4
       spawn(g, 'leech', { layer: f.layer, x, y, z: g.space.ground(f.layer, x, y) }).form['count'] =
         5 + phase
     }
@@ -56,8 +56,8 @@ export function sexton(g: Game, f: Foe, d: FoeDef, v: View) {
       g.sound('awaken', f, 0, { who: f.kind, far: 60, vary: 0.3 })
       g.say('背後で、骨の擦れる音がした。墓守が、こちらへ歩いてくる')
     }
-    go(g, f, d, h, { speed: d.walk * 1.3, stop: 2.6 })
-    if (v.d < 4) mood(g, f, 'chase')
+    go(g, f, d, h, { speed: d.walk * 1.3, stop: 3.8 })
+    if (v.d < 5.5) mood(g, f, 'chase')
     return
   }
   if (f.mind !== 'chase') {
@@ -66,7 +66,7 @@ export function sexton(g: Game, f: Foe, d: FoeDef, v: View) {
     const kin = stage >= 3 && f.hp >= d.hp
     // 横や背後の足音にも振り向く。しゃがんで近づけば、裏の道から心臓に届く。
     const at = v.sees ? h : v.target
-    if (at && dist(f, at) < 13) {
+    if (at && dist(f, at) < 14) {
       f.facing = turnTo(f.facing, toward(f, at), 1.1 / rate)
       if (f.mind !== 'notice') {
         mood(g, f, 'notice')
@@ -86,23 +86,26 @@ export function sexton(g: Game, f: Foe, d: FoeDef, v: View) {
   const left = (state.beat.next - state.time) * hourTicks
   if (left <= wind && left > wind - 4) {
     f.act = { name: 'pulse', t: 0, beat: [wind, 6, 70 - phase * 8], struck: [] }
+    // 振りかぶったまま、歩いていた勢いで床を滑らせない。
+    f.vx = f.vy = 0
+    f.running = false
     return
   }
   // 鼓動が近ければ、間に合わない攻撃を始めない。
-  if (left > 62 && !open) {
+  if (left > 70 && !open) {
     const names = stage >= 2 ? ['reach', 'slam'] : ['slam', 'sweep', 'reach']
-    if (tryBlow(g, f, d, { ...v, sees: v.sees || v.d < 6 }, names)) return
+    if (tryBlow(g, f, d, { ...v, sees: v.sees || v.d < 8 }, names)) return
   }
   if (open) {
-    // 胸を開いた間は、腕で庇いながら下がる。
-    push(g, f, d, toward(h, f), { speed: d.walk * 0.5, face: toward(f, h) })
+    // 打ち終えると膝をつく。胸が剣の届く高さまで下りる。
+    halt(f)
     return
   }
   const slow = stage >= 2 ? 0.75 : 1
-  go(g, f, d, h, { speed: (v.d > 7 || phase === 3 ? d.fast : d.walk) * slow, stop: 2.6 })
+  go(g, f, d, h, { speed: (v.d > 7 || phase === 3 ? d.fast : d.walk) * slow, stop: 3.8 })
 }
 // 床を伝わる鼓動。輪が足元に届いた時に当たる。骨の囲いの陰までは届かず、避けていれば越せる。
-export const crossing = 0.6
+export const crossing = 0.8
 deeds['pulse'] = (g, f) => {
   // 打ち終えて動けない間も、胸は開いている。
   f.form['open'] = 1
@@ -121,7 +124,7 @@ export function ripple(g: Game, f: Foe) {
   if (s > ring || s > ring * Math.sqrt(u)) return
   f.form['wave'] = 0
   if (h.dead !== undefined || h.layer !== f.layer || h.act?.name === 'dodge') return
-  const from = { x: f.x, y: f.y, z: f.z + 1 }
+  const from = { x: f.x, y: f.y, z: f.z + 1.6 }
   if (g.space.ray(f.layer, from, { x: h.x, y: h.y, z: h.z + 0.8 }, 'fly') < 0.97) return
   harmHero(g, {
     harm: 30 * clamp(1.25 - s / (ring * 1.4), 0.4, 1) * (1 + 0.1 * stageOf(h.vein)),

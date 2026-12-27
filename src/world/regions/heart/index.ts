@@ -258,7 +258,7 @@ function chamber(s: Site) {
     [1053, 261],
   ] as const)
     s.put('stakeRoot', x, y, { turn: Math.atan2(core.y - y, core.x - x) })
-  s.put('sextonSeat', 1046.5, 282, { turn: 0.4 })
+  s.put('sextonSeat', 1047.4, 283, { turn: 0.4, size: 1.65 })
   s.put('heartVein', 1039, 253.6, {})
   s.put('heartVein', 1051, 256.4, { turn: 1 })
   s.zone('hall', 1039, 269, 17, { wide: true })

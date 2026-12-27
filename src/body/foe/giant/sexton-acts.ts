@@ -44,8 +44,8 @@ export const stance =
         [r[2] * 0.6 * go, 0, 0.2],
       ],
       hands: [
-        [0.16 + 0.2 * bow - 0.24 * u * go, -wide, 0.9 - 0.1 * bow + 0.015 * breath],
-        [0.16 + 0.2 * bow + 0.24 * u * go, wide, 0.9 - 0.1 * bow - 0.015 * breath],
+        [0.16 + 0.2 * bow - 0.24 * u * go, -wide, 0.72 - 0.06 * bow + 0.015 * breath],
+        [0.16 + 0.2 * bow + 0.24 * u * go, wide, 0.78 - 0.1 * bow - 0.015 * breath],
       ],
       elbows: [
         [-0.8, -1, 0.1],
@@ -309,20 +309,11 @@ const pulse: Key[] = [
       [-0.4, 0.3, -1],
     ],
   },
-  {
-    t: 2.5,
-    hips: [0, 0, -0.2],
-    turn: [0.1, 0, 0],
-    spine: [0.3, 0, 0],
-    neck: [0.3, 0, 0],
-    left: [0.3, -0.6, 0.9],
-    right: [0.3, 0.6, 0.9],
-    footL: [0.2, -0.22, 0.07],
-    footR: [-0.2, 0.22, 0.07],
-  },
+  // ここから先は、膝をついた立ち方（low）へ移る。
+  { t: 2.45 },
   { t: 3 },
 ]
-const down: Omit<Key, 't'> = {
+export const down: Omit<Key, 't'> = {
   hips: [0.02, 0, -0.52],
   turn: [0.12, 0, 0],
   spine: [0.4, 0.06, 0],

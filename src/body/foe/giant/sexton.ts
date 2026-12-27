@@ -5,6 +5,7 @@ import {
   carved,
   join,
   limb,
+  mottle,
   sculpt,
   swell,
   within,
@@ -18,8 +19,8 @@ import { vessels } from './sexton-veins.ts'
 
 // 墓守の部品。白い骨と、その間を満たす暗い筋、神の血の管でできている。
 const grain = 1 / 72
-const upper = 0.5,
-  fore = 0.5,
+const upper = 0.58,
+  fore = 0.62,
   thigh = 0.56,
   shin = 0.54
 // 太い両端と細い軸を持つ長骨に、腱を沿わせる。
@@ -58,6 +59,7 @@ function long(n: number, r: number, seed: number): Layer[] {
         ball(0.01, 0, -n, r * 1.05, r * 1.25, r),
       ),
       seed,
+      0.44,
     ),
   ]
 }
@@ -66,14 +68,21 @@ function arm(side: number): Volume {
   const blade = join(
     0.03,
     limb(-0.02, 0.0, 0.06, -0.07, 0.11 * side, 0.11, 0.09, 0.05),
-    limb(-0.07, 0.11 * side, 0.11, -0.13, 0.25 * side, 0.2, 0.05, 0.0145),
+    // 片方の刃は折れて短く、もう片方は長く反る。
+    ...(side < 0
+      ? [
+          limb(-0.07, -0.11, 0.11, -0.12, -0.22, 0.17, 0.055, 0.03),
+          limb(-0.12, -0.22, 0.17, -0.17, -0.27, 0.34, 0.03, 0.0145),
+          limb(-0.08, -0.08, 0.12, -0.14, -0.1, 0.27, 0.035, 0.0145),
+        ]
+      : [limb(-0.07, 0.11, 0.11, -0.1, 0.18, 0.14, 0.052, 0.04)]),
     limb(-0.02, 0.05 * side, 0.02, -0.05, 0.17 * side, 0.08, 0.06, 0.0145),
   )
   return sculpt(
     grain,
-    [-0.2, -0.3, -upper - 0.1],
-    [0.14, 0.3, 0.26],
-    [...long(upper, 0.062, 3 + side), bones(blade, 8 + side, 0.74)],
+    [-0.22, -0.3, -upper - 0.1],
+    [0.14, 0.3, 0.38],
+    [...long(upper, 0.062, 3 + side), bones(blade, 8 + side, 0.5)],
   )
 }
 function hand(side: number, grip: boolean): Volume {
@@ -97,7 +106,7 @@ function hand(side: number, grip: boolean): Volume {
     [0.2, 0.16, 0.12],
     [
       ...long(n, 0.052, 13 + side),
-      bones(spur, 16),
+      bones(spur, 16, 0.44),
       cords(ball(0.0, 0, -n - 0.06, 0.04, 0.075, 0.07), 17),
       bones(
         join(
@@ -106,7 +115,7 @@ function hand(side: number, grip: boolean): Volume {
           limb(0.02, -0.06 * side, -n - 0.03, 0.09, -0.11 * side, -n - 0.17, 0.026, 0.0145),
         ),
         18,
-        0.76,
+        0.48,
       ),
     ],
   )
@@ -125,7 +134,7 @@ const thighs = () =>
           limb(0.1, 0, -0.3, 0.07, 0, -0.46, 0.035, 0.0145),
         ),
         24,
-        0.72,
+        0.44,
       ),
     ],
   )
@@ -145,7 +154,7 @@ const shins = () =>
           limb(0.07, 0, 0, 0.055, 0, -0.42, 0.045, 0.0145),
         ),
         34,
-        0.76,
+        0.48,
       ),
     ],
   )
@@ -174,6 +183,7 @@ const foot = () =>
           ),
         ),
         43,
+        0.4,
       ),
     ],
   )
@@ -217,7 +227,9 @@ function pelvis(): Volume {
         ink: (x, y, z) => {
           const v = Math.sin(y * 42 - z * 4)
           const line = Math.abs(y - 0.04 * Math.sin(z * 8)) < 0.012 && x > 0
-          return line ? molten(0.5 - z * 0.8) : shade(meat, 0.42 + v * 0.22, 4)
+          return line
+            ? molten(0.5 - z * 0.8)
+            : shade(meat, 0.3 + v * 0.1 + mottle(x, y, z, 5, 53) * 0.25, 4)
         },
       },
       bones(
@@ -229,6 +241,7 @@ function pelvis(): Volume {
           limb(-0.05, 0, 0, -0.05, 0, 0.24, 0.045),
         ),
         52,
+        0.42,
       ),
     ],
   )
@@ -273,8 +286,8 @@ function torso(): Volume {
         ),
         61,
       ),
-      bones(join(0, ...back), 62, 0.6),
-      bones(join(0, ...spine), 63, 0.68),
+      bones(join(0, ...back), 62, 0.34),
+      bones(join(0, ...spine), 63, 0.42),
       bones(
         join(
           0.03,
@@ -283,7 +296,7 @@ function torso(): Volume {
           limb(0.02, 0, 0.5, 0.0, 0, 0.6, 0.05, 0.04),
         ),
         64,
-        0.74,
+        0.48,
       ),
     ],
   )
@@ -291,8 +304,10 @@ function torso(): Volume {
 // 開閉する前側の肋骨。蝶番は体の脇にあり、そこが原点になる。
 export const hinge = 0.225
 const gate = (side: number) => (): Volume => {
-  const ribs = levels.map((z) => {
+  const ribs = levels.map((z, i) => {
     const [a, b] = ring(z)
+    // 折れて短い肋骨を混ぜ、左右をそろえない。
+    const kept = (side < 0 ? [1, 0.45, 1, 0.8, 1] : [0.7, 1, 1, 0.3, 1])[i]!
     return join(
       0.008,
       limb(
@@ -309,9 +324,9 @@ const gate = (side: number) => (): Volume => {
         a * 0.72,
         (b * 0.72 - hinge) * side,
         z - 0.02,
-        a,
-        (0.035 - hinge) * side,
-        z - 0.035,
+        a * (0.72 + 0.28 * kept),
+        (b * 0.72 * (1 - kept) + 0.035 * kept - hinge) * side,
+        z - 0.02 - 0.015 * kept,
         0.025,
         0.024,
       ),
@@ -331,7 +346,7 @@ const gate = (side: number) => (): Volume => {
     grain,
     [-0.05, side > 0 ? -0.24 : -0.07, 0.0],
     [0.26, side > 0 ? 0.07 : 0.24, 0.5],
-    [bones(join(0.006, ...ribs, plate), 71, 0.76)],
+    [bones(join(0.006, ...ribs, plate), 71, 0.46)],
   )
 }
 const seam: Field = (x, y, z) => Math.max(Math.abs(y - 0.008 * Math.sin(z * 40)) - 0.009, 0.05 - x)
@@ -348,7 +363,8 @@ const visage = (cracked: boolean) => (): Volume => {
     limb(0.075, 0, 0.12, 0.085, 0, -0.01, 0.06, 0.022),
     // 額の両脇から後ろへ伸びる稜。
     limb(0.02, 0.07, 0.27, -0.1, 0.12, 0.42, 0.035, 0.0145),
-    limb(0.02, -0.07, 0.27, -0.1, -0.12, 0.42, 0.035, 0.0145),
+    limb(0.02, -0.07, 0.27, -0.03, -0.09, 0.33, 0.035, 0.026),
+    limb(0.05, 0.0, 0.31, -0.03, 0.01, 0.4, 0.03, 0.0145),
   )
   const sockets = join(
     0.0,
@@ -371,7 +387,7 @@ const visage = (cracked: boolean) => (): Volume => {
       {
         field: cut,
         ink: (x, y, z, d) =>
-          seam(x, y, z) < 0 && z > 0.13 ? molten(0.6) : osseous(82, 0.88)(x, y, z, d),
+          seam(x, y, z) < 0 && z > 0.13 ? molten(0.6) : osseous(82, 0.7)(x, y, z, d),
       },
       { field: within(sockets, swell(mask, -0.006)), ink: cracked ? molten(0.2) : pit },
     ],
@@ -393,8 +409,8 @@ const whole: Build = {
     thigh,
     shin,
     waist: 0.2,
-    neck: [0.02, 0, 0.6],
-    head: 1.2,
+    neck: [0.05, 0, 0.6],
+    head: 1.08,
     shoulders: [
       [-0.03, -0.31, 0.5],
       [-0.03, 0.31, 0.5],
