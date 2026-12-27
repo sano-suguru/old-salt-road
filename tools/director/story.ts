@@ -25,6 +25,8 @@ export type Location = {
   pre?: number
   torch?: boolean
   foes?: [FoeKind, number, number][]
+  // 出来事が起きた後の島を撮る時の印。
+  flags?: string[]
   track?: boolean
   walk?: [number, number, number, boolean?][]
   keys?: [number, number, Button][]
@@ -56,6 +58,7 @@ const at = new Set([
   'torch',
   'track',
   'foes',
+  'flags',
   'walk',
   'keys',
 ])
@@ -102,6 +105,8 @@ function validate(v: unknown, index: number): asserts v is Cut {
         ),
       'foes',
     )
+  if ('flags' in v)
+    check(Array.isArray(v.flags) && v.flags.every((f) => typeof f === 'string'), 'flags')
   const first = number(v.pre) ? -v.pre : -60,
     last = Math.round(Number(v.seconds) * rate)
   for (const key of ['walk', 'keys']) {

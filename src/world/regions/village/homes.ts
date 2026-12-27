@@ -1,5 +1,6 @@
 import { furnish } from '../../lay/inside.ts'
 import type { Site } from '../../site.ts'
+import { runs, tower } from './tower.ts'
 
 const quarter = Math.PI / 2
 // 村の家。どの家にも、住んでいた人と、いなくなった理由の跡を残す。
@@ -227,7 +228,28 @@ export function homes(s: Site) {
     { ...seat(chapel.rooms[0]!, 0.2, 0.3), turn: 0 },
     { routine: 'pray' },
   )
-  s.put('lampNiche', 455.6, 227.7)
+  s.put('lampNiche', 453.95, 227.9)
+  // 血を汲む塔は、内陣の真上に立つ。
+  s.put('bloodTower', tower.x, tower.y)
+  for (const [n, run] of runs.entries())
+    run.forEach(([x, y], i) => {
+      const next = run[i + 1],
+        z = s.ground(tower.x, tower.y)
+      if (i) s.put(next ? 'pipePost' : 'pipeEnd', x, y, { turn: n + i * 1.7 })
+      if (next)
+        s.put((n + i) % 2 ? 'pipeSpanB' : 'pipeSpanA', x, y, {
+          z,
+          turn: Math.atan2(next[1] - y, next[0] - x),
+        })
+    })
+  s.post('towerNames', 'sign', '白い石の柱', s.at(456.6, 229.4), {
+    text: '根元に、汲み手の名が並んで彫ってある。いちばん下の名は、彫りかけで終わっている。',
+    reach: 1.8,
+  })
+  s.post('towerCloth', 'sign', '綱に結んだ布', s.at(461.6, 228.2), {
+    text: 'どの布にも、同じ字で「今日の分をいただきました」とある。日付の新しい物ほど、字が乱れている。',
+    reach: 1.8,
+  })
   // 招いた住民の寝床と持ち場。
   const yard = (x: number, y: number) => ({ cx: x, cy: y, z: s.ground(x, y) })
   folk('forge', 'berta', smithy.rooms[0]!, 0.7, 1, -quarter, { routine: 'tend' })

@@ -10,12 +10,37 @@ import { plans } from '../sim/works.ts'
 import { isDead } from '../sim/data/foes.ts'
 import type { Built } from '../sim/state.ts'
 import { wheel } from '../world/regions/village/mill.ts'
+import { tower } from '../world/regions/village/tower.ts'
 import type { Pos } from '../world/site.ts'
 
 // 戸、荷車、落とした物、作物、焼き付けずに毎コマ置く部品を並べる。
 type Sees = (p: Pos) => boolean
 const far = 21
-export function objects(g: Game, out: Thing[], sees: Sees, k: number) {
+// 血を汲む塔の袋と鐘。二つの袋は互い違いにふくらみ、鐘は音の出ない幅でだけ揺れる。
+function pump(out: Thing[], base: number, tick: number, beat: number) {
+  const swell = Math.max(0, beat)
+  for (const { x, y, z, turn, late } of tower.sacs)
+    out.push({
+      part: 'towerSac',
+      x: tower.x + x,
+      y: tower.y + y,
+      z: base + z,
+      turn,
+      size: 0.9 + 0.2 * (late ? 1 - swell : swell),
+      roll: 0.02 * Math.sin(tick * 0.05 + turn),
+    })
+  const { bell } = tower
+  out.push({
+    part: 'towerBell',
+    x: tower.x + bell.x,
+    y: tower.y + bell.y,
+    z: base + bell.z,
+    turn: 0,
+    tilt: 0.05 * Math.sin(tick * 0.043),
+    roll: 0.03 * Math.sin(tick * 0.031 + 1),
+  })
+}
+export function objects(g: Game, out: Thing[], sees: Sees, k: number, beat = 0) {
   const { state, site, space } = g,
     h = state.hero
   out.length = 0
@@ -90,6 +115,14 @@ export function objects(g: Game, out: Thing[], sees: Sees, k: number) {
       turn: 0,
       tilt: (g.tick + k) * (g.flag('millBlood') ? 0.045 : 0.022),
     })
+  // 家の中では屋根ごと切って見せるので、上の袋と鐘も出さない。
+  if (
+    !h.layer &&
+    !site.room(h) &&
+    !g.flag('closed') &&
+    Math.hypot(tower.x - h.x, tower.y - h.y) < 40
+  )
+    pump(out, space.ground(0, tower.x, tower.y), g.tick + k, beat)
   for (const v of state.vehicles)
     if (close(v, 26))
       out.push({

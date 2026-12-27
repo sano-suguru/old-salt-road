@@ -39,6 +39,7 @@ it('撮影前に誤った設定や範囲外の操作を拒否する', () => {
     { weather: 'hail' },
     { titel: 'open' },
     { foes: [['toString', 1, 2]] },
+    { flags: [1] },
     { keys: [[0, 61, 'attack']] },
     { walk: [[-61, 0, 0]] },
     { walk: [[30, 30, 0]] },

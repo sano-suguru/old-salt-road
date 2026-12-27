@@ -21,6 +21,7 @@ export function start(o: Location, site?: Site) {
     state.beat.next = o.hour + 0.4
     state.flags['beatNight'] = nightOf(state) + 1
   }
+  for (const f of o.flags ?? []) state.flags[f] = 1
   const game = new Game(state, site),
     h = state.hero
   if (layer && !game.site.cave(layer)) throw Error(`地下の階がありません: ${layer}`)

@@ -55,7 +55,7 @@ const hues = {
   blaze: [1.4, 0.66, 0.2],
   window: [1.2, 0.78, 0.4],
   sky: [0.62, 0.8, 1.12],
-  blood: [1.35, 0.42, 0.1],
+  blood: [1.35, 0.34, 0.12],
 } as const
 export class Scene {
   private cold: ReadonlySet<number> = new Set()
@@ -479,7 +479,7 @@ export class Scene {
       )
 
     // 物と粒。
-    objects(g, this.things, (p) => this.sight.sees(p), k)
+    objects(g, this.things, (p) => this.sight.sees(p), k, beat)
     marks(g, this.scuffs, o.gore)
     shadows(g, this.scuffs, (f) => this.place(f.id, f, k))
     if (this.ghost) builtThings(this.ghost, this.things)
@@ -497,7 +497,7 @@ export class Scene {
         eye,
         this.sight,
         (f) => !!this.shown.get(f.id),
-        { indoors, under },
+        { indoors, under, angle: this.eye.angle },
         seconds,
         dt,
       ),

@@ -1,5 +1,6 @@
 import { grove, things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
+import { tower } from './tower.ts'
 import { rocks } from './yard.ts'
 
 const palm = { x: 431, y: 235 }
@@ -54,6 +55,10 @@ export function fist(s: Site) {
       ['graveOpen', 469, 231, 0.05],
       ['signpost', 487, 231.5, 0.4],
     ])
+    // 血を汲む塔は指の間で折れ、頂だけが外へ倒れている。
+    s.put('towerStump', tower.x, tower.y, { turn: 0.24 })
+    s.put('towerTop', 469.6, 233.2, { turn: 0.3 })
+    s.put('towerBell', 484.2, 239.6, { up: 1.1, turn: 1.1 })
     grove(
       s,
       'debris',
