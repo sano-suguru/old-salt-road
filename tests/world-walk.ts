@@ -57,8 +57,7 @@ export function unreached(site: Site, flags: readonly string[], region?: string)
   const space = new Space(site),
     router = new Router(space)
   const aims: Aim[] = [
-    ...site.stores.map((s) => ({ ...s, near: s.reach ?? 1.5 })),
-    ...site.posts.map((p) => ({ ...p, near: p.reach ?? 1.6 })),
+    ...reachable(site),
     ...site.seats.filter((s) => !aloft.has(s.kind) && !wet.has(s.kind)),
     ...site.passages.flatMap((p) => [
       { ...p.a, id: `${p.id}/a`, when: p.when },
@@ -149,13 +148,15 @@ export function unreached(site: Site, flags: readonly string[], region?: string)
   return [...lost, ...sealed(site, space, region)]
 }
 
+// 手を伸ばす物と、届く距離。沖の舟を描く所は、歩いて行く所ではない。
+const reachable = (site: Site) => [
+  ...site.stores.map((s) => ({ ...s, near: s.reach ?? 1.5 })),
+  ...site.posts.map((p) => ({ ...p, near: p.reach ?? 1.6 })).filter((p) => p.use !== 'parade'),
+]
 // 周りの立てる所のどこからも、壁に遮られて手が届かない置き場と使う所を集める。
 function sealed(site: Site, space: Space, region?: string) {
   const out: string[] = []
-  for (const a of [
-    ...site.stores.map((s) => ({ ...s, near: s.reach ?? 1.5 })),
-    ...site.posts.map((p) => ({ ...p, near: p.reach ?? 1.6 })),
-  ]) {
+  for (const a of reachable(site)) {
     if (!site.shown(a) || (region && a.id.split('/')[1] !== region)) continue
     let ok = false
     for (let r = 0; r < a.near && !ok; r += 0.12)

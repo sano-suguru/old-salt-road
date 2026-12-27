@@ -184,11 +184,12 @@ export const ahead: Readonly<Record<ClassId, readonly [number, number, number, n
   hunter: [0.75, 1.1, 0.6, -2.9],
   robber: [0.75, -0.3, 0, 2.5],
 }
-const spots: Readonly<Record<ClassId, number>> = {
-  knight: -201,
-  headsman: -83,
-  hunter: 90,
-  robber: 122,
+// 話す人の体の、画面の中央からの位置。
+const spots: Readonly<Record<ClassId, readonly [x: number, y: number]>> = {
+  knight: [-201, -66],
+  headsman: [-83, -44],
+  hunter: [92, -84],
+  robber: [112, 24],
 }
 export const escorting: Partial<Pose> = {
   hands: [
@@ -257,8 +258,7 @@ export class Passage {
   private raised = tableOf(classes, () => 0)
   private light: Vec = [...seats.knight.light]
   private swing = seats.knight.swing
-  // 話す人の、画面の中央からの横の位置。
-  private eye = spots.knight
+  private eye: Vec = [...spots.knight, 0]
   // 全員の断面が揃ったか。揃うまで舟を見せない。
   ready = false
   constructor(carver: Pick<Carver, 'ready'>) {
@@ -350,7 +350,7 @@ export class Passage {
         push = Math.sin(seconds * 0.75),
         kick = shove < 1 ? Math.sin(Math.PI * shove) : 0
       this.swing += (seats[this.chosen].swing - this.swing) * ease
-      this.eye += (spots[this.chosen] - this.eye) * ease
+      this.eye = blend(this.eye, [...spots[this.chosen], 0], ease)
       const own: Partial<Pose> = title
         ? {
             ...punting,
@@ -465,7 +465,7 @@ export class Passage {
         alive: set.still ? 0 : 1,
         lantern: [320 + bow.x, 180 + bow.y, title ? flicker : 0.55 * flicker],
         rim: title ? 1 : 0.25,
-        spot: title ? undefined : [320 + this.eye, 176],
+        spot: title ? undefined : [320 + this.eye[0], 180 + this.eye[1]],
       },
     }
   }

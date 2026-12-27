@@ -209,9 +209,9 @@ uniform vec3 lantern;
 // 話す人の、画面の位置。離れた所ほど暗くする。
 uniform vec3 spot;
 float shade(){
- float d=length((gl_FragCoord.xy-vec2(spot.x,${H}.-spot.y))*vec2(1.,.72));
+ float d=length(gl_FragCoord.xy-vec2(spot.x,${H}.-spot.y));
  float lit=smoothstep(70.,14.,length(gl_FragCoord.xy-vec2(lantern.x,${H}.-lantern.y)))*step(.01,lantern.z);
- return 1.-spot.z*.7*smoothstep(56.,175.,d)*(1.-.85*lit);
+ return 1.-spot.z*.7*smoothstep(52.,135.,d)*(1.-.85*lit);
 }
 vec3 halo(){
  float d=length(gl_FragCoord.xy-vec2(lantern.x,${H}.-lantern.y));

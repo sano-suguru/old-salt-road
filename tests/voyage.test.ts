@@ -21,11 +21,12 @@ it('選んだ人へ、1秒以内に明かりが向く', () => {
       seen.push(spot[0]!)
     }
     expect(Math.abs(seen[29]! - seen[59]!), c).toBeLessThan(4)
-    return spot[0]!
+    return spot
   })
-  // 4人は重ならず、舳先から順に並ぶ。
-  expect(spots).toEqual(spots.toSorted((a, b) => a - b))
-  for (const [i, x] of spots.entries()) if (i) expect(x - spots[i - 1]!).toBeGreaterThan(25)
+  // 4人の明かりは重ならず、誰が話しているか見分けられる。
+  for (const [i, a] of spots.entries())
+    for (const b of spots.slice(i + 1))
+      expect(Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!)).toBeGreaterThan(90)
 })
 it('降ろした後の舟は、選ばなかった3人を乗せて離れ、やがて見えなくなる', () => {
   const g = arena({ cls: 'hunter' })
