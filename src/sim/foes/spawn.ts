@@ -90,6 +90,8 @@ export function settleSeat(g: Game, s: Seat) {
 }
 // 心臓が止まった後は、死者も神の血の生き物も動かない。
 export function calmed(g: Game, f: Foe) {
+  // 死体に紛れていた者も、もう起きない。
+  delete f.form['sham']
   if (
     f.dead !== undefined ||
     ['dog', 'hen', 'hare', 'crow', 'rat', 'wolf', 'stag', 'hound'].includes(f.kind)

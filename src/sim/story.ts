@@ -3,7 +3,7 @@ import { textOf, type Pos, type Post } from '../world/site.ts'
 import { count, give, has, stackOf, take, takeAt } from './bag.ts'
 import { most } from './body.ts'
 import { calmed } from './foes/spawn.ts'
-import { call } from './bosses/wolfram.ts'
+import { call, depart } from './bosses/wolfram.ts'
 import { topics, wares, type Topic } from './data/talk.ts'
 import { foeOf } from './data/foes.ts'
 import { itemOf } from './data/items.ts'
@@ -696,12 +696,14 @@ export function succeed(g: Game, cls: ClassId, at: Pos & { turn: number }) {
   // 舟は朝と夕方に着く。夜に倒れた時は、明るいうちに倒れた所まで行ける。
   const day = Math.floor(state.time / 24) * 24,
     hour = state.time - day
+  state.lost = state.region === 'heart' ? 'city' : state.region
   state.time = day + (hour < landing.dawn ? landing.dawn : hour < 17 ? 17 : 24 + landing.dawn)
   state.hero = newHero(cls, at, old.nth + 1, state.time)
   state.region = regionAt(g)
   state.shots = []
   state.followers = []
   disperse(g, at)
+  depart(g, at)
   g.active = []
   state.beat.next = Math.max(state.beat.next, state.time)
   g.news.push({ kind: 'cut', long: 30 })

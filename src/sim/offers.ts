@@ -118,6 +118,8 @@ export function offers(g: Game): Offer[] {
     if (!g.space.touch(h, p)) continue
     postOffers(g, p, out)
   }
+  // 舟の行き先は、前の主人公が倒れた土地を先に出す。
+  const lost = state.lost && `pass/ferry/shore/${state.lost}`
   for (const p of g.site.passages) {
     if (p.when && !g.space.on(p.when)) continue
     for (const side of ['a', 'b'] as const) {
@@ -134,7 +136,7 @@ export function offers(g: Game): Offer[] {
           time: 10,
           ...(p.cls && p.cls !== h.cls
             ? { why: p.why ?? '使い方が分からない', rank: 0 }
-            : { rank: 4 }),
+            : { rank: p.id === lost ? 5 : 4 }),
         })
     }
   }
@@ -189,7 +191,7 @@ export function offers(g: Game): Offer[] {
   // 正面にある物、近い物から並べる。道具や材料が足りない行動は後に回す。
   const score = (o: Offer) =>
     (o.rank ?? 0) * 0.5 +
-    Math.cos(wrap(toward(h, o.p) - h.facing)) * (dist(o.p, h) > 0.3 ? 1.1 : 0.4) -
+    Math.cos(wrap(toward(h, o.p) - h.facing)) * (dist(o.p, h) > 0.3 ? 0.7 : 0.3) -
     dist(o.p, h) * 0.8 -
     (o.why ? 1.5 : 0) +
     // 追われている間は、逃げ道を先に出す。

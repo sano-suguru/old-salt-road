@@ -129,6 +129,6 @@ export function ripple(g: Game, f: Foe) {
     from: toward(f, h),
     push: 2.2,
     heavy: true,
-    by: f.kind,
+    by: f.id,
   })
 }

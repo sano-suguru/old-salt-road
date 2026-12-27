@@ -340,6 +340,8 @@ export type State = {
   notes: string[]
   hints: string[]
   region: string
+  // 前の主人公が倒れた土地。
+  lost?: string
   // 三つの結末と、その後。
   ending?: 'stop' | 'wake' | 'guard'
   after?: boolean

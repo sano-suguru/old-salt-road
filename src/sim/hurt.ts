@@ -100,7 +100,7 @@ export function harmHero(g: Game, b: Blow): 'blocked' | 'hit' | 'none' {
     if (harm > 7) {
       if (h.task?.act === 'drive')
         g.say(
-          b.by === 'eye'
+          g.foe(b.by)?.kind === 'eye'
             ? '眼ににらまれ、手が止まった。楔の奥へ回れば、光は届かない'
             : '傷を受けて、手が止まった。すぐに構え直せば、続きから振れる',
         )

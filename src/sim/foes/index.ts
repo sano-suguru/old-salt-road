@@ -134,7 +134,7 @@ export function think(g: Game) {
     const v = sense(g, f, d)
     delete f.form['heed']
     if (f.stagger > 0) {
-      f.stagger--
+      if (!--f.stagger) delete f.form['fallen']
       f.vx *= 0.86
       f.vy *= 0.86
       f.running = false

@@ -378,7 +378,7 @@ function life(s: Site) {
   s.seat('pondLeech2', 'leech', s.at(988, 544.6))
   s.seat('pondBloated', 'bloated', { ...s.at(996, 543.4), turn: 2.6 }, { mood: 'asleep' })
   s.seat('spoilTroll', 'troll', { ...s.at(1021, 541), turn: -1.2 }, { mood: 'asleep' })
-  s.seat('mouthTroll', 'troll', { ...s.at(1098, 509.8), turn: 1.8 }, { mood: 'asleep' })
+  s.seat('mouthTroll', 'troll', { ...s.at(1109, 517), turn: 1.8 }, { mood: 'asleep' })
   s.seat('crow1', 'crow', s.at(1004.4, 504.6))
   s.seat('crow2', 'crow', s.at(989.4, 499.6))
   s.seat('crow3', 'crow', s.at(1046.8, 512.6))

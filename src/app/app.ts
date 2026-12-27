@@ -70,6 +70,8 @@ export class App {
   private made = { at: '' }
   private options: OptionsView = { tab: 'screen' }
   private started = 0
+  // 暗幕が上がりきるまでの残り（秒）。見えない間は、敵も時も進めない。
+  private dark = 0
   // 場面を切り替えた後の、明け方の速さ。
   private lift = 'veil'
   private shut = 0
@@ -142,7 +144,7 @@ export class App {
     }
     controls.ontap = (a) => {
       const { play } = this
-      if (!play) return
+      if (!play || this.started < 0 || play.game.state.hero.dead !== undefined) return
       const { game } = play
       this.hud.did(game, a)
       if (a === 'use') play.use()
@@ -497,6 +499,7 @@ export class App {
     this.mode = 'play'
     this.due = autosave
     this.veil.className = 'veil'
+    this.dark = 0.8
     this.bar.className = 'loading'
     this.screens.onchange()
     void this.save()
@@ -985,11 +988,14 @@ export class App {
         this.wait += dt
         const { hero } = play.game.state
         if (this.started >= 0) {
-          if (stage.ready(hero.x, hero.y)) this.veil.className = this.lift
-          else this.started = -0.05
+          if (stage.ready(hero.x, hero.y)) {
+            this.veil.className = this.lift
+            this.dark = this.lift === 'veil' ? 0.8 : 0.2
+          } else this.started = -0.05
         }
         this.measure(hero, this.started < 0 && this.wait > 1.5)
-      } else play.advance(dt)
+      } else if (this.dark > 0) this.dark -= dt
+      else play.advance(dt)
       this.due -= dt
       if (this.due < 0 && this.mode === 'play' && !play.paused) void this.save()
       const { hero } = play.game.state

@@ -191,17 +191,26 @@ function way(a: Spot, b: Spot) {
 export function call(g: Game) {
   if (g.flag('wolfram') || captain(g)) return
   g.set('wolfram', 1)
-  const { hero } = g.state
-  // いちばん遠い施設から歩き始める。
+  spawn(g, 'wolfram', farthest(g, g.state.hero), { form: { phase: 1, drain: 0 } })
+}
+// いちばん遠い施設。
+function farthest(g: Game, from: Spot) {
   const p = Object.values(places).reduce((m, q) =>
-    Math.hypot(q.x - hero.x, q.y - hero.y) > Math.hypot(m.x - hero.x, m.y - hero.y) ? q : m,
+    Math.hypot(q.x - from.x, q.y - from.y) > Math.hypot(m.x - from.x, m.y - from.y) ? q : m,
   )
-  spawn(
-    g,
-    'wolfram',
-    { layer: 0, x: p.x, y: p.y, z: g.space.ground(0, p.x, p.y) },
-    { form: { phase: 1, drain: 0 } },
-  )
+  return { layer: 0, x: p.x, y: p.y, z: g.space.ground(0, p.x, p.y), turn: 0 }
+}
+// 主人公を倒すと、いちばん遠い施設まで引き上げ、次の主人公を初めから探し直す。
+// 残すと、着いた桟橋や倒れた戸口で待ち伏せて、続けて倒すことになる。
+export function depart(g: Game, at: Spot) {
+  const f = captain(g)
+  if (!f || f.dead !== undefined || (f.form['drain'] ?? 0) >= 1) return
+  const home = farthest(g, at)
+  Object.assign(f, { layer: 0, x: home.x, y: home.y, z: home.z, vx: 0, vy: 0, home, aware: 0 })
+  f.form['quit'] = g.tick
+  f.stagger = 0
+  for (const k of ['seen', 'target', 'goal', 'path', 'act'] as const) delete f[k]
+  mood(g, f, 'idle')
 }
 // 背後か、よろめいた時に、楔が刺さった背の傷から血を抜ける。
 export const drainable = (g: Game, f: Foe) =>

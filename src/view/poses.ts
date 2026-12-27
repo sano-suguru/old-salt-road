@@ -174,7 +174,10 @@ export function foeSubject(
   else if (d.size === 'human') s.pitch = pitchOf(g, p, f)
   if (f.act) s.act = actOf(f.act, k)
   if (f.hurt && g.tick - f.hurt < 45 && !f.form['turned']) s.hurt = (g.tick - f.hurt - 1 + k) / rate
-  if (f.stagger > 0) s.stagger = f.stagger / rate
+  // 転んだ者は、伏せてから起き上がる。
+  if (f.form['fallen'] && f.stagger > 0 && f.dead === undefined && d.size === 'human')
+    s.rise = clamp(1 - (f.stagger - k) / 38)
+  else if (f.stagger > 0) s.stagger = f.stagger / rate
   if (f.dead !== undefined) {
     s.dead = (g.tick - f.dead - 1 + k) / rate
     if (f.fell !== undefined) s.fell = f.fell

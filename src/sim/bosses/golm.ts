@@ -192,7 +192,7 @@ function ram(g: Game, f: Foe, d: FoeDef) {
   if (f.form['struck'] || h.layer !== f.layer || Math.abs(h.z - f.z) > 1.6) return
   if (dist(f, h) > d.r + 0.75 || Math.abs(wrap(toward(f, h) - f.facing)) > 1.3) return
   f.form['struck'] = 1
-  harmHero(g, { harm: 46, how: 'crush', from: f.facing, by: f.kind, heavy: true, push: 5 })
+  harmHero(g, { harm: 46, how: 'crush', from: f.facing, by: f.id, heavy: true, push: 5 })
 }
 function feel(g: Game, f: Foe) {
   f.cool['grope'] = g.tick + 3 * rate

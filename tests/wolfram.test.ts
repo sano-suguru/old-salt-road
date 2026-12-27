@@ -3,6 +3,9 @@ import { offers } from '../src/sim/offers.ts'
 import { classes, rate, type Foe } from '../src/sim/state.ts'
 import { arena, at, hunting, put, order, reload, run, wall } from './sim-arena.ts'
 import type { Game } from '../src/sim/game.ts'
+import { die } from '../src/sim/hurt.ts'
+import { succeed } from '../src/sim/story.ts'
+import { dist } from '../src/core/math.ts'
 import { foeOf } from '../src/sim/data/foes.ts'
 
 const hale = (g: Game) => {
@@ -121,5 +124,18 @@ describe('騎士団長ヴォルフラム', () => {
     expect(again.form['phase']).toBe(2)
     expect(again.mind).toBe('chase')
     expect(Math.hypot(again.x - at(next).x, again.y - at(next).y)).toBeLessThan(4)
+  })
+})
+describe('倒した後の黒騎士', () => {
+  it('次の主人公の着く所では待たず、遠い施設から探し直す', () => {
+    const g = arena()
+    const f = guest(g, 1.5, hunting(g))
+    die(g, { by: f.id })
+    const shore = { ...at(g), x: g.state.hero.x + 4, turn: 0 }
+    succeed(g, 'hunter', shore)
+    expect(dist(f, g.state.hero)).toBeGreaterThan(400)
+    expect([f.mind, f.aware, f.target, f.act]).toEqual(['idle', 0, undefined, undefined])
+    run(g, 60 * rate)
+    expect(dist(f, g.state.hero)).toBeGreaterThan(200)
   })
 })

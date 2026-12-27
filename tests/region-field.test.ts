@@ -10,7 +10,7 @@ import type { Foe } from '../src/sim/state.ts'
 import { ignite } from '../src/sim/strike.ts'
 import { hushed } from '../src/world/regions/flower/land.ts'
 import { mast, stake, trenches } from '../src/world/regions/field/land.ts'
-import { arena, carry, hunting, order, put, reload, run, use, village } from './sim-arena.ts'
+import { arena, carry, hunting, order, put, reload, run, use, village, dummy } from './sim-arena.ts'
 import { unreached } from './world-walk.ts'
 
 // 赤旗の古戦場と花の丘。徴兵官オズヴァルトの対処法、倒さずに楔を打つ道、静かな場所の約束を確かめる。
@@ -262,8 +262,8 @@ describe('徴兵官オズヴァルトを倒さずに楔を打つ', () => {
   })
   it('一打ごとの衝撃で、足元の死者がよろめく', () => {
     const g = field(583, 802.6),
-      near = put(g, 'walker', 2, 0),
-      far = put(g, 'walker', 12, 0)
+      near = put(g, 'walker', 2, 0, dummy()),
+      far = put(g, 'walker', 12, 0, dummy())
     use(g, 'drive', 'stake/field/hill')
     expect(near.stagger).toBeGreaterThan(30)
     expect(far.stagger).toBe(0)

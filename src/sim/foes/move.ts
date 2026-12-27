@@ -125,11 +125,13 @@ export function go(g: Game, f: Foe, d: FoeDef, to: Pos, o: Go): boolean {
     }
     // 大きな敵と泳ぐ敵は、段に足を合わせない。
     const strides = d.r > 0.5 || d.float !== undefined
-    while (
-      f.path.length > 1 &&
-      reached(f, 0.38 + d.r * 0.3, f.path[0]!, strides ? undefined : f.path[1])
-    )
-      f.path.shift()
+    const past = (at: Path, after: Path) =>
+      strides
+        ? reached(f, 0.38 + d.r * 0.3, at, undefined)
+        : reached(f, 0.38 + d.r * 0.3, at, after) &&
+          // 角の手前で次の点へ向くと壁に当たり続けるので、見通せるまで角へ寄る。
+          (dist(f, at) < 0.2 || g.router.clear(f.layer, f, after, wants(d, float)))
+    while (f.path.length > 1 && past(f.path[0]!, f.path[1]!)) f.path.shift()
     next = f.path[0]!
     if (f.path.length === 1 && dist(f, next) < 0.4) {
       f.path.length = 0
@@ -172,6 +174,17 @@ export function push(g: Game, f: Foe, d: FoeDef, way: number, o: Go) {
     v = o.speed * clamp(1.4 - off, 0.15, 1) * foot
   f.vx += (Math.cos(way) * v - f.vx) * 0.25
   f.vy += (Math.sin(way) * v - f.vy) * 0.25
+}
+// 転ばせる。起き上がるまで何もできない。
+export function tumble(g: Game, f: Foe, ticks: number) {
+  f.form['fallen'] = 1
+  f.stagger = Math.max(f.stagger, ticks)
+  f.running = false
+  delete f.act
+  g.sound('fall', f, 11, {
+    by: f.id,
+    stuff: foeOf(f.kind).size === 'beast' ? 'wood' : 'flesh',
+  })
 }
 export const halt = (f: Foe) => {
   f.vx *= 0.7
@@ -261,6 +274,16 @@ export function settle(g: Game, f: Foe, d: FoeDef) {
       oy = f.y
     f.x += (f.vx * dt) / parts
     f.y += (f.vy * dt) / parts
+    if (
+      !f.aloft &&
+      f.vz === 0 &&
+      space.sheer(f) &&
+      space.pitch(f, Math.atan2(f.y - oy, f.x - ox)) > 0.25
+    ) {
+      f.x = ox
+      f.y = oy
+      break
+    }
     const goal = f.form['clear'] ? undefined : f.path?.[0]
     if (goal && d.r < 0.5 && d.float === undefined && f.vz === 0)
       keepOn(space, f, { x: ox, y: oy }, goal)

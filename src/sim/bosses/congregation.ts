@@ -107,7 +107,7 @@ deeds['slam'] = (g, f) => {
   delete h.boat
   g.sound('splash', h, 20, { by: f.id })
   g.news.push({ kind: 'shake', force: 0.8, long: 14 })
-  harmHero(g, { harm: 8, how: 'crush', by: f.kind, from: toward(f, h) })
+  harmHero(g, { harm: 8, how: 'crush', by: f.id, from: toward(f, h) })
   g.say('舟がひっくり返った')
 }
 function wail(g: Game, f: Foe) {
@@ -213,5 +213,6 @@ export function regather(g: Game) {
 export function fallen(g: Game) {
   if (g.flag('congregationDown')) return
   g.set('congregationDown')
-  g.say('水の中の影が、ひとつ残らず静かになった')
+  // 心臓を止めて静まった時は、遠い地下にいる。
+  if (!g.state.ending && !g.state.hero.layer) g.say('水の中の影が、ひとつ残らず静かになった')
 }

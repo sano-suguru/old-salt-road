@@ -43,6 +43,7 @@ runner((g) => {
     h.x = v.x + c * side * 1.5
     h.y = v.y + s * side * 1.5
     h.z = g.space.ground(h.layer, h.x, h.y)
-    harmHero(g, { harm: 16, how: 'crush', by: '閉じる弁' })
+    g.say('閉じる弁に挟まれた。弁は鼓動のたびに開き、すぐに閉じる')
+    harmHero(g, { harm: 16, how: 'crush', by: 'valve' })
   }
 })

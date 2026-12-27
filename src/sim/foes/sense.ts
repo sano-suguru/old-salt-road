@@ -51,8 +51,10 @@ export const drowsy = (g: Game, f: Foe) => isDead(f.kind) && !f.layer && !isNigh
 export const behind = (f: Foe, p: { x: number; y: number }) =>
   Math.abs(wrap(toward(f, p) - f.facing)) > 1.9
 // 物音の聞こえる距離に掛ける割合。しゃがんで歩く音は、耳元まで来ないと届かない。
-// 仕事をしている昼の死者は、歩く足音にも手を止めない。
+// 仕事をしている昼の死者は、歩く足音にも手を止めない。鐘、大槌、銃の音は、昼でもよく届く。
+const blast = 16
 const muted = (g: Game, f: Foe, n: { loud: number; by: string }, dull: boolean) => {
+  if (dull && n.loud >= blast) return 0.75
   if (n.by !== 'hero' || !isDead(f.kind) || f.mind === 'chase') return dull ? 0.5 : 1
   return (dull ? (g.state.hero.running ? 0.5 : 0.32) : 1) * (n.loud < 3.3 ? 0.4 : 1)
 }
@@ -150,6 +152,8 @@ export function sense(g: Game, f: Foe, d: FoeDef): View {
       if (s > far) continue
       const near = 1 - s / far
       f.aware = Math.min(1, f.aware + 0.12 + near * 0.5)
+      // 遠くでも、手を止めて見に行く。
+      if (dull && n.loud >= blast) f.aware = Math.max(f.aware, 0.4)
       // 音だけでは、おおよその場所しか分からない。
       const slack = (1 - near) * 2.4,
         r = g.random('ear')

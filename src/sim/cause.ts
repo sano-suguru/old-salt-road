@@ -28,6 +28,7 @@ export function causeOf(g: Game, b: { by: string; how?: Blow['how'] }): string {
     kind = foe?.kind ?? b.by
   if (foe && former(foe)) return `起き上がった前の主人公に${verbs[b.how ?? 'bite']}倒れた`
   if (has(foes, kind)) return `${foeOf(kind).name}に${verbs[b.how ?? 'bite']}倒れた`
+  if (b.by === 'valve') return '閉じる弁に挟まれて倒れた'
   if (b.how === 'burn') return '火に焼かれて倒れた'
   if (b.how === 'drown') return '息が続かず、溺れた'
   if (b.how === 'fall') return '高い所から落ちて倒れた'

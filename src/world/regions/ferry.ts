@@ -23,7 +23,7 @@ const landings: Landing[] = [
     y: 57,
     turn: Math.PI / 2,
     sign: '南　都の西の門',
-    inland: { x: 914.4, y: 246, turn: Math.PI / 2 },
+    inland: { x: 906, y: 291, turn: 1.1 },
   },
   {
     id: 'fortress',

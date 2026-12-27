@@ -1,5 +1,5 @@
 import { former } from '../former.ts'
-import { dist, least, toward } from '../../core/math.ts'
+import { dist, least, toward, wrap } from '../../core/math.ts'
 import { trait } from '../../core/rng.ts'
 import type { Pos } from '../../world/site.ts'
 import type { FoeDef } from '../data/foes.ts'
@@ -7,7 +7,7 @@ import { itemOf } from '../data/items.ts'
 import type { Game } from '../game.ts'
 import { isNight, rate, type Foe, type Mind } from '../state.ts'
 import { deeds, start, tryBlow } from './blow.ts'
-import { face, go, halt, lurch, push } from './move.ts'
+import { face, go, halt, lurch, push, tumble } from './move.ts'
 import { launch } from '../strike.ts'
 import { drowsy, heat, type View } from './sense.ts'
 
@@ -58,7 +58,9 @@ export function rouse(g: Game, f: Foe, v: View, o: { pause: number; lose: number
 }
 // 物音のした所を調べ、何もなければ戻る。
 export function search(g: Game, f: Foe, d: FoeDef, speed: number) {
-  if (!f.seen || age(g, f) > (drowsy(g, f) ? 9 : 26)) {
+  // 昼は、音のした所まで行って何もなければ、すぐに仕事へ戻る。
+  const patience = drowsy(g, f) && f.seen && dist(f, f.seen) < 1.5 ? 9 : 26
+  if (!f.seen || age(g, f) > patience) {
     mood(g, f, isNight(g.state) ? 'wander' : 'idle')
     delete f.seen
     delete f.target
@@ -202,13 +204,18 @@ export function runner(g: Game, f: Foe, d: FoeDef, v: View) {
     const t = v.target ?? f.seen
     if (!t) return
     if (tryBlow(g, f, d, v)) return
-    if (f.form['fallen']) {
-      delete f.form['fallen']
-      mood(g, f, 'notice')
-      f.since = g.tick - 20
+    const s = dist(f, t)
+    // 目の前で急に曲がられると、足がもつれて転ぶ。続けては転ばない。
+    if (
+      s < 3.2 &&
+      Math.hypot(f.vx, f.vy) > d.fast * 0.62 &&
+      Math.abs(wrap(toward(f, t) - f.facing)) > 0.8 &&
+      g.tick > (f.cool['trip'] ?? 0)
+    ) {
+      f.cool['trip'] = g.tick + 7 * rate
+      tumble(g, f, 50)
       return
     }
-    const s = dist(f, t)
     if (s < 1.6 && v.sees) go(g, f, d, t, { speed: d.walk * 1.7, stop: 0.6 })
     else {
       go(g, f, d, t, { speed: d.fast * (0.86 + trait(f.seed, 14) * 0.24), run: true, stop: 0.6 })
@@ -236,10 +243,7 @@ export function crash(g: Game, f: Foe, d: FoeDef) {
   if (Math.hypot(f.vx, f.vy) > d.fast * 0.42 || !f.running) return
   f.vx *= -0.2
   f.vy *= -0.2
-  f.stagger = d.brain === 'charger' ? 75 : 34
-  f.form['fallen'] = 1
-  f.running = false
-  g.sound('fall', f, 16, { by: f.id, stuff: d.size === 'beast' ? 'wood' : 'flesh' })
+  tumble(g, f, d.brain === 'charger' ? 75 : 50)
 }
 // 草、水、寝台の下に伏せて待つ。
 export function crawler(g: Game, f: Foe, d: FoeDef, v: View) {

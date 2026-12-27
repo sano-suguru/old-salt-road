@@ -1,16 +1,17 @@
 import { summit } from './climb.ts'
-import { clamp, dist, least, wrap, turnTo } from '../core/math.ts'
+import { clamp, dist, least, toward, turnTo, wrap } from '../core/math.ts'
 import { dry } from '../world/land.ts'
 import { bank, climbStep, slowed } from '../world/space.ts'
 import { count, load, take } from './bag.ts'
 import { vigor } from './body.ts'
 import { itemOf } from './data/items.ts'
 import { foeOf } from './data/foes.ts'
+import { tumble } from './foes/move.ts'
 import type { Game } from './game.ts'
 import { harmHero } from './hurt.ts'
 import type { Input } from './input.ts'
 import { armOf, begin, follow, hurtFoe, shoot, shove } from './strike.ts'
-import { rate, stageOf, type Hero } from './state.ts'
+import { rate, stageOf, type Foe, type Hero } from './state.ts'
 import { print } from './tracks.ts'
 
 // 主人公の動き。歩き、しゃがみ、走り、梯子、落下、攻撃、組み付かれた時の振りほどき。
@@ -271,35 +272,54 @@ function struggle(g: Game, h: Hero, i: Input) {
     // 息が尽きても、弱い力でもがき続けられる。
     held.pull -=
       (h.cls === 'headsman' ? 30 : h.cls === 'knight' ? 27 : 23) *
-      (h.breath > 15 ? 1 : h.breath > 1 ? 0.6 : 0.35)
-    h.breath = Math.max(0, h.breath - 4)
+      (h.breath > 15 ? 1 : h.breath > 1 ? 0.75 : 0.55)
+    h.breath = Math.max(0, h.breath - 3)
     g.sound('cloth', h, 5, { by: 'hero' })
   }
   if (held.pull <= 0) {
-    delete h.held
-    // 群れの中でも抜け出す間ができるように、寄っていた者も押しのける。
-    h.loose = g.tick + 5 * rate
-    for (const o of g.active) {
-      if (o === f || o.dead !== undefined || o.layer !== h.layer || dist(o, h) > 1.7) continue
-      if (foeOf(o.kind).size !== 'human' || Math.abs(o.z - h.z) > 1.2) continue
-      const a = Math.atan2(o.y - h.y, o.x - h.x)
-      o.vx += Math.cos(a) * 3.4
-      o.vy += Math.sin(a) * 3.4
-      o.stagger = Math.max(o.stagger, 16)
-      if (o.act && o.act.t < o.act.beat[0]) delete o.act
-    }
-    delete h.act
-    const small = foeOf(f.kind).size === 'small'
-    f.stagger = small ? 40 : 34
-    const a = Math.atan2(f.y - h.y, f.x - h.x)
-    f.vx += Math.cos(a) * 4
-    f.vy += Math.sin(a) * 4
-    delete f.act
-    f.cool['grab'] = g.tick + 6 * rate
-    g.sound('shove', h, 8, { by: 'hero', stuff: 'cloth' })
-    act(h, 'shove')
-    h.act!.t = 5
+    burst(g, h, f)
   }
+}
+// 振りほどいて、離れる間を作る。
+const second = { breath: 45, clear: 2.3 } as const
+function burst(g: Game, h: Hero, f: Foe) {
+  delete h.held
+  h.loose = g.tick + 5 * rate
+  // 息が尽きたままだと走り出せず、その場でまた掴まれる。
+  h.breath = Math.max(h.breath, second.breath)
+  g.sound('shove', h, 8, { by: 'hero', stuff: 'cloth' })
+  h.act = { name: 'shove', t: 5, beat: [5, 2, 2], struck: [] }
+  f.cool['grab'] = g.tick + 6 * rate
+  const near = g.active.filter(
+    (o) =>
+      o !== f &&
+      o.dead === undefined &&
+      o.layer === h.layer &&
+      foeOf(o.kind).size === 'human' &&
+      Math.abs(o.z - h.z) < 1.2 &&
+      dist(o, h) < second.clear,
+  )
+  for (const o of near) {
+    const a = toward(h, o)
+    o.vx += Math.cos(a) * 3.8
+    o.vy += Math.sin(a) * 3.8
+    o.stagger = Math.max(o.stagger, 26)
+    if (o.act && o.act.t < o.act.beat[0]) delete o.act
+  }
+  if (foeOf(f.kind).size !== 'human') {
+    f.stagger = foeOf(f.kind).size === 'small' ? 40 : 34
+    f.vx += Math.cos(toward(h, f)) * 4
+    f.vy += Math.sin(toward(h, f)) * 4
+    delete f.act
+    return
+  }
+  // 掴んでいた相手は、いちばん近い仲間へ投げ、まとめて倒す。
+  const mate = least(near, (o) => dist(o, h)),
+    way = toward(h, mate ?? f)
+  tumble(g, f, 62)
+  f.vx = Math.cos(way) * 4.6
+  f.vy = Math.sin(way) * 4.6
+  if (mate) tumble(g, mate, 50)
 }
 function rung(g: Game, h: Hero, i: Input) {
   const c = h.climbing!
@@ -488,10 +508,19 @@ export function slide(g: Game, h: Hero) {
     // 階段の途中では、低い所からも横へ踏み外さない。
     const deck = space.deck(h.layer, old.x, old.y, h.z),
       edge = !deck ? brink.ground : Math.abs(deck.rise ?? 0) > 1 ? 0.6 : brink.deck
+    // 崖は登れない。上から歩いて踏み込むこともない。
+    const onCliff = space.sheer({ ...h, ...old })
+    const face = (x: number, y: number) => {
+      const p = { layer: h.layer, x, y, z: h.z }
+      if (h.vz !== 0 || !space.sheer(p)) return false
+      const rise = space.pitch(p, Math.atan2(y - old.y, x - old.x))
+      return rise > 0.25 || (careful && !onCliff && rise < -0.25)
+    }
     const steep = (x: number, y: number) =>
-      careful &&
-      !afloat &&
-      ((h.z - space.stand(h.layer, x, y, h.z) > edge && !wet(x, y)) || (!!deck && dunk(x, y)))
+      face(x, y) ||
+      (careful &&
+        !afloat &&
+        ((h.z - space.stand(h.layer, x, y, h.z) > edge && !wet(x, y)) || (!!deck && dunk(x, y))))
     if ((!afloat && deep(h.x, h.y)) || steep(h.x, h.y)) {
       const sx = h.x - old.x,
         sy = h.y - old.y

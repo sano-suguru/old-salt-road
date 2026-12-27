@@ -5,7 +5,7 @@ import { ring } from '../src/sim/bosses/sexton.ts'
 import { hurtFoe } from '../src/sim/strike.ts'
 import { core, mouths, seat, valves } from '../src/world/regions/heart/index.ts'
 import { unreached } from './world-walk.ts'
-import { forked, go, input, order, run, village } from './sim-arena.ts'
+import { forked, go, hunting, input, order, put, run, village } from './sim-arena.ts'
 
 const land = () => {
   const g = village()
@@ -150,6 +150,63 @@ describe('墓守', () => {
     expect(f.form['bare']).toBeGreaterThan(0)
     run(g, 5)
     expect(g.state.hero.hp).toBe(100)
+  })
+  it('閉じる弁に挟まれると、理由が出る', () => {
+    const { g, at } = land(),
+      [v] = valves
+    g.set('heartOpen')
+    const said: string[] = []
+    // 開いている間に弁の間へ入り、閉じるまで待つ。
+    at(v.x, v.y)
+    run(
+      g,
+      14 * rate,
+      () => {
+        said.push(...g.news.flatMap((n) => (n.kind === 'say' ? [n.text] : [])))
+        return {}
+      },
+      () => g.state.hero.hp < 100,
+    )
+    said.push(...g.news.flatMap((n) => (n.kind === 'say' ? [n.text] : [])))
+    expect(g.state.hero.hp).toBeLessThan(100)
+    expect(said.some((t) => t.includes('閉じる弁に挟まれた'))).toBe(true)
+  })
+  it('腸の蛇は、閉じた弁の向こうの相手には噛みつかない', () => {
+    for (const shut of [true, false]) {
+      const { g, at, layer } = land(),
+        [v] = valves,
+        c = Math.cos(v.turn),
+        s = Math.sin(v.turn)
+      g.set('heartOpen')
+      for (const o of g.site.seats) g.state.spent[o.id] = 1
+      g.state.foes = []
+      const spot = (d: number) => ({
+        layer,
+        x: v.x + c * d,
+        y: v.y + s * d,
+        z: g.space.ground(layer, v.x + c * d, v.y + s * d),
+      })
+      const pulse = () => {
+        const { beat: b } = g.state
+        b.last = g.tick - Math.round((v.late + (shut ? 60 : 1)) * rate)
+        b.next = g.state.time + 9
+        at(spot(1.4).x, spot(1.4).y)
+        return {}
+      }
+      run(g, 5, pulse)
+      const f = put(g, 'bowel', 0, 0, { ...hunting(g), form: { deep: 0 }, facing: v.turn })
+      Object.assign(f, spot(-1.2))
+      let bit = 0
+      run(g, 4 * rate, () => {
+        pulse()
+        f.aware = 1
+        f.seen = { ...spot(1.4), t: g.tick }
+        if (f.act?.name === 'lunge') bit++
+        return {}
+      })
+      if (shut) expect(bit).toBe(0)
+      else expect(bit).toBeGreaterThan(0)
+    }
   })
   it('傷つくほど段階が進んで鼓動が速くなり、倒すと心臓に触れられる', () => {
     const { g, at } = land()

@@ -10,6 +10,7 @@ import type { Offer } from './offers.ts'
 import { harmHero } from './hurt.ts'
 import { hurtFoe } from './strike.ts'
 import { foeOf } from './data/foes.ts'
+import { tumble } from './foes/move.ts'
 import { rate, type Built, type Vehicle } from './state.ts'
 
 // 荷車とボート、罠、建てた物。
@@ -589,13 +590,9 @@ function trip(g: Game) {
     if (!f) continue
     set.splice(i, 1)
     drop(g, stackOf('snare'), s)
-    f.stagger = 110
     f.vx = f.vy = 0
-    f.running = false
-    f.form['fallen'] = 1
-    delete f.act
     g.sound('latch', s, 9, { by: '' })
-    g.sound('fall', f, 13, { by: f.id, stuff: 'flesh' })
+    tumble(g, f, 110)
   }
 }
 function snares(g: Game, hours: number) {

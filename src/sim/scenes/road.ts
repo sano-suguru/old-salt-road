@@ -261,7 +261,9 @@ scene({
           [-4.4, 0.4],
         ] as const) {
           const f = place(g, 'walker', dug, a + to * far, b, dug.turn, { rise: 0 })
-          f.aware = 0.6
+          f.aware = 1
+          f.mind = 'notice'
+          f.target = 'hero'
           f.seen = { ...g.state.hero, t: g.tick }
           g.sound('dig', f, 0, { far: 24, by: f.id })
         }

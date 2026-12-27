@@ -174,10 +174,13 @@ export function bowel(g: Game, f: Foe, d: FoeDef, v: View) {
       mood(g, f, 'wary')
       return
     }
+    // 閉じた弁や壁の向こうの相手には、体を伸ばしても届かない。
+    const open =
+      g.space.ray(f.layer, { ...f, z: f.z + 0.8 }, { x: t.x, y: t.y, z: t.z + 0.9 }, 'fly') > 0.97
     if (!under) {
       if (f.act) return
       // 地上に出ている間が、打てる時。
-      if (tryBlow(g, f, d, { ...v, sees: true }, ['lunge'])) return
+      if (open && tryBlow(g, f, d, { ...v, sees: true }, ['lunge'])) return
       if (age(g, f) % 9 > 5) dig(1)
       else face(f, d, t)
       halt(f)
@@ -185,7 +188,7 @@ export function bowel(g: Game, f: Foe, d: FoeDef, v: View) {
       return
     }
     // 足の下まで来ると、床が震えてから突き上げる。
-    if (dist(f, t) < 1.1) {
+    if (dist(f, t) < 1.1 && open) {
       halt(f)
       const w = (f.form['wait'] = (f.form['wait'] ?? 0) + 1)
       if (w === 1) {
