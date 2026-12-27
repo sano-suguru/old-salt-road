@@ -596,38 +596,41 @@ export const creatures: Record<string, Creature> = {
     step: () => [use('grind', 0.6, { rate: 0.7 }), use('leather', 0.4, { rate: 0.5 })],
   },
   wolfram: {
-    // ゆっくりした息が兜で響く。ほかの敵より間が長い。
+    // 貫かれた肺で息をする。ほかの敵より間が長く、終わりに血が泡立つ。
     calm: [
-      use('heave', 0.85, { rate: 0.62, peak: [620, 10], low: 2600 }),
-      use('mail', 0.12, { at: 0.6, rate: 0.7 }),
+      use('heave', 0.85, { rate: 0.6, peak: [620, 10], low: 2600 }),
+      use('gurgle', 0.3, { at: 0.55, rate: 0.7, low: 1400 }),
     ],
     fierce: [
-      use('purr', 0.7, { rate: 0.66, peak: [620, 8] }),
-      use('mutant', 0.6, { rate: 0.66, peak: [620, 8] }),
-      use('grate', 0.4, { at: 0.15, rate: 0.6 }),
+      use('purr', 0.7, { rate: 0.62, peak: [620, 8] }),
+      use('mutant', 0.6, { rate: 0.62, peak: [620, 8] }),
+      use('gurgle', 0.35, { at: 0.2, rate: 0.8 }),
     ],
     says: {
-      unsheathe: [
-        use('grate', 0.6, { rate: 0.55 }),
-        use('screech', 0.45, { rate: 0.7, at: 0.1 }),
-        use('wedgeHigh', 0.3, { at: 0.5, rate: 1.5 }),
+      // 石や土を削る鉄。軋みは毎回同じ高さにしない。
+      drag: [
+        use('grate', 0.42, { rate: 0.5, length: 0.9, attack: 0.08 }),
+        use('grind', 0.5, { rate: 0.55, length: 0.9, attack: 0.05 }),
+        use('chainDrag', 0.2, { at: 0.1, rate: 0.6, length: 0.7 }),
       ],
+      swing: [use('grate', 0.4, { rate: 0.7, length: 0.35 }), use('heave', 0.8, { rate: 0.6 })],
       hurt: [
-        use('plate', 0.9, { rate: 0.7 }),
+        use('plate', 0.9, { rate: 0.6 }),
         use('heave', 0.4, { rate: 0.8, peak: [620, 8], length: 0.5 }),
       ],
       die: [
-        use('plate', 0.8, { rate: 0.6 }),
-        use('bodyfall', 0.7, { at: 0.35, rate: 0.7 }),
-        use('heave', 0.7, { at: 0.6, rate: 0.45, peak: [620, 9] }),
-        use('boil', 0.5, { at: 0.9 }),
+        use('plate', 0.8, { rate: 0.5 }),
+        use('bodyfall', 0.8, { at: 0.35, rate: 0.6 }),
+        use('wedgeHigh', 0.5, { at: 0.7, rate: 0.7 }),
+        use('heave', 0.7, { at: 0.9, rate: 0.45, peak: [620, 9] }),
+        use('boil', 0.5, { at: 1.2 }),
       ],
     },
     step: (g) => [
-      ...vary(g, { rate: 0.68, gain: 1.1 }),
-      use('plate', 0.5, { rate: 0.62, at: 0.01 }),
-      use('collar', 0.3, { at: 0.1, rate: 0.7 }),
-      use('bodyDeep', 0.35),
+      ...vary(g, { rate: 0.6, gain: 1.15 }),
+      use('plate', 0.45, { rate: 0.55, at: 0.01 }),
+      use('bodyDeep', 0.5),
+      use('drag', 0.35, { at: 0.2, rate: 0.7, length: 0.6 }),
     ],
   },
   sexton: {

@@ -295,6 +295,11 @@ export class Effects {
           // 天井を這う者は、梁の埃をこぼす。
           if (c.stuff === 'ceiling') this.crumbs(p, c.name === 'hush' ? 16 : 6)
           break
+        case 'drag':
+          // 石を削る鉄は火花を、土を削る鉄は土埃を上げる。
+          if (c.stuff === 'stone' || c.stuff === 'metal') this.sparks(p, 5, 0.6)
+          this.dust(p, 3, 0.25)
+          break
         case 'splash':
           this.splash(p, 9)
           break

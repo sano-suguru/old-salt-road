@@ -10,7 +10,7 @@ import {
   type Ink,
   type Layer,
 } from '../../core/sculpt.ts'
-import { bone, dull, grain, hot, pit, rust, tint, warm } from '../../dead/rot.ts'
+import { bone, dull, grain, pit, rust, tint, warm } from '../../dead/rot.ts'
 
 // 死んだ兵士と騎士の武器。握る所が原点で、先は +x、盾は表が +x を向く。
 const rod = (from: number, to: number, a: number, b = a) => limb(from, 0, 0, to, 0, 0, a, b)
@@ -85,56 +85,6 @@ export const pavise = (black = false) =>
       { field: limb(-0.005, -0.09, 0, -0.005, 0.09, 0, 0.0175), ink: dull(0x2b211c) },
     ]
     return sculpt(grain, [-0.05, -0.29, -0.62], [0.12, 0.29, 0.45], layers)
-  })
-const broad = (x: number) => 0.05 - Math.max(0, x - 0.1) * 0.012 - Math.max(0, x - 1.12) * 0.23
-const chips: Field = (x, y) =>
-  Math.min(
-    Math.hypot(x - 0.62, y - 0.055) - 0.026,
-    Math.hypot(x - 0.93, y + 0.052) - 0.022,
-    Math.hypot(x - 0.38, y + 0.058) - 0.02,
-  )
-const blade: Field = (x, y, z) =>
-  Math.max(
-    0.08 - x,
-    x - 1.31,
-    Math.abs(y) - broad(x),
-    Math.abs(z) - 0.0185 + Math.abs(y) * 0.12,
-    -chips(x, y, z),
-  )
-// 騎士団長ヴォルフラムの両手剣。鍔は下へ折れ曲がり、刃の溝に神の血が焼き付いている。
-export const greatsword = () =>
-  once('foe/arms/greatsword', () => {
-    return sculpt(
-      grain,
-      [-0.4, -0.24, -0.06],
-      [1.34, 0.24, 0.06],
-      [
-        {
-          field: rod(-0.3, 0.1, 0.0215),
-          ink: (x) => (Math.sin(x * 90) > 0.2 ? dull(0x241a1a, 1) : dull(0x3a2a26, 1)),
-        },
-        { field: ball(-0.33, 0, 0, 0.045, 0.045, 0.034), ink: tint(0x4a484c, 1, 7) },
-        {
-          field: join(
-            0.01,
-            limb(0.09, 0, 0, 0.12, 0.17, 0, 0.026, 0.02),
-            limb(0.09, 0, 0, 0.12, -0.17, 0, 0.026, 0.02),
-            limb(0.12, 0.17, 0, 0.18, 0.2, 0, 0.02),
-            limb(0.12, -0.17, 0, 0.18, -0.2, 0, 0.02),
-          ),
-          ink: tint(0x48464c, 1, 7),
-        },
-        {
-          field: blade,
-          ink: (x, y, z, d) => {
-            if (Math.abs(y + Math.sin(x * 14) * 0.006) < 0.0105 && x < 0.98)
-              return x < 0.5 ? hot : warm
-            if (Math.abs(y) > broad(x) - 0.0205) return tint(0xa8aab0, 1.15, 7)
-            return mottle(x, y, z, 14, 3) > 0.66 ? rust(3)(x, y, z, d) : tint(0x3c3c44, 1.1, 7)
-          },
-        },
-      ],
-    )
   })
 // 旗竿。人の丈を超える長さで、先に折れた槍の穂、その下に旗を吊る横木がある。
 export const crossbar = 1.46

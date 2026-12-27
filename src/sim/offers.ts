@@ -388,7 +388,7 @@ function bodyOffers(g: Game, f: Foe, out: Offer[]) {
       out.push({
         act: 'drain',
         target: f.id,
-        text: '鎧の隙間から血を抜く',
+        text: '背の傷から血を抜く',
         p: f,
         time: 70,
         rank: 5,

@@ -31,6 +31,7 @@ export type CueName =
   | 'die'
   | 'fall'
   | 'crawl'
+  | 'drag'
   | 'swim'
   | 'splash'
   // 武器

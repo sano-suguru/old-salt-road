@@ -9,11 +9,31 @@ import type { View } from '../foes/sense.ts'
 import { spawn } from '../foes/spawn.ts'
 import type { Game } from '../game.ts'
 import { rate, type Foe } from '../state.ts'
+import { print } from '../tracks.ts'
 
 // 騎士団長ヴォルフラム。楔を1本打つと現れ、地域から地域へ主人公を探して歩く。位置は保存する。
 export const captain = (g: Game) => g.state.foes.find((f) => f.kind === 'wolfram' && !f.hidden)
 // 見失ってから、しばらくの間か。
 const strayed = (g: Game, f: Foe) => g.tick - (f.form['quit'] ?? -Infinity) < 90 * rate
+// 引いている楔の頭が地面を削る。頭は手から決まった長さだけ遅れて付いてくる。
+const rope = 2.5
+function scrape(g: Game, f: Foe) {
+  const { form } = f
+  let dx = (form['pileX'] ??= f.x - Math.cos(f.facing) * rope) - f.x,
+    dy = (form['pileY'] ??= f.y - Math.sin(f.facing) * rope) - f.y
+  const n = Math.hypot(dx, dy)
+  if (n <= rope) return
+  if (n > rope * 2) [dx, dy] = [-Math.cos(f.facing) * n, -Math.sin(f.facing) * n]
+  const p = { layer: f.layer, x: f.x + (dx / n) * rope, y: f.y + (dy / n) * rope, z: f.z }
+  form['pileRun'] = (form['pileRun'] ?? 0) + Math.hypot(p.x - form['pileX'], p.y - form['pileY'])
+  Object.assign(form, { pileX: p.x, pileY: p.y })
+  // 振っている間は、頭が地面から離れている。
+  if (form['pileRun'] < 0.62 || (f.act && f.act.name !== 'point')) return
+  form['pileRun'] = 0
+  p.z = g.space.stand(p.layer, p.x, p.y, f.z)
+  print(g, p, 'groove', Math.atan2(-dy, -dx), false, 0.95)
+  g.sound('drag', p, 0, { who: f.kind, far: 38, stuff: g.space.footing(p).stuff })
+}
 export function wolfram(g: Game, f: Foe, d: FoeDef, v: View) {
   const h = g.state.hero
   if (f.form['drain']! >= 1) {
@@ -29,12 +49,7 @@ export function wolfram(g: Game, f: Foe, d: FoeDef, v: View) {
     return
   }
   const phase = (f.form['phase'] = f.hp < d.hp * 0.5 ? 2 : 1)
-  if (
-    (g.tick + f.seed) % (f.mind === 'chase' ? 17 : 24) === 0 &&
-    v.d < 40 &&
-    Math.hypot(f.vx, f.vy) > 0.3
-  )
-    g.sound('mail', f, 0, { who: f.kind, far: 34 })
+  scrape(g, f)
   if (f.mind === 'chase') {
     if (!v.target && (!f.seen || g.tick - f.seen.t > 16 * rate)) {
       mood(g, f, 'wary')
@@ -46,14 +61,14 @@ export function wolfram(g: Game, f: Foe, d: FoeDef, v: View) {
     const swinging = h.act && (h.act.name === 'slash' || h.act.name === 'heavy')
     f.guard =
       v.sees &&
-      v.d < 3.4 &&
+      v.d < 3.8 &&
       ((!!swinging && h.act!.t < h.act!.beat[0] + h.act!.beat[1]) ||
-        (phase === 1 && v.d < 2.6 && age(g, f) % 5 < 2.4))
+        (phase === 1 && v.d < 3 && age(g, f) % 5 < 2.4))
     if (!f.guard || (swinging && h.act!.t > h.act!.beat[0] + h.act!.beat[1])) {
       const names =
         phase === 2
           ? ['slash', 'heavy', 'thrust', 'bash']
-          : v.d < 1.4
+          : v.d < 1.6
             ? ['bash', 'slash']
             : ['slash', 'thrust', 'heavy']
       if (tryBlow(g, f, d, v, names)) {
@@ -61,9 +76,9 @@ export function wolfram(g: Game, f: Foe, d: FoeDef, v: View) {
         return
       }
     }
-    if (v.sees && v.d < 3.6 && phase === 1 && age(g, f) % 7 < 3.2) {
+    if (v.sees && v.d < 4 && phase === 1 && age(g, f) % 7 < 3.2) {
       const side = Math.floor(age(g, f) / 7) % 2 ? 1 : -1
-      push(g, f, d, toward(f, t) + side * (1.35 + (2.6 - v.d) * 0.2), {
+      push(g, f, d, toward(f, t) + side * (1.35 + (3 - v.d) * 0.2), {
         speed: d.walk,
         face: toward(f, t),
       })
@@ -97,7 +112,7 @@ export function wolfram(g: Game, f: Foe, d: FoeDef, v: View) {
       // 見失ったら、しばらく別の方を探しに行く。隠れて待てば逃げ切れる。
       f.form['quit'] = g.tick
       delete f.goal
-      if (dist(f, h) < 40) g.say('鎧の音が遠ざかっていく')
+      if (dist(f, h) < 40) g.say('鉄を引きずる音が遠ざかっていく')
     }
     return
   }
@@ -188,7 +203,7 @@ export function call(g: Game) {
     { form: { phase: 1, drain: 0 } },
   )
 }
-// 背後か、膝をついた時に鎧の隙間から血を抜ける。
+// 背後か、よろめいた時に、楔が刺さった背の傷から血を抜ける。
 export const drainable = (g: Game, f: Foe) =>
   f.kind === 'wolfram' &&
   f.dead === undefined &&
@@ -205,7 +220,7 @@ export function drain(g: Game, f: Foe) {
     f.home.turn = f.facing
     delete f.act
     g.sound('sob', f, 0, { who: f.kind, far: 20 })
-    g.say('鎧の中が空になった。膝をついたまま、もう追ってこない')
+    g.say('傷から出る血が止まった。膝をついたまま、もう追ってこない')
   } else {
     f.aware = 1
     f.seen = { ...g.state.hero, t: g.tick }

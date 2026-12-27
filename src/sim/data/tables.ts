@@ -388,7 +388,6 @@ export const tables: Record<string, Loot> = {
     list: [
       ['mail', 2, 1, 1],
       ['helm', 2, 1, 1],
-      ['sword', 2, 1, 1],
       ['whiteStone', 1.5, 1, 2],
     ],
   },

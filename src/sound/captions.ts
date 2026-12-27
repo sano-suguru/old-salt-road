@@ -85,6 +85,7 @@ export const sounds: Record<CueName, string> = {
   laugh: '笑い声',
   chew: '噛む音',
   wing: '羽音',
+  drag: '重い物を引きずる音',
   slither: '這いずる音',
   grind: '石の擦れる音',
   mutter: 'つぶやく声',
@@ -240,11 +241,11 @@ const voiced: Record<string, Said> = {
     moan: '濡れた巨大な物が回る音',
   },
   wolfram: {
-    step: '拍車の鳴る重い足音',
-    breath: '兜にこもる長い息',
-    moan: '兜にこもる長い息',
+    step: '片足を引く重い足音',
+    drag: '引きずる鉄の音',
+    breath: '血の泡立つ長い息',
+    moan: '血の泡立つ長い息',
     growl: '兜にこもる低い声',
-    unsheathe: '長い刃を抜く音',
   },
   sexton: {
     step: '骨と肉の足音',

@@ -33,7 +33,7 @@ const count = (hp: number) => {
 }
 
 describe('騎士団長ヴォルフラム', () => {
-  it('始めは盾で受けながら回り込み、傷つくと受けずに走って打ち続ける', () => {
+  it('始めは楔で受けながら回り込み、傷つくと受けずに走って打ち続ける', () => {
     const { hp } = foeOf('wolfram')
     const first = count(hp),
       last = count(hp * 0.4)
@@ -66,7 +66,7 @@ describe('騎士団長ヴォルフラム', () => {
       () => ({ crouch: true }),
       () => f.mind !== 'chase' && f.mind !== 'wary',
     )
-    expect(said).toContain('鎧の音が遠ざかっていく')
+    expect(said).toContain('鉄を引きずる音が遠ざかっていく')
     let near = Infinity
     run(g, 60 * rate, () => {
       near = Math.min(near, Math.hypot(f.x - at(g).x, f.y - at(g).y))
