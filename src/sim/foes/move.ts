@@ -295,10 +295,19 @@ export function settle(g: Game, f: Foe, d: FoeDef) {
           const door = barrier(g, b)
           if (!door || f.dead !== undefined) continue
           const s = doorState(g, door)
-          // 知恵の残る者は、鍵のない戸を開ける。
-          if (d.climb && !s.locked && !s.boards && !s.open && s.hp > 0 && d.size === 'human')
+          // 知恵の残る者は、鍵のない戸を開ける。走る死者は、開けずに体で叩く。
+          if (
+            d.climb &&
+            d.brain !== 'runner' &&
+            !s.locked &&
+            !s.boards &&
+            !s.open &&
+            s.hp > 0 &&
+            d.size === 'human'
+          )
             setDoor(g, door, true, 1, f.id)
-          else if (f.mind === 'chase' || f.mind === 'wary') pound(g, f, d, door)
+          // 見失った者は、中で音がした時だけ叩く。
+          else if (f.mind === 'chase' || (f.mind === 'wary' && f.aware > 0.5)) pound(g, f, d, door)
         }
       }
       const water = space.water(f.layer, f.x, f.y)

@@ -9,7 +9,7 @@ export const aims: Record<(typeof stakeOrder)[number], { name: string; steps: re
     name: '赤旗の古戦場',
     steps: [
       { if: 'been/field', text: '丘の頂に、楔が立っている。麓には、納骨所の口もある' },
-      { text: '南の、赤旗の並ぶ丘の頂にある' },
+      { text: '五つ岩の村から南へ下った、赤旗の並ぶ丘の頂にある' },
     ],
   },
   marsh: {
@@ -24,7 +24,7 @@ export const aims: Record<(typeof stakeOrder)[number], { name: string; steps: re
         if: 'been/marsh',
         text: '沈んだ礼拝堂の底にある。水があるうちは息が続かない。東の土手の小屋に、水門の巻き上げ機がある',
       },
-      { text: '南東の、沈んだ礼拝堂にある' },
+      { text: '五つ岩の村から南東へ下った沼の、沈んだ礼拝堂にある' },
     ],
   },
   mine: {
@@ -38,7 +38,7 @@ export const aims: Record<(typeof stakeOrder)[number], { name: string; steps: re
         if: 'been/mine',
         text: '高台に出ているのは楔の頭だけだ。打つ所は、竪坑の下のいちばん奥にある',
       },
-      { text: '東の、血を掘っていた坑道の奥にある' },
+      { text: '沼の東の高台で、血を掘っていた坑道の奥にある' },
     ],
   },
   fortress: {
@@ -52,7 +52,7 @@ export const aims: Record<(typeof stakeOrder)[number], { name: string; steps: re
         if: 'been/fortress',
         text: '骨の門の内側にある。広間の眼は、照らした者を見つける。北の岩場の割れ目から、眼の裏へ抜けられる',
       },
-      { text: '東の果ての、崖の上の城にある' },
+      { text: '都の北東の、崖の上の城にある' },
     ],
   },
 }

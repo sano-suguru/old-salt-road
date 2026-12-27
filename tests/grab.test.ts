@@ -11,7 +11,7 @@ function caught(cls: ClassId, kinds: readonly string[], time = night) {
   const g = arena({ cls, time, lay: (s) => s.wall(wall(-1.1, 0, 0.1, 4)) })
   const h = g.state.hero
   const foes = kinds.map((k, i) =>
-    put(g, k, [0.8, 0.5, 0.5][i]!, [0, 1.1, -1.1][i]!, { ...hunting(g), facing: Math.PI }),
+    put(g, k, i ? 0.5 : 0.8, [0, 1.1, -1.1][i], { ...hunting(g), facing: Math.PI }),
   )
   run(g, 4 * rate, {}, () => !!h.held)
   expect(h.held).toBeDefined()

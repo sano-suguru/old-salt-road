@@ -100,7 +100,11 @@ function drivenDown(g: Game, id: string) {
   const n = state.stakes.length
   g.sound('quake', state.hero, 60, { by: '' })
   g.news.push({ kind: 'shake', force: 1, long: 90 })
-  g.say(n < 4 ? `楔が沈み、赤い光が消えた。残り${4 - n}本` : '最後の楔が沈み、赤い光が消えた')
+  g.say(
+    n < 4
+      ? `楔が沈み、赤い光が消えた。残り${4 - n}本`
+      : '最後の楔が沈み、赤い光が消えた。だが、都の方から鼓動がまだ聞こえる',
+  )
   // 大きな場面の後は、しばらく流れ込みを止める。
   state.flags['calm'] = state.time + 2.5
   // 打った衝撃で、近くの死者は倒れる。

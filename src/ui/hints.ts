@@ -2,6 +2,7 @@ import type { Action } from '../app/settings.ts'
 import type { Game } from '../sim/game.ts'
 import { itemOf } from '../sim/data/items.ts'
 import { count, twoHands } from '../sim/bag.ts'
+import { bleeding } from '../sim/hurt.ts'
 import { canThrow } from '../sim/gear.ts'
 import { isNight } from '../sim/state.ts'
 import { unaware } from '../sim/strike.ts'
@@ -60,9 +61,24 @@ export const hints: readonly Hint[] = [
   },
   {
     id: 'bleed',
-    text: '血が出ている。{bag} で持ち物を開き、包帯を巻く。包帯は布から作れる。なければ手で押さえる',
-    by: ['bag'],
-    long: 8,
+    text: '血が出ている。{quick2} で包帯を巻く。包帯がなければ、同じキーで傷を手で押さえる。終わるまで動かない',
+    by: ['quick2'],
+    long: 9,
+  },
+  {
+    id: 'mend',
+    text: '減った体力は、寝床で眠ると戻る。薬草を食べても少し戻る。ひどく飢えたり渇いたりしていると戻らない',
+    quiet: true,
+    when: (g) => g.state.hero.hp < 60 && bleeding(g.state.hero) < 0.1 && !foeNear(g, 20),
+    long: 10,
+  },
+  {
+    id: 'heart',
+    text: '楔は4本とも打った。鼓動はまだ聞こえる。次に向かう所は、{map} の地図の下に書いてある',
+    quiet: true,
+    when: (g) => !!g.state.flags['heartOpen'] && !g.state.flags['been/heart'],
+    by: ['map'],
+    long: 12,
   },
   {
     id: 'break',

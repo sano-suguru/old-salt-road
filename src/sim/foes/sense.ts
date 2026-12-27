@@ -56,7 +56,8 @@ const blast = 16
 const muted = (g: Game, f: Foe, n: { loud: number; by: string }, dull: boolean) => {
   if (dull && n.loud >= blast) return 0.75
   if (n.by !== 'hero' || !isDead(f.kind) || f.mind === 'chase') return dull ? 0.5 : 1
-  return (dull ? (g.state.hero.running ? 0.5 : 0.32) : 1) * (n.loud < 3.3 ? 0.4 : 1)
+  // 物音を調べている者は、手を止めて耳を澄ましている。
+  return (dull && f.mind !== 'wary' ? (g.state.hero.running ? 0.5 : 0.32) : 1) * (n.loud < 3.3 ? 0.4 : 1)
 }
 // 血の匂いが届く距離。
 const scentOf = (g: Game, d: FoeDef) => {

@@ -3,7 +3,7 @@ import { places } from '../src/world/chart.ts'
 import { stalk } from '../src/sim/bosses/wolfram.ts'
 import { spawn } from '../src/sim/foes/spawn.ts'
 import { harmBuilt, plans } from '../src/sim/works.ts'
-import { arena, bagAt, carry, mid, order, run } from './sim-arena.ts'
+import { arena, bagAt, carry, go, mid, order, run, village } from './sim-arena.ts'
 
 describe('建築', () => {
   const site = { do: 'build', kind: 'post', x: mid.x + 1.4, y: mid.y, turn: 0 } as const
@@ -57,5 +57,27 @@ describe('騎士団長ヴォルフラム', () => {
     for (let i = 0; i < 24000; i++) stalk(g, 1 / 2400)
     expect(far()).toBeLessThan(65)
     expect(far()).toBeGreaterThan(45)
+  })
+})
+describe('舟', () => {
+  it('どちらへ漕いでも、桟橋の板の下へ入らない', () => {
+    for (let k = 0; k < 12; k++) {
+      const g = village(),
+        h = g.state.hero
+      for (const s of g.site.seats) g.state.spent[s.id] = 1
+      run(g, 2)
+      const boat = g.state.vehicles.find((v) => v.kind === 'boat')!
+      h.boat = boat.id
+      let under = 0
+      run(g, 300, () => {
+        if (g.space.stand(0, boat.x, boat.y, boat.z + 1.5) > boat.z + 0.1) under++
+        return go((k * Math.PI) / 6)
+      })
+      expect(under, `${k}`).toBe(0)
+      // 板に寄せて止まった後も、離れられる。
+      const { x, y } = boat
+      run(g, 300, go(Math.PI))
+      if (k === 0) expect(Math.hypot(boat.x - x, boat.y - y)).toBeGreaterThan(3)
+    }
   })
 })

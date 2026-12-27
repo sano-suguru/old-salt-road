@@ -1,4 +1,4 @@
-import { entriesOf, has } from '../../core/keys.ts'
+import { entriesOf } from '../../core/keys.ts'
 import { coast, places, roads, size, tracks, veins, type Place } from '../../world/chart.ts'
 import { cell, seen } from '../../sim/map.ts'
 import type { Game } from '../../sim/game.ts'
@@ -84,8 +84,8 @@ function draw(g: Game, c: HTMLCanvasElement, near: boolean) {
   const p = c.getContext('2d')!,
     { state, site } = g
   const S = near ? zoomed : whole,
-    h = state.hero,
-    at = h.layer && has(places, state.region) ? places[state.region] : h
+    // 地下の座標は、地上の真下に合わせてある。
+    at = state.hero
   // 紙の左上に来る所。
   const X = near ? Math.max(0, Math.min(size.w - W / S, at.x - W / S / 2)) : 0,
     Y = near ? Math.max(0, Math.min(size.h - H / S, at.y - H / S / 2)) : 0
@@ -335,7 +335,7 @@ function draw(g: Game, c: HTMLCanvasElement, near: boolean) {
   // 今いる所と向き。
   p.save()
   p.translate(me.x, me.y)
-  p.rotate(h.facing)
+  p.rotate(at.facing)
   p.fillStyle = '#1c1412'
   p.strokeStyle = '#efe2bd'
   p.lineWidth = 1.5

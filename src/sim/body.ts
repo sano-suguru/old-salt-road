@@ -357,7 +357,11 @@ export function treated(g: Game, at: number, id: string) {
   if (!w || !take(h.bag, id)) return
   const how = itemOf(id).medicine
   if (how === 'salve') w.rot = Math.max(0, w.rot - 0.65)
-  else w.dressed = true
+  else {
+    w.dressed = true
+    // 血を止めて息をつくと、少し持ち直す。
+    if (how === 'bandage') h.hp = Math.min(most(h), h.hp + 6)
+  }
   g.sound('cloths', h, 2, { by: 'hero' })
   g.say(
     how === 'salve'

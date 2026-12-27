@@ -25,16 +25,16 @@ export const hurry = (g: Game, f: Foe, d: FoeDef) =>
 export function rouse(g: Game, f: Foe, v: View, o: { pause: number; lose: number }): boolean {
   if (f.mind === 'chase') {
     // 夜は、見失っても足音をたどって追い続ける。しゃがむか、立ち止まれば途切れる。
-    const night = isNight(g.state),
-      h = g.state.hero
-    if (night && f.seen && !v.sees && !h.crouch && h.speed > 0.5 && v.d < 10 && h.layer === f.layer)
+    const h = g.state.hero,
+      steps = !h.crouch && h.speed > 0.5,
+      // 部屋へ入って音を立てずにいれば、戸の外の者は早く諦める。
+      shut = !v.sees && !steps && !!g.site.room(h) && g.site.room(h) !== g.site.room(f),
+      patience = shut ? 0.6 : isNight(g.state) ? 1.6 : 1
+    if (isNight(g.state) && f.seen && !v.sees && steps && v.d < 10 && h.layer === f.layer)
       f.seen = { layer: h.layer, x: h.x, y: h.y, z: h.z, t: f.seen.t }
     // 見えないまま最後の場所へ着いたか、長く見ていなければ、辺りを探す。
     const old = f.seen ? g.tick - f.seen.t : Infinity
-    if (
-      !v.target &&
-      (old > o.lose * (night ? 1.6 : 1) * rate || (!v.sees && dist(f, f.seen!) < 1.3))
-    ) {
+    if (!v.target && (old > o.lose * patience * rate || (!v.sees && dist(f, f.seen!) < 1.3))) {
       mood(g, f, 'wary')
       f.aware = 0.4
     }
