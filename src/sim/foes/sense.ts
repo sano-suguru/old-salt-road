@@ -147,10 +147,8 @@ export function sense(g: Game, f: Foe, d: FoeDef): View {
       const s = Math.hypot(n.x - f.x, n.y - f.y)
       if (s > far || (sleeps && n.loud < 8 && s > 1.4)) continue
       if (Math.abs(n.z - f.z) > 1.8) far *= 0.62
-      if (
-        s > 3 &&
-        g.space.ray(f.layer, { ...f, z: f.z + 1.2 }, { x: n.x, y: n.y, z: n.z + 0.8 }) < 0.95
-      )
+      // 戸や壁越しの音は、すぐ外にいる者にも弱まって届く。
+      if (g.space.ray(f.layer, { ...f, z: f.z + 1.2 }, { x: n.x, y: n.y, z: n.z + 0.8 }) < 0.95)
         far *= 0.6
       if (s > far) continue
       const near = 1 - s / far

@@ -1,20 +1,29 @@
 import { describe, expect, it } from 'vitest'
-import { doorState, middle, outward } from '../src/sim/doors.ts'
+import { dist } from '../src/core/math.ts'
+import { foeOf } from '../src/sim/data/foes.ts'
+import { doorState, middle, outward, setDoor, swing } from '../src/sim/doors.ts'
 import { offers } from '../src/sim/offers.ts'
+import { sense } from '../src/sim/foes/sense.ts'
 import type { Input } from '../src/sim/input.ts'
 import { rate } from '../src/sim/state.ts'
 import { hunting, put, run, village } from './sim-arena.ts'
 
 // 追われて村の家へ逃げ込み、戸を閉めた所から始める。敵は戸のすぐ外にいる。
 const night = 47
-function inside(kinds: readonly string[]) {
+function inside(kinds: readonly string[], front = false) {
   const g = village(),
     h = g.state.hero
   for (const s of g.site.seats) g.state.spent[s.id] = 1
   g.state.beat.next = 1e6
-  const door = g.site.doors.find(
-    (d) => !d.layer && d.hard === 60 && Math.hypot(d.x - 422, d.y - 226) < 12,
-  )!
+  // 薬屋の玄関は、すぐ外の敵が中の音をいちばん近くで聞く。
+  const door = g.site.doors.find((d) => {
+    const at = middle(d)
+    return (
+      !d.layer &&
+      d.hard === 60 &&
+      (front ? dist(at, { x: 424.6, y: 228.8 }) < 0.5 : Math.hypot(d.x - 422, d.y - 226) < 12)
+    )
+  })!
   const m = middle(door),
     o = outward(door),
     side = (far: number) => ({ layer: 0, x: m.x + Math.cos(o) * far, y: m.y + Math.sin(o) * far })
@@ -45,6 +54,46 @@ describe('夜に家へ逃げ込む', () => {
       expect(doorState(g, door).hp).toBeGreaterThan(0)
       expect(foes.every((f) => f.mind !== 'chase')).toBe(true)
       expect(h.hp).toBeGreaterThan(55)
+    },
+  )
+  it.each([[['walker']], [['walker', 'walker']], [['runner']]])(
+    '%s に追われていても、戸を閉めて少し奥へ歩き、しゃがんで包帯を巻き終えられる',
+    (kinds) => {
+      const { g, h, door, foes, wait } = inside(kinds, true)
+      h.wounds = [{ kind: 'cut', part: 'arm', grade: 0.4, rot: 0, since: g.tick }]
+      h.bag.push({ id: 'bandage', n: 1 })
+      wait({ mx: -0.4, my: -0.8 }, 0.5)
+      wait({ crouch: true }, 0.5)
+      wait({ crouch: true, commands: [{ do: 'quick', slot: 1 }] }, 1 / rate)
+      wait({ crouch: true }, 20)
+      expect(h.wounds.every((w) => w.dressed)).toBe(true)
+      expect(doorState(g, door).hp).toBeGreaterThan(0)
+      expect(foes.every((f) => f.mind !== 'chase')).toBe(true)
+      expect(h.hp).toBeGreaterThan(60)
+    },
+  )
+  it.each([
+    [false, false],
+    [true, true],
+  ])(
+    '包帯を巻く小さな音は、開いた戸のすぐ外には聞こえ、閉じた戸の外には聞こえない（開: %s）',
+    (open, hears) => {
+      const { g, h, door, foes } = inside(['walker'], true)
+      const f = foes[0]!
+      setDoor(g, door, open)
+      for (let i = 0; i < rate; i++) swing(g)
+      g.state.noises = []
+      // 戸を挟んで 1.8 m に置き、背を向けさせて、姿ではなく音だけを比べる。
+      const m = middle(door)
+      for (const p of [h, f]) {
+        const k = 0.9 / dist(m, p)
+        Object.assign(p, { x: m.x + (p.x - m.x) * k, y: m.y + (p.y - m.y) * k })
+      }
+      Object.assign(f, { mind: 'chase', aware: 0.8, facing: Math.atan2(f.y - h.y, f.x - h.x) })
+      delete f.seen
+      Object.assign(h, { crouch: true })
+      g.sound('cloths', h, 2, { by: 'hero' })
+      expect(sense(g, f, foeOf(f.kind)).heard).toBe(hears)
     },
   )
   it('中で走り回れば、戸を破って入ってくる', () => {

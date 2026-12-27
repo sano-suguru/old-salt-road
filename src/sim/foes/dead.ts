@@ -2,7 +2,7 @@ import { former } from '../former.ts'
 import { dist, least, toward, wrap } from '../../core/math.ts'
 import { trait } from '../../core/rng.ts'
 import type { Pos } from '../../world/site.ts'
-import type { FoeDef } from '../data/foes.ts'
+import { foeOf, type FoeDef } from '../data/foes.ts'
 import { itemOf } from '../data/items.ts'
 import type { Game } from '../game.ts'
 import { isNight, rate, type Foe, type Mind } from '../state.ts'
@@ -29,12 +29,17 @@ export function rouse(g: Game, f: Foe, v: View, o: { pause: number; lose: number
       steps = !h.crouch && h.speed > 0.5,
       // 部屋へ入って音を立てずにいれば、戸の外の者は早く諦める。
       shut = !v.sees && !steps && !!g.site.room(h) && g.site.room(h) !== g.site.room(f),
-      patience = shut ? 0.6 : isNight(g.state) ? 1.6 : 1
+      // 戸を破るより先に諦める長さ。閉めた後に歩き回れば、破られる。
+      lose = !shut
+        ? o.lose * (isNight(g.state) ? 1.6 : 1)
+        : foeOf(f.kind).size === 'human'
+          ? Math.min(4.2, o.lose * 0.6)
+          : o.lose * 0.6
     if (isNight(g.state) && f.seen && !v.sees && steps && v.d < 10 && h.layer === f.layer)
       f.seen = { layer: h.layer, x: h.x, y: h.y, z: h.z, t: f.seen.t }
     // 見えないまま最後の場所へ着いたか、長く見ていなければ、辺りを探す。
     const old = f.seen ? g.tick - f.seen.t : Infinity
-    if (!v.target && (old > o.lose * patience * rate || (!v.sees && dist(f, f.seen!) < 1.3))) {
+    if (!v.target && (old > lose * rate || (!v.sees && dist(f, f.seen!) < 1.3))) {
       mood(g, f, 'wary')
       f.aware = 0.4
       if (shut) f.form['shut'] = 1
