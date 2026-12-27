@@ -123,6 +123,7 @@ uniform vec2 shades[${leakLimit}];
 uniform float fog;
 uniform vec2 clouds;
 uniform vec3 mist;
+uniform float rainy;
 uniform vec4 bodies[${bodyLimit}];
 uniform int bodyCount;
 uniform vec3 nearA,nearB;
@@ -188,6 +189,28 @@ void main(){
   ichor=blood*mix(vec3(.2,.012,.012),vec3(1.05,.42,.08),clamp(band*band*.9+.5*crest+.25*foam,0.,1.))*mix(.75,1.35,mist.y);
   tile.rgb=mix(tile.rgb,ichor,blood);
  }
+ // 雨に濡れた面は色が深くなり、平らな所には水たまりができる。
+ float damp=water?0.:rainy*(1.-cover)*(1.-cover),pool=0.,shore=0.,bare=0.;
+ vec3 ring=vec3(0.);
+ if(damp>0.){
+  vec2 q=floor(p.xy*24.)/24.;
+  float level=smoothstep(.93,.985,n.z)*step(abs(p.z-eye.z),3.);
+  // 草の根元には溜まらず、土と石の窪みに溜まる。
+  bare=smoothstep(.012,-.006,tile.g-max(tile.r,tile.b));
+  float dip=roll(q*.58+31.)*.6+roll(q*1.7)*.28+roll(q*5.3)*.12;
+  pool=damp*level*bare*smoothstep(.595,.615,dip);
+  shore=pool*smoothstep(.655,.62,dip);
+  tile.rgb*=mix(1.,mix(1.,.9,day),damp);
+  tile.rgb=mix(tile.rgb,tile.rgb*tile.rgb*1.5,.3*damp);
+  if(pool>0.){
+   n=normalize(mix(n,vec3(0.,0.,1.),pool));
+   tile.rgb*=mix(1.,.42,pool);
+   // 粒が落ちるたびに、小さな輪が広がる。
+   vec2 cell=floor(q*1.9),from=fract(q*1.9)-.5;
+   float phase=fract(mist.z*1.4+dust(cell)),away=length(from-.24*(vec2(dust(cell+3.),dust(cell+7.))-.5));
+   ring=vec3(.5,.6,.72)*step(abs(away-phase*.42),.035)*(1.-phase)*pool*rainy;
+  }
+ }
  // 床と地面の影だけをぼかす。
  float blur=n.z>.6?.075:-.045;
  float view=seen(p,max(blur,0.));
@@ -219,6 +242,13 @@ void main(){
  vec3 lit=sunColor*direct+skyColor*outer*(.62+.38*n.z)*(1.-.35*walk)*(1.-.32*veil);
  float shine=dot(n,normalize(sunDir+toEye));
  vec3 spark=water?sunColor*direct*(crest*.22+.5*step(.985,shine)*step(.55,dust(floor(p.xy*24.)+floor(mist.z*3.)))):sunColor*direct*b.a*.5*step(.93,shine);
+ // 水たまりは空の明るさを映す。
+ if(pool>0.){
+  // ゆっくり流れる雲と、縁に集まる光。
+  float drift=roll(p.xy*.42+vec2(mist.z*.05,p.z))*.65+roll(p.xy*1.5-vec2(mist.z*.12,0.))*.35;
+  float glance=floor(smoothstep(.3,.72,drift)*4.+.5)/4.;
+  spark+=pool*(vec3(dot(skyColor,vec3(.35,.5,.15)))*vec3(.86,.94,1.08)*(.05+.17*glance+.16*shore)+ring*(.12+.3*day));
+ }
  float r=distance(p.xy,eye.xy);
  // 灯りのない夜は、慣れた目で周りだけが分かる。昼の屋内は窓の明かりで部屋の奥まで分かる。
  lit+=mix(night.rgb,max(night.rgb,vec3(.64,.68,.8)*day),cover)*smoothstep(9.5+4.*max(day,eye.w),3.,r)*(.6+.4*n.z);
@@ -296,6 +326,14 @@ void main(){
   // 地面への灯りを弱め、その上に立つ物を浮かせる。
   power*=mix(1.,.8,step(tall,.2)*step(.4,n.z));
   lit+=hue*power*(.22+.95*max(0.,dot(n,dir)));
+  if(damp>0.&&n.z>.7&&cones[i].w==0.){
+   // 灯りは、濡れた地面に手前へ伸びる筋として映る。
+   float rise=max(d.z,.05)/toEye.z;
+   vec2 miss=d.xy+toEye.xy*rise,away=normalize(toEye.xy);
+   float side=dot(miss,vec2(-away.y,away.x)),along=dot(miss,away);
+   float glint=exp(-side*side*mix(3.,6.,pool)-along*along*.2)*mix(.3*damp*bare,1.15,pool)*(1.-smoothstep(hues[i].w*.6,hues[i].w,length(d)));
+   if(glint>.01)spark+=hue*lamps[i].w*clear(i,-d.xy,0.,.02,.12)*glint*(.55+.45*roll(floor(p.xy*24.)*.21+mist.z*.6));
+  }
   spark+=hue*power*b.a*1.3*smoothstep(mix(.7,.93,b.a),1.,dot(n,normalize(dir+toEye)));
  }
  // 火に照らされた所は、目の届く範囲の外でも見える。

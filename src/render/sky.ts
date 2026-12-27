@@ -26,6 +26,8 @@ export type Climate = {
   strength: number
   // 1は屋外、0は屋内や地下。
   layer: number
+  // 雨と、上がった後に残る濡れ。
+  wet?: number
   seconds: number
   // 地域ごとの空気。sun は、白い岩や花で照り返しの強い土地の日差しを抑え、夕方の色も変える。
   // moon は、夜だけに掛ける明るさの割合。
@@ -60,12 +62,13 @@ export function skyOf(c: Climate): Sky {
       clouds: [0, 0],
       haze: [0, 0.5, 0.075],
       mist: c.cast?.mist ?? 0,
+      wet: 0,
     }
   const day = daylight(c.hour),
     dusk = 4 * day * (1 - day)
   // 夜の雨と霧まで昼と同じ割合で暗くすると、足元と輪郭が読めなくなる。
   const lost = { clear: 0, cloud: 0, rain: 0.5, fog: 0.6, ash: 0.4 }[c.weather],
-    veil = 1 - lost * s * (0.35 + 0.65 * day)
+    veil = 1 - lost * s * (0.2 + 0.8 * day)
   // 日差しが弱い天気では、空全体からの光で補い、昼らしい明るさを保つ。
   const spread =
     1 +
@@ -115,5 +118,6 @@ export function skyOf(c: Climate): Sky {
     ],
     haze: [0.0052 * day + 0.003, 0.2 + 0.34 * (1 - day), 0.013 + 0.065 * (1 - day)],
     mist: Math.max(c.cast?.mist ?? 0, c.weather === 'fog' ? 0.75 * s : 0),
+    wet: c.wet ?? 0,
   }
 }
