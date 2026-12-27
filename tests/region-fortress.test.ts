@@ -8,6 +8,7 @@ import { offers } from '../src/sim/offers.ts'
 import { rate, type Foe } from '../src/sim/state.ts'
 import { around, eyeGate } from '../src/world/regions/fortress/socket.ts'
 import { floor, seat, socket } from '../src/world/regions/fortress/land.ts'
+import { Router } from '../src/world/route.ts'
 import { inBox } from '../src/world/site.ts'
 import { glasses, toEye } from '../src/world/regions/fortress/ward.ts'
 import { carry, reload, run, use, village } from './sim-arena.ts'
@@ -363,3 +364,44 @@ test('割れ目と、そこへ案内する物は、初めの向きの画面で�
   for (const p of [cleft, find('fortress/shore'), find('fortress/cairn')])
     expect(hidden(p), `${p.x}, ${p.y}`).toBe(false)
 })
+
+// 割れ目の中から、管の道の入口まで歩く。
+const pass = (how: { crouch?: boolean; run?: boolean }) => {
+  const g = village(),
+    h = g.state.hero,
+    deep = g.site.survey.caves.findIndex((c) => c.plan.id === 'fortress-below') + 1,
+    to = { layer: deep, x: 1192.4, y: 156.4, z: g.site.ground(1192.4, 156.4, deep) }
+  carry(g)
+  move(g, 1186.8, 127, deep)
+  run(g, 30)
+  const way = new Router(g.space).find(h, to, {
+    r: 0.28,
+    tall: 1.7,
+    climb: true,
+    vault: false,
+    most: 60000,
+    within: 0.6,
+  })!
+  let at = 0,
+    chased = false
+  const left = () => Math.hypot(to.x - h.x, to.y - h.y)
+  run(
+    g,
+    30 * 60,
+    () => {
+      chased ||= g.state.foes.some((f) => f.kind === 'basilisk' && f.mind === 'chase')
+      const p = way[at]!
+      if (Math.hypot(p.x - h.x, p.y - h.y) < 0.5 && at < way.length - 1) at++
+      const aim = Math.atan2(p.y - h.y, p.x - h.x)
+      return { mx: Math.cos(aim), my: Math.sin(aim), aim, ...how }
+    },
+    () => left() < 0.8,
+  )
+  return { left: left(), chased }
+}
+test('割れ目から管の道までは、しゃがめばバジリスクに気づかれずに抜けられ、走れば追われる', () => {
+  const low = pass({ crouch: true })
+  expect(low.left).toBeLessThan(1)
+  expect(low.chased).toBe(false)
+  expect(pass({ run: true }).chased).toBe(true)
+}, 60000)

@@ -265,7 +265,8 @@ function nest(s: Site) {
     reach: 1.8,
   })
   s.seat('basilisk', 'basilisk', { ...s.at(1184.6, 157.4), turn: 2.6 }, { mood: 'asleep' })
-  s.seat('basilisk2', 'basilisk', { ...s.at(1189.6, 155.4), turn: 0.6 })
+  // 割れ目と地下倉のどちらから入っても、姿を見てから管の道へ抜けるか選べるように、奥の南側で背を向けて待つ。
+  s.seat('basilisk2', 'basilisk', { ...s.at(1183.6, 160.4), turn: 1.6 })
   s.zone('nest', 1184, 158, 9, { name: '石の番兵の間', wide: true })
 }
 function nerves(s: Site) {
