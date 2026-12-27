@@ -111,7 +111,7 @@ class Furnisher {
         left: string[] = []
       for (const f of fits) {
         const [name, o] = typeof f === 'string' ? ([f, {}] as const) : f
-        const spot = this.fit(spec, name, o)
+        const spot = this.fit(spec, name, o, k >= 30)
         if (spot) spots.push(spot)
         else left.push(`${this.id}/${room}/${name}`)
       }
@@ -127,7 +127,12 @@ class Furnisher {
     }
     return this
   }
-  private fit(room: House['rooms'][number], name: string, o: Fit): Spot | undefined {
+  private fit(
+    room: House['rooms'][number],
+    name: string,
+    o: Fit,
+    loose: boolean,
+  ): Spot | undefined {
     const part = partOf(name),
       wide = part.hi[0] - part.lo[0],
       deep = part.hi[1] - part.lo[1],
@@ -178,7 +183,12 @@ class Furnisher {
       }
     }
     // 壁際の置き場を順に試す。奥行きの分だけ壁から離す。
-    const list = this.r.shuffle(this.house.nooks.filter((n) => !n.use && n.room === room.name))
+    // 決まった置き場では通り道が残らない部屋では、loose で壁沿いのほかの空きも使う。
+    const list = this.r.shuffle(
+      loose && !hung.has(name)
+        ? []
+        : this.house.nooks.filter((n) => !n.use && n.room === room.name),
+    )
     for (const side of name.startsWith('bed') || name === 'cot' || name === 'straw' ? [0, 1] : [0])
       for (const n of list) {
         const p = this.local(n.x, n.y),
@@ -294,6 +304,33 @@ class Furnisher {
         ...this.taken.filter((t) => Math.abs(t.z - base) < 1),
         ...(part.solids ?? []).filter((v) => v.z0 < base + 1.2 && v.z1 > base + 0.3 && !v.turn),
       ]
+    const inner = (x: number, y: number) =>
+      Math.abs(x - room.x) < room.w / 2 + 0.3 && Math.abs(y - room.y) < room.d / 2 + 0.3
+    // 階段の口。下の階では、頭のつかえる低い所をくぐらずに、口の前へ出られるかを見る。
+    const mouths: Rect[] = []
+    for (const f of part.floors ?? []) {
+      const rise = f.rise ?? 0,
+        half = Math.abs(rise) / 2
+      if (half < 0.5) continue
+      const up = Math.abs(f.z + half - base) < 0.6
+      if (!up && Math.abs(f.z - half - base) > 0.6) continue
+      const c = Math.cos(f.turn ?? 0) * Math.sign(rise),
+        n = Math.sin(f.turn ?? 0) * Math.sign(rise),
+        out = (up ? 1 : -1) * (f.w / 2 + 0.35),
+        // 口に近い一段目は、横からも踏み込める。
+        head = Math.min(f.w, (f.w * 1.7) / (half * 2)),
+        long = up ? f.w - 0.8 : head - 0.4,
+        mid = up ? 0 : (long - f.w) / 2 + 0.4
+      if (!inner(f.x + c * out, f.y + n * out)) continue
+      mouths.push({ x: f.x + c * out, y: f.y + n * out, w: 0.3, d: 0.3 })
+      const across = Math.abs(c) > 0.5
+      shut.push({
+        x: f.x + c * mid,
+        y: f.y + n * mid,
+        w: across ? long : f.d,
+        d: across ? f.d : long,
+      })
+    }
     const at = (k: number) => ({
       x: room.x - room.w / 2 + ((k % w) + 0.5) * unit,
       y: room.y - room.d / 2 + (Math.floor(k / w) + 0.5) * unit,
@@ -321,9 +358,8 @@ class Furnisher {
     }
     const spots = main.map(at),
       near = (b: Rect, gap: number) => spots.some((p) => !apart(b, { ...p, w: 0, d: 0 }, gap))
-    const inner = (x: number, y: number) =>
-      Math.abs(x - room.x) < room.w / 2 + 0.3 && Math.abs(y - room.y) < room.d / 2 + 0.3
     let bad = 0
+    for (const m of mouths) if (!near(m, 0.3)) bad++
     for (const g of [...(part.gaps ?? []), ...(part.ways ?? [])])
       if (g.kind !== 'window' && Math.abs(g.z - base) < 0.6 && inner(g.x, g.y))
         if (!near({ x: g.x, y: g.y, w: 0.3, d: 0.3 }, 0.5)) bad++

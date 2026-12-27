@@ -327,7 +327,11 @@ function doorOffers(g: Game, d: Door, out: Offer[]) {
     if (!s.open) out.push({ act: 'peek', target: d.id, text: `${name}から覗く`, p, rank: -0.4 })
   }
   if (d.kind === 'window' && !s.boards && (s.open || s.hp <= 0))
-    out.push({ act: 'vault', target: d.id, text: '窓を乗り越える', p, rank: 0.6 })
+    out.push(
+      g.space.vaults.some((v) => v.id === d.id)
+        ? { act: 'vault', target: d.id, text: '窓を乗り越える', p, rank: 0.6 }
+        : { act: 'none', target: d.id, text: '窓を乗り越える', p, why: '下の地面まで高すぎる' },
+    )
   if (!s.boards && s.hp < d.hard * 0.6 && d.kind !== 'gate') {
     const need = lacks(h, 2)
     if (need.length < 3)
