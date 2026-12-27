@@ -404,6 +404,20 @@ describe('追跡と移動', () => {
     const { f, home } = parted(60, 'wander')
     expect(f.x).toBeCloseTo(home.x, 0)
   })
+  it.each(['chase', 'wander'] as const)(
+    '次の主人公がすぐに戻っても、倒れた所に敵は溜まっていない(%s)',
+    (mind) => {
+      const g = arena({ time: 46 }),
+        f = put(g, 'walker', 6, 0)
+      const { home } = f
+      Object.assign(f, { mind, aware: mind === 'chase' ? 1 : 0, x: f.x - 3 })
+      run(g, 20)
+      die(g, { by: '' })
+      succeed(g, 'knight', { ...at(g), x: mid.x - 40, turn: 0 })
+      run(g, 1)
+      expect(f.x).toBeCloseTo(home.x, 0)
+    },
+  )
   it('戸口を抜けても、追っていた死者は少し遅れてついて来て、増えも減りもしない', () => {
     const g = arena({
       time: 46,
