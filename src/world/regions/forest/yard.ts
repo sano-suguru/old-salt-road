@@ -71,7 +71,6 @@ function lodge(s: Site) {
     ['corpseCloth', 1266.4, 436.8, 1.5],
     ['graveMark', 1265, 433.6, 0.1],
     ['graveMound', 1265, 435, 0.1],
-    ['lamppost', 1290.6, 448.6, 0.4, { lit: true }],
   ])
   fence(
     s,
@@ -469,8 +468,8 @@ function road(s: Site) {
     ['effigy', 1283, 289, 0.4],
     ['corpseHeap', 1258.6, 296.4, 0.5],
     ['handcart', 1263.4, 293.2, 0.3],
-    ['lamppost', 1276.6, 281.6, 0, { lit: true }],
     ['signpost', 1271, 279.4, 0.4],
+    ['candles', 1271.9, 280.1, 0.4, { lit: true }],
     ['logHollow', 1294.6, 313.6, 0.2],
     // 角の獣の草地。
     ['standingStone', m.x + 6, m.y - 7, 0.4],

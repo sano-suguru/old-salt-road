@@ -109,7 +109,7 @@ export const ferry: Region = {
       ['ferryBoat', 95.6, 322.8, 0.12, { z: -0.1 }],
       ['chainPost', 108.8, 316.6, 0],
       ['ropeCoil', 106.6, 317.8, 0],
-      ['lamppost', 110.6, 315.8, 0.3, { lit: true }],
+      ['brazier', 110.6, 315.8, 0.3, { lit: true }],
       ['signpost', 141.6, 314.4, 0.2],
       ['crate', 129.4, 312.6, 0.3],
       ['crate', 130.4, 313.4, 0.9],
@@ -170,7 +170,7 @@ export const ferry: Region = {
             x + Math.cos(turn) * a + Math.cos(side) * b,
             y + Math.sin(turn) * a + Math.sin(side) * b,
           ] as const
-      s.put('lamppost', ...by(3.4, 2.6), { turn: turn + 0.3, lit: true })
+      s.put('brazier', ...by(3.4, 2.6), { turn: turn + 0.3, lit: true })
       s.put('ropeCoil', ...by(0.4, 1.8))
       s.put('chainPost', ...by(-1, 2.2))
       s.put('boots', ...by(1.6, -1.6), { turn })

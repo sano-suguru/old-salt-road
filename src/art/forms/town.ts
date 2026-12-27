@@ -167,12 +167,6 @@ export function saint(x: number, y: number, z: number) {
   }
 }
 
-export function lamppost(x: number, y: number, z: number) {
-  put(rod(x, y, z, [0, 0, 0], [0.05, 0, 3.1], 0.09), stuff.timber, z, x, 1)
-  put(rod(x, y, z, [0, -0.05, 3], [0, 0.95, 3.05], 0.065), stuff.timber, y, z, 1)
-  put(rod(x, y, z, [0, 0, 2.4], [0, 0.55, 3], 0.05), stuff.timber, y, z, 1)
-  lantern(x, y - 0.9, z - 2.55)
-}
 export function lantern(x: number, y: number, z: number) {
   put(tube(x, y, z - 0.22, 0.17, 0.035), stuff.iron)
   put(tube(x, y, z + 0.2, 0.15, 0.035), stuff.iron)

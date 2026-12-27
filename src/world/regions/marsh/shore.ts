@@ -54,7 +54,7 @@ function ferryman(s: Site) {
   folk('count', { layer: 0, x: 743.2, y: 580.9, z: quay + 0.9 }, -0.6, { night: true })
   folk('sleep', inside(room, 0.6, -0.8), quarter, { night: true })
   things(s, [
-    ['lamppost', 736, 582.6, 0.2, { lit: true }],
+    ['brazier', 736, 582.6, 0.2, { lit: true }],
     ['lanternHook', 745.4, 581.4, 0, { z: quay + 0.9, lit: true }],
     ['netRack', 736.6, 588, 0.5],
     ['eelTrap', 740.4, 584.6, 0.9],

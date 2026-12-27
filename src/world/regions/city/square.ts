@@ -22,6 +22,8 @@ const lamps = [
   [968.4, 402, half],
   [915.4, 371.4, -quarter],
   [956.4, 339.6, 0.2, 'Old'],
+  [934, 412.4, 0.2],
+  [948.4, 412.2, -0.3],
 ] as const
 export function square(s: Site) {
   lamps.forEach(([x, y, turn, age], i) => {
@@ -529,9 +531,7 @@ function wharf(s: Site) {
     ['netRack', 1013, 398.4, 0.2],
     ['clothLine', 918.6, 412.2, 0.1],
     ['clothLine', 924.2, 413.2, 0.3],
-    // 鋳造場の前。都でここだけ、油の灯りが燃えている。
-    ['lamppost', 934, 412.4, 0.2, { lit: true }],
-    ['lamppost', 948.4, 412.2, -0.3, { lit: true }],
+    // 鋳造場の前。
     ['bellHammer', 946.4, 413, 0.4],
     ['cart', 952.6, 414.2, 0.2],
     ['woodpile', 951, 409, quarter],

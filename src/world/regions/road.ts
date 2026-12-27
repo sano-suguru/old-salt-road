@@ -309,13 +309,13 @@ function toForest(s: Site) {
 }
 function toFortress(s: Site) {
   let v = verge(s, 'city-fortress', 0.315)
-  v.put('lamppost', 0, -3, q)
+  v.put('lampEmpty', 0, -3, q)
   v.put('bench', 2.6, -3.6)
   v.put('fenceBroken', -3.4, -3.8, 0.1)
   v.put('leafPile', 4.4, -4)
   v.put('bushRed', -5.6, -5)
-  s.post('blind', 'sign', '消えた街灯', v.at(0, -2.4), {
-    text: '硝子の一枚だけが、板で塞いである。城塞の方を向いた側だ。油は残っているのに、誰も火を入れていない。',
+  s.post('blind', 'sign', '消えた灯り', v.at(0, -2.4), {
+    text: '灯りの袋が切り取られ、管の口が布で縛ってある。管の中の血は、まだ温かい。袋は、城塞の方を向いた側から切られている。',
     reach: 2.2,
   })
   v = verge(s, 'city-fortress', 0.42)
