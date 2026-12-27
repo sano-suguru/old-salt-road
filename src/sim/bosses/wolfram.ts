@@ -16,7 +16,7 @@ export const captain = (g: Game) => g.state.foes.find((f) => f.kind === 'wolfram
 // 見失ってから、しばらくの間か。
 const strayed = (g: Game, f: Foe) => g.tick - (f.form['quit'] ?? -Infinity) < 90 * rate
 // 引いている楔の頭が地面を削る。頭は手から決まった長さだけ遅れて付いてくる。
-const rope = 2.5
+const rope = 3
 function scrape(g: Game, f: Foe) {
   const { form } = f
   let dx = (form['pileX'] ??= f.x - Math.cos(f.facing) * rope) - f.x,

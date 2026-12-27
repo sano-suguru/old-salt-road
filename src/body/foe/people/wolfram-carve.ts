@@ -18,6 +18,7 @@ import {
 import type { Vec } from '../../core/rig.ts'
 import { bone, dull, hot, pit, skin, tint, warm } from '../../dead/rot.ts'
 import { hung, strip } from '../../dead/strips.ts'
+import { mantle, sheet } from './cloth.ts'
 import { bodied, framed, mitt, shaft, soleOf } from './body.ts'
 
 // 騎士団長ヴォルフラム。自分で抜いた楔が背から胸へ刺さり、鎧が内側から割れている。
@@ -29,30 +30,30 @@ const glow = (lit: Light) => (lit === 2 ? hot : lit === 1 ? warm : tint(0x2c1614
 
 // 使い込んだ鋼。煤と錆は大きな塊で乗り、擦れた所だけが鈍く明るい。
 const steel =
-  (seed: number, lit = 1): Ink =>
+  (seed: number): Ink =>
   (x, y, z) => {
     const v = mottle(x, y, z, 5, seed),
       w = mottle(x, y, z, 19, seed + 9)
     const q = v * 0.75 + w * 0.25
     if (q > 0.66) return tint(0x2a1b14, 0.7 + w * 0.5, 1)
-    return tint(0x2a2928, (0.3 + q * 1.1) * lit, 4)
+    return tint(0x302f2e, 0.32 + q * 1.1, 4)
   }
 // 生きた色の抜けた肌。傷へ近づくほど黒ずむ。
+// 磨きの残る兜。体でいちばん明るい。
+const bright =
+  (seed: number): Ink =>
+  (x, y, z) => {
+    const v = mottle(x, y, z, 9, seed),
+      w = mottle(x, y, z, 24, seed + 5)
+    if (v > 0.74) return tint(0x3a2a20, 0.8 + w * 0.4, 1)
+    return tint(0x57554f, 0.5 + v * 0.45 + w * 0.12, 5)
+  }
 const flesh =
   (seed: number): Ink =>
   (x, y, z) => {
     const v = mottle(x, y, z, 7, seed)
     if (v > 0.72) return tint(0x22151b, 1, 2)
     return skin(0.26 + v * 0.3, 2)
-  }
-// 厚い布。幅の違う襞を少しだけ入れ、裾ほど泥で暗い。
-const mantle =
-  (c: number, seed: number, long: number): Ink =>
-  (x, y, z) => {
-    const v = mottle(x, y, z * 0.35, 13, seed),
-      w = mottle(x, y, z, 6, seed + 4)
-    if (z < -long * 0.45 && mottle(x, y, z * 0.5, 11, seed + 7) > 0.8) return 0
-    return tint(c, (v < 0.3 ? 0.5 : 0.72 + v * 0.4) * (0.7 + w * 0.5) * (1 + (z / long) * 0.35), 1)
   }
 const padding =
   (seed: number): Ink =>
@@ -76,6 +77,7 @@ type Pile = {
   head: number
   thin: number
   bands: readonly number[]
+  shade: number
   seed: number
 }
 const iron =
@@ -84,10 +86,10 @@ const iron =
     const v = mottle(x * 0.6, y, z, 11, o.seed),
       w = mottle(x, y, z, 26, o.seed + 3)
     const run = wet(x) - w * 0.9
-    if (run > 0.35) return tint(0x1d0f0c, 0.6 + v * 0.6, 5)
+    if (run > 0.35) return tint(0x150b0a, 0.6 + v * 0.6, 5)
     const q = v * 0.6 + w * 0.4
     if (q > 0.62) return tint(0x26180f, 0.6 + w * 0.6, 1)
-    return tint(0x222226, 0.4 + q * 1.1, 3)
+    return tint(o.shade, 0.5 + q, 3)
   }
 function pile(key: string, o: Pile, wet: (x: number) => number, more: Layer[] = []) {
   return once(`foe/${key}`, () => {
@@ -125,31 +127,68 @@ function pile(key: string, o: Pile, wet: (x: number) => number, more: Layer[] = 
   })
 }
 // 胸を貫く楔。原点が胴の中心で、先が胸から出る。
-export const lodged = (lit: Light) =>
+export const lodged = () =>
   pile(
-    `wolfram/lodged${lit}`,
-    { long: 0.76, tip: 0.66, head: 0.122, thin: 0.066, bands: [0.3, 0.52], seed: 4 },
-    (x) => (x < -0.06 ? 1.25 : x < 0.32 ? 1.1 - x * 2.2 : 0),
-    lit
-      ? [
-          {
-            field: (x, y, z) =>
-              Math.max(
-                octagon(y, z) - 0.09,
-                Math.abs(z - Math.sin(x * 26) * 0.02 - 0.02) - 0.009,
-                x - 0.42,
-                -0.36 - x,
-              ),
-            ink: glow(lit),
-          },
-        ]
-      : [],
+    'wolfram/lodged',
+    {
+      long: 0.84,
+      tip: 0.9,
+      head: 0.125,
+      thin: 0.066,
+      bands: [0.36, 0.6],
+      shade: 0x2d2d32,
+      seed: 4,
+    },
+    (x) => (x < -0.2 ? 0.98 : x < 0.3 ? 0.9 : 0),
   )
+const pool = (at: number, r: number, seed: number) =>
+  join(
+    0.03,
+    ...[0, 1, 2, 3, 4, 5].map((i) => {
+      const a = i * 1.05 + seed,
+        k = 0.6 + 0.7 * mottle(i * 3.1, seed, 0, 1, 3)
+      return ball(
+        at + 0.02 * Math.sin(i * 5),
+        Math.cos(a) * r,
+        Math.sin(a) * r,
+        0.04,
+        0.034 * k,
+        0.034 * k,
+      )
+    }),
+  )
+// 傷口から滲む血。楔の座標で彫り、背と胸の縁に溜まって、先へ細く伝う。鼓動で明るさを替える。
+export const seep = (lit: Light) =>
+  once(`foe/wolfram/seep${lit}`, () => {
+    const runs = join(
+      0.01,
+      limb(-0.24, 0.02, -0.07, -0.5, 0.012, -0.066, 0.026, 0.017),
+      limb(-0.5, 0.012, -0.066, -0.66, 0.0, -0.05, 0.017, 0.015),
+      limb(-0.22, -0.05, -0.05, -0.38, -0.058, -0.03, 0.022, 0.015),
+      limb(0.22, 0.03, -0.075, 0.36, 0.035, -0.085, 0.022, 0.015),
+      ball(-0.51, 0.012, -0.072, 0.03, 0.022, 0.024),
+    )
+    const ink = glow(lit)
+    return sculpt(
+      1 / 70,
+      [-0.72, -0.16, -0.16],
+      [0.42, 0.16, 0.16],
+      [{ field: join(0.02, pool(-0.235, 0.072, 1), pool(0.2, 0.08, 4), runs), ink }],
+    )
+  })
 // 引きずる楔。細い先の側を布と鎖で巻いて握り、重い頭で地面を削る。
 export const dragged = () =>
   pile(
     'wolfram/dragged',
-    { long: 1.5, tip: 0.42, head: 0.15, thin: 0.05, bands: [0.55, 0.92, 1.24], seed: 8 },
+    {
+      long: 1.5,
+      tip: 0.42,
+      head: 0.15,
+      thin: 0.05,
+      bands: [0.55, 0.92, 1.24],
+      shade: 0x28282c,
+      seed: 8,
+    },
     (x) => (x > 1.42 ? 0.72 : 0),
     [
       {
@@ -168,7 +207,7 @@ export const dragged = () =>
   )
 // 胴の中の楔の向き。頭は左肩の後ろへ高く出て、先は右の脇腹の前へ抜ける。
 export const heart: Vec = [0.01, 0.0, 0.26]
-export const skew: Vec = [-0.66, -0.72, 0.12]
+export const skew: Vec = [-0.74, -0.6, 0.2]
 
 const body = join(
   0.06,
@@ -183,7 +222,7 @@ const body = join(
     ],
     2.2,
   ),
-  limb(-0.05, -0.22, 0.38, -0.05, 0.24, 0.33, 0.07),
+  limb(-0.05, -0.27, 0.39, -0.05, 0.29, 0.34, 0.07),
   // 楔を抱えて盛り上がった背。
   ball(-0.13, 0.04, 0.33, 0.12, 0.17, 0.13),
 )
@@ -228,7 +267,7 @@ const moved =
   (f: Field): Field =>
   (x, y, z) =>
     f(x, y - 0.045, z - 0.06)
-const torso = (lit: Light): Layer[] => {
+const torso = (): Layer[] => {
   const hollow = torn(0.13)
   const lump = join(
     0.02,
@@ -258,7 +297,7 @@ const torso = (lit: Light): Layer[] => {
     // 割れ目の奥。
     {
       field: within(swell(plate, -0.012), hollow),
-      ink: (x, y, z) => (mottle(x, y, z, 22, 4) > 0.55 ? glow(lit) : tint(0x351213, 1, 6)),
+      ink: (x, y, z) => tint(0x240c0c, 0.7 + mottle(x, y, z, 22, 4) * 0.6, 6),
     },
     {
       field: moved(lump),
@@ -284,7 +323,7 @@ const torso = (lit: Light): Layer[] => {
       field: within(swell(back, 0.006), swell(body, 0.045)),
       ink: (x, y, z) => {
         const v = mottle(x, y, z, 15, 8)
-        return v > 0.6 ? tint(0x452823, 1, 5) : v > 0.42 ? tint(0x4c1f1e, 1, 6) : glow(lit)
+        return v > 0.6 ? tint(0x452823, 1, 5) : tint(0x321312, 1, 6)
       },
     },
     // 右の肩から腹へ、残った革帯が垂れる。
@@ -304,7 +343,7 @@ const split: Field = (x, y, z) =>
   Math.max(Math.abs(y - 0.03 - Math.sin(z * 55) * 0.012 + x * 0.2) - 0.0115, 0.2 - z)
 const hoary: Ink = (x, y, z) => {
   const s = Math.sin(y * 105 + mottle(x, y, z, 12, 5) * 6)
-  return tint(0x55524c, (s > 0.2 ? 1.1 : s < -0.6 ? 0.45 : 0.78) * (z < -0.03 ? 0.75 : 1), 1)
+  return tint(0x7d786d, (s > 0.2 ? 1.1 : s < -0.6 ? 0.45 : 0.78) * (z < -0.03 ? 0.75 : 1), 1)
 }
 const head = (): Layer[] => {
   const skull = join(
@@ -316,8 +355,8 @@ const head = (): Layer[] => {
   const nose = limb(0.085, 0.002, 0.205, 0.118, 0.006, 0.155, 0.016, 0.018)
   const sockets = join(
     0,
-    ball(0.085, -0.033, 0.19, 0.03, 0.021, 0.019),
-    ball(0.085, 0.036, 0.186, 0.03, 0.021, 0.019),
+    ball(0.088, -0.034, 0.19, 0.036, 0.026, 0.027),
+    ball(0.088, 0.037, 0.186, 0.036, 0.026, 0.027),
   )
   const shell = join(
     0.03,
@@ -330,7 +369,7 @@ const head = (): Layer[] => {
     ball(0.06, -0.02, 0.165, 0.085, 0.082, 0.09),
     limb(0.07, -0.02, 0.17, 0.155, -0.015, 0.14, 0.05, 0.02),
   )
-  const slit = limb(0.12, -0.02, 0.2, 0.06, -0.1, 0.212, 0.0155)
+  const slit = limb(0.13, -0.02, 0.2, 0.06, -0.1, 0.212, 0.026)
   const dent = ball(0.02, 0.13, 0.27, 0.06, 0.055, 0.06)
   const beard = join(
     0.02,
@@ -342,64 +381,42 @@ const head = (): Layer[] => {
     { field: limb(-0.04, 0, -0.08, -0.01, 0, 0.13, 0.072, 0.056), ink: flesh(3) },
     {
       field: carved(join(0.012, skull, brow, nose), sockets),
-      ink: (x, y, z) => skin(0.5 + mottle(x, y, z, 9, 4) * 0.25, 2),
+      ink: (x, y, z) => skin(0.88 + mottle(x, y, z, 9, 4) * 0.3, 2),
     },
     { field: within(sockets, swell(skull, -0.004)), ink: pit },
     { field: beard, ink: hoary },
     { field: limb(0.108, -0.04, 0.125, 0.108, 0.04, 0.122, 0.0165), ink: hoary },
-    { field: carved(shell, open, split, dent), ink: steel(31, 1.5) },
-    { field: carved(within(visor, left), swell(skull, 0.004), slit), ink: steel(33, 1.5) },
-    { field: ball(-0.0, -0.1, 0.2, 0.03, 0.02, 0.03), ink: steel(34, 1.5) },
+    { field: carved(shell, open, split, dent), ink: bright(31) },
+    { field: carved(within(visor, left), swell(skull, 0.004), slit), ink: bright(33) },
+    { field: ball(-0.0, -0.1, 0.2, 0.03, 0.02, 0.03), ink: bright(34) },
     // 首の後ろを覆う板。左だけが長く残る。
     {
       field: within(
         turned(slab(-0.09, -0.02, 0.1, 0.012, 0.085, 0.07, 0.01), [-0.09, 0, 0.16], -0.5),
         (_x, y) => y - 0.05,
       ),
-      ink: steel(35),
+      ink: bright(35),
     },
   ]
 }
 // 騎士団長の外套。左の背に半分だけ残り、輪を貫く楔の印が擦れている。
-const cape = (seed: number, half: number, long: number, sign: boolean) => () =>
-  once(`foe/wolfram/cape${seed}`, () => {
-    const fold = (y: number, z: number) =>
-      Math.sin(y * 27 + seed + mottle(y, 0, z, 4, seed) * 3) * 0.034 * Math.min(1, 0.25 - z / long)
-    const ink = mantle(0x332e27, seed, long)
-    return sculpt(
-      unit,
-      [-0.1, -half * 1.35 - 0.05, -long - 0.06],
-      [0.1, half * 1.35 + 0.05, 0.06],
-      [
-        {
-          field: (x, y, z) => {
-            const t = -z / long
-            const hem = 0.98 - mottle(y, 0, 0, 7, seed) * 0.34 - mottle(y, 0, 0, 21, seed) * 0.1
-            // 裾から縦に裂けた所。
-            const rip = 0.03 * (t - 0.45) - Math.abs(y - half * 0.3 - Math.sin(z * 9) * 0.03)
-            return Math.max(
-              -t - 0.03,
-              (t - hem) * long,
-              Math.abs(x - fold(y, z)) - 0.0165,
-              Math.abs(y + Math.sin(z * 7 + seed) * 0.02) - half * (0.8 + 0.5 * t),
-              rip,
-            )
-          },
-          ink: (x, y, z, d) => {
-            const base = ink(x, y, z, d)
-            if (!base) return 0
-            const lie = Math.cos(y * 27 + seed + mottle(y, 0, z, 4, seed) * 3)
-            if (sign && mottle(x, y, z, 24, 3) < 0.66) {
-              const v = z + long * 0.42
-              const ring = Math.abs(Math.hypot(y, v) - 0.1) < 0.017
-              const wedge = Math.abs(y) < 0.013 + Math.max(0, v + 0.18) * 0.07 && Math.abs(v) < 0.18
-              if (ring || wedge) return tint(0x6b6250, 0.62 + lie * 0.12, 1)
-            }
-            return lie < -0.55 ? tint(0x241f1b, 1, 1) : base
-          },
-        },
-      ],
-    )
+const cloak = 0x2d1c18
+const cape = (seed: number, half: number, long: number, sign = false) =>
+  sheet({
+    key: `wolfram${seed}`,
+    seed,
+    half,
+    long,
+    ink: mantle(cloak, seed, long),
+    ...(sign && {
+      sign: (y, z, lie) => {
+        const v = z + long * 0.42
+        if (mottle(0, y, z, 24, 3) > 0.66) return 0
+        const ring = Math.abs(Math.hypot(y, v) - 0.1) < 0.017
+        const wedge = Math.abs(y) < 0.013 + Math.max(0, v + 0.18) * 0.07 && Math.abs(v) < 0.18
+        return ring || wedge ? tint(0x6b6250, 0.62 + lie * 0.12, 1) : 0
+      },
+    }),
   })
 const mail: Ink = (x, y, z) => {
   const v = mottle(x, y, z, 30, 6)
@@ -410,15 +427,19 @@ const fringe: Field = (x, y, z) => {
   const hem = -0.3 + (mottle(x, y, 0, 13, 5) - 0.5) * 0.16 - y * 0.25
   return Math.max(Math.abs(q - 0.135 - Math.max(0, -z) * 0.22) - 0.0165, hem - z, z - 0.02)
 }
-const edge = (z: number, y: number) => z + 0.03 + y * 0.5
+// 左の肩当て。中心の y と z、傾き、前後の幅の半分、奥行きの半分。
+const lames = [
+  [-0.165, -0.085, 1.32, 0.092, 0.075],
+  [-0.115, 0.02, 0.95, 0.115, 0.078],
+  [-0.045, 0.092, 0.42, 0.13, 0.085],
+] as const
 export const build = (lit: Light) =>
   bodied(`wolfram${lit}`, () => {
     const thigh = 0.44,
       shin = 0.42,
       upper = 0.35,
       fore = 0.33
-    const cloak = 0x332e27,
-      grey = 0x4c4944
+    const grey = 0x4c4944
     return {
       unit,
       room: 1.15,
@@ -427,13 +448,13 @@ export const build = (lit: Light) =>
         shin,
         upper,
         fore,
-        wide: 0.255,
+        wide: 0.31,
         tall: [0.41, 0.34],
-        neck: [0.09, 0.02, 0.4],
-        head: 1,
+        neck: [0.12, 0.02, 0.44],
+        head: 1.16,
         apart: 0.12,
       }),
-      torso: () => torso(lit),
+      torso,
       pelvis: () => {
         const hips = lathe([
           [-0.18, 0.11, 0.155],
@@ -487,41 +508,42 @@ export const build = (lit: Light) =>
           ]
         }
         const f = shaft(upper, 0.066, 0.05, 0.064)
-        const cap = join(
-          0.01,
-          within(
-            ball(-0.01, -0.02, 0.03, 0.15, 0.155, 0.135),
-            (x, y, z) => -0.03 - z - y * 0.5 - x * 0.1,
-          ),
-          within(
-            ball(-0.005, -0.035, -0.035, 0.125, 0.125, 0.12),
-            (_x, y, z) => -0.12 - z - y * 0.35,
-          ),
-          within(ball(0, -0.03, -0.1, 0.098, 0.1, 0.1), (_x, y, z) => -0.18 - z - y * 0.3),
-        )
         return [
           { field: f, ink: padding(9) },
           {
             field: within(swell(f, 0.02), (_x, _y, z) => Math.max(-upper + 0.05 - z, z + 0.1)),
             ink: steel(9),
           },
-          {
-            field: cap,
-            ink: (x, y, z, d) =>
-              Math.abs(edge(z, y) + 0.004) < 0.008 ? pit : steel(10)(x, y, z, d),
-          },
+          ...lames.flatMap(([cy, cz, tip, half, deep], i) => {
+            const c = Math.cos(tip),
+              s = Math.sin(tip)
+            // 外へ向かって下がる一枚の板。前後の角は斜めに落とす。
+            const span = (y: number, z: number) => -(y - cy) * c - (z - cz) * s
+            const plank: Field = (x, y, z) => {
+              const q = span(y, z),
+                n = -(y - cy) * s + (z - cz) * c
+              return Math.max(
+                Math.abs(q) - deep,
+                Math.abs(x + 0.01) - half,
+                (Math.abs(x + 0.01) + q) * 0.72 - half * 0.95,
+                Math.abs(n - 0.012 * Math.cos(x * 11)) - 0.0145,
+              )
+            }
+            const face = steel(40 + i),
+              edge = bright(50 + i)
+            const ink: Ink = (x, y, z, d) => (span(y, z) > deep - 0.013 ? edge : face)(x, y, z, d)
+            return [{ field: plank, ink }]
+          }),
           // 首を守る立て板。
           {
-            field: within(
-              turned(
-                slab(-0.02, 0.05, 0.16, 0.09, 0.014, 0.05, 0.012),
-                [0, 0.05, 0.12],
-                0.1,
-                -0.35,
+            field: (x, y, z) =>
+              Math.max(
+                Math.abs(y - 0.055 - (z - 0.13) * 0.25) - 0.0145,
+                Math.abs(x) - 0.095,
+                z - 0.2 + Math.abs(x + 0.02) * 0.7,
+                0.07 - z,
               ),
-              (x, _y, z) => z - 0.215 + Math.max(0, x) * 0.6,
-            ),
-            ink: steel(14),
+            ink: bright(14),
           },
           {
             field: join(
@@ -612,12 +634,12 @@ export const build = (lit: Light) =>
       foot: (side) => [
         {
           field: swell(soleOf(1.35), side < 0 ? 0.012 : 0.004),
-          ink: side < 0 ? steel(31, 1.5) : padding(32),
+          ink: side < 0 ? steel(31) : padding(32),
         },
       ],
       trail: hung([
         {
-          model: cape(3, 0.21, 1.16, true),
+          model: cape(3, 0.27, 1.46, true),
           on: 'torso',
           from: [-0.17, -0.09, 0.42],
           to: [-0.26, -0.13, -0.58],
@@ -625,7 +647,16 @@ export const build = (lit: Light) =>
           most: 1.2,
         },
         {
-          model: cape(8, 0.1, 0.66, false),
+          // 胸の前へ回した一枚。前から見ても縦の線になる。
+          model: cape(12, 0.085, 1.3),
+          on: 'torso',
+          from: [0.13, -0.15, 0.4],
+          to: [0.2, -0.17, -0.6],
+          pull: 30,
+          most: 1.2,
+        },
+        {
+          model: cape(8, 0.11, 0.95),
           on: 'torso',
           from: [-0.17, 0.16, 0.38],
           to: [-0.22, 0.19, -0.28],

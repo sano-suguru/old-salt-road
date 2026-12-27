@@ -7,10 +7,10 @@ import { husk } from '../dead/risen.ts'
 import type { Drawn } from '../motion/human.ts'
 import type { Subject } from '../subject.ts'
 import { letGo } from './people/move.ts'
-import { build, dragged, heart, lodged, skew, type Light } from './people/wolfram-carve.ts'
+import { build, dragged, heart, lodged, seep, skew, type Light } from './people/wolfram-carve.ts'
 import { acts, stalk, swings } from './people/wolfram-move.ts'
 
-const size = 1.62
+const size = 2.0
 const dress: Dress = { skin: 0x9a8f84, cloth: 0x6a6152, trim: 0x2a2226 }
 // 地面に置かれた楔の頭。手が動いた分だけ、同じ長さの先で付いてくる。
 const heads = new WeakMap<Puppet, { x: number; y: number; hold: number }>()
@@ -34,7 +34,9 @@ function haul(p: Placed, s: Subject, m: Puppet, grip: Vec): Vec {
 }
 function stakes(lit: Light) {
   return (out: Volumes, p: Placed, _dress: Dress, s: Subject, m: Puppet) => {
-    out.put(lodged(lit), chain(p.torso, pointing(heart, skew)), dress)
+    const seat = chain(p.torso, pointing(heart, skew))
+    out.put(lodged(), seat, dress)
+    out.put(seep(lit), seat, dress)
     if (s.lost?.includes('armR')) return
     const grip = at(p.hands[1], [0.05, 0, -0.08])
     const trail = haul(p, s, m, grip)

@@ -1302,8 +1302,8 @@ export const foes = {
   wolfram: {
     name: '騎士団長ヴォルフラム',
     size: 'boss',
-    r: 0.45,
-    tall: 2.6,
+    r: 0.5,
+    tall: 3,
     hp: 760,
     poise: 190,
     slow: 0.8,

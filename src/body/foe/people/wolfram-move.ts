@@ -37,16 +37,16 @@ export function stalk(d: Drive, s: Subject, m: Puppet): Posed {
   p.hips = [
     -0.04 - 0.05 * haul,
     0.05 + 0.08 * u * go,
-    d.hip - 0.12 - 0.09 * sink - 0.03 * haul - 0.06 * drain,
+    d.hip - 0.04 - 0.06 * sink - 0.03 * haul - 0.06 * drain,
   ]
   p.hipTurn = [0.1, 0.1 + 0.07 * u * go, 0.12 + 0.2 * w * go - 0.2 * g]
   p.spine = [
-    0.36 + 0.02 * breath + 0.26 * haul + 0.08 * hunt + (fury ? 0.1 : 0) + 0.25 * drain - 0.12 * g,
+    0.17 + 0.02 * breath + 0.22 * haul + 0.08 * hunt + (fury ? 0.1 : 0) + 0.25 * drain - 0.12 * g,
     0.17 + 0.16 * u * go - 0.1 * g,
     0.2 - 0.32 * haul - 0.12 * w * go - 0.3 * g,
   ]
   p.neck = [
-    -0.36 - 0.08 * hunt + 0.4 * drain + 0.02 * breath,
+    -0.32 - 0.06 * hunt + 0.4 * drain + 0.02 * breath,
     -0.2 + 0.3 * twitch(t, seed, 5, 5),
     d.turn - 0.22,
   ]
@@ -91,9 +91,9 @@ export const acts: Record<string, (calm: Posed, d: Drive, act: Act) => Posed> = 
       act,
       {
         coil: {
-          hips: [-0.16, 0.05, d.hip - 0.18],
+          hips: [-0.13, 0.05, d.hip - 0.17],
           hipTurn: [0.08, 0.1, 0.55],
-          spine: [0.3, 0.2, 0.75],
+          spine: [0.27, 0.18, 0.72],
           neck: [-0.35, -0.1, -1.1],
           feet: brace,
           hands: both([-0.12, 0.4, 0.86], a!),
