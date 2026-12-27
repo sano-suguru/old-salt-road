@@ -35,14 +35,8 @@ export async function shoot(page: Page, cut: Cut, skip: number, dir: string) {
       await page.screenshot({ path: logo, omitBackground: true })
       args.push('-loop', '1', '-framerate', fps, '-i', logo)
       const span = Math.min(0.7, cut.seconds / 4)
-      filter +=
-        '[bg];[1:v]format=rgba,scale=' +
-        dimensions(skip) +
-        ',fade=t=in:st=' +
-        span +
-        ':d=' +
-        span +
-        ':alpha=1[logo];[bg][logo]overlay=format=rgb:shortest=1'
+      const fade = count >= 5 ? `,fade=t=in:st=${span}:d=${span}:alpha=1` : ''
+      filter += `[bg];[1:v]format=rgba,scale=${dimensions(skip)}${fade}[logo];[bg][logo]overlay=format=rgb:shortest=1`
       if (count >= 5)
         filter +=
           ',fade=in:st=' +
@@ -55,6 +49,8 @@ export async function shoot(page: Page, cut: Cut, skip: number, dir: string) {
           span
     }
     filter += ',scale=iw:ih:flags=accurate_rnd:out_color_matrix=bt709,format=yuv420p[v]'
+    // 試写は1コマのカットもある。Bフレームの遅延が異なると連結時に復号時刻が逆転する。
+    if (skip > 1) args.push('-bf', '0')
     args.push(
       '-filter_complex_threads',
       '1',
