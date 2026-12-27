@@ -23,6 +23,8 @@ export class Hud {
   readonly root = el('div', 'hud')
   private prompt = el('div', 'prompt')
   private says = el('div', 'says')
+  // 次に助言と体の不調を見直す時刻。
+  private check = 0
   private hintBox = el('div', 'hint')
   private placeBox = el('div', 'place')
   private quick = el('div', 'quick')
@@ -70,6 +72,7 @@ export class Hud {
   reset(g: Game) {
     for (const s of this.list) s.e.remove()
     this.list = []
+    this.check = 0
     this.queue = []
     this.hint = undefined
     this.hintBox.className = 'hint'
@@ -227,9 +230,14 @@ export class Hud {
       this.placeUntil = 0
     }
     // 倒れた後は、それまでの知らせを片付け、倒れた体だけを見せる。
-    if (hero.dead !== undefined) for (const v of this.list.splice(0)) v.e.remove()
-    // 体の不調と武器の傷みは、悪くなった時だけ伝える。
-    else if (g.tick % 15 === 0) {
+    if (hero.dead !== undefined) {
+      for (const v of this.list.splice(0)) v.e.remove()
+      this.hint = undefined
+      this.hintBox.className = 'hint'
+    }
+    // 体の不調と武器の傷みは、悪くなった時だけ伝える。描画が遅れて tick が飛んでも、間を空けすぎない。
+    else if (now >= this.check) {
+      this.check = now + 0.5
       const words = bodyWords(hero)
       for (const w of words) if (w.bad && !w.told && !this.body.has(w.text)) this.say(w.text, now)
       this.body = new Set(words.map((w) => w.text))

@@ -2,7 +2,7 @@ import { entriesOf, has } from '../../core/keys.ts'
 import { coast, places, roads, size, tracks, veins, type Place } from '../../world/chart.ts'
 import { cell, seen } from '../../sim/map.ts'
 import type { Game } from '../../sim/game.ts'
-import { aimsOf } from '../../sim/data/aims.ts'
+import { aims, aimsOf } from '../../sim/data/aims.ts'
 import { stakeOrder } from '../../sim/story.ts'
 import { button, el } from '../dom.ts'
 import { hourWords } from '../words.ts'
@@ -310,6 +310,12 @@ function draw(g: Game, c: HTMLCanvasElement, near: boolean) {
       p.beginPath()
       p.arc(x, y - 7, 11, 0, 6.3)
       p.stroke()
+      // まだ行っていない土地は、名が出ていない。どの印がどの楔かを、下の説明と結び付ける。
+      if (!known(places[spots[id]].x, places[spots[id]].y)) {
+        p.fillStyle = 'rgba(70,42,22,.85)'
+        p.font = '13px "Text"'
+        label(aims[id].name, x, y + 17, true)
+      }
     }
   }
   if (heart) {

@@ -4,7 +4,7 @@ import { stakeOrder } from '../story.ts'
 // 地図の下に出す、まだ打っていない楔の手掛かり。上から見て、初めに当てはまった文を出す。
 // 主人公が聞いたか、見たか、済ませた事だけを書く。
 type Aim = { if?: string; text: string }
-const aims: Record<(typeof stakeOrder)[number], { name: string; steps: readonly Aim[] }> = {
+export const aims: Record<(typeof stakeOrder)[number], { name: string; steps: readonly Aim[] }> = {
   field: {
     name: '赤旗の古戦場',
     steps: [
@@ -50,7 +50,7 @@ const aims: Record<(typeof stakeOrder)[number], { name: string; steps: readonly 
       },
       {
         if: 'been/fortress',
-        text: '城の奥の、骨の門の内側にある。広間の眼は、照らした者を見つける',
+        text: '骨の門の内側にある。広間の眼は、照らした者を見つける。北の岩場の割れ目から、眼の裏へ抜けられる',
       },
       { text: '東の果ての、崖の上の城にある' },
     ],

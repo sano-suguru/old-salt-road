@@ -48,7 +48,7 @@ export function bank(s: Site) {
     ['lanternHook', 1178.4, 105.4, 0.3, { lit: true }],
     ['cairn', 1177.4, 113.6, 0.4],
     ['ropeCoil', 1181.4, 114.6, 0.4],
-    ['lanternHook', 1175.8, 122.6, 0.1, { lit: true }],
+    ['lanternHook', 1189.4, 114, 0.1, { lit: true }],
     ['corpseCloth', 1180.6, 125.4, 1.3],
     ['cairn', 1183.4, 131.4, 0.9],
     ['bones', 1170, 214.2, 0.4],
@@ -77,7 +77,7 @@ export function bank(s: Site) {
     reach: 1.8,
   })
   s.post('cairn', 'sign', '崖へ続く石積み', s.at(1151.4, 146.4), {
-    text: '石に炭で矢印が描いてある。「壁沿いに東へ。塔の外の割れ目から、下へ入れる。逃げる時も同じ道」',
+    text: '石に炭で矢印が描いてある。「壁沿いに東へ。塔を過ぎたら、灯りの見える方へ下れ。岩の割れ目から、頭蓋の下へ入れる」',
     reach: 2.2,
   })
   s.post('shore', 'sign', '炭で字を書いた石積み', s.at(1177.4, 113.6), {
