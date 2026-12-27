@@ -42,7 +42,7 @@ describe('死因', () => {
     harmHero(g, { harm: 90, how, by })
     expect(g.state.hero.cause).toBe(text)
   })
-  it('起き上がった前の主人公に倒された時は、そう書く', () => {
+  it('起き上がった前の罪人に倒された時は、そう書く', () => {
     const g = g0(),
       { hero } = g.state
     die(g, { by: 'fire' })
@@ -58,6 +58,6 @@ describe('死因', () => {
       foeOf(f.kind),
       foeOf(f.kind).blows.find((b) => !b.grip)!,
     )
-    expect(g.state.hero.cause).toContain('起き上がった前の主人公に')
+    expect(g.state.hero.cause).toContain('起き上がった前の罪人に')
   })
 })
