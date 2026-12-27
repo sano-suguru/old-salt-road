@@ -1,3 +1,4 @@
+import { crest } from '../crest.ts'
 import { chance, cloud, fract } from '../grain.ts'
 import { box, dye, egg, melt, put, rod, slab, spin, stuff, tube } from '../shapes.ts'
 import { special, tone } from '../tones.ts'
@@ -742,12 +743,12 @@ export function shield(x: number, y: number, z: number) {
   const e = Math.max(Math.abs(y) - w, Math.abs(x) - 0.36)
   const bulge = z - 0.045 - 0.05 * (1 - (y / 0.26) ** 2)
   const notch = Math.hypot(x + 0.16, y - 0.25) - 0.07
-  const cross = Math.abs(y) < 0.034 || Math.abs(x + 0.1) < 0.034
+  const mark = crest(-y, -x - 0.02, 0.11, 0.24) < 0
   const bare = cloud(x * 6, y * 6, 1) > 0.6
   dye(
     Math.max(e, Math.abs(bulge) - 0.034, -notch) * 0.8,
-    e > -0.045 ? tone.iron : bare ? tone.timber : cross ? tone.linen : tone.cloth,
-    e > -0.045 ? 0.72 : bare ? 0.6 : cross ? 0.72 : 0.5,
+    e > -0.045 ? tone.iron : bare ? tone.timber : mark ? tone.cloth : tone.linen,
+    e > -0.045 ? 0.72 : bare ? 0.6 : mark ? 0.34 : 0.66,
     0.1,
   )
 }
@@ -887,7 +888,8 @@ export function book(x: number, y: number, z: number) {
   if (page < 0 && (a > 0.1 || Math.abs(b) > 0.075))
     dye(Math.max(cover, a - 0.13, Math.abs(b) - 0.1), tone.linen, 0.8, 0.08)
   else dye(cover, tone.cloth, a < -0.11 ? 0.3 : 0.5, 0.14)
-  dye(box(a - 0.01, b, z - 0.115, 0.055, 0.045, 0.024), tone.wax, 0.6, 0.1)
+  // 表紙に箔で押した印
+  dye(Math.max(crest(b, -a - 0.03, 0.045, 0.3), Math.abs(z - 0.115) - 0.02), tone.wax, 0.6, 0.1)
 }
 export function map(x: number, y: number, z: number) {
   // 折り目の付いた大きな紙。片端は巻いたまま。

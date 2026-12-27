@@ -108,7 +108,7 @@ const burial: Scene = {
       [-3.2, 2],
       [0.2, 2.2],
     ] as const) {
-      p.loose(p.pick(a + b, ['graveMound', 'graveMound', 'graveCross']), a, b)
+      p.loose(p.pick(a + b, ['graveMound', 'graveMound', 'graveMark']), a, b)
       p.loose(p.pick(a - b, ['gravestoneA', 'gravestoneB', 'flowersPale']), a, b - 1.4)
     }
     p.put('graveOpen', 3.6, 2.4, 0.2)

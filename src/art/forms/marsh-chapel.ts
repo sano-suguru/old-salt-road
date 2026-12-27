@@ -3,6 +3,7 @@ import { hit } from '../bake.ts'
 import { chance, clamp, cloud, fract } from '../grain.ts'
 import type { Part, Solid } from '../part.ts'
 import { box, nearest, put, stuff } from '../shapes.ts'
+import { vane } from './emblem.ts'
 import { weeds } from './marsh-water.ts'
 import { blockwork, flags, wall } from './stonework.ts'
 import { pent, poles, type Pole } from './timberwork.ts'
@@ -321,14 +322,8 @@ export function chapelSunken(): Part {
         })),
         { a: [tx + r, 0, high - 0.1], b: [tx + 0.2, 0, high + 3.4], r: 0.07 },
         { a: [tx - q, 0.35, 8.9], b: [tx + q, 0.35, 8.9], r: 0.12 },
-        { a: [tx, 0, high + 3.6], b: [tx + 0.1, 0, high + 4.9], r: 0.04, stuff: stuff.iron },
-        {
-          a: [tx - 0.24, 0, high + 4.5],
-          b: [tx + 0.38, 0, high + 4.54],
-          r: 0.04,
-          stuff: stuff.iron,
-        },
       ]),
+      (px, py, pz) => vane(px - tx - 0.03, py, pz - high - 3.75, 0.27, 3),
     ),
     floors: [
       { x: tx + 0.48, y: -0.48, w: 2 * q - 0.96, d: 2 * q - 0.96, z: belfry, stuff: 'wood' },

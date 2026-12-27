@@ -218,26 +218,46 @@ export const ribbonPole: Part = {
         [[0, 0, -0.5], [0.1, 0, 4.15], 0.075, 0.05],
         [[0.1, 0, 4.1], [0.1, 0, 4.3], 0.05, 0.02],
       ]),
-      bars([
-        { a: [-0.95, 0.04, 3.72], b: [1.08, 0.02, 3.8], w: 0.04, h: 0.045 },
-        { a: [-0.6, 0, 2.95], b: [0.78, 0.06, 2.9], w: 0.036, h: 0.04 },
-      ]),
       (x, y, z) => {
-        // 横木から下がる布。風で同じ側へ流れる。
-        for (const [row, from, to, top, count] of [
-          [0, -0.88, 1, 3.74, 7],
-          [1, -0.52, 0.7, 2.92, 4],
-        ] as const) {
-          if (z > top + 0.4 || z < top - 1.7) continue
-          for (let i = 0; i < count; i++) {
-            const q = chance(i, row, 12),
-              h = 0.55 + 0.75 * q,
+        const l = Math.hypot(x - 0.1, y)
+        // 竿の頭から吊った輪。吊り紐が三本。
+        if (z > 3)
+          put(
+            Math.hypot(l - 0.86, z - 3.62 - 0.05 * x) - 0.05,
+            stuff.timber,
+            Math.atan2(y, x),
+            z,
+            1,
+          )
+        for (let i = 0; i < 3; i++) {
+          const a = i * 2.1 + 0.4
+          put(
+            rod(
+              x,
+              y,
+              z,
+              [0.1, 0, 4.12],
+              [0.1 + 0.85 * Math.cos(a), 0.85 * Math.sin(a), 3.64],
+              0.025,
+            ),
+            stuff.rope,
+            z,
+            x,
+          )
+        }
+        // 輪に結んだ布。風で同じ側へ流れる。
+        if (z < 4 && z > 1.7)
+          for (let i = 0; i < 13; i++) {
+            const a = (i / 13) * 6.283 + 0.2 * chance(i, 4, 12),
+              q = chance(i, 1, 12),
+              top = 3.6 + 0.05 * Math.cos(a),
+              h = 0.5 + 0.95 * q,
               t = clamp((top - z) / h),
-              u = from + ((to - from) * (i + 0.5)) / count
-            if (Math.abs(u - 0.09) < 0.05) continue
-            const px = x - u - 0.3 * t * t * (0.5 + q) - 0.04 * Math.sin(t * 7 + i),
-              py = y - 0.06 - 0.14 * t * Math.sin(i * 1.7) - 0.05 * Math.sin(t * 8 + i * 2)
-            const pale = i % 4 === 1 || (row === 1 && i === 3)
+              u = 0.1 + 0.86 * Math.cos(a),
+              v = 0.86 * Math.sin(a)
+            const px = x - u - 0.26 * t * t * (0.5 + q) - 0.04 * Math.sin(t * 7 + i),
+              py = y - v - 0.05 * Math.sin(t * 8 + i * 2)
+            const red = i % 5 === 1
             dye(
               Math.max(
                 Math.abs(px) - 0.062 - 0.02 * t,
@@ -245,21 +265,13 @@ export const ribbonPole: Part = {
                 z - top - 0.04,
                 top - h - z,
               ) * 0.8,
-              pale ? tone.cloth : tone.linen,
-              (pale ? 0.66 : 0.8) - 0.18 * t * q,
+              red && t > 0.35 ? tone.cloth : tone.linen,
+              (red && t > 0.35 ? 0.4 : 0.74) - 0.2 * t * q,
               0.2,
             )
-            put(
-              egg(x - u, y - 0.04, z - top, 0.07, 0.08, 0.075),
-              stuff.tint,
-              pale ? tone.cloth : tone.linen,
-              0.5,
-              0,
-            )
+            put(egg(x - u, y - v, z - top, 0.07, 0.08, 0.075), stuff.tint, tone.linen, 0.5, 0)
           }
-        }
         // 根元に巻かれた古い布
-        const l = Math.hypot(x - 0.03, y)
         if (z < 2)
           put(
             Math.max(
@@ -267,8 +279,8 @@ export const ribbonPole: Part = {
               Math.abs(z - 1.2) - 0.26 - 0.08 * cloud(x * 6, y * 6, 1),
             ),
             stuff.tint,
-            fract(z * 5) < 0.4 ? tone.cloth : tone.linen,
-            0.42 + 0.2 * cloud(x * 5, y * 5, z * 5),
+            z < 1.08 ? tone.cloth : tone.linen,
+            0.36 + 0.2 * cloud(x * 5, y * 5, z * 5),
             0,
           )
       },

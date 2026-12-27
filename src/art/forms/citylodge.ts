@@ -1,8 +1,8 @@
 import { chance, clamp, cloud } from '../grain.ts'
 import type { House } from '../house.ts'
 import type { Part, Parts } from '../part.ts'
-import { box, dye, put, stuff } from '../shapes.ts'
-import { tone } from '../tones.ts'
+import { box, put, stuff } from '../shapes.ts'
+import { canvas, hem } from './cloth.ts'
 import {
   entry,
   window,
@@ -132,23 +132,20 @@ const terrace =
     put(Math.max(roof + 0.13, k + 0.13, -(roof + 0.3)), stuff.dark)
   }
 
-// 物干しの竿と、染めて干した布。
+// 物干しの竿と、裾を染めて干した布。
 const drying: Shape = (x, y, z) => {
   if (z < 5.4 || x < 0.4) return
   for (const p of [0.8, 3.8]) beam(x, y, z, [p, 1.5, 5.5], [p, 1.5, 7.7], 0.05, p)
   beam(x, y, z, [0.6, 1.5, 7.55], [4, 1.5, 7.55], 0.035, 2)
   for (const [at, w, long, dyed] of [
-    [1.35, 0.4, 1.5, tone.cloth],
-    [2.3, 0.42, 1.2, tone.linen],
-    [3.2, 0.36, 1.65, tone.verdigris],
+    [1.35, 0.4, 1.5, true],
+    [2.3, 0.42, 1.2, false],
+    [3.2, 0.36, 1.65, true],
   ] as const) {
     const q = y - 1.5 - 0.07 * Math.sin(x * 7 + z * 2) * (7.6 - z)
-    dye(
-      Math.max(Math.abs(x - at) - w, Math.abs(q) - 0.03, z - 7.6, 7.6 - long - z) * 0.8,
-      dyed,
-      0.5 + 0.4 * Math.sin(x * 7 + z * 2),
-      0.2,
-    )
+    const d = Math.max(Math.abs(x - at) - w, Math.abs(q) - 0.03, z - 7.6, 7.6 - long - z) * 0.8
+    if (dyed && z < 7.6 - long + 0.2) hem(d, x, z, 3)
+    else canvas(d, x + at, z, 9, 5, 0, 0.12 * Math.sin(x * 7 + z * 2))
   }
 }
 // 祈りの鐘を下げた石の枠。

@@ -2,6 +2,7 @@ import { chance, clamp, cloud, fract } from '../grain.ts'
 import { wrap, type Part } from '../part.ts'
 import { box, course, dye, egg, masonry, melt, put, rod, stuff, tube } from '../shapes.ts'
 import { tone } from '../tones.ts'
+import { canvas, hem } from './cloth.ts'
 import { taper, wellhead } from './fittings.ts'
 import { bars, cords, curve, join, type Bar } from './relics.ts'
 import { bank, clad, flags, near, poles, rubble, shed, steppers } from './village-kit.ts'
@@ -321,20 +322,22 @@ export const stallVillage: Part = {
           sag = 0.14 * Math.sin(Math.PI * clamp(t)) * (1 - 0.5 * u * u)
         const drop = y - 0.93 - 0.03 * u,
           fall = Math.max(
-            Math.abs(drop) - 0.035,
+            Math.abs(drop - 0.02 * Math.sin(x * 11)) - 0.035,
             z - line - 0.04,
-            line - 0.26 - 0.16 * chance(Math.floor(x / 0.31), 2, 5) - z,
+            line - 0.24 - 0.05 * Math.sin(x * 8) - 0.16 * (cloud(x * 1.4, 2, 5) - 0.5) - z,
           )
-        const cloth = Math.max(Math.abs(z - line + sag) - 0.055, -t - 0.06, t - 1.04)
-        const band = fract(x / 0.62 + 0.25) < 0.5,
-          patch = Math.max(Math.abs(x + 0.5) - 0.24, Math.abs(y - 0.1) - 0.2) < 0
-        const tear = Math.hypot(x - 0.95, (y - 0.35) * 1.3) - 0.2 - 0.12 * cloud(x * 4, y * 4, 3)
-        dye(
-          Math.max(Math.min(cloth, fall), Math.abs(x) - 1.56, -tear) * 0.8,
-          patch ? tone.hay : band ? tone.cloth : tone.linen,
-          (band ? 0.44 : 0.46) - 0.3 * (cloud(x * 1.3, y * 1.3, 4) - 0.4) - 0.1 * clamp(t),
-          0.24,
+        const tear = Math.hypot(x - 0.95, (y - 0.35) * 1.3) - 0.2 - 0.12 * cloud(x * 4, y * 4, 3),
+          edge = Math.max(Math.abs(x) - 1.56, -tear)
+        canvas(
+          Math.max(Math.abs(z - line + sag) - 0.055, -t - 0.06, t - 1.04, edge) * 0.8,
+          x + 0.4,
+          y + 0.8,
+          9,
+          4,
+          0,
+          0.1 * (0.5 - Math.sin(Math.PI * clamp(t))),
         )
+        hem(Math.max(fall, edge) * 0.8, x, z, 12)
       },
     ),
   ),

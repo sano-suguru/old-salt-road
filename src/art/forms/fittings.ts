@@ -15,7 +15,6 @@ import {
   tube,
 } from '../shapes.ts'
 import { special, tone } from '../tones.ts'
-
 const TAU = Math.PI * 2
 
 // 縦板を n 枚並べた戸。蝶番の下端が原点で、板ごとに上下の端がずれる。

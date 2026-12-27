@@ -1,5 +1,5 @@
 import { cartOverturned, fieldKitchen, gunPit, mantlet } from '../forms/field-gear.ts'
-import { tentA, tentB, tentCommander } from '../forms/field-tents.ts'
+import { tentA, tentB, tentC, tentCommander, tentD } from '../forms/field-tents.ts'
 import {
   bannerMast,
   bannerMastFallen,
@@ -15,6 +15,8 @@ import type { Parts } from '../part.ts'
 export const field: Parts = {
   tentA,
   tentB,
+  tentC,
+  tentD,
   tentCommander,
   dugout,
   trenchPlank,

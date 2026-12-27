@@ -1,9 +1,9 @@
 import { build, join, move, within, type Shape } from '../bits.ts'
 import { chance, fract } from '../grain.ts'
-import { wrap, type Part } from '../part.ts'
+import { type Part } from '../part.ts'
 import { put, stuff } from '../shapes.ts'
 import { tone } from '../tones.ts'
-import { lamppost } from './town.ts'
+import { lampOver } from './veins.ts'
 import { beam, deck, floorOf, poles, ropes, steps, wraps, type P, type Pole } from './timberwork.ts'
 
 // 水を抜いた時に、杭が底まで届いて見える深さ。
@@ -263,17 +263,7 @@ export function pierStair(): Part {
 }
 // 桟橋の脇に立つ灯り。杭は、ほかの桟橋と同じ深さまで届かせる。
 const leg = poles([{ a: [0, 0, root], b: [0, 0, 0.4], r: 0.13, t: 0.11 }])
-export const pierLamp: Part = {
-  lo: [-0.4, -0.3, root],
-  hi: [0.4, 1.2, 2.9],
-  form: wrap((x, y, h) => {
-    lamppost(x, y, h + 0.5)
-    leg(x, y, h)
-  }),
-  slack: 0.08,
-  solids: [{ x: 0, y: 0, w: 0.2, d: 0.2, z0: root, z1: 2.5, look: false, stuff: 'wood' }],
-  glows: [{ x: 0, y: 0.9, z: 2.05, kind: 'fire', power: 1.15, reach: 8, flame: 0 }],
-}
+export const pierLamp: Part = lampOver(leg, root)
 // 泥の上に寝かせた低い板道。長さ 3 m、幅 1.2 m、z=0.35。
 export function boardwalk(): Part {
   const d = {

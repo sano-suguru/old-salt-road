@@ -4,40 +4,41 @@ import { nave } from './halls.ts'
 import { quarter, water } from './ground.ts'
 
 const half = Math.PI
-// 血の灯り。瓶を抜くと、その街灯は消えたままになる。arm は灯りの張り出す向き。
+// 血の灯り。袋を切り取ると、その街灯は消えたままになる。大聖堂と広場の周りだけが、昔に作られた灯り。
+// 向きは灯りの張り出す向き。
 const lamps = [
   [921.4, 318.6, quarter],
   [927.4, 328.6, quarter],
   [927.2, 344.6, -quarter],
-  [943, 357.2, 1.2],
-  [948.8, 364.4, -0.6],
+  [943, 357.2, 1.2, 'Old'],
+  [948.8, 364.4, -0.6, 'Old'],
   [963, 382.6, half],
-  [972.4, 363.4, 0.5],
-  [983.6, 360.6, 0.2],
-  [1002.4, 352.6, 0.6],
+  [972.4, 363.4, 0.5, 'Old'],
+  [983.6, 360.6, 0.2, 'Old'],
+  [1002.4, 352.6, 0.6, 'Old'],
   [1003, 372.4, -quarter],
   [950.6, 389.6, 0.1],
-  [980.4, 390.4, 0],
+  [980.4, 390.4, 0, 'Old'],
   [968.4, 402, half],
   [915.4, 371.4, -quarter],
-  [956.4, 339.6, 0.2],
+  [956.4, 339.6, 0.2, 'Old'],
 ] as const
 export function square(s: Site) {
-  lamps.forEach(([x, y, turn], i) => {
+  lamps.forEach(([x, y, turn, age], i) => {
     const gone = `lamp${i}`
-    s.put('lampBlood', x, y, { turn, lit: true, when: `!${gone}` })
-    s.put('lampEmpty', x, y, { turn, when: gone })
+    s.put(age ? 'lampOld' : 'lampBlood', x, y, { turn, when: `!${gone}` })
+    s.put(age ? 'lampOldEmpty' : 'lampEmpty', x, y, { turn, when: gone })
     s.post(gone, 'act', '血の灯り', s.at(x, y), {
       when: `!${gone}`,
       reach: 1.3,
       data: {
-        verb: '灯りの瓶を抜き取る',
+        verb: '灯りの袋を切り取る',
         time: 50,
         gives: ['bloodVial'],
         sets: { [gone]: 1 },
         sound: 'glass',
         loud: 5,
-        say: '瓶を抜くと、通りのここだけが暗くなった',
+        say: '袋を切ると、通りのここだけが暗くなった',
       },
     })
   })
@@ -364,8 +365,8 @@ function grave(s: Site) {
     ['graveOpen', 995.4, 317, -0.1],
     ['graveMound', 985.8, 316.4, 0],
     ['graveMound', 990.4, 317.8, 0.1],
-    ['graveCross', 985.8, 315.2, 0],
-    ['graveCross', 990.4, 316.6, 0.1],
+    ['graveMark', 985.8, 315.2, 0],
+    ['graveMark', 990.4, 316.6, 0.1],
     ['gravestoneA', 977, 317.6, 0.1],
     ['gravestoneB', 994.8, 322.8, -0.1],
     ['gravestoneA', 1000.8, 320.6, 0.2],
@@ -546,7 +547,7 @@ function wharf(s: Site) {
     ['bush', 1024, 360.4, 0],
     ['saint', 1007.8, 377.6, 0.3],
     ['bench', 1004.4, 369, quarter],
-    ['graveCross', 1018.4, 379, 0.2],
+    ['graveMark', 1018.4, 379, 0.2],
     ['leafPile', 1016.4, 377.4, 0.4],
   ])
   s.post('bertasign', 'sign', '鋳造場の看板', s.at(936.4, 412.2), {

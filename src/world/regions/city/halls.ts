@@ -235,6 +235,7 @@ function cathedral(s: Site) {
   const choir = s.house('cathedralHallC', '大聖堂', nave.x, nave.y - 7.3, { lit: true })
   const joined = [front, middle, choir]
   for (const h of joined) h.joined = joined
+  for (const dx of [-4.3, 4.3]) s.put('lampNiche', nave.x + dx, nave.y + 11.1)
   furnish(s, 'nave', front, {
     身廊: [
       ['pew', { at: [-1.75, -0.4] }],

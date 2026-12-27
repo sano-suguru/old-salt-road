@@ -3,6 +3,7 @@ import { wrap, type Solid, type Parts } from '../part.ts'
 import { box, egg, put, rod, stuff, dye } from '../shapes.ts'
 import { tone } from '../tones.ts'
 import { type Shape, lay, beam, tiles, boards } from './city.ts'
+import { canvas, hem } from './cloth.ts'
 import { awning, rail } from './cityadd.ts'
 import { tilt } from './cityrubble.ts'
 
@@ -132,7 +133,7 @@ const market: Shape = (x, y, z) => {
   }
 }
 
-// 屋台。縞の布の下に、籠と皿を並べた台。
+// 屋台。日除けの下に、籠と皿を並べた台。
 const goods = (x: number, y: number, z: number, x0: number, n: number, salt: number) => {
   // 籠に盛った野菜と果物。
   for (let i = 0; i < n; i++) {
@@ -158,7 +159,7 @@ const stallOne: Shape = (x, y, z) => {
   for (const e of [-1.2, 1.2])
     for (const f of [-0.34, 0.34]) beam(x, y, z, [e, f, 0], [e, f, 0.85], 0.05, e)
   goods(x, y, z - 0.9, -1, 5, 3)
-  awning(-1.45, 1.45, -0.55, 2.45, 1.7, tone.verdigris, tone.linen)(x, y, z)
+  awning(-1.45, 1.45, -0.55, 2.45, 1.7, 3)(x, y, z)
   beam(x, y, z, [-1.37, -0.5, 0], [-1.37, -0.5, 2.45], 0.055, 1)
   beam(x, y, z, [1.37, -0.5, 0], [1.37, -0.5, 2.45], 0.055, 2)
   beam(x, y, z, [-1.5, -0.5, 2.42], [1.5, -0.5, 2.42], 0.05, 3)
@@ -239,13 +240,9 @@ const stallThree: Shape = (x, y, z) => {
     Math.abs(y - 0.05) - 0.75,
     rip ? 0.05 : -1,
   )
-  put(
-    d,
-    stuff.dye,
-    Math.floor((y + 3) / 0.36) & 1 ? tone.hay : tone.cloth,
-    0.14 + 0.32 * cloud(x * 2, y * 2, 2),
-    0.08,
-  )
+  // 地面に落ちた裾から、血の混じった水を吸い上げている。
+  if (y > 0.62 || x > 1.42 + 0.2 * Math.sin(y * 4)) hem(d - 0.01, x + y, z, 6)
+  else canvas(d, x * 1.1, y + 1, z, 8, 0.24, 0.07 * Math.sin(y * 5 + x * 3))
   // こぼれた籠と野菜
   for (let i = 0; i < 9; i++) {
     const a = 1 + chance(i, 1, 9) * 1.1,
@@ -292,9 +289,9 @@ const stage: Shape = (x, y, z) => {
     for (const f of [-1.65, 1.65]) beam(x, y, z, [e, f, -0.6], [e, f, 1.25], 0.1, e)
   // 下を隠す黒ずんだ布
   if (y > 0 && !(Math.abs(x + 1.3) < 0.62)) {
-    const hem = 0.18 + 0.4 * cloud(x * 1.4, 2, 5)
+    const low = 0.18 + 0.4 * cloud(x * 1.4, 2, 5)
     put(
-      Math.max(Math.abs(y - 1.76 - 0.04 * Math.sin(x * 9)) - 0.04, ax - 2.2, z - 1.27, hem - z) *
+      Math.max(Math.abs(y - 1.76 - 0.04 * Math.sin(x * 9)) - 0.04, ax - 2.2, z - 1.27, low - z) *
         0.85,
       stuff.dye,
       tone.gore,

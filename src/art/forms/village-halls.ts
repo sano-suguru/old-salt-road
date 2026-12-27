@@ -4,6 +4,7 @@ import type { Cover } from '../house.ts'
 import { wrap, type Part, type Solid } from '../part.ts'
 import { box, course, dye, masonry, put, stuff } from '../shapes.ts'
 import { tone } from '../tones.ts'
+import { vane } from './emblem.ts'
 import { bars, join, type Bar } from './relics.ts'
 import { lantern } from './town.ts'
 import { clad, flags, near, poles, rubble, shed, stead, steppers } from './village-kit.ts'
@@ -194,21 +195,8 @@ export const chapelVillage: Part = (() => {
             { a: [turret - 0.45, t, 7.05], b: [turret + 0.45, t, 7.05], w: 0.05, h: 0.06 },
             { a: [turret + t, -0.45, 7.05], b: [turret + t, 0.45, 7.05], w: 0.05, h: 0.06 },
           ]),
-          {
-            a: [turret, 0, 9.3],
-            b: [turret + 0.05, 0, 10.4],
-            w: 0.035,
-            h: 0.035,
-            stuff: stuff.iron,
-          },
-          {
-            a: [turret - 0.22, 0, 10.05],
-            b: [turret + 0.3, 0, 10.1],
-            w: 0.03,
-            h: 0.03,
-            stuff: stuff.iron,
-          },
         ]),
+        (x, y, z) => vane(x - turret, y, z - 9.45, 0.24, 1),
         poles([[[turret + 0.05, 0, 7.7], [turret + 0.12, 0.05, 7.15], 0.03]]),
         (x, y, z) => {
           const d = Math.max(Math.abs(x - turret) - 0.44, Math.abs(y) - 0.44, 5.3 - z, z - 6.95)

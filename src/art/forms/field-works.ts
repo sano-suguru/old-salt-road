@@ -1,10 +1,11 @@
 import type { Form } from '../bake.ts'
+import { crest } from '../crest.ts'
 import { chance, clamp, cloud, fract } from '../grain.ts'
 import { wrap, type Part } from '../part.ts'
 import { box, dye, egg, put, rod, stuff } from '../shapes.ts'
 import { tone } from '../tones.ts'
 import { bars, cords, curve, join, type Bar } from './relics.ts'
-import { canvas } from './field-tents.ts'
+import { canvas, dipped } from './cloth.ts'
 import { bank, near, poles, stead, type P } from './village-kit.ts'
 
 // 土嚢を積んだ列。a から b へ、rows 段。
@@ -482,7 +483,7 @@ export const bannerMastFallen: Part = {
         const u = x - 4.5,
           v = y - 0.95,
           fold = 0.07 * Math.sin(u * 7 + v * 2) + 0.1 * cloud(x * 2, y * 2, 3)
-        canvas(
+        dipped(
           Math.max(
             Math.abs(z - 0.08 - fold) - 0.05,
             Math.abs(u + v * 0.3) - 0.62,
@@ -490,10 +491,9 @@ export const bannerMastFallen: Part = {
             -(Math.hypot(u - 0.3, v - 0.3) - 0.16),
           ),
           u,
-          v,
-          0.8,
-          5,
-          true,
+          v / 1.2 + 0.5,
+          10,
+          crest(u, -v - 0.12, 0.17),
         )
       },
     ),

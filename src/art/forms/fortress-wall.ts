@@ -150,22 +150,19 @@ export class Walls extends Frame {
                 Math.abs(du) - wide2,
                 q.top === 'arch' ? -dz : Math.abs(dz - q.h / 2) - q.h / 2,
               )
-        const cross = slit ? Math.max(Math.abs(du) - 0.26, Math.abs(dz - q.h * 0.62) - 0.07) : 9
+        // 矢を射る縦の切れ目に、覗くための丸い穴を重ねる。国の印と同じ形になる。
+        const peep = slit ? Math.hypot(du, dz - q.h * 0.66) - 0.19 : 9
         hole = Math.min(
           hole,
           Math.max(
-            Math.min(e, cross),
+            Math.min(e, peep),
             q.deep ? (q.deep > 0 ? v + t / 2 - q.deep : t / 2 + q.deep - v) : -1,
           ),
         )
         if (e < 0.42 && q.frame !== false && !(q.deep && v * q.deep > 0)) {
           if (slit) {
             const f = Math.max(Math.abs(du) - 0.36, Math.abs(dz - q.h / 2) - q.h / 2 - 0.16)
-            carvedFrame(
-              Math.max(f, v - t / 2 - 0.05, t / 2 - 0.2 - v, -Math.min(e, cross)),
-              dz,
-              q.u,
-            )
+            carvedFrame(Math.max(f, v - t / 2 - 0.05, t / 2 - 0.2 - v, -Math.min(e, peep)), dz, q.u)
           } else if (q.top === 'arch') {
             const n =
               dz > spring ? Math.atan2(dz - spring, du) * 3.2 : Math.round(du) * 3 + dz / 0.42

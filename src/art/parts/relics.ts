@@ -6,7 +6,7 @@ import {
   breach,
   caged,
   corpses,
-  cross,
+  graveMark,
   crystal,
   curtain,
   drape,
@@ -41,7 +41,9 @@ import {
   type Finger,
   type Tress,
   type Wedge,
+  join,
 } from '../forms/relics.ts'
+import { upheave } from '../forms/upheave.ts'
 import { wrap, type Glow, type Part, type Parts, type Solid } from '../part.ts'
 
 type Three = readonly [number, number, number]
@@ -81,19 +83,29 @@ const blood = (x: number, y: number, z: number, power: number, reach: number): G
 })
 
 const crag = (o: Finger, growth: Growth = {}): Part => {
-  const r = o.wide / 2 + 0.9,
-    back = o.bend * 0.45
-  return part([-r, -r - back, -0.6], [r, r + o.bend * 0.55, o.tall + 1.2], finger(o), {
-    slack: 0.45,
-    growth: { moss: 0.42, ivy: 0.04, grass: 0.12, seed: o.seed, ...growth },
-    solids: [
-      ...column(o.wide / 2, o.tall * 0.5, 'stone', { y: -back }),
-      ...column(o.wide * 0.42, o.tall * 0.95, 'stone', {
-        y: -back + o.bend * 0.6,
-        z0: o.tall * 0.5,
-      }),
-    ],
-  })
+  const back = o.bend * 0.45
+  const w = o.wide / 2,
+    far = w + 4
+  return part(
+    [-far, -far - back, -0.6],
+    [far, far - back, o.tall + 1.2],
+    join(
+      finger(o),
+      upheave({ y: -back, rx: w * 1.02, ry: w * 0.9, reach: 2.5, high: 1.9, seed: o.seed }),
+    ),
+    {
+      slack: 0.45,
+      growth: { moss: 0.42, ivy: 0.04, grass: 0.12, seed: o.seed, ...growth },
+      solids: [
+        ...column(o.wide / 2, o.tall * 0.5, 'stone', { y: -back }),
+        ...column(w + 0.7, 1, 'stone', { y: -back }),
+        ...column(o.wide * 0.42, o.tall * 0.95, 'stone', {
+          y: -back + o.bend * 0.6,
+          z0: o.tall * 0.5,
+        }),
+      ],
+    },
+  )
 }
 const spike = (o: Wedge): Part => {
   const far = Math.sin(o.tilt) * o.tall
@@ -180,32 +192,40 @@ export const relics: Parts = {
     glows: [blood(0, 0, 1.4, 3, 14)],
   }),
   ribPale: part(
-    [-1.9, -1.6, -0.6],
-    [2.2, 4.9, 13.9],
-    shaft(
-      [
-        [-0.2, 0, -1.2],
-        [0.1, 0, 1.8],
-        [0.5, 0.25, 4.6],
-        [0.75, 0.9, 7.4],
-        [0.7, 1.9, 10],
-        [0.4, 3.2, 12.3],
-        [0.1, 4.2, 13.4],
-      ],
-      [1.25, 1.02, 0.86, 0.78, 0.68, 0.54, 0.4],
-      3,
-      1.7,
+    [-3.7, -3.7, -0.9],
+    [3.7, 4.9, 13.9],
+    join(
+      upheave({ rx: 1.1, ry: 1.1, reach: 1.7, high: 1.3, seed: 3 }),
+      shaft(
+        [
+          [-0.2, 0, -1.2],
+          [0.1, 0, 1.8],
+          [0.5, 0.25, 4.6],
+          [0.75, 0.9, 7.4],
+          [0.7, 1.9, 10],
+          [0.4, 3.2, 12.3],
+          [0.1, 4.2, 13.4],
+        ],
+        [1.25, 1.02, 0.86, 0.78, 0.68, 0.54, 0.4],
+        3,
+        1.7,
+      ),
     ),
     {
       slack: 0.3,
       growth: { moss: 0.35, ivy: 0.09, seed: 6 },
-      solids: [...column(1.05, 7, 'stone'), ...column(0.8, 13, 'stone', { x: 0.6, y: 1.9, z0: 7 })],
+      solids: [
+        ...column(1.7, 0.6, 'stone'),
+        ...column(1.05, 7, 'stone'),
+        ...column(0.8, 13, 'stone', { x: 0.6, y: 1.9, z0: 7 }),
+      ],
     },
   ),
   ribBroken: part(
-    [-1.9, -1.8, -0.6],
-    [4.6, 3.1, 8.4],
+    [-3.7, -3.7, -0.9],
+    [4.8, 3.7, 8.4],
     (() => {
+      const root = upheave({ rx: 1.15, ry: 1.15, reach: 1.7, high: 1.2, seed: 7 })
       const stand = shaft(
           [
             [0, 0, -1.2],
@@ -228,6 +248,7 @@ export const relics: Parts = {
           0.7,
         )
       return (x, y, z) => {
+        root(x, y, z)
         stand(x, y, z)
         fallen(x, y, z)
       }
@@ -237,23 +258,39 @@ export const relics: Parts = {
       growth: { moss: 0.42, ivy: 0.1, seed: 9 },
       solids: [
         ...column(1.1, 7.2, 'stone'),
+        ...column(1.75, 0.6, 'stone'),
         block(2.9, 1.1, 0.95, 'stone', { x: 2.8, y: 1.65, turn: -0.26 }),
       ],
     },
   ),
-  boneSpur: part([-1.3, -1, -0.6], [1.6, 1.2, 2.5], spur, {
-    growth: { moss: 0.35, grass: 0.2, seed: 3 },
-    solids: [block(0.75, 0.7, 1.7, 'stone')],
-  }),
-  vertebra: part([-2.2, -2, -0.6], [2.2, 2, 3], vertebra, {
-    slack: 0.25,
-    growth: { moss: 0.48, ivy: 0.05, grass: 0.2, seed: 5 },
-    solids: [block(2, 2, 2.2, 'stone')],
-  }),
-  toothRow: part([-3.15, -0.95, -0.6], [3.15, 0.95, 2.1], teeth, {
-    growth: { moss: 0.3, seed: 2 },
-    solids: [block(5.4, 0.6, 1.4, 'stone', { y: 0.05 })],
-  }),
+  boneSpur: part(
+    [-2.1, -1.9, -0.6],
+    [2.2, 2.1, 2.5],
+    join(spur, upheave({ y: 0.12, rx: 0.72, ry: 0.55, reach: 0.95, high: 0.36, seed: 5 })),
+    {
+      growth: { moss: 0.35, grass: 0.2, seed: 3 },
+      solids: [block(0.75, 0.7, 1.7, 'stone')],
+    },
+  ),
+  vertebra: part(
+    [-2.7, -2.7, -0.6],
+    [2.7, 2.7, 3],
+    join(vertebra, upheave({ rx: 1.05, ry: 1.05, reach: 1.1, high: 0.5, seed: 12 })),
+    {
+      slack: 0.25,
+      growth: { moss: 0.48, ivy: 0.05, grass: 0.2, seed: 5 },
+      solids: [block(2, 2, 2.2, 'stone')],
+    },
+  ),
+  toothRow: part(
+    [-3.9, -1.9, -0.6],
+    [3.9, 1.9, 2.1],
+    join(teeth, upheave({ y: 0.05, rx: 2.75, ry: 0.42, reach: 0.9, high: 0.34, seed: 14 })),
+    {
+      growth: { moss: 0.3, seed: 2 },
+      solids: [block(5.4, 0.6, 1.4, 'stone', { y: 0.05 })],
+    },
+  ),
   hairTrunk: mane({ r: 0.62, tall: 12.4, seed: 3, locks: 7 }),
   hairTrunkB: mane({ r: 0.8, tall: 12.8, seed: 7, locks: 10 }),
   hairTrunkC: mane({ r: 0.5, tall: 12, seed: 11, locks: 5 }),
@@ -320,11 +357,16 @@ export const relics: Parts = {
       block(0.7, 0.9, 1.7, 'stone', { x: 2.05 }),
     ],
   }),
-  fistRock: part([-2.8, -3.4, -0.6], [2.8, 2.3, 3.7], fist, {
-    slack: 0.3,
-    growth: { moss: 0.4, grass: 0.2, ivy: 0.04, seed: 3 },
-    solids: [block(4.8, 3.8, 2.7, 'stone', { y: -0.6 })],
-  }),
+  fistRock: part(
+    [-4, -4.4, -0.6],
+    [4, 3.2, 3.7],
+    join(fist, upheave({ y: -0.65, rx: 2.4, ry: 2, reach: 1.4, high: 0.7, seed: 8 })),
+    {
+      slack: 0.3,
+      growth: { moss: 0.4, grass: 0.2, ivy: 0.04, seed: 3 },
+      solids: [block(4.8, 3.8, 2.7, 'stone', { y: -0.6 })],
+    },
+  ),
 
   corpseCloth: part([-1.2, -0.65, -0.1], [1.25, 0.65, 0.5], shroud, { growth: { moss: 0 } }),
   corpseHeap: part([-1.95, -1.6, -0.2], [1.95, 2.05, 1.25], corpses, {
@@ -334,7 +376,7 @@ export const relics: Parts = {
   graveMound: part([-1.4, -0.85, -0.3], [1.4, 0.85, 0.65], barrow, {
     growth: { moss: 0.3, grass: 0.16, seed: 5 },
   }),
-  graveCross: part([-0.65, -0.25, -0.5], [0.65, 1.65, 1.55], cross, {
+  graveMark: part([-0.65, -0.25, -0.5], [0.65, 1.65, 1.6], graveMark, {
     growth: { moss: 0.3, grass: 0.16, seed: 3 },
     solids: [block(0.2, 0.2, 1.4, 'wood', { look: false })],
   }),

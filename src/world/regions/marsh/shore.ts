@@ -165,7 +165,7 @@ function hamlet(s: Site) {
   ] as const)
     s.put('boardwalk', x, y, { turn, z: 4.83 })
   things(s, [
-    ['lamppost', 725.2, 547, 0, { z: 4.4, lit: true }],
+    ['lampBlood', 725.2, 547, 0, { z: 4.4 }],
     ['boat', 731.2, 541.4, 0.8, { z: 4.62 }],
     ['stakeRow', 719.4, 545.4, 0.2],
     ['eelTrap', 734.6, 542, 1.8],
@@ -187,7 +187,7 @@ function graves(s: Site) {
         y = 541 + j * 2.5 + Math.sin(i * 0.9) * 0.6 + (r() - 0.5) * 0.6
       if (Math.hypot((x - 694) / 1.15, y - 551.5) > 11 || r() < 0.1) continue
       if (x > 699.4 && y > 546.6) continue
-      s.put(r.pick(['graveCross', 'graveCross', 'stakeRow', 'gravestoneB', 'graveMound']), x, y, {
+      s.put(r.pick(['graveMark', 'graveMark', 'stakeRow', 'gravestoneB', 'graveMound']), x, y, {
         turn: (r() - 0.5) * 0.5 + (r() < 0.2 ? 0.8 : 0),
         size: 0.85 + r() * 0.25,
       })
@@ -212,7 +212,7 @@ function graves(s: Site) {
     ['shrineRoad', 697.6, 565.6, 0.2],
     ['candles', 698.8, 566.6, 0, { lit: true }],
     ['bench', 700.6, 565.4, 0.3],
-    ['lamppost', 704.4, 567.6, 0, { lit: true }],
+    ['lampOld', 704.4, 567.6, 0],
     ['bier', 709.8, 561.4, 1.1],
   ])
   s.post('graves', 'sign', '並んだ杭', s.at(701.6, 560.6), {
@@ -279,7 +279,7 @@ function sluice(s: Site) {
   s.span('east', 813.6, 591, { turn: -0.25, z: 5.35 })
   things(s, [
     ['sewerMouth', 801.2, 575, Math.PI + 0.75, { z: 1.55 }],
-    ['lamppost', 807.8, 561, 0, { lit: true }],
+    ['lampBlood', 807.8, 561, 0],
     ['crate', 797.4, 553.8, 0.3],
     ['barrel', 797.2, 556.6, 0],
     ['woodpile', 801.4, 554.6, 0],
@@ -311,8 +311,8 @@ function dyke(s: Site) {
     ['spade', 760.2, 515.4, 0.3],
     ['pickaxe', 760.8, 514.4, 1.3],
     ['sacks', 757.6, 516, 0.2],
-    ['tentA', 778.6, 507.6, 0.5],
-    ['tentB', 752, 506.4, -1.4],
+    ['tentC', 778.6, 507.6, 0.5],
+    ['tentD', 752, 506.4, -1.4],
     ['bannerTorn', 762.2, 518.6, 0.2],
     ['bannerRed', 773.4, 516.4, 0.4],
     ['spearRow', 783.4, 512.6, 0.8],

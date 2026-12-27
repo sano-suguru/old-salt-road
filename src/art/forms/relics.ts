@@ -1,6 +1,10 @@
 import { chance, clamp, cloud, fract, grain, step } from '../grain.ts'
-import { box, egg, face, facet, hull, melt, put, rod, stuff } from '../shapes.ts'
+import { crest } from '../crest.ts'
+import { box, dye, egg, face, facet, hull, melt, put, rod, stuff } from '../shapes.ts'
 import { special, tone } from '../tones.ts'
+import { dipped, knotted } from './cloth.ts'
+import { emblem } from './emblem.ts'
+import { taper } from './fittings.ts'
 import { crust, stones, type Stone } from './rocks.ts'
 
 type P = readonly [number, number, number]
@@ -699,13 +703,7 @@ export function spur(x: number, y: number, z: number) {
       crack,
     )
   }
-  spurFoot(x, y, z)
 }
-const spurFoot = stones([
-  { x: 0.5, y: -0.4, z: 0.02, a: 0.4, b: 0.3, c: 0.2, turn: 0.5, tilt: 0.3, seed: 61 },
-  { x: -0.6, y: -0.2, z: 0, a: 0.34, b: 0.26, c: 0.2, turn: 2, tilt: -0.3, seed: 62 },
-  { x: 0.05, y: 0.62, z: 0, a: 0.36, b: 0.24, c: 0.16, turn: 3, seed: 63 },
-])
 // 岩に見える背骨の一つ。穴の開いた弧と、三つの突起を持つ。
 export function vertebra(x: number, y: number, z: number) {
   const far = Math.max(Math.abs(x) - 2.1, Math.abs(y) - 1.9, z - 2.7)
@@ -1467,35 +1465,36 @@ export const barrow: Form = join(
     }),
   ),
 )
-export const cross: Form = join(
+// 墓標。打ち込んだ骨の楔に、桶の箍を縛り付けて印にする。結んだ布と、足元の蝋と花。
+export const graveMark: Form = join(
   (x, y, z) => mound(x, y - 0.75, z, 0.45, 0.8, 0.26),
-  bars([
-    { a: [-0.1, 0, -0.5], b: [0.1, 0.03, 1.45], w: 0.06, h: 0.05 },
-    { a: [-0.38, 0.07, 1.04], b: [0.5, 0.08, 1.1], w: 0.045, h: 0.055 },
-  ]),
-  cords([
-    {
-      path: [
-        [-0.02, 0.1, 1.0],
-        [0.14, 0.1, 1.16],
-        [0.02, -0.05, 1.18],
-        [0.02, 0.12, 0.98],
-      ],
-      r: 0.032,
-      stuff: stuff.rope,
-    },
-    // 掛けられた頭巾の切れ端
-    {
-      path: [
-        [0.36, 0.1, 1.12],
-        [0.4, 0.15, 0.86],
-        [0.36, 0.13, 0.62],
-      ],
-      r: 0.07,
-      end: 0.025,
-      stuff: stuff.linen,
-    },
-  ]),
+  (x, y, z) => {
+    const u = x - z * 0.05
+    emblem(u, y - 0.04, z - 1.02, { r: 0.31, foot: -1.5, wedge: 'bone', seed: 4 })
+    // 楔を支える石
+    for (let i = 0; i < 4; i++) {
+      const a = i * 1.7 + 0.5
+      put(
+        egg(x - 0.17 * Math.cos(a), y - 0.14 * Math.sin(a), z - 0.05, 0.12, 0.1, 0.1),
+        stuff.stone,
+        x,
+        y,
+        0.3 + 0.5 * chance(i, 1, 6),
+      )
+    }
+    knotted(u - 0.01, y - 0.03, z - 0.62, 0.05, 0.3, 5)
+    if (z < 0.7) {
+      const top = 0.26 * Math.max(0, 1 - ((y - 0.35) / 0.8) ** 2)
+      taper(x - 0.22, y - 0.42, z - top + 0.1, 0.04, 0.16)
+      taper(x + 0.05, y - 0.5, z - top + 0.12, 0.036, 0.1)
+      for (let i = 0; i < 4; i++)
+        dye(
+          egg(x + 0.2 - i * 0.05, y - 0.36 - 0.05 * Math.sin(i * 4), z - 0.24, 0.035, 0.03, 0.03),
+          i % 2 ? tone.linen : tone.hay,
+          0.62,
+        )
+    }
+  },
 )
 // 掘りかけの墓。地面を掘れないので、暗い底と縁の土で深さを見せる。
 export const pit: Form = join(
@@ -1648,26 +1647,25 @@ const rag = (
   if (t < -0.2 || t > 1.3) return
   const hem = 1 - 0.5 * grain((x / w) * 3 + 9, seed, 2) * (0.4 + Math.abs(x / w) * 0.6),
     q = y - 0.09 * Math.sin(x * 9 + seed + t * 2) * (0.4 + t)
-  const hole = cloud(x * 4, z * 3, seed) > 0.68 && t > 0.35
-  put(
+  const hole = cloud(x * 4, z * 3, seed) > 0.68 && t > 0.35,
+    wave = Math.sin(x * 9 + seed + t * 2)
+  const d =
     Math.max(
       Math.abs(q) - 0.036,
       Math.abs(x) - w * (1 + 0.16 * t),
       z - top,
       (top - z - long * hem) * 0.6,
       hole ? 0.05 : -1,
-    ) * 0.8,
-    stuff.tint,
-    u,
-    v - 0.16 * t + 0.16 * Math.sin(x * 9 + seed + t * 2) + 0.3 * (cloud(x * 3, z * 2, seed) - 0.5),
-    1,
-  )
+    ) * 0.8
+  if (u === tone.cloth) dipped(d, x, t, seed, 1, 0.12 * wave)
+  else
+    put(d, stuff.tint, u, v - 0.16 * t + 0.16 * wave + 0.3 * (cloud(x * 3, z * 2, seed) - 0.5), 1)
 }
 // 杭に掛けられた者。布に包まれた影だけを見せる。
 export const impaled: Form = join(
   bars([
     { a: [0, 0, -0.5], b: [0.12, 0, 3.3], w: 0.075, h: 0.075 },
-    { a: [-0.42, 0.02, 1.95], b: [0.62, 0.02, 2.05], w: 0.045, h: 0.045 },
+    { a: [-0.3, 0.02, 1.5], b: [0.52, 0.02, 2.4], w: 0.045, h: 0.045 },
   ]),
   cords(
     [
@@ -1867,21 +1865,7 @@ export const standard = (torn: boolean, seed: number): Form =>
             -tear,
             -hole,
           )
-          // 紋は、鉄の楔を囲む輪。
-          const ring = Math.hypot(u, z - 2.92),
-            mark =
-              (ring < 0.32 && ring > 0.23) ||
-              (Math.abs(u) < 0.09 - Math.max(0, 2.75 - z) * 0.09 && z < 3.1 && z > 1.95)
-          put(
-            d * 0.75,
-            stuff.tint,
-            mark ? tone.linen : tone.cloth,
-            (mark ? 0.62 : 0.46) +
-              0.2 * wave -
-              0.16 * step(0.6, 1, t) +
-              0.3 * (cloud(u * 3, z * 1.4, 3) - 0.5),
-            1,
-          )
+          dipped(d * 0.75, u, t, seed, crest(u, z - 3.02, 0.25), 0.14 * wave)
         },
     (x, y, z) => mound(x, y, z, 0.42, 0.38, 0.2),
   )

@@ -25,25 +25,25 @@ export const road: Region = {
 function toVillage(s: Site) {
   let v = verge(s, 'ferry-village', 0.13)
   // 道を外れないように、灯りを次の灯りが見える間隔で続ける。
-  for (const [u, side] of [
-    [0.1, 2.6],
-    [0.2, -2.6],
-    [0.3, 2.4],
-    [0.38, -2.6],
-    [0.5, 2.6],
-    [0.6, -2.6],
-    [0.7, 2.6],
-    [0.79, -2.6],
-    [0.88, 2.8],
+  for (const [u, side, lamp] of [
+    [0.1, 2.6, 'lampOld'],
+    [0.2, -2.6, 'lampBlood'],
+    [0.3, 2.4, 'lampBlood'],
+    [0.38, -2.6, 'lampOld'],
+    [0.5, 2.6, 'lampBlood'],
+    [0.6, -2.6, 'lampBlood'],
+    [0.7, 2.6, 'lampOld'],
+    [0.79, -2.6, 'lampBlood'],
+    [0.88, 2.8, 'lampBlood'],
   ] as const)
-    verge(s, 'ferry-village', u).put('lamppost', 0, side, side > 0 ? -q : q, { lit: true })
+    verge(s, 'ferry-village', u).put(lamp, 0, side, side > 0 ? -q : q)
   v.put('fenceBroken', 0, 3.4)
   v.put('fenceRail', 3, 3.6, 0.1)
   v.put('gibbet', -3, -4.8, q)
   v.put('signpost', 3.6, -2.4, 0.2)
   s.seat('perch', 'crow', v.at(-2.4, -3.2))
   s.post('oil', 'sign', '吊られた男', v.at(-3, -3.4), {
-    text: '首の札に「灯りの油を盗んだ者」とある。道の灯りには、今朝の油が入っている。',
+    text: '首の札に「灯りの袋を切った者」とある。道の灯りの袋には、今朝の血が入っている。',
     reach: 2,
   })
   v = verge(s, 'ferry-village', 0.24)
@@ -276,7 +276,7 @@ function toMine(s: Site) {
   v.put('tagBoard', 0, -4.4)
   v.put('graveMound', 3.4, -5, 0.1)
   v.put('graveMound', 5.4, -5.2, -0.1)
-  v.put('graveCross', 5.4, -6.4)
+  v.put('graveMark', 5.4, -6.4)
   s.post('tags', 'sign', '坑夫の札掛け', v.at(0, -3.4), {
     text: '札はなく、7枚分の釘だけが残っている。釘は、毎日磨かれている。',
     reach: 2.2,
@@ -403,7 +403,7 @@ function toFlower(s: Site) {
     reach: 2,
   })
   v = verge(s, 'field-flower', 0.6)
-  v.put('tentB', 0, 7, 0.5)
+  v.put('tentD', 0, 7, 0.5)
   v.put('brazier', 3.6, 4.6)
   v.put('corpseCloth', -3, 4.6, 0.4)
   s.store('deserter', '脱走兵の荷', v.at(0, 6), { fixed: ['bolt*8', 'crossbow'], reach: 2.4 })
@@ -419,7 +419,7 @@ function toFlower(s: Site) {
   v.put('graveMound', 2.6, -4.4, 0.2)
   v.put('flowersWhite', 0.2, -4)
   v.put('flowersPale', 2.8, -4.6)
-  v.put('graveCross', 1.2, -5.8)
+  v.put('graveMark', 1.2, -5.8)
   v.put('spade', 4.6, -3.6, 0.4)
   s.post('bloom', 'sign', '花の咲く墓', v.at(1.2, -3.4), {
     text: '埋めたばかりの土から、花が人の形に並んで咲いている。根は土ではなく、埋まった者の髪を伝っている。',

@@ -276,7 +276,7 @@ function draw(g: Game, c: HTMLCanvasElement, near: boolean) {
     p.fillStyle = 'rgba(70,42,22,.85)'
     label(z.name, z.x * S, z.y * S - 8)
   }
-  // 楔。方角は、村で聞いた時から分かっている。
+  // 楔。方角は、村で聞いた時から分かっている。残っている楔は国の印で示し、抜いた楔は輪を外す。
   for (const id of stakes) {
     const { x, y } = stakeAt(id),
       down = state.stakes.includes(id)
@@ -284,15 +284,15 @@ function draw(g: Game, c: HTMLCanvasElement, near: boolean) {
     p.fillStyle = down ? 'rgba(40,30,26,.9)' : '#d8622a'
     p.lineWidth = 2
     p.beginPath()
-    p.moveTo(x - 4, y - 13)
-    p.lineTo(x + 4, y - 13)
+    p.moveTo(x - 4, y - 23)
+    p.lineTo(x + 4, y - 23)
     p.lineTo(x, y + 2)
     p.closePath()
     if (down) p.fill()
     else {
       p.fill()
       p.beginPath()
-      p.arc(x, y - 7, 11, 0, 6.3)
+      p.arc(x, y - 14, 7, 0, 6.3)
       p.stroke()
       // まだ行っていない土地は、名が出ていない。どの印がどの楔かを、下の説明と結び付ける。
       if (!known(places[spots[id]].x, places[spots[id]].y)) {

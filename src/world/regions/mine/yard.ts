@@ -202,9 +202,9 @@ function camp(s: Site) {
     ['graveMound', 971.8, 527, 0.05],
     ['graveMound', 967.6, 528.2, 0.2],
     ['graveMound', 970, 529.6, 0.1],
-    ['graveCross', 969.4, 524.4, 0.1],
-    ['graveCross', 971.6, 525.4, -0.1],
-    ['graveCross', 967.2, 526.6, 0.15],
+    ['graveMark', 969.4, 524.4, 0.1],
+    ['graveMark', 971.6, 525.4, -0.1],
+    ['graveMark', 967.2, 526.6, 0.15],
     ['graveOpen', 973.4, 530.4, 0.1],
     ['spade', 975.2, 529.6, 0.5],
   ])

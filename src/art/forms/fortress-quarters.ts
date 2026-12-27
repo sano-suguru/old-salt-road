@@ -1,6 +1,7 @@
 import { chance, cloud } from '../grain.ts'
 import type { Part } from '../part.ts'
 import { box, egg, stuff } from '../shapes.ts'
+import { vane } from './emblem.ts'
 import { hearth, skull } from './fortress-keep.ts'
 import { Mason } from './fortress-kit.ts'
 import { lay, type Rect } from './fortress-skin.ts'
@@ -168,6 +169,7 @@ export function boneChapel(): Part {
   })
   skulls(m, 5.2, 3.35)
   skull(m, 0, 5.4, 10.35, 0.5)
+  m.add([-0.5, 4.9, 10.4], [0.5, 5.6, 13], (x, y, z) => vane(x, y - 5.25, z - 10.7, 0.34, 8))
   // 東の香部屋。
   const side: Rect = { x0: 3.2, x1: 6, y0: -4.6, y1: -0.9 }
   m.shell(

@@ -54,8 +54,8 @@ export const city: Parts = {
     growth: { ivy: 0.17, moss: 0.5, seed: 1 },
   }),
   rib0: {
-    lo: [-1.8, -22.4, -0.2],
-    hi: [3.2, 1.6, 14.2],
+    lo: [-3.2, -22.4, -0.2],
+    hi: [3.9, 3.7, 14.2],
     form: wrap(ribcage(20.1, 12.5, 1.1, 0.42, 1).form),
     growth: { ivy: 0.11, moss: 0.35, seed: 6 },
     slack: 0.3,

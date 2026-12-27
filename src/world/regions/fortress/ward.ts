@@ -118,7 +118,7 @@ function yard(s: Site) {
     ['oakDead', 1217.4, 168.4, 0.8, { size: 0.8 }],
     ['chainPost', 1189.4, 206, 0],
     ['wagonWreck', 1206.2, 203.6, 0.1],
-    ['graveCross', 1207.2, 184.6, 0.2],
+    ['graveMark', 1207.2, 184.6, 0.2],
     ['gravestoneA', 1208, 187.4, 0.1],
     ['graveMound', 1207.6, 186.2, 0.2],
     ['candles', 1208.2, 188.6, 0, { lit: true }],

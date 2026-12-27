@@ -1,3 +1,4 @@
+import { crest } from '../../art/crest.ts'
 import { swung } from '../core/drape.ts'
 import { once } from '../core/carvings.ts'
 import type { Bobs, Piece } from '../core/figure.ts'
@@ -102,7 +103,7 @@ function torso(b: Form): Volume {
             ? brass(0.95)
             : x > 0 &&
                 ((Math.abs(y) < 0.011 && z > 0.15) ||
-                  (Math.abs(z - 0.3) < 0.011 && Math.abs(y) < 0.05))
+                  Math.abs(Math.hypot(y, z - 0.31) - 0.034) < 0.0095)
               ? tint(0x62492a, 0.95, 1)
               : x > 0 && Math.abs(y) < 0.011
                 ? metal(1.35)
@@ -119,7 +120,7 @@ function torso(b: Form): Volume {
   )
 }
 
-// 胸当ての下から膝上へ下がる布。右は赤い十字の白、左は黒。横は開けて脚を見せる。
+// 胸当ての下から膝上へ下がる布。右は赤い国の印の付いた白、左は黒。横は開けて脚を見せる。
 // 腰骨の高さで最も広く、くびれへ向けて急に細くなる。
 const ring = (b: Form, grow: number) =>
   lathe([
@@ -196,8 +197,7 @@ const apron = (b: Form) =>
         {
           field: hem,
           ink: (x, y, z, d) => {
-            if (Math.abs(y + 0.04) < 0.019 && z < -0.12 && z > -0.36) return red(1.3)
-            if (Math.abs(z + 0.2) < 0.026 && Math.abs(y + 0.04) < 0.055) return red(1.3)
+            if (crest(y + 0.06, z + 0.19, 0.056, 0.26) < 0) return red(1.3)
             // 裾とスリットの縁に金糸を1画素だけ入れる。
             if (z < -0.386 + Math.max(0, -y) * 0.95 || y > 0.006 + Math.max(0, -z) * 0.05)
               return brass(1.05)
@@ -527,7 +527,7 @@ function tail(head: Frame, bobs: Bobs, dt: number): readonly Piece[] {
 const lower = (y: number) => 0.166 - Math.abs(y) * 0.1
 const upper = (y: number) => 0.238 + Math.max(0, Math.abs(y) - 0.02) * 0.35
 const pale = (v: number) => tint(0x7c786c, v, 3)
-// 額の下から鼻までを覆う仮面。口元と顎の肌を見せ、眉と鼻筋の金を十字にする。
+// 額の下から鼻までを覆う仮面。口元と顎の肌を見せ、額の楔と縁だけを金にする。
 // 白い面を顎まで続けたり覗き穴を太くしたりすると、小さく映ったときに骸骨の顔に見える。
 function mask(skull: Field): Layer[] {
   const plate = within(
@@ -545,7 +545,8 @@ function mask(skull: Field): Layer[] {
       field: plate,
       ink: (x, y, z) => {
         const a = Math.abs(y)
-        if (a < 0.0105 || z > upper(y) - 0.019 || x < 0.05) return gold
+        // 額から細る楔。目の細い穴と交わると十字に見えるので、穴の上で止める。
+        if (a < (z - 0.2) * 0.5 || z > upper(y) - 0.019 || x < 0.05) return gold
         if (a < 0.066 && Math.abs(z - 0.196) < 0.0104) return tint(0x3b3843, 1)
         return pale(z < 0.186 ? 1.3 : 1.05)
       },

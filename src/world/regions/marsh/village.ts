@@ -66,7 +66,7 @@ function roofs(s: Site) {
     [773.4, 551.1],
     [794.4, 548.3],
   ] as const)
-    s.put('pierLamp', x, y, { z: quay, lit: true })
+    s.put('pierLamp', x, y, { z: quay })
   // 屋根の上に残る、水が来た夜の跡。
   things(s, [
     ['basket', 760.8, 568.2, 0.4, { z: bed + 5.4 }],
@@ -294,9 +294,9 @@ function streets(s: Site) {
     ['corpseCloth', 756.6, 556.2, 0.2],
     ['corpseCloth', 753.6, 552.4, 1.2],
     ['handcart', 758.7, 552.6, 2.2],
-    ['graveCross', 749.6, 537.6, 0.1],
-    ['graveCross', 752, 538.6, -0.2],
-    ['graveCross', 754.6, 537.8, 0.3],
+    ['graveMark', 749.6, 537.6, 0.1],
+    ['graveMark', 752, 538.6, -0.2],
+    ['graveMark', 754.6, 537.8, 0.3],
     ['gravestoneA', 757.4, 538.4, 0.1],
     ['gravestoneB', 760, 537.6, -0.1],
     ['graveOpen', 763, 537.4, 0.2],

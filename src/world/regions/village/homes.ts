@@ -76,7 +76,7 @@ export function homes(s: Site) {
   // 向かいの二階家。主人公が最初の夜を越す家で、必要な物が鍵なしで揃う。
   const inn = s.house('houseB', '向かいの二階家', 449, 245.6, { turn: Math.PI })
   // 暗い広場からも戸口が分かるように、灯りを提げておく。
-  s.put('lamppost', 452.6, 241.2, { turn: 0.2, lit: true })
+  s.put('lampBlood', 452.6, 241.2, { turn: 0.2 })
   furnish(s, 'inn', inn, {
     // 台所は階段の口まで狭く、通り道を塞ぐ物は土間に置く。
     台所: ['hearth', 'lanternHook'],
@@ -227,6 +227,7 @@ export function homes(s: Site) {
     { ...seat(chapel.rooms[0]!, 0.2, 0.3), turn: 0 },
     { routine: 'pray' },
   )
+  s.put('lampNiche', 455.6, 227.7)
   // 招いた住民の寝床と持ち場。
   const yard = (x: number, y: number) => ({ cx: x, cy: y, z: s.ground(x, y) })
   folk('forge', 'berta', smithy.rooms[0]!, 0.7, 1, -quarter, { routine: 'tend' })

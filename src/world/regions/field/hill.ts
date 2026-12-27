@@ -57,7 +57,7 @@ export function hill(s: Site) {
     ['ossuary', crypt.x, crypt.y, -quarter],
     ['skulls', 539.4, 768.2, 0.3],
     ['candles', 539.2, 774, 0, { lit: true }],
-    ['graveCross', 541.6, 777, 0.2],
+    ['graveMark', 541.6, 777, 0.2],
     ['boneHeap', 543.6, 767.6, 0.8],
   ])
   s.post('elsa', 'note', '石の下の紙', s.at(567.6, 821.4), { data: { note: 'elsa2' }, reach: 1.9 })

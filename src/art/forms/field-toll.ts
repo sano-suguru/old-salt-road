@@ -3,6 +3,7 @@ import { chance, cloud, fract } from '../grain.ts'
 import { wrap, type Part } from '../part.ts'
 import { box, course, dye, egg, masonry, put, stuff } from '../shapes.ts'
 import { tone } from '../tones.ts'
+import { hem } from './cloth.ts'
 import { bars, join } from './relics.ts'
 import { skullAt } from './tools.ts'
 import { bank, flags, hood, near, rubble, spill, stead, steppers } from './village-kit.ts'
@@ -113,29 +114,29 @@ export const tollGate: Part = {
       ]),
       bars([
         { a: [-1.75, 0, 2.94], b: [1.75, 0, 2.94], w: 0.14, h: 0.14 },
-        // 途中で折れた、赤と白の遮断棒
+        // 途中で折れた遮断棒
         { a: [2.35, 0.55, 0.55], b: [2.6, 0.62, 4.75], w: 0.075, h: 0.075 },
         { a: [2.35, 0.3, -0.5], b: [2.35, 0.3, 1.2], w: 0.09, h: 0.09 },
         { a: [2.35, 0.8, -0.5], b: [2.35, 0.8, 1.2], w: 0.09, h: 0.09 },
         { a: [2.35, 0.25, 0.95], b: [2.35, 0.85, 0.95], w: 0.04, h: 0.04, stuff: stuff.iron },
       ]),
       (x, y, z) => {
-        // 棒に巻いた布の帯と、重しの石
+        // 棒に結んだ布の切れ端と、重しの石
         const px = x - 2.35 - (z - 0.55) * 0.0595,
           py = y - 0.55 - (z - 0.55) * 0.0167
-        for (const [at, k] of [
-          [1.75, 1],
-          [2.35, 0],
-          [2.95, 1],
-          [3.55, 0],
-          [4.15, 1],
-        ] as const)
-          dye(
-            Math.max(Math.abs(px) - 0.11, Math.abs(py) - 0.11, Math.abs(z - at) - 0.28),
-            k ? tone.cloth : tone.linen,
-            0.5,
-            0.2,
+        for (const at of [2.35, 4.15]) {
+          const turn = Math.hypot(px, py) - 0.13 - 0.02 * Math.sin(z * 40)
+          hem(Math.max(turn, Math.abs(z - at) - 0.09), px * 4 + at, z, 3)
+          // 結び目から垂れた端
+          const long = 0.62 + 0.2 * Math.sin(at * 7),
+            v = py - 0.13 - 0.05 * Math.sin(z * 9)
+          hem(
+            Math.max(Math.abs(v) - 0.03, Math.abs(px - 0.04) - 0.09, z - at, at - long - z),
+            px * 3 + at,
+            z,
+            4,
           )
+        }
         put(
           box(px, py, z - 0.35, 0.22, 0.2, 0.24) + (cloud(x * 5, y * 5, z * 5) - 0.5) * 0.08,
           stuff.stone,

@@ -1,3 +1,4 @@
+import { crest } from '../../../art/crest.ts'
 import { once } from '../../core/carvings.ts'
 import {
   ball,
@@ -171,7 +172,7 @@ const shingle: Ink = (x, y, z) => {
   if (mottle(x, y, z, 2.4, 8) > 0.62) return shade(ramps.moss, 0.35 + v * 0.45)
   return shade(ramps.slate, 0.4 + v * 0.42, 2)
 }
-// 傾いた礼拝堂の屋根。破れた板の間から梁が見え、棟に曲がった十字が残る。
+// 傾いた礼拝堂の屋根。破れた板の間から梁が見え、棟に曲がった国の印が残る。
 const roof = (): Volume => {
   const gone = join(
     0.05,
@@ -195,12 +196,15 @@ const roof = (): Volume => {
       },
       { field: carved(slope, gone), ink: shingle },
       { field: limb(-0.95, 0, 0.8, 0.8, 0, 0.76, 0.06), ink: shade(ramps.slate, 0.7) },
-      // 棟の十字は、水の重みで曲がった。
+      // 棟の印は、水の重みで曲がった。
       {
         field: join(
           0.01,
-          limb(-0.72, 0, 0.8, -0.82, 0.05, 1.6, 0.036),
-          limb(-0.78, -0.22, 1.28, -0.8, 0.28, 1.38, 0.034),
+          limb(-0.72, 0, 0.8, -0.76, 0, 1.0, 0.036),
+          within(
+            (_x, y, z) => crest(y - (z - 1.3) * 0.12, z - 1.32, 0.2, 0.16),
+            (x, _y, z) => Math.abs(x + 0.72 + (z - 0.8) * 0.12) - 0.045,
+          ),
         ),
         ink: shade(ramps.rust, 0.62, 5),
       },

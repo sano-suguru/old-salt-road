@@ -29,7 +29,7 @@ const ways: Readonly<Record<string, readonly Way[]>> = {
       b: ['field-ossuary', 548.2, 795.6, 0],
       puts: [
         ['cellarDoor', 566.8, 793.2, 0],
-        ['graveCross', 567, 791.6, 0.1],
+        ['graveMark', 567, 791.6, 0.1],
         ['bannerTorn', 564, 791.4, 0.3],
       ],
     },

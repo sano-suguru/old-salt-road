@@ -69,7 +69,7 @@ function lodge(s: Site) {
     ['barrel', 1282, 443.6, 0],
     ['handcart', 1288.8, 441.8, 2.2],
     ['corpseCloth', 1266.4, 436.8, 1.5],
-    ['graveCross', 1265, 433.6, 0.1],
+    ['graveMark', 1265, 433.6, 0.1],
     ['graveMound', 1265, 435, 0.1],
     ['lamppost', 1290.6, 448.6, 0.4, { lit: true }],
   ])

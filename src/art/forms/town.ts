@@ -1,5 +1,8 @@
+import { crest } from '../crest.ts'
 import { chance, clamp, cloud, fract, grain } from '../grain.ts'
 import { box, course, egg, masonry, melt, put, rod, stuff, tube } from '../shapes.ts'
+import { emblem } from './emblem.ts'
+import { upheave } from './upheave.ts'
 
 type P = readonly [number, number, number]
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
@@ -20,16 +23,30 @@ export function ribcage(length: number, tall: number, thick: number, thin: numbe
     radius.push(mix(thick, thin, t) * (1 + 0.12 * Math.sin(t * 19 + seed)))
   }
   const spikes = [
-    [6, 1],
-    [9, -1],
+    [7, 1],
+    [10, -1],
   ] as const
+  // 地面の下まで続く根元。
+  path.unshift([path[0]![0] - 0.1, 0.55, -1.9])
+  radius.unshift(thick * 1.08)
+  const root = upheave({
+    x: path[1]![0] - 0.05,
+    y: 0.12,
+    rx: thick * 0.95,
+    ry: thick * 1.05,
+    reach: 1.5,
+    high: 0.62,
+    seed,
+    paved: true,
+  })
   const form = (x: number, y: number, z: number) => {
+    root(x, y, z)
     let d = 1e9,
       at = 0,
       nx = 0,
       ny = 0,
       nz = 0
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i <= n; i++) {
       const a = path[i]!,
         b = path[i + 1]!
       const ux = b[0] - a[0],
@@ -105,16 +122,16 @@ export const rampart = (half: number, seed: number) => (x: number, y: number, z:
 export const tomb = (style: number) => (x: number, y: number, z: number) => {
   const lx = x * 0.98 + z * 0.12 * (style - 1)
   if (style === 0) {
-    put(rod(lx, y, z, [0, 0, 0], [0, 0, 1], 0.05), stuff.timber, z, x, 1)
-    put(rod(lx, y, z, [-0.3, 0, 0.68], [0.3, 0, 0.75], 0.05), stuff.timber, x, z, 2)
-  } else {
+    emblem(lx, y, z - 0.74, { r: 0.25, foot: -1, wedge: 'wood', seed: 2 })
+  } else if (style === 2)
+    emblem(lx, y, z - 0.86, { r: 0.28, foot: -1.1, wedge: 'bone', seed: 7, bent: -0.06 })
+  else {
+    // 石の面に、印を浅く彫る。
     const slab =
-      style === 1
-        ? Math.max(
-            box(lx, y, z - 0.45, 0.28, 0.08, 0.6),
-            Math.hypot(lx, Math.max(0, z - 0.68)) - 0.29,
-          )
-        : Math.min(box(lx, y, z - 0.5, 0.08, 0.08, 0.66), box(lx, y, z - 0.78, 0.29, 0.07, 0.08))
+      Math.max(
+        box(lx, y, z - 0.45, 0.28, 0.08, 0.6),
+        Math.hypot(lx, Math.max(0, z - 0.68)) - 0.29,
+      ) + (y > 0 && crest(lx, z - 0.68, 0.13, 0.2) < 0.01 ? 0.045 : 0)
     put(slab + (cloud(x * 4, y * 4, z * 4) - 0.5) * 0.05, stuff.stone, x, z, 0.5)
   }
   put(

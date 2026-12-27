@@ -1,3 +1,4 @@
+import { crest } from '../../../art/crest.ts'
 import { once } from '../../core/carvings.ts'
 import {
   ball,
@@ -263,7 +264,7 @@ const roof = (): Volume => {
     ],
   )
 }
-// 棟の先。曲がった十字と風見。
+// 棟の先。曲がった国の印。
 const finial = (): Volume =>
   sculpt(
     1 / 28,
@@ -274,9 +275,12 @@ const finial = (): Volume =>
       {
         field: join(
           0.02,
-          limb(0, 0, 0, 0.03, 0, 1.4, 0.05, 0.035),
-          limb(-0.32, 0, 0.92, 0.36, 0, 1.0, 0.04),
-          ball(0.02, 0, 0.42, 0.1),
+          limb(0, 0, 0, 0, 0, 0.5, 0.05, 0.035),
+          within(
+            (x, _y, z) => crest(x - (z - 0.9) * 0.08, z - 0.95, 0.27, 0.15),
+            (_x, y) => Math.abs(y) - 0.05,
+          ),
+          ball(0.02, 0, 0.3, 0.1),
         ),
         ink: (x, y, z) => shade(ramps.rust, 0.45 + mottle(x, y, z, 6, 2) * 0.4, 5),
       },
