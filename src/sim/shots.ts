@@ -1,9 +1,10 @@
+import { dist } from '../core/math.ts'
 import { foeOf } from './data/foes.ts'
 import type { Box } from '../world/site.ts'
 import { batter, barrier } from './doors.ts'
 import type { Game } from './game.ts'
 import { harmHero } from './hurt.ts'
-import { hurtFoe, ignite } from './strike.ts'
+import { hurtFoe, ignite, slay, unaware } from './strike.ts'
 import { rate, type Foe, type Shot } from './state.ts'
 
 // 飛んでいる物。1 tick の間に通る線を調べ、最初に触れた物で止める。
@@ -94,14 +95,18 @@ function end(
           ? 'legs'
           : 'body'
     const fresh = s.by === 'hero' && hit.aware < 0.5 && hit.mind !== 'chase'
-    hurtFoe(g, hit, {
-      harm: s.harm * (fresh ? 1.7 : 1),
-      how: s.kind === 'arrow' || s.kind === 'bolt' ? 'pierce' : 'blunt',
-      weight: s.weight,
-      from,
-      by: s.by,
-      zone,
-    })
+    // 屈んで背後の近くから射た矢は、忍び寄った一撃になる。
+    if (s.by === 'hero' && s.kind !== 'stone' && unaware(g, hit) && dist(h, hit) < 7)
+      slay(g, hit, from)
+    else
+      hurtFoe(g, hit, {
+        harm: s.harm * (fresh ? 1.7 : 1),
+        how: s.kind === 'arrow' || s.kind === 'bolt' ? 'pierce' : 'blunt',
+        weight: s.weight,
+        from,
+        by: s.by,
+        zone,
+      })
     if (
       s.by === 'hero' &&
       fresh &&

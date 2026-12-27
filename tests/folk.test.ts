@@ -113,18 +113,13 @@ describe('住民の会話', () => {
       for (const t of topicsFor(g, 'liese')) if (!t.follow && !t.invite) tell(g, 'liese', t.id)
     expect(g.flag('stakesKnown')).toBe(1)
   })
-  it('真似の仕方は、ティルから教わるまで使えない', () => {
+  it('ティルは初めから、死者の見分け方と背中からの近づき方を教える', () => {
     const g = visit('till')
-    order(g, { do: 'mimic' })
-    expect(g.state.hero.mimic).toBe(false)
-    const t = topics.find((v) => v.mimic)!
-    // 教わった後は、同じ操作で真似ができる。
-    for (const c of t.if ?? []) if (/^\w[\w/]*$/.test(c)) g.state.flags[c] = 1
-    g.state.folk[t.who].trust = 9
-    expect(words(g, t.who, t.id).length).toBeGreaterThan(0)
-    tell(g, t.who, t.id)
-    order(g, { do: 'mimic' })
-    expect(g.state.hero.mimic).toBe(true)
+    const t = topicsFor(g, 'till').find((v) => v.id === 'till/tell')!
+    const said = t.lines.join('')
+    for (const w of ['手が止まって', '背中側', 'しゃがんで']) expect(said).toContain(w)
+    tell(g, 'till', t.id)
+    expect(topicsFor(g, 'till').some((v) => v.id === 'till/tell')).toBe(false)
   })
 })
 

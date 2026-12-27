@@ -91,12 +91,12 @@ const chores: Readonly<Record<string, Chore>> = {
     p.hands = both([0.42, -0.14, 0.14 + tug * 0.12], [0.44, 0.13, 0.12])
   },
 }
-export function toil(p: Pose, m: Drive, routine: string) {
+export function toil(p: Pose, m: Drive, routine: string, held = false) {
   const chore = chores[routine]
   if (!chore) return
   const t = m.t * 0.8 + trait(m.seed, 14) * 40
   // 途中で手が止まり、しばらくして初めからやり直す。
-  const lapse = Math.sin(t * 0.21) > 0.86 ? 0 : 1
+  const lapse = held || Math.sin(t * 0.21) > 0.86 ? 0 : 1
   p.elbows = both([-0.7, -0.3, -0.9], [-0.7, 0.3, -0.9])
   p.face = 0
   p.lock = 0

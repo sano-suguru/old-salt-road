@@ -150,7 +150,6 @@ export class App {
       else if (a === 'light') play.send({ do: 'light' })
       else if (a === 'ground') play.send({ do: 'ground' })
       else if (a === 'hook') play.send({ do: 'cast' })
-      else if (a === 'mimic') play.send({ do: 'mimic' })
       else if (a.startsWith('quick')) {
         play.send({ do: 'quick', slot: Number(a.slice(5)) - 1 })
         this.hud.showQuick(play.seconds)
@@ -792,9 +791,6 @@ export class App {
       [`${k('turnLeft')} ${k('turnRight')}`, '画面を回す'],
       ...(this.play?.game.state.hero.cls === 'robber'
         ? ([[k('hook'), '鉤を投げる']] as [string, string][])
-        : []),
-      ...(this.play?.game.flag('mimic')
-        ? ([[k('mimic'), '死者の真似をする']] as [string, string][])
         : []),
     ]
     this.panel('keys', () =>

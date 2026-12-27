@@ -213,7 +213,6 @@ export function topicsFor(g: Game, who: FolkId): Topic[] {
       (t.again || !f.heard.includes(t.id)) &&
       !(t.invite && f.invited) &&
       !(t.follow && (f.follow || f.place !== 'home')) &&
-      !(t.mimic && g.flag('mimic')) &&
       holds(g, who, t.if),
   )
 }
@@ -438,10 +437,6 @@ function apply(g: Game, who: FolkId, t: Topic) {
   for (const s of t.gives ?? []) {
     const [id, n] = s.split('*')
     give(h.bag, stackOf(id!, Number(n ?? 1), state.time))
-  }
-  if (t.mimic) {
-    g.set('mimic', 1)
-    g.hint('mimic')
   }
   if (t.invite) {
     f.invited = true

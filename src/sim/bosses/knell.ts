@@ -163,7 +163,7 @@ deeds['toll'] = (g, f) => {
     if (o === f || o.layer !== f.layer || dist(o, f) > 42) continue
     if (o.form['sham']) arise(g, o)
     else if (o.dead !== undefined) continue
-    else if (o.form['doze']) rouse(g, o)
+    else if (o.form['doze'] || o.mind === 'rest') rouse(g, o)
     else if (o.form['lurk']) {
       delete o.form['lurk']
       delete o.form['hide']

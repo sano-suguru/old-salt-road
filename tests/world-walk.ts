@@ -68,7 +68,11 @@ export function unreached(site: Site, flags: readonly string[], region?: string)
     // 舟だけで寄れる置き場は、地域の試験で別に確かめる。
     .filter(
       (a) =>
-        !a.id.includes('/afloat/') && site.shown(a) && (!region || a.id.split('/')[1] === region),
+        !a.id.includes('/afloat/') &&
+        // 囲いの死者は、柵の外から見せる。
+        a.id !== 'foe/village/pen' &&
+        site.shown(a) &&
+        (!region || a.id.split('/')[1] === region),
     )
   // 歩いて着けた所。次の行き先は、道かこの中の近い所から探す。
   const been: Pos[] = site.passages

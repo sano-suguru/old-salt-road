@@ -12,11 +12,13 @@ import { rate, type Foe } from '../state.ts'
 
 // 敵の足。経路をたどり、戸を破り、窓と梯子を越える。
 const dt = 1 / rate
-// 泳ぐ者は、追う時だけ水面へ浮かび上がる。
-const buoy = (f: Foe, d: FoeDef) =>
-  d.float !== undefined && f.dead === undefined && (d.size === 'boss' || f.mind === 'chase')
-    ? d.float
-    : undefined
+// 泳ぐ者は、追う時だけ水面へ浮かび上がる。昼に覗く者は、目の高さまで浮く。
+export const eyes = 1.58
+const buoy = (f: Foe, d: FoeDef) => {
+  if (d.float === undefined || f.dead !== undefined) return undefined
+  if (d.size === 'boss' || f.mind === 'chase') return d.float
+  return f.form['peer'] ? eyes : undefined
+}
 export const wants = (d: FoeDef, float?: number): Want => ({
   r: d.r,
   tall: Math.min(d.tall, 2),

@@ -24,6 +24,8 @@ export type Mind =
   | 'wander'
   | 'wary'
   | 'notice'
+  | 'watch'
+  | 'stalk'
   | 'chase'
   | 'rest'
   | 'eat'

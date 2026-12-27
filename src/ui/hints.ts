@@ -4,6 +4,8 @@ import { itemOf } from '../sim/data/items.ts'
 import { count, twoHands } from '../sim/bag.ts'
 import { canThrow } from '../sim/gear.ts'
 import { isNight } from '../sim/state.ts'
+import { unaware } from '../sim/strike.ts'
+import { dist } from '../core/math.ts'
 
 // 初めての時だけ出す案内。一度に1件とし、済んだ操作は二度と出さない。
 // {run} のように書いた所は、今のキーの名に置き換える。
@@ -74,9 +76,15 @@ export const hints: readonly Hint[] = [
     long: 8,
   },
   {
-    id: 'mimic',
-    text: '{mimic} で死者の歩き方を真似る。走ったり戦ったりすると気づかれる',
-    by: ['mimic'],
+    id: 'watched',
+    text: '死者が手を止め、こちらを見ている。離れれば仕事に戻る。近づくと寄ってくる',
+    when: (g) => g.active.some((f) => f.mind === 'watch' && dist(f, g.state.hero) < 11),
+    long: 8,
+  },
+  {
+    id: 'sneak',
+    text: '{crouch} でしゃがみ、気づいていない死者の真後ろから打つと、一撃で倒せる',
+    when: (g) => g.active.some((f) => unaware(g, f) && dist(f, g.state.hero) < 5),
     long: 9,
   },
   {

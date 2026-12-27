@@ -16,7 +16,6 @@ export const actions = {
   light: ['灯りをつける・消す', 'KeyL'],
   ground: ['灯りを地面に置く', 'KeyG'],
   hook: ['鉤を投げる', 'KeyH'],
-  mimic: ['死者の真似をする', 'KeyX'],
   quick1: ['ショートカット1', 'Digit1'],
   quick2: ['ショートカット2', 'Digit2'],
   quick3: ['ショートカット3', 'Digit3'],

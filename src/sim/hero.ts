@@ -83,7 +83,6 @@ export function moveHero(g: Game, i: Input) {
   let pace = h.crouch ? paces.crouch : h.running ? paces.run : paces.walk
   if (h.crouch && h.cls === 'hunter') pace *= 1.2
   pace *= slowed(pitch)
-  if (h.mimic) pace = Math.min(pace, 0.75)
   if (h.guard) pace *= 0.6
   if (h.cart) pace *= 0.72
   if (h.act)

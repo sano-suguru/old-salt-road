@@ -3,7 +3,7 @@ import { trait } from '../../core/rng.ts'
 import { mark } from '../body.ts'
 import { bosses, foeOf, isAnimal, isDead, type Brain, type FoeDef } from '../data/foes.ts'
 import type { Game } from '../game.ts'
-import { exposure, sense, type View } from './sense.ts'
+import { drowsy, exposure, sense, type View } from './sense.ts'
 import { places } from '../../world/chart.ts'
 import { bossBrains } from '../bosses/index.ts'
 import { hourOf, hourTicks, isNight, nightOf, rate, type Foe } from '../state.ts'
@@ -15,6 +15,7 @@ import * as air from './air.ts'
 import { balk } from './balk.ts'
 import * as beasts from './beasts.ts'
 import { swing } from './blow.ts'
+import { linger } from './day.ts'
 import * as dead from './dead.ts'
 import { doze } from './doze.ts'
 import * as giants from './giants.ts'
@@ -85,7 +86,7 @@ export function gather(g: Game) {
 }
 // 主人公が長く離れていた間に、敵は諦めて持ち場へ戻っている。
 // 夜に歩き回る者も戻す。戻さないと、誰かが倒れた所に兵が溜まり、挑むたびに難しくなる。
-const restless = new Set(['chase', 'wary', 'wander', 'notice'])
+const restless = new Set(['chase', 'wary', 'wander', 'notice', 'watch', 'stalk'])
 const cooling = 40 * rate
 function settleDown(g: Game, f: Foe) {
   // 主人公の交代と舟は、時刻だけを進める。tick で数えると、翌朝になっても直前のままになる。
@@ -152,7 +153,9 @@ export function think(g: Game) {
     else if (ceiling(g, f, d, v)) continue
     else if (lured(g, f, d, v)) delete f.goal
     else if (f.form['fixed'] && f.aware < 1 && f.mind !== 'chase') halt(f)
-    else if (d.brain === 'boss') bossBrains[f.kind]?.(g, f, d, v)
+    else if (!f.form['fixed'] && drowsy(g, f) && linger(g, f, d, v)) {
+      // 昼の死者の動きは linger が決める。
+    } else if (d.brain === 'boss') bossBrains[f.kind]?.(g, f, d, v)
     else brains[d.brain](g, f, d, v)
     if (d.size === 'air' && (f.aloft ?? 0) > 0) {
       f.x += f.vx / rate

@@ -3,7 +3,6 @@ import { has } from '../core/keys.ts'
 import { clamp } from '../core/math.ts'
 import { itemOf } from '../sim/data/items.ts'
 import { wearWord } from '../sim/data/words.ts'
-import { guise } from '../sim/foes/sense.ts'
 import { clinging } from '../sim/foes/small.ts'
 import type { Game } from '../sim/game.ts'
 import type { Offer } from '../sim/offers.ts'
@@ -30,7 +29,6 @@ export class Hud {
   private placeBox = el('div', 'place')
   private quick = el('div', 'quick')
   private caps = el('div', 'captions')
-  private guise = el('div', 'guise')
   private fill = el('i')
   private bar = el('div', 'doing', this.fill)
   readonly reticle = el('div', 'reticle', el('i'), el('i'), el('i'), el('i'), el('b'))
@@ -61,7 +59,6 @@ export class Hud {
     this.root.append(
       this.prompt,
       this.bar,
-      this.guise,
       this.says,
       this.hintBox,
       this.placeBox,
@@ -213,9 +210,6 @@ export class Hud {
       this.fill.style.width = `${clamp(done) * 100}%`
       this.bar.style.transform = `translate(${Math.round(at!.x)}px, ${Math.round(at!.y - 8)}px)`
     }
-    const act = guise(g) ?? ''
-    if (this.guise.textContent !== act) this.guise.textContent = act
-    this.guise.classList.toggle('bad', !!act && !act.startsWith('死者'))
     // 言葉。
     this.list = this.list.filter((s) => {
       if (s.until > now) return true

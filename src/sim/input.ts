@@ -22,7 +22,6 @@ export type Command =
   | { do: 'ground' }
   | { do: 'throw'; index: number }
   | { do: 'build'; kind: Built['kind']; x: number; y: number; turn: number }
-  | { do: 'mimic' }
   | { do: 'talk'; who: FolkId; topic: string }
   | { do: 'trade'; who: FolkId; give: [number, number][]; get: [string, number][] }
   | { do: 'guard'; who: FolkId }

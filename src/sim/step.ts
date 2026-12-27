@@ -258,10 +258,6 @@ function command(g: Game, c: Command, i: Input, paused = false) {
     case 'build':
       startBuild(g, c.kind, c.x, c.y, c.turn)
       return
-    case 'mimic':
-      if (!g.flag('mimic')) return
-      h.mimic = !h.mimic
-      return
     case 'talk': {
       const f = state.folk[c.who]
       if (f?.alive && dist(f, h) < 3.4) tell(g, c.who, c.topic)

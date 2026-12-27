@@ -473,6 +473,25 @@ export function spent(m: Drive): Pose {
     lock: 1,
   }
 }
+// 壁へ額を付けて立つ。時々、額を離しては、また打ち付ける。壁がなければ、うなだれて立つ。
+export function brow(m: Drive, wall: boolean): Pose {
+  const { t, hip, seed } = m,
+    u = (t * 0.16 + trait(seed, 21)) % 1,
+    knock = wall && u > 0.8 ? Math.sin(((u - 0.8) / 0.2) * Math.PI * 3) ** 2 : 0,
+    breath = Math.sin(t * 1.5 + seed)
+  return {
+    ...base(hip),
+    hips: [-0.06, 0, hip - 0.05],
+    hipTurn: [0.06, 0, 0],
+    spine: [(wall ? 0.2 : 0.3) - 0.07 * knock + 0.015 * breath, 0.04, 0],
+    neck: [0.5 - 0.16 * knock, 0.1 * (seed % 2 ? 1 : -1), 0.05 * twitch(t, seed, 5)],
+    feet: both([-0.02, -0.12, ankle], [-0.1, 0.13, ankle]),
+    hands: both([0.06, -0.27, 0.62 + 0.01 * breath], [0.03, 0.28, 0.6]),
+    elbows: mirror(-0.9, 0.4, 0),
+    knees: mirror(1, 0.15, 0),
+    lock: 0,
+  }
+}
 // 倒れた姿。うつ伏せと横倒しを個体で分ける。
 export function laid(seed: number): Pose {
   const side = trait(seed, 11) > 0.5,

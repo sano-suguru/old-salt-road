@@ -126,6 +126,8 @@ const minds: Record<Foe['mind'], Mind> = {
   wander: 'wander',
   wary: 'wary',
   notice: 'notice',
+  watch: 'watch',
+  stalk: 'stalk',
   chase: 'chase',
   rest: 'rest',
   eat: 'eat',
@@ -167,7 +169,7 @@ export function foeSubject(
     s.left = held(own.left)
     s.back = held(own.back)
   }
-  if (f.routine && f.mind === 'work') s.routine = f.routine
+  if (f.routine && (f.mind === 'work' || f.mind === 'watch')) s.routine = f.routine
   if (d.size === 'air' || f.aloft) s.aloft = p.aloft
   else if (d.size === 'human') s.pitch = pitchOf(g, p, f)
   if (f.act) s.act = actOf(f.act, k)
@@ -182,7 +184,7 @@ export function foeSubject(
   if (f.kind === 'eye') {
     const a = f.facing + (f.form['yaw'] ?? 0)
     s.look = { x: f.x + Math.cos(a) * 12, y: f.y + Math.sin(a) * 12, z: f.z + 0.4 }
-  } else if (f.form['heed'] || f.mind === 'notice' || f.mind === 'chase') {
+  } else if (f.form['heed'] || ['notice', 'watch', 'stalk', 'chase'].includes(f.mind)) {
     const t = f.seen
     if (t && !f.form['heed']) s.look = { x: t.x, y: t.y, z: t.z + 1.4 }
   }

@@ -249,6 +249,19 @@ export function yard(s: Site) {
     ],
     { loss: 0.15 },
   )
+  // 宿を出てすぐの囲い。柵越しに見て、手の止まる距離と寄ってくる距離を覚えられる。
+  const pen = { x: 457, y: 237.4 }
+  fence(s, 'pen', ['fenceRail'], 2.4, [
+    { x: pen.x - 2.3, y: pen.y - 2.3 },
+    { x: pen.x + 2.3, y: pen.y - 2.3 },
+    { x: pen.x + 2.3, y: pen.y + 2.3 },
+    { x: pen.x - 2.3, y: pen.y + 2.3 },
+    { x: pen.x - 2.3, y: pen.y - 2.3 },
+  ])
+  s.post('pen', 'sign', '柵の札', s.at(pen.x - 2.6, pen.y - 2.8), {
+    text: '「父です。働いている間は、見ていて構いません。手が止まったら離れてください。柵に寄りかかると、掴まれます」',
+    reach: 1.8,
+  })
   // 墓地。新しい土の盛り上がりほど、割れている。
   things(s, [
     ['tomb0', 463.2, 228.4, 0.1],
@@ -343,6 +356,7 @@ export function yard(s: Site) {
   dead('queue1', 398.9, 245.4, 2.7, 'well')
   dead('queue2', 400.3, 245, 2.9, 'queue')
   dead('queue3', 401.8, 244.8, 3, 'queue')
+  dead('pen', pen.x, pen.y, -2.4, 'hoe')
   dead('smith', 439.6, 230.4, -quarter, 'hoe')
   dead('widow', 466, 229.6, -quarter, 'pray')
   dead('miller', 401.6, 298.4, 1.2, 'carry')
