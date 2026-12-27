@@ -127,7 +127,7 @@ describe('騎士団長ヴォルフラム', () => {
     expect(Math.hypot(again.x - at(next).x, again.y - at(next).y)).toBeLessThan(4)
   })
 })
-describe('倒した後の黒騎士', () => {
+describe('倒した後の騎士団長', () => {
   it('次の主人公の着く所では待たず、遠い施設から探し直す', () => {
     const g = arena()
     const f = guest(g, 1.5, hunting(g))
