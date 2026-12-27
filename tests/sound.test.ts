@@ -359,13 +359,10 @@ describe('素材の記録', () => {
   )
   it('切り出した録音の出典が、過不足なく CC0 として記録されている', () => {
     expect([...cited].toSorted()).toEqual(Object.keys(sources).toSorted())
-    const doc = readFileSync('docs/audio-sources.md', 'utf8')
     for (const [key, s] of Object.entries(sources)) {
       expect(s.license, key).toBe('CC0 1.0')
-      expect(doc, key).toContain(s.page)
-      const file =
-        'member' in s ? s.member : decodeURIComponent(s.url.slice(s.url.lastIndexOf('/') + 1))
-      expect(doc, key).toContain(file)
+      expect(s.author, key).not.toBe('')
+      expect(s.checked, key).toMatch(/^\d{4}-\d\d-\d\d$/)
     }
   })
   it('切り出した断片は、配布ファイルに入っていて、どこかで鳴る', () => {

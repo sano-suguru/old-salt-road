@@ -1,7 +1,7 @@
 import { keysOf } from '../core/keys.ts'
 import type { Spot } from '../core/math.ts'
 
-// 島の輪郭、大地の盛り上がり、道、施設の位置。docs/reference/world/map.png から写した。
+// 島の輪郭、大地の盛り上がり、道、施設の位置。承認された島の地図から写した。
 // 画像の座標（幅2352で見た時の画素）を m に直す。
 const S = 0.653
 const pts = (...v: number[]): Spot[] =>

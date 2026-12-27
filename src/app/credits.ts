@@ -1,4 +1,4 @@
-// 同梱した素材の作者と利用条件。詳しい一覧は docs/fonts.md と docs/audio-sources.md にある。
+// 同梱した素材の作者と利用条件。録音ごとの一覧は scripts/sources.json、書体の利用条件は src/ui/fonts/ にある。
 export const credits: readonly (readonly [string, readonly string[]])[] = [
   [
     '書体',

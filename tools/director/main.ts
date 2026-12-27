@@ -22,7 +22,14 @@ const { values, positionals } = parseArgs({
 })
 if (values.help || positionals.length > 1) {
   console.log(
-    'pnpm trailer [story.json] [--scene id] [--preview] [--software] [--force] [--verify] [--out-dir DIR]\n使い方は docs/director.md を参照してください。',
+    `pnpm trailer [story.json] [--scene id] [--preview] [--software] [--force] [--verify] [--out-dir DIR]
+--software は GPU がない時に付けます。
+作例は tools/director/trailer.json、設定できる項目は tools/director/story.ts にあります。
+
+1. --scene と --preview で1場面の構図と明るさを見ます。
+2. 鼓動に合わせる場面は、--preview を外して音と動きを確かめます。pre を30増やすと、撮り始めが1秒遅くなります。
+3. --verify で全体を書き出します。暗転、静止、無音として出た時刻を見直します。
+変えた場面だけを撮り直します。ブラウザか FFmpeg を更新した後は --force を付けます。`,
   )
   process.exit(values.help ? 0 : 1)
 }
