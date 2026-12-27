@@ -11,7 +11,8 @@ export const tear = {
   x: socket.x + Math.cos(socket.face + tearAt) * 9.3,
   y: socket.y + Math.sin(socket.face + tearAt) * 9.3,
 }
-export const cliff = { x: 1183.6, y: 141 } as const
+// 城壁に寄せると、標準の向きでは壁の裏に隠れる。岩場の中ほどで、口を画面の手前へ向ける。
+export const cliff = { x: 1186.4, y: 123, turn: 0.72 } as const
 // 城の下。排水口から地下牢と地下倉を抜けて、奥は岩ではなく骨と神経の道になる。
 export const below: CavePlan = {
   id: 'fortress-below',
@@ -69,7 +70,14 @@ export const below: CavePlan = {
     },
     // 番兵の間から、海の崖へ抜ける割れ目。
     { path: line([1185, 152.6], [1189, 147.4]), wide: 1.8, z0: 12, z1: 13.4, wall: 'bone' },
-    { path: line([1189, 145], [1185, 141.4]), wide: 1.6, z0: 13.4, z1: 14.4, wall: 'rock' },
+    {
+      path: line([1189.4, 144.6], [1187, 138], [1189, 131], [1186.4, 124.4]),
+      wide: 1.7,
+      z0: 13.4,
+      z1: 13.8,
+      wall: 'rock',
+      floor: 'earth',
+    },
     // 神経の道。壁が脈を打ち、上の眼が動くたびに引かれる。
     {
       path: line([1191.4, 157], [1197, 154], [1203, 153.6], [1208, 156]),
@@ -132,14 +140,15 @@ export function belowLay(s: Site) {
   s.pass(
     'cliff',
     '崖の割れ目',
-    { ...s.at(cliff.x, cliff.y), turn: -quarter },
-    under(1185.2, 141.8, 1),
+    { ...s.at(cliff.x, cliff.y), turn: cliff.turn },
+    under(1186.6, 124.9, 1),
   )
   things(s, [
-    ['crypt', cliff.x, cliff.y + 1.4, Math.PI, { size: 0.8 }],
-    ['cliffA', cliff.x - 4.4, cliff.y + 2, 0.2],
-    ['cliffB', cliff.x + 4.6, cliff.y + 1.8, -0.1],
-    ['lanternHook', cliff.x + 1.8, cliff.y - 0.4, 0, { lit: true }],
+    ['cleftMouth', cliff.x - 0.95, cliff.y - 0.8, cliff.turn],
+    ['rockBig', cliff.x - 0.2, cliff.y - 4.6, 1.1, { size: 1.25 }],
+    ['rockBigB', cliff.x - 3.4, cliff.y - 3.2, 0.3, { size: 1.5 }],
+    ['rockBig', cliff.x - 4.4, cliff.y + 1, 2.4, { size: 1.3 }],
+    ['lanternHook', cliff.x + 2, cliff.y - 1.7, 0, { lit: true }],
   ])
 }
 function prison(s: Site) {
@@ -237,6 +246,11 @@ function nest(s: Site) {
     ['candles', 1182.2, 160.2, 0.4, { lit: true }],
     ['candles', 1186.2, 155.4, 1.2, { lit: true }],
     ['corpseCloth', 1189.6, 146.6, 0.6],
+    // 海へ抜ける通路。逃げてきた者が、灯りを残して力尽きている。
+    ['lanternHook', 1186.4, 137.2, 0.6, { lit: true }],
+    ['bones', 1187.6, 135, 0.8],
+    ['candles', 1189.4, 130.6, 0.2, { lit: true }],
+    ['skulls', 1188.8, 132, 1.6],
   ])
   s.post('stone', 'sign', '石の番兵', s.at(1181.2, 162), {
     text: '石像ではない。鎧の下まで石だ。どの顔も、耳を塞いでいる。盾の内側に「鳴いたら、後ろへ回れ」と彫ってある。',

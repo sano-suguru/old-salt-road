@@ -4,6 +4,7 @@ import { foeOf, foes, type FoeKind } from '../src/sim/data/foes.ts'
 import { bossBrains } from '../src/sim/bosses/index.ts'
 import { start } from '../src/sim/foes/blow.ts'
 import type { Game } from '../src/sim/game.ts'
+import type { Input } from '../src/sim/input.ts'
 import type { Foe } from '../src/sim/state.ts'
 import { fell } from '../src/sim/strike.ts'
 import type { Cue } from '../src/sound/cue.ts'
@@ -396,5 +397,35 @@ describe('血吸い虫', () => {
     g.state.hero.hp = 100
     run(g, 45)
     expect(g.state.hero.hp).toBe(100)
+  })
+})
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
+// 0.4秒の間に、相手の見える向きが半周近く変わった回数。
+const passes = (kind: string, seed: number, fight: (t: number, way: number) => Partial<Input>) => {
+  const g = arena(),
+    h = g.state.hero
+  h.x += seed * 0.37
+  const f = put(g, kind, 1.6, 0.05 * seed, { ...hunting(g) }),
+    seen: number[] = []
+  let n = 0
+  run(g, 300, (t) => {
+    Object.assign(h, { hp: 100, wounds: [], breath: 100 })
+    f.hp = 999
+    const way = Math.atan2(f.y - h.y, f.x - h.x)
+    if (seen.length > 11 && Math.abs(wrap(way - seen.at(-12)!)) > 1.9) {
+      n++
+      seen.length = 0
+    }
+    seen.push(way)
+    return { aim: way, ...fight(t, way) }
+  })
+  return n
+}
+describe('踏み込みと体', () => {
+  it.each(['ghoul', 'runner', 'wolf'])('%sは、向き合う主人公をすり抜けて裏へ回らない', (kind) => {
+    for (let seed = 0; seed < 4; seed++) {
+      expect(passes(kind, seed, () => ({}))).toBe(0)
+      expect(passes(kind, seed, (t) => ({ attack: t % 45 === 20, shove: t % 45 === 1 }))).toBe(0)
+    }
   })
 })

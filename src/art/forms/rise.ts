@@ -1,6 +1,6 @@
 import { chance } from '../grain.ts'
 import { wrap, type Part } from '../part.ts'
-import { stuff } from '../shapes.ts'
+import { put, stuff } from '../shapes.ts'
 import { lay, trim } from './city.ts'
 import { flight, ramp, under } from './citystep.ts'
 import { stones } from './rocks.ts'
@@ -84,5 +84,41 @@ export function rockOut(): Part {
     solids: under(0, -deep, tall, 0, 1.7),
     floors: [ramp(0, -deep, tall, 0, 1.7)],
     glows: [glow],
+  }
+}
+// 岩場の割れ目。傾いた大岩が上で寄り掛かり、その間に人の通れる暗い隙間が残る。+x が口。
+export function cleftMouth(): Part {
+  const rocks = stones(
+    [
+      { x: -0.5, y: -1.45, z: 0.9, a: 1.15, b: 1, c: 1.9, turn: 0.3, tilt: 0.1, seed: 121 },
+      { x: -0.45, y: 1.5, z: 0.8, a: 1.2, b: 1.05, c: 1.7, turn: -0.4, tilt: -0.12, seed: 122 },
+      { x: -0.75, y: -0.5, z: 2.75, a: 1.05, b: 1, c: 0.72, turn: 0.9, tilt: 0.2, seed: 123 },
+      { x: -0.8, y: 0.75, z: 2.6, a: 1.1, b: 0.95, c: 0.7, turn: 2.2, tilt: -0.15, seed: 124 },
+      { x: -1.7, y: -0.9, z: 1.2, a: 1, b: 1.1, c: 1.7, turn: 1.4, tilt: 0, seed: 125 },
+      { x: -1.7, y: 1, z: 1.1, a: 1, b: 1.1, c: 1.6, turn: 2.6, tilt: 0, seed: 126 },
+      { x: 0.55, y: -1.75, z: 0.2, a: 0.5, b: 0.42, c: 0.42, turn: 0.8, tilt: 0, seed: 127 },
+      { x: 0.7, y: 1.6, z: 0.15, a: 0.42, b: 0.36, c: 0.34, turn: 2, tilt: 0, seed: 128 },
+      { x: 0.75, y: 0.75, z: 0, a: 0.2, b: 0.16, c: 0.14, turn: 1, tilt: 0, seed: 129 },
+      { x: 0.8, y: -0.85, z: 0, a: 0.17, b: 0.14, c: 0.12, turn: 0.4, tilt: 0, seed: 130 },
+    ],
+    1,
+    stuff.crag,
+  )
+  return {
+    lo: [-2.7, -2.7, -0.6],
+    hi: [1.25, 2.7, 3.6],
+    form: wrap((x, y, z) => {
+      rocks(x, y, z)
+      // 隙間は奥ほど暗い。上ほど狭く、少し傾ぐ。
+      const lean = y - 0.06 - (z - 1) * 0.1,
+        gap = Math.abs(lean) - 0.62 + Math.max(0, z - 1) * 0.2
+      put(Math.max(gap - 0.5, Math.abs(x + 0.55) - 0.08, z - 2.6, -z - 0.5), stuff.dark)
+    }),
+    growth: { moss: 0.5, grass: 0.35, seed: 121 },
+    solids: [
+      { x: -0.75, y: -1.55, w: 2.4, d: 1.7, z0: 0, z1: 3 },
+      { x: -0.75, y: 1.6, w: 2.4, d: 1.7, z0: 0, z1: 3 },
+      { x: -1.6, y: 0, w: 1.4, d: 2, z0: 0, z1: 3.2 },
+    ],
   }
 }

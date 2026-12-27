@@ -313,7 +313,7 @@ function rung(g: Game, h: Hero, i: Input) {
   }
   h.act ??= { name: 'climb', t: 0, beat: [1, 99999, 1], struck: [] }
   h.act.t += drive
-  h.z += along * 1.25 * vigor(h) * dt * (h.wounds.some((w) => w.kind === 'break') ? 0.6 : 1)
+  h.z += along * 1.6 * vigor(h) * dt * (h.wounds.some((w) => w.kind === 'break') ? 0.6 : 1)
   c.t++
   h.x = c.x - Math.cos(c.turn) * 0.36
   h.y = c.y - Math.sin(c.turn) * 0.36

@@ -113,7 +113,7 @@ export function swing(g: Game, f: Foe, d: FoeDef, v: View): boolean {
       g.sound(b.how === 'crush' ? 'heave' : 'swing', f, 0, { by: f.id, who: f.kind })
     }
     if (b.dash) {
-      const v0 = (b.dash / hit) * rate
+      const v0 = Math.min((b.dash / hit) * rate, spare(g, f, d, a.aim!) * rate)
       f.vx = Math.cos(a.aim!) * v0
       f.vy = Math.sin(a.aim!) * v0
       f.running = b.dash > 2
@@ -124,8 +124,9 @@ export function swing(g: Game, f: Foe, d: FoeDef, v: View): boolean {
     land(g, f, d, b)
     return false
   }
-  f.vx *= 0.86
-  f.vy *= 0.86
+  const ease = spare(g, f, d, a.aim!) > 0 ? 0.86 : 0
+  f.vx *= ease
+  f.vy *= ease
   if (a.t === wind + hit && b.how === 'crush') {
     const p = {
       layer: f.layer,
@@ -150,6 +151,19 @@ export function swing(g: Game, f: Foe, d: FoeDef, v: View): boolean {
     return true
   }
   return false
+}
+// 踏み込みは主人公の体で止まる。突き抜けると、打ち合うたびに背中へ回られて姿を見失う。
+// 転がって避けた時だけ、勢いのまま通り過ぎる。
+function spare(g: Game, f: Foe, d: FoeDef, aim: number) {
+  const h = g.state.hero
+  if ((d.size !== 'human' && d.size !== 'beast') || h.dead !== undefined || h.layer !== f.layer)
+    return Infinity
+  if (h.act?.name === 'dodge' || Math.abs(h.z - f.z) > 1) return Infinity
+  const far = dist(f, h),
+    room = d.r + 0.4,
+    off = Math.abs(wrap(toward(f, h) - aim))
+  if (off > 1.2 || Math.sin(off) * far > room) return Infinity
+  return Math.max(0, far * Math.cos(off) - Math.sqrt(room ** 2 - (Math.sin(off) * far) ** 2))
 }
 function land(g: Game, f: Foe, d: FoeDef, b: Blow) {
   const a = f.act!,

@@ -50,7 +50,7 @@ const aims: Record<(typeof stakeOrder)[number], { name: string; steps: readonly 
       },
       {
         if: 'been/fortress',
-        text: '城の奥の、骨の門の内側にある。広間の眼は、照らした者を見つける',
+        text: '骨の門の内側にある。広間の眼は、照らした者を見つける。北の岩場の割れ目から、眼の裏へ抜けられる',
       },
       { text: '東の果ての、崖の上の城にある' },
     ],

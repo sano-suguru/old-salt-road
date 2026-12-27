@@ -314,3 +314,27 @@ test('楔は、どの側に立っても打てる', () => {
   }
   expect(stood).toBeGreaterThanOrEqual(5)
 })
+test('楔の手前で打って眼に手を止められたら、光の届かない側を知らせる', () => {
+  const g = castle(1204, 182),
+    f = eyeOf(g),
+    p = g.site.posts.find((o) => o.id.endsWith('fortress/stake'))!
+  // 眼の前を通って近づくと、楔の手前に立つ。
+  move(g, p.x - 1.6, p.y + 1)
+  g.state.hero.facing = Math.atan2(-1, 1.6)
+  const { said } = run(
+    g,
+    20 * rate,
+    () => {
+      heal(g)
+      return g.state.hero.task ? {} : { commands: [{ do: 'use', act: 'drive', target: p.id }] }
+    },
+    () => false,
+  )
+  expect(f.dead).toBeUndefined()
+  expect(said.join()).toContain('楔の奥へ回れば、光は届かない')
+  // 奥へ回れば、にらまれずに打ち切れる。
+  Object.assign(g.state.hero, { ...nook(g), vx: 0, vy: 0 })
+  delete g.state.hero.task
+  drive(g)
+  expect(g.flag('stake/fortress')).toBe(1)
+})

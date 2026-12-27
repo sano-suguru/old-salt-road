@@ -165,7 +165,7 @@ function notice(g: Game, f: Foe) {
     mood(g, f, 'chase')
     g.sound('shriek', f, 0, { who: f.kind, far: 90 })
     if (g.once('fortressFound')) g.say('光が止まった。城中の足音が、こちらへ向きを変えた')
-    else g.say('光に捕まった')
+    else g.say('光に捕まった。物陰へ入るまで、追ってくる')
   }
   const since = g.tick - f.seen!.t
   if (since > 4 * rate) {

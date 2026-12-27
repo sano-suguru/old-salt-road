@@ -62,7 +62,7 @@ export function hall(s: Site) {
   }
   const at = (a: number, r: number) => around(a, r)
   things(s, [
-    ['boneHeap', at(1.35, 9.4).x, at(1.35, 9.4).y, 0.4],
+    ['boneHeap', at(0.98, 10).x, at(0.98, 10).y, 0.4],
     ['skulls', at(0.55, 9).x, at(0.55, 9).y, 1],
     ['bones', at(-0.2, 8.4).x, at(-0.2, 8.4).y, 0.4],
     ['corpseCloth', at(0.05, 3.6).x, at(0.05, 3.6).y, 1.2],

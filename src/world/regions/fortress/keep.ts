@@ -137,7 +137,7 @@ export function keep(s: Site) {
   s.seat('teller', 'walker', { ...inside(books!, 0.2, 0.6), turn: quarter }, { routine: 'sit' })
   s.seat('reader', 'walker', { ...inside(library!, 2, 0.8), turn: -quarter }, { routine: 'stand' })
   things(s, [
-    ['woodpile', 1191, 164.6, 0.1],
+    ['woodpile', 1182.6, 163.9, 0.05],
     ['washtub', 1192, 160, 0.4],
     ['tallGrass', 1158.6, 151.8, 0],
     ['ivyMat', 1191.6, 152.4, 0.3],

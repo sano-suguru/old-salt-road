@@ -98,6 +98,12 @@ export function harmHero(g: Game, b: Blow): 'blocked' | 'hit' | 'none' {
     )
       wound(g, 'break', b.how === 'fall' || r() < 0.5 ? 'leg' : 'arm', 1)
     if (harm > 7) {
+      if (h.task?.act === 'drive')
+        g.say(
+          b.by === 'eye'
+            ? '眼ににらまれ、手が止まった。楔の奥へ回れば、光は届かない'
+            : '傷を受けて、手が止まった。すぐに構え直せば、続きから振れる',
+        )
       delete h.task
       delete h.asleep
       if (h.act && h.act.t < h.act.beat[0]) delete h.act

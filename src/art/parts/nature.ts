@@ -1,3 +1,4 @@
+import { cleftMouth } from '../forms/rise.ts'
 import type { Growth } from '../bake.ts'
 import {
   alder,
@@ -265,6 +266,7 @@ export const nature: Parts = {
     moss: 0.5,
   }),
   cairn: rock(0.9, 1.25, wrap(cairn), bulk(0.8, 0.7, 0.9, 'stone'), { moss: 0.35 }),
+  cleftMouth: cleftMouth(),
   cliffA: bluff(4, 2),
   cliffB: bluff(4, 5),
   cliffC: bluff(4, 9),
