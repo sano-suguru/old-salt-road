@@ -52,6 +52,8 @@ pnpm test:e2e
 - `pnpm build` は、配布用のファイルを `dist/` に出力します。`pnpm exec vite preview` で手元で開けます。
 - `pnpm test:e2e` は Chromium を使います。初回は `pnpm exec playwright install chromium` を実行します。ほかの Chromium を使う時は `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` に場所を設定します。
 
+紹介動画を作る時は、[撮影手順](docs/director.md)に従って `pnpm trailer` を実行します。
+
 ## 文書
 
 - [製品仕様](docs/spec.md): 設計の意図と判断の基準
