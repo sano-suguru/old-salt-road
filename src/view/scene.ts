@@ -33,6 +33,8 @@ import { burrowing, shows } from './shows.ts'
 import { settle, swarmed, veiled } from './swarm.ts'
 import { throb } from './throb.ts'
 
+const soaked = (kind: string) => kind === 'rain' || kind === 'storm'
+
 // 世界の状態を一コマの絵に直す。状態は書き換えない。
 export type Look = {
   // wide は敵の姿が見える角度、ranges は攻撃範囲の表示、light は軽量。
@@ -292,7 +294,10 @@ export class Scene {
       state.ending === 'stop'
         ? -0.5
         : Math.min(1, heartbeat(seconds) * (0.45 + 0.55 * o.flash) + thump)
-    const room = this.chamber(g, { ...eye, z: eye.z + 0.2 }),
+    // 家の中から外を覗いている間も、いる部屋を見せ続ける。
+    const seen = { ...eye, z: eye.z + 0.2 },
+      from = hero.task?.act === 'peeking' && !site.room(seen) ? { ...h, z: h.z + 0.2 } : seen,
+      room = this.chamber(g, { ...from, layer: h.layer }),
       cut = room && cutaway(room, this.eye.angle, eye.z),
       indoors = !!room,
       under = eye.layer > 0
@@ -512,12 +517,21 @@ export class Scene {
     const since = clamp((state.time - weather.since) * 3)
     const kind = weather.kind === 'storm' ? 'rain' : weather.kind
     const strength = weather.kind === 'storm' ? Math.min(1.25, since * 1.25) : since
+    // 上がった後の道は、しばらく濡れて光る。
+    const wet = soaked(weather.kind)
+      ? soaked(weather.last)
+        ? 1
+        : since
+      : soaked(weather.last)
+        ? clamp(1 - (state.time - weather.since) / 1.5)
+        : 0
     const flash = weather.kind === 'storm' && o.flash > 0 ? lightning(seconds) * o.flash : 0
     const sky = skyOf({
       hour,
       weather: local.ash && kind === 'clear' ? 'ash' : kind,
       strength: local.ash && kind === 'clear' ? 0.5 : strength,
       layer: eye.layer,
+      wet,
       seconds,
       cast: under ? { ...local.under } : evening(state, local.cast),
     })

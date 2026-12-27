@@ -23,6 +23,18 @@ describe('高い所の縁', () => {
     run(g, 90, () => ((hero.hp = 100), { my: -1, mx: 0.1 }))
     expect(hero.z).toBeCloseTo(z, 0)
   })
+  it('台と階段の継ぎ目を斜めに歩いても、縁から落ちない', () => {
+    const g = village(),
+      { hero } = g.state
+    for (const seat of g.site.seats) g.state.spent[seat.id] = 1
+    // 森の門番の家の前の台から、下り階段の口の脇へ歩く。
+    for (let k = 0; k < 12; k++) {
+      const x = 1320.4 + k * 0.05
+      Object.assign(hero, { layer: 0, x, y: 396.6, z: g.space.stand(0, x, 396.6, 7.6) })
+      run(g, 60, go(1.3 + (k % 4) * 0.1))
+    }
+    expect(hero.hp).toBe(100)
+  })
   it.each([
     ['弱く押されてよろめいた', 4.8, false],
     ['大きな敵に弾き飛ばされた', 7.2, true],

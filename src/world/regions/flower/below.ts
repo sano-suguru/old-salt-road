@@ -43,6 +43,8 @@ export function below(s: Site) {
   s.under('flower-cleft', () => {
     things(s, [
       ['candles', 1131, 806.6, 0, { lit: true }],
+      // 奥へ続く道の曲がり角。入った所から灯りが見える。
+      ['candles', 1132, 801.4, 0, { lit: true }],
       ['candleWall', 1126.6, 791.7, 0.2, { lit: true }],
       ['prayerSeat', 1125.6, 794.8, 0.2, { lit: true }],
       ['prayerSeat', 1128, 795.2, 0.1],
@@ -61,7 +63,7 @@ export function below(s: Site) {
       ['bloodCrystal', 1116.8, 787.4, 1.8],
       ['candles', 1112.6, 791, 0, { lit: true }],
       ['petalStone', 1109.6, 790.6, 0.4],
-      ['candles', 1104.8, 800.6, 0, { lit: true }],
+      ['candles', 1105.6, 798.4, 0, { lit: true }],
     ])
     s.post('names', 'sign', '布に書かれた言葉', s.at(1124.4, 793.4), {
       text: '「落とさないで」と書いた布が何枚もある。誰に頼んでいるのかは、どの布にも書いていない。',
@@ -96,8 +98,8 @@ export function below(s: Site) {
   )
   s.pass(
     'gap',
-    '岩の裂け目',
+    '岩の裂け目を抜ける',
     { ...s.at(gap.x, gap.y + 0.4), turn: Math.PI / 2 },
-    under(1104.4, 801.2, Math.PI / 2),
+    under(1104.4, 801.2, -0.7),
   )
 }

@@ -36,7 +36,7 @@ type Grain = {
   // 見えない側でも、足に伝わる揺れとして分かる物。
   felt?: boolean
 }
-const most = 700
+const most = 1100
 const red: Rgb = [0.42, 0.03, 0.035],
   dim: Rgb = [0.46, 0.43, 0.42],
   hot: Rgb = [1.4, 0.72, 0.22],
@@ -422,14 +422,14 @@ export class Effects {
       { weather } = g.state
     if (open && (weather.kind === 'rain' || weather.kind === 'storm')) {
       const hard = weather.kind === 'storm' ? 1.7 : 1
-      for (let n = this.due('rain', 330 * hard, dt); n > 0; n--) {
+      for (let n = this.due('rain', 1050 * hard, dt); n > 0; n--) {
         const x = h.x + this.spread(15),
           y = h.y + this.spread(14)
         if (g.site.room({ layer: 0, x, y, z: g.space.ground(0, x, y) + 0.3 })) continue
         const z = g.space.ground(h.layer, x, y),
           w = g.space.water(h.layer, x, y)
         const floor = w !== dry && w > z ? w : z
-        if (this.rainSeed++ % 3 === 0) {
+        if (this.rainSeed++ % 4 === 0) {
           if (w !== dry && w > z)
             this.add(
               'ring',
@@ -451,8 +451,8 @@ export class Effects {
               vx: 1.6 * weather.wind,
               life: 0.42,
               floor,
-              alpha: 0.42,
-              tint: [0.62, 0.72, 0.9],
+              alpha: 0.3 + 0.32 * this.r(),
+              tint: [0.74, 0.84, 1],
             },
           )
       }

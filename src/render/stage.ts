@@ -43,6 +43,8 @@ export type Sky = {
   // 日差しの帯、明るい所のにじみ、灯りの周りの光。
   haze: Triple
   mist: number
+  // 雨に濡れた割合。
+  wet: number
 }
 // 戸、荷車、落とした物など、動くか、いつでも消える部品。
 export type Thing = {
@@ -689,6 +691,7 @@ export class Stage {
     gl.uniform1i(light.at('cave'), v.layer ? 1 : 0)
     gl.uniform1f(light.at('pressed'), this.crush)
     gl.uniform1f(light.at('fog'), s.sky.fog)
+    gl.uniform1f(light.at('rainy'), s.sky.wet)
     gl.uniform2f(light.at('clouds'), ...s.sky.clouds)
     gl.uniform3f(light.at('mist'), s.sky.mist, s.beat, s.seconds)
     const [wx, wy, wz, wr, wide] = s.ripple ?? [0, 0, 0, 0, 0]

@@ -7,6 +7,7 @@ import type { Game } from '../src/sim/game.ts'
 import { offers } from '../src/sim/offers.ts'
 import type { Foe } from '../src/sim/state.ts'
 import { ignite } from '../src/sim/strike.ts'
+import { hushed } from '../src/world/regions/flower/land.ts'
 import { mast, stake, trenches } from '../src/world/regions/field/land.ts'
 import { arena, carry, hunting, order, put, reload, run, use, village } from './sim-arena.ts'
 import { unreached } from './world-walk.ts'
@@ -338,6 +339,7 @@ describe('歩いて行ける所', () => {
   })
   it('楔を打ち、杭を倒した後も、すべての場所へ行ける', () => {
     expect(unreached(g.site, ['stake/field', 'mastDown'], 'field')).toEqual([])
+    expect(unreached(g.site, [], 'flower')).toEqual([])
   })
   it('花の丘には、襲ってくる者を置かない', () => {
     const calm = new Set(['stag', 'hare', 'hen'])
@@ -351,6 +353,26 @@ describe('歩いて行ける所', () => {
 })
 
 describe('花の丘', () => {
+  it('追ってきた猟犬は、花の手前で足を止め、襲わずに引き返す', () => {
+    const g = field(1112, 800)
+    const h = g.state.hero
+    Object.assign(h, { x: 1180, y: 836, z: g.space.stand(0, 1180, 836, 30) })
+    g.state.foes = []
+    const f = put(g, 'hound', 28, 6, { passing: true })
+    f.mind = 'chase'
+    f.aware = 1
+    f.target = 'hero'
+    f.seen = { layer: 0, x: h.x, y: h.y, z: h.z, t: g.tick }
+    let near = Infinity
+    const log = run(g, 900, () => {
+      near = Math.min(near, Math.hypot(f.x - h.x, f.y - h.y))
+      return {}
+    })
+    expect(h.hp).toBe(100)
+    expect(near).toBeGreaterThan(8)
+    expect(log.said.join()).toContain('花を前に足を止めた')
+    expect(hushed(f)).toBe(false)
+  })
   it('隙間の奥では、音と揺れだけが起き、傷つかずに裏へ抜けられる', () => {
     const g = field(1130, 812)
     g.state.region = 'flower'

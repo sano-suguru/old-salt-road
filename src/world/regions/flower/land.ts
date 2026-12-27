@@ -3,6 +3,13 @@ import { ground, type Op } from '../../land.ts'
 // 花の丘。閉じた岩の拳を背に、白い花の斜面が南へ開く。
 export const shrine = { x: 1130, y: 807.4, turn: -0.32 }
 export const gap = { x: 1101.6, y: 803 }
+// 誰も襲わない範囲。地名が出る所と、岩の裏の裂け目までを覆う。
+export const hush = [
+  { x: 1149, y: 826, r: 46 },
+  { x: 1112, y: 808, r: 28 },
+]
+export const hushed = (p: { layer?: number; x: number; y: number }) =>
+  !p.layer && hush.some((c) => Math.hypot(p.x - c.x, p.y - c.y) < c.r)
 const p = (...list: readonly (readonly [number, number])[]) => list.map(([x, y]) => ({ x, y }))
 const walks = [
   p([1110, 833], [1118, 832], [1126, 827], [1131, 821], [1132.4, 815]),

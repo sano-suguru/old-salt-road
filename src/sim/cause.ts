@@ -6,7 +6,7 @@ import type { Blow } from './hurt.ts'
 
 const verbs: Record<Blow['how'], string> = {
   slash: '斬られて',
-  blunt: '殴られて',
+  blunt: '打たれて',
   pierce: '突かれて',
   bite: '噛まれて',
   grip: '首を絞められて',

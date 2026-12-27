@@ -187,11 +187,11 @@ function blooms(s: Site) {
     clump: 0.4,
   })
 }
-// 角の獣は丘の縁で草を食べる。近づきすぎなければ、道を空ける。
+// 角の獣は丘の外で草を食べる。近づきすぎなければ、道を空ける。
 function herd(s: Site) {
-  s.seat('stag1', 'stag', { ...s.at(1181, 841), turn: 2.6 })
-  s.seat('stag2', 'stag', { ...s.at(1126, 855), turn: -0.8 })
-  s.seat('stag3', 'stag', { ...s.at(1098, 822), turn: 0.4 })
+  s.seat('stag1', 'stag', { ...s.at(1200, 843), turn: 2.6 })
+  s.seat('stag2', 'stag', { ...s.at(1119, 873), turn: -0.8 })
+  s.seat('stag3', 'stag', { ...s.at(1080, 828), turn: 0.4 })
   s.seat('hare1', 'hare', s.at(1141, 836))
   s.seat('hare2', 'hare', s.at(1158, 829))
   s.seat('hare3', 'hare', s.at(1174, 822))
