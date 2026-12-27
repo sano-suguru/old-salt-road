@@ -1,6 +1,6 @@
 import { dist } from '../../core/math.ts'
 import { mast, stake } from '../../world/regions/field/land.ts'
-import { bearer, smoulder, topple } from '../bosses/bannerman.ts'
+import { bearer, smoulder, topple } from '../bosses/oswald.ts'
 import { runner, scene } from '../events.ts'
 import { rouse } from '../foes/doze.ts'
 import { arise, spawn } from '../foes/spawn.ts'
@@ -192,7 +192,7 @@ scene({
     { at: 1.2, run: (g, p) => g.sound('shriek', p, 0, { who: 'wyvern', far: 90 }) },
   ],
 })
-// 杭の前。旗持ちが留守の時に着くと、使い方が見て取れる。
+// 杭の前。徴兵官オズヴァルトが留守の時に着くと、使い方が見て取れる。
 scene({
   id: 'mast',
   layer: 0,

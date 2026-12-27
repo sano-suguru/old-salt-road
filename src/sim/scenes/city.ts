@@ -1,6 +1,6 @@
 import { dist, toward } from '../../core/math.ts'
 import { roost } from '../../world/regions/city/belfry.ts'
-import { stroll } from '../bosses/belfry.ts'
+import { stroll } from '../bosses/knell.ts'
 import { runner, scene } from '../events.ts'
 import { spawn } from '../foes/spawn.ts'
 import { isNight } from '../state.ts'

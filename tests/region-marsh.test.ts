@@ -40,11 +40,11 @@ const act = (g: Game, name: string) => {
 }
 const text = (g: Game) => offers(g).map((v) => v.text)
 
-const boss = (g: Game) => g.state.foes.find((f) => f.kind === 'sunken')!
+const boss = (g: Game) => g.state.foes.find((f) => f.kind === 'congregation')!
 const meet = (o: Partial<Start> = {}) => {
   const g = marsh({ x: 749.5, y: 567.6, z: 5.5, ...o })
   g.state.spent = Object.fromEntries(
-    Object.entries(g.state.spent).filter(([k]) => k !== 'foe/marsh/sunken'),
+    Object.entries(g.state.spent).filter(([k]) => k !== 'foe/marsh/congregation'),
   )
   run(g, 16)
   return g
@@ -125,7 +125,7 @@ describe('楔の後', () => {
     expect(home(true)).toBe(0)
   })
 })
-describe('沈んだ村', () => {
+describe('沼の会衆', () => {
   test('桟橋の上の相手へ寄って打ち、水から上がらない', () => {
     const g = meet()
     angry(g)
@@ -165,7 +165,7 @@ describe('沈んだ村', () => {
     expect(parts).toHaveLength(6)
     for (const f of parts) Object.assign(f, { hp: 0, dead: g.tick })
     run(g, 2)
-    expect(g.flag('sunkenDown')).toBe(1)
+    expect(g.flag('congregationDown')).toBe(1)
   })
   test('分かれた者は、桟橋の上の相手を足の下で重ならずに取り囲む', () => {
     const g = meet({ x: 757, y: 567.6, z: 5.6 }),
@@ -202,7 +202,7 @@ describe('沈んだ村', () => {
     act(g, '205人の名を読み上げる')
     expect(g.flag('marshNamed')).toBe(1)
     Object.assign(g.state.hero, { x: 749.5, y: 567.6, z: 5.45 })
-    const f = put(g, 'sunken', 2, -4, { z: 2.5 })
+    const f = put(g, 'congregation', 2, -4, { z: 2.5 })
     Object.assign(f, { mind: 'chase', aware: 1, target: 'hero' })
     const d = put(g, 'drowned', 3, 2)
     Object.assign(d, { mind: 'chase', aware: 1, target: 'hero' })

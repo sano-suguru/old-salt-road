@@ -8,7 +8,7 @@ async function choose(page: Page, text: string) {
       { game } = play!
     game.state.stakes = ['field', 'marsh', 'mine', 'fortress']
     game.set('heartOpen', 1)
-    game.set('wardenDown', 1)
+    game.set('sextonDown', 1)
     play!.onnews({ kind: 'panel', panel: 'choose', target: '' })
   })
   await pressIn(page, text)

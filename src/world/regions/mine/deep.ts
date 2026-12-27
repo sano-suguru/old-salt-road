@@ -197,7 +197,7 @@ function landing(s: Site) {
     '五',
     1023.2,
     497,
-    '「五番　昇降機」。南は暗い坑道。「この先、火も声も出すな。マルツが来たら、横穴で止まれ」',
+    '「五番　昇降機」。南は暗い坑道。「この先、火も声も出すな。ゴルムが来たら、横穴で止まれ」',
   )
   s.post('campBed', 'bed', '坑夫の寝床', s.at(1016.9, 494.6), { reach: 1.9 })
   s.post('campFire', 'hearth', '火鉢', s.at(1018.6, 491.9))
@@ -420,10 +420,10 @@ function face(s: Site) {
     fixed: ['pot*2', 'stone*4', 'bloodVial'],
   })
   s.post('sewn', 'sign', '大きなつるはし', s.at(1071.4, 504), {
-    text: '柄の太さが、腕ほどある。刃に「マルツ」と彫ってある。最後の一振りは、壁ではなく床に刺さっている。',
+    text: '柄の太さが、腕ほどある。刃に「ゴルム」と彫ってある。最後の一振りは、壁ではなく床に刺さっている。',
     reach: 2.2,
   })
-  s.seat('marz', 'blind', { ...s.at(1066, 502), turn: 2.4 }, { rounds: beat })
+  s.seat('golm', 'golm', { ...s.at(1066, 502), turn: 2.4 }, { rounds: beat })
   s.zone('face', 1067, 503, 15, { name: '大きな掘り場', wide: true })
 }
 function spike(s: Site) {

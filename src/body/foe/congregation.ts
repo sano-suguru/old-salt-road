@@ -25,9 +25,9 @@ import { dressed, pulsing, struck } from './giant/brute.ts'
 import { face, limbOf } from './giant/crowd.ts'
 import { phased, rung } from './giant/pose.ts'
 import { both, memory, planted, tread, type Foot } from './giant/step.ts'
-import { arms, wreck } from './giant/sunken.ts'
+import { arms, wreck } from './giant/congregation.ts'
 
-// 沈んだ村。二本の腕を杖のように突いて、人の山の腰を引きずる。
+// 沼の会衆。二本の腕を杖のように突いて、人の山の腰を引きずる。
 // form.water が下がるほど体が乾いて縮み、腕が上がらず、裾の手も動かなくなる。
 type State = {
   feet: Foot[]
@@ -384,7 +384,7 @@ function arm(
   }
   return hand
 }
-export const sunken: Body = {
+export const congregation: Body = {
   draw,
   models: () => [{}, { act: { name: 'wail', t: 1.3, wind: 1, hit: 1, rest: 1 } }],
 }

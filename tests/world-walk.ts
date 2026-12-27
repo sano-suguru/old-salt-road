@@ -6,7 +6,7 @@ import { Space } from '../src/world/space.ts'
 
 // 飛ぶ敵と水の中の敵は、歩いて行けない所にいてよい。
 const aloft = new Set(['harpy', 'wyvern', 'gargoyle', 'crow', 'flies'])
-const wet = new Set(['drowned', 'sunken', 'kelpie', 'leech'])
+const wet = new Set(['drowned', 'congregation', 'kelpie', 'leech'])
 const lines = roads.map((r) => curved(r.path, 4))
 type Aim = Pos & { id: string; near?: number }
 const far = (p: Pos, a: Pos) => Math.hypot(p.x - a.x, p.y - a.y, (p.z - a.z) * 4)

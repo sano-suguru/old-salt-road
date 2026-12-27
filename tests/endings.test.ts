@@ -12,7 +12,7 @@ const endings = ['stop', 'wake', 'guard'] as const
 const ready = (g: Game) => {
   g.state.stakes = [...stakeOrder]
   g.set('heartOpen', 1)
-  g.set('wardenDown', 1)
+  g.set('sextonDown', 1)
   return g
 }
 const choose = (g: Game, id: Ending) => {

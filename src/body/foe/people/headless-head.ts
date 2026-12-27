@@ -4,7 +4,7 @@ import { ball, join, limb, mottle, sculpt, swell, within, type Ink } from '../..
 import type { Dress, Volumes } from '../../core/volume.ts'
 import { bone, hair, hot, pale, tint } from '../../dead/rot.ts'
 import { jawed, skullPiece, type Face } from './head.ts'
-// 首を運ぶ死者。左手で自分の首の髪を掴んで提げ、首が見る方へ体が歩く。
+// 首無し。左手で自分の首の髪を掴んで提げ、首が見る方へ体が歩く。
 // 肩の間に何もないことと、体の前に突き出した顔で見分ける。
 export const unit = 1 / 48
 const faceInk: Ink = (x, y, z, d) =>

@@ -21,11 +21,11 @@ import type { Row } from '../motion/curve.ts'
 import type { Drawn } from '../motion/human.ts'
 import type { Subject } from '../subject.ts'
 import { dressed, pulsing, struck } from './giant/brute.ts'
-import { chin, lips, tress } from './giant/mimic.ts'
+import { chin, lips, tress } from './giant/caller.ts'
 import { phased, rung } from './giant/pose.ts'
 import { both, memory, planted, tread, type Foot } from './giant/step.ts'
 
-// 声を真似るもの。髪の束を柱のように突いて立ち、冠から多くの口を吊る。
+// 呼び声。髪の束を柱のように突いて立ち、冠から多くの口を吊る。
 // 髪を切られるほど（form.hair が減るほど）低く下がり、奥の喉が見える。
 // form.hidden=1 では口を引き上げ、髪を真っ直ぐ垂らして木に紛れる。
 type State = {
@@ -374,7 +374,7 @@ function whips(
     return live ? tip : from
   })
 }
-export const mimic: Body = {
+export const caller: Body = {
   draw,
   models: () => [{}, { act: { name: 'call', t: 1.5, wind: 1, hit: 1, rest: 1 } }],
 }

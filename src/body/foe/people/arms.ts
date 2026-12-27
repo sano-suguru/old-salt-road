@@ -101,7 +101,7 @@ const blade: Field = (x, y, z) =>
     Math.abs(z) - 0.0185 + Math.abs(y) * 0.12,
     -chips(x, y, z),
   )
-// 黒騎士の両手剣。鍔は下へ折れ曲がり、刃の溝に神の血が焼き付いている。
+// 騎士団長ヴォルフラムの両手剣。鍔は下へ折れ曲がり、刃の溝に神の血が焼き付いている。
 export const greatsword = () =>
   once('foe/arms/greatsword', () => {
     return sculpt(

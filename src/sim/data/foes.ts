@@ -274,7 +274,7 @@ export const foes = {
     arms: 'spear',
   },
   paired: {
-    name: 'つながった死者',
+    name: '道連れ',
     size: 'human',
     r: 0.45,
     tall: 1.75,
@@ -306,7 +306,7 @@ export const foes = {
     loot: 'dead',
   },
   headless: {
-    name: '首を運ぶ死者',
+    name: '首無し',
     size: 'human',
     r: 0.32,
     tall: 1.55,
@@ -581,7 +581,7 @@ export const foes = {
     heavy: true,
   },
   harpy: {
-    name: '人面の鳥',
+    name: '人面鳥',
     size: 'air',
     r: 0.35,
     tall: 0.9,
@@ -655,7 +655,7 @@ export const foes = {
     heavy: true,
   },
   gargoyle: {
-    name: '石像の怪物',
+    name: '石像鬼',
     size: 'air',
     r: 0.45,
     tall: 1.5,
@@ -904,7 +904,7 @@ export const foes = {
     heavy: true,
   },
   bearer: {
-    name: '遺体を運ぶ巨人',
+    name: '担ぎ屋',
     size: 'large',
     r: 0.9,
     tall: 3.6,
@@ -1059,8 +1059,8 @@ export const foes = {
     brain: 'dog',
   },
   // ボス。動きは bosses/ に置く。
-  bannerman: {
-    name: '旗持ち',
+  oswald: {
+    name: '徴兵官オズヴァルト',
     size: 'boss',
     r: 0.6,
     tall: 2.6,
@@ -1110,11 +1110,11 @@ export const foes = {
     ],
     break: 60,
     brain: 'boss',
-    loot: 'bannerman',
+    loot: 'oswald',
     heavy: true,
   },
-  sunken: {
-    name: '沈んだ村',
+  congregation: {
+    name: '沼の会衆',
     size: 'boss',
     r: 1.7,
     tall: 5,
@@ -1155,8 +1155,8 @@ export const foes = {
     brain: 'boss',
     heavy: true,
   },
-  blind: {
-    name: '盲目の巨人',
+  golm: {
+    name: '坑夫長ゴルム',
     size: 'boss',
     r: 1.05,
     tall: 4.2,
@@ -1195,11 +1195,11 @@ export const foes = {
     ],
     break: 200,
     brain: 'boss',
-    loot: 'blind',
+    loot: 'golm',
     heavy: true,
   },
-  belfry: {
-    name: '歩く鐘楼',
+  knell: {
+    name: '弔いの鐘',
     size: 'boss',
     r: 2.2,
     tall: 13,
@@ -1238,8 +1238,8 @@ export const foes = {
     brain: 'boss',
     heavy: true,
   },
-  mimic: {
-    name: '声を真似るもの',
+  caller: {
+    name: '呼び声',
     size: 'boss',
     r: 1.1,
     tall: 4,
@@ -1277,7 +1277,7 @@ export const foes = {
     ],
     brain: 'boss',
     weak: { open: 1.7 },
-    loot: 'mimic',
+    loot: 'caller',
     heavy: true,
   },
   eye: {
@@ -1299,8 +1299,8 @@ export const foes = {
     brain: 'boss',
     heavy: true,
   },
-  blackKnight: {
-    name: '黒騎士',
+  wolfram: {
+    name: '騎士団長ヴォルフラム',
     size: 'boss',
     r: 0.42,
     tall: 2.1,
@@ -1365,11 +1365,11 @@ export const foes = {
     break: 45,
     drop: 4,
     brain: 'boss',
-    loot: 'blackKnight',
+    loot: 'wolfram',
     heavy: true,
   },
-  warden: {
-    name: '心臓を守るもの',
+  sexton: {
+    name: '墓守',
     size: 'boss',
     r: 1.4,
     tall: 5.5,
@@ -1427,14 +1427,14 @@ export const foeOf = (kind: string): FoeDef => {
   return d
 }
 export const bosses = [
-  'bannerman',
-  'sunken',
-  'blind',
-  'belfry',
-  'mimic',
+  'oswald',
+  'congregation',
+  'golm',
+  'knell',
+  'caller',
   'eye',
-  'blackKnight',
-  'warden',
+  'wolfram',
+  'sexton',
 ] as const
 // 昼に襲わない、起き上がった人。
 export const isDead = (kind: string) =>

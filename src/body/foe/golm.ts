@@ -10,7 +10,7 @@ import type { Drawn } from '../motion/human.ts'
 import type { Act, Subject } from '../subject.ts'
 import { chainLinks } from './people/arms.ts'
 import { held, phases, strike } from './people/move.ts'
-import { scale, build, dress, rock, beam } from './people/blind-carve.ts'
+import { scale, build, dress, rock, beam } from './people/golm-carve.ts'
 
 // 倒れた支柱と岩の下で、頭と腕だけがもがく。
 function pinnedPose(d: Drive): Posed {
@@ -404,7 +404,7 @@ function trappings(out: Volumes, p: Placed, _dress: Dress, s: Subject, m: Puppet
   ] as const)
     out.put(rock(), chain(p.root, frame(x, y, z + jolt, turn, 0.3 * turn, 0, big)), dress)
 }
-export function blind(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
+export function golm(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
   const pinned = !!s.form?.['pinned']
   const { act: _act, mind: _mind, ...still } = s
   return husk(

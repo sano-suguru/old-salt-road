@@ -259,7 +259,7 @@ describe('敵の知覚', () => {
     expect(dead.hp).toBeLessThan(foeOf('walker').hp)
     expect(g.state.hero.hp).toBe(100)
   })
-  it('人面の鳥が叫ぶと、離れた死者が主人公の居場所を知る', () => {
+  it('人面鳥が叫ぶと、離れた死者が主人公の居場所を知る', () => {
     const g = arena({ time: 36 }),
       f = put(g, 'walker', 20, 6)
     back(g, f)

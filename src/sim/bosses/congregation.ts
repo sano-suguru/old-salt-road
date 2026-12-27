@@ -10,15 +10,15 @@ import type { Game } from '../game.ts'
 import { harmHero } from '../hurt.ts'
 import { rate, type Foe } from '../state.ts'
 
-// 沈んだ村。水の中だけを動き、桟橋と軒の台には届くが、棟の上には届かない。
+// 沼の会衆。水の中だけを動き、桟橋と軒の台には届くが、棟の上には届かない。
 // 水が引くと立っていられず、残った体力の分だけ溺死者に分かれる。
 const shallow = 1.1
 const crowd = 12
 export const village = (g: Game) =>
-  g.state.foes.find((f) => f.kind === 'sunken' && f.dead === undefined)
+  g.state.foes.find((f) => f.kind === 'congregation' && f.dead === undefined)
 const parts = (g: Game, f: Foe) =>
   g.state.foes.filter((o) => o.kind === 'drowned' && o.form['part'] && o.band === f.id)
-export function sunken(g: Game, f: Foe, d: FoeDef, v: View) {
+export function congregation(g: Game, f: Foe, d: FoeDef, v: View) {
   const depth = g.space.depth({ ...f, z: g.space.ground(f.layer, f.x, f.y) })
   f.form['water'] = clamp((depth - 0.4) / 2.2)
   f.form['phase'] = f.hp < d.hp * 0.5 ? 2 : 1
@@ -103,7 +103,7 @@ function tip(g: Game, f: Foe, d: FoeDef) {
 }
 deeds['slam'] = (g, f) => {
   const h = g.state.hero
-  if (f.kind !== 'sunken' || !h.boat || dist(f, h) > 4.4) return
+  if (f.kind !== 'congregation' || !h.boat || dist(f, h) > 4.4) return
   delete h.boat
   g.sound('splash', h, 20, { by: f.id })
   g.news.push({ kind: 'shake', force: 0.8, long: 14 })
@@ -134,7 +134,7 @@ deeds['wail'] = (g, f) => {
   }
 }
 function shed(g: Game, f: Foe, n: number, part = 0) {
-  const r = g.random('sunken'),
+  const r = g.random('congregation'),
     { hero: h } = g.state
   for (let i = 0; i < n; i++) {
     let p = { x: f.x, y: f.y }
@@ -170,7 +170,7 @@ function shed(g: Game, f: Foe, n: number, part = 0) {
   }
 }
 deeds['split'] = (g, f) => {
-  if (f.kind !== 'sunken') return
+  if (f.kind !== 'congregation') return
   const n = Math.max(4, Math.round((crowd * f.hp) / 900))
   g.sound('collapse', f, 34, { by: f.id })
   g.news.push({ kind: 'shake', force: 0.9, long: 26 })
@@ -211,7 +211,7 @@ export function regather(g: Game) {
   g.sound('gurgle', f, 0, { who: f.kind, far: 50 })
 }
 export function fallen(g: Game) {
-  if (g.flag('sunkenDown')) return
-  g.set('sunkenDown')
+  if (g.flag('congregationDown')) return
+  g.set('congregationDown')
   g.say('水の中の影が、ひとつ残らず静かになった')
 }

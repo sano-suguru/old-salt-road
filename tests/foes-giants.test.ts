@@ -8,21 +8,21 @@ const acts: Record<string, readonly string[]> = {
   troll: ['slam', 'sweep', 'throw', 'push'],
   basilisk: ['breath', 'bite', 'tail', 'cry'],
   bowel: ['rear', 'lunge', 'dive'],
-  sunken: ['slam', 'grasp', 'wail', 'split'],
-  belfry: ['toll', 'stomp', 'sweep', 'sit'],
-  mimic: ['call', 'lash', 'snatch', 'recoil'],
+  congregation: ['slam', 'grasp', 'wail', 'split'],
+  knell: ['toll', 'stomp', 'sweep', 'sit'],
+  caller: ['call', 'lash', 'snatch', 'recoil'],
   eye: ['glare', 'blink', 'burst'],
-  warden: ['slam', 'sweep', 'reach', 'pulse', 'kneel'],
+  sexton: ['slam', 'sweep', 'reach', 'pulse', 'kneel'],
 }
 const forms: Record<string, readonly Record<string, number>[]> = {
   troll: [{ toX: 9, toY: 3 }],
   basilisk: [],
   bowel: [{ deep: 1 }, { deep: 0.5 }],
-  sunken: [{ water: 0 }, { water: 0.5 }],
-  belfry: [{ awake: 0 }, { awake: 0.4 }, { bell: 0 }],
-  mimic: [{ hair: 0 }, { hidden: 1 }],
+  congregation: [{ water: 0 }, { water: 0.5 }],
+  knell: [{ awake: 0 }, { awake: 0.4 }, { bell: 0 }],
+  caller: [{ hair: 0 }, { hidden: 1 }],
   eye: [{ lid: 0 }, { lid: 0.5 }],
-  warden: [
+  sexton: [
     { phase: 2, open: 1 },
     { phase: 3, vein: 1 },
   ],
@@ -115,7 +115,7 @@ test.each(kinds)('%s の行列は左右を裏返さない', (kind) => {
       }
 })
 // 大きなボスの振り下ろしは速いので、1/60秒に動く距離の上限を体の大きさで分ける。
-const brisk = new Set(['sunken', 'belfry', 'warden'])
+const brisk = new Set(['congregation', 'knell', 'sexton'])
 test.each(kinds)('%s は動作の前後で姿が飛ばない', (kind) => {
   for (const name of acts[kind]!) {
     const cast = new Cast()
@@ -150,7 +150,7 @@ test.each(kinds)('%s の断面は決めた画素の数に収まる', (kind) => {
 })
 const high = (kind: string, form: Record<string, number>) =>
   new Cast().draw(new Volumes(), subject(kind, { form }), 0).chest[2]
-test('髪を切られた声真似は低く下がり、眠る鐘楼は手足を畳む', () => {
-  expect(high('mimic', { hair: 0 })).toBeLessThan(high('mimic', { hair: 1 }) - 1)
-  expect(high('belfry', { awake: 0 })).toBeLessThan(high('belfry', { awake: 1 }) - 1)
+test('髪を切られた呼び声は低く下がり、眠る鐘楼は手足を畳む', () => {
+  expect(high('caller', { hair: 0 })).toBeLessThan(high('caller', { hair: 1 }) - 1)
+  expect(high('knell', { awake: 0 })).toBeLessThan(high('knell', { awake: 1 }) - 1)
 })

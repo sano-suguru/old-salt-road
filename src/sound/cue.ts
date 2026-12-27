@@ -7,7 +7,7 @@ export type Cue = {
   // 音の届く距離（m）。敵の聴覚と、聞こえる大きさの両方に使う。
   loud: number
   // 足元や相手の材。wood, stone, metal, flesh, soft, water, mud, grass, leaves, bone, snow など。
-  // 住民を who にして 'mimic' を渡すと、その住民の声を真似た呼び声になる。
+  // 住民を who にして 'caller' を渡すと、その住民の声を真似た呼び声になる。
   stuff?: string
   // 声の持ち主の種類（敵や住民の名）。
   who?: string

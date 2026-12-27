@@ -1,6 +1,6 @@
 import { cage, greatVein, heartMass } from '../forms/heart-core.ts'
 import { membrane, valve } from '../forms/heart-doors.ts'
-import { arcade, boneWall, camp, stakeRoot, veinArch, wardenSeat } from '../forms/heart.ts'
+import { arcade, boneWall, camp, stakeRoot, veinArch, sextonSeat } from '../forms/heart.ts'
 import type { Parts } from '../part.ts'
 
 export const heart: Parts = {
@@ -16,7 +16,7 @@ export const heart: Parts = {
   heartVein: greatVein(),
   valve: valve(false),
   valveOpen: valve(true),
-  wardenSeat: wardenSeat(),
+  sextonSeat: sextonSeat(),
   elseCamp: camp(),
   stakeRoot: stakeRoot(),
   stakeRootDriven: stakeRoot(true),

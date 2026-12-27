@@ -1,8 +1,8 @@
 import type { Body } from '../index.ts'
 import { armored } from './armored.ts'
-import { bannerman } from './bannerman.ts'
-import { blackKnight } from './blackKnight.ts'
-import { blind } from './blind.ts'
+import { oswald } from './oswald.ts'
+import { wolfram } from './wolfram.ts'
+import { golm } from './golm.ts'
 import { bloated } from './bloated.ts'
 import { drowned } from './drowned.ts'
 import { ghoul } from './ghoul.ts'
@@ -18,7 +18,7 @@ export const people: Record<string, Body> = {
   ghoul: { draw: ghoul },
   drowned: { draw: drowned },
   hand: { draw: hand },
-  bannerman: { draw: bannerman },
-  blackKnight: { draw: blackKnight },
-  blind: { draw: blind },
+  oswald: { draw: oswald },
+  wolfram: { draw: wolfram },
+  golm: { draw: golm },
 }

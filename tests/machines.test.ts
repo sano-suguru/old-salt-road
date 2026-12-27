@@ -116,7 +116,7 @@ describe('鉱山の機械', () => {
     deed(`act/mine/${blood}`)
     expect(g.flag(flag)).toBe(1)
     // 坑道の底の巨人が向かってくる。まだ会っていなければ、下りた時に向かってくる。
-    const giant = g.state.foes.find((f) => f.kind === 'blind')
+    const giant = g.state.foes.find((f) => f.kind === 'golm')
     expect(g.flag('mineRoar') || giant?.mind).toBe(giant ? 'wary' : 1)
     expect(g.state.hero.vein).toBeGreaterThan(vein + 5)
     // 動いた後は、どちらの動かし方も出ない。

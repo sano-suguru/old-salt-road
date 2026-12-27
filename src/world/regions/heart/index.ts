@@ -258,24 +258,24 @@ function chamber(s: Site) {
     [1053, 261],
   ] as const)
     s.put('stakeRoot', x, y, { turn: Math.atan2(core.y - y, core.x - x) })
-  s.put('wardenSeat', 1046.5, 282, { turn: 0.4 })
+  s.put('sextonSeat', 1046.5, 282, { turn: 0.4 })
   s.put('heartVein', 1039, 253.6, {})
   s.put('heartVein', 1051, 256.4, { turn: 1 })
   s.zone('hall', 1039, 269, 17, { wide: true })
-  s.seat('warden', 'warden', { ...s.at(seat.x, seat.y), turn: quarter })
-  // 両手を当てられるのは、守るものがいない時か、裏から回り込んだ時だけ。
+  s.seat('sexton', 'sexton', { ...s.at(seat.x, seat.y), turn: quarter })
+  // 両手を当てられるのは、墓守がいない時か、裏から回り込んだ時だけ。
   s.post('behind', 'act', '心臓の裏', s.at(core.x - 6.1, core.y), {
     reach: 3,
-    when: '!wardenDown',
+    when: '!sextonDown',
     data: {
       verb: '両手を心臓に当てる',
       time: 150,
-      sets: { wardenDown: 1, calmed: 1 },
+      sets: { sextonDown: 1, calmed: 1 },
       sound: 'awaken',
-      say: '手の下で、鼓動が一つ遅れた。守るものが、膝をついて動かなくなった',
+      say: '手の下で、鼓動が一つ遅れた。墓守が、膝をついて動かなくなった',
     },
   })
-  s.during('wardenDown', () => {
+  s.during('sextonDown', () => {
     s.post('choose', 'core', '心臓', s.at(core.x, core.y + 6.2), { reach: 2.6 })
     s.post('chooseWest', 'core', '心臓', s.at(core.x - 6.1, core.y), { reach: 2.2 })
   })

@@ -4,7 +4,7 @@ import { ground, type Op } from '../../land.ts'
 export const stake = { x: 585.5, y: 800 }
 // 旗を立てて休ませる杭。丘へ上る道の途中にある。
 export const mast = { x: 561, y: 765 }
-// 旗持ちが杭の前で立つ所。
+// 徴兵官オズヴァルトが杭の前で立つ所。
 export const post = { x: 560, y: 766.6 }
 export const crypt = { x: 535, y: 771 }
 const p = (...list: readonly (readonly [number, number])[]) => list.map(([x, y]) => ({ x, y }))

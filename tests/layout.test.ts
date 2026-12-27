@@ -50,7 +50,7 @@ describe('世界の広がり', () => {
   })
   it('地下には、別々の場所へ出る口が二つ以上ある', () => {
     site.survey.caves.forEach(({ plan }, i) => {
-      // 歩く鐘楼の中は、昼の戸口と、揺れる口からの飛び降りで出入りする。
+      // 弔いの鐘の中は、昼の戸口と、揺れる口からの飛び降りで出入りする。
       if (plan.id === 'city-belfry') return
       const ends = site.passages.flatMap((p) =>
         p.a.layer === i + 1 ? [p.b] : p.b.layer === i + 1 ? [p.a] : [],

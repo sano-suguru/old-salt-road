@@ -4,7 +4,7 @@ import type { Air, Puff } from '../render/air.ts'
 import type { Sprite } from '../render/sprites.ts'
 import type { Game } from '../sim/game.ts'
 import { spray } from '../sim/bosses/eye.ts'
-import { crossing, ring } from '../sim/bosses/warden.ts'
+import { crossing, ring } from '../sim/bosses/sexton.ts'
 import { jolt } from '../sim/story.ts'
 import type { Cue } from '../sound/cue.ts'
 import { dry } from '../world/land.ts'
@@ -326,7 +326,7 @@ export class Effects {
           break
         case 'quake':
         case 'fingers':
-          if (c.who === 'warden')
+          if (c.who === 'sexton')
             this.wave = { x: c.x, y: c.y, z: g.space.ground(layer, c.x, c.y), far: ring, t: 0 }
           for (let i = 0; i < 12; i++)
             this.dust(

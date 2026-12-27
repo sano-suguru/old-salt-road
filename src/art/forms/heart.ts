@@ -128,7 +128,7 @@ export function arcade(): Part {
 }
 
 // 番人の座。+y を向く。背もたれは肋骨の広がった背骨で、金の管が座へ集まる。
-export function wardenSeat(): Part {
+export function sextonSeat(): Part {
   const m = new Mason(239)
   m.add([-1.7, -1.5, -0.6], [1.7, 1.9, 0.5], (x, y, z) => {
     const l = Math.hypot(x, y * 0.92),

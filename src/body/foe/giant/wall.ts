@@ -1,7 +1,7 @@
 import { mottle, type Field, type Ink, type Layer } from '../../core/sculpt.ts'
 import { molten, pit, ramps, shade } from './ink.ts'
 
-// 歩く鐘楼の壁と石積み。壁の座標は x が横、y が高さ、z が外向き。z=0 が壁の表。
+// 弔いの鐘の壁と石積み。壁の座標は x が横、y が高さ、z が外向き。z=0 が壁の表。
 export const half = 2.1
 export const tall = { shaft: 4.7, stage: 2.2, roof: 3.1 }
 export const grain = 1 / 24

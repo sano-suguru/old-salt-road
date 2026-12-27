@@ -1,6 +1,6 @@
 import { dist } from '../../core/math.ts'
 import { valves } from '../../world/regions/heart/index.ts'
-import { ripple } from '../bosses/warden.ts'
+import { ripple } from '../bosses/sexton.ts'
 import { runner } from '../events.ts'
 import type { Game } from '../game.ts'
 import { harmHero } from '../hurt.ts'
@@ -11,17 +11,17 @@ const under = (g: Game) =>
 // 弁が開いている長さ（秒）。
 const gapOpen = 3.6
 export const shut = (g: Game, late: number) => {
-  if (g.flag('wardenDown') || g.state.ending) return false
+  if (g.flag('sextonDown') || g.state.ending) return false
   const t = (g.tick - g.state.beat.last) / rate
   return t < late || t > late + gapOpen
 }
 runner((g) => {
   if (!under(g)) return
   const { hero: h } = g.state
-  const boss = g.state.foes.find((f) => f.kind === 'warden')
+  const boss = g.state.foes.find((f) => f.kind === 'sexton')
   if (boss) ripple(g, boss)
-  if (boss?.dead !== undefined && !g.flag('wardenDown')) {
-    g.set('wardenDown')
+  if (boss?.dead !== undefined && !g.flag('sextonDown')) {
+    g.set('sextonDown')
     g.say('骨が崩れ、心臓までの道が開いた')
   }
   // 神の血に浸かっている間は、体が変わっていく。

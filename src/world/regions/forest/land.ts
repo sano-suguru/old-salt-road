@@ -6,7 +6,7 @@ const p = (...list: readonly (readonly [number, number])[]) => list.map(([x, y])
 // 広場の地面の高さ。吊り階段の下の端と、橋の高さの基準になる。
 export const base = 4.3
 export const great = { x: 1316, y: 361 }
-// 声を真似るものが紛れる窪地と、髪の幹に見せかけて立つ場所。
+// 呼び声が紛れる窪地と、髪の幹に見せかけて立つ場所。
 export const hollow = { x: 1366, y: 366, r: 19 }
 export const perches = [
   { x: 1360, y: 358 },

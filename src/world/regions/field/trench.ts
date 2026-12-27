@@ -203,7 +203,7 @@ function dead(s: Site) {
   s.seat('scribe', 'walker', { ...s.at(467.4, 696.6), turn: quarter }, { routine: 'sit' })
   s.seat('watch1', 'runner', { ...s.at(490, 728.4), turn: -0.6 }, { routine: 'stand' })
   s.seat('watch2', 'runner', { ...s.at(573, 727.4), turn: -2.2 }, { routine: 'stand' })
-  s.seat('bannerman', 'bannerman', { ...s.at(540, 744), turn: -quarter })
+  s.seat('oswald', 'oswald', { ...s.at(540, 744), turn: -quarter })
 }
 // 沼への道の南。遮る物のない泥地を、軍馬が守っている。
 function east(s: Site) {

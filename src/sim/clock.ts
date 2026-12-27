@@ -22,12 +22,12 @@ const hearts = (g: Game) => {
   const { hero } = g.state
   return hero.layer > 0 && g.site.cave(hero.layer)?.plan.region === 'heart'
 }
-// 心臓の近くでは、鼓動が速い（秒）。守るものが傷つくほど速くなる。
+// 心臓の近くでは、鼓動が速い（秒）。墓守が傷つくほど速くなる。
 const close = [8.4, 8.4, 7.2, 6]
 function beat(g: Game) {
   const { state } = g,
     down = hearts(g),
-    gap = down ? Math.min(gapOf(g), close[g.flag('wardenPhase')]! / 80) : gapOf(g)
+    gap = down ? Math.min(gapOf(g), close[g.flag('sextonPhase')]! / 80) : gapOf(g)
   // 昼に下りた時も、すぐに鼓動が届く。
   if (down && state.beat.next - state.time > gap * 3.3) state.beat.next = state.time + gap
   if (state.time < state.beat.next) return

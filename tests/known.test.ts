@@ -20,7 +20,7 @@ describe('クラスの近道', () => {
     for (const p of ways)
       for (const side of ['a', 'b'] as const)
         site.posts.push({ ...p[side], id: `known/${p.id}/${side}`, use: 'sign', name: '' })
-    expect(unreached(site, ['heartOpen', 'belfrySits'])).toEqual([])
+    expect(unreached(site, ['heartOpen', 'knellSits'])).toEqual([])
   })
   it.each(ways.map((p) => [p.id, p] as const))('%s は、合うクラスだけが通れる', (id, p) => {
     for (const cls of classes)

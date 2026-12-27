@@ -448,7 +448,7 @@ export const creatures: Record<string, Creature> = {
     step: () => [use('fingers', 0.5)],
   },
   // ボス
-  bannerman: {
+  oswald: {
     calm: [
       use('mutant', 0.6, { rate: 0.78, peak: helm }),
       use('hide', 0.35, { at: 0.2, rate: 0.6 }),
@@ -474,7 +474,7 @@ export const creatures: Record<string, Creature> = {
       use('timber', 0.2, { at: 0.2, rate: 1.2, length: 0.3 }),
     ],
   },
-  sunken: {
+  congregation: {
     calm: [
       use('voices', 2.2, { length: 3, attack: 0.5, rate: 0.95 }),
       use('horde', 0.5, { rate: 0.62, low: 620, attack: 0.3 }),
@@ -499,7 +499,7 @@ export const creatures: Record<string, Creature> = {
       use('churn', 0.5, { at: 0.15 }),
     ],
   },
-  blind: {
+  golm: {
     calm: [use('deep', 0.8, { rate: 0.95 }), use('heave', 0.4, { rate: 0.5, at: 0.4 })],
     fierce: [
       use('roar', 0.95, { rate: 0.52 }),
@@ -519,7 +519,7 @@ export const creatures: Record<string, Creature> = {
       use('chainDrag', 0.3, { at: 0.2, rate: 0.7, length: 0.8 }),
     ],
   },
-  belfry: {
+  knell: {
     calm: [use('groaning', 0.75, { rate: 0.85 }), use('sunkIron', 0.35, { at: 0.5, rate: 0.8 })],
     fierce: [
       use('bigCreak', 0.8, { rate: 0.6 }),
@@ -543,7 +543,7 @@ export const creatures: Record<string, Creature> = {
       use('toll', 0.16, { at: 0.55, rate: 0.5, low: 900 }),
     ],
   },
-  mimic: {
+  caller: {
     calm: [
       use('whisper', 0.6, { back: true, rate: 0.95 }),
       use('whisper', 0.45, { at: 0.3, rate: 0.8 }),
@@ -595,7 +595,7 @@ export const creatures: Record<string, Creature> = {
     },
     step: () => [use('grind', 0.6, { rate: 0.7 }), use('leather', 0.4, { rate: 0.5 })],
   },
-  blackKnight: {
+  wolfram: {
     // ゆっくりした息が兜で響く。ほかの敵より間が長い。
     calm: [
       use('heave', 0.85, { rate: 0.62, peak: [620, 10], low: 2600 }),
@@ -630,7 +630,7 @@ export const creatures: Record<string, Creature> = {
       use('bodyDeep', 0.35),
     ],
   },
-  warden: {
+  sexton: {
     // 神の声の写し。大勢の喉が一つの低い母音を歌う。
     calm: [
       use('choirLow', 0.75, { rate: 0.95 }),

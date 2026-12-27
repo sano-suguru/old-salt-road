@@ -9,9 +9,9 @@ import type { Game } from '../game.ts'
 import { harmHero } from '../hurt.ts'
 import { rate, type Foe } from '../state.ts'
 
-// 盲目の巨人。音だけを頼りに歩き、殴り、突進する。支柱か籠の下へ誘うと、瓦礫に挟まる。
-export const marz = (g: Game) =>
-  g.state.foes.find((f) => f.kind === 'blind' && f.dead === undefined && !f.hidden)
+// 坑夫長ゴルム。音だけを頼りに歩き、殴り、突進する。支柱か籠の下へ誘うと、瓦礫に挟まる。
+export const digger = (g: Game) =>
+  g.state.foes.find((f) => f.kind === 'golm' && f.dead === undefined && !f.hidden)
 // 楔の間の口。瓦礫の手前に立って、崩す。
 const mouth = { x: 1067, y: 493.6 } as const
 const digs = 6
@@ -57,7 +57,7 @@ function stride(g: Game, f: Foe) {
   if (near > 0) g.news.push({ kind: 'shake', force: 0.08 + near * 0.3, long: 6 })
 }
 const calm = (g: Game, f: Foe) => !!g.flag('stake/mine') && !f.form['wrath']
-export function blind(g: Game, f: Foe, d: FoeDef, v: View) {
+export function golm(g: Game, f: Foe, d: FoeDef, v: View) {
   stride(g, f)
   if (f.form['pinned']) {
     struggle(g, f)
@@ -201,7 +201,7 @@ function feel(g: Game, f: Foe) {
 }
 // 聞き耳を立てている間に音がすれば、すぐに動き出す。
 during['hark'] = (g, f) => {
-  if (f.kind === 'blind' && f.aware > 0.2 && f.seen && g.tick - f.seen.t < 20) delete f.act
+  if (f.kind === 'golm' && f.aware > 0.2 && f.seen && g.tick - f.seen.t < 20) delete f.act
 }
 // 探る手に触れたら、居場所が分かる。
 during['grope'] = (g, f, d) => {

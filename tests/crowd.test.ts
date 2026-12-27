@@ -6,7 +6,7 @@ import { bagAt, carry, hunting, put, reload, run, use, village, arena } from './
 
 // 置いてある敵の数と、つながれた犬。
 const site = build(1)
-const bosses = new Set(['bannerman', 'sunken', 'blind', 'mimic', 'eye', 'belfry', 'warden'])
+const bosses = new Set(['oswald', 'congregation', 'golm', 'caller', 'eye', 'knell', 'sexton'])
 const by = new Map<string, Set<string>>()
 const count = new Map<string, number>()
 for (const s of site.seats) {
@@ -42,7 +42,7 @@ describe('敵の数', () => {
     }
   })
   it('足した敵の所へも歩いて行ける', () => {
-    expect(unreached(build(1), ['heartOpen', 'belfrySits'])).toEqual([])
+    expect(unreached(build(1), ['heartOpen', 'knellSits'])).toEqual([])
   })
 })
 describe('つながれた犬', () => {

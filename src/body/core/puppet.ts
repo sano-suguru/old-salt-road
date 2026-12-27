@@ -50,7 +50,7 @@ export type Puppet = {
   tool: { last?: Aim; from?: Aim; shown?: boolean }
   // 遅れて揺れる髪と布の先。
   bobs: Bobs
-  // 二体目の体（つながった死者の片割れ、投げられる遺体）の揺れ。
+  // 二体目の体（道連れの片割れ、投げられる遺体）の揺れ。
   mate: Bobs
 }
 export type Aim = { blade: Vec; edge: Vec | undefined }

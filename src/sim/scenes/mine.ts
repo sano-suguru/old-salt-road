@@ -1,7 +1,7 @@
 import { dist } from '../../core/math.ts'
 import type { Pos } from '../../world/site.ts'
 import { cage, props } from '../../world/regions/mine/deep.ts'
-import { lull, marz, pin } from '../bosses/blind.ts'
+import { digger, lull, pin } from '../bosses/golm.ts'
 import { runner } from '../events.ts'
 import { mood } from '../foes/dead.ts'
 import type { Game } from '../game.ts'
@@ -81,7 +81,7 @@ function rotten(g: Game, layer: number) {
   g.say('橋が割れた。下で、眠っていた坑夫たちが顔を上げた')
 }
 function falls(g: Game, layer: number) {
-  const giant = marz(g)
+  const giant = digger(g)
   // 突進が支柱に当たっても倒れる。
   if (giant?.act?.name === 'crash' && giant.act.t < 4)
     for (const p of props)
@@ -99,7 +99,7 @@ function crush(g: Game, p: Pos, r: number, long: number, harm: number) {
   for (const f of g.active) {
     if (f.dead !== undefined || f.layer !== p.layer || dist(f, p) > r) continue
     const from = Math.atan2(f.y - p.y, f.x - p.x)
-    if (f.kind !== 'blind') {
+    if (f.kind !== 'golm') {
       hurtFoe(g, f, { harm: 120, how: 'crush', weight: 120, from, by: '' })
       continue
     }
@@ -134,7 +134,7 @@ function pump(g: Game, layer: number) {
 }
 // 血で機械を動かした時の音は、坑道の底で寝ていた巨人まで届く。下りると、向かってくる所に出会う。
 function roar(g: Game) {
-  const giant = marz(g)
+  const giant = digger(g)
   if (!g.flag('mineRoar') || !giant) return
   g.set('mineRoar', 0)
   if (g.flag('stake/mine') || giant.form['pinned'] || giant.mind === 'chase') return
@@ -148,7 +148,7 @@ function song(g: Game, layer: number) {
   if (!g.flag('mineSing')) return
   g.set('mineSing', 0)
   g.sound('mutter', at(g, layer, 1084, 517), 0, { who: 'walker', far: 30 })
-  const giant = marz(g)
+  const giant = digger(g)
   if (!giant || giant.form['pinned'] || giant.mind === 'chase' || dist(giant, g.state.hero) > 60)
     return
   lull(g, giant, 90)
@@ -159,7 +159,7 @@ function hush(g: Game, layer: number) {
   const h = g.state.hero
   if (g.flag('mineHush') || h.layer !== layer || g.flag('stake/mine')) return
   if (Math.hypot(h.x - 1031, h.y - 517.6) > 6) return
-  const giant = marz(g)
+  const giant = digger(g)
   g.set('mineHush', 1)
   if (!giant || giant.form['pinned'] || giant.mind === 'chase') return
   giant.form['leg'] = 1

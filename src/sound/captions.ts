@@ -204,31 +204,31 @@ const voiced: Record<string, Said> = {
   },
   rat: { step: '小さな爪の足音', chitter: '鼠の鳴き声', chew: '小さくかじる音' },
   hand: { step: '指で床を叩く音', crawl: '指で床を叩く音', chitter: '指の骨の鳴る音' },
-  bannerman: {
+  oswald: {
     step: '旗を鳴らす鎧の足音',
     swing: '大きな旗の翻る音',
     call: '角笛と大勢の息',
     roar: '兜にこもる咆哮',
   },
-  sunken: {
+  congregation: {
     step: '水面の盛り上がる音',
     moan: '水の底の大勢の声',
     roar: '大勢の叫び声',
     growl: '大勢のうめき声',
   },
-  blind: {
+  golm: {
     step: '岩を踏む巨大な足音',
     sniff: '長く吸う息',
     moan: '坑道に響く低い声',
     roar: '坑道を揺らす咆哮',
   },
-  belfry: {
+  knell: {
     step: '石畳を砕く歩み',
     toll: '歩く鐘の音',
     moan: '梁が大きく軋む音',
     roar: '鐘と梁のけたたましい音',
   },
-  mimic: {
+  caller: {
     call: '息継ぎのない呼び声',
     whisper: '重なるささやき声',
     laugh: '息を吸う笑い声',
@@ -239,14 +239,14 @@ const voiced: Record<string, Said> = {
     grind: '濡れた巨大な物が回る音',
     moan: '濡れた巨大な物が回る音',
   },
-  blackKnight: {
+  wolfram: {
     step: '拍車の鳴る重い足音',
     breath: '兜にこもる長い息',
     moan: '兜にこもる長い息',
     growl: '兜にこもる低い声',
     unsheathe: '長い刃を抜く音',
   },
-  warden: {
+  sexton: {
     step: '骨と肉の足音',
     moan: '一つに重なる低い歌声',
     roar: '歌いながら叫ぶ大勢の声',
@@ -300,8 +300,8 @@ export function describe(cue: Cue, floor = 0): string | undefined {
   if (who && who in folk && own.has(name) && name !== 'die') return undefined
   // 真似た声は、よく聞くと本人と違うことを文字でも確かめられるようにする。
   const text =
-    cue.stuff === 'mimic'
-      ? voiced.mimic![name]
+    cue.stuff === 'caller'
+      ? voiced.caller![name]
       : cue.stuff === 'ceiling'
         ? struck['ceiling']![name]
         : ((who ? voiced[who]?.[name] : undefined) ?? struck[cue.stuff ?? '']?.[name])

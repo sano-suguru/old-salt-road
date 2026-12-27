@@ -369,7 +369,7 @@ function wolves(s: Site) {
     },
   )
 }
-// 声を真似るものの居場所。似た幹が五本並び、そのどれかに紛れている。
+// 呼び声の居場所。似た幹が五本並び、そのどれかに紛れている。
 function throat(s: Site) {
   const { x, y } = hollow
   things(s, [
@@ -415,7 +415,7 @@ function throat(s: Site) {
     reach: 2.2,
   })
   s.post('hollowlog2', 'hide', 'うろのある倒木', s.at(x - 9.6, y + 12.6), { reach: 2 })
-  s.seat('mimic', 'mimic', { ...s.at(x - 6, y - 8), turn: Math.PI }, { when: '!forestCalm' })
+  s.seat('caller', 'caller', { ...s.at(x - 6, y - 8), turn: Math.PI }, { when: '!forestCalm' })
 }
 function shrine(s: Site) {
   const { x, y } = chapel

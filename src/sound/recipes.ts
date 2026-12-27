@@ -553,18 +553,18 @@ const foul: Partial<Record<CueName, number>> = {
   fall: 0.2,
 }
 const bosses = new Set([
-  'bannerman',
-  'sunken',
-  'blind',
-  'belfry',
-  'mimic',
+  'oswald',
+  'congregation',
+  'golm',
+  'knell',
+  'caller',
   'eye',
-  'blackKnight',
-  'warden',
+  'wolfram',
+  'sexton',
 ])
 const isFoe = (who?: string) => !!who && who in creatures
 export function danger(cue: Cue) {
-  if (cue.who && cue.who in folk && cue.stuff !== 'mimic') {
+  if (cue.who && cue.who in folk && cue.stuff !== 'caller') {
     // 住民が襲われている声だけは、離れていても残す。
     if (heroes.has(cue.who)) return 0
     return (
@@ -617,7 +617,7 @@ export function recipe(cue: Cue): Recipe {
   const human = cue.who ? folk[cue.who] : undefined
   const base = things[name]
   let layers = typeof base === 'function' ? base(cue) : base
-  if (name === 'call' && (cue.who === 'mimic' || cue.stuff === 'mimic'))
+  if (name === 'call' && (cue.who === 'caller' || cue.stuff === 'caller'))
     layers = mimicry((cue.who ? calls[cue.who] : undefined) ?? layers)
   else if (name === 'call' && cue.who && calls[cue.who]) layers = calls[cue.who]!
   else if (human) {

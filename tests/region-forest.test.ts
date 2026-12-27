@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { dist } from '../src/core/math.ts'
-import { perchAt } from '../src/sim/bosses/mimic.ts'
+import { perchAt } from '../src/sim/bosses/caller.ts'
 import { foeOf } from '../src/sim/data/foes.ts'
 import { notes } from '../src/sim/data/notes.ts'
 import type { Game } from '../src/sim/game.ts'
@@ -29,7 +29,7 @@ function forest(x: number, y: number, o: { seats?: boolean; time?: number; z?: n
 }
 const beast = (g: Game, i: number, o: Partial<Foe> = {}) => {
   const p = perchAt(g, i),
-    f = put(g, 'mimic', p.x - g.state.hero.x, p.y - g.state.hero.y, o)
+    f = put(g, 'caller', p.x - g.state.hero.x, p.y - g.state.hero.y, o)
   Object.assign(f.home, perchAt(g, 0))
   return f
 }
@@ -146,7 +146,7 @@ describe('真似る声', () => {
     const calls = log.cues.filter((c) => c.name === 'call')
     expect(calls.length).toBeGreaterThan(1)
     for (const c of calls) {
-      expect(c.stuff).toBe('mimic')
+      expect(c.stuff).toBe('caller')
       expect(c.who).toBe('liese')
     }
     // 本物のリーゼは、日暮れに「戸を閉めて」と言う。
@@ -158,7 +158,7 @@ describe('真似る声', () => {
     beast(g, 3)
     const log = run(g, 900, { crouch: true }, safe)
     const c = log.cues.find((o) => o.name === 'call')!
-    expect(c.stuff).toBe('mimic')
+    expect(c.stuff).toBe('caller')
     expect(c.who).toBeUndefined()
   })
   it('近づくと幹が開いて捕まえに来る。窪地から離れれば追ってこない', () => {
@@ -185,7 +185,7 @@ describe('真似る声', () => {
     const f = beast(g, 3)
     const log = run(g, 30, {}, () => f.act?.name === 'recoil')
     expect(f.act?.name).toBe('recoil')
-    expect(log.cues.some((c) => c.name === 'shriek' && c.who === 'mimic')).toBe(true)
+    expect(log.cues.some((c) => c.name === 'shriek' && c.who === 'caller')).toBe(true)
   })
   it('物音で反対側の幹へ誘い出せる。その間に、見つからずに大槌を取れる', () => {
     const g = forest(hammer.x + 3, hammer.y - 3)
@@ -205,7 +205,7 @@ describe('真似る声の主との戦い', () => {
   it('髪が残る間は刃がほとんど通らず、切るほど下がり、三度目に喉が届く', () => {
     const g = forest(1352, 367)
     const f = beast(g, 3, hunting(g))
-    const full = foeOf('mimic').hp
+    const full = foeOf('caller').hp
     run(g, 2, {}, safe)
     cut(g, f, 60)
     expect(full - f.hp).toBeLessThan(12)
@@ -229,7 +229,7 @@ describe('真似る声の主との戦い', () => {
   it('矢が髪で止まった時は、届いていないことと、髪を切るか焼けばよいことを知らせる', () => {
     const g = forest(1352, 367),
       f = beast(g, 3, hunting(g)),
-      full = foeOf('mimic').hp
+      full = foeOf('caller').hp
     run(g, 2, {}, safe)
     hurtFoe(g, f, { harm: 40, how: 'pierce', weight: 6, from: 0, by: 'hero' })
     const log = run(g, 2, {}, safe)
@@ -314,7 +314,7 @@ describe('倒さない道', () => {
     run(g, 30, { crouch: true }, safe)
     const rapt = () => g.state.foes.filter((f) => f.seat?.includes('/rapt'))
     expect(rapt().length).toBeGreaterThanOrEqual(12)
-    const f = g.state.foes.find((o) => o.kind === 'mimic')!
+    const f = g.state.foes.find((o) => o.kind === 'caller')!
     g.set('knotHunter')
     g.set('knotFeller')
     run(g, 5, { crouch: true }, safe)
@@ -375,7 +375,7 @@ describe('配置', () => {
     const kinds = new Set(
       g.site.seats.filter((s) => s.id.startsWith('foe/forest/')).map((s) => s.kind),
     )
-    for (const k of ['mimic', 'hound', 'wolf', 'paired', 'stag', 'walker', 'crow', 'hare'])
+    for (const k of ['caller', 'hound', 'wolf', 'paired', 'stag', 'walker', 'crow', 'hare'])
       expect(kinds.has(k), k).toBe(true)
     for (const id of ['forest', 'voice', 'gatelog', 'hunter', 'burner', 'knots'])
       expect(notes[id]?.text.length, id).toBeGreaterThan(1)

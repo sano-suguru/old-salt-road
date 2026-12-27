@@ -26,9 +26,9 @@ import { crossbar, staff } from './people/arms.ts'
 import { bodied } from './people/body.ts'
 import { above, gripped, letGo } from './people/move.ts'
 import { drape, harness } from './people/plate.ts'
-import { march, acts } from './people/banner-move.ts'
+import { march, acts } from './people/oswald-move.ts'
 
-// 旗持ち。破れた赤い軍旗が鎧に食い込み、顔も布に巻かれている。
+// 徴兵官オズヴァルト。破れた赤い軍旗が鎧に食い込み、顔も布に巻かれている。
 // 影絵では、体の倍の高さに掲げた旗で見分ける。体は身長1.85 mとして彫り、1.4倍で置く。
 const unit = 1 / 60
 const red = 0x7c1d1b
@@ -45,7 +45,7 @@ const wide = 0.215,
   high = 0.62
 const tail = [0.5, 0.18, 0.62, 0.32] as const
 const banner = (col: number, row: number, burnt: number) =>
-  once(`foe/bannerman/flag${col}${row}${burnt}`, () => {
+  once(`foe/oswald/flag${col}${row}${burnt}`, () => {
     const off = (col - 1.5) * wide
     // 燃えるほど、下から縁が食い上がる。
     const end = (y: number) =>
@@ -112,9 +112,9 @@ const helm = (lit: boolean) => (): Layer[] => {
   ]
 }
 const build = (rage: boolean) =>
-  bodied(`bannerman${rage}`, () =>
+  bodied(`oswald${rage}`, () =>
     harness({
-      key: 'bannerman',
+      key: 'oswald',
       unit,
       steel,
       seam: rage
@@ -234,7 +234,7 @@ function flown(out: Volumes, m: Puppet, pole: Frame, burnt: number): Vec[] {
   return edge
 }
 const blendAxes = (a: Frame, b: Frame) => a.slice(0, 9).map((v, i) => mix(v, b[i]!, 0.35))
-export function bannerman(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
+export function oswald(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
   const flying = s.form?.['flag'] !== 0
   const burn = clamp(s.form?.['burn'] ?? 0)
   const fire: Vec[] = []

@@ -1,7 +1,7 @@
 [
   {
-    "id": "bannerman",
-    "label": "旗持ち",
+    "id": "oswald",
+    "label": "徴兵官オズヴァルト",
     "x": 541.14,
     "y": 740.58,
     "aim": 1.89,
@@ -9,24 +9,24 @@
     "pre": 41,
     "dir": 2,
     "torch": true,
-    "subject": "bannerman",
+    "subject": "oswald",
     "camera": [0, 0, 1.48, 57]
   },
   {
-    "id": "sunken",
-    "label": "沈んだ村",
+    "id": "congregation",
+    "label": "沼の会衆",
     "x": 751.81,
     "y": 565.81,
     "aim": -0.72,
     "hour": 14.5,
     "pre": 13,
     "torch": true,
-    "subject": "sunken",
+    "subject": "congregation",
     "camera": [0, 0, 2.3, 52]
   },
   {
-    "id": "blind",
-    "label": "盲目の巨人",
+    "id": "golm",
+    "label": "坑夫長ゴルム",
     "x": 1063.98,
     "y": 505.45,
     "layer": 5,
@@ -36,12 +36,12 @@
     "torch": true,
     "dir": 3,
     "bright": 1.45,
-    "subject": "blind",
+    "subject": "golm",
     "camera": [0, 0, 1.58, 54]
   },
   {
-    "id": "belfry",
-    "label": "歩く鐘楼",
+    "id": "knell",
+    "label": "弔いの鐘",
     "x": 1012.82,
     "y": 370.38,
     "aim": -1.64,
@@ -50,12 +50,12 @@
     "dir": 3,
     "torch": true,
     "bright": 1.22,
-    "subject": "belfry",
+    "subject": "knell",
     "camera": [0, 0, 6, 22]
   },
   {
-    "id": "mimic",
-    "label": "声を真似るもの",
+    "id": "caller",
+    "label": "呼び声",
     "x": 1356.89,
     "y": 360,
     "aim": -0.07,
@@ -63,7 +63,7 @@
     "pre": 30,
     "dir": 3,
     "torch": true,
-    "subject": "mimic",
+    "subject": "caller",
     "camera": [0, 0, 2.36, 43]
   },
   {
@@ -79,8 +79,8 @@
     "camera": [0, 0, 2.6, 35]
   },
   {
-    "id": "blackKnight",
-    "label": "黒騎士",
+    "id": "wolfram",
+    "label": "騎士団長ヴォルフラム",
     "x": 436.8,
     "y": 234,
     "hour": 18.6,
@@ -88,13 +88,13 @@
     "pre": 15,
     "torch": true,
     "track": true,
-    "foes": [["blackKnight", 433, 234]],
-    "subject": "blackKnight",
+    "foes": [["wolfram", 433, 234]],
+    "subject": "wolfram",
     "camera": [0, 0, 1, 57]
   },
   {
-    "id": "warden",
-    "label": "心臓を守るもの",
+    "id": "sexton",
+    "label": "墓守",
     "x": 1037.84,
     "y": 282.54,
     "layer": 11,
@@ -103,7 +103,7 @@
     "pre": 17,
     "torch": true,
     "bright": 1.27,
-    "subject": "warden",
+    "subject": "sexton",
     "camera": [0, 0, 3.16, 34]
   },
   {

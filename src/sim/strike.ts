@@ -176,7 +176,7 @@ export function follow(g: Game, h: Hero, a: Act) {
           },
         )
       if (found.box && g.site.items[found.box.item]?.part.startsWith('heartMass'))
-        if (!g.flag('wardenDown') && g.tick > g.flag('heartStruck')) {
+        if (!g.flag('sextonDown') && g.tick > g.flag('heartStruck')) {
           g.set('heartStruck', g.tick + 20 * rate)
           g.say('傷はすぐに塞がった。刃では止まらない。血の流れ出る側へ回れば、両手が届く')
         }

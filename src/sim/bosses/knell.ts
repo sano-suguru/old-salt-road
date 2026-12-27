@@ -11,10 +11,10 @@ import type { Game } from '../game.ts'
 import { harmHero } from '../hurt.ts'
 import { isNight, nightOf, rate, type Foe } from '../state.ts'
 
-// 歩く鐘楼。昼は東の広場に座り、最初の鼓動で立って、夜通し決まった道を往復する。
+// 弔いの鐘。昼は東の広場に座り、最初の鼓動で立って、夜通し決まった道を往復する。
 // 鐘で眠る死者を起こし、夜ごとに一軒を踏み抜く。体力ではほとんど削れず、中へ上って鐘を落とすと止まる。
 const waking = 6
-export const tower = (g: Game) => g.state.foes.find((f) => f.kind === 'belfry')
+export const tower = (g: Game) => g.state.foes.find((f) => f.kind === 'knell')
 // 主人公が鐘楼の中にいるか。
 export const aboard = (g: Game) =>
   g.state.hero.layer > 0 && g.site.cave(g.state.hero.layer)?.plan.id === inner.id
@@ -42,7 +42,7 @@ export function along(far: number): Spot & { next: number; step: 1 | -1 } {
 }
 const sound = (g: Game, f: Foe, name: 'quake' | 'creak' | 'step', far: number) =>
   g.sound(name, f, 0, { who: f.kind, far })
-export function belfry(g: Game, f: Foe, d: FoeDef, v: View) {
+export function knell(g: Game, f: Foe, d: FoeDef, v: View) {
   const { state } = g,
     h = state.hero,
     { form } = f
@@ -172,7 +172,7 @@ deeds['toll'] = (g, f) => {
   }
 }
 deeds['stomp'] = (g, f) => {
-  if (f.kind !== 'belfry') return
+  if (f.kind !== 'knell') return
   g.news.push({ kind: 'shake', force: 0.9, long: 24 })
   if (!f.act?.form?.['crush']) return
   const c = crushes[crushOf(g)]
@@ -215,8 +215,8 @@ export function stroll(g: Game) {
     }
   }
   const sits = f.dead === undefined && dist(f, roost) < 0.8 && (f.form['awake'] ?? 0) <= 0
-  if (sits !== !!g.flag('belfrySits')) {
-    g.set('belfrySits', sits ? 1 : 0)
+  if (sits !== !!g.flag('knellSits')) {
+    g.set('knellSits', sits ? 1 : 0)
     if (aboard(g) && !sits && !down) {
       g.say('床が片側へ持ち上がった。塔が、立った')
       g.news.push({ kind: 'shake', force: 1, long: 60 })
@@ -229,11 +229,11 @@ export function stroll(g: Game) {
     g.sound(state.tick % 68 ? 'creak' : 'quake', h, 0, { far: 30 })
     g.news.push({ kind: 'shake', force: 0.28, long: 10 })
   }
-  if (g.flag('belfryLeap')) leap(g, f)
+  if (g.flag('knellLeap')) leap(g, f)
 }
 // 歩いている塔から降りる。塔が今いる所の脇に落ちる。
 function leap(g: Game, f: Foe) {
-  g.set('belfryLeap', 0)
+  g.set('knellLeap', 0)
   const h = g.state.hero
   for (let i = 0; i < 24; i++) {
     const a = f.facing + Math.PI + ((i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI) / 8,

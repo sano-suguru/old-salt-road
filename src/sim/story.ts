@@ -3,7 +3,7 @@ import { textOf, type Pos, type Post } from '../world/site.ts'
 import { count, give, has, stackOf, take, takeAt } from './bag.ts'
 import { most } from './body.ts'
 import { calmed } from './foes/spawn.ts'
-import { call } from './bosses/knight.ts'
+import { call } from './bosses/wolfram.ts'
 import { topics, wares, type Topic } from './data/talk.ts'
 import { foeOf } from './data/foes.ts'
 import { itemOf } from './data/items.ts'
@@ -105,7 +105,7 @@ function drivenDown(g: Game, id: string) {
   state.flags['calm'] = state.time + 2.5
   // 打った衝撃で、近くの死者は倒れる。
   for (const f of g.active)
-    if (f.dead === undefined && dist(f, state.hero) < 26 && !['blackKnight'].includes(f.kind))
+    if (f.dead === undefined && dist(f, state.hero) < 26 && !['wolfram'].includes(f.kind))
       f.stagger = Math.max(f.stagger, 110)
   if (n === 1) call(g)
   if (n === 4) {
@@ -316,7 +316,7 @@ function hello(g: Game, who: FolkId): string {
     return {
       liese: '……その手。袖で隠して。',
       till: 'おまえ、あいつらと同じ匂いがする。',
-      jost: '目の色が、マルツと同じだ。',
+      jost: '目の色が、ゴルムと同じだ。',
       berta: '光ってる。喉のところ。',
       mathis: 'あんたを、どちらに数えたものか。',
     }[who]
@@ -515,7 +515,7 @@ export function trade(
 export type Ending = 'stop' | 'wake' | 'guard'
 export function finish(g: Game, e: Ending) {
   const { state } = g
-  if (state.ending || !g.flag('wardenDown')) return
+  if (state.ending || !g.flag('sextonDown')) return
   state.ending = e
   // 選んだ主人公が何人目か。
   g.set(`ending/${e}`, state.hero.nth)

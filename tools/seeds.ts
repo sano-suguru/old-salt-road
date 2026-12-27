@@ -52,6 +52,6 @@ if (part < 0) {
       r.swap.push(String(e))
     }
     if (site && !r.swap.length)
-      r.lost.push(...barren(site), ...unreached(site, ['heartOpen', 'belfrySits']))
+      r.lost.push(...barren(site), ...unreached(site, ['heartOpen', 'knellSits']))
     process.send!(JSON.stringify(r))
   }

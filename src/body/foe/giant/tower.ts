@@ -55,7 +55,7 @@ const tracery: Field = (x, y, z) => {
     Math.abs(z + 0.1) - 0.06,
   )
 }
-// 歩く鐘楼の建物。壁と屋根は一面ずつ寝かせて彫り、四方へ立てて使い回す。
+// 弔いの鐘の建物。壁と屋根は一面ずつ寝かせて彫り、四方へ立てて使い回す。
 // 壁の座標は x が横、y が高さ、z が外向き。z=0 が壁の表。
 // 正面。閂の折れた扉と、割れた丸窓がある。
 const front = (): Volume => {
@@ -373,5 +373,5 @@ const beam = (): Volume =>
     ],
   )
 const forms = { front, side, stage, roof, finial, bell, clapper, beam }
-export const tower = (name: keyof typeof forms) => once(`foe/belfry/${name}`, forms[name])
-export const floor = (glow: number) => once(`foe/belfry/loft${glow}`, loft(glow))
+export const tower = (name: keyof typeof forms) => once(`foe/knell/${name}`, forms[name])
+export const floor = (glow: number) => once(`foe/knell/loft${glow}`, loft(glow))

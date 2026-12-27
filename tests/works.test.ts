@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { places } from '../src/world/chart.ts'
-import { stalk } from '../src/sim/bosses/knight.ts'
+import { stalk } from '../src/sim/bosses/wolfram.ts'
 import { spawn } from '../src/sim/foes/spawn.ts'
 import { harmBuilt, plans } from '../src/sim/works.ts'
 import { arena, bagAt, carry, mid, order, run } from './sim-arena.ts'
@@ -43,12 +43,12 @@ describe('建築', () => {
   )
 })
 
-describe('黒騎士', () => {
+describe('騎士団長ヴォルフラム', () => {
   it('遠くにいる間も、主人公のいる地域へ向かって道を進む', () => {
     const g = arena(),
       { hero } = g.state
     Object.assign(hero, { x: places.village.x, y: places.village.y })
-    const f = spawn(g, 'blackKnight', { layer: 0, ...places.forest, z: 0 }, { form: { phase: 1 } }),
+    const f = spawn(g, 'wolfram', { layer: 0, ...places.forest, z: 0 }, { form: { phase: 1 } }),
       far = () => Math.hypot(f.x - hero.x, f.y - hero.y),
       from = far()
     // 遊んでいる時の1 tick と同じ細かさで進める。

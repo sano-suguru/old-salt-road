@@ -10,7 +10,7 @@ import { arise } from '../foes/spawn.ts'
 import type { Game } from '../game.ts'
 import { rate, type Foe } from '../state.ts'
 
-// 旗持ち。旗を振って倒れた兵を起こす。旗を失うと、起こした兵はまとめて倒れる。
+// 徴兵官オズヴァルト。旗を振って倒れた兵を起こす。旗を失うと、起こした兵はまとめて倒れる。
 const range = 24
 // 一度に率いる数。杭に旗を立てている間だけ増える。
 const most = { wave: 5, plant: 8 } as const
@@ -23,12 +23,12 @@ const rounds = [
   { x: 541, y: 716 },
   { x: 549, y: 735 },
 ]
-export const bearer = (g: Game) => g.state.foes.find((f) => f.kind === 'bannerman' && !f.hidden)
+export const bearer = (g: Game) => g.state.foes.find((f) => f.kind === 'oswald' && !f.hidden)
 const flying = (f: Foe) => f.form['flag'] !== 0
 const led = (g: Game) => g.active.filter((o) => o.form['led'] && o.dead === undefined)
 const stands = (g: Game, f: Foe) => !f.layer && !g.flag('mastDown') && dist(f, mast) < 90
 
-export function bannerman(g: Game, f: Foe, d: FoeDef, v: View) {
+export function oswald(g: Game, f: Foe, d: FoeDef, v: View) {
   f.form['phase'] ??= 1
   if (f.form['flag'] === undefined) f.form['flag'] = 1
   if (flying(f) && (g.tick + f.seed) % 55 === 0 && v.d < 44)

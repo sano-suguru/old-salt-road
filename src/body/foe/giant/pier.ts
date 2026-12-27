@@ -15,7 +15,7 @@ import { molten, ramps, shade } from './ink.ts'
 import { crag } from './rock.ts'
 import { block, course } from './wall.ts'
 
-// 歩く鐘楼の手足。控え壁の石積みを、神の筋がつないで動かす。骨は原点から -z へ伸びる。
+// 弔いの鐘の手足。控え壁の石積みを、神の筋がつないで動かす。骨は原点から -z へ伸びる。
 export const span = { upper: 2.4, fore: 2.35, thigh: 1.95, shin: 1.8 }
 const grain = 1 / 22
 // 四面に積んだ石の柱。wide は高さごとの半幅。
@@ -230,4 +230,4 @@ const root = (): Volume =>
     }),
   )
 const forms = { upper, fore, thigh, shin, foot, palm, finger, root }
-export const pillar = (name: keyof typeof forms) => once(`foe/belfry/${name}`, forms[name])
+export const pillar = (name: keyof typeof forms) => once(`foe/knell/${name}`, forms[name])

@@ -349,7 +349,7 @@ function forecourt(s: Site) {
   high('gargoyle3', 983.8, 338, 6.4, half)
   high('gargoyle4', 1000.6, 333, 6.4, 0)
 }
-// 大聖堂の裏の墓地。夜は遺体を運ぶ巨人が回る。
+// 大聖堂の裏の墓地。夜は担ぎ屋が回る。
 function grave(s: Site) {
   for (const x of [1003.4, 1007.4]) s.put('cloister', x, 331.4)
   things(s, [

@@ -14,9 +14,9 @@ import {
 import type { Volume } from '../../core/volume.ts'
 import { bones, cords, lit, meat, osseous } from './bone.ts'
 import { molten, pit, shade } from './ink.ts'
-import { vessels } from './warden-veins.ts'
+import { vessels } from './sexton-veins.ts'
 
-// 心臓を守るものの部品。白い骨と、その間を満たす暗い筋、神の血の管でできている。
+// 墓守の部品。白い骨と、その間を満たす暗い筋、神の血の管でできている。
 const grain = 1 / 72
 const upper = 0.5,
   fore = 0.5,
@@ -378,13 +378,13 @@ const visage = (cracked: boolean) => (): Volume => {
   )
 }
 const pieces = { gate0: gate(-1), gate1: gate(1), ...vessels }
-export const organ = (name: keyof typeof pieces) => once(`foe/warden/${name}`, pieces[name])
+export const organ = (name: keyof typeof pieces) => once(`foe/sexton/${name}`, pieces[name])
 const shape = parts(
-  'foe/warden',
+  'foe/sexton',
   { pelvis, torso, head: visage(false), arm, hand, thigh: thighs, shin: shins, foot },
   true,
 )
-export const wardenBuild = (cracked: boolean): Build => (cracked ? broken : whole)
+export const sextonBuild = (cracked: boolean): Build => (cracked ? broken : whole)
 const whole: Build = {
   bones: {
     hip: thigh + shin + 0.05,
@@ -409,7 +409,7 @@ const whole: Build = {
 // 三段階目は面だけを替え、ほかの部位は同じ断面を使う。
 const broken: Build = {
   ...whole,
-  parts: parts('foe/warden/broken', {
+  parts: parts('foe/sexton/broken', {
     pelvis: () => shape.pelvis,
     torso: () => shape.torso,
     head: visage(true),

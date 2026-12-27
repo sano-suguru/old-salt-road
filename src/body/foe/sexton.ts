@@ -9,10 +9,10 @@ import type { Subject } from '../subject.ts'
 import { brute, lamps, pulsing, struck, type Shown } from './giant/brute.ts'
 import { line, phased } from './giant/pose.ts'
 import { memory } from './giant/step.ts'
-import { acts, cycle, fall, reeling, stance, turned } from './giant/warden-acts.ts'
-import { hinge, organ, wardenBuild } from './giant/warden.ts'
+import { acts, cycle, fall, reeling, stance, turned } from './giant/sexton-acts.ts'
+import { hinge, organ, sextonBuild } from './giant/sexton.ts'
 
-// 心臓を守るもの。段階（form.phase）が進むと、直立した像の姿勢が崩れ、
+// 墓守。段階（form.phase）が進むと、直立した像の姿勢が崩れ、
 // 血管の光輪が開き、三段階目では肋骨の脇から二本目の腕が出る。
 type State = { phase: number; open: number; vein: number }
 const recall = memory((): State => ({ phase: -1, open: 0, vein: 0 }))
@@ -29,7 +29,7 @@ function draw(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
       ? line(phased(s.act), [0.9, 0], [1.15, 1], [1.75, 0.9], [2.4, 0]) * 0.62
       : 0
   const shown = brute(out, s, seconds, m, {
-    build: wardenBuild(k.phase > 2.5),
+    build: sextonBuild(k.phase > 2.5),
     size,
     dress: { wet: 0.15 },
     cycle,
@@ -162,7 +162,7 @@ function veins(out: Volumes, s: Subject, k: State, { p, root, dress, live }: Sho
 // 三段階目に脇から出る細い腕。前へ差し出し、手を開いたまま小刻みに探る。
 function second(out: Volumes, m: Puppet, k: State, { p, root, dress, live, u }: Shown) {
   const grown = smooth(clamp(k.phase - 2))
-  const body = wardenBuild(false).parts
+  const body = sextonBuild(false).parts
   const size = p.size * 0.74 * grown
   for (const i of [0, 1] as const) {
     const side = i ? 1 : -1
@@ -182,7 +182,7 @@ function second(out: Volumes, m: Puppet, k: State, { p, root, dress, live, u }: 
     out.put(body.open[i], bone(elbow, wrist, add(ahead, [0, 0, 0.3]), size), dress)
   }
 }
-export const warden: Body = {
+export const sexton: Body = {
   draw,
   models: () => [{ form: { vein: 1 } }, { form: { phase: 3 } }, { form: { phase: 3 }, dead: 2 }],
 }

@@ -23,9 +23,9 @@ import { greatsword } from './people/arms.ts'
 import { bodied } from './people/body.ts'
 import { above, gripped, letGo } from './people/move.ts'
 import { drape, harness } from './people/plate.ts'
-import { stalk, acts } from './people/knight-move.ts'
+import { stalk, acts } from './people/wolfram-move.ts'
 
-// 黒騎士。煤けた黒い鎧の継ぎ目から神の血が光り、胸には楔を抜いた形の穴が空く。
+// 騎士団長ヴォルフラム。煤けた黒い鎧の継ぎ目から神の血が光り、胸には楔を抜いた形の穴が空く。
 // 血が抜けるほど光が消え、鎧だけの重い体になる。
 const unit = 1 / 54
 const steel =
@@ -104,10 +104,10 @@ const crack =
     return Math.max(ray - 0.0115, q - reach, -x)
   }
 const build = (lit: Light, second: boolean) =>
-  bodied(`blackKnight${lit}${second}`, () => {
+  bodied(`wolfram${lit}${second}`, () => {
     const black = 0x1f1c22
     return harness({
-      key: 'blackKnight',
+      key: 'wolfram',
       unit,
       steel,
       seam: glow(lit),
@@ -188,7 +188,7 @@ function blade(out: Volumes, p: Placed, _dress: Dress, s: Subject, m: Puppet) {
     dress,
   )
 }
-export function blackKnight(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
+export function wolfram(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
   const drain = clamp(s.form?.['drain'] ?? 0)
   const lit: Light = s.dead !== undefined || drain > 0.8 ? 0 : drain > 0.35 ? 1 : 2
   return husk(

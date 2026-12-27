@@ -19,7 +19,7 @@ import type { Volume } from '../../core/volume.ts'
 import { person, type Lay } from './crowd.ts'
 import { molten, pit, plain, ramps, shade } from './ink.ts'
 
-// 沈んだ村の部品。溺れた村人の体を貼り合わせた胴と腕、背に載った礼拝堂の屋根。
+// 沼の会衆の部品。溺れた村人の体を貼り合わせた胴と腕、背に載った礼拝堂の屋根。
 const grain = 1 / 26
 const murk: Ink = (x, y, z) => shade(ramps.hair, 0.2 + mottle(x, y, z, 5, 2) * 0.35, 3)
 const pile = (list: readonly Lay[]): Layer[] => list.flatMap(person)
@@ -314,4 +314,4 @@ const forms = {
   net: weed(0.95, 4),
   beam,
 }
-export const wreck = (name: keyof typeof forms) => once(`foe/sunken/${name}`, forms[name])
+export const wreck = (name: keyof typeof forms) => once(`foe/congregation/${name}`, forms[name])

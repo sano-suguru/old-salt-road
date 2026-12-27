@@ -9,13 +9,13 @@ import type { Game } from '../game.ts'
 import { harmHero } from '../hurt.ts'
 import { hourTicks, rate, stageOf, type Foe } from '../state.ts'
 
-// 心臓を守るもの。鼓動と同時に床を打ち、その直後だけ胸の骨が開く。
+// 墓守。鼓動と同時に床を打ち、その直後だけ胸の骨が開く。
 // 主人公の体に神の血が多いほど、同じ血のものと見て手を出しにくくなり、代わりに鼓動が深く響く。
 const wind = 24
 // 心臓に両手を当てる所。
 export const hold = 'act/heart/behind'
 export const ring = 8.5
-export function warden(g: Game, f: Foe, d: FoeDef, v: View) {
+export function sexton(g: Game, f: Foe, d: FoeDef, v: View) {
   const { state } = g,
     h = state.hero,
     stage = stageOf(h.vein)
@@ -35,7 +35,7 @@ export function warden(g: Game, f: Foe, d: FoeDef, v: View) {
   if (phase > before) {
     delete f.act
     f.stagger = 0
-    g.set('wardenPhase', phase)
+    g.set('sextonPhase', phase)
     g.sound('awaken', f, 0, { who: f.kind, far: 60 })
     g.news.push({ kind: 'shake', force: 0.8, long: 30 })
     // 傷から落ちた血が、這い回り始める。
@@ -54,7 +54,7 @@ export function warden(g: Game, f: Foe, d: FoeDef, v: View) {
     if (!f.form['felt']) {
       f.form['felt'] = 1
       g.sound('awaken', f, 0, { who: f.kind, far: 60, vary: 0.3 })
-      g.say('背後で、骨の擦れる音がした。守るものが、こちらへ歩いてくる')
+      g.say('背後で、骨の擦れる音がした。墓守が、こちらへ歩いてくる')
     }
     go(g, f, d, h, { speed: d.walk * 1.3, stop: 2.6 })
     if (v.d < 4) mood(g, f, 'chase')
@@ -71,7 +71,7 @@ export function warden(g: Game, f: Foe, d: FoeDef, v: View) {
       if (f.mind !== 'notice') {
         mood(g, f, 'notice')
         g.sound('awaken', f, 0, { who: f.kind, far: 60, vary: 0.3 })
-        if (kin) g.say('心臓を守るものは、血の匂いを嗅いで、動かない')
+        if (kin) g.say('墓守は、血の匂いを嗅いで、動かない')
       }
     }
     const angry = f.hp < d.hp || (!kin && f.mind === 'notice' && g.tick - f.since > 1.6 * rate)

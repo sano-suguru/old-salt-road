@@ -161,7 +161,7 @@ export function think(g: Game) {
       f.z += (Math.max(floor, f.home.z - 6) - f.z) * 0.08
     } else if (d.fast > 0) {
       const hit = settle(g, f, d)
-      if (hit && f.running && (d.brain === 'runner' || d.brain === 'charger' || f.kind === 'blind'))
+      if (hit && f.running && (d.brain === 'runner' || d.brain === 'charger' || f.kind === 'golm'))
         bang(g, f, d)
     }
     if (d.size === 'human' && isDead(f.kind)) tread(g, f)
@@ -204,7 +204,7 @@ function burn(g: Game, f: Foe, d: FoeDef) {
     if ((f.form['char'] = (f.form['char'] ?? 0) + 1) > 7 * rate && !f.still) f.still = 'burnt'
     return
   }
-  const wet = f.kind === 'drowned' || f.kind === 'sunken' ? 0.35 : 1
+  const wet = f.kind === 'drowned' || f.kind === 'congregation' ? 0.35 : 1
   f.hp -= (d.size === 'large' || d.size === 'boss' ? 0.55 : 0.42) * wet
   if (g.tick % 20 === 0) mark(g, 'ember', f, 0.1)
   if (f.hp <= 0) {

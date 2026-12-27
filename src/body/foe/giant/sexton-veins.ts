@@ -3,7 +3,7 @@ import type { Volume } from '../../core/volume.ts'
 import { meat, osseous } from './bone.ts'
 import { molten, shade } from './ink.ts'
 
-// 心臓を守るものの、心臓と血管と膜。
+// 墓守の、心臓と血管と膜。
 const grain = 1 / 72
 const muscle = join(
   0.03,

@@ -4,10 +4,10 @@ import type { Puppet } from '../../core/puppet.ts'
 import type { Vec } from '../../core/rig.ts'
 import { stride } from '../../motion/step.ts'
 import { mirrored, type Key } from './pose.ts'
-import { wardenBuild } from './warden.ts'
+import { sextonBuild } from './sexton.ts'
 
-// 心臓を守るものの立ち方と動作。
-const { hip } = wardenBuild(false).bones
+// 墓守の立ち方と動作。
+const { hip } = sextonBuild(false).bones
 export const cycle = 2.0
 export const stance =
   (stage: number) =>

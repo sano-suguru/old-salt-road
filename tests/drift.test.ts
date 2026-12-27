@@ -48,7 +48,7 @@ const inside = (v: { layer: number; x: number; y: number }) =>
 describe('土地の変化の置き方', () => {
   it('楔を打つ前は起きず、すべて起きた後も、置き場と出入口と敵の所へ歩いて行ける', () => {
     expect(all.filter((id) => site.on(id))).toEqual([])
-    const flags = [...all, 'heartOpen', 'belfrySits']
+    const flags = [...all, 'heartOpen', 'knellSits']
     expect(unreached(build(1), flags)).toEqual([])
     expect(unreached(build(7), flags)).toEqual([])
   })

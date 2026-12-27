@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { offers, perform } from '../src/sim/offers.ts'
 import { rate, type Foe } from '../src/sim/state.ts'
-import { ring } from '../src/sim/bosses/warden.ts'
+import { ring } from '../src/sim/bosses/sexton.ts'
 import { hurtFoe } from '../src/sim/strike.ts'
 import { core, mouths, seat, valves } from '../src/world/regions/heart/index.ts'
 import { unreached } from './world-walk.ts'
@@ -18,7 +18,7 @@ const land = () => {
   return { g, at, layer: gate.layer }
 }
 const boss = (g: ReturnType<typeof land>['g']): Foe =>
-  g.state.foes.find((f) => f.kind === 'warden')!
+  g.state.foes.find((f) => f.kind === 'sexton')!
 // 次の鼓動の直後まで進める。
 const beat = (g: ReturnType<typeof land>['g']) => {
   const { n } = g.state.beat
@@ -36,7 +36,7 @@ describe('心臓への道', () => {
   })
   it('一度下りた後は、大聖堂の裏の墓地からも下りられる', () => {
     const { g } = land(),
-      flags = ['heartOpen', 'been/heart', 'belfrySits']
+      flags = ['heartOpen', 'been/heart', 'knellSits']
     for (const f of flags) g.set(f)
     expect(g.site.passages.filter((p) => p.id.endsWith('/graves') && g.site.shown(p))).toHaveLength(
       1,
@@ -80,7 +80,7 @@ describe('心臓への道', () => {
     expect(g.state.hero.vein).toBeGreaterThan(5)
   })
 })
-describe('心臓を守るもの', () => {
+describe('墓守', () => {
   it('鼓動と同時に床を打ち、直後だけ胸が開いて深く傷つく', () => {
     const { g, at } = land()
     at(seat.x, seat.y + 6)
@@ -164,7 +164,7 @@ describe('心臓を守るもの', () => {
       g.state.hero.hp = 100
       run(g, 4 * rate, {}, () => f.form['phase'] === phase)
       expect(f.form['phase']).toBe(phase)
-      expect(g.flag('wardenPhase')).toBe(phase)
+      expect(g.flag('sextonPhase')).toBe(phase)
     }
     const reach = () => {
       at(core.x, core.y + 8)
@@ -173,7 +173,7 @@ describe('心臓を守るもの', () => {
     expect(reach()).toBe(false)
     hurtFoe(g, f, { harm: 9999, how: 'crush', weight: 0, from: 0, by: 'hero' })
     run(g, 5)
-    expect(g.flag('wardenDown')).toBe(1)
+    expect(g.flag('sextonDown')).toBe(1)
     expect(reach()).toBe(true)
     const o = offers(g).find((v) => v.act === 'choose')!
     perform(g, o.act, o.target)
@@ -210,7 +210,7 @@ describe('心臓を守るもの', () => {
     expect(o.text).toBe('両手を心臓に当てる')
     perform(g, o.act, o.target)
     run(g, 60)
-    expect(g.flag('wardenDown')).toBe(1)
+    expect(g.flag('sextonDown')).toBe(1)
     expect(boss(g).act?.name).toBe('kneel')
     // 静まった後は、近づいても襲わず、弁も閉じない。
     at(seat.x, seat.y + 3)
@@ -218,7 +218,7 @@ describe('心臓を守るもの', () => {
     expect(g.state.hero.hp).toBeGreaterThan(95)
     for (const v of valves) expect(g.flag(v.id)).toBe(0)
   })
-  it('心臓に触れると守るものが歩いてくるが、気づかれずに触れた者は間に合う', () => {
+  it('心臓に触れると墓守が歩いてくるが、気づかれずに触れた者は間に合う', () => {
     const { g, at } = land()
     at(core.x - 7.4, core.y)
     run(g, 30, { crouch: true }, () => !!boss(g))

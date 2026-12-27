@@ -84,8 +84,8 @@ describe('カメラの引きと寄せ', () => {
     expect(Math.abs(back.lean.y)).toBeLessThan(1)
   })
   it('巨大な敵へ中心をずらし、追われている間はずらさない', () => {
-    expect(giant('troll') && giant('wyvern') && giant('belfry')).toBe(true)
-    expect(giant('walker') || giant('blackKnight') || giant('basilisk')).toBe(false)
+    expect(giant('troll') && giant('wyvern') && giant('knell')).toBe(true)
+    expect(giant('walker') || giant('wolfram') || giant('basilisk')).toBe(false)
     const calm = watch({}, (g) => put(g, 'troll', 18, 0))
     expect(calm.step).toBe(steps.open - 1)
     expect(calm.lean.x).toBeGreaterThan(20)

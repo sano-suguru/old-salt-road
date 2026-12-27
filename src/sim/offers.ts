@@ -5,7 +5,7 @@ import { dry } from '../world/land.ts'
 import type { CueName } from '../sound/cue.ts'
 import { textOf, type Door, type Passage, type Pos, type Post } from '../world/site.ts'
 import { count, drop, give, has, stackOf, take } from './bag.ts'
-import { drain, drainable } from './bosses/knight.ts'
+import { drain, drainable } from './bosses/wolfram.ts'
 import { cropYield } from './data/tables.ts'
 import { foeOf } from './data/foes.ts'
 import { notes } from './data/notes.ts'
@@ -632,7 +632,7 @@ function postOffers(g: Game, p: Post, out: Offer[]) {
       break
     }
     case 'core':
-      if (g.flag('wardenDown') && !g.state.ending) add('choose', '心臓に手を伸ばす', { rank: 3 })
+      if (g.flag('sextonDown') && !g.state.ending) add('choose', '心臓に手を伸ばす', { rank: 3 })
       break
     case 'knock':
       add('knock', '戸を叩く', { rank: 0.4 })

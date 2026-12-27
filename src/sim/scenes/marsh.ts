@@ -1,6 +1,6 @@
 import { dist } from '../../core/math.ts'
 import { drain, flood } from '../../world/regions/marsh/land.ts'
-import { fallen, regather } from '../bosses/sunken.ts'
+import { fallen, regather } from '../bosses/congregation.ts'
 import { runner, scene } from '../events.ts'
 import { mood } from '../foes/dead.ts'
 import { spawn } from '../foes/spawn.ts'
@@ -63,8 +63,8 @@ runner((g) => {
   tide(g)
   named(g)
   regather(g)
-  if (g.tick % 15 === 0 && !g.flag('sunkenDown'))
-    if (g.state.foes.some((f) => f.kind === 'sunken' && f.dead !== undefined)) fallen(g)
+  if (g.tick % 15 === 0 && !g.flag('congregationDown'))
+    if (g.state.foes.some((f) => f.kind === 'congregation' && f.dead !== undefined)) fallen(g)
 })
 const send = (g: Game, kind: string, x: number, y: number, to?: { x: number; y: number }) => {
   const z = g.space.ground(0, x, y),

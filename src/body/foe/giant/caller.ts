@@ -16,7 +16,7 @@ import {
 import type { Volume } from '../../core/volume.ts'
 import { molten, pit, ramps, shade, tint, type Ramp } from './ink.ts'
 
-// 声を真似るものの部品。髪の束、吊られた口、奥に隠れた本体の喉。
+// 呼び声の部品。髪の束、吊られた口、奥に隠れた本体の喉。
 const grain = 1 / 30
 const dark: Ramp = [0x0a0910, 0x382b34, 0x927260]
 // 髪は流れに沿った太い筋だけで明暗を付ける。
@@ -296,7 +296,7 @@ const forms = {
   husk: knot(false),
   crown,
 }
-export const tress = (name: keyof typeof forms) => once(`foe/mimic/${name}`, forms[name])
-export const lips = (i: number) => once(`foe/mimic/upper${i}`, upper(kinds[i % 3]!))
+export const tress = (name: keyof typeof forms) => once(`foe/caller/${name}`, forms[name])
+export const lips = (i: number) => once(`foe/caller/upper${i}`, upper(kinds[i % 3]!))
 export const chin = (i: number, lit: boolean) =>
-  once(`foe/mimic/lower${i}${lit ? 'lit' : ''}`, lower(kinds[i % 3]!, lit))
+  once(`foe/caller/lower${i}${lit ? 'lit' : ''}`, lower(kinds[i % 3]!, lit))

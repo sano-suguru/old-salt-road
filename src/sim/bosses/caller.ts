@@ -11,13 +11,13 @@ import { spawn } from '../foes/spawn.ts'
 import type { Game } from '../game.ts'
 import { isNight, rate, type Foe, type FolkId } from '../state.ts'
 
-// 声を真似るもの。似た幹に紛れて待ち、知った人の声で呼ぶ。
+// 呼び声。似た幹に紛れて待ち、知った人の声で呼ぶ。
 // 髪が残っている間は体が高く、刃がほとんど通らない。髪を切るか焼くと下がってくる。
 const leash = 31
 // 体の低さの段。髪の残りがこの割合を切るごとに、悲鳴を上げて次の幹へ逃げる。
 const steps = [0.66, 0.33, 0.05] as const
 const proof = [0.88, 0.62, 0.35, 0] as const
-export const voiceOf = (g: Game) => g.state.foes.find((f) => f.kind === 'mimic' && !f.hidden)
+export const voiceOf = (g: Game) => g.state.foes.find((f) => f.kind === 'caller' && !f.hidden)
 // 幹の当たり判定を避けて、窪地の中央側に立つ。
 export const perchAt = (g: Game, i: number): Pos => {
   const q = perches[i % perches.length]!,
@@ -40,7 +40,7 @@ const nearest = (g: Game, p: { x: number; y: number }) => {
   return best
 }
 
-export function mimic(g: Game, f: Foe, d: FoeDef, v: View) {
+export function caller(g: Game, f: Foe, d: FoeDef, v: View) {
   f.form['hair'] ??= 1
   f.form['stage'] ??= 0
   f.form['perch'] ??= nearest(g, f)
@@ -87,7 +87,7 @@ function lurk(g: Game, f: Foe, d: FoeDef, v: View) {
   ) {
     unfold(g, f, 40)
     f.act = { name: 'recoil', t: 0, beat: [8, 16, 22], struck: [] }
-    g.sound('shriek', f, 18, { who: 'mimic', by: f.id })
+    g.sound('shriek', f, 18, { who: 'caller', by: f.id })
     return
   }
   if (v.d < 5.2 || (v.d < 10 && f.aware >= 1 && v.sees)) {
@@ -123,8 +123,8 @@ function unfold(g: Game, f: Foe, ticks: number) {
   f.target = 'hero'
   f.seen = { layer: h.layer, x: h.x, y: h.y, z: h.z, t: g.tick }
   mood(g, f, 'chase')
-  g.sound('laugh', f, 24, { who: 'mimic', by: f.id })
-  if (g.once('mimicSeen')) g.say('幹が開き、いくつもの口が下りてきた')
+  g.sound('laugh', f, 24, { who: 'caller', by: f.id })
+  if (g.once('callerSeen')) g.say('幹が開き、いくつもの口が下りてきた')
 }
 function fight(g: Game, f: Foe, d: FoeDef, v: View) {
   const t = v.target ?? f.seen,
@@ -185,7 +185,7 @@ export function voices(g: Game): FolkId[] {
   return all.filter((id) => g.state.folk[id].met)
 }
 function call(g: Game, f: Foe, far: number) {
-  const r = g.random('mimic'),
+  const r = g.random('caller'),
     night = isNight(g.state),
     hunted = f.form['stage']! > 0
   f.form['next'] = g.tick + Math.round((hunted ? 5 : night ? 13 : 22) * (1 + 0.6 * r()) * rate)
@@ -195,7 +195,7 @@ function call(g: Game, f: Foe, far: number) {
     who = known.length ? known[n % known.length]! : undefined
   g.sound('call', { ...f, z: f.z + 2.6 }, 0, {
     ...(who ? { who } : { vary: r() }),
-    stuff: 'mimic',
+    stuff: 'caller',
     far: night ? 60 : 38,
   })
   const list = who ? lines[who]! : strangers
@@ -251,7 +251,7 @@ function shrink(g: Game, f: Foe, stage: number) {
   f.stagger = 0
   f.poise = 0
   if (g.state.hero.held?.by === f.id) delete g.state.hero.held
-  g.sound('shriek', f, 44, { who: 'mimic', by: f.id })
+  g.sound('shriek', f, 44, { who: 'caller', by: f.id })
   g.news.push({ kind: 'shake', force: 0.6, long: 20 })
   if (stage === 3) {
     f.act = { name: 'recoil', t: 0, beat: [12, 24, 60], struck: [] }
@@ -285,14 +285,14 @@ function shrink(g: Game, f: Foe, stage: number) {
 // 猟師の声で、小屋の犬を呼ぶ。
 function dogs(g: Game, f: Foe) {
   if (g.flag('knotHunter')) return
-  g.sound('call', f, 0, { who: 'jost', stuff: 'mimic', far: 60 })
+  g.sound('call', f, 0, { who: 'jost', stuff: 'caller', far: 60 })
   g.say('「おいで」。猟師の声で、犬を呼んだ')
   rally(g, f, 'hound', 2)
 }
 // 木こりの声で、聞き入っていた村の者を呼ぶ。
 function villagers(g: Game, f: Foe) {
   if (g.flag('knotFeller')) return
-  g.sound('call', f, 0, { who: 'mathis', stuff: 'mimic', far: 60 })
+  g.sound('call', f, 0, { who: 'mathis', stuff: 'caller', far: 60 })
   g.say('「帰ったよ」。木こりの声に、立っていた者が振り向いた')
   rally(g, f, 'walker', 3)
 }

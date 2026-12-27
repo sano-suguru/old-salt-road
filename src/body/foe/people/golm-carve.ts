@@ -17,7 +17,7 @@ import type { Dress } from '../../core/volume.ts'
 import { bone, cloth, dull, hot, pit, rust, skin, tint, trim, warm } from '../../dead/rot.ts'
 import { hung, strip } from '../../dead/strips.ts'
 import { bodied, framed, shaft } from './body.ts'
-// 盲目の巨人。目を太い糸で縫われた坑夫で、大きな耳と両手で辺りを探る。
+// 坑夫長ゴルム。目を太い糸で縫われた坑夫で、大きな耳と両手で辺りを探る。
 // 体は身長1.8 mほどとして彫り、2.3倍で置く。頭が小さく、手が膝まで届く。
 const unit = 1 / 50
 export const scale = 2.3
@@ -127,7 +127,7 @@ const head = (): Layer[] => {
   ]
 }
 export const build = () =>
-  bodied('blind', () => {
+  bodied('golm', () => {
     const own = grime(2)
     const upper = 0.37,
       fore = 0.36,
@@ -323,14 +323,14 @@ export const build = () =>
         },
       ],
       trail: hung([
-        strip('blind/apron', 3, {
+        strip('golm/apron', 3, {
           from: [0.16, 0.01, 0.02],
           to: [0.2, 0.02, -0.56],
           wide: 0.15,
           ink: (x, y, z) => trim(0.6 + mottle(x, y, z, 8, 3) * 0.6, 2),
           pull: 50,
         }),
-        strip('blind/back', 4, {
+        strip('golm/back', 4, {
           from: [-0.14, 0.02, 0],
           to: [-0.18, 0.02, -0.44],
           wide: 0.13,
@@ -342,7 +342,7 @@ export const build = () =>
   })
 export const dress: Dress = { skin: 0x8a8882, cloth: 0x4c4638, trim: 0x47342a }
 export const rock = () =>
-  once('foe/blind/rock', () => {
+  once('foe/golm/rock', () => {
     const f = carved(
       join(
         0.03,
@@ -369,7 +369,7 @@ export const rock = () =>
     )
   })
 export const beam = () =>
-  once('foe/blind/beam', () =>
+  once('foe/golm/beam', () =>
     sculpt(
       unit,
       [-0.1, -0.72, -0.1],

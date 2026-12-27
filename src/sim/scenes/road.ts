@@ -331,7 +331,7 @@ scene({
 })
 const call = (g: Game, p: { layer: number; z: number }, b: number) =>
   g.sound('whisper', { ...p, ...side(called, abreast(g, called), b) }, 0, {
-    who: 'mimic',
+    who: 'caller',
     far: 30,
     by: '',
   })

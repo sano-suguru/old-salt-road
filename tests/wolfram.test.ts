@@ -11,7 +11,7 @@ const hale = (g: Game) => {
   delete g.state.hero.dead
 }
 const guest = (g: Game, x: number, o: Partial<Foe> = {}) =>
-  put(g, 'blackKnight', x, 0, { ...o, form: { phase: 1, drain: 0, ...o.form } })
+  put(g, 'wolfram', x, 0, { ...o, form: { phase: 1, drain: 0, ...o.form } })
 
 const count = (hp: number) => {
   const g = arena(),
@@ -32,9 +32,9 @@ const count = (hp: number) => {
   return { guard, blows, phase: f.form['phase'] }
 }
 
-describe('黒騎士', () => {
+describe('騎士団長ヴォルフラム', () => {
   it('始めは盾で受けながら回り込み、傷つくと受けずに走って打ち続ける', () => {
-    const { hp } = foeOf('blackKnight')
+    const { hp } = foeOf('wolfram')
     const first = count(hp),
       last = count(hp * 0.4)
     expect([first.phase, last.phase]).toEqual([1, 2])
@@ -100,7 +100,7 @@ describe('黒騎士', () => {
     expect(Math.hypot(f.x - x, f.y - y)).toBeLessThan(0.1)
     // 読み込んでも、膝をついたまま。
     const next = reload(g),
-      again = next.state.foes.find((v) => v.kind === 'blackKnight')!
+      again = next.state.foes.find((v) => v.kind === 'wolfram')!
     run(next, 10 * rate, { mx: -1, run: true })
     expect(Math.hypot(again.x - x, again.y - y)).toBeLessThan(0.1)
     expect(again.dead).toBeUndefined()
@@ -111,8 +111,8 @@ describe('黒騎士', () => {
     f.hp = 300
     run(g, 5)
     const next = reload(g),
-      again = next.state.foes.find((v) => v.kind === 'blackKnight')!
-    expect(next.state.foes.filter((v) => v.kind === 'blackKnight')).toHaveLength(1)
+      again = next.state.foes.find((v) => v.kind === 'wolfram')!
+    expect(next.state.foes.filter((v) => v.kind === 'wolfram')).toHaveLength(1)
     expect(again.hp).toBe(f.hp)
     run(next, 4 * rate, () => {
       hale(next)

@@ -3,7 +3,7 @@ import { dist } from '../../core/math.ts'
 import { trait } from '../../core/rng.ts'
 import { gates, hammer, hollow } from '../../world/regions/forest/land.ts'
 import { low } from '../../world/regions/forest/web.ts'
-import { hush, tend, voiceOf } from '../bosses/mimic.ts'
+import { hush, tend, voiceOf } from '../bosses/caller.ts'
 import { mark } from '../body.ts'
 import { runner, scene } from '../events.ts'
 import type { Game } from '../game.ts'
@@ -38,7 +38,7 @@ runner((g) => {
   const left = g.state.stores['store/forest/hammer']
   if (left && !left.some((i) => i.id === 'greatHammer')) {
     g.set('hammerTaken')
-    if (!g.flag('forestCalm')) g.sound('laugh', at(g, hollow), 0, { who: 'mimic', far: 40 })
+    if (!g.flag('forestCalm')) g.sound('laugh', at(g, hollow), 0, { who: 'caller', far: 40 })
   }
 })
 // 日没ごとに、二つの門の髪が伸びる。立っている者を巻き込まないよう、離れるまで待つ。
@@ -132,7 +132,7 @@ function knots(g: Game) {
     g.set('knotCount', g.flag('knotCount') + 1)
     // 声を失うたび、窪地の主が遠くで泣く。
     const f = voiceOf(g)
-    if (!h.layer && f) g.sound('sob', f, 0, { who: 'mimic', far: 90 })
+    if (!h.layer && f) g.sound('sob', f, 0, { who: 'caller', far: 90 })
   }
   if (n === 3) calm(g)
 }
@@ -146,7 +146,7 @@ function calm(g: Game) {
       ? '最後の口が閉じた。森から、呼ぶ声が消えた'
       : '借りた声が尽きた。東の窪地で、たくさんの口が静かに閉じた',
   )
-  g.sound('breath', g.state.hero, 0, { who: 'mimic', far: 60 })
+  g.sound('breath', g.state.hero, 0, { who: 'caller', far: 60 })
 }
 // 声に聞き入る者たち。近くを通っても振り向かないが、大きな音と、触れられた事には気づく。
 function listeners(g: Game) {
@@ -215,7 +215,11 @@ scene({
     {
       at: 1.8,
       run: (g, p) => {
-        g.sound('call', { ...p, x: p.x - 4, z: low + 1 }, 0, { stuff: 'mimic', vary: 0.4, far: 20 })
+        g.sound('call', { ...p, x: p.x - 4, z: low + 1 }, 0, {
+          stuff: 'caller',
+          vary: 0.4,
+          far: 20,
+        })
         g.say('戸の向こうから「開けて。息が苦しい」と呼ばれた。息をする音は、しない')
       },
     },
@@ -244,7 +248,7 @@ scene({
   x: hollow.x - 15,
   y: hollow.y + 1,
   r: 7,
-  if: (g) => !g.flag('forestCalm') && !g.flag('mimicSeen'),
+  if: (g) => !g.flag('forestCalm') && !g.flag('callerSeen'),
   beats: [
     {
       at: 0.3,

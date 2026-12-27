@@ -10,11 +10,11 @@ import { spawn } from '../foes/spawn.ts'
 import type { Game } from '../game.ts'
 import { rate, type Foe } from '../state.ts'
 
-// 黒騎士。楔を1本打つと現れ、地域から地域へ主人公を探して歩く。位置は保存する。
-export const knight = (g: Game) => g.state.foes.find((f) => f.kind === 'blackKnight' && !f.hidden)
+// 騎士団長ヴォルフラム。楔を1本打つと現れ、地域から地域へ主人公を探して歩く。位置は保存する。
+export const captain = (g: Game) => g.state.foes.find((f) => f.kind === 'wolfram' && !f.hidden)
 // 見失ってから、しばらくの間か。
 const strayed = (g: Game, f: Foe) => g.tick - (f.form['quit'] ?? -Infinity) < 90 * rate
-export function blackKnight(g: Game, f: Foe, d: FoeDef, v: View) {
+export function wolfram(g: Game, f: Foe, d: FoeDef, v: View) {
   const h = g.state.hero
   if (f.form['drain']! >= 1) {
     f.act ??= { name: 'kneel', t: 0, beat: [20, 9999, 1], struck: [] }
@@ -83,7 +83,7 @@ export function blackKnight(g: Game, f: Foe, d: FoeDef, v: View) {
       mood(g, f, 'notice')
       f.act = { name: 'point', t: 0, beat: [16, 30, 14], struck: [] }
       g.sound('growl', f, 0, { who: f.kind, far: 50 })
-      g.hint('knight')
+      g.hint('wolfram')
       return
     }
     mood(g, f, 'chase')
@@ -103,7 +103,7 @@ export function blackKnight(g: Game, f: Foe, d: FoeDef, v: View) {
   }
   // 主人公のいた辺りを歩いて探す。
   if (!f.goal || dist(f, f.goal) < 1.5 || g.tick > f.plan) {
-    const r = g.random('knight'),
+    const r = g.random('wolfram'),
       lost = strayed(g, f),
       a = lost ? toward(h, f) + (r() - 0.5) * 1.6 : r() * 6.28,
       s = lost ? 26 + r() * 14 : 6 + r() * 16,
@@ -118,7 +118,7 @@ export function blackKnight(g: Game, f: Foe, d: FoeDef, v: View) {
 deeds['point'] = (g, f) => g.sound('mutter', f, 0, { who: f.kind, far: 40 })
 // 遠くにいる間は、道に沿って主人公のいる地域へ向かう。1時間に約400 m 進む。
 export function stalk(g: Game, hours: number) {
-  const f = knight(g),
+  const f = captain(g),
     { hero } = g.state
   if (!f || f.dead !== undefined || (f.form['drain'] ?? 0) >= 1) return
   if (f.layer === hero.layer && dist(f, hero) < 62) return
@@ -174,8 +174,8 @@ function way(a: Spot, b: Spot) {
   return [...(seen.get(to) ?? []), b]
 }
 export function call(g: Game) {
-  if (g.flag('knight') || knight(g)) return
-  g.set('knight', 1)
+  if (g.flag('wolfram') || captain(g)) return
+  g.set('wolfram', 1)
   const { hero } = g.state
   // いちばん遠い施設から歩き始める。
   const p = Object.values(places).reduce((m, q) =>
@@ -183,14 +183,14 @@ export function call(g: Game) {
   )
   spawn(
     g,
-    'blackKnight',
+    'wolfram',
     { layer: 0, x: p.x, y: p.y, z: g.space.ground(0, p.x, p.y) },
     { form: { phase: 1, drain: 0 } },
   )
 }
 // 背後か、膝をついた時に鎧の隙間から血を抜ける。
 export const drainable = (g: Game, f: Foe) =>
-  f.kind === 'blackKnight' &&
+  f.kind === 'wolfram' &&
   f.dead === undefined &&
   (f.form['drain'] ?? 0) < 1 &&
   (f.stagger > 0 ||

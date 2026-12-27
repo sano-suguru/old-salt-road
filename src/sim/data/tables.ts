@@ -351,7 +351,7 @@ export const tables: Record<string, Loot> = {
       ['stone', 3, 2, 4],
     ],
   },
-  bannerman: {
+  oswald: {
     rolls: [2, 3],
     none: 0,
     list: [
@@ -362,7 +362,7 @@ export const tables: Record<string, Loot> = {
       ['mail', 0.8, 1, 1],
     ],
   },
-  blind: {
+  golm: {
     rolls: [3, 3],
     none: 0,
     list: [
@@ -372,7 +372,7 @@ export const tables: Record<string, Loot> = {
       ['whiteStone', 2, 1, 2],
     ],
   },
-  mimic: {
+  caller: {
     rolls: [1, 2],
     none: 0,
     list: [
@@ -382,7 +382,7 @@ export const tables: Record<string, Loot> = {
       ['feather', 1, 2, 4],
     ],
   },
-  blackKnight: {
+  wolfram: {
     rolls: [2, 2],
     none: 0,
     list: [

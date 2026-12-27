@@ -14,7 +14,7 @@ import {
 import { homes, type Parts, type Rig } from './rig.ts'
 import { hull, legParts, part } from './shape.ts'
 
-// 石像の怪物。form.stone=1 では、個体ごとに違う姿勢の彫像として少しも動かない。
+// 石像鬼。form.stone=1 では、個体ごとに違う姿勢の彫像として少しも動かない。
 // 起きている間だけ、割れ目の奥で神の血が光る。倒すと砕けて瓦礫になる。
 export const unit = 1 / 40
 export const rig: Rig = {
