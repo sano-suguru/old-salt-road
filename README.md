@@ -1,6 +1,6 @@
 # HERZGRAB
 
-PCブラウザで遊ぶ、1人用のサバイバルホラーです。中世ヨーロッパ風の島で、昼に物資を集めて夜に備え、鼓動とともに起き上がる死者をしのぎながら、4本の楔を打ち直します。公開前で、人による試遊と実機での性能測定が残っています。
+PCブラウザで遊ぶ、1人用のサバイバルホラーです。中世ヨーロッパ風の島で、昼に物資を集めて夜に備え、鼓動とともに起き上がる死者をしのぎながら、4本の楔を打ち直します。公開前です。残っている確認は [Issue](https://github.com/sano-suguru/old-salt-road/issues) にあります。
 
 ![夜の村で死者と向き合う聖堂騎士](docs/screenshots/village-fight.png)
 
@@ -15,31 +15,6 @@ pnpm dev
 
 `pnpm dev` は、最初に建物、小物、草木の形を計算して `public/packs/` に書き出します。初回は4コアのPCで8分ほどかかり、次からは変えた部品だけを計算します。終わると表示されるURLをブラウザで開きます。
 
-## 遊び方
-
-「世界を選ぶ」から新しい世界を作り、クラスを選ぶと、夕方の渡し場から始まります。東へ歩いて五つ岩の村に入り、井戸で水をくみ、灯りと食べ物を探し、休む家の戸を塞いで朝を待ちます。朝になったら薬師のリーゼに話を聞くと、次の目的が分かります。
-
-| 操作                       | 初めのキー                       |
-| -------------------------- | -------------------------------- |
-| 歩く、走る、しゃがむ       | WASD、左Shift、C                 |
-| 避ける、押し返す           | Space、F                         |
-| 攻撃、重い一撃             | 左クリック、左クリックを長押し   |
-| 弓と石弓                   | 左ボタンを押して構え、離して放つ |
-| 身を守る                   | 右ボタンを押し続ける             |
-| 調べる・使う、行動を選ぶ   | E、マウスホイール                |
-| 持ち替える、ショートカット | Q、1〜4                          |
-| 灯りをつける、地面に置く   | L、G                             |
-| 鉤を投げる、死者の真似     | H、X                             |
-| 持ち物、作る、建てる、地図 | Tab、T、B、M                     |
-| 画面を回す、拡大、縮小     | Z・R、=、-                       |
-| 画面を閉じる、止める       | Esc                              |
-
-キーは設定で変えられます。持ち物、地図、会話、設定の画面を開いている間は、時間が止まります。
-
-## 保存
-
-世界は3つまで、ブラウザの中に自動で保存されます。火の入った炉がある部屋では「ここまでを記録する」を選べます。記録した時へは、タイトルの「世界を選ぶ」から戻れます。ブラウザや端末を替える時は、同じ画面でファイルへ書き出し、移した先で読み込みます。
-
 ## ビルドとテスト
 
 ```sh
@@ -48,17 +23,8 @@ pnpm build
 pnpm test:e2e
 ```
 
-- `pnpm check` は、型、lint、書式、Vitest を確かめます。
-- `pnpm build` は、配布用のファイルを `dist/` に出力します。`pnpm exec vite preview` で手元で開けます。
-- `pnpm test:e2e` は Chromium を使います。初回は `pnpm exec playwright install chromium` を実行します。ほかの Chromium を使う時は `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` に場所を設定します。
+配布用のファイルは `dist/` にできます。`pnpm exec vite preview` で手元で開けます。`pnpm test:e2e` は Chromium を使います。初回は `pnpm exec playwright install chromium` を実行するか、`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` に手元の Chromium の場所を設定します。
 
-好きな場面を撮るには `pnpm studio` で撮影室を開きます。`pnpm shot --scene 黒騎士` で直接PNGにもできます。[撮影設定と一括撮影の手順](docs/photos.md)を参照してください。
+画面を撮るには、ブラウザで場面を選ぶ `pnpm studio` か、`pnpm shot` を使います。紹介動画は `pnpm trailer` で作ります。`pnpm shot --help` と `pnpm trailer --help` で使い方を表示します。
 
-紹介動画を作る時は、[撮影手順](docs/director.md)に従って `pnpm trailer` を実行します。
-
-## 文書
-
-- [製品仕様](docs/spec.md): 設計の意図と判断の基準
-- [見本](docs/reference/): 見た目と動きの基準
-- [公開の条件](docs/acceptance.md): 確認の手順
-- [音の素材](docs/audio-sources.md)、[フォントの記録](docs/fonts.md): 入手元と利用条件
+設計で守ることは [docs/design.md](docs/design.md) にあります。

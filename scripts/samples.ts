@@ -1,5 +1,7 @@
 // 録音の断片を切り出し、src/sound/samples/ の配布ファイルと位置の表を作り直す。
 // 使い方: node scripts/samples.ts <原音の保存先>。ffmpeg、curl、unzip が必要。
+// 素材を足す時は、作者と利用条件を配布ページで確かめ、確かめた日とともに sources.json に記録する。
+// 使うのは CC0 だけとする。第三者が市販の音に CC0 の表示を付けた疑いのあるページは使わない。
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'

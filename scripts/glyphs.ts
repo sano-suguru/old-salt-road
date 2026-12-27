@@ -1,4 +1,5 @@
 // 画面に出し得る文字だけを同梱フォントへ切り出す。文章を変えたら `pnpm fonts` で作り直す。
+// 本文は16画素の格子に合わせた書体なので、16の倍数の大きさで表示する。
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'

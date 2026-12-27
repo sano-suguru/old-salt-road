@@ -29,7 +29,16 @@ const { values, positionals } = parseArgs({
 })
 if (values.help || positionals.length > 1) {
   console.log(
-    'pnpm shot [photos.json] [--list] [--scene 名前 … | --group bosses|regions] [--hour 時刻] [--weather 天気] [--bright 明るさ] [--dir 向き] [--zoom 段階] [--frame コマ] [--count 枚数] [--step 間隔] [--out-dir DIR] [--software] [--force]',
+    `pnpm shot [photos.json] [--list] [--scene 名前 … | --group bosses|regions] [--hour 時刻] [--weather 天気] [--bright 明るさ] [--dir 向き] [--zoom 段階] [--frame コマ] [--count 枚数] [--step 間隔] [--out-dir DIR] [--software] [--force]
+場面の一覧は --list で見られます。--software は GPU がない時に付けます。
+保存先は coverage/shots/<id>-<コマ番号>.png です。同じ名前の画像は上書きします。
+
+自分の場面を撮る時は tools/director/photos.json の1件を写して直します。
+  x, y       主人公の位置（東、南。単位は m）。地域の中心は src/world/chart.ts の places にあります
+  foes       [種類, 東, 南] で敵を足します。すでにいる敵を撮る時は subject だけを書きます
+  pre        撮る前に進めるコマ数。標準は60、1秒は30コマです
+  subject    画面に収める敵。主人公から離れすぎているとエラーになります
+  camera     [東へのずれ, 南へのずれ, 高さ, 1 m の画素数（14〜57）]。省くとゲームのカメラを使います`,
   )
   process.exit(values.help ? 0 : 1)
 }
