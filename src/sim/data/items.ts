@@ -689,7 +689,7 @@ const defs = {
     kind: 'tool',
     weight: 0.1,
     part: 'needle',
-    text: '骨の針。服も傷口も縫える。',
+    text: '骨の針。布や革があれば、胴着や靴を縫える。',
     worth: 6,
   },
   whetstone: {
