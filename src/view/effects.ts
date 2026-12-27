@@ -33,6 +33,8 @@ type Grain = {
   // 絵を進める速さ。0なら寿命に合わせる。
   pace: number
   sway: number
+  // カメラの側へ寄せる距離。組み合った体に隠れてはいけない粒に使う。
+  near: number
   // 見えない側でも、足に伝わる揺れとして分かる物。
   felt?: boolean
 }
@@ -76,6 +78,7 @@ export class Effects {
       glow: 0,
       pace: 0,
       sway: 0,
+      near: 0.12,
       ...o,
     })
   }
@@ -128,7 +131,7 @@ export class Effects {
   // 刃が鉄に弾かれた光と火花。体の中に隠れないよう、当たった面から way の側へ散らす。
   private clash(p: { layer: number; x: number; y: number; z: number }, way: number, n: number) {
     const at = { ...p, x: p.x + Math.cos(way) * 0.42, y: p.y + Math.sin(way) * 0.42 }
-    this.add('glint', at, { life: 0.13, tint: [1.6, 1.35, 1], glow: 1 })
+    this.add('glint', at, { life: 0.13, tint: [1.6, 1.35, 1], glow: 1, near: 1 })
     for (let i = 0; i < n; i++) {
       const a = way + this.spread(1.5),
         v = 1.2 + this.r() * 2.6
@@ -141,6 +144,27 @@ export class Effects {
         floor: p.z - 1.2,
         tint: [1.55, 0.88, 0.36],
         glow: 1,
+        near: 1,
+      })
+    }
+  }
+  // 盾の面から割れて飛ぶ木片。
+  private chips(p: { layer: number; x: number; y: number; z: number }, way: number) {
+    const at = { ...p, x: p.x + Math.cos(way) * 0.6, y: p.y + Math.sin(way) * 0.6 }
+    this.dust(at, 3, 0.15, [0.72, 0.6, 0.44])
+    for (let i = 0; i < 11; i++) {
+      const a = way + this.spread(1.9),
+        v = 0.8 + this.r() * 2.4
+      this.add(i % 3 ? 'dot' : 'speck', at, {
+        vx: Math.cos(a) * v,
+        vy: Math.sin(a) * v,
+        vz: 1 + this.r() * 2.2,
+        fall: 9.8,
+        life: 0.5 + this.r() * 0.5,
+        floor: p.z - 1.1,
+        // 粒は空の光だけを受けて青く寄るので、木の色へ戻す。
+        tint: i % 2 ? [1.7, 1.02, 0.44] : [1.2, 0.66, 0.28],
+        near: 1,
       })
     }
   }
@@ -255,7 +279,7 @@ export class Effects {
           // 敵が受けた時は、続く hit の合図で散らす。
           if (Math.hypot(c.x - hero.x, c.y - hero.y) > 0.1) break
           if (c.stuff === 'metal') this.clash({ ...p, z: p.z + 1.1 }, hero.facing, 12)
-          else this.dust({ ...p, z: p.z + 1.1 }, 4, 0.2, [0.55, 0.42, 0.28])
+          else this.chips({ ...p, z: p.z + 1.15 }, hero.facing)
           break
         case 'step':
         case 'land': {
@@ -557,6 +581,7 @@ export class Effects {
         tint: p.glow === 1 ? [p.tint[0], p.tint[1] * mix(1, 0.6, u), p.tint[2] * (1 - u)] : p.tint,
         alpha: p.alpha * fade,
         glow: p.glow,
+        near: p.near,
       }
       air.put(
         p.what,

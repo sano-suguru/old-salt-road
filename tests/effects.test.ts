@@ -25,6 +25,15 @@ describe('当たりの見え方', () => {
     expect(metal).toBeGreaterThan(0)
     expect(n).toBeGreaterThan(10)
   })
+  it('盾で受けた一撃は、木片で分かる', () => {
+    const g = arena({ time: 12 }),
+      effects = new Effects(),
+      air = new Air()
+    g.sound('block', g.state.hero, 0, { by: 'hero', stuff: 'wood' })
+    effects.react(g, g.cues)
+    effects.draw(air, () => true)
+    expect(air.count).toBeGreaterThan(8)
+  })
   it('通った一撃では、鉄の火花を出さない', () => {
     expect(grains('walker', false).metal).toBe(0)
   })
