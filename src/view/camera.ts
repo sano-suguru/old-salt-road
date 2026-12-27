@@ -1,13 +1,12 @@
-import { chase, clamp } from '../core/math.ts'
+import { chase, clamp, turns } from '../core/math.ts'
 import type { Camera } from '../render/screen.ts'
 
-// 主人公を追う中心。向いた方へ少しずらし、部屋の出入りと拡大で大きさを切り替える。
-export const turns = Math.PI / 6
 // 1 mの画素数。絵の段を保つため、この段の間だけを移り、間の大きさでは描かない。
 export const ladder = [14, 18, 24, 32, 43, 57] as const
 export const steps = { open: 2, indoors: 3 } as const
 // 廊下の幅を測る向き。
 export const dir8 = Array.from({ length: 8 }, (_, i) => (i * Math.PI) / 8)
+// 主人公を追う中心。向いた方へ少しずらし、部屋の出入りと拡大で大きさを切り替える。
 export class Eye {
   dir = 0
   zoom = 1

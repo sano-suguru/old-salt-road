@@ -308,7 +308,7 @@ function forecourt(s: Site) {
     ['tomb2', 976, 350.4, 0.2],
     ['gravestoneA', 980.4, 352.8, 0.1],
     ['gravestoneB', 980.8, 355.6, -0.2],
-    ['oak', 972.6, 351.6, 0.3],
+    ['oak', 973, 348.4, 0.3],
     ['maple', 983.8, 354.6, 1.1],
     ['candles', 989.6, 353, 0, { lit: true }],
     ['candles', 994.8, 353.4, 0.3, { lit: true }],

@@ -1,5 +1,7 @@
 export type Spot = { x: number; y: number }
 export const TAU = Math.PI * 2
+// 初めの画面の向き。
+export const turns = Math.PI / 6
 export const clamp = (v: number, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v)
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t
 export const ease = (t: number) => t * t * (3 - 2 * t)

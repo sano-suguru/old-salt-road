@@ -23,11 +23,12 @@ const amber =
   (seed: number, full: number): Ink =>
   (x, y, z) => {
     const v = mottle(x, y, z, 22, seed)
-    // 赤い肉の床でも見分けられるよう、背の黒い筋と、光が抜ける淡い脇の差を大きくする。
-    if (Math.abs(y) < 0.012 && z > 0) return tint(0x1c0f0c, 1, 7)
+    // 落ち葉や赤い肉の床と見分けられるよう、濡れた黒い背の下に、血の琥珀色を透かす。
+    const back = z - Math.abs(y) * 0.55
+    if (back > 0.012) return tint(back > 0.026 ? 0x1c0f0c : 0x3d160f, 0.9 + v * 0.3, 7)
     if (v > 0.8 - full) return v > 0.9 - full * 0.6 ? hot : warm
-    if (v > 0.54 - full * 0.5) return clear
-    return tint(z < 0.004 ? 0xf2d79a : 0xd8a24c, 0.85 + v * 0.4, 7)
+    if (v > 0.5 - full * 0.5) return clear
+    return tint(z < -0.012 ? 0xf2d79a : 0xb0602c, 0.85 + v * 0.4, 7)
   }
 const box = [
   [-0.05, -0.07, -0.05],
@@ -87,7 +88,7 @@ function crawl(
 // 吸盤の間が gap になるように、背を持ち上げる角度。
 const arch = (gap: number) => Math.acos(clamp((gap / link - 1) / 2, 0, 1))
 export function leech(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
-  const size = (s.size ?? 1) * 1.05
+  const size = (s.size ?? 1) * 1.35
   advance(m, s, seconds, () => step * size * 1.6, { turning: 5 })
   const count = Math.round(clamp(s.form?.['count'] ?? 8, 1, 12)),
     held = clamp(s.form?.['held'] ?? 0)

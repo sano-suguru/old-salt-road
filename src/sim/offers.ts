@@ -65,6 +65,8 @@ export type Deed = {
   loud?: number
   say?: string
   again?: boolean
+  // 済ませた事を元へ戻す行動。続けて押した時に選ばれないよう、後に回す。
+  undo?: boolean
   // 済んだ後に調べると出る言葉。
   done?: string
   // 神の血に触れて、体の変化が進む分。
@@ -322,7 +324,8 @@ function doorOffers(g: Game, d: Door, out: Offer[]) {
         target: d.id,
         text: `${name}を${s.open ? '閉める' : '開ける'}`,
         p,
-        rank: 1,
+        // 窓は、近くの戸と取り違えて開けないよう、後に回す。
+        rank: d.kind === 'window' ? 0.2 : 1,
       })
     if (!s.open) out.push({ act: 'peek', target: d.id, text: `${name}から覗く`, p, rank: -0.4 })
   }
@@ -606,7 +609,7 @@ function postOffers(g: Game, p: Post, out: Offer[]) {
       const why = blocked(g, d)
       if (d.cls && h.cls !== d.cls) break
       add('deed', d.verb, {
-        rank: d.sets || d.level ? 4 : 1.2,
+        rank: d.undo ? -1 : d.sets || d.level ? 4 : 1.2,
         time: d.time ?? 0,
         ...(why ? { why } : {}),
       })
