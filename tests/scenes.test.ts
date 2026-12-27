@@ -38,6 +38,8 @@ describe('一度だけの出来事', () => {
       ['chase', 'village-city', 0.5],
       ['howls', 'mine-forest', 0.34],
       ['pilgrims', 'mine-flower', 0.36],
+      ['dug', 'marsh-mine', 0.52],
+      ['rider', 'field-flower', 0.51],
     ] as const
     const stuck: string[] = []
     for (const [id, road, u] of spots)

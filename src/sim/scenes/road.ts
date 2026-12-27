@@ -231,3 +231,107 @@ scene({
     },
   ],
 })
+// 沼から鉱山への道。足の下を掘る音が付いてきて、止まった所から坑夫が這い出る。
+const dug = along('marsh-mine', 0.52)
+const below = (g: Game) => g.sound('pick', g.state.hero, 0, { far: 14, stuff: 'stone', by: '' })
+scene({
+  id: 'road/dug',
+  layer: 0,
+  ...dug,
+  r: 13,
+  beats: [
+    { at: 0, run: below },
+    { at: 1, run: below },
+    { at: 2, run: below },
+    {
+      at: 2.6,
+      run: (g) => g.say('足の下で、鶴嘴の音がする。歩けば付いてきて、止まれば止まる'),
+    },
+    { at: 3.6, run: below },
+    { at: 4.4, run: below },
+    { at: 5, run: below },
+    {
+      at: 7,
+      run(g) {
+        const a = abreast(g, dug),
+          to = ahead(g, dug)
+        for (const [far, b] of [
+          [4.6, -1.4],
+          [5.4, 1.6],
+          [-4.4, 0.4],
+        ] as const) {
+          const f = place(g, 'walker', dug, a + to * far, b, dug.turn, { rise: 0 })
+          f.aware = 0.6
+          f.seen = { ...g.state.hero, t: g.tick }
+          g.sound('dig', f, 0, { far: 24, by: f.id })
+        }
+      },
+    },
+  ],
+})
+// 古戦場から花の丘への長い道。鞍だけの馬が走り抜け、首のない乗り手が後を追って歩く。
+const rider = along('field-flower', 0.51)
+const over = rider.turn + Math.PI / 2
+scene({
+  id: 'road/rider',
+  layer: 0,
+  ...rider,
+  r: 12,
+  beats: [
+    {
+      at: 0,
+      run: (g, p) =>
+        g.sound('whinny', { ...p, ...side(rider, 0, -36) }, 0, { who: 'charger', far: 80 }),
+    },
+    {
+      at: 1.6,
+      run(g) {
+        const a = abreast(g, rider) + ahead(g, rider) * 5.5
+        place(g, 'charger', rider, a, -22, over, { form: { way: over, charge: 170 } })
+      },
+    },
+    {
+      at: 5,
+      run(g) {
+        const a = abreast(g, rider) + ahead(g, rider) * 6
+        place(g, 'headless', rider, a, -17, over, {
+          routine: 'queue',
+          rounds: [side(rider, a, 34)],
+          band: 'rider',
+        })
+      },
+    },
+  ],
+})
+scene({
+  id: 'road/riderSeen',
+  layer: 0,
+  ...rider,
+  r: 40,
+  if: sighted('rider'),
+  beats: [{ at: 0, run: (g) => g.say('首のない乗り手が、走り去った馬を、歩いて追っていく') }],
+})
+// 城塞から森への道。何も現れない。同じ声が、道の両側から呼ぶ。
+const called = along('fortress-forest', 0.7)
+scene({
+  id: 'road/called',
+  layer: 0,
+  ...called,
+  r: 11,
+  beats: [
+    { at: 0, run: (g, p) => call(g, p, -11) },
+    { at: 0.8, run: (g) => g.say('木立の奥から「こっちだ」と呼ばれた。生きている人の声だ') },
+    { at: 6, run: (g, p) => call(g, p, 11) },
+    {
+      at: 6.8,
+      run: (g) => g.say('道の反対側からも「こっちだ」と呼ぶ。声も、息を継ぐ所も、同じだ'),
+    },
+    { at: 11, run: (g, p) => g.sound('hush', { ...p, ...called }, 0, { far: 40, by: '' }) },
+  ],
+})
+const call = (g: Game, p: { layer: number; z: number }, b: number) =>
+  g.sound('whisper', { ...p, ...side(called, abreast(g, called), b) }, 0, {
+    who: 'mimic',
+    far: 30,
+    by: '',
+  })

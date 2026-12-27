@@ -205,6 +205,19 @@ describe('敵の知覚', () => {
     hero.left = { id: 'torch', n: 1, wear: 1, loaded: true }
     expect(guise(g)).toContain('灯り')
   })
+  it('真似を見破られた時は、匂いか近さかが分かる', () => {
+    const g = arena({ time: 45 }),
+      { hero } = g.state
+    hero.mimic = true
+    const f = put(g, 'walker', 2, 0)
+    f.mind = 'chase'
+    expect(guise(g)).toBe('近づきすぎて、見破られた')
+    wound(g, 'cut', 'arm', 1)
+    expect(guise(g)).toBe('傷の血が匂って、見破られた')
+    for (const w of hero.wounds) w.dressed = true
+    hero.vein = 90
+    expect(guise(g)).toBe('体を巡る神の血が匂って、見破られた')
+  })
   it('壁の陰に隠れると、敵は最後に見た所まで来て調べ、見つからなければ諦める', () => {
     const g = arena({ time: night, lay: (s) => s.wall(wall(0, 3, 5, 0.1)) }),
       { hero } = g.state,

@@ -59,7 +59,7 @@ export const frames = {
   dot: row(48, 112, 1, 1, 0, 0, 1),
   speck: row(50, 112, 2, 2, -1, -1, 1),
   drop: row(56, 112, 2, 3, -1, -2, 2),
-  spark: row(64, 112, 4, 1, -2, 0, 2),
+  glint: row(64, 112, 7, 7, -3, -3, 2),
   feather: row(80, 112, 4, 4, -2, -2, 4),
   fly: row(100, 112, 3, 2, -1, -1, 2),
 } satisfies Record<string, Frame[]>
@@ -164,14 +164,18 @@ export function sprites() {
     [58, 113],
     [59, 113],
     [58, 114],
-    [64, 112],
-    [65, 112],
-    [66, 112],
-    [67, 112],
-    [69, 112],
-    [70, 112],
   ] as const)
     set(x, y, 0xffffff)
+  // 刃が鉄に当たった瞬間の、四方へ伸びる光。
+  const glints = [
+    ['...x...', '...x...', '..xxx..', 'xxxxxxx', '..xxx..', '...x...', '...x...'],
+    ['.......', '...x...', '...x...', '.xxxxx.', '...x...', '...x...', '.......'],
+  ]
+  glints.forEach((lines, p) =>
+    lines.forEach((l, j) => {
+      for (let i = 0; i < l.length; i++) if (l[i] === 'x') set(64 + p * 7 + i, 112 + j, 0xffffff)
+    }),
+  )
   const feathers = [
     ['x...', '.x..', '.xx.', '..x.'],
     ['....', 'xxx.', '..xx'],
