@@ -524,7 +524,7 @@ export const creatures: Record<string, Creature> = {
     ],
   },
   knell: {
-    calm: [use('groaning', 0.75, { rate: 0.85 }), use('sunkIron', 0.35, { at: 0.5, rate: 0.8 })],
+    calm: [use('groaning', 0.75, { rate: 0.85 }), use('bone', 0.4, { at: 0.5, rate: 0.4 })],
     fierce: [
       use('bigCreak', 0.8, { rate: 0.6 }),
       use('toll', 0.65, { at: 0.1, rate: 0.62 }),
@@ -538,9 +538,10 @@ export const creatures: Record<string, Creature> = {
         use('wedge', 0.25, { rate: 1.6 }),
       ],
     },
-    // 踏み下ろす前に梁が鳴り、少し遅れて石畳が割れる。
+    // 踏み下ろす前に骨が鳴り、少し遅れて石畳が割れる。
     step: () => [
-      use('bigCreak', 0.45, { rate: 0.7, length: 0.9 }),
+      use('bone', 0.6, { rate: 0.35 }),
+      use('bigCreak', 0.3, { rate: 0.7, length: 0.9 }),
       use('collapse', 0.75, { at: 0.42, rate: 0.62, low: 1400, length: 1.8 }),
       use('earth', 0.8, { at: 0.42, length: 1.6 }),
       use('rock', 0.8, { at: 0.44, rate: 0.62 }),

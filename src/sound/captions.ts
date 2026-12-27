@@ -228,8 +228,8 @@ const voiced: Record<string, Said> = {
   knell: {
     step: '石畳を砕く歩み',
     toll: '歩く鐘の音',
-    moan: '梁が大きく軋む音',
-    roar: '鐘と梁のけたたましい音',
+    moan: '大きな骨の軋む音',
+    roar: '鐘と骨のけたたましい音',
   },
   caller: {
     call: '息継ぎのない呼び声',
