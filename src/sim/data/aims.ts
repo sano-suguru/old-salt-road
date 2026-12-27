@@ -4,7 +4,7 @@ import { stakeOrder } from '../story.ts'
 // 地図の下に出す、まだ打っていない楔の手掛かり。上から見て、初めに当てはまった文を出す。
 // 主人公が聞いたか、見たか、済ませた事だけを書く。
 type Aim = { if?: string; text: string }
-const aims: Record<(typeof stakeOrder)[number], { name: string; steps: readonly Aim[] }> = {
+export const aims: Record<(typeof stakeOrder)[number], { name: string; steps: readonly Aim[] }> = {
   field: {
     name: '赤旗の古戦場',
     steps: [
