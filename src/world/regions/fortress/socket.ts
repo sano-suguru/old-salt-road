@@ -1,6 +1,6 @@
 import { mallet, spike as stand, things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
-import { quarter, seat, socket, spike, strike } from './land.ts'
+import { quarter, seat, socket, spike } from './land.ts'
 
 // 眼窩の広間。南の口は低い歯の列だけで塞がれ、眼の光が城内へ出ていく。人が入る戸は西にある。
 const step = Math.PI / 6
@@ -91,10 +91,11 @@ export function hall(s: Site) {
     fixed: ['tonic', 'bandage*2', 'rope'],
     reach: 1.8,
   })
-  mallet(s, 'fortress', strike.x - 0.9, strike.y + 0.8)
-  s.post('stake', 'stake', '楔', s.at(strike.x, strike.y), {
+  // 大槌は岩の手前に置き、楔のどの側からも取れるようにする。眼の届かない裏側を選ぶかは、遊ぶ人に任せる。
+  mallet(s, 'fortress', spike.x - 1.8, spike.y + 2.3)
+  s.post('stake', 'stake', '楔', s.at(spike.x, spike.y), {
     data: { id: 'fortress' },
-    reach: 2.4,
+    reach: 3.6,
   })
   s.zone('hall', socket.x, socket.y, 11, { name: '丸い広間', wide: true })
   return door

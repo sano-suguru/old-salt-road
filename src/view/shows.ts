@@ -38,6 +38,8 @@ export function shows(
   }
   const top = f.dead === undefined ? d.tall * 0.85 : 0.3
   if (away > d.r + 1.1 && sight.screened(g.space, { ...p, z: up + top })) return false
+  // 襲いかかる動きは、背後からでも見せる。何に打たれたか分からないまま倒れないようにする。
+  if (f.act && f.mind === 'chase' && away < d.r + 3) return true
   if (f.dead !== undefined || dives || away < d.r + 1.1 || d.size === 'boss') return true
   const off = Math.abs(wrap(Math.atan2(p.y - eye.y, p.x - eye.x) - eye.facing))
   return off < wide / 2 + Math.atan2(d.r, away)

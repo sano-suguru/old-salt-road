@@ -48,6 +48,14 @@ const bare = { x: 1204, y: 182 }
 const yawTo = (f: Foe, p: { x: number; y: number }) => Math.atan2(p.y - f.y, p.x - f.x) - f.facing
 const until = (g: Game, seconds: number, done: () => boolean) =>
   run(g, seconds * rate, () => (heal(g), {}), done)
+// 管の道の裂け目を出て、楔に手の届く所。眼からは横になる。
+const nook = (g: Game) => {
+  const p = g.site.posts.find((o) => o.id.endsWith('fortress/stake'))!,
+    out = g.site.passages.find((o) => o.id.endsWith('fortress/nerve'))!,
+    end = out.a.layer ? out.b : out.a,
+    far = Math.hypot(end.x - p.x, end.y - p.y)
+  return { x: p.x + ((end.x - p.x) / far) * 2.4, y: p.y + ((end.y - p.y) / far) * 2.4 }
+}
 function drive(g: Game, n = strokes + 2) {
   for (let i = 0; i < n && !g.flag('stake/fortress'); i++) {
     heal(g)
@@ -121,9 +129,9 @@ test('衝立の裏、城壁の上、楔の前には光が届かない', () => {
   for (const it of g.site.items)
     if (it.part === 'mantlet' && it.y < 205 && it.y > 165 && Math.abs(it.x - 1190) < 34)
       expect(behind(it.x, it.y), `${it.x}`).toBe(false)
-  const post = g.site.posts.find((p) => p.id.endsWith('fortress/stake'))!
+  const spot = nook(g)
   for (let a = 0; a < 6.3; a += 0.4)
-    expect(lit(post.x + Math.cos(a) * 1.4, post.y + Math.sin(a) * 1.4)).toBe(false)
+    expect(lit(spot.x + Math.cos(a), spot.y + Math.sin(a))).toBe(false)
 }, 60000)
 
 test('鏡は光を返して眼を閉じ、三枚目で眼が開かなくなる', () => {
@@ -166,8 +174,8 @@ test('地下から入れば、眼を閉じずに楔を打て、打ち終える�
   use(g, 'pass', way.id)
   run(g, 2 * rate)
   expect(g.state.hero.layer).toBe(0)
-  const post = g.site.posts.find((p) => p.id.endsWith('fortress/stake'))!
-  move(g, post.x, post.y)
+  const spot = nook(g)
+  move(g, spot.x, spot.y)
   drive(g)
   expect(g.flag('stake/fortress')).toBe(1)
   const f = eyeOf(g)
@@ -286,4 +294,23 @@ test('城に出る敵は、仕様にある全種類が複数いる', () => {
     ['walker', 12],
   ] as const)
     expect(n(kind), kind).toBeGreaterThanOrEqual(least)
+})
+
+test('楔は、どの側に立っても打てる', () => {
+  const g = castle(1169, 172),
+    post = g.site.posts.find((p) => p.id.endsWith('fortress/stake'))!
+  let stood = 0
+  for (let a = 0; a < 6.28; a += Math.PI / 4) {
+    const x = post.x + Math.cos(a) * 2.7,
+      y = post.y + Math.sin(a) * 2.7,
+      z = g.space.stand(0, x, y, post.z + 1)
+    if (!g.space.free(0, x, y, z, 0.28)) continue
+    stood++
+    move(g, x, y)
+    expect(
+      offers(g).some((o) => o.act === 'drive'),
+      a.toFixed(2),
+    ).toBe(true)
+  }
+  expect(stood).toBeGreaterThanOrEqual(5)
 })

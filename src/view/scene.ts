@@ -392,13 +392,13 @@ export class Scene {
         // 背後の近い者は、足元の影だけで気配を示す。
         if (
           f.dead === undefined &&
-          away < 6 &&
+          away < 5 + d.tall &&
           !f.hidden &&
           !f.form['hidden'] &&
           Math.abs(p.z - h.z) < 1.2 &&
           sees(p.x, p.y)
         )
-          figures.push({ x: p.x, y: p.y, z: p.z, tall: Math.min(d.tall, 2.4) })
+          figures.push({ x: p.x, y: p.y, z: p.z, tall: Math.min(d.tall, 3.4) })
         continue
       }
       if (f.form['hidden'] && !(f.form['hidden'] < 1) && !burrowing(f)) continue

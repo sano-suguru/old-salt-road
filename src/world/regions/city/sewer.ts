@@ -143,9 +143,14 @@ export function sewers(s: Site) {
       reach: 1.6,
       when: '!heartOpen',
     })
+    s.post('cryptSplit', 'sign', '納骨堂の割れた床', s.at(992.4, 334.6), {
+      text: '床石の盛り上がりが割れ、割れ目は天井を抜けて、身廊の床まで続いている。下からの赤い光は、東の貯蔵槽の縦穴からも漏れている。',
+      reach: 1.6,
+      when: 'heartOpen',
+    })
     s.seat('sewer/ghoul1', 'ghoul', { ...s.at(983.8, 366.2), turn: 1 }, { routine: 'eat' })
     s.seat('sewer/ghoul2', 'ghoul', { ...s.at(985.2, 366.8), turn: 3 }, { routine: 'eat' })
-    s.seat('sewer/ghoul3', 'ghoul', { ...s.at(996, 335), turn: 2 }, { mood: 'hidden' })
+    s.seat('sewer/ghoul3', 'ghoul', { ...s.at(990.6, 337), turn: 2 }, { mood: 'hidden' })
     for (const [i, x, y] of [
       [0, 973, 376],
       [1, 973.4, 374.6],

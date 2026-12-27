@@ -13,8 +13,6 @@ const ahead = (far: number, side = 0) => ({
 export const seat = ahead(-5)
 // 楔は眼の横にあり、眼を向けられる範囲の外になる。
 export const spike = ahead(-3.1, -5.5)
-// 楔を打つ者の立つ所。
-export const strike = ahead(-4.7, -4.7)
 export const gate = { x: 1192.4, y: 207 } as const
 // 城壁の角。
 export const ring = { west: 1155.2, east: 1223.3, north: 148.9, south: 207 } as const
