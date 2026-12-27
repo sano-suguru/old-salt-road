@@ -241,7 +241,9 @@ function draw(g: Game, c: HTMLCanvasElement, near: boolean) {
   const stakes = state.flags['stakesKnown'] || state.stakes.length ? stakeOrder : []
   // 地下への入口がある大聖堂。
   const crypt = site.posts.find((o) => o.id === 'sign/city/crypt') ?? places.city,
-    heart = state.flags['heartOpen'] ? { x: crypt.x * S, y: crypt.y * S } : undefined
+    sought = state.flags['heartOpen'] && !state.ending,
+    heart = sought ? { x: crypt.x * S, y: crypt.y * S } : undefined,
+    rift = site.passages.find((o) => o.id.endsWith('/graves') && site.shown(o))?.a
   const me = { x: at.x * S, y: at.y * S }
   // 名が重なる時は、先に書いた広い所の名を残す。今いる所の矢印にも重ねない。
   const taken = [me, ...stakes.map(stakeAt)].map((o, i) => ({
@@ -322,6 +324,23 @@ function draw(g: Game, c: HTMLCanvasElement, near: boolean) {
     p.fillStyle = '#801010'
     p.font = '13px "Text"'
     p.fillText('大聖堂', x, y - 26)
+  }
+  if (sought && rift) {
+    const x = rift.x * S,
+      y = rift.y * S
+    p.strokeStyle = '#a01818'
+    p.lineWidth = 2
+    p.beginPath()
+    p.moveTo(x - 5, y - 4)
+    p.lineTo(x - 1, y + 1)
+    p.lineTo(x + 1, y - 2)
+    p.lineTo(x + 5, y + 4)
+    p.stroke()
+    if (near) {
+      p.fillStyle = '#801010'
+      p.font = '12px "Text"'
+      label('墓地の裂け目', x, y - 11, true)
+    }
   }
   // 今いる所と向き。
   p.save()

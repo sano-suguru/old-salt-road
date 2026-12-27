@@ -160,6 +160,15 @@ export function offers(g: Game): Offer[] {
   for (const f of g.active)
     if (f.layer === h.layer && dist(f, h) < 1.7 && Math.abs(f.z - h.z) < 1.2 && g.space.touch(h, f))
       bodyOffers(g, f, out)
+  // 画面を閉じた途端に斬られないように、追われている間は話を始めない。
+  const hunted = g.active.some(
+    (f) =>
+      f.dead === undefined &&
+      f.mind === 'chase' &&
+      f.target === 'hero' &&
+      f.layer === h.layer &&
+      dist(f, h) < 14,
+  )
   for (const id of folkIds) {
     const f = state.folk[id]
     if (f.alive && f.place !== 'away' && close(f, 2.3) && g.space.touch(h, f))
@@ -169,6 +178,7 @@ export function offers(g: Game): Offer[] {
         text: f.met ? `${names[id]}と話す` : '話しかける',
         p: f,
         rank: 4,
+        ...(hunted ? { why: '敵が迫っていて、話していられない' } : {}),
       })
   }
   graveOffers(g, out)
@@ -561,7 +571,8 @@ function postOffers(g: Game, p: Post, out: Offer[]) {
       add('gaze', p.name, { rank: 1.2 })
       break
     case 'sign':
-      add('look', `${p.name}を見る`, { rank: 0.5 })
+      // 字の書かれた物は、行き先や目的を伝えるので、周りの物より先に選ぶ。
+      add('look', `${p.name}を見る`, { rank: p.text?.startsWith('「') ? 1.2 : 0.5 })
       break
     case 'plot': {
       const v = plotOf(g, p)

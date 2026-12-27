@@ -89,6 +89,8 @@ export class Screens {
   private key(e: KeyboardEvent) {
     const { top } = this
     if (!top) return
+    // 何もない所を押して選択が外れていても、キーで続けられるようにする。
+    if (!top.root.contains(document.activeElement)) this.focus(top)
     if (top.key?.(e)) {
       e.preventDefault()
       e.stopImmediatePropagation()

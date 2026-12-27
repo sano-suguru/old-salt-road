@@ -51,6 +51,8 @@ export class App {
   readonly sound = new Sound()
   readonly shelf = new Shelf()
   readonly vista = new Vista()
+  // 続きの世界で心臓が止まっている間は、題名の眺めも脈打たない。
+  private still = false
   private parade: Parade
   private site: Site
   private space: Space
@@ -239,6 +241,7 @@ export class App {
       this.slots.filter((s) => s.now && !s.why),
       (s) => -s.now!.saved,
     )
+    this.still = newest?.now?.ending === 'stop'
     this.screens.push({
       name: 'title',
       root: titlePanel({
@@ -917,9 +920,10 @@ export class App {
     if (this.mode === 'title') {
       if (this.vista.ready) {
         const beat = now % 5.2
-        this.vista.draw(now, beat, this.settings.flash)
+        this.vista.draw(now, beat, this.settings.flash, this.still)
         this.vista.canvas.classList.add('on')
-        const cues: Cue[] = beat < dt ? [{ name: 'heartbeat', x: 0, y: 0, z: 0, loud: 30 }] : []
+        const cues: Cue[] =
+          beat < dt && !this.still ? [{ name: 'heartbeat', x: 0, y: 0, z: 0, loud: 30 }] : []
         this.sound.frame(this.quiet(), cues, dt)
       }
       return
