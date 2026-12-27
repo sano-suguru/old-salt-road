@@ -1302,7 +1302,8 @@ export const foes = {
   wolfram: {
     name: '騎士団長ヴォルフラム',
     size: 'boss',
-    r: 0.5,
+    // 0.5からは大型の足運びになり、やぐらの柱の間を通れない。
+    r: 0.48,
     tall: 3,
     hp: 760,
     poise: 190,
