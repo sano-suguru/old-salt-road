@@ -50,8 +50,10 @@ export function warden(g: Game, f: Foe, d: FoeDef, v: View) {
     halt(f)
     // 血の濃い相手には、傷つけられるまで道を空ける。
     const kin = stage >= 3 && f.hp >= d.hp
-    if (v.sees && v.d < 13) {
-      f.facing = turnTo(f.facing, toward(f, h), 1.1 / rate)
+    // 横や背後の足音にも振り向く。しゃがんで近づけば、裏の道から心臓に届く。
+    const at = v.sees ? h : v.target
+    if (at && dist(f, at) < 13) {
+      f.facing = turnTo(f.facing, toward(f, at), 1.1 / rate)
       if (f.mind !== 'notice') {
         mood(g, f, 'notice')
         g.sound('awaken', f, 0, { who: f.kind, far: 60, vary: 0.3 })

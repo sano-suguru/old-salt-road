@@ -3,6 +3,7 @@ import {
   barrow,
   beacon,
   bones,
+  breach,
   caged,
   corpses,
   cross,
@@ -173,7 +174,6 @@ export const relics: Parts = {
     growth: { moss: 0.42, ivy: 0.04, grass: 0.12, seed: 6 },
     solids: [block(9.8, 6.6, 6.4, 'stone', { look: true })],
   }),
-  stake: spike({ tall: 14, tilt: 0.03, glow: 0.7, heave: 0.2, seed: 2 }),
   stakeLoose: spike({ tall: 15.5, tilt: 0.2, glow: 1, heave: 1, seed: 4 }),
   stakeDriven: spike({ tall: 9, tilt: 0, glow: 0.22, heave: 0.5, seed: 6 }),
   stakeHead: part([-1.75, -1.75, 0], [1.75, 1.75, 2.1], beacon, {
@@ -272,6 +272,10 @@ export const relics: Parts = {
   bloodVein: part([-2, -0.9, -0.25], [2, 0.9, 0.5], fissure, {
     growth: { moss: 0.1 },
     glows: [-1, 1].map((x) => blood(x, 0, 0.3, 0.8, 3.2)),
+  }),
+  floorBreach: part([-2.45, -2.45, -0.15], [2.45, 2.45, 0.65], breach, {
+    growth: { moss: 0 },
+    glows: [blood(0, 0, 0.6, 2.2, 8)],
   }),
   bloodPool: part([-1.45, -1.3, -0.12], [1.45, 1.3, 0.2], pool, {
     growth: { moss: 0 },

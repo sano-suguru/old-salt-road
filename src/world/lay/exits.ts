@@ -13,6 +13,7 @@ const ways: Record<string, 'stairOut' | 'rockOut' | 'ladder'> = {
   'city/mouth': 'stairOut',
   'city/crypt': 'stairOut',
   'city/gate': 'stairOut',
+  'city/graves': 'rockOut',
   'city/shaft': 'ladder',
   'forest/square': 'ladder',
   'forest/north': 'rockOut',

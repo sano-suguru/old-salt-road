@@ -68,6 +68,8 @@ export class App {
   private made = { at: '' }
   private options: OptionsView = { tab: 'screen' }
   private started = 0
+  // 場面を切り替えた後の、明け方の速さ。
+  private lift = 'veil'
   private shut = 0
   private fill = el('i')
   private bar = el('div', 'loading', this.fill)
@@ -544,6 +546,8 @@ export class App {
     } else if (n.kind === 'cut') {
       this.veil.className = 'veil on instant'
       this.started = -Math.max(0.25, n.long / 30)
+      // 出入りの直後は敵も動き出すので、暗い間を短くする。
+      this.lift = n.long < 30 ? 'veil brisk' : 'veil'
       this.wait = 0
     } else if (n.kind === 'panel') this.show(n.panel, n.target)
     else if (n.kind === 'ending') this.ending()
@@ -981,7 +985,7 @@ export class App {
         this.wait += dt
         const { hero } = play.game.state
         if (this.started >= 0) {
-          if (stage.ready(hero.x, hero.y)) this.veil.className = 'veil'
+          if (stage.ready(hero.x, hero.y)) this.veil.className = this.lift
           else this.started = -0.05
         }
         this.measure(hero, this.started < 0 && this.wait > 1.5)

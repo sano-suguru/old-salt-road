@@ -282,7 +282,7 @@ function cathedral(s: Site) {
       `nave/pray${i}`,
       'walker',
       { ...inside(front.rooms[0]!, dx, dy), turn: -quarter },
-      { routine: 'pray' },
+      { routine: 'pray', ...(i < 2 && { when: '!heartOpen' }) },
     )
   s.seat(
     'choir/headless',

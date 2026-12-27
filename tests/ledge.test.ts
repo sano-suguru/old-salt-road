@@ -163,6 +163,25 @@ describe('舟の乗り口', () => {
     run(g, 300, go(way), () => (met ||= offers(g).some((o) => o.act === 'pass')))
     expect(met).toBe(true)
   })
+  it('着いた所でも、桟橋のどこでも、脇の砂浜でも、舟を選べる', () => {
+    const g = village(),
+      start = g.site.posts.find((p) => p.use === 'start')!
+    g.set('been/fortress')
+    for (const [x, y] of [
+      [start.x, start.y],
+      [97, 318.4],
+      [100, 317.8],
+      [103.5, 318.4],
+      [103, 320.4],
+      [102, 315.6],
+    ] as const) {
+      Object.assign(g.state.hero, { x, y, z: g.space.stand(0, x, y, 1) })
+      expect(
+        offers(g).some((o) => o.act === 'pass'),
+        `${x}, ${y}`,
+      ).toBe(true)
+    }
+  })
   it('城塞の下の岩場から、翼竜の縄張りに入らずに、頭蓋の下への割れ目に着く', () => {
     const g = village(),
       { hero } = g.state,

@@ -36,6 +36,15 @@ describe('敵の姿', () => {
     expect(facing({}, -5)).toBe(false)
     expect(facing({}, -1.1)).toBe(true)
   })
+  it('背後の者も、襲いかかる動きに入ると見える', () => {
+    const g = arena()
+    g.state.hero.facing = 0
+    const f = put(g, 'walker', -2.4, 0, dummy())
+    f.mind = 'chase'
+    expect(seen(g, f)).toBe(false)
+    f.act = { name: 'swing', t: 0, beat: [10, 4, 10], struck: [] }
+    expect(seen(g, f)).toBe(true)
+  })
   it('壁と背の高い家具の向こうは見えず、腰までの台の向こうは見える', () => {
     expect(facing({ lay: block({}) }, 5)).toBe(false)
     expect(facing({ lay: block({ z1: 2.1, stuff: 'wood' }) }, 5)).toBe(false)

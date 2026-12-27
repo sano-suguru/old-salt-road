@@ -60,9 +60,11 @@ export function mapPanel(g: Game, shut: () => void) {
   const aim = state.ending
     ? ''
     : state.flags['heartOpen']
-      ? '4本の楔を打っても、鼓動は止まらない。都の大聖堂の地下が開いた。その奥へ下りる'
+      ? state.flags['been/heart']
+        ? '都の地下の、いちばん奥で鼓動を止める。大聖堂の裏の墓地にも、下へ抜ける裂け目が開いた'
+        : '4本の楔を打っても、鼓動は止まらない。都の大聖堂の床が裂け、地下への口が開いた。その奥へ下りる'
       : state.flags['stakesKnown']
-        ? `楔を打ち直す。残り${['なし', '1本', '2本', '3本', '4本'][left]}。どれから行ってもいい。大槌は楔の根元にある`
+        ? `楔を打ち直す。${left > 1 ? `残り${left}本。どれから行ってもいい` : '残りは、あと1本'}。大槌は楔の根元にある`
         : state.flags['lost/liese']
           ? '地鳴りの手掛かりを、五つ岩の村の空き家で探す'
           : state.folk.liese.met

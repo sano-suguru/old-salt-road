@@ -237,7 +237,8 @@ void main(){
   vec3 q=p-bodies[i].xyz;
   float far=length(q.xy),wide=max(.8,bodies[i].w*.46);
   if(far>wide+.3)continue;
-  if(q.z<.1&&q.z>-.3)lit*=mix(.42,1.,smoothstep(.12,.5,far));
+  // 足元の影。背後にいる者の大きさは、この影だけで伝わる。
+  if(q.z<.1&&q.z>-.3)lit*=mix(.42,1.,smoothstep(.12,.5*clamp(bodies[i].w/1.9,1.,3.),far));
   else if(far<wide&&q.z>0.&&q.z<bodies[i].w+.3){
    near=1.;
    if(far<nearest){
