@@ -83,12 +83,14 @@ export function gather(g: Game) {
     g.active.push(f)
   }
 }
-// 主人公が長く離れていた間に、追っていた敵は諦めて持ち場へ戻っている。
+// 主人公が長く離れていた間に、敵は諦めて持ち場へ戻っている。
+// 夜に歩き回る者も戻す。戻さないと、誰かが倒れた所に兵が溜まり、挑むたびに難しくなる。
+const restless = new Set(['chase', 'wary', 'wander', 'notice'])
 const cooling = 40 * rate
 function settleDown(g: Game, f: Foe) {
   const last = f.form['lately'] ?? g.tick
   f.form['lately'] = g.tick
-  if (g.tick - last < cooling || (f.mind !== 'chase' && f.mind !== 'wary')) return
+  if (g.tick - last < cooling || !restless.has(f.mind) || f.rounds) return
   f.aware = 0
   f.stagger = 0
   delete f.seen
