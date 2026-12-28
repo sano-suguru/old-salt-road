@@ -8,6 +8,8 @@ import { mapScale, ringMetres } from './shaders/common.ts'
 type Plot = { data: Uint8Array; tall: number }
 const across = ringMetres / plot
 const kept = 260
+// 区画の手前、中、先のどれに当たるか。
+const side = (n: number) => (n < 0 ? 0 : n < plot ? 1 : 2)
 export class Ground {
   private kit: Kit
   private quarry: Quarry
@@ -29,8 +31,8 @@ export class Ground {
     this.kit = kit
     this.quarry = quarry
     const { gl } = kit,
-      side = ringMetres * 24
-    kit.plane('turf', gl.RGBA8, side, side)
+      wide = ringMetres * 24
+    kit.plane('turf', gl.RGBA8, wide, wide)
     kit.plane('base', gl.RG32F, ringMetres, ringMetres)
     this.vao = gl.createVertexArray()
     gl.bindVertexArray(this.vao)
@@ -163,21 +165,24 @@ export class Ground {
     let lo = 1e9,
       hi = -1e9
     gl.activeTexture(gl.TEXTURE0 + 2)
-    // 隣の区画と共有する端も書く。環の反対側にある遠い区画の値は上書きしない。
+    // 隣の区画と共有する端と、傾きの計算に使う1 m外側も書く。環の反対側にある遠い区画の値は上書きしない。
     const free = (a: number, b: number) => {
       const old = this.seats[((i + a) & (across - 1)) + ((j + b) & (across - 1)) * across]!
       return !old || old.slice(old.indexOf('/')) === `/${layer}/${i + a}/${j + b}`
     }
-    const edge = [true, free(1, 0), free(0, 1), free(1, 1)]
-    for (let b = 0; b <= plot; b++)
-      for (let a = 0; a <= plot; a++) {
-        const own = edge[(a === plot ? 1 : 0) + (b === plot ? 2 : 0)]
+    const edge = Array.from({ length: 9 }, (_, n) => free((n % 3) - 1, Math.floor(n / 3) - 1))
+    edge[4] = true
+    for (let b = -1; b <= plot + 1; b++)
+      for (let a = -1; a <= plot + 1; a++) {
+        const own = edge[side(a) + side(b) * 3]
         const x = i * plot + a,
           y = j * plot + b
         base[0] = cave ? cave.height(x, y) : s.land.height(x, y)
         base[1] = cave ? cave.water(x, y, s.land.levels) : s.land.water(x, y)
-        lo = Math.min(lo, base[0])
-        hi = Math.max(hi, base[0], base[1])
+        if (Math.min(a, b) >= 0 && Math.max(a, b) <= plot) {
+          lo = Math.min(lo, base[0])
+          hi = Math.max(hi, base[0], base[1])
+        }
         if (own)
           gl.texSubImage2D(
             gl.TEXTURE_2D,

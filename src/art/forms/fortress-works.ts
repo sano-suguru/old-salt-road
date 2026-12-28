@@ -302,7 +302,7 @@ export function cresset(): Part {
     )
   })
   m.block(0, 0, 0.6, 0.6, 0, 1.9, { stuff: 'metal', look: false })
-  m.glows.push({ x: 0, y: 0, z: 1.85, kind: 'fire', power: 1.2, reach: 9, flame: 0.55 })
+  m.glows.push({ x: 0, y: 0, z: 2.15, kind: 'fire', power: 1.2, reach: 9, flame: 0.4 })
   return m.part({ moss: 0 })
 }
 // 城壁の大弓。+x を向く。弓は獣の肋骨。
