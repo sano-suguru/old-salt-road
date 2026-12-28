@@ -1,5 +1,5 @@
 import { crest } from '../crest.ts'
-import { chance, clamp, cloud, fract, grain } from '../grain.ts'
+import { chance, clamp, cloud, fract, grain, step } from '../grain.ts'
 import { box, course, egg, masonry, melt, put, rod, stuff, tube } from '../shapes.ts'
 import { emblem } from './emblem.ts'
 import { carved, offering } from './prayer.ts'
@@ -80,6 +80,8 @@ export function ribcage(length: number, tall: number, thick: number, thin: numbe
       (cloud(long * 1.4, round * 2.2, seed) - 0.5) * 0.26 +
       0.03 * Math.sin(round * 7 + cloud(x * 0.6, y * 0.6, z * 0.6) * 4)
     const crack = Math.abs(cloud(long * 0.75, round * 1.2, seed + 5) - 0.5)
+    // 太く開いた所と、途切れる所がある。
+    const gape = clamp((cloud(long * 1.7, round * 1.6, seed + 8) - 0.45) * 0.34, 0, 0.075)
     // ひびは彫らずに色で描く。1升の穴は影で黒い点の列に見える。
     let bleed = 9
     for (const [i, side] of spikes) {
@@ -100,7 +102,7 @@ export function ribcage(length: number, tall: number, thick: number, thin: numbe
                 drop * 0.02,
             )
     }
-    const wet = crack < 0.036 && z < 3.4 + 2 * Math.sin(seed)
+    const wet = crack < gape * step(6, 2.5, z)
     put(d * 0.85, wet || bleed < 0.085 ? stuff.vein : stuff.bone, long, crack)
     if (y > 0 && !wet) carved(x - path[1]![0], z - 1.75, 0.7, 4, seed)
   }

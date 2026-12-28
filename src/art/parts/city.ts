@@ -1,3 +1,4 @@
+import { hungBridge, hungHouse, hungLines, hungLoad, ribVein } from '../forms/city-hung.ts'
 import {
   chain,
   gibbet,
@@ -62,6 +63,23 @@ export const city: Parts = {
     // 根元だけが地面に触れ、その先は通りの上へ反る。
     solids: [{ x: 0.3, y: 0, w: 2.1, d: 2.2, z0: 0, z1: 5 }],
   },
+  ribVein,
+  hungA: hungHouse({
+    drop: 7.32,
+    round: 0.95,
+    w: 1.6,
+    d: 1.2,
+    tall: 2.3,
+    seed: 3,
+    roof: 'shingle',
+  }),
+  hungB: hungHouse({ drop: 6.14, round: 1, w: 1.35, d: 1.1, tall: 2.1, seed: 6, roof: 'hide' }),
+  hungC: hungHouse({ drop: 6.77, round: 1.26, w: 1.6, d: 1.2, tall: 1.9, seed: 4 }),
+  hungD: hungHouse({ drop: 7.2, round: 1.3, w: 1.4, d: 1.1, tall: 2.4, seed: 9, roof: 'plank' }),
+  hungLoad: hungLoad(8.05, 1),
+  hungLines: hungLines(7.6, 1),
+  hungBridgeA: hungBridge(8.2, 2),
+  hungBridgeB: hungBridge(9.1, 5),
   chainA: {
     lo: [-3.9, -2.6, -0.2],
     hi: [0.5, 0.5, 5.6],

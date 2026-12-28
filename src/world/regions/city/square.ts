@@ -2,6 +2,7 @@ import { fence, grove, things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
 import { nave } from './halls.ts'
 import { quarter, water } from './ground.ts'
+import { district } from './hung.ts'
 
 const half = Math.PI
 // 血の灯り。袋を切り取ると、その街灯は消えたままになる。大聖堂と広場の周りだけが、昔に作られた灯り。
@@ -44,7 +45,7 @@ export function square(s: Site) {
       },
     })
   })
-  ribs(s)
+  district(s)
   street(s)
   market(s)
   gallows(s)
@@ -52,23 +53,6 @@ export function square(s: Site) {
   grave(s)
   slum(s)
   wharf(s)
-}
-// 街をまたぐ白い柱。根元だけが石畳を押し上げている。
-function ribs(s: Site) {
-  things(s, [
-    ['rib0', 950.6, 384, 0.06, { size: 1.12 }],
-    ['rib0', 963, 385.6, -0.05, { size: 1.05 }],
-    ['rib0', 977.4, 370.6, 0.04, { size: 1.2 }],
-    ['rib0', 989.4, 367.6, 0.02, { size: 1.24 }],
-    ['rib0', 1003.6, 366.4, -0.08, { size: 1.12 }],
-    ['rib0', 1021, 386, -0.1, { size: 1.1 }],
-    ['rib0', 936.4, 373, 0.12],
-    ['rib0', 923.6, 377.6, 0.16, { size: 1.1 }],
-  ])
-  s.post('rib', 'sign', '白い柱', s.at(977.6, 372), {
-    text: '石ではない。筋が一方向に走り、欠けた所に細かい穴がある。根元に「削った者は、手首を切り落とす」と彫ってある。',
-    reach: 2,
-  })
 }
 function street(s: Site) {
   things(s, [
