@@ -360,9 +360,20 @@ function dress(
     case soil.gore: {
       // 地面の溝を流れる神の血。
       const wave = cloud(x * 0.4, y * 0.4, 3)
-      if (second < 0.55 - wave * 0.25) {
-        set(tone.stone, 0.26 + fine * 0.2, swell - 0.08 + (fine - 0.5) * 0.05)
-        if (cloud(x * 1.3, y * 1.3, 2) > 0.55) set(tone.gore, 0.3 + fine * 0.3, out.z)
+      // 岸は、血に濡れた石と土。隣の材との境をそのまま使うと縁がまっすぐになるので、ほつれさせる。
+      const shore = second - 0.42 + (wave - 0.5) * 0.3 + (cloud(x * 1.7, y * 1.7, 2) - 0.5) * 0.75
+      if (shore < 0) {
+        pave(x + 0.3 * fine, y + 0.3 * broad, 0.34, 0.27, 0.9)
+        const { edge, id } = stone,
+          stain = step(-0.22, -0.02, shore + (fine - 0.5) * 0.2)
+        if (edge < 0.035 || id < 0.42)
+          set(tone.earth, 0.18 + fine * 0.22 - 0.1 * stain, swell - 0.1 + (fine - 0.5) * 0.08)
+        else
+          set(
+            stain > 0.6 && id < 0.8 ? tone.gore : id > 0.86 ? tone.cobble : tone.stone,
+            0.22 + (id - 0.5) * 0.2 + step(0.03, 0.12, edge) * 0.14 - 0.08 * stain,
+            swell - 0.07 + 0.07 * step(0.02, 0.12, edge) + id * 0.02,
+          )
         return
       }
       ooze(x, y, swell - 0.12)

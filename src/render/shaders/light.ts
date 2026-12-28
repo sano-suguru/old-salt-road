@@ -102,7 +102,8 @@ export const light =
   lamping +
   `
 uniform sampler2D albedo,bearing,depth,moving;
-uniform float pressed;
+// 囲む者を抑える度合いと、主人公の輪郭を引く度合い。
+uniform vec2 pressed;
 uniform vec2 slant;
 uniform vec3 moveAt;
 uniform vec3 sunColor;
@@ -393,17 +394,17 @@ void main(){
    c+=vec3(1.25,.56,.17)*min(from,1.3)*open*view;
   }
  }
- if(pressed>0.){
+ if(pressed.y>0.){
   // 群れに囲まれた時は、主人公の輪郭を明るい線と暗い線で囲む。
   float border=0.;
   for(int i=0;i<4;i++){
    int o=int(texelFetch(albedo,at+ivec2(i==0?1:i==1?-1:0,i==2?1:i==3?-1:0),0).a*255.+.5);
    if((o>128)!=self)border=1.;
   }
-  if(self)c+=pressed*border*(tile.rgb*.9+vec3(.3,.25,.17));
+  if(self)c+=pressed.y*border*(tile.rgb*.9+vec3(.3,.25,.17));
   // 囲む者は色と明るさを抑え、主人公だけを浮かせる。
-  else if(near>0.)c=mix(c,vec3(dot(c,vec3(.35,.5,.15)))*vec3(.92,.96,1.04),.45*pressed)*(1.-.42*pressed)*(1.-pressed*.75*border);
-  else c*=1.-pressed*.75*border;
+  else if(near>0.)c=mix(c,vec3(dot(c,vec3(.35,.5,.15)))*vec3(.92,.96,1.04),.45*pressed.x)*(1.-.42*pressed.x)*(1.-pressed.y*.75*border);
+  else c*=1.-pressed.y*.75*border;
  }
  c+=edge*mix(.22,1.,slick)*(tile.rgb*.55+.1)*mix(vec3(.6,.85,1.35),vec3(.42,.45,.5),day);
  if(mist.x>0.){

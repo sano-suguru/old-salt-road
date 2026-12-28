@@ -1,5 +1,4 @@
 // 部品の断面を焼き、地域ごとに public/packs へまとめる。変わっていない部品は前の結果を使う。
-// 使い方: node tools/bake.ts [地域または部品の名前…] [--force]
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -11,6 +10,11 @@ import type { Part, Parts } from '../src/art/part.ts'
 import { isRecord } from '../src/core/keys.ts'
 import { packs } from '../src/art/parts/index.ts'
 import { special, steps, tone } from '../src/art/tones.ts'
+import { usage } from './usage.ts'
+
+if (isMainThread)
+  usage(`node tools/bake.ts [地域または部品の名前…] [--force]
+変わっていない部品は前の結果を使う。--force は全部を焼き直す。`)
 
 type Head = { origin: readonly number[]; raw: number }
 const isHead = (v: unknown): v is Head =>

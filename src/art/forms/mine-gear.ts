@@ -500,7 +500,7 @@ export function bloodTank(): Part {
         strand(Math.hypot(q, p - w) - 0.06, a * TAU * r, Math.atan2(p - w, q), h * 3 + w)
     }
     if (l < r - 0.05) {
-      put(Math.max(l - r + 0.08, Math.abs(z - 3.45) - 0.05), stuff.vein)
+      put(Math.max(l - r + 0.08, Math.abs(z - 3.45) - 0.05), stuff.pool)
       put(Math.max(l - r + 0.1, Math.abs(z - 2.3) - 1.08), stuff.dark)
     }
   }
@@ -575,7 +575,7 @@ export function bloodTank(): Part {
               0.5,
             )
             strand(Math.max(l - w - 0.03, w - 0.03 - l, Math.abs(z - 0.3) - 0.045), l, z * 20, 2)
-            put(Math.max(l - w + 0.05, Math.abs(z - 0.38) - 0.02), stuff.vein)
+            put(Math.max(l - w + 0.05, Math.abs(z - 0.38) - 0.02), stuff.pool)
           },
           sinew(
             [
@@ -619,7 +619,7 @@ const wound: Shape = (x, y, z) => {
   if (l > 1.4 || z > 0.6) return
   const h = 0.26 * Math.exp(-(((l - lip) / 0.2) ** 2)) + 0.03
   const d = Math.max(z - h - (cloud(x * 3, y * 3, 2) - 0.5) * 0.1, l - 1.12, -0.2 - z) * 0.7
-  if (l < lip - 0.18) put(Math.max(z - 0.05, l - lip, -0.2 - z), stuff.vein)
+  if (l < lip - 0.18) put(Math.max(z - 0.05, l - lip, -0.2 - z), stuff.pool)
   else put(d, stuff.flesh, l * 2, a * 1.2, 0.5)
 }
 // 血を押し出す袋。傷口へ通した管の途中に膜の袋をはさみ、二枚の板で押すと右の口から血が出る。使う者は +y の側に立つ。
@@ -724,7 +724,7 @@ export function bloodPump(): Part {
               x * 2,
               0.6,
             )
-            put(Math.max(l - w + 0.03, Math.abs(z - 0.34) - 0.02), stuff.vein)
+            put(Math.max(l - w + 0.03, Math.abs(z - 0.34) - 0.02), stuff.pool)
             strand(Math.max(l - w - 0.03, w - 0.02 - l, Math.abs(z - 0.24) - 0.04), l, z * 20, 2)
           },
           // 傷口を開いておく骨の鉤と腱。
@@ -785,7 +785,7 @@ export const bloodTrough = (): Part =>
           (x, y, z) => gutter(3.4, 0.3)(x, y, z - 0.92),
           (x, y, z) => {
             const w = 0.2 + 0.05 * Math.sin(x * 4)
-            put(Math.max(Math.abs(y) - w, Math.abs(z - 1.0) - 0.035), stuff.vein)
+            put(Math.max(Math.abs(y) - w, Math.abs(z - 1.0) - 0.035), stuff.pool)
           },
           poles([
             { a: [-0.95, -0.5, -0.4], b: [-0.93, -0.32, 1.05], r: 0.07 },
@@ -799,7 +799,7 @@ export const bloodTrough = (): Part =>
             put(rod(x, y, z, [0.3, 0.32, 0.9], [0.31, 0.33, 0.52], 0.03, 0.018), stuff.vein)
             put(
               Math.max(Math.hypot(x - 0.32, (y - 0.38) * 1.4) - 0.3, Math.abs(z) - 0.025),
-              stuff.vein,
+              stuff.pool,
             )
           },
         ),

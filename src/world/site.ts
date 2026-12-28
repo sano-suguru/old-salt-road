@@ -179,6 +179,8 @@ export type Passage = {
   reach?: number
   // 舟で回る時間。追っている者は、ついて来られない。
   hours?: number
+  // 舟を降りてから、着く所まで歩く。
+  walks?: boolean
   // このクラスだけが使い方を知っている。ほかのクラスには why を見せる。
   cls?: ClassId
   why?: string

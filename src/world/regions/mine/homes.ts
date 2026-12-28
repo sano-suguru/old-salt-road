@@ -110,7 +110,6 @@ export function homes(s: Site) {
       ['crate', { called: '白い石の箱', fixed: ['whiteStone*2', 'stone*3'] }],
       ['candles', { lit: true }],
       ['crate', { called: '赤い石の箱', fixed: ['bloodVial', 'stone*2'] }],
-      ['sacks', { called: '' }],
     ],
     道具部屋: [['shelf', { table: 'tools', fixed: ['whetstone'] }]],
     選鉱の部屋: [

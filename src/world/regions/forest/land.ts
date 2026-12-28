@@ -61,7 +61,7 @@ export const land: Op[] = [
   ground.shelf(1296, 324.4, 5, 4, 4.4, 2.4),
   ground.mound(1337, 356, 9, 1.4, 1.4),
   ground.mound(1286, 392, 8, 1.3, 1.4, 0.7),
-  ground.pool(1343, 311, 5.4, 3.5, undefined, 0.7),
+  ground.pool(1343, 311, 8.4, 3.05, undefined, 0.7),
   ground.mound(1343, 311, 9, -1.5, 1.6, 0.7),
   // 日の届かない森の床。草は切れ間にだけ残し、落ち葉と湿った土を主にする。
   ground.patch(1308, 372, 70, 'wild', 1.5, 16, 0.95),

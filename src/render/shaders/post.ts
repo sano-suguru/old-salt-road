@@ -409,7 +409,11 @@ uniform sampler2D picture;
 uniform sampler2D previous;
 uniform vec4 mood;
 uniform vec4 pulse;
+// 前の絵を残す割合。
 uniform float blend;
+// 今の絵と前の絵の、画面の中央からのずれと縮尺。
+uniform vec3 here;
+uniform vec3 gone;
 uniform float swarm;
 uniform ivec2 origin;
 out vec4 outputColor;
@@ -419,7 +423,10 @@ void main(){
  ivec2 at=ivec2(gl_FragCoord.xy);
  vec2 uv=gl_FragCoord.xy/vec2(${W}.,${H}.);
  vec2 from=uv-.5;
- ivec2 look=at;
+ // 拡大率を変える間は、前後の絵を同じ大きさに合わせながら寄り、二重に見せない。
+ vec2 mid=vec2(${W}.,${H}.)*.5;
+ ivec2 look=ivec2(floor(mid+(gl_FragCoord.xy-mid)*here.z+here.xy)),past=ivec2(floor(mid+(gl_FragCoord.xy-mid)*gone.z+gone.xy));
+ bvec2 lost=bvec2(any(lessThan(look,ivec2(0)))||look.x>=${W}||look.y>=${H},any(lessThan(past,ivec2(0)))||past.x>=${W}||past.y>=${H});
  // 疲れと暗闇が続くと、画面の端から像がゆがむ。
  if(mood.w>0.){
   float wave=sin(uv.y*31.+pulse.w*1.7)*sin(uv.y*7.-pulse.w);
@@ -460,8 +467,7 @@ void main(){
  ivec2 q=spot&3;
  // 暗い所の段を細かくし、闇に市松の粒を浮かせない。
  c=floor(sqrt(max(c,0.))*60.+bayer[q.x+4*q.y]/16.)/60.;c*=c;
- // 表示の範囲を変える間だけ、前の画面を重ねて薄める。
- if(blend>0.)c=mix(c,texelFetch(previous,at,0).rgb,smoothstep(0.,1.,blend));
+ if(blend>0.)c=mix(c,texelFetch(previous,past,0).rgb,lost.x?1.:lost.y?0.:blend);
  outputColor=vec4(c,1.);
 }
 `

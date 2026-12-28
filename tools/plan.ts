@@ -5,8 +5,12 @@ import { roads } from '../src/world/chart.ts'
 import { beside, curved, dry, trail } from '../src/world/land.ts'
 import { inBox, partOf } from '../src/world/site.ts'
 import { png } from './png.ts'
+import { usage } from './usage.ts'
 
-// 配置を真上から見た図にする。node tools/plan.ts x y 幅 [種] [地下の名]
+usage(`node tools/plan.ts x y 幅 [種] [地下の名]
+配置を真上から見た図にする。`)
+
+// 配置を真上から見た図にする。
 const [cx = 431, cy = 236, wide = 110, seed = 1] = process.argv.slice(2, 6).map(Number)
 const site = build(seed),
   cave = process.argv[6],

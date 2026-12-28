@@ -3,10 +3,15 @@ import { availableParallelism } from 'node:os'
 import { build } from '../src/world/build.ts'
 import type { Site } from '../src/world/site.ts'
 import { barren, unreached } from '../tests/world-walk.ts'
+import { usage } from './usage.ts'
+
+usage(`node tools/seeds.ts [初めの種] [終わりの種]
+例: node tools/seeds.ts 1 1000
+置いた物と敵の所へ、歩いて行けるかを確かめる。`)
 
 type Result = { seed: number; swap: string[]; lost: string[] }
 
-// 多くの種で、置いた物と敵の所へ歩いて行けるかを確かめる。例: node tools/seeds.ts 1 1000
+// 多くの種で、置いた物と敵の所へ歩いて行けるかを確かめる。
 // ゲームが確かめてある種に替える物(差し替え)と、替わらずに残る物(違反)を分けて数える。
 const [from = 1, to = 1000, part = -1, parts = 1] = process.argv.slice(2).map(Number)
 if (part < 0) {

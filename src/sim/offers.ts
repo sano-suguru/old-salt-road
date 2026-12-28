@@ -189,11 +189,14 @@ export function offers(g: Game): Offer[] {
   waterOffers(g, out)
   worksOffers(g, out)
   // 正面にある物、近い物から並べる。道具や材料が足りない行動は後に回す。
+  const atDoor = out.some((o) => o.act === 'door' && dist(o.p, h) < 1.3)
   const score = (o: Offer) =>
     (o.rank ?? 0) * 0.5 +
     Math.cos(wrap(toward(h, o.p) - h.facing)) * (dist(o.p, h) > 0.3 ? 0.7 : 0.3) -
     dist(o.p, h) * 0.8 -
-    (o.why ? 1.5 : 0) +
+    (o.why ? 1.5 : 0) -
+    // 戸口に立っている間は、出入りを眺める行動より先に出す。
+    (atDoor && idle.has(o.act) ? 1.2 : 0) +
     // 追われている間は、逃げ道と戸を先に出す。
     (hunted && (o.act === 'pass' || g.doorOf.has(o.target)) ? 1.5 : 0)
   // 追われている間は、眺める行動を出さない。
@@ -1108,7 +1111,9 @@ export function through(g: Game, id: string, side: 'a' | 'b') {
   g.active = []
   if (p.hours) {
     state.time += p.hours
-    g.say('岸に下りると、舟は波に引かれて沖へ離れていった')
+    g.say(
+      p.walks ? '浜で舟を降り、街道まで歩いた' : '岸に下りると、舟は波に引かれて沖へ離れていった',
+    )
   }
 }
 export function follow(g: Game) {

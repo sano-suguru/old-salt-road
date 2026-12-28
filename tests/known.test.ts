@@ -42,6 +42,27 @@ describe('クラスの近道', () => {
 })
 const acts = (g: Game) => offers(g).map((o) => o.act)
 describe('選べる行動', () => {
+  it('戸口では、そばに眺める物があっても、戸を先に出す', () => {
+    const g = village('hunter'),
+      h = g.state.hero
+    for (const d of g.site.doors.filter((v) => v.kind === 'door').slice(0, 12)) {
+      Object.assign(h, { layer: d.layer, x: d.x, y: d.y, z: d.z })
+      g.site.posts.push({
+        layer: d.layer,
+        x: d.x,
+        y: d.y,
+        z: d.z,
+        id: 'near',
+        use: 'sign',
+        name: '傷',
+        text: '傷',
+        reach: 2,
+      })
+      const list = offers(g).filter((o) => o.act === 'door' || o.act === 'look')
+      if (list.some((o) => o.act === 'door')) expect(list[0]!.act, d.id).toBe('door')
+      g.site.posts.pop()
+    }
+  })
   it('水辺でも、住民がそばにいる間は水を汲まない', () => {
     const g = arena({ height: () => 0.7, water: () => 1 }),
       { till } = g.state.folk

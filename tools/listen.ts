@@ -1,9 +1,4 @@
 // 音を書き出して、数値と画像で確かめる。
-//   node tools/listen.ts               全ての音×代表的な持ち主と、全ての場面
-//   node tools/listen.ts moan growl:wolf step:walker/wood   選んだ音だけ
-//   node tools/listen.ts --scenes      場面だけ
-//   --plain を付けると、録音を読めなかった時の合成音を鳴らす。
-// 出力は coverage/listen/ の WAV、スペクトログラムの PNG、数値の表。
 // oxlint-disable no-await-in-loop -- 計算機を占有しないよう、書き出しは一つずつ進める。
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { chromium, type Page } from '@playwright/test'
@@ -12,6 +7,13 @@ import type { Cue, CueName, Hearing } from '../src/sound/cue.ts'
 import { sounds } from '../src/sound/captions.ts'
 import { creatures } from '../src/sound/creatures.ts'
 import { png } from './png.ts'
+import { usage } from './usage.ts'
+
+usage(`node tools/listen.ts               全ての音×代表的な持ち主と、全ての場面
+  node tools/listen.ts moan growl:wolf step:walker/wood   選んだ音だけ
+  node tools/listen.ts --scenes      場面だけ
+  --plain を付けると、録音を読めなかった時の合成音を鳴らす。
+出力は coverage/listen/ の WAV、スペクトログラムの PNG、数値の表。`)
 
 const rate = 32000
 const slot = 4

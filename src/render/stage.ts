@@ -1,4 +1,4 @@
-import { clamp } from '../core/math.ts'
+import { clamp, mix, smooth } from '../core/math.ts'
 import { Volumes } from '../body/core/volume.ts'
 import { row, rows, tones } from '../art/tones.ts'
 import { layerOf } from '../world/pulse.ts'
@@ -11,6 +11,7 @@ import { Backdrop, bareSide, margin, Paint, type View } from './backdrop.ts'
 import { Crowd } from './crowd.ts'
 import { depart, tighten, type Opened } from './cut.ts'
 import { Kit, supported, unit } from './gl.ts'
+import type { Box } from '../world/land.ts'
 import { Ground } from './ground.ts'
 import { isle } from './isle.ts'
 import { Quarry } from './quarry.ts'
@@ -103,6 +104,8 @@ export type Shot = {
   // 影と縁取りを付ける体。先頭が主人公。
   // 主人公に詰め寄っている敵の数。
   pressed: number
+  // 大きな敵と体が重なっている度合い。
+  loomed: number
   figures: readonly { x: number; y: number; z: number; tall: number }[]
   sight: Sight
   air: Air
@@ -174,6 +177,8 @@ export class Stage {
   private space: Space | undefined
   private current = 0
   private blend = 0
+  // 溶かしている前の画面の表示と、中心の画素。
+  private left: { v: View; x: number; y: number } | undefined
   private melting = false
   // 前のコマの画面が、同じ場所の絵として残っているか。
   private drawn = false
@@ -185,6 +190,7 @@ export class Stage {
   private window = { x: 0, y: 0, z: 0, r: 1.5 }
   private gap = 0
   private crush = 0
+  private loom = 0
   private hiding: readonly Item[] = []
   private bloom = 0
   lost = false
@@ -329,9 +335,9 @@ export class Stage {
     this.paint.cold = (it) => cold.has(it.id)
     for (const it of turned) this.backdrop.recolor(it)
   }
-  // 水位を変えた後に、地面を計算し直す。
-  flood() {
-    this.ground.refresh()
+  // 水位や家が変わった後に、その辺りの地面を計算し直す。
+  redo(touches: (layer: number, box: Box) => boolean) {
+    this.ground.refresh(touches)
   }
   // 画面に入る物が揃ったか。読み込み中と暗転の終わりを決める。
   // 画面の隅は、中央から18 mほど離れている。
@@ -375,7 +381,7 @@ export class Stage {
   }
   // 別の場所へ移る前に、行き先の地面と部品を頼んでおく。
   prepare(x: number, y: number, layer: number) {
-    this.ground.ask(layer, x, y, 19)
+    this.ground.foresee(layer, x, y, 19)
     if (!this.site) return
     for (const it of this.site.itemsNear(layer, x - 30, y - 30, x + 30, y + 30, new Set()))
       this.atlas.want(it.part)
@@ -590,7 +596,7 @@ export class Stage {
       this.drawn = false
       return
     }
-    this.blend = swapped && this.drawn ? 1 : Math.max(0, this.blend - dt / 0.22)
+    this.blend = swapped && this.drawn ? 1 : Math.max(0, this.blend - dt / 0.3)
     this.drawn = true
     const v = backdrop.view!
     const camera = { ...s.camera, k: v.k, angle: v.angle, tilt: v.tilt },
@@ -614,6 +620,7 @@ export class Stage {
     // 開いた戸のように動く物は、背景とは別に抜く。
     const leaf = hero.tall > 0 && s.things.some((t) => this.hides(t, hero, camera, 0.05))
     this.crush += (Math.min(1, s.pressed * 0.6) - this.crush) * (1 - Math.exp(-dt * 9))
+    this.loom += (s.loomed - this.loom) * (1 - Math.exp(-dt * 9))
     this.gap += ((leaf || hidden ? 1 : 0) - this.gap) * (1 - Math.exp(-dt * 9))
     // 敵が間合いに入ったら、二人が入る広さまで抜く。
     const { rival } = s,
@@ -761,7 +768,7 @@ export class Stage {
     gl.uniform3f(light.at('dim'), ...s.sky.dim)
     gl.uniform1f(light.at('blood'), s.sky.blood)
     gl.uniform1i(light.at('cave'), v.layer ? 1 : 0)
-    gl.uniform1f(light.at('pressed'), this.crush)
+    gl.uniform2f(light.at('pressed'), this.crush, Math.max(this.crush, this.loom))
     gl.uniform1f(light.at('fog'), s.sky.fog)
     gl.uniform1f(light.at('rainy'), s.sky.wet)
     gl.uniform2f(light.at('clouds'), ...s.sky.clouds)
@@ -863,13 +870,33 @@ export class Stage {
     gl.useProgram(finish.p)
     gl.uniform4f(finish.at('mood'), ...s.mood)
     gl.uniform4f(finish.at('pulse'), ...s.pulse)
-    gl.uniform1f(finish.at('blend'), this.blend)
+    const { old, here, gone } = this.dolly(v, at)
+    gl.uniform1f(finish.at('blend'), old)
+    gl.uniform3f(finish.at('here'), ...here)
+    gl.uniform3f(finish.at('gone'), ...gone)
     gl.uniform1f(finish.at('swarm'), s.swarm ?? 0)
     gl.uniform2i(finish.at('origin'), at.x, -at.y)
     this.full()
     gl.enable(gl.DEPTH_TEST)
     this.bloom = s.plain ? 0 : s.mood[0]
     this.present()
+  }
+  // 前後の絵を、途中の拡大率と中心にそろえる。
+  private dolly(v: View, at: { x: number; y: number }) {
+    const old = smooth(0, 1, this.blend),
+      { left } = this
+    if (!this.blend) this.left = { v, x: at.x, y: at.y }
+    if (!this.blend || !left || left.v.angle !== v.angle || left.v.tilt !== v.tilt)
+      return { old, here: [0, 0, 1] as const, gone: [0, 0, 1] as const }
+    const { k } = left.v,
+      wide = k * (v.k / k) ** (1 - old)
+    const mx = mix(at.x / v.k, left.x / k, old),
+      my = mix(at.y / v.k, left.y / k, old)
+    return {
+      old,
+      here: [mx * v.k - at.x, at.y - my * v.k, v.k / wide] as const,
+      gone: [mx * k - left.x, left.y - my * k, k / wide] as const,
+    }
   }
   // 地面の画素だけに重ねるので、物と体を描く前に塗る。
   private scuff(s: Shot, v: View, ox: number, oy: number) {

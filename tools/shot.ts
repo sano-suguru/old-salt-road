@@ -1,8 +1,13 @@
 import { spawn } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { chromium } from '@playwright/test'
+import { usage } from './usage.ts'
 
-// 確認用の画面を撮る。例: node tools/shot.ts name '?hour=14&x=433'
+usage(`node tools/shot.ts 名前 [画面の問い合わせ…]
+例: node tools/shot.ts name '?hour=14&x=433'
+確認用の画面を撮る。`)
+
+// 確認用の画面を撮る。
 declare global {
   interface Window {
     lab?: { ready: boolean; log: number[]; stage: { detail: unknown } }

@@ -1,7 +1,4 @@
 // 獣、小さな生き物、空を飛ぶ者の姿と動きを、ゲームと同じ投影で PNG に並べる。
-// node tools/lineup-beasts.ts <種類…> [--show=gaits,acts,moods,dirs,dead,seeds,line] [--k=48] [--night] [--mask]
-//   [--act=bite] [--frames=10] [--form=stone:1] [--aloft=2] [--speed=1.2] [--seed=1] [--wide=2 --tall=1.6] [--scale=2] [--out=名前]
-// gaits は歩く、速足、全力疾走、acts は全ての動作、line は全種類を人と並べる。行が場面、列が時刻か向き。
 import path from 'node:path'
 import { Cast, register } from '../src/body/index.ts'
 import { Volumes } from '../src/body/core/volume.ts'
@@ -9,6 +6,11 @@ import type { Mind, Subject } from '../src/body/subject.ts'
 import { beasts } from '../src/body/foe/beasts.ts'
 import { shapes } from './lineup.ts'
 import { render, sheet } from './preview.ts'
+import { usage } from './usage.ts'
+
+usage(`node tools/lineup-beasts.ts <種類…> [--show=gaits,acts,moods,dirs,dead,seeds,line] [--k=48] [--night] [--mask]
+  [--act=bite] [--frames=10] [--form=stone:1] [--aloft=2] [--speed=1.2] [--seed=1] [--wide=2 --tall=1.6] [--scale=2] [--out=名前]
+gaits は歩く、速足、全力疾走、acts は全ての動作、line は全種類を人と並べる。行が場面、列が時刻か向き。`)
 
 register(beasts)
 type Card = {

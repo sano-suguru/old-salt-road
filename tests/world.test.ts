@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { foeOf } from '../src/sim/data/foes.ts'
 import { build, found, proven } from '../src/world/build.ts'
 import { toBlood } from '../src/world/land.ts'
 import { run, village } from './sim-arena.ts'
@@ -61,6 +62,11 @@ describe('世界の配置', () => {
     expect(unreached(site, ['closing', 'closed'], 'village')).toEqual([])
     expect(site.seats.filter((s) => inside(s) && site.shown(s))).toEqual([])
     expect(site.doors.filter((d) => inside(d) && site.shown(d))).toEqual([])
+  })
+  it('屋内に入れない大きさの敵を、家の中に置かない', () => {
+    const site = build(1)
+    const huge = site.seats.filter((v) => foeOf(v.kind).r > 0.6 && site.room(v))
+    expect(huge.map((v) => v.id)).toEqual([])
   })
   it('同じ種からは同じ世界ができ、id は重ならない', () => {
     const a = build(3),

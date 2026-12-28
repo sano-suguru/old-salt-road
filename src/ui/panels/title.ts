@@ -120,6 +120,13 @@ const convicts: Record<ClassId, { crime: string; plea: string; can: string }> = 
     can: '錠を破り、鉤で引き寄せる。血の匂いで気づかれる。',
   },
 }
+// 絵の中で、それぞれが座っている範囲。左、上、幅、高さ。
+const frames: Record<ClassId, readonly [number, number, number, number]> = {
+  knight: [50, 40, 125, 165],
+  headsman: [195, 65, 135, 150],
+  hunter: [335, 25, 140, 115],
+  robber: [365, 140, 130, 125],
+}
 // 4人の姿は後ろの画面に描く。ここでは、選ぶ所を各人の姿に重ね、言葉を下の字幕に出す。
 export function classPanel(
   now: ClassId,
@@ -140,6 +147,8 @@ export function classPanel(
         const b = button('', () => pick(c), c === now ? 'on' : '')
         b.setAttribute('aria-label', classNames[c])
         b.dataset['cls'] = c
+        for (const [i, k] of ['--x', '--y', '--w', '--h'].entries())
+          b.style.setProperty(k, String(frames[c][i]))
         // 決めるのは Enter だけにする。姿を押し直しても、選ぶだけで始まらない。
         b.addEventListener('click', (e) => c === now && e.detail === 0 && go())
         b.addEventListener('focus', () => c !== now && pick(c))

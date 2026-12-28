@@ -183,14 +183,17 @@ export const ground = {
     deep = 0.7,
     bank = 2.2,
   ): Op[] {
-    const t = trail(curved(path, 4), wide / 2 + bank + 1),
+    const t = trail(curved(path, 4), wide / 2 + bank + 3),
       level = (s: number) => mix(z0, z1, s / t.long)
     return [
       {
         box: t.box,
         cut: true,
-        height: (px, py, h) => {
+        height: (px, py, was) => {
           const q = beside(t, px, py),
+            // 斜面を横切る所では、低い側に岸を盛る。盛らないと、水面が空中で切れる。
+            lip = level(q.s) + 0.22,
+            h = was < lip ? mix(lip, was, smooth(wide / 2 + 1.2, wide / 2 + bank + 2.6, q.d)) : was,
             d = q.d + (cloud(px * 0.3, py * 0.3, 3) - 0.5) * 0.8,
             bed =
               level(q.s) -
@@ -548,6 +551,10 @@ export class Land {
     this.wet.push(t)
     if (this.wet.length > 300) this.wet.shift()!.paint = undefined
     return paint
+  }
+  // 名前の付いた水面の範囲。
+  washed(names: readonly string[]) {
+    return this.ops.flatMap((o) => (o.name && names.includes(o.name) ? [o.box] : []))
   }
   // 水位を変えた後に、名のある水域に掛かる升の水面だけを作り直す。
   refill() {

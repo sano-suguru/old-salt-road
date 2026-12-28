@@ -2,9 +2,11 @@ import { spawn } from 'node:child_process'
 import { chromium } from '@playwright/test'
 import type { App } from '../src/app/app.ts'
 import type { spawn as spawnFoe } from '../src/sim/foes/spawn.ts'
+import { usage } from './usage.ts'
+
+usage(`例: node tools/measure.ts 村の昼 群れ --seconds=30 --size=1920x1080 --light --gpu`)
 
 // 同じ場面でコマの間隔、更新、描画準備の時間を測る。
-// 例: node tools/measure.ts 村の昼 群れ --seconds=30 --size=1920x1080 --light --gpu
 declare global {
   interface Window {
     app: App

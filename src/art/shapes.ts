@@ -50,6 +50,8 @@ export const stuff = {
   tint: 36,
   // 布や陶器など、部品ごとに色を決める物。u は帯の番号、v は明るさ、s はむら。
   dye: 37,
+  // 桶や樋にたまった血の広い面。
+  pool: 38,
 } as const
 let kind = 0,
   u = 0,
@@ -172,6 +174,21 @@ export function finish(x: number, y: number, z: number) {
               ? special.vein
               : special.ember,
         0,
+        1,
+      )
+    }
+    case stuff.pool: {
+      // 全体を光らせると溶岩に見えるので、暗い面に光る筋だけを走らせる。
+      const thread = Math.abs(cloud(x * 2.4, y * 2.4, 7) - 0.5)
+      if (thread < 0.045)
+        return set(
+          thread < 0.012 ? special.blaze : thread < 0.028 ? special.vein : special.ember,
+          0,
+          1,
+        )
+      return set(
+        tone.gore,
+        0.08 + 0.2 * grain(x * 3, y * 7, 9) + (grain(x * 9, y * 9, 10) > 0.86 ? 0.18 : 0),
         1,
       )
     }
