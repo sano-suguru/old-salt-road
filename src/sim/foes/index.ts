@@ -21,6 +21,7 @@ import * as dead from './dead.ts'
 import { doze } from './doze.ts'
 import * as giants from './giants.ts'
 import { face, halt, part, settle } from './move.ts'
+import { pilgrim } from './pilgrim.ts'
 import * as small from './small.ts'
 import { arise, calmed, settleSeat, spawn } from './spawn.ts'
 
@@ -56,8 +57,10 @@ const brains: Record<Exclude<Brain, 'boss'>, Think> = {
   prey: small.prey,
   crow: air.crow,
   dog: small.dog,
+  pilgrim,
 }
-const isBoss = (kind: string) => (bosses as readonly string[]).includes(kind)
+// 離れても諦めず、片付けもしない者。
+const isBoss = (kind: string) => kind === 'pilgrim' || (bosses as readonly string[]).includes(kind)
 // 近くの敵を選び直し、まだ現れていない配置を加える。
 export function gather(g: Game) {
   const { state } = g,

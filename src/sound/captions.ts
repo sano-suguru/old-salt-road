@@ -232,6 +232,14 @@ const voiced: Record<string, Said> = {
     moan: '大きな骨の軋む音',
     roar: '鐘と骨のけたたましい音',
   },
+  pilgrim: {
+    step: '高い所を踏む重い足音',
+    bell: '高い所で揺れる鈴の音',
+    hush: '鈴の音が止んだ',
+    moan: '頭の上から降る長い息',
+    creak: '屋根を探る手の音',
+    heave: '大きな腕の軋む音',
+  },
   caller: {
     call: '息継ぎのない呼び声',
     whisper: '重なるささやき声',

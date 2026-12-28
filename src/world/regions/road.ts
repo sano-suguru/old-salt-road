@@ -97,6 +97,12 @@ function toVillage(s: Site) {
   s.seat('carrier', 'walker', { ...v.at(6, 1.2), turn: v.turn + Math.PI }, { routine: 'carry' })
 }
 function toCity(s: Site) {
+  // 昼は、戸も壁もない藁屋根の小屋に見える。
+  s.seat('pilgrim', 'pilgrim', { ...s.at(604, 206), turn: -0.02 })
+  s.post('hut', 'sign', '藁屋根の小屋', s.at(606.4, 209.6), {
+    text: '戸も壁もない。曲がった柱が二本、膝のように屋根を支えている。軒に、小さな鈴が下がっている。',
+    reach: 2.6,
+  })
   let v = verge(s, 'village-city', 0.17)
   v.put('milestone', 0, -3)
   v.put('gibbet', 4, -4.6, q)

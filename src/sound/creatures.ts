@@ -566,6 +566,27 @@ export const creatures: Record<string, Creature> = {
       use('toll', 0.16, { at: 0.55, rate: 0.5, low: 900 }),
     ],
   },
+  pilgrim: {
+    calm: [use('wheeze', 0.8, { rate: 0.42, length: 2.6, attack: 0.4 }), use('windOpen', 0.3)],
+    fierce: [use('bigCreak', 0.7, { rate: 0.55 }), use('wheeze', 0.6, { at: 0.2, rate: 0.4 })],
+    says: {
+      bell: [
+        use('handbell', 0.35, { rate: 2.1 }),
+        use('handbell', 0.26, { rate: 2.62, at: 0.17 }),
+        use('handbell', 0.3, { rate: 1.86, at: 0.46 }),
+        use('handbell', 0.16, { rate: 2.9, at: 0.61 }),
+      ],
+      hush: [use('gasp', 0.8, { rate: 0.4, length: 1.1 })],
+      creak: [use('drag', 0.7, { rate: 0.5 }), use('bigCreak', 0.5, { at: 0.2, rate: 0.9 })],
+      heave: [use('bigCreak', 0.8, { rate: 0.62 }), use('bone', 0.5, { at: 0.3, rate: 0.4 })],
+    },
+    // 屋根では、体の重さに遅れて瓦と梁が割れる。
+    step: (g) => [
+      ...vary(g, { rate: 0.55, gain: 1.1 }),
+      use('bone', 0.45, { rate: 0.4 }),
+      use('earth', 0.8, { at: 0.05, rate: 0.7, length: 1.4 }),
+    ],
+  },
   caller: {
     calm: [
       use('whisper', 0.6, { back: true, rate: 0.95 }),

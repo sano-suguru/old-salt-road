@@ -90,6 +90,7 @@ export type Brain =
   | 'prey'
   | 'crow'
   | 'dog'
+  | 'pilgrim'
   | 'boss'
 const grab = (harm: number, o: Partial<Blow> = {}): Blow => ({
   name: 'grab',
@@ -1514,6 +1515,25 @@ export const foes = {
     ],
     brain: 'boss',
     heavy: true,
+  },
+  // 体は屋根より上にある。r と tall は、矢の当たる胴の大きさ。
+  pilgrim: {
+    name: '巡礼者',
+    size: 'boss',
+    r: 1.6,
+    tall: 9,
+    hp: 9999,
+    poise: 99999,
+    slow: 0.8,
+    walk: 1.6,
+    fast: 0,
+    turn: 0.7,
+    sight: 58,
+    hear: 1.7,
+    helmed: true,
+    armour: { slash: 0.1, pierce: 0.1, blunt: 0.1 },
+    blows: [],
+    brain: 'pilgrim',
   },
 } satisfies Record<string, FoeDef>
 export type FoeKind = keyof typeof foes

@@ -19,7 +19,7 @@ export type Around = {
   // 見上げるほど高い塔の近く。
   tall: boolean
   // 家より高い敵のそば。戦いの間も、頭が画面に入るまで引く。
-  loom: boolean
+  loom: number
   narrow: boolean
 }
 // 部屋の出入りと追跡はすぐに、眺めの良し悪しは続いた時だけ切り替える。
@@ -31,7 +31,7 @@ export class Framing {
     const base = a.indoors || (a.under && !a.fight && !a.vast) ? steps.indoors : steps.open
     const want = a.fight
       ? a.loom
-        ? -1
+        ? -a.loom
         : 0
       : a.tall && !a.indoors
         ? -2
@@ -132,7 +132,7 @@ export class Watch {
   private seen = -9
   private grand = false
   private tall = false
-  private loom = false
+  private loom = 0
   private tight = false
   private pull: Spot = { x: 0, y: 0 }
   private raise: Spot = { x: 0, y: 0 }
@@ -141,7 +141,8 @@ export class Watch {
     this.framing.reset()
     this.next = 0
     this.seen = -9
-    this.grand = this.tall = this.loom = this.tight = false
+    this.grand = this.tall = this.tight = false
+    this.loom = 0
     this.pull = this.raise = this.lean = { x: 0, y: 0 }
   }
   // 大きさの段と、画面の画素で測ったずれを返す。
@@ -194,7 +195,7 @@ export class Watch {
     seconds: number,
   ) {
     let best = 0,
-      loom = false,
+      loom = 0,
       up = 0
     const pull = { x: 0, y: 0 }
     const attract = (p: Spot, weight: number) => {
@@ -211,11 +212,19 @@ export class Watch {
       if (f.dead !== undefined || !giant(f.kind) || !shown(f)) continue
       this.seen = seconds
       attract(f, 46)
-      const { tall } = foeOf(f.kind)
-      if (tall < looming.tall || Math.hypot(f.x - eye.x, f.y - eye.y) > looming.near) continue
-      loom = true
+      const top = foeOf(f.kind).tall + (f.aloft ?? 0),
+        tower = top > 16
+      if (
+        top < looming.tall ||
+        Math.hypot(f.x - eye.x, f.y - eye.y) > looming.near * (tower ? 1.5 : 1)
+      )
+        continue
+      loom = Math.max(loom, tower ? 2 : 1)
       const back = (eye.x - f.x) * Math.sin(angle) + (eye.y - f.y) * Math.cos(angle)
-      up = Math.max(up, lift(looming.k, back, f.z + tall - eye.z, looming.most))
+      up = Math.max(
+        up,
+        lift(tower ? under.k : looming.k, back, f.z + top - eye.z, tower ? 105 : looming.most),
+      )
     }
     this.loom = loom
     this.raise = { x: -Math.sin(angle) * up, y: -Math.cos(angle) * up }
@@ -245,7 +254,7 @@ export class Watch {
       }
     this.pull = pull
     // 向きを変えて見失っても、すぐには戻さない。
-    this.tall = high
+    this.tall = high || loom > 1
     this.grand = front || seconds - this.seen < 3
     this.tight = (indoors || eye.layer > 0) && narrow(sight, this.tight)
   }

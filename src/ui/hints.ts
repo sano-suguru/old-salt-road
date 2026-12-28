@@ -176,6 +176,11 @@ export const hints: readonly Hint[] = [
     long: 7,
   },
   {
+    id: 'pilgrim',
+    text: '鈴の音が止んだら、見られている。屋根の下へ入るか、暗い所で {crouch} でしゃがみ、動かずに待つ',
+    long: 10,
+  },
+  {
     id: 'behind',
     text: '背を向けた側の敵は見えない。近くにいれば足元の影で、離れていれば音の向きで分かる',
     when: (g) => behind(g, 7),

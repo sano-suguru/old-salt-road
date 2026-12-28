@@ -6,6 +6,7 @@ import { eye } from './eye.ts'
 import { caller } from './caller.ts'
 import { sexton } from './sexton.ts'
 import { congregation } from './congregation.ts'
+import { pilgrim } from './pilgrim.ts'
 import { troll } from './troll.ts'
 
 export const giants: Record<string, Body> = {
@@ -17,4 +18,5 @@ export const giants: Record<string, Body> = {
   caller,
   eye,
   sexton,
+  pilgrim,
 }

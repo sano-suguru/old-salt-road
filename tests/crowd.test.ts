@@ -6,7 +6,16 @@ import { bagAt, carry, hunting, put, reload, run, use, village, arena } from './
 
 // 置いてある敵の数と、つながれた犬。
 const site = build(1)
-const bosses = new Set(['oswald', 'congregation', 'golm', 'caller', 'eye', 'knell', 'sexton'])
+const alone = new Set([
+  'oswald',
+  'congregation',
+  'golm',
+  'caller',
+  'eye',
+  'knell',
+  'sexton',
+  'pilgrim',
+])
 const by = new Map<string, Set<string>>()
 const count = new Map<string, number>()
 for (const s of site.seats) {
@@ -15,9 +24,9 @@ for (const s of site.seats) {
   by.set(s.kind, (by.get(s.kind) ?? new Set()).add(s.id.split('/')[1]!))
 }
 describe('敵の数', () => {
-  it('世界に1体だけの敵は、ボスに限る', () => {
-    expect([...count].filter(([k, n]) => n < 2 && !bosses.has(k))).toEqual([])
-    expect([...bosses].filter((k) => count.get(k) !== 1)).toEqual([])
+  it('世界に1体だけの敵は、ボスと巡礼者に限る', () => {
+    expect([...count].filter(([k, n]) => n < 2 && !alone.has(k))).toEqual([])
+    expect([...alone].filter((k) => count.get(k) !== 1)).toEqual([])
   })
   it('大きな敵は、楔を打つ前から、離れた二つ以上の土地と道に4体以上いる', () => {
     for (const k of ['kelpie', 'bearer', 'troll', 'bowel', 'charger']) {

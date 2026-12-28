@@ -12,7 +12,7 @@ const plain: Around = {
   vast: false,
   grand: false,
   tall: false,
-  loom: false,
+  loom: 0,
   narrow: false,
 }
 const settle = (f: Framing, o: Partial<Around>, seconds: number) => {

@@ -13,6 +13,7 @@ const acts: Record<string, readonly string[]> = {
   caller: ['call', 'lash', 'snatch', 'recoil'],
   eye: ['glare', 'blink', 'burst'],
   sexton: ['slam', 'sweep', 'reach', 'pulse', 'kneel'],
+  pilgrim: ['press', 'feel'],
 }
 const forms: Record<string, readonly Record<string, number>[]> = {
   troll: [{ toX: 9, toY: 3 }],
@@ -26,6 +27,7 @@ const forms: Record<string, readonly Record<string, number>[]> = {
     { phase: 2, open: 1 },
     { phase: 3, vein: 1 },
   ],
+  pilgrim: [{ awake: 0 }, { awake: 0.4 }, { hx: 7, hy: 2, hz: 5 }],
 }
 const kinds = Object.keys(giants)
 const subject = (kind: string, more: Partial<Subject> = {}): Subject => ({
@@ -153,4 +155,5 @@ const high = (kind: string, form: Record<string, number>) =>
 test('髪を切られた呼び声は低く下がり、眠る鐘楼は手足を畳む', () => {
   expect(high('caller', { hair: 0 })).toBeLessThan(high('caller', { hair: 1 }) - 1)
   expect(high('knell', { awake: 0 })).toBeLessThan(high('knell', { awake: 1 }) - 1)
+  expect(high('pilgrim', { awake: 0 })).toBeLessThan(high('pilgrim', { awake: 1 }) / 2)
 })

@@ -1,6 +1,7 @@
 import { dist } from '../../core/math.ts'
 import { along } from '../../world/lay/wayside.ts'
-import { scene } from '../events.ts'
+import { runner, scene } from '../events.ts'
+import { wend } from '../foes/pilgrim.ts'
 import { spawn } from '../foes/spawn.ts'
 import type { Game } from '../game.ts'
 import type { Foe } from '../state.ts'
@@ -27,6 +28,7 @@ const place = (
   const at = side(v, a, b)
   return spawn(g, kind, { layer: 0, ...at, z: g.space.ground(0, at.x, at.y), turn }, o)
 }
+runner(wend)
 // 渡し場から村への道。着いた人が代わっても、同じ道を同じ眺めで歩かせない。
 const cross = along('ferry-village', 0.345)
 const side = (v: Spot, a: number, b: number) => ({
