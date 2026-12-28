@@ -85,6 +85,21 @@ describe('点灯夫', () => {
     expect(f.form['cut']).toBe(1)
     expect(h.hp).toBeLessThan(100)
   })
+  it('血が抜ける速さは、殴り続けていても変わらない', () => {
+    const { g, f, h } = lay({ at: 3, x: 1.6 })
+    Object.assign(f, { facing: 0, mind: 'wary', aware: 0 })
+    g.state.flags['gone'] = 1
+    run(g, 3)
+    const from = f.hp
+    let struck = 0
+    run(g, 450, () => {
+      if (f.act) struck++
+      h.hp = 100
+      return { crouch: true }
+    })
+    expect(struck).toBeGreaterThan(60)
+    expect(from - f.hp).toBeGreaterThan(40)
+  })
   it('掲げた光は死者を呼び寄せ、物陰には届かない', () => {
     expect(flash(false)).toMatchObject({ called: true })
     expect(flash(false).lost).toBeGreaterThan(5)

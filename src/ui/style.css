@@ -255,13 +255,15 @@ input[type='range']:focus-visible {
 .hud kbd {
   text-shadow: none;
 }
-.prompt {
+.prompt,
+.stair {
   position: absolute;
   left: 0;
   top: 0;
   width: 0;
 }
-.prompt p {
+.prompt p,
+.stair p {
   position: relative;
   width: max-content;
   transform: translateX(-50%);

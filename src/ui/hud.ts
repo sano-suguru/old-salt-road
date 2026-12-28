@@ -22,7 +22,7 @@ type Body = { x: number; y: number; foot: number }
 export class Hud {
   readonly root = el('div', 'hud')
   private prompt = el('div', 'prompt')
-  private stair = el('div', 'prompt stair')
+  private stair = el('div', 'stair')
   private says = el('div', 'says')
   // 次に助言と体の不調を見直す時刻。
   private check = 0

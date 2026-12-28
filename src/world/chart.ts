@@ -214,7 +214,7 @@ const inner: Record<Place, number> = {
   forest: 105,
   flower: 46,
 }
-const discs = keysOf(places).map((id) => ({ id, ...places[id], r: inner[id] }))
+const discs = keysOf(places).map((id) => ({ id, x: places[id].x, y: places[id].y, r: inner[id] }))
 // いちばん近い地域の縁までの距離。地域の内側は負。
 export function outside(x: number, y: number) {
   let least = 1e9

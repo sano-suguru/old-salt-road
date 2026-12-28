@@ -96,7 +96,9 @@ function tread(g: Game, f: Foe) {
 function grope(g: Game, f: Foe, d: FoeDef, v: View) {
   const h = g.state.hero,
     { form } = f
-  f.hp -= 5 / rate
+  // 殴っている間はここへ来ないので、その分もまとめて減らす。
+  f.hp -= (5 * (g.tick - (form['bled'] ?? g.tick - 1))) / rate
+  form['bled'] = g.tick
   if (f.hp <= 0) {
     fell(g, f, f.facing, 'blood')
     return

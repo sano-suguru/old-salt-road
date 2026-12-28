@@ -99,11 +99,11 @@ function toVillage(s: Site) {
   s.seat('carrier', 'walker', { ...v.at(6, 1.2), turn: v.turn + Math.PI }, { routine: 'carry' })
   shipped(s)
 }
+// 管が通る所の、道の中心から右への距離。
+const aside = (u: number) => (u < 0.29 ? -7 : u < 0.313 ? -4.2 : 3.9)
 // 村から港へ血を送った管。道の北を通り、一度だけ道をまたぐ。途中で落ち、今は何も流れない。
 function shipped(s: Site) {
   const id = 'ferry-village',
-    // 道の中心から、右への距離。
-    aside = (u: number) => (u < 0.29 ? -7 : u < 0.313 ? -4.2 : 3.9),
     spot = (u: number) => {
       const { x, y, turn } = along(id, u),
         b = aside(u)
