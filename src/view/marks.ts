@@ -11,6 +11,7 @@ import {
 } from '../render/scuffs.ts'
 import type { Game } from '../sim/game.ts'
 import { burst } from '../sim/foes/giants.ts'
+import { lightAt } from '../sim/lamps.ts'
 import type { Foe, Mark, Print } from '../sim/state.ts'
 import { ways, type Soil } from '../world/soil.ts'
 
@@ -83,8 +84,10 @@ export function cracks(g: Game, out: Scuffs) {
       size = 0.7 + 1.1 * t,
       base = { flip: false, rim: 0.12, far: 20 }
     out.put(crackFrame, p, { ...base, size, tint: [0.012, 0.006, 0.008], alpha: 0.92 })
-    // 裂け目の底に、神の血が見えてくる。暗い床でも、立っている所が裂けると分かるようにする。
-    out.put(seamFrame, p, { ...base, size, tint: [2.8, 0.8, 0.16], alpha: 0.2 + 0.75 * t })
+    // 裂け目の底に、神の血が見えてくる。暗い所では光って足元を知らせ、明るい所では濡れた赤に沈む。
+    const lit = Math.sqrt(lightAt(g, { ...p, layer: f.layer })),
+      tint = blend([2, 0.48, 0.1], [0.13, 0.012, 0.01], lit)
+    out.put(seamFrame, p, { ...base, size, tint, alpha: 0.2 + 0.75 * t })
   }
 }
 type Place = { x: number; y: number; facing: number; aloft: number }

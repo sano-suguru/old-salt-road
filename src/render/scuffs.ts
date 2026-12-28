@@ -148,7 +148,7 @@ export function scuffs(set: (x: number, y: number, c: number, a?: number) => voi
         set(wingFrame.x + x, wingFrame.y + y, 0xffffff)
   for (const [at, thick] of [
     [crackFrame, 1],
-    [seamFrame, 0.36],
+    [seamFrame, 0.2],
   ] as const)
     cracks(thick, (x, y) => {
       const u = Math.floor(x - at.ox),
