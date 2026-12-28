@@ -843,8 +843,17 @@ export function chopBlock(x: number, y: number, z: number) {
       0.12,
     )
   else put(d, stuff.bark, z, a * 0.3)
-  // 食い込んだ斧
-  put(rod(x, y, z, [0.02, 0, 0.5], [-0.42, 0.12, 0.78], 0.032), stuff.wood, x, z, 1)
+  // 食い込んだ斧。柄は折れて、頭だけが残っている。持って行ける道具に見せない。
+  put(
+    Math.max(
+      rod(x, y, z, [0.02, 0, 0.5], [-0.14, 0.04, 0.6], 0.03),
+      -x - 0.1 + 0.05 * Math.sin(y * 90 + z * 40),
+    ),
+    stuff.wood,
+    x,
+    z,
+    1,
+  )
   dye(box(...bent(x - 0.05, y), z - 0.45, 0.05, 0.034, 0.1), tone.iron, 0.75, 0.2)
   for (const [u, v, w] of [
     [0.36, 0.26, 0.4],

@@ -72,7 +72,7 @@ const glossy: Partial<Record<Tone, number>> = {
   iron: 170,
   mire: 36,
   flesh: 120,
-  gore: 190,
+  gore: 90,
   // 角の照り返しを付けない。細かい葉ではほぼ全体に乗り、菓子のような淡い色に見える。
   russet: 0,
   moss: 0,

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { toward } from '../src/core/math.ts'
+import { fallen } from '../src/sim/bosses/congregation.ts'
 import { foeOf } from '../src/sim/data/foes.ts'
 import { start } from '../src/sim/foes/blow.ts'
 import { Game } from '../src/sim/game.ts'
@@ -380,4 +381,18 @@ test('網小屋の広い戸口は、戸と呼ぶ', () => {
   const texts = offers(g).map((o) => o.text)
   expect(texts.some((v) => v.startsWith('戸を'))).toBe(true)
   expect(texts.some((v) => v.startsWith('門'))).toBe(false)
+})
+
+const told = (setup: (g: Game) => void) => {
+  const g = marsh({ x: 755, y: 562 })
+  setup(g)
+  g.news.length = 0
+  fallen(g)
+  expect(g.flag('congregationDown')).toBe(1)
+  return g.news.some((n) => 'text' in n && n.text.includes('水の中の影'))
+}
+test('水の中の影が静まった知らせは、沼で倒した時だけ出す', () => {
+  expect(told(() => {})).toBe(true)
+  expect(told((g) => (g.state.ending = 'stop'))).toBe(false)
+  expect(told((g) => (g.state.hero.layer = 11))).toBe(false)
 })

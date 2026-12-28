@@ -328,5 +328,5 @@ export function wyvern(out: Volumes, s: Subject, seconds: number, m: Puppet): Dr
     }
   }
   const d = spots(b, [0.3, 0, 0], [0.2, 0, 0])
-  return live ? { ...d, glow: [d.head] } : d
+  return d
 }

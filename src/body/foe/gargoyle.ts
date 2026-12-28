@@ -310,5 +310,5 @@ export function gargoyle(out: Volumes, s: Subject, seconds: number, m: Puppet): 
       out.put(folded[j](), pinned(b.chest, [0.12, (j ? 1 : -1) * 0.1, 0.15]), dress)
   if (!live) shatter(out, from, s, s.dead!)
   const d = spots(b, [0.18, 0, 0])
-  return live && !asIs ? { ...d, glow: [d.head, d.chest] } : d
+  return d
 }

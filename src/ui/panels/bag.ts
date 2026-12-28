@@ -26,7 +26,7 @@ export function bagPanel(
 ) {
   const h = g.state.hero,
     { time } = g.state
-  const root = el('div', 'panel wide')
+  const root = el('div', 'panel wide bag')
   const tab = (id: BagView['tab'], name: string) => {
     const b = button(
       name,

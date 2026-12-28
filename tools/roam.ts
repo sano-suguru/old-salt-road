@@ -4,9 +4,11 @@ import { chromium } from '@playwright/test'
 import type { App } from '../src/app/app.ts'
 import { roads } from '../src/world/chart.ts'
 import type { Path } from '../src/world/space.ts'
+import { usage } from './usage.ts'
+
+usage(`例: node tools/roam.ts --minutes=60 --out=coverage/roam`)
 
 // すべての道を歩きながら、画面の向き、拡大、画質を切り替え、例外と止まりを調べる。
-// 例: node tools/roam.ts --minutes=60 --out=coverage/roam
 declare global {
   interface Window {
     app: App

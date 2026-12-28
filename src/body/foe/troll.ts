@@ -9,7 +9,7 @@ import type { Body } from '../index.ts'
 import type { Drawn } from '../motion/human.ts'
 import { stride } from '../motion/step.ts'
 import type { Subject } from '../subject.ts'
-import { brute, lamps, type Shown } from './giant/brute.ts'
+import { brute, type Shown } from './giant/brute.ts'
 import { mirrored, type Key } from './giant/pose.ts'
 import { snapped, trollBuild, trophy, type Trophy } from './giant/troll.ts'
 
@@ -416,7 +416,7 @@ function draw(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
     lost: s.lost,
     ...(crippled && { adjust: crawl(m) }),
   })
-  const { p, live } = shown
+  const { p } = shown
   if (crippled)
     for (const i of [0, 1] as const) {
       const from = at(p.hips, [0, i ? 0.17 : -0.17, 0])
@@ -431,8 +431,7 @@ function draw(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
     }
   trinkets(out, s, m, shown)
   rubble(out, s, shown)
-  const knees = p.legs.map(([k]): Vec => k)
-  return lamps(shown.spots, live, [at(p.torso, [0.34, 0.02, 0.2]), ...knees])
+  return shown.spots
 }
 // 膝を砕かれた姿。腰を落とし、残った腿を引きずって腕で進む。
 const crawl = (m: Puppet) => (pose: Pose) => {

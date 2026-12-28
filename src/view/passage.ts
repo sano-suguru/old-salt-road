@@ -451,6 +451,7 @@ export class Passage {
       bodies: this.bodies,
       figures,
       pressed: 0,
+      loomed: 0,
       sight: this.sight,
       air: this.air,
       beat,

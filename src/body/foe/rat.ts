@@ -319,7 +319,7 @@ const moves: Nature['moves'] = {
 const coats = [0x4f463e, 0x3b3638, 0x67594a]
 export function rat(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
   const q = (n: number) => trait(s.seed, n)
-  const { built, live } = living(out, s, seconds, m, {
+  const { built } = living(out, s, seconds, m, {
     rig,
     parts: kits[s.seed & 1]!,
     size: (s.size ?? 1) * (0.5 + q(17) * 0.12),
@@ -340,5 +340,5 @@ export function rat(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn
     turning: 12,
   })
   const d = spots(built, [0.1, 0, 0])
-  return live ? { ...d, glow: [d.head] } : d
+  return d
 }

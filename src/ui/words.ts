@@ -1,8 +1,11 @@
+import { wrap } from '../core/math.ts'
+import { foeOf } from '../sim/data/foes.ts'
 import { itemOf } from '../sim/data/items.ts'
 import { freshWord, loadWord, wearWord, weightWord } from '../sim/data/words.ts'
 import { load } from '../sim/bag.ts'
 import { bleeding } from '../sim/hurt.ts'
 import { most } from '../sim/body.ts'
+import type { Game } from '../sim/game.ts'
 import { stageOf, type ClassId, type Hero, type Stack, type State } from '../sim/state.ts'
 
 // 画面に出す言葉。数値は出さず、段階で伝える。
@@ -137,7 +140,7 @@ export function bodyWords(h: Hero): { text: string; bad: 0 | 1 | 2; told: boolea
 }
 export const burden = (h: Hero) => loadWord(load(h))
 // 地図の下に出す、今の目的。
-export function aimWord({ ending, flags, stakes, folk }: State) {
+export function aimWord({ ending, flags, stakes, folk, notes }: State) {
   if (ending) return ''
   if (flags['heartOpen']) {
     if (flags['been/heart'])
@@ -148,8 +151,12 @@ export function aimWord({ ending, flags, stakes, folk }: State) {
     return `4本の楔を打っても、鼓動は止まらない。都の大聖堂の床が裂け、地下への口が開いた。その奥へ下りる。${way}`
   }
   if (flags['stakesKnown']) {
-    const left = 4 - stakes.length
-    return `地鳴りを止めるため、抜かれた4本の楔を打ち直す。${left > 1 ? `残り${left}本。どれから行ってもいい` : '残りは、あと1本'}。大槌は楔の根元にある`
+    const left = 4 - stakes.length,
+      told =
+        flags['read/sign/city/gate'] && !notes.includes('refuge')
+          ? '。都の大聖堂に、楔のある土地から逃げて来た人の話が残っている'
+          : ''
+    return `地鳴りを止めるため、抜かれた4本の楔を打ち直す。${left > 1 ? `残り${left}本。どれから行ってもいい` : '残りは、あと1本'}。大槌は楔の根元にある${told}`
   }
   if (flags['lost/liese']) return '地鳴りの手掛かりを、五つ岩の村の空き家で探す'
   if (folk.liese.met)
@@ -157,4 +164,14 @@ export function aimWord({ ending, flags, stakes, folk }: State) {
   return flags['been/village']
     ? '日が落ちる前に、薬師のリーゼを訪ねる。広場の北の、石壁に赤い屋根の家にいる'
     : '道の先の、五つ岩の村で最初の夜を越す'
+}
+
+// 掴んでいる相手と、主人公から見た向き。大勢に囲まれた時、どれを斬れば離れるかを伝える。
+export function gripWords(g: Game) {
+  const { hero } = g.state,
+    f = g.active.find((o) => o.id === hero.held?.by)
+  if (!f) return ''
+  const a = wrap(Math.atan2(f.y - hero.y, f.x - hero.x) - hero.facing)
+  const side = Math.abs(a) < 0.8 ? '前' : Math.abs(a) > 2.3 ? '背後' : a > 0 ? '右' : '左'
+  return `${side}から、${foeOf(f.kind).name}に掴まれている`
 }

@@ -45,6 +45,8 @@ export type Offer = {
   data?: string
   // 並べる時の優先度。大きいほど先。
   rank?: number
+  // 舟のように、すぐには戻れない所へ行く。
+  leaves?: boolean
   // 近さと向きも合わせた、選ばれやすさ。
   score?: number
 }
@@ -136,7 +138,10 @@ export function offers(g: Game): Offer[] {
           time: 10,
           ...(p.cls && p.cls !== h.cls
             ? { why: p.why ?? '使い方が分からない', rank: 0 }
-            : { rank: p.id === lost ? 5 : 4 }),
+            : p.hours
+              ? // 桟橋に投げられた武器や荷より、必ず後に出す。
+                { rank: p.id === lost ? -5 : -6, leaves: true }
+              : { rank: 4 }),
         })
     }
   }
@@ -189,14 +194,19 @@ export function offers(g: Game): Offer[] {
   waterOffers(g, out)
   worksOffers(g, out)
   // 正面にある物、近い物から並べる。道具や材料が足りない行動は後に回す。
+  const atDoor = out.some((o) => o.act === 'door' && dist(o.p, h) < 1.3)
   const score = (o: Offer) =>
     (o.rank ?? 0) * 0.5 +
     Math.cos(wrap(toward(h, o.p) - h.facing)) * (dist(o.p, h) > 0.3 ? 0.7 : 0.3) -
     dist(o.p, h) * 0.8 -
-    (o.why ? 1.5 : 0) +
+    (o.why ? 1.5 : 0) -
+    // 戸口に立っている間は、出入りを眺める行動より先に出す。
+    (atDoor && idle.has(o.act) ? 1.2 : 0) +
     // 追われている間は、逃げ道と戸を先に出す。
     (hunted && (o.act === 'pass' || g.doorOf.has(o.target)) ? 1.5 : 0)
-  const ranked = out.map((o) => ({ o, s: score(o) }))
+  // 追われている間は、眺める行動を出さない。
+  const open = hunted ? out.filter((o) => !idle.has(o.act)) : out,
+    ranked = open.map((o) => ({ o, s: score(o) }))
   ranked.sort((a, b) => b.s - a.s)
   // 同じ言葉の候補は、いちばん合う一つだけを出す。戸と窓、遺体も、いちばん合う一つだけを扱う。
   const said = new Set<string>(),
@@ -209,6 +219,7 @@ export function offers(g: Game): Offer[] {
     return [{ ...o, score: s }]
   })
 }
+const idle = new Set(['look', 'gaze', 'read'])
 const bodily = new Set(['body', 'nail', 'burnBody'])
 // 地下から地上へ戻る口には、入った時の名ではなく、出る先を書く。
 const wayOut = (g: Game, to: Pos) =>
@@ -500,6 +511,14 @@ function waterOffers(g: Game, out: Offer[]) {
   if (['heart', 'mine'].includes(g.site.cave(h.layer)?.plan.region ?? '')) return
   // 水の中を歩いている間は、ほかの行動を隠さないよう、立ち止まるまで出さない。
   if (h.speed > 0.4 && g.space.depth(h) > 0.1) return
+  // 人のそばでは、話しかけるつもりのキーで水を汲まない。
+  if (
+    folkIds.some((id) => {
+      const f = g.state.folk[id]
+      return f.alive && f.place !== 'away' && f.layer === h.layer && dist(f, h) < 4
+    })
+  )
+    return
   for (const d of [0.2, 0.9, 1.4]) {
     const x = h.x + Math.cos(h.facing) * d,
       y = h.y + Math.sin(h.facing) * d,
@@ -723,8 +742,9 @@ export function unrest(g: Game) {
   const where = wayTo(h, f)
   if (f.mind === 'chase')
     return `${where}で、何かがこちらを探している。倒すか、静かにして去るのを待つ`
+  const floor = f.z - h.z > 1.6 ? '上の階' : f.z - h.z < -1.6 ? '下の階' : '家の中'
   return g.site.room({ ...h, z: h.z + 0.2 })
-    ? `家の中の${where}側に、何かいる`
+    ? `${floor}の${where}側に、何かいる`
     : `${where}に、何かいる`
 }
 
@@ -1097,7 +1117,9 @@ export function through(g: Game, id: string, side: 'a' | 'b') {
   g.active = []
   if (p.hours) {
     state.time += p.hours
-    g.say('岸に下りると、舟は波に引かれて沖へ離れていった')
+    g.say(
+      p.walks ? '浜で舟を降り、街道まで歩いた' : '岸に下りると、舟は波に引かれて沖へ離れていった',
+    )
   }
 }
 export function follow(g: Game) {

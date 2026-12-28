@@ -1,5 +1,4 @@
 // 部品や人物を、ブラウザを使わずにゲームと同じ投影でPNGに描く。
-// 部品: node tools/preview.ts <部品名…> [--k=48] [--night] [--look=village] [--cut=0.9] [--dirs=2] → coverage/preview/
 // 人物などは sheet() を読み込んで使う。
 import fs from 'node:fs'
 import path from 'node:path'
@@ -9,6 +8,7 @@ import { packs } from '../src/art/parts/index.ts'
 import { look, row as rowOf, tones } from '../src/art/tones.ts'
 import { has } from '../src/core/keys.ts'
 import { png } from './png.ts'
+import { usage } from './usage.ts'
 
 // m は列ベクトル3本と原点。1画素の長さを掛けた行列で、断面の角 (0,0,0) が原点になる。
 export type Shape = {
@@ -335,6 +335,8 @@ export function shapeOf(p: Part, row = 0, cut = Infinity, turn = 0, x = 0, y = 0
   })
 }
 if (import.meta.main) {
+  usage(`node tools/preview.ts <部品名…> [--k=48] [--night] [--look=village] [--cut=0.9] [--dirs=2]
+coverage/preview/ へ描く。`)
   const args = process.argv.slice(2),
     option = (n: string, d: string) => args.find((a) => a.startsWith(`--${n}=`))?.split('=')[1] ?? d
   const night = args.includes('--night'),

@@ -136,7 +136,15 @@ const leaf = (x: number, y: number, thick: number) => {
     }
 }
 // 材ごとの描き分け。swell はゆるい起伏、low は低さ（水の溜まりやすさ）。
-function dress(kind: number, i: number, j: number, x: number, y: number, second: number) {
+function dress(
+  kind: number,
+  i: number,
+  j: number,
+  x: number,
+  y: number,
+  second: number,
+  open: boolean,
+) {
   const swell = (cloud(x * 0.35, y * 0.35, 0) - 0.5) * 0.1
   const fine = cloud(x * 3, y * 3, 1),
     broad = cloud(x * 0.7, y * 0.7, 21)
@@ -262,14 +270,42 @@ function dress(kind: number, i: number, j: number, x: number, y: number, second:
       return
     }
     case soil.bone: {
-      const old = cloud(x * 0.6, y * 0.6, 7),
-        crack = Math.abs(cloud(x * 0.8, y * 0.8, 40) - 0.5)
+      // 骨の繊維は一つの向きに走り、薄い層になって剥がれる。孔は寄り集まり、低い所には土が溜まる。
+      const u = x * 0.82 + y * 0.57 + (broad - 0.5) * 0.6,
+        v = y * 0.82 - x * 0.57 + (broad - 0.5) * 0.9
+      const layer = cloud(u * 0.32, v * 0.85, 7) * 5,
+        shelf = Math.floor(layer) / 5,
+        lip = layer - Math.floor(layer),
+        fibre = grain(u * 0.9, v * 9, 40),
+        age = cloud(x * 0.5, y * 0.5, 41)
+      const crack = rift(u * 0.5, v * 1.1, 42)
+      pave(x, y, 0.17, 0.14, 0.95)
+      const pore = stone.first < 0.052 * step(0.5, 0.66, cloud(x * 0.62, y * 0.62, 43)) * stone.id
+      const z = swell * 1.4 + (shelf - 0.5) * 0.3 + fibre * 0.012
+      const soilAt = shelf * 0.5 + (fine - 0.5) * 0.5 + 0.12 * lip
+      if (
+        soilAt < 0.08 ||
+        (open && second < 1.9 + (fine - 0.5) * 2.6 + (chance(i, j, 45) - 0.5) * 0.7)
+      ) {
+        const green = cloud(x * 0.9 + 4, y * 0.9, 9) > 0.56
+        set(green ? tone.moss : tone.earth, 0.22 + fine * 0.26, z - 0.02 + (fine - 0.5) * 0.06)
+        if (green) blade(i, j, x, y, 0.2, 0.16, 0)
+        return
+      }
+      if (crack < 0.035 || pore) {
+        set(tone.bone, pore ? 0.12 : 0.08, z - 0.07)
+        return
+      }
       set(
         tone.bone,
-        0.42 + 0.3 * step(0.3, 0.7, old) - (crack < 0.008 ? 0.3 : 0) + (fine - 0.5) * 0.08,
-        swell * 0.7 + (old - 0.5) * 0.1,
+        (open ? 0.3 : 0.17) +
+          0.2 * shelf +
+          0.13 * (fibre - 0.5) +
+          0.16 * (age - 0.5) +
+          (lip < 0.07 ? -0.12 : lip < 0.16 ? 0.1 : 0) +
+          (chance(i, j, 41) - 0.5) * 0.05,
+        z,
       )
-      if (cloud(x * 0.9 + 4, y * 0.9, 9) > 0.66) set(tone.moss, 0.3 + fine * 0.3, out.z + 0.02)
       return
     }
     case soil.straw: {
@@ -324,9 +360,20 @@ function dress(kind: number, i: number, j: number, x: number, y: number, second:
     case soil.gore: {
       // 地面の溝を流れる神の血。
       const wave = cloud(x * 0.4, y * 0.4, 3)
-      if (second < 0.55 - wave * 0.25) {
-        set(tone.stone, 0.26 + fine * 0.2, swell - 0.08 + (fine - 0.5) * 0.05)
-        if (cloud(x * 1.3, y * 1.3, 2) > 0.55) set(tone.gore, 0.3 + fine * 0.3, out.z)
+      // 岸は、血に濡れた石と土。隣の材との境をそのまま使うと縁がまっすぐになるので、ほつれさせる。
+      const shore = second - 0.42 + (wave - 0.5) * 0.3 + (cloud(x * 1.7, y * 1.7, 2) - 0.5) * 0.75
+      if (shore < 0) {
+        pave(x + 0.3 * fine, y + 0.3 * broad, 0.34, 0.27, 0.9)
+        const { edge, id } = stone,
+          stain = step(-0.22, -0.02, shore + (fine - 0.5) * 0.2)
+        if (edge < 0.035 || id < 0.42)
+          set(tone.earth, 0.18 + fine * 0.22 - 0.1 * stain, swell - 0.1 + (fine - 0.5) * 0.08)
+        else
+          set(
+            stain > 0.6 && id < 0.8 ? tone.gore : id > 0.86 ? tone.cobble : tone.stone,
+            0.22 + (id - 0.5) * 0.2 + step(0.03, 0.12, edge) * 0.14 - 0.08 * stain,
+            swell - 0.07 + 0.07 * step(0.02, 0.12, edge) + id * 0.02,
+          )
         return
       }
       ooze(x, y, swell - 0.12)
@@ -368,23 +415,29 @@ function dress(kind: number, i: number, j: number, x: number, y: number, second:
     }
   }
 }
+// むらの中間の値をたどる細い筋までの、おおよその距離。値だけで切ると、なだらかな所で筋が太い染みになる。
+function rift(x: number, y: number, seed: number) {
+  const c = cloud(x, y, seed),
+    e = 0.05
+  const slope = Math.hypot(cloud(x + e, y, seed) - c, cloud(x, y + e, seed) - c) / e
+  return Math.abs(c - 0.5) / Math.max(slope, 0.18)
+}
 function ooze(x: number, y: number, z: number) {
   // 暗い血の面に、光る筋だけを細く走らせる。広く光らせると溶岩に見える。
-  const thread = Math.abs(cloud(x * 1.2, y * 1.2, 7) - 0.5)
+  const thread = rift(x * 1.2, y * 1.2, 7)
   // 深い所は黒く沈み、浅い所と固まりかけた皺だけが赤い。一様な赤にすると、昼に塗り絵のように見える。
   const shallow = step(0.4, 0.68, cloud(x * 0.45 + 17, y * 0.45, 7)),
     clot = grain(x * 1.6 + shallow * 2, y * 4.2, 9)
-  if (thread > 0.055)
+  if (thread > 0.085)
     set(
       tone.gore,
       0.06 +
-        0.2 * shallow +
-        0.2 * clot * (0.4 + shallow) +
+        0.07 * shallow +
+        0.17 * clot * (0.4 + shallow) +
         (grain(x * 6, y * 6, 10) > 0.84 ? 0.16 : 0),
-      z + clot * 0.02,
+      z + clot * 0.06 + 0.03 * grain(x * 2.6 + clot, y * 7, 13),
     )
-  else
-    set(thread < 0.01 ? special.blaze : thread < 0.026 ? special.vein : special.ember, 0, z, true)
+  else set(thread < 0.02 ? special.blaze : thread < 0.05 ? special.vein : special.ember, 0, z, true)
 }
 // 低い所には雨水が平らに溜まり、石の頭だけが出る。
 function puddle(x: number, y: number, swell: number, dry: number) {
@@ -458,7 +511,7 @@ export function turf(
       if (floored?.(x, y)) {
         set(tone.earth, 0.3, 0, true)
         out.z = 0
-      } else dress(best, i, j, x, y, w[best]!)
+      } else dress(best, i, j, x, y, w[best]!, !hole)
       // 水際は濡れて暗く、草も生えない。
       if (land && !hole) {
         const wet = land.water(x, y) - land.height(x, y)

@@ -208,7 +208,7 @@ function draw(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
   }
   // 潜って進む時は首も寝かせ、頭だけが地上に残らないようにする。
   const up = 1 - (sink > 0.05 ? 0 : k.depth[0])
-  const { head, spine } = fore(
+  const head = fore(
     out,
     s,
     m,
@@ -248,7 +248,7 @@ function draw(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
     hands: [mouth, joints[6]!],
     feet: [joints[0]!, joints[count]!],
   }
-  return live && k.depth[0] < 0.8 ? { ...spots, glow: [mouth, spine] } : spots
+  return spots
 }
 type Bend = readonly [number, number, number, number, number, number, number]
 // 起き上がる首と、裂けた口。
@@ -266,7 +266,6 @@ function fore(
   let f = frame(...root, m.angle, -rise)
   const flex = push / neck
   let from = root
-  let spine = root
   // 前へ出る分は首を伸ばし、足りない分は節の間隔で補う。
   for (let i = 0; i < neck; i++) {
     const step = long * 0.86 + flex
@@ -278,7 +277,6 @@ function fore(
     ]
     const m2 = segment(to, from, 0, -0.03 * i + 0.05 * Math.sin(m.time * 2 + i))
     out.put(gut(i % 2 ? 'bare' : 'ring'), m2, dress)
-    if (i === 2) spine = to
     from = to
     f = [...f.slice(0, 9), ...to]
   }
@@ -296,7 +294,7 @@ function fore(
     )
     out.put(gut('petal'), leaf, dress)
   }
-  return { head, spine }
+  return head
 }
 export const bowel: Body = {
   draw,

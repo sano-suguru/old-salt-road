@@ -230,7 +230,7 @@ function draw(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
     hands: tips,
     feet: [at(root, [0, -0.6, 0]), at(root, [0, 0.6, 0])],
   }
-  return live && tree < 0.5 ? { ...spots, glow: [core, ...lit] } : spots
+  return spots
 }
 // 髪の柱。地面に着いた先を世界の位置で覚え、体が離れたら突き直す。
 function stilts(

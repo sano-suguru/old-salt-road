@@ -222,8 +222,8 @@ export const tables: Record<string, Loot> = {
   },
   // 倒した敵が身に着けていた物
   dead: {
-    rolls: [0, 2],
-    none: 0.35,
+    rolls: [1, 2],
+    none: 0.3,
     list: [
       ['cloth', 5, 1, 1],
       ['coin', 3, 1, 4],

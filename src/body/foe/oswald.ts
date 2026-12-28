@@ -78,5 +78,5 @@ export function oswald(out: Volumes, s: Subject, seconds: number, m: Puppet): Dr
     },
     seconds,
   )
-  return fire.length ? { ...spots, glow: [...(spots.glow ?? []), ...fire] } : spots
+  return spots
 }

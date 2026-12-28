@@ -2,7 +2,7 @@ import { clamp } from '../../core/math.ts'
 import { once } from '../core/carvings.ts'
 import { assemble, between, type Pose } from '../core/figure.ts'
 import { advance, approach, change, ease, gaze, type Puppet } from '../core/puppet.ts'
-import { add, at, chain, frame, type Vec } from '../core/rig.ts'
+import { add, chain, frame, type Vec } from '../core/rig.ts'
 import { ball, join, limb, mottle, sculpt } from '../core/sculpt.ts'
 import type { Dress, Volumes } from '../core/volume.ts'
 import { drawn, type Drawn } from '../motion/human.ts'
@@ -185,19 +185,8 @@ export function paired(out: Volumes, s: Subject, seconds: number, m: Puppet): Dr
     s.lost,
     [1.4, 1],
   )
-  const q = assemble(
-    out,
-    fleshed('thin', 'townsman', 7),
-    other,
-    root,
-    two,
-    m.mate,
-    m.dt,
-    undefined,
-    [1, 1.4],
-  )
+  assemble(out, fleshed('thin', 'townsman', 7), other, root, two, m.mate, m.dt, undefined, [1, 1.4])
   const mid = chain(root, frame(0, -0.01, 1.12 - drop * 0.95))
   out.put(seam(), mid, mine)
-  const spots = drawn(p)
-  return live ? { ...spots, glow: [at(root, [0.25, 0, 1.15]), drawn(q).head] } : spots
+  return drawn(p)
 }

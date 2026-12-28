@@ -69,8 +69,10 @@ export const trail = pts(
   585,
 )
 const lake = (x: number, y: number) =>
-  x < (y < 557 ? 799 : 790.6) &&
-  (Math.hypot((x - 761) / 34, (y - 557) / 46) < 1 || Math.hypot(x - 727, y - 543) < 18)
+  x < (y < 559 ? 799 : 790.6) &&
+  (Math.hypot((x - 761) / 34, (y - 557) / 46) < 1 ||
+    Math.hypot(x - 727, y - 543) < 18 ||
+    Math.hypot(x - 766, y - 508) < 9)
 const pond = (x: number, y: number, r: number, z: number) => ground.level(x, y, r, z, 3.4)
 export const land: Op[] = [
   // 岸の平らな所と、縁の起伏。
@@ -79,6 +81,8 @@ export const land: Op[] = [
   ground.mound(708, 604, 15, 1.7),
   ground.mound(745, 497, 18, 2.6),
   ground.mound(796, 504, 17, 2.8),
+  // 溝の上手。底が水面より高くなり、血はここから水へ下る。
+  ground.mound(768, 494, 17, 2.2),
   ground.mound(823, 548, 13, 1.7),
   ground.mound(806, 607, 11, 1.4),
   ground.mound(770, 638, 16, 1.5),
@@ -107,14 +111,18 @@ export const land: Op[] = [
   ground.mound(752.5, 618.5, 5, -1.1),
   ground.mound(776, 617, 6, -1.3),
   {
-    box: [728, 596, 796, 626],
+    box: [728, 590, 797, 626],
     water: (x, y) =>
-      Math.hypot((x - 763) / 32, (y - 611) / 13.6) < 1 && y > 597.5 ? 4.95 : undefined,
+      (Math.hypot((x - 763) / 32, (y - 611) / 13.6) < 1 && y > 597.5) ||
+      Math.hypot(x - 741, y - 607) < 11.5 ||
+      Math.hypot(x - 785, y - 602) < 11.5
+        ? 4.95
+        : undefined,
   },
   // 都の兵が切った土手と、神の血を通した溝。
   ground.ditch(pts(772, 486, 768, 499, 765, 512, 763, 522, 762, 531), 3.4, 2.2, 2.6),
   {
-    box: [709, 511, 791, 604],
+    box: [709, 499, 799, 604],
     name: flood.name,
     water: (x, y) => (lake(x, y) ? flood.high : undefined),
   },

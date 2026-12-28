@@ -2,7 +2,7 @@ import { clamp, ease as smooth, wrap } from '../../core/math.ts'
 import { trait } from '../../core/rng.ts'
 import { assemble, between, type Build, type Placed, type Pose } from '../core/figure.ts'
 import { advance, approach, change, ease, gaze, settled, type Puppet } from '../core/puppet.ts'
-import { add, at, blend, frame, norm, type Vec } from '../core/rig.ts'
+import { add, blend, frame, norm, type Vec } from '../core/rig.ts'
 import type { Dress, Volumes } from '../core/volume.ts'
 import { corpse, lying } from '../motion/fall.ts'
 import { scramble } from '../motion/slope.ts'
@@ -133,7 +133,7 @@ export function husk(out: Volumes, s: Subject, m: Puppet, look: Husk, seconds: n
   }
   look.extra?.(out, p, dress, s, m)
   const spots = drawn(p)
-  return dead ? spots : { ...spots, glow: [at(p.torso, look.wound ?? [0.18, 0, 0.2]), spots.head] }
+  return spots
 }
 const fallTime = 0.55
 // 倒れた向きへ、落ちながら体ごと回る。

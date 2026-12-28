@@ -1,5 +1,6 @@
 import type { Survey } from '../world/survey.ts'
 import { cells, plot, sunk } from '../world/turf.ts'
+import type { Box } from '../world/land.ts'
 import type { Kit, Program } from './gl.ts'
 import type { Quarry } from './quarry.ts'
 import { mapScale, ringMetres } from './shaders/common.ts'
@@ -8,6 +9,8 @@ import { mapScale, ringMetres } from './shaders/common.ts'
 type Plot = { data: Uint8Array; tall: number }
 const across = ringMetres / plot
 const kept = 260
+// 区画の手前、中、先のどれに当たるか。
+const side = (n: number) => (n < 0 ? 0 : n < plot ? 1 : 2)
 export class Ground {
   private kit: Kit
   private quarry: Quarry
@@ -16,6 +19,12 @@ export class Ground {
   private tall = new Float32Array(across * across)
   private cache = new Map<string, Plot>()
   private asked = new Set<string>()
+  // これから移る先。今の周りを頼み終えてから、余った分で頼む。
+  private soon: { layer: number; x: number; y: number; r: number }[] = []
+  // まだ頼んでいない区画の数。
+  private left = 0
+  // 計算し直した回数。区画の名前に入れて、古い答えと取り違えないようにする。
+  private turns = new Map<string, number>()
   private queue: string[] = []
   private vao: WebGLVertexArrayObject
   private count: number
@@ -29,8 +38,8 @@ export class Ground {
     this.kit = kit
     this.quarry = quarry
     const { gl } = kit,
-      side = ringMetres * 24
-    kit.plane('turf', gl.RGBA8, side, side)
+      wide = ringMetres * 24
+    kit.plane('turf', gl.RGBA8, wide, wide)
     kit.plane('base', gl.RG32F, ringMetres, ringMetres)
     this.vao = gl.createVertexArray()
     gl.bindVertexArray(this.vao)
@@ -49,18 +58,36 @@ export class Ground {
     this.seats.fill('')
     this.refresh()
   }
-  // 水位や地形が変わった時に、すべて計算し直す。新しい区画が着くまでは、前の区画を描き続ける。
-  refresh() {
-    this.epoch++
-    this.cache.clear()
-    this.asked.clear()
-    this.queue.length = 0
+  // 水位や地形が変わった所だけを計算し直す。新しい区画が着くまでは、前の区画を描き続ける。
+  refresh(touches?: (layer: number, box: Box) => boolean) {
+    if (!touches) {
+      this.epoch++
+      this.turns.clear()
+      this.cache.clear()
+      this.asked.clear()
+      this.queue.length = 0
+      this.soon.length = 0
+      return
+    }
+    for (const k of new Set([...this.cache.keys(), ...this.asked, ...this.seats])) {
+      if (!k) continue
+      const [, l, i, j] = k.split('/').map(Number),
+        x = i! * plot,
+        y = j! * plot
+      if (k !== this.name(l!, i!, j!) || !touches(l!, [x - 1, y - 1, x + plot + 1, y + plot + 1]))
+        continue
+      this.cache.delete(k)
+      this.asked.delete(k)
+      const id = `${l}/${i}/${j}`
+      this.turns.set(id, (this.turns.get(id) ?? 0) + 1)
+    }
   }
   private name(layer: number, i: number, j: number) {
-    return `${this.epoch}/${layer}/${i}/${j}`
+    const id = `${layer}/${i}/${j}`
+    return `${this.epoch}:${this.turns.get(id) ?? 0}/${id}`
   }
   get waiting() {
-    return this.asked.size + this.queue.length
+    return this.asked.size + this.queue.length + this.left
   }
   // 着くまで待つべき区画の数。near は画面に入る区画だけを数える。
   missing(x: number, y: number, r: number) {
@@ -74,12 +101,23 @@ export class Ground {
           n++
     return n
   }
-  ask(layer: number, x: number, y: number, r: number) {
+  foresee(layer: number, x: number, y: number, r: number) {
+    if (this.soon.some((p) => p.layer === layer && Math.hypot(p.x - x, p.y - y) < 1)) return
+    this.soon.push({ layer, x, y, r })
+  }
+  private ask(layer: number, x: number, y: number, r: number) {
     const list: [number, number, number][] = []
     for (let i = Math.floor((x - r) / plot); i <= Math.floor((x + r) / plot); i++)
       for (let j = Math.floor((y - r) / plot); j <= Math.floor((y + r) / plot); j++)
-        list.push([Math.hypot((i + 0.5) * plot - x, (j + 0.5) * plot - y), i, j])
+        // まだ何も描いていない所を、描き直す所より先に頼む。
+        list.push([
+          Math.hypot((i + 0.5) * plot - x, (j + 0.5) * plot - y) +
+            (this.drawn(layer, i, j) ? 99 : 0),
+          i,
+          j,
+        ])
     list.sort((a, b) => a[0] - b[0])
+    let left = 0
     for (const [, i, j] of list) {
       const k = this.name(layer, i, j)
       if (this.cache.has(k)) {
@@ -87,15 +125,25 @@ export class Ground {
         continue
       }
       if (this.asked.has(k)) continue
+      if (!this.quarry.room) {
+        left++
+        continue
+      }
       this.asked.add(k)
       this.quarry.turf(k, layer, i * plot, j * plot, (d) => {
         this.asked.delete(k)
-        if (!k.startsWith(`${this.epoch}/`)) return
+        if (k !== this.name(layer, i, j)) return
         this.cache.set(k, { data: d.data, tall: d.tall })
         if (this.cache.size > kept) this.cache.delete(this.cache.keys().next().value!)
         this.show(k, layer, i, j)
       })
     }
+    return left
+  }
+  // 新旧を問わず、その区画の絵が出ているか。
+  private drawn(layer: number, i: number, j: number) {
+    const k = this.seats[(i & (across - 1)) + (j & (across - 1)) * across]!
+    return k.endsWith(`/${layer}/${i}/${j}`)
   }
   // 環から外れた区画か。先に頼んだ遠い行き先は、手元に置くだけで描く列に入れない。
   private far(i: number, j: number) {
@@ -121,7 +169,8 @@ export class Ground {
       budget = 64
     }
     const r = ringMetres / 2 - plot / 2
-    this.ask(layer, x, y, r)
+    this.left = this.ask(layer, x, y, r)
+    if (!this.left) this.soon = this.soon.filter((p) => this.ask(p.layer, p.x, p.y, p.r) > 0)
     // 環から外れた区画を外す。残すと、隣の新しい区画が端の高さを書けない。
     this.seats.forEach((k, at) => {
       if (!k) return
@@ -163,21 +212,24 @@ export class Ground {
     let lo = 1e9,
       hi = -1e9
     gl.activeTexture(gl.TEXTURE0 + 2)
-    // 隣の区画と共有する端も書く。環の反対側にある遠い区画の値は上書きしない。
+    // 隣の区画と共有する端と、傾きの計算に使う1 m外側も書く。環の反対側にある遠い区画の値は上書きしない。
     const free = (a: number, b: number) => {
       const old = this.seats[((i + a) & (across - 1)) + ((j + b) & (across - 1)) * across]!
       return !old || old.slice(old.indexOf('/')) === `/${layer}/${i + a}/${j + b}`
     }
-    const edge = [true, free(1, 0), free(0, 1), free(1, 1)]
-    for (let b = 0; b <= plot; b++)
-      for (let a = 0; a <= plot; a++) {
-        const own = edge[(a === plot ? 1 : 0) + (b === plot ? 2 : 0)]
+    const edge = Array.from({ length: 9 }, (_, n) => free((n % 3) - 1, Math.floor(n / 3) - 1))
+    edge[4] = true
+    for (let b = -1; b <= plot + 1; b++)
+      for (let a = -1; a <= plot + 1; a++) {
+        const own = edge[side(a) + side(b) * 3]
         const x = i * plot + a,
           y = j * plot + b
         base[0] = cave ? cave.height(x, y) : s.land.height(x, y)
         base[1] = cave ? cave.water(x, y, s.land.levels) : s.land.water(x, y)
-        lo = Math.min(lo, base[0])
-        hi = Math.max(hi, base[0], base[1])
+        if (Math.min(a, b) >= 0 && Math.max(a, b) <= plot) {
+          lo = Math.min(lo, base[0])
+          hi = Math.max(hi, base[0], base[1])
+        }
         if (own)
           gl.texSubImage2D(
             gl.TEXTURE_2D,

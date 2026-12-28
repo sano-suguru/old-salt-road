@@ -1,3 +1,4 @@
+import { keysOf } from '../../core/keys.ts'
 import type { Game } from '../game.ts'
 import { stakeOrder } from '../story.ts'
 
@@ -55,6 +56,24 @@ export const aims: Record<(typeof stakeOrder)[number], { name: string; steps: re
       { text: '都の北東の、崖の上の城にある' },
     ],
   },
+}
+// 森で借りられている声。結び目のことを知ってから、残りの在りかを出す。
+const knots = {
+  knotHunter: '猟師のは、広場の穴蔵から下りた根の下',
+  knotFeller: '木こりのは、吊り村の上の家',
+  knotBurner: '炭焼きのは、西の狼の巣',
+} as const
+export function voicesOf(g: Game) {
+  const told =
+    ['gatelog', 'knots'].some((id) => g.state.notes.includes(id)) ||
+    g.flag('knotCount') > 0 ||
+    g.flag('read/sign/forest/robbed') > 0
+  if (!told || g.flag('forestCalm')) return undefined
+  const left = keysOf(knots).filter((id) => !g.flag(id))
+  return {
+    name: '呼び声の森',
+    text: `髪の結び目が${left.length}つ残っている。${left.map((id) => knots[id]).join('。')}`,
+  }
 }
 export function aimsOf(g: Game) {
   return stakeOrder

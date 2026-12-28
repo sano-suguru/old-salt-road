@@ -253,7 +253,7 @@ export function charger(out: Volumes, s: Subject, seconds: number, m: Puppet): D
     turning: s.running ? 3 : 5,
     skip: ['head'],
   })
-  const { built: b, dress: own, mood, stance, live } = shown
+  const { built: b, dress: own, mood, stance } = shown
   const { k } = mood
   const back = { chest: b.chest, pelvis: b.pelvis }
   out.put(rug(), b.pelvis, own)
@@ -322,5 +322,5 @@ export function charger(out: Volumes, s: Subject, seconds: number, m: Puppet): D
     out.put(rein(), f, own),
   )
   const d = spots({ ...b, head: b.necks[0]! }, [0.32, 0, 0.04], [0.2, 0, 0])
-  return live ? { ...d, glow: [d.head] } : d
+  return d
 }

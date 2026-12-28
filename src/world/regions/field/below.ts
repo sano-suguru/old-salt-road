@@ -123,11 +123,12 @@ export function below(s: Site) {
       ['bonePillar', 562.8, 792.4, 0],
       ['spearRow', 556, 801, 0],
       // 番人の部屋。
-      ['cot', 548.4, 779.4, 0],
+      ['cot', 547, 782, quarter],
       ['desk', 546.4, 779.1, 0],
       ['candles', 545.4, 782, 0, { lit: true }],
       ['chest', 549, 781.8, quarter],
-      ['pickaxe', 549.2, 780.4, 0.8],
+      ['pickaxe', 549.2, 780.7, 0.8],
+      ['candles', 549, 779, 0, { lit: true }],
       // 楔の先。岩の天井を破って、広間の中央まで届いている。
       ['stakeRoot', 582, 800, 0.3, { up: 0.6, when: '!stake/field' }],
       ['stakeRootDriven', 582, 800, 0.3, { up: -1.75, when: 'stake/field' }],
@@ -160,7 +161,7 @@ export function below(s: Site) {
       ['scree', breach.x, breach.y + 1.2, 0, { when: '!fell/siege' }],
       ['rockOut', breach.x, breach.y + 1.3, quarter, { when: 'fell/siege' }],
     ])
-    s.store('sap', '掘り手の寝床', s.at(557.2, 752.8), {
+    s.store('sap', '寝床の下の包み', s.at(557.2, 752.8), {
       fixed: ['firepot', 'tallow*2', 'rope'],
       reach: 1.8,
     })
@@ -183,7 +184,7 @@ export function below(s: Site) {
       reach: 1.8,
     })
     s.post('keeper', 'sign', '番人の書き付け', s.at(546.4, 779.8), {
-      text: '「隊は毎晩、自分で降りてきて並ぶ。骨を踏むな。灰を撒いた所だけ歩け。起きたら、奥の穴へ入れ。鎧は穴を通れない」',
+      text: '「隊は毎晩、自分で降りてきて並ぶ。骨を踏むな。灰を撒いた所だけ歩け。起きたら、つるはしの脇の、掘りかけの穴へ入れ。鎧は穴を通れない」',
       reach: 1.8,
     })
     s.post('tip/driven', 'sign', '打ち直した楔の先', s.at(582, 802.2), {
@@ -238,5 +239,7 @@ export function below(s: Site) {
     '岩の落とし戸',
     { ...s.at(573.8, 821.2), turn: quarter },
     under(575.4, 815.2, quarter),
+    // 戸の奥側と横からも開けられるようにする。
+    { reach: 3.6 },
   )
 }

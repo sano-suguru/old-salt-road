@@ -57,6 +57,21 @@ export const hints: readonly Hint[] = [
     long: 8,
   },
   {
+    id: 'flies',
+    text: '肉蝿がたかると、周りが見えなくなる。{shove} で払うか、火を持って追う',
+    when: (g) =>
+      g.active.some(
+        (f) =>
+          f.kind === 'flies' &&
+          f.dead === undefined &&
+          !f.form['settled'] &&
+          f.layer === g.state.hero.layer &&
+          dist(f, g.state.hero) < 2.5,
+      ),
+    by: ['shove'],
+    long: 8,
+  },
+  {
     id: 'wisp',
     text: '鬼火は音に寄る。止まって音を立てずにいれば離れる。物を投げれば、落ちた所へ集まる',
     long: 9,

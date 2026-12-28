@@ -64,5 +64,5 @@ export function crawler(out: Volumes, s: Subject, seconds: number, m: Puppet): D
   const p = assemble(out, fleshed(body, trade, variant), dress, root, pose, m.bobs, m.dt, lost)
   cutOff(out, p, dress)
   const spots = drawn(p)
-  return dead ? spots : { ...spots, glow: [spots.head] }
+  return spots
 }

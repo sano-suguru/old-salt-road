@@ -8,6 +8,10 @@ import { iconSide, iconsWide } from '../src/ui/icons.ts'
 import { png } from './png.ts'
 import { render, shapeOf } from './preview.ts'
 import { stale } from './stale.ts'
+import { usage } from './usage.ts'
+
+usage(`node tools/icons.ts
+品物の絵を public/packs/icons.png へ描く。`)
 
 const job = stale(
   'icons',

@@ -102,7 +102,8 @@ export const light =
   lamping +
   `
 uniform sampler2D albedo,bearing,depth,moving;
-uniform float pressed;
+// 囲む者を抑える度合いと、主人公の輪郭を引く度合い。
+uniform vec2 pressed;
 uniform vec2 slant;
 uniform vec3 moveAt;
 uniform vec3 sunColor;
@@ -115,6 +116,7 @@ uniform float blood;
 uniform int cave;
 uniform vec4 ripple;
 uniform float rippling;
+uniform vec3 quelled[4];
 uniform ivec2 leaking;
 uniform vec4 boards;
 uniform vec2 boardsAt;
@@ -134,8 +136,10 @@ float roll(vec2 p){
  vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);
  return mix(mix(dust(i),dust(i+vec2(1,0)),f.x),mix(dust(i+vec2(0,1)),dust(i+1.),f.x),f.y);
 }
-// 水面の高さ。風に直角な長いうねりに、細かいさざ波を重ねる。rough は海が1、沼や川が小さい。
+// 水面の高さ。海は、風に直角な長いうねりに細かいさざ波を重ねる。rough は海が1、沼や川が0に近い。
+// 沼や川は筋を付けず、丸いむらがゆっくり動く静かな面にする。
 float swell(vec2 p,float t,float rough){
+ if(rough<.01)return .5+.34*(roll(p*.33+vec2(t*.04,3.))*.7+roll(p*1.15-vec2(t*.09,t*.05))*.3-.5);
  vec2 q=vec2(dot(p,vec2(.86,.51)),dot(p,vec2(-.51,.86)));
  q.x+=1.6*roll(p*.21+7.);
  float big=roll(vec2(q.x*.62-t*.42,q.y*.17+t*.03)),mid=roll(vec2(q.x*1.7-t*.66,q.y*.5-t*.08)+11.);
@@ -156,7 +160,12 @@ void main(){
  if(z<-8000.){outputColor=vec4(beyond,1.);return;}
  if(flags==0){
   // 地面の下の鼓動に合わせて、血だけが明滅する。
-  if(b.a>.3&&b.a<.4)tile.rgb*=mix(.62,1.75,mist.y);
+  if(b.a>.3&&b.a<.4){
+   // 楔を打ち直した所の血は冷えて固まる。
+   float still=0.;
+   for(int i=0;i<4;i++)still=max(still,1.-smoothstep(quelled[i].z*.8,quelled[i].z+.01,distance(p.xy,quelled[i].xy)));
+   tile.rgb*=mix(mix(.62,1.35,mist.y),.14,still);
+  }
   // 光る物は、陰になっても黒い穴にせず、沈んだ色で残す。
   float past=max(known(p,1.),cave>0?0.:.85);
   outputColor=vec4(tile.rgb*max(max(seen(p,0.),b.a>.1?.8*shines(p):0.),(b.a>.1?.4:.1)*past),1.);
@@ -167,18 +176,29 @@ void main(){
  float crest=0.;
  vec3 ichor=vec3(0.);
  bool water=abs(b.a*255.-150.)<2.;
+ float rough=0.;
  if(water){
-  float t=mist.z,deep=b.x*4.,rough=smoothstep(.3,.05,abs(p.z));
+  float t=mist.z,deep=b.x*4.;
+  rough=smoothstep(.3,.05,abs(p.z));
   vec2 w=floor(p.xy*24.)/24.;
   float h=swell(w,t,rough),u=h-swell(w+vec2(.12,0.),t,rough),v=h-swell(w+vec2(0.,.12),t,rough);
   n=normalize(vec3(u*1.5,v*1.5,1.));
   // うねりの高さを数段の色に分け、いちばん高い所だけに細い波頭を引く。
   float band=floor(h*6.+(dust(w*24.)-.5)*.3)/6.;
-  crest=step(.42,roll(w*2.7+t*.15)*.6+roll(w*7.)*.4)*step(.0,h-mix(.75,.71,rough))*step(.012,abs(u)+abs(v))*mix(.4,1.,rough);
+  crest=step(.42,roll(w*2.7+t*.15)*.6+roll(w*7.)*.4)*step(.0,h-mix(.75,.71,rough))*step(.012,abs(u)+abs(v))*rough;
   tile.rgb*=.62+band*.95;
   // 空の青をそのまま映すと、水が人物より鮮やかになる。
   tile.rgb+=mix(vec3(dot(skyColor,vec3(.35,.5,.15))),skyColor,.45)*(.05+.13*band*band);
   tile.rgb=mix(vec3(dot(tile.rgb,vec3(.35,.5,.15))),tile.rgb,.7);
+  // 静かな水には、画面と平行な短い照り返しだけを、まばらに走らせる。
+  vec2 s=vec2(dot(p.xy,projection.xy),dot(p.xy,vec2(-projection.y,projection.x)));
+  float calm=1.-rough,row=floor(s.y*4.);
+  float way=s.x*1.5+dust(vec2(row,3.))*40.+t*.1;
+  float dash=smoothstep(.74,.9,roll(vec2(way,row*7.3)))*step(.62,roll(w*.3+9.))*step(abs(fract(s.y*4.)-.5),.13)*step(.3,dust(floor(vec2(way*9.,row))));
+  tile.rgb+=calm*dash*vec3(dot(skyColor,vec3(.35,.5,.15)))*.2;
+  // 岸の近くと、浮いた滓の帯。広い面が一色の霧に見えないようにする。
+  float scum=step(.6,roll(p.xy*.55+vec2(4.,t*.02))*.6+roll(p.xy*2.3)*.4);
+  tile.rgb*=1.-calm*(.16*scum+.1*step(.55,roll(p.xy*4.+t*.05))*scum);
   // 岸へ寄せて砕ける波。
   float tide=deep*2.6+t*.16+1.3*roll(w*.7)+.5*roll(w*2.6);
   float reachIn=rough*smoothstep(1.5,.0,deep);
@@ -328,16 +348,17 @@ void main(){
   vec3 hue=mix(glowing,vec3(dot(glowing,vec3(.35,.5,.15))),.16*close);
   // 地面への灯りを弱め、その上に立つ物を浮かせる。
   power*=mix(1.,.8,step(tall,.2)*step(.4,n.z));
-  lit+=hue*power*(.22+.95*max(0.,dot(n,dir)));
-  if(damp>0.&&n.z>.7&&cones[i].w==0.){
+  // 水は灯りを散らさず、映すだけにする。
+  lit+=hue*power*(.22+.95*max(0.,dot(n,dir)))*(water?mix(.22,.6,rough):1.);
+  if((damp>0.||water)&&n.z>.7&&cones[i].w==0.){
    // 灯りは、濡れた地面に手前へ伸びる筋として映る。
    float rise=max(d.z,.05)/toEye.z;
    vec2 miss=d.xy+toEye.xy*rise,away=normalize(toEye.xy);
    float side=dot(miss,vec2(-away.y,away.x)),along=dot(miss,away);
-   float glint=exp(-side*side*mix(3.,6.,pool)-along*along*.2)*mix(.3*damp*bare,1.15,pool)*(1.-smoothstep(hues[i].w*.6,hues[i].w,length(d)));
-   if(glint>.01)spark+=hue*lamps[i].w*clear(i,-d.xy,0.,.02,.12)*glint*(.55+.45*roll(floor(p.xy*24.)*.21+mist.z*.6));
+   float glint=exp(-side*side*mix(3.,6.,water?1.:pool)-along*along*.2)*(water?.9*(1.-rough*.6):mix(.3*damp*bare,1.15,pool))*(1.-smoothstep(hues[i].w*.6,hues[i].w,length(d)));
+   if(glint>.01)spark+=hue*lamps[i].w*clear(i,-d.xy,0.,.02,.12)*glint*(water?step(.42,roll(vec2(dot(p.xy,projection.xy)*1.5,dot(p.xy,vec2(-projection.y,projection.x))*5.+mist.z*.5)))*.8:.55+.45*roll(floor(p.xy*24.)*.21+mist.z*.6));
   }
-  spark+=hue*power*b.a*1.3*smoothstep(mix(.7,.93,b.a),1.,dot(n,normalize(dir+toEye)));
+  spark+=hue*power*(water?.1:b.a*1.3)*smoothstep(mix(.7,.93,b.a),1.,dot(n,normalize(dir+toEye)));
  }
  // 火に照らされた所は、目の届く範囲の外でも見える。
  if(fire>.05)view=max(view,shines(p)*smoothstep(.05,.45,fire));
@@ -373,15 +394,17 @@ void main(){
    c+=vec3(1.25,.56,.17)*min(from,1.3)*open*view;
   }
  }
- if(pressed>0.){
+ if(pressed.y>0.){
   // 群れに囲まれた時は、主人公の輪郭を明るい線と暗い線で囲む。
   float border=0.;
   for(int i=0;i<4;i++){
    int o=int(texelFetch(albedo,at+ivec2(i==0?1:i==1?-1:0,i==2?1:i==3?-1:0),0).a*255.+.5);
    if((o>128)!=self)border=1.;
   }
-  if(self)c+=pressed*border*(tile.rgb*.9+vec3(.3,.25,.17));
-  else c*=1.-pressed*.75*border;
+  if(self)c+=pressed.y*border*(tile.rgb*.9+vec3(.3,.25,.17));
+  // 囲む者は色と明るさを抑え、主人公だけを浮かせる。
+  else if(near>0.)c=mix(c,vec3(dot(c,vec3(.35,.5,.15)))*vec3(.92,.96,1.04),.45*pressed.x)*(1.-.42*pressed.x)*(1.-pressed.y*.75*border);
+  else c*=1.-pressed.y*.75*border;
  }
  c+=edge*mix(.22,1.,slick)*(tile.rgb*.55+.1)*mix(vec3(.6,.85,1.35),vec3(.42,.45,.5),day);
  if(mist.x>0.){

@@ -1,8 +1,4 @@
 // 大型の敵とボスの連続した姿を PNG に並べる。行は種類・動作・個体・向き、列は時刻。
-// node tools/lineup-giants.ts <種類…> [--acts=slam,sweep] [--frames=8] [--k=24] [--night] [--mask] [--man]
-//   [--dirs=4] [--seeds=3] [--speed=1] [--turn=30] [--long=2] [--span=1.2,0.2,1] [--mind=chase] [--aloft=2.5] [--lost=legs]
-//   [--dead] [--hurt] [--stagger] [--form=awake:0-1,bell:1] [--size=5x4] [--foot=0.75] [--out=名前]
-// form の a-b は、列の初めから終わりまでに a から b へ変える。--man は大きさの目安に騎士を立たせる。
 import path from 'node:path'
 import { Volumes } from '../src/body/core/volume.ts'
 import { giants } from '../src/body/foe/giants.ts'
@@ -10,6 +6,12 @@ import { Cast, register } from '../src/body/index.ts'
 import type { Mind, Subject } from '../src/body/subject.ts'
 import { shapes } from './lineup.ts'
 import { render, sheet } from './preview.ts'
+import { usage } from './usage.ts'
+
+usage(`node tools/lineup-giants.ts <種類…> [--acts=slam,sweep] [--frames=8] [--k=24] [--night] [--mask] [--man]
+  [--dirs=4] [--seeds=3] [--speed=1] [--turn=30] [--long=2] [--span=1.2,0.2,1] [--mind=chase] [--aloft=2.5] [--lost=legs]
+  [--dead] [--hurt] [--stagger] [--form=awake:0-1,bell:1] [--size=5x4] [--foot=0.75] [--out=名前]
+form の a-b は、列の初めから終わりまでに a から b へ変える。--man は大きさの目安に騎士を立たせる。`)
 
 register(giants)
 const args = process.argv.slice(2)

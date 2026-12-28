@@ -494,6 +494,9 @@ input[type='range']:focus-visible {
 .panel.wide {
   width: min(94vw, calc(940 * var(--px)));
 }
+.panel.bag {
+  min-height: min(92vh, calc(526 * var(--px)));
+}
 .panel.small {
   width: min(94vw, calc(460 * var(--px)));
 }
@@ -656,6 +659,11 @@ input[type='range']:focus-visible {
 :where([data-by='mouse']) .panel nav button:hover:not([aria-disabled]) {
   background: #3a221c;
 }
+.quicks button.on {
+  color: #fff4d8;
+  background: #4a2a1c;
+  box-shadow: inset 0 0 0 calc(1 * var(--px)) var(--ember);
+}
 .quicks {
   display: inline-flex;
   align-items: center;
@@ -800,7 +808,7 @@ button.off .icon {
   align-items: center;
 }
 .panel.wide.chart {
-  width: auto;
+  width: min(94vw, calc(1080 * var(--px)));
 }
 .chart header {
   align-self: stretch;
@@ -978,19 +986,22 @@ div.classes {
 .classes nav {
   position: fixed;
   left: 50%;
-  top: calc(var(--top, 0px) + 96 * var(--dot));
-  width: calc(492 * var(--dot));
-  height: calc(190 * var(--dot));
-  margin-left: calc(-272 * var(--dot));
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  top: var(--top, 0px);
+  margin-left: calc(-320 * var(--dot));
 }
 .classes nav button,
 .classes nav button:is(.on, :focus, :hover) {
+  position: absolute;
   background: none;
   box-shadow: none;
   outline: none;
   cursor: pointer;
+}
+.classes nav button {
+  left: calc(var(--x) * var(--dot));
+  top: calc(var(--y) * var(--dot));
+  width: calc(var(--w) * var(--dot));
+  height: calc(var(--h) * var(--dot));
 }
 .classes .told {
   position: fixed;

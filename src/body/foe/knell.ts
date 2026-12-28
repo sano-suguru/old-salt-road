@@ -175,9 +175,7 @@ function draw(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
     hands,
     feet: [ankles[0], ankles[1]],
   }
-  return s.dead === undefined && k.bell > 0.5
-    ? { ...spots, glow: [at(base, [-0.4, 0, 1.6]), top] }
-    : spots
+  return spots
 }
 // 背骨の通る点。上の端は前へ曲がり、その下に鐘が下がる。
 const ridge: readonly Vec[] = [

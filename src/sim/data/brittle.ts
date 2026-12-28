@@ -32,6 +32,7 @@ const all: Readonly<Record<string, Brittle>> = {
   herbShelf: { hard: 45, left: ['brokenSlats', 1.1], plank: 0.5 },
   cupboard: { hard: 60, left: ['brokenSlats', 1.3], plank: 0.8 },
   cupboardOpen: { hard: 55, left: ['brokenSlats', 1.3], plank: 0.8 },
+  chest: { hard: 90, left: ['brokenSlats', 1.1], plank: 0.7 },
   wardrobe: { hard: 80, left: ['brokenSlats', 1.45], plank: 1 },
   wardrobeOpen: { hard: 70, left: ['brokenSlats', 1.45], plank: 1 },
   pots: { hard: 8, left: ['potShards', 0.8] },

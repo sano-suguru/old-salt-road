@@ -1,6 +1,4 @@
 // タイトルの遠景を描く。海の上に見える島の、肋骨のアーチと、その足元の都。
-// 使い方: node tools/isle.ts → public/packs の isle.png（光る前の絵）と isleGlow.png
-// （赤が胸の光、緑が窓の灯り、青が空の見える度合い）
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -9,6 +7,11 @@ import { clamp, mix, smooth } from '../src/core/math.ts'
 import { isle } from '../src/render/isle.ts'
 import { png } from './png.ts'
 import { stale } from './stale.ts'
+import { usage } from './usage.ts'
+
+usage(`node tools/isle.ts
+public/packs へ isle.png（光る前の絵）と isleGlow.png を描く。
+isleGlow.png は、赤が胸の光、緑が窓の灯り、青が空の見える度合い。`)
 
 const { w: W, row, moon, focal } = isle
 type V = [number, number, number]

@@ -6,6 +6,7 @@ import type { Drawn } from '../motion/human.ts'
 import type { Subject } from '../subject.ts'
 import { living, standing, type Mood, type Nature } from './beast/life.ts'
 import { every, nudge, posed, struck, type Stance } from './beast/pose.ts'
+import { at } from '../core/rig.ts'
 import { cord, dangle, spots } from './beast/rig.ts'
 import { coats, end, flap, houndRig, kitOf, rope } from './beast/hound.ts'
 
@@ -225,5 +226,5 @@ export function hound(out: Volumes, s: Subject, seconds: number, m: Puppet): Dra
     out.put(i < 3 ? rope() : end(), f, own),
   )
   const d = spots(b, [0.12, 0, 0])
-  return shown.live ? { ...d, glow: [d.head] } : d
+  return { ...d, eyes: [1, -1].map((i) => at(b.head, [0.075, 0.045 * i, 0.024])) }
 }

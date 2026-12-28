@@ -130,6 +130,8 @@ function knots(g: Game) {
     g.sound(cue, h, 0, { who: id === 'knotFeller' ? 'mathis' : 'jost', far: 18 })
     g.say(text)
     g.set('knotCount', g.flag('knotCount') + 1)
+    const left = 3 - g.flag('knotCount')
+    if (left) g.say(`東の窪地で、呼ぶ声が一つ減った。残る結び目は、あと${left}つ`)
     // 声を失うたび、窪地の主が遠くで泣く。
     const f = voiceOf(g)
     if (!h.layer && f) g.sound('sob', f, 0, { who: 'caller', far: 90 })

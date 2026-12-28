@@ -52,6 +52,14 @@ float under(vec2 p){
  vec2 f=p-vec2(n);
  return mix(mix(corners.x,corners.y,f.x),mix(corners.z,corners.w,f.x),f.y);
 }
+float node(ivec2 n){return texelFetch(base,n&${ringMetres - 1},0).r;}
+vec2 tip(ivec2 n){return vec2(node(n+ivec2(1,0))-node(n-ivec2(1,0)),node(n+ivec2(0,1))-node(n-ivec2(0,1)))*.5;}
+// 地形の傾き。1 m の升ごとに一つの値にすると、溝の縁に三角の影が並ぶので、升をまたいで混ぜる。
+vec2 incline(vec2 p){
+ ivec2 n=ivec2(floor(p));
+ vec2 f=p-vec2(n);
+ return mix(mix(tip(n),tip(n+ivec2(1,0)),f.x),mix(tip(n+ivec2(0,1)),tip(n+1),f.x),f.y);
+}
 // 水面。流れは床と一緒に傾くので、四隅の高さをつなぐ。
 float pool(vec2 p){
  vec4 l=levels4;
@@ -191,7 +199,7 @@ void main(){
  }
  vec2 p=(vec2(cell)+.5)/24.;
  // 地形の傾きを向きに足す。
- vec2 slope=vec2(corners.y+corners.w-corners.x-corners.z,corners.z+corners.w-corners.x-corners.y)*.5;
+ vec2 slope=incline(p);
  if(side<0||kind==0)n=normalize(vec3(n.xy-slope*n.z,n.z));
  vec4 c=texelFetch(swatch,ivec2(ink,row),0);
  // 雨水の溜まりも、深い水と同じ濁りに寄せる。

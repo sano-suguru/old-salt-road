@@ -1,6 +1,6 @@
 import type { Nook } from '../../art/part.ts'
 import { rng, type Rng } from '../../core/rng.ts'
-import { partOf, type House, type Item, type Site } from '../site.ts'
+import { partOf, type House, type Item, type Post, type Site } from '../site.ts'
 
 // 部屋の家具と持ち物。壁に背を付け、戸口、階段、ほかの家具と重ならない所へ置く。
 type Fit = {
@@ -46,11 +46,34 @@ const holds: Readonly<Record<string, readonly [string, string]>> = {
 }
 const hung = new Set(['painting', 'sconce', 'lanternHook', 'mirror', 'curtain', 'bellSmall'])
 const flat = new Set(['rug', 'puddleRug', 'stainA', 'stainB', 'stainC', 'stainD'])
+const berths: Readonly<Record<string, string>> = {
+  bed: '寝台',
+  bedRich: '寝台',
+  cot: '寝床',
+  straw: '藁の寝床',
+}
+const berth = (part: string): Partial<Post> => ({
+  reach: 1.9,
+  data: { high: partOf(part).solids?.[0]?.z1 ?? 0.1 },
+})
+// 部屋の外や洞穴にじかに置いた寝床でも、眠れるようにする。
+export function bunks(s: Site) {
+  for (const it of s.items) {
+    const name = berths[it.part]
+    if (
+      name &&
+      !s.posts.some(
+        (p) => p.use === 'bed' && p.layer === it.layer && Math.hypot(p.x - it.x, p.y - it.y) < 0.1,
+      )
+    )
+      s.post(`${it.id}`, 'bed', name, it, {
+        turn: it.turn,
+        ...berth(it.part),
+        ...(it.when ? { when: it.when } : {}),
+      })
+  }
+}
 const posts: Readonly<Record<string, readonly [string, string]>> = {
-  bed: ['bed', '寝台'],
-  bedRich: ['bed', '寝台'],
-  cot: ['bed', '寝床'],
-  straw: ['bed', '藁の寝床'],
   hearth: ['hearth', '炉'],
   stove: ['hearth', 'かまど'],
   workbench: ['bench', '作業台'],
@@ -61,6 +84,50 @@ type Spot = { name: string; o: Fit; x: number; y: number; turn: number }
 type Rect = { x: number; y: number; w: number; d: number }
 const apart = (a: Rect, b: Rect, gap: number) =>
   Math.abs(a.x - b.x) > (a.w + b.w) / 2 + gap || Math.abs(a.y - b.y) > (a.d + b.d) / 2 + gap
+
+// 部屋を unit の升に分け、体の幅 body で立つと rects に当たる升に印を付ける。
+type Grid = { x: number; y: number; w: number; d: number; unit: number }
+const gridOf = (room: Rect, unit: number): Grid => ({
+  x: room.x - room.w / 2,
+  y: room.y - room.d / 2,
+  w: Math.floor(room.w / unit),
+  d: Math.floor(room.d / unit),
+  unit,
+})
+function blocked(g: Grid, rects: readonly Rect[], body: number) {
+  const out = new Uint8Array(g.w * g.d)
+  for (const r of rects) {
+    const rx = (r.w + body) / 2,
+      ry = (r.d + body) / 2,
+      i1 = Math.min(g.w - 1, Math.ceil((r.x + rx - g.x) / g.unit)),
+      j0 = Math.max(0, Math.floor((r.y - ry - g.y) / g.unit) - 1),
+      j1 = Math.min(g.d - 1, Math.ceil((r.y + ry - g.y) / g.unit))
+    for (let i = Math.max(0, Math.floor((r.x - rx - g.x) / g.unit) - 1); i <= i1; i++) {
+      if (Math.abs(r.x - (g.x + (i + 0.5) * g.unit)) > rx) continue
+      for (let j = j0; j <= j1; j++)
+        if (Math.abs(r.y - (g.y + (j + 0.5) * g.unit)) <= ry) out[j * g.w + i] = 1
+    }
+  }
+  return out
+}
+// 印のない升を start から塗り広げ、つながった升を返す。
+function flood(g: Grid, mark: Uint8Array, start: number) {
+  const area = [start]
+  mark[start] = 1
+  const add = (k: number) => {
+    if (mark[k] !== 0) return
+    mark[k] = 1
+    area.push(k)
+  }
+  for (const k of area) {
+    const i = k % g.w
+    if (i < g.w - 1) add(k + 1)
+    if (i > 0) add(k - 1)
+    add(k + g.w)
+    add(k - g.w)
+  }
+  return area
+}
 
 class Furnisher {
   private s: Site
@@ -254,52 +321,28 @@ class Furnisher {
   }
   // 置いた後も、部屋の戸口と家具の前を行き来できるか。
   private roomy(room: House['rooms'][number], b: Rect, base: number) {
-    const unit = 0.15,
-      w = Math.floor(room.w / unit),
-      d = Math.floor(room.d / unit),
-      open: boolean[] = [],
-      shut = [...this.taken.filter((t) => Math.abs(t.z - base) < 1), { ...b, z: base }]
-    for (let j = 0; j < d; j++)
-      for (let i = 0; i < w; i++) {
-        const x = room.x - room.w / 2 + (i + 0.5) * unit,
-          y = room.y - room.d / 2 + (j + 0.5) * unit
-        open.push(
-          Math.abs(x - room.x) < room.w / 2 - 0.25 &&
-            Math.abs(y - room.y) < room.d / 2 - 0.25 &&
-            shut.every((t) => apart(t, { x, y, w: 0.6, d: 0.6 }, 0)),
-        )
-      }
-    const total = open.filter(Boolean).length,
-      start = open.indexOf(true)
-    if (start < 0 || total * unit * unit < 0.35) return false
-    let reached = 0
-    const todo = [start]
-    open[start] = false
-    while (todo.length) {
-      const k = todo.pop()!,
-        i = k % w
-      reached++
-      for (const [to, ok] of [
-        [k + 1, i < w - 1],
-        [k - 1, i > 0],
-        [k + w, true],
-        [k - w, true],
-      ] as const)
-        if (ok && open[to]) {
-          open[to] = false
-          todo.push(to)
-        }
+    const g = gridOf(room, 0.15),
+      shut = [...this.taken.filter((t) => Math.abs(t.z - base) < 1), b],
+      mark = blocked(g, shut, 0.6)
+    for (let k = 0; k < mark.length; k++) {
+      const x = g.x + ((k % g.w) + 0.5) * g.unit,
+        y = g.y + (Math.floor(k / g.w) + 0.5) * g.unit
+      if (Math.abs(x - room.x) >= room.w / 2 - 0.25 || Math.abs(y - room.y) >= room.d / 2 - 0.25)
+        mark[k] = 1
     }
+    const start = mark.indexOf(0)
+    let total = 0
+    for (const m of mark) if (!m) total++
+    if (start < 0 || total * g.unit * g.unit < 0.35) return false
+    const reached = flood(g, mark, start).length
     // 角に残る小さな隙間は数えない。
     return total - reached < 8
   }
   // 部屋でいちばん広い空きから、届かない戸口、階段、家具の数。
   private cramped(room: House['rooms'][number], from: number) {
-    const unit = 0.12,
+    const g = gridOf(room, 0.12),
       base = room.z - this.house.item.z,
       part = partOf(this.house.item.part),
-      w = Math.floor(room.w / unit),
-      d = Math.floor(room.d / unit),
       shut: Rect[] = [
         ...this.taken.filter((t) => Math.abs(t.z - base) < 1),
         ...(part.solids ?? []).filter((v) => v.z0 < base + 1.2 && v.z1 > base + 0.3 && !v.turn),
@@ -331,38 +374,24 @@ class Furnisher {
         d: across ? f.d : long,
       })
     }
-    const at = (k: number) => ({
-      x: room.x - room.w / 2 + ((k % w) + 0.5) * unit,
-      y: room.y - room.d / 2 + (Math.floor(k / w) + 0.5) * unit,
-    })
-    const mark = Array.from({ length: w * d }, (_, k): number =>
-      shut.every((t) => apart(t, { ...at(k), w: 0.58, d: 0.58 }, 0)) ? 0 : -1,
-    )
+    const mark = blocked(g, shut, 0.58)
     let main: number[] = []
     for (let k = 0; k < mark.length; k++) {
       if (mark[k]) continue
-      const area = [k]
-      mark[k] = 1
-      for (const n of area)
-        for (const [to, ok] of [
-          [n + 1, n % w < w - 1],
-          [n - 1, n % w > 0],
-          [n + w, true],
-          [n - w, true],
-        ] as const)
-          if (ok && mark[to] === 0) {
-            mark[to] = 1
-            area.push(to)
-          }
+      const area = flood(g, mark, k)
       if (area.length > main.length) main = area
     }
-    const spots = main.map(at),
-      near = (b: Rect, gap: number) => spots.some((p) => !apart(b, { ...p, w: 0, d: 0 }, gap))
+    const near = (b: Rect, gap: number) =>
+      main.some(
+        (k) =>
+          Math.abs(b.x - (g.x + ((k % g.w) + 0.5) * g.unit)) <= b.w / 2 + gap &&
+          Math.abs(b.y - (g.y + (Math.floor(k / g.w) + 0.5) * g.unit)) <= b.d / 2 + gap,
+      )
     let bad = 0
     for (const m of mouths) if (!near(m, 0.3)) bad++
-    for (const g of [...(part.gaps ?? []), ...(part.ways ?? [])])
-      if (g.kind !== 'window' && Math.abs(g.z - base) < 0.6 && inner(g.x, g.y))
-        if (!near({ x: g.x, y: g.y, w: 0.3, d: 0.3 }, 0.5)) bad++
+    for (const v of [...(part.gaps ?? []), ...(part.ways ?? [])])
+      if (v.kind !== 'window' && Math.abs(v.z - base) < 0.6 && inner(v.x, v.y))
+        if (!near({ x: v.x, y: v.y, w: 0.3, d: 0.3 }, 0.5)) bad++
     for (const c of part.climbs ?? [])
       if (inner(c.x, c.y) && (Math.abs(c.z0 - base) < 0.6 || Math.abs(c.z1 - base) < 0.6))
         if (!near({ x: c.x, y: c.y, w: 0.3, d: 0.3 }, 0.7)) bad++
@@ -487,16 +516,16 @@ class Furnisher {
         ...(o.lock ? { lock: o.lock } : {}),
         item,
       })
-    const use = posts[name]
+    const use = berths[name] ? (['bed', berths[name]] as const) : posts[name]
     if (use)
       s.post(key, use[0], use[1], p, {
         turn: item.turn,
-        ...(use[0] === 'bed'
-          ? { reach: 1.9, data: { high: partOf(name).solids?.[0]?.z1 ?? 0.1 } }
-          : {}),
+        ...(use[0] === 'bed' ? berth(name) : {}),
         ...when,
       })
     const tops = partOf(name).nooks?.filter((v) => v.use === 'top') ?? []
+    // 書見台のように紙を載せる所のない物は、開いてある本を読む。
+    if (o.note) s.post(`${key}/note`, 'note', '書き置き', p, { data: { note: o.note }, ...when })
     const c = Math.cos(item.turn),
       q = Math.sin(item.turn)
     ;[...(o.note ? ['note'] : []), ...(o.top ?? [])].slice(0, tops.length).forEach((thing, i) => {
@@ -510,8 +539,6 @@ class Furnisher {
         lit: thing.startsWith('candle') && !!o.lit,
         ...when,
       })
-      if (thing === 'note' && o.note)
-        s.post(`${key}/note`, 'note', '書き置き', p, { data: { note: o.note }, ...when })
     })
     return item
   }

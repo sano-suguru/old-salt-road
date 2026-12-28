@@ -61,8 +61,8 @@ export type Drawn = {
   flame?: Vec | undefined
   // 右手の武器の先。
   tip?: Vec | undefined
-  // 神の血が光っている所。
-  glow?: readonly Vec[]
+  // 闇の中で光を返す、獣の目。
+  eyes?: readonly Vec[]
 }
 export const drawn = (p: Placed): Drawn => ({
   head: at(p.head, [0.02, 0, 0.18]),

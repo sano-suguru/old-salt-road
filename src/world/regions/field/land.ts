@@ -46,7 +46,7 @@ export const land: Op[] = [
   ...craters.map(([x, y, r, deep]) => ground.mound(x, y, r * 1.5, -deep, 2)),
   ground.pool(470, 710, 3.4, 2.7),
   ground.pool(534, 708, 3.8, 2.6),
-  ground.pool(571, 664, 3.6, 2.45),
+  ground.pool(571, 664, 5, 2.4),
   // 天幕の床は、藁を敷いて泥を防いでいる。
   ground.field(460.4, 627, 5.4, 8, 'straw', 4, 0, 0.3),
   ground.field(471.4, 616.6, 5, 4, 'straw', 4, 0.06, 0.3),

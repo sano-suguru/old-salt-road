@@ -18,8 +18,9 @@ import { burns } from '../sim/lamps.ts'
 import { hourOf, rate, stageOf, type Built, type Foe } from '../sim/state.ts'
 import type { Cue, Hearing } from '../sound/cue.ts'
 import { places } from '../world/chart.ts'
+import { washes } from '../world/survey.ts'
 import { dry } from '../world/land.ts'
-import { landing, namesIn, type Chamber, type Item, type Pos } from '../world/site.ts'
+import { landing, namesIn, textOf, type Chamber, type Item, type Pos } from '../world/site.ts'
 import { Eye, leanOf } from './camera.ts'
 import { leaving } from './ashore.ts'
 import { Carver } from './carver.ts'
@@ -60,6 +61,17 @@ const hues = {
   blood: [1.35, 0.34, 0.12],
   wisp: [0.6, 0.94, 0.9],
 } as const
+// 壁際で火が壁や岩の中に入ると、灯りが何も照らさなくなるので、体の側へ戻す。
+function kept(g: Game, h: Pos, [x, y, z]: readonly [number, number, number]) {
+  const long = Math.max(Math.hypot(x - h.x, y - h.y), 0.12),
+    t = g.space.ray(h.layer, { x: h.x, y: h.y, z }, { x, y, z }),
+    cave = h.layer ? g.site.cave(h.layer) : undefined
+  let k = t < 1 ? Math.max(0, t - 0.12 / long) : 1
+  if (cave)
+    while (k > 0 && cave.open(h.x + (x - h.x) * k, h.y + (y - h.y) * k) > -0.12)
+      k = Math.max(0, k - 0.15)
+  return [h.x + (x - h.x) * k, h.y + (y - h.y) * k, z] as const
+}
 export class Scene {
   private cold: ReadonlySet<number> = new Set()
   readonly stage: Stage
@@ -85,7 +97,7 @@ export class Scene {
   private flags = ''
   // 置いた物の有無を決める旗の名。
   private named = new Set<string>()
-  private levels = ''
+  private levels: Readonly<Record<string, number>> = {}
   // 音の側へ渡す、画面だけの音。
   extra: Cue[] = []
   // 置く所を決めている間の、建てる物の姿。
@@ -108,7 +120,7 @@ export class Scene {
     this.named = new Set(g.site.items.flatMap((i) => (i.when ? namesIn(i.when) : [])))
     this.flags = this.switches(g)
     this.stage.quarry.state(g.state.levels, this.flags.split(','))
-    this.levels = JSON.stringify(g.state.levels)
+    this.levels = { ...g.state.levels }
     this.sight.forget()
     this.effects.clear()
     this.was.clear()
@@ -204,24 +216,33 @@ export class Scene {
       const turned = new Set(
         [...old].filter((k) => !next.has(k)).concat([...next].filter((k) => !old.has(k))),
       )
-      let floors = false
+      const floors: Item[] = []
       for (const it of site.items)
         if (it.when && namesIn(it.when).some((k) => turned.has(k))) {
           this.stage.mend(it)
-          floors ||= !!it.house
+          if (it.house) floors.push(it)
         }
       // 家が消えた跡の地面は、床の下として塗られているので計算し直す。
-      if (floors) {
+      if (floors.length) {
         this.stage.quarry.state(state.levels, flags.split(','))
-        this.stage.flood()
+        this.stage.redo((layer, [x0, y0, x1, y1]) =>
+          floors.some(
+            (it) =>
+              it.layer === layer &&
+              it.x > x0 - 14 &&
+              it.x < x1 + 14 &&
+              it.y > y0 - 14 &&
+              it.y < y1 + 14,
+          ),
+        )
       }
     }
     // 水位が続けて変わる間は、前の計算が終わってから最新の水位でやり直す。
-    const levels = JSON.stringify(state.levels)
-    if (levels !== this.levels && !this.stage.detail.plots) {
-      this.levels = levels
+    const moved = Object.keys(state.levels).filter((k) => state.levels[k] !== this.levels[k])
+    if (moved.length && !this.stage.detail.plots) {
+      this.levels = { ...state.levels }
       this.stage.quarry.state(state.levels, flags.split(','))
-      this.stage.flood()
+      this.stage.redo((layer, box) => washes(site.survey, moved, layer, box))
     }
   }
   place(id: string, p: Pos & { facing: number }, k: number): Was {
@@ -312,6 +333,9 @@ export class Scene {
 
     // 灯り。
     const lamps: Lamp[] = []
+    const quelled = g.site.posts
+      .filter((p) => p.use === 'stake' && g.flag(`stake/${textOf(p, 'id')}`))
+      .map((p) => [p.x, p.y, 48] as const)
     const bodies = this.bodies
     bodies.count = 0
     bodies.models.length = 0
@@ -326,12 +350,14 @@ export class Scene {
       const t = seconds * (l.kind === 'blood' ? 0 : 1) + old
       const wave =
         l.kind === 'blood'
-          ? 0.34 + 0.3 * beat + (l.power > 1 ? 0.35 : 0)
+          ? quelled.some(([x, y, far]) => Math.hypot(l.x - x, l.y - y) < far)
+            ? 0.12
+            : 0.34 + 0.3 * beat + (l.power > 1 ? 0.35 : 0)
           : 1 - 0.09 * o.flash * (0.5 + 0.5 * Math.sin(t * 11) * Math.sin(t * 7.3))
       const open = !l.item || !site.room(l)
       const power =
         l.power * wave * (l.kind === 'blood' || under ? 1 : 1 - (open ? 0.5 : 0.3) * day)
-      const at = l.by === 'hero' && flameAt?.flame
+      const at = l.by === 'hero' && flameAt?.flame && kept(g, h, flameAt.flame)
       const r = site.room(l)
       lamps.push({
         layer: l.layer,
@@ -387,20 +413,25 @@ export class Scene {
     ]
     this.shown.clear()
     let pressed = 0,
+      loomed = 0,
       rival: Shot['rival']
     const press = (f: Foe) =>
       f.dead === undefined &&
-      foeOf(f.kind).size !== 'boss' &&
+      !['boss', 'large'].includes(foeOf(f.kind).size) &&
       Math.hypot(f.x - h.x, f.y - h.y) < 1.7
     // 大きな者の後ろへ回った時も、主人公の姿は隠さない。
     const looms = (f: Foe) =>
-      f.dead === undefined && foeOf(f.kind).size === 'boss' && Math.hypot(f.x - h.x, f.y - h.y) < 9
+      f.dead === undefined &&
+      ['boss', 'large'].includes(foeOf(f.kind).size) &&
+      Math.hypot(f.x - h.x, f.y - h.y) < 9
     const nears = (f: Foe) => Number(press(f)) * 2 + Number(looms(f))
     for (const f of [...g.active].toSorted((a, b) => nears(b) - nears(a))) {
       const p = this.place(f.id, f, k),
         vis = shows(g, this.sight, f, p, eye, o.wide)
       this.shown.set(f.id, vis)
-      const fade = this.sight.fade(this.idOf(f.id), vis, seconds)
+      const fade = this.sight.fade(this.idOf(f.id), vis, seconds, () =>
+        shows(g, this.sight, f, p, eye, 9),
+      )
       const d = foeOf(f.kind),
         away = Math.hypot(p.x - h.x, p.y - h.y)
       if (fade <= 0.02) {
@@ -422,6 +453,15 @@ export class Scene {
       if (f.kind === 'lamplighter' && f.form['ax'] !== undefined)
         s.ties = [{ x: f.form['ax'], y: f.form['ay']!, z: f.form['az']! }]
       const drawn = this.person(s, seconds)
+      // 闇の中では、獣の目だけが先に見える。
+      if (drawn?.eyes && (under || day < 0.35) && f.dead === undefined)
+        for (const [x, y, z] of drawn.eyes)
+          this.air.put(this.camera.k > 30 ? 'speck' : 'dot', 0, x, y, z, {
+            tint: [1.5, 1.05, 0.42],
+            alpha: fade,
+            glow: 1,
+            near: 0.07,
+          })
       if (f.kind === 'wisp' && drawn) this.veil(f, drawn.head, fade, seconds, g.tick + k)
       // 主人公に見えていて、間合いに入っている敵。物に隠れた時に、主人公と一緒に透かす。
       if (
@@ -434,6 +474,8 @@ export class Scene {
         rival = { x: p.x, y: p.y, z: p.z, tall: d.tall, far: away }
       if (nears(f)) bodies.close = bodies.count
       if (press(f)) pressed++
+      // 大きな者は胴が太いので、重なる距離も長い。
+      if (looms(f)) loomed = Math.max(loomed, clamp((d.r + 2.4 - away) / 0.8))
       if (figures.length < 24 && (f.aloft ?? 0) < 0.5)
         figures.push({ x: p.x, y: p.y, z: p.z, tall: f.dead === undefined ? d.tall : 0.4 })
     }
@@ -574,10 +616,12 @@ export class Scene {
       bodies,
       figures,
       pressed,
+      loomed,
       sight: this.sight,
       air: this.air,
       beat,
       ripple: this.effects.ripple,
+      quelled,
       leaks: room && leaks(g, room),
       throb: throb(g, k, o.shake),
       gore: o.gore,

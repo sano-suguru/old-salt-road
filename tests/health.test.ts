@@ -31,6 +31,14 @@ const cure = (g: Game, id: string) => {
   run(g, 400, {}, () => !g.state.hero.task && !g.state.hero.act)
   expect(bagAt(g, id), `${id}を使った`).toBe(-1)
 }
+// 底が坂の水の中を、1.5秒泳いで進む距離。
+const swum = (slope: number) => {
+  const g = arena({ height: (x) => -4 + (x - mid.x) * slope, water: () => 0 }),
+    { hero } = g.state
+  hero.z = -1.3
+  run(g, 45, go(0))
+  return hero.x - mid.x
+}
 const pace = (set: (h: Hero) => void, o: Arena = {}) => {
   const g = arena(o),
     { hero } = g.state
@@ -240,6 +248,9 @@ describe('暮らしの具合', () => {
     expect(news.some((n) => n.kind === 'hint' && n.id === 'breath')).toBe(true)
     expect(hero.hp).toBeLessThan(100)
     expect(hero.breath).toBe(0)
+  })
+  it('水底の坂が急でも、泳ぐ速さは変わらない', () => {
+    expect(swum(1.2)).toBeCloseTo(swum(0), 1)
   })
   it('荷が重いと遅くなり、減らせば元の速さで走れる', () => {
     expect(burdened(6)).toBeLessThan(burdened(0) * 0.8)

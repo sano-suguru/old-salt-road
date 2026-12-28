@@ -990,7 +990,7 @@ export function pool(x: number, y: number, z: number) {
   const l = Math.hypot(x, y * 1.15),
     a = Math.atan2(y, x),
     r = 0.95 + 0.5 * (cloud(Math.cos(a) * 1.3 + 4, Math.sin(a) * 1.3, 2) - 0.5)
-  put(Math.max(z - 0.03, l - r, -0.2 - z), stuff.vein)
+  put(Math.max(z - 0.03, l - r, -0.2 - z), stuff.pool)
   // 縁では固まって、黒い皮になる。
   const skin = Math.abs(l - r - 0.03) - 0.1 - 0.12 * cloud(x * 3, y * 3, 7)
   put(Math.max(z - 0.06 - 0.03 * cloud(x * 5, y * 5, 1), skin, -0.2 - z), stuff.gore)

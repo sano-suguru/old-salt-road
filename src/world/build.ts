@@ -1,4 +1,5 @@
 import { exits } from './lay/exits.ts'
+import { bunks } from './lay/inside.ts'
 import { known } from './regions/known.ts'
 import { regions } from './regions/index.ts'
 import { deckHeight, inBox, Site } from './site.ts'
@@ -15,6 +16,7 @@ export function build(seed: number, closed: readonly string[] = []): Site {
   }
   exits(site)
   site.region = ''
+  bunks(site)
   site.look = undefined
   return site
 }

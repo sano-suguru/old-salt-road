@@ -40,8 +40,6 @@ export const dressed = (own: Dress, s: Subject): Dress => ({
 export const struck = (s: Subject, time = 0.45) => clamp(1 - (s.hurt ?? 9) / time) ** 1.6
 // 鼓動の瞬間にだけ体がこわばる度合い。
 export const pulsing = (s: Subject) => smooth(clamp(((s.beat ?? 0) - 0.35) / 0.4))
-export const lamps = (d: Drawn, live: boolean, glow: Drawn['glow']): Drawn =>
-  live && glow ? { ...d, glow } : d
 
 const lying = (b: Brute, m: Puppet) =>
   play(b.stance({ ...m, go: 0, phase: 0, time: 0 }, 0), b.fall, 99)

@@ -6,7 +6,7 @@ import type { Volumes } from '../core/volume.ts'
 import type { Body } from '../index.ts'
 import type { Drawn } from '../motion/human.ts'
 import type { Subject } from '../subject.ts'
-import { brute, lamps, pulsing, struck, type Shown } from './giant/brute.ts'
+import { brute, pulsing, struck, type Shown } from './giant/brute.ts'
 import { line, phased, play } from './giant/pose.ts'
 import { memory } from './giant/step.ts'
 import { acts, cycle, down, fall, reeling, stance, turned } from './giant/sexton-acts.ts'
@@ -47,7 +47,7 @@ function draw(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
     lost: s.lost,
     long: flip ? [1 + stretch, 1] : [1, 1 + stretch],
   })
-  const { p, u } = shown
+  const { u } = shown
   // 鼓動を打ち出した直後と、膝を突いている間は、胸が開いたままになる。
   let gape = clamp(s.form?.['open'] ?? 0)
   if (name === 'pulse')
@@ -57,16 +57,15 @@ function draw(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
   if (!live) gape = Math.max(gape, clamp(s.dead! * 3))
   k.open = approach(k.open, gape, 14, m.dt)
   k.vein = approach(k.vein, clamp(s.form?.['vein'] ?? 0), 3, m.dt)
-  const core = chest(out, s, m, k, shown)
+  chest(out, s, m, k, shown)
   halo(out, s, m, k, shown)
   mantle(out, m, k, shown)
   relics(out, m, shown)
   veins(out, s, k, shown)
   if (k.phase > 2.02 && !s.lost?.includes('arms')) second(out, m, k, shown)
-  const face = at(p.head, [0.14, 0, 0.2])
-  return lamps(shown.spots, live, k.open > 0.4 ? [core, core, face] : [core, face])
+  return shown.spots
 }
-function chest(out: Volumes, s: Subject, m: Puppet, k: State, { p, dress, live }: Shown): Vec {
+function chest(out: Volumes, s: Subject, m: Puppet, k: State, { p, dress, live }: Shown) {
   const beat = live ? 0.05 * Math.sin(m.time * 5) ** 8 + 0.3 * pulsing(s) : -0.2
   const fly = 1.55 * smooth(k.open) + 0.08 * beat
   for (const i of [0, 1] as const) {
@@ -82,7 +81,6 @@ function chest(out: Volumes, s: Subject, m: Puppet, k: State, { p, dress, live }
     frame(0.03 + 0.05 * k.open, 0, 0.27, 0, 0.1, 0, 1.15 + beat + 0.18 * k.open),
   )
   out.put(organ(live ? 'heart' : 'still'), f, dress)
-  return at(f, [0.1, 0, 0])
 }
 // 背から立つ血管の枝。中央ほど長く、段階が進むと数と開きが増える。
 function halo(out: Volumes, s: Subject, m: Puppet, k: State, { p, dress, live, u }: Shown) {

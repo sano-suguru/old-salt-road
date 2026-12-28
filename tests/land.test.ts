@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { build } from '../src/world/build.ts'
 import { tileSide } from '../src/world/land.ts'
 import { places } from '../src/world/chart.ts'
+import { washes } from '../src/world/survey.ts'
 
 // 高さと水面は、掛かる部品を升ごとに絞って計算する。絞り方を誤ると、升の境で段差ができる。
 describe('地形の升', () => {
@@ -27,4 +28,34 @@ describe('地形の升', () => {
         }
     expect(odd).toEqual([])
   })
+})
+
+// 水面が隣で急に無くなると、切り口が半透明の三角に見える。
+it('水面は、水門を除いて、低い地面の上で途切れない', { timeout: 300_000 }, () => {
+  const { land } = build(1).survey,
+    cuts = new Set<string>()
+  for (let y = 20; y < 1000; y++)
+    for (let x = 20; x < 1480; x++) {
+      const w = land.water(x, y)
+      if (w < -50 || w - land.height(x, y) < 0.15) continue
+      for (const [dx, dy] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ] as const) {
+        const next = land.water(x + dx, y + dy),
+          floor = land.height(x + dx, y + dy)
+        const drop =
+          next < -50 ? w - floor : Math.abs(w - next) > 0.25 && next - floor > 0.1 ? 1 : 0
+        if (drop > 0.25 && Math.hypot(x - 790, y - 563) > 14) cuts.add(`${x},${y}`)
+      }
+    }
+  expect([...cuts]).toEqual([])
+})
+it('水位が変わる時は、水面が動く所の地面だけを作り直す', () => {
+  const { survey } = build(1)
+  expect(washes(survey, ['marsh'], 0, [740, 560, 748, 568])).toBe(true)
+  expect(washes(survey, ['marsh'], 0, [428, 230, 436, 238])).toBe(false)
+  expect(washes(survey, [], 0, [740, 560, 748, 568])).toBe(false)
 })

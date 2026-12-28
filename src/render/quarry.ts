@@ -85,6 +85,10 @@ export class Quarry {
     this.load[i]!++
     this.hands[i]!.postMessage({ kind: 'turf', key, layer, x, y } satisfies Ask)
   }
+  // 一度に頼む地面の数。多く頼むと、走って向きを変えた時に、新しく要る所が後ろに並ぶ。
+  get room() {
+    return Math.max(0, (this.hands.length - 1) * 2 - this.turfs.size)
+  }
   get busy() {
     return (
       this.pending.size +

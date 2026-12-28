@@ -1,5 +1,4 @@
 // 高い所からの眺めと結末の絵を、実際の地形から描く。
-// 使い方: node tools/vista.ts → public/packs の、場所ごとの昼と夜の眺め outlook-場所-Day.png・outlook-場所-Night.png、楔の立つ位置 outlook.json
 import fs from 'node:fs'
 import path from 'node:path'
 import { clamp, mix, smooth } from '../src/core/math.ts'
@@ -9,6 +8,11 @@ import { survey } from '../src/world/survey.ts'
 import { rise } from './colossus.ts'
 import { png } from './png.ts'
 import { stale } from './stale.ts'
+import { usage } from './usage.ts'
+
+usage(`node tools/vista.ts
+public/packs へ、場所ごとの昼と夜の眺め outlook-場所-Day.png・outlook-場所-Night.png と、
+楔の立つ位置 outlook.json を描く。`)
 
 const job = stale(
   'vista',

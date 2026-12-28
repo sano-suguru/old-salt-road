@@ -42,6 +42,16 @@ const count = (sleep: boolean) => {
 }
 
 describe('眠り', () => {
+  it('寝床の形をした物は、どこに置いてあっても眠れる', () => {
+    const { site } = village(),
+      beds = site.posts.filter((p) => p.use === 'bed')
+    const idle = site.items.filter(
+      (o) =>
+        ['bed', 'bedRich', 'cot', 'straw'].includes(o.part) &&
+        !beds.some((p) => p.layer === o.layer && Math.hypot(p.x - o.x, p.y - o.y) < 0.1),
+    )
+    expect(idle.map((o) => `${o.part} ${o.layer} ${o.x} ${o.y}`)).toEqual([])
+  })
   it('どの寝床でも、そばで向き合えば、窓や棚より先に「眠る」を選べる', () => {
     const g = village(),
       h = g.state.hero,
@@ -297,6 +307,23 @@ describe('休むのを妨げる者', () => {
     Object.assign(f, { x: room.cx + out, y: room.cy, z: room.z, mind: 'idle', aware: 0 })
     expect(g.site.room({ ...f, z: f.z + 0.2 })?.house).not.toBe(room.house)
     expect(unrest(g)).toBeUndefined()
+  })
+  it('違う階にいる者は、階も知らせる', () => {
+    const { g } = house()
+    const { rooms } = g.site.houses.find(
+        (h) => h.rooms.some((r) => r.z - h.rooms[0]!.z > 2) && h.rooms[0]!.w > 3,
+      )!,
+      low = rooms[0]!,
+      high = rooms.find((r) => r.z - low.z > 2)!,
+      f = put(g, 'walker', 0, 0)
+    const place = (o: object, r: typeof low) => Object.assign(o, { x: r.cx, y: r.cy, z: r.z })
+    place(g.state.hero, high)
+    place(f, low)
+    f.mind = 'idle'
+    expect(unrest(g)).toMatch(/^下の階の.+側に、何かいる$/)
+    place(g.state.hero, low)
+    place(f, high)
+    expect(unrest(g)).toMatch(/^上の階の.+側に、何かいる$/)
   })
   it('同じ家の中にいる者と、追ってくる者は、方角を添えて知らせる', () => {
     const { g, room } = house()

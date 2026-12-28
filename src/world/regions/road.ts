@@ -318,7 +318,7 @@ function toMine(s: Site) {
   s.store('cart', '倒れた橇', v.at(0, 3.4), { fixed: ['bloodVial', 'charcoal*3'], reach: 2.2 })
   s.seat('leech1', 'leech', v.at(1.8, 4.6))
   s.seat('leech2', 'leech', v.at(2.6, 5))
-  v = verge(s, 'marsh-mine', 0.9)
+  v = verge(s, 'marsh-mine', 0.8)
   v.put('boulder2', -3, -9)
   s.seat('troll3', 'troll', { ...v.at(0, -13), turn: v.turn })
   v = verge(s, 'marsh-mine', 0.62)

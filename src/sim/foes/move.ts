@@ -371,24 +371,25 @@ function roomy(g: Game, f: Foe, r: number) {
 }
 // 重なった敵どうしを離す。触れる手前からも緩く間を空け、群れの中の一人ずつを見分けられるようにする。
 export function part(g: Game) {
-  const list = g.active
+  const list = g.active.filter((f) => f.dead === undefined && !f.aloft && !f.hidden),
+    radii = list.map((f) => foeOf(f.kind).r)
   for (let i = 0; i < list.length; i++) {
-    const a = list[i]!
-    if (a.dead !== undefined || a.aloft || a.hidden) continue
-    const ra = foeOf(a.kind).r
+    const a = list[i]!,
+      ra = radii[i]!
     roomy(g, a, ra)
     for (let j = i + 1; j < list.length; j++) {
-      const b = list[j]!
-      if (b.dead !== undefined || b.aloft || b.layer !== a.layer || b.hidden) continue
+      const b = list[j]!,
+        rb = radii[j]!
+      if (b.layer !== a.layer) continue
       const dx = b.x - a.x,
         dy = b.y - a.y,
-        r = (ra + foeOf(b.kind).r) * 0.92,
+        r = (ra + rb) * 0.92,
         wide = r * (a.mind === 'chase' && b.mind === 'chase' && !a.act && !b.act ? 2.3 : 1.7)
       if (Math.abs(dx) > wide || Math.abs(dy) > wide || Math.abs(a.z - b.z) > 1) continue
       const d = Math.hypot(dx, dy)
       if (d >= wide) continue
       const k = (Math.max(0, r - d) * 0.3 + (wide - d) * 0.06) / (d || 1),
-        light = foeOf(b.kind).r / (ra + foeOf(b.kind).r)
+        light = rb / (ra + rb)
       a.x -= dx * k * light
       a.y -= dy * k * light
       b.x += dx * k * (1 - light)

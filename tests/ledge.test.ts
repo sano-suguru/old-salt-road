@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { hourOf } from '../src/sim/state.ts'
 import { succeed } from '../src/sim/story.ts'
 import { swingMost } from '../src/sim/doors.ts'
+import { drop, stackOf } from '../src/sim/bag.ts'
 import { offers } from '../src/sim/offers.ts'
 import { partOf } from '../src/world/site.ts'
 import { Router } from '../src/world/route.ts'
@@ -144,6 +145,14 @@ function ashore(been: string[]) {
 describe('渡し場の舟', () => {
   it('誰も訪れていない土地の岸へは回れない', () => {
     expect(ashore([]).list).toEqual([])
+  })
+  it('桟橋に落ちている物は、遠くにあっても舟より先に出る', () => {
+    const { g } = ashore(['city', 'forest']),
+      h = g.state.hero
+    drop(g, stackOf('bow'), { layer: h.layer, x: h.x - Math.cos(h.facing) * 1.1, y: h.y, z: h.z })
+    const acts = offers(g).map((o) => o.act)
+    expect(acts).toContain('pick')
+    expect(acts.indexOf('pick')).toBeLessThan(acts.indexOf('pass'))
   })
   it('訪れた土地の岸へ、1時間で回る。岸から戻る舟はない', () => {
     const { g, list } = ashore(['city', 'fortress', 'forest', 'mine', 'flower', 'marsh', 'field'])

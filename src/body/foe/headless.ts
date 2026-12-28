@@ -350,5 +350,5 @@ export function severed(out: Volumes, s: Subject, seconds: number, m: Puppet): D
   severedHead(out, head, dress, { ...mood, dead })
   const spot = at(root, [0, 0, 0.02])
   const drawn: Drawn = { head: spot, chest: spot, hands: [spot, spot], feet: [spot, spot] }
-  return dead ? drawn : { ...drawn, glow: [at(head, [0.1, 0, 0.11])] }
+  return drawn
 }
