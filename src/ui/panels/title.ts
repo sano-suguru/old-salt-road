@@ -90,7 +90,7 @@ export function worldsPanel(slots: readonly Slot[], a: WorldActs, note = '') {
         )
       }
       acts.append(
-        button('ファイルへ書き出す', () => a.out(s.id)),
+        button('ファイルへ書き出す', () => a.out(s.id), '', s.why ? '開けない' : false),
         button('消す', () => a.drop(s.id)),
       )
       box.append(acts)
