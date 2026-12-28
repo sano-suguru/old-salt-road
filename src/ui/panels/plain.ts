@@ -17,27 +17,64 @@ export function plainPanel(
     el('nav', '', ...choices.map((c) => button(c.text, c.run, c.main ? 'main' : '', c.off))),
   )
 }
-// 結末。しばらく絵だけを見せ、暗くなった上に文章が一行ずつ現れる。
-const pictures: Record<Ending, string> = { stop: 'endStop', wake: 'endWake', guard: 'endGuard' }
-export function endingPanel(e: Ending, lines: readonly string[], choices: readonly Choice[]) {
-  const first = 6.4,
-    sight = el('img', 'sight')
-  sight.src = `${import.meta.env.BASE_URL}packs/${pictures[e]}.png`
-  sight.alt = ''
-  const body = el('div', 'verse scroll')
-  lines.forEach((t, i) => {
-    const p = el('p', '', t)
-    p.style.animationDelay = `${first + i * 2.1}s`
-    body.append(p)
-  })
+// 心臓の前の選択。心臓を見せたまま、下の字幕に、選んでいる物の結果を出す。
+export function fatePanel(choices: readonly (Choice & { after: string })[]) {
+  const then = el('p', 'then', choices[0]!.after)
   const nav = el(
     'nav',
     '',
-    ...choices.map((c) => button(c.text, c.run, c.main ? 'main' : '', c.off)),
+    ...choices.map((c) => {
+      const b = button(c.text, c.run),
+        tell = () => {
+          if (then.textContent === c.after) return
+          then.textContent = c.after
+          then.getAnimations().forEach((a) => {
+            a.cancel()
+            a.play()
+          })
+        }
+      b.addEventListener('focus', tell)
+      b.addEventListener('pointerenter', tell)
+      return b
+    }),
   )
-  nav.style.animationDelay = `${first + lines.length * 2.1}s`
-  const root = el('div', 'ending', sight, body, nav)
-  // 待たずに読みたい時は、どこかを押すと全部出る。
-  root.addEventListener('pointerdown', () => root.classList.add('all'))
-  return root
+  return el('div', 'fate', then, nav)
+}
+// 結末。絵をゆっくり見せながら、下の字幕に一文ずつ出す。押すと次の文へ進む。
+const pictures: Record<Ending, string> = { stop: 'endStop', wake: 'endWake', guard: 'endGuard' }
+export function endingPanel(e: Ending, lines: readonly string[], choices: readonly Choice[]) {
+  const sight = el('img', `sight ${e}`),
+    verse = el('p', 'verse'),
+    nav = el('nav', '', ...choices.map((c) => button(c.text, c.run, c.main ? 'main' : '', c.off))),
+    root = el('div', 'ending', sight, verse, nav)
+  sight.src = `${import.meta.env.BASE_URL}packs/${pictures[e]}.png`
+  sight.alt = ''
+  nav.hidden = true
+  let at = -1,
+    wait = 0,
+    shown = 0
+  const done = () => at >= lines.length - 1
+  const next = () => {
+    clearTimeout(wait)
+    if (done()) return
+    const text = lines[++at]!
+    verse.replaceChildren(el('span', '', text))
+    if (done()) {
+      nav.hidden = false
+      shown = performance.now()
+      nav.querySelector('button')?.focus({ preventScroll: true })
+    } else wait = window.setTimeout(next, 2200 + text.length * 95)
+  }
+  wait = window.setTimeout(next, 5000)
+  root.addEventListener('pointerdown', next)
+  return {
+    root,
+    key: (k: KeyboardEvent) => {
+      if (!['Enter', 'Space', 'KeyE'].includes(k.code)) return false
+      // 文を送っていた手の続きで、最後の選択まで決めさせない。
+      if (done()) return performance.now() - shown < 900
+      if (!k.repeat) next()
+      return true
+    },
+  }
 }

@@ -5,8 +5,8 @@ import { clamp, mix, smooth } from '../src/core/math.ts'
 import { coast, places, size, veins } from '../src/world/chart.ts'
 import { marksOf, outlooks } from '../src/world/outlooks.ts'
 import { survey } from '../src/world/survey.ts'
-import { rise } from './colossus.ts'
 import { png } from './png.ts'
+import { arches, cloud2, cloud3, dot, egg, noise3, spires, unit, type V } from './sculpt.ts'
 import { stale } from './stale.ts'
 import { usage } from './usage.ts'
 
@@ -18,7 +18,7 @@ const job = stale(
   'vista',
   [
     'tools/vista.ts',
-    'tools/colossus.ts',
+    'tools/sculpt.ts',
     'src/world/chart.ts',
     'src/world/land.ts',
     'src/world/survey.ts',
@@ -29,56 +29,44 @@ const job = stale(
     ...Object.keys(outlooks).flatMap((id) => [`outlook-${id}-Day.png`, `outlook-${id}-Night.png`]),
     'outlook.json',
     'endStop.png',
-    'endWake.png',
     'endGuard.png',
   ].map((f) => `public/packs/${f}`),
 )
 if (job.same) process.exit()
 
 const W = 640,
-  H = 360
+  // 肋骨の形の1が、何mに当たるか。
+  unitSize = 62
 const { land } = survey(1, [])
 type Rgb = [number, number, number]
 type Light = { at: number; a: number; b: number }
-type Tone = { high: Rgb; low: Rgb; glare: Rgb; mist: Rgb; bank: Rgb; land: Rgb; roof: Rgb }
+type Tone = { high: Rgb; low: Rgb; glare: Rgb; mist: Rgb; bank: Rgb; land: Rgb }
 const night: Tone = {
-  high: [13, 17, 34],
-  low: [46, 55, 86],
-  glare: [1, 1, 1],
-  mist: [44, 54, 84],
-  bank: [58, 68, 98],
-  land: [1, 1, 1],
-  roof: [9, 11, 20],
+  high: [15, 17, 26],
+  low: [54, 59, 76],
+  glare: [0.86, 0.94, 1.14],
+  mist: [50, 55, 71],
+  bank: [64, 69, 87],
+  land: [1.12, 1.04, 0.86],
 }
 const day: Tone = {
-  high: [74, 84, 104],
-  low: [186, 172, 146],
-  glare: [2.1, 1.8, 1.2],
-  mist: [150, 146, 138],
-  bank: [186, 178, 160],
-  land: [3.5, 3.4, 2.4],
-  roof: [46, 48, 60],
+  high: [78, 85, 98],
+  low: [184, 171, 150],
+  glare: [1.2, 1.08, 0.84],
+  mist: [150, 145, 137],
+  bank: [184, 176, 160],
+  land: [3.7, 2.95, 2.5],
 }
-// 結末の三つの空。鼓動の止まった朝、立ち上がった後の空、静かな夜。
+// 結末の二つの空。鼓動の止まった朝と、静かな夜。
 const dawn: Tone = {
-  high: [70, 82, 112],
-  low: [222, 176, 146],
-  glare: [2, 1.5, 0.9],
+  high: [74, 82, 104],
+  low: [220, 176, 146],
+  glare: [1.3, 0.96, 0.62],
   mist: [186, 160, 148],
   bank: [214, 186, 166],
-  land: [2.7, 2.4, 2.1],
-  roof: [40, 42, 58],
+  land: [2.9, 2.3, 2.1],
 }
-const torn: Tone = {
-  high: [30, 18, 30],
-  low: [132, 62, 60],
-  glare: [1.6, 0.8, 0.7],
-  mist: [104, 58, 64],
-  bank: [128, 72, 72],
-  land: [1.7, 1.05, 1.2],
-  roof: [18, 12, 20],
-}
-const calm: Tone = { ...night, high: [9, 14, 32], low: [40, 58, 92], bank: [66, 80, 112] }
+const calm: Tone = { ...night, high: [11, 14, 23], low: [48, 56, 74] }
 const noise = (x: number, y: number) => {
   const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453
   return v - Math.floor(v)
@@ -172,6 +160,8 @@ const sample = (field: Float32Array, x: number, y: number, none: number) => {
   )
 }
 
+const step = (p: V, d: V, k: number): V => [p[0] + d[0] * k, p[1] + d[1] * k, p[2] + d[2] * k]
+
 type Sight = {
   eye: { x: number; y: number; z: number }
   turn: number
@@ -179,10 +169,20 @@ type Sight = {
   horizon: number
   // 地面を描き始める距離。
   first: number
+  tall?: number
   moon?: { x: number; y: number }
   t: Tone
 }
-function paint({ eye, turn, focal, horizon, first, moon = { x: 470, y: 34 }, t }: Sight) {
+function paint({
+  eye,
+  turn,
+  focal,
+  horizon,
+  first,
+  tall: H = 360,
+  moon = { x: 470, y: 34 },
+  t,
+}: Sight) {
   const base = new Float32Array(W * H * 3)
   const glows: Light[] = [],
     lamps: Light[] = [],
@@ -194,25 +194,30 @@ function paint({ eye, turn, focal, horizon, first, moon = { x: 470, y: 34 }, t }
     if (x < 0 || y < 0 || x >= W || y >= H) return
     base.set([r, g, b], (y * W + x) * 3)
   }
-  // 空。雲の裏の月明かりが、地平の近くと雲の縁に残る。
+  // 空。雲の裏の光が、雲の縁と地平の近くに残る。
+  const dark = t === night || t === calm
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
-      const u = clamp(y / horizon)
-      const c = cloudy(x / 150 + 4, y / 26 + u * 1.6),
-        edge = clamp(1 - Math.abs(c - 0.5) * 9)
-      const m = Math.exp(-(((x - moon.x) / 150) ** 2) - ((y - moon.y) / 52) ** 2)
-      const dark = smooth(0.42, 0.62, c)
-      const r = mix(t.high[0], t.low[0], u ** 1.7) + (m * 46 + edge * (7 + m * 60)) * t.glare[0],
-        g = mix(t.high[1], t.low[1], u ** 1.7) + (m * 54 + edge * (8 + m * 66)) * t.glare[1],
-        b = mix(t.high[2], t.low[2], u ** 1.7) + (m * 66 + edge * (12 + m * 70)) * t.glare[2]
-      const k = 1 - dark * 0.42
-      const star =
-        (t === night || t === calm) && noise(x * 1.7, y * 2.3) > 0.9978 && c < 0.45
-          ? 80 * (1 - u) * noise(x, y)
-          : 0
-      // 色の段を、升目の粒で崩す。
-      const q = (v: number) => Math.round((v * k + star) / 5 + (((x + y) & 1) - 0.5) * 0.7) * 5
-      put(x, y, q(r), q(g), q(b))
+      const u = clamp(y / horizon),
+        m = Math.hypot((x - moon.x) * 0.72, y - moon.y),
+        high = ((horizon - y) / 360) * 7.4
+      const n = cloud2(x / 76, high * 0.5) * 1.3,
+        den = smooth(
+          0.4,
+          0.74,
+          cloud2(x / 98 + 2 + n, high + n) * 0.75 + cloud2(x / 43 + 4, high * 2.3 + 4) * 0.25,
+        ),
+        glow = Math.exp(-m / 52) * 0.8 + Math.exp(-m / 150) * 0.42,
+        lit = Math.exp(-m / 120) * (1 - 0.8 * smooth(0.45, 1, den)),
+        star = dark && den < 0.25 && noise(x * 1.7, y * 2.3) > 0.9978 ? 80 * (1 - u) : 0
+      const c = [0, 1, 2].map((q) => {
+        const open = mix(t.high[q]!, t.low[q]!, u ** 1.7) + glow * 62 * t.glare[q]!,
+          bank =
+            mix(t.high[q]! * 0.62, t.low[q]! * 0.62, u ** 1.3) +
+            lit * (dark ? 74 : 104) * t.glare[q]!
+        return mix(open, bank, den * 0.92) + star + (noise(x + q, y) - 0.5) * 2.4
+      })
+      put(x, y, c[0]!, c[1]!, c[2]!)
     }
 
   const column = (x: number, y: number) => {
@@ -262,7 +267,7 @@ function paint({ eye, turn, focal, horizon, first, moon = { x: 470, y: 34 }, t }
         const hue = soft(x / 60 + 9, y / 60)
         if (wood > 0.3) {
           const k = (0.5 + tree * 0.1) * (1 - fx * ca - fy * sa) * (0.8 + 0.4 * noise(j, i))
-          ;[r, g, b] = [15 * k, 21 * k, 30 * k]
+          ;[r, g, b] = [17 * k, 22 * k, 23 * k]
         } else [r, g, b] = [(17 + 17 * hue) * lit, (27 + 9 * hue) * lit, (34 - 4 * hue) * lit]
         r *= t.land[0]
         g *= t.land[1]
@@ -300,62 +305,95 @@ function paint({ eye, turn, focal, horizon, first, moon = { x: 470, y: 34 }, t }
       top[sx] = from
     }
   }
-  // 大聖堂と都の屋根。霧の向こうに、輪郭だけを見せる。
+  // 都をまたぐ肋骨と、その間に寄り集まる塔。タイトルの島と同じ形を、霧の向こうに見せる。
   {
     const at = column(aim.x, aim.y),
-      k = focal / at.d,
-      foot = Math.round(horizon + ((eye.z - land.height(aim.x, aim.y) * 1.5) / at.d) * focal) + 1
-    const ink = (h: number, side: number): [number, number, number] => {
-      const f = 0.2 + 0.22 * clamp(1 - h / 60)
-      return [
-        mix(t.roof[0], mist[0], f) + side * 12,
-        mix(t.roof[1], mist[1], f) + side * 13,
-        mix(t.roof[2], mist[2], f) + side * 17,
-      ]
-    }
-    const block = (x0: number, x1: number, h0: number, h1: number, side = 0) => {
-      for (let y = Math.round(foot - h1 * k); y < Math.round(foot - h0 * k); y++)
-        for (let x = Math.round(at.x + x0 * k); x < Math.round(at.x + x1 * k); x++) {
-          const rim = x >= Math.round(at.x + x1 * k) - 1 ? 1 : 0
-          put(x, y, ...ink((foot - y) / k, side + rim))
-        }
-    }
-    const spire = (x: number, w: number, h: number, tip: number) => {
-      block(x - w / 2, x + w / 2, 0, h)
-      for (let i = 0; i < tip; i += 0.35) {
-        const q = (w / 2) * (1 - i / tip) ** 1.15
-        block(x - q, x + q, h + i, h + i + 0.7)
+      low = land.height(aim.x, aim.y) * 1.5,
+      foot = horizon + ((eye.z - low) / at.d) * focal,
+      wide = Math.ceil((3.9 * unitSize * focal) / at.d)
+    // 体の軸。頭は城塞の側にある。
+    const ex = places.city.x - places.fortress.x,
+      ey = places.city.y - places.fortress.y,
+      el = Math.hypot(ex, ey),
+      ax = ex / el,
+      ay = ey / el
+    const into = (x: number, y: number, z: number): V => [
+      (x * ax + y * ay) / unitSize,
+      z / unitSize,
+      (x * ay - y * ax) / unitSize,
+    ]
+    const from = into(eye.x - aim.x, eye.y - aim.y, eye.z - low),
+      ray = (sx: number, sy: number) => {
+        const lat = (sx + 0.5 - W / 2) / focal
+        return unit(...into(ca - sa * lat, sa + ca * lat, (horizon - sy - 0.5) / focal))
       }
-      // 角の小さな塔。
-      for (const s of [-1, 1])
-        for (let i = 0; i < tip * 0.3; i += 0.35) {
-          const q = 1.6 * (1 - i / (tip * 0.3))
-          block(x + (s * w) / 2 - q, x + (s * w) / 2 + q, h - 3 + i, h - 2.3 + i)
+    from[0] -= 1.2
+    const sun = ray(moon.x, moon.y - 30),
+      start = at.d / unitSize - 3.8
+    let kind = 0
+    const map = ([x, y, z]: V) => {
+      let d = egg(x, y, z, -1.2, -0.12, 0, 2.5, 0.72, 1.5)
+      if (d < 0.6) d += (0.5 - cloud3(x * 1.6, y * 2.2, z * 1.6)) * 0.5
+      let near = d * 0.62
+      kind = 0
+      const e = spires(x, y, z)
+      if (e < near) {
+        near = e
+        kind = 1
+      }
+      const r = arches(x, y, z, near)
+      if (r < near) {
+        near = r
+        kind = 2
+      }
+      return near
+    }
+    for (let y = Math.max(0, Math.floor(foot - wide)); y < Math.min(H, foot + 3); y++)
+      for (let x = Math.max(0, Math.floor(at.x - wide)); x < Math.min(W, at.x + wide); x++) {
+        const d = ray(x, y)
+        let k = start,
+          hit = false
+        for (let i = 0; i < 150 && k < start + 8; i++) {
+          const r = map(step(from, d, k))
+          if (r < 0.006) {
+            hit = true
+            break
+          }
+          k += r * 0.85
         }
-    }
-    for (let i = 0; i < 46; i++) {
-      const x = (noise(i, 1) - 0.5) * 210,
-        w = 5 + noise(i, 2) * 9,
-        h = 5 + noise(i, 3) * 9 * (1 - Math.abs(x) / 150)
-      block(x - w / 2, x + w / 2, 0, h)
-      for (let q = 0; q < w / 2; q += 0.4)
-        block(x - w / 2 + q, x + w / 2 - q, h + q * 1.3, h + q * 1.3 + 0.8)
-    }
-    // 身廊の屋根と控え壁。
-    block(-20, 58, 0, 27)
-    for (let q = 0; q < 9; q += 0.4) block(-18 + q * 0.3, 58 - q * 0.5, 27 + q, 27.8 + q)
-    for (let i = 0; i < 7; i++) spire(-8 + i * 10, 2, 24, 9)
-    spire(-34, 14, 62, 44)
-    spire(-15, 14, 66, 48)
-    spire(34, 6, 37, 34)
-    for (let i = 0; i < 60; i++)
-      lamps.push({
-        at:
-          Math.round(foot - (3 + noise(i, 3) * (i < 40 ? 24 : 58)) * k) * W +
-          Math.round(at.x + (i < 40 ? noise(i, 7) * 76 - 18 : noise(i, 7) * 26 - 38) * k),
-        a: noise(i, 5),
-        b: 0.4,
-      })
+        if (!hit) continue
+        const p = step(from, d, k)
+        map(p)
+        const what = kind,
+          e = 0.02,
+          a = map([p[0] + e, p[1] - e, p[2] - e]),
+          b = map([p[0] - e, p[1] - e, p[2] + e]),
+          q = map([p[0] - e, p[1] + e, p[2] - e]),
+          f = map([p[0] + e, p[1] + e, p[2] + e]),
+          n = unit(a - b - q + f, q + f - a - b, b + f - a - q),
+          shut = clamp(map(step(p, n, 0.22)) / 0.22) * 0.7 + 0.3
+        const grain = cloud3(p[0] * 9, p[1] * 9, p[2] * 9),
+          streak = 0.6 + 0.4 * smooth(0.3, 0.62, noise3(p[0] * 30, p[1] * 1.7, p[2] * 5)),
+          own = what === 2 ? 0.95 * (0.5 + grain) * streak : what === 1 ? 0.2 : 0.3 + 0.3 * grain
+        const lit = Math.max(0, dot(n, sun)) * 0.9 + (0.42 + 0.4 * n[1]) * shut * 0.62,
+          rim =
+            (1 - Math.max(0, -dot(n, d))) ** 3 *
+            Math.max(0, dot(sun, d)) *
+            (what === 2 ? 0.5 : 0.3),
+          haze = 0.2 + 0.62 * smooth(0.75, -0.05, p[1]),
+          warm = what === 2 ? [1.06, 1, 0.9] : [0.92, 0.95, 1]
+        const c = [0, 1, 2].map((v) =>
+          mix(own * lit * t.low[v]! * 0.92 * warm[v]! + rim * t.low[v]! + 4, mist[v]!, haze),
+        )
+        // 根元は、後ろの土地へ溶け込ませる。
+        const i = (y * W + x) * 3,
+          thin = smooth(0.3, -0.04, p[1])
+        for (let v = 0; v < 3; v++) base[i + v] = mix(c[v]!, base[i + v]!, thin)
+        // 窓の灯りと、肋骨に吊った灯り。
+        const hung = what === 2 && p[1] > 0.12 && x % 5 === 2 && noise(x * 2.1, y * 1.3) > 0.9
+        if (hung || (what === 1 && Math.abs(n[1]) < 0.4 && noise(x * 1.3, y * 2.1) > 0.94))
+          lamps.push({ at: y * W + x, a: 0.72 + 0.28 * noise(x, y), b: 0.5 })
+      }
   }
   // 地平の霧の層。
   for (let y = horizon - 6; y < H; y++)
@@ -379,7 +417,7 @@ const save = (name: string, base: Float32Array) =>
     path.join(out, `${name}.png`),
     png(
       W,
-      H,
+      base.length / W / 3,
       Uint8Array.from(base, (v) => clamp(Math.round(v), 0, 255)),
     ),
   )
@@ -398,8 +436,10 @@ const tint = (list: Light[], page: Float32Array, c: Rgb, k: number) => {
     eye: above,
     turn: Math.atan2(places.city.y - above.y, places.city.x - above.x) - 0.12,
     focal: 520,
-    horizon: 128,
+    horizon: 250,
     first: 40,
+    tall: 500,
+    moon: { x: 420, y: 130 },
   }
   // 血の流れは乾いて黒い筋になり、灯りは一つもない。
   const stop = paint({ ...same, t: dawn })
@@ -415,19 +455,6 @@ const tint = (list: Light[], page: Float32Array, c: Rgb, k: number) => {
     1.4,
   )
   save('endGuard', guard.base)
-  // 沖から見る。島のあった所に、体が立っている。
-  const off = { x: above.x - 330, y: above.y + 60, z: 96 }
-  const wake = paint({
-    eye: off,
-    turn: Math.atan2(places.city.y - off.y, places.city.x - off.x) - 0.02,
-    focal: 520,
-    horizon: 232,
-    first: 40,
-    t: torn,
-  })
-  tint(wake.glows, wake.base, [255, 96, 40], 1)
-  rise({ base: wake.base, w: W, h: H, soft, noise }, 262)
-  save('endWake', wake.base)
 }
 const views = { Day: day, Night: night }
 for (const [id, v] of Object.entries(outlooks))

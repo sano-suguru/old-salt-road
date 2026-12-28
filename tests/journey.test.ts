@@ -30,6 +30,16 @@ describe('旅をする人', () => {
         ).toBe(true)
       }
   })
+  it('荒れた道の敵や積まれた遺体が、野営地に重ならない', () => {
+    const { posts, seats } = village().site,
+      camps = posts.filter((p) => p.id.startsWith('camp/road/')),
+      foes = seats.filter(
+        (f) => f.id.startsWith('foe/road/stakes/') || (f.kind === 'sewn' && f.layer === 0),
+      )
+    expect(foes.length).toBeGreaterThan(50)
+    for (const c of camps)
+      for (const f of foes) expect(dist(c, f), `${c.id} ${f.id}`).toBeGreaterThan(8)
+  })
   it('楔を打つと、離れている間に次の野営地へ移り、前の所には消えた焚き火が残る', () => {
     const g = village(),
       f = g.state.folk.surveyor

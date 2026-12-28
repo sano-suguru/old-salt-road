@@ -86,29 +86,29 @@ const kinds = {
   ],
 } as const
 // 楔を打つたびに、残りの行き先と、通ってきた道の両方を危なくする。
-// 花の丘の近くと、渡し場から最初に歩く道は、数を抑える。
+// 花の丘の近くと、渡し場から最初に歩く道は、数を抑える。旅の人の野営地からは離す。
 const places: readonly (readonly [road: string, u: number, stakes: number, kind: Kind])[] = [
   ['ferry-village', 0.8, 1, 'torn'],
-  ['ferry-village', 0.35, 2, 'crossing'],
-  ['village-city', 0.5, 1, 'crossing'],
+  ['ferry-village', 0.4, 2, 'crossing'],
+  ['village-city', 0.47, 1, 'crossing'],
   ['village-city', 0.22, 2, 'flight'],
   ['village-city', 0.76, 3, 'guard'],
-  ['village-field', 0.52, 1, 'feast'],
+  ['village-field', 0.55, 1, 'feast'],
   ['village-field', 0.37, 2, 'pack'],
   ['village-field', 0.7, 3, 'flight'],
   ['field-hill', 0.7, 2, 'feast'],
-  ['field-marsh', 0.6, 1, 'crossing'],
-  ['field-marsh', 0.4, 2, 'torn'],
+  ['field-marsh', 0.54, 1, 'crossing'],
+  ['field-marsh', 0.33, 2, 'torn'],
   ['field-marsh', 0.76, 3, 'feast'],
-  ['marsh-mine', 0.51, 1, 'flight'],
-  ['marsh-mine', 0.3, 2, 'feast'],
-  ['marsh-mine', 0.76, 3, 'crossing'],
-  ['mine-forest', 0.47, 1, 'pack'],
-  ['mine-forest', 0.3, 2, 'crossing'],
-  ['mine-forest', 0.68, 3, 'feast'],
-  ['city-fortress', 0.51, 1, 'guard'],
-  ['city-fortress', 0.3, 2, 'flight'],
-  ['city-fortress', 0.72, 3, 'pack'],
+  ['marsh-mine', 0.57, 1, 'flight'],
+  ['marsh-mine', 0.36, 2, 'feast'],
+  ['marsh-mine', 0.73, 3, 'crossing'],
+  ['mine-forest', 0.51, 1, 'pack'],
+  ['mine-forest', 0.25, 2, 'crossing'],
+  ['mine-forest', 0.67, 3, 'feast'],
+  ['city-fortress', 0.56, 1, 'guard'],
+  ['city-fortress', 0.31, 2, 'flight'],
+  ['city-fortress', 0.76, 3, 'pack'],
   ['fortress-forest', 0.65, 1, 'torn'],
   ['fortress-forest', 0.35, 2, 'guard'],
   ['fortress-forest', 0.8, 3, 'pack'],
@@ -116,7 +116,7 @@ const places: readonly (readonly [road: string, u: number, stakes: number, kind:
   ['mine-flower', 0.51, 3, 'torn'],
   ['field-flower', 0.33, 1, 'torn'],
   ['field-flower', 0.15, 2, 'flight'],
-  ['field-flower', 0.52, 3, 'torn'],
+  ['field-flower', 0.49, 3, 'torn'],
 ]
 export function wear(s: Site) {
   for (const [road, u, n, kind] of places) {

@@ -322,15 +322,15 @@ function buyer(s: Site) {
   })
 }
 function clerk(s: Site) {
-  // 通りの溝に落ちた首。声がするまで、誰も気づかない。
-  const p = s.post('clerk0', 'camp', '', s.at(936.6, 350.8), {
+  // 通りに落ちた首。声がするまで、誰も気づかない。
+  const p = s.post('clerk0', 'camp', '', s.at(939.4, 362.4), {
     turn: 0.9,
     reach: 1.9,
     data: { who: 'clerk', leg: 0 },
   })
   s.during(`camp/${p.id}`, () => {
-    s.put('hat', 937.3, 351.5, { turn: 0.8 })
-    s.put('stainB', 936.4, 350.6)
-    s.put('note', 936, 351.6, { turn: 0.4 })
+    s.put('hat', 940.1, 363.1, { turn: 0.8 })
+    s.put('stainB', 939.2, 362.2)
+    s.put('note', 938.8, 363.2, { turn: 0.4 })
   })
 }
