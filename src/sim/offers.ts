@@ -45,6 +45,8 @@ export type Offer = {
   data?: string
   // 並べる時の優先度。大きいほど先。
   rank?: number
+  // 舟のように、すぐには戻れない所へ行く。
+  leaves?: boolean
   // 近さと向きも合わせた、選ばれやすさ。
   score?: number
 }
@@ -136,7 +138,10 @@ export function offers(g: Game): Offer[] {
           time: 10,
           ...(p.cls && p.cls !== h.cls
             ? { why: p.why ?? '使い方が分からない', rank: 0 }
-            : { rank: p.id === lost ? 5 : 4 }),
+            : p.hours
+              ? // 桟橋に投げられた武器や荷より、必ず後に出す。
+                { rank: p.id === lost ? -5 : -6, leaves: true }
+              : { rank: 4 }),
         })
     }
   }
@@ -737,8 +742,9 @@ export function unrest(g: Game) {
   const where = wayTo(h, f)
   if (f.mind === 'chase')
     return `${where}で、何かがこちらを探している。倒すか、静かにして去るのを待つ`
+  const floor = f.z - h.z > 1.6 ? '上の階' : f.z - h.z < -1.6 ? '下の階' : '家の中'
   return g.site.room({ ...h, z: h.z + 0.2 })
-    ? `家の中の${where}側に、何かいる`
+    ? `${floor}の${where}側に、何かいる`
     : `${where}に、何かいる`
 }
 

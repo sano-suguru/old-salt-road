@@ -10,7 +10,7 @@ import type { Line } from '../sound/index.ts'
 import { el } from './dom.ts'
 import { hints, type Hint } from './hints.ts'
 import { icon } from './icons.ts'
-import { bodyWords } from './words.ts'
+import { bodyWords, gripWords } from './words.ts'
 
 // 遊んでいる間の表示。普段は何も出さず、必要になった時だけ短く出す。
 const quicks = ['quick1', 'quick2', 'quick3', 'quick4'] as const
@@ -153,6 +153,7 @@ export class Hud {
     const { hero } = g.state
     // 掴まれている間は振りほどくキーを、時間のかかる行動の間はその名を、進み具合と一緒に頭の上へ出す。
     const caught = hero.held,
+      grip = caught && gripWords(g),
       { task } = hero,
       doing = !caught && task && task.need > 8 && task.need <= 6000 ? task : undefined
     // 取り付いた虫は小さくて見えにくいので、払い落とすまで操作を出しておく。
@@ -164,7 +165,7 @@ export class Hud {
     // 行動。
     const most = calm ? rows : 1
     const key = caught
-      ? 'held'
+      ? `held${grip}`
       : cling
         ? 'cling'
         : doing
@@ -180,6 +181,7 @@ export class Hud {
               'on',
               el('kbd', '', keyName(this.settings.keys.shove)),
               caught ? '振りほどく' : '血吸い虫を払い落とす',
+              grip && el('small', '', grip),
             )
           : '',
         doing ? el('p', '', doing.name) : '',

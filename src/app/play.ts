@@ -141,6 +141,7 @@ export class Play {
   use() {
     const o = this.lead.meant(offers(this.game), this.seconds) ?? this.list[this.pick]
     const { task } = this.game.state.hero
+    if (o?.leaves && this.lead.fresh(this.seconds)) return
     // 続けて押した時に同じ行動ができるよう、選んだ物を保つ。覗いた後は、戸を開ける方へ戻す。
     if (o) this.pinned = o.act === 'peek' ? '' : keyOf(o)
     // 作業の間にもう一度押すと、手を止める。すぐ終わる行動は、続けて押しても止めない。

@@ -524,6 +524,8 @@ class Furnisher {
         ...when,
       })
     const tops = partOf(name).nooks?.filter((v) => v.use === 'top') ?? []
+    // 書見台のように紙を載せる所のない物は、開いてある本を読む。
+    if (o.note) s.post(`${key}/note`, 'note', '書き置き', p, { data: { note: o.note }, ...when })
     const c = Math.cos(item.turn),
       q = Math.sin(item.turn)
     ;[...(o.note ? ['note'] : []), ...(o.top ?? [])].slice(0, tops.length).forEach((thing, i) => {
@@ -537,8 +539,6 @@ class Furnisher {
         lit: thing.startsWith('candle') && !!o.lit,
         ...when,
       })
-      if (thing === 'note' && o.note)
-        s.post(`${key}/note`, 'note', '書き置き', p, { data: { note: o.note }, ...when })
     })
     return item
   }

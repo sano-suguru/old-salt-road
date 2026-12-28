@@ -56,12 +56,22 @@ const reaction = 0.35
 export class Lead {
   private now: string | undefined
   private last: { key: string; until: number } | undefined
+  private seen = -Infinity
+  private since = -Infinity
   show(o: Offer | undefined, seconds: number, chosen = false) {
-    const key = o && keyOf(o)
+    const key = o && keyOf(o),
+      { seen } = this
+    if (key) this.seen = seconds
     if (key === this.now) return
     // 自分で選び直した時は、すぐに切り替える。
     this.last = !chosen && this.now ? { key: this.now, until: seconds + reaction } : undefined
     this.now = key
+    // 何も出ていない所へ現れた行動は、見てから押している。
+    if (key) this.since = !chosen && seconds - seen < 0.5 ? seconds : -Infinity
+  }
+  // 先頭に出たばかりか。続けて拾っている間に繰り上がった、戻れない行動を始めないために使う。
+  fresh(seconds: number) {
+    return seconds - this.since < 1
   }
   meant(list: readonly Offer[], seconds: number) {
     const { last } = this

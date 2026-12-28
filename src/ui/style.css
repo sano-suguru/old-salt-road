@@ -494,6 +494,9 @@ input[type='range']:focus-visible {
 .panel.wide {
   width: min(94vw, calc(940 * var(--px)));
 }
+.panel.bag {
+  min-height: min(92vh, calc(526 * var(--px)));
+}
 .panel.small {
   width: min(94vw, calc(460 * var(--px)));
 }

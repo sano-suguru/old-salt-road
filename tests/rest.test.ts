@@ -308,6 +308,23 @@ describe('休むのを妨げる者', () => {
     expect(g.site.room({ ...f, z: f.z + 0.2 })?.house).not.toBe(room.house)
     expect(unrest(g)).toBeUndefined()
   })
+  it('違う階にいる者は、階も知らせる', () => {
+    const { g } = house()
+    const { rooms } = g.site.houses.find(
+        (h) => h.rooms.some((r) => r.z - h.rooms[0]!.z > 2) && h.rooms[0]!.w > 3,
+      )!,
+      low = rooms[0]!,
+      high = rooms.find((r) => r.z - low.z > 2)!,
+      f = put(g, 'walker', 0, 0)
+    const place = (o: object, r: typeof low) => Object.assign(o, { x: r.cx, y: r.cy, z: r.z })
+    place(g.state.hero, high)
+    place(f, low)
+    f.mind = 'idle'
+    expect(unrest(g)).toMatch(/^下の階の.+側に、何かいる$/)
+    place(g.state.hero, low)
+    place(f, high)
+    expect(unrest(g)).toMatch(/^上の階の.+側に、何かいる$/)
+  })
   it('同じ家の中にいる者と、追ってくる者は、方角を添えて知らせる', () => {
     const { g, room } = house()
     const f = put(g, 'walker', 0, 0)

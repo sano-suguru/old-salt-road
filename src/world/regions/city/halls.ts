@@ -283,7 +283,7 @@ function cathedral(s: Site) {
       ['altar', { at: [0, -1.8], called: '祭壇', table: 'altar' }],
       ['candelabra', { at: [-2.1, -1.5], lit: true }],
       ['candelabra', { at: [2.1, -1.5], lit: true }],
-      ['lectern', { at: [-1.7, 1.6], called: '' }],
+      ['lectern', { at: [-1.7, 1.6], called: '', note: 'refuge' }],
     ],
     側廊: [['organ', { called: '' }]],
   })
