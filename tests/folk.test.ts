@@ -138,7 +138,7 @@ describe('住民の会話', () => {
     Object.assign(g.state.hero, { layer: f.layer, x: f.x + 0.6, y: f.y, z: f.z, facing: Math.PI })
     run(g, 40)
     expect(offers(g).map((o) => o.text)).toContain('リーゼの遺体を調べる')
-    expect(use(g, 'body', String(f.id)).said.join('')).toContain('靴下')
+    expect(use(g, 'body', f.id).said.join('')).toContain('靴下')
   })
   it('1日目の朝を迎えれば、住民から楔の場所を聞ける', () => {
     const g = village()
