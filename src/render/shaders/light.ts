@@ -305,7 +305,7 @@ void main(){
  }
  lit+=cold;
  // 主人公の体だけに弱い光を足し、暗い地面から輪郭を離す。
- lit+=mix(.25,1.,own)*vec3(.6,.6,.62)*mix(1.,2.3,day)*(mix(.5,.26,slick)+.8*slick*pow(1.-abs(dot(n,toEye)),1.5))*smoothstep(.06,.22,tall)*smoothstep(2.3,2.,tall)*smoothstep(.95,.6,r)*(1.-.55*direct);
+ lit+=mix(.25,1.,own)*vec3(.6,.6,.62)*mix(1.,.9,day)*(mix(.5,.12,slick)+.8*slick*pow(1.-abs(dot(n,toEye)),1.5))*smoothstep(.06,.22,tall)*smoothstep(2.3,2.,tall)*smoothstep(.95,.6,r)*(1.-.55*direct);
  // 角と上の縁に、当たっている光の色で1画素の照り返しを入れる。人物には専用の縁取りがある。
  float rim=0.;
  if(near==0.&&b.a>.1/255.&&!water){

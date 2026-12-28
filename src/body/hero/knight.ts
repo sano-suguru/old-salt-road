@@ -27,7 +27,7 @@ const wool = (v: number) => tint(0x35363c, v)
 const hide = (v: number) => tint(0x40251a, v, 2)
 const red = (v: number) => tint(0x45191a, v)
 const brass = (v: number) => tint(0x62492a, v, 5)
-const metal = (v: number) => tint(0x4b4d50, v, 2)
+const metal = (v: number) => tint(0x383b42, v, 2)
 const worn =
   (base = 1): Ink =>
   (x, y, z) =>
@@ -320,7 +320,7 @@ function upperArm(b: Form, side: number): Volume {
 const bracer = (arm: Field, _side: number): Layer[] => [
   {
     field: within(swell(arm, 0.019), (_x, _y, z) => Math.max(z + 0.03, -0.2 - z)),
-    ink: (_x, _y, z) => (z > -0.055 || z < -0.18 ? brass(0.85) : tint(0x4b4d50, 0.95, 3)),
+    ink: (_x, _y, z) => (z > -0.055 || z < -0.18 ? brass(0.85) : tint(0x383b42, 0.95, 3)),
   },
   { field: within(swell(arm, 0.017), (_x, _y, z) => z + 0.2), ink: hide(1.1) },
 ]
