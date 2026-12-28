@@ -87,7 +87,7 @@ export function sewers(s: Site) {
     things(s, [
       ['ladder', 988.8, 381.6, 0],
       ['bones', 989.8, 384.4, 0.4],
-      ['straw', 987.6, 384.6, 0.3],
+      ['basket', 987.4, 384.2, 0.3],
       ['barrel', 969.8, 366, 0],
       ['crate', 975.2, 369.6, 0.3],
       ['chainPost', 969.4, 370, 0],

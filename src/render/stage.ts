@@ -110,6 +110,8 @@ export type Shot = {
   offing?: Offing
   leaks?: Leaks | undefined
   throb?: Throb | undefined
+  // 楔を打ち直して、地中の血が静まった所。東、南、半径。
+  quelled?: readonly (readonly [number, number, number])[]
   // 残酷な表現を控えめにする時は0。
   gore: number
   mood: readonly [number, number, number, number]
@@ -175,6 +177,8 @@ export class Stage {
   private drawn = false
   private last = 0
   private hole = 0
+  // 手前の地面も抜くか。
+  private dig = false
   // 抜く所の、主人公からのずれと広さ（m）。
   private window = { x: 0, y: 0, z: 0, r: 1.5 }
   private gap = 0
@@ -581,8 +585,12 @@ export class Stage {
     // 隠れている間だけ、体の周りの手前の物を抜く。
     const { hero } = s
     const hiders = this.hiders({ ...s, camera }),
-      hidden = this.sunk(s, camera) || hiders.length > 0
-    if (hidden) this.hiding = hiders
+      sunk = this.sunk(s, camera),
+      hidden = sunk || hiders.length > 0
+    if (hidden) {
+      this.hiding = hiders
+      this.dig = sunk
+    }
     this.hole += ((hidden ? 1 : 0) - this.hole) * (1 - Math.exp(-dt * 9))
     // 開いた戸のように動く物は、背景とは別に抜く。
     const leaf = hero.tall > 0 && s.things.some((t) => this.hides(t, hero, camera, 0.05))
@@ -630,8 +638,10 @@ export class Stage {
           faceB: plane,
           low: hero.z + 0.7,
           ceil: hero.z + 0.1,
+          // 物に隠れただけの時は、足元の地面や低い入口まで消さない。
+          ...(!this.dig && { only: (it: Item) => this.hiding.includes(it) }),
         },
-        `${hero.z.toFixed(1)}/${inner ? `${inner.nearA[2]}/${inner.nearB[2]}` : front.toFixed(0)}/${this.hiding.map((it) => it.id).join()}`,
+        `${this.dig ? 'dig' : ''}${hero.z.toFixed(1)}/${inner ? `${inner.nearA[2]}/${inner.nearB[2]}` : front.toFixed(0)}/${this.hiding.map((it) => it.id).join()}`,
         inner ? () => false : this.omit(this.hiding, hero, camera),
       )
     }
@@ -740,6 +750,9 @@ export class Stage {
     const [wx, wy, wz, wr, wide] = s.ripple ?? [0, 0, 0, 0, 0]
     gl.uniform4f(light.at('ripple'), wx, wy, wz, wr)
     gl.uniform1f(light.at('rippling'), wide)
+    const quiet = new Float32Array(12)
+    s.quelled?.forEach((q, i) => quiet.set(q, i * 3))
+    gl.uniform3fv(light.at('quelled'), quiet)
     const { leaks } = s
     gl.uniform2i(light.at('leaking'), leaks?.lamps.length ?? 0, leaks?.shades.length ?? 0)
     if (leaks) {

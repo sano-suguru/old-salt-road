@@ -135,12 +135,12 @@ export function below(s: Site) {
       ['rootTangle', 735.4, 554.6, 1],
       ['basket', 732.2, 555.2, 0.3],
       ['candles', 733.4, 555.9, 0, { lit: true }],
-      ['straw', 734.8, 552, 0.8],
       ['ladder', 720.4, 561.7, 0],
       ['barrel', 718.4, 564.8, 0],
       ['netRack', 721.2, 565, 0.1],
     ])
     s.during(low, () => {
+      s.put('straw', 734.8, 552, { turn: 0.8 })
       s.store('names', '名札の箱', s.at(754.4, 536), {
         fixed: ['ring', 'coin*12', 'whiteStone'],
         reach: 1.9,

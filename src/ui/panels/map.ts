@@ -25,6 +25,7 @@ const names = {
   ferry: '渡し場',
   village: '五つ岩の村',
   field: '赤旗の古戦場',
+  hill: '赤旗の丘',
   marsh: '沈み村の沼',
   mine: '血の鉱山',
   city: 'ローデンの都',

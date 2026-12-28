@@ -434,7 +434,7 @@ void main(){
  float edge=smoothstep(.34,.78,length(from*vec2(1.,.92)));
  c*=1.-.58*edge;
  // 傷の赤は、明るさの差を残したまま染める。塗りつぶすと、画面の端から来る敵が見えない。
- float harm=mood.z*smoothstep(.26,.72,length(from))*pulse.x;
+ float harm=mood.z*smoothstep(.36,.8,length(from))*pulse.x;
  c=mix(c,dot(c,vec3(.3,.55,.15))*vec3(1.9,.34,.28)+vec3(.05,.002,.002),harm);
  // 群がる虫。目の周りを回る小さな粒を縁ほど密にし、中央だけを残して塞ぐ。
  if(swarm>.01){

@@ -289,8 +289,17 @@ export function cresset(): Part {
         ),
         0.6,
       )
-    const ember = egg(x, y, z - 1.5, 0.24, 0.24, 0.24) + (cloud(x * 7, y * 7, z * 7) - 0.5) * 0.14
-    put(ember, z > 1.52 ? stuff.fire : stuff.amber, 0, 0, 0.3)
+    // 皿の下半分は塞がった鉄。燃えさしは黒く、割れ目だけが光る。
+    iron(Math.max(Math.abs(l - flare + 0.02) - 0.03, Math.abs(z - 1.42) - 0.2), 0.35)
+    const lump = cloud(x * 8, y * 8, z * 8),
+      coal = Math.max(egg(x, y, z - 1.6, 0.31, 0.31, 0.2) + (lump - 0.5) * 0.16, l - flare + 0.03)
+    put(
+      coal,
+      Math.abs(cloud(x * 6 + 3, y * 6, z * 6) - 0.5) < 0.05 ? stuff.fire : stuff.iron,
+      0,
+      0,
+      0.1,
+    )
   })
   m.block(0, 0, 0.6, 0.6, 0, 1.9, { stuff: 'metal', look: false })
   m.glows.push({ x: 0, y: 0, z: 1.85, kind: 'fire', power: 1.2, reach: 9, flame: 0.55 })

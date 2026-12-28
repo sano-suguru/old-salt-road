@@ -19,7 +19,7 @@ import { hourOf, rate, stageOf, type Built, type Foe } from '../sim/state.ts'
 import type { Cue, Hearing } from '../sound/cue.ts'
 import { places } from '../world/chart.ts'
 import { dry } from '../world/land.ts'
-import { landing, namesIn, type Chamber, type Item, type Pos } from '../world/site.ts'
+import { landing, namesIn, textOf, type Chamber, type Item, type Pos } from '../world/site.ts'
 import { Eye, leanOf } from './camera.ts'
 import { leaving } from './ashore.ts'
 import { Carver } from './carver.ts'
@@ -578,6 +578,9 @@ export class Scene {
       air: this.air,
       beat,
       ripple: this.effects.ripple,
+      quelled: g.site.posts
+        .filter((p) => p.use === 'stake' && g.flag(`stake/${textOf(p, 'id')}`))
+        .map((p) => [p.x, p.y, 48] as const),
       leaks: room && leaks(g, room),
       throb: throb(g, k, o.shake),
       gore: o.gore,

@@ -28,6 +28,8 @@ export type Cut = {
   // 低く残す高さと、天井の高さ。
   low: number
   ceil: number
+  // 屋外で切る物。省くと、手前の地面も含めてすべて切る。
+  only?: (it: Item) => boolean
 }
 export type View = {
   key: string
@@ -483,8 +485,9 @@ export class Paint {
     const { gl } = this.kit,
       p = this.programs.brick
     this.aim(this.programs.ground, v, ox, oy)
-    const [x, y, k] = cut?.mode === 2 ? cut.nearA : [0, 0, 0]
-    gl.uniform4f(this.programs.ground.at('scoop'), -x, -y, 0.5 - k, cut?.mode === 2 ? cut.ceil : 0)
+    const dig = cut?.mode === 2 && !cut.only ? cut : undefined,
+      [x, y, k] = dig?.nearA ?? [0, 0, 0]
+    gl.uniform4f(this.programs.ground.at('scoop'), -x, -y, 0.5 - k, dig?.ceil ?? 0)
     this.ground.draw(this.programs.ground, v, area)
     this.aim(p, v, ox, oy)
     this.cut(p, cut)
@@ -507,6 +510,7 @@ export class Paint {
       this.pose(p, it, m, dir)
       // 草木は、部屋の壁と同じ面で切ると枝葉がまっすぐに断たれる。丸ごと残すか、丸ごと外す。
       if (cut?.mode === 1) gl.uniform1i(p.at('cutting'), it.part in nature ? 0 : 1)
+      else if (cut?.only) gl.uniform1i(p.at('cutting'), cut.only(it) ? 2 : 0)
       gl.uniform1i(
         p.at('row'),
         row(it.look, this.cold(it) ? 'cold' : it.lit && v.lit ? 'night' : 'day'),

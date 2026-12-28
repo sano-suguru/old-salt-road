@@ -115,6 +115,7 @@ uniform float blood;
 uniform int cave;
 uniform vec4 ripple;
 uniform float rippling;
+uniform vec3 quelled[4];
 uniform ivec2 leaking;
 uniform vec4 boards;
 uniform vec2 boardsAt;
@@ -156,7 +157,12 @@ void main(){
  if(z<-8000.){outputColor=vec4(beyond,1.);return;}
  if(flags==0){
   // 地面の下の鼓動に合わせて、血だけが明滅する。
-  if(b.a>.3&&b.a<.4)tile.rgb*=mix(.62,1.75,mist.y);
+  if(b.a>.3&&b.a<.4){
+   // 楔を打ち直した所の血は冷えて固まる。
+   float still=0.;
+   for(int i=0;i<4;i++)still=max(still,1.-smoothstep(quelled[i].z*.8,quelled[i].z+.01,distance(p.xy,quelled[i].xy)));
+   tile.rgb*=mix(mix(.62,1.75,mist.y),.14,still);
+  }
   // 光る物は、陰になっても黒い穴にせず、沈んだ色で残す。
   float past=max(known(p,1.),cave>0?0.:.85);
   outputColor=vec4(tile.rgb*max(max(seen(p,0.),b.a>.1?.8*shines(p):0.),(b.a>.1?.4:.1)*past),1.);

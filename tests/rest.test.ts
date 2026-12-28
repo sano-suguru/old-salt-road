@@ -42,6 +42,16 @@ const count = (sleep: boolean) => {
 }
 
 describe('眠り', () => {
+  it('寝床の形をした物は、どこに置いてあっても眠れる', () => {
+    const { site } = village(),
+      beds = site.posts.filter((p) => p.use === 'bed')
+    const idle = site.items.filter(
+      (o) =>
+        ['bed', 'bedRich', 'cot', 'straw'].includes(o.part) &&
+        !beds.some((p) => p.layer === o.layer && Math.hypot(p.x - o.x, p.y - o.y) < 0.1),
+    )
+    expect(idle.map((o) => `${o.part} ${o.layer} ${o.x} ${o.y}`)).toEqual([])
+  })
   it('どの寝床でも、そばで向き合えば、窓や棚より先に「眠る」を選べる', () => {
     const g = village(),
       h = g.state.hero,

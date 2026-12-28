@@ -1,6 +1,6 @@
 import type { Nook } from '../../art/part.ts'
 import { rng, type Rng } from '../../core/rng.ts'
-import { partOf, type House, type Item, type Site } from '../site.ts'
+import { partOf, type House, type Item, type Post, type Site } from '../site.ts'
 
 // 部屋の家具と持ち物。壁に背を付け、戸口、階段、ほかの家具と重ならない所へ置く。
 type Fit = {
@@ -46,11 +46,34 @@ const holds: Readonly<Record<string, readonly [string, string]>> = {
 }
 const hung = new Set(['painting', 'sconce', 'lanternHook', 'mirror', 'curtain', 'bellSmall'])
 const flat = new Set(['rug', 'puddleRug', 'stainA', 'stainB', 'stainC', 'stainD'])
+const berths: Readonly<Record<string, string>> = {
+  bed: '寝台',
+  bedRich: '寝台',
+  cot: '寝床',
+  straw: '藁の寝床',
+}
+const berth = (part: string): Partial<Post> => ({
+  reach: 1.9,
+  data: { high: partOf(part).solids?.[0]?.z1 ?? 0.1 },
+})
+// 部屋の外や洞穴にじかに置いた寝床でも、眠れるようにする。
+export function bunks(s: Site) {
+  for (const it of s.items) {
+    const name = berths[it.part]
+    if (
+      name &&
+      !s.posts.some(
+        (p) => p.use === 'bed' && p.layer === it.layer && Math.hypot(p.x - it.x, p.y - it.y) < 0.1,
+      )
+    )
+      s.post(`${it.id}`, 'bed', name, it, {
+        turn: it.turn,
+        ...berth(it.part),
+        ...(it.when ? { when: it.when } : {}),
+      })
+  }
+}
 const posts: Readonly<Record<string, readonly [string, string]>> = {
-  bed: ['bed', '寝台'],
-  bedRich: ['bed', '寝台'],
-  cot: ['bed', '寝床'],
-  straw: ['bed', '藁の寝床'],
   hearth: ['hearth', '炉'],
   stove: ['hearth', 'かまど'],
   workbench: ['bench', '作業台'],
@@ -493,13 +516,11 @@ class Furnisher {
         ...(o.lock ? { lock: o.lock } : {}),
         item,
       })
-    const use = posts[name]
+    const use = berths[name] ? (['bed', berths[name]] as const) : posts[name]
     if (use)
       s.post(key, use[0], use[1], p, {
         turn: item.turn,
-        ...(use[0] === 'bed'
-          ? { reach: 1.9, data: { high: partOf(name).solids?.[0]?.z1 ?? 0.1 } }
-          : {}),
+        ...(use[0] === 'bed' ? berth(name) : {}),
         ...when,
       })
     const tops = partOf(name).nooks?.filter((v) => v.use === 'top') ?? []

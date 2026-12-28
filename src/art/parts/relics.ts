@@ -192,7 +192,7 @@ export const relics: Parts = {
     solids: [block(9.8, 6.6, 6.4, 'stone', { look: true })],
   }),
   stakeLoose: spike({ tall: 15.5, tilt: 0.2, glow: 1, heave: 1, seed: 4 }),
-  stakeDriven: spike({ tall: 9, tilt: 0, glow: 0.22, heave: 0.5, seed: 6 }),
+  stakeDriven: spike({ tall: 9, tilt: 0, glow: 0, heave: 0.5, seed: 6 }),
   stakeHead: part([-1.75, -1.75, 0], [1.75, 1.75, 2.1], beacon, {
     glows: [blood(0, 0, 1.4, 3, 14)],
   }),
