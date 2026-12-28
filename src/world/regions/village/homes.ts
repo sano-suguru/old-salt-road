@@ -229,6 +229,8 @@ export function homes(s: Site) {
     { routine: 'pray' },
   )
   s.put('lampNiche', 453.95, 227.9)
+  s.put('lampOld', 449.9, 221.6, { turn: 0.4, lit: true })
+  s.put('lampOld', 449.5, 226.4, { turn: 2.2 })
   // 血を汲む塔は、内陣の真上に立つ。
   s.put('bloodTower', tower.x, tower.y)
   for (const [n, run] of runs.entries())
