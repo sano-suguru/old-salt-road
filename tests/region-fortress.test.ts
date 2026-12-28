@@ -6,6 +6,7 @@ import { foeOf } from '../src/sim/data/foes.ts'
 import { doorState } from '../src/sim/doors.ts'
 import type { Game } from '../src/sim/game.ts'
 import { harmHero } from '../src/sim/hurt.ts'
+import { succeed } from '../src/sim/story.ts'
 import { offers } from '../src/sim/offers.ts'
 import { rate, type Foe } from '../src/sim/state.ts'
 import { around, eyeGate } from '../src/world/regions/fortress/socket.ts'
@@ -459,4 +460,26 @@ test('裂け目へ逃げ込む動作は、途中で傷を受けても続く', ()
   harmHero(g, { harm: 12, how: 'slash', by: 'ghoul' })
   run(g, 40, {}, () => g.state.hero.layer > 0)
   expect(g.state.hero.layer).toBe(layer(g))
+})
+
+test('背後から傷を受けると、誰にどちらから受けたかを一度だけ知らせる', () => {
+  const g = castle(1169, 172),
+    f = put(g, 'ghoul', -1.2, 0)
+  g.state.hero.facing = 0
+  harmHero(g, { harm: 24, how: 'slash', by: f.id })
+  harmHero(g, { harm: 24, how: 'slash', by: f.id })
+  const told = g.news.flatMap((n) => (n.kind === 'say' && n.text.includes('食屍鬼') ? n.text : []))
+  expect(told).toEqual(['西から、食屍鬼に斬られた'])
+})
+test('主人公を倒したバジリスクは、次の主人公が来る時には巣で眠っている', () => {
+  const g = castle(1169, 172, ['cave/basilisk'])
+  move(g, 1184, 150, layer(g))
+  const f = put(g, 'basilisk', 3, 0, hunting(g))
+  Object.assign(f.home, { x: 1187, y: 158 })
+  harmHero(g, { harm: 999, how: 'bite', by: f.id })
+  run(g, 5)
+  expect(g.state.hero.dead).toBeDefined()
+  succeed(g, 'hunter', { layer: 0, x: 134, y: 318, z: g.space.ground(0, 134, 318), turn: 0 })
+  expect(f.form['doze']).toBe(1)
+  expect(Math.hypot(f.x - 1187, f.y - 158)).toBeLessThan(0.1)
 })

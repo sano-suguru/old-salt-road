@@ -994,7 +994,7 @@ export const foes = {
     armour: { slash: 0.5, pierce: 0.6, blunt: 0.8 },
     weak: { open: 2.4, back: 1.3 },
     blows: [
-      { name: 'bite', beat: [16, 5, 22], reach: 2.2, arc: 1, harm: 30, how: 'bite', cool: 50 },
+      { name: 'bite', beat: [21, 5, 26], reach: 2.2, arc: 1, harm: 30, how: 'bite', cool: 60 },
       {
         name: 'breath',
         beat: [34, 26, 30],

@@ -1,4 +1,4 @@
-import { clamp, mix, smooth } from '../core/math.ts'
+import { clamp, least, mix, smooth } from '../core/math.ts'
 import { Volumes } from '../body/core/volume.ts'
 import { row, rows, tones } from '../art/tones.ts'
 import { layerOf } from '../world/pulse.ts'
@@ -189,7 +189,7 @@ export class Stage {
   private last = 0
   private hole = 0
   // 手前の地面も抜くか。
-  private dig = false
+  private dig: number | undefined
   // 抜く所の、主人公からのずれと広さ（m）。
   private window = { x: 0, y: 0, z: 0, r: 1.5 }
   private gap = 0
@@ -477,15 +477,23 @@ export class Stage {
     )
   }
   // 堀の底や坂の下で、手前の地面が体の半分より上を隠しているか。
+  // 手前の土手に隠れている時の、最も近い土手の方角。その面に沿って切れば、土の断面が画面に残らない。
   private sunk(s: Shot, camera: Camera) {
-    if (s.cut || s.layer || !s.hero.tall) return false
+    if (s.cut || s.layer || !s.hero.tall) return undefined
     const { x, y, z, tall } = s.hero,
-      { land } = this.site!.survey,
-      sa = Math.sin(camera.angle),
-      ca = Math.cos(camera.angle)
-    for (let d = 0.8; d < 7; d += 0.4)
-      if (land.peek(x + sa * d, y + ca * d).h > z + tall * 0.45 + (d * sinB) / cosB) return true
-    return false
+      { land } = this.site!.survey
+    const wall = (angle: number, rise: number) => {
+      for (let d = 0.4; d < 7; d += 0.4)
+        if (
+          land.peek(x + Math.sin(angle) * d, y + Math.cos(angle) * d).h >
+          z + rise * d + tall * 0.45
+        )
+          return d
+      return Infinity
+    }
+    if (wall(camera.angle, sinB / cosB) === Infinity) return undefined
+    const turns = [0, -1, 1, -2, 2, -3, 3, -4, 4].map((n) => camera.angle + (n * Math.PI) / 12)
+    return least(turns, (a) => wall(a, 0))
   }
   // near は、その者のどれだけ手前から調べるか。
   private hides(it: Thing, hero: Shot['hero'], camera: Camera, near: number, far = 60) {
@@ -631,7 +639,7 @@ export class Stage {
     const { hero } = s
     const hiders = this.hiders({ ...s, camera }),
       sunk = this.sunk(s, camera),
-      hidden = sunk || hiders.length > 0
+      hidden = sunk !== undefined || hiders.length > 0
     if (hidden) {
       this.hiding = hiders
       this.dig = sunk
@@ -659,9 +667,12 @@ export class Stage {
       )
     if (this.hole > 0.03) {
       // 主人公のすぐ手前の面から奥だけを残す。壁に背を付けて立っても、壁の内側が残らないようにする。
-      const deep = hero.x * sa + hero.y * ca,
-        front = rival ? Math.max(deep, rival.x * sa + rival.y * ca) : deep
-      const plane = [-sa, -ca, -(front + 0.12)] as const
+      const way = this.dig ?? v.angle,
+        px = Math.sin(way),
+        py = Math.cos(way),
+        deep = hero.x * px + hero.y * py,
+        front = rival ? Math.max(deep, rival.x * px + rival.y * py) : deep
+      const plane = [-px, -py, -(front + 0.12)] as const
       // 部屋の中では、切る面を主人公のすぐ手前まで寄せる。床と奥の壁は残る。
       const inner = s.cut && {
         ...s.cut.cut,
@@ -685,9 +696,9 @@ export class Stage {
           low: hero.z + 0.7,
           ceil: hero.z + 0.1,
           // 物に隠れただけの時は、足元の地面や低い入口まで消さない。
-          ...(!this.dig && { only: (it: Item) => this.hiding.includes(it) }),
+          ...(this.dig === undefined && { only: (it: Item) => this.hiding.includes(it) }),
         },
-        `${this.dig ? 'dig' : ''}${hero.z.toFixed(1)}/${inner ? `${inner.nearA[2]}/${inner.nearB[2]}` : front.toFixed(0)}/${this.hiding.map((it) => it.id).join()}`,
+        `${this.dig?.toFixed(2) ?? ''}${hero.z.toFixed(1)}/${inner ? `${inner.nearA[2]}/${inner.nearB[2]}` : front.toFixed(0)}/${this.hiding.map((it) => it.id).join()}`,
         inner ? () => false : this.omit(this.hiding, hero, camera),
       )
     }

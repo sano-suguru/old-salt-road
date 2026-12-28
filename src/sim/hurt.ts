@@ -1,6 +1,6 @@
 import { clamp, wrap } from '../core/math.ts'
 import type { Pos } from '../world/site.ts'
-import { causeOf } from './cause.ts'
+import { causeOf, struckBy } from './cause.ts'
 import { itemOf } from './data/items.ts'
 import { doorState } from './doors.ts'
 import type { Game } from './game.ts'
@@ -98,11 +98,13 @@ export function harmHero(g: Game, b: Blow): 'blocked' | 'hit' | 'none' {
     )
       wound(g, 'break', b.how === 'fall' || r() < 0.5 ? 'leg' : 'arm', 1)
     if (harm > 7) {
+      const from = struckBy(g, b)
+      if (from) g.say(from)
       if (h.task?.act === 'drive')
         g.say(
           g.foe(b.by)?.kind === 'eye'
             ? '眼ににらまれ、手が止まった。楔の奥へ回れば、光は届かない'
-            : '傷を受けて、手が止まった。すぐに構え直せば、続きから振れる',
+            : '手が止まった。すぐに構え直せば、続きから振れる',
         )
       // 逃げ込む動作は、掴まれるまで続ける。
       if (h.task?.act !== 'pass') delete h.task

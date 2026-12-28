@@ -58,7 +58,17 @@ export const plan: CavePlan = {
     { name: '採血場', x: 1016, y: 302.5, w: 14, d: 10, z: -9, wall: 'bone', floor: 'tile' },
     { name: '古い採取坑', x: 1004, y: 321, w: 5.4, d: 4.6, z: -8, round: true, wall: 'rock' },
     { name: '骨の広間', x: 1042, y: 298.5, w: 10, d: 7, z: -10.5, wall: 'bone', floor: 'bone' },
-    { name: '人の跡', x: 1035, y: 313.5, w: 6.4, d: 5, z: -10, round: true, wall: 'bone' },
+    {
+      name: '人の跡',
+      x: 1035,
+      y: 313.5,
+      w: 6.4,
+      d: 5,
+      z: -10,
+      round: true,
+      wall: 'bone',
+      floor: 'tile',
+    },
     { name: '脈打つ広間', x: 1039, y: 269, w: 35, d: 33, z: -12, round: true },
   ],
   galleries: [
@@ -116,6 +126,11 @@ export const heart: Region = {
         const turn = v.turn + quarter
         s.put('valve', v.x, v.y, { turn, when: v.id })
         s.put('valveOpen', v.x, v.y, { turn, when: `!${v.id}` })
+        // 挟まれた者の腕。どこで閉じるかを、床で知らせる。
+        if (v.id === 'shutC') continue
+        const [c, d] = [Math.cos(v.turn), Math.sin(v.turn)]
+        s.put('deadArm', v.x - c * 1.2 + d * 0.5, v.y - d * 1.2 - c * 0.5, { turn: v.turn })
+        s.put('deadArm', v.x + c * 1.3 - d * 0.8, v.y + d * 1.3 + c * 0.8, { turn: v.turn + 2 })
       }
     })
   },
@@ -231,11 +246,15 @@ function camp(s: Site) {
       reach: 1.5,
     })
   })
+  s.post('paving', 'sign', '敷石', s.at(1033.6, 310.8), {
+    text: '手前の床は、下から何度も突き上げられて割れている。石を敷いた部屋の中には、その跡がない。',
+    reach: 1.4,
+  })
   s.post('elsa8', 'note', 'エルゼの書き置き', s.at(1034, 314.4), {
     data: { note: 'elsa8' },
     reach: 1.7,
   })
-  s.post('camp', 'bed', '敷いたままの毛布', s.at(1036.2, 314), { reach: 1.5 })
+  s.post('camp', 'bed', '敷いたままの毛布', s.at(1036.2, 314), { reach: 2 })
   s.store('camp', '残された荷', s.at(1036.6, 312.4), {
     fixed: ['bread*2', 'waterskin', 'bandage*2', 'candle*2', 'firepot*2'],
   })

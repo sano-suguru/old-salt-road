@@ -5,7 +5,7 @@ import { rate } from './state.ts'
 
 // 島へ降ろされた直後。武器は舟から足元へ投げられ、舟はそのまま沖へ戻る。
 // 投げてから落ちるまで、舟が離れ始めるまで、見えなくなるまで（tick）。
-export const cast = { throw: 1.5 * rate, land: 2.1 * rate, leave: 3.4 * rate, gone: 44 * rate }
+export const cast = { throw: 0.6 * rate, land: 1.2 * rate, leave: 2.5 * rate, gone: 44 * rate }
 // 降りた所から見た、武器の落ちる所。
 const spots = [
   { x: 1.25, y: -0.35 },

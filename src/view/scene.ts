@@ -1,5 +1,6 @@
-import { clamp, dist } from '../core/math.ts'
+import { clamp, dist, ease, mix } from '../core/math.ts'
 import { Cast, Volumes, type Drawn, type Subject } from '../body/index.ts'
+import { stride } from '../body/core/volume.ts'
 import { Air } from '../render/air.ts'
 import { fireOf, frames, wispOf } from '../render/sprites.ts'
 import { cutaway, severed } from '../render/cut.ts'
@@ -60,7 +61,22 @@ const hues = {
   sky: [0.62, 0.8, 1.12],
   blood: [1.35, 0.34, 0.12],
   wisp: [0.6, 0.94, 0.9],
+  throat: [1.3, 0.62, 0.24],
 } as const
+// 焼けた分だけ炭にする。濡れの値を負にして渡す。
+function scorch(bodies: Volumes, from: number, much: number) {
+  for (let i = from; i < bodies.count; i++) bodies.data[i * stride + 25] = -clamp(much)
+}
+// 喉の光は、噛む前と息を吐く前に強まる。暗い所でも、頭の向きと攻撃の前触れを読ませる。
+function throatGlow(f: Foe, k: number, seconds: number) {
+  const { act } = f,
+    calm = (f.form['doze'] ? 0.3 : 0.55) + 0.1 * Math.sin(seconds * 1.5 + f.seed)
+  if (!act || (act.name !== 'bite' && act.name !== 'breath')) return calm
+  const [wind, hit, rest] = act.beat,
+    t = act.t - 1 + k,
+    peak = act.name === 'breath' ? 1.7 : 1.2
+  return mix(calm, peak, t < wind ? ease(clamp(t / wind)) : clamp(1 - (t - wind - hit) / rest))
+}
 // 壁際で火が壁や岩の中に入ると、灯りが何も照らさなくなるので、体の側へ戻す。
 function kept(g: Game, h: Pos, [x, y, z]: readonly [number, number, number]) {
   const long = Math.max(Math.hypot(x - h.x, y - h.y), 0.12),
@@ -257,7 +273,12 @@ export class Scene {
     if (!room) {
       const { inside } = this,
         beside = inside && site.room(eye, 0.45)
-      if (beside && beside.house === inside?.house) room = beside
+      if (
+        beside &&
+        inside &&
+        (beside.house === inside.house || inside.house.joined?.includes(beside.house))
+      )
+        room = beside
       else {
         const gap = doorsNear(g, eye, inside ? 1.05 : 0.8).find(
           (d) => d.kind !== 'window' && opened(g, d) > 0.6,
@@ -387,6 +408,20 @@ export class Scene {
         key,
         cone: { turn, half, level: z + beam.level },
       })
+    for (const f of g.active) {
+      if (f.kind !== 'basilisk' || f.dead !== undefined || f.layer !== h.layer) continue
+      const p = this.place(f.id, f, k)
+      lamps.push({
+        layer: f.layer,
+        x: p.x + Math.cos(p.facing) * 1.5,
+        y: p.y + Math.sin(p.facing) * 1.5,
+        z: p.z + 0.9,
+        hue: hues.throat,
+        power: throatGlow(f, k, seconds),
+        reach: 5,
+        key: f.id,
+      })
+    }
     const boat = leaving(g, k, beat)
     if (boat) lamps.push(boat.lamp)
     this.sight.illuminate(g.space, lamps, h)
@@ -452,7 +487,10 @@ export class Scene {
       if (f.kind === 'oswald') s.ties = tied(g, f).map((m) => nape(this.place(m.id, m, k), m.rise))
       if (f.kind === 'lamplighter' && f.form['ax'] !== undefined)
         s.ties = [{ x: f.form['ax'], y: f.form['ay']!, z: f.form['az']! }]
-      const drawn = this.person(s, seconds)
+      const first = bodies.count,
+        drawn = this.person(s, seconds)
+      if (f.form['char'] || f.still === 'burnt')
+        scorch(bodies, first, f.still === 'burnt' ? 1 : f.form['char']! / (7 * rate))
       // 闇の中では、獣の目だけが先に見える。
       if (drawn?.eyes && (under || day < 0.35) && f.dead === undefined)
         for (const [x, y, z] of drawn.eyes)

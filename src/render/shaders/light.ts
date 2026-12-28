@@ -271,7 +271,7 @@ void main(){
  }
  float r=distance(p.xy,eye.xy);
  // 灯りのない夜は、慣れた目で周りだけが分かる。昼の屋内は窓の明かりで部屋の奥まで分かる。
- lit+=mix(night.rgb,max(night.rgb,vec3(.64,.68,.8)*day),cover)*smoothstep(9.5+4.*max(day,eye.w),3.,r)*(.6+.4*n.z);
+ lit+=mix(night.rgb,max(night.rgb,vec3(.64,.68,.8)*day),cover)*smoothstep(max(12.5*cover,9.5+4.*max(day,eye.w)),3.,r)*(.6+.4*n.z);
  float ahead=dot(p.xy-eye.xy,vec2(-projection.y,projection.x));
  if(eye.w>0.){
   // 遠い所ほど空の光を落とし、手前の高い屋根は影絵に沈める。

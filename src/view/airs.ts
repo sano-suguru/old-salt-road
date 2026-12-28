@@ -96,7 +96,7 @@ export const airs: Record<string, AirOf> = {
   },
   heart: {
     cast: {},
-    under: { ...cave([0.09, 0.012, 0.01], 0.3, [0.92, 0.5, 0.47]), blood: 1 },
+    under: { ...cave([0.09, 0.012, 0.01], 0.3, [1.12, 0.66, 0.6]), blood: 1 },
     falling: 'spore',
   },
 }

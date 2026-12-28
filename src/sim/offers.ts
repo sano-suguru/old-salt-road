@@ -3,6 +3,7 @@ import { summit } from './climb.ts'
 import { isTexts, oneOf } from '../core/keys.ts'
 import { dist, least, toward, wrap } from '../core/math.ts'
 import { dry } from '../world/land.ts'
+import { wayTo } from './cause.ts'
 import type { CueName } from '../sound/cue.ts'
 import { textOf, type Door, type Passage, type Pos, type Post } from '../world/site.ts'
 import { count, drop, give, has, stackOf, take, twoHands } from './bag.ts'
@@ -27,7 +28,7 @@ import {
 import { arise, spawn } from './foes/spawn.ts'
 import type { Game } from './game.ts'
 import { burns } from './lamps.ts'
-import { crops, folkIds, isNight, type ClassId, type Foe, type Hero } from './state.ts'
+import { crops, folkIds, isNight, rate, type ClassId, type Foe, type Hero } from './state.ts'
 import { storeOf } from './stores.ts'
 import { stakeOffers, stakeUse } from './story.ts'
 import { worksOffers, worksUse } from './works.ts'
@@ -195,6 +196,9 @@ export function offers(g: Game): Offer[] {
   worksOffers(g, out)
   // 正面にある物、近い物から並べる。道具や材料が足りない行動は後に回す。
   const atDoor = out.some((o) => o.act === 'door' && dist(o.p, h) < 1.3)
+  // 打っている途中で傷を受けた直後は、続きを打つ方を先に出す。
+  const { heave } = h,
+    striking = !!heave && g.tick - heave.at < 8 * rate && out.some((o) => o.target === heave.target)
   const score = (o: Offer) =>
     (o.rank ?? 0) * 0.5 +
     Math.cos(wrap(toward(h, o.p) - h.facing)) * (dist(o.p, h) > 0.3 ? 0.7 : 0.3) -
@@ -203,7 +207,8 @@ export function offers(g: Game): Offer[] {
     // 戸口に立っている間は、出入りを眺める行動より先に出す。
     (atDoor && idle.has(o.act) ? 1.2 : 0) +
     // 追われている間は、逃げ道と戸を先に出す。
-    (hunted && (o.act === 'pass' || g.doorOf.has(o.target)) ? 1.5 : 0)
+    (hunted && !striking ? (o.act === 'pass' ? 2.6 : g.doorOf.has(o.target) ? 1.5 : 0) : 0) +
+    (striking && o.act === 'drive' ? 3 : 0)
   // 追われている間は、眺める行動を出さない。
   const open = hunted ? out.filter((o) => !idle.has(o.act)) : out,
     ranked = open.map((o) => ({ o, s: score(o) }))
@@ -718,9 +723,6 @@ const menace = (g: Game): Foe | undefined => {
   )
 }
 export const danger = (g: Game) => !!menace(g)
-const winds = ['東', '南東', '南', '南西', '西', '北西', '北', '北東']
-const wayTo = (h: { x: number; y: number }, f: { x: number; y: number }) =>
-  winds[(Math.round((toward(h, f) / Math.PI) * 4) + 8) % 8]!
 // 眠りを覚ました物音と、その方角。音の方を向いて起きる。
 export function woken(g: Game) {
   const h = g.state.hero,
@@ -1103,7 +1105,7 @@ export function through(g: Game, id: string, side: 'a' | 'b') {
       foe: f.id,
       pass: id,
       side,
-      at: g.tick + Math.round((dist(f, from) / d.fast) * 30) + 110 + behind++ * 24,
+      at: g.tick + Math.round((dist(f, from) / d.fast) * 30) + 150 + behind++ * 24,
     })
   }
   h.layer = to.layer
@@ -1122,17 +1124,33 @@ export function through(g: Game, id: string, side: 'a' | 'b') {
     )
   }
 }
+const warning = 75
 export function follow(g: Game) {
   const { state } = g
   for (let i = state.followers.length - 1; i >= 0; i--) {
     const w = state.followers[i]!
+    if (g.tick < w.at - warning) continue
+    const f = g.foe(w.foe),
+      p = g.site.passages.find((o) => o.id === w.pass),
+      to = p && (w.side === 'a' ? p.b : p.a)
+    if (
+      !f ||
+      !to ||
+      f.dead !== undefined ||
+      f.layer !== p[w.side].layer ||
+      state.hero.layer !== to.layer ||
+      dist(state.hero, to) > 30
+    ) {
+      state.followers.splice(i, 1)
+      continue
+    }
+    // 姿を見せる前に、口の向こうの足音で知らせる。
+    if (g.tick === w.at - warning) {
+      g.sound('step', to, 0, { who: f.kind, stuff: 'stone', far: 24 })
+      if (state.followers.every((o) => o.at >= w.at)) g.say(`${p.name}から、足音が追ってくる`)
+    }
     if (g.tick < w.at) continue
     state.followers.splice(i, 1)
-    const f = g.foe(w.foe),
-      p = g.site.passages.find((o) => o.id === w.pass)
-    if (!f || !p || f.dead !== undefined || f.layer !== p[w.side].layer) continue
-    const to = w.side === 'a' ? p.b : p.a
-    if (state.hero.layer !== to.layer || dist(state.hero, to) > 30) continue
     f.layer = to.layer
     f.x = to.x
     f.y = to.y

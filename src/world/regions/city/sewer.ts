@@ -205,7 +205,10 @@ export function sewers(s: Site) {
     const { gate, shaft } = mouths(s),
       floor = roomOf(house('cathedralHallB'), '身廊')
     s.put('floorBreach', floor.cx + 1.6, floor.cy + 0.2, { z: floor.z + 0.1, lit: true })
-    s.pass('gate', '裂けた床石の下の段', { ...inside(floor, 1.3, 1.5), turn: quarter }, gate)
+    // 裂け目の縁のどこに立っても下りられるように、穴の向こう側まで届かせる。
+    s.pass('gate', '裂けた床石の下の段', { ...inside(floor, 1.3, 1.5), turn: quarter }, gate, {
+      reach: 4,
+    })
     s.pass('shaft', '古い採取坑への縦穴', { ...under(s, 1010.6, 324), turn: half }, shaft)
   })
   // 一度地下へ下りた後は、裏の墓地からも下りられる。次の主人公に、正面の群れを何度も抜けさせない。
@@ -216,6 +219,7 @@ export function sewers(s: Site) {
       '墓地の裂け目',
       { ...s.at(981.2, 314), turn: -quarter },
       { ...mouths(s).gate, x: 999.4, y: 328 },
+      { reach: 4 },
     )
   })
 }

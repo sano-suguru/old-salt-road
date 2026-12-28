@@ -146,8 +146,8 @@ export function belowLay(s: Site) {
   )
   things(s, [
     ['cleftMouth', cliff.x - 0.95, cliff.y - 0.8, cliff.turn],
-    ['rockBig', cliff.x - 0.2, cliff.y - 4.6, 1.1, { size: 1.25 }],
-    ['rockBigB', cliff.x - 3.4, cliff.y - 3.2, 0.3, { size: 1.5 }],
+    ['rockBig', cliff.x - 3.2, cliff.y - 4.9, 1.1, { size: 1.25 }],
+    ['rockBigB', cliff.x - 4.4, cliff.y - 2.6, 0.3, { size: 1.5 }],
     ['rockBig', cliff.x - 4.4, cliff.y + 1, 2.4, { size: 1.3 }],
     ['lanternHook', cliff.x + 2, cliff.y - 1.7, 0, { lit: true }],
   ])
@@ -262,8 +262,13 @@ function nest(s: Site) {
     reach: 1.8,
   })
   s.store('cleft', '崖で倒れた番兵', s.at(1189.6, 146.6), {
-    fixed: ['tonic', 'arrow*6'],
+    fixed: ['tonic', 'arrow*6', 'stone*3'],
     reach: 1.8,
+  })
+  // 割れ目から入る者が、部屋の獣を見る前に読む。
+  s.post('blind', 'sign', '炭で書いた字', s.at(1188.4, 145.2), {
+    text: '「この先の獣に目はない。足音で来る。石を投げれば、そちらへ行く。喉が明るくなったら、離れろ」',
+    reach: 2,
   })
   s.seat('basilisk', 'basilisk', { ...s.at(1184.6, 157.4), turn: 2.6 }, { mood: 'asleep' })
   // 割れ目と地下倉のどちらから入っても、姿を見てから管の道へ抜けるか選べるように、奥の南側で背を向けて待つ。

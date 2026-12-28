@@ -7,30 +7,29 @@ import type { Game } from './game.ts'
 export const cell = 12
 export const cols = Math.ceil(size.w / cell)
 export const rows = Math.ceil(size.h / cell)
-export const seen = (map: readonly number[], i: number, j: number) => {
-  const k = j * cols + i
+export const seen = (map: readonly number[], i: number, j: number, layer = 0) => {
+  const k = (layer * rows + j) * cols + i
   return ((map[k >> 5] ?? 0) >>> (k & 31)) & 1
 }
 export function remember(g: Game) {
   const { state } = g,
     h = state.hero
   if (state.tick % 10) return
-  if (!h.layer) {
-    // 高い所からは、遠くまで描き込める。
-    const r =
-      3 +
+  // 高い所からは、遠くまで描き込める。地下は、歩いた所だけを描く。
+  const r = h.layer
+    ? 0.8
+    : 3 +
       Math.min(5, Math.max(0, (h.z - g.space.ground(0, h.x, h.y)) / 2)) +
       Math.min(3, g.space.ground(0, h.x, h.y) / 12)
-    const ci = h.x / cell,
-      cj = h.y / cell
-    for (let i = Math.max(0, Math.floor(ci - r)); i <= Math.min(cols - 1, ci + r); i++)
-      for (let j = Math.max(0, Math.floor(cj - r)); j <= Math.min(rows - 1, cj + r); j++) {
-        if (Math.hypot(i + 0.5 - ci, j + 0.5 - cj) > r) continue
-        const k = j * cols + i
-        while (state.map.length <= k >> 5) state.map.push(0)
-        state.map[k >> 5] = (state.map[k >> 5]! | (1 << (k & 31))) >>> 0
-      }
-  }
+  const ci = h.x / cell,
+    cj = h.y / cell
+  for (let i = Math.max(0, Math.floor(ci - r)); i <= Math.min(cols - 1, ci + r); i++)
+    for (let j = Math.max(0, Math.floor(cj - r)); j <= Math.min(rows - 1, cj + r); j++) {
+      if (Math.hypot(i + 0.5 - ci, j + 0.5 - cj) > r) continue
+      const k = (h.layer * rows + j) * cols + i
+      while (state.map.length <= k >> 5) state.map.push(0)
+      state.map[k >> 5] = (state.map[k >> 5]! | (1 << (k & 31))) >>> 0
+    }
   for (const z of g.site.zones) {
     if (!z.name || z.layer !== h.layer || (z.when && !g.space.on(z.when))) continue
     if (Math.hypot(z.x - h.x, z.y - h.y) < z.r && !state.places.includes(z.id))
@@ -40,8 +39,9 @@ export function remember(g: Game) {
   if (now === state.region) return
   const old = state.region
   state.region = now
-  const r = regions.find((v) => v.id === now)
-  if (r && now !== 'road' && (old || state.tick > 20)) g.news.push({ kind: 'place', name: r.name })
+  const place = regions.find((v) => v.id === now)
+  if (place && now !== 'road' && (old || state.tick > 20))
+    g.news.push({ kind: 'place', name: place.name })
 }
 export function regionAt(g: Game) {
   const h = g.state.hero

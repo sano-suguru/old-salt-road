@@ -72,10 +72,16 @@ float value(vec2 p){
  vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);
  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
 }
-// 岩壁の面。u は壁に沿う向き、z は高さ。
-int wall(int kind,float u,float z,out float push){
+float value(vec3 p){
+ float i=floor(p.z),f=p.z-i;f=f*f*(3.-2.*f);
+ return mix(value(p.xy+i*17.3),value(p.xy+(i+1.)*17.3),f);
+}
+// 岩壁の面。u は壁に沿う向き。曲がった壁では向きが途中で切り替わるので、
+// 継ぎ目が目立つ肉と骨は、壁の中の位置 w から模様を作る。
+int wall(int kind,vec3 w,float u,out float push){
  push=0.;
- vec2 c=floor(vec2(u,z)*24.)/24.;
+ vec2 c=floor(vec2(u,w.z)*24.)/24.;
+ vec3 e=floor(w*24.)/24.;
  float n=value(c*vec2(2.1,3.)),m=value(c*9.);
  if(kind==${walls.block}){
   float row=floor(c.y/.31),k=c.x/.58+mod(row,2.)*.5+hash(vec2(row,3.))*.3,col=floor(k);
@@ -93,20 +99,25 @@ int wall(int kind,float u,float z,out float push){
   return ${tone.drift}+int(clamp(1.8+id*2.6+(value(vec2(c.x*16.,c.y*1.4))-.5)*3.,0.,9.));
  }
  if(kind==${walls.flesh}){
-  float fold=value(vec2(c.x*1.3+n,c.y*2.4)),line=value(vec2(c.x*9.+fold*6.,c.y*1.6));
+  m=value(e*9.);
+  float fold=value(e*vec3(1.4,1.4,2.4)),line=value(e*vec3(5.,5.,1.5)+fold*4.);
   if(line>.8&&fold>.62)return ${special.ember}+int(m*3.9);
-  return (line>.74?${tone.pallor}:${tone.flesh})+int(clamp(1.+fold*4.+line*2.,0.,9.));
+  // ひだの谷。
+  float crease=abs(value(e*vec3(1.9,1.9,.8)+fold*1.2+31.)-.5);
+  if(crease<.014)return ${tone.flesh};
+  return (line>.74?${tone.pallor}:${tone.flesh})+int(clamp(.6+fold*3.4+line*1.6-1.6*smoothstep(.07,.014,crease),0.,9.));
  }
  if(kind==${walls.bone}){
   // 彫り抜いた神の骨。縦の繊維、重なった層の段、海綿のような孔、下へ流れた汚れで見せる。
-  float fibre=value(vec2(c.x*15.+n*2.,c.y*1.3)),old=value(c*vec2(.8,.5)+3.);
-  float layer=fract(c.y/.62+n*1.1+old*1.4);
-  float shade=1.6+old*2.2+(fibre-.5)*2.6+(m-.5)*1.2+(layer>.9?1.8:layer<.12?-1.8:0.);
-  float streak=value(vec2(c.x*5.,c.y*.35+7.));
-  shade-=2.2*smoothstep(1.1,.1,c.y+streak*.5)+1.6*smoothstep(.62,.85,streak);
-  if(abs(value(c*vec2(2.6,.7)+11.)-.5)<.012)return ${tone.bone};
-  float sponge=value(c*vec2(.9,1.1)+21.);
-  float hole=value(c*vec2(9.,6.5)+vec2(c.y*2.3,c.x*1.7))-.68*(1.-.32*smoothstep(.45,.75,sponge))-.13;
+  n=value(e*vec3(1.7,1.7,3.));m=value(e*9.);
+  float fibre=value(e*vec3(12.,12.,1.3)+n*2.),old=value(e*vec3(.6,.6,.5)+3.);
+  float layer=fract(e.z/1.7+(e.x-e.y)*.15+n*1.3+old*1.4);
+  float shade=1.6+old*2.2+(fibre-.5)*2.6+(m-.5)*1.2+(layer>.95?1.4:layer<.05?-1.4:0.);
+  float streak=value(e*vec3(4.,4.,.35)+7.);
+  shade-=2.2*smoothstep(1.1,.1,e.z+streak*.5)+1.6*smoothstep(.62,.85,streak);
+  if(abs(value(e*vec3(2.,2.,.7)+11.)-.5)<.012)return ${tone.bone};
+  float sponge=value(e*vec3(.7,.7,1.1)+21.);
+  float hole=value(e*vec3(7.,7.,3.6))-.7*(1.-.32*smoothstep(.45,.75,sponge))-.13;
   if(hole>.06)return ${tone.bone};
   if(hole>0.)shade-=2.4;
   else if(hole>-.05&&sponge>.5)shade+=.9;
@@ -121,10 +132,10 @@ int wall(int kind,float u,float z,out float push){
 // 壁の向き。升の段の向きをそのまま使うと、斜めの壁に縦縞が出るので、周りの升から求める。
 vec2 lean(ivec2 cell,vec2 flat_){
  vec2 sum=vec2(0.);
- for(int k=0;k<16;k++){
-  float a=float(k)*.7854;
+ for(int k=0;k<36;k++){
+  float a=float(k)*.5236+float(k/12)*.1745;
   vec2 d=vec2(cos(a),sin(a));
-  if((int(texelFetch(turf,wrap(cell+ivec2(round(d*(k<8?4.:9.)))),0).a*255.+.5)&7)==0)sum+=d;
+  if((int(texelFetch(turf,wrap(cell+ivec2(round(d*(4.+4.*float(k/12))))),0).a*255.+.5)&7)==0)sum+=d;
  }
  return length(sum)>.5?normalize(sum):flat_;
 }
@@ -191,8 +202,14 @@ void main(){
   else if(kind>0){
    float push;
    n.xy=lean(cell,n.xy);
-   ink=wall(kind,abs(n.x)>abs(n.y)?hit.y:hit.x,hit.z-top+3.,push);
+   ink=wall(kind,vec3(hit.xy,hit.z-top+3.),abs(n.x)>abs(n.y)?hit.y:hit.x,push);
    n=normalize(n+vec3(0.,0.,push*.8));
+   if(kind==${walls.flesh}){
+    // 垂れたひだの起伏。灯りを当てた時に、平らな板に見えないようにする。
+    vec3 e=vec3(hit.xy,hit.z)*vec3(2.6,2.6,1.1)+value(hit*1.3)*1.5;
+    float here=value(e);
+    n=normalize(n+1.2*vec3(here-value(e+vec3(.35,0.,0.)),here-value(e+vec3(0.,.35,0.)),here-value(e+vec3(0.,0.,.35))));
+   }
   }else if(ink==${special.water})n=vec3(0.,0.,1.);
   else{
    n=normalize(n*.4+vec3(0.,0.,1.));
