@@ -11,7 +11,7 @@ import {
   type Layer,
 } from '../../core/sculpt.ts'
 import type { Volume } from '../../core/volume.ts'
-import { molten, pit, shade } from './ink.ts'
+import { molten, pit, ramps, shade } from './ink.ts'
 import { cloths, patched, skins, thread } from './patch.ts'
 import { bald, hide, layer, rough, weave } from './skin.ts'
 
@@ -279,6 +279,18 @@ const head = (): Volume => {
   const face = skull(0.02, 0, 0.17, 1)
   const neck = limb(-0.12, 0, -0.1, 0, 0, 0.1, 0.1, 0.085)
   const flap: Field = (x, y, z) => Math.max(Math.abs(face(x, y, z)) - 0.012, 0.045 - y, z - 0.17)
+  // 後ろ頭には、髪の残る別人の皮をかぶせてある。
+  const scalp: Field = (x, y, z) =>
+    Math.max(Math.abs(face(x, y, z)) - 0.02, x - 0.02 - 0.05 * Math.sin(y * 24) - 0.3 * (z - 0.2))
+  const tufts = join(
+    0,
+    ...[...Array(11).keys()].map((i) => {
+      const y = -0.1 + ((i * 0.38) % 1) * 0.2,
+        z = 0.12 + ((i * 0.62) % 1) * 0.17,
+        x = -0.08 + (z - 0.12) * 0.35
+      return limb(x, y, z, x - 0.05, y * 1.35, z - 0.12 - ((i * 0.29) % 1) * 0.1, 0.022, 0.012)
+    }),
+  )
   const jaw = join(
     0,
     ...[-0.05, -0.018, 0.018, 0.05].map((y) => limb(0.155, y, 0.075, 0.15, y, 0, 0.012)),
@@ -297,6 +309,8 @@ const head = (): Volume => {
       ),
       layer(face, bald([0x2a2026, 0xa89c88, 0xf2e8d0], 62, 0.88, fine)),
       layer(flap, bald(skins.dark, 63, 0.6, fine)),
+      layer(scalp, bald(skins.dark, 64, 0.45, fine)),
+      layer(tufts, () => shade(ramps.hair, 0.55)),
       layer(jaw, () => shade(thread, 0.5)),
     ],
   )

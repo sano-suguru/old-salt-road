@@ -135,7 +135,7 @@ function main(s: Site) {
     台所: ['hearth', 'stool'],
     下宿人の部屋: ['cot', ['chest', { table: 'chest' }], 'chair'],
   })
-  s.seat('tailor/fit', 'tailor', { ...inside(roomOf(tailor, '土間'), -0.9, 0.9), turn: 2 })
+  s.seat('tailor/fit', 'tailor', { ...inside(roomOf(tailor, '土間'), 1.2, 2.2), turn: 2.4 })
   // 前の夜に縫い上げて、店の前へ置いた体。
   s.seat('tailor/sewn', 'sewn', { ...s.at(937, 351.6), turn: 0.7 }, { mood: 'corpse' })
   s.seat(

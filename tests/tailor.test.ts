@@ -105,6 +105,8 @@ describe('仕立屋', () => {
     expect(o.lost).toEqual([])
     for (let i = 0; i < 4; i++) hurtFoe(g, o, { ...cut, how: 'slash' })
     expect(o.lost).toEqual(['armR'])
+    // 腕は体のそばの地面に残り、本人が動いても付いて来ない。
+    expect(Math.hypot(o.form['armX']! - o.x, o.form['armY']! - o.y)).toBeLessThan(1.5)
     expect(o.stagger).toBeGreaterThan(40)
   })
   it('都と森にいて、どちらの近くにも縫い上げた体がある', () => {

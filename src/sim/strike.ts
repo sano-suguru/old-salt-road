@@ -353,6 +353,15 @@ export function hurtFoe(g: Game, f: Foe, c: Cut): boolean {
   ) {
     f.form['torn'] = 1
     f.lost.push('armR')
+    // 落ちた腕は、斬られた場所に残る。
+    const x = f.x - Math.sin(f.facing) * 1.1,
+      y = f.y + Math.cos(f.facing) * 1.1
+    Object.assign(f.form, {
+      armX: x,
+      armY: y,
+      armZ: g.space.stand(f.layer, x, y, f.z, 1),
+      armA: f.facing + 0.7,
+    })
     f.stagger = 80
     delete f.act
     g.sound('fall', f, 14, { by: c.by, stuff: 'flesh', who: f.kind })

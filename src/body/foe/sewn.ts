@@ -1,8 +1,8 @@
-import { mix } from '../../core/math.ts'
+import { clamp, mix } from '../../core/math.ts'
 import type { Pose } from '../core/figure.ts'
 import type { Puppet } from '../core/puppet.ts'
 import { chain, frame } from '../core/rig.ts'
-import type { Volumes } from '../core/volume.ts'
+import type { Dress, Volumes } from '../core/volume.ts'
 import type { Body } from '../index.ts'
 import type { Drawn } from '../motion/human.ts'
 import { stride } from '../motion/step.ts'
@@ -10,6 +10,7 @@ import type { Subject } from '../subject.ts'
 import { brute } from './giant/brute.ts'
 import type { Key } from './giant/pose.ts'
 import { sewnBuild, stub } from './giant/sewn.ts'
+import { memory } from './giant/step.ts'
 
 // 縫い合わせた遺体。左右の脚の長さが違い、束ねた右腕を引きずって、体を振りながら歩く。
 const cycle = 1.15
@@ -200,6 +201,24 @@ const fall: Key[] = [
     footR: [0.42, 0.46, 0.14],
   },
 ]
+const recall = memory(() => ({ seen: false, since: 0 }))
+// 落ちた腕。肩の高さから倒れ、指を開いたまま横たわる。
+function severed(out: Volumes, s: Subject, form: Record<string, number>, t: number, dress: Dress) {
+  const k = t * t,
+    size = 1.42 * (s.size ?? 1),
+    { arms, open } = whole.parts,
+    arm = frame(
+      form['armX']!,
+      form['armY']!,
+      form['armZ']! + mix(1.7, 0.24, k),
+      form['armA'],
+      -1.55 * k,
+      0.3 * k,
+      size,
+    )
+  out.put(arms[1], arm, dress)
+  out.put(open[1], chain(arm, frame(0, 0, -whole.bones.upper, 0, 0.25)), dress)
+}
 function draw(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
   const open = (s.stagger ?? 0) > 0 || !!s.form?.['torn'],
     shown = brute(out, s, seconds, m, {
@@ -216,6 +235,13 @@ function draw(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
     })
   if (s.lost?.includes('armR'))
     out.put(stub(), chain(shown.p.torso, frame(...shoulders[1])), shown.dress)
+  const form = s.form ?? {}
+  if (form['armX'] !== undefined) {
+    const k = recall(m)
+    if (!k.seen) k.since = m.time - (m.time > 0.5 ? 0 : 9)
+    k.seen = true
+    severed(out, s, form, clamp((m.time - k.since) / 0.4), shown.dress)
+  }
   return shown.spots
 }
 export const sewn: Body = {

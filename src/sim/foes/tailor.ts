@@ -60,7 +60,12 @@ export function tailor(g: Game, f: Foe, d: FoeDef, v: View) {
           )
   if (load >= most || (load > 1 && !body)) {
     if (!stitch(g, f, 7)) return
-    lay(g, f, form['load']!, f)
+    // 自分の足元に重ねず、前へ下ろす。狭ければその場に置く。
+    const x = f.x + Math.cos(f.facing) * 1.6,
+      y = f.y + Math.sin(f.facing) * 1.6,
+      z = g.space.stand(f.layer, x, y, f.z, 1)
+    const open = Math.abs(z - f.z) < 0.8 && g.space.free(f.layer, x, y, z, 0.6)
+    lay(g, f, form['load']!, open ? { ...f, x, y, z } : f)
     form['load'] = 0
   } else if (body) gatherUp(g, f, d, body)
   else {
