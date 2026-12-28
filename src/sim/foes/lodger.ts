@@ -7,7 +7,7 @@ import { rate, type Foe } from '../state.ts'
 import { tryBlow } from './blow.ts'
 import { creep, drop, hang } from './ceiling.ts'
 import { mood } from './dead.ts'
-import { face, halt } from './move.ts'
+import { face, go, halt } from './move.ts'
 import type { View } from './sense.ts'
 
 // 間借り人。天井の裏側を自分の部屋にして、下を通る者の首へ両手を下ろす。
@@ -120,12 +120,23 @@ export function lodger(g: Game, f: Foe, d: FoeDef, v: View) {
     return
   }
   form['floor'] = (form['floor'] ?? 0) + 1
-  if (v.d < 1.1 && v.sees && tryBlow(g, f, d, v)) return
+  // 壁へ這う背に付かれたら、振り向いて引っ掻く。
+  if (v.d < 1.3 && h.dead === undefined && h.layer === f.layer && g.tick > (f.cool['claw'] ?? 0)) {
+    face(f, d, h)
+    halt(f)
+    tryBlow(g, f, d, v)
+    return
+  }
   const roofed = !!g.site.room({ ...f, z: f.z + 0.2 }) || !!f.layer
   if (roofed && form['floor'] > 3 * rate && v.d > 1.3) {
     delete form['floor']
     form['climb'] = 1
     g.sound('crawl', f, 6, { who: f.kind, by: f.id })
+    return
+  }
+  // 戻る天井が無ければ、向かって来る。
+  if (!roofed) {
+    if (f.seen) go(g, f, d, v.target ?? f.seen, { speed: d.walk, stop: 0.8 })
     return
   }
   // 腹ばいのまま、相手から離れる。
