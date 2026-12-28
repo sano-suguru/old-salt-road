@@ -186,6 +186,11 @@ export const hints: readonly Hint[] = [
     long: 10,
   },
   {
+    id: 'bailer',
+    text: '桶が空になると、血溜まりへ汲みに戻る。背の桶は、後ろから打ち続けると割れる',
+    long: 10,
+  },
+  {
     id: 'lamplighter',
     text: '背の管が灯りにつながっている間は、傷がふさがる。管を斬るか、灯りの袋を切り取る',
     long: 10,

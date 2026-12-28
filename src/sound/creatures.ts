@@ -541,6 +541,30 @@ export const creatures: Record<string, Creature> = {
       use('churn', 0.5, { at: 0.15 }),
     ],
   },
+  bailer: {
+    calm: [
+      use('wheeze', 0.55, { rate: 0.55, length: 1.8, attack: 0.3 }),
+      use('gurgle', 0.45, { at: 0.4, rate: 0.55 }),
+    ],
+    fierce: [
+      use('bellow', 0.5, { rate: 1.05, length: 1 }),
+      use('leather', 0.6, { rate: 0.55 }),
+      use('gurgle', 0.6, { at: 0.2, rate: 0.7 }),
+    ],
+    says: {
+      pour: [
+        use('leather', 0.4, { rate: 0.6 }),
+        use('gurgle', 0.6, { at: 0.12, rate: 0.75 }),
+        use('creak', 0.25, { at: 0.05, rate: 0.7, length: 0.5 }),
+      ],
+      burst: [use('gore', 0.7, { rate: 0.7 }), use('churn', 0.8, { rate: 1.3, length: 0.9 })],
+    },
+    step: (g) => [
+      use('bodyfall', 0.45, { rate: 0.7, only: 1 }),
+      use('gurgle', 0.25, { at: 0.12, rate: 0.9, length: 0.4 }),
+      ...vary(g, { rate: 0.75, gain: 0.7 }),
+    ],
+  },
   golm: {
     calm: [use('deep', 0.8, { rate: 0.95 }), use('heave', 0.4, { rate: 0.5, at: 0.4 })],
     fierce: [

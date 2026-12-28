@@ -14,6 +14,7 @@ const acts: Record<string, readonly string[]> = {
   eye: ['glare', 'blink', 'burst'],
   sexton: ['slam', 'sweep', 'reach', 'pulse', 'kneel'],
   pilgrim: ['press', 'feel'],
+  bailer: ['stab', 'swing', 'spray'],
   lamplighter: ['sweep', 'strike', 'glare', 'grope'],
   lodger: ['grasp', 'hold', 'claw'],
 }
@@ -30,6 +31,7 @@ const forms: Record<string, readonly Record<string, number>[]> = {
     { phase: 3, vein: 1 },
   ],
   pilgrim: [{ awake: 0 }, { awake: 0.4 }, { hx: 7, hy: 2, hz: 5 }],
+  bailer: [{ bail: 1 }, { fill: 0 }, { crack: 1 }],
   lamplighter: [{ cut: 1 }],
   lodger: [],
 }

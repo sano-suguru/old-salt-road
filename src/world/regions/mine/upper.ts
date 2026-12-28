@@ -358,7 +358,7 @@ function hall(s: Site) {
       { ...s.at(x, y), turn },
       { mood: 'asleep' },
     )
-  s.seat('hallBloated1', 'bloated', { ...s.at(1021.4, 463.6), turn: 1 }, { mood: 'asleep' })
+  s.seat('hallBailer', 'bailer', { ...s.at(1025.6, 467.8), turn: 0.9 }, { drops: ['bloodVial'] })
   s.seat('hallBloated2', 'bloated', { ...s.at(1011.6, 462.8), turn: 2 }, { mood: 'asleep' })
   s.seat('hallLeech', 'leech', s.at(1026.4, 468.4))
   s.zone('hall', 1019, 461, 13, { wide: true })

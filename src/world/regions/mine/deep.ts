@@ -314,7 +314,13 @@ function store(s: Site) {
   s.seat('storeWisp0', 'wisp', s.at(1038.4, 475))
   s.seat('storeWisp1', 'wisp', s.at(1043.4, 473.6))
   s.seat('storeBloated1', 'bloated', { ...s.at(1035.8, 471.4), turn: 1.4 }, { routine: 'stand' })
-  s.seat('storeBloated2', 'bloated', { ...s.at(1041, 477.4), turn: 3 }, { routine: 'carry' })
+  // 血溜まりから、六番の樋まで運ぶ。
+  s.seat(
+    'storeBailer',
+    'bailer',
+    { ...s.at(1038.9, 475.6), turn: Math.PI + 0.1 },
+    { rounds: [{ x: 1035, y: 476.6 }], drops: ['bloodVial'] },
+  )
   s.seat('weigher', 'walker', { ...s.at(1032.2, 479), turn: quarter }, { routine: 'tend' })
 }
 function dark(s: Site) {

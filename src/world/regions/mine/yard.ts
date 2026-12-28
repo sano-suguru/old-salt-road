@@ -397,7 +397,12 @@ function life(s: Site) {
   day('washer1', 'walker', 990.4, 538, quarter * 1.6, 'well')
   day('digger', 'walker', 974.6, 528.4, 2.4, 'hoe')
   s.seat('mouth', 'crawler', { ...s.at(991.8, 499.4), turn: 0.6 }, { routine: 'eat' })
-  s.seat('tank', 'bloated', { ...s.at(1048.6, 495), turn: -2 }, { routine: 'stand' })
+  s.seat(
+    'tank',
+    'bailer',
+    { ...s.at(1051.2, 495.2), turn: 0.8 },
+    { rounds: [{ x: 1051.4, y: 493.4 }], drops: ['bloodVial'] },
+  )
   s.seat('tankLeech', 'leech', s.at(1051.6, 497.2))
   s.seat('pondLeech1', 'leech', s.at(983, 542))
   s.seat('pondLeech2', 'leech', s.at(988, 544.6))

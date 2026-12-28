@@ -3,6 +3,7 @@ import { basilisk } from './basilisk.ts'
 import { knell } from './knell.ts'
 import { bowel } from './bowel.ts'
 import { eye } from './eye.ts'
+import { bailer } from './bailer.ts'
 import { caller } from './caller.ts'
 import { sexton } from './sexton.ts'
 import { congregation } from './congregation.ts'
@@ -21,6 +22,7 @@ export const giants: Record<string, Body> = {
   eye,
   sexton,
   pilgrim,
+  bailer,
   lamplighter,
   lodger,
 }

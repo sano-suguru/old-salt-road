@@ -327,6 +327,22 @@ export function hurtFoe(g: Game, f: Foe, c: Cut): boolean {
     f.stagger = 90
     g.sound('crack', f, 24, { by: c.by, stuff: 'bone' })
   }
+  // 汲み手の背の桶は、後ろから打ち続けると割れる。
+  if (
+    rear &&
+    f.kind === 'bailer' &&
+    !f.form['crack'] &&
+    (f.form['tub'] = (f.form['tub'] ?? 0) + harm) > 55
+  ) {
+    Object.assign(f.form, { crack: 1, fill: 0, bail: 0 })
+    f.stagger = 80
+    delete f.act
+    g.sound('crack', f, 20, { by: c.by, stuff: 'wood' })
+    g.sound('splash', f, 0, { who: f.kind, far: 18 })
+    for (let i = 0; i < 4; i++)
+      mark(g, 'blood', { ...f, x: f.x + Math.cos(i * 1.6), y: f.y + Math.sin(i * 1.6) }, 0.5)
+    if (c.by === 'hero') g.say('桶が割れ、血が流れ出た')
+  }
   if (f.hp <= 0) {
     fell(g, f, c.from, c.by, c.quiet)
     return true

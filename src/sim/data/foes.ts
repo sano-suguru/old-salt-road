@@ -93,6 +93,7 @@ export type Brain =
   | 'pilgrim'
   | 'wisp'
   | 'lamplighter'
+  | 'bailer'
   | 'lodger'
   | 'boss'
 const grab = (harm: number, o: Partial<Blow> = {}): Blow => ({
@@ -1069,6 +1070,57 @@ export const foes = {
     brain: 'bearer',
     loot: 'bearer',
     heavy: true,
+  },
+  bailer: {
+    name: '汲み手',
+    size: 'large',
+    r: 0.55,
+    tall: 2.4,
+    hp: 210,
+    poise: 115,
+    slow: 0.5,
+    walk: 0.7,
+    fast: 1.7,
+    turn: 1.9,
+    sight: 11,
+    hear: 0.8,
+    armour: { slash: 0.85, pierce: 0.85 },
+    weak: { back: 1.4, head: 1.4 },
+    blows: [
+      {
+        name: 'stab',
+        beat: [30, 5, 36],
+        reach: 2.6,
+        arc: 0.5,
+        harm: 24,
+        how: 'pierce',
+        cool: 40,
+      },
+      {
+        name: 'swing',
+        beat: [32, 7, 38],
+        reach: 1.9,
+        arc: 2.6,
+        harm: 22,
+        how: 'blunt',
+        push: 4,
+        cool: 55,
+      },
+      // 当たりと傷は during の spray で決める。
+      {
+        name: 'spray',
+        beat: [42, 16, 40],
+        reach: 6.4,
+        arc: 0.24,
+        near: 1.8,
+        harm: 0,
+        how: 'blunt',
+        cool: 90,
+      },
+    ],
+    break: 30,
+    brain: 'bailer',
+    loot: 'blood',
   },
   bowel: {
     name: '腸の蛇',
