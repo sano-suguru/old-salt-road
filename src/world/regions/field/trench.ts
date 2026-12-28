@@ -242,6 +242,12 @@ function east(s: Site) {
   s.store('saddle', '馬車の荷', s.at(584.6, 660.6), { fixed: ['leather*3', 'boots'], reach: 2.6 })
   s.seat('charger1', 'charger', { ...s.at(556, 668), turn: 2.6 })
   s.seat('charger2', 'charger', { ...s.at(577, 676), turn: -2 })
+  s.seat(
+    'louse2',
+    'louse',
+    { ...s.at(566.2, 654.2), turn: 2.54 },
+    { rounds: [{ x: 563, y: 656.4 }] },
+  )
   s.seat('flies8', 'flies', s.at(563, 656.4))
   s.seat('crow3', 'crow', s.at(550, 660.4))
   s.seat('crow4', 'crow', s.at(546.8, 663.4))
