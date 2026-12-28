@@ -41,7 +41,7 @@ beforeEach(() => {
   g = village('knight')
   g.state.time = 10
   g.state.hero.bag = []
-}, 60000)
+})
 describe('水車', () => {
   it('材料と金槌があれば直せて、回り続ける。直さない間は杵も綱も動かない', () => {
     expect(verbs('act/village/mill/grind')[0]?.why).toMatch(/水車が止まって/)

@@ -669,6 +669,8 @@ export class Backdrop {
     this.sun.ready = false
     this.sky.ready = false
     this.bareAt = undefined
+    // 時計が前の世界より手前から始まっても、描き直しを待たせない。
+    this.mended = -Infinity
   }
   // 画面をすぐに作り替えたら true。溶かして見せる合図に使う。
   update(want: View, camera: Camera, slant: readonly [number, number], clock: number): boolean {

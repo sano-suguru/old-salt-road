@@ -45,6 +45,12 @@ function open() {
   for (const p of packNames) stage.quarry.pack(p)
 }
 
+function packed() {
+  if (packNames.some((p) => stage.quarry.packed(p) === 'failed'))
+    throw Error('部品を読み込めません。pnpm art を確認してください')
+  return packNames.every((p) => stage.quarry.packed(p) === 'ready')
+}
+
 // 護送の舟も、鼓動の光と音を同じ時計で決める。
 async function night(closing: boolean) {
   open()
@@ -57,20 +63,21 @@ async function night(closing: boolean) {
   stage.world(site, space)
   stage.quarry.world(site.seed, [])
   stage.prepare(at.x, at.y, at.layer)
+  const frame = (seconds: number) =>
+    passage.frame('title', site, space, at, seconds, dt, { bright: 1, flash: 1, plain: false })
   const show = (seconds: number) => {
-    const shot = passage.frame('title', site, space, at, seconds, dt, {
-      bright: 1,
-      flash: 1,
-      plain: false,
-    })
+    const shot = frame(seconds)
     stage.draw(shot)
     return shot.beat
   }
   const from = closing ? 200 : 100,
     deadline = performance.now() + 180000
-  while (!passage.ready || !stage.ready(at.x, at.y)) {
+  // 背景は時計が進まないと描き直されない。準備中は、始まりの手前から時計だけを進める。
+  let before = from - 3000
+  while (!packed() || !passage.ready || !stage.ready(at.x, at.y)) {
     if (performance.now() > deadline || stage.lost) throw Error('描画の準備に失敗しました')
-    show(from)
+    before += 0.2
+    stage.draw({ ...frame(from), seconds: before, hidden: true })
     // oxlint-disable-next-line no-await-in-loop -- 次の描画までにワーカーに処理を渡す。
     await wait()
   }
@@ -126,17 +133,9 @@ async function field(o: Extract<Cut, { x: number }>, skip: number) {
   let ready = 0
   while (ready < 3) {
     if (performance.now() > deadline || stage.lost) throw Error('描画の準備に失敗しました')
-    if (packNames.some((p) => stage.quarry.packed(p) === 'failed'))
-      throw Error('部品を読み込めません。pnpm art を確認してください')
     clock += 0.2
     stage.draw({ ...scene.frame(game, 1, 11, dt, look), seconds: clock, hidden: true })
-    ready =
-      stage.ready(h.x, h.y) &&
-      scene.carve(game) &&
-      !carver.busy &&
-      packNames.every((p) => stage.quarry.packed(p) === 'ready')
-        ? ready + 1
-        : 0
+    ready = stage.ready(h.x, h.y) && scene.carve(game) && !carver.busy && packed() ? ready + 1 : 0
     // oxlint-disable-next-line no-await-in-loop -- 次の描画までにワーカーに処理を渡す。
     await wait()
   }
