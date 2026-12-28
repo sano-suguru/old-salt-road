@@ -7,6 +7,7 @@ const quarter = Math.PI / 2
 // 花の丘。何も襲ってこない。怖い物は、岩の隙間の奥の音だけにする。
 export function hill(s: Site) {
   fist(s)
+  unbuilt(s)
   hut(s)
   blooms(s)
   herd(s)
@@ -64,6 +65,22 @@ function fist(s: Site) {
     ['ferns', gap.x - 2.4, gap.y + 1.6, 0.6],
     ['candles', gap.x + 0.7, gap.y - 0.4, 0, { lit: true }],
   ])
+}
+// 塔を建てに来た者が、組みかけでやめた足場。
+function unbuilt(s: Site) {
+  const { x, y } = { x: 1143.5, y: 812 }
+  s.put('hillScaffold', x, y, { turn: 0.12 })
+  things(s, [
+    ['ropeCoil', x + 3.6, y - 0.4, 0.6],
+    ['flowersWhite', x - 1.2, y + 0.2, 0],
+    ['flowersPale', x + 1.6, y - 0.6, 1],
+    ['flowersWhite', x - 3.2, y + 1.4, 2],
+    ['tallGrass', x + 0.6, y - 1.7, 0.4],
+  ])
+  s.post('scaffold', 'sign', '組みかけの足場', s.at(x + 1.5, y + 1.8), {
+    text: '柱に炭で「ここには建てない」とある。六人分の名前が続き、道具は下に揃えて置いてある。',
+    reach: 2.2,
+  })
 }
 // 庵。主はいないが、暮らしの道具は手入れされたままになっている。
 function hut(s: Site) {

@@ -7,6 +7,7 @@ import {
   stoneSteps,
 } from '../forms/flower.ts'
 import { rockShrine } from '../forms/flower-rock.ts'
+import { hillScaffold } from '../forms/hill-scaffold.ts'
 import type { Parts } from '../part.ts'
 
 export const flower: Parts = {
@@ -17,4 +18,5 @@ export const flower: Parts = {
   hermitHut,
   stoneSteps,
   petalStone,
+  hillScaffold,
 }
