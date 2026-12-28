@@ -106,6 +106,7 @@ const hordes: Record<string, readonly string[]> = {
   mine: ['walker', 'bloated', 'walker'],
   city: ['walker', 'runner', 'paired', 'walker'],
   forest: ['hound', 'walker', 'paired'],
+  flower: ['walker', 'headless', 'walker', 'paired'],
   fortress: ['armored', 'ghoul', 'walker'],
   road: ['walker', 'walker', 'hound'],
 }
@@ -117,6 +118,7 @@ const few: Record<string, readonly string[]> = {
   mine: ['troll', 'bloated'],
   city: ['bearer', 'runner', 'harpy'],
   forest: ['wolf', 'hound'],
+  flower: ['wolf', 'headless'],
   fortress: ['ghoul', 'wyvern', 'armored'],
   road: ['troll', 'wolf', 'charger'],
 }

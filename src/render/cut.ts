@@ -8,7 +8,8 @@ export type Opened = { key: string; cut: Cut; back: [Plane, Plane] }
 export function cutaway(r: Chamber, angle: number, z = r.z): Opened {
   // 古い家は上の階ほど傾くので、上では壁の厚みより深く切り、手前の壁を残さない。
   // 1階では壁の面で切る。深く切ると、手前の壁に沿う階段が細い板になり、上り口が分からない。
-  const inset = r.z > r.house.item.z + 1 ? 0.35 : 0.08
+  // 列柱のある大聖堂では、柱が細い板になって残らないように、柱の太さまで切る。
+  const inset = r.house.joined ? 0.5 : r.z > r.house.item.z + 1 ? 0.35 : 0.08
   // 塔の階段のように狭くて高い部屋では、頭の上の踊り場に隠れないよう、いる高さに合わせて上を切る。
   const step = 0.9,
     rise =

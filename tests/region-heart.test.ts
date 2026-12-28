@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { offers, perform } from '../src/sim/offers.ts'
+import { cell, seen as drawn } from '../src/sim/map.ts'
 import { rate, type Foe } from '../src/sim/state.ts'
 import { ring } from '../src/sim/bosses/sexton.ts'
 import { hurtFoe } from '../src/sim/strike.ts'
@@ -345,4 +346,85 @@ describe('墓守', () => {
     run(g, 10)
     expect(f.mind).toBe('chase')
   })
+})
+
+const fled = () => {
+  const g = village()
+  for (const f of ['heartOpen', 'been/heart']) g.set(f)
+  for (const o of g.site.seats) g.state.spent[o.id] = 1
+  g.state.foes = []
+  const rift = g.site.passages.find((p) => p.id.endsWith('/graves'))!,
+    stand = (x: number, y: number) =>
+      Object.assign(g.state.hero, { layer: 0, x, y, z: g.space.ground(0, x, y) })
+  return { g, rift, stand }
+}
+const nest = (x: number, y: number) => {
+  const { g, at } = land()
+  g.set('heartOpen')
+  for (const o of g.site.seats) g.state.spent[o.id] = 1
+  g.state.foes = []
+  at(1031, 304.6)
+  const f = put(g, 'bowel', -3, -0.6, hunting(g))
+  at(x, y)
+  return { g, f }
+}
+const noisy = (g: ReturnType<typeof nest>['g']) => () => {
+  g.sound('step', { ...g.state.hero }, 9, { by: 'hero' })
+  return {}
+}
+describe('追われながら下りる', () => {
+  it('墓地の裂け目は、縁のどこに立っても下りられる', () => {
+    const { g, stand } = fled()
+    for (let i = 0; i < 12; i++) {
+      const a = (i * Math.PI) / 6
+      stand(981.4 + Math.cos(a) * 2.1, 312.4 + Math.sin(a) * 2.1)
+      g.state.hero.facing = a + Math.PI
+      expect(offers(g)[0]?.act, `${i}`).toBe('pass')
+    }
+  })
+  it('追ってくる者は、足音で知らせてから2秒以上たって下りてくる', () => {
+    const { g, rift, stand } = fled()
+    stand(981.4, 314.6)
+    const f = put(g, 'ghoul', 3, 0, hunting(g))
+    perform(g, 'pass', rift.id, 'a')
+    const log = run(g, 12 * rate, {}, () => f.layer === g.state.hero.layer)
+    expect(g.state.hero.layer).toBe(rift.b.layer)
+    expect(f.layer).toBe(rift.b.layer)
+    const told = log.news.findIndex((n) => n.kind === 'say' && n.text.includes('足音が追ってくる'))
+    const heard = log.cues.find((c) => c.name === 'step' && c.who === 'ghoul')
+    expect(told).toBeGreaterThanOrEqual(0)
+    expect(g.tick - heard!.t).toBeGreaterThanOrEqual(2 * rate)
+  })
+})
+describe('腸の蛇から逃げる', () => {
+  it('石を敷いた部屋の下へは来られず、骨の床では突き上げる', () => {
+    for (const [x, y, safe] of [
+      [1035, 313.5, true],
+      [1033, 305, false],
+    ] as const) {
+      const { g, f } = nest(x, y)
+      run(g, 14 * rate, noisy(g), () => g.state.hero.hp < 100)
+      expect(g.state.hero.hp < 100, `${x}`).toBe(!safe)
+      if (safe) expect(Math.hypot(f.x - x, f.y - y)).toBeGreaterThan(1.6)
+    }
+  })
+  it('半分まで傷つくと、鳴いて巣へ潜り、しばらく出てこない', () => {
+    const { g, f } = nest(1033, 305)
+    f.form['deep'] = 0
+    hurtFoe(g, f, { harm: 170, how: 'slash', weight: 0, from: 0, by: 'hero' })
+    const log = run(g, 10 * rate, noisy(g))
+    expect(log.cues.some((c) => c.name === 'shriek')).toBe(true)
+    expect(f.form['hidden']).toBe(1)
+    expect(g.state.hero.hp).toBe(100)
+  })
+})
+it('地下の地図には、歩いた所だけが、その層の分として残る', () => {
+  const { g, layer } = land()
+  g.state.map = []
+  run(g, 12)
+  const { x, y } = g.state.hero,
+    [i, j] = [Math.floor(x / cell), Math.floor(y / cell)]
+  expect(drawn(g.state.map, i, j, layer)).toBe(1)
+  expect(drawn(g.state.map, i, j)).toBe(0)
+  expect(drawn(g.state.map, i + 3, j, layer)).toBe(0)
 })

@@ -140,8 +140,17 @@ void main(){
    gloss=max(gloss,.75);
   }
  }
- c*=1.-.38*condition.y;
- gloss=max(gloss,.5*condition.y);
+ if(condition.y<0.){
+  // 焼けた体は炭になり、割れ目と縁に灰が残る。元の色は、形が読める分だけ残す。
+  float ash=smear(vec3(cell)*.2+condition.w*17.),crack=abs(smear(vec3(cell)*vec3(.34,.34,.22)+condition.w*7.)-.5);
+  vec3 coal=mix(vec3(.035,.03,.032),vec3(.3,.28,.27),smoothstep(.62,.8,ash));
+  coal=mix(vec3(.11,.045,.025),coal,smoothstep(.0,.07,crack));
+  c=mix(c,coal+c*.12,min(1.,-condition.y));
+  gloss=0.;
+ }else{
+  c*=1.-.38*condition.y;
+  gloss=max(gloss,.5*condition.y);
+ }
  c=mix(c,vec3(.8,.72,.6),condition.z*.4);
  // 主人公の体には印を付け、群れの中でも輪郭を引けるようにする。
  surface=vec4(c,min(1.,layers(world,n,.35)+mine*128./255.));

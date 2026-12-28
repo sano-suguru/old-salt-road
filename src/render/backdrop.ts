@@ -292,6 +292,23 @@ function screens(it: Item, m: Model, cut: Cut, angle: number) {
       )
   return over > 2
 }
+// 建物をまたぐ神の骨。部屋の壁と同じ面で切ると、壁の外に三角の切れ端が残る。
+const ribs: ReadonlySet<string> = new Set(['rib0', 'ribVein', 'ribTop'])
+function spans(it: Item, { bounds: b }: Model, cut: Cut, angle: number) {
+  const c = Math.cos(it.turn) * it.size,
+    s = Math.sin(it.turn) * it.size
+  for (let i = 0; i < b.length; i += 6) {
+    const u = (b[i]! + b[i + 3]!) / 2,
+      v = (b[i + 1]! + b[i + 4]!) / 2,
+      p = {
+        x: it.x + u * c - v * s,
+        y: it.y + u * s + v * c,
+        z: it.z + ((b[i + 2]! + b[i + 5]!) / 2) * it.size,
+      }
+    if (severed(cut, p, angle)) return true
+  }
+  return false
+}
 function viewBounds(it: Item, lo: readonly number[], hi: readonly number[], v: View): Rect {
   const t = it.turn + v.angle,
     c = Math.cos(it.turn) * it.size,
@@ -503,6 +520,7 @@ export class Paint {
       const m = this.atlas.models.get(it.part)
       if (!m || !meets(viewBounds(it, m.lo, m.hi, v), area)) continue
       if (cut?.mode === 1 && it.part in nature && screens(it, m, cut, v.angle)) continue
+      if (cut?.mode === 1 && ribs.has(it.part) && spans(it, m, cut, v.angle)) continue
       list.push([it.x * sa + it.y * ca + it.z * 0.7, it, m])
     }
     list.sort((a, b) => b[0] - a[0])
@@ -842,7 +860,7 @@ export class Backdrop {
     this.paint.screen()
   }
 }
-export const bareSide = 224
+export const bareSide = 320
 function tiles(): Rect[] {
   const out: Rect[] = [],
     n = 4,

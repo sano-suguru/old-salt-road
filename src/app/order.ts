@@ -71,7 +71,7 @@ export class Lead {
   }
   // 先頭に出たばかりか。続けて拾っている間に繰り上がった、戻れない行動を始めないために使う。
   fresh(seconds: number) {
-    return seconds - this.since < 1
+    return seconds - this.since < 0.6
   }
   meant(list: readonly Offer[], seconds: number) {
     const { last } = this

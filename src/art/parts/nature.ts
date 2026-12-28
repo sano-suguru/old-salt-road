@@ -200,6 +200,9 @@ export const nature: Parts = {
   flowersPale: herb(
     flowers(8, 80, (q) => (q < 0.5 ? shade(tone.linen, 0.85) : shade(tone.cloth, 0.7 + 0.28 * q))),
   ),
+  flowersDead: herb(
+    flowers(5, 46, (q) => (q < 0.7 ? shade(tone.russet, 0.3 + 0.3 * q) : shade(tone.hay, 0.4))),
+  ),
   wheat: herb(wheat(2, false)),
   wheatDead: herb(wheat(5, true)),
   cabbagePatch: herb(cabbage(4)),

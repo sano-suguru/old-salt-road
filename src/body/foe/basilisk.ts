@@ -77,9 +77,9 @@ const acts: Record<string, readonly Row[]> = {
   // 首を低く縮め、横へ傾けた口を開いて突く。
   bite: [
     [0, ...rest],
-    [0.6, 0.75, -1.2, 0.3, 0.3, 0.25, 0.85, 1, -0.05, -0.3, 0, 0, 0],
-    [0.88, 0.8, -1.35, 0.3, 0.36, 0.5, 0.85, 1, -0.08, -0.38, 0, 0, 0],
-    [1.0, 0.1, 0, 0, 0.05, 1.05, 0.85, 1, -0.02, 0.5, 0, 0, 0],
+    [0.6, 0.75, -1.2, 0.3, 0.3, 0.35, 1.0, 2, -0.05, -0.3, 0, 0, 0],
+    [0.88, 0.8, -1.35, 0.3, 0.36, 0.7, 1.1, 3, -0.08, -0.38, 0, 0, 0],
+    [1.0, 0.1, 0, 0, 0.05, 1.05, 0.85, 2, -0.02, 0.5, 0, 0, 0],
     [1.35, 0.05, 0, 0.1, -0.05, 0.0, 0.85, 1, -0.06, 0.6, 0, 0, 0],
     [2, 0.1, -0.1, 0.2, -0.2, 0.0, 0.85, 1, -0.06, 0.4, 0, 0, 0],
     [3, ...rest],
@@ -105,6 +105,8 @@ const acts: Record<string, readonly Row[]> = {
     [3, ...rest],
   ],
 }
+// 腹を床へ下ろし、頭も寝かせて眠る。喉だけが息に合わせて明るむ。
+const asleep: Pose = [-0.15, -0.1, 0.12, 0.5, 0.04, 0.9, 0.6, -0.34, -0.04, 0.2, 0, 0.06]
 const reeling: Pose = [0.0, -0.1, 0.5, 0.3, 0.4, 0.7, 0, -0.26, -0.05, 0.1, 0, 0.25]
 const fallen: readonly Row[] = [
   [0.35, 1.2, -0.3, -0.4, 0.3, 0.9, 1.0, 1, 0.1, -0.1, 0.2, 0.2, 0.1],
@@ -123,6 +125,8 @@ function pick(s: Subject, m: Puppet, k: Mood): number[] {
     k.mode = mode
   }
   let to: number[] = [...rest]
+  const naps = live && !keys && !!s.form?.['doze']
+  if (naps) to = [...asleep]
   if (mode === 'reel') to = [...reeling]
   else if (keys && live) to = rung(phased(s.act!), keys)
   else if (!live) to = rung(clamp(s.dead!, fallen[0]![0], lie), fallen)
@@ -130,13 +134,14 @@ function pick(s: Subject, m: Puppet, k: Mood): number[] {
   if (live) {
     // 歩く間は頭を低く左右へ振り、舌の代わりに喉の震えで辺りを探る。
     const go = m.go * (keys ? 0 : 1),
-      hush = keys ? 0 : 1
+      hush = keys ? 0 : naps ? 0.25 : 1
     const breath = Math.sin(t * 1.5 + m.seed)
     to[0]! += hush * (0.04 * breath - 0.2 * go)
     to[2]! += hush * 0.1 * go
     to[3]! += hush * (0.3 * go * Math.sin(m.phase) + 0.22 * (1 - go) * Math.sin(t * 0.6 + m.seed))
     to[5]! += hush * 0.07 * breath
     to[4]! += hush * 0.06 * (1 + Math.sin(t * 2.3))
+    if (naps) to[6]! += 0.5 * breath
     if (s.act?.name === 'cry' && to[4]! > 0.6) {
       to[3]! += 0.06 * Math.sin(t * 31)
       to[5]! += 0.08 * Math.sin(t * 27)

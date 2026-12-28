@@ -13,9 +13,9 @@ export function waves(g: Game) {
     { hero, night } = state
   while (night.waves.length && night.waves[0]!.at <= state.time) {
     const w = night.waves.shift()!
-    // 花の丘と、別の大きな出来事の中には流れ込まない。
-    if (hero.layer || state.region === 'flower' || g.flag('calm') > state.time || state.after)
-      continue
+    // 花の咲いている丘と、別の大きな出来事の中には流れ込まない。
+    const blooming = state.region === 'flower' && !g.flag('flowerSpoilt')
+    if (hero.layer || blooming || g.flag('calm') > state.time || state.after) continue
     const kinds = waveKinds(state.region, w.kind),
       r = g.random('wave')
     let from = w.from

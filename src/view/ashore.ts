@@ -11,7 +11,8 @@ import { ahead, escorting, punting, seats } from './passage.ts'
 
 // 島へ降ろした護送の舟。渡し守は武器を投げ、島に足を下ろさないまま沖へ戻る。
 const berth = { x: -5.35, y: 0 }
-const throwing = (t: number): Partial<Pose> => {
+const throwing = (now: number): Partial<Pose> => {
+  const t = now + 1.5 - cast.throw / rate
   // 腰を入れて振りかぶり、下から放る。
   const back = smooth(0.4, 1.2, t) * (1 - smooth(1.35, 1.6, t)),
     out = smooth(1.35, 1.6, t) * (1 - smooth(1.9, 2.7, t))

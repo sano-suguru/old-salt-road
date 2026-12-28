@@ -1,7 +1,7 @@
 import { arrivals, people, residents, type Resident } from './data/people.ts'
 import type { Topic } from './data/topic.ts'
 import { oneOf } from '../core/keys.ts'
-import { dist } from '../core/math.ts'
+import { dist, least } from '../core/math.ts'
 import { textOf, type Pos, type Post } from '../world/site.ts'
 import { count, give, has, stackOf, take, takeAt } from './bag.ts'
 import { most } from './body.ts'
@@ -25,6 +25,7 @@ import {
   nightOf,
   stageOf,
   type ClassId,
+  type Hero,
   type Foe,
   type FolkId,
   type Stack,
@@ -663,6 +664,20 @@ function disperse(g: Game, at: Pos) {
     Object.assign(f, { x: f.home.x, y: f.home.y, z: f.home.z, vx: 0, vy: 0 })
   }
 }
+// 主人公を食べたバジリスクは、腹が満ちて巣で眠る。同じ部屋へ来た次の主人公は、音を立てなければ通れる。
+function sated(g: Game, old: Hero) {
+  const f = least(
+    g.state.foes.filter(
+      (o) =>
+        o.kind === 'basilisk' && o.dead === undefined && o.layer === old.layer && dist(o, old) < 9,
+    ),
+    (o) => dist(o, old),
+  )
+  if (old.dead === undefined || !f) return
+  for (const k of ['seen', 'target', 'goal', 'path', 'act'] as const) delete f[k]
+  Object.assign(f, { x: f.home.x, y: f.home.y, z: f.home.z, mind: 'rest', aware: 0, stagger: 0 })
+  f.form['doze'] = 1
+}
 const landing = { dawn: 6 } as const
 // 次の主人公。前の主人公の体と持ち物は、倒れた所に残る。
 export function succeed(g: Game, cls: ClassId, at: Pos & { turn: number }) {
@@ -731,6 +746,7 @@ export function succeed(g: Game, cls: ClassId, at: Pos & { turn: number }) {
   state.region = regionAt(g)
   state.shots = []
   state.followers = []
+  sated(g, old)
   disperse(g, at)
   depart(g, at)
   g.active = []

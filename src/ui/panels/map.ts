@@ -2,8 +2,9 @@ import { entriesOf } from '../../core/keys.ts'
 import { coast, places, roads, size, tracks, veins, type Place } from '../../world/chart.ts'
 import { cell, seen } from '../../sim/map.ts'
 import type { Game } from '../../sim/game.ts'
-import { aims, aimsOf, voicesOf } from '../../sim/data/aims.ts'
+import { aims, aimsOf, cluesOf } from '../../sim/data/aims.ts'
 import { stakeOrder } from '../../sim/story.ts'
+import { core } from '../../world/regions/heart/mains.ts'
 import { button, el } from '../dom.ts'
 import { aimWord, hourWords } from '../words.ts'
 
@@ -13,6 +14,8 @@ const W = size.w * whole,
   H = size.h * whole
 // 今いる辺りだけを大きく描く時の縮尺。町の通りと建物を見分けられる大きさにする。
 const zoomed = 2.6
+// 地下では、通路の曲がりが分かる大きさにする。
+const below = 5
 // 大きく描く時に線で示す、城壁と柵。長さと厚さ（m）。
 const ramparts: Partial<Record<string, { long: number; thick: number }>> = {
   cityWall: { long: 8, thick: 1.6 },
@@ -43,13 +46,13 @@ export function mapPanel(g: Game, shut: () => void) {
   const c = el('canvas', 'map')
   c.width = W
   c.height = H
-  let near = false
+  let near = g.state.hero.layer > 0
   const turn = () => {
     near = !near
     draw(g, c, near)
     scale.textContent = near ? '全体を見る' : 'この辺りを大きく見る'
   }
-  const scale = button('この辺りを大きく見る', turn, 'plain')
+  const scale = button(near ? '全体を見る' : 'この辺りを大きく見る', turn, 'plain')
   c.onclick = turn
   c.onwheel = (e) => {
     if (e.deltaY < 0 !== near) turn()
@@ -57,9 +60,8 @@ export function mapPanel(g: Game, shut: () => void) {
   draw(g, c, near)
   const { state } = g
   const aim = aimWord(state),
-    voices = voicesOf(g),
     known = !!state.flags['stakesKnown'] && state.stakes.length < 4,
-    rows = [...(known ? aimsOf(g) : []), ...(voices ? [voices] : [])]
+    rows = [...(known ? aimsOf(g) : []), ...cluesOf(g)]
   return el(
     'div',
     'panel wide chart',
@@ -86,9 +88,9 @@ const grain = (i: number, j: number) => {
 function draw(g: Game, c: HTMLCanvasElement, near: boolean) {
   const p = c.getContext('2d')!,
     { state, site } = g
-  const S = near ? zoomed : whole,
-    // 地下の座標は、地上の真下に合わせてある。
-    at = state.hero
+  // 地下の座標は、地上の真下に合わせてある。
+  const at = state.hero,
+    S = !near ? whole : at.layer ? below : zoomed
   // 紙の左上に来る所。
   const X = near ? Math.max(0, Math.min(size.w - W / S, at.x - W / S / 2)) : 0,
     Y = near ? Math.max(0, Math.min(size.h - H / S, at.y - H / S / 2)) : 0
@@ -145,6 +147,10 @@ function draw(g: Game, c: HTMLCanvasElement, near: boolean) {
   p.filter = 'blur(1.1px)'
   p.drawImage(land, 0, 0)
   p.restore()
+  if (near && at.layer) {
+    cellar(g, p, X, Y, S)
+    return
+  }
   p.save()
   p.translate(-X * S, -Y * S)
   const known = (x: number, y: number) =>
@@ -339,10 +345,14 @@ function draw(g: Game, c: HTMLCanvasElement, near: boolean) {
       label('墓地の裂け目', x, y - 11, true)
     }
   }
-  // 今いる所と向き。
+  arrow(p, me.x, me.y, at.facing)
+  p.restore()
+}
+// 今いる所と向き。
+function arrow(p: CanvasRenderingContext2D, x: number, y: number, facing: number) {
   p.save()
-  p.translate(me.x, me.y)
-  p.rotate(at.facing)
+  p.translate(x, y)
+  p.rotate(facing)
   p.fillStyle = '#1c1412'
   p.strokeStyle = '#efe2bd'
   p.lineWidth = 1.5
@@ -355,5 +365,54 @@ function draw(g: Game, c: HTMLCanvasElement, near: boolean) {
   p.stroke()
   p.fill()
   p.restore()
-  p.restore()
+}
+// 地下の、歩いた所の形。地上の絵を薄く残し、どの建物の下にいるかも分かるようにする。
+function cellar(g: Game, p: CanvasRenderingContext2D, X: number, Y: number, S: number) {
+  const { state, site } = g,
+    { hero } = state,
+    cave = site.cave(hero.layer)!
+  p.fillStyle = 'rgba(58,42,30,.72)'
+  p.fillRect(0, 0, W, H)
+  const step = 3,
+    known = (x: number, y: number) =>
+      seen(state.map, Math.floor(x / cell), Math.floor(y / cell), hero.layer)
+  for (let j = 0; j < H; j += step)
+    for (let i = 0; i < W; i += step) {
+      const x = X + i / S,
+        y = Y + j / S
+      if (!known(x, y)) continue
+      const d = cave.open(x, y)
+      if (d > 0.5) continue
+      p.fillStyle = d > -0.1 ? '#2a1a12' : grain(i, j) > 0.5 ? '#bfa678' : '#b89e70'
+      p.fillRect(i, j, step, step)
+    }
+  p.textAlign = 'center'
+  p.textBaseline = 'middle'
+  p.font = '13px "Text"'
+  const write = (text: string, x: number, y: number, ink: string) => {
+    p.lineWidth = 3
+    p.strokeStyle = 'rgba(214,194,150,.9)'
+    p.strokeText(text, x, y)
+    p.fillStyle = ink
+    p.fillText(text, x, y)
+  }
+  // 出口。どこへ通じるかは、近づいた時に分かる。
+  for (const o of site.passages)
+    for (const e of [o.a, o.b]) {
+      if (e.layer !== hero.layer || !known(e.x, e.y) || (o.when && !g.space.on(o.when))) continue
+      write(o.name, (e.x - X) * S, (e.y - Y) * S - 14, '#4a2c16')
+    }
+  // 鼓動の来る方。床と壁の脈で分かる事を、地図にも残す。
+  if (cave.plan.region === 'heart' && !state.ending) {
+    const x = Math.max(24, Math.min(W - 24, (core.x - X) * S)),
+      y = Math.max(24, Math.min(H - 24, (core.y - Y) * S))
+    p.strokeStyle = '#a01818'
+    p.lineWidth = 2
+    for (const r of [7, 12, 17]) {
+      p.beginPath()
+      p.arc(x, y, r, 0, 6.3)
+      p.stroke()
+    }
+  }
+  arrow(p, (hero.x - X) * S, (hero.y - Y) * S, hero.facing)
 }

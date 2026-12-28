@@ -415,6 +415,8 @@ uniform float blend;
 uniform vec3 here;
 uniform vec3 gone;
 uniform float swarm;
+// 主人公のいる所と、その周りの半径（画素）。
+uniform vec3 self;
 uniform ivec2 origin;
 out vec4 outputColor;
 ${bayer}
@@ -467,7 +469,9 @@ void main(){
  ivec2 q=spot&3;
  // 暗い所の段を細かくし、闇に市松の粒を浮かせない。
  c=floor(sqrt(max(c,0.))*60.+bayer[q.x+4*q.y]/16.)/60.;c*=c;
- if(blend>0.)c=mix(c,texelFetch(previous,past,0).rgb,lost.x?1.:lost.y?0.:blend);
+ // 歩いている主人公は前の絵とずれるので、周りだけは今の絵にして二重に見せない。
+ float keep=blend*smoothstep(.6,1.,distance(gl_FragCoord.xy,self.xy)/self.z);
+ if(blend>0.)c=mix(c,texelFetch(previous,past,0).rgb,lost.x?1.:lost.y?0.:keep);
  outputColor=vec4(c,1.);
 }
 `

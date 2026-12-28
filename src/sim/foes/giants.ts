@@ -157,6 +157,12 @@ during['cry'] = (g, f) => {
   }
 }
 // 床や水面の下を進み、足音の真下から出る。
+// 石を敷いた床の下は掘れない。初めから石の床の下に住む者は、どこでも抜けられる。
+const paved = (g: Game, f: Foe, p: { x: number; y: number }) => {
+  const laid = (q: { x: number; y: number }) =>
+    ['tile', 'cobble'].includes(g.space.soil(f.layer, q.x, q.y))
+  return laid(p) && !laid(f.home)
+}
 export function bowel(g: Game, f: Foe, d: FoeDef, v: View) {
   const deep = (f.form['deep'] ??= 1)
   const under = deep > 0.6
@@ -165,6 +171,24 @@ export function bowel(g: Game, f: Foe, d: FoeDef, v: View) {
     g.sound(under ? 'quake' : 'crawl', f, 0, { who: f.kind, far: 26, id: `bowel/${f.id}` })
   const dig = (to: number) => {
     f.form['deep'] = clamp(deep + (to - deep > 0 ? 0.03 : -0.05))
+  }
+  // 半分まで傷つくと、一度だけ巣へ潜り、しばらく出てこない。
+  if (f.hp < d.hp / 2 && !f.form['sore']) {
+    f.form['sore'] = g.tick + 25 * rate
+    f.form['wait'] = 0
+    delete f.act
+    g.sound('shriek', f, 24, { who: f.kind, by: f.id })
+    if (dist(f, g.state.hero) < 12 && f.layer === g.state.hero.layer)
+      g.say('腸の蛇が、血を噴いて下へ逃げた')
+  }
+  if ((f.form['sore'] ?? 0) > g.tick) {
+    if (!under) dig(1)
+    if (dist(f, f.home) > 1.5) go(g, f, d, f.home, { speed: d.fast, run: true, direct: true })
+    else halt(f)
+    f.aware = 0
+    delete f.seen
+    if (f.mind !== 'idle') mood(g, f, 'idle')
+    return
   }
   if (f.aware >= 1 || f.mind === 'chase') {
     if (f.mind !== 'chase') mood(g, f, 'chase')
@@ -175,7 +199,9 @@ export function bowel(g: Game, f: Foe, d: FoeDef, v: View) {
       return
     }
     // 閉じた弁や壁の向こうの相手には、体を伸ばしても届かない。
+    const safe = paved(g, f, t)
     const open =
+      !safe &&
       g.space.ray(f.layer, { ...f, z: f.z + 0.8 }, { x: t.x, y: t.y, z: t.z + 0.9 }, 'fly') > 0.97
     if (!under) {
       if (f.act) return
@@ -206,6 +232,19 @@ export function bowel(g: Game, f: Foe, d: FoeDef, v: View) {
       return
     }
     f.form['wait'] = 0
+    // 石敷きの縁で待ち、音がしなくなれば離れる。
+    const ahead = Math.atan2(t.y - f.y, t.x - f.x)
+    if (safe && paved(g, f, { x: f.x + Math.cos(ahead), y: f.y + Math.sin(ahead) })) {
+      halt(f)
+      f.form['balk'] = (f.form['balk'] ?? 0) + 1
+      if (f.form['balk'] > 6 * rate) {
+        f.form['balk'] = 0
+        f.aware = 0
+        delete f.seen
+        mood(g, f, 'idle')
+      }
+      return
+    }
     go(g, f, d, t, { speed: d.fast, run: true, stop: 0.6, direct: true })
     return
   }

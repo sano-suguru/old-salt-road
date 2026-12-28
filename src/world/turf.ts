@@ -111,6 +111,39 @@ function blade(
   )
   return true
 }
+// 地面に近い小さな花。花びら四枚と芯を同じ高さに寝かせ、柱のように立たせない。
+function bloom(x: number, y: number, base: number) {
+  const size = 0.24,
+    u = Math.floor(x / size),
+    v = Math.floor(y / size)
+  for (let q = -1; q < 2; q++)
+    for (let p = -1; p < 2; p++) {
+      const a = u + p,
+        b = v + q,
+        cx = (a + 0.15 + 0.7 * chance(a, b, 311)) * size,
+        cy = (b + 0.15 + 0.7 * chance(a, b, 312)) * size
+      const thick = cloud(cx * 0.55, cy * 0.55, 55) * 0.75 + cloud(cx * 1.9, cy * 1.9, 56) * 0.4
+      if (chance(a, b, 313) > (thick - 0.46) * 2.6) continue
+      const turn = chance(a, b, 314) * 1.57,
+        dx = x - cx,
+        dy = y - cy,
+        e = Math.abs(dx * Math.cos(turn) + dy * Math.sin(turn)),
+        f = Math.abs(dy * Math.cos(turn) - dx * Math.sin(turn)),
+        far = Math.hypot(e, f),
+        big = 0.055 + 0.035 * chance(a, b, 315)
+      if (far > big || Math.min(e, f) > 0.03) continue
+      const z = base + 0.05 + 0.05 * chance(a, b, 316)
+      if (far < 0.022) set(tone.hay, 0.5, z, true)
+      else
+        set(
+          chance(a, b, 317) < 0.16 ? tone.cloth : tone.linen,
+          0.56 + 0.26 * chance(a, b, 318) - 1.6 * far,
+          z,
+          true,
+        )
+      return
+    }
+}
 const leaf = (x: number, y: number, thick: number) => {
   const u = Math.floor(x / 0.15),
     v = Math.floor(y / 0.15)
@@ -329,16 +362,8 @@ function dress(
     }
     case soil.flower:
       set(tone.moss, 0.26 + fine * 0.3, swell + (fine - 0.5) * 0.05)
-      if (blade(i, j, x, y, 0.52, 0.3, 2)) {
-        const head = cloud(x * 1.2, y * 1.2, 55)
-        if (head > 0.5 && chance(i, j, 9004) < (head - 0.46) * 3)
-          set(
-            chance(i >> 4, j >> 4, 3) < 0.14 ? tone.cloth : tone.linen,
-            0.75 + 0.25 * chance(i, j, 5),
-            out.z + 0.04,
-            true,
-          )
-      }
+      blade(i, j, x, y, 0.45, 0.16, 2)
+      bloom(x, y, swell)
       return
     case soil.reeds:
       set(tone.mire, 0.28 + fine * 0.26, swell - 0.07 + (fine - 0.5) * 0.1)
