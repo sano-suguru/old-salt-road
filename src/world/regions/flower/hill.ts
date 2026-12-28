@@ -64,7 +64,12 @@ function fist(s: Site) {
     ['ribbonPole', gap.x + 1.6, gap.y + 2.4, 0.3],
     ['ferns', gap.x - 2.4, gap.y + 1.6, 0.6],
     ['candles', gap.x + 0.7, gap.y - 0.4, 0, { lit: true }],
+    ['campfireCold', gap.x - 1.4, gap.y + 4.2, 0.4],
   ])
+  s.post('drag', 'sign', '消えた焚き火', s.at(gap.x - 1.2, gap.y + 5.4), {
+    text: '灰のそばから、重い物を引きずった跡が、北の森の方へ続いている。大槌の頭と同じ幅だ。',
+    reach: 2.2,
+  })
 }
 // 塔を建てに来た者が、組みかけでやめた足場。
 function unbuilt(s: Site) {
@@ -159,14 +164,19 @@ function blooms(s: Site) {
     [1160, 848, 7, 16],
     [1118, 823, 5, 11],
   ] as const
-  for (const [i, [x, y, r, n]] of beds.entries())
+  // 眠るたびに一つおきの花壇から枯れ、最後は丘じゅうが枯れる。
+  for (const [i, [x, y, r, n]] of beds.entries()) {
+    const gone = i % 2 ? 'flowerWorn' : 'flowerSpoilt',
+      o = { n, gap: 0.1, road: 0.5, clump: 0.3, size: [0.8, 1.25] } as const
     grove(s, `bed${i}`, x, y, r, ['flowersWhite', 'flowersWhite', 'flowersPale', 'tallGrass'], {
-      n,
-      gap: 0.1,
-      road: 0.5,
-      clump: 0.3,
-      size: [0.8, 1.25],
+      ...o,
+      lay: { when: `!${gone}` },
     })
+    grove(s, `bed${i}`, x, y, r, ['flowersDead', 'flowersDead', 'flowersDead', 'bareCrop'], {
+      ...o,
+      lay: { when: gone },
+    })
+  }
   things(s, [
     ['willow', 1142.4, 846.6, 0.4],
     ['reeds', 1154.8, 840.6, 0],

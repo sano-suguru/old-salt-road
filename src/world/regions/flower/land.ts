@@ -5,7 +5,7 @@ export const shrine = { x: 1130, y: 807.4, turn: -0.32 }
 export const gap = { x: 1101.6, y: 803 }
 // 誰も襲わない範囲。地名が出る所と、岩の裏の裂け目までを覆う。
 export const hush = [
-  { x: 1149, y: 826, r: 46 },
+  { x: 1149, y: 826, r: 40 },
   { x: 1112, y: 808, r: 28 },
 ]
 export const hushed = (p: { layer?: number; x: number; y: number }) =>

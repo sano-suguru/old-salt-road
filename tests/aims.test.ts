@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { aimsOf, voicesOf } from '../src/sim/data/aims.ts'
+import { aimsOf, cluesOf } from '../src/sim/data/aims.ts'
 import { places } from '../src/world/chart.ts'
 import { arena, village } from './sim-arena.ts'
 
@@ -22,14 +22,30 @@ it('地図の手掛かりは、行った所と済ませた仕掛けで変わり�
 })
 it('森の結び目は、話を知ってから地図に出て、ほどいた物から消える', () => {
   const g = arena()
-  expect(voicesOf(g)).toBeUndefined()
+  expect(cluesOf(g)).toEqual([])
   g.state.notes.push('gatelog')
-  expect(voicesOf(g)!.text).toMatch(/3つ.*猟師.*木こり.*炭焼き/)
+  expect(cluesOf(g)[0]!.text).toMatch(/3つ.*猟師.*木こり.*炭焼き/)
   g.set('knotFeller')
-  expect(voicesOf(g)!.text).toMatch(/2つ.*猟師.*炭焼き/)
-  expect(voicesOf(g)!.text).not.toContain('木こり')
+  expect(cluesOf(g)[0]!.text).toMatch(/2つ.*猟師.*炭焼き/)
+  expect(cluesOf(g)[0]!.text).not.toContain('木こり')
   g.set('forestCalm')
-  expect(voicesOf(g)).toBeUndefined()
+  expect(cluesOf(g)).toEqual([])
+})
+it('花の丘は、手紙で知ってから地図に出て、奥を見た後は大槌の行方に変わる', () => {
+  const g = arena(),
+    text = () => cluesOf(g).map((c) => c.text)
+  expect(text()).toEqual([])
+  g.state.notes.push('elsa2')
+  expect(text()[0]).toContain('沼の南東')
+  expect(Math.abs(way('marsh', 'flower') - 45)).toBeLessThan(22.5)
+  g.set('been/flower')
+  expect(text()[0]).toContain('岩の隙間')
+  g.set('cleft')
+  expect(text()[0]).toMatch(/大槌.*森/)
+  g.set('hammerTaken')
+  expect(text()).toEqual([])
+  g.set('flowerSpoilt')
+  expect(text()[0]).toContain('枯れた')
 })
 // 地図は、右が東、下が南。
 const way = (a: keyof typeof places, b: keyof typeof places) =>

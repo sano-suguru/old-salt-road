@@ -63,7 +63,7 @@ const knots = {
   knotFeller: '木こりのは、吊り村の上の家',
   knotBurner: '炭焼きのは、西の狼の巣',
 } as const
-export function voicesOf(g: Game) {
+function voicesOf(g: Game) {
   const told =
     ['gatelog', 'knots'].some((id) => g.state.notes.includes(id)) ||
     g.flag('knotCount') > 0 ||
@@ -75,6 +75,22 @@ export function voicesOf(g: Game) {
     text: `髪の結び目が${left.length}つ残っている。${left.map((id) => knots[id]).join('。')}`,
   }
 }
+// 花の丘に楔はない。行く理由と、奥を見た後に残る手がかりだけを出す。
+function hillOf(g: Game) {
+  const name = '花の丘',
+    { notes, stores } = g.state
+  if (!g.flag('been/flower'))
+    return notes.includes('elsa2')
+      ? { name, text: '沼の南東にある。死者は花を越えない。眠るなら、あの丘だ' }
+      : undefined
+  if (g.flag('flowerSpoilt')) return { name, text: '花が枯れた。夜は、ここにも死者が来る' }
+  if (!g.flag('cleft') && !notes.includes('elsa6'))
+    return { name, text: '丘の上に庵がある。岩の隙間から、奥へ入れる' }
+  if (stores['store/forest/hammer'] || g.flag('hammerTaken')) return undefined
+  return { name, text: 'エルゼは丘で一晩眠り、大槌を呼び声の森に置いて発った' }
+}
+// 楔のほかに、聞いたり見たりして分かっている事。
+export const cluesOf = (g: Game) => [voicesOf(g), hillOf(g)].filter((v) => v !== undefined)
 export function aimsOf(g: Game) {
   return stakeOrder
     .filter((id) => !g.state.stakes.includes(id))

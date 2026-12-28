@@ -537,7 +537,8 @@ export class Scene {
     this.effects.fires(g, dt, sees)
     this.effects.burrows(g, dt, sees)
     const local = airs[state.region] ?? airs['road']!
-    this.effects.weather(g, dt, !indoors && !under, o.light ? '' : indoors ? '' : local.falling)
+    const falling = state.region === 'flower' && g.flag('flowerSpoilt') ? 'ash' : local.falling
+    this.effects.weather(g, dt, !indoors && !under, o.light || indoors ? '' : falling)
     this.effects.step(dt, eye.layer)
     this.effects.draw(this.air, sees)
     if (o.ranges) ranges(this.air, g, (id) => !!this.shown.get(id))
@@ -608,6 +609,7 @@ export class Scene {
       cut,
       lit: day < 0.5 || under,
       sky,
+      wilt: g.flag('flowerSpoilt') > 0,
       hero: { x: h.x, y: h.y, z: h.z, tall: 1.75 },
       rival,
       indoors,

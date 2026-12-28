@@ -7,6 +7,7 @@ import { foeOf } from '../src/sim/data/foes.ts'
 import type { Game } from '../src/sim/game.ts'
 import { offers } from '../src/sim/offers.ts'
 import type { Foe } from '../src/sim/state.ts'
+import { open } from '../src/sim/stores.ts'
 import { ignite } from '../src/sim/strike.ts'
 import { hushed } from '../src/world/regions/flower/land.ts'
 import { mast, stake, trenches } from '../src/world/regions/field/land.ts'
@@ -377,7 +378,7 @@ describe('花の丘', () => {
   it('追ってきた猟犬は、花の手前で足を止め、襲わずに引き返す', () => {
     const g = field(1112, 800)
     const h = g.state.hero
-    Object.assign(h, { x: 1180, y: 836, z: g.space.stand(0, 1180, 836, 30) })
+    Object.assign(h, { x: 1174, y: 834, z: g.space.stand(0, 1174, 834, 30) })
     g.state.foes = []
     const f = put(g, 'hound', 28, 6, { passing: true })
     f.mind = 'chase'
@@ -414,5 +415,73 @@ describe('花の丘', () => {
     use(g, 'pass', 'pass/flower/gap', 'b')
     run(g, 60)
     expect(h.layer).toBe(0)
+  })
+  it('岩の中の道は、どの向きへ押しても曲がり角で止まらずに抜けられる', () => {
+    const g = field(1130, 812),
+      layer = layerOf(g, 'flower-cleft'),
+      cave = g.site.cave(layer)!
+    const h = g.state.hero
+    g.state.region = 'flower'
+    const from = (x: number, y: number, way: number) => {
+      Object.assign(h, { layer, x, y, z: g.space.stand(layer, x, y, 99), vx: 0, vy: 0 })
+      run(g, 120, { mx: Math.cos(way), my: Math.sin(way) })
+      return cave.room(h.x, h.y)
+    }
+    // 口の部屋からは、奥の道のある北へ押せば抜ける。画面は30度回っている。
+    expect(from(1130.4, 805.6, -Math.PI / 2 + Math.PI / 6)).not.toBe('隙間の口')
+    expect(from(1108.6, 788.6, Math.PI / 2 + Math.PI / 6)).not.toBe('握った岩の間')
+  })
+})
+const hill = () => {
+  const g = field(1163, 817)
+  g.state.region = 'flower'
+  g.state.time = 24 * 3 + 9
+  g.state.foes = []
+  for (const s of g.site.seats) g.state.spent[s.id] = 1
+  return g
+}
+const sleep = (g: Game, hours: number) => {
+  g.state.hero.asleep = { until: g.state.time + hours }
+  const said: string[] = []
+  for (let k = 0; k < 40 && g.state.hero.asleep; k++) said.push(...run(g, 60).said)
+  said.push(...run(g, 2).said)
+  return said.join()
+}
+const reach = (hour: number, spoilt: number) => {
+  const g = hill(),
+    h = g.state.hero
+  Object.assign(h, { x: 1150, y: 828, z: g.space.stand(0, 1150, 828, 30) })
+  g.state.time = 24 * 3 + hour
+  g.state.night.day = 99
+  if (spoilt) g.set('flowerSpoilt')
+  const f = put(g, 'walker', 9, 0, { passing: true, ...hunting(g) })
+  let near = 99
+  run(g, 400, () => {
+    near = Math.min(near, Math.hypot(f.x - h.x, f.y - h.y))
+    return {}
+  })
+  return near
+}
+describe('花の丘の代償', () => {
+  it('一度の眠りでは花が減るだけで、二度目で枯れる', () => {
+    const g = hill()
+    expect(sleep(g, 12)).toContain('花が減っていた')
+    expect(g.flag('flowerSpoilt')).toBe(0)
+    expect(sleep(g, 8)).toContain('花が枯れていた')
+    expect(g.flag('flowerSpoilt')).toBe(1)
+  })
+  it('岩への供え物に手を付けると枯れ、見るだけでは枯れない', () => {
+    const g = hill()
+    open(g, 'store/flower/gift')
+    run(g, 4)
+    expect(g.flag('flowerSpoilt')).toBe(0)
+    g.state.stores['store/flower/gift']!.pop()
+    expect(run(g, 4).said.join()).toContain('萎れていく')
+    expect(g.flag('flowerSpoilt')).toBe(1)
+  })
+  it('枯れた丘では、死者は夜だけ花を越えてくる', () => {
+    expect(reach(23, 0)).toBeGreaterThan(5)
+    expect(reach(23, 1)).toBeLessThan(2.5)
+    expect(reach(12, 1)).toBeGreaterThan(5)
   })
 })

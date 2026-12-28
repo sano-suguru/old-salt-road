@@ -2,7 +2,7 @@ import { entriesOf } from '../../core/keys.ts'
 import { coast, places, roads, size, tracks, veins, type Place } from '../../world/chart.ts'
 import { cell, seen } from '../../sim/map.ts'
 import type { Game } from '../../sim/game.ts'
-import { aims, aimsOf, voicesOf } from '../../sim/data/aims.ts'
+import { aims, aimsOf, cluesOf } from '../../sim/data/aims.ts'
 import { stakeOrder } from '../../sim/story.ts'
 import { button, el } from '../dom.ts'
 import { aimWord, hourWords } from '../words.ts'
@@ -57,9 +57,8 @@ export function mapPanel(g: Game, shut: () => void) {
   draw(g, c, near)
   const { state } = g
   const aim = aimWord(state),
-    voices = voicesOf(g),
     known = !!state.flags['stakesKnown'] && state.stakes.length < 4,
-    rows = [...(known ? aimsOf(g) : []), ...(voices ? [voices] : [])]
+    rows = [...(known ? aimsOf(g) : []), ...cluesOf(g)]
   return el(
     'div',
     'panel wide chart',

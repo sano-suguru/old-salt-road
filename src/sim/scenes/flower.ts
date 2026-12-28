@@ -1,4 +1,4 @@
-import { gap, shrine } from '../../world/regions/flower/land.ts'
+import { gap, hushed, shrine } from '../../world/regions/flower/land.ts'
 import { runner, scene } from '../events.ts'
 import type { Game } from '../game.ts'
 import { rate } from '../state.ts'
@@ -28,6 +28,45 @@ function grip(
 ) {
   g.sound('fingers', at, 0, { far, vary: 0.2 + g.random('grip')() * 0.3, by: '' })
   if (at.layer && d < 12) g.news.push({ kind: 'shake', force: 0.12, long: 26 })
+}
+// 丘の静けさは長く続かない。長く眠るか、岩への供え物に手を付ければ、花が枯れ、夜の死者が越えてくる。
+const rest = { worn: 3, kept: 6, spoilt: 10 } as const
+const gifts = ['store/flower/gift', 'store/flower/offer'] as const
+runner((g) => {
+  const h = g.state.hero
+  if (g.state.region !== 'flower' || h.dead !== undefined || g.flag('flowerSpoilt')) return
+  for (const id of gifts) {
+    const left = g.state.stores[id],
+      had = g.site.stores.find((s) => s.id === id)?.fixed?.length ?? 0
+    if (left && left.length < had) {
+      spoil(g, '岩が強く鳴った。丘の花が、一度に萎れていく')
+      return
+    }
+  }
+  if (h.asleep) {
+    const last = g.flag('flowerClock')
+    if (last && hushed(h)) g.set('flowerRest', g.flag('flowerRest') + g.state.time - last)
+    g.set('flowerClock', g.state.time)
+    return
+  }
+  if (!g.flag('flowerClock')) return
+  g.set('flowerClock', 0)
+  const slept = g.flag('flowerRest')
+  if (!g.flag('flowerWorn')) {
+    if (slept < rest.worn) return
+    g.set('flowerWorn')
+    // 初めの眠りがどれだけ長くても、枯れきる前に一度は気づける。
+    g.set('flowerRest', Math.min(slept, rest.kept))
+    g.say('目を覚ますと、丘の花が減っていた。眠っていた辺りから枯れている')
+  } else if (slept >= rest.spoilt)
+    spoil(g, '目を覚ますと、丘の花が枯れていた。もう、死者を止める物がない')
+})
+function spoil(g: Game, text: string) {
+  g.set('flowerWorn')
+  g.set('flowerSpoilt')
+  g.sound('fingers', g.state.hero, 0, { far: 40, vary: 0.8, by: '' })
+  g.news.push({ kind: 'shake', force: 0.4, long: 60 })
+  g.say(text)
 }
 scene({
   id: 'hush',

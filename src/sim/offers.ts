@@ -487,7 +487,7 @@ function glowOffers(g: Game, out: Offer[]) {
     near.add(l.item)
     const on = burns(g, l.item, l.kind),
       p = { layer: l.layer, x: l.x, y: l.y, z: h.z }
-    if (on) out.push({ act: 'douse', target: String(l.item), text: '火を消す', p, rank: -2.2 })
+    if (on) out.push({ act: 'douse', target: String(l.item), text: '火を消す', p, rank: -4.4 })
     else
       out.push({
         act: 'kindle',

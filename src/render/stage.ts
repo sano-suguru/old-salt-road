@@ -15,7 +15,7 @@ import type { Box } from '../world/land.ts'
 import { Ground } from './ground.ts'
 import { isle } from './isle.ts'
 import { Quarry } from './quarry.ts'
-import { cosB, H, sinB, tilt, viewport, W, type Camera } from './screen.ts'
+import { cosB, H, project, sinB, tilt, viewport, W, type Camera } from './screen.ts'
 import * as body from './shaders/body.ts'
 import * as brick from './shaders/brick.ts'
 import { bodyLimit, lampLimit, mapSide, rays, screen, shading, span } from './shaders/common.ts'
@@ -122,6 +122,8 @@ export type Shot = {
   mood: readonly [number, number, number, number]
   // 虫の群れに包まれている度合い。
   swarm?: number
+  // 花の丘が枯れている。
+  wilt?: boolean
   // 軽量設定。日差しの帯と、にじみを省く。
   plain?: boolean
   pulse: readonly [number, number, number, number]
@@ -177,6 +179,8 @@ export class Stage {
   private space: Space | undefined
   private current = 0
   private blend = 0
+  private wilt = false
+  private swatch?: WebGLTexture
   // 溶かしている前の画面の表示と、中心の画素。
   private left: { v: View; x: number; y: number } | undefined
   private melting = false
@@ -239,7 +243,8 @@ export class Stage {
       ),
       gl.STATIC_DRAW,
     )
-    kit.plane('swatch', gl.RGBA8, 256, rows)
+    this.swatch = kit.plane('swatch', gl.RGBA8, 256, rows)
+    this.wilt = false
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, rows, gl.RGBA, gl.UNSIGNED_BYTE, tones())
     kit.plane('sprites', gl.RGBA8, sheetWide, sheetTall)
     gl.texSubImage2D(
@@ -580,13 +585,28 @@ export class Stage {
       for (const it of paint.items()) if (names.has(it.part) && paint.alive(it)) backdrop.mend(it)
     }
     const want: View = {
-      key: `${s.camera.k}/${s.camera.angle.toFixed(3)}/${(s.camera.tilt ?? tilt).toFixed(3)}/${s.layer}/${s.lit ? 1 : 0}/${s.cut?.key ?? ''}`,
+      key: `${s.camera.k}/${s.camera.angle.toFixed(3)}/${(s.camera.tilt ?? tilt).toFixed(3)}/${s.layer}/${s.lit ? 1 : 0}/${s.wilt ? 1 : 0}/${s.cut?.key ?? ''}`,
       k: s.camera.k,
       angle: s.camera.angle,
       tilt: s.camera.tilt ?? tilt,
       layer: s.layer,
       lit: s.lit,
       cut: s.cut?.cut,
+    }
+    if (this.swatch && !!s.wilt !== this.wilt) {
+      this.wilt = !!s.wilt
+      kit.bind('swatch', this.swatch)
+      gl.texSubImage2D(
+        gl.TEXTURE_2D,
+        0,
+        0,
+        0,
+        256,
+        rows,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        tones(this.wilt),
+      )
     }
     const swapped = backdrop.update(want, s.camera, s.sky.slant, s.seconds)
     // 暗い間は画面を描かない。残っているのは移る前の場所の絵なので、明けた時に重ねない。
@@ -874,6 +894,8 @@ export class Stage {
     gl.uniform1f(finish.at('blend'), old)
     gl.uniform3f(finish.at('here'), ...here)
     gl.uniform3f(finish.at('gone'), ...gone)
+    const own = project({ ...s.camera, ...v }, s.hero.x, s.hero.y, s.hero.z + s.hero.tall / 2)
+    gl.uniform3f(finish.at('self'), W / 2 + own.x, H / 2 - own.y, 1.5 * v.k)
     gl.uniform1f(finish.at('swarm'), s.swarm ?? 0)
     gl.uniform2i(finish.at('origin'), at.x, -at.y)
     this.full()

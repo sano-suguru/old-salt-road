@@ -143,11 +143,11 @@ const palettes = {
   },
   // 花の丘。薄紅の影
   flower: {
-    stone: [0x1c1420, 0x64525e, 0xc4ada4],
+    stone: [0x1a151b, 0x5c5254, 0xc0b0a4],
     moss: [0x141418, 0x3e4a30, 0x8a9a58],
     linen: [0x2a1c28, 0xa88a92, 0xf4e8dc],
     cloth: [0x201020, 0x74405a, 0xd094a0],
-    slate: [0x1a1220, 0x584058, 0xa8848c],
+    slate: [0x17131a, 0x4b4249, 0x99898a],
   },
   // 心臓。黒ずんだ石と古い骨。赤は、肉と血だけに残す
   heart: {
@@ -188,15 +188,25 @@ const mix = (a: number, b: number, t: number) => {
   const f = (s: number) => Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t) << s
   return f(16) | f(8) | f(0)
 }
+// 枯れた花の丘。花の色と若い緑を抜き、枯れ草と灰の色にする。
+const withered: (typeof looks)[number] = {
+  ...palettes.flower,
+  linen: [0x15100f, 0x40332a, 0x83705a],
+  cloth: [0x130b0c, 0x40241f, 0x6e4a38],
+  moss: [0x121011, 0x39322a, 0x6f6346],
+  ivy: [0x0f0d0e, 0x322a22, 0x5c5038],
+}
 // 横256色、縦は色違い×昼・夜・火の消えた物。α は艶、255 は自ら光る色。
-export function tones() {
+export function tones(wilt = false) {
   const out = new Uint8Array(256 * rows * 4)
   for (let at = 0; at < rows; at++) {
     const state = at % states
     const put = (i: number, c: number, a: number) =>
       out.set([(c >> 16) & 255, (c >> 8) & 255, c & 255, a], (at * 256 + i) * 4)
     for (const name of names) {
-      const [dark, mid, light] = looks[Math.floor(at / states)]![name] ?? ramps[name]
+      const tint = Math.floor(at / states),
+        own = wilt && tint === look.flower ? withered : looks[tint]!
+      const [dark, mid, light] = own[name] ?? ramps[name]
       for (let i = 0; i < steps; i++) {
         const t = i / (steps - 1)
         put(

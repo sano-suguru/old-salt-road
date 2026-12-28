@@ -2,7 +2,7 @@ import { dist } from '../../core/math.ts'
 import { hush, hushed } from '../../world/regions/flower/land.ts'
 import { foeOf, type FoeDef } from '../data/foes.ts'
 import type { Game } from '../game.ts'
-import { rate, type Foe } from '../state.ts'
+import { isNight, rate, type Foe } from '../state.ts'
 import { mood } from './dead.ts'
 import { face, go, halt } from './move.ts'
 
@@ -13,6 +13,11 @@ export function balk(g: Game, f: Foe, d: FoeDef) {
   const inside = hushed(f)
   if (!inside && !f.form['shy']) return false
   if (meek.has(d.brain)) return false
+  // 花が枯れた丘では、夜の間、止める物がない。
+  if (g.flag('flowerSpoilt') && isNight(g.state)) {
+    delete f.form['shy']
+    return false
+  }
   if (!f.form['shy']) {
     const chased = f.mind === 'chase' || f.mind === 'notice'
     f.form['shy'] = g.tick
