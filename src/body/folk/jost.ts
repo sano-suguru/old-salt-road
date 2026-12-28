@@ -107,8 +107,8 @@ export const tether = (i: number) =>
             return v > 0.76
               ? hot
               : v > 0.67
-                ? tint(0xa04a1c, 1.1, 5)
-                : tint(0x5a2c25, 0.75 + v * 0.7, 4)
+                ? tint(0x7a3418, 1.1, 5)
+                : tint(0x3a1e1c, 0.75 + v * 0.7, 4)
           },
         },
         { field: slab(0.02, 0, 0, 0.026, 0.05, 0.05, 0.02), ink: brass(0.9) },

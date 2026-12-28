@@ -1095,15 +1095,16 @@ export const crystal: Form = (() => {
         side = Math.floor((a / TAU + 2) * 6)
       const six = l * Math.cos((fract((a / TAU + 2) * 6) - 0.5) * (TAU / 6)),
         d = Math.max(six - s.r * (1 - 0.25 * t), (six + (z - s.tall) * 0.55) * 0.85, -0.2 - z)
-      const q = chance(side, Math.floor(s.tall * 90), 4)
+      // 光は根元の奥ほど暗く、稜と内側のひびにだけ集まる。面は向きごとに明るさを変える。
+      const q = chance(side, Math.floor(s.tall * 90), 4),
+        flaw = Math.abs(cloud(u * 9 + side * 3, v * 9, z * 3.2) - 0.5),
+        depth = 0.5 * q + 0.45 * t + 0.5 * (cloud(u * 6, v * 6, z * 5 + side) - 0.5)
       const ink =
-        Math.abs(l - six) > s.r * 0.13 && t > 0.2
+        flaw < 0.018 || (Math.abs(l - six) > s.r * 0.13 && t > 0.72)
           ? special.blaze
-          : q < 0.4
-            ? special.ember
-            : q < 0.85
-              ? special.vein
-              : special.blaze
+          : depth > 0.5 || Math.abs(l - six) > s.r * 0.13
+            ? special.vein
+            : special.ember
       put(d * 0.85, stuff.tint, ink, 0, 1)
     }
   }

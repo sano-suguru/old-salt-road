@@ -356,7 +356,14 @@ void main(){
   // 炎のすぐ近くは白く飛ばさず、色味も弱めて、肌と布と鋼の元の色を残す。
   float close=1.-smoothstep(.35,1.7,length(d));
   power*=1.-.45*close;
-  vec3 hue=mix(glowing,vec3(dot(glowing,vec3(.35,.5,.15))),.16*close);
+  // 人物は、灯りの真下に座っていても肌と服の色が見分けられるよう、もう少し離れた所まで弱める。
+  float plain=.16*close;
+  if(near>0.){
+   float under=1.-smoothstep(.8,3.4,length(d));
+   plain=.55*under;
+   power*=1.-.4*under*(1.-close);
+  }
+  vec3 hue=mix(glowing,vec3(dot(glowing,vec3(.35,.5,.15))),plain);
   // 地面への灯りを弱め、その上に立つ物を浮かせる。
   power*=mix(1.,.8,step(tall,.2)*step(.4,n.z));
   // 水は灯りを散らさず、映すだけにする。
