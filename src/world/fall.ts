@@ -14,6 +14,10 @@ export type Fall = {
   pieces: readonly Piece[]
   // 落ちた後に見せる部品。落ちる前から読み込んでおく。
   rest: string
+  // 地面に当たった勢いで飛び散り、そのまま残る破片。
+  shards: readonly Shard[]
+  // 上がる砂煙の色。
+  dust: readonly [number, number, number]
   // 下敷きになる範囲。向きに沿う長さと、中心線からの幅。
   hit: { readonly from: number; readonly to: number; readonly half: number }
   // どれか1つの印が立った後、この近さに来た時に崩れ始める。
@@ -35,6 +39,8 @@ export type Piece = {
   turn?: number
   size?: number
 }
+// 落ちて止まる所を、倒れる向きに沿う長さと左右の幅で表す。turn は倒れる向きから測る。
+export type Shard = readonly [part: string, u: number, v: number, turn: number, size?: number]
 const rate = 30
 // 傾き始めから t コマ目の、部品の向きと、原点からのずれ。
 export function pose(f: Fall, p: Piece, t: number) {
@@ -49,6 +55,20 @@ export function pose(f: Fall, p: Piece, t: number) {
     [a, b] = p.axis,
     [u, h] = p.go ?? [0, 0]
   return { tilt, u: a - a * c - b * s + u * fall, h: b + a * s - b * c + h * fall }
+}
+// 地面に当たってから t 秒後の、i 番目の破片のずれと回り。止まる所からの差で返す。
+export function fling(f: Fall, i: number, t: number) {
+  const [, u, v] = f.shards[i]!,
+    odd = (i * 0.618) % 1,
+    q = Math.min(1, t / (0.55 + 0.5 * odd)),
+    left = 1 - q,
+    from = Math.min(f.hit.to, Math.max(f.hit.from, u))
+  return {
+    u: (from - u) * left,
+    v: (Math.sign(v) * Math.min(Math.abs(v), f.hit.half * 0.5) - v) * left,
+    h: (0.5 + 4 * (1 + 1.6 * odd) * q) * left,
+    spin: left * (5 + 6 * odd),
+  }
 }
 export const begun = (f: Fall) => `fall/${f.id}`
 export const done = (f: Fall) => `fell/${f.id}`

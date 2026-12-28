@@ -7,7 +7,9 @@ import { spray } from '../sim/bosses/eye.ts'
 import { crossing, ring } from '../sim/bosses/sexton.ts'
 import { jolt } from '../sim/story.ts'
 import type { Cue } from '../sound/cue.ts'
+import type { Fall } from '../world/fall.ts'
 import { dry } from '../world/land.ts'
+import { falls } from '../world/regions/falls.ts'
 import { partOf } from '../world/site.ts'
 import { shaken } from './below.ts'
 
@@ -38,7 +40,7 @@ type Grain = {
   // 見えない側でも、足に伝わる揺れとして分かる物。
   felt?: boolean
 }
-const most = 1100
+const most = 1500
 const red: Rgb = [0.42, 0.03, 0.035],
   dim: Rgb = [0.46, 0.43, 0.42],
   hot: Rgb = [1.4, 0.72, 0.22],
@@ -189,6 +191,61 @@ export class Effects {
         },
       )
   }
+  // 施設が地面に当たって上がる砂煙と破片。左右へ広がり、数秒かけて薄れる。
+  private billow(g: Game, f: Fall) {
+    const c = Math.cos(f.turn),
+      s = Math.sin(f.turn),
+      { from, to, half } = f.hit,
+      long = to - from
+    const at = (u: number, v: number) => {
+      const x = f.x + c * u - s * v,
+        y = f.y + s * u + c * v
+      return { layer: 0, x, y, z: g.space.ground(0, x, y) }
+    }
+    const count = Math.min(900, Math.round(long * half * 24))
+    for (let i = 0; i < count; i++) {
+      // 先へ行くほど速く落ちたので、多く、遠くまで広がる。
+      const q = this.r() ** 0.7,
+        side = this.r() < 0.5 ? -1 : 1,
+        push = side * 4 * this.r() ** 1.6 * (0.4 + 0.6 * q),
+        ahead = this.spread(0.8) + (q > 0.8 ? 2.4 * this.r() : 0),
+        thick = 0.8 + 0.4 * this.r(),
+        p = at(from + long * q, side * half * this.r())
+      this.add(
+        i % 3 ? 'smoke' : 'dust',
+        { ...p, z: p.z + this.r() * 1.3 },
+        {
+          vx: c * ahead - s * push,
+          vy: s * ahead + c * push,
+          vz: 0.2 + this.r() * 1.5,
+          drag: 1.5,
+          life: 2.6 + this.r() * 3.8,
+          sway: 0.16,
+          tint: [f.dust[0] * thick, f.dust[1] * thick, f.dust[2] * thick],
+          alpha: 0.8,
+        },
+      )
+    }
+    for (let i = 0; i < 130; i++) {
+      const u = from + long * this.r() ** 0.7,
+        way = f.turn + (this.r() < 0.5 ? -1 : 1) * (0.9 + this.spread(0.7)),
+        v = 1.6 + this.r() * 4.4,
+        p = at(u, this.spread(half * 0.7))
+      this.add(
+        i % 3 ? 'speck' : 'dot',
+        { ...p, z: p.z + 0.3 },
+        {
+          vx: Math.cos(way) * v,
+          vy: Math.sin(way) * v,
+          vz: 2 + this.r() * 4.6,
+          fall: 9.8,
+          life: 1.2 + this.r() * 1.2,
+          floor: p.z,
+          tint: i % 2 ? [0.92, 0.84, 0.7] : [0.62, 0.42, 0.24],
+        },
+      )
+    }
+  }
   // 天井の板から筋になって落ちる埃。
   private sift(p: NonNullable<ReturnType<typeof shaken>>, layer: number, floor: number) {
     const spots = Math.ceil(p.force * (p.wide > 0.5 ? 5 : 2))
@@ -213,7 +270,10 @@ export class Effects {
             sway: 0.1,
             floor,
             tint: [0.62, 0.55, 0.46],
-            alpha: 0.8,
+            alpha: 1,
+            near: 1,
+            // 初めから広がった絵で出し、当たった瞬間に厚く見せる。
+            t: 0.8,
           },
         )
     }
@@ -266,8 +326,18 @@ export class Effects {
       room = g.site.room({ ...hero, z: hero.z + 0.2 })
     for (const c of cues) {
       const p = { layer, x: c.x, y: c.y, z: c.z }
-      const near = Math.hypot(c.x - g.state.hero.x, c.y - g.state.hero.y) < 24
-      if (!near) continue
+      const far = Math.hypot(c.x - g.state.hero.x, c.y - g.state.hero.y),
+        fall = falls.find((f) => f.id === c.who)
+      if (far > (fall ? 50 : 24)) continue
+      if (fall) {
+        if (c.name === 'collapse') this.billow(g, fall)
+        // 傾く間は、足元の土と、上から剥がれた屑が落ちる。
+        else {
+          this.dust(p, 5, 1.4, fall.dust)
+          this.crumbs({ ...p, z: p.z + 3 + this.r() * 5 }, 9)
+        }
+        continue
+      }
       switch (c.name) {
         case 'hit':
           if (c.stuff === 'flesh')

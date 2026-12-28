@@ -55,7 +55,12 @@ function begin(g: Game, f: Fall) {
 }
 function creak(g: Game, f: Fall, t: number, warn: number) {
   if (t % 13 === 0)
-    g.sound(t % 26 ? 'crack' : 'creak', spot(g, f, 0), 26, { stuff: 'wood', far: 60, vary: 0.4 })
+    g.sound(t % 26 ? 'crack' : 'creak', spot(g, f, 0), 26, {
+      stuff: 'wood',
+      far: 60,
+      vary: 0.4,
+      who: f.id,
+    })
   if (t % 8 === 0 && away(g, f) < 46)
     g.news.push({ kind: 'shake', force: 0.12 + (0.3 * t) / warn, long: 10 })
 }
@@ -65,7 +70,7 @@ function land(g: Game, f: Fall) {
     c = Math.cos(f.turn),
     s = Math.sin(f.turn)
   g.set(done(f), 1)
-  g.sound('collapse', spot(g, f, (from + to) / 2), 46, { stuff: 'wood', far: 90 })
+  g.sound('collapse', spot(g, f, (from + to) / 2), 46, { stuff: 'wood', far: 90, who: f.id })
   for (const u of [from, to]) g.sound('collapse', spot(g, f, u), 0, { stuff: 'stone', far: 40 })
   if (away(g, f) < 60) {
     g.news.push({ kind: 'shake', force: 1.2, long: 34 })

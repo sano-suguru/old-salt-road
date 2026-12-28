@@ -1,3 +1,4 @@
+import { wreck } from '../forms/wreck.ts'
 import { lampBlood, lampEmpty, lampNiche, lampOld, lampOldEmpty } from '../forms/veins.ts'
 import { barrel, boulder, brazier, cart, crate, joist, tomb } from '../forms/town.ts'
 import { bedroll, campfire, surveyStake, tripod } from '../forms/camps.ts'
@@ -22,6 +23,7 @@ const blot = (seed: number, size: number) => ({
 })
 
 export const common: Parts = {
+  ...wreck,
   stainA: blot(1, 0.16),
   stainB: blot(2, 0.26),
   stainC: blot(3, 0.42),

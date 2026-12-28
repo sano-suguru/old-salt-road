@@ -19,7 +19,7 @@ export const crossing = { x: cx, y: cy } as const
 const [hx, hy] = along(siegeHole, 0)
 export const breach = { x: hx, y: hy, turn: tower.turn } as const
 export function siege(s: Site) {
-  s.put('siegeBase', tower.x, tower.y, { turn: tower.turn })
+  s.put('siegeBase', tower.x, tower.y, { turn: tower.turn, when: '!fell/siege' })
   s.put('siegeStand', tower.x, tower.y, { turn: tower.turn, when: up })
   s.put('siegeFallen', tower.x, tower.y, { turn: tower.turn, when: down })
   for (const [i, [u, v]] of siegeAnchors.entries()) {
@@ -33,7 +33,6 @@ export function siege(s: Site) {
   const spot = (u: number, v: number) => s.at(...along(u, v))
   s.put('candles', ...along(-2.7, -2.3), { lit: true })
   s.put('offering', ...along(-3, 1.9), { turn: 0.6 })
-  s.put('lampNiche', ...along(-5, 0.2), { turn: tower.turn + Math.PI / 2 })
   s.post('towerRope', 'sign', '綱に結んだ布', spot(-6.4, -2.6), {
     text: '布の一枚に「引かせてごめんなさい」とある。裏にも、同じ事が小さな字で詰めて書いてある。',
     reach: 2,
@@ -74,6 +73,27 @@ export const siegeFall: Fall = {
     go: [0, 1.04],
   })),
   rest: 'siegeFallen',
+  shards: [
+    ['wreckShield', 12.2, 3.9, 0.7],
+    ['wreckShield', 10.9, -4.3, 2.2],
+    ['wreckFloor', 2.9, -5, 0.4],
+    ['wreckFloor', 15.6, 2.8, 1.3],
+    ['wreckFloor', 12.4, -3.1, -0.5, 1.1],
+    ['wreckFloor', 1.6, 3.3, 2.6, 0.9],
+    ['wreckRail', 14.9, -3.6, 0.9],
+    ['wreckRail', 5.2, 4.9, 2],
+    ['wreckCord', 16.6, 0.5, 0.2, 1.1],
+    ['wreckCord', 0.2, -4.4, 1.7],
+    ['wreckBone', 17.2, -2.2, 0.5],
+    ['wreckBone', 11.2, 5.9, 2.4, 0.9],
+    ['wreckChips', 3.8, 3.1, 0.3],
+    ['wreckChips', 11.7, 2, 1.2, 1.1],
+    ['wreckChips', 13.1, -5.2, 2],
+    ['wreckChips', 16.2, 4.7, 3.1],
+    ['wreckChips', 18.6, 0.9, 4],
+    ['wreckChips', 5.4, -5.6, 5, 1.1],
+  ],
+  dust: [1.5, 1.42, 1.12],
   hit: { from: 0.6, to: 14.6, half: 2.4 },
   when: ['towerCut', 'stake/field'],
   near: 24,

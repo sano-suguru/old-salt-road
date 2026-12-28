@@ -16,9 +16,11 @@ type Limb = {
   raw?: boolean
   // 土に汚れる高さ。0なら地面に触れない。
   mud?: number
+  // 折れた端。割れ口に骨の殻がささくれて残り、中の細かい穴が見える。
+  snap?: 'foot' | 'head' | 'both'
 }
 export function limb(o: Limb): Form {
-  const { path, seed, bands = [], raw = false, mud = 0.5 } = o,
+  const { path, seed, bands = [], raw = false, mud = 0.5, snap } = o,
     parts = 4,
     line = curve(
       path.map(([x, y, z]): P => [x, y, z]),
@@ -46,12 +48,16 @@ export function limb(o: Limb): Form {
     (x, y, z) => {
       let best = 1e9,
         s = 0,
-        a = 0
+        a = 0,
+        // 折れた端から内側への深さと、中心からの離れ。
+        deep = 9,
+        core = 1
       for (const q of all) {
         const px = x - q.a[0],
           py = y - q.a[1],
           pz = z - q.a[2],
-          t = clamp((px * q.v[0] + py * q.v[1] + pz * q.v[2]) / (q.l * q.l)),
+          way = (px * q.v[0] + py * q.v[1] + pz * q.v[2]) / (q.l * q.l),
+          t = clamp(way),
           e = px - q.v[0] * t,
           f = py - q.v[1] * t,
           g = pz - q.v[2] * t,
@@ -60,6 +66,12 @@ export function limb(o: Limb): Form {
         best = d
         s = q.from + q.l * t
         a = Math.abs(q.v[2]) > q.l * 0.6 ? Math.atan2(f, e) : Math.atan2(g, Math.hypot(e, f))
+        if (!snap) continue
+        const along = q.from + q.l * way
+        deep = Math.min(snap === 'head' ? 9 : along, snap === 'foot' ? 9 : run - along)
+        core =
+          Math.hypot(px - q.v[0] * way, py - q.v[1] * way, pz - q.v[2] * way) /
+          (q.r0 + (q.r1 - q.r0) * t)
       }
       if (best >= hit.d + 0.2) return
       let band = 9
@@ -80,6 +92,25 @@ export function limb(o: Limb): Form {
                 z + 0.5 * (old - 0.5) + 0.5 * mud * (grain(a * 3, s * 1.2, seed) - 0.5),
               )
             : 0
+      if (deep < most * 3) {
+        // 割れ口は斜めに走り、殻の所だけ長く尖る。中身は細かい穴を残して千切れる。
+        const slant = most * (0.8 + 0.75 * core * Math.cos(a + seed)),
+          tooth = most * 1.3 * (1 - grain(a * 1.9, seed, 7)) * step(0.55, 0.85, core),
+          cell = chance(Math.floor(x * 14), Math.floor(y * 14), Math.floor(z * 14) + seed),
+          end = slant + (core < 0.7 ? most * (0.22 + 0.3 * cell) : 0) - tooth
+        put(
+          Math.max(best - joint - ridge, end - deep) * 0.75,
+          stuff.tint,
+          core < 0.7 ? (cell > 0.6 ? tone.bone : tone.clay) : tone.bone,
+          core < 0.7
+            ? 0.16 + 0.3 * cell
+            : deep < end + 0.08
+              ? 0.82
+              : (blood ? 0.36 : 0.5) + 0.3 * (old - 0.5) - 0.2 * dirt,
+          1,
+        )
+        return
+      }
       put(
         best - joint - ridge + hewn - (band < 0.22 ? 0.05 : 0),
         stuff.tint,

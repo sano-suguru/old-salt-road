@@ -74,6 +74,7 @@ const sights: Readonly<Record<string, number>> = {
   keepA: 24,
   keepC: 24,
   siegeBase: 18,
+  siegeFallen: 18,
   headframe: 16,
   stakeLoose: 0,
   stakeDriven: 0,
