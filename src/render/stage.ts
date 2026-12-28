@@ -657,8 +657,7 @@ export class Stage {
     w.x += ((rival ? (rival.x - hero.x) / 2 : 0) - w.x) * ease
     w.y += ((rival ? (rival.y - hero.y) / 2 : 0) - w.y) * ease
     w.z += ((rival ? (rival.z - hero.z) / 2 : 0) - w.z) * ease
-    w.r +=
-      ((rival ? Math.min((bareSide / 2 - 14) / 1.2 / v.k, 1.4 + rival.far / 2) : 1.5) - w.r) * ease
+    w.r += (Math.min((bareSide / 2 - 14) / 1.2 / v.k, rival ? 1.4 + rival.far / 2 : 2) - w.r) * ease
     const spotX = hero.x + w.x,
       spotY = hero.y + w.y
     const hx = Math.round((spotX * ca - spotY * sa) * v.k),

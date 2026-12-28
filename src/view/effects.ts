@@ -343,7 +343,12 @@ export class Effects {
           if (c.stuff === 'flesh')
             this.blood(p, 16, Math.atan2(c.y - g.state.hero.y, c.x - g.state.hero.x))
           else if (c.stuff === 'metal') this.clash(p, Math.atan2(hero.y - c.y, hero.x - c.x), 16)
-          else this.dust(p, 3, 0.1)
+          else if (c.stuff === 'wood') this.chips(p, Math.atan2(hero.y - c.y, hero.x - c.x))
+          else {
+            // 刃が石に負けて弾かれたことを、火花で見せる。
+            if (c.stuff === 'stone') this.sparks(p, 9, 0.9)
+            this.dust(p, 6, 0.2)
+          }
           break
         case 'block':
           // 敵が受けた時は、続く hit の合図で散らす。
