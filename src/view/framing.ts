@@ -74,11 +74,11 @@ const sights: Readonly<Record<string, number>> = {
   keepA: 24,
   keepC: 24,
   siegeStand: 18,
+  headframe: 16,
   stakeLoose: 0,
   stakeDriven: 0,
   greatTrunk: 0,
   chapelSunken: 0,
-  headframe: 0,
   watchtower: 0,
 }
 // 見上げるほど高い塔と、頂の高さ。近づくと大きく引き、頂が画面に入るまで中心を上げる。

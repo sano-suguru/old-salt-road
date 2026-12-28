@@ -1,6 +1,9 @@
-import { build, join, within, type Shape } from '../bits.ts'
+import { build, join, type Shape } from '../bits.ts'
 import { chance, clamp, cloud, fract, grain } from '../grain.ts'
-import type { Part, Solid } from '../part.ts'
+import { wrap, type Part, type Solid } from '../part.ts'
+import type { Form } from '../bake.ts'
+import { bundle, lashing, limb, rags, sag, type Joint } from './limb.ts'
+import type { P } from './village-kit.ts'
 import { dye, egg, put, rod, stuff } from '../shapes.ts'
 import { ladder, lamp } from './fittings.ts'
 import { gutter, ore, pile } from './mine.ts'
@@ -9,7 +12,7 @@ import { sinew, strand } from './sinew.ts'
 import { vessel } from './veins.ts'
 import { knotted } from './cloth.ts'
 import { tone } from '../tones.ts'
-import { beam, boards, deck, floorOf, pent, poles, wraps, type Pole } from './timberwork.ts'
+import { beam, boards, deck, floorOf, poles, wraps, type Pole } from './timberwork.ts'
 
 const TAU = Math.PI * 2
 const legs = [-1, 1].flatMap((x) => [-1, 1].map((y) => [x, y] as const))
@@ -32,36 +35,6 @@ const block = (
   ...more,
 })
 
-const drum: Shape = (x, y, z) => {
-  const l = Math.hypot(y + 3.7, z - 1.05),
-    a = Math.atan2(z - 1.05, y + 3.7)
-  // 幾重にも巻いた腱。
-  const wind = Math.abs(fract(x / 0.12) - 0.5)
-  strand(
-    Math.max(l - 0.4 + 0.07 * wind, Math.abs(x) - 0.66),
-    a * 0.4 + Math.floor(x / 0.12),
-    wind * 4,
-    3,
-  )
-  put(Math.max(l - 0.2, Math.abs(x) - 1.35), stuff.timber, x, a * 0.2, 0.5)
-  // 胴に差した骨の柄。人が押して回す。
-  for (const s of [-0.92, 0.92])
-    for (const k of [0.35, 1.92])
-      put(
-        rod(
-          x,
-          y + 3.7,
-          z - 1.05,
-          [s, -Math.cos(k) * 0.78, -Math.sin(k) * 0.78],
-          [s, Math.cos(k) * 0.78, Math.sin(k) * 0.78],
-          0.05,
-        ),
-        stuff.bone,
-        y,
-        z,
-        0.6,
-      )
-}
 // 櫓の先に据えた大きな背骨。溝を腱の綱が滑り、そこだけ磨かれている。軸は x の向き。
 const saddle: Shape = (x, y, z) => {
   const l = Math.hypot(y, z),
@@ -84,30 +57,59 @@ const saddle: Shape = (x, y, z) => {
       y,
       0.8,
     )
-  put(Math.max(l - 0.13, Math.abs(x) - 0.62), stuff.timber, x, a, 0.4)
+  put(Math.max(l - 0.13, Math.abs(x) - 0.62), stuff.bone, x, a, 0.4)
 }
-// 竪坑の櫓。中央の 2.3×2.3 m が竪穴で、+y の側からかごへ乗る。柱は z=8 まで通る。
-// 後ろの巻き胴 (0, -3.7) から腱の綱が上の骨を通り、かごの上へ下りる。
-export function headframe(): Part {
-  const top = 7.7
-  const at = (sx: number, sy: number, z: number) => {
-    const t = z / top
-    return [sx * (1.95 - 0.95 * t), sy * (1.95 - 0.95 * t), z] as const
+const top = 7.7
+const wheelAt = 8.25
+// 柱に使った骨は、竪穴の四隅から寄り合い、背骨の輪を抱えて、指のように開いてから閉じる。
+const at = (sx: number, sy: number, z: number): P => {
+  const t = Math.min(1, z / top)
+  return [sx * (1.95 - 0.95 * t), sy * (1.95 - 0.95 * t), z]
+}
+const shank = (sx: number, sy: number, seed: number): Form => {
+  const joint = (z: number, out: number, w: number): Joint => {
+    const [x, y] = at(sx, sy, z)
+    return [x + sx * out, y + sy * out, z, w]
   }
+  return limb({
+    path: [
+      joint(-0.7, 0.16, 0.34),
+      joint(0.6, 0.06, 0.29),
+      joint(2.8, 0, 0.22),
+      joint(5.3, 0.02, 0.2),
+      joint(7.7, 0.04, 0.23),
+      joint(9.1, 0.3, 0.17),
+      joint(10.2, 0.28, 0.1),
+      joint(10.9, -0.2, 0.035),
+    ],
+    seed,
+    raw: true,
+    mud: 1.1,
+  })
+}
+// 背骨の輪を越える綱。
+const over = (x: number, r: number, seed: number) =>
+  sinew(
+    [
+      [0, 0.05, 3.05],
+      [x, 0.74, wheelAt],
+      [x, 0.54, 8.79],
+      [x, 0, 9.02],
+      [x, -0.54, 8.79],
+      [x, -0.74, wheelAt],
+      [x * 1.2, -1.05, 7.35],
+    ],
+    r,
+    seed,
+  )
+// 竪坑の昇降櫓。中央の 2.3×2.3 m が竪穴で、+y の側から籠へ乗る。
+// 後ろの骨の座から上がる太い腱が縮むと、綱が背骨の輪を滑って籠が上がる。
+export function headframe(): Part {
   const ring = (z: number, r = 0.1, front = true): Pole[] => [
-    { a: at(-1, -1, z), b: at(1, -1, z), r },
-    { a: at(-1, 1, z), b: at(-1, -1, z), r },
-    { a: at(1, 1, z), b: at(1, -1, z), r },
-    ...(front ? [{ a: at(-1, 1, z), b: at(1, 1, z), r }] : []),
-  ]
-  const cross = (
-    z0: number,
-    z1: number,
-    a: readonly [number, number],
-    b: readonly [number, number],
-  ): Pole[] => [
-    { a: at(...a, z0), b: at(...b, z1), r: 0.07 },
-    { a: at(...b, z0), b: at(...a, z1), r: 0.07 },
+    { a: at(-1.12, -1, z), b: at(1.12, -1, z), r },
+    { a: at(-1, 1.12, z), b: at(-1, -1.12, z), r },
+    { a: at(1, 1.12, z), b: at(1, -1.12, z), r },
+    ...(front ? [{ a: at(-1.12, 1, z), b: at(1.12, 1, z), r }] : []),
   ]
   const apron = {
     x0: -1.7,
@@ -120,39 +122,66 @@ export function headframe(): Part {
     rag: 0.3,
     gone: [2],
   } as const
+  // 柱の間へ渡した綱。布は、坑へ下りる者が結んでいった。
+  const lines = [
+    sag(at(-1, 1, 5.2), at(1, 1, 5.7), 0.35),
+    sag(at(1, 1, 4.6), at(1, -1, 5.4), 0.3),
+    sag(at(-1, 1, 5.5), at(-1, -1, 4.7), 0.3),
+  ]
+  const seat = limb({
+    path: [
+      [-1.3, -3.9, 0.5, 0.32],
+      [-0.5, -3.8, 0.78, 0.4],
+      [0.5, -3.8, 0.78, 0.4],
+      [1.3, -3.9, 0.5, 0.33],
+    ],
+    seed: 14,
+    raw: true,
+    mud: 0.6,
+  })
   return build(
-    [-2.7, -5.2, -0.6],
-    [2.6, 3, 10],
+    [-2.9, -5.6, -0.6],
+    [2.9, 3, 11.1],
     [
       {
         form: join(
+          ...legs.map(([x, y], i) => shank(x, y, i + 4)),
+          // 後ろへ突っ張る二本。腱の引きを受ける。
+          ...[-1, 1].map((s) =>
+            limb({
+              path: [
+                [s * 1.85, -5.1, -0.7, 0.34],
+                [s * 1.7, -4.5, 0.8, 0.26],
+                [s * 1.45, -3, 3.6, 0.19],
+                [s * 1.08, -1.25, 6.9, 0.17],
+              ],
+              seed: 11 + s,
+              raw: true,
+              mud: 1,
+            }),
+          ),
+          seat,
+          limb({
+            path: [
+              [-1.6, -2.95, 3.72, 0.13],
+              [0, -2.86, 3.92, 0.1],
+              [1.6, -2.95, 3.7, 0.13],
+            ],
+            seed: 3,
+            raw: true,
+            mud: 0,
+          }),
           poles(
             [
-              ...legs.map(([x, y]): Pole => ({
-                a: [x * 2.02, y * 2.02, -0.6],
-                b: at(x, y, top),
-                r: 0.2,
-                t: 0.165,
-              })),
-              // 後ろへ引く斜めの柱。巻き胴の引きを受ける。
-              { a: [-1.75, -4.9, -0.6], b: [-0.95, -1.1, 6.9], r: 0.18, t: 0.15 },
-              { a: [1.75, -4.9, -0.6], b: [0.95, -1.1, 6.9], r: 0.18, t: 0.15 },
-              { a: [-1.5, -3.7, 1.95], b: [1.5, -3.7, 1.9], r: 0.1 },
-              { a: [-1.22, -2.6, 4], b: [1.22, -2.6, 4.05], r: 0.09 },
               ...ring(2.75, 0.12),
-              ...ring(5.2),
+              ...ring(5.2, 0.09, false),
               ...ring(top, 0.13),
-              ...cross(0.2, 2.7, [-1, -1], [1, -1]),
-              ...cross(0.2, 2.7, [-1, -1], [-1, 1]).slice(0, 1),
-              ...cross(0.2, 2.7, [1, -1], [1, 1]).slice(0, 1),
-              ...cross(2.8, 5.15, [-1, 1], [1, 1]),
-              ...cross(2.8, 5.15, [1, -1], [1, 1]),
-              ...cross(2.8, 5.15, [-1, -1], [-1, 1]).slice(1),
-              ...cross(5.25, 7.6, [-1, 1], [1, 1]).slice(0, 1),
-              ...cross(5.25, 7.6, [1, 1], [1, -1]).slice(0, 1),
-              // 骨を受ける二本の梁。
-              { a: [-0.32, -1.5, top + 0.2], b: [-0.32, 1.45, top + 0.2], r: 0.13 },
-              { a: [0.32, -1.5, top + 0.2], b: [0.32, 1.45, top + 0.2], r: 0.13 },
+              // 背骨の輪を受ける二本の梁。
+              { a: [-0.42, -1.5, top + 0.2], b: [-0.42, 1.45, top + 0.2], r: 0.13 },
+              { a: [0.42, -1.5, top + 0.2], b: [0.42, 1.45, top + 0.2], r: 0.13 },
+              { a: at(-1, -1, 2.9), b: at(-1, 1, 5.05), r: 0.07 },
+              { a: at(1, 1, 2.9), b: at(1, -1, 5.05), r: 0.07 },
+              { a: at(-1, -1, 5.3), b: at(1, -1, 7.5), r: 0.07 },
             ],
             5,
           ),
@@ -176,70 +205,119 @@ export function headframe(): Part {
             rag: 0.7,
             gone: [4, 5, 11],
           }),
-          wraps([
-            ...legs.map(([x, y]) => ({ p: at(x, y, 2.75), r: 0.21, h: 0.3 })),
-            { p: at(-1, 1, 5.2), r: 0.19, h: 0.24 },
-            { p: at(1, 1, 5.2), r: 0.19, h: 0.24 },
+          ...legs.flatMap(([x, y]) => [
+            lashing(at(x, y, 2.78), 0.25, 0.2),
+            lashing(at(x, y, 5.2), 0.23, 0.15),
+            lashing(at(x, y, top + 0.02), 0.26, 0.18),
           ]),
-          within([-0.5, -1.1, 7.2], [0.5, 1.1, 9.4], (x, y, z) => saddle(x, y, z - 8.25)),
-          // 骨の後ろ半分を覆う小屋根。
-          poles([
-            { a: [-0.75, -1.1, 7.8], b: [-0.75, -1.05, 9.2], r: 0.08 },
-            { a: [0.75, -1.1, 7.8], b: [0.75, -1.05, 9.2], r: 0.08 },
-            { a: [-0.75, -0.3, 7.8], b: [-0.75, -0.35, 9.55], r: 0.08 },
-            { a: [0.75, -0.3, 7.8], b: [0.75, -0.35, 9.55], r: 0.08 },
-          ]),
-          pent({
-            x0: -1.15,
-            x1: 1.15,
-            y0: -0.25,
-            z0: 9.6,
-            y1: -1.75,
-            z1: 8.95,
-            cover: 'plank',
-            seed: 7,
-          }),
-          sinew(
-            [
-              [0, 0.05, 3.05],
-              [0, 0.72, 8.25],
-              [0, 0.55, 8.78],
-              [0, 0, 9.0],
-              [0, -0.55, 8.78],
-              [0, -0.74, 8.3],
-              [0, -3.5, 1.45],
-            ],
-            0.075,
-            3,
-          ),
-          // 坑へ下りる者が結んだ布。
-          (x, y, z) => knotted(x - 1.86, y - 1.86, z - 1.5, 0.21, 0.5, 5, true),
-          (x, y, z) => knotted(x + 1.87, y - 1.87, z - 1.3, 0.21, 0.42, 8, false),
-          (x, y, z) => knotted(x + 1.86, y - 1.86, z - 1.72, 0.2, 0.3, 3, true),
-          drum,
-          poles([
-            { a: [-1.1, -3.7, -0.6], b: [-1.1, -3.7, 1.35], r: 0.15 },
-            { a: [1.1, -3.7, -0.6], b: [1.1, -3.7, 1.35], r: 0.15 },
-          ]),
+          over(-0.1, 0.075, 3),
+          over(0.1, 0.07, 9),
+          sinew([lines[0]![0]!, ...lines[0]!.slice(1)], 0.05, 2),
+          sinew(lines[1]!, 0.05, 6),
+          sinew(lines[2]!, 0.05, 8),
+          ...lines.map((q, i) => rags(q, 0.42, i + 3, 0.75)),
+          (x, y, z) => knotted(x - 1.9, y - 1.9, z - 1.5, 0.29, 0.5, 5, true),
+          (x, y, z) => knotted(x + 1.9, y - 1.9, z - 1.3, 0.29, 0.42, 8, false),
           (x, y, z) => lamp(x - 1.62, y - 1.75, z - 2.15),
           (x, y, z) => put(rod(x, y, z, [1.62, 1.75, 2.5], [1.6, 1.62, 2.75], 0.03), stuff.iron),
           ore(pile(-2, 2.3, 0.45, 0.35, 0.3, 9, 5)),
         ),
         floors: [floorOf(apron)],
         solids: [
-          ...legs.map(([x, y]) => block(x * 1.9, y * 1.9, 0.42, 0.42, 7)),
+          ...legs.map(([x, y]) => block(x * 1.9, y * 1.9, 0.42, 0.42, 7, { stuff: 'flesh' })),
           block(0, -1.35, 2.9, 0.3, 2.4),
           block(-1.31, 0, 0.3, 2.4, 0.95, { open: true }),
           block(1.31, 0, 0.3, 2.4, 0.95, { open: true }),
-          block(0, -3.7, 2.7, 1.1, 1.6),
-          block(-1.7, -4.7, 0.4, 0.6, 2),
-          block(1.7, -4.7, 0.4, 0.6, 2),
+          block(0, -3.7, 2.7, 1.1, 1.6, { stuff: 'flesh' }),
+          block(-1.7, -4.7, 0.4, 0.6, 2, { stuff: 'flesh' }),
+          block(1.7, -4.7, 0.4, 0.6, 2, { stuff: 'flesh' }),
         ],
-        glows: [{ x: 1.62, y: 1.75, z: 2.3, kind: 'candle', power: 1, reach: 6 }],
+        glows: [
+          { x: 1.62, y: 1.75, z: 2.3, kind: 'candle', power: 1, reach: 6 },
+          { x: 0, y: -2.6, z: 4.6, kind: 'blood', power: 0.5, reach: 7 },
+        ],
       },
     ],
     { moss: 0.12, seed: 9 },
   )
+}
+// 綱を滑らせる背骨の輪。鼓動のたびに少し回って戻る。原点は軸。
+export const liftWheel = (): Part => ({
+  lo: [-0.75, -1, -1],
+  hi: [0.75, 1, 1],
+  form: wrap(saddle),
+  growth: { moss: 0, shelter: () => true },
+})
+// 籠を引く腱。pull が 1 で縮んで太る。原点は櫓と同じ。
+export const liftPull = (pull: number): Part => {
+  const foot: P = [0, -3.75, 0.95],
+    head: P = [0, -1.35 - 0.38 * pull, 6.75 - 0.75 * pull],
+    rest: P = [0, -1.05, 7.35]
+  return {
+    lo: [-0.9, -4.6, 0.3],
+    hi: [0.9, -0.6, 7.7],
+    form: wrap(
+      join(
+        bundle(foot, head, 0.25 + 0.08 * pull, 4),
+        lashing(head, 0.26, 0.16, [0, 0.4, 1]),
+        ...[-0.1, 0.1].map((x) =>
+          sinew(
+            [
+              [x, head[1], head[2]],
+              [x * 1.2, rest[1], rest[2]],
+            ],
+            0.075,
+            5,
+          ),
+        ),
+        // 釘で刺した管。引くたびに血を送り込む。
+        vessel({
+          path: curve(
+            [
+              [0.62, -4.3, 0.5],
+              [0.5, -3.7, 1.7],
+              [0.36, -3, 2.7 - 0.2 * pull],
+              [0.16, -2.6, 3.4 - 0.3 * pull],
+            ],
+            3,
+          ),
+          r: 0.075,
+          end: 0.06,
+          seed: 5,
+          tie: 'nail',
+        }),
+      ),
+    ),
+    growth: { moss: 0, shelter: () => true },
+    slack: 0.16,
+  }
+}
+// 籠と釣り合わせる石。綱へ縛って下げる。吊り元は z=2.5、drop は下がる長さ。
+export const liftWeight = (drop: number): Part => {
+  const stone: P = [0, 0, 1.3 - drop]
+  return {
+    lo: [-0.6, -0.55, 0],
+    hi: [0.6, 0.55, 2.8],
+    form: wrap(
+      join(
+        lashing([0, 0, 2.52], 0.14, 0.1, [1, 0, 0]),
+        sinew([[0, 0, 2.5], stone], 0.05, 3),
+        (x, y, z) => {
+          const h = z - stone[2] + 0.35
+          put(
+            Math.hypot(x, y * 1.15, h * 0.92) - 0.42 + 0.12 * (cloud(x * 2, y * 2, h * 2) - 0.5),
+            stuff.crag,
+            1,
+            0.4,
+          )
+        },
+        lashing([0, 0, stone[2] - 0.35], 0.4, 0.07),
+        lashing([0, 0, stone[2] - 0.35], 0.4, 0.07, [1, 0.2, 0]),
+        lashing([0, 0, stone[2] + 0.12], 0.08, 0.1),
+      ),
+    ),
+    growth: { moss: 0.1 },
+  }
 }
 
 const cageEdge = (z: number): Pole[] => [

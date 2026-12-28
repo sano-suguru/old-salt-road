@@ -1,6 +1,7 @@
 import { ground, type Op } from '../../land.ts'
 import { fence, grove, things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
+import { lift } from './lift.ts'
 
 const quarter = Math.PI / 2
 export const floor = 3.4
@@ -92,8 +93,8 @@ function works(s: Site) {
   s.put('bonewayBend', 998, 499.4, { turn: -quarter })
   for (let x = 1001; x < 1037; x += 3)
     s.put('boneway', x, 499.4 + (x - 1001) * 0.08, { turn: quarter + 0.08 })
-  s.put('headframe', 1022, 495.2, { lit: true })
-  s.put('liftCage', 1022, 495.2, { when: 'mineLift' })
+  s.put('headframe', lift.x, lift.y, { lit: true })
+  s.put('liftCage', lift.x, lift.y, { when: 'mineLift' })
   // 崖の面。土だけの斜面にせず、割れた岩を見せる。
   things(s, [
     ['cliffTall', 990.4, 487.6, 0.06],
@@ -122,7 +123,7 @@ function works(s: Site) {
     ['lampBlood', 1034.6, 505.6, 0.5],
     ['brazier', 1016.6, 505.2, 0, { lit: true }],
     ['ropeCoil', 1018.2, 497.6, 0.3],
-    ['winch', 1026.4, 498.4, 0.3],
+    ['lampNiche', 1026.6, 497.8, -0.15],
     ['offering', 1019.4, 498.6, 0.4],
     ['offering', 1000.4, 492.7, -0.3],
     ['offering', 1054.6, 494.4, 0.9],
@@ -170,6 +171,10 @@ function works(s: Site) {
   s.post('knots', 'sign', '櫓に結んだ布', s.at(1019.4, 498.2), {
     text: '布には、坑へ下りた者の名が書いてある。上がった者は、自分でほどいていく。ほどいた跡は、三つしかない。',
     reach: 1.5,
+  })
+  s.post('liftRope', 'sign', '櫓の綱', s.at(1024.6, 491.6), {
+    text: '管を刺した所ごとに、布が巻いてある。骨の座には「あと三かご。それで終わりにする」と、何度も削ってある。',
+    reach: 2,
   })
   s.post('mouth', 'sign', '坑口の板', s.at(994.6, 495.8), {
     text: '板は外から打ってある。釘は、内側から抜かれている。',
