@@ -21,6 +21,7 @@ const acts: Record<string, readonly string[]> = {
   hen: [],
   wyvern: ['dive', 'snatch', 'bite', 'tail', 'roar'],
   harpy: ['shriek', 'dive', 'claw'],
+  wisp: ['flare'],
 }
 const forms: Record<string, readonly Partial<Subject>[]> = {
   wolf: [{ form: { low: 1 } }, { form: { low: 0.5 } }],
@@ -77,7 +78,9 @@ function play(kind: string, more: Partial<Subject>, seconds: number, speed = 0):
 }
 const numbers = ({ out, spots }: Shot) =>
   JSON.stringify([[...out.data.subarray(0, out.count * stride)], spots])
-const finite = (all: Shot[]) => all.every((f) => f.out.count > 0 && !/null/.test(numbers(f)))
+// 鬼火の光る体は画面の絵で重ねるので、消えて膜が残るまでは断面がない。
+const finite = (all: Shot[], bare = false) =>
+  all.every((f) => (bare || f.out.count > 0) && !/null/.test(numbers(f)))
 const volumeOf = (used: Iterable<Volumes['models'][number]>) => {
   let sum = 0
   for (const v of new Set(used)) {
@@ -112,13 +115,19 @@ test.each(kinds)('%s は全ての動作で有限の位置に描かれる', (kind
     ] as const)
       for (const aloft of flyers.has(kind) ? [0, 3] : [0])
         expect(
-          finite(play(kind, { aloft, act: { name, t: 0, wind, hit, rest } }, wind + hit + rest)),
+          finite(
+            play(kind, { aloft, act: { name, t: 0, wind, hit, rest } }, wind + hit + rest),
+            kind === 'wisp',
+          ),
           name,
         ).toBe(true)
 })
 test.each(kinds)('%s は全ての状態で有限の位置に描かれる', (kind) => {
   for (const state of states(kind))
-    expect(finite(play(kind, state, 0.4, state.dead ? 0 : 1.5)), JSON.stringify(state)).toBe(true)
+    expect(
+      finite(play(kind, state, 0.4, state.dead ? 0 : 1.5), kind === 'wisp' && !state.dead),
+      JSON.stringify(state),
+    ).toBe(true)
 })
 test.each(kinds)('%s は同じ入力から同じ姿になる', (kind) => {
   const name = acts[kind]![0]
