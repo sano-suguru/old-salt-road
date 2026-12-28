@@ -411,6 +411,8 @@ export class App {
     this.started = 0
     this.wait = 0
     this.hud.root.style.display = 'none'
+    // 前の人に武器を渡した印を消す。残すと、舟が描けるまで、押しても選べない。
+    this.passage.choose(this.chosen, performance.now() / 1000)
     const draw = () =>
       classPanel(
         this.chosen,
