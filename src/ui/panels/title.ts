@@ -28,13 +28,13 @@ export function titlePanel(a: TitleActs) {
         ),
       button('世界を選ぶ', a.worlds),
       button('設定', a.settings),
-      button('素材と権利', a.about),
+      button('素材と権利', a.about, 'plain'),
     ),
   )
 }
 const briefParts = (b: Brief) => [
   `${classNames[b.cls] ?? ''}・${kanji(b.nth)}人目　${b.day}日目の${partOfDay(b.hour)}`,
-  `${regionNames[b.region] ?? '街道'}　楔 ${b.stakes} / 4`,
+  `${regionNames[b.region]}　楔 ${b.stakes} / 4`,
 ]
 const briefWords = (b: Brief) => briefParts(b).join('　')
 type WorldActs = {
