@@ -400,7 +400,11 @@ export class App {
         const seed = Math.floor(Math.random() * 2 ** 31)
         void this.enter(newState(seed, cls, landing(this.site)), true)
       },
-      () => this.title(),
+      // 世界の一覧から来たので、そこへ戻す。
+      () => {
+        this.title()
+        this.worlds()
+      },
     )
   }
   private pickClass(nth: number, go: (c: ClassId) => void, back?: () => void) {

@@ -84,7 +84,7 @@ test('番人になった後は、次の主人公で続ける。題名へ戻っ�
       { timeout: 30000 },
     )
     .toBeGreaterThan(0)
-  if (await screen(page, 'ending').count()) await pressIn(page, '次の主人公で続ける')
+  if (await screen(page, 'ending').count()) await pressIn(page, '次の舟を待つ')
   await pickClass(page, 'hunter')
   await playing(page)
   expect((await hero(page)).nth).toBe(2)
