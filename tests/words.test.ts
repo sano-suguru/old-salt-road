@@ -96,6 +96,6 @@ describe('地図に出る今の目的', () => {
     expect(aimWord(g.state)).toContain('町の下の水路')
     const paper = g.site.posts.find((p) => p.name === '握られた紙')!
     g.set(`read/${paper.id}`)
-    expect(aimWord(g.state)).toContain('酒場の厨房')
+    expect(aimWord(g.state)).toContain('市場の北側の赤い屋根の酒場')
   })
 })
