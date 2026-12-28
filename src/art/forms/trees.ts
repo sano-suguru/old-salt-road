@@ -57,7 +57,7 @@ export function tree(seed: number) {
         z = q.z + rise * r * 0.75
       const hue = chance(i, 14, seed)
       const ink =
-        base + Math.floor(clamp(0.2 + 0.5 * step(-0.5, 0.9, rise) + 0.24 * hue) * (steps - 1))
+        base + Math.floor(clamp(0.08 + 0.4 * step(-0.5, 0.9, rise) + 0.2 * hue) * (steps - 1))
       const way = bearing(u * 0.6 + (hue - 0.5) * 0.5, v * 0.6, 0.5 + rise * 0.6)
       for (const [da, db, dc, k] of [
         [0, 0, 0, 0],

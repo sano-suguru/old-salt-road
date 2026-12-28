@@ -95,7 +95,7 @@ const bluff = (tall: number, seed: number): Part => ({
 export const nature: Parts = {
   oakB: standing(broad(11, [tone.moss], tone.ivy), 0.42, 4, { ivy: 0.1, seed: 3 }),
   oakC: standing(
-    broad(24, [tone.hay, tone.russet, tone.russet], tone.russet, {
+    broad(24, [tone.hay, tone.clay, tone.hay], tone.clay, {
       tall: 5.8,
       count: 8,
       lean: 0.8,

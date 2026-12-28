@@ -73,6 +73,8 @@ const glossy: Partial<Record<Tone, number>> = {
   mire: 36,
   flesh: 120,
   gore: 190,
+  // 角の照り返しを付けない。細かい葉ではほぼ全体に乗り、血の赤が桃色に見える。
+  russet: 0,
   verdigris: 110,
   wax: 60,
 }

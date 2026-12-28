@@ -82,7 +82,7 @@ export const common: Parts = {
     form: wrap(oak.form),
     growth: { ivy: 0.06, moss: 0.4 },
     slack: 0.1,
-    detail: oak.crown(1400, tone.russet),
+    detail: oak.crown(1400, tone.hay),
     solids: round(0.4, 4, true),
   },
   maple: {

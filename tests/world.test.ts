@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { build, found, proven } from '../src/world/build.ts'
+import { toBlood } from '../src/world/land.ts'
 import { run, village } from './sim-arena.ts'
 import { unreached } from './world-walk.ts'
 
@@ -69,5 +70,15 @@ describe('世界の配置', () => {
       const ids = list.map((v) => v.id)
       expect(ids.filter((v, i) => ids.indexOf(v) !== i)).toEqual([])
     }
+  })
+  it('赤い木は、神の血が流れている所の近くにだけ生える', () => {
+    const above = build(1).items.filter((i) => !i.layer),
+      wet = above.filter((i) => /^(blood|lampBlood|ribVein)/.test(i.part)),
+      red = above.filter((i) => ['maple', 'bushRed'].includes(i.part))
+    expect(red.length).toBeGreaterThan(100)
+    const dry = red.filter(
+      (i) => toBlood(i.x, i.y) > 24 && !wet.some((w) => Math.hypot(w.x - i.x, w.y - i.y) < 24),
+    )
+    expect(dry.map((i) => `${i.part} ${i.x.toFixed(0)},${i.y.toFixed(0)}`)).toEqual([])
   })
 })

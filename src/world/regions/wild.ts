@@ -2,7 +2,7 @@ import { beaten } from './camps.ts'
 import { chance, cloud } from '../../art/grain.ts'
 import { TAU } from '../../core/math.ts'
 import { outside, roads, size, within, type Place } from '../chart.ts'
-import { curved, tract } from '../land.ts'
+import { curved, toBlood, tract } from '../land.ts'
 import { roadside, vacant } from '../lay/outside.ts'
 import type { Region } from '../region.ts'
 import type { Site } from '../site.ts'
@@ -11,6 +11,8 @@ import { scatter } from './scatter.ts'
 
 // 地域の外の野原。林、藪、岩場、草地を、地形とまとまりに沿って埋める。
 const step = 11
+// 地下に神の血が流れる所だけ、木と藪が赤い。遠くからも血の筋をたどれる。
+const reddens = (x: number, y: number, k: number) => toBlood(x, y) < 9 + 9 * hash(k + 0.37)
 const hash = (k: number) => chance(Math.floor(k * 1024), 3, 41)
 type Stand = {
   tall: readonly string[]
@@ -19,8 +21,8 @@ type Stand = {
 }
 const stands = {
   oak: {
-    tall: ['oak', 'oakB', 'oakC', 'maple', 'birch'],
-    low: ['bush', 'bushRed', 'bramble', 'sapling', 'logFallen'],
+    tall: ['oak', 'oakB', 'oakC', 'birch'],
+    low: ['bush', 'bramble', 'sapling', 'logFallen'],
     near: ['fern', 'ferns', 'leafPile', 'mushroomRing', 'tallGrass'],
   },
   pine: {
@@ -41,7 +43,7 @@ const stands = {
   // 枯れ野。木は少なく、立ち枯れと石が目印になる。
   heath: {
     tall: ['thornTree', 'oakDead'],
-    low: ['standingStone', 'bramble', 'thornTree', 'rockBigB', 'bushRed'],
+    low: ['standingStone', 'bramble', 'thornTree', 'rockBigB'],
     near: ['tallGrassB', 'thistle', 'tallGrassB', 'rockC'],
   },
   // 湿った窪地。
@@ -51,8 +53,8 @@ const stands = {
     near: ['reeds', 'fern', 'mossMound', 'ferns'],
   },
   meadow: {
-    tall: ['oakB', 'appleTree', 'maple'],
-    low: ['bush', 'bushRed', 'bramble', 'tallGrass'],
+    tall: ['oakB', 'appleTree', 'oakC'],
+    low: ['bush', 'bramble', 'tallGrass'],
     near: ['tallGrass', 'tallGrassB', 'flowersPale', 'thistle', 'flowersWhite'],
   },
 } satisfies Record<string, Stand>
@@ -116,7 +118,8 @@ export const wild: Region = {
         // 道から遠い林は、木だけを置いて軽くする。
         const far = near > 45
         if (wood ? odds < 0.86 : odds < 0.16) tree(s, stand, x, y, k)
-        if (odds > (far ? 0.86 : wood ? 0.3 : 0.45)) drop(s, stand.low, x, y, k + 0.13, 4.2, 1.1)
+        const low = reddens(x, y, k) ? ['bushRed', ...stand.low] : stand.low
+        if (odds > (far ? 0.86 : wood ? 0.3 : 0.45)) drop(s, low, x, y, k + 0.13, 4.2, 1.1)
         if (!far)
           for (let n = 0; n < (wood ? 3 : 2); n++)
             drop(s, stand.near, x, y, k + 0.29 + n * 0.17, 5.6, 0.7)
@@ -157,7 +160,9 @@ function rim(s: Site, x: number, y: number, k: number) {
 function tree(s: Site, stand: Stand, x: number, y: number, k: number) {
   // 道の手前で視界を塞がないよう、幹を離す。
   if (beaten(x, y) || !vacant(s, x, y, 1.6, 2.6)) return
-  const name = stand.tall[Math.floor(hash(k + 0.61) * stand.tall.length)]!
+  const name = reddens(x, y, k)
+    ? 'maple'
+    : stand.tall[Math.floor(hash(k + 0.61) * stand.tall.length)]!
   s.put(name, x, y, {
     z: s.survey.land.peek(x, y).h,
     turn: hash(k + 0.5) * TAU,
