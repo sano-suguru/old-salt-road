@@ -226,6 +226,15 @@ const voiced: Record<string, Said> = {
     roar: '大勢の叫び声',
     growl: '大勢のうめき声',
   },
+  louse: {
+    step: '鉤爪が地面を掴む音',
+    growl: '腹の奥で血の揺れる音',
+    sniff: '触角の擦れる音',
+    chew: '血を吸い上げる音',
+    roar: '殻の軋む音',
+    shriek: '空気の漏れる高い音',
+    sizzle: '腹の焼ける音',
+  },
   bailer: {
     step: '桶の揺れる重い足音',
     pour: '血を汲む湿った音',

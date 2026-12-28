@@ -94,6 +94,7 @@ export type Brain =
   | 'wisp'
   | 'lamplighter'
   | 'bailer'
+  | 'louse'
   | 'lodger'
   | 'boss'
 const grab = (harm: number, o: Partial<Blow> = {}): Blow => ({
@@ -1121,6 +1122,59 @@ export const foes = {
     break: 30,
     brain: 'bailer',
     loot: 'blood',
+  },
+  louse: {
+    name: '大虱',
+    size: 'large',
+    r: 1.5,
+    tall: 2.9,
+    hp: 520,
+    poise: 260,
+    slow: 0.6,
+    walk: 0.7,
+    fast: 2.4,
+    turn: 1.1,
+    sight: 0,
+    hear: 0,
+    armour: { slash: 0.55, pierce: 0.75, blunt: 0.85 },
+    // 仰け反って腹を見せている間だけ、深く斬れる。
+    weak: { open: 2.4, legs: 1.2 },
+    blows: [
+      {
+        name: 'prick',
+        beat: [36, 5, 44],
+        reach: 4.6,
+        arc: 0.26,
+        near: 2.4,
+        harm: 26,
+        how: 'pierce',
+        cool: 70,
+      },
+      {
+        name: 'clutch',
+        beat: [32, 6, 38],
+        reach: 3.3,
+        arc: 1.5,
+        harm: 27,
+        how: 'slash',
+        push: 1.5,
+        cool: 60,
+      },
+      {
+        name: 'press',
+        beat: [50, 5, 52],
+        reach: 2.7,
+        arc: 7,
+        harm: 36,
+        how: 'crush',
+        push: 4,
+        cool: 170,
+      },
+    ],
+    break: 60,
+    brain: 'louse',
+    loot: 'blood',
+    heavy: true,
   },
   bowel: {
     name: '腸の蛇',

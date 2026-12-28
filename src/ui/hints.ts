@@ -186,6 +186,11 @@ export const hints: readonly Hint[] = [
     long: 10,
   },
   {
+    id: 'louse',
+    text: '目も耳もなく、熱に寄ってくる。火を置くと腹で押し消し、焼けて仰け反る。その間は腹が無防備になる',
+    long: 10,
+  },
+  {
     id: 'bailer',
     text: '桶が空になると、血溜まりへ汲みに戻る。背の桶は、後ろから打ち続けると割れる',
     long: 10,

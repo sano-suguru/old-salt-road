@@ -541,6 +541,34 @@ export const creatures: Record<string, Creature> = {
       use('churn', 0.5, { at: 0.15 }),
     ],
   },
+  louse: {
+    calm: [
+      use('leather', 0.35, { rate: 0.5 }),
+      use('gurgle', 0.4, { at: 0.3, rate: 0.42, length: 1.6 }),
+    ],
+    fierce: [
+      use('bigCreak', 0.5, { rate: 0.7, length: 1 }),
+      use('leather', 0.6, { rate: 0.4 }),
+      use('churn', 0.5, { at: 0.2, rate: 0.6 }),
+    ],
+    says: {
+      growl: [use('churn', 0.8, { rate: 0.45 }), use('deep', 0.4, { rate: 0.8 })],
+      sniff: [
+        use('creak', 0.4, { rate: 1.7, length: 0.5 }),
+        use('creak', 0.3, { at: 0.3, rate: 2 }),
+      ],
+      chew: [use('gurgle', 0.6, { rate: 0.6 }), use('gore', 0.3, { at: 0.2, rate: 0.6 })],
+      shriek: [
+        use('wheeze', 0.9, { rate: 1.9, length: 1.4 }),
+        use('tusk', 0.4, { at: 0.05, rate: 1.3 }),
+      ],
+    },
+    step: (g) => [
+      use('knock', 0.4, { rate: 0.5 }),
+      use('dragBody', 0.35, { at: 0.12, rate: 0.6, length: 0.6 }),
+      ...vary(g, { rate: 0.6, gain: 0.6 }),
+    ],
+  },
   bailer: {
     calm: [
       use('wheeze', 0.55, { rate: 0.55, length: 1.8, attack: 0.3 }),

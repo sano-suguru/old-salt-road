@@ -198,6 +198,18 @@ function dead(s: Site) {
   s.seat('hand5', 'hand', s.at(562, 722.6))
   s.seat('digger', 'walker', { ...s.at(543, 689.6), turn: 0.4 }, { routine: 'hoe' })
   s.seat('scribe', 'walker', { ...s.at(467.4, 696.6), turn: quarter }, { routine: 'sit' })
+  // 遺体の山から山へ、血を吸って回る。
+  s.seat(
+    'louse',
+    'louse',
+    { ...s.at(516.1, 711), turn: 2.38 },
+    {
+      rounds: [
+        { x: 513.6, y: 713.4 },
+        { x: 526.6, y: 722.4 },
+      ],
+    },
+  )
   s.seat('watch1', 'runner', { ...s.at(490, 728.4), turn: -0.6 }, { routine: 'stand' })
   s.seat('watch2', 'runner', { ...s.at(573, 727.4), turn: -2.2 }, { routine: 'stand' })
   s.seat('oswald', 'oswald', { ...s.at(540, 744), turn: -quarter })
