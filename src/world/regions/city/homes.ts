@@ -121,7 +121,7 @@ function main(s: Site) {
   })
   s.seat('chandler/rat', 'rat', inside(roomOf(chandler, '作業場')))
   s.seat('chandler/rat2', 'rat', inside(roomOf(chandler, '作業場'), 0.4, 0.5))
-  // 仕立屋。採寸の途中で止まったままの死者が、戸に背を向けて立っている。
+  // 仕立屋。昼は裁ち台のそばに立ち、夜になると遺体を拾いに外へ出る。
   const tailor = lot(s, 'cityB', '仕立屋', 930.1, 349.8, -33, { look: 'teal' })
   dwell(s, 'tailor', tailor, {
     土間: [
@@ -135,12 +135,9 @@ function main(s: Site) {
     台所: ['hearth', 'stool'],
     下宿人の部屋: ['cot', ['chest', { table: 'chest' }], 'chair'],
   })
-  s.seat(
-    'tailor/fit',
-    'walker',
-    { ...inside(roomOf(tailor, '土間'), -0.9, 0.9), turn: 2 },
-    { routine: 'weave' },
-  )
+  s.seat('tailor/fit', 'tailor', { ...inside(roomOf(tailor, '土間'), -0.9, 0.9), turn: 2 })
+  // 前の夜に縫い上げて、店の前へ置いた体。
+  s.seat('tailor/sewn', 'sewn', { ...s.at(937, 351.6), turn: 0.7 }, { mood: 'corpse' })
   s.seat(
     'tailor/run',
     'runner',

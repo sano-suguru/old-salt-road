@@ -29,6 +29,7 @@ import { pilgrim } from './pilgrim.ts'
 import * as small from './small.ts'
 import { wisp } from './wisp.ts'
 import { arise, calmed, settleSeat, spawn } from './spawn.ts'
+import { sewn, tailor } from './tailor.ts'
 
 // 敵全体の進行。主人公の近くだけを毎 tick 動かし、遠くは止めておく。
 export const reach = { wake: 62, seat: 74, most: 42 } as const
@@ -67,6 +68,8 @@ const brains: Record<Exclude<Brain, 'boss'>, Think> = {
   lamplighter,
   bailer,
   louse,
+  tailor,
+  sewn,
   lodger,
 }
 // 離れても諦めず、片付けもしない者。

@@ -226,6 +226,20 @@ const voiced: Record<string, Said> = {
     roar: '大勢の叫び声',
     growl: '大勢のうめき声',
   },
+  tailor: {
+    step: '裾を引く足音',
+    growl: '縫った口の奥の唸り',
+    moan: '縫った口の鼻歌',
+    breath: '鼻から漏れる息',
+    tendon: '糸を引き締める音',
+    drag: '遺体を担ぎ上げる音',
+  },
+  sewn: {
+    step: '揃わない重い足音',
+    growl: '重なった唸り声',
+    moan: '重なった呻き声',
+    breath: 'いくつもの息',
+  },
   louse: {
     step: '鉤爪が地面を掴む音',
     growl: '腹の奥で血の揺れる音',

@@ -95,6 +95,8 @@ export type Brain =
   | 'lamplighter'
   | 'bailer'
   | 'louse'
+  | 'tailor'
+  | 'sewn'
   | 'lodger'
   | 'boss'
 const grab = (harm: number, o: Partial<Blow> = {}): Blow => ({
@@ -1123,6 +1125,94 @@ export const foes = {
     brain: 'bailer',
     loot: 'blood',
   },
+  tailor: {
+    name: '仕立屋',
+    size: 'human',
+    r: 0.32,
+    tall: 2.2,
+    hp: 130,
+    poise: 48,
+    slow: 0.4,
+    walk: 1,
+    fast: 2.3,
+    turn: 3,
+    sight: 13,
+    hear: 1.1,
+    smell: 14,
+    weak: { back: 1.4 },
+    blows: [
+      {
+        name: 'needle',
+        beat: [26, 4, 30],
+        reach: 2,
+        arc: 0.7,
+        harm: 22,
+        how: 'pierce',
+        dash: 0.7,
+        cool: 80,
+      },
+      {
+        // 傷は、糸が届いた時に付ける。
+        name: 'cast',
+        beat: [38, 6, 36],
+        reach: 6.2,
+        arc: 0.12,
+        near: 2.6,
+        harm: 0,
+        how: 'pierce',
+        cool: 170,
+      },
+    ],
+    climb: true,
+    break: 14,
+    brain: 'tailor',
+    loot: 'dead',
+  },
+  // 仕立屋が縫い上げた体。倒れた姿で置かれ、次の夜に起きる。
+  sewn: {
+    name: '縫い合わせた遺体',
+    size: 'large',
+    r: 0.7,
+    tall: 2.8,
+    hp: 320,
+    poise: 130,
+    slow: 0.6,
+    walk: 0.8,
+    fast: 2,
+    turn: 1.6,
+    sight: 12,
+    hear: 1.2,
+    smell: 9,
+    armour: { slash: 1.15, blunt: 0.8 },
+    weak: { open: 1.7 },
+    blows: [
+      {
+        name: 'sweep',
+        beat: [32, 7, 34],
+        reach: 2.9,
+        arc: 2.3,
+        harm: 27,
+        how: 'crush',
+        push: 3,
+        cool: 60,
+      },
+      {
+        name: 'slam',
+        beat: [40, 4, 46],
+        reach: 3,
+        arc: 0.8,
+        harm: 36,
+        how: 'crush',
+        push: 1.5,
+        cool: 90,
+      },
+    ],
+    break: 45,
+    brain: 'sewn',
+    rises: true,
+    loot: 'dead',
+    heavy: true,
+  },
   louse: {
     name: '大虱',
     size: 'large',
@@ -1783,7 +1873,16 @@ export const bosses = [
 ] as const
 // 昼に襲わない、起き上がった人。
 export const isDead = (kind: string) =>
-  ['walker', 'runner', 'crawler', 'bloated', 'armored', 'paired', 'headless', 'drowned'].includes(
-    kind,
-  )
+  [
+    'walker',
+    'runner',
+    'crawler',
+    'bloated',
+    'armored',
+    'paired',
+    'headless',
+    'drowned',
+    'tailor',
+    'sewn',
+  ].includes(kind)
 export const isAnimal = (kind: string) => ['hare', 'hen', 'crow', 'dog'].includes(kind)

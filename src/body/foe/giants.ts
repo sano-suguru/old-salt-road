@@ -7,6 +7,8 @@ import { bailer } from './bailer.ts'
 import { caller } from './caller.ts'
 import { sexton } from './sexton.ts'
 import { louse } from './louse.ts'
+import { sewn } from './sewn.ts'
+import { tailor } from './tailor.ts'
 import { congregation } from './congregation.ts'
 import { lamplighter } from './lamplighter.ts'
 import { lodger } from './lodger.ts'
@@ -26,5 +28,7 @@ export const giants: Record<string, Body> = {
   bailer,
   lamplighter,
   louse,
+  tailor,
+  sewn,
   lodger,
 }

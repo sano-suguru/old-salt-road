@@ -284,6 +284,9 @@ function square(s: Site) {
     fixed: ['turnip*2', 'cabbage', 'rope'],
     reach: 2,
   })
+  // 物干しの布で遺体を縫う者と、縫い上げた体。
+  s.seat('tailor', 'tailor', { ...s.at(1294.6, 390.8), turn: Math.PI })
+  s.seat('sewn', 'sewn', { ...s.at(1296.4, 387.4), turn: 1.2 }, { mood: 'corpse' })
   // 声に聞き入る者たち。窪地の方を向いて立ち、大きな音がするまで動かない。
   const list = [
     [1334, 372, 0],

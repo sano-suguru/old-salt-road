@@ -343,6 +343,21 @@ export function hurtFoe(g: Game, f: Foe, c: Cut): boolean {
       mark(g, 'blood', { ...f, x: f.x + Math.cos(i * 1.6), y: f.y + Math.sin(i * 1.6) }, 0.5)
     if (c.by === 'hero') g.say('桶が割れ、血が流れ出た')
   }
+  // 縫い合わせた遺体は、斬り続けると束ねた腕の縫い目が裂ける。
+  if (
+    f.kind === 'sewn' &&
+    c.how === 'slash' &&
+    f.hp > 0 &&
+    !f.form['torn'] &&
+    (f.form['rip'] = (f.form['rip'] ?? 0) + harm) > 85
+  ) {
+    f.form['torn'] = 1
+    f.lost.push('armR')
+    f.stagger = 80
+    delete f.act
+    g.sound('fall', f, 14, { by: c.by, stuff: 'flesh', who: f.kind })
+    if (c.by === 'hero') g.say('縫い目が裂け、束ねた腕が落ちた')
+  }
   if (f.hp <= 0) {
     fell(g, f, c.from, c.by, c.quiet)
     return true

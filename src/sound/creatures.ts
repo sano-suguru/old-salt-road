@@ -541,6 +541,38 @@ export const creatures: Record<string, Creature> = {
       use('churn', 0.5, { at: 0.15 }),
     ],
   },
+  tailor: {
+    calm: [use('prayer', 0.5, { rate: 1.12, low: 700, length: 2.2, attack: 0.3 })],
+    fierce: [
+      use('throat', 0.7, { rate: 1.3, low: 900 }),
+      use('leather', 0.4, { at: 0.1, rate: 1.4 }),
+    ],
+    says: {
+      breath: [use('wheeze', 0.4, { rate: 1.3, length: 0.9, attack: 0.1 })],
+      die: throes('wheeze', 1.15),
+    },
+    step: (g) => [use('leather', 0.35, { rate: 0.9 }), ...vary(g, { rate: 0.95, gain: 0.45 })],
+  },
+  sewn: {
+    calm: [
+      use('moan', 0.6, { rate: 0.74, attack: 0.08 }),
+      use('moan', 0.45, { at: 0.25, rate: 1.02 }),
+      use('wheeze', 0.3, { at: 0.5, rate: 0.8 }),
+    ],
+    fierce: [
+      use('throat', 0.8, { rate: 0.72 }),
+      use('moan', 0.6, { at: 0.1, rate: 1.15 }),
+      use('bark', 0.4, { at: 0.2, rate: 0.7 }),
+    ],
+    says: {
+      breath: [use('wheeze', 0.5, { rate: 0.7, length: 1.4, attack: 0.15 })],
+      die: throes('moan', 0.7),
+    },
+    step: (g) => [
+      use('dragBody', 0.35, { at: 0.1, rate: 0.75, length: 0.6 }),
+      ...vary(g, { rate: 0.66, gain: 0.8 }),
+    ],
+  },
   louse: {
     calm: [
       use('leather', 0.35, { rate: 0.5 }),
