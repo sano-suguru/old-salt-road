@@ -418,6 +418,8 @@ export class Scene {
       if (f.form['hidden'] && !(f.form['hidden'] < 1) && !burrowing(f)) continue
       const s = foeSubject(g, f, p, k, beat, fade)
       if (f.kind === 'oswald') s.ties = tied(g, f).map((m) => nape(this.place(m.id, m, k), m.rise))
+      if (f.kind === 'lamplighter' && f.form['ax'] !== undefined)
+        s.ties = [{ x: f.form['ax'], y: f.form['ay']!, z: f.form['az']! }]
       this.person(s, seconds)
       // 主人公に見えていて、間合いに入っている敵。物に隠れた時に、主人公と一緒に透かす。
       if (

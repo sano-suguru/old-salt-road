@@ -198,6 +198,8 @@ export type Foe = Pos & {
   form: Record<string, number>
   // 群れや出来事の名。
   band?: string
+  // 点灯夫をつないでいる灯りの旗。
+  lamp?: string
   // 最後に足音を立てた所。
   trod?: { x: number; y: number }
   // 最後に足跡を残した所と、その足。

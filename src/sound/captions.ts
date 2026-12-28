@@ -232,6 +232,14 @@ const voiced: Record<string, Said> = {
     moan: '大きな骨の軋む音',
     roar: '鐘と骨のけたたましい音',
   },
+  lamplighter: {
+    step: '棒を突く足音',
+    moan: '管を通る息',
+    call: '灯りを掲げて呼ばわる声',
+    creak: '管の張る音',
+    roar: '長い棒を引く音',
+    heave: '棒を振り下ろす音',
+  },
   pilgrim: {
     step: '高い所を踏む重い足音',
     bell: '高い所で揺れる鈴の音',

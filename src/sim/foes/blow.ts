@@ -121,7 +121,7 @@ export function swing(g: Game, f: Foe, d: FoeDef, v: View): boolean {
       f.vx *= 0.8
       f.vy *= 0.8
     }
-    land(g, f, d, b)
+    if (b.harm || b.grip) land(g, f, d, b)
     return false
   }
   const ease = spare(g, f, d, a.aim!) > 0 ? 0.86 : 0

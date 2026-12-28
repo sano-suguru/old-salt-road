@@ -1,5 +1,6 @@
 import type { Region } from '../region.ts'
 import type { Site } from '../site.ts'
+import { keeper, lamp } from '../lay/lamp.ts'
 import { verge } from '../lay/wayside.ts'
 import { camps, trodden } from './camps.ts'
 import { wear } from './wear.ts'
@@ -27,7 +28,7 @@ export const road: Region = {
 function toVillage(s: Site) {
   let v = verge(s, 'ferry-village', 0.13)
   // 道を外れないように、灯りを次の灯りが見える間隔で続ける。
-  for (const [u, side, lamp] of [
+  for (const [u, side, kind] of [
     [0.1, 2.6, 'lampOld'],
     [0.2, -2.6, 'lampBlood'],
     [0.3, 2.4, 'lampBlood'],
@@ -38,7 +39,7 @@ function toVillage(s: Site) {
     [0.79, -2.6, 'lampBlood'],
     [0.88, 2.8, 'lampBlood'],
   ] as const)
-    verge(s, 'ferry-village', u).put(lamp, 0, side, side > 0 ? -q : q)
+    verge(s, 'ferry-village', u).put(kind, 0, side, side > 0 ? -q : q)
   v.put('fenceBroken', 0, 3.4)
   v.put('fenceRail', 3, 3.6, 0.1)
   v.put('gibbet', -3, -4.8, q)
@@ -344,6 +345,14 @@ function toFortress(s: Site) {
   // 乗り手を失った軍馬が、城塞の前の草地を回り続けている。
   v = verge(s, 'city-fortress', 0.84)
   s.seat('charger2', 'charger', v.at(0, 13))
+  v = verge(s, 'city-fortress', 0.76)
+  const post = v.at(0, -3)
+  lamp(s, 'lampFort', post.x, post.y, v.turn + q)
+  keeper(s, 'lampFort', post.x, post.y, v.turn + q)
+  s.post('keeper', 'sign', '灯りの柱の札', v.at(1.6, -4), {
+    text: '「点灯の役。任期は次の者が来るまで」。名前は一人分しか書かれていない。',
+    reach: 2,
+  })
   v = verge(s, 'fortress-forest', 0.2)
   v.put('boulder1', 3, 8)
   v.put('corpseHeap', -2, 9, 0.4)

@@ -91,6 +91,7 @@ export type Brain =
   | 'crow'
   | 'dog'
   | 'pilgrim'
+  | 'lamplighter'
   | 'lodger'
   | 'boss'
 const grab = (harm: number, o: Partial<Blow> = {}): Blow => ({
@@ -1535,6 +1536,58 @@ export const foes = {
     armour: { slash: 0.1, pierce: 0.1, blunt: 0.1 },
     blows: [],
     brain: 'pilgrim',
+  },
+  lamplighter: {
+    name: '点灯夫',
+    size: 'large',
+    r: 0.45,
+    tall: 2.4,
+    hp: 150,
+    poise: 95,
+    slow: 0.5,
+    walk: 0.8,
+    fast: 2.1,
+    turn: 2.6,
+    sight: 11,
+    hear: 0.9,
+    weak: { head: 1.5 },
+    blows: [
+      {
+        name: 'sweep',
+        beat: [30, 6, 34],
+        reach: 3.2,
+        arc: 2.5,
+        harm: 20,
+        how: 'blunt',
+        push: 3,
+        cool: 40,
+      },
+      {
+        name: 'strike',
+        beat: [36, 5, 42],
+        reach: 3.7,
+        arc: 0.5,
+        near: 1.2,
+        harm: 28,
+        how: 'crush',
+        cool: 50,
+      },
+      {
+        name: 'glare',
+        beat: [44, 8, 26],
+        reach: 9,
+        arc: 1.2,
+        near: 3.4,
+        from: 8.5,
+        harm: 0,
+        how: 'burn',
+        cool: 420,
+      },
+      // 管が切れた後、音のした方を棒で払う。
+      { name: 'grope', beat: [28, 6, 40], reach: 2.6, arc: 2, harm: 14, how: 'blunt', cool: 40 },
+    ],
+    brain: 'lamplighter',
+    loot: 'dead',
   },
   lodger: {
     name: '間借り人',

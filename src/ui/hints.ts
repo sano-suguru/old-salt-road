@@ -181,6 +181,11 @@ export const hints: readonly Hint[] = [
     long: 10,
   },
   {
+    id: 'lamplighter',
+    text: '背の管が灯りにつながっている間は、傷がふさがる。管を斬るか、灯りの袋を切り取る',
+    long: 10,
+  },
+  {
     id: 'lodger',
     text: '埃の落ちる真上に、何かがいる。腕をかわし、垂れた所を斬る',
     long: 9,

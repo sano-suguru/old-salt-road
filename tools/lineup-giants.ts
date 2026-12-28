@@ -87,6 +87,10 @@ for (const kind of all)
               aloft: number('aloft', 2.5),
               look: { x: x + 0.3 * Math.cos(facing), y: y + 0.3 * Math.sin(facing), z: 1.5 },
             }),
+            // 右後ろの灯りにつながっていることにする。
+            ...(has('tied') && {
+              ties: [{ x: x - 2.6, y: y + number('tied', 1.4), z: 2.76 }],
+            }),
             ...(has('beat') && { beat: number('beat', 1) }),
           }
           const out = new Volumes()

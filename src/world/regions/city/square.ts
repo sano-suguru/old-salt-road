@@ -1,11 +1,12 @@
 import { fence, grove, things } from '../../lay/outside.ts'
+import { keeper, lamp } from '../../lay/lamp.ts'
 import type { Site } from '../../site.ts'
 import { nave } from './halls.ts'
 import { quarter, water } from './ground.ts'
 import { district } from './hung.ts'
 
 const half = Math.PI
-// 血の灯り。袋を切り取ると、その街灯は消えたままになる。大聖堂と広場の周りだけが、昔に作られた灯り。
+// 血の灯り。大聖堂と広場の周りだけが、昔に作られた灯り。
 // 向きは灯りの張り出す向き。
 const lamps = [
   [921.4, 318.6, quarter],
@@ -27,24 +28,12 @@ const lamps = [
   [948.4, 412.2, -0.3],
 ] as const
 export function square(s: Site) {
-  lamps.forEach(([x, y, turn, age], i) => {
-    const gone = `lamp${i}`
-    s.put(age ? 'lampOld' : 'lampBlood', x, y, { turn, when: `!${gone}` })
-    s.put(age ? 'lampOldEmpty' : 'lampEmpty', x, y, { turn, when: gone })
-    s.post(gone, 'act', '血の灯り', s.at(x, y), {
-      when: `!${gone}`,
-      reach: 1.3,
-      data: {
-        verb: '灯りの袋を切り取る',
-        time: 50,
-        gives: ['bloodVial'],
-        sets: { [gone]: 1 },
-        sound: 'glass',
-        loud: 5,
-        say: '袋を切ると、通りのここだけが暗くなった',
-      },
-    })
-  })
+  lamps.forEach(([x, y, turn, age], i) => lamp(s, `lamp${i}`, x, y, turn, !!age))
+  for (const [i, way] of [
+    [10, -0.6],
+    [12, 1.2],
+  ] as const)
+    keeper(s, `lamp${i}`, lamps[i][0], lamps[i][1], way)
   district(s)
   street(s)
   market(s)

@@ -123,6 +123,10 @@ export type Seat = Pos & {
   // 同じ名の者が列を組む。
   band?: string
   look?: string
+  // 点灯夫がつながれている灯りの旗。灯りの袋を切り取ると立つ。
+  lamp?: string
+  // その灯りの位置。
+  fed?: { x: number; y: number }
   // 前に別の席で見た死者。同じ姿で、その席からここへ移る。
   same?: string
 }

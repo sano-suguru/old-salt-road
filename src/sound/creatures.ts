@@ -566,6 +566,29 @@ export const creatures: Record<string, Creature> = {
       use('toll', 0.16, { at: 0.55, rate: 0.5, low: 900 }),
     ],
   },
+  lamplighter: {
+    calm: [
+      use('wheeze', 0.5, { rate: 0.62, length: 1.8, attack: 0.3 }),
+      use('gurgle', 0.3, { at: 0.5, rate: 0.7 }),
+    ],
+    fierce: [
+      use('wheeze', 0.7, { rate: 0.8, length: 1.1 }),
+      use('bigCreak', 0.3, { at: 0.1, rate: 1.4, length: 0.6 }),
+    ],
+    says: {
+      call: [
+        use('moan', 0.9, { rate: 0.82, length: 1.6 }),
+        use('handbell', 0.4, { at: 0.1, rate: 0.7 }),
+        use('handbell', 0.3, { at: 0.55, rate: 0.7 }),
+      ],
+      creak: [use('bigCreak', 0.35, { rate: 1.6, length: 0.7 })],
+      heave: [
+        use('bigCreak', 0.4, { rate: 1.2, length: 0.5 }),
+        use('swing', 0.8, { at: 0.1, rate: 0.7 }),
+      ],
+    },
+    step: (g) => [...vary(g, { rate: 0.8 }), use('knock', 0.3, { at: 0.12, rate: 0.7 })],
+  },
   pilgrim: {
     calm: [use('wheeze', 0.8, { rate: 0.42, length: 2.6, attack: 0.4 }), use('windOpen', 0.3)],
     fierce: [use('bigCreak', 0.7, { rate: 0.55 }), use('wheeze', 0.6, { at: 0.2, rate: 0.4 })],

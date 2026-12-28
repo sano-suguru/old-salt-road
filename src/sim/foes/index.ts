@@ -21,6 +21,7 @@ import * as dead from './dead.ts'
 import { doze } from './doze.ts'
 import * as giants from './giants.ts'
 import { face, halt, part, settle } from './move.ts'
+import { lamplighter } from './lamplighter.ts'
 import { lodger } from './lodger.ts'
 import { pilgrim } from './pilgrim.ts'
 import * as small from './small.ts'
@@ -59,6 +60,7 @@ const brains: Record<Exclude<Brain, 'boss'>, Think> = {
   crow: air.crow,
   dog: small.dog,
   pilgrim,
+  lamplighter,
   lodger,
 }
 // 離れても諦めず、片付けもしない者。

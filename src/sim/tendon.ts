@@ -1,5 +1,6 @@
 import { sag, type Point } from '../core/cord.ts'
 import { dist, toward, wrap } from '../core/math.ts'
+import { foeOf } from './data/foes.ts'
 import type { Pos } from '../world/site.ts'
 import type { Game } from './game.ts'
 import type { Foe, Hero } from './state.ts'
@@ -34,26 +35,54 @@ const boom = (f: Foe): Point => ({
 })
 export const tied = (g: Game, f: Foe) =>
   strung(f) && f.dead === undefined ? led(g).filter((o) => o.layer === f.layer) : []
-// 主人公の刃が、たるんで下がった腱に届いたかを調べる。兵の体のすぐそばは、体への攻撃として扱う。
+// 主人公の刃が、たるんで下がった線に届いたか。b の体のすぐそばは、体への攻撃として扱う。
+function crossed(h: Hero, a: Point, b: Point, reach: number, aim: number, lo: number, hi: number) {
+  const long = Math.hypot(b.x - a.x, b.y - a.y),
+    n = Math.ceil(long / 0.25)
+  for (let i = 1; i < n; i++) {
+    const p = sag(a, b, i / n)
+    if (long * (1 - i / n) < 0.7) return undefined
+    const up = p.z - h.z
+    if (up < 0.2 || up > 2.2 || dist(h, p) > reach) continue
+    const off = wrap(toward(h, p) - aim)
+    if (off >= lo && off <= hi) return p
+  }
+  return undefined
+}
 export function sever(g: Game, h: Hero, reach: number, aim: number, lo: number, hi: number) {
   const f = bearer(g)
-  if (!f || f.layer !== h.layer) return
-  const from = boom(f)
-  for (const o of tied(g, f)) {
-    const to = nape(o, o.rise),
-      long = Math.hypot(to.x - from.x, to.y - from.y),
-      n = Math.ceil(long / 0.25)
-    for (let i = 1; i < n; i++) {
-      const p = sag(from, to, i / n)
-      if (long * (1 - i / n) < 0.7) break
-      const up = p.z - h.z
-      if (up < 0.2 || up > 2.2 || dist(h, p) > reach) continue
-      const off = wrap(toward(h, p) - aim)
-      if (off < lo || off > hi) continue
+  if (f && f.layer === h.layer)
+    for (const o of tied(g, f)) {
+      const p = crossed(h, boom(f), nape(o, o.rise), reach, aim, lo, hi)
+      if (!p) continue
       g.sound('tendon', { layer: h.layer, ...p }, 9, { by: 'hero' })
       drop(g, o)
       if (g.once('tendonCut')) g.say('腱が切れると、つながっていた兵が崩れ落ちた')
-      break
     }
+  for (const o of g.active) {
+    const lamp = o.kind === 'lamplighter' && o.layer === h.layer && fed(o)
+    const p = lamp && crossed(h, lamp, hump(o), reach, aim, lo, hi)
+    if (!p) continue
+    g.sound('tendon', { layer: h.layer, ...p }, 9, { by: 'hero' })
+    unplug(g, o)
+    if (g.once('hoseCut')) g.say('管が切れると、点灯夫の体から血が抜けていく')
   }
+}
+// 点灯夫へ血を送る灯りの頭。つながっていなければ undefined。
+export const fed = (f: Foe): Point | undefined =>
+  f.dead === undefined && !f.form['cut'] && f.form['ax'] !== undefined
+    ? { x: f.form['ax'], y: f.form['ay']!, z: f.form['az']! }
+    : undefined
+const hump = (f: Foe): Point => ({
+  x: f.x - Math.cos(f.facing) * 0.5,
+  y: f.y - Math.sin(f.facing) * 0.5,
+  z: f.z + 1.75,
+})
+export function unplug(g: Game, f: Foe) {
+  f.form['cut'] = 1
+  f.stagger = 70
+  f.hp = Math.min(f.hp, foeOf(f.kind).hp * 0.7)
+  delete f.act
+  delete f.path
+  g.sound('moan', f, 14, { who: f.kind, by: f.id })
 }

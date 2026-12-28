@@ -56,6 +56,9 @@ export function settleSeat(g: Game, s: Seat) {
     ...(s.rounds ? { rounds: [...s.rounds] } : {}),
     ...(s.band ? { band: s.band } : {}),
     ...(s.look ? { who: s.look } : {}),
+    ...(s.lamp ? { lamp: s.lamp } : {}),
+    // 管は、灯りの袋の高さから下がる。
+    ...(s.fed ? { form: { ax: s.fed.x, ay: s.fed.y, az: s.z + 2.62 } } : {}),
   })
   if (s.mood === 'corpse') {
     // 死体に紛れて待つ。
