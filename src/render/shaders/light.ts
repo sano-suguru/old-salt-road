@@ -167,6 +167,8 @@ void main(){
    float still=0.;
    for(int i=0;i<4;i++)still=max(still,1.-smoothstep(quelled[i].z*.8,quelled[i].z+.01,distance(p.xy,quelled[i].xy)));
    tile.rgb*=mix(mix(.62,1.35,mist.y),.14,still);
+   // 昼は乾いた血の色に留め、夜は内側から熾火のように光らせる。
+   if(cave==0)tile.rgb*=mix(vec3(1.),vec3(2.1,2.7,1.8),(1.-day)*(1.-still));
   }
   // 光る物は、陰になっても黒い穴にせず、沈んだ色で残す。
   float past=max(known(p,1.),cave>0?0.:.85);
