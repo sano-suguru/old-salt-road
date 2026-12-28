@@ -106,7 +106,8 @@ function grope(g: Game, f: Foe, d: FoeDef, v: View) {
     h.dead === undefined && h.layer === f.layer && (v.d < 2 || (v.d < 11 && h.speed > 2.2))
   if (near) f.seen = { layer: h.layer, x: h.x, y: h.y, z: h.z, t: g.tick }
   if (near && v.d < 2.6) {
-    if (tryBlow(g, f, d, v, ['grope'])) return
+    const target = { layer: h.layer, x: h.x, y: h.y, z: h.z, id: 'hero', r: 0.3, tall: 1.7 }
+    if (tryBlow(g, f, d, { ...v, sees: true, target }, ['flail'])) return
     face(f, d, h, 0.7)
   }
   if (f.seen) go(g, f, d, f.seen, { speed: d.walk * 0.9, stop: 0.9 })
@@ -115,6 +116,7 @@ function grope(g: Game, f: Foe, d: FoeDef, v: View) {
 }
 // 掲げた袋の光を浴びると、周りの死者に居場所が知れ、目がくらむ。物陰か、背中側へ入れば届かない。
 deeds['glare'] = (g, f) => {
+  if (f.kind !== 'lamplighter') return
   const h = g.state.hero
   g.sound('call', f, 34, { who: f.kind, by: f.id })
   const lit =

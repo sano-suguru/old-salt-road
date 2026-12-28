@@ -18,7 +18,7 @@ const acts: Record<string, readonly string[]> = {
   tailor: ['needle', 'cast'],
   sewn: ['sweep', 'slam'],
   bailer: ['stab', 'swing', 'spray'],
-  lamplighter: ['sweep', 'strike', 'glare', 'grope'],
+  lamplighter: ['sweep', 'strike', 'glare', 'flail'],
   lodger: ['grasp', 'hold', 'claw'],
 }
 const forms: Record<string, readonly Record<string, number>[]> = {

@@ -31,7 +31,7 @@ export function square(s: Site) {
   lamps.forEach(([x, y, turn, age], i) => lamp(s, `lamp${i}`, x, y, turn, !!age))
   for (const [i, way] of [
     [10, -0.6],
-    [12, 1.2],
+    [15, -1.2],
   ] as const)
     keeper(s, `lamp${i}`, lamps[i][0], lamps[i][1], way)
   district(s)

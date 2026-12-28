@@ -1811,7 +1811,7 @@ export const foes = {
         cool: 420,
       },
       // 管が切れた後、音のした方を棒で払う。
-      { name: 'grope', beat: [28, 6, 40], reach: 2.6, arc: 2, harm: 14, how: 'blunt', cool: 40 },
+      { name: 'flail', beat: [28, 6, 40], reach: 2.6, arc: 2, harm: 14, how: 'blunt', cool: 40 },
     ],
     brain: 'lamplighter',
     loot: 'dead',

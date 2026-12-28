@@ -229,6 +229,16 @@ const hurt = (dodge: boolean) => {
   run(g, 60)
   return hp - g.state.hero.hp
 }
+test('眼がにらんでも、点灯夫の光を浴びたことにはならない', () => {
+  const p = around(0.02, 1),
+    g = castle(p.x, p.y),
+    f = eyeOf(g)
+  until(g, 12, () => f.act?.name === 'glare')
+  const { aim } = f.act!
+  move(g, f.x + Math.cos(aim!) * 7, f.y + Math.sin(aim!) * 7)
+  run(g, 60)
+  expect(g.flag('glared')).toBe(0)
+})
 test('広間でにらまれると傷つき、柱の陰か横へ避ければ当たらない', () => {
   expect(hurt(false)).toBeGreaterThan(10)
   expect(hurt(true)).toBeLessThan(5)

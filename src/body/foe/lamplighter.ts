@@ -261,7 +261,7 @@ function draw(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
     cycle,
     turning: 3.5,
     stance: stance(k.dry),
-    acts: { sweep, strike, glare, grope: sweep },
+    acts: { sweep, strike, glare, flail: sweep },
     stagger: reeling,
     fall,
     lost: s.lost,
@@ -279,7 +279,7 @@ function staff(
   { p, root, dress, u, live }: Shown,
 ): Vec {
   const act = s.act?.name,
-    pair = live && (act === 'sweep' || act === 'strike' || act === 'grope')
+    pair = live && (act === 'sweep' || act === 'strike' || act === 'flail')
   const w = pair ? line(u, [0, 0], [0.3, 1], [2.5, 1], [3, 0]) : 0
   const lift = act === 'glare' ? line(u, [0, 0], [0.7, 0.4], [1.05, 1], [2.3, 1], [3, 0]) : 0
   k.both = approach(k.both, w, 14, m.dt)

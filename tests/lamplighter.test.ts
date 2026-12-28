@@ -77,6 +77,14 @@ describe('点灯夫', () => {
     )
     expect(f.form['cut']).toBe(1)
   })
+  it('管を斬られた後も、気づかれずにそばへ立つ相手を、気配で殴る', () => {
+    const { g, f, h } = lay({ at: 3, x: 1.6 })
+    Object.assign(f, { facing: 0, mind: 'wary', aware: 0 })
+    g.state.flags['gone'] = 1
+    run(g, 300, { crouch: true }, () => h.hp < 100)
+    expect(f.form['cut']).toBe(1)
+    expect(h.hp).toBeLessThan(100)
+  })
   it('掲げた光は死者を呼び寄せ、物陰には届かない', () => {
     expect(flash(false)).toMatchObject({ called: true })
     expect(flash(false).lost).toBeGreaterThan(5)
@@ -88,6 +96,8 @@ describe('点灯夫', () => {
     expect(list.length).toBeGreaterThanOrEqual(3)
     for (const v of list) {
       expect(v.when).toBe(`!${v.lamp}`)
+      // 壁に付いた灯りの裏は、家の中になる。
+      expect(s.room({ layer: 0, x: v.x, y: v.y, z: v.z + 0.3 }), v.id).toBeUndefined()
       expect(
         s.posts.some((p) => p.use === 'act' && Object.keys(p.data?.sets ?? {}).includes(v.lamp!)),
       ).toBe(true)
