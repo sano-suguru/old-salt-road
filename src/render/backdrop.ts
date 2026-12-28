@@ -860,7 +860,7 @@ export class Backdrop {
     this.paint.screen()
   }
 }
-export const bareSide = 224
+export const bareSide = 320
 function tiles(): Rect[] {
   const out: Rect[] = [],
     n = 4,

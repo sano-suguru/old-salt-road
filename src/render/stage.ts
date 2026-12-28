@@ -657,7 +657,8 @@ export class Stage {
     w.x += ((rival ? (rival.x - hero.x) / 2 : 0) - w.x) * ease
     w.y += ((rival ? (rival.y - hero.y) / 2 : 0) - w.y) * ease
     w.z += ((rival ? (rival.z - hero.z) / 2 : 0) - w.z) * ease
-    w.r += (Math.min((bareSide / 2 - 14) / 1.2 / v.k, rival ? 1.4 + rival.far / 2 : 2) - w.r) * ease
+    // 縁は網点で1.19倍まで広がり、縦はさらに 1/0.86 倍になる。裏の絵の範囲に収める。
+    w.r += (Math.min((bareSide / 2 - 14) / 1.4 / v.k, rival ? 1.4 + rival.far / 2 : 2) - w.r) * ease
     const spotX = hero.x + w.x,
       spotY = hero.y + w.y
     const hx = Math.round((spotX * ca - spotY * sa) * v.k),
