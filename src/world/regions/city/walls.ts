@@ -43,9 +43,13 @@ export function walls(s: Site) {
         const u = from + ((to - from) * (k + 0.5)) / n,
           key = `${id}${i}.${k}`
         if (lost.includes(key)) continue
-        s.put(stairs.includes(key) ? 'cityWallStair' : 'cityWall', a[0] + ux * u, a[1] + uy * u, {
-          turn,
-        })
+        const x = a[0] + ux * u,
+          y = a[1] + uy * u
+        // 柱が落ちると、この一つが崩れて外へ抜けられる。
+        if (key === 's1.1') {
+          s.put('cityWall', x, y, { turn, when: '!fell/rib' })
+          s.put('cityWallBreach', x, y, { turn, when: 'fell/rib' })
+        } else s.put(stairs.includes(key) ? 'cityWallStair' : 'cityWall', x, y, { turn })
       }
     }
   }

@@ -92,8 +92,12 @@ function land(g: Game, f: Fall) {
       hurtFoe(g, o, { harm: 120, how: 'crush', weight: 120, from: way, by: '' })
   }
   const way = caught(hero)
-  if (way !== undefined)
+  if (way !== undefined) {
     harmHero(g, { harm: 38, how: 'crush', from: way, by: '', heavy: true, push: 3 })
+    // 足場ごと落ちた分は下敷きの傷に含める。落下の傷を重ねると、傷のない体でも死ぬ。
+    hero.z = g.space.stand(0, hero.x, hero.y, g.space.ground(0, hero.x, hero.y) + 0.6)
+    hero.vz = 0
+  }
   free(g)
 }
 // 残骸と重なった体を、いちばん近い空いた所へ出す。

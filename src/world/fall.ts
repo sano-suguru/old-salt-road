@@ -13,7 +13,7 @@ export type Fall = {
   drop: number
   pieces: readonly Piece[]
   // 落ちた後に見せる部品。落ちる前から読み込んでおく。
-  rest: string
+  rest: readonly string[]
   // 地面に当たった勢いで飛び散り、そのまま残る破片。
   shards: readonly Shard[]
   // 上がる砂煙の色。
@@ -36,8 +36,8 @@ export type Piece = {
   tilt: number
   // 倒れながら進む長さと、上がる高さ。
   go?: readonly [u: number, h: number]
-  turn?: number
-  size?: number
+  // 原点からの位置。省くと原点に置く。
+  at?: readonly [u: number, v: number, h: number]
 }
 // 落ちて止まる所を、倒れる向きに沿う長さと左右の幅で表す。turn は倒れる向きから測る。
 export type Shard = readonly [part: string, u: number, v: number, turn: number, size?: number]
@@ -53,8 +53,14 @@ export function pose(f: Fall, p: Piece, t: number) {
     c = Math.cos(tilt),
     s = Math.sin(tilt),
     [a, b] = p.axis,
-    [u, h] = p.go ?? [0, 0]
-  return { tilt, u: a - a * c - b * s + u * fall, h: b + a * s - b * c + h * fall }
+    [u, h] = p.go ?? [0, 0],
+    [x, y, z] = p.at ?? [0, 0, 0]
+  return {
+    tilt,
+    u: x + a - a * c - b * s + u * fall,
+    v: y,
+    h: z + b + a * s - b * c + h * fall,
+  }
 }
 // 地面に当たってから t 秒後の、i 番目の破片のずれと回り。止まる所からの差で返す。
 export function fling(f: Fall, i: number, t: number) {

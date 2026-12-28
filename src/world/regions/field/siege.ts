@@ -72,7 +72,7 @@ export const siegeFall: Fall = {
     tilt: 1.24,
     go: [0, 1.04],
   })),
-  rest: 'siegeFallen',
+  rest: ['siegeFallen'],
   shards: [
     ['wreckShield', 12.2, 3.9, 0.7],
     ['wreckShield', 10.9, -4.3, 2.2],

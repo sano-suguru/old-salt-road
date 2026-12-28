@@ -73,19 +73,19 @@ function topple(g: Game, out: Thing[], k: number) {
     }
     for (const p of f.pieces) {
       const at = pose(f, p, t),
-        turn = f.turn + (p.turn ?? 0)
+        c = Math.cos(f.turn),
+        s = Math.sin(f.turn)
       out.push({
         part: p.part,
-        x: f.x + Math.cos(f.turn) * at.u,
-        y: f.y + Math.sin(f.turn) * at.u,
+        x: f.x + c * at.u - s * at.v,
+        y: f.y + s * at.u + c * at.v,
         z: z + at.h,
-        turn,
+        turn: f.turn,
         tilt: at.tilt,
-        size: p.size ?? 1,
       })
     }
     // 倒れた後の形は、地面の下に置いて先に読み込ませる。
-    for (const part of new Set([f.rest, ...f.shards.map(([name]) => name)]))
+    for (const part of new Set([...f.rest, ...f.shards.map(([name]) => name)]))
       out.push({ part, x: f.x, y: f.y, z: z - 90, turn: f.turn })
   }
 }

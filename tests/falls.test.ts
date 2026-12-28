@@ -32,7 +32,8 @@ beforeEach(() => {
   g.state.beat.next = 1e6
 }, 120000)
 const stand = (p: Pos) => Object.assign(g.state.hero, p, { vx: 0, vy: 0, hp: 100, wounds: [] })
-const middle = (f: Fall) => (f.hit.from + f.hit.to) / 2
+// 下敷きになる範囲の中の、立てる所。
+const middle = (f: Fall) => f.hit.from + (f.hit.to - f.hit.from) * 0.36
 // 崩れ終わるまで進める。
 const wait = (f: Fall) => run(g, ends(f) + 5, {}, () => !!g.flag(done(f)))
 
@@ -63,7 +64,9 @@ describe.each(falls.map((f) => [f.id, f] as const))('%s', (_, f) => {
     expect(g.state.hero.hp).toBe(100)
     run(g, 5 * rate)
     expect([g.flag(begun(f)) > 0, g.flag(done(f))]).toEqual([true, 1])
-    expect(g.site.items.some((o) => o.part === f.rest && g.site.shown(o))).toBe(true)
+    expect(
+      f.rest.every((part) => g.site.items.some((o) => o.part === part && g.site.shown(o))),
+    ).toBe(true)
   })
   it('遠くにいる間は始まらず、来た時に始まる', () => {
     stand(spot(g, f, 0, f.near + 12))
@@ -125,7 +128,7 @@ describe.each(falls.map((f) => [f.id, f] as const))('%s', (_, f) => {
     expect(again).toEqual(whole)
   })
   it('動く部品も、残る部品も実在する', () => {
-    for (const part of [f.rest, ...f.pieces.map((p) => p.part)])
+    for (const part of [...f.rest, ...f.pieces.map((p) => p.part), ...f.shards.map(([p]) => p)])
       expect(() => partOf(part), part).not.toThrow()
   })
 })
@@ -176,5 +179,40 @@ describe('古戦場の攻城塔', () => {
     expect(stroll(new Router(new Space(g.site)), sap.b, keeper)).toBeLessThan(70)
     for (const flags of [[], [begun(f), done(f), 'stake/field']])
       expect(unreached(g.site, flags, 'field'), flags.join()).toEqual([])
+  })
+})
+describe('都の東の柱', () => {
+  const f = by('rib')
+  it('坑道の楔を打つまでは落ちない', () => {
+    stand(spot(g, f, 6, 6))
+    run(g, 3 * rate)
+    expect(g.flag(begun(f))).toBe(0)
+  })
+  it('落ちると城壁に口が開き、町から外へまっすぐ出られる。前後とも、どこへも行ける', () => {
+    const inside = spot(g, f, 8, -4.6),
+      outside = spot(g, f, 17, -1)
+    const way = () => stroll(new Router(new Space(g.site)), inside, outside)
+    expect(way()).toBeGreaterThan(60)
+    g.set(begun(f), 1)
+    g.set(done(f), 1)
+    expect(way()).toBeLessThan(20)
+    for (const flags of [
+      ['knellSits', 'heartOpen'],
+      ['knellSits', 'heartOpen', begun(f), done(f), 'stake/mine'],
+      ['knellSits', 'crush1', 'crush2', 'crush3', begun(f), done(f), 'stake/mine'],
+    ])
+      expect(unreached(g.site, flags, 'city'), flags.join()).toEqual([])
+  })
+  it('壁の上にいても、落ちて死なない', () => {
+    const top = spot(g, f, 12.6)
+    stand({ ...top, z: g.space.stand(0, top.x, top.y, top.z + 20) })
+    const high = g.state.hero.z
+    g.set(f.when[0]!, 1)
+    run(g, 2)
+    wait(f)
+    run(g, 2 * rate)
+    expect(g.state.hero.z).toBeLessThan(high - 4)
+    expect(g.state.hero.dead).toBeUndefined()
+    expect(g.state.hero.hp).toBeGreaterThan(40)
   })
 })
