@@ -91,7 +91,7 @@ export type Deck = {
 export type Door = Pos & {
   id: string
   kind: 'door' | 'gate' | 'window' | 'hatch'
-  // 蝶番から見た閉じた時の向き。外は turn - 90度。
+  // 蝶番から見た閉じた時の向き。外は turn + 90度。
   turn: number
   w: number
   h: number

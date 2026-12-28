@@ -78,3 +78,17 @@ test('世界をファイルへ書き出し、消した後で読み込んで続�
   expect((await hero(page)).cls).toBe('robber')
   expect(bad).toEqual([])
 })
+test('以前の版の記録は、開くことも書き出すこともできないと示し、消せる', async ({ page }) => {
+  await start(page)
+  await page.evaluate(() => {
+    window.app.play!.game.state.edition--
+  })
+  await leave(page)
+  await title(page)
+  await pressIn(page, '世界を選ぶ')
+  const world = screen(page, 'worlds').locator('.world').first()
+  await expect(world).toContainText('以前の版の記録なので開けません')
+  await expect(world.getByRole('button', { name: /^続きから/ })).toBeDisabled()
+  await expect(world.getByRole('button', { name: /^ファイルへ書き出す/ })).toBeDisabled()
+  await expect(world.getByRole('button', { name: '消す' })).toBeEnabled()
+})

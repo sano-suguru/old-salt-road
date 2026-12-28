@@ -6,6 +6,7 @@ import { load } from '../sim/bag.ts'
 import { bleeding } from '../sim/hurt.ts'
 import { most } from '../sim/body.ts'
 import type { Game } from '../sim/game.ts'
+import type { Region } from '../world/region.ts'
 import { stageOf, type ClassId, type Hero, type Stack, type State } from '../sim/state.ts'
 
 // 画面に出す言葉。数値は出さず、段階で伝える。
@@ -17,6 +18,7 @@ export const classNames: Record<ClassId, string> = {
 }
 export const regionNames: Record<string, string> = {
   road: '街道',
+  ferry: '渡し場',
   village: '五つ岩の村',
   field: '赤旗の古戦場',
   marsh: '沈み村の沼',
@@ -26,7 +28,7 @@ export const regionNames: Record<string, string> = {
   fortress: '見張りの城塞',
   flower: '花の丘',
   heart: '地下',
-}
+} satisfies Record<Region['id'], string>
 export const slotNames = {
   right: '右手',
   left: '左手',

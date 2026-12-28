@@ -136,6 +136,26 @@ describe('夜に家へ逃げ込む', () => {
     )!
     expect(names(inner.x + 0.8, inner.y, Math.PI).join()).toContain('中の戸を')
   })
+  it('開いた外の戸では、中と外のどちら側に残って閉めるのかを示す', () => {
+    const g = village(),
+      h = g.state.hero
+    const door = g.site.doors.find((d) => {
+      const at = middle(d)
+      return d.house?.name === '薬屋' && d.kind === 'door' && dist(at, { x: 424.6, y: 228 }) < 1.6
+    })!
+    setDoor(g, door, true)
+    const at = middle(door),
+      out = outward(door)
+    const text = (far: number) => {
+      const x = at.x + Math.cos(out) * far,
+        y = at.y + Math.sin(out) * far
+      Object.assign(h, { layer: 0, x, y, facing: far > 0 ? out + Math.PI : out })
+      h.z = g.space.stand(0, x, y, door.z)
+      return offers(g).find((o) => o.target === door.id && o.act === 'door')?.text
+    }
+    expect(text(0.9)).toBe('外から戸を閉める')
+    expect(text(-0.9)).toBe('中から戸を閉める')
+  })
   it('走る死者は、鍵のない戸でも開けずに体で叩く', () => {
     const { g, door, wait } = inside(['runner'])
     wait({ crouch: true }, 3)

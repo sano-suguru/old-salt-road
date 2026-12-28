@@ -976,6 +976,11 @@ div.title {
 }
 .title nav button {
   color: #a9a496;
+  font-size: calc(32 * var(--px));
+  line-height: 1.3;
+}
+.title nav button.plain {
+  font-size: inherit;
 }
 :is([data-by='keys'] .title nav button:focus, [data-by='mouse'] .title nav button:hover) {
   color: #fff4d8;
@@ -984,6 +989,8 @@ div.title {
 }
 .title nav small {
   display: block;
+  font-size: calc(16 * var(--px));
+  line-height: 1.5;
   color: #b0a58e;
 }
 .world {

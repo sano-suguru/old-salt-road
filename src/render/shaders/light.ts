@@ -167,6 +167,8 @@ void main(){
    float still=0.;
    for(int i=0;i<4;i++)still=max(still,1.-smoothstep(quelled[i].z*.8,quelled[i].z+.01,distance(p.xy,quelled[i].xy)));
    tile.rgb*=mix(mix(.62,1.35,mist.y),.14,still);
+   // 昼は乾いた血の色に留め、夜は内側から熾火のように光らせる。
+   if(cave==0)tile.rgb*=mix(vec3(1.),vec3(2.1,2.7,1.8),(1.-day)*(1.-still));
   }
   // 光る物は、陰になっても黒い穴にせず、沈んだ色で残す。
   float past=max(known(p,1.),cave>0?0.:.85);
@@ -305,7 +307,7 @@ void main(){
  }
  lit+=cold;
  // 主人公の体だけに弱い光を足し、暗い地面から輪郭を離す。
- lit+=mix(.25,1.,own)*vec3(.6,.6,.62)*mix(1.,2.3,day)*(mix(.5,.26,slick)+.8*slick*pow(1.-abs(dot(n,toEye)),1.5))*smoothstep(.06,.22,tall)*smoothstep(2.3,2.,tall)*smoothstep(.95,.6,r)*(1.-.55*direct);
+ lit+=mix(.25,1.,own)*vec3(.6,.6,.62)*mix(1.,.9,day)*(mix(.5,.12,slick)+.8*slick*pow(1.-abs(dot(n,toEye)),1.5))*smoothstep(.06,.22,tall)*smoothstep(2.3,2.,tall)*smoothstep(.95,.6,r)*(1.-.55*direct);
  // 角と上の縁に、当たっている光の色で1画素の照り返しを入れる。人物には専用の縁取りがある。
  float rim=0.;
  if(near==0.&&b.a>.1/255.&&!water){
@@ -354,7 +356,14 @@ void main(){
   // 炎のすぐ近くは白く飛ばさず、色味も弱めて、肌と布と鋼の元の色を残す。
   float close=1.-smoothstep(.35,1.7,length(d));
   power*=1.-.45*close;
-  vec3 hue=mix(glowing,vec3(dot(glowing,vec3(.35,.5,.15))),.16*close);
+  // 人物は、灯りの真下に座っていても肌と服の色が見分けられるよう、もう少し離れた所まで弱める。
+  float plain=.16*close;
+  if(near>0.){
+   float under=1.-smoothstep(.8,3.4,length(d));
+   plain=.55*under;
+   power*=1.-.4*under*(1.-close);
+  }
+  vec3 hue=mix(glowing,vec3(dot(glowing,vec3(.35,.5,.15))),plain);
   // 地面への灯りを弱め、その上に立つ物を浮かせる。
   power*=mix(1.,.8,step(tall,.2)*step(.4,n.z));
   // 水は灯りを散らさず、映すだけにする。

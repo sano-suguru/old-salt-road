@@ -327,6 +327,11 @@ function leafName(g: Game, d: Door) {
       !!g.site.room({ ...m, x: m.x + Math.cos(a) * k, y: m.y + Math.sin(a) * k, z: d.z + 0.3 })
   return inside(0.6) && inside(-0.6) ? '中の戸' : '外の戸'
 }
+// 家の外へ出る戸を閉める時は、自分がどちら側に残るかを示す。
+function shutText(g: Game, d: Door, name: string) {
+  if (d.kind !== 'door' || !d.house || name === '中の戸') return `${name}を閉める`
+  return `${g.site.room(g.state.hero) ? '中' : '外'}から戸を閉める`
+}
 function doorOffers(g: Game, d: Door, out: Offer[]) {
   const h = g.state.hero,
     s = doorState(g, d),
@@ -357,7 +362,7 @@ function doorOffers(g: Game, d: Door, out: Offer[]) {
       out.push({
         act: 'door',
         target: d.id,
-        text: `${name}を${s.open ? '閉める' : '開ける'}`,
+        text: s.open ? shutText(g, d, name) : `${name}を開ける`,
         p,
         // 窓は、近くの戸と取り違えて開けないよう、後に回す。
         rank: d.kind === 'window' ? 0.2 : 1,
