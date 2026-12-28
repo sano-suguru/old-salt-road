@@ -25,6 +25,7 @@ import { lamplighter } from './lamplighter.ts'
 import { lodger } from './lodger.ts'
 import { pilgrim } from './pilgrim.ts'
 import * as small from './small.ts'
+import { wisp } from './wisp.ts'
 import { arise, calmed, settleSeat, spawn } from './spawn.ts'
 
 // 敵全体の進行。主人公の近くだけを毎 tick 動かし、遠くは止めておく。
@@ -60,6 +61,7 @@ const brains: Record<Exclude<Brain, 'boss'>, Think> = {
   crow: air.crow,
   dog: small.dog,
   pilgrim,
+  wisp,
   lamplighter,
   lodger,
 }

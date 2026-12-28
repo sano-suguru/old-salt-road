@@ -1,10 +1,11 @@
 import { cloud, grain } from '../art/grain.ts'
 import { fireAt, fireCell, fireFrames, fireSizes, flameColors } from './fire.ts'
 import { scuffs } from './scuffs.ts'
+import { hem, wispAt, wispCell, wispFrames, wispSizes } from './wisp.ts'
 
 // 炎、煙、雨など、画面の1画素に合わせて描く小さな絵。
 export const sheetWide = 512
-export const sheetTall = 768
+export const sheetTall = 960
 // 16×16の枠を12コマ。布の束のあちこちで生まれた火が、昇りながら細り、冷えて、ちぎれる。
 const flames = [
   '000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000',
@@ -87,13 +88,22 @@ const fires = fireSizes.map((wide) => {
     oy: Math.round(wide * 0.285) - h,
   }))
 })
-// 画面の上の幅（画素）に、いちばん近い大きさの火。
-export function fireOf(wide: number) {
+// 鬼火。膜の裾の中央を置く点にする。
+const wisps = wispSizes.map((wide) => {
+  const { w, h } = wispCell(wide),
+    top = below
+  below += h
+  return row(0, top, w, h, -Math.floor(w / 2), Math.round(wide * hem) - h, wispFrames)
+})
+const nearest = (sizes: readonly number[], wide: number) => {
   let best = 0
-  for (const [i, s] of fireSizes.entries())
-    if (Math.abs(s - wide) < Math.abs(fireSizes[best]! - wide)) best = i
-  return fires[best]!
+  for (const [i, s] of sizes.entries())
+    if (Math.abs(s - wide) < Math.abs(sizes[best]! - wide)) best = i
+  return best
 }
+// 画面の上の幅（画素）に、いちばん近い大きさの絵。
+export const fireOf = (wide: number) => fires[nearest(fireSizes, wide)]!
+export const wispOf = (wide: number) => wisps[nearest(wispSizes, wide)]!
 
 export function sprites() {
   const out = new Uint8Array(sheetWide * sheetTall * 4)
@@ -124,6 +134,14 @@ export function sprites() {
         for (let x = 0; x < f.w; x++) {
           const n = fireAt(wide, p, x, y)
           if (n) set(f.x + x, f.y + y, flameColors[n - 1]!)
+        }
+    })
+  for (const [i, wide] of wispSizes.entries())
+    wisps[i]!.forEach((f, p) => {
+      for (let y = 0; y < f.h; y++)
+        for (let x = 0; x < f.w; x++) {
+          const c = wispAt(wide, p, x, y)
+          if (c) set(f.x + x, f.y + y, c[0], c[1])
         }
     })
   for (let p = 0; p < 8; p++)

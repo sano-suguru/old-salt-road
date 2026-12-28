@@ -205,6 +205,12 @@ const voiced: Record<string, Said> = {
     buzz: '羽虫の群れ',
     wing: '羽虫の群れが飛び立つ音',
   },
+  wisp: {
+    whisper: '細く高い響き',
+    growl: '火の膨らむ音',
+    swing: '火の噴き出す音',
+    die: '火の消える音',
+  },
   rat: { step: '小さな爪の足音', chitter: '鼠の鳴き声', chew: '小さくかじる音' },
   hand: { step: '指で床を叩く音', crawl: '指で床を叩く音', chitter: '指の骨の鳴る音' },
   oswald: {

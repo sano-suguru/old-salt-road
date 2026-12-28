@@ -12,6 +12,7 @@ import { kelpie } from './kelpie.ts'
 import { leech } from './leech.ts'
 import { rat } from './rat.ts'
 import { stag } from './stag.ts'
+import { wisp } from './wisp.ts'
 import { wolf } from './wolf.ts'
 import { wyvern } from './wyvern.ts'
 
@@ -27,6 +28,7 @@ export const beasts: Record<string, Body> = {
   hare: { draw: hare },
   leech: { draw: leech },
   flies: { draw: flies, models: () => [{}, { form: { settled: 1 } }, { dead: 9 }] },
+  wisp: { draw: wisp, models: () => [{ dead: 9 }] },
   gargoyle: { draw: gargoyle, models: () => [{}, { aloft: 2 }, { form: { stone: 1 } }] },
   crow: { draw: crow, models: () => [{}, { aloft: 2 }] },
   hen: { draw: hen, models: () => [{}, { mind: 'flee' }] },

@@ -16,7 +16,7 @@ const dt = 1 / rate
 export const eyes = 1.58
 const buoy = (f: Foe, d: FoeDef) => {
   if (d.float === undefined || f.dead !== undefined) return undefined
-  if (d.size === 'boss' || f.mind === 'chase') return d.float
+  if (d.size === 'boss' || d.brain === 'wisp' || f.mind === 'chase') return d.float
   return f.form['peer'] ? eyes : undefined
 }
 export const wants = (d: FoeDef, float?: number): Want => ({

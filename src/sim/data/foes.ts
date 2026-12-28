@@ -91,6 +91,7 @@ export type Brain =
   | 'crow'
   | 'dog'
   | 'pilgrim'
+  | 'wisp'
   | 'lamplighter'
   | 'lodger'
   | 'boss'
@@ -829,6 +830,36 @@ export const foes = {
     armour: { slash: 0.1, pierce: 0, blunt: 0.1 },
     blows: [],
     brain: 'flies',
+  },
+  wisp: {
+    name: '鬼火',
+    size: 'small',
+    r: 0.2,
+    tall: 1.5,
+    hp: 7,
+    poise: 2,
+    slow: 0.35,
+    walk: 0.6,
+    fast: 2.7,
+    turn: 7,
+    // 姿も匂いも分からず、音だけを追う。
+    sight: 0,
+    hear: 0,
+    armour: { pierce: 0.4 },
+    blows: [
+      {
+        name: 'flare',
+        beat: [30, 5, 34],
+        reach: 0.95,
+        arc: 6.3,
+        harm: 7,
+        how: 'burn',
+        cool: 110,
+      },
+    ],
+    swim: true,
+    float: 0,
+    brain: 'wisp',
   },
   rat: {
     name: '骨ネズミ',

@@ -441,6 +441,26 @@ export const creatures: Record<string, Creature> = {
     },
     step: () => [use('flies', 0.8, { length: 0.4, attack: 0.1 })],
   },
+  wisp: {
+    // 濡れた指でガラスの縁をなでるような、高く細い響き。
+    calm: [
+      use('glare', 0.34, { rate: 2.1, length: 1.7, attack: 0.5, high: 500 }),
+      use('ember', 0.16, { rate: 1.5 }),
+    ],
+    // 火が息を吸い込んで膨らむ。
+    fierce: [
+      use('flare', 0.75, { rate: 1.25, bend: 1.5, attack: 0.2 }),
+      use('glare', 0.6, { rate: 2.6, bend: 1.35, length: 0.8, attack: 0.25 }),
+    ],
+    says: {
+      swing: [use('flare', 0.9, { rate: 0.8 }), use('sizzle', 0.6)],
+      die: [
+        use('sizzle', 0.5, { rate: 1.3 }),
+        use('glare', 0.4, { rate: 2, bend: 0.4, length: 0.7 }),
+      ],
+      hurt: [use('sizzle', 0.4, { rate: 1.5 })],
+    },
+  },
   rat: {
     calm: [
       use('squeak', 0.5, { rate: 1.15, length: 0.35 }),

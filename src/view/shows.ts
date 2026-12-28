@@ -38,6 +38,8 @@ export function shows(
     // 塔や壁より高い者は、頭が見える。
     if (!(d.tall > 4 && away < 46 && !here)) return false
   }
+  // 光る者は、草の陰にいても、目の端にいても分かる。
+  if (f.kind === 'wisp' && f.dead === undefined) return true
   const top = f.dead === undefined ? d.tall * 0.85 : 0.3
   if (away > d.r + 1.1 && sight.screened(g.space, { ...p, z: up + top })) return false
   // 襲いかかる動きは、背後からでも見せる。何に打たれたか分からないまま倒れないようにする。
