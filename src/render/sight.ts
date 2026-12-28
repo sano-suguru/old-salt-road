@@ -2,6 +2,7 @@ import { clamp, wrap } from '../core/math.ts'
 import type { Cave } from '../world/cave.ts'
 import type { Box, Pos } from '../world/site.ts'
 import type { Space } from '../world/space.ts'
+import { H, W, project, type Camera } from './screen.ts'
 import { lampLimit, rays } from './shaders/common.ts'
 import { Thicket } from './thicket.ts'
 
@@ -110,6 +111,8 @@ export type Lamp = Pos & {
   hue: readonly [number, number, number]
   power: number
   reach: number
+  // 日差しに負けて狭まる分を掛ける割合。遮る物の表は使い回すので、元の reach で調べておく。
+  spread?: number
   // 光を通す高さの下限と上限。部屋の灯りを上下の階へ漏らさない。
   low?: number
   high?: number
@@ -124,11 +127,18 @@ export const chartMetres = chartCells * cell
 const sector = 32,
   side = sector / cell
 
+// 光の届く球が画面に掛かるか。カメラは1コマ前の物なので、動いた分の余裕を持たせる。
+export function touches(c: Camera, l: Lamp) {
+  const p = project(c, l.x, l.y, l.z),
+    r = (l.reach * (l.spread ?? 1) + 3) * c.k
+  return Math.abs(p.x) < W / 2 + r && Math.abs(p.y) < H / 2 + r
+}
+
 export class Sight {
   readonly reach = new Float32Array(row * (lampLimit + 2)).fill(99)
   readonly lamps = new Float32Array(lampLimit * 4)
   readonly hues = new Float32Array(lampLimit * 4)
-  readonly storeys = new Float32Array(lampLimit * 2)
+  readonly storeys = new Float32Array(lampLimit * 3)
   readonly cones = new Float32Array(lampLimit * 4)
   count = 0
   private keys: string[] = []
@@ -185,14 +195,14 @@ export class Sight {
         }
     }
   }
-  // 近い灯りから上限まで選ぶ。
-  illuminate(space: Space, list: readonly Lamp[], c: { x: number; y: number }) {
+  // 近い灯りから上限まで選ぶ。camera を渡すと、光が画面に届かない灯りを除く。どの画素も全部の灯りを調べるので、数がそのまま重さになる。
+  illuminate(space: Space, list: readonly Lamp[], c: { x: number; y: number }, camera?: Camera) {
     const near = list
       .map((l) => ({
         l,
         d: Math.hypot(l.x - c.x, l.y - c.y) - l.reach * (l.cone ? 1.2 : 0.6) - l.power * 1.2,
       }))
-      .filter((v) => v.d < 17 && v.l.power > 0.01)
+      .filter((v) => v.d < 17 && v.l.power > 0.01 && (!camera || touches(camera, v.l)))
       .toSorted((a, b) => a.d - b.d)
       .slice(0, lampLimit)
     // 同じ灯りは同じ行に置き、遮る物の表を使い回す。
@@ -225,8 +235,8 @@ export class Sight {
         continue
       }
       this.lamps.set([l.x, l.y, l.z, l.power], i * 4)
-      this.hues.set([...l.hue, l.reach], i * 4)
-      this.storeys.set([l.low ?? -999, l.high ?? 999], i * 2)
+      this.hues.set([...l.hue, l.reach * (l.spread ?? 1)], i * 4)
+      this.storeys.set([l.low ?? -999, l.high ?? 999, i], i * 3)
       const { cone } = l
       this.cones.set(
         cone ? [Math.cos(cone.turn), Math.sin(cone.turn), Math.cos(cone.half), 1] : [0, 0, 0, 0],

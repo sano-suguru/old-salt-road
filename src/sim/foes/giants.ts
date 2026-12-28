@@ -158,11 +158,17 @@ during['cry'] = (g, f) => {
 }
 // 床や水面の下を進み、足音の真下から出る。
 // 石を敷いた床の下は掘れない。初めから石の床の下に住む者は、どこでも抜けられる。
-const paved = (g: Game, f: Foe, p: { x: number; y: number }) => {
+const paved = (g: Game, f: Foe, p: { x: number; y: number }, near = 0) => {
   const laid = (q: { x: number; y: number }) =>
     ['tile', 'cobble'].includes(g.space.soil(f.layer, q.x, q.y))
-  return laid(p) && !laid(f.home)
+  if (laid(f.home)) return false
+  if (laid(p) || !near) return laid(p)
+  for (let a = 0; a < 6.2; a += Math.PI / 4)
+    if (laid({ x: p.x + Math.cos(a) * near, y: p.y + Math.sin(a) * near })) return true
+  return false
 }
+// 足の下へ着いてから突き上げるまで。床が割れていくのを見て、離れられる長さにする。
+export const burst = 40
 export function bowel(g: Game, f: Foe, d: FoeDef, v: View) {
   const deep = (f.form['deep'] ??= 1)
   const under = deep > 0.6
@@ -190,6 +196,16 @@ export function bowel(g: Game, f: Foe, d: FoeDef, v: View) {
     if (f.mind !== 'idle') mood(g, f, 'idle')
     return
   }
+  // 石敷きの縁に出てしまったら、体が中へ伸びる前に巣の方へ戻る。
+  if (!f.act && paved(g, f, f, 1.2)) {
+    f.form['wait'] = 0
+    if (under) go(g, f, d, f.home, { speed: d.fast, run: true, direct: true })
+    else {
+      dig(1)
+      halt(f)
+    }
+    return
+  }
   if (f.aware >= 1 || f.mind === 'chase') {
     if (f.mind !== 'chase') mood(g, f, 'chase')
     const t = v.target ?? f.seen
@@ -199,7 +215,8 @@ export function bowel(g: Game, f: Foe, d: FoeDef, v: View) {
       return
     }
     // 閉じた弁や壁の向こうの相手には、体を伸ばしても届かない。
-    const safe = paved(g, f, t)
+    // 縁に立つ相手も、体の長さの分だけ中へ入らないと届かない。
+    const safe = paved(g, f, t, 1.6)
     const open =
       !safe &&
       g.space.ray(f.layer, { ...f, z: f.z + 0.8 }, { x: t.x, y: t.y, z: t.z + 0.9 }, 'fly') > 0.97
@@ -221,7 +238,7 @@ export function bowel(g: Game, f: Foe, d: FoeDef, v: View) {
         g.sound('crack', f, 0, { who: f.kind, far: 20 })
         g.news.push({ kind: 'shake', force: 0.35, long: 20 })
       }
-      if (w > 32) {
+      if (w > burst) {
         f.form['wait'] = 0
         f.form['deep'] = 0
         f.since = g.tick
@@ -234,7 +251,7 @@ export function bowel(g: Game, f: Foe, d: FoeDef, v: View) {
     f.form['wait'] = 0
     // 石敷きの縁で待ち、音がしなくなれば離れる。
     const ahead = Math.atan2(t.y - f.y, t.x - f.x)
-    if (safe && paved(g, f, { x: f.x + Math.cos(ahead), y: f.y + Math.sin(ahead) })) {
+    if (safe && paved(g, f, { x: f.x + Math.cos(ahead), y: f.y + Math.sin(ahead) }, 1.6)) {
       halt(f)
       f.form['balk'] = (f.form['balk'] ?? 0) + 1
       if (f.form['balk'] > 6 * rate) {

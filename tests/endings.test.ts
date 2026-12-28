@@ -130,6 +130,16 @@ describe('心臓を止めた後', () => {
     run(g, 60)
     expect(stageOf(g.state.hero.vein)).toBe(0)
   })
+  it('心臓を止めた後は、神の血に触れても体が変わらない', () => {
+    const g = ready(arena())
+    choose(g, 'stop')
+    for (let i = 0; i < 40; i++) {
+      g.state.hero.vein += 2
+      run(g, 2)
+    }
+    expect(g.state.hero.vein).toBe(0)
+    expect(stageOf(g.state.hero.vein)).toBe(0)
+  })
   it('歩いて、食べて、眠って、暮らし続けられる。保存もできる', () => {
     let g = choose(ready(arena({ time: 45, sky: true })), 'stop')
     calm(g)

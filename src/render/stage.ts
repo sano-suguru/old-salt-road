@@ -10,7 +10,7 @@ import { Atlas } from './atlas.ts'
 import { Backdrop, bareSide, margin, Paint, type View } from './backdrop.ts'
 import { Crowd } from './crowd.ts'
 import { depart, tighten, type Opened } from './cut.ts'
-import { Kit, supported, unit } from './gl.ts'
+import { Kit, supported, unit, type Program } from './gl.ts'
 import type { Box } from '../world/land.ts'
 import { Ground } from './ground.ts'
 import { isle } from './isle.ts'
@@ -67,6 +67,8 @@ export type Thing = {
   lit?: boolean
   // 火の消えた灯り。
   cold?: boolean
+  // 風に揺れるだけの物。
+  sways?: boolean
 }
 // 床板の隙間へ、下の階から漏れる光。床の部品の位置と向きと大きさ、灯りの x、y、強さ、床までの高さ、光をさえぎる者。
 export type Leaks = {
@@ -141,6 +143,14 @@ const local = (it: Item, x: number, y: number) => {
     dy = y - it.y
   return [(dx * c + dy * q) / it.size, (dy * c - dx * q) / it.size] as const
 }
+// 写す画像の余白。カメラがこれより動いたら描き直す。
+const slack = 48
+// 灯りを選び分ける区画の一辺。
+const patch = 80
+const slice = (l: Float32Array, size: number, i: number) => [
+  ...l.subarray(i * size, (i + 1) * size),
+]
+type Slow = { key: string; x: number; y: number; age: number }
 export class Stage {
   readonly canvas: HTMLCanvasElement
   private kit!: Kit
@@ -153,6 +163,8 @@ export class Stage {
   private near!: { albedo: WebGLTexture; bearing: WebGLTexture; depth: WebGLTexture }
   private frames!: {
     moving: WebGLFramebuffer
+    slowCast: WebGLFramebuffer
+    slowFace: WebGLFramebuffer
     surface: WebGLFramebuffer
     scuffed: WebGLFramebuffer
     lit: WebGLFramebuffer
@@ -183,6 +195,11 @@ export class Stage {
   private blend = 0
   private wilt = false
   private swatch?: WebGLTexture
+  private slow: { cast: Slow; face: Slow } = {
+    cast: { key: '', x: 0, y: 0, age: 0 },
+    face: { key: '', x: 0, y: 0, age: 0 },
+  }
+  private sways!: { albedo: WebGLTexture; bearing: WebGLTexture; depth: WebGLTexture }
   // 溶かしている前の画面の表示と、中心の画素。
   private left: { v: View; x: number; y: number } | undefined
   private melting = false
@@ -227,6 +244,7 @@ export class Stage {
   }
   private build(gl: WebGL2RenderingContext) {
     const kit = (this.kit = new Kit(gl))
+    this.slow.cast.key = this.slow.face.key = ''
     gl.disable(gl.DITHER)
     gl.enable(gl.DEPTH_TEST)
     gl.depthFunc(gl.LEQUAL)
@@ -268,7 +286,17 @@ export class Stage {
     this.paint = new Paint(kit, this.programs, this.atlas, this.ground)
     this.backdrop = new Backdrop(kit, this.paint)
     this.ground.onplot = (x, y, z0, z1) => this.backdrop.relay(x, y, 8, z0, z1)
-    const moving = kit.target([], kit.plane('moving', gl.DEPTH_COMPONENT24, mapSide, mapSide))
+    // 結び付いたまま残るのは最後に作った方なので、moving を後に作る。
+    const slowCast = kit.target([], kit.plane('moving', gl.DEPTH_COMPONENT24, mapSide, mapSide)),
+      moving = kit.target([], kit.plane('moving', gl.DEPTH_COMPONENT24, mapSide, mapSide))
+    const w = W + slack * 2,
+      h = H + slack * 2
+    this.sways = {
+      albedo: kit.plane('albedo', gl.RGBA8, w, h),
+      bearing: kit.plane('bearing', gl.RGBA8, w, h),
+      depth: kit.plane('depth', gl.DEPTH_COMPONENT24, w, h),
+    }
+    const slowFace = kit.target([this.sways.albedo, this.sways.bearing], this.sways.depth)
     this.near = {
       albedo: kit.plane('albedo', gl.RGBA8, W, H),
       bearing: kit.plane('bearing', gl.RGBA8, W, H),
@@ -279,10 +307,12 @@ export class Stage {
       trimmed = kit.plane('picture', gl.RGB10_A2, W, H)
     const done = two(() => kit.plane('previous', gl.RGBA8, W, H))
     const veil = two(() => kit.plane('aura', gl.RGB10_A2, W / 4, H / 4, true)),
-      glow = kit.plane('aura', gl.RGB10_A2, W, H, true)
+      glow = kit.plane('aura', gl.RGB10_A2, W / 2, H / 2, true)
     this.pictures = { lit, trimmed, done, veil, glow }
     this.frames = {
       moving,
+      slowCast,
+      slowFace,
       surface,
       scuffed: kit.target([this.near.albedo]),
       lit: kit.target([lit]),
@@ -409,6 +439,49 @@ export class Stage {
     gl.bindVertexArray(this.blank)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
+  // 画面を区画に分け、それぞれへ届く灯りだけを詰めて送って計算する。
+  private patches(p: Program, sight: Sight, camera: Camera) {
+    const { gl } = this.kit,
+      seen = Array.from({ length: sight.count }, (_, i) => {
+        const lamp = slice(sight.lamps, 4, i),
+          hue = slice(sight.hues, 4, i),
+          cone = slice(sight.cones, 4, i),
+          [x = 0, y = 0, z = 0, power = 0] = lamp,
+          at = project(camera, x, y, z)
+        return {
+          i,
+          power,
+          x: at.x + W / 2,
+          y: H / 2 - at.y,
+          // 光の筋は高さを問わず届くので、絞らない。カメラは画素に合わせて置くので、余裕を持たせる。
+          r: cone[3] ? Infinity : hue[3]! * camera.k + 3,
+          sets: { lamps: lamp, hues: hue, cones: cone },
+          storey: slice(sight.storeys, 3, i),
+        }
+      }).filter((l) => l.power > 0)
+    let sent = ''
+    gl.enable(gl.SCISSOR_TEST)
+    for (let y = 0; y < H; y += patch)
+      for (let x = 0; x < W; x += patch) {
+        const near = seen.filter(
+            (l) => Math.hypot(l.x - clamp(l.x, x, x + patch), l.y - clamp(l.y, y, y + patch)) < l.r,
+          ),
+          key = near.map((l) => l.i).join()
+        if (key && key !== sent) {
+          sent = key
+          for (const k of ['lamps', 'hues', 'cones'] as const) {
+            const all = near.flatMap((l) => l.sets[k])
+            gl.uniform4fv(p.at(k), all)
+          }
+          const storeys = near.flatMap((l) => l.storey)
+          gl.uniform3fv(p.at('storeys'), storeys)
+        }
+        gl.uniform1i(p.at('lampCount'), near.length)
+        gl.scissor(x, y, patch, patch)
+        this.full()
+      }
+    gl.disable(gl.SCISSOR_TEST)
+  }
   private things(
     p: ReturnType<typeof compile>['brick'],
     list: readonly Thing[],
@@ -465,6 +538,92 @@ export class Stage {
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, m.count)
     }
     gl.disable(gl.CULL_FACE)
+  }
+  // 風に揺れる物は1秒に2画素ほどしか動かないので、影も姿も数コマに一度だけ描き、間のコマはカメラが動いた分だけずらして写す。描き直す時に true を返す。
+  private due(slow: Slow, key: string, x: number, y: number, long: number) {
+    slow.age++
+    if (
+      key === slow.key &&
+      slow.age < long &&
+      Math.max(Math.abs(x - slow.x), Math.abs(y - slow.y)) <= slack
+    )
+      return false
+    Object.assign(slow, { key, x, y, age: 0 })
+    return true
+  }
+  // 物を囲む球が、画面に掛かるか。
+  private onScreen(t: Thing, camera: Camera, spare: number) {
+    const m = this.atlas.models.get(t.part)
+    if (!m) return true
+    const far = (k: number) => Math.max(Math.abs(m.lo[k]!), Math.abs(m.hi[k]!)),
+      r = Math.hypot(far(0), far(1), far(2)) * (t.size ?? 1) * camera.k + spare,
+      p = project(camera, t.x, t.y, t.z)
+    return Math.abs(p.x) < W / 2 + r && Math.abs(p.y) < H / 2 + r
+  }
+  private named(list: readonly Thing[]) {
+    return list.map((t) => `${t.part}${this.atlas.want(t.part) ? '' : '?'}`).join()
+  }
+  private swayShadow(s: Shot, list: readonly Thing[], mx: number, my: number) {
+    // 揺れても影は1画素ほどしか動かない。
+    const { gl } = this.kit,
+      { cast } = this.slow,
+      [a, b] = s.sky.slant
+    if (this.due(cast, `${a.toFixed(3)}/${b.toFixed(3)}/${this.named(list)}`, mx, my, 60)) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.slowCast)
+      gl.clear(gl.DEPTH_BUFFER_BIT)
+      this.things(this.programs.brickShadow, list, [-a, -b, -1], false, s.lit)
+    }
+    const dx = mx - cast.x,
+      dy = my - cast.y,
+      x0 = Math.max(0, dx),
+      y0 = Math.max(0, dy),
+      x1 = Math.min(mapSide, mapSide + dx),
+      y1 = Math.min(mapSide, mapSide + dy)
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.frames.slowCast)
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.frames.moving)
+    gl.blitFramebuffer(
+      ...([x0, y0, x1, y1] as const),
+      ...([x0 - dx, y0 - dy, x1 - dx, y1 - dy] as const),
+      gl.DEPTH_BUFFER_BIT,
+      gl.NEAREST,
+    )
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.moving)
+  }
+  private swayFace(
+    s: Shot,
+    list: readonly Thing[],
+    v: View,
+    at: { x: number; y: number },
+    heading: Triple,
+    hole: Triple,
+    front: readonly [number, number, number, number],
+  ) {
+    const { gl } = this.kit,
+      { paint, programs } = this,
+      { face } = this.slow,
+      { thing, overlay } = programs,
+      w = W + slack * 2,
+      h = H + slack * 2
+    if (this.due(face, `${v.key}/${s.lit}/${this.named(list)}`, at.x, at.y, 6)) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.slowFace)
+      gl.viewport(w / 2 - span, h / 2 - span, 2 * span, 2 * span)
+      gl.clear(gl.DEPTH_BUFFER_BIT)
+      gl.useProgram(thing.p)
+      gl.uniform3f(thing.at('hole'), 0, 0, 0)
+      this.things(thing, list, heading, true, s.lit)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.surface)
+    }
+    gl.viewport(0, 0, W, H)
+    this.kit.bind('albedo', this.sways.albedo)
+    this.kit.bind('bearing', this.sways.bearing)
+    this.kit.bind('depth', this.sways.depth)
+    paint.aim(overlay, v, -at.x, -at.y)
+    gl.uniform2f(overlay.at('extent'), W, H)
+    gl.uniform2i(overlay.at('origin'), slack + at.x - face.x, slack - (at.y - face.y))
+    gl.uniform3f(overlay.at('hole'), ...hole)
+    gl.uniform4f(overlay.at('ahead'), ...front)
+    this.full()
+    gl.viewport(W / 2 - span, H / 2 - span, 2 * span, 2 * span)
   }
   // 主人公か、間合いに入った敵を隠している物。目へ向かう線が、手前の物の塊を通るかで調べる。
   private hiders(s: Shot) {
@@ -552,22 +711,32 @@ export class Stage {
         m = this.atlas.models.get(it.part),
         { floors, rooms } = partOf(it.part)
       // 石段や軒の下にいて、体の下半分が隠れていない時も、家は後ろにある。
-      // 岩のように上がれない物は、足まで隠れたら丸ごと外す。残すと、切り株の断面が黒い穴に見える。
+      // 岩のように上がれない物は、必ず丸ごと外す。残すと、切り株の断面が黒い穴に見える。
       const within =
         !!m &&
+        (floors ?? rooms) !== undefined &&
         x > m.lo[0] - 0.1 &&
         x < m.hi[0] + 0.1 &&
         y > m.lo[1] - 0.1 &&
         y < m.hi[1] + 0.1 &&
-        ((z > 0.15 && (floors ?? rooms) !== undefined) ||
-          !this.hides(it, { ...hero, tall: hero.tall * 0.3 }, camera, 0.05))
+        (z > 0.15 || !this.hides(it, { ...hero, tall: hero.tall * 0.3 }, camera, 0.05))
       return (
         within ||
-        floors?.some(
-          (f) =>
-            Math.abs(f.z - z) < Math.abs(f.rise ?? 0) / 2 + 0.3 &&
-            Math.hypot(f.x - x, f.y - y) < Math.hypot(f.w, f.d) / 2,
-        )
+        floors?.some((f) => {
+          // 坂は、その高さに足がある時だけ載っていると見なす。崩れた岩の裏の地面に立つ者は載っていない。
+          if (f.rise) {
+            const c = Math.cos(f.turn ?? 0),
+              q = Math.sin(f.turn ?? 0),
+              u = (x - f.x) * c + (y - f.y) * q,
+              v = (y - f.y) * c - (x - f.x) * q
+            return (
+              Math.abs(u) < f.w / 2 + 0.3 &&
+              Math.abs(v) < f.d / 2 + 0.3 &&
+              Math.abs(f.z + f.rise * clamp(u / f.w, -0.5, 0.5) - z) < 0.4
+            )
+          }
+          return Math.abs(f.z - z) < 0.3 && Math.hypot(f.x - x, f.y - y) < Math.hypot(f.w, f.d) / 2
+        })
       )
     }
     const gone = list.filter((it) => !bears(it))
@@ -714,11 +883,11 @@ export class Stage {
 
     const slant = s.sky.slant,
       scale = mapSide / 24
+    const sways = s.things.filter((t) => t.sways),
+      quick = s.things.filter((t) => !t.sways)
     const mx = Math.round((s.camera.x - slant[0] * s.camera.z) * scale),
       my = Math.round((s.camera.y - slant[1] * s.camera.z) * scale)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.moving)
     gl.viewport(0, 0, mapSide, mapSide)
-    gl.clear(gl.DEPTH_BUFFER_BIT)
     const cast = [programs.bodyShadow, programs.brickShadow]
     for (const p of cast) {
       gl.useProgram(p.p)
@@ -726,9 +895,15 @@ export class Stage {
       gl.uniform2f(p.at('slant'), slant[0], slant[1])
       gl.uniform3f(p.at('mapping'), mx, my, scale)
     }
-    if (!s.layer) {
+    if (s.layer) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.moving)
+      gl.clear(gl.DEPTH_BUFFER_BIT)
+    } else {
       gl.uniform1i(programs.brickShadow.at('cutting'), 0)
-      this.things(programs.brickShadow, s.things, [-slant[0], -slant[1], -1], false, s.lit)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.moving)
+      gl.clear(gl.DEPTH_BUFFER_BIT)
+      if (sways.length) this.swayShadow(s, sways, mx, my)
+      this.things(programs.brickShadow, quick, [-slant[0], -slant[1], -1], false, s.lit)
       gl.useProgram(programs.bodyShadow.p)
       this.crowd.draw(s.bodies)
     }
@@ -766,10 +941,21 @@ export class Stage {
       thing = programs.thing
     paint.aim(thing, v, ox, oy)
     paint.cut(thing, v.cut)
-    gl.uniform3f(thing.at('hole'), cx, cy, this.gap > 0.03 ? this.gap * w.r * v.k : 0)
-    gl.uniform4f(thing.at('front'), sa, ca, hero.x * sa + hero.y * ca + 0.05, hero.z + 0.25)
+    const hole = [cx, cy, this.gap > 0.03 ? this.gap * w.r * v.k : 0] as const,
+      ahead = [sa, ca, hero.x * sa + hero.y * ca + 0.05, hero.z + 0.25] as const
+    gl.uniform4f(thing.at('front'), ...ahead)
     backdrop.light(thing, s.layer)
-    this.things(thing, s.things, heading, true, s.lit)
+    const near = sways.filter((t) => this.onScreen(t, camera, slack * 2))
+    if (near.length) this.swayFace(s, near, v, at, heading, hole, ahead)
+    gl.useProgram(thing.p)
+    gl.uniform3f(thing.at('hole'), ...hole)
+    this.things(
+      thing,
+      quick.filter((t) => !this.atlas.want(t.part) || this.onScreen(t, camera, 8)),
+      heading,
+      true,
+      s.lit,
+    )
     paint.aim(figure, v, ox, oy)
     backdrop.light(figure, s.layer)
     gl.uniform1f(figure.at('mild'), s.gore)
@@ -836,7 +1022,7 @@ export class Stage {
     }
     gl.uniform4fv(light.at('bodies'), figures)
     gl.uniform1i(light.at('bodyCount'), n)
-    this.full()
+    this.patches(light, s.sight, camera)
 
     if (s.air.count) {
       const p = programs.air
@@ -854,8 +1040,9 @@ export class Stage {
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, s.air.count)
       gl.disable(gl.BLEND)
     }
-    const { trim, gather, blur, widen, finish } = programs
-    const { offing } = s
+    const { gather, blur, widen, finish } = programs
+    const { offing } = s,
+      trim = offing ? programs.trimSea : programs.trim
     if (offing) {
       const p = programs.offing
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.far)
@@ -871,9 +1058,11 @@ export class Stage {
     kit.bind('picture', this.pictures.lit)
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.trimmed)
     paint.aim(trim, v, ox, oy)
-    gl.uniform3f(trim.at('offing'), offing ? 1 : 0, s.seconds % 3600, offing?.rim ?? 0)
-    gl.uniform3f(trim.at('spot'), ...(offing?.spot ?? ([0, 0] as const)), offing?.spot ? 1 : 0)
-    gl.uniform3f(trim.at('lantern'), ...(offing?.lantern ?? ([0, 0, 0] as const)))
+    if (offing) {
+      gl.uniform2f(trim.at('offing'), s.seconds % 3600, offing.rim)
+      gl.uniform3f(trim.at('spot'), ...(offing.spot ?? ([0, 0] as const)), offing.spot ? 1 : 0)
+      gl.uniform3f(trim.at('lantern'), ...offing.lantern)
+    }
     this.full()
     gl.viewport(0, 0, W / 4, H / 4)
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.aura)
@@ -899,10 +1088,11 @@ export class Stage {
     gl.uniform2i(blur.at('way'), 0, 1)
     this.full()
     kit.bind('aura', this.pictures.veil[0])
-    gl.viewport(0, 0, W, H)
+    gl.viewport(0, 0, W / 2, H / 2)
     gl.useProgram(widen.p)
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.glow)
     this.full()
+    gl.viewport(0, 0, W, H)
     kit.bind('aura', this.pictures.glow)
 
     // 表示を切り替える間は、切り替える前の画面を残して溶かす。
@@ -1021,7 +1211,7 @@ export class Stage {
     gl.uniform4f(p.at('chart'), sight.origin.x, sight.origin.y, chartMetres, 0)
     gl.uniform4fv(p.at('lamps'), sight.lamps)
     gl.uniform4fv(p.at('hues'), sight.hues)
-    gl.uniform2fv(p.at('storeys'), sight.storeys)
+    gl.uniform3fv(p.at('storeys'), sight.storeys)
     gl.uniform4fv(p.at('cones'), sight.cones)
     gl.uniform1i(p.at('lampCount'), sight.count)
   }
@@ -1037,33 +1227,14 @@ export class Stage {
     gl.clearColor(0, 0, 0, 1)
     gl.clear(gl.COLOR_BUFFER_BIT)
     if (!v) return undefined
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.frames.done[this.current]!)
-    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null)
-    gl.blitFramebuffer(
-      0,
-      0,
-      W,
-      H,
-      v.x,
-      v.glY,
-      v.x + v.w,
-      v.glY + v.h,
-      gl.COLOR_BUFFER_BIT,
-      gl.NEAREST,
-    )
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-    if (!this.bloom) return v
-    const p = this.programs.bloom
+    const p = this.programs.show
+    this.kit.bind('picture', this.pictures.done[this.current]!)
     gl.viewport(v.x, v.glY, v.w, v.h)
     gl.useProgram(p.p)
     gl.uniform4f(p.at('view'), v.x, v.glY, v.w, v.h)
     gl.uniform1f(p.at('mood'), this.bloom)
     gl.disable(gl.DEPTH_TEST)
-    gl.enable(gl.BLEND)
-    gl.blendFunc(gl.ONE_MINUS_DST_COLOR, gl.ONE)
     this.full()
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
-    gl.disable(gl.BLEND)
     gl.enable(gl.DEPTH_TEST)
     return v
   }
@@ -1080,18 +1251,20 @@ function compile(kit: Kit) {
     bodyShadow: make('bodyShadow', body.bodyVertex, body.bodyShadow),
     shade: make('shade', screen, lighting.shade(shading)),
     shift: make('shift', screen, post.shift),
+    overlay: make('overlay', screen, post.overlay),
     shiftOne: make('shiftOne', screen, post.shiftOne),
     shiftDepth: make('shiftDepth', screen, post.shiftDepth),
     copy: make('copy', screen, post.copy),
     light: make('light', screen, lighting.light),
     air: make('air', post.spriteVertex, post.spriteColor),
     scuff: make('scuff', post.scuffVertex, post.scuffColor),
-    trim: make('trim', screen, post.trim),
+    trim: make('trim', screen, post.trim(false)),
+    trimSea: make('trimSea', screen, post.trim(true)),
     offing: make('offing', screen, coast.offing),
     gather: make('gather', screen, post.gather),
     blur: make('blur', screen, post.blur),
     widen: make('widen', screen, post.widen),
-    bloom: make('bloom', screen, post.bloom),
+    show: make('show', screen, post.show),
     finish: make('finish', screen, post.finish),
   }
 }

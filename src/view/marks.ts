@@ -1,7 +1,16 @@
 import { chance } from '../art/grain.ts'
 import { clamp, mix } from '../core/math.ts'
-import { blotFrame, footFrame, wingFrame, type Scuffs, type Tint } from '../render/scuffs.ts'
+import {
+  blotFrame,
+  crackFrame,
+  seamFrame,
+  footFrame,
+  wingFrame,
+  type Scuffs,
+  type Tint,
+} from '../render/scuffs.ts'
 import type { Game } from '../sim/game.ts'
+import { burst } from '../sim/foes/giants.ts'
 import type { Foe, Mark, Print } from '../sim/state.ts'
 import { ways, type Soil } from '../world/soil.ts'
 
@@ -61,6 +70,21 @@ export function shadows(g: Game, out: Scuffs, place: (f: Foe) => Place) {
         far: 44,
       },
     )
+  }
+}
+// 床下から突き上げる者の真上。割れ目が足元から広がり、広がりきった時に飛び出す。
+export function cracks(g: Game, out: Scuffs) {
+  const h = g.state.hero
+  for (const f of g.active) {
+    if (f.kind !== 'bowel' || f.dead !== undefined || f.layer !== h.layer) continue
+    const t = f.act?.name === 'rear' ? 1 : clamp((f.form['wait'] ?? 0) / burst)
+    if (!t || Math.hypot(f.x - h.x, f.y - h.y) > 20) continue
+    const p = { x: f.x, y: f.y, z: g.space.stand(f.layer, f.x, f.y, f.z), turn: 0 },
+      size = 0.7 + 1.1 * t,
+      base = { flip: false, rim: 0.12, far: 20 }
+    out.put(crackFrame, p, { ...base, size, tint: [0.012, 0.006, 0.008], alpha: 0.92 })
+    // 裂け目の底に、神の血が見えてくる。暗い床でも、立っている所が裂けると分かるようにする。
+    out.put(seamFrame, p, { ...base, size, tint: [2.8, 0.8, 0.16], alpha: 0.2 + 0.75 * t })
   }
 }
 type Place = { x: number; y: number; facing: number; aloft: number }

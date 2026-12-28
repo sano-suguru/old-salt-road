@@ -79,6 +79,18 @@ describe('眠り', () => {
     expect(tried).toBeGreaterThan(40)
     expect(bad).toEqual([])
   })
+  it('疲れていなくても横になれ、夜明けまで待てる', () => {
+    const g = village(),
+      { hero } = g.state
+    calm(g)
+    Object.assign(hero, { tired: 0, hp: 100 })
+    const bed = g.site.posts.find((p) => p.use === 'bed' && !p.when && !p.layer)!
+    Object.assign(hero, { layer: bed.layer, x: bed.x, y: bed.y, z: bed.z })
+    g.active = []
+    const lie = offers(g).find((o) => o.act === 'rest')
+    expect(lie).toBeDefined()
+    expect(lie!.why).toBeUndefined()
+  })
   it('眠ると疲れが取れて、選んだ時間で目が覚める', () => {
     const g = arena({ time: 45 }),
       { hero } = g.state

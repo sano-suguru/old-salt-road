@@ -46,6 +46,33 @@ void main(){
  gl_FragDepth=texelFetch(depth,at,0).r-back;
 }
 `
+// 数コマに一度だけ描いた、風に揺れる物を重ねる。主人公の手前に来た所は、背景と同じ丸さで抜く。
+export const overlay =
+  version +
+  locate +
+  `
+uniform sampler2D albedo,bearing,depth;
+uniform ivec2 origin;
+uniform vec3 hole;
+uniform vec4 ahead;
+layout(location=0) out vec4 surface;
+layout(location=1) out vec4 facing;
+${bayer}
+void main(){
+ ivec2 at=ivec2(gl_FragCoord.xy)+origin;
+ float deep=texelFetch(depth,at,0).r;
+ if(deep==1.)discard;
+ vec2 d=(gl_FragCoord.xy-hole.xy)*vec2(1.,.86);
+ ivec2 q=ivec2(gl_FragCoord.xy)&3;
+ if(length(d)+(bayer[q.x+4*q.y]/16.-.5)*hole.z*.4<hole.z){
+  vec3 p=locate(gl_FragCoord.xy,(.5-deep)*16384.);
+  if(p.z>ahead.w&&dot(p.xy,ahead.xy)>ahead.z)discard;
+ }
+ surface=texelFetch(albedo,at,0);
+ facing=texelFetch(bearing,at,0);
+ gl_FragDepth=deep;
+}
+`
 // 前の画像をずらして写す。
 export const shift =
   version +
@@ -196,14 +223,11 @@ void main(){
  outputColor=vec4(colour.rgb*a+vec3(lip),a);
 }
 `
-// 物の輪郭と長い線だけを中間の色でならし、面の中の模様はくっきり残す。水面には周りを映す。
-export const trim =
-  version +
-  `
-uniform sampler2D picture,depth,bearing,albedo,far;
-uniform vec4 projection;
-// 沖を見る場面。1で沖の絵を海と空に使う。続けて秒、輪郭に当たる月明かり。
-uniform vec3 offing;
+// 沖を見る場面だけで使う部分。遊ぶ間の版には入れない。
+const water = `
+uniform sampler2D far;
+// 秒、輪郭に当たる月明かり。
+uniform vec2 offing;
 // 舳先の灯りの、画面の位置と明るさ。
 uniform vec3 lantern;
 // 話す人の、画面の位置。離れた所ほど暗くする。
@@ -219,26 +243,19 @@ vec3 halo(){
  float d=length(gl_FragCoord.xy-vec2(lantern.x,${H}.-lantern.y));
  return lantern.z*(vec3(.62,.30,.10)*pow(max(1.-d/92.,0.),2.6)+vec3(.8,.55,.26)*pow(max(1.-d/15.,0.),2.));
 }
-out vec4 outputColor;
-float deep(ivec2 at){return (.5-texelFetch(depth,clamp(at,ivec2(0),ivec2(${W - 1},${H - 1})),0).r)*16384.;}
-vec3 pick(ivec2 at){return texelFetch(picture,clamp(at,ivec2(0),ivec2(${W - 1},${H - 1})),0).rgb;}
-float luma(vec3 c){return sqrt(dot(c,vec3(.3,.55,.15)));}
-float at(ivec2 q){return luma(pick(q));}
 bool open(ivec2 at){
  at=clamp(at,ivec2(0),ivec2(${W - 1},${H - 1}));
  return abs(texelFetch(bearing,at,0).a*255.-150.)<2.||deep(at)<-8000.;
 }
-void draw(){
- ivec2 q=ivec2(gl_FragCoord.xy);
- vec3 own=pick(q);
- vec4 face=texelFetch(bearing,q,0);
- if(offing.x>0.&&open(q)){
+`
+const mirror = `
+ if(open(q)){
   // 舟と人の影を、揺れる水面へ崩して映す。
   own=texelFetch(far,q,0).rgb;
   if(deep(q)<-8000.){outputColor=vec4(own,1.);return;}
   float z=deep(q);
   for(int i=1;i<96;i++){
-   ivec2 to=q+ivec2(int(floor(sin(float(i)*.9+float(q.y)*.35+offing.y*1.6)*float(i)*.05+.5)),i);
+   ivec2 to=q+ivec2(int(floor(sin(float(i)*.9+float(q.y)*.35+offing.x*1.6)*float(i)*.05+.5)),i);
    if(to.y>${H - 1})break;
    if(open(to))continue;
    // 水面からの高さの2倍だけ上にある物だけが映る。枠の向こうの水には、手前の物を映さない。
@@ -251,10 +268,33 @@ void draw(){
   }
   outputColor=vec4(own,1.);return;
  }
- if(offing.z>0.){
-  if(open(q+ivec2(0,1)))own+=vec3(.20,.225,.27)*offing.z;
-  else if(open(q+ivec2(-1,0)))own+=vec3(.12,.13,.15)*offing.z;
+ if(offing.y>0.){
+  if(open(q+ivec2(0,1)))own+=vec3(.20,.225,.27)*offing.y;
+  else if(open(q+ivec2(-1,0)))own+=vec3(.12,.13,.15)*offing.y;
  }
+`
+const glow = `
+ ivec2 q=ivec2(gl_FragCoord.xy);
+ bool behind=open(q);
+ // 明暗は、輪郭をならした後に掛ける。
+ outputColor.rgb=outputColor.rgb*(behind?1.:shade())+halo()*(behind?1.:.6);
+`
+// 物の輪郭と長い線だけを中間の色でならし、面の中の模様はくっきり残す。水面には周りを映す。
+export const trim = (sea: boolean) =>
+  version +
+  `
+uniform sampler2D picture,depth,bearing,albedo;
+uniform vec4 projection;
+out vec4 outputColor;
+float deep(ivec2 at){return (.5-texelFetch(depth,clamp(at,ivec2(0),ivec2(${W - 1},${H - 1})),0).r)*16384.;}
+vec3 pick(ivec2 at){return texelFetch(picture,clamp(at,ivec2(0),ivec2(${W - 1},${H - 1})),0).rgb;}
+float luma(vec3 c){return sqrt(dot(c,vec3(.3,.55,.15)));}
+float at(ivec2 q){return luma(pick(q));}
+${sea ? water : ''}void draw(){
+ ivec2 q=ivec2(gl_FragCoord.xy);
+ vec3 own=pick(q);
+ vec4 face=texelFetch(bearing,q,0);
+ ${sea ? mirror : ''}
  if(abs(face.a*255.-150.)<2.){
   // 水面から測った高さの2倍だけ上にある画素を探し、上下を返した像にする。重なれば手前の物を映す。
   float z=deep(q),near=-1e6,was=0.,past=z;
@@ -303,11 +343,7 @@ void draw(){
 }
 void main(){
  draw();
- if(offing.x<=0.)return;
- ivec2 q=ivec2(gl_FragCoord.xy);
- bool behind=open(q);
- // 明暗は、輪郭をならした後に掛ける。
- outputColor.rgb=outputColor.rgb*(behind?1.:shade())+halo()*(behind?1.:.6);
+ ${sea ? glow : ''}
 }
 `
 // 4分の1の大きさで、明るい所のにじみ、霞を通る日差しの帯、灯りの周りの光を集める。
@@ -381,7 +417,7 @@ void main(){
  outputColor=vec4(sum/weight,1.);
 }
 `
-// にじみを、画素の絵と同じ細かさまで滑らかに広げる。画面の全画素で補間すると、大きな画面ほど重い。
+// にじみを、縦横2倍へ滑らかに広げる。残りの拡大は、仕上げの線形の補間で足りる。
 export const widen =
   version +
   `
@@ -389,7 +425,7 @@ uniform sampler2D aura;
 out vec4 outputColor;
 void main(){
  vec2 size=vec2(${W / 4}.,${H / 4}.);
- vec2 p=gl_FragCoord.xy/4.-.5,f=fract(p),a=f*f,b=a*f;
+ vec2 p=gl_FragCoord.xy/2.-.5,f=fract(p),a=f*f,b=a*f;
  p-=f;
  vec2 w0=(1.-3.*f+3.*a-b)/6.,w1=(4.-6.*a+3.*b)/6.,w3=b/6.,w2=1.-w0-w1-w3;
  vec2 g0=w0+w1,g1=w2+w3,h0=(p-.5+w1/g0)/size,h1=(p+1.5+w3/g1)/size;
@@ -397,19 +433,24 @@ void main(){
   +(texture(aura,vec2(h0.x,h1.y)).rgb*g0.x+texture(aura,h1).rgb*g1.x)*g1.y,1.);
 }
 `
-// 画素の絵を拡大した後に、にじみと光の帯だけを画面の解像度で滑らかに重ねる。
-export const bloom =
+// 画素の絵を整数倍に拡大し、にじみと光の帯だけを画面の解像度で滑らかに重ねる。写してから重ねるより、1回で描く方が速い。
+export const show =
   version +
   `
-uniform sampler2D aura;
+uniform sampler2D picture,aura;
 uniform vec4 view;
 uniform float mood;
 out vec4 outputColor;
-float grain(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 void main(){
- vec2 uv=(gl_FragCoord.xy-view.xy)/view.zw,from=uv-.5;
- vec3 c=texture(aura,uv).rgb*mood*(1.-.58*smoothstep(.34,.78,length(from*vec2(1.,.92))));
- outputColor=vec4(max(c+(grain(gl_FragCoord.xy)-.5)/255.,0.),1.);
+ vec2 to=gl_FragCoord.xy-view.xy,uv=to/view.zw;
+ vec3 c=texelFetch(picture,ivec2(to*(${W}./view.z)),0).rgb;
+ if(mood>0.){
+  // 隣の画素とずらした細かな差で、暗い所に段を出さない。
+  float grain=fract(52.98292*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
+  vec3 veil=texture(aura,uv).rgb*mood*(1.-.58*smoothstep(.34,.78,length((uv-.5)*vec2(1.,.92))))+grain/255.;
+  c+=max(veil,0.)*(1.-c);
+ }
+ outputColor=vec4(c,1.);
 }
 `
 // 仕上げ。色数を落として隣の段と市松に混ぜ、体の傷みと幻を画面に重ねる。

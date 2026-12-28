@@ -100,6 +100,36 @@ function winged(u: number, v: number) {
   const slack = 3.5 * Math.abs(Math.sin(side * 0.36))
   return u < 13 - side * 0.12 && u > -13 + side * 0.42 + slack
 }
+// 下から突き上げられて、放射に割れた床。
+export const crackFrame: Frame = { x: 96, y: 192, w: 64, h: 64, ox: -32, oy: -32 }
+// その底で光る、細い筋。
+export const seamFrame: Frame = { ...crackFrame, x: 160 }
+function cracks(thick: number, set: (x: number, y: number) => void) {
+  const dig = (x: number, y: number, a: number, long: number, wide: number, seed: number) => {
+    let way = a
+    for (let i = 0; i < long; i++) {
+      // 数画素ごとに折れ曲がり、先ほど細くなる。
+      if (i % 4 === 3) way = a + (grain(i * 1.9, seed, 71) - 0.5) * 1.5
+      x += Math.cos(way)
+      y += Math.sin(way)
+      const r = Math.round(wide * thick * (1 - i / long))
+      for (let v = -r; v <= r; v++) for (let u = -r; u <= r; u++) set(x + u * 0.7, y + v * 0.7)
+      if (wide > 1 && i === Math.round(long * 0.45))
+        dig(x, y, way + (seed % 2 ? 0.8 : -0.8), long * 0.42, 1, seed + 20)
+    }
+  }
+  for (let k = 0; k < 9; k++) {
+    const a = ((k + grain(k * 2.3, 1, 72) * 0.7) / 9) * Math.PI * 2
+    dig(Math.cos(a) * 4, Math.sin(a) * 4, a, 17 + 9 * grain(k, 7, 73), 2.4, k)
+  }
+  if (thick < 1) return
+  // 割れ目の間をつなぐ輪は、所々で途切れる。
+  for (let a = 0; a < 6.28; a += 0.04)
+    if (grain(Math.cos(a) * 3, Math.sin(a) * 3, 74) > 0.42) {
+      const r = 11 + 2.5 * grain(a * 4, 3, 75)
+      set(Math.cos(a) * r, Math.sin(a) * r)
+    }
+}
 export function scuffs(set: (x: number, y: number, c: number, a?: number) => void) {
   for (const foot of feet) {
     const at = footFrame(foot),
@@ -116,6 +146,15 @@ export function scuffs(set: (x: number, y: number, c: number, a?: number) => voi
     for (let x = 0; x < wingFrame.w; x++)
       if (winged(x + 0.5 + wingFrame.ox, y + 0.5 + wingFrame.oy))
         set(wingFrame.x + x, wingFrame.y + y, 0xffffff)
+  for (const [at, thick] of [
+    [crackFrame, 1],
+    [seamFrame, 0.36],
+  ] as const)
+    cracks(thick, (x, y) => {
+      const u = Math.floor(x - at.ox),
+        v = Math.floor(y - at.oy)
+      if (u >= 0 && v >= 0 && u < at.w && v < at.h) set(at.x + u, at.y + v, 0xffffff)
+    })
   radii.forEach((r, size) => {
     for (let k = 0; k < 2; k++) {
       const at = blotFrame(size, k),

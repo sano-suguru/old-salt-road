@@ -715,6 +715,14 @@ button.off .icon {
 .needs li .icon {
   --size: calc(40 * var(--px));
 }
+/* 説明の行数が変わっても、下のボタンを同じ所に置く。 */
+.bag .about {
+  display: flex;
+  flex-direction: column;
+}
+.bag .about > .acts {
+  margin-top: auto;
+}
 .about .needs {
   margin: calc(10 * var(--px)) 0;
 }
