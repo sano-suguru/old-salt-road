@@ -13,6 +13,7 @@ import { mapMetres, mapScale, mapSide, span } from './shaders/common.ts'
 
 // 動かない物の画像と、日影と天井の図。歩いた分だけずらし、新しく見えた帯だけを描く。
 export const margin = 80
+const bands = 4
 const sheetW = W + margin * 2
 const sheetH = H + margin * 2
 export type Plane = readonly [number, number, number]
@@ -101,10 +102,9 @@ class Chart {
     c: { x: number; y: number; z: number },
     slant: readonly [number, number],
     paint: Paint,
-    budget: number,
     settle: boolean,
   ): boolean {
-    const moved = this.move(c, slant, paint, budget)
+    const moved = this.move(c, slant, paint)
     return (settle && this.repair(paint)) || moved
   }
   private repair(paint: Paint) {
@@ -133,7 +133,6 @@ class Chart {
     c: { x: number; y: number; z: number },
     slant: readonly [number, number],
     paint: Paint,
-    budget: number,
   ): boolean {
     const turned = Math.abs(slant[0] - this.slant[0]) + Math.abs(slant[1] - this.slant[1]) > 1e-4
     const to = Chart.origin(c, slant)
@@ -150,6 +149,9 @@ class Chart {
     if (this.making) {
       const m = this.making
       const next = this.maps[2]!
+      // 光の向きは少しずつしか変わらないので、1コマに1区画ずつ描く。遠くへ歩いた時は急ぐ。
+      const budget =
+        Math.max(Math.abs(to.x - m.at.x), Math.abs(to.y - m.at.y)) > 6 * mapScale ? 2 : 1
       for (let i = 0; i < budget && m.left.length; i++)
         this.fill(next.f, m.at, m.slant, m.left.pop()!, paint)
       if (m.left.length) return false
@@ -175,7 +177,7 @@ class Chart {
     if (Math.max(Math.abs(mx), Math.abs(my)) < 6 * mapScale) return false
     if (Math.max(Math.abs(mx), Math.abs(my)) > mapSide * 0.6) {
       this.ready = false
-      return this.move(c, slant, paint, budget)
+      return this.move(c, slant, paint)
     }
     const { gl } = this.kit,
       from = this.maps[this.now]!,
@@ -551,6 +553,8 @@ export class Backdrop {
   // 日影の図が変わった。余裕のあるコマでまとめて塗り直す。
   stale = false
   private rested = 0
+  // 日影を塗り直している帯。
+  private band = bands
   private mended = 0
   private clock = 0
   readonly sun: Chart
@@ -596,7 +600,7 @@ export class Backdrop {
     }
   }
   get busy() {
-    return !!this.making || !this.view || this.dirty.length > 0
+    return !!this.making || !this.view || this.dirty.length > 0 || this.band < bands
   }
   static origin(c: Camera) {
     const ca = Math.cos(c.angle),
@@ -731,8 +735,8 @@ export class Backdrop {
     this.clock = clock
     if (settle) this.mended = clock
     if (cast) {
-      if (this.sun.update(camera, slant, paint, 2, settle)) this.stale = true
-      if (this.sky.update(camera, [0, 0], paint, 2, settle)) this.stale = true
+      if (this.sun.update(camera, slant, paint, settle)) this.stale = true
+      if (this.sky.update(camera, [0, 0], paint, settle)) this.stale = true
     }
     const to = Backdrop.origin({ ...camera, k: want.k, angle: want.angle })
     const whole = { x0: 0, y0: 0, x1: sheetW, y1: sheetH }
@@ -795,6 +799,7 @@ export class Backdrop {
       paint.screen()
       this.now = into
       this.at = here
+      if (this.band < bands) this.band = 0
       for (const r of this.dirty) {
         r.x0 -= mx
         r.x1 -= mx
@@ -826,9 +831,21 @@ export class Backdrop {
     if (this.stale && clock - this.rested > 0.2) {
       this.stale = false
       this.rested = clock
+      this.band = 0
+    }
+    if (swapped && !this.band) {
       this.shade(this.now, v, this.at)
-      // 抜いた所だけ古い日影が残ると、体の周りに明るさの違う輪が見える。形は同じなので、日影だけを塗り直す。
+      this.band = bands
       if (this.bareAt) this.shadeBare(this.bareAt)
+    } else if (this.band < bands) {
+      // 1コマに画面の一部ずつ塗り直し、引っ掛かりを減らす。
+      const tall = sheetH / bands
+      gl.enable(gl.SCISSOR_TEST)
+      gl.scissor(0, tall * this.band, sheetW, tall)
+      this.shade(this.now, v, this.at)
+      gl.disable(gl.SCISSOR_TEST)
+      // 抜いた所だけ古い日影が残ると、体の周りに明るさの違う輪が見える。形は同じなので、日影だけを塗り直す。
+      if (++this.band === bands && this.bareAt) this.shadeBare(this.bareAt)
     }
     return swapped
   }

@@ -156,6 +156,8 @@ export class Sight {
   origin = { x: 0, y: 0 }
   fresh = true
   private charts = new Map<string, Uint8Array>()
+  // 直前に書いた区画。
+  private page: { x: number; y: number; map: Uint8Array } | undefined
   private place = ''
   private last = -1
   private stamped = -1
@@ -348,14 +350,20 @@ export class Sight {
   }
   private note(i: number, j: number, value: number, above: number) {
     const x = Math.floor(i / side),
-      y = Math.floor(j / side),
-      key = `${this.place}:${x},${y}`
-    let map = this.charts.get(key)
-    if (!map) this.charts.set(key, (map = new Uint8Array(side * side * 2)))
+      y = Math.floor(j / side)
+    // 続けて書く升は、ほとんどが同じ区画にある。
+    if (!this.page || this.page.x !== x || this.page.y !== y) {
+      const key = `${this.place}:${x},${y}`
+      let map = this.charts.get(key)
+      if (!map) this.charts.set(key, (map = new Uint8Array(side * side * 2)))
+      this.page = { x, y, map }
+    }
+    const { map } = this.page
     const k = (i - x * side + (j - y * side) * side) * 2 + above
     if (map[k]! < value) map[k] = value
   }
   private stamp() {
+    this.page = undefined
     const r = this.range,
       n = Math.ceil(r / cell),
       i0 = Math.floor(this.x / cell),

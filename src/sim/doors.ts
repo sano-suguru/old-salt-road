@@ -188,7 +188,9 @@ export const barrier = (g: Game, b: Box): Door | undefined =>
   b.item < -1 ? g.site.doors[-2 - b.item] : undefined
 export const doorsNear = (g: Game, p: Pos, r: number) =>
   g.site.doors.filter((d) => {
-    if (d.layer !== p.layer || Math.abs(d.z - p.z) > 1.7 || !g.site.shown(d)) return false
+    if (d.layer !== p.layer || Math.abs(d.z - p.z) > 1.7) return false
+    // 毎 tick 島中の戸を調べるので、届くはずのない戸を先に除く。
+    if (Math.hypot(d.x - p.x, d.y - p.y) > d.w + Math.max(r, 1.1) || !g.site.shown(d)) return false
     const m = middle(d)
     if (Math.hypot(m.x - p.x, m.y - p.y) < r) return true
     // 広い門は、口の端からも、開いた扉の横からも閉められる。

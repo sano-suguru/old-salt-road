@@ -124,10 +124,11 @@ export function offers(g: Game): Offer[] {
   // 舟の行き先は、前の主人公が倒れた土地を先に出す。
   const lost = state.lost && `pass/ferry/shore/${state.lost}`
   for (const p of g.site.passages) {
-    if (p.when && !g.space.on(p.when)) continue
+    const r = p.reach ?? 2.3
+    if (!(close(p.a, r) || close(p.b, r)) || (p.when && !g.space.on(p.when))) continue
     for (const side of ['a', 'b'] as const) {
       if (side === 'b' && p.oneWay) continue
-      if (!close(p[side], p.reach ?? 2.3) || !g.space.touch(h, p[side])) continue
+      if (!close(p[side], r) || !g.space.touch(h, p[side])) continue
       if (p.lock && !state.flags[`open/${p.id}`]) lockOffers(g, p.id, p.lock, p.name, p[side], out)
       else
         out.push({
@@ -147,9 +148,9 @@ export function offers(g: Game): Offer[] {
     }
   }
   for (const c of g.site.climbs) {
-    if (c.layer !== h.layer || (c.when && !g.space.on(c.when))) continue
     // 登り切って降り立つ所は、梯子から最大で 1.15 m 離れる。
-    if (Math.hypot(c.x - h.x, c.y - h.y) > 1.2) continue
+    if (c.layer !== h.layer || Math.hypot(c.x - h.x, c.y - h.y) > 1.2) continue
+    if (c.when && !g.space.on(c.when)) continue
     // 出入口に添えた梯子は、登っても行き先がない。出入口の方だけを出す。
     const exit = (p: Pos) => p.layer === c.layer && Math.hypot(p.x - c.x, p.y - c.y) < 1.4
     if (g.site.passages.some((p) => exit(p.a) || exit(p.b))) continue

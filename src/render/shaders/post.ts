@@ -326,18 +326,20 @@ ${sea ? water : ''}void draw(){
  bool down=abs(a-m)>=abs(b-m);
  ivec2 across=(flat_?ivec2(0,1):ivec2(1,0))*(down?-1:1),along=flat_?ivec2(1,0):ivec2(0,1);
  float other=down?a:b,middle=.5*(m+other),steep=.25*abs(other-m);
- float ahead=6.,behind=6.,endA=0.,endB=0.;
- for(int i=1;i<6;i++){
-  float v=.5*(at(q+along*i)+at(q+along*i+across))-middle;
-  if(abs(v)>=steep){ahead=float(i);endA=v;break;}
- }
- for(int i=1;i<6;i++){
-  float v=.5*(at(q-along*i)+at(q-along*i+across))-middle;
-  if(abs(v)>=steep){behind=float(i);endB=v;break;}
+ bool rim=abs(deep(q)-deep(q+across))>.16;
+ float ahead=6.,behind=6.,
+  endA=.5*((flat_?e:n)+(down?(flat_?se:nw):ne))-middle,endB=.5*((flat_?w:s)+(down?sw:(flat_?nw:se)))-middle;
+ bool openA=abs(endA)<steep,openB=abs(endB)<steep;
+ // 両側がすぐ途切れる所は、混ぜる割合が0になる。
+ if(!rim&&!openA&&!openB){outputColor=vec4(own,1.);return;}
+ if(!openA)ahead=1.;
+ if(!openB)behind=1.;
+ for(int i=2;i<6&&(openA||openB);i++){
+  if(openA){endA=.5*(at(q+along*i)+at(q+along*i+across))-middle;if(abs(endA)>=steep){ahead=float(i);openA=false;}else endA=0.;}
+  if(openB){endB=.5*(at(q-along*i)+at(q-along*i+across))-middle;if(abs(endB)>=steep){behind=float(i);openB=false;}else endB=0.;}
  }
  float close=min(ahead,behind),end=ahead<behind?endA:endB;
  float slide=(m<middle)!=(end<0.)?.5-close/(ahead+behind):0.;
- bool rim=abs(deep(q)-deep(q+across))>.16;
  if(!rim&&ahead+behind<7.)slide=0.;
  outputColor=vec4(mix(own,pick(q+across),slide),1.);
 }
@@ -429,8 +431,12 @@ void main(){
  p-=f;
  vec2 w0=(1.-3.*f+3.*a-b)/6.,w1=(4.-6.*a+3.*b)/6.,w3=b/6.,w2=1.-w0-w1-w3;
  vec2 g0=w0+w1,g1=w2+w3,h0=(p-.5+w1/g0)/size,h1=(p+1.5+w3/g1)/size;
- outputColor=vec4((texture(aura,h0).rgb*g0.x+texture(aura,vec2(h1.x,h0.y)).rgb*g1.x)*g0.y
-  +(texture(aura,vec2(h0.x,h1.y)).rgb*g0.x+texture(aura,h1).rgb*g1.x)*g1.y,1.);
+ // 画面の端では弱める。ここで掛けると、写す時に全部の画素で求めずに済む。
+ vec2 from=gl_FragCoord.xy/vec2(${W / 2}.,${H / 2}.)-.5;
+ // 8ビットへ丸める前に細かな差を足し、暗い所のにじみに段を出さない。
+ float grain=fract(52.98292*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
+ outputColor=vec4(((texture(aura,h0).rgb*g0.x+texture(aura,vec2(h1.x,h0.y)).rgb*g1.x)*g0.y
+  +(texture(aura,vec2(h0.x,h1.y)).rgb*g0.x+texture(aura,h1).rgb*g1.x)*g1.y)*(1.-.58*smoothstep(.34,.78,length(from*vec2(1.,.92))))+grain/255.,1.);
 }
 `
 // 画素の絵を整数倍に拡大し、にじみと光の帯だけを画面の解像度で滑らかに重ねる。写してから重ねるより、1回で描く方が速い。
@@ -447,7 +453,7 @@ void main(){
  if(mood>0.){
   // 隣の画素とずらした細かな差で、暗い所に段を出さない。
   float grain=fract(52.98292*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
-  vec3 veil=texture(aura,uv).rgb*mood*(1.-.58*smoothstep(.34,.78,length((uv-.5)*vec2(1.,.92))))+grain/255.;
+  vec3 veil=texture(aura,uv).rgb*mood+grain/255.;
   c+=max(veil,0.)*(1.-c);
  }
  outputColor=vec4(c,1.);
