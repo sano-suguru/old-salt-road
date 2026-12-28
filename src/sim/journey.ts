@@ -1,14 +1,12 @@
 import { dist } from '../core/math.ts'
-import { oneOf } from '../core/keys.ts'
 import type { Post } from '../world/site.ts'
 import { journeys, travellers, type Traveller } from './data/people.ts'
 import type { Game } from './game.ts'
 import { lose } from './night.ts'
-import { dayOf, type Folk, type FolkId } from './state.ts'
+import { dayOf, type Folk } from './state.ts'
 import { holds } from './story.ts'
 
 // 旅をする人。主人公が見ていない間に次の野営地へ移り、前の所には跡だけを残す。
-export const isTraveller = (id: FolkId): id is Traveller => oneOf(travellers, id)
 const unseen = 48
 const campsOf = (g: Game, who: Traveller, leg: number) =>
   g.site.posts.filter(

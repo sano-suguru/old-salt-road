@@ -6,6 +6,3 @@ export function crest(u: number, v: number, r: number, line = 0.14) {
     body = Math.max(Math.abs(u) - (v + r * 2.5) * 0.11, v - r * 1.45, -r * 2.5 - v)
   return Math.min(ring, head, body)
 }
-// 印の上端と下端。輪の中心から測り、半径を1とする。
-export const crestTop = 1.59
-export const crestLow = -2.5

@@ -181,7 +181,7 @@ test.each(kinds)('%s の断面は決めた画素の数に収まる', (kind) => {
       most = Math.max(most, volumeOf(play(kind, { ...state, seed }, 0)[0]!.out.models))
   expect(most).toBeLessThan(large.has(kind) ? 1_200_000 : 250_000)
 })
-test('彫像のガーゴイルは少しも動かず、姿勢は個体で異なる', () => {
+test('彫像の石像鬼は少しも動かず、姿勢は個体で異なる', () => {
   const all = play('gargoyle', { form: { stone: 1 } }, 2)
   expect(numbers(all.at(-1)!)).toBe(numbers(all[30]!))
   const poses = [0, 1, 2, 3].map((seed) =>
