@@ -23,6 +23,8 @@ export function shows(
   const away = Math.hypot(p.x - eye.x, p.y - eye.y)
   // 足の下の揺れは、向いていない側でも分かる。
   if (burrowing(f) && away < 9) return true
+  // 天井の者は、灯りが下から当たるまで姿が見えない。居場所はこぼれる埃で分かる。
+  if (f.kind === 'lodger' && f.form['lurk'] && f.dead === undefined) return false
   // 急降下は、向いていない側から来る時も見せる。
   const dives = (f.form['swoop'] ?? f.form['aims']) !== undefined && f.dead === undefined
   // 違う階にいる者は見せない。

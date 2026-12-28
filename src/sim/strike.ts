@@ -142,7 +142,8 @@ export function follow(g: Game, h: Hero, a: Act) {
     .map((f) => ({ f, d: dist(h, f) - foeOf(f.kind).r }))
     .filter(({ f, d }) => {
       if (d > m.reach) return false
-      const high = f.z + (f.aloft ?? 0) - h.z
+      // 天井から下げた腕には、床からでも刃が届く。
+      const high = f.z + (f.aloft ?? 0) - (f.form['low'] ?? 0) - h.z
       if (high > 2.1 || high < -1.2 - above(f)) return false
       const off = wrap(toward(h, f) - aim),
         wide = Math.atan2(foeOf(f.kind).r, Math.max(0.3, d + foeOf(f.kind).r))

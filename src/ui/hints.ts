@@ -181,6 +181,11 @@ export const hints: readonly Hint[] = [
     long: 10,
   },
   {
+    id: 'lodger',
+    text: '埃の落ちる真上に、何かがいる。腕をかわし、垂れた所を斬る',
+    long: 9,
+  },
+  {
     id: 'behind',
     text: '背を向けた側の敵は見えない。近くにいれば足元の影で、離れていれば音の向きで分かる',
     when: (g) => behind(g, 7),

@@ -300,7 +300,7 @@ const own = new Set<CueName>([
 const struck: Record<string, Partial<Record<CueName, string>>> = {
   glass: { pound: '窓を叩く音', crash: '窓の破れる音' },
   metal: { pound: '鉄の戸を叩く音' },
-  ceiling: { crawl: '天井を引っ掻く音' },
+  ceiling: { crawl: '天井を引っ掻く音', hush: '頭の上で止まる音' },
   stone: { crack: '石にひびの走る音', pound: '石壁を打つ音' },
 }
 

@@ -269,6 +269,22 @@ function north(s: Site) {
     { ...inside(roomOf(clerk, '居間'), 0.6, 0.4), turn: 2 },
     { routine: 'sit' },
   )
+  s.seat(
+    'clerk/lodger',
+    'lodger',
+    { ...inside(roomOf(clerk, '下宿人の部屋'), 0.7, 0.9), turn: 3 },
+    { mood: 'ceiling' },
+  )
+  s.post(
+    'clerk/lodger',
+    'sign',
+    '下宿人の寝床',
+    inside(roomOf(clerk, '下宿人の部屋'), -0.3, -0.6),
+    {
+      text: '家賃は先の月まで払ってある。寝床は冷たく、天井の漆喰に手と足の跡が並んでいる。',
+      reach: 1.7,
+    },
+  )
   // 閉ざされた屋敷。戸は内側から閂が下り、裏窓だけが割れている。
   const manor = lot(s, 'cityC', '閉ざされた屋敷', 966.4, 333.6, 92, {
     doors: { 0: { bar: -1 } },
@@ -546,6 +562,12 @@ function south(s: Site) {
       台所: [['cupboard', {}]],
       下宿人の部屋: ['cot', ['basket', {}]],
     })
+    s.seat(
+      'player/lodger',
+      'lodger',
+      { ...inside(roomOf(player, '下宿人の部屋'), 0.4, -0.8), turn: 1 },
+      { mood: 'ceiling' },
+    )
   })
   s.during('!crush3', () => {
     const hostel = lot(s, 'cityE', '巡礼の宿', 1022.6, 371, 180, { look: 'fortress' })

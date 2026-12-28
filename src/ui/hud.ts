@@ -189,6 +189,7 @@ export class Hud {
       this.prompt.classList.toggle('many', most > 1 && offers.length > 1)
     }
     this.prompt.style.display = (offers.length || caught || doing || cling) && at ? '' : 'none'
+    let top = at?.y ?? 0
     if (at) {
       // 主人公や敵に重なる時は、頭の上か足元へ逃がす。
       const { offsetHeight: tall, firstElementChild: row } = this.prompt,
@@ -201,6 +202,7 @@ export class Hud {
         spots.find((v) => !over(v, own, 4) && !foes.some((p) => over(v, p, 0))) ??
         spots.find((v) => !over(v, own, 4)) ??
         at.y
+      top = y
       this.prompt.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(y)}px)`
     }
     // 時間のかかる行動。
@@ -208,7 +210,7 @@ export class Hud {
     this.bar.style.display = done === undefined ? 'none' : ''
     if (done !== undefined) {
       this.fill.style.width = `${clamp(done) * 100}%`
-      this.bar.style.transform = `translate(${Math.round(at!.x)}px, ${Math.round(at!.y - 8)}px)`
+      this.bar.style.transform = `translate(${Math.round(at!.x)}px, ${Math.round(top - 8)}px)`
     }
     // 言葉。
     this.list = this.list.filter((s) => {

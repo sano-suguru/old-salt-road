@@ -121,6 +121,19 @@ function hamlet(s: Site) {
     ],
     寝室: ['bed', ['chest', { fixed: ['bolt*6', 'bandage*2'] }], ['candles', { lit: true }]],
   })
+  s.seat(
+    'tall/lodger',
+    'lodger',
+    {
+      ...inside(
+        tall.rooms.find((r) => r.name === '寝室')!,
+        0.6,
+        0.7,
+      ),
+      turn: 2,
+    },
+    { mood: 'ceiling' },
+  )
   furnish(s, 'wide', wide, {
     居間: ['hearth', ['cupboard', { at: [-2.4, -0.5], turn: Math.PI }]],
     寝室: [

@@ -91,6 +91,7 @@ export type Brain =
   | 'crow'
   | 'dog'
   | 'pilgrim'
+  | 'lodger'
   | 'boss'
 const grab = (harm: number, o: Partial<Blow> = {}): Blow => ({
   name: 'grab',
@@ -1534,6 +1535,35 @@ export const foes = {
     armour: { slash: 0.1, pierce: 0.1, blunt: 0.1 },
     blows: [],
     brain: 'pilgrim',
+  },
+  lodger: {
+    name: '間借り人',
+    size: 'human',
+    r: 0.36,
+    tall: 0.6,
+    hp: 46,
+    poise: 20,
+    slow: 0.5,
+    walk: 0.8,
+    fast: 1.7,
+    turn: 4,
+    sight: 6,
+    hear: 1.4,
+    weak: { head: 1.9 },
+    blows: [
+      {
+        name: 'claw',
+        beat: [16, 4, 26],
+        reach: 0.95,
+        arc: 1.4,
+        harm: 9,
+        how: 'slash',
+        dash: 0.4,
+        cool: 40,
+      },
+    ],
+    brain: 'lodger',
+    loot: 'dead',
   },
 } satisfies Record<string, FoeDef>
 export type FoeKind = keyof typeof foes

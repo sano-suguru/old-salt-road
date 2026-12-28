@@ -21,6 +21,7 @@ import * as dead from './dead.ts'
 import { doze } from './doze.ts'
 import * as giants from './giants.ts'
 import { face, halt, part, settle } from './move.ts'
+import { lodger } from './lodger.ts'
 import { pilgrim } from './pilgrim.ts'
 import * as small from './small.ts'
 import { arise, calmed, settleSeat, spawn } from './spawn.ts'
@@ -58,6 +59,7 @@ const brains: Record<Exclude<Brain, 'boss'>, Think> = {
   crow: air.crow,
   dog: small.dog,
   pilgrim,
+  lodger,
 }
 // 離れても諦めず、片付けもしない者。
 const isBoss = (kind: string) => kind === 'pilgrim' || (bosses as readonly string[]).includes(kind)
@@ -138,7 +140,8 @@ export function think(g: Game) {
     if (f.form['pain']) f.form['pain'] *= 0.9
     const v = sense(g, f, d)
     delete f.form['heed']
-    if (f.stagger > 0) {
+    // 天井でよろめいた者は、手を離して落ちる。
+    if (f.stagger > 0 && !f.form['up']) {
       if (!--f.stagger) delete f.form['fallen']
       f.vx *= 0.86
       f.vy *= 0.86

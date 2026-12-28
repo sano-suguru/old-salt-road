@@ -14,6 +14,7 @@ const acts: Record<string, readonly string[]> = {
   eye: ['glare', 'blink', 'burst'],
   sexton: ['slam', 'sweep', 'reach', 'pulse', 'kneel'],
   pilgrim: ['press', 'feel'],
+  lodger: ['grasp', 'hold', 'claw'],
 }
 const forms: Record<string, readonly Record<string, number>[]> = {
   troll: [{ toX: 9, toY: 3 }],
@@ -28,6 +29,7 @@ const forms: Record<string, readonly Record<string, number>[]> = {
     { phase: 3, vein: 1 },
   ],
   pilgrim: [{ awake: 0 }, { awake: 0.4 }, { hx: 7, hy: 2, hz: 5 }],
+  lodger: [],
 }
 const kinds = Object.keys(giants)
 const subject = (kind: string, more: Partial<Subject> = {}): Subject => ({

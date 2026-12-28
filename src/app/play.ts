@@ -256,7 +256,10 @@ export class Play {
     const own = body(hero, 2),
       foes = game.active.filter(
         (f) =>
-          f.dead === undefined && f.mind === 'chase' && f.layer === hero.layer && dist(f, hero) < 6,
+          f.dead === undefined &&
+          (f.mind === 'chase' || f.act) &&
+          f.layer === hero.layer &&
+          dist(f, hero) < 6,
       )
     const where =
       hero.task && !o
@@ -270,7 +273,11 @@ export class Play {
       this.pick,
       where,
       own,
-      foes.map((f) => body(f, foeOf(f.kind).tall)),
+      foes.map((f) => {
+        // 天井から下がる者は、頭の上を塞ぐ。
+        const hung = f.kind === 'lodger' && !!f.aloft
+        return body({ ...f, z: f.z + (hung ? 1.7 : 0) }, hung ? f.aloft! - 1.7 : foeOf(f.kind).tall)
+      }),
       this.sound.captions(),
       now > this.alarm,
     )
