@@ -14,12 +14,18 @@ import type { Survey } from './survey.ts'
 export type Pos = { layer: number; x: number; y: number; z: number }
 // 条件は旗の名で書く。前に ! を付けると否定、& でつなぐと全部を満たす時になる。
 export const namesIn = (when: string) => when.split('&').map((w) => w.replace('!', ''))
-export const meets = (when: string, has: (name: string) => boolean): boolean =>
-  when.includes('&')
-    ? when.split('&').every((w) => meets(w, has))
-    : when[0] === '!'
-      ? !has(when.slice(1))
-      : has(when)
+// 毎 tick 何百回も確かめるので、読み解いた形を覚えておく。
+const parsed = new Map<string, { name: string; want: boolean }[]>()
+export function meets(when: string, has: (name: string) => boolean) {
+  let terms = parsed.get(when)
+  if (!terms)
+    parsed.set(
+      when,
+      (terms = when.split('&').map((w) => ({ name: w.replace('!', ''), want: w[0] !== '!' }))),
+    )
+  for (const t of terms) if (has(t.name) !== t.want) return false
+  return true
+}
 const both = (a?: string, b?: string) => (a && b && a !== b ? `${a}&${b}` : (a ?? b))
 export type Item = Pos & {
   id: number
@@ -123,6 +129,10 @@ export type Seat = Pos & {
   // 同じ名の者が列を組む。
   band?: string
   look?: string
+  // 点灯夫がつながれている灯りの旗。灯りの袋を切り取ると立つ。
+  lamp?: string
+  // その灯りの位置。
+  fed?: { x: number; y: number }
   // 前に別の席で見た死者。同じ姿で、その席からここへ移る。
   same?: string
 }

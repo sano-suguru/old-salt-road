@@ -10,7 +10,14 @@ import {
   watchPost,
 } from '../forms/field-works.ts'
 import { ossuary, tollGate, tollHouse } from '../forms/field-toll.ts'
-import { siegePeg, siegePull, siegeSnapped, siegeStand } from '../forms/siege.ts'
+import {
+  siegeBase,
+  siegeFallen,
+  siegePeg,
+  siegePull,
+  siegeSnapped,
+  siegeStand,
+} from '../forms/siege.ts'
 import type { Parts } from '../part.ts'
 
 export const field: Parts = {
@@ -26,6 +33,8 @@ export const field: Parts = {
   watchPost,
   winchPost,
   winchPostFallen,
+  siegeBase,
+  siegeFallen,
   siegeStand,
   siegePeg,
   siegeSnapped,

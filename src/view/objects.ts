@@ -9,11 +9,14 @@ import type { Game } from '../sim/game.ts'
 import { across, shadeDoor } from '../sim/shade.ts'
 import { plans } from '../sim/works.ts'
 import { isDead } from '../sim/data/foes.ts'
-import type { Built } from '../sim/state.ts'
+import { rate, type Built } from '../sim/state.ts'
+import { begun, done, ends, fling, pose, type Fall } from '../world/fall.ts'
 import { layerOf } from '../world/pulse.ts'
+import { falls } from '../world/regions/falls.ts'
 import { pulses } from '../world/regions/pulses.ts'
 import { wheel } from '../world/regions/village/mill.ts'
 import type { Door, Pos } from '../world/site.ts'
+import type { Space } from '../world/space.ts'
 
 // 戸、荷車、落とした物、作物、焼き付けずに毎コマ置く部品を並べる。
 type Sees = (p: Pos) => boolean
@@ -53,6 +56,87 @@ function pump(g: Game, out: Thing[], tick: number, beat: number) {
       tilt,
       roll,
     })
+  }
+}
+// 崩れて倒れる途中の部品。
+function topple(g: Game, out: Thing[], k: number) {
+  const h = g.state.hero
+  if (h.layer) return
+  for (const f of falls) {
+    const from = g.flag(begun(f))
+    if (!from || Math.hypot(f.x - h.x, f.y - h.y) > 60) continue
+    const z = f.z ?? g.space.ground(0, f.x, f.y),
+      t = g.tick + k - from
+    if (g.flag(done(f))) {
+      scatter(g, f, out, (t - ends(f)) / rate)
+      continue
+    }
+    for (const p of f.pieces) {
+      const at = pose(f, p, t),
+        c = Math.cos(f.turn),
+        s = Math.sin(f.turn)
+      out.push({
+        part: p.part,
+        x: f.x + c * at.u - s * at.v,
+        y: f.y + s * at.u + c * at.v,
+        z: z + at.h,
+        turn: f.turn,
+        tilt: at.tilt,
+      })
+    }
+    // 倒れた後の形は、地面の下に置いて先に読み込ませる。
+    for (const part of new Set([...f.rest, ...f.shards.map(([name]) => name)]))
+      out.push({ part, x: f.x, y: f.y, z: z - 90, turn: f.turn })
+  }
+}
+// 飛び散った破片。止まった所の地面の傾きに合わせて寝かせる。
+const settled = new WeakMap<Space, Map<Fall, readonly Thing[]>>()
+function rests(space: Space, f: Fall) {
+  const held = settled.get(space) ?? new Map<Fall, readonly Thing[]>()
+  settled.set(space, held)
+  const old = held.get(f)
+  if (old) return old
+  const c = Math.cos(f.turn),
+    s = Math.sin(f.turn),
+    list = f.shards.map(([part, u, v, way, size = 1]): Thing => {
+      const x = f.x + c * u - s * v,
+        y = f.y + s * u + c * v,
+        turn = f.turn + way,
+        [a, b] = [Math.cos(turn) * 0.8, Math.sin(turn) * 0.8],
+        ground = (p: number, q: number) => space.ground(0, x + p, y + q),
+        up = (ground(a, b) - ground(-a, -b)) / 1.6,
+        side = (ground(-b, a) - ground(b, -a)) / 1.6
+      return {
+        part,
+        x,
+        y,
+        z: ground(0, 0),
+        turn,
+        size,
+        tilt: -Math.atan(up),
+        roll: Math.atan(side),
+      }
+    })
+  held.set(f, list)
+  return list
+}
+function scatter(g: Game, f: Fall, out: Thing[], t: number) {
+  const c = Math.cos(f.turn),
+    s = Math.sin(f.turn)
+  for (const [i, p] of rests(g.space, f).entries()) {
+    const { u, v, h, spin } = fling(f, i, t)
+    out.push(
+      h > 0
+        ? {
+            ...p,
+            x: p.x + c * u - s * v,
+            y: p.y + s * u + c * v,
+            z: p.z + h,
+            tilt: p.tilt! + spin,
+            turn: p.turn + spin * 0.4,
+          }
+        : p,
+    )
   }
 }
 export function objects(g: Game, out: Thing[], sees: Sees, k: number, beat = 0) {
@@ -153,6 +237,7 @@ export function objects(g: Game, out: Thing[], sees: Sees, k: number, beat = 0) 
       tilt: (g.tick + k) * (g.flag('millBlood') ? 0.045 : 0.022),
     })
   pump(g, out, g.tick + k, beat)
+  topple(g, out, k)
   for (const v of state.vehicles)
     if (close(v, 26))
       out.push({

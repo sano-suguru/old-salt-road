@@ -188,7 +188,7 @@ function blooms(s: Site) {
     gap: 1.2,
     clump: 0.4,
   })
-  grove(s, 'south', 1142, 864, 14, ['birch', 'birchB', 'bush', 'bushRed', 'fern', 'tallGrassB'], {
+  grove(s, 'south', 1142, 864, 14, ['birch', 'birchB', 'bush', 'bramble', 'fern', 'tallGrassB'], {
     n: 24,
     gap: 1.2,
     clump: 0.4,

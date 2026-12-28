@@ -152,7 +152,7 @@ void main(){
  bool self=flags>128;
  if(self)flags-=128;
  // 地面を描く範囲の外は、遠くの靄に溶かす。
- vec3 beyond=fogColor*vec3(1.25,1.06,.84)*mix(.4,1.3,eye.w*day);
+ vec3 beyond=fogColor*vec3(1.25,1.06,.84)*mix(.4,.8,eye.w*day);
  if(z<-8000.){outputColor=vec4(beyond,1.);return;}
  if(flags==0){
   // 地面の下の鼓動に合わせて、血だけが明滅する。

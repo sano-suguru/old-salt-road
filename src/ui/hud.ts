@@ -22,6 +22,7 @@ type Body = { x: number; y: number; foot: number }
 export class Hud {
   readonly root = el('div', 'hud')
   private prompt = el('div', 'prompt')
+  private stair = el('div', 'stair')
   private says = el('div', 'says')
   // 次に助言と体の不調を見直す時刻。
   private check = 0
@@ -57,6 +58,7 @@ export class Hud {
     this.reticle.append(this.tag)
     this.says.setAttribute('role', 'status')
     this.root.append(
+      this.stair,
       this.prompt,
       this.bar,
       this.says,
@@ -129,6 +131,13 @@ export class Hud {
   showQuick(now: number) {
     this.quickUntil = now + 2.6
   }
+  // 階段の口に添える言葉。
+  steps(text: string, at?: { x: number; y: number }) {
+    this.stair.style.display = at ? '' : 'none'
+    if (!at) return
+    if (this.stair.textContent !== text) this.stair.replaceChildren(el('p', '', text))
+    this.stair.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px)`
+  }
   // 1コマごとの更新。at は、行動の対象の画面上の位置。
   frame(
     g: Game,
@@ -189,6 +198,7 @@ export class Hud {
       this.prompt.classList.toggle('many', most > 1 && offers.length > 1)
     }
     this.prompt.style.display = (offers.length || caught || doing || cling) && at ? '' : 'none'
+    let top = at?.y ?? 0
     if (at) {
       // 主人公や敵に重なる時は、頭の上か足元へ逃がす。
       const { offsetHeight: tall, firstElementChild: row } = this.prompt,
@@ -201,6 +211,7 @@ export class Hud {
         spots.find((v) => !over(v, own, 4) && !foes.some((p) => over(v, p, 0))) ??
         spots.find((v) => !over(v, own, 4)) ??
         at.y
+      top = y
       this.prompt.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(y)}px)`
     }
     // 時間のかかる行動。
@@ -208,7 +219,7 @@ export class Hud {
     this.bar.style.display = done === undefined ? 'none' : ''
     if (done !== undefined) {
       this.fill.style.width = `${clamp(done) * 100}%`
-      this.bar.style.transform = `translate(${Math.round(at!.x)}px, ${Math.round(at!.y - 8)}px)`
+      this.bar.style.transform = `translate(${Math.round(at!.x)}px, ${Math.round(top - 8)}px)`
     }
     // 言葉。
     this.list = this.list.filter((s) => {

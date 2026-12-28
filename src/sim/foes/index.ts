@@ -14,6 +14,7 @@ import { lured } from './lure.ts'
 import * as air from './air.ts'
 import { balk } from './balk.ts'
 import { guard, runBand } from './band.ts'
+import { bailer } from './bailer.ts'
 import * as beasts from './beasts.ts'
 import { swing } from './blow.ts'
 import { linger } from './day.ts'
@@ -21,9 +22,14 @@ import * as dead from './dead.ts'
 import { doze } from './doze.ts'
 import * as giants from './giants.ts'
 import { face, halt, part, settle } from './move.ts'
+import { lamplighter } from './lamplighter.ts'
+import { louse } from './louse.ts'
+import { lodger } from './lodger.ts'
 import { pilgrim } from './pilgrim.ts'
 import * as small from './small.ts'
+import { wisp } from './wisp.ts'
 import { arise, calmed, settleSeat, spawn } from './spawn.ts'
+import { sewn, tailor } from './tailor.ts'
 
 // 敵全体の進行。主人公の近くだけを毎 tick 動かし、遠くは止めておく。
 export const reach = { wake: 62, seat: 74, most: 42 } as const
@@ -58,6 +64,13 @@ const brains: Record<Exclude<Brain, 'boss'>, Think> = {
   crow: air.crow,
   dog: small.dog,
   pilgrim,
+  wisp,
+  lamplighter,
+  bailer,
+  louse,
+  tailor,
+  sewn,
+  lodger,
 }
 // 離れても諦めず、片付けもしない者。
 const isBoss = (kind: string) => kind === 'pilgrim' || (bosses as readonly string[]).includes(kind)
@@ -138,7 +151,8 @@ export function think(g: Game) {
     if (f.form['pain']) f.form['pain'] *= 0.9
     const v = sense(g, f, d)
     delete f.form['heed']
-    if (f.stagger > 0) {
+    // 天井でよろめいた者は、手を離して落ちる。
+    if (f.stagger > 0 && !f.form['up']) {
       if (!--f.stagger) delete f.form['fallen']
       f.vx *= 0.86
       f.vy *= 0.86

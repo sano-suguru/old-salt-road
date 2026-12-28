@@ -142,7 +142,8 @@ export function follow(g: Game, h: Hero, a: Act) {
     .map((f) => ({ f, d: dist(h, f) - foeOf(f.kind).r }))
     .filter(({ f, d }) => {
       if (d > m.reach) return false
-      const high = f.z + (f.aloft ?? 0) - h.z
+      // 天井から下げた腕には、床からでも刃が届く。
+      const high = f.z + (f.aloft ?? 0) - (f.form['low'] ?? 0) - h.z
       if (high > 2.1 || high < -1.2 - above(f)) return false
       const off = wrap(toward(h, f) - aim),
         wide = Math.atan2(foeOf(f.kind).r, Math.max(0.3, d + foeOf(f.kind).r))
@@ -325,6 +326,46 @@ export function hurtFoe(g: Game, f: Foe, c: Cut): boolean {
     f.lost.push('legs')
     f.stagger = 90
     g.sound('crack', f, 24, { by: c.by, stuff: 'bone' })
+  }
+  // 汲み手の背の桶は、後ろから打ち続けると割れる。
+  if (
+    rear &&
+    f.kind === 'bailer' &&
+    !f.form['crack'] &&
+    (f.form['tub'] = (f.form['tub'] ?? 0) + harm) > 55
+  ) {
+    Object.assign(f.form, { crack: 1, fill: 0, bail: 0 })
+    f.stagger = 80
+    delete f.act
+    g.sound('crack', f, 20, { by: c.by, stuff: 'wood' })
+    g.sound('splash', f, 0, { who: f.kind, far: 18 })
+    for (let i = 0; i < 4; i++)
+      mark(g, 'blood', { ...f, x: f.x + Math.cos(i * 1.6), y: f.y + Math.sin(i * 1.6) }, 0.5)
+    if (c.by === 'hero') g.say('桶が割れ、血が流れ出た')
+  }
+  // 縫い合わせた遺体は、斬り続けると束ねた腕の縫い目が裂ける。
+  if (
+    f.kind === 'sewn' &&
+    c.how === 'slash' &&
+    f.hp > 0 &&
+    !f.form['torn'] &&
+    (f.form['rip'] = (f.form['rip'] ?? 0) + harm) > 85
+  ) {
+    f.form['torn'] = 1
+    f.lost.push('armR')
+    // 落ちた腕は、斬られた場所に残る。
+    const x = f.x - Math.sin(f.facing) * 1.1,
+      y = f.y + Math.cos(f.facing) * 1.1
+    Object.assign(f.form, {
+      armX: x,
+      armY: y,
+      armZ: g.space.stand(f.layer, x, y, f.z, 1),
+      armA: f.facing + 0.7,
+    })
+    f.stagger = 80
+    delete f.act
+    g.sound('fall', f, 14, { by: c.by, stuff: 'flesh', who: f.kind })
+    if (c.by === 'hero') g.say('縫い目が裂け、束ねた腕が落ちた')
   }
   if (f.hp <= 0) {
     fell(g, f, c.from, c.by, c.quiet)

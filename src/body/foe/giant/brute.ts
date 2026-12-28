@@ -43,6 +43,8 @@ export const pulsing = (s: Subject) => smooth(clamp(((s.beat ?? 0) - 0.35) / 0.4
 export const lamps = (d: Drawn, live: boolean, glow: Drawn['glow']): Drawn =>
   live && glow ? { ...d, glow } : d
 
+const lying = (b: Brute, m: Puppet) =>
+  play(b.stance({ ...m, go: 0, phase: 0, time: 0 }, 0), b.fall, 99)
 export function brute(
   out: Volumes,
   s: Subject,
@@ -73,6 +75,8 @@ export function brute(
     pose.spine = add(pose.spine, [-0.22 * k, 0, 0])
     pose.neck = add(pose.neck, [-0.4 * k, 0.1 * k * side, 0])
     b.adjust?.(pose)
+    // 起き上がる途中は、倒れた姿から立ち姿へ戻る。
+    if (s.rise !== undefined) pose = between(lying(b, m), pose, smooth(clamp(s.rise)))
     pose = ease(m, pose)
   } else {
     if (m.mode !== 'dead') {
@@ -82,8 +86,7 @@ export function brute(
     const base = m.from ?? pose
     const last = play(base, b.fall, s.dead!)
     // 倒れた後の姿は、倒れる前の姿勢に左右されないようにする。
-    const still = play(b.stance({ ...m, go: 0, phase: 0, time: 0 }, 0), b.fall, 99)
-    pose = between(last, still, smooth(clamp(s.dead! / 1.2)))
+    pose = between(last, lying(b, m), smooth(clamp(s.dead! / 1.2)))
     b.adjust?.(pose)
     m.last = pose
   }

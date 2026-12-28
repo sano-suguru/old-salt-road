@@ -9,55 +9,24 @@ import {
   sculpt,
   slab,
   type Field,
-  type Ink,
-  type Layer,
 } from '../../core/sculpt.ts'
 import type { Volume } from '../../core/volume.ts'
 import { pit, ramps, shade, type Ramp } from './ink.ts'
+import { bald as bare, hide, layer, rough, weave } from './skin.ts'
 
 // 巡礼者の部品。長さは m で、骨は原点から下へ伸びる。
 const grain = 0.062
 export const span = { thigh: 6, shin: 6.1, upper: 4.3, fore: 4.6, neck: 1.5 } as const
 // 乾いた皮、日に焼けた藁、煤けた布。
-const hide: Ramp = [0x17131a, 0x5f5145, 0xb5a488]
+const leather: Ramp = [0x17131a, 0x5f5145, 0xb5a488]
 const sore: Ramp = [0x140c12, 0x3f2a2b, 0x70504a]
 const chalk: Ramp = [0x2a2430, 0x9a8f80, 0xf0e8d4]
 const straw: Ramp = [0x14110f, 0x564a38, 0xab9a74]
 const lichen: Ramp = [0x12130f, 0x3c3c2c, 0x7a7858]
 const cloth: Ramp = [0x0d0c12, 0x37323a, 0x7d736c]
 const timber: Ramp = [0x100d10, 0x43372e, 0x94806a]
-// 皮は骨に沿って縦に張り、くぼみが暗く沈む。
-const dried =
-  (seed: number, base = 0.5): Ink =>
-  (x, y, z, d) => {
-    const w = mottle(x, y, z * 0.3, 1.4, seed),
-      v = mottle(x, y, z * 0.16, 5, seed + 1)
-    if (w > 0.84) return shade(sore, 0.3 + v * 0.4, 2)
-    return shade(hide, base + (w - 0.5) * 0.3 + (v - 0.5) * 0.45 - (d > 0.09 ? 0.18 : 0), 1)
-  }
-const bald =
-  (seed: number, base = 0.72): Ink =>
-  (x, y, z) =>
-    shade(
-      chalk,
-      base + (mottle(x, y, z, 1.7, seed) - 0.5) * 0.4 + (mottle(x, y, z, 6, seed + 1) - 0.5) * 0.18,
-      2,
-    )
-const weave =
-  (ramp: Ramp, seed: number, base: number, holes = 0): Ink =>
-  (x, y, z) => {
-    if (holes && mottle(x, y, z * 0.6, 2.2, seed + 4) > 1 - holes) return 0
-    const fold = mottle(x * 1.8, y * 1.8, z * 0.14, 2.4, seed),
-      dirt = mottle(x, y, z, 0.9, seed + 2)
-    return shade(ramp, base + (fold - 0.5) * 0.75 + (dirt - 0.5) * 0.3)
-  }
-const layer = (field: Field, ink: Ink): Layer => ({ field, ink })
-const shaft = (seed: number) => (x: number, y: number, z: number) =>
-  0.05 * (mottle(x, y, z * 0.5, 1.6, seed) - 0.5)
-const rough =
-  (f: Field, seed: number): Field =>
-  (x, y, z) =>
-    f(x, y, z) + shaft(seed)(x, y, z)
+const dried = (seed: number, base = 0.5) => hide(leather, sore, seed, base)
+const bald = (seed: number, base = 0.72) => bare(chalk, seed, base)
 // 縄で巻いた所。
 const bound = (z: number, r: number, tilt: number): Field =>
   lathe([
@@ -602,13 +571,13 @@ const bells = (n: number) =>
   )
 const door: Field = (x, y, z) =>
   slab(-1.75, 0.15, 0.1, 0.09, 0.72, 1.55, 0.03)(x + z * 0.12, y - z * 0.16, z)
+const roll = (x: number, z: number, r: number, n: number, seed: number) =>
+  layer(
+    rough(limb(x, -n, z, x - 0.05, n, z + 0.12, r, r * 0.92), seed),
+    weave(seed % 2 ? cloth : leather, seed, 0.56),
+  )
 // 肩から背を覆う布と、背の荷。家の戸板、巻いた寝具、揺りかご、骨を縄でくくる。原点は肩の中央。
 function pack(): Volume {
-  const roll = (x: number, z: number, r: number, n: number, seed: number) =>
-    layer(
-      rough(limb(x, -n, z, x - 0.05, n, z + 0.12, r, r * 0.92), seed),
-      weave(seed % 2 ? cloth : hide, seed, 0.56),
-    )
   const crib = carved(
     slab(-1.35, -0.75, 1.5, 0.42, 0.72, 0.3, 0.05),
     slab(-1.35, -0.75, 1.7, 0.33, 0.62, 0.34, 0.05),
@@ -669,7 +638,7 @@ const rag = (name: Rag, seed: number): Volume => {
     [
       layer(
         sheet,
-        weave(name === 'thin' ? hide : cloth, 100 + seed, name === 'wide' ? 0.62 : 0.5, 0.13),
+        weave(name === 'thin' ? leather : cloth, 100 + seed, name === 'wide' ? 0.62 : 0.5, 0.13),
       ),
     ],
   )

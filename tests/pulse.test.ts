@@ -11,7 +11,7 @@ import { village } from './sim-arena.ts'
 let g: Game
 beforeAll(() => {
   g = village('knight')
-}, 120000)
+})
 afterEach(() => vi.restoreAllMocks())
 const shown = (p: Pulse, beat: number, tick = 0, away = 3) => {
   Object.assign(g.state.hero, { layer: layerOf(g.site, p), x: p.x + away, y: p.y, z: 0 })

@@ -1,6 +1,6 @@
 // 大型の敵とボスの連続した姿を PNG に並べる。行は種類・動作・個体・向き、列は時刻。
 // node tools/lineup-giants.ts <種類…> [--acts=slam,sweep] [--frames=8] [--k=24] [--night] [--mask] [--man]
-//   [--dirs=4] [--seeds=3] [--speed=1] [--turn=30] [--long=2] [--span=1.2,0.2,1] [--mind=chase] [--lost=legs]
+//   [--dirs=4] [--seeds=3] [--speed=1] [--turn=30] [--long=2] [--span=1.2,0.2,1] [--mind=chase] [--aloft=2.5] [--lost=legs]
 //   [--dead] [--hurt] [--stagger] [--form=awake:0-1,bell:1] [--size=5x4] [--foot=0.75] [--out=名前]
 // form の a-b は、列の初めから終わりまでに a から b へ変える。--man は大きさの目安に騎士を立たせる。
 import path from 'node:path'
@@ -82,6 +82,15 @@ for (const kind of all)
             ...(has('dead') && on && { dead: now }),
             ...(has('hurt') && on && { hurt: now }),
             ...(has('stagger') && on && now < long * 0.7 && { stagger: long * 0.7 - now }),
+            // 真下に相手がいることにする。
+            ...(has('aloft') && {
+              aloft: number('aloft', 2.5),
+              look: { x: x + 0.3 * Math.cos(facing), y: y + 0.3 * Math.sin(facing), z: 1.5 },
+            }),
+            // 右後ろの灯りにつながっていることにする。
+            ...(has('tied') && {
+              ties: [{ x: x - 2.6, y: y + number('tied', 1.4), z: 2.76 }],
+            }),
             ...(has('beat') && { beat: number('beat', 1) }),
           }
           const out = new Volumes()

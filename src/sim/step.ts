@@ -40,7 +40,7 @@ import { shade } from './shade.ts'
 import { travel } from './journey.ts'
 import { dawn, guardMost, omens, waves } from './night.ts'
 import { forebode } from './omen.ts'
-import { danger, follow, offers, perform, tilled, unrest } from './offers.ts'
+import { danger, follow, offers, perform, postOf, tilled, unrest, woken } from './offers.ts'
 import { fly } from './shots.ts'
 import { arise, spawn } from './foes/spawn.ts'
 import { rate } from './state.ts'
@@ -48,7 +48,7 @@ import { open } from './stores.ts'
 import { closing, finish, grasp, heaved, tell, trade } from './story.ts'
 import { ignite } from './strike.ts'
 import * as tracks from './tracks.ts'
-import { build, park, plans, raise, runWorks, startBuild } from './works.ts'
+import { build, idOf, park, plans, raise, runWorks, startBuild } from './works.ts'
 
 // 1 tick。操作、時計、主人公、灯り、敵、飛ぶ物、住民、世界の順に進める。
 export function begin(g: Game, fresh: boolean) {
@@ -283,7 +283,10 @@ function command(g: Game, c: Command, i: Input, paused = false) {
         g.say(`${unrest(g)}。まだ眠れない`)
         return
       }
-      h.asleep = { until: state.time + clamp(c.hours, 1, 12), bed: 0, place: '' }
+      {
+        const bed = c.bed ? bedOf(g, c.bed) : undefined
+        h.asleep = { until: state.time + clamp(c.hours, 1, 12), ...(bed && { bed }) }
+      }
       h.crouch = false
       delete h.task
       return
@@ -426,17 +429,29 @@ function burnHero(g: Game) {
   if (g.tick - g.state.hero.hurt > 60) g.say('足元の火に焼かれている')
   harmHero(g, { harm: 4, how: 'burn', by: 'fire' })
 }
+function bedOf(g: Game, id: string) {
+  const own = g.state.built.find((b) => idOf(b) === id),
+    post = postOf(g, id),
+    p = own ?? post
+  if (!p) return undefined
+  const high = own ? 0.44 : Number(post?.data?.['high'] ?? 0)
+  // 丸まった体は斜めに曲がるので、背が寝台の長い向きにそろうように回す。頭は枕に載せる。
+  const turn = p.turn ?? 0
+  return {
+    x: p.x + Math.cos(turn) * 0.2,
+    y: p.y + Math.sin(turn) * 0.2,
+    z: p.z + high,
+    turn: turn + Math.PI / 2 + 0.5,
+  }
+}
 function sleep(g: Game) {
   const { state } = g,
     h = state.hero
   if (!h.asleep) return
-  if (
-    danger(g) ||
-    h.dead !== undefined ||
-    g.active.some((f) => f.dead === undefined && f.aware > 0.55 && dist(f, h) < 16)
-  ) {
+  const why = woken(g)
+  if (why || h.dead !== undefined) {
     delete h.asleep
-    g.news.push({ kind: 'say', text: '物音で目が覚めた' })
+    if (why) g.news.push({ kind: 'say', text: why })
     return
   }
   if (state.time >= h.asleep.until) delete h.asleep

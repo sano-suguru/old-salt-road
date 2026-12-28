@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cutaway, severed } from '../src/render/cut.ts'
+import { cutaway, severed, tighten } from '../src/render/cut.ts'
 import { village } from './sim-arena.ts'
 
 const quarter = Math.PI / 6
@@ -14,6 +14,27 @@ describe('部屋の手前の壁と上の階を切る面', () => {
     const { cut } = cutaway(low, quarter)
     expect(severed(cut, { x: high.cx, y: high.cy, z: high.z + 0.9 }, quarter)).toBe(true)
     expect(severed(cut, { x: low.cx, y: low.cy, z: low.z + 0.9 }, quarter)).toBe(false)
+  })
+  it('体の周りだけ手前へ寄せて切っても、奥の壁は抜かない', () => {
+    const { cut, back } = cutaway(high, quarter)
+    // 部屋の奥の隅で、手前の壁から離れた所に立つ。
+    const [nx, ny] = [cut.nearA[0] + cut.nearB[0], cut.nearA[1] + cut.nearB[1]],
+      x = high.cx + nx * 1,
+      y = high.cy + ny * 1,
+      hero = { x, y, z: high.z }
+    const close = {
+      ...cut,
+      nearA: tighten(cut.nearA, hero, undefined),
+      nearB: tighten(cut.nearB, hero, undefined),
+      farA: back[0],
+      farB: back[1],
+    }
+    // 手前の横にずれた所の、奥の壁の面。
+    const side = { x: high.cx - cut.nearA[0], y: high.cy - cut.nearA[1] },
+      k = back[1][2] - back[1][0] * side.x - back[1][1] * side.y + 0.2
+    const wall = { x: side.x + back[1][0] * k, y: side.y + back[1][1] * k, z: high.z + 1.6 }
+    expect(severed(close, wall, quarter)).toBe(false)
+    expect(severed({ ...close, farA: cut.farA, farB: cut.farB }, wall, quarter)).toBe(true)
   })
   it('家を隠さない外の炎は残し、家の前に重なる物は切る', () => {
     const { cut } = cutaway(low, quarter),

@@ -130,7 +130,7 @@ function leavers(s: Site) {
       gap: 0.12,
       road: 0.2,
     })
-  grove(s, 'leave', 521, 641, 9, ['bushRed', 'thistle', 'stump', 'bushRed', 'leafPile', 'rockB'], {
+  grove(s, 'leave', 521, 641, 9, ['bramble', 'thistle', 'stump', 'bramble', 'leafPile', 'rockB'], {
     n: 12,
     gap: 1.1,
     clump: 0.4,

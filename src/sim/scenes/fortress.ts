@@ -12,8 +12,8 @@ import { isNight, rate } from '../state.ts'
 // 見張りの城塞の出来事と仕掛け。
 runner((g) => {
   strain(g)
-  bolt(g)
   if (g.state.region !== 'fortress') return
+  bolt(g)
   shift(g)
   after(g)
 })

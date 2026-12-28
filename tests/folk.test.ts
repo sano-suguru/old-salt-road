@@ -6,7 +6,9 @@ import { offers } from '../src/sim/offers.ts'
 import { classes, folkIds, type FolkId } from '../src/sim/state.ts'
 import { stock, tell, topicsFor, words, worth } from '../src/sim/story.ts'
 import { rng } from '../src/core/rng.ts'
-import { at, carry, hunting, order, put, run, village } from './sim-arena.ts'
+import { wound } from '../src/sim/hurt.ts'
+import { lose } from '../src/sim/night.ts'
+import { at, carry, hunting, order, put, run, use, village } from './sim-arena.ts'
 
 // 住民との会話と交易。居場所は配置のデータに任せ、本人のそばへ行って話す。
 // 本人の隣に立つ。まだ住む所のない住民は、主人公のそばへ連れて来る。
@@ -103,6 +105,40 @@ describe('住民の会話', () => {
     expect(offers(g).some((o) => o.act === 'talk' && o.target === 'liese')).toBe(false)
     talk(g, 'liese', 'first')
     expect(g.state.folk.liese.met).toBe(false)
+  })
+  it('二人目の主人公が初めて会っても、前の人が来た時の挨拶は言わない', () => {
+    const g = visit('liese')
+    g.state.hero.nth = 2
+    expect(words(g, 'liese', 'first')).not.toContain(
+      'また、舟が着いたのね。前の人の話を、していい？',
+    )
+    talk(g, 'liese', 'first')
+    expect(words(g, 'liese', 'greet').join('')).not.toContain('また、舟が着いたのね')
+    g.state.hero.nth = 3
+    expect(words(g, 'liese', 'greet').join('')).toContain('また、舟が着いたのね')
+  })
+  it('リーゼに傷を診てもらうと、何が治ったかが分かる', () => {
+    const g = visit('liese'),
+      { hero } = g.state
+    talk(g, 'liese', 'first')
+    wound(g, 'cut', 'arm', 0.6)
+    wound(g, 'break', 'leg', 0.4)
+    hero.hp = 40
+    const { said } = talk(g, 'liese', 'liese/heal')
+    expect(said.join('')).toContain('血が止まった')
+    expect(said.join('')).toContain('添え木')
+    expect(hero.wounds.map((w) => w.kind)).toEqual(['break'])
+  })
+  it('起き上がった住民の遺体は、会ったことがあれば名で分かり、その人の物が見つかる', () => {
+    const g = visit('liese')
+    talk(g, 'liese', 'first')
+    lose(g, 'liese')
+    const f = g.state.foes.find((o) => o.who === 'liese')!
+    Object.assign(f, { dead: g.tick, hp: 0 })
+    Object.assign(g.state.hero, { layer: f.layer, x: f.x + 0.6, y: f.y, z: f.z, facing: Math.PI })
+    run(g, 40)
+    expect(offers(g).map((o) => o.text)).toContain('リーゼの遺体を調べる')
+    expect(use(g, 'body', f.id).said.join('')).toContain('靴下')
   })
   it('1日目の朝を迎えれば、住民から楔の場所を聞ける', () => {
     const g = village()

@@ -1,11 +1,12 @@
 import { fence, grove, things } from '../../lay/outside.ts'
+import { keeper, lamp } from '../../lay/lamp.ts'
 import type { Site } from '../../site.ts'
 import { nave } from './halls.ts'
 import { quarter, water } from './ground.ts'
 import { district } from './hung.ts'
 
 const half = Math.PI
-// 血の灯り。袋を切り取ると、その街灯は消えたままになる。大聖堂と広場の周りだけが、昔に作られた灯り。
+// 血の灯り。大聖堂と広場の周りだけが、昔に作られた灯り。
 // 向きは灯りの張り出す向き。
 const lamps = [
   [921.4, 318.6, quarter],
@@ -27,24 +28,12 @@ const lamps = [
   [948.4, 412.2, -0.3],
 ] as const
 export function square(s: Site) {
-  lamps.forEach(([x, y, turn, age], i) => {
-    const gone = `lamp${i}`
-    s.put(age ? 'lampOld' : 'lampBlood', x, y, { turn, when: `!${gone}` })
-    s.put(age ? 'lampOldEmpty' : 'lampEmpty', x, y, { turn, when: gone })
-    s.post(gone, 'act', '血の灯り', s.at(x, y), {
-      when: `!${gone}`,
-      reach: 1.3,
-      data: {
-        verb: '灯りの袋を切り取る',
-        time: 50,
-        gives: ['bloodVial'],
-        sets: { [gone]: 1 },
-        sound: 'glass',
-        loud: 5,
-        say: '袋を切ると、通りのここだけが暗くなった',
-      },
-    })
-  })
+  lamps.forEach(([x, y, turn, age], i) => lamp(s, `lamp${i}`, x, y, turn, !!age))
+  for (const [i, way] of [
+    [10, -0.6],
+    [15, -1.2],
+  ] as const)
+    keeper(s, `lamp${i}`, lamps[i][0], lamps[i][1], way)
   district(s)
   street(s)
   market(s)
@@ -295,7 +284,7 @@ function forecourt(s: Site) {
     ['tomb2', 976, 350.4, 0.2],
     ['gravestoneA', 980.4, 352.8, 0.1],
     ['gravestoneB', 980.8, 355.6, -0.2],
-    ['oak', 973, 348.4, 0.3],
+    ['maple', 973, 348.4, 0.3],
     ['maple', 983.8, 354.6, 1.1],
     ['candles', 989.6, 353, 0, { lit: true }],
     ['candles', 994.8, 353.4, 0.3, { lit: true }],
@@ -378,7 +367,7 @@ function grave(s: Site) {
   // 屋敷町の裏庭。
   things(s, [
     ['oak', 941.4, 319, 0.4],
-    ['maple', 951.6, 321.4, 1.4],
+    ['oakC', 951.6, 321.4, 1.4],
     ['beehive', 947.4, 316.6, 0.2],
     ['beehive', 948.8, 316.2, 0],
     ['bench', 955.4, 320.4, 0],
@@ -388,7 +377,7 @@ function grave(s: Site) {
     ['wallA', 962.6, 323.8, 0.1],
     ['wallA', 938.4, 324.4, quarter],
     ['scarecrow', 945, 312.8, 0.3],
-    ['bushRed', 957.4, 317.4, 0],
+    ['bush', 957.4, 317.4, 0],
     ['bush', 943.8, 316, 0],
   ])
   s.post('handcart3', 'vehicle', '荷車', s.at(953, 314.6), { turn: 0.6, data: { kind: 'cart' } })
@@ -451,7 +440,7 @@ function slum(s: Site) {
     ['wellCity', 922.4, 370.4, 0.4],
     ['maple', 927, 371.6, 0.2],
     ['oak', 907.6, 389.6, 0.5],
-    ['maple', 906, 401.6, 1.2],
+    ['oakC', 906, 401.6, 1.2],
     ['crate', 914.6, 345.6, 0.4],
     ['crate', 913.6, 346.2, 0.1],
     ['barrel', 912.8, 344.8, 0],
@@ -505,9 +494,9 @@ function wharf(s: Site) {
     ['crate', 983.4, 398.4, 0.6],
     ['barrel', 984.4, 398, 0],
     ['wheel', 989.6, 398, 0.3],
-    ['maple', 924.4, 400, 0.3],
+    ['oakC', 924.4, 400, 0.3],
     ['oak', 951.6, 399.8, 1.4],
-    ['maple', 996.4, 399.8, 0.8],
+    ['oakC', 996.4, 399.8, 0.8],
     ['bushRed', 953.4, 401.8, 0],
     ['leafPile', 926.2, 400.6, 0.3],
     ['leafPile', 950, 401.8, 1],
@@ -525,7 +514,7 @@ function wharf(s: Site) {
     ['wagonWreck', 981.6, 414.4, 0.3],
     ['hayBale', 960.6, 416, 0.2],
     ['corpseCloth', 973.4, 414.8, 1.2],
-    ['scree', 1031.6, 382.6, 0.4],
+    ['scree', 1031, 388.4, 0.4],
     ['oak', 1027.6, 389.6, 0.6],
     ['maple', 1026.6, 356.6, 0.2],
     ['bush', 1024, 360.4, 0],

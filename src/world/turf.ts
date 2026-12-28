@@ -349,10 +349,15 @@ function dress(kind: number, i: number, j: number, x: number, y: number, second:
     }
     default: {
       set(tone.earth, 0.3 + fine * 0.22 + (broad - 0.5) * 0.24, swell - 0.04 + (fine - 0.5) * 0.11)
-      if (cloud(x * 0.42, y * 0.42, 40) > 0.62) {
+      // ぬかるみ。升の値をそのまま切ると縁がまっすぐになるので、ゆがめてほつれさせる。
+      const sog =
+        cloud(x * 0.42 + (fine - 0.5) * 0.5, y * 0.42 + (broad - 0.5) * 0.9, 40) +
+        (fine - 0.5) * 0.16 -
+        0.62
+      if (sog > 0) {
         out.t = tone.mire
-        out.s = 0.32 + (fine - 0.5) * 0.24
-        out.z = swell - 0.08
+        out.s = 0.4 - 0.14 * step(0, 0.12, sog) + (fine - 0.5) * 0.24
+        out.z = swell - 0.04 - 0.05 * step(0, 0.08, sog)
       }
       // 小石は寄り集まる。一様に撒くと、広い土の面が平らな砂粒に見える。
       const c = chance(i >> 1, j >> 1, 19),
@@ -366,7 +371,18 @@ function dress(kind: number, i: number, j: number, x: number, y: number, second:
 function ooze(x: number, y: number, z: number) {
   // 暗い血の面に、光る筋だけを細く走らせる。広く光らせると溶岩に見える。
   const thread = Math.abs(cloud(x * 1.2, y * 1.2, 7) - 0.5)
-  if (thread > 0.055) set(tone.gore, 0.42 + grain(x * 4, y * 4, 9) * 0.36, z)
+  // 深い所は黒く沈み、浅い所と固まりかけた皺だけが赤い。一様な赤にすると、昼に塗り絵のように見える。
+  const shallow = step(0.4, 0.68, cloud(x * 0.45 + 17, y * 0.45, 7)),
+    clot = grain(x * 1.6 + shallow * 2, y * 4.2, 9)
+  if (thread > 0.055)
+    set(
+      tone.gore,
+      0.06 +
+        0.2 * shallow +
+        0.2 * clot * (0.4 + shallow) +
+        (grain(x * 6, y * 6, 10) > 0.84 ? 0.16 : 0),
+      z + clot * 0.02,
+    )
   else
     set(thread < 0.01 ? special.blaze : thread < 0.026 ? special.vein : special.ember, 0, z, true)
 }

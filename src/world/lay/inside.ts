@@ -491,7 +491,9 @@ class Furnisher {
     if (use)
       s.post(key, use[0], use[1], p, {
         turn: item.turn,
-        ...(use[0] === 'bed' ? { reach: 1.9 } : {}),
+        ...(use[0] === 'bed'
+          ? { reach: 1.9, data: { high: partOf(name).solids?.[0]?.z1 ?? 0.1 } }
+          : {}),
         ...when,
       })
     const tops = partOf(name).nooks?.filter((v) => v.use === 'top') ?? []

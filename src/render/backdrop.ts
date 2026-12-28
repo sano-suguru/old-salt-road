@@ -3,6 +3,8 @@ import { pulses } from '../world/regions/pulses.ts'
 import { row } from '../art/tones.ts'
 import type { Item, Site } from '../world/site.ts'
 import { partOf } from '../world/site.ts'
+import { nature } from '../art/parts/nature.ts'
+import { severed } from './cut.ts'
 import { group, type Atlas, type Model } from './atlas.ts'
 import type { Kit, Program } from './gl.ts'
 import type { Ground } from './ground.ts'
@@ -268,6 +270,26 @@ function shadowBounds(
     y1: (y + d) * mapScale,
   }
 }
+// 部屋の中を見る時に、枝葉の3割より多くが部屋の前に重なる草木か。
+function screens(it: Item, m: Model, cut: Cut, angle: number) {
+  const r = (Math.min(m.hi[0] - m.lo[0], m.hi[1] - m.lo[1]) / 2) * it.size * 0.7,
+    top = m.hi[2] * it.size
+  let over = 0
+  for (const rise of [0.35, 0.65, 0.95])
+    for (const side of [-1, 0, 1])
+      over += Number(
+        severed(
+          cut,
+          {
+            x: it.x + Math.cos(angle) * r * side,
+            y: it.y - Math.sin(angle) * r * side,
+            z: it.z + top * rise,
+          },
+          angle,
+        ),
+      )
+  return over > 2
+}
 function viewBounds(it: Item, lo: readonly number[], hi: readonly number[], v: View): Rect {
   const t = it.turn + v.angle,
     c = Math.cos(it.turn) * it.size,
@@ -477,11 +499,14 @@ export class Paint {
       if (!this.alive(it) || skip?.(it)) continue
       const m = this.atlas.models.get(it.part)
       if (!m || !meets(viewBounds(it, m.lo, m.hi, v), area)) continue
+      if (cut?.mode === 1 && it.part in nature && screens(it, m, cut, v.angle)) continue
       list.push([it.x * sa + it.y * ca + it.z * 0.7, it, m])
     }
     list.sort((a, b) => b[0] - a[0])
     for (const [, it, m] of list) {
       this.pose(p, it, m, dir)
+      // 草木は、部屋の壁と同じ面で切ると枝葉がまっすぐに断たれる。丸ごと残すか、丸ごと外す。
+      if (cut?.mode === 1) gl.uniform1i(p.at('cutting'), it.part in nature ? 0 : 1)
       gl.uniform1i(
         p.at('row'),
         row(it.look, this.cold(it) ? 'cold' : it.lit && v.lit ? 'night' : 'day'),
@@ -780,6 +805,8 @@ export class Backdrop {
       this.stale = false
       this.rested = clock
       this.shade(this.now, v, this.at)
+      // 抜いた所だけ古い日影が残ると、体の周りに明るさの違う輪が見える。
+      this.bareAt = undefined
     }
     return swapped
   }

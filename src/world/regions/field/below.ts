@@ -2,6 +2,7 @@ import type { CavePlan } from '../../cave.ts'
 import { things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
 import { crypt } from './land.ts'
+import { breach } from './siege.ts'
 
 const quarter = Math.PI / 2
 // 丘の中の納骨所。整列したまま眠る隊の横を抜けるか、這う手のいる狭い穴を行くかを選ぶ。
@@ -29,6 +30,7 @@ export const ossuary: CavePlan = {
       wall: 'rock',
       floor: 'bone',
     },
+    { name: '掘り手の溜まり', x: 556, y: 753, w: 5, d: 3.8, z: 2.5, wall: 'dirt', floor: 'earth' },
     { name: '裏の上がり口', x: 575, y: 815.6, w: 4.4, d: 4, z: 2.6, wall: 'rock', floor: 'rock' },
   ],
   galleries: [
@@ -41,6 +43,23 @@ export const ossuary: CavePlan = {
       wide: 1.2,
       z0: 2.4,
       z1: 1.2,
+      wall: 'dirt',
+      floor: 'mud',
+    },
+    // 丘の下へ掘り進んだ坑道。天井が落ちて口が塞がっている。塔が倒れると、そこへ通じる。
+    {
+      path: p([breach.x, breach.y + 0.6], [558.4, 738], [554.8, 744.6], [556, 752]),
+      wide: 1.6,
+      z0: 2.6,
+      z1: 2.5,
+      wall: 'dirt',
+      floor: 'earth',
+    },
+    {
+      path: p([556, 754], [551.4, 760.6], [553, 768], [548.6, 774.4], [547.4, 779.4]),
+      wide: 1.5,
+      z0: 2.5,
+      z1: 2.4,
       wall: 'dirt',
       floor: 'mud',
     },
@@ -125,7 +144,35 @@ export function below(s: Site) {
       ['ladder', 575.6, 814, 0],
       ['candles', 573.8, 816.6, 0, { lit: true }],
       ['cloak', 576.4, 816.6, 0.6],
+      // 坑道。塔を丘へ寄せる間に、下からも掘っていた。
+      ['propFrame', 558.5, 736.8, 0.1, { size: 0.78 }],
+      ['propFrame', 555.1, 746.4, -0.16, { size: 0.78 }],
+      ['propFrame', 552.1, 763.6, -0.2, { size: 0.76 }],
+      ['propPost', 554.1, 751.8, 0.2],
+      ['cot', 557.6, 751.9, 0],
+      ['lanternHook', 556.4, 751.5, 0, { lit: true }],
+      ['candles', 553.2, 766.6, 0, { lit: true }],
+      ['pickaxe', 554.2, 754.3, 0.6],
+      ['spade', 548.4, 772.4, 1.2],
+      ['corpseCloth', 552, 758.4, 1.9],
+      ['boneSpur', 558.1, 754.2, 2.4],
+      ['propFallen', breach.x - 0.1, breach.y + 2, 0.06, { when: '!fell/siege' }],
+      ['scree', breach.x, breach.y + 1.2, 0, { when: '!fell/siege' }],
+      ['rockOut', breach.x, breach.y + 1.3, quarter, { when: 'fell/siege' }],
     ])
+    s.store('sap', '掘り手の寝床', s.at(557.2, 752.8), {
+      fixed: ['firepot', 'tallow*2', 'rope'],
+      reach: 1.8,
+    })
+    s.post('sap/wall', 'sign', '掘り止めた壁', s.at(557.6, 753.9), {
+      text: '白い石に当たり、つるはしの跡がそこで終わっている。「硬い。削ると濡れる。避けて南へ掘る」と板に書いてある。',
+      reach: 1.8,
+    })
+    s.post('sap/roof', 'sign', '落ちた天井', s.at(breach.x, breach.y + 3.5), {
+      text: '柱が折れ、土が道を塞いでいる。真上で、重い物が軋んでいる。',
+      reach: 2,
+      when: '!fell/siege',
+    })
     s.store('bier', '布を掛けた隊長', s.at(531.6, 771.6), {
       fixed: ['candle*2', 'coin*8'],
       reach: 2,
@@ -178,6 +225,13 @@ export function below(s: Site) {
       turn: Math.PI,
     },
     under(534.6, 771.8, Math.PI),
+  )
+  s.pass(
+    'sap',
+    '塔の下の坑道',
+    { ...s.at(breach.x, breach.y), turn: Math.PI + breach.turn },
+    under(breach.x, breach.y + 2.1, quarter),
+    { when: 'fell/siege' },
   )
   s.pass(
     'back',

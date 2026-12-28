@@ -7,7 +7,7 @@ import { chapel, den, great, hammer, hollow, kiln, meadow, perches, yard } from 
 
 // 森の木。中心へ近いほど、木に見える髪の幹が増え、外側では普通の針葉樹に混じる。
 const trunks = ['hairTrunk', 'hairTrunkB', 'hairTrunkC', 'hairTrunkB'] as const
-const crowns = ['crownA', 'crownB', 'crownA', 'crownB', 'crownRed'] as const
+const crowns = ['crownA', 'crownB'] as const
 // 樹冠で隠さない所。道、家、戦う場所、灯りのある場所を見えるままにする。
 const open = [
   [great.x, great.y, 8],
@@ -104,7 +104,7 @@ export function woods(s: Site) {
       l = 76 + 14 * r()
     copse(s, `outer${i}`, 1306 + Math.cos(a) * l, 372 + Math.sin(a) * l, 16, outer, [0.8, 1.12])
   }
-  const young = ['maple', 'sapling', 'birchB', 'thornTree', 'pineB'] as const
+  const young = ['sapling', 'birchB', 'thornTree', 'pineB'] as const
   for (const [i, [x, y, n]] of (
     [
       [1286, 360, 7],
@@ -125,7 +125,7 @@ export function woods(s: Site) {
     1306,
     374,
     94,
-    ['bush', 'bramble', 'bushRed', 'stump', 'logFallen', 'rockA', 'rockC', 'rockB'],
+    ['bush', 'bramble', 'stump', 'logFallen', 'rockA', 'rockC', 'rockB'],
     { n: 230, gap: 0.5, road: 0.8, clump: 0.7 },
   )
   grove(

@@ -11,6 +11,7 @@ import { canBuild, plans } from '../sim/works.ts'
 import type { Sound } from '../sound/index.ts'
 import type { Hud } from '../ui/hud.ts'
 import type { Look, Scene } from '../view/scene.ts'
+import { stairs } from '../view/stairs.ts'
 import type { Aim, Controls } from './controls.ts'
 import { keyOf, Lead, Order } from './order.ts'
 import type { Settings } from './settings.ts'
@@ -256,12 +257,17 @@ export class Play {
     const own = body(hero, 2),
       foes = game.active.filter(
         (f) =>
-          f.dead === undefined && f.mind === 'chase' && f.layer === hero.layer && dist(f, hero) < 6,
+          f.dead === undefined &&
+          (f.mind === 'chase' || f.act) &&
+          f.layer === hero.layer &&
+          dist(f, hero) < 6,
       )
     const where =
       hero.task && !o
         ? own
         : at && { x: clamp(at.x, 90, innerWidth - 90), y: clamp(at.y, 40, innerHeight - 80) }
+    const way = this.paused || hero.held ? undefined : stairs(game)
+    hud.steps(way?.text ?? '', way && this.page(way.p.x, way.p.y, way.p.z))
     hud.note(this.placing ? (why ?? plans[this.placing.kind].name) : '', !!why)
     hud.frame(
       game,
@@ -270,7 +276,11 @@ export class Play {
       this.pick,
       where,
       own,
-      foes.map((f) => body(f, foeOf(f.kind).tall)),
+      foes.map((f) => {
+        // 天井から下がる者は、頭の上を塞ぐ。
+        const hung = f.kind === 'lodger' && !!f.aloft
+        return body({ ...f, z: f.z + (hung ? 1.7 : 0) }, hung ? f.aloft! - 1.7 : foeOf(f.kind).tall)
+      }),
       this.sound.captions(),
       now > this.alarm,
     )

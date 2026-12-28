@@ -3,6 +3,8 @@ import { Sight } from '../src/render/sight.ts'
 import type { Game } from '../src/sim/game.ts'
 import type { Foe } from '../src/sim/state.ts'
 import { shows } from '../src/view/shows.ts'
+import { stairs } from '../src/view/stairs.ts'
+import { partOf } from '../src/world/site.ts'
 import { arena, at, dummy, mid, put, run, village, wall, type Arena } from './sim-arena.ts'
 
 // 敵の姿を画面に出すか。向いた側の約120度に入り、間を遮る物がない時だけ見せる。
@@ -35,6 +37,7 @@ describe('敵の姿', () => {
     expect(facing({}, 0, 5)).toBe(false)
     expect(facing({}, -5)).toBe(false)
     expect(facing({}, -1.1)).toBe(true)
+    expect(facing({}, -2.1)).toBe(true)
   })
   it('背後の者も、襲いかかる動きに入ると見える', () => {
     const g = arena()
@@ -80,4 +83,27 @@ describe('敵の姿', () => {
       if (!g.site.room({ ...eye, z: eye.z + 0.2 })) expect(seen(g, f, eye), `${k}`).toBe(false)
     }
   })
+})
+it('階段の下では上の階、上では下の階を示し、離れると何も出さない', () => {
+  const g = village('knight'),
+    { item } = g.site.houses.find((h) => h.name === '向かいの二階家')!,
+    f = partOf(item.part).floors!.find((v) => (v.rise ?? 0) > 1.8)!,
+    // 段の中心から、上り口の方へ far だけ離れた所。
+    from = (far: number, z: number) => {
+      const t = f.turn ?? 0,
+        u = f.x + Math.cos(t) * far,
+        v = f.y + Math.sin(t) * far,
+        c = Math.cos(item.turn),
+        s = Math.sin(item.turn)
+      Object.assign(g.state.hero, {
+        x: item.x + u * c - v * s,
+        y: item.y + u * s + v * c,
+        z: item.z + z,
+      })
+      return stairs(g)?.text
+    }
+  expect(from(-f.w / 2 - 0.4, 0.1)).toBe('上の階へ')
+  expect(from(f.w / 2 + 0.2, f.rise! + 0.1)).toBe('下の階へ')
+  Object.assign(g.state.hero, { x: 449, y: 252, z: item.z })
+  expect(stairs(g)).toBeUndefined()
 })

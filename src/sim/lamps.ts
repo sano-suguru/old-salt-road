@@ -129,6 +129,22 @@ export function gather(g: Game) {
         flame: 0.5,
         by: `built${b.id}`,
       })
+  // 鬼火は、音に寄るほど明るくなり、集まった所にいる者を照らし出す。
+  for (const f of g.active) {
+    const lit = f.kind === 'wisp' && f.dead === undefined ? (f.form['lit'] ?? 0.4) : 0
+    if (lit > 0.03)
+      out.push({
+        layer: f.layer,
+        x: f.x,
+        y: f.y,
+        z: f.z + 1.2,
+        kind: 'wisp',
+        power: lit * 0.55,
+        reach: 3 + lit * 3,
+        flame: 0,
+        by: f.id,
+      })
+  }
   for (const f of g.active)
     if (f.burning)
       out.push({

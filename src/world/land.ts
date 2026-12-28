@@ -629,4 +629,6 @@ function pointOn(t: Trail, s: number) {
   return { x: mix(a.x, b.x, k), y: mix(a.y, b.y, k), turn: Math.atan2(b.y - a.y, b.x - a.x) }
 }
 const blood = veins.map((v) => trail(curved(v), 3))
+// 地中を流れる神の血までの距離。
+export const toBlood = (x: number, y: number) => Math.min(...blood.map((v) => beside(v, x, y).d))
 export { size }

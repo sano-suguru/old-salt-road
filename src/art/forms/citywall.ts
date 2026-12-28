@@ -1,7 +1,8 @@
 import { chance, clamp, cloud, fract } from '../grain.ts'
 import type { House } from '../house.ts'
 import { wrap, type Floor, type Part, type Solid, type Parts } from '../part.ts'
-import { box, put, rod, stuff } from '../shapes.ts'
+import { hit } from '../bake.ts'
+import { box, hull, put, rod, stuff } from '../shapes.ts'
 import {
   type Shape,
   round,
@@ -330,6 +331,58 @@ const spire: Shape = (x, y, z) => {
   put(Math.max(roof + 0.13, 9.9 - z), stuff.dark)
 }
 
+// 柱が落ちて崩れた所。両端の壁を残し、間は人が通れる高さまで崩れる。
+const breached: Shape = (() => {
+  const wall = curtain(51, true)
+  const blocks = Array.from({ length: 34 }, (_, i) => {
+    const r = 0.2 + 0.3 * chance(i, 1, 9),
+      side = i % 2 ? 1 : -1,
+      far = chance(i, 2, 9)
+    return {
+      r,
+      // 切れ目の両側に高く積もり、真ん中は低い。
+      x: side * (0.5 + 2.3 * far),
+      y: (chance(i, 3, 9) - 0.5) * 6.4,
+      z: 0.04 + 0.5 * far * far * chance(i, 5, 9),
+      rock: hull(r * 1.25, r, r * (0.45 + 0.4 * far), i + 11, 9),
+      id: chance(i, 4, 9),
+    }
+  })
+  return (x, y, z) => {
+    const step = (z + 0.3 * Math.floor(y * 1.4)) / 0.42,
+      // 石の段ごとに食い違って欠ける。
+      edge =
+        2.15 +
+        0.2 * z +
+        0.55 * (chance(Math.floor(step), x > 0 ? 1 : 2, 6) - 0.5) +
+        0.5 * (cloud(z * 0.5, y * 0.5, x > 0 ? 3 : 8) - 0.5),
+      cut = edge - Math.abs(x)
+    if (cut > 0) put(Math.max(cut, 0.01), stuff.stone)
+    else {
+      const before = hit.d
+      wall(x, y, z)
+      const deep = hit.d
+      if (cut > -0.3 && deep < before && deep < cut) {
+        // 断面に、間へ詰めた石と土が見える。
+        hit.d = 1e9
+        const n = cloud(x * 2.6, y * 2.6, z * 2.6)
+        put(
+          Math.max(deep, cut * 0.8 + 0.2 * (n - 0.35)),
+          n > 0.5 && deep < -0.3 ? stuff.earth : stuff.stone,
+          x + y,
+          z,
+          0.2 + 0.5 * n,
+        )
+      }
+    }
+    for (const b of blocks) {
+      const d = Math.hypot(x - b.x, y - b.y, z - b.z) - b.r * 1.4
+      if (d > 0.5) put(d, stuff.stone)
+      else put(b.rock(x - b.x, y - b.y, z - b.z), stuff.stone, x, z, 0.2 + 0.6 * b.id)
+    }
+  }
+})()
+
 const threshold = (x: number): Floor => ({ x, y: -0.2, w: 0.7, d: 1.05, z: 6.04, stuff: 'stone' })
 
 const roofless = (p: Part): Part => ({
@@ -345,6 +398,21 @@ export const walls: Parts = {
     growth: { ivy: 0.15, moss: 0.5, seed: 53 },
     solids: onWall,
     floors: [path],
+  },
+  cityWallBreach: {
+    lo: [-4, -3.8, -0.6],
+    hi: [4, 3.8, 8],
+    form: wrap(breached),
+    growth: { ivy: 0.15, moss: 0.5, seed: 53 },
+    slack: 0.2,
+    solids: [-1, 1].flatMap((s) => [
+      { x: s * 3.3, y: 0, w: 1.4, d: 2.6, z0: 0, z1: 5.9 },
+      { x: s * 3.6, y: 1.14, w: 0.8, d: 0.56, z0: 5.9, z1: 7, look: false },
+    ]),
+    floors: [
+      { ...path, x: -3.6, w: 0.86 },
+      { ...path, x: 3.6, w: 0.86 },
+    ],
   },
   cityWallStair: {
     lo: [-4, -2.8, -0.6],

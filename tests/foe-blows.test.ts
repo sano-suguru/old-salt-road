@@ -3,11 +3,13 @@ import { keysOf } from '../src/core/keys.ts'
 import { foeOf, foes, type FoeKind } from '../src/sim/data/foes.ts'
 import { bossBrains } from '../src/sim/bosses/index.ts'
 import { start } from '../src/sim/foes/blow.ts'
+import { hang } from '../src/sim/foes/ceiling.ts'
 import { clinging } from '../src/sim/foes/small.ts'
 import type { Game } from '../src/sim/game.ts'
 import type { Input } from '../src/sim/input.ts'
 import type { Foe } from '../src/sim/state.ts'
 import { fell } from '../src/sim/strike.ts'
+import type { Site } from '../src/world/site.ts'
 import type { Cue } from '../src/sound/cue.ts'
 import {
   arena,
@@ -107,30 +109,51 @@ describe('敵の攻撃', () => {
       }
     },
   )
-  it.each(fighters)('立ち尽くしていれば、%sの攻撃はいつか届く', (kind) => {
-    // 近づき方の違いに合わせて、最初の距離だけを変える。
-    const from: Partial<Record<FoeKind, number>> = { kelpie: 1.2, gargoyle: -2, hand: 4, leech: 3 }
-    // 沼の会衆は、水の中でしか立っていられない。
-    const g = arena({
-        time: 47,
-        ...(kind === 'congregation'
-          ? {
-              water: (x: number) => (x > mid.x + 2 ? 2.6 : undefined),
-              height: (x: number) => (x > mid.x + 2 ? -0.6 : 0),
-            }
-          : {}),
-      }),
-      { hero } = g.state,
-      air: Partial<Record<FoeKind, number>> = { harpy: 4, wyvern: 14 }
-    if (kind === 'rat') hero.hp = 30
-    const { hp } = hero
-    put(g, kind, from[kind] ?? 8, 0, {
-      ...(from[kind] ? {} : hunting(g)),
-      ...(air[kind] ? { aloft: air[kind] } : {}),
-    })
-    run(g, 2700, {}, () => hero.hp < hp || !!hero.held || hero.stone > 0)
-    expect(hero.hp < hp || !!hero.held || hero.stone > 0).toBe(true)
-  })
+  // 鬼火は、音を立てずに立つ者を焼かない。foes-wisp.test.ts で確かめる。
+  it.each(fighters.filter((k) => k !== 'wisp'))(
+    '立ち尽くしていれば、%sの攻撃はいつか届く',
+    (kind) => {
+      // 近づき方の違いに合わせて、最初の距離だけを変える。
+      const from: Partial<Record<FoeKind, number>> = {
+        kelpie: 1.2,
+        gargoyle: -2,
+        hand: 4,
+        leech: 3,
+      }
+      // 沼の会衆は、水の中でしか立っていられない。
+      const g = arena({
+          time: 47,
+          ...(kind === 'congregation'
+            ? {
+                water: (x: number) => (x > mid.x + 2 ? 2.6 : undefined),
+                height: (x: number) => (x > mid.x + 2 ? -0.6 : 0),
+              }
+            : {}),
+          // 間借り人は、天井のある部屋でしか襲わない。
+          ...(kind === 'lodger'
+            ? { lay: (s: Site) => void s.house('cityB', '家', mid.x, mid.y, {}) }
+            : {}),
+        }),
+        { hero } = g.state,
+        air: Partial<Record<FoeKind, number>> = { harpy: 4, wyvern: 14 }
+      if (kind === 'rat') hero.hp = 30
+      const { hp } = hero
+      const f = put(g, kind, from[kind] ?? 8, 0, {
+        ...(from[kind] ? {} : hunting(g)),
+        ...(air[kind] ? { aloft: air[kind] } : {}),
+        // 点灯夫は、管でつながった灯りから届く所だけを守る。
+        ...(kind === 'lamplighter' ? { form: { ax: mid.x + 5, ay: mid.y, az: 2.6 } } : {}),
+      })
+      if (kind === 'lodger') {
+        const { cx: x, cy: y, z } = g.site.houses[0]!.rooms.find((o) => o.name === '下宿人の部屋')!
+        Object.assign(hero, { x, y, z })
+        Object.assign(f, { x: x - 1.5, y, z, form: { up: 1 } })
+        hang(g, f)
+      }
+      run(g, 2700, {}, () => hero.hp < hp || !!hero.held || hero.stone > 0)
+      expect(hero.hp < hp || !!hero.held || hero.stone > 0).toBe(true)
+    },
+  )
   it('壁と閉じた戸の向こうからは当たらない', () => {
     const lays: NonNullable<Arena['lay']>[] = [
       (s) => s.wall(wall(1, 0, 0.05, 3)),

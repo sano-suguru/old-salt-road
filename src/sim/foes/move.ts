@@ -16,7 +16,7 @@ const dt = 1 / rate
 export const eyes = 1.58
 const buoy = (f: Foe, d: FoeDef) => {
   if (d.float === undefined || f.dead !== undefined) return undefined
-  if (d.size === 'boss' || f.mind === 'chase') return d.float
+  if (d.size === 'boss' || d.brain === 'wisp' || f.mind === 'chase') return d.float
   return f.form['peer'] ? eyes : undefined
 }
 export const wants = (d: FoeDef, float?: number): Want => ({
@@ -40,7 +40,8 @@ export function route(g: Game, f: Foe, d: FoeDef, to: Pos) {
   if (moved < 4 && g.tick < f.plan) return !!f.path
   if (g.router.spent >= quota) return !!f.path
   f.goal = { layer: to.layer, x: to.x, y: to.y, z: to.z }
-  f.plan = g.tick + 40 + (f.seed % 17)
+  // 追っていない者の行き先は動かないので、引き直す間を空ける。
+  f.plan = g.tick + (f.mind === 'wander' ? 200 : 40) + (f.seed % 17)
   const path = g.router.find(f, to, wants(d, buoy(f, d)))
   if (path) f.path = path
   else {
@@ -279,8 +280,8 @@ export function settle(g: Game, f: Foe, d: FoeDef) {
     if (
       !f.aloft &&
       f.vz === 0 &&
-      space.sheer(f) &&
-      space.pitch(f, Math.atan2(f.y - oy, f.x - ox)) > 0.25
+      space.pitch(f, Math.atan2(f.y - oy, f.x - ox)) > 0.25 &&
+      space.sheer(f)
     ) {
       f.x = ox
       f.y = oy

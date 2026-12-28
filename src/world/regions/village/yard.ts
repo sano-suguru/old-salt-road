@@ -318,7 +318,7 @@ export function yard(s: Site) {
     466,
     246,
     9,
-    ['oak', 'bushRed', 'tallGrass', 'tallGrassB', 'logFallen', 'stump'],
+    ['maple', 'bushRed', 'tallGrass', 'tallGrassB', 'logFallen', 'stump'],
     { n: 18, gap: 1, clump: 0.4 },
   )
   grove(s, 'southeast', 462, 266, 8, ['appleTree', 'bramble', 'tallGrass', 'nettle', 'rockA'], {

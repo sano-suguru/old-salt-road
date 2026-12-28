@@ -18,6 +18,13 @@ export const people: Record<Resident | Traveller | Stranger, { name: string; rol
   clerk: { name: 'エッカート', role: '役人' },
   sergeant: { name: 'ロルフ', role: '脱走兵' },
 }
+// 夜に起き上がった住民を倒し、遺体を調べた時に見つかる物。ティルは起き上がらない。
+export const remains: Partial<Record<string, string>> = {
+  liese: '首の布の下に、光る筋がある。前掛けの隠しに、小さな靴下が片方だけ入っている。',
+  jost: '背の管は、もう温かくない。右手は、まだ釘を握る形をしている。',
+  berta: '耳に綿が詰めてある。指の煤は、洗っても落ちなかったらしい。',
+  mathis: '帳面が懐にある。最後の行に、自分の名が書いてある。',
+}
 // 旅をする人が、次の場所へ移る条件。lost を満たすと、そこで命を落とす。
 export type Leg = {
   if?: readonly string[]

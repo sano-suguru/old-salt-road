@@ -1,7 +1,7 @@
 import { grove, things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
 import { trenches } from './land.ts'
-import { siege } from './siege.ts'
+import { crossing, siege } from './siege.ts'
 
 const quarter = Math.PI / 2
 // 塹壕帯。溝の中は徴兵官から見えない。溝の間の地面は、遺体と、遺体に紛れた死者で埋まっている。
@@ -80,7 +80,10 @@ function walls(s: Site) {
           turn = side < 0 ? way : way + Math.PI
         s.put('trenchPlank', x, y, { turn: way + (r() - 0.5) * 0.1 })
         if (r() < (id === 'hill' ? 0.6 : 0.12)) continue
-        s.put('trenchWall', x + nx * 1.45, y + ny * 1.45, { turn, z: s.ground(x, y) })
+        const at = [x + nx * 1.45, y + ny * 1.45] as const,
+          // 塔の倒れてくる所の土留めは、一緒に潰れる。
+          when = Math.hypot(at[0] - crossing.x, at[1] - crossing.y) < 2.6 ? '!fell/siege' : ''
+        s.put('trenchWall', ...at, { turn, z: s.ground(x, y), ...(when && { when }) })
       }
     }
 }
@@ -111,7 +114,7 @@ function works(s: Site) {
     ['spearRow', 511.4, 709.6, 0.3],
     ['spearRow', 555.6, 706.4, -0.4],
     ['bannerTorn', 491.6, 704.2, 0.2],
-    ['bannerRed', 554.2, 722.6, -0.2],
+    ['bannerRed', 548.4, 724, -0.2],
     ['bannerTorn', 466.4, 720.8, 0.4],
     ['impaled', 476.4, 707.2, 0.4],
     ['impaled', 527.2, 706.8, -0.3],
@@ -198,6 +201,18 @@ function dead(s: Site) {
   s.seat('hand5', 'hand', s.at(562, 722.6))
   s.seat('digger', 'walker', { ...s.at(543, 689.6), turn: 0.4 }, { routine: 'hoe' })
   s.seat('scribe', 'walker', { ...s.at(467.4, 696.6), turn: quarter }, { routine: 'sit' })
+  // 遺体の山から山へ、血を吸って回る。
+  s.seat(
+    'louse',
+    'louse',
+    { ...s.at(516.1, 711), turn: 2.38 },
+    {
+      rounds: [
+        { x: 513.6, y: 713.4 },
+        { x: 526.6, y: 722.4 },
+      ],
+    },
+  )
   s.seat('watch1', 'runner', { ...s.at(490, 728.4), turn: -0.6 }, { routine: 'stand' })
   s.seat('watch2', 'runner', { ...s.at(573, 727.4), turn: -2.2 }, { routine: 'stand' })
   s.seat('oswald', 'oswald', { ...s.at(540, 744), turn: -quarter })
@@ -227,6 +242,12 @@ function east(s: Site) {
   s.store('saddle', '馬車の荷', s.at(584.6, 660.6), { fixed: ['leather*3', 'boots'], reach: 2.6 })
   s.seat('charger1', 'charger', { ...s.at(556, 668), turn: 2.6 })
   s.seat('charger2', 'charger', { ...s.at(577, 676), turn: -2 })
+  s.seat(
+    'louse2',
+    'louse',
+    { ...s.at(566.2, 654.2), turn: 2.54 },
+    { rounds: [{ x: 563, y: 656.4 }] },
+  )
   s.seat('flies8', 'flies', s.at(563, 656.4))
   s.seat('crow3', 'crow', s.at(550, 660.4))
   s.seat('crow4', 'crow', s.at(546.8, 663.4))

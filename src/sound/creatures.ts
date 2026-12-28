@@ -441,6 +441,26 @@ export const creatures: Record<string, Creature> = {
     },
     step: () => [use('flies', 0.8, { length: 0.4, attack: 0.1 })],
   },
+  wisp: {
+    // 濡れた指でガラスの縁をなでるような、高く細い響き。
+    calm: [
+      use('glare', 0.34, { rate: 2.1, length: 1.7, attack: 0.5, high: 500 }),
+      use('ember', 0.16, { rate: 1.5 }),
+    ],
+    // 火が息を吸い込んで膨らむ。
+    fierce: [
+      use('flare', 0.75, { rate: 1.25, bend: 1.5, attack: 0.2 }),
+      use('glare', 0.6, { rate: 2.6, bend: 1.35, length: 0.8, attack: 0.25 }),
+    ],
+    says: {
+      swing: [use('flare', 0.9, { rate: 0.8 }), use('sizzle', 0.6)],
+      die: [
+        use('sizzle', 0.5, { rate: 1.3 }),
+        use('glare', 0.4, { rate: 2, bend: 0.4, length: 0.7 }),
+      ],
+      hurt: [use('sizzle', 0.4, { rate: 1.5 })],
+    },
+  },
   rat: {
     calm: [
       use('squeak', 0.5, { rate: 1.15, length: 0.35 }),
@@ -521,6 +541,90 @@ export const creatures: Record<string, Creature> = {
       use('churn', 0.5, { at: 0.15 }),
     ],
   },
+  tailor: {
+    calm: [use('prayer', 0.5, { rate: 1.12, low: 700, length: 2.2, attack: 0.3 })],
+    fierce: [
+      use('throat', 0.7, { rate: 1.3, low: 900 }),
+      use('leather', 0.4, { at: 0.1, rate: 1.4 }),
+    ],
+    says: {
+      breath: [use('wheeze', 0.4, { rate: 1.3, length: 0.9, attack: 0.1 })],
+      die: throes('wheeze', 1.15),
+    },
+    step: (g) => [use('leather', 0.35, { rate: 0.9 }), ...vary(g, { rate: 0.95, gain: 0.45 })],
+  },
+  sewn: {
+    calm: [
+      use('moan', 0.6, { rate: 0.74, attack: 0.08 }),
+      use('moan', 0.45, { at: 0.25, rate: 1.02 }),
+      use('wheeze', 0.3, { at: 0.5, rate: 0.8 }),
+    ],
+    fierce: [
+      use('throat', 0.8, { rate: 0.72 }),
+      use('moan', 0.6, { at: 0.1, rate: 1.15 }),
+      use('bark', 0.4, { at: 0.2, rate: 0.7 }),
+    ],
+    says: {
+      breath: [use('wheeze', 0.5, { rate: 0.7, length: 1.4, attack: 0.15 })],
+      die: throes('moan', 0.7),
+    },
+    step: (g) => [
+      use('dragBody', 0.35, { at: 0.1, rate: 0.75, length: 0.6 }),
+      ...vary(g, { rate: 0.66, gain: 0.8 }),
+    ],
+  },
+  louse: {
+    calm: [
+      use('leather', 0.35, { rate: 0.5 }),
+      use('gurgle', 0.4, { at: 0.3, rate: 0.42, length: 1.6 }),
+    ],
+    fierce: [
+      use('bigCreak', 0.5, { rate: 0.7, length: 1 }),
+      use('leather', 0.6, { rate: 0.4 }),
+      use('churn', 0.5, { at: 0.2, rate: 0.6 }),
+    ],
+    says: {
+      growl: [use('churn', 0.8, { rate: 0.45 }), use('deep', 0.4, { rate: 0.8 })],
+      sniff: [
+        use('creak', 0.4, { rate: 1.7, length: 0.5 }),
+        use('creak', 0.3, { at: 0.3, rate: 2 }),
+      ],
+      chew: [use('gurgle', 0.6, { rate: 0.6 }), use('gore', 0.3, { at: 0.2, rate: 0.6 })],
+      shriek: [
+        use('wheeze', 0.9, { rate: 1.9, length: 1.4 }),
+        use('tusk', 0.4, { at: 0.05, rate: 1.3 }),
+      ],
+    },
+    step: (g) => [
+      use('knock', 0.4, { rate: 0.5 }),
+      use('dragBody', 0.35, { at: 0.12, rate: 0.6, length: 0.6 }),
+      ...vary(g, { rate: 0.6, gain: 0.6 }),
+    ],
+  },
+  bailer: {
+    calm: [
+      use('wheeze', 0.55, { rate: 0.55, length: 1.8, attack: 0.3 }),
+      use('gurgle', 0.45, { at: 0.4, rate: 0.55 }),
+    ],
+    fierce: [
+      use('bellow', 0.5, { rate: 1.05, length: 1 }),
+      use('leather', 0.6, { rate: 0.55 }),
+      use('gurgle', 0.6, { at: 0.2, rate: 0.7 }),
+    ],
+    says: {
+      pour: [
+        use('leather', 0.4, { rate: 0.6 }),
+        use('gurgle', 0.6, { at: 0.12, rate: 0.75 }),
+        use('creak', 0.25, { at: 0.05, rate: 0.7, length: 0.5 }),
+      ],
+      burst: [use('gore', 0.7, { rate: 0.7 }), use('churn', 0.8, { rate: 1.3, length: 0.9 })],
+    },
+    step: (g) => [
+      use('bodyfall', 0.45, { rate: 0.7, only: 1 }),
+      use('gurgle', 0.25, { at: 0.12, rate: 0.9, length: 0.4 }),
+      ...vary(g, { rate: 0.75, gain: 0.7 }),
+    ],
+  },
   golm: {
     calm: [use('deep', 0.8, { rate: 0.95 }), use('heave', 0.4, { rate: 0.5, at: 0.4 })],
     fierce: [
@@ -565,6 +669,29 @@ export const creatures: Record<string, Creature> = {
       use('rock', 0.8, { at: 0.44, rate: 0.62 }),
       use('toll', 0.16, { at: 0.55, rate: 0.5, low: 900 }),
     ],
+  },
+  lamplighter: {
+    calm: [
+      use('wheeze', 0.5, { rate: 0.62, length: 1.8, attack: 0.3 }),
+      use('gurgle', 0.3, { at: 0.5, rate: 0.7 }),
+    ],
+    fierce: [
+      use('wheeze', 0.7, { rate: 0.8, length: 1.1 }),
+      use('bigCreak', 0.3, { at: 0.1, rate: 1.4, length: 0.6 }),
+    ],
+    says: {
+      call: [
+        use('moan', 0.9, { rate: 0.82, length: 1.6 }),
+        use('handbell', 0.4, { at: 0.1, rate: 0.7 }),
+        use('handbell', 0.3, { at: 0.55, rate: 0.7 }),
+      ],
+      creak: [use('bigCreak', 0.35, { rate: 1.6, length: 0.7 })],
+      heave: [
+        use('bigCreak', 0.4, { rate: 1.2, length: 0.5 }),
+        use('swing', 0.8, { at: 0.1, rate: 0.7 }),
+      ],
+    },
+    step: (g) => [...vary(g, { rate: 0.8 }), use('knock', 0.3, { at: 0.12, rate: 0.7 })],
   },
   pilgrim: {
     calm: [use('wheeze', 0.8, { rate: 0.42, length: 2.6, attack: 0.4 }), use('windOpen', 0.3)],

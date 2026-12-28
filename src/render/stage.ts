@@ -5,9 +5,9 @@ import { partOf, type Item, type Site } from '../world/site.ts'
 import type { Space } from '../world/space.ts'
 import { Air, airStride } from './air.ts'
 import { Atlas } from './atlas.ts'
-import { Backdrop, bareSide, margin, Paint, type Cut, type View } from './backdrop.ts'
+import { Backdrop, bareSide, margin, Paint, type View } from './backdrop.ts'
 import { Crowd } from './crowd.ts'
-import { depart, tighten } from './cut.ts'
+import { depart, tighten, type Opened } from './cut.ts'
 import { Kit, supported, unit } from './gl.ts'
 import { Ground } from './ground.ts'
 import { isle } from './isle.ts'
@@ -88,7 +88,7 @@ export type Offing = {
 export type Shot = {
   camera: Camera
   layer: number
-  cut: { key: string; cut: Cut } | undefined
+  cut: Opened | undefined
   lit: boolean
   sky: Sky
   hero: { x: number; y: number; z: number; tall: number }
@@ -613,6 +613,8 @@ export class Stage {
         ...s.cut.cut,
         nearA: tighten(s.cut.cut.nearA, hero, rival),
         nearB: tighten(s.cut.cut.nearB, hero, rival),
+        farA: s.cut.back[0],
+        farB: s.cut.back[1],
         low: hero.z + 0.55,
       }
       backdrop.uncover(
@@ -693,7 +695,6 @@ export class Stage {
     backdrop.light(thing, s.layer)
     this.things(thing, s.things, heading, true, s.lit)
     paint.aim(figure, v, ox, oy)
-    paint.cut(figure, v.cut)
     backdrop.light(figure, s.layer)
     gl.uniform1f(figure.at('mild'), s.gore)
     // 主人公に詰め寄る者は、手前に立っても主人公の姿を隠さない。

@@ -1,6 +1,8 @@
 import type { Region } from '../region.ts'
 import type { Site } from '../site.ts'
-import { verge } from '../lay/wayside.ts'
+import { keeper, lamp } from '../lay/lamp.ts'
+import { along, verge } from '../lay/wayside.ts'
+import { spanLong } from '../../art/forms/village-pipes.ts'
 import { camps, trodden } from './camps.ts'
 import { wear } from './wear.ts'
 
@@ -27,7 +29,7 @@ export const road: Region = {
 function toVillage(s: Site) {
   let v = verge(s, 'ferry-village', 0.13)
   // 道を外れないように、灯りを次の灯りが見える間隔で続ける。
-  for (const [u, side, lamp] of [
+  for (const [u, side, kind] of [
     [0.1, 2.6, 'lampOld'],
     [0.2, -2.6, 'lampBlood'],
     [0.3, 2.4, 'lampBlood'],
@@ -38,7 +40,7 @@ function toVillage(s: Site) {
     [0.79, -2.6, 'lampBlood'],
     [0.88, 2.8, 'lampBlood'],
   ] as const)
-    verge(s, 'ferry-village', u).put(lamp, 0, side, side > 0 ? -q : q)
+    verge(s, 'ferry-village', u).put(kind, 0, side, side > 0 ? -q : q)
   v.put('fenceBroken', 0, 3.4)
   v.put('fenceRail', 3, 3.6, 0.1)
   v.put('gibbet', -3, -4.8, q)
@@ -95,6 +97,45 @@ function toVillage(s: Site) {
   v.put('fenceBroken', 0, -3.4)
   v.put('handcart', 3, -3.8, 0.6)
   s.seat('carrier', 'walker', { ...v.at(6, 1.2), turn: v.turn + Math.PI }, { routine: 'carry' })
+  shipped(s)
+}
+// 管が通る所の、道の中心から右への距離。
+const aside = (u: number) => (u < 0.29 ? -7 : u < 0.313 ? -4.2 : 3.9)
+// 村から港へ血を送った管。道の北を通り、一度だけ道をまたぐ。途中で落ち、今は何も流れない。
+function shipped(s: Site) {
+  const id = 'ferry-village',
+    spot = (u: number) => {
+      const { x, y, turn } = along(id, u),
+        b = aside(u)
+      return { x: x - b * Math.sin(turn), y: y + b * Math.cos(turn) }
+    }
+  const posts = [spot(0.075)]
+  for (let u = 0.075; u < 0.335; u += 0.0004) {
+    const last = posts.at(-1)!,
+      p = spot(u),
+      far = Math.hypot(p.x - last.x, p.y - last.y)
+    if (far < spanLong) continue
+    // 管の長さは決まっているので、次の柱はちょうどその先に立てる。
+    posts.push({
+      x: last.x + ((p.x - last.x) / far) * spanLong,
+      y: last.y + ((p.y - last.y) / far) * spanLong,
+    })
+  }
+  posts.forEach((p, i) => {
+    s.put(i ? 'pipePost' : 'pipeEnd', p.x, p.y, { turn: i * 1.7 })
+    const next = posts[i + 1]
+    // 段差のある所と、柱の抜けた所では落ちている。
+    if (!next || i === 5 || Math.abs(s.ground(p.x, p.y) - s.ground(next.x, next.y)) > 1.2) return
+    s.put('pipeSpanDry', p.x, p.y, {
+      z: (s.ground(p.x, p.y) + s.ground(next.x, next.y)) / 2,
+      turn: Math.atan2(next.y - p.y, next.x - p.x),
+    })
+  })
+  const mouth = posts[0]!
+  s.post('shipped', 'sign', '管の口', s.at(mouth.x, mouth.y + 1.2), {
+    text: '木札に「都行き。樽が満ちたら閉じること」とある。口は、開いたまま乾いている。',
+    reach: 2.2,
+  })
 }
 function toCity(s: Site) {
   // 昼は、戸も壁もない藁屋根の小屋に見える。
@@ -344,6 +385,14 @@ function toFortress(s: Site) {
   // 乗り手を失った軍馬が、城塞の前の草地を回り続けている。
   v = verge(s, 'city-fortress', 0.84)
   s.seat('charger2', 'charger', v.at(0, 13))
+  v = verge(s, 'city-fortress', 0.76)
+  const post = v.at(0, -3)
+  lamp(s, 'lampFort', post.x, post.y, v.turn + q)
+  keeper(s, 'lampFort', post.x, post.y, v.turn + q)
+  s.post('keeper', 'sign', '灯りの柱の札', v.at(1.6, -4), {
+    text: '「点灯の役。任期は次の者が来るまで」。名前は一人分しか書かれていない。',
+    reach: 2,
+  })
   v = verge(s, 'fortress-forest', 0.2)
   v.put('boulder1', 3, 8)
   v.put('corpseHeap', -2, 9, 0.4)

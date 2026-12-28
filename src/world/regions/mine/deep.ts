@@ -311,8 +311,16 @@ function store(s: Site) {
   })
   s.seat('storeLeech1', 'leech', s.at(1037, 476))
   s.seat('storeLeech2', 'leech', s.at(1044.6, 472.6))
+  s.seat('storeWisp0', 'wisp', s.at(1038.4, 475))
+  s.seat('storeWisp1', 'wisp', s.at(1043.4, 473.6))
   s.seat('storeBloated1', 'bloated', { ...s.at(1035.8, 471.4), turn: 1.4 }, { routine: 'stand' })
-  s.seat('storeBloated2', 'bloated', { ...s.at(1041, 477.4), turn: 3 }, { routine: 'carry' })
+  // 血溜まりから、六番の樋まで運ぶ。
+  s.seat(
+    'storeBailer',
+    'bailer',
+    { ...s.at(1038.9, 475.6), turn: Math.PI + 0.1 },
+    { rounds: [{ x: 1035, y: 476.6 }], drops: ['bloodVial'] },
+  )
   s.seat('weigher', 'walker', { ...s.at(1032.2, 479), turn: quarter }, { routine: 'tend' })
 }
 function dark(s: Site) {
@@ -461,6 +469,7 @@ function spike(s: Site) {
   s.store('oldBag', '出口で倒れた坑夫', s.at(1090.4, 503.6), {
     fixed: ['coin*14', 'salve', 'torch'],
   })
+  s.seat('spikeWisp', 'wisp', s.at(1062.2, 478.2))
   s.seat('spikeLeech', 'leech', s.at(1062.4, 477))
 }
 function seventh(s: Site) {

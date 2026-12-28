@@ -1,7 +1,7 @@
 import { clamp, dist } from '../core/math.ts'
 import { Cast, Volumes, type Drawn, type Subject } from '../body/index.ts'
 import { Air } from '../render/air.ts'
-import { fireOf, frames } from '../render/sprites.ts'
+import { fireOf, frames, wispOf } from '../render/sprites.ts'
 import { cutaway, severed } from '../render/cut.ts'
 import { Sight, type Lamp } from '../render/sight.ts'
 import { type Camera } from '../render/screen.ts'
@@ -32,7 +32,7 @@ import { marks, shadows } from './marks.ts'
 import { airs, evening } from './airs.ts'
 import { between, folkSubject, foeSubject, heroSubject, type Was } from './poses.ts'
 import { ranges } from './ranges.ts'
-import { burrowing, shows } from './shows.ts'
+import { burrowing, shows, upstairs } from './shows.ts'
 import { settle, swarmed, veiled } from './swarm.ts'
 import { throb } from './throb.ts'
 
@@ -58,6 +58,7 @@ const hues = {
   window: [1.2, 0.78, 0.4],
   sky: [0.62, 0.8, 1.12],
   blood: [1.35, 0.34, 0.12],
+  wisp: [0.6, 0.94, 0.9],
 } as const
 export class Scene {
   private cold: ReadonlySet<number> = new Set()
@@ -418,7 +419,10 @@ export class Scene {
       if (f.form['hidden'] && !(f.form['hidden'] < 1) && !burrowing(f)) continue
       const s = foeSubject(g, f, p, k, beat, fade)
       if (f.kind === 'oswald') s.ties = tied(g, f).map((m) => nape(this.place(m.id, m, k), m.rise))
-      this.person(s, seconds)
+      if (f.kind === 'lamplighter' && f.form['ax'] !== undefined)
+        s.ties = [{ x: f.form['ax'], y: f.form['ay']!, z: f.form['az']! }]
+      const drawn = this.person(s, seconds)
+      if (f.kind === 'wisp' && drawn) this.veil(f, drawn.head, fade, seconds, g.tick + k)
       // 主人公に見えていて、間合いに入っている敵。物に隠れた時に、主人公と一緒に透かす。
       if (
         f.dead === undefined &&
@@ -437,11 +441,7 @@ export class Scene {
       if (!f.alive || ['away', 'moving', 'band'].includes(f.place)) continue
       if (f.layer !== eye.layer || Math.hypot(f.x - h.x, f.y - h.y) > 22) continue
       const p = this.place(`folk/${f.id}`, f, k)
-      const other = site.room({ ...p, z: p.z + 0.2 })
-      const vis =
-        this.sight.sees(p) &&
-        !(other && !room && other.z > eye.z + 1.6) &&
-        !(other && room && other.house === room.house && Math.abs(other.z - room.z) > 1.2)
+      const vis = this.sight.sees(p) && !upstairs(g, eye, p)
       const fade = this.sight.fade(this.idOf(f.id), vis, seconds)
       if (fade <= 0.02) continue
       this.person(folkSubject(g, f, p, k, beat, fade), seconds)
@@ -654,6 +654,43 @@ export class Scene {
         vessel ? { glow, near: l.flame > 0.4 ? 0.45 : 0.03 } : { glow },
       )
     }
+  }
+  // 鬼火の膜。燃え上がる前には、膨らんで白くなる。消える時は、縮みながら落ちる。
+  private veil(
+    f: Foe,
+    at: readonly [number, number, number],
+    fade: number,
+    seconds: number,
+    now: number,
+  ) {
+    const gone = f.dead === undefined ? 0 : clamp((now - f.dead) / 22)
+    if (gone >= 1) return
+    const lit = f.form['lit'] ?? 0.4,
+      a = f.act,
+      swell = a
+        ? a.t < a.beat[0]
+          ? (a.t / a.beat[0]) ** 2
+          : clamp(1.6 - (a.t - a.beat[0]) / 12)
+        : 0,
+      wide = 0.56 * (0.7 + 0.3 * clamp(lit * 1.6)) * (1 + 0.75 * swell) * (1 - 0.6 * gone),
+      bright = (0.85 + 0.35 * lit) * (1 - gone) + 0.5 * swell
+    const list = wispOf(wide * this.camera.k),
+      pose = seconds * (4.5 + 5 * lit + 9 * swell) + (f.seed % 12)
+    // 動く向きの後ろへ、糸がなびく。
+    const ca = Math.cos(this.eye.angle),
+      sa = Math.sin(this.eye.angle)
+    this.air.flame(
+      list,
+      pose,
+      at[0],
+      at[1],
+      at[2] - 0.2 - 0.6 * gone ** 2,
+      clamp((f.vx * ca - f.vy * sa) * 1.6, -5, 5),
+      {
+        alpha: fade * clamp(lit * 3) * (1 - gone),
+        tint: [bright, bright, bright],
+      },
+    )
   }
   // 手に持つ火と蝋燭。引いた画面では、倍率に合う小さな絵へ替える。
   private torchOf(kind: string) {

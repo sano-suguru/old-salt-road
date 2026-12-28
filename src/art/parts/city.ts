@@ -1,3 +1,4 @@
+import { hungAt, ribFallen, ribStump, ribTop } from '../forms/city-rib.ts'
 import { hungBridge, hungHouse, hungLines, hungLoad, ribVein } from '../forms/city-hung.ts'
 import {
   chain,
@@ -64,6 +65,18 @@ export const city: Parts = {
     solids: [{ x: 0.3, y: 0, w: 2.1, d: 2.2, z0: 0, z1: 5 }],
   },
   ribVein,
+  ribStump,
+  ribTop,
+  ribFallen,
+  hungE: hungHouse({
+    drop: hungAt.top - 6.3,
+    round: hungAt.round,
+    w: 1.5,
+    d: 1.2,
+    tall: 1.75,
+    seed: 5,
+    roof: 'shingle',
+  }),
   hungA: hungHouse({
     drop: 7.32,
     round: 0.95,

@@ -205,6 +205,12 @@ const voiced: Record<string, Said> = {
     buzz: '羽虫の群れ',
     wing: '羽虫の群れが飛び立つ音',
   },
+  wisp: {
+    whisper: '細く高い響き',
+    growl: '火の膨らむ音',
+    swing: '火の噴き出す音',
+    die: '火の消える音',
+  },
   rat: { step: '小さな爪の足音', chitter: '鼠の鳴き声', chew: '小さくかじる音' },
   hand: { step: '指で床を叩く音', crawl: '指で床を叩く音', chitter: '指の骨の鳴る音' },
   oswald: {
@@ -220,6 +226,37 @@ const voiced: Record<string, Said> = {
     roar: '大勢の叫び声',
     growl: '大勢のうめき声',
   },
+  tailor: {
+    step: '裾を引く足音',
+    growl: '縫った口の奥の唸り',
+    moan: '縫った口の鼻歌',
+    breath: '鼻から漏れる息',
+    tendon: '糸を引き締める音',
+    drag: '遺体を担ぎ上げる音',
+  },
+  sewn: {
+    step: '揃わない重い足音',
+    growl: '重なった唸り声',
+    moan: '重なった呻き声',
+    breath: 'いくつもの息',
+  },
+  louse: {
+    step: '鉤爪が地面を掴む音',
+    growl: '腹の奥で血の揺れる音',
+    sniff: '触角の擦れる音',
+    chew: '血を吸い上げる音',
+    roar: '殻の軋む音',
+    shriek: '空気の漏れる高い音',
+    sizzle: '腹の焼ける音',
+  },
+  bailer: {
+    step: '桶の揺れる重い足音',
+    pour: '血を汲む湿った音',
+    burst: '血の噴き出す音',
+    moan: '桶の奥で響く息',
+    roar: '袋の膨らむ音',
+    splash: '桶から血がこぼれる音',
+  },
   golm: {
     step: '岩を踏む巨大な足音',
     sniff: '長く吸う息',
@@ -231,6 +268,14 @@ const voiced: Record<string, Said> = {
     toll: '歩く鐘の音',
     moan: '大きな骨の軋む音',
     roar: '鐘と骨のけたたましい音',
+  },
+  lamplighter: {
+    step: '棒を突く足音',
+    moan: '管を通る息',
+    call: '灯りを掲げて呼ばわる声',
+    creak: '管の張る音',
+    roar: '長い棒を引く音',
+    heave: '棒を振り下ろす音',
   },
   pilgrim: {
     step: '高い所を踏む重い足音',
@@ -300,7 +345,7 @@ const own = new Set<CueName>([
 const struck: Record<string, Partial<Record<CueName, string>>> = {
   glass: { pound: '窓を叩く音', crash: '窓の破れる音' },
   metal: { pound: '鉄の戸を叩く音' },
-  ceiling: { crawl: '天井を引っ掻く音' },
+  ceiling: { crawl: '天井を引っ掻く音', hush: '頭の上で止まる音' },
   stone: { crack: '石にひびの走る音', pound: '石壁を打つ音' },
 }
 

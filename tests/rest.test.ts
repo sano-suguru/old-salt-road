@@ -4,6 +4,7 @@ import { itemOf } from '../src/sim/data/items.ts'
 import type { Game } from '../src/sim/game.ts'
 import { offers, unrest } from '../src/sim/offers.ts'
 import { wound } from '../src/sim/hurt.ts'
+import { heroSubject } from '../src/view/poses.ts'
 import type { Site } from '../src/world/site.ts'
 import {
   arena,
@@ -122,6 +123,33 @@ describe('眠り', () => {
     expect(g.state.time).toBeLessThan(45 + 11)
     expect(hero.hp).toBe(100)
   })
+  it('起こした物音の方角が分かり、その方を向いて起きる', () => {
+    const g = arena({ time: 45 }),
+      { hero } = g.state
+    calm(g)
+    Object.assign(hero, { tired: 99, facing: Math.PI })
+    order(g, { do: 'sleep', hours: 12 })
+    const f = put(g, 'walker', 12, 0)
+    f.seen = { layer: 0, x: hero.x, y: hero.y, z: 0, t: g.tick }
+    f.mind = 'wary'
+    const { said } = run(g, 3000, {}, () => !asleep(g))
+    expect(said).toContain('東の物音で目が覚めた')
+    expect(Math.cos(hero.facing)).toBeGreaterThan(0.9)
+  })
+  it('寝台で眠ると、体が寝台の上に載る', () => {
+    const g = village(),
+      h = g.state.hero,
+      p = g.site.posts.find((v) => v.use === 'bed' && v.name === '寝台')!
+    calm(g)
+    Object.assign(h, { layer: p.layer, x: p.x + 1.1, y: p.y, z: p.z, tired: 90 })
+    order(g, { do: 'sleep', hours: 4, bed: p.id })
+    const s = heroSubject(g, { ...h, aloft: 0 }, 1, 0)
+    expect(Math.hypot(s.x - p.x, s.y - p.y)).toBeLessThan(0.3)
+    expect(s.z).toBeGreaterThan(p.z + 0.4)
+    // 起きた時は、寝台の脇に立っている。
+    delete h.asleep
+    expect(heroSubject(g, { ...h, aloft: 0 }, 1, 0).x).toBeCloseTo(p.x + 1.1)
+  })
   it('途中で起きる事を選べる', () => {
     const g = arena({ time: 45 })
     calm(g)
@@ -215,7 +243,7 @@ const pass = (g: Game, hours: number, water: boolean) => {
     if (water) plot(g).water = 1
     // 夜に流れてくる敵は、ここでは調べない。
     g.state.night.waves = []
-    g.state.hero.asleep = { until: 1e9, bed: 0, place: '' }
+    g.state.hero.asleep = { until: 1e9 }
     Object.assign(g.state.hero, { hp: 100, tired: 99 })
     run(g, 90)
   }

@@ -255,13 +255,15 @@ input[type='range']:focus-visible {
 .hud kbd {
   text-shadow: none;
 }
-.prompt {
+.prompt,
+.stair {
   position: absolute;
   left: 0;
   top: 0;
   width: 0;
 }
-.prompt p {
+.prompt p,
+.stair p {
   position: relative;
   width: max-content;
   transform: translateX(-50%);
@@ -922,7 +924,8 @@ div.title {
   bottom: 7vh;
   display: grid;
   gap: calc(2 * var(--px));
-  min-width: calc(210 * var(--px));
+  /* 舟は画面の中央から右下へ伸びるので、項目は右の端にそろえ、舟に重ねない。 */
+  justify-items: end;
   text-shadow:
     0 0 calc(6 * var(--px)) #000,
     0 calc(1 * var(--px)) #000;
@@ -931,7 +934,7 @@ div.title {
 .title nav button:is(:hover, :focus) {
   background: none;
   box-shadow: none;
-  text-align: center;
+  text-align: right;
 }
 .title nav button {
   color: #a9a496;
@@ -954,6 +957,10 @@ canvas.world {
 section.world {
   border-top: calc(1 * var(--px)) solid var(--line);
   padding-top: calc(8 * var(--px));
+}
+header + section.world {
+  border-top: 0;
+  padding-top: 0;
 }
 .world .mark {
   color: var(--dim);

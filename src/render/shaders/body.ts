@@ -1,4 +1,4 @@
-import { bayer, deepen, opening, placing, shading, travelling, version } from './common.ts'
+import { bayer, deepen, placing, shading, travelling, version } from './common.ts'
 
 // 人物と敵の部位。関節で曲げた断面の箱を、画素ごとに一升ずつ進む。
 export const bodyVertex =
@@ -90,8 +90,6 @@ export const bodyColor =
   version +
   placing +
   deepen +
-  travelling +
-  opening +
   march +
   shading +
   `
@@ -116,7 +114,6 @@ void main(){
  ivec3 cell;vec3 hit,entered;vec4 ink;
  if(!march(cell,hit,entered,ink))discard;
  vec3 world=axes*hit+root;
- if(opening(world,heading())>0.&&spare<0.)discard;
  deepen(world);
  vec4 bake=texelFetch(normals,from+cell,0);
  vec3 face=-entered*sign(ray);
