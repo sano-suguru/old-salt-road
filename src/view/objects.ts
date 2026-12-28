@@ -10,36 +10,50 @@ import { across, shadeDoor } from '../sim/shade.ts'
 import { plans } from '../sim/works.ts'
 import { isDead } from '../sim/data/foes.ts'
 import type { Built } from '../sim/state.ts'
+import { layerOf } from '../world/pulse.ts'
+import { pulses } from '../world/regions/pulses.ts'
 import { wheel } from '../world/regions/village/mill.ts'
-import { tower } from '../world/regions/village/tower.ts'
 import type { Door, Pos } from '../world/site.ts'
 
 // 戸、荷車、落とした物、作物、焼き付けずに毎コマ置く部品を並べる。
 type Sees = (p: Pos) => boolean
 const far = 21
-// 血を汲む塔の袋と鐘。二つの袋は互い違いにふくらみ、鐘は音の出ない幅でだけ揺れる。
-function pump(out: Thing[], base: number, tick: number, beat: number) {
-  const swell = Math.max(0, beat)
-  for (const { x, y, z, turn, late } of tower.sacs)
+// 鼓動で動く施設の部品。
+function pump(g: Game, out: Thing[], tick: number, beat: number) {
+  const h = g.state.hero,
+    swell = clamp(beat, 0, 1),
+    // 家の中では屋根ごと切って見せるので、外の物を出さない。
+    inside = !h.layer && !!g.site.room(h)
+  if (inside) return
+  for (const p of pulses) {
+    const layer = layerOf(g.site, p)
+    if (layer !== h.layer || Math.hypot(p.x - h.x, p.y - h.y) > (p.near ?? 40)) continue
+    if (!g.site.shown(p)) continue
+    const at = p.base ?? p,
+      q = p.late ? 1 - swell : swell,
+      sway = p.sway ?? [0, 0]
+    const { hang = 0 } = p,
+      turn = p.turn + (p.twist ?? 0) * q,
+      tilt = (p.tilt ?? 0) * q + sway[0] * Math.sin(tick * 0.043 + turn),
+      roll = (p.roll ?? 0) * q + sway[1] * Math.sin(tick * 0.031 + 1 + turn),
+      lean = Math.sin(tilt) * Math.cos(roll),
+      side = Math.sin(roll)
     out.push({
-      part: 'towerSac',
-      x: tower.x + x,
-      y: tower.y + y,
-      z: base + z,
+      part: p.parts[Math.round(q * (p.parts.length - 1))]!,
+      ...(p.parts.length > 1 && { until: p.parts[0]! }),
+      x: p.x - hang * (Math.cos(turn) * lean + Math.sin(turn) * side),
+      y: p.y - hang * (Math.sin(turn) * lean - Math.cos(turn) * side),
+      z:
+        (p.z ?? g.space.ground(layer, at.x, at.y)) +
+        (p.up ?? 0) +
+        (p.lift ?? 0) * q -
+        hang * Math.cos(tilt) * Math.cos(roll),
       turn,
-      size: 0.9 + 0.2 * (late ? 1 - swell : swell),
-      roll: 0.02 * Math.sin(tick * 0.05 + turn),
+      size: (p.size ?? 1) + (p.swell ?? 0) * q,
+      tilt,
+      roll,
     })
-  const { bell } = tower
-  out.push({
-    part: 'towerBell',
-    x: tower.x + bell.x,
-    y: tower.y + bell.y,
-    z: base + bell.z,
-    turn: 0,
-    tilt: 0.05 * Math.sin(tick * 0.043),
-    roll: 0.03 * Math.sin(tick * 0.031 + 1),
-  })
+  }
 }
 export function objects(g: Game, out: Thing[], sees: Sees, k: number, beat = 0) {
   const { state, site, space } = g,
@@ -138,14 +152,7 @@ export function objects(g: Game, out: Thing[], sees: Sees, k: number, beat = 0) 
       turn: 0,
       tilt: (g.tick + k) * (g.flag('millBlood') ? 0.045 : 0.022),
     })
-  // 家の中では屋根ごと切って見せるので、上の袋と鐘も出さない。
-  if (
-    !h.layer &&
-    !site.room(h) &&
-    !g.flag('closed') &&
-    Math.hypot(tower.x - h.x, tower.y - h.y) < 40
-  )
-    pump(out, space.ground(0, tower.x, tower.y), g.tick + k, beat)
+  pump(g, out, g.tick + k, beat)
   for (const v of state.vehicles)
     if (close(v, 26))
       out.push({

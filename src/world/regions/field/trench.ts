@@ -1,12 +1,14 @@
 import { grove, things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
 import { trenches } from './land.ts'
+import { siege } from './siege.ts'
 
 const quarter = Math.PI / 2
 // 塹壕帯。溝の中は徴兵官から見えない。溝の間の地面は、遺体と、遺体に紛れた死者で埋まっている。
 export function belt(s: Site) {
   walls(s)
   works(s)
+  siege(s)
   dead(s)
   east(s)
   litter(s)
@@ -105,12 +107,11 @@ function works(s: Site) {
     ['palisadeStakes', 560, 716.2, 3.3],
     ['palisadeStakes', 578.6, 716, 3.2],
     // 南北の溝の間。動かなくなった大きな物が、目印と隠れ場所になる。
-    ['siegeTower', 533, 716.4, 0.5],
     ['catapult', 486, 713.6, 0.4],
     ['spearRow', 511.4, 709.6, 0.3],
     ['spearRow', 555.6, 706.4, -0.4],
     ['bannerTorn', 491.6, 704.2, 0.2],
-    ['bannerRed', 545.6, 718, -0.2],
+    ['bannerRed', 554.2, 722.6, -0.2],
     ['bannerTorn', 466.4, 720.8, 0.4],
     ['impaled', 476.4, 707.2, 0.4],
     ['impaled', 527.2, 706.8, -0.3],
@@ -138,10 +139,6 @@ function works(s: Site) {
     ['brazierIron', 513.6, 688.4, 0, { lit: true }],
   ])
   s.store('gun', '砲座の箱', s.at(463, 701), { fixed: ['firepot', 'bolt*6'], reach: 2.6 })
-  s.store('tower', '倒れた攻城塔', s.at(533, 717.8), {
-    fixed: ['rope', 'plank*2', 'mail'],
-    reach: 2.6,
-  })
   s.store('cart', '矢を積んだ荷車', s.at(556.4, 740.6), {
     fixed: ['arrow*12', 'cloth*2'],
     reach: 2.4,

@@ -1,0 +1,78 @@
+import { afterEach, beforeAll, expect, it, vi } from 'vitest'
+import type { Thing } from '../src/render/stage.ts'
+import type { Game } from '../src/sim/game.ts'
+import { objects } from '../src/view/objects.ts'
+import { layerOf, type Pulse } from '../src/world/pulse.ts'
+import { pulses } from '../src/world/regions/pulses.ts'
+import { partOf } from '../src/world/site.ts'
+import { village } from './sim-arena.ts'
+
+// 鼓動に合わせて動き続ける施設の部品。
+let g: Game
+beforeAll(() => {
+  g = village('knight')
+}, 120000)
+afterEach(() => vi.restoreAllMocks())
+const shown = (p: Pulse, beat: number, tick = 0, away = 3) => {
+  Object.assign(g.state.hero, { layer: layerOf(g.site, p), x: p.x + away, y: p.y, z: 0 })
+  const out: Thing[] = []
+  // 吊った家の下に本物の家が建つ所もあるので、外に立っている事にする。
+  vi.spyOn(g.site, 'room').mockReturnValue(undefined)
+  objects(g, out, () => true, tick, beat)
+  return out.filter((t) => p.parts.includes(t.part) && Math.hypot(t.x - p.x, t.y - p.y) < 1)
+}
+it('動く部品は、どれも実在する形で、実在する層に置かれる', () => {
+  for (const p of pulses) {
+    for (const part of p.parts) expect(() => partOf(part), part).not.toThrow()
+    expect(layerOf(g.site, p), p.parts[0]).toBeGreaterThanOrEqual(0)
+    if (p.cave) expect(layerOf(g.site, p), p.cave).toBeGreaterThan(0)
+  }
+})
+it('近くにいる間だけ出て、鼓動の弱い時と強い時で形か位置が変わる', () => {
+  for (const p of pulses.filter((o) => !o.when)) {
+    const [low] = shown(p, 0),
+      [high] = shown(p, 1),
+      name = p.parts[0]
+    expect(low, name).toBeDefined()
+    if (p.parts.length > 1 || p.swell || p.tilt || p.roll || p.lift || p.twist)
+      expect(low, name).not.toEqual(high)
+    expect(shown(p, 0, 0, (p.near ?? 40) + 1), name).toEqual([])
+  }
+})
+it('吊った物は、揺れても吊り元が動かない', () => {
+  const hung = pulses.filter((p) => p.hang && !p.when && p.z !== undefined)
+  expect(hung.length).toBeGreaterThan(0)
+  for (const p of hung)
+    for (const tick of [0, 40, 90]) {
+      const t = shown(p, p.late ? 1 : 0, tick)[0]!,
+        [a, b] = [t.tilt ?? 0, t.roll ?? 0],
+        [u, v] = [Math.sin(a) * Math.cos(b), Math.sin(b)]
+      expect(t.x + p.hang! * (Math.cos(t.turn) * u + Math.sin(t.turn) * v)).toBeCloseTo(p.x, 5)
+      expect(t.y + p.hang! * (Math.sin(t.turn) * u - Math.cos(t.turn) * v)).toBeCloseTo(p.y, 5)
+      expect(t.z + p.hang! * Math.cos(a) * Math.cos(b)).toBeCloseTo(p.z! + (p.up ?? 0), 5)
+    }
+})
+it('印の条件がある部品は、印が変わると出方が変わる', () => {
+  const on = g.site.on
+  for (const p of pulses.filter((o) => o.when)) {
+    g.site.on = () => false
+    const before = shown(p, 0).length
+    g.site.on = (f) => p.when!.includes(f)
+    expect(shown(p, 0).length, p.when).not.toBe(before)
+  }
+  g.site.on = on
+})
+it('家の中では、外で動く物を出さない', () => {
+  const p = pulses.find((o) => o.parts[0] === 'towerSac')!,
+    h = g.state.hero
+  const away = (o: { x: number; y: number }) => Math.hypot(o.x - p.x, o.y - p.y)
+  const [room] = g.site.houses
+    .flatMap((o) => (o.item.layer ? [] : o.rooms))
+    .toSorted((a, b) => away({ x: a.cx, y: a.cy }) - away({ x: b.cx, y: b.cy }))
+  Object.assign(h, { layer: 0, x: room!.cx, y: room!.cy, z: room!.z })
+  expect(g.site.room(h)).toBeDefined()
+  expect(away(h)).toBeLessThan(40)
+  const out: Thing[] = []
+  objects(g, out, () => true, 0, 1)
+  expect(out.filter((t) => p.parts.includes(t.part))).toEqual([])
+})

@@ -32,7 +32,7 @@ export function bank(s: Site) {
     ['boneSpur', 1147.6, 217.4, 0.8],
     ['corpseCloth', 1142, 206.4, 0.5],
     ['lanternHook', 1145.6, 199.6, 0.2, { lit: true }],
-    ['siegeTower', 1147, 180.4, quarter + 0.1],
+    ['siegeStand', 1146.4, 180.8, Math.PI - 0.15],
     ['ladderLong', 1153.45, 184.6, quarter, { size: 1.09 }],
     ['scree', 1149.6, 192.6, 0.3],
     ['rockBig', 1141.6, 191.4, 0.7],
@@ -69,8 +69,8 @@ export function bank(s: Site) {
     text: '「見張りの城塞」。矢印は二本。門へ、もう一本は西の踏み跡へ。その下に「夜に光る方を、見返すな」。',
     reach: 2.2,
   })
-  s.post('tower', 'sign', '攻城塔の残骸', s.at(1149.4, 183.2), {
-    text: '塔は城の外へ向いて立っている。攻めた者の物ではない。中の者が、これで外へ出ようとした。梯子が一本、城壁に残っている。',
+  s.post('tower', 'sign', '攻城塔の残骸', s.at(1149.6, 184), {
+    text: '塔は城の外へ向いて立っている。攻めた者の物ではない。中の者が、これで外へ出ようとした。引く綱は、根元で切ってある。梯子が一本、城壁に残っている。',
     reach: 2.6,
   })
   s.store('runner', '壁の外で倒れた兵', s.at(1149, 163.6), {
@@ -89,7 +89,7 @@ export function bank(s: Site) {
     fixed: ['waterskin', 'bread', 'firepot'],
     reach: 1.8,
   })
-  s.store('tower', '攻城塔の荷', s.at(1149.4, 178.4), {
+  s.store('tower', '攻城塔の荷', s.at(1149.9, 178.2), {
     fixed: ['rope*2', 'plank*3', 'bandage'],
     reach: 2.8,
   })

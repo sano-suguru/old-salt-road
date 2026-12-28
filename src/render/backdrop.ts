@@ -1,3 +1,5 @@
+import { layerOf } from '../world/pulse.ts'
+import { pulses } from '../world/regions/pulses.ts'
 import { row } from '../art/tones.ts'
 import type { Item, Site } from '../world/site.ts'
 import { partOf } from '../world/site.ts'
@@ -339,6 +341,12 @@ export class Paint {
       this.around = new Set(found.toSorted((a, b) => far(a) - far(b)))
       const near = new Map<string, number>()
       for (const it of this.around) if (!near.has(it.part)) near.set(it.part, Math.sqrt(far(it)))
+      // 動く部品は不動の物に入らない。近さを知らせないと、物の多い都で最初に諦められる。
+      for (const p of pulses) {
+        if (layerOf(this.site, p) !== layer) continue
+        const d = Math.hypot(p.x - x, p.y - y)
+        for (const part of p.parts) near.set(part, Math.min(d, near.get(part) ?? 1e6))
+      }
       this.atlas.survey(near)
     }
     for (const it of this.around) if (this.alive(it)) this.atlas.want(it.part)

@@ -5,6 +5,7 @@ import { wrap, type Part } from '../part.ts'
 import { course, dye, masonry, put, rod, stuff } from '../shapes.ts'
 import { special, tone } from '../tones.ts'
 import { knotted } from './cloth.ts'
+import { sag } from './limb.ts'
 import { bars, curve, join } from './relics.ts'
 import { sinew } from './sinew.ts'
 import { coil, vessel } from './veins.ts'
@@ -306,12 +307,6 @@ const blood: Form = near([-3, -3, 15], [3, 3, 16.6], (x, y, z) => {
     1,
   )
 })
-const sag = (a: P, b: P, low: number): P[] =>
-  [0, 0.25, 0.5, 0.75, 1].map((q): P => [
-    a[0] + (b[0] - a[0]) * q,
-    a[1] + (b[1] - a[1]) * q,
-    a[2] + (b[2] - a[2]) * q - low * 4 * q * (1 - q),
-  ])
 // 骨どうしを縛る腱の綱。
 const lash: Form[] = legs.flatMap((t, i) => {
   const at = (z: number): P => [Math.cos(t) * reach(z), Math.sin(t) * reach(z), z]

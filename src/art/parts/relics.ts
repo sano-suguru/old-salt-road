@@ -33,7 +33,6 @@ import {
   standard,
   teeth,
   tendon,
-  tower,
   tress,
   vertebra,
   wedge,
@@ -431,11 +430,6 @@ export const relics: Parts = {
       block(3.8, 1.8, 1.9, 'wood', { x: -0.15 }),
       block(0.9, 0.5, 0.95, 'metal', { x: 2.2 }),
     ],
-  }),
-  siegeTower: part([-4.4, -1.4, -0.3], [3.7, 2.2, 2.6], tower, {
-    slack: 0.16,
-    growth: { moss: 0.3, grass: 0, seed: 7 },
-    solids: [block(6.9, 2.3, 2.3, 'wood')],
   }),
   catapult: part([-2.5, -1.15, -0.2], [1.75, 1.7, 2.1], engine, {
     growth: { moss: 0.2, seed: 2 },

@@ -1,13 +1,35 @@
-// 血を汲む塔の位置と、画面の側が毎コマ動かす部品の吊り元。z は地面からの高さ。
-export const tower = {
-  x: 458.62,
-  y: 224.5,
-  sacs: [
-    { x: -1.75, y: 0.1, z: 13.1, turn: 0, late: false },
-    { x: 1.75, y: -0.1, z: 13.1, turn: 2, late: true },
-  ],
-  bell: { x: 0.1, y: 1.72, z: 12.7 },
-} as const
+import type { Pulse } from '../../pulse.ts'
+
+// 血を汲む塔の位置。
+export const tower = { x: 458.62, y: 224.5 } as const
+// 二つの袋は互い違いにふくらみ、鐘は音の出ない幅でだけ揺れる。
+const sac = (side: -1 | 1): Pulse => ({
+  parts: ['towerSac'],
+  base: tower,
+  when: '!closed',
+  x: tower.x + side * 1.75,
+  y: tower.y - side * 0.1,
+  up: 13.1,
+  turn: side + 1,
+  size: 0.9,
+  swell: 0.2,
+  late: side > 0,
+  sway: [0, 0.02],
+})
+export const towerPulse: readonly Pulse[] = [
+  sac(-1),
+  sac(1),
+  {
+    parts: ['towerBell'],
+    base: tower,
+    when: '!closed',
+    x: tower.x + 0.1,
+    y: tower.y + 1.72,
+    up: 12.7,
+    turn: 0,
+    sway: [0.05, 0.03],
+  },
+]
 // 塔から出た管が通る点。塔の骨から始まり、8 mごとに柱を立て、最後の柱で袋の灯りになる。
 type Run = readonly [x: number, y: number][]
 const lines: readonly { from: readonly [number, number]; ways: readonly number[] }[] = [
