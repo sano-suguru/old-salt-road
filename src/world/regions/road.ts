@@ -1,7 +1,8 @@
 import type { Region } from '../region.ts'
 import type { Site } from '../site.ts'
 import { keeper, lamp } from '../lay/lamp.ts'
-import { verge } from '../lay/wayside.ts'
+import { along, verge } from '../lay/wayside.ts'
+import { spanLong } from '../../art/forms/village-pipes.ts'
 import { camps, trodden } from './camps.ts'
 import { wear } from './wear.ts'
 
@@ -96,6 +97,45 @@ function toVillage(s: Site) {
   v.put('fenceBroken', 0, -3.4)
   v.put('handcart', 3, -3.8, 0.6)
   s.seat('carrier', 'walker', { ...v.at(6, 1.2), turn: v.turn + Math.PI }, { routine: 'carry' })
+  shipped(s)
+}
+// 村から港へ血を送った管。道の北を通り、一度だけ道をまたぐ。途中で落ち、今は何も流れない。
+function shipped(s: Site) {
+  const id = 'ferry-village',
+    // 道の中心から、右への距離。
+    aside = (u: number) => (u < 0.29 ? -7 : u < 0.313 ? -4.2 : 3.9),
+    spot = (u: number) => {
+      const { x, y, turn } = along(id, u),
+        b = aside(u)
+      return { x: x - b * Math.sin(turn), y: y + b * Math.cos(turn) }
+    }
+  const posts = [spot(0.075)]
+  for (let u = 0.075; u < 0.335; u += 0.0004) {
+    const last = posts.at(-1)!,
+      p = spot(u),
+      far = Math.hypot(p.x - last.x, p.y - last.y)
+    if (far < spanLong) continue
+    // 管の長さは決まっているので、次の柱はちょうどその先に立てる。
+    posts.push({
+      x: last.x + ((p.x - last.x) / far) * spanLong,
+      y: last.y + ((p.y - last.y) / far) * spanLong,
+    })
+  }
+  posts.forEach((p, i) => {
+    s.put(i ? 'pipePost' : 'pipeEnd', p.x, p.y, { turn: i * 1.7 })
+    const next = posts[i + 1]
+    // 段差のある所と、柱の抜けた所では落ちている。
+    if (!next || i === 5 || Math.abs(s.ground(p.x, p.y) - s.ground(next.x, next.y)) > 1.2) return
+    s.put('pipeSpanDry', p.x, p.y, {
+      z: (s.ground(p.x, p.y) + s.ground(next.x, next.y)) / 2,
+      turn: Math.atan2(next.y - p.y, next.x - p.x),
+    })
+  })
+  const mouth = posts[0]!
+  s.post('shipped', 'sign', '管の口', s.at(mouth.x, mouth.y + 1.2), {
+    text: '木札に「都行き。樽が満ちたら閉じること」とある。口は、開いたまま乾いている。',
+    reach: 2.2,
+  })
 }
 function toCity(s: Site) {
   // 昼は、戸も壁もない藁屋根の小屋に見える。
