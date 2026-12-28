@@ -956,6 +956,10 @@ section.world {
   border-top: calc(1 * var(--px)) solid var(--line);
   padding-top: calc(8 * var(--px));
 }
+header + section.world {
+  border-top: 0;
+  padding-top: 0;
+}
 .world .mark {
   color: var(--dim);
 }
