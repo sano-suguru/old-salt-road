@@ -32,6 +32,7 @@ export function bank(s: Site) {
     ['boneSpur', 1147.6, 217.4, 0.8],
     ['corpseCloth', 1142, 206.4, 0.5],
     ['lanternHook', 1145.6, 199.6, 0.2, { lit: true }],
+    ['siegeBase', 1146.4, 180.8, Math.PI - 0.15],
     ['siegeStand', 1146.4, 180.8, Math.PI - 0.15],
     ['ladderLong', 1153.45, 184.6, quarter, { size: 1.09 }],
     ['scree', 1149.6, 192.6, 0.3],

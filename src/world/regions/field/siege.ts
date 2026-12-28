@@ -1,16 +1,27 @@
-import { siegeAnchors } from '../../../art/forms/siege.ts'
+import { siegeAnchors, siegeHole } from '../../../art/forms/siege.ts'
+import type { Fall } from '../../fall.ts'
 import type { Pulse } from '../../pulse.ts'
 import type { Site } from '../../site.ts'
 
-// 丘へ進む途中で、爆ぜた窪みに足を取られて傾いた攻城塔。
-const tower = { x: 540.4, y: 710.6, turn: -2.86 } as const
+// 丘へ進む途中で、溝の手前の柔らかい土に前の足が沈み、傾いて止まった攻城塔。
+const tower = { x: 551.6, y: 719.1, turn: 1 } as const
+const up = '!fall/siege',
+  down = 'fell/siege'
 const along = (u: number, v: number): [number, number] => {
   const c = Math.cos(tower.turn),
     s = Math.sin(tower.turn)
   return [tower.x + u * c - v * s, tower.y + u * s + v * c]
 }
+// 倒れた塔が溝を跨ぐ所。
+const [cx, cy] = along(7.6, 0)
+export const crossing = { x: cx, y: cy } as const
+// 頂が坑道の天井を破る所。
+const [hx, hy] = along(siegeHole, 0)
+export const breach = { x: hx, y: hy, turn: tower.turn } as const
 export function siege(s: Site) {
-  s.put('siegeStand', tower.x, tower.y, { turn: tower.turn })
+  s.put('siegeBase', tower.x, tower.y, { turn: tower.turn })
+  s.put('siegeStand', tower.x, tower.y, { turn: tower.turn, when: up })
+  s.put('siegeFallen', tower.x, tower.y, { turn: tower.turn, when: down })
   for (const [i, [u, v]] of siegeAnchors.entries()) {
     const [x, y] = along(u, v)
     s.put('siegePeg', x, y, {
@@ -30,12 +41,45 @@ export function siege(s: Site) {
   s.post('towerPost', 'sign', '柱の彫り字', spot(-2.6, 1.9), {
     text: '「丘に着いたら休ませる」とある。横に日数を数えた傷が九つあり、十はない。',
     reach: 1.8,
+    when: up,
   })
   s.store('tower', '傾いた攻城塔', spot(-2.4, -2.2), {
     fixed: ['rope', 'plank*2', 'mail'],
     reach: 2.2,
   })
-  s.put('siegeSnapped', ...along(7.4, 1.6), { turn: tower.turn + 0.3 })
+  // 芯の綱を根元で切ると、傾きを支える物がなくなる。
+  s.post('towerCore', 'act', '塔の芯の綱', spot(-2.5, 0.5), {
+    reach: 1.9,
+    when: up,
+    data: {
+      verb: '根元で綱を切る',
+      tool: ['hatchet', 'greataxe', 'saw'],
+      time: 130,
+      sound: 'chop',
+      loud: 15,
+      sets: { towerCut: 1 },
+    },
+  })
+  s.put('siegeSnapped', ...along(3.4, 4.6), { turn: tower.turn + 0.3 })
+}
+export const siegeFall: Fall = {
+  id: 'siege',
+  ...tower,
+  warn: 2.8,
+  drop: 1,
+  pieces: ['siegeStand', 'siegePull0'].map((part) => ({
+    part,
+    axis: [1.7, -0.5],
+    tilt: 1.24,
+    go: [0, 1.04],
+  })),
+  rest: 'siegeFallen',
+  hit: { from: 0.6, to: 14.6, half: 2.4 },
+  when: ['towerCut', 'stake/field'],
+  near: 24,
+  fire: 2.4,
+  warned: '塔がきしみ、溝の方へ傾き始めた。離れないと下敷きになる',
+  told: '塔が溝を跨いで倒れ、頂が地面を突き抜けた。下に、掘った穴がある',
 }
 export const siegePulse: readonly Pulse[] = [
   {
@@ -43,5 +87,6 @@ export const siegePulse: readonly Pulse[] = [
     x: tower.x,
     y: tower.y,
     turn: tower.turn,
+    when: up,
   },
 ]

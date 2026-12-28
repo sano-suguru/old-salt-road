@@ -10,7 +10,9 @@ import { across, shadeDoor } from '../sim/shade.ts'
 import { plans } from '../sim/works.ts'
 import { isDead } from '../sim/data/foes.ts'
 import type { Built } from '../sim/state.ts'
+import { begun, done, pose } from '../world/fall.ts'
 import { layerOf } from '../world/pulse.ts'
+import { falls } from '../world/regions/falls.ts'
 import { pulses } from '../world/regions/pulses.ts'
 import { wheel } from '../world/regions/village/mill.ts'
 import type { Door, Pos } from '../world/site.ts'
@@ -53,6 +55,32 @@ function pump(g: Game, out: Thing[], tick: number, beat: number) {
       tilt,
       roll,
     })
+  }
+}
+// 崩れて倒れる途中の部品。
+function topple(g: Game, out: Thing[], k: number) {
+  const h = g.state.hero
+  if (h.layer) return
+  for (const f of falls) {
+    const from = g.flag(begun(f))
+    if (!from || g.flag(done(f)) || Math.hypot(f.x - h.x, f.y - h.y) > 60) continue
+    const z = f.z ?? g.space.ground(0, f.x, f.y),
+      t = g.tick + k - from
+    for (const p of f.pieces) {
+      const at = pose(f, p, t),
+        turn = f.turn + (p.turn ?? 0)
+      out.push({
+        part: p.part,
+        x: f.x + Math.cos(f.turn) * at.u,
+        y: f.y + Math.sin(f.turn) * at.u,
+        z: z + at.h,
+        turn,
+        tilt: at.tilt,
+        size: p.size ?? 1,
+      })
+    }
+    // 倒れた後の形は、地面の下に置いて先に読み込ませる。
+    out.push({ part: f.rest, x: f.x, y: f.y, z: z - 90, turn: f.turn })
   }
 }
 export function objects(g: Game, out: Thing[], sees: Sees, k: number, beat = 0) {
@@ -153,6 +181,7 @@ export function objects(g: Game, out: Thing[], sees: Sees, k: number, beat = 0) 
       tilt: (g.tick + k) * (g.flag('millBlood') ? 0.045 : 0.022),
     })
   pump(g, out, g.tick + k, beat)
+  topple(g, out, k)
   for (const v of state.vehicles)
     if (close(v, 26))
       out.push({

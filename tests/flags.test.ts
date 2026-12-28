@@ -7,6 +7,8 @@ import { topics } from '../src/sim/data/talk.ts'
 import { arrivals, journeys, travellers } from '../src/sim/data/people.ts'
 import { stakeOrder } from '../src/sim/story.ts'
 import { build } from '../src/world/build.ts'
+import { begun, done } from '../src/world/fall.ts'
+import { falls } from '../src/world/regions/falls.ts'
 import { namesIn } from '../src/world/site.ts'
 
 // 旗の名は文字列なので、書き間違えても型では見つからない。
@@ -39,6 +41,11 @@ for (const v of site.shifts) {
 for (const f of site.frail) {
   writes.set(f.id, f.id)
   reads.set(f.id, f.id)
+}
+// 崩れる施設は、どれか1つの印で崩れ始め、崩れる途中と後の印を立てる。
+for (const f of falls) {
+  for (const k of f.when) reads.set(k, f.id)
+  for (const k of [begun(f), done(f)]) writes.set(k, f.id)
 }
 for (const p of site.posts) {
   const need = p.data?.['if'],

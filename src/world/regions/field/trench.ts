@@ -1,7 +1,7 @@
 import { grove, things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
 import { trenches } from './land.ts'
-import { siege } from './siege.ts'
+import { crossing, siege } from './siege.ts'
 
 const quarter = Math.PI / 2
 // 塹壕帯。溝の中は徴兵官から見えない。溝の間の地面は、遺体と、遺体に紛れた死者で埋まっている。
@@ -80,7 +80,10 @@ function walls(s: Site) {
           turn = side < 0 ? way : way + Math.PI
         s.put('trenchPlank', x, y, { turn: way + (r() - 0.5) * 0.1 })
         if (r() < (id === 'hill' ? 0.6 : 0.12)) continue
-        s.put('trenchWall', x + nx * 1.45, y + ny * 1.45, { turn, z: s.ground(x, y) })
+        const at = [x + nx * 1.45, y + ny * 1.45] as const,
+          // 塔の倒れてくる所の土留めは、一緒に潰れる。
+          when = Math.hypot(at[0] - crossing.x, at[1] - crossing.y) < 2.6 ? '!fell/siege' : ''
+        s.put('trenchWall', ...at, { turn, z: s.ground(x, y), ...(when && { when }) })
       }
     }
 }
@@ -111,7 +114,7 @@ function works(s: Site) {
     ['spearRow', 511.4, 709.6, 0.3],
     ['spearRow', 555.6, 706.4, -0.4],
     ['bannerTorn', 491.6, 704.2, 0.2],
-    ['bannerRed', 554.2, 722.6, -0.2],
+    ['bannerRed', 548.4, 724, -0.2],
     ['bannerTorn', 466.4, 720.8, 0.4],
     ['impaled', 476.4, 707.2, 0.4],
     ['impaled', 527.2, 706.8, -0.3],
