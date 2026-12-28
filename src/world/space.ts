@@ -365,7 +365,8 @@ export class Space {
       to = { x: b.x, y: b.y, z: Math.max(b.z, a.z) + 1.1 }
     if (this.ray(a.layer, { x: a.x, y: a.y, z: a.z + 1.3 }, to, 'fly', found) >= 0.97) return true
     const o = found.box
-    if (!o) return true
+    // 井戸の屋根を支える柱のように細い物は、腕を回して避けられる。
+    if (!o || Math.max(o.hw, o.hd) < 0.2) return true
     const dx = b.x - o.x,
       dy = b.y - o.y
     return (

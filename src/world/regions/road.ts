@@ -69,9 +69,9 @@ function toVillage(s: Site) {
   v.put('bloodSpring', 0, 4, 0.3)
   v.put('fern', 2.4, 4.6)
   v.put('bones', -2, 3.2, 0.7)
-  s.post('spring', 'gather', '光る湧き水', v.at(0, 3.4), {
+  s.post('spring', 'gather', '光る湧き水', v.at(0, 3.9), {
     data: { gives: ['bloodVial'], back: 9999, verb: '汲む' },
-    reach: 2,
+    reach: 2.4,
   })
   s.post('springSign', 'sign', '獣の骨', v.at(-2, 3.2), {
     text: '兎の骨だ。肉はないのに、光る水に触れている足だけが、まだ走ろうとしている。',

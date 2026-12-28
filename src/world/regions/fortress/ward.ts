@@ -123,7 +123,7 @@ function yard(s: Site) {
     ['graveMound', 1207.6, 186.2, 0.2],
     ['candles', 1208.2, 188.6, 0, { lit: true }],
   ])
-  s.post('well', 'well', '城の井戸', s.at(1191.6, 188), { reach: 2 })
+  s.post('well', 'well', '城の井戸', s.at(1191.6, 187.1), { reach: 2.6 })
   s.store('heap', '荷車から落ちた箱', s.at(1197.4, 195.6), {
     fixed: ['plank*3', 'nails*8'],
     reach: 2.4,
