@@ -26,6 +26,7 @@ const beat = (g: ReturnType<typeof land>['g']) => {
   const { n } = g.state.beat
   run(g, 12 * rate, {}, () => g.state.beat.n > n)
 }
+const hint = (said: readonly string[]) => said.filter((t) => t.includes('両手が届く')).length
 describe('心臓への道', () => {
   it('4本の楔を打つまで入口はなく、打てば二つの口からどこへでも歩いて行ける', () => {
     const { g } = land(),
@@ -177,6 +178,14 @@ describe('墓守', () => {
     expect(f.form['bare']).toBeGreaterThan(0)
     run(g, 5)
     expect(g.state.hero.hp).toBe(100)
+  })
+  it('心臓のそばまで来ると、手の届く所を教える。続けては出ない', () => {
+    const { g, at } = land()
+    g.set('heartOpen')
+    at(core.x + 20, core.y)
+    expect(hint(run(g, 2 * rate).said)).toBe(0)
+    at(core.x + 8, core.y)
+    expect(hint(run(g, 5 * rate).said)).toBe(1)
   })
   it('閉じる弁に挟まれると、理由が出る', () => {
     const { g, at } = land(),
@@ -397,6 +406,19 @@ describe('追われながら下りる', () => {
   })
 })
 describe('腸の蛇から逃げる', () => {
+  it('石を敷いた部屋の入口に立っても、体を中へ伸ばしてこない', () => {
+    for (const y of [310.6, 311.4, 312.6]) {
+      const { g, f } = nest(1034.2, y)
+      const soil = () => g.space.soil(f.layer, f.x, f.y)
+      let inside = 0
+      run(g, 20 * rate, noisy(g), () => {
+        if (soil() === 'tile') inside++
+        return false
+      })
+      expect(inside, `${y}`).toBe(0)
+      expect(g.state.hero.hp, `${y}`).toBe(100)
+    }
+  })
   it('石を敷いた部屋の下へは来られず、骨の床では突き上げる', () => {
     for (const [x, y, safe] of [
       [1035, 313.5, true],

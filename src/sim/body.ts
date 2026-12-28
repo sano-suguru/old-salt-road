@@ -97,6 +97,8 @@ export function tend(g: Game, hours: number) {
   if (drain === 0 && bleed < 0.1 && h.food > 25 && h.drink > 25)
     h.hp = Math.min(most(h), h.hp + hours * (asleep ? 6.5 : 1.7))
   h.hp = Math.min(h.hp, 100)
+  // 心臓が止まった後の神の血は、体を変えない。
+  if (state.ending === 'stop') h.vein = h.scar = 0
   // 神の血は時間とともに薄れる。
   h.vein = Math.max(h.scar, h.vein - hours * (asleep ? 0.5 : 0.35))
   // 暗闇と疲れは、いないものを見せる。

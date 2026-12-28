@@ -30,7 +30,7 @@ import { Watch } from './framing.ts'
 import { leaks } from './below.ts'
 import { Figments } from './figments.ts'
 import { builtThings, objects } from './objects.ts'
-import { marks, shadows } from './marks.ts'
+import { cracks, marks, shadows } from './marks.ts'
 import { airs, evening } from './airs.ts'
 import { between, folkSubject, foeSubject, heroSubject, type Was } from './poses.ts'
 import { ranges } from './ranges.ts'
@@ -388,6 +388,7 @@ export class Scene {
         hue: hues[l.kind],
         power,
         reach: l.reach,
+        spread: under || !open ? 1 : 1 - 0.35 * day,
         ...(l.by ? {} : { key }),
         ...(r ? { low: r.z - 0.3, high: r.z + r.tall } : {}),
       })
@@ -424,7 +425,10 @@ export class Scene {
     }
     const boat = leaving(g, k, beat)
     if (boat) lamps.push(boat.lamp)
-    this.sight.illuminate(g.space, lamps, h)
+    // 離れた所へ移った直後は、前のコマのカメラでは選べない。
+    const last = this.camera,
+      near = Math.hypot(last.x - h.x, last.y - h.y) < 12
+    this.sight.illuminate(g.space, lamps, h, near ? last : undefined)
     const mine = g.lamps.some((l) => l.by === 'hero'),
       lit = clamp(g.shown * 1.2)
     const dark = under ? 6.5 : 9,
@@ -571,6 +575,7 @@ export class Scene {
     if (boat) this.things.push(...boat.thrown)
     marks(g, this.scuffs, o.gore)
     shadows(g, this.scuffs, (f) => this.place(f.id, f, k))
+    cracks(g, this.scuffs)
     if (this.ghost) builtThings(this.ghost, this.things)
     this.effects.fires(g, dt, sees)
     this.effects.burrows(g, dt, sees)

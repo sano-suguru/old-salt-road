@@ -590,11 +590,7 @@ function postOffers(g: Game, p: Post, out: Offer[]) {
     case 'bed':
       add('rest', '眠る', {
         rank: 1,
-        ...(danger(g)
-          ? { why: unrest(g)! }
-          : h.tired < 12 && h.hp > 90
-            ? { why: 'まだ眠くない' }
-            : {}),
+        ...(danger(g) ? { why: unrest(g)! } : {}),
       })
       break
     case 'hide':

@@ -77,7 +77,8 @@ float known(vec3 p,float open){
 export const lamping = `
 uniform vec4 lamps[${lampLimit}];
 uniform vec4 hues[${lampLimit}];
-uniform vec2 storeys[${lampLimit}];
+// 光の届く下と上の高さと、遮る物の表の行。
+uniform vec3 storeys[${lampLimit}];
 uniform vec4 cones[${lampLimit}];
 uniform int lampCount;
 // 一方だけを照らす光。遠くまで弱まらず、縁と上の端だけがぼける。
@@ -86,7 +87,7 @@ float shaft(int i,vec2 d,float z){
  if(far>r||z<storeys[i].x||z>storeys[i].y)return 0.;
  float edge=dot(d,cones[i].xy)/max(far,.01),soft=(1.-cones[i].z)*.4;
  if(edge<cones[i].z)return 0.;
- float axis,stop=wall(i,d,axis);
+ float axis,stop=wall(int(storeys[i].z),d,axis);
  return smoothstep(cones[i].z,cones[i].z+soft,edge)*smoothstep(storeys[i].y,storeys[i].y-1.4,z)*smoothstep(r,r*.8,far)*mix(1.,.6,far/r)*smoothstep(.12,.02,axis-stop);
 }
 float beam(int i,vec3 d,float z,float blur){
@@ -94,7 +95,7 @@ float beam(int i,vec3 d,float z,float blur){
  float r=hues[i].w;
  float fall=1.-dot(d,d)/(r*r);
  if(fall<=0.||z<storeys[i].x||z>storeys[i].y)return 0.;
- return fall*fall*lamps[i].w*clear(i,d.xy,blur,.02,.12);
+ return fall*fall*lamps[i].w*clear(int(storeys[i].z),d.xy,blur,.02,.12);
 }
 `
 export const light =
@@ -177,6 +178,8 @@ void main(){
  }
  float shade=float((flags-1)&7)/7.,cover=float((flags-1)>>3)/15.;
  vec3 n=normalize(b.xyz*2.-1.);
+ // 右、左、上、下の画素の奥行き。輪郭を調べる所で使い回す。
+ vec4 by=vec4(front(depth,at+ivec2(1,0)),front(depth,at-ivec2(1,0)),front(depth,at+ivec2(0,1)),front(depth,at-ivec2(0,1)));
  float crest=0.;
  vec3 ichor=vec3(0.);
  bool water=abs(b.a*255.-150.)<2.;
@@ -302,7 +305,7 @@ void main(){
     nearest=far;own=i==0?1.:0.;
     cold=i==0?vec3(0.):mix(vec3(.4,.4,.38),vec3(.34,.43,.46),slick)*mix(1.,1.3,day)*(mix(.72,.42,slick)+1.1*slick*pow(1.-abs(dot(n,toEye)),1.4))*smoothstep(.06*low,.3*low,q.z)*smoothstep(wide,wide*.7,far)*(1.-.5*direct)*mix(.4,1.,smoothstep(.5,1.6,r));
    }
-   edge=max(edge,max(step(.5*low,z-front(depth,at+ivec2(-1,0))),step(.5*low,z-front(depth,at+ivec2(0,1))))*(i==0?1.:.8));
+   edge=max(edge,max(step(.5*low,z-by.y),step(.5*low,z-by.z))*(i==0?1.:.8));
   }
  }
  lit+=cold;
@@ -311,23 +314,20 @@ void main(){
  // 角と上の縁に、当たっている光の色で1画素の照り返しを入れる。人物には専用の縁取りがある。
  float rim=0.;
  if(near==0.&&b.a>.1/255.&&!water){
-  float zu=front(depth,at+ivec2(0,1)),zd=front(depth,at-ivec2(0,1)),zl=front(depth,at-ivec2(1,0)),zr=front(depth,at+ivec2(1,0));
   float under=texelFetch(bearing,at-ivec2(0,1),0).z*2.-1.;
-  rim=.8*max(step(.14,z-zu),max(step(.2,z-zl),step(.2,z-zr)));
-  rim=max(rim,.8*step(.55,n.z)*step(under,.35)*step(abs(zd-z),.12));
+  rim=.8*max(step(.14,z-by.z),max(step(.2,z-by.y),step(.2,z-by.x)));
+  rim=max(rim,.8*step(.55,n.z)*step(under,.35)*step(abs(by.w-z),.12));
  }
  // 届く灯りだけを先に選ぶ。多くの画素に届くのは1つか2つで、残りの計算を丸ごと省ける。
+ // 画面の区画ごとに、区画へ届く灯りだけが詰めて送られてくる。番号を固定して書き並べると、繰り返しで調べるより速い。
  int lamp[${lampLimit}],reached=0;
- for(int i=0;i<lampCount;i++){
-  vec2 d=lamps[i].xy-p.xy;
-  if(dot(d,d)<hues[i].w*hues[i].w)lamp[reached++]=i;
- }
+ float beams[${lampLimit}];
+ ${Array.from({ length: lampLimit }, (_, i) => `if(lampCount>${i}&&distance(p.xy,lamps[${i}].xy)<hues[${i}].w){float w=beam(${i},p-lamps[${i}].xyz,p.z,blur);if(w>0.){lamp[reached]=${i};beams[reached++]=w;}}`).join('\n ')}
  float fire=0.,search=0.;
  for(int k=0;k<reached;k++){
   int i=lamp[k];
   vec3 d=lamps[i].xyz-p;
-  float power=beam(i,-d,p.z,blur);
-  if(power<=0.)continue;
+  float power=beams[k];
   if(cones[i].w>0.)search+=power;
   else fire+=power;
   // 人物は灯りを遮り、その向こうへ長い影を落とす。
@@ -374,7 +374,7 @@ void main(){
    vec2 miss=d.xy+toEye.xy*rise,away=normalize(toEye.xy);
    float side=dot(miss,vec2(-away.y,away.x)),along=dot(miss,away);
    float glint=exp(-side*side*mix(3.,6.,water?1.:pool)-along*along*.2)*(water?.9*(1.-rough*.6):mix(.3*damp*bare,1.15,pool))*(1.-smoothstep(hues[i].w*.6,hues[i].w,length(d)));
-   if(glint>.01)spark+=hue*lamps[i].w*clear(i,-d.xy,0.,.02,.12)*glint*(water?step(.42,roll(vec2(dot(p.xy,projection.xy)*1.5,dot(p.xy,vec2(-projection.y,projection.x))*5.+mist.z*.5)))*.8:.55+.45*roll(floor(p.xy*24.)*.21+mist.z*.6));
+   if(glint>.01)spark+=hue*lamps[i].w*clear(int(storeys[i].z),-d.xy,0.,.02,.12)*glint*(water?step(.42,roll(vec2(dot(p.xy,projection.xy)*1.5,dot(p.xy,vec2(-projection.y,projection.x))*5.+mist.z*.5)))*.8:.55+.45*roll(floor(p.xy*24.)*.21+mist.z*.6));
   }
   spark+=hue*power*(water?.1:b.a*1.3)*smoothstep(mix(.7,.93,b.a),1.,dot(n,normalize(dir+toEye)));
  }
@@ -384,9 +384,9 @@ void main(){
  view=max(view,eye.w*smoothstep(.05,.6,search));
  // 人物のすぐ外側を1画素だけ沈め、明るい石畳の上でも形を読めるようにする。
  float hem=0.;
- for(int i=0;i<4&&bodyCount>0;i++){
-  ivec2 to=at+ivec2(i==0?1:i==1?-1:0,i==2?1:i==3?-1:0);
-  float gap=front(depth,to)-z;
+ by-=z;
+ if(any(greaterThan(by,vec4(.12))))for(int i=0;i<4&&bodyCount>0;i++){
+  float gap=by[i];
   if(gap<.12)continue;
   vec3 w=p+toEye*gap;
   for(int j=0;j<bodyCount;j++)if(distance(w.xy,bodies[j].xy)<max(.75,bodies[j].w*.44)&&w.z-bodies[j].z>.08&&w.z-bodies[j].z<bodies[j].w+.4)hem=1.;
@@ -431,7 +431,7 @@ void main(){
   float bank=sin(w.x*1.3+sin(w.y*1.7+mist.z*.04))+sin(w.y*2.1+1.7*sin(w.x*.9))+.5*sin(w.x*3.7+w.y*2.9+mist.z*.09);
   float veil=mist.x*smoothstep(-.4,2.1,bank)*exp(-max(tall,0.)*.75)*smoothstep(2.5,9.,r);
   vec3 tint=fogColor*2.1+night.rgb*.12;
-  for(int k=0;k<reached;k++)tint+=hues[lamp[k]].rgb*beam(lamp[k],p-lamps[lamp[k]].xyz,p.z,0.)*.16;
+  for(int k=0;k<reached;k++)tint+=hues[lamp[k]].rgb*beams[k]*.16;
   c=mix(c,tint,min(veil,.9));
  }
  float air=1.-exp(-r*fog);

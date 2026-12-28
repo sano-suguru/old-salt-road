@@ -1,5 +1,6 @@
 import { dist } from '../../core/math.ts'
 import { valves } from '../../world/regions/heart/index.ts'
+import { core } from '../../world/regions/heart/mains.ts'
 import { ripple } from '../bosses/sexton.ts'
 import { runner } from '../events.ts'
 import type { Game } from '../game.ts'
@@ -26,6 +27,16 @@ runner((g) => {
   }
   // 神の血に浸かっている間は、体が変わっていく。
   if (h.dead === undefined && g.space.depth(h) > 0.2) h.vein = Math.min(100, h.vein + 1.8 / rate)
+  // 心臓のそばまで来て何もできずにいると、手の届く所を知らせる。
+  if (
+    !g.flag('sextonDown') &&
+    g.tick > g.flag('heartStruck') &&
+    Math.hypot(h.x - core.x, h.y - core.y) < 9.5 &&
+    h.x > core.x - 3
+  ) {
+    g.set('heartStruck', g.tick + 30 * rate)
+    g.say('心臓が、すぐそばで鳴っている。血の流れ出る側へ回れば、両手が届く')
+  }
   for (const v of valves) {
     const want = shut(g, v.late)
     if (!!g.flag(v.id) === want) continue

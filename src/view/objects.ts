@@ -11,7 +11,7 @@ import { plans } from '../sim/works.ts'
 import { isDead } from '../sim/data/foes.ts'
 import { rate, type Built } from '../sim/state.ts'
 import { begun, done, ends, fling, pose, type Fall } from '../world/fall.ts'
-import { layerOf } from '../world/pulse.ts'
+import { layerOf, type Pulse } from '../world/pulse.ts'
 import { falls } from '../world/regions/falls.ts'
 import { pulses } from '../world/regions/pulses.ts'
 import { wheel } from '../world/regions/village/mill.ts'
@@ -21,6 +21,12 @@ import type { Space } from '../world/space.ts'
 // 戸、荷車、落とした物、作物、焼き付けずに毎コマ置く部品を並べる。
 type Sees = (p: Pos) => boolean
 const far = 21
+// 風に揺れるだけの物。鼓動での持ち上がりは2画素ほどなので、あってもよい。
+const drifts = (p: Pulse) =>
+  !!p.sway &&
+  p.parts.length === 1 &&
+  !(p.tilt || p.roll || p.twist || p.swell) &&
+  (p.lift ?? 0) < 0.1
 // 鼓動で動く施設の部品。
 function pump(g: Game, out: Thing[], tick: number, beat: number) {
   const h = g.state.hero,
@@ -55,6 +61,7 @@ function pump(g: Game, out: Thing[], tick: number, beat: number) {
       size: (p.size ?? 1) + (p.swell ?? 0) * q,
       tilt,
       roll,
+      ...(drifts(p) && { sways: true }),
     })
   }
 }

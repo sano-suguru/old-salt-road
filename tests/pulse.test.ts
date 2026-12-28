@@ -76,3 +76,19 @@ it('家の中では、外で動く物を出さない', () => {
   objects(g, out, () => true, 0, 1)
   expect(out.filter((t) => p.parts.includes(t.part))).toEqual([])
 })
+it('風に揺れるだけの物は描き直しを間引き、昇降機や門のように動く物は間引かない', () => {
+  let hung = 0
+  for (const p of pulses.filter((o) => !o.when)) {
+    const [low] = shown(p, 0),
+      [high] = shown(p, 1)
+    if (!low?.sways) {
+      // 揺れない物は、いつも毎コマ描く。
+      if (!p.sway) expect(low?.sways, p.parts[0]).toBeUndefined()
+      continue
+    }
+    hung++
+    expect(high!.part).toBe(low.part)
+    expect(Math.abs(high!.z - low.z), p.parts[0]).toBeLessThan(0.1)
+  }
+  expect(hung).toBeGreaterThan(3)
+})

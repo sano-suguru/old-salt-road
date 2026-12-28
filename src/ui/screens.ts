@@ -62,8 +62,17 @@ export class Screens {
     const all = [...s.root.querySelectorAll<HTMLElement>('button, input')],
       at = all.findIndex((e) => e === document.activeElement)
     const scrolls = [...s.root.querySelectorAll('.scroll')].map((e) => e.scrollTop)
+    // 行が増減しても上の縁を動かさず、続けて押すボタンが指の下から逃げないようにする。
+    const { top: edge } = s.root.getBoundingClientRect(),
+      from = s.root.parentElement!.getBoundingClientRect()
     s.root.replaceWith(root)
     s.root = root
+    if (!fresh && root.matches('.panel')) {
+      const pad = parseFloat(getComputedStyle(root.parentElement!).paddingTop),
+        room = from.height - pad * 2 - root.offsetHeight
+      root.style.alignSelf = 'start'
+      root.style.marginTop = `${Math.max(0, Math.min(edge - from.top - pad, room))}px`
+    }
     root.querySelectorAll('.scroll').forEach((e, i) => (e.scrollTop = scrolls[i] ?? 0))
     if (s !== this.top) return
     if (fresh) {

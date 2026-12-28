@@ -827,8 +827,8 @@ export class Backdrop {
       this.stale = false
       this.rested = clock
       this.shade(this.now, v, this.at)
-      // 抜いた所だけ古い日影が残ると、体の周りに明るさの違う輪が見える。
-      this.bareAt = undefined
+      // 抜いた所だけ古い日影が残ると、体の周りに明るさの違う輪が見える。形は同じなので、日影だけを塗り直す。
+      if (this.bareAt) this.shadeBare(this.bareAt)
     }
     return swapped
   }
@@ -846,8 +846,13 @@ export class Backdrop {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
     const h = bareSide / 2
     this.paint.surfaces(v, -x, -y, { x0: x - h, y0: y - h, x1: x + h, y1: y + h }, cut, skip)
-    // 抜いた所にも、周りと同じ日向と日陰を付ける。
-    const { albedo, bearing, depth, shading } = this.bare,
+    this.shadeBare({ x, y })
+  }
+  // 抜いた所にも、周りと同じ日向と日陰を付ける。
+  private shadeBare({ x, y }: { x: number; y: number }) {
+    const { gl } = this.kit,
+      v = this.view!,
+      { albedo, bearing, depth, shading } = this.bare,
       p = this.paint.programs.shade
     this.kit.bind('albedo', albedo)
     this.kit.bind('bearing', bearing)
