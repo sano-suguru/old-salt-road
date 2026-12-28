@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { build } from '../src/world/build.ts'
+import { foeOf } from '../src/sim/data/foes.ts'
 import { roads } from '../src/world/chart.ts'
 import { curved } from '../src/world/land.ts'
 import { Router } from '../src/world/route.ts'
@@ -74,6 +75,23 @@ describe('世界の広がり', () => {
   })
 })
 describe('着いた場所', () => {
+  it('地下のどの出入口も、着いてすぐ大きな敵に襲われない', () => {
+    const near = site.passages.flatMap((p) =>
+      [p.a, p.b]
+        .filter((e) => e.layer)
+        .flatMap((e) =>
+          site.seats
+            .filter(
+              (f) =>
+                f.layer === e.layer &&
+                foeOf(f.kind).size === 'large' &&
+                Math.hypot(f.x - e.x, f.y - e.y) < 8,
+            )
+            .map((f) => `${p.name}: ${f.kind}`),
+        ),
+    )
+    expect(near).toEqual([])
+  })
   it('敵から離れていて、何も持っていなくても、歩いて行ける近さに水、食べ物、布、武器、寝床がある', () => {
     expect(barren(site)).toEqual([])
   })
