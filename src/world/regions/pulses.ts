@@ -4,9 +4,4 @@ import { ropePulse } from './forest/rope.ts'
 import { liftPulse } from './mine/lift.ts'
 import { towerPulse } from './village/tower.ts'
 
-export const pulses: readonly Pulse[] = [
-  ...towerPulse,
-  ...siegePulse,
-  ...liftPulse,
-  ...ropePulse,
-]
+export const pulses: readonly Pulse[] = [...towerPulse, ...siegePulse, ...liftPulse, ...ropePulse]

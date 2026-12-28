@@ -98,3 +98,19 @@ test('板の抜けた戸からは、向こうで叩いている死者の腕だ�
   f.dead = g.tick
   expect(arms()).toBe(0)
 })
+test('閉じた窓は、斬り続けると板が割れて破れ、音が響く', () => {
+  const g = arena({
+      lay: (s) => {
+        s.door('w', mid.x + 0.9, mid.y, 0, { kind: 'window', lock: 'nokey' })
+      },
+    }),
+    d = g.site.doors[0]!
+  g.state.hero.right = { id: 'hatchet', n: 1, wear: 1 }
+  const { news, cues } = run(g, 30 * 60, again({ attack: true, aimed: true }, 40), () => {
+    g.state.hero.breath = 100
+    return doorState(g, d).hp <= 0
+  })
+  expect(doorState(g, d).hp).toBe(0)
+  expect(says(news)).toContain('窓板が破れた')
+  expect(cues.some((c) => c.name === 'crash' && c.loud > 14)).toBe(true)
+})
