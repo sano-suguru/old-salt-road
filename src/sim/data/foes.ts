@@ -1847,8 +1847,9 @@ export const foes = {
   },
 } satisfies Record<string, FoeDef>
 export type FoeKind = keyof typeof foes
+const byKind = new Map<string, FoeDef>(Object.entries(foes))
 export const foeOf = (kind: string): FoeDef => {
-  const d = (foes as Record<string, FoeDef>)[kind]
+  const d = byKind.get(kind)
   if (!d) throw Error(`敵の種類がありません: ${kind}`)
   return d
 }

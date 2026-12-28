@@ -214,17 +214,16 @@ const inner: Record<Place, number> = {
   forest: 105,
   flower: 46,
 }
+const discs = keysOf(places).map((id) => ({ id, ...places[id], r: inner[id] }))
 // いちばん近い地域の縁までの距離。地域の内側は負。
 export function outside(x: number, y: number) {
   let least = 1e9
-  for (const id of keysOf(places))
-    least = Math.min(least, Math.hypot(places[id].x - x, places[id].y - y) - inner[id])
+  for (const p of discs) least = Math.min(least, Math.hypot(p.x - x, p.y - y) - p.r)
   return least
 }
 // その場所を受け持つ地域。
-export function within(x: number, y: number): Place | undefined {
-  return keysOf(places).find((id) => Math.hypot(places[id].x - x, places[id].y - y) < inner[id])
-}
+export const within = (x: number, y: number): Place | undefined =>
+  discs.find((p) => Math.hypot(p.x - x, p.y - y) < p.r)?.id
 type Road = { id: string; from: Place; to: Place; path: Spot[]; wide: number }
 export const roads: Road[] = [
   {
