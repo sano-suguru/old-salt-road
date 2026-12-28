@@ -1,5 +1,6 @@
 import { mallet, spike as stand, things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
+import { lighthouse } from './lamp.ts'
 import { quarter, seat, socket, spike } from './land.ts'
 
 // 眼窩の広間。南の口は低い歯の列だけで塞がれ、眼の光が城内へ出ていく。人が入る戸は西にある。
@@ -92,6 +93,7 @@ export function hall(s: Site) {
     reach: 1.8,
   })
   // 大槌は岩の手前に置き、楔のどの側からも取れるようにする。眼の届かない裏側を選ぶかは、遊ぶ人に任せる。
+  lighthouse(s)
   mallet(s, 'fortress', spike.x - 1.8, spike.y + 2.3)
   s.post('stake', 'stake', '楔', s.at(spike.x, spike.y), {
     data: { id: 'fortress' },
