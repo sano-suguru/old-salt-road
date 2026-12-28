@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { places } from '../src/world/chart.ts'
 import { stalk } from '../src/sim/bosses/wolfram.ts'
 import { spawn } from '../src/sim/foes/spawn.ts'
+import { offers } from '../src/sim/offers.ts'
 import { harmBuilt, plans } from '../src/sim/works.ts'
 import { arena, bagAt, carry, go, mid, order, run, village } from './sim-arena.ts'
 
@@ -92,4 +93,32 @@ describe('舟', () => {
       if (k === 0) expect(Math.hypot(boat.x - x, boat.y - y)).toBeGreaterThan(3)
     }
   })
+})
+it('屋外の井戸と湧き水は、どの側に立っても使える', () => {
+  const g = village(),
+    { hero } = g.state
+  for (const p of g.site.posts.filter((v) => v.layer === 0 && /井戸|湧き水/.test(v.name))) {
+    let sides = 0,
+      reached = 0
+    for (let k = 0; k < 16; k++) {
+      const a = (k * Math.PI) / 8
+      // 外から近づき、初めて体がつかえる手前に立つ。
+      for (let r = 3.4; r > 0.6; r -= 0.1) {
+        const x = p.x + Math.cos(a) * r,
+          y = p.y + Math.sin(a) * r,
+          z = g.space.stand(0, x, y, p.z + 0.6)
+        if (g.space.free(0, x, y, z, 0.3, 1.6) && Math.abs(z - p.z) < 0.9) {
+          Object.assign(hero, { layer: 0, x, y, z })
+          continue
+        }
+        // 泉の縁ではなく、離れた柵や木に当たった側は数えない。
+        if (r > 2.3) break
+        sides++
+        if (offers(g).some((o) => o.target === p.id)) reached++
+        break
+      }
+    }
+    expect(sides, p.name).toBeGreaterThan(5)
+    expect(reached, p.name).toBe(sides)
+  }
 })

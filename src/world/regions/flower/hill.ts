@@ -145,7 +145,7 @@ function hut(s: Site) {
     ].map(([x, y]) => ({ x: x!, y: y! })),
     { gaps: [[1170, 815.4, 1.6]] },
   )
-  s.post('well', 'well', '庵の井戸', s.at(1157, 823), { reach: 2.2 })
+  s.post('well', 'well', '庵の井戸', s.at(1157, 821.6), { reach: 2.4 })
   s.store('honey', '蜂の巣箱', s.at(1170.2, 807.2), { fixed: ['tallow*2', 'salve'], reach: 1.9 })
   s.store('garden', '庵の畑', s.at(1172.4, 812), { fixed: ['cabbage*2', 'turnip*2'], reach: 2 })
   s.store('tree', '林檎の木', s.at(1154, 812.6), { fixed: ['apple*3'], reach: 2 })

@@ -206,7 +206,7 @@ const felling: Scene = {
     p.put('logFallen', 0.6, 2.4, 0.34)
     p.put('chopBlock', -2, 0.6)
     p.put('woodpile', -2.6, 3.6, 0.1)
-    p.find('積んだ薪', -1.4, 2.6, ['wood*3'])
+    p.find('積んだ薪', -2.1, 3.2, ['wood*3'])
     if (p.odds(1) > 0.35) p.foe('walker', -1.2, 0.9, { routine: 'chop', turn: Math.PI })
   },
 }
