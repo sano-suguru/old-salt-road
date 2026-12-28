@@ -3,7 +3,7 @@ import type { Game } from '../src/sim/game.ts'
 import { offers } from '../src/sim/offers.ts'
 import { classes, folkIds, rate, type ClassId } from '../src/sim/state.ts'
 import { stakeOrder, type Ending } from '../src/sim/story.ts'
-import { core } from '../src/world/regions/heart/index.ts'
+import { core } from '../src/world/regions/heart/mains.ts'
 import { calm, order, reload, run, use, village } from './sim-arena.ts'
 import { strokes } from '../src/world/lay/outside.ts'
 

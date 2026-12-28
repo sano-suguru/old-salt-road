@@ -1,13 +1,13 @@
 import type { CavePlan } from '../../cave.ts'
 import { curved } from '../../land.ts'
 import { things } from '../../lay/outside.ts'
+import { core, gather } from './mains.ts'
 import type { Region } from '../../region.ts'
 import type { Site } from '../../site.ts'
 
 const quarter = Math.PI / 2
 // 心臓。都の地下から、血管の道、採血場、骨の回廊を下りて、脈打つ広間へ着く。
 // 広間へは、弁を抜ける骨の道と、血に浸かって回り込む道の二つがある。
-export const core = { x: 1039, y: 267 }
 export const seat = { x: 1039, y: 278.5 }
 const road = [
   { x: 997, y: 325 },
@@ -261,6 +261,7 @@ function chamber(s: Site) {
   s.put('sextonSeat', 1047.4, 283, { turn: 0.4, size: 1.65 })
   s.put('heartVein', 1039, 253.6, {})
   s.put('heartVein', 1051, 256.4, { turn: 1 })
+  gather(s)
   s.zone('hall', 1039, 269, 17, { wide: true })
   s.seat('sexton', 'sexton', { ...s.at(seat.x, seat.y), turn: quarter })
   // 両手を当てられるのは、墓守がいない時か、裏から回り込んだ時だけ。

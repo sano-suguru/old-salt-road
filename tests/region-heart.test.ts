@@ -3,7 +3,8 @@ import { offers, perform } from '../src/sim/offers.ts'
 import { rate, type Foe } from '../src/sim/state.ts'
 import { ring } from '../src/sim/bosses/sexton.ts'
 import { hurtFoe } from '../src/sim/strike.ts'
-import { core, mouths, seat, valves } from '../src/world/regions/heart/index.ts'
+import { mouths, seat, valves } from '../src/world/regions/heart/index.ts'
+import { core } from '../src/world/regions/heart/mains.ts'
 import { unreached } from './world-walk.ts'
 import { forked, go, hunting, input, order, put, run, village } from './sim-arena.ts'
 
@@ -106,6 +107,11 @@ describe('墓守', () => {
       run(g, 60)
       const f = boss(g)
       f.mind = 'chase'
+      // 広間の外まで追って歩くと、別の物に傷つけられる。
+      const stay = () => {
+        Object.assign(f, { x: seat.x, y: seat.y })
+        return {}
+      }
       const hold = () => {
         // 追って歩いた先で、主人公が広間の外へ出ないようにする。
         Object.assign(f, { x: seat.x + 7, y: seat.y })
@@ -117,6 +123,7 @@ describe('墓守', () => {
         12 * rate,
         () => {
           const left = (g.state.beat.next - g.state.time) * 80 * rate
+          stay()
           if (left > 26) hold()
           return {}
         },
@@ -125,7 +132,7 @@ describe('墓守', () => {
       expect(f.form['bare'], String(far)).toBeGreaterThan(0)
       // 打った瞬間には当たらず、輪が届いた時に当たる。
       expect(g.state.hero.hp).toBe(100)
-      run(g, 20)
+      run(g, 20, stay)
       if (far < ring) expect(g.state.hero.hp).toBeLessThan(100)
       else expect(g.state.hero.hp).toBe(100)
     }
