@@ -8,12 +8,27 @@ export const daylight = (hour: number) => {
   const h = ((hour % 24) + 24) % 24
   return ease(clamp(Math.min(h - 5, 20 - h) / 2))
 }
-// 低い日差しは街路を斜めに横切り、夜は月明かりが屋根の縁だけに残る。
+// 日が昇ってから沈むまで。月は、日が沈んでから昇るまでに同じ空を渡る。
+const rise = 5.35,
+  set = 19.65
+// 光の来る向きと低さ。影は朝に西へ長く伸び、昼に縮み、夕方は東へ伸びる。
+// 影の図は描き直しに数コマかかるので、向きは6分ごとに進める。
 function sunward(hour: number): [number, number] {
-  const day = daylight(hour) > 0.02,
-    drift = Math.floor((((hour % 24) + 24) % 24) * 5) / 5,
-    turn = day ? 1.98 + (drift - 14) * 0.035 : 2.75
-  return [Math.cos(turn) * 1.1, Math.sin(turn) * 1.1]
+  const h = Math.floor((((hour % 24) + 24) % 24) * 10) / 10,
+    up = h >= rise && h < set,
+    // 渡り始めを -1、いちばん高い時を 0、渡り終わりを 1 とする。
+    way = up
+      ? (h - (rise + set) / 2) / ((set - rise) / 2)
+      : (((h - set + 24) % 24) / (24 - set + rise)) * 2 - 1,
+    turn = 1.62 + way * (up ? 1.12 : 0.8),
+    long = up ? 0.72 + 1.2 * Math.abs(way) ** 1.7 : 1 + 0.35 * way * way
+  return [Math.cos(turn) * long, Math.sin(turn) * long]
+}
+// 日と月が入れ替わる間は直射を弱め、影の向きが飛んで見えないようにする。
+const gap = (hour: number) => {
+  const h = ((hour % 24) + 24) % 24,
+    off = Math.min(Math.abs(h - rise), Math.abs(h - set))
+  return 0.12 + 0.88 * ease(clamp(off / 0.6))
 }
 // 二拍で打つ遅い鼓動。0〜1。
 export const heartbeat = (t: number) =>
@@ -41,8 +56,8 @@ export type Climate = {
     moon?: number
   }
 }
-const cold: Colour = [0.44, 0.51, 0.78]
-// 昼は霞んだ金色、夜は青紫の闇に火の橙を重ねる。
+const cold: Colour = [0.47, 0.51, 0.63]
+// 昼は霞んだ淡い金色、夜は青を抑えた灰色の闇に火の橙を重ねる。
 export function skyOf(c: Climate): Sky {
   const { strength: s } = c
   if (c.layer)
@@ -65,7 +80,10 @@ export function skyOf(c: Climate): Sky {
       wet: 0,
     }
   const day = daylight(c.hour),
-    dusk = 4 * day * (1 - day)
+    dusk = 4 * day * (1 - day),
+    // 朝と夕方の、低く暖かい日差し。
+    low = day * clamp((Math.abs(c.hour - (rise + set) / 2) - 2.6) / 3.4),
+    beam = gap(c.hour)
   // 夜の雨と霧まで昼と同じ割合で暗くすると、足元と輪郭が読めなくなる。
   const lost = { clear: 0, cloud: 0, rain: 0.5, fog: 0.6, ash: 0.4 }[c.weather],
     veil = 1 - lost * s * (0.2 + 0.8 * day)
@@ -83,24 +101,24 @@ export function skyOf(c: Climate): Sky {
   const veiled = (v: number, to: number) => v + (to - v) * Math.min(1, grey)
   const mix = (a: number, b: number, d = 0) => a + (b - a) * day + d * dusk
   const tint = c.cast?.sky ?? [1, 1, 1]
-  const low = c.cast?.sun ?? [1, 1, 1],
+  const local = c.cast?.sun ?? [1, 1, 1],
     moon = 1 - (1 - (c.cast?.moon ?? 1)) * (1 - day)
   const fog = c.cast?.fog
-  const haze: Colour = [mix(0.032, 0.18, 0.05), mix(0.034, 0.23), mix(0.072, 0.3)]
+  const haze: Colour = [mix(0.035, 0.2, 0.05), mix(0.036, 0.225), mix(0.05, 0.255)]
   const thin = 0.12 + 0.4 * day
   return {
     day,
     dim: c.cast?.dim ?? cold,
     blood: 0,
     sun: [
-      mix(0.68, 3, 0.26) * veil * moon * low[0],
-      mix(0.82, 2.48, -0.25) * veil * moon * low[1],
-      mix(1.24, 1.8, -0.38) * veil * moon * low[2],
+      mix(0.76, 2.86 + 1.3 * low, 0.26) * veil * moon * beam * local[0],
+      mix(0.83, 2.5 + 0.55 * low, -0.2) * veil * moon * beam * local[1],
+      mix(1.02, 2 - 0.35 * low, -0.3) * veil * moon * beam * local[2],
     ],
     sky: [
-      veiled(mix(0.78, 0.44), 0.76) * spread * moon * tint[0],
-      veiled(mix(0.83, 0.57), 0.71) * spread * moon * tint[1],
-      veiled(mix(1.08, 0.9), 0.75) * spread * moon * tint[2],
+      veiled(mix(0.8, 0.53), 0.76) * spread * moon * tint[0],
+      veiled(mix(0.83, 0.58), 0.71) * spread * moon * tint[1],
+      veiled(mix(0.95, 0.72), 0.74) * spread * moon * tint[2],
     ],
     fogColor: fog
       ? [
@@ -110,7 +128,7 @@ export function skyOf(c: Climate): Sky {
         ]
       : haze,
     fog: 0.011 + (c.weather === 'fog' ? 0.039 * s : c.weather === 'rain' ? 0.008 * s : 0),
-    night: [mix(0.4, 0.08) * moon, mix(0.41, 0.085) * moon, mix(0.51, 0.1) * moon, 0.7],
+    night: [mix(0.41, 0.08) * moon, mix(0.412, 0.085) * moon, mix(0.46, 0.095) * moon, 0.7],
     slant: sunward(c.hour),
     clouds: [
       c.seconds * 0.02,

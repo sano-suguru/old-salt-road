@@ -5,7 +5,7 @@ import { harmHero } from '../hurt.ts'
 import { rate, type Foe } from '../state.ts'
 import { mood } from './dead.ts'
 import { face, halt } from './move.ts'
-import { blended, heat, type View } from './sense.ts'
+import { heat, type View } from './sense.ts'
 
 // 天井に張り付いた死者。土埃をこぼしながら真上まで這い、息を止めてから落ちる。
 const span = 0.5
@@ -52,8 +52,7 @@ export function ceiling(g: Game, f: Foe, d: FoeDef, v: View): boolean {
     drop()
     return true
   }
-  if (h.layer !== f.layer || h.dead !== undefined || Math.abs(h.z - f.z) > 1.2 || blended(g))
-    return true
+  if (h.layer !== f.layer || h.dead !== undefined || Math.abs(h.z - f.z) > 1.2) return true
   if (v.d > 9) return true
   if (v.d < 0.7 || f.form['still']) {
     const t = (f.form['still'] = (f.form['still'] ?? 0) + 1)

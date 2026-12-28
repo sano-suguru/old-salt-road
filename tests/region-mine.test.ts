@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { marz, pin } from '../src/sim/bosses/blind.ts'
+import { digger, pin } from '../src/sim/bosses/golm.ts'
 import type { Game } from '../src/sim/game.ts'
 import { offers } from '../src/sim/offers.ts'
 import { rate } from '../src/sim/state.ts'
@@ -44,11 +44,11 @@ test('地上と地下のすべての物へ、仕掛けの前でも後でも歩�
   } finally {
     g.site.on = () => false
   }
-}, 60000)
+})
 
 test('巨人は投げた石の音へ歩き、綱を引いた支柱の下敷きになる', () => {
   const g = mine('mine-deep', prop.rope[0], prop.rope[1])
-  const f = marz(g)!
+  const f = digger(g)!
   Object.assign(f, { x: prop.x + 4, y: prop.y + 1.5 })
   run(g, 5, { crouch: true })
   stone(g, prop.x, prop.y + 0.6)
@@ -61,7 +61,7 @@ test('巨人は投げた石の音へ歩き、綱を引いた支柱の下敷き�
   expect(f.form['pinned']).toBe(1)
   expect(f.hp).toBeLessThan(hp - 100)
   // 保存して読み直しても、挟まったまま。
-  const back = marz(reload(g))!
+  const back = digger(reload(g))!
   expect(back.form['pinned']).toBe(1)
   run(g, 50 * rate, { crouch: true }, () => !f.form['pinned'])
   expect(f.form['pinned']).toBeUndefined()
@@ -70,7 +70,7 @@ test('巨人は投げた石の音へ歩き、綱を引いた支柱の下敷き�
 
 test('巨人の突進を支柱へ誘っても、下敷きにできる', () => {
   const g = mine('mine-deep', prop.x + 5.5, prop.y)
-  const f = marz(g)!
+  const f = digger(g)!
   Object.assign(f, { x: prop.x - 0.2 - 4.4, y: prop.y, facing: 0, mind: 'chase', aware: 1 })
   Object.assign(f, { target: 'hero' })
   const log = run(
@@ -94,7 +94,7 @@ test('暗い坑道で横穴に入って動かなければ、巨人は前を通�
   const { said } = run(g, 3)
   expect(said.join()).toContain('横穴')
   move(g, 'mine-deep', 1034.4, 513)
-  const f = marz(g)!
+  const f = digger(g)!
   let near = 99
   run(g, 60 * rate, () => {
     near = Math.min(near, Math.hypot(f.x - 1034.4, f.y - 513))
@@ -107,7 +107,7 @@ test('暗い坑道で横穴に入って動かなければ、巨人は前を通�
 
 test('暗い坑道で走れば、巨人に見つかる', () => {
   const g = mine('mine-deep', 1040, 517)
-  const f = marz(g)!
+  const f = digger(g)!
   Object.assign(f, { x: 1050, y: 511.6, z: g.space.ground(f.layer, 1050, 511.6) })
   run(
     g,
@@ -123,7 +123,7 @@ test('暗い坑道で走れば、巨人に見つかる', () => {
 
 test('追われている途中で保存しても、続きが変わらない', () => {
   const g = mine('mine-deep', 1040, 517)
-  const f = marz(g)!
+  const f = digger(g)!
   Object.assign(f, { x: 1050, y: 511.6, z: g.space.ground(f.layer, 1050, 511.6) })
   stone(g, 1042, 516)
   const flee = (t: number) => (heal(g), { mx: Math.floor(t / 20) % 2 ? 1 : -1, run: true })
@@ -158,10 +158,10 @@ test('三枚目の橋は、急いで渡ると落ち、しゃがんで渡れば�
 test('汲み上げ機を直すと水が引き、音が巨人を貯蔵庫へ呼ぶ', () => {
   const g = mine('mine-deep', 1037.4, 479.8)
   const l = g.state.hero.layer,
-    f = marz(g)!
+    f = digger(g)!
   carry(g, 'hammer', 'scrap*2', 'rope')
   expect(g.space.depth({ layer: l, x: 1050, y: 486, z: -17.3 })).toBeGreaterThan(1.5)
-  g.state.foes = g.state.foes.filter((o) => o.kind === 'blind')
+  g.state.foes = g.state.foes.filter((o) => o.kind === 'golm')
   use(g, 'deed', id(g, 'pump'))
   expect(g.space.depth({ layer: l, x: 1050, y: 486, z: -17.3 })).toBe(0)
   move(g, 'mine-deep', 1007, 487)
@@ -182,7 +182,7 @@ function drive(g: Game) {
 }
 test('歌で巨人を壁へ呼べば、倒さずに楔を打てる', () => {
   const g = mine('mine-deep', 1083, 514.6)
-  const f = marz(g)!
+  const f = digger(g)!
   use(g, 'deed', id(g, 'wall'))
   run(g, 2)
   expect(f.form['lull']).toBeGreaterThan(g.tick)
@@ -198,12 +198,12 @@ test('歌で巨人を壁へ呼べば、倒さずに楔を打てる', () => {
   // 打ち終えると、巨人は追うのをやめる。
   run(g, 30 * rate)
   expect(f.mind).toBe('idle')
-  expect(marz(reload(g))!.form['wrath']).toBeUndefined()
+  expect(digger(reload(g))!.form['wrath']).toBeUndefined()
 }, 60000)
 
 test('巨人を放っておくと、楔の音を聞いて瓦礫を崩しに来る', () => {
   const g = mine('mine-deep', 1067, 482.4)
-  const f = marz(g)!
+  const f = digger(g)!
   g.state.foes = g.state.foes.filter((o) => o.kind !== 'leech')
   let said = ''
   for (let i = 0; i < 3; i++) said += use(g, 'drive', id(g, 'stake')).said.join()
@@ -224,7 +224,7 @@ test('巨人を放っておくと、楔の音を聞いて瓦礫を崩しに来�
 
 test('下敷きの巨人は、楔を打ち終えるまで動けない', () => {
   const g = mine('mine-deep', 1067, 482.4)
-  const f = marz(g)!
+  const f = digger(g)!
   g.state.foes = g.state.foes.filter((o) => o.kind !== 'leech')
   pin(g, f, 46)
   drive(g)
@@ -235,7 +235,7 @@ test('下敷きの巨人は、楔を打ち終えるまで動けない', () => {
 test('巨人は傷が深くなると、岩を投げ、突進の間を詰める', () => {
   const [calmer, wilder] = [1, 0.45].map((share) => {
     const g = mine('mine-deep', 1064, 502)
-    const f = marz(g)!,
+    const f = digger(g)!,
       { hero } = g.state
     g.state.foes = [f]
     const from = { x: hero.x, y: hero.y }
@@ -291,7 +291,7 @@ test('巨人は傷が深くなると、岩を投げ、突進の間を詰める',
 
 test('打ち終えた後に殴れば、巨人はまた襲ってくる', () => {
   const g = mine('mine-deep', 1064, 502)
-  const f = marz(g)!
+  const f = digger(g)!
   g.set('stake/mine', 1)
   run(g, 10 * rate, () => (heal(g), {}))
   expect(f.mind).toBe('idle')
@@ -350,7 +350,7 @@ test('監督の机の鍵で火薬庫が開き、巻き上げ機を直すと昇�
 
 test('汲み上げ機の後、巨人は狭い坑道の途中で足踏みせずに、音のした所まで来る', () => {
   const g = mine('mine-deep', 1040, 478),
-    f = marz(g)!,
+    f = digger(g)!,
     { hero } = g.state
   g.set('minePump', 1)
   g.flood('mineSump', -18.2)

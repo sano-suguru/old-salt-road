@@ -63,6 +63,24 @@ export const creatures: Record<string, Creature> = {
       use('gore', 0.13, { rate: 1.9, length: 0.14 }),
     ],
   },
+  // 生きている人の声。うめきも喉鳴りも使わず、短い息と掛け声だけにする。
+  deserter: {
+    calm: [use('pant', 0.35, { rate: 0.72, length: 0.6, attack: 0.08 })],
+    fierce: [
+      use('bark', 0.55, { rate: 1.18, length: 0.32 }),
+      use('pant', 0.4, { at: 0.03, rate: 0.9 }),
+    ],
+    says: {
+      hurt: [
+        use('gasp', 0.85, { rate: 0.8, length: 0.4 }),
+        use('bark', 0.35, { rate: 1.3, length: 0.2 }),
+      ],
+      die: [
+        use('gasp', 0.7, { rate: 0.6, bend: 0.7 }),
+        use('pant', 0.4, { at: 0.35, rate: 0.55, bend: 0.6 }),
+      ],
+    },
+  },
   crawler: {
     calm: [
       use('wheeze', 0.62, { rate: 0.7, attack: 0.1 }),
@@ -448,33 +466,37 @@ export const creatures: Record<string, Creature> = {
     step: () => [use('fingers', 0.5)],
   },
   // ボス
-  bannerman: {
+  oswald: {
     calm: [
-      use('mutant', 0.6, { rate: 0.78, peak: helm }),
-      use('hide', 0.35, { at: 0.2, rate: 0.6 }),
+      use('wheeze', 0.55, { rate: 1.15 }),
+      use('bigCreak', 0.3, { at: 0.3, rate: 0.7, length: 1.2 }),
     ],
     fierce: [
-      use('roar', 0.75, { rate: 0.95, peak: helm }),
-      use('hornLow', 0.4, { at: 0.05, rate: 1.1, length: 1.6 }),
-      use('hide', 0.4, { rate: 0.7 }),
+      use('yell', 0.6, { rate: 0.72 }),
+      use('roar', 0.5, { at: 0.05, rate: 1.1 }),
+      use('bigCreak', 0.35, { at: 0.2, rate: 0.8 }),
     ],
     says: {
-      // 旗が一振りされ、遅れて大勢が息を吹き返す。
-      swing: [
-        use('hide', 0.95, { rate: 0.5 }),
-        use('hide', 0.6, { at: 0.35, rate: 0.6 }),
-        use('timber', 0.3, { rate: 1.2, length: 0.5 }),
+      creak: [use('bigCreak', 0.5, { rate: 0.75 }), use('leather', 0.3, { at: 0.3, rate: 0.6 })],
+      // 棒を押すたびに胴が一段ずつ回り、腱が張る。
+      winch: [0, 0.42, 0.84].flatMap((at) => [
+        use('bigCreak', 0.6, { at, rate: 0.8 + at * 0.2, length: 0.4 }),
+        use('bone', 0.4, { at: at + 0.3, rate: 0.6 }),
+      ]),
+      // 張った腱が鳴り、遅れて大勢が息を吹き返す。
+      tendon: [
+        use('bow', 0.8, { rate: 0.45 }),
+        use('leather', 0.5, { at: 0.05, rate: 0.5 }),
+        use('horde', 0.55, { at: 0.5, rate: 0.95 }),
       ],
-      call: [use('warhorn', 0.75, { rate: 0.94 }), use('horde', 0.5, { at: 0.9, rate: 0.95 })],
     },
     step: (g) => [
       ...vary(g, { rate: 0.7 }),
-      use('plate', 0.4, { rate: 0.75 }),
-      use('hide', 0.25, { at: 0.1, rate: 0.7 }),
+      use('bigCreak', 0.24, { at: 0.08, rate: 1, length: 0.4 }),
       use('timber', 0.2, { at: 0.2, rate: 1.2, length: 0.3 }),
     ],
   },
-  sunken: {
+  congregation: {
     calm: [
       use('voices', 2.2, { length: 3, attack: 0.5, rate: 0.95 }),
       use('horde', 0.5, { rate: 0.62, low: 620, attack: 0.3 }),
@@ -499,7 +521,7 @@ export const creatures: Record<string, Creature> = {
       use('churn', 0.5, { at: 0.15 }),
     ],
   },
-  blind: {
+  golm: {
     calm: [use('deep', 0.8, { rate: 0.95 }), use('heave', 0.4, { rate: 0.5, at: 0.4 })],
     fierce: [
       use('roar', 0.95, { rate: 0.52 }),
@@ -519,8 +541,8 @@ export const creatures: Record<string, Creature> = {
       use('chainDrag', 0.3, { at: 0.2, rate: 0.7, length: 0.8 }),
     ],
   },
-  belfry: {
-    calm: [use('groaning', 0.75, { rate: 0.85 }), use('sunkIron', 0.35, { at: 0.5, rate: 0.8 })],
+  knell: {
+    calm: [use('groaning', 0.75, { rate: 0.85 }), use('bone', 0.4, { at: 0.5, rate: 0.4 })],
     fierce: [
       use('bigCreak', 0.8, { rate: 0.6 }),
       use('toll', 0.65, { at: 0.1, rate: 0.62 }),
@@ -534,16 +556,38 @@ export const creatures: Record<string, Creature> = {
         use('wedge', 0.25, { rate: 1.6 }),
       ],
     },
-    // 踏み下ろす前に梁が鳴り、少し遅れて石畳が割れる。
+    // 踏み下ろす前に骨が鳴り、少し遅れて石畳が割れる。
     step: () => [
-      use('bigCreak', 0.45, { rate: 0.7, length: 0.9 }),
+      use('bone', 0.6, { rate: 0.35 }),
+      use('bigCreak', 0.3, { rate: 0.7, length: 0.9 }),
       use('collapse', 0.75, { at: 0.42, rate: 0.62, low: 1400, length: 1.8 }),
       use('earth', 0.8, { at: 0.42, length: 1.6 }),
       use('rock', 0.8, { at: 0.44, rate: 0.62 }),
       use('toll', 0.16, { at: 0.55, rate: 0.5, low: 900 }),
     ],
   },
-  mimic: {
+  pilgrim: {
+    calm: [use('wheeze', 0.8, { rate: 0.42, length: 2.6, attack: 0.4 }), use('windOpen', 0.3)],
+    fierce: [use('bigCreak', 0.7, { rate: 0.55 }), use('wheeze', 0.6, { at: 0.2, rate: 0.4 })],
+    says: {
+      bell: [
+        use('handbell', 0.35, { rate: 2.1 }),
+        use('handbell', 0.26, { rate: 2.62, at: 0.17 }),
+        use('handbell', 0.3, { rate: 1.86, at: 0.46 }),
+        use('handbell', 0.16, { rate: 2.9, at: 0.61 }),
+      ],
+      hush: [use('gasp', 0.8, { rate: 0.4, length: 1.1 })],
+      creak: [use('drag', 0.7, { rate: 0.5 }), use('bigCreak', 0.5, { at: 0.2, rate: 0.9 })],
+      heave: [use('bigCreak', 0.8, { rate: 0.62 }), use('bone', 0.5, { at: 0.3, rate: 0.4 })],
+    },
+    // 屋根では、体の重さに遅れて瓦と梁が割れる。
+    step: (g) => [
+      ...vary(g, { rate: 0.55, gain: 1.1 }),
+      use('bone', 0.45, { rate: 0.4 }),
+      use('earth', 0.8, { at: 0.05, rate: 0.7, length: 1.4 }),
+    ],
+  },
+  caller: {
     calm: [
       use('whisper', 0.6, { back: true, rate: 0.95 }),
       use('whisper', 0.45, { at: 0.3, rate: 0.8 }),
@@ -595,42 +639,45 @@ export const creatures: Record<string, Creature> = {
     },
     step: () => [use('grind', 0.6, { rate: 0.7 }), use('leather', 0.4, { rate: 0.5 })],
   },
-  blackKnight: {
-    // ゆっくりした息が兜で響く。ほかの敵より間が長い。
+  wolfram: {
+    // 貫かれた肺で息をする。ほかの敵より間が長く、終わりに血が泡立つ。
     calm: [
-      use('heave', 0.85, { rate: 0.62, peak: [620, 10], low: 2600 }),
-      use('mail', 0.12, { at: 0.6, rate: 0.7 }),
+      use('heave', 0.85, { rate: 0.6, peak: [620, 10], low: 2600 }),
+      use('gurgle', 0.3, { at: 0.55, rate: 0.7, low: 1400 }),
     ],
     fierce: [
-      use('purr', 0.7, { rate: 0.66, peak: [620, 8] }),
-      use('mutant', 0.6, { rate: 0.66, peak: [620, 8] }),
-      use('grate', 0.4, { at: 0.15, rate: 0.6 }),
+      use('purr', 0.7, { rate: 0.62, peak: [620, 8] }),
+      use('mutant', 0.6, { rate: 0.62, peak: [620, 8] }),
+      use('gurgle', 0.35, { at: 0.2, rate: 0.8 }),
     ],
     says: {
-      unsheathe: [
-        use('grate', 0.6, { rate: 0.55 }),
-        use('screech', 0.45, { rate: 0.7, at: 0.1 }),
-        use('wedgeHigh', 0.3, { at: 0.5, rate: 1.5 }),
+      // 石や土を削る鉄。軋みは毎回同じ高さにしない。
+      drag: [
+        use('grate', 0.42, { rate: 0.5, length: 0.9, attack: 0.08 }),
+        use('grind', 0.5, { rate: 0.55, length: 0.9, attack: 0.05 }),
+        use('chainDrag', 0.2, { at: 0.1, rate: 0.6, length: 0.7 }),
       ],
+      swing: [use('grate', 0.4, { rate: 0.7, length: 0.35 }), use('heave', 0.8, { rate: 0.6 })],
       hurt: [
-        use('plate', 0.9, { rate: 0.7 }),
+        use('plate', 0.9, { rate: 0.6 }),
         use('heave', 0.4, { rate: 0.8, peak: [620, 8], length: 0.5 }),
       ],
       die: [
-        use('plate', 0.8, { rate: 0.6 }),
-        use('bodyfall', 0.7, { at: 0.35, rate: 0.7 }),
-        use('heave', 0.7, { at: 0.6, rate: 0.45, peak: [620, 9] }),
-        use('boil', 0.5, { at: 0.9 }),
+        use('plate', 0.8, { rate: 0.5 }),
+        use('bodyfall', 0.8, { at: 0.35, rate: 0.6 }),
+        use('wedgeHigh', 0.5, { at: 0.7, rate: 0.7 }),
+        use('heave', 0.7, { at: 0.9, rate: 0.45, peak: [620, 9] }),
+        use('boil', 0.5, { at: 1.2 }),
       ],
     },
     step: (g) => [
-      ...vary(g, { rate: 0.68, gain: 1.1 }),
-      use('plate', 0.5, { rate: 0.62, at: 0.01 }),
-      use('collar', 0.3, { at: 0.1, rate: 0.7 }),
-      use('bodyDeep', 0.35),
+      ...vary(g, { rate: 0.6, gain: 1.15 }),
+      use('plate', 0.45, { rate: 0.55, at: 0.01 }),
+      use('bodyDeep', 0.5),
+      use('drag', 0.35, { at: 0.2, rate: 0.7, length: 0.6 }),
     ],
   },
-  warden: {
+  sexton: {
     // 神の声の写し。大勢の喉が一つの低い母音を歌う。
     calm: [
       use('choirLow', 0.75, { rate: 0.95 }),

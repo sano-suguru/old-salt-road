@@ -32,10 +32,10 @@ describe('画面の言葉', () => {
     expect(hits(/神の(体|指|手|頭|胸|腹|目|肺|髪|心臓)|大地(が|は)(神|体)/)).toEqual([])
   })
   it('心臓の話は、4本目の楔の後に行ける所か、その条件のある会話だけに出る', () => {
-    const late = /^(world\/regions\/heart|sim\/scenes\/heart|sim\/bosses\/warden|app\/app)/
+    const late = /^(world\/regions\/heart|sim\/scenes\/heart|sim\/bosses\/sexton|app\/app)/
     const rest = hits(/心臓/, (f) => late.test(f.replaceAll('\\', '/')))
     expect(new Set(rest.map((l) => l.split(': ')[1]))).toEqual(
-      new Set(['あとは心臓だけだ', '心臓に手を伸ばす', '心臓を守るもの']),
+      new Set(['あとは心臓だけだ', '心臓に手を伸ばす']),
     )
     const after = topics.filter((t) => [t.ask, ...t.lines].some((l) => l.includes('心臓')))
     for (const t of after) expect(t.if, t.id).toContain('heartOpen')

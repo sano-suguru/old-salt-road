@@ -1,8 +1,10 @@
+import { crest } from '../crest.ts'
 import { cloud } from '../grain.ts'
 import type { Part } from '../part.ts'
 import { put, stuff } from '../shapes.ts'
+import { dipped } from './cloth.ts'
 import { Mason } from './fortress-kit.ts'
-import { lay, type P } from './fortress-skin.ts'
+import { type P } from './fortress-skin.ts'
 import { links } from './relics.ts'
 import { type Stone, stones } from './rocks.ts'
 
@@ -233,8 +235,7 @@ export const mast = (m: Mason, x: number, y: number, z: number, tall: number, se
       -h - u * 0.12,
       h - low - u * 0.12,
     )
-    const ring = Math.hypot(u - 0.62, h - 0.62)
-    lay(d * 0.8, ring < 0.3 && ring > 0.17 ? stuff.linen : stuff.cloth, u, h, 0.5)
+    dipped(d * 0.8, u, h / 1.5, seed + 3, crest(u - 0.6, 0.52 - h, 0.2), 0.8 * sag)
   })
 }
 

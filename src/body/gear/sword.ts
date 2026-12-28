@@ -1,3 +1,4 @@
+import { crest } from '../../art/crest.ts'
 import { once } from '../core/carvings.ts'
 import { grain, tint } from '../core/ink.ts'
 import type { Vec } from '../core/rig.ts'
@@ -46,7 +47,7 @@ const dome: Field = (x, y, z) => {
   const q = oval(y, z)
   return Math.max((q - 1) * 0.235, Math.abs(x - 0.075 + q * q * 0.075) - 0.024) * 0.9
 }
-// 縦に長い楕円の盾。白地に赤い十字、鋼の縁と中央の鋲。
+// 縦に長い楕円の盾。白地に赤い国の印、鋼の縁と中央の鋲。
 export const shield = (broken = false) =>
   once('shield' + broken, () => {
     return sculpt(
@@ -59,7 +60,7 @@ export const shield = (broken = false) =>
           ink: (x, y, z) => {
             if (x < 0.055 - oval(y, z) ** 2 * 0.075) return tint(0x3a281c, 0.9)
             if (oval(y, z) > 0.86) return tint(0x5a5f68, 1.05, 3)
-            if (Math.abs(y) < 0.036 || Math.abs(z - 0.05) < 0.036) return red(1.35)
+            if (crest(y, z - 0.07, 0.115, 0.2) < 0) return red(1.35)
             return tint(0x85878a, 0.9 + mottle(x, y, z, 11, 3) * 0.22)
           },
         },

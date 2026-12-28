@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { dist } from '../src/core/math.ts'
-import { furl } from '../src/sim/bosses/bannerman.ts'
+import { unwind } from '../src/sim/bosses/oswald.ts'
+import { sever } from '../src/sim/tendon.ts'
 import { isItem } from '../src/sim/data/items.ts'
 import { foeOf } from '../src/sim/data/foes.ts'
 import type { Game } from '../src/sim/game.ts'
@@ -9,10 +10,10 @@ import type { Foe } from '../src/sim/state.ts'
 import { ignite } from '../src/sim/strike.ts'
 import { hushed } from '../src/world/regions/flower/land.ts'
 import { mast, stake, trenches } from '../src/world/regions/field/land.ts'
-import { arena, carry, hunting, order, put, reload, run, use, village } from './sim-arena.ts'
+import { arena, carry, hunting, order, put, reload, run, use, village, dummy } from './sim-arena.ts'
 import { unreached } from './world-walk.ts'
 
-// 赤旗の古戦場と花の丘。旗持ちの対処法、倒さずに楔を打つ道、静かな場所の約束を確かめる。
+// 赤旗の古戦場と花の丘。徴兵官オズヴァルトの対処法、倒さずに楔を打つ道、静かな場所の約束を確かめる。
 const alive = (f: Foe) => f.dead === undefined
 const led = (g: Game) => g.state.foes.filter((f) => f.form['led'] && alive(f))
 const body = (g: Game, x: number, y: number, o: Partial<Foe> = {}) =>
@@ -31,7 +32,7 @@ function field(x: number, y: number, o: { seats?: boolean; time?: number } = {})
   return g
 }
 const boss = (g: Game, x: number, y: number, o: Partial<Foe> = {}) =>
-  put(g, 'bannerman', x - g.state.hero.x, y - g.state.hero.y, o)
+  put(g, 'oswald', x - g.state.hero.x, y - g.state.hero.y, o)
 const layerOf = (g: Game, id: string) => g.site.survey.caves.findIndex((c) => c.plan.id === id) + 1
 
 // 納骨所の中から始める。
@@ -44,20 +45,20 @@ const inside = (x: number, y: number) => {
 }
 const file = (g: Game) => g.state.foes.filter((f) => /\/(file|rear)\d/.test(f.seat ?? ''))
 
-describe('旗持ち', () => {
-  it('旗を振ると倒れた兵が起きる。釘を打たれた者と焼かれた者は起きない', () => {
+describe('徴兵官オズヴァルト', () => {
+  it('腱を巻き上げると倒れた兵が起きる。釘を打たれた者と焼かれた者は起きない', () => {
     const g = arena()
     const free = [body(g, 5, 4), body(g, 6, -4)],
       held = [body(g, 7, 3, { still: 'nailed' }), body(g, 7, -3, { still: 'burnt' })]
-    put(g, 'bannerman', 9, 0, hunting(g))
+    put(g, 'oswald', 9, 0, hunting(g))
     run(g, 200, {}, () => free.every(alive))
     expect(free.every(alive)).toBe(true)
     expect(held.some(alive)).toBe(false)
   })
-  it('率いる数には上限があり、旗を振り続けても増え続けない', () => {
+  it('率いる数には上限があり、巻き続けても増え続けない', () => {
     const g = arena()
     for (let i = 0; i < 16; i++) body(g, 6 + (i % 4), i - 8)
-    put(g, 'bannerman', 14, 0, hunting(g))
+    put(g, 'oswald', 14, 0, hunting(g))
     let most = 0
     run(g, 1500, {}, () => {
       g.state.hero.hp = 100
@@ -68,22 +69,42 @@ describe('旗持ち', () => {
     expect(most).toBeGreaterThan(2)
     expect(most).toBeLessThanOrEqual(5)
   })
-  it('旗が燃え尽きると、起きた兵がまとめて倒れ、二度と起こせない', () => {
+  it('たるんだ腱を刃で切ると、その兵だけが倒れ、また腱を通されるまで起きない', () => {
+    const g = field(541, 660)
+    const near = body(g, 6, 3),
+      far = body(g, 2, 9)
+    const f = boss(g, 553, 660, hunting(g))
+    run(g, 240, {}, () => [near, far].every((m) => alive(m) && m.rise === undefined))
+    // 兵を、巻き上げ機と主人公の間に立たせたまま、腱の低い所へ回り込む。
+    Object.assign(f, { x: 553, y: 660, facing: Math.PI, act: undefined })
+    Object.assign(near, { x: 543, y: 660, facing: Math.PI, act: undefined })
+    Object.assign(far, { x: 541, y: 672, facing: Math.PI, act: undefined })
+    Object.assign(g.state.hero, { x: 546, y: 658.8, z: g.space.ground(0, 546, 658.8) })
+    const reach = 1.7
+    sever(g, g.state.hero, reach, -Math.PI / 2, -0.6, 0.6)
+    expect(alive(near)).toBe(true)
+    sever(g, g.state.hero, reach, Math.PI / 2, -0.6, 0.6)
+    expect(alive(near)).toBe(false)
+    expect(near.risen).toBeLessThan(3)
+    expect(alive(far)).toBe(true)
+    expect(f.form['reel']).toBe(1)
+  })
+  it('巻いた腱が焼け切れると、つながった兵がまとめて倒れ、二度と起こせない', () => {
     const g = field(541, 660)
     const men = [body(g, 6, 3), body(g, 6, -3)]
     const f = boss(g, 551, 660, hunting(g))
     run(g, 240, {}, () => men.every((m) => alive(m) && m.rise === undefined))
     expect(led(g)).toHaveLength(2)
-    // 一度の火では、旗を振って消される。
+    // 一度の火では、胴を回して消される。
     ignite(g, f, 900)
     run(g, 160, {}, () => !f.burning)
-    expect(f.form['flag']).toBe(1)
+    expect(f.form['reel']).toBe(1)
     expect(f.form['burn']).toBeGreaterThan(0.3)
-    for (let i = 0; i < 4 && f.form['flag']; i++) {
+    for (let i = 0; i < 4 && f.form['reel']; i++) {
       ignite(g, f, 900)
-      run(g, 200, {}, () => !f.burning || !f.form['flag'])
+      run(g, 200, {}, () => !f.burning || !f.form['reel'])
     }
-    expect(f.form['flag']).toBe(0)
+    expect(f.form['reel']).toBe(0)
     expect(f.form['phase']).toBe(2)
     expect(alive(f)).toBe(true)
     expect(led(g)).toEqual([])
@@ -93,18 +114,18 @@ describe('旗持ち', () => {
     })
     expect(men.some(alive)).toBe(false)
   })
-  it('誰にも気づいていない間は、杭まで歩いて旗を立て、しばらく休む', () => {
+  it('誰にも気づいていない間は、杭まで歩いて巻き上げ機を掛け、しばらく休む', () => {
     const g = field(537, 766)
     const f = boss(g, 549, 738)
     f.form['round'] = 5
-    run(g, 1500, { crouch: true }, () => f.act?.name === 'plant')
-    expect(f.act?.name).toBe('plant')
+    run(g, 1500, { crouch: true }, () => f.act?.name === 'anchor')
+    expect(f.act?.name).toBe('anchor')
     expect(dist(f, mast)).toBeLessThan(3.5)
     run(g, 1400, { crouch: true }, () => !f.act)
     expect(f.act).toBeUndefined()
-    expect(f.form['flag']).toBe(1)
+    expect(f.form['reel']).toBe(1)
   })
-  it('杭に切り込みを入れておくと、旗を立てた時に折れて旗を失う', () => {
+  it('杭に切り込みを入れておくと、巻き上げ機を掛けた時に折れて一緒に壊れる', () => {
     const g = field(mast.x - 0.6, mast.y + 1.4)
     carry(g, 'hatchet')
     use(g, 'deed', 'act/field/mast')
@@ -112,16 +133,16 @@ describe('旗持ち', () => {
     expect(g.flag('mastDown')).toBe(0)
     Object.assign(g.state.hero, { x: 549, y: 762, z: g.space.ground(0, 549, 762) })
     const f = boss(g, 545, 748, hunting(g))
-    f.hp = foeOf('bannerman').hp * 0.5
+    f.hp = foeOf('oswald').hp * 0.5
     const log = run(g, 1500, {}, () => {
       g.state.hero.hp = 100
       g.state.hero.wounds = []
       return g.flag('mastDown') > 0
     })
     expect(g.flag('mastDown')).toBe(1)
-    expect(f.form['flag']).toBe(0)
+    expect(f.form['reel']).toBe(0)
     expect(f.stagger).toBeGreaterThan(60)
-    expect(log.said.join()).toContain('旗')
+    expect(log.said.join()).toContain('巻き上げ機')
   })
   it('倒すと、起きていた兵も倒れる', () => {
     const g = field(541, 660)
@@ -134,7 +155,7 @@ describe('旗持ち', () => {
     expect(led(g)).toEqual([])
     expect(alive(m)).toBe(false)
   })
-  it('戦いの途中で保存しても、旗と杭と率いる兵がそのまま戻る', () => {
+  it('戦いの途中で保存しても、巻き上げ機と杭とつながった兵がそのまま戻る', () => {
     const g = field(541, 660)
     body(g, 6, 3)
     const f = boss(g, 551, 660, hunting(g))
@@ -146,13 +167,13 @@ describe('旗持ち', () => {
     expect(old.form).toEqual(f.form)
     expect(led(next)).toHaveLength(1)
     expect(next.flag('mastNotch')).toBe(1)
-    furl(next, old, '')
+    unwind(next, old, '')
     expect(led(next)).toEqual([])
   })
 })
 
-describe('旗持ちを倒さずに楔を打つ', () => {
-  it('溝に伏せていれば、巡回する旗持ちからほとんど見えない', () => {
+describe('徴兵官オズヴァルトを倒さずに楔を打つ', () => {
+  it('溝に伏せていれば、巡回する徴兵官オズヴァルトからほとんど見えない', () => {
     const g = village()
     const eyes = [
       [541, 744],
@@ -181,12 +202,12 @@ describe('旗持ちを倒さずに楔を打つ', () => {
         }
     expect(seen / all).toBeLessThan(0.25)
   })
-  it('納骨所を抜けると、丘の裏へ出て楔に届く。旗持ちが生きていても打ち込める', () => {
+  it('納骨所を抜けると、丘の裏へ出て楔に届く。徴兵官オズヴァルトが生きていても打ち込める', () => {
     const g = field(537, 766)
     const f = boss(g, 549, 740)
     f.form['round'] = 5
-    run(g, 1200, { crouch: true }, () => f.act?.name === 'plant')
-    expect(f.act?.name).toBe('plant')
+    run(g, 1200, { crouch: true }, () => f.act?.name === 'anchor')
+    expect(f.act?.name).toBe('anchor')
     const h = g.state.hero
     Object.assign(h, { x: 535.6, y: 771, z: g.space.stand(0, 535.6, 771, 9) })
     use(g, 'pass', 'pass/field/crypt', 'a')
@@ -241,8 +262,8 @@ describe('旗持ちを倒さずに楔を打つ', () => {
   })
   it('一打ごとの衝撃で、足元の死者がよろめく', () => {
     const g = field(583, 802.6),
-      near = put(g, 'walker', 2, 0),
-      far = put(g, 'walker', 12, 0)
+      near = put(g, 'walker', 2, 0, dummy()),
+      far = put(g, 'walker', 12, 0, dummy())
     use(g, 'drive', 'stake/field/hill')
     expect(near.stagger).toBeGreaterThan(30)
     expect(far.stagger).toBe(0)

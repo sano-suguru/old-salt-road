@@ -173,7 +173,7 @@ function tents(s: Site) {
     '軍議の卓の地図',
     { layer: 0, x: plan.cx, y: plan.cy, z: plan.z },
     {
-      text: '塹壕の図に、赤い線が一本引いてある。詰所の戸口から、塹壕を伝って、納骨所まで。横に「旗に見られずに通れるのは、ここだけ」とある。',
+      text: '塹壕の図に、赤い線が一本引いてある。詰所の戸口から、塹壕を伝って、納骨所まで。横に「徴兵官に見られずに通れるのは、ここだけ」とある。',
       reach: 2,
     },
   )
@@ -197,7 +197,7 @@ function tents(s: Site) {
       ['stool', {}],
     ],
   })
-  const last = s.house('tentA', '兵の天幕', 464.4, 643.4, { turn: -quarter + 0.2, look: 'marsh' })
+  const last = s.house('tentC', '兵の天幕', 464.4, 643.4, { turn: -quarter + 0.2, look: 'marsh' })
   furnish(s, 'last', last, {
     兵の天幕: [
       ['cot', {}],
@@ -252,11 +252,11 @@ function yard(s: Site) {
     ['cartOverturned', 496, 640.6, 0.8],
     ['oakDead', 456.6, 633.6, 0.7],
     // 兵の墓地。土が足りなくなって、途中で終わっている。
-    ['graveCross', 451.6, 652.4, 0.1],
+    ['graveMark', 451.6, 652.4, 0.1],
     ['graveMound', 451.6, 653.8, 0.1],
-    ['graveCross', 454.6, 652, -0.05],
+    ['graveMark', 454.6, 652, -0.05],
     ['graveMound', 454.6, 653.5, 0],
-    ['graveCross', 457.6, 652.6, 0.12],
+    ['graveMark', 457.6, 652.6, 0.12],
     ['graveMound', 457.6, 654.1, 0.1],
     ['graveOpen', 461, 653.6, 0.05],
     ['corpseHeap', 465.4, 655.4, 0.6],

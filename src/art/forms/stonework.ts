@@ -29,6 +29,8 @@ export type Wall = {
   holes?: readonly Hole[]
   // 上端の崩れ。u ごとに z1 から下げる長さを返す。
   drop?: (u: number) => number
+  // 破れた所の縁までの距離。開口の周りを、不揃いに崩す。
+  tear?: (u: number, z: number) => number
   // 石の高さと幅。
   tall?: number
   wide?: number
@@ -122,6 +124,7 @@ export function wall(o: Wall): Bit {
           0.4,
         )
     }
+    if (o.tear) hole = Math.min(hole, o.tear(u, z))
     const end = Math.min(u, l - u) < 0.02
     const bump = masonry(end ? v + 40 : u, z, tall, wide, o.seed)
     let kind: number = stuff.stone,

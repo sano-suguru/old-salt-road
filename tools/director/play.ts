@@ -1,6 +1,8 @@
+import { travellers } from '../../src/sim/data/people.ts'
 import { spawn } from '../../src/sim/foes/spawn.ts'
 import { Game } from '../../src/sim/game.ts'
 import { still } from '../../src/sim/input.ts'
+import { settle } from '../../src/sim/journey.ts'
 import { isNight, newState, nightOf } from '../../src/sim/state.ts'
 import { begin, step } from '../../src/sim/step.ts'
 import type { Site } from '../../src/world/site.ts'
@@ -21,6 +23,7 @@ export function start(o: Location, site?: Site) {
     state.beat.next = o.hour + 0.4
     state.flags['beatNight'] = nightOf(state) + 1
   }
+  for (const f of o.flags ?? []) state.flags[f] = 1
   const game = new Game(state, site),
     h = state.hero
   if (layer && !game.site.cave(layer)) throw Error(`地下の階がありません: ${layer}`)
@@ -28,6 +31,17 @@ export function start(o: Location, site?: Site) {
     game.space.stand(layer, x, y, game.space.ground(layer, x, y))
   h.z = floor(o.x, o.y)
   begin(game, true)
+  // 近くの野営地には、旅の人を来させておく。
+  for (const id of travellers) {
+    const camp = game.site.posts.find(
+      (p) =>
+        p.use === 'camp' &&
+        p.data?.['who'] === id &&
+        p.layer === layer &&
+        Math.hypot(p.x - h.x, p.y - h.y) < 16,
+    )
+    if (camp) settle(game, id, camp)
+  }
   const targets = (o.foes ?? []).map(([kind, x, y]) => {
     const goal = { layer, x: h.x, y: h.y, z: h.z }
     return spawn(

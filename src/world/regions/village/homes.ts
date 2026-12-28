@@ -1,5 +1,6 @@
 import { furnish } from '../../lay/inside.ts'
 import type { Site } from '../../site.ts'
+import { dry, runs, tower } from './tower.ts'
 
 const quarter = Math.PI / 2
 // 村の家。どの家にも、住んでいた人と、いなくなった理由の跡を残す。
@@ -76,7 +77,7 @@ export function homes(s: Site) {
   // 向かいの二階家。主人公が最初の夜を越す家で、必要な物が鍵なしで揃う。
   const inn = s.house('houseB', '向かいの二階家', 449, 245.6, { turn: Math.PI })
   // 暗い広場からも戸口が分かるように、灯りを提げておく。
-  s.put('lamppost', 452.6, 241.2, { turn: 0.2, lit: true })
+  s.put('lampBlood', 452.6, 241.2, { turn: 0.2 })
   furnish(s, 'inn', inn, {
     // 台所は階段の口まで狭く、通り道を塞ぐ物は土間に置く。
     台所: ['hearth', 'lanternHook'],
@@ -227,23 +228,42 @@ export function homes(s: Site) {
     { ...seat(chapel.rooms[0]!, 0.2, 0.3), turn: 0 },
     { routine: 'pray' },
   )
-  // 招いた住民の寝床と持ち場。
-  const yard = (x: number, y: number) => ({ cx: x, cy: y, z: s.ground(x, y) })
-  folk('forge', 'berta', smithy.rooms[0]!, 0.7, 1, -quarter, { routine: 'tend' })
-  folk('yard', 'berta', yard(436.8, 232.2), 0, 0, quarter)
-  folk('night', 'berta', smithy.rooms[1]!, 0, 0.2, Math.PI, { night: true })
-  folk('gate', 'jost', yard(472.4, 236.6), 0, 0, 0)
-  folk('barn', 'jost', barn.rooms[0]!, -1.6, 0.4, Math.PI, { routine: 'hoe' })
-  folk('night', 'jost', barn.rooms[1]!, 0.4, -1.2, -quarter, { night: true })
-  folk('bank', 'mathis', yard(405.2, 299), 0, 0, quarter)
-  folk('door', 'mathis', yard(402.2, 217.4), 0, 0, 0.6)
-  folk('night', 'mathis', old.rooms[1]!, 0.4, 0, 0.6, { night: true })
-  // 見張り台の上。暮らす人が増えると、交代で夜の番に立つ。
-  const top = s.ground(437, 204.5) + 5.55
-  for (const who of ['jost', 'berta', 'mathis'])
-    folk('watch', who, { cx: 437, cy: 204.5, z: top }, 0.84, 1.08, quarter, { watch: true })
-  s.during('watchLit', () => {
-    s.put('candelabra', 436.2, 203.9, { z: top, lit: true })
+  s.put('lampNiche', 453.95, 227.9)
+  s.put('lampOld', 449.9, 221.6, { turn: 0.4, lit: true })
+  s.put('lampOld', 449.5, 226.4, { turn: 2.2 })
+  // 血を汲む塔は、内陣の真上に立つ。
+  s.put('bloodTower', tower.x, tower.y)
+  for (const [n, run] of runs.entries())
+    run.forEach(([x, y], i) => {
+      const next = run[i + 1],
+        z = s.ground(tower.x, tower.y)
+      if (i) s.put(next ? 'pipePost' : 'pipeEnd', x, y, { turn: n + i * 1.7 })
+      if (next)
+        s.put((n + i) % 2 ? 'pipeSpanB' : 'pipeSpanA', x, y, {
+          z,
+          turn: Math.atan2(next[1] - y, next[0] - x),
+        })
+    })
+  dry.forEach(([x, y], i) => {
+    s.put('pipePost', x, y, { turn: 3 + i * 1.7 })
+    const next = dry[i + 1]
+    if (next)
+      s.put('pipeSpanDry', x, y, {
+        z: (s.ground(x, y) + s.ground(next[0], next[1])) / 2,
+        turn: Math.atan2(next[1] - y, next[0] - x),
+      })
+  })
+  s.post('dryPipe', 'sign', '乾いた管', s.at(404.4, 237.1), {
+    text: '管の口の下に、椀が三つ伏せてある。どれも内側まで乾いている。',
+    reach: 1.8,
+  })
+  s.post('towerNames', 'sign', '白い石の柱', s.at(456.6, 229.4), {
+    text: '根元に、汲み手の名が並んで彫ってある。いちばん下の名は、彫りかけで終わっている。',
+    reach: 1.8,
+  })
+  s.post('towerCloth', 'sign', '綱に結んだ布', s.at(461.6, 228.2), {
+    text: 'どの布にも、同じ字で「今日の分をいただきました」とある。日付の新しい物ほど、字が乱れている。',
+    reach: 1.8,
   })
   // 焼けた家と崩れた家。
   const burnt = s.house('houseBurnt', '焼けた家', 462, 254, { turn: 2.9 })

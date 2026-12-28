@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { skyOf } from '../src/render/sky.ts'
 import { dusk } from '../src/sim/omen.ts'
-import { folkIds, type NightKind } from '../src/sim/state.ts'
+import { residents } from '../src/sim/data/people.ts'
+import { type NightKind } from '../src/sim/state.ts'
 import { greeting } from '../src/sim/story.ts'
 import { evening } from '../src/view/airs.ts'
 import { arena, calm, dummy, put, reload, run } from './sim-arena.ts'
@@ -89,7 +90,7 @@ describe('夜の予兆', () => {
     expect(Math.cos(horde!.turn - from)).toBeLessThan(-0.9)
   })
   it('住民は日暮れ前に一度だけ、種類ごとに違う事を話し、答えは言わない', () => {
-    for (const id of folkIds) {
+    for (const id of residents) {
       const lines = kinds.map((kind) => {
         const g = before(kind, 17.5)
         g.state.folk[id].met = true

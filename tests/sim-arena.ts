@@ -110,7 +110,15 @@ export function put(g: Game, kind: string, x: number, y = 0, o: Partial<Foe> = {
   const { hero } = g.state
   const p = { x: hero.x + x, y: hero.y + y }
   const z = g.space.stand(hero.layer, p.x, p.y, o.z ?? hero.z)
-  const f = spawn(g, kind, { layer: hero.layer, ...p, z, turn: Math.atan2(-y, -x) }, o)
+  // 脱走兵は組の一人で、話が決裂した後だけ襲う。
+  const band = kind === 'deserter'
+  if (band && o.target === 'hero') g.set('bandFoe', 1)
+  const f = spawn(
+    g,
+    kind,
+    { layer: hero.layer, ...p, z, turn: Math.atan2(-y, -x) },
+    { ...(band && { who: 'axeman' }), ...o },
+  )
   Object.assign(f.home, { x: f.x, y: f.y, z: f.z })
   g.active.push(f)
   return f

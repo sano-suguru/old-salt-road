@@ -1,10 +1,11 @@
 import { chase, clamp, toward, wrap, type Spot } from '../core/math.ts'
+import { cosB, sinB } from '../render/screen.ts'
 import type { Sight } from '../render/sight.ts'
 import { foeOf } from '../sim/data/foes.ts'
 import type { Game } from '../sim/game.ts'
 import { rate, type Foe } from '../sim/state.ts'
 import { partOf, type Item, type Site } from '../world/site.ts'
-import { dir8, steps } from './camera.ts'
+import { dir8, ladder, steps } from './camera.ts'
 
 // 画面の引きと寄せ、遠くの大きな物へのずらし。何が見えているかだけで決め、遊びの側へは戻さない。
 export type Around = {
@@ -15,6 +16,10 @@ export type Around = {
   vast: boolean
   // 巨大な敵か、大きな建物の前。
   grand: boolean
+  // 見上げるほど高い塔の近く。
+  tall: boolean
+  // 家より高い敵のそば。戦いの間も、頭が画面に入るまで引く。
+  loom: number
   narrow: boolean
 }
 // 部屋の出入りと追跡はすぐに、眺めの良し悪しは続いた時だけ切り替える。
@@ -24,7 +29,17 @@ export class Framing {
   private held = 0
   step(a: Around, dt: number) {
     const base = a.indoors || (a.under && !a.fight && !a.vast) ? steps.indoors : steps.open
-    const want = a.fight ? 0 : a.grand || (a.vast && !a.indoors) ? -1 : a.narrow ? 1 : 0
+    const want = a.fight
+      ? a.loom
+        ? -a.loom
+        : 0
+      : a.tall && !a.indoors
+        ? -2
+        : a.grand || (a.vast && !a.indoors)
+          ? -1
+          : a.narrow
+            ? 1
+            : 0
     if (want === this.mood) this.held = 0
     else {
       this.held += dt
@@ -58,23 +73,35 @@ const sights: Readonly<Record<string, number>> = {
   gatehouse: 30,
   keepA: 24,
   keepC: 24,
+  siegeStand: 18,
+  headframe: 16,
   stakeLoose: 0,
   stakeDriven: 0,
   greatTrunk: 0,
   chapelSunken: 0,
-  headframe: 0,
   watchtower: 0,
 }
+// 見上げるほど高い塔と、頂の高さ。近づくと大きく引き、頂が画面に入るまで中心を上げる。
+const towers: Readonly<Record<string, number>> = { bloodTower: 19, eyeTower: 17.5 }
+const under = { near: 27, k: ladder[steps.open - 2]!, half: 164, most: 80 } as const
+const looming = { tall: 6, near: 20, k: ladder[steps.open - 1]!, most: 70 } as const
+// 高さ top の頂が画面の上の端に届くまで、中心を上げる長さ（画素）。
+const lift = (k: number, back: number, top: number, most: number) =>
+  clamp(k * (back * sinB + top * cosB) - under.half, 0, most) / sinB
 const lists = new WeakMap<Site, readonly Item[]>()
 const landmarks = (site: Site) => {
   let list = lists.get(site)
-  if (!list) lists.set(site, (list = site.items.filter((it) => it.part in sights && !it.layer)))
+  if (!list)
+    lists.set(
+      site,
+      (list = site.items.filter((it) => !it.layer && (it.part in sights || it.part in towers))),
+    )
   return list
 }
 // 画面からはみ出すほど大きい敵か。
 export const giant = (kind: string) => {
   const d = foeOf(kind)
-  return kind === 'wyvern' || ((d.size === 'large' || d.size === 'boss') && d.tall > 2.5)
+  return kind === 'wyvern' || ((d.size === 'large' || d.size === 'boss') && d.tall > 3.2)
 }
 type Eyes = { layer: number; x: number; y: number; z: number }
 // 建物の手前まで、目を遮る物がないか。
@@ -104,15 +131,19 @@ export class Watch {
   private next = 0
   private seen = -9
   private grand = false
+  private tall = false
+  private loom = 0
   private tight = false
   private pull: Spot = { x: 0, y: 0 }
+  private raise: Spot = { x: 0, y: 0 }
   private lean: Spot = { x: 0, y: 0 }
   reset() {
     this.framing.reset()
     this.next = 0
     this.seen = -9
-    this.grand = this.tight = false
-    this.pull = this.lean = { x: 0, y: 0 }
+    this.grand = this.tall = this.tight = false
+    this.loom = 0
+    this.pull = this.raise = this.lean = { x: 0, y: 0 }
   }
   // 大きさの段と、画面の画素で測ったずれを返す。
   look(
@@ -120,7 +151,7 @@ export class Watch {
     eye: Eyes,
     sight: Sight,
     shown: (f: Foe) => boolean,
-    where: { indoors: boolean; under: boolean },
+    where: { indoors: boolean; under: boolean; angle: number },
     seconds: number,
     dt: number,
   ) {
@@ -130,7 +161,7 @@ export class Watch {
         g.tick - hero.hurt < 3 * rate
     if (seconds >= this.next || seconds < this.next - 1) {
       this.next = seconds + slowly
-      this.survey(g, eye, sight, shown, where.indoors, seconds)
+      this.survey(g, eye, sight, shown, where, seconds)
     }
     const vast = g.site.zones.some(
       (z) =>
@@ -140,10 +171,18 @@ export class Watch {
         Math.hypot(z.x - eye.x, z.y - eye.y) < z.r,
     )
     const step = this.framing.step(
-      { ...where, fight, vast, grand: this.grand, narrow: this.tight },
+      {
+        ...where,
+        fight,
+        vast,
+        grand: this.grand,
+        tall: this.tall,
+        loom: this.loom,
+        narrow: this.tight,
+      },
       dt,
     )
-    const to = fight || hero.dead !== undefined ? { x: 0, y: 0 } : this.pull
+    const to = hero.dead !== undefined ? { x: 0, y: 0 } : fight ? this.raise : this.pull
     this.lean = { x: chase(this.lean.x, to.x, 1.3, dt), y: chase(this.lean.y, to.y, 1.3, dt) }
     return { step, lean: this.lean }
   }
@@ -152,10 +191,12 @@ export class Watch {
     eye: Eyes,
     sight: Sight,
     shown: (f: Foe) => boolean,
-    indoors: boolean,
+    { indoors, angle }: { indoors: boolean; angle: number },
     seconds: number,
   ) {
-    let best = 0
+    let best = 0,
+      loom = 0,
+      up = 0
     const pull = { x: 0, y: 0 }
     const attract = (p: Spot, weight: number) => {
       const d = Math.hypot(p.x - eye.x, p.y - eye.y),
@@ -171,18 +212,49 @@ export class Watch {
       if (f.dead !== undefined || !giant(f.kind) || !shown(f)) continue
       this.seen = seconds
       attract(f, 46)
+      const top = foeOf(f.kind).tall + (f.aloft ?? 0),
+        tower = top > 16
+      if (
+        top < looming.tall ||
+        Math.hypot(f.x - eye.x, f.y - eye.y) > looming.near * (tower ? 1.5 : 1)
+      )
+        continue
+      loom = Math.max(loom, tower ? 2 : 1)
+      const back = (eye.x - f.x) * Math.sin(angle) + (eye.y - f.y) * Math.cos(angle)
+      up = Math.max(
+        up,
+        lift(tower ? under.k : looming.k, back, f.z + top - eye.z, tower ? 105 : looming.most),
+      )
     }
-    let front = false
+    this.loom = loom
+    this.raise = { x: -Math.sin(angle) * up, y: -Math.cos(angle) * up }
+    let front = false,
+      high = false
     if (!indoors && !eye.layer)
       for (const it of landmarks(g.site)) {
         const d = Math.hypot(it.x - eye.x, it.y - eye.y)
         if (d > 52 || !g.site.shown(it) || !open(g, eye, it)) continue
+        const top = towers[it.part]
+        if (top) {
+          if (d > under.near) continue
+          high = true
+          if (Math.abs(wrap(toward(eye, it) - g.state.hero.facing)) > 1.9) continue
+          // 頂が画面の上の端に届くまで。手前に立つ塔は、もう下の方に見えている。
+          const back = (eye.x - it.x) * Math.sin(angle) + (eye.y - it.y) * Math.cos(angle),
+            rise = lift(under.k, back, top, under.most)
+          if (rise <= best) continue
+          best = rise
+          pull.x = -Math.sin(angle) * best
+          pull.y = -Math.cos(angle) * best
+          continue
+        }
         // 背を向けている建物へは寄せない。
         if (Math.abs(wrap(toward(eye, it) - g.state.hero.facing)) < 1.9) attract(it, 34)
         front ||= d < sights[it.part]!
       }
     this.pull = pull
     // 向きを変えて見失っても、すぐには戻さない。
+    this.tall = high || loom > 1
     this.grand = front || seconds - this.seen < 3
     this.tight = (indoors || eye.layer > 0) && narrow(sight, this.tight)
   }

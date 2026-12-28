@@ -1,11 +1,12 @@
+import { people } from './data/people.ts'
 import { summit } from './climb.ts'
 import { isTexts, oneOf } from '../core/keys.ts'
 import { dist, least, toward, wrap } from '../core/math.ts'
 import { dry } from '../world/land.ts'
 import type { CueName } from '../sound/cue.ts'
 import { textOf, type Door, type Passage, type Pos, type Post } from '../world/site.ts'
-import { count, drop, give, has, stackOf, take } from './bag.ts'
-import { drain, drainable } from './bosses/knight.ts'
+import { count, drop, give, has, stackOf, take, twoHands } from './bag.ts'
+import { drain, drainable } from './bosses/wolfram.ts'
 import { cropYield } from './data/tables.ts'
 import { foeOf } from './data/foes.ts'
 import { notes } from './data/notes.ts'
@@ -29,7 +30,6 @@ import { burns } from './lamps.ts'
 import { crops, folkIds, isNight, type ClassId, type Foe, type Hero } from './state.ts'
 import { storeOf } from './stores.ts'
 import { stakeOffers, stakeUse } from './story.ts'
-import { winds } from './watch.ts'
 import { worksOffers, worksUse } from './works.ts'
 
 // 手の届く所でできる行動の一覧と、その実行。できない時は理由を付ける。
@@ -118,6 +118,8 @@ export function offers(g: Game): Offer[] {
     if (!g.space.touch(h, p)) continue
     postOffers(g, p, out)
   }
+  // 舟の行き先は、前の主人公が倒れた土地を先に出す。
+  const lost = state.lost && `pass/ferry/shore/${state.lost}`
   for (const p of g.site.passages) {
     if (p.when && !g.space.on(p.when)) continue
     for (const side of ['a', 'b'] as const) {
@@ -134,7 +136,7 @@ export function offers(g: Game): Offer[] {
           time: 10,
           ...(p.cls && p.cls !== h.cls
             ? { why: p.why ?? '使い方が分からない', rank: 0 }
-            : { rank: 4 }),
+            : { rank: p.id === lost ? 5 : 4 }),
         })
     }
   }
@@ -176,7 +178,7 @@ export function offers(g: Game): Offer[] {
       out.push({
         act: 'talk',
         target: id,
-        text: f.met ? `${names[id]}と話す` : '話しかける',
+        text: f.met ? `${people[id].name}と話す` : '話しかける',
         p: f,
         rank: 4,
         ...(hunted ? { why: '敵が迫っていて、話していられない' } : {}),
@@ -189,11 +191,11 @@ export function offers(g: Game): Offer[] {
   // 正面にある物、近い物から並べる。道具や材料が足りない行動は後に回す。
   const score = (o: Offer) =>
     (o.rank ?? 0) * 0.5 +
-    Math.cos(wrap(toward(h, o.p) - h.facing)) * (dist(o.p, h) > 0.3 ? 1.1 : 0.4) -
+    Math.cos(wrap(toward(h, o.p) - h.facing)) * (dist(o.p, h) > 0.3 ? 0.7 : 0.3) -
     dist(o.p, h) * 0.8 -
     (o.why ? 1.5 : 0) +
-    // 追われている間は、逃げ道を先に出す。
-    (hunted && o.act === 'pass' ? 1.5 : 0)
+    // 追われている間は、逃げ道と戸を先に出す。
+    (hunted && (o.act === 'pass' || g.doorOf.has(o.target)) ? 1.5 : 0)
   const ranked = out.map((o) => ({ o, s: score(o) }))
   ranked.sort((a, b) => b.s - a.s)
   // 同じ言葉の候補は、いちばん合う一つだけを出す。戸と窓、遺体も、いちばん合う一つだけを扱う。
@@ -208,13 +210,6 @@ export function offers(g: Game): Offer[] {
   })
 }
 const bodily = new Set(['body', 'nail', 'burnBody'])
-export const names: Record<(typeof folkIds)[number], string> = {
-  liese: 'リーゼ',
-  till: 'ティル',
-  jost: 'ヨースト',
-  berta: 'ベルタ',
-  mathis: 'マティス',
-}
 // 地下から地上へ戻る口には、入った時の名ではなく、出る先を書く。
 const wayOut = (g: Game, to: Pos) =>
   to.layer || !g.state.hero.layer
@@ -388,7 +383,7 @@ function bodyOffers(g: Game, f: Foe, out: Offer[]) {
       out.push({
         act: 'drain',
         target: f.id,
-        text: '鎧の隙間から血を抜く',
+        text: '背の傷から血を抜く',
         p: f,
         time: 70,
         rank: 5,
@@ -632,7 +627,7 @@ function postOffers(g: Game, p: Post, out: Offer[]) {
       break
     }
     case 'core':
-      if (g.flag('wardenDown') && !g.state.ending) add('choose', '心臓に手を伸ばす', { rank: 3 })
+      if (g.flag('sextonDown') && !g.state.ending) add('choose', '心臓に手を伸ばす', { rank: 3 })
       break
     case 'knock':
       add('knock', '戸を叩く', { rank: 0.4 })
@@ -692,6 +687,7 @@ const menace = (g: Game): Foe | undefined => {
   )
 }
 export const danger = (g: Game) => !!menace(g)
+const winds = ['東', '南東', '南', '南西', '西', '北西', '北', '北東']
 // 眠れない理由と、どちらに何がいるか。
 export function unrest(g: Game) {
   const f = menace(g),
@@ -795,6 +791,9 @@ export function perform(g: Game, act: string, target: string, data?: string): vo
         itemOf(h.right?.id ?? 'knife').weapon?.hands !== 2
       )
         h.left = s
+      // 空いた手には、拾った武器や盾をそのまま持つ。
+      else if (!h.right && itemOf(s.id).weapon && !(h.left && twoHands(s))) h.right = s
+      else if (!h.left && itemOf(s.id).shield && !twoHands(h.right)) h.left = s
       else {
         if (itemOf(s.id).light) s.loaded = false
         give(h.bag, s)
@@ -1085,7 +1084,11 @@ export function follow(g: Game) {
     f.y = to.y
     f.z = to.z
     f.facing = to.turn
-    f.seen = { layer: to.layer, x: state.hero.x, y: state.hero.y, z: state.hero.z, t: g.tick }
+    // 居場所は知らない。出入口の辺りから探し始める。
+    f.seen = { layer: to.layer, x: to.x, y: to.y, z: to.z, t: g.tick }
+    f.mind = 'wary'
+    f.since = g.tick
+    f.aware = 0.5
     delete f.path
     delete f.goal
     g.sound('door', f, 0, { stuff: 'wood', far: 18 })

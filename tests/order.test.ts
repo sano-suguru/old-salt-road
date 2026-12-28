@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Order } from '../src/app/order.ts'
+import { Lead, Order } from '../src/app/order.ts'
 import type { Offer } from '../src/sim/offers.ts'
 
 const offer = (act: string): Offer => ({
@@ -65,5 +65,26 @@ describe('行動の並び順', () => {
     const list = [offer('body'), offer('door'), { ...offer('pass'), why: '鍵がない' }]
     expect(acts(new Order().arrange(list, at, true))).toEqual(['door'])
     expect(new Order().arrange(list, at)).toHaveLength(3)
+  })
+})
+describe('押した行動', () => {
+  it('先頭が入れ替わった直後に押すと、それまで見えていた方を選ぶ', () => {
+    const lead = new Lead(),
+      list = [offer('door'), offer('body')]
+    lead.show(offer('body'), 1)
+    expect(lead.meant(list, 1.1)).toBeUndefined()
+    // 敵が近づき、遺体を探る行動が下げられた。
+    lead.show(offer('door'), 2)
+    expect(lead.meant(list, 2.2)?.act).toBe('body')
+    expect(lead.meant(list, 2.5)).toBeUndefined()
+  })
+  it('もうできない行動と、自分で選び直した後には働かない', () => {
+    const lead = new Lead()
+    lead.show(offer('body'), 1)
+    lead.show(offer('door'), 2)
+    expect(lead.meant([offer('door')], 2.1)).toBeUndefined()
+    expect(lead.meant([offer('door'), { ...offer('body'), why: '空' }], 2.1)).toBeUndefined()
+    lead.show(offer('talk'), 3, true)
+    expect(lead.meant([offer('door'), offer('talk')], 3.1)).toBeUndefined()
   })
 })

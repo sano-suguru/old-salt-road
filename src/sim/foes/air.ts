@@ -99,6 +99,8 @@ export function harpy(g: Game, f: Foe, d: FoeDef, v: View) {
   if (v.sees) f.facing = turnTo(f.facing, toward(f, h), 0.04)
   if (g.random('harpy')() < 0.002) g.sound('mutter', f, 0, { who: f.kind, far: 22 })
 }
+// 急降下を始める距離と、その前に羽をたたんで狙う間。影も体も画面に入る近さで止まってから来る。
+export const stoops = { near: 7, far: 14, wait: 1.1 * rate } as const
 // 追うのは、巣からこの距離（m）まで。城塞の北の岩場から崖の割れ目までの道は、この外に置く。
 const territory = 36
 export function wyvern(g: Game, f: Foe, d: FoeDef, v: View) {
@@ -106,30 +108,41 @@ export function wyvern(g: Game, f: Foe, d: FoeDef, v: View) {
     s = f.form['swoop'] ?? 0
   const high = 15
   if (f.mind === 'chase' && !covered(g)) {
-    if ((f.aloft ?? 0) > 0) flap(g, f, 16)
+    const aims = f.form['aims'] ?? 0
+    if ((f.aloft ?? 0) > 0 && !aims) flap(g, f, 16)
+    if (aims) {
+      f.vx *= 0.86
+      f.vy *= 0.86
+      f.facing = turnTo(f.facing, toward(f, h), 0.12)
+      f.act!.t++
+      if ((f.form['aims'] = aims - 1) > 0) return
+      delete f.form['aims']
+      // 距離に合わせて、主人公の所でいちばん低くなるように降りる。
+      f.form['swoop'] = 1
+      f.form['span'] = Math.max(20, Math.round((v.d / d.fast) * rate))
+      f.form['way'] = toward(f, { x: h.x + h.vx * 0.6, y: h.y + h.vy * 0.6 })
+      return
+    }
     if (s) {
-      // 急降下。羽音が近づき、口笛のような音の後に来る。
+      // 急降下。叫びと、たたんだ羽の影の後に来る。
       f.form['swoop'] = s + 1
       const span = f.form['span']!,
         k = s / span
-      // 前半は狙いを合わせ続ける。後半は向きを変えないので、横へ避ければ外れる。
-      if (k < 0.55) f.form['way'] = turnTo(f.form['way']!, toward(f, h), 0.03)
+      // 降り始めだけ狙いを合わせる。後は向きを変えないので、横へ走るか避ければ外れる。
+      if (k < 0.3) f.form['way'] = turnTo(f.form['way']!, toward(f, h), 0.03)
       const way = f.form['way']!
       f.vx = Math.cos(way) * d.fast
       f.vy = Math.sin(way) * d.fast
       f.facing = way
       f.aloft =
         k < 1 ? high * (1 - ease(k)) * 0.72 + 1.1 : Math.min(high, 1.1 + ((s - span) / 46) * 14)
-      if (s === 1) {
-        g.sound('shriek', f, 0, { who: f.kind, far: 46 })
-        f.act = { name: 'dive', t: 0, beat: [Math.round(span * 0.9), 14, 10], struck: [], aim: way }
-      }
+      if (s === 1) g.sound('wing', f, 0, { who: f.kind, far: 46 })
       if (f.act) f.act.t++
       if (
         k > 0.8 &&
         s < span + 14 &&
         !f.form['hit'] &&
-        dist(f, h) < 1.9 &&
+        dist(f, h) < 1.6 &&
         (f.aloft ?? 9) < 2.6 &&
         h.dead === undefined
       ) {
@@ -182,14 +195,14 @@ export function wyvern(g: Game, f: Foe, d: FoeDef, v: View) {
     if (
       g.tick > (f.cool['swoop'] ?? 0) &&
       v.sees &&
-      v.d > 12 &&
-      v.d < 30 &&
+      v.d > stoops.near &&
+      v.d < stoops.far &&
       (f.aloft ?? 0) > high * 0.6
     ) {
-      f.form['swoop'] = 1
-      // 距離に合わせて、主人公の所でいちばん低くなるように降りる。
-      f.form['span'] = Math.round((v.d / d.fast) * rate)
-      f.form['way'] = toward(f, { x: h.x + h.vx * 0.6, y: h.y + h.vy * 0.6 })
+      f.form['aims'] = stoops.wait
+      const wind = stoops.wait + Math.round((v.d / d.fast) * rate * 0.9)
+      f.act = { name: 'dive', t: 0, beat: [wind, 14, 10], struck: [], aim: toward(f, h) }
+      g.sound('shriek', f, 0, { who: f.kind, far: 46 })
       return
     }
     // 見失ったまま時間がたつか、縄張りから離れれば、元の空へ帰る。
@@ -198,7 +211,7 @@ export function wyvern(g: Game, f: Foe, d: FoeDef, v: View) {
       f.aware = 0
     }
     const a = toward(h, f) + 0.75,
-      to = { x: h.x + Math.cos(a) * 17, y: h.y + Math.sin(a) * 17 }
+      to = { x: h.x + Math.cos(a) * 11, y: h.y + Math.sin(a) * 11 }
     wing(f, d, toward(f, to), d.walk, high)
     return
   }
@@ -209,6 +222,7 @@ export function wyvern(g: Game, f: Foe, d: FoeDef, v: View) {
     }
     f.aloft ??= 0
     delete f.form['swoop']
+    delete f.form['aims']
     delete f.act
   } else if (f.aware >= 1 && v.target && !covered(g) && dist(f.home, h) < territory - 6) {
     mood(g, f, 'chase')

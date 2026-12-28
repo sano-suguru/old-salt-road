@@ -10,8 +10,8 @@ it('全ボスと九地域を別々に選び、日本語の場面名と id を併
   const list = select(samples, [], 'bosses')
   expect(list.map((p) => p.subject)).toEqual(bosses)
   expect(select(samples, [], 'regions')).toHaveLength(9)
-  expect(select(samples, ['黒騎士', 'village']).map((p) => p.id)).toEqual([
-    'blackKnight',
+  expect(select(samples, ['騎士団長ヴォルフラム', 'village']).map((p) => p.id)).toEqual([
+    'wolfram',
     'village',
   ])
   expect(() => select(samples, ['absent'])).toThrow()

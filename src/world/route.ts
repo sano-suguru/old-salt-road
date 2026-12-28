@@ -39,7 +39,15 @@ export type Want = {
   within?: number
 }
 // x と y は体を置ける位置。狭い戸口では、升の中央から少しずらす。
-type Cell = { free: 0 | 1 | 2; z: number; x: number; y: number; off: boolean; water: number }
+type Cell = {
+  free: 0 | 1 | 2
+  z: number
+  x: number
+  y: number
+  off: boolean
+  water: number
+  sheer?: boolean
+}
 const shifts = [
   [0.16, 0],
   [-0.16, 0],
@@ -101,6 +109,9 @@ export class Router {
       }
     this.cache.set(k, c)
     return c
+  }
+  private sheer(c: Cell) {
+    return (c.sheer ??= this.space.sheer({ layer: 0, x: c.x, y: c.y, z: c.z }))
   }
   find(a: Pos, b: Pos, w: Want): Path[] | undefined {
     if (a.layer !== b.layer) return undefined
@@ -184,6 +195,7 @@ export class Router {
         if (!jump && (n.off || c.off) && !this.between(a.layer, n, c, w)) return false
         const rise = c.z - n.z
         if (!jump && (c.z - base > climbStep || rise < -(w.drop ?? 0.7))) return false
+        if (!jump && rise > 0.12 && !a.layer && this.sheer(c)) return false
         const x = (i + 0.5) * unit,
           y = (j + 0.5) * unit
         const deep = c.water - c.z

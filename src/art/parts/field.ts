@@ -1,8 +1,8 @@
 import { cartOverturned, fieldKitchen, gunPit, mantlet } from '../forms/field-gear.ts'
-import { tentA, tentB, tentCommander } from '../forms/field-tents.ts'
+import { tentA, tentB, tentC, tentCommander, tentD } from '../forms/field-tents.ts'
 import {
-  bannerMast,
-  bannerMastFallen,
+  winchPost,
+  winchPostFallen,
   dugout,
   palisadeStakes,
   trenchLadder,
@@ -10,19 +10,29 @@ import {
   watchPost,
 } from '../forms/field-works.ts'
 import { ossuary, tollGate, tollHouse } from '../forms/field-toll.ts'
+import { siegePeg, siegePull, siegeSnapped, siegeStand } from '../forms/siege.ts'
 import type { Parts } from '../part.ts'
 
 export const field: Parts = {
   tentA,
   tentB,
+  tentC,
+  tentD,
   tentCommander,
   dugout,
   trenchPlank,
   trenchLadder,
   palisadeStakes,
   watchPost,
-  bannerMast,
-  bannerMastFallen,
+  winchPost,
+  winchPostFallen,
+  siegeStand,
+  siegePeg,
+  siegeSnapped,
+  siegePull0: siegePull(0),
+  siegePull1: siegePull(0.35),
+  siegePull2: siegePull(0.7),
+  siegePull3: siegePull(1),
   fieldKitchen,
   gunPit,
   tollHouse,

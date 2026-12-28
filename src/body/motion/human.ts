@@ -165,6 +165,12 @@ export function human(out: Volumes, s: Subject, m: Puppet, look: Look, seconds: 
     act ? `${act.name}${now.count}` : s.crouch ? 'low' : 'live',
     deed ? (manner?.time ?? 0.3) : strike ? 0.07 : m.act.name ? 0.1 : Math.max(0.16, m.span * 0.8),
   )
+  if (s.seat) {
+    const breath = 0.018 * Math.sin(seconds * 1.5 + s.seed)
+    Object.assign(pose, { skirt: 0, lock: 0, hipTurn: [0, 0, 0] }, s.seat)
+    pose.spine = add(pose.spine, [breath, 0, 0])
+    pose.neck = add(pose.neck, [-breath, 0, 0])
+  }
   pose = ease(m, pose)
   if (tool) turnOver(m, tool)
   const root = frame(s.x, s.y, s.z, m.angle, 0, 0, size)

@@ -2,35 +2,44 @@ import { chance, clamp, cloud, fract } from '../grain.ts'
 import type { House } from '../house.ts'
 import { box, egg, put, rod, stuff, tube, dye } from '../shapes.ts'
 import { tone } from '../tones.ts'
+import { canvas, hem } from './cloth.ts'
 import { beam, type Shape, roofLine, lay, trim, tiles } from './city.ts'
 
-// 布の日除け。front へ out だけ張り出し、縞を付けて、たるませる。
+// 布の日除け。front へ out だけ張り出し、支えの間でたるむ。赤く染めるのは垂れた縁だけ。
 export const awning =
-  (x0: number, x1: number, y: number, z: number, out: number, band: number, other: number) =>
+  (x0: number, x1: number, y: number, z: number, out: number, seed: number) =>
   (x: number, py: number, pz: number) => {
     const v = (py - y) / out,
       mid = (x0 + x1) / 2,
       half = (x1 - x0) / 2
     if (v < -0.6 || v > 1.7 || Math.abs(x - mid) > half + 0.9 || pz > z + 0.8 || pz < z - 2.8)
       return
-    const bay = Math.abs(fract((x - x0) / half) - 0.5) * 2
-    const at = z - 0.62 * v * out - 0.13 * (1 - bay * bay) * Math.sin(clamp(v) * Math.PI)
-    const tear = cloud(x * 0.8 + 3, py * 0.7, z) > 0.66 + 0.1 * (1 - v)
-    const flap = v > 0.94 && pz <= at - 0.03 && pz > at - 0.2 - 0.05 * Math.sin(x * 9)
-    const stripe = Math.floor((x - x0) / 0.42) & 1
-    const d = Math.max(
-      flap ? Math.abs(py - y - out) - 0.055 : Math.abs(pz - at) - 0.05,
-      Math.abs(x - mid) - half,
-      py - y - out - 0.03,
-      y - py,
-      tear ? 0.05 : -1,
+    const bay = Math.abs(fract((x - x0) / half) - 0.5) * 2,
+      sag = (1 - bay * bay) * (0.13 + 0.09 * chance(Math.floor((x - x0) / half), 1, seed))
+    // 雨水の溜まる手前寄りがいちばん深い。
+    const at = z - 0.62 * v * out - sag * Math.sin(clamp(v) ** 1.4 * Math.PI) * 1.5 - sag * 0.4 * v
+    const tear = cloud(x * 0.8 + seed, py * 0.7, z) > 0.66 + 0.1 * (1 - v),
+      ends = Math.max(Math.abs(x - mid) - half, tear ? 0.05 : -1)
+    canvas(
+      Math.max(Math.abs(pz - at) - 0.05, ends, py - y - out - 0.03, y - py) * 0.8,
+      x,
+      v * out * 1.2,
+      9,
+      seed,
+      0,
+      0.08 * bay - 0.05,
     )
-    put(
-      d * 0.8,
-      stuff.dye,
-      stripe ? band : other,
-      0.2 + 0.32 * cloud(x * 1.6, py * 1.6, 3) - (stripe ? 0 : 0.04),
-      0.1,
+    const low = 0.24 + 0.05 * Math.sin(x * 9) + 0.12 * (cloud(x * 1.6, 4, seed) - 0.5)
+    hem(
+      Math.max(
+        Math.abs(py - y - out - 0.02 * Math.sin(x * 12)) - 0.045,
+        pz - at - 0.03,
+        at - low - pz,
+        ends,
+      ) * 0.8,
+      x,
+      pz,
+      seed,
     )
     for (const e of [x0 + 0.08, x1 - 0.08]) {
       beam(x, py, pz, [e, y + out - 0.06, 0], [e, y + out - 0.06, z - 0.62 * out - 0.04], 0.055, e)

@@ -2,17 +2,21 @@ import { chance, clamp, cloud, fract } from '../grain.ts'
 import { wrap, type Part } from '../part.ts'
 import { box, course, dye, egg, masonry, melt, put, rod, stuff, tube } from '../shapes.ts'
 import { tone } from '../tones.ts'
+import { canvas, hem } from './cloth.ts'
 import { taper, wellhead } from './fittings.ts'
+import { lashing, limb, rags, sag as slung } from './limb.ts'
 import { bars, cords, curve, join, type Bar } from './relics.ts'
+import { sinew } from './sinew.ts'
 import { bank, clad, flags, near, poles, rubble, shed, steppers } from './village-kit.ts'
 import { logs, post } from './village-yard.ts'
 
 const TAU = Math.PI * 2
 
+const yoke = slung([-2.02, 0.31, 5.8], [2.14, 0.32, 5.7], 0.4)
 // 村の門。左右は palisade へつなぐ。門扉の上に見張りの渡り板と小屋根。
 export const palisadeGate: Part = {
-  lo: [-2.5, -1.4, -0.6],
-  hi: [2.5, 1.4, 5.6],
+  lo: [-3.1, -1.4, -0.6],
+  hi: [3.1, 1.4, 8.1],
   form: wrap(
     join(
       logs(-2.4, -1.44, (i) => 2.75 + 0.3 * chance(i, 6, 5), 15),
@@ -87,11 +91,40 @@ export const palisadeGate: Part = {
         }
       },
       flags(0, 0, 1.15, 0.5, 0.05, 3),
+      // 門の両脇から立つ、2本の「白い石」。上で綱を渡し、通る者が布を結んだ。
+      limb({
+        path: [
+          [-2.5, 0.34, -0.6, 0.26],
+          [-2.78, 0.36, 1.6, 0.24],
+          [-2.62, 0.34, 4, 0.2],
+          [-1.9, 0.3, 6.1, 0.15],
+          [-0.75, 0.24, 7.45, 0.07],
+        ],
+        seed: 3,
+        bands: [2.6, 5.6],
+      }),
+      limb({
+        path: [
+          [2.5, 0.34, -0.6, 0.27],
+          [2.8, 0.36, 1.5, 0.24],
+          [2.7, 0.34, 3.8, 0.2],
+          [2.1, 0.32, 5.8, 0.14],
+          [1.15, 0.28, 6.95, 0.07],
+        ],
+        seed: 8,
+        bands: [2.6],
+      }),
+      lashing([-2.7, 0.35, 3], 0.24),
+      lashing([2.76, 0.35, 2.9], 0.24),
+      sinew(yoke, 0.05, 4),
+      rags(yoke, 0.42, 9, 0.9),
     ),
   ),
   slack: 0.12,
   growth: { moss: 0.42, ivy: 0.05, seed: 12 },
   solids: [
+    { x: -2.62, y: 0.35, w: 0.5, d: 0.5, z0: -0.6, z1: 4, look: false, stuff: 'stone' },
+    { x: 2.62, y: 0.35, w: 0.5, d: 0.5, z0: -0.6, z1: 4, look: false, stuff: 'stone' },
     { x: -1.92, y: -0.03, w: 0.96, d: 0.34, z0: -0.6, z1: 2.7, stuff: 'wood' },
     { x: 1.92, y: -0.03, w: 0.96, d: 0.34, z0: -0.6, z1: 2.7, stuff: 'wood' },
     { x: -1.37, y: 0, w: 0.34, d: 0.34, z0: -0.6, z1: 4.3, stuff: 'wood' },
@@ -321,20 +354,22 @@ export const stallVillage: Part = {
           sag = 0.14 * Math.sin(Math.PI * clamp(t)) * (1 - 0.5 * u * u)
         const drop = y - 0.93 - 0.03 * u,
           fall = Math.max(
-            Math.abs(drop) - 0.035,
+            Math.abs(drop - 0.02 * Math.sin(x * 11)) - 0.035,
             z - line - 0.04,
-            line - 0.26 - 0.16 * chance(Math.floor(x / 0.31), 2, 5) - z,
+            line - 0.24 - 0.05 * Math.sin(x * 8) - 0.16 * (cloud(x * 1.4, 2, 5) - 0.5) - z,
           )
-        const cloth = Math.max(Math.abs(z - line + sag) - 0.055, -t - 0.06, t - 1.04)
-        const band = fract(x / 0.62 + 0.25) < 0.5,
-          patch = Math.max(Math.abs(x + 0.5) - 0.24, Math.abs(y - 0.1) - 0.2) < 0
-        const tear = Math.hypot(x - 0.95, (y - 0.35) * 1.3) - 0.2 - 0.12 * cloud(x * 4, y * 4, 3)
-        dye(
-          Math.max(Math.min(cloth, fall), Math.abs(x) - 1.56, -tear) * 0.8,
-          patch ? tone.hay : band ? tone.cloth : tone.linen,
-          (band ? 0.44 : 0.46) - 0.3 * (cloud(x * 1.3, y * 1.3, 4) - 0.4) - 0.1 * clamp(t),
-          0.24,
+        const tear = Math.hypot(x - 0.95, (y - 0.35) * 1.3) - 0.2 - 0.12 * cloud(x * 4, y * 4, 3),
+          edge = Math.max(Math.abs(x) - 1.56, -tear)
+        canvas(
+          Math.max(Math.abs(z - line + sag) - 0.055, -t - 0.06, t - 1.04, edge) * 0.8,
+          x + 0.4,
+          y + 0.8,
+          9,
+          4,
+          0,
+          0.1 * (0.5 - Math.sin(Math.PI * clamp(t))),
         )
+        hem(Math.max(fall, edge) * 0.8, x, z, 12)
       },
     ),
   ),
@@ -493,8 +528,10 @@ export const archeryButt: Part = {
           f = fract(coil / 0.1)
         const worn = cloud(x * 5, z * 5, 3) > 0.68 && l > 0.5
         const d = Math.max(l - 0.74 + (worn ? 0.06 : 0), Math.abs(q) - 0.13) + (f < 0.16 ? 0.02 : 0)
-        const white = q > 0.06 && l < 0.5 && !(l < 0.36 && l > 0.2)
-        if (q > 0.06 && l < 0.5) dye(d, white ? tone.linen : tone.cloth, l < 0.1 ? 0.3 : 0.58, 0.26)
+        // 的の布。真ん中だけを煤で塗り、刺さった跡が残る。
+        const wide = 0.44 + 0.05 * Math.sin(a * 5)
+        if (q > 0.06 && l < 0.12) dye(d, tone.timber, 0.12, 0.2)
+        else if (q > 0.06 && l < wide) canvas(d, x, z, 0.5 + z, 6, 0.3)
         else put(d, stuff.thatch, a * l, l, 0.4 + 0.5 * f)
       },
       bars([

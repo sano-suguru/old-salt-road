@@ -8,9 +8,9 @@ export function hill(s: Site) {
   spike(s, 'field', stake.x, stake.y, { turn: 0.5, up: -0.2 })
   mallet(s, 'field', 582, 803)
   s.post('hill', 'stake', '赤旗の丘の楔', s.at(583.2, 802.2), { reach: 2.6, data: { id: 'field' } })
-  s.during('!mastDown', () => s.put('bannerMast', mast.x, mast.y, { turn: 0.2 }))
-  s.during('mastDown', () => s.put('bannerMastFallen', mast.x, mast.y, { turn: 2.5 }))
-  s.post('mast', 'act', '旗を立てる杭', s.at(mast.x - 0.6, mast.y + 0.9), {
+  s.during('!mastDown', () => s.put('winchPost', mast.x, mast.y, { turn: 0.2 }))
+  s.during('mastDown', () => s.put('winchPostFallen', mast.x, mast.y, { turn: 2.5 }))
+  s.post('mast', 'act', '巻き上げ機を掛ける杭', s.at(mast.x - 0.6, mast.y + 0.9), {
     reach: 2.2,
     when: '!mastDown',
     data: {
@@ -49,6 +49,9 @@ export function hill(s: Site) {
     ['chairBroken', 563.4, 766.8, -0.8],
     ['candles', 563, 764, 0, { lit: true }],
     ['corpseCloth', 566.4, 762.4, 0.6],
+    // 花の丘へ向かった者が、最後に祈った所。
+    ['graveMark', 603.4, 809.2, 0.4],
+    ['offering', 604, 810, 0.2],
     // 丘の裏で野営した者の跡。
     ['kettle', 566.4, 823.6, 0],
     ['cloak', 568, 823.4, 0.4],
@@ -57,7 +60,7 @@ export function hill(s: Site) {
     ['ossuary', crypt.x, crypt.y, -quarter],
     ['skulls', 539.4, 768.2, 0.3],
     ['candles', 539.2, 774, 0, { lit: true }],
-    ['graveCross', 541.6, 777, 0.2],
+    ['graveMark', 541.6, 777, 0.2],
     ['boneHeap', 543.6, 767.6, 0.8],
   ])
   s.post('elsa', 'note', '石の下の紙', s.at(567.6, 821.4), { data: { note: 'elsa2' }, reach: 1.9 })
@@ -68,7 +71,7 @@ export function hill(s: Site) {
     reach: 2.2,
   })
   s.post('gate', 'sign', '納骨所の口の札', s.at(539.4, 770.2), {
-    text: '「旗の下を行くな。ここから下り、東へ抜ければ、丘を貫いた楔の真下に出る。梯子を上がれば頂の裏だ」',
+    text: '「巻き上げ機の前を行くな。ここから下り、東へ抜ければ、丘を貫いた楔の真下に出る。梯子を上がれば頂の裏だ」',
     reach: 1.9,
   })
   s.put('signpost', 539.4, 770.2, { turn: -quarter })
@@ -95,5 +98,5 @@ export function hill(s: Site) {
     clump: 0.5,
   })
   s.zone('hill', stake.x, stake.y, 26, { name: '白い岩の丘', wide: true })
-  s.zone('mast', mast.x, mast.y, 9, { name: '旗の杭' })
+  s.zone('mast', mast.x, mast.y, 9, { name: '丘の途中の杭' })
 }

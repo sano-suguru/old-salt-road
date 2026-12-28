@@ -1,7 +1,9 @@
 import { cell } from '../bake.ts'
-import { chance, cloud, fract } from '../grain.ts'
+import { crest } from '../crest.ts'
+import { chance, clamp, cloud, fract } from '../grain.ts'
 import { box, dye, egg, melt, put, rod, slab, spin, stuff, tube } from '../shapes.ts'
 import { special, tone } from '../tones.ts'
+import { canvas, dipped, hem } from './cloth.ts'
 import { barrel, crate } from './town.ts'
 import { taper } from './fittings.ts'
 
@@ -165,13 +167,13 @@ export function bedRich(x: number, y: number, z: number) {
   put(box(x, f + 1.02, z - 0.42, 0.74, 0.042, 0.2), stuff.wood, x, z, 0.6)
   put(box(Math.abs(x) - 0.77, y, z - 0.3, 0.035, 1, 0.12), stuff.timber, y, z, 1)
   bedding(x, f, z, 0.73, 0.98, 0.46, 6)
-  blanket(x, f, z, 0.76, 0.97, 0.52, tone.cloth, 0.42)
+  blanket(x, f, z, 0.76, 0.97, 0.52, tone.clay, 0.42)
   // 天蓋の枠は奥の3本に残り、布は片側だけ垂れる。
   put(rod(x, f, z, [-0.78, -1.02, 2.06], [-0.78, 1.02, 2.1], 0.04), stuff.timber, y, z, 1)
   put(rod(x, f, z, [-0.78, 1.02, 2.1], [0.78, 1.02, 2.06], 0.04), stuff.timber, x, z, 1)
   put(rod(x, f, z, [0.78, 1.02, 2.06], [0.7, -0.3, 1.0], 0.036), stuff.timber, y, z, 1)
   const wave = 0.045 * Math.sin(f * 17 + z)
-  dye(
+  dipped(
     Math.max(
       Math.abs(x + 0.8 - wave) - 0.042,
       0.42 - f - (z - 1.4) * 0.12,
@@ -179,21 +181,25 @@ export function bedRich(x: number, y: number, z: number) {
       0.3 + 0.24 * cloud(f * 5, 2, 2) - z,
       z - 2.12,
     ) * 0.7,
-    tone.cloth,
-    0.3 + wave * 4,
-    0.16,
+    f,
+    (2.12 - z) / 1.75,
+    6,
+    1,
+    wave * 4,
   )
   const sway = z - 2.1 + 0.16 * (1 - (x / 0.8) ** 2) + 0.02 * Math.sin(f * 9)
-  dye(
+  canvas(
     Math.max(
       Math.abs(sway) - 0.042,
       Math.abs(x) - 0.82,
       f - 1.04,
       0.2 + 0.4 * cloud(x * 3, 3, 1) - f,
     ) * 0.7,
-    tone.cloth,
-    0.34,
-    0.3,
+    x,
+    f,
+    9,
+    3,
+    0,
   )
 }
 export function cot(x: number, y: number, z: number) {
@@ -887,22 +893,23 @@ export function altar(x: number, y: number, z: number) {
     Math.abs(Math.abs(x) - 0.38) < 0.24 && Math.abs(z - 0.46) < 0.22 ? 0 : 0.6,
   )
   put(box(x, y, z - 0.93, 0.9, 0.4, 0.06) + chip, stuff.dressed, x, z, 0.95)
-  // 前へ垂れた布。血が中央から滴る。
-  const w = 0.014 * Math.sin(x * 20)
-  const cloth = Math.max(
-    Math.abs(Math.max(y - 0.4, z - 0.99) - w) - 0.05,
-    Math.abs(x + 0.05) - 0.46,
-    -0.3 - y,
-    0.46 + 0.1 * Math.abs(x) - z,
-  )
-  const red =
-    Math.abs(x + 0.08) - 0.13 + 0.08 * cloud(x * 9, z * 5, 1) + Math.max(0, 0.8 - z) * 0.12
-  dye(
-    cloth * 0.85,
-    red < 0 ? tone.gore : tone.linen,
-    red < 0 ? 0.6 : 0.62 + w * 7 - (z < 0.56 && z > 0.5 ? 0.2 : 0),
-    0.14,
-  )
+  // 前へ垂れた布。杯からこぼれた血が、天板の縁を越えて印の脇を流れている。
+  const w = 0.014 * Math.sin(x * 11 + z * 3),
+    u0 = x + 0.05,
+    low = 0.44 + 0.05 * Math.sin(x * 9)
+  const cloth =
+      Math.max(
+        Math.abs(Math.max(y - 0.4, z - 0.99) - w) - 0.05,
+        Math.abs(u0) - 0.46,
+        -0.3 - y,
+        low - z,
+      ) * 0.85,
+    spill =
+      Math.abs(u0 - 0.27) - 0.02 - 0.13 * cloud(x * 7, y * 6 + z * 4, 1) * clamp((z - 0.5) * 3)
+  if (y > 0.3 && crest(u0, z - 0.78, 0.1) < 0) dye(cloth, tone.timber, 0.06)
+  else if (spill < 0) dye(cloth, tone.gore, 0.5, 0.2)
+  else if (y > 0.3 && z < low + 0.09) hem(cloth, x * 2, z, 5)
+  else canvas(cloth, x * 1.6 + 0.7, y + z, 9, 2, 0, 0.12 + w * 3)
   // 二本の蝋燭と杯
   for (const [u, h] of [
     [-0.66, 0.2],
@@ -1031,19 +1038,18 @@ export function clothLine(x: number, y: number, z: number) {
     put(rod(x, y, z, [s, 0, 0], [s * 1.03, 0, 1.9], 0.05), stuff.bark, z, x)
   const line = 1.82 - 0.2 * (1 - (x / 1.33) ** 2)
   put(Math.max(Math.hypot(y, (z - line) * 0.95) - 0.028, Math.abs(x) - 1.33), stuff.rope, x, 0)
-  for (const [u, w, h, band, s] of [
-    [-0.78, 0.26, 0.7, tone.linen, 0.6],
-    [-0.22, 0.2, 0.5, tone.linen, 0.42],
-    [0.62, 0.34, 0.92, tone.cloth, 0.28],
+  for (const [u, w, h, red] of [
+    [-0.78, 0.26, 0.7, 0],
+    [-0.22, 0.2, 0.5, 0],
+    [0.62, 0.34, 0.92, 0.26],
   ] as const) {
-    const f = 0.05 * Math.sin(x * 14 + z * 2) * Math.min(1, (line - z) * 2)
-    const hem = line - h + 0.12 * cloud(x * 6, u, 2) + (x - u) * 0.12
-    dye(
-      Math.max(Math.abs(y - f) - 0.042, Math.abs(x - u) - w, z - line - 0.04, hem - z) * 0.75,
-      band,
-      s + f * 3,
-      0.16,
-    )
+    const f = 0.05 * Math.sin(x * 14 + z * 2) * Math.min(1, (line - z) * 2),
+      low = line - h + 0.12 * cloud(x * 6, u, 2) + (x - u) * 0.12
+    const d =
+      Math.max(Math.abs(y - f) - 0.042, Math.abs(x - u) - w, z - line - 0.04, low - z) * 0.75
+    // 洗っても落ちない赤が、裾に残る。
+    if (red && z < low + red * (0.5 + cloud(x * 5, 3, 2))) hem(d, x * 2, z, 8)
+    else canvas(d, x * 1.8 + u, z, 9, 6 + u, 0, 0.08 + f * 2)
   }
 }
 export function barricade(x: number, y: number, z: number) {
@@ -1107,16 +1113,7 @@ const coffinLid = (x: number, y: number, z: number) => {
     x,
     Math.abs(x + 0.06) < 0.021 ? -1 : 0.8,
   )
-  put(
-    Math.max(
-      Math.min(box(x, y + 0.2, 0, 0.034, 0.34, 1), box(x, y + 0.36, 0, 0.16, 0.034, 1)),
-      Math.abs(z - 0.08) - 0.03,
-    ),
-    stuff.iron,
-    0,
-    0,
-    0.7,
-  )
+  put(Math.max(crest(x, -y - 0.38, 0.21, 0.17), Math.abs(z - 0.08) - 0.03), stuff.iron, 0, 0, 0.7)
 }
 export function coffinOpen(x: number, y: number, z: number) {
   casket(x, y, z)

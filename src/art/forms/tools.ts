@@ -502,7 +502,7 @@ export function herbShelf(x: number, y: number, z: number) {
   }
 }
 export function alembic(x: number, y: number, z: number) {
-  // 神の血を煮る銅の釜。蒸気の管が受けの瓶へ下りる。
+  // 神の血を煮る土の壺。口に膜を張って縛り、腸の管が受けの瓶へ下りる。
   put(
     Math.max(
       Math.hypot(x + 0.2, y) - 0.25,
@@ -518,16 +518,28 @@ export function alembic(x: number, y: number, z: number) {
   )
   dye(Math.max(Math.hypot(x + 0.2, y) - 0.2, Math.abs(z - 0.12) - 0.05), tone.iron, 0.15)
   dye(box(x + 0.2, y - 0.22, z - 0.16, 0.09, 0.08, 0.1), special.ember, 0)
-  dye(egg(x + 0.2, y, z - 0.52, 0.24, 0.24, 0.21), tone.rust, 0.66, 0.3)
+  const soot = z < 0.5 ? 0.16 : 0.34
   dye(
-    Math.max(Math.abs(Math.hypot(x + 0.2, y) - 0.24) - 0.026, Math.abs(z - 0.54) - 0.024),
-    tone.wax,
-    0.4,
+    egg(x + 0.2, y, z - 0.52, 0.24, 0.24, 0.22),
+    tone.drift,
+    soot + 0.16 * cloud(x * 8, y * 8, z * 8),
+    0.2,
   )
-  dye(rod(x, y, z, [-0.2, 0, 0.7], [-0.2, 0, 0.86], 0.075), tone.rust, 0.5, 0.2)
-  dye(egg(x + 0.2, y, z - 0.94, 0.13, 0.13, 0.12), tone.rust, 0.8, 0.2)
-  dye(rod(x, y, z, [-0.14, 0, 0.98], [0.12, 0.02, 0.94], 0.045, 0.034), tone.rust, 0.8)
-  dye(rod(x, y, z, [0.12, 0.02, 0.94], [0.36, 0.04, 0.42], 0.034, 0.03), tone.rust, 0.7)
+  put(
+    Math.max(Math.abs(Math.hypot(x + 0.2, y) - 0.17) - 0.035, Math.abs(z - 0.71) - 0.035),
+    stuff.rope,
+    Math.atan2(y, x + 0.2) * 0.17,
+    z,
+    0.5,
+  )
+  // 中の熱で膨らんだ膜。
+  const film = Math.max(egg(x + 0.2, y, z - 0.74, 0.16, 0.16, 0.2), 0.72 - z)
+  dye(film, cloud(x * 9, y * 9, z * 6) > 0.6 ? tone.flesh : tone.pallor, 0.6, 0.3)
+  dye(rod(x, y, z, [-0.17, 0, 0.9], [-0.06, 0.01, 1.02], 0.05, 0.045), tone.flesh, 0.5, 0.3)
+  dye(rod(x, y, z, [-0.06, 0.01, 1.02], [0.14, 0.02, 0.94], 0.045, 0.045), tone.flesh, 0.62, 0.3)
+  dye(rod(x, y, z, [0.14, 0.02, 0.94], [0.36, 0.04, 0.42], 0.045, 0.034), tone.flesh, 0.5, 0.3)
+  // 管を掛けた骨の枝
+  put(rod(x, y, z, [0.18, 0.2, 0], [0.15, 0.03, 0.9], 0.035, 0.03), stuff.bone, z, x, 0.6)
   // 受けの瓶に溜まった神の血
   legsAt(x - 0.38, y - 0.04, z)
   const l = Math.hypot(x - 0.38, y - 0.04)

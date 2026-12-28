@@ -55,8 +55,8 @@ export class Screens {
       s.root.querySelector<HTMLElement>('button:not([aria-disabled])')
     e?.focus({ preventScroll: true })
   }
-  // 選んでいた位置を保ったまま、中身を入れ替える。
-  swap(name: string, root: HTMLElement) {
+  // 選んでいた位置を保ったまま、中身を入れ替える。fresh なら初めの位置を選び直す。
+  swap(name: string, root: HTMLElement, fresh = false) {
     const s = this.stack.find((v) => v.name === name)
     if (!s) return
     const all = [...s.root.querySelectorAll<HTMLElement>('button, input')],
@@ -66,6 +66,10 @@ export class Screens {
     s.root = root
     root.querySelectorAll('.scroll').forEach((e, i) => (e.scrollTop = scrolls[i] ?? 0))
     if (s !== this.top) return
+    if (fresh) {
+      this.focus(s)
+      return
+    }
     const next = [...root.querySelectorAll<HTMLElement>('button, input')]
     if (at >= 0) next[Math.min(at, next.length - 1)]?.focus({ preventScroll: true })
   }

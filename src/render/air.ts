@@ -1,4 +1,4 @@
-import { frames, type Sprite } from './sprites.ts'
+import { frames, type Frame, type Sprite } from './sprites.ts'
 
 // 宙に浮く物の並び。奥の物から順に置く。
 export const airStride = 16
@@ -63,7 +63,7 @@ export class Air {
   }
   // 歩くと炎の先が後ろへなびく。横のずれを先ほど大きくする。
   flame(
-    name: 'flame' | 'candle' | 'fire',
+    list: readonly Frame[],
     pose: number,
     x: number,
     y: number,
@@ -71,8 +71,7 @@ export class Air {
     lean = 0,
     p: Puff = {},
   ) {
-    const list = frames[name],
-      f = list[((Math.floor(pose) % list.length) + list.length) % list.length]!
+    const f = list[((Math.floor(pose) % list.length) + list.length) % list.length]!
     const glow = { near: 0.2, ...p, glow: p.glow ?? 1 } as Puff
     if (Math.abs(lean) < 0.5) {
       this.row(x, y, z, [f.x, f.y, f.w, f.h], f.ox, f.oy, glow)
@@ -86,7 +85,7 @@ export class Air {
         y,
         z,
         [f.x, f.y + i, f.w, slice],
-        f.ox + Math.round(lean * up * up),
+        f.ox + Math.round(lean * up * up * (f.h / 16)),
         f.oy + i,
         glow,
       )

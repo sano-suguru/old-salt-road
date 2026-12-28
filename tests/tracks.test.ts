@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Scuffs } from '../src/render/scuffs.ts'
-import { sprites } from '../src/render/sprites.ts'
+import { sheetWide, sprites } from '../src/render/sprites.ts'
 import { foes } from '../src/sim/data/foes.ts'
 import { feet, gaits, most, print } from '../src/sim/tracks.ts'
 import { footFrame } from '../src/render/scuffs.ts'
@@ -89,7 +89,8 @@ describe('足跡', () => {
         const f = footFrame(foot)
         let s = ''
         for (let y = 0; y < f.h; y++)
-          for (let x = 0; x < f.w; x++) s += sheet[(f.x + x + (f.y + y) * 256) * 4 + 3] ? 'x' : '.'
+          for (let x = 0; x < f.w; x++)
+            s += sheet[(f.x + x + (f.y + y) * sheetWide) * 4 + 3] ? 'x' : '.'
         return s
       })
     expect(new Set(ink).size).toBe(feet.length)

@@ -3,7 +3,7 @@ import { trait } from '../../core/rng.ts'
 import { mark } from '../body.ts'
 import { bosses, foeOf, isAnimal, isDead, type Brain, type FoeDef } from '../data/foes.ts'
 import type { Game } from '../game.ts'
-import { exposure, sense, type View } from './sense.ts'
+import { drowsy, exposure, sense, type View } from './sense.ts'
 import { places } from '../../world/chart.ts'
 import { bossBrains } from '../bosses/index.ts'
 import { hourOf, hourTicks, isNight, nightOf, rate, type Foe } from '../state.ts'
@@ -13,12 +13,15 @@ import { ceiling } from './ceiling.ts'
 import { lured } from './lure.ts'
 import * as air from './air.ts'
 import { balk } from './balk.ts'
+import { guard, runBand } from './band.ts'
 import * as beasts from './beasts.ts'
 import { swing } from './blow.ts'
+import { linger } from './day.ts'
 import * as dead from './dead.ts'
 import { doze } from './doze.ts'
 import * as giants from './giants.ts'
 import { face, halt, part, settle } from './move.ts'
+import { pilgrim } from './pilgrim.ts'
 import * as small from './small.ts'
 import { arise, calmed, settleSeat, spawn } from './spawn.ts'
 
@@ -30,6 +33,7 @@ const brains: Record<Exclude<Brain, 'boss'>, Think> = {
   runner: dead.runner,
   crawler: dead.crawler,
   rank: dead.rank,
+  guard,
   headless: dead.headless,
   severed: small.severed,
   ghoul: dead.ghoul,
@@ -53,8 +57,10 @@ const brains: Record<Exclude<Brain, 'boss'>, Think> = {
   prey: small.prey,
   crow: air.crow,
   dog: small.dog,
+  pilgrim,
 }
-const isBoss = (kind: string) => (bosses as readonly string[]).includes(kind)
+// 離れても諦めず、片付けもしない者。
+const isBoss = (kind: string) => kind === 'pilgrim' || (bosses as readonly string[]).includes(kind)
 // 近くの敵を選び直し、まだ現れていない配置を加える。
 export function gather(g: Game) {
   const { state } = g,
@@ -85,7 +91,7 @@ export function gather(g: Game) {
 }
 // 主人公が長く離れていた間に、敵は諦めて持ち場へ戻っている。
 // 夜に歩き回る者も戻す。戻さないと、誰かが倒れた所に兵が溜まり、挑むたびに難しくなる。
-const restless = new Set(['chase', 'wary', 'wander', 'notice'])
+const restless = new Set(['chase', 'wary', 'wander', 'notice', 'watch', 'stalk'])
 const cooling = 40 * rate
 function settleDown(g: Game, f: Foe) {
   // 主人公の交代と舟は、時刻だけを進める。tick で数えると、翌朝になっても直前のままになる。
@@ -133,7 +139,7 @@ export function think(g: Game) {
     const v = sense(g, f, d)
     delete f.form['heed']
     if (f.stagger > 0) {
-      f.stagger--
+      if (!--f.stagger) delete f.form['fallen']
       f.vx *= 0.86
       f.vy *= 0.86
       f.running = false
@@ -145,14 +151,16 @@ export function think(g: Game) {
       face(f, d, places.city, 0.7)
     } else if (!f.act && !f.form['charge'] && balk(g, f, d)) {
       // 動きは balk が決める。
-    } else if (f.act && !f.form['swoop']) {
+    } else if (f.act && !f.form['swoop'] && !f.form['aims']) {
       if (d.size === 'air') air.stoop(f)
       swing(g, f, d, v)
     } else if (f.form['doze']) doze(g, f)
     else if (ceiling(g, f, d, v)) continue
     else if (lured(g, f, d, v)) delete f.goal
     else if (f.form['fixed'] && f.aware < 1 && f.mind !== 'chase') halt(f)
-    else if (d.brain === 'boss') bossBrains[f.kind]?.(g, f, d, v)
+    else if (!f.form['fixed'] && drowsy(g, f) && linger(g, f, d, v)) {
+      // 昼の死者の動きは linger が決める。
+    } else if (d.brain === 'boss') bossBrains[f.kind]?.(g, f, d, v)
     else brains[d.brain](g, f, d, v)
     if (d.size === 'air' && (f.aloft ?? 0) > 0) {
       f.x += f.vx / rate
@@ -161,13 +169,14 @@ export function think(g: Game) {
       f.z += (Math.max(floor, f.home.z - 6) - f.z) * 0.08
     } else if (d.fast > 0) {
       const hit = settle(g, f, d)
-      if (hit && f.running && (d.brain === 'runner' || d.brain === 'charger' || f.kind === 'blind'))
+      if (hit && f.running && (d.brain === 'runner' || d.brain === 'charger' || f.kind === 'golm'))
         bang(g, f, d)
     }
     if (d.size === 'human' && isDead(f.kind)) tread(g, f)
     follow(g, f)
   }
   part(g)
+  runBand(g)
 }
 function bang(g: Game, f: Foe, d: FoeDef) {
   if (Math.hypot(f.vx, f.vy) < 1.2 && !f.form['charge']) return
@@ -204,7 +213,7 @@ function burn(g: Game, f: Foe, d: FoeDef) {
     if ((f.form['char'] = (f.form['char'] ?? 0) + 1) > 7 * rate && !f.still) f.still = 'burnt'
     return
   }
-  const wet = f.kind === 'drowned' || f.kind === 'sunken' ? 0.35 : 1
+  const wet = f.kind === 'drowned' || f.kind === 'congregation' ? 0.35 : 1
   f.hp -= (d.size === 'large' || d.size === 'boss' ? 0.55 : 0.42) * wet
   if (g.tick % 20 === 0) mark(g, 'ember', f, 0.1)
   if (f.hp <= 0) {

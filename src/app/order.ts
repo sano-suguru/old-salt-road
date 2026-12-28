@@ -50,3 +50,22 @@ export class Order {
     return out
   }
 }
+// 選ばれている行動が入れ替わった直後は、押した人が見ていたのは前の行動である。
+// 目で見て指が動くまでの間は、前の行動を選んだことにする。
+const reaction = 0.35
+export class Lead {
+  private now: string | undefined
+  private last: { key: string; until: number } | undefined
+  show(o: Offer | undefined, seconds: number, chosen = false) {
+    const key = o && keyOf(o)
+    if (key === this.now) return
+    // 自分で選び直した時は、すぐに切り替える。
+    this.last = !chosen && this.now ? { key: this.now, until: seconds + reaction } : undefined
+    this.now = key
+  }
+  meant(list: readonly Offer[], seconds: number) {
+    const { last } = this
+    if (!last || seconds > last.until) return undefined
+    return list.find((o) => keyOf(o) === last.key && !o.why)
+  }
+}

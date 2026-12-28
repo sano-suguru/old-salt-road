@@ -10,16 +10,23 @@ import { bake, hit } from '../src/art/bake.ts'
 import type { Part, Parts } from '../src/art/part.ts'
 import { isRecord } from '../src/core/keys.ts'
 import { packs } from '../src/art/parts/index.ts'
+import { special, steps, tone } from '../src/art/tones.ts'
 
-type Head = { mark: string; origin: readonly number[]; raw: number }
+type Head = { origin: readonly number[]; raw: number }
 const isHead = (v: unknown): v is Head =>
-  isRecord(v) &&
-  typeof v['mark'] === 'string' &&
-  Array.isArray(v['origin']) &&
-  typeof v['raw'] === 'number'
+  isRecord(v) && Array.isArray(v['origin']) && typeof v['raw'] === 'number'
 const root = path.resolve(import.meta.dirname, '..')
 const out = path.join(root, 'public/packs'),
   cache = path.join(root, 'node_modules/.cache/parts')
+// 作業ツリーが違うと同じ名の部品でも形が違うので、結果は中身の印を付けて分け、どれを使うかをツリーごとに持つ。
+const list = path.join(
+  cache,
+  `marks-${crypto.createHash('sha1').update(root).digest('hex').slice(0, 10)}.json`,
+)
+const marksIn = (file: string): Record<string, unknown> => {
+  const v: unknown = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {}
+  return isRecord(v) ? v : {}
+}
 const partOf = (pack: string, name: string) => (packs as Record<string, Parts>)[pack]![name]!
 
 function headOf(file: string) {
@@ -30,14 +37,17 @@ function headOf(file: string) {
 
 // 書き出す形を変えたら進める。
 const format = '2'
-const source = ['bake', 'grain', 'tones', 'shapes'].map((f) =>
+const source = ['bake', 'grain', 'shapes'].map((f) =>
   fs.readFileSync(path.join(root, `src/art/${f}.ts`)),
 )
+// 焼いた物が持つのは色の番号だけなので、色の値を変えても焼き直さない。
+const inks = JSON.stringify([steps, tone, special])
 // 形の式を多くの点で読み、結果が変わったかを見分ける。
 function print(p: Part) {
   const h = crypto.createHash('sha1')
   h.update(format)
   for (const s of source) h.update(s)
+  h.update(inks)
   h.update(JSON.stringify([p.lo, p.hi, p.growth, p.slack]))
   const n = 26,
     seen = new Float32Array(n ** 3 * 3)
@@ -79,6 +89,7 @@ if (isMainThread) {
   }
   const queue = jobs.filter(picked).toSorted((a, b) => size(b) - size(a))
   let made = 0
+  const marks = marksIn(list)
   await Promise.all(
     Array.from(
       { length: Math.min(os.availableParallelism(), queue.length) },
@@ -90,18 +101,35 @@ if (isMainThread) {
             if (job) w.postMessage({ ...job, force })
             else void w.terminate().then(() => ok())
           }
-          w.on('message', (r: { name: string; ms: number; count: number; mega: number }) => {
-            if (r.ms) {
-              made++
-              console.log(r.name, `${r.ms} ms`, `${r.count} 塊`, `${r.mega.toFixed(2)} MB`)
-            }
-            next()
-          })
+          w.on(
+            'message',
+            (r: { name: string; key: string; ms: number; count: number; mega: number }) => {
+              marks[r.key.slice(0, -41)] = r.key
+              if (r.ms) {
+                made++
+                console.log(r.name, `${r.ms} ms`, `${r.count} 塊`, `${r.mega.toFixed(2)} MB`)
+              }
+              next()
+            },
+          )
           w.on('error', bad)
           next()
         }),
     ),
   )
+  fs.writeFileSync(list, JSON.stringify(marks))
+  // どのツリーからも使われなくなった結果を消す。
+  if (!only.length) {
+    const kept = new Set(
+      fs
+        .readdirSync(cache)
+        .filter((f) => f.startsWith('marks-'))
+        .flatMap((f) => Object.values(marksIn(path.join(cache, f)))),
+    )
+    for (const f of fs.readdirSync(cache))
+      if (/-[0-9a-f]{40}\./.test(f) && !kept.has(f.replace(/\.(bin|json)$/, '')))
+        fs.rmSync(path.join(cache, f), { force: true })
+  }
   let raw = 0,
     packed = 0
   for (const [pack, parts] of Object.entries(packs)) {
@@ -110,8 +138,9 @@ if (isMainThread) {
     let at = 0,
       whole = true
     for (const name of Object.keys(parts)) {
-      const file = path.join(cache, `${pack}-${name}`)
-      const head = headOf(file)
+      const key = marks[`${pack}-${name}`],
+        file = path.join(cache, String(key))
+      const head = key ? headOf(file) : undefined
       if (!head) {
         whole = false
         break
@@ -142,10 +171,10 @@ if (isMainThread) {
     'message',
     ({ pack, name, force }: { pack: string; name: string; force: boolean }) => {
       const p = partOf(pack, name),
-        file = path.join(cache, `${pack}-${name}`),
-        mark = print(p)
-      if (!force && headOf(file)?.mark === mark) {
-        parentPort!.postMessage({ name, ms: 0 })
+        key = `${pack}-${name}-${print(p)}`,
+        file = path.join(cache, key)
+      if (!force && headOf(file)) {
+        parentPort!.postMessage({ name, key, ms: 0 })
         return
       }
       const t = performance.now(),
@@ -160,9 +189,10 @@ if (isMainThread) {
         ...bricks.map((b) => Buffer.from(b.data.filter((_, i) => i & 1))),
       ])
       fs.writeFileSync(file + '.bin', zlib.deflateRawSync(data, { level: 9 }))
-      fs.writeFileSync(file + '.json', JSON.stringify({ mark, origin, raw: data.length }))
+      fs.writeFileSync(file + '.json', JSON.stringify({ origin, raw: data.length }))
       parentPort!.postMessage({
         name,
+        key,
         ms: Math.max(1, Math.round(performance.now() - t)),
         count: bricks.length,
         mega: data.length / 1e6,

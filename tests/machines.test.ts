@@ -41,9 +41,9 @@ beforeEach(() => {
   g = village('knight')
   g.state.time = 10
   g.state.hero.bag = []
-}, 60000)
+})
 describe('水車', () => {
-  it('材料と金槌があれば直せて、回り続ける。直さない間は臼も綱も動かない', () => {
+  it('材料と金槌があれば直せて、回り続ける。直さない間は杵も綱も動かない', () => {
     expect(verbs('act/village/mill/grind')[0]?.why).toMatch(/水車が止まって/)
     expect(verbs('act/village/hoist/far')[0]?.why).toMatch(/水車が止まって/)
     expect(verbs('act/village/mill/fix')[0]?.why).toMatch(/金槌/)
@@ -75,7 +75,7 @@ describe('水車', () => {
     deed('act/village/mill/fix')
     expect(loud).toBeGreaterThan(Math.max(...log().map((c) => c.loud)) * 2)
   })
-  it('粉に挽くと、同じ麦からできるパンが増える', () => {
+  it('搗いて粉にすると、同じ麦からできるパンが増える', () => {
     expect(per('breadFlour')).toBeGreaterThan(per('bread'))
     g.set('millFixed')
     run(g, 1)
@@ -116,7 +116,7 @@ describe('鉱山の機械', () => {
     deed(`act/mine/${blood}`)
     expect(g.flag(flag)).toBe(1)
     // 坑道の底の巨人が向かってくる。まだ会っていなければ、下りた時に向かってくる。
-    const giant = g.state.foes.find((f) => f.kind === 'blind')
+    const giant = g.state.foes.find((f) => f.kind === 'golm')
     expect(g.flag('mineRoar') || giant?.mind).toBe(giant ? 'wary' : 1)
     expect(g.state.hero.vein).toBeGreaterThan(vein + 5)
     // 動いた後は、どちらの動かし方も出ない。

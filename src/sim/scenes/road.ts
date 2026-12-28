@@ -1,6 +1,7 @@
 import { dist } from '../../core/math.ts'
 import { along } from '../../world/lay/wayside.ts'
-import { scene } from '../events.ts'
+import { runner, scene } from '../events.ts'
+import { wend } from '../foes/pilgrim.ts'
 import { spawn } from '../foes/spawn.ts'
 import type { Game } from '../game.ts'
 import type { Foe } from '../state.ts'
@@ -27,6 +28,7 @@ const place = (
   const at = side(v, a, b)
   return spawn(g, kind, { layer: 0, ...at, z: g.space.ground(0, at.x, at.y), turn }, o)
 }
+runner(wend)
 // 渡し場から村への道。着いた人が代わっても、同じ道を同じ眺めで歩かせない。
 const cross = along('ferry-village', 0.345)
 const side = (v: Spot, a: number, b: number) => ({
@@ -261,7 +263,9 @@ scene({
           [-4.4, 0.4],
         ] as const) {
           const f = place(g, 'walker', dug, a + to * far, b, dug.turn, { rise: 0 })
-          f.aware = 0.6
+          f.aware = 1
+          f.mind = 'notice'
+          f.target = 'hero'
           f.seen = { ...g.state.hero, t: g.tick }
           g.sound('dig', f, 0, { far: 24, by: f.id })
         }
@@ -331,7 +335,7 @@ scene({
 })
 const call = (g: Game, p: { layer: number; z: number }, b: number) =>
   g.sound('whisper', { ...p, ...side(called, abreast(g, called), b) }, 0, {
-    who: 'mimic',
+    who: 'caller',
     far: 30,
     by: '',
   })

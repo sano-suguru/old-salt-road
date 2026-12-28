@@ -247,7 +247,7 @@ during['glare'] = (g, f) => {
   if (Math.abs(wrap(toward(f, h) - f.facing - f.form['yaw']!)) > glareHalf) return
   if (dist(f, h) > 18 || !clearTo(g, f, h, h.crouch ? 1 : 1.6)) return
   a.struck.push('hero')
-  harmHero(g, { harm: 30, how: 'burn', from: toward(f, h), by: f.kind, heavy: true, push: 2.4 })
+  harmHero(g, { harm: 30, how: 'burn', from: toward(f, h), by: f.id, heavy: true, push: 2.4 })
 }
 export const spray = 5.2
 during['burst'] = (g, f) => {
@@ -262,7 +262,7 @@ during['burst'] = (g, f) => {
   if (h.act?.name === 'dodge' || dist(f, h) > spray || h.z - f.z > beam.high) return
   a.struck.push('hero')
   h.vein = Math.min(100, h.vein + 2)
-  harmHero(g, { harm: 26, how: 'crush', from: toward(f, h), by: f.kind, heavy: true, push: 4.5 })
+  harmHero(g, { harm: 26, how: 'crush', from: toward(f, h), by: f.id, heavy: true, push: 4.5 })
 }
 // 画面へ渡す光。溜めの間は細く、にらむ瞬間は広く強い。鏡が割れる時は、返った光も一瞬だけ見せる。
 export const flash = 26

@@ -1,6 +1,7 @@
 import { clamp, dist } from '../core/math.ts'
 import { Cast, Volumes, type Drawn, type Subject } from '../body/index.ts'
 import { Air } from '../render/air.ts'
+import { fireOf, frames } from '../render/sprites.ts'
 import { cutaway, severed } from '../render/cut.ts'
 import { Sight, type Lamp } from '../render/sight.ts'
 import { type Camera } from '../render/screen.ts'
@@ -9,6 +10,7 @@ import { Scuffs } from '../render/scuffs.ts'
 import { type Shot, type Stage, type Thing } from '../render/stage.ts'
 import { lasts, where } from '../sim/shade.ts'
 import { beam, rays } from '../sim/bosses/eye.ts'
+import { nape, tied } from '../sim/tendon.ts'
 import { doorsNear, middle, opened, outward } from '../sim/doors.ts'
 import { foeOf } from '../sim/data/foes.ts'
 import type { Game } from '../sim/game.ts'
@@ -19,6 +21,7 @@ import { places } from '../world/chart.ts'
 import { dry } from '../world/land.ts'
 import { landing, namesIn, type Chamber, type Item, type Pos } from '../world/site.ts'
 import { Eye, leanOf } from './camera.ts'
+import { leaving } from './ashore.ts'
 import { Carver } from './carver.ts'
 import { Effects } from './effects.ts'
 import { Watch } from './framing.ts'
@@ -54,7 +57,7 @@ const hues = {
   blaze: [1.4, 0.66, 0.2],
   window: [1.2, 0.78, 0.4],
   sky: [0.62, 0.8, 1.12],
-  blood: [1.35, 0.42, 0.1],
+  blood: [1.35, 0.34, 0.12],
 } as const
 export class Scene {
   private cold: ReadonlySet<number> = new Set()
@@ -357,6 +360,8 @@ export class Scene {
         key,
         cone: { turn, half, level: z + beam.level },
       })
+    const boat = leaving(g, k, beat)
+    if (boat) lamps.push(boat.lamp)
     this.sight.illuminate(g.space, lamps, h)
     const mine = g.lamps.some((l) => l.by === 'hero'),
       lit = clamp(g.shown * 1.2)
@@ -411,7 +416,9 @@ export class Scene {
         continue
       }
       if (f.form['hidden'] && !(f.form['hidden'] < 1) && !burrowing(f)) continue
-      this.person(foeSubject(g, f, p, k, beat, fade), seconds)
+      const s = foeSubject(g, f, p, k, beat, fade)
+      if (f.kind === 'oswald') s.ties = tied(g, f).map((m) => nape(this.place(m.id, m, k), m.rise))
+      this.person(s, seconds)
       // 主人公に見えていて、間合いに入っている敵。物に隠れた時に、主人公と一緒に透かす。
       if (
         f.dead === undefined &&
@@ -427,7 +434,7 @@ export class Scene {
         figures.push({ x: p.x, y: p.y, z: p.z, tall: f.dead === undefined ? d.tall : 0.4 })
     }
     for (const f of Object.values(state.folk)) {
-      if (!f.alive || f.place === 'away' || f.place === 'moving') continue
+      if (!f.alive || ['away', 'moving', 'band'].includes(f.place)) continue
       if (f.layer !== eye.layer || Math.hypot(f.x - h.x, f.y - h.y) > 22) continue
       const p = this.place(`folk/${f.id}`, f, k)
       const other = site.room({ ...p, z: p.z + 0.2 })
@@ -477,8 +484,11 @@ export class Scene {
         seconds,
       )
 
+    for (const s of boat?.riders ?? []) this.person(s, seconds)
+
     // 物と粒。
-    objects(g, this.things, (p) => this.sight.sees(p), k)
+    objects(g, this.things, (p) => this.sight.sees(p), k, beat)
+    if (boat) this.things.push(...boat.thrown)
     marks(g, this.scuffs, o.gore)
     shadows(g, this.scuffs, (f) => this.place(f.id, f, k))
     if (this.ghost) builtThings(this.ghost, this.things)
@@ -496,7 +506,7 @@ export class Scene {
         eye,
         this.sight,
         (f) => !!this.shown.get(f.id),
-        { indoors, under },
+        { indoors, under, angle: this.eye.angle },
         seconds,
         dt,
       ),
@@ -598,14 +608,8 @@ export class Scene {
         ca = Math.cos(this.eye.angle),
         sa = Math.sin(this.eye.angle)
       const lean = clamp(-(vx * ca - vy * sa) * 2.1, -8, 8)
-      this.air.flame(
-        l.kind === 'candle' ? 'candle' : 'flame',
-        pose,
-        at[0],
-        at[1],
-        at[2] - 0.06,
-        lean,
-      )
+      const { list, down } = this.torchOf(l.kind)
+      this.air.flame(list, pose, at[0], at[1], at[2] - down, lean)
       return
     }
     if (!l.flame) return
@@ -617,33 +621,46 @@ export class Scene {
       g.space.ray(l.layer, { x: h.x, y: h.y, z: h.z + 1.5 }, l) < 0.94
     )
       return
-    const puff = { glow: open ? 2 : 1 } as const
+    const glow = open ? 2 : 1
+    // 器の縁が炎の根元を隠せるよう、手前へは少ししか寄せない。
     if (l.kind === 'blaze') {
-      const n = Math.max(1, Math.round(l.flame * 3))
+      // 燃え広がった所は、大小の火を散らして埋める。
+      const n = Math.max(1, Math.round(l.flame * 5))
       for (let i = 0; i < n; i++) {
         const a = i * 2.4,
-          r = l.flame * 0.7 * Math.sqrt(i / n)
+          r = l.flame * 0.8 * Math.sqrt(i / n),
+          wide = Math.min(0.62, 0.3 + l.flame * 0.3) * (i % 3 === 1 ? 0.6 : i % 3 === 2 ? 0.8 : 1)
         this.air.flame(
-          'fire',
-          pose + i * 3,
+          fireOf(wide * this.camera.k),
+          pose * (1 + (i % 4) * 0.08) + i * 5,
           l.x + Math.cos(a) * r,
           l.y + Math.sin(a) * r,
-          l.z - 0.5,
+          l.z - 0.4,
           0,
-          puff,
+          { glow },
         )
       }
-    } else if (l.kind === 'candle') this.air.flame('candle', pose, l.x, l.y, l.z, 0, puff)
-    else if (l.kind === 'fire' || l.kind === 'torch')
+    } else if (l.kind === 'candle')
+      this.air.flame(this.torchOf(l.kind).list, pose, l.x, l.y, l.z, 0, { glow })
+    else if (l.kind === 'fire' || l.kind === 'torch') {
+      const vessel = l.kind === 'fire' && l.flame > 0.25
       this.air.flame(
-        l.flame > 0.25 && l.kind === 'fire' ? 'fire' : 'flame',
+        vessel ? fireOf(l.flame * 1.75 * this.camera.k) : this.torchOf(l.kind).list,
         pose,
         l.x,
         l.y,
-        l.z - (l.flame > 0.25 && l.kind === 'fire' ? 0.45 : 0),
+        l.z - (vessel ? 0.4 : 0),
         0,
-        puff,
+        vessel ? { glow, near: l.flame > 0.4 ? 0.45 : 0.03 } : { glow },
       )
+    }
+  }
+  // 手に持つ火と蝋燭。引いた画面では、倍率に合う小さな絵へ替える。
+  private torchOf(kind: string) {
+    const { k } = this.camera
+    if (kind === 'candle')
+      return { list: frames[k > 36 ? 'candle' : k > 20 ? 'candleMid' : 'candleFar'], down: 0.06 }
+    return k > 36 ? { list: frames.flame, down: 0.06 } : { list: fireOf(0.23 * k), down: 0.02 }
   }
   private ids = new Map<string, number>()
   private idOf(id: string) {
@@ -710,10 +727,12 @@ export class Scene {
       paused,
     }
   }
-  // 主人公の体だけ、読み込みの間に先に彫っておく。
+  // 主人公の体と、降ろされた時に見える舟だけを、読み込みの間に先に彫っておく。
   carve(g: Game) {
     const h = this.place('hero', g.state.hero, 1)
-    return this.carver.ready(heroSubject(g, h, 1, 0))
+    return [heroSubject(g, h, 1, 0), ...(leaving(g, 1, 0)?.riders ?? [])]
+      .map((s) => this.carver.ready(s))
+      .every(Boolean)
   }
 }
 const lightning = (t: number) => {

@@ -6,7 +6,7 @@ import { Space } from '../src/world/space.ts'
 
 // 飛ぶ敵と水の中の敵は、歩いて行けない所にいてよい。
 const aloft = new Set(['harpy', 'wyvern', 'gargoyle', 'crow', 'flies'])
-const wet = new Set(['drowned', 'sunken', 'kelpie', 'leech'])
+const wet = new Set(['drowned', 'congregation', 'kelpie', 'leech'])
 const lines = roads.map((r) => curved(r.path, 4))
 type Aim = Pos & { id: string; near?: number }
 const far = (p: Pos, a: Pos) => Math.hypot(p.x - a.x, p.y - a.y, (p.z - a.z) * 4)
@@ -57,8 +57,7 @@ export function unreached(site: Site, flags: readonly string[], region?: string)
   const space = new Space(site),
     router = new Router(space)
   const aims: Aim[] = [
-    ...site.stores.map((s) => ({ ...s, near: s.reach ?? 1.5 })),
-    ...site.posts.map((p) => ({ ...p, near: p.reach ?? 1.6 })),
+    ...reachable(site),
     ...site.seats.filter((s) => !aloft.has(s.kind) && !wet.has(s.kind)),
     ...site.passages.flatMap((p) => [
       { ...p.a, id: `${p.id}/a`, when: p.when },
@@ -68,7 +67,11 @@ export function unreached(site: Site, flags: readonly string[], region?: string)
     // 舟だけで寄れる置き場は、地域の試験で別に確かめる。
     .filter(
       (a) =>
-        !a.id.includes('/afloat/') && site.shown(a) && (!region || a.id.split('/')[1] === region),
+        !a.id.includes('/afloat/') &&
+        // 囲いの死者は、柵の外から見せる。
+        a.id !== 'foe/village/pen' &&
+        site.shown(a) &&
+        (!region || a.id.split('/')[1] === region),
     )
   // 歩いて着けた所。次の行き先は、道かこの中の近い所から探す。
   const been: Pos[] = site.passages
@@ -145,13 +148,15 @@ export function unreached(site: Site, flags: readonly string[], region?: string)
   return [...lost, ...sealed(site, space, region)]
 }
 
+// 手を伸ばす物と、届く距離。沖の舟を描く所は、歩いて行く所ではない。
+const reachable = (site: Site) => [
+  ...site.stores.map((s) => ({ ...s, near: s.reach ?? 1.5 })),
+  ...site.posts.map((p) => ({ ...p, near: p.reach ?? 1.6 })).filter((p) => p.use !== 'parade'),
+]
 // 周りの立てる所のどこからも、壁に遮られて手が届かない置き場と使う所を集める。
 function sealed(site: Site, space: Space, region?: string) {
   const out: string[] = []
-  for (const a of [
-    ...site.stores.map((s) => ({ ...s, near: s.reach ?? 1.5 })),
-    ...site.posts.map((p) => ({ ...p, near: p.reach ?? 1.6 })),
-  ]) {
+  for (const a of reachable(site)) {
     if (!site.shown(a) || (region && a.id.split('/')[1] !== region)) continue
     let ok = false
     for (let r = 0; r < a.near && !ok; r += 0.12)

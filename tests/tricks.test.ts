@@ -60,7 +60,7 @@ describe('神の血を塗った武器', () => {
     const h = bloody.g.state.hero
     expect(h.bag).toEqual([])
     expect(h.right!.coat).toBe(13)
-    // 使った量は、結末と心臓を守るものに影響する。
+    // 使った量は、結末と墓守に影響する。
     expect(bloody.g.state.used.blood).toBe(1)
     h.right!.coat = 1
     put(bloody.g, 'walker', 1.1, 0, { ...dummy(), hp: 900 })

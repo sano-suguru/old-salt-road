@@ -63,7 +63,7 @@ async function run(name: string, spot: Spot) {
       .click({ timeout: 90_000 })
   await press('世界を選ぶ')
   await press('ここで始める')
-  await press('このクラスで始める')
+  await press('この人で始める')
   const playing = () =>
     page.waitForFunction(() => window.app.mode === 'play', undefined, { timeout: 120_000 })
   await playing()

@@ -1,6 +1,6 @@
 import { cloud, fract } from '../grain.ts'
-import { wrap, type Glow, type Parts, type Solid } from '../part.ts'
-import { box, egg, put, rod, stuff, tube } from '../shapes.ts'
+import { wrap, type Parts, type Solid } from '../part.ts'
+import { box, egg, put, rod, stuff } from '../shapes.ts'
 import { tone } from '../tones.ts'
 import { beam, type Shape } from './city.ts'
 import { bell } from './cityadd.ts'
@@ -62,50 +62,10 @@ const dropped: Shape = (x, y, z) => {
   twist(rod(x, y, z, [2.02, 0.1, 4.7], [1.6, 0.3, 3.3], 0.07), z)
   twist(rod(x, y, z, [1.95, 0.2, 1.3], [1.3, 0.8, 0.08], 0.07), x)
 }
-// 都の街灯。油の代わりに、神の血を満たした瓶を鉄の爪で掴んでいる。
-const stem: Shape = (x, y, z) => {
-  put(tube(x, y, z - 0.18, 0.25 - 0.08 * Math.max(0, z), 0.2), stuff.dressed, x, z, 0.5)
-  put(rod(x, y, z, [0, 0, 0.3], [0, 0, 2.9], 0.065), stuff.iron, 0, 0, 0.3)
-  put(tube(x, y, z - 1.35, 0.1, 0.05), stuff.iron, 0, 0, 0.8)
-  // 蔓のように巻く腕。
-  let px = 0,
-    pz = 2.7
-  for (let i = 1; i <= 6; i++) {
-    const t = (i / 6) * 2.7,
-      qx = 0.52 - 0.52 * Math.cos(t),
-      qz = 2.7 + 0.42 * Math.sin(t)
-    put(rod(x, y, z, [0, px, pz], [0, qx, qz], 0.045), stuff.iron, 0, 0, 0.4)
-    px = qx
-    pz = qz
-  }
-  put(rod(x, y, z, [0, px, pz], [0, 0.94, 2.62], 0.03), stuff.iron)
-  const v = y - 0.94
-  put(tube(x, v, z - 2.6, 0.17, 0.03), stuff.iron, 0, 0, 0.8)
-  for (let i = 0; i < 5; i++) {
-    const t = i * 1.2566
-    const e = [Math.cos(t), Math.sin(t)] as const
-    put(
-      rod(x, v, z, [e[0] * 0.15, e[1] * 0.15, 2.6], [e[0] * 0.2, e[1] * 0.2, 2.36], 0.022),
-      stuff.iron,
-    )
-    put(
-      rod(x, v, z, [e[0] * 0.2, e[1] * 0.2, 2.36], [e[0] * 0.09, e[1] * 0.09, 2.08], 0.022),
-      stuff.iron,
-    )
-  }
-}
-const lit: Shape = (x, y, z) => {
-  stem(x, y, z)
-  put(egg(x, y - 0.94, z - 2.33, 0.135, 0.135, 0.21), stuff.vein)
-}
-const post: readonly Solid[] = [
-  { x: 0, y: 0, w: 0.3, d: 0.3, z0: 0, z1: 2.8, look: false, stuff: 'metal' },
-]
 const legs: readonly Solid[] = [
   { x: -2.05, y: 0, w: 0.4, d: 2.5, z0: 0, z1: 3, look: false, stuff: 'wood' },
   { x: 2.05, y: 0, w: 0.5, d: 2.5, z0: 0, z1: 3, look: false, stuff: 'wood' },
 ]
-const flask: Glow = { x: 0, y: 0.94, z: 2.3, kind: 'blood', power: 1.25, reach: 8.5, flame: 0 }
 export const bells: Parts = {
   bellGreat: {
     lo: [-2.5, -1.5, -0.5],
@@ -120,22 +80,5 @@ export const bells: Parts = {
     form: wrap(dropped),
     growth: { moss: 0.12, seed: 81 },
     solids: [...legs, { x: 0, y: 0, w: 2.2, d: 2.2, z0: 0, z1: 1.6, stuff: 'metal' }],
-  },
-  lampBlood: {
-    lo: [-0.35, -0.35, -0.1],
-    hi: [0.35, 1.25, 3.3],
-    form: wrap(lit),
-    growth: { moss: 0.2 },
-    slack: 0.06,
-    solids: post,
-    glows: [flask],
-  },
-  lampEmpty: {
-    lo: [-0.35, -0.35, -0.1],
-    hi: [0.35, 1.25, 3.3],
-    form: wrap(stem),
-    growth: { moss: 0.2 },
-    slack: 0.06,
-    solids: post,
   },
 }

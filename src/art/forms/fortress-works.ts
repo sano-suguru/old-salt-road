@@ -1,3 +1,4 @@
+import { crest } from '../crest.ts'
 import { chance, clamp, cloud, fract, step } from '../grain.ts'
 import type { Part } from '../part.ts'
 import { box, egg, put, rod, stuff, tube } from '../shapes.ts'
@@ -173,11 +174,12 @@ export function bonePillar(): Part {
       wide: 0.55,
     })
     // 梁を受ける台。
-    ashlar(box(x, y, z - 5.05, 0.66, 0.66, 0.13), Math.abs(x) > Math.abs(y) ? y : x, z, {
+    // 目地が天面で十字に交わらないよう、一枚の石にする。
+    ashlar(box(x, y, z - 5.05, 0.66, 0.66, 0.13), x + 1.5, z, {
       seed: 3,
       bone: () => 0.5,
       tall: 0.5,
-      wide: 0.7,
+      wide: 3,
     })
     // 縛った鉄の帯と、挿した釘。
     const l = Math.hypot(x - 0.03, y)
@@ -187,7 +189,7 @@ export function bonePillar(): Part {
   m.block(0, 0, 0.72, 0.72, 0, 5.1).block(0, 0, 1.36, 1.36, -0.6, 0.34)
   return m.part({ moss: 0.24, ivy: 0.05 })
 }
-// 光を返す大きな鏡。+x を向く。表は磨いた銀、裏は板と鉄の十字。
+// 光を返す大きな鏡。+x を向く。表は磨いた銀、裏は板と鉄の印。
 export function mirror(): Part {
   const m = new Mason(139)
   m.add([-1.2, -1.45, -0.3], [1.2, 1.45, 3.05], (x, y, z) => {
@@ -244,10 +246,7 @@ export function mirror(): Part {
         y,
         chance(Math.floor(y / 0.22), 4, 4) * 0.6,
       )
-    iron(
-      Math.max(Math.min(Math.abs(y), Math.abs(q)) - 0.05, Math.abs(p + 0.09) - 0.03, r - 0.98),
-      0.4,
-    )
+    iron(Math.max(crest(y, q - 0.2, 0.42), Math.abs(p + 0.09) - 0.03, r - 0.98), 0.4)
   })
   m.block(0, 0, 1.5, 1.5, -0.2, 0.4)
   m.block(0, 0, 0.3, 2.4, 0.4, 2.8, { stuff: 'metal', look: true })

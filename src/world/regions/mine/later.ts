@@ -71,7 +71,7 @@ export function later(s: Site) {
     { x: 1006, y: 515.4 },
     [
       ['bloodVein', 0, 0, 0.3],
-      ['mineCartTipped', 5, 1.4, 1.1],
+      ['sledgeTipped', 5, 1.4, 1.1],
       ['stainD', 2.4, 2],
     ],
     [

@@ -5,7 +5,6 @@ import { foeOf } from './data/foes.ts'
 import { doorState, middle } from './doors.ts'
 import { spawn } from './foes/spawn.ts'
 import type { Game } from './game.ts'
-import { onWatch } from './watch.ts'
 import { folkIds, hourOf, isNight, nightOf, rate, type FolkId } from './state.ts'
 
 // 夜に別の土地から流れてくる者と、住民の夜の結果。
@@ -79,7 +78,7 @@ function outskirts(g: Game, kind: string, from: number) {
   }
   return undefined
 }
-export const guardMost = 2
+export const guardMost = 1
 // 朝になった時に、夜の結果をまとめて決める。
 export function dawn(g: Game) {
   const { state } = g,
@@ -92,17 +91,14 @@ export function dawn(g: Game) {
   }
   const r = g.random('folk'),
     risk = { quiet: 0.02, few: 0.12, horde: 0.3 }[state.night.kind] + stakesOf(g) * 0.04
-  const guard = onWatch(g)
   let lost = 0
   for (const id of folkIds) {
     const f = state.folk[id]
-    if (!f.alive || !f.invited || f.place !== 'home') continue
+    if (!f.alive || f.place !== 'home') continue
     let v = risk
     if (state.night.guard.includes(id)) v *= 0.08
     v *= 1 - Math.min(0.6, boardsOf(g, id) * 0.12)
     if (id === 'till') v *= 0.5
-    // 見張りが先に気づけば、戸を押さえる間がある。
-    if (guard && guard.id !== id) v *= guard.through ? 0.7 : 0.85
     if (r() >= v || lost) continue
     lost++
     lose(g, id)
@@ -133,8 +129,8 @@ export function lose(g: Game, id: FolkId) {
   f.alive = false
   f.died = g.state.time
   g.set(`lost/${id}`, 1)
-  // 子どもの姿の敵は作らない。ティルは朝に姿がなく、戻らない。
-  if (id === 'till') return
+  // 子どもの姿の敵は作らない。ティルは朝に姿がなく、戻らない。血に根を張った者と、首だけの者も起き上がらない。
+  if (id === 'till' || id === 'buyer' || id === 'clerk') return
   // 本人と分かる姿で、住んでいた所に起き上がる。
   const p = homeOf(g, id) ?? f
   spawn(

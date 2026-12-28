@@ -7,7 +7,7 @@ import type { Game } from '../game.ts'
 import { guardOf, harmHero } from '../hurt.ts'
 import { rate, type Foe } from '../state.ts'
 import { hurtFoe } from '../strike.ts'
-import { apart, pulse } from './move.ts'
+import { apart, pulse, tumble } from './move.ts'
 import { hostile, type View } from './sense.ts'
 
 // 敵の攻撃。予備動作の間は向きだけを追い、当たりの間に触れた相手へ一度だけ与える。
@@ -140,10 +140,7 @@ export function swing(g: Game, f: Foe, d: FoeDef, v: View): boolean {
   }
   // 飛びかかりを外すと、倒れ込んでから起き上がる。
   if (a.t === wind + hit && b.name === 'leap' && !a.struck.length && d.size === 'human') {
-    f.form['fallen'] = 1
-    g.sound('fall', f, 10, { by: f.id, stuff: 'flesh' })
-    f.stagger = 30
-    delete f.act
+    tumble(g, f, 44)
     return true
   }
   if (a.t >= wind + hit + rest) {
@@ -254,7 +251,7 @@ export function strikeHero(g: Game, f: Foe, d: FoeDef, b: Blow) {
     harm: b.harm * strengthOf(f),
     how: b.how,
     from,
-    by: f.kind,
+    by: f.id,
     heavy: d.size === 'large' || d.size === 'boss',
     ...(b.push ? { push: b.push } : {}),
   })
@@ -286,7 +283,7 @@ function hold(g: Game, f: Foe, d: FoeDef): boolean {
   f.vy = ((h.y - f.y) / (s || 1)) * (s - want) * 8
   const b = d.blows.find((o) => o.grip)
   if (a.t % 26 === 14 && b?.harm) {
-    harmHero(g, { harm: b.harm * strengthOf(f), how: 'bite', by: f.kind, from: f.facing })
+    harmHero(g, { harm: b.harm * strengthOf(f), how: 'bite', by: f.id, from: f.facing })
     g.sound('chew', f, 7, { by: f.id, who: f.kind })
   }
   // 桟橋の上の相手は、縁から水へ引きずり落とす。
@@ -310,7 +307,7 @@ function hold(g: Game, f: Foe, d: FoeDef): boolean {
       h.y += (gy / n) * 0.022
       g.space.push(h, 0.27, 1.7)
     }
-    if (g.space.depth(h) > 1.2 && a.t % 20 === 0) harmHero(g, { harm: 5, how: 'drown', by: f.kind })
+    if (g.space.depth(h) > 1.2 && a.t % 20 === 0) harmHero(g, { harm: 5, how: 'drown', by: f.id })
   }
   return false
 }

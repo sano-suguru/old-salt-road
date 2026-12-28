@@ -1,11 +1,12 @@
 import { count } from '../../sim/bag.ts'
 import { itemOf } from '../../sim/data/items.ts'
+import { people } from '../../sim/data/people.ts'
 import type { Game } from '../../sim/game.ts'
 import type { FolkId } from '../../sim/state.ts'
 import { stock, topicsFor, words, worth } from '../../sim/story.ts'
 import { button, el } from '../dom.ts'
 import { icon } from '../icons.ts'
-import { folkNames, folkRoles, stackWords } from '../words.ts'
+import { stackWords } from '../words.ts'
 import type { Send } from './bag.ts'
 
 // 会話。聞いた言葉を上に残し、下で次に話すことを選ぶ。
@@ -31,8 +32,8 @@ export function talkPanel(
     el(
       'header',
       '',
-      el('h2', '', folkNames[who]),
-      el('small', '', folkRoles[who]),
+      el('h2', '', people[who].name),
+      el('small', '', people[who].role),
       el('span', 'grow'),
       button('立ち去る', close, 'plain'),
     ),
@@ -77,7 +78,7 @@ export function talkPanel(
         ),
       )
     }
-    if (f.invited || f.trust > 0 || f.met)
+    if (f.met)
       asks.append(
         button('物を交換する', () => {
           v.trade = { give: new Map(), get: new Map() }
@@ -120,7 +121,7 @@ function tradeView(g: Game, v: TalkView, send: Send, redraw: () => void) {
     f = g.state.folk[who]
   let mine = 0,
     theirs = 0
-  for (const [i, n] of give) if (h.bag[i]) mine += worth({ ...h.bag[i], n })
+  for (const [i, n] of give) if (h.bag[i]) mine += worth({ ...h.bag[i], n }, who)
   for (const [id, n] of get) theirs += worth({ id, n })
   const need = theirs * (1.1 - Math.min(0.35, f.trust * 0.05))
   const fair = theirs > 0 && mine >= need

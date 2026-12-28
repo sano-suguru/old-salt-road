@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest'
+import { fireAt, fireCell, fireFrames, fireSizes } from '../src/render/fire.ts'
+import { skyOf } from '../src/render/sky.ts'
+
+const at = (hour: number) => skyOf({ hour, weather: 'clear', strength: 1, layer: 0, seconds: 0 })
+const long = ([x, y]: readonly number[]) => Math.hypot(x!, y!)
+const light = ([r, g, b]: readonly number[]) => r! * 0.3 + g! * 0.59 + b! * 0.11
+const count = (wide: number, pose: number) => {
+  const { w, h } = fireCell(wide)
+  let n = 0
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (fireAt(wide, pose, x, y)) n++
+  return n
+}
+describe('空の光', () => {
+  it('影は朝と夕方に長く、反対の向きへ伸びる', () => {
+    const [morning, noon, evening] = [at(7), at(12.5), at(18)] as const
+    expect(long(morning.slant)).toBeGreaterThan(long(noon.slant) * 1.6)
+    expect(long(evening.slant)).toBeGreaterThan(long(noon.slant) * 1.6)
+    expect(morning.slant[0]).toBeGreaterThan(0.3)
+    expect(evening.slant[0]).toBeLessThan(-0.3)
+  })
+  it('影の向きは少しずつ進み、昼と夜が入れ替わる時だけ、直射を弱めてから飛ぶ', () => {
+    let last = at(0)
+    for (let m = 1; m <= 24 * 60; m++) {
+      const now = at(m / 60),
+        jump = Math.hypot(now.slant[0] - last.slant[0], now.slant[1] - last.slant[1])
+      if (jump > 0.12) expect(light(now.sun)).toBeLessThan(light(at(12).sun) * 0.12)
+      last = now
+    }
+  })
+  it('夜の光は、青が赤の1.4倍を超えない', () => {
+    const { sun, sky } = at(23)
+    expect(sun[2] / sun[0]).toBeLessThan(1.4)
+    expect(sky[2] / sky[0]).toBeLessThan(1.4)
+  })
+})
+describe('火の絵', () => {
+  it('どの大きさのどのコマにも火があり、大きいほど広い', () => {
+    let last = 0
+    for (const wide of fireSizes) {
+      const all = Array.from({ length: fireFrames }, (_, p) => count(wide, p))
+      expect(Math.min(...all)).toBeGreaterThan(last)
+      last = Math.min(...all)
+    }
+  })
+  it('一巡すると初めの形に戻る', () => {
+    const { w, h } = fireCell(21)
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) expect(fireAt(21, fireFrames, x, y)).toBe(fireAt(21, 0, x, y))
+  })
+})

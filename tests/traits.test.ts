@@ -72,7 +72,7 @@ describe('敵の特性', () => {
     expect(g.state.hero.soaked).toBeGreaterThan(g.state.time)
     expect(g.state.hero.hp).toBeGreaterThan(90)
   })
-  it('つながった死者は、弱ると二つに裂け、別々に追ってくる', () => {
+  it('道連れは、弱ると二つに裂け、別々に追ってくる', () => {
     const g = arena({ time: night }),
       f = put(g, 'paired', 4, 0, hunting(g))
     expect(alive(g, 'walker')).toHaveLength(0)
@@ -99,7 +99,7 @@ describe('敵の特性', () => {
     })
     expect(down).toBeGreaterThan(30)
   })
-  it('遺体を運ぶ巨人は、辺りの遺体を拾って背負う', () => {
+  it('担ぎ屋は、辺りの遺体を拾って背負う', () => {
     const g = arena({ time: night }),
       f = put(g, 'bearer', 20, 0, { form: { load: 0 } })
     const body = put(g, 'walker', 26, 0)

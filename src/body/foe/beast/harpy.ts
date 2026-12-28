@@ -14,7 +14,7 @@ import { homes, type Parts, type Rig } from './rig.ts'
 import { hull, legParts, lock, part, paw } from './shape.ts'
 import { birdWing, fanned, furled, plume } from '../wing/bird.ts'
 
-// 人面の鳥。烏の体に、長い髪を垂らした青白い人の顔が付く。
+// 人面鳥。烏の体に、長い髪を垂らした青白い人の顔が付く。
 const unit = 1 / 48
 export const rig: Rig = {
   tall: 0.8,

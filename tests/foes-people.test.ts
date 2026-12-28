@@ -12,9 +12,9 @@ const acts: Record<string, readonly string[]> = {
   ghoul: ['claw', 'bite', 'leap', 'call'],
   drowned: ['grab', 'drag', 'maul'],
   hand: ['seize'],
-  bannerman: ['wave', 'slash', 'thrust', 'stamp', 'plant'],
-  blackKnight: ['slash', 'heavy', 'thrust', 'bash', 'point', 'kneel'],
-  blind: ['slam', 'sweep', 'grope', 'hark', 'charge', 'hurl'],
+  oswald: ['crank', 'slash', 'thrust', 'stamp', 'anchor'],
+  wolfram: ['slash', 'heavy', 'thrust', 'bash', 'point', 'kneel'],
+  golm: ['slam', 'sweep', 'grope', 'hark', 'charge', 'hurl'],
 }
 const forms: Record<string, readonly Record<string, number>[]> = {
   bloated: [{ swell: 1 }],
@@ -22,9 +22,9 @@ const forms: Record<string, readonly Record<string, number>[]> = {
   headless: [{ thrown: 1 }],
   drowned: [{ deep: 0.8 }],
   hand: [{ held: 1 }],
-  bannerman: [{ burn: 0.5 }, { flag: 0, phase: 2 }],
-  blackKnight: [{ drain: 1 }, { phase: 2, drain: 0.5 }],
-  blind: [{ pinned: 1 }],
+  oswald: [{ burn: 0.5 }, { reel: 0, phase: 2 }],
+  wolfram: [{ drain: 1 }, { phase: 2, drain: 0.5 }],
+  golm: [{ pinned: 1 }],
 }
 const minds = ['idle', 'work', 'wander', 'wary', 'notice', 'chase', 'rest', 'eat', 'flee'] as const
 const count = (kind: string, more: Partial<Subject>) => play(kind, more, 0)[0]!.out.count
@@ -112,9 +112,9 @@ test.each(kinds)('%s は動作の前後で姿が飛ばない', (kind) => {
     if (before.length) most = Math.max(most, ...now.map((v, k) => Math.abs(v - before[k]!)))
     before = now
   }
-  expect(most).toBeLessThan(kind === 'blind' ? 0.75 : 0.45)
+  expect(most).toBeLessThan(kind === 'golm' ? 0.75 : 0.45)
 })
-const giants = new Set(['bannerman', 'blackKnight', 'blind'])
+const giants = new Set(['oswald', 'wolfram', 'golm'])
 test.each(kinds)('%s の断面は決めた画素の数に収まる', (kind) => {
   let most = 0
   for (const state of [{}, ...states(kind)])

@@ -15,8 +15,8 @@ import {
   tube,
 } from '../shapes.ts'
 import { special, tone } from '../tones.ts'
-
-const TAU = Math.PI * 2
+import { dipped } from './cloth.ts'
+import { sinew, strand } from './sinew.ts'
 
 // 縦板を n 枚並べた戸。蝶番の下端が原点で、板ごとに上下の端がずれる。
 const leaf = (
@@ -216,14 +216,14 @@ export function curtain(x: number, y: number, z: number) {
   // 右端の輪が外れて垂れ、裾は破れている。
   const sag = x > 0.18 ? (x - 0.18) ** 2 * 2.6 : 0,
     fold = 0.05 * Math.sin(x * 21 + Math.sin(z * 2) * 0.8),
-    hem = 0.12 + 0.2 * cloud(x * 5, 2, 2) + (x < -0.3 ? 0.25 : 0)
+    low = 0.12 + 0.2 * cloud(x * 5, 2, 2) + (x < -0.3 ? 0.25 : 0)
   const d = Math.max(
     Math.abs(y - fold) - 0.042,
     Math.abs(x + 0.02 * z) - 0.56,
     z - 2 + sag,
-    hem - z,
+    low - z,
   )
-  dye(d * 0.7, tone.cloth, 0.3 + fold * 3.4 + (z < 0.5 ? -0.12 : 0), 0.14)
+  dipped(d * 0.7, x, (2 - z) / 1.85, 4, 1, fold * 1.6)
 }
 export const ladder = (tall: number) => (x: number, y: number, z: number) => {
   // 段の間隔は 2.75/10 m。上下に継いでも揃う。
@@ -630,32 +630,40 @@ export function winch(x: number, y: number, z: number) {
   const q = z - 0.8,
     l = Math.hypot(y, q)
   put(Math.max(l - 0.09, Math.abs(x) - 0.66), stuff.wood, x, y, 0.6)
-  put(Math.max(l - 0.16 - (x < 0.1 ? 0.035 : 0), Math.abs(x) - 0.36), stuff.rope, x * 1.1, 0)
-  // 歯止めの付いた鉄の歯車と、十字の握り
-  const a = Math.atan2(q, y)
-  put(
-    Math.max(l - 0.2 - (fract((a * 10) / TAU) < 0.5 ? 0.045 : 0), Math.abs(x + 0.42) - 0.034),
-    stuff.iron,
-    0,
-    0,
-    0.8,
+  const wind = Math.abs(fract(x / 0.1) - 0.5)
+  strand(
+    Math.max(l - 0.2 + 0.06 * wind - (x < 0.1 ? 0.035 : 0), Math.abs(x) - 0.36),
+    Math.atan2(q, y) * 0.2 + Math.floor(x * 10),
+    wind * 4,
+    2,
   )
-  for (const t of [0.5, 2.07])
-    put(
-      rod(
-        x,
+  // 胴に差した骨の柄と、逆回りを止める木の鉤
+  for (const s of [-0.62, 0.64])
+    for (const t of s < 0 ? [1.3] : [0.5, 2.07])
+      put(
+        rod(
+          x,
+          y,
+          q,
+          [s, Math.cos(t) * -0.42, Math.sin(t) * -0.42],
+          [s, Math.cos(t) * 0.42, Math.sin(t) * 0.42],
+          0.042,
+        ),
+        stuff.bone,
+        z,
         y,
-        q,
-        [0.64, Math.cos(t) * -0.42, Math.sin(t) * -0.42],
-        [0.64, Math.cos(t) * 0.42, Math.sin(t) * 0.42],
-        0.036,
-      ),
-      stuff.wood,
-      z,
-      y,
-      1,
-    )
-  put(rod(x, y, z, [0.02, 0.17, 0.74], [0.06, 0.62, 0.03], 0.034), stuff.rope, 0, z)
+        0.7,
+      )
+  put(rod(x, y, z, [-0.62, -0.4, 0.1], [-0.62, -0.12, 0.46], 0.034), stuff.timber, z, y, 0.6)
+  sinew(
+    [
+      [0.02, 0.17, 0.74],
+      [0.05, 0.42, 0.3],
+      [0.06, 0.62, 0.03],
+    ],
+    0.036,
+    3,
+  )(x, y, z)
 }
 const bell = (x: number, y: number, z: number, r: number, h: number) => {
   const l = Math.hypot(x, y),

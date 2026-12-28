@@ -17,6 +17,8 @@ type Vault = {
 export const climbStep = 0.52
 // これより急な斜面は、手をついて登り下りする。
 export const bank = 0.65
+// これより急な地面は崖で、登れない。島のどこへも、崖を登らずに行ける。
+export const cliff = 1.5
 export const slowed = (pitch: number) =>
   Math.abs(pitch) < bank ? 1 : clamp(1.4 - Math.abs(pitch) * 0.6, 0.4)
 // 足を上げずに越えられる高さ。人より大きな体は、低い家具も跨ぐ。
@@ -122,6 +124,11 @@ export class Space {
     if (this.deck(p.layer, p.x, p.y, p.z)) return 0
     const rise = (k: number) => this.ground(p.layer, p.x + c * k, p.y + s * k)
     return (rise(1) - rise(-1)) * 2
+  }
+  // 地上の崖か。水に浸かる岸は、泳いで上がれるように除く。
+  sheer(p: Pos): boolean {
+    if (p.layer || this.water(0, p.x, p.y) - p.z > 0.25) return false
+    return Math.hypot(this.pitch(p, 0), this.pitch(p, Math.PI / 2)) > cliff
   }
   // 足元の材。床板と地面で足音と速さを分ける。
   footing(p: Pos): { stuff: string; going: number; noise: number; cover: number; mark: number } {

@@ -2,8 +2,9 @@ import type { Form } from '../bake.ts'
 import { chance, cloud, fract } from '../grain.ts'
 import type { Cover } from '../house.ts'
 import { wrap, type Part, type Solid } from '../part.ts'
-import { box, course, dye, masonry, put, stuff } from '../shapes.ts'
+import { box, course, dye, masonry, put, stuff, egg, rod } from '../shapes.ts'
 import { tone } from '../tones.ts'
+import { vane } from './emblem.ts'
 import { bars, join, type Bar } from './relics.ts'
 import { lantern } from './town.ts'
 import { clad, flags, near, poles, rubble, shed, stead, steppers } from './village-kit.ts'
@@ -194,21 +195,8 @@ export const chapelVillage: Part = (() => {
             { a: [turret - 0.45, t, 7.05], b: [turret + 0.45, t, 7.05], w: 0.05, h: 0.06 },
             { a: [turret + t, -0.45, 7.05], b: [turret + t, 0.45, 7.05], w: 0.05, h: 0.06 },
           ]),
-          {
-            a: [turret, 0, 9.3],
-            b: [turret + 0.05, 0, 10.4],
-            w: 0.035,
-            h: 0.035,
-            stuff: stuff.iron,
-          },
-          {
-            a: [turret - 0.22, 0, 10.05],
-            b: [turret + 0.3, 0, 10.1],
-            w: 0.03,
-            h: 0.03,
-            stuff: stuff.iron,
-          },
         ]),
+        (x, y, z) => vane(x - turret, y, z - 9.45, 0.24, 1),
         poles([[[turret + 0.05, 0, 7.7], [turret + 0.12, 0.05, 7.15], 0.03]]),
         (x, y, z) => {
           const d = Math.max(Math.abs(x - turret) - 0.44, Math.abs(y) - 0.44, 5.3 - z, z - 6.95)
@@ -417,26 +405,65 @@ export const mill: Part = stead(
         { a: [-1.1, 2.2, 5.0], b: [-1.1, 3.5, 5.05], w: 0.08, h: 0.09 },
       ]),
       poles([[[-1.1, 3.35, 5], [-1.08, 3.4, 3.4], 0.028]]),
-      // 歯車と臼。
+      // 水車の軸に差した骨の腕が杵を持ち上げ、丸太の臼へ落とす。
+      near([-1, -2.4, 0], [1.6, -0.9, 3], (x, y, z) => {
+        const axle = Math.hypot(x - 0.3, z - 1.35)
+        put(Math.max(axle - 0.13, y + 1.35), stuff.timber, y, x, 0.4)
+        for (const [i, k] of [0.5, 2.05].entries())
+          put(
+            rod(
+              x,
+              y,
+              z,
+              [0.3 - Math.cos(k) * 0.52, -1.62 - i * 0.3, 1.35 - Math.sin(k) * 0.52],
+              [0.3 + Math.cos(k) * 0.52, -1.62 - i * 0.3, 1.35 + Math.sin(k) * 0.52],
+              0.055,
+            ),
+            stuff.bone,
+            x,
+            z,
+            0.6,
+          )
+        for (const [i, u] of [-0.36, 0.96].entries()) {
+          const up = i ? 0.34 : 0.1
+          put(
+            Math.max(Math.hypot(x - u, y + 1.78) - 0.09, Math.abs(z - 1.2 - up) - 1.05),
+            stuff.timber,
+            z,
+            x,
+            0.7,
+          )
+          // 腕が掛かる鉤と、杵の先の骨。
+          put(
+            box(x - u + (i ? 0.16 : -0.16), y + 1.78, z - 1.2 - up, 0.14, 0.06, 0.05),
+            stuff.timber,
+            x,
+            z,
+            1,
+          )
+          put(egg(x - u, y + 1.78, z - 0.22 - up, 0.13, 0.13, 0.17), stuff.bone, z, x, 0.6)
+        }
+        // 杵を通す横木。
+        for (const h of [1.72, 2.2])
+          put(
+            box(x - 0.3, Math.abs(y + 1.78) - 0.15, z - h, 0.95, 0.04, 0.055),
+            stuff.timber,
+            x,
+            z,
+            h,
+          )
+        for (const u of [-0.6, 1.2])
+          put(box(x - u, y + 1.78, z - 1.15, 0.06, 0.1, 1.15), stuff.timber, z, x, 0.3)
+        const log = Math.max(
+            Math.hypot(y + 1.78, z - 0.2) - 0.32,
+            Math.abs(x - 0.3) - 0.98,
+            z - 0.36,
+          ),
+          bowl = Math.min(Math.hypot(x + 0.36, y + 1.78), Math.hypot(x - 0.96, y + 1.78)) - 0.2
+        put(Math.max(log, -Math.max(bowl, 0.14 - z)), stuff.bark, x, y, 0.5)
+        dye(Math.max(bowl, Math.abs(z - 0.2) - 0.06), tone.linen, 0.7, 0.3)
+      }),
       near([-2.3, -2.1, 0], [1.5, 0.6, 3], (x, y, z) => {
-        const r = Math.hypot(x - 0.3, z - 1.35),
-          a = Math.atan2(z - 1.35, x - 0.3),
-          f = Math.abs(y + 1.75)
-        put(Math.max(Math.abs(r - 0.72) - 0.1, f - 0.07), stuff.timber, a, r, 1)
-        put(
-          Math.max(Math.abs(Math.sin(a * 2)) * r - 0.06, r - 0.7, f - 0.05),
-          stuff.timber,
-          r,
-          a,
-          2,
-        )
-        put(
-          Math.max(Math.abs(r - 0.86) - 0.07, f - 0.05, fract((a * 14) / TAU) < 0.45 ? 0.1 : -1),
-          stuff.timber,
-          r,
-          a,
-          0.4,
-        )
         const l = Math.hypot(x + 1.4, y + 0.6)
         put(
           Math.max(l - 0.86, Math.abs(z - 0.3) - 0.3),
@@ -489,15 +516,26 @@ export const millWheel: Part = {
       return
     }
     const rim = Math.max(Math.abs(l - 1.5) - 0.09, Math.abs(Math.abs(y) - 0.34) - 0.05)
-    put(rim, stuff.timber, a * 1.5, l, 0.3 + (i % 3) * 0.2)
+    // 輪は、弓なりの骨を継いで作る。継ぎ目は綱で巻く。
+    const seam = Math.abs(fract((a / TAU) * 5 + 0.2) - 0.5) < 0.045
+    put(
+      rim - 0.03 * Math.abs(Math.sin((a / TAU) * 5 * Math.PI)) - (seam ? 0.03 : 0),
+      stuff.tint,
+      seam ? tone.earth : tone.bone,
+      seam ? 0.4 : 0.5 + 0.3 * (cloud(a * 4, l * 2, 3) - 0.5),
+      1,
+    )
     // 水を受ける羽根。3枚は割れて短い。
     const cut = i === 3 || i === 4 || i === -5 ? 0.2 : 0
+    // 3枚に1枚は、板の代わりに平たい肩の骨を縛り付けてある。
+    const blade = i % 3 === 0,
+      half = blade ? 0.22 + 0.2 * Math.min(1, Math.max(0, (l - 1.3) / 0.4)) : 0.38
     put(
-      Math.max(Math.abs(u + (l - 1.5) * 0.35) - 0.035, l - 1.76 + cut, 1.3 - l, Math.abs(y) - 0.38),
-      stuff.plank,
-      y,
-      l,
-      chance(i, 1, 6),
+      Math.max(Math.abs(u + (l - 1.5) * 0.35) - 0.035, l - 1.76 + cut, 1.3 - l, Math.abs(y) - half),
+      blade ? stuff.tint : stuff.plank,
+      blade ? tone.bone : y,
+      blade ? 0.62 + 0.24 * (cloud(y * 5, l * 5, i) - 0.5) : l,
+      blade ? 1 : chance(i, 1, 6),
     )
     const m = (a / TAU) * 8,
       v = (fract(m) - 0.5) * (TAU / 8) * l

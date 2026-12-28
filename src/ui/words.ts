@@ -3,14 +3,7 @@ import { freshWord, loadWord, wearWord, weightWord } from '../sim/data/words.ts'
 import { load } from '../sim/bag.ts'
 import { bleeding } from '../sim/hurt.ts'
 import { most } from '../sim/body.ts'
-import {
-  stageOf,
-  type ClassId,
-  type FolkId,
-  type Hero,
-  type Stack,
-  type State,
-} from '../sim/state.ts'
+import { stageOf, type ClassId, type Hero, type Stack, type State } from '../sim/state.ts'
 
 // 画面に出す言葉。数値は出さず、段階で伝える。
 export const classNames: Record<ClassId, string> = {
@@ -18,20 +11,6 @@ export const classNames: Record<ClassId, string> = {
   headsman: '処刑人',
   hunter: '狩人',
   robber: '墓荒らし',
-}
-export const folkNames: Record<FolkId, string> = {
-  liese: 'リーゼ',
-  till: 'ティル',
-  jost: 'ヨースト',
-  berta: 'ベルタ',
-  mathis: 'マティス',
-}
-export const folkRoles: Record<FolkId, string> = {
-  liese: '薬師',
-  till: '少年',
-  jost: '坑夫',
-  berta: '鐘を作る人',
-  mathis: '渡し守',
 }
 export const regionNames: Record<string, string> = {
   road: '街道',

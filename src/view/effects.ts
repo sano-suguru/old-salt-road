@@ -4,7 +4,7 @@ import type { Air, Puff } from '../render/air.ts'
 import type { Sprite } from '../render/sprites.ts'
 import type { Game } from '../sim/game.ts'
 import { spray } from '../sim/bosses/eye.ts'
-import { crossing, ring } from '../sim/bosses/warden.ts'
+import { crossing, ring } from '../sim/bosses/sexton.ts'
 import { jolt } from '../sim/story.ts'
 import type { Cue } from '../sound/cue.ts'
 import { dry } from '../world/land.ts'
@@ -295,6 +295,11 @@ export class Effects {
           // 天井を這う者は、梁の埃をこぼす。
           if (c.stuff === 'ceiling') this.crumbs(p, c.name === 'hush' ? 16 : 6)
           break
+        case 'drag':
+          // 石を削る鉄は火花を、土を削る鉄は土埃を上げる。
+          if (c.stuff === 'stone' || c.stuff === 'metal') this.sparks(p, 5, 0.6)
+          this.dust(p, 3, 0.25)
+          break
         case 'splash':
           this.splash(p, 9)
           break
@@ -326,7 +331,7 @@ export class Effects {
           break
         case 'quake':
         case 'fingers':
-          if (c.who === 'warden')
+          if (c.who === 'sexton')
             this.wave = { x: c.x, y: c.y, z: g.space.ground(layer, c.x, c.y), far: ring, t: 0 }
           for (let i = 0; i < 12; i++)
             this.dust(

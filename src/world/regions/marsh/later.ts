@@ -11,9 +11,9 @@ export function later(s: Site) {
   const first = s.shift('stake1', 706, 554, { days: 1 }),
     more = s.shift('stake2', 706, 554, { days: 3 })
   things(s, [
-    ['graveCross', 702.8, 551.4, 0.1, { when: first }],
-    ['graveCross', 706.3, 552.4, -0.1, { when: more }],
-    ['graveCross', 704.9, 556, 0.2, { when: more }],
+    ['graveMark', 702.8, 551.4, 0.1, { when: first }],
+    ['graveMark', 706.3, 552.4, -0.1, { when: more }],
+    ['graveMark', 704.9, 556, 0.2, { when: more }],
   ])
   s.post('later/stake1', 'sign', '新しい杭', s.at(702.8, 551.4), {
     when: `${first}&!${more}`,

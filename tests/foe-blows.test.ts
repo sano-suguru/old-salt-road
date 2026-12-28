@@ -35,7 +35,7 @@ const resting = (kind: string) =>
       never,
     ]),
   )
-// 石像の落下は、軒の上から始める別の試験で確かめる。
+// 石像鬼の落下は、軒の上から始める別の試験で確かめる。
 const blowsOf = (kind: string) =>
   foeOf(kind).blows.filter((b) => b.harm > 0 && !b.grip && b.reach > 0 && b.name !== 'drop')
 const wounded = (g: Game) => g.state.hero.hurt === g.tick
@@ -57,10 +57,10 @@ function strike(g: Game, f: Foe, name: string) {
 const blow = (guard: boolean, facing = 0) => {
   const g = arena(),
     { hero } = g.state,
-    f = put(g, 'blackKnight', 1.4, 0, hunting(g))
+    f = put(g, 'wolfram', 1.4, 0, hunting(g))
   hero.left = { id: 'shield', n: 1, wear: 1 }
   const { breath } = hero,
-    b = foeOf('blackKnight').blows.find((o) => o.name === 'slash')!
+    b = foeOf('wolfram').blows.find((o) => o.name === 'slash')!
   start(g, f, b)
   run(g, b.beat[0] + b.beat[1], { guard, aimed: true, aim: facing })
   return { harm: 100 - hero.hp, breath: breath - hero.breath, wear: 1 - hero.left.wear! }
@@ -110,10 +110,10 @@ describe('敵の攻撃', () => {
   it.each(fighters)('立ち尽くしていれば、%sの攻撃はいつか届く', (kind) => {
     // 近づき方の違いに合わせて、最初の距離だけを変える。
     const from: Partial<Record<FoeKind, number>> = { kelpie: 1.2, gargoyle: -2, hand: 4, leech: 3 }
-    // 沈んだ村は、水の中でしか立っていられない。
+    // 沼の会衆は、水の中でしか立っていられない。
     const g = arena({
         time: 47,
-        ...(kind === 'sunken'
+        ...(kind === 'congregation'
           ? {
               water: (x: number) => (x > mid.x + 2 ? 2.6 : undefined),
               height: (x: number) => (x > mid.x + 2 ? -0.6 : 0),
@@ -366,7 +366,7 @@ describe('攻撃の前触れ', () => {
     const own = log.cues.filter((c) => c.who === f.kind && c.t <= g.tick - 5 && c.t > g.tick - 60)
     expect(own.map((c) => c.name)).not.toEqual([])
   })
-  it('軒の上の石像が落ちてくる前に、石の割れる音がする', () => {
+  it('軒の上の石像鬼が落ちてくる前に、石の割れる音がする', () => {
     const g = arena()
     raise(g, floor(-1.4, 0, 3.4, 0.7))
     put(g, 'gargoyle', -1.4, 0, { z: 3.4, form: { stone: 1 } })

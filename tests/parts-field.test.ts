@@ -6,6 +6,8 @@ import { reach, tour, type Spot } from './parts-walk.ts'
 const flaps: Record<string, Spot> = {
   tentA: { x: -0.5, y: 2.6, z: 0 },
   tentB: { x: -1.75, y: 2.4, z: 0 },
+  tentC: { x: -0.5, y: 2.6, z: 0 },
+  tentD: { x: -1.75, y: 2.4, z: 0 },
   tentCommander: { x: -0.9, y: 3.4, z: 0 },
 }
 const homes = Object.keys(field).filter((n) => field[n]!.rooms?.length)

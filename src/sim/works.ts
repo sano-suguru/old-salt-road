@@ -10,6 +10,7 @@ import type { Offer } from './offers.ts'
 import { harmHero } from './hurt.ts'
 import { hurtFoe } from './strike.ts'
 import { foeOf } from './data/foes.ts'
+import { tumble } from './foes/move.ts'
 import { rate, type Built, type Vehicle } from './state.ts'
 
 // 荷車とボート、罠、建てた物。
@@ -467,6 +468,22 @@ export function setSnare(g: Game) {
   })
   g.sound('latch', h, 3, { by: 'hero' })
 }
+// 舟の上に、桟橋や足場の板がかぶさっている所の数。
+function roofed(g: Game, v: Pos & { turn: number }) {
+  let n = 0
+  for (const [far, side] of [
+    [0, 0],
+    [1.1, 0],
+    [-1.1, 0],
+    [0, 0.5],
+    [0, -0.5],
+  ] as const) {
+    const x = v.x + Math.cos(v.turn) * far - Math.sin(v.turn) * side,
+      y = v.y + Math.sin(v.turn) * far + Math.cos(v.turn) * side
+    if (g.space.stand(v.layer, x, y, v.z + 1.5) > v.z + 0.1) n++
+  }
+  return n
+}
 // 車輪、舟、罠、傷んだ建物を進める。
 export function runWorks(g: Game, i: Input, hours: number) {
   const { state, space } = g,
@@ -490,7 +507,9 @@ export function runWorks(g: Game, i: Input, hours: number) {
     if (
       w !== dry &&
       w - space.ground(boat.layer, x, y) > 0.35 &&
-      space.free(boat.layer, x, y, w, 0.6, 1)
+      space.free(boat.layer, x, y, w, 0.6, 1) &&
+      // つないだ舟は、板に触れた所からも離れられる。
+      roofed(g, { ...boat, x, y }) <= roofed(g, boat)
     ) {
       boat.x = x
       boat.y = y
@@ -589,13 +608,9 @@ function trip(g: Game) {
     if (!f) continue
     set.splice(i, 1)
     drop(g, stackOf('snare'), s)
-    f.stagger = 110
     f.vx = f.vy = 0
-    f.running = false
-    f.form['fallen'] = 1
-    delete f.act
     g.sound('latch', s, 9, { by: '' })
-    g.sound('fall', f, 13, { by: f.id, stuff: 'flesh' })
+    tumble(g, f, 110)
   }
 }
 function snares(g: Game, hours: number) {

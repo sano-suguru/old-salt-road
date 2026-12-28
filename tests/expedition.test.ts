@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { keysOf } from '../src/core/keys.ts'
-import { call } from '../src/sim/bosses/knight.ts'
+import { call } from '../src/sim/bosses/wolfram.ts'
 import { foes, type FoeKind } from '../src/sim/data/foes.ts'
 import { items, itemOf } from '../src/sim/data/items.ts'
 import { batter, doorState, middle } from '../src/sim/doors.ts'
@@ -123,9 +123,9 @@ it('一つの世界で全地域を巡り、すべての武器を手に取り、�
     for (const d of doors) expect(free(next, d), `${id} ${d.id}`).toBe(free(g, d))
     g = next
   }
-  // 楔を1本打つと、黒騎士が歩き始める。
+  // 楔を1本打つと、騎士団長ヴォルフラムが歩き始める。
   call(g)
-  if (g.state.foes.some((f) => f.kind === 'blackKnight')) met.add('blackKnight')
+  if (g.state.foes.some((f) => f.kind === 'wolfram')) met.add('wolfram')
   expect(doors.length).toBeGreaterThan(10)
   for (const d of doors) expect(free(g, d), d.id).toBe(true)
   expect(arms.filter((id) => !held.has(id))).toEqual([])

@@ -178,7 +178,7 @@ export function below(s: Site) {
     s.pass(
       'chapel',
       '祭壇の裏の石段',
-      { layer: 0, x: chapel.cx + 0.2, y: chapel.cy + 1.1, z: chapel.z, turn: Math.PI },
+      { layer: 0, x: chapel.cx + 0.2, y: chapel.cy - 1.1, z: chapel.z, turn: Math.PI },
       { ...under(456.6, 224.4), turn: Math.PI },
     )
   })

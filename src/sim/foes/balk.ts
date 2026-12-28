@@ -8,7 +8,7 @@ import { face, go, halt } from './move.ts'
 
 // 花の丘へ踏み込んだ者は、立ち止まってから、来た方へ帰る。主人公を追っていても襲わない。
 const pause = 2.6 * rate
-const meek = new Set(['prey', 'crow', 'dog', 'boss'])
+const meek = new Set(['prey', 'crow', 'dog', 'boss', 'pilgrim'])
 export function balk(g: Game, f: Foe, d: FoeDef) {
   const inside = hushed(f)
   if (!inside && !f.form['shy']) return false

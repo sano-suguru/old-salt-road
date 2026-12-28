@@ -3,13 +3,13 @@ import type { Game } from '../src/sim/game.ts'
 import { offers } from '../src/sim/offers.ts'
 import { classes, folkIds, rate, type ClassId } from '../src/sim/state.ts'
 import { stakeOrder, type Ending } from '../src/sim/story.ts'
-import { core } from '../src/world/regions/heart/index.ts'
+import { core } from '../src/world/regions/heart/mains.ts'
 import { calm, order, reload, run, use, village } from './sim-arena.ts'
 import { strokes } from '../src/world/lay/outside.ts'
 
 // 住民を失い、道具も神の血も持たない主人公が、誰も倒さずに結末まで進む。
 // 歩いて行ける事は地域ごとの試験で確かめているので、目的の場所の間は位置を移す。敵はすべて配置どおりに残す。
-const bosses = ['bannerman', 'sunken', 'blind', 'mimic', 'eye'] as const
+const bosses = ['oswald', 'congregation', 'golm', 'caller', 'eye'] as const
 const layerOf = (g: Game, id: string) => g.site.survey.caves.findIndex((c) => c.plan.id === id) + 1
 const post = (g: Game, id: string) => g.site.posts.find((p) => p.id === id)!
 const stand = (g: Game, layer: number, x: number, y: number, z = g.space.ground(layer, x, y)) => {
@@ -100,12 +100,12 @@ function journey(cls: ClassId, from: number) {
   }
   expect(g.state.stakes).toHaveLength(stakeOrder.length)
   expect(g.flag('heartOpen')).toBe(1)
-  // 心臓。守るものの裏へ回り、両手を当てる。
+  // 心臓。墓守の裏へ回り、両手を当てる。
   stand(g, layerOf(g, 'heart'), core.x - 7.4, core.y)
   const o = offers(g).find((v) => v.text === '両手を心臓に当てる')!
   use(g, o.act, o.target)
   run(g, 60)
-  expect(g.flag('wardenDown')).toBe(1)
+  expect(g.flag('sextonDown')).toBe(1)
   return g
 }
 

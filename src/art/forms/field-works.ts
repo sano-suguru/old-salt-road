@@ -1,10 +1,11 @@
 import type { Form } from '../bake.ts'
+import { crest } from '../crest.ts'
 import { chance, clamp, cloud, fract } from '../grain.ts'
 import { wrap, type Part } from '../part.ts'
 import { box, dye, egg, put, rod, stuff } from '../shapes.ts'
 import { tone } from '../tones.ts'
 import { bars, cords, curve, join, type Bar } from './relics.ts'
-import { canvas } from './field-tents.ts'
+import { canvas, dipped } from './cloth.ts'
 import { bank, near, poles, stead, type P } from './village-kit.ts'
 
 // 土嚢を積んだ列。a から b へ、rows 段。
@@ -374,8 +375,8 @@ export const watchPost: Part = (() => {
   } satisfies Part
 })()
 
-// 旗を立てる太い杭。旗は別の部品を z=5.6 の環に掛ける。
-export const bannerMast: Part = {
+// 巻き上げ機を掛ける太い杭。
+export const winchPost: Part = {
   lo: [-1.3, -1.2, -0.6],
   hi: [1.35, 1.2, 6.9],
   form: wrap(
@@ -448,7 +449,7 @@ export const bannerMast: Part = {
   growth: { moss: 0.2, seed: 9 },
   solids: [{ x: 0.02, y: 0.05, w: 0.7, d: 0.6, z0: -0.6, z1: 3.5, stuff: 'wood', look: false }],
 }
-export const bannerMastFallen: Part = {
+export const winchPostFallen: Part = {
   lo: [-1.2, -1.3, -0.6],
   hi: [5.9, 1.4, 2.4],
   form: wrap(
@@ -478,11 +479,11 @@ export const bannerMastFallen: Part = {
           Math.hypot(x, y * 1.1) * 0.7 + z * 0.75 - 0.52 + (cloud(x * 3, y * 3, z * 3) - 0.5) * 0.3,
           stuff.earth,
         )
-        // 地面に敷かれた旗の残り
+        // 地面に落ちた布の残り
         const u = x - 4.5,
           v = y - 0.95,
           fold = 0.07 * Math.sin(u * 7 + v * 2) + 0.1 * cloud(x * 2, y * 2, 3)
-        canvas(
+        dipped(
           Math.max(
             Math.abs(z - 0.08 - fold) - 0.05,
             Math.abs(u + v * 0.3) - 0.62,
@@ -490,10 +491,9 @@ export const bannerMastFallen: Part = {
             -(Math.hypot(u - 0.3, v - 0.3) - 0.16),
           ),
           u,
-          v,
-          0.8,
-          5,
-          true,
+          v / 1.2 + 0.5,
+          10,
+          crest(u, -v - 0.12, 0.17),
         )
       },
     ),

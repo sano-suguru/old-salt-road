@@ -1,6 +1,7 @@
 import type { Region } from '../region.ts'
 import type { Site } from '../site.ts'
 import { verge } from '../lay/wayside.ts'
+import { camps, trodden } from './camps.ts'
 import { wear } from './wear.ts'
 
 const q = Math.PI / 2
@@ -9,7 +10,7 @@ export const road: Region = {
   id: 'road',
   name: '',
   reach: 0,
-  ground: () => [],
+  ground: () => trodden,
   lay(s) {
     toVillage(s)
     toCity(s)
@@ -19,31 +20,32 @@ export const road: Region = {
     toForest(s)
     toFortress(s)
     toFlower(s)
+    camps(s)
     wear(s)
   },
 }
 function toVillage(s: Site) {
   let v = verge(s, 'ferry-village', 0.13)
   // 道を外れないように、灯りを次の灯りが見える間隔で続ける。
-  for (const [u, side] of [
-    [0.1, 2.6],
-    [0.2, -2.6],
-    [0.3, 2.4],
-    [0.38, -2.6],
-    [0.5, 2.6],
-    [0.6, -2.6],
-    [0.7, 2.6],
-    [0.79, -2.6],
-    [0.88, 2.8],
+  for (const [u, side, lamp] of [
+    [0.1, 2.6, 'lampOld'],
+    [0.2, -2.6, 'lampBlood'],
+    [0.3, 2.4, 'lampBlood'],
+    [0.38, -2.6, 'lampOld'],
+    [0.5, 2.6, 'lampBlood'],
+    [0.6, -2.6, 'lampBlood'],
+    [0.7, 2.6, 'lampOld'],
+    [0.79, -2.6, 'lampBlood'],
+    [0.88, 2.8, 'lampBlood'],
   ] as const)
-    verge(s, 'ferry-village', u).put('lamppost', 0, side, side > 0 ? -q : q, { lit: true })
+    verge(s, 'ferry-village', u).put(lamp, 0, side, side > 0 ? -q : q)
   v.put('fenceBroken', 0, 3.4)
   v.put('fenceRail', 3, 3.6, 0.1)
   v.put('gibbet', -3, -4.8, q)
   v.put('signpost', 3.6, -2.4, 0.2)
   s.seat('perch', 'crow', v.at(-2.4, -3.2))
   s.post('oil', 'sign', '吊られた男', v.at(-3, -3.4), {
-    text: '首の札に「灯りの油を盗んだ者」とある。道の灯りには、今朝の油が入っている。',
+    text: '首の札に「灯りの袋を切った者」とある。道の灯りの袋には、今朝の血が入っている。',
     reach: 2,
   })
   v = verge(s, 'ferry-village', 0.24)
@@ -95,6 +97,12 @@ function toVillage(s: Site) {
   s.seat('carrier', 'walker', { ...v.at(6, 1.2), turn: v.turn + Math.PI }, { routine: 'carry' })
 }
 function toCity(s: Site) {
+  // 昼は、戸も壁もない藁屋根の小屋に見える。
+  s.seat('pilgrim', 'pilgrim', { ...s.at(604, 206), turn: -0.02 })
+  s.post('hut', 'sign', '藁屋根の小屋', s.at(606.4, 209.6), {
+    text: '戸も壁もない。曲がった柱が二本、膝のように屋根を支えている。軒に、小さな鈴が下がっている。',
+    reach: 2.6,
+  })
   let v = verge(s, 'village-city', 0.17)
   v.put('milestone', 0, -3)
   v.put('gibbet', 4, -4.6, q)
@@ -228,7 +236,7 @@ function toField(s: Site) {
   s.seat('drummer', 'walker', { ...v.at(-2, 4.2), turn: v.turn - q }, { mood: 'corpse' })
   s.store('drummer', '太鼓を抱えた兵', v.at(2, 4.4), { fixed: ['salve', 'arrow*3'], reach: 2 })
   s.post('drummer', 'sign', '塞がれた耳', v.at(2, 3.6), {
-    text: '兵の耳には、蝋が詰めてある。それでも指は、丘の旗が鳴るたびに、膝を叩いている。',
+    text: '兵の耳には、蝋が詰めてある。それでも指は、丘の巻き上げ機が鳴るたびに、膝を叩いている。',
     reach: 2,
   })
 }
@@ -263,10 +271,10 @@ function toMarsh(s: Site) {
 }
 function toMine(s: Site) {
   let v = verge(s, 'marsh-mine', 0.4)
-  v.put('mineCartTipped', 0, 4.4, 0.3)
+  v.put('sledgeTipped', 0, 4.4, 0.3)
   v.put('bloodPool', 1.8, 4.6)
   v.put('bloodTrough', -4, 4.6, 0)
-  s.store('cart', '倒れた鉱車', v.at(0, 3.4), { fixed: ['bloodVial', 'charcoal*3'], reach: 2.2 })
+  s.store('cart', '倒れた橇', v.at(0, 3.4), { fixed: ['bloodVial', 'charcoal*3'], reach: 2.2 })
   s.seat('leech1', 'leech', v.at(1.8, 4.6))
   s.seat('leech2', 'leech', v.at(2.6, 5))
   v = verge(s, 'marsh-mine', 0.9)
@@ -276,7 +284,7 @@ function toMine(s: Site) {
   v.put('tagBoard', 0, -4.4)
   v.put('graveMound', 3.4, -5, 0.1)
   v.put('graveMound', 5.4, -5.2, -0.1)
-  v.put('graveCross', 5.4, -6.4)
+  v.put('graveMark', 5.4, -6.4)
   s.post('tags', 'sign', '坑夫の札掛け', v.at(0, -3.4), {
     text: '札はなく、7枚分の釘だけが残っている。釘は、毎日磨かれている。',
     reach: 2.2,
@@ -309,13 +317,13 @@ function toForest(s: Site) {
 }
 function toFortress(s: Site) {
   let v = verge(s, 'city-fortress', 0.315)
-  v.put('lamppost', 0, -3, q)
+  v.put('lampEmpty', 0, -3, q)
   v.put('bench', 2.6, -3.6)
   v.put('fenceBroken', -3.4, -3.8, 0.1)
   v.put('leafPile', 4.4, -4)
   v.put('bushRed', -5.6, -5)
-  s.post('blind', 'sign', '消えた街灯', v.at(0, -2.4), {
-    text: '硝子の一枚だけが、板で塞いである。城塞の方を向いた側だ。油は残っているのに、誰も火を入れていない。',
+  s.post('blind', 'sign', '消えた灯り', v.at(0, -2.4), {
+    text: '灯りの袋が切り取られ、管の口が布で縛ってある。管の中の血は、まだ温かい。袋は、城塞の方を向いた側から切られている。',
     reach: 2.2,
   })
   v = verge(s, 'city-fortress', 0.42)
@@ -326,6 +334,7 @@ function toFortress(s: Site) {
     text: '石垣の石は、どれも根が深い。噛み合わせるように並んでいる。',
     reach: 2.6,
   })
+  deserters(s)
   v = verge(s, 'city-fortress', 0.6)
   v.put('watchPost', 0, 7, 0)
   v.put('spearRow', 4, 4.8)
@@ -366,6 +375,37 @@ function toFortress(s: Site) {
     reach: 2.2,
   })
 }
+// 城塞の見張りを捨てた4人の野営地。道に火を向け、弩砲を城塞の方へ向けたまま使っている。
+function deserters(s: Site) {
+  const v = verge(s, 'city-fortress', 0.39)
+  s.during('!bandGone', () => v.put('campfire', -3, -7.2, 0, { lit: true }))
+  s.during('bandGone', () => v.put('campfireCold', -3, -7.2))
+  v.put('tentD', -7, -10.4, 0.2)
+  v.put('bedroll', -4.6, -10, 1.3)
+  v.put('bedroll', -1.4, -9.8, 1.7)
+  v.put('palisadeStakes', -7.4, -5, 0.1)
+  v.put('palisadeStakes', 3.4, -4.4, -0.15)
+  v.put('sack', 0.4, -9.4, 0.5)
+  v.put('barrel', -5.9, -8.6)
+  v.put('wood', -5.6, -6.4, 0.4)
+  s.put('chest', v.at(-0.5, -8.6).x, v.at(-0.5, -8.6).y, { turn: v.turn + q })
+  s.store('band', '脱走兵の箱', v.at(-0.5, -8.6), {
+    fixed: ['coin*14', 'bolt*10', 'bread*2', 'bandage*2', 'boots'],
+    reach: 1.8,
+  })
+  for (const [who, a, b, turn] of [
+    ['sergeant', -2.2, -5.7, q],
+    ['axeman', -4.6, -7.6, 0.2],
+    ['bolter', -2.6, -8.9, 1.9],
+    ['spearman', 1.4, -5.2, 0.5],
+  ] as const)
+    s.seat(
+      who,
+      'deserter',
+      { ...v.at(a, b), turn: v.turn + turn },
+      { look: who, band: 'deserters' },
+    )
+}
 function toFlower(s: Site) {
   let v = verge(s, 'mine-flower', 0.24)
   v.put('bridgeStone', 0, -8, q)
@@ -403,12 +443,12 @@ function toFlower(s: Site) {
     reach: 2,
   })
   v = verge(s, 'field-flower', 0.6)
-  v.put('tentB', 0, 7, 0.5)
+  v.put('tentD', 0, 7, 0.5)
   v.put('brazier', 3.6, 4.6)
   v.put('corpseCloth', -3, 4.6, 0.4)
   s.store('deserter', '脱走兵の荷', v.at(0, 6), { fixed: ['bolt*8', 'crossbow'], reach: 2.4 })
   s.post('deserter', 'sign', '天幕の布', v.at(-3, 4), {
-    text: '「花の見える所まで来た。もう旗は見えない」と、布の内側に書いてある。',
+    text: '「花の見える所まで来た。もう丘の軋みは聞こえない」と、布の内側に書いてある。',
     reach: 2,
   })
   v = verge(s, 'field-flower', 0.76)
@@ -419,7 +459,7 @@ function toFlower(s: Site) {
   v.put('graveMound', 2.6, -4.4, 0.2)
   v.put('flowersWhite', 0.2, -4)
   v.put('flowersPale', 2.8, -4.6)
-  v.put('graveCross', 1.2, -5.8)
+  v.put('graveMark', 1.2, -5.8)
   v.put('spade', 4.6, -3.6, 0.4)
   s.post('bloom', 'sign', '花の咲く墓', v.at(1.2, -3.4), {
     text: '埋めたばかりの土から、花が人の形に並んで咲いている。根は土ではなく、埋まった者の髪を伝っている。',

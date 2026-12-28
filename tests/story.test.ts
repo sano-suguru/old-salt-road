@@ -229,7 +229,6 @@ const shut = (set: (g: Game) => void) => {
   g.set('closing', 1)
   g.set('heartOpen', 1)
   g.state.flags['closeAt'] = g.state.time + 0.05
-  for (const id of folkIds) Object.assign(g.state.folk[id], { invited: true, place: 'home' })
   set(g)
   run(g, 200)
   expect(g.flag('closed')).toBe(1)
@@ -253,8 +252,9 @@ describe('五つの岩が閉じる時', () => {
         v.set('saved/liese', 1)
       })
       expect(g.state.folk.liese.alive).toBe(true)
-      left += folkIds.filter((id) => !g.state.folk[id].alive).length
-      for (const id of folkIds) expect(g.state.folk[id].alive, id).toBe(!!g.flag(`saved/${id}`))
+      const till = g.state.folk.till.alive
+      if (!till) left++
+      expect(till).toBe(!!g.flag('saved/till'))
     }
     expect(left).toBeGreaterThan(0)
   })
@@ -262,7 +262,7 @@ describe('五つの岩が閉じる時', () => {
     const g = village()
     const { hero } = g.state,
       f = g.state.folk.liese
-    Object.assign(f, { invited: true, follow: true })
+    Object.assign(f, { follow: true })
     g.set('closing', 1)
     g.state.flags['closeAt'] = g.state.time + 5
     Object.assign(hero, { x: 397, y: 320, layer: 0 })

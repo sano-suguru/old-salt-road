@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { topics, wares } from '../src/sim/data/talk.ts'
+import { residents } from '../src/sim/data/people.ts'
 import type { Game } from '../src/sim/game.ts'
 import { offers } from '../src/sim/offers.ts'
 import { classes, folkIds, type FolkId } from '../src/sim/state.ts'
 import { stock, tell, topicsFor, words, worth } from '../src/sim/story.ts'
 import { rng } from '../src/core/rng.ts'
-import { at, carry, hunting, order, put, reload, run, village } from './sim-arena.ts'
+import { at, carry, hunting, order, put, run, village } from './sim-arena.ts'
 
-// 住民との会話、交易、村への招き。居場所は配置のデータに任せ、本人のそばへ行って話す。
+// 住民との会話と交易。居場所は配置のデータに任せ、本人のそばへ行って話す。
 // 本人の隣に立つ。まだ住む所のない住民は、主人公のそばへ連れて来る。
 const visit = (id: FolkId, g = village()) => {
   const f = g.state.folk[id],
@@ -85,7 +86,7 @@ describe('住民の会話', () => {
     }
   })
   it('クラスが違えば、最初にかけられる言葉も違う', () => {
-    for (const id of folkIds) {
+    for (const id of residents) {
       const said = classes.map((cls) => {
         const g = village(cls)
         g.state.folk[id].met = true
@@ -110,52 +111,20 @@ describe('住民の会話', () => {
     visit('liese', g)
     talk(g, 'liese', 'first')
     for (let i = 0; i < 10; i++)
-      for (const t of topicsFor(g, 'liese')) if (!t.follow && !t.invite) tell(g, 'liese', t.id)
+      for (const t of topicsFor(g, 'liese')) if (!t.follow) tell(g, 'liese', t.id)
     expect(g.flag('stakesKnown')).toBe(1)
   })
-  it('真似の仕方は、ティルから教わるまで使えない', () => {
+  it('ティルは初めから、死者の見分け方と背中からの近づき方を教える', () => {
     const g = visit('till')
-    order(g, { do: 'mimic' })
-    expect(g.state.hero.mimic).toBe(false)
-    const t = topics.find((v) => v.mimic)!
-    // 教わった後は、同じ操作で真似ができる。
-    for (const c of t.if ?? []) if (/^\w[\w/]*$/.test(c)) g.state.flags[c] = 1
-    g.state.folk[t.who].trust = 9
-    expect(words(g, t.who, t.id).length).toBeGreaterThan(0)
-    tell(g, t.who, t.id)
-    order(g, { do: 'mimic' })
-    expect(g.state.hero.mimic).toBe(true)
+    const t = topicsFor(g, 'till').find((v) => v.id === 'till/tell')!
+    const said = t.lines.join('')
+    for (const w of ['手が止まって', '背中側', 'しゃがんで']) expect(said).toContain(w)
+    tell(g, 'till', t.id)
+    expect(topicsFor(g, 'till').some((v) => v.id === 'till/tell')).toBe(false)
   })
 })
 
-describe('招き', () => {
-  it('招いた住民は、離れて時間がたつと村の家へ移る', () => {
-    const g = village()
-    const f = g.state.folk.jost
-    Object.assign(f, { invited: true, place: 'moving', scared: 0, x: 1200, y: 300 })
-    run(g, 5)
-    g.state.time += 8
-    g.state.night.waves = []
-    run(g, 5)
-    expect(f.place).toBe('home')
-    expect(f.alive).toBe(true)
-    expect(f.died).toBeUndefined()
-  })
-  it('移っている途中で保存しても、予定どおりに着く', () => {
-    let g = village()
-    Object.assign(g.state.folk.berta, {
-      invited: true,
-      place: 'moving',
-      scared: 0,
-      x: 1200,
-      y: 300,
-    })
-    run(g, 5)
-    g = reload(g)
-    g.state.time += 8
-    run(g, 5)
-    expect(g.state.folk.berta.place).toBe('home')
-  })
+describe('住民の身の守り', () => {
   it('主人公を追う敵がそばに来ると、住民は身をすくめる', () => {
     const g = visit('liese')
     g.state.time = 36

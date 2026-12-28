@@ -27,7 +27,7 @@ export function homes(s: Site) {
       ['bucket', {}],
     ],
   })
-  const [guard, bunks, wash] = barracks.rooms
+  const [, bunks, wash] = barracks.rooms
   s.post(
     'bunk',
     'sign',
@@ -52,27 +52,11 @@ export function homes(s: Site) {
     { mood: 'asleep' },
   )
   s.seat('bunkRat', 'rat', { layer: 0, x: wash!.cx, y: wash!.cy + 1, z: wash!.z, turn: 0 })
-  s.post(
-    'jost/board',
-    'place',
-    '',
-    { ...s.at(996.8, 510.4) },
-    { turn: -2.4, data: { who: 'jost', in: 'mine', routine: 'stand' } },
-  )
-  s.post(
-    'jost/winch',
-    'place',
-    '',
-    { ...s.at(1020, 503.6) },
-    { turn: -quarter, data: { who: 'jost', in: 'mine', routine: 'stand' } },
-  )
-  s.post(
-    'jost/bed',
-    'place',
-    '',
-    { layer: 0, x: guard!.cx + 0.5, y: guard!.cy + 1.1, z: guard!.z },
-    { turn: -quarter, data: { who: 'jost', in: 'mine', routine: 'sit', night: true } },
-  )
+  // 管を下ろした柱の根元で、背をつながれている。
+  s.post('jost', 'place', '', s.at(997.2, 509.2), {
+    turn: 1.25,
+    data: { who: 'jost', in: 'mine', routine: 'sit' },
+  })
 
   // 監督の小屋。二階の窓から、坑口と櫓の両方が見える。
   const office = s.house('shedB', '監督の小屋', 1010, 493.8, {})

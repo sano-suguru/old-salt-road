@@ -11,6 +11,7 @@ import type { Act, Subject } from '../subject.ts'
 import { severedAt } from './flesh.ts'
 import {
   bolt,
+  brow,
   hark,
   laid,
   mauling,
@@ -209,8 +210,9 @@ function pick(s: Subject, m: Puppet, d: Drive, look: Husk, sprinting: boolean): 
     return look.rush ? aimed(m, look.rush(d, s, m)) : ease(m, bolt(look.dash, d))
   }
   if (mind === 'rest' && !act) {
-    change(m, 'spent', 0.35)
-    return ease(m, spent(d))
+    const wall = !!s.form?.['nook']
+    change(m, wall ? 'brow' : 'spent', wall ? 0.6 : 0.35)
+    return ease(m, wall ? brow(d, s.form!['nook'] === 1) : spent(d))
   }
   const calm = walk(d)
   if (!act) scramble(calm, s, m, [false, !!calm.aim])
@@ -218,13 +220,21 @@ function pick(s: Subject, m: Puppet, d: Drive, look: Husk, sprinting: boolean): 
     change(m, 'hark', 0.5)
     return ease(m, hark(calm, d))
   }
+  // 気づいた者は、手を途中で止めたまま首だけを向ける。
+  if (mind === 'watch' && !act) {
+    change(m, 'watch', 0.18)
+    if (s.routine) toil(calm, d, s.routine, true)
+    calm.neck = [Math.min(calm.neck[0], 0.05), 0.22 * (s.seed % 2 ? 1 : -1), d.turn]
+    calm.lock = 1
+    return aimed(m, calm)
+  }
   const chore = mind === 'eat' ? 'eat' : (mind === 'work' || mind === 'idle') && s.routine
   if (chore && !act) {
     change(m, chore, 0.45)
     toil(calm, d, chore)
     return ease(m, calm)
   }
-  change(m, 'walk', 0.22)
+  change(m, 'walk', mind === 'stalk' ? 0.6 : 0.22)
   const [wind, fall] = lunging(act)
   return aimed(m, act ? seize(calm, d, wind, fall) : calm)
 }

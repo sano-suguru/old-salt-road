@@ -182,7 +182,7 @@ function trample(g: Game, f: Foe, d: FoeDef) {
   }
 }
 const hit = (g: Game, f: Foe, harm: number, shove: number) =>
-  harmHero(g, { harm, how: 'crush', from: f.facing, push: shove, by: f.kind, heavy: true })
+  harmHero(g, { harm, how: 'crush', from: f.facing, push: shove, by: f.id, heavy: true })
 // 近づきすぎるか音を立てるまで、草を食んでいる。
 export function stag(g: Game, f: Foe, d: FoeDef, v: View) {
   const anger = (f.form['anger'] ??= 0)

@@ -11,6 +11,8 @@ const plain: Around = {
   fight: false,
   vast: false,
   grand: false,
+  tall: false,
+  loom: 0,
   narrow: false,
 }
 const settle = (f: Framing, o: Partial<Around>, seconds: number) => {
@@ -29,9 +31,13 @@ const watch = (o: Arena, set: (g: ReturnType<typeof arena>) => void = () => {}, 
   sight.look(g.space, { ...eye, facing: 0, storey: '', crouch: false }, 1, 18)
   let out = { step: 0, lean: { x: 0, y: 0 } }
   for (let t = 1; t < 1 + seconds; t += 1 / 30)
-    out = w.look(g, eye, sight, () => true, { indoors: false, under: false }, t, 1 / 30)
+    out = w.look(g, eye, sight, () => true, { indoors: false, under: false, angle: 0 }, t, 1 / 30)
   return out
 }
+const tower = (turn: number) =>
+  watch({ lay: (s) => s.put('bloodTower', mid.x, mid.y - 9) }, (g) => {
+    g.state.hero.facing = turn
+  })
 const corridor = (half: number) => {
   const g = arena({
       lay: (s) => {
@@ -70,9 +76,18 @@ describe('カメラの引きと寄せ', () => {
     expect(settle(f, {}, 1)).toBe(steps.open - 1)
     expect(settle(f, { grand: true, fight: true }, 0.4)).toBe(steps.open)
   })
+  it('高い塔の近くでは大きく引き、頂の側へ中心を上げ、背を向けると戻す', () => {
+    const front = tower(-Math.PI / 2)
+    expect(front.step).toBe(steps.open - 2)
+    expect(front.lean.y).toBeLessThan(-60)
+    const back = tower(Math.PI / 2)
+    expect(back.step).toBe(steps.open - 2)
+    expect(Math.abs(back.lean.y)).toBeLessThan(1)
+  })
   it('巨大な敵へ中心をずらし、追われている間はずらさない', () => {
-    expect(giant('troll') && giant('wyvern') && giant('belfry')).toBe(true)
-    expect(giant('walker') || giant('blackKnight') || giant('basilisk')).toBe(false)
+    for (const kind of ['troll', 'wyvern', 'knell', 'congregation'])
+      expect(giant(kind), kind).toBe(true)
+    expect(giant('walker') || giant('wolfram') || giant('basilisk')).toBe(false)
     const calm = watch({}, (g) => put(g, 'troll', 18, 0))
     expect(calm.step).toBe(steps.open - 1)
     expect(calm.lean.x).toBeGreaterThan(20)
@@ -80,6 +95,15 @@ describe('カメラの引きと寄せ', () => {
     expect(fight.step).toBe(steps.open)
     expect(Math.abs(fight.lean.x)).toBeLessThan(1)
     expect(watch({}, (g) => put(g, 'walker', 18, 0)).step).toBe(steps.open)
+  })
+  it('家より高い敵と戦う間は、頭が入るまで引いて中心を上げる', () => {
+    const fight = watch({}, (g) => put(g, 'knell', 0, -8, { ...hunting(g), form: { awake: 1 } }))
+    expect(fight.step).toBe(steps.open - 1)
+    expect(fight.lean.y).toBeLessThan(-1)
+    // 手前に立つ敵は、もう画面に入っている。
+    const front = watch({}, (g) => put(g, 'sexton', 0, 8, hunting(g)))
+    expect(front.step).toBe(steps.open - 1)
+    expect(Math.abs(front.lean.y)).toBeLessThan(1)
   })
   it('壁に挟まれた細長い所だけを廊下とみなす', () => {
     expect(corridor(1)).toBe(true)

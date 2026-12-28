@@ -12,7 +12,7 @@ import type { Sound } from '../sound/index.ts'
 import type { Hud } from '../ui/hud.ts'
 import type { Look, Scene } from '../view/scene.ts'
 import type { Aim, Controls } from './controls.ts'
-import { keyOf, Order } from './order.ts'
+import { keyOf, Lead, Order } from './order.ts'
 import type { Settings } from './settings.ts'
 
 // 一つの世界を進め、映す。1コマの間に進めるのは3 tick までとし、遅れをまとめて取り戻さない。
@@ -31,6 +31,7 @@ export class Play {
   private pinned = ''
   private near = { x: 0, y: 0, layer: 0 }
   private order = new Order()
+  private lead = new Lead()
   // 建てる物を選んで、置く所を決めている間。
   placing: { kind: Built['kind']; turn: number } | undefined
   seconds = 0
@@ -90,7 +91,7 @@ export class Play {
     let best = Infinity,
       out: Aim | undefined
     for (const f of this.game.active) {
-      if (f.dead !== undefined || !this.scene.seen(f.id)) continue
+      if (f.dead !== undefined || f.form['hidden'] || !this.scene.seen(f.id)) continue
       const d = foeOf(f.kind),
         low = project(camera, f.x, f.y, f.z + (f.aloft ?? 0)),
         high = project(camera, f.x, f.y, f.z + (f.aloft ?? 0) + d.tall)
@@ -137,7 +138,7 @@ export class Play {
     return !!right && !!itemOf(right.id).weapon?.shot
   }
   use() {
-    const o = this.list[this.pick]
+    const o = this.lead.meant(offers(this.game), this.seconds) ?? this.list[this.pick]
     const { task } = this.game.state.hero
     // 続けて押した時に同じ行動ができるよう、選んだ物を保つ。覗いた後は、戸を開ける方へ戻す。
     if (o) this.pinned = o.act === 'peek' ? '' : keyOf(o)
@@ -159,6 +160,7 @@ export class Play {
     if (this.list.length < 2) return this.seconds - this.chose < 1.5
     this.pick = (this.pick + by + this.list.length) % this.list.length
     this.pinned = keyOf(this.list[this.pick]!)
+    this.lead.show(this.list[this.pick], this.seconds, true)
     return true
   }
   advance(dt: number) {
@@ -200,6 +202,7 @@ export class Play {
       // 掴まれるなどで一度消えた行動は、戻るまで覚えておく。離れたら忘れる。
       if (at >= 0) this.near = { x: hero.x, y: hero.y, layer: hero.layer }
       else if (this.near.layer !== hero.layer || dist(this.near, hero) > 1.6) this.pinned = ''
+      this.lead.show(this.list[this.pick], this.seconds)
       if (this.paused) break
     }
   }

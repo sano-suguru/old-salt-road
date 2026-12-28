@@ -1,15 +1,15 @@
 import { former } from '../former.ts'
-import { dist, least, toward } from '../../core/math.ts'
+import { dist, least, toward, wrap } from '../../core/math.ts'
 import { trait } from '../../core/rng.ts'
 import type { Pos } from '../../world/site.ts'
-import type { FoeDef } from '../data/foes.ts'
+import { foeOf, type FoeDef } from '../data/foes.ts'
 import { itemOf } from '../data/items.ts'
 import type { Game } from '../game.ts'
 import { isNight, rate, type Foe, type Mind } from '../state.ts'
 import { deeds, start, tryBlow } from './blow.ts'
-import { face, go, halt, lurch, push } from './move.ts'
+import { face, go, halt, lurch, push, tumble } from './move.ts'
 import { launch } from '../strike.ts'
-import { blended, heat, type View } from './sense.ts'
+import { drowsy, heat, type View } from './sense.ts'
 
 // 起き上がった人の行動。昼は生前の暮らしを繰り返し、夜は灯りと音へ集まる。
 export function mood(g: Game, f: Foe, m: Mind) {
@@ -18,14 +18,31 @@ export function mood(g: Game, f: Foe, m: Mind) {
   f.since = g.tick
 }
 export const age = (g: Game, f: Foe) => (g.tick - f.since) / rate
+// 追う速さ。昼は歩けば離せる。夜は、歩いて離れる者に遅れずについてくる。
+export const hurry = (g: Game, f: Foe, d: FoeDef) =>
+  d.fast * (drowsy(g, f) ? 0.85 : isNight(g.state) ? 1.45 : 1)
 // 気づくまでと、見失ってからの流れ。どの死者も同じ順を通る。
 export function rouse(g: Game, f: Foe, v: View, o: { pause: number; lose: number }): boolean {
   if (f.mind === 'chase') {
+    // 夜は、見失っても足音をたどって追い続ける。しゃがむか、立ち止まれば途切れる。
+    const h = g.state.hero,
+      steps = !h.crouch && h.speed > 0.5,
+      // 部屋へ入って音を立てずにいれば、戸の外の者は早く諦める。
+      shut = !v.sees && !steps && !!g.site.room(h) && g.site.room(h) !== g.site.room(f),
+      // 戸を破るより先に諦める長さ。閉めた後に歩き回れば、破られる。
+      lose = !shut
+        ? o.lose * (isNight(g.state) ? 1.6 : 1)
+        : foeOf(f.kind).size === 'human'
+          ? Math.min(4.2, o.lose * 0.6)
+          : o.lose * 0.6
+    if (isNight(g.state) && f.seen && !v.sees && steps && v.d < 10 && h.layer === f.layer)
+      f.seen = { layer: h.layer, x: h.x, y: h.y, z: h.z, t: f.seen.t }
     // 見えないまま最後の場所へ着いたか、長く見ていなければ、辺りを探す。
     const old = f.seen ? g.tick - f.seen.t : Infinity
-    if (!v.target && (old > o.lose * rate || (!v.sees && dist(f, f.seen!) < 1.3))) {
+    if (!v.target && (old > lose * rate || (!v.sees && dist(f, f.seen!) < 1.3))) {
       mood(g, f, 'wary')
       f.aware = 0.4
+      if (shut) f.form['shut'] = 1
     }
     return f.mind === 'chase'
   }
@@ -41,13 +58,17 @@ export function rouse(g: Game, f: Foe, v: View, o: { pause: number; lose: number
     g.sound('moan', f, 9, { who: f.kind, by: f.id, vary: trait(f.seed, 3) })
     return false
   }
-  if ((v.heard && f.aware > 0.25) || (f.aware > 0.55 && f.mind !== 'wary'))
-    if (f.seen) mood(g, f, 'wary')
+  if (((v.heard && f.aware > 0.25) || (f.aware > 0.55 && f.mind !== 'wary')) && f.seen) {
+    if (f.mind !== 'wary' || f.aware > 0.5) delete f.form['shut']
+    mood(g, f, 'wary')
+  }
   return false
 }
 // 物音のした所を調べ、何もなければ戻る。
 export function search(g: Game, f: Foe, d: FoeDef, speed: number) {
-  if (!f.seen || age(g, f) > 26) {
+  // 昼は、音のした所まで行って何もなければ、すぐに仕事へ戻る。
+  const patience = drowsy(g, f) && f.seen && dist(f, f.seen) < 1.5 ? 9 : 26
+  if (!f.seen || age(g, f) > patience) {
     mood(g, f, isNight(g.state) ? 'wander' : 'idle')
     delete f.seen
     delete f.target
@@ -171,10 +192,10 @@ export function walker(g: Game, f: Foe, d: FoeDef, v: View) {
     const side = trait(f.seed, 15) < 0.5 ? -1 : 1
     if (near && f.seed % 3 === 0) {
       const a = toward(f, t) + side * 0.75
-      push(g, f, d, a, { speed: lurch(g, f, d.fast * 0.9), face: toward(f, t) })
+      push(g, f, d, a, { speed: lurch(g, f, hurry(g, f, d) * 0.9), face: toward(f, t) })
       return
     }
-    go(g, f, d, t, { speed: lurch(g, f, d.fast), stop: 0.75 })
+    go(g, f, d, t, { speed: lurch(g, f, hurry(g, f, d)), stop: 0.75 })
     return
   }
   if (f.mind === 'notice') return
@@ -191,13 +212,18 @@ export function runner(g: Game, f: Foe, d: FoeDef, v: View) {
     const t = v.target ?? f.seen
     if (!t) return
     if (tryBlow(g, f, d, v)) return
-    if (f.form['fallen']) {
-      delete f.form['fallen']
-      mood(g, f, 'notice')
-      f.since = g.tick - 20
+    const s = dist(f, t)
+    // 目の前で急に曲がられると、足がもつれて転ぶ。続けては転ばない。
+    if (
+      s < 3.2 &&
+      Math.hypot(f.vx, f.vy) > d.fast * 0.62 &&
+      Math.abs(wrap(toward(f, t) - f.facing)) > 0.8 &&
+      g.tick > (f.cool['trip'] ?? 0)
+    ) {
+      f.cool['trip'] = g.tick + 7 * rate
+      tumble(g, f, 50)
       return
     }
-    const s = dist(f, t)
     if (s < 1.6 && v.sees) go(g, f, d, t, { speed: d.walk * 1.7, stop: 0.6 })
     else {
       go(g, f, d, t, { speed: d.fast * (0.86 + trait(f.seed, 14) * 0.24), run: true, stop: 0.6 })
@@ -225,10 +251,7 @@ export function crash(g: Game, f: Foe, d: FoeDef) {
   if (Math.hypot(f.vx, f.vy) > d.fast * 0.42 || !f.running) return
   f.vx *= -0.2
   f.vy *= -0.2
-  f.stagger = d.brain === 'charger' ? 75 : 34
-  f.form['fallen'] = 1
-  f.running = false
-  g.sound('fall', f, 16, { by: f.id, stuff: d.size === 'beast' ? 'wood' : 'flesh' })
+  tumble(g, f, d.brain === 'charger' ? 75 : 50)
 }
 // 草、水、寝台の下に伏せて待つ。
 export function crawler(g: Game, f: Foe, d: FoeDef, v: View) {
@@ -236,7 +259,7 @@ export function crawler(g: Game, f: Foe, d: FoeDef, v: View) {
   if (waiting) {
     halt(f)
     if (v.d < 7 && (g.tick + f.seed) % 95 === 0) g.sound('breath', f, 0, { who: f.kind, far: 8 })
-    if ((v.d < 1.55 && Math.abs(g.state.hero.z - f.z) < 1 && !blended(g)) || f.aware > 0.95) {
+    if ((v.d < 1.55 && Math.abs(g.state.hero.z - f.z) < 1) || f.aware > 0.95) {
       f.form['hide'] = 0
       f.aware = 1
       f.seen = { ...g.state.hero, t: g.tick }
@@ -248,7 +271,7 @@ export function crawler(g: Game, f: Foe, d: FoeDef, v: View) {
   if (rouse(g, f, v, { pause: 0.3, lose: 6 })) {
     if (tryBlow(g, f, d, v)) return
     const t = v.target ?? f.seen
-    if (t) go(g, f, d, t, { speed: lurch(g, f, d.fast), stop: 0.6 })
+    if (t) go(g, f, d, t, { speed: lurch(g, f, hurry(g, f, d)), stop: 0.6 })
     if ((g.tick + f.seed) % 26 === 0) g.sound('crawl', f, 0, { who: f.kind, far: 10 })
     return
   }
@@ -287,7 +310,7 @@ export function rank(g: Game, f: Foe, d: FoeDef, v: View) {
     const s = dist(f, t)
     // 先に進みすぎた者は、遅れた者を待つ。
     const lead = line.some((o) => dist(o, t) > s + 0.9)
-    go(g, f, d, t, { speed: lurch(g, f, d.fast) * (lead ? 0.35 : 1), stop: 1.5 })
+    go(g, f, d, t, { speed: lurch(g, f, hurry(g, f, d)) * (lead ? 0.35 : 1), stop: 1.5 })
     return
   }
   f.guard = false
@@ -330,9 +353,9 @@ export function headless(g: Game, f: Foe, d: FoeDef, v: View) {
   const s = dist(eye, h)
   const sees =
     h.dead === undefined &&
+    (!drowsy(g, f) || f.mind === 'chase' || f.mind === 'notice') &&
     h.layer === f.layer &&
     s < 15 * Math.max(0.3, g.shown) &&
-    !blended(g) &&
     g.space.ray(
       f.layer,
       { ...eye, z: eye.z + (alone ? 0.4 : 1.1) },
@@ -370,7 +393,7 @@ export function headless(g: Game, f: Foe, d: FoeDef, v: View) {
       g.sound('heave', f, 0, { who: f.kind, by: f.id, far: 16 })
       return
     }
-    go(g, f, d, f.seen, { speed: lurch(g, f, d.fast), stop: 0.7 })
+    go(g, f, d, f.seen, { speed: lurch(g, f, hurry(g, f, d)), stop: 0.7 })
     return
   }
   if (alone && head && f.mind !== 'chase') {
@@ -485,11 +508,18 @@ function encircle(g: Game, f: Foe, d: FoeDef, t: Pos) {
   return true
 }
 // 水の中に沈んで待ち、足音の近くへ浮かび上がる。
-export function drowned(g: Game, f: Foe, d: FoeDef, v: View) {
+export function float(g: Game, f: Foe) {
   const depth = g.space.depth(f)
   f.form['deep'] = depth
-  const under = depth > 0.7 && f.mind !== 'chase'
-  f.form['hidden'] = under ? 1 : 0
+  const under = depth > 0.7 && f.mind !== 'chase',
+    peers = under && depth > 0.9 && drowsy(g, f)
+  // 昼は、水面から目だけを出している。
+  f.form['peer'] = peers ? 1 : 0
+  f.form['hidden'] = under && !peers ? 1 : 0
+  return { depth, under }
+}
+export function drowned(g: Game, f: Foe, d: FoeDef, v: View) {
+  const { depth, under } = float(g, f)
   if (rouse(g, f, v, { pause: 0.6, lose: 7 })) {
     if (tryBlow(g, f, d, v)) return
     const t = v.target ?? f.seen
@@ -500,7 +530,7 @@ export function drowned(g: Game, f: Foe, d: FoeDef, v: View) {
       mood(g, f, 'wander')
       return
     }
-    go(g, f, d, t, { speed: lurch(g, f, depth > 0.3 ? d.fast * 2 : d.fast), stop: 0.7 })
+    go(g, f, d, t, { speed: lurch(g, f, hurry(g, f, d) * (depth > 0.3 ? 2 : 1)), stop: 0.7 })
     return
   }
   if (f.mind === 'notice') {

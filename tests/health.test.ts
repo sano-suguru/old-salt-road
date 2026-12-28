@@ -316,3 +316,13 @@ describe('包帯がない時', () => {
     expect(bleeding(hero)).toBeGreaterThan(0.05)
   })
 })
+describe('立て直す', () => {
+  it('包帯を巻くと血が止まり、体力も少し戻る', () => {
+    const { g, hero } = hurt('cut', 'body', 0.4)
+    hero.hp = 40
+    cure(g, 'bandage')
+    expect(bleeding(hero)).toBe(0)
+    expect(hero.hp).toBeGreaterThan(43)
+    expect(hero.hp).toBeLessThan(48)
+  })
+})

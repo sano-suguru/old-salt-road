@@ -219,7 +219,7 @@ export function sling(out: Volumes, p: Placed, held: Held, dress: Dress, deep = 
   )
 }
 // 体の右の地面へ横たえる。
-export function lay(out: Volumes, p: Placed, held: Held, dress: Dress) {
+export function lay(out: Volumes, p: Pick<Placed, 'root' | 'size'>, held: Held, dress: Dress) {
   const spot = at(p.root, [-0.15, 0.5, 0.05])
   if (held.item === 'bow') {
     const m = pointing(spot, along(p.root, [0, 1, 0]), along(p.root, [1, 0.1, 0]), p.size)

@@ -1,11 +1,12 @@
 import { dist } from '../../core/math.ts'
 import { mast, stake } from '../../world/regions/field/land.ts'
-import { bearer, smoulder, topple } from '../bosses/bannerman.ts'
+import { smoulder, topple } from '../bosses/oswald.ts'
 import { runner, scene } from '../events.ts'
 import { rouse } from '../foes/doze.ts'
 import { arise, spawn } from '../foes/spawn.ts'
 import type { Game } from '../game.ts'
 import { isNight, rate, type Foe } from '../state.ts'
+import { bearer } from '../tendon.ts'
 
 // 赤旗の古戦場の出来事。遺体の見分け、点呼の行軍、眠る隊、楔を打つ時の増援。
 const own = (f: Foe, name: string) => f.seat?.startsWith(`foe/field/${name}`) ?? false
@@ -17,8 +18,8 @@ runner((g) => {
   if (boss) {
     smoulder(g, boss)
     const a = boss.act
-    // 旗が立っている間に根元を切れば、その場で折れる。
-    if (g.flag('mastNotch') && a?.name === 'plant' && a.t >= a.beat[0]) topple(g)
+    // 巻き上げ機を掛けている間に根元を切れば、その場で折れる。
+    if (g.flag('mastNotch') && a?.name === 'anchor' && a.t >= a.beat[0]) topple(g)
   }
   for (const f of g.active) {
     if (f.form['sham']) sham(g, f)
@@ -63,7 +64,7 @@ function ring(g: Game) {
   const h = g.state.hero,
     at = { layer: 0, x: stake.x, y: stake.y, z: g.space.ground(0, stake.x, stake.y) },
     boss = bearer(g)
-  if (boss && boss.dead === undefined && boss.act?.name !== 'plant' && boss.mind !== 'chase') {
+  if (boss && boss.dead === undefined && boss.act?.name !== 'anchor' && boss.mind !== 'chase') {
     boss.seen = { ...at, t: g.tick }
     boss.mind = 'wary'
     boss.since = g.tick
@@ -150,7 +151,7 @@ scene({
     const f = bearer(g)
     return (
       !g.state.ending &&
-      !g.flag('flagLost') &&
+      !g.flag('reelLost') &&
       !g.flag('stake/field') &&
       f?.mind !== 'chase' &&
       f?.dead === undefined
@@ -192,7 +193,7 @@ scene({
     { at: 1.2, run: (g, p) => g.sound('shriek', p, 0, { who: 'wyvern', far: 90 }) },
   ],
 })
-// 杭の前。旗持ちが留守の時に着くと、使い方が見て取れる。
+// 杭の前。徴兵官オズヴァルトが留守の時に着くと、使い方が見て取れる。
 scene({
   id: 'mast',
   layer: 0,
@@ -202,6 +203,9 @@ scene({
   if: (g) => !g.flag('mastDown'),
   beats: [
     { at: 0.2, run: (g, p) => g.sound('creak', p, 0, { stuff: 'wood', far: 16 }) },
-    { at: 0.6, run: (g) => g.say('太い杭に、旗竿を受ける輪が付いている。根元が腐り、風で揺れる') },
+    {
+      at: 0.6,
+      run: (g) => g.say('太い杭に、重い物を掛ける輪が付いている。根元が腐り、風で揺れる'),
+    },
   ],
 })

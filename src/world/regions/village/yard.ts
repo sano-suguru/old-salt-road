@@ -41,6 +41,19 @@ export const land: Op[] = [
     'cobble',
     1.1,
   ),
+  // 礼拝堂の戸は建物の裏側にあるので、石畳で広場から導く。
+  ground.strip(
+    [
+      { x: 437, y: 233.4 },
+      { x: 444, y: 230.2 },
+      { x: 448, y: 226.6 },
+      { x: 450.6, y: 223.9 },
+    ],
+    1.9,
+    'cobble',
+    2.2,
+    0.8,
+  ),
   ground.patch(440, 231.5, 4.5, 'ash', 1.3, 2),
   ground.patch(409, 234, 6, 'straw', 0.8, 4),
   ground.patch(445, 254.5, 5, 'straw', 1, 3),
@@ -115,8 +128,8 @@ export function yard(s: Site) {
     ['watchtower', 437, 204.5, 0.5],
     ['shrineRoad', 402.6, 239.4, 0.2],
     // 広場。市の立つ日の屋台が、片付けられないまま残る。
-    ['stallVillage', 437.6, 240.2, 0.35],
-    ['lamppost', 434.8, 232.6, 0.2, { lit: true }],
+    ['stallVillage', 437.6, 240.2, 0.35, { look: 'plain' }],
+    ['lampBlood', 434.8, 232.6, 0.2],
     ['brazier', 427.4, 233, 0, { lit: true }],
     ['bench', 426, 240.4, 0.5],
     ['handcart', 441.4, 236.4, 2.6],
@@ -129,7 +142,7 @@ export function yard(s: Site) {
     ['leafPile', 421.4, 238.4, 0.2],
     ['leafPile', 418.6, 235, 1.2],
     // 薬屋の前と裏。
-    ['lamppost', 419.8, 230.9, 0, { lit: true }],
+    ['lampBlood', 419.8, 230.9, 0],
     ['barrel', 429, 229.8, 0],
     ['beehive', 429.6, 218.8, 0.2],
     ['beehive', 430.8, 219.4, -0.1],
@@ -249,26 +262,40 @@ export function yard(s: Site) {
     ],
     { loss: 0.15 },
   )
+  // 宿を出てすぐの囲い。柵越しに見て、手の止まる距離と寄ってくる距離を覚えられる。
+  const pen = { x: 457, y: 237.4 }
+  fence(s, 'pen', ['fenceRail'], 2.4, [
+    { x: pen.x - 2.3, y: pen.y - 2.3 },
+    { x: pen.x + 2.3, y: pen.y - 2.3 },
+    { x: pen.x + 2.3, y: pen.y + 2.3 },
+    { x: pen.x - 2.3, y: pen.y + 2.3 },
+    { x: pen.x - 2.3, y: pen.y - 2.3 },
+  ])
+  s.post('pen', 'sign', '柵の札', s.at(pen.x - 2.6, pen.y - 2.8), {
+    text: '「父です。働いている間は、見ていて構いません。手が止まったら離れてください。柵に寄りかかると、掴まれます」',
+    reach: 1.8,
+  })
   // 墓地。新しい土の盛り上がりほど、割れている。
   things(s, [
     ['tomb0', 463.2, 228.4, 0.1],
     ['tomb1', 465.6, 227.8, -0.1],
     ['tomb2', 468.2, 228.2, 0.05],
     ['gravestoneA', 463.6, 231.4, 0.1],
-    ['graveCross', 466.2, 231.2, -0.12],
+    ['graveMark', 466.2, 231.2, -0.12],
     ['graveOpen', 469, 231, 0.05],
     ['gravestoneB', 470.6, 226.6, 0],
-    ['graveCross', 464.6, 221.8, 0.2],
+    ['graveMark', 464.6, 221.8, 0.2],
     ['graveMound', 464.6, 223.2, 0.2],
     ['graveOpen', 467.6, 222.6, -0.1],
     ['graveMound', 470.8, 222.4, 0.1],
-    ['graveCross', 470.8, 221, 0.1],
+    ['graveMark', 470.8, 221, 0.1],
     ['spade', 468.9, 224.4, 0.5],
     ['oakDead', 472, 217.6, 0.4],
     ['pine', 461.6, 216, 0.4],
   ])
   s.put('fenceRail', 461.2, 231.4, { turn: quarter })
   s.put('gateField', 461.2, 226.6, { turn: quarter })
+  passed(s)
   // 庭木と草むら。人の歩かない裏手ほど茂る。
   grove(s, 'north', 424, 199, 13, ['birch', 'oakB', 'bush', 'fern', 'thistle', 'tallGrass'], {
     n: 26,
@@ -343,6 +370,7 @@ export function yard(s: Site) {
   dead('queue1', 398.9, 245.4, 2.7, 'well')
   dead('queue2', 400.3, 245, 2.9, 'queue')
   dead('queue3', 401.8, 244.8, 3, 'queue')
+  dead('pen', pen.x, pen.y, -2.4, 'hoe')
   dead('smith', 439.6, 230.4, -quarter, 'hoe')
   dead('widow', 466, 229.6, -quarter, 'pray')
   dead('miller', 401.6, 298.4, 1.2, 'carry')
@@ -359,4 +387,39 @@ export function yard(s: Site) {
   s.seat('hen3', 'hen', s.at(412.8, 233.6))
   s.store('stall', '屋台', s.at(437.6, 240.2), { fixed: ['apple*3', 'cloth'], reach: 1.9 })
   s.store('handcart', '荷車', s.at(441.4, 236.4), { table: 'crate', reach: 1.6 })
+}
+
+// 祈った跡と、島の外から来た者が通った跡。
+function passed(s: Site) {
+  things(s, [
+    // 管の柱と塔の根元には、血を汲ませてもらう礼が置かれている。
+    ['offering', 457.4, 230.6, 0.3],
+    ['candles', 450.8, 232, 0, { lit: true }],
+    ['flowersWhite', 455.4, 231.2, 0.8],
+    ['offering', 397.4, 206, 1.1],
+    ['offering', 442.3, 279.3, -0.7],
+    // 測量士の杭は、東の門から西の門まで一直線に村を横切る。
+    ['surveyStake', 470.8, 238.6, 0.2],
+    ['surveyStake', 449.8, 238.2, 1.4],
+    ['surveyStake', 425.6, 237.6, 2.2],
+    ['surveyStake', 404, 237.2, 0.7],
+    ['tripod', 472.6, 240.6, 0.5],
+    // 血の買い付け人は、管の先で瓶を満たして行った。
+    ['crateOpen', 444.2, 232.4, 0.3],
+    ['bottleEmpty', 443.4, 233.2, 0.4],
+    ['bottleEmpty', 444, 233.5, 2],
+    ['bottleEmpty', 443.2, 232.6, 4],
+    // 修道士は村の中では寝ず、礼拝堂の裏で夜を明かした。
+    ['campfireCold', 443, 219, 0],
+    ['bedroll', 445, 217.6, 0.7],
+    ['candles', 446.2, 219.4, 0],
+  ])
+  s.post('measure', 'sign', '杭に結んだ紙', s.at(449.8, 238.2), {
+    text: '「東の門から西の門まで、九十一歩。昨日は八十九歩だった。歩幅は変えていない」',
+    reach: 1.5,
+  })
+  s.post('bottled', 'sign', '木箱の札', s.at(444.2, 232.4), {
+    text: '「二十四本。向こうでは、一本で家が建つ」',
+    reach: 1.5,
+  })
 }

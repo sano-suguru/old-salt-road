@@ -6,7 +6,7 @@ import type { Mood } from '../beast/life.ts'
 import { both, part } from '../beast/shape.ts'
 import { beating, between, flap, quills, shut, wide, type Spread, type Wing } from './rig.ts'
 
-// 鳥の羽と翼。烏、鶏、人面の鳥で共有する。
+// 鳥の羽と翼。烏、鶏、人面鳥で共有する。
 type Dye = (v: number, gloss?: number) => number
 // 前後に流れる羽毛。太い束だけを見せ、列の縞にはしない。
 export const plume =

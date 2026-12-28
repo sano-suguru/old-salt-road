@@ -346,6 +346,7 @@ const things: Record<CueName, Stuff | ((cue: Cue) => Stuff)> = {
   pot: [use('pottery', 0.65)],
   glass: [use('glass', 0.7), use('pane', 0.3, { at: 0.02, length: 0.8 })],
   chain: [use('chain', 0.62)],
+  tendon: [use('bow', 0.7, { rate: 0.6 }), use('gore', 0.4, { at: 0.03, length: 0.4 })],
   winch: [
     use('ratchet', 0.6, { rate: 0.8 }),
     use('chain', 0.25, { at: 0.2 }),
@@ -413,6 +414,7 @@ const things: Record<CueName, Stuff | ((cue: Cue) => Stuff)> = {
     use('dragBody', 0.5, { rate: 1.2, high: 500 }),
     use('hiss', 0.18, { at: 0.2, rate: 0.8 }),
   ],
+  drag: [use('grate', 0.4, { rate: 0.6 }), use('grind', 0.45, { rate: 0.6 })],
   grind: [use('grind', 0.7)],
   mutter: [use('murmur', 0.45)],
   hush: [use('gasp', 0.8, { rate: 0.9, length: 0.36 })],
@@ -519,6 +521,7 @@ const alarms: Partial<Record<CueName, number>> = {
   chitter: 0.45,
   buzz: 0.4,
   slither: 0.6,
+  drag: 0.6,
   caw: 0.55,
   whinny: 0.6,
   wing: 0.65,
@@ -547,24 +550,26 @@ const foul: Partial<Record<CueName, number>> = {
   cloth: 0.3,
   unsheathe: 0.9,
   chain: 0.45,
+  tendon: 0.8,
   door: 0.5,
   die: 0.2,
   hurt: 0.3,
   fall: 0.2,
 }
 const bosses = new Set([
-  'bannerman',
-  'sunken',
-  'blind',
-  'belfry',
-  'mimic',
+  'oswald',
+  'congregation',
+  'golm',
+  'knell',
+  'caller',
   'eye',
-  'blackKnight',
-  'warden',
+  'wolfram',
+  'sexton',
+  'pilgrim',
 ])
 const isFoe = (who?: string) => !!who && who in creatures
 export function danger(cue: Cue) {
-  if (cue.who && cue.who in folk && cue.stuff !== 'mimic') {
+  if (cue.who && cue.who in folk && cue.stuff !== 'caller') {
     // 住民が襲われている声だけは、離れていても残す。
     if (heroes.has(cue.who)) return 0
     return (
@@ -589,6 +594,7 @@ const gaps: Partial<Record<CueName, readonly [number, number]>> = {
   drip: [0.6, 3.4],
   fire: [0.1, 1.4],
   slither: [-0.25, 0.1],
+  drag: [-0.3, 0],
   grind: [-0.2, 0.2],
   moan: [0.8, 3.6],
   breath: [0.5, 1.1],
@@ -617,7 +623,7 @@ export function recipe(cue: Cue): Recipe {
   const human = cue.who ? folk[cue.who] : undefined
   const base = things[name]
   let layers = typeof base === 'function' ? base(cue) : base
-  if (name === 'call' && (cue.who === 'mimic' || cue.stuff === 'mimic'))
+  if (name === 'call' && (cue.who === 'caller' || cue.stuff === 'caller'))
     layers = mimicry((cue.who ? calls[cue.who] : undefined) ?? layers)
   else if (name === 'call' && cue.who && calls[cue.who]) layers = calls[cue.who]!
   else if (human) {

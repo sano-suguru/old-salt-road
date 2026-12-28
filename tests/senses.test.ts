@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { foeOf } from '../src/sim/data/foes.ts'
 import type { Game } from '../src/sim/game.ts'
-import { guise } from '../src/sim/foes/sense.ts'
 import { wound } from '../src/sim/hurt.ts'
 import type { Foe } from '../src/sim/state.ts'
 import { arena, dummy, go, hunting, mid, put, run, wall, type Arena } from './sim-arena.ts'
@@ -44,16 +43,6 @@ const hits = (fire: boolean) => {
     return false
   })
   return n
-}
-
-const found = (o: { mimic: boolean; torch: boolean }) => {
-  const g = arena({ time: night, cls: 'robber' }),
-    f = put(g, 'walker', 3.5, 2.5)
-  f.facing = -Math.PI / 2
-  if (o.torch) torch(g)
-  g.state.hero.mimic = o.mimic
-  run(g, 150, go(0), () => f.aware >= 1)
-  return f.aware >= 1
 }
 
 const reach = (closed: boolean) => {
@@ -186,38 +175,6 @@ describe('敵の知覚', () => {
     expect(drawn(0)).toBe(Infinity)
     expect(drawn(90)).toBeLessThan(Infinity)
   })
-  it('死者の真似で歩くと夜の死者の前を通れる。松明を持つと見破られる', () => {
-    expect(found({ mimic: false, torch: false })).toBe(true)
-    expect(found({ mimic: true, torch: false })).toBe(false)
-    expect(found({ mimic: true, torch: true })).toBe(true)
-  })
-  it('真似の効き具合が、言葉で分かる', () => {
-    const g = arena({ time: 45 }),
-      { hero } = g.state
-    expect(guise(g)).toBeUndefined()
-    hero.mimic = true
-    expect(guise(g)).toBe('死者の歩き方を真似ている')
-    const f = put(g, 'walker', 6, 0)
-    f.aware = 0.5
-    expect(guise(g)).toContain('見ている者がいる')
-    f.mind = 'chase'
-    expect(guise(g)).toContain('見破られ')
-    hero.left = { id: 'torch', n: 1, wear: 1, loaded: true }
-    expect(guise(g)).toContain('灯り')
-  })
-  it('真似を見破られた時は、匂いか近さかが分かる', () => {
-    const g = arena({ time: 45 }),
-      { hero } = g.state
-    hero.mimic = true
-    const f = put(g, 'walker', 2, 0)
-    f.mind = 'chase'
-    expect(guise(g)).toBe('近づきすぎて、見破られた')
-    wound(g, 'cut', 'arm', 1)
-    expect(guise(g)).toBe('傷の血が匂って、見破られた')
-    for (const w of hero.wounds) w.dressed = true
-    hero.vein = 90
-    expect(guise(g)).toBe('体を巡る神の血が匂って、見破られた')
-  })
   it('壁の陰に隠れると、敵は最後に見た所まで来て調べ、見つからなければ諦める', () => {
     const g = arena({ time: night, lay: (s) => s.wall(wall(0, 3, 5, 0.1)) }),
       { hero } = g.state,
@@ -259,7 +216,7 @@ describe('敵の知覚', () => {
     expect(dead.hp).toBeLessThan(foeOf('walker').hp)
     expect(g.state.hero.hp).toBe(100)
   })
-  it('人面の鳥が叫ぶと、離れた死者が主人公の居場所を知る', () => {
+  it('人面鳥が叫ぶと、離れた死者が主人公の居場所を知る', () => {
     const g = arena({ time: 36 }),
       f = put(g, 'walker', 20, 6)
     back(g, f)

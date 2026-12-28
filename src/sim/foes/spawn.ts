@@ -1,9 +1,10 @@
 import { hash } from '../../core/rng.ts'
 import type { Pos, Seat } from '../../world/site.ts'
-import { foeOf } from '../data/foes.ts'
+import { bandArms, foeOf } from '../data/foes.ts'
 import type { Game } from '../game.ts'
 import type { Foe } from '../state.ts'
 import { hang } from './ceiling.ts'
+import { nook } from './day.ts'
 
 const seedOf = (g: Game, id: string | number) => hash(`${g.state.seed}/foe/${id}`)
 // 敵を世界に加える。
@@ -73,8 +74,15 @@ export function settleSeat(g: Game, s: Seat) {
   if (s.mood === 'asleep') {
     f.mind = 'rest'
     f.form['doze'] = 1
+    // 地上で眠る走る死者は、壁に額を付けて立っている。
+    if (s.kind === 'runner' && !s.layer) {
+      nook(g, f)
+      const { x, y, z, turn } = f.home
+      Object.assign(f, { x, y, z, facing: turn })
+    }
   }
   if (s.mood === 'fixed') f.form['fixed'] = 1
+  if (s.kind === 'deserter') f.hp = bandArms[s.look!]!.hp
   if (s.kind === 'gargoyle') f.form['stone'] = 1
   if (s.kind === 'leech') f.form['count'] = 6 + (f.seed % 5)
   if (s.kind === 'flies') f.form['settled'] = 1
@@ -83,6 +91,8 @@ export function settleSeat(g: Game, s: Seat) {
 }
 // 心臓が止まった後は、死者も神の血の生き物も動かない。
 export function calmed(g: Game, f: Foe) {
+  // 死体に紛れていた者も、もう起きない。
+  delete f.form['sham']
   if (
     f.dead !== undefined ||
     ['dog', 'hen', 'hare', 'crow', 'rat', 'wolf', 'stag', 'hound'].includes(f.kind)
@@ -94,6 +104,12 @@ export function calmed(g: Game, f: Foe) {
 }
 // 倒れていた者が起き上がる。
 export function arise(g: Game, f: Foe, o: { hp?: number } = {}) {
+  // 殺された脱走兵は、本人と分かる死者になる。
+  if (f.kind === 'deserter') {
+    f.kind = 'walker'
+    f.guard = false
+    delete f.form['spent']
+  }
   const d = foeOf(f.kind)
   delete f.dead
   delete f.form['sham']

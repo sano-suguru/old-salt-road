@@ -1,10 +1,11 @@
+import { ashore } from './ashore.ts'
 import { has } from '../core/keys.ts'
 import { clamp, dist } from '../core/math.ts'
 import type { CueName } from '../sound/cue.ts'
 import { drop, give, takeAt } from './bag.ts'
 import { consume, press, refuse, stanch, tend, treat, treated } from './body.ts'
 import { advance } from './clock.ts'
-import { stalk } from './bosses/knight.ts'
+import { stalk } from './bosses/wolfram.ts'
 import { itemOf } from './data/items.ts'
 import { hang, swing } from './doors.ts'
 import { drift } from './drift.ts'
@@ -36,7 +37,7 @@ import { still, type Command, type Input } from './input.ts'
 import { gather } from './lamps.ts'
 import { remember } from './map.ts'
 import { shade } from './shade.ts'
-import { watch } from './watch.ts'
+import { travel } from './journey.ts'
 import { dawn, guardMost, omens, waves } from './night.ts'
 import { forebode } from './omen.ts'
 import { danger, follow, offers, perform, tilled, unrest } from './offers.ts'
@@ -93,6 +94,7 @@ export function step(g: Game, i: Input) {
     if (!busy) command(g, c, i)
   }
   const hours = advance(g)
+  ashore(g)
   moveHero(g, i)
   runWorks(g, i, hours)
   task(g, i)
@@ -122,8 +124,8 @@ export function step(g: Game, i: Input) {
         { band: s.by },
       )
   })
+  travel(g)
   runFolk(g)
-  watch(g)
   closeUp(g)
   swing(g)
   waves(g)
@@ -257,10 +259,6 @@ function command(g: Game, c: Command, i: Input, paused = false) {
       return
     case 'build':
       startBuild(g, c.kind, c.x, c.y, c.turn)
-      return
-    case 'mimic':
-      if (!g.flag('mimic')) return
-      h.mimic = !h.mimic
       return
     case 'talk': {
       const f = state.folk[c.who]

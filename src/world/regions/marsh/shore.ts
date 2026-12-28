@@ -2,6 +2,7 @@ import { furnish } from '../../lay/inside.ts'
 import { fence, grove, things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
 import { quay } from './land.ts'
+import { gate } from './sluice.ts'
 import { inside, low, quarter } from './village.ts'
 
 const wood = ['willow', 'alder', 'alder', 'oakDead', 'thornTree', 'birch']
@@ -54,7 +55,7 @@ function ferryman(s: Site) {
   folk('count', { layer: 0, x: 743.2, y: 580.9, z: quay + 0.9 }, -0.6, { night: true })
   folk('sleep', inside(room, 0.6, -0.8), quarter, { night: true })
   things(s, [
-    ['lamppost', 736, 582.6, 0.2, { lit: true }],
+    ['brazier', 736, 582.6, 0.2, { lit: true }],
     ['lanternHook', 745.4, 581.4, 0, { z: quay + 0.9, lit: true }],
     ['netRack', 736.6, 588, 0.5],
     ['eelTrap', 740.4, 584.6, 0.9],
@@ -165,7 +166,7 @@ function hamlet(s: Site) {
   ] as const)
     s.put('boardwalk', x, y, { turn, z: 4.83 })
   things(s, [
-    ['lamppost', 725.2, 547, 0, { z: 4.4, lit: true }],
+    ['lampBlood', 725.2, 547, 0, { z: 4.4 }],
     ['boat', 731.2, 541.4, 0.8, { z: 4.62 }],
     ['stakeRow', 719.4, 545.4, 0.2],
     ['eelTrap', 734.6, 542, 1.8],
@@ -187,7 +188,7 @@ function graves(s: Site) {
         y = 541 + j * 2.5 + Math.sin(i * 0.9) * 0.6 + (r() - 0.5) * 0.6
       if (Math.hypot((x - 694) / 1.15, y - 551.5) > 11 || r() < 0.1) continue
       if (x > 699.4 && y > 546.6) continue
-      s.put(r.pick(['graveCross', 'graveCross', 'stakeRow', 'gravestoneB', 'graveMound']), x, y, {
+      s.put(r.pick(['graveMark', 'graveMark', 'stakeRow', 'gravestoneB', 'graveMound']), x, y, {
         turn: (r() - 0.5) * 0.5 + (r() < 0.2 ? 0.8 : 0),
         size: 0.85 + r() * 0.25,
       })
@@ -212,7 +213,7 @@ function graves(s: Site) {
     ['shrineRoad', 697.6, 565.6, 0.2],
     ['candles', 698.8, 566.6, 0, { lit: true }],
     ['bench', 700.6, 565.4, 0.3],
-    ['lamppost', 704.4, 567.6, 0, { lit: true }],
+    ['lampOld', 704.4, 567.6, 0],
     ['bier', 709.8, 561.4, 1.1],
   ])
   s.post('graves', 'sign', '並んだ杭', s.at(701.6, 560.6), {
@@ -228,9 +229,9 @@ function graves(s: Site) {
 }
 function sluice(s: Site) {
   // 水門。小屋の巻き上げ機で開け閉めする。
-  const z = 4.9
-  s.put('sluice', 790.5, 566, { turn: -quarter, z, when: '!marshLow' })
-  s.put('sluiceOpen', 790.5, 566, { turn: -quarter, z, when: 'marshLow' })
+  const { z } = gate
+  s.put('sluice', gate.x, gate.y, { turn: gate.turn, z, when: '!marshLow' })
+  s.put('sluiceOpen', gate.x, gate.y, { turn: gate.turn, z, when: 'marshLow' })
   things(s, [
     ['dyke', 790.4, 560.85, quarter, { z }],
     ['dyke', 790.4, 571.15, quarter, { z }],
@@ -258,7 +259,7 @@ function sluice(s: Site) {
       ...common,
       verb: '巻き上げ機を回して、水を抜く',
       sets: { marshLow: 1 },
-      say: '鎖が鳴り、足の下で水が動き始めた',
+      say: '綱が張り、足の下で水が動き始めた',
     },
   })
   s.post('winch/shut', 'act', '巻き上げ機', inside(room, 0, 0.2), {
@@ -269,21 +270,35 @@ function sluice(s: Site) {
       verb: '歯止めを外して、水門を閉じる',
       undo: true,
       sets: { marshLow: 0 },
-      say: '扉が落ちた。沼が、また満ち始める',
+      say: '弁が閉じた。沼が、また満ち始める',
     },
   })
   s.post('sluice/plate', 'sign', '水門の銘板', s.at(794.8, 563.4), {
     text: '「村の者、皆で築く」。その上から、都の採取局の焼き印が押してある。',
     reach: 1.8,
   })
+  // 使っていた村の者が残した物。
+  s.put('lampNiche', 796.8, 561.2, { turn: 0.1 })
+  s.put('offering', 795.7, 562, { turn: 0.4 })
+  s.post(
+    'sluice/cloth',
+    'sign',
+    '骨に結んだ布',
+    { layer: 0, x: 790.9, y: 563.7, z: gate.z + 1.2 },
+    {
+      text: '「今年も、閉じていてくれてありがとう」。同じ文の布が何十枚もある。最後の一枚は「ごめんなさい」だけになっている。',
+      reach: 1.8,
+    },
+  )
   s.span('east', 813.6, 591, { turn: -0.25, z: 5.35 })
   things(s, [
     ['sewerMouth', 801.2, 575, Math.PI + 0.75, { z: 1.55 }],
-    ['lamppost', 807.8, 561, 0, { lit: true }],
+    // 小屋の戸の脇。
+    ['lampBlood', 805, 560.6, 0],
     ['crate', 797.4, 553.8, 0.3],
     ['barrel', 797.2, 556.6, 0],
     ['woodpile', 801.4, 554.6, 0],
-    ['mineCartTipped', 812.6, 551.4, 0.6],
+    ['sledgeTipped', 812.6, 551.4, 0.6],
     ['alder', 797.2, 577, 0.4],
     ['willow', 807.6, 574.6, 1.4],
     ['gibbet', 806.4, 547.4, 0.3],
@@ -311,8 +326,8 @@ function dyke(s: Site) {
     ['spade', 760.2, 515.4, 0.3],
     ['pickaxe', 760.8, 514.4, 1.3],
     ['sacks', 757.6, 516, 0.2],
-    ['tentA', 778.6, 507.6, 0.5],
-    ['tentB', 752, 506.4, -1.4],
+    ['tentC', 778.6, 507.6, 0.5],
+    ['tentD', 752, 506.4, -1.4],
     ['bannerTorn', 762.2, 518.6, 0.2],
     ['bannerRed', 773.4, 516.4, 0.4],
     ['spearRow', 783.4, 512.6, 0.8],

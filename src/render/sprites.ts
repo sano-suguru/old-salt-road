@@ -1,9 +1,10 @@
 import { cloud, grain } from '../art/grain.ts'
+import { fireAt, fireCell, fireFrames, fireSizes, flameColors } from './fire.ts'
 import { scuffs } from './scuffs.ts'
 
 // 炎、煙、雨など、画面の1画素に合わせて描く小さな絵。
-export const sheetSide = 256
-const flameColors = [0x5e1a10, 0x9c3212, 0xd8601a, 0xf59a30, 0xffdc86]
+export const sheetWide = 512
+export const sheetTall = 768
 // 16×16の枠を12コマ。布の束のあちこちで生まれた火が、昇りながら細り、冷えて、ちぎれる。
 const flames = [
   '000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000',
@@ -23,7 +24,7 @@ const flames = [
   '000003543320000000000454422000000000034444100000000002444520000000000033453000000000012344300000000002344440000000000134443000000000035434310000000003443331000000000444444000000000034334400000',
   '000000554200000000000044430000000000004444000000000000444400000000000024440000000000003444000000000000344400000000000044440000000000004443000000000000444400000000000044440000000000004444000000',
 ]
-// 蝋燭の火。高さ5画素前後のまま、先だけが揺れる。
+// 蝋燭の火。寄った画面の高さは5画素前後で、先だけが揺れる。引いた画面では3画素と2画素で描く。
 function candle(pose: number, u: number, gap: number) {
   const turn = (pose / 12) * Math.PI * 2,
     tall = 5 + Math.round(Math.sin(turn * 2) * 0.7)
@@ -34,6 +35,11 @@ function candle(pose: number, u: number, gap: number) {
   if (gap > 2) return u === lean ? 0xf59a30 : 0
   if (gap === 0) return u === 0 ? 0xf59a30 : 0
   return u === 0 ? 0xffdc86 : u === 1 ? 0xf0862a : 0
+}
+const spark = (tall: number) => (pose: number, u: number, gap: number) => {
+  const up = tall - 1 + (pose % 4 === 1 && tall > 2 ? -1 : 0)
+  if (u || gap > up) return 0
+  return gap === up ? 0xe07a26 : gap === 0 ? 0xf5a63c : 0xffdc86
 }
 export type Frame = { x: number; y: number; w: number; h: number; ox: number; oy: number }
 // ox と oy は、置く点から絵の左上まで。
@@ -49,7 +55,8 @@ const row = (
 export const frames = {
   flame: row(0, 0, 16, 16, -8, -15, 12),
   candle: row(0, 16, 16, 16, -8, -15, 12),
-  fire: row(0, 32, 32, 40, -16, -38, 8),
+  candleMid: row(0, 32, 4, 8, -1, -7, 12),
+  candleFar: row(48, 32, 4, 8, -1, -7, 12),
   smoke: row(0, 72, 24, 24, -12, -12, 8),
   dust: row(0, 96, 12, 12, -6, -6, 6),
   splash: row(72, 96, 7, 4, -3, -3, 4),
@@ -64,11 +71,34 @@ export const frames = {
   fly: row(100, 112, 3, 2, -1, -1, 2),
 } satisfies Record<string, Frame[]>
 export type Sprite = keyof typeof frames
+// 焚き火。根元の幅ごとに、炭の面の中央を置く点にする。
+let below = 256
+const fires = fireSizes.map((wide) => {
+  const { w, h } = fireCell(wide),
+    per = Math.floor(sheetWide / w),
+    top = below
+  below += h * Math.ceil(fireFrames / per)
+  return Array.from({ length: fireFrames }, (_, i): Frame => ({
+    x: (i % per) * w,
+    y: top + Math.floor(i / per) * h,
+    w,
+    h,
+    ox: -Math.floor(w / 2),
+    oy: Math.round(wide * 0.285) - h,
+  }))
+})
+// 画面の上の幅（画素）に、いちばん近い大きさの火。
+export function fireOf(wide: number) {
+  let best = 0
+  for (const [i, s] of fireSizes.entries())
+    if (Math.abs(s - wide) < Math.abs(fireSizes[best]! - wide)) best = i
+  return fires[best]!
+}
 
 export function sprites() {
-  const out = new Uint8Array(sheetSide * sheetSide * 4)
+  const out = new Uint8Array(sheetWide * sheetTall * 4)
   const set = (x: number, y: number, c: number, a = 255) =>
-    out.set([(c >> 16) & 255, (c >> 8) & 255, c & 255, a], (x + y * sheetSide) * 4)
+    out.set([(c >> 16) & 255, (c >> 8) & 255, c & 255, a], (x + y * sheetWide) * 4)
   for (let p = 0; p < 12; p++)
     for (let y = 0; y < 16; y++)
       for (let x = 0; x < 16; x++) {
@@ -77,24 +107,25 @@ export function sprites() {
         const c = candle(p, x - 8, 15 - y)
         if (c) set(p * 16 + x, 16 + y, c)
       }
-  // 焚き火。根元で太く、舌に分かれて上で細り、ちぎれる。
-  for (let p = 0; p < 8; p++)
-    for (let y = 0; y < 40; y++)
-      for (let x = 0; x < 32; x++) {
-        const up = (39 - y) / 39,
-          rise = p * 5
-        // 8コマで一巡するよう、二つの流れを入れ替えて重ねる。
-        const flow = (s: number) => cloud(x * 0.17 + s * 40, (y + s) * 0.11, 77),
-          f = p / 8
-        const n = flow(rise) * (1 - f) + flow(rise - 40) * f
-        const sway = Math.sin(up * 5 - (p / 8) * Math.PI * 2) * 2.4 * up
-        const wide = 11.5 * (1 - up) ** 0.62 * (0.72 + n * 0.75)
-        const edge = 1 - Math.abs(x + 0.5 - 16 - sway) / Math.max(0.5, wide)
-        const heat = edge * 1.15 - up * 0.55 + (n - 0.5) * 1.5
-        if (edge <= 0 || heat < 0.05) continue
-        const at = Math.min(4, Math.floor(heat * 5.2))
-        set(p * 32 + x, 32 + y, flameColors[at]!)
-      }
+  for (const [name, tall] of [
+    ['candleMid', 3],
+    ['candleFar', 2],
+  ] as const)
+    frames[name].forEach((f, p) => {
+      for (let y = 0; y < f.h; y++)
+        for (let x = 0; x < f.w; x++) {
+          const c = spark(tall)(p, x - 1, f.h - 1 - y)
+          if (c) set(f.x + x, f.y + y, c)
+        }
+    })
+  for (const [i, wide] of fireSizes.entries())
+    fires[i]!.forEach((f, p) => {
+      for (let y = 0; y < f.h; y++)
+        for (let x = 0; x < f.w; x++) {
+          const n = fireAt(wide, p, x, y)
+          if (n) set(f.x + x, f.y + y, flameColors[n - 1]!)
+        }
+    })
   for (let p = 0; p < 8; p++)
     for (let y = 0; y < 24; y++)
       for (let x = 0; x < 24; x++) {

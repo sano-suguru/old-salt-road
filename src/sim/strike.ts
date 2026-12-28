@@ -3,11 +3,14 @@ import { trait } from '../core/rng.ts'
 import type { Box, Pos } from '../world/site.ts'
 import { drop, wornBy } from './bag.ts'
 import { grip, mark } from './body.ts'
-import { foeOf, isAnimal, isDead, type Harm } from './data/foes.ts'
+import { bandArms, foeOf, isAnimal, isDead, type Harm } from './data/foes.ts'
 import { itemOf, type Move, type Weapon } from './data/items.ts'
+import { sever } from './tendon.ts'
 import { barrier, batter } from './doors.ts'
 import { ahead, type Game } from './game.ts'
 import { broken } from './hurt.ts'
+import { behind } from './foes/sense.ts'
+import { inReach, smash } from './smash.ts'
 import { begunNight, rate, type Act, type Foe, type Hero, type Shot } from './state.ts'
 
 // 主人公の攻撃と、敵が受ける傷。刃が通った範囲だけに当てる。
@@ -19,6 +22,8 @@ export type Cut = {
   from: number
   by: string
   zone?: 'head' | 'body' | 'legs'
+  // 忍び寄った一撃。周りに聞こえる音を立てない。
+  quiet?: boolean
 }
 export const armOf = (h: Hero): Weapon => {
   const w = h.right && (h.right.wear ?? 1) > 0 ? itemOf(h.right.id).weapon : undefined
@@ -71,7 +76,7 @@ export function begin(g: Game, kind: 'slash' | 'heavy', aim: number, height: num
   h.facing = aim
   delete h.task
   delete h.hidden
-  g.sound(m.weight > 60 ? 'heave' : 'swing', h, m.weight > 60 ? 6 : 4, {
+  g.sound(m.weight > 60 ? 'heave' : 'swing', h, (m.weight > 60 ? 6 : 4) * (h.crouch ? 0.4 : 1), {
     by: 'hero',
     stuff: w.held || 'fist',
   })
@@ -84,8 +89,34 @@ const moveOf = (h: Hero, a: Act): Move => {
   }
   return fists.slash
 }
+// しゃがんで真後ろに付いた、気づいていない人型の相手か。どの職業でも、武器が何でも一撃で倒せる。
+export function unaware(g: Game, f: Foe) {
+  const h = g.state.hero
+  return (
+    h.crouch &&
+    f.dead === undefined &&
+    f.rise === undefined &&
+    f.layer === h.layer &&
+    !f.form['hidden'] &&
+    !f.aloft &&
+    foeOf(f.kind).size === 'human' &&
+    !alert.has(f.mind) &&
+    Math.abs(f.z - h.z) < 1 &&
+    behind(f, h)
+  )
+}
+const alert = new Set(['watch', 'stalk', 'notice', 'chase', 'flee'])
+// 大きな体は一撃では倒れず、深い傷だけが残る。
+const fatal = (f: Foe) => (foeOf(f.kind).hp <= 100 ? f.hp : foeOf(f.kind).hp * 0.56)
+export function slay(g: Game, f: Foe, from: number) {
+  const harm = fatal(f)
+  g.sound('crack', f, 3, { by: 'hero', stuff: 'bone' })
+  hurtFoe(g, f, { harm, how: 'crush', weight: 90, from, by: 'hero', quiet: true })
+}
 const zoneOf = (height: number, f: Foe) =>
   foeOf(f.kind).tall < 0.7 ? 'body' : height > 0.5 ? 'head' : height < -0.5 ? 'legs' : 'body'
+// 水の底に立つ巨体は、足元より高い桟橋からも胴を斬れる。
+const above = (f: Foe) => clamp(foeOf(f.kind).tall - 3, 0, 2)
 // 当たりの有効期間。刃は左右へ順に抜けるので、通った所にいる相手だけに当たる。
 export function follow(g: Game, h: Hero, a: Act) {
   const m = moveOf(h, a),
@@ -112,29 +143,34 @@ export function follow(g: Game, h: Hero, a: Act) {
     .filter(({ f, d }) => {
       if (d > m.reach) return false
       const high = f.z + (f.aloft ?? 0) - h.z
-      if (high > 2.1 || high < -1.2) return false
+      if (high > 2.1 || high < -1.2 - above(f)) return false
       const off = wrap(toward(h, f) - aim),
         wide = Math.atan2(foeOf(f.kind).r, Math.max(0.3, d + foeOf(f.kind).r))
       return off > Math.min(lo, hi) - wide && off < Math.max(lo, hi) + wide
     })
   foes.sort((p, q) => p.d - q.d)
+  if (m.how === 'slash') sever(g, h, m.reach, aim, Math.min(lo, hi), Math.max(lo, hi))
   for (const { f } of foes) {
     if (a.struck.filter((s) => s[0] !== '#').length >= through) break
     const eye = { x: h.x, y: h.y, z: h.z + 1.1 },
-      mid = { x: f.x, y: f.y, z: f.z + (f.aloft ?? 0) + Math.min(1.1, foeOf(f.kind).tall * 0.6) }
+      low = f.z + (f.aloft ?? 0) + Math.min(1.1, foeOf(f.kind).tall * 0.6),
+      mid = { x: f.x, y: f.y, z: clamp(eye.z, low, low + above(f)) }
     if (g.space.ray(h.layer, eye, mid, 'fly') < 1) continue
     a.struck.push(f.id)
     const bloody = !!a.item && !!h.right?.coat
     const fresh = f.aware < 0.5 && f.mind !== 'chase'
     const power = (h.cls === 'headsman' && w.hands === 2 ? 1.12 : 1) * strength
-    hurtFoe(g, f, {
-      harm: m.harm * keen * power * (fresh ? 1.8 : 1) * (bloody ? 1.45 : 1),
-      how: m.how,
-      weight: m.weight * power * (fresh ? 1.4 : 1),
-      from: aim,
-      by: 'hero',
-      zone: zoneOf(a.pitch ?? 0, f),
-    })
+    const sly = unaware(g, f)
+    if (sly) slay(g, f, aim)
+    else
+      hurtFoe(g, f, {
+        harm: m.harm * keen * power * (fresh ? 1.8 : 1) * (bloody ? 1.45 : 1),
+        how: m.how,
+        weight: m.weight * power * (fresh ? 1.4 : 1),
+        from: aim,
+        by: 'hero',
+        zone: zoneOf(a.pitch ?? 0, f),
+      })
     if (h.left?.id === 'torch' && !a.item) ignite(g, f, 90)
     if (bloody) {
       g.sound('sizzle', f, 6, { by: 'hero' })
@@ -144,7 +180,7 @@ export function follow(g: Game, h: Hero, a: Act) {
       }
     }
     // 止められた時は、武器が長く詰まる。
-    a.stay = f.form['turned'] ? 7 : m.weight > 60 ? 4 : m.weight > 30 ? 3 : 2
+    a.stay = f.form['turned'] ? 7 : sly ? 8 : m.weight > 60 ? 4 : m.weight > 30 ? 3 : 2
     if (h.right && a.item)
       wear(g, h, w.wear * (a.name === 'heavy' ? 1.6 : 1) * (h.cls === 'headsman' ? 0.8 : 1))
     h.gore = clamp(h.gore + 0.02)
@@ -152,6 +188,14 @@ export function follow(g: Game, h: Hero, a: Act) {
   }
   // 壁や戸に当たる。
   if (a.t === wind + Math.floor(hit / 2) && !a.struck.length) {
+    const thing = inReach(g, h, aim, m.reach, m.arc / 2 + 0.2)
+    if (thing) {
+      a.struck.push('#thing')
+      smash(g, thing, m.harm * (w.breaks ?? 0.7), 'hero')
+      a.stay = m.weight > 60 ? 3 : 2
+      if (h.right && a.item) wear(g, h, w.wear * 0.7)
+      return
+    }
     const p = ahead(h, aim, m.reach * 0.85),
       found: { box?: Box } = {}
     const t = g.space.ray(
@@ -176,7 +220,7 @@ export function follow(g: Game, h: Hero, a: Act) {
           },
         )
       if (found.box && g.site.items[found.box.item]?.part.startsWith('heartMass'))
-        if (!g.flag('wardenDown') && g.tick > g.flag('heartStruck')) {
+        if (!g.flag('sextonDown') && g.tick > g.flag('heartStruck')) {
           g.set('heartStruck', g.tick + 20 * rate)
           g.say('傷はすぐに塞がった。刃では止まらない。血の流れ出る側へ回れば、両手が届く')
         }
@@ -201,17 +245,17 @@ export function hurtFoe(g: Game, f: Foe, c: Cut): boolean {
   const d = foeOf(f.kind)
   let { harm, weight } = c
   if (c.how !== 'burn' && c.how !== 'crush') harm *= d.armour?.[c.how] ?? 1
-  const behind = Math.abs(wrap(c.from - f.facing)) < 1.15
+  const rear = Math.abs(wrap(c.from - f.facing)) < 1.15
   const weak = d.weak
   // 正面で盾を構えている間は通さない。
-  if (f.guard && !behind && c.how !== 'burn' && f.stagger <= 0) {
+  if (f.guard && !rear && c.how !== 'burn' && f.stagger <= 0) {
     if (c.zone === 'legs' && weak?.legs) harm *= weak.legs * 0.8
     else {
       harm *= 0.12
       weight *= 0.6
       g.sound('block', f, 14, { by: c.by, stuff: 'metal' })
     }
-  } else if (behind && weak?.back) harm *= weak.back
+  } else if (rear && weak?.back) harm *= weak.back
   else if (c.zone === 'legs' && weak?.legs) harm *= weak.legs
   else if (c.zone === 'head' && weak?.head) harm *= weak.head
   if (weak?.open && ((f.form['open'] ?? 0) > 0.5 || (d.size === 'large' && f.stagger > 0)))
@@ -247,12 +291,12 @@ export function hurtFoe(g: Game, f: Foe, c: Cut): boolean {
     if (g.state.hero.held?.by === f.id) delete g.state.hero.held
   }
   const mid = { ...f, z: f.z + (f.aloft ?? 0) + d.tall * 0.55 }
-  g.sound('hit', mid, 9, {
+  g.sound('hit', mid, c.quiet ? 2.5 : 9, {
     by: c.by,
     stuff: turned ? 'metal' : 'flesh',
     who: f.kind,
   })
-  if (!turned && (g.active.length < 30 || harm > 8))
+  if (!turned && !c.quiet && (g.active.length < 30 || harm > 8))
     g.sound('hurt', mid, 8, { who: f.kind, by: f.id, vary: trait(f.seed, 3) })
   if (!turned)
     mark(
@@ -261,7 +305,12 @@ export function hurtFoe(g: Game, f: Foe, c: Cut): boolean {
       { ...f, x: f.x + Math.cos(c.from) * 0.4, y: f.y + Math.sin(c.from) * 0.4 },
       0.08 + Math.min(0.25, harm / 200),
     )
-  if (c.how === 'slash' && harm > 30 && d.size === 'human') {
+  if (
+    c.how === 'slash' &&
+    harm > 30 &&
+    d.size === 'human' &&
+    (f.kind !== 'deserter' || f.hp <= 0)
+  ) {
     const r = g.random('limb')()
     const part = c.zone === 'head' ? 'head' : c.zone === 'legs' ? 'legs' : r < 0.5 ? 'armL' : 'armR'
     if (part !== 'head' || f.hp <= 0)
@@ -278,7 +327,7 @@ export function hurtFoe(g: Game, f: Foe, c: Cut): boolean {
     g.sound('crack', f, 24, { by: c.by, stuff: 'bone' })
   }
   if (f.hp <= 0) {
-    fell(g, f, c.from, c.by)
+    fell(g, f, c.from, c.by, c.quiet)
     return true
   }
   // 打たれれば、誰にやられたか分かる。
@@ -294,7 +343,7 @@ export function hurtFoe(g: Game, f: Foe, c: Cut): boolean {
   }
   return false
 }
-export function fell(g: Game, f: Foe, from: number, by: string) {
+export function fell(g: Game, f: Foe, from: number, by: string, quiet = false) {
   const { hero } = g.state
   f.hp = 0
   f.dead = g.tick
@@ -312,11 +361,11 @@ export function fell(g: Game, f: Foe, from: number, by: string) {
   f.form['nights'] = begunNight(g.state)
   if (hero.held?.by === f.id) delete hero.held
   if (f.aloft) f.vz = -1
-  g.sound('die', f, 11, { who: f.kind, by: f.id, vary: trait(f.seed, 3) })
+  g.sound('die', f, quiet ? 3 : 11, { who: f.kind, by: f.id, vary: trait(f.seed, 3) })
   if (by === 'hero' && !isAnimal(f.kind)) g.state.used.kills++
   if (f.kind === 'bloated') f.form['swell'] = 1
   // 持っていた武器は、手を離れて地面に残る。
-  const { arms } = foeOf(f.kind)
+  const arms = f.kind === 'deserter' ? bandArms[f.who!]?.right : foeOf(f.kind).arms
   if (arms && !f.form['disarmed']) {
     f.form['disarmed'] = 1
     drop(g, { id: arms, n: 1, wear: 0.12 + trait(f.seed, 17) * 0.25 }, f)

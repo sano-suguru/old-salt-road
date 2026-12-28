@@ -11,6 +11,7 @@ import { people } from './foe/people.ts'
 import { folk, resident } from './folk/index.ts'
 import { hero, heroes } from './hero/index.ts'
 import type { Drawn } from './motion/human.ts'
+import { skiff } from './skiff.ts'
 import type { Subject } from './subject.ts'
 
 // 人物と敵の体。種類（Subject.kind）ごとに Body を一つ用意し、bodies に登録する。
@@ -49,6 +50,8 @@ export const bodies: Record<string, Body> = {
   ...people,
   ...beasts,
   ...giants,
+  // タイトルとクラス選択の、護送の舟。
+  skiff: { draw: skiff },
 }
 export const register = (more: Record<string, Body>) => Object.assign(bodies, more)
 const plain = (kind: string, seed: number): Subject => ({

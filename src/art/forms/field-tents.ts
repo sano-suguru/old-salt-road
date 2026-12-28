@@ -1,36 +1,16 @@
 import type { Form } from '../bake.ts'
-import { chance, clamp, cloud, fract, grain, step } from '../grain.ts'
+import { chance, clamp, cloud, fract, step } from '../grain.ts'
 import { wrap, type Part, type Solid } from '../part.ts'
 import { put, stuff } from '../shapes.ts'
 import { tone } from '../tones.ts'
+import { canvas, hem, knotted } from './cloth.ts'
+import { offering } from './prayer.ts'
 import { cords, join, type Cord } from './relics.ts'
 import { bank, poles, type P } from './village-kit.ts'
 
 const TAU = Math.PI * 2
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
 
-// 雨と泥の染みた天幕の布。u は幅の向き、v は下る向き。dyed は色布の縞。
-export function canvas(d: number, u: number, v: number, z: number, seed: number, dyed = false) {
-  const fold = grain(u * 4.5, v * 0.5, seed),
-    old = cloud(u * 0.7, v * 0.7, seed + 4)
-  const mud = step(0.62, 0.05, z + (cloud(u * 1.6, z * 2, seed) - 0.5) * 0.7)
-  const wet = old > 0.66
-  // 染めは日と雨でまだらに抜け、下の生成りが出る。
-  const red = dyed && cloud(u * 0.9 + 5, v * 1.3, seed + 9) < 0.56
-  put(
-    d,
-    stuff.tint,
-    mud > 0.6 ? tone.mire : red ? tone.cloth : tone.linen,
-    mud > 0.6
-      ? 0.42 + 0.2 * fold
-      : (red ? 0.3 : dyed ? 0.4 : 0.46) +
-          0.22 * fold -
-          (wet ? 0.17 : 0) -
-          0.16 * mud -
-          0.2 * step(0.4, 0.2, old),
-    1,
-  )
-}
 type Tear = readonly [x: number, y: number, z: number, r: number]
 type Tent = {
   hx: number
@@ -43,14 +23,17 @@ type Tent = {
   // 戸口。手前の壁の中央から u だけずれた所を、w の幅で開ける。
   door: { u: number; w: number }
   tears?: readonly Tear[]
-  // 縞の幅。省くと無地。
-  stripe?: number
-  // 垂れ縁の深さ。
+  // 垂れ縁の深さと、染めの残り具合。
   skirt: number
+  dyed?: number
+  // 地面からしみ上がる血と泥の高さ。
+  soak: number
 }
-// 壁を立てた天幕。支柱の間で布がたわみ、裾は地面に引かれて広がる。
+// 綱を張る間隔。その間で軒がたるむ。
+const bay = 1.3
+// 壁を立てた天幕。支柱が布を突き上げ、綱の間で軒がたわみ、裾は地面に引かれて広がる。
 const pavilion = (o: Tent): Form => {
-  const { hx, hy, wall, ridge, crest, seed } = o
+  const { hx, hy, wall, ridge, crest, seed, soak } = o
   const run = hx - crest
   return (x, y, z) => {
     const ax = Math.abs(x),
@@ -71,34 +54,63 @@ const pavilion = (o: Tent): Form => {
     const flat = Math.max((ax - crest) / Math.max(run, 0.01), 0),
       t = Math.max(ay / hy, run > 0.05 ? flat : 0),
       end = run > 0.05 && flat > ay / hy
+    const wx = ax - hx - 0.09,
+      wy = ay - hy - 0.09,
+      side = wy > wx,
+      s = side ? x : y
+    // 軒は綱で引かれる所だけ高い。
+    const slack = (q: number, half: number) =>
+        Math.sin(Math.PI * clamp(fract((q + half) / bay))) ** 2 *
+        (0.07 + 0.09 * chance(Math.floor((q + half) / bay), 3, seed)),
+      droop = side ? slack(x, hx) : slack(y, hy)
+    // 支柱の先から放射に走る張りのしわ。
+    const px = ax - Math.min(crest, hx - 0.4),
+      far = Math.hypot(px, y),
+      ray = Math.sin(Math.atan2(y, px) * 13 + seed) * Math.exp(-far * 0.8) * clamp(far * 2),
+      peak = 0.13 * Math.exp(-far * 2.4)
     // 屋根。棟から軒へ、重みで少し凹む。
-    const bay = Math.sin((end ? y : x) * 2.1 + seed) * 0.03,
-      line = mix(ridge, wall, t) - 0.26 * Math.sin(Math.PI * clamp(t)) * 0.6 + bay * t,
+    const belly = 0.17 + 0.12 * cloud((end ? y : x) * 0.8, end ? 4 : 1, seed + 8),
+      line =
+        mix(ridge, wall, t) -
+        belly * Math.sin(Math.PI * clamp(t)) -
+        slack(end ? y : x, end ? hy : hx) * t * t +
+        peak +
+        0.03 * ray,
       steep = (ridge - wall) / hy,
       ks = 1 / Math.hypot(1, steep)
-    const u = end ? y + 20 : x,
-      col = o.stripe ? fract(u / o.stripe) < 0.5 : false
+    const u = end ? y + 20 : x + (y > 0 ? 0 : 40)
     const roof = Math.max(
-      Math.abs(z - line) * ks - 0.045,
+      Math.abs(z - line) * ks - 0.05 - 0.05 * Math.exp(-far * 2),
       ay - hy - 0.12,
       ax - hx - (run > 0.05 ? 0.12 : 0.1),
       -hole,
     )
-    canvas(roof, u, t * 2.4, 9, seed, col)
-    // 軒の垂れ縁。端は一枚ずつ丸い。
-    const wx = ax - hx - 0.09,
-      wy = ay - hy - 0.09,
-      side = wy > wx,
-      s = side ? x : y,
-      hem = wall - o.skirt * (0.55 + 0.45 * Math.sqrt(1 - (fract(s / 0.42) * 2 - 1) ** 2))
+    canvas(
+      roof,
+      u,
+      t * Math.hypot(ridge - wall, end ? run : hy),
+      9,
+      seed,
+      0,
+      0.1 * ray + 0.4 * peak - 0.05 * Math.sin(Math.PI * clamp(t)),
+    )
+    // 軒の垂れ縁。
+    const eave = wall - droop,
+      low =
+        eave -
+        o.skirt * (0.68 + 0.16 * Math.sin(s * 7.5 + seed) + 0.3 * (cloud(s * 1.3, 7, seed) - 0.5))
     if (o.skirt)
-      canvas(
-        Math.max(Math.abs(Math.max(wx, wy)) - 0.04, z - wall - 0.06, hem - z, -hole),
-        s,
-        3,
-        9,
+      hem(
+        Math.max(
+          Math.abs(Math.max(wx, wy) - 0.03 * Math.sin(s * 9 + seed) * (eave - z)) - 0.04,
+          z - eave - 0.05,
+          low - z,
+          -hole,
+        ),
+        s + (side ? 0 : 30),
+        z,
         seed + 2,
-        o.stripe !== undefined,
+        o.dyed,
       )
     // 壁の布
     const flare = 0.16 * clamp(0.4 - z, 0, 0.4) * 2,
@@ -114,25 +126,21 @@ const pavilion = (o: Tent): Form => {
         gap,
         -hole,
       ),
-      s + (side ? 0 : 30),
+      s + (side ? (y > 0 ? 0 : 50) : x > 0 ? 30 : 70),
       z,
       z,
       seed + 1,
-      false,
+      soak,
+      0.1 * Math.sin(s * 5.5 + seed),
     )
     // 戸口の両脇に絞って寄せた布
     if (y > 0)
       for (const e of [-1, 1]) {
-        const px = x - o.door.u - e * (o.door.w / 2 + 0.07),
+        const qx = x - o.door.u - e * (o.door.w / 2 + 0.07),
           waist = 0.07 + 0.07 * Math.abs(z / wall - 0.55) * 2
-        canvas(
-          Math.max(Math.hypot(px, y - hy - 0.04) - waist, z - wall, -z, -hole),
-          px * 3,
-          z,
-          z,
-          seed + 7,
-          o.stripe !== undefined,
-        )
+        const d = Math.max(Math.hypot(qx, y - hy - 0.04) - waist, z - wall, -z, -hole)
+        if (Math.abs(z / wall - 0.55) < 0.035) put(d - 0.02, stuff.rope, z, 0)
+        else canvas(d, qx * 3 + e, z, z, seed + 7, soak * 1.3)
       }
   }
 }
@@ -165,8 +173,8 @@ const wood = (x: number, y: number, w: number, d: number, z1: number): Solid => 
   stuff: 'soft',
 })
 
-// 兵の寝起きした切妻の天幕。裏の布が大きく裂けている。
-export const tentA: Part = {
+// 兵の寝起きした切妻の天幕。破れとしみは天幕ごとに違う。
+const bunk = (seed: number, soak: number, tears: readonly Tear[]): Part => ({
   lo: [-3.3, -3.1, -0.4],
   hi: [3.3, 3.1, 3.5],
   form: wrap(
@@ -177,14 +185,12 @@ export const tentA: Part = {
         wall: 1.55,
         ridge: 2.95,
         crest: 2.3,
-        seed: 3,
+        seed,
         door: { u: -0.5, w: 1.25 },
         skirt: 0.24,
-        tears: [
-          [1.5, -1.3, 2.1, 0.62],
-          [1.9, -1.8, 1.1, 0.5],
-          [-1.7, 1, 2.3, 0.3],
-        ],
+        dyed: 0.5,
+        soak,
+        tears,
       }),
       poles([
         [[-2.3, 0, -0.3], [-2.32, 0, 3.2], 0.06, 0.045],
@@ -209,6 +215,11 @@ export const tentA: Part = {
           [3.15, -0.3, 0.1],
         ],
       ]),
+      // 戸口に結んだ布と供え物。
+      (x, y, z) => {
+        knotted(x - 0.2, y - 1.8, z - 0.98, 0.1, 0.34, seed, true)
+        offering(x - 0.62, y - 2.2, z, seed)
+      },
       // 雨よけに寄せた土
       bank(
         [
@@ -235,52 +246,79 @@ export const tentA: Part = {
     { x: 0.1, y: -1.2, z: 0, turn: Math.PI / 2, room: '兵の天幕' },
     { x: 1.5, y: 0.9, z: 0, turn: Math.PI, room: '兵の天幕' },
   ],
-}
+})
+export const tentA = bunk(3, 0.3, [
+  [1.5, -1.3, 2.1, 0.62],
+  [1.9, -1.8, 1.1, 0.5],
+  [-1.7, 1, 2.3, 0.3],
+])
+export const tentC = bunk(17, 0.17, [
+  [0.4, 0.9, 2.4, 0.34],
+  [-2.3, -0.7, 1, 0.4],
+])
 
-// 一本柱の丸い天幕。柱が傾き、右の布が潰れている。
-export const tentB: Part = (() => {
+// 一本柱の丸い天幕。柱が傾き、sag の割合だけ右の布が潰れている。
+const bell = (
+  seed: number,
+  soak: number,
+  sag: number,
+  dyed: number,
+  tears: readonly Tear[],
+): Part => {
   const r0 = 2.25,
     top = 3.75,
     wall = 1.35
-  const bell: Form = (x, y, z) => {
+  const cone: Form = (x, y, z) => {
     // 潰れた側ほど低い。
     const px = x - 0.13 * z,
       l = Math.hypot(px, y),
       a = Math.atan2(y, px),
-      sink = 1 - 0.42 * step(0.75, 0.05, Math.abs(a - 0.1) / 1.6) * step(0.4, 1.4, l)
+      sink = 1 - sag * step(0.75, 0.05, Math.abs(a - 0.1) / 1.6) * step(0.4, 1.4, l)
     if (l > r0 + 1.2 || z > top + 0.8) {
       put(Math.max(l - r0 - 0.3, z - top - 0.1), stuff.linen)
       return
     }
-    const n = 12,
-      k = (a / TAU) * n,
+    // 綱は12本。その間で布がへこみ、軒が垂れる。
+    const k = (a / TAU) * 12,
+      n = Math.floor(k),
       rib = Math.abs(fract(k) - 0.5) * 2,
-      wide = r0 - 0.12 * (1 - rib * rib)
+      wide = r0 - 0.16 * (1 - rib * rib),
+      slack = (0.09 + 0.1 * chance(n, 2, seed)) * (1 - rib * rib)
     const t = clamp(l / wide),
-      line = (wall + (top - wall) * (1 - t) ** 1.25) * mix(1, sink, step(0.1, 0.6, t)),
-      high = wall * sink
-    const hole = Math.min(
-      Math.hypot(x + 0.9, y - 1.3, (z - 2) * 0.6) -
-        0.42 -
-        (cloud(x * 3, y * 3, z * 1.5) - 0.5) * 0.7,
-      Math.hypot(x - 0.5, y + 1.6, (z - 1.7) * 0.6) -
-        0.3 -
-        (cloud(x * 3, y * 3, z * 1.5 + 4) - 0.5) * 0.6,
-    )
-    const s = a * 2.2,
-      panel = (Math.floor(k) + 12) % 3 === 0
-    canvas(Math.max(Math.abs(z - line) * 0.66 - 0.045, l - wide - 0.1, -hole), s, l, 9, 5, panel)
-    const hem = high - 0.28 * (0.5 + 0.5 * rib)
+      peak = Math.exp(-l * 2.6),
+      line =
+        (wall + (top - wall) * (1 - t) ** 1.32 - slack * (0.35 + 0.65 * t)) *
+          mix(1, sink, step(0.1, 0.6, t)) +
+        0.1 * peak,
+      high = (wall - slack) * sink
+    let hole = 1e9
+    for (const [tx, ty, tz, r] of tears)
+      hole = Math.min(
+        hole,
+        Math.hypot(x - tx, y - ty, (z - tz) * 0.6) -
+          r -
+          (cloud(x * 3 + seed, y * 3, z * 1.5) - 0.5) * r * 1.8,
+      )
+    const s = a * 2.2 + 12
     canvas(
-      Math.max(Math.abs(l - wide - 0.1) - 0.04, z - high - 0.05, hem - z, -hole),
+      Math.max(Math.abs(z - line) * 0.66 - 0.05 - 0.05 * peak, l - wide - 0.1, -hole),
       s,
-      2,
+      l,
       9,
-      8,
-      true,
+      seed,
+      0,
+      0.1 * rib * rib - 0.06 + 0.12 * peak,
+    )
+    const low = high - 0.27 * (0.7 + 0.2 * Math.sin(a * 17) + 0.4 * (cloud(s * 1.2, 3, seed) - 0.5))
+    hem(
+      Math.max(Math.abs(l - wide - 0.1) - 0.04, z - high - 0.05, low - z, -hole),
+      s,
+      z,
+      seed + 3,
+      dyed,
     )
     // 戸口は左手前。
-    const gate = 0.6 - Math.hypot(Math.max(0, Math.abs(a - 2.2) * 2.1), 0)
+    const gate = 0.6 - Math.abs(a - 2.2) * 2.1
     canvas(
       Math.max(
         Math.abs(l - wide - 0.1 * clamp(0.5 - z) - 0.03 * Math.sin(a * 24)) - 0.042,
@@ -292,8 +330,9 @@ export const tentB: Part = (() => {
       s,
       z,
       z,
-      6,
-      false,
+      seed + 1,
+      soak,
+      0.08 * Math.sin(a * 24),
     )
   }
   const ring = Array.from({ length: 12 }, (_, i) => (i / 12) * TAU + 0.13)
@@ -302,12 +341,13 @@ export const tentB: Part = (() => {
     hi: [3.4, 3.2, 4.4],
     form: wrap(
       join(
-        bell,
+        cone,
         poles([
           [[0, 0, -0.3], [0.52, 0, 4], 0.075, 0.05],
           // 折れて斜めになった側柱
           [[2.1, 0.5, -0.1], [1.35, 0.3, 1.1], 0.05],
         ]),
+        (x, y, z) => offering(x + 0.45, y - 2.62, z, seed),
         guys(
           ring
             .filter((_, i) => ![0, 4, 11].includes(i))
@@ -319,7 +359,7 @@ export const tentB: Part = (() => {
       ),
     ),
     slack: 0.16,
-    growth: { moss: 0.14, seed: 5 },
+    growth: { moss: 0.14, seed },
     solids: [
       { x: 0.05, y: 0, w: 0.16, d: 0.16, z0: 0, z1: 3.6, stuff: 'wood', look: false },
       ...Array.from({ length: 16 }, (_, i) => (i / 16) * TAU - Math.PI)
@@ -342,7 +382,15 @@ export const tentB: Part = (() => {
       { x: 0.6, y: 1.4, z: 0, turn: -Math.PI / 2, room: '傾いた天幕' },
     ],
   }
-})()
+}
+export const tentB = bell(5, 0.34, 0.42, 0.68, [
+  [-0.9, 1.3, 2, 0.42],
+  [0.5, -1.6, 1.7, 0.3],
+])
+export const tentD = bell(23, 0.2, 0.2, 0.52, [
+  [1.2, 1, 1.9, 0.36],
+  [-1.5, -0.9, 1.8, 0.24],
+])
 
 // 将の大きな天幕。中は布の仕切りで二つに分かれる。
 export const tentCommander: Part = {
@@ -358,8 +406,8 @@ export const tentCommander: Part = {
         crest: 1.7,
         seed: 8,
         door: { u: -0.9, w: 1.5 },
-        skirt: 0.42,
-        stripe: 2.5,
+        skirt: 0.46,
+        soak: 0.27,
         tears: [
           [2.6, 1.4, 2.9, 0.75],
           [3.6, 1.2, 1.2, 0.5],
@@ -375,7 +423,7 @@ export const tentCommander: Part = {
           z - 2.3 - 0.06 * Math.sin(y * 3),
           0.03 - z,
         )
-        canvas(d, y, z, z + 0.3, 13, true)
+        canvas(d, y, z, z, 13, 0.1)
       },
       poles([
         [[-1.7, 0, -0.3], [-1.72, 0, 4.85], 0.085, 0.06],
@@ -384,6 +432,7 @@ export const tentCommander: Part = {
         [[0.95, -2.3, 2.3], [0.95, 2.35, 2.32], 0.03],
         [[-1.72, 0, 4.85], [-1.73, 0, 5.3], 0.03, 0.012],
       ]),
+      (x, y, z) => offering(x - 0.35, y - 2.95, z, 4),
       // 柱の先の色褪せた吹き流し
       (x, y, z) => {
         const u = x + 1.7,

@@ -12,11 +12,13 @@ import { rate, type Foe } from '../state.ts'
 
 // 敵の足。経路をたどり、戸を破り、窓と梯子を越える。
 const dt = 1 / rate
-// 泳ぐ者は、追う時だけ水面へ浮かび上がる。
-const buoy = (f: Foe, d: FoeDef) =>
-  d.float !== undefined && f.dead === undefined && (d.size === 'boss' || f.mind === 'chase')
-    ? d.float
-    : undefined
+// 泳ぐ者は、追う時だけ水面へ浮かび上がる。昼に覗く者は、目の高さまで浮く。
+export const eyes = 1.58
+const buoy = (f: Foe, d: FoeDef) => {
+  if (d.float === undefined || f.dead !== undefined) return undefined
+  if (d.size === 'boss' || f.mind === 'chase') return d.float
+  return f.form['peer'] ? eyes : undefined
+}
 export const wants = (d: FoeDef, float?: number): Want => ({
   r: d.r,
   tall: Math.min(d.tall, 2),
@@ -123,11 +125,13 @@ export function go(g: Game, f: Foe, d: FoeDef, to: Pos, o: Go): boolean {
     }
     // 大きな敵と泳ぐ敵は、段に足を合わせない。
     const strides = d.r > 0.5 || d.float !== undefined
-    while (
-      f.path.length > 1 &&
-      reached(f, 0.38 + d.r * 0.3, f.path[0]!, strides ? undefined : f.path[1])
-    )
-      f.path.shift()
+    const past = (at: Path, after: Path) =>
+      strides
+        ? reached(f, 0.38 + d.r * 0.3, at, undefined)
+        : reached(f, 0.38 + d.r * 0.3, at, after) &&
+          // 角の手前で次の点へ向くと壁に当たり続けるので、見通せるまで角へ寄る。
+          (dist(f, at) < 0.2 || g.router.clear(f.layer, f, after, wants(d, float)))
+    while (f.path.length > 1 && past(f.path[0]!, f.path[1]!)) f.path.shift()
     next = f.path[0]!
     if (f.path.length === 1 && dist(f, next) < 0.4) {
       f.path.length = 0
@@ -170,6 +174,17 @@ export function push(g: Game, f: Foe, d: FoeDef, way: number, o: Go) {
     v = o.speed * clamp(1.4 - off, 0.15, 1) * foot
   f.vx += (Math.cos(way) * v - f.vx) * 0.25
   f.vy += (Math.sin(way) * v - f.vy) * 0.25
+}
+// 転ばせる。起き上がるまで何もできない。
+export function tumble(g: Game, f: Foe, ticks: number) {
+  f.form['fallen'] = 1
+  f.stagger = Math.max(f.stagger, ticks)
+  f.running = false
+  delete f.act
+  g.sound('fall', f, 11, {
+    by: f.id,
+    stuff: foeOf(f.kind).size === 'beast' ? 'wood' : 'flesh',
+  })
 }
 export const halt = (f: Foe) => {
   f.vx *= 0.7
@@ -235,6 +250,8 @@ export function pound(g: Game, f: Foe, d: FoeDef, door: Parameters<typeof batter
   f.act = { name: d.size === 'human' ? 'grab' : 'push', t: 0, beat: [8, 3, 8], struck: ['#door'] }
   batter(g, door, d.break * 0.85, f.id)
 }
+// 壁に当たる幅。経路は半径0.22 mの通り道で引くので、体の幅のままでは柱の間で止まる。
+const slim = (d: FoeDef) => (d.r < 0.5 ? Math.min(d.r, 0.24) : d.r)
 // 位置を進める。壁、足場、水、ほかの敵とのぶつかりをまとめて解く。
 export function settle(g: Game, f: Foe, d: FoeDef) {
   const { space } = g
@@ -259,21 +276,41 @@ export function settle(g: Game, f: Foe, d: FoeDef) {
       oy = f.y
     f.x += (f.vx * dt) / parts
     f.y += (f.vy * dt) / parts
+    if (
+      !f.aloft &&
+      f.vz === 0 &&
+      space.sheer(f) &&
+      space.pitch(f, Math.atan2(f.y - oy, f.x - ox)) > 0.25
+    ) {
+      f.x = ox
+      f.y = oy
+      break
+    }
     const goal = f.form['clear'] ? undefined : f.path?.[0]
     if (goal && d.r < 0.5 && d.float === undefined && f.vz === 0)
       keepOn(space, f, { x: ox, y: oy }, goal)
     if (!f.aloft) {
-      const hit = space.push(f, d.r, Math.min(d.tall, 2))
+      const hit = space.push(f, slim(d), Math.min(d.tall, 2))
       if (hit) {
         bumped = true
         for (const b of space.touched) {
           const door = barrier(g, b)
           if (!door || f.dead !== undefined) continue
           const s = doorState(g, door)
-          // 知恵の残る者は、鍵のない戸を開ける。
-          if (d.climb && !s.locked && !s.boards && !s.open && s.hp > 0 && d.size === 'human')
+          // 知恵の残る者は、鍵のない戸を開ける。走る死者は、開けずに体で叩く。
+          if (
+            d.climb &&
+            d.brain !== 'runner' &&
+            !s.locked &&
+            !s.boards &&
+            !s.open &&
+            s.hp > 0 &&
+            d.size === 'human'
+          )
             setDoor(g, door, true, 1, f.id)
-          else if (f.mind === 'chase' || f.mind === 'wary') pound(g, f, d, door)
+          // 戸の中に見失った者は、中で音がするまで叩かない。
+          else if (f.mind === 'chase' || (f.mind === 'wary' && !f.form['shut']))
+            pound(g, f, d, door)
         }
       }
       const water = space.water(f.layer, f.x, f.y)

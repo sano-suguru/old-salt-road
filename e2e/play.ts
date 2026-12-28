@@ -36,7 +36,7 @@ export async function pickClass(page: Page, cls: ClassId) {
   await expect(b).toBeVisible({ timeout: 60000 })
   if (!(await b.getAttribute('class'))?.includes('on')) await b.click()
   await expect(b).toHaveClass(/on/)
-  await pressIn(page, 'このクラスで始める')
+  await pressIn(page, 'この人で始める')
 }
 // 題名から世界とクラスを選び、操作できるまで進む。
 export async function start(page: Page, cls: ClassId = 'knight', world = 0) {
@@ -45,6 +45,21 @@ export async function start(page: Page, cls: ClassId = 'knight', world = 0) {
   await screen(page, 'worlds').getByRole('button', { name: 'ここで始める' }).nth(world).click()
   await pickClass(page, cls)
   await playing(page)
+  await arm(page)
+}
+// 舟から投げられた武器と盾を、足元から拾う。
+export async function arm(page: Page) {
+  await page.waitForFunction(() => !window.app.play!.game.state.ashore?.arms.length, undefined, {
+    timeout: 60000,
+  })
+  for (let i = 0; i < 4; i++) {
+    // oxlint-disable-next-line no-await-in-loop -- 1つずつ順に拾う。
+    if (!(await page.evaluate(() => window.app.play!.game.state.drops.length))) return
+    // oxlint-disable-next-line no-await-in-loop -- 1つずつ順に拾う。
+    await page.keyboard.press('KeyE')
+    // oxlint-disable-next-line no-await-in-loop -- 1つずつ順に拾う。
+    await pass(page, 20)
+  }
 }
 export const hero = (page: Page) =>
   page.evaluate(() => {

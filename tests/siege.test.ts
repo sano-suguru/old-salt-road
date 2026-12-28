@@ -4,9 +4,9 @@ import type { Game } from '../src/sim/game.ts'
 import { rate } from '../src/sim/state.ts'
 import { hunting, put, reload, run, village } from './sim-arena.ts'
 
-// 薬屋に籠もった主人公を、外の者が追ってくる。
+// 夜、薬屋に籠もった主人公を、外の者が追ってくる。昼の死者は、戸を閉められると諦める。
 const calmSky = (g: Game) => {
-  g.state.time = 36
+  g.state.time = 47
   g.state.beat.next = 1e6
   g.state.night.day = 99
   g.state.weather = { kind: 'clear', until: 1e6, last: 'clear', since: 0, wind: 0.2 }

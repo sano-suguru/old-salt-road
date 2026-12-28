@@ -19,7 +19,7 @@ export class Carver {
   // 種類と個体ごとに一度だけ頼む。断面が手元にあれば true。
   ready(s: Subject) {
     if (!bodies[s.kind]) return false
-    const key = `${s.kind}/${s.seed}/${s.right?.item ?? ''}/${s.left?.item ?? ''}/${s.back?.item ?? ''}/${s.vein ?? ''}/${s.form?.['risen'] ?? ''}`
+    const key = `${s.kind}/${s.seed}/${s.right?.item ?? ''}/${s.left?.item ?? ''}/${s.back?.item ?? ''}/${s.vein ?? ''}/${s.form?.['risen'] ?? ''}/${s.form?.['leg'] ?? ''}${s.form?.['lame'] ?? ''}${s.form?.['cured'] ?? ''}`
     const old = this.state.get(key)
     if (old) return old === 'ready'
     this.state.set(key, 'wait')

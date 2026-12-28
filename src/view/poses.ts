@@ -1,7 +1,7 @@
 import { former } from '../sim/former.ts'
 import { clamp, mix, wrap } from '../core/math.ts'
 import type { Act, Held, Mind, Subject } from '../body/index.ts'
-import { foeOf } from '../sim/data/foes.ts'
+import { bandArms, foeOf } from '../sim/data/foes.ts'
 import { itemOf } from '../sim/data/items.ts'
 import type { Game } from '../sim/game.ts'
 import { broken } from '../sim/hurt.ts'
@@ -126,6 +126,8 @@ const minds: Record<Foe['mind'], Mind> = {
   wander: 'wander',
   wary: 'wary',
   notice: 'notice',
+  watch: 'watch',
+  stalk: 'stalk',
   chase: 'chase',
   rest: 'rest',
   eat: 'eat',
@@ -141,7 +143,7 @@ export function foeSubject(
 ): Subject {
   const d = foeOf(f.kind),
     own = former(f),
-    who = f.who && (own || f.who in g.state.folk) ? f.who : undefined
+    who = f.who && (own || f.who in g.state.folk || f.who in bandArms) ? f.who : undefined
   const form: Record<string, number> = { ...f.form, ...f.act?.form }
   const s: Subject = {
     id: f.id,
@@ -161,18 +163,25 @@ export function foeSubject(
     fade,
     size: 1,
   }
-  if (who) form['risen'] = 1
+  if (f.kind === 'deserter') bandLook(s, f, form)
+  else if (who) form['risen'] = 1
   if (own) {
     s.right = held(own.right)
     s.left = held(own.left)
     s.back = held(own.back)
   }
-  if (f.routine && f.mind === 'work') s.routine = f.routine
+  if (f.routine && (f.mind === 'work' || f.mind === 'watch')) s.routine = f.routine
   if (d.size === 'air' || f.aloft) s.aloft = p.aloft
   else if (d.size === 'human') s.pitch = pitchOf(g, p, f)
-  if (f.act) s.act = actOf(f.act, k)
+  if (f.act) {
+    const a = f.kind === 'deserter' ? bandAct(s, actOf(f.act, k)) : actOf(f.act, k)
+    if (a) s.act = a
+  }
   if (f.hurt && g.tick - f.hurt < 45 && !f.form['turned']) s.hurt = (g.tick - f.hurt - 1 + k) / rate
-  if (f.stagger > 0) s.stagger = f.stagger / rate
+  // 転んだ者は、伏せてから起き上がる。
+  if (f.form['fallen'] && f.stagger > 0 && f.dead === undefined && d.size === 'human')
+    s.rise = clamp(1 - (f.stagger - k) / 38)
+  else if (f.stagger > 0) s.stagger = f.stagger / rate
   if (f.dead !== undefined) {
     s.dead = (g.tick - f.dead - 1 + k) / rate
     if (f.fell !== undefined) s.fell = f.fell
@@ -182,11 +191,50 @@ export function foeSubject(
   if (f.kind === 'eye') {
     const a = f.facing + (f.form['yaw'] ?? 0)
     s.look = { x: f.x + Math.cos(a) * 12, y: f.y + Math.sin(a) * 12, z: f.z + 0.4 }
-  } else if (f.form['heed'] || f.mind === 'notice' || f.mind === 'chase') {
+  } else if (f.form['heed'] || ['notice', 'watch', 'stalk', 'chase'].includes(f.mind)) {
     const t = f.seen
     if (t && !f.form['heed']) s.look = { x: t.x, y: t.y, z: t.z + 1.4 }
   }
   return s
+}
+// 脱走兵の持ち物。座っている間は背に負い、降参した後は何も持たない。
+function bandLook(s: Subject, f: Foe, form: Record<string, number>) {
+  const arms = bandArms[f.who!]!
+  if (f.form['disarmed']) return
+  const tool = {
+    ...held({ id: arms.right, n: 1, wear: 0.5 })!,
+    ...(arms.right === 'crossbow' && { nocked: !f.form['spent'] }),
+  }
+  const sits = (f.who === 'axeman' || f.who === 'bolter') && f.mind === 'work' && !f.vx && !f.vy
+  if (sits) {
+    form['sit'] = 1
+    s.back = tool
+    return
+  }
+  s.right = tool
+  if (arms.left) s.left = held({ id: arms.left, n: 1, wear: 0.5 })
+}
+// 攻撃の名前を、体の動きの名前に替える。石弓は、引き金を引くまでは構えたままにする。
+const moves: Readonly<Record<string, string>> = {
+  sword: 'slash',
+  lunge: 'heavy',
+  axe: 'heavy',
+  reap: 'slash',
+  spear: 'thrust',
+  butt: 'shove',
+}
+function bandAct(s: Subject, a: Act): Act | undefined {
+  if (a.name !== 'bolt') return { ...a, name: moves[a.name] ?? a.name }
+  if (a.t >= a.wind) return { ...a, name: 'loose', t: a.t - a.wind, wind: 0 }
+  s.guard = true
+  return undefined
+}
+// 旅の途中で変わる姿。
+const formOf = (g: Game, f: Folk): Record<string, number> => {
+  if (f.id === 'surveyor')
+    return { leg: f.leg, lame: f.leg === 1 && !g.flag('surveyorLeg') ? 1 : 0 }
+  if (f.id === 'buyer') return { leg: f.leg, cured: g.flag('buyerCured') ? 1 : 0 }
+  return f.id === 'monk' ? { leg: f.leg } : {}
 }
 export function folkSubject(
   g: Game,
@@ -209,7 +257,7 @@ export function folkSubject(
     mind: f.vx || f.vy ? 'wander' : 'idle',
     beat,
     fade,
-    form: {},
+    form: formOf(g, f),
   }
   if (f.routine) s.routine = f.routine
   if (f.act) s.act = actOf(f.act, k)

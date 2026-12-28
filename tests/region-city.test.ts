@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { along, tower } from '../src/sim/bosses/belfry.ts'
+import { along, tower } from '../src/sim/bosses/knell.ts'
 import { offers, perform } from '../src/sim/offers.ts'
 import { rate, type Foe } from '../src/sim/state.ts'
 import { hurtFoe } from '../src/sim/strike.ts'
@@ -40,10 +40,10 @@ describe('ローデンの都の道', () => {
       const { g } = town(36)
       const all = crushes.map((c) => c.flag)
       for (const flags of [
-        ['belfrySits', 'heartOpen'],
-        [all[0]!, 'belfrySits'],
-        [all[0]!, all[1]!, 'belfrySits', 'bellDown'],
-        [...all, 'belfrySits', 'husbandRest', 'heartOpen'],
+        ['knellSits', 'heartOpen'],
+        [all[0]!, 'knellSits'],
+        [all[0]!, all[1]!, 'knellSits', 'bellDown'],
+        [...all, 'knellSits', 'husbandRest', 'heartOpen'],
       ])
         expect(unreached(g.site, flags, 'city'), flags.join()).toEqual([])
     },
@@ -72,19 +72,19 @@ const strike = (away: number) => {
   run(g, 12)
   return g.state.hero.hp
 }
-describe('歩く鐘楼', () => {
+describe('弔いの鐘', () => {
   it('昼は広場に座り、日が落ちると数秒かけて立ち上がって道を歩き出す', () => {
     const { g, at } = town(42.6)
     at(1000, 372)
     run(g, 40)
     const f = bell(g)
     watch(g, 3)
-    expect([f.form['awake'], g.flag('belfrySits')]).toEqual([0, 1])
+    expect([f.form['awake'], g.flag('knellSits')]).toEqual([0, 1])
     g.state.time = 43.02
     watch(g, 3)
     expect(f.form['awake']).toBeGreaterThan(0)
     expect(f.form['awake']).toBeLessThan(1)
-    expect(g.flag('belfrySits')).toBe(0)
+    expect(g.flag('knellSits')).toBe(0)
     watch(g, 22)
     expect(Math.hypot(f.x - roost.x, f.y - roost.y)).toBeGreaterThan(3)
   })
@@ -114,9 +114,9 @@ describe('歩く鐘楼', () => {
     f.form['leg'] = 2
     watch(g, 40, () => {
       stay()
-      return g.flag('belfrySits') === 1
+      return g.flag('knellSits') === 1
     })
-    expect(g.flag('belfrySits')).toBe(1)
+    expect(g.flag('knellSits')).toBe(1)
     expect(Math.hypot(f.x - roost.x, f.y - roost.y)).toBeLessThan(0.8)
   })
   it('鐘は、広い範囲の眠る死者を起こす', () => {
@@ -187,14 +187,14 @@ describe('歩く鐘楼', () => {
     const { g, at } = town(46)
     at(1012, 384.6, belfryLayer(g))
     at(1012, 384.6, belfryLayer(g))
-    g.set('belfrySits', 1)
-    g.state.foes = g.state.foes.filter((f) => f.kind !== 'belfry')
+    g.set('knellSits', 1)
+    g.state.foes = g.state.foes.filter((f) => f.kind !== 'knell')
     const { hero } = g.state
     at(1000, 372)
     run(g, 40)
     at(1012, 384.6, belfryLayer(g))
     watch(g, 4)
-    expect(g.flag('belfrySits')).toBe(0)
+    expect(g.flag('knellSits')).toBe(0)
     const leap = offers(g).find((o) => o.target.endsWith('/leap'))!
     perform(g, leap.act, leap.target)
     run(g, 3 * rate, {}, () => hero.layer === 0)
@@ -220,7 +220,7 @@ describe('歩く鐘楼', () => {
     const next = reload(g)
     run(next, 2)
     expect([next.flag('crush1'), next.flag('bellDown')]).toEqual([1, 1])
-    expect(copy(next.state).foes.filter((f) => f.kind === 'belfry')).toHaveLength(1)
+    expect(copy(next.state).foes.filter((f) => f.kind === 'knell')).toHaveLength(1)
   })
 })
 describe('都の住人', () => {

@@ -520,12 +520,18 @@ export class Land {
       lot = this.lotAt(i, j)
     for (let b = 0, at = 0; b < marks; b++)
       for (let a = 0; a < marks; a++, at += kinds) {
-        const u = Math.min(nodes - 1, a >> 1),
-          v = Math.min(nodes - 1, b >> 1)
+        // 高さは1 mごとなので、間の点は両隣の平均を取る。取らないと、斜めの岸の岩が鋸の歯の形に並ぶ。
+        const u = a >> 1,
+          v = b >> 1,
+          u1 = Math.min(nodes - 1, (a + 1) >> 1),
+          v1 = Math.min(nodes - 1, (b + 1) >> 1)
         const n = (p: number, q: number) =>
           t.h[clamp(p, 0, nodes - 1) + clamp(q, 0, nodes - 1) * nodes]!
-        const slope = Math.hypot(n(u + 1, v) - n(u - 1, v), n(u, v + 1) - n(u, v - 1)) / 2
-        this.brush(x0 + a / 2, y0 + b / 2, w, n(u, v), slope, lot)
+        const h = (n(u, v) + n(u1, v) + n(u, v1) + n(u1, v1)) / 4,
+          dx = (n(u1 + 1, v) + n(u1 + 1, v1) - n(u - 1, v) - n(u - 1, v1)) / 2,
+          dy = (n(u, v1 + 1) + n(u1, v1 + 1) - n(u, v - 1) - n(u1, v - 1)) / 2,
+          slope = Math.hypot(dx / (2 + u1 - u), dy / (2 + v1 - v))
+        this.brush(x0 + a / 2, y0 + b / 2, w, h, slope, lot)
         paint.set(w, at)
       }
     // 塗りは重いので、古い物から捨てる。

@@ -3,7 +3,7 @@ import { ringLimit } from '../render/shaders/common.ts'
 import type { Throb } from '../render/stage.ts'
 import type { Game } from '../sim/game.ts'
 import { rate } from '../sim/state.ts'
-import { core } from '../world/regions/heart/index.ts'
+import { core } from '../world/regions/heart/mains.ts'
 
 // 心臓の地域で、鼓動のたびに床と壁がうねる。見た目だけで、当たり判定は動かさない。
 const speed = 34,

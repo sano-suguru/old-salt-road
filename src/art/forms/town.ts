@@ -1,5 +1,9 @@
-import { chance, clamp, cloud, fract, grain } from '../grain.ts'
+import { crest } from '../crest.ts'
+import { chance, clamp, cloud, fract, grain, step } from '../grain.ts'
 import { box, course, egg, masonry, melt, put, rod, stuff, tube } from '../shapes.ts'
+import { emblem } from './emblem.ts'
+import { carved, offering } from './prayer.ts'
+import { upheave } from './upheave.ts'
 
 type P = readonly [number, number, number]
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
@@ -20,16 +24,31 @@ export function ribcage(length: number, tall: number, thick: number, thin: numbe
     radius.push(mix(thick, thin, t) * (1 + 0.12 * Math.sin(t * 19 + seed)))
   }
   const spikes = [
-    [6, 1],
-    [9, -1],
+    [7, 1],
+    [10, -1],
   ] as const
+  // 地面の下まで続く根元。
+  path.unshift([path[0]![0] - 0.1, 0.55, -1.9])
+  radius.unshift(thick * 1.08)
+  const root = upheave({
+    x: path[1]![0] - 0.05,
+    y: 0.12,
+    rx: thick * 0.95,
+    ry: thick * 1.05,
+    reach: 1.5,
+    high: 0.62,
+    seed,
+    paved: true,
+  })
   const form = (x: number, y: number, z: number) => {
+    root(x, y, z)
+    offering(x - path[1]![0] - 0.5, y - 0.12 - thick * 1.05 - 0.95, z - 0.2, seed)
     let d = 1e9,
       at = 0,
       nx = 0,
       ny = 0,
       nz = 0
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i <= n; i++) {
       const a = path[i]!,
         b = path[i + 1]!
       const ux = b[0] - a[0],
@@ -61,6 +80,8 @@ export function ribcage(length: number, tall: number, thick: number, thin: numbe
       (cloud(long * 1.4, round * 2.2, seed) - 0.5) * 0.26 +
       0.03 * Math.sin(round * 7 + cloud(x * 0.6, y * 0.6, z * 0.6) * 4)
     const crack = Math.abs(cloud(long * 0.75, round * 1.2, seed + 5) - 0.5)
+    // 太く開いた所と、途切れる所がある。
+    const gape = clamp((cloud(long * 1.7, round * 1.6, seed + 8) - 0.45) * 0.34, 0, 0.075)
     // ひびは彫らずに色で描く。1升の穴は影で黒い点の列に見える。
     let bleed = 9
     for (const [i, side] of spikes) {
@@ -81,8 +102,9 @@ export function ribcage(length: number, tall: number, thick: number, thin: numbe
                 drop * 0.02,
             )
     }
-    const wet = crack < 0.036 && z < 3.4 + 2 * Math.sin(seed)
+    const wet = crack < gape * step(6, 2.5, z)
     put(d * 0.85, wet || bleed < 0.085 ? stuff.vein : stuff.bone, long, crack)
+    if (y > 0 && !wet) carved(x - path[1]![0], z - 1.75, 0.7, 4, seed)
   }
   return { form, path, radius }
 }
@@ -105,16 +127,16 @@ export const rampart = (half: number, seed: number) => (x: number, y: number, z:
 export const tomb = (style: number) => (x: number, y: number, z: number) => {
   const lx = x * 0.98 + z * 0.12 * (style - 1)
   if (style === 0) {
-    put(rod(lx, y, z, [0, 0, 0], [0, 0, 1], 0.05), stuff.timber, z, x, 1)
-    put(rod(lx, y, z, [-0.3, 0, 0.68], [0.3, 0, 0.75], 0.05), stuff.timber, x, z, 2)
-  } else {
+    emblem(lx, y, z - 0.74, { r: 0.25, foot: -1, wedge: 'wood', seed: 2 })
+  } else if (style === 2)
+    emblem(lx, y, z - 0.86, { r: 0.28, foot: -1.1, wedge: 'bone', seed: 7, bent: -0.06 })
+  else {
+    // 石の面に、印を浅く彫る。
     const slab =
-      style === 1
-        ? Math.max(
-            box(lx, y, z - 0.45, 0.28, 0.08, 0.6),
-            Math.hypot(lx, Math.max(0, z - 0.68)) - 0.29,
-          )
-        : Math.min(box(lx, y, z - 0.5, 0.08, 0.08, 0.66), box(lx, y, z - 0.78, 0.29, 0.07, 0.08))
+      Math.max(
+        box(lx, y, z - 0.45, 0.28, 0.08, 0.6),
+        Math.hypot(lx, Math.max(0, z - 0.68)) - 0.29,
+      ) + (y > 0 && crest(lx, z - 0.68, 0.13, 0.2) < 0.01 ? 0.045 : 0)
     put(slab + (cloud(x * 4, y * 4, z * 4) - 0.5) * 0.05, stuff.stone, x, z, 0.5)
   }
   put(
@@ -147,12 +169,6 @@ export function saint(x: number, y: number, z: number) {
   }
 }
 
-export function lamppost(x: number, y: number, z: number) {
-  put(rod(x, y, z, [0, 0, 0], [0.05, 0, 3.1], 0.09), stuff.timber, z, x, 1)
-  put(rod(x, y, z, [0, -0.05, 3], [0, 0.95, 3.05], 0.065), stuff.timber, y, z, 1)
-  put(rod(x, y, z, [0, 0, 2.4], [0, 0.55, 3], 0.05), stuff.timber, y, z, 1)
-  lantern(x, y - 0.9, z - 2.55)
-}
 export function lantern(x: number, y: number, z: number) {
   put(tube(x, y, z - 0.22, 0.17, 0.035), stuff.iron)
   put(tube(x, y, z + 0.2, 0.15, 0.035), stuff.iron)

@@ -2,6 +2,7 @@ import { furnish } from '../../lay/inside.ts'
 import { fence, things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
 import { chapel, den, gates, great, hammer, hedges, hollow, kiln, meadow } from './land.ts'
+import { ropewalk } from './rope.ts'
 
 const quarter = Math.PI / 2
 // 地面の上の場所。猟師の小屋、炭焼き窯、髪の門、広場、狼の巣、声のする窪地、幹の祠。
@@ -17,6 +18,7 @@ export function grounds(s: Site) {
   burner(s)
   walls(s)
   square(s)
+  ropewalk(s)
   wolves(s)
   throat(s)
   shrine(s)
@@ -69,9 +71,8 @@ function lodge(s: Site) {
     ['barrel', 1282, 443.6, 0],
     ['handcart', 1288.8, 441.8, 2.2],
     ['corpseCloth', 1266.4, 436.8, 1.5],
-    ['graveCross', 1265, 433.6, 0.1],
+    ['graveMark', 1265, 433.6, 0.1],
     ['graveMound', 1265, 435, 0.1],
-    ['lamppost', 1290.6, 448.6, 0.4, { lit: true }],
   ])
   fence(
     s,
@@ -369,7 +370,7 @@ function wolves(s: Site) {
     },
   )
 }
-// 声を真似るものの居場所。似た幹が五本並び、そのどれかに紛れている。
+// 呼び声の居場所。似た幹が五本並び、そのどれかに紛れている。
 function throat(s: Site) {
   const { x, y } = hollow
   things(s, [
@@ -415,7 +416,7 @@ function throat(s: Site) {
     reach: 2.2,
   })
   s.post('hollowlog2', 'hide', 'うろのある倒木', s.at(x - 9.6, y + 12.6), { reach: 2 })
-  s.seat('mimic', 'mimic', { ...s.at(x - 6, y - 8), turn: Math.PI }, { when: '!forestCalm' })
+  s.seat('caller', 'caller', { ...s.at(x - 6, y - 8), turn: Math.PI }, { when: '!forestCalm' })
 }
 function shrine(s: Site) {
   const { x, y } = chapel
@@ -469,8 +470,8 @@ function road(s: Site) {
     ['effigy', 1283, 289, 0.4],
     ['corpseHeap', 1258.6, 296.4, 0.5],
     ['handcart', 1263.4, 293.2, 0.3],
-    ['lamppost', 1276.6, 281.6, 0, { lit: true }],
     ['signpost', 1271, 279.4, 0.4],
+    ['candles', 1271.9, 280.1, 0.4, { lit: true }],
     ['logHollow', 1294.6, 313.6, 0.2],
     // 角の獣の草地。
     ['standingStone', m.x + 6, m.y - 7, 0.4],

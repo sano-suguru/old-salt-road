@@ -142,6 +142,7 @@ export function belowLay(s: Site) {
     '崖の割れ目',
     { ...s.at(cliff.x, cliff.y), turn: cliff.turn },
     under(1186.6, 124.9, 1),
+    { reach: 2.8 },
   )
   things(s, [
     ['cleftMouth', cliff.x - 0.95, cliff.y - 0.8, cliff.turn],

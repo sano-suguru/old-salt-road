@@ -16,16 +16,18 @@ import type { Volume } from '../../core/volume.ts'
 import { molten, pit, ramps, shade, type Ramp } from './ink.ts'
 
 // 折り重なった人の体。大型の体の表面に、背、肩、腕、頭が分かる大きさで貼り付ける。
-const linen: Ramp = [0x1a1c26, 0x68695f, 0xb8b196]
-const blue: Ramp = [0x10141f, 0x3c5366, 0x7f98a2]
+const linen: Ramp = [0x15161d, 0x54544c, 0x968f78]
+const blue: Ramp = [0x10131b, 0x384450, 0x6d7b80]
 const brown: Ramp = [0x171219, 0x55463f, 0x9a836a]
-const red: Ramp = [0x170a12, 0x5a2526, 0x9c5040]
-const green: Ramp = [0x0d1518, 0x40544a, 0x82946e]
+const red: Ramp = [0x150b10, 0x452a28, 0x755046]
+const green: Ramp = [0x0d1315, 0x3a453e, 0x6f7862]
+// 水を吸って白くふやけた顔。
+const pallid: Ramp = [0x15171e, 0x4d524c, 0x928f7d]
 const garments = [linen, blue, brown, linen, red, green] as const
 const skinInk =
   (seed: number, wet: Ramp = ramps.drowned): Ink =>
   (x, y, z) =>
-    shade(wet, 0.66 + (mottle(x, y, z, 6, seed) - 0.5) * 0.4, 3)
+    shade(wet, 0.44 + (mottle(x, y, z, 6, seed) - 0.5) * 0.4, 3)
 const hairInk =
   (seed: number): Ink =>
   (x, y, z) =>
@@ -69,7 +71,7 @@ export function person({ p, out, way, look, size: k = 1, hair = true }: Lay): La
   const spine: Layer[] = bare
     ? [-0.2, -0.08, 0.04, 0.16].map((v) => ({
         field: ball(...plus(plus(p, up, v * k), o, 0.13 * k), 0.032 * k),
-        ink: shade(ramps.drowned, 0.95, 2),
+        ink: shade(ramps.drowned, 0.7, 2),
       }))
     : []
   const locks: Layer[] = hair
@@ -142,10 +144,10 @@ export const limbOf = () =>
             // 袖の切れ端が付け根に残る。
             if (x < 0.2 + mottle(x, y, z, 14, 3) * 0.1)
               return shade(linen, z > 0.03 ? 0.5 : 0.25, 2)
-            return shade(ramps.drowned, 0.66 + (mottle(x, y, z, 7, 4) - 0.5) * 0.4 + z, 3)
+            return shade(ramps.drowned, 0.42 + (mottle(x, y, z, 7, 4) - 0.5) * 0.4 + z, 3)
           },
         },
-        { field: palm, ink: (x) => shade(ramps.drowned, x > 0.9 ? 0.32 : 0.8, 3) },
+        { field: palm, ink: (x) => shade(ramps.drowned, x > 0.9 ? 0.2 : 0.58, 3) },
       ],
     )
   })
@@ -171,7 +173,10 @@ export const face = (variant: number, lit = false) =>
       [-0.24, -0.2, -0.46],
       [0.2, 0.2, 0.34],
       [
-        { field: cut, ink: skinInk(variant * 5 + 2) },
+        {
+          field: cut,
+          ink: skinInk(variant * 5 + 2),
+        },
         { field: within(sockets, swell(f, -0.012)), ink: pit },
         { field: within(maw, swell(f, -0.02)), ink: lit ? molten(0.5) : pit },
         {
@@ -187,6 +192,56 @@ export const face = (variant: number, lit = false) =>
           ),
           ink: variant === 2 ? clothInk(linen, 4) : hairInk(variant + 9),
         },
+      ],
+    )
+  })
+
+// 胴の先に寄り集まった大きな顔。頬がこけ、顎が外れ、濡れた髪の房が額から垂れる。
+export const visage = (lit = false) =>
+  once(`foe/crowd/visage${lit ? 'lit' : ''}`, (): Volume => {
+    const f = join(
+      0.035,
+      ball(-0.03, 0.005, 0.17, 0.125, 0.1, 0.105),
+      ball(0.045, 0, 0.13, 0.075, 0.082, 0.075),
+      ball(0.055, -0.066, 0.1, 0.034, 0.028, 0.024),
+      ball(0.05, 0.068, 0.106, 0.034, 0.028, 0.026),
+      limb(0.02, -0.058, 0.07, 0.075, -0.03, -0.11, 0.026, 0.024),
+      limb(0.02, 0.06, 0.07, 0.08, 0.02, -0.125, 0.026, 0.024),
+      limb(0.075, -0.03, -0.11, 0.08, 0.025, -0.12, 0.03),
+      limb(0.1, 0, 0.17, 0.135, 0.004, 0.095, 0.014, 0.02),
+      limb(-0.03, 0, -0.14, -0.03, 0, 0.12, 0.062, 0.07),
+    )
+    const sockets = join(
+        0,
+        ball(0.125, -0.042, 0.142, 0.055, 0.031, 0.034),
+        ball(0.125, 0.046, 0.136, 0.055, 0.034, 0.03),
+      ),
+      maw = ball(0.09, 0.002, -0.015, 0.09, 0.042, 0.078)
+    // 髪は後ろ頭に貼り付き、一房だけが顔に掛かる。
+    const locks = join(
+      0.02,
+      within(
+        swell(f, 0.016),
+        (x, y, z) => x + 0.07 - (z - 0.2) * 0.45 + 0.03 * Math.sin(y * 24 + z * 9),
+      ),
+      limb(-0.07, 0.07, 0.2, -0.05, 0.15, -0.2, 0.034, 0.008),
+      limb(-0.1, -0.05, 0.2, -0.1, -0.09, -0.02, 0.04, 0.008),
+      limb(-0.02, 0.05, 0.268, 0.085, 0.075, 0.16, 0.022, 0.012),
+      limb(0.085, 0.075, 0.16, 0.085, 0.095, -0.06, 0.012, 0.008),
+    )
+    return sculpt(
+      1 / 48,
+      [-0.24, -0.17, -0.24],
+      [0.19, 0.17, 0.34],
+      [
+        {
+          field: carved(f, sockets, maw),
+          ink: (x, y, z) =>
+            shade(pallid, 0.68 + (mottle(x, y, z, 7, 7) - 0.5) * 0.5 - (z < 0.05 ? 0.12 : 0), 3),
+        },
+        { field: within(sockets, swell(f, -0.012)), ink: pit },
+        { field: within(maw, swell(f, -0.012)), ink: (x) => (lit && x < 0.05 ? molten(0.9) : pit) },
+        { field: locks, ink: hairInk(31) },
       ],
     )
   })

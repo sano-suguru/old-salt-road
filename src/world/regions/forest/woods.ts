@@ -12,6 +12,7 @@ const crowns = ['crownA', 'crownB', 'crownA', 'crownB', 'crownRed'] as const
 const open = [
   [great.x, great.y, 8],
   [1310, 386, 15],
+  [1293, 398, 9],
   [1326, 382, 8],
   [1322, 366, 9],
   [1300, 374, 9],

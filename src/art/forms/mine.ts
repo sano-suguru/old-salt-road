@@ -304,10 +304,10 @@ export function shedB(): Part {
     { moss: 0.3, seed: 17 },
   )
 }
-// 煤けた鉄の煙突。
+// 髄を抜いた長い骨の煙突。口は煤ける。
 export const pipe = (path: readonly P[], r: number): Shape =>
   join(
-    poles(path.slice(1).map((b, i) => ({ a: path[i]!, b, r, t: r, stuff: stuff.iron, s: 0.4 }))),
+    poles(path.slice(1).map((b, i) => ({ a: path[i]!, b, r, t: r, stuff: stuff.bone, s: 0.3 }))),
     (x, y, z) => {
       const t = path[path.length - 1]!
       const l = Math.hypot(x - t[0], y - t[1])
@@ -317,10 +317,10 @@ export const pipe = (path: readonly P[], r: number): Shape =>
           t[2] - 0.05 - z,
           z - t[2] - 0.34,
         ),
-        stuff.iron,
-        0,
-        0,
-        0.7,
+        z > t[2] + 0.12 ? stuff.dark : stuff.bone,
+        z,
+        x,
+        0.2,
       )
     },
   )

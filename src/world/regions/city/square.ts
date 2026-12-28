@@ -2,46 +2,50 @@ import { fence, grove, things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
 import { nave } from './halls.ts'
 import { quarter, water } from './ground.ts'
+import { district } from './hung.ts'
 
 const half = Math.PI
-// 血の灯り。瓶を抜くと、その街灯は消えたままになる。arm は灯りの張り出す向き。
+// 血の灯り。袋を切り取ると、その街灯は消えたままになる。大聖堂と広場の周りだけが、昔に作られた灯り。
+// 向きは灯りの張り出す向き。
 const lamps = [
   [921.4, 318.6, quarter],
   [927.4, 328.6, quarter],
   [927.2, 344.6, -quarter],
-  [943, 357.2, 1.2],
-  [948.8, 364.4, -0.6],
+  [943, 357.2, 1.2, 'Old'],
+  [948.8, 364.4, -0.6, 'Old'],
   [963, 382.6, half],
-  [972.4, 363.4, 0.5],
-  [983.6, 360.6, 0.2],
-  [1002.4, 352.6, 0.6],
+  [972.4, 363.4, 0.5, 'Old'],
+  [983.6, 360.6, 0.2, 'Old'],
+  [1002.4, 352.6, 0.6, 'Old'],
   [1003, 372.4, -quarter],
   [950.6, 389.6, 0.1],
-  [980.4, 390.4, 0],
+  [980.4, 390.4, 0, 'Old'],
   [968.4, 402, half],
   [915.4, 371.4, -quarter],
-  [956.4, 339.6, 0.2],
+  [956.4, 339.6, 0.2, 'Old'],
+  [934, 412.4, 0.2],
+  [948.4, 412.2, -0.3],
 ] as const
 export function square(s: Site) {
-  lamps.forEach(([x, y, turn], i) => {
+  lamps.forEach(([x, y, turn, age], i) => {
     const gone = `lamp${i}`
-    s.put('lampBlood', x, y, { turn, lit: true, when: `!${gone}` })
-    s.put('lampEmpty', x, y, { turn, when: gone })
+    s.put(age ? 'lampOld' : 'lampBlood', x, y, { turn, when: `!${gone}` })
+    s.put(age ? 'lampOldEmpty' : 'lampEmpty', x, y, { turn, when: gone })
     s.post(gone, 'act', '血の灯り', s.at(x, y), {
       when: `!${gone}`,
       reach: 1.3,
       data: {
-        verb: '灯りの瓶を抜き取る',
+        verb: '灯りの袋を切り取る',
         time: 50,
         gives: ['bloodVial'],
         sets: { [gone]: 1 },
         sound: 'glass',
         loud: 5,
-        say: '瓶を抜くと、通りのここだけが暗くなった',
+        say: '袋を切ると、通りのここだけが暗くなった',
       },
     })
   })
-  ribs(s)
+  district(s)
   street(s)
   market(s)
   gallows(s)
@@ -49,23 +53,6 @@ export function square(s: Site) {
   grave(s)
   slum(s)
   wharf(s)
-}
-// 街をまたぐ白い柱。根元だけが石畳を押し上げている。
-function ribs(s: Site) {
-  things(s, [
-    ['rib0', 950.6, 384, 0.06, { size: 1.12 }],
-    ['rib0', 963, 385.6, -0.05, { size: 1.05 }],
-    ['rib0', 977.4, 370.6, 0.04, { size: 1.2 }],
-    ['rib0', 989.4, 367.6, 0.02, { size: 1.24 }],
-    ['rib0', 1003.6, 366.4, -0.08, { size: 1.12 }],
-    ['rib0', 1021, 386, -0.1, { size: 1.1 }],
-    ['rib0', 936.4, 373, 0.12],
-    ['rib0', 923.6, 377.6, 0.16, { size: 1.1 }],
-  ])
-  s.post('rib', 'sign', '白い柱', s.at(977.6, 372), {
-    text: '石ではない。筋が一方向に走り、欠けた所に細かい穴がある。根元に「削った者は、手首を切り落とす」と彫ってある。',
-    reach: 2,
-  })
 }
 function street(s: Site) {
   things(s, [
@@ -348,7 +335,7 @@ function forecourt(s: Site) {
   high('gargoyle3', 983.8, 338, 6.4, half)
   high('gargoyle4', 1000.6, 333, 6.4, 0)
 }
-// 大聖堂の裏の墓地。夜は遺体を運ぶ巨人が回る。
+// 大聖堂の裏の墓地。夜は担ぎ屋が回る。
 function grave(s: Site) {
   for (const x of [1003.4, 1007.4]) s.put('cloister', x, 331.4)
   things(s, [
@@ -364,8 +351,8 @@ function grave(s: Site) {
     ['graveOpen', 995.4, 317, -0.1],
     ['graveMound', 985.8, 316.4, 0],
     ['graveMound', 990.4, 317.8, 0.1],
-    ['graveCross', 985.8, 315.2, 0],
-    ['graveCross', 990.4, 316.6, 0.1],
+    ['graveMark', 985.8, 315.2, 0],
+    ['graveMark', 990.4, 316.6, 0.1],
     ['gravestoneA', 977, 317.6, 0.1],
     ['gravestoneB', 994.8, 322.8, -0.1],
     ['gravestoneA', 1000.8, 320.6, 0.2],
@@ -528,9 +515,7 @@ function wharf(s: Site) {
     ['netRack', 1013, 398.4, 0.2],
     ['clothLine', 918.6, 412.2, 0.1],
     ['clothLine', 924.2, 413.2, 0.3],
-    // 鋳造場の前。都でここだけ、油の灯りが燃えている。
-    ['lamppost', 934, 412.4, 0.2, { lit: true }],
-    ['lamppost', 948.4, 412.2, -0.3, { lit: true }],
+    // 鋳造場の前。
     ['bellHammer', 946.4, 413, 0.4],
     ['cart', 952.6, 414.2, 0.2],
     ['woodpile', 951, 409, quarter],
@@ -546,7 +531,7 @@ function wharf(s: Site) {
     ['bush', 1024, 360.4, 0],
     ['saint', 1007.8, 377.6, 0.3],
     ['bench', 1004.4, 369, quarter],
-    ['graveCross', 1018.4, 379, 0.2],
+    ['graveMark', 1018.4, 379, 0.2],
     ['leafPile', 1016.4, 377.4, 0.4],
   ])
   s.post('bertasign', 'sign', '鋳造場の看板', s.at(936.4, 412.2), {

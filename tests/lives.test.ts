@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Game } from '../src/sim/game.ts'
-import { folkIds, rate, type FolkId } from '../src/sim/state.ts'
+import { residents } from '../src/sim/data/people.ts'
+import { rate, type FolkId } from '../src/sim/state.ts'
 import { greeting, holds, topicsFor } from '../src/sim/story.ts'
 import { calm, run, village } from './sim-arena.ts'
 
@@ -8,10 +9,8 @@ import { calm, run, village } from './sim-arena.ts'
 const names = {
   liese: ['garden', 'cloth'],
   till: ['stones', 'dog'],
-  jost: ['bench', 'spikes'],
-  berta: ['armor', 'bell'],
-  mathis: ['net', 'tally'],
 } as const
+const dwellers = ['liese', 'till'] as const
 const far = (g: Game) => {
   Object.assign(g.state.hero, { layer: 0, x: 640, y: 219, z: g.space.ground(0, 640, 219) })
   calm(g)
@@ -22,15 +21,13 @@ const pass = (g: Game, days: number) => {
   far(g)
   run(g, rate + 1)
 }
-const done = (g: Game, id: FolkId) =>
+const done = (g: Game, id: keyof typeof names) =>
   names[id].filter((k) => g.flag(`shift/village/${id}/${k}`)).length
-const live = (g: Game, id: FolkId) =>
-  Object.assign(g.state.folk[id], { invited: true, met: true, place: 'home', trust: 5 })
 const heard = (id: FolkId, ...flags: string[]) => {
   const g = village(),
     out = new Set<string>()
   for (const f of [...flags, `cls/${id}/${g.state.hero.cls}`]) g.set(f)
-  Object.assign(g.state.folk[id], { met: true, invited: true })
+  Object.assign(g.state.folk[id], { met: true })
   for (let n = 0; n < 80; n++) {
     g.state.time = 24 * (14 + (n >> 2)) + 10 + (n % 4)
     for (const s of greeting(g, id)) out.add(s)
@@ -38,38 +35,30 @@ const heard = (id: FolkId, ...flags: string[]) => {
   return [...out]
 }
 describe('暮らしの変化', () => {
-  it('住民は5人とも、村で暮らした日数で仕事の跡が二つ増える', () => {
+  it('村に残った二人は、暮らした日数で仕事の跡が二つ増える', () => {
     const g = village()
-    for (const id of folkIds) live(g, id)
     pass(g, 0)
-    for (const id of folkIds) expect(done(g, id), id).toBe(0)
+    for (const id of dwellers) expect(done(g, id), id).toBe(0)
     pass(g, 3)
-    for (const id of folkIds) expect(done(g, id), id).toBe(1)
+    for (const id of dwellers) expect(done(g, id), id).toBe(1)
     pass(g, 4)
-    for (const id of folkIds) expect(done(g, id), id).toBe(2)
+    for (const id of dwellers) expect(done(g, id), id).toBe(2)
   })
-  it('招いた日から数えるので、遅く来た人の跡は後から増える', () => {
+  it('亡くなった後は増えないが、残した物は消えない', () => {
     const g = village()
     pass(g, 0)
-    pass(g, 6)
-    live(g, 'jost')
-    pass(g, 0)
-    expect(done(g, 'jost')).toBe(0)
-    expect(done(g, 'till')).toBe(2)
-    pass(g, 2)
-    expect(done(g, 'jost')).toBe(1)
-    // 亡くなった後は増えないが、残した物は消えない。
-    g.state.folk.jost.alive = false
+    pass(g, 3)
+    g.state.folk.till.alive = false
     pass(g, 5)
-    expect(done(g, 'jost')).toBe(1)
+    expect(done(g, 'till')).toBe(1)
+    expect(done(g, 'liese')).toBe(2)
   })
   it('増えた持ち場にも、昼のどこかの時刻に立つ', () => {
     const g = village()
-    for (const id of folkIds) live(g, id)
     g.state.time = 24 + 8
     pass(g, 0)
     pass(g, 7)
-    for (const id of folkIds)
+    for (const id of dwellers)
       for (const k of names[id]) {
         const p = g.site.posts.find((v) => v.id === `place/village/${id}/${k}`)!
         let stood = false
@@ -98,7 +87,7 @@ const said = (id: FolkId, from: number) => {
 describe('日数の会話', () => {
   it('住民は5人とも、日がたつと新しい話ができる', () => {
     const g = village()
-    for (const id of folkIds) {
+    for (const id of residents) {
       Object.assign(g.state.folk[id], { met: true })
       const now = new Set(topicsFor(g, id).map((t) => t.id))
       g.state.time += 24 * 7
@@ -109,19 +98,16 @@ describe('日数の会話', () => {
       if (id !== 'till') expect(later.length, id).toBeGreaterThan(0)
       g.state.time -= 24 * 7
     }
-    for (const id of folkIds) live(g, id)
     pass(g, 0)
     pass(g, 7)
-    for (const id of folkIds)
+    for (const id of dwellers)
       expect(
         topicsFor(g, id).filter((t) => t.if?.some((c) => c.startsWith('shift/'))).length,
         id,
       ).toBeGreaterThan(0)
-    // 村へ来た人は、元の居場所の話をしない。
-    expect(topicsFor(g, 'berta').some((t) => t.id === 'berta/days')).toBe(false)
   })
   it('何度も会うと、日がたつほど挨拶の種類が増える', () => {
-    for (const id of folkIds) expect(said(id, 12), id).toBeGreaterThan(3)
+    for (const id of residents) expect(said(id, 12), id).toBeGreaterThan(3)
   })
   it('済んだ事や失った場所を前提にした挨拶は、その後は出ない', () => {
     expect(heard('till')).toContain('父ちゃん、今日は左から耕してた。')
@@ -130,11 +116,11 @@ describe('日数の会話', () => {
     expect(heard('berta')).not.toContain('刃を研いで、誰の髭もない事に気づくの。')
     expect(heard('berta', 'husbandRest')).toContain('刃を研いで、誰の髭もない事に気づくの。')
   })
-  it('条件の否定は、招いたかどうかと数の比較にも効く', () => {
+  it('条件の否定は、旗と数の比較のどちらにも効く', () => {
     const g = village()
-    expect(holds(g, 'jost', ['!invited/jost'])).toBe(true)
-    g.state.folk.jost.invited = true
-    expect(holds(g, 'jost', ['!invited/jost'])).toBe(false)
+    expect(holds(g, 'jost', ['!jostFed'])).toBe(true)
+    g.set('jostFed')
+    expect(holds(g, 'jost', ['!jostFed'])).toBe(false)
     expect(holds(g, 'jost', ['!day>=3'])).toBe(true)
   })
 })

@@ -17,7 +17,7 @@ import {
 import type { Volume } from '../core/volume.ts'
 import { bone, cloth, dull, gore, hot, pit, skin, tint, trim, warm } from './rot.ts'
 
-// 遺体を運ぶ巨人の部品と籠。体が大きいので、断面は1/44 mで刻む。
+// 担ぎ屋の部品と籠。体が大きいので、断面は1/44 mで刻む。
 const grain = 1 / 44
 const upper = 0.43,
   fore = 0.42,

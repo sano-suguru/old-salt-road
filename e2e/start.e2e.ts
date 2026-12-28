@@ -1,5 +1,16 @@
 import { expect, test } from '@playwright/test'
-import { hero, playing, pressIn, screen, start, title, walk, watch } from './play.ts'
+import {
+  arm,
+  hero,
+  pickClass,
+  playing,
+  pressIn,
+  screen,
+  start,
+  title,
+  walk,
+  watch,
+} from './play.ts'
 
 test('題名の画面を開いても、コンソールに誤りが出ない', async ({ page }) => {
   const bad = watch(page, true)
@@ -62,27 +73,39 @@ test('キーボードだけで、題名から始めるところまで進める',
   expect((await hero(page)).cls).toBe('headsman')
   expect(bad).toEqual([])
 })
-test('マウスで指しただけではクラスが変わらず、光る項目は一つだけになる', async ({ page }) => {
+test('姿を押すとその人が話し、指しただけでは変わらず、キーでも選べる', async ({ page }) => {
+  const bad = watch(page)
   await title(page)
   await pressIn(page, '世界を選ぶ')
   await screen(page, 'worlds').getByRole('button', { name: 'ここで始める' }).first().click()
-  const knight = page.locator('[data-cls="knight"]'),
-    hunter = page.locator('[data-cls="hunter"]')
-  await expect(knight).toHaveClass(/on/, { timeout: 60000 })
+  const one = (cls: string) => page.locator(`[data-cls="${cls}"]`),
+    told = page.locator('.told')
+  await expect(one('knight')).toHaveClass(/on/, { timeout: 60000 })
   // 用意ができるまでの覆いは、画面の端まで届く。
   const veil = await page.locator('.veil').boundingBox()
   expect(veil).toEqual({ x: 0, y: 0, ...page.viewportSize()! })
-  await hunter.hover()
-  await expect(knight).toHaveClass(/on/)
-  const glow = () =>
-    page.evaluate(
-      () =>
-        [...document.querySelectorAll('.classes nav button')].filter(
-          (b) => getComputedStyle(b).backgroundColor === 'rgb(58, 34, 28)',
-        ).length,
-    )
-  expect(await glow()).toBe(1)
+  await expect(told).toContainText('聖堂騎士')
+  await one('hunter').hover()
+  await expect(one('knight')).toHaveClass(/on/)
+  await one('hunter').click()
+  await expect(told).toContainText('領主の息子を射殺した')
+  // 話している人をもう一度押しても、始まらない。
+  await one('hunter').click()
+  await expect(told).toBeVisible()
   await page.keyboard.press('ArrowRight')
-  // キーで選んだ所は下線で示すので、マウスの下に残っていた色は消える。
-  await expect.poll(glow).toBe(0)
+  await expect(told).toContainText('墓荒らし')
+  await pressIn(page, '戻る')
+  await expect(page.locator('[data-screen="worlds"]')).toBeVisible()
+  expect(bad).toEqual([])
+})
+test('手ぶらで降ろされ、足元へ投げられた武器を拾って始める', async ({ page }) => {
+  await title(page)
+  await pressIn(page, '世界を選ぶ')
+  await screen(page, 'worlds').getByRole('button', { name: 'ここで始める' }).first().click()
+  await pickClass(page, 'headsman')
+  await playing(page)
+  expect((await hero(page)).right).toBeUndefined()
+  await expect(page.getByText('大斧を拾う')).toBeVisible({ timeout: 60000 })
+  await arm(page)
+  expect((await hero(page)).right).toBe('greataxe')
 })

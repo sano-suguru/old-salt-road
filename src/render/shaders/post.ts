@@ -94,11 +94,11 @@ flat out vec3 world;
 flat out float nearness;
 void main(){
  vec2 turned=vec2(dot(anchor.xy,projection.xy),dot(anchor.xy,vec2(-projection.y,projection.x)));
- vec2 xy=floor(vec2(turned.x*projection.z,turned.y*projection.w-anchor.z*projection.z*.819152)+offset+more.xy+.5);
+ vec2 xy=floor(vec2(turned.x*projection.z,turned.y*projection.w-anchor.z*projection.z*cosB)+offset+more.xy+.5);
  xy+=vec2(corner.x*frame.z,corner.y*frame.w);
  spot=frame.xy+corner*frame.zw;
  colour=tint;kind=more;world=anchor.xyz;
- nearness=turned.y*.819152+anchor.z*.573576+anchor.w;
+ nearness=turned.y*cosB+anchor.z*sinB+anchor.w;
  gl_Position=vec4(xy/vec2(${W / 2}.,-${H / 2}.),0.,1.);
 }
 `
@@ -152,8 +152,8 @@ flat out vec4 kind;
 void main(){
  vec2 turned=vec2(dot(anchor.xy,projection.xy),dot(anchor.xy,vec2(-projection.y,projection.x)));
  float half_=length(frame.zw)/48.*more.x+.08;
- vec2 xy=vec2(turned.x*projection.z,turned.y*projection.w-anchor.z*projection.z*.819152)+offset;
- xy+=(corner*2.-1.)*vec2(half_,half_*.573576+.2)*projection.z;
+ vec2 xy=vec2(turned.x*projection.z,turned.y*projection.w-anchor.z*projection.z*cosB)+offset;
+ xy+=(corner*2.-1.)*vec2(half_,half_*sinB+.2)*projection.z;
  seat=anchor;tile=frame;colour=tint;kind=more;
  gl_Position=vec4(xy/vec2(${W / 2}.,-${H / 2}.),0.,1.);
 }
@@ -200,17 +200,59 @@ void main(){
 export const trim =
   version +
   `
-uniform sampler2D picture,depth,bearing,albedo;
+uniform sampler2D picture,depth,bearing,albedo,far;
 uniform vec4 projection;
+// 沖を見る場面。1で沖の絵を海と空に使う。続けて秒、輪郭に当たる月明かり。
+uniform vec3 offing;
+// 舳先の灯りの、画面の位置と明るさ。
+uniform vec3 lantern;
+// 話す人の、画面の位置。離れた所ほど暗くする。
+uniform vec3 spot;
+float shade(){
+ float d=length(gl_FragCoord.xy-vec2(spot.x,${H}.-spot.y));
+ float lit=smoothstep(70.,14.,length(gl_FragCoord.xy-vec2(lantern.x,${H}.-lantern.y)))*step(.01,lantern.z);
+ return 1.-spot.z*.7*smoothstep(52.,135.,d)*(1.-.85*lit);
+}
+vec3 halo(){
+ float d=length(gl_FragCoord.xy-vec2(lantern.x,${H}.-lantern.y));
+ return lantern.z*(vec3(.62,.30,.10)*pow(max(1.-d/92.,0.),2.6)+vec3(.8,.55,.26)*pow(max(1.-d/15.,0.),2.));
+}
 out vec4 outputColor;
 float deep(ivec2 at){return (.5-texelFetch(depth,clamp(at,ivec2(0),ivec2(${W - 1},${H - 1})),0).r)*16384.;}
 vec3 pick(ivec2 at){return texelFetch(picture,clamp(at,ivec2(0),ivec2(${W - 1},${H - 1})),0).rgb;}
 float luma(vec3 c){return sqrt(dot(c,vec3(.3,.55,.15)));}
 float at(ivec2 q){return luma(pick(q));}
-void main(){
+bool open(ivec2 at){
+ at=clamp(at,ivec2(0),ivec2(${W - 1},${H - 1}));
+ return abs(texelFetch(bearing,at,0).a*255.-150.)<2.||deep(at)<-8000.;
+}
+void draw(){
  ivec2 q=ivec2(gl_FragCoord.xy);
  vec3 own=pick(q);
  vec4 face=texelFetch(bearing,q,0);
+ if(offing.x>0.&&open(q)){
+  // 舟と人の影を、揺れる水面へ崩して映す。
+  own=texelFetch(far,q,0).rgb;
+  if(deep(q)<-8000.){outputColor=vec4(own,1.);return;}
+  float z=deep(q);
+  for(int i=1;i<96;i++){
+   ivec2 to=q+ivec2(int(floor(sin(float(i)*.9+float(q.y)*.35+offing.y*1.6)*float(i)*.05+.5)),i);
+   if(to.y>${H - 1})break;
+   if(open(to))continue;
+   // 水面からの高さの2倍だけ上にある物だけが映る。枠の向こうの水には、手前の物を映さない。
+   float tall=(deep(to)-z)*sinB*projection.z+float(i)*cosB;
+   if(float(i)<tall*2.*cosB-3.)continue;
+   ivec2 from=clamp(to+ivec2(0,i),ivec2(0),ivec2(${W - 1},${H - 1}));
+   vec3 seen=open(from)?texelFetch(far,q,0).rgb:pick(from)*.5;
+   own=mix(own,seen,.82*exp(-float(i)/44.));
+   break;
+  }
+  outputColor=vec4(own,1.);return;
+ }
+ if(offing.z>0.){
+  if(open(q+ivec2(0,1)))own+=vec3(.20,.225,.27)*offing.z;
+  else if(open(q+ivec2(-1,0)))own+=vec3(.12,.13,.15)*offing.z;
+ }
  if(abs(face.a*255.-150.)<2.){
   // 水面から測った高さの2倍だけ上にある画素を探し、上下を返した像にする。重なれば手前の物を映す。
   float z=deep(q),near=-1e6,was=0.,past=z;
@@ -218,8 +260,8 @@ void main(){
   for(int i=2;i<112;i++){
    ivec2 to=q+ivec2(0,i);
    if(to.y>${H - 1})break;
-   float front=deep(to),tall=(front-z)*.573576*projection.z+float(i)*.819152;
-   float miss=float(i)-tall*1.638304;
+   float front=deep(to),tall=(front-z)*sinB*projection.z+float(i)*cosB;
+   float miss=float(i)-tall*2.*cosB;
    if((abs(miss)<1.6||miss*was<0.&&abs(front-past)<.35)&&front>near+.02){near=front;seen=pick(to);hit=1.;}
    was=miss;past=front;
   }
@@ -257,6 +299,14 @@ void main(){
  if(!rim&&ahead+behind<7.)slide=0.;
  outputColor=vec4(mix(own,pick(q+across),slide),1.);
 }
+void main(){
+ draw();
+ if(offing.x<=0.)return;
+ ivec2 q=ivec2(gl_FragCoord.xy);
+ bool behind=open(q);
+ // 明暗は、輪郭をならした後に掛ける。
+ outputColor.rgb=outputColor.rgb*(behind?1.:shade())+halo()*(behind?1.:.6);
+}
 `
 // 4分の1の大きさで、明るい所のにじみ、霞を通る日差しの帯、灯りの周りの光を集める。
 export const gather =
@@ -281,10 +331,10 @@ void main(){
  sum*=haze.y/16.;
  ivec2 at=q*4+2;
  vec3 p=locate(vec2(at)+.5,front(depth,at));
- vec3 up=vec3(-projection.y*.819152,projection.x*.819152,.573576);
+ vec3 up=vec3(-projection.y*cosB,projection.x*cosB,sinB);
  // 地面を描く範囲の外にも、同じ高さの地面が続くとみなして霞を掛ける。
  if(front(depth,at)<-8000.)p+=up*((eye.z-6.-p.z)/up.z);
- float reach=clamp((10.-(p.z-eye.z))/.573576,0.,18.);
+ float reach=clamp((10.-(p.z-eye.z))/sinB,0.,18.);
  float start=bayer[(q.x&3)+4*(q.y&3)]/16.,total=0.;
  if(haze.x>0.)for(int i=0;i<12;i++){
   vec3 w=p+up*reach*(float(i)+start)/12.;
@@ -377,11 +427,15 @@ void main(){
  }
  vec3 c=texelFetch(picture,look,0).rgb;
  float grey=dot(c,vec3(.3,.55,.15));
- c=mix(vec3(grey),c,mood.y);
+ // 青と緑を沈め、火と血の色だけを残す。
+ float high=max(c.r,max(c.g,c.b));
+ c=mix(vec3(grey),c,mood.y*mix(.62,1.,smoothstep(.04,.34,(c.r-max(c.g,c.b))/max(high,.004))));
  c=pow(max(c,0.),vec3(1.04,1.05,1.02))*mood.x;
  float edge=smoothstep(.34,.78,length(from*vec2(1.,.92)));
  c*=1.-.58*edge;
- c=mix(c,vec3(.2,.012,.01),mood.z*smoothstep(.2,.72,length(from))*pulse.x);
+ // 傷の赤は、明るさの差を残したまま染める。塗りつぶすと、画面の端から来る敵が見えない。
+ float harm=mood.z*smoothstep(.26,.72,length(from))*pulse.x;
+ c=mix(c,dot(c,vec3(.3,.55,.15))*vec3(1.9,.34,.28)+vec3(.05,.002,.002),harm);
  // 群がる虫。目の周りを回る小さな粒を縁ほど密にし、中央だけを残して塞ぐ。
  if(swarm>.01){
   vec2 d=gl_FragCoord.xy-vec2(${W}.,${H}.)*.5;

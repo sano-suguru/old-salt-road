@@ -2,6 +2,7 @@ import { oneOf } from '../src/core/keys.ts'
 import { cutaway } from '../src/render/cut.ts'
 import { Volumes } from '../src/body/core/volume.ts'
 import { Air } from '../src/render/air.ts'
+import { fireOf, frames } from '../src/render/sprites.ts'
 import { Sight, type Lamp } from '../src/render/sight.ts'
 import { heartbeat, skyOf } from '../src/render/sky.ts'
 import { Stage, type Shot } from '../src/render/stage.ts'
@@ -69,11 +70,11 @@ const frame = (now: number) => {
   for (const g of site.glows)
     if (g.flame)
       air.flame(
-        g.kind === 'candle' ? 'candle' : g.flame > 0.25 ? 'fire' : 'flame',
+        g.kind === 'candle' ? frames.candle : g.flame > 0.25 ? fireOf(g.flame * 84) : frames.flame,
         t * 12,
         g.x,
         g.y,
-        g.z - (g.flame > 0.25 ? 0.45 : 0),
+        g.z - (g.flame > 0.25 ? 0.4 : 0),
       )
   const angle = ((30 + 90 * num('dir', 0)) * Math.PI) / 180,
     room = site.room({ ...hero, z: hero.z + 0.1 })

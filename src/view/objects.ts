@@ -1,21 +1,61 @@
 import { clamp } from '../core/math.ts'
 import { chance } from '../art/grain.ts'
 import type { Thing } from '../render/stage.ts'
+import { brittle } from '../sim/data/brittle.ts'
 import { itemOf } from '../sim/data/items.ts'
 import { foeOf } from '../sim/data/foes.ts'
-import { doorState, middle, opened, swingMost } from '../sim/doors.ts'
+import { boardHard, doorState, middle, opened, outward, swingMost } from '../sim/doors.ts'
 import type { Game } from '../sim/game.ts'
 import { across, shadeDoor } from '../sim/shade.ts'
 import { plans } from '../sim/works.ts'
 import { isDead } from '../sim/data/foes.ts'
 import type { Built } from '../sim/state.ts'
+import { layerOf } from '../world/pulse.ts'
+import { pulses } from '../world/regions/pulses.ts'
 import { wheel } from '../world/regions/village/mill.ts'
-import type { Pos } from '../world/site.ts'
+import type { Door, Pos } from '../world/site.ts'
 
 // 戸、荷車、落とした物、作物、焼き付けずに毎コマ置く部品を並べる。
 type Sees = (p: Pos) => boolean
 const far = 21
-export function objects(g: Game, out: Thing[], sees: Sees, k: number) {
+// 鼓動で動く施設の部品。
+function pump(g: Game, out: Thing[], tick: number, beat: number) {
+  const h = g.state.hero,
+    swell = clamp(beat, 0, 1),
+    // 家の中では屋根ごと切って見せるので、外の物を出さない。
+    inside = !h.layer && !!g.site.room(h)
+  if (inside) return
+  for (const p of pulses) {
+    const layer = layerOf(g.site, p)
+    if (layer !== h.layer || Math.hypot(p.x - h.x, p.y - h.y) > (p.near ?? 40)) continue
+    if (!g.site.shown(p)) continue
+    const at = p.base ?? p,
+      q = p.late ? 1 - swell : swell,
+      sway = p.sway ?? [0, 0]
+    const { hang = 0 } = p,
+      turn = p.turn + (p.twist ?? 0) * q,
+      tilt = (p.tilt ?? 0) * q + sway[0] * Math.sin(tick * 0.043 + turn),
+      roll = (p.roll ?? 0) * q + sway[1] * Math.sin(tick * 0.031 + 1 + turn),
+      lean = Math.sin(tilt) * Math.cos(roll),
+      side = Math.sin(roll)
+    out.push({
+      part: p.parts[Math.round(q * (p.parts.length - 1))]!,
+      ...(p.parts.length > 1 && { until: p.parts[0]! }),
+      x: p.x - hang * (Math.cos(turn) * lean + Math.sin(turn) * side),
+      y: p.y - hang * (Math.sin(turn) * lean - Math.cos(turn) * side),
+      z:
+        (p.z ?? g.space.ground(layer, at.x, at.y)) +
+        (p.up ?? 0) +
+        (p.lift ?? 0) * q -
+        hang * Math.cos(tilt) * Math.cos(roll),
+      turn,
+      size: (p.size ?? 1) + (p.swell ?? 0) * q,
+      tilt,
+      roll,
+    })
+  }
+}
+export function objects(g: Game, out: Thing[], sees: Sees, k: number, beat = 0) {
   const { state, site, space } = g,
     h = state.hero
   out.length = 0
@@ -40,17 +80,19 @@ export function objects(g: Game, out: Thing[], sees: Sees, k: number) {
       })
       continue
     }
-    if (s.hp > 0) {
+    const stage = wear(d, s.hp),
+      left = state.flags[`board/${d.id}`]
+    if (s.hp > 0 || stage) {
       // 傷んだ戸は、叩かれるたびに揺れる。
-      const worn = 1 - s.hp / d.hard
-      const shake = state.flags[`board/${d.id}`] ? Math.sin(g.tick * 1.9) * 0.012 : 0
+      const shake = left ? Math.sin(g.tick * 1.9) * 0.012 : 0
       out.push({
-        part: d.part,
+        part: stage ? d.part + stage : d.part,
+        ...(stage && { until: stage > 1 ? d.part + (stage - 1) : d.part }),
         x: d.x,
         y: d.y,
         z: d.z,
         turn: d.turn - a + shake,
-        roll: worn > 0.45 ? 0.03 : 0,
+        roll: stage > 1 && stage < 4 ? 0.03 : 0,
         size: 1,
       })
     }
@@ -58,17 +100,37 @@ export function objects(g: Game, out: Thing[], sees: Sees, k: number) {
       const c = Math.cos(d.turn),
         q = Math.sin(d.turn)
       for (let i = 0; i < s.boards; i++) {
-        const lift = d.h * (0.2 + (0.72 * i) / 4)
+        const lift = d.h * (0.2 + (0.72 * i) / 4),
+          // いちばん上の一枚から割れていく。
+          split = i < s.boards - 1 || left === undefined ? '' : left > boardHard * 0.5 ? '1' : '2'
         out.push({
-          part: 'plank',
+          part: 'plank' + split,
+          until: 'plank',
           x: d.x + (c * d.w) / 2 + q * 0.1,
           y: d.y + (q * d.w) / 2 - c * 0.1,
           z: d.z + lift,
           turn: d.turn,
-          tilt: (chance(i, Math.round(d.x * 7), 2) - 0.5) * 0.24,
+          tilt: (chance(i, Math.round(d.x * 7), 2) - 0.5) * 0.24 + (split === '2' ? 0.14 : 0),
         })
       }
     }
+    if (stage || left !== undefined) debris(g, d, stage, out)
+    if ((stage === 3 && !s.open) || (s.boards > 0 && (s.hp <= 0 || s.open))) arms(g, d, k, out)
+  }
+  // 壊した家具と柵の残り。
+  for (const id of state.gone) {
+    const it = site.items[id],
+      left = it && brittle(it.part)?.left
+    if (!left || !close(it) || !sees(it)) continue
+    out.push({
+      part: left[0],
+      x: it.x,
+      y: it.y,
+      z: it.z,
+      turn: it.turn + 0.5 * (chance(it.id, 3, 7) - 0.5),
+      size: left[1] * it.size,
+      look: it.look,
+    })
   }
   for (const d of state.drops) {
     if (!close(d) || !sees(d)) continue
@@ -90,6 +152,7 @@ export function objects(g: Game, out: Thing[], sees: Sees, k: number) {
       turn: 0,
       tilt: (g.tick + k) * (g.flag('millBlood') ? 0.045 : 0.022),
     })
+  pump(g, out, g.tick + k, beat)
   for (const v of state.vehicles)
     if (close(v, 26))
       out.push({
@@ -152,6 +215,65 @@ export function objects(g: Game, out: Thing[], sees: Sees, k: number) {
     if (f.still === 'nailed' && isDead(f.kind) && close(f, 14) && sees(f))
       out.push({ part: 'nails', x: f.x, y: f.y, z: f.z + 0.2 * foeOf(f.kind).tall, turn: 0 })
   return out
+}
+// 戸の傷みの段階。1 はひび、2 は隙間、3 は板が抜け、4 は破れた後の残り。鉄の戸は変わらない。
+const breaks = new Set(['door', 'doorOld', 'gate', 'shutter'])
+export const wear = (d: Door, hp: number) => {
+  if (!breaks.has(d.part)) return 0
+  const left = hp / d.hard
+  return left <= 0 ? 4 : left <= 0.4 ? 3 : left <= 0.7 ? 2 : left <= 0.95 ? 1 : 0
+}
+// 割れた木片は、戸の内側の床に落ちたまま残る。
+function debris(g: Game, d: Door, stage: number, out: Thing[]) {
+  const m = middle(d),
+    side = outward(d) + Math.PI,
+    x = m.x + Math.cos(side) * 0.6,
+    y = m.y + Math.sin(side) * 0.6
+  out.push({
+    part: stage > 2 ? 'splintersB' : 'splintersA',
+    x,
+    y,
+    z: g.space.stand(d.layer, x, y, d.kind === 'window' ? d.z - 0.4 : d.z),
+    turn: d.turn + 0.4 * Math.sin(d.x * 5),
+  })
+}
+// 板の抜けた所から、向こうで戸を叩く死者の腕が入る。叩くたびに奥まで伸び、間は指を曲げて探る。
+function arms(g: Game, d: Door, k: number, out: Thing[]) {
+  const m = middle(d),
+    way = outward(d),
+    c = Math.cos(way),
+    q = Math.sin(way)
+  let n = 0
+  for (const f of g.active) {
+    if (n > 1 || f.dead !== undefined || f.layer !== d.layer || foeOf(f.kind).size !== 'human')
+      continue
+    const px = f.x - m.x,
+      py = f.y - m.y
+    if (
+      Math.hypot(px, py) > 1.25 ||
+      Math.abs(f.z - d.z) > 1.4 ||
+      g.tick > (f.cool['pound'] ?? -99) + 24
+    )
+      continue
+    const from = Math.sign(px * c + py * q) || 1,
+      t = (g.tick + k) * 0.11 + f.seed,
+      // 叩いた直後は強く突き出す。
+      jab = f.act?.struck.includes('#door')
+        ? Math.sin((Math.PI * Math.min(f.act.t + k, 19)) / 19)
+        : 0,
+      reach = -0.24 + 0.1 * Math.sin(t) + 0.26 * jab,
+      along = (n ? -0.15 : 0.06) * d.w + 0.03 * Math.sin(t * 0.7)
+    out.push({
+      part: jab > 0.35 || Math.sin(t * 1.3) > 0.2 ? 'deadArm' : 'deadArmGrip',
+      x: m.x - c * from * reach + Math.cos(d.turn) * along,
+      y: m.y - q * from * reach + Math.sin(d.turn) * along,
+      z: d.z + d.h * (n ? 0.5 : 0.6) + 0.03 * Math.sin(t * 1.7),
+      turn: way + (from > 0 ? Math.PI : 0) + 0.24 * Math.sin(t * 0.9) * (1 - jab),
+      tilt: 0.16 * Math.sin(t * 1.2 + 1) - 0.12 * jab,
+      roll: 0.3 * Math.sin(t * 0.6),
+    })
+    n++
+  }
 }
 // 建てた物を部品に分ける。
 export function builtThings(b: Built, out: Thing[], burning = false) {

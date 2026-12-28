@@ -287,7 +287,7 @@ export const homes: Parts = {
         lucarne(-2.4, 1.15, 2.75, 5.75, 1.15, 2, 4),
         lucarne(2.5, 0.8, 2.6, 5.9, 0.95, 1.6, 7),
         counter,
-        awning(-4.3, -1.2, 2.72, 2.72, 1.5, tone.cloth, tone.linen),
+        awning(-4.3, -1.2, 2.72, 2.72, 1.5, 7),
         sign(1.6, 2.7, 2.35, tone.hay, 'loaf'),
       ),
       hi: [5.4, 4.6, cap(planC, 1.4)],

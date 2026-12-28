@@ -57,7 +57,7 @@ export const inner: CavePlan = {
   ],
 }
 export function belfry(s: Site) {
-  s.seat('belfry', 'belfry', { ...s.at(roost.x, roost.y), turn: roost.turn })
+  s.seat('knell', 'knell', { ...s.at(roost.x, roost.y), turn: roost.turn })
   const layer = s.survey.caves.findIndex((c) => c.plan.id === inner.id) + 1
   // 座っている間だけ、足元の戸から入れる。
   s.pass(
@@ -65,7 +65,7 @@ export function belfry(s: Site) {
     '鐘楼の戸',
     { ...s.at(roost.x, roost.y + 3), turn: quarter },
     { layer, x: 1012, y: 385.6, z: s.ground(1012, 385.6, layer), turn: -quarter },
-    { when: 'belfrySits' },
+    { when: 'knellSits' },
   )
   s.under(inner.id, () => {
     things(s, [
@@ -119,8 +119,8 @@ export function belfry(s: Site) {
     // 歩いている間は戸が閉まらず、外の地面が流れていく。
     s.post('leap', 'act', '揺れる戸口', s.at(1012, 385.6), {
       reach: 1.7,
-      when: '!belfrySits',
-      data: { verb: '揺れる戸口から飛び降りる', time: 20, sets: { belfryLeap: 1 }, again: true },
+      when: '!knellSits',
+      data: { verb: '揺れる戸口から飛び降りる', time: 20, sets: { knellLeap: 1 }, again: true },
     })
     s.seat('belfry/hand', 'hand', s.at(1020.4, 379.6))
     s.seat('belfry/hand2', 'hand', s.at(1023, 377.8))

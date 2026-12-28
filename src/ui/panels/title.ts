@@ -2,6 +2,7 @@ import { keysOf } from '../../core/keys.ts'
 import type { Brief, Slot } from '../../save/shelf.ts'
 import type { ClassId } from '../../sim/state.ts'
 import { button, el } from '../dom.ts'
+import { wordmark } from '../wordmark.ts'
 import { classNames, kanji, partOfDay, regionNames } from '../words.ts'
 
 // タイトル、世界を選ぶ、クラスを選ぶ。
@@ -15,7 +16,7 @@ export function titlePanel(a: TitleActs) {
   return el(
     'div',
     'title',
-    el('h1', '', 'HERZGRAB'),
+    wordmark(),
     el(
       'nav',
       '',
@@ -94,29 +95,29 @@ export function worldsPanel(slots: readonly Slot[], a: WorldActs, note = '') {
     }),
   )
 }
-const classTexts: Record<ClassId, { what: string; good: string; bad: string }> = {
+const convicts: Record<ClassId, { crime: string; plea: string; can: string }> = {
   knight: {
-    what: '楔を守る騎士団の、最後の1人。抜かれるのを止められなかった。',
-    good: '剣と盾で受け、群れを押し返す',
-    bad: '鎧の音で気づかれる',
+    crime: '楔が抜かれるのを見過ごした',
+    plea: '止めた。誰も聞かなかっただけだ。',
+    can: '盾で群れを押し返す。鎧の音で気づかれる。',
   },
   headsman: {
-    what: '起き上がった死者の首を落とす役人。首の数を帳面に付けている。',
-    good: '大斧の一撃で、大きな敵もよろめく',
-    bad: '振りが遅い。両手が塞がり、松明を持って戦えない',
+    crime: '生きている者の首を落とした',
+    plea: 'あれは、もう死んでいた。',
+    can: '大斧で巨体もよろめかせる。両手が塞がり、灯りを持てない。',
   },
   hunter: {
-    what: '神の血を浴びて変わった獣を追う猟師。',
-    good: '遠くから射る。静かに歩き、足跡と血の跡を見分ける',
-    bad: '囲まれると弱い。弓を持つ間は松明を持てない',
+    crime: '領主の息子を射殺した',
+    plea: '獣だった。服を着ていただけだ。',
+    can: '遠くから射て、足跡を読む。囲まれると脆い。',
   },
   robber: {
-    what: '神の血と、神の骨と呼ばれる白い石を盗んで売ってきた。',
-    good: 'つるはしで錠を破る。鉤で小さな敵や物を引き寄せる',
-    bad: '打たれ弱い。背負った血の匂いに、死者が振り向く',
+    crime: '白い石を盗み、売りさばいた',
+    plea: 'みんな、買ったくせに。',
+    can: '錠を破り、鉤で引き寄せる。血の匂いで気づかれる。',
   },
 }
-// 4人の姿は後ろの画面に描く。ここでは名と説明だけを出す。
+// 4人の姿は後ろの画面に描く。ここでは、選ぶ所を各人の姿に重ね、言葉を下の字幕に出す。
 export function classPanel(
   now: ClassId,
   nth: number,
@@ -125,40 +126,36 @@ export function classPanel(
   go: () => void,
   back: (() => void) | undefined,
 ) {
-  const t = classTexts[now]
+  const t = convicts[now]
   return el(
     'div',
     'classes',
     el(
-      'header',
-      '',
-      el('h2', '', 'クラスを選ぶ'),
-      nth > 1 &&
-        el(
-          'p',
-          '',
-          `${cause ? `${kanji(nth - 1)}人目は、${cause}。` : ''}${kanji(nth)}人目が、渡し場に着く`,
-        ),
-      el('span', 'grow'),
-      back && button('戻る', back, 'plain'),
-    ),
-    el(
       'nav',
       '',
-      ...keysOf(classTexts).map((c) => {
-        const b = button(classNames[c], () => (c === now ? go() : pick(c)), c === now ? 'on' : '')
+      ...keysOf(convicts).map((c) => {
+        const b = button('', () => pick(c), c === now ? 'on' : '')
+        b.setAttribute('aria-label', classNames[c])
         b.dataset['cls'] = c
+        // 決めるのは Enter だけにする。姿を押し直しても、選ぶだけで始まらない。
+        b.addEventListener('click', (e) => c === now && e.detail === 0 && go())
         b.addEventListener('focus', () => c !== now && pick(c))
         return b
       }),
     ),
     el(
       'div',
-      'about',
-      el('p', '', t.what),
-      el('p', 'ok', t.good),
-      el('p', 'bad', t.bad),
-      button('このクラスで始める', go, 'main'),
+      'told',
+      nth > 1 &&
+        el(
+          'p',
+          'before',
+          `${cause ? `${kanji(nth - 1)}人目は、${cause}。` : ''}${kanji(nth)}人目を乗せた舟が出る。`,
+        ),
+      el('p', 'who', el('b', '', classNames[now]), t.crime),
+      el('p', 'plea', `「${t.plea.replace(/。$/, '')}」`),
+      el('p', 'can', t.can),
     ),
+    el('footer', '', button('この人で始める', go, 'main'), back && button('戻る', back, 'plain')),
   )
 }

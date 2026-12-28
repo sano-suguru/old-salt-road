@@ -2,8 +2,13 @@ import type { Action } from '../app/settings.ts'
 import type { Game } from '../sim/game.ts'
 import { itemOf } from '../sim/data/items.ts'
 import { count, twoHands } from '../sim/bag.ts'
+import { bleeding } from '../sim/hurt.ts'
 import { canThrow } from '../sim/gear.ts'
+import { isDead } from '../sim/data/foes.ts'
+import { inReach } from '../sim/smash.ts'
 import { isNight } from '../sim/state.ts'
+import { unaware } from '../sim/strike.ts'
+import { dist } from '../core/math.ts'
 
 // 初めての時だけ出す案内。一度に1件とし、済んだ操作は二度と出さない。
 // {run} のように書いた所は、今のキーの名に置き換える。
@@ -52,15 +57,30 @@ export const hints: readonly Hint[] = [
     long: 8,
   },
   {
-    id: 'knight',
-    text: '黒騎士からは、物陰へ回り、姿と足音を消せば逃げ切れる。背後から忍び寄れば、鎧から神の血を抜ける',
+    id: 'wolfram',
+    text: '騎士団長からは、物陰へ回り、姿と足音を消せば逃げ切れる。背後から忍び寄れば、背の傷から神の血を抜ける',
     long: 10,
   },
   {
     id: 'bleed',
-    text: '血が出ている。{bag} で持ち物を開き、包帯を巻く。包帯は布から作れる。なければ手で押さえる',
-    by: ['bag'],
-    long: 8,
+    text: '血が出ている。{quick2} で包帯を巻く。包帯がなければ、同じキーで傷を手で押さえる。終わるまで動かない',
+    by: ['quick2'],
+    long: 9,
+  },
+  {
+    id: 'mend',
+    text: '減った体力は、寝床で眠ると戻る。薬草を食べても少し戻る。ひどく飢えたり渇いたりしていると戻らない',
+    quiet: true,
+    when: (g) => g.state.hero.hp < 60 && bleeding(g.state.hero) < 0.1 && !foeNear(g, 20),
+    long: 10,
+  },
+  {
+    id: 'heart',
+    text: '楔は4本とも打った。鼓動はまだ聞こえる。次に向かう所は、{map} の地図の下に書いてある',
+    quiet: true,
+    when: (g) => !!g.state.flags['heartOpen'] && !g.state.flags['been/heart'],
+    by: ['map'],
+    long: 12,
   },
   {
     id: 'break',
@@ -74,14 +94,31 @@ export const hints: readonly Hint[] = [
     long: 8,
   },
   {
-    id: 'mimic',
-    text: '{mimic} で死者の歩き方を真似る。走ったり戦ったりすると気づかれる',
-    by: ['mimic'],
+    id: 'watched',
+    text: '死者が手を止め、こちらを見ている。離れれば仕事に戻る。近づくと寄ってくる',
+    when: (g) =>
+      g.active.some((f) => f.mind === 'watch' && isDead(f.kind) && dist(f, g.state.hero) < 11),
+    long: 8,
+  },
+  {
+    id: 'sneak',
+    text: '{crouch} でしゃがみ、気づいていない死者の真後ろから打つと、一撃で倒せる',
+    when: (g) => g.active.some((f) => isDead(f.kind) && unaware(g, f) && dist(f, g.state.hero) < 5),
+    long: 9,
+  },
+  {
+    id: 'smash',
+    text: '樽、木箱、家具、柵は、打てば壊れる。中の物は床へこぼれる。音は遠くまで届く',
+    quiet: true,
+    when: (g) => {
+      const h = g.state.hero
+      return !!h.right && !foeNear(g, 20) && !!inReach(g, h, h.facing, 1.3, 0.7)
+    },
     long: 9,
   },
   {
     id: 'shore',
-    text: '桟橋に小舟がある。これまでの主人公が訪れた土地へは、舟で回れる',
+    text: '桟橋に小舟がある。これまでに訪れた土地へは、舟で回れる',
     quiet: true,
     when: (g) =>
       g.state.region === 'ferry' &&
@@ -95,6 +132,15 @@ export const hints: readonly Hint[] = [
     long: 6,
   },
   { id: 'deep', text: '深い所では、重い物を持っていると沈む', long: 6 },
+  {
+    id: 'arms',
+    text: '足元へ武器が投げられた。近づいて {use} で拾う',
+    when: (g) =>
+      !g.state.hero.right &&
+      g.state.drops.some((d) => dist(d, g.state.hero) < 4 && itemOf(d.stack.id).weapon),
+    by: ['use'],
+    long: 12,
+  },
   {
     id: 'move',
     text: '{up} {left} {down} {right} で歩く。マウスの方を向く',
@@ -128,6 +174,11 @@ export const hints: readonly Hint[] = [
     id: 'turned',
     text: '硬い音は、盾か甲で止められた音だ。脚か背後を狙うか、{shove} で崩す',
     long: 7,
+  },
+  {
+    id: 'pilgrim',
+    text: '鈴の音が止んだら、見られている。屋根の下へ入るか、暗い所で {crouch} でしゃがみ、動かずに待つ',
+    long: 10,
   },
   {
     id: 'behind',

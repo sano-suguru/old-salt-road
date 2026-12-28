@@ -1,3 +1,4 @@
+import { crest } from '../crest.ts'
 import { chance, clamp, cloud, fract } from '../grain.ts'
 import {
   wrap,
@@ -10,6 +11,7 @@ import {
   type Parts,
 } from '../part.ts'
 import { box, egg, put, rod, stuff, tube } from '../shapes.ts'
+import { vane } from './emblem.ts'
 import { type Shape, ogive, lay, voussoir, trim, tiles } from './city.ts'
 import { pave } from './citycrypt.ts'
 import { debris } from './cityrubble.ts'
@@ -283,6 +285,7 @@ const front: Shape = (x, y, z) => {
       0.2,
     )
   }
+  if (z > 13.2) vane(x, v + 0.1, z - 14, 0.42, 5)
   // 奥へ重なる弓形と、戸の上の浮き彫り
   if (z < 7.4 && v > -0.8) {
     for (let i = 0; i < 4; i++) {
@@ -480,8 +483,7 @@ const tomb: Shape = (x, y, z) => {
   d = Math.min(
     d,
     egg(u, y + 0.78, z - 0.99, 0.14, 0.17, 0.14),
-    box(u, y - 0.05, z - 1.08, 0.05, 0.45, 0.04),
-    box(u, y + 0.28, z - 1.08, 0.17, 0.05, 0.04),
+    Math.max(crest(u, -y - 0.22, 0.17, 0.2), Math.abs(z - 1.08) - 0.05),
   )
   put(d, stuff.pallor)
 }
@@ -546,7 +548,7 @@ const section = (part: Part3, add: Shape, seed: number, rest: Partial<Part>): Pa
   const base = hall(part)
   return {
     lo: [-7.2, part === 'C' ? -4.2 : -end, -0.6],
-    hi: [7.2, part === 'A' ? 4.8 : end, 14],
+    hi: [7.2, part === 'A' ? 4.8 : end, part === 'A' ? 16.4 : 14],
     form: wrap((x, y, z) => {
       base(x, y, z)
       add(x, y, z)

@@ -182,7 +182,7 @@ describe('字幕', () => {
     expect(caption(cue('choose'))).toBeUndefined()
     // 真似た声は、本人の声と文字でも違う。
     const real = caption(cue('call', { who: 'liese' }))
-    expect(caption(cue('call', { who: 'liese', stuff: 'mimic' }))).not.toBe(real)
+    expect(caption(cue('call', { who: 'liese', stuff: 'caller' }))).not.toBe(real)
   })
   it('危険な音を先に示し、しばらくすると消す', () => {
     const log = new Log()
@@ -372,7 +372,7 @@ describe('素材の記録', () => {
     const add = (layers: readonly Layer[] = []) => layers.forEach((l) => used.add(l.clip))
     for (const name of cueNames)
       for (const who of ['', ...Object.keys(creatures), ...people, ...heroes])
-        for (const stuff of ['', 'mimic', ...stuffs])
+        for (const stuff of ['', 'caller', ...stuffs])
           for (const id of ['', 'x']) {
             const made = recipe(
               cue(name, { ...(who && { who }), ...(stuff && { stuff }), ...(id && { id }) }),

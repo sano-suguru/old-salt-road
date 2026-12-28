@@ -5,10 +5,23 @@ import { foeOf, foes } from '../src/sim/data/foes.ts'
 import type { Game } from '../src/sim/game.ts'
 import { die } from '../src/sim/hurt.ts'
 import { through } from '../src/sim/offers.ts'
-import { folkIds, hourTicks, isNight, type Foe, type FolkId } from '../src/sim/state.ts'
+import { folkIds, hourTicks, isNight, rate, type Foe, type FolkId } from '../src/sim/state.ts'
 import { succeed } from '../src/sim/story.ts'
 import { fell } from '../src/sim/strike.ts'
-import { arena, at, calm, carry, dummy, mid, order, put, reload, run, use } from './sim-arena.ts'
+import {
+  arena,
+  at,
+  calm,
+  carry,
+  dummy,
+  mid,
+  order,
+  put,
+  reload,
+  run,
+  use,
+  wall,
+} from './sim-arena.ts'
 
 // 昼と夜の移り変わり、鼓動、起き上がり、流入。
 // 眠っている時と同じ速さで時間だけを進める。眠らないので、途中で起こされない。
@@ -298,20 +311,19 @@ describe('流入', () => {
 const deaths = (guard: boolean) => {
   let n = 0
   for (let seed = 1; seed < 80; seed++) {
-    const g = morning(seed, guard ? ['berta'] : [])
+    const g = morning(seed, guard ? ['liese'] : [])
     wait(g, 53.65)
-    if (lost(g).includes('berta')) n++
+    if (lost(g).includes('liese')) n++
   }
   return n
 }
 
 const lost = (g: Game) => folkIds.filter((id) => !g.state.folk[id].alive)
 
-// 補強も守りもない家に4人を置き、大群の夜を過ごす。
+// 補強も守りもない家に二人がいるまま、大群の夜を過ごす。
 function morning(seed: number, guard: FolkId[] = []) {
   const g = arena({ time: 53, sky: true })
   g.state.seed = seed
-  for (const id of folkIds) Object.assign(g.state.folk[id], { invited: true, place: 'home' })
   g.set('dawn', 1)
   g.state.night = { day: 1, kind: 'horde', waves: [], guard }
   return g
@@ -336,7 +348,7 @@ describe('住民の夜', () => {
   it('朝に決めた今夜の守りが、夜まで残る', () => {
     const g = morning(3)
     wait(g, 54)
-    const id = folkIds.find((i) => g.state.folk[i].alive)!
+    const id = (['liese', 'till'] as const).find((i) => g.state.folk[i].alive)!
     order(g, { do: 'guard', who: id })
     expect(g.state.night.guard).toEqual([id])
     g.state.time = 59.98
@@ -348,12 +360,11 @@ describe('住民の夜', () => {
   it('守りに付けた住民は、付けない時より失いにくい', () => {
     expect(deaths(true)).toBeLessThan(deaths(false))
   })
-  it('守りに付けられるのは2人までで、死んだ者は付けられない', () => {
+  it('守りに付けられるのは一人だけで、死んだ者は付けられない', () => {
     const g = morning(1)
     g.state.folk.liese.alive = false
-    for (const who of folkIds) order(g, { do: 'guard', who })
-    expect(g.state.night.guard).toHaveLength(2)
-    expect(g.state.night.guard).not.toContain('liese')
+    for (const who of ['liese', 'till', 'jost'] as const) order(g, { do: 'guard', who })
+    expect(g.state.night.guard).toEqual(['till'])
   })
   it('失った住民は本人と分かる死者になる。ただしティルは敵にならない', () => {
     let till = false,
@@ -370,6 +381,7 @@ describe('住民の夜', () => {
         expect(g.state.foes).toEqual([])
       } else {
         other = true
+        expect(f, id).toBeDefined()
         expect(f?.dead).toBeUndefined()
         expect(foeOf(f!.kind).size).toBe('human')
       }
@@ -435,5 +447,29 @@ describe('追跡と移動', () => {
     run(g, 300, {}, () => f.x > 290)
     expect(f.x).toBeGreaterThan(290)
     expect(g.state.foes).toHaveLength(1)
+  })
+  it('出入口をついて来た者は居場所を知らず、離れてしゃがんでいれば襲ってこない', () => {
+    const g = arena({
+        time: 46,
+        lay: (s) => {
+          s.pass(
+            'gate',
+            '門',
+            { layer: 0, x: 201, y: 900, z: 0 },
+            { layer: 0, x: 300, y: 900, z: 0 },
+          )
+          s.wall(wall(107, 0, 0.2, 3))
+        },
+      }),
+      h = g.state.hero,
+      f = put(g, 'walker', 3, 0, { mind: 'chase', aware: 1, target: 'hero' })
+    f.seen = { ...at(g), t: g.tick }
+    through(g, g.site.passages[0]!.id, 'a')
+    // 板壁の裏へ回って、傷の手当てをする。
+    Object.assign(h, { x: 309, y: 900 })
+    run(g, 10 * rate, { crouch: true })
+    expect(f.x).toBeGreaterThan(290)
+    expect(f.mind).not.toBe('chase')
+    expect(h.hp).toBe(100)
   })
 })
