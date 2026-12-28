@@ -68,7 +68,8 @@ export function wend(g: Game) {
   f.form['awake'] = up ? 1 : 0
   f.aloft = up ? high - 4 : 0
   calm(g, f, 0)
-  if (up) for (let i = 0; i < 3; i++) plant(g, f, i, 0)
+  // 足の置き場は、姿が見える近さになってから探す。
+  if (up && dist(f, g.state.hero) < 160) for (let i = 0; i < 3; i++) plant(g, f, i, 0)
   else for (let i = 0; i < 3; i++) for (const k of ['x', 'y', 'z']) delete f.form[k + i]
 }
 function calm(g: Game, f: Foe, long: number) {

@@ -220,6 +220,8 @@ function leapGap(g: Game, f: Foe, d: FoeDef, next: Path) {
     const v = g.space.vaults.find(
       (w) =>
         w.layer === f.layer &&
+        // 成り立つ時、aは必ず3 m以内にある。島中の窓の距離を測らない。
+        Math.abs(w.a.x - f.x) < 3 &&
         ((Math.hypot(w.a.x - f.x, w.a.y - f.y) < 0.85 &&
           Math.hypot(w.b.x - next.x, w.b.y - next.y) < 0.75) ||
           (Math.hypot(w.b.x - f.x, w.b.y - f.y) < 0.85 &&
@@ -278,6 +280,7 @@ export function settle(g: Game, f: Foe, d: FoeDef) {
     f.x += (f.vx * dt) / parts
     f.y += (f.vy * dt) / parts
     if (
+      v > 0 &&
       !f.aloft &&
       f.vz === 0 &&
       space.pitch(f, Math.atan2(f.y - oy, f.x - ox)) > 0.25 &&
