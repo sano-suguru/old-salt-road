@@ -2,6 +2,7 @@ import { furnish } from '../../lay/inside.ts'
 import { fence, things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
 import { chapel, den, gates, great, hammer, hedges, hollow, kiln, meadow } from './land.ts'
+import { ropewalk } from './rope.ts'
 
 const quarter = Math.PI / 2
 // 地面の上の場所。猟師の小屋、炭焼き窯、髪の門、広場、狼の巣、声のする窪地、幹の祠。
@@ -17,6 +18,7 @@ export function grounds(s: Site) {
   burner(s)
   walls(s)
   square(s)
+  ropewalk(s)
   wolves(s)
   throat(s)
   shrine(s)

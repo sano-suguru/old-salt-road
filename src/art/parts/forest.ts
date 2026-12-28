@@ -1,3 +1,4 @@
+import { ropeFoot, ropeRack, ropeSpan, ropeStone } from '../forms/forest-rope.ts'
 import type { Parts } from '../part.ts'
 import {
   effigy,
@@ -14,6 +15,12 @@ import { chapelTree, kiln, lodge, rootStair } from '../forms/forest-wild.ts'
 import { tone } from '../tones.ts'
 
 export const forest: Parts = {
+  ropeRack,
+  ropeFoot,
+  ropeStone,
+  ropeSpan0: ropeSpan(0),
+  ropeSpan1: ropeSpan(0.5),
+  ropeSpan2: ropeSpan(1),
   hangA: leafy(
     hangA(),
     [
