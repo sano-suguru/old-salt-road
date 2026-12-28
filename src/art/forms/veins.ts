@@ -94,6 +94,96 @@ export function vessel(o: Vessel): Form {
       )
   }
 }
+// 人の胴ほどもある太い血管。縦に走る筋の束を薄い膜が包み、細い枝が表を這う。
+// rings は淡い金の帯で締めた所、clamps は後から鉄の帯で留めた所。道筋に沿う長さで測る。
+type Duct = {
+  path: readonly P[]
+  r: number
+  end?: number
+  seed: number
+  rings?: readonly number[]
+  clamps?: readonly number[]
+  // 暗い所で形が沈まないよう、膜を明るくする量。
+  pale?: number
+}
+export function duct(o: Duct): Form {
+  const { path, r, end = r, seed, rings = [], clamps = [], pale = 0 } = o
+  let run = 0
+  const parts = path.slice(1).map((b, i) => {
+    const a = path[i]!,
+      v: P = [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
+      long = Math.hypot(...v),
+      q = { a, v, from: run, long }
+    run += long
+    return q
+  })
+  return (x, y, z) => {
+    let best = 1e9,
+      s = 0,
+      a = 0
+    for (const { a: p, v, from, long } of parts) {
+      const px = x - p[0],
+        py = y - p[1],
+        pz = z - p[2],
+        t = clamp((px * v[0] + py * v[1] + pz * v[2]) / (long * long)),
+        e = px - v[0] * t,
+        f = py - v[1] * t,
+        g = pz - v[2] * t,
+        d = Math.hypot(e, f, g)
+      if (d >= best) continue
+      best = d
+      s = from + long * t
+      a =
+        Math.abs(v[2]) > long * 0.7
+          ? Math.atan2(f, e)
+          : Math.atan2(g, Math.abs(v[0]) > Math.abs(v[1]) ? f : e)
+    }
+    if (best > r + 0.9) {
+      put(best - r - 0.1, stuff.flesh)
+      return
+    }
+    let band = 9,
+      iron = 9
+    for (const at of rings) band = Math.min(band, Math.abs(s - at))
+    for (const at of clamps) iron = Math.min(iron, Math.abs(s - at))
+    const tight = Math.min(band, iron),
+      twist = a + s * 0.32 + 0.3 * Math.sin(s * 0.9 + seed),
+      cord = Math.abs(Math.sin(twist * 2.5)) ** 0.5,
+      // 所々でゆるく膨らみ、帯の所で締まる。
+      wide =
+        mix(r, end, s / run) *
+        (1 +
+          0.12 * Math.sin(s * 1.1 + seed) +
+          0.07 * Math.sin(s * 2.7 + a) -
+          0.2 * step(0.4, 0, tight)),
+      d = best - wide * (0.86 + 0.14 * cord)
+    if (band < 0.12) put(d - 0.05, stuff.tint, tone.wax, 0.42 + 0.08 * Math.sin(a * 10), 1)
+    if (iron < 0.07) put(d - 0.04, stuff.iron, a, s, 0.3)
+    if (d >= hit.d) return
+    const line = grain(s * 1.1, twist * 3.2, seed),
+      fat = cloud(s * 0.55, Math.cos(a) * 1.3, seed + 4),
+      branch = Math.abs(fract(twist * 0.32 + 0.16 * Math.sin(s * 2.3 + seed)) - 0.5)
+    put(
+      d - (branch < 0.02 ? 0.02 : 0),
+      stuff.tint,
+      branch < 0.02
+        ? line > 0.45
+          ? special.ember
+          : tone.gore
+        : fat + 0.35 * line > 0.76 - pale
+          ? tone.pallor
+          : cord < 0.4
+            ? tone.gore
+            : tone.flesh,
+      branch < 0.02
+        ? line > 0.45
+          ? 0
+          : 0.24
+        : pale + 0.16 + 0.24 * line + 0.16 * cord - 0.14 * step(0.24, 0.1, tight),
+      1,
+    )
+  }
+}
 // 柱に巻き付く道筋。
 export const coil = (r: number, z0: number, z1: number, turns: number, from: number): P[] =>
   Array.from({ length: Math.ceil(turns * 9) + 1 }, (_, i) => {

@@ -1,4 +1,5 @@
 import type { Parts } from '../part.ts'
+import { lines, valves } from '../forms/marsh-valve.ts'
 import { chapelSunken } from '../forms/marsh-chapel.ts'
 import { bellBuoy, boatWreck, eelTrap, netRack, reedStack, stakeRow } from '../forms/marsh-gear.ts'
 import { ferrymanHut, stiltE } from '../forms/marsh-huts.ts'
@@ -48,6 +49,8 @@ export const marsh: Parts = {
   sluice: sluice(),
   sluiceOpen: sluiceOpen(),
   sluiceHouse: sluiceHouse(),
+  ...valves,
+  ...lines,
   eelTrap: eelTrap(),
   netRack: netRack(),
   boatWreck: boatWreck(),

@@ -2,6 +2,7 @@ import { furnish } from '../../lay/inside.ts'
 import { fence, grove, things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
 import { quay } from './land.ts'
+import { gate } from './sluice.ts'
 import { inside, low, quarter } from './village.ts'
 
 const wood = ['willow', 'alder', 'alder', 'oakDead', 'thornTree', 'birch']
@@ -228,9 +229,9 @@ function graves(s: Site) {
 }
 function sluice(s: Site) {
   // 水門。小屋の巻き上げ機で開け閉めする。
-  const z = 4.9
-  s.put('sluice', 790.5, 566, { turn: -quarter, z, when: '!marshLow' })
-  s.put('sluiceOpen', 790.5, 566, { turn: -quarter, z, when: 'marshLow' })
+  const { z } = gate
+  s.put('sluice', gate.x, gate.y, { turn: gate.turn, z, when: '!marshLow' })
+  s.put('sluiceOpen', gate.x, gate.y, { turn: gate.turn, z, when: 'marshLow' })
   things(s, [
     ['dyke', 790.4, 560.85, quarter, { z }],
     ['dyke', 790.4, 571.15, quarter, { z }],
@@ -258,7 +259,7 @@ function sluice(s: Site) {
       ...common,
       verb: '巻き上げ機を回して、水を抜く',
       sets: { marshLow: 1 },
-      say: '鎖が鳴り、足の下で水が動き始めた',
+      say: '綱が張り、足の下で水が動き始めた',
     },
   })
   s.post('winch/shut', 'act', '巻き上げ機', inside(room, 0, 0.2), {
@@ -269,13 +270,26 @@ function sluice(s: Site) {
       verb: '歯止めを外して、水門を閉じる',
       undo: true,
       sets: { marshLow: 0 },
-      say: '扉が落ちた。沼が、また満ち始める',
+      say: '弁が閉じた。沼が、また満ち始める',
     },
   })
   s.post('sluice/plate', 'sign', '水門の銘板', s.at(794.8, 563.4), {
     text: '「村の者、皆で築く」。その上から、都の採取局の焼き印が押してある。',
     reach: 1.8,
   })
+  // 使っていた村の者が残した物。
+  s.put('lampNiche', 796.8, 561.2, { turn: 0.1 })
+  s.put('offering', 795.7, 562, { turn: 0.4 })
+  s.post(
+    'sluice/cloth',
+    'sign',
+    '骨に結んだ布',
+    { layer: 0, x: 790.9, y: 563.7, z: gate.z + 1.2 },
+    {
+      text: '「今年も、閉じていてくれてありがとう」。同じ文の布が何十枚もある。最後の一枚は「ごめんなさい」だけになっている。',
+      reach: 1.8,
+    },
+  )
   s.span('east', 813.6, 591, { turn: -0.25, z: 5.35 })
   things(s, [
     ['sewerMouth', 801.2, 575, Math.PI + 0.75, { z: 1.55 }],

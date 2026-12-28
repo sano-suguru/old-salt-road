@@ -1,11 +1,13 @@
 import { sinew } from './sinew.ts'
-import { build, dwelling, join, move, within, type Bit, type Shape } from '../bits.ts'
+import { build, dwelling, join, move, type Bit, type Shape } from '../bits.ts'
 import { chance, clamp, cloud, fract } from '../grain.ts'
 import type { Part, Solid } from '../part.ts'
-import { box, hull as solid, put, rod, stuff } from '../shapes.ts'
+import { box, hull as solid, put, stuff } from '../shapes.ts'
+import { lashing, limb } from './limb.ts'
+import { face, hoop } from './marsh-valve.ts'
 import { weeds } from './marsh-water.ts'
 import { blockwork } from './stonework.ts'
-import { deck, floorOf, poles, wraps } from './timberwork.ts'
+import { deck, floorOf, poles } from './timberwork.ts'
 
 const half = Math.PI / 2
 
@@ -131,63 +133,6 @@ function gatework(open: boolean): Part {
       seed: 5,
       short: [8],
     } as const
-  const face = -0.42
-  const leaf: Shape = (x, y, z0) => {
-    const zz = z0 - lift,
-      flat = box(x, y - face, zz + 0.62, 1.22, 0.07, 1.82)
-    if (flat > 0.5) {
-      put(flat - 0.1, stuff.plank)
-      return
-    }
-    const n = Math.floor((zz + 1.1) / 0.3),
-      e = fract((zz + 1.1) / 0.3)
-    put(
-      Math.max(flat, 0) + Math.min(flat, 0) + (e < 0.12 ? 0.03 : 0),
-      stuff.plank,
-      x,
-      zz,
-      0.15 + 0.5 * chance(n, 4, 4),
-    )
-    for (const q of [-0.85, 0.85])
-      put(box(x - q, y - face, zz + 0.62, 0.09, 0.12, 1.87), stuff.timber, zz, x, 0.5)
-    for (const q of [-1.9, -0.7, 0.55])
-      put(box(x, y - face, zz - q, 1.2, 0.1, 0.05), stuff.iron, 0, 0, 0.5)
-  }
-  // 戸を吊る腱の綱。
-  const cordAt = (x: number) =>
-    sinew(
-      [
-        [x, face, lift + 1.1],
-        [x, face, 3.5],
-      ],
-      0.07,
-      x > 0 ? 3 : 8,
-    )
-  const drum: Shape = (x, y, z0) => {
-    const p = y - face,
-      q = z0 - 3.5,
-      l = Math.hypot(p, q)
-    if (l > 1 || Math.abs(x) > 2.1) return
-    put(Math.max(l - 0.1, Math.abs(x) - 1.75), stuff.timber, x, p, 0.4)
-    for (const c of [-0.85, 0.85])
-      put(Math.max(l - 0.17 - (open ? 0.05 : 0), Math.abs(x - c) - 0.16), stuff.timber, x, p, 0.7)
-    // 軸の端に差した長い骨の柄。人が押して回す。
-    for (const k of [0.4, 1.45, 2.5])
-      put(
-        rod(
-          x,
-          p,
-          q,
-          [1.62, -Math.cos(k) * 0.72, -Math.sin(k) * 0.72],
-          [1.62, Math.cos(k) * 0.72, Math.sin(k) * 0.72],
-          0.055,
-        ),
-        stuff.bone,
-        p,
-        q,
-        k * 0.4,
-      )
-  }
   const cheek = (s: number): Bit => ({
     form: blockwork(
       Math.min(s * 1.3, s * 2.5),
@@ -207,42 +152,30 @@ function gatework(open: boolean): Part {
     ],
   })
   return build(
-    [-2.65, -1.4, root],
-    [2.65, 1.3, 4.35],
+    [-2.95, -4.1, root],
+    [2.95, 2.1, 6.2],
     [
       cheek(1),
       cheek(-1),
       {
         form: join(
-          within([-1.4, -0.7, lift - 2.6], [1.4, -0.1, lift + 1.3], leaf),
+          hoop,
           deck(d),
-          cordAt(-0.85),
-          cordAt(0.85),
-          within([-2, -1.3, 2.7], [2, 0.5, 4.3], drum),
           poles([
-            { a: [-1.36, face, root], b: [-1.38, face, 3.95], r: 0.15, t: 0.14 },
-            { a: [1.36, face, root], b: [1.36, face, 3.9], r: 0.15, t: 0.14 },
-            { a: [-1.75, face, 3.82], b: [1.7, face, 3.8], r: 0.13 },
-            { a: [-1.4, 0.75, bank], b: [-1.38, face + 0.1, 3.1], r: 0.085 },
-            { a: [1.42, 0.75, bank], b: [1.38, face + 0.1, 3.1], r: 0.085 },
             { a: [-1.4, 0.72, bank - 0.12], b: [1.4, 0.72, bank - 0.12], r: 0.09 },
             { a: [-1.4, 0.05, bank - 0.12], b: [1.4, 0.05, bank - 0.12], r: 0.09 },
           ]),
-          wraps([
-            { p: [-1.38, face, 3.62], r: 0.16, h: 0.2 },
-            { p: [1.36, face, 3.62], r: 0.16, h: 0.2 },
-          ]),
           weeds([
-            [-0.4, face + 0.12, lift - 1.7, 0.6],
-            [0.3, face - 0.12, lift - 1.8, 0.55],
+            [-0.6, face + 0.12, -1.9, 0.6],
+            [0.5, face - 0.12, -2, 0.55],
           ]),
         ),
         floors: [floorOf(d)],
         solids: [
           { x: 0, y: face, w: 2.5, d: 0.2, z0: lift + root, z1: lift + 1.1, stuff: 'wood' },
-          ...[-1.37, 1.37].map((x): Solid => ({
+          ...[-2.42, 2.42].map((x): Solid => ({
             x,
-            y: face,
+            y: -1.3,
             w: 0.3,
             d: 0.3,
             z0: root,
@@ -301,30 +234,45 @@ export function sluiceHouse(): Part {
               0.78,
               0.14,
             )(x, y, z),
-          // 屋根の下から外へ出る、鎖を掛ける梁と滑車。
+          // 屋根の下から外へ出て、水門の綱を受ける骨。
+          limb({
+            path: [
+              [-0.6, 0, bank + 4.2, 0.2],
+              [1.6, 0, bank + 4.45, 0.18],
+              [3.2, 0, bank + 4.5, 0.16],
+              [4.05, 0, bank + 4.15, 0.05],
+            ],
+            seed: 6,
+            bands: [2.6, 3.9],
+            mud: 0,
+          }),
+          limb({
+            path: [
+              [2.15, 0, bank + 2.7, 0.14],
+              [2.6, 0, bank + 3.6, 0.1],
+              [3.1, 0, bank + 4.45, 0.12],
+            ],
+            seed: 9,
+            mud: 0,
+          }),
+          lashing([3.45, 0, bank + 4.42], 0.17, 0.14, [1, 0, -0.2]),
           poles([
-            { a: [-0.4, 0, bank + 4.35], b: [3.7, 0, bank + 4.4], r: 0.13 },
-            { a: [2.15, 0, bank + 3], b: [3.1, 0, bank + 4.3], r: 0.085 },
             { a: [-3.35, 1.9, 0.9], b: [-3.4, 1.88, bank + 1.05], r: 0.075 },
             { a: [-3.35, 0.55, 0.9], b: [-3.38, 0.56, bank + 1], r: 0.075 },
             { a: [-3.4, 0.4, bank + 0.9], b: [-3.4, 2.05, bank + 0.94], r: 0.05 },
           ]),
+          // 綱の端に下げた重りの石。
+          sinew(
+            [
+              [3.72, 0.05, bank + 4.35],
+              [3.7, 0, 2.2],
+            ],
+            0.05,
+            2,
+          ),
           (x, y, z) => {
-            const p = x - 3.45,
-              q = z - bank - 4.1,
-              l = Math.hypot(p, q)
-            if (Math.hypot(p, y) > 0.7) return
-            put(
-              Math.max(l - 0.24 + (Math.abs(y) < 0.04 ? 0.05 : 0), Math.abs(y) - 0.075),
-              stuff.timber,
-              p,
-              q,
-              1,
-            )
-            put(Math.max(l - 0.07, Math.abs(y) - 0.12), stuff.iron, 0, 0, 0.5)
-            // 重りの石。
-            put(rod(x, y, z, [3.68, 0, bank + 4.1], [3.68, 0, 2.2], 0.04), stuff.iron, 0, 0, 0.6)
-            put(box(x - 3.68, y, z - 1.9, 0.2, 0.18, 0.26) - 0.04, stuff.dressed, x, z, 0.4)
+            if (Math.hypot(x - 3.7, y, z - 1.9) > 1) return
+            put(box(x - 3.7, y, z - 1.9, 0.2, 0.18, 0.26) - 0.05, stuff.dressed, x, z, 0.4)
           },
         ),
         floors: [
