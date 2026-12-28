@@ -24,7 +24,8 @@ export class Order {
     ) {
       const at = (o: Offer) => {
         const i = this.keys.indexOf(keyOf(o))
-        return i < 0 ? this.keys.length : i
+        // ここを離れる行動は、先に出ていても、後から足元へ落ちた武器などに譲る。
+        return (i < 0 ? this.keys.length : i) + (o.leaves ? 1000 : 0)
       }
       list = list.toSorted((a, b) => at(a) - at(b))
       // 一時的に消えた行動も、戻った時に同じ順へ置く。
@@ -76,6 +77,6 @@ export class Lead {
   meant(list: readonly Offer[], seconds: number) {
     const { last } = this
     if (!last || seconds > last.until) return undefined
-    return list.find((o) => keyOf(o) === last.key && !o.why)
+    return list.find((o) => keyOf(o) === last.key && !o.why && !o.leaves)
   }
 }

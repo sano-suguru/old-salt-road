@@ -32,6 +32,13 @@ describe('行動の並び順', () => {
       'talk',
     ])
   })
+  it('舟が先に出ていても、後から足元へ落ちた武器を先に選べる', () => {
+    const order = new Order(),
+      boat = { ...offer('pass'), leaves: true }
+    order.arrange([boat], at)
+    for (let i = 0; i < 3; i++)
+      expect(acts(order.arrange([offer('pick'), boat], at))).toEqual(['pick', 'pass'])
+  })
   it('歩くか向きを変えると、並べ直す', () => {
     for (const to of [
       { ...at, x: 5.5 },

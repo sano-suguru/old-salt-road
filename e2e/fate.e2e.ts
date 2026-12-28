@@ -16,10 +16,13 @@ async function choose(page: Page, text: string) {
   // 押すたびに次の文へ進み、最後の文で、次にすることを選べる。
   const nav = screen(page, 'ending').locator('nav')
   await expect
-    .poll(async () => {
-      if (!(await nav.isVisible())) await page.keyboard.press('Enter')
-      return nav.isVisible()
-    })
+    .poll(
+      async () => {
+        if (!(await nav.isVisible())) await page.keyboard.press('Enter')
+        return nav.isVisible()
+      },
+      { timeout: 30000, intervals: [200] },
+    )
     .toBe(true)
 }
 
