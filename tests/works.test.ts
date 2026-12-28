@@ -60,6 +60,18 @@ describe('騎士団長ヴォルフラム', () => {
   })
 })
 describe('舟', () => {
+  it('板や岸に斜めに当たっても、縁に沿って進む', () => {
+    for (const turn of [-Math.PI / 6, (7 * Math.PI) / 6]) {
+      const g = village()
+      for (const s of g.site.seats) g.state.spent[s.id] = 1
+      run(g, 2)
+      const boat = g.state.vehicles.find((v) => v.kind === 'boat')!,
+        { x, y } = boat
+      g.state.hero.boat = boat.id
+      run(g, 240, go(turn))
+      expect(Math.hypot(boat.x - x, boat.y - y), `${turn}`).toBeGreaterThan(2.5)
+    }
+  })
   it('どちらへ漕いでも、桟橋の板の下へ入らない', () => {
     for (let k = 0; k < 12; k++) {
       const g = village(),

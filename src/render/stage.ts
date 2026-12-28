@@ -545,18 +545,21 @@ export class Stage {
     const bears = (it: Item) => {
       const [x, y] = local(it, hero.x, hero.y),
         z = (hero.z - it.z) / it.size,
-        m = this.atlas.models.get(it.part)
+        m = this.atlas.models.get(it.part),
+        { floors, rooms } = partOf(it.part)
       // 石段や軒の下にいて、体の下半分が隠れていない時も、家は後ろにある。
+      // 岩のように上がれない物は、足まで隠れたら丸ごと外す。残すと、切り株の断面が黒い穴に見える。
       const within =
         !!m &&
         x > m.lo[0] - 0.1 &&
         x < m.hi[0] + 0.1 &&
         y > m.lo[1] - 0.1 &&
         y < m.hi[1] + 0.1 &&
-        (z > 0.15 || !this.hides(it, { ...hero, tall: hero.tall * 0.3 }, camera, 0.05))
+        ((z > 0.15 && (floors ?? rooms) !== undefined) ||
+          !this.hides(it, { ...hero, tall: hero.tall * 0.3 }, camera, 0.05))
       return (
         within ||
-        partOf(it.part).floors?.some(
+        floors?.some(
           (f) =>
             Math.abs(f.z - z) < Math.abs(f.rise ?? 0) / 2 + 0.3 &&
             Math.hypot(f.x - x, f.y - y) < Math.hypot(f.w, f.d) / 2,
@@ -564,7 +567,7 @@ export class Stage {
       )
     }
     const gone = list.filter((it) => !bears(it))
-    return (it: Item) =>
+    const skip = (it: Item) =>
       !bears(it) &&
       gone.some((g) => {
         if (g === it) return true
@@ -573,6 +576,7 @@ export class Stage {
         const [x, y] = local(g, it.x, it.y)
         return x > m.lo[0] + 0.3 && x < m.hi[0] - 0.3 && y > m.lo[1] + 0.3 && y < m.hi[1] - 0.3
       })
+    return { skip, key: gone.map((it) => it.id).join() }
   }
 
   draw(s: Shot) {
@@ -682,6 +686,7 @@ export class Stage {
         farB: s.cut.back[1],
         low: hero.z + 0.55,
       }
+      const omit = inner ? undefined : this.omit(this.hiding, hero, camera)
       backdrop.uncover(
         hx,
         hy,
@@ -698,8 +703,8 @@ export class Stage {
           // 物に隠れただけの時は、足元の地面や低い入口まで消さない。
           ...(this.dig === undefined && { only: (it: Item) => this.hiding.includes(it) }),
         },
-        `${this.dig?.toFixed(2) ?? ''}${hero.z.toFixed(1)}/${inner ? `${inner.nearA[2]}/${inner.nearB[2]}` : front.toFixed(0)}/${this.hiding.map((it) => it.id).join()}`,
-        inner ? () => false : this.omit(this.hiding, hero, camera),
+        `${this.dig?.toFixed(2) ?? ''}${hero.z.toFixed(1)}/${inner ? `${inner.nearA[2]}/${inner.nearB[2]}` : front.toFixed(0)}/${this.hiding.map((it) => it.id).join()}/${omit?.key}`,
+        omit?.skip ?? (() => false),
       )
     }
 

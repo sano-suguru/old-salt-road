@@ -13,8 +13,17 @@ async function choose(page: Page, text: string) {
   })
   await pressIn(page, text)
   await expect(screen(page, 'ending')).toBeVisible({ timeout: 30000 })
-  // 押すと、文章が終わりまで出る。
-  await screen(page, 'ending').locator('.verse').click()
+  // 押すたびに次の文へ進み、最後の文で、次にすることを選べる。
+  const nav = screen(page, 'ending').locator('nav')
+  await expect
+    .poll(
+      async () => {
+        if (!(await nav.isVisible())) await page.keyboard.press('Enter')
+        return nav.isVisible()
+      },
+      { timeout: 30000, intervals: [200] },
+    )
+    .toBe(true)
 }
 
 test('倒れると次のクラスを選び、前の主人公の遺体が残った同じ世界で続けられる', async ({ page }) => {

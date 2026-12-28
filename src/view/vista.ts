@@ -1,5 +1,6 @@
 import { cloud } from '../art/grain.ts'
 import { isRecord } from '../core/keys.ts'
+import { clamp } from '../core/math.ts'
 import type { OutlookId } from '../world/outlooks.ts'
 
 const W = 640,
@@ -80,22 +81,26 @@ export class Outlook extends Picture {
         continue
       }
       // 遠さに合わせた高さ。打ち込むと、半分まで沈む。
-      const tall = Math.round((done ? 26 : 52) * m.k ** 0.5),
-        wide = Math.max(2, Math.round(6 * m.k ** 0.5))
+      const tall = Math.round((done ? 30 : 60) * m.k ** 0.5),
+        wide = Math.max(2, 5 * m.k ** 0.5)
       if (!done) this.glow(m.x, m.y - tall * 0.55, tall * 1.5, 0.55 + 0.45 * beat * flash)
-      for (let y = 0; y < tall; y++) {
-        const w = Math.max(1, Math.round(wide * (0.55 + 0.45 * (y / tall)))),
-          lean = Math.round((done ? 0 : 0.12) * y)
-        pen.fillStyle = `rgb(${30 + 40 * dim} ${28 + 36 * dim} ${40 + 34 * dim})`
-        pen.fillRect(m.x - (w >> 1) + lean, m.y - y, w, 1)
-        if (w > 1 && !done && (y * 7 + m.x) % 5 < 3) {
-          pen.fillStyle = `rgb(255 ${110 + 50 * beat} 48)`
-          pen.fillRect(m.x + lean, m.y - y, 1, 1)
+      for (let y = 0; y <= tall; y++) {
+        // 太い頭と、下へ細る胴。右から光が当たり、足元は霧にかすむ。
+        const head = y > tall - 3,
+          half = head ? wide * 1.25 : wide * (0.42 + 0.4 * (y / tall)),
+          lean = (done ? 0 : 0.14) * y,
+          mist = 0.62 - 0.4 * (y / tall)
+        for (let q = -Math.round(half); q <= Math.round(half); q++) {
+          const lit = 0.34 + 0.5 * clamp((q + half) / (2 * half + 0.01)) ** 2,
+            band = !head && (y + 4) % 11 < 2 ? 0.7 : 1,
+            v = (lit * band * (head ? 1.15 : 1) * (1 - mist) + mist * 0.92) * dim,
+            vein = !done && !head && (q * 13 + (y >> 1) * 5 + ((y * q) >> 2)) % 7 === 0
+          pen.fillStyle = vein
+            ? `rgb(${220 + 35 * beat} ${70 + 60 * beat} 40)`
+            : `rgb(${140 * v} ${134 * v} ${136 * v})`
+          pen.fillRect(Math.round(m.x + lean) + q, m.y - y, 1, 1)
         }
       }
-      // 頭の横木。
-      pen.fillStyle = `rgb(${22 + 40 * dim} ${20 + 36 * dim} ${32 + 34 * dim})`
-      pen.fillRect(m.x - wide + Math.round((done ? 0 : 0.12) * tall), m.y - tall, wide * 2, 2)
     }
     pen.drawImage(this.foreground(Math.round(dim * 50) / 50), 0, 0)
   }
@@ -154,35 +159,49 @@ export class Outlook extends Picture {
         1,
       )
   }
-  // 丘の上の、足元に立つ楔。打ち直すと頭まで沈む。
+  // 丘の上の、足元に立つ楔。打ち直すと頭まで沈む。割れ目の奥だけが、鼓動に合わせて光る。
   private mast(x: number, done: boolean, dim: number, beat: number) {
     const { pen } = this,
       top = done ? 214 : 26,
-      foot = 300
+      foot = 306,
+      { shade } = this.trunk
     if (!done) this.glow(x + 8, 190, 150, 0.5 + 0.4 * beat)
-    for (let y = top; y < foot; y++) {
-      const u = (y - top) / (foot - top),
-        half = Math.round(17 - 5 * u),
-        at = Math.round(x + (done ? 0 : (1 - u) * 26))
+    for (let y = top - 9; y < foot; y++) {
+      const down = y - top,
+        head = down < 4,
+        band = !head && down % 62 > 53,
+        half = Math.round(head ? 23 - (down < -7 || down > 1 ? 2 : 0) : 17 - 0.017 * down + +band),
+        at = Math.round(x + (done ? 0 : 26 * (1 - down / 274)))
       for (let q = -half; q <= half; q++) {
-        // 木目と、右から当たる空の明かり。
-        const grainy = ((q * 29 + (y >> 4) * 7 + ((y >> 2) & 3)) % 9) / 9,
-          v = (0.5 + 0.5 * ((q + half) / (2 * half)) ** 2 + 0.22 * grainy) * dim,
-          vein = !done && (q * 13 + (y >> 1) * 5 + ((y * q) >> 5)) % 23 === 0
-        pen.fillStyle = vein
-          ? `rgb(255 ${92 + 60 * beat} 40)`
-          : `rgb(${74 * v} ${62 * v} ${60 * v})`
+        const v = q / (half + 0.5),
+          round = 0.24 + 0.9 * Math.max(0, 0.62 * v + 0.6 * Math.sqrt(1 - v * v)),
+          [grain, crack] = shade(q + 24, down + 9)
+        if (head || band) {
+          const k = (head && down < -7 ? 1.5 : round) * (0.6 + 0.6 * grain) * dim
+          pen.fillStyle = `rgb(${104 * k} ${98 * k} ${98 * k})`
+        } else if (!done && crack > 0.55) {
+          const k = (0.55 + 0.45 * beat) * (0.45 + 0.55 * crack)
+          pen.fillStyle = `rgb(${255 * k} ${124 * k * crack} ${44 * k})`
+        } else {
+          const k = round * (0.5 + 0.8 * grain) * (1 - 0.7 * crack) * dim
+          pen.fillStyle = `rgb(${108 * k} ${92 * k} ${82 * k})`
+        }
         pen.fillRect(at + q, y, 1, 1)
       }
-      // 鉄の帯。
-      if ((y - top) % 62 > 54) {
-        pen.fillStyle = `rgb(${50 * dim} ${50 * dim} ${58 * dim})`
-        pen.fillRect(at - half - 2, y, half * 2 + 5, 1)
-      }
     }
-    pen.fillStyle = `rgb(${84 * dim} ${80 * dim} ${88 * dim})`
-    pen.fillRect(x + (done ? 0 : 26) - 24, top - 5, 49, 9)
   }
+  // 楔の木目と割れ目。形が動かないので、一度だけ計算する。
+  private trunk = (() => {
+    const cells: (readonly [number, number])[] = []
+    return {
+      shade: (q: number, y: number): readonly [number, number] =>
+        (cells[y * 48 + q] ??= [
+          cloud(q / 2.6, y / 21, 12),
+          clamp(1 - Math.abs(cloud(q / 9, y / 38, 21) - 0.5) / 0.03) *
+            clamp((cloud(q / 14, y / 26, 33) - 0.42) * 9),
+        ]),
+    }
+  })()
   // 古戦場の丘。白い岩の肩に、折れた槍と破れた赤旗が残る。
   private battlefield(dim: number) {
     const { pen } = this
@@ -198,15 +217,21 @@ export class Outlook extends Picture {
       this.pole(x, 320, x + lean, 320 - long, 2, wood)
       this.pole(x + lean, 320 - long, x + lean * 1.12, 320 - long * 1.12, 3, iron)
     }
-    // 旗竿と、裂けて垂れた布。
+    // 旗竿と、裂けて垂れた布。雨と泥で、赤は錆の色まで沈んでいる。
     this.pole(566, 330, 578, 74, 5, wood)
     for (let q = 0; q < 118; q++) {
-      const long = 74 + 26 * Math.sin(q / 9) - q * 0.34 + (q % 7) * 5,
-        sag = q * 0.16 + 5 * Math.sin(q / 17)
+      const torn = cloud(q / 5, 3, 14),
+        long = 92 - q * 0.3 + 74 * (torn - 0.5) + 16 * (cloud(q / 1.6, 9, 14) - 0.5),
+        sag = 15 * Math.sin((q / 118) * Math.PI) + q * 0.1
       for (let y = 0; y < long; y++) {
-        if (Math.hypot(q - 62, (y - 40) * 0.7) < 9 || Math.hypot(q - 95, y - 22) < 5) continue
-        const v = (0.55 + 0.45 * Math.sin(q / 6 + y / 40)) * dim
-        pen.fillStyle = `rgb(${34 + 112 * v} ${10 + 20 * v} ${14 + 22 * v})`
+        const hole = cloud(q / 13 + 6, y / 17, 18) + 0.16 * (cloud(q / 2, y / 3, 19) - 0.5)
+        if (hole > 0.7 || (q > 108 && torn > 0.5)) continue
+        // 竿から斜めに落ちるひだ。
+        const fold = cloud((q + y * 0.42) / 11, y / 90, 23),
+          lit = (0.28 + 0.95 * clamp((fold - 0.28) * 2)) * (0.82 + 0.36 * cloud(q, y, 25)),
+          mud = clamp((y / long - 0.45) * 1.5 + cloud(q / 17, y / 12, 27) - 0.5),
+          v = lit * (hole > 0.665 ? 0.55 : 1) * dim
+        pen.fillStyle = `rgb(${(106 - 34 * mud) * v} ${(38 + 16 * mud) * v} ${(34 + 10 * mud) * v})`
         pen.fillRect(574 - q, Math.round(84 + y + sag), 1, 1)
       }
     }
@@ -270,28 +295,60 @@ export class Outlook extends Picture {
       pen.fillRect(cx - (big >> 1), y - long - big, big + 1, big * 2 + 1)
     }
   }
-  // 手前の、見張り台の手すりと柱。
+  // 手前の、見張り台の手すりと柱。皮を剥いだ丸太を、縄で縛ってある。
   private rail(dim: number) {
     const { pen } = this
-    const plank = (
-      x0: number,
-      x1: number,
-      top: (x: number) => number,
-      thick: number,
-      hue: number,
-    ) => {
-      for (let x = x0; x < x1; x++) {
-        const y = Math.round(top(x))
-        for (let q = 0; q < thick; q++) {
-          const grainy = ((x * 13 + q * 57 + ((x >> 4) ^ q) * 31) % 11) / 11,
-            v = (q < 2 ? 1.7 : 0.8 + 0.35 * grainy) * dim * hue
-          pen.fillStyle = `rgb(${36 * v} ${29 * v} ${27 * v})`
-          pen.fillRect(x, y + q, 1, 1)
+    // 端から端まで u、丸太の太さの向き v（-1〜1）で塗る。
+    const log = (x0: number, y0: number, x1: number, y1: number, half: number, seed: number) => {
+      const long = Math.hypot(x1 - x0, y1 - y0),
+        ax = (x1 - x0) / long,
+        ay = (y1 - y0) / long
+      for (let y = Math.floor(Math.min(y0, y1) - half - 3); y <= Math.max(y0, y1) + half + 3; y++)
+        for (
+          let x = Math.floor(Math.min(x0, x1) - half - 3);
+          x <= Math.max(x0, x1) + half + 3;
+          x++
+        ) {
+          const u = (x - x0) * ax + (y - y0) * ay
+          if (u < 0 || u > long) continue
+          const swell = half * (0.9 + 0.22 * cloud(u / 46, seed, 5)),
+            v = ((y - y0) * ax - (x - x0) * ay + (cloud(u / 60, seed + 9, 3) - 0.5) * 5) / swell
+          if (Math.abs(v) > 1) continue
+          // 空からの明かりは、上と右の面に当たる。
+          const nx = -ay * v,
+            ny = ax * v,
+            nz = Math.sqrt(1 - v * v),
+            lit = Math.max(0, -0.72 * ny + 0.42 * nx + 0.34 * nz),
+            grain = cloud(u / 17, v * 5 + seed, 6),
+            split = Math.abs(cloud(u / 34, v * 2.4 + seed, 2) - 0.5) < 0.022 ? 0.42 : 1,
+            k = (0.2 + 1.05 * lit) * (0.55 + 0.8 * grain) * split * dim
+          pen.fillStyle = `rgb(${112 * k} ${98 * k} ${86 * k})`
+          pen.fillRect(x, y, 1, 1)
         }
-      }
     }
-    for (const x of [92, 214, 338, 470, 596]) plank(x, x + 9, () => 318 + ((x * 7) % 5), 42, 0.8)
-    plank(0, W, (x) => 306 + x * 0.012 + Math.sin(x / 90) * 1.4, 14, 1)
-    plank(20, 38, () => 0, H, 1.05)
+    // 縄の巻き目。
+    const rope = (cx: number, cy: number, wide: number, high: number) => {
+      for (let y = -high; y <= high; y++)
+        for (let x = -wide; x <= wide; x++) {
+          const turn = (((y * 1 + x * 0.35) % 4) + 4) % 4,
+            round = Math.sqrt(Math.max(0, 1 - (x / (wide + 1)) ** 2)),
+            k =
+              (turn < 1 ? 0.35 : 0.75 + 0.25 * cloud(x / 3, y / 2, 4)) * (0.35 + 0.8 * round) * dim
+          if (Math.abs(x) === wide && turn < 1) continue
+          pen.fillStyle = `rgb(${138 * k} ${118 * k} ${88 * k})`
+          pen.fillRect(cx + x, cy + y, 1, 1)
+        }
+    }
+    for (const [x, lean] of [
+      [118, 3],
+      [246, -2],
+      [388, 4],
+      [522, -3],
+    ] as const)
+      log(x + lean, 312, x, 362, 5, x)
+    log(-6, 318, 646, 311, 9, 40)
+    log(34, -4, 28, 364, 13, 71)
+    rope(30, 316, 14, 9)
+    for (const x of [120, 245, 391, 520]) rope(x, 315 - ((x - 30) >> 6), 5, 9)
   }
 }

@@ -501,20 +501,27 @@ export function runWorks(g: Game, i: Input, hours: number) {
     if (i.run && push) h.breath = Math.max(0, h.breath - 0.22)
     else h.breath = Math.min(100, h.breath + 0.3)
     boat.v += (push - boat.v) * 0.03
-    const x = boat.x + (Math.cos(boat.turn) * boat.v) / rate,
-      y = boat.y + (Math.sin(boat.turn) * boat.v) / rate,
-      w = space.water(boat.layer, x, y)
-    if (
-      w !== dry &&
-      w - space.ground(boat.layer, x, y) > 0.35 &&
-      space.free(boat.layer, x, y, w, 0.6, 1) &&
-      // つないだ舟は、板に触れた所からも離れられる。
-      roofed(g, { ...boat, x, y }) <= roofed(g, boat)
-    ) {
+    // 板や岸に斜めに当たった時は、縁に沿って流れる。
+    const moved = [0, 0.5, -0.5, 1, -1].some((off) => {
+      const go = (boat.v * Math.cos(off)) / rate,
+        x = boat.x + Math.cos(boat.turn + off) * go,
+        y = boat.y + Math.sin(boat.turn + off) * go,
+        w = space.water(boat.layer, x, y)
+      if (
+        w === dry ||
+        w - space.ground(boat.layer, x, y) <= 0.35 ||
+        !space.free(boat.layer, x, y, w, 0.6, 1) ||
+        // つないだ舟は、板に触れた所からも離れられる。
+        roofed(g, { ...boat, x, y }) > roofed(g, boat)
+      )
+        return false
       boat.x = x
       boat.y = y
       boat.z = w
-    } else boat.v *= -0.25
+      if (off) boat.v *= 0.97
+      return true
+    })
+    if (!moved) boat.v *= -0.25
     if (boat.v > 0.4 && g.tick % 38 === 0) g.sound('oar', h, i.run ? 13 : 7, { by: 'hero' })
     h.x = boat.x
     h.y = boat.y

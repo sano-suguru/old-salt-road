@@ -816,12 +816,25 @@ button.off .icon {
 .chart header .hour {
   color: var(--dim, #a89c84);
 }
-.panel.outlook {
-  width: min(94vw, calc(80vh * 1.6), calc(1152 * var(--px)));
+/* 眺めは画面いっぱいに見せ、言葉は下に重ねる。 */
+.screen:has(> .outlook) {
+  padding: 0;
+  background: none;
+}
+.outlook {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #060509;
 }
 .outlook .far {
-  position: relative;
-  overflow: hidden;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100vw, calc(100vh * 16 / 9));
+  aspect-ratio: 16 / 9;
+  transform: translate(-50%, -50%);
+  animation: dawn 1.2s both;
 }
 .outlook canvas {
   display: block;
@@ -837,10 +850,27 @@ button.off .icon {
   transform: translate(-50%, calc(5 * var(--px)));
 }
 .outlook footer {
+  position: absolute;
+  inset: auto 0 0;
   display: flex;
-  align-items: center;
+  align-items: end;
   justify-content: space-between;
-  gap: calc(16 * var(--px));
+  gap: calc(24 * var(--px));
+  padding: 14vh 7vw 6vh;
+  background: linear-gradient(transparent, #060509e0 70%);
+}
+.outlook footer p {
+  margin: 0;
+  font-size: calc(24 * var(--px));
+  line-height: 1.4;
+  color: #fff6de;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  text-shadow: 0 calc(1 * var(--px)) calc(4 * var(--px)) #000;
+}
+.outlook footer button {
+  flex: none;
 }
 canvas.map {
   width: min(88vw, calc(66vh * 1.5), calc(1152 * var(--px)));
@@ -1057,6 +1087,44 @@ div.classes {
   }
 }
 
+/* 心臓の前の選択 */
+.screen.choose {
+  place-items: end start;
+  padding: 0 0 6vh 7vw;
+  background: linear-gradient(transparent 45%, #060509c0 72%, #060509f4 100%);
+}
+.fate {
+  text-shadow:
+    0 0 calc(6 * var(--px)) #000,
+    0 calc(1 * var(--px)) #000;
+}
+.fate .then {
+  margin: 0 0 calc(12 * var(--px));
+  font-size: calc(32 * var(--px));
+  line-height: 1.3;
+  color: #fff6de;
+  animation: tell 0.35s both;
+}
+.fate nav {
+  display: grid;
+  gap: calc(2 * var(--px));
+  justify-items: start;
+}
+.fate nav button,
+.fate nav button:is(:hover, :focus) {
+  padding-left: calc(12 * var(--px));
+  text-align: left;
+  background: none;
+  box-shadow: none;
+}
+.fate nav button {
+  color: #a9a496;
+}
+:is([data-by='keys'] .fate nav button:focus, [data-by='mouse'] .fate nav button:hover) {
+  color: #fff4d8;
+  background: linear-gradient(#c93a22, #c93a22) left center / calc(2 * var(--px)) 70% no-repeat;
+}
+
 /* 結末 */
 .sight {
   position: fixed;
@@ -1066,58 +1134,71 @@ div.classes {
   height: 100%;
   object-fit: cover;
   image-rendering: pixelated;
-  animation: behold 7s both;
+  animation:
+    dawn 3s both,
+    sink 22s cubic-bezier(0.4, 0, 0.3, 1) both;
 }
-.ending.all .sight {
-  animation-duration: 0.6s;
+.sight.wake {
+  animation-name: dawn, rise;
 }
-@keyframes behold {
-  0% {
+@keyframes dawn {
+  from {
     opacity: 0;
-    filter: none;
   }
-  35%,
-  72% {
-    opacity: 1;
-    filter: none;
+}
+@keyframes sink {
+  from {
+    object-position: 50% 0;
   }
-  100% {
-    opacity: 1;
-    filter: brightness(0.36) saturate(0.8);
+  to {
+    object-position: 50% 100%;
+  }
+}
+@keyframes rise {
+  from {
+    object-position: 50% 100%;
+  }
+  to {
+    object-position: 50% 14%;
   }
 }
 .screen.ending {
+  place-items: stretch;
+  padding: 0;
   background: none;
 }
 div.ending {
-  width: min(88vw, calc(700 * var(--px)));
-}
-.verse p,
-.ending nav {
-  opacity: 0;
-  animation: appear 1.8s forwards;
-}
-.verse p {
-  margin-bottom: calc(12 * var(--px));
+  background: linear-gradient(transparent 62%, #060509a0 80%, #060509f0 100%);
 }
 .verse {
-  max-height: 74vh;
-  background: none;
+  position: fixed;
+  left: 7vw;
+  bottom: 13vh;
+  max-width: min(80vw, calc(860 * var(--px)));
+  margin: 0;
+  font-size: calc(32 * var(--px));
+  line-height: 1.35;
+  color: #fff6de;
+  text-shadow:
+    0 0 calc(6 * var(--px)) #000,
+    0 calc(1 * var(--px)) #000;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
-.ending.all p,
-.ending.all nav {
-  animation: none;
-  opacity: 1;
+.verse span {
+  animation: tell 0.9s both;
 }
 .ending nav {
-  display: grid;
-  justify-items: center;
-  margin-top: calc(24 * var(--px));
+  position: fixed;
+  left: 7vw;
+  bottom: 4vh;
+  display: flex;
+  gap: calc(12 * var(--px));
+  animation: tell 1.2s 0.8s both;
 }
-@keyframes appear {
-  to {
-    opacity: 1;
-  }
+.ending nav[hidden] {
+  display: none;
 }
 .refuse {
   margin: 30vh auto;

@@ -15,7 +15,7 @@ import { bagPanel, paper, type BagView } from '../ui/panels/bag.ts'
 import { buildPanel, makePanel } from '../ui/panels/make.ts'
 import { mapPanel } from '../ui/panels/map.ts'
 import { optionsPanel, type OptionsView } from '../ui/panels/options.ts'
-import { endingPanel, plainPanel, type Choice } from '../ui/panels/plain.ts'
+import { endingPanel, fatePanel, plainPanel, type Choice } from '../ui/panels/plain.ts'
 import { outlookPanel } from '../ui/panels/outlook.ts'
 import { restPanel } from '../ui/panels/rest.ts'
 import { storePanel } from '../ui/panels/store.ts'
@@ -878,28 +878,33 @@ export class App {
       return undefined
     }
     const { flags } = play.game.state
-    const choices: Choice[] = [
-      { text: '4本の楔を、心臓まで打ち込む', run: pick('stop') },
-      { text: '4本の楔を、すべて抜く', run: pick('wake') },
-      { text: '両手を当てて、ここに残る', run: pick('guard') },
-      { text: 'まだ決めない', run: () => this.screens.pop() },
-    ]
     this.screens.push({
       name: 'choose',
       back: () => this.screens.pop(),
-      root: plainPanel(
-        '',
-        [
-          '広間いっぱいの心臓が、目の前で打っている。',
-          flags['lieseTold']
-            ? '止めれば、死者は眠る。血で命をつないでいる人も、一緒に眠る。'
-            : '止めれば、死者は眠る。神の血の灯りも、薬も消える。',
-          '楔を抜けば、眠っていたものが起きる。',
-          'ここに残って手を当て続ければ、鼓動を弱めておける。',
-        ],
-        choices,
-        'choose',
-      ),
+      root: fatePanel([
+        {
+          text: '4本の楔を、心臓まで打ち込む',
+          after: flags['lieseTold']
+            ? '死者は眠る。血で命をつないでいる人も、一緒に眠る。'
+            : '死者は眠る。神の血の灯りも、薬も消える。',
+          run: pick('stop'),
+        },
+        {
+          text: '4本の楔を、すべて抜く',
+          after: '眠っていたものが起きる。',
+          run: pick('wake'),
+        },
+        {
+          text: '両手を当てて、ここに残る',
+          after: '当て続けている間だけ、鼓動は弱まる。',
+          run: pick('guard'),
+        },
+        {
+          text: 'まだ決めない',
+          after: '心臓は、打ち続けている。',
+          run: () => this.screens.pop(),
+        },
+      ]),
     })
   }
   private ending() {
@@ -930,7 +935,7 @@ export class App {
           : e === 'guard'
             ? [{ text: '次の舟を待つ', main: true, run: () => this.next() }, home]
             : [home]
-      this.screens.push({ name: 'ending', root: endingPanel(e, endingText(game), choices) })
+      this.screens.push({ name: 'ending', ...endingPanel(e, endingText(game), choices) })
     }, 3600)
   }
 

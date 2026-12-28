@@ -65,7 +65,7 @@ export function outlookPanel(g: Game, target: string, flash: number, close: () =
         : words[id].fresh
   return el(
     'div',
-    'panel outlook',
+    'outlook',
     frame,
     el('footer', '', el('p', '', text), button(words[id].leave, close, 'main')),
   )
