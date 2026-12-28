@@ -4,7 +4,7 @@ import { box, course, dye, egg, masonry, melt, put, rod, stuff, tube } from '../
 import { tone } from '../tones.ts'
 import { canvas, hem } from './cloth.ts'
 import { taper, wellhead } from './fittings.ts'
-import { lashing, limb, rags, sag } from './limb.ts'
+import { lashing, limb, rags, sag as slung } from './limb.ts'
 import { bars, cords, curve, join, type Bar } from './relics.ts'
 import { sinew } from './sinew.ts'
 import { bank, clad, flags, near, poles, rubble, shed, steppers } from './village-kit.ts'
@@ -12,7 +12,7 @@ import { logs, post } from './village-yard.ts'
 
 const TAU = Math.PI * 2
 
-const yoke = sag([-2.02, 0.31, 5.8], [2.14, 0.32, 5.7], 0.4)
+const yoke = slung([-2.02, 0.31, 5.8], [2.14, 0.32, 5.7], 0.4)
 // 村の門。左右は palisade へつなぐ。門扉の上に見張りの渡り板と小屋根。
 export const palisadeGate: Part = {
   lo: [-3.1, -1.4, -0.6],
