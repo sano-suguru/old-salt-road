@@ -1,6 +1,8 @@
 import { clamp } from '../core/math.ts'
 import { Volumes } from '../body/core/volume.ts'
 import { row, rows, tones } from '../art/tones.ts'
+import { layerOf } from '../world/pulse.ts'
+import { pulses } from '../world/regions/pulses.ts'
 import { partOf, type Item, type Site } from '../world/site.ts'
 import type { Space } from '../world/space.ts'
 import { Air, airStride } from './air.ts'
@@ -345,8 +347,22 @@ export class Stage {
         this.atlas.waiting(it.part)
       )
         parts++
-    return !missing && !parts && !this.backdrop.busy
+    // 動く施設の部品は、鼓動で入れ替わる形もすべて揃える。
+    for (const name of this.moving(this.layer, x, y)) if (this.lacks(name)) parts++
+    return !missing && !parts && !this.lacking && !this.backdrop.busy
   }
+  private *moving(layer: number, x: number, y: number) {
+    if (!this.site) return
+    for (const p of pulses)
+      if (Math.hypot(p.x - x, p.y - y) < 30 && layerOf(this.site, p) === layer) yield* p.parts
+  }
+  // 頼んでもまだ届いていない部品か。
+  private lacks(name: string) {
+    return !this.atlas.want(name) && this.quarry.has(name) && this.atlas.waiting(name)
+  }
+  private layer = 0
+  // 戸のように毎コマ置く物のうち、まだ形が届いていない数。
+  private lacking = 0
   progress(x: number, y: number) {
     let all = 0,
       left = 0
@@ -363,6 +379,7 @@ export class Stage {
     if (!this.site) return
     for (const it of this.site.itemsNear(layer, x - 30, y - 30, x + 30, y + 30, new Set()))
       this.atlas.want(it.part)
+    for (const name of this.moving(layer, x, y)) this.atlas.want(name)
   }
   get detail() {
     return { atlas: this.atlas.full, plots: this.ground.waiting, parts: this.atlas.busy }
@@ -546,6 +563,7 @@ export class Stage {
     const dt = Math.min(0.1, Math.max(0, s.seconds - this.last))
     this.last = s.seconds
     this.atlas.clock++
+    this.layer = s.layer
     paint.gather(s.camera.x, s.camera.y, s.layer)
     // 1コマに送る量は経った時間に合わせる。
     this.atlas.feed(s.hidden ? 900 : Math.max(60, dt * 9000))
@@ -566,6 +584,7 @@ export class Stage {
     }
     const swapped = backdrop.update(want, s.camera, s.sky.slant, s.seconds)
     // 暗い間は画面を描かない。残っているのは移る前の場所の絵なので、明けた時に重ねない。
+    this.lacking = s.hidden ? s.things.filter((t) => this.lacks(t.part)).length : 0
     if (s.hidden) {
       this.blend = 0
       this.drawn = false

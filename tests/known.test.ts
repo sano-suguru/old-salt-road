@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import type { Game } from '../src/sim/game.ts'
 import { offers } from '../src/sim/offers.ts'
 import { classes } from '../src/sim/state.ts'
 import { build } from '../src/world/build.ts'
-import { calm, use, village } from './sim-arena.ts'
+import { arena, calm, dummy, mid, put, use, village } from './sim-arena.ts'
 import { unreached } from './world-walk.ts'
 
 // クラスだけが使える近道。
@@ -37,5 +38,31 @@ describe('クラスの近道', () => {
         expect(Math.hypot(h.x - to.x, h.y - to.y)).toBeLessThan(0.5)
         expect(h.layer).toBe(to.layer)
       }
+  })
+})
+const acts = (g: Game) => offers(g).map((o) => o.act)
+describe('選べる行動', () => {
+  it('水辺でも、住民がそばにいる間は水を汲まない', () => {
+    const g = arena({ height: () => 0.7, water: () => 1 }),
+      { till } = g.state.folk
+    till.place = 'away'
+    expect(acts(g)).toContain('dip')
+    Object.assign(till, { layer: 0, x: mid.x + 3, y: mid.y, z: 0.7, place: 'ferry' })
+    expect(acts(g)).not.toContain('dip')
+  })
+  it('敵に追われている間は、眺める行動を出さない', () => {
+    const g = arena({
+      lay: (s) =>
+        void s.post(
+          'mark',
+          'sign',
+          '傷',
+          { layer: 0, x: mid.x + 1, y: mid.y, z: 0 },
+          { text: '傷' },
+        ),
+    })
+    expect(acts(g)).toContain('look')
+    put(g, 'walker', 5, 0, { ...dummy(), mind: 'chase', target: 'hero' })
+    expect(acts(g)).not.toContain('look')
   })
 })

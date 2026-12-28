@@ -800,7 +800,7 @@ button.off .icon {
   align-items: center;
 }
 .panel.wide.chart {
-  width: auto;
+  width: min(94vw, calc(1080 * var(--px)));
 }
 .chart header {
   align-self: stretch;

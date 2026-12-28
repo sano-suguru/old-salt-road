@@ -400,7 +400,9 @@ export class Scene {
       const p = this.place(f.id, f, k),
         vis = shows(g, this.sight, f, p, eye, o.wide)
       this.shown.set(f.id, vis)
-      const fade = this.sight.fade(this.idOf(f.id), vis, seconds)
+      const fade = this.sight.fade(this.idOf(f.id), vis, seconds, () =>
+        shows(g, this.sight, f, p, eye, 9),
+      )
       const d = foeOf(f.kind),
         away = Math.hypot(p.x - h.x, p.y - h.y)
       if (fade <= 0.02) {

@@ -30,7 +30,19 @@ const door = (open: boolean): Arena => ({
 const block = (o: Parameters<typeof wall>[4]) => (s: Parameters<NonNullable<Arena['lay']>>[0]) =>
   s.wall(wall(2.5, 0, 0.3, 2, o))
 
+// 見えていた者が見えなくなって、0.5秒後に残る濃さ。
+const left = (turned: boolean) => {
+  const sight = new Sight()
+  for (let t = 0; t < 10; t++) sight.fade(1, true, t * 0.1)
+  for (let t = 10; t < 15; t++) sight.fade(1, false, t * 0.1, () => turned)
+  return sight.fade(1, false, 1.5, () => turned)
+}
+
 describe('敵の姿', () => {
+  it('見えていた者は、目を離しただけならしばらく残り、壁に隠れればすぐ消える', () => {
+    expect(left(true)).toBeGreaterThan(0.5)
+    expect(left(false)).toBe(0)
+  })
   it('前にいれば見え、真横と背後では見えない。触れるほど近ければ背後でも見える', () => {
     expect(facing({}, 5)).toBe(true)
     expect(facing({}, 3, 4)).toBe(true)

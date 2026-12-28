@@ -321,7 +321,8 @@ export class Sight {
   screened(space: Space, p: Pos) {
     return this.thicket.hides(space, { layer: this.layer, x: this.x, y: this.y, z: this.level }, p)
   }
-  fade(id: number, visible: boolean, seconds: number) {
+  // turned は、向きを変えただけで、間を遮る物はない時に真。今まで見えていた者を、すぐには消さない。
+  fade(id: number, visible: boolean, seconds: number, turned?: () => boolean) {
     const old = this.glimpses.get(id)
     if (!old) {
       if (!visible) return 0
@@ -330,7 +331,9 @@ export class Sight {
     }
     const dt = clamp(seconds - old.time, 0, 0.2)
     old.time = seconds
-    old.value = clamp(old.value + (visible ? dt * 7 : -dt * 4))
+    old.value = clamp(
+      old.value + (visible ? dt * 7 : old.value > 0 && turned?.() ? -dt * 0.3 : -dt * 4),
+    )
     return old.value
   }
   private note(i: number, j: number, value: number, above: number) {

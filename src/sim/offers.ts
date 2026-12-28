@@ -196,7 +196,9 @@ export function offers(g: Game): Offer[] {
     (o.why ? 1.5 : 0) +
     // 追われている間は、逃げ道と戸を先に出す。
     (hunted && (o.act === 'pass' || g.doorOf.has(o.target)) ? 1.5 : 0)
-  const ranked = out.map((o) => ({ o, s: score(o) }))
+  // 追われている間は、眺める行動を出さない。
+  const open = hunted ? out.filter((o) => !idle.has(o.act)) : out,
+    ranked = open.map((o) => ({ o, s: score(o) }))
   ranked.sort((a, b) => b.s - a.s)
   // 同じ言葉の候補は、いちばん合う一つだけを出す。戸と窓、遺体も、いちばん合う一つだけを扱う。
   const said = new Set<string>(),
@@ -209,6 +211,7 @@ export function offers(g: Game): Offer[] {
     return [{ ...o, score: s }]
   })
 }
+const idle = new Set(['look', 'gaze', 'read'])
 const bodily = new Set(['body', 'nail', 'burnBody'])
 // 地下から地上へ戻る口には、入った時の名ではなく、出る先を書く。
 const wayOut = (g: Game, to: Pos) =>
@@ -500,6 +503,14 @@ function waterOffers(g: Game, out: Offer[]) {
   if (['heart', 'mine'].includes(g.site.cave(h.layer)?.plan.region ?? '')) return
   // 水の中を歩いている間は、ほかの行動を隠さないよう、立ち止まるまで出さない。
   if (h.speed > 0.4 && g.space.depth(h) > 0.1) return
+  // 人のそばでは、話しかけるつもりのキーで水を汲まない。
+  if (
+    folkIds.some((id) => {
+      const f = g.state.folk[id]
+      return f.alive && f.place !== 'away' && f.layer === h.layer && dist(f, h) < 4
+    })
+  )
+    return
   for (const d of [0.2, 0.9, 1.4]) {
     const x = h.x + Math.cos(h.facing) * d,
       y = h.y + Math.sin(h.facing) * d,

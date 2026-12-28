@@ -78,7 +78,9 @@ export function moveHero(g: Game, i: Input) {
     bulk = load(h)
   const burden = bulk < 0.8 ? 1 : 1 - Math.min(0.45, (bulk - 0.8) * 1.1)
   const can = h.breath > 2 && bulk <= 1 && !h.crouch && !h.guard && deep < 0.6 && !h.cart
-  const pitch = wants > 0.1 && h.vz === 0 ? space.pitch(h, Math.atan2(i.my, i.mx)) : 0
+  // 泳いでいる間は、水底の坂も足元の材も関係ない。
+  const swims = deep > swim.from
+  const pitch = wants > 0.1 && h.vz === 0 && !swims ? space.pitch(h, Math.atan2(i.my, i.mx)) : 0
   h.running =
     i.run && can && pitch < bank && wants > 0.3 && !(!h.running && h.breath < 14) && !h.act
   let pace = h.crouch ? paces.crouch : h.running ? paces.run : paces.walk
@@ -97,8 +99,11 @@ export function moveHero(g: Game, i: Input) {
             : 0.5
   if (h.stagger > 0) pace *= 0.25
   if (h.task) pace = 0
-  const swims = deep > swim.from
-  pace *= burden * vigor(h) * foot.going * (deep > 0.25 ? clamp(1 - (deep - 0.25) * 0.75, 0.34) : 1)
+  pace *=
+    burden *
+    vigor(h) *
+    (swims ? 1 : foot.going) *
+    (deep > 0.25 ? clamp(1 - (deep - 0.25) * 0.75, 0.34) : 1)
   if (swims) pace *= swim.pace
   const n = wants > 1 ? 1 / wants : 1
   const gx = i.mx * n * pace,
