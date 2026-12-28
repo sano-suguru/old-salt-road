@@ -97,7 +97,7 @@ test('光の向きは時刻だけで決まり、保存して読み直しても�
   const ends = Array.from({ length: 28 * rate }, (_, t) => sweep(t, false))
   expect(ends.filter((v) => v === beam.most).length).toBeGreaterThan(5 * rate)
   expect(ends.filter((v) => v === -beam.most).length).toBeGreaterThan(5 * rate)
-}, 60000)
+})
 
 test('光に入ると捕まり、眠っている列まで集まる。陰へ入れば数秒で外れる', () => {
   const g = castle(bare.x, bare.y, ['patrol1', 'water', 'gate0', 'gate1', 'bunk0', 'bunk1'])
@@ -117,7 +117,7 @@ test('光に入ると捕まり、眠っている列まで集まる。陰へ入�
   move(g, 1212.6, 193.2)
   until(g, 6, () => f.form['held'] === undefined)
   expect(f.form['held']).toBeUndefined()
-}, 60000)
+})
 
 test('衝立の裏、城壁の上、楔の前には光が届かない', () => {
   const g = castle(1169, 172)
@@ -138,7 +138,7 @@ test('衝立の裏、城壁の上、楔の前には光が届かない', () => {
   const spot = nook(g)
   for (let a = 0; a < 6.3; a += 0.4)
     expect(lit(spot.x + Math.cos(a), spot.y + Math.sin(a))).toBe(false)
-}, 60000)
+})
 
 test('鏡は光を返して眼を閉じ、三枚目で眼が開かなくなる', () => {
   const g = castle(1169, 172)
@@ -171,7 +171,7 @@ test('鏡は光を返して眼を閉じ、三枚目で眼が開かなくなる',
   expect(f.form['held']).toBeUndefined()
   expect(g.state.hero.hp).toBeGreaterThan(95)
   expect(watcher(reload(g))!.form['lid']).toBe(0)
-}, 120000)
+})
 
 test('地下から入れば、眼を閉じずに楔を打て、打ち終えると眼は閉じる', () => {
   const g = castle(1169, 172)
@@ -192,7 +192,7 @@ test('地下から入れば、眼を閉じずに楔を打て、打ち終える�
   move(g, bare.x, bare.y)
   until(g, 20, () => false)
   expect(f.form['held']).toBeUndefined()
-}, 60000)
+})
 
 test('骨の門は外から開かず、中で閂を外せて、また下ろせる', () => {
   const g = castle(1169, 172)
@@ -210,7 +210,7 @@ test('骨の門は外から開かず、中で閂を外せて、また下ろせ�
   run(g, 2)
   expect(doorState(g, door).locked).toBe(true)
   expect(doorState(g, door).open).toBe(false)
-}, 60000)
+})
 
 // にらまれた時に失う体力。
 const hurt = (dodge: boolean) => {
@@ -232,7 +232,7 @@ const hurt = (dodge: boolean) => {
 test('広間でにらまれると傷つき、柱の陰か横へ避ければ当たらない', () => {
   expect(hurt(false)).toBeGreaterThan(10)
   expect(hurt(true)).toBeLessThan(5)
-}, 60000)
+})
 
 test('近くで打ち続けると血管が破れる。離れれば当たらず、破れた後は深く入る', () => {
   const g = castle(seat.x + 2.7, seat.y + 1.2)
@@ -253,7 +253,7 @@ test('近くで打ち続けると血管が破れる。離れれば当たらず�
   until(g, 5, () => !f.act)
   run(g, 2)
   expect(f.form['open']).toBe(0)
-}, 60000)
+})
 
 test('跳ね橋を下ろすと、門が荷車の通れる近道になる', () => {
   const g = castle(1190, 200)
@@ -273,7 +273,7 @@ test('跳ね橋を下ろすと、門が荷車の通れる近道になる', () =>
   const { y, low } = cross()
   expect(y).toBeLessThan(204)
   expect(low).toBeGreaterThan(floor - 0.4)
-}, 60000)
+})
 
 test('夜の角笛で、眠っていた番が中庭へ出てくる', () => {
   const ids = ['bunk0', 'bunk1', 'bunk2', 'bunk3', 'bunk4']
@@ -285,7 +285,7 @@ test('夜の角笛で、眠っていた番が中庭へ出てくる', () => {
   expect(up).toHaveLength(5)
   expect(up.every((f) => !f.form['doze'])).toBe(true)
   expect(up.filter((f) => Math.hypot(f.x - 1172, f.y - 198) > 6).length).toBeGreaterThan(2)
-}, 60000)
+})
 
 test('城に出る敵は、仕様にある全種類が複数いる', () => {
   const g = village()
@@ -406,7 +406,7 @@ test('割れ目から管の道までは、しゃがめばバジリスクに気�
   expect(low.left).toBeLessThan(1)
   expect(low.chased).toBe(false)
   expect(pass({ run: true }).chased).toBe(true)
-}, 60000)
+})
 
 test('追われている間は、楔より裂け目へ戻る操作を先に出す', () => {
   const g = castle(1169, 172),

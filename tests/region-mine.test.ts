@@ -66,7 +66,7 @@ test('巨人は投げた石の音へ歩き、綱を引いた支柱の下敷き�
   run(g, 50 * rate, { crouch: true }, () => !f.form['pinned'])
   expect(f.form['pinned']).toBeUndefined()
   expect(f.form['open']).toBe(0)
-}, 60000)
+})
 
 test('巨人の突進を支柱へ誘っても、下敷きにできる', () => {
   const g = mine('mine-deep', prop.x + 5.5, prop.y)
@@ -86,7 +86,7 @@ test('巨人の突進を支柱へ誘っても、下敷きにできる', () => {
     () => !!f.form['pinned'],
   )
   expect(f.form['pinned'], log.said.join()).toBe(1)
-}, 60000)
+})
 
 test('暗い坑道で横穴に入って動かなければ、巨人は前を通り過ぎる', () => {
   const g = mine('mine-deep', 1021, 499)
@@ -103,7 +103,7 @@ test('暗い坑道で横穴に入って動かなければ、巨人は前を通�
   expect(near).toBeLessThan(6)
   expect(f.mind).toBe('idle')
   expect(g.state.hero.hp).toBeGreaterThan(95)
-}, 60000)
+})
 
 test('暗い坑道で走れば、巨人に見つかる', () => {
   const g = mine('mine-deep', 1040, 517)
@@ -119,7 +119,7 @@ test('暗い坑道で走れば、巨人に見つかる', () => {
     () => f.mind === 'chase',
   )
   expect(f.mind).toBe('chase')
-}, 60000)
+})
 
 test('追われている途中で保存しても、続きが変わらない', () => {
   const g = mine('mine-deep', 1040, 517)
@@ -130,7 +130,7 @@ test('追われている途中で保存しても、続きが変わらない', ()
   run(g, 8 * rate, flee, () => f.mind === 'chase')
   const [again, whole] = forked(g, 5 * rate, (h) => ((h.hp = 100), { mx: -1, run: true }))
   expect(again).toEqual(whole)
-}, 60000)
+})
 
 const cross = (crouch: boolean) => {
   const g = mine('mine-upper', 1015, 461)
@@ -153,7 +153,7 @@ test('三枚目の橋は、急いで渡ると落ち、しゃがんで渡れば�
   run(fast, 2 * rate)
   expect(fast.state.hero.z).toBeLessThan(-1.8)
   expect(fast.active.filter((f) => f.aware > 0.1).length).toBeGreaterThan(6)
-}, 60000)
+})
 
 test('汲み上げ機を直すと水が引き、音が巨人を貯蔵庫へ呼ぶ', () => {
   const g = mine('mine-deep', 1037.4, 479.8)
@@ -172,7 +172,7 @@ test('汲み上げ機を直すと水が引き、音が巨人を貯蔵庫へ呼�
   expect(Math.hypot(f.x - 1037.4, f.y - 479)).toBeLessThan(9)
   run(g, 70 * rate, () => (heal(g), { crouch: true }))
   expect(g.flag('mineRev')).toBe(0)
-}, 60000)
+})
 
 function drive(g: Game) {
   for (let i = 0; i < strokes + 2 && !g.flag('stake/mine'); i++) {
@@ -199,7 +199,7 @@ test('歌で巨人を壁へ呼べば、倒さずに楔を打てる', () => {
   run(g, 30 * rate)
   expect(f.mind).toBe('idle')
   expect(digger(reload(g))!.form['wrath']).toBeUndefined()
-}, 60000)
+})
 
 test('巨人を放っておくと、楔の音を聞いて瓦礫を崩しに来る', () => {
   const g = mine('mine-deep', 1067, 482.4)
@@ -220,7 +220,7 @@ test('巨人を放っておくと、楔の音を聞いて瓦礫を崩しに来�
   expect(said).toContain('瓦礫')
   expect(g.flag('mineBreach')).toBe(1)
   expect(f.y).toBeLessThan(489)
-}, 60000)
+})
 
 test('下敷きの巨人は、楔を打ち終えるまで動けない', () => {
   const g = mine('mine-deep', 1067, 482.4)
@@ -230,7 +230,7 @@ test('下敷きの巨人は、楔を打ち終えるまで動けない', () => {
   drive(g)
   expect(g.flag('stake/mine')).toBe(1)
   expect(g.flag('mineBreach')).toBe(0)
-}, 60000)
+})
 
 test('巨人は傷が深くなると、岩を投げ、突進の間を詰める', () => {
   const [calmer, wilder] = [1, 0.45].map((share) => {
@@ -287,7 +287,7 @@ test('巨人は傷が深くなると、岩を投げ、突進の間を詰める',
   expect(wilder!.phase).toBe(2)
   expect(wilder!.began['hurl']).toBeGreaterThan(0)
   expect(wilder!.gap).toBeLessThan(calmer!.gap)
-}, 60000)
+})
 
 test('打ち終えた後に殴れば、巨人はまた襲ってくる', () => {
   const g = mine('mine-deep', 1064, 502)
@@ -301,7 +301,7 @@ test('打ち終えた後に殴れば、巨人はまた襲ってくる', () => {
   run(g, 5)
   expect(f.form['wrath']).toBe(1)
   expect(f.mind).toBe('chase')
-}, 60000)
+})
 
 test('坑夫の札は、昇降機も汲み上げ機も直さずに四枚集まる', () => {
   const g = village()
@@ -324,7 +324,7 @@ test('交代の鐘を鳴らすと、作業場の死者が鐘へ集まる', () =>
   Object.assign(g.state.hero, { ...g.site.at(1022, 524) })
   run(g, 20 * rate, () => (heal(g), { crouch: true }))
   expect(near()).toBeGreaterThan(before + 3)
-}, 60000)
+})
 
 test('監督の机の鍵で火薬庫が開き、巻き上げ機を直すと昇降機で底へ下りられる', () => {
   const g = village()
@@ -346,7 +346,7 @@ test('監督の机の鍵で火薬庫が開き、巻き上げ機を直すと昇�
   use(g, 'pass', lift.id)
   run(g, 3 * rate)
   expect(g.state.hero.layer).toBe(layer(g, 'mine-deep'))
-}, 60000)
+})
 
 test('汲み上げ機の後、巨人は狭い坑道の途中で足踏みせずに、音のした所まで来る', () => {
   const g = mine('mine-deep', 1040, 478),
