@@ -19,9 +19,9 @@ const out = (turn: number, r: number, side = 0) => ({
 const swell = (m: (typeof mains)[number], far: boolean): Pulse => ({
   parts: [m.old ? 'heartSacOld' : 'heartSacNew'],
   cave: 'heart',
-  ...out(m.turn, far ? 14.9 : 10.6),
+  ...out(m.turn, far ? 12.8 : 10.6),
   base: core,
-  up: far ? 3.6 : 4.5,
+  up: far ? 4.1 : 4.5,
   turn: m.turn,
   size: far ? 0.9 : 1,
   swell: 0.26,
@@ -32,7 +32,7 @@ export function gather(s: Site) {
   for (const { turn, old } of mains)
     s.put(old ? 'heartMainOld' : 'heartMainNew', core.x, core.y, { turn, lit: true })
   const read = (i: number) => {
-    const p = out(mains[i]!.turn, 13, 2.3)
+    const p = out(mains[i]!.turn, 14.2, 2.4)
     return s.at(p.x, p.y)
   }
   s.post('main/old', 'sign', '水盤の縁の字', read(0), {

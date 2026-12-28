@@ -109,12 +109,10 @@ describe('墓守', () => {
       f.mind = 'chase'
       // 広間の外まで追って歩くと、別の物に傷つけられる。
       const stay = () => {
-        Object.assign(f, { x: seat.x, y: seat.y })
+        Object.assign(f, { x: seat.x + 7, y: seat.y })
         return {}
       }
       const hold = () => {
-        // 追って歩いた先で、主人公が広間の外へ出ないようにする。
-        Object.assign(f, { x: seat.x + 7, y: seat.y })
         at(f.x - far, f.y)
         delete f.act
       }

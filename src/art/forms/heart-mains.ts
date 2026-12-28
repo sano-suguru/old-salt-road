@@ -13,13 +13,14 @@ import type { P } from './village-kit.ts'
 
 // 島の各地から来た管が、広間の壁を抜け、骨の門に吊られて心臓へ入る。
 // 原点は心臓の中央の床で、+x が管の来る方。
-const stand = 13
+// 墓守が心臓の囲いとの間を通れるように、柱は壁の側へ寄せる。
+const stand = 14.6
 const crown = 5.2
 const way: P[] = curve(
   [
     [17.9, 0.2, 0.6],
-    [16.7, 0.1, 2.9],
-    [14.8, 0, 4.4],
+    [17, 0.1, 2.9],
+    [15.9, 0, 4.3],
     [stand, 0, 4.65],
     [11, 0.05, 5.1],
     [9, 0, 6.7],
@@ -143,7 +144,7 @@ const main = (old: boolean, seed: number): Part => {
     ],
     glows: [
       // 管の途中の袋の光。
-      { x: 13.6, y: 1.2, z: 2.6, kind: 'blood', power: 1.1, reach: 9, flame: 0 },
+      { x: 13.8, y: 1.2, z: 2.8, kind: 'blood', power: 1.1, reach: 9, flame: 0 },
       ...(old
         ? [{ x: stand, y: 0, z: 1.5, kind: 'blood' as const, power: 1, reach: 6, flame: 0 }]
         : []),
