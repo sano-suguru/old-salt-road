@@ -10,6 +10,7 @@ import { barrier, batter } from './doors.ts'
 import { ahead, type Game } from './game.ts'
 import { broken } from './hurt.ts'
 import { behind } from './foes/sense.ts'
+import { inReach, smash } from './smash.ts'
 import { begunNight, rate, type Act, type Foe, type Hero, type Shot } from './state.ts'
 
 // 主人公の攻撃と、敵が受ける傷。刃が通った範囲だけに当てる。
@@ -187,6 +188,14 @@ export function follow(g: Game, h: Hero, a: Act) {
   }
   // 壁や戸に当たる。
   if (a.t === wind + Math.floor(hit / 2) && !a.struck.length) {
+    const thing = inReach(g, h, aim, m.reach, m.arc / 2 + 0.2)
+    if (thing) {
+      a.struck.push('#thing')
+      smash(g, thing, m.harm * (w.breaks ?? 0.7), 'hero')
+      a.stay = m.weight > 60 ? 3 : 2
+      if (h.right && a.item) wear(g, h, w.wear * 0.7)
+      return
+    }
     const p = ahead(h, aim, m.reach * 0.85),
       found: { box?: Box } = {}
     const t = g.space.ray(

@@ -44,7 +44,7 @@ test('地上と地下のすべての物へ、仕掛けの前でも後でも歩�
   } finally {
     g.site.on = () => false
   }
-}, 60000)
+})
 
 test('巨人は投げた石の音へ歩き、綱を引いた支柱の下敷きになる', () => {
   const g = mine('mine-deep', prop.rope[0], prop.rope[1])

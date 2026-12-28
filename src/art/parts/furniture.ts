@@ -1,4 +1,5 @@
 import { battered, deadArm, splinters, splitPlank } from '../forms/breakage.ts'
+import { legs, rails, slats, staves } from '../forms/wreckage.ts'
 import { rockOut, stairOut } from '../forms/rise.ts'
 import { cell, hit, type Form } from '../bake.ts'
 import * as fit from '../forms/fittings.ts'
@@ -125,6 +126,10 @@ export const furniture: Parts = {
   plank2: area(-0.67, 0.67, -0.17, 0.17, 0.33, splitPlank(2), {}, -0.13),
   splintersA: flat(1.7, 1.3, 0.2, splinters(0, 3)),
   splintersB: flat(1.7, 1.3, 0.4, splinters(5, 7)),
+  brokenStaves: flat(1.75, 1.6, 0.5, staves),
+  brokenSlats: flat(1.6, 1.5, 0.62, slats),
+  brokenLegs: flat(1.7, 1.45, 0.75, legs),
+  brokenRails: flat(2.7, 1.3, 0.75, rails),
   deadArm: area(-0.34, 1, -0.29, 0.25, 0.17, deadArm(0.1), {}, -0.25),
   deadArmGrip: area(-0.34, 1, -0.29, 0.25, 0.17, deadArm(0.95), {}, -0.33),
   plank: thing(1.33, 0.17, 0.25, fit.plank, one(1.2, 0.08, 0.2, { look: false })),

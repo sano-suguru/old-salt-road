@@ -4,6 +4,8 @@ import { itemOf } from '../sim/data/items.ts'
 import { count, twoHands } from '../sim/bag.ts'
 import { bleeding } from '../sim/hurt.ts'
 import { canThrow } from '../sim/gear.ts'
+import { isDead } from '../sim/data/foes.ts'
+import { inReach } from '../sim/smash.ts'
 import { isNight } from '../sim/state.ts'
 import { unaware } from '../sim/strike.ts'
 import { dist } from '../core/math.ts'
@@ -94,13 +96,24 @@ export const hints: readonly Hint[] = [
   {
     id: 'watched',
     text: '死者が手を止め、こちらを見ている。離れれば仕事に戻る。近づくと寄ってくる',
-    when: (g) => g.active.some((f) => f.mind === 'watch' && dist(f, g.state.hero) < 11),
+    when: (g) =>
+      g.active.some((f) => f.mind === 'watch' && isDead(f.kind) && dist(f, g.state.hero) < 11),
     long: 8,
   },
   {
     id: 'sneak',
     text: '{crouch} でしゃがみ、気づいていない死者の真後ろから打つと、一撃で倒せる',
-    when: (g) => g.active.some((f) => unaware(g, f) && dist(f, g.state.hero) < 5),
+    when: (g) => g.active.some((f) => isDead(f.kind) && unaware(g, f) && dist(f, g.state.hero) < 5),
+    long: 9,
+  },
+  {
+    id: 'smash',
+    text: '樽、木箱、家具、柵は、打てば壊れる。中の物は床へこぼれる。音は遠くまで届く',
+    quiet: true,
+    when: (g) => {
+      const h = g.state.hero
+      return !!h.right && !foeNear(g, 20) && !!inReach(g, h, h.facing, 1.3, 0.7)
+    },
     long: 9,
   },
   {

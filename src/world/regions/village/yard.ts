@@ -282,6 +282,7 @@ export function yard(s: Site) {
   ])
   s.put('fenceRail', 461.2, 231.4, { turn: quarter })
   s.put('gateField', 461.2, 226.6, { turn: quarter })
+  passed(s)
   // 庭木と草むら。人の歩かない裏手ほど茂る。
   grove(s, 'north', 424, 199, 13, ['birch', 'oakB', 'bush', 'fern', 'thistle', 'tallGrass'], {
     n: 26,
@@ -373,4 +374,39 @@ export function yard(s: Site) {
   s.seat('hen3', 'hen', s.at(412.8, 233.6))
   s.store('stall', '屋台', s.at(437.6, 240.2), { fixed: ['apple*3', 'cloth'], reach: 1.9 })
   s.store('handcart', '荷車', s.at(441.4, 236.4), { table: 'crate', reach: 1.6 })
+}
+
+// 祈った跡と、島の外から来た者が通った跡。
+function passed(s: Site) {
+  things(s, [
+    // 管の柱と塔の根元には、血を汲ませてもらう礼が置かれている。
+    ['offering', 457.4, 230.6, 0.3],
+    ['candles', 450.8, 232, 0, { lit: true }],
+    ['flowersWhite', 455.4, 231.2, 0.8],
+    ['offering', 397.4, 206, 1.1],
+    ['offering', 442.3, 279.3, -0.7],
+    // 測量士の杭は、東の門から西の門まで一直線に村を横切る。
+    ['surveyStake', 470.8, 238.6, 0.2],
+    ['surveyStake', 449.8, 238.2, 1.4],
+    ['surveyStake', 425.6, 237.6, 2.2],
+    ['surveyStake', 404, 237.2, 0.7],
+    ['tripod', 472.6, 240.6, 0.5],
+    // 血の買い付け人は、管の先で瓶を満たして行った。
+    ['crateOpen', 444.2, 232.4, 0.3],
+    ['bottleEmpty', 443.4, 233.2, 0.4],
+    ['bottleEmpty', 444, 233.5, 2],
+    ['bottleEmpty', 443.2, 232.6, 4],
+    // 修道士は村の中では寝ず、礼拝堂の裏で夜を明かした。
+    ['campfireCold', 443, 219, 0],
+    ['bedroll', 445, 217.6, 0.7],
+    ['candles', 446.2, 219.4, 0],
+  ])
+  s.post('measure', 'sign', '杭に結んだ紙', s.at(449.8, 238.2), {
+    text: '「東の門から西の門まで、九十一歩。昨日は八十九歩だった。歩幅は変えていない」',
+    reach: 1.5,
+  })
+  s.post('bottled', 'sign', '木箱の札', s.at(444.2, 232.4), {
+    text: '「二十四本。向こうでは、一本で家が建つ」',
+    reach: 1.5,
+  })
 }

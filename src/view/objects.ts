@@ -1,6 +1,7 @@
 import { clamp } from '../core/math.ts'
 import { chance } from '../art/grain.ts'
 import type { Thing } from '../render/stage.ts'
+import { brittle } from '../sim/data/brittle.ts'
 import { itemOf } from '../sim/data/items.ts'
 import { foeOf } from '../sim/data/foes.ts'
 import { boardHard, doorState, middle, opened, outward, swingMost } from '../sim/doors.ts'
@@ -101,6 +102,21 @@ export function objects(g: Game, out: Thing[], sees: Sees, k: number, beat = 0) 
     }
     if (stage || left !== undefined) debris(g, d, stage, out)
     if ((stage === 3 && !s.open) || (s.boards > 0 && (s.hp <= 0 || s.open))) arms(g, d, k, out)
+  }
+  // 壊した家具と柵の残り。
+  for (const id of state.gone) {
+    const it = site.items[id],
+      left = it && brittle(it.part)?.left
+    if (!left || !close(it) || !sees(it)) continue
+    out.push({
+      part: left[0],
+      x: it.x,
+      y: it.y,
+      z: it.z,
+      turn: it.turn + 0.5 * (chance(it.id, 3, 7) - 0.5),
+      size: left[1] * it.size,
+      look: it.look,
+    })
   }
   for (const d of state.drops) {
     if (!close(d) || !sees(d)) continue

@@ -46,11 +46,11 @@ const near = (x: number, y: number, r: number) =>
 const inside = (v: { layer: number; x: number; y: number }) =>
   !v.layer && Math.hypot(v.x - 431, v.y - 235) < 30
 describe('土地の変化の置き方', () => {
-  it('楔を打つ前は起きず、すべて起きた後も、置き場と出入口と敵の所へ歩いて行ける', () => {
+  it('楔を打つ前は起きない', () => {
     expect(all.filter((id) => site.on(id))).toEqual([])
-    const flags = [...all, 'heartOpen', 'knellSits']
-    expect(unreached(build(1), flags)).toEqual([])
-    expect(unreached(build(7), flags)).toEqual([])
+  })
+  it.each([1, 7])('すべて起きた後も、置き場と出入口と敵の所へ歩いて行ける（世界 %i）', (seed) => {
+    expect(unreached(build(seed), [...all, 'heartOpen', 'knellSits'])).toEqual([])
   })
   it('どの地域にも日数の変化があり、村には複数の段階がある', () => {
     expect(regions.map((r) => r.id).filter((r) => r !== 'road' && !days(r).length)).toEqual([])

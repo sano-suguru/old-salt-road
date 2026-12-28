@@ -1,6 +1,7 @@
 import type { Frail, Pos } from '../world/site.ts'
 import { foeOf } from './data/foes.ts'
 import { near as close, type Game } from './game.ts'
+import { scatter } from './smash.ts'
 import { harmBuilt } from './works.ts'
 
 // 傷んだ床と細い橋。乗った重さが積もり、軋み、ひび、抜け落ちの順に進む。傷みは戻らない。
@@ -69,8 +70,9 @@ export function runFrail(g: Game) {
     strain(g, f, sum)
   }
 }
-// 大きな一撃や、地の下から突き上げる力。床、橋、建てた物をまとめて壊す。
+// 大きな一撃や、地の下から突き上げる力。床、橋、家具、建てた物をまとめて壊す。
 export function wreck(g: Game, p: Pos, r: number, force: number) {
+  scatter(g, p, r, force * 2)
   for (const f of g.site.frail)
     if (
       f.layer === p.layer &&

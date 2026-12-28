@@ -308,7 +308,7 @@ export class App {
               async () => {
                 await this.shelf.remove(slot)
                 await this.refresh()
-                this.screens.swap('worlds', draw(''))
+                this.screens.swap('worlds', draw(''), true)
               },
             ),
           back: () => this.screens.pop(),

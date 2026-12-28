@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { keysOf } from '../src/core/keys.ts'
-import { foes } from '../src/sim/data/foes.ts'
+import { bandArms, foes, type FoeKind } from '../src/sim/data/foes.ts'
 import { describe as caption } from '../src/sound/captions.ts'
 import { danger } from '../src/sound/recipes.ts'
 import { arena, hunting, put, run } from './sim-arena.ts'
@@ -11,11 +11,14 @@ describe('攻撃の前の字幕', () => {
   it('どの敵の攻撃も、当たる前に、向きの分かる危険な音の字幕が出ている', () => {
     const silent: string[] = [],
       landed: string[] = []
-    for (const kind of keysOf(foes)) {
+    const cast = keysOf(foes).flatMap((kind): { kind: FoeKind; who?: string }[] =>
+      kind === 'deserter' ? Object.keys(bandArms).map((who) => ({ kind, who })) : [{ kind }],
+    )
+    for (const { kind, ...o } of cast) {
       if (!foes[kind].blows.length) continue
       const g = arena({ water: () => 0.2 }),
         h = g.state.hero
-      const f = put(g, kind, 5, 0.5, hunting(g))
+      const f = put(g, kind, 5, 0.5, { ...hunting(g), ...o })
       const heard: number[] = []
       let hits = 0
       for (let t = 0; t < 60 * 30; t++) {
