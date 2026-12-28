@@ -106,6 +106,13 @@ export function lodger(g: Game, f: Foe, d: FoeDef, v: View) {
     halt(f)
     form['climb']++
     const u = clamp((form['climb'] - 10) / 26)
+    // 手足が壁へ埋まらないよう、壁から離れながら登る。
+    const room = g.site.room({ ...f, z: f.z + 0.2 })
+    if (room && !g.space.free(f.layer, f.x, f.y, f.z, 0.85)) {
+      const a = toward(f, { x: room.cx, y: room.cy })
+      f.vx = Math.cos(a) * 0.9
+      f.vy = Math.sin(a) * 0.9
+    }
     hang(g, f)
     f.aloft = (f.aloft ?? 0) * u
     if (f.hurt > g.tick - 3) {
