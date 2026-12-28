@@ -2,7 +2,7 @@ import { dist, least } from '../../core/math.ts'
 import type { FoeDef } from '../data/foes.ts'
 import type { Game, Lamp } from '../game.ts'
 import { rate, type Foe } from '../state.ts'
-import { deeds, during, start, tryBlow } from './blow.ts'
+import { during, start, tryBlow } from './blow.ts'
 import { age, mood } from './dead.ts'
 import { face, go, halt } from './move.ts'
 import type { View } from './sense.ts'
@@ -111,8 +111,9 @@ function tread(g: Game, f: Foe) {
   g.sound('step', f, 16, { who: f.kind, by: f.id, stuff: g.space.footing(f).stuff })
   if (dist(f, g.state.hero) < 9) g.news.push({ kind: 'shake', force: 0.12, long: 5 })
 }
-// 腹の下の火を押し消す。火があれば腹が焼けて裂け、しばらく仰け反る。
-deeds['press'] = (g, f) => {
+// 腹の下の火を押し消す。腹が地面に着いてから焼けて裂け、しばらく仰け反る。
+during['press'] = (g, f) => {
+  if (f.act!.t !== f.act!.beat[0] + 3) return
   const { state } = g,
     under = (p: { layer: number; x: number; y: number }) => p.layer === f.layer && dist(p, f) < 2.6
   const fires = g.lamps.filter((l) => hot(l) && l.by !== 'hero' && l.by !== f.id && under(l))

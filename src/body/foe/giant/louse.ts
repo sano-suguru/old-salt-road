@@ -10,7 +10,7 @@ import {
   type Ink,
 } from '../../core/sculpt.ts'
 import type { Volume } from '../../core/volume.ts'
-import { molten, pit, ramps, shade, type Ramp } from './ink.ts'
+import { hot, pit, ramps, shade, warm, type Ramp } from './ink.ts'
 import { bald, layer, rough, weave } from './skin.ts'
 
 // 大虱の部品。+x が前。胸から六本の脚が出て、血を溜めた腹を後ろへ引きずる。
@@ -139,7 +139,8 @@ const abdomen = (): Volume => {
     ],
   )
 }
-// 焼けて裂けた腹の下側。弱っている間だけ重ねる。
+// 焼けて裂けた腹の下側。弱っている間だけ重ねる。焦げた肉の、細い割れ目の奥だけが光る。
+const char: Ramp = [0x0d080b, 0x3c1c19, 0x8a4a38]
 const split = (): Volume =>
   sculpt(
     grain,
@@ -147,9 +148,19 @@ const split = (): Volume =>
     [-0.2, 0.6, 0],
     [
       {
-        field: (x, y, z) => Math.max(slit(x, y, z), Math.abs(sacked(x, y, z)) - 0.09),
-        ink: (x, y, z) =>
-          molten(Math.min(0.75, -3.2 * slit(x, y, z)) + (mottle(x, y, z, 4, 27) - 0.45) * 0.9),
+        field: (x, y, z) =>
+          Math.max(
+            slit(x, y, z) + 0.34 * (mottle(x, y, z, 3.2, 29) - 0.35),
+            Math.abs(sacked(x, y, z)) - 0.05 - 0.05 * mottle(x, y, z, 6, 30),
+          ),
+        ink: (x, y, z) => {
+          const crack = Math.abs(mottle(x, y, z, 5, 27) - 0.5) + 0.05 * slit(x, y, z)
+          return crack < 0.012
+            ? hot
+            : crack < 0.04
+              ? warm
+              : shade(char, 0.15 + 0.75 * mottle(x, y, z, 5, 28), 3)
+        },
       },
     ],
   )
