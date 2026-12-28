@@ -281,7 +281,7 @@ function hello(g: Game, who: Resident): string {
     const { name } = people[gone]
     return {
       liese: `${name}が、朝になっても起きてこなかった。……夜には、起きたの。`,
-      till: `${name}、もう真似しなくてよくなったんだな。`,
+      till: `${name}が歩いてる。もう、まねじゃない。`,
       jost: `${name}が、ここを通った。呼んだが、振り向かなかった。`,
       berta: `${name}の声がするの。戸の外で。開けないでね。`,
       mathis: `一人減った。${name}だ。`,

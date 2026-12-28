@@ -6,7 +6,9 @@ import { cosB, sinB } from './screen.ts'
 // back は部屋の奥の壁の面。体の周りだけ手前へ寄せて切る時に、奥の壁まで抜かないようにする。
 export type Opened = { key: string; cut: Cut; back: [Plane, Plane] }
 export function cutaway(r: Chamber, angle: number, z = r.z): Opened {
-  const inset = 0.35
+  // 古い家は上の階ほど傾くので、上では壁の厚みより深く切り、手前の壁を残さない。
+  // 1階では壁の面で切る。深く切ると、手前の壁に沿う階段が細い板になり、上り口が分からない。
+  const inset = r.z > r.house.item.z + 1 ? 0.35 : 0.08
   // 塔の階段のように狭くて高い部屋では、頭の上の踊り場に隠れないよう、いる高さに合わせて上を切る。
   const step = 0.9,
     rise =
@@ -40,7 +42,6 @@ export function cutaway(r: Chamber, angle: number, z = r.z): Opened {
     const f = ax * to[0] + ay * to[1] > 0 ? 1 : -1,
       nx = -ax * f,
       ny = -ay * f
-    // 古い家は上の階ほど傾くので、壁の厚みより深く切り、手前の壁を残さない。
     // near は部屋の中央から手前の壁まで、far と face は建物の奥の端と手前の端まで。
     return [
       [nx, ny, nx * r.cx + ny * r.cy - near],

@@ -269,7 +269,7 @@ export function homes(s: Site) {
   })
   s.post('towerNames', 'sign', '白い石の柱', s.at(456.6, 229.4), {
     text: '根元に、汲み手の名が並んで彫ってある。いちばん下の名は、彫りかけで終わっている。',
-    reach: 1.8,
+    reach: 2.8,
   })
   s.post('towerCloth', 'sign', '綱に結んだ布', s.at(461.6, 228.2), {
     text: 'どの布にも、同じ字で「今日の分をいただきました」とある。日付の新しい物ほど、字が乱れている。',

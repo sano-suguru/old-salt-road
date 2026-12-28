@@ -317,8 +317,7 @@ function doorOffers(g: Game, d: Door, out: Offer[]) {
     p = middle(d),
     // 小屋や納屋の広い戸口は、門とは呼ばない。
     small = d.w <= 2 || !!d.house?.name.endsWith('小屋'),
-    name =
-      d.kind === 'gate' && !small ? '門' : d.kind === 'door' ? leafName(g, d) : kindName[d.kind]
+    name = d.kind === 'door' ? leafName(g, d) : d.kind === 'gate' && small ? '戸' : kindName[d.kind]
   if (s.boards) {
     out.push({ act: 'unboard', target: d.id, text: '打ち付けた板を外す', p, time: 60, rank: -0.5 })
   } else if (s.hp > 0) {

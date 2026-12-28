@@ -11,6 +11,7 @@ import { canBuild, plans } from '../sim/works.ts'
 import type { Sound } from '../sound/index.ts'
 import type { Hud } from '../ui/hud.ts'
 import type { Look, Scene } from '../view/scene.ts'
+import { stairs } from '../view/stairs.ts'
 import type { Aim, Controls } from './controls.ts'
 import { keyOf, Lead, Order } from './order.ts'
 import type { Settings } from './settings.ts'
@@ -265,6 +266,8 @@ export class Play {
       hero.task && !o
         ? own
         : at && { x: clamp(at.x, 90, innerWidth - 90), y: clamp(at.y, 40, innerHeight - 80) }
+    const way = this.paused || hero.held ? undefined : stairs(game)
+    hud.steps(way?.text ?? '', way && this.page(way.p.x, way.p.y, way.p.z))
     hud.note(this.placing ? (why ?? plans[this.placing.kind].name) : '', !!why)
     hud.frame(
       game,

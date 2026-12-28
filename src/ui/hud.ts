@@ -22,6 +22,7 @@ type Body = { x: number; y: number; foot: number }
 export class Hud {
   readonly root = el('div', 'hud')
   private prompt = el('div', 'prompt')
+  private stair = el('div', 'prompt stair')
   private says = el('div', 'says')
   // 次に助言と体の不調を見直す時刻。
   private check = 0
@@ -57,6 +58,7 @@ export class Hud {
     this.reticle.append(this.tag)
     this.says.setAttribute('role', 'status')
     this.root.append(
+      this.stair,
       this.prompt,
       this.bar,
       this.says,
@@ -128,6 +130,13 @@ export class Hud {
   }
   showQuick(now: number) {
     this.quickUntil = now + 2.6
+  }
+  // 階段の口に添える言葉。
+  steps(text: string, at?: { x: number; y: number }) {
+    this.stair.style.display = at ? '' : 'none'
+    if (!at) return
+    if (this.stair.textContent !== text) this.stair.replaceChildren(el('p', '', text))
+    this.stair.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px)`
   }
   // 1コマごとの更新。at は、行動の対象の画面上の位置。
   frame(
