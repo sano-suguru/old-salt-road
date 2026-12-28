@@ -261,11 +261,21 @@ export function bake(
           } else if (nz < 0.5 && cover + moss * 0.2 + damp * 0.16 > 0.78 && base === tone.plaster) {
             base = tone.moss
             v *= 0.8
+          } else if (
+            ivy > 0 &&
+            nz < 0.6 &&
+            own === tone.bone &&
+            cover + moss * 0.3 + damp * 0.2 > 0.8
+          ) {
+            // 骨には葉の代わりに苔の染みを付け、根元ほど広くする。
+            base = tone.moss
+            v = 0.3 + 0.45 * v
           }
         }
         v *= clamp(veil + 0.3, 0.35, 1)
         ink[at] = band(base, v)
-        if (soft && ivy > 0) {
+        // 滑らかで明るい骨の上では、離れた葉が紙片に見えるので置かない。
+        if (soft && ivy > 0 && own !== tone.bone) {
           const dense2 =
             cloud(x * 0.75 + seed * 3, y * 0.75 + seed, z * 0.55) + ivy - 0.26 * step(0.5, 8.5, z)
           // 葉は3画素の升に1枚までとし、葉どうしの間に暗い隙間を残す。

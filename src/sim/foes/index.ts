@@ -83,8 +83,8 @@ export function gather(g: Game) {
     return
   }
   for (const s of g.site.seats) {
-    if (state.spent[s.id] || s.layer !== hero.layer) continue
-    if (Math.hypot(s.x - hero.x, s.y - hero.y) > reach.seat) continue
+    if (s.layer !== hero.layer || Math.hypot(s.x - hero.x, s.y - hero.y) > reach.seat) continue
+    if (state.spent[s.id]) continue
     if (s.when && !g.space.on(s.when)) continue
     const f = settleSeat(g, s)
     if (state.ending === 'stop') calmed(g, f)

@@ -379,6 +379,22 @@ void main(){
  outputColor=vec4(sum/weight,1.);
 }
 `
+// にじみを、画素の絵と同じ細かさまで滑らかに広げる。画面の全画素で補間すると、大きな画面ほど重い。
+export const widen =
+  version +
+  `
+uniform sampler2D aura;
+out vec4 outputColor;
+void main(){
+ vec2 size=vec2(${W / 4}.,${H / 4}.);
+ vec2 p=gl_FragCoord.xy/4.-.5,f=fract(p),a=f*f,b=a*f;
+ p-=f;
+ vec2 w0=(1.-3.*f+3.*a-b)/6.,w1=(4.-6.*a+3.*b)/6.,w3=b/6.,w2=1.-w0-w1-w3;
+ vec2 g0=w0+w1,g1=w2+w3,h0=(p-.5+w1/g0)/size,h1=(p+1.5+w3/g1)/size;
+ outputColor=vec4((texture(aura,h0).rgb*g0.x+texture(aura,vec2(h1.x,h0.y)).rgb*g1.x)*g0.y
+  +(texture(aura,vec2(h0.x,h1.y)).rgb*g0.x+texture(aura,h1).rgb*g1.x)*g1.y,1.);
+}
+`
 // 画素の絵を拡大した後に、にじみと光の帯だけを画面の解像度で滑らかに重ねる。
 export const bloom =
   version +
@@ -389,15 +405,8 @@ uniform float mood;
 out vec4 outputColor;
 float grain(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 void main(){
- vec2 uv=(gl_FragCoord.xy-view.xy)/view.zw,size=vec2(${W / 4}.,${H / 4}.);
- vec2 p=uv*size-.5,f=fract(p),a=f*f,b=a*f;
- p-=f;
- vec2 w0=(1.-3.*f+3.*a-b)/6.,w1=(4.-6.*a+3.*b)/6.,w3=b/6.,w2=1.-w0-w1-w3;
- vec2 g0=w0+w1,g1=w2+w3,h0=(p-.5+w1/g0)/size,h1=(p+1.5+w3/g1)/size;
- vec3 c=(texture(aura,h0).rgb*g0.x+texture(aura,vec2(h1.x,h0.y)).rgb*g1.x)*g0.y
-  +(texture(aura,vec2(h0.x,h1.y)).rgb*g0.x+texture(aura,h1).rgb*g1.x)*g1.y;
- vec2 from=uv-.5;
- c*=mood*(1.-.58*smoothstep(.34,.78,length(from*vec2(1.,.92))));
+ vec2 uv=(gl_FragCoord.xy-view.xy)/view.zw,from=uv-.5;
+ vec3 c=texture(aura,uv).rgb*mood*(1.-.58*smoothstep(.34,.78,length(from*vec2(1.,.92))));
  outputColor=vec4(max(c+(grain(gl_FragCoord.xy)-.5)/255.,0.),1.);
 }
 `

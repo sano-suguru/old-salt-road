@@ -81,6 +81,8 @@ async function run(name: string, spot: Spot) {
         h = game.state.hero
       app.settings.light = l
       game.state.time = s.hour
+      // 始めの浜から離れていく舟を、移った先まで描かない。
+      delete game.state.ashore
       Object.assign(h, { layer: s.layer ?? 0, x: s.x, y: s.y, vx: 0, vy: 0 })
       h.z = game.space.ground(h.layer, h.x, h.y)
       // 測っている間に倒れて画面が変わらないようにする。

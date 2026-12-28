@@ -42,8 +42,10 @@ float clear(int row,vec2 d,float blur,float lo,float hi){
  float axis,stop=wall(row,d,axis),free=smoothstep(hi,lo,axis-stop);
  if(blur==0.)return free;
  if(blur<0.){lo=.35;hi=.8;}
+ // 中央と両端がそろって明るいか暗い所は境ではないので、間を調べない。画面の大半を占める。
  for(int i=0;i<6;i++){
-  float a=(i<3?-1.:1.)*float(i%3+1)/3.*blur;
+  if(i==2&&(free==0.||free==3.))return free/3.;
+  float a=(i%2==0?-1.:1.)*float(3-i/2)/3.*blur;
   stop=wall(row,d+vec2(-d.y,d.x)*a,axis);
   free+=smoothstep(hi,lo,axis-stop);
  }
@@ -312,8 +314,15 @@ void main(){
   rim=.8*max(step(.14,z-zu),max(step(.2,z-zl),step(.2,z-zr)));
   rim=max(rim,.8*step(.55,n.z)*step(under,.35)*step(abs(zd-z),.12));
  }
- float fire=0.,search=0.;
+ // 届く灯りだけを先に選ぶ。多くの画素に届くのは1つか2つで、残りの計算を丸ごと省ける。
+ int lamp[${lampLimit}],reached=0;
  for(int i=0;i<lampCount;i++){
+  vec2 d=lamps[i].xy-p.xy;
+  if(dot(d,d)<hues[i].w*hues[i].w)lamp[reached++]=i;
+ }
+ float fire=0.,search=0.;
+ for(int k=0;k<reached;k++){
+  int i=lamp[k];
   vec3 d=lamps[i].xyz-p;
   float power=beam(i,-d,p.z,blur);
   if(power<=0.)continue;
@@ -413,7 +422,7 @@ void main(){
   float bank=sin(w.x*1.3+sin(w.y*1.7+mist.z*.04))+sin(w.y*2.1+1.7*sin(w.x*.9))+.5*sin(w.x*3.7+w.y*2.9+mist.z*.09);
   float veil=mist.x*smoothstep(-.4,2.1,bank)*exp(-max(tall,0.)*.75)*smoothstep(2.5,9.,r);
   vec3 tint=fogColor*2.1+night.rgb*.12;
-  for(int i=0;i<lampCount;i++)tint+=hues[i].rgb*beam(i,p-lamps[i].xyz,p.z,0.)*.16;
+  for(int k=0;k<reached;k++)tint+=hues[lamp[k]].rgb*beam(lamp[k],p-lamps[lamp[k]].xyz,p.z,0.)*.16;
   c=mix(c,tint,min(veil,.9));
  }
  float air=1.-exp(-r*fog);

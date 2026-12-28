@@ -1,38 +1,31 @@
 import { stride, type Volume, type Volumes } from '../body/core/volume.ts'
+import { least } from '../core/math.ts'
 import type { Kit } from './gl.ts'
 
-// 人物と敵の断面の置き場。棚がいっぱいになったら空け、描く分だけ詰め直す。
+// 人物と敵の断面の置き場。いっぱいになったら空け、描く分だけ詰め直す。
 const room = { w: 256, d: 256, h: 128 } as const
+type Box = { x: number; y: number; z: number; w: number; d: number; h: number }
 class Racks {
-  private slabs: { z: number; h: number; rows: { y: number; d: number; x: number }[] }[] = []
-  private top = 0
+  private free: Box[] = [{ x: 0, y: 0, z: 0, ...room }]
+  // 収まる中でいちばん小さい空きに置き、残りを上、奥、横の3つの空きに分ける。
   place(w: number, d: number, h: number) {
-    const height = Math.ceil(h / 4) * 4,
-      depth = Math.ceil(d / 4) * 4
-    if (w > room.w || depth > room.d || height > room.h) throw Error('断面の寸法が大きすぎます')
-    const fresh = this.top + height <= room.h
-    // 新しい段を作れなくなったら、高さや奥行きの合わない段の空きも使う。
-    for (const slack of fresh ? [8] : [8, Infinity])
-      for (const slab of this.slabs) {
-        if (slab.h < h || slab.h > height + slack) continue
-        for (const row of slab.rows)
-          if (row.d >= d && row.d <= depth + slack && row.x + w <= room.w) {
-            const { x } = row
-            row.x += w
-            return [x, row.y, slab.z] as const
-          }
-        const last = slab.rows.at(-1)!,
-          y = last.y + last.d
-        if (y + depth <= room.d) {
-          slab.rows.push({ y, d: depth, x: w })
-          return [0, y, slab.z] as const
-        }
-      }
-    if (!fresh) return undefined
-    const z = this.top
-    this.slabs.push({ z, h: height, rows: [{ y: 0, d: depth, x: w }] })
-    this.top += height
-    return [0, 0, z] as const
+    if (w > room.w || d > room.d || h > room.h) throw Error('断面の寸法が大きすぎます')
+    const box = least(
+      this.free.filter((b) => b.w >= w && b.d >= d && b.h >= h),
+      (b) => b.w * b.d * b.h,
+    )
+    if (!box) return undefined
+    const { x, y, z } = box
+    this.free.splice(
+      this.free.indexOf(box),
+      1,
+      ...[
+        { ...box, z: z + h, h: box.h - h },
+        { ...box, y: y + d, d: box.d - d, h },
+        { ...box, x: x + w, w: box.w - w, d, h },
+      ].filter((b) => b.w > 3 && b.d > 3 && b.h > 3),
+    )
+    return [x, y, z] as const
   }
 }
 export class Crowd {
@@ -64,7 +57,23 @@ export class Crowd {
     const old = this.seats.get(model)
     if (old?.epoch === this.epoch) return old.at
     const at = this.racks.place(model.w, model.d, model.h)
-    if (!at) return undefined
+    if (at) this.load(model, at)
+    return at
+  }
+  // 1コマ分を背の高い順に詰める。来た順に詰めると空きが細切れになり、毎コマ空けて送り直すことになる。
+  private pack(list: Volumes) {
+    const racks = new Racks(),
+      models = [...new Set(list.models.slice(0, list.count))].toSorted(
+        (a, b) => b.h - a.h || b.d - a.d,
+      ),
+      spots = models.map((m) => racks.place(m.w, m.d, m.h))
+    if (!spots.every((at) => at !== undefined)) return false
+    this.racks = racks
+    this.epoch++
+    for (const [i, m] of models.entries()) this.load(m, spots[i]!)
+    return true
+  }
+  private load(model: Volume, at: readonly [number, number, number]) {
     const { gl } = this.kit
     for (const [slot, data] of [
       [4, model.colors],
@@ -84,7 +93,6 @@ export class Crowd {
       )
     }
     this.seats.set(model, { epoch: this.epoch, at })
-    return at
   }
   draw(list: Volumes, start = 0, stop = list.count) {
     const { gl } = this.kit
@@ -109,7 +117,7 @@ export class Crowd {
         )
         gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, end - from)
       }
-      if (end < stop) {
+      if (end < stop && !this.pack(list)) {
         this.racks = new Racks()
         this.epoch++
       }

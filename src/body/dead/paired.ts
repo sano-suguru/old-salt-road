@@ -43,7 +43,7 @@ const seam = () =>
     ),
   )
 // 赤と青に分けると、画面に出る大きさでも二人だと分かる。
-const hers: Dress = { skin: 0x86858a, cloth: 0x7b2a35, trim: 0x3a3230, hair: 0x1c181d }
+const hers: Dress = { skin: 0x86858a, cloth: 0x5e2c24, trim: 0x3a3230, hair: 0x1c181d }
 const his: Dress = { skin: 0x7c7f78, cloth: 0x33405a, trim: 0x33303a, hair: 0x4a2f20 }
 const cycle = 1.05,
   spread = 0.12

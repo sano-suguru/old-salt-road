@@ -161,6 +161,7 @@ export class Stage {
     far: WebGLFramebuffer
     aura: WebGLFramebuffer
     spare: WebGLFramebuffer
+    glow: WebGLFramebuffer
     done: [WebGLFramebuffer, WebGLFramebuffer]
   }
   private pictures!: {
@@ -168,6 +169,7 @@ export class Stage {
     trimmed: WebGLTexture
     done: [WebGLTexture, WebGLTexture]
     veil: [WebGLTexture, WebGLTexture]
+    glow: WebGLTexture
   }
   private airVao!: WebGLVertexArrayObject
   private airBuffer!: WebGLBuffer
@@ -276,8 +278,9 @@ export class Stage {
     const lit = kit.plane('picture', gl.RGB10_A2, W, H),
       trimmed = kit.plane('picture', gl.RGB10_A2, W, H)
     const done = two(() => kit.plane('previous', gl.RGBA8, W, H))
-    const veil = two(() => kit.plane('aura', gl.RGB10_A2, W / 4, H / 4, true))
-    this.pictures = { lit, trimmed, done, veil }
+    const veil = two(() => kit.plane('aura', gl.RGB10_A2, W / 4, H / 4, true)),
+      glow = kit.plane('aura', gl.RGB10_A2, W, H, true)
+    this.pictures = { lit, trimmed, done, veil, glow }
     this.frames = {
       moving,
       surface,
@@ -287,6 +290,7 @@ export class Stage {
       trimmed: kit.target([trimmed]),
       aura: kit.target([veil[0]]),
       spare: kit.target([veil[1]]),
+      glow: kit.target([glow]),
       done: [kit.target([done[0]]), kit.target([done[1]])],
       far: kit.target([kit.plane('far', gl.RGB10_A2, W, H)]),
     }
@@ -850,7 +854,7 @@ export class Stage {
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, s.air.count)
       gl.disable(gl.BLEND)
     }
-    const { trim, gather, blur, finish } = programs
+    const { trim, gather, blur, widen, finish } = programs
     const { offing } = s
     if (offing) {
       const p = programs.offing
@@ -895,11 +899,15 @@ export class Stage {
     gl.uniform2i(blur.at('way'), 0, 1)
     this.full()
     kit.bind('aura', this.pictures.veil[0])
+    gl.viewport(0, 0, W, H)
+    gl.useProgram(widen.p)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.glow)
+    this.full()
+    kit.bind('aura', this.pictures.glow)
 
     // 表示を切り替える間は、切り替える前の画面を残して溶かす。
     if (this.blend === 0 || !this.melting) this.current = 1 - this.current
     this.melting = this.blend > 0
-    gl.viewport(0, 0, W, H)
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.done[this.current]!)
     kit.bind('picture', this.pictures.trimmed)
     kit.bind('previous', this.pictures.done[1 - this.current]!)
@@ -1082,6 +1090,7 @@ function compile(kit: Kit) {
     offing: make('offing', screen, coast.offing),
     gather: make('gather', screen, post.gather),
     blur: make('blur', screen, post.blur),
+    widen: make('widen', screen, post.widen),
     bloom: make('bloom', screen, post.bloom),
     finish: make('finish', screen, post.finish),
   }
