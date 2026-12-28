@@ -81,7 +81,7 @@ const rock = (
   hi: [r, r, h],
   form,
   slack: 0.16,
-  growth: { moss: 0.45, ...growth },
+  growth: { moss: 0.45, grass: 0.2, ...growth },
   solids,
 })
 const bluff = (tall: number, seed: number): Part => ({
@@ -215,7 +215,6 @@ export const nature: Parts = {
   rockA: rock(0.95, 0.95, wrap(outcrop(0.62, 3, 2)), bulk(1, 0.8, 0.6, 'stone'), { seed: 1 }),
   rockB: rock(1.15, 1.1, wrap(outcrop(0.72, 8, 3)), bulk(1.2, 1, 0.7, 'stone'), {
     seed: 2,
-    grass: 0.2,
   }),
   rockC: rock(
     1.1,
@@ -232,7 +231,6 @@ export const nature: Parts = {
   rockBig: rock(2.4, 2.4, wrap(outcrop(1.6, 5, 4)), bulk(2.6, 2.1, 1.7, 'stone'), {
     seed: 4,
     moss: 0.5,
-    grass: 0.2,
     ivy: 0.04,
   }),
   rockBigB: rock(
@@ -258,7 +256,7 @@ export const nature: Parts = {
       ]),
     ),
     bulk(2, 1.4, 0.35, 'stone'),
-    { seed: 5, moss: 0.35, grass: 0.2 },
+    { seed: 5, moss: 0.35 },
   ),
   scree: rock(1.85, 0.95, wrap(scree(3)), bulk(2.2, 1.4, 0.4, 'stone'), { moss: 0.2 }),
   standingStone: rock(0.9, 2.5, wrap(monolith), bulk(0.85, 0.55, 2.1, 'stone'), {

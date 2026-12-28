@@ -349,10 +349,15 @@ function dress(kind: number, i: number, j: number, x: number, y: number, second:
     }
     default: {
       set(tone.earth, 0.3 + fine * 0.22 + (broad - 0.5) * 0.24, swell - 0.04 + (fine - 0.5) * 0.11)
-      if (cloud(x * 0.42, y * 0.42, 40) > 0.62) {
+      // ぬかるみ。升の値をそのまま切ると縁がまっすぐになるので、ゆがめてほつれさせる。
+      const sog =
+        cloud(x * 0.42 + (fine - 0.5) * 0.5, y * 0.42 + (broad - 0.5) * 0.9, 40) +
+        (fine - 0.5) * 0.16 -
+        0.62
+      if (sog > 0) {
         out.t = tone.mire
-        out.s = 0.32 + (fine - 0.5) * 0.24
-        out.z = swell - 0.08
+        out.s = 0.4 - 0.14 * step(0, 0.12, sog) + (fine - 0.5) * 0.24
+        out.z = swell - 0.04 - 0.05 * step(0, 0.08, sog)
       }
       // 小石は寄り集まる。一様に撒くと、広い土の面が平らな砂粒に見える。
       const c = chance(i >> 1, j >> 1, 19),

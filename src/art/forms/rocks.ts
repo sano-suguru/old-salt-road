@@ -77,7 +77,7 @@ export const outcrop = (size: number, seed: number, count: number) => {
       return {
         x: Math.cos(turn) * off,
         y: Math.sin(turn) * off,
-        z: size * k * (i ? 0.2 : 0.32),
+        z: size * k * (i ? 0.08 : 0.16),
         a: size * k,
         b: size * k * (0.66 + 0.24 * r(i, 4)),
         c: size * k * (0.6 + 0.34 * r(i, 5)),
