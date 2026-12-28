@@ -634,9 +634,18 @@ export class Stage {
     const reach = who.map((h) =>
       cut ? depart(cut.cut, { ...h, z: h.z + h.tall / 2 }, s.camera.angle) : 60,
     )
+    // 街灯や柱のような細い物は、巨体の芯に重なっても、巨体を隠しはしない。
+    const ca = Math.cos(s.camera.angle),
+      sa = Math.sin(s.camera.angle)
+    const beside = (h: Shot['hero'], k: number) => {
+      const { x, y, z, tall } = h
+      return { x: x + k * tall * ca, y: y - k * tall * sa, z, tall }
+    }
+    const parts = who.map((h) => (h.tall > 2.4 ? [beside(h, -0.2), h, beside(h, 0.2)] : [h]))
     return [...this.paint.items()].filter(
       (it) =>
-        this.paint.alive(it) && who.some((h, i) => this.hides(it, h, s.camera, 0.4, reach[i])),
+        this.paint.alive(it) &&
+        parts.some((l, i) => l.every((h) => this.hides(it, h, s.camera, 0.4, reach[i]))),
     )
   }
   // 堀の底や坂の下で、手前の地面が体の半分より上を隠しているか。
