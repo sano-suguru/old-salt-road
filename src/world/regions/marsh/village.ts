@@ -207,6 +207,9 @@ function nave(s: Site) {
     doors: { 0: { open: true }, 1: false, 2: false, 3: false },
     leaf: 'doorOld',
   })
+  // 会衆が突き破ると、西の壁は口が開いたまま戻らない。
+  s.put('chapelGable', 758, 545, { z: chapelBed, when: '!chapelBroken' })
+  s.put('chapelBreach', 758, 545, { z: chapelBed, when: 'chapelBroken' })
   const [hall, , belfry] = chapel.rooms
   furnish(s, 'belfry', chapel, {
     鐘のあった部屋: [

@@ -1,4 +1,4 @@
-import { clamp, dist, toward, type Spot } from '../../core/math.ts'
+import { clamp, dist, toward, wrap, type Spot } from '../../core/math.ts'
 import { flood } from '../../world/regions/marsh/land.ts'
 import type { FoeDef } from '../data/foes.ts'
 import { deeds, tryBlow } from '../foes/blow.ts'
@@ -35,6 +35,7 @@ export function congregation(g: Game, f: Foe, d: FoeDef, v: View) {
     else halt(f)
     return
   }
+  if (assault(g, f, d)) return
   if (rouse(g, f, v, { pause: 1.3, lose: 10 })) {
     const t = v.target ?? f.seen
     if (!t) return
@@ -74,6 +75,58 @@ export function congregation(g: Game, f: Foe, d: FoeDef, v: View) {
   else halt(f)
   if ((g.tick + f.seed) % 190 === 0) g.sound('bubble', f, 0, { who: f.kind, far: 26 })
 }
+// 礼拝堂へ逃げ込んだ相手は、西の壁を破って追う。塔の階段から上には、破った後も手が届かない。
+export const gable = { layer: 0, x: 752.6, y: 545, z: flood.high }
+const front = { layer: 0, x: gable.x - 3.2, y: gable.y, z: flood.high - 2.2 }
+const sheltered = (g: Game) =>
+  g.site.room({ ...g.state.hero, z: g.state.hero.z + 0.2 })?.house.item.part === 'chapelSunken'
+function assault(g: Game, f: Foe, d: FoeDef) {
+  if (g.flag('chapelBroken') || !sheltered(g) || g.state.hero.dead !== undefined) {
+    delete f.form['ram']
+    return false
+  }
+  if (!f.form['ram']) {
+    if (f.mind !== 'chase' || dist(f, front) > 34) return false
+    f.form['ram'] = 1
+  }
+  if (dist(f, front) > 0.7) {
+    go(g, f, d, front, { speed: d.fast * 1.25 })
+    return true
+  }
+  halt(f)
+  face(f, d, gable)
+  if (Math.abs(wrap(toward(f, gable) - f.facing)) > 0.2) return true
+  f.act = { name: 'ram', t: 0, beat: [84, 10, 60], struck: [] }
+  g.say('西の壁が軋み、石の隙間から水が噴き出した')
+  return true
+}
+// 壁が持ちこたえている間、押すたびに軋みと水音を出す。
+export function strain(g: Game) {
+  const f = village(g),
+    t = f?.act?.name === 'ram' ? f.act.t : -1
+  if (t < 0 || t >= f!.act!.beat[0]) return
+  if (t % 14 === 1) g.sound('pour', gable, 0, { far: 30 })
+  if (t !== 6 && t !== 28 && t !== 55) return
+  g.sound(t === 6 ? 'creak' : 'crack', gable, 0, { stuff: 'stone', far: 40 })
+  g.sound('splash', { ...gable, x: gable.x + 0.9 }, 0, { far: 24 })
+  if (dist(gable, g.state.hero) < 24)
+    g.news.push({ kind: 'shake', force: 0.2 + t * 0.005, long: 10 })
+}
+deeds['ram'] = (g, f) => {
+  const h = g.state.hero
+  g.set('chapelBroken')
+  delete f.form['ram']
+  g.sound('collapse', gable, 40, { by: f.id, stuff: 'stone' })
+  for (const y of [-1.6, 0, 1.6])
+    g.sound('splash', { ...gable, x: gable.x + 1.2, y: gable.y + y }, 0, { far: 40 })
+  if (dist(gable, h) < 40) {
+    g.news.push({ kind: 'shake', force: 1, long: 26 })
+    g.say('礼拝堂の西の壁が破れた。舟でも通れる')
+  }
+  // 崩れた石と波は、壁際にいる者だけに届く。
+  if (h.layer || dist(gable, h) > 3 || h.z > gable.z + 1.5) return
+  harmHero(g, { harm: 20, how: 'crush', by: f.id, from: 0, push: 2.6 })
+}
 // 相手に手の届く、いちばん近い深みを選ぶ。
 function beside(g: Game, f: Foe, t: Spot) {
   let best: Spot | undefined,
@@ -83,6 +136,8 @@ function beside(g: Game, f: Foe, t: Spot) {
       const x = t.x + Math.cos((k * Math.PI) / 6) * r,
         y = t.y + Math.sin((k * Math.PI) / 6) * r,
         z = g.space.water(f.layer, x, y) - 2.2
+      // 建物の中には、体が入らない。
+      if (g.site.room({ layer: f.layer, x, y, z: z + 2 })) continue
       if (z - g.space.ground(f.layer, x, y) < -0.6 || !g.space.free(f.layer, x, y, z, 1.3, 2))
         continue
       const s = r * 1.5 + Math.hypot(x - f.x, y - f.y)

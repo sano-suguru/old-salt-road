@@ -5,23 +5,80 @@ import type { Part, Solid } from '../part.ts'
 import { box, nearest, put, stuff } from '../shapes.ts'
 import { vane } from './emblem.ts'
 import { weeds } from './marsh-water.ts'
-import { blockwork, flags, wall } from './stonework.ts'
+import { debris } from './cityrubble.ts'
+import { blockwork, flags, wall, type Wall } from './stonework.ts'
 import { pent, poles, type Pole } from './timberwork.ts'
 
 const half = Math.PI / 2
 
 const lancet = (u: number) => ({ u, z: 2.1, w: 0.85, h: 2.7, arch: 'point', fit: 'lead' }) as const
 
+const x0 = -5.6,
+  y = 3.15,
+  tall = 6,
+  thick = 0.5,
+  pitch = 0.74,
+  crest = tall + y * Math.tan(pitch)
+// 西の妻壁。沼の会衆に破られると、口の開いた形に替わる。
+const gable = (o: Partial<Wall>): Bit =>
+  wall({
+    a: [x0 + thick / 2, -y],
+    b: [x0 + thick / 2, y],
+    z0: -0.35,
+    z1: crest,
+    thick,
+    seed: 7,
+    damp: 4.4,
+    tall: 0.46,
+    wide: 0.9,
+    drop: (u) => Math.max(0, Math.abs(u - y) * Math.tan(pitch) - 0.2),
+    ...o,
+  })
+export const chapelGable = (): Part =>
+  build(
+    [-6.2, -3.6, -0.35],
+    [-4.9, 3.6, crest + 0.4],
+    [gable({ holes: [{ u: y, z: 1.9, w: 1.7, h: 3.7, arch: 'point', fit: 'lead' }] })],
+    { moss: 0.36, ivy: 0.05, seed: 5 },
+  )
+// 舟が通れる幅で、水の上は背の高さまで抜けている。石は内側へ崩れ、両脇に寄っている。
+export const chapelBreach = (): Part =>
+  build(
+    [-7.6, -3.7, -0.35],
+    [-1.9, 3.7, crest + 0.4],
+    [
+      gable({
+        holes: [{ u: y, z: -0.35, w: 3.5, h: 6.6, arch: 'point', open: true, plain: true }],
+        tear: (u, z) =>
+          Math.hypot((u - y + 0.12 * (z - 3)) * 1.55, (z - 3.1) * 0.8) -
+          2.75 +
+          (cloud(u * 1.3, z * 1.3, 31) - 0.5) * 1.9 +
+          (cloud(u * 3.4, z * 3.4, 32) - 0.5) * 0.7,
+      }),
+      {
+        form: join(
+          debris(-3.5, -1.9, 1.25, 0.75, 0.5, 41, 12, 2),
+          debris(-3.4, 2, 1.2, 0.7, 0.45, 43, 11, 2),
+          debris(-6.5, -1.9, 0.8, 0.8, 0.35, 47, 7, 1),
+          // 倒れ込んだ棟木と、抜けかけた垂木。
+          poles([
+            { a: [-5.2, 2.5, 6.1], b: [-3.2, 1.7, 0.4], r: 0.12 },
+            { a: [-5.5, -2.3, 6.5], b: [-6.7, -1.5, 5.1], r: 0.09 },
+            { a: [-5.4, 1.2, 7.4], b: [-6.5, 0.8, 6.3], r: 0.08 },
+          ]),
+          weeds([
+            [-5.3, -1.5, 5.9, 1.3],
+            [-5.3, 1.3, 6, 1.6],
+          ]),
+        ),
+      },
+    ],
+    { moss: 0.3, seed: 6 },
+  )
 // 沈んだ礼拝堂。床は z=0、身廊の天井は 6 m。水がある間は塔の上の戸口 z=6.5 から入り、
 // 石段を下りて身廊へ出る。身廊の中央は楔のために空ける。
 export function chapelSunken(): Part {
-  const x0 = -5.6,
-    x1 = 2,
-    y = 3.15,
-    tall = 6,
-    thick = 0.5,
-    pitch = 0.74
-  const crest = tall + y * Math.tan(pitch)
+  const x1 = 2
   const tx = x1 + 2.35,
     r = 2.35,
     high = 9.25,
@@ -54,19 +111,6 @@ export function chapelSunken(): Part {
       tall: 0.46,
       wide: 0.9,
       holes: [1.8, 4.2, 6].map(lancet),
-    }),
-    wall({
-      a: [x0 + thick / 2, -y],
-      b: [x0 + thick / 2, y],
-      z0: -0.35,
-      z1: crest,
-      thick,
-      seed: 7,
-      damp: 4.4,
-      tall: 0.46,
-      wide: 0.9,
-      holes: [{ u: y, z: 1.9, w: 1.7, h: 3.7, arch: 'point', fit: 'lead' }],
-      drop: (u) => Math.max(0, Math.abs(u - y) * Math.tan(pitch) - 0.2),
     }),
     wall({
       a: [x1 - thick / 2, y],

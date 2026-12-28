@@ -1,6 +1,6 @@
 import { dist } from '../../core/math.ts'
 import { drain, flood } from '../../world/regions/marsh/land.ts'
-import { fallen, regather } from '../bosses/congregation.ts'
+import { fallen, regather, strain } from '../bosses/congregation.ts'
 import { runner, scene } from '../events.ts'
 import { mood } from '../foes/dead.ts'
 import { spawn } from '../foes/spawn.ts'
@@ -63,6 +63,7 @@ runner((g) => {
   tide(g)
   named(g)
   regather(g)
+  strain(g)
   if (g.tick % 15 === 0 && !g.flag('congregationDown'))
     if (g.state.foes.some((f) => f.kind === 'congregation' && f.dead !== undefined)) fallen(g)
 })

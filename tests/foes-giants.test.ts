@@ -8,7 +8,7 @@ const acts: Record<string, readonly string[]> = {
   troll: ['slam', 'sweep', 'throw', 'push'],
   basilisk: ['breath', 'bite', 'tail', 'cry'],
   bowel: ['rear', 'lunge', 'dive'],
-  congregation: ['slam', 'grasp', 'wail', 'split'],
+  congregation: ['slam', 'grasp', 'wail', 'split', 'ram'],
   knell: ['toll', 'stomp', 'sweep'],
   caller: ['call', 'lash', 'snatch', 'recoil'],
   eye: ['glare', 'blink', 'burst'],

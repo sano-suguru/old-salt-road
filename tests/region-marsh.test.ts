@@ -247,6 +247,69 @@ describe('沼の会衆', () => {
     expect(log.said).toContain('舟がひっくり返った')
   })
 })
+const chased = (x: number, y: number, z: number) => {
+  const g = meet({ x, y, z })
+  angry(g)
+  return g
+}
+describe('礼拝堂の壁', () => {
+  test('礼拝堂へ逃げ込むと、2秒以上の予告の後に西の壁が破れ、元に戻らない', () => {
+    const g = chased(754, 545, 5.1),
+      h = g.state.hero
+    let began = 0
+    const log = run(g, 60 * 30, {}, () => {
+      if (!began && boss(g).act?.name === 'ram') began = g.tick
+      // 予告の間は、まだ手が届かない。
+      if (!g.flag('chapelBroken')) expect(h.hp).toBeGreaterThan(90)
+      return g.flag('chapelBroken') > 0
+    })
+    expect(g.flag('chapelBroken')).toBe(1)
+    expect(g.tick - began).toBeGreaterThan(60)
+    expect(log.said).toContain('西の壁が軋み、石の隙間から水が噴き出した')
+    expect(log.cues.some((c) => c.name === 'crack')).toBe(true)
+    // 壁際にいても、一度では倒れない。
+    expect(h.hp).toBeLessThan(95)
+    expect(h.hp).toBeGreaterThan(50)
+    const next = new Game(structuredClone(g.state), g.site)
+    begin(next, false)
+    expect(next.space.free(0, 752.6, 545, flood.high, 0.6, 1.7)).toBe(true)
+  })
+  test('奥か塔へ離れていれば無傷で、塔の上には破った後も手が届かない', () => {
+    const g = chased(762.6, 546.1, 8.4),
+      { hero } = g.state
+    run(g, 60 * 30, {}, () => g.flag('chapelBroken') > 0)
+    expect(g.flag('chapelBroken')).toBe(1)
+    run(g, 20 * 30)
+    expect(hero.hp).toBeGreaterThan(95)
+  })
+  test('破れた口は舟で通れ、破れる前は通れない', () => {
+    for (const broken of [0, 1]) {
+      const g = marsh({ x: 746, y: 545, z: 5.1 }),
+        v = g.state.vehicles.find((o) => o.kind === 'boat' && o.x > 700)!
+      if (broken) g.set('chapelBroken')
+      Object.assign(v, { x: 746, y: 545, z: 5.1, turn: 0, v: 0 })
+      g.state.hero.boat = v.id
+      run(g, 9 * 30, { mx: 1 })
+      expect(v.x > 754, String(broken)).toBe(broken > 0)
+      const out = { x: v.x, y: v.y }
+      expect(g.site.room({ layer: 0, ...out, z: 5.3 }) !== undefined).toBe(broken > 0)
+    }
+  })
+  test('水を抜いた後も、破れた口から歩いて出入りでき、行き止まりを作らない', () => {
+    const site = build(1)
+    site.survey.land.levels[flood.name] = flood.low
+    site.survey.land.levels[drain.name] = drain.low
+    site.survey.land.refill()
+    const flags = ['marshLow', 'marshEbb', 'marshDry', 'chapelBroken']
+    expect(unreached(site, flags, 'marsh')).toEqual([])
+    const g = marsh({ x: 749, y: 545 })
+    g.set('chapelBroken')
+    empty(g)
+    Object.assign(g.state.hero, { x: 749, y: 545, z: g.space.stand(0, 749, 545, 3) })
+    run(g, 5 * 30, { mx: 1 })
+    expect(g.state.hero.x).toBeGreaterThan(752.8)
+  })
+})
 describe('深い水', () => {
   test('楔は戸口の外からは打てない', () => {
     const g = marsh({ x: 756.4, y: 547.6, z: 0.6 })
