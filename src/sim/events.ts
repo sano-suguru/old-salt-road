@@ -17,7 +17,11 @@ export type Scene = {
   beats: readonly Beat[]
 }
 export const scenes = new Map<string, Scene>()
-export const scene = (s: Scene) => scenes.set(s.id, s)
+const keyed = new Map<string, Scene>()
+export const scene = (s: Scene) => {
+  scenes.set(s.id, s)
+  keyed.set(`scene/${s.id}`, s)
+}
 // 地域ごとの常設の仕掛け。毎 tick 呼ぶ。
 const runners: ((g: Game) => void)[] = []
 export const runner = (f: (g: Game) => void) => runners.push(f)
@@ -27,9 +31,8 @@ export function runEvents(g: Game) {
   for (const f of runners) f(g)
   // 心臓が止まった後は、死者の出来事を起こさない。
   if (h.dead !== undefined || h.asleep || state.ending === 'stop') return
-  for (const s of scenes.values()) {
-    const key = `scene/${s.id}`,
-      t = state.flags[key]
+  for (const [key, s] of keyed) {
+    const t = state.flags[key]
     if (t === undefined) {
       if (s.layer !== h.layer || Math.hypot(s.x - h.x, s.y - h.y) > s.r || (s.if && !s.if(g)))
         continue
