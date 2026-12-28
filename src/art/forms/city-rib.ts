@@ -1,10 +1,11 @@
-import { hit, type Form } from '../bake.ts'
+import type { Form } from '../bake.ts'
 import { chance, cloud, grain } from '../grain.ts'
 import { wrap, type Part } from '../part.ts'
 import { hull, put, stuff } from '../shapes.ts'
 import { tone } from '../tones.ts'
 import { rags } from './limb.ts'
 import { bars, curve, join } from './relics.ts'
+import { both, flip, snapped, type Cut } from './snap.ts'
 import { sinew } from './sinew.ts'
 import { boards, deck, pent } from './timberwork.ts'
 import { ribcage } from './town.ts'
@@ -33,7 +34,6 @@ const unit = (v: P): P => {
   const l = Math.hypot(...v)
   return [v[0] / l, v[1] / l, v[2] / l]
 }
-type Cut = (x: number, y: number, z: number) => number
 // t の所の割れ口。先の側が正になる。尾根ごとに長さを変え、ささくれさせる。
 const breakAt = (t: number, seed: number): Cut => {
   const p = spine(t),
@@ -47,37 +47,6 @@ const breakAt = (t: number, seed: number): Cut => {
     )
   }
 }
-// 割れ口から先を捨て、断面に骨の殻と、細かい穴の開いた中身を見せる。
-const snapped =
-  (form: Form, cut: Cut): Form =>
-  (x, y, z) => {
-    const c = cut(x, y, z)
-    if (c > 0) {
-      put(Math.max(c * 0.7, 0.01), stuff.bone)
-      return
-    }
-    const before = hit.d
-    form(x, y, z)
-    const deep = hit.d
-    if (c < -0.25 || deep >= before || deep >= c) return
-    hit.d = 1e9
-    const hole = cloud(x * 5, y * 5, z * 5)
-    put(
-      Math.max(deep, c * 0.7 + (deep < -0.22 ? 0.22 * (hole - 0.3) : 0)),
-      stuff.tint,
-      deep < -0.22 && hole > 0.5 ? tone.clay : tone.bone,
-      deep < -0.22 ? 0.72 - 0.7 * hole : 0.8,
-      1,
-    )
-  }
-const flip =
-  (cut: Cut): Cut =>
-  (x, y, z) =>
-    -cut(x, y, z)
-const both =
-  (a: Cut, b: Cut): Cut =>
-  (x, y, z) =>
-    Math.max(a(x, y, z), b(x, y, z))
 const marks = [0.12, 0.34, 0.62] as const
 const [low, mid, high] = [breakAt(marks[0], 3), breakAt(marks[1], 8), breakAt(marks[2], 14)]
 const growth = { ivy: 0.11, moss: 0.35, seed: 6 }

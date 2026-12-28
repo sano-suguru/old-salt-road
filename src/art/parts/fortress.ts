@@ -1,6 +1,14 @@
 import { gatehouse, keepHall, keepLord, keepOld } from '../forms/fortress-keep.ts'
 import { boneChapel, fortStable, garrison } from '../forms/fortress-quarters.ts'
-import { eyeDrip, eyeLamp, eyePull, eyeTower } from '../forms/fortress-lamp.ts'
+import {
+  eyeDrip,
+  eyeFallen,
+  eyeLamp,
+  eyeLampBroken,
+  eyePull,
+  eyeTower,
+  eyeTowerTop,
+} from '../forms/fortress-lamp.ts'
 import { eyeDoor, socketLedge, socketStair, socketWall } from '../forms/fortress-sockets.ts'
 import {
   ballista,
@@ -42,6 +50,11 @@ export const fortress: Parts = {
   wellFort: boneWell(),
   prisonShaft: shaft(),
   eyeTower,
+  eyeTowerTop,
+  // 上が落ちた後の塔。形は同じで、名を分けて、もう見上げさせない。
+  eyeStump: eyeTower,
+  eyeFallen,
+  eyeLampBroken,
   eyeLamp0: eyeLamp(0.15),
   eyeLamp1: eyeLamp(0.55),
   eyeLamp2: eyeLamp(1),

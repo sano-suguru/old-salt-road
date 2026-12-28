@@ -216,3 +216,26 @@ describe('都の東の柱', () => {
     expect(g.state.hero.hp).toBeGreaterThan(40)
   })
 })
+describe('城塞の灯りの塔', () => {
+  const f = by('lamp')
+  it('楔を打った所にいれば当たらない', () => {
+    const post = g.site.posts.find((p) => p.id === 'stake/fortress/stake')!
+    stand({ ...post, x: post.x + 1.6, y: post.y + 0.6 })
+    g.set('stake/fortress', 1)
+    run(g, 2)
+    expect(g.flag(begun(f))).toBeGreaterThan(0)
+    wait(f)
+    expect(g.state.hero.hp).toBe(100)
+  })
+  it('灯りが口の歯を砕き、骨の門を通らずに中庭へ出られる。前後とも、どこへも行ける', () => {
+    const inside = spot(g, f, 9.4, -0.9),
+      outside = spot(g, f, 16, -0.6)
+    const way = () => stroll(new Router(new Space(g.site)), inside, outside)
+    expect(way()).toBeGreaterThan(24)
+    g.set(begun(f), 1)
+    g.set(done(f), 1)
+    expect(way()).toBeLessThan(10)
+    for (const flags of [[], ['stake/fortress'], [begun(f), done(f), 'stake/fortress']])
+      expect(unreached(g.site, flags, 'fortress'), flags.join()).toEqual([])
+  })
+})

@@ -83,7 +83,7 @@ const sights: Readonly<Record<string, number>> = {
   watchtower: 0,
 }
 // 見上げるほど高い塔と、頂の高さ。近づくと大きく引き、頂が画面に入るまで中心を上げる。
-const towers: Readonly<Record<string, number>> = { bloodTower: 19, eyeTower: 17.5 }
+const towers: Readonly<Record<string, number>> = { bloodTower: 19, eyeTower: 17.5, eyeStump: 9.4 }
 const under = { near: 27, k: ladder[steps.open - 2]!, half: 164, most: 80 } as const
 const looming = { tall: 6, near: 20, k: ladder[steps.open - 1]!, most: 70 } as const
 // 高さ top の頂が画面の上の端に届くまで、中心を上げる長さ（画素）。

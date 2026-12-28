@@ -44,7 +44,12 @@ export function hall(s: Site) {
   // 口の縁。歯の列は腰の高さで、光は通すが、歩いては越えられない。
   for (let i = -4; i <= 4; i++) {
     const p = around(i * 0.292, 11.7)
-    s.put('toothRow', p.x, p.y, { turn: socket.face + i * 0.292 - quarter, size: 0.62 })
+    s.put('toothRow', p.x, p.y, {
+      turn: socket.face + i * 0.292 - quarter,
+      size: 0.62,
+      // 真ん中の列は、落ちた灯りが砕く。
+      ...(i === 0 && { when: '!fell/lamp' }),
+    })
   }
   for (const a of [-1.34, 1.34]) {
     const p = around(a, 12.4)
