@@ -780,6 +780,8 @@ export class Backdrop {
       this.stale = false
       this.rested = clock
       this.shade(this.now, v, this.at)
+      // 抜いた所だけ古い日影が残ると、体の周りに明るさの違う輪が見える。
+      this.bareAt = undefined
     }
     return swapped
   }

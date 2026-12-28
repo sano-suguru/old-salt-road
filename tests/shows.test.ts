@@ -35,6 +35,7 @@ describe('敵の姿', () => {
     expect(facing({}, 0, 5)).toBe(false)
     expect(facing({}, -5)).toBe(false)
     expect(facing({}, -1.1)).toBe(true)
+    expect(facing({}, -2.1)).toBe(true)
   })
   it('背後の者も、襲いかかる動きに入ると見える', () => {
     const g = arena()

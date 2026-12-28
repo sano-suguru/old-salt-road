@@ -93,6 +93,10 @@ export function heroSubject(g: Game, p: Place, k: number, beat: number): Subject
     back: held(h.back),
     form: {},
   }
+  if (h.asleep?.bed) {
+    const { x, y, z, turn } = h.asleep.bed
+    Object.assign(s, { x, y, z, facing: turn })
+  }
   if (h.hurt && g.tick - h.hurt < 60) s.hurt = (g.tick - h.hurt - 1 + k) / rate
   if (h.stagger > 0) s.stagger = h.stagger / rate
   if (h.dead !== undefined) {

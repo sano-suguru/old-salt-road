@@ -119,7 +119,22 @@ describe('夜に家へ逃げ込む', () => {
     expect(offers(g).some((o) => o.text === '壁の跡を見る')).toBe(true)
     const f = put(g, 'walker', 0, 7, hunting(g))
     f.seen = { layer: 0, x: h.x, y: h.y, z: h.z, t: g.tick }
-    expect(offers(g)[0]!.text).toBe('戸を開ける')
+    expect(offers(g)[0]!.text).toBe('外の戸を開ける')
+  })
+  it('部屋の多い家では、外へ出る戸と部屋の間の戸を呼び分ける', () => {
+    const g = village(),
+      h = g.state.hero
+    const names = (x: number, y: number, facing: number) => {
+      Object.assign(h, { layer: 0, x, y, facing })
+      h.z = g.space.stand(0, x, y, 12)
+      return offers(g).map((o) => o.text)
+    }
+    expect(names(424.6, 227.8, Math.PI / 2).join()).toContain('外の戸を')
+    const inner = g.site.doors.find(
+      (d) =>
+        d.house?.name === '薬屋' && d.kind === 'door' && d.z < 12 && Math.abs(d.x - 423.4) < 0.4,
+    )!
+    expect(names(inner.x + 0.8, inner.y, Math.PI).join()).toContain('中の戸を')
   })
   it('走る死者は、鍵のない戸でも開けずに体で叩く', () => {
     const { g, door, wait } = inside(['runner'])

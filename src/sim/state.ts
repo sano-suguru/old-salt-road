@@ -115,7 +115,8 @@ export type Hero = Pos & {
   stone: number
   // 梯子の途中。
   climbing?: { x: number; y: number; z0: number; z1: number; turn: number; up: boolean; t: number }
-  asleep?: { until: number; bed: number; place: string }
+  // bed は寝台の上の、体を置く所と頭から足への向き。
+  asleep?: { until: number; bed?: { x: number; y: number; z: number; turn: number } }
   hidden?: string
   dead?: number
   // 倒れた向きと理由。

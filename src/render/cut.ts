@@ -3,7 +3,9 @@ import type { Cut, Plane } from './backdrop.ts'
 import { cosB, sinB } from './screen.ts'
 
 // 今いる部屋の手前の壁と天井を切る面を求める。
-export function cutaway(r: Chamber, angle: number, z = r.z): { key: string; cut: Cut } {
+// back は部屋の奥の壁の面。体の周りだけ手前へ寄せて切る時に、奥の壁まで抜かないようにする。
+export type Opened = { key: string; cut: Cut; back: [Plane, Plane] }
+export function cutaway(r: Chamber, angle: number, z = r.z): Opened {
   const inset = 0.35
   // 塔の階段のように狭くて高い部屋では、頭の上の踊り場に隠れないよう、いる高さに合わせて上を切る。
   const step = 0.9,
@@ -34,7 +36,7 @@ export function cutaway(r: Chamber, angle: number, z = r.z): { key: string; cut:
     near: number,
     far: number,
     face: number,
-  ): [Plane, Plane, Plane] => {
+  ): [Plane, Plane, Plane, Plane] => {
     const f = ax * to[0] + ay * to[1] > 0 ? 1 : -1,
       nx = -ax * f,
       ny = -ay * f
@@ -44,15 +46,27 @@ export function cutaway(r: Chamber, angle: number, z = r.z): { key: string; cut:
       [nx, ny, nx * r.cx + ny * r.cy - near],
       [nx, ny, nx * item.x + ny * item.y + far],
       [nx, ny, nx * item.x + ny * item.y - face - 0.5],
+      [nx, ny, nx * r.cx + ny * r.cy + near + inset - 0.1],
     ]
   }
   const span = (k: 0 | 1, front: boolean) =>
     front ? ([-lo[k], hi[k]] as const) : ([hi[k], -lo[k]] as const)
-  const [nearA, farA, faceA] = plane(c, s, r.w / 2 - inset, ...span(0, c * to[0] + s * to[1] > 0)),
-    [nearB, farB, faceB] = plane(-s, c, r.d / 2 - inset, ...span(1, -s * to[0] + c * to[1] > 0))
+  const [nearA, farA, faceA, backA] = plane(
+      c,
+      s,
+      r.w / 2 - inset,
+      ...span(0, c * to[0] + s * to[1] > 0),
+    ),
+    [nearB, farB, faceB, backB] = plane(
+      -s,
+      c,
+      r.d / 2 - inset,
+      ...span(1, -s * to[0] + c * to[1] > 0),
+    )
   return {
     key: `${item.id}/${r.name}/${ceil.toFixed(1)}`,
     cut: { mode: 1, nearA, nearB, farA, farB, faceA, faceB, low: r.z + 0.92, ceil },
+    back: [backA, backB],
   }
 }
 // 切った所にある点か。シェーダの opening と同じ式で、炎のように断面を持たない物を消すのに使う。

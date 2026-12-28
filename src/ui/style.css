@@ -922,7 +922,8 @@ div.title {
   bottom: 7vh;
   display: grid;
   gap: calc(2 * var(--px));
-  min-width: calc(210 * var(--px));
+  /* 舟は画面の中央から右下へ伸びるので、項目は右の端にそろえ、舟に重ねない。 */
+  justify-items: end;
   text-shadow:
     0 0 calc(6 * var(--px)) #000,
     0 calc(1 * var(--px)) #000;
@@ -931,7 +932,7 @@ div.title {
 .title nav button:is(:hover, :focus) {
   background: none;
   box-shadow: none;
-  text-align: center;
+  text-align: right;
 }
 .title nav button {
   color: #a9a496;

@@ -617,6 +617,7 @@ export class App {
           (c) => play.send(c),
           redraw,
           () => this.screens.pop(),
+          target,
         ),
       )
     } else if (panel === 'record')

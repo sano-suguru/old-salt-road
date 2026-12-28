@@ -32,7 +32,7 @@ import { marks, shadows } from './marks.ts'
 import { airs, evening } from './airs.ts'
 import { between, folkSubject, foeSubject, heroSubject, type Was } from './poses.ts'
 import { ranges } from './ranges.ts'
-import { burrowing, shows } from './shows.ts'
+import { burrowing, shows, upstairs } from './shows.ts'
 import { settle, swarmed, veiled } from './swarm.ts'
 import { throb } from './throb.ts'
 
@@ -441,11 +441,7 @@ export class Scene {
       if (!f.alive || ['away', 'moving', 'band'].includes(f.place)) continue
       if (f.layer !== eye.layer || Math.hypot(f.x - h.x, f.y - h.y) > 22) continue
       const p = this.place(`folk/${f.id}`, f, k)
-      const other = site.room({ ...p, z: p.z + 0.2 })
-      const vis =
-        this.sight.sees(p) &&
-        !(other && !room && other.z > eye.z + 1.6) &&
-        !(other && room && other.house === room.house && Math.abs(other.z - room.z) > 1.2)
+      const vis = this.sight.sees(p) && !upstairs(g, eye, p)
       const fade = this.sight.fade(this.idOf(f.id), vis, seconds)
       if (fade <= 0.02) continue
       this.person(folkSubject(g, f, p, k, beat, fade), seconds)

@@ -222,7 +222,11 @@ export function topicsFor(g: Game, who: FolkId): Topic[] {
 }
 export const greeting = (g: Game, who: FolkId): readonly string[] => {
   const f = g.state.folk[who]
-  if (!f.met) return topics.find((t) => t.who === who && t.first)!.lines
+  if (!f.met) {
+    // 初めて会う人に、前の人が来た時の挨拶を続けて言わせない。
+    g.state.flags[`nth/${who}/${g.state.hero.nth}`] = 1
+    return topics.find((t) => t.who === who && t.first)!.lines
+  }
   if (oneOf(residents, who)) return [hello(g, who)]
   const said = arrivals[who][f.leg] ?? []
   return [said.find(([, when]) => !when || holds(g, who, [when]))?.[0] ?? '']
@@ -445,6 +449,7 @@ function apply(g: Game, who: FolkId, t: Topic) {
 function heal(g: Game) {
   const h = g.state.hero
   g.state.time += 0.6
+  const closed = h.wounds.some((w) => w.kind !== 'break')
   h.wounds = h.wounds.filter((w) => w.kind === 'break')
   for (const w of h.wounds) {
     w.dressed = true
@@ -452,6 +457,11 @@ function heal(g: Game) {
   }
   h.hp = Math.max(h.hp, 82)
   h.vein = Math.max(h.scar, h.vein - 22)
+  const done = [
+    ...(closed ? ['傷が縫われ、血が止まった'] : []),
+    ...(h.wounds.length ? ['折れた骨に、添え木が当てられた'] : []),
+  ]
+  g.say(done.length ? done.join('。') : '痛みが引いた')
 }
 // 交易。どちらも値打ちで比べ、足りなければ受けない。
 export const worth = (s: Stack, who?: FolkId) =>

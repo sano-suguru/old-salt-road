@@ -25,7 +25,7 @@ export type Command =
   | { do: 'talk'; who: FolkId; topic: string }
   | { do: 'trade'; who: FolkId; give: [number, number][]; get: [string, number][] }
   | { do: 'guard'; who: FolkId }
-  | { do: 'sleep'; hours: number }
+  | { do: 'sleep'; hours: number; bed?: string }
   | { do: 'choose'; id: NonNullable<State['ending']> }
   | { do: 'cast' }
 export type Input = {

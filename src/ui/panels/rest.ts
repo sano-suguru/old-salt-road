@@ -14,6 +14,7 @@ export function restPanel(
   send: Send,
   redraw: () => void,
   close: () => void,
+  bed: string,
 ) {
   const { state } = g,
     hour = hourOf(state)
@@ -41,7 +42,7 @@ export function restPanel(
     button(
       '横になる',
       () => {
-        send({ do: 'sleep', hours: view.hours })
+        send({ do: 'sleep', hours: view.hours, bed })
         close()
       },
       'main',

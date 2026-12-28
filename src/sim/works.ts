@@ -134,7 +134,7 @@ export const plans: Record<Built['kind'], Plan> = {
   },
 }
 export const kinds = keysOf(plans)
-const idOf = (b: Built) => `built/${b.id}`
+export const idOf = (b: Built) => `built/${b.id}`
 const roofZ = 2.35
 export function raise(g: Game, b: Built) {
   const c = Math.cos(b.turn),

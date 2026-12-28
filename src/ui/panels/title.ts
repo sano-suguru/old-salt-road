@@ -22,7 +22,7 @@ export function titlePanel(a: TitleActs) {
       '',
       a.resume &&
         button(
-          el('span', '', '続きから', el('small', '', briefWords(a.resume.brief))),
+          el('span', '', '続きから', ...briefParts(a.resume.brief).map((t) => el('small', '', t))),
           a.resume.run,
           'main',
         ),
@@ -32,8 +32,11 @@ export function titlePanel(a: TitleActs) {
     ),
   )
 }
-const briefWords = (b: Brief) =>
-  `${classNames[b.cls] ?? ''}・${kanji(b.nth)}人目　${b.day}日目の${partOfDay(b.hour)}　${regionNames[b.region] ?? '街道'}　楔 ${b.stakes} / 4`
+const briefParts = (b: Brief) => [
+  `${classNames[b.cls] ?? ''}・${kanji(b.nth)}人目　${b.day}日目の${partOfDay(b.hour)}`,
+  `${regionNames[b.region] ?? '街道'}　楔 ${b.stakes} / 4`,
+]
+const briefWords = (b: Brief) => briefParts(b).join('　')
 type WorldActs = {
   start: (slot: number) => void
   open: (slot: number, kind: 'now' | 'mark') => void

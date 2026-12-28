@@ -1,4 +1,4 @@
-import { people } from './data/people.ts'
+import { people, remains, residents } from './data/people.ts'
 import { summit } from './climb.ts'
 import { isTexts, oneOf } from '../core/keys.ts'
 import { dist, least, toward, wrap } from '../core/math.ts'
@@ -302,13 +302,23 @@ function dig(g: Game, id: string) {
   drop(g, stackOf(what, n, g.state.time), { ...p, z: g.space.stand(p.layer, p.x, p.y, p.z + 0.4) })
   g.say(roll < 0.82 ? '棺の蓋の下に、供えた物が残っていた' : '布に包まれた骨だけがあった')
 }
+// 部屋の多い家では、外へ出る戸と、部屋の間の戸を呼び分ける。閉めたつもりの戸を取り違えないようにする。
+function leafName(g: Game, d: Door) {
+  if ((d.house?.rooms.length ?? 0) < 2) return '戸'
+  const m = middle(d),
+    a = outward(d),
+    inside = (k: number) =>
+      !!g.site.room({ ...m, x: m.x + Math.cos(a) * k, y: m.y + Math.sin(a) * k, z: d.z + 0.3 })
+  return inside(0.6) && inside(-0.6) ? '中の戸' : '外の戸'
+}
 function doorOffers(g: Game, d: Door, out: Offer[]) {
   const h = g.state.hero,
     s = doorState(g, d),
     p = middle(d),
     // 小屋や納屋の広い戸口は、門とは呼ばない。
     small = d.w <= 2 || !!d.house?.name.endsWith('小屋'),
-    name = d.kind === 'gate' && small ? '戸' : kindName[d.kind]
+    name =
+      d.kind === 'gate' && !small ? '門' : d.kind === 'door' ? leafName(g, d) : kindName[d.kind]
   if (s.boards) {
     out.push({ act: 'unboard', target: d.id, text: '打ち付けた板を外す', p, time: 60, rank: -0.5 })
   } else if (s.hp > 0) {
@@ -407,7 +417,7 @@ function bodyOffers(g: Game, f: Foe, out: Offer[]) {
     out.push({
       act: 'body',
       target: f.id,
-      text: f.who ? '遺体を調べる' : `${d.name}を調べる`,
+      text: f.who ? `${known(g, f.who)}遺体を調べる` : `${d.name}を調べる`,
       p: f,
       time: f.searched ? 0 : 45,
     })
@@ -434,6 +444,9 @@ function bodyOffers(g: Game, f: Foe, out: Offer[]) {
   for (const [act, text, why, time] of ways)
     out.push({ act, target: f.id, text, p: f, time, rank: -0.7, ...(why ? { why } : {}) })
 }
+// 話したことのある住民なら、名で呼ぶ。
+const known = (g: Game, who: string) =>
+  oneOf(residents, who) && g.state.folk[who].met ? `${people[who].name}の` : ''
 const fireReady = (g: Game) => {
   const h = g.state.hero
   return (
@@ -688,12 +701,27 @@ const menace = (g: Game): Foe | undefined => {
 }
 export const danger = (g: Game) => !!menace(g)
 const winds = ['東', '南東', '南', '南西', '西', '北西', '北', '北東']
+const wayTo = (h: { x: number; y: number }, f: { x: number; y: number }) =>
+  winds[(Math.round((toward(h, f) / Math.PI) * 4) + 8) % 8]!
+// 眠りを覚ました物音と、その方角。音の方を向いて起きる。
+export function woken(g: Game) {
+  const h = g.state.hero,
+    f =
+      menace(g) ??
+      least(
+        g.active.filter((o) => o.dead === undefined && o.aware > 0.55 && dist(o, h) < 16),
+        (o) => dist(o, h),
+      )
+  if (!f) return undefined
+  h.facing = toward(h, f)
+  return `${wayTo(h, f)}の物音で目が覚めた`
+}
 // 眠れない理由と、どちらに何がいるか。
 export function unrest(g: Game) {
   const f = menace(g),
     h = g.state.hero
   if (!f) return undefined
-  const where = winds[(Math.round((toward(h, f) / Math.PI) * 4) + 8) % 8]!
+  const where = wayTo(h, f)
   if (f.mind === 'chase')
     return `${where}で、何かがこちらを探している。倒すか、静かにして去るのを待つ`
   return g.site.room({ ...h, z: h.z + 0.2 })
@@ -804,6 +832,11 @@ export function perform(g: Game, act: string, target: string, data?: string): vo
     case 'store':
     case 'body':
       g.sound(act === 'body' ? 'cloths' : 'chest', h, 5, { by: 'hero' })
+      if (act === 'body') {
+        const f = g.foe(target),
+          found = f && !f.searched && f.who ? remains[f.who] : undefined
+        if (found) g.say(found)
+      }
       if (act === 'store') {
         const s = storeOf(g, target)
         if (s) face(s)
