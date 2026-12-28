@@ -98,8 +98,19 @@ int wall(int kind,float u,float z,out float push){
   return (line>.74?${tone.pallor}:${tone.flesh})+int(clamp(1.+fold*4.+line*2.,0.,9.));
  }
  if(kind==${walls.bone}){
-  float crack=abs(value(c*vec2(1.4,.8))-.5);
-  return ${tone.bone}+int(clamp(3.4+n*3.-(crack<.02?3.:0.),0.,9.));
+  // 彫り抜いた神の骨。縦の繊維、重なった層の段、海綿のような孔、下へ流れた汚れで見せる。
+  float fibre=value(vec2(c.x*15.+n*2.,c.y*1.3)),old=value(c*vec2(.8,.5)+3.);
+  float layer=fract(c.y/.62+n*1.1+old*1.4);
+  float shade=1.6+old*2.2+(fibre-.5)*2.6+(m-.5)*1.2+(layer>.9?1.8:layer<.12?-1.8:0.);
+  float streak=value(vec2(c.x*5.,c.y*.35+7.));
+  shade-=2.2*smoothstep(1.1,.1,c.y+streak*.5)+1.6*smoothstep(.62,.85,streak);
+  if(abs(value(c*vec2(2.6,.7)+11.)-.5)<.012)return ${tone.bone};
+  float sponge=value(c*vec2(.9,1.1)+21.);
+  float hole=value(c*vec2(9.,6.5)+vec2(c.y*2.3,c.x*1.7))-.68*(1.-.32*smoothstep(.45,.75,sponge))-.13;
+  if(hole>.06)return ${tone.bone};
+  if(hole>0.)shade-=2.4;
+  else if(hole>-.05&&sponge>.5)shade+=.9;
+  return (old<.34&&n<.5?${tone.earth}:${tone.bone})+int(clamp(shade+(old<.34&&n<.5?3.:0.),0.,9.));
  }
  if(kind==${walls.dirt})return (n>.7?${tone.stone}:${tone.earth})+int(clamp(1.8+n*3.+(m-.5)*3.,0.,9.));
  // 岩は段になった大きな面と、細い割れ目で見せる。
