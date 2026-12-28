@@ -49,7 +49,7 @@ export const lampFall: Fall = {
   when: ['stake/fortress'],
   near: 24,
   warned: '灯りの塔がきしみ、広間の方へ傾き始めた。離れないと下敷きになる',
-  told: '塔の上半分が広間へ落ち、灯りが転がって口の歯を砕いた。そこから中庭へ出られる',
+  told: '塔の上半分が広間へ落ち、転がった灯りが白い杭の列を砕いた。そこから中庭へ出られる',
 }
 export function lighthouse(s: Site) {
   s.put('eyeTower', socket.x, socket.y, { turn, when: '!fell/lamp' })
