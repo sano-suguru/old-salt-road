@@ -184,7 +184,7 @@ export function bearer(out: Volumes, s: Subject, seconds: number, m: Puppet): Dr
   cargo(out, m, back, pale, { size, thud, lag, live, taken: !!throwing?.taken })
   if (throwing?.taken) flung(out, s, m, p, root, throwing, pale)
   const spots = drawn(p)
-  return live ? { ...spots, glow: [at(p.torso, [0.4, 0, 0.25]), at(back, [-0.24, 0, 0.9])] } : spots
+  return spots
 }
 // 鉤は地面を引きずり、振るときだけ前へ伸びる。倒れると手を離れて横へ転がる。
 function haft(

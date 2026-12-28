@@ -248,7 +248,7 @@ export function hand(out: Volumes, s: Subject, seconds: number, m: Puppet): Draw
   if (!dead) out.put(cuff(), chain(palm, frame(-0.18, 0, -0.03, 0, lift * 0.6)), dress)
   const spot = at(palm, [0, 0, 0.03])
   const drawn: Drawn = { head: spot, chest: spot, hands: [spot, spot], feet: [spot, spot] }
-  return dead ? drawn : { ...drawn, glow: [at(palm, [-0.28, 0, 0.01])] }
+  return drawn
 }
 function morph(a: Shape, b: Shape, t: number): Shape {
   return {

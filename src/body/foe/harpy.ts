@@ -184,5 +184,5 @@ export function harpy(out: Volumes, s: Subject, seconds: number, m: Puppet): Dra
     out.put(strands[n]!(), dangle(k, `hair${i}`, m, b.head, from, way, 0.72, 0.3, 32, 1.5), own),
   )
   const d = spots(b, [0.08, 0, 0])
-  return live ? { ...d, glow: [d.head] } : d
+  return d
 }

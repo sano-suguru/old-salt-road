@@ -199,13 +199,11 @@ export function follow(g: Game, h: Hero, a: Act) {
     }
     const p = ahead(h, aim, m.reach * 0.85),
       found: { box?: Box } = {}
-    const t = g.space.ray(
-      h.layer,
-      { x: h.x, y: h.y, z: h.z + 1 },
-      { ...p, z: h.z + 1 },
-      'fly',
-      found,
-    )
+    const cast = (up: number) =>
+      g.space.ray(h.layer, { x: h.x, y: h.y, z: h.z + up }, { ...p, z: h.z + up }, 'fly', found)
+    // 腰より低い家具にも刃が当たる。
+    const high = cast(1),
+      t = high < 1 ? high : cast(0.4)
     if (t < 1) {
       a.struck.push('#wall')
       const d = found.box && barrier(g, found.box)

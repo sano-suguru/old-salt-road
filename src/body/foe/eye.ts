@@ -216,7 +216,7 @@ function draw(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
     hands: [at(eye, [1, -2.2, 0]), at(eye, [1, 2.2, 0])],
     feet: [at(root, [1, -1, 0]), at(root, [1, 1, 0])],
   }
-  return live && gap > 0.12 ? { ...spots, glow: heat > 1.4 ? [spot, spot, spot] : [spot] } : spots
+  return spots
 }
 // 骨の輪の並び。床に埋まる下側は省く。
 const ledge = [-2.3, -1.75, -1.12, -0.55, 0.62, 1.2, 1.85, 2.4].map(

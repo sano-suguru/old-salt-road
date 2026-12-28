@@ -202,5 +202,5 @@ export function stag(out: Volumes, s: Subject, seconds: number, m: Puppet): Draw
     own,
   )
   const d = spots(b, [0.22, 0, 0])
-  return live ? { ...d, glow: [d.head] } : d
+  return d
 }

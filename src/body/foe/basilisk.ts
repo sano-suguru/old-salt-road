@@ -230,7 +230,7 @@ function draw(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
   out.put(wyrm('belly'), chain(belly, frame(0, 0, 0, 0, 0, 0, swell)), dress)
   for (let i = 2; i < bones.length; i++) out.put(wyrm('tail'), link(i, girth[i]), dress)
   out.put(wyrm('club'), chain(link(6), frame(-bones[6], 0, 0)), dress)
-  const { head, sacs } = fore(
+  const head = fore(
     out,
     chest,
     dress,
@@ -245,7 +245,7 @@ function draw(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
     hands: [mouth, joints.at(-1)!],
     feet: [feet[0]!, feet[1]!],
   }
-  return live ? { ...spots, glow: heat! > 1.4 ? [sacs, sacs, mouth] : [sacs] } : spots
+  return spots
 }
 // 首、頭、顎、喉の袋。
 function fore(
@@ -287,7 +287,7 @@ function fore(
     ),
     dress,
   )
-  return { head, sacs: spot }
+  return head
 }
 // 三対の脚。前と後ろの組を互い違いに運ぶ。
 function legs(

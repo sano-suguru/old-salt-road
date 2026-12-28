@@ -453,6 +453,15 @@ export class Scene {
       if (f.kind === 'lamplighter' && f.form['ax'] !== undefined)
         s.ties = [{ x: f.form['ax'], y: f.form['ay']!, z: f.form['az']! }]
       const drawn = this.person(s, seconds)
+      // 闇の中では、獣の目だけが先に見える。
+      if (drawn?.eyes && (under || day < 0.35) && f.dead === undefined)
+        for (const [x, y, z] of drawn.eyes)
+          this.air.put(this.camera.k > 30 ? 'speck' : 'dot', 0, x, y, z, {
+            tint: [1.5, 1.05, 0.42],
+            alpha: fade,
+            glow: 1,
+            near: 0.07,
+          })
       if (f.kind === 'wisp' && drawn) this.veil(f, drawn.head, fade, seconds, g.tick + k)
       // 主人公に見えていて、間合いに入っている敵。物に隠れた時に、主人公と一緒に透かす。
       if (

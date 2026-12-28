@@ -2,7 +2,7 @@ import { entriesOf } from '../../core/keys.ts'
 import { coast, places, roads, size, tracks, veins, type Place } from '../../world/chart.ts'
 import { cell, seen } from '../../sim/map.ts'
 import type { Game } from '../../sim/game.ts'
-import { aims, aimsOf } from '../../sim/data/aims.ts'
+import { aims, aimsOf, voicesOf } from '../../sim/data/aims.ts'
 import { stakeOrder } from '../../sim/story.ts'
 import { button, el } from '../dom.ts'
 import { aimWord, hourWords } from '../words.ts'
@@ -56,7 +56,10 @@ export function mapPanel(g: Game, shut: () => void) {
   }
   draw(g, c, near)
   const { state } = g
-  const aim = aimWord(state)
+  const aim = aimWord(state),
+    voices = voicesOf(g),
+    known = !!state.flags['stakesKnown'] && state.stakes.length < 4,
+    rows = [...(known ? aimsOf(g) : []), ...(voices ? [voices] : [])]
   return el(
     'div',
     'panel wide chart',
@@ -72,9 +75,8 @@ export function mapPanel(g: Game, shut: () => void) {
     c,
     aim && el('p', 'aim', aim),
     !state.ending &&
-      !!state.flags['stakesKnown'] &&
-      state.stakes.length < 4 &&
-      el('dl', 'aims', ...aimsOf(g).flatMap((a) => [el('dt', '', a.name), el('dd', '', a.text)])),
+      rows.length > 0 &&
+      el('dl', 'aims', ...rows.flatMap((a) => [el('dt', '', a.name), el('dd', '', a.text)])),
   )
 }
 const grain = (i: number, j: number) => {
@@ -238,7 +240,11 @@ function draw(g: Game, c: HTMLCanvasElement, near: boolean) {
   }))
   const label = (text: string, x: number, y: number, always = false) => {
     const w = p.measureText(text).width / 2 + 3
-    if (!always && taken.some((o) => Math.abs(o.x - x) < o.w + w && Math.abs(o.y - y) < 14)) return
+    if (
+      !always &&
+      taken.some((o) => Math.abs(o.x - x) < o.w + w && Math.abs(o.y - y) < (near ? 14 : 24))
+    )
+      return
     taken.push({ x, y, w })
     p.lineWidth = 3
     p.strokeStyle = 'rgba(214,194,150,.85)'

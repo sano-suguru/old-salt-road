@@ -8,7 +8,7 @@ import type { Drawn } from '../motion/human.ts'
 import { stride } from '../motion/step.ts'
 import type { Subject } from '../subject.ts'
 import { bailerBuild, depth, gear, mouth, sac, seat } from './giant/bailer.ts'
-import { brute, lamps, type Shown } from './giant/brute.ts'
+import { brute, type Shown } from './giant/brute.ts'
 import { line, type Key } from './giant/pose.ts'
 import { memory } from './giant/step.ts'
 
@@ -281,10 +281,10 @@ function draw(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
     fall,
     lost: s.lost,
   })
-  const spot = tub(out, m, k, burst, shown)
+  tub(out, m, k, burst, shown)
   press(out, s, m, k, shown)
   if (s.act?.name === 'spray') spurt(out, m, shown)
-  return lamps(shown.spots, live && k.fill > 0.12, [spot])
+  return shown.spots
 }
 function tub(
   out: Volumes,
@@ -292,13 +292,12 @@ function tub(
   k: { fill: number; tilt: number },
   burst: boolean,
   { p, dress, live }: Shown,
-): Vec {
+) {
   // 歩みに少し遅れて、桶が左右へ傾く。
   k.tilt = approach(k.tilt, 0.09 * Math.sin(m.phase - 0.7) * m.go, 7, m.dt)
   const f = chain(p.torso, frame(...seat, 0, -0.42, k.tilt + 0.06))
   out.put(gear(burst ? 'burst' : 'tub'), f, dress)
-  const top = at(f, [0, 0, depth + 0.1])
-  if (k.fill < 0.06 || !live) return top
+  if (k.fill < 0.06 || !live) return
   // 血の面は、傾いた桶の中でも水平に近い。
   const h = 0.12 + (depth - 0.16) * k.fill,
     c = at(f, [0, 0, h]),
@@ -309,7 +308,6 @@ function tub(
     level.map((v, i) => (i < 6 ? v * r : i < 9 ? v : c[i - 9]!)),
     dress,
   )
-  return top
 }
 function press(out: Volumes, s: Subject, m: Puppet, k: { low: number }, { p, dress, u }: Shown) {
   const full =

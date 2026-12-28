@@ -9,7 +9,7 @@ import type { Body } from '../index.ts'
 import type { Drawn } from '../motion/human.ts'
 import { stride } from '../motion/step.ts'
 import type { Subject } from '../subject.ts'
-import { brute, lamps, type Shown } from './giant/brute.ts'
+import { brute, type Shown } from './giant/brute.ts'
 import { crook, gear, lighterBuild, root as back } from './giant/lamplighter.ts'
 import { line, type Key } from './giant/pose.ts'
 import { memory } from './giant/step.ts'
@@ -251,8 +251,7 @@ const fall: Key[] = [
 ]
 function draw(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
   const k = recall(m),
-    cut = clamp(s.form?.['cut'] ?? 0),
-    live = s.dead === undefined
+    cut = clamp(s.form?.['cut'] ?? 0)
   k.dry = k.dry < 0 ? cut : approach(k.dry, cut, 1.6, m.dt)
   const shown = brute(out, s, seconds, m, {
     build: lighterBuild,
@@ -266,9 +265,9 @@ function draw(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
     fall,
     lost: s.lost,
   })
-  const spot = staff(out, s, m, k, shown)
+  staff(out, s, m, k, shown)
   tether(out, s, m, k.dry, shown)
-  return lamps(shown.spots, live && k.dry < 0.5, [spot])
+  return shown.spots
 }
 // 両手で構える動作では、奥の手から前の手へ棒を通す。
 function staff(
@@ -277,7 +276,7 @@ function staff(
   m: Puppet,
   k: { dry: number; both: number; aim: Vec },
   { p, root, dress, u, live }: Shown,
-): Vec {
+) {
   const act = s.act?.name,
     pair = live && (act === 'sweep' || act === 'strike' || act === 'flail')
   const w = pair ? line(u, [0, 0], [0.3, 1], [2.5, 1], [3, 0]) : 0
@@ -318,7 +317,6 @@ function staff(
     ? chain(upright, frame(0, 0, 0, 0, 1.45, 0))
     : trail(m.bobs, 'bag', upright, [0, 0, 0], [0, 0, -0.4], m.dt, 40, 2.4, 1)
   out.put(gear('bag'), hung, dress)
-  return at(hung, [0, 0, -0.26])
 }
 // 背から灯りの頭まで、たるんで垂れる管。切れると、灯りの側は柱に沿って垂れ下がる。
 function tether(out: Volumes, s: Subject, m: Puppet, dry: number, { p, root, dress, live }: Shown) {

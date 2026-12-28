@@ -286,7 +286,7 @@ function draw(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
   out.put(wreck('beam'), chain(parts[1], frame(-0.7, 1.1, 3.6, 0.2, -0.5, 0.5, 1.6)), dress)
   out.put(wreck('beam'), chain(parts[0], frame(-1.1, -0.9, 3.3, 0.9, -0.7, -0.4, 1.4)), dress)
   writhe(out, m, parts, dress, live ? noise : -1)
-  const mouths = crowd(out, m, on, dress, { noise, water, live, look })
+  crowd(out, m, on, dress, { noise, water, live, look })
   fringe(out, s, m, base, dress, size, live ? water : 0)
   for (const [i, w] of strands.entries()) {
     const f = chain(on(w.half), frame(...w.at, i, -lean * 0.8, 0, w.size))
@@ -296,14 +296,13 @@ function draw(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
   const hands = both((i) =>
     arm(out, s, m, i, parts[i], root, feet[i]!, dress, size, spread, q[7 + i * 4]!),
   )
-  const core = at(trunk, [0.9, 0, 2.4])
   const spots: Drawn = {
     head: at(trunk, [1.6, -0.2, 4.7]),
     chest: at(trunk, [0.2, 0, 2.4]),
     hands,
     feet: [at(root, [0.5, -1.4, 0]), at(root, [0.5, 1.4, 0])],
   }
-  return live ? { ...spots, glow: tear > 0.2 ? [core, core, ...mouths] : [core, ...mouths] } : spots
+  return spots
 }
 const shift = (a: Frame, b: Frame, k: number): Frame =>
   square(
@@ -347,8 +346,7 @@ function crowd(
   on: (half: number) => Frame,
   dress: Dress,
   { noise, live, look }: Stir,
-): Vec[] {
-  const lit: Vec[] = []
+) {
   heads.forEach((h, i) => {
     const t = live ? m.time : 0
     // 頭はばらばらの拍で首を振り、騒ぐほど上を向いて震える。
@@ -364,9 +362,7 @@ function crowd(
       frame(...h.at, way, tilt, 0.3 * Math.sin(i * 2.7) + 0.15 * jerk, h.size),
     )
     out.put(h.kind === 'visage' ? visage(glow) : face(h.kind, glow), f0, dress)
-    if (glow && lit.length < 2) lit.push(at(f0, [0.15, 0, 0.06]))
   })
-  return lit
 }
 // 腰の山から出た腕が、地面を掻いて体を送る。
 function fringe(

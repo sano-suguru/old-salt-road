@@ -2,7 +2,7 @@ import { clamp } from '../../core/math.ts'
 import { trait } from '../../core/rng.ts'
 import { gore, hair, skin, tint } from '../core/ink.ts'
 import type { Puppet } from '../core/puppet.ts'
-import type { Vec } from '../core/rig.ts'
+import { at, type Vec } from '../core/rig.ts'
 import { ball, carved, mottle, type Field } from '../core/sculpt.ts'
 import type { Dress, Volumes } from '../core/volume.ts'
 import type { Drawn } from '../motion/human.ts'
@@ -384,5 +384,5 @@ export function wolf(out: Volumes, s: Subject, seconds: number, m: Puppet): Draw
   rag('r1', 1, b.chest, [0.1, -0.22, -0.02], [-0.2, -0.4, -1])
   rag('r2', 2, b.pelvis, [0.02, 0.15, 0], [0, 0.3, -1])
   const d = spots(b, [0.18, 0, 0])
-  return live ? { ...d, glow: [d.head] } : d
+  return { ...d, eyes: [1, -1].map((v) => at(b.head, [0.1, 0.05 * v, 0.024])) }
 }

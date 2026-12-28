@@ -273,5 +273,5 @@ export function kelpie(out: Volumes, s: Subject, seconds: number, m: Puppet): Dr
     own,
   )
   const d = spots(b, [0.35, 0, -0.03])
-  return live && bare ? { ...d, glow: [d.head] } : d
+  return d
 }

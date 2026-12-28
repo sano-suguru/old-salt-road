@@ -94,6 +94,12 @@ describe('壊れる物', () => {
     swing(far.g, 2)
     expect(far.g.state.flags[`chip/${far.item.id}`]).toBeUndefined()
   })
+  it('壊れない物は、腰より低くても当たった音がする', () => {
+    const g = arena()
+    g.space.set('low', { boxes: [wall(0.9, 0, 0.3, 1, { z1: 0.6 })] })
+    g.state.hero.right = { id: 'sword', n: 1, wear: 1 }
+    expect(swing(g).some((c) => c.name === 'hit')).toBe(true)
+  })
   it('巨体の一撃は、周りの柵と家具をまとめて壊す', () => {
     const { g, item } = lay('fenceRail', 2)
     wreck(g, { layer: 0, x: item.x, y: item.y, z: item.z }, 1.2, 26)

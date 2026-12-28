@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { aimsOf } from '../src/sim/data/aims.ts'
+import { aimsOf, voicesOf } from '../src/sim/data/aims.ts'
 import { places } from '../src/world/chart.ts'
 import { arena, village } from './sim-arena.ts'
 
@@ -19,6 +19,17 @@ it('地図の手掛かりは、行った所と済ませた仕掛けで変わり�
   expect(texts({ 'been/marsh': 1, marshLow: 1 })['marsh']).toContain('水が引くまで待つ')
   expect(texts({ 'been/marsh': 1, marshLow: 1, marshDry: 1 })['marsh']).toContain('戸口')
   expect(Object.keys(texts({}, ['marsh', 'mine']))).toEqual(['field', 'fortress'])
+})
+it('森の結び目は、話を知ってから地図に出て、ほどいた物から消える', () => {
+  const g = arena()
+  expect(voicesOf(g)).toBeUndefined()
+  g.state.notes.push('gatelog')
+  expect(voicesOf(g)!.text).toMatch(/3つ.*猟師.*木こり.*炭焼き/)
+  g.set('knotFeller')
+  expect(voicesOf(g)!.text).toMatch(/2つ.*猟師.*炭焼き/)
+  expect(voicesOf(g)!.text).not.toContain('木こり')
+  g.set('forestCalm')
+  expect(voicesOf(g)).toBeUndefined()
 })
 // 地図は、右が東、下が南。
 const way = (a: keyof typeof places, b: keyof typeof places) =>
