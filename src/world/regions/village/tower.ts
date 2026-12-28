@@ -39,6 +39,13 @@ const lines: readonly { from: readonly [number, number]; ways: readonly number[]
   { from: [461.1, 226.98], ways: [1.98, 2.45] },
 ]
 const long = 8
+// 西の家並みへ延びていた線。血が届かなくなって久しい。
+export const dry: Run = [
+  [427.2, 234.6],
+  [419.26, 233.6],
+  [411.28, 234.1],
+  [403.6, 236.3],
+]
 export const runs: readonly Run[] = lines.map(({ from, ways }) => {
   const all: [number, number][] = [[from[0], from[1]]]
   for (const a of ways) {

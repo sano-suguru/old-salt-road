@@ -1,6 +1,6 @@
 import { furnish } from '../../lay/inside.ts'
 import type { Site } from '../../site.ts'
-import { runs, tower } from './tower.ts'
+import { dry, runs, tower } from './tower.ts'
 
 const quarter = Math.PI / 2
 // 村の家。どの家にも、住んでいた人と、いなくなった理由の跡を残す。
@@ -242,6 +242,19 @@ export function homes(s: Site) {
           turn: Math.atan2(next[1] - y, next[0] - x),
         })
     })
+  dry.forEach(([x, y], i) => {
+    s.put('pipePost', x, y, { turn: 3 + i * 1.7 })
+    const next = dry[i + 1]
+    if (next)
+      s.put('pipeSpanDry', x, y, {
+        z: (s.ground(x, y) + s.ground(next[0], next[1])) / 2,
+        turn: Math.atan2(next[1] - y, next[0] - x),
+      })
+  })
+  s.post('dryPipe', 'sign', '乾いた管', s.at(404.4, 237.1), {
+    text: '管の口の下に、椀が三つ伏せてある。どれも内側まで乾いている。',
+    reach: 1.8,
+  })
   s.post('towerNames', 'sign', '白い石の柱', s.at(456.6, 229.4), {
     text: '根元に、汲み手の名が並んで彫ってある。いちばん下の名は、彫りかけで終わっている。',
     reach: 1.8,

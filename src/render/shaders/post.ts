@@ -433,7 +433,9 @@ void main(){
  c=pow(max(c,0.),vec3(1.04,1.05,1.02))*mood.x;
  float edge=smoothstep(.34,.78,length(from*vec2(1.,.92)));
  c*=1.-.58*edge;
- c=mix(c,vec3(.2,.012,.01),mood.z*smoothstep(.2,.72,length(from))*pulse.x);
+ // 傷の赤は、明るさの差を残したまま染める。塗りつぶすと、画面の端から来る敵が見えない。
+ float harm=mood.z*smoothstep(.26,.72,length(from))*pulse.x;
+ c=mix(c,dot(c,vec3(.3,.55,.15))*vec3(1.9,.34,.28)+vec3(.05,.002,.002),harm);
  // 群がる虫。目の周りを回る小さな粒を縁ほど密にし、中央だけを残して塞ぐ。
  if(swarm>.01){
   vec2 d=gl_FragCoord.xy-vec2(${W}.,${H}.)*.5;

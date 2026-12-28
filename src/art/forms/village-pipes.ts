@@ -84,6 +84,57 @@ const span = (seed: number): Part => ({
 })
 export const pipeSpanA = span(3)
 export const pipeSpanB = span(8)
+// 血が来なくなって久しい線。管は干からびて途中で切れ、綱だけが向こうの柱へ届く。
+const withered = (path: readonly P[], seed: number): Form => {
+  const [x0 = 0, x1 = 0] = [path[0]?.[0], path.at(-1)?.[0]]
+  return (x, y, z) => {
+    if (x < x0 - 0.5 || x > x1 + 0.6 || Math.abs(y) > 0.7) return
+    let best = 1e9,
+      at = 0
+    for (let i = 1; i < path.length; i++) {
+      const d = rod(x, y, z, path[i - 1]!, path[i]!, 0, 0)
+      if (d < best) {
+        best = d
+        at = i
+      }
+    }
+    // しぼんだ壁に縦のしわが寄る。
+    const fold = Math.sin(at * 2.1 + seed) * 0.012 + 0.014 * Math.sin(Math.atan2(y, z) * 5 + at)
+    dye(best - 0.055 - fold, tone.earth, 0.34 + 0.3 * cloud(x * 2, z * 2, seed), 0.3)
+  }
+}
+export const pipeSpanDry: Part = {
+  lo: [-0.2, -0.4, 0.4],
+  hi: [spanLong + 0.2, 0.4, high + 0.4],
+  form: wrap(
+    join(
+      sinew(line(high + 0.2, 0.75, 14), 0.04, 5),
+      withered(
+        [
+          [0, 0, high - 0.12],
+          [0.9, 0.03, high - 0.42],
+          [1.8, -0.02, high - 0.6],
+          [2.5, 0.04, high - 0.86],
+          [2.86, 0.02, high - 1.6],
+          [2.94, -0.05, high - 2.7],
+          [3.06, 0.02, high - 3.5],
+        ],
+        3,
+      ),
+      withered(
+        [
+          [6.5, 0, high - 1.7],
+          [6.7, 0.04, high - 0.9],
+          [7.2, 0, high - 0.36],
+          [spanLong, 0, high - 0.12],
+        ],
+        6,
+      ),
+      strips((x) => high + 0.2 - sag(x, 0.75), 11, 12),
+    ),
+  ),
+  slack: 0.08,
+}
 // 地面から立ち、先で内へ曲がる骨。
 const wide = (t: number) => 0.21 - 0.15 * t ** 1.4
 const bone = (seed: number): Form => {

@@ -516,15 +516,26 @@ export const millWheel: Part = {
       return
     }
     const rim = Math.max(Math.abs(l - 1.5) - 0.09, Math.abs(Math.abs(y) - 0.34) - 0.05)
-    put(rim, stuff.timber, a * 1.5, l, 0.3 + (i % 3) * 0.2)
+    // 輪は、弓なりの骨を継いで作る。継ぎ目は綱で巻く。
+    const seam = Math.abs(fract((a / TAU) * 5 + 0.2) - 0.5) < 0.045
+    put(
+      rim - 0.03 * Math.abs(Math.sin((a / TAU) * 5 * Math.PI)) - (seam ? 0.03 : 0),
+      stuff.tint,
+      seam ? tone.earth : tone.bone,
+      seam ? 0.4 : 0.5 + 0.3 * (cloud(a * 4, l * 2, 3) - 0.5),
+      1,
+    )
     // 水を受ける羽根。3枚は割れて短い。
     const cut = i === 3 || i === 4 || i === -5 ? 0.2 : 0
+    // 3枚に1枚は、板の代わりに平たい肩の骨を縛り付けてある。
+    const blade = i % 3 === 0,
+      half = blade ? 0.22 + 0.2 * Math.min(1, Math.max(0, (l - 1.3) / 0.4)) : 0.38
     put(
-      Math.max(Math.abs(u + (l - 1.5) * 0.35) - 0.035, l - 1.76 + cut, 1.3 - l, Math.abs(y) - 0.38),
-      stuff.plank,
-      y,
-      l,
-      chance(i, 1, 6),
+      Math.max(Math.abs(u + (l - 1.5) * 0.35) - 0.035, l - 1.76 + cut, 1.3 - l, Math.abs(y) - half),
+      blade ? stuff.tint : stuff.plank,
+      blade ? tone.bone : y,
+      blade ? 0.62 + 0.24 * (cloud(y * 5, l * 5, i) - 0.5) : l,
+      blade ? 1 : chance(i, 1, 6),
     )
     const m = (a / TAU) * 8,
       v = (fract(m) - 0.5) * (TAU / 8) * l

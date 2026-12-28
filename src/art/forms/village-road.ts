@@ -4,16 +4,19 @@ import { box, course, dye, egg, masonry, melt, put, rod, stuff, tube } from '../
 import { tone } from '../tones.ts'
 import { canvas, hem } from './cloth.ts'
 import { taper, wellhead } from './fittings.ts'
+import { lashing, limb, rags, sag } from './limb.ts'
 import { bars, cords, curve, join, type Bar } from './relics.ts'
+import { sinew } from './sinew.ts'
 import { bank, clad, flags, near, poles, rubble, shed, steppers } from './village-kit.ts'
 import { logs, post } from './village-yard.ts'
 
 const TAU = Math.PI * 2
 
+const yoke = sag([-2.02, 0.31, 5.8], [2.14, 0.32, 5.7], 0.4)
 // 村の門。左右は palisade へつなぐ。門扉の上に見張りの渡り板と小屋根。
 export const palisadeGate: Part = {
-  lo: [-2.5, -1.4, -0.6],
-  hi: [2.5, 1.4, 5.6],
+  lo: [-3.1, -1.4, -0.6],
+  hi: [3.1, 1.4, 8.1],
   form: wrap(
     join(
       logs(-2.4, -1.44, (i) => 2.75 + 0.3 * chance(i, 6, 5), 15),
@@ -88,11 +91,40 @@ export const palisadeGate: Part = {
         }
       },
       flags(0, 0, 1.15, 0.5, 0.05, 3),
+      // 門の両脇から立つ、2本の「白い石」。上で綱を渡し、通る者が布を結んだ。
+      limb({
+        path: [
+          [-2.5, 0.34, -0.6, 0.26],
+          [-2.78, 0.36, 1.6, 0.24],
+          [-2.62, 0.34, 4, 0.2],
+          [-1.9, 0.3, 6.1, 0.15],
+          [-0.75, 0.24, 7.45, 0.07],
+        ],
+        seed: 3,
+        bands: [2.6, 5.6],
+      }),
+      limb({
+        path: [
+          [2.5, 0.34, -0.6, 0.27],
+          [2.8, 0.36, 1.5, 0.24],
+          [2.7, 0.34, 3.8, 0.2],
+          [2.1, 0.32, 5.8, 0.14],
+          [1.15, 0.28, 6.95, 0.07],
+        ],
+        seed: 8,
+        bands: [2.6],
+      }),
+      lashing([-2.7, 0.35, 3], 0.24),
+      lashing([2.76, 0.35, 2.9], 0.24),
+      sinew(yoke, 0.05, 4),
+      rags(yoke, 0.42, 9, 0.9),
     ),
   ),
   slack: 0.12,
   growth: { moss: 0.42, ivy: 0.05, seed: 12 },
   solids: [
+    { x: -2.62, y: 0.35, w: 0.5, d: 0.5, z0: -0.6, z1: 4, look: false, stuff: 'stone' },
+    { x: 2.62, y: 0.35, w: 0.5, d: 0.5, z0: -0.6, z1: 4, look: false, stuff: 'stone' },
     { x: -1.92, y: -0.03, w: 0.96, d: 0.34, z0: -0.6, z1: 2.7, stuff: 'wood' },
     { x: 1.92, y: -0.03, w: 0.96, d: 0.34, z0: -0.6, z1: 2.7, stuff: 'wood' },
     { x: -1.37, y: 0, w: 0.34, d: 0.34, z0: -0.6, z1: 4.3, stuff: 'wood' },

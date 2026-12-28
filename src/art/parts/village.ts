@@ -1,6 +1,6 @@
 import { houseA, houseB, houseC, houseD, houseE, houseF } from '../forms/village-homes.ts'
 import { chapelVillage, ferryHouse, mill, millWheel, watchtower } from '../forms/village-halls.ts'
-import { pipeEnd, pipePost, pipeSpanA, pipeSpanB } from '../forms/village-pipes.ts'
+import { pipeEnd, pipePost, pipeSpanA, pipeSpanB, pipeSpanDry } from '../forms/village-pipes.ts'
 import { bloodTower, towerBell, towerSac, towerStump, towerTop } from '../forms/village-tower.ts'
 import { barn, houseBurnt, houseRuin, smithy } from '../forms/village-works.ts'
 import {
@@ -55,6 +55,7 @@ export const village: Parts = {
   pipeEnd,
   pipeSpanA,
   pipeSpanB,
+  pipeSpanDry,
   watchtower,
   mill,
   millWheel,

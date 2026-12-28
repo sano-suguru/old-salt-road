@@ -268,15 +268,17 @@ void main(){
   vec3 q=p-bodies[i].xyz;
   float far=length(q.xy),wide=max(.8,bodies[i].w*.46);
   if(far>wide+.3)continue;
+  // 背の低い者は、足元とみなす高さも低くする。ネズミが影に埋もれないようにする。
+  float low=min(1.,bodies[i].w*.9);
   // 足元の影。背後にいる者の大きさは、この影だけで伝わる。
-  if(q.z<.1&&q.z>-.3)lit*=mix(.3,1.,smoothstep(.12,.54*clamp(bodies[i].w/1.9,1.,3.),far));
+  if(q.z<.1*low&&q.z>-.3)lit*=mix(.3,1.,smoothstep(.12,.54*clamp(bodies[i].w/1.9,1.,3.),far));
   else if(far<wide&&q.z>0.&&q.z<bodies[i].w+.3){
    near=1.;
    if(far<nearest){
     nearest=far;own=i==0?1.:0.;
-    cold=i==0?vec3(0.):mix(vec3(.4,.4,.38),vec3(.34,.43,.46),slick)*mix(1.,1.3,day)*(mix(.72,.42,slick)+1.1*slick*pow(1.-abs(dot(n,toEye)),1.4))*smoothstep(.06,.3,q.z)*smoothstep(wide,wide*.7,far)*(1.-.5*direct)*mix(.4,1.,smoothstep(.5,1.6,r));
+    cold=i==0?vec3(0.):mix(vec3(.4,.4,.38),vec3(.34,.43,.46),slick)*mix(1.,1.3,day)*(mix(.72,.42,slick)+1.1*slick*pow(1.-abs(dot(n,toEye)),1.4))*smoothstep(.06*low,.3*low,q.z)*smoothstep(wide,wide*.7,far)*(1.-.5*direct)*mix(.4,1.,smoothstep(.5,1.6,r));
    }
-   edge=max(edge,max(step(.5,z-front(depth,at+ivec2(-1,0))),step(.5,z-front(depth,at+ivec2(0,1))))*(i==0?1.:.8));
+   edge=max(edge,max(step(.5*low,z-front(depth,at+ivec2(-1,0))),step(.5*low,z-front(depth,at+ivec2(0,1))))*(i==0?1.:.8));
   }
  }
  lit+=cold;
