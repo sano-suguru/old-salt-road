@@ -36,3 +36,24 @@ export function unproject(c: Camera, sx: number, sy: number, z: number) {
     v = (sy / c.k + (z - c.z) * up) / down
   return { x: c.x + u * ca + v * sa, y: c.y - u * sa + v * ca }
 }
+export type Patch = readonly [number, number, number, number]
+// 描いた時に物が収まっていた四角。間のコマの揺れと、画素へ丸めた分の余裕を持たせる。
+export const around = (x: number, y: number, r: number): Patch => [
+  Math.floor(x - r) - 3,
+  Math.floor(y - r) - 3,
+  Math.ceil(x + r) + 3,
+  Math.ceil(y + r) + 3,
+]
+// 写す範囲を、見える四角の中に絞る。重なりが多く全体より広くなる時は、一度に写す。
+export function crop(boxes: readonly Patch[], seen: Patch): Patch[] {
+  const cut = boxes
+      .map(([x0, y0, x1, y1]): Patch => [
+        Math.max(x0, seen[0]),
+        Math.max(y0, seen[1]),
+        Math.min(x1, seen[2]),
+        Math.min(y1, seen[3]),
+      ])
+      .filter(([x0, y0, x1, y1]) => x1 > x0 && y1 > y0),
+    area = ([x0, y0, x1, y1]: Patch) => (x1 - x0) * (y1 - y0)
+  return cut.reduce((a, b) => a + area(b), 0) < area(seen) ? cut : [seen]
+}
