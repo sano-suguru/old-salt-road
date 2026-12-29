@@ -4,11 +4,14 @@ import { trait } from '../../core/rng.ts'
 import type { Pos } from '../../world/site.ts'
 import { foeOf, type FoeDef } from '../data/foes.ts'
 import { itemOf } from '../data/items.ts'
+import { doorState, middle, setDoor, shutUp } from '../doors.ts'
 import type { Game } from '../game.ts'
 import { isNight, rate, type Foe, type Mind } from '../state.ts'
 import { deeds, start, tryBlow } from './blow.ts'
 import { face, go, halt, lurch, push, tumble } from './move.ts'
+import { homeOf, street, unlatch } from './outing.ts'
 import { launch } from '../strike.ts'
+import { houseAt } from './doorstep.ts'
 import { drowsy, heat, type View } from './sense.ts'
 
 // 起き上がった人の行動。昼は生前の暮らしを繰り返し、夜は灯りと音へ集まる。
@@ -112,6 +115,12 @@ function daily(g: Game, f: Foe, d: FoeDef) {
     go(g, f, d, f.home, { speed: lurch(g, f, d.walk * (f.form['pace'] ?? 0.8)), stop: 0.45 })
     return
   }
+  // 眠っていた者は、また眠る。
+  if (f.form['bed']) {
+    delete f.form['bed']
+    f.form['doze'] = 1
+    return
+  }
   mood(g, f, 'work')
   halt(f)
   face(f, d, { x: f.x + Math.cos(f.home.turn), y: f.y + Math.sin(f.home.turn) }, 0.5)
@@ -126,9 +135,52 @@ function stamp(g: Game, f: Foe) {
   f.act = { name: 'push', t: 0, beat: [8, 3, 10], struck: ['#door'] }
   g.sound('douse', o, 9, { by: f.id })
 }
+// 目の前では消えない。主人公が離れるまで、そこに立っている。
+function vanish(g: Game, f: Foe) {
+  halt(f)
+  if (g.state.hero.layer !== f.layer || dist(f, g.state.hero) > 22) f.hidden = true
+}
+// 決まった道を歩く。端まで行くと、土地の外へ去る。
+export function stroll(g: Game, f: Foe, d: FoeDef) {
+  const p = f.rounds?.[0]
+  if (!p) return
+  mood(g, f, 'wander')
+  const z = g.space.ground(f.layer, p.x, p.y),
+    gate = g.site.doors.find(
+      (o) =>
+        (o.kind === 'gate' || (o.kind === 'door' && !!f.form['shift'])) &&
+        !o.layer &&
+        dist(middle(o), f) < 1.5 &&
+        shutUp(g, o),
+    )
+  // 門と、持ち場の戸は、押し開けて通る。板で塞いであれば引き返す。
+  if (gate) {
+    if (doorState(g, gate).boards) {
+      vanish(g, f)
+      return
+    }
+    setDoor(g, gate, true, 1, f.id)
+  }
+  const late = (f.form['late'] = (f.form['late'] ?? 0) + 1)
+  // 物に阻まれて着けない所は飛ばす。
+  if (
+    !go(g, f, d, { layer: f.layer, ...p, z }, { speed: lurch(g, f, d.walk), stop: 1.1 }) &&
+    late < 70 * rate
+  )
+    return
+  f.form['late'] = 0
+  if (f.rounds!.length > 1) f.rounds!.shift()
+  else vanish(g, f)
+}
 // 夜は、灯りと音のある所へ少しずつ寄っていく。
 export function prowl(g: Game, f: Foe, d: FoeDef) {
+  if (f.passing && f.rounds) {
+    stroll(g, f, d)
+    return
+  }
   mood(g, f, 'wander')
+  const house = homeOf(g, f)
+  if (house) unlatch(g, f, house)
   const lost = !f.path && !f.form['clear'] && g.tick > (f.form['roam'] ?? 0) - 20 * rate
   if (!f.goal || lost || dist(f, f.goal) < 1.2 || g.tick > (f.form['roam'] ?? 0)) {
     const r = g.random('prowl')
@@ -137,16 +189,16 @@ export function prowl(g: Game, f: Foe, d: FoeDef) {
     for (const l of g.lamps) {
       if (l.layer !== f.layer || l.kind === 'window' || l.kind === 'sky') continue
       const s = dist(f, l)
-      if (s > 26 || s < 2) continue
+      if (s > 26 || s < 2 || (house && houseAt(g, l) === house)) continue
       const v = ((l.power * l.reach) / (s + 4)) * (0.5 + r())
       if (v > score) {
         score = v
         best = l
       }
     }
-    const around = best && score > 0.45 && r() < 0.6 ? best : f.passing ? g.state.hero : f.home,
+    const around = best && score > 0.45 && r() < 0.6 ? best : house ? street(g, f, house) : f.home,
       a = r() * 6.28,
-      s = 2 + r() * (f.passing ? 9 : 13)
+      s = 2 + r() * (f.passing ? 9 : house ? 2 : 13)
     const x = around.x + Math.cos(a) * s,
       y = around.y + Math.sin(a) * s
     f.goal = { layer: f.layer, x, y, z: g.space.ground(f.layer, x, y) }

@@ -998,7 +998,8 @@ export function pool(x: number, y: number, z: number) {
     put(Math.max(z - 0.045, l - r * 0.92, -0.2 - z), stuff.gore)
 }
 // 湧き出し口。低い石囲いと、汲むための桶と樋。
-export function spring(x: number, y: number, z: number) {
+// 夜は満ち、昼は底まで引いて、縁に乾いた輪だけが残る。
+const well = (full: boolean) => (x: number, y: number, z: number) => {
   const l = Math.hypot(x, y),
     a = Math.atan2(y, x)
   const n = 13,
@@ -1022,8 +1023,16 @@ export function spring(x: number, y: number, z: number) {
     z,
     seam < 0.03 || Math.abs(z - 0.3) < 0.02 ? -1 : id,
   )
-  const boil = 0.3 + 0.1 * bump(0, 0.4, Math.hypot(x + 0.15, y + 0.1))
-  put(Math.max(z - boil, l - 0.95, -0.2 - z), stuff.vein)
+  const boil = full ? 0.3 + 0.1 * bump(0, 0.4, Math.hypot(x + 0.15, y + 0.1)) : -0.06
+  put(Math.max(z - boil, l - 0.95, -0.2 - z), full ? stuff.vein : stuff.earth, 0, 0, -1)
+  // 乾いた底に、わずかな血溜まりと、縁の輪が残る。
+  if (!full) {
+    put(Math.max(z + 0.03, Math.hypot(x - 0.3, y - 0.25) - 0.3, -0.2 - z), stuff.gore)
+    put(
+      Math.max(Math.abs(l - 0.88) - 0.03, Math.abs(z - 0.3) - 0.05 * cloud(x * 3, y * 3, 2)),
+      stuff.gore,
+    )
+  }
   // 湧き口の割れた岩
   springRock(x, y, z)
   // 樋
@@ -1037,7 +1046,7 @@ export function spring(x: number, y: number, z: number) {
     v,
     0.6,
   )
-  put(Math.max(box(u, v, w - 0.01, 0.7, 0.1, 0.03)), stuff.vein)
+  put(box(u, v, w - 0.01, 0.7, 0.1, 0.03), full ? stuff.vein : stuff.earth)
   put(box(u - 0.45, v, z - 0.12, 0.07, 0.12, 0.16), stuff.timber, z, v, 1)
   // 桶
   const e = x - 1.5,
@@ -1058,8 +1067,10 @@ export function spring(x: number, y: number, z: number) {
       0,
       0.6,
     )
-  put(Math.max(g - 0.18, Math.abs(z - 0.28) - 0.03), stuff.vein)
+  put(Math.max(g - 0.18, Math.abs(z - (full ? 0.28 : 0.1)) - 0.03), full ? stuff.vein : stuff.earth)
 }
+export const spring = well(true)
+export const springDry = well(false)
 const springRock = stones([
   { x: -0.5, y: -0.45, z: 0.45, a: 0.5, b: 0.36, c: 0.62, turn: 0.8, tilt: 0.3, seed: 71 },
   { x: 0.1, y: -0.62, z: 0.34, a: 0.36, b: 0.26, c: 0.42, turn: 2, tilt: -0.3, seed: 72 },

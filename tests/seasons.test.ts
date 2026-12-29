@@ -132,7 +132,8 @@ describe('長い暮らし', () => {
   it('摘める物は、どの地域でも、摘むと持ち物に入る', () => {
     const g = village()
     for (const p of g.site.posts) {
-      if (p.use !== 'gather' || !g.site.shown(p)) continue
+      // 夜だけ汲める血の泉は、nightfall.test.ts で確かめる。
+      if (p.use !== 'gather' || p.data?.['tide'] || !g.site.shown(p)) continue
       g.state.hero.bag = []
       expect(near(g, p, p.reach ?? 1.4), p.id).toBe(true)
       use(g, 'gather', p.id)

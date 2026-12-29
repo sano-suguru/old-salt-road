@@ -133,6 +133,10 @@ export function swing(g: Game) {
     if (k < 0.35 !== next < 0.35) g.space.version++
   }
 }
+export const shutUp = (g: Game, d: Door) => {
+  const s = doorState(g, d)
+  return s.hp > 0 && !s.open
+}
 export const isIron = (d: Door) => d.part === 'doorIron' || d.part === 'doorCell'
 // 叩く、斬る、体当たりする。板から先に割れる。
 export function batter(g: Game, d: Door, force: number, by = '') {

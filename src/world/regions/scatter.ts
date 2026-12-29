@@ -22,9 +22,19 @@ type Plot = {
   foe(kind: string, a: number, b: number, o?: Partial<Seat> & { turn?: number }): void
   find(name: string, a: number, b: number, things: readonly string[]): void
   read(name: string, a: number, b: number, text: string): void
+  // 夜の間だけ血が湧き、汲める所。
+  well(a: number, b: number): void
   // 0〜1の、場面ごとに決まった値。
   odds(n: number): number
   pick<T>(n: number, list: readonly T[]): T
+}
+export function wellUp(s: Site, id: string, p: Pos, turn: number) {
+  s.put('bloodSpring', p.x, p.y, { turn, when: 'wellsUp' })
+  s.put('bloodSpringDry', p.x, p.y, { turn, when: '!wellsUp' })
+  s.post(id, 'gather', '血の泉', p, {
+    data: { gives: ['bloodVial'], back: 14, verb: '汲む', tide: true },
+    reach: 2.4,
+  })
 }
 type Scene = { id: string; r: number; steep?: true; lay(p: Plot): void }
 const q = Math.PI / 2
@@ -242,7 +252,7 @@ const spring: Scene = {
   r: 5,
   lay(p) {
     // 土が裂け、神の血が染み出した所。花だけがよく育つ。
-    p.put('bloodSpring', 0, 0)
+    p.well(0, 0)
     p.put('bloodVein', 3.4, 0.8, 0.2)
     p.put('bloodVein', -3.2, -0.6, 0.4)
     for (let i = 0; i < 6; i++) {
@@ -443,6 +453,10 @@ function plotAt(s: Site, key: string, x: number, y: number, turn: number, k: num
     },
     read(name, a, b, text) {
       s.post(key, 'sign', name, plot.at(a, b), { text, reach: 2.4 })
+    },
+    well(a, b) {
+      const p = spot(a, b)
+      if (fits(p)) wellUp(s, `${key}/well`, s.at(p.x, p.y), turn)
     },
   }
   return plot
