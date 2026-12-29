@@ -47,7 +47,7 @@ export type Chunk = {
   time?: number
   // 落ちずに、根元を軸に倒れる。
   hinge?: boolean
-  // 着いたら消す。後に置く物と入れ替わる。
+  // 着地の印が立つと、後に置く物と入れ替わる。
   fades?: boolean
 }
 const rate = 30,
@@ -94,6 +94,5 @@ export function falling(c: Chunk, drop: number, t: number) {
     turn: mix(0),
     tilt: mix(1) + sway,
     roll: mix(2) + sway * 0.6,
-    gone: !!c.fades && after >= 0,
   }
 }

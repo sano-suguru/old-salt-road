@@ -37,6 +37,11 @@ runner((g) => {
       if (c.on && g.flag(c.on)) g.state.flags[dropping(c)] = Math.max(1, g.tick)
     } else if (g.tick - from >= landing(c)) {
       g.set(landed(c))
+      // 杭が折れた音はすでに敵に届いた。着地の音で二度は呼ばない。
+      if (c.id === 'mast') {
+        const p = { layer: 0, x: c.x, y: c.y, z: g.space.ground(0, c.x, c.y) }
+        g.sound('crash', p, 0, { stuff: 'wood', far: 34 })
+      }
       if (c.rest) free(g)
     }
   }

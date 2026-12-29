@@ -141,8 +141,13 @@ describe('徴兵官オズヴァルト', () => {
       return g.flag('mastDown') > 0
     })
     expect(g.flag('mastDown')).toBe(1)
+    expect(g.cues.find((c) => c.name === 'crack' && c.x === mast.x)?.loud).toBe(34)
     expect(f.form['reel']).toBe(0)
     expect(f.stagger).toBeGreaterThan(60)
+    const sounds = run(g, 60, {}, () => !!g.flag('fell/mast')).cues
+    expect(g.flag('fell/mast')).toBe(1)
+    expect(sounds.filter((c) => c.name === 'crash').map((c) => c.t)).toEqual([g.tick])
+    expect(g.state.noises.some((n) => n.x === mast.x)).toBe(false)
   })
   it('倒すと、起きていた兵も倒れる', () => {
     const g = field(541, 660)

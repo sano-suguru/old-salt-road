@@ -10,7 +10,7 @@ import { across, shadeDoor } from '../sim/shade.ts'
 import { plans } from '../sim/works.ts'
 import { isDead } from '../sim/data/foes.ts'
 import { rate, type Built } from '../sim/state.ts'
-import { dropping, falling, start, under, type Collapse } from '../world/collapse.ts'
+import { dropping, falling, landed, start, under, type Collapse } from '../world/collapse.ts'
 import { begun, done, ends, fling, pose, type Fall } from '../world/fall.ts'
 import { layerOf, type Pulse } from '../world/pulse.ts'
 import { collapses, wreckOf } from '../world/regions/collapses.ts'
@@ -178,9 +178,10 @@ function tumble(g: Game, c: Collapse, t: number, out: Thing[], sees: Sees) {
     q = Math.sin(c.turn)
   if (c.inside && !sees({ layer, x: c.x, y: c.y, z: g.state.hero.z })) return
   for (const o of c.chunks) {
+    // 補間中に床へ届いても、背景の残骸が出るまでは動く部品を残す。
+    if (o.fades && g.flag(landed(c))) continue
     const floor = under(g.space, c, o.to[0], o.to[1]).z,
       at = falling(o, base + o.from[2] - floor, t)
-    if (at.gone) continue
     out.push({
       part: o.part,
       x: c.x + p * at.u - q * at.v,

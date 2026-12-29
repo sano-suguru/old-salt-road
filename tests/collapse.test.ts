@@ -38,6 +38,24 @@ describe.each(list.map((c) => [c.id, c] as const))('%s', (_, c) => {
     const parts = new Set(c.chunks.map((o) => o.part))
     return seen(of, k).filter((t) => parts.has(t.part) && Math.hypot(t.x - c.x, t.y - c.y) < 16)
   }
+  if (c.chunks.some((part) => part.fades)) {
+    it('残骸が現れる直前の描画まで、落ちる物を残す', () => {
+      watch(g)
+      g.set(c.on!)
+      run(g, 1)
+      const at = g.flag(dropping(c)) + landing(c)
+      run(g, at - g.tick - 1)
+      watch(g)
+      const moving = c.chunks.filter((o) => o.fades).map((o) => o.part)
+      const count = (k: number) => pieces(g, k).filter((t) => moving.includes(t.part)).length
+      expect(g.flag(landed(c))).toBeFalsy()
+      // 30 Hz の更新より細かく補間しても、着地の印より先には消えない。
+      for (const k of [0, 0.5, 0.99, 1]) expect(count(k), String(k)).toBe(moving.length)
+      run(g, 1)
+      expect(g.flag(landed(c))).toBeTruthy()
+      expect(count(0)).toBe(0)
+    })
+  }
   it('崩れ始めた時は元の高さにあり、下がり続けて、床に着いて残る', () => {
     watch(g)
     if (c.on) g.set(c.on)
