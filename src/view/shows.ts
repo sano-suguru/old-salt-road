@@ -1,4 +1,4 @@
-import { wrap } from '../core/math.ts'
+import { clamp, wrap } from '../core/math.ts'
 import type { Sight } from '../render/sight.ts'
 import { foeOf } from '../sim/data/foes.ts'
 import type { Game } from '../sim/game.ts'
@@ -58,4 +58,19 @@ export function shows(
   if (f.dead !== undefined || dives || away < d.r + 2 || d.size === 'boss') return true
   const off = Math.abs(wrap(Math.atan2(p.y - eye.y, p.x - eye.x) - eye.facing))
   return off < wide / 2 + Math.atan2(d.r, away)
+}
+
+// 追跡の持続音や群れのうめきで、まだ見えない相手の接近を知らせない。
+// 足音や息は、別に距離と遮蔽を通して鳴らす。
+export function pressure(g: Game, seen: ReadonlyMap<string, boolean>) {
+  const h = g.state.hero
+  let chased = 0,
+    count = 0
+  for (const f of g.active) {
+    if (f.dead !== undefined || f.form['hidden'] || h.layer !== f.layer || !seen.get(f.id)) continue
+    count++
+    if (f.mind === 'chase')
+      chased = Math.max(chased, clamp(1.3 - Math.hypot(f.x - h.x, f.y - h.y) / 22))
+  }
+  return { chased, crowd: clamp(count / 14) }
 }

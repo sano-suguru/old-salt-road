@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { Sight } from '../src/render/sight.ts'
 import type { Game } from '../src/sim/game.ts'
 import type { Foe } from '../src/sim/state.ts'
-import { shows } from '../src/view/shows.ts'
+import { pressure, shows } from '../src/view/shows.ts'
 import { stairs } from '../src/sim/stairs.ts'
 import { partOf } from '../src/world/site.ts'
 import { arena, at, dummy, mid, put, run, village, wall, type Arena } from './sim-arena.ts'
@@ -118,4 +118,19 @@ it('階段の下では上の階、上では下の階を示し、離れると何�
   expect(from(f.w / 2 + 0.2, f.rise! + 0.1)).toBe(false)
   Object.assign(g.state.hero, { x: 449, y: 252, z: item.z })
   expect(stairs(g)).toBeUndefined()
+})
+
+it('背後や壁の向こうで追われても、姿が見えるまで追跡の音や群れの音量は変わらない', () => {
+  const g = arena(door(false))
+  const behind = put(g, 'walker', -4, 0, { mind: 'chase' })
+  const blocked = put(g, 'walker', 4, 0, { mind: 'chase' })
+  const mix = () => pressure(g, new Map([behind, blocked].map((f) => [f.id, seen(g, f)])))
+  expect(mix()).toEqual({ chased: 0, crowd: 0 })
+  g.state.hero.facing = Math.PI
+  expect(mix()).toEqual({ chased: 1, crowd: 1 / 14 })
+  behind.form['hidden'] = 1
+  expect(mix()).toEqual({ chased: 0, crowd: 0 })
+  behind.form['hidden'] = 0
+  behind.dead = g.tick
+  expect(mix()).toEqual({ chased: 0, crowd: 0 })
 })

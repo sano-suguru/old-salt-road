@@ -281,6 +281,8 @@ export class Play {
         (f) =>
           f.dead === undefined &&
           (f.mind === 'chase' || f.act) &&
+          !f.form['hidden'] &&
+          this.scene.seen(f.id) &&
           f.layer === hero.layer &&
           dist(f, hero) < 6,
       )
