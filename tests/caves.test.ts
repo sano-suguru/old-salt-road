@@ -28,6 +28,44 @@ function cut(cave: Cave) {
     .map((c) => c.name)
 }
 describe('地下の形', () => {
+  it('壁から離れた隣の通路も床に寄与し、同じ地点で水位だけが変わる', () => {
+    const cave = new Cave(
+      {
+        id: 'pool',
+        name: '水溜まり',
+        region: 'mine',
+        look: 'mine',
+        wall: 'rock',
+        floor: 'rock',
+        chambers: [{ name: '岸', x: 0, y: 0, w: 4, d: 4, z: 4 }],
+        galleries: [
+          {
+            path: [
+              { x: -5, y: 3.5 },
+              { x: 5, y: 3.5 },
+            ],
+            wide: 2,
+            z0: -4,
+            z1: -4,
+            wall: 'timber',
+          },
+        ],
+        water: [{ name: 'pool', x: 0, y: 2, r: 2, level: 5 }],
+      },
+      1,
+    )
+    expect(cave.open(0, 2)).toBe(0)
+    expect(cave.room(0, 2)).toBe('岸')
+    expect(cave.wallAt(0, 2)).toBe('rock')
+    const near = 0.8 - 0.5
+    expect(cave.height(0, 2)).toBe((4 * 0.8 - 4 * near) / (0.8 + near))
+    expect(cave.water(0, 2, {})).toBe(5)
+    expect(cave.water(0, 2, { pool: 0 })).toBe(0)
+    expect(cave.open(0, 3.5)).toBe(-1)
+    expect(cave.wallAt(0, 3.5)).toBe('timber')
+    expect(cave.open(10, 10)).toBeGreaterThan(0)
+    expect(Number.isFinite(cave.height(10, 10))).toBe(true)
+  })
   it('どの部屋も、体の幅で通れる通路でほかの部屋とつながっている', () => {
     const caves = regions.flatMap((r) => r.caves?.(1) ?? [])
     expect(caves.length).toBeGreaterThan(8)

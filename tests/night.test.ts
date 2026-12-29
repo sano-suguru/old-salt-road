@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { sleepRate } from '../src/sim/clock.ts'
 import { keysOf } from '../src/core/keys.ts'
 import { foeOf, foes } from '../src/sim/data/foes.ts'
+import { gather } from '../src/sim/foes/index.ts'
 import type { Game } from '../src/sim/game.ts'
 import { die } from '../src/sim/hurt.ts'
 import { through } from '../src/sim/offers.ts'
@@ -285,6 +286,21 @@ describe('流入', () => {
     expect(new Set(kinds)).toEqual(new Set(['quiet', 'few', 'horde']))
     // 最初の夜は少数にする決まりがあるので、2夜目から比べる。
     for (let i = 1; i < kinds.length; i++) expect(kinds[i], kinds.join()).not.toBe(kinds[i - 1])
+  })
+  it('敵は74 m以内で出現し、62 m未満で距離と同距離の識別子順に動く', () => {
+    const g = arena()
+    const seat = (id: string, x: number, y = 0) =>
+      g.site.seat(id, 'walker', { layer: 0, x: mid.x + x, y: mid.y + y, z: 0 }).id
+    const edge = seat('edge', -74)
+    seat('outside', 0, 74.01)
+    seat('diagonal', 55, 55)
+    const asleep = seat('asleep', 62),
+      far = seat('far', 0, -61.99),
+      left = seat('left', -5),
+      right = seat('right', 3, 4)
+    gather(g)
+    expect(g.state.foes.map((f) => f.seat)).toEqual([edge, asleep, far, left, right])
+    expect(g.active.map((f) => f.seat)).toEqual([left, right, far])
   })
   it('一度に動く敵の数には上限があり、保存した直後も変わらない', () => {
     const g = arena({ time: 36 })

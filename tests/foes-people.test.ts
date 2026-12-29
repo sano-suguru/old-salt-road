@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { people } from '../src/body/foe/people.ts'
-import { stride } from '../src/body/core/volume.ts'
 import { Cast, register, Volumes, type Subject } from '../src/body/index.ts'
+import { finite, numbers } from './body-frame.ts'
 
 register(people)
 const acts: Record<string, readonly string[]> = {
@@ -71,9 +71,6 @@ function play(kind: string, more: Partial<Subject>, seconds: number, seed = 7): 
   }
   return all
 }
-const numbers = ({ out, spots }: Frames) =>
-  JSON.stringify([[...out.data.subarray(0, out.count * stride)], spots])
-const finite = (all: Frames[]) => all.every((f) => f.out.count > 0 && !/null/.test(numbers(f)))
 
 test('組の表と試す動作の一覧が一致する', () => {
   expect(kinds.toSorted()).toEqual(Object.keys(acts).toSorted())

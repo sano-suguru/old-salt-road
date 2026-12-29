@@ -83,15 +83,22 @@ export function gather(g: Game) {
     return
   }
   for (const s of g.site.seats) {
-    if (s.layer !== hero.layer || Math.hypot(s.x - hero.x, s.y - hero.y) > reach.seat) continue
+    if (s.layer !== hero.layer) continue
+    const dx = s.x - hero.x,
+      dy = s.y - hero.y
+    if (Math.abs(dx) > reach.seat || Math.abs(dy) > reach.seat || Math.hypot(dx, dy) > reach.seat)
+      continue
     if (state.spent[s.id]) continue
     if (s.when && !g.space.on(s.when)) continue
     const f = settleSeat(g, s)
     if (state.ending === 'stop') calmed(g, f)
   }
-  const list = state.foes
-    .filter((f) => !f.hidden && f.layer === hero.layer && dist(f, hero) < reach.wake)
-    .map((f) => ({ f, d: dist(f, hero) - (isBoss(f.kind) ? 99 : 0) }))
+  const list: { f: Foe; d: number }[] = []
+  for (const f of state.foes) {
+    if (f.hidden || f.layer !== hero.layer || Math.abs(f.x - hero.x) >= reach.wake) continue
+    const d = dist(f, hero)
+    if (d < reach.wake) list.push({ f, d: d - (isBoss(f.kind) ? 99 : 0) })
+  }
   list.sort((a, b) => a.d - b.d || (a.f.id < b.f.id ? -1 : 1))
   // 動く敵の数に上限を置く。遺体は動かないので数えない。
   let n = 0
