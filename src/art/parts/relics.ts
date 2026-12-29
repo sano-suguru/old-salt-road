@@ -46,7 +46,7 @@ import {
 import { knotted } from '../forms/cloth.ts'
 import { carved, offering } from '../forms/prayer.ts'
 import { upheave } from '../forms/upheave.ts'
-import { wrap, type Glow, type Part, type Parts, type Solid } from '../part.ts'
+import { draped, wrap, type Glow, type Part, type Parts, type Solid } from '../part.ts'
 
 type Three = readonly [number, number, number]
 type Shape = (x: number, y: number, z: number) => void
@@ -312,10 +312,12 @@ export const relics: Parts = {
     solids: column(0.85, 0.65, 'flesh', { look: false }),
   }),
   hairFall: part([-1.75, -1.1, -0.1], [1.75, 1.1, 3.6], curtain(1.2, 3.6, 46, 0.085, 3), {
+    limber: { from: 3.4, low: 0, give: 0.07 },
     growth: { moss: 0 },
     solids: [block(2.5, 0.45, 3.6, 'soft', { look: true })],
   }),
   hairStrand: part([-0.75, -0.85, -0.1], [0.75, 0.85, 3.6], curtain(0.16, 3.6, 7, 0.07, 8), {
+    limber: { from: 3.4, low: 0, give: 0.07 },
     growth: { moss: 0 },
   }),
   bloodVein: part([-2, -0.9, -0.25], [2, 0.9, 0.5], fissure, {
@@ -362,6 +364,7 @@ export const relics: Parts = {
     solids: column(0.95, 0.75, 'flesh', { look: false }),
   }),
   skinDrape: part([-1.9, -0.4, -0.5], [1.9, 0.5, 2.9], drape, {
+    limber: { from: 2.4, low: 0.2, give: 0.05, only: ['flesh', 'pallor'] },
     growth: { moss: 0 },
     solids: [
       block(0.16, 0.16, 2.6, 'wood', { x: -1.46 }),
@@ -417,14 +420,17 @@ export const relics: Parts = {
     solids: [block(0.2, 0.2, 3.2, 'wood', { look: false })],
   }),
   hangedCage: part([-0.5, -0.65, -0.5], [2, 0.7, 4.7], caged, {
+    limber: { from: 4.1, low: 1.2, give: 0.03, only: ['iron', 'rust', 'bone', 'flesh', 'linen'] },
     growth: { moss: 0.1 },
     solids: [block(0.22, 0.22, 4.4, 'wood', { look: false })],
   }),
   bannerRed: part([-0.75, -0.45, -0.5], [0.95, 0.45, 4.2], standard(false, 2), {
+    limber: draped(3.7, 0.9),
     growth: { moss: 0 },
     solids: [block(0.14, 0.14, 4, 'wood', { look: false })],
   }),
   bannerTorn: part([-0.55, -0.45, -0.5], [1.45, 0.45, 3.6], standard(true, 5), {
+    limber: draped(2.5, 0.4, 0.15),
     growth: { moss: 0 },
     solids: [block(0.14, 0.14, 2, 'wood', { look: false, x: 0.15 })],
   }),

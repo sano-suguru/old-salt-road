@@ -14,7 +14,9 @@ import { dry } from '../world/land.ts'
 import { collapses, wreckOf } from '../world/regions/collapses.ts'
 import { falls } from '../world/regions/falls.ts'
 import { partOf } from '../world/site.ts'
+import type { Drift } from './airs.ts'
 import { shaken } from './below.ts'
+import { gale, gust, heading } from './breeze.ts'
 
 // 火の粉、煙、血、水しぶき、雨、葉。見た目だけの粒で、状態には戻さない。
 type Rgb = readonly [number, number, number]
@@ -38,9 +40,13 @@ type Grain = {
   // 絵を進める速さ。0なら寿命に合わせる。
   pace: number
   sway: number
+  // 風に乗る度合い。1で風と同じ速さになる。
+  light: number
+  // 風が弱い時に落ちる速さ。
+  sink?: number
   // カメラの側へ寄せる距離。組み合った体に隠れてはいけない粒に使う。
   near: number
-  // 見えない側でも、足に伝わる揺れとして分かる物。
+  // 見えない側でも分かる物。足に伝わる揺れと、風に舞う物。
   felt?: boolean
 }
 const most = 1500
@@ -48,11 +54,63 @@ const red: Rgb = [0.25, 0.02, 0.024],
   dim: Rgb = [0.46, 0.43, 0.42],
   hot: Rgb = [1.4, 0.72, 0.22],
   amber: Rgb = [1.2, 0.5, 0.12]
+// 舞う物ごとの、普段と強く吹いた時に1秒で現れる数。kick は地面から舞い上がる勢い。
+const drifting: Record<
+  Drift,
+  { calm: number; lift: number; kick: number; grain: Partial<Grain> & { sink: number } }
+> = {
+  leaf: { calm: 3.5, lift: 18, kick: 1.9, grain: { sink: 0.9, light: 0.75, pace: 5, life: 7 } },
+  petal: {
+    calm: 3.5,
+    lift: 12,
+    kick: 1.5,
+    grain: { sink: 0.7, light: 0.85, pace: 5, life: 7, tint: [0.78, 0.55, 0.62] },
+  },
+  straw: {
+    calm: 0.7,
+    lift: 7,
+    kick: 1.4,
+    grain: { sink: 1, light: 0.8, pace: 6, life: 5, tint: [0.66, 0.54, 0.3] },
+  },
+  ash: {
+    calm: 16,
+    lift: 8,
+    kick: 1,
+    grain: { sink: 0.35, light: 0.6, life: 5, tint: [0.66, 0.64, 0.66], alpha: 0.75 },
+  },
+  fluff: {
+    calm: 5,
+    lift: 9,
+    kick: 0.8,
+    grain: { sink: 0.1, light: 0.8, life: 7, pace: 0.2, tint: [0.62, 0.6, 0.52], alpha: 0.8 },
+  },
+  grit: {
+    calm: 3,
+    lift: 30,
+    kick: 0.7,
+    grain: { sink: 0.5, light: 1.3, life: 2.6, tint: [0.72, 0.68, 0.62], alpha: 0.7 },
+  },
+  foam: {
+    calm: 3,
+    lift: 9,
+    kick: 0.9,
+    grain: { sink: 0.5, light: 0.9, life: 5, pace: 0.2, tint: [0.62, 0.66, 0.68], alpha: 0.8 },
+  },
+  spore: {
+    calm: 7,
+    lift: 0,
+    kick: 0,
+    grain: { sink: -0.12, vx: 0.25, life: 5, tint: amber, glow: 1, alpha: 0.85 },
+  },
+}
 export class Effects {
   private list: Grain[] = []
   private r = rng(913, 'effects')
   private rainSeed = 0
   private debt = new Map<string, number>()
+  private land?: (x: number, y: number) => number
+  // 地下では吹かない。
+  private blows: ((x: number, y: number) => number) | undefined
   readonly knocks = new Map<string, number>()
   clear() {
     this.list.length = 0
@@ -85,6 +143,7 @@ export class Effects {
       glow: 0,
       pace: 0,
       sway: 0,
+      light: 0,
       near: 0.12,
       ...o,
     })
@@ -667,7 +726,9 @@ export class Effects {
       if (!big || Math.hypot(l.x - g.state.hero.x, l.y - g.state.hero.y) > 18 || !sees(l.x, l.y))
         continue
       const key = l.by ?? `i${l.item ?? `${l.x.toFixed(1)}/${l.y.toFixed(1)}`}`
-      const p = { layer: l.layer, x: l.x, y: l.y, z: l.z + 0.3 * big }
+      const p = { layer: l.layer, x: l.x, y: l.y, z: l.z + 0.3 * big },
+        // 屋根の下の煙は流れない。
+        light = l.layer || g.site.room(l) ? 0 : 0.45
       for (let n = this.due(`${key}s`, 5 * big, dt); n > 0; n--)
         this.add(
           'dot',
@@ -678,6 +739,7 @@ export class Effects {
             vz: 0.8 + this.r() * 1.3,
             life: 0.5 + this.r() * 1.1,
             sway: 0.7,
+            light: light * 0.8,
             tint: hot,
             glow: 1,
           },
@@ -693,6 +755,7 @@ export class Effects {
             life: 1.9 + this.r(),
             tint: [0.3, 0.29, 0.33],
             alpha: 0.3,
+            light,
           },
         )
     }
@@ -703,8 +766,7 @@ export class Effects {
       stack = item && partOf(item.part).stack
     if (!stack || Math.hypot(l.x - g.state.hero.x, l.y - g.state.hero.y) > 40) return
     const c = Math.cos(item.turn),
-      s = Math.sin(item.turn),
-      { wind } = g.state.weather
+      s = Math.sin(item.turn)
     for (let n = this.due(`stack${item.id}`, 4, dt); n > 0; n--)
       this.add(
         'smoke',
@@ -715,8 +777,9 @@ export class Effects {
           z: item.z + stack.z,
         },
         {
-          vx: 0.25 + wind * 0.5 + this.spread(0.08),
+          vx: 0.25 + this.spread(0.08),
           vy: this.spread(0.08),
+          light: 0.5,
           vz: 0.75 + this.r() * 0.25,
           life: 4.5 + this.r() * 2,
           tint: [0.95, 0.93, 0.95],
@@ -726,8 +789,8 @@ export class Effects {
         },
       )
   }
-  // 雨は画面に沿って降らせ、葉と灰は風に流す。
-  weather(g: Game, dt: number, open: boolean, falling: 'leaf' | 'petal' | 'ash' | 'spore' | '') {
+  // 雨は画面に沿って降らせ、葉と灰は風に乗せる。
+  weather(g: Game, seconds: number, dt: number, open: boolean, drift: readonly Drift[]) {
     const h = g.state.hero,
       { weather } = g.state
     if (open && (weather.kind === 'rain' || weather.kind === 'storm')) {
@@ -767,46 +830,105 @@ export class Effects {
           )
       }
     }
-    if (!falling) return
-    const rate = falling === 'spore' ? 7 : falling === 'ash' ? 16 : 3.5
-    for (let n = this.due(falling, rate, dt); n > 0; n--) {
-      const x = h.x + this.spread(13),
-        y = h.y + this.spread(11)
-      if (!h.layer && g.site.room({ layer: 0, x, y, z: h.z + 0.5 })) continue
-      const z = g.space.ground(h.layer, x, y)
-      const common = { sway: 0.8, floor: z, layer: h.layer }
-      if (falling === 'leaf' || falling === 'petal')
+    this.land = (x, y) => {
+      const ground = g.space.ground(h.layer, x, y),
+        water = g.space.water(h.layer, x, y)
+      return water !== dry && water > ground ? water : ground
+    }
+    this.blows = h.layer ? undefined : (x, y) => gale(seconds, weather.wind, x, y)
+    for (const kind of drift) {
+      // 坑の中まで漂うのは、灰と胞子だけ。
+      if (h.layer && kind !== 'ash' && kind !== 'spore') continue
+      // 濡れた砂は舞わない。
+      if (kind === 'grit' && (weather.kind === 'rain' || weather.kind === 'storm')) continue
+      const { calm, lift, kick } = drifting[kind],
+        grain = { glow: 3 as const, felt: true, ...drifting[kind].grain },
+        // 晴れの日でも、強まった時には舞い上がる。
+        blow = clamp(
+          Math.max(
+            gust(seconds, h.x, h.y) * 1.2 - 0.2,
+            (gale(seconds, h.layer ? 0 : weather.wind, h.x, h.y) - 0.25) / 0.35,
+          ),
+        )
+      const place = () => {
+        const x = h.x + this.spread(13),
+          y = h.y + this.spread(11)
+        if (!h.layer && g.site.room({ layer: 0, x, y, z: h.z + 0.5 })) return undefined
+        const z = this.land!(x, y)
+        // 泡は水面からだけ立つ。
+        if (kind === 'foam' && z <= g.space.ground(h.layer, x, y)) return undefined
+        return { x, y, layer: h.layer, z }
+      }
+      const what =
+        kind === 'leaf' || kind === 'petal' || kind === 'straw'
+          ? ('leaf' as const)
+          : kind === 'fluff' || kind === 'foam'
+            ? ('fluff' as const)
+            : ('dot' as const)
+      const tint = () =>
+        grain.tint ?? (this.r() < 0.5 ? ([0.74, 0.35, 0.2] as const) : ([0.8, 0.6, 0.34] as const))
+      for (let n = this.due(kind, calm, dt); n > 0; n--) {
+        const p = place()
+        if (!p) continue
+        const high = kind === 'leaf' || kind === 'petal' ? 3 + this.r() * 3 : 0.4 + this.r() * 4
         this.add(
-          'leaf',
-          { layer: h.layer, x, y, z: z + 3 + this.r() * 3 },
+          what,
+          { ...p, z: p.z + high },
           {
-            ...common,
-            vz: -0.7 - this.r() * 0.4,
-            vx: 0.5 + weather.wind,
-            life: 6,
-            pace: 5,
-            tint:
-              falling === 'petal'
-                ? [0.95, 0.86, 0.88]
-                : this.r() < 0.5
-                  ? [0.72, 0.28, 0.12]
-                  : [0.76, 0.48, 0.16],
+            ...grain,
+            vz: -grain.sink,
+            sway: 0.8,
+            floor: p.z,
+            tint: tint(),
           },
         )
-      else
-        this.add(
-          'dot',
-          { layer: h.layer, x, y, z: z + 0.4 + this.r() * 4 },
-          {
-            ...common,
-            vz: falling === 'ash' ? -0.35 : 0.12,
-            vx: 0.25,
-            life: 5,
-            tint: falling === 'ash' ? [0.66, 0.64, 0.66] : amber,
-            glow: falling === 'ash' ? 0 : 1,
-            alpha: falling === 'ash' ? 0.75 : 0.85,
-          },
-        )
+      }
+      // 強く吹いた時は、地面に積もった物が舞い上がる。
+      for (let n = this.due(`${kind}/up`, lift * blow, dt); n > 0; n--) {
+        const p = place()
+        if (!p) continue
+        // 砂は、地面を這う薄い煙の帯に見せる。
+        if (kind === 'grit' && this.r() < 0.5) {
+          for (let i = 0; i < 7; i++) {
+            const off = this.spread(1.6),
+              side = this.spread(0.25)
+            this.add(
+              'smoke',
+              {
+                ...p,
+                x: p.x + heading[0] * off - heading[1] * side,
+                y: p.y + heading[1] * off + heading[0] * side,
+                z: p.z + 0.2 + this.r() * 0.3,
+              },
+              {
+                ...grain,
+                sink: 0,
+                vz: 0.12,
+                vx: 2.5 * (this.blows?.(p.x, p.y) ?? 0),
+                life: 2 + this.r() * 0.8,
+                near: 0.6,
+                tint: [1.8, 1.45, 1.05],
+                alpha: 0.4,
+              },
+            )
+          }
+          continue
+        }
+        // 数枚ずつ、ひとかたまりで舞い上がる。
+        for (let i = 0; i < 4; i++)
+          this.add(
+            what,
+            { ...p, x: p.x + this.spread(0.7), y: p.y + this.spread(0.7), z: p.z + 0.06 },
+            {
+              ...grain,
+              sway: 0.9,
+              floor: p.z,
+              tint: tint(),
+              vz: kick * (0.6 + this.r() * 0.9),
+              life: (grain.life ?? 5) * (0.5 + 0.4 * this.r()),
+            },
+          )
+      }
     }
   }
   step(dt: number, layer: number) {
@@ -819,6 +941,16 @@ export class Effects {
       const k = Math.exp(-p.drag * dt)
       p.vx *= k
       p.vy *= k
+      if (p.light && this.blows) {
+        const s = this.blows(p.x, p.y),
+          near = 1 - Math.exp(-2.4 * dt),
+          // 地面に落ちた物は、強く吹くまで動かない。
+          v = p.z <= p.floor && s < 0.35 ? 0 : 4.2 * s * p.light
+        p.vx += (v * heading[0] - p.vx) * near
+        p.vy += (v * heading[1] - p.vy) * near
+        if (p.sink !== undefined) p.vz += (Math.max(0, s - 0.4) * 2 - p.sink - p.vz) * near * 0.6
+        if (this.land && p.floor > -90) p.floor = Math.max(p.floor - dt, this.land(p.x, p.y))
+      }
       p.x += (p.vx + Math.sin(p.t * 3 + p.life * 40) * p.sway) * dt
       p.y += (p.vy + Math.cos(p.t * 2.3 + p.life * 31) * p.sway) * dt
       p.z += p.vz * dt
@@ -836,7 +968,7 @@ export class Effects {
     for (const p of this.list) {
       const u = p.t / p.life,
         frames = p.pace ? p.t * p.pace * 10 : u * 7.99
-      if (p.what !== 'rain' && p.what !== 'leaf' && !p.felt && !sees(p.x, p.y)) continue
+      if (p.what !== 'rain' && !p.felt && !sees(p.x, p.y)) continue
       const fade =
         p.what === 'smoke' || p.what === 'dust'
           ? Math.sin(Math.min(1, u * 1.1 + 0.08) * 3.14)

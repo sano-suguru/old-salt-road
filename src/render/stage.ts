@@ -23,6 +23,7 @@ import {
   project,
   sinB,
   tilt,
+  unproject,
   viewport,
   W,
   type Camera,
@@ -30,7 +31,16 @@ import {
 } from './screen.ts'
 import * as body from './shaders/body.ts'
 import * as brick from './shaders/brick.ts'
-import { bodyLimit, lampLimit, mapSide, rays, screen, shading, span } from './shaders/common.ts'
+import {
+  bodyLimit,
+  lampLimit,
+  mapSide,
+  rays,
+  screen,
+  shading,
+  span,
+  supplest,
+} from './shaders/common.ts'
 import { scuffStride, type Scuffs } from './scuffs.ts'
 import * as terrain from './shaders/ground.ts'
 import * as lighting from './shaders/light.ts'
@@ -91,6 +101,8 @@ export type Leaks = {
 }
 // 鼓動でうねる床と壁。中心と、1 mごとの持ち上がり（画素）。
 export type Throb = { x: number; y: number; z: number; rings: Float32Array }
+// 世界に貼った、cells 升四方の図。metres ごとに同じ図を繰り返し、カメラの周りだけが正しい。
+export type Breeze = { data: Uint8Array; cells: number; metres: number; seconds: number }
 // 護送の舟から見る沖。ahead は島を向いているか、row は水平線の行、alive は灯りと鼓動の強さ、
 // lantern は舳先の灯りの画面の位置と明るさ、rim は輪郭に当たる月明かり。
 type Offing = {
@@ -131,6 +143,8 @@ export type Shot = {
   offing?: Offing
   leaks?: Leaks | undefined
   throb?: Throb | undefined
+  // 風と、踏み分けた草。
+  breeze?: Breeze | undefined
   // 楔を打ち直して、地中の血が静まった所。東、南、半径。
   quelled?: readonly (readonly [number, number, number])[]
   // 残酷な表現を控えめにする時は0。
@@ -213,6 +227,7 @@ export class Stage {
   private blend = 0
   private wilt = false
   private swatch?: WebGLTexture
+  private breeze?: WebGLTexture | undefined
   private slow: { cast: Slow; face: Slow } = {
     cast: { key: '', x: 0, y: 0, age: 0, boxes: [] },
     face: { key: '', x: 0, y: 0, age: 0, boxes: [] },
@@ -269,6 +284,7 @@ export class Stage {
     gl.enable(gl.DEPTH_TEST)
     gl.depthFunc(gl.LEQUAL)
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+    this.breeze = undefined
     this.programs = compile(kit)
     const cube = gl.createBuffer()
     gl.bindBuffer(gl.ARRAY_BUFFER, cube)
@@ -559,6 +575,35 @@ export class Stage {
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, m.count)
     }
     gl.disable(gl.CULL_FACE)
+  }
+  // 描き置いた画像を写す時に、草木や布の画素を風下へずらす。
+  private sway({ breeze: b, camera, hero }: Shot, p: Program) {
+    const { gl } = this.kit
+    gl.uniform1i(p.at('windy'), b ? 1 : 0)
+    if (!b) return
+    if (!this.breeze) {
+      this.breeze = this.kit.plane('breeze', gl.RGBA8, b.cells, b.cells, true)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT)
+    }
+    this.kit.bind('breeze', this.breeze)
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, b.cells, b.cells, gl.RGBA, gl.UNSIGNED_BYTE, b.data)
+    const down = Math.sin(camera.tilt ?? tilt),
+      ca = Math.cos(camera.angle),
+      sa = Math.sin(camera.angle),
+      far = supplest * camera.k,
+      right = 1 / (camera.k * b.metres),
+      up = right / down,
+      corner = unproject(camera, -W / 2, H / 2, hero.z)
+    gl.uniform2f(p.at('rooted'), corner.x / b.metres, corner.y / b.metres)
+    gl.uniformMatrix2fv(p.at('across'), false, [ca * right, -sa * right, -sa * up, -ca * up])
+    gl.uniformMatrix2fv(p.at('pushed'), false, [
+      ca * far,
+      -sa * down * far,
+      -sa * far,
+      -ca * down * far,
+    ])
+    gl.uniform1f(p.at('seconds'), b.seconds)
   }
   // 風に揺れる物は1秒に2画素ほどしか動かないので、影も姿も数コマに一度だけ描き、間のコマはカメラが動いた分だけずらして写す。描き直す時に true を返す。
   private due(slow: Slow, key: string, x: number, y: number, long: number) {
@@ -1028,6 +1073,7 @@ export class Stage {
         bare.x - at.x + W / 2 - bareSide / 2,
         H / 2 - (bare.y - at.y) - bareSide / 2,
       )
+    this.sway(s, copy)
     paint.screen()
     this.scuff(s, v, ox, oy)
     gl.viewport(W / 2 - span, H / 2 - span, 2 * span, 2 * span)

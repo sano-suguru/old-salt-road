@@ -1,6 +1,6 @@
 import type { Form } from '../bake.ts'
 import { chance, clamp, cloud, fract, step } from '../grain.ts'
-import { wrap, type Part, type Solid } from '../part.ts'
+import { wrap, type Limber, type Part, type Solid } from '../part.ts'
 import { put, stuff } from '../shapes.ts'
 import { tone } from '../tones.ts'
 import { canvas, hem, knotted } from './cloth.ts'
@@ -174,7 +174,10 @@ const wood = (x: number, y: number, w: number, d: number, z1: number): Solid => 
 })
 
 // 兵の寝起きした切妻の天幕。破れとしみは天幕ごとに違う。
+// 張った布は、嵐でも裾が波打つだけにとどめる。
+const sheet: Limber = { from: 0.4, give: 0.025, only: ['linen', 'cloth'] }
 const bunk = (seed: number, soak: number, tears: readonly Tear[]): Part => ({
+  limber: sheet,
   lo: [-3.3, -3.1, -0.4],
   hi: [3.3, 3.1, 3.5],
   form: wrap(
@@ -337,6 +340,7 @@ const bell = (
   }
   const ring = Array.from({ length: 12 }, (_, i) => (i / 12) * TAU + 0.13)
   return {
+    limber: sheet,
     lo: [-3.2, -3.2, -0.4],
     hi: [3.4, 3.2, 4.4],
     form: wrap(
@@ -394,6 +398,7 @@ export const tentD = bell(23, 0.2, 0.2, 0.52, [
 
 // 将の大きな天幕。中は布の仕切りで二つに分かれる。
 export const tentCommander: Part = {
+  limber: sheet,
   lo: [-4.7, -3.7, -0.4],
   hi: [4.7, 3.9, 5.4],
   form: wrap(

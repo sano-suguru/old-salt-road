@@ -70,6 +70,8 @@ export const frames = {
   glint: row(64, 112, 7, 7, -3, -3, 2),
   feather: row(80, 112, 4, 4, -2, -2, 4),
   fly: row(100, 112, 3, 2, -1, -1, 2),
+  moth: row(110, 112, 3, 2, -1, -1, 3),
+  fluff: row(120, 112, 3, 3, -1, -1, 2),
 } satisfies Record<string, Frame[]>
 export type Sprite = keyof typeof frames
 // 焚き火。根元の幅ごとに、炭の面の中央を置く点にする。
@@ -243,8 +245,24 @@ export function sprites() {
     [103, 113],
     [104, 113],
     [105, 113],
+    // 蛾。羽を上げ、開き、畳む。
+    [110, 112],
+    [111, 113],
+    [112, 112],
+    [113, 113],
+    [114, 113],
+    [115, 113],
+    [117, 112],
+    [117, 113],
   ] as const)
     set(x, y, 0xffffff)
+  // 綿毛と泡。縁を透かし、四角い点に見せない。
+  const tufts = ['.o.oxo.o.', '..oox.o..']
+  tufts.forEach((s, p) => {
+    for (let i = 0; i < 9; i++)
+      if (s[i] !== '.')
+        set(120 + p * 3 + (i % 3), 112 + Math.floor(i / 3), 0xffffff, s[i] === 'x' ? 230 : 80)
+  })
   scuffs(set)
   return out
 }

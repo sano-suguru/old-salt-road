@@ -77,6 +77,8 @@ export function hairCrown(o: Crown): Part {
   })
   const wide = o.reach * 1.35 + 1.9
   return {
+    // 枝ごと、梢ほど大きくしなる。
+    limber: { from: -1, give: 0.03 },
     lo: [-wide, -wide, -3.4],
     hi: [wide, wide, 5.4],
     form: wrap(join(cords(boughs, 0.06), ...hung)),
@@ -157,6 +159,7 @@ export function hairThicket(seed: number, tones: readonly number[]): Part {
     }
   })
   return {
+    limber: { from: 0.4, give: 0.045 },
     lo: [-2.8, -1.4, -0.4],
     hi: [2.8, 1.5, 4.3],
     form: wrap(cords(stems, 0.05)),
@@ -212,6 +215,7 @@ export function leafy(part: Part, tops: readonly P[], seed: number): Part {
   const paint = foliage(leaves, seed, { thick: 0.52, under: tone.ivy, light: -0.17 })
   return {
     ...part,
+    limber: { from: Math.min(...tops.map(([, , z]) => z)) - 0.6, give: 0.035 },
     form: (x, y, z) => {
       part.form(x, y, z)
       const old = { ...hit }

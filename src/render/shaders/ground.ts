@@ -1,6 +1,6 @@
 import { special, states, steps, tone } from '../../art/tones.ts'
 import { bump, sunk, walls } from '../../world/turf.ts'
-import { deepen, placing, ringMetres, travelling, version } from './common.ts'
+import { deepen, placing, ringMetres, supplest, travelling, version } from './common.ts'
 
 const ring = ringMetres * 24
 // 地面。粗い網で上側を覆い、画素ごとに1/24 mの升を進んで起伏に当てる。
@@ -251,7 +251,11 @@ void main(){
   facing=vec4(.5,.5,1.,ink>=${special.ember}&&ink<=${special.spark}?.35:.25);
   return;
  }
- surface=vec4(c.rgb,1.);
+// 草の葉だけが、伸びた分だけしなる。
+ int band=ink/${steps}*${steps}+1;
+ bool grass=kind==0&&!cut&&(band==${tone.moss}||band==${tone.hay}||band==${tone.ivy});
+ float blade=grass?clamp((found.b*${(255 * bump).toFixed(5)}-${sunk}-.05)*.55/${supplest},0.,.5):0.;
+ surface=vec4(c.rgb,1.-.5*blade);
  facing=vec4(n*.5+.5,c.a);
 }
 `

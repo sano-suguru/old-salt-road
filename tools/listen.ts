@@ -29,6 +29,7 @@ const here: Hearing = {
   under: false,
   day: 0.3,
   weather: 'clear',
+  gust: 0.3,
   wind: 0.4,
   chased: 0,
   vein: 0,

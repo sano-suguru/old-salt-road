@@ -1,6 +1,6 @@
 import type { Form } from '../bake.ts'
 import { chance, clamp, cloud, fract } from '../grain.ts'
-import { wrap, type Part } from '../part.ts'
+import { draped, wrap, type Part } from '../part.ts'
 import { box, course, dye, egg, masonry, melt, put, rod, stuff } from '../shapes.ts'
 import { tone } from '../tones.ts'
 import { taper } from './fittings.ts'
@@ -210,6 +210,7 @@ export const candleWall: Part = (() => {
 
 // 布を結んだ竿。
 export const ribbonPole: Part = {
+  limber: draped(3.65, 1.8, 0.2),
   lo: [-1.35, -0.9, -0.5],
   hi: [1.35, 0.9, 4.35],
   form: wrap(

@@ -8,13 +8,6 @@ import { tableOf } from './table.ts'
 export type Scene = Record<BedName, number>
 const title = (region: string) => region === 'title' || region.startsWith('end')
 
-// 風の強まり。周期の合わない波を重ね、同じ吹き方を繰り返さない。
-export const gust = (t: number) =>
-  0.5 +
-  0.22 * Math.sin(t * 0.21) +
-  0.17 * Math.sin(t * 0.083 + 1.7) +
-  0.11 * Math.sin(t * 0.53 + 0.4)
-
 // 約七十秒ごとに、風も持続音もほとんど止まる時間を挟む。0で無音、1で通常。
 function presence(t: number) {
   const turn = (t % 97) / 97
@@ -35,8 +28,8 @@ export function scene(h: Hearing, t: number): Scene {
     return mix
   }
   const heart = h.region === 'heart'
-  const still = 0.3 + 0.7 * presence(t + 30)
-  const blow = (0.25 + 0.95 * h.wind) * (0.55 + 0.9 * gust(t)) * still
+  const still = Math.max(0.3 + 0.7 * presence(t + 30), h.gust)
+  const blow = (0.25 + 0.95 * h.wind) * (0.75 + 0.75 * h.gust) * still
   const outside = !h.indoors && !h.under
   if (h.under || heart) {
     mix.cave = heart ? 0.45 : 0.34

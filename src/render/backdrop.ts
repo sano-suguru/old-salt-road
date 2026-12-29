@@ -1,6 +1,7 @@
 import { layerOf } from '../world/pulse.ts'
 import { pulses } from '../world/regions/pulses.ts'
-import { row } from '../art/tones.ts'
+import type { Limber } from '../art/part.ts'
+import { row, steps, tone } from '../art/tones.ts'
 import type { Item, Site } from '../world/site.ts'
 import { partOf } from '../world/site.ts'
 import { nature } from '../art/parts/nature.ts'
@@ -342,6 +343,11 @@ function viewBounds(it: Item, lo: readonly number[], hi: readonly number[], v: V
   }
 }
 
+// しなる色の帯を、帯の番号の桁で表す。
+const supple = ({ only }: Limber) =>
+  only
+    ? only.reduce((v, t) => v | (t === 'lit' ? 3 << 24 : 1 << ((tone[t] - 1) / steps)), 0) >>> 0
+    : 0xffffffff
 // 不動の物を描く手続き。背景、日影、天井で共用する。
 export class Paint {
   readonly kit: Kit
@@ -393,6 +399,12 @@ export class Paint {
       this.atlas.survey(near)
     }
     for (const it of this.around) if (this.alive(it)) this.atlas.want(it.part)
+  }
+  private indoors = new WeakMap<Item, boolean>()
+  private sheltered(it: Item) {
+    let v = this.indoors.get(it)
+    if (v === undefined) this.indoors.set(it, (v = !!this.site?.room({ ...it, z: it.z + 0.4 })))
+    return v
   }
   reset() {
     this.where = { x: 1e9, y: 1e9, layer: -1 }
@@ -535,6 +547,16 @@ export class Paint {
         p.at('row'),
         row(it.look, this.cold(it) ? 'cold' : it.lit && v.lit ? 'night' : 'day'),
       )
+      // 屋根の下までは風が吹き込まない。
+      const limber = this.sheltered(it) ? undefined : partOf(it.part).limber,
+        { from = 0, give = 0, low } = limber ?? {}
+      gl.uniform3f(
+        p.at('limber'),
+        it.z + from * it.size,
+        low === undefined ? give : -give,
+        it.z + (low ?? 0) * it.size,
+      )
+      if (limber) gl.uniform1ui(p.at('supple'), supple(limber))
       this.runs(m, (lo, hi) => meets(viewBounds(it, lo, hi, v), area))
     }
     gl.disable(gl.CULL_FACE)

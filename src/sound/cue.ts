@@ -150,6 +150,8 @@ export type Hearing = {
   day: number
   weather: 'clear' | 'cloud' | 'rain' | 'fog' | 'storm'
   wind: number
+  // 風の強まり（0〜1）。草木の揺れと同じ波に合わせる。
+  gust: number
   // 追われている度合い、神の血の影響の段階、体力の割合。
   chased: number
   vein: number

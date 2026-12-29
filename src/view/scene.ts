@@ -34,8 +34,10 @@ import { cracks, marks, shadows } from './marks.ts'
 import { airs, evening } from './airs.ts'
 import { between, folkSubject, foeSubject, heroSubject, type Was } from './poses.ts'
 import { burrowing, pressure, shows, upstairs } from './shows.ts'
+import { moths } from './moths.ts'
 import { settle, swarmed, veiled } from './swarm.ts'
 import { throb } from './throb.ts'
+import { Breeze, cells, gust, gale, heading, metres } from './breeze.ts'
 
 const soaked = (kind: string) => kind === 'rain' || kind === 'storm'
 
@@ -112,6 +114,7 @@ export class Scene {
   private scuffs = new Scuffs()
   private effects = new Effects()
   private figments = new Figments()
+  private breeze = new Breeze()
   private watch = new Watch()
   private was = new Map<string, Was>()
   private now = new Map<string, Was>()
@@ -611,8 +614,12 @@ export class Scene {
     this.effects.burrows(g, dt, sees)
     this.effects.reek(g, dt)
     const local = airs[state.region] ?? airs['road']!
-    const falling = state.region === 'flower' && g.flag('flowerSpoilt') ? 'ash' : local.falling
-    this.effects.weather(g, dt, !indoors && !under, o.light || indoors ? '' : falling)
+    const drifts =
+      state.region === 'flower' && g.flag('flowerSpoilt') ? (['ash'] as const) : local.drift
+    // 風は画面の時計でなく、ゲームの時計で吹く。草、布、粒、炎、音の強まりをそろえる。
+    const windTime = (g.tick + k) / rate
+    this.effects.weather(g, windTime, dt, !indoors && !under, o.light || indoors ? [] : drifts)
+    if (!indoors && !under) moths(g, windTime, this.air)
     this.effects.brace(g, dt, sees)
     this.effects.step(dt, eye.layer)
     this.effects.draw(this.air, sees)
@@ -706,6 +713,7 @@ export class Scene {
       quelled,
       leaks: room && leaks(g, room),
       throb: throb(g, k, o.shake),
+      breeze: under ? undefined : { ...this.stir(g, h, k, dt), cells, metres },
       gore: o.gore,
       aided: o.outline,
       plain: o.light,
@@ -748,7 +756,13 @@ export class Scene {
       g.space.ray(l.layer, { x: h.x, y: h.y, z: h.z + 1.5 }, l) < 0.94
     )
       return
-    const glow = open ? 2 : 1
+    const glow = open ? 2 : 1,
+      // 屋外の炎は、先が風下へなびく。
+      lean = open
+        ? 7 *
+          gale(g.tick / rate, g.state.weather.wind, l.x, l.y) *
+          (heading[0] * Math.cos(this.eye.angle) - heading[1] * Math.sin(this.eye.angle))
+        : 0
     // 器の縁が炎の根元を隠せるよう、手前へは少ししか寄せない。
     if (l.kind === 'blaze') {
       // 燃え広がった所は、大小の火を散らして埋める。
@@ -763,7 +777,7 @@ export class Scene {
           l.x + Math.cos(a) * r,
           l.y + Math.sin(a) * r,
           l.z - 0.4,
-          0,
+          lean,
           { glow },
         )
       }
@@ -777,10 +791,20 @@ export class Scene {
         l.x,
         l.y,
         l.z - (vessel ? 0.4 : 0),
-        0,
+        lean,
         vessel ? { glow, near: l.flame > 0.4 ? 0.45 : 0.03 } : { glow },
       )
     }
+  }
+  // 風と、体が押しのける草。隠れている者の居場所は、草の動きにも出さない。
+  private stir(g: Game, h: Was, k: number, dt: number) {
+    const seconds = (g.tick + k) / rate,
+      walkers = g.active
+        .filter((f) => !f.hidden && !f.form['hidden'] && !(f.aloft ?? 0) && f.layer === h.layer)
+        .map((f) => Object.assign({ r: Math.min(1.6, foeOf(f.kind).r) }, this.place(f.id, f, k)))
+    walkers.push({ ...h, r: 0.3 })
+    const { data } = this.breeze.update(h, seconds, dt, g.state.weather.wind, walkers)
+    return { data, seconds }
   }
   // 鬼火の膜。燃え上がる前には、膨らんで白くなる。消える時は、縮みながら落ちる。
   private veil(
@@ -868,6 +892,7 @@ export class Scene {
       day: daylight(hour),
       weather: state.weather.kind,
       wind: state.weather.wind,
+      gust: gust(g.tick / rate, h.x, h.y),
       chased,
       vein: stageOf(h.vein),
       swarm: this.swarm,
