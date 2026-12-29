@@ -235,14 +235,21 @@ export function build(g: Game, kind: Built['kind'], x: number, y: number, turn: 
     hp: plans[kind].hp,
   }
   g.state.built.push(b)
+  // 建てる所に残っていた木切れは、片付けて使う。
+  g.state.wrecks = g.state.wrecks.filter((w) => w.layer !== b.layer || dist(w, b) > 1.6)
   raise(g, b)
   g.sound('nail', b, 17, { by: 'hero', stuff: 'wood' })
 }
+// 壊れた物の跡を残す数。
+const mostWrecks = 60
 export function harmBuilt(g: Game, b: Built, by: number) {
   b.hp -= by
   g.sound('pound', b, 14, { by: '', stuff: 'wood' })
   if (b.hp > 0) return
   g.state.built.splice(g.state.built.indexOf(b), 1)
+  const { id, kind, layer, x, y, z, turn } = b
+  g.state.wrecks.push({ id, kind, layer, x, y, z, turn, t: g.tick })
+  if (g.state.wrecks.length > mostWrecks) g.state.wrecks.shift()
   g.space.set(idOf(b), undefined)
   g.space.version++
   g.sound('crash', b, 20, { by: '', stuff: 'wood' })

@@ -359,7 +359,7 @@ describe('歩いて行ける所', () => {
     g = village()
   })
   it('楔を打ち、杭を倒した後も、すべての場所へ行ける', () => {
-    expect(unreached(g.site, ['stake/field', 'mastDown'], 'field')).toEqual([])
+    expect(unreached(g.site, ['stake/field', 'mastDown', 'fell/mast'], 'field')).toEqual([])
     expect(unreached(g.site, [], 'flower')).toEqual([])
   })
   it('花の丘には、襲ってくる者を置かない', () => {

@@ -8,8 +8,18 @@ export function hill(s: Site) {
   spike(s, 'field', stake.x, stake.y, { turn: 0.5, up: -0.2 })
   mallet(s, 'field', 582, 803)
   s.post('hill', 'stake', '赤旗の丘の楔', s.at(583.2, 802.2), { reach: 2.6, data: { id: 'field' } })
-  s.during('!mastDown', () => s.put('winchPost', mast.x, mast.y, { turn: 0.2 }))
-  s.during('mastDown', () => s.put('winchPostFallen', mast.x, mast.y, { turn: 2.5 }))
+  s.during('!mastDown', () => s.put('winchPost', mast.x, mast.y, { turn: mast.turn }))
+  s.during('mastDown', () => s.put('winchStump', mast.x, mast.y, { turn: mast.turn }))
+  s.during('fell/mast', () =>
+    s.put(
+      'winchPostFallen',
+      mast.x + 0.5 * Math.cos(mast.turn),
+      mast.y + 0.5 * Math.sin(mast.turn),
+      {
+        turn: mast.turn,
+      },
+    ),
+  )
   s.post('mast', 'act', '巻き上げ機を掛ける杭', s.at(mast.x - 0.6, mast.y + 0.9), {
     reach: 2.2,
     when: '!mastDown',

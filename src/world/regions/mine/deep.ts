@@ -170,9 +170,10 @@ const plate = (s: Site, id: string, n: string, x: number, y: number, text: strin
   s.post(`plate${id}`, 'sign', `${n}番の札`, s.at(x, y), { text, reach: 1.8 })
 function landing(s: Site) {
   s.put('liftCage', cage.x, cage.y, { when: 'mineLift' })
-  s.put('liftCage', cage.x, cage.y, { when: '!mineLift', up: 3.3 })
-  s.put('scree', cage.x + 0.6, cage.y + 0.4, { when: 'mineCage' })
-  s.put('joist', cage.x - 0.6, cage.y + 0.8, { when: 'mineCage', turn: 0.5 })
+  s.put('liftCage', cage.x, cage.y, { when: '!mineLift&!mineCage', up: 3.3 })
+  s.put('liftCage', cage.x, cage.y, { when: 'fell/mineCage&!mineLift' })
+  s.put('scree', cage.x + 1.9, cage.y + 0.9, { when: 'fell/mineCage' })
+  s.put('joist', cage.x - 1.4, cage.y + 1.5, { when: 'fell/mineCage', turn: 0.5 })
   things(s, [
     ['ladderShaft', 1004.4, 485.2, 0],
     ['lanternHook', 1007.6, 483.7, 0, { lit: true }],
@@ -365,9 +366,9 @@ function dark(s: Site) {
 }
 function face(s: Site) {
   for (const p of props) {
-    s.put('propPost', p.x, p.y, { when: `!${p.id}`, size: 1.35 })
-    s.put('propFallen', p.x, p.y, { when: p.id, size: 1.2, turn: 0.4 })
-    s.put('scree', p.x + 1.4, p.y + 1, { when: p.id })
+    s.put('propPost', p.x, p.y, { when: `!${p.id}`, size: 1.35, turn: 0.4 })
+    s.put('propFallen', p.x, p.y, { when: `fell/${p.id}`, size: 1.2, turn: 0.4 })
+    s.put('scree', p.x + 1.4, p.y + 1, { when: `fell/${p.id}` })
     const [x, y] = p.rope
     s.put('chainPost', x, y - 0.9, { turn: 0.2 })
     s.put('ropeCoil', x, y, {})
@@ -439,8 +440,8 @@ function spike(s: Site) {
   // 人ひとりが抜けられる隙間を残して、崩れた石が口を塞ぐ。
   s.put('propFallen', 1066.2, 490, { when: '!mineBreach', size: 1.05, turn: 0.1 })
   s.put('rockBig', 1065.5, 489.4, { when: '!mineBreach', size: 0.8 })
-  s.put('scree', 1066, 490, { when: 'mineBreach', turn: 0.4 })
-  s.put('scree', 1067.8, 488.4, { when: 'mineBreach', turn: 1.8 })
+  s.put('scree', 1066, 490, { when: 'fell/mineBreach', turn: 0.4 })
+  s.put('scree', 1067.8, 488.4, { when: 'fell/mineBreach', turn: 1.8 })
   things(s, [
     ['chainPost', 1062.4, 482.4, 0.4],
     ['chainPost', 1071.6, 482.6, 2],

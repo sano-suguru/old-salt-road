@@ -1,6 +1,8 @@
 import { dist } from '../../core/math.ts'
 import type { Pos } from '../../world/site.ts'
+import { landed } from '../../world/collapse.ts'
 import { cage, props } from '../../world/regions/mine/deep.ts'
+import { bridge as span } from '../../world/regions/mine/upper.ts'
 import { digger, lull, pin } from '../bosses/golm.ts'
 import { runner } from '../events.ts'
 import { mood } from '../foes/dead.ts'
@@ -44,12 +46,11 @@ function bell(g: Game) {
   g.sound('bell', p, 90, { stuff: 'metal' })
 }
 // 三枚目の橋板。急いで渡ると割れ、しゃがんで渡れば持つ。
-const span = { x: 1019.1, y: 461 } as const
+const over = (p: { x: number; y: number; z: number }) =>
+  Math.abs(p.x - span.x) < 2.3 && Math.abs(p.y - span.y) < 1.4 && p.z > -1
 function rotten(g: Game, layer: number) {
   const h = g.state.hero
   if (g.flag('mineFall')) return
-  const over = (p: { x: number; y: number; z: number }) =>
-    Math.abs(p.x - span.x) < 2.3 && Math.abs(p.y - span.y) < 1.4 && p.z > -1
   if (!over(h)) {
     if (Math.abs(h.x - span.x) > 6) g.set('mineCreak', 0)
     return
@@ -84,9 +85,11 @@ function falls(g: Game, layer: number) {
   if (giant?.act?.name === 'crash' && giant.act.t < 4)
     for (const p of props)
       if (!g.flag(p.id) && Math.hypot(p.x - giant.x, p.y - giant.y) < 2.4) g.set(p.id, 1)
+  // 石が着いた時に、下にいる者を潰す。
   for (const p of props)
-    if (g.flag(p.id) && g.once(`mineFell/${p.id}`)) crush(g, at(g, layer, p.x, p.y), 2.9, 46, 220)
-  if (g.flag('mineCage') && g.once('mineFell/cage'))
+    if (g.flag(landed(p)) && g.once(`mineFell/${p.id}`))
+      crush(g, at(g, layer, p.x, p.y), 2.9, 46, 220)
+  if (g.flag('fell/mineCage') && g.once('mineFell/cage'))
     crush(g, at(g, layer, cage.x, cage.y), 2.6, 90, 300)
 }
 // 天井の石が落ちる。範囲にいる者は、主人公も巨人も下敷きになる。

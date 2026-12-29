@@ -2,7 +2,9 @@ import { cartOverturned, fieldKitchen, gunPit, mantlet } from '../forms/field-ge
 import { tentA, tentB, tentC, tentCommander, tentD } from '../forms/field-tents.ts'
 import {
   winchPost,
+  winchMast,
   winchPostFallen,
+  winchStump,
   dugout,
   palisadeStakes,
   trenchLadder,
@@ -32,7 +34,9 @@ export const field: Parts = {
   palisadeStakes,
   watchPost,
   winchPost,
+  winchMast,
   winchPostFallen,
+  winchStump,
   siegeBase,
   siegeFallen,
   siegeStand,

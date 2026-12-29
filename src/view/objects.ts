@@ -10,8 +10,10 @@ import { across, shadeDoor } from '../sim/shade.ts'
 import { plans } from '../sim/works.ts'
 import { isDead } from '../sim/data/foes.ts'
 import { rate, type Built } from '../sim/state.ts'
+import { dropping, falling, start, under, type Collapse } from '../world/collapse.ts'
 import { begun, done, ends, fling, pose, type Fall } from '../world/fall.ts'
 import { layerOf, type Pulse } from '../world/pulse.ts'
+import { collapses, wreckOf } from '../world/regions/collapses.ts'
 import { falls } from '../world/regions/falls.ts'
 import { pulses } from '../world/regions/pulses.ts'
 import { wheel } from '../world/regions/village/mill.ts'
@@ -151,6 +153,46 @@ function scatter(g: Game, f: Fall, out: Thing[], t: number) {
     )
   }
 }
+// 壊れて落ちる物と、その残骸。
+function crumble(g: Game, out: Thing[], sees: Sees, k: number) {
+  const h = g.state.hero
+  for (const c of collapses(g.site)) {
+    const d = Math.hypot(c.x - h.x, c.y - h.y)
+    if (c.layer !== h.layer || d > 34) continue
+    const from = g.flag(dropping(c))
+    if (from || (c.on && g.flag(c.on)))
+      tumble(g, c, from ? (g.tick + k - from) / rate : 0, out, sees)
+    // 落ち始めてから読み込むと間に合わないので、近づいた時に地面の下へ置いておく。
+    else if (d < 18)
+      for (const part of new Set([...c.chunks.map((o) => o.part), ...(c.rest ?? [])]))
+        out.push({ part, x: c.x, y: c.y, z: g.space.ground(h.layer, c.x, c.y) - 90, turn: 0 })
+  }
+  for (const w of g.state.wrecks)
+    if (w.layer === h.layer && Math.hypot(w.x - h.x, w.y - h.y) < far)
+      tumble(g, wreckOf(w), (g.tick + k - w.t) / rate, out, sees)
+}
+function tumble(g: Game, c: Collapse, t: number, out: Thing[], sees: Sees) {
+  const layer = c.layer ?? 0,
+    base = start(g.space, c),
+    p = Math.cos(c.turn),
+    q = Math.sin(c.turn)
+  if (c.inside && !sees({ layer, x: c.x, y: c.y, z: g.state.hero.z })) return
+  for (const o of c.chunks) {
+    const floor = under(g.space, c, o.to[0], o.to[1]).z,
+      at = falling(o, base + o.from[2] - floor, t)
+    if (at.gone) continue
+    out.push({
+      part: o.part,
+      x: c.x + p * at.u - q * at.v,
+      y: c.y + q * at.u + p * at.v,
+      z: floor + at.h,
+      turn: c.turn + at.turn,
+      tilt: at.tilt,
+      roll: at.roll,
+      size: o.size ?? 1,
+    })
+  }
+}
 export function objects(g: Game, out: Thing[], sees: Sees, k: number, beat = 0) {
   const { state, site, space } = g,
     h = state.hero
@@ -250,6 +292,7 @@ export function objects(g: Game, out: Thing[], sees: Sees, k: number, beat = 0) 
     })
   pump(g, out, g.tick + k, beat)
   topple(g, out, k)
+  crumble(g, out, sees, k)
   for (const v of state.vehicles)
     if (close(v, 26))
       out.push({

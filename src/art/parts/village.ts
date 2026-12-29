@@ -33,6 +33,7 @@ import {
   bridgeStone,
   bridgeWood,
 } from '../forms/village-bridge.ts'
+import { bridgeHalf } from '../forms/debris.ts'
 import type { Parts } from '../part.ts'
 
 export const village: Parts = {
@@ -80,6 +81,7 @@ export const village: Parts = {
   boardsRotten,
   boardsSplit,
   bridgeFallen,
+  bridgeHalf: bridgeHalf(),
   bridgeStone,
   bridgeWood,
   cellarDoor,

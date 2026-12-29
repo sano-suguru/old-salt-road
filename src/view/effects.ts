@@ -8,8 +8,10 @@ import { spray } from '../sim/bosses/eye.ts'
 import { crossing, ring } from '../sim/bosses/sexton.ts'
 import { jolt } from '../sim/story.ts'
 import type { Cue } from '../sound/cue.ts'
+import { airborne, dropping, landing, start, under, type Collapse } from '../world/collapse.ts'
 import type { Fall } from '../world/fall.ts'
 import { dry } from '../world/land.ts'
+import { collapses, wreckOf } from '../world/regions/collapses.ts'
 import { falls } from '../world/regions/falls.ts'
 import { partOf } from '../world/site.ts'
 import { shaken } from './below.ts'
@@ -247,6 +249,86 @@ export class Effects {
       )
     }
   }
+  // 物が地面に着いて、足元から外へ転がる土煙。水へ落ちた物は、しぶきを上げる。
+  private plume(
+    g: Game,
+    p: { layer: number; x: number; y: number; z: number },
+    r: number,
+    tint: Rgb,
+    // 足元からこの高さまで、一度に包む。
+    tall = 0,
+  ) {
+    const count = Math.round(Math.min(480, 62 * r ** 1.2)),
+      // 地下では灯りの照り返しだけを受けるので、暗い色にしないと火の粉に見える。
+      dull = p.layer ? 0.36 : 1
+    for (let i = 0; i < count; i++) {
+      const a = this.r() * 6.283,
+        q = Math.sqrt(this.r()),
+        life = 1.6 + this.r() * (1.2 + 0.4 * r),
+        v = (0.2 + 1.1 * this.r() ** 1.5) * Math.sqrt(r),
+        thick = dull * (0.75 + 0.45 * this.r()),
+        x = p.x + Math.cos(a) * q * r * 0.6,
+        y = p.y + Math.sin(a) * q * r * 0.6,
+        at = { layer: p.layer, x, y, z: p.z }
+      if (g.space.depth(at) > 0.15) {
+        if (i % 3 === 0) this.splash(at, 2)
+        continue
+      }
+      this.add(
+        i % 3 ? 'smoke' : 'dust',
+        { ...at, z: p.z + (tall ? this.r() * tall : this.r() ** 2 * 0.3 * r) },
+        {
+          vx: Math.cos(a) * v,
+          vy: Math.sin(a) * v,
+          vz: 0.1 + this.r() * 0.6,
+          drag: 1.6,
+          // 初めから、広がった煙の絵で出す。
+          t: life * 0.16,
+          life,
+          sway: 0.12,
+          tint: [tint[0] * thick, tint[1] * thick, tint[2] * thick],
+          alpha: p.layer ? 0.58 : 0.74,
+          // 崩れた壁は、見える範囲を求め直すまで、まだ煙を隠してしまう。
+          felt: tall > 0,
+        },
+      )
+      if (i % 4) continue
+      this.add('speck', at, {
+        vx: Math.cos(a) * v * 1.6,
+        vy: Math.sin(a) * v * 1.6,
+        vz: 1.4 + this.r() * 2.6,
+        fall: 9.8,
+        life: 0.6 + this.r() * 0.6,
+        floor: p.z,
+        tint:
+          i % 8 ? [0.92 * dull, 0.84 * dull, 0.7 * dull] : [0.4 * dull, 0.27 * dull, 0.16 * dull],
+      })
+    }
+  }
+  // 落ちる物が着いた tick に、土煙を上げる。
+  private settle(g: Game) {
+    const h = g.state.hero
+    const run = (c: Collapse, from: number) => {
+      const t = g.tick - from
+      if (!from || t < 0 || t > 60 || c.layer !== h.layer) return
+      if (Math.hypot(c.x - h.x, c.y - h.y) > 30) return
+      const base = start(g.space, c),
+        { r, tint } = c.dust,
+        at = (u: number, v: number) => under(g.space, c, u, v)
+      const mid = c.chunks.reduce((s, o) => s + o.to[0], 0) / c.chunks.length
+      if (t === 1 && c.bursts) this.plume(g, at(mid, 0), r, tint, c.bursts)
+      if (t === landing(c))
+        if (c.dust.long) for (let u = 0.5; u < c.dust.long; u += r) this.plume(g, at(u, 0), r, tint)
+        else this.plume(g, at(mid, 0), r, tint)
+      for (const o of c.chunks) {
+        const p = at(o.to[0], o.to[1])
+        if (t === Math.ceil(((o.wait ?? 0) + airborne(o, base + o.from[2] - p.z)) * 30))
+          this.plume(g, p, 0.35, tint)
+      }
+    }
+    for (const c of collapses(g.site)) run(c, g.flag(dropping(c)))
+    for (const w of g.state.wrecks) if (g.tick - w.t < 61) run(wreckOf(w), w.t)
+  }
   // 天井の板から筋になって落ちる埃。
   private sift(p: NonNullable<ReturnType<typeof shaken>>, layer: number, floor: number) {
     const spots = Math.ceil(p.force * (p.wide > 0.5 ? 5 : 2))
@@ -322,6 +404,7 @@ export class Effects {
   }
   // その tick に起きたことから粒を出す。
   react(g: Game, cues: readonly Cue[]) {
+    this.settle(g)
     const { hero } = g.state,
       { layer } = hero,
       room = g.site.room({ ...hero, z: hero.z + 0.2 })

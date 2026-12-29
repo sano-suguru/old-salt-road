@@ -8,6 +8,8 @@ import { arrivals, journeys, travellers } from '../src/sim/data/people.ts'
 import { stakeOrder } from '../src/sim/story.ts'
 import { build } from '../src/world/build.ts'
 import { begun, done } from '../src/world/fall.ts'
+import { dropping, landed } from '../src/world/collapse.ts'
+import { collapses } from '../src/world/regions/collapses.ts'
 import { falls } from '../src/world/regions/falls.ts'
 import { namesIn } from '../src/world/site.ts'
 
@@ -46,6 +48,13 @@ for (const f of site.frail) {
 for (const f of falls) {
   for (const k of f.when) reads.set(k, f.id)
   for (const k of [begun(f), done(f)]) writes.set(k, f.id)
+}
+for (const c of collapses(site)) {
+  if (c.on) reads.set(c.on, c.id)
+  for (const k of [dropping(c), landed(c)]) {
+    writes.set(k, c.id)
+    reads.set(k, c.id)
+  }
 }
 for (const p of site.posts) {
   const need = p.data?.['if'],

@@ -1,5 +1,6 @@
 import { wreck } from '../forms/wreck.ts'
 import { lampBlood, lampEmpty, lampNiche, lampOld, lampOldEmpty } from '../forms/veins.ts'
+import { wallChunk } from '../forms/debris.ts'
 import { barrel, boulder, brazier, cart, crate, joist, tomb } from '../forms/town.ts'
 import { bedroll, campfire, surveyStake, tripod } from '../forms/camps.ts'
 import { offering } from '../forms/prayer.ts'
@@ -69,6 +70,7 @@ export const common: Parts = {
   boulder0: small(0.4, 0.5, boulder(0.24, 1)),
   boulder1: small(0.4, 0.5, boulder(0.2, 5)),
   boulder2: small(0.3, 0.4, boulder(0.15, 8)),
+  wallChunk: wallChunk(),
   joist: {
     lo: [-0.2, -0.2, -0.1],
     hi: [2.2, 0.2, 0.3],

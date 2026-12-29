@@ -298,6 +298,7 @@ export type Built = Pos & {
   falling?: number
   open?: boolean
 }
+export type Wreck = Pos & { id: number; kind: Built['kind']; turn: number; t: number }
 export const crops = ['turnip', 'cabbage', 'wheat'] as const
 export type Plot = {
   x: number
@@ -343,6 +344,8 @@ export type State = {
   folk: Record<FolkId, Folk>
   vehicles: Vehicle[]
   built: Built[]
+  // 壊された、建てた物の跡。t は壊れた tick。
+  wrecks: Wreck[]
   plots: Record<string, Plot>
   snares: Snare[]
   // 打った楔の順。
@@ -535,6 +538,7 @@ export function newState(seed: number, cls: ClassId, start: Pos & { turn: number
     folk: tableOf(folkIds, soul),
     vehicles: [],
     built: [],
+    wrecks: [],
     plots: {},
     snares: [],
     stakes: [],

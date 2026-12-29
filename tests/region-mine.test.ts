@@ -36,10 +36,15 @@ const [prop] = props
 test('地上と地下のすべての物へ、仕掛けの前でも後でも歩いて行ける', () => {
   const g = village()
   const flags = ['mineFall', 'mineCage', 'mineProp1', 'mineProp2', 'mineProp3', 'mineBreach']
+  const after = flags.map((k) => `fell/${k}`)
   try {
     expect(unreached(g.site, [], 'mine')).toEqual([])
     expect(
-      unreached(g.site, [...flags, 'minePump', 'mineLift', 'mineSong', 'stake/mine'], 'mine'),
+      unreached(
+        g.site,
+        [...flags, ...after, 'minePump', 'mineLift', 'mineSong', 'stake/mine'],
+        'mine',
+      ),
     ).toEqual([])
   } finally {
     g.site.on = () => false
@@ -58,6 +63,9 @@ test('巨人は投げた石の音へ歩き、綱を引いた支柱の下敷き�
   const { hp } = f
   use(g, 'deed', id(g, prop.id))
   run(g, 3, { crouch: true })
+  // 天井の石が落ちてくるまでは、まだ潰れない。
+  expect(f.form['pinned']).toBeUndefined()
+  run(g, 14, { crouch: true })
   expect(f.form['pinned']).toBe(1)
   expect(f.hp).toBeLessThan(hp - 100)
   // 保存して読み直しても、挟まったまま。
