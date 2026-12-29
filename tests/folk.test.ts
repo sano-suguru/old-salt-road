@@ -177,6 +177,20 @@ describe('住民の会話', () => {
 })
 
 describe('住民の身の守り', () => {
+  it('リーゼが二階の戸を通り終え、戸の近くで立ち止まっても閉められる', () => {
+    const g = village()
+    const { hero, folk } = g.state
+    const house = g.site.houses.find((h) => h.name === '薬屋')!
+    const d = house.doors.find((door) => door.kind === 'door' && door.z > house.item.z + 2)!
+    Object.assign(hero, { x: 428.4, y: 233.8, z: house.item.z, layer: d.layer })
+    g.state.time = 20.665
+    run(g, 500, {}, () => doorState(g, d).open)
+    expect(doorState(g, d).open).toBe(true)
+    run(g, 180)
+    expect(folk.liese.z).toBeCloseTo(d.z, 0)
+    expect(folk.liese.goal).toBeUndefined()
+    expect(doorState(g, d).open).toBe(false)
+  })
   it('夕方に家へ戻って戸を閉め、誰かが通る時は待つ', () => {
     const g = village()
     const { hero, folk } = g.state
