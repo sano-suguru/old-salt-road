@@ -72,6 +72,21 @@ describe('地図に出る今の目的', () => {
     expect(aimWord(state)).not.toContain('最初の夜')
     expect(aimWord(state)).toContain('リーゼ')
   })
+  it('リーゼに会わないまま夜を越しても、居る村の名を出し、過ぎた刻限を残さない', () => {
+    const { state } = village()
+    for (const been of [0, 1]) {
+      state.flags['been/village'] = been
+      for (const [time, due] of [
+        [17, true],
+        [24 + 7, false],
+        [24 * 4 + 12, false],
+      ] as const) {
+        state.time = time
+        expect(aimWord(state)).toContain('五つ岩の村')
+        expect(/日が落ちる前|最初の夜/.test(aimWord(state)), `${been} ${time}`).toBe(due)
+      }
+    }
+  })
   it('目的の文に書いた方角は、実際の地形と合う', () => {
     const at = new Map([
       ['五つ岩の村', 'village'],
