@@ -565,7 +565,7 @@ const bosses = new Set([
   'eye',
   'wolfram',
   'sexton',
-  'pilgrim',
+  'thatcher',
 ])
 const isFoe = (who?: string) => !!who && who in creatures
 export function danger(cue: Cue) {

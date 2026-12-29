@@ -52,6 +52,7 @@ export class Screens {
     const e =
       (s.first && s.root.querySelector<HTMLElement>(s.first)) ||
       s.root.querySelector<HTMLElement>(':is(button:not([aria-disabled]), input):not(header *)') ||
+      s.root.querySelector<HTMLElement>('.tab.on') ||
       s.root.querySelector<HTMLElement>('button:not([aria-disabled])')
     e?.focus({ preventScroll: true })
   }

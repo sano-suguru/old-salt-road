@@ -218,7 +218,7 @@ export class Play {
       flash: settings.flash,
       gore: settings.gore ? 1 : 0.35,
       wide: (settings.wide * Math.PI) / 180,
-      ranges: settings.ranges,
+      outline: settings.outline,
       light: settings.light,
     }
     const k = this.paused || this.freeze ? 1 : clamp(this.late)

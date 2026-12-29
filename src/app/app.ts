@@ -677,6 +677,7 @@ export class App {
   private openBag() {
     const { play } = this
     if (!play) return
+    this.bag.tab = 'bag'
     this.panel(
       'bag',
       (redraw) => bagPanel(play.game, this.bag, (c) => play.send(c), redraw, this.closed),

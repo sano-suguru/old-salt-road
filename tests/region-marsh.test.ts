@@ -396,3 +396,65 @@ test('水の中の影が静まった知らせは、沼で倒した時だけ出�
   expect(told((g) => (g.state.ending = 'stop'))).toBe(false)
   expect(told((g) => (g.state.hero.layer = 11))).toBe(false)
 })
+
+const house = (g: Game) => g.site.houses.find((h) => h.name === '網小屋')!
+// 家の中心へ向かって歩く。
+const enter = (g: Game, crouch: boolean) => {
+  const h = g.state.hero,
+    to = house(g).item
+  run(
+    g,
+    420,
+    () => {
+      const a = toward(h, to)
+      return { mx: Math.cos(a), my: Math.sin(a), crouch }
+    },
+    () => Math.hypot(h.x - to.x, h.y - to.y) < 0.8,
+  )
+  return Math.hypot(h.x - to.x, h.y - to.y)
+}
+describe('高床の家の床下', () => {
+  test('どの向きから歩いても、床に体が突き抜けない', () => {
+    let steps = 0
+    for (let k = 0; k < 12; k++) {
+      const a = (k * Math.PI) / 6,
+        g = marsh({ x: 717.5 + 7 * Math.cos(a), y: 566.6 + 7 * Math.sin(a), z: 0 }),
+        h = g.state.hero
+      let stuck = 0
+      run(g, 240, () => {
+        const way = toward(h, house(g).item)
+        // 入った次の tick には、かがんでいる。
+        stuck = g.space.beneath(h, { ...h, z: h.z + 1.4 }) && !h.crouch ? stuck + 1 : 0
+        expect(stuck, `${k}`).toBeLessThan(2)
+        steps++
+        return { mx: Math.cos(way), my: Math.sin(way) }
+      })
+    }
+    expect(steps).toBe(12 * 240)
+  })
+  test('立ったままでは入れない。かがめば入れて、中では立ち上がれない', () => {
+    const g = marsh({ x: 711.5, y: 566.6, z: 0 })
+    expect(enter(g, false)).toBeGreaterThan(2.5)
+    expect(enter(g, true)).toBeLessThan(0.8)
+    expect(g.state.hero.z).toBeLessThan(house(g).rooms[0]!.z - 0.8)
+    run(g, 10)
+    expect(g.state.hero.crouch).toBe(true)
+  })
+  test('床の上にある戸、箱、落とし戸には、床下から手が届かない', () => {
+    const g = marsh({ x: 717.5, y: 566.6, z: 0 }),
+      h = g.state.hero,
+      base = house(g).item
+    let above = 0
+    for (let dx = -2.4; dx <= 2.4; dx += 0.6)
+      for (let dy = -1.4; dy <= 1.4; dy += 0.7) {
+        const x = base.x + dx,
+          y = base.y + dy,
+          z = g.space.ground(0, x, y)
+        Object.assign(h, { x, y, z })
+        expect(text(g), `${dx} ${dy}`).toEqual([])
+        h.z = g.space.stand(0, x, y, z + 2)
+        above += offers(g).length
+      }
+    expect(above).toBeGreaterThan(5)
+  })
+})

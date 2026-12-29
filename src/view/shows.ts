@@ -36,6 +36,8 @@ export function shows(
   if (f.kind === 'lodger' && f.form['lurk'] && f.dead === undefined) return false
   // 急降下は、向いていない側から来る時も見せる。
   const dives = (f.form['swoop'] ?? f.form['aims']) !== undefined && f.dead === undefined
+  // 屋根を貫く針は、部屋の中からも見える。
+  if (f.form['inside']) return true
   // 違う階にいる者は見せない。
   const here = g.site.room({ ...eye, z: eye.z + 0.2 }),
     there = g.site.room({ layer: p.layer, x: p.x, y: p.y, z: p.z + 0.2 })

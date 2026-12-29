@@ -35,6 +35,19 @@ test('持ち物を開いて装備を替え、開いた時と同じキーで閉�
   await expect.poll(async () => (await hero(page)).left).toBe('torch')
   expect((await hero(page)).bag).toContain('shield*1')
 })
+test('書き置きを開いたまま閉じても、次に開くと持ち物が出る', async () => {
+  const bag = screen(page, 'bag')
+  await page.keyboard.press('Tab')
+  await bag.getByRole('button', { name: '書き置き', exact: true }).click()
+  await expect(bag.locator('.tab.on')).toHaveText('書き置き')
+  await expect(bag.locator('.tab.on')).toBeFocused()
+  await page.keyboard.press('Tab')
+  await playing(page)
+  await page.keyboard.press('Tab')
+  await expect(bag.locator('.tab.on')).toHaveText('持ち物')
+  await page.keyboard.press('Tab')
+  await expect(bag).toHaveCount(0)
+})
 test('看板を調べると、書いてある文が読める', async () => {
   const text = await page.evaluate(() => {
     const { game } = window.app.play!,

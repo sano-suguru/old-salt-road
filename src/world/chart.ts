@@ -224,13 +224,22 @@ export function outside(x: number, y: number) {
 // その場所を受け持つ地域。
 export const within = (x: number, y: number): Place | undefined =>
   discs.find((p) => Math.hypot(p.x - x, p.y - y) < p.r)?.id
-type Road = { id: string; from: Place; to: Place; path: Spot[]; wide: number }
+type Road = {
+  id: string
+  from: Place
+  to: Place
+  path: Spot[]
+  wide: number
+  // 石を敷いた道。擦り減って、所々は土が出ている。
+  paved?: true
+}
 export const roads: Road[] = [
   {
     id: 'ferry-village',
     from: 'ferry',
     to: 'village',
     wide: 3,
+    paved: true,
     path: pts(205, 487, 290, 450, 400, 420, 480, 390, 560, 400, 625, 372, 660, 360),
   },
   {

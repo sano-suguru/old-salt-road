@@ -1,7 +1,8 @@
 // oxlint-disable no-unsafe-type-assertion -- 使う機能だけを持つ代役を、描画の型として渡す。
 import { expect, it } from 'vitest'
 import { Volumes, type Volume } from '../src/body/core/volume.ts'
-import { Crowd } from '../src/render/crowd.ts'
+import { bodies, Cast } from '../src/body/index.ts'
+import { Crowd, room } from '../src/render/crowd.ts'
 import type { Kit } from '../src/render/gl.ts'
 
 const stand = () => {
@@ -60,4 +61,12 @@ it('一度に収まらない量でも、分けてすべて描く', () => {
   const { count, crowd } = stand()
   crowd.draw(crowdOf(...Array.from({ length: 9 }, (): [number, number, number] => [200, 200, 60])))
   expect(count.drawn).toBe(9)
+})
+it('どの人物と敵の部品も、置き場に収まる大きさで彫る', () => {
+  const large = Object.keys(bodies).flatMap((kind) =>
+    Cast.models(kind, 1)
+      .filter(([, v]) => v.w > room.w || v.d > room.d || v.h > room.h)
+      .map(([name]) => `${kind}: ${name}`),
+  )
+  expect(large).toEqual([])
 })

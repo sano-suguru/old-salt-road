@@ -12,7 +12,7 @@ import { tailor } from './tailor.ts'
 import { congregation } from './congregation.ts'
 import { lamplighter } from './lamplighter.ts'
 import { lodger } from './lodger.ts'
-import { pilgrim } from './pilgrim.ts'
+import { thatcher } from './thatcher.ts'
 import { troll } from './troll.ts'
 
 export const giants: Record<string, Body> = {
@@ -24,7 +24,7 @@ export const giants: Record<string, Body> = {
   caller,
   eye,
   sexton,
-  pilgrim,
+  thatcher,
   bailer,
   lamplighter,
   louse,

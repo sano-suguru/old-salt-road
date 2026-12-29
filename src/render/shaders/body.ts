@@ -151,9 +151,10 @@ void main(){
   c*=1.-.38*condition.y;
   gloss=max(gloss,.5*condition.y);
  }
- c=mix(c,vec3(.8,.72,.6),condition.z*.4);
+ c=mix(c,vec3(.8,.72,.6),max(0.,condition.z)*.4);
  // 主人公の体には印を付け、群れの中でも輪郭を引けるようにする。
  surface=vec4(c,min(1.,layers(world,n,.35)+mine*128./255.));
- facing=vec4(n*.5+.5,gloss);
+ // 攻撃を溜めている者は、艶の代わりに溜めの強さを渡し、光を当てる所で輪郭を引く。
+ facing=vec4(n*.5+.5,condition.z<0.?mix(.9,.98,-condition.z):gloss);
 }
 `

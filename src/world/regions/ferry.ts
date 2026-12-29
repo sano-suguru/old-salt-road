@@ -89,7 +89,7 @@ export const ferry: Region = {
       'cobble',
       0.8,
     ),
-    ground.patch(140, 315, 4, 'mud', 1.2, 3),
+    ground.patch(140, 312.6, 2.6, 'mud', 1.2, 2),
   ],
   lay(s) {
     const hut = s.house('ferryHouse', '番小屋', 135.5, 309.5, { turn: 0.06 })
@@ -155,6 +155,17 @@ export const ferry: Region = {
     })
     // 桟橋の上からも、浅瀬に下りた所からも乗れるように、岸寄りの脇へ着ける。
     s.put('boat', 99.8, 315.6, { turn: 0.1, z: -0.1 })
+    // 行き先のない初日に、壊れた舟だと思わせない。
+    s.post(
+      'boat',
+      'sign',
+      '小舟',
+      { ...s.at(99.8, 315.6), z: 0.4 },
+      {
+        text: '櫂も底板も傷んでいない。沖は流れが速く、岸伝いにしか進めない。一度歩いて着いた土地なら、舟を着ける岸が分かる。',
+        reach: 3,
+      },
+    )
     for (const { id, name, x, y, turn, sign, inland } of landings) {
       s.pass(
         `shore/${id}`,

@@ -23,6 +23,22 @@ test('題名の画面を開いても、コンソールに誤りが出ない', as
   if (!icon.startsWith('data:')) expect((await page.request.get(icon)).status()).toBe(200)
   expect(bad).toEqual([])
 })
+test('マウスを止めたまま歩いた後も、重い一撃は照準へ振る', async ({ page }) => {
+  await start(page, 'headsman')
+  await page.mouse.move(640, 60)
+  await walk(page, 'KeyS')
+  await page.waitForTimeout(2700)
+  await page.keyboard.press('KeyV')
+  await page.waitForFunction(() => window.app.play!.game.state.hero.act?.name === 'heavy')
+  const off = await page.evaluate(() => {
+    const { game } = window.app.play!,
+      h = game.state.hero,
+      p = window.app.play!.spot(),
+      turn = h.act!.aim! - Math.atan2(p.y - h.y, p.x - h.x)
+    return Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn)))
+  })
+  expect(off).toBeLessThan(0.3)
+})
 test('題名から世界とクラスを選んで始め、歩いて攻撃できる', async ({ page }) => {
   const bad = watch(page)
   await start(page, 'headsman')

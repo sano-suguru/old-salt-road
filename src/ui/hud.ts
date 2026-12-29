@@ -1,10 +1,12 @@
 import { actions, keyName, type Action, type Settings } from '../app/settings.ts'
 import { has } from '../core/keys.ts'
 import { clamp } from '../core/math.ts'
+import { foeOf } from '../sim/data/foes.ts'
 import { itemOf } from '../sim/data/items.ts'
 import { wearWord } from '../sim/data/words.ts'
 import { clinging } from '../sim/foes/small.ts'
 import type { Game } from '../sim/game.ts'
+import type { Foe } from '../sim/state.ts'
 import type { Offer } from '../sim/offers.ts'
 import type { Line } from '../sound/index.ts'
 import { el } from './dom.ts'
@@ -19,6 +21,7 @@ const rows = 5
 type Say = { e: HTMLElement; until: number }
 // 画面の上での体の位置。y は頭、foot は足元。
 type Body = { x: number; y: number; foot: number }
+const looming = (f: Foe) => f.dead === undefined && ['large', 'boss'].includes(foeOf(f.kind).size)
 export class Hud {
   readonly root = el('div', 'hud')
   private prompt = el('div', 'prompt')
@@ -75,7 +78,7 @@ export class Hud {
     this.check = 0
     this.queue = []
     this.hint = undefined
-    this.hintBox.className = 'hint'
+    this.hintBox.classList.remove('on')
     this.placeBox.className = 'place'
     this.quick.classList.remove('on')
     this.body = new Set(bodyWords(g.state.hero).map((w) => w.text))
@@ -180,7 +183,7 @@ export class Hud {
               'p',
               'on',
               el('kbd', '', keyName(this.settings.keys.shove)),
-              caught ? '振りほどく' : '血吸い虫を払い落とす',
+              caught ? '連打して振りほどく' : '血吸い虫を払い落とす',
               grip && el('small', '', grip),
             )
           : '',
@@ -237,7 +240,7 @@ export class Hud {
     if (hero.dead !== undefined) {
       for (const v of this.list.splice(0)) v.e.remove()
       this.hint = undefined
-      this.hintBox.className = 'hint'
+      this.hintBox.classList.remove('on')
     }
     // 体の不調と武器の傷みは、悪くなった時だけ伝える。描画が遅れて tick が飛んでも、間を空けすぎない。
     else if (now >= this.check) {
@@ -278,6 +281,8 @@ export class Hud {
   }
   private guide(g: Game, now: number, calm: boolean) {
     this.clock = now
+    // 大きな敵がいる間は、頭や振り上げた腕に案内を重ねない。
+    this.hintBox.classList.toggle('aside', g.active.some(looming))
     if (this.hint) {
       // 敵が迫ったら、急がない案内は下げて、後で出し直す。
       if (!calm && this.hint.h.quiet) {
@@ -285,7 +290,7 @@ export class Hud {
         const { h, until } = this.hint
         if (!h.by && until - now < (h.long ?? 7) - 4) g.state.hints.push(h.id)
         this.hint = undefined
-        this.hintBox.className = 'hint'
+        this.hintBox.classList.remove('on')
         return
       }
       if (now < this.hint.until) return
@@ -300,7 +305,7 @@ export class Hud {
         }
       }
       this.hint = undefined
-      this.hintBox.className = 'hint'
+      this.hintBox.classList.remove('on')
       this.rest = now + 6
       return
     }
@@ -314,7 +319,7 @@ export class Hud {
     if (!next) return
     this.hint = { h: next, until: now + (next.long ?? 7) }
     this.hintBox.replaceChildren(this.write(next.text))
-    this.hintBox.className = 'hint on'
+    this.hintBox.classList.add('on')
   }
   private captions(lines: readonly Line[]) {
     this.caps.style.display = this.settings.captions ? '' : 'none'

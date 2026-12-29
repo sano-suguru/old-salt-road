@@ -1,6 +1,7 @@
 import type { Growth } from './bake.ts'
 import { chance, clamp, cloud, fract } from './grain.ts'
 import {
+  under,
   wrap,
   type Floor,
   type Gap,
@@ -1009,6 +1010,7 @@ export function home(h: House, extra: Partial<Part> = {}): Part {
       use: 'hearth',
     })
   }
+  if (h.lift) solids.push(...floors.filter((f) => !f.rise && f.z < lift + 0.1).map(under))
   if (h.lift)
     for (const [sx, sy] of [
       [-1, -1],

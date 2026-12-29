@@ -196,8 +196,8 @@ export const hints: readonly Hint[] = [
     long: 7,
   },
   {
-    id: 'pilgrim',
-    text: '鈴の音が止んだら、見られている。屋根の下へ入るか、暗い所で {crouch} でしゃがみ、動かずに待つ',
+    id: 'thatcher',
+    text: '草の擦れる音が止んだら、見られている。屋根の下へ隠れ、天井から埃が落ちた所から離れる',
     long: 10,
   },
   {

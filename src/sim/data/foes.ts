@@ -90,7 +90,7 @@ export type Brain =
   | 'prey'
   | 'crow'
   | 'dog'
-  | 'pilgrim'
+  | 'thatcher'
   | 'wisp'
   | 'lamplighter'
   | 'bailer'
@@ -164,7 +164,7 @@ export const foes = {
     blows: [
       {
         name: 'leap',
-        beat: [9, 7, 26],
+        beat: [11, 7, 26],
         reach: 0.9,
         arc: 1.2,
         from: 2.6,
@@ -356,7 +356,7 @@ export const foes = {
       { name: 'bolt', beat: [42, 2, 16], reach: 0, arc: 0, harm: 30, how: 'pierce', cool: 30 },
       {
         name: 'butt',
-        beat: [10, 3, 18],
+        beat: [12, 3, 18],
         reach: 1.2,
         arc: 1.2,
         harm: 8,
@@ -470,7 +470,7 @@ export const foes = {
         dash: 3,
         cool: 90,
       },
-      { name: 'bite', beat: [12, 4, 16], reach: 0.95, arc: 1, harm: 17, how: 'bite', cool: 50 },
+      { name: 'bite', beat: [12, 4, 22], reach: 0.95, arc: 1, harm: 17, how: 'bite', cool: 50 },
     ],
     climb: true,
     drop: 3,
@@ -529,7 +529,7 @@ export const foes = {
         dash: 2.4,
         cool: 70,
       },
-      { name: 'bite', beat: [8, 4, 12], reach: 0.95, arc: 1.1, harm: 10, how: 'bite', cool: 30 },
+      { name: 'bite', beat: [11, 4, 12], reach: 0.95, arc: 1.1, harm: 10, how: 'bite', cool: 30 },
     ],
     swim: true,
     drop: 2,
@@ -565,7 +565,7 @@ export const foes = {
         dash: 5,
         cool: 130,
       },
-      { name: 'slash', beat: [11, 5, 16], reach: 1.5, arc: 2.2, harm: 19, how: 'slash', cool: 34 },
+      { name: 'slash', beat: [14, 5, 16], reach: 1.5, arc: 2.2, harm: 19, how: 'slash', cool: 34 },
       { name: 'bite', beat: [13, 4, 20], reach: 1.05, arc: 1, harm: 25, how: 'bite', cool: 80 },
     ],
     climb: false,
@@ -882,7 +882,7 @@ export const foes = {
     blows: [
       {
         name: 'bite',
-        beat: [7, 3, 10],
+        beat: [10, 3, 10],
         reach: 0.6,
         arc: 1.4,
         harm: 3,
@@ -911,7 +911,7 @@ export const foes = {
     blows: [
       {
         name: 'seize',
-        beat: [8, 4, 14],
+        beat: [12, 4, 14],
         reach: 0.6,
         arc: 1.4,
         harm: 0,
@@ -1746,8 +1746,8 @@ export const foes = {
     heavy: true,
   },
   // 体は屋根より上にある。r と tall は、矢の当たる胴の大きさ。
-  pilgrim: {
-    name: '巡礼者',
+  thatcher: {
+    name: '屋根葺き',
     size: 'boss',
     r: 1.6,
     tall: 9,
@@ -1762,7 +1762,7 @@ export const foes = {
     helmed: true,
     armour: { slash: 0.1, pierce: 0.1, blunt: 0.1 },
     blows: [],
-    brain: 'pilgrim',
+    brain: 'thatcher',
   },
   lamplighter: {
     name: '点灯夫',

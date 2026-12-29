@@ -315,9 +315,9 @@ ${sea ? water : ''}void draw(){
  float range=high-low;
  if(range<max(.06,high*.17)){outputColor=vec4(own,1.);return;}
  float ne=at(q+ivec2(1,1)),nw=at(q+ivec2(-1,1)),se=at(q+ivec2(1,-1)),sw=at(q+ivec2(-1,-1));
- // 周りの8画素より飛び抜けて明るい点は、いちばん明るい隣にそろえる。光る物は残す。
+ // 周りの8画素より飛び抜けて明るい点は、いちばん明るい隣にそろえる。光る物と、宙に置いた火花や目の点は残す。
  float peak=max(max(max(n,s),max(e,w)),max(max(ne,nw),max(se,sw)));
- if(m>peak*1.12&&texelFetch(albedo,q,0).a>0.){
+ if(m>peak*1.12&&texelFetch(albedo,q,0).a>0.&&texelFetch(picture,q,0).a>.9){
   ivec2 to=peak==n?ivec2(0,1):peak==s?ivec2(0,-1):peak==e?ivec2(1,0):peak==w?ivec2(-1,0):peak==ne?ivec2(1,1):peak==nw?ivec2(-1,1):peak==se?ivec2(1,-1):ivec2(-1,-1);
   outputColor=vec4(pick(q+to),1.);return;
  }

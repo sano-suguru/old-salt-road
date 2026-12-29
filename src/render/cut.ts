@@ -1,7 +1,20 @@
+import { clamp } from '../core/math.ts'
 import { partOf, type Chamber } from '../world/site.ts'
 import type { Cut, Plane } from './backdrop.ts'
 import { cosB, sinB } from './screen.ts'
 
+// 部屋の奥の壁の外にいるか。部屋の中を見せると、残した奥の壁が体を隠す。
+export function behind(r: Chamber, p: { x: number; y: number }, angle: number) {
+  const { turn } = r.house.item,
+    c = Math.cos(turn),
+    s = Math.sin(turn),
+    u = (p.x - r.cx) * c + (p.y - r.cy) * s,
+    v = (p.y - r.cy) * c - (p.x - r.cx) * s,
+    du = u - clamp(u, -r.w / 2, r.w / 2),
+    dv = v - clamp(v, -r.d / 2, r.d / 2)
+  if (Math.hypot(du, dv) < 0.3) return false
+  return (du * c - dv * s) * Math.sin(angle) + (du * s + dv * c) * Math.cos(angle) < 0
+}
 // 今いる部屋の手前の壁と天井を切る面を求める。
 // back は部屋の奥の壁の面。体の周りだけ手前へ寄せて切る時に、奥の壁まで抜かないようにする。
 export type Opened = { key: string; cut: Cut; back: [Plane, Plane] }
