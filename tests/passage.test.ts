@@ -3,7 +3,7 @@ import type { Game } from '../src/sim/game.ts'
 import { offers } from '../src/sim/offers.ts'
 import { classes, folkIds, rate, type ClassId } from '../src/sim/state.ts'
 import { stakeOrder, type Ending } from '../src/sim/story.ts'
-import { core } from '../src/world/regions/heart/mains.ts'
+import { beside as heartside } from '../src/world/regions/heart/mains.ts'
 import { calm, order, reload, run, use, village } from './sim-arena.ts'
 import { strokes } from '../src/world/lay/outside.ts'
 
@@ -101,7 +101,7 @@ function journey(cls: ClassId, from: number) {
   expect(g.state.stakes).toHaveLength(stakeOrder.length)
   expect(g.flag('heartOpen')).toBe(1)
   // 心臓。墓守の裏へ回り、両手を当てる。
-  stand(g, layerOf(g, 'heart'), core.x - 7.4, core.y)
+  stand(g, layerOf(g, 'heart'), heartside(7.6).x, heartside(7.6).y)
   const o = offers(g).find((v) => v.text === '両手を心臓に当てる')!
   use(g, o.act, o.target)
   run(g, 60)
