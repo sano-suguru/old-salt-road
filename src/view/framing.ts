@@ -158,7 +158,7 @@ export class Watch {
   ) {
     const { hero } = g.state,
       fight =
-        g.active.some((f) => f.mind === 'chase' && f.dead === undefined) ||
+        g.active.some((f) => f.mind === 'chase' && f.dead === undefined && shown(f)) ||
         g.tick - hero.hurt < 3 * rate
     if (seconds >= this.next || seconds < this.next - 1) {
       this.next = seconds + slowly

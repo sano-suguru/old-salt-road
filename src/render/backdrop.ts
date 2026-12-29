@@ -41,7 +41,7 @@ export type View = {
   lit: boolean
   cut: Cut | undefined
 }
-type Rect = { x0: number; y0: number; x1: number; y1: number }
+type Rect = { x0: number; y0: number; x1: number; y1: number; urgent?: boolean }
 type Set = {
   albedo: WebGLTexture
   bearing: WebGLTexture
@@ -663,20 +663,20 @@ export class Backdrop {
     gl.uniform1i(p.at('under'), layer)
   }
   // 物の周りを描き直す。
-  mend(it: Item) {
+  mend(it: Item, urgent = false) {
     const m = this.paint.atlas.models.get(it.part)
     if (!m) return
     if (!it.layer) {
       this.sun.mend(it, m)
       this.sky.mend(it, m)
     }
-    this.recolor(it)
+    this.recolor(it, urgent)
   }
   // 形は同じで、色だけが変わった物を塗り直す。
-  recolor(it: Item) {
+  recolor(it: Item, urgent = false) {
     const m = this.paint.atlas.models.get(it.part)
     if (!m) return
-    if (this.view) this.touch(viewBounds(it, m.lo, m.hi, this.view))
+    if (this.view?.layer === it.layer) this.touch(viewBounds(it, m.lo, m.hi, this.view), urgent)
     if (this.making) this.making.left = tiles()
     this.bareAt = undefined
   }
@@ -703,9 +703,10 @@ export class Backdrop {
     if (this.making) this.making.left = tiles()
     this.bareAt = undefined
   }
-  private touch(b: Rect) {
+  private touch(b: Rect, urgent = false) {
     const { at } = this
     const r = {
+      urgent,
       x0: Math.max(0, Math.floor(b.x0 - at.x + sheetW / 2) - 1),
       x1: Math.min(sheetW, Math.ceil(b.x1 - at.x + sheetW / 2) + 1),
       y0: Math.max(0, Math.floor(b.y0 - at.y + sheetH / 2) - 1),
@@ -730,13 +731,15 @@ export class Backdrop {
     const cast = want.layer === 0
     // 部品は続けて届くので、描き直しは間を置いてまとめる。
     const settle = clock - this.mended > 0.15
+    // 動いていた部品が背景へ移るコマは空けない。後から届く部品は従来どおりまとめる。
+    const urgent = this.dirty.some((r) => r.urgent)
     // コマの間隔が長い時は、切り替えが遅れないように一度に描く量を増やす。
     const share = Math.min(6, Math.max(2, Math.round((clock - this.clock) * 90)))
     this.clock = clock
     if (settle) this.mended = clock
     if (cast) {
-      if (this.sun.update(camera, slant, paint, settle)) this.stale = true
-      if (this.sky.update(camera, [0, 0], paint, settle)) this.stale = true
+      if (this.sun.update(camera, slant, paint, settle || urgent)) this.stale = true
+      if (this.sky.update(camera, [0, 0], paint, settle || urgent)) this.stale = true
     }
     const to = Backdrop.origin({ ...camera, k: want.k, angle: want.angle })
     const whole = { x0: 0, y0: 0, x1: sheetW, y1: sheetH }
@@ -808,10 +811,11 @@ export class Backdrop {
       }
       for (const r of strips(mx, my, sheetW, sheetH)) this.fill(into, v, here, r)
     }
-    if (this.dirty.length && settle) {
-      const list = merge(this.dirty)
-      this.dirty = []
-      // 一度に描く量を限り、残りは次のコマへ回す。
+    if (this.dirty.length && (settle || urgent)) {
+      const list = merge(settle ? this.dirty : this.dirty.filter((r) => r.urgent))
+      this.dirty = settle ? [] : this.dirty.filter((r) => !r.urgent)
+      // 物が切り替わる範囲だけは描き切る。残りは次のコマへ回す。
+      if (urgent) list.sort((a, b) => Number(!!b.urgent) - Number(!!a.urgent))
       let left = sheetW * sheetH * 0.5
       for (const r of list) {
         const c = {
@@ -821,7 +825,7 @@ export class Backdrop {
           y1: Math.min(sheetH, r.y1),
         }
         if (c.x1 <= c.x0 || c.y1 <= c.y0) continue
-        if (left <= 0) this.dirty.push(c)
+        if (left <= 0 && !r.urgent) this.dirty.push(c)
         else {
           left -= (c.x1 - c.x0) * (c.y1 - c.y0)
           this.fill(this.now, v, this.at, c)
@@ -901,16 +905,14 @@ function tiles(): Rect[] {
 function merge(list: Rect[]): Rect[] {
   const out: Rect[] = []
   for (const r of list) {
-    let c = { ...r }
+    const c = { ...r }
     for (let i = out.length - 1; i >= 0; i--) {
       const o = out[i]!
-      if (!meets(o, c)) continue
-      c = {
-        x0: Math.min(o.x0, c.x0),
-        y0: Math.min(o.y0, c.y0),
-        x1: Math.max(o.x1, c.x1),
-        y1: Math.max(o.y1, c.y1),
-      }
+      if (o.urgent !== c.urgent || !meets(o, c)) continue
+      c.x0 = Math.min(o.x0, c.x0)
+      c.y0 = Math.min(o.y0, c.y0)
+      c.x1 = Math.max(o.x1, c.x1)
+      c.y1 = Math.max(o.y1, c.y1)
       out.splice(i, 1)
     }
     out.push(c)
