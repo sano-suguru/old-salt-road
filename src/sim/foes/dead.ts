@@ -146,13 +146,11 @@ export function stroll(g: Game, f: Foe, d: FoeDef) {
   if (!p) return
   mood(g, f, 'wander')
   const z = g.space.ground(f.layer, p.x, p.y),
-    gate = g.site.doors.find(
-      (o) =>
-        (o.kind === 'gate' || (o.kind === 'door' && !!f.form['shift'])) &&
-        !o.layer &&
-        dist(middle(o), f) < 1.5 &&
-        shutUp(g, o),
-    )
+    gate = g
+      .entrancesAt(f)
+      .find(
+        (o) => (o.kind === 'gate' || !!f.form['shift']) && dist(middle(o), f) < 1.5 && shutUp(g, o),
+      )
   // 門と、持ち場の戸は、押し開けて通る。板で塞いであれば引き返す。
   if (gate) {
     if (doorState(g, gate).boards) {

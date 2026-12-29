@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest'
 import { stackOf } from '../src/sim/bag.ts'
 import { batter, board, doorState, touchDoor } from '../src/sim/doors.ts'
+import { foeOf } from '../src/sim/data/foes.ts'
+import { stroll } from '../src/sim/foes/dead.ts'
 import type { Input } from '../src/sim/input.ts'
 import { objects } from '../src/view/objects.ts'
 import type { Thing } from '../src/render/stage.ts'
@@ -23,6 +25,28 @@ const again = (o: Partial<Input>, every: number) => {
   return () => (t++ % every === 0 ? { aim: 0, ...o } : { aim: 0 })
 }
 
+test('道を歩く死者は升の境をまたいで、1.5 m 未満の閉じた門を配置順に開ける', () => {
+  const g = arena({
+    lay(s) {
+      const add = (id: string, x: number, layer = 0) =>
+        s.door(id, mid.x + x, mid.y, Math.PI / 2, { kind: 'gate', layer })
+      add('below', 8, 1)
+      add('edge', 9.25)
+      s.door('house', mid.x + 8, mid.y, 0)
+      add('first', 9)
+      add('second', 8.5)
+    },
+  })
+  const f = put(g, 'walker', 7.75, 0, { rounds: [{ x: mid.x + 15, y: mid.y }] })
+  const walk = () => {
+    stroll(g, f, foeOf(f.kind))
+    return g.site.doors.map((d) => doorState(g, d).open)
+  }
+  expect(walk()).toEqual([false, false, false, true, false])
+  expect(walk()).toEqual([false, false, false, true, true])
+  f.form['shift'] = 1
+  expect(walk()).toEqual([false, false, true, true, true])
+})
 test('閉じた戸は蹴っても破れ、破れるまでの傷みが順に見える', () => {
   const { g, d } = shut()
   const looks = new Set<string>()

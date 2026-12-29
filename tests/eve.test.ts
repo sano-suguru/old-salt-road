@@ -152,6 +152,15 @@ const seated = (g: Game) => {
   return own(g)!
 }
 describe('帰って来る家の持ち主', () => {
+  it('椅子の位置が分かっていても、村が閉じたら二階家を見つけない', () => {
+    const g = night(20.65)
+    const chair = lodgeOf(g)!.chair
+    expect(chair.part).toBe('chair')
+    g.set('closed')
+    expect(lodgeOf(g)).toBeUndefined()
+    g.set('closed', 0)
+    expect(lodgeOf(g)!.chair).toBe(chair)
+  })
   it('戸を叩き、返事がなければ去り、朝の前にもう一度来て立ち続ける', () => {
     const g = night(20.65)
     expect(knock(g)).toBe(true)
