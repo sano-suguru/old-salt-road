@@ -8,6 +8,7 @@ import { places } from '../../world/chart.ts'
 import { bossBrains } from '../bosses/index.ts'
 import { hourOf, hourTicks, isNight, nightOf, rate, type Foe } from '../state.ts'
 import { follow } from '../tracks.ts'
+import { lay } from '../lay.ts'
 import { fell, hurtFoe, ignite } from '../strike.ts'
 import { ceiling } from './ceiling.ts'
 import { lured } from './lure.ts'
@@ -299,6 +300,7 @@ function corpse(g: Game, f: Foe, d: FoeDef) {
     f.vy *= 0.9
     settle(g, f, d)
   }
+  if (age < 24 && age >= 0 && d.size === 'human' && !f.aloft) lay(g, f, 0.08)
   if (age === 14 && d.size !== 'small')
     g.sound('fall', f, d.heavy ? 22 : 7, { by: '', stuff: 'flesh', who: f.kind })
   if (f.kind === 'bloated' && !f.form['burst'] && age > 16 && f.dead! > 0) burst(g, f)

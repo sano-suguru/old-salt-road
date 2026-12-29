@@ -10,6 +10,7 @@ import { foeOf } from './data/foes.ts'
 import { tumble } from './foes/move.ts'
 import type { Game } from './game.ts'
 import { harmHero } from './hurt.ts'
+import { lay } from './lay.ts'
 import type { Input } from './input.ts'
 import { armOf, begin, follow, hurtFoe, shoot, shove } from './strike.ts'
 import { rate, stageOf, type Foe, type Hero } from './state.ts'
@@ -41,6 +42,7 @@ export function moveHero(g: Game, i: Input) {
     h.vx *= 0.82
     h.vy *= 0.82
     slide(g, h)
+    if (g.tick - h.dead < 24) lay(g, h, 0.08)
     return
   }
   if (h.stagger > 0) h.stagger--

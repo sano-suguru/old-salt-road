@@ -3,6 +3,7 @@ import { dry } from '../world/land.ts'
 import { give, has, take, takeAt } from './bag.ts'
 import { itemOf } from './data/items.ts'
 import { foeOf } from './data/foes.ts'
+import { apart } from './lay.ts'
 import type { Game } from './game.ts'
 import { bleeding, broken, harmHero } from './hurt.ts'
 import { daylight, lightAt } from './lamps.ts'
@@ -165,11 +166,14 @@ export function mark(
 ) {
   const { marks } = g.state
   const a = g.random('mark')
+  const at = { ...p, x: p.x + (a() - 0.5) * 0.3, y: p.y + (a() - 0.5) * 0.3 }
+  apart(g, at, 0, Math.min(0.7, r + 0.1), 1)
+  apart(g, at, Math.PI / 2, Math.min(0.7, r + 0.1), 1)
   marks.push({
     kind,
     layer: p.layer,
-    x: p.x + (a() - 0.5) * 0.3,
-    y: p.y + (a() - 0.5) * 0.3,
+    x: at.x,
+    y: at.y,
     z: p.z,
     r,
     t: g.state.time,

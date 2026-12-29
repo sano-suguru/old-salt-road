@@ -1,4 +1,5 @@
 import { clamp, ease, wrap } from '../../core/math.ts'
+import { lieTurn } from '../../core/lie.ts'
 import { trait } from '../../core/rng.ts'
 import { between, type Pose } from '../core/figure.ts'
 import type { Subject } from '../subject.ts'
@@ -56,9 +57,8 @@ export function lying(s: Subject): { lie: Lie; turn: number } {
   if (s.fell === undefined)
     return { lie: (['back', 'side', 'face'] as const)[s.seed % 3]!, turn: 0 }
   const way = wrap(s.fell - s.facing)
-  if (Math.abs(way) > 1.9) return { lie: 'back', turn: wrap(way + Math.PI) * 0.8 }
-  if (Math.abs(way) > 0.8) return { lie: 'side', turn: way * 0.8 }
-  return { lie: 'face', turn: way * 0.8 }
+  const lie = Math.abs(way) > 1.9 ? 'back' : Math.abs(way) > 0.8 ? 'side' : 'face'
+  return { lie, turn: lieTurn(way) }
 }
 // 糸が切れたように膝が抜け、膝を突いてから上体が落ち、床でわずかに弾む。
 export function collapse(from: Pose, down: Pose, since: number, lie: Lie): Pose {
