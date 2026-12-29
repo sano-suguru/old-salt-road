@@ -54,3 +54,13 @@ it('遺体が重なっていても、候補に出すのはいちばん近い一�
   expect(about.length).toBeGreaterThan(1)
   expect(new Set(about.map((o) => o.target)).size).toBe(1)
 })
+it('前の罪人が手にしている物だけを遺体の目印にし、取った物を出さない', () => {
+  const { g, f } = risen('knight')
+  g.active.push(f)
+  const label = () => offers(g).find((o) => o.act === 'body' && o.target === f.id)?.text
+  expect(label()).toBe('剣を持つ遺体を調べる')
+  const index = f.stock!.findIndex((s) => s.id === 'sword')
+  order(g, { do: 'take', store: `body/${f.id}`, index, n: 1 })
+  expect(label()).not.toContain('剣')
+  expect(label()).toContain('遺体を調べる')
+})

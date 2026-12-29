@@ -15,6 +15,8 @@ export type Strike = {
   follow?: Key
   // 途中で通る形。腕を体の外側へ回して振るときに使う。
   through?: Key
+  // 溜めのうち振り下ろしに使う秒数。最初の当たりまでに届かせる。
+  lead?: number
   // 硬直のうち、振り切った形のまま動けない割合。
   stuck?: number
 }
@@ -33,7 +35,9 @@ export function mixed(a: Posed, b: Posed, t: number): Posed {
 export function strike(calm: Posed, act: Act, k: Strike, time: number): Posed {
   const { t, wind, hit, rest } = act
   const coil: Posed = { ...calm, ...k.coil }
-  if (t < wind) {
+  const lead = k.lead ?? 0
+  const start = wind - lead
+  if (t < start) {
     // 溜めの形へ先に着き、放つ直前まで震えて止まる。
     const p = mixed(calm, coil, smooth(clamp(t / (wind * 0.72))))
     const s = 0.018 * shiver(time, 3) * clamp((t / wind - 0.5) * 3)
@@ -41,17 +45,19 @@ export function strike(calm: Posed, act: Act, k: Strike, time: number): Posed {
   }
   const land: Posed = { ...calm, ...k.hit },
     over: Posed = { ...land, ...k.follow }
-  const swing = Math.max(0.05, hit * 0.7)
-  const q = clamp((t - wind) / swing)
+  // 当たりの開始時には前のコマから補間しても武器が届いている。
+  const swing = Math.max(0.05, lead ? lead - 1 / 30 : hit * 0.7)
+  const q = clamp((t - start) / swing)
   if (q < 1) {
     if (!k.through) return mixed(coil, land, q * q)
     const mid: Posed = { ...calm, ...k.through }
     return q < 0.5 ? mixed(coil, mid, (q * 2) ** 2) : mixed(mid, land, q * 2 - 1)
   }
-  const after = t - wind - swing
-  const spent = mixed(land, over, 1 - (1 - clamp(after / 0.16)) ** 2)
+  const after = t - start - swing
+  const follow = lead ? smooth(clamp(after / hit)) : 1 - (1 - clamp(after / 0.16)) ** 2
+  const spent = mixed(land, over, follow)
   const stuck = k.stuck ?? 0.4
-  const from = hit - swing + rest * stuck
+  const from = hit + lead - swing + rest * stuck
   return mixed(spent, calm, smooth(clamp((after - from) / Math.max(0.05, rest * (1 - stuck)))))
 }
 // 続ける動作。入りと抜けだけを混ぜ、間は keep の形を保つ。

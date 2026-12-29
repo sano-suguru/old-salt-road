@@ -460,3 +460,22 @@ describe('踏み込みと体', () => {
     }
   })
 })
+
+it.each([false, true])(
+  'ヴォルフラムは楔を振る音の後で一度だけ当て、最後に地面を打つ（防御 %s）',
+  (guard) => {
+    const g = arena()
+    const f = put(g, 'wolfram', 1.6, 0, hunting(g))
+    const b = foeOf(f.kind).blows.find((o) => o.name === 'heavy')!
+    const [wind, duration] = b.beat
+    g.state.hero.left = { id: 'shield', n: 1, wear: 1 }
+    const from = g.tick
+    start(g, f, b)
+    const { cues } = run(g, wind + duration + 1, { guard, aimed: true, aim: 0 })
+    const times = (name: string) => cues.filter((c) => c.name === name).map((c) => c.t - from)
+    expect(times('heave')).toEqual([wind - duration])
+    expect(times('hurt')).toEqual([wind])
+    expect(times('block')).toEqual(guard ? [wind] : [])
+    expect(times('crash')).toContain(wind + duration)
+  },
+)

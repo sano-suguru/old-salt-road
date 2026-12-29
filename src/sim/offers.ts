@@ -13,6 +13,7 @@ import { cropYield } from './data/tables.ts'
 import { foeOf } from './data/foes.ts'
 import { notes } from './data/notes.ts'
 import { itemOf } from './data/items.ts'
+import { former } from './former.ts'
 import {
   board,
   boardsMost,
@@ -482,14 +483,22 @@ function bodyOffers(g: Game, f: Foe, out: Offer[]) {
     return
   }
   if (f.hidden || (d.size === 'small' && !d.loot)) return
-  if (d.loot && (!f.searched || f.stock?.length))
+  if (d.loot && (!f.searched || f.stock?.length)) {
+    const own = former(f)
+    const arm = own?.right ?? own?.back ?? own?.left
+    const label = arm
+      ? `${itemOf(arm.id).name}を持つ遺体`
+      : f.who
+        ? `${known(g, f.who)}遺体`
+        : d.name
     out.push({
       act: 'body',
       target: f.id,
-      text: f.who ? `${known(g, f.who)}遺体を調べる` : `${d.name}を調べる`,
+      text: `${label}を調べる`,
       p: f,
       time: f.searched ? 0 : 45,
     })
+  }
   if (!d.rises || f.still || f.burning) return
   if (f.risen && !f.form['sham']) return
   const ways: [string, string, string | undefined, number][] = [

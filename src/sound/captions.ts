@@ -48,6 +48,7 @@ export const sounds: Record<CueName, string> = {
   paper: '紙の音',
   pot: '壺の割れる音',
   glass: 'ガラスの割れる音',
+  cast: '板の上に物が落ちる音',
   chain: '鎖の音',
   tendon: '腱の切れる音',
   winch: '巻き上げ機の音',
@@ -299,6 +300,7 @@ const voiced: Record<string, Said> = {
     moan: '濡れた巨大な物が回る音',
   },
   wolfram: {
+    heave: '重い鉄を振り下ろす音',
     step: '片足を引く重い足音',
     drag: '引きずる鉄の音',
     breath: '血の泡立つ長い息',
