@@ -84,6 +84,29 @@ const hurt = (kind: string) => {
 }
 
 describe('飛び道具', () => {
+  it('升をまたぐ視線は低い柵を通り、矢は柵の縁に当たる', () => {
+    const fence = wall(2.75, 0, 0.25, 1, { look: false, z1: 1 }),
+      back = wall(5, 0, 0.25, 2),
+      g = arena({ lay: (s) => s.wall(back) })
+    g.space.set('fence', { boxes: [fence] })
+    const a = { x: mid.x, y: mid.y + 1, z: 1 },
+      b = { ...a, x: mid.x + 8 },
+      found = { box: back }
+    expect(g.space.ray(0, a, b, 'fly', found)).toBe(2.5 / 8)
+    expect(found.box).toBe(fence)
+    expect(g.space.ray(0, a, b, 'sight', found)).toBe(4.75 / 8)
+    expect(found.box).toBe(back)
+    expect(g.space.ray(0, a, { ...b, y: a.y + 1e-10 }, 'fly')).toBe(2.5 / 8)
+    expect(g.space.ray(0, a, { ...b, y: a.y + 1e-8 }, 'fly')).toBe(4.75 / 8)
+  })
+  it('真下を向くと床が壁より手前で矢を止め、壁の記録も消える', () => {
+    const block = wall(0, 0, 0.5, 0.5, { z1: 1 }),
+      g = arena({ lay: (s) => s.wall(block) })
+    raise(g, floor(0, 0, 2))
+    const found = { box: block }
+    expect(g.space.ray(0, { ...mid, z: 4 }, { ...mid, z: 0 }, 'fly', found)).toBe(0.5)
+    expect(found.box).toBeUndefined()
+  })
   it('一直線に並んだ敵のうち、手前の1体だけに矢が当たる', () => {
     const g = archer(),
       a = put(g, 'walker', 6, 0, tough),
